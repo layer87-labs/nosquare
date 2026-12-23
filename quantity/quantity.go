@@ -14,8 +14,10 @@ import (
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/i18n"
+	"github.com/layer87-labs/nosquare/internal/plane"
 	"github.com/layer87-labs/nosquare/observation"
 	"github.com/layer87-labs/nosquare/property"
+	"github.com/layer87-labs/nosquare/registry"
 )
 
 // Selection limits a list. The zero value takes everything.
@@ -104,13 +106,28 @@ type Total struct {
 	Storeys []StoreyCount `json:"storeys"`
 }
 
-// Size of an opening in mm, rounded to whole centimetres; nil is not recorded.
+// Size of the openings of a line in mm; nil is not recorded. Openings that differ by no more than the tolerance are
+// one line: width, height and sill are the smallest of them, the ...Max values the largest.
 type Size struct {
 	Width     *float64 `json:"width"`
 	Height    *float64 `json:"height"`
 	Sill      *float64 `json:"sill,omitempty"`
+	WidthMax  *float64 `json:"width_max"`
+	HeightMax *float64 `json:"height_max"`
+	SillMax   *float64 `json:"sill_max,omitempty"`
 	Reference string   `json:"reference,omitempty"`
 }
+
+const (
+	// tolerance is how far the sizes of one line may lie apart, in mm: what a second measurement may well give.
+	tolerance = 10
+	// skirtingHeight is below what an opening interrupts the skirting board, in mm.
+	skirtingHeight = 60
+	// level is how much the clear height of a room may vary for its ceiling to count as level, in mm.
+	level = 50
+	// cover says with "no" that a socket, switch, outlet or push button has no cover frame.
+	cover = "core.cover_frame"
+)
 
 // Line is one kind of thing with its count.
 type Line struct {
@@ -173,6 +190,11 @@ func Of(b *building.Building, g *geometry.Result, sel Selection, lang string) (*
 	}
 	if sel.Storey != "" && b.Storey(sel.Storey) == nil {
 		return nil, fault.New(fault.Ref, sel.Storey, "no such storey")
+	}
+	for _, t := range sel.Types {
+		if !c.isType(t) {
+			return nil, fault.New(fault.Usage, t, "not a type or group, e.g. window, door, socket, switch, frame, radiator, floor, wall or skirting")
+		}
 	}
 	c.openings()
 	doubled := c.fittings()
@@ -342,12 +364,24 @@ func (c *counter) typeName(kind string) string {
 	return cmp.Or(t.Names[c.lang], t.Names["en"], kind)
 }
 
+var surfaces = []string{"floor", "wall", "skirting"}
+
+func (c *counter) isType(name string) bool {
+	if name == "room" || name == "frame" || slices.Contains(surfaces, name) || slices.Contains(groups, Group(name)) {
+		return true
+	}
+	return slices.ContainsFunc(c.b.Registry.Types(), func(t registry.Type) bool {
+		_, short, _ := strings.Cut(t.Type, ":")
+		return name == t.Type || name == short
+	})
+}
+
 // wanted says whether the selection takes this type in one of these rooms.
 func (c *counter) wanted(group Group, kind string, rooms ...string) bool {
 	if len(c.sel.Types) > 0 {
 		_, short, _ := strings.Cut(kind, ":")
 		if !slices.ContainsFunc(c.sel.Types, func(t string) bool {
-			return t == kind || t == cmp.Or(short, kind) || t == string(group)
+			return t == kind || t == cmp.Or(short, kind) || t == string(group) || t == "room" && group == Surfaces
 		}) {
 			return false
 		}
@@ -430,16 +464,87 @@ func (c *counter) details(props map[string]any, keys ...string) []string {
 	return result
 }
 
-// known is the value of a quantity in whole centimetres, or nil when nobody recorded it.
+// known is the value of a quantity in whole mm, or nil when nobody recorded it.
 func known(q geometry.Quantity) *float64 {
 	if q.Value == nil || q.Provenance == observation.Assumed && !q.Determined {
 		return nil
 	}
-	v := math.Round(*q.Value/10) * 10
+	v := math.Round(*q.Value)
 	return &v
 }
 
+// sill is the height of the sill above the floor; one that nobody measured is put at the floor and counts as unknown.
+func sill(o *geometry.Opening) *float64 {
+	if q := o.SillHeight; q.Value != nil && (q.Provenance != observation.Assumed || *q.Value != 0) {
+		return known(q)
+	}
+	return nil
+}
+
+// pending is an opening before lines of like size are formed.
+type pending struct {
+	line  Line
+	room  string
+	basis observation.Provenance
+	id    string
+}
+
+// bySize makes one line of openings that are alike and whose sizes lie within the tolerance.
+func (c *counter) bySize(all []pending) {
+	value := func(v *float64) float64 {
+		if v == nil {
+			return -1
+		}
+		return *v
+	}
+	alike := func(p pending) string {
+		s := p.line.Size
+		return strings.Join(append([]string{p.line.Type, s.Reference, fmt.Sprint(s.Width == nil, s.Height == nil, s.Sill == nil)}, p.line.Details...), "\x00")
+	}
+	slices.SortStableFunc(all, func(a, b pending) int {
+		return cmp.Or(cmp.Compare(alike(a), alike(b)), cmp.Compare(value(a.line.Size.Width), value(b.line.Size.Width)),
+			cmp.Compare(value(a.line.Size.Height), value(b.line.Size.Height)), cmp.Compare(value(a.line.Size.Sill), value(b.line.Size.Sill)))
+	})
+	widen := func(low, high, v *float64) (*float64, *float64, bool) {
+		if v == nil {
+			return nil, nil, true
+		}
+		a, b := math.Min(*low, *v), math.Max(*high, *v)
+		return &a, &b, b-a <= tolerance
+	}
+	var sizes []*Size
+	var of []string
+	chosen := make([]int, len(all))
+	for i, p := range all {
+		s := p.line.Size
+		s.WidthMax, s.HeightMax, s.SillMax = s.Width, s.Height, s.Sill
+		key := alike(p)
+		chosen[i] = -1
+		for j, have := range sizes {
+			if of[j] != key {
+				continue
+			}
+			w, wm, okW := widen(have.Width, have.WidthMax, s.Width)
+			h, hm, okH := widen(have.Height, have.HeightMax, s.Height)
+			l, lm, okS := widen(have.Sill, have.SillMax, s.Sill)
+			if okW && okH && okS {
+				have.Width, have.WidthMax, have.Height, have.HeightMax, have.Sill, have.SillMax = w, wm, h, hm, l, lm
+				chosen[i] = j
+				break
+			}
+		}
+		if chosen[i] < 0 {
+			sizes, of, chosen[i] = append(sizes, s), append(of, key), len(sizes)
+		}
+	}
+	for i, p := range all {
+		p.line.Size = sizes[chosen[i]]
+		c.add(p.line, p.room, 1, p.basis, p.id)
+	}
+}
+
 func (c *counter) openings() {
+	var all []pending
 	for _, o := range c.g.Geometry.Openings {
 		var group Group
 		switch {
@@ -473,10 +578,7 @@ func (c *counter) openings() {
 		c.expect(o.Type, i18n.T(c.lang, "width"), 1, size.Width == nil)
 		c.expect(o.Type, i18n.T(c.lang, "height"), 1, size.Height == nil)
 		if group == Windows {
-			// a sill that nobody measured is put at the floor
-			if q := o.SillHeight; q.Value != nil && (q.Provenance != observation.Assumed || *q.Value != 0) {
-				size.Sill = known(q)
-			}
+			size.Sill = sill(o)
 			c.expect(o.Type, i18n.T(c.lang, "sill height"), 1, size.Sill == nil)
 		}
 		var details []string
@@ -499,8 +601,9 @@ func (c *counter) openings() {
 		if o.State != "" && o.State != building.Existing {
 			details = append(details, c.state(o.State))
 		}
-		c.add(Line{Group: group, Type: o.Type, Name: c.typeName(o.Type), Size: size, Details: details}, room, 1, observation.Weakest(classes...), o.ID)
+		all = append(all, pending{Line{Group: group, Type: o.Type, Name: c.typeName(o.Type), Size: size, Details: details}, room, observation.Weakest(classes...), o.ID})
 	}
+	c.bySize(all)
 }
 
 func (c *counter) state(s building.State) string {
@@ -632,10 +735,11 @@ func (c *counter) frame(room string, gangs, n int, basis observation.Provenance,
 // fittings counts the placed nodes and the counted entries, and returns a note for every room that has both of a type.
 func (c *counter) fittings() []string {
 	type frame struct {
-		room  string
-		n     int
-		basis []observation.Provenance
-		ids   []string
+		room   string
+		size   int
+		basis  []observation.Provenance
+		ids    []string
+		wanted bool // something in it has a cover frame
 	}
 	frames := map[string]*frame{}
 	var order []string
@@ -650,31 +754,32 @@ func (c *counter) fittings() []string {
 		}
 		placed[[2]string{n.Room, n.Type}] = true
 		c.thing(thing{n.Type, n.Room, n.Props, n.State, n.Provenance, 1, []string{n.ID}})
-		if !building.HasFrame(n.Type) {
+		// whatever shares a frame, also a blank cover, takes its place in it
+		id, size := n.ID, 1
+		if n.Gang != nil {
+			id, size = n.Gang.ID, n.Gang.Count
+		} else if !building.HasFrame(n.Type) {
 			continue
 		}
-		id := n.ID
-		if n.Gang != nil {
-			id = n.Gang.ID
-		}
 		if frames[id] == nil {
-			frames[id] = &frame{room: n.Room}
+			frames[id] = &frame{room: n.Room, size: size}
 			order = append(order, id)
 		}
-		frames[id].n++
-		frames[id].basis = append(frames[id].basis, n.Provenance)
-		frames[id].ids = append(frames[id].ids, n.ID)
+		f := frames[id]
+		f.basis, f.ids = append(f.basis, n.Provenance), append(f.ids, n.ID)
+		f.wanted = f.wanted || n.Props[cover] != false
 	}
 	for _, id := range order {
-		f := frames[id]
-		c.frame(f.room, f.n, 1, observation.Weakest(f.basis...), f.ids...)
+		if f := frames[id]; f.wanted {
+			c.frame(f.room, f.size, 1, observation.Weakest(f.basis...), f.ids...)
+		}
 	}
 	var notes []string
 	for _, f := range c.b.Fittings {
 		basis := (&observation.Observation{Source: f.Source}).Provenance()
 		gangs := max(f.Gangs, 1)
 		c.thing(thing{f.Type, f.Room, f.Props, "", basis, f.Count * gangs, nil})
-		if building.HasFrame(f.Type) && c.matches(f.Props) {
+		if building.HasFrame(f.Type) && f.Props[cover] != false && c.matches(f.Props) {
 			c.frame(f.Room, gangs, f.Count, basis)
 		}
 		if placed[[2]string{f.Room, f.Type}] && c.wanted(Electrical, f.Type, f.Room) {
@@ -685,12 +790,78 @@ func (c *counter) fittings() []string {
 	return notes
 }
 
+// onOutline says whether a point of the plan lies on the outline of a room, not on a hole inside it.
+func onOutline(x, y float64, outline plane.Ring) bool {
+	for i, a := range outline {
+		b := outline[(i+1)%len(outline)]
+		dx, dy := b[0]-a[0], b[1]-a[1]
+		t := 0.0
+		if l := dx*dx + dy*dy; l > 0 {
+			t = min(max(((x-a[0])*dx+(y-a[1])*dy)/l, 0), 1)
+		}
+		if math.Hypot(x-a[0]-t*dx, y-a[1]-t*dy) <= 5 {
+			return true
+		}
+	}
+	return false
+}
+
+// along walks the edges of a floor or ceiling that lie on the outline of the room, those that only one facet has: it
+// returns their length in the plan and the area between them and height zero.
+func along(s *geometry.Surface, outline plane.Ring) (length, area float64) {
+	if s == nil {
+		return 0, 0
+	}
+	type end [2]float64
+	type edge [2]end
+	key := func(a, b geometry.Point3) edge {
+		p, q := end{a[0], a[1]}, end{b[0], b[1]}
+		if p[0] > q[0] || p[0] == q[0] && p[1] > q[1] {
+			p, q = q, p
+		}
+		return edge{p, q}
+	}
+	count := map[edge]int{}
+	var edges [][2]geometry.Point3
+	for _, f := range s.Facets {
+		for i := range f {
+			a, b := f[i], f[(i+1)%len(f)]
+			count[key(a, b)]++
+			edges = append(edges, [2]geometry.Point3{a, b})
+		}
+	}
+	for _, e := range edges {
+		a, b := e[0], e[1]
+		if count[key(a, b)] == 1 && onOutline((a[0]+b[0])/2, (a[1]+b[1])/2, outline) {
+			l := math.Hypot(b[0]-a[0], b[1]-a[1])
+			length, area = length+l, area+l*(a[2]+b[2])/2
+		}
+	}
+	return length, area
+}
+
+// wallArea is the area of the walls of a room, openings included, in m²: ceiling minus floor, all the way round. It is
+// not ok when the ceiling does not reach all the way round, as then nothing says how high the walls are there. A floor
+// may stop short of a wall, at a stair; the floor along the other walls gives its height there.
+func wallArea(r *geometry.Room) (float64, bool) {
+	// under a level ceiling the clear height says it, also where the ceiling is boxed in at a corner
+	if h := r.ClearHeight; h.Max-h.Min <= level {
+		return r.Perimeter * (h.Min + h.Max) / 2 / 1e6, true
+	}
+	below, floor := along(r.Floor, r.Polygon)
+	above, ceiling := along(r.Ceiling, r.Polygon)
+	if math.Abs(above-r.Perimeter) > r.Perimeter/100 || below < r.Perimeter/2 {
+		return 0, false
+	}
+	return (ceiling/above - floor/below) * r.Perimeter / 1e6, true
+}
+
 func (c *counter) surfaces() {
 	if len(c.sel.Where) > 0 {
 		return
 	}
 	for _, r := range c.g.Geometry.Rooms {
-		if r.State == building.Removed || !c.wanted(Surfaces, "room", r.ID) {
+		if r.State == building.Removed {
 			continue
 		}
 		line := func(kind, unit string, value float64, classes ...observation.Provenance) {
@@ -698,34 +869,46 @@ func (c *counter) surfaces() {
 		}
 		// what takes away from wall and skirting
 		var holes, gaps float64
-		openings := true
+		sizes, sills := true, true
 		for _, o := range c.g.Geometry.Openings {
 			if o.Type == "core:niche" || o.State == building.Removed || !slices.ContainsFunc(o.Rooms[:], func(id *string) bool { return id != nil && *id == r.ID }) {
 				continue
 			}
 			w, h := known(o.Width), known(o.Height)
 			if w == nil || h == nil {
-				openings = false
+				sizes = false
 				continue
 			}
 			holes += *w * *h / 1e6
-			if o.Type == "core:door" || o.Type == "core:passage" {
+			door := o.Type == "core:door" || o.Type == "core:passage"
+			switch s := sill(o); {
+			case s != nil && *s < skirtingHeight, s == nil && door:
 				gaps += *w / 1000
+			case s == nil:
+				sills = false // a window that may or may not reach the floor
 			}
 		}
-		area := r.Area.Value != nil && r.Determined
-		c.expect("floor", i18n.T(c.lang, "area"), 1, !area)
-		if area {
-			line("floor", "m2", *r.Area.Value, r.Area.Provenance)
+		if c.wanted(Surfaces, "floor", r.ID) {
+			area := r.Area.Value != nil && r.Determined
+			c.expect("floor", i18n.T(c.lang, "area"), 1, !area)
+			if area {
+				line("floor", "m2", *r.Area.Value, r.Area.Provenance)
+			}
 		}
-		height := r.ClearHeight.Determined
-		c.expect("wall", i18n.T(c.lang, "area"), 1, !r.Determined || !height || !openings)
-		if r.Determined && height && openings {
-			line("wall", "m2", max(r.Perimeter*(r.ClearHeight.Min+r.ClearHeight.Max)/2/1e6-holes, 0), r.Provenance, r.ClearHeight.Provenance)
+		if c.wanted(Surfaces, "wall", r.ID) {
+			area, round := wallArea(r)
+			ok := r.Determined && r.ClearHeight.Determined && sizes && round
+			c.expect("wall", i18n.T(c.lang, "area"), 1, !ok)
+			if ok {
+				line("wall", "m2", max(area-holes, 0), r.Provenance, r.ClearHeight.Provenance)
+			}
 		}
-		c.expect("skirting", i18n.T(c.lang, "length"), 1, !r.Determined || !openings)
-		if r.Determined && openings {
-			line("skirting", "m", max(r.Perimeter/1000-gaps, 0), r.Provenance)
+		if c.wanted(Surfaces, "skirting", r.ID) {
+			ok := r.Determined && sizes && sills
+			c.expect("skirting", i18n.T(c.lang, "length"), 1, !ok)
+			if ok {
+				line("skirting", "m", max(r.Perimeter/1000-gaps, 0), r.Provenance)
+			}
 		}
 	}
 }
@@ -735,19 +918,20 @@ func (l Line) SizeText(lang string) string {
 	if l.Size == nil {
 		return ""
 	}
-	cm := func(v *float64) string {
-		if v == nil {
+	// whole centimetres, from the smallest to the largest of the line
+	cm := func(low, high *float64) string {
+		if low == nil {
 			return "?"
 		}
-		text := canon.FormatNumber(*v / 10)
-		if lang == "de" {
-			text = strings.Replace(text, ".", ",", 1)
+		text := canon.FormatNumber(math.Round(*low / 10))
+		if high != nil && math.Round(*high/10) != math.Round(*low/10) {
+			text += "–" + canon.FormatNumber(math.Round(*high/10))
 		}
 		return text
 	}
-	text := fmt.Sprintf("%s × %s cm", cm(l.Size.Width), cm(l.Size.Height))
+	text := fmt.Sprintf("%s × %s cm", cm(l.Size.Width, l.Size.WidthMax), cm(l.Size.Height, l.Size.HeightMax))
 	if l.Size.Sill != nil {
-		text += ", " + i18n.T(lang, "sill %s cm", cm(l.Size.Sill))
+		text += ", " + i18n.T(lang, "sill %s cm", cm(l.Size.Sill, l.Size.SillMax))
 	}
 	if reference := referenceName(l.Size.Reference, lang); reference != "" {
 		text += " (" + reference + ")"

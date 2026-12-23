@@ -20,8 +20,12 @@ import (
 )
 
 func house(t testing.TB) *storage.Memory {
+	return example(t, "terraced-house")
+}
+
+func example(t testing.TB, name string) *storage.Memory {
 	t.Helper()
-	root := os.DirFS("../examples/terraced-house")
+	root := os.DirFS("../examples/" + name)
 	files := map[string][]byte{}
 	err := fs.WalkDir(root, ".", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {
@@ -81,7 +85,7 @@ func gaps(l *quantity.List) []string {
 func TestTerracedHouse(t *testing.T) {
 	list, sums := count(t, quantity.Selection{})
 	for kind, want := range map[string]float64{
-		"core:window": 9, "core:door": 9, "elec:socket": 24, "elec:switch": 7, "2 gangs": 4, "1 gang": 25, "hvac:radiator": 9,
+		"core:window": 9, "core:door": 9, "elec:socket": 24, "elec:switch": 7, "3 gangs": 1, "2 gangs": 3, "1 gang": 25, "hvac:radiator": 9,
 	} {
 		if sums[kind] != want {
 			t.Errorf("%s: %v, want %v", kind, sums[kind], want)
@@ -303,8 +307,8 @@ func TestObjectsOfALine(t *testing.T) {
 	}
 	list, _ = count(t, quantity.Selection{Room: "r-parlour", Types: []string{"switch", "frames"}})
 	for _, l := range list.Lines {
-		if l.Type == "frame" && l.Details[0] == "2 gangs" && !slices.Equal(l.Objects, []string{"n-parlour-frame-1", "n-parlour-frame-2"}) {
-			t.Errorf("frame of two: %q", l.Objects)
+		if l.Type == "frame" && l.Details[0] == "3 gangs" && !slices.Equal(l.Objects, []string{"n-parlour-frame-1", "n-parlour-frame-2", "n-parlour-frame-3"}) {
+			t.Errorf("frame of three: %q", l.Objects)
 		}
 	}
 }
@@ -323,5 +327,85 @@ func TestTotals(t *testing.T) {
 	last := list.Lines[len(list.Lines)-1]
 	if !last.Unrecorded || !slices.Equal(last.Details, []string{"kind not recorded"}) || last.Count != 15 {
 		t.Errorf("last line: %+v", last)
+	}
+}
+
+// surface gives the value of one kind of surface room by room.
+func surface(t *testing.T, name, kind string) map[string]float64 {
+	t.Helper()
+	b, g := load(t, example(t, name))
+	list, err := quantity.Of(b, g, quantity.Selection{Types: []string{kind}}, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := map[string]float64{}
+	for _, l := range list.Lines {
+		if l.Type != kind {
+			t.Errorf("asked for %s, got %s", kind, l.Type)
+		}
+		for _, p := range l.Places {
+			result[p.Room] = p.Count
+		}
+	}
+	return result
+}
+
+// Values counted by hand from the geometry of the examples: under a slope the walls follow the ceiling edge by edge.
+func TestSurfaces(t *testing.T) {
+	for _, x := range []struct {
+		example, kind string
+		want          map[string]float64
+	}{
+		{"detached-house", "wall", map[string]float64{"r-bedroom": 30.24, "r-child-1": 30.44, "r-child-2": 24.38, "r-landing": 22, "r-bath": 26.48}},
+		// the studio floor slopes by 52 mm, which counts: with the floor taken at one corner it would be 29.28
+		{"terraced-house", "wall", map[string]float64{"r-studio": 28.66, "r-storage": 21.92, "r-parlour": 31.25}},
+		// 17.75 m round the living room less its door, and 4.02 m of windows that reach the floor
+		{"detached-house", "skirting", map[string]float64{"r-living": 13.73}},
+		{"detached-house", "floor", map[string]float64{"r-living": 24.29}},
+	} {
+		got := surface(t, x.example, x.kind)
+		for room, want := range x.want {
+			if got[room] != want {
+				t.Errorf("%s of %s in %s: %v, want %v", x.kind, room, x.example, got[room], want)
+			}
+		}
+	}
+}
+
+func TestUnknownType(t *testing.T) {
+	b, g := load(t, house(t))
+	for _, name := range []string{"sokcet", "walls", "elec:nothing"} {
+		if _, err := quantity.Of(b, g, quantity.Selection{Types: []string{name}}, "en"); err == nil {
+			t.Errorf("%q gives a list", name)
+		}
+	}
+}
+
+// A KNX push button sits in a cover frame like a switch, unless somebody says it has none.
+func TestPushButtonFrames(t *testing.T) {
+	store := example(t, "detached-house")
+	frames := func() float64 {
+		b, g := load(t, store)
+		list, err := quantity.Of(b, g, quantity.Selection{Types: []string{"frame"}}, "en")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return list.Totals[0].Count
+	}
+	if n := frames(); n != 40 {
+		t.Errorf("%v frames, want 40", n)
+	}
+	b, _ := load(t, store)
+	for _, f := range []building.Fitting{
+		{Type: "net:knx_push_button", Room: "r-hall", Count: 2},
+		{Type: "net:knx_push_button", Room: "r-study", Count: 5, Props: map[string]any{"core.cover_frame": false}},
+	} {
+		if _, err := b.SetFittings(t.Context(), store, []building.Fitting{f}); err != nil {
+			t.Fatal(err)
+		}
+		b, _ = load(t, store)
+	}
+	if n := frames(); n != 42 {
+		t.Errorf("%v frames, want 42", n)
 	}
 }

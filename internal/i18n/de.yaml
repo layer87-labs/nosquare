@@ -606,7 +606,6 @@
 "nosquare count set --room <room> --type <type> --count <n>": "nosquare count set --room <Raum> --type <Art> --count <n>"
 "nosquare quantities": "nosquare quantities"
 "nosquare quantities --format pdf": "nosquare quantities --format pdf"
-"only sockets, switches and data outlets share a frame": "nur Steckdosen, Schalter und Datendosen teilen sich einen Rahmen"
 "page %d": "Seite %d"
 "pcs": "Stück"
 "planned": "geplant"
@@ -658,3 +657,5 @@
 "Radiators": "Heizkörper"
 "kind not recorded": "Art nicht erfasst"
 "Overview": "Übersicht"
+"only sockets, switches, data outlets and push buttons share a frame": "nur Steckdosen, Schalter, Datendosen und Taster teilen sich einen Rahmen"
+"not a type or group, e.g. window, door, socket, switch, frame, radiator, floor, wall or skirting": "keine Art oder Gruppe, z. B. window, door, socket, switch, frame, radiator, floor, wall oder skirting"
