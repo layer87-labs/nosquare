@@ -15,7 +15,7 @@ description: What Nosquare is not, and what does not work yet.
 
 Nosquare is version 0.1. File formats can still change.
 
-- There is no export for BIM programs (IFC) and no import of laser scans.
+- The file for BIM programs (IFC) has the building without its pipes, cables and furniture. There is no import of laser scans.
 - The figures on [accuracy](../accuracy/) come from computed houses. A real house has not been compared yet.
 - The terrain is one flat level. A slope around the house cannot be described.
 - Curved walls are approximated by straight pieces.

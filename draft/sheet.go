@@ -73,6 +73,7 @@ type room struct {
 	Use         string   `json:"use"`
 	ClearHeight *float64 `json:"clear_height"`
 	Ceiling     string   `json:"ceiling"`
+	Floor       string   `json:"floor"` // its covering
 }
 
 type opening struct {
@@ -86,6 +87,8 @@ type opening struct {
 	Height  float64  `json:"height"`
 	Sill    *float64 `json:"sill"`
 	Through []string `json:"through"`
+	Opens   string   `json:"opens_into"` // room
+	Hinge   *place   `json:"hinge"`      // one of the two places of the span
 }
 
 type storey struct {

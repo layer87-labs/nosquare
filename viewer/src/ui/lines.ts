@@ -6,7 +6,7 @@ import type { Format } from '../units.ts';
 import { swatch } from './detail.ts';
 import { h, icon } from './dom.ts';
 
-export const DISCIPLINE_COLORS: Record<string, string> = { water: '#2f7fd1', power: '#8e4fc4', control: '#2e8b3d', gas: '#d9b21f', ventilation: '#1f9e9e', exhaust: '#6b6b6b' };
+export const DISCIPLINE_COLORS: Record<string, string> = { water: '#2f7fd1', irrigation: '#2aa6a0', power: '#8e4fc4', control: '#2e8b3d', gas: '#d9b21f', ventilation: '#1f9e9e', exhaust: '#6b6b6b' };
 
 export function disciplineName(d: string, lang: Lang): string {
   return dict[lang].disciplines[d]?.long ?? d.charAt(0).toUpperCase() + d.slice(1).replaceAll('_', ' ');
@@ -48,7 +48,7 @@ export function linesPanel(model: Model, lang: Lang, format: Format, actions: Li
     const systems = model.geo.systems.filter((s) => on.has(s.id));
     if (!systems.length) return el.append(h('p', { class: 'muted' }, t.linesHint));
 
-    const wet = [...(groups.get('water') ?? []), ...(groups.get('gas') ?? [])];
+    const wet = [...(groups.get('water') ?? []), ...(groups.get('irrigation') ?? []), ...(groups.get('gas') ?? [])];
     if (systems.some((s) => wet.includes(s.id))) {
       const valves = systems.filter((s) => wet.includes(s.id)).flatMap((s) => s.nodes).filter((n) => isShutOff(model, n.type));
       el.append(h('section', {}, h('h3', {}, t.valves), valves.length
@@ -68,13 +68,13 @@ export function linesPanel(model: Model, lang: Lang, format: Format, actions: Li
       }
     }
     const sum = (list: { length: number }[]) => format.meters(list.reduce((n, x) => n + x.length, 0));
-    for (const storey of [...model.storeyIds].reverse()) {
+    for (const storey of [...[...model.storeyIds].reverse(), '']) {
       const rooms = tree.get(storey);
       if (!rooms) continue;
-      el.append(h('section', {}, h('div', { class: 'section-head' }, h('h3', {}, model.storeyName(storey, lang)), h('small', {}, sum([...rooms.values()].flat()))),
+      el.append(h('section', {}, h('div', { class: 'section-head' }, h('h3', {}, storey ? model.storeyName(storey, lang) : t.outdoors), h('small', {}, sum([...rooms.values()].flat()))),
         ...[...rooms].sort((a, b) => Number(a[0] === null) - Number(b[0] === null)).map(([room, lines]) => {
           const list = h('ul', { class: 'items' });
-          const box = h('details', { class: 'room-lines' }, h('summary', {}, icon('chevron', 12), h('span', { class: 'grow' }, room === null ? t.outsideRooms : model.roomName(room, lang)), h('small', {}, `${lines.length} · ${sum(lines)}`)), list);
+          const box = h('details', { class: 'room-lines' }, h('summary', {}, icon('chevron', 12), h('span', { class: 'grow' }, !storey ? t.lines : room === null ? t.outsideRooms : model.roomName(room, lang)), h('small', {}, `${lines.length} · ${sum(lines)}`)), list);
           box.addEventListener('toggle', () => {
             if (!box.open || list.childElementCount) return;
             list.append(...lines.sort((a, b) => b.length - a.length).map((x) => h('li', {}, h('button', { class: 'item', onclick: () => actions.select(x.id) },

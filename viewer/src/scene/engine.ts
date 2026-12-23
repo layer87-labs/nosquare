@@ -285,7 +285,8 @@ export class Engine {
     this.batch.apply(styler);
     const solid = this.state.mode === 'solid';
     this.opaque.castShadow = solid && this.state.view !== 'top';
-    this.ground.visible = solid && this.level === null && this.state.view === 'orbit';
+    const plot = !!this.model.geo.site && this.state.scope !== 'house' && !this.state.explode;
+    this.ground.visible = solid && !plot && this.level === null && this.state.view === 'orbit';
     this.ground.material.opacity = this.theme === 'dark' ? 0.35 : 0.13;
     const indoors = this.state.view === 'walk' ? 1.14 : 1;
     this.sky.intensity = (this.theme === 'dark' ? 2.2 : 2.95) * indoors;

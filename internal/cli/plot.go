@@ -50,16 +50,6 @@ func measureFlag(flags *flag.FlagSet, target **furniture.Measure, name, about st
 	})
 }
 
-func list(text string) []string {
-	var out []string
-	for _, part := range strings.Split(text, ",") {
-		if part = strings.TrimSpace(part); part != "" {
-			out = append(out, part)
-		}
-	}
-	return out
-}
-
 func (a *app) changePlot(ctx context.Context, dir string, origin func() (furniture.Origin, error), do func(*plot.Change, *survey.Catalogue) (string, []string, error)) (result, error) {
 	from, err := origin()
 	if err != nil {
@@ -112,7 +102,7 @@ func (a *app) plotPoint(p plot.Survey) string {
 	return a.t("%s: placed to ± %s, but no measurement checks the others; one more distance would", p.Name, metres(p.Sigma))
 }
 
-func named(n building.Named, lang, otherwise string) string {
+func nameIn(n building.Named, lang, otherwise string) string {
 	if n.Name == nil {
 		return cmp.Or(n.Names[lang], otherwise)
 	}
@@ -351,16 +341,16 @@ func plotListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string) (r
 			elements := []element{}
 			if g.Site != nil {
 				for _, x := range g.Site.Areas {
-					elements = append(elements, element{ID: x.ID, Type: x.Type, Name: named(x.Named, a.lang, x.Type), Area: number(x.Area.Value)})
+					elements = append(elements, element{ID: x.ID, Type: x.Type, Name: nameIn(x.Named, a.lang, x.Type), Area: number(x.Area.Value)})
 				}
 				for _, x := range g.Site.Barriers {
-					elements = append(elements, element{ID: x.ID, Type: x.Type, Name: named(x.Named, a.lang, x.Type), Along: x.Length})
+					elements = append(elements, element{ID: x.ID, Type: x.Type, Name: nameIn(x.Named, a.lang, x.Type), Along: x.Length})
 				}
 				for _, x := range g.Site.Trenches {
-					elements = append(elements, element{ID: x.ID, Type: x.Type, Name: named(x.Named, a.lang, x.Type), Along: x.Length})
+					elements = append(elements, element{ID: x.ID, Type: x.Type, Name: nameIn(x.Named, a.lang, x.Type), Along: x.Length})
 				}
 				for _, x := range g.Site.Objects {
-					elements = append(elements, element{ID: x.ID, Type: x.Type, Name: named(x.Named, a.lang, x.Type)})
+					elements = append(elements, element{ID: x.ID, Type: x.Type, Name: nameIn(x.Named, a.lang, x.Type)})
 				}
 			}
 			for _, e := range elements {

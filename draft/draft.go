@@ -629,6 +629,9 @@ func (d *drafter) storey(s *storey, outline *ring) {
 		if spec.Use != "" {
 			props.Set("core.use", canon.NewString(spec.Use))
 		}
+		if spec.Floor != "" { // no layer: a layer without its thickness would leave the raw heights unknown
+			props.Set("core.floor_covering", canon.NewString(spec.Floor))
+		}
 		out.rooms = append(out.rooms, object(
 			"id", r.id, "name", spec.Name, "type", cmp.Or(spec.Type, "core:room"), "lod", 1.0,
 			"boundary", list(), "floor", object("surface", "level"), "ceiling", object("surface", ceiling),
@@ -804,6 +807,21 @@ func (d *drafter) opening(storey string, spec *opening) *canon.Node {
 	entry.Set("jambs", object("inside", jambs))
 	entry.Set("reference", canon.NewString(reference))
 	entry.Set("props", object(drawnBy, d.spec.Drawing.Number))
+	if spec.Opens != "" {
+		if into := "r-" + spec.Opens; into != room && into != to {
+			d.fail(id, "%s is on neither side of the opening", into)
+		} else {
+			entry.Set("swing", canon.NewString(into))
+		}
+	}
+	if spec.Hinge != nil {
+		at := d.coordinate(axes[h.axis], *spec.Hinge, id)
+		if n := slices.Index(along[:], at); n < 0 {
+			d.fail(id, "the hinge has to be one of the two places of the span")
+		} else {
+			entry.Set("hinge", canon.NewString(jambs[n]))
+		}
+	}
 	var upper []string
 	for _, name := range spec.Through {
 		above := "r-" + name

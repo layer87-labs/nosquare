@@ -2,11 +2,11 @@ import type { Geometry, P3 } from './contract.ts';
 import { parseGeometry } from './contract.ts';
 import { dict, type Lang } from './i18n.ts';
 import { busy, type Live } from './live.ts';
-import { Model, type Trace } from './model.ts';
+import { isOutside, Model, type Trace } from './model.ts';
 import { PropertyColors, propertyKeys, propertyName, propertyText, REST } from './properties.ts';
 import { Engine } from './scene/engine.ts';
 import type { Theme } from './scene/styles.ts';
-import { type ColorBy, decodeState, encodeState, initialState, type Mode, type View, type ViewState } from './state.ts';
+import { type ColorBy, decodeState, encodeState, initialState, type Mode, type Scope, type View, type ViewState } from './state.ts';
 import css from './styles.css?inline';
 import { disciplineGroups } from './disciplines.ts';
 import { DISCIPLINE_COLORS, disciplineName, disciplineShort, linesPanel } from './ui/lines.ts';
@@ -71,6 +71,8 @@ export class NosquareViewer extends HTMLElement {
   private state: ViewState = initialState();
   private tool: Tool = null;
   private scope: 'run' | 'path' = 'run';
+  /** Where in the garden somebody clicked, mm. */
+  private spot: P3 | null = null;
   private trace: Trace | null = null;
   private side: 'tree' | 'lines' | 'layers' = 'tree';
   private sideOpen = false;
@@ -305,6 +307,9 @@ export class NosquareViewer extends HTMLElement {
       storeys.append(b);
     }
     const explode = button('explode', t.explodeHint, () => this.patch({ explode: !this.state.explode, storey: null, room: null, cam: null, view: 'orbit' }, true), 'X');
+    const scopes = new Map((['house', 'all', 'plot'] as const).map((x) => [x, h('button', { role: 'radio', onclick: () => this.setScope(x) }, t.scopes[x])]));
+    const earth = button('earth', t.earthHint, () => this.toggleEarth(), 'G');
+    const plot = model.geo.site ? h('div', { class: 'group card plot' }, h('div', { class: 'segmented storeys', role: 'radiogroup', 'aria-label': t.scope }, ...scopes.values()), earth) : null;
     const crumb = h('button', { class: 'crumb', hidden: true, onclick: () => this.leaveRoom() });
 
     const menu = button('menu', t.menu, () => this.toggleSide(), 'B');
@@ -343,10 +348,10 @@ export class NosquareViewer extends HTMLElement {
       h('div', { class: 'group' }, toggles.cover, ...(embed ? [] : [toggles.section, toggles.dims, toggles.labels, toggles.measure, model.controls.length ? toggles.controls : null, hasLamps ? toggles.demo : null]), tool('home', 'home', t.home, () => this.goHome(), 'H')));
 
     const tree = treePanel(model, this.language, {
-      select: (id) => this.reveal(id), focus: (id) => this.focusRoom(id), storey: (id) => this.showStorey(id), patch: (p) => this.patch(p), only: (ids) => this.onlySystems(ids),
+      select: (id) => this.reveal(id), focus: (id) => this.focusRoom(id), storey: (id) => this.showStorey(id), patch: (p) => this.patch(p), only: (ids) => this.onlySystems(ids), scope: (scope) => this.setScope(scope),
     });
     const layers = layersPanel(model, this.language, format, {
-      select: (id) => this.reveal(id), focus: (id) => this.focusRoom(id), storey: (id) => this.showStorey(id), patch: (p) => this.patch(p), only: (ids) => this.onlySystems(ids),
+      select: (id) => this.reveal(id), focus: (id) => this.focusRoom(id), storey: (id) => this.showStorey(id), patch: (p) => this.patch(p), only: (ids) => this.onlySystems(ids), scope: (scope) => this.setScope(scope),
     });
     const lines = linesPanel(model, this.language, format, { select: (id) => this.reveal(id), systems: (ids) => this.chooseSystems(ids) });
     const groups = disciplineGroups(model);
@@ -370,7 +375,7 @@ export class NosquareViewer extends HTMLElement {
     const colors = h('div', { class: 'colors card', role: 'status', hidden: true }, h('b'), h('div', { class: 'legend' }),
       h('button', { class: 'reset', onclick: () => this.patch({ color: 'natural' }) }, t.naturalAgain, h('kbd', {}, 'Esc')));
     const live = h('button', { class: 'chip live', hidden: true, 'data-tip': t.live.show, onclick: () => this.showBusy() });
-    const centre = h('div', { class: 'centre' }, model.storeyIds.length > 1 ? h('div', { class: 'group card' }, storeys, explode) : null,
+    const centre = h('div', { class: 'centre' }, h('div', { class: 'shown' }, model.storeyIds.length > 1 ? h('div', { class: 'group card' }, storeys, explode) : null, plot),
       chips.size && !embed ? h('div', { class: 'chips', role: 'group', 'aria-label': t.disciplinesTitle }, ...chips.values()) : null, live, crumb, colors);
     const tip = h('div', { class: 'tip', hidden: true, 'aria-hidden': 'true' });
     const root = h('div', { class: `root ${this.themeName}${embed ? ' embed' : ''}${Number(remembered('tools')) < 3 ? ' new' : ''}`, onkeydown: (e: KeyboardEvent) => this.shortcut(e) },
@@ -381,7 +386,7 @@ export class NosquareViewer extends HTMLElement {
         embed ? (full ? h('a', { class: 'card open-full', href: full, target: '_blank', rel: 'noopener', 'data-tip': t.openFull, 'aria-label': t.openFull }, icon('full', 18)) : h('span')) : settings),
       side, detail, h('div', { class: 'bottom' }, hint, section.el, dock), toast, north, palette.dialog, tip);
     this.bindTips(root, tip);
-    return { root, stage, canvas, storeyButtons, explode, crumb, menu, views, modes, toggles, tree, layers, lines, chips, groups, tabs, side, detail, section, hint, toast, palette, slot, dock, centre, colors, live, north, format };
+    return { root, stage, canvas, storeyButtons, explode, scopes, earth, crumb, menu, views, modes, toggles, tree, layers, lines, chips, groups, tabs, side, detail, section, hint, toast, palette, slot, dock, centre, colors, live, north, format };
   }
 
   /** After three uses the words below the icons go where space is short. */
@@ -491,6 +496,7 @@ export class NosquareViewer extends HTMLElement {
     if (before.sel !== next.sel) {
       this.scope = 'run';
       if (next.sel) engine.hidden.delete(next.sel);
+      if (!next.sel) this.spot = null;
       this.emit('nosquare-select', { id: next.sel, kind: next.sel ? model.entities.get(next.sel)?.kind : null });
     }
     this.trace = next.sel ? model.trace(next.sel) : null;
@@ -511,7 +517,17 @@ export class NosquareViewer extends HTMLElement {
   }
 
   private showStorey(id: string | null) {
-    this.patch({ storey: id, room: null, explode: false, cam: null, view: this.state.view === 'walk' ? 'orbit' : this.state.view }, true);
+    this.patch({ storey: id, room: null, explode: false, cam: null, ...(id && this.state.scope === 'plot' ? { scope: 'all' as const } : {}), view: this.state.view === 'walk' ? 'orbit' : this.state.view }, true);
+  }
+  /** House, plot or both. A storey shown alone has no garden around it, so it is left. */
+  private setScope(scope: Scope) {
+    this.patch({ scope, storey: null, room: null, explode: false, cam: null, view: this.state.view === 'walk' ? 'orbit' : this.state.view }, true);
+  }
+  private toggleEarth() {
+    const earth = !this.state.earth;
+    const hidden = this.state.scope === 'house' || this.engine?.level !== null || this.state.explode;
+    if (earth && hidden) this.patch({ earth, scope: 'all', storey: null, room: null, explode: false, cam: null }, true);
+    else this.patch({ earth });
   }
   private leaveRoom() {
     const { room, sel } = this.state;
@@ -550,6 +566,17 @@ export class NosquareViewer extends HTMLElement {
     if (e.kind === 'room') return this.focusRoom(id);
     const p: Partial<ViewState> = { sel: id, cam: null };
     const { storey, room } = this.state;
+    if (isOutside(e)) {
+      const garden = e.kind !== 'segment' || this.state.storey === null; // a line into the garden also has a part in the house
+      if (garden) Object.assign(p, { storey: null, room: null, explode: false });
+      if (garden && this.state.scope === 'house') p.scope = 'all';
+      if (['node', 'segment', 'trench'].includes(e.kind)) p.earth = true;
+      this.spot = null;
+      this.patch(p);
+      this.engine?.zoomTo(id);
+      return;
+    }
+    if (this.state.scope === 'plot') p.scope = 'all';
     if (room && !e.rooms.includes(room)) p.room = null;
     if (storey && e.storey && e.storey !== storey) p.storey = e.storey;
     if (!storey && e.storey && this.state.mode === 'solid' && e.kind !== 'roof' && !this.state.explode) p.storey = e.storey;
@@ -643,6 +670,8 @@ export class NosquareViewer extends HTMLElement {
     if (!ui || !model) return;
     const t = dict[this.language];
     for (const [id, b] of ui.storeyButtons) b.setAttribute('aria-checked', String(id === state.storey));
+    for (const [x, b] of ui.scopes) b.setAttribute('aria-checked', String(x === state.scope && !state.storey && !state.room && !state.explode));
+    ui.earth.setAttribute('aria-pressed', String(state.earth));
     ui.explode.setAttribute('aria-pressed', String(state.explode));
     for (const [k, b] of Object.entries(ui.views)) b.setAttribute('aria-checked', String(k === state.view));
     for (const [k, b] of Object.entries(ui.modes)) b.setAttribute('aria-checked', String(k === state.mode));
@@ -716,7 +745,7 @@ export class NosquareViewer extends HTMLElement {
     const same = ui.detail.dataset.for === e.id;
     ui.detail.dataset.for = e.id;
     ui.detail.replaceChildren(detailPanel(e, {
-      model, format: ui.format, lang: this.language, room: state.room, storey: state.storey, trace: this.trace, scope: this.scope, lit: this.engine!.lit, live: this.now && { now: this.engine!.live.get(e.id) },
+      model, format: ui.format, lang: this.language, room: state.room, storey: state.storey, trace: this.trace, scope: this.scope, spot: this.spot, lit: this.engine!.lit, live: this.now && { now: this.engine!.live.get(e.id) },
       actions: {
         select: (id) => this.reveal(id),
         focus: (room) => (room ? this.focusRoom(room) : this.leaveRoom()),
@@ -742,6 +771,7 @@ export class NosquareViewer extends HTMLElement {
   }
   private refreshOverlay() {
     if (!this.engine || !this.ui) return;
+    this.engine.overlay.spot = this.spot;
     this.engine.overlay.update(this.ui.format, this.language);
     this.engine.invalidate();
   }
@@ -864,7 +894,13 @@ export class NosquareViewer extends HTMLElement {
       return;
     }
     if (entity.kind === 'room' && this.state.view !== 'walk' && this.state.room !== entity.id && (engine.level !== null || this.state.explode || this.state.view === 'top')) return this.focusRoom(entity.id);
-    this.patch({ sel: entity.id === this.state.sel ? null : entity.id });
+    // On the ground the place matters: every click asks what lies there.
+    const ground = entity.kind === 'plot' || entity.kind === 'area';
+    const same = entity.id === this.state.sel && !ground;
+    this.spot = same || !isOutside(entity) ? null : hit.point;
+    const again = entity.id === this.state.sel;
+    this.patch({ sel: same ? null : entity.id });
+    if (again) this.renderDetail();
   }
 
   /** Moves the focus into the 3D view. */
@@ -893,6 +929,7 @@ export class NosquareViewer extends HTMLElement {
     const key = e.key.toLowerCase();
     const walk = this.state.view === 'walk';
     const run: Record<string, () => void> = {
+      ...(this.model?.geo.site ? { g: () => this.toggleEarth(), p: () => this.setScope(({ house: 'all', all: 'plot', plot: 'house' } as const)[this.state.scope]) } : {}),
       '/': () => this.openPalette(), b: () => this.toggleSide(), 1: () => this.setView('orbit'), 2: () => this.setView('top'), 3: () => this.setView('walk'),
       4: () => this.patch({ mode: 'solid' }), 5: () => this.patch({ mode: 'xray' }), 6: () => this.patch({ mode: 'wire' }), c: () => this.patch({ cover: !this.state.cover }),
       v: () => this.toggleSection(), m: () => this.toggleDims(), n: () => this.patch({ labels: !this.state.labels }), l: () => this.setTool('measure'), r: () => this.patch({ controls: !this.state.controls }),
@@ -925,6 +962,8 @@ export class NosquareViewer extends HTMLElement {
       { label: t.whole, icon: 'building', run: () => this.showStorey(null) },
       ...model.storeyIds.map((id): Command => ({ label: model.storeyName(id, this.language), icon: 'layers', run: () => this.showStorey(id) })),
       { label: t.explode, icon: 'explode', keys: 'X', run: () => this.patch({ explode: !this.state.explode, storey: null, room: null, cam: null, view: 'orbit' }, true) },
+      ...(model.geo.site ? [...ui.scopes.keys()].map((x): Command => ({ label: t.scopes[x], icon: 'home', keys: 'P', run: () => this.setScope(x) })) : []),
+      ...(model.geo.site ? [{ label: t.earth, icon: 'earth', keys: 'G', run: () => this.toggleEarth() } as Command] : []),
       ...[...ui.groups].map(([d, ids]): Command => ({ label: disciplineName(d, this.language), words: t.disciplines[d]?.words, icon: 'layers', run: () => { this.openLines(); this.onlySystems(ids); } })),
       ...[...new Set(model.geo.systems.map((s) => s.type))].map((type): Command => ({
         label: `${t.only}: ${model.typeName(type, this.language)}`, icon: 'layers', run: () => this.onlySystems(model.geo.systems.filter((s) => s.type === type).map((s) => s.id)),
@@ -962,6 +1001,8 @@ interface Ui {
   canvas: HTMLCanvasElement;
   storeyButtons: Map<string | null, HTMLButtonElement>;
   explode: HTMLButtonElement;
+  scopes: Map<Scope, HTMLButtonElement>;
+  earth: HTMLButtonElement;
   crumb: HTMLButtonElement;
   menu: HTMLButtonElement;
   views: Record<View, HTMLButtonElement>;

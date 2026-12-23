@@ -213,6 +213,16 @@ func (p *Page) Text(d *Document, x, y float64, text string, f Font, size float64
 		num(color.R), num(color.G), num(color.B), num(x), num(y), literal(encode(text)))
 }
 
+// TextUp writes a text turned by a quarter, read from bottom to top. x is its base line, y where it begins.
+func (p *Page) TextUp(d *Document, x, y float64, text string, f Font, size float64, color Color) {
+	if text == "" {
+		return
+	}
+	p.boxes = append(p.boxes, box{x - 0.72*size, y, x + 0.2*size, y + d.TextWidth(text, f, size), math.Inf(1), text})
+	fmt.Fprintf(&p.ops, "BT /F%d %s Tf %s %s %s rg 0 1 -1 0 %s %s Tm %s Tj ET\n", f, num(size),
+		num(color.R), num(color.G), num(color.B), num(x), num(y), literal(encode(text)))
+}
+
 // Rect fills a rectangle.
 func (p *Page) Rect(x, y, w, h float64, fill Color) {
 	fmt.Fprintf(&p.ops, "%s %s %s rg %s %s %s %s re f\n", num(fill.R), num(fill.G), num(fill.B), num(x), num(y), num(w), num(h))

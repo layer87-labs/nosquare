@@ -151,19 +151,19 @@ func digNames(g *geometry.Geometry, lang string) map[string]string {
 	kind := func(t string) string { return cmp.Or(g.Types[t].Names[lang], g.Types[t].Names["en"], t) }
 	for _, s := range g.Systems {
 		for _, n := range s.Nodes {
-			nodes[n.ID] = named(n.Named, lang, kind(n.Type))
+			nodes[n.ID] = nameIn(n.Named, lang, kind(n.Type))
 			names[n.ID] = nodes[n.ID]
 		}
 	}
 	for _, s := range g.Systems {
 		for _, x := range s.Segments {
 			to, _, _ := strings.Cut(x.To, "/")
-			names[x.ID] = named(x.Named, lang, named(s.Named, lang, kind(s.Type))+" → "+cmp.Or(nodes[to], to))
+			names[x.ID] = nameIn(x.Named, lang, nameIn(s.Named, lang, kind(s.Type))+" → "+cmp.Or(nodes[to], to))
 		}
 	}
 	if g.Site != nil {
 		for _, t := range g.Site.Trenches {
-			names[t.ID] = named(t.Named, lang, kind(t.Type))
+			names[t.ID] = nameIn(t.Named, lang, kind(t.Type))
 		}
 	}
 	return names
