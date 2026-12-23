@@ -110,7 +110,7 @@ func (l *loader) references(ctx context.Context) error {
 	r.need(datum.XAxisTo, place, categoryPoint)
 	r.need(datum.Storey, place, categoryStorey)
 	for _, check := range []func(){
-		r.allPoints, r.allStoreys, r.allRooms, r.allElements, r.allSystems, r.allBindings, r.allFittings, r.allBoards,
+		r.allPoints, r.allStoreys, r.allRooms, r.allElements, r.allSystems, r.allBindings, r.allFittings, r.allBoards, r.allFound,
 		func() { l.b.withdrawn = r.observations(l.b.Sessions) },
 	} {
 		if err := ctx.Err(); err != nil {

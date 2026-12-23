@@ -19,3 +19,4 @@ properties:
   - {key: "core.outlet_kind", names: {en: "Outlet kind", de: "Dosenart"}, kind: "choice", for: ["net:outlet"], choices: [{value: "data", names: {en: "Data", de: "Netzwerk"}, words: ["data outlet", "netzwerkdose", "lan-dose", "datendose"]}, {value: "aerial", names: {en: "Aerial", de: "Antenne"}, words: ["aerial socket", "antennendose", "tv socket", "fernsehdose"]}, {value: "phone", names: {en: "Telephone", de: "Telefon"}, words: ["phone socket", "telefondose"]}]}
   - {key: "core.cover_frame", names: {en: "Cover frame", de: "Abdeckrahmen"}, kind: "yes_no", for: ["elec:socket", "elec:switch", "net:outlet", "net:knx_push_button"]}
   - {key: "elec.power", names: {en: "Power", de: "Leistung"}, kind: "number", unit: "W", min: 0, max: 100000, for: ["elec:socket", "elec:connection", "elec:luminaire", "elec:spotlight"]}
+  - {key: "elec.three_phase", names: {en: "Three phase", de: "Drehstrom"}, kind: "yes_no", for: ["elec:connection", "elec:socket"]}

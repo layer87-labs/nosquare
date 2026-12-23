@@ -126,6 +126,13 @@ var rules = map[string]struct {
 	"slab_below_ceiling":         {Anomaly, "raw slab reaches %s mm below the ceilings under it"},
 	"raw_height_not_convertible": {Undetermined, "raw height cannot be converted: floor or ceiling build-up is unknown"},
 	"open_question":              {Question, "%s"},
+	"found_open_end":             {Question, "found line %d (%s): %d end(s) not known"},
+	"device_outside_row":         {Anomaly, "%s does not fit into its row as recorded"},
+	"devices_overlap":            {Anomaly, "%s and %s are recorded at the same place"},
+	"breaker_without_circuit":    {Question, "%s: no circuit is recorded"},
+	"circuit_without_breaker":    {Question, "no breaker is recorded for this circuit"},
+	"socket_circuit_without_rcd": {Question, "%s feeds sockets and no residual current device is recorded in front of it"},
+	"three_phase_on_one":         {Anomaly, "%s is recorded on one phase and feeds a three phase consumer"},
 	"unregistered_type":          {Info, "type is not registered and is drawn generically"},
 }
 
@@ -183,6 +190,7 @@ func Run(ctx context.Context, b *building.Building, r *geometry.Result, stored s
 	c.freeObjects()
 	c.drawings()
 	c.slabs()
+	c.boards()
 	for name, t := range c.g.Types {
 		if !t.Registered {
 			c.add(newFinding("unregistered_type", []string{name}))

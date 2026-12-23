@@ -31,6 +31,7 @@ var fileKinds = []struct{ pattern, part string }{
 	{findingsPath, ""},
 	{entriesPath, ""},
 	{boardsPath, ""},
+	{foundPath, ""},
 	{"types/**.yaml", ""},
 	{"sheets/*.json", ""}, // which number of a printed sheet stands for which value
 	{"sheets/latest", ""},
