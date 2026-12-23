@@ -122,6 +122,7 @@ func commands() []command {
 		{"board set", "<label> [directory]", "change a device", boardSetCommand},
 		{"board remove", "<label> [directory]", "take a device out of the record", boardRemoveCommand},
 		{"board list", "[directory]", "what is in the boxes: devices, circuits, rooms and phases", boardListCommand},
+		{"board print", "[directory]", "the sheet for the door of a box as PDF", boardPrintCommand},
 		{"todo add", "[directory]", "write down a question, contradiction, job or defect", todoAddCommand},
 		{"todo take", "<finding-id> [directory]", "put a finding of check on the list; it closes when the measurements agree", todoTakeCommand},
 		{"todo set", "<number> [directory]", "change an entry: state, answer, who, due date", todoSetCommand},

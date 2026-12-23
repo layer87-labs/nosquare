@@ -1,11 +1,14 @@
 package cli
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"errors"
 	"flag"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -429,5 +432,43 @@ func boardListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string) (
 			out.next = "nosquare board add <node> --kind breaker --label F1"
 		}
 		return out, nil
+	})
+}
+
+func boardPrintCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (result, error) {
+	only := flags.String("board", "", "node of one box (default: all)")
+	format := flags.String("format", "pdf", "pdf: the sheet for the door")
+	landscape := flags.Bool("landscape", false, "paper across")
+	title := flags.String("title", "", "heading instead of the name of the box")
+	target := flags.String("output", "", "file to write (default: <building>-board.<format>)")
+	return a.withResult(0, func(ctx context.Context, d derived, _ []string) (result, error) {
+		view := board.Of(d.b, d.r, a.lang)
+		if len(view.Boxes) == 0 {
+			return result{}, fault.New(fault.Ref, "board", "no boxes recorded yet")
+		}
+		options := board.Print{Landscape: *landscape, Title: *title}
+		if *only != "" {
+			node, err := boxNode(d.b, *only)
+			if err != nil {
+				return result{}, err
+			}
+			options.Boards = []string{node}
+		}
+		var content bytes.Buffer
+		switch *format {
+		case "pdf":
+			if err := view.WritePDF(&content, options); err != nil {
+				return result{}, err
+			}
+		default:
+			return result{}, fault.New(fault.Usage, "--format", "has to be pdf")
+		}
+		file := cmp.Or(*target, filepath.Base(d.root)+"-board."+*format)
+		if err := os.WriteFile(file, content.Bytes(), 0o644); err != nil {
+			return result{}, fault.Wrap(fault.IO, file, err)
+		}
+		return result{data: struct {
+			File string `json:"file"`
+		}{file}, lines: []string{a.t("wrote %s", file)}, next: "print it at 100 % and put it into the door of the box"}, nil
 	})
 }

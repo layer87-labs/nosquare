@@ -5,6 +5,9 @@ package board
 
 import (
 	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"slices"
 	"strings"
 
@@ -28,6 +31,8 @@ type Item struct {
 	ResidualID string    `json:"residual_id,omitempty"`
 	Phases     []string  `json:"phases,omitempty"`
 	Channels   []Channel `json:"channels,omitempty"`
+	// AlsoFedBy are other devices that serve something this one serves directly.
+	AlsoFedBy []string `json:"also_fed_by,omitempty"`
 }
 
 // Channel is an output of an actuator or a port of a patch panel.
@@ -48,10 +53,13 @@ type Box struct {
 	Date    string  `json:"date,omitempty"`
 	Note    string  `json:"note,omitempty"`
 	Items   []*Item `json:"items"`
+	// Version changes with anything that a print of the box shows.
+	Version string `json:"version"`
 }
 
 // View is a building seen from its boards.
 type View struct {
+	g     *geometry.Result
 	Boxes []*Box
 
 	b     *building.Building
@@ -59,6 +67,11 @@ type View struct {
 	room  map[string]string // of a node
 	rooms map[string]building.Named
 	items map[string]*Item // by device id
+	// built once, see index
+	order            []*building.Device
+	circuit, serves  map[string][]string
+	front, behind    map[string][]*building.Device
+	serving, listing map[string][]*building.Device
 }
 
 // Label is what people call the device.
@@ -113,7 +126,9 @@ func name(n building.Named, lang, otherwise string) string {
 
 // Of builds the view. Rooms come from where the nodes are placed.
 func Of(b *building.Building, g *geometry.Result, lang string) *View {
-	v := &View{b: b, lang: lang, room: map[string]string{}, rooms: map[string]building.Named{}, items: map[string]*Item{}}
+	v := &View{b: b, g: g, lang: lang, room: map[string]string{}, rooms: map[string]building.Named{}, items: map[string]*Item{},
+		circuit: map[string][]string{}, front: map[string][]*building.Device{}, behind: map[string][]*building.Device{},
+		serves: map[string][]string{}, serving: map[string][]*building.Device{}, listing: map[string][]*building.Device{}}
 	storeys, nodes := map[string]building.Named{}, map[string]*geometry.Node{}
 	for _, s := range g.Geometry.Storeys {
 		storeys[s.ID] = s.Named
@@ -128,6 +143,11 @@ func Of(b *building.Building, g *geometry.Result, lang string) *View {
 	}
 	for _, x := range b.Boards {
 		box := &Box{Node: x.Node, Name: x.Node, Rows: x.Rows, Modules: x.Modules, Date: x.Date, Note: x.Note, Items: []*Item{}}
+		// a box whose place is not measured yet is not in the geometry, but it has its name
+		if n := b.Node(x.Node); n != nil && nodes[x.Node] == nil {
+			t, _ := b.Registry.Type(n.Type)
+			box.Name = name(n.Named, lang, cmp.Or(t.Names[lang], t.Names["en"], x.Node))
+		}
 		if n := nodes[x.Node]; n != nil {
 			t, _ := b.Registry.Type(n.Type)
 			box.Name = name(n.Named, lang, cmp.Or(t.Names[lang], t.Names["en"], x.Node))
@@ -147,12 +167,85 @@ func Of(b *building.Building, g *geometry.Result, lang string) *View {
 		}
 		v.Boxes = append(v.Boxes, box)
 	}
+	v.index()
 	for i, x := range b.Boards {
 		if d, on := b.Device(x.FedBy); d != nil {
 			v.Boxes[i].FedBy = Label(d) + " · " + v.Box(on.Node).Name
+			// the device that feeds a box serves the rooms of everything in it
+			v.items[d.ID].Rooms = v.Off(d.ID).Rooms
 		}
 	}
+	for _, box := range v.Boxes {
+		for _, x := range box.Items {
+			x.AlsoFedBy = v.alsoFedBy(x)
+		}
+	}
+	for _, box := range v.Boxes {
+		box.Version = v.version(box)
+	}
 	return v
+}
+
+// alsoFedBy names the devices besides x that serve what x serves directly, leaving out those in front of or behind it.
+func (v *View) alsoFedBy(x *Item) []string {
+	d := x.Device
+	if d.Kind == "blank" || d.Kind == "free" {
+		return nil
+	}
+	found := map[string]bool{}
+	for _, n := range v.serves[d.ID] {
+		for _, other := range v.serving[n] {
+			found[other.ID] = true
+		}
+	}
+	for _, c := range circuitsOf(d) {
+		for _, other := range v.listing[c] {
+			found[other.ID] = true
+		}
+	}
+	var result []string
+	for _, other := range v.order {
+		if !found[other.ID] || other == d || slices.Contains(v.front[d.ID], other) || slices.Contains(v.front[other.ID], d) {
+			continue
+		}
+		name := Label(other)
+		if item := v.items[other.ID]; item.Board != x.Board {
+			name += " (" + v.Box(item.Board).Name + ")"
+		}
+		result = append(result, name)
+	}
+	return result
+}
+
+// version is a short hash of the record of a box and of the names a print takes from elsewhere, in all languages.
+func (v *View) version(box *Box) string {
+	printed := []any{v.b.Board(box.Node)}
+	named := func(id string) {
+		if n := v.b.Node(id); n != nil {
+			printed = append(printed, n.Named)
+		}
+		if r, ok := v.rooms[v.room[id]]; ok {
+			printed = append(printed, r)
+		}
+	}
+	named(box.Node)
+	for _, x := range box.Items {
+		for _, c := range circuitsOf(x.Device) {
+			if s := v.b.System(c); s != nil {
+				printed = append(printed, s.Named)
+			}
+		}
+		// and what lies behind it, also in other boxes: its rooms are printed with this device
+		for _, other := range v.behind[x.Device.ID] {
+			for _, n := range v.serves[other.ID] {
+				named(n)
+			}
+		}
+		printed = append(printed, x.AlsoFedBy, x.Residual, x.Feeder, x.Phases)
+	}
+	data, _ := json.Marshal(printed) // a loaded board holds nothing that JSON cannot
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:3])
 }
 
 // Box returns a board of the view by its node, or nil.
@@ -196,17 +289,40 @@ func (v *View) chain(d *building.Device, board *building.Board) []*building.Devi
 
 // nodes of a circuit, without the box itself.
 func (v *View) nodes(circuit string) []string {
-	s := v.b.System(circuit)
-	if s == nil {
-		return nil
+	if nodes, ok := v.circuit[circuit]; ok {
+		return nodes
 	}
 	var result []string
-	for _, n := range s.Nodes {
-		if n.State != building.Removed && v.b.Board(n.ID) == nil {
+	if s := v.b.System(circuit); s != nil {
+		for _, n := range v.b.Reached(s) {
 			result = append(result, n.ID)
 		}
 	}
+	v.circuit[circuit] = result
 	return result
+}
+
+// index works out once what every device serves and lies behind, so that the questions do not compare every device
+// with every node again.
+func (v *View) index() {
+	for _, x := range v.b.Boards {
+		for _, d := range x.Devices {
+			v.order = append(v.order, d)
+			v.front[d.ID] = v.chain(d, x)
+			for _, f := range v.front[d.ID] {
+				v.behind[f.ID] = append(v.behind[f.ID], d)
+			}
+			nodes := v.served(d)
+			slices.Sort(nodes)
+			v.serves[d.ID] = slices.Compact(nodes)
+			for _, n := range v.serves[d.ID] {
+				v.serving[n] = append(v.serving[n], d)
+			}
+			for _, c := range slices.Compact(slices.Sorted(slices.Values(circuitsOf(d)))) {
+				v.listing[c] = append(v.listing[c], d)
+			}
+		}
+	}
 }
 
 func (v *View) roomNames(nodes []string) []string {
@@ -300,6 +416,15 @@ type Behind struct {
 	Rooms     []string `json:"rooms"`
 }
 
+// circuitsOf are the circuits a device protects itself or through its channels.
+func circuitsOf(d *building.Device) []string {
+	circuits := slices.Clone(d.Circuits)
+	for _, c := range d.Channels {
+		circuits = append(circuits, c.Circuits...)
+	}
+	return circuits
+}
+
 // Off says what a device feeds according to the record. It returns nil for an unknown device.
 func (v *View) Off(id string) *Behind {
 	d, _ := v.b.Device(id)
@@ -308,35 +433,37 @@ func (v *View) Off(id string) *Behind {
 	}
 	result := &Behind{Item: v.items[id], Devices: []*Item{}, AlsoFedBy: []*Item{}, Circuits: []string{}, Nodes: []string{}}
 	var circuits, nodes []string
-	for _, x := range v.b.Boards {
-		for _, other := range x.Devices {
-			if slices.Contains(v.chain(other, x), d) {
-				if other != d && other.Kind != "blank" && other.Kind != "free" {
-					result.Devices = append(result.Devices, v.items[other.ID])
-				}
-				circuits = append(circuits, other.Circuits...)
-				for _, c := range other.Channels {
-					circuits = append(circuits, c.Circuits...)
-				}
-				nodes = append(nodes, v.served(other)...)
-			}
+	behind := map[string]bool{}
+	for _, other := range v.behind[d.ID] {
+		behind[other.ID] = true
+		if other != d && other.Kind != "blank" && other.Kind != "free" {
+			result.Devices = append(result.Devices, v.items[other.ID])
 		}
+		circuits = append(circuits, circuitsOf(other)...)
+		nodes = append(nodes, v.serves[other.ID]...)
 	}
 	slices.Sort(circuits)
+	circuits = slices.Compact(circuits)
 	slices.Sort(nodes)
 	nodes = slices.Compact(nodes)
-	for _, x := range v.b.Boards {
-		for _, other := range x.Devices {
-			shared := func(n string) bool {
-				_, found := slices.BinarySearch(nodes, n)
-				return found
-			}
-			if !slices.Contains(v.chain(other, x), d) && slices.ContainsFunc(v.served(other), shared) {
-				result.AlsoFedBy = append(result.AlsoFedBy, v.items[other.ID])
-			}
+	also := map[string]bool{}
+	for _, n := range nodes {
+		for _, other := range v.serving[n] {
+			also[other.ID] = true
 		}
 	}
-	result.Circuits = append(result.Circuits, v.circuitNames(slices.Compact(circuits))...)
+	// a circuit counts also while none of its nodes are recorded yet
+	for _, c := range circuits {
+		for _, other := range v.listing[c] {
+			also[other.ID] = true
+		}
+	}
+	for _, other := range v.order {
+		if also[other.ID] && !behind[other.ID] {
+			result.AlsoFedBy = append(result.AlsoFedBy, v.items[other.ID])
+		}
+	}
+	result.Circuits = append(result.Circuits, v.circuitNames(circuits)...)
 	result.Nodes = append(result.Nodes, nodes...)
 	result.Rooms = v.roomNames(result.Nodes)
 	return result
@@ -345,17 +472,12 @@ func (v *View) Off(id string) *Behind {
 // For is the devices that serve a node, each with what lies in front of it, nearest first.
 func (v *View) For(node string) [][]*Item {
 	result := [][]*Item{}
-	for _, x := range v.b.Boards {
-		for _, d := range x.Devices {
-			if !slices.Contains(v.served(d), node) {
-				continue
-			}
-			var chain []*Item
-			for _, c := range v.chain(d, x) {
-				chain = append(chain, v.items[c.ID])
-			}
-			result = append(result, chain)
+	for _, d := range v.serving[node] {
+		var chain []*Item
+		for _, c := range v.front[d.ID] {
+			chain = append(chain, v.items[c.ID])
 		}
+		result = append(result, chain)
 	}
 	return result
 }
