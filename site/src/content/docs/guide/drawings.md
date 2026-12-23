@@ -36,6 +36,14 @@ A picture opens the sheet itself. All of them are made by the program from the [
 - **SVG** for the browser.
 - **DXF** for a CAD program: full size in millimetres, layers by trade, real dimension objects.
 
+## A model for BIM programs
+
+```sh
+nosquare export ifc my-house                  # writes <building>.ifc
+```
+
+An architect who works with Revit, ArchiCAD, Allplan or a free program can open the building as IFC4 and start from it: storeys, rooms with their area, walls with their layers, openings, windows, doors, slabs, roofs, stairs, beams and columns. Every object keeps its identity in the next export and says in the properties `Nosquare_Survey` whether it was measured, taken from a plan or assumed. Pipes, cables, furniture and the plot are not in the file. How it is built is in [IFC export](https://github.com/layer87-labs/nosquare/blob/main/docs/ifc.md).
+
 ## What the sheet tells you about itself
 
 - The title block states how accurate the dimensions are, how many rooms are measured, and where the rest comes from.

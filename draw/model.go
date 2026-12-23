@@ -71,8 +71,14 @@ func Parse(data []byte) (*geometry.Geometry, error) {
 	if err := json.Unmarshal(data, &g); err != nil {
 		return nil, fault.Wrap(fault.Parse, "geometry.json", err)
 	}
+	if empty(g.Storeys) || empty(g.Points) || empty(g.Rooms) || empty(g.Walls) || empty(g.Openings) || empty(g.Slabs) ||
+		empty(g.Roofs) || empty(g.Stairs) || empty(g.Elements) || empty(g.SlabOpenings) || empty(g.Systems) {
+		return nil, fault.New(fault.Parse, "geometry.json", "a list contains null")
+	}
 	return &g, nil
 }
+
+func empty[T any](all []*T) bool { return slices.Contains(all, nil) }
 
 // New prepares a geometry for drawings. Precision is a rounding step in mm for every dimension; 0 rounds each one to
 // what is known.
