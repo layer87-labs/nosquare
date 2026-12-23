@@ -1,8 +1,8 @@
 import { dict, type Lang } from '../i18n.ts';
-import type { Entity, Model } from '../model.ts';
+import { type Entity, isOutside, type Model } from '../model.ts';
 import { PropertyColors, propertyKeys, propertyName, propertyText, REST } from '../properties.ts';
 import { NO_SIGMA_COLOR, PROVENANCE_COLORS, SIGMA_CLASSES } from '../scene/styles.ts';
-import type { ColorBy, PartLayer, Structure, ViewState } from '../state.ts';
+import type { ColorBy, PartLayer, Scope, Structure, ViewState } from '../state.ts';
 import { PARTS } from '../state.ts';
 import type { Format } from '../units.ts';
 import { swatch } from './detail.ts';
@@ -13,6 +13,8 @@ export interface SideActions {
   focus(room: string): void;
   storey(id: string | null): void;
   patch(p: Partial<ViewState>): void;
+  /** House, plot or both. */
+  scope(scope: Scope): void;
   /** Shows only these systems, with see-through walls. */
   only(systems: string[]): void;
 }
@@ -90,6 +92,13 @@ export function treePanel(model: Model, lang: Lang, actions: SideActions): HTMLE
         }),
         ...[...model.entities.values()].filter((e) => e.storey === id && (['stair', 'roof'].includes(e.kind) || (e.kind === 'element' && !e.rooms.length))).map((e) => leaf(e, 2)),
       ],
+    }));
+  }
+  const { site } = model.geo;
+  if (site) {
+    const outside = [...model.entities.values()].filter((e) => isOutside(e) && e.kind !== 'plot' && e.kind !== 'segment');
+    tree.append(item(model.name(site, lang) || model.typeName('core:plot', lang), site.boundary?.area.value ? `${Math.round(site.boundary.area.value)} m²` : '', 1, {
+      id: site.id, open: false, run: () => actions.select(site.id), children: () => outside.map((e) => leaf(e, 2)),
     }));
   }
   const visible = () => [...tree.querySelectorAll<HTMLElement>('[role=treeitem]')].filter((x) => !x.parentElement!.closest('[hidden]'));
@@ -190,6 +199,8 @@ export function layersPanel(model: Model, lang: Lang, format: Format, actions: S
     select.value = properties.includes(s.color) ? s.color : '';
   });
   const el = h('div', { class: 'layers' },
+    model.geo.site && h('div', {}, choice<Scope>(t.scope, [['house', t.scopes.house], ['all', t.scopes.all], ['plot', t.scopes.plot]], (s) => s.scope, (v) => actions.scope(v)),
+      check(t.earth, (s) => s.earth, (v) => actions.patch({ earth: v }), undefined)),
     systems.length > 0 && h('section', {}, h('div', { class: 'section-head' }, h('h3', {}, t.systems), h('button', { class: 'text-btn', onclick: () => actions.patch({ systems: [] }) }, t.allOff)), ...systems),
     h('section', {}, h('h3', {}, t.building), ...parts),
     model.hasStructure && choice<Structure>(t.loadBearing, [['all', t.structureModes.all], ['none', t.structureModes.none], ['only', t.structureModes.only]], (s) => s.structure, (v) => actions.patch({ structure: v })),
