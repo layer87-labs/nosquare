@@ -16,7 +16,24 @@ next sensible step. Run commands in the building directory.
 3. Never pass `--confirmed` or `--confirm` unless the person has seen that very value and said yes to it.
 4. Read back before writing: dictation, photos and anything you read yourself. Write only after a yes.
 5. An estimate from a photo or plan is stored as estimated (`--assumed`, or `"assumed": true`) and said out loud.
-6. A blocked corner or diagonal is not a crooked house. Never report an angle that rests on the plan as measured.
+6. From a plan, drawing or photo take over the building and nothing about people: rooms with their use, walls, openings,
+   dimensions. See "What stays out of the model".
+7. A blocked corner or diagonal is not a crooked house. Never report an angle that rests on the plan as measured.
+
+## What stays out of the model
+
+Plans carry names, addresses and scribbled notes. The person gives the plan to you, not to Nosquare, and the model may be
+shared with others. So none of this goes into any name, id, note, title, question, to-do entry or message:
+
+- names of people and firms, signatures, phone numbers, e-mail addresses
+- address, place, plot, land register, file and permit numbers, also inside the number or title of a drawing
+- handwritten remarks. A handwritten dimension may be a correction: ask which one holds.
+
+Rooms are named by their use: "Children 1", not "Emma's room"; "Study", not "Dr. Miller's office". The building gets a
+neutral name such as "House" or "Terraced house", unless the person names it in their own words. Tell the person in one
+sentence what you left out, without repeating it in the model.
+
+A number you cannot read for sure is a question to the person, never a guess.
 
 ## Two ways in
 
