@@ -2,7 +2,9 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
-## Unreleased
+## 0.2.0 (2026-12-24)
+
+The format of a building is the same, with two new optional files: `model/fittings.yaml` and `todo.yaml`. 0.1.0 reads such a building without them. For a server see [Upgrade and rollback](docs/operations.md#upgrade-and-rollback).
 
 - Bill of quantities (`nosquare quantities`): windows and doors by size and way of opening, sockets, switches and frames, radiators, floor and wall areas, with what is not recorded; as text, CSV, XLSX or PDF. Fittings can be counted per room without placing them (`nosquare count set`, or dictated).
 - To-do list (`nosquare todo`): questions, contradictions, jobs and defects with place, person, due date and answer; a finding of `check` can be taken over and follows the measurements; PDF with small plans, or CSV.
@@ -10,7 +12,8 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Server: bill of quantities as a page with filters and downloads (PDF, XLSX, CSV); a line marks its objects in the 3D view. AI clients can ask for it with `quantities`.
 - Server: the to-do list as a page beside the 3D view. Write an entry down for a room or a selected object, take over a finding of the check, answer and clear entries, download the list as PDF or CSV. AI clients read it with `todo_list` and write with `write_entry`.
 - Server: floor plans, sections and elevations as a PDF from the page of a building.
-- Server: new buildings start in the browser, or by an AI client that has been allowed to create them. Such a client can draw the rooms from a floor plan.
+- Server: new buildings start in the browser, or by an AI client that has been allowed to create them. Such a client can draw the rooms from a floor plan: the plan is given to the AI, never to the server, and the AI is told to leave out names, addresses and scribbled notes.
+- Server: AI clients may store 150 of the 200 versions a building gets a day, and 50 of them without asking the person (`NOSQUARE_LIMIT_AUTOMATIC_VERSIONS_PER_DAY`). When a building has too many versions, those stored without asking go first.
 - Server: an upload keeps every file of a building. In 0.1.0 a tar.gz archive lost the content of the records of measuring sheets (`sheets/`), and own types more than one directory below `types/` were missing; upload such a building once more. Zip archives kept the records. Files that do not belong to a building are now named after the upload.
 - Fixed: in rare cases areas were wrong without a message. An area with a very sharp tip could vanish, and outlines that touch in the origin of the building could give another result from run to run. The example buildings are not affected.
 - Distribution boards: record what is in a box, row by row and module by module, what each device protects or switches and what feeds it, also over sub-boards and patch panels (`nosquare board add`, `set`, `remove`, `list`). This is documentation and no proof that anything is dead.

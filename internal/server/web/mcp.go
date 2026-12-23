@@ -149,8 +149,10 @@ Every state of a building is a version. To change something, pass base_version: 
 Changes have two steps where it matters: without confirm, edit_model and enter_plan store nothing and return what would change, together with a token; show that to the person, and pass the token as confirm with the same arguments when the person agrees. add_observations and import_sheet ask in the same way when a value is far from what was expected, and write_entry whenever an entry that is there would change. Never confirm for the person.
 What is stored without asking is limited to some versions a day, so put measurements or new entries that belong together into one call.
 
-Never invent, round or complete a measured value. Say of an estimate that it is one (source or assumed).
-A good start: list_buildings, building_status, read_model part=overview. How a survey is done: read_model part=guide. Rooms from a floor plan or a photo of one: read_model part=guide id=drawings, then enter_plan.`
+Never invent, round or complete a measured value. Say of an estimate that it is one (source or assumed). When a number on a plan or photo is not readable for sure, ask the person.
+
+The person gives plans and photos to you, never to this server; there is no upload for them. Take over the building and nothing about people: rooms with their use, walls, openings, dimensions. Leave out names of people and firms, addresses, plot and file numbers, signatures, phone numbers and handwritten remarks, everywhere: names of the building and its rooms ("Children 1", not a child's name), ids, notes, titles, questions, to-do entries and messages. Tell the person what you left out.
+A good start: list_buildings, building_status, read_model part=overview. How a survey is done: read_model part=guide. Rooms from a floor plan or a photo of one: read_model part=guide id=drawings (needs no building yet), clear up with the person what you cannot read, then create_building if there is none, then enter_plan.`
 
 const readOnly = `
 
@@ -184,10 +186,10 @@ func (m *client) server() *mcp.Server {
 	tool(m, server, "add_observations", "Add measurements", "Adds measurements in the format of the model (read_model part=schema id=observation). For values of a printed sheet import_sheet is easier.", adds, m.addObservations)
 	tool(m, server, "import_sheet", "Enter values of a measuring sheet", "Enters values that were read from a sheet, a photo or dictation, exactly as written. Units are recognised, doubtful values are held back.", adds, m.importSheet)
 	tool(m, server, "edit_model", "Edit the model", "Adds, changes or removes rooms, walls, openings and installations, places furniture and other free objects, and records properties such as glazing, as one version. The first call only shows what would change; the second one, with confirm, stores it.", edits, m.editModel)
-	tool(m, server, "enter_plan", "Enter a floor plan", "Makes rooms, walls, doors and windows from the dimensions of a floor plan or construction drawing, also from a photo of one. The first call only shows what would change; the second one, with confirm, stores it.", edits, m.enterPlan)
+	tool(m, server, "enter_plan", "Enter a floor plan", "Makes rooms, walls, doors and windows from the dimensions of a floor plan or construction drawing, also from a photo of one. Read the guide first (read_model part=guide id=drawings). For a house that already stands put sigma: 50 at the top level of the sheet. No names of people, addresses, plot or file numbers and no handwritten remarks, also not as number or title of the drawing. The first call only shows what would change; the second one, with confirm, stores it.", edits, m.enterPlan)
 	tool(m, server, "write_entry", "Write on the to-do list", "Writes new entries on the to-do list, puts findings of check on it, or changes an entry by its number: answer, state, person, due date. New entries are stored at once; a change is shown first with entry_before and entry, and stored with confirm. Only what the person has asked for. An open question of the person belongs here rather than into a note of the model.", edits, m.writeEntry)
 	if m.mayCreate() {
-		tool(m, server, "create_building", "Create a building", "Creates an empty building of the person with its storeys. It counts against the number of buildings the person may have, so create one only when the person asks for it.", adds, m.createBuilding)
+		tool(m, server, "create_building", "Create a building", "Creates an empty building of the person with its storeys. The name is neutral, such as House or Terraced house, unless the person has said another one: no family name and no address from a plan. It counts against the number of buildings the person may have, so create one only when the person asks for it.", adds, m.createBuilding)
 	}
 	return server
 }
@@ -504,10 +506,13 @@ func nextTool(m *client) func(nextArgs) (answerOf, error) {
 	return question[nextArgs](m, survey.ToolNext, false)
 }
 
+// readArgs do not need a building: the guide and the formats are read before there is one.
 type readArgs struct {
-	target
+	Building string `json:"building_id,omitempty" jsonschema:"id from list_buildings; not needed for guide, schema, types and properties"`
 	survey.ReadArgs
 }
+
+func (r readArgs) id() string { return r.Building }
 
 func (m *client) readModel(in readArgs) (a answerOf, err error) {
 	answer, known, err := survey.Reference(in.ReadArgs)
@@ -517,11 +522,13 @@ func (m *client) readModel(in readArgs) (a answerOf, err error) {
 	if !known {
 		return question[readArgs](m, survey.ToolRead, false)(in)
 	}
-	b, head, err := m.find(in)
-	if err != nil {
-		return a, err
+	if in.Building != "" || m.building != "" {
+		b, head, err := m.find(in)
+		if err != nil {
+			return a, err
+		}
+		a = answerAbout(b, head)
 	}
-	a = answerAbout(b, head)
 	a.Result = answer
 	return a, nil
 }
