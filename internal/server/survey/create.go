@@ -179,10 +179,13 @@ type PlanRead struct {
 	Questions string        `json:"questions,omitempty"`
 }
 
-// RoomRead is a new or changed room. Width and depth are those of the box around it.
+// RoomRead is a new or changed room. Width and depth are those of the box around it, x and y its corner at the left
+// and bottom, from the zero of the drawing.
 type RoomRead struct {
 	ID     string   `json:"id"`
 	Name   string   `json:"name"`
+	X      float64  `json:"x"`
+	Y      float64  `json:"y"`
 	Width  float64  `json:"width_x"`
 	Depth  float64  `json:"depth_y"`
 	Area   *float64 `json:"area"`
@@ -193,12 +196,14 @@ type RoomRead struct {
 
 // OpeningRead is a new or changed opening.
 type OpeningRead struct {
-	ID     string   `json:"id"`
-	Type   string   `json:"type"`
-	Rooms  []string `json:"rooms"` // names; one for an outer wall
-	Width  *float64 `json:"width"`
-	Height *float64 `json:"height"`
-	Sill   *float64 `json:"sill"` // from the finished floor; below 0 when it starts at the raw floor
+	ID     string     `json:"id"`
+	Type   string     `json:"type"`
+	Rooms  []string   `json:"rooms"` // names; one for an outer wall
+	Width  *float64   `json:"width"`
+	Height *float64   `json:"height"`
+	From   [2]float64 `json:"from"` // both jambs, x and y from the zero of the drawing
+	To     [2]float64 `json:"to"`
+	Sill   *float64   `json:"sill"` // from the finished floor; below 0 when it starts at the raw floor
 
 	Before *OpeningRead `json:"before,omitempty"`
 }
@@ -274,6 +279,7 @@ func (j *job) sizes(of *state) (rooms []RoomRead, openings []OpeningRead) {
 					low[i], high[i] = min(low[i], corner[i]), max(high[i], corner[i])
 				}
 			}
+			read.X, read.Y = math.Round(low[0]), math.Round(low[1])
 			read.Width, read.Depth = math.Round(high[0]-low[0]), math.Round(high[1]-low[1])
 		}
 		if r.ClearHeight.Determined {
@@ -283,6 +289,9 @@ func (j *job) sizes(of *state) (rooms []RoomRead, openings []OpeningRead) {
 	}
 	for _, o := range of.result.Geometry.Openings {
 		read := OpeningRead{ID: o.ID, Type: o.Type, Width: o.Width.Value, Height: o.Height.Value, Sill: o.SillHeight.Value}
+		for i := range read.From {
+			read.From[i], read.To[i] = math.Round(o.QuadInside[0][i]), math.Round(o.QuadInside[1][i])
+		}
 		for _, id := range o.Rooms {
 			if id != nil {
 				read.Rooms = append(read.Rooms, names[*id])

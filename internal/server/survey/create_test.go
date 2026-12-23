@@ -2,6 +2,7 @@ package survey
 
 import (
 	"encoding/json"
+	"math"
 	"strings"
 	"testing"
 
@@ -88,6 +89,18 @@ func TestPlanOfTheGuide(t *testing.T) {
 	sheet, document := paper(t, p, r.Files, `{}`)
 	if sheet.Fields < 20 || len(document) == 0 {
 		t.Errorf("%d fields", sheet.Fields)
+	}
+	// a door that only moves is a change too
+	moved := strings.NewReplacer("revision: a", "revision: b", `"K+500"`, `"K+900"`, `"K+1385"`, `"K+1785"`).Replace(example)
+	third, _ := json.Marshal(PlanArgs{Plan: moved, Replace: true})
+	shifted, _ := asked(t, p, r.Files, Tool{Name: ToolPlan, Args: third, Language: "de"})
+	raw, _ = json.Marshal(shifted)
+	preview = Change{}
+	if err := json.Unmarshal(raw, &preview); err != nil {
+		t.Fatal(err)
+	}
+	if p := preview.Plan; len(p.Rooms) != 0 || len(p.Openings) != 1 || p.Openings[0].ID != "op-door" || math.Abs(p.Openings[0].From[1]-p.Openings[0].Before.From[1]) != 400 || p.Unchanged != 3 {
+		t.Errorf("%+v", p)
 	}
 	for name, plan := range map[string]string{"no YAML": "{", "not closed": strings.Replace(example, "box: [A, K, B, N]", "box: [A, K, Q, N]", 1), "bomb": "a: &a [x,x]\nb: &b [*a,*a]\n"} {
 		args, _ := json.Marshal(PlanArgs{Plan: plan})
