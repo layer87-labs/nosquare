@@ -21,3 +21,9 @@ bindings:
   - {target: "n-light-child-2", entity: "light.child_2", role: "state"}
   - {target: "n-light-landing", entity: "light.landing", role: "state"}
   - {target: "n-light-bath", entity: "light.bath", role: "state"}
+  - {target: "op-living-west", entity: "binary_sensor.living_window", role: "open"}
+  - {target: "op-kitchen-east", entity: "binary_sensor.kitchen_window", role: "open"}
+  - {target: "op-bath-east", entity: "binary_sensor.bath_window", role: "open"}
+  - {target: "op-front-door", entity: "binary_sensor.front_door", role: "open"}
+  - {target: "n-main-water-valve", entity: "valve.main_water", role: "open"}
+  - {target: "r-utility", entity: "sensor.utility_temperature", role: "temperature"}

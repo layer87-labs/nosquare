@@ -302,8 +302,8 @@ func (a *BoxesAnswer) inFront(o *objectNames, places []BoxPlace, wanted string) 
 		a.Asked = &x
 		// what hangs on the circuit may hang on something else as well
 		var behind []Object
-		for _, n := range s.Nodes {
-			if other, ok := o.all[n.ID]; ok && b.Board(n.ID) == nil {
+		for _, n := range b.Reached(s) {
+			if other, ok := o.all[n.ID]; ok {
 				behind = append(behind, other)
 			}
 		}

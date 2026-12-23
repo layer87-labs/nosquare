@@ -164,3 +164,30 @@ segments: []
 		t.Errorf("F3: %q", got)
 	}
 }
+
+// A cable of one circuit that ends at a socket of another is a second supply of that socket.
+func TestSecondSupplyThroughACable(t *testing.T) {
+	v := view(t, func(files map[string][]byte) {
+		const file = "model/systems/circuit-utility.yaml"
+		changed := strings.Replace(string(files[file]), "segments:\n",
+			"segments:\n  - {id: \"g-second\", type: \"elec:cable\", from: \"n-board/out-5\", to: \"n-so-kitchen-2/in\", route: []}\n", 1)
+		if changed == string(files[file]) {
+			t.Fatal("no segments to add to")
+		}
+		files[file] = []byte(changed)
+	})
+	var before []string
+	for _, chain := range v.For("n-so-kitchen-2") {
+		before = append(before, board.Label(chain[0].Device))
+	}
+	if !slices.Equal(before, []string{"F2", "F3"}) {
+		t.Errorf("in front of the socket: %q", before)
+	}
+	off := v.Off("dev-f3")
+	if !slices.Contains(off.Nodes, "n-so-kitchen-2") {
+		t.Errorf("F3 does not list the socket: %q", off.Nodes)
+	}
+	if got := labels(off.AlsoFedBy); !slices.Contains(got, "F2") {
+		t.Errorf("F3 also fed by %q", got)
+	}
+}

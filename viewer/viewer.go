@@ -31,6 +31,8 @@ type Building struct {
 	ID    string            `json:"id"`
 	Name  string            `json:"name"`
 	Names map[string]string `json:"names,omitempty"`
+	// Live tells the page to ask for states/<id>.json again and again. Only `nosquare view` answers that.
+	Live bool `json:"live,omitempty"`
 }
 
 // Handler serves the viewer and geometry.json of the listed buildings. geometry is called for every load of a page, so
