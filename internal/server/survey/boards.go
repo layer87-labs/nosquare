@@ -55,7 +55,10 @@ type BoardAnswer struct {
 	// Asked and what follows answer the question for an object or a room.
 	Asked    *Object      `json:"asked,omitempty"`
 	Before   []Protection `json:"devices_in_front,omitempty"`
+	Several  []Object     `json:"on_several_breakers,omitempty"` // all of the ways have to be off
 	Unknown  []Object     `json:"nothing_recorded_for,omitempty"`
+	Room     bool         `json:"asked_for_a_room,omitempty"`
+	Remark   string       `json:"remark,omitempty"`
 	Loads    []board.Load `json:"loads,omitempty"`
 	Shortage string       `json:"shortened,omitempty"`
 }
@@ -229,14 +232,24 @@ func (o *objectNames) places() []BoxPlace {
 		}
 		places = append(places, BoxPlace{Object: Object{r.ID, o.room(r.ID, name)}, Storey: r.Storey})
 	}
-	var outside BoxPlace
+	room := map[string]string{}
 	for _, s := range o.now.result.Geometry.Systems {
+		for _, n := range s.Nodes {
+			room[n.ID] = n.Room
+		}
+	}
+	var outside BoxPlace
+	for _, s := range o.now.b.Systems { // not the derived ones: those without a measured place have to be named too
 		for _, n := range s.Nodes {
 			if n.State == building.Removed || !strings.HasPrefix(n.Type, "elec:") && len(o.v.For(n.ID)) == 0 {
 				continue
 			}
+			in := room[n.ID]
+			if in == "" && n.Placement != nil {
+				in = n.Placement.Host.Room
+			}
 			place := &outside
-			if i, ok := at[n.Room]; ok {
+			if i, ok := at[in]; ok {
 				place = &places[i]
 			}
 			place.Objects = append(place.Objects, Object{n.ID, o.of(n.Named, n.Type, n.ID)})
@@ -247,19 +260,33 @@ func (o *objectNames) places() []BoxPlace {
 	}
 	places = slices.DeleteFunc(places, func(p BoxPlace) bool { return len(p.Objects) == 0 })
 	for _, p := range places {
-		count, number := map[string]int{}, map[string]int{}
+		numbered(p.Objects)
 		for _, x := range p.Objects {
-			count[x.Name]++
-		}
-		for i, x := range p.Objects {
-			if count[x.Name] > 1 {
-				number[x.Name]++
-				p.Objects[i].Name += " " + strconv.Itoa(number[x.Name])
-			}
-			o.all[x.ID] = p.Objects[i]
+			o.all[x.ID] = x
 		}
 	}
 	return places
+}
+
+// numbered tells objects of the same name apart, and keeps clear of names that end in a number themselves.
+func numbered(objects []Object) {
+	count, taken := map[string]int{}, map[string]bool{}
+	for _, x := range objects {
+		count[x.Name]++
+		taken[x.Name] = true
+	}
+	next := map[string]int{}
+	for i, x := range objects {
+		if count[x.Name] < 2 {
+			continue
+		}
+		name := x.Name
+		for taken[name] {
+			next[x.Name]++
+			name = x.Name + " " + strconv.Itoa(next[x.Name])
+		}
+		objects[i].Name, taken[name] = name, true
+	}
 }
 
 // inFront answers "which breaker is this on" for an object, a cable, a circuit or all of a room.
@@ -273,14 +300,23 @@ func (a *BoxesAnswer) inFront(o *objectNames, places []BoxPlace, wanted string) 
 	if s := circuitOf(b, wanted); s != nil {
 		x := Object{wanted, o.of(s.Named, s.Type, s.ID)}
 		a.Asked = &x
+		// what hangs on the circuit may hang on something else as well
+		var behind []Object
+		for _, n := range s.Nodes {
+			if other, ok := o.all[n.ID]; ok && b.Board(n.ID) == nil {
+				behind = append(behind, other)
+			}
+		}
+		a.protect(o, behind)
 		for _, box := range b.Boards {
 			for _, d := range box.Devices {
-				if slices.Contains(d.Circuits, s.ID) || slices.ContainsFunc(d.Channels, func(c *building.Channel) bool { return slices.Contains(c.Circuits, s.ID) }) {
+				told := slices.ContainsFunc(a.Before, func(p Protection) bool { return slices.Contains(p.Devices, o.v.Item(d.ID)) })
+				if !told && (slices.Contains(d.Circuits, s.ID) || slices.ContainsFunc(d.Channels, func(c *building.Channel) bool { return slices.Contains(c.Circuits, s.ID) })) {
 					a.Before = append(a.Before, protection(chainOf(b, o.v, d, box), x))
 				}
 			}
 		}
-		if a.Before == nil {
+		if a.Before == nil && a.Unknown == nil {
 			a.Unknown = []Object{x}
 		}
 		return nil
@@ -296,7 +332,8 @@ func (a *BoxesAnswer) inFront(o *objectNames, places []BoxPlace, wanted string) 
 	if i < 0 {
 		return fault.New(fault.Ref, wanted, "nothing with electricity is recorded in this room")
 	}
-	a.Asked = &places[i].Object
+	a.Asked, a.Room = &places[i].Object, true
+	a.Remark = "Only what is recorded in this room. Cables of other circuits may run through its walls; read_model shows the systems."
 	a.protect(o, places[i].Objects)
 	return nil
 }
@@ -315,12 +352,14 @@ func (a *BoxesAnswer) protect(o *objectNames, objects []Object) {
 			a.Unknown = append(a.Unknown, x)
 			continue
 		}
+		kept := 0
 		for i, chain := range chains {
 			// a light on an actuator is on the breaker of the actuator too: the longer way tells both
 			told := slices.ContainsFunc(chains, func(other []*board.Item) bool { return slices.Contains(other[1:], chain[0]) })
 			if told || slices.ContainsFunc(chains[:i], func(other []*board.Item) bool { return other[0] == chain[0] }) {
 				continue
 			}
+			kept++
 			id := chain[0].Device.ID
 			n, known := at[id]
 			if !known {
@@ -329,6 +368,9 @@ func (a *BoxesAnswer) protect(o *objectNames, objects []Object) {
 				a.Before = append(a.Before, protection(chain))
 			}
 			a.Before[n].Objects = append(a.Before[n].Objects, x)
+		}
+		if kept > 1 {
+			a.Several = append(a.Several, x)
 		}
 	}
 }

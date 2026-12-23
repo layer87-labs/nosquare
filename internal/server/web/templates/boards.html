@@ -13,7 +13,8 @@
     <button class="btn primary">{{.T "quantities.show"}}</button>
   </form>
   {{if $viewer}}<p class="hint">{{.T "boards.pick"}}</p>{{end}}
-  {{if .Data.Asked}}{{with .Data.Fronts}}<ul class="lines">{{range .}}<li>
+  {{if .Data.Asked}}{{with .Data.Several}}<div class="notice"><p>{{$.T "boards.several" "objects" ($.ObjectList .)}}</p></div>{{end}}
+  {{if .Data.Room}}<p class="hint">{{.T "boards.room"}}</p>{{end}}{{with .Data.Fronts}}<ul class="lines">{{range .}}<li>
     {{with .Breaker}}<a class="line" href="{{$address}}?device={{.Device.ID}}#off">{{template "device" ($.Device .)}}</a>{{else}}<div class="line"><span><strong>{{$.T "boards.no_breaker"}}</strong></span></div>{{end}}
     <p class="act small">{{.Objects}}{{with .Through}}<br><span class="muted">{{$.T "boards.through" "devices" .}}</span>{{end}}{{with .Before}}<br><span class="muted">{{$.T "boards.front" "devices" .}}</span>{{end}}</p></li>{{end}}</ul>{{end}}
   {{with .Data.Unknown}}<div class="notice"><p>{{$.T "boards.unknown" "objects" ($.ObjectList .)}}</p></div>{{end}}{{end}}
@@ -40,4 +41,4 @@
 </div>{{end}}
 </div>{{end}}
 {{define "device"}}<span><strong>{{.Mark}}</strong> {{.What}}</span><span class="amount">{{.Rating}}</span>{{with .Details}}<small>{{.}}</small>{{end}}{{end}}
-{{define "drawn"}}<g class="{{.Class}}"><title>{{.Title}}</title><rect x="{{.X}}" y="{{.Y}}" width="{{.Width}}" height="52" rx="3"/><text class="mark" x="{{.Middle}}" y="{{.Y}}" dy="22">{{.Mark}}</text><text x="{{.Middle}}" y="{{.Y}}" dy="38">{{.Rating}}</text></g>{{end}}
+{{define "drawn"}}<g class="{{.Class}}"><title>{{.Title}}</title><rect x="{{.X}}" y="{{.Y}}" width="{{.Width}}" height="52" rx="3"/><text class="mark" x="{{.Middle}}" y="{{.Y}}" dy="22"{{with .MarkSqueezed}} textLength="{{.}}" lengthAdjust="spacingAndGlyphs"{{end}}>{{.Mark}}</text><text x="{{.Middle}}" y="{{.Y}}" dy="38"{{with .RatingSqueezed}} textLength="{{.}}" lengthAdjust="spacingAndGlyphs"{{end}}>{{.Rating}}</text></g>{{end}}
