@@ -8,6 +8,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Lines outside with their depth below the terrain, in trenches they share, from the distribution board to the gate. A depth that nobody measured stays unknown. Types for irrigation, rain water, gate drives and control lines; the bill of quantities counts metres and parts outside.
 - Survey the garden: `nosquare plan --plot` prints a sheet with lettered house corners, and `obs import` turns the filled sheet into points; `nosquare plot point`, `plot add`, `plot boundary` and `plot list` do the same one by one and say how certain each place is.
 - `nosquare dig`: before digging, what is recorded around a place, how far away and how deep, with the uncertainty of both. The place is a point, or measured with the tape from house corners without storing it.
+- `check` gives hints about lines in the garden: shallower than the own limit, close to a tree, where something is planned; lawns no sprinkler reaches, and zones that need more water than arrives. The limits stand in `model/plot.yaml` (`hints`); there are none built in.
 - `derived/geometry.json` has format 1.4: only additions, see docs/geometry-format.md.
 - Live view (`nosquare view --live`): lamps, open windows and doors, temperatures and valves in the 3D view, read from your own Home Assistant. Read only, and nothing of it leaves your computer: see [docs/live-view.md](docs/live-view.md).
 

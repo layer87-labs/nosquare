@@ -16,7 +16,7 @@ func depth(v float64) *float64 { return &v }
 // A line along the x axis, 750 mm deep at its start and 450 mm at its end, 3 m long.
 func garden(change func(*geometry.Segment)) *geometry.Geometry {
 	s := &geometry.Segment{
-		ID: "g-1", Type: "electric:cable", State: building.Existing,
+		ID: "g-1", Type: "elec:cable", State: building.Existing,
 		Polyline: []geometry.Point3{{0, 0, -750}, {3000, 0, -450}},
 		Ground: []*geometry.Ground{
 			{Point: "p-a", Depth: depth(750), DepthSigma: depth(30), DepthProvenance: observation.Survey, Sigma: 40},

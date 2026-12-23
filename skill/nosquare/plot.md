@@ -33,6 +33,11 @@ segments:
 
 The best moment is the open trench: photo, distances to three corners, depth, before it is filled.
 
+## Hints
+
+`nosquare check` compares depths and distances to trees with `hints` in `model/plot.yaml`. Only enter limits the person
+names; never fill in numbers from a standard from memory. No hint does not mean that a line lies as it has to.
+
 ## "Can I dig here?"
 
 `nosquare dig --from A=4.2m --from B=6.8m` (or `--at S1`, `--line A,B --along 2m --out 3m`), `--within 2m` for a wider

@@ -131,6 +131,11 @@ var rules = map[string]struct {
 	"drawing_difference":         {Anomaly, "%s says %s, %s says %s; %s"},
 	"slab_below_ceiling":         {Anomaly, "raw slab reaches %s mm below the ceilings under it"},
 	"raw_height_not_convertible": {Undetermined, "raw height cannot be converted: floor or ceiling build-up is unknown"},
+	"line_shallow":               {Anomaly, "lies %s mm deep at its shallowest known point; the model of the plot asks for %s mm"},
+	"line_near_tree":             {Anomaly, "passes the tree at %s mm; the model of the plot asks for %s mm"},
+	"line_under_planned":         {Anomaly, "something is planned where this line lies: look before digging"},
+	"lawn_dry":                   {Anomaly, "%s of %s m² are reached by no sprinkler"},
+	"zone_flow":                  {Anomaly, "the devices behind this valve use %s l/min together, %s l/min arrive"},
 	"open_question":              {Question, "%s"},
 	"unregistered_type":          {Info, "type is not registered and is drawn generically"},
 }
@@ -189,6 +194,7 @@ func Run(ctx context.Context, b *building.Building, r *geometry.Result, stored s
 	c.freeObjects()
 	c.drawings()
 	c.slabs()
+	c.ground()
 	for name, t := range c.g.Types {
 		if !t.Registered {
 			c.add(newFinding("unregistered_type", []string{name}))

@@ -1311,7 +1311,16 @@
             "id": {"$ref": "#/$defs/id"},
             "name": {"type": "string"},
             "names": {"$ref": "#/$defs/names"},
-            "boundary": {"type": "array", "items": {"$ref": "#/$defs/id"}, "minItems": 3, "uniqueItems": true, "description": "going round, in either direction"}
+            "boundary": {"type": "array", "items": {"$ref": "#/$defs/id"}, "minItems": 3, "uniqueItems": true, "description": "going round, in either direction"},
+            "hints": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "own limits for hints about lines in the ground; without a value there is no hint, and none is a rule of a standard",
+              "properties": {
+                "depth": {"type": "object", "additionalProperties": {"type": "number", "exclusiveMinimum": 0, "maximum": 10000}, "description": "mm; by type of line (elec:cable), type of system (plumb:irrigation) or its first part (elec); the most exact one counts"},
+                "from_tree": {"type": "number", "exclusiveMinimum": 0, "maximum": 100000, "description": "mm from a line to a tree"}
+              }
+            }
           }
         },
         "points": {"type": "array", "items": {"$ref": "#/$defs/point"}},
