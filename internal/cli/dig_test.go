@@ -49,7 +49,7 @@ func TestDig(t *testing.T) {
 	ask(2, "--from", "A=4m") // one distance is not a place
 	ask(2)
 	ask(2, "--at", "R3", "--from", "A=4m")
-	ask(2, "--at", "R3", "--within", "0")
+	ask(2, "--at", "R3", "--within", "0m")
 	if err := filepath.WalkDir(root, func(path string, _ os.DirEntry, err error) error {
 		if data, _ := os.ReadFile(path); strings.Contains(string(data), digHere) {
 			t.Errorf("%s holds the place somebody asked for", path)
