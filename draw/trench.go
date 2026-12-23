@@ -45,9 +45,12 @@ func (m *Model) trenchCuts() []cut {
 					}
 				}
 			}
+			alike := func(a, b *geometry.Ground) bool {
+				return m.depthText(a) == m.depthText(b) && spread95(a) == spread95(b) && a.DepthProvenance == b.DepthProvenance
+			}
 			same := func(o cut) bool {
-				return m.depthText(o.ground) == m.depthText(c.ground) && slices.EqualFunc(o.lines, c.lines, func(a, b lying) bool {
-					return a.segment == b.segment && m.depthText(a.ground) == m.depthText(b.ground)
+				return alike(o.ground, c.ground) && slices.EqualFunc(o.lines, c.lines, func(a, b lying) bool {
+					return a.segment == b.segment && alike(a.ground, b.ground)
 				})
 			}
 			if n := slices.IndexFunc(result[first:], same); n >= 0 {
@@ -130,7 +133,7 @@ func (m *Model) trenchCut(c *Canvas, x cut, left float64) (next float64, unknown
 	}
 	if x.ground.Depth != nil {
 		r := rowAlong(p2{x0 - soil, 0}, p2{0, -1}, []float64{0, *x.ground.Depth}, p2{chain, 0}, 10)
-		r.layer = "P-DIMS"
+		r.layer, r.sign = "P-DIMS", about(x.ground)
 		c.chain(r)
 	}
 	if w := x.trench.Width; w.Value != nil {
@@ -163,11 +166,7 @@ func (m *Model) trenchCut(c *Canvas, x cut, left float64) (next float64, unknown
 		if l.ground.Depth != nil {
 			centre[1] = -*l.ground.Depth - r
 			c.circle(centre, r, style, color)
-			depth := m.depthText(l.ground)
-			if l.ground.DepthSigma != nil {
-				depth += " ±" + general(max(1, math.Ceil(settled(2**l.ground.DepthSigma/10))))
-			}
-			label = depth + "  " + label
+			label = strings.TrimSpace(m.depthText(l.ground)+" "+spread95(l.ground)) + "  " + label
 		} else {
 			mark := c.letter(centre, "?", 3.5, style)
 			mark.Bold = true
@@ -319,18 +318,14 @@ func (v *standing) surroundings(depth float64, hidden, body shape, cut bool) {
 			for i := 1; i < len(g.Polyline); i++ {
 				p, q := g.Polyline[i-1], g.Polyline[i]
 				a, b := v.frame.depth(p.Plan())-depth, v.frame.depth(q.Plan())-depth
-				if g.Ground[i-1] == nil || g.Ground[i] == nil || (a < 0) == (b < 0) {
+				if g.Ground[i-1] == nil && g.Ground[i] == nil || (a < 0) == (b < 0) {
 					continue
 				}
 				at := crossing(p, q, a, b)
 				if slices.ContainsFunc(house, func(x area) bool { return x.Contains(at.Plan()) }) {
 					continue
 				}
-				text := "?"
-				if x, y := g.Ground[i-1], g.Ground[i]; x.Depth != nil && y.Depth != nil {
-					text = m.numbers.metres(*x.Depth+(*y.Depth-*x.Depth)*a/(a-b), 10)
-				}
-				text = cmp.Or(m.name(s.Named), m.typeName(s.Type)) + " " + text
+				text := cmp.Or(m.name(s.Named), m.typeName(s.Type)) + " " + m.depthBetween(g.Ground[i-1], g.Ground[i], a/(a-b))
 				hits = append(hits, hit{flat(at), text, Style{layerOf(s), "thin", "", m.colorOf(s.Type), g.ID}})
 			}
 		}

@@ -1,10 +1,13 @@
 package geometry_test
 
 import (
+	"fmt"
 	"math"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/houses"
@@ -42,6 +45,26 @@ func garden(t *testing.T, points, elements string, rows ...houses.Row) *houses.H
 	}
 	h.Add(rows...)
 	return h
+}
+
+// edited is the detached house with a changed plot, system or other file.
+func edited(t *testing.T, name, old, text string) *geometry.Geometry {
+	t.Helper()
+	h := houses.Example(t, "detached-house")
+	h.Edit(name, old, text)
+	_, r := h.Derive()
+	return r.Geometry
+}
+
+func depthAt(t *testing.T, g *geometry.Geometry, id, point string) *float64 {
+	t.Helper()
+	for _, x := range segment(t, g, id).Ground {
+		if x != nil && x.Point == point {
+			return x.Depth
+		}
+	}
+	t.Fatal(id, "does not pass", point)
+	return nil
 }
 
 func TestTheGardenNeverMovesTheHouse(t *testing.T) {
@@ -215,5 +238,120 @@ func TestAPlotWithoutBoundary(t *testing.T) {
 	_, r := h.Derive()
 	if s := r.Geometry.Site; s.Boundary != nil || len(s.Terrain.Facets) == 0 || s.Terrain.Determined {
 		t.Errorf("%+v", s)
+	}
+}
+
+func TestTheDepthOfADeviceIsNotItsSize(t *testing.T) {
+	_, r := houses.Example(t, "detached-house").Derive()
+	for _, s := range r.Geometry.Systems {
+		for _, n := range s.Nodes {
+			if n.ID != "n-cistern" {
+				continue
+			}
+			if n.Size != [3]float64{2000, 2000, 2000} || n.Mount != "floor" {
+				t.Errorf("size %v, mount %s", n.Size, n.Mount)
+			}
+			if top := n.Position[2] + n.Size[2]/2; math.Abs(n.Ground.Terrain-top-500) > 0.2 {
+				t.Errorf("its top lies %.1f below the ground, want 500", n.Ground.Terrain-top)
+			}
+			return
+		}
+	}
+	t.Error("no cistern")
+}
+
+func TestATrenchTellsOnlyTheDepthOfLinesInIt(t *testing.T) {
+	const (
+		irrigation = "model/systems/irrigation.yaml"
+		trench     = "line: [\"p-power-out\", \"p-power-1\", \"p-power-2\", \"p-gate-drive\"]"
+	)
+	crossing := edited(t, irrigation, "{via: \"p-hydrant-1\"}", "{via: \"p-power-1\"}")
+	if d := depthAt(t, crossing, "g-hydrant", "p-power-1"); d != nil {
+		t.Errorf("a line that crosses the trench at one point is %v deep, want unknown", *d)
+	}
+	for _, state := range []string{"planned", "removed"} {
+		g := edited(t, plotFile, trench, trench+", state: \""+state+"\"")
+		if d := depthAt(t, g, "g-power-gate", "p-power-1"); d != nil || segment(t, g, "g-power-gate").Determined {
+			t.Errorf("%s trench: depth %v, want unknown", state, d)
+		}
+	}
+	two := edited(t, plotFile, "  - {id: \"e-trench-power\"", "  - {id: \"e-other\", type: \"site:trench\", line: [\"p-power-1\", \"p-power-2\"]}\n  - {id: \"e-trench-power\"")
+	if d := depthAt(t, two, "g-power-gate", "p-power-1"); d != nil {
+		t.Errorf("two trenches, one of unknown depth: %v", *d)
+	}
+}
+
+func TestOneOfTwoPlacesIsNotMeasured(t *testing.T) {
+	h := houses.Example(t, "detached-house")
+	h.Edit(plotFile, "elements:\n", "  - {id: \"p-far\", kind: \"site\"}\n  - {id: \"p-next\", kind: \"site\"}\nelements:\n")
+	h.Add(distance("p-stone-1", "p-far", 12000), distance("p-stone-2", "p-far", 12000),
+		distance("p-far", "p-next", 3000), distance("p-stone-1", "p-next", 12500), distance("p-stone-2", "p-next", 9500))
+	_, r := h.Derive()
+	if !skipped(r, "plot_point_ambiguous", "p-far") || point(t, r.Geometry, "p-far").Determined {
+		t.Error("a place that may be on the other side of the street counts as measured")
+	}
+	if point(t, r.Geometry, "p-next").Determined {
+		t.Error("so does the place measured from it")
+	}
+	if !point(t, r.Geometry, "p-stone-1").Determined {
+		t.Error("the stones have a place")
+	}
+}
+
+func TestLinesThatCrossNextToTheWall(t *testing.T) {
+	h := houses.Example(t, "detached-house")
+	h.Edit("model/systems/circuit-outdoors.yaml", "{via: \"p-power-wall\"}, {via: \"p-power-out\"}, {via: \"p-power-1\"}, {via: \"p-power-2\"}", "{via: \"p-power-wall\"}, {via: \"p-water-1\"}, {via: \"p-power-2\"}")
+	h.Edit("model/systems/irrigation.yaml", "{via: \"p-water-out\"}, {via: \"p-water-1\"}", "{via: \"p-power-1\"}")
+	_, r := h.Derive()
+	for _, c := range r.Geometry.Site.Crossings {
+		if c.Segments == [2]string{"g-irrigation-main", "g-power-gate"} && c.At[0] < 11300 {
+			if c.Clearance != nil || c.Depths[0] != nil {
+				t.Errorf("nobody knows the depth at the wall: %+v", c)
+			}
+			return
+		}
+	}
+	t.Errorf("%+v", r.Geometry.Site.Crossings)
+}
+
+func TestLengthOutsideCountsFromTheWall(t *testing.T) {
+	_, r := houses.Example(t, "detached-house").Derive()
+	g := segment(t, r.Geometry, "g-irrigation-main")
+	from, to := g.Polyline[1], g.Polyline[2] // from a point inside to the first one outside
+	outside := g.Length - math.Hypot(math.Hypot(g.Polyline[0][0]-from[0], g.Polyline[0][1]-from[1]), g.Polyline[0][2]-from[2])
+	leg := math.Hypot(math.Hypot(to[0]-from[0], to[1]-from[1]), to[2]-from[2])
+	if g.LengthOutside >= outside || g.LengthOutside <= outside-leg {
+		t.Errorf("%.1f mm outside, want between %.1f and %.1f", g.LengthOutside, outside-leg, outside)
+	}
+}
+
+func TestManyMeasurementsOfOnePoint(t *testing.T) {
+	h := houses.Example(t, "detached-house")
+	var rows []houses.Row
+	for range 800 {
+		rows = append(rows, distance("p-ground-x2", "p-lawn-3", 3900), houses.Row{"kind": "coordinate", "at": "p-lawn-3", "value": []float64{10620, -3870}, "sigma": 50})
+	}
+	h.Add(rows...)
+	start := time.Now()
+	h.Derive()
+	if took := time.Since(start); took > 15*time.Second {
+		t.Errorf("took %s", took)
+	}
+}
+
+func TestATerrainWithTooManyCornersLeavesTheHouse(t *testing.T) {
+	h := houses.Example(t, "detached-house")
+	var points strings.Builder
+	var rows []houses.Row
+	for i := range 520 {
+		id := fmt.Sprintf("p-many-%d", i)
+		fmt.Fprintf(&points, "  - {id: %q, kind: \"site\"}\n", id)
+		rows = append(rows, houses.Row{"kind": "coordinate", "at": id, "value": []float64{float64(i%26) * 300, -9500 + float64(i/26)*300}, "sigma": 20})
+	}
+	h.Edit(plotFile, "elements:\n", points.String()+"elements:\n")
+	h.Add(rows...)
+	_, r := h.Derive() // without a height they say nothing about the terrain
+	if len(r.Geometry.Site.Terrain.Facets) == 0 || len(r.Geometry.Rooms) != 11 {
+		t.Error("no terrain")
 	}
 }

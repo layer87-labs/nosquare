@@ -731,3 +731,4 @@
 "its height is not connected to the house": "seine Höhe ist nicht mit dem Haus verbunden"
 "its outline crosses itself: a measurement or the order of the points is wrong": "der Umriss kreuzt sich selbst: eine Messung oder die Reihenfolge der Punkte ist falsch"
 "the boundary crosses itself: a measurement or the order of the points is wrong": "die Grenze kreuzt sich selbst: eine Messung oder die Reihenfolge der Punkte ist falsch"
+"has too many points for a surface; the terrain is left out": "hat zu viele Punkte für eine Fläche; das Gelände fehlt"

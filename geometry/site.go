@@ -29,6 +29,7 @@ func (w *work) site() {
 	w.out.Site = out
 	w.At(p.ID)
 	house := w.houseOnGround()
+	p.house = house.Rings()
 	w.siteTerrain(out, house)
 	if w.Err() != nil {
 		return
@@ -130,9 +131,11 @@ func (w *work) siteTerrain(out *Site, house plane.Shape) {
 	}
 	z := func(at Point2) float64 { return p.terrainAt(at, known, ground) }
 	var all []Point2
+	heights := map[Point2]bool{} // a corner that is needed for the shape of the terrain
 	for _, x := range p.Points {
 		if xy, ok := w.xy[x.ID]; ok {
-			all = append(all, xy)
+			_, measured := known[x.ID]
+			all, heights[xy] = append(all, xy), heights[xy] || measured
 		}
 	}
 	for _, r := range house.Rings() {
@@ -169,6 +172,13 @@ func (w *work) siteTerrain(out *Site, house plane.Shape) {
 		inner = append(inner, q.At(z(q)))
 	}
 	slices.SortFunc(inner, func(a, b Point3) int { return a.Plan().Compare(b.Plan()) })
+	if len(rim)+len(inner) > plane.MaxCorners { // the points without a height say nothing about the shape
+		inner = slices.DeleteFunc(inner, func(q Point3) bool { return !heights[q.Plan()] })
+	}
+	if len(rim)+len(inner) > plane.MaxCorners {
+		w.skip(p.ID, "terrain_too_detailed", p.ID)
+		return
+	}
 	facets := w.Terrain(rim, inner)
 	p.surface = plane.NewSurface(facets)
 	for i := range rim {
@@ -332,23 +342,22 @@ func (w *work) trench(e *building.Element, item SiteItem) *Trench {
 	}
 	for _, s := range w.b.Systems {
 		for _, g := range s.Segments {
-			if follows(w.routeOutside(g), e.Line) {
-				result.Segments = append(result.Segments, g.ID)
+			route := w.routeOutside(g)
+			for i := 1; i < len(route); i++ {
+				if neighbours(e, route[i-1], route[i]) {
+					result.Segments = append(result.Segments, g.ID)
+					break
+				}
 			}
 		}
 	}
 	return result
 }
 
-// follows reports whether a route has two neighbouring points of a line one after the other.
-func follows(route, line []string) bool {
-	for i := 1; i < len(route); i++ {
-		a, b := slices.Index(line, route[i-1]), slices.Index(line, route[i])
-		if a >= 0 && b >= 0 && (a-b == 1 || b-a == 1) {
-			return true
-		}
-	}
-	return false
+// neighbours reports whether two points follow each other in a trench: a line over both lies in it there.
+func neighbours(trench *building.Element, p, q string) bool {
+	a, b := slices.Index(trench.Line, p), slices.Index(trench.Line, q)
+	return a >= 0 && b >= 0 && (a-b == 1 || b-a == 1)
 }
 
 // routeOutside lists the points of a route, "" for those inside the house. A device on a point of the plot is an end
@@ -385,15 +394,31 @@ func (w *work) groundAt(point string, targets ...string) *Ground {
 	return result
 }
 
-// lineGround is the depth of a line at a point of its route.
-func (w *work) lineGround(segment, point string) *Ground {
-	targets := []string{segment + "/" + point, point, segment}
-	for _, e := range w.b.Plot.Elements {
-		if e.Type == TrenchType && slices.Contains(e.Line, point) {
-			targets = append(targets, e.ID)
-		}
+// lineGround is the depth of a line at a point of its route. A trench tells it only where the line runs along it, and
+// only when it was dug: a planned one holds planned lines at most. Trenches that disagree tell nothing.
+func (w *work) lineGround(g *building.Segment, route []string, at int) *Ground {
+	point := route[at]
+	result := w.groundAt(point, g.ID+"/"+point, point, g.ID)
+	if result.Depth != nil {
+		return result
 	}
-	return w.groundAt(point, targets...)
+	var depth *Quantity
+	for _, e := range w.b.Plot.Elements {
+		state := e.State.Or()
+		if e.Type != TrenchType || state == building.Removed || state == building.Planned && g.State.Or() != building.Planned ||
+			!(at > 0 && neighbours(e, route[at-1], point) || at+1 < len(route) && neighbours(e, point, route[at+1])) {
+			continue
+		}
+		found := w.dims.get(e.ID, "depth")
+		if found == nil || depth != nil && depth.number() != found.number() {
+			return result
+		}
+		depth = found
+	}
+	if depth != nil {
+		result.Depth, result.DepthSigma, result.DepthProvenance = depth.Value, depth.Sigma, depth.Provenance
+	}
+	return result
 }
 
 func (g *Ground) at(xy Point2) Point3 {
@@ -461,14 +486,24 @@ func (w *work) crossings() {
 		segment string
 		a, b    Point3
 		p, q    *Ground
+		low     float64 // the line leaves the house here, as a share of the leg
+		high    float64
 	}
 	var legs []leg
 	for _, s := range w.out.Systems {
 		for _, g := range s.Segments {
 			for i := 1; i < len(g.Ground); i++ {
-				if p, q := g.Ground[i-1], g.Ground[i]; p != nil && q != nil {
-					legs = append(legs, leg{g.ID, g.Polyline[i-1], g.Polyline[i], p, q})
+				p, q := g.Ground[i-1], g.Ground[i]
+				if p == nil && q == nil {
+					continue
 				}
+				x := leg{segment: g.ID, a: g.Polyline[i-1], b: g.Polyline[i], p: p, q: q, high: 1}
+				if p == nil {
+					x.low, x.p = w.plot.leaves(x.a.Plan(), x.b.Plan()), &Ground{}
+				} else if q == nil {
+					x.high, x.q = 1-w.plot.leaves(x.b.Plan(), x.a.Plan()), &Ground{}
+				}
+				legs = append(legs, x)
 			}
 		}
 	}
@@ -493,7 +528,7 @@ func (w *work) crossings() {
 			}
 			t, f := between.Cross(e)/turn, between.Cross(d)/turn
 			const end = 1e-6 // lines that share a point meet there, they do not cross
-			if t <= end || t >= 1-end || f <= end || f >= 1-end {
+			if t <= x.low+end || t >= x.high-end || f <= y.low+end || f >= y.high-end {
 				continue
 			}
 			c := Crossing{Segments: [2]string{x.segment, y.segment}, At: x.a.Plan().Add(t, d).Round()}
@@ -571,13 +606,40 @@ func (w *work) siteBox() {
 	s.Box = b.box()
 }
 
-// LengthOutside is how much of a line lies outside the house, from the wall on, mm.
-func (s *Segment) LengthOutside() float64 {
+// lengthOutside is how much of a line lies outside the house, from the wall on, mm.
+func (w *work) lengthOutside(s *Segment) float64 {
 	length := 0.0
 	for i := 1; i < len(s.Ground); i++ {
-		if s.Ground[i-1] != nil || s.Ground[i] != nil {
-			length += plane.Dist3(s.Polyline[i-1], s.Polyline[i])
+		a, b := s.Polyline[i-1], s.Polyline[i]
+		share := 1.0
+		switch p, q := s.Ground[i-1], s.Ground[i]; {
+		case p == nil && q == nil:
+			continue
+		case p == nil:
+			share -= w.plot.leaves(a.Plan(), b.Plan())
+		case q == nil:
+			share -= w.plot.leaves(b.Plan(), a.Plan())
 		}
+		length += share * plane.Dist3(a, b)
 	}
 	return r1(length)
+}
+
+// leaves tells where a line from the house to the garden passes the last wall, as a share of its length.
+func (p *plot) leaves(inside, outside Point2) float64 {
+	last, d := 0.0, outside.Sub(inside)
+	for _, ring := range p.house {
+		for i, a := range ring {
+			side := ring[(i+1)%len(ring)].Sub(a)
+			turn := d.Cross(side)
+			if math.Abs(turn) < 1e-9 {
+				continue
+			}
+			t, f := a.Sub(inside).Cross(side)/turn, a.Sub(inside).Cross(d)/turn
+			if f >= 0 && f <= 1 && t <= 1 {
+				last = max(last, t)
+			}
+		}
+	}
+	return last
 }

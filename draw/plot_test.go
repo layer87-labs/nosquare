@@ -1,7 +1,9 @@
 package draw
 
 import (
+	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -137,7 +139,7 @@ func TestPlacesAreTapedFromTheHouse(t *testing.T) {
 		{p2{2000, 9500}, "A to B: 2.00, then 1.50 out", "AB"},
 		{p2{9000, 9500}, "B to A: 1.00, then 1.50 out", "AB"},
 		{p2{5000, 20_000}, "A 13.00 · B 13.00", "AB"},
-		{p2{13_000, 12_000}, "A 13.60 · C 12.37", "AC"}, // B is nearer, but both tapes would run almost side by side,
+		{p2{13_000, 12_000}, "A 13.60 · B 5.00", "AB"}, // the other place cannot see A
 	} {
 		used := map[string]bool{}
 		got := m.taped(x.at, corners, house.Areas(), used)
@@ -154,5 +156,117 @@ func TestPlotIsAskedForOnlyWhereThereIsOne(t *testing.T) {
 	}
 	if n, err := m.Count(Request{Types: []string{"site", "outdoor"}}); err != nil || n != 1 {
 		t.Errorf("%d sheets, %v", n, err)
+	}
+}
+
+// Two tapes fit two places. Whoever holds them must not be able to end up at the wrong one.
+func TestTapesLeadToOnePlace(t *testing.T) {
+	m := modelOf(t, load(t, "detached-house"), "en", 0)
+	for name, outline := range map[string]ring{
+		"rectangle": rectangle(0, 0, 10_000, 8000),
+		"angle":     {{0, 0}, {12_000, 0}, {12_000, 5000}, {6000, 5000}, {6000, 11_000}, {0, 11_000}},
+	} {
+		house := plane.Polygon(outline)
+		corners, none := m.corners(house), 0
+		where := map[string]p2{}
+		for _, c := range corners {
+			where[c.name] = c.at
+		}
+		for x := -14_750.0; x < 27_000; x += 500 {
+			for y := -14_750.0; y < 27_000; y += 500 {
+				at := p2{x, y}
+				if house.Areas()[0].Contains(at) {
+					continue
+				}
+				text := m.taped(at, corners, house.Areas(), map[string]bool{})
+				if text == "–" {
+					none++
+				}
+				if text == "–" || strings.Contains(text, "out") {
+					continue
+				}
+				var from []p2
+				var tape []float64
+				for part := range strings.SplitSeq(text, " · ") {
+					corner, length, _ := strings.Cut(part, " ")
+					metres, err := strconv.ParseFloat(length, 64)
+					if err != nil {
+						t.Fatal(text)
+					}
+					from, tape = append(from, where[corner]), append(tape, metres*1000)
+				}
+				// both places by the law of cosines
+				base := plane.Dist(from[0], from[1])
+				u := plane.Unit(from[0], from[1])
+				along := (tape[0]*tape[0] - tape[1]*tape[1] + base*base) / (2 * base)
+				away := math.Sqrt(max(0, tape[0]*tape[0]-along*along))
+				fitting := 0
+				for _, side := range []float64{away, -away} {
+					place := from[0].Add(along, u).Add(side, plane.Left(u))
+					reached := true
+					for i, corner := range from {
+						inside, _ := line{place, corner.Add(1, plane.Unit(corner, place))}.Split(house.Areas())
+						reached = reached && len(inside) == 0 && math.Abs(plane.Dist(place, corner)-tape[i]) < 300
+					}
+					if !reached {
+						continue
+					}
+					fitting++
+					if d := plane.Dist(place, at); d > 100 {
+						t.Errorf("%s: %s also leads to %.0f, meant is %v", name, text, place, at)
+					}
+				}
+				if fitting != 1 {
+					t.Errorf("%s: %s fits %d places", name, text, fitting)
+				}
+			}
+		}
+		t.Logf("%s: %d places without tapes", name, none)
+	}
+}
+
+func TestAssumedDepthIsMarked(t *testing.T) {
+	assume := func(g *geometry.Geometry) {
+		for _, s := range g.Systems {
+			for _, x := range s.Segments {
+				for _, ground := range x.Ground {
+					if ground != nil && ground.Depth != nil {
+						ground.DepthProvenance = "assumed"
+					}
+				}
+			}
+		}
+		for _, x := range g.Site.Trenches {
+			for _, ground := range x.Ground {
+				ground.DepthProvenance = "assumed"
+			}
+		}
+	}
+	power := gardenSheet(t, "outdoor", "", "outdoor-power", assume)
+	missing(t, "plan", writtenOn(power.Drawing), "E1: ~75", "E3: ~62")
+	water := gardenSheet(t, "outdoor", "", "outdoor-irrigation", assume)
+	missing(t, "crossings", writtenOn(water.Paper), "~40", "~60")
+	trench := gardenSheet(t, "outdoor", "", "outdoor-trenches", assume)
+	missing(t, "dimensions in the trench", values(dimensions(trench, "P-DIMS")), "~75", "~45", "30", "25")
+	if !slices.ContainsFunc(writtenOn(trench.Drawing), func(s string) bool { return strings.HasPrefix(s, "~75 ±") }) {
+		t.Error("a line in the trench looks measured")
+	}
+}
+
+// A line that comes out of the wall just beside the section must not be missing there.
+func TestSectionBesideTheWallShowsLines(t *testing.T) {
+	g := load(t, "detached-house")
+	for _, x := range []float64{10_800, 11_200} {
+		m := modelOf(t, g, "en", 0)
+		s := sheets(t, m, Request{Types: []string{"section"}, Show: Plot, Section: &[2][2]float64{{x, -3000}, {x, 12_000}}})[0]
+		found := map[string]bool{}
+		for _, item := range s.Drawing.Items {
+			found[item.Look().ID] = true
+		}
+		for _, id := range []string{"g-power-gate", "g-irrigation-main"} {
+			if !found[id] {
+				t.Errorf("the section at %.0f does not show %s", x, id)
+			}
+		}
 	}
 }

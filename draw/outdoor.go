@@ -137,10 +137,10 @@ func (m *Model) corners(house shape) []houseCorner {
 }
 
 // taped says how to find a place with a tape from the house: along a wall and out from it when it lies beside the
-// house, otherwise the distances to two corners that can be seen from there. The corners it uses are added to used.
+// house, otherwise the distances to two or three corners that can be seen from there. It always fits one place only. The corners it uses are added to used.
 func (m *Model) taped(at p2, corners []houseCorner, house []area, used map[string]bool) string {
-	sees := func(p p2) bool {
-		within, _ := line{at.Add(0.002, p.Sub(at)), p.Add(0.002, at.Sub(p))}.Split(house)
+	sees := func(from, p p2) bool {
+		within, _ := line{from.Add(0.002, p.Sub(from)), p.Add(0.002, from.Sub(p))}.Split(house)
 		return len(within) == 0
 	}
 	write := func(mm float64) string { return m.numbers.decimal(mm/1000, 2) }
@@ -158,7 +158,7 @@ func (m *Model) taped(at p2, corners []houseCorner, house []area, used map[strin
 		u := plane.Unit(a.at, b.at)
 		along, out := at.Sub(a.at).Dot(u), at.Sub(a.at).Dot(plane.Left(u)) // clockwise: outside is on the left
 		if settled(along) < 0 || settled(along-length) > 0 || settled(out) < 0 || settled(out-2500) > 0 ||
-			!sees(a.at.Add(along, u).Add(1, plane.Left(u))) {
+			!sees(at, a.at.Add(along, u).Add(1, plane.Left(u))) {
 			continue
 		}
 		if !found || settled(out-best.out) < 0 {
@@ -172,34 +172,87 @@ func (m *Model) taped(at p2, corners []houseCorner, house []area, used map[strin
 		used[best.a.name], used[best.b.name] = true, true
 		return m.t.fill("taped_wall", "from", best.a.name, "to", best.b.name, "along", write(best.along), "out", write(best.out))
 	}
-	good, text, pair := 0.0, "", [2]string{}
+	// Two distances fit two places, one on either side of the line between the corners. A pair is good enough when a tape
+	// cannot reach the other place from both corners; otherwise a third corner tells which one it is.
+	const (
+		least = 0.2  // sine of the angle between both tapes; in line they say little about the place
+		apart = 1000 // mm between what the third tape shows at both places
+	)
+	good, taken := math.Inf(-1), []houseCorner(nil)
+	try := func(worth float64, picked ...houseCorner) {
+		if worth = plane.Round(worth, 4); worth > good {
+			good, taken = worth, picked
+		}
+	}
 	for i, a := range corners {
 		for _, b := range corners[i+1:] {
-			if !sees(a.at) || !sees(b.at) || plane.Dist(a.at, b.at) < 1000 {
+			if !sees(at, a.at) || !sees(at, b.at) || plane.Dist(a.at, b.at) < 1000 {
+				continue
+			}
+			angle := math.Abs(plane.Unit(at, a.at).Cross(plane.Unit(at, b.at)))
+			if settled(angle-least) < 0 {
 				continue
 			}
 			// the closer to a right angle both tapes meet, the better; long ones are worse
-			angle := math.Abs(plane.Unit(at, a.at).Cross(plane.Unit(at, b.at)))
-			worth := plane.Round(angle-(plane.Dist(at, a.at)+plane.Dist(at, b.at))/1e5, 4)
-			if worth > good {
-				good, pair = worth, [2]string{a.name, b.name}
-				text = a.name + " " + write(plane.Dist(at, a.at)) + " · " + b.name + " " + write(plane.Dist(at, b.at))
+			worth := angle - (plane.Dist(at, a.at)+plane.Dist(at, b.at))/1e5
+			other := reflected(at, a.at, b.at)
+			if !sees(other, a.at) || !sees(other, b.at) {
+				try(worth, a, b)
+				continue
+			}
+			for _, c := range corners {
+				if c != a && c != b && sees(at, c.at) &&
+					settled(math.Abs(plane.Dist(at, c.at)-plane.Dist(other, c.at))-apart) >= 0 {
+					try(worth-0.5-plane.Dist(at, c.at)/1e5, a, b, c)
+				}
 			}
 		}
 	}
-	if text == "" {
+	if taken == nil {
 		return "–"
 	}
-	used[pair[0]], used[pair[1]] = true, true
-	return text
+	parts := make([]string, len(taken))
+	for i, c := range taken {
+		parts[i], used[c.name] = c.name+" "+write(plane.Dist(at, c.at)), true
+	}
+	return strings.Join(parts, " · ")
 }
 
-// depthText is a depth in cm without a unit, or ?.
+// reflected is the place on the other side of a line with the same distances to both its ends.
+func reflected(at, a, b p2) p2 {
+	side := plane.Left(plane.Unit(a, b))
+	return at.Add(-2*at.Sub(a).Dot(side), side)
+}
+
+// depthText is a depth in cm without a unit, or ?. One that nobody measured on site has a ~.
 func (m *Model) depthText(g *geometry.Ground) string {
 	if g.Depth == nil {
 		return "?"
 	}
-	return m.numbers.metres(*g.Depth, 10)
+	return about(g) + m.numbers.metres(*g.Depth, 10)
+}
+
+func about(grounds ...*geometry.Ground) string {
+	if slices.ContainsFunc(grounds, func(g *geometry.Ground) bool { return g.DepthProvenance != observation.Survey }) {
+		return "~"
+	}
+	return ""
+}
+
+// depthBetween is the depth of a line at a place between two of its points.
+func (m *Model) depthBetween(p, q *geometry.Ground, share float64) string {
+	if p == nil || q == nil || p.Depth == nil || q.Depth == nil {
+		return "?"
+	}
+	return about(p, q) + m.numbers.metres(*p.Depth+(*q.Depth-*p.Depth)*share, 10)
+}
+
+// spread95 is the uncertainty of a depth in cm.
+func spread95(g *geometry.Ground) string {
+	if g.Depth == nil || g.DepthSigma == nil {
+		return ""
+	}
+	return "±" + general(max(1, math.Ceil(settled(2**g.DepthSigma/10))))
 }
 
 // lineName is the name of a line and its size. One without a name has that of its system and says where it leads.
@@ -423,22 +476,23 @@ func (v *outdoorView) where(corners []houseCorner, used map[string]bool) []*Canv
 	var rows [][]string
 	for _, id := range order {
 		for i, x := range there[id] {
-			depth, off := m.depthText(x.ground), ""
+			depth, off := m.depthText(x.ground), spread95(x.ground)
 			if x.ground.Depth == nil {
 				depth = word["depth_unknown"]
-			} else {
-				if x.ground.DepthSigma != nil {
-					off = "±" + general(max(1, math.Ceil(settled(2**x.ground.DepthSigma/10))))
-				}
-				if x.ground.DepthProvenance != observation.Survey {
-					depth += " (" + cmp.Or(word[map[observation.Provenance]string{
-						observation.Plan: "from_plan", observation.Assumed: "assumed",
-					}[x.ground.DepthProvenance]], string(x.ground.DepthProvenance)) + ")"
-				}
+			} else if x.ground.DepthProvenance != observation.Survey {
+				depth += " (" + cmp.Or(word[map[observation.Provenance]string{
+					observation.Plan: "from_plan", observation.Assumed: "assumed",
+				}[x.ground.DepthProvenance]], string(x.ground.DepthProvenance)) + ")"
 			}
 			row := []string{"", m.lineName(x.system, x.segment), depth, off, "", ""}
 			if i == 0 {
-				row[0], row[4] = v.marks[id], m.taped(places[id], corners, house, used)
+				row[0] = v.marks[id]
+				if p := m.point(id); p != nil && !p.Determined {
+					row[4] = word["place_unknown"]
+					rows = append(rows, row)
+					continue
+				}
+				row[4] = m.taped(places[id], corners, house, used)
 				row[5] = "±" + general(max(1, math.Ceil(settled(2*x.ground.Sigma/10))))
 			}
 			rows = append(rows, row)
@@ -476,26 +530,40 @@ func (v *outdoorView) crossings() []*Canvas {
 			!slices.Contains(v.systems, a.system) && !slices.Contains(v.systems, b.system) {
 			continue
 		}
-		depth := [2]string{"?", "?"}
-		for i, d := range x.Depths {
-			if d != nil {
-				depth[i] = m.numbers.metres(*d, 10)
-			}
-		}
+		depth := [2]string{m.depthAt(a.segment, x.At, x.Depths[0]), m.depthAt(b.segment, x.At, x.Depths[1])}
 		if x.Depths[0] != nil && x.Depths[1] != nil && settled(*x.Depths[0]-*x.Depths[1]) > 0 {
 			a, b, depth[0], depth[1] = b, a, depth[1], depth[0]
 		}
 		style := ink("P-TEXT", "thin")
 		v.circle(x.At, v.mm(1.2), style, "")
 		name := string(rune('a' + len(rows)%26))
+		if n := len(rows) / 26; n > 0 {
+			name += strconv.Itoa(n)
+		}
 		v.around(x.At, 1.2, name, lettering{style: style, height: 2, bold: true, mask: true})
 		rows = append(rows, []string{name, m.lineName(a.system, a.segment), depth[0], m.lineName(b.system, b.segment), depth[1]})
 	}
 	if len(rows) == 0 {
 		return nil
 	}
-	head := []string{word["point"], word["line_above"], word["depth"], word["line_below"], word["depth"]}
+	head := []string{word["point"], word["line"], word["depth"], word["crosses"], word["depth"]}
 	return []*Canvas{table(word["crossings"], head, rows, []float64{15, 66, 16, 67, 16})}
+}
+
+// depthAt is the depth of a line where it crosses another one, with the mark of the points on both sides.
+func (m *Model) depthAt(g *geometry.Segment, at p2, depth *float64) string {
+	if depth == nil {
+		return "?"
+	}
+	sign, nearest := "~", math.Inf(1)
+	for i := 1; i < len(g.Polyline) && len(g.Ground) == len(g.Polyline); i++ {
+		p, q := g.Ground[i-1], g.Ground[i]
+		on, _ := ring{g.Polyline[i-1].Plan(), g.Polyline[i].Plan()}.Nearest(at)
+		if away := settled(plane.Dist(on, at)); away < nearest && p != nil && q != nil {
+			nearest, sign = away, about(p, q)
+		}
+	}
+	return sign + m.numbers.metres(*depth, 10)
 }
 
 func (v *outdoorView) legend() *Canvas {
