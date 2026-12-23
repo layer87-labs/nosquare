@@ -20,7 +20,7 @@ import (
 
 // Measuring sheets: PDFs made on demand from the present state of a building, and filled sheets coming back.
 
-const confirmLimit = 1 << 20 // of the values of a sheet with a few thousand fields
+const confirmLimit = survey.MaxForm
 
 // sheetLimit is the size of a request with a filled sheet. The largest ones have a hundred pages and more.
 func (s *Server) sheetLimit() int64 { return 2*s.Config.Limits.UploadBytes + 64<<10 }
@@ -136,7 +136,7 @@ func (s *Server) makeSheet(ctx context.Context, c *call, building, version strin
 	if err := json.Unmarshal(result.Answer, &a); err != nil {
 		return a, nil, err
 	}
-	return a, result.PDF, s.Store.As(ctx, c.actor, func(tx *store.Tx) error { return tx.SaveSheet(ctx, building, a.ID, a.Record) })
+	return a, result.PDF, s.Store.As(ctx, c.actor, func(tx *store.Tx) error { return tx.SaveSheet(ctx, building, a.ID, a.Record, s.versionLimits()) })
 }
 
 func (s *Server) sendPDF(w http.ResponseWriter, r *http.Request, c *call, name string, document []byte) error {
@@ -186,7 +186,9 @@ func (s *Server) readSheet(w http.ResponseWriter, r *http.Request, c *call) erro
 	switch code := fault.CodeOf(err); {
 	case code == fault.Parse:
 		return s.showSheets(w, r, c, &Problem{Status: http.StatusUnprocessableEntity, Code: "E_PDF_UNREADABLE"})
-	case code == fault.Sheet || code == fault.Limit || errors.Is(err, survey.ErrMemory) || errors.Is(err, survey.ErrTimeout):
+	case code == fault.Limit:
+		return s.showSheets(w, r, c, &Problem{Status: http.StatusUnprocessableEntity, Code: "E_SHEET_VALUES"})
+	case code == fault.Sheet || errors.Is(err, survey.ErrMemory) || errors.Is(err, survey.ErrTimeout):
 		return s.showSheets(w, r, c, problemOf(onPaper(err)))
 	case err != nil:
 		return err

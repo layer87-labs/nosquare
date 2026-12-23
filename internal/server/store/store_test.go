@@ -2,9 +2,12 @@ package store_test
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"maps"
 	"os"
@@ -224,7 +227,9 @@ func TestStrangerSeesNothingWithUnscopedSQL(t *testing.T) {
 		return tx.Queue(ctx, store.Mail{Kind: store.MailSignIn, Recipient: "x@example.org"}, time.Hour)
 	})
 	w.connect(owner, id, true)
-	w.must(owner, func(ctx context.Context, tx *store.Tx) error { return tx.SaveSheet(ctx, id, "0123abcd", []byte("{}")) })
+	w.must(owner, func(ctx context.Context, tx *store.Tx) error {
+		return tx.SaveSheet(ctx, id, "0123abcd", []byte("{}"), limits)
+	})
 	stranger := w.account("stranger@example.org")
 
 	conn, err := pgx.Connect(t.Context(), w.ServerURL)
@@ -573,33 +578,107 @@ func TestExamplesNeedLittleSpace(t *testing.T) {
 	}
 }
 
+func unpacked(t *testing.T, packed []byte) []byte {
+	t.Helper()
+	reader, err := gzip.NewReader(bytes.NewReader(packed))
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+// Printing is allowed to people who may only look, so it must cost nobody else a sheet and count as storage.
+func TestSheetsOfOthersStayAndCount(t *testing.T) {
+	w := newWorld(t)
+	ada := w.account("ada@example.org")
+	id, _ := w.building(ada, map[string][]byte{"nosquare.yaml": []byte("x")})
+	save := func(who store.Actor, sheet string, record []byte, allowed store.VersionLimits) error {
+		return w.Store.As(t.Context(), who, func(tx *store.Tx) error { return tx.SaveSheet(t.Context(), id, sheet, record, allowed) })
+	}
+	stored := func() int { return w.count(`select stored_bytes from buildings`) }
+	before := stored()
+	if err := save(ada, "0000000a", []byte("mine"), limits); err != nil {
+		t.Fatal(err)
+	}
+	for v := range 3 {
+		viewer := w.join(ada, id, fmt.Sprintf("viewer%d@example.org", v), store.Viewer)
+		for n := range 25 {
+			if err := save(viewer, fmt.Sprintf("%07d%d", n, v), []byte("theirs"), limits); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	w.must(ada, func(ctx context.Context, tx *store.Tx) error {
+		all, err := tx.Sheets(ctx, id)
+		if err != nil || len(all) != 1+3*20 || string(unpacked(t, all["0000000a"])) != "mine" {
+			t.Errorf("%d sheets, %v", len(all), err)
+		}
+		return nil
+	})
+	if got, want := stored()-before, w.count(`select sum(length(record)) from sheets`); got != want || want == 0 {
+		t.Errorf("%d bytes counted, %d stored", got, want)
+	}
+	noise := make([]byte, 300<<10)
+	_, _ = rand.Read(noise)
+	full := stored()
+	var quota *store.QuotaError
+	if err := save(ada, "0000000b", noise, store.VersionLimits{StoredBytes: int64(full) + 1000, Buildings: 10}); !errors.As(err, &quota) || stored() != full {
+		t.Errorf("a full building: %v, %d bytes more", err, stored()-full)
+	}
+	for _, sheet := range []string{"0000000b", "0000000c", "0000000d"} { // one person takes half a megabyte at most
+		if err := save(ada, sheet, noise, limits); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := w.count(`select count(*) from sheets where length(record) > 100000`); n != 1 {
+		t.Errorf("%d large records are kept", n)
+	}
+	w.must(ada, func(ctx context.Context, tx *store.Tx) error {
+		b, err := tx.Building(ctx, id)
+		if err != nil {
+			return err
+		}
+		_, _, err = tx.AddVersion(ctx, version(id, b.HeadID, map[string][]byte{"nosquare.yaml": []byte("y")}), limits)
+		return err
+	})
+	if got, want := stored(), w.count(`select sum(length(record)) from sheets`); got < want {
+		t.Errorf("after a new version %d bytes are counted, sheets alone take %d", got, want)
+	}
+}
+
 func TestSheetsAreKeptForAWhile(t *testing.T) {
 	w := newWorld(t)
 	ada, bob := w.account("ada@example.org"), w.account("bob@example.org")
 	id, _ := w.building(ada, map[string][]byte{"nosquare.yaml": []byte("x")})
 	w.must(ada, func(ctx context.Context, tx *store.Tx) error {
-		return tx.SaveSheet(ctx, id, "00000000", []byte("first"))
+		return tx.SaveSheet(ctx, id, "00000000", []byte("first"), limits)
 	})
 	w.must(ada, func(ctx context.Context, tx *store.Tx) error {
-		return tx.SaveSheet(ctx, id, "00000001", []byte("again"))
+		return tx.SaveSheet(ctx, id, "00000001", []byte("again"), limits)
 	})
 	for n := 2; n <= 20; n++ {
 		w.must(ada, func(ctx context.Context, tx *store.Tx) error {
-			return tx.SaveSheet(ctx, id, fmt.Sprintf("%08d", n), []byte("x"))
+			return tx.SaveSheet(ctx, id, fmt.Sprintf("%08d", n), []byte("x"), limits)
 		})
 	}
 	w.must(ada, func(ctx context.Context, tx *store.Tx) error {
-		return tx.SaveSheet(ctx, id, "00000001", []byte("again"))
+		return tx.SaveSheet(ctx, id, "00000001", []byte("again"), limits)
 	}) // is the latest now
-	w.must(ada, func(ctx context.Context, tx *store.Tx) error { return tx.SaveSheet(ctx, id, "00000021", []byte("x")) })
+	w.must(ada, func(ctx context.Context, tx *store.Tx) error {
+		return tx.SaveSheet(ctx, id, "00000021", []byte("x"), limits)
+	})
 	w.must(ada, func(ctx context.Context, tx *store.Tx) error {
 		all, err := tx.Sheets(ctx, id)
-		if err != nil || len(all) != 20 || string(all["00000001"]) != "again" || all["00000000"] != nil || all["00000021"] == nil {
+		if err != nil || len(all) != 20 || string(unpacked(t, all["00000001"])) != "again" || all["00000000"] != nil || all["00000021"] == nil {
 			t.Errorf("%d sheets: %v, %v", len(all), slices.Sorted(maps.Keys(all)), err)
 		}
 		return nil
 	})
-	if err := w.Store.As(t.Context(), bob, func(tx *store.Tx) error { return tx.SaveSheet(t.Context(), id, "00000099", nil) }); !errors.Is(err, store.ErrForbidden) {
+	if err := w.Store.As(t.Context(), bob, func(tx *store.Tx) error { return tx.SaveSheet(t.Context(), id, "00000099", nil, limits) }); !errors.Is(err, store.ErrForbidden) {
 		t.Errorf("a stranger remembers a sheet: %v", err)
 	}
 }

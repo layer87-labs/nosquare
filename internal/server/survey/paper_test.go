@@ -2,18 +2,29 @@ package survey
 
 import (
 	"bytes"
+	"compress/gzip"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/internal/server/survey/program"
+	"github.com/layer87-labs/nosquare/survey"
 )
 
 const (
 	missing = "distance|p-child-1-4|p-child-1-5" // of the detached house
 	living  = "distance|p-living-1|p-living-2"   // 6400 mm
 )
+
+func packed(record []byte) []byte {
+	var out bytes.Buffer
+	w := gzip.NewWriter(&out)
+	_, _ = w.Write(record)
+	_ = w.Close()
+	return out.Bytes()
+}
 
 func paper(t *testing.T, p *Pool, files map[string][]byte, args string) (SheetAnswer, []byte) {
 	t.Helper()
@@ -44,7 +55,7 @@ func TestSheetGoesOutAndComesBack(t *testing.T) {
 
 	filled := program.Fill(t, sheet, map[string]string{missing: "38", living: "641"})
 	args, _ := json.Marshal(ReturnedArgs{Date: "2026-12-22", By: "Bob"})
-	back := Tool{Name: ToolReturned, Language: "de", Args: args, PDF: filled, Sheets: map[string][]byte{all.ID: all.Record, one.ID: one.Record}}
+	back := Tool{Name: ToolReturned, Language: "de", Args: args, PDF: filled, Sheets: map[string][]byte{all.ID: packed(all.Record), one.ID: packed(one.Record)}}
 	answer, r := asked(t, p, files, back)
 	expect(t, answer, "sheet", all.ID, "handwriting", false, "accepted.0.key", living, "accepted.0.value", 6410, "accepted.0.text", "641", "accepted.0.room", "Wohnzimmer", "accepted.0.label", "Wand 3–4", "held.0.room", "Kind 1",
 		"accepted.1", nil, "held.0.key", missing, "held.0.reason", "implausible", "held.1", nil)
@@ -81,7 +92,7 @@ func TestNumbersNeedTheirSheet(t *testing.T) {
 	call := func(sheet string, known ...SheetAnswer) error {
 		records := map[string][]byte{}
 		for _, k := range known {
-			records[k.ID] = k.Record
+			records[k.ID] = packed(k.Record)
 		}
 		args, _ := json.Marshal(ImportArgs{Date: "2026-12-22", Sheet: sheet, Entries: []ImportEntry{{Field: "1", Value: "300"}}})
 		_, err := p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolImport, Args: args, Sheets: records}})
@@ -123,6 +134,115 @@ func TestHostilePDF(t *testing.T) {
 	_, err := p.Derive(t.Context(), "ada", Input{Files: example(t, "terraced-house"), Tool: &Tool{Name: ToolReturned, Args: args, PDF: sheet}})
 	if fault.CodeOf(err) != fault.Sheet {
 		t.Errorf("a sheet of another building: %v", err)
+	}
+}
+
+// sharedValue is a small PDF in which many fields have the same value.
+func sharedValue(fields int, value string) []byte {
+	var out bytes.Buffer
+	out.WriteString("%PDF-1.4\n1 0 obj\n<</Type /Catalog /AcroForm <</Fields [")
+	for n := range fields {
+		fmt.Fprintf(&out, "<</FT /Tx /T (f%d) /V 2 0 R>>", n)
+	}
+	fmt.Fprintf(&out, "]>>>>\nendobj\n2 0 obj\n(%s)\nendobj\ntrailer <</Root 1 0 R>>\n", value)
+	return out.Bytes()
+}
+
+// What comes out of a file must not depend on how often it repeats itself.
+func TestValuesOfAPDFAreLimited(t *testing.T) {
+	p := pool(usual())
+	files := example(t, "detached-house")
+	args, _ := json.Marshal(ReturnedArgs{Date: "2026-12-22"})
+	for name, c := range map[string]struct {
+		data    []byte
+		refused bool
+	}{
+		"one long value":  {sharedValue(1, strings.Repeat("a", 401)), true},
+		"many values":     {sharedValue(1000, strings.Repeat("a", 400)), true},
+		"many quotes":     {sharedValue(1000, strings.Repeat(`"`, 200)), true},
+		"many fields":     {sharedValue(19_000, "1"), true},
+		"as long as text": {sharedValue(3, strings.Repeat("a", 400)), false},
+	} {
+		r, err := p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolReturned, Args: args, PDF: c.data}})
+		if c.refused && fault.CodeOf(err) != fault.Limit || !c.refused && err != nil {
+			size := 0
+			if r != nil {
+				size = len(r.Answer)
+			}
+			t.Errorf("%s: %v, answer of %d bytes", name, err, size)
+		}
+	}
+}
+
+func TestAnswersHaveALimit(t *testing.T) {
+	for name, c := range map[string]struct {
+		result Result
+		fits   bool
+	}{
+		"usual":    {Result{Answer: bytes.Repeat([]byte("a"), 1<<20), PDF: make([]byte, 4<<20)}, true},
+		"answer":   {Result{Answer: bytes.Repeat([]byte("a"), 1<<20+1)}, false},
+		"quotes":   {Result{Answer: bytes.Repeat([]byte(`"`), 1<<19)}, false},
+		"document": {Result{PDF: make([]byte, 4<<20+1)}, false},
+	} {
+		if err := c.result.fits(); (err == nil) != c.fits {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+// The names of rooms are shown on a page, once for every room.
+func TestLongNamesInTheOutline(t *testing.T) {
+	files := example(t, "detached-house")
+	name := "model/storeys/ground.yaml"
+	files[name] = bytes.Replace(files[name], []byte(`name: "Living room"`), []byte(`name: "`+strings.Repeat("x", 5000)+`"`), 1)
+	r, err := pool(usual()).Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolOutline, Language: "xx"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(r.Answer), "x"); n < 200 || n > 210 {
+		t.Errorf("%d characters of the name are left", n)
+	}
+}
+
+// Copies of a building have the same id and the same names of fields, but not the same sheets.
+func TestUnknownSheetIsRefused(t *testing.T) {
+	p := pool(usual())
+	files := example(t, "detached-house")
+	made, sheet := paper(t, p, files, `{"everything":true}`)
+	filled := program.Fill(t, sheet, map[string]string{living: "641"})
+	args, _ := json.Marshal(ReturnedArgs{Date: "2026-12-22"})
+	read := func(sheets map[string][]byte) error {
+		_, err := p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolReturned, Args: args, PDF: filled, Sheets: sheets}})
+		return err
+	}
+	if err := read(nil); fault.CodeOf(err) != fault.Sheet {
+		t.Errorf("without a record: %v", err)
+	}
+	if err := read(map[string][]byte{"0000000a": packed([]byte("{}"))}); fault.CodeOf(err) != fault.Sheet {
+		t.Errorf("with that of another sheet: %v", err)
+	}
+	if err := read(map[string][]byte{made.ID: packed(made.Record)}); err != nil {
+		t.Errorf("with its record: %v", err)
+	}
+	entries, _ := json.Marshal(ImportArgs{Date: "2026-12-22", Sheet: "0000000b", Entries: []ImportEntry{{Field: living, Value: "641"}}})
+	if _, err := p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolImport, Args: entries}}); fault.CodeOf(err) != fault.Sheet {
+		t.Errorf("import: %v", err)
+	}
+}
+
+// Expected values and examples are printed beside the fields, never into them: an empty sheet brings no measurement.
+func TestEmptySheetHoldsNoValues(t *testing.T) {
+	p := pool(usual())
+	for _, name := range []string{"detached-house", "terraced-house"} {
+		files := example(t, name)
+		made, sheet := paper(t, p, files, `{"everything":true}`)
+		read, err := survey.ReadReturned("sheet.pdf", sheet)
+		if err != nil || len(read.Values) != 0 {
+			t.Errorf("%s: %v, values %v", name, err, read)
+		}
+		if bytes.Contains(sheet, []byte("/DV")) || !bytes.Contains(sheet, []byte("/FT /Tx")) || made.Fields == 0 {
+			t.Errorf("%s: a field has a default value, or there are no fields", name)
+		}
 	}
 }
 

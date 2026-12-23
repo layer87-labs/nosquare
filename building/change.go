@@ -3,6 +3,8 @@ package building
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -20,7 +22,8 @@ import (
 
 type fields = map[string]any
 
-// Create writes an empty building and returns its files.
+// Create writes an empty building and returns its files. The building gets an id of its own, by which a measuring sheet
+// is told from that of another building.
 func Create(ctx context.Context, store Store, name, locale string) ([]string, error) {
 	for _, name := range nosquare.ConfigFiles() {
 		file, err := store.Open(ctx, name)
@@ -30,6 +33,8 @@ func Create(ctx context.Context, store Store, name, locale string) ([]string, er
 			return nil, fault.Wrap(fault.IO, name, err)
 		}
 	}
+	var random [6]byte
+	_, _ = rand.Read(random[:]) // never fails
 	type instruments struct {
 		Laser       Instrument `json:"laser"`
 		FoldingRule Instrument `json:"folding_rule"`
@@ -70,7 +75,7 @@ func Create(ctx context.Context, store Store, name, locale string) ([]string, er
 			Storeys  []storey `json:"storeys"`
 			Points   []point  `json:"points"`
 		}{
-			building{"bldg-main", name, Datum{Point: "p-datum", XAxisTo: "p-datum-x", Storey: "s-ground"}},
+			building{"bldg-" + hex.EncodeToString(random[:]), name, Datum{Point: "p-datum", XAxisTo: "p-datum-x", Storey: "s-ground"}},
 			[]storey{{"s-ground", "Ground floor"}},
 			[]point{{"p-datum", "reference", "origin"}, {"p-datum-x", "reference", "gives the direction of the x axis"}},
 		}},

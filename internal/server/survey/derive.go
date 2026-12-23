@@ -131,6 +131,12 @@ func (p *Pool) DeriveFrom(ctx context.Context, account string, load func() (Inpu
 		p.results.Inc("failed")
 		return nil, fmt.Errorf("the core failed: %s", a.Failure)
 	default:
+		if in.Tool != nil { // the process has checked it, but it is the one that reads foreign files
+			if err := a.Result.fits(); err != nil {
+				p.results.Inc("refused")
+				return nil, err
+			}
+		}
 		p.results.Inc("ok")
 	}
 	return a.Result, err
