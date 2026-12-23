@@ -118,6 +118,9 @@ jobs:
           - {package: ./solve, target: FuzzSolve}
           - {package: ./internal/plane, target: FuzzShapes}
           - {package: ./geometry, target: FuzzDerive}
+          - {package: ./quantity, target: FuzzParse}
+          - {package: ./building, target: FuzzFittings}
+          - {package: ./building, target: FuzzEntries}
           - {package: ./object, target: FuzzObject}
           - {package: ./internal/server/survey, target: FuzzUpload}
     name: fuzz (${{ matrix.target }})

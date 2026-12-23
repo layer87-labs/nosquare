@@ -58,26 +58,42 @@ func (w *where) list() []string {
 	return kinds
 }
 
-func (w *where) objects(b *building.Building) ([]property.Object, error) {
-	is := func(id, wanted string, name *string) bool {
-		return id == wanted || name != nil && strings.EqualFold(*name, wanted)
+// place turns the names of --room and --storey into ids; both may be given by id or name in any language.
+func (w *where) place(b *building.Building) (room, storey string, err error) {
+	is := func(id, wanted string, n building.Named) bool {
+		if id == wanted || n.Name != nil && strings.EqualFold(*n.Name, wanted) {
+			return true
+		}
+		for _, name := range n.Names {
+			if strings.EqualFold(name, wanted) {
+				return true
+			}
+		}
+		return false
 	}
-	room, storey := "", ""
 	for _, s := range b.Storeys {
-		if w.storey != "" && is(s.ID, w.storey, s.Name) {
+		if w.storey != "" && is(s.ID, w.storey, s.Named) {
 			storey = s.ID
 		}
 		for _, r := range s.Rooms {
-			if w.room != "" && is(r.ID, w.room, r.Name) {
+			if w.room != "" && is(r.ID, w.room, r.Named) {
 				room = r.ID
 			}
 		}
 	}
 	if w.room != "" && room == "" {
-		return nil, fault.New(fault.Ref, "--room", "there is no room %q", w.room)
+		return "", "", fault.New(fault.Ref, "--room", "there is no room %q", w.room)
 	}
 	if w.storey != "" && storey == "" {
-		return nil, fault.New(fault.Ref, "--storey", "there is no storey %q", w.storey)
+		return "", "", fault.New(fault.Ref, "--storey", "there is no storey %q", w.storey)
+	}
+	return room, storey, nil
+}
+
+func (w *where) objects(b *building.Building) ([]property.Object, error) {
+	room, storey, err := w.place(b)
+	if err != nil {
+		return nil, err
 	}
 	kinds := w.list()
 	return slices.DeleteFunc(property.Objects(b), func(o property.Object) bool {

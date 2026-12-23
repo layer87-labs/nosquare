@@ -1,0 +1,413 @@
+package quantity_test
+
+import (
+	"archive/zip"
+	"bytes"
+	"encoding/csv"
+	"encoding/xml"
+	"io"
+	"io/fs"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/property"
+	"github.com/layer87-labs/nosquare/quantity"
+	"github.com/layer87-labs/nosquare/storage"
+)
+
+func house(t testing.TB) *storage.Memory {
+	return example(t, "terraced-house")
+}
+
+func example(t testing.TB, name string) *storage.Memory {
+	t.Helper()
+	root := os.DirFS("../examples/" + name)
+	files := map[string][]byte{}
+	err := fs.WalkDir(root, ".", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		files[path], err = fs.ReadFile(root, path)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return storage.NewMemory(files)
+}
+
+func load(t testing.TB, store building.Reader) (*building.Building, *geometry.Result) {
+	t.Helper()
+	b, err := building.Load(t.Context(), store, building.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := geometry.Derive(t.Context(), b, geometry.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b, g
+}
+
+func count(t *testing.T, sel quantity.Selection) (*quantity.List, map[string]float64) {
+	t.Helper()
+	b, g := load(t, house(t))
+	list, err := quantity.Of(b, g, sel, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sums := map[string]float64{}
+	for _, l := range list.Lines {
+		sums[l.Type] += l.Count
+		if l.Type == "frame" {
+			sums[l.Details[0]] += l.Count
+		}
+		if l.Basis.Measured+l.Basis.Plan+l.Basis.Assumed != l.Count && l.Unit == "pcs" {
+			t.Errorf("line %d: the basis %+v does not add up to %v", l.Number, l.Basis, l.Count)
+		}
+	}
+	return list, sums
+}
+
+func gaps(l *quantity.List) []string {
+	var result []string
+	for _, g := range l.Gaps {
+		result = append(result, g.Text)
+	}
+	return result
+}
+
+// Placed nodes and counted entries make one total, and what is not recorded is said.
+func TestTerracedHouse(t *testing.T) {
+	list, sums := count(t, quantity.Selection{})
+	for kind, want := range map[string]float64{
+		"core:window": 9, "core:door": 9, "elec:socket": 24, "elec:switch": 7, "3 gangs": 1, "2 gangs": 3, "1 gang": 25, "hvac:radiator": 9,
+	} {
+		if sums[kind] != want {
+			t.Errorf("%s: %v, want %v", kind, sums[kind], want)
+		}
+	}
+	want := []string{
+		"Window: Frame not recorded for 6 of 9",
+		"Socket: Socket kind not recorded for 15 of 24",
+		"Switch: Switch kind not recorded for 4 of 7",
+		"Data outlet: Outlet kind not recorded for 2 of 2",
+	}
+	for _, text := range want {
+		if !slices.Contains(gaps(list), text) {
+			t.Errorf("gap %q is missing in %q", text, gaps(list))
+		}
+	}
+}
+
+// The front door opens into the corridor, seen from there its hinges are on the right. The pair of sashes of a window
+// is named from left to right.
+func TestSideOfTheHinges(t *testing.T) {
+	list, _ := count(t, quantity.Selection{Room: "r-corridor", Types: []string{"door"}})
+	if len(list.Lines) == 0 || !slices.ContainsFunc(list.Lines, func(l quantity.Line) bool {
+		return l.SizeText("en") == "101 × 208 cm (structural opening)" && slices.Equal(l.Details, []string{"hinges right"})
+	}) {
+		t.Errorf("front door: %+v", list.Lines)
+	}
+	list, _ = count(t, quantity.Selection{Room: "r-kitchen", Types: []string{"window"}})
+	want := []string{"2 sashes: Turn, hinges left | Turn, hinges right", "Glazing: Single", "Frame: Wood"}
+	if len(list.Lines) != 1 || !slices.Equal(list.Lines[0].Details, want) {
+		t.Errorf("kitchen window: %+v", list.Lines)
+	}
+}
+
+func TestSelection(t *testing.T) {
+	list, sums := count(t, quantity.Selection{Storey: "s-ground", Types: []string{"window"}})
+	if sums["core:window"] != 4 || len(sums) != 1 {
+		t.Errorf("windows on the ground floor: %v", sums)
+	}
+	if !slices.Contains(list.Notes, "Sizes to be checked by the supplier on site before ordering.") {
+		t.Errorf("notes: %q", list.Notes)
+	}
+	_, sums = count(t, quantity.Selection{Where: []property.Setting{{Key: "core.switch_kind", Value: "series"}}})
+	if sums["elec:switch"] != 2 || len(sums) != 1 {
+		t.Errorf("double rockers: %v", sums)
+	}
+}
+
+func TestSetFittings(t *testing.T) {
+	store := house(t)
+	set := func(f building.Fitting) ([]building.Fitting, error) {
+		b, _ := load(t, store)
+		return b.SetFittings(t.Context(), store, []building.Fitting{f})
+	}
+	entry := building.Fitting{Type: "elec:socket", Room: "r-studio", Count: 3, Gangs: 2}
+	first, err := set(entry)
+	if err != nil || first[0].ID != "fit-studio-socket" {
+		t.Fatal(first, err)
+	}
+	entry.Count = 4 // the same thing again says how many there are, it does not add
+	if again, err := set(entry); err != nil || again[0].ID != "fit-studio-socket" {
+		t.Fatal(again, err)
+	}
+	b, _ := load(t, store)
+	if n := len(b.Fittings); n != 3 || b.Fittings[2].Count != 4 {
+		t.Fatalf("%+v", b.Fittings)
+	}
+	entry.Count = 0
+	if _, err := set(entry); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := load(t, store); len(b.Fittings) != 2 {
+		t.Fatalf("not removed: %+v", b.Fittings)
+	}
+	for name, bad := range map[string]building.Fitting{
+		"no such room":   {Type: "elec:socket", Room: "r-nowhere", Count: 1},
+		"no frame":       {Type: "hvac:radiator", Room: "r-studio", Count: 1, Gangs: 2},
+		"too many":       {Type: "elec:socket", Room: "r-studio", Count: 1001},
+		"not a type":     {Type: "socket", Room: "r-studio", Count: 1},
+		"unknown source": {Type: "elec:socket", Room: "r-studio", Count: 1, Source: "guess"},
+	} {
+		if _, err := set(bad); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	if b, _ := load(t, store); len(b.Fittings) != 2 {
+		t.Fatalf("a refused entry was kept: %+v", b.Fittings)
+	}
+}
+
+// What people typed never becomes a formula in a spreadsheet.
+func TestTables(t *testing.T) {
+	list := &quantity.List{Lang: "en", Lines: []quantity.Line{{Number: 1, Group: quantity.Other, Name: `=HYPERLINK("x")`,
+		Details: []string{"@cmd", "<b>&"}, Count: 2, Unit: "pcs", Places: []quantity.Place{{Name: "+1", Count: 2}}}}}
+	var table bytes.Buffer
+	if err := list.WriteCSV(&table); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := csv.NewReader(&table).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows[1][2] != `'=HYPERLINK("x")` || rows[1][4] != "'@cmd; <b>&" || rows[1][7] != "'+1: 2" {
+		t.Errorf("%q", rows[1])
+	}
+	var first, second bytes.Buffer
+	if err := list.WriteXLSX(&first); err != nil {
+		t.Fatal(err)
+	}
+	if err := list.WriteXLSX(&second); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(first.Bytes(), second.Bytes()) {
+		t.Error("the same list gives other bytes")
+	}
+	z, err := zip.NewReader(bytes.NewReader(first.Bytes()), int64(first.Len()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range z.File {
+		r, err := f.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := io.ReadAll(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(data), "<f>") {
+			t.Error("the workbook has a formula")
+		}
+		for decoder := xml.NewDecoder(bytes.NewReader(data)); ; {
+			if _, err := decoder.Token(); err == io.EOF {
+				break
+			} else if err != nil {
+				t.Fatalf("%s: %v", f.Name, err)
+			}
+		}
+	}
+}
+
+func TestParse(t *testing.T) {
+	b, _ := load(t, house(t))
+	type entry struct {
+		kind, room   string
+		count, gangs int
+		detail       any
+	}
+	for text, want := range map[string][]entry{
+		"kitchen: three double sockets, one double rocker": {{"elec:socket", "r-kitchen", 3, 2, nil}, {"elec:switch", "r-kitchen", 1, 0, "series"}},
+		"Küche: 3 Doppelsteckdosen und eine Doppelwippe.":  {{"elec:socket", "r-kitchen", 3, 2, nil}, {"elec:switch", "r-kitchen", 1, 0, "series"}},
+		"in the kitchen there are two radiators":           {{"hvac:radiator", "r-kitchen", 2, 0, nil}},
+		"two data outlets in the studio":                   {{"net:outlet", "r-studio", 2, 0, "data"}},
+	} {
+		p := quantity.Parse(text, b)
+		if p == nil || p.Ask("en") != "" {
+			t.Errorf("%q: %+v", text, p)
+			continue
+		}
+		var got []entry
+		for _, f := range p.Entries {
+			e := entry{f.Type, f.Room, f.Count, f.Gangs, nil}
+			for _, value := range f.Props {
+				e.detail = value
+			}
+			got = append(got, e)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%q: %v, want %v", text, got, want)
+		}
+	}
+	for text, ask := range map[string]string{
+		"kitchen: two sockets, one thingamajig": "I did not understand: one thingamajig. What is it?",
+		"three sockets":                         "In which room?",
+	} {
+		if p := quantity.Parse(text, b); p == nil || p.Ask("en") != ask || (ask != "In which room?" && len(p.Entries) > 0) {
+			t.Errorf("%q: %+v", text, p)
+		}
+	}
+	// sentences about other things are left to the other parsers
+	for _, text := range []string{"all windows in the kitchen are double glazed", "kitchen: width three meters", "wall one 3.45", ""} {
+		if p := quantity.Parse(text, b); p != nil {
+			t.Errorf("%q: %+v", text, p)
+		}
+	}
+}
+
+func FuzzParse(f *testing.F) {
+	b, _ := load(f, house(f))
+	f.Add("kitchen: three double sockets, one double rocker")
+	f.Add("in the : 9999999999999999999 x and and")
+	f.Fuzz(func(t *testing.T, text string) {
+		p := quantity.Parse(text, b)
+		if p == nil {
+			return
+		}
+		for _, e := range p.Entries {
+			if e.Count < 1 || e.Count > building.MaxCount || e.Type == "" {
+				t.Fatalf("%q gives %+v", text, e)
+			}
+		}
+	})
+}
+
+// A line names what it counts, so that a page can show it; what was only counted has no place.
+func TestObjectsOfALine(t *testing.T) {
+	list, _ := count(t, quantity.Selection{Room: "r-corridor", Types: []string{"door", "socket"}})
+	for _, l := range list.Lines {
+		switch {
+		case l.Type == "core:door" && l.SizeText("en") == "101 × 208 cm (structural opening)":
+			if !slices.Equal(l.Objects, []string{"op-front-door"}) {
+				t.Errorf("front door: %q", l.Objects)
+			}
+		case l.Type == "elec:socket":
+			if l.Objects == nil || len(l.Objects) != 0 || l.Count != 6 {
+				t.Errorf("counted sockets: %q, %v", l.Objects, l.Count)
+			}
+		}
+	}
+	list, _ = count(t, quantity.Selection{Room: "r-parlour", Types: []string{"switch", "frames"}})
+	for _, l := range list.Lines {
+		if l.Type == "frame" && l.Details[0] == "3 gangs" && !slices.Equal(l.Objects, []string{"n-parlour-frame-1", "n-parlour-frame-2", "n-parlour-frame-3"}) {
+			t.Errorf("frame of three: %q", l.Objects)
+		}
+	}
+}
+
+// "How many" comes first, also storey by storey, and a kind nobody recorded is said in the line and comes last.
+func TestTotals(t *testing.T) {
+	list, _ := count(t, quantity.Selection{Types: []string{"window", "socket"}})
+	var got []string
+	for _, total := range list.Totals {
+		got = append(got, total.Heading("en")+" / "+total.ByStorey("en"))
+	}
+	want := []string{"Windows: 9 / Ground floor 4, Upper floor 5", "Sockets: 24 / Ground floor 15, Upper floor 6, Attic 3"}
+	if !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+	last := list.Lines[len(list.Lines)-1]
+	if !last.Unrecorded || !slices.Equal(last.Details, []string{"kind not recorded"}) || last.Count != 15 {
+		t.Errorf("last line: %+v", last)
+	}
+}
+
+// surface gives the value of one kind of surface room by room.
+func surface(t *testing.T, name, kind string) map[string]float64 {
+	t.Helper()
+	b, g := load(t, example(t, name))
+	list, err := quantity.Of(b, g, quantity.Selection{Types: []string{kind}}, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := map[string]float64{}
+	for _, l := range list.Lines {
+		if l.Type != kind {
+			t.Errorf("asked for %s, got %s", kind, l.Type)
+		}
+		for _, p := range l.Places {
+			result[p.Room] = p.Count
+		}
+	}
+	return result
+}
+
+// Values counted by hand from the geometry of the examples: under a slope the walls follow the ceiling edge by edge.
+func TestSurfaces(t *testing.T) {
+	for _, x := range []struct {
+		example, kind string
+		want          map[string]float64
+	}{
+		{"detached-house", "wall", map[string]float64{"r-bedroom": 30.24, "r-child-1": 30.44, "r-child-2": 24.38, "r-landing": 22, "r-bath": 26.48}},
+		// the studio floor slopes by 52 mm, which counts: with the floor taken at one corner it would be 29.28
+		{"terraced-house", "wall", map[string]float64{"r-studio": 28.66, "r-storage": 21.92, "r-parlour": 31.25}},
+		// 17.75 m round the living room less its door, and 4.02 m of windows that reach the floor
+		{"detached-house", "skirting", map[string]float64{"r-living": 13.73}},
+		{"detached-house", "floor", map[string]float64{"r-living": 24.29}},
+		// the threshold of the kitchen door is 102 mm above the hall side and 3 mm above the kitchen floor
+		{"terraced-house", "skirting", map[string]float64{"r-kitchen": 10.68}},
+	} {
+		got := surface(t, x.example, x.kind)
+		for room, want := range x.want {
+			if got[room] != want {
+				t.Errorf("%s of %s in %s: %v, want %v", x.kind, room, x.example, got[room], want)
+			}
+		}
+	}
+}
+
+func TestUnknownType(t *testing.T) {
+	b, g := load(t, house(t))
+	for _, name := range []string{"sokcet", "walls", "elec:nothing"} {
+		if _, err := quantity.Of(b, g, quantity.Selection{Types: []string{name}}, "en"); err == nil {
+			t.Errorf("%q gives a list", name)
+		}
+	}
+}
+
+// A KNX push button sits in a cover frame like a switch, unless somebody says it has none.
+func TestPushButtonFrames(t *testing.T) {
+	store := example(t, "detached-house")
+	frames := func() float64 {
+		b, g := load(t, store)
+		list, err := quantity.Of(b, g, quantity.Selection{Types: []string{"frame"}}, "en")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return list.Totals[0].Count
+	}
+	if n := frames(); n != 40 {
+		t.Errorf("%v frames, want 40", n)
+	}
+	b, _ := load(t, store)
+	for _, f := range []building.Fitting{
+		{Type: "net:knx_push_button", Room: "r-hall", Count: 2},
+		{Type: "net:knx_push_button", Room: "r-study", Count: 5, Props: map[string]any{"core.cover_frame": false}},
+	} {
+		if _, err := b.SetFittings(t.Context(), store, []building.Fitting{f}); err != nil {
+			t.Fatal(err)
+		}
+		b, _ = load(t, store)
+	}
+	if n := frames(); n != 42 {
+		t.Errorf("%v frames, want 42", n)
+	}
+}

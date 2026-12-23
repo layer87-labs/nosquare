@@ -1286,6 +1286,102 @@
         }
       }
     },
+    "fittings_file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fittings"
+      ],
+      "properties": {
+        "fittings": {
+          "type": "array",
+          "maxItems": 10000,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "type",
+              "room",
+              "count"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "type": {
+                "type": "string",
+                "maxLength": 100,
+                "pattern": "^[a-z][a-z0-9_-]*:[a-z][a-z0-9_]*$"
+              },
+              "room": {
+                "$ref": "#/$defs/id"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "how many units the room has that are not placed in the plan"
+              },
+              "gangs": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8,
+                "description": "inserts that share one frame"
+              },
+              "props": {
+                "$ref": "#/$defs/props"
+              },
+              "source": {
+                "enum": [
+                  "survey",
+                  "photo",
+                  "lidar",
+                  "plan",
+                  "statement",
+                  "assumed"
+                ]
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 2000
+              }
+            }
+          }
+        }
+      }
+    },
+    "entries_file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entries"],
+      "properties": {
+        "entries": {
+          "type": "array",
+          "maxItems": 10000,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "kind", "text", "state"],
+            "properties": {
+              "id": {"type": "string", "pattern": "^td-[1-9][0-9]{0,8}$"},
+              "kind": {"enum": ["question", "contradiction", "job", "defect"]},
+              "text": {"type": "string", "minLength": 1, "maxLength": 4000},
+              "place": {"$ref": "#/$defs/id"},
+              "who": {"type": "string", "maxLength": 200},
+              "due": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+              "state": {"enum": ["open", "cleared", "dropped"]},
+              "answer": {"type": "string", "maxLength": 4000},
+              "answered": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+              "date": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+              "by": {"type": "string", "maxLength": 200},
+              "finding": {"type": "string", "maxLength": 300},
+              "reopened": {"type": "boolean"}
+            }
+          }
+        }
+      }
+    },
     "bindings_file": {
       "type": "object",
       "additionalProperties": false,

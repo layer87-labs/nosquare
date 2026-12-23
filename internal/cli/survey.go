@@ -426,6 +426,12 @@ func parseCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (
 				Fixture *survey.Fixture `json:"fixture"`
 			}{fixture}, lines: lines, next: next}, nil
 		}
+		if about, err := a.fittings(ctx, args); about != nil || err != nil {
+			if err != nil {
+				return result{}, err
+			}
+			return *about, nil
+		}
 		if about, err := a.properties(ctx, args); about != nil || err != nil {
 			if err != nil {
 				return result{}, err

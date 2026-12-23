@@ -3,6 +3,7 @@ package building_test
 import (
 	"bytes"
 	"context"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -227,6 +228,8 @@ func FuzzLoad(f *testing.F) {
 	for _, name := range []string{"model/storeys/ground.yaml", "model/systems/cold-water.yaml", "findings.yaml", "nosquare.yaml"} {
 		f.Add(name, files[name])
 	}
+	f.Add("model/fittings.yaml", []byte(`fittings: [{id: "fit-a", type: "elec:socket", room: "r-kitchen", count: 3, gangs: 2}]`))
+	f.Add("todo.yaml", []byte(`entries: [{id: "td-1", kind: "job", text: "x", state: "open", place: "r-kitchen"}]`))
 	f.Add("observations/x.jsonl", files["observations/plan.jsonl"][:2000])
 	f.Fuzz(func(t *testing.T, name string, data []byte) {
 		changed := map[string][]byte{}
@@ -237,6 +240,84 @@ func FuzzLoad(f *testing.F) {
 		b, err := building.Load(t.Context(), storage.NewMemory(changed), building.Limits{})
 		if err == nil {
 			b.InputHash()
+		}
+	})
+}
+
+// small is a house of one room, so that the fuzzer gets through many files a second.
+func small(t testing.TB) map[string][]byte {
+	t.Helper()
+	store := storage.NewMemory(nil)
+	if _, err := building.Create(t.Context(), store, "Hut", "en"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Write(t.Context(), "model/storeys/ground.yaml", []byte(`storey: {id: "s-ground", outline: []}
+points:
+  - {id: "p-a", kind: "corner"}
+  - {id: "p-b", kind: "corner"}
+  - {id: "p-c", kind: "corner"}
+rooms:
+  - {id: "r-kitchen", name: "Kitchen", type: "core:room", lod: 2, boundary: ["p-a", "p-b", "p-c"], floor: {surface: "level"}, ceiling: {surface: "level"}}
+walls: []
+openings: []
+`)); err != nil {
+		t.Fatal(err)
+	}
+	load(t, store)
+	names, err := store.List(t.Context(), ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[string][]byte{}
+	for _, name := range names {
+		files[name] = []byte(read(t, store, name))
+	}
+	return files
+}
+
+// Whatever model/fittings.yaml holds is refused or loads; what loads can be written and loads again.
+func FuzzFittings(f *testing.F) {
+	f.Add([]byte(`fittings: [{id: "fit-a", type: "elec:socket", room: "r-kitchen", count: 3, gangs: 2}]`))
+	f.Add([]byte("fittings:\n  - {id: fit-a, type: \"x:y\", room: r-kitchen, count: 1, props: {a.b: [1, {c: null}]}, note: \"=1\"}\n"))
+	files := small(f)
+	f.Fuzz(func(t *testing.T, data []byte) {
+		changed := maps.Clone(files)
+		changed["model/fittings.yaml"] = bytes.Clone(data)
+		memory := storage.NewMemory(changed)
+		b, err := building.Load(t.Context(), memory, building.Limits{})
+		if err != nil {
+			return
+		}
+		if _, err := b.SetFittings(t.Context(), memory, nil); err != nil {
+			t.Fatalf("%q loads but cannot be written: %v", data, err)
+		}
+		after, err := building.Load(t.Context(), memory, building.Limits{})
+		if err != nil || len(after.Fittings) != len(b.Fittings) {
+			t.Fatalf("%q: written it is %v", data, err)
+		}
+	})
+}
+
+// Whatever todo.yaml holds is refused or loads; what loads can be written and loads again.
+func FuzzEntries(f *testing.F) {
+	f.Add([]byte(`entries: [{id: "td-1", kind: "job", text: "x", state: "open", place: "r-kitchen", reopened: true}]`))
+	f.Add([]byte("entries:\n  - {id: td-7, kind: question, text: \"=1\\n2\", state: cleared, place: r-gone, answered: \"2026-13-40\"}\n"))
+	files := small(f)
+	f.Fuzz(func(t *testing.T, data []byte) {
+		changed := maps.Clone(files)
+		changed["todo.yaml"] = bytes.Clone(data)
+		memory := storage.NewMemory(changed)
+		b, err := building.Load(t.Context(), memory, building.Limits{})
+		if err != nil {
+			return
+		}
+		// one more entry writes all of them again
+		if _, err := b.SetEntry(t.Context(), memory, building.Entry{Kind: "job", Text: "x"}); err != nil {
+			return // full, or the numbers are used up
+		}
+		after, err := building.Load(t.Context(), memory, building.Limits{})
+		if err != nil || len(after.Entries) != len(b.Entries)+1 {
+			t.Fatalf("%q: written it is %v", data, err)
 		}
 	})
 }

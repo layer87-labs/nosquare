@@ -86,7 +86,7 @@ func WriteCSV(w io.Writer, b *building.Building, g *geometry.Geometry, kinds []s
 	}
 	for _, line := range lines {
 		for i, cell := range line {
-			line[i] = harmless(cell)
+			line[i] = Harmless(cell)
 		}
 	}
 	if err := out.WriteAll(lines); err != nil {
@@ -95,8 +95,8 @@ func WriteCSV(w io.Writer, b *building.Building, g *geometry.Geometry, kinds []s
 	return len(objects), nil
 }
 
-// harmless keeps a spreadsheet from running text of a stranger as a formula.
-func harmless(cell string) string {
+// Harmless keeps a spreadsheet from reading a cell as a formula.
+func Harmless(cell string) string {
 	if cell != "" && strings.ContainsRune("=+-@\t\r", rune(cell[0])) {
 		if !numeric.MatchString(cell) {
 			return "'" + cell
