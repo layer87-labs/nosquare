@@ -473,6 +473,7 @@
   "boards.off_devices": "Geräte dahinter",
   "boards.also": "Achtung: Einen Teil davon versorgen auch andere Geräte. Er kann unter Spannung bleiben: {devices}",
   "boards.fed": "gespeist von {device}",
+  "boards.also_fed": "ein Teil auch versorgt von {devices}",
   "boards.behind": "hinter {device}",
   "boards.date": "Stand {date}",
   "boards.sheet": "Blatt für die Kastentür (PDF)",

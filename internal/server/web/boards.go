@@ -135,6 +135,9 @@ func (v View) Device(x *board.Item) deviceText {
 	if x.Feeder != "" {
 		parts = append(parts, i18n.T(v.Language, "boards.behind", "device", x.Feeder))
 	}
+	if len(x.AlsoFedBy) > 0 {
+		parts = append(parts, i18n.T(v.Language, "boards.also_fed", "devices", strings.Join(x.AlsoFedBy, ", ")))
+	}
 	if len(x.Phases) > 0 {
 		parts = append(parts, strings.Join(x.Phases, " "))
 	}

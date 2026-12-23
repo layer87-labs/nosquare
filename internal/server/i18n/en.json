@@ -473,6 +473,7 @@
   "boards.off_devices": "Devices behind it",
   "boards.also": "Careful: other devices feed part of this too. It may stay live: {devices}",
   "boards.fed": "fed by {device}",
+  "boards.also_fed": "part of it is also fed by {devices}",
   "boards.behind": "behind {device}",
   "boards.date": "as of {date}",
   "boards.sheet": "Sheet for the door of the box (PDF)",

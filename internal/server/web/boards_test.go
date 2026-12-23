@@ -87,3 +87,22 @@ func TestLabelsAreNeverCut(t *testing.T) {
 		}
 	}
 }
+
+// A second way to the same socket is named beside the breaker, because switching off one of them is not enough.
+func TestSecondFeedOnThePage(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	const name = "model/boards.yaml"
+	content, err := os.ReadFile("../../../examples/detached-house/" + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	boards := strings.Replace(string(content), `circuits: ["sys-circuit-utility"]`, `circuits: ["sys-circuit-utility", "sys-circuit-kitchen"]`, 1)
+	if boards == string(content) {
+		t.Fatal("the example is written differently now")
+	}
+	a := ada.api("POST", "/buildings?name=House", archive(t, "detached-house", map[string]string{name: boards}), "Content-Type", "application/zip")
+	if page := ada.get("/buildings/" + field(t, a, "building") + "/boards").Body; !strings.Contains(page, "part of it is also fed by F3") || !strings.Contains(page, "part of it is also fed by F2") {
+		t.Error("the second feed is not named")
+	}
+}
