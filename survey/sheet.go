@@ -563,6 +563,9 @@ func (d *drawer) where(i *Item) string {
 	if i.Room != "" {
 		return d.roomName(i.Room)
 	}
+	if _, outside := outdoorSigma[i.Group]; outside {
+		return d.t["outdoors"]
+	}
 	for _, s := range d.c.Storeys {
 		for _, o := range s.Openings {
 			if o.ID == i.Opening {

@@ -1035,7 +1035,7 @@ func types(category string) (any, bool, error) {
 func guide(chapter string) (any, bool, error) {
 	data, err := fs.ReadFile(skill.Files, "nosquare/"+cmp.Or(chapter, "SKILL")+".md")
 	if err != nil {
-		return nil, true, fault.New(fault.Usage, "id", "the chapters are SKILL, topology, values, findings, heights, obstacles, objects, drawings")
+		return nil, true, fault.New(fault.Usage, "id", "the chapters are SKILL, topology, values, findings, heights, obstacles, objects, plot, drawings")
 	}
 	return map[string]any{"text": string(data), "remark": "It is written for the command line. Here check, building_status, next_measurements, " +
 		"import_sheet, add_observations and edit_model do the same, enter_plan takes the sheet of a drawing, and every change becomes a version by itself. Objects: read_model part=objects lists the templates, " +

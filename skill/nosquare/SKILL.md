@@ -53,6 +53,7 @@ A number you cannot read for sure is a question to the person, never a guess.
 
 Blocked corners, furniture, a chimney that is on no plan, stairs in the way: [obstacles.md](obstacles.md).
 No line laser, sloped floors, ceilings with beams or open joists: [heights.md](heights.md).
+The garden, the driveway, lines outside: [plot.md](plot.md).
 Furniture from a photo, kinds of windows, open or closed stairs: [objects.md](objects.md).
 
 ## Little time

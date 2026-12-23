@@ -1,0 +1,156 @@
+package cli
+
+import (
+	"encoding/json"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/layer87-labs/nosquare/plot"
+	"github.com/layer87-labs/nosquare/survey"
+)
+
+type plotOutput struct {
+	ID       string
+	Point    *plot.Survey
+	Corners  []plot.Corner
+	Points   []plot.Survey
+	Elements []struct {
+		ID, Type string
+		Area     float64 `json:"area_m2"`
+		Length   float64 `json:"length_mm"`
+	}
+	Held   []survey.Held
+	Errors []struct{ Code string }
+}
+
+func plotCall(t *testing.T, want int, args ...string) plotOutput {
+	t.Helper()
+	var out, errs strings.Builder
+	code := Main(t.Context(), append(args, "--json"), Streams{In: strings.NewReader(""), Out: &out, Err: &errs})
+	var o plotOutput
+	if err := json.Unmarshal([]byte(out.String()), &o); err != nil || code != want {
+		t.Fatalf("%v: %d %v\n%s%s", args, code, err, out.String(), errs.String())
+	}
+	return o
+}
+
+func TestSurveyAPlotFromNothing(t *testing.T) {
+	root := house(t, "terraced-house")
+	corners := plotCall(t, 0, "plot", "list", root).Corners
+	if len(corners) != 4 || corners[0].Mark != "A" || corners[3].Point != "p-ground-x1" || corners[3].At != [2]float64{0, 0} {
+		t.Fatalf("corners: %+v", corners)
+	}
+	c, d := corners[2].At, corners[3].At
+	from := func(x, y float64) []string {
+		way := func(p [2]float64) string { return strings.ReplaceAll(metres(math.Hypot(x-p[0], y-p[1])), " ", "") }
+		return []string{"--from", "D=" + way(d), "--from", "C=" + way(c)}
+	}
+	// two distances: a place in front of the house, not in it, that nothing checks yet
+	one := plotCall(t, 0, append([]string{"plot", "point", "Birke Süd", root}, from(1000, -4000)...)...).Point
+	if one == nil || one.ID != "p-birke-sued" || !one.Determined || one.Checked || math.Hypot(one.At[0]-1000, one.At[1]+4000) > 20 {
+		t.Fatalf("two distances: %+v", one)
+	}
+	// along the wall D-C and away from it is the same place, and checks it
+	two := plotCall(t, 0, "plot", "point", "birke süd", root, "--line", "D,C", "--along", "1m", "--out", "4m", "--below-floor", "20cm", "--depth", "60cm").Point
+	if !two.Checked || !two.Level || math.Hypot(two.At[0]-1000, two.At[1]+4000) > 20 {
+		t.Errorf("along a wall: %+v", two)
+	}
+	for name, x := range map[string]float64{"S1": 0, "S2": 5000} {
+		plotCall(t, 0, append([]string{"plot", "point", name, root, "--kind", "boundary_stone"}, from(x, -9000)...)...)
+	}
+	plotCall(t, 0, "plot", "boundary", "D,C,S2,S1", root, "--name", "Front garden")
+	fence := plotCall(t, 0, "plot", "add", "fence", root, "--name", "Street fence", "--points", "S1,S2", "--height", "1.1m").ID
+	tree := plotCall(t, 0, "plot", "add", "tree", root, "--points", "Birke Süd", "--crown", "~3m").ID
+	if fence != "e-street-fence" || tree != "e-tree" {
+		t.Errorf("ids: %s %s", fence, tree)
+	}
+	after := plotCall(t, 0, "plot", "list", root)
+	if len(after.Points) != 3 || len(after.Elements) != 2 || math.Abs(after.Elements[0].Length-5000) > 30 {
+		t.Errorf("list: %+v", after)
+	}
+
+	for _, wrong := range [][]string{
+		{"plot", "point", "X", root, "--from", "Z=3m"},
+		{"plot", "point", "X", root, "--line", "S1,S2", "--out", "3m"},
+		{"plot", "point", "X", root, "--along", "3m"},
+		{"plot", "add", "castle", root, "--points", "S1"},
+		{"plot", "add", "lawn", root, "--points", "S1,S2"},
+		{"plot", "add", "tree", root},
+	} {
+		before, _ := os.ReadFile(filepath.Join(root, plot.File))
+		if o := plotCall(t, 2, wrong...); len(o.Errors) == 0 {
+			t.Errorf("%v: no error", wrong)
+		}
+		if now, _ := os.ReadFile(filepath.Join(root, plot.File)); string(now) != string(before) {
+			t.Errorf("%v has changed the model", wrong)
+		}
+	}
+}
+
+func TestSheetForOutdoors(t *testing.T) {
+	root := house(t, "terraced-house")
+	pdf := filepath.Join(root, "outdoors.pdf")
+	code, sheet := call(t, "plan", root, "--plot", "-o", pdf, "--date", date, "--lang", "de")
+	if code != 0 {
+		t.Fatalf("plan: %d", code)
+	}
+	values := filepath.Join(root, "values.json")
+	fill := func(text string) {
+		if err := os.WriteFile(values, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// metres with a comma, a point measured from a new one, an unknown corner, and a depth in cm
+	fill(`{"plot|new-1|name": "S1", "plot|new-1|1|from": "d", "plot|new-1|1": "9,06", "plot|new-1|2|from": "C", "plot|new-1|2": "9,93",
+		"plot|new-1|level": "18",
+		"plot|new-2|name": "W1", "plot|new-2|1|from": "S1", "plot|new-2|1": "4", "plot|new-2|2|from": "D", "plot|new-2|2": "6,4", "plot|new-2|depth": "60",
+		"plot|new-2|3|from": "Q", "plot|new-2|3": "5",
+		"plot|new-3|1|from": "A", "plot|new-3|1": "7", "notes|plot": "W1 is the hose tap"}`)
+	args := []string{"obs", "import", root, "--values", values, "--sheet", sheet.Sheet, "--date", date}
+	_, dry := call(t, append(args, "--dry-run")...)
+	if _, err := os.Stat(filepath.Join(root, plot.File)); err == nil || len(dry.Rows) != 7 {
+		t.Errorf("a dry run writes: %v, %d rows", err, len(dry.Rows))
+	}
+	_, in := call(t, args...)
+	reasons := map[string]string{}
+	for _, h := range in.Held {
+		reasons[h.Key] = h.Reason
+	}
+	if len(in.Added) != 7 || len(reasons) != 2 || reasons["plot|new-2|3"] != "unknown_point" || reasons["plot|new-3|1"] != "point_without_name" {
+		t.Errorf("added %d, held %v", len(in.Added), reasons)
+	}
+	found := 0
+	for _, r := range in.Rows {
+		if r["kind"] == "distance" && r["from"] == "p-ground-x1" && r["to"] == "p-s1" && r["value"] == 9060.0 ||
+			r["kind"] == "dimension" && r["value"] == 600.0 && r["target"] == "p-w1" ||
+			r["kind"] == "level_transfer" && r["value"] == 180.0 && r["from"] == "p-s1" {
+			found++
+		}
+	}
+	if found != 3 {
+		t.Errorf("rows: %v", in.Rows)
+	}
+	list := plotCall(t, 0, "plot", "list", root)
+	if len(list.Points) != 2 || list.Points[0].At == nil || list.Points[0].At[1] > -8000 {
+		t.Fatalf("points: %+v", list.Points)
+	}
+	if _, again := call(t, args...); len(again.Added) != 0 {
+		t.Errorf("the same file again: %v", again.Added)
+	}
+	// the next sheet names the corners to measure from; a value far from the expected one is held
+	code, next := call(t, "plan", root, "--plot", "-o", pdf, "--date", date)
+	if code != 0 || next.Sheet == sheet.Sheet {
+		t.Fatalf("second sheet: %d %s", code, next.Sheet)
+	}
+	record, err := os.ReadFile(filepath.Join(root, "sheets", next.Sheet+".json"))
+	if err != nil || !strings.Contains(string(record), `"name": "plot|p-s1|1"`) {
+		t.Fatalf("the point is not asked for: %v", err)
+	}
+	fill(`{"plot|p-s1|1": "19,00"}`)
+	if _, off := call(t, "obs", "import", root, "--values", values, "--sheet", next.Sheet, "--date", date); len(off.Held) != 1 || off.Held[0].Expected == nil {
+		t.Errorf("a mistake: %+v", off.Held)
+	}
+}

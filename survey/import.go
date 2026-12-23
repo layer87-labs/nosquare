@@ -112,6 +112,7 @@ type ImportResult struct {
 	Held      []Held        `json:"held"`
 	Readings  []Reading     `json:"readings"`
 	Remarks   []string      `json:"remarks"`
+	Points    []string      `json:"points,omitempty"` // new ones of the plot
 }
 
 // ImportOptions say where values come from and what has been confirmed.
@@ -156,7 +157,11 @@ type importer struct {
 	o ImportOptions
 }
 
-func (m *importer) sigma(instrument string) float64 {
+func (m *importer) sigma(item *Item) float64 {
+	if sigma, ok := outdoorSigma[item.Group]; ok {
+		return sigma
+	}
+	instrument := item.Instrument
 	if i, ok := m.c.Building.Config.Instruments[instrument]; ok && i.Sigma > 0 {
 		return i.Sigma
 	}
@@ -344,6 +349,10 @@ func (c *Catalogue) Import(ctx context.Context, store building.Store, values []N
 	m := &importer{c, o}
 	res := &ImportResult{Unchanged: []string{}, Held: []Held{}, Readings: []Reading{}, Remarks: []string{}}
 	numbers := o.Record.names()
+	values, outdoors, target, err := c.outdoors(ctx, store, values, o, res)
+	if err != nil {
+		return nil, err
+	}
 	var waiting []pending
 	for _, v := range values {
 		text := strings.TrimSpace(v.Value)
@@ -358,7 +367,7 @@ func (c *Catalogue) Import(ctx context.Context, store building.Store, values []N
 			continue
 		}
 		key, replaces, _ := strings.Cut(name, "#")
-		item := c.Items[key]
+		item := cmp.Or(outdoors[key], c.Items[key])
 		if item == nil {
 			res.Held = append(res.Held, Held{Key: name, Text: text, Reason: "unknown_field"})
 			continue
@@ -394,7 +403,7 @@ func (c *Catalogue) Import(ctx context.Context, store building.Store, values []N
 	for _, p := range waiting {
 		if p.item != nil && p.cell.Number != nil && p.item.Expected != nil {
 			all[group(p.item)]++
-			if _, unit := readCell(p.item, p.cell, m.sigma(p.item.Instrument), "cm"); unit == "m" {
+			if _, unit := readCell(p.item, p.cell, m.sigma(p.item), "cm"); unit == "m" {
 				metres[group(p.item)]++
 			}
 		}
@@ -419,7 +428,7 @@ func (c *Catalogue) Import(ctx context.Context, store building.Store, values []N
 	if o.DryRun || len(rows) == 0 {
 		return res, nil
 	}
-	added, err := c.Building.Add(ctx, store, o.Date+"-sheet", rows, building.AddOptions{Confirmed: true})
+	added, err := target.Add(ctx, store, o.Date+"-sheet", rows, building.AddOptions{Confirmed: true})
 	if err != nil {
 		return nil, err
 	}
@@ -477,7 +486,7 @@ func (m *importer) value(p pending, rowUnit string, active map[string]bool, res 
 		res.Readings = append(res.Readings, Reading{Key: item.Key, Text: p.Value, Note: note})
 		return
 	}
-	sigma := m.sigma(item.Instrument)
+	sigma := m.sigma(item)
 	mm, unit := readCell(item, cell, sigma, rowUnit)
 	mm = round1(mm)
 	reading := Reading{Key: item.Key, Text: p.Value, Value: &mm}
@@ -578,6 +587,7 @@ type Finding struct {
 	Where    string `json:"where"`
 	Message  string `json:"message"`
 	ID       string `json:"observation,omitempty"`
+	Outside  bool   `json:"outside,omitempty"` // it is about the plot
 }
 
 // Findings are the observations that do not fit, and lower bounds that the geometry violates.
@@ -595,6 +605,11 @@ func (c *Catalogue) Findings(locale string) []Finding {
 			continue
 		}
 		item := c.Items[KeyOf(c.Building, o)]
+		outside := c.Building.Plot != nil && slices.Contains(c.Building.Plot.Observations, o)
+		if outside {
+			item = c.outdoorItem(o.Kind, cmp.Or(o.From, o.At), o.To)
+			item.Label = c.outdoorLabel(o)
+		}
 		if item == nil {
 			continue
 		}
@@ -605,9 +620,12 @@ func (c *Catalogue) Findings(locale string) []Finding {
 		value := "?"
 		if len(o.Value) == 1 {
 			value = cm(o.Value[0]) + " cm"
+			if item.Group == groupTape {
+				value = metre(o.Value[0]) + " m"
+			}
 		}
 		where := d.where(item)
-		out = append(out, Finding{Severity: severity, ID: s.ID, Where: strings.TrimSpace(where + " " + label(t, item)),
+		out = append(out, Finding{Severity: severity, ID: s.ID, Outside: outside, Where: strings.TrimSpace(where + " " + label(t, item)),
 			Message: t.Get(key, "label", label(t, item), "room", where, "value", value)})
 	}
 	for _, o := range c.Building.Observations {
