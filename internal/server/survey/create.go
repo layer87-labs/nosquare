@@ -3,9 +3,11 @@ package survey
 import (
 	"context"
 	"fmt"
+	"math"
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/canon"
+	"github.com/layer87-labs/nosquare/check"
 	"github.com/layer87-labs/nosquare/draft"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/storage"
@@ -153,5 +155,119 @@ func (j *job) plan(ctx context.Context, now *state) (*Result, error) {
 	for _, remark := range made.Remarks {
 		c.Remarks = append(c.Remarks, remark.In(j.Input.Tool.Language))
 	}
-	return j.changed(ctx, now, files, c)
+	if err := j.Limits.weigh(files); err != nil {
+		return nil, err
+	}
+	after, err := j.open(ctx, files)
+	if err != nil {
+		return nil, err
+	}
+	c.Plan = j.planRead(now, after)
+	return j.changedTo(now, after, c)
+}
+
+// PlanRead is what somebody holds against the paper: rooms and openings with their sizes, and what was left open.
+// Lengths are mm, areas m².
+type PlanRead struct {
+	Rooms     []RoomRead    `json:"rooms"`
+	Openings  []OpeningRead `json:"openings"`
+	More      int           `json:"more,omitempty"` // rooms and openings that are not listed
+	Notices   []NoticeRead  `json:"notices,omitempty"`
+	Questions string        `json:"questions,omitempty"`
+}
+
+// RoomRead is a new room. Width and depth are those of the box around it.
+type RoomRead struct {
+	ID     string   `json:"id"`
+	Name   string   `json:"name"`
+	Width  float64  `json:"width_x"`
+	Depth  float64  `json:"depth_y"`
+	Area   *float64 `json:"area"`
+	Height float64  `json:"clear_height,omitempty"`
+}
+
+// OpeningRead is a new opening.
+type OpeningRead struct {
+	ID     string   `json:"id"`
+	Type   string   `json:"type"`
+	Rooms  []string `json:"rooms"` // names; one for an outer wall
+	Width  *float64 `json:"width"`
+	Height *float64 `json:"height"`
+	Sill   *float64 `json:"sill"`
+}
+
+// NoticeRead is a new remark or question of the check.
+type NoticeRead struct {
+	Finding string `json:"finding"`
+	Text    string `json:"text"`
+}
+
+func (j *job) planRead(now, after *state) *PlanRead {
+	p := &PlanRead{Rooms: []RoomRead{}, Openings: []OpeningRead{}}
+	had := map[string]bool{}
+	for _, r := range now.result.Geometry.Rooms {
+		had[r.ID] = true
+	}
+	for _, o := range now.result.Geometry.Openings {
+		had[o.ID] = true
+	}
+	for _, f := range now.found {
+		had[f.ID] = true
+	}
+	names, name := map[string]string{}, j.names(after)
+	for _, r := range after.result.Geometry.Rooms {
+		text := ""
+		if r.Name != nil {
+			text = *r.Name
+		}
+		names[r.ID] = name(r.ID, text)
+		if had[r.ID] {
+			continue
+		}
+		if len(p.Rooms) == shownRooms {
+			p.More++
+			continue
+		}
+		read := RoomRead{ID: r.ID, Name: names[r.ID], Area: r.Area.Value}
+		if len(r.Polygon) > 0 {
+			low, high := r.Polygon[0], r.Polygon[0]
+			for _, corner := range r.Polygon {
+				for i := range corner {
+					low[i], high[i] = min(low[i], corner[i]), max(high[i], corner[i])
+				}
+			}
+			read.Width, read.Depth = math.Round(high[0]-low[0]), math.Round(high[1]-low[1])
+		}
+		if r.ClearHeight.Determined {
+			read.Height = math.Round(r.ClearHeight.Max)
+		}
+		p.Rooms = append(p.Rooms, read)
+	}
+	for _, o := range after.result.Geometry.Openings {
+		if had[o.ID] {
+			continue
+		}
+		if len(p.Openings) == shownObjects {
+			p.More++
+			continue
+		}
+		read := OpeningRead{ID: o.ID, Type: o.Type, Width: o.Width.Value, Height: o.Height.Value, Sill: o.SillHeight.Value}
+		for _, id := range o.Rooms {
+			if id != nil {
+				read.Rooms = append(read.Rooms, names[*id])
+			}
+		}
+		p.Openings = append(p.Openings, read)
+	}
+	for _, f := range after.found {
+		if had[f.ID] || f.Severity != check.Notice || len(p.Notices) == shownFindings {
+			continue
+		}
+		p.Notices = append(p.Notices, NoticeRead{f.ID, f.Message})
+		if f.Class == check.Question {
+			p.Questions = "The open questions are kept with the drawing. To get them onto the to-do list of the person, " +
+				"store the plan, then call write_entry with their finding ids."
+		}
+	}
+	return p
 }

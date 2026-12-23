@@ -5,6 +5,9 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 ## Unreleased
 
 - Live view (`nosquare view --live`): lamps, open windows and doors, temperatures and valves in the 3D view, read from your own Home Assistant. Read only, and nothing of it leaves your computer: see [docs/live-view.md](docs/live-view.md).
+- Drawings: the sheet of a floor plan can say what covers the floor of a room (`floor`), into which room a door opens (`opens_into`) and where its hinges are (`hinge`)
+- `check` names a door or window that reaches far above the ceiling of its room, as a misread sill or height does
+- Server: when an AI client enters a floor plan, the preview lists the rooms and openings with their sizes and what the drawing leaves open; the guide says which tool does what a command does
 
 ## 0.2.0 (2026-12-24)
 

@@ -357,6 +357,7 @@ type Change struct {
 	EntryBefore  *todo.Item      `json:"entry_before,omitempty"`
 	Entry        *todo.Item      `json:"entry,omitempty"`
 	Entries      []int           `json:"entries,omitempty"`      // numbers of several new ones
+	Plan         *PlanRead       `json:"plan,omitempty"`         // what a floor plan was read as, to compare with it
 	Added        []*canon.Node   `json:"observations,omitempty"` // as they were understood
 	Difference   Difference      `json:"difference"`
 	Findings     FindingsChanged `json:"findings"`
