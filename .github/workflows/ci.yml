@@ -1,9 +1,12 @@
 name: ci
 
-# Everything, for every pull request (without macOS) and for main. release.yml runs the same before it builds.
-# By hand: a longer search with the fuzz targets.
+# Everything, for every pull request that is ready and for main. release.yml runs the same before it builds.
+# A draft runs lint and the tests on Linux; the rest comes when it is marked ready. A pull request that changes nothing
+# but documentation runs lint. main always runs everything.
+# macOS runs every week and by hand. By hand there is also a longer search with the fuzz targets.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   schedule:
@@ -27,6 +30,39 @@ env:
   GOFLAGS: -mod=readonly
 
 jobs:
+  # What a pull request needs. In doubt, everything.
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tests: ${{ steps.scope.outputs.tests }}
+      everything: ${{ steps.scope.outputs.everything }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # GitHub merges the pull request into its base; the first parent is the base
+      - id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+        run: |
+          tests=true everything=true
+          if [ "$EVENT" = pull_request ]; then
+            changed=$(git diff --name-only --no-renames HEAD^1 HEAD)
+            echo "$changed"
+            # the server compares docs/operations.md with its settings; pages.yml tests the website
+            text='^(docs/|site/|(README|CHANGELOG|CONTRIBUTING|SECURITY|CODE_OF_CONDUCT)\.md$)'
+            if [ -n "$changed" ] && ! grep -vE "$text" <<< "$changed" && ! grep -x docs/operations.md <<< "$changed"; then
+              tests=false everything=false
+            elif [ "$DRAFT" = true ]; then
+              everything=false
+            fi
+          fi
+          echo "tests=$tests" >> "$GITHUB_OUTPUT"
+          echo "everything=$everything" >> "$GITHUB_OUTPUT"
+          echo "tests: $tests, everything: $everything" >> "$GITHUB_STEP_SUMMARY"
+
   lint:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -47,12 +83,13 @@ jobs:
       - run: helm lint --strict deploy/helm/nosquare --set baseURL=https://nosquare.example.org
 
   # The same input has to give the same bytes on every processor. The server runs on Linux only, see below.
-  # Runners with macOS are few and have the same processor as Linux on ARM: not for pull requests.
   test:
+    needs: scope
+    if: needs.scope.outputs.tests == 'true'
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-24.04-arm", "windows-2025"]' || '["ubuntu-24.04-arm", "windows-2025", "macos-15"]') }}
+        os: ${{ fromJSON(needs.scope.outputs.everything == 'true' && '["ubuntu-24.04-arm", "windows-2025"]' || '["ubuntu-24.04-arm"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     defaults:
@@ -68,7 +105,25 @@ jobs:
       - run: go build ./...
       - run: go test -timeout 15m $(go list ./... | grep -v /internal/server)
 
+  # Runners with macOS are few, and sometimes there is none for hours. They have the same processor as Linux on ARM, so
+  # nothing waits for them: not a pull request, not main, not a release.
+  macos:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: go build ./...
+      - run: go test -timeout 15m $(go list ./... | grep -v /internal/server)
+
   race:
+    needs: scope
+    if: needs.scope.outputs.everything == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -83,6 +138,8 @@ jobs:
           CGO_ENABLED: 1
 
   server:
+    needs: scope
+    if: needs.scope.outputs.everything == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     services:
@@ -105,25 +162,34 @@ jobs:
         env:
           CGO_ENABLED: 1
 
+  # Several targets share a runner, each with its full time.
   fuzz:
+    needs: scope
+    if: needs.scope.outputs.everything == 'true'
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {package: ./canon, target: FuzzYAML}
-          - {package: ./building, target: FuzzLoad}
-          - {package: ./internal/pdf, target: FuzzRead}
-          - {package: ./survey, target: FuzzParse}
-          - {package: ./draft, target: FuzzApply}
-          - {package: ./solve, target: FuzzSolve}
-          - {package: ./internal/plane, target: FuzzShapes}
-          - {package: ./geometry, target: FuzzDerive}
-          - {package: ./quantity, target: FuzzParse}
-          - {package: ./building, target: FuzzFittings}
-          - {package: ./building, target: FuzzEntries}
-          - {package: ./object, target: FuzzObject}
-          - {package: ./internal/server/survey, target: FuzzUpload}
-    name: fuzz (${{ matrix.target }})
+          - part: 1
+            targets: >-
+              ./canon:FuzzYAML
+              ./building:FuzzLoad
+              ./internal/pdf:FuzzRead
+              ./survey:FuzzParse
+              ./draft:FuzzApply
+          - part: 2
+            targets: >-
+              ./solve:FuzzSolve
+              ./internal/plane:FuzzShapes
+              ./geometry:FuzzDerive
+              ./quantity:FuzzParse
+          - part: 3
+            targets: >-
+              ./building:FuzzFittings
+              ./building:FuzzEntries
+              ./object:FuzzObject
+              ./internal/server/survey:FuzzUpload
+    name: fuzz ${{ matrix.part }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -135,17 +201,28 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - run: go test -run '^$' -fuzz '^${{ matrix.target }}$' -fuzztime "$FUZZTIME" -fuzzminimizetime 5x ${{ matrix.package }}
+      - env:
+          TARGETS: ${{ matrix.targets }}
+        run: |
+          failed=0
+          for each in $TARGETS; do
+            echo "::group::$each"
+            go test -run '^$' -fuzz "^${each#*:}\$" -fuzztime "$FUZZTIME" -fuzzminimizetime 5x "${each%%:*}" || failed=1
+            echo "::endgroup::"
+          done
+          exit $failed
       - if: failure()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
-          name: fuzz-${{ matrix.target }}
+          name: fuzz-${{ matrix.part }}
           path: "**/testdata/fuzz"
           if-no-files-found: ignore
           retention-days: 1
 
   # the whole way of a user: derive, look at it in the browser, hand over one file
   viewer:
+    needs: scope
+    if: needs.scope.outputs.everything == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -187,6 +264,8 @@ jobs:
           retention-days: 1
 
   image:
+    needs: scope
+    if: needs.scope.outputs.everything == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
