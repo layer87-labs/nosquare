@@ -318,7 +318,7 @@ func TestAutomaticVersionsGoFirst(t *testing.T) {
 			if n.Automatic = automatic; automatic {
 				n.Via = "mcp"
 			}
-			v, _, err := tx.AddVersion(ctx, n, store.VersionLimits{StoredBytes: 1 << 20, PerDay: 200, Automatic: 4, Versions: 4, Buildings: 1})
+			v, _, err := tx.AddVersion(ctx, n, store.VersionLimits{StoredBytes: 1 << 20, PerDay: 200, Clients: 150, Automatic: 4, Versions: 4, Buildings: 1})
 			if err == nil {
 				head = v.ID
 			}

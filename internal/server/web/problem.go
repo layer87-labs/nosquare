@@ -52,7 +52,11 @@ func problemOf(err error) *Problem {
 		return &Problem{Status: http.StatusForbidden, Code: "E_NO_OWN_BUILDINGS"}
 	case errors.As(err, &quota):
 		limit := strconv.FormatInt(quota.Limit, 10)
-		return &Problem{Status: http.StatusForbidden, Code: "E_QUOTA_" + strings.ToUpper(quota.Quota), Args: []string{"limit", limit},
+		args := []string{"limit", limit}
+		if !quota.Again.IsZero() {
+			args = append(args, "again", quota.Again.UTC().Format("2006-01-02 15:04 UTC"))
+		}
+		return &Problem{Status: http.StatusForbidden, Code: "E_QUOTA_" + strings.ToUpper(quota.Quota), Args: args,
 			Extra: map[string]string{"quota": quota.Quota, "limit": limit}}
 	case errors.Is(err, os.ErrDeadlineExceeded): // of the connection
 		return &Problem{Status: http.StatusRequestTimeout, Code: "E_TOO_SLOW"}

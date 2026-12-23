@@ -77,7 +77,7 @@ func (t *Tx) Invite(ctx context.Context, building, email, role string, tokenHash
 	case present == Owner, role != Owner && role != HandOver && present != "":
 		return "", ErrMember
 	case present == "" && count >= limit:
-		return "", &QuotaError{"members", int64(limit)}
+		return "", &QuotaError{Quota: "members", Limit: int64(limit)}
 	}
 	id := NewID()
 	return id, t.exec(ctx, `insert into invitations (id, building_id, email, role, token_hash, invited_by, expires_at)
@@ -109,7 +109,7 @@ func (t *Tx) AnswerInvitation(ctx context.Context, id string, accept bool, limit
 	if err := t.tx.QueryRow(ctx, `select answer_invitation($1, $2, $3)`, id, accept, limit).Scan(&building); err != nil {
 		var refused *pgconn.PgError
 		if errors.As(err, &refused) && refused.ConstraintName == "building_limit" {
-			return "", &QuotaError{"buildings", int64(limit)}
+			return "", &QuotaError{Quota: "buildings", Limit: int64(limit)}
 		}
 		return "", err
 	}

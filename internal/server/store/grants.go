@@ -43,7 +43,7 @@ func (t *Tx) CreateGrant(ctx context.Context, g Grant, codeHash []byte, challeng
 		return "", err
 	}
 	if count >= maxGrants {
-		return "", &QuotaError{"grants", maxGrants}
+		return "", &QuotaError{Quota: "grants", Limit: maxGrants}
 	}
 	id = NewID()
 	if err := t.exec(ctx, `insert into grants (id, account_id, client_id, client_name, redirect_uri, resource, may_write, may_create, code_hash,

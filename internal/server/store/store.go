@@ -36,6 +36,7 @@ var (
 type QuotaError struct {
 	Quota string // stable name
 	Limit int64
+	Again time.Time // when there is room again, if that is known
 }
 
 func (e *QuotaError) Error() string { return fmt.Sprintf("limit reached: %s (%d)", e.Quota, e.Limit) }

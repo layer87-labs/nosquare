@@ -109,7 +109,7 @@ func (t *Tx) CreateBuilding(ctx context.Context, name string, limit int) (string
 		return "", err
 	}
 	if !created {
-		return "", &QuotaError{"buildings", int64(limit)}
+		return "", &QuotaError{Quota: "buildings", Limit: int64(limit)}
 	}
 	return id, nil
 }
@@ -158,7 +158,7 @@ func (t *Tx) RestoreBuilding(ctx context.Context, id string, limit int) error {
 	case restored == nil:
 		return ErrNotFound
 	case !*restored:
-		return &QuotaError{"buildings", int64(limit)}
+		return &QuotaError{Quota: "buildings", Limit: int64(limit)}
 	}
 	return nil
 }
@@ -180,6 +180,7 @@ type NewVersion struct {
 type VersionLimits struct {
 	StoredBytes int64
 	PerDay      int
+	Clients     int // a day, of all that come from AI clients, whether somebody was asked or not
 	Automatic   int // a day, of those that nobody was asked about, so that people always have some left
 	Versions    int // of a building; beyond it one that is not pinned goes, see thinOut
 	Buildings   int // of an owner; all their buildings together, deleted ones too, may take up this many times StoredBytes
@@ -218,13 +219,21 @@ func (t *Tx) AddVersion(ctx context.Context, n NewVersion, limits VersionLimits)
 			return Version{}, false, err
 		}
 	}
-	var today int
-	if err := t.tx.QueryRow(ctx, `select count(*) from versions where building_id = $1 and created_at > now() - interval '1 day'`,
-		b.ID).Scan(&today); err != nil {
+	var today, byClients int
+	var again *time.Time
+	if err := t.tx.QueryRow(ctx, `select count(*), count(*) filter (where via = 'mcp'), min(created_at) filter (where via = 'mcp') + interval '1 day'
+		from versions where building_id = $1 and created_at > now() - interval '1 day'`, b.ID).Scan(&today, &byClients, &again); err != nil {
 		return Version{}, false, err
 	}
+	if n.Via == "mcp" && byClients >= limits.Clients { // a confirmation proves nothing, so it does not matter here
+		q := &QuotaError{Quota: "clients_per_day", Limit: int64(limits.Clients)}
+		if again != nil {
+			q.Again = *again
+		}
+		return Version{}, false, q
+	}
 	if today >= limits.PerDay {
-		return Version{}, false, &QuotaError{"versions_per_day", int64(limits.PerDay)}
+		return Version{}, false, &QuotaError{Quota: "versions_per_day", Limit: int64(limits.PerDay)}
 	}
 	if n.Automatic {
 		var count int
@@ -234,7 +243,7 @@ func (t *Tx) AddVersion(ctx context.Context, n NewVersion, limits VersionLimits)
 			return Version{}, false, err
 		}
 		if count > limits.Automatic {
-			return Version{}, false, &QuotaError{"automatic_per_day", int64(limits.Automatic)}
+			return Version{}, false, &QuotaError{Quota: "automatic_per_day", Limit: int64(limits.Automatic), Again: time.Now().UTC().Truncate(24 * time.Hour).Add(24 * time.Hour)}
 		}
 	}
 	if err := t.addBlobs(ctx, b.ID, n.Files); err != nil {
@@ -257,7 +266,7 @@ func (t *Tx) AddVersion(ctx context.Context, n NewVersion, limits VersionLimits)
 		return Version{}, false, err
 	}
 	if stored > limits.StoredBytes {
-		return Version{}, false, &QuotaError{"stored_bytes", limits.StoredBytes}
+		return Version{}, false, &QuotaError{Quota: "stored_bytes", Limit: limits.StoredBytes}
 	}
 	if err := t.ownerHasRoom(ctx, b.ID, limits); err != nil {
 		return Version{}, false, err
@@ -272,7 +281,7 @@ func (t *Tx) ownerHasRoom(ctx context.Context, building string, limits VersionLi
 		return err
 	}
 	if full {
-		return &QuotaError{"account_bytes", int64(limits.Buildings) * limits.StoredBytes}
+		return &QuotaError{Quota: "account_bytes", Limit: int64(limits.Buildings) * limits.StoredBytes}
 	}
 	return nil
 }
@@ -433,7 +442,7 @@ func (t *Tx) thinOut(ctx context.Context, building string, limit int, automatic 
 		return err
 	}
 	if int(tag.RowsAffected()) < count-limit {
-		return &QuotaError{"versions", int64(limit)}
+		return &QuotaError{Quota: "versions", Limit: int64(limit)}
 	}
 	return t.collectGarbage(ctx, building)
 }

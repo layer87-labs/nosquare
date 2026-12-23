@@ -138,7 +138,7 @@ Limits of one instance. All of them are whole numbers above 0; `NOSQUARE_LIMIT_B
 | `NOSQUARE_LIMIT_BUILDINGS_INVITED` | 0 | the same for people who were only invited |
 | `NOSQUARE_LIMIT_STORED_BYTES` | 20 MB | one building with all versions |
 | `NOSQUARE_LIMIT_UPLOAD_BYTES`, `NOSQUARE_LIMIT_UNPACKED_BYTES`, `NOSQUARE_LIMIT_FILES` | 2 MB, 10 MB, 500 | one upload; a filled measuring sheet may have twice the first value |
-| `NOSQUARE_LIMIT_VERSIONS`, `NOSQUARE_LIMIT_VERSIONS_PER_DAY` | 500, 200 | one building; versions that AI clients stored without asking go first, then the oldest; pinned ones stay |
+| `NOSQUARE_LIMIT_VERSIONS`, `NOSQUARE_LIMIT_VERSIONS_PER_DAY` | 500, 200 | one building; versions that AI clients stored without asking go first, then the oldest; pinned ones stay. AI clients get three quarters of the versions of a day, the rest is for people |
 | `NOSQUARE_LIMIT_AUTOMATIC_VERSIONS_PER_DAY` | 50 | one building, versions that AI clients store without asking; so people always have some of the day left |
 | `NOSQUARE_LIMIT_MEMBERS` | 20 | one building, open invitations included |
 | `NOSQUARE_LIMIT_INVITATIONS_PER_DAY` | 20 | one account |
