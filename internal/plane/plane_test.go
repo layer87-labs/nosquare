@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/peterstace/simplefeatures/geom"
+
 	"github.com/layer87-labs/nosquare/fault"
 )
 
@@ -125,6 +127,25 @@ func TestAreasOfTangledOutlinesAddUp(t *testing.T) {
 			t.Fatal(k.Err())
 		}
 	}
+}
+
+// The origin comes out of a computation as 0 or as -0; results used to differ from run to run.
+func TestCornersAtMinusZeroGiveTheSameAreaEveryTime(t *testing.T) {
+	a := Polygon(Ring{{0, 0}, {102.4, 0}, {0, 3005.2}, {2560, 409.6}})
+	b := Polygon(Ring{{-694, 0}, {10, 0}, {0, 409.6}, {0, -694}})
+	for range 200 {
+		k := NewKit(t.Context())
+		if got := k.Intersection(a, b).Area(); math.Abs(got-7.97) > 0.01 || k.Err() != nil {
+			t.Fatalf("%v, want 7.97, %v", got, k.Err())
+		}
+	}
+	k := NewKit(t.Context())
+	k.Difference(Box(P2{-1, -1}, P2{1, 1}), Box(P2{-1e-7, -1e-7}, P2{1, 1})).g.TransformXY(func(p geom.XY) geom.XY {
+		if p.X == 0 && math.Signbit(p.X) || p.Y == 0 && math.Signbit(p.Y) {
+			t.Errorf("minus zero in %v", p)
+		}
+		return p
+	})
 }
 
 func TestOutlineOfNothingButCrossingsIsRefused(t *testing.T) {

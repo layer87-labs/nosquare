@@ -129,7 +129,7 @@ func (k *Kit) run(operation func([]geom.Geometry) (geom.Geometry, error), inputs
 		k.err = fault.New(fault.Geometry, k.place, "outlines cannot be combined, probably one crosses itself: %.200s", err)
 		return Shape{}
 	}
-	return Shape{g: g.SnapToGrid(decimals), raw: true}
+	return Shape{g: snap(g), raw: true}
 }
 
 // near fails for coordinates that are too large to calculate with, or no numbers.
