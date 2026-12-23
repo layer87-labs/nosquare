@@ -561,6 +561,7 @@
 "more than %d bytes": "mehr als %d Byte"
 "the answer is too large; ask for a smaller part": "die Antwort ist zu groß; frage nach einem kleineren Teil"
 "the fields hold more than %d kB": "die Felder enthalten mehr als %d kB"
+"more than %d fields that are on no sheet": "mehr als %d Felder, die auf keinem Messblatt stehen"
 "the values are too large to show": "die Werte sind zu groß, um sie anzuzeigen"
 "there are several sheets (%s); say which one, its id is in the footer": "es gibt mehrere Messblätter (%s); sage welches, die Kennung steht in der Fußzeile"
 "this building does not know the sheet %s": "dieses Gebäude kennt das Messblatt %s nicht"

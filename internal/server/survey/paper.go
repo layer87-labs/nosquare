@@ -24,7 +24,10 @@ import (
 
 // What comes out of a building on paper, and what comes back: measuring sheets and drawings.
 
-const maxPages = 60 // of drawings in one document
+const (
+	maxPages   = 60  // of drawings in one document
+	maxForeign = 100 // fields in a returned PDF that no sheet of the building has
+)
 
 // MaxForm is the size of the form with which the browser sends back the values of a sheet it has shown.
 const MaxForm = 1 << 20
@@ -373,6 +376,15 @@ func (j *job) returned(ctx context.Context, now *state) (*Result, error) {
 		v := value(h.Key, h.Text)
 		v.Value, v.Expected, v.Reason = h.Read, h.Expected, h.Reason
 		out.Held = append(out.Held, v)
+	}
+	foreign := 0
+	for _, h := range result.Held {
+		if h.Reason == "unknown_field" {
+			foreign++
+		}
+	}
+	if foreign > maxForeign {
+		return nil, fault.New(fault.Limit, "sheet", "more than %d fields that are on no sheet", maxForeign)
 	}
 	if form := formSize(out); form > MaxForm {
 		return nil, fault.New(fault.Limit, "sheet", "the values are too large to show")

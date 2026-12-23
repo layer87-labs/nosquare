@@ -72,7 +72,7 @@ func TestSheetGoesOutAndComesBack(t *testing.T) {
 		return asked(t, p, files, Tool{Name: ToolImport, Args: entries, Sheets: back.Sheets, Evidence: preview.Evidence, Take: keys, Chosen: true})
 	}
 	answer, r = take()
-	expect(t, answer, "needs_confirmation", false, "difference.observations.added", 1, "import.held.0.key", missing)
+	expect(t, answer, "needs_confirmation", false, "difference.observations.added", 1)
 	if r.Files["sheets/"+all.ID+".json"] == nil || r.Files["sheets/"+one.ID+".json"] != nil || string(r.Files["sheets/latest"]) != all.ID+"\n" {
 		t.Error("the new state needs the sheet that was used, and no other")
 	}
@@ -222,6 +222,26 @@ func TestLongNamesInTheOutline(t *testing.T) {
 	}
 	if n := strings.Count(string(r.Answer), "x"); n < 200 || n > 210 {
 		t.Errorf("%d characters of the name are left", n)
+	}
+}
+
+// What the preview shows can also be stored, however many values it holds; fields of something else end in the preview.
+func TestManyValuesCanBeStored(t *testing.T) {
+	p := pool(usual())
+	files := example(t, "detached-house")
+	args, _ := json.Marshal(ReturnedArgs{Date: "2026-12-22"})
+	_, err := p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolReturned, Args: args, PDF: sharedValue(101, "1")}})
+	if fault.CodeOf(err) != fault.Limit {
+		t.Errorf("fields of something else: %v", err)
+	}
+	entries := []ImportEntry{{Field: living, Value: "641"}}
+	for n := range 1500 {
+		entries = append(entries, ImportEntry{Field: fmt.Sprintf("distance|p-%d|p-%s", n, strings.Repeat("x", 60)), Value: "1"})
+	}
+	data, _ := json.Marshal(ImportArgs{Date: "2026-12-22", Entries: entries})
+	_, r := asked(t, p, files, Tool{Name: ToolImport, Args: data, Chosen: true})
+	if rows := string(r.Files["observations/2026-12-22-sheet.jsonl"]); strings.Count(rows, "\n") != 1 {
+		t.Errorf("rows: %.300s", rows)
 	}
 }
 

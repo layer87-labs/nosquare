@@ -46,6 +46,16 @@ type CountedAnswer struct {
 	List    *quantity.List  `json:"list"`
 }
 
+// QuantityTotals answer a question that is too wide for a list of every line.
+type QuantityTotals struct {
+	Building  string           `json:"building"`
+	Lang      string           `json:"lang"`
+	Totals    []quantity.Total `json:"totals"`
+	Gaps      []quantity.Gap   `json:"gaps"`
+	Notes     []string         `json:"notes"`
+	Shortened string           `json:"shortened"`
+}
+
 func (j *job) quantities(ctx context.Context, now *state) (*Result, error) {
 	t := j.Input.Tool
 	var args QuantityArgs
@@ -77,7 +87,12 @@ func (j *job) quantities(ctx context.Context, now *state) (*Result, error) {
 		return nil, err
 	}
 	if t.Name == ToolQuantities {
-		return answered(list)
+		r, err := answered(list)
+		if fault.CodeOf(err) == fault.Limit {
+			return answered(QuantityTotals{list.Building, list.Lang, list.Totals, list.Gaps, list.Notes,
+				"The single lines are too many for one answer, so they are left out. The totals are complete. For lines with sizes and rooms ask again with storey, room or kinds."})
+		}
+		return r, err
 	}
 	if counted.Format != "" {
 		return listFile(list, counted.Format, t.day())
@@ -113,6 +128,17 @@ func listFile(list *quantity.List, format, day string) (*Result, error) {
 	}[format]
 	if write == nil {
 		return nil, fault.New(fault.Usage, "format", "no such format; known: %s", strings.Join(QuantityFormats, ", "))
+	}
+	data, err := canon.JSON(list) // names from the building without control and invisible characters, as everywhere else
+	if err != nil {
+		return nil, err
+	}
+	if data, err = harmlessJSON(data); err != nil {
+		return nil, err
+	}
+	*list = quantity.List{}
+	if err := json.Unmarshal(data, list); err != nil {
+		return nil, err
 	}
 	var out bytes.Buffer
 	if err := write(&out); err != nil {

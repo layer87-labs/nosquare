@@ -520,7 +520,11 @@ func (j *job) importSheet(ctx context.Context, now *state) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	c.Added = taken.Added
+	if t.Chosen { // the person has seen every value in the preview; a long sheet must not fail because of telling it again
+		c = Change{}
+	} else {
+		c.Added = taken.Added
+	}
 	if t.Confirmed {
 		c.Import = taken
 	}
