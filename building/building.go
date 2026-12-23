@@ -49,6 +49,7 @@ type Building struct {
 	Bindings []Binding
 	Fittings []Fitting
 	Findings []Finding
+	Entries  []Entry
 	Registry *registry.Registry
 	// PropertySources says where values in props come from, by object and key. Values written in the model have none.
 	PropertySources map[string]map[string]string
@@ -190,7 +191,7 @@ func Load(ctx context.Context, source Reader, limits Limits) (*Building, error) 
 		index: map[string]entry{}, templates: map[string]*object.Template{}, storeyIndex: map[string]int{}, wallObservations: map[string][]*observation.Observation{},
 	}}
 	for _, step := range []func(context.Context) error{
-		l.version, l.model, l.sessions, l.findings, l.registry, l.objects, l.references,
+		l.version, l.model, l.sessions, l.findings, l.entries, l.registry, l.objects, l.references,
 	} {
 		if err := step(ctx); err != nil {
 			return nil, err
@@ -389,6 +390,33 @@ func (l *loader) findings(ctx context.Context) error {
 	return l.decode(File{"findings.yaml", node}, &struct {
 		Findings *[]Finding `json:"findings"`
 	}{&l.b.Findings})
+}
+
+// entries reads the to-do list. Like findings it is not an input of the geometry.
+func (l *loader) entries(ctx context.Context) error {
+	node, err := l.yaml(ctx, entriesPath)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	l.problems = append(l.problems, schema.Check(schema.Model, "entries_file", node, entriesPath)...)
+	if len(l.problems) > 0 {
+		return l.problems
+	}
+	if err := l.decode(File{entriesPath, node}, &struct {
+		Entries *[]Entry `json:"entries"`
+	}{&l.b.Entries}); err != nil {
+		return err
+	}
+	seen := map[string]bool{}
+	for _, e := range l.b.Entries {
+		if seen[e.ID] {
+			l.problems = append(l.problems, fault.New(fault.DuplicateID, entriesPath, "%s is already used in %s", e.ID, entriesPath))
+		}
+		seen[e.ID] = true
+	}
+	return l.problems.Err()
 }
 
 func (l *loader) registry(ctx context.Context) error {
