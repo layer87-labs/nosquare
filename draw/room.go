@@ -36,7 +36,7 @@ func (m *Model) wallsOf(r *geometry.Room) []*roomWall {
 	start := 0
 	for i, s := range all {
 		all[i] = side{s.q, s.p}
-		if math.RoundToEven(s.length()) > math.RoundToEven(all[start].length()) {
+		if even(s.length()) > even(all[start].length()) {
 			start = i
 		}
 	}
@@ -69,7 +69,7 @@ func (w *roomWall) profile(facets [][]p3) []p2 {
 				if a, b := depth(p), depth(q); (a < 0) != (b < 0) {
 					at := crossing(p, q, a, b)
 					if s := w.frame.s(at.Plan()); s >= -20 && s <= length+20 {
-						found[math.RoundToEven(min(max(s, 0), length))] = at[2] - w.zero
+						found[even(min(max(s, 0), length))] = at[2] - w.zero
 					}
 				}
 			}
@@ -87,7 +87,7 @@ func (w *roomWall) profile(facets [][]p3) []p2 {
 		points = slices.Insert(points, 0, p2{0, points[0][1]})
 	}
 	if last := points[len(points)-1]; last[0] < length-1 {
-		points = append(points, p2{math.RoundToEven(length), last[1]})
+		points = append(points, p2{even(length), last[1]})
 	}
 	return points
 }
@@ -165,17 +165,17 @@ func (w *roomWall) devices() []wallDevice {
 				continue
 			}
 			at := n.Position.Plan()
-			height := n.Position[2] - w.zero
+			height := settled(n.Position[2] - w.zero)
 			if height < 0 || height > most { // below the floor or above the ceiling
 				continue
 			}
-			if plane.SegmentDistance(at, w.p, w.q) < onWall && math.Abs(plane.Unit(p2{}, n.Direction).Dot(w.u)) > 0.7 {
+			if settled(plane.SegmentDistance(at, w.p, w.q)) < onWall && math.Abs(plane.Unit(p2{}, n.Direction).Dot(w.u)) > 0.7 {
 				result = append(result, wallDevice{n, s, p2{w.frame.s(at), height}})
 			}
 		}
 	}
 	slices.SortStableFunc(result, func(a, b wallDevice) int {
-		return cmp.Or(compare(math.RoundToEven(a.at[0]), math.RoundToEven(b.at[0])), compare(a.at[1], b.at[1]),
+		return cmp.Or(compare(even(a.at[0]), even(b.at[0])), compare(a.at[1], b.at[1]),
 			cmp.Compare(a.ID, b.ID))
 	})
 	return result
@@ -198,7 +198,7 @@ func (w *roomWall) lines(body []area) []*wallLine {
 			for i := 1; i < len(g.Polyline); i++ {
 				var ends line
 				for _, p := range g.Polyline[i-1 : i+1] {
-					if d := w.frame.depth(p.Plan()); d >= -onWall && d <= inWall {
+					if d := settled(w.frame.depth(p.Plan())); d >= -onWall && d <= inWall {
 						ends = append(ends, p2{w.frame.s(p.Plan()), p[2] - w.zero})
 					}
 				}
@@ -373,7 +373,7 @@ func (w *roomWall) dimensions(c *Canvas, body shape, openings []wallOpening, dev
 	places := []float64{0, length}
 	for _, d := range devices {
 		if d.at[0] > 5 && d.at[0] < length-5 {
-			places = append(places, math.RoundToEven(d.at[0]))
+			places = append(places, even(d.at[0]))
 		}
 	}
 	if places = distinct(places, 15); len(places) > 2 {

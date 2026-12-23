@@ -111,7 +111,7 @@ func (p *plan) door(o *geometry.Opening) {
 		thick := p2{}.Add(40/width, l.closed.Sub(l.hinge))
 		p.ring(p.style("A-DOOR", pen, "", o.ID), "", l.hinge, l.open, l.open.Add(1, thick), l.hinge.Add(1, thick))
 		from, to := angleOf(l.closed.Sub(l.hinge)), angleOf(l.open.Sub(l.hinge))
-		if remainder(to-from, 360) > 180 {
+		if settled(remainder(to-from, 360)) > 180 {
 			from, to = to, from
 		}
 		p.arc(l.hinge, width, from, to, p.style("A-DOOR", "dim", "", o.ID), "")

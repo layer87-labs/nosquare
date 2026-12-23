@@ -223,7 +223,7 @@ func (m *Model) flatFaces(r []p3, f frame, near float64, tag, id string) []piece
 	if outline.Area() < 1 {
 		return nil
 	}
-	key := [3]float64{plane.Round(n[0], 2), plane.Round(n[1], 2), math.RoundToEven(plane.Round(c/3, 4))}
+	key := [3]float64{plane.Round(n[0], 2), plane.Round(n[1], 2), even(plane.Round(c/3, 4))}
 	return []piece{{key, outline, depth, tag, id}}
 }
 
