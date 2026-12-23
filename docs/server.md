@@ -261,6 +261,7 @@ A thin wrapper: every tool calls the same store and core functions as the HTTP A
 | `next_measurements` | read | the ranked list of measurements that bring the most |
 | `read_model` | read | one part: overview, a storey, an object with its geometry and observations, the schemas, types, known properties, object templates and the guide of the skill |
 | `view_link` | read | a link to the viewer of this instance that requires sign-in |
+| `sheet_link`, `drawing_link` | read | makes a measuring sheet or a drawing and returns its address, which requires sign-in |
 | `add_observations` | write | appends observations, returns the read-back and the change in findings |
 | `import_sheet` | write | takes the values of a measuring sheet as the client read them; doubtful ones are held, not entered |
 | `edit_model` | write | up to 200 operations as one version: add, set and remove rooms, walls, openings, elements, installations and points; place free objects from templates, save templates of one's own, record properties with their source |

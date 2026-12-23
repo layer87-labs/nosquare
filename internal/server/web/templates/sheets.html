@@ -24,5 +24,15 @@
     <label>{{.T "sheets.by"}} <span class="muted">{{.T "field.optional"}}</span> <input name="by" maxlength="100" placeholder="{{.Person.Label}}"></label>
     <div class="pair"><button class="btn primary">{{.T "sheets.read"}}</button></div>
   </form>
-</section>{{end}}{{end}}
+</section>{{end}}
+<section class="card" id="drawings">
+  <h2>{{.T "drawings.title"}}</h2>
+  <p class="muted">{{.T "drawings.about"}}</p>
+  <form method="get" action="/buildings/{{$b.ID}}/drawings/pdf" class="stack">
+    <label>{{.T "drawings.type"}} <select name="type">{{range .Data.Drawings}}<option value="{{.}}">{{$.T (print "drawing." .)}}</option>{{end}}</select></label>
+    <label>{{.T "sheets.storey"}} <span class="muted">{{.T "drawings.storey_about"}}</span> <select name="storey"><option value="">{{.T "sheets.all_storeys"}}</option>{{range .Data.Storeys}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
+    <label class="tick"><input type="checkbox" name="furniture" value="on"><span>{{.T "drawings.furniture"}}</span></label>
+    <div class="pair"><button class="btn">{{.T "drawings.download"}}</button></div>
+  </form>
+</section>{{end}}
 </div>{{end}}

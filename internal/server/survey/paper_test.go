@@ -126,6 +126,27 @@ func TestHostilePDF(t *testing.T) {
 	}
 }
 
+func TestDrawings(t *testing.T) {
+	p := pool(usual())
+	files := example(t, "detached-house")
+	pages := map[string]int{}
+	for _, args := range []string{`{}`, `{"storey":"s-ground"}`, `{"storey":"s-ground","furniture":true}`, `{"type":"section"}`, `{"type":"elevation"}`} {
+		_, r := asked(t, p, files, Tool{Name: ToolDraw, Language: "de", Args: []byte(args)})
+		if !bytes.HasPrefix(r.PDF, []byte("%PDF-")) {
+			t.Errorf("%s: %d bytes", args, len(r.PDF))
+		}
+		pages[args] = bytes.Count(r.PDF, []byte("/Type /Page "))
+	}
+	if pages[`{"storey":"s-ground"}`] != 1 || pages[`{}`] <= 1 || pages[`{"type":"elevation"}`] != 4 {
+		t.Errorf("pages: %v", pages)
+	}
+	for args, code := range map[string]fault.Code{`{"storey":"s-none"}`: fault.Ref, `{"type":"map"}`: fault.Usage} {
+		if _, err := p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolDraw, Args: []byte(args)}}); fault.CodeOf(err) != code {
+			t.Errorf("%s: %v", args, err)
+		}
+	}
+}
+
 func TestOutline(t *testing.T) {
 	r, err := pool(usual()).Derive(t.Context(), "ada", Input{Files: example(t, "detached-house"), Tool: &Tool{Name: ToolOutline, Language: "de"}})
 	if err != nil {

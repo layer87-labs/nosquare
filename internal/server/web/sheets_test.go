@@ -3,6 +3,7 @@ package web_test
 import (
 	"html"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"testing"
@@ -103,6 +104,7 @@ func TestPaperRights(t *testing.T) {
 	viewer, stranger := i.join(ada, house, "bob@example.org", "viewer"), i.person("eve@example.org")
 	base := "/buildings/" + house
 	sheet := viewer.pdf(base + "/sheets/pdf?room=r-living&everything=on")
+	viewer.pdf(base + "/drawings/pdf?type=plan&storey=s-ground")
 	if page := viewer.get(base + "/sheets"); page.Status != http.StatusOK || strings.Contains(page.Body, `type="file"`) {
 		t.Errorf("a viewer is offered to upload (%d)", page.Status)
 	}
@@ -112,7 +114,7 @@ func TestPaperRights(t *testing.T) {
 	if a := viewer.post(base+"/sheets/values", "values", "[]"); a.Status != http.StatusForbidden {
 		t.Errorf("a viewer stores: %d", a.Status)
 	}
-	for _, path := range []string{"/sheets", "/sheets/pdf"} {
+	for _, path := range []string{"/sheets", "/sheets/pdf", "/drawings/pdf"} {
 		if a := stranger.get(base + path); a.Status != http.StatusNotFound {
 			t.Errorf("a stranger gets %d for %s", a.Status, path)
 		}
@@ -127,6 +129,38 @@ func TestPaperRights(t *testing.T) {
 	filled := program.Fill(t, sheet, map[string]string{living: "641"})
 	if a := ada.upload(base+"/sheets", filled, "date", "2026-12-22"); a.Status != http.StatusOK || !strings.Contains(a.Body, "641 cm") {
 		t.Errorf("the sheet of another member: %d", a.Status)
+	}
+}
+
+// A sheet that an AI has asked for, printed by the person, and read from a photo by the AI.
+func TestSheetByAnAI(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	house, head := ada.create("House")
+	ai := ada.connect(true, house)
+	made := ai.must("sheet_link", map[string]any{"building_id": house, "rooms": []string{"r-living"}, "everything": true})
+	ai.must("sheet_link", map[string]any{"building_id": house, "rooms": []string{"r-kitchen"}, "everything": true})
+	link := strings.TrimPrefix(made["link"].(string), i.URL)
+	sheet := ada.pdf(link)
+	if id := made["sheet"].(string); !strings.Contains(ada.get(link).Header.Get("Content-Disposition"), id) || len(sheet) == 0 {
+		t.Errorf("the link leads to another sheet than %s", id)
+	}
+	if a := i.browser().get(link); a.Status == http.StatusOK {
+		t.Error("the link works without a sign-in")
+	}
+	entry := map[string]any{"building_id": house, "base_version": head, "date": "2026-12-22", "entries": []any{map[string]any{"field": "1", "value": "300"}}}
+	if _, problem := ai.call("import_sheet", entry); !strings.HasPrefix(problem, "E_SHEET") {
+		t.Errorf("a number without its sheet: %s", problem)
+	}
+	entry["sheet"], entry["dry_run"] = made["sheet"], true
+	if answer := ai.must("import_sheet", entry); at(answer, "result.import") == nil {
+		t.Errorf("import: %v", answer)
+	}
+	plan := ai.must("drawing_link", map[string]any{"building_id": house, "storey": "s-ground"})
+	ada.pdf(strings.TrimPrefix(plan["link"].(string), i.URL))
+	if _, problem := ai.call("drawing_link", map[string]any{"building_id": house, "storey": "s-none"}); !strings.HasPrefix(problem, "E_REF") {
+		t.Errorf("no such storey: %s", problem)
 	}
 }
 
@@ -149,13 +183,13 @@ func TestPaperProblems(t *testing.T) {
 			t.Errorf("%s: %d %.200s", name, a.Status, a.Body)
 		}
 	}
-	for path, status := range map[string]int{"/sheets/pdf?room=r-none": 422, "/sheets/pdf?storey=s-none": 422} {
+	for path, status := range map[string]int{"/sheets/pdf?room=r-none": 422, "/drawings/pdf?type=map": 422, "/drawings/pdf?type=elevation&storey=s-ground": 200, "/drawings/pdf?furniture=on": 200} {
 		if a := ada.get(base + path); a.Status != status {
 			t.Errorf("%s: %d", path, a.Status)
 		}
 	}
-	a := ada.get(base + "/sheets/pdf?room=r-living&everything=on")
-	if name := a.Header.Get("Content-Disposition"); !strings.HasPrefix(name, "attachment; filename*=UTF-8''Measuring%20sheet-House-") || a.Header.Get("Content-Type") != "application/pdf" {
+	a := ada.get(base + "/drawings/pdf?" + url.Values{"type": {"section"}}.Encode())
+	if name := a.Header.Get("Content-Disposition"); name != "attachment; filename*=UTF-8''Section-House.pdf" || a.Header.Get("Content-Type") != "application/pdf" {
 		t.Errorf("%q", name)
 	}
 }

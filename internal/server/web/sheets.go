@@ -18,7 +18,7 @@ import (
 	"github.com/layer87-labs/nosquare/internal/server/survey"
 )
 
-// Measuring sheets: PDFs made on demand from the present state of a building, and filled sheets coming back.
+// Measuring sheets and drawings: PDFs made on demand from the present state of a building, and filled sheets coming back.
 
 const confirmLimit = 1 << 20 // of the values of a sheet with a few thousand fields
 
@@ -72,6 +72,7 @@ func onPaper(err error) error {
 type sheetsData struct {
 	Building store.Building
 	Storeys  []survey.OutlineStorey
+	Drawings []string
 	Today    string
 	Limit    string
 	Problem  *Problem
@@ -94,7 +95,7 @@ func (s *Server) showSheets(w http.ResponseWriter, r *http.Request, c *call, pro
 	if err != nil {
 		return err
 	}
-	data := sheetsData{Building: b, Today: time.Now().Format(time.DateOnly), Limit: size(2 * s.Config.Limits.UploadBytes), Problem: problem}
+	data := sheetsData{Building: b, Drawings: survey.Drawings, Today: time.Now().Format(time.DateOnly), Limit: size(2 * s.Config.Limits.UploadBytes), Problem: problem}
 	result, err := s.Pool.DeriveFrom(r.Context(), c.person.ID, s.work(r.Context(), c, b.ID, b.HeadID, survey.Tool{Name: survey.ToolOutline}, false))
 	if err != nil {
 		return err
@@ -139,6 +140,32 @@ func (s *Server) makeSheet(ctx context.Context, c *call, building, version strin
 	return a, result.PDF, s.Store.As(ctx, c.actor, func(tx *store.Tx) error { return tx.SaveSheet(ctx, building, a.ID, a.Record) })
 }
 
+func (s *Server) sendDrawing(w http.ResponseWriter, r *http.Request, c *call) error {
+	b, err := s.readable(r, c)
+	if err != nil {
+		return err
+	}
+	q := r.URL.Query()
+	drawing := survey.DrawArgs{Type: q.Get("type"), Storey: q.Get("storey"), Furniture: q.Get("furniture") == "on"}.Known()
+	document, err := s.draw(r.Context(), c, b.ID, b.HeadID, drawing)
+	if err != nil {
+		return onPaper(err)
+	}
+	return s.sendPDF(w, r, c, i18n.T(c.language, "drawing."+drawing.Type)+"-"+fileName(b.Name), document)
+}
+
+func (s *Server) draw(ctx context.Context, c *call, building, version string, args survey.DrawArgs) ([]byte, error) {
+	data, err := json.Marshal(args)
+	if err != nil {
+		return nil, err
+	}
+	result, err := s.Pool.DeriveFrom(ctx, c.person.ID, s.work(ctx, c, building, version, survey.Tool{Name: survey.ToolDraw, Args: data}, false))
+	if err != nil {
+		return nil, err
+	}
+	return result.PDF, nil
+}
+
 func (s *Server) sendPDF(w http.ResponseWriter, r *http.Request, c *call, name string, document []byte) error {
 	w.Header().Set("Content-Type", "application/pdf")
 	w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''"+url.PathEscape(name+".pdf"))
@@ -147,6 +174,74 @@ func (s *Server) sendPDF(w http.ResponseWriter, r *http.Request, c *call, name s
 		_, err := out.Write(document)
 		return err
 	})
+}
+
+type sheetArgs struct {
+	target
+	survey.SheetArgs
+}
+
+type drawingArgs struct {
+	target
+	survey.DrawArgs
+}
+
+type paperAnswer struct {
+	Building buildingRef `json:"building"`
+	Sheet    string      `json:"sheet,omitempty" jsonschema:"id, for import_sheet; it is in the footer of every page"`
+	Fields   int         `json:"fields,omitempty"`
+	Pages    int         `json:"pages,omitempty"`
+	Link     string      `json:"link"`
+	Remark   string      `json:"remark"`
+}
+
+// sheetLink makes a sheet as the link will, so that the client learns at once whether there is anything to ask, and so
+// that numbers from a photo of it can be entered.
+func (m *client) sheetLink(in sheetArgs) (a paperAnswer, err error) {
+	b, head, err := m.find(in)
+	if err != nil {
+		return a, err
+	}
+	made, _, err := m.s.makeSheet(m.r.Context(), m.c, b.ID, head.ID, in.SheetArgs)
+	if err != nil {
+		return a, err
+	}
+	q := url.Values{"room": in.Rooms}
+	if in.Storey != "" {
+		q.Set("storey", in.Storey)
+	}
+	if in.Everything {
+		q.Set("everything", "on")
+	}
+	return paperAnswer{buildingRef{b.ID, b.Name}, made.ID, made.Fields, made.Pages, m.s.page(b.ID, "/sheets/pdf", q),
+		"The PDF has fields to fill in; the person uploads it on the page " + m.s.page(b.ID, "/sheets", nil) + ". Values from a photo of the sheet go into import_sheet."}, nil
+}
+
+func (m *client) drawingLink(in drawingArgs) (a paperAnswer, err error) {
+	b, head, err := m.find(in)
+	if err != nil {
+		return a, err
+	}
+	in.DrawArgs = in.Known()
+	if _, err := m.s.draw(m.r.Context(), m.c, b.ID, head.ID, in.DrawArgs); err != nil {
+		return a, err
+	}
+	q := url.Values{"type": {in.Type}}
+	if in.Storey != "" {
+		q.Set("storey", in.Storey)
+	}
+	if in.Furniture {
+		q.Set("furniture", "on")
+	}
+	return paperAnswer{Building: buildingRef{b.ID, b.Name}, Link: m.s.page(b.ID, "/drawings/pdf", q), Remark: "Drawn from the present state whenever it is opened. Print at 100 %."}, nil
+}
+
+func (s *Server) page(building, path string, q url.Values) string {
+	address := s.Config.BaseURL.String() + "/buildings/" + building + path
+	if len(q) > 0 {
+		address += "?" + q.Encode()
+	}
+	return address
 }
 
 type returnedData struct {

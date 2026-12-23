@@ -53,6 +53,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	page("GET /buildings/{building}/sheets/pdf", signedIn, s.sendSheet)
 	mux.Handle("POST /buildings/{building}/sheets", s.handle(signedIn, s.sheetLimit(), s.readSheet))
 	mux.Handle("POST /buildings/{building}/sheets/values", s.handle(signedIn, confirmLimit, s.enterSheet))
+	page("GET /buildings/{building}/drawings/pdf", signedIn, s.sendDrawing)
 	page("POST /buildings/{building}/name", signedIn, s.renameBuilding)
 	page("GET /buildings/{building}/delete", signedIn, s.deleteBuildingPage)
 	page("POST /buildings/{building}/delete", signedIn, s.deleteBuilding)
