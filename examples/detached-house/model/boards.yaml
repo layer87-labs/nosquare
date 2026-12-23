@@ -251,6 +251,7 @@ boards:
         characteristic: "B"
         phases: ["L3"]
         fed_by: "dev-q4"
+        text: "Spare"
         state: "unknown"
       - {id: "dev-free-2", kind: "free", row: 1, slot: 11, width: 2, state: "known"}
       - {id: "dev-free-3", kind: "free", row: 2, slot: 1, width: 12, state: "known"}
