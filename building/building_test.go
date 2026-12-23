@@ -229,6 +229,7 @@ func FuzzLoad(f *testing.F) {
 		f.Add(name, files[name])
 	}
 	f.Add("model/fittings.yaml", []byte(`fittings: [{id: "fit-a", type: "elec:socket", room: "r-kitchen", count: 3, gangs: 2}]`))
+	f.Add("todo.yaml", []byte(`entries: [{id: "td-1", kind: "job", text: "x", state: "open", place: "r-kitchen"}]`))
 	f.Add("observations/x.jsonl", files["observations/plan.jsonl"][:2000])
 	f.Fuzz(func(t *testing.T, name string, data []byte) {
 		changed := map[string][]byte{}
@@ -243,21 +244,42 @@ func FuzzLoad(f *testing.F) {
 	})
 }
 
-// Whatever model/fittings.yaml holds is refused or loads; what loads can be written and loads again.
-func FuzzFittings(f *testing.F) {
-	store := example(f, "terraced-house")
-	f.Add([]byte(`fittings: [{id: "fit-a", type: "elec:socket", room: "r-kitchen", count: 3, gangs: 2}]`))
-	f.Add([]byte("fittings:\n  - {id: fit-a, type: \"x:y\", room: r-kitchen, count: 1, props: {a.b: [1, {c: null}]}, note: \"=1\"}\n"))
-	names, err := store.List(f.Context(), ".")
+// small is a house of one room, so that the fuzzer gets through many files a second.
+func small(t testing.TB) map[string][]byte {
+	t.Helper()
+	store := storage.NewMemory(nil)
+	if _, err := building.Create(t.Context(), store, "Hut", "en"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Write(t.Context(), "model/storeys/ground.yaml", []byte(`storey: {id: "s-ground", outline: []}
+points:
+  - {id: "p-a", kind: "corner"}
+  - {id: "p-b", kind: "corner"}
+  - {id: "p-c", kind: "corner"}
+rooms:
+  - {id: "r-kitchen", name: "Kitchen", type: "core:room", lod: 2, boundary: ["p-a", "p-b", "p-c"], floor: {surface: "level"}, ceiling: {surface: "level"}}
+walls: []
+openings: []
+`)); err != nil {
+		t.Fatal(err)
+	}
+	load(t, store)
+	names, err := store.List(t.Context(), ".")
 	if err != nil {
-		f.Fatal(err)
+		t.Fatal(err)
 	}
 	files := map[string][]byte{}
 	for _, name := range names {
-		if !strings.HasPrefix(name, "derived/") {
-			files[name] = []byte(read(f, store, name))
-		}
+		files[name] = []byte(read(t, store, name))
 	}
+	return files
+}
+
+// Whatever model/fittings.yaml holds is refused or loads; what loads can be written and loads again.
+func FuzzFittings(f *testing.F) {
+	f.Add([]byte(`fittings: [{id: "fit-a", type: "elec:socket", room: "r-kitchen", count: 3, gangs: 2}]`))
+	f.Add([]byte("fittings:\n  - {id: fit-a, type: \"x:y\", room: r-kitchen, count: 1, props: {a.b: [1, {c: null}]}, note: \"=1\"}\n"))
+	files := small(f)
 	f.Fuzz(func(t *testing.T, data []byte) {
 		changed := maps.Clone(files)
 		changed["model/fittings.yaml"] = bytes.Clone(data)
@@ -280,7 +302,7 @@ func FuzzFittings(f *testing.F) {
 // and get lost in every archive.
 func TestOnlyFilesOfABuildingAreRead(t *testing.T) {
 	for name, want := range map[string]bool{
-		"nosquare.yaml": true, "findings.yaml": true, "model/fittings.yaml": true, "types/a/b/own.yaml": true, "sheets/latest": true,
+		"nosquare.yaml": true, "findings.yaml": true, "todo.yaml": true, "model/fittings.yaml": true, "types/a/b/own.yaml": true, "sheets/latest": true,
 		"model/new.yaml": false, "new.yaml": false, "model/storeys/a/b.yaml": false, "evidence/photo.jpg": false, "derived/geometry.json": false,
 	} {
 		if got := building.IsFile(name); got != want {
@@ -294,4 +316,28 @@ func TestOnlyFilesOfABuildingAreRead(t *testing.T) {
 	if _, err := building.ReadFile(t.Context(), store, "derived/geometry.json", 100); err != nil {
 		t.Error(err)
 	}
+}
+
+// Whatever todo.yaml holds is refused or loads; what loads can be written and loads again.
+func FuzzEntries(f *testing.F) {
+	f.Add([]byte(`entries: [{id: "td-1", kind: "job", text: "x", state: "open", place: "r-kitchen", reopened: true}]`))
+	f.Add([]byte("entries:\n  - {id: td-7, kind: question, text: \"=1\\n2\", state: cleared, place: r-gone, answered: \"2026-13-40\"}\n"))
+	files := small(f)
+	f.Fuzz(func(t *testing.T, data []byte) {
+		changed := maps.Clone(files)
+		changed["todo.yaml"] = bytes.Clone(data)
+		memory := storage.NewMemory(changed)
+		b, err := building.Load(t.Context(), memory, building.Limits{})
+		if err != nil {
+			return
+		}
+		// one more entry writes all of them again
+		if _, err := b.SetEntry(t.Context(), memory, building.Entry{Kind: "job", Text: "x"}); err != nil {
+			return // full, or the numbers are used up
+		}
+		after, err := building.Load(t.Context(), memory, building.Limits{})
+		if err != nil || len(after.Entries) != len(b.Entries)+1 {
+			t.Fatalf("%q: written it is %v", data, err)
+		}
+	})
 }

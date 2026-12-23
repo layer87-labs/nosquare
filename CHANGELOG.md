@@ -5,6 +5,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 ## Unreleased
 
 - Bill of quantities (`nosquare quantities`): windows and doors by size and way of opening, sockets, switches and frames, radiators, floor and wall areas, with what is not recorded; as text, CSV, XLSX or PDF. Fittings can be counted per room without placing them (`nosquare count set`, or dictated).
+- To-do list (`nosquare todo`): questions, contradictions, jobs and defects with place, person, due date and answer; a finding of `check` can be taken over and follows the measurements; PDF with small plans, or CSV.
 - Server: measuring sheets in the browser. Print one for a storey or single rooms, upload it filled in, compare the values, store them.
 - Server: bill of quantities as a page with filters and downloads (PDF, XLSX, CSV); a line marks its objects in the 3D view. AI clients can ask for it with `quantities`.
 - Server: floor plans, sections and elevations as a PDF from the page of a building.

@@ -362,6 +362,8 @@ func TestSurfaces(t *testing.T) {
 		// 17.75 m round the living room less its door, and 4.02 m of windows that reach the floor
 		{"detached-house", "skirting", map[string]float64{"r-living": 13.73}},
 		{"detached-house", "floor", map[string]float64{"r-living": 24.29}},
+		// the threshold of the kitchen door is 102 mm above the hall side and 3 mm above the kitchen floor
+		{"terraced-house", "skirting", map[string]float64{"r-kitchen": 10.68}},
 	} {
 		got := surface(t, x.example, x.kind)
 		for room, want := range x.want {

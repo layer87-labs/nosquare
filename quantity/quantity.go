@@ -856,6 +856,34 @@ func wallArea(r *geometry.Room) (float64, bool) {
 	return (ceiling/above - floor/below) * r.Perimeter / 1e6, true
 }
 
+// aboveFloor is how far the bottom of an opening lies above the floor of one of its rooms, in mm. The sill of the
+// model is measured from one side only; the floor on the other side may be higher or lower.
+func aboveFloor(o *geometry.Opening, r *geometry.Room) float64 {
+	a, b := o.QuadInside[0], o.QuadInside[1]
+	x, y := (a[0]+b[0])/2, (a[1]+b[1])/2
+	// the height of the floor at the point of its edge that is nearest to the opening
+	nearest, floor := math.Inf(1), 0.0
+	if r.Floor != nil {
+		for _, f := range r.Floor.Facets {
+			for i, p := range f {
+				q := f[(i+1)%len(f)]
+				dx, dy := q[0]-p[0], q[1]-p[1]
+				t := 0.0
+				if l := dx*dx + dy*dy; l > 0 {
+					t = min(max(((x-p[0])*dx+(y-p[1])*dy)/l, 0), 1)
+				}
+				if d := math.Hypot(x-p[0]-t*dx, y-p[1]-t*dy); d < nearest {
+					nearest, floor = d, p[2]+t*(q[2]-p[2])
+				}
+			}
+		}
+	}
+	if math.IsInf(nearest, 1) {
+		return *sill(o) // no floor to measure from
+	}
+	return (a[2]+b[2])/2 - floor
+}
+
 func (c *counter) surfaces() {
 	if len(c.sel.Where) > 0 {
 		return
@@ -879,13 +907,17 @@ func (c *counter) surfaces() {
 				sizes = false
 				continue
 			}
-			holes += *w * *h / 1e6
-			door := o.Type == "core:door" || o.Type == "core:passage"
-			switch s := sill(o); {
-			case s != nil && *s < skirtingHeight, s == nil && door:
-				gaps += *w / 1000
-			case s == nil:
+			// as measured, not rounded as in the lines: half a millimetre shows in the sum
+			width, height := *o.Width.Value, *o.Height.Value
+			holes += width * height / 1e6
+			switch {
+			// a door or passage always interrupts, whatever its threshold
+			case o.Type == "core:door" || o.Type == "core:passage":
+				gaps += width / 1000
+			case sill(o) == nil:
 				sills = false // a window that may or may not reach the floor
+			case aboveFloor(o, r) < skirtingHeight:
+				gaps += width / 1000
 			}
 		}
 		if c.wanted(Surfaces, "floor", r.ID) {
