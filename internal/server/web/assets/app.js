@@ -48,6 +48,20 @@
       button.textContent = busy;
     }
   });
+  // A line of the bill of quantities marks its objects in the 3D view; pressing it again, or Escape there, ends that.
+  const lines = () => document.querySelectorAll('[data-mark]');
+  document.addEventListener('click', (event) => {
+    const line = event.target.closest('[data-mark]');
+    const viewer = document.querySelector('nosquare-viewer');
+    if (!line || !viewer) return;
+    const ids = line.getAttribute('aria-pressed') === 'true' ? [] : line.dataset.mark.split(' ');
+    for (const other of lines()) other.setAttribute('aria-pressed', String(other === line && ids.length > 0));
+    if (viewer.stats) viewer.mark(ids);
+    else viewer.setAttribute('view', 'mark=' + ids.join(',')); // still loading: it begins with this view
+  });
+  addEventListener('nosquare-view', (event) => {
+    if (!/(^|&)mark=/.test(event.detail.view)) for (const line of lines()) line.setAttribute('aria-pressed', 'false');
+  });
   // coming back with the back button must not show a disabled button
   addEventListener('pageshow', (event) => { if (event.persisted) location.reload(); });
 })();

@@ -125,6 +125,17 @@ export class NosquareViewer extends HTMLElement {
   select(id: string | null) {
     this.patch({ sel: id });
   }
+  /** Lets these objects stand out and everything else step back; an empty list ends it. Returns how many there are. */
+  mark(ids: string[]): number {
+    const { model } = this;
+    if (!model) return 0;
+    const mark = [...new Set(ids)].filter((id) => model.entities.has(id));
+    const { storey } = this.state;
+    const stays = mark.every((id) => (model.entities.get(id)!.storey ?? storey) === storey);
+    const view = this.state.view === 'walk' ? 'orbit' : this.state.view;
+    this.patch({ mark, sel: null, room: null, view, storey: stays ? storey : null });
+    return mark.length;
+  }
   focusRoom(id: string | null) {
     this.patch({ room: id, storey: id ? (this.model?.entities.get(id)?.storey ?? null) : this.state.storey, sel: id, cam: null }, true);
   }
@@ -832,13 +843,14 @@ export class NosquareViewer extends HTMLElement {
     e.preventDefault();
     run[key]();
   }
-  /** Leaves one step: tool, colour mode, walk, selection, room, storey. */
+  /** Leaves one step: tool, colour mode, walk, selection, marks, room, storey. */
   private escape(): boolean {
     const s = this.state;
     if (this.tool) this.setTool(this.tool);
     else if (s.color !== 'natural') this.patch({ color: 'natural' });
     else if (s.view === 'walk') this.setView('orbit');
     else if (s.sel && s.sel !== s.room) this.patch({ sel: null });
+    else if (s.mark.length) this.patch({ mark: [] });
     else if (s.room) this.leaveRoom();
     else if (s.explode) this.patch({ explode: false, cam: null }, true);
     else if (s.storey) this.showStorey(null);

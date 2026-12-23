@@ -17,6 +17,8 @@ export interface ViewState {
   explode: boolean;
   room: string | null;
   sel: string | null;
+  /** Ids of objects that stand out together, e.g. those a line of a list counts. */
+  mark: string[];
   mode: Mode;
   view: View;
   /** Ceilings and roofs. */
@@ -50,6 +52,7 @@ export const initialState = (): ViewState => ({
   explode: false,
   room: null,
   sel: null,
+  mark: [],
   mode: 'solid',
   view: 'orbit',
   cover: true,
@@ -80,6 +83,7 @@ export function encodeState(s: ViewState, model: Model): string {
   if (s.explode) put('explode', '1');
   if (s.room) put('room', s.room);
   if (s.sel) put('sel', s.sel);
+  if (s.mark.length) put('mark', s.mark.join(','));
   // Whole disciplines are named as such: group=water opens the see-through view of all water lines.
   const chosen = new Set(s.systems);
   const groups = [...disciplineGroups(model)].filter(([, ids]) => ids.every((id) => chosen.has(id)));
@@ -126,6 +130,7 @@ export function decodeState(text: string, model: Model): ViewState {
   if (room && model.entities.get(room)?.kind === 'room') s.room = room;
   const sel = q.get('sel');
   if (sel && model.entities.has(sel)) s.sel = sel;
+  s.mark = list('mark').filter((id) => model.entities.has(id));
   s.view = pick(q.get('view'), ['orbit', 'top', 'walk'], 'orbit');
   s.cover = q.get('cover') !== '0';
   s.hide = list('hide').filter((x): x is PartLayer => (PARTS as readonly string[]).includes(x));

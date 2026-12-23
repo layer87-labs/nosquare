@@ -67,13 +67,14 @@ type Addition struct {
 // Result is everything the server keeps about one state of a building.
 type Result struct {
 	Files     map[string][]byte // what an archive held or an addition led to; nil for plain files
+	LeftOut   *LeftOut          // of the archive
 	InputHash string
 	Geometry  []byte
 	Report    json.RawMessage
 	Preview   string // SVG
 	Summary   Summary
 	Answer    json.RawMessage // of a Tool; the other fields are empty when it only reads
-	PDF       []byte          // of ToolSheet and ToolDraw
+	Document  []byte          // of ToolSheet, ToolDraw and ToolCounted
 }
 
 // Summary is shown in lists.
@@ -89,7 +90,7 @@ type Summary struct {
 }
 
 const (
-	maxDocument = 4 << 20 // of one PDF; sheets and drawings of whole buildings take some hundred kB
+	maxDocument = 4 << 20 // of one file; sheets and drawings of whole buildings take some hundred kB
 	maxAnswer   = 1 << 20 // of one Answer
 	maxEscaped  = 2 << 20 // of an Answer whose special characters are written out for a page
 )
@@ -97,7 +98,7 @@ const (
 // fits refuses what would take the server much memory to pass on or to show. How large the building or the uploaded file
 // is says little about it: both can name the same text many times.
 func (r *Result) fits() error {
-	if len(r.PDF) > maxDocument || len(r.Answer) > maxAnswer || len(template.HTMLEscapeString(string(r.Answer))) > maxEscaped {
+	if len(r.Document) > maxDocument || len(r.Answer) > maxAnswer || len(template.HTMLEscapeString(string(r.Answer))) > maxEscaped {
 		return fault.New(fault.Limit, "", "the answer is too large; ask for a smaller part")
 	}
 	return nil
@@ -177,9 +178,10 @@ func (j *job) compute(ctx context.Context) (*Result, error) {
 		return j.create(ctx)
 	}
 	files, limits := j.Input.Files, j.Limits
+	var left *LeftOut
 	if len(files) == 0 {
 		var err error
-		if files, _, err = Unpack(j.Input.Archive, ArchiveLimits{Bytes: limits.Bytes, Files: limits.Files}); err != nil {
+		if files, left, err = Unpack(j.Input.Archive, ArchiveLimits{Bytes: limits.Bytes, Files: limits.Files}); err != nil {
 			return nil, err
 		}
 	}
@@ -205,7 +207,7 @@ func (j *job) compute(ctx context.Context) (*Result, error) {
 	}
 	result, err := j.result(b, derived)
 	if err == nil && (len(j.Input.Files) == 0 || j.Input.Add != nil) {
-		result.Files = files
+		result.Files, result.LeftOut = files, left
 	}
 	return result, err
 }

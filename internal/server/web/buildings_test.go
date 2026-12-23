@@ -1,9 +1,13 @@
 package web_test
 
 import (
+	"archive/tar"
 	"archive/zip"
 	"bytes"
+	"compress/gzip"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"mime/multipart"
@@ -19,6 +23,7 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"go.yaml.in/yaml/v3"
 
+	"github.com/layer87-labs/nosquare/examples"
 	"github.com/layer87-labs/nosquare/internal/server/config"
 )
 
@@ -331,6 +336,80 @@ func sameMap(a, b map[string]any) bool {
 	_, same := a[mark]
 	delete(b, mark)
 	return same
+}
+
+// targz packs the files of a zip archive the other way.
+func targz(t testing.TB, packed []byte) []byte {
+	t.Helper()
+	var out bytes.Buffer
+	z := gzip.NewWriter(&out)
+	w := tar.NewWriter(z)
+	for name, content := range unzip(t, string(packed)) {
+		if err := w.WriteHeader(&tar.Header{Name: "my house/" + name, Mode: 0o600, Size: int64(len(content))}); err != nil {
+			t.Fatal(err)
+		}
+		_, _ = w.Write([]byte(content))
+	}
+	if err := errors.Join(w.Close(), z.Close()); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
+}
+
+// Defect: fittings that were counted per room were missing after an upload, and nobody was told.
+func TestUploadKeepsEveryFile(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	more := map[string]string{"sheets/m-1.json": `{"id": "m-1"}`, "sheets/latest": "m-1\n", "types/mine/deep/own.yaml": "types: []\n"}
+	for _, name := range examples.Names {
+		packed := archive(t, name, more)
+		sent := unzip(t, string(packed))
+		for mediaType, data := range map[string][]byte{"application/zip": packed, "application/gzip": targz(t, packed)} {
+			a := ada.api("POST", "/buildings", data, "Content-Type", mediaType)
+			if a.Status != http.StatusCreated || strings.Contains(a.Body, "left_out") {
+				t.Fatalf("%s as %s: %d %.500s", name, mediaType, a.Status, a.Body)
+			}
+			download := ada.api("GET", "/buildings/"+field(t, a, "building")+"/versions/"+field(t, a, "id")+"/archive", nil)
+			if download.Status != http.StatusOK {
+				t.Fatalf("%s as %s: %d %s", name, mediaType, download.Status, download.Body)
+			}
+			back := unzip(t, download.Body)
+			for file, content := range sent {
+				if got, there := back["building/"+file]; !strings.HasPrefix(file, "derived/") && (!there || got != content) {
+					t.Errorf("%s as %s: %s is lost or changed", name, mediaType, file)
+				}
+			}
+		}
+	}
+}
+
+func TestUploadNamesWhatIsNotKept(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	photo := map[string]string{"evidence/<b>photo.jpg": "x", ".git/config": "x"}
+	const want = `"left_out":{"count":1,"files":["evidence/\u003cb\u003ephoto.jpg"]}`
+	a := ada.api("POST", "/buildings", archive(t, "terraced-house", photo), "Content-Type", "application/zip")
+	if a.Status != http.StatusCreated || !strings.Contains(a.Body, want) {
+		t.Errorf("new building: %d %.300s", a.Status, a.Body)
+	}
+	id, head := field(t, a, "building"), field(t, a, "id")
+	// the same files again: nothing new is stored, but the photo is not kept either
+	if a = ada.api("POST", "/buildings/"+id+"/versions", archive(t, "terraced-house", photo), "If-Match", head, "Content-Type", "application/zip"); a.Status != http.StatusOK || !strings.Contains(a.Body, want) {
+		t.Errorf("same version: %d %.300s", a.Status, a.Body)
+	}
+	for path, fields := range map[string][]string{"/buildings/new": nil, "/buildings/" + id + "/new": {"head", head}} {
+		if page := ada.upload(path, archive(t, "terraced-house", photo), fields...); page.Status != http.StatusOK ||
+			!strings.Contains(page.Body, "<code>evidence/&lt;b&gt;photo.jpg</code>") || strings.Contains(page.Body, ".git") {
+			t.Errorf("%s: %d %.2000s", path, page.Status, page.Body)
+		}
+	}
+	many := map[string]string{}
+	for n := range 25 {
+		many[fmt.Sprintf("evidence/%02d.jpg", n)] = "x"
+	}
+	if page := ada.upload("/buildings/new", archive(t, "terraced-house", many)); !strings.Contains(page.Body, "and 5 more") || strings.Contains(page.Body, "20.jpg") {
+		t.Errorf("many files: %.2000s", page.Body)
+	}
 }
 
 func TestUploadInTheBrowser(t *testing.T) {

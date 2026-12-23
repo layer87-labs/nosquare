@@ -70,7 +70,8 @@ type call struct {
 	origin       store.Origin
 	language     string
 	api          bool
-	openRequests int // for the menu of an administrator
+	openRequests int             // for the menu of an administrator
+	leftOut      *survey.LeftOut // files of the uploaded archive that are not kept
 }
 
 type handlerFunc func(w http.ResponseWriter, r *http.Request, c *call) error

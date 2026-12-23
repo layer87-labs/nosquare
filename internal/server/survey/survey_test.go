@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -92,15 +93,27 @@ func usual() Limits {
 
 func TestUnpackKeepsOnlyTheBuilding(t *testing.T) {
 	files := map[string][]byte{nosquare.ConfigFile: []byte("a"), "model/building.yaml": []byte("b"), "derived/geometry.json": []byte("forged"),
-		"evidence/photo.jpg": []byte("x"), "observations/a.jsonl": []byte("{}"), "model/other.yaml": []byte("x"), "README.md": []byte("x")}
+		"evidence/photo.jpg": []byte("x"), "observations/a.jsonl": []byte("{}"), "model/other.yaml": []byte("x"), "README.md": []byte("x"),
+		".git/config": []byte("x"), "evidence/.DS_Store": []byte("x")}
 	for _, prefix := range []string{"", "my house/"} {
-		got, ignored, err := Unpack(zipped(t, prefix, files), limits)
+		got, left, err := Unpack(zipped(t, prefix, files), limits)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(got) != 3 || got[nosquare.ConfigFile] == nil || got["model/building.yaml"] == nil || got["observations/a.jsonl"] == nil || ignored != 4 {
-			t.Errorf("files %q, %d ignored", Names(got), ignored)
+		if len(got) != 3 || got[nosquare.ConfigFile] == nil || got["model/building.yaml"] == nil || got["observations/a.jsonl"] == nil {
+			t.Errorf("files %q", Names(got))
 		}
+		if want := []string{prefix + "README.md", prefix + "evidence/photo.jpg", prefix + "model/other.yaml"}; left == nil || left.Count != 3 || !slices.Equal(left.Files, want) {
+			t.Errorf("left out %+v, want %q", left, want)
+		}
+	}
+}
+
+func TestLeftOutNamesAreHarmless(t *testing.T) {
+	deep := strings.Repeat("d/", 20) + "x.txt" // as deep as it may be
+	_, left, err := Unpack(zipped(t, "", map[string][]byte{nosquare.ConfigFile: nil, deep: nil, "photo\u202egnp.exe": nil}), limits)
+	if err != nil || left == nil || !slices.Equal(left.Files, []string{deep, "photognp.exe"}) {
+		t.Errorf("%+v %v", left, err)
 	}
 }
 
@@ -145,6 +158,7 @@ func TestHostileUploads(t *testing.T) {
 		"too many files":       {zipped(t, "", many), fault.Limit},
 		"path leads out":       {zipped(t, "", map[string][]byte{"nosquare.yaml": nil, "model/../../etc/x.yaml": nil}), "E_ARCHIVE"},
 		"absolute path":        {zipped(t, "", map[string][]byte{"nosquare.yaml": nil, "/etc/passwd": nil}), "E_ARCHIVE"},
+		"nested too deeply":    {zipped(t, "", map[string][]byte{"nosquare.yaml": nil, strings.Repeat("d/", 21) + "x.txt": nil}), "E_ARCHIVE"},
 		"no archive":           {[]byte("hello"), "E_ARCHIVE"},
 		"cut off":              {house(nil)[:5000], "E_ARCHIVE"},
 		"no building":          {zipped(t, "", map[string][]byte{"x.txt": nil}), fault.NoBuilding},

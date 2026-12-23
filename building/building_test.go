@@ -298,6 +298,26 @@ func FuzzFittings(f *testing.F) {
 	})
 }
 
+// A kind of file that has no entry in the definition is refused at once. Otherwise it would work on the command line
+// and get lost in every archive.
+func TestOnlyFilesOfABuildingAreRead(t *testing.T) {
+	for name, want := range map[string]bool{
+		"nosquare.yaml": true, "findings.yaml": true, "todo.yaml": true, "model/fittings.yaml": true, "types/a/b/own.yaml": true, "sheets/latest": true,
+		"model/new.yaml": false, "new.yaml": false, "model/storeys/a/b.yaml": false, "evidence/photo.jpg": false, "derived/geometry.json": false,
+	} {
+		if got := building.IsFile(name); got != want {
+			t.Errorf("IsFile(%q) is %v", name, got)
+		}
+	}
+	store := storage.NewMemory(map[string][]byte{"model/new.yaml": []byte("a: 1\n"), "derived/geometry.json": []byte("{}")})
+	if _, err := building.ReadFile(t.Context(), store, "model/new.yaml", 100); err == nil {
+		t.Error("a file that archives do not know was read")
+	}
+	if _, err := building.ReadFile(t.Context(), store, "derived/geometry.json", 100); err != nil {
+		t.Error(err)
+	}
+}
+
 // Whatever todo.yaml holds is refused or loads; what loads can be written and loads again.
 func FuzzEntries(f *testing.F) {
 	f.Add([]byte(`entries: [{id: "td-1", kind: "job", text: "x", state: "open", place: "r-kitchen", reopened: true}]`))

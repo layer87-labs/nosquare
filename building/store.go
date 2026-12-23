@@ -3,8 +3,10 @@ package building
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
+	"strings"
 
 	"github.com/layer87-labs/nosquare/fault"
 )
@@ -67,10 +69,14 @@ func (l Limits) withDefaults() Limits {
 	return l
 }
 
-// ReadFile returns a file of at most limit bytes; missing files give fs.ErrNotExist.
+// ReadFile returns a file of at most limit bytes; missing files give fs.ErrNotExist. What is
+// neither a file of a building nor derived is refused: an archive would lose it.
 func ReadFile(ctx context.Context, r Reader, path string, limit int64) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if !IsFile(path) && !strings.HasPrefix(path, DerivedDir) {
+		return nil, fmt.Errorf("%s is no file of a building, see fileKinds", path)
 	}
 	file, err := r.Open(ctx, path)
 	if err != nil {

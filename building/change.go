@@ -86,7 +86,7 @@ func Create(ctx context.Context, store Store, name, locale string) ([]string, er
 			Walls    []string `json:"walls"`
 			Openings []string `json:"openings"`
 		}{ring{"s-ground", empty}, empty, empty, empty, empty}},
-		{"findings.yaml", fields{"findings": empty}},
+		{findingsPath, fields{"findings": empty}},
 	}
 	var written []string
 	for _, f := range files {

@@ -85,6 +85,7 @@ func (s *Server) createBuilding(ctx context.Context, c *call, name string, input
 	if err != nil {
 		return store.Version{}, err
 	}
+	c.leftOut = result.LeftOut
 	if name == "" {
 		name = line(result.Summary.Name, 200)
 		if own := line(result.Summary.Names[c.language], 200); own != "" {
@@ -158,7 +159,7 @@ func (s *Server) addVersion(ctx context.Context, c *call, n store.NewVersion, lo
 	if err != nil {
 		return store.Version{}, false, err
 	}
-	n.Files = result.Files
+	n.Files, c.leftOut = result.Files, result.LeftOut
 	err = s.Store.As(ctx, c.actor, func(tx *store.Tx) error {
 		v, created, err = s.store(ctx, tx, c, n, result)
 		return err
@@ -429,11 +430,26 @@ func (s *Server) uploadBuilding(w http.ResponseWriter, r *http.Request, c *call)
 		if err = s.small(archive); err == nil {
 			var v store.Version
 			if v, err = s.createBuilding(r.Context(), c, data.Name, survey.Input{Archive: archive}, store.NewVersion{Message: data.Message, Via: "web"}); err == nil {
-				return redirect(w, r, "/buildings/"+v.BuildingID)
+				return s.uploadDone(w, r, c, "upload.new", v.BuildingID)
 			}
 		}
 	}
 	return s.uploadFailed(w, r, c, "upload.new", data, err)
+}
+
+// uploadDone leads to the building, and first to the names of the files that were not kept.
+func (s *Server) uploadDone(w http.ResponseWriter, r *http.Request, c *call, title, id string) error {
+	if c.leftOut == nil {
+		return redirect(w, r, "/buildings/"+id)
+	}
+	s.render(w, c, http.StatusOK, "uploaded", title, uploadedData{Building: id, LeftOut: c.leftOut, More: c.leftOut.Count - len(c.leftOut.Files)})
+	return nil
+}
+
+type uploadedData struct {
+	Building string
+	LeftOut  *survey.LeftOut
+	More     int // files that are not named
 }
 
 // uploadFailed shows the form again with everything that is wrong with the files.
@@ -472,7 +488,7 @@ func (s *Server) uploadVersion(w http.ResponseWriter, r *http.Request, c *call) 
 		if err = s.small(archive); err == nil {
 			if _, _, err = s.addVersion(r.Context(), c, store.NewVersion{Building: b.ID, Expected: fields["head"],
 				Message: data.Message, Via: "web"}, uploaded(archive)); err == nil {
-				return redirect(w, r, "/buildings/"+b.ID)
+				return s.uploadDone(w, r, c, "upload.version", b.ID)
 			}
 		}
 	}
