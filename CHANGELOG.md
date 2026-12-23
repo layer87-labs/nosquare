@@ -14,6 +14,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Server: an upload keeps every file of a building. In 0.1.0 a tar.gz archive lost the content of the records of measuring sheets (`sheets/`), and own types more than one directory below `types/` were missing; upload such a building once more. Zip archives kept the records. Files that do not belong to a building are now named after the upload.
 - Fixed: in rare cases areas were wrong without a message. An area with a very sharp tip could vanish, and outlines that touch in the origin of the building could give another result from run to run. The example buildings are not affected.
 - Distribution boards: record what is in a box, row by row and module by module, what each device protects or switches and what feeds it, also over sub-boards and patch panels (`nosquare board add`, `set`, `remove`, `list`). This is documentation and no proof that anything is dead.
+- A sheet for the door of the box (`nosquare board print`): the box drawn row by row with colours for each residual current device, and a table of number, rooms, what, protection and phase; A4 portrait or landscape, German or English.
 
 ## 0.1.0 (2026-12-24)
 

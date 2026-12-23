@@ -150,6 +150,10 @@ func Of(b *building.Building, g *geometry.Result, lang string) *View {
 	for i, x := range b.Boards {
 		if d, on := b.Device(x.FedBy); d != nil {
 			v.Boxes[i].FedBy = Label(d) + " · " + v.Box(on.Node).Name
+			// the device that feeds a box serves the rooms of everything in it
+			if item := v.items[d.ID]; len(item.Rooms) == 0 {
+				item.Rooms = v.Off(d.ID).Rooms
+			}
 		}
 	}
 	return v
