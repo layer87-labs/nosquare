@@ -2,7 +2,7 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
-## 0.1.0 (not released yet)
+## 0.1.0 (2026-12-24)
 
 First version.
 

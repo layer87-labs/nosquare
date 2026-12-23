@@ -14,7 +14,7 @@ cosign verify ghcr.io/layer87-labs/nosquare@sha256:... \
   --certificate-identity-regexp '^https://github.com/layer87-labs/nosquare/\.github/workflows/release\.yml@refs/tags/v'
 ```
 
-Until the first release, and for your own changes, build it: `docker build -t nosquare .` in the root of the repository. The licences of everything inside are in `/licenses` of the image.
+For your own changes, build it: `docker build -t nosquare .` in the root of the repository. The licences of everything inside are in `/licenses` of the image.
 
 | | |
 |---|---|
@@ -68,7 +68,7 @@ Special characters in a password have to be percent-encoded in a URL. There is n
 helm install nosquare oci://ghcr.io/layer87-labs/charts/nosquare --version <version> --namespace nosquare --values values.yaml
 ```
 
-The chart is signed like the image. From a checkout, use `deploy/helm/nosquare` instead of the address.
+The chart is signed like the image; `cosign verify` with the same options takes `ghcr.io/layer87-labs/charts/nosquare@sha256:...`. From a checkout, use `deploy/helm/nosquare` instead of the address.
 
 ```yaml
 baseURL: https://nosquare.example.org
