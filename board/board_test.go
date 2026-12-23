@@ -144,3 +144,23 @@ func TestAlsoFedBy(t *testing.T) {
 		t.Errorf("F2 with the kitchen on F3 too: %q", got)
 	}
 }
+
+// While a box is being recorded a circuit may have no sockets yet; a second feed of it must show all the same.
+func TestAlsoFedByEmptyCircuit(t *testing.T) {
+	v := view(t, func(files map[string][]byte) {
+		files["model/systems/circuit-new.yaml"] = []byte(`system: {id: "sys-circuit-new", type: "elec:circuit", name: "New", source: "n-board"}
+points: []
+nodes: []
+segments: []
+`)
+		const file = "model/boards.yaml"
+		changed := string(files[file])
+		for _, circuit := range []string{"sys-circuit-utility", "sys-circuit-living"} { // F3 and F4
+			changed = strings.Replace(changed, circuit, "sys-circuit-new", 1)
+		}
+		files[file] = []byte(changed)
+	})
+	if got := labels(v.Off("dev-f3").AlsoFedBy); !slices.Equal(got, []string{"F4"}) {
+		t.Errorf("F3: %q", got)
+	}
+}

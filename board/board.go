@@ -304,6 +304,15 @@ type Behind struct {
 	Rooms     []string `json:"rooms"`
 }
 
+// circuitsOf are the circuits a device protects itself or through its channels.
+func circuitsOf(d *building.Device) []string {
+	circuits := slices.Clone(d.Circuits)
+	for _, c := range d.Channels {
+		circuits = append(circuits, c.Circuits...)
+	}
+	return circuits
+}
+
 // Off says what a device feeds according to the record. It returns nil for an unknown device.
 func (v *View) Off(id string) *Behind {
 	d, _ := v.b.Device(id)
@@ -318,15 +327,13 @@ func (v *View) Off(id string) *Behind {
 				if other != d && other.Kind != "blank" && other.Kind != "free" {
 					result.Devices = append(result.Devices, v.items[other.ID])
 				}
-				circuits = append(circuits, other.Circuits...)
-				for _, c := range other.Channels {
-					circuits = append(circuits, c.Circuits...)
-				}
+				circuits = append(circuits, circuitsOf(other)...)
 				nodes = append(nodes, v.served(other)...)
 			}
 		}
 	}
 	slices.Sort(circuits)
+	circuits = slices.Compact(circuits)
 	slices.Sort(nodes)
 	nodes = slices.Compact(nodes)
 	for _, x := range v.b.Boards {
@@ -335,12 +342,17 @@ func (v *View) Off(id string) *Behind {
 				_, found := slices.BinarySearch(nodes, n)
 				return found
 			}
-			if !slices.Contains(v.chain(other, x), d) && slices.ContainsFunc(v.served(other), shared) {
+			// a circuit counts also while none of its nodes are recorded yet
+			listed := func(c string) bool {
+				_, found := slices.BinarySearch(circuits, c)
+				return found
+			}
+			if !slices.Contains(v.chain(other, x), d) && (slices.ContainsFunc(v.served(other), shared) || slices.ContainsFunc(circuitsOf(other), listed)) {
 				result.AlsoFedBy = append(result.AlsoFedBy, v.items[other.ID])
 			}
 		}
 	}
-	result.Circuits = append(result.Circuits, v.circuitNames(slices.Compact(circuits))...)
+	result.Circuits = append(result.Circuits, v.circuitNames(circuits)...)
 	result.Nodes = append(result.Nodes, nodes...)
 	result.Rooms = v.roomNames(result.Nodes)
 	return result
