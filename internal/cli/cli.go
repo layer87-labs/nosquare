@@ -128,6 +128,7 @@ func commands() []command {
 		{"board phases", "[directory]", "connected load per phase, as far as powers are recorded", boardPhasesCommand},
 		{"found add", "[directory]", "write down a cable or pipe that somebody came across", foundAddCommand},
 		{"found set", "<number> [directory]", "add what has become known about a found line", foundSetCommand},
+		{"found remove", "<number> [directory]", "take out a found line that was recorded by mistake", foundRemoveCommand},
 		{"found list", "[directory]", "the found lines and what is not known about them", foundListCommand},
 		{"todo add", "[directory]", "write down a question, contradiction, job or defect", todoAddCommand},
 		{"todo take", "<finding-id> [directory]", "put a finding of check on the list; it closes when the measurements agree", todoTakeCommand},

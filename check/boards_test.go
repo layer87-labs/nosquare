@@ -39,6 +39,16 @@ func TestBoardHints(t *testing.T) {
 		{"three phases behind one pole", func(b *building.Building) {
 			b.Node("n-so-kitchen-1").Props = map[string]any{"elec.three_phase": true}
 		}, []string{"three_phase_on_one dev-f2 sys-circuit-kitchen"}},
+		{"circuit at the output of an actuator", func(b *building.Building) {
+			f2, _ := b.Device("dev-f2")
+			a1, _ := b.Device("dev-a1")
+			a1.Channels[0].Circuits = f2.Circuits
+			f2.Circuits, f2.Text = nil, "Spare"
+		}, nil},
+		{"a found place beside its wall", func(b *building.Building) {
+			far := 12000.0
+			b.Found[0].Spots[0].Along = &far
+		}, []string{"found_spot_off_wall found-1"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			b, r := houses.Example(t, "detached-house").Derive()

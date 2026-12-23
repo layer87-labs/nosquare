@@ -126,6 +126,7 @@ var rules = map[string]struct {
 	"slab_below_ceiling":         {Anomaly, "raw slab reaches %s mm below the ceilings under it"},
 	"raw_height_not_convertible": {Undetermined, "raw height cannot be converted: floor or ceiling build-up is unknown"},
 	"open_question":              {Question, "%s"},
+	"found_spot_off_wall":        {Anomaly, "found line %d: a place lies not on the wall it names"},
 	"found_open_end":             {Question, "found line %d (%s): %d end(s) not known"},
 	"device_outside_row":         {Anomaly, "%s does not fit into its row as recorded"},
 	"devices_overlap":            {Anomaly, "%s and %s are recorded at the same place"},

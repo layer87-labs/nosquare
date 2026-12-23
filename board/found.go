@@ -7,49 +7,62 @@ import (
 	"github.com/layer87-labs/nosquare/geometry"
 )
 
-// Locate gives the places of a found line in the coordinates of the geometry, in the order of its spots. A spot whose
-// position cannot be worked out, e.g. one without a distance, is left out.
-func Locate(g *geometry.Result, f *building.Found) []geometry.Point3 {
+// Place is where a spot of a found line is in the coordinates of the geometry.
+type Place struct {
+	Spot  int             `json:"spot"` // index among the spots of the line
+	Point geometry.Point3 `json:"point"`
+	// HeightKnown is false when nobody measured how high it is: the third coordinate of the point then says nothing,
+	// and a drawing must not show the line at the floor as if it were there.
+	HeightKnown bool `json:"height_known"`
+}
+
+// Locate gives the places of a found line, in the order of its spots. A spot whose place in plan cannot be worked out,
+// e.g. one without a distance, or one beside its wall, is left out.
+func Locate(b *building.Building, g *geometry.Result, f *building.Found) []Place {
 	points := map[string]*geometry.Point{}
 	for _, p := range g.Geometry.Points {
 		points[p.ID] = p
 	}
-	result := []geometry.Point3{}
-	for _, s := range f.Spots {
+	at := func(id string) (float64, float64, bool) {
+		if p := points[id]; p != nil && p.X != nil && p.Y != nil {
+			return *p.X, *p.Y, true
+		}
+		return 0, 0, false
+	}
+	result := []Place{}
+	for i, s := range f.Spots {
 		if s.Point != "" {
-			if p := points[s.Point]; p != nil && p.X != nil && p.Y != nil {
-				z := 0.0
-				if p.Z != nil {
-					z = *p.Z
+			if x, y, ok := at(s.Point); ok {
+				place := Place{Spot: i, Point: geometry.Point3{x, y, 0}}
+				if z := points[s.Point].Z; z != nil {
+					place.Point[2], place.HeightKnown = *z, true
 				}
-				result = append(result, geometry.Point3{*p.X, *p.Y, z})
+				result = append(result, place)
 			}
 			continue
 		}
-		if len(s.Edge) != 2 || s.Along == nil {
+		room := b.Room(s.Room)
+		if room == nil || len(s.Edge) != 2 || s.Along == nil {
 			continue
 		}
 		from, to := s.Anchor, s.Edge[0]
 		if to == from {
 			to = s.Edge[1]
 		}
-		a, b := points[from], points[to]
-		if a == nil || b == nil || a.X == nil || a.Y == nil || b.X == nil || b.Y == nil {
+		length, straight, known := building.Straight(room.Boundary, at, from, to)
+		if !known || !straight || !OnWall(length, *s.Along) {
 			continue
 		}
-		dx, dy := *b.X-*a.X, *b.Y-*a.Y
-		length := math.Hypot(dx, dy)
-		if length == 0 {
-			continue
+		ax, ay, _ := at(from)
+		bx, by, _ := at(to)
+		place := Place{Spot: i, Point: geometry.Point3{math.Round(ax + (bx-ax)/length**s.Along), math.Round(ay + (by-ay)/length**s.Along), 0}}
+		if floor := points[from].ZFloor; floor != nil && s.Height != nil {
+			place.Point[2], place.HeightKnown = math.Round(*floor+*s.Height), true
 		}
-		z := 0.0
-		if a.ZFloor != nil {
-			z = *a.ZFloor
-		}
-		if s.Height != nil {
-			z += *s.Height
-		}
-		result = append(result, geometry.Point3{math.Round(*a.X + dx/length**s.Along), math.Round(*a.Y + dy/length**s.Along), math.Round(z)})
+		result = append(result, place)
 	}
 	return result
 }
+
+// OnWall says whether a distance from a corner still lies on a wall of that length, a little measuring error allowed.
+func OnWall(length, along float64) bool { return along >= -50 && along <= length+50 }
