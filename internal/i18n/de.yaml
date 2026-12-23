@@ -724,3 +724,8 @@
 "Outside": "Draußen"
 "height %s cm": "Höhe %s cm"
 "opening %s cm": "Öffnung %s cm"
+"has no place yet: measure it from two or more known points": "hat noch keinen Ort: miss ihn von zwei oder mehr bekannten Punkten aus"
+"two places fit the measurements; a third distance tells which": "zwei Orte passen zu den Messungen; ein dritter Abstand sagt, welcher"
+"its height is not connected to the house": "seine Höhe ist nicht mit dem Haus verbunden"
+"its outline crosses itself: a measurement or the order of the points is wrong": "der Umriss kreuzt sich selbst: eine Messung oder die Reihenfolge der Punkte ist falsch"
+"the boundary crosses itself: a measurement or the order of the points is wrong": "die Grenze kreuzt sich selbst: eine Messung oder die Reihenfolge der Punkte ist falsch"
