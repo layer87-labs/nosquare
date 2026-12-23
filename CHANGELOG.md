@@ -2,6 +2,10 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## Unreleased
+
+- Server: measuring sheets in the browser. Print one for a storey or single rooms, upload it filled in, compare the values, store them.
+
 ## 0.1.0 (not released yet)
 
 First version.

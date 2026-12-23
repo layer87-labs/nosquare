@@ -24,3 +24,5 @@ grant update (activated_at, last_used_at, revoked_at) on grants to {{role}};
 grant select, insert, delete on grant_buildings, confirmations to {{role}};
 grant select, insert, delete on grant_tokens to {{role}};
 grant update (used_at) on grant_tokens to {{role}};
+grant select, insert, delete on sheets to {{role}};
+grant update (created_at) on sheets to {{role}};

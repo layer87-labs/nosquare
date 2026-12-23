@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -221,6 +224,7 @@ func TestStrangerSeesNothingWithUnscopedSQL(t *testing.T) {
 		return tx.Queue(ctx, store.Mail{Kind: store.MailSignIn, Recipient: "x@example.org"}, time.Hour)
 	})
 	w.connect(owner, id, true)
+	w.must(owner, func(ctx context.Context, tx *store.Tx) error { return tx.SaveSheet(ctx, id, "0123abcd", []byte("{}")) })
 	stranger := w.account("stranger@example.org")
 
 	conn, err := pgx.Connect(t.Context(), w.ServerURL)
@@ -251,7 +255,7 @@ func TestStrangerSeesNothingWithUnscopedSQL(t *testing.T) {
 	}
 
 	tables := []string{"buildings", "building_members", "invitations", "blobs", "versions", "geometries", "audit_log",
-		"access_requests", "login_tokens", "sessions", "mail_outbox", "oauth_clients", "grants", "grant_buildings", "grant_tokens", "confirmations"}
+		"access_requests", "login_tokens", "sessions", "mail_outbox", "oauth_clients", "grants", "grant_buildings", "grant_tokens", "confirmations", "sheets"}
 	if got := w.count(`select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public'
 		and c.relkind = 'r' and not c.relrowsecurity and c.relname not in ('schema_migrations', 'rate_events')`); got != 0 {
 		t.Errorf("%d tables have no row-level security", got)
@@ -276,7 +280,7 @@ func TestStrangerSeesNothingWithUnscopedSQL(t *testing.T) {
 	for _, sql := range []string{`update buildings set name = 'x'`, `update buildings set deleted_at = now()`, `delete from building_members`,
 		`update building_members set role = 'owner'`, `delete from versions`, `delete from blobs`, `delete from geometries`,
 		`update versions set pinned = true`, `update invitations set revoked_at = now()`, `delete from sessions`,
-		`update sessions set revoked_at = now()`, `update grants set revoked_at = now()`, `delete from grant_buildings`} {
+		`update sessions set revoked_at = now()`, `update grants set revoked_at = now()`, `delete from grant_buildings`, `delete from sheets`, `update sheets set created_at = now()`} {
 		if n, err := as("account", stranger.AccountID(), sql); err != nil || n != 0 {
 			t.Errorf("%s: %d rows, %v", sql, n, err)
 		}
@@ -289,7 +293,8 @@ func TestStrangerSeesNothingWithUnscopedSQL(t *testing.T) {
 		`update audit_log set action = 'x'`, `delete from audit_log`, `insert into buildings (id, name) values (gen_random_uuid(), 'x')`,
 		`insert into building_members (building_id, account_id, role) select '` + id + `', '` + stranger.AccountID() + `', 'owner'`,
 		`update versions set manifest = '{}'`, `update blobs set data = ''`, `alter table blobs disable row level security`,
-		`update invitations set email = 'stranger@example.org'`, `update grants set may_write = true`, `update grant_buildings set building_id = building_id`} {
+		`update invitations set email = 'stranger@example.org'`, `update grants set may_write = true`, `update grant_buildings set building_id = building_id`,
+		`update sheets set record = ''`, `insert into sheets (building_id, id, account_id, record, raw_size) values ('` + id + `', '0123abce', '` + stranger.AccountID() + `', '', 0)`} {
 		for _, kind := range []string{"account", "auth", "system"} {
 			if _, err := as(kind, stranger.AccountID(), sql); err == nil || !strings.Contains(err.Error(), "42501") {
 				t.Errorf("%s as %s: %v, want no permission", sql, kind, err)
@@ -565,5 +570,36 @@ func TestExamplesNeedLittleSpace(t *testing.T) {
 			}
 			return err
 		})
+	}
+}
+
+func TestSheetsAreKeptForAWhile(t *testing.T) {
+	w := newWorld(t)
+	ada, bob := w.account("ada@example.org"), w.account("bob@example.org")
+	id, _ := w.building(ada, map[string][]byte{"nosquare.yaml": []byte("x")})
+	w.must(ada, func(ctx context.Context, tx *store.Tx) error {
+		return tx.SaveSheet(ctx, id, "00000000", []byte("first"))
+	})
+	w.must(ada, func(ctx context.Context, tx *store.Tx) error {
+		return tx.SaveSheet(ctx, id, "00000001", []byte("again"))
+	})
+	for n := 2; n <= 20; n++ {
+		w.must(ada, func(ctx context.Context, tx *store.Tx) error {
+			return tx.SaveSheet(ctx, id, fmt.Sprintf("%08d", n), []byte("x"))
+		})
+	}
+	w.must(ada, func(ctx context.Context, tx *store.Tx) error {
+		return tx.SaveSheet(ctx, id, "00000001", []byte("again"))
+	}) // is the latest now
+	w.must(ada, func(ctx context.Context, tx *store.Tx) error { return tx.SaveSheet(ctx, id, "00000021", []byte("x")) })
+	w.must(ada, func(ctx context.Context, tx *store.Tx) error {
+		all, err := tx.Sheets(ctx, id)
+		if err != nil || len(all) != 20 || string(all["00000001"]) != "again" || all["00000000"] != nil || all["00000021"] == nil {
+			t.Errorf("%d sheets: %v, %v", len(all), slices.Sorted(maps.Keys(all)), err)
+		}
+		return nil
+	})
+	if err := w.Store.As(t.Context(), bob, func(tx *store.Tx) error { return tx.SaveSheet(t.Context(), id, "00000099", nil) }); !errors.Is(err, store.ErrForbidden) {
+		t.Errorf("a stranger remembers a sheet: %v", err)
 	}
 }

@@ -405,6 +405,8 @@ func (m *client) input(v store.Version, tool survey.Tool, newer *store.Version) 
 		err = m.s.Store.As(m.r.Context(), m.c.actor, func(tx *store.Tx) error {
 			if in.Files, err = tx.Files(m.r.Context(), v); err == nil && newer != nil {
 				tool.Newer, err = tx.Files(m.r.Context(), *newer)
+			} else if err == nil && tool.Name == survey.ToolImport {
+				tool.Sheets, err = tx.Sheets(m.r.Context(), v.BuildingID)
 			}
 			return err
 		})

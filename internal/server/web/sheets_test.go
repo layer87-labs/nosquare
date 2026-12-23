@@ -1,0 +1,161 @@
+package web_test
+
+import (
+	"html"
+	"net/http"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/layer87-labs/nosquare/internal/server/survey/program"
+)
+
+const (
+	child1 = "distance|p-child-1-4|p-child-1-5" // of the detached house
+	living = "distance|p-living-1|p-living-2"   // 6400 mm
+)
+
+var hidden = regexp.MustCompile(`<input type="hidden" name="([^"]+)" value="([^"]*)">`)
+
+// hiddenFields returns what a form of a page would send, as name, value, name, value.
+func hiddenFields(page string) (form []string) {
+	for _, m := range hidden.FindAllStringSubmatch(page, -1) {
+		form = append(form, m[1], html.UnescapeString(m[2]))
+	}
+	return form
+}
+
+func (b *browser) pdf(path string) []byte {
+	b.i.t.Helper()
+	a := b.get(path)
+	if a.Status != http.StatusOK || !strings.HasPrefix(a.Body, "%PDF-") {
+		b.i.t.Fatalf("%s: %d %.300s", path, a.Status, a.Body)
+	}
+	return []byte(a.Body)
+}
+
+// The whole way of a measuring sheet: print, fill in, upload, look, store.
+func TestSheetRound(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	house, head := ada.create("House")
+	base := "/buildings/" + house
+	page := ada.get(base + "/sheets")
+	for _, want := range []string{`<option value="s-ground">Ground floor`, `name="room" value="r-living"`, `action="` + base + `/sheets/pdf"`, `type="file"`} {
+		if !strings.Contains(page.Body, want) {
+			t.Errorf("the page lacks %s", want)
+		}
+	}
+	sheet := ada.pdf(base + "/sheets/pdf?everything=on")
+	if n := i.count(`select count(*) from versions where building_id = $1`, house); n != 1 {
+		t.Errorf("printing a sheet made %d versions", n)
+	}
+	filled := program.Fill(t, sheet, map[string]string{child1: "38", living: "641"})
+	preview := ada.upload(base+"/sheets", filled, "date", "2026-12-22", "by", "Bob")
+	for _, want := range []string{"641 cm", "Held back", `name="take" value="distance|p-child-1-4|p-child-1-5"`} {
+		if preview.Status != http.StatusOK || !strings.Contains(html.UnescapeString(preview.Body), want) {
+			t.Fatalf("preview: %d, %s is missing", preview.Status, want)
+		}
+	}
+	if n := i.count(`select count(*) from versions where building_id = $1`, house); n != 1 {
+		t.Errorf("the preview made %d versions", n)
+	}
+	form := hiddenFields(preview.Body)
+	if a := ada.post(base+"/sheets/values", form...); a.Location != base {
+		t.Fatalf("store: %d %s", a.Status, a.Body)
+	}
+	if n := i.count(`select count(*) from versions where building_id = $1 and message like 'Measuring sheet %'`, house); n != 1 {
+		t.Errorf("%d new versions", n)
+	}
+	version := field(t, ada.api("GET", "/buildings/"+house, nil), "head")
+	files := unzip(t, ada.api("GET", "/buildings/"+house+"/versions/"+version+"/archive", nil).Body)
+	rows := ""
+	for name, content := range files {
+		if strings.HasSuffix(name, "observations/2026-12-22-sheet.jsonl") {
+			rows = content
+		}
+	}
+	if !strings.Contains(rows, "6410") || strings.Contains(rows, "p-child-1-4") || !strings.Contains(rows, "Bob") {
+		t.Errorf("rows: %s", rows)
+	}
+	// the same page again is about a state that is not the present one any more
+	if a := ada.post(base+"/sheets/values", form...); version == head || a.Status != http.StatusPreconditionFailed {
+		t.Errorf("twice: %d", a.Status)
+	}
+	for name, change := range map[string][2]string{"no values": {"values", "x"}, "evidence": {"evidence", "sha256:<b>"}} {
+		bad := append([]string{}, form...)
+		for n := 0; n < len(bad); n += 2 {
+			if bad[n] == change[0] {
+				bad[n+1] = change[1]
+			}
+		}
+		if a := ada.post(base+"/sheets/values", bad...); a.Status != http.StatusBadRequest {
+			t.Errorf("%s: %d", name, a.Status)
+		}
+	}
+}
+
+// Threat: rights. Whoever may look may print, but not enter; strangers get nothing.
+func TestPaperRights(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	house, _ := ada.create("House")
+	viewer, stranger := i.join(ada, house, "bob@example.org", "viewer"), i.person("eve@example.org")
+	base := "/buildings/" + house
+	sheet := viewer.pdf(base + "/sheets/pdf?room=r-living&everything=on")
+	if page := viewer.get(base + "/sheets"); page.Status != http.StatusOK || strings.Contains(page.Body, `type="file"`) {
+		t.Errorf("a viewer is offered to upload (%d)", page.Status)
+	}
+	if a := viewer.upload(base+"/sheets", sheet, "date", "2026-12-22"); a.Status != http.StatusForbidden {
+		t.Errorf("a viewer uploads: %d", a.Status)
+	}
+	if a := viewer.post(base+"/sheets/values", "values", "[]"); a.Status != http.StatusForbidden {
+		t.Errorf("a viewer stores: %d", a.Status)
+	}
+	for _, path := range []string{"/sheets", "/sheets/pdf"} {
+		if a := stranger.get(base + path); a.Status != http.StatusNotFound {
+			t.Errorf("a stranger gets %d for %s", a.Status, path)
+		}
+		if a := i.browser().get(base + path); a.Status == http.StatusOK {
+			t.Errorf("nobody gets %s", path)
+		}
+	}
+	if a := stranger.upload(base+"/sheets", sheet, "date", "2026-12-22"); a.Status != http.StatusNotFound {
+		t.Errorf("a stranger uploads: %d", a.Status)
+	}
+	// Ada can enter the sheet that Bob has printed
+	filled := program.Fill(t, sheet, map[string]string{living: "641"})
+	if a := ada.upload(base+"/sheets", filled, "date", "2026-12-22"); a.Status != http.StatusOK || !strings.Contains(a.Body, "641 cm") {
+		t.Errorf("the sheet of another member: %d", a.Status)
+	}
+}
+
+func TestPaperProblems(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	house, _ := ada.create("House")
+	base := "/buildings/" + house
+	sheet := ada.pdf(base + "/sheets/pdf?room=r-living&everything=on")
+	for name, c := range map[string]struct {
+		file   []byte
+		status int
+		text   string
+	}{
+		"no PDF":     {[]byte("hello"), http.StatusUnprocessableEntity, "This PDF cannot be read"},
+		"not a fill": {sheet, http.StatusUnprocessableEntity, "There are no values in the fields"},
+		"too large":  {make([]byte, 5<<20), http.StatusRequestEntityTooLarge, "4 MB"},
+	} {
+		if a := ada.upload(base+"/sheets", c.file, "date", "2026-12-22"); a.Status != c.status || !strings.Contains(a.Body, c.text) {
+			t.Errorf("%s: %d %.200s", name, a.Status, a.Body)
+		}
+	}
+	for path, status := range map[string]int{"/sheets/pdf?room=r-none": 422, "/sheets/pdf?storey=s-none": 422} {
+		if a := ada.get(base + path); a.Status != status {
+			t.Errorf("%s: %d", path, a.Status)
+		}
+	}
+	a := ada.get(base + "/sheets/pdf?room=r-living&everything=on")
+	if name := a.Header.Get("Content-Disposition"); !strings.HasPrefix(name, "attachment; filename*=UTF-8''Measuring%20sheet-House-") || a.Header.Get("Content-Type") != "application/pdf" {
+		t.Errorf("%q", name)
+	}
+}

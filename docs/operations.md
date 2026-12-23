@@ -127,7 +127,7 @@ Only `NOSQUARE_BASE_URL` and `NOSQUARE_DATABASE_URL` are required. A wrong value
 | `NOSQUARE_TRUSTED_PROXIES` | | networks whose `X-Forwarded-For` is believed |
 | `NOSQUARE_SMTP_HOST`, `NOSQUARE_SMTP_PORT`, `NOSQUARE_SMTP_TLS` | , `587`, `starttls` | `_TLS`: `starttls`, `tls` or `none` (only without a login) |
 | `NOSQUARE_SMTP_USERNAME`, `NOSQUARE_SMTP_PASSWORD` | | |
-| `NOSQUARE_MAIL_FROM` | | required with a relay |
+| `NOSQUARE_MAIL_FROM` | | required with a relay: `Name <address>`, or only the address; the name of the instance is used then |
 | `GOMEMLIMIT` | none | memory the server itself aims for; the chart sets 130 MiB |
 
 Limits of one instance. All of them are whole numbers above 0; `NOSQUARE_LIMIT_BUILDINGS_INVITED` may be 0.
@@ -137,7 +137,7 @@ Limits of one instance. All of them are whole numbers above 0; `NOSQUARE_LIMIT_B
 | `NOSQUARE_LIMIT_BUILDINGS` | 10 | buildings an account may own; administrators can change it per account |
 | `NOSQUARE_LIMIT_BUILDINGS_INVITED` | 0 | the same for people who were only invited |
 | `NOSQUARE_LIMIT_STORED_BYTES` | 20 MB | one building with all versions |
-| `NOSQUARE_LIMIT_UPLOAD_BYTES`, `NOSQUARE_LIMIT_UNPACKED_BYTES`, `NOSQUARE_LIMIT_FILES` | 2 MB, 10 MB, 500 | one upload |
+| `NOSQUARE_LIMIT_UPLOAD_BYTES`, `NOSQUARE_LIMIT_UNPACKED_BYTES`, `NOSQUARE_LIMIT_FILES` | 2 MB, 10 MB, 500 | one upload; a filled measuring sheet may have twice the first value |
 | `NOSQUARE_LIMIT_VERSIONS`, `NOSQUARE_LIMIT_VERSIONS_PER_DAY` | 500, 200 | one building; the oldest versions that are not pinned go first |
 | `NOSQUARE_LIMIT_MEMBERS` | 20 | one building, open invitations included |
 | `NOSQUARE_LIMIT_INVITATIONS_PER_DAY` | 20 | one account |

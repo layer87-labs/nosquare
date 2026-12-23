@@ -1,0 +1,251 @@
+package web
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/url"
+	"regexp"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/layer87-labs/nosquare/fault"
+	"github.com/layer87-labs/nosquare/internal/server/i18n"
+	"github.com/layer87-labs/nosquare/internal/server/store"
+	"github.com/layer87-labs/nosquare/internal/server/survey"
+)
+
+// Measuring sheets: PDFs made on demand from the present state of a building, and filled sheets coming back.
+
+const confirmLimit = 1 << 20 // of the values of a sheet with a few thousand fields
+
+// sheetLimit is the size of a request with a filled sheet. The largest ones have a hundred pages and more.
+func (s *Server) sheetLimit() int64 { return 2*s.Config.Limits.UploadBytes + 64<<10 }
+
+// work says what to do with a state of a building; the files are loaded when it is their turn.
+func (s *Server) work(ctx context.Context, c *call, building, version string, tool survey.Tool, sheets bool) func() (survey.Input, error) {
+	return func() (in survey.Input, err error) {
+		tool.Language, tool.By, tool.Time = c.language, c.person.Label(), time.Now().Format("2006-01-02T15:04:05-07:00")
+		err = s.Store.As(ctx, c.actor, func(tx *store.Tx) error {
+			v, err := tx.Version(ctx, building, version)
+			if err != nil {
+				return err
+			}
+			if in.Files, err = tx.Files(ctx, v); err == nil && sheets {
+				tool.Sheets, err = tx.Sheets(ctx, building)
+			}
+			return err
+		})
+		in.Tool = &tool
+		return in, err
+	}
+}
+
+func (s *Server) readable(r *http.Request, c *call) (b store.Building, err error) {
+	id, err := buildingID(r)
+	if err != nil {
+		return b, err
+	}
+	err = s.Store.As(r.Context(), c.actor, func(tx *store.Tx) error {
+		b, err = tx.Building(r.Context(), id)
+		return err
+	})
+	return b, err
+}
+
+// onPaper puts what can go wrong with a document into words of its own.
+func onPaper(err error) error {
+	switch code := fault.CodeOf(err); {
+	case errors.Is(err, survey.ErrTimeout), errors.Is(err, survey.ErrMemory), code == fault.Limit:
+		return &Problem{Status: http.StatusUnprocessableEntity, Code: "E_PDF_TOO_LARGE"}
+	case code == fault.Empty:
+		return &Problem{Status: http.StatusUnprocessableEntity, Code: "E_PDF_EMPTY"}
+	case code == fault.Sheet:
+		return &Problem{Status: http.StatusUnprocessableEntity, Code: "E_SHEET"}
+	}
+	return err
+}
+
+type sheetsData struct {
+	Building store.Building
+	Storeys  []survey.OutlineStorey
+	Today    string
+	Limit    string
+	Problem  *Problem
+}
+
+// Rooms counts what a sheet can ask about.
+func (d sheetsData) Rooms() (n int) {
+	for _, s := range d.Storeys {
+		n += len(s.Rooms)
+	}
+	return n
+}
+
+func (s *Server) sheetsPage(w http.ResponseWriter, r *http.Request, c *call) error {
+	return s.showSheets(w, r, c, nil)
+}
+
+func (s *Server) showSheets(w http.ResponseWriter, r *http.Request, c *call, problem *Problem) error {
+	b, err := s.readable(r, c)
+	if err != nil {
+		return err
+	}
+	data := sheetsData{Building: b, Today: time.Now().Format(time.DateOnly), Limit: size(2 * s.Config.Limits.UploadBytes), Problem: problem}
+	result, err := s.Pool.DeriveFrom(r.Context(), c.person.ID, s.work(r.Context(), c, b.ID, b.HeadID, survey.Tool{Name: survey.ToolOutline}, false))
+	if err != nil {
+		return err
+	}
+	if err := json.Unmarshal(result.Answer, &data.Storeys); err != nil {
+		return err
+	}
+	status := http.StatusOK
+	if problem != nil {
+		status = problem.Status
+	}
+	s.render(w, c, status, "sheets", "sheets.title", data)
+	return nil
+}
+
+func (s *Server) sendSheet(w http.ResponseWriter, r *http.Request, c *call) error {
+	b, err := s.readable(r, c)
+	if err != nil {
+		return err
+	}
+	q := r.URL.Query()
+	a, document, err := s.makeSheet(r.Context(), c, b.ID, b.HeadID, survey.SheetArgs{Storey: q.Get("storey"), Rooms: slices.Compact(q["room"]), Everything: q.Get("everything") == "on"})
+	if err != nil {
+		return onPaper(err)
+	}
+	return s.sendPDF(w, r, c, i18n.T(c.language, "sheets.file")+"-"+fileName(b.Name)+"-"+a.ID, document)
+}
+
+// makeSheet makes a sheet and remembers what its numbers stand for before anybody has it.
+func (s *Server) makeSheet(ctx context.Context, c *call, building, version string, args survey.SheetArgs) (a survey.SheetAnswer, document []byte, err error) {
+	data, err := json.Marshal(args)
+	if err != nil {
+		return a, nil, err
+	}
+	result, err := s.Pool.DeriveFrom(ctx, c.person.ID, s.work(ctx, c, building, version, survey.Tool{Name: survey.ToolSheet, Args: data}, false))
+	if err != nil {
+		return a, nil, err
+	}
+	if err := json.Unmarshal(result.Answer, &a); err != nil {
+		return a, nil, err
+	}
+	return a, result.PDF, s.Store.As(ctx, c.actor, func(tx *store.Tx) error { return tx.SaveSheet(ctx, building, a.ID, a.Record) })
+}
+
+func (s *Server) sendPDF(w http.ResponseWriter, r *http.Request, c *call, name string, document []byte) error {
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''"+url.PathEscape(name+".pdf"))
+	w.Header().Set("Content-Length", strconv.Itoa(len(document)))
+	return s.send(w, r, s.transfers, c.person.ID, func(out io.Writer) error {
+		_, err := out.Write(document)
+		return err
+	})
+}
+
+type returnedData struct {
+	survey.ReturnedAnswer
+	Building store.Building
+	Date, By string
+	Values   string // JSON; the values as they were on the sheet
+}
+
+// readSheet shows what a filled sheet would change.
+func (s *Server) readSheet(w http.ResponseWriter, r *http.Request, c *call) error {
+	b, err := s.writable(r, c)
+	if err != nil {
+		return err
+	}
+	if r.ContentLength > s.sheetLimit() {
+		return s.showSheets(w, r, c, &Problem{Status: http.StatusRequestEntityTooLarge, Code: "E_TOO_LARGE", Args: []string{"limit", size(2 * s.Config.Limits.UploadBytes)}})
+	}
+	if err := s.fits(r, s.sheetLimit()); err != nil {
+		return err
+	}
+	leave, err := s.receive(w, r, c)
+	if err != nil {
+		return err
+	}
+	defer leave()
+	fields, document, err := form(r)
+	if err != nil {
+		return err
+	}
+	data := returnedData{Building: b, Date: line(fields["date"], 10), By: line(fields["by"], 100)}
+	args, err := json.Marshal(survey.ReturnedArgs{Date: data.Date, By: data.By})
+	if err != nil {
+		return err
+	}
+	result, err := s.Pool.DeriveFrom(r.Context(), c.person.ID, s.work(r.Context(), c, b.ID, b.HeadID, survey.Tool{Name: survey.ToolReturned, Args: args, PDF: document}, true))
+	switch code := fault.CodeOf(err); {
+	case code == fault.Parse:
+		return s.showSheets(w, r, c, &Problem{Status: http.StatusUnprocessableEntity, Code: "E_PDF_UNREADABLE"})
+	case code == fault.Sheet || code == fault.Limit || errors.Is(err, survey.ErrMemory) || errors.Is(err, survey.ErrTimeout):
+		return s.showSheets(w, r, c, problemOf(onPaper(err)))
+	case err != nil:
+		return err
+	}
+	if err := json.Unmarshal(result.Answer, &data.ReturnedAnswer); err != nil {
+		return err
+	}
+	if data.Handwriting || len(data.Entries) == 0 {
+		return s.showSheets(w, r, c, &Problem{Status: http.StatusUnprocessableEntity, Code: "E_HANDWRITING"})
+	}
+	values, err := json.Marshal(data.Entries)
+	if err != nil {
+		return err
+	}
+	data.Values = string(values)
+	s.render(w, c, http.StatusOK, "returned", "returned.title", data)
+	return nil
+}
+
+var evidencePattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+
+// enterSheet stores the values that the person has seen in the preview. They are read and judged again.
+func (s *Server) enterSheet(w http.ResponseWriter, r *http.Request, c *call) error {
+	b, err := s.writable(r, c)
+	if err != nil {
+		return err
+	}
+	if r.ContentLength < 0 {
+		return &Problem{Status: http.StatusLengthRequired, Code: "E_LENGTH"}
+	}
+	leave, err := s.receive(w, r, c)
+	if err != nil {
+		return err
+	}
+	defer leave()
+	if err := r.ParseForm(); err != nil {
+		return broken(err)
+	}
+	args := survey.ImportArgs{Date: line(r.PostForm.Get("date"), 10), By: line(r.PostForm.Get("by"), 100), Sheet: line(r.PostForm.Get("sheet"), 8)}
+	evidence := r.PostForm.Get("evidence")
+	if err := json.Unmarshal([]byte(r.PostForm.Get("values")), &args.Entries); err != nil || !evidencePattern.MatchString(evidence) {
+		return &Problem{Status: http.StatusBadRequest, Code: "E_REQUEST"}
+	}
+	data, err := json.Marshal(args)
+	if err != nil {
+		return err
+	}
+	head := r.PostForm.Get("head")
+	if head != b.HeadID { // the preview was made for another state
+		return store.ErrConflict
+	}
+	message := i18n.T(c.language, "returned.message", "sheet", args.Sheet)
+	if args.Sheet == "" {
+		message = i18n.T(c.language, "sheets.file")
+	}
+	tool := survey.Tool{Name: survey.ToolImport, Args: data, Evidence: evidence, Take: r.PostForm["take"], Chosen: true}
+	if _, _, err := s.addVersion(r.Context(), c, store.NewVersion{Building: b.ID, Expected: head, Message: message, Via: "web"},
+		s.work(r.Context(), c, b.ID, head, tool, true)); err != nil {
+		return onPaper(err)
+	}
+	return redirect(w, r, "/buildings/"+b.ID)
+}

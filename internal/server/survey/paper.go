@@ -1,0 +1,369 @@
+package survey
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"path"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/layer87-labs/nosquare/advice"
+	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/fault"
+	"github.com/layer87-labs/nosquare/internal/i18n"
+	"github.com/layer87-labs/nosquare/storage"
+	"github.com/layer87-labs/nosquare/survey"
+)
+
+// What comes out of a building on paper, and what comes back: measuring sheets.
+
+const maxPDF = 24 << 20 // of one document
+
+// OutlineStorey is a storey to choose from.
+type OutlineStorey struct {
+	ID    string        `json:"id"`
+	Name  string        `json:"name"`
+	Rooms []OutlineRoom `json:"rooms"`
+}
+
+// OutlineRoom is a room to choose.
+type OutlineRoom struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// SheetArgs choose what a measuring sheet asks.
+type SheetArgs struct {
+	Storey     string   `json:"storey,omitempty" jsonschema:"only this storey, e.g. s-ground"`
+	Rooms      []string `json:"rooms,omitempty" jsonschema:"only these rooms, ids or names"`
+	Everything bool     `json:"everything,omitempty" jsonschema:"ask everything again; default: only what is still missing"`
+}
+
+// SheetAnswer describes a new sheet. Record is what a later import needs to know about it.
+type SheetAnswer struct {
+	ID     string          `json:"id"`
+	Fields int             `json:"fields"`
+	Pages  int             `json:"pages"`
+	Record json.RawMessage `json:"record"`
+}
+
+// ReturnedArgs come with a filled sheet (Tool.PDF).
+type ReturnedArgs struct {
+	Date  string `json:"date"`
+	By    string `json:"by"`
+	Sheet string `json:"sheet"`
+}
+
+// PaperValue is one value of a sheet, for somebody who compares it with the paper.
+type PaperValue struct {
+	Key      string   `json:"key"`
+	Number   int      `json:"number"` // 0 when the sheet does not know the field
+	Room     string   `json:"room"`
+	Label    string   `json:"label"`
+	Text     string   `json:"text"`
+	Value    *float64 `json:"value"` // mm
+	Expected *float64 `json:"expected"`
+	Note     string   `json:"note"`
+	Reason   string   `json:"reason"` // why it is held back
+}
+
+// Doubtful tells whether a person can take the value nevertheless.
+func (v PaperValue) Doubtful() bool { return v.Reason != "unknown_field" && v.Reason != "unreadable" }
+
+// ReturnedAnswer is the preview of an import. Nothing has been changed.
+type ReturnedAnswer struct {
+	Sheet       string           `json:"sheet"`
+	Evidence    string           `json:"evidence"`
+	Handwriting bool             `json:"handwriting"` // there is nothing but ink
+	Ink         bool             `json:"ink"`         // there is ink beside the values
+	Entries     []ImportEntry    `json:"entries"`
+	Accepted    []PaperValue     `json:"accepted"`
+	Held        []PaperValue     `json:"held"`
+	Unchanged   int              `json:"unchanged"`
+	Remarks     []string         `json:"remarks"`
+	Findings    []survey.Finding `json:"findings"` // contradictions that the accepted values lead to
+}
+
+func plainAnswer(answer any) (*Result, error) {
+	data, err := json.Marshal(answer)
+	return &Result{Answer: data}, err
+}
+
+func (j *job) catalogue(ctx context.Context, now *state) (*survey.Catalogue, error) {
+	c, err := survey.NewCatalogue(ctx, now.b, survey.FactsFrom(now.b, now.result))
+	if err != nil {
+		return nil, err
+	}
+	c.Derived = now.result
+	if j.Input.Tool.Language != "" {
+		c.Building.Config.Locale = j.Input.Tool.Language
+	}
+	return c, nil
+}
+
+func (j *job) outline(ctx context.Context, now *state) (*Result, error) {
+	c, err := j.catalogue(ctx, now)
+	if err != nil {
+		return nil, err
+	}
+	name := j.names(now)
+	list := []OutlineStorey{}
+	for _, s := range c.Storeys {
+		storey := OutlineStorey{ID: s.ID, Name: name(s.ID, s.Name), Rooms: []OutlineRoom{}}
+		for _, r := range s.Rooms {
+			storey.Rooms = append(storey.Rooms, OutlineRoom{r.ID, name(r.ID, r.Name)})
+		}
+		list = append(list, storey)
+	}
+	return plainAnswer(list)
+}
+
+// names returns the names of storeys and rooms in the language of the person, if they have one.
+func (j *job) names(now *state) func(id, name string) string {
+	own := map[string]string{}
+	for _, s := range now.b.Storeys {
+		own[s.ID] = s.Names[j.Input.Tool.Language]
+		for _, r := range s.Rooms {
+			own[r.ID] = r.Names[j.Input.Tool.Language]
+		}
+	}
+	return func(id, name string) string { return harmlessText(cmp.Or(own[id], name, id)) }
+}
+
+// linked gives doors the edges on their far side, so that a sheet can ask through them. It leads to the same names
+// every time, so that an import finds what the sheet has asked although nothing was stored in between.
+func (j *job) linked(ctx context.Context, now *state) (*survey.Catalogue, *storage.Memory, *state, error) {
+	c, err := j.catalogue(ctx, now)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	memory := storage.NewMemory(now.files)
+	added, err := c.LinkDoors(ctx, memory)
+	if err != nil || len(added.Added) == 0 {
+		return c, memory, now, err
+	}
+	files, err := j.readBack(ctx, memory)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	next, err := j.open(ctx, files)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	c, err = j.catalogue(ctx, next)
+	return c, memory, next, err
+}
+
+// sheet draws a measuring sheet.
+func (j *job) sheet(ctx context.Context, now *state) (*Result, error) {
+	t := j.Input.Tool
+	var args SheetArgs
+	if err := t.arguments(&args); err != nil {
+		return nil, err
+	}
+	if args.Storey != "" && len(args.Rooms) == 0 {
+		at := slices.IndexFunc(now.b.Storeys, func(s *building.Storey) bool { return s.ID == args.Storey })
+		if at < 0 {
+			return nil, fault.New(fault.Ref, args.Storey, "no such storey")
+		}
+	}
+	if args.Storey != "" && len(args.Rooms) == 0 {
+		for _, s := range now.b.Storeys {
+			if s.ID != args.Storey {
+				continue
+			}
+			for _, r := range s.Rooms {
+				args.Rooms = append(args.Rooms, r.ID)
+			}
+		}
+		if len(args.Rooms) == 0 {
+			return nil, fault.New(fault.Empty, args.Storey, "this storey has no rooms")
+		}
+	}
+	if !slices.ContainsFunc(now.b.Storeys, func(s *building.Storey) bool { return len(s.Rooms) > 0 }) {
+		return nil, fault.New(fault.Empty, "", "this building has no rooms yet")
+	}
+	request := advice.SheetRequest{Rooms: args.Rooms, Date: t.day(), Locale: t.Language}
+	if args.Everything {
+		request.MissingOnly = new(bool)
+	}
+	// Doors get their far edges in this memory only. An import finds the same ones again, see linked.
+	made, err := advice.Sheet(ctx, storage.NewMemory(now.files), request)
+	if err != nil {
+		return nil, err
+	}
+	sheet, out := made.Record, made.PDF
+	if !slices.ContainsFunc(sheet.Fields, func(f survey.SheetField) bool { return !strings.HasPrefix(f.Name, "notes|") }) {
+		return nil, fault.New(fault.Empty, "", "nothing is missing; ask everything to measure again")
+	}
+	if len(out) > maxPDF {
+		return nil, fault.New(fault.Limit, "", "the document is larger than %d MiB; choose fewer rooms", maxPDF>>20)
+	}
+	record, err := json.Marshal(sheet)
+	if err != nil {
+		return nil, err
+	}
+	r, err := plainAnswer(SheetAnswer{sheet.ID, len(sheet.Fields), sheet.Pages, record})
+	if err == nil {
+		r.PDF = out
+	}
+	return r, err
+}
+
+func (t *Tool) day() string {
+	if len(t.Time) >= len(time.DateOnly) {
+		return t.Time[:len(time.DateOnly)]
+	}
+	return ""
+}
+
+// recorded puts the sheets the server remembers beside those in the files of the building.
+func (j *job) recorded(now *state) {
+	for id, data := range j.Input.Tool.Sheets {
+		if name := "sheets/" + id + ".json"; now.files[name] == nil {
+			now.files[name] = data
+		}
+	}
+}
+
+var fieldNumber = regexp.MustCompile(`^\d+$`)
+
+// record finds the sheet that values belong to. A number means something else on every sheet, so with several sheets
+// one has to say which.
+func (j *job) record(ctx context.Context, now *state, id string, entries []survey.Named) (*survey.Sheet, error) {
+	var known []string
+	for name := range now.files {
+		if dir, base := path.Split(name); dir == "sheets/" && path.Ext(base) == ".json" {
+			known = append(known, strings.TrimSuffix(base, ".json"))
+		}
+	}
+	slices.Sort(known)
+	numbered := slices.ContainsFunc(entries, func(e survey.Named) bool { return fieldNumber.MatchString(e.Name) })
+	switch {
+	case id != "" && !slices.Contains(known, id) && numbered:
+		return nil, fault.New(fault.Sheet, "sheet", "this building does not know the sheet %s", cut(id))
+	case id == "" && len(known) > 1 && numbered:
+		return nil, fault.New(fault.Sheet, "sheet", "there are several sheets (%s); say which one, its id is in the footer", cut(strings.Join(known, ", ")))
+	case id == "" && len(known) == 1:
+		id = known[0]
+	}
+	return survey.LoadSheet(ctx, storage.NewMemory(now.files), id)
+}
+
+// forgetSheets removes the records an import had no use for.
+func (j *job) forgetSheets(files map[string][]byte, before map[string]bool, used *survey.Sheet) {
+	for id := range j.Input.Tool.Sheets {
+		if name := "sheets/" + id + ".json"; !before[name] && (used == nil || used.ID != id) {
+			delete(files, name)
+		}
+	}
+	if used != nil {
+		files["sheets/latest"] = []byte(used.ID + "\n")
+	}
+}
+
+// returned reads a filled sheet and shows what an import would lead to.
+func (j *job) returned(ctx context.Context, now *state) (*Result, error) {
+	t := j.Input.Tool
+	var args ReturnedArgs
+	if err := t.arguments(&args); err != nil {
+		return nil, err
+	}
+	read, err := survey.ReadReturned("sheet.pdf", t.PDF)
+	if err != nil {
+		return nil, err
+	}
+	if read.Building != "" && read.Building != now.b.Info.ID {
+		return nil, fault.New(fault.Sheet, "sheet", "this sheet belongs to another building")
+	}
+	out := ReturnedAnswer{Sheet: cmp.Or(read.Sheet, args.Sheet), Evidence: survey.Evidence(t.PDF), Handwriting: read.Handwriting, Ink: read.Ink,
+		Entries: []ImportEntry{}, Accepted: []PaperValue{}, Held: []PaperValue{}, Remarks: []string{}, Findings: []survey.Finding{}}
+	if read.Handwriting {
+		return plainAnswer(out)
+	}
+	j.recorded(now)
+	values := survey.Fields(read.Values, nil)
+	record, err := j.record(ctx, now, out.Sheet, values)
+	if err != nil {
+		return nil, err
+	}
+	values = survey.Fields(read.Values, record)
+	if len(values) > survey.MaxEntries {
+		return nil, fault.New(fault.Limit, "sheet", "more than %d values", survey.MaxEntries)
+	}
+	labels := map[string]survey.SheetField{}
+	if record != nil {
+		out.Sheet = record.ID
+		for _, f := range record.Fields {
+			key, _, _ := strings.Cut(f.Name, "#")
+			labels[key] = f
+			labels[f.Name] = f
+		}
+	}
+	for _, v := range values {
+		out.Entries = append(out.Entries, ImportEntry{Field: v.Name, Value: v.Value})
+	}
+	c, memory, _, err := j.linked(ctx, now)
+	if err != nil {
+		return nil, err
+	}
+	before := map[string]bool{}
+	for _, f := range c.Findings(t.Language) {
+		before[f.ID] = true
+	}
+	// the memory is thrown away: importing for real shows which contradictions the values lead to
+	result, err := c.Import(ctx, memory, values, survey.ImportOptions{Evidence: out.Evidence, Date: args.Date, By: cmp.Or(args.By, t.By), Record: record})
+	if err != nil {
+		return nil, err
+	}
+	name, asked := j.names(now), c.Items
+	value := func(key, text string) PaperValue {
+		f, room := labels[key], ""
+		if item := asked[key]; item != nil {
+			if r := c.Room(item.Room); r != nil {
+				room = name(r.ID, r.Name)
+			}
+		}
+		return PaperValue{Key: key, Room: room, Number: f.Number, Label: harmlessText(cmp.Or(f.Label, key)), Text: harmlessText(text)}
+	}
+	for _, r := range result.Readings {
+		v := value(r.Key, r.Text)
+		v.Value = r.Value
+		if r.Note != "" {
+			v.Note = i18n.T(t.Language, r.Note)
+		}
+		out.Accepted = append(out.Accepted, v)
+	}
+	for _, h := range result.Held {
+		v := value(h.Key, h.Text)
+		v.Value, v.Expected, v.Reason = h.Read, h.Expected, h.Reason
+		out.Held = append(out.Held, v)
+	}
+	out.Unchanged = len(result.Unchanged)
+	for _, r := range result.Remarks {
+		out.Remarks = append(out.Remarks, harmlessText(r))
+	}
+	if len(result.Added) > 0 {
+		files, err := j.readBack(ctx, memory)
+		if err != nil {
+			return nil, err
+		}
+		after, err := j.open(ctx, files)
+		if err != nil {
+			return nil, err
+		}
+		if c, err = j.catalogue(ctx, after); err != nil {
+			return nil, err
+		}
+		for _, f := range c.Findings(t.Language) {
+			if !before[f.ID] {
+				f.Where, f.Message = harmlessText(f.Where), harmlessText(f.Message)
+				out.Findings = append(out.Findings, f)
+			}
+		}
+	}
+	return plainAnswer(out)
+}

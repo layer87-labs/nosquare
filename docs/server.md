@@ -78,6 +78,7 @@ PostgreSQL 16 or newer. Ids are UUIDv7 generated in Go. All timestamps `timestam
 | `share_links` | id, building_id, version_id (null = follows head), token_hash, label, options (jsonb), expires_at, revoked_at, views | see 7 |
 | `oauth_clients`, `grants`, `grant_buildings`, `grant_tokens`, `confirmations` | see 5 | codes and tokens stored as hashes |
 | `idempotency_keys` | account_id, key, request_hash, status, response, created_at | 24 hours |
+| `sheets` | building_id, id, account_id, record (bytea, gzip), created_at | what the numbers on a printed sheet stand for; the last 20 of a person per building. The PDF itself is not stored |
 | `mail_outbox` | id, kind, recipient, body, attempts, send_after, sent_at | body emptied after sending, final failure or refusal; never logged |
 | `rate_counters` | bucket, window_start, count | only for mail and request-form limits |
 | `audit_log` | id, at, actor_kind, actor_id, building_id, action, target, trace_id, ip_prefix, details (jsonb) | append-only: the server role has INSERT and SELECT only |
@@ -360,6 +361,7 @@ A plan tied to an account describes a person's home, so every building is confid
 | Refresh token stolen | rotation, reuse revokes the grant | Test: old refresh token fails and the new one stops working too |
 | Client metadata URL points into the internal network | HTTPS only, public addresses only, pinned connection, no redirects, size and time limits | Test: loopback, private, link-local and redirecting URLs are refused before any connection |
 | Text in a building steers the AI client | no tool that exports, grant limited to chosen buildings, text as data fields, no public link over MCP | Tests: the list of tools is fixed; every tool answers `E_NOT_FOUND` for a building outside the grant; raw SQL with the rights of a grant sees nothing else; markup and control characters in names come back as plain data. Open: an eval scenario with a real model and an instruction inside a room name |
+| A filled sheet (PDF) is built to break the reader, or belongs to another building | read only in the process for untrusted input; the id of the building is checked; nothing is stored before the person has seen the values, and they are judged again when they are | Tests: loops, deep nesting, cut-off files; a sheet of another building; an altered form; a preview of an older state |
 | An AI client changes something the person has not seen | preview with a token bound to exactly this change, one version per write, versions of people are never pushed out | Tests: token for another change, connection, too old, used twice; flood of versions |
 | A mistake in a tool ends the server | middleware around the calls of the SDK | Test: a panic in a tool becomes an answer with a trace id, the log holds no content |
 | Upload built to exhaust the server | limits before parsing, YAML without aliases, a process per run with limits of the kernel, bounded queue | Fuzz test in CI; fixed cases (archive bomb, deep YAML, millions of values, huge numbers, thousands of rooms); with the early limits off the process is killed and the next account is served at once |
