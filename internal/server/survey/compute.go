@@ -74,7 +74,7 @@ type Result struct {
 	Preview   string // SVG
 	Summary   Summary
 	Answer    json.RawMessage // of a Tool; the other fields are empty when it only reads
-	Document  []byte          // of ToolSheet, ToolDraw and ToolCounted
+	Document  []byte          // of ToolSheet, ToolDraw, ToolCounted and ToolList
 }
 
 // Summary is shown in lists.

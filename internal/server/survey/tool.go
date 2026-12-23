@@ -19,6 +19,7 @@ import (
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/storage"
 	"github.com/layer87-labs/nosquare/survey"
+	"github.com/layer87-labs/nosquare/todo"
 )
 
 // What AI clients ask about a building or change in it. All of it reads files of strangers, so it runs in the process of
@@ -44,6 +45,10 @@ const (
 	// see quantities.go
 	ToolQuantities = "quantities"
 	ToolCounted    = "counted" // the same for a page or as a file
+	// see entries.go
+	ToolTodo  = "todo"
+	ToolList  = "list" // the same for a page or as a file
+	ToolEntry = "entry"
 )
 
 // Tool is one question or change.
@@ -124,6 +129,12 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 		return j.quantities(ctx, now)
 	case ToolDraw:
 		return j.drawing(ctx, now)
+	case ToolTodo:
+		return j.todo(now)
+	case ToolList:
+		return j.list(ctx, now)
+	case ToolEntry:
+		return j.entry(ctx, now)
 	}
 	return nil, fault.New(fault.Usage, "", "unknown tool")
 }
@@ -151,41 +162,51 @@ func answered(answer any) (*Result, error) {
 	return &Result{Answer: data}, nil
 }
 
-func harmlessJSON(data []byte) ([]byte, error) {
+func harmlessJSON(data []byte) ([]byte, error) { return cleanJSON(data, harmlessText) }
+
+// visibleJSON keeps the length of texts, for those that a person goes on writing.
+func visibleJSON(data []byte) ([]byte, error) { return cleanJSON(data, visibleText) }
+
+func cleanJSON(data []byte, clean func(string) string) ([]byte, error) {
 	var value any
 	if err := json.Unmarshal(data, &value); err != nil {
 		return nil, err
 	}
-	return json.Marshal(harmless(value))
+	return json.Marshal(cleaned(value, clean))
 }
 
-func harmless(value any) any {
+func cleaned(value any, clean func(string) string) any {
 	switch v := value.(type) {
 	case string:
-		return harmlessText(v)
+		return clean(v)
 	case []any:
 		for i := range v {
-			v[i] = harmless(v[i])
+			v[i] = cleaned(v[i], clean)
 		}
 	case map[string]any:
 		for key, item := range v {
-			if clean := harmlessText(key); clean != key {
+			if other := clean(key); other != key {
 				delete(v, key)
-				key = clean
+				key = other
 			}
-			v[key] = harmless(item)
+			v[key] = cleaned(item, clean)
 		}
 	}
 	return value
 }
 
-func harmlessText(text string) string {
-	text = strings.Map(func(r rune) rune {
+// visibleText is a text without control characters and others that nobody sees.
+func visibleText(text string) string {
+	return strings.Map(func(r rune) rune {
 		if r != '\n' && (unicode.IsControl(r) || unicode.Is(unicode.Cf, r)) {
 			return -1
 		}
 		return r
 	}, text)
+}
+
+func harmlessText(text string) string {
+	text = visibleText(text)
 	if len(text) <= noteLength {
 		return text
 	}
@@ -327,6 +348,7 @@ type Change struct {
 	NeedsConfirm bool            `json:"needs_confirmation"`
 	Doubtful     []string        `json:"doubtful,omitempty"` // why a confirmation is needed
 	Import       any             `json:"import,omitempty"`
+	Entry        *todo.Item      `json:"entry,omitempty"`
 	Added        []*canon.Node   `json:"observations,omitempty"` // as they were understood
 	Difference   Difference      `json:"difference"`
 	Findings     FindingsChanged `json:"findings"`
@@ -376,6 +398,10 @@ func (j *job) changed(ctx context.Context, now *state, files map[string][]byte, 
 	if err != nil {
 		return nil, err
 	}
+	return j.changedTo(now, after, c)
+}
+
+func (j *job) changedTo(now, after *state, c Change) (*Result, error) {
 	c.Difference = difference(now.b, after.b)
 	c.Findings = compareFindings(now.found, after.found)
 	c.Before, c.After = summaryOf(now.b, now.result), summaryOf(after.b, after.result)
@@ -387,7 +413,7 @@ func (j *job) changed(ctx context.Context, now *state, files map[string][]byte, 
 	if err != nil {
 		return nil, err
 	}
-	result.Files, result.Answer = files, answer.Answer
+	result.Files, result.Answer = after.files, answer.Answer
 	return result, nil
 }
 

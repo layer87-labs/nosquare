@@ -1,0 +1,54 @@
+{{define "head"}}{{if .Asset "viewer.js"}}<script type="module" src="{{.Asset "viewer.js"}}"></script>{{end}}{{end}}
+{{define "main"}}{{$b := .Data.Building}}{{$viewer := .Asset "viewer.js"}}{{$form := .Data.Form}}{{$address := print "/buildings/" $b.ID "/todo"}}<div class="page">
+<div class="head"><div><h1>{{.T "todo.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a></p></div></div>
+<div class="counted">
+{{if $viewer}}<div class="stage"><nosquare-viewer src="{{.Data.Source}}" lang="{{.Language}}" embed></nosquare-viewer></div>{{end}}
+<div class="pile">
+{{if $b.CanWrite}}<section class="card"><details{{if .Data.Editing}} open{{end}} id="entry"><summary><strong>{{if .Data.Editing}}{{.T "todo.entry" "number" (print $form.Number)}}{{else}}{{.T "todo.new"}}{{end}}</strong></summary>
+  <form method="post" action="{{$address}}" class="stack" data-busy="{{.T "todo.saving"}}">
+    <input type="hidden" name="back" value="{{.Data.Here}}">{{if .Data.Editing}}<input type="hidden" name="number" value="{{$form.Number}}"><input type="hidden" name="head" value="{{$b.HeadID}}">{{end}}
+    <label>{{.T "todo.text"}} <textarea name="text" rows="3" required maxlength="4000">
+{{$form.Text}}</textarea></label>
+    <label>{{.T "todo.place"}} <select name="place" data-place>{{if not .Data.Listed}}<option value="{{$form.Place}}" selected>{{or $form.Where $form.Place}}</option>{{end}}
+      <option value="">{{.T "quantities.everywhere"}}</option>
+      {{range .Data.Storeys}}<optgroup label="{{.Name}}"><option value="{{.ID}}"{{if eq .ID $form.Place}} selected{{end}}>{{$.T "quantities.storey" "name" .Name}}</option>
+        {{range .Rooms}}<option value="{{.ID}}"{{if eq .ID $form.Place}} selected{{end}}>{{.Name}}</option>{{end}}</optgroup>{{end}}</select></label>
+    {{if $viewer}}<p class="hint">{{.T "todo.place_hint"}}</p>{{end}}
+    <div class="filter"><label>{{.T "todo.kind"}} <select name="kind">{{range .Data.Kinds}}<option value="{{.ID}}"{{if .Chosen}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+      <label>{{.T "todo.due"}} <span class="muted">{{.T "field.optional"}}</span> <input type="date" name="due" value="{{$form.Due}}"></label></div>
+    <label>{{.T "todo.who"}} <span class="muted">{{.T "field.optional"}}</span> <input name="who" value="{{$form.Who}}" maxlength="200" list="people" autocomplete="off"></label>
+    <datalist id="people">{{range .Data.People}}<option value="{{.}}"></option>{{end}}</datalist>
+    {{if .Data.Editing}}<label>{{.T "todo.answer"}} <span class="muted">{{.T "field.optional"}}</span> <textarea name="answer" rows="3" maxlength="4000">
+{{$form.Answer}}</textarea></label>
+    <label>{{.T "todo.state"}} <select name="state">{{range .Data.States}}<option value="{{.ID}}"{{if .Chosen}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+    {{with $form.Note}}<p class="hint">{{.}}</p>{{end}}{{end}}
+    <div class="pair"><button class="btn primary">{{.T "todo.save"}}</button>{{if .Data.Editing}}<a class="btn" href="{{$address}}?{{.Data.Here}}">{{.T "upload.cancel"}}</a>{{end}}</div>
+  </form></details></section>{{end}}
+<section class="card">
+  <form method="get" class="filter">
+    <label>{{.T "todo.state"}} <select name="state"><option value="">{{.T "todo.open"}}</option>{{range .Data.States}}{{if ne .ID "open"}}<option value="{{.ID}}"{{if eq .ID $.Data.Args.State}} selected{{end}}>{{.Name}}</option>{{end}}{{end}}<option value="all"{{if eq "all" .Data.Args.State}} selected{{end}}>{{.T "quantities.everything"}}</option></select></label>
+    <label>{{.T "quantities.where"}} <select name="place"><option value="">{{.T "quantities.everywhere"}}</option>
+      {{range .Data.Storeys}}<optgroup label="{{.Name}}"><option value="{{.ID}}"{{if eq .ID $.Data.Args.Place}} selected{{end}}>{{$.T "quantities.storey" "name" .Name}}</option>
+        {{range .Rooms}}<option value="{{.ID}}"{{if eq .ID $.Data.Args.Place}} selected{{end}}>{{.Name}}</option>{{end}}</optgroup>{{end}}</select></label>
+    <label>{{.T "todo.kind"}} <select name="kind"><option value="">{{.T "quantities.everything"}}</option>{{range .Data.Kinds}}<option value="{{.ID}}"{{if eq .ID $.Data.Args.Kind}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+    {{if .Data.People}}<label>{{.T "todo.who"}} <select name="who"><option value="">{{.T "todo.everybody"}}</option>{{range .Data.People}}<option value="{{.}}"{{if eq . $.Data.Args.Who}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
+    <button class="btn">{{.T "quantities.show"}}</button>
+  </form>
+  <h2>{{.T "todo.count" "count" (print .Data.Count)}}</h2>
+  {{if .Data.Entries}}<ul class="lines">{{range .Data.Entries}}<li>
+    {{if and $viewer .Place}}<button type="button" class="line" data-mark="{{.Place}}" aria-pressed="false">{{template "entry" ($.Entry .)}}</button>{{else}}<div class="line">{{template "entry" ($.Entry .)}}</div>{{end}}
+    {{if $b.CanWrite}}<form method="post" action="{{$address}}" class="pair act"><input type="hidden" name="number" value="{{.Number}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="back" value="{{$.Data.Here}}">
+      <a class="btn small" href="{{$address}}?{{with $.Data.Here}}{{.}}&amp;{{end}}edit={{.Number}}#entry">{{$.T "todo.edit"}}</a>
+      {{if eq .Now "open"}}<button class="btn small" name="state" value="cleared">{{$.T "todo.clear"}}</button>{{end}}</form>{{end}}</li>{{end}}</ul>
+  {{with .Data.More}}<p><a class="btn" href="{{$address}}?{{.}}">{{$.T "todo.more"}}</a></p>{{end}}
+  <h2>{{.T "quantities.download"}}</h2>
+  <div class="pair">{{range .Data.Files}}<a class="btn" href="{{.Address}}">{{.Name}}</a>{{end}}</div>{{end}}
+</section>
+{{if and $b.CanWrite .Data.Findings}}<section class="card"><h2>{{.T "todo.findings"}}</h2><p class="muted">{{.T "todo.findings_about"}}</p>
+  <ul class="rows small">{{range .Data.Findings}}<li><div class="grow">{{.Message}}</div>
+    <form method="post" action="{{$address}}"><input type="hidden" name="finding" value="{{.ID}}"><input type="hidden" name="back" value="{{$.Data.Here}}"><button class="btn small">{{$.T "todo.take"}}</button></form></li>{{end}}</ul>
+</section>{{end}}
+</div>
+</div>
+</div>{{end}}
+{{define "entry"}}<span><strong>{{.Number}} · {{.Kind}}</strong> {{.Where}}</span><span class="badge">{{.State}}</span><span class="text">{{.Text}}</span>{{with .Details}}<small>{{.}}</small>{{end}}{{with .Answer}}<small class="text">{{.}}</small>{{end}}{{end}}
