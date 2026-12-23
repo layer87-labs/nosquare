@@ -29,8 +29,9 @@ type quantitiesData struct {
 	Files        []struct{ Name, Address string }
 }
 
+// lineGroup are the lines of one type with their total.
 type lineGroup struct {
-	Name  string
+	quantity.Total
 	Lines []countedLine
 }
 
@@ -81,13 +82,14 @@ func (s *Server) quantitiesPage(w http.ResponseWriter, r *http.Request, c *call)
 			data.View = url.Values{"storey": {storey.ID}}.Encode()
 		}
 	}
-	for _, line := range data.List.Lines {
-		name := quantity.GroupName(line.Group, c.language)
-		if n := len(data.Groups); n == 0 || data.Groups[n-1].Name != name {
-			data.Groups = append(data.Groups, lineGroup{Name: name})
+	for _, total := range data.List.Totals {
+		group := lineGroup{Total: total}
+		for _, line := range data.List.Lines {
+			if line.Group == total.Group && line.Type == total.Type && line.Unit == total.Unit {
+				group.Lines = append(group.Lines, countedLine{line})
+			}
 		}
-		last := &data.Groups[len(data.Groups)-1]
-		last.Lines = append(last.Lines, countedLine{line})
+		data.Groups = append(data.Groups, group)
 	}
 	for _, format := range survey.QuantityFormats {
 		query := url.Values{"format": {format}}

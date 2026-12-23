@@ -203,12 +203,22 @@ func quantitiesCommand(a *app, flags *flag.FlagSet) func(context.Context, []stri
 }
 
 func (a *app) quantityLines(list *quantity.List) []string {
-	var out []string
+	out := []string{a.t("Overview")}
+	for _, t := range list.Totals {
+		line := "  " + t.Heading(a.lang)
+		if by := t.ByStorey(a.lang); by != "" {
+			line += " (" + by + ")"
+		}
+		out = append(out, line)
+	}
+	next := 0
 	var group quantity.Group
+	kind := ""
 	for _, l := range list.Lines {
-		if l.Group != group {
-			group = l.Group
-			out = append(out, quantity.GroupName(group, a.lang))
+		if l.Group != group || l.Type != kind {
+			group, kind = l.Group, l.Type
+			out = append(out, list.Totals[next].Heading(a.lang))
+			next++
 		}
 		parts := []string{l.Name}
 		if size := l.SizeText(a.lang); size != "" {

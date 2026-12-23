@@ -121,7 +121,7 @@ func TestSelection(t *testing.T) {
 	if sums["core:window"] != 4 || len(sums) != 1 {
 		t.Errorf("windows on the ground floor: %v", sums)
 	}
-	if !slices.Contains(list.Notes, "Sizes for ordering windows and doors must be taken by the supplier. This list does not replace that.") {
+	if !slices.Contains(list.Notes, "Sizes to be checked by the supplier on site before ordering.") {
 		t.Errorf("notes: %q", list.Notes)
 	}
 	_, sums = count(t, quantity.Selection{Where: []property.Setting{{Key: "core.switch_kind", Value: "series"}}})
@@ -306,5 +306,22 @@ func TestObjectsOfALine(t *testing.T) {
 		if l.Type == "frame" && l.Details[0] == "2 gangs" && !slices.Equal(l.Objects, []string{"n-parlour-frame-1", "n-parlour-frame-2"}) {
 			t.Errorf("frame of two: %q", l.Objects)
 		}
+	}
+}
+
+// "How many" comes first, also storey by storey, and a kind nobody recorded is said in the line and comes last.
+func TestTotals(t *testing.T) {
+	list, _ := count(t, quantity.Selection{Types: []string{"window", "socket"}})
+	var got []string
+	for _, total := range list.Totals {
+		got = append(got, total.Heading("en")+" / "+total.ByStorey("en"))
+	}
+	want := []string{"Windows: 9 / Ground floor 4, Upper floor 5", "Sockets: 24 / Ground floor 15, Upper floor 6, Attic 3"}
+	if !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+	last := list.Lines[len(list.Lines)-1]
+	if !last.Unrecorded || !slices.Equal(last.Details, []string{"kind not recorded"}) || last.Count != 15 {
+		t.Errorf("last line: %+v", last)
 	}
 }
