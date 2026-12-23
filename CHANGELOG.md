@@ -8,6 +8,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - To-do list (`nosquare todo`): questions, contradictions, jobs and defects with place, person, due date and answer; a finding of `check` can be taken over and follows the measurements; PDF with small plans, or CSV.
 - Server: measuring sheets in the browser. Print one for a storey or single rooms, upload it filled in, compare the values, store them.
 - Server: bill of quantities as a page with filters and downloads (PDF, XLSX, CSV); a line marks its objects in the 3D view. AI clients can ask for it with `quantities`.
+- Server: the to-do list as a page beside the 3D view. Write an entry down for a room or a selected object, take over a finding of the check, answer and clear entries, download the list as PDF or CSV. AI clients read it with `todo_list` and write with `write_entry`.
 - Server: floor plans, sections and elevations as a PDF from the page of a building.
 - Server: new buildings start in the browser, or by an AI client that has been allowed to create them. Such a client can draw the rooms from a floor plan.
 - Server: an upload keeps every file of a building. In 0.1.0 a tar.gz archive lost the content of the records of measuring sheets (`sheets/`), and own types more than one directory below `types/` were missing; upload such a building once more. Zip archives kept the records. Files that do not belong to a building are now named after the upload.

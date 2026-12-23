@@ -10,7 +10,6 @@ import (
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/canon"
-	"github.com/layer87-labs/nosquare/check"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/storage"
 	"github.com/layer87-labs/nosquare/todo"
@@ -58,7 +57,7 @@ type ListAnswer struct {
 	TodoAnswer
 	Storeys  []OutlineStorey `json:"storeys"`
 	People   []string        `json:"people"`   // who has something to clear
-	Findings []check.Finding `json:"findings"` // open ones that are not on the list
+	Findings []todo.Item     `json:"findings"` // open ones that are not on the list, as the entries they would make
 	Edit     *todo.Item      `json:"edit,omitempty"`
 }
 
@@ -133,14 +132,12 @@ func (j *job) list(ctx context.Context, now *state) (*Result, error) {
 	if args.Format != "" {
 		return j.entriesFile(now, items, args)
 	}
-	a := ListAnswer{TodoAnswer: TodoAnswer{Count: len(items)}, People: []string{}, Findings: []check.Finding{}}
+	a := ListAnswer{TodoAnswer: TodoAnswer{Count: len(items)}, People: []string{}}
 	a.Entries, a.Offset = page(items, args.Offset, shownEntries, entryBytes)
 	if a.Storeys, err = j.storeys(ctx, now); err != nil {
 		return nil, err
 	}
-	taken := map[string]bool{}
 	for _, x := range todo.Of(now.b, now.result, now.found, todo.Filter{}, t.Language) {
-		taken[x.Finding] = true
 		if x.Who != "" && len(a.People) < offeredPeople && !slices.ContainsFunc(a.People, func(who string) bool { return strings.EqualFold(who, x.Who) }) {
 			a.People = append(a.People, x.Who)
 		}
@@ -152,12 +149,17 @@ func (j *job) list(ctx context.Context, now *state) (*Result, error) {
 		return nil, fault.New(fault.Ref, "edit", "no such entry")
 	}
 	slices.Sort(a.People)
+	offer := *now.b
+	offer.Entries = nil
 	for _, f := range now.found {
-		if isOpen(f) && !taken[f.ID] && len(a.Findings) < offeredEntries {
-			f.Message = harmlessText(f.Message)
-			a.Findings = append(a.Findings, f)
+		if !isOpen(f) || len(offer.Entries) == offeredEntries {
+			continue
+		}
+		if e, err := todo.Take(now.b, now.found, f.ID, t.Language); err == nil { // else it is on the list
+			offer.Entries = append(offer.Entries, e)
 		}
 	}
+	a.Findings = todo.Of(&offer, now.result, now.found, todo.Filter{}, t.Language)
 	data, err := canon.JSON(a)
 	if err != nil {
 		return nil, err

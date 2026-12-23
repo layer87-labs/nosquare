@@ -62,6 +62,18 @@
   addEventListener('nosquare-view', (event) => {
     if (!/(^|&)mark=/.test(event.detail.view)) for (const line of lines()) line.setAttribute('aria-pressed', 'false');
   });
+  // On the to-do list, what is selected in the 3D view becomes the place of the entry that is being written.
+  addEventListener('nosquare-select', (event) => {
+    const place = document.querySelector('[data-place]');
+    const { id } = event.detail;
+    if (!place || !id) return;
+    const known = [...place.options].find((option) => option.value === id);
+    if (known) known.selected = true;
+    else {
+      const name = event.target.listElements().find((element) => element.id === id)?.name ?? id;
+      place.prepend(new Option(name, id, true, true));
+    }
+  });
   // coming back with the back button must not show a disabled button
   addEventListener('pageshow', (event) => { if (event.persisted) location.reload(); });
 })();

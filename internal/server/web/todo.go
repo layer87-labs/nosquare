@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/fault"
@@ -63,12 +64,20 @@ func (v View) Entry(x todo.Item) entryText {
 		details = append(details, i18n.T(v.Language, "todo.for", "who", x.Who))
 	}
 	if x.Due != "" {
-		details = append(details, i18n.T(v.Language, "todo.until", "date", x.Due))
+		details = append(details, i18n.T(v.Language, "todo.until", "date", dayText(x.Due, v.Language)))
 	}
 	if x.Note != "" {
 		details = append(details, x.Note)
 	}
 	return entryText{strconv.Itoa(x.Number), todo.KindName(x.Kind, v.Language), x.Where, todo.StateName(x.Now, v.Language), x.Text, strings.Join(details, " · "), x.Answer}
+}
+
+// dayText writes a day the way the language does.
+func dayText(day, language string) string {
+	if t, err := time.Parse(time.DateOnly, day); err == nil && language == "de" {
+		return t.Format("02.01.2006")
+	}
+	return day
 }
 
 // listArgs reads the filter of the address.

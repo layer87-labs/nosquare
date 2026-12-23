@@ -167,5 +167,10 @@ input[type=file]::file-selector-button { font: inherit; font-weight: 500; color:
 button.line { cursor: pointer; }
 button.line:hover { background: var(--hover); }
 .line[aria-pressed=true] { border-color: var(--accent); background: var(--hover); }
-.line small { grid-column: 1 / -1; }
+.line small, .line .text { grid-column: 1 / -1; }
+.line .text { white-space: pre-line; }
+.line .badge { align-self: start; }
+.act { padding: 0 10px 10px; }
+summary { cursor: pointer; }
+details[open] > summary + * { margin-top: 14px; }
 .line .amount { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }

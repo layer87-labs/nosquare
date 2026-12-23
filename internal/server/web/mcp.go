@@ -173,6 +173,7 @@ func (m *client) server() *mcp.Server {
 	tool(m, server, "read_model", "Read the model", "One part of the model: an overview, a storey, an object with its geometry and measurements, or the formats, types, properties and object templates for editing.", reads, m.readModel)
 	tool(m, server, "view_link", "Link to the 3D view", "Address of the 3D view for the person. It needs a sign-in and membership, so it gives nobody else access.", reads, m.viewLink)
 	tool(m, server, "quantities", "Bill of quantities", "Counts what is in the building: windows and doors by size and way of opening, sockets, switches and their frames, radiators, areas of floors and walls. For questions such as how many windows there are on the ground floor and how they open, and for enquiries to suppliers. gaps names what is not recorded; say that too, and never fill it in. objects are ids for read_model. For a large building without storey, room or kinds only the totals come back.", reads, m.quantities)
+	tool(m, server, "todo_list", "To-do list", "What people wrote down about the building to be cleared: questions, contradictions, jobs and defects, with place, person, due date and answer. now is the state that counts; an entry made of a finding of check follows the measurements.", reads, m.todoList)
 	tool(m, server, "sheet_link", "Link to a measuring sheet", "Makes a measuring sheet as a PDF to print or to fill in, for what is still missing or for everything, and returns its address for the person. It needs a sign-in and membership.", reads, m.sheetLink)
 	tool(m, server, "drawing_link", "Link to a drawing", "Draws floor plans, a section or elevations to scale as a PDF and returns its address for the person. It needs a sign-in and membership.", reads, m.drawingLink)
 	if !m.canWrite {
@@ -182,6 +183,7 @@ func (m *client) server() *mcp.Server {
 	tool(m, server, "import_sheet", "Enter values of a measuring sheet", "Enters values that were read from a sheet, a photo or dictation, exactly as written. Units are recognised, doubtful values are held back.", adds, m.importSheet)
 	tool(m, server, "edit_model", "Edit the model", "Adds, changes or removes rooms, walls, openings and installations, places furniture and other free objects, and records properties such as glazing, as one version. The first call only shows what would change; the second one, with confirm, stores it.", edits, m.editModel)
 	tool(m, server, "enter_plan", "Enter a floor plan", "Makes rooms, walls, doors and windows from the dimensions of a floor plan or construction drawing, also from a photo of one. The first call only shows what would change; the second one, with confirm, stores it.", edits, m.enterPlan)
+	tool(m, server, "write_entry", "Write on the to-do list", "Writes a new entry on the to-do list, puts a finding of check on it, or changes an entry by its number: answer, state, person, due date. Only what the person has asked for. An open question of the person belongs here rather than into a note of the model.", edits, m.writeEntry)
 	if m.mayCreate() {
 		tool(m, server, "create_building", "Create a building", "Creates an empty building of the person with its storeys. It counts against the number of buildings the person may have, so create one only when the person asks for it.", adds, m.createBuilding)
 	}
@@ -273,7 +275,7 @@ type inputKey struct {
 func inputSchemas() map[inputKey]*jsonschema.Schema {
 	all := map[inputKey]*jsonschema.Schema{}
 	for _, of := range []reflect.Type{reflect.TypeFor[noArgs](), reflect.TypeFor[target](), reflect.TypeFor[checkArgs](), reflect.TypeFor[nextArgs](),
-		reflect.TypeFor[readArgs](), reflect.TypeFor[addArgs](), reflect.TypeFor[importArgs](), reflect.TypeFor[planArgs](), reflect.TypeFor[sheetArgs](), reflect.TypeFor[drawingArgs](), reflect.TypeFor[quantityArgs](), reflect.TypeFor[survey.CreateArgs](), reflect.TypeFor[editArgs]()} {
+		reflect.TypeFor[readArgs](), reflect.TypeFor[addArgs](), reflect.TypeFor[importArgs](), reflect.TypeFor[planArgs](), reflect.TypeFor[sheetArgs](), reflect.TypeFor[drawingArgs](), reflect.TypeFor[quantityArgs](), reflect.TypeFor[todoArgs](), reflect.TypeFor[entryArgs](), reflect.TypeFor[survey.CreateArgs](), reflect.TypeFor[editArgs]()} {
 		for _, fixed := range []bool{false, true} {
 			schema, err := jsonschema.ForType(of, &jsonschema.ForOptions{})
 			if err != nil {

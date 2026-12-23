@@ -262,11 +262,13 @@ A thin wrapper: every tool calls the same store and core functions as the HTTP A
 | `read_model` | read | one part: overview, a storey, an object with its geometry and observations, the schemas, types, known properties, object templates and the guide of the skill |
 | `view_link` | read | a link to the viewer of this instance that requires sign-in |
 | `quantities` | read | counts windows, doors, fittings and surfaces, by storey, room and kind, with what is not recorded |
+| `todo_list` | read | the to-do list: open entries, or by state, kind, room and person, in pages |
 | `sheet_link`, `drawing_link` | read | makes a measuring sheet or a drawing and returns its address, which requires sign-in |
 | `add_observations` | write | appends observations, returns the read-back and the change in findings |
 | `import_sheet` | write | takes the values of a measuring sheet as the client read them; doubtful ones are held, not entered |
 | `edit_model` | write | up to 200 operations as one version: add, set and remove rooms, walls, openings, elements, installations and points; place free objects from templates, save templates of one's own, record properties with their source |
 | `enter_plan` | write | rooms, walls and openings from the dimensions of a floor plan, in the format of `nosquare draft` |
+| `write_entry` | write | a new entry on the to-do list, a finding of `check` put on it, or a change of one entry; what is not given stays |
 | `create_building` | create | an empty building with its storeys; offered only with the permission for it |
 | `upload_link` | write | later: a one-time link to a page where the person uploads a plan or photo |
 
@@ -274,6 +276,7 @@ A thin wrapper: every tool calls the same store and core functions as the HTTP A
 - **`edit_model` takes objects, never files or paths.** Ids cannot change, storeys and the building cannot be added or removed, and what the schema refuses is refused. Removing an object also removes the observations that refer to it; the answer says how many. The version before keeps everything.
 - An answer has at most 200 kB and comes in pages, so that a large building does not fill the context of the model.
 - Files do not travel through tool arguments. Reason: an AI client reads the photo or PDF itself and sends values; binary data as base64 in a tool call is slow, size-limited and passes through the model. Uploads go through the browser with `upload_link`.
+- **`write_entry` stores at once.** It changes no measurement and no part of the model, and the version before keeps the old text.
 - Not in the first version: confirming a finding as a real deviation, MCP over stdio, and `login`, `push` and `pull` of the CLI.
 
 ### Building texts and prompt injection
