@@ -248,6 +248,16 @@ func TestAnAIWorksOnABuilding(t *testing.T) {
 	if text := at(ai.must("read_model", map[string]any{"building_id": house, "part": "guide", "id": "values"}), "result.text"); text == nil {
 		t.Error("no guide")
 	}
+	// the guide is read before there is a building; everything else needs one
+	guide, _ := at(ai.must("read_model", map[string]any{"part": "guide"}), "result.text").(string)
+	if !strings.Contains(guide, "What stays out of the model") {
+		t.Error("the guide does not say what to leave out")
+	}
+	for name, args := range map[string]map[string]any{"no building": {"part": "overview"}, "a stranger's": {"part": "guide", "building_id": "01a2a50b-2047-7c22-86d7-feaaae0a3a8e"}} {
+		if _, problem := ai.call("read_model", args); !strings.HasPrefix(problem, "E_NOT_FOUND") {
+			t.Errorf("%s: %q", name, problem)
+		}
+	}
 
 	edit := map[string]any{"building_id": house, "base_version": first, "operations": rename("Salon"), "message": "Wohnzimmer umbenannt"}
 	preview := ai.must("edit_model", edit)
