@@ -896,3 +896,7 @@
 "no object is bound to an entity of Home Assistant yet; see docs/live-view.md": "noch ist kein Objekt mit einer Entität von Home Assistant verknüpft; siehe docs/live-view.md"
 "show lamps, windows, temperatures and valves as your own Home Assistant sees them; read only, stays on this computer": "Lampen, Fenster, Temperaturen und Ventile zeigen, wie dein eigenes Home Assistant sie sieht; nur gelesen, bleibt auf diesem Rechner"
 "with --live: file with url: and token: (default: nosquare/home-assistant.yaml in your configuration directory)": "mit --live: Datei mit url: und token: (sonst: nosquare/home-assistant.yaml in deinem Konfigurationsverzeichnis)"
+"Fed from more than one device, switching one off may not be enough: %s": "Von mehr als einem Gerät gespeist, eines abzuschalten reicht vielleicht nicht: %s"
+"also fed by %s": "auch gespeist von %s"
+"Changed on": "Geändert am"
+"by": "von"
