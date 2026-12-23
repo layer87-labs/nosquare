@@ -74,6 +74,7 @@ export interface Point {
   x: number | null;
   y: number | null;
   sigma_xy: number | null;
+  determined?: boolean;
 }
 export interface Room extends Status {
   id: string;
@@ -260,6 +261,8 @@ export interface Ground {
   /** Of its top below the terrain, null when nobody knows. */
   depth: number | null;
   depth_sigma?: number;
+  /** Who says so; absent without a depth. */
+  depth_provenance?: Provenance;
   sigma: number;
 }
 interface SiteItem extends Status {

@@ -152,7 +152,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     if (part.outside ? state.scope === 'house' || level !== null || state.explode : state.scope === 'plot' && !walk) return HIDDEN;
     if (role === 'footprint' && (state.scope !== 'plot' || walk)) return HIDDEN;
     const member = traced.has(e.id);
-    const isSelected = selected === e.id || marked.has(e.id);
+    const isSelected = role !== 'footprint' && (selected === e.id || marked.has(e.id));
     if (hidden.has(e.id) && !isSelected) return HIDDEN;
     if (!states.has(part.state) && !isSelected) return HIDDEN;
     if (level !== null && !part.levels.includes(level)) return HIDDEN;

@@ -43,7 +43,7 @@ export class Overlay {
     this.clear();
     const t = dict[lang];
 
-    if (state.labels && state.view !== 'walk' && !state.room) {
+    if (state.labels && state.view !== 'walk' && !state.room && state.scope !== 'plot') {
       const alone = engine.level !== null;
       if (alone || state.view === 'top' || state.mode !== 'solid' || state.explode) {
         for (const r of model.geo.rooms) {

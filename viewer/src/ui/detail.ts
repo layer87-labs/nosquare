@@ -1,6 +1,6 @@
-import type { Ground, Layer, P3, Quantity } from '../contract.ts';
+import type { Ground, Layer, P3, Provenance, Quantity } from '../contract.ts';
 import { contentsOfWall, disciplineOf, isShutOff, shutOffValves } from '../disciplines.ts';
-import { AROUND, around, type Buried, closest, depthRange } from '../ground.ts';
+import { AROUND, around, type Buried, closest, depthRange, onSite } from '../ground.ts';
 import { dict, type Lang } from '../i18n.ts';
 import { type LiveState, liveRows } from '../live.ts';
 import { type Entity, isOutside, type Model, nodeOf, type Trace } from '../model.ts';
@@ -72,12 +72,15 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
 
   const size = (d: number[], labels: string[]) => row(labels.join(' × '), format.lengths(d));
 
-  const deep = (x: Buried) => (x.depth === null ? t.deepUnknown : x.depth < 20 ? t.atSurface : `${format.length(x.depth)} ${t.deep}`);
+  /** A depth that nobody saw on site has a ~. */
+  const number = (depth: number, sigma: number | null | undefined, source: Provenance | null | undefined) => `${onSite(source) ? '' : '~ '}${format.number(depth / 1000, 2)} m${sigma ? ` ± ${format.number(sigma / 1000, 2)} m` : ''}`;
+  const guessed = (source: Provenance | null | undefined) => (source && !onSite(source) ? h('p', { class: 'muted warn' }, source === 'plan' ? t.depthPlan : t.depthAssumed) : null);
+  const deep = (x: Buried) => (x.depth === null ? t.deepUnknown : x.depth < 20 ? `${onSite(x.source) ? '' : '~ '}${t.atSurface}` : `${number(x.depth, x.depthSigma, x.source)} ${t.deep}`);
   const depths = (ground: (Ground | null)[]) => {
     const r = depthRange(ground);
     if (!r) return row(t.depth, t.depthUnknown);
     const known = r.max - r.min < 1 ? format.length(r.max) : `${format.length(r.min)} – ${format.length(r.max)}`;
-    row(t.depth, r.gaps ? `${known}, ${t.depthGaps}` : known);
+    row(t.depth, (r.onSite ? '' : '~ ') + (r.gaps ? `${known}, ${t.depthGaps}` : known));
   };
   const crossed = (id: string) => {
     const found = (model.geo.site?.crossings ?? []).filter((x) => x.segments.includes(id));
@@ -95,7 +98,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     section(`${t.buried}${found.length ? ` (${found.length})` : ''}`,
       found.length ? h('button', { class: 'btn', onclick: () => actions.show(found.map((x) => x.id)) }, icon('layers', 14), t.highlight) : null,
       found.length ? h('ul', { class: 'items buried' }, ...found.map((x) => h('li', {}, h('button', { class: 'item', onclick: () => actions.select(x.id) },
-        h('span', { class: 'swatch', style: `background:${swatch(model, x.id)}` }), h('span', { class: 'grow' }, lineName(model, x.id, lang), h('small', {}, `${format.number(x.distance / 1000, 2)} m ± ${format.number(x.sigma / 1000, 2)} m ${t.away}`)), h('small', { class: x.depth === null ? 'warn' : null }, deep(x)))))) : null,
+        h('span', { class: 'swatch', style: `background:${swatch(model, x.id)}` }), h('span', { class: 'grow' }, lineName(model, x.id, lang), h('small', { class: x.depth === null ? 'warn' : null }, deep(x)), h('small', {}, [`${format.number(x.distance / 1000, 2)} m ± ${format.number(x.sigma / 1000, 2)} m ${t.away}`, x.certain ? '' : t.placeUncertain, x.state === 'existing' ? '' : t.states[x.state], x.empty ? t.trenchEmpty : ''].filter(Boolean).join(' · '))))))) : null,
       h('p', { class: 'muted' }, (found.length ? t.buriedNote : t.buriedNone).replace('{d}', within)));
   };
 
@@ -211,7 +214,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       else {
         if (!d.ground) row(f.mounting, format.length(d.mounting_height));
         else if (d.ground.depth === null && d.mounting_height > 0) row(t.aboveGround, format.length(d.mounting_height - (d.size[2] ?? 0) / 2));
-        else row(t.depth, d.ground.depth === null ? t.depthUnknown : `${format.length(d.ground.depth)}${d.ground.depth_sigma ? ` ${format.sigma(d.ground.depth_sigma)}` : ''}`);
+        else row(t.depth, d.ground.depth === null ? t.depthUnknown : number(d.ground.depth, d.ground.depth_sigma, d.ground.depth_provenance));
         size(d.size, [f.width, f.depth, f.height]);
       }
       if (d.gang) row(f.gang, `${d.gang.index + 1} / ${d.gang.count}`);
@@ -221,10 +224,10 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     case 'segment': {
       const d = e.data;
       if (d.ground) {
-        const here = c.spot && closest(d, c.spot);
+        const here = c.spot && closest(model, d, c.spot);
         if (here && here.distance < 500) {
-          section(t.depthHere, h('p', { class: here.depth === null ? 'spot warn' : 'spot' }, here.depth === null ? t.deepUnknown : `${format.length(here.depth)}${here.depthSigma ? ` ${format.sigma(here.depthSigma)}` : ''} ${t.deep}`),
-            here.depth === null ? h('p', { class: 'muted' }, t.depthNote) : null, h('p', { class: 'muted' }, `${f.position} ${format.sigma(here.sigma)}`));
+          section(t.depthHere, h('p', { class: here.depth === null ? 'spot warn' : 'spot' }, here.depth === null ? t.deepUnknown : `${number(here.depth, here.depthSigma, here.source)} ${t.deep}`), guessed(here.source),
+            here.depth === null ? h('p', { class: 'muted' }, t.depthNote) : null, h('p', { class: 'muted' }, `${f.position} ${format.sigma(here.sigma)}${here.certain ? '' : `, ${t.placeUncertain}`}`));
         }
         depths(d.ground);
       }

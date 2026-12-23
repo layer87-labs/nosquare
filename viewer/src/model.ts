@@ -63,12 +63,19 @@ export class Model {
   readonly order = new Map<string, number>();
   readonly storeyIds: string[];
   readonly controls: Control[];
+  private readonly uncertain: Set<string>;
+
+  /** The measurements leave only one place for a point. */
+  placed(point: string | undefined): boolean {
+    return !this.uncertain.has(point ?? '');
+  }
 
   constructor(readonly geo: Geometry) {
     this.storeyIds = [...geo.storeys].sort((a, b) => a.order - b.order).map((s) => s.id);
     this.storeyIds.forEach((id, i) => this.order.set(id, i));
     this.controls = geo.systems.flatMap((s) => s.controls);
 
+    this.uncertain = new Set(geo.points.filter((p) => p.determined === false).map((p) => p.id));
     const pointSigma = new Map(geo.points.map((p) => [p.id, p.sigma_xy]));
     const max = (values: (number | null | undefined)[]) => {
       const known = values.filter((v): v is number => typeof v === 'number');

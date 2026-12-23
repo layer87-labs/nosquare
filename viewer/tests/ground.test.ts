@@ -15,14 +15,33 @@ describe('the ground', () => {
   it('interpolates the depth between two points and keeps it unknown next to one that nobody measured', () => {
     const [a, b, c] = [{ point: 'a', terrain: 0, depth: 400, sigma: 30 }, { point: 'b', terrain: 0, depth: 800, sigma: 50 }, { point: 'c', terrain: 0, depth: null, sigma: 20 }];
     const s = { ...line('g-power-garage'), polyline: [[0, 0, -400], [1000, 0, -800], [2000, 0, 0]], ground: [a, b, c] } as Segment;
-    expect(closest(s, [500, 300])).toMatchObject({ distance: 300, depth: 600, sigma: 50 });
-    expect(closest(s, [1500, 0])).toMatchObject({ distance: 0, depth: null });
-    expect(depthRange(s.ground!)).toEqual({ min: 400, max: 800, gaps: true });
+    expect(closest(model, s, [500, 300])).toMatchObject({ distance: 300, depth: 600, sigma: 50 });
+    expect(closest(model, s, [1500, 0])).toMatchObject({ distance: 0, depth: null });
+    expect(depthRange(s.ground!)).toEqual({ min: 400, max: 800, gaps: true, onSite: false });
+  });
+  it('takes over the weaker source, the state and an uncertain place', () => {
+    const ground = [{ point: 'a', terrain: 0, depth: 750, sigma: 30, depth_provenance: 'survey' }, { point: 'b', terrain: 0, depth: 750, sigma: 30, depth_provenance: 'assumed' }];
+    const s = { ...line('g-power-garage'), state: 'planned', polyline: [[0, 0, -750], [1000, 0, -750]], ground } as Segment;
+    expect(closest(model, s, [500, 0])).toMatchObject({ depth: 750, source: 'assumed', state: 'planned', certain: true });
+    expect(depthRange(s.ground!)).toMatchObject({ onSite: false });
+    expect(depthRange([s.ground![0]])).toMatchObject({ onSite: true });
+    const loose = new Model({ ...model.geo, points: model.geo.points.map((p) => (p.id === 'p-power-1' ? { ...p, determined: false } : p)) });
+    const at = line('g-power-garage').polyline[line('g-power-garage').ground!.findIndex((g) => g?.point === 'p-power-1')];
+    expect(around(loose, at).find((x) => x.id === 'g-power-garage')).toMatchObject({ certain: false });
+  });
+  it('lists a trench without lines, and a device whose depth nobody knows', () => {
+    const site = model.geo.site!;
+    const [trench] = site.trenches;
+    const bare = new Model({ ...model.geo, site: { ...site, trenches: [{ ...trench, segments: [] }] },
+      systems: model.geo.systems.map((s) => ({ ...s, segments: [], nodes: s.nodes.filter((n) => n.id === 'n-garden-hydrant').map((n) => ({ ...n, size: [40, 40, 20], mounting_height: 0, position: [n.position[0], n.position[1], n.ground!.terrain], ground: { ...n.ground!, depth: null } })) })) } as typeof model.geo);
+    expect(around(bare, trench.line[0])).toMatchObject([{ id: trench.id, empty: true }]);
+    const tap = model.geo.systems.flatMap((s) => s.nodes).find((n) => n.id === 'n-garden-hydrant')!;
+    expect(around(bare, tap.position)).toMatchObject([{ id: 'n-garden-hydrant', depth: null }]);
   });
   it('never lists the part of a line inside the house', () => {
     const inside = line('g-power-gate').polyline[1];
-    expect(closest(line('g-power-gate'), inside)!.distance).toBeGreaterThan(500);
-    expect(closest(line('g-power-garage'), inside)!.id).toBe('g-power-garage');
+    expect(closest(model, line('g-power-gate'), inside)!.distance).toBeGreaterThan(500);
+    expect(closest(model, line('g-power-garage'), inside)!.id).toBe('g-power-garage');
   });
   it('tells what lies around a place between house and valves', () => {
     const [x, y] = line('g-irrigation-main').polyline[3];
