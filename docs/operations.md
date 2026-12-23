@@ -218,7 +218,7 @@ Physical backups with write-ahead logs (CloudNativePG, pgBackRest) work as well;
 
 **Rollback:** set the old digest again. One release back always works, because migrations of a release keep what the one before needs. There are no migrations backwards; further back means restoring a backup. Results of the computation belong to a version of the core and are computed again on demand.
 
-**From 0.1.0 to 0.2.0:** no setting changes. Two migrations add columns and a table; nothing is rewritten. Results are computed again the first time somebody opens a building, which takes seconds. After a rollback to 0.1.0, to-do lists and counted fittings are not shown but stay in the versions; a building downloaded from 0.2.0 and uploaded to 0.1.0 loses them. An AI client has to connect again before it may create buildings.
+**From 0.1.0 to 0.2.0:** no setting has to change; `NOSQUARE_LIMIT_AUTOMATIC_VERSIONS_PER_DAY` is new. Three migrations add columns and a table; nothing is rewritten. Results are computed again the first time somebody opens a building, which takes seconds. After a rollback to 0.1.0, to-do lists and counted fittings are not shown but stay in the versions; a building downloaded from 0.2.0 and uploaded to 0.1.0 loses them. An AI client has to connect again before it may create buildings.
 
 A migration that has been released never changes. `db migrate` refuses a database whose migrations differ from its own, for example one created by a build before the first release: export the buildings and start with a new database.
 

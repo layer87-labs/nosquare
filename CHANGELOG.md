@@ -13,7 +13,7 @@ The format of a building is the same, with two new optional files: `model/fittin
 - Server: the to-do list as a page beside the 3D view. Write an entry down for a room or a selected object, take over a finding of the check, answer and clear entries, download the list as PDF or CSV. AI clients read it with `todo_list` and write with `write_entry`.
 - Server: floor plans, sections and elevations as a PDF from the page of a building.
 - Server: new buildings start in the browser, or by an AI client that has been allowed to create them. Such a client can draw the rooms from a floor plan.
-- To-do list (`nosquare todo`): questions, contradictions, jobs and defects with place, person, due date and answer; a finding of `check` can be taken over and follows the measurements; PDF with small plans, or CSV.
+- Server: what an AI client stores without asking has a limit of 50 versions a day and building (`NOSQUARE_LIMIT_AUTOMATIC_VERSIONS_PER_DAY`), and goes first when a building has too many versions.
 - Server: an upload keeps every file of a building. In 0.1.0 a tar.gz archive lost the content of the records of measuring sheets (`sheets/`), and own types more than one directory below `types/` were missing; upload such a building once more. Zip archives kept the records. Files that do not belong to a building are now named after the upload.
 
 ## 0.1.0 (2026-12-24)
