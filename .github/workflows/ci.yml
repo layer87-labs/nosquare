@@ -266,6 +266,8 @@ jobs:
 
   # A foreign program reads the IFC files of the examples.
   ifc:
+    needs: scope
+    if: needs.scope.outputs.everything == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
