@@ -50,7 +50,7 @@ test('nosquare view serves the building on this computer only', async ({ page, r
 });
 
 test('nosquare view --live shows what Home Assistant says and keeps the token', async ({ page }) => {
-  const token = 'invented'.repeat(3);
+  const token = ['invented', 'for', 'this', 'test'].join('-');
   const states = new Map(Object.entries({ 'light.kitchen': 'on', 'light.hall': 'on', 'light.study': 'off', 'binary_sensor.kitchen_window': 'on', 'binary_sensor.living_window': 'off', 'valve.main_water': 'open' }));
   const asked: string[] = [];
   const home = createServer((request, response) => {
