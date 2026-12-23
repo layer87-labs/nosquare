@@ -27,6 +27,7 @@ flowchart LR
 | `building` | loads, checks and extends a building through a small storage interface |
 | `solve` | interface for the adjustment, the robust solver, advice on the next measurement |
 | `geometry` | derives `geometry.json` and `report.json` from a building |
+| `ifc` | the building as IFC4 for BIM programs, see [ifc.md](ifc.md) |
 | `advice` | which measurements help most next, from the catalogue of the measuring sheet |
 | `object` | templates of free objects: library, arithmetic, solids |
 | `furniture`, `property` | put objects into rooms; record, dictate and list properties, CSV |

@@ -134,6 +134,7 @@ func commands() []command {
 		{"view", "[directory]", "show the building in 3D in the browser", viewCommand},
 		{"export csv", "[directory]", "write a table of objects and their properties", exportCSVCommand},
 		{"export html", "[directory]", "write the 3D view as one file that works offline", exportCommand},
+		{"export ifc", "[directory or geometry.json]", "write the building as IFC4 for BIM programs", exportIFCCommand},
 		{"serve", "", "run the server for several people, see docs/operations.md", serveCommand},
 		{"db migrate", "", "bring the database of the server up to date", migrateCommand},
 		{"db verify", "", "check every stored file against its hash", verifyCommand},

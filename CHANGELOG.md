@@ -5,6 +5,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 ## Unreleased
 
 - Live view (`nosquare view --live`): lamps, open windows and doors, temperatures and valves in the 3D view, read from your own Home Assistant. Read only, and nothing of it leaves your computer: see [docs/live-view.md](docs/live-view.md).
+- IFC4 export for BIM programs (`nosquare export ifc`): storeys, rooms, walls with their layers, openings, windows, doors, slabs, roofs, stairs, beams and columns. Every object says whether it was measured. Pipes, cables and furniture are not in the file yet.
 
 ## 0.2.0 (2026-12-24)
 

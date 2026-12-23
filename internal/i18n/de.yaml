@@ -733,3 +733,8 @@
 "no object is bound to an entity of Home Assistant yet; see docs/live-view.md": "noch ist kein Objekt mit einer Entität von Home Assistant verknüpft; siehe docs/live-view.md"
 "show lamps, windows, temperatures and valves as your own Home Assistant sees them; read only, stays on this computer": "Lampen, Fenster, Temperaturen und Ventile zeigen, wie dein eigenes Home Assistant sie sieht; nur gelesen, bleibt auf diesem Rechner"
 "with --live: file with url: and token: (default: nosquare/home-assistant.yaml in your configuration directory)": "mit --live: Datei mit url: und token: (sonst: nosquare/home-assistant.yaml in deinem Konfigurationsverzeichnis)"
+"write the building as IFC4 for BIM programs": "das Gebäude als IFC4 für BIM-Programme schreiben"
+"file to write (default: <building>.ifc in the current directory)": "Zieldatei (sonst <Gebäude>.ifc im aktuellen Verzeichnis)"
+"%d storeys, %d rooms, %d walls, %d openings, %d slabs": "%d Geschosse, %d Räume, %d Wände, %d Öffnungen, %d Decken"
+"pipes, cables, furniture and the plot are not in an IFC file yet": "Leitungen, Möbel und Grundstück stehen noch nicht in einer IFC-Datei"
+"open the file in a BIM program or in a viewer for IFC": "die Datei in einem BIM-Programm oder einem Betrachter für IFC öffnen"
