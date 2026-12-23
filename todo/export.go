@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/i18n"
 	"github.com/layer87-labs/nosquare/internal/pdf"
@@ -60,6 +61,8 @@ type Letter struct {
 const (
 	planWidth, planHeight = 250.0, 190.0
 	answerLines           = 3
+	// maxPrinted keeps a printed list to what somebody can work through; it is checked before anything is drawn.
+	maxPrinted = 2000
 )
 
 // WritePDF prints the list: a small plan per storey with the numbers, then every entry with room for the answer.
@@ -72,6 +75,9 @@ func WritePDF(out io.Writer, g *geometry.Result, b *building.Building, items []I
 }
 
 func document(g *geometry.Result, b *building.Building, items []Item, letter Letter, lang string) (*pdf.Document, error) {
+	if len(items) > maxPrinted {
+		return nil, fault.New(fault.Limit, "pdf", "more than %d entries do not fit on paper; filter by state, room, kind or person", maxPrinted)
+	}
 	f, err := pdf.NewFlow()
 	if err != nil {
 		return nil, err
@@ -164,16 +170,38 @@ func plans(f *pdf.Flow, g *geometry.Result, b *building.Building, items []Item, 
 			stroke := pdf.Grey
 			f.Page.Polygon(ring, pdf.Shaded, &stroke)
 		}
-		var used []pdf.Point
+		// entries at one place share a mark
+		var spots []string
+		numbers := map[string][]int{}
 		for _, m := range marks {
-			spot := at(p.at[m.Place])
-			// several entries at one spot stand beside each other
-			for slices.ContainsFunc(used, func(u pdf.Point) bool { return abs(u.X-spot.X) < 13 && abs(u.Y-spot.Y) < 13 }) {
-				spot.X += 13
+			if numbers[m.Place] == nil {
+				spots = append(spots, m.Place)
+			}
+			numbers[m.Place] = append(numbers[m.Place], m.Number)
+		}
+		var used []pdf.Point
+		for _, place := range spots {
+			label := strconv.Itoa(numbers[place][0])
+			switch n := len(numbers[place]); {
+			case n == 2:
+				label += ", " + strconv.Itoa(numbers[place][1])
+			case n > 2:
+				label += " +" + strconv.Itoa(n-1)
+			}
+			half := max(f.Doc.TextWidth(label, pdf.Bold, 7)/2+3, 6.5)
+			spot := at(p.at[place])
+			// places close to each other stand beside each other, a few times over
+			for range 8 {
+				if !slices.ContainsFunc(used, func(u pdf.Point) bool { return abs(u.X-spot.X) < 2*half && abs(u.Y-spot.Y) < 13 }) {
+					break
+				}
+				spot.Y -= 13
 			}
 			used = append(used, spot)
-			f.Page.Circle(spot.X, spot.Y, 6.5, pdf.Black)
-			f.Text(spot.X, spot.Y-2.5, strconv.Itoa(m.Number), 7, pdf.Bold, pdf.Color{R: 1, G: 1, B: 1}, pdf.Center, 0)
+			f.Page.Circle(spot.X-half+6.5, spot.Y, 6.5, pdf.Black)
+			f.Page.Circle(spot.X+half-6.5, spot.Y, 6.5, pdf.Black)
+			f.Page.Rect(spot.X-half+6.5, spot.Y-6.5, 2*half-13, 13, pdf.Black)
+			f.Text(spot.X, spot.Y-2.5, label, 7, pdf.Bold, pdf.Color{R: 1, G: 1, B: 1}, pdf.Center, 0)
 		}
 		column = 1 - column
 	}

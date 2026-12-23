@@ -46,7 +46,7 @@ func (f entryFlags) apply(b *building.Building, e *building.Entry) {
 		from *string
 		to   *string
 	}{"kind": {f.kind, &e.Kind}, "text": {f.text, &e.Text}, "who": {f.who, &e.Who}, "due": {f.due, &e.Due},
-		"state": {f.state, &e.State}, "answer": {f.answer, &e.Answer}, "by": {f.by, &e.By}} {
+		"answer": {f.answer, &e.Answer}, "by": {f.by, &e.By}} {
 		if given[name] {
 			*part.to = strings.TrimSpace(*part.from)
 		}
@@ -57,8 +57,11 @@ func (f entryFlags) apply(b *building.Building, e *building.Entry) {
 			e.Place = room
 		}
 	}
-	if given["answer"] || given["state"] && e.State != "open" {
+	if given["answer"] {
 		e.Answered = today()
+	}
+	if given["state"] {
+		e.SetState(strings.TrimSpace(*f.state), today())
 	}
 }
 

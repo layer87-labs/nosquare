@@ -49,7 +49,7 @@ func Of(b *building.Building, g *geometry.Result, findings []check.Finding, filt
 		case e.Finding == "" || e.State == "dropped":
 		case open[e.Finding] && e.State == "cleared":
 			item.Now, item.Note = "open", i18n.T(lang, "the check still reports it")
-		case !open[e.Finding] && e.State == "open":
+		case !open[e.Finding] && e.State == "open" && !e.Reopened:
 			item.Now, item.Note = "cleared", i18n.T(lang, "the check no longer reports it")
 		}
 		item.Room, item.Storey = p.room[e.Place], p.storey[e.Place]

@@ -31,6 +31,17 @@ type Entry struct {
 	Date     string `json:"date,omitempty"`
 	By       string `json:"by,omitempty"`
 	Finding  string `json:"finding,omitempty"` // id of a finding of check
+	// Reopened says that a person opened an entry again that is tied to a finding: the check does not close it then.
+	Reopened bool `json:"reopened,omitempty"`
+}
+
+// SetState is what a person does to the state of an entry, on the given day. Opening it again takes the date of the
+// answer away, and keeps the check from closing it by itself.
+func (e *Entry) SetState(state, date string) {
+	e.State, e.Answered, e.Reopened = state, date, false
+	if state == "open" {
+		e.Answered, e.Reopened = "", e.Finding != ""
+	}
 }
 
 // Kinds and states of entries.
@@ -54,7 +65,8 @@ func (e Entry) Number() int {
 	return n
 }
 
-func (b *Building) checkEntry(e Entry) error {
+// checkEntry checks an entry; before is the one it replaces, or the zero value.
+func (b *Building) checkEntry(e, before Entry) error {
 	switch {
 	case !slices.Contains(EntryKinds, e.Kind):
 		return fault.New(fault.Usage, "kind", "has to be question, contradiction, job or defect")
@@ -72,7 +84,8 @@ func (b *Building) checkEntry(e Entry) error {
 			return fault.New(fault.Usage, date, "has to be a date as YYYY-MM-DD")
 		}
 	}
-	if e.Place != "" {
+	// an object may have been taken out of the model since; the entry can still be answered
+	if e.Place != "" && e.Place != before.Place {
 		if _, there := b.index[e.Place]; !there {
 			return fault.New(fault.Ref, e.Place, "there is no such object")
 		}
@@ -85,11 +98,15 @@ func (b *Building) SetEntry(ctx context.Context, store Store, e Entry) (Entry, e
 	if e.State == "" {
 		e.State = "open"
 	}
-	if err := b.checkEntry(e); err != nil {
-		return e, err
-	}
 	all := slices.Clone(b.Entries)
 	i := slices.IndexFunc(all, func(o Entry) bool { return o.ID == e.ID })
+	var before Entry
+	if i >= 0 {
+		before = all[i]
+	}
+	if err := b.checkEntry(e, before); err != nil {
+		return e, err
+	}
 	switch {
 	case e.ID == "":
 		last := 0
@@ -129,6 +146,9 @@ func writeEntries(ctx context.Context, store Store, all []Entry) error {
 			if v != "" {
 				value[key] = v
 			}
+		}
+		if e.Reopened {
+			value["reopened"] = true
 		}
 		node, err := canon.FromValue(value)
 		if err != nil {

@@ -22,3 +22,11 @@ func TestPDFLayout(t *testing.T) {
 		t.Errorf("%d pages, on top of each other: %q", doc.Pages(), clashes[:min(len(clashes), 5)])
 	}
 }
+
+// More entries than fit on paper are refused before anything is drawn.
+func TestTooMany(t *testing.T) {
+	_, err := document(&geometry.Result{Geometry: &geometry.Geometry{}}, &building.Building{}, make([]Item, maxPrinted+1), Letter{}, "en")
+	if err == nil {
+		t.Error("accepted")
+	}
+}

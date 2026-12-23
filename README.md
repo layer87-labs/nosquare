@@ -21,16 +21,16 @@ These three buildings are invented. They are in [examples](examples), with every
 
 ## Install
 
-Nosquare is one program file for Linux, macOS and Windows. Finished downloads come with the first release. Until then, build it from a checkout; that needs [Go](https://go.dev/dl/) and [Node.js](https://nodejs.org/) 24:
+Nosquare is one program file for Linux, macOS and Windows. Download the archive for your system from the [releases page](https://github.com/layer87-labs/nosquare/releases/latest), unpack it and put `nosquare` into a folder of your `PATH`. macOS and Windows warn before the first start, because the program is not signed by a registered developer: [what to do, and how to check a download](SECURITY.md#check-a-download).
+
+To see the house above, take the examples from a checkout:
 
 ```sh
-git clone https://github.com/layer87-labs/nosquare && cd nosquare
-npm --prefix viewer ci && npm --prefix viewer run build
-go build -tags viewer ./cmd/nosquare
-./nosquare view examples/detached-house        # the house above, in your browser
+git clone https://github.com/layer87-labs/nosquare
+nosquare view nosquare/examples/detached-house        # opens your browser
 ```
 
-Only the command line, without the 3D view: `go install github.com/layer87-labs/nosquare/cmd/nosquare@latest`.
+For several people: the server is the image `ghcr.io/layer87-labs/nosquare` with the chart `oci://ghcr.io/layer87-labs/charts/nosquare`, see [running the server](docs/operations.md). To build the program yourself, see [contributing](CONTRIBUTING.md#set-up).
 
 ## Your first building in ten minutes
 

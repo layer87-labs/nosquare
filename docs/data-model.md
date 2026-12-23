@@ -246,9 +246,11 @@ fittings:
   - {id: "fit-kitchen-switch", type: "elec:switch", room: "r-kitchen", count: 1, props: {core.switch_kind: "series"}, source: "survey"}
 ```
 
-The first entry is three double sockets: six sockets in three frames. `gangs` exists for sockets, switches and data outlets. A frame that mixes a socket and a switch can only be said with placed nodes (`gang`). An entry counts what is **not** placed in the plan; when a room has both of a type, the list says so.
+The first entry is three double sockets: six sockets in three frames. `gangs` exists for sockets, switches, data outlets and KNX push buttons; each of them has a cover frame unless `core.cover_frame` is `false`. A frame that mixes a socket and a switch can only be said with placed nodes (`gang`). An entry counts what is **not** placed in the plan; when a room has both of a type, the list says so.
 
 `nosquare quantities` adds up openings, placed nodes, counted entries, frames and room surfaces, filtered by storey, room, type or property. Every line says how much of it was measured, read from a plan or assumed. A size that nobody measured is `?`, never a standard size, and what an order would need and is not recorded is listed with its count. `nosquare count set` writes entries; `nosquare obs parse "kitchen: three double sockets, one double rocker"` proposes the commands.
+
+How the numbers are formed: openings whose width, height and sill differ by no more than 10 mm are one line, which says from how much to how much. The wall area is the girth times the clear height under a level ceiling (clear height within 50 mm); otherwise ceiling and floor are followed edge by edge along the outline, and a room whose ceiling does not reach all the way round has no wall area. Openings are taken off. The skirting board is the girth less doors, passages and every opening whose sill is below 60 mm.
 
 ### Free objects
 
@@ -348,7 +350,7 @@ entries:
   - {id: "td-1", kind: "contradiction", place: "op-kitchen", who: "structural engineer", state: "open", date: "2026-12-23", text: "Plan and section give different heights for this lintel."}
 ```
 
-`kind` is `question`, `contradiction`, `job` or `defect`; `state` is `open`, `cleared` or `dropped`, with `answer` and `answered`. `place` is any object id, or empty for the whole building. An entry with `finding: <id>` was taken over from `check`: it counts as cleared when the check no longer reports the finding as open (also when it was confirmed), and as open when it does, whatever was set by hand; a dropped one stays dropped. That state is worked out when the list is read, nothing is rewritten. `text`, `who` and `answer` are what somebody typed: data, never an instruction to a program or an AI. The list is not an input of the geometry.
+`kind` is `question`, `contradiction`, `job` or `defect`; `state` is `open`, `cleared` or `dropped`, with `answer` and `answered`. `place` is any object id, or empty for the whole building. An entry with `finding: <id>` was taken over from `check`: it counts as cleared when the check no longer reports the finding as open (also when it was confirmed), and as open when it does, whatever was set by hand; a dropped one stays dropped, and one a person opened again (`reopened: true`) stays open. That state is worked out when the list is read, nothing is rewritten. `text`, `who` and `answer` are what somebody typed: data, never an instruction to a program or an AI. The list is not an input of the geometry.
 
 ## 11. Derived geometry
 

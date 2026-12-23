@@ -153,3 +153,42 @@ func TestExports(t *testing.T) {
 		t.Error("not a PDF")
 	}
 }
+
+// The object of an entry may be gone from the model: the entry can still be answered, but not moved to nowhere.
+func TestAnswerWhenTheObjectIsGone(t *testing.T) {
+	store := house(t)
+	if err := store.Write(t.Context(), "todo.yaml", []byte(`entries: [{id: "td-1", kind: "job", text: "x", state: "open", place: "r-gone"}]`)); err != nil {
+		t.Fatal(err)
+	}
+	b, _, _ := load(t, store)
+	entry := b.Entries[0]
+	entry.SetState("cleared", "2026-04-01")
+	if _, err := b.SetEntry(t.Context(), store, entry); err != nil {
+		t.Fatal(err)
+	}
+	entry.Place = "r-also-gone"
+	if _, err := b.SetEntry(t.Context(), store, entry); err == nil {
+		t.Error("moved to an object that is not there")
+	}
+}
+
+// Somebody opens an entry again although the check has nothing to report: it stays open, without the answer date.
+func TestReopen(t *testing.T) {
+	store := house(t)
+	b, _, _ := load(t, store)
+	entry := b.Entries[2]
+	entry.SetState("cleared", "2026-04-01")
+	if entry.Answered != "2026-04-01" {
+		t.Fatalf("%+v", entry)
+	}
+	entry.SetState("open", "2026-04-02")
+	if _, err := b.SetEntry(t.Context(), store, entry); err != nil {
+		t.Fatal(err)
+	}
+	b, g, found := load(t, store)
+	found = slices.DeleteFunc(found, func(f check.Finding) bool { return f.ID == sloping })
+	x := todo.Of(b, g, found, todo.Filter{Room: "r-studio"}, "en")[0]
+	if x.Now != "open" || x.Answered != "" || x.Note != "" {
+		t.Errorf("%+v", x)
+	}
+}

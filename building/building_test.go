@@ -3,6 +3,7 @@ package building_test
 import (
 	"bytes"
 	"context"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -232,6 +233,73 @@ func FuzzLoad(f *testing.F) {
 		b, err := building.Load(t.Context(), storage.NewMemory(changed), building.Limits{})
 		if err == nil {
 			b.InputHash()
+		}
+	})
+}
+
+// Whatever model/fittings.yaml holds is refused or loads; what loads can be written and loads again.
+func FuzzFittings(f *testing.F) {
+	store := example(f, "terraced-house")
+	f.Add([]byte(`fittings: [{id: "fit-a", type: "elec:socket", room: "r-kitchen", count: 3, gangs: 2}]`))
+	f.Add([]byte("fittings:\n  - {id: fit-a, type: \"x:y\", room: r-kitchen, count: 1, props: {a.b: [1, {c: null}]}, note: \"=1\"}\n"))
+	names, err := store.List(f.Context(), ".")
+	if err != nil {
+		f.Fatal(err)
+	}
+	files := map[string][]byte{}
+	for _, name := range names {
+		if !strings.HasPrefix(name, "derived/") {
+			files[name] = []byte(read(f, store, name))
+		}
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		changed := maps.Clone(files)
+		changed["model/fittings.yaml"] = bytes.Clone(data)
+		memory := storage.NewMemory(changed)
+		b, err := building.Load(t.Context(), memory, building.Limits{})
+		if err != nil {
+			return
+		}
+		if _, err := b.SetFittings(t.Context(), memory, nil); err != nil {
+			t.Fatalf("%q loads but cannot be written: %v", data, err)
+		}
+		after, err := building.Load(t.Context(), memory, building.Limits{})
+		if err != nil || len(after.Fittings) != len(b.Fittings) {
+			t.Fatalf("%q: written it is %v", data, err)
+		}
+	})
+}
+
+// Whatever todo.yaml holds is refused or loads; what loads can be written and loads again.
+func FuzzEntries(f *testing.F) {
+	store := example(f, "terraced-house")
+	f.Add([]byte(`entries: [{id: "td-1", kind: "job", text: "x", state: "open", place: "r-kitchen", reopened: true}]`))
+	f.Add([]byte("entries:\n  - {id: td-7, kind: question, text: \"=1\\n2\", state: cleared, place: r-gone, answered: \"2026-13-40\"}\n"))
+	names, err := store.List(f.Context(), ".")
+	if err != nil {
+		f.Fatal(err)
+	}
+	files := map[string][]byte{}
+	for _, name := range names {
+		if !strings.HasPrefix(name, "derived/") {
+			files[name] = []byte(read(f, store, name))
+		}
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		changed := maps.Clone(files)
+		changed["todo.yaml"] = bytes.Clone(data)
+		memory := storage.NewMemory(changed)
+		b, err := building.Load(t.Context(), memory, building.Limits{})
+		if err != nil {
+			return
+		}
+		// one more entry writes all of them again
+		if _, err := b.SetEntry(t.Context(), memory, building.Entry{Kind: "job", Text: "x"}); err != nil {
+			return // full, or the numbers are used up
+		}
+		after, err := building.Load(t.Context(), memory, building.Limits{})
+		if err != nil || len(after.Entries) != len(b.Entries)+1 {
+			t.Fatalf("%q: written it is %v", data, err)
 		}
 	})
 }
