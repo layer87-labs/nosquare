@@ -35,6 +35,7 @@ flowchart LR
 | `survey` | what can be measured, sheets, import, dictation, fixtures |
 | `storage` | directory and memory |
 | `internal/plane` | polygons, offsets, triangles; the only place that knows the geometry library |
+| `internal/homeassistant` | reads states of a home for `nosquare view --live`; the server must not import it, a test holds that |
 | `internal/pdf` | writes and reads PDF forms |
 | `internal/synth`, `internal/cmd/benchmark` | random houses with known coordinates and the benchmark of the solver; for development, not part of a release |
 

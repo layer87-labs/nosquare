@@ -10,11 +10,12 @@ const geo = load('detached-house');
 const model = new Model(geo);
 
 describe('disciplines', () => {
-  it('sorts the systems of the detached house into water, power and control', () => {
+  it('sorts the systems of the detached house into water, irrigation, power and control', () => {
     expect(Object.fromEntries(disciplineGroups(model))).toEqual({
-      water: ['sys-cold-water', 'sys-heating', 'sys-hot-water', 'sys-waste-water'],
-      power: ['sys-circuit-bedrooms', 'sys-circuit-cooker', 'sys-circuit-heat-pump', 'sys-circuit-kitchen', 'sys-circuit-lights', 'sys-circuit-living', 'sys-circuit-north', 'sys-circuit-study', 'sys-circuit-utility', 'sys-supply'],
-      control: ['sys-knx', 'sys-network'],
+      water: ['sys-cold-water', 'sys-heating', 'sys-hot-water', 'sys-rain-water', 'sys-waste-water'],
+      irrigation: ['sys-irrigation'],
+      power: ['sys-circuit-bedrooms', 'sys-circuit-cooker', 'sys-circuit-heat-pump', 'sys-circuit-kitchen', 'sys-circuit-lights', 'sys-circuit-living', 'sys-circuit-north', 'sys-circuit-outdoors', 'sys-circuit-study', 'sys-circuit-utility', 'sys-supply'],
+      control: ['sys-gate-control', 'sys-knx', 'sys-network'],
     });
   });
   it('finds gas and the flue in the terraced house, and air in the office', () => {
@@ -26,12 +27,12 @@ describe('disciplines', () => {
     const own = structuredClone(geo);
     own.types['net:knx'].discipline = 'security';
     expect(disciplineGroups(new Model(own)).get('security')).toEqual(['sys-knx']);
-    expect(disciplineGroups(new Model(own)).get('control')).toEqual(['sys-network']);
+    expect(disciplineGroups(new Model(own)).get('control')).toEqual(['sys-gate-control', 'sys-network']);
   });
   it('has a short link that opens see-through', () => {
     const s = decodeState('group=water', model);
     expect(s.mode).toBe('xray');
-    expect(s.systems).toEqual(['sys-cold-water', 'sys-heating', 'sys-hot-water', 'sys-waste-water']);
+    expect(s.systems).toEqual(['sys-cold-water', 'sys-heating', 'sys-hot-water', 'sys-rain-water', 'sys-waste-water']);
     expect(encodeState(s, model)).toBe('group=water');
     expect(encodeState({ ...s, systems: [...s.systems, 'sys-knx'] }, model)).toBe('group=water&layers=net:knx');
     expect(encodeState({ ...initialState(), systems: s.systems }, model)).toBe('group=water&mode=solid');

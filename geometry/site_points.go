@@ -33,7 +33,7 @@ type plot struct {
 	sigmas   map[string]float64
 	surface  *plane.Surface
 	house    []plane.Ring // its plan where it stands in the terrain
-	measured bool // at least one height was
+	measured bool         // at least one height was
 
 	residuals []solve.Residual // of the heights
 }

@@ -382,7 +382,7 @@ bindings:
   - {target: "op-parlour-window-1", entity: "binary_sensor.parlour_window", role: "open"}
 ```
 
-The viewer card resolves entities through the `hass` object it is given; no token and no entity state is stored in the model. `check` can compare against an exported entity list and report bindings that point nowhere.
+`nosquare view --live` reads the states of the entities on your own computer and shows them in the 3D view, see [live-view.md](live-view.md). No token and no state is stored in the model. `check` can compare against an exported entity list and report bindings that point nowhere.
 
 ## 13. The plot
 
