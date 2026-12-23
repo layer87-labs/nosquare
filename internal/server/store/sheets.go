@@ -25,7 +25,7 @@ func (t *Tx) SaveSheet(ctx context.Context, building, id string, record []byte, 
 		return err
 	}
 	if b.StoredBytes > limits.StoredBytes {
-		return &QuotaError{"stored_bytes", limits.StoredBytes}
+		return &QuotaError{Quota: "stored_bytes", Limit: limits.StoredBytes}
 	}
 	return t.ownerHasRoom(ctx, building, limits)
 }

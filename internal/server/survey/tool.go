@@ -312,6 +312,9 @@ func page[T any](items []T, offset, limit, bytes int) (shown []T, next int) {
 	shown = []T{}
 	for i := max(offset, 0); i < len(items); i++ {
 		data, err := canon.JSON(items[i])
+		if err == nil {
+			data, err = json.Marshal(json.RawMessage(data)) // as it is sent, where < > & take six bytes each
+		}
 		if err != nil {
 			continue
 		}

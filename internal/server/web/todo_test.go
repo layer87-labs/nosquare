@@ -245,6 +245,9 @@ func TestAnAILeavesRoomForPeople(t *testing.T) {
 		"observations": []map[string]any{{"kind": "note", "note": "x"}}}); !strings.HasPrefix(problem, "E_QUOTA_AUTOMATIC_PER_DAY") {
 		t.Errorf("measurements beyond the share: %q", problem)
 	}
+	if _, problem := ai.call("write_entry", third); !strings.Contains(problem, "This goes on 20") || !strings.Contains(problem, "in the browser at once") {
+		t.Errorf("when it goes on: %q", problem)
+	}
 	if a := ada.post(base, "text", "mine"); a.Status != http.StatusSeeOther {
 		t.Errorf("the person: %d", a.Status)
 	}
@@ -279,5 +282,37 @@ func TestNewEntriesAtTheSameTime(t *testing.T) {
 		if status[n] != http.StatusSeeOther || !strings.Contains(page, fmt.Sprint("parallel ", n)) {
 			t.Errorf("entry %d: %d", n, status[n])
 		}
+	}
+}
+
+// Threat: an AI client that confirms its own changes uses up the day. A quarter of the versions is for people.
+func TestConfirmedChangesLeaveRoomToo(t *testing.T) {
+	i := start(t, func(c *config.Config) { c.Limits.VersionsPerDay = 8 })
+	i.publish()
+	ada := i.person("ada@example.org")
+	base := ada.terrace() // the first version
+	house := strings.Split(base, "/")[2]
+	ai := ada.connect(true, house)
+	write := func(n int) string {
+		change := map[string]any{"building_id": house, "base_version": at(ai.must("todo_list", map[string]any{"building_id": house}), "head_version.id"),
+			"number": 1, "answer": fmt.Sprint("answer ", n)}
+		shown, problem := ai.call("write_entry", change)
+		if problem != "" {
+			return problem
+		}
+		change["confirm"] = shown["confirm"]
+		_, problem = ai.call("write_entry", change)
+		return problem
+	}
+	for n := range 6 {
+		if problem := write(n); problem != "" {
+			t.Fatalf("change %d: %s", n, problem)
+		}
+	}
+	if problem := write(6); !strings.HasPrefix(problem, "E_QUOTA_CLIENTS_PER_DAY: AI clients may store 6 versions of a building a day") || !strings.Contains(problem, "This goes on 20") {
+		t.Errorf("the seventh: %q", problem)
+	}
+	if a := ada.post(base, "text", "mine"); a.Status != http.StatusSeeOther {
+		t.Errorf("the person: %d", a.Status)
 	}
 }

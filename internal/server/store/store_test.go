@@ -23,7 +23,7 @@ import (
 	"github.com/layer87-labs/nosquare/internal/server/testdb"
 )
 
-var limits = store.VersionLimits{StoredBytes: 20 << 20, PerDay: 200, Versions: 500, Buildings: 10}
+var limits = store.VersionLimits{StoredBytes: 20 << 20, PerDay: 200, Clients: 150, Versions: 500, Buildings: 10}
 
 type world struct {
 	*testdb.DB

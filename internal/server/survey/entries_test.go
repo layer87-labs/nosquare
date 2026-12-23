@@ -2,6 +2,8 @@ package survey
 
 import (
 	"fmt"
+	"maps"
+	"strings"
 	"testing"
 
 	"github.com/layer87-labs/nosquare/fault"
@@ -24,6 +26,19 @@ func TestLongToDoList(t *testing.T) {
 		rest, _ := asked(t, p, files, Tool{Name: name, Language: "en", Args: []byte(`{"offset":2999}`)})
 		if len(rest["entries"].([]any)) != 1 || rest["next_offset"] != nil {
 			t.Errorf("%s: the end is %v", name, rest["next_offset"])
+		}
+	}
+	// characters that are written out where they are sent
+	text = "entries:\n"
+	for n := range 60 {
+		text += fmt.Sprintf("  - {id: td-%d, kind: job, state: open, text: \"%s\"}\n", n+1, strings.Repeat("<", 4000))
+	}
+	wide := maps.Clone(files)
+	wide["todo.yaml"] = []byte(text)
+	for name, want := range map[string]int{ToolTodo: 1, ToolList: 8} {
+		first, _ := asked(t, p, wide, Tool{Name: name, Language: "en", Args: []byte(`{}`)})
+		if n := len(first["entries"].([]any)); n != want || first["next_offset"] != float64(want) {
+			t.Errorf("%s: %d entries of 24 kB, want %d", name, n, want)
 		}
 	}
 	if _, err := p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolList, Args: []byte(`{"format":"pdf"}`)}}); fault.CodeOf(err) != fault.Limit {

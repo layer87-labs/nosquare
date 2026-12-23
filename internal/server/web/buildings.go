@@ -24,7 +24,8 @@ import (
 // What pages and API share ------------------------------------------------------------------------------------------------
 
 func (s *Server) versionLimits() store.VersionLimits {
-	return store.VersionLimits{StoredBytes: s.Config.Limits.StoredBytes, Versions: s.Config.Limits.Versions, PerDay: s.Config.Limits.VersionsPerDay, Automatic: s.Config.Limits.AutomaticPerDay, Buildings: s.Config.Limits.Buildings}
+	perDay := s.Config.Limits.VersionsPerDay // a quarter is left for people
+	return store.VersionLimits{Clients: perDay - perDay/4, StoredBytes: s.Config.Limits.StoredBytes, Versions: s.Config.Limits.Versions, PerDay: s.Config.Limits.VersionsPerDay, Automatic: s.Config.Limits.AutomaticPerDay, Buildings: s.Config.Limits.Buildings}
 }
 
 // buildingID takes an id from the path. Whatever cannot be an id does not exist.
