@@ -1,0 +1,100 @@
+import type { Ground, Node, P2, P3, Segment, Site } from './contract.ts';
+import type { Model } from './model.ts';
+
+/** How far around a place lines are listed, mm. */
+export const AROUND = 1000;
+
+export interface Buried {
+  id: string;
+  /** In plan, mm. */
+  distance: number;
+  /** Of its top below the ground; null when nobody knows. */
+  depth: number | null;
+  depthSigma: number | null;
+  /** How far its place in plan may be off. */
+  sigma: number;
+}
+
+/** Legs of a line that run outside: at least one end is a point of the plot. */
+export const outsideLeg = (s: Segment, i: number): boolean => !!s.ground && !!(s.ground[i] ?? s.ground[i + 1]);
+
+/** Cuts a line where it leaves the house: runs of points, inside and outside by turns. */
+export function runsOf(s: Segment): { outside: boolean; line: P3[] }[] {
+  const runs: { outside: boolean; line: P3[] }[] = [];
+  for (let i = 0; i + 1 < s.polyline.length; i++) {
+    const outside = outsideLeg(s, i);
+    const last = runs.at(-1);
+    if (last?.outside === outside) last.line.push(s.polyline[i + 1]);
+    else runs.push({ outside, line: [s.polyline[i], s.polyline[i + 1]] });
+  }
+  return runs;
+}
+
+/** Where a line passes a place in the garden, and how deep it lies there. Null for a line that stays in the house. */
+export function closest(s: Segment, at: ArrayLike<number>): Buried | null {
+  let best: Buried | null = null;
+  for (let i = 0; i + 1 < s.polyline.length; i++) {
+    if (!outsideLeg(s, i)) continue;
+    const [a, b] = [s.polyline[i], s.polyline[i + 1]];
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const length = dx * dx + dy * dy;
+    const t = length ? Math.min(1, Math.max(0, ((at[0] - a[0]) * dx + (at[1] - a[1]) * dy) / length)) : 0;
+    const distance = Math.hypot(a[0] + dx * t - at[0], a[1] + dy * t - at[1]);
+    // At a device the line has no depth of its own: that of the only other end of the leg holds there when both share a place.
+    const [p, q] = [s.ground![i], s.ground![i + 1]];
+    const same = length < 1;
+    const one = p ?? q!;
+    const known = p && q ? p.depth !== null && q.depth !== null : same && one.depth !== null;
+    if (best && (distance > best.distance || (distance === best.distance && !(known && best.depth === null)))) continue;
+    const between = (x: number, y: number) => x + (y - x) * t;
+    best = {
+      id: s.id, distance, sigma: Math.max(p?.sigma ?? 0, q?.sigma ?? 0),
+      depth: !known ? null : p && q ? between(p.depth!, q.depth!) : one.depth,
+      depthSigma: !known ? null : Math.max(p?.depth_sigma ?? 0, q?.depth_sigma ?? 0) || null,
+    };
+  }
+  return best;
+}
+
+/** Lines and devices in the ground around a place, the nearest first. What is only roughly placed is listed from further away. */
+export function around(model: Model, at: ArrayLike<number>, within = AROUND): Buried[] {
+  const found: Buried[] = [];
+  for (const system of model.geo.systems) {
+    for (const s of system.segments) {
+      const x = s.state === 'removed' ? null : closest(s, at);
+      if (x && x.distance - 2 * x.sigma <= within) found.push(x);
+    }
+    for (const n of system.nodes) {
+      if (!n.ground || n.state === 'removed' || !underground(n)) continue;
+      const distance = Math.max(0, Math.hypot(n.position[0] - at[0], n.position[1] - at[1]) - Math.max(n.size[0] ?? 0, n.size[1] ?? 0) / 2);
+      if (distance - 2 * n.ground.sigma <= within) found.push({ id: n.id, distance, depth: n.ground.depth, depthSigma: n.ground.depth_sigma ?? null, sigma: n.ground.sigma });
+    }
+  }
+  return found.sort((a, b) => a.distance - b.distance);
+}
+
+/** At least a part of the device lies in the ground. */
+const underground = (n: Node) => n.position[2] - (n.size[2] ?? 0) / 2 < n.ground!.terrain - 20;
+/** Nothing of the device shows above the ground. */
+export const covered = (n: Node) => !!n.ground && n.position[2] + (n.size[2] ?? 0) / 2 < n.ground.terrain - 20;
+
+/** Smallest and largest known depth along a line or trench; `gaps`: somewhere nobody knows. */
+export function depthRange(ground: (Ground | null)[]): { min: number; max: number; gaps: boolean } | null {
+  const points = ground.filter((g): g is Ground => g !== null);
+  const known = points.map((g) => g.depth).filter((d): d is number => d !== null);
+  return known.length ? { min: Math.min(...known), max: Math.max(...known), gaps: known.length < points.length } : null;
+}
+
+/** Height of the terrain at a place, null where there is none, e.g. below the house. */
+export function terrainAt(site: Site, at: P2): number | null {
+  for (const [a, b, c, ...rest] of site.terrain.facets) {
+    for (const [p, q, r] of [[a, b, c], ...rest.map((d, i) => [a, i ? rest[i - 1] : c, d])]) {
+      const turn = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+      if (Math.abs(turn) < 1) continue;
+      const u = ((at[0] - p[0]) * (r[1] - p[1]) - (at[1] - p[1]) * (r[0] - p[0])) / turn;
+      const v = ((q[0] - p[0]) * (at[1] - p[1]) - (q[1] - p[1]) * (at[0] - p[0])) / turn;
+      if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) return p[2] + u * (q[2] - p[2]) + v * (r[2] - p[2]);
+    }
+  }
+  return null;
+}

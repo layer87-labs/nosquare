@@ -1,5 +1,5 @@
 import type {
-  BuildingElement, Control, Geometry, Named, Node, Opening, P2, P3, Roof, Room, Segment, Slab, Stair, Status, System, Wall,
+  Barrier, BuildingElement, Control, Geometry, Named, Node, Opening, P2, P3, Roof, Room, Segment, Site, SiteArea, SiteObject, Slab, Stair, Status, System, Trench, Wall,
 } from './contract.ts';
 import type { Lang } from './i18n.ts';
 import { dict } from './i18n.ts';
@@ -28,7 +28,16 @@ export type Entity = Base &
     | { kind: 'element'; data: BuildingElement }
     | { kind: 'node'; data: Node }
     | { kind: 'segment'; data: Segment }
+    | { kind: 'plot'; data: Site }
+    | { kind: 'area'; data: SiteArea }
+    | { kind: 'barrier'; data: Barrier }
+    | { kind: 'object'; data: SiteObject }
+    | { kind: 'trench'; data: Trench }
   );
+
+/** Around the house: the plot, what is on it, and lines and devices with a part outside. */
+export const isOutside = (e: Entity): boolean => SITE_KINDS.has(e.kind) || ((e.kind === 'node' || e.kind === 'segment') && !!e.data.ground);
+const SITE_KINDS = new Set<Entity['kind']>(['plot', 'area', 'barrier', 'object', 'trench']);
 
 export interface Trace {
   /** Everything connected within the system, including the nodes of other systems it ends at. */
@@ -91,19 +100,34 @@ export class Model {
       if (Math.max(...d.solids.flatMap((s) => s.top.map((p) => p[2]))) > Math.max(...ceilings) + 1) this.overhead.add(d.id);
     }
     for (const system of geo.systems) {
-      for (const d of system.nodes) put({ kind: 'node', id: d.id, type: d.type, storey: d.storey, rooms: known([d.room ?? this.roomBefore(d)]), status: d, sigma: d.sigma, system, data: d });
+      for (const d of system.nodes) put({ kind: 'node', id: d.id, type: d.type, storey: d.storey || null, rooms: d.ground ? [] : known([d.room ?? this.roomBefore(d)]), status: d, sigma: d.sigma, system, data: d });
     }
     for (const system of geo.systems) {
       for (const d of system.segments) {
         put({ kind: 'segment', id: d.id, type: d.type, storey: null, rooms: this.roomsAlong(d.polyline), status: d, sigma: d.sigma, system, data: d });
       }
     }
+    this.site(put);
     for (const system of geo.systems) {
       for (const id of system.foreign_nodes) {
         const e = this.entities.get(id);
         if (e) e.joined = [...(e.joined ?? []), system.id];
       }
     }
+  }
+
+  /** Things on the plot in the order of the lists, the plot itself first. */
+  private site(put: (e: Entity) => void) {
+    const { site } = this.geo;
+    if (!site) return;
+    const { boundary, terrain } = site;
+    const status: Status = { state: 'existing', provenance: boundary?.provenance ?? 'assumed', determined: terrain.determined && (boundary?.determined ?? true) };
+    const base = (d: SiteArea | Barrier | SiteObject | Trench) => ({ id: d.id, type: d.type, storey: null, rooms: [], status: d, sigma: d.sigma });
+    put({ kind: 'plot', id: site.id, type: 'core:plot', storey: null, rooms: [], status, sigma: boundary?.sigma ?? null, data: site });
+    for (const d of site.areas) put({ kind: 'area', ...base(d), data: d });
+    for (const d of site.barriers) put({ kind: 'barrier', ...base(d), data: d });
+    for (const d of site.objects) put({ kind: 'object', ...base(d), data: d });
+    for (const d of site.trenches) put({ kind: 'trench', ...base(d), data: d });
   }
 
   /** Group an element is switched with; up to version 1.1 there is only one. */
@@ -253,7 +277,9 @@ export class Model {
     for (const id of ids) {
       const e = this.entities.get(id);
       if (e?.kind === 'segment') {
-        const levels = e.data.polyline.map((p) => this.levelAt(p[2]));
+        const { ground, polyline } = e.data;
+        const levels = polyline.filter((_, i) => !ground?.[i] && (!ground || (i > 0 && i < polyline.length - 1))).map((p) => this.levelAt(p[2]));
+        if (!levels.length) continue;
         for (let i = Math.min(...levels); i <= Math.max(...levels); i++) found.add(i);
       } else if (e?.storey) found.add(this.order.get(e.storey) ?? 0);
     }
@@ -316,7 +342,7 @@ export class Model {
     return s ? this.name(s, lang) : '';
   }
   roomName(id: string | null, lang: Lang): string {
-    if (id === null) return dict[lang].outside;
+    if (!id) return dict[lang].outside;
     const room = this.geo.rooms.find((r) => r.id === id);
     return room ? this.name(room, lang) : id;
   }

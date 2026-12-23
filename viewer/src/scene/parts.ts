@@ -4,9 +4,11 @@ import { boxSolid, clampSolid, cylinderSolid, emptyMesh, type Mesh, placeSolids,
 import { openingParts } from '../geometry/opening.ts';
 import { pushTube } from '../geometry/tube.ts';
 import { type Entity, inRing, type Model } from '../model.ts';
+import { runsOf, terrainAt } from '../ground.ts';
 import type { PartInput, Role } from './batch.ts';
 import { BELOW_FLOOR, Covered } from './covered.ts';
 import { type FixturePart, fixtureParts } from './fixtures.ts';
+import { bars, tree } from './garden.ts';
 
 /** Tops of cut walls are drawn darker, which makes a storey seen from above read like a plan. */
 const CUT_SHADE = 0.34;
@@ -74,7 +76,7 @@ function nodeSolids(n: Node): Solid[] {
   // Up to version 1.0 nothing said how a device is mounted; only round ones were taken by their middle.
   const forward = n.mount && n.mount !== 'wall' && !round && !/junction$/.test(n.type) ? -d / 2 : 0;
   const low: P3 = [n.position[0] - n.direction[1] * forward, n.position[1] + n.direction[0] * forward, n.position[2] - h / 2];
-  if (round) return [cylinderSolid(low, w / 2, h, 24)];
+  if (round || (n.ground && w === d && /sprinkler|cistern|soakaway|downpipe/.test(n.type))) return [cylinderSolid(n.ground ? [n.position[0], n.position[1], low[2]] : low, w / 2, h, 24)];
   if (/junction$/.test(n.type)) return [cylinderSolid(low, Math.min(w, 70) / 2, Math.min(h, 70), 12)];
   const back = (depth: number, up = 0): P3 => [low[0] - n.direction[1] * depth, low[1] + n.direction[0] * depth, low[2] + up];
   if (/storage|tank/.test(n.type) && w === d) return [cylinderSolid(back(d / 2), w / 2, h, 28)];
@@ -335,18 +337,84 @@ export function buildParts(model: Model): PartInput[] {
         }
         continue;
       }
-      for (const p of nodeParts(n)) solidsPart(e, 'node', p.color, p.solids, at, { layerColor: color });
+      for (const p of nodeParts(n)) solidsPart(e, 'node', p.color, p.solids, at, { layerColor: color, outside: !!n.ground });
+      if (n.coverage && geo.site) {
+        const ring = n.coverage.map((p): P3 => [p[0], p[1], (terrainAt(geo.site!, p) ?? n.ground?.terrain ?? n.position[2]) + 40]);
+        parts.push({ entity: e, role: 'coverage', color, mesh: emptyMesh(), edges: ringEdges(ring), levels: at, dashed: true, outside: true });
+      }
     }
     for (const g of system.segments) {
-      const mesh: Mesh = emptyMesh();
       // Thin runs are drawn thicker than they are: at 1:1 they would vanish at building scale.
       const flue = (g.size?.length ?? 0) > 1;
       const least = system.type.startsWith('elec') || system.type.startsWith('net') ? 22 : 30;
       const size = flue ? g.size! : [Math.max(least, g.size?.[0] ?? 0)];
-      const heights = pushTube(mesh, g.polyline, size, size[0] > 60 ? 12 : 6);
-      const levels = [...new Set(g.polyline.map((p) => model.levelAt(p[2])))].sort((a, b) => a - b);
-      const all = levels.length ? Array.from({ length: levels.at(-1)! - levels[0] + 1 }, (_, i) => levels[0] + i) : [0];
-      parts.push({ entity: entity(g.id), role: 'tube', color, mesh, levels: all, vertexLevels: heights.map((z) => model.levelAt(z)), line: g.polyline });
+      for (const { outside, line } of runsOf(g)) {
+        const mesh: Mesh = emptyMesh();
+        // The garden is seen from further away.
+        const heights = pushTube(mesh, line, outside && !flue ? [Math.max(45, size[0])] : size, size[0] > 60 ? 12 : 6);
+        const levels = outside ? [0] : [...new Set(line.map((p) => model.levelAt(p[2])))].sort((a, b) => a - b);
+        const all = Array.from({ length: levels.at(-1)! - levels[0] + 1 }, (_, i) => levels[0] + i);
+        parts.push({ entity: entity(g.id), role: 'tube', color, mesh, levels: all, vertexLevels: heights.map((z) => (outside ? 0 : model.levelAt(z))), line, outside });
+      }
+    }
+  }
+  if (geo.site) siteParts();
+  /** The plot: terrain, what covers it, what stands on it and the trenches below. */
+  function siteParts() {
+    const site = geo.site!;
+    const outside = { levels: [0], outside: true };
+    const typeColor = (type: string) => geo.types[type]?.color ?? 'element';
+    const whole = entity(site.id);
+    const terrain = emptyMesh();
+    for (const f of site.terrain.facets) pushRing(terrain, f);
+    parts.push({ entity: whole, role: 'ground', color: 'terrain', mesh: terrain, edges: site.boundary ? ringEdges(shift(site.boundary.ring, 25)) : [], dashed: !!site.boundary && !site.boundary.determined, ...outside });
+
+    // Where the house stands, for the plot shown alone.
+    const ground = geo.building.ground?.value ?? 0;
+    const storey = geo.storeys.find((s) => model.order.get(s.id) === model.levelAt(ground + 1000));
+    const plan = [storey?.outline, ...(storey?.outline_parts ?? [])].filter((r) => r !== undefined && r !== null).map((r) => r.map((p): P3 => [p[0], p[1], ground]));
+    const print = emptyMesh();
+    for (const r of plan) pushRing(print, r);
+    parts.push({ entity: whole, role: 'footprint', color: 'concrete', mesh: print, edges: plan.flatMap(ringEdges), ...outside });
+
+    for (const a of site.areas) {
+      const e = entity(a.id);
+      const mesh = emptyMesh();
+      for (const f of a.facets) pushRing(mesh, shift(f, 15)); // clear of the terrain
+      parts.push({ entity: e, role: 'area', color: typeColor(a.type), mesh, edges: ringEdges(shift(a.ring, 20)), dashed: dashedOf(e), ...outside });
+    }
+    for (const b of site.barriers) {
+      const e = entity(b.id);
+      if (geo.types[b.type]?.appearance !== 'bars') {
+        solidsPart(e, 'barrier', typeColor(b.type), b.solids, [0], outside);
+        continue;
+      }
+      const mesh = emptyMesh();
+      const solids = bars(b);
+      for (const s of solids) pushPrism(mesh, s);
+      parts.push({ entity: e, role: 'barrier', color: typeColor(b.type), mesh, edges: [], solids, ...outside });
+    }
+    for (const o of site.objects) {
+      const e = entity(o.id);
+      if (o.type !== 'site:tree') {
+        solidsPart(e, 'object', typeColor(o.type), o.solids, [0], outside);
+        continue;
+      }
+      const { trunk, crown } = tree(o);
+      solidsPart(e, 'object', 'dark_wood', [trunk], [0], { ...outside, edges: [] });
+      parts.push({ entity: e, role: 'object', color: typeColor(o.type), mesh: crown, edges: [], ...outside });
+    }
+    for (const x of site.trenches) {
+      const mesh = emptyMesh();
+      // Only as deep as somebody knows.
+      x.line.slice(1).forEach((q, i) => {
+        const [p, a, b] = [x.line[i], x.ground[i].depth, x.ground[i + 1].depth];
+        if (a === null || b === null || Math.max(a, b) < 1) return;
+        const width = x.width.value ?? 200;
+        const depth = (a + b) / 2;
+        pushTube(mesh, [[p[0], p[1], p[2] - a / 2], [q[0], q[1], q[2] - b / 2]], [width, depth]);
+      });
+      parts.push({ entity: entity(x.id), role: 'trench', color: typeColor(x.type), mesh, edges: x.line.slice(1).map((q, i): [P3, P3] => [[...shift([x.line[i]], 25)[0]], [...shift([q], 25)[0]]]), dashed: true, ...outside });
     }
   }
   return parts;
