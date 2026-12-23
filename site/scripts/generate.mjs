@@ -119,7 +119,7 @@ function furnish(run, tmp) {
 function sheets(run, tmp, target) {
   const geometry = join(examples, 'detached-house', 'derived', 'geometry.json');
   const common = ['--format', 'svg', '--lang', 'en', '--date', '2026-01-12', '--out', target, geometry];
-  for (const type of ['plan', 'section', 'elevation', 'site', 'systems', 'structure']) run(tmp, ['draw', '--type', type, ...common]);
+  for (const type of ['plan', 'section', 'elevation', 'site', 'outdoor', 'systems', 'structure']) run(tmp, ['draw', '--type', type, ...common]);
   run(tmp, ['draw', '--room', 'r-kitchen', '--furniture', ...common]);
 }
 

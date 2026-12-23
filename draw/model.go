@@ -48,6 +48,7 @@ type Model struct {
 	kit      *plane.Kit
 
 	furniture bool // plans show free objects
+	around    bool // the plot is drawn around the house
 
 	rooms    []*geometry.Room
 	walls    []*geometry.Wall
