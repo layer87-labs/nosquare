@@ -1,0 +1,390 @@
+// Package board answers questions about what is inside the distribution boards of a building: what a device feeds,
+// which devices lie in front of a socket, what is connected to which phase. The answers are only as good as what
+// somebody recorded. They are never proof that anything is dead.
+package board
+
+import (
+	"cmp"
+	"slices"
+	"strings"
+
+	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/i18n"
+)
+
+// Item is a device with what follows from the building around it.
+type Item struct {
+	Device *building.Device `json:"device"`
+	Board  string           `json:"board"` // node of the box
+	Kind   string           `json:"kind"`  // name of the kind
+	// What it is for: the text of the user, else the names of the circuits, else the kind.
+	What     string   `json:"what"`
+	Rooms    []string `json:"rooms"`    // names
+	Circuits []string `json:"circuits"` // names
+	Feeder   string   `json:"feeder,omitempty"`
+	// Residual is the residual current device that the item is or lies behind.
+	Residual   string    `json:"residual,omitempty"`
+	ResidualID string    `json:"residual_id,omitempty"`
+	Phases     []string  `json:"phases,omitempty"`
+	Channels   []Channel `json:"channels,omitempty"`
+}
+
+// Channel is an output of an actuator or a port of a patch panel.
+type Channel struct {
+	Name  string   `json:"name"`
+	What  string   `json:"what"`
+	Rooms []string `json:"rooms"`
+}
+
+// Box is one board.
+type Box struct {
+	Node    string  `json:"node"`
+	Name    string  `json:"name"`
+	Where   string  `json:"where"` // storey and room
+	Rows    int     `json:"rows"`
+	Modules int     `json:"modules"`
+	FedBy   string  `json:"fed_by,omitempty"` // label of the device that feeds it, and its box
+	Date    string  `json:"date,omitempty"`
+	Note    string  `json:"note,omitempty"`
+	Items   []*Item `json:"items"`
+}
+
+// View is a building seen from its boards.
+type View struct {
+	Boxes []*Box
+
+	b     *building.Building
+	lang  string
+	room  map[string]string // of a node
+	rooms map[string]building.Named
+	items map[string]*Item // by device id
+}
+
+// Label is what people call the device.
+func Label(d *building.Device) string { return cmp.Or(d.Label, strings.TrimPrefix(d.ID, "dev-")) }
+
+// KindName is the name of a kind of device in a language.
+func KindName(kind, lang string) string {
+	switch kind {
+	case "main_switch":
+		return i18n.T(lang, "Main switch")
+	case "meter":
+		return i18n.T(lang, "Meter")
+	case "surge_protection":
+		return i18n.T(lang, "Surge protection")
+	case "rcd":
+		return i18n.T(lang, "Residual current device")
+	case "breaker":
+		return i18n.T(lang, "Circuit breaker")
+	case "rcbo":
+		return i18n.T(lang, "Breaker with residual current protection")
+	case "contactor":
+		return i18n.T(lang, "Contactor")
+	case "relay":
+		return i18n.T(lang, "Relay")
+	case "transformer":
+		return i18n.T(lang, "Transformer")
+	case "power_supply":
+		return i18n.T(lang, "Power supply")
+	case "actuator":
+		return i18n.T(lang, "Actuator")
+	case "rail_device":
+		return i18n.T(lang, "Rail device")
+	case "patch_panel":
+		return i18n.T(lang, "Patch panel")
+	case "terminals":
+		return i18n.T(lang, "Terminal blocks")
+	case "blank":
+		return i18n.T(lang, "Blank cover")
+	}
+	return i18n.T(lang, "Free place")
+}
+
+func name(n building.Named, lang, otherwise string) string {
+	if text := n.Names[lang]; text != "" {
+		return text
+	}
+	if n.Name != nil && *n.Name != "" {
+		return *n.Name
+	}
+	return otherwise
+}
+
+// Of builds the view. Rooms come from where the nodes are placed.
+func Of(b *building.Building, g *geometry.Result, lang string) *View {
+	v := &View{b: b, lang: lang, room: map[string]string{}, rooms: map[string]building.Named{}, items: map[string]*Item{}}
+	storeys, nodes := map[string]building.Named{}, map[string]*geometry.Node{}
+	for _, s := range g.Geometry.Storeys {
+		storeys[s.ID] = s.Named
+	}
+	for _, r := range g.Geometry.Rooms {
+		v.rooms[r.ID] = r.Named
+	}
+	for _, s := range g.Geometry.Systems {
+		for _, n := range s.Nodes {
+			v.room[n.ID], nodes[n.ID] = n.Room, n
+		}
+	}
+	for _, x := range b.Boards {
+		box := &Box{Node: x.Node, Name: x.Node, Rows: x.Rows, Modules: x.Modules, Date: x.Date, Note: x.Note, Items: []*Item{}}
+		if n := nodes[x.Node]; n != nil {
+			t, _ := b.Registry.Type(n.Type)
+			box.Name = name(n.Named, lang, cmp.Or(t.Names[lang], t.Names["en"], x.Node))
+			var where []string
+			if s, ok := storeys[n.Storey]; ok {
+				where = append(where, name(s, lang, n.Storey))
+			}
+			if r, ok := v.rooms[n.Room]; ok {
+				where = append(where, name(r, lang, n.Room))
+			}
+			box.Where = strings.Join(where, " · ")
+		}
+		for _, d := range x.Devices {
+			item := v.item(d, x)
+			box.Items = append(box.Items, item)
+			v.items[d.ID] = item
+		}
+		v.Boxes = append(v.Boxes, box)
+	}
+	for i, x := range b.Boards {
+		if d, on := b.Device(x.FedBy); d != nil {
+			v.Boxes[i].FedBy = Label(d) + " · " + v.Box(on.Node).Name
+		}
+	}
+	return v
+}
+
+// Box returns a board of the view by its node, or nil.
+func (v *View) Box(node string) *Box {
+	for _, x := range v.Boxes {
+		if x.Node == node {
+			return x
+		}
+	}
+	return nil
+}
+
+// Item returns a device of the view by its id, or nil.
+func (v *View) Item(id string) *Item { return v.items[id] }
+
+// Find returns the devices with the id or else the label; a label may be used in several boxes.
+func (v *View) Find(name string) []*Item {
+	if x := v.items[name]; x != nil {
+		return []*Item{x}
+	}
+	var found []*Item
+	for _, box := range v.Boxes {
+		for _, x := range box.Items {
+			if strings.EqualFold(Label(x.Device), name) {
+				found = append(found, x)
+			}
+		}
+	}
+	return found
+}
+
+// chain is the device and what lies in front of it, nearest first. Loading a building refuses circles.
+func (v *View) chain(d *building.Device, board *building.Board) []*building.Device {
+	var chain []*building.Device
+	for d != nil && len(chain) < building.MaxBoards*building.MaxDevices {
+		chain = append(chain, d)
+		d, board = v.b.Feeder(d, board)
+	}
+	return chain
+}
+
+// nodes of a circuit, without the box itself.
+func (v *View) nodes(circuit string) []string {
+	s := v.b.System(circuit)
+	if s == nil {
+		return nil
+	}
+	var result []string
+	for _, n := range s.Nodes {
+		if n.State != building.Removed && v.b.Board(n.ID) == nil {
+			result = append(result, n.ID)
+		}
+	}
+	return result
+}
+
+func (v *View) roomNames(nodes []string) []string {
+	result := []string{}
+	for _, n := range nodes {
+		id := v.room[n]
+		if r, ok := v.rooms[id]; ok {
+			if text := name(r, v.lang, id); !slices.Contains(result, text) {
+				result = append(result, text)
+			}
+		}
+	}
+	return result
+}
+
+func (v *View) circuitNames(circuits []string) []string {
+	result := []string{}
+	for _, c := range circuits {
+		if s := v.b.System(c); s != nil {
+			result = append(result, name(s.Named, v.lang, c))
+		}
+	}
+	return result
+}
+
+// served are the nodes a device feeds or switches by itself.
+func (v *View) served(d *building.Device) []string {
+	var nodes []string
+	for _, c := range d.Circuits {
+		nodes = append(nodes, v.nodes(c)...)
+	}
+	for _, c := range d.Channels {
+		for _, s := range c.Circuits {
+			nodes = append(nodes, v.nodes(s)...)
+		}
+		nodes = append(nodes, c.Nodes...)
+	}
+	return nodes
+}
+
+func (v *View) item(d *building.Device, board *building.Board) *Item {
+	kind := KindName(d.Kind, v.lang)
+	x := &Item{Device: d, Board: board.Node, Kind: kind, Circuits: v.circuitNames(d.Circuits), Rooms: v.roomNames(v.served(d))}
+	x.What = cmp.Or(d.Text, strings.Join(x.Circuits, ", "), kind)
+	chain := v.chain(d, board)
+	if len(chain) > 1 {
+		x.Feeder = Label(chain[1])
+	}
+	for _, c := range chain {
+		if c.Kind == "rcd" || c.Kind == "rcbo" {
+			x.Residual, x.ResidualID = Label(c), c.ID
+			break
+		}
+	}
+	// a device without a phase of its own is on that of a single-phase device in front of it
+	for _, c := range chain {
+		if len(c.Phases) > 0 {
+			if c == d || len(c.Phases) == 1 {
+				x.Phases = c.Phases
+			}
+			break
+		}
+	}
+	for _, c := range d.Channels {
+		nodes := slices.Clone(c.Nodes)
+		for _, s := range c.Circuits {
+			nodes = append(nodes, v.nodes(s)...)
+		}
+		var names []string
+		for _, n := range c.Nodes {
+			if node := v.b.Node(n); node != nil {
+				t, _ := v.b.Registry.Type(node.Type)
+				names = append(names, name(node.Named, v.lang, cmp.Or(t.Names[v.lang], t.Names["en"])))
+			}
+		}
+		names = slices.DeleteFunc(append(v.circuitNames(c.Circuits), names...), func(s string) bool { return s == "" })
+		x.Channels = append(x.Channels, Channel{Name: c.Name, What: cmp.Or(c.Text, strings.Join(names, ", ")), Rooms: v.roomNames(nodes)})
+	}
+	return x
+}
+
+// Behind is what a device feeds: the devices after it, also in other boxes, and what they and it serve.
+type Behind struct {
+	Item     *Item    `json:"device"`
+	Devices  []*Item  `json:"devices"`
+	Circuits []string `json:"circuits"`
+	Nodes    []string `json:"nodes"`
+	Rooms    []string `json:"rooms"`
+}
+
+// Off says what a device feeds according to the record. It returns nil for an unknown device.
+func (v *View) Off(id string) *Behind {
+	d, _ := v.b.Device(id)
+	if d == nil {
+		return nil
+	}
+	result := &Behind{Item: v.items[id], Devices: []*Item{}, Circuits: []string{}, Nodes: []string{}}
+	var circuits, nodes []string
+	for _, x := range v.b.Boards {
+		for _, other := range x.Devices {
+			if slices.Contains(v.chain(other, x), d) {
+				if other != d {
+					result.Devices = append(result.Devices, v.items[other.ID])
+				}
+				circuits = append(circuits, other.Circuits...)
+				for _, c := range other.Channels {
+					circuits = append(circuits, c.Circuits...)
+				}
+				nodes = append(nodes, v.served(other)...)
+			}
+		}
+	}
+	slices.Sort(circuits)
+	slices.Sort(nodes)
+	result.Circuits = append(result.Circuits, v.circuitNames(slices.Compact(circuits))...)
+	result.Nodes = append(result.Nodes, slices.Compact(nodes)...)
+	result.Rooms = v.roomNames(result.Nodes)
+	return result
+}
+
+// For is the devices that serve a node, each with what lies in front of it, nearest first.
+func (v *View) For(node string) [][]*Item {
+	result := [][]*Item{}
+	for _, x := range v.b.Boards {
+		for _, d := range x.Devices {
+			if !slices.Contains(v.served(d), node) {
+				continue
+			}
+			var chain []*Item
+			for _, c := range v.chain(d, x) {
+				chain = append(chain, v.items[c.ID])
+			}
+			result = append(result, chain)
+		}
+	}
+	return result
+}
+
+// Load is what is connected to one phase, as far as powers are recorded.
+type Load struct {
+	Phase string  `json:"phase"`
+	Watt  float64 `json:"watt"`
+	Known int     `json:"known"` // consumers whose power is recorded
+	Total int     `json:"total"`
+}
+
+// Loads adds up the recorded powers per phase. A device on several phases shares its load among them evenly.
+func (v *View) Loads() []Load {
+	loads := []Load{{Phase: "L1"}, {Phase: "L2"}, {Phase: "L3"}}
+	counted := map[string]bool{}
+	for _, box := range v.Boxes {
+		for _, x := range box.Items {
+			if len(x.Phases) == 0 {
+				continue
+			}
+			for _, n := range v.served(x.Device) {
+				node := v.b.Node(n)
+				if counted[n] || node == nil || !consumes(node.Type) {
+					continue
+				}
+				counted[n] = true
+				watt, known := node.Props["elec.power"].(float64)
+				for i := range loads {
+					if !slices.Contains(x.Phases, loads[i].Phase) {
+						continue
+					}
+					loads[i].Total++
+					if known {
+						loads[i].Known++
+						loads[i].Watt += watt / float64(len(x.Phases))
+					}
+				}
+			}
+		}
+	}
+	return loads
+}
+
+func consumes(kind string) bool {
+	return kind == "elec:socket" || kind == "elec:connection" || kind == "elec:luminaire" || kind == "elec:spotlight"
+}

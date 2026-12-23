@@ -121,6 +121,7 @@ jobs:
           - {package: ./quantity, target: FuzzParse}
           - {package: ./building, target: FuzzFittings}
           - {package: ./building, target: FuzzEntries}
+          - {package: ./building, target: FuzzBoards}
           - {package: ./object, target: FuzzObject}
           - {package: ./internal/server/survey, target: FuzzUpload}
     name: fuzz (${{ matrix.target }})

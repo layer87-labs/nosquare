@@ -395,3 +395,24 @@ The product was called aufmass until its first release. What was made then stays
 | measuring sheets (PDF) with the mark `aufmass-sheet` | sheets with the same id, so a sheet that was printed or sent can still be imported |
 
 The program calls the stored geometry stale until `nosquare derive` has run once. To move a building over, rename the file and the key, run `nosquare derive` and `nosquare skill install .`, and delete `.claude/skills/aufmass`. Nothing else in it holds the name.
+
+## Distribution boards
+
+`model/boards.yaml` (optional) says what is inside a box. The box itself stays a node, usually an `elec:board` with its place; circuits stay systems of type `elec:circuit`. The file is documentation and no input of the geometry.
+
+```yaml
+boards:
+  - node: "n-board"          # the box
+    rows: 3
+    modules: 12              # width of a row, one module is 18 mm
+    fed_by: "dev-f8"         # only for a sub-board: the device that feeds it
+    devices:
+      - {id: "dev-f2", kind: "breaker", label: "F2", row: 2, slot: 8, width: 1, poles: 1, rating: 16, characteristic: "B",
+         phases: ["L1"], fed_by: "dev-q2", circuits: ["sys-circuit-kitchen"], state: "known"}
+```
+
+- `kind`: `main_switch`, `meter`, `surge_protection`, `rcd`, `breaker`, `rcbo`, `contactor`, `relay`, `transformer`, `power_supply`, `actuator`, `rail_device`, `patch_panel`, `terminals`, `blank`, `free`.
+- `fed_by` is the device in front; a device without it is fed by what feeds its box. No device may feed itself.
+- `channels` of an actuator or patch panel name the nodes or circuits each output leads to.
+- `state` is `known`, `assumed` or `unknown`: how sure somebody is about what is written there.
+- Nothing here is proof that a circuit is dead. Work on a box is for electricians.
