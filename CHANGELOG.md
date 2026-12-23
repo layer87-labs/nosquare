@@ -6,6 +6,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 - The plot around the house (`model/plot.yaml`): boundary, lawn, beds, terrace, driveway, fences, gates, trees, outbuildings and the height of the terrain, measured with tape and laser from the corners of the house. The garden never changes the house; a mistake in the garden is named like one inside.
 - Lines outside with their depth below the terrain, in trenches they share, from the distribution board to the gate. A depth that nobody measured stays unknown. Types for irrigation, rain water, gate drives and control lines; the bill of quantities counts metres and parts outside.
+- 3D view: house only, house on its plot, or the plot alone. The ground can be made see-through to show the lines below it; a click on a line tells its depth there, a click on the ground lists everything recorded within one metre.
 - `derived/geometry.json` has format 1.4: only additions, see docs/geometry-format.md.
 - Live view (`nosquare view --live`): lamps, open windows and doors, temperatures and valves in the 3D view, read from your own Home Assistant. Read only, and nothing of it leaves your computer: see [docs/live-view.md](docs/live-view.md).
 

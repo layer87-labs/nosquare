@@ -242,3 +242,30 @@ test('objects by a property, and furniture on and off', async ({ page }) => {
   expect(await view(page)).toContain('off=furniture');
   expect(problems).toEqual([]);
 });
+
+test('house, plot or both, and what lies in the ground where somebody clicks', async ({ page }) => {
+  const problems = await open(page, '/?building=detached-house&lang=en&theme=light');
+  await page.getByRole('radio', { name: 'Plot only' }).click();
+  expect(await view(page)).toBe('scope=plot');
+  await page.screenshot({ path: shot('plot-only') });
+  await page.getByRole('radio', { name: 'With plot' }).click();
+  await page.keyboard.press('g');
+  expect(await view(page)).toBe('ground=clear');
+  await page.keyboard.press('2');
+  await page.mouse.click(640, 600);
+  const detail = page.getByRole('complementary', { name: 'Details' });
+  await expect(detail).toContainText('In the ground around this spot');
+  await page.screenshot({ path: shot('plot-ground') });
+  await page.evaluate(() => (document.querySelector('nosquare-viewer')!.view = 'ground=clear&sel=g-power-garage'));
+  await expect(detail).toContainText('0.750 m, unknown in places');
+  await page.screenshot({ path: shot('plot-line') });
+  await page.getByRole('radio', { name: 'Ground floor' }).click();
+  await page.getByRole('radio', { name: 'House', exact: true }).click();
+  expect(await view(page)).not.toContain('storey=');
+  expect(problems).toEqual([]);
+});
+
+test('a building without a plot offers no choice of it', async ({ page }) => {
+  await open(page, '/?building=terraced-house&lang=en');
+  await expect(page.getByRole('radio', { name: 'Plot only' })).toHaveCount(0);
+});

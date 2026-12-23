@@ -72,7 +72,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
 
   const size = (d: number[], labels: string[]) => row(labels.join(' × '), format.lengths(d));
 
-  const deep = (x: Buried) => (x.depth === null ? t.deepUnknown : `${format.length(x.depth)} ${t.deep}`);
+  const deep = (x: Buried) => (x.depth === null ? t.deepUnknown : x.depth < 20 ? t.atSurface : `${format.length(x.depth)} ${t.deep}`);
   const depths = (ground: (Ground | null)[]) => {
     const r = depthRange(ground);
     if (!r) return row(t.depth, t.depthUnknown);
@@ -93,9 +93,9 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     const found = around(model, c.spot);
     const within = format.meters(AROUND);
     section(`${t.buried}${found.length ? ` (${found.length})` : ''}`,
-      found.length ? h('button', { class: 'btn', onclick: () => actions.show(found.map((x) => x.id)) }, icon('layers', 14), t.inWallShow) : null,
+      found.length ? h('button', { class: 'btn', onclick: () => actions.show(found.map((x) => x.id)) }, icon('layers', 14), t.highlight) : null,
       found.length ? h('ul', { class: 'items buried' }, ...found.map((x) => h('li', {}, h('button', { class: 'item', onclick: () => actions.select(x.id) },
-        h('span', { class: 'swatch', style: `background:${swatch(model, x.id)}` }), h('span', { class: 'grow' }, lineName(model, x.id, lang), h('small', {}, `${format.meters(x.distance)} ${format.sigma(x.sigma)} ${t.away}`)), h('small', { class: x.depth === null ? 'warn' : null }, deep(x)))))) : null,
+        h('span', { class: 'swatch', style: `background:${swatch(model, x.id)}` }), h('span', { class: 'grow' }, lineName(model, x.id, lang), h('small', {}, `${format.number(x.distance / 1000, 2)} m ± ${format.number(x.sigma / 1000, 2)} m ${t.away}`)), h('small', { class: x.depth === null ? 'warn' : null }, deep(x)))))) : null,
       h('p', { class: 'muted' }, (found.length ? t.buriedNote : t.buriedNone).replace('{d}', within)));
   };
 
