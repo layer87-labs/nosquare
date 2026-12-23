@@ -223,7 +223,12 @@ func TestWriteBoard(t *testing.T) {
 		`{"board":"n-board","devices":[{"label":"F2","circuits":["Sockets kitchn"]}]}`: fault.Ref,
 		`{"board":"n-board","devices":[{"label":"F2","fed_by":"Q99"}]}`:                fault.Ref,
 		`{"board":"n-board","devices":[{"kind":"toaster","label":"F31"}]}`:             fault.Usage,
-		`{"board":"n-board","remove":["F99"]}`:                                         fault.Ref,
+		// the same device twice, by its label and by its id
+		`{"board":"n-board","devices":[{"kind":"breaker","label":"F40","rating":16},{"kind":"breaker","label":"F40","rating":10}]}`: fault.Usage,
+		`{"board":"n-board","devices":[{"label":"F2","rating":10},{"id":"dev-f2","text":"x"}]}`:                                     fault.Usage,
+		`{"board":"n-board-upper","devices":[{"label":"F11","fed_by":"Q2"}]}`:                                                       fault.Ref,   // a device of the other box
+		`{"board":"n-so-kitchen-2","rows":1}`:                                                                                       fault.Usage, // a socket
+		`{"board":"n-board","remove":["F99"]}`:                                                                                      fault.Ref,
 	} {
 		if _, err := p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolBoard, Args: []byte(args), Time: "2026-12-24T01:00:00+00:00"}}); fault.CodeOf(err) != code {
 			t.Errorf("%s: %v", args, err)
@@ -234,5 +239,28 @@ func TestWriteBoard(t *testing.T) {
 		if _, err := p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolBoard, Args: []byte(args), Time: "2026-12-24T01:00:00+00:00"}}); err == nil {
 			t.Errorf("%s works", args)
 		}
+	}
+}
+
+// What a call changes about the box itself is in the preview, and a changed connection is no longer known for certain.
+func TestWriteBoardShowsAll(t *testing.T) {
+	p, files := pool(usual()), example(t, "detached-house")
+	files["model/systems/shed.yaml"] = []byte(`system: {id: "sys-shed", type: "elec:circuit", name: "Shed"}
+nodes:
+  - {id: "n-board-shed", name: "Box in the shed", type: "elec:board", ports: [{id: "in", role: "in"}],
+     placement: {host: {room: "r-utility", edge: ["p-utility-4", "p-utility-1"]}, anchor: "p-utility-4"}}
+segments: []
+`)
+	c, after := changedBoard(t, p, files, `{"board":"n-board-shed","fed_by":"F2","rows":3,"modules":18,"note":"hello","devices":[{"kind":"breaker","label":"F50","state":"known"}]}`, true)
+	if x := c.Box; x == nil || x.Node != "n-board-shed" || x.Rows != 3 || x.Modules != 18 || x.Note != "hello" || !strings.Contains(x.FedBy, "F2") {
+		t.Fatalf("%+v", c.Box)
+	}
+	c, after = changedBoard(t, p, after, `{"board":"n-board-shed","devices":[{"label":"F50","text":"Light"}]}`, true)
+	if c.Devices[0].Device.State != "known" {
+		t.Errorf("a text changes the state to %s", c.Devices[0].Device.State)
+	}
+	c, _ = changedBoard(t, p, after, `{"board":"n-board-shed","devices":[{"label":"F50","fed_by":"dev-q3"}]}`, false)
+	if remarks := strings.Join(c.Remarks, "\n"); c.Devices[0].Device.State != "assumed" || !strings.Contains(remarks, "F50 was known") || !strings.Contains(remarks, "F50 is fed by Q3 in another box") {
+		t.Errorf("%s, %q", c.Devices[0].Device.State, c.Remarks)
 	}
 }

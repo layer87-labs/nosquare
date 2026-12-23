@@ -43,7 +43,7 @@ type DeviceArgs struct {
 	Residual       *float64       `json:"residual_ma,omitempty" jsonschema:"rated residual current of an rcd or rcbo in mA"`
 	ResidualType   *string        `json:"residual_type,omitempty" jsonschema:"AC, A, F or B"`
 	Phases         *[]string      `json:"phases,omitempty" jsonschema:"L1, L2, L3; only when known"`
-	FedBy          *string        `json:"fed_by,omitempty" jsonschema:"device in front of it, id or label, also one of this call; empty: what feeds the box"`
+	FedBy          *string        `json:"fed_by,omitempty" jsonschema:"device in front of it in the same box, id or label, also one of this call; one of another box only by its id; empty: what feeds the box"`
 	Circuits       *[]string      `json:"circuits,omitempty" jsonschema:"circuits it protects, id or name (sys-…)"`
 	Channels       *[]ChannelArgs `json:"channels,omitempty" jsonschema:"outputs of an actuator or ports of a patch panel, all of them"`
 	State          *string        `json:"state,omitempty" jsonschema:"known, assumed (default) or unknown; known only for what is certain"`
@@ -72,6 +72,8 @@ func (j *job) board(ctx context.Context, now *state) (*Result, error) {
 	if have := b.Board(node); have != nil {
 		x = *have
 		x.Devices = slices.Clone(have.Devices)
+	} else if kind := b.Node(node).Type; !slices.Contains(boxTypes, kind) {
+		return nil, fault.New(fault.Usage, node, "a node of the type %s is no distribution board; it has to be one of %s", kind, strings.Join(boxTypes, ", "))
 	}
 	assign(&x.Rows, args.Rows)
 	assign(&x.Modules, args.Modules)
@@ -87,7 +89,7 @@ func (j *job) board(ctx context.Context, now *state) (*Result, error) {
 	}
 	written := make([]*building.Device, len(args.Devices))
 	for i, given := range args.Devices {
-		if written[i], err = put(&x, given); err != nil {
+		if written[i], err = put(&x, given, written[:i]); err != nil {
 			return nil, err
 		}
 		if args.Rows == nil {
@@ -95,15 +97,22 @@ func (j *job) board(ctx context.Context, now *state) (*Result, error) {
 		}
 	}
 	b.Prepare(&x) // gives new devices their ids, so that others of this call can name them
+	var remarks []string
 	for i, given := range args.Devices {
-		if err := connect(b, &x, written[i], given); err != nil {
+		d := written[i]
+		before := *d
+		if err := connect(b, &x, d, given); err != nil {
 			return nil, err
+		}
+		if d.State == "known" && given.State == nil && !sameConnections(&before, d) {
+			d.State = "assumed"
+			remarks = append(remarks, board.Label(d)+" was known and counts as assumed now, because its connections change; give state known only if the person is certain")
 		}
 	}
 	if args.FedBy != nil {
 		x.FedBy = ""
 		if *args.FedBy != "" {
-			d, err := feeder(b, nil, *args.FedBy)
+			d, err := outside(b, node, *args.FedBy)
 			if err != nil {
 				return nil, err
 			}
@@ -129,12 +138,36 @@ func (j *job) board(ctx context.Context, now *state) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := Change{NeedsConfirm: !j.Input.Tool.Confirmed, Remarks: append(crowded(set), board.Notice(j.Input.Tool.Language))}
+	c := Change{NeedsConfirm: !j.Input.Tool.Confirmed, Remarks: slices.Concat(remarks, crowded(set), []string{board.Notice(j.Input.Tool.Language)})}
 	v := board.Of(after.b, after.result, j.Input.Tool.Language)
+	name := func(node string) string {
+		if i := slices.IndexFunc(v.Boxes, func(x *board.Box) bool { return x.Node == node }); i >= 0 {
+			return v.Boxes[i].Name
+		}
+		return node
+	}
+	if i := slices.IndexFunc(v.Boxes, func(x *board.Box) bool { return x.Node == node }); i >= 0 {
+		box := *v.Boxes[i]
+		box.Items = nil // the ones that were written follow
+		c.Box = &box
+	}
 	for _, d := range written {
 		c.Devices = append(c.Devices, v.Item(d.ID))
+		if front, box := after.b.Device(d.FedBy); front != nil && box.Node != node {
+			c.Remarks = append(c.Remarks, fmt.Sprintf("%s is fed by %s in another box: %s", board.Label(d), board.Label(front), name(box.Node)))
+		}
 	}
 	return j.changedTo(now, after, c)
+}
+
+// boxTypes are the nodes that can hold devices. A box is found by its name, so a wrong name must not turn a socket
+// into one.
+var boxTypes = []string{"elec:board", "net:rack", "hvac:manifold"}
+
+func sameConnections(a, b *building.Device) bool {
+	return a.FedBy == b.FedBy && slices.Equal(a.Circuits, b.Circuits) && slices.EqualFunc(a.Channels, b.Channels, func(x, y *building.Channel) bool {
+		return x.Name == y.Name && slices.Equal(x.Circuits, y.Circuits) && slices.Equal(x.Nodes, y.Nodes)
+	})
 }
 
 func assign[T any](to, given *T) {
@@ -144,7 +177,8 @@ func assign[T any](to, given *T) {
 }
 
 // put writes a device into the box without its connections. The one that is there is copied, never changed.
-func put(x *building.Board, given DeviceArgs) (*building.Device, error) {
+// written are those of this call before it.
+func put(x *building.Board, given DeviceArgs, written []*building.Device) (*building.Device, error) {
 	var have *building.Device
 	var err error
 	switch {
@@ -161,6 +195,9 @@ func put(x *building.Board, given DeviceArgs) (*building.Device, error) {
 	}
 	d := &building.Device{Row: 1}
 	if have != nil {
+		if slices.Contains(written, have) {
+			return nil, fault.New(fault.Usage, board.Label(have), "this device is there twice in one call")
+		}
 		*d = *have
 		x.Devices[slices.Index(x.Devices, have)] = d
 	} else if given.Kind == nil {
@@ -226,16 +263,24 @@ func connect(b *building.Building, x *building.Board, d *building.Device, given 
 	return nil
 }
 
-// feeder finds the device in front: in the same box first, then in the others.
+// feeder finds the device in front in the same box. One of another box has to be named by its id: a label that is
+// mistyped would else connect to whatever has it elsewhere.
 func feeder(b *building.Building, x *building.Board, wanted string) (*building.Device, error) {
-	if x != nil {
-		if d, err := deviceIn(x.Devices, wanted); d != nil || err != nil {
-			return d, err
-		}
+	if d, err := deviceIn(x.Devices, wanted); d != nil || err != nil {
+		return d, err
 	}
+	d, err := outside(b, x.Node, wanted)
+	if err == nil && d.ID != wanted {
+		err = fault.New(fault.Ref, wanted, "not in this box; if the one in another box is meant, give its id: %s", d.ID)
+	}
+	return d, err
+}
+
+// outside finds a device in the other boxes.
+func outside(b *building.Building, node, wanted string) (*building.Device, error) {
 	var others []*building.Device
 	for _, other := range b.Boards {
-		if x == nil || other.Node != x.Node {
+		if other.Node != node {
 			others = append(others, other.Devices...)
 		}
 	}

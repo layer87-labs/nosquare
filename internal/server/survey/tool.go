@@ -366,6 +366,7 @@ type Change struct {
 	EntryBefore  *todo.Item      `json:"entry_before,omitempty"`
 	Entry        *todo.Item      `json:"entry,omitempty"`
 	Entries      []int           `json:"entries,omitempty"`      // numbers of several new ones
+	Box          *board.Box      `json:"box,omitempty"`          // a distribution board as it is afterwards, without its devices
 	Devices      []*board.Item   `json:"devices,omitempty"`      // of a distribution board, those that were written, as they are afterwards
 	Added        []*canon.Node   `json:"observations,omitempty"` // as they were understood
 	Difference   Difference      `json:"difference"`
