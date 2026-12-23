@@ -923,3 +923,6 @@
 "the corners %s are not the two ends of one wall": "die Ecken %s sind nicht die beiden Enden einer Wand"
 "the wall is only %.0f cm long": "die Wand ist nur %.0f cm lang"
 "take out a found line that was recorded by mistake": "eine irrtümlich erfasste Leitung austragen"
+"Not on a strip, because it lies outside its row as recorded: %s": "Auf keinem Streifen, weil laut Aufzeichnung außerhalb der Reihe: %s"
+"? = assumed or not known · * = residual current device in another box · ! = also fed from elsewhere, switching off may not be enough": "? = angenommen oder unbekannt · * = FI-Schutzschalter in einem anderen Verteiler · ! = auch anders gespeist, Abschalten reicht vielleicht nicht"
+"belongs to --format strips": "gehört zu --format strips"

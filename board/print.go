@@ -565,10 +565,7 @@ func (v *View) document(p Print) (*pdf.Document, error) {
 		if len(p.Boards) > 0 && !slices.Contains(p.Boards, box.Node) {
 			continue
 		}
-		title := box.Name
-		if p.Title != "" {
-			title = p.Title
-		}
+		title := v.title(box, p)
 		date := box.Date
 		if date == "" {
 			date = "–"

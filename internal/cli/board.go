@@ -457,6 +457,9 @@ func boardPrintCommand(a *app, flags *flag.FlagSet) func(context.Context, []stri
 			}
 			options.Boards = []string{node}
 		}
+		if *height != 0 && *format != "strips" {
+			return result{}, fault.New(fault.Usage, "--strip-height", "belongs to --format strips")
+		}
 		var content bytes.Buffer
 		name, next := "-board.pdf", "print it at 100 % and put it into the door of the box"
 		var err error
