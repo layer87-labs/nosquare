@@ -73,6 +73,18 @@ func TestPlanOfTheGuide(t *testing.T) {
 	}
 	answer, r := asked(t, p, files, Tool{Name: ToolPlan, Args: args, Language: "de", Confirmed: true})
 	expect(t, answer, "needs_confirmation", false)
+	// a corrected drawing shows what changes, not only what is new
+	wider := strings.NewReplacer("revision: a", "revision: b", "[300, 4000, 175, 3000, 300], total: 7775", "[300, 4500, 175, 2500, 300], total: 7775").Replace(example)
+	second, _ := json.Marshal(PlanArgs{Plan: wider, Replace: true})
+	corrected, _ := asked(t, p, r.Files, Tool{Name: ToolPlan, Args: second, Language: "de"})
+	raw, _ = json.Marshal(corrected)
+	preview = Change{}
+	if err := json.Unmarshal(raw, &preview); err != nil {
+		t.Fatal(err)
+	}
+	if p := preview.Plan; len(p.Rooms) != 2 || p.Rooms[0].Before == nil || p.Rooms[0].Before.Width != 3970 || p.Rooms[0].Width != 4470 || p.Unchanged != 2-len(p.Openings) {
+		t.Errorf("%+v", p)
+	}
 	sheet, document := paper(t, p, r.Files, `{}`)
 	if sheet.Fields < 20 || len(document) == 0 {
 		t.Errorf("%d fields", sheet.Fields)

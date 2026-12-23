@@ -382,7 +382,8 @@ func (c *checker) aboveCeiling(o *geometry.Opening) {
 			continue
 		}
 		r, quad := c.rooms[*id], [][4]geometry.Point3{o.QuadInside, o.QuadOutside}[i]
-		if !r.ClearHeight.Determined || r.Floor == nil || len(r.Floor.Facets) == 0 {
+		// a room that is open to the storey above has no ceiling to reach above
+		if !r.ClearHeight.Determined || r.Floor == nil || len(r.Floor.Facets) == 0 || r.Ceiling == nil || r.Ceiling.Kind == "none" {
 			continue
 		}
 		floor := plane.NewSurface(r.Floor.Facets).Z(plane.Mid(quad[0].Plan(), quad[1].Plan()))
