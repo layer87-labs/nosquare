@@ -412,7 +412,7 @@ boards:
 ```
 
 - `kind`: `main_switch`, `meter`, `surge_protection`, `rcd`, `breaker`, `rcbo`, `contactor`, `relay`, `transformer`, `power_supply`, `actuator`, `rail_device`, `patch_panel`, `terminals`, `blank`, `free`.
-- `fed_by` is the device in front; a device without it is fed by what feeds its box. No device may feed itself.
+- `fed_by` is the device in front; a device without it is fed by what feeds its box. No device may feed itself, and at most 32 lie one behind the other. The command line gives a three-pole device all three phases; in a file written by hand they are only known when `phases` says so.
 - `channels` of an actuator or patch panel name the nodes or circuits each output leads to.
 - `state` is `known`, `assumed` or `unknown`: how sure somebody is about what is written there.
 - Nothing here is proof that a circuit is dead. Work on a box is for electricians.

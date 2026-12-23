@@ -2,8 +2,11 @@ package building_test
 
 import (
 	"bytes"
+	"fmt"
 	"maps"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/fault"
@@ -86,6 +89,39 @@ func TestBoardRefuses(t *testing.T) {
 		if after := load(t, store); len(after.Boards) != 0 {
 			t.Errorf("%s: something was written", name)
 		}
+	}
+}
+
+// A long chain of devices is refused at once, not walked from every one of them.
+func TestLongChainOfFeeders(t *testing.T) {
+	chain := func(n int) *storage.Memory {
+		var text strings.Builder
+		text.WriteString(`boards: [{node: "n-board", rows: 1, modules: 12, devices: [`)
+		for i := range n {
+			from := ""
+			if i > 0 {
+				from = fmt.Sprintf(`, fed_by: "dev-%d"`, i-1)
+			}
+			fmt.Fprintf(&text, `{id: "dev-%d", kind: "breaker", row: 1, slot: 1, width: 1, state: "known"%s},`, i, from)
+		}
+		files := hut(t)
+		files["model/boards.yaml"] = []byte(strings.TrimSuffix(text.String(), ",") + "]}]\n")
+		return storage.NewMemory(files)
+	}
+	// 32 devices in front of the last one are the most
+	if _, err := building.Load(t.Context(), chain(33), building.Limits{}); err != nil {
+		t.Error(err)
+	}
+	if _, err := building.Load(t.Context(), chain(34), building.Limits{}); err == nil {
+		t.Error("34 in a row are accepted")
+	}
+	long := chain(500)
+	start := time.Now()
+	if _, err := building.Load(t.Context(), long, building.Limits{}); err == nil {
+		t.Error("500 in a row are accepted")
+	}
+	if took := time.Since(start); took > 3*time.Second {
+		t.Errorf("took %v", took)
 	}
 }
 

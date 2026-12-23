@@ -816,3 +816,7 @@
 "file to write (default: <building>-board.<format>)": "Zieldatei (Vorgabe: <Gebäude>-board.<Format>)"
 "has to be pdf": "muss pdf sein"
 "print it at 100 % and put it into the door of the box": "mit 100 % drucken und in die Verteilertür legen"
+"%s feeds itself, or more than %d devices lie in front of it": "%s speist sich selbst, oder mehr als %d Geräte liegen davor"
+"%s is no electrical circuit": "%s ist kein Stromkreis"
+"several have this name; give the id: %s": "mehrere heißen so; gib die Kennung an: %s"
+"a device needs --kind": "ein Gerät braucht --kind"
