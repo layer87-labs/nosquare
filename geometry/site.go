@@ -1,0 +1,583 @@
+package geometry
+
+import (
+	"math"
+	"slices"
+	"strings"
+
+	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/fault"
+	"github.com/layer87-labs/nosquare/internal/plane"
+	"github.com/layer87-labs/nosquare/observation"
+)
+
+// Types of the plot that are more than an area, a barrier or an object.
+const (
+	TrenchType      = "site:trench"
+	GateType        = "site:gate"
+	OutbuildingType = "site:outbuilding"
+	TreeType        = "site:tree"
+)
+
+// site builds everything around the house on its finished points.
+func (w *work) site() {
+	p := w.plot
+	if p == nil {
+		return
+	}
+	out := &Site{ID: p.ID, Named: p.Named, Areas: []*SiteArea{}, Barriers: []*Barrier{}, Objects: []*SiteObject{}, Trenches: []*Trench{}, Crossings: []Crossing{}}
+	w.out.Site = out
+	w.At(p.ID)
+	house := w.houseOnGround()
+	w.siteTerrain(out, house)
+	if w.Err() != nil {
+		return
+	}
+	var above plane.Shape // what lies on top of the areas that are still to come
+	for _, e := range slices.Backward(p.Elements) {
+		w.At(e.ID)
+		if w.Err() != nil {
+			return
+		}
+		points := slices.Concat(e.Outline, e.Line)
+		if e.At != "" {
+			points = []string{e.At}
+		}
+		if !w.known(points...) {
+			w.skip(e.ID, "undetermined", e.ID)
+			continue
+		}
+		item := SiteItem{
+			ID: e.ID, Named: e.Named, Type: e.Type, Points: points, Sigma: r1(w.sigma(points...)), Props: e.Props,
+			State: e.State.Or(), Provenance: w.weakest(points...), Determined: w.determined(points...),
+		}
+		switch {
+		case e.Type == TrenchType && len(e.Line) > 1:
+			out.Trenches = append(out.Trenches, w.trench(e, item))
+		case len(e.Line) > 0:
+			out.Barriers = append(out.Barriers, w.barrier(e, item))
+		case e.At != "":
+			out.Objects = append(out.Objects, w.standing(e, item))
+		default:
+			ring := counterClockwise(w.at(e.Outline))
+			if ring.Crossing() {
+				w.skip(e.ID, "area_impossible", e.ID)
+				continue
+			}
+			shape := w.Sound(ring)
+			if e.Type == OutbuildingType {
+				out.Objects = append(out.Objects, w.outbuilding(e, item, ring))
+			} else {
+				out.Areas = append(out.Areas, w.area(item, ring, w.Difference(w.Difference(shape, house), above)))
+			}
+			above = w.Union(above, shape)
+		}
+	}
+	slices.Reverse(out.Areas)
+	slices.Reverse(out.Barriers)
+	slices.Reverse(out.Objects)
+	slices.Reverse(out.Trenches)
+}
+
+func counterClockwise(r plane.Ring) plane.Ring {
+	if r.DoubleArea() < 0 {
+		r = slices.Clone(r)
+		slices.Reverse(r)
+	}
+	return r
+}
+
+// houseOnGround is the plan of the house where it stands in the terrain. A cellar that reaches further has the garden
+// on top.
+func (w *work) houseOnGround() plane.Shape {
+	ground := w.dims.number(w.b.Info.ID, "ground", 0)
+	var parts []plane.Ring
+	for _, s := range w.out.Storeys {
+		low := s.Elevation.number()
+		high := low + 2500
+		if s.Height.known() {
+			high = low + s.Height.number()
+		}
+		if low < ground+1000 && high > ground+1000 {
+			parts = append(parts, w.outlines[s.ID]...)
+		}
+	}
+	return union(w, parts)
+}
+
+func (w *work) siteTerrain(out *Site, house plane.Shape) {
+	p := w.plot
+	ground, given := 0.0, false
+	if q := w.dims.get(w.b.Info.ID, "ground"); q.known() {
+		ground, given = q.number(), true
+	}
+	known := map[string]Point3{}
+	for id, z := range p.terrain {
+		if xy, ok := w.xy[id]; ok {
+			known[id] = xy.At(z)
+		}
+	}
+	if given {
+		for _, s := range w.b.Storeys {
+			for _, id := range slices.Concat(s.Rings()...) {
+				if xy, ok := w.xy[id]; ok && s.ID == w.b.Info.Datum.Storey {
+					if _, measured := known[id]; !measured {
+						known[id] = xy.At(ground)
+					}
+				}
+			}
+		}
+	}
+	z := func(at Point2) float64 { return p.terrainAt(at, known, ground) }
+	var all []Point2
+	for _, x := range p.Points {
+		if xy, ok := w.xy[x.ID]; ok {
+			all = append(all, xy)
+		}
+	}
+	for _, r := range house.Rings() {
+		all = append(all, r...)
+	}
+	var ring plane.Ring
+	if len(p.Boundary) > 2 && w.known(p.Boundary...) {
+		ring = counterClockwise(w.at(p.Boundary))
+		if ring.Crossing() {
+			w.skip(p.ID, "boundary_impossible", p.ID)
+			ring = nil
+		} else {
+			out.Boundary = w.boundary(ring)
+		}
+	} else if len(p.Boundary) > 0 {
+		w.skip(p.ID, "undetermined", p.ID)
+	}
+	if ring == nil { // everything that is there and a little around it
+		ring = w.Offset(plane.Hull(all...), 1000).Outline()
+	}
+	if len(ring) < 3 {
+		return
+	}
+	var rim, inner []Point3
+	for _, q := range ring {
+		rim = append(rim, q.At(z(q)))
+	}
+	seen := map[Point2]bool{}
+	for _, q := range all {
+		if _, distance := ring.Nearest(q); distance < 10 || !ring.Contains(q) || seen[q] {
+			continue
+		}
+		seen[q] = true
+		inner = append(inner, q.At(z(q)))
+	}
+	slices.SortFunc(inner, func(a, b Point3) int { return a.Plan().Compare(b.Plan()) })
+	facets := w.Terrain(rim, inner)
+	p.surface = plane.NewSurface(facets)
+	for i := range rim {
+		rim[i] = rim[i].Round()
+	}
+	if out.Boundary != nil {
+		out.Boundary.Ring = rim
+	}
+	out.Terrain = Terrain{Facets: w.draped(w.Difference(w.Sound(ring), house)), Determined: p.measured}
+}
+
+func (w *work) boundary(ring plane.Ring) *Boundary {
+	ids := w.plot.Boundary
+	sigma := w.sigma(ids...)
+	result := &Boundary{
+		Points: ids, Perimeter: r1(ring.Perimeter()), Sigma: r1(sigma), Provenance: w.weakest(ids...), Determined: w.determined(ids...),
+	}
+	if w.at(ids).DoubleArea() < 0 {
+		result.Points = slices.Clone(ids)
+		slices.Reverse(result.Points)
+	}
+	result.Area = rounded(ring.SquareMetres(), areaSigma(ring, sigma), result.Provenance, result.Determined, 2)
+	return result
+}
+
+// areaSigma is the uncertainty of an area in m² when every corner is off by sigma independently.
+func areaSigma(r plane.Ring, sigma float64) float64 {
+	sum := 0.0
+	for i := range r {
+		sum += math.Pow(plane.Dist(r[(i+len(r)-1)%len(r)], r[(i+1)%len(r)])/2, 2)
+	}
+	return math.Sqrt(sum) * sigma / 1e6
+}
+
+func (w *work) terrainZ(at Point2) float64 {
+	if s := w.plot.surface; !s.Empty() {
+		return r1(s.Z(at))
+	}
+	return w.dims.number(w.b.Info.ID, "ground", 0)
+}
+
+func (w *work) onTerrain(r []Point2) []Point3 {
+	result := make([]Point3, len(r))
+	for i, q := range r {
+		result[i] = q.At(w.terrainZ(q)).Round()
+	}
+	return result
+}
+
+// draped covers a shape with pieces of the terrain.
+func (w *work) draped(shape plane.Shape) [][]Point3 {
+	result := [][]Point3{}
+	if shape.Empty() || w.plot.surface.Empty() {
+		return result
+	}
+	low, high := shape.Bounds()
+	for _, f := range w.plot.surface.Facets {
+		ring := plane.PlanRing(f)
+		a, b := ring.Bounds()
+		if a[0] > high[0] || a[1] > high[1] || b[0] < low[0] || b[1] < low[1] {
+			continue
+		}
+		slope := plane.Fit(f)
+		for _, part := range w.WithoutHoles(w.Intersection(plane.Polygon(ring), shape)) {
+			outline := part.Outline()
+			facet := make([]Point3, len(outline))
+			for i, q := range outline {
+				facet[i] = q.At(slope.Z(q)).Round()
+			}
+			result = append(result, facet)
+		}
+	}
+	return result
+}
+
+func (w *work) area(item SiteItem, ring plane.Ring, free plane.Shape) *SiteArea {
+	return &SiteArea{
+		SiteItem: item, Ring: w.onTerrain(ring), Facets: w.draped(free),
+		Area: rounded(free.Area()/1e6, areaSigma(ring, item.Sigma), item.Provenance, item.Determined, 2),
+	}
+}
+
+// siteSize is a dimension, or the usual value of the type, which nobody measured.
+func (w *work) siteSize(id, param string, usual float64) Quantity {
+	if q := w.dims.get(id, param); q != nil {
+		return *q
+	}
+	return assume(usual)
+}
+
+func (w *work) barrier(e *building.Element, item SiteItem) *Barrier {
+	usual := w.b.Registry.Size(e.Type)
+	line := w.at(e.Line)
+	if e.Closed {
+		line = append(slices.Clone(line), line[0])
+	}
+	result := &Barrier{
+		SiteItem: item, Line: w.onTerrain(w.at(e.Line)), Closed: e.Closed, Length: r1(plane.Line(line).Length()),
+		Height: w.siteSize(e.ID, "height", usual[2]), Width: w.siteSize(e.ID, "width", usual[1]), Solids: []Solid{},
+	}
+	if len(e.Line) < 2 {
+		return result
+	}
+	for _, part := range w.WithoutHoles(w.Band(line, max(result.Width.number(), 1))) {
+		bottom := w.onTerrain(part.Outline())
+		top := slices.Clone(bottom)
+		for i := range top {
+			top[i][2] += result.Height.number()
+		}
+		result.Solids = append(result.Solids, w.prism("body", bottom, top))
+	}
+	return result
+}
+
+func (w *work) standing(e *building.Element, item SiteItem) *SiteObject {
+	at := w.xy[e.At]
+	usual := w.b.Registry.Size(e.Type)
+	params := [3]string{"width", "depth", "height"}
+	if e.Type == TreeType {
+		params = [3]string{"crown", "trunk", "height"}
+	}
+	result := &SiteObject{SiteItem: item, Position: w.onTerrain([]Point2{at})[0], Solids: []Solid{}}
+	var from []Provenance
+	for i, param := range params {
+		q := w.siteSize(e.ID, param, usual[i])
+		result.Size[i] = q.number()
+		from = append(from, q.Provenance)
+	}
+	result.SizeProvenance = observation.Weakest(from...)
+	if e.Type != TreeType {
+		half := Point2{result.Size[0] / 2, result.Size[1] / 2}
+		ring := plane.Ring{{at[0] - half[0], at[1] - half[1]}, {at[0] + half[0], at[1] - half[1]}, {at[0] + half[0], at[1] + half[1]}, {at[0] - half[0], at[1] + half[1]}}
+		result.Solids = append(result.Solids, w.flatPrism("body", ring, result.Position[2], result.Position[2]+result.Size[2]))
+	}
+	return result
+}
+
+func (w *work) outbuilding(e *building.Element, item SiteItem, ring plane.Ring) *SiteObject {
+	base := w.onTerrain(ring)
+	low, high := math.Inf(1), math.Inf(-1)
+	for _, q := range base {
+		low, high = min(low, q[2]), max(high, q[2])
+	}
+	height := w.siteSize(e.ID, "height", w.b.Registry.Size(e.Type)[2])
+	centre, _ := plane.Polygon(ring).Centroid()
+	a, b := ring.Bounds()
+	return &SiteObject{
+		SiteItem: item, Position: centre.At(low).Round(), Ring: base, SizeProvenance: height.Provenance,
+		Size:   [3]float64{r1(b[0] - a[0]), r1(b[1] - a[1]), height.number()},
+		Solids: []Solid{w.flatPrism("body", ring, low, high+height.number())},
+	}
+}
+
+func (w *work) trench(e *building.Element, item SiteItem) *Trench {
+	result := &Trench{
+		SiteItem: item, Line: w.onTerrain(w.at(e.Line)), Width: orUnknown(w.dims.get(e.ID, "width")),
+		Length: r1(plane.Line(w.at(e.Line)).Length()), Segments: []string{},
+	}
+	for _, q := range e.Line {
+		result.Ground = append(result.Ground, w.groundAt(q, e.ID))
+	}
+	for _, s := range w.b.Systems {
+		for _, g := range s.Segments {
+			if follows(w.routeOutside(g), e.Line) {
+				result.Segments = append(result.Segments, g.ID)
+			}
+		}
+	}
+	return result
+}
+
+// follows reports whether a route has two neighbouring points of a line one after the other.
+func follows(route, line []string) bool {
+	for i := 1; i < len(route); i++ {
+		a, b := slices.Index(line, route[i-1]), slices.Index(line, route[i])
+		if a >= 0 && b >= 0 && (a-b == 1 || b-a == 1) {
+			return true
+		}
+	}
+	return false
+}
+
+// routeOutside lists the points of a route, "" for those inside the house. A device on a point of the plot is an end
+// at that point.
+func (w *work) routeOutside(g *building.Segment) []string {
+	end := func(port string) string {
+		id, _, _ := strings.Cut(port, "/")
+		if n := w.b.Node(id); n != nil && n.Placement != nil {
+			return n.Placement.Host.Point
+		}
+		return ""
+	}
+	route := []string{end(g.From)}
+	for _, v := range g.Route {
+		id := v.Via
+		if !w.b.Outside(id) {
+			id = ""
+		}
+		route = append(route, id)
+	}
+	return append(route, end(g.To))
+}
+
+// groundAt says how deep something lies at a point, by the first of the targets that has a depth.
+func (w *work) groundAt(point string, targets ...string) *Ground {
+	at := w.xy[point]
+	result := &Ground{Point: point, Terrain: w.terrainZ(at), Sigma: r1(w.sigma(point))}
+	for _, id := range targets {
+		if q := w.dims.get(id, "depth"); q != nil {
+			result.Depth, result.DepthSigma, result.DepthProvenance = q.Value, q.Sigma, q.Provenance
+			break
+		}
+	}
+	return result
+}
+
+// lineGround is the depth of a line at a point of its route.
+func (w *work) lineGround(segment, point string) *Ground {
+	targets := []string{segment + "/" + point, point, segment}
+	for _, e := range w.b.Plot.Elements {
+		if e.Type == TrenchType && slices.Contains(e.Line, point) {
+			targets = append(targets, e.ID)
+		}
+	}
+	return w.groundAt(point, targets...)
+}
+
+func (g *Ground) at(xy Point2) Point3 {
+	z := g.Terrain
+	if g.Depth != nil {
+		z -= *g.Depth
+	}
+	return xy.At(z).Round()
+}
+
+// placeOutside puts a device on a point of the plot.
+func (w *work) placeOutside(id string, p *building.Placement) *position {
+	point := p.Host.Point
+	if w.plot == nil || !w.known(point) {
+		w.skip(id, "position_missing", id)
+		return nil
+	}
+	sin, cos := math.Sincos(p.Turn * math.Pi / 180)
+	result := &position{
+		u: Point2{cos, sin}, sigma: r1(w.sigma(point)), provenance: w.weakest(point), determined: w.determined(point),
+		ground: w.groundAt(point, id),
+	}
+	result.n = plane.Left(result.u)
+	result.position = result.ground.at(w.xy[point])
+	if above := w.dims.get(id, "height_above_ground"); above != nil && result.ground.Depth == nil {
+		result.position[2] = r1(result.ground.Terrain + above.number())
+	}
+	return result
+}
+
+// coverage is the ring that a sprinkler waters: its radius around, or a sector in the direction of the device.
+func (w *work) coverage(n *building.Node, at *position) plane.Ring {
+	radius := numeric(n.Props["plumb.radius"], 0) * 1000
+	if radius <= 0 || radius > 100_000 {
+		return nil
+	}
+	sweep := min(numeric(n.Props["plumb.arc"], 360), 360)
+	if sweep <= 0 {
+		return nil
+	}
+	const step = 10.0
+	count := int(math.Ceil(sweep / step))
+	middle := math.Atan2(at.u[1], at.u[0])
+	centre := at.position.Plan()
+	var ring plane.Ring
+	last := count
+	if sweep >= 360 {
+		last--
+	} else {
+		ring = append(ring, centre)
+	}
+	for i := range last + 1 {
+		sin, cos := math.Sincos(middle + (float64(i)/float64(count)-0.5)*sweep*math.Pi/180)
+		ring = append(ring, centre.Add(radius, Point2{cos, sin}).Round())
+	}
+	return ring
+}
+
+// crossings finds the places where two lines cross in plan.
+func (w *work) crossings() {
+	if w.plot == nil {
+		return
+	}
+	type leg struct {
+		segment string
+		a, b    Point3
+		p, q    *Ground
+	}
+	var legs []leg
+	for _, s := range w.out.Systems {
+		for _, g := range s.Segments {
+			for i := 1; i < len(g.Ground); i++ {
+				if p, q := g.Ground[i-1], g.Ground[i]; p != nil && q != nil {
+					legs = append(legs, leg{g.ID, g.Polyline[i-1], g.Polyline[i], p, q})
+				}
+			}
+		}
+	}
+	slices.SortStableFunc(legs, func(a, b leg) int { return cmpFloat(min(a.a[0], a.b[0]), min(b.a[0], b.b[0])) })
+	compared := 0
+	for i, x := range legs {
+		for _, y := range legs[i+1:] {
+			if min(y.a[0], y.b[0]) > max(x.a[0], x.b[0]) {
+				break
+			}
+			if compared++; compared > maxCompared {
+				w.Fail(fault.New(fault.Limit, w.plot.ID, "too many lines outside to compare"))
+				return
+			}
+			if x.segment == y.segment {
+				continue
+			}
+			d, e := x.b.Plan().Sub(x.a.Plan()), y.b.Plan().Sub(y.a.Plan())
+			turn, between := d.Cross(e), y.a.Plan().Sub(x.a.Plan())
+			if math.Abs(turn) < 1 {
+				continue
+			}
+			t, f := between.Cross(e)/turn, between.Cross(d)/turn
+			const end = 1e-6 // lines that share a point meet there, they do not cross
+			if t <= end || t >= 1-end || f <= end || f >= 1-end {
+				continue
+			}
+			c := Crossing{Segments: [2]string{x.segment, y.segment}, At: x.a.Plan().Add(t, d).Round()}
+			c.Depths = [2]*float64{between2(x.p.Depth, x.q.Depth, t), between2(y.p.Depth, y.q.Depth, f)}
+			if c.Depths[0] != nil && c.Depths[1] != nil {
+				c.Clearance = pointer(r1(math.Abs(x.a[2] + t*(x.b[2]-x.a[2]) - y.a[2] - f*(y.b[2]-y.a[2]))))
+			}
+			if c.Segments[0] > c.Segments[1] {
+				c.Segments[0], c.Segments[1] = c.Segments[1], c.Segments[0]
+				c.Depths[0], c.Depths[1] = c.Depths[1], c.Depths[0]
+			}
+			w.out.Site.Crossings = append(w.out.Site.Crossings, c)
+		}
+	}
+	slices.SortFunc(w.out.Site.Crossings, func(a, b Crossing) int {
+		if c := slices.Compare(a.Segments[:], b.Segments[:]); c != 0 {
+			return c
+		}
+		return a.At.Compare(b.At)
+	})
+}
+
+const maxCompared = 5_000_000
+
+func cmpFloat(a, b float64) int {
+	switch {
+	case a < b:
+		return -1
+	case a > b:
+		return 1
+	}
+	return 0
+}
+
+func between2(a, b *float64, t float64) *float64 {
+	if a == nil || b == nil {
+		return nil
+	}
+	return pointer(r1(*a + t*(*b-*a)))
+}
+
+// siteBox is the box around everything on the plot.
+func (w *work) siteBox() {
+	s := w.out.Site
+	if s == nil {
+		return
+	}
+	b := newBox()
+	for _, f := range s.Terrain.Facets {
+		b.add(f)
+	}
+	for _, x := range s.Areas {
+		b.add(x.Ring)
+	}
+	for _, x := range s.Barriers {
+		b.add(x.Line)
+		b.addSolids(x.Solids)
+	}
+	for _, x := range s.Objects {
+		b.addSolids(x.Solids)
+		if x.Type == TreeType {
+			p, half := x.Position, x.Size[0]/2
+			b.add([]Point3{{p[0] - half, p[1] - half, p[2]}, {p[0] + half, p[1] + half, p[2] + x.Size[2]}})
+		}
+	}
+	for _, x := range w.out.Systems {
+		for _, g := range x.Segments {
+			for i, at := range g.Ground {
+				if at != nil {
+					b.add(g.Polyline[i : i+1])
+				}
+			}
+		}
+	}
+	s.Box = b.box()
+}
+
+// LengthOutside is how much of a line lies outside the house, from the wall on, mm.
+func (s *Segment) LengthOutside() float64 {
+	length := 0.0
+	for i := 1; i < len(s.Ground); i++ {
+		if s.Ground[i-1] != nil || s.Ground[i] != nil {
+			length += plane.Dist3(s.Polyline[i-1], s.Polyline[i])
+		}
+	}
+	return r1(length)
+}

@@ -2,6 +2,12 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## Unreleased
+
+- The plot around the house (`model/plot.yaml`): boundary, lawn, beds, terrace, driveway, fences, gates, trees, outbuildings and the height of the terrain, measured with tape and laser from the corners of the house. The garden never changes the house; a mistake in the garden is named like one inside.
+- Lines outside with their depth below the terrain, in trenches they share, from the distribution board to the gate. A depth that nobody measured stays unknown. Types for irrigation, rain water, gate drives and control lines; the bill of quantities counts metres and parts outside.
+- `derived/geometry.json` has format 1.4: only additions, see docs/geometry-format.md.
+
 ## 0.2.0 (2026-12-24)
 
 The format of a building is the same, with two new optional files: `model/fittings.yaml` and `todo.yaml`. 0.1.0 reads such a building without them. For a server see [Upgrade and rollback](docs/operations.md#upgrade-and-rollback).

@@ -217,7 +217,9 @@ func (m *Model) check() error {
 	}
 	for _, s := range m.g.Systems {
 		for _, n := range s.Nodes {
-			known(n.ID, n.Storey)
+			if n.Ground == nil { // outside there are no storeys
+				known(n.ID, n.Storey)
+			}
 		}
 	}
 	return errors.Join(problems...)

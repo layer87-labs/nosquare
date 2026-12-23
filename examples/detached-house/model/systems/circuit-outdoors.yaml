@@ -1,0 +1,11 @@
+system: {id: "sys-circuit-outdoors", type: "elec:circuit", name: "Gate and garage", names: {de: "Hoftor und Garage"}, source: "n-board"}
+points:
+  - {id: "p-power-in", kind: "route", placement: {host: {room: "r-utility", edge: ["p-utility-4", "p-utility-1"]}, anchor: "p-utility-4"}}
+  - {id: "p-power-corner", kind: "route", placement: {host: {room: "r-utility", edge: ["p-utility-3", "p-utility-4"]}, anchor: "p-utility-3"}}
+  - {id: "p-power-wall", kind: "route", placement: {host: {room: "r-utility", edge: ["p-utility-2", "p-utility-3"]}, anchor: "p-utility-3"}}
+nodes:
+  - {id: "n-gate-drive", type: "elec:gate_drive", name: "Gate drive", names: {de: "Torantrieb"}, placement: {host: {point: "p-gate-drive"}, turn: 90}, ports: [{id: "in", role: "in"}, {id: "control", role: "control"}]}
+  - {id: "n-garage-supply", type: "elec:connection", name: "Garage supply", names: {de: "Zuleitung Garage"}, placement: {host: {point: "p-garage-in"}}, ports: [{id: "in", role: "in"}]}
+segments:
+  - {id: "g-power-gate", type: "elec:cable", from: "n-board/out-10", to: "n-gate-drive/in", route: [{via: "p-power-in"}, {via: "p-power-corner"}, {via: "p-power-wall"}, {via: "p-power-out"}, {via: "p-power-1"}, {via: "p-power-2"}], props: {elec.cable: "NYY-J 3x2.5", core.size: [14]}}
+  - {id: "g-power-garage", type: "elec:cable", from: "n-board/out-11", to: "n-garage-supply/in", route: [{via: "p-power-in"}, {via: "p-power-corner"}, {via: "p-power-wall"}, {via: "p-power-out"}, {via: "p-power-1"}], props: {elec.cable: "NYY-J 5x4", core.size: [18], site.conduit: "DN 50"}}

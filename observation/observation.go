@@ -74,6 +74,8 @@ type Observation struct {
 	Issued   string `json:"issued"`
 	Question bool   `json:"question"` // note: still to be answered
 
+	AlongKnown bool `json:"-"` // offset: the place along the chord was measured too
+
 	Content any `json:"-"` // property: text, number, yes or no; nil when it is not recorded
 }
 

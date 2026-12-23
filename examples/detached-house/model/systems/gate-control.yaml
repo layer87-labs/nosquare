@@ -1,0 +1,9 @@
+system: {id: "sys-gate-control", type: "net:control", name: "Gate control", names: {de: "Torsteuerung"}, source: "n-gate-controller"}
+points:
+  - {id: "p-control-in", kind: "route", placement: {host: {room: "r-utility", edge: ["p-utility-4", "p-utility-1"]}, anchor: "p-utility-4"}}
+  - {id: "p-control-corner", kind: "route", placement: {host: {room: "r-utility", edge: ["p-utility-3", "p-utility-4"]}, anchor: "p-utility-3"}}
+  - {id: "p-control-wall", kind: "route", placement: {host: {room: "r-utility", edge: ["p-utility-2", "p-utility-3"]}, anchor: "p-utility-3"}}
+nodes:
+  - {id: "n-gate-controller", type: "net:controller", name: "Gate controller", names: {de: "Steuerung Hoftor"}, placement: {host: {room: "r-utility", edge: ["p-utility-4", "p-utility-1"]}, anchor: "p-utility-4"}, ports: [{id: "out", role: "out"}]}
+segments:
+  - {id: "g-control-gate", type: "net:control_cable", from: "n-gate-controller/out", to: "n-gate-drive/control", route: [{via: "p-control-in"}, {via: "p-control-corner"}, {via: "p-control-wall"}, {via: "p-power-out"}, {via: "p-power-1"}, {via: "p-power-2"}], props: {elec.cable: "A2Y(L)2Y 4x2x0.8", core.size: [12], site.conduit: "DN 40"}}

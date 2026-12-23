@@ -207,7 +207,7 @@ func (c *checker) measurements() {
 		}
 		c.add(newFinding(s.Rule, objects))
 	}
-	rows := byID(c.b.Observations)
+	rows := byID(c.b.Rows())
 	unitOf := func(id string) string {
 		if rows[id].Kind == observation.Angle {
 			return "degrees"

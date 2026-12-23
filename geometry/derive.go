@@ -84,6 +84,8 @@ type work struct {
 	recesses   map[string]*niche // niches that were placed in a wall
 	slabCuts   map[string][]plane.Shape
 
+	plot *plot // nil without one
+
 	objects  map[string]string // what an object looks like -> key of its shape
 	variants map[string]int    // of one template, beyond the first
 
@@ -174,7 +176,7 @@ func (w *work) known(points ...string) bool {
 }
 
 func (w *work) determined(points ...string) bool {
-	return !slices.ContainsFunc(points, func(p string) bool { return !w.plan.Determined[p] })
+	return !slices.ContainsFunc(points, func(p string) bool { return !w.solution(p).Determined[p] })
 }
 
 func (w *work) at(points []string) plane.Ring {
@@ -189,9 +191,22 @@ func (w *work) at(points []string) plane.Ring {
 func (w *work) sigma(points ...string) float64 {
 	worst := 0.0
 	for _, p := range points {
-		worst = max(worst, w.plan.Sigma(p))
+		s := w.solution(p)
+		if s == w.plan {
+			worst = max(worst, s.Sigma(p))
+		} else {
+			worst = max(worst, math.Hypot(s.Sigma(p), w.plot.base))
+		}
 	}
 	return worst
+}
+
+// solution is the adjustment that has placed a point: that of the house or that of the plot.
+func (w *work) solution(point string) *solve.Solution {
+	if w.plot != nil && w.b.Outside(point) {
+		return w.plot.plan
+	}
+	return w.plan
 }
 
 func (w *work) elevation(storey string) float64 {
@@ -297,6 +312,18 @@ func (w *work) sortObservations() {
 			touching[p] = append(touching[p], o)
 		}
 	}
+	if w.b.Plot != nil {
+		for _, o := range w.b.Plot.Observations {
+			if o.Kind == observation.LevelTransfer || o.Kind == observation.Note {
+				continue
+			}
+			for _, p := range o.Mentioned() {
+				if w.b.Outside(p) {
+					touching[p] = append(touching[p], o)
+				}
+			}
+		}
+	}
 	for p, rows := range free {
 		q := combine(rows)
 		w.freeZ[p] = q.number()
@@ -328,8 +355,11 @@ func (w *work) assemble() error {
 		}
 		w.outlines[s.ID] = found
 	}
+	if err := w.sitePoints(); err != nil {
+		return err
+	}
 	for _, step := range []func(){
-		w.roofsAndStairs, w.slabOpenings, w.storeys, w.slabs, w.cheeks, w.elements, w.systems, w.summary,
+		w.roofsAndStairs, w.slabOpenings, w.storeys, w.slabs, w.cheeks, w.elements, w.site, w.systems, w.crossings, w.siteBox, w.summary,
 	} {
 		step()
 		if err := w.Err(); err != nil {
@@ -463,24 +493,46 @@ func (w *work) summary() {
 	for _, p := range b.Points {
 		g.Points = append(g.Points, w.point(p))
 	}
+	if b.Plot != nil {
+		for _, p := range b.Plot.Points {
+			g.Points = append(g.Points, w.point(p))
+		}
+	}
 	w.describe()
 }
 
+// box grows around points.
+type box struct{ low, high Point3 }
+
+func newBox() *box {
+	return &box{Point3{math.Inf(1), math.Inf(1), math.Inf(1)}, Point3{math.Inf(-1), math.Inf(-1), math.Inf(-1)}}
+}
+
+func (b *box) add(points []Point3) {
+	for _, p := range points {
+		for i := range p {
+			b.low[i], b.high[i] = min(b.low[i], p[i]), max(b.high[i], p[i])
+		}
+	}
+}
+
+func (b *box) addSolids(solids []Solid) {
+	for _, s := range solids {
+		b.add(s.Bottom)
+		b.add(s.Top)
+	}
+}
+
+func (b *box) box() [2]Point3 {
+	if b.low[0] > b.high[0] {
+		return [2]Point3{}
+	}
+	return [2]Point3{b.low, b.high}
+}
+
 func (g *Geometry) bounds() [2]Point3 {
-	low, high := Point3{math.Inf(1), math.Inf(1), math.Inf(1)}, Point3{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
-	add := func(points []Point3) {
-		for _, p := range points {
-			for i := range p {
-				low[i], high[i] = min(low[i], p[i]), max(high[i], p[i])
-			}
-		}
-	}
-	addSolids := func(solids []Solid) {
-		for _, s := range solids {
-			add(s.Bottom)
-			add(s.Top)
-		}
-	}
+	b := newBox()
+	add, addSolids := b.add, b.addSolids
 	for _, x := range g.Walls {
 		addSolids(x.Solids)
 	}
@@ -499,10 +551,7 @@ func (g *Geometry) bounds() [2]Point3 {
 			add(p.Ring)
 		}
 	}
-	if low[0] > high[0] {
-		return [2]Point3{}
-	}
-	return [2]Point3{low, high}
+	return b.box()
 }
 
 func (w *work) point(p *building.Point) *Point {
@@ -517,10 +566,13 @@ func (w *work) point(p *building.Point) *Point {
 		result.SigmaXY, result.Provenance, result.Determined = &at.sigma, at.provenance, at.determined
 	} else {
 		if xy, ok := w.xy[p.ID]; ok {
-			result.X, result.Y, result.SigmaXY = &xy[0], &xy[1], pointer(r1(w.plan.Sigma(p.ID)))
+			result.X, result.Y, result.SigmaXY = &xy[0], &xy[1], pointer(r1(w.sigma(p.ID)))
 		}
 		if z, ok := w.freeZ[p.ID]; ok {
 			result.Z = &z
+		}
+		if w.plot != nil && result.X != nil && w.b.Outside(p.ID) {
+			result.Z = pointer(w.terrainZ(w.xy[p.ID]))
 		}
 	}
 	if room != "" {
@@ -568,6 +620,12 @@ func (w *work) describe() {
 	for _, x := range g.Elements {
 		use(x.Type, "element")
 		props(x.Props)
+	}
+	if s := g.Site; s != nil {
+		for _, x := range s.items() {
+			use(x.Type, "element")
+			props(x.Props)
+		}
 	}
 	for _, x := range g.Roofs {
 		use(x.Type, "element")
@@ -639,8 +697,13 @@ func (w *work) report() *Report {
 	}
 	var rows []solve.Residual
 	explained := map[string]bool{} // survey values in the plan: the solver has found the wrong ones among them
-	for _, x := range w.plan.Residuals {
+	residuals, conflicts := w.plan.Residuals, w.plan.Conflicts
+	if w.plot != nil {
+		residuals, conflicts = slices.Concat(residuals, w.plot.plan.Residuals), slices.Concat(conflicts, w.plot.plan.Conflicts)
+	}
+	for _, x := range residuals {
 		switch {
+		case strings.HasPrefix(x.ID, anchorPrefix), strings.HasPrefix(x.ID, defaultPrefix) && w.b.Outside(x.ID[len(defaultPrefix):]):
 		case strings.HasPrefix(x.ID, defaultPrefix):
 			r.Defaults = append(r.Defaults, x.ID)
 		case !strings.HasPrefix(x.ID, onLinePrefix):
@@ -649,6 +712,9 @@ func (w *work) report() *Report {
 	}
 	slices.Sort(r.Defaults)
 	rows = append(rows, w.heights.residuals...)
+	if w.plot != nil {
+		rows = append(rows, w.plot.residuals...)
+	}
 	for _, o := range w.b.Observations {
 		if o.Provenance() != observation.Survey {
 			delete(explained, o.ID)
@@ -666,7 +732,7 @@ func (w *work) report() *Report {
 		byID[x.ID] = x
 	}
 	blamed := map[string]bool{}
-	for _, c := range w.plan.Conflicts {
+	for _, c := range conflicts {
 		conflict := Conflict{Strength: c.Strength, TestValue: r1(c.Test)}
 		for _, s := range c.Suspects {
 			conflict.Suspects = append(conflict.Suspects, Suspect{s.ID, r1(s.Residual)})

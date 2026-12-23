@@ -1,0 +1,106 @@
+package building
+
+import (
+	"slices"
+
+	"github.com/layer87-labs/nosquare/fault"
+	"github.com/layer87-labs/nosquare/observation"
+)
+
+// Plot is what lies around the house. Its points and elements are kept apart from those of the building: the house is
+// the same with and without them.
+type Plot struct {
+	ID string `json:"id"`
+	Named
+	Boundary []string   `json:"boundary"`
+	Points   []*Point   `json:"-"`
+	Elements []*Element `json:"-"` // later ones lie on top of earlier ones
+	// Observations say where the points are and how high the terrain is there.
+	Observations []*observation.Observation `json:"-"`
+}
+
+// takeOutside moves the observations about places on the plot away from those of the house, which they do not change.
+func (b *Building) takeOutside() {
+	if b.Plot == nil {
+		return
+	}
+	var house []*observation.Observation
+	for _, o := range b.Observations {
+		places := slices.Concat([]string{o.At, o.From, o.To}, o.Points, o.Chord)
+		switch o.Kind {
+		case observation.Distance, observation.Offset, observation.Coordinate, observation.Angle, observation.Constraint,
+			observation.LevelTransfer, observation.Note:
+			if slices.ContainsFunc(places, b.Outside) {
+				b.Plot.Observations = append(b.Plot.Observations, o)
+				continue
+			}
+		}
+		house = append(house, o)
+	}
+	b.Observations = house
+}
+
+// Rows are all active observations, those of the house and those of the plot.
+func (b *Building) Rows() []*observation.Observation {
+	if b.Plot == nil {
+		return b.Observations
+	}
+	return slices.Concat(b.Observations, b.Plot.Observations)
+}
+
+// Outside reports whether a point or element belongs to the plot.
+func (b *Building) Outside(id string) bool {
+	return b.Plot != nil && id != "" && b.index[id].owner == b.Plot.ID
+}
+
+func (l *loader) plot(f File) error {
+	var content struct {
+		Plot     *Plot      `json:"plot"`
+		Points   []*Point   `json:"points"`
+		Elements []*Element `json:"elements"`
+	}
+	if err := l.decode(f, &content); err != nil {
+		return err
+	}
+	p := content.Plot
+	p.Points, p.Elements = content.Points, content.Elements
+	l.add(categoryPlot, p.ID, p, f.Path, "")
+	for _, x := range p.Points {
+		l.add(categoryPoint, x.ID, x, f.Path, p.ID)
+	}
+	for _, e := range p.Elements {
+		l.add(categoryElement, e.ID, e, f.Path, p.ID)
+	}
+	l.b.Plot = p
+	return nil
+}
+
+func (r *references) plot() {
+	p := r.b.Plot
+	if p == nil {
+		return
+	}
+	r.points(p.Boundary, r.place(p.ID)+" boundary")
+	for _, x := range p.Points {
+		if r.points(x.On, r.place(x.ID)); x.Placement != nil {
+			r.fail(r.place(x.ID), "a point of the plot is measured, it has no placement")
+		}
+	}
+	for _, e := range p.Elements {
+		place := r.place(e.ID)
+		r.points(slices.Concat(e.Outline, e.Line), place)
+		r.need(e.At, place, categoryPoint)
+		shapes := 0
+		for _, has := range []bool{len(e.Outline) > 0, len(e.Line) > 0, e.At != ""} {
+			if has {
+				shapes++
+			}
+		}
+		if shapes != 1 {
+			r.problems = append(r.problems, fault.New(fault.Ref, place, "an element of the plot has either an outline, a line or one point"))
+		}
+		if e.Placement != nil || e.Object != "" {
+			r.fail(place, "an element of the plot stands on points, it has no placement")
+		}
+	}
+}

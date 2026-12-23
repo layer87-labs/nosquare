@@ -11,7 +11,7 @@ const degree = 180 / math.Pi
 
 // arity is the number of points of every kind.
 var arity = map[Kind]int{
-	Distance: 2, Offset: 3, Coordinate: 1, Same: 2, Angle: 3, Parallel: 4, Equal: 4, AtLeast: 2, xAxis: 1,
+	Distance: 2, Along: 3, Offset: 3, Coordinate: 1, Same: 2, Angle: 3, Parallel: 4, Equal: 4, AtLeast: 2, xAxis: 1,
 }
 
 // indexed is an equation with numbers instead of names.
@@ -137,6 +137,15 @@ func (e *indexed) linearise(x []float64, rows []row) {
 		add(r, 1, scale(along-1, normal))
 		add(r, 2, scale(-along, normal))
 		r.residual = e.Value[0] - dot(reach, normal)
+	case Along:
+		d, u := direction(1, 2)
+		reach := minus(at(0), at(1))
+		normal := turnLeft(u)
+		turn := scale(dot(reach, normal)/d, normal)
+		add(r, 0, u)
+		add(r, 1, minus(scale(-1, u), turn))
+		add(r, 2, turn)
+		r.residual = e.Value[0] - dot(reach, u)
 	case Angle:
 		r.residual = wrap(e.Value[0]-bearing(0, 1, -1)-bearing(0, 2, 1), 360)
 	case Parallel:

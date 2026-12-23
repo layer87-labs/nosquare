@@ -84,6 +84,12 @@ func (r *references) placement(p *Placement, place string) {
 	if p == nil {
 		return
 	}
+	if p.Host.Point != "" {
+		if r.need(p.Host.Point, place, categoryPoint) && !r.b.Outside(p.Host.Point) {
+			r.fail(place, "%s is not a point of the plot", p.Host.Point)
+		}
+		return
+	}
 	ends := p.Host.Edge
 	if p.Host.Room != "" {
 		r.edge(Face{Room: p.Host.Room, Edge: ends}, place)
@@ -110,7 +116,7 @@ func (l *loader) references(ctx context.Context) error {
 	r.need(datum.XAxisTo, place, categoryPoint)
 	r.need(datum.Storey, place, categoryStorey)
 	for _, check := range []func(){
-		r.allPoints, r.allStoreys, r.allRooms, r.allElements, r.allSystems, r.allBindings, r.allFittings,
+		r.allPoints, r.allStoreys, r.allRooms, r.allElements, r.allSystems, r.allBindings, r.allFittings, r.plot,
 		func() { l.b.withdrawn = r.observations(l.b.Sessions) },
 	} {
 		if err := ctx.Err(); err != nil {
@@ -380,8 +386,12 @@ func (r *references) observation(o *observation.Observation, place string) {
 
 func (r *references) dimensionTarget(target, place string) {
 	owner, rest, layered := strings.Cut(target, "/")
+	if layered && r.b.index[owner].category == categorySegment {
+		r.need(rest, place, categoryPoint) // the depth of one line at a point that others pass too
+		return
+	}
 	ok := r.need(owner, place, categoryOpening, categoryElement, categoryNode, categoryPoint, categoryWall,
-		categoryBuildUp, categoryRoom, categoryBuilding, categorySegment, categoryStorey)
+		categoryBuildUp, categoryRoom, categoryBuilding, categorySegment, categoryStorey, categoryPlot)
 	if !ok || !layered {
 		return
 	}

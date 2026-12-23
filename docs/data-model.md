@@ -45,6 +45,7 @@ model/
   systems/<system>.yaml      one network per file
   bindings/home-assistant.yaml
   fittings.yaml              fittings that are counted but not placed (optional)
+  plot.yaml                  what lies around the house (optional), see section 13
   objects/<name>.yaml        own templates of free objects (optional)
 types/**/*.yaml              own registered types (optional)
 observations/<session>.jsonl one file per measuring session, e.g. 2026-12-23-a
@@ -382,6 +383,42 @@ bindings:
 ```
 
 The viewer card resolves entities through the `hass` object it is given; no token and no entity state is stored in the model. `check` can compare against an exported entity list and report bindings that point nowhere.
+
+## 13. The plot
+
+`model/plot.yaml` holds everything around the house. A building without the file is a building as before; the file never changes the geometry of the house.
+
+```yaml
+# model/plot.yaml (invented)
+plot: {id: "plot-1", name: "Garden", boundary: ["p-stone-1", "p-stone-2", "p-stone-3", "p-stone-4"]}
+points:
+  - {id: "p-stone-1", kind: "boundary_stone", label: "S1"}
+  - {id: "p-lawn-1", kind: "site"}
+  - {id: "p-gate-left", kind: "site", label: "G1"}
+elements:                                    # the same kind of element as in the house
+  - {id: "e-lawn", type: "site:lawn", outline: ["p-lawn-1", "p-lawn-2", "p-lawn-3", "p-lawn-4"]}
+  - {id: "e-fence-street", type: "site:fence", line: ["p-stone-1", "p-gate-left"]}
+  - {id: "e-gate", type: "site:gate", line: ["p-gate-left", "p-gate-right"], props: {site.gate_kind: "sliding"}}
+  - {id: "e-apple", type: "site:tree", at: "p-apple"}
+  - {id: "e-shed", type: "site:outbuilding", outline: ["p-shed-1", "p-shed-2", "p-shed-3", "p-shed-4"]}
+  - {id: "e-trench", type: "site:trench", line: ["p-tr-1", "p-tr-2", "p-tr-3"], props: {site.warning_tape: true}}
+```
+
+An element has exactly one of three shapes: `outline` (lawn, bed, terrace, driveway, path, water, outbuilding), `line` (fence, garden wall, hedge, gate, trench; `closed: true` for a ring) or `at` (tree and anything that stands on one point). Sizes are `dimension` observations: `height`, `width` (thickness of a wall or hedge, width of a trench), `crown` and `trunk` (diameters of a tree), `depth` (of a trench). A garage that touches the house is a part of the storey (`outline_parts`), one that stands alone an outbuilding.
+
+**Places.** Points of the plot are measured from the house: they are adjusted after it and never move it. Points of the house may be used in every observation. A mistake in the garden is reported like one inside, with the measurements that could be wrong.
+
+| Observation | Measured outside |
+|---|---|
+| `distance` | tape or laser from two or more house corners, stones or other points. Two distances leave two places, one on either side; the one outside the house is taken, and `check` asks for a third distance where both are possible |
+| `offset` with `along` | along the line of a wall and square to it: `chord: [a, b]`, `along` from `a` towards `b`, `value` to the left of it. Seen from outside, with the outside ring running counter-clockwise, the garden is to the right: negative |
+| `level_transfer` | height difference of the terrain between two points, or from a storey (its finished floor) to a point |
+| `coordinate`, `angle`, `constraint` | as inside |
+| `dimension` `depth` | how deep the **top** of a line lies below the terrain |
+
+**Terrain.** `ground` of the building is the height of the terrain where nothing else is known. Measured points shape the terrain; between them it is interpolated, and says so (`determined: false`).
+
+**Lines outside.** Systems, nodes and segments are those of section 9, and one segment may lead from the distribution board in the cellar to the gate. Outside, a route goes over points of the plot (`via`), and a node stands on one: `placement: {host: {point: "p-gate-left"}, turn: 90}`, its height by the dimension `depth` or `height_above_ground`. The depth of a line at a point is the first of these that is known: the dimension `depth` of `<segment>/<point>`, of the point, of the segment, of a trench that runs through the point. When none is, the depth is **unknown**, never a usual value. A trench is shared by all segments whose route follows two or more of its points in a row.
 
 ## Files from before the name
 

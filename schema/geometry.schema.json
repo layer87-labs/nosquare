@@ -26,6 +26,7 @@
     "types"
   ],
   "properties": {
+    "site": {"$ref": "#/$defs/site"},
     "format": {
       "const": "nosquare-geometry"
     },
@@ -1923,11 +1924,14 @@
           "type": "string"
         },
         "storey": {
-          "$ref": "#/$defs/id"
+          "anyOf": [{"$ref": "#/$defs/id"}, {"const": ""}],
+          "description": "empty outside the house"
         },
         "room": {
-          "$ref": "#/$defs/id"
+          "anyOf": [{"$ref": "#/$defs/id"}, {"const": ""}]
         },
+        "ground": {"$ref": "#/$defs/ground"},
+        "coverage": {"$ref": "#/$defs/ring2", "description": "since 1.4; what a sprinkler waters"},
         "element": {
           "anyOf": [
             {
@@ -2147,6 +2151,7 @@
           "minItems": 2,
           "description": "from port to port"
         },
+        "ground": {"type": "array", "items": {"anyOf": [{"$ref": "#/$defs/ground"}, {"type": "null"}]}, "description": "since 1.4; parallel to polyline, null inside the house and at the port of a device"},
         "storeys": {
           "type": "array",
           "items": {
@@ -2197,6 +2202,125 @@
         "provenance": {
           "$ref": "#/$defs/provenance"
         }
+      }
+    },
+    "ground": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["point", "terrain", "depth", "sigma"],
+      "description": "since 1.4; what lies outside below the terrain",
+      "properties": {
+        "point": {"$ref": "#/$defs/id"},
+        "terrain": {"type": "number", "description": "height of the surface at this place"},
+        "depth": {"anyOf": [{"type": "number"}, {"type": "null"}], "description": "top of the line below the terrain; null: nobody knows, the line is then drawn at the surface"},
+        "depth_sigma": {"type": "number"},
+        "depth_provenance": {"$ref": "#/$defs/provenance"},
+        "sigma": {"type": "number", "description": "how far the place in plan may be off"}
+      }
+    },
+    "site": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "bbox", "terrain", "areas", "barriers", "objects", "trenches", "crossings"],
+      "description": "since 1.4; the plot around the house, absent without one",
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "name": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "names": {"$ref": "#/$defs/names"},
+        "bbox": {"type": "array", "items": {"$ref": "#/$defs/point3"}, "minItems": 2, "maxItems": 2, "description": "around everything on the plot, lines included"},
+        "boundary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["points", "ring", "area", "perimeter", "sigma", "determined", "provenance"],
+        "properties": {
+          "points": {"type": "array", "items": {"$ref": "#/$defs/id"}},
+          "ring": {"$ref": "#/$defs/ring3", "description": "counter-clockwise, with the height of the terrain"},
+          "area": {"$ref": "#/$defs/quantity", "description": "m2"},
+          "perimeter": {"type": "number", "description": "mm"},
+          "sigma": {"type": "number"},
+          "determined": {"type": "boolean"},
+          "provenance": {"$ref": "#/$defs/provenance"}
+        }
+      },
+        "terrain": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["facets", "determined"],
+        "properties": {
+          "facets": {"type": "array", "items": {"$ref": "#/$defs/ring3"}, "description": "the surface without the house"},
+          "determined": {"type": "boolean", "description": "false: no height was measured"}
+        }
+      },
+        "areas": {"type": "array", "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "type", "sigma", "state", "props", "determined", "provenance", "points", "ring", "facets", "area"],
+        "properties": {
+          "id": {"$ref": "#/$defs/id"}, "name": {"anyOf": [{"type": "string"}, {"type": "null"}]}, "names": {"$ref": "#/$defs/names"}, "type": {"type": "string"},
+          "points": {"type": "array", "items": {"$ref": "#/$defs/id"}},
+          "ring": {"$ref": "#/$defs/ring3"},
+          "facets": {"type": "array", "items": {"$ref": "#/$defs/ring3"}, "description": "on the terrain, without the house and without what lies on top"},
+          "area": {"$ref": "#/$defs/quantity", "description": "m2, of the facets in plan"},
+          "sigma": {"type": "number", "description": "place in plan, 1 sigma, mm"}, "state": {"$ref": "#/$defs/state"}, "props": {"$ref": "#/$defs/props"}, "determined": {"type": "boolean"}, "provenance": {"$ref": "#/$defs/provenance"}
+        }
+      }},
+        "barriers": {"type": "array", "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "type", "sigma", "state", "props", "determined", "provenance", "points", "line", "closed", "length", "height", "width", "solids"],
+        "properties": {
+          "id": {"$ref": "#/$defs/id"}, "name": {"anyOf": [{"type": "string"}, {"type": "null"}]}, "names": {"$ref": "#/$defs/names"}, "type": {"type": "string"},
+          "points": {"type": "array", "items": {"$ref": "#/$defs/id"}},
+          "line": {"type": "array", "items": {"$ref": "#/$defs/point3"}},
+          "closed": {"type": "boolean"},
+          "length": {"type": "number", "description": "mm; of a gate its opening"},
+          "height": {"$ref": "#/$defs/quantity"},
+          "width": {"$ref": "#/$defs/quantity"},
+          "solids": {"type": "array", "items": {"$ref": "#/$defs/solid"}},
+          "sigma": {"type": "number", "description": "place in plan, 1 sigma, mm"}, "state": {"$ref": "#/$defs/state"}, "props": {"$ref": "#/$defs/props"}, "determined": {"type": "boolean"}, "provenance": {"$ref": "#/$defs/provenance"}
+        }
+      }, "description": "fences, garden walls, hedges and gates"},
+        "objects": {"type": "array", "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "type", "sigma", "state", "props", "determined", "provenance", "position", "size", "size_provenance", "solids"],
+        "properties": {
+          "id": {"$ref": "#/$defs/id"}, "name": {"anyOf": [{"type": "string"}, {"type": "null"}]}, "names": {"$ref": "#/$defs/names"}, "type": {"type": "string"},
+          "position": {"$ref": "#/$defs/point3"},
+          "points": {"type": "array", "items": {"$ref": "#/$defs/id"}},
+          "size": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "description": "width, depth, height; of a tree crown, trunk, height"},
+          "size_provenance": {"$ref": "#/$defs/provenance"},
+          "ring": {"$ref": "#/$defs/ring3", "description": "of an outbuilding"},
+          "solids": {"type": "array", "items": {"$ref": "#/$defs/solid"}},
+          "sigma": {"type": "number", "description": "place in plan, 1 sigma, mm"}, "state": {"$ref": "#/$defs/state"}, "props": {"$ref": "#/$defs/props"}, "determined": {"type": "boolean"}, "provenance": {"$ref": "#/$defs/provenance"}
+        }
+      }, "description": "trees, outbuildings and whatever stands on one point"},
+        "trenches": {"type": "array", "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "type", "sigma", "state", "props", "determined", "provenance", "points", "line", "ground", "width", "length", "segments"],
+        "properties": {
+          "id": {"$ref": "#/$defs/id"}, "name": {"anyOf": [{"type": "string"}, {"type": "null"}]}, "names": {"$ref": "#/$defs/names"}, "type": {"type": "string"},
+          "points": {"type": "array", "items": {"$ref": "#/$defs/id"}},
+          "line": {"type": "array", "items": {"$ref": "#/$defs/point3"}},
+          "ground": {"type": "array", "items": {"$ref": "#/$defs/ground"}, "description": "one per point of the line; depth is that of the trench"},
+          "width": {"$ref": "#/$defs/quantity"},
+          "length": {"type": "number"},
+          "segments": {"type": "array", "items": {"$ref": "#/$defs/id"}, "description": "the lines that lie in it"},
+          "sigma": {"type": "number", "description": "place in plan, 1 sigma, mm"}, "state": {"$ref": "#/$defs/state"}, "props": {"$ref": "#/$defs/props"}, "determined": {"type": "boolean"}, "provenance": {"$ref": "#/$defs/provenance"}
+        }
+      }},
+        "crossings": {"type": "array", "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["segments", "at", "depths", "clearance"],
+        "properties": {
+          "segments": {"type": "array", "items": {"$ref": "#/$defs/id"}, "minItems": 2, "maxItems": 2},
+          "at": {"$ref": "#/$defs/point2"},
+          "depths": {"type": "array", "items": {"anyOf": [{"type": "number"}, {"type": "null"}]}, "minItems": 2, "maxItems": 2},
+          "clearance": {"anyOf": [{"type": "number"}, {"type": "null"}], "description": "mm between the tops of both; null when a depth is not known"}
+        }
+      }, "description": "where two lines cross in plan"}
       }
     },
     "control": {

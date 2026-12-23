@@ -145,7 +145,7 @@ func TestProcessIsKilledAtItsLimits(t *testing.T) {
 }
 
 func TestProblemsAreCutAtTheSource(t *testing.T) {
-	_, err := pool(usual()).Derive(t.Context(), "a", Input{Archive: zipped(t, "", house(t, rows, strings.Repeat("{}\n", 199_000)))})
+	_, err := pool(usual()).Derive(t.Context(), "a", Input{Archive: zipped(t, "", house(t, rows, strings.Repeat("{}\n", 198_000)))})
 	if n := len(fault.All(err)); n != 100 {
 		t.Errorf("%d problems, want 100", n)
 	}

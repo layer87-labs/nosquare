@@ -65,7 +65,7 @@ func Survey(b *building.Building, r *geometry.Result, found []Finding, measures 
 		}
 	}
 	slices.SortStableFunc(p.Rooms, compareNeed)
-	for _, o := range b.Observations {
+	for _, o := range b.Rows() {
 		if o.Provenance() == observation.Assumed {
 			p.Assumptions++
 		} else {

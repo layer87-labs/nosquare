@@ -7,7 +7,7 @@ import (
 	"github.com/layer87-labs/nosquare/registry"
 )
 
-// The types below are geometry.json, format 1.3. schema/geometry.schema.json describes every field.
+// The types below are geometry.json, format 1.4. schema/geometry.schema.json describes every field.
 
 // Point2 is a place in the plan, Point3 one with a height; both in mm.
 type (
@@ -47,6 +47,7 @@ type Geometry struct {
 	Elements     []*Element                              `json:"elements"`
 	SlabOpenings []*SlabOpening                          `json:"slab_openings,omitempty"`
 	Systems      []*System                               `json:"systems"`
+	Site         *Site                                   `json:"site,omitempty"`
 	Types        map[string]registry.Description         `json:"types"`
 	Materials    map[string]registry.MaterialDescription `json:"materials"`
 
@@ -455,6 +456,8 @@ type Node struct {
 	Gang           *Gang          `json:"gang"`
 	Ports          []Port         `json:"ports"`
 	Surface        *HeatedSurface `json:"surface"`
+	Ground         *Ground        `json:"ground,omitempty"`   // outside: what is above and below
+	Coverage       plane.Ring     `json:"coverage,omitempty"` // what a sprinkler waters
 	Sigma          float64        `json:"sigma"`
 	Props          map[string]any `json:"props"`
 	State          building.State `json:"state"`
@@ -471,6 +474,7 @@ type Segment struct {
 	To         string         `json:"to"`
 	Points     []*string      `json:"points"` // null for the ends
 	Polyline   []Point3       `json:"polyline"`
+	Ground     []*Ground      `json:"ground,omitempty"` // parallel to Polyline, nil inside the house and at a port
 	Storeys    []string       `json:"storeys"`
 	Length     float64        `json:"length"`
 	Size       any            `json:"size"`

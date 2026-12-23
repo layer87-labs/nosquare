@@ -1,0 +1,422 @@
+package geometry
+
+import (
+	"cmp"
+	"maps"
+	"math"
+	"slices"
+
+	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/internal/plane"
+	"github.com/layer87-labs/nosquare/observation"
+	"github.com/layer87-labs/nosquare/solve"
+)
+
+const (
+	anchorPrefix = "anchor:" // equations that hold the points of the house
+	anchorSigma  = 0.5
+	guessSigma   = 5000.0 // of a start value: far too weak to move anything that was measured
+	fenceLine    = 20.0   // a point declared on a line outside may leave it by about this much
+	tieSigma     = 1e6    // of a height that nothing ties to the house
+	samePlace    = 300.0  // two possible places closer than this are one
+	unlikely     = 100.0  // squared misfit in sigma from which on a place is excluded by the other measurements
+	inHouse      = 100.0  // mm inside the outline: not a place in the garden
+)
+
+// plot is what is known about the places around the house.
+type plot struct {
+	*building.Plot
+	plan     *solve.Solution
+	base     float64            // uncertainty of the points of the house that were used
+	terrain  map[string]float64 // measured heights of the surface, also at points of the house
+	sigmas   map[string]float64
+	surface  *plane.Surface
+	measured bool // at least one height was
+
+	residuals []solve.Residual // of the heights
+}
+
+// locus is where a point can be because of one measurement: a circle, a line, or a place.
+type locus struct {
+	kind   solve.Kind
+	centre Point2
+	u      Point2  // of a line through centre
+	radius float64 // of a circle
+	sigma  float64
+}
+
+func (l locus) misfit(p Point2) float64 {
+	d := 0.0
+	switch l.kind {
+	case solve.Distance:
+		d = plane.Dist(p, l.centre) - l.radius
+	case solve.Offset:
+		d = l.u.Cross(p.Sub(l.centre))
+	default:
+		d = plane.Dist(p, l.centre)
+	}
+	return d * d / (l.sigma * l.sigma)
+}
+
+// meet returns the places that two measurements allow. Circles that miss each other by an error meet in between.
+func (l locus) meet(o locus) []Point2 {
+	switch {
+	case l.kind == solve.Coordinate:
+		return []Point2{l.centre}
+	case o.kind == solve.Coordinate:
+		return []Point2{o.centre}
+	case l.kind == solve.Offset && o.kind == solve.Offset:
+		turn := l.u.Cross(o.u)
+		if math.Abs(turn) < 0.02 {
+			return nil
+		}
+		return []Point2{l.centre.Add(o.centre.Sub(l.centre).Cross(o.u)/turn, l.u)}
+	case l.kind == solve.Distance && o.kind == solve.Offset:
+		return o.meet(l)
+	case l.kind == solve.Offset:
+		foot := l.centre.Add(o.centre.Sub(l.centre).Dot(l.u), l.u)
+		half := math.Sqrt(max(o.radius*o.radius-math.Pow(plane.Dist(foot, o.centre), 2), 0))
+		return []Point2{foot.Add(half, l.u), foot.Add(-half, l.u)}
+	}
+	d := plane.Dist(l.centre, o.centre)
+	if d < 1 {
+		return nil
+	}
+	u := plane.Unit(l.centre, o.centre)
+	along := (l.radius*l.radius - o.radius*o.radius + d*d) / (2 * d)
+	high := math.Sqrt(max(l.radius*l.radius-along*along, 0))
+	foot := l.centre.Add(along, u)
+	return []Point2{foot.Add(high, plane.Left(u)), foot.Add(-high, plane.Left(u))}
+}
+
+// loci are the measurements of a point whose other points have a place.
+func (w *work) loci(id string, on []string, placed map[string]Point2) []locus {
+	var found []locus
+	has := func(points ...string) bool {
+		return !slices.ContainsFunc(points, func(p string) bool { _, ok := placed[p]; return !ok })
+	}
+	for _, o := range w.b.Plot.Observations {
+		sigma := math.Hypot(o.Sigma, 10) // the places it counts from are only rough yet
+		switch o.Kind {
+		case observation.Distance:
+			for _, ends := range [][2]string{{o.From, o.To}, {o.To, o.From}} {
+				if ends[0] == id && ends[1] != id && has(ends[1]) {
+					found = append(found, locus{kind: solve.Distance, centre: placed[ends[1]], radius: o.Value.Number(), sigma: sigma})
+				}
+			}
+		case observation.Coordinate:
+			if o.At == id && len(o.Value) >= 2 {
+				found = append(found, locus{kind: solve.Coordinate, centre: Point2{o.Value[0], o.Value[1]}, sigma: sigma})
+			}
+		case observation.Offset:
+			if o.At != id || len(o.Chord) != 2 || !has(o.Chord...) {
+				continue
+			}
+			a := placed[o.Chord[0]]
+			u := plane.Unit(a, placed[o.Chord[1]])
+			beside := a.Add(o.Value.Number(), plane.Left(u))
+			if o.AlongKnown {
+				found = append(found, locus{kind: solve.Coordinate, centre: beside.Add(o.Along, u), sigma: sigma})
+			} else {
+				found = append(found, locus{kind: solve.Offset, centre: beside, u: u, sigma: sigma})
+			}
+		}
+	}
+	if len(on) == 2 && has(on...) {
+		found = append(found, locus{kind: solve.Offset, centre: placed[on[0]], u: plane.Unit(placed[on[0]], placed[on[1]]), sigma: fenceLine})
+	}
+	return found
+}
+
+// guess finds the most likely place of a point and tells whether another one is as good.
+func (w *work) guess(on []string, loci []locus, placed map[string]Point2) (best Point2, ambiguous, ok bool) {
+	type candidate struct {
+		at     Point2
+		misfit float64
+		house  bool
+	}
+	var all []candidate
+	add := func(p Point2) {
+		c := candidate{at: p}
+		for _, l := range loci {
+			c.misfit += l.misfit(p)
+		}
+		if len(on) == 2 && placed != nil { // between the two, not beyond them
+			a, b := placed[on[0]], placed[on[1]]
+			if along := p.Sub(a).Dot(plane.Unit(a, b)); along < -samePlace || along > plane.Dist(a, b)+samePlace {
+				c.misfit += unlikely
+			}
+		}
+		c.house = w.insideHouse(p)
+		all = append(all, c)
+	}
+	for i, l := range loci {
+		if l.kind == solve.Coordinate {
+			add(l.centre)
+		}
+		for _, o := range loci[:i] {
+			for _, p := range o.meet(l) {
+				add(p)
+			}
+		}
+	}
+	if len(all) == 0 {
+		return Point2{}, false, false
+	}
+	slices.SortStableFunc(all, func(a, b candidate) int {
+		if fits := cmp.Compare(btoi(a.misfit >= unlikely), btoi(b.misfit >= unlikely)); fits != 0 {
+			return fits
+		}
+		if a.misfit < unlikely { // both possible: the one in the garden
+			if place := cmp.Compare(btoi(a.house), btoi(b.house)); place != 0 {
+				return place
+			}
+		}
+		return cmp.Or(cmp.Compare(r1(a.misfit), r1(b.misfit)), a.at.Round().Compare(b.at.Round()))
+	})
+	first := all[0]
+	for _, c := range all[1:] {
+		if plane.Dist(c.at, first.at) > samePlace && c.misfit < unlikely && !c.house && c.misfit < first.misfit+9 {
+			return first.at, true, true
+		}
+	}
+	return first.at, false, true
+}
+
+func btoi(v bool) int {
+	if v {
+		return 1
+	}
+	return 0
+}
+
+func (w *work) insideHouse(p Point2) bool {
+	for _, s := range w.b.Storeys {
+		for _, ring := range w.outlines[s.ID] {
+			if _, distance := ring.Nearest(p); distance > inHouse && ring.Contains(p) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// sitePoints places the points of the plot. The house is finished by then and does not move.
+func (w *work) sitePoints() error {
+	if w.b.Plot == nil {
+		return nil
+	}
+	p := &plot{Plot: w.b.Plot, plan: solve.NewSolution(), terrain: map[string]float64{}, sigmas: map[string]float64{}}
+	placed := maps.Clone(w.xy)
+	todo := slices.Clone(p.Points)
+	guessed := map[string]Point2{}
+	for _, allowTwo := range []bool{false, true} {
+		for progress := true; progress; {
+			progress = false
+			todo = slices.DeleteFunc(todo, func(x *building.Point) bool {
+				at, ambiguous, ok := w.guess(x.On, w.loci(x.ID, x.On, placed), placed)
+				if !ok || ambiguous && !allowTwo {
+					return false
+				}
+				if ambiguous {
+					w.skip(x.ID, "plot_point_ambiguous", x.ID)
+				}
+				placed[x.ID], guessed[x.ID], progress = at, at, true
+				return true
+			})
+		}
+	}
+	for _, x := range todo {
+		w.skip(x.ID, "plot_point_unplaced", x.ID)
+	}
+	problem := &solve.Problem{Origin: w.b.Info.Datum.Point, XAxis: w.b.Info.Datum.XAxisTo}
+	anchors := map[string]bool{}
+	use := func(points ...string) bool {
+		for _, q := range points {
+			if _, ok := placed[q]; !ok {
+				return false
+			}
+		}
+		for _, q := range points {
+			if _, outside := guessed[q]; !outside {
+				anchors[q] = true
+			}
+		}
+		return true
+	}
+	var equations []solve.Equation
+	for _, x := range p.Points {
+		if _, ok := guessed[x.ID]; !ok {
+			continue
+		}
+		problem.Points = append(problem.Points, x.ID)
+		if len(x.On) == 2 && use(x.On...) {
+			equations = append(equations, solve.Equation{
+				ID: onLinePrefix + x.ID, Kind: solve.Offset, Points: []string{x.ID, x.On[0], x.On[1]}, Sigma: fenceLine, Source: solve.Straight,
+			})
+		}
+		equations = append(equations, solve.Equation{
+			ID: defaultPrefix + x.ID, Kind: solve.Coordinate, Points: []string{x.ID}, Value: guessed[x.ID], Sigma: guessSigma, Source: solve.Default,
+		})
+	}
+	for _, o := range p.Observations {
+		e, problemFound := w.planEquation(o, nil)
+		if problemFound != nil {
+			w.skipped = append(w.skipped, *problemFound)
+		}
+		if e == nil || !use(e.Points...) {
+			continue
+		}
+		equations = append(equations, *e)
+		if o.Kind == observation.Offset && o.AlongKnown {
+			along := *e
+			along.Kind, along.Value = solve.Along, [2]float64{o.Along}
+			equations = append(equations, along)
+		}
+	}
+	if len(problem.Points) > 0 {
+		for _, q := range []string{problem.Origin, problem.XAxis} {
+			use(q)
+		}
+		for _, q := range slices.Sorted(maps.Keys(anchors)) {
+			problem.Points = append(problem.Points, q)
+			problem.Equations = append(problem.Equations, solve.Equation{
+				ID: anchorPrefix + q, Kind: solve.Coordinate, Points: []string{q}, Value: w.xy[q], Sigma: anchorSigma, Source: solve.Assumed,
+			})
+		}
+		p.base = w.sigma(slices.Sorted(maps.Keys(anchors))...)
+		problem.Equations = append(problem.Equations, equations...)
+		found, err := w.options.Solver.Solve(w.ctx, problem)
+		if err != nil {
+			return err
+		}
+		p.plan = found
+		for q := range guessed {
+			if xy, ok := found.XY[q]; ok {
+				w.xy[q] = Point2(xy).Round()
+			}
+		}
+	}
+	w.plot = p
+	return w.siteHeights()
+}
+
+// siteHeights computes the height of the terrain at the points where it was measured.
+func (w *work) siteHeights() error {
+	p := w.plot
+	index := map[string]int{}
+	var names []string
+	variable := func(id string) int {
+		if _, known := index[id]; !known {
+			index[id] = len(names)
+			names = append(names, id)
+		}
+		return index[id]
+	}
+	type row struct {
+		id    string
+		terms []solve.Term
+		value float64
+		sigma float64
+		who   Provenance
+	}
+	var rows []row
+	for _, o := range p.Observations {
+		if o.Kind != observation.LevelTransfer {
+			continue
+		}
+		r := row{id: o.ID, value: o.Value.Number(), sigma: o.Sigma, who: o.Provenance()}
+		for i, id := range []string{o.To, o.From} {
+			sign := float64(1 - 2*i)
+			v := w.heights.quantity(w.heightOf(id))
+			if v.Determined { // the house
+				r.value -= sign * v.number()
+				r.sigma = math.Hypot(r.sigma, v.uncertainty())
+			} else {
+				r.terms = append(r.terms, solve.Term{Index: variable(id), Factor: sign})
+			}
+		}
+		slices.SortFunc(r.terms, func(a, b solve.Term) int { return cmp.Compare(a.Index, b.Index) })
+		rows = append(rows, r)
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	if len(names) > w.options.MaxHeights {
+		return tooManyHeights(len(names), w.options.MaxHeights)
+	}
+	ground := w.dims.number(w.b.Info.ID, "ground", 0)
+	normal := solve.NewNormal(len(names))
+	for i := range names {
+		normal.Add([]solve.Term{{Index: i, Factor: 1 / tieSigma}}, ground/tieSigma)
+	}
+	scaled := make([][]solve.Term, len(rows))
+	right := make([]float64, len(names))
+	for i := range right {
+		right[i] = ground / (tieSigma * tieSigma)
+	}
+	for i, r := range rows {
+		for _, t := range r.terms {
+			scaled[i] = append(scaled[i], solve.Term{Index: t.Index, Factor: t.Factor / r.sigma})
+			right[t.Index] += t.Factor * r.value / (r.sigma * r.sigma)
+		}
+		normal.Add(scaled[i], r.value/r.sigma)
+	}
+	covariance, _, err := normal.Covariance(0)
+	if err != nil {
+		return err
+	}
+	x := make([]float64, len(names))
+	for i := range x {
+		for j, v := range right {
+			x[i] += covariance.At(i, j) * v
+		}
+	}
+	for i, id := range names {
+		sigma := math.Sqrt(max(covariance.At(i, i), 0))
+		if sigma > tieSigma/10 {
+			w.skip(id, "plot_height_loose", id)
+			continue
+		}
+		p.terrain[id], p.sigmas[id], p.measured = r1(x[i]), r1(sigma), true
+	}
+	for i, r := range rows {
+		left := r.value
+		for _, t := range r.terms {
+			left -= t.Factor * x[t.Index]
+		}
+		residual := solve.Residual{ID: r.id, Residual: left, Sigma: r.sigma, Assumed: r.who == observation.Assumed}
+		if redundancy := solve.Redundancy(scaled[i], covariance); redundancy > minRedundancy {
+			residual.Standardized = pointer(left / r.sigma / math.Sqrt(redundancy))
+		}
+		p.residuals = append(p.residuals, residual)
+	}
+	return nil
+}
+
+// heightOf is the height that a level transfer from or to an object counts from.
+func (w *work) heightOf(id string) heightVar {
+	switch {
+	case w.b.Storey(id) != nil:
+		return heightVar{level, id}
+	case w.b.Room(id) != nil:
+		return heightVar{line, id}
+	}
+	return heightVar{floor, id}
+}
+
+// terrainAt is the height of the surface at a point. Where it was not measured it follows from the measured points
+// around, the closer the more.
+func (p *plot) terrainAt(at Point2, known map[string]Point3, otherwise float64) float64 {
+	sum, total := 0.0, 0.0
+	for _, id := range slices.Sorted(maps.Keys(known)) {
+		q := known[id]
+		d := max(plane.Dist(at, q.Plan()), 1)
+		weight := 1 / (d * d)
+		sum, total = sum+weight*q[2], total+weight
+	}
+	if total == 0 {
+		return otherwise
+	}
+	return r1(sum / total)
+}

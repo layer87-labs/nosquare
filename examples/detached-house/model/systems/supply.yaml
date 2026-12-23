@@ -34,6 +34,8 @@ nodes:
       - {id: "out-7", role: "out"}
       - {id: "out-8", role: "out"}
       - {id: "out-9", role: "out"}
+      - {id: "out-10", role: "out"}
+      - {id: "out-11", role: "out"}
 segments:
   - id: "g-supply-1"
     type: "elec:cable"

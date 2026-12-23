@@ -11,6 +11,7 @@ import (
 
 const (
 	findingsPath = "findings.yaml"
+	plotPath     = "model/plot.yaml"
 	// DerivedDir holds what the program computes from the files of a building. It is never read as an input.
 	DerivedDir = "derived/"
 )
@@ -24,6 +25,7 @@ var fileKinds = []struct{ pattern, part string }{
 	{"model/storeys/*.yaml", "storey_file"},
 	{"model/elements/*.yaml", "elements_file"},
 	{"model/systems/*.yaml", "system_file"},
+	{plotPath, "plot_file"},
 	{fittingsPath, "fittings_file"},
 	{"model/bindings/*.yaml", "bindings_file"},
 	{object.Dir + "*.yaml", "object_file"},

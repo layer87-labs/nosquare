@@ -23,10 +23,7 @@
       "type": "object",
       "description": "numbers come from a 'position' observation: along the edge, height, depth into the room (on an element: sideways from its axis)",
       "additionalProperties": false,
-      "required": [
-        "host",
-        "anchor"
-      ],
+      "required": ["host"],
       "properties": {
         "host": {
           "oneOf": [
@@ -62,12 +59,20 @@
                   "$ref": "#/$defs/id"
                 }
               }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["point"],
+              "properties": {
+                "point": {"$ref": "#/$defs/id", "description": "a point of the plot; the height by the dimension depth or height_above_ground, turn counts from the x axis"}
+              }
             }
           ]
         },
         "anchor": {
           "$ref": "#/$defs/id",
-          "description": "end of the edge or run from which 'along' counts"
+          "description": "end of the edge or run from which 'along' counts; required on both"
         },
         "from": {
           "enum": [
@@ -116,7 +121,9 @@
             "axis",
             "stair",
             "beam",
-            "structure"
+            "structure",
+            "boundary_stone",
+            "site"
           ]
         },
         "label": {
@@ -671,7 +678,11 @@
             "$ref": "#/$defs/id"
           },
           "minItems": 2,
-          "description": "structural member: ends of its axis with heights (coordinates of three numbers); more points make a bent one"
+          "description": "structural member: ends of its axis with heights (coordinates of three numbers); more points make a bent one; plot: fence, garden wall, hedge, gate, trench"
+        },
+        "at": {
+          "$ref": "#/$defs/id",
+          "description": "plot: the point it stands on, e.g. a tree"
         },
         "closed": {
           "type": "boolean",
@@ -733,7 +744,7 @@
             "$ref": "#/$defs/id"
           },
           "minItems": 3,
-          "description": "slab opening: its corners"
+          "description": "slab opening: its corners; plot: the edge of a lawn, driveway, outbuilding"
         },
         "around": {
           "$ref": "#/$defs/id",
@@ -1284,6 +1295,27 @@
             "$ref": "#/$defs/control"
           }
         }
+      }
+    },
+    "plot_file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["plot"],
+      "description": "model/plot.yaml: what lies around the house",
+      "properties": {
+        "plot": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id"],
+          "properties": {
+            "id": {"$ref": "#/$defs/id"},
+            "name": {"type": "string"},
+            "names": {"$ref": "#/$defs/names"},
+            "boundary": {"type": "array", "items": {"$ref": "#/$defs/id"}, "minItems": 3, "uniqueItems": true, "description": "going round, in either direction"}
+          }
+        },
+        "points": {"type": "array", "items": {"$ref": "#/$defs/point"}},
+        "elements": {"type": "array", "items": {"$ref": "#/$defs/element"}, "description": "later ones lie on top of earlier ones: a path after the lawn it crosses"}
       }
     },
     "fittings_file": {

@@ -1,0 +1,79 @@
+package quantity
+
+import (
+	"math"
+	"strings"
+
+	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/i18n"
+	"github.com/layer87-labs/nosquare/observation"
+	"github.com/layer87-labs/nosquare/property"
+)
+
+// outside is the room of everything on the plot.
+const outside = ""
+
+// outdoors counts what lies and stands on the plot. Lines count from the wall of the house on.
+func (c *counter) outdoors() {
+	site := c.g.Geometry.Site
+	if site == nil {
+		return
+	}
+	line := func(kind, unit string, n float64, state building.State, basis observation.Provenance, props map[string]any, id string, details ...string) {
+		if state == building.Removed || n <= 0 || !c.wanted(Outdoors, kind, outside) || !c.matches(props) {
+			return
+		}
+		if state == building.Planned || state == building.UnderConstruction {
+			details = append(details, c.state(state))
+		}
+		c.add(Line{Group: Outdoors, Type: kind, Name: c.typeName(kind), Unit: unit, Details: details}, outside, n, basis, id)
+	}
+	for _, x := range site.Areas {
+		line(x.Type, "m2", *x.Area.Value, x.State, x.Provenance, x.Props, x.ID, c.details(x.Props, "site.surface")...)
+	}
+	for _, x := range site.Barriers {
+		var details []string
+		if h := known(x.Height); h != nil {
+			details = append(details, i18n.T(c.lang, "height %s cm", property.Text(c.b.Registry, "", math.Round(*h/10), c.lang)))
+		}
+		details = append(details, c.details(x.Props, "site.gate_kind", "site.species", "core.material")...)
+		if x.Type == geometry.GateType {
+			details = append(details, i18n.T(c.lang, "opening %s cm", property.Text(c.b.Registry, "", math.Round(x.Length/10), c.lang)))
+			line(x.Type, "", 1, x.State, x.Provenance, x.Props, x.ID, details...)
+			continue
+		}
+		line(x.Type, "m", round2(x.Length/1000), x.State, x.Provenance, x.Props, x.ID, details...)
+	}
+	for _, x := range site.Objects {
+		line(x.Type, "", 1, x.State, x.Provenance, x.Props, x.ID, c.details(x.Props, "site.species")...)
+	}
+	for _, x := range site.Trenches {
+		line(x.Type, "m", round2(x.Length/1000), x.State, x.Provenance, x.Props, x.ID, c.details(x.Props, "site.warning_tape")...)
+	}
+	for _, s := range c.g.Geometry.Systems {
+		for _, n := range s.Nodes {
+			if n.Ground != nil {
+				line(n.Type, "", 1, n.State, n.Provenance, n.Props, n.ID, c.details(n.Props, "plumb.radius", "plumb.arc", "plumb.volume", "core.manufacturer")...)
+			}
+		}
+		for _, g := range s.Segments {
+			if g.Ground == nil {
+				continue
+			}
+			var details []string
+			if cable, _ := g.Props["elec.cable"].(string); cable != "" {
+				details = append(details, cable)
+			}
+			details = append(details, c.details(g.Props, "core.material", "site.conduit")...)
+			if sizes, _ := g.Size.([]any); len(sizes) > 0 {
+				var parts []string
+				for _, v := range sizes {
+					parts = append(parts, property.Text(c.b.Registry, "", v, c.lang))
+				}
+				details = append(details, "⌀ "+strings.Join(parts, " × ")+" mm")
+			}
+			line(g.Type, "m", round2(g.LengthOutside()/1000), g.State, g.Provenance, g.Props, g.ID, details...)
+		}
+	}
+}

@@ -79,10 +79,16 @@ func (w *work) node(n *building.Node, gangs map[string]int) *Node {
 		return nil
 	}
 	size, _ := w.sizes(n.ID, n.Type)
+	base := 0.0
+	if at.ground != nil {
+		base = at.ground.Terrain
+	} else {
+		base = w.floorZ(at.room, at.position.Plan())
+	}
 	result := &Node{
 		ID: n.ID, Named: n.Named, Type: n.Type, Storey: w.b.Owner(at.room), Room: at.room, Element: at.element,
 		Position: at.position, Direction: vector4(at.u), Mount: n.Mount, Size: size,
-		MountingHeight: r1(at.position[2] - w.floorZ(at.room, at.position.Plan())), Hidden: n.Hidden, Sigma: at.sigma,
+		MountingHeight: r1(at.position[2] - base), Ground: at.ground, Hidden: n.Hidden, Sigma: at.sigma,
 		Props: n.Props, State: n.State.Or(), Provenance: at.provenance, Determined: at.determined,
 	}
 	if result.Mount == "" {
@@ -95,6 +101,9 @@ func (w *work) node(n *building.Node, gangs map[string]int) *Node {
 		offset := w.b.Registry.PortOffset(n.Type, p.Role)
 		q := at.position.Plan().Add(offset[0], at.u).Add(offset[2], at.n)
 		result.Ports = append(result.Ports, Port{p.ID, p.Role, q.At(at.position[2] + offset[1]).Round()})
+	}
+	if at.ground != nil {
+		result.Coverage = w.coverage(n, at)
 	}
 	if n.Surface != nil {
 		result.Surface = w.heatedSurface(n)
@@ -187,7 +196,13 @@ func (w *work) meander(id string, room plane.Ring, inner plane.Shape, spacing fl
 func (w *work) segment(g *building.Segment, ports map[string]Point3, nodes map[string]*Node) *Segment {
 	from, okFrom := ports[g.From]
 	to, okTo := ports[g.To]
-	if !okFrom || !okTo || slices.ContainsFunc(g.Route, func(v building.Via) bool { return w.placed[v.Via] == nil }) {
+	missing := func(v building.Via) bool {
+		if w.b.Outside(v.Via) {
+			return !w.known(v.Via)
+		}
+		return w.placed[v.Via] == nil
+	}
+	if !okFrom || !okTo || slices.ContainsFunc(g.Route, missing) {
 		w.skip(g.ID, "position_missing", g.ID)
 		return nil
 	}
@@ -204,21 +219,51 @@ func (w *work) segment(g *building.Segment, ports map[string]Point3, nodes map[s
 		id, _, _ := strings.Cut(end, "/")
 		use(nodes[id].Sigma, nodes[id].Provenance, nodes[id].Determined)
 	}
+	outside := false
+	result.Ground = []*Ground{nil}
+	under := func(point string) { // a point of the plot: the line lies below it
+		at := w.lineGround(g.ID, point)
+		outside = true
+		result.Points, result.Polyline = append(result.Points, &point), append(result.Polyline, at.at(w.xy[point]))
+		result.Ground = append(result.Ground, at)
+		use(at.Sigma, w.weakest(point), w.determined(point) && at.Depth != nil)
+	}
+	ends := w.routeOutside(g)
+	if first := ends[0]; first != "" {
+		under(first)
+	}
 	for _, v := range g.Route {
+		if w.b.Outside(v.Via) {
+			under(v.Via)
+			continue
+		}
 		at := w.placed[v.Via]
 		result.Points, result.Polyline = append(result.Points, pointer(v.Via)), append(result.Polyline, at.position)
+		result.Ground = append(result.Ground, nil)
 		use(at.sigma, at.provenance, at.determined)
 	}
+	if last := ends[len(ends)-1]; last != "" {
+		under(last)
+	}
 	result.Points, result.Polyline = append(result.Points, nil), append(result.Polyline, to)
+	if result.Ground = append(result.Ground, nil); !outside {
+		result.Ground = nil
+	}
 	result.Provenance = observation.Weakest(provenance...)
-	low, high := from[2], from[2]
+	low, high := math.Inf(1), math.Inf(-1) // inside the house
 	for i, p := range result.Polyline {
-		low, high = min(low, p[2]), max(high, p[2])
+		if !outside || result.Ground[i] == nil && (i > 0 || ends[0] == "") && (i < len(result.Polyline)-1 || ends[len(ends)-1] == "") {
+			low, high = min(low, p[2]), max(high, p[2])
+		}
 		if i > 0 {
 			result.Length += plane.Dist3(result.Polyline[i-1], p)
 		}
 	}
 	result.Length = r1(result.Length)
+	if low > high { // it never enters the house
+		result.Storeys = []string{}
+		return result
+	}
 	// pipes in the floor belong to the storey they supply, not to the one below
 	result.Storeys = w.storeysBetween(low, high, floorBuildUp)
 	return result
