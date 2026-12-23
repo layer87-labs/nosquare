@@ -2,7 +2,7 @@
  "conflicts": [],
  "defaults": [],
  "folded_rooms": [],
- "input_hash": "b57d2312e9e1221cee7ab3bfc2512c8f4795ea657126f0e83df35e3a730a9f07",
+ "input_hash": "64f9cf70eb8f5eeb76e6a3b9be0ea9bec607f1f3b35ab2aa8b9d9f22cfd9965e",
  "largest_residuals": [
   {"id": "o-assumed-0001", "residual": 0, "sigma": 10, "standardized": null},
   {"id": "o-assumed-0001", "residual": 0, "sigma": 10, "standardized": null},

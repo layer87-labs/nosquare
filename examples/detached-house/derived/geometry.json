@@ -338,7 +338,7 @@
  "format": "nosquare-geometry",
  "generator": {"solver": "robust-3", "tool": "nosquare", "version": "0.1.0"},
  "grid": [],
- "input_hash": "b57d2312e9e1221cee7ab3bfc2512c8f4795ea657126f0e83df35e3a730a9f07",
+ "input_hash": "64f9cf70eb8f5eeb76e6a3b9be0ea9bec607f1f3b35ab2aa8b9d9f22cfd9965e",
  "locale": "en",
  "materials": {
   "EPS": {"category": "insulation", "color": "#eef0f2", "names": {"de": "EPS-Dämmung", "en": "EPS"}, "registered": true},
@@ -7991,7 +7991,7 @@
       {"id": "out-7", "position": [6965, 6060, 1400], "role": "out"},
       {"id": "out-8", "position": [6965, 6060, 1400], "role": "out"},
       {"id": "out-9", "position": [6965, 6060, 1400], "role": "out"},
-      {"id": "out-10", "position": [6965, 6060, 1400], "role": "out"}
+      {"id": "sub", "position": [6965, 6060, 1400], "role": "out"}
      ],
      "position": [6965, 6060, 1400],
      "props": {},
@@ -8046,7 +8046,7 @@
      "to": "n-board/in",
      "type": "elec:cable"
     },
-    {"determined": true, "from": "n-board/out-10", "id": "g-supply-2", "length": 4551.4, "name": null, "points": [null, null], "polyline": [[6965, 6060, 1400], [3805, 4360, 4200]], "props": {"core.size": [15], "elec.cable": "NYM-J 5x6"}, "provenance": "plan", "sigma": 42.4, "size": [15], "state": "existing", "storeys": ["s-ground", "s-upper"], "to": "n-board-upper/in", "type": "elec:cable"}
+    {"determined": true, "from": "n-board/sub", "id": "g-supply-2", "length": 4551.4, "name": null, "points": [null, null], "polyline": [[6965, 6060, 1400], [3805, 4360, 4200]], "props": {"core.size": [15], "elec.cable": "NYM-J 5x6"}, "provenance": "plan", "sigma": 42.4, "size": [15], "state": "existing", "storeys": ["s-ground", "s-upper"], "to": "n-board-upper/in", "type": "elec:cable"}
    ],
    "source": "n-power-entry",
    "type": "elec:supply"
