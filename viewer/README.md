@@ -34,6 +34,7 @@ Slot `building`: a control of your page, e.g. a list of buildings.
 | Method or property | |
 |---|---|
 | `setElementState(id, {on, open, color})` | lamp lit, door or window open, any colour (`null` resets). `false` when the id is unknown |
+| `live = {states, problem}` | present states of a home, see `src/live.ts`; `null` ends it. Nothing can be switched in the view meanwhile |
 | `select(id)`, `focusRoom(id)` | `null` clears |
 | `mark(ids)` | these objects stand out, everything else steps back; `[]` clears. Returns how many of them exist |
 | `view` | read or set the view as text |
