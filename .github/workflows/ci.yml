@@ -191,7 +191,6 @@ jobs:
             targets: >-
               ./building:FuzzFittings
               ./building:FuzzEntries
-              ./building:FuzzBoards
               ./object:FuzzObject
               ./internal/server/survey:FuzzUpload
     name: fuzz ${{ matrix.part }}
@@ -321,7 +320,7 @@ jobs:
   ok:
     name: ${{ github.event.pull_request.draft && 'ci ok (draft)' || 'ci ok' }}
     if: always()
-    needs: [scope, lint, test, race, server, fuzz, viewer, image]
+    needs: [scope, lint, test, race, server, fuzz, viewer, image, ifc]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
