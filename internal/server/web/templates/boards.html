@@ -1,0 +1,43 @@
+{{define "head"}}{{if .Asset "viewer.js"}}<script type="module" src="{{.Asset "viewer.js"}}"></script>{{end}}{{end}}
+{{define "main"}}{{$b := .Data.Building}}{{$viewer := .Asset "viewer.js"}}{{$address := print "/buildings/" $b.ID "/boards"}}<div class="page">
+<div class="head"><div><h1>{{.T "boards.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a></p></div></div>
+{{if not .Data.Boxes}}<section class="card"><p>{{.T "boards.none"}}</p><p class="muted">{{.T "boards.none_ai"}}</p></section>{{else}}<div class="counted">
+{{if $viewer}}<div class="stage"><nosquare-viewer src="{{.Data.Source}}" lang="{{.Language}}" view="{{.Data.View}}" embed></nosquare-viewer></div>{{end}}
+<div class="pile">
+<section class="card" id="which"><h2>{{.T "boards.which"}}</h2>
+  <form method="get" action="{{$address}}#which" class="filter">
+    <label>{{.T "boards.of"}} <select name="object" data-place required>{{if not .Data.Listed}}<option value="{{.Data.Object}}" selected>{{with .Data.Asked}}{{.Name}}{{end}}</option>{{end}}
+      <option value="">{{.T "boards.choose"}}</option>
+      {{range .Data.Places}}<optgroup label="{{if .ID}}{{with .Storey}}{{.}} · {{end}}{{.Name}}{{else}}{{$.T "boards.elsewhere"}}{{end}}">{{if .ID}}<option value="{{.ID}}"{{if eq .ID $.Data.Object}} selected{{end}}>{{$.T "boards.whole" "name" .Name}}</option>{{end}}
+        {{range .Objects}}<option value="{{.ID}}"{{if eq .ID $.Data.Object}} selected{{end}}>{{.Name}}</option>{{end}}</optgroup>{{end}}</select></label>
+    <button class="btn primary">{{.T "quantities.show"}}</button>
+  </form>
+  {{if $viewer}}<p class="hint">{{.T "boards.pick"}}</p>{{end}}
+  {{if .Data.Asked}}{{with .Data.Fronts}}<ul class="lines">{{range .}}<li>
+    {{with .Breaker}}<a class="line" href="{{$address}}?device={{.Device.ID}}#off">{{template "device" ($.Device .)}}</a>{{else}}<div class="line"><span><strong>{{$.T "boards.no_breaker"}}</strong></span></div>{{end}}
+    <p class="act small">{{.Objects}}{{with .Through}}<br><span class="muted">{{$.T "boards.through" "devices" .}}</span>{{end}}{{with .Before}}<br><span class="muted">{{$.T "boards.front" "devices" .}}</span>{{end}}</p></li>{{end}}</ul>{{end}}
+  {{with .Data.Unknown}}<div class="notice"><p>{{$.T "boards.unknown" "objects" ($.ObjectList .)}}</p></div>{{end}}{{end}}
+</section>
+{{with .Data.Off}}<section class="card" id="off"><h2>{{$.T "boards.off" "device" ($.Device .Item).Mark}}</h2><p class="muted">{{.Item.What}}{{with ($.Device .Item).Rating}} · {{.}}{{end}}</p>
+  {{with .AlsoFedBy}}<div class="notice"><p>{{$.T "boards.also" "devices" ($.Devices .)}}</p></div>{{end}}
+  {{if or .Rooms .Circuits .Devices}}<dl class="facts">
+    {{with .Rooms}}<dt>{{$.T "boards.off_rooms"}}</dt><dd>{{$.Joined .}}</dd>{{end}}
+    {{with .Circuits}}<dt>{{$.T "boards.off_circuits"}}</dt><dd>{{$.Joined .}}</dd>{{end}}
+    {{with .Devices}}<dt>{{$.T "boards.off_devices"}}</dt><dd>{{$.Devices .}}</dd>{{end}}</dl>{{else}}<p>{{$.T "boards.off_none"}}</p>{{end}}
+  <p><a class="btn small" href="{{$address}}">{{$.T "boards.back"}}</a></p>
+</section>{{end}}
+<div class="notice"><p>{{.Data.Notice}}</p></div>
+{{range .Data.Boxes}}{{$box := .}}<section class="card" id="{{.Node}}"><h2>{{.Name}}</h2>
+  <p class="muted">{{.Where}}{{with .FedBy}} · {{$.T "boards.fed" "device" .}}{{end}}{{with .Date}} · {{$.T "boards.date" "date" ($.Day .)}}{{end}}</p>
+  {{with .Note}}<p>{{.}}</p>{{end}}
+  <div class="rail"><svg viewBox="0 0 {{.Width}} {{.Height}}" width="{{.ShownWidth}}" role="img" aria-label="{{.Name}}">{{$width := .Width}}{{range .Rails}}<rect class="bar-of-row" x="0" y="{{.}}" width="{{$width}}" height="6"/>{{end}}
+    {{range .Drawn}}{{if .ID}}<a href="{{$address}}?device={{.ID}}#off">{{template "drawn" .}}</a>{{else}}{{template "drawn" .}}{{end}}{{end}}</svg></div>
+  <ul class="lines">{{range .Lines}}<li><a class="line" href="{{$address}}?device={{.Device.ID}}#off"{{if $box.Chosen .}} aria-current="true"{{end}}>{{template "device" ($.Device .)}}{{range .Channels}}<small>{{.Name}}: {{.What}}{{with $.Joined .Rooms}} · {{.}}{{end}}</small>{{end}}</a></li>{{end}}</ul>
+  <p><strong>{{$.T "boards.sheet"}}</strong></p>
+  <div class="pair"><a class="btn" href="{{$address}}/file?board={{.Node}}">{{$.T "boards.upright"}}</a><a class="btn" href="{{$address}}/file?board={{.Node}}&amp;landscape=yes">{{$.T "boards.across"}}</a></div>
+</section>{{end}}
+</div>
+</div>{{end}}
+</div>{{end}}
+{{define "device"}}<span><strong>{{.Mark}}</strong> {{.What}}</span><span class="amount">{{.Rating}}</span>{{with .Details}}<small>{{.}}</small>{{end}}{{end}}
+{{define "drawn"}}<g class="{{.Class}}"><title>{{.Title}}</title><rect x="{{.X}}" y="{{.Y}}" width="{{.Width}}" height="52" rx="3"/><text class="mark" x="{{.Middle}}" y="{{.Y}}" dy="22">{{.Mark}}</text><text x="{{.Middle}}" y="{{.Y}}" dy="38">{{.Rating}}</text></g>{{end}}

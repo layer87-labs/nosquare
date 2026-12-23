@@ -49,6 +49,9 @@ const (
 	ToolTodo  = "todo"
 	ToolList  = "list" // the same for a page or as a file
 	ToolEntry = "entry"
+	// see boards.go
+	ToolBoards = "boards"
+	ToolBoxes  = "boxes" // the same for a page or as a file
 )
 
 // Tool is one question or change.
@@ -136,6 +139,8 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 		return j.list(ctx, now)
 	case ToolEntry:
 		return j.entry(ctx, now)
+	case ToolBoards, ToolBoxes:
+		return j.boards(ctx, now)
 	}
 	return nil, fault.New(fault.Usage, "", "unknown tool")
 }

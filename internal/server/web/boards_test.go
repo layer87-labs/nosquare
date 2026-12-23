@@ -1,0 +1,69 @@
+package web_test
+
+import (
+	"net/http"
+	"strings"
+	"testing"
+)
+
+func TestBoardsPage(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	a := ada.api("POST", "/buildings?name=House", archive(t, "detached-house", nil), "Content-Type", "application/zip")
+	base := "/buildings/" + field(t, a, "building") + "/boards"
+
+	for query, wants := range map[string][]string{
+		"": {`href="` + base + `?device=dev-f2#off"`, "Sub-board upper floor", "no proof that anything is dead", `<option value="n-so-kitchen-2">Socket 2</option>`,
+			`href="` + base + `/file?board=n-board&amp;landscape=yes"`},
+		"?object=n-so-kitchen-2":      {`<option value="n-so-kitchen-2" selected>`, `view="mark=n-so-kitchen-2"`, "In front of it: Q2, Q1"},
+		"?object=g-circuit-kitchen-3": {`<option value="g-circuit-kitchen-3" selected>Sockets kitchen</option>`},
+		"?object=n-light-kitchen":     {"Switched by: A1", "In front of it: Q3, Q1"},
+		"?device=dev-f2":              {"What goes off with F2?", `class="device chosen"`, `aria-current="true"`, "n-so-kitchen-1,n-so-kitchen-2"},
+	} {
+		page := ada.get(base + query)
+		for _, want := range wants {
+			if page.Status != http.StatusOK || !strings.Contains(page.Body, want) {
+				t.Errorf("%s: %d: no %s", query, page.Status, want)
+			}
+		}
+	}
+	f := ada.get(base + "/file?board=n-board")
+	if f.Status != http.StatusOK || f.Header.Get("Content-Type") != "application/pdf" || !strings.HasPrefix(f.Body, "%PDF-") {
+		t.Errorf("the sheet: %d %v", f.Status, f.Header)
+	}
+	for path, status := range map[string]int{"?device=dev-none": 422, "?object=r-none": 422, "/file?board=n-none": 422} {
+		if got := ada.get(base + path); got.Status != status {
+			t.Errorf("%s: %d, want %d", path, got.Status, status)
+		}
+	}
+	// a building without boards
+	b := ada.api("POST", "/buildings?name=Terrace", archive(t, "terraced-house", nil), "Content-Type", "application/zip")
+	if got := ada.get("/buildings/" + field(t, b, "building") + "/boards"); got.Status != http.StatusOK || !strings.Contains(got.Body, "No distribution board") {
+		t.Errorf("without boards: %d", got.Status)
+	}
+	// Threat: rights. Strangers get nothing.
+	bob := i.person("bob@example.org")
+	for _, path := range []string{"", "/file"} {
+		if got := bob.get(base + path); got.Status != http.StatusNotFound {
+			t.Errorf("a stranger gets %s: %d", path, got.Status)
+		}
+	}
+}
+
+func TestBoardsByAnAI(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	a := ada.api("POST", "/buildings?name=House", archive(t, "detached-house", nil), "Content-Type", "application/zip")
+	house := field(t, a, "building")
+	other, _ := ada.create("Other")
+	ai := ada.connect(false, house)
+	answer := ai.must("boards", map[string]any{"building_id": house, "object": "n-so-kitchen-2"})
+	if at(answer, "result.devices_in_front.0.breaker") != "dev-f2" || !strings.Contains(at(answer, "result.notice").(string), "no proof") ||
+		!strings.Contains(at(answer, "remark").(string), "/buildings/"+house+"/boards?object=n-so-kitchen-2") {
+		t.Errorf("%.600v", answer)
+	}
+	if _, problem := ai.call("boards", map[string]any{"building_id": other}); !strings.HasPrefix(problem, "E_NOT_FOUND") {
+		t.Errorf("a building that is not ticked: %q", problem)
+	}
+}
