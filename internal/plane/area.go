@@ -136,7 +136,10 @@ func (a Area) Covered(p, q P2) []Span {
 	last := 0.0
 	least := 1e-6 / math.Sqrt(size)
 	for _, t := range cuts {
-		if t = min(max(t, 0), 1); t-last <= least {
+		if t >= 1-least { // a computed cut at the end is the end, whatever the last bits say
+			t = 1
+		}
+		if t-last <= least {
 			continue
 		}
 		middle := p.Add((last+t)/2, d)
@@ -152,18 +155,20 @@ func (a Area) Covered(p, q P2) []Span {
 	return result
 }
 
-// Rest is what the spans leave of the whole line; they may overlap and stand in any order.
+// Rest is what the spans leave of the whole line; they may overlap and stand in any order. Gaps that come from
+// rounding are none.
 func Rest(spans []Span) []Span {
 	slices.SortFunc(spans, func(a, b Span) int { return cmp.Or(cmp.Compare(a[0], b[0]), cmp.Compare(a[1], b[1])) })
 	var result []Span
+	const least = 1e-9
 	at := 0.0
 	for _, s := range spans {
-		if s[0] > at {
+		if s[0] > at+least {
 			result = append(result, Span{at, s[0]})
 		}
 		at = max(at, s[1])
 	}
-	if at < 1 {
+	if at < 1-least {
 		result = append(result, Span{at, 1})
 	}
 	return result
@@ -232,6 +237,7 @@ func (l Line) Split(areas []Area) (inside, outside []Line) {
 		var covered []Span
 		for _, a := range areas {
 			low, high := a.Bounds()
+			low, high = low.Add(-1e-6, P2{1, 1}), high.Add(1e-6, P2{1, 1}) // a line on the outline is inside
 			if low[0] <= max(p[0], q[0]) && min(p[0], q[0]) <= high[0] && low[1] <= max(p[1], q[1]) && min(p[1], q[1]) <= high[1] {
 				covered = append(covered, a.Covered(p, q)...)
 			}
@@ -316,6 +322,7 @@ func edge(a, b int) [2]int { return [2]int{min(a, b), max(a, b)} }
 func (n *network) use(a, b int) { delete(n.unused, edge(a, b)) }
 
 func (n *network) node(p P2) int {
+	p = p.settled()
 	key := [2]int64{int64(math.Round(p[0] * 1e3)), int64(math.Round(p[1] * 1e3))}
 	i, known := n.number[key]
 	if !known {
@@ -364,7 +371,7 @@ func (n *network) build(lines []Line) {
 	var segments []*segment
 	for _, l := range lines {
 		for i := 1; i < len(l); i++ {
-			if p, q := l[i-1], l[i]; p.Compare(q) < 0 {
+			if p, q := l[i-1].settled(), l[i].settled(); p.Compare(q) < 0 {
 				segments = append(segments, &segment{p: p, q: q})
 			} else if p != q {
 				segments = append(segments, &segment{p: q, q: p})

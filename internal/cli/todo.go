@@ -208,7 +208,7 @@ func todoExportCommand(a *app, flags *flag.FlagSet) func(context.Context, []stri
 	filtered := todoFilter(flags, "open")
 	format := flags.String("format", "pdf", "pdf or csv")
 	target := flags.String("output", "", "file to write (default: <building>-todo.<format>)")
-	title := flags.String("title", "", "heading of the PDF, e.g. Open questions for the structural engineer")
+	title := flags.String("title", "", "heading of the PDF instead of the standard one")
 	project := flags.String("project", "", "line under the heading of the PDF; nothing from the building is added by itself")
 	return a.withResult(0, func(ctx context.Context, d derived, _ []string) (result, error) {
 		if *format != "pdf" && *format != "csv" {
@@ -226,7 +226,7 @@ func todoExportCommand(a *app, flags *flag.FlagSet) func(context.Context, []stri
 		if *format == "csv" {
 			err = todo.WriteCSV(&content, items, a.lang)
 		} else {
-			err = todo.WritePDF(&content, d.r, d.b, items, todo.Letter{Title: *title, Project: *project, Date: today()}, a.lang)
+			err = todo.WritePDF(&content, d.r, d.b, items, todo.Letter{Title: *title, For: filter.Who, Project: *project, Date: today()}, a.lang)
 		}
 		if err != nil {
 			return result{}, err

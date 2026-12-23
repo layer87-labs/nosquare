@@ -130,7 +130,7 @@ type Arc struct {
 func (a Arc) Full() bool { return a.End-a.Start >= 360 }
 
 func (a Arc) points() []p2 {
-	n := max(2, int(math.Ceil((a.End-a.Start)/5)))
+	n := max(2, int(math.Ceil(settled((a.End-a.Start)/5))))
 	result := make([]p2, n+1)
 	for i := range result {
 		sin, cos := sincos(a.Start + (a.End-a.Start)*float64(i)/float64(n))

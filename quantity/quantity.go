@@ -82,9 +82,26 @@ func (b *Basis) add(p observation.Provenance, n float64) {
 
 // Place is how much of a line one room has.
 type Place struct {
-	Room  string  `json:"room"`
-	Name  string  `json:"name"`
-	Count float64 `json:"count"`
+	Room   string  `json:"room"`
+	Name   string  `json:"name"`
+	Storey string  `json:"storey"` // its name
+	Count  float64 `json:"count"`
+}
+
+// StoreyCount is how much of a total one storey has.
+type StoreyCount struct {
+	Storey string  `json:"storey"` // its name
+	Count  float64 `json:"count"`
+}
+
+// Total answers "how many": all lines of one type, also by storey.
+type Total struct {
+	Group   Group         `json:"group"`
+	Type    string        `json:"type"`
+	Name    string        `json:"name"` // in the plural
+	Count   float64       `json:"count"`
+	Unit    string        `json:"unit"`
+	Storeys []StoreyCount `json:"storeys"`
 }
 
 // Size of an opening in mm, rounded to whole centimetres; nil is not recorded.
@@ -107,6 +124,8 @@ type Line struct {
 	Unit    string   `json:"unit"` // pcs, m2 or m
 	Places  []Place  `json:"places"`
 	Basis   Basis    `json:"basis"`
+	// Unrecorded says that the kind of a socket, switch or data outlet is not known; such lines come last.
+	Unrecorded bool `json:"unrecorded"`
 	// Objects are the ids, as in geometry.json, of what the line counts and that has a place there: openings, nodes,
 	// and rooms for surfaces. Sorted, without duplicates; what was only counted has none.
 	Objects []string `json:"objects"`
@@ -125,9 +144,12 @@ type Gap struct {
 type List struct {
 	Building string   `json:"building"`
 	Lang     string   `json:"lang"`
+	Totals   []Total  `json:"totals"`
 	Lines    []Line   `json:"lines"`
 	Gaps     []Gap    `json:"gaps"`
 	Notes    []string `json:"notes"`
+
+	sizes string // the note about sizes, which a printed enquiry shows first
 }
 
 type counter struct {
@@ -158,7 +180,9 @@ func Of(b *building.Building, g *geometry.Result, sel Selection, lang string) (*
 
 	list := &List{Building: cmp.Or(deref(g.Geometry.Building.Name), g.Geometry.Building.ID), Lang: lang, Lines: []Line{}, Gaps: []Gap{}}
 	for _, l := range c.lines {
-		slices.SortFunc(l.Places, func(a, b Place) int { return cmp.Compare(a.Room, b.Room) })
+		slices.SortFunc(l.Places, func(a, b Place) int {
+			return cmp.Or(cmp.Compare(c.storeyOrder(a.Room), c.storeyOrder(b.Room)), cmp.Compare(a.Room, b.Room))
+		})
 		l.Count = round2(l.Count)
 		slices.Sort(l.Objects)
 		if l.Objects = slices.Compact(l.Objects); l.Objects == nil {
@@ -168,7 +192,7 @@ func Of(b *building.Building, g *geometry.Result, sel Selection, lang string) (*
 	}
 	slices.SortFunc(list.Lines, func(a, b Line) int {
 		return cmp.Or(cmp.Compare(slices.Index(groups, a.Group), slices.Index(groups, b.Group)),
-			cmp.Compare(a.Type, b.Type), cmp.Compare(a.Name, b.Name),
+			cmp.Compare(a.Type, b.Type), compareBool(a.Unrecorded, b.Unrecorded), cmp.Compare(a.Name, b.Name),
 			cmp.Compare(a.SizeText(lang), b.SizeText(lang)), cmp.Compare(strings.Join(a.Details, "|"), strings.Join(b.Details, "|")))
 	})
 	for i := range list.Lines {
@@ -177,6 +201,7 @@ func Of(b *building.Building, g *geometry.Result, sel Selection, lang string) (*
 			list.Lines[i].Details = []string{}
 		}
 	}
+	list.Totals = c.totals(list.Lines)
 	for _, gap := range c.gaps {
 		if gap.Missing == 0 {
 			continue
@@ -187,12 +212,102 @@ func Of(b *building.Building, g *geometry.Result, sel Selection, lang string) (*
 	slices.SortFunc(list.Gaps, func(a, b Gap) int { return cmp.Or(cmp.Compare(a.Type, b.Type), cmp.Compare(a.What, b.What)) })
 	list.Notes = doubled
 	if slices.ContainsFunc(list.Lines, func(l Line) bool { return l.Size != nil }) {
-		list.Notes = append(list.Notes, i18n.T(lang, "Sizes for ordering windows and doors must be taken by the supplier. This list does not replace that."))
+		list.sizes = i18n.T(lang, "Sizes to be checked by the supplier on site before ordering.")
+		list.Notes = append(list.Notes, list.sizes)
 	}
 	if list.Notes == nil {
 		list.Notes = []string{}
 	}
 	return list, nil
+}
+
+func compareBool(a, b bool) int {
+	switch {
+	case a == b:
+		return 0
+	case a:
+		return 1
+	}
+	return -1
+}
+
+// totals adds up the sorted lines by type, with the storeys in the order of the building.
+func (c *counter) totals(lines []Line) []Total {
+	result := []Total{}
+	for _, l := range lines {
+		i := len(result) - 1
+		if i < 0 || result[i].Group != l.Group || result[i].Type != l.Type {
+			result = append(result, Total{Group: l.Group, Type: l.Type, Name: c.plural(l.Type), Unit: l.Unit, Storeys: []StoreyCount{}})
+			i++
+		}
+		t := &result[i]
+		t.Count = round2(t.Count + l.Count)
+		for _, p := range l.Places {
+			j := slices.IndexFunc(t.Storeys, func(s StoreyCount) bool { return s.Storey == p.Storey })
+			if j < 0 {
+				t.Storeys = append(t.Storeys, StoreyCount{Storey: p.Storey})
+				j = len(t.Storeys) - 1
+			}
+			t.Storeys[j].Count = round2(t.Storeys[j].Count + p.Count)
+		}
+	}
+	// two types may share a name, such as the branch of a heating pipe and of a water pipe
+	seen := map[string]int{}
+	for _, t := range result {
+		seen[t.Name]++
+	}
+	for i, t := range result {
+		if seen[t.Name] > 1 {
+			result[i].Name += " (" + GroupName(t.Group, c.lang) + ")"
+		}
+	}
+	var order []string
+	for _, s := range c.g.Geometry.Storeys {
+		order = append(order, c.storeyName(s.ID))
+	}
+	for _, t := range result {
+		slices.SortStableFunc(t.Storeys, func(a, b StoreyCount) int {
+			return cmp.Compare(slices.Index(order, a.Storey), slices.Index(order, b.Storey))
+		})
+	}
+	return result
+}
+
+func (c *counter) storeyName(id string) string {
+	for _, s := range c.g.Geometry.Storeys {
+		if s.ID == id {
+			return cmp.Or(s.Names[c.lang], deref(s.Name), id)
+		}
+	}
+	return ""
+}
+
+func (c *counter) storeyOrder(room string) int {
+	r := c.rooms[room]
+	return slices.IndexFunc(c.g.Geometry.Storeys, func(s *geometry.Storey) bool { return r != nil && s.ID == r.Storey })
+}
+
+// plural is how a heading calls several of a type.
+func (c *counter) plural(kind string) string {
+	switch kind {
+	case "core:window":
+		return i18n.T(c.lang, "Windows")
+	case "core:door":
+		return i18n.T(c.lang, "Doors")
+	case "elec:socket":
+		return i18n.T(c.lang, "Sockets")
+	case "elec:switch":
+		return i18n.T(c.lang, "Switches")
+	case "net:outlet":
+		return i18n.T(c.lang, "Data outlets")
+	case "elec:luminaire":
+		return i18n.T(c.lang, "Luminaires")
+	case "hvac:radiator":
+		return i18n.T(c.lang, "Radiators")
+	case "frame":
+		return i18n.T(c.lang, "Frames")
+	}
+	return c.typeName(kind)
 }
 
 func deref(s *string) string {
@@ -267,7 +382,11 @@ func (c *counter) add(l Line, room string, n float64, basis observation.Provenan
 	line.Basis.add(basis, n)
 	i := slices.IndexFunc(line.Places, func(p Place) bool { return p.Room == room })
 	if i < 0 {
-		line.Places = append(line.Places, Place{Room: room, Name: c.roomName(room)})
+		storey := ""
+		if r := c.rooms[room]; r != nil {
+			storey = c.storeyName(r.Storey)
+		}
+		line.Places = append(line.Places, Place{Room: room, Name: c.roomName(room), Storey: storey})
 		i = len(line.Places) - 1
 	}
 	line.Places[i].Count = round2(line.Places[i].Count + n)
@@ -489,10 +608,14 @@ func (c *counter) thing(t thing) {
 		c.expect(t.kind, property.Label(c.b.Registry, key, c.lang), t.n, t.props[key] == nil)
 	}
 	details := c.details(t.props, append(keys, "core.color", "core.manufacturer", "core.year")...)
+	unrecorded := len(keys) > 0 && t.props[keys[0]] == nil
+	if unrecorded {
+		details = append([]string{i18n.T(c.lang, "kind not recorded")}, details...)
+	}
 	if t.state != "" && t.state != building.Existing {
 		details = append(details, c.state(t.state))
 	}
-	c.add(Line{Group: group, Type: t.kind, Name: c.typeName(t.kind), Details: details}, t.room, float64(t.n), t.basis, t.ids...)
+	c.add(Line{Group: group, Type: t.kind, Name: c.typeName(t.kind), Details: details, Unrecorded: unrecorded}, t.room, float64(t.n), t.basis, t.ids...)
 }
 
 func (c *counter) frame(room string, gangs, n int, basis observation.Provenance, ids ...string) {

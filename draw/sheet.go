@@ -158,7 +158,7 @@ func formatsFor(least float64) []format {
 			continue
 		}
 		for _, extra := range []float64{0, blockWidth + blockGap} {
-			if w := math.Ceil((least+marginLeft+margin+extra)/10) * 10; w > f.width {
+			if w := math.Ceil(settled((least+marginLeft+margin+extra)/10)) * 10; w > f.width {
 				result = append(result, format{f.name + " × " + general(w), w, f.height, true})
 			}
 		}

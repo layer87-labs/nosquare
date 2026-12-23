@@ -133,12 +133,25 @@ func (l *List) document(letter Letter) (*pdf.Document, error) {
 			return nil, err
 		}
 	}
-	var group Group
+	if l.sizes != "" {
+		if err := p.Paragraph(l.sizes, pdf.Bold, pdf.Black); err != nil {
+			return nil, err
+		}
+	}
+	if err := p.overview(l.Totals); err != nil {
+		return nil, err
+	}
+	next := 0
+	var total Total
 	for _, line := range l.Lines {
-		if line.Group != group {
-			group = line.Group
+		if line.Group != total.Group || line.Type != total.Type {
+			total = Total{Group: line.Group, Type: line.Type, Name: line.Name}
+			if next < len(l.Totals) {
+				total = l.Totals[next]
+				next++
+			}
 			p.Repeat = nil
-			if err := p.Heading(GroupName(group, l.Lang), 11, 58); err != nil {
+			if err := p.Heading(total.Heading(l.Lang), 11, 58); err != nil {
 				return nil, err
 			}
 			p.names()
@@ -152,7 +165,7 @@ func (l *List) document(letter Letter) (*pdf.Document, error) {
 	for _, block := range []struct {
 		heading string
 		texts   []string
-	}{{"Not recorded", gapTexts(l.Gaps)}, {"Notes", l.Notes}} {
+	}{{"Not recorded", gapTexts(l.Gaps)}, {"Notes", slices.DeleteFunc(slices.Clone(l.Notes), func(n string) bool { return n == l.sizes })}} {
 		if len(block.texts) == 0 {
 			continue
 		}
@@ -168,6 +181,39 @@ func (l *List) document(letter Letter) (*pdf.Document, error) {
 	}
 	p.Finish()
 	return p.Doc, nil
+}
+
+// overview is the answer to "how many" before all details.
+func (p *page) overview(totals []Total) error {
+	if len(totals) == 0 {
+		return nil
+	}
+	if err := p.Heading(i18n.T(p.lang, "Overview"), 11, 28); err != nil {
+		return err
+	}
+	p.Y -= 3
+	const amount, storeys = 230.0, 290.0
+	for _, t := range totals {
+		by := p.Wrap(t.ByStorey(p.lang), pdf.Regular, pdf.PaperWidth-pdf.Margin-storeys)
+		name := p.Wrap(t.Name, pdf.Regular, amount-pdf.Margin-50)
+		n := max(len(by), len(name), 1)
+		if err := p.Need(float64(n) * pdf.Lead); err != nil {
+			return err
+		}
+		for i := range n {
+			p.Y -= pdf.Lead
+			if i == 0 {
+				p.Text(amount, p.Y, Line{Count: t.Count, Unit: t.Unit}.Amount(p.lang), pdf.Size, pdf.Bold, pdf.Black, pdf.Right, 45)
+			}
+			if i < len(name) {
+				p.Text(pdf.Margin, p.Y, name[i], pdf.Size, pdf.Regular, pdf.Black, pdf.Left, amount-pdf.Margin-50)
+			}
+			if i < len(by) {
+				p.Text(storeys, p.Y, by[i], pdf.Size, pdf.Regular, pdf.Grey, pdf.Left, pdf.PaperWidth-pdf.Margin-storeys)
+			}
+		}
+	}
+	return nil
 }
 
 func gapTexts(gaps []Gap) []string {

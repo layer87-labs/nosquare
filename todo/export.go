@@ -51,7 +51,8 @@ func WriteCSV(w io.Writer, items []Item, lang string) error {
 
 // Letter is what only the person adds to the printed list.
 type Letter struct {
-	Title   string // default: To-do list
+	Title   string // default: To-do list, with For the list of that person
+	For     string // the person the items were filtered by
 	Project string
 	Date    string
 }
@@ -76,7 +77,11 @@ func document(g *geometry.Result, b *building.Building, items []Item, letter Let
 		return nil, err
 	}
 	title := letter.Title
-	if title == "" {
+	switch {
+	case title != "":
+	case letter.For != "":
+		title = i18n.T(lang, "To-do list for %s", letter.For)
+	default:
 		title = i18n.T(lang, "To-do list")
 	}
 	f.Doc.Title = strings.TrimSpace(title + " " + letter.Project)
