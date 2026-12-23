@@ -271,6 +271,7 @@ A thin wrapper: every tool calls the same store and core functions as the HTTP A
 | `import_sheet` | write | takes the values of a measuring sheet as the client read them; doubtful ones are held, not entered |
 | `edit_model` | write | up to 200 operations as one version: add, set and remove rooms, walls, openings, elements, installations and points; place free objects from templates, save templates of one's own, record properties with their source |
 | `enter_plan` | write | rooms, walls and openings from the dimensions of a floor plan, in the format of `nosquare draft` |
+| `write_board` | write | records what is inside a distribution board; always shown first and stored with `confirm` |
 | `write_entry` | write | up to 50 new entries on the to-do list, also made of findings of `check`, as one version; or a change of one entry, where what is not given stays |
 | `create_building` | create | an empty building with its storeys; offered only with the permission for it |
 

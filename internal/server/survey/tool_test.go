@@ -70,8 +70,8 @@ func TestEditTheModel(t *testing.T) {
 		"difference.changed.1.id", "r-living", "difference.changed.1.fields.name.before", "Living room", "difference.changed.1.fields.name.after", "Salon",
 		"difference.changed.1.fields.props.after", `map[core.use:living home.floor:oak]`,
 		"difference.changed.2.id", "s-ground", "difference.changed.2.fields.name.after", "Below",
-		"difference.observations.added", 4, "after.observations", 899, "findings.counts.contradictions", 0)
-	if r.Summary.Observations != 899 || len(r.Geometry) == 0 || !strings.Contains(string(r.Files["model/elements/fixtures.yaml"]), "e-bench-1") {
+		"difference.observations.added", 4, "after.observations", 900, "findings.counts.contradictions", 0)
+	if r.Summary.Observations != 900 || len(r.Geometry) == 0 || !strings.Contains(string(r.Files["model/elements/fixtures.yaml"]), "e-bench-1") {
 		t.Errorf("the new state is not complete: %+v", r.Summary)
 	}
 	if !strings.Contains(string(files["model/storeys/ground.yaml"]), "Living room") {
@@ -83,7 +83,7 @@ func TestEditTheModel(t *testing.T) {
 
 	// removing it takes its measurements along, and nothing else
 	answer, gone := asked(t, p, r.Files, edits(`{"op":"remove","kind":"element","id":"e-bench-1"}`))
-	expect(t, answer, "difference.removed.0.id", "e-bench-1", "difference.observations.removed", 4, "after.observations", 895,
+	expect(t, answer, "difference.removed.0.id", "e-bench-1", "difference.observations.removed", 4, "after.observations", 896,
 		"remarks.0", "4 observations of the removed objects are removed too")
 	if strings.Contains(string(gone.Files["observations/2026-12-23-sheet.jsonl"]), "e-bench-1") {
 		t.Error("a measurement of the removed object is still there")
