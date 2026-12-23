@@ -13,11 +13,38 @@ import (
 	"github.com/layer87-labs/nosquare/property"
 )
 
-// Where lists the rooms of a line with their counts.
+// Where lists the rooms of a line with their counts, storey by storey.
 func (l Line) Where(lang string) string {
-	parts := make([]string, len(l.Places))
-	for i, p := range l.Places {
-		parts[i] = p.Name + ": " + Number(p.Count, lang)
+	var storeys []string
+	rooms := map[string][]string{}
+	for _, p := range l.Places {
+		if rooms[p.Storey] == nil {
+			storeys = append(storeys, p.Storey)
+		}
+		rooms[p.Storey] = append(rooms[p.Storey], p.Name+": "+Number(p.Count, lang))
+	}
+	parts := make([]string, len(storeys))
+	for i, s := range storeys {
+		parts[i] = strings.Join(rooms[s], ", ")
+		if s != "" {
+			parts[i] = s + " – " + parts[i]
+		}
+	}
+	return strings.Join(parts, "; ")
+}
+
+// Heading is the answer to "how many", e.g. "Windows: 9".
+func (t Total) Heading(lang string) string {
+	return t.Name + ": " + Line{Count: t.Count, Unit: t.Unit}.Amount(lang)
+}
+
+// ByStorey is the total storey by storey, empty when there is nothing to tell apart.
+func (t Total) ByStorey(lang string) string {
+	var parts []string
+	for _, s := range t.Storeys {
+		if s.Storey != "" {
+			parts = append(parts, s.Storey+" "+Number(s.Count, lang))
+		}
 	}
 	return strings.Join(parts, ", ")
 }
