@@ -27,9 +27,9 @@ const (
 )
 
 var (
-	black = pdf.Color{}
-	grey         = pdf.Color{R: 0.42, G: 0.45, B: 0.5}
-	headerBG     = pdf.Color{R: 0.9, G: 0.91, B: 0.92}
+	black    = pdf.Color{}
+	grey     = pdf.Color{R: 0.42, G: 0.45, B: 0.5}
+	headerBG = pdf.Color{R: 0.9, G: 0.91, B: 0.92}
 )
 
 // x and width of the columns: number, item, quantity, rooms
