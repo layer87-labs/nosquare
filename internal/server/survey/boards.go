@@ -147,7 +147,7 @@ func (j *job) boards(ctx context.Context, now *state) (*Result, error) {
 
 func boxFile(v *board.View, box *board.Box, args BoxesArgs) (*Result, error) {
 	if args.Format != "pdf" {
-		return nil, fault.New(fault.Usage, "format", "no such format; known: pdf")
+		return nil, fault.New(fault.Usage, "format", "no such format; known: %s", "pdf")
 	}
 	p := board.Print{Landscape: args.Landscape}
 	if box != nil {
@@ -168,7 +168,7 @@ func boxOf(v *board.View, wanted string) (*board.Box, error) {
 	for _, x := range v.Boxes {
 		if strings.EqualFold(x.Name, wanted) {
 			if found != nil {
-				return nil, fault.New(fault.Usage, wanted, "several boards have this name: %s, %s", found.Node, x.Node)
+				return nil, fault.New(fault.Usage, wanted, "several have this name; give the id: %s", found.Node+", "+x.Node)
 			}
 			found = x
 		}
@@ -194,7 +194,7 @@ func deviceOf(v *board.View, box *board.Box, wanted string) (string, error) {
 	for _, x := range found {
 		ids = append(ids, x.Device.ID)
 	}
-	return "", fault.New(fault.Usage, wanted, "several devices have this label: %s", strings.Join(ids, ", "))
+	return "", fault.New(fault.Usage, wanted, "several have this name; give the id: %s", strings.Join(ids, ", "))
 }
 
 // objectNames names what one can ask about.

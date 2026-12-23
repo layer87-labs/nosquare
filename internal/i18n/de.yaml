@@ -820,3 +820,5 @@
 "%s is no electrical circuit": "%s ist kein Stromkreis"
 "several have this name; give the id: %s": "mehrere heißen so; gib die Kennung an: %s"
 "a device needs --kind": "ein Gerät braucht --kind"
+"is nothing with electricity; name a socket, a light, a cable, a circuit or a room": "ist nichts Elektrisches; nenne eine Steckdose, ein Licht, ein Kabel, einen Stromkreis oder einen Raum"
+"nothing with electricity is recorded in this room": "in diesem Raum ist nichts Elektrisches erfasst"
