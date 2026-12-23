@@ -738,3 +738,5 @@
 "%d storeys, %d rooms, %d walls, %d openings, %d slabs": "%d Geschosse, %d Räume, %d Wände, %d Öffnungen, %d Decken"
 "pipes, cables, furniture and the plot are not in an IFC file yet": "Leitungen, Möbel und Grundstück stehen noch nicht in einer IFC-Datei"
 "open the file in a BIM program or in a viewer for IFC": "die Datei in einem BIM-Programm oder einem Betrachter für IFC öffnen"
+"a point lies more than 1000 km away": "ein Punkt liegt mehr als 1000 km entfernt"
+"a list contains null": "eine Liste enthält null"

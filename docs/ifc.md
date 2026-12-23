@@ -20,7 +20,7 @@ What a reader should know:
 - **Shape.** Bodies are closed surfaces of flat faces (`IfcPolygonalFaceSet`), as in the Reference View. Walls that lean and floors that sag stay as they were measured. A program that wants walls with a profile and a height has to rebuild them.
 - **Openings are cut already.** The body of a wall has its holes. The shape of an `IfcOpeningElement` is there as `Reference`, so nothing is cut twice.
 - **Windows and doors** are a plain frame with one pane or leaf in the middle of the wall. Their size is measured, their profile is not.
-- **How sure it is.** `Nosquare_Survey` has `Id`, `Provenance` (`survey`, `plan`, `assumed`, …) and `Determined`. A room that is not determined has a shape but no quantities, so a list of areas does not count a guess.
+- **How sure it is.** `Nosquare_Survey` has `Id`, `Provenance` (`survey`, `plan`, `assumed`, …) and `Determined`; for a storey they speak of its level. Rooms have `ClearHeightProvenance` and `ClearHeightDetermined` as well, the building the same for its terrain. A room that is not determined has a shape but no quantities, and one without a determined height no volume, so a list does not count a guess.
 - **Identity.** The `GlobalId` follows from the id of the building and of the object. It stays the same in every export.
 - **Time stamp.** The day of the last observation, or 1970-01-01 for a `geometry.json`, which has none.
 

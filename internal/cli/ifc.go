@@ -6,6 +6,7 @@ import (
 	"context"
 	"flag"
 	"os"
+	"regexp"
 
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/ifc"
@@ -27,7 +28,7 @@ func exportIFCCommand(a *app, flags *flag.FlagSet) func(context.Context, []strin
 		if err != nil {
 			return result{}, err
 		}
-		file := cmp.Or(*target, g.Building.ID+".ifc")
+		file := cmp.Or(*target, plainName(g.Building.ID)+".ifc")
 		if err := os.WriteFile(file, out.Bytes(), 0o644); err != nil {
 			return result{}, fault.Wrap(fault.IO, file, err)
 		}
@@ -46,4 +47,12 @@ func exportIFCCommand(a *app, flags *flag.FlagSet) func(context.Context, []strin
 			next: "open the file in a BIM program or in a viewer for IFC",
 		}, nil
 	}
+}
+
+// plainName is an id as the name of a file. A geometry.json from elsewhere must not choose the directory.
+func plainName(id string) string {
+	if !regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$`).MatchString(id) {
+		return "building"
+	}
+	return id
 }

@@ -113,7 +113,10 @@ func list[T any](values []T) string {
 
 // number has a decimal point always, as the format demands, and a thousandth at most.
 func number(v float64) string {
-	text := strconv.FormatFloat(math.Round(v*1000)/1000+0, 'f', -1, 64)
+	if math.Abs(v) < 1e12 { // a larger one has no thousandths
+		v = math.Round(v*1000)/1000 + 0
+	}
+	text := strconv.FormatFloat(v, 'f', -1, 64)
 	if !strings.Contains(text, ".") {
 		text += "."
 	}

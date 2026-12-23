@@ -108,19 +108,10 @@ func TestBodiesAreClosedAndLookOutwards(t *testing.T) {
 		"warped":    {Bottom: level, Top: warped},
 		"clockwise": {Bottom: turned(level), Top: turned(warped)},
 		"on edge":   {Bottom: level, Top: ring(0, 1000, 1000, 1000, 1000, 0)},
+		"double":    {Bottom: append(level[:1:1], level...), Top: append(warped[:1:1], warped...)},
 	} {
 		h := hullOf(context.Background(), s)
-		edges := map[[2]int]int{}
-		for _, f := range h.faces {
-			for i, a := range f {
-				edges[[2]int{a, f[(i+1)%len(f)]}]++
-			}
-		}
-		for e, n := range edges {
-			if n != 1 || edges[[2]int{e[1], e[0]}] != 1 {
-				t.Errorf("%s: the edge %v is open", name, e)
-			}
-		}
+		open(t, name, h)
 		if v := h.volume() / 1e9; v < 2 || v > 4.03 || name == "flat" && math.Abs(v-4) > 1e-9 {
 			t.Errorf("%s has %.3f m³", name, v)
 		}
@@ -163,6 +154,65 @@ func TestNamesFollowTheLanguage(t *testing.T) {
 	for _, want := range []string{"'Wohnzimmer'", "'Einfamilienhaus'", "'Kalksandstein'", "'2026-04-18T00:00:00'", "FILE_SCHEMA(('IFC4'))"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("no %s", want)
+		}
+	}
+}
+
+// A ring that is flat to a hundredth of a millimetre with its double point, and not without it.
+func TestDoublePointAtTheEdgeOfFlat(t *testing.T) {
+	plan := []p2{{2261, 0}, {2261, 0}, {375, 470}, {-396, 1734}, {-2128, 1025}, {-2084, -1003}, {-346, -1515}, {1040, -1304}}
+	var s geometry.Solid
+	for i, p := range plan {
+		s.Bottom = append(s.Bottom, p.At(0))
+		s.Top = append(s.Top, p.At(1000+map[int]float64{2: 0.0114, 3: 0.0061, 7: 0.0156}[i]))
+	}
+	open(t, "double point", hullOf(context.Background(), s))
+}
+
+func open(t *testing.T, name string, h hull) {
+	t.Helper()
+	edges := map[[2]int]int{}
+	for _, f := range h.faces {
+		for i, a := range f {
+			edges[[2]int{a, f[(i+1)%len(f)]}]++
+		}
+	}
+	for e, n := range edges {
+		if n != 1 || edges[[2]int{e[1], e[0]}] != 1 {
+			t.Errorf("%s: the edge %v is open", name, e)
+		}
+	}
+	if len(h.faces) == 0 {
+		t.Errorf("%s has no faces", name)
+	}
+}
+
+func TestGuessedHeightHasNoVolume(t *testing.T) {
+	g := load(t, "detached-house")
+	g.Rooms[0].ClearHeight.Determined = false
+	text, _ := export(t, g, Options{})
+	if n := strings.Count(text, "'NetVolume'"); n != 10 {
+		t.Errorf("%d volumes", n)
+	}
+	for _, want := range []string{"'ClearHeightDetermined',$,IFCBOOLEAN(.F.)", "'ClearHeightProvenance',$,IFCLABEL('assumed')"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("no %s", want)
+		}
+	}
+}
+
+func TestBrokenGeometryIsRefused(t *testing.T) {
+	for name, change := range map[string]func(*geometry.Geometry){
+		"another format":   func(g *geometry.Geometry) { g.Format = "other" },
+		"a later version":  func(g *geometry.Geometry) { g.Version = "2.0" },
+		"no level":         func(g *geometry.Geometry) { g.Storeys[1].Elevation.Value = nil },
+		"no storeys":       func(g *geometry.Geometry) { g.Storeys = nil },
+		"a point far away": func(g *geometry.Geometry) { g.Walls[0].Solids[0].Top[0][0] = 1e308 },
+	} {
+		g := load(t, "detached-house")
+		change(g)
+		if _, err := Write(context.Background(), &bytes.Buffer{}, g, Options{}); err == nil {
+			t.Errorf("%s was written", name)
 		}
 	}
 }

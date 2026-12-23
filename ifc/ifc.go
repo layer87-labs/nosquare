@@ -5,6 +5,7 @@ package ifc
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -12,7 +13,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/layer87-labs/nosquare"
 	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/plane"
 )
@@ -41,6 +44,8 @@ type Count struct {
 var elements = []string{
 	"IfcBeam", "IfcBuildingElementProxy", "IfcChimney", "IfcColumn", "IfcMember", "IfcRailing", "IfcRoof", "IfcTransportElement",
 }
+
+const farthest = 1e9 // mm
 
 type writer struct {
 	file
@@ -72,6 +77,9 @@ func Write(ctx context.Context, out io.Writer, g *geometry.Geometry, options Opt
 		language: cmp.Or(options.Language, g.Locale), storey: map[string]product{}, parts: map[string][]ref{},
 		walls: map[string]product{}, layers: map[string][]ref{}, sets: map[string]ref{},
 	}
+	if err := w.check(); err != nil {
+		return Count{}, err
+	}
 	w.structure()
 	w.rooms()
 	w.wallsAndOpenings()
@@ -90,6 +98,29 @@ func Write(ctx context.Context, out io.Writer, g *geometry.Geometry, options Opt
 		"FILE_NAME(%s,%s,(''),(''),%s,%s,'');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n%sENDSEC;\nEND-ISO-10303-21;\n",
 		quoted(g.Building.ID+".ifc"), quoted(date), quoted(program), quoted(program), w.file.body.Bytes())
 	return w.count, err
+}
+
+// check refuses what would become a wrong file without a word: a geometry.json may come from anywhere.
+func (w *writer) check() error {
+	if major, _, _ := strings.Cut(w.g.Version, "."); !nosquare.IsGeometry(w.g.Format) || major != "1" {
+		return fault.New(fault.Geometry, "geometry.json", "expected %s version 1.x, got %q", nosquare.GeometryFormat, w.g.Version)
+	}
+	var problems []error
+	if len(w.g.Storeys) == 0 {
+		problems = append(problems, fault.New(fault.Geometry, "geometry.json", "has no storeys"))
+	}
+	levels := map[string]bool{}
+	for _, s := range w.g.Storeys {
+		if levels[s.ID] = true; s.Elevation.Value == nil {
+			problems = append(problems, fault.New(fault.Geometry, s.ID, "has no elevation"))
+		}
+	}
+	for _, r := range w.g.Rooms {
+		if !levels[r.Storey] {
+			problems = append(problems, fault.New(fault.Geometry, r.ID, "stands on an unknown storey"))
+		}
+	}
+	return errors.Join(problems...)
 }
 
 func (w *writer) name(n building.Named) any {
@@ -155,22 +186,23 @@ func (w *writer) structure() {
 	}
 	w.building.entity = w.add("IFCBUILDING", w.guid(w.g.Building.ID), nil, name, nil, nil, w.building.place, nil, nil,
 		enum("ELEMENT"), nil, terrain, nil)
+	if ground := w.g.Building.Ground; ground != nil && ground.Value != nil {
+		w.describe(w.building.entity, w.g.Building.ID, "Nosquare_Survey", certainty("Terrain", ground.Provenance, ground.Determined)...)
+	}
 	w.aggregate("project", project, site.entity)
 	w.aggregate("site", site.entity, w.building.entity)
 
 	storeys := slices.SortedStableFunc(slices.Values(w.g.Storeys), func(a, b *geometry.Storey) int { return a.Order - b.Order })
 	var all []ref
 	for _, s := range storeys {
-		level := 0.0
-		if s.Elevation.Value != nil {
-			level = *s.Elevation.Value
-		}
+		level := *s.Elevation.Value
 		p := product{place: w.at(w.building.place, level), level: level}
 		p.entity = w.add("IFCBUILDINGSTOREY", w.guid(s.ID), nil, cmpAny(w.name(s.Named), s.ID), nil, nil, p.place, nil, nil,
 			enum("ELEMENT"), level)
 		w.storey[s.ID] = p
 		all = append(all, p.entity)
 		w.count.Storeys++
+		w.survey(p.entity, s.ID, s.Elevation.Provenance, s.Elevation.Determined)
 	}
 	w.aggregate("building", w.building.entity, all...)
 }
@@ -199,6 +231,10 @@ func (w *writer) shape(context ref, solids []geometry.Solid, level float64) ref 
 		points := make([][]float64, len(h.points))
 		for i, p := range h.points {
 			points[i] = []float64{p[0], p[1], p[2] - level}
+			if max(math.Abs(p[0]), math.Abs(p[1]), math.Abs(p[2])) > farthest {
+				w.kit.Fail(fault.New(fault.Geometry, "geometry.json", "a point lies more than 1000 km away"))
+				return 0
+			}
 		}
 		faces := make([]ref, len(h.faces))
 		for i, f := range h.faces {
@@ -250,6 +286,13 @@ func (w *writer) survey(object ref, id string, source geometry.Provenance, deter
 	}, more...)...)
 }
 
+// certainty says the same of one value of an object.
+func certainty(value string, source geometry.Provenance, determined bool) []property {
+	return []property{
+		{value + "Provenance", typed{"IFCLABEL", string(source)}}, {value + "Determined", typed{"IFCBOOLEAN", determined}},
+	}
+}
+
 func (w *writer) quantities(object ref, id, set string, lines ...ref) {
 	s := w.add("IFCELEMENTQUANTITY", w.guid(id+"/"+set), nil, set, nil, nil, lines)
 	w.add("IFCRELDEFINESBYPROPERTIES", w.guid(id+"/"+set+"/of"), nil, nil, nil, []ref{object}, s)
@@ -282,19 +325,21 @@ func (w *writer) rooms() {
 			enum("INTERNAL"), nil)
 		spaces[r.Storey] = append(spaces[r.Storey], space)
 		w.count.Spaces++
-		w.survey(space, r.ID, r.Provenance, r.Determined, length("ClearHeightDeviation", r.ClearHeight.Sigma))
+		height := r.ClearHeight
+		w.survey(space, r.ID, r.Provenance, r.Determined, append(certainty("ClearHeight", height.Provenance, height.Determined),
+			length("ClearHeightDeviation", height.Sigma))...)
 		if !r.Determined {
 			continue // its size is a guess: a list of areas must not count it
 		}
-		lines := []ref{
-			w.add("IFCQUANTITYLENGTH", "NetPerimeter", nil, nil, r.Perimeter, nil),
-			w.add("IFCQUANTITYVOLUME", "NetVolume", nil, nil, r.Volume, nil),
-		}
+		lines := []ref{w.add("IFCQUANTITYLENGTH", "NetPerimeter", nil, nil, r.Perimeter, nil)}
 		if r.Area.Value != nil {
 			lines = append(lines, w.add("IFCQUANTITYAREA", "NetFloorArea", nil, nil, *r.Area.Value, nil))
 		}
-		if h := r.ClearHeight; h.Determined && h.Max-h.Min < 1 {
-			lines = append(lines, w.add("IFCQUANTITYLENGTH", "FinishCeilingHeight", nil, nil, h.Min, nil))
+		if height.Determined {
+			lines = append(lines, w.add("IFCQUANTITYVOLUME", "NetVolume", nil, nil, r.Volume, nil))
+			if height.Max-height.Min < 1 {
+				lines = append(lines, w.add("IFCQUANTITYLENGTH", "FinishCeilingHeight", nil, nil, height.Min, nil))
+			}
 		}
 		w.quantities(space, r.ID, "Qto_SpaceBaseQuantities", lines...)
 	}

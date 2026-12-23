@@ -51,13 +51,11 @@ func hullOf(ctx context.Context, s geometry.Solid) hull {
 	}
 	for i := range n {
 		j := (i + 1) % n
-		h.face(low[i], low[j], high[j], high[i])
+		h.side(low[i], low[j], high[j], high[i])
 	}
-	for _, t := range h.lid(ctx, high) {
-		h.face(t...)
-	}
+	h.faces = append(h.faces, h.lid(ctx, high)...)
 	for _, t := range h.lid(ctx, low) {
-		h.face(reversed(t)...)
+		h.faces = append(h.faces, reversed(t))
 	}
 	switch volume := h.volume(); {
 	case math.Abs(volume) < 1000: // mm³
@@ -70,25 +68,35 @@ func hullOf(ctx context.Context, s geometry.Solid) hull {
 	return h
 }
 
-// face adds a face without its repeated points. One that is not flat becomes triangles.
-func (h *hull) face(corners ...int) {
-	var f []int
+// distinct are the corners of a ring without those that follow themselves.
+func distinct(corners []int) []int {
+	var result []int
 	for i, c := range corners {
 		if c != corners[(i+1)%len(corners)] {
-			f = append(f, c)
+			result = append(result, c)
 		}
 	}
+	return result
+}
+
+// side adds an upright face with four corners. One that is not flat becomes two triangles.
+func (h *hull) side(corners ...int) {
+	f := distinct(corners)
 	switch {
 	case len(f) < 3:
 	case len(f) == 3 || h.flat(f):
 		h.faces = append(h.faces, f)
-	default: // only a side with four corners comes here, lids are split before
+	default:
 		h.faces = append(h.faces, []int{f[0], f[1], f[2]}, []int{f[0], f[2], f[3]})
 	}
 }
 
 // lid is a ring as one face if it is flat, otherwise as triangles.
 func (h *hull) lid(ctx context.Context, corners []int) [][]int {
+	corners = distinct(corners)
+	if len(corners) < 3 {
+		return nil
+	}
 	if len(corners) == 3 || h.flat(corners) {
 		return [][]int{corners}
 	}
