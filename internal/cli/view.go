@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"os"
 	"os/exec"
 	"runtime"
 	"slices"
@@ -14,18 +15,31 @@ import (
 
 	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/fault"
+	"github.com/layer87-labs/nosquare/internal/homeassistant"
 	"github.com/layer87-labs/nosquare/viewer"
 )
 
 func viewCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (result, error) {
 	port := flags.Int("port", 0, "port on this computer (default: a free one)")
 	quiet := flags.Bool("no-browser", false, "only print the address")
+	live := flags.Bool("live", false, "show lamps, windows, temperatures and valves as your own Home Assistant sees them; read only, stays on this computer")
+	settings := flags.String("home-assistant", "", "with --live: file with url: and token: (default: nosquare/home-assistant.yaml in your configuration directory)")
 	return a.withResult(0, func(ctx context.Context, d derived, _ []string) (result, error) {
-		list := []viewer.Building{{ID: "building", Name: d.title(), Names: d.b.Info.Names}}
+		list := []viewer.Building{{ID: "building", Name: d.title(), Names: d.b.Info.Names, Live: *live}}
+		var home *home
+		if *live {
+			var err error
+			if home, err = a.home(ctx, *settings, d); err != nil {
+				return result{}, err
+			}
+		}
 		handler, err := viewer.Handler(list, func(ctx context.Context, _ string) ([]byte, error) {
-			_, r, err := a.derive(ctx, d.store) // again, so that a reload shows new measurements
+			b, r, err := a.derive(ctx, d.store) // again, so that a reload shows new measurements
 			if err != nil {
 				return nil, err
+			}
+			if home != nil {
+				home.bindings.Store(&b.Bindings)
 			}
 			return canon.JSON(r.Geometry)
 		})
@@ -38,6 +52,14 @@ func viewCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (r
 		}
 		host := listener.Addr().String()
 		address := "http://" + host + "/"
+		if home != nil {
+			go func() { // the page is there while Home Assistant thinks
+				if _, err := home.client.States(ctx, d.b.Bindings); err != nil && ctx.Err() == nil {
+					fmt.Fprintln(a.Err, home.explain(a, err))
+				}
+			}()
+			handler = home.wrap(handler)
+		}
 		fmt.Fprintf(a.Err, "%s shows %s; Ctrl+C ends it\n", address, d.title())
 		if !*quiet {
 			openBrowser(ctx, address)
@@ -51,7 +73,8 @@ func viewCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (r
 	})
 }
 
-// onlyLocal refuses requests under another name, with which a web page could reach the server by a changed DNS entry.
+// onlyLocal refuses requests under another name, with which a web page could reach the server by a changed DNS entry,
+// and those that a page from elsewhere sends or embeds. Opening a link to the page itself is fine.
 func onlyLocal(host string, next http.Handler) http.Handler {
 	_, port, _ := net.SplitHostPort(host)
 	allowed := []string{host, net.JoinHostPort("localhost", port)}
@@ -60,9 +83,21 @@ func onlyLocal(host string, next http.Handler) http.Handler {
 			http.Error(w, "unknown host", http.StatusForbidden)
 			return
 		}
+		origin, site := r.Header.Get("Origin"), r.Header.Get("Sec-Fetch-Site")
+		opened := r.Header.Get("Sec-Fetch-Mode") == "navigate" && r.Header.Get("Sec-Fetch-Dest") == "document" && r.Method == http.MethodGet
+		if origin != "" && origin != "http://"+r.Host || site != "" && site != "same-origin" && site != "none" && !opened {
+			http.Error(w, "unknown origin", http.StatusForbidden)
+			return
+		}
+		w.Header().Set("Content-Security-Policy", localPolicy)
+		w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
 		next.ServeHTTP(w, r)
 	})
 }
+
+// localPolicy lets the page load from and send to this server only, and no other page put it into a frame.
+const localPolicy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
+	"connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
 
 // serve runs until the context ends.
 func serve(ctx context.Context, listener net.Listener, handler http.Handler) error {
@@ -93,7 +128,9 @@ func openBrowser(ctx context.Context, address string) {
 	case "windows":
 		name, args = "rundll32", []string{"url.dll,FileProtocolHandler", address}
 	}
-	if c := exec.CommandContext(ctx, name, args...); c.Start() == nil {
+	c := exec.CommandContext(ctx, name, args...)
+	c.Env = homeassistant.WithoutSettings(os.Environ()) // a browser and its children live on for days
+	if c.Start() == nil {
 		go func() { _ = c.Wait() }()
 	}
 }

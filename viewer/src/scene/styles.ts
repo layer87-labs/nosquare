@@ -2,6 +2,7 @@ import { Color } from 'three';
 import type { Entity, Model } from '../model.ts';
 import { covered } from '../ground.ts';
 import { isShutOff } from '../disciplines.ts';
+import { LIVE_FLOWS, LIVE_OPEN, type LiveState } from '../live.ts';
 import { PropertyColors } from '../properties.ts';
 import type { ViewState } from '../state.ts';
 import { HIDDEN, type Part, type Style } from './batch.ts';
@@ -108,6 +109,8 @@ export interface StyleInput {
   lit: Set<string>;
   /** State set through the API: colour, open or closed. */
   overrides: Map<string, { color?: string; open?: boolean }>;
+  /** What Home Assistant says, only in `nosquare view --live`. */
+  live?: ReadonlyMap<string, LiveState>;
 }
 
 /** Shut-off valves stand out as soon as their system is shown. */
@@ -121,7 +124,7 @@ const XRAY: Partial<Record<Part['role'], number>> = { wall: 0.1, slab: 0.05, flo
 const CLEAR: Partial<Record<Part['role'], number>> = { ground: 0.22, area: 0.26, barrier: 0.5, object: 0.4, trench: 0.3, footprint: 0.6 };
 
 export function makeStyler(input: StyleInput): (part: Part) => Style {
-  const { state, model, theme, level, traced, hover, cutaway, hidden, lit, overrides } = input;
+  const { state, model, theme, level, traced, hover, cutaway, hidden, lit, overrides, live } = input;
   const t = theme === 'dark' ? 1 : 0;
   const systems = new Set(state.systems);
   const states = new Set<string>(state.states);
@@ -178,7 +181,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     }
     if ((role === 'ceiling' || e.kind === 'roof') && !showCover) return HIDDEN;
     if (role === 'leaf-open' || role === 'leaf-closed') {
-      const open = overrides.get(e.id)?.open ?? true;
+      const open = overrides.get(e.id)?.open ?? !live?.size; // with live states only what is known to be open
       if (open !== (role === 'leaf-open')) return HIDDEN;
     }
 
@@ -205,6 +208,9 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     }
     const override = overrides.get(e.id);
     if (override?.color) color = linear(override.color);
+    const open = live?.get(e.id)?.open;
+    if (open && (role === 'leaf-open' || (role === 'frame' && e.kind === 'opening'))) color = linear(LIVE_OPEN);
+    else if (open !== undefined && role === 'node') color = linear(open ? LIVE_FLOWS : VALVE);
     if (lit.has(e.id)) color = linear(TOKENS.lit[t]);
     else if (e.kind === 'room' && litRooms.has(e.id) && state.color === 'natural') color = mix(color, linear('#ffd98a'), 0.55);
 
@@ -279,7 +285,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
 
     const valve = role === 'node' && model.isPartOf(e, systems) && isShutOff(model, e.type);
     if (valve) {
-      color = linear(VALVE);
+      color = linear(open ? LIVE_FLOWS : VALVE);
       alpha = 1;
     }
 

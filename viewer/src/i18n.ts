@@ -165,6 +165,11 @@ const en = {
   openFile: 'Open geometry.json',
   buildings: 'Buildings',
   functions: { plaster: 'Plaster', structure: 'Structure', infill: 'Infill', insulation: 'Insulation', cladding: 'Cladding', air: 'Air', membrane: 'Membrane', boards: 'Boards', joists: 'Joists', suspended: 'Suspended ceiling', screed: 'Screed', finish: 'Finish' } as Record<string, string>,
+  live: {
+    title: 'Now', source: 'From your Home Assistant, read only', state: 'State', open: 'open', closed: 'closed', temperature: 'Temperature', target: 'Set to', missing: 'no answer',
+    chip: 'Live', lampsOn: 'lamps on', lampOn: 'lamp on', openings: 'open', show: 'Show what is on or open',
+    problems: { unreachable: 'Home Assistant does not answer', refused: 'Home Assistant refuses the token', not_local: 'Home Assistant needs https', gone: 'nosquare view has ended', unexpected: 'Home Assistant answers something unknown' } as Record<string, string>,
+  },
 };
 export type Dict = typeof en;
 
@@ -332,6 +337,11 @@ const de: Dict = {
   openFile: 'geometry.json öffnen',
   buildings: 'Gebäude',
   functions: { plaster: 'Putz', structure: 'Tragschicht', infill: 'Ausfachung', insulation: 'Dämmung', cladding: 'Bekleidung', air: 'Luft', membrane: 'Bahn', boards: 'Schalung', joists: 'Balkenlage', suspended: 'Abgehängte Decke', screed: 'Estrich', finish: 'Belag' },
+  live: {
+    title: 'Jetzt', source: 'Aus deinem Home Assistant, nur gelesen', state: 'Zustand', open: 'offen', closed: 'geschlossen', temperature: 'Temperatur', target: 'Eingestellt', missing: 'keine Antwort',
+    chip: 'Live', lampsOn: 'Lampen an', lampOn: 'Lampe an', openings: 'offen', show: 'Zeigen, was an oder offen ist',
+    problems: { unreachable: 'Home Assistant antwortet nicht', refused: 'Home Assistant lehnt den Token ab', not_local: 'Home Assistant braucht https', gone: 'nosquare view wurde beendet', unexpected: 'Home Assistant antwortet etwas Unbekanntes' },
+  },
 };
 
 export const dict: Record<Lang, Dict> = { en, de };

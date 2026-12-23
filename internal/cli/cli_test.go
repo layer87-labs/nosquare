@@ -6,9 +6,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/layer87-labs/nosquare/internal/homeassistant"
 	"github.com/layer87-labs/nosquare/internal/houses"
 )
 
@@ -93,6 +96,34 @@ func TestDerivedCommands(t *testing.T) {
 	}
 }
 
+func TestServerRefusesOtherPages(t *testing.T) {
+	handler := onlyLocal("127.0.0.1:4000", http.NotFoundHandler())
+	for _, c := range []struct {
+		name    string
+		headers map[string]string
+		want    int
+	}{
+		{"own page", map[string]string{"Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "cors"}, 404},
+		{"typed address", map[string]string{"Sec-Fetch-Site": "none", "Sec-Fetch-Mode": "navigate"}, 404},
+		{"link from another page", map[string]string{"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document"}, 404},
+		{"frame in another page", map[string]string{"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "iframe"}, 403},
+		{"script of another page", map[string]string{"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "no-cors"}, 403},
+		{"another port of this computer", map[string]string{"Sec-Fetch-Site": "same-site", "Sec-Fetch-Mode": "cors"}, 403},
+		{"other origin", map[string]string{"Origin": "http://127.0.0.1:5000"}, 403},
+		{"own origin", map[string]string{"Origin": "http://127.0.0.1:4000"}, 404},
+	} {
+		r := httptest.NewRequest("GET", "http://127.0.0.1:4000/states/building.json", nil)
+		for name, value := range c.headers {
+			r.Header.Set(name, value)
+		}
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		if w.Code != c.want {
+			t.Errorf("%s: %d, want %d", c.name, w.Code, c.want)
+		}
+	}
+}
+
 func TestServerAnswersOnlyUnderItsOwnName(t *testing.T) {
 	handler := onlyLocal("127.0.0.1:4000", http.NotFoundHandler())
 	for host, want := range map[string]int{"127.0.0.1:4000": 404, "localhost:4000": 404, "example.org:4000": 403} {
@@ -103,4 +134,30 @@ func TestServerAnswersOnlyUnderItsOwnName(t *testing.T) {
 			t.Errorf("%s: %d, want %d", host, w.Code, want)
 		}
 	}
+}
+
+func TestBrowserDoesNotGetTheToken(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("the browser is started with another program here")
+	}
+	dir := t.TempDir()
+	seen := filepath.Join(dir, "seen")
+	script := "#!/bin/sh\n/usr/bin/env > '" + seen + ".part'; /bin/mv '" + seen + ".part' '" + seen + "'\n"
+	if err := os.WriteFile(filepath.Join(dir, "xdg-open"), []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	t.Setenv(homeassistant.TokenVariable, "invented")
+	t.Setenv(homeassistant.AddressVariable, "http://home.example")
+	openBrowser(t.Context(), "http://127.0.0.1:4000/")
+	for range 200 {
+		if found, err := os.ReadFile(seen); err == nil {
+			if !strings.Contains(string(found), "PATH=") || strings.Contains(string(found), "NOSQUARE_HOME_ASSISTANT") {
+				t.Errorf("the browser gets\n%s", found)
+			}
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Error("the browser was not started")
 }
