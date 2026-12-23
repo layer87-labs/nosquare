@@ -28,6 +28,7 @@ const (
 	plotLayout  = 1
 	tapes       = 3 // distances per point
 	uncertain   = 100.0
+	shallow     = 50.0 // mm: nobody buries a line less deep on purpose
 	groupTape   = "site"
 	groupLevel  = "site_level"
 	groupDepth  = "site_depth"
@@ -52,7 +53,7 @@ func (c *Catalogue) outdoorItem(kind observation.Kind, from, to string) *Item {
 			i.Expected, i.ExpectedSigma = &expected, math.Hypot(a.SigmaXY, b.SigmaXY)
 		}
 	case observation.LevelTransfer: // how much higher the floor is than the terrain
-		i.Group, i.Instrument, i.Key = groupLevel, "laser", "transfer|"+from+"|"+to
+		i.Group, i.Instrument, i.Key = groupLevel, "laser", "transfer|"+pair(from, to)
 	default:
 		i.Group, i.Key = groupDepth, "dimension|"+from+"|depth"
 		i.Template = observation.Observation{Kind: observation.Dimension, Param: "depth"}
@@ -85,6 +86,7 @@ func (c *Catalogue) PlotSheet(out io.Writer, locale, date string, all bool) (*Sh
 		c: c, sel: &Selection{}, t: TextsFor(locale), doc: doc, short: map[string]string{}, building: deref(info.Name, info.ID),
 		sheet: &Sheet{ID: fmt.Sprintf("%x", digest[:4]), Building: info.ID, Date: date, Locale: locale, Fields: []SheetField{}},
 	}
+	d.sheet.Places = plot.NewPlaces(c.Derived.Geometry).Names()
 	doc.Title = d.t["plot_title"] + " " + d.building
 	doc.Keywords = nosquare.SheetPrefix + d.sheet.ID + ":" + info.ID
 	d.page, d.y = doc.AddPage(), pageHeight-margin
@@ -277,6 +279,7 @@ type outdoorRow struct {
 	id     string // of the row on the sheet
 	point  string
 	values map[string]Named
+	reason string // why nothing of the row is taken
 }
 
 // outdoors takes the values about the plot out of an import: it finds the points they are about, adds the new ones to
@@ -317,26 +320,51 @@ func (c *Catalogue) outdoors(ctx context.Context, store building.Store, values [
 	if err != nil {
 		return nil, nil, nil, err
 	}
+	var printedNames map[string]string
+	if o.Record != nil {
+		printedNames = o.Record.Places
+	}
+	today := change.Places
+	change.Places = plot.RecordedPlaces(printedNames, c.Building)
 	held := func(r *outdoorRow, what, reason string) {
 		res.Held = append(res.Held, Held{Key: plotPrefix + r.id + "|" + what, Text: r.values[what].Value, Reason: reason})
 	}
-	created := false
-	for _, r := range rows { // first all names, so that a new point can be measured from another new one
+	created, seen := false, map[string]bool{}
+	for _, r := range rows {
+		r.reason = "point_without_name"
+		if !strings.HasPrefix(r.id, unknownRow) && c.Building.Outside(r.id) {
+			r.point, seen[r.id] = r.id, true
+		}
+	}
+	for _, r := range rows { // all names before the values, so that a new point can be measured from another new one
 		if !strings.HasPrefix(r.id, unknownRow) {
-			if c.Building.Outside(r.id) {
-				r.point = r.id
-			}
 			continue
 		}
 		name := r.values["name"].Value
 		if name == "" {
 			continue
 		}
-		id, added, err := change.Point(name, "", nil)
-		if err != nil {
-			held(r, "name", "unreadable")
+		// a corner may have got this letter after the sheet was printed, or have lost it since
+		if slices.ContainsFunc([]*plot.Places{change.Places, today}, func(p *plot.Places) bool {
+			id, err := p.Find(name)
+			return err == nil && !change.Outside(id)
+		}) {
+			r.reason = "name_of_the_house"
+			held(r, "name", r.reason)
 			continue
 		}
+		id, added, err := change.Point(name, "", nil)
+		if err != nil {
+			r.reason = "unreadable"
+			held(r, "name", r.reason)
+			continue
+		}
+		if seen[id] {
+			r.reason = "name_twice"
+			held(r, "name", r.reason)
+			continue
+		}
+		seen[id] = true
 		r.point, created = id, created || added
 		if added {
 			res.Points = append(res.Points, id)
@@ -354,7 +382,7 @@ func (c *Catalogue) outdoors(ctx context.Context, store building.Store, values [
 				continue
 			}
 			if r.point == "" {
-				held(r, what, "point_without_name")
+				held(r, what, r.reason)
 				continue
 			}
 			var item *Item
@@ -378,6 +406,10 @@ func (c *Catalogue) outdoors(ctx context.Context, store building.Store, values [
 					continue
 				}
 				item = c.outdoorItem(observation.Distance, from, r.point)
+			}
+			if items[item.Key] != nil {
+				held(r, what, "measured_twice")
+				continue
 			}
 			v := r.values[what]
 			v.Name = item.Key

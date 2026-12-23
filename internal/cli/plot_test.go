@@ -8,7 +8,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/observation"
 	"github.com/layer87-labs/nosquare/plot"
+	"github.com/layer87-labs/nosquare/storage"
 	"github.com/layer87-labs/nosquare/survey"
 )
 
@@ -76,6 +79,7 @@ func TestSurveyAPlotFromNothing(t *testing.T) {
 		{"plot", "point", "X", root, "--from", "Z=3m"},
 		{"plot", "point", "X", root, "--line", "S1,S2", "--out", "3m"},
 		{"plot", "point", "X", root, "--along", "3m"},
+		{"plot", "point", "A", root, "--from", "D=3m"}, // a corner of the house
 		{"plot", "add", "castle", root, "--points", "S1"},
 		{"plot", "add", "lawn", root, "--points", "S1,S2"},
 		{"plot", "add", "tree", root},
@@ -87,6 +91,16 @@ func TestSurveyAPlotFromNothing(t *testing.T) {
 		if now, _ := os.ReadFile(filepath.Join(root, plot.File)); string(now) != string(before) {
 			t.Errorf("%v has changed the model", wrong)
 		}
+	}
+}
+
+// Somebody digs by the depth: 0.8 could be metres or centimetres.
+func TestLengthOutdoorsNeedsItsUnit(t *testing.T) {
+	root := house(t, "terraced-house")
+	var out, errs strings.Builder
+	code := Main(t.Context(), []string{"plot", "point", "S1", root, "--depth", "0.8"}, Streams{In: strings.NewReader(""), Out: &out, Err: &errs})
+	if code != 2 || !strings.Contains(errs.String(), "needs its unit") {
+		t.Errorf("%d %s", code, errs.String())
 	}
 }
 
@@ -132,6 +146,26 @@ func TestSheetForOutdoors(t *testing.T) {
 	}
 	if found != 3 {
 		t.Errorf("rows: %v", in.Rows)
+	}
+	// measured again from the command line, the level replaces the one of the sheet instead of standing beside it
+	plotCall(t, 0, "plot", "point", "S1", root, "--below-floor", "50cm")
+	store, err := storage.OpenDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = store.Close() }()
+	b, err := building.Load(t.Context(), store, building.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var levels []float64
+	for _, o := range b.Plot.Observations {
+		if o.Kind == observation.LevelTransfer {
+			levels = append(levels, o.Value[0])
+		}
+	}
+	if len(levels) != 1 || levels[0] != 500 {
+		t.Errorf("levels at S1: %v", levels)
 	}
 	list := plotCall(t, 0, "plot", "list", root)
 	if len(list.Points) != 2 || list.Points[0].At == nil || list.Points[0].At[1] > -8000 {

@@ -121,6 +121,9 @@ func KeyOf(b *building.Building, o *observation.Observation) string {
 	case observation.Offset:
 		return "bow|" + o.At
 	case observation.LevelTransfer:
+		if b.Outside(o.From) || b.Outside(o.To) { // people measure these from either end
+			return "transfer|" + pair(o.From, o.To)
+		}
 		return "transfer|" + o.From + "|" + o.To
 	case observation.LevelReading:
 		if o.Target.Surface != "" {

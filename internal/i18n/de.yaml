@@ -822,3 +822,8 @@
 "~ was not measured on site but taken from a plan or assumed": "~ ist nicht vor Ort gemessen, sondern aus einem Plan oder angenommen"
 "This is what is recorded, not proof that the ground is free. Ask the utilities for their plans, look for lines with a detector, and dig by hand near them.": "Das ist, was erfasst ist, kein Beleg für freien Boden. Pläne bei den Versorgern holen, Leitungen mit einem Ortungsgerät suchen und in ihrer Nähe von Hand graben."
 "nosquare view shows it: see-through ground (G), then click": "nosquare view zeigt es: Boden durchsichtig (G), dann klicken"
+"name_of_the_house": "so heißt eine Ecke des Hauses, der Punkt braucht einen anderen Namen"
+"name_twice": "der Name steht zweimal auf dem Blatt"
+"measured_twice": "dieses Maß steht zweimal auf dem Blatt"
+"a corner or point of the house is called this; choose another name": "so heißt eine Ecke oder ein Punkt des Hauses; wähle einen anderen Namen"
+"needs its unit, e.g. 60cm or 4.20m": "braucht seine Einheit, z. B. 60cm oder 4.20m"
