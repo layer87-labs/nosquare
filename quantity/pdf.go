@@ -27,7 +27,7 @@ const (
 )
 
 var (
-	black, white = pdf.Color{}, pdf.Color{R: 1, G: 1, B: 1}
+	black = pdf.Color{}
 	grey         = pdf.Color{R: 0.42, G: 0.45, B: 0.5}
 	headerBG     = pdf.Color{R: 0.9, G: 0.91, B: 0.92}
 )
