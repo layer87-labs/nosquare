@@ -45,6 +45,7 @@ jobs:
       - id: scope
         env:
           EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
           DRAFT: ${{ github.event.pull_request.draft }}
         run: |
           tests=true everything=true
@@ -53,7 +54,8 @@ jobs:
             echo "$changed"
             # the server compares docs/operations.md with its settings; pages.yml tests the website
             text='^(docs/|site/|(README|CHANGELOG|CONTRIBUTING|SECURITY|CODE_OF_CONDUCT)\.md$)'
-            if [ -n "$changed" ] && ! grep -vE "$text" <<< "$changed" && ! grep -x docs/operations.md <<< "$changed"; then
+            # Only against main: a result belongs to the commit and would still count if the base changed to main later.
+            if [ "$BASE" = main ] && [ -n "$changed" ] && ! grep -vE "$text" <<< "$changed" && ! grep -x docs/operations.md <<< "$changed"; then
               tests=false everything=false
             elif [ "$DRAFT" = true ]; then
               everything=false
@@ -303,6 +305,7 @@ jobs:
     steps:
       - env:
           NEEDS: ${{ toJSON(needs) }}
+        shell: bash # with pipefail
         run: |
           jq -r '.scope.outputs as $scope | to_entries[]
             | (.key == "test" and $scope.tests == "false" or
