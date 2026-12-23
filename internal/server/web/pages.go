@@ -170,6 +170,18 @@ func (v View) Area(m2 float64, digits int) string {
 	return text
 }
 
+// Length writes a length in centimetres, as on the sheets.
+func (v View) Length(mm *float64) string {
+	if mm == nil {
+		return "–"
+	}
+	text := strconv.FormatFloat(*mm/10, 'f', -1, 64)
+	if v.Language == "de" {
+		text = strings.Replace(text, ".", ",", 1)
+	}
+	return text + " cm"
+}
+
 // Date is what people see without JavaScript.
 func (v View) Date(t time.Time) string {
 	if v.Language == "de" {

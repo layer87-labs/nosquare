@@ -76,14 +76,17 @@ const versionRest = `v.input_hash, v.core_version, v.summary,
 	v.message, coalesce((select coalesce(nullif(a.name, ''), a.email) from accounts a where a.id = v.created_by), ''), v.via, v.client,
 	v.pinned, v.created_at`
 
+const maxPreviews = 2 << 20 // of all floor plans in one list
+
 // Buildings of the current account, the latest change first.
 func (t *Tx) Buildings(ctx context.Context) ([]Card, error) {
 	return collect[Card](ctx, t, `select `+buildingColumns+`,
 			(select count(*) from building_members m where m.building_id = b.id), coalesce(v.summary, '{}'),
-			coalesce((select g.preview from geometries g where g.building_id = b.id and g.input_hash = v.input_hash
-				order by g.created_at desc limit 1), '')
+			case when sum(length(drawn.preview)) over (order by b.updated_at desc, b.id desc) < $2 then drawn.preview else '' end
 		from building_members mine join buildings b on b.id = mine.building_id left join versions v on v.id = b.head_version_id
-		where mine.account_id = $1 and b.deleted_at is null order by b.updated_at desc, b.id desc`, t.actor.account)
+		cross join lateral (select coalesce((select g.preview from geometries g where g.building_id = b.id and g.input_hash = v.input_hash
+			order by g.created_at desc limit 1), '') as preview) drawn
+		where mine.account_id = $1 and b.deleted_at is null order by b.updated_at desc, b.id desc`, t.actor.account, maxPreviews)
 }
 
 // DeletedBuildings can still be restored by their owner.
@@ -243,23 +246,31 @@ func (t *Tx) AddVersion(ctx context.Context, n NewVersion, limits VersionLimits)
 	if stored > limits.StoredBytes {
 		return Version{}, false, &QuotaError{"stored_bytes", limits.StoredBytes}
 	}
-	var full bool
-	if err := t.tx.QueryRow(ctx, `select owner_is_full($1, $2, $3)`, b.ID, limits.Buildings, limits.StoredBytes).Scan(&full); err != nil {
+	if err := t.ownerHasRoom(ctx, b.ID, limits); err != nil {
 		return Version{}, false, err
-	}
-	if full {
-		return Version{}, false, &QuotaError{"account_bytes", int64(limits.Buildings) * limits.StoredBytes}
 	}
 	v, err = t.Version(ctx, b.ID, id)
 	return v, err == nil, err
 }
 
-// measure writes down what a building takes up: its files, and for every version the list of them and what it says about
-// itself. Results of the core do not count, see prune.
+func (t *Tx) ownerHasRoom(ctx context.Context, building string, limits VersionLimits) error {
+	var full bool
+	if err := t.tx.QueryRow(ctx, `select owner_is_full($1, $2, $3)`, building, limits.Buildings, limits.StoredBytes).Scan(&full); err != nil {
+		return err
+	}
+	if full {
+		return &QuotaError{"account_bytes", int64(limits.Buildings) * limits.StoredBytes}
+	}
+	return nil
+}
+
+// measure writes down what a building takes up: its files, the records of printed sheets, and for every version the list
+// of files and what it says about itself. Results of the core do not count, see prune.
 func (t *Tx) measure(ctx context.Context, building string) (stored int64, err error) {
 	err = t.tx.QueryRow(ctx, `update buildings set stored_bytes =
 		(select coalesce(sum(length(data)), 0) from blobs where building_id = $1)
 		+ (select coalesce(sum(pg_column_size(manifest) + pg_column_size(summary) + length(message)), 0) from versions where building_id = $1)
+		+ (select coalesce(sum(length(record)), 0) from sheets where building_id = $1)
 		where id = $1 returning stored_bytes`, building).Scan(&stored)
 	return stored, err
 }

@@ -193,6 +193,13 @@ func TestCreate(t *testing.T) {
 	if b := load(t, store); b.Info.Name == nil || *b.Info.Name != `A "quoted" name` {
 		t.Errorf("name is %v", b.Info.Name)
 	}
+	other := storage.NewMemory(nil)
+	if _, err := building.Create(t.Context(), other, "another", "de"); err != nil {
+		t.Fatal(err)
+	}
+	if one, two := load(t, store).Info.ID, load(t, other).Info.ID; one == two || len(one) != len("bldg-0123456789ab") {
+		t.Errorf("ids %s and %s: measuring sheets could not be told apart", one, two)
+	}
 	if _, err := building.Create(t.Context(), store, "again", "de"); fault.CodeOf(err) != fault.Exists {
 		t.Errorf("a second init: %v", err)
 	}
@@ -237,21 +244,42 @@ func FuzzLoad(f *testing.F) {
 	})
 }
 
-// Whatever model/fittings.yaml holds is refused or loads; what loads can be written and loads again.
-func FuzzFittings(f *testing.F) {
-	store := example(f, "terraced-house")
-	f.Add([]byte(`fittings: [{id: "fit-a", type: "elec:socket", room: "r-kitchen", count: 3, gangs: 2}]`))
-	f.Add([]byte("fittings:\n  - {id: fit-a, type: \"x:y\", room: r-kitchen, count: 1, props: {a.b: [1, {c: null}]}, note: \"=1\"}\n"))
-	names, err := store.List(f.Context(), ".")
+// small is a house of one room, so that the fuzzer gets through many files a second.
+func small(t testing.TB) map[string][]byte {
+	t.Helper()
+	store := storage.NewMemory(nil)
+	if _, err := building.Create(t.Context(), store, "Hut", "en"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Write(t.Context(), "model/storeys/ground.yaml", []byte(`storey: {id: "s-ground", outline: []}
+points:
+  - {id: "p-a", kind: "corner"}
+  - {id: "p-b", kind: "corner"}
+  - {id: "p-c", kind: "corner"}
+rooms:
+  - {id: "r-kitchen", name: "Kitchen", type: "core:room", lod: 2, boundary: ["p-a", "p-b", "p-c"], floor: {surface: "level"}, ceiling: {surface: "level"}}
+walls: []
+openings: []
+`)); err != nil {
+		t.Fatal(err)
+	}
+	load(t, store)
+	names, err := store.List(t.Context(), ".")
 	if err != nil {
-		f.Fatal(err)
+		t.Fatal(err)
 	}
 	files := map[string][]byte{}
 	for _, name := range names {
-		if !strings.HasPrefix(name, "derived/") {
-			files[name] = []byte(read(f, store, name))
-		}
+		files[name] = []byte(read(t, store, name))
 	}
+	return files
+}
+
+// Whatever model/fittings.yaml holds is refused or loads; what loads can be written and loads again.
+func FuzzFittings(f *testing.F) {
+	f.Add([]byte(`fittings: [{id: "fit-a", type: "elec:socket", room: "r-kitchen", count: 3, gangs: 2}]`))
+	f.Add([]byte("fittings:\n  - {id: fit-a, type: \"x:y\", room: r-kitchen, count: 1, props: {a.b: [1, {c: null}]}, note: \"=1\"}\n"))
+	files := small(f)
 	f.Fuzz(func(t *testing.T, data []byte) {
 		changed := maps.Clone(files)
 		changed["model/fittings.yaml"] = bytes.Clone(data)
@@ -272,19 +300,9 @@ func FuzzFittings(f *testing.F) {
 
 // Whatever todo.yaml holds is refused or loads; what loads can be written and loads again.
 func FuzzEntries(f *testing.F) {
-	store := example(f, "terraced-house")
 	f.Add([]byte(`entries: [{id: "td-1", kind: "job", text: "x", state: "open", place: "r-kitchen", reopened: true}]`))
 	f.Add([]byte("entries:\n  - {id: td-7, kind: question, text: \"=1\\n2\", state: cleared, place: r-gone, answered: \"2026-13-40\"}\n"))
-	names, err := store.List(f.Context(), ".")
-	if err != nil {
-		f.Fatal(err)
-	}
-	files := map[string][]byte{}
-	for _, name := range names {
-		if !strings.HasPrefix(name, "derived/") {
-			files[name] = []byte(read(f, store, name))
-		}
-	}
+	files := small(f)
 	f.Fuzz(func(t *testing.T, data []byte) {
 		changed := maps.Clone(files)
 		changed["todo.yaml"] = bytes.Clone(data)

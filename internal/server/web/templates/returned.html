@@ -1,0 +1,26 @@
+{{define "main"}}{{$b := .Data.Building}}<div class="column wide">
+<div class="head"><div><h1>{{.T "returned.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a>{{with .Data.Sheet}} · {{$.T "returned.sheet"}} {{.}}{{end}} · {{.Data.Date}}</p></div></div>
+<div class="notice"><p>{{.T "returned.nothing_yet"}}</p>{{if .Data.Ink}}<p>{{.T "returned.ink"}}</p>{{end}}</div>
+<form method="post" action="/buildings/{{$b.ID}}/sheets/values" class="stack" data-busy="{{.T "upload.sending"}}">
+<input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="sheet" value="{{.Data.Sheet}}"><input type="hidden" name="evidence" value="{{.Data.Evidence}}">
+<input type="hidden" name="date" value="{{.Data.Date}}"><input type="hidden" name="by" value="{{.Data.By}}"><input type="hidden" name="values" value="{{.Data.Values}}">
+{{if .Data.Findings}}<section class="card">
+  <h2>{{.T "returned.findings"}}</h2><p class="muted">{{.T "returned.findings_about"}}</p>
+  <ul class="rows small">{{range .Data.Findings}}<li><div class="grow"><strong>{{.Where}}</strong><p>{{.Message}}</p></div></li>{{end}}</ul>
+</section>{{end}}
+{{if .Data.Held}}<section class="card">
+  <h2>{{.T "returned.held"}}</h2><p class="muted">{{.T "returned.held_about"}}</p>
+  <ul class="rows small">{{range .Data.Held}}<li>
+    <div class="grow"><strong>{{if .Number}}{{.Number}} · {{end}}{{with .Room}}{{.}}, {{end}}{{.Label}}: {{.Text}}</strong>
+      <p>{{$.T (print "returned.reason_" .Reason)}}{{if .Expected}} {{$.T "returned.read" "read" ($.Length .Value) "expected" ($.Length .Expected)}}{{end}}</p></div>
+    {{if .Doubtful}}<label class="tick"><input type="checkbox" name="take" value="{{.Key}}"><span>{{$.T "returned.take"}}</span></label>{{end}}</li>{{end}}</ul>
+</section>{{end}}
+<section class="card">
+  <h2>{{.T "returned.accepted" "count" (print (len .Data.Accepted))}}</h2>
+  {{if .Data.Unchanged}}<p class="muted">{{.T "returned.unchanged" "count" (print .Data.Unchanged)}}</p>{{end}}
+  {{if .Data.Accepted}}<ul class="rows small">{{range .Data.Accepted}}<li><div class="grow">{{if .Number}}<strong>{{.Number}}</strong> · {{end}}{{with .Room}}{{.}}, {{end}}{{.Label}}{{with .Note}} <span class="muted">({{.}})</span>{{end}}</div><span>{{if .Value}}{{$.Length .Value}}{{else}}{{.Text}}{{end}}</span></li>{{end}}</ul>{{end}}
+  {{if .Data.Remarks}}<h2>{{.T "returned.remarks"}}</h2><ul class="rows small">{{range .Data.Remarks}}<li>{{.}}</li>{{end}}</ul>{{end}}
+</section>
+<div class="pair"><button class="btn primary">{{.T "returned.enter"}}</button><a class="btn" href="/buildings/{{$b.ID}}/sheets">{{.T "upload.cancel"}}</a></div>
+</form>
+</div>{{end}}

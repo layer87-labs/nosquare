@@ -250,7 +250,7 @@ The first entry is three double sockets: six sockets in three frames. `gangs` ex
 
 `nosquare quantities` adds up openings, placed nodes, counted entries, frames and room surfaces, filtered by storey, room, type or property. Every line says how much of it was measured, read from a plan or assumed. A size that nobody measured is `?`, never a standard size, and what an order would need and is not recorded is listed with its count. `nosquare count set` writes entries; `nosquare obs parse "kitchen: three double sockets, one double rocker"` proposes the commands.
 
-How the numbers are formed: openings whose width, height and sill differ by no more than 10 mm are one line, which says from how much to how much. The wall area is the girth times the clear height under a level ceiling (clear height within 50 mm); otherwise ceiling and floor are followed edge by edge along the outline, and a room whose ceiling does not reach all the way round has no wall area. Openings are taken off. The skirting board is the girth less doors, passages and every opening whose sill is below 60 mm.
+How the numbers are formed: openings whose width, height and sill differ by no more than 10 mm are one line, which says from how much to how much. The wall area is the girth times the clear height under a level ceiling (clear height within 50 mm); otherwise ceiling and floor are followed edge by edge along the outline, and a room whose ceiling does not reach all the way round has no wall area. Openings are taken off. The skirting board is the girth less doors and passages, and less every other opening whose bottom is less than 60 mm above the floor of that room.
 
 ### Free objects
 

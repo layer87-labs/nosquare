@@ -179,7 +179,7 @@ func (d *drawer) heading(value string, size, keep float64) {
 
 func (d *drawer) field(name, title string, x, y, width, height float64, key, hinted string, multiline bool) {
 	n := len(d.sheet.Fields) + 1
-	d.sheet.Fields = append(d.sheet.Fields, SheetField{Number: n, Name: name, Key: key, Page: d.doc.Pages(), Label: title})
+	d.sheet.Fields = append(d.sheet.Fields, SheetField{Number: n, Name: name, Key: key, Page: d.doc.Pages(), Label: strings.TrimPrefix(title, mustMark)})
 	number := strconv.Itoa(n)
 	d.text(x+1, y+height+3, number, 7, pdf.Bold, grey, pdf.Left, 0)
 	offset := d.doc.TextWidth(number, pdf.Bold, 7) + 4

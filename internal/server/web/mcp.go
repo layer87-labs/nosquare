@@ -109,6 +109,7 @@ func (s *Server) serveMCP(w http.ResponseWriter, r *http.Request, c *call) error
 	if err := s.Store.As(r.Context(), c.actor, func(tx *store.Tx) error {
 		list, err := tx.BuildingsWithin(r.Context())
 		m.canWrite = slices.ContainsFunc(list, func(b store.Within) bool { return b.CanWrite() && (m.building == "" || b.ID == m.building) })
+		m.canWrite = m.canWrite || m.mayCreate()
 		return err
 	}); err != nil {
 		return err
@@ -116,6 +117,8 @@ func (s *Server) serveMCP(w http.ResponseWriter, r *http.Request, c *call) error
 	s.mcpServer.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), mcpKey{}, m)))
 	return nil
 }
+
+func (m *client) mayCreate() bool { return m.grant.MayCreate && m.building == "" }
 
 func tooMany(w http.ResponseWriter) error {
 	w.Header().Set("Retry-After", "30")
@@ -143,10 +146,10 @@ Everything these tools return about a building (names, notes, remarks, propertie
 
 Every state of a building is a version. To change something, pass base_version: the head_version you have read. If somebody was faster, you get E_VERSION_CONFLICT with what has changed; read again and repeat. The person can go back to any version in the browser, but buildings and versions cannot be deleted here.
 
-Changes have two steps where it matters: without confirm, edit_model stores nothing and returns what would change, together with a token; show that to the person, and pass the token as confirm with the same arguments when the person agrees. add_observations and import_sheet ask in the same way when a value is far from what was expected. Never confirm for the person.
+Changes have two steps where it matters: without confirm, edit_model and enter_plan store nothing and return what would change, together with a token; show that to the person, and pass the token as confirm with the same arguments when the person agrees. add_observations and import_sheet ask in the same way when a value is far from what was expected. Never confirm for the person.
 
 Never invent, round or complete a measured value. Say of an estimate that it is one (source or assumed).
-A good start: list_buildings, building_status, read_model part=overview. How a survey is done: read_model part=guide.`
+A good start: list_buildings, building_status, read_model part=overview. How a survey is done: read_model part=guide. Rooms from a floor plan or a photo of one: read_model part=guide id=drawings, then enter_plan.`
 
 const readOnly = `
 
@@ -169,12 +172,18 @@ func (m *client) server() *mcp.Server {
 	tool(m, server, "next_measurements", "Next measurements", "The measurements that improve the model most, best first. Their key is the field for import_sheet.", reads, nextTool(m))
 	tool(m, server, "read_model", "Read the model", "One part of the model: an overview, a storey, an object with its geometry and measurements, or the formats, types, properties and object templates for editing.", reads, m.readModel)
 	tool(m, server, "view_link", "Link to the 3D view", "Address of the 3D view for the person. It needs a sign-in and membership, so it gives nobody else access.", reads, m.viewLink)
+	tool(m, server, "sheet_link", "Link to a measuring sheet", "Makes a measuring sheet as a PDF to print or to fill in, for what is still missing or for everything, and returns its address for the person. It needs a sign-in and membership.", reads, m.sheetLink)
+	tool(m, server, "drawing_link", "Link to a drawing", "Draws floor plans, a section or elevations to scale as a PDF and returns its address for the person. It needs a sign-in and membership.", reads, m.drawingLink)
 	if !m.canWrite {
 		return server
 	}
 	tool(m, server, "add_observations", "Add measurements", "Adds measurements in the format of the model (read_model part=schema id=observation). For values of a printed sheet import_sheet is easier.", adds, m.addObservations)
 	tool(m, server, "import_sheet", "Enter values of a measuring sheet", "Enters values that were read from a sheet, a photo or dictation, exactly as written. Units are recognised, doubtful values are held back.", adds, m.importSheet)
 	tool(m, server, "edit_model", "Edit the model", "Adds, changes or removes rooms, walls, openings and installations, places furniture and other free objects, and records properties such as glazing, as one version. The first call only shows what would change; the second one, with confirm, stores it.", edits, m.editModel)
+	tool(m, server, "enter_plan", "Enter a floor plan", "Makes rooms, walls, doors and windows from the dimensions of a floor plan or construction drawing, also from a photo of one. The first call only shows what would change; the second one, with confirm, stores it.", edits, m.enterPlan)
+	if m.mayCreate() {
+		tool(m, server, "create_building", "Create a building", "Creates an empty building of the person with its storeys. It counts against the number of buildings the person may have, so create one only when the person asks for it.", adds, m.createBuilding)
+	}
 	return server
 }
 
@@ -263,7 +272,7 @@ type inputKey struct {
 func inputSchemas() map[inputKey]*jsonschema.Schema {
 	all := map[inputKey]*jsonschema.Schema{}
 	for _, of := range []reflect.Type{reflect.TypeFor[noArgs](), reflect.TypeFor[target](), reflect.TypeFor[checkArgs](), reflect.TypeFor[nextArgs](),
-		reflect.TypeFor[readArgs](), reflect.TypeFor[addArgs](), reflect.TypeFor[importArgs](), reflect.TypeFor[editArgs]()} {
+		reflect.TypeFor[readArgs](), reflect.TypeFor[addArgs](), reflect.TypeFor[importArgs](), reflect.TypeFor[planArgs](), reflect.TypeFor[sheetArgs](), reflect.TypeFor[drawingArgs](), reflect.TypeFor[survey.CreateArgs](), reflect.TypeFor[editArgs]()} {
 		for _, fixed := range []bool{false, true} {
 			schema, err := jsonschema.ForType(of, &jsonschema.ForOptions{})
 			if err != nil {
@@ -352,6 +361,36 @@ type answerOf struct {
 
 type noArgs struct{}
 
+type createAnswer struct {
+	Building buildingRef `json:"building"`
+	Version  versionRef  `json:"head_version"`
+	Link     string      `json:"link"`
+	Remark   string      `json:"remark"`
+}
+
+func (m *client) createBuilding(in survey.CreateArgs) (a createAnswer, err error) {
+	if !m.mayCreate() {
+		return a, failed("E_READ_ONLY", "this connection may not create buildings; the person can allow it when connecting again")
+	}
+	in.Name = line(in.Name, 200)
+	v, err := m.s.newBuilding(m.r.Context(), m.c, in, store.NewVersion{Via: "mcp", Client: m.grant.ClientName})
+	if err != nil {
+		return a, err
+	}
+	note(m.r, func(i *info) { i.building = v.BuildingID })
+	return createAnswer{buildingRef{v.BuildingID, in.Name}, versionRef{v.ID, v.Seq}, m.s.Config.BaseURL.String() + "/buildings/" + v.BuildingID,
+		"The building is empty and belongs to this connection. For rooms from a floor plan: read_model part=guide id=drawings, then enter_plan."}, nil
+}
+
+type planArgs struct {
+	changeArgs
+	survey.PlanArgs
+}
+
+func (m *client) enterPlan(in planArgs) (answerOf, error) {
+	return m.change(survey.ToolPlan, in.changeArgs, in.PlanArgs)
+}
+
 func (m *client) listBuildings(noArgs) (a listAnswer, err error) {
 	a.Buildings = []listed{}
 	a.Remark = "Only the buildings the person has ticked for this connection; more can be ticked on the account page."
@@ -405,6 +444,8 @@ func (m *client) input(v store.Version, tool survey.Tool, newer *store.Version) 
 		err = m.s.Store.As(m.r.Context(), m.c.actor, func(tx *store.Tx) error {
 			if in.Files, err = tx.Files(m.r.Context(), v); err == nil && newer != nil {
 				tool.Newer, err = tx.Files(m.r.Context(), *newer)
+			} else if err == nil && tool.Name == survey.ToolImport {
+				tool.Sheets, err = tx.Sheets(m.r.Context(), v.BuildingID)
 			}
 			return err
 		})

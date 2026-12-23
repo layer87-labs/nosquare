@@ -7,15 +7,16 @@
     <li><span class="grow">{{if .Data.Loopback}}{{.T "consent.loopback"}}{{else}}{{.T "consent.returns"}} <strong>{{.Data.ReturnHost}}</strong>{{end}}</span></li>
   </ul>
   {{if .Data.Loopback}}<div class="notice"><p>{{.T "consent.loopback_warning"}}</p></div>{{end}}
-  {{if not .Data.Buildings}}<p>{{.T "consent.none"}}</p><p><a class="btn" href="/buildings">{{.T "nav.buildings"}}</a></p>{{else}}
+  {{if not (or .Data.Buildings .Data.Create)}}<p>{{.T "consent.none"}}</p><p><a class="btn" href="/buildings">{{.T "nav.buildings"}}</a></p>{{else}}
   <form method="post" action="/oauth/authorize" class="stack">
     <input type="hidden" name="request" value="{{.Data.Request}}">
-    <fieldset class="ticks"><legend>{{if .Data.One}}{{.T "consent.building"}}{{else}}{{.T "consent.buildings"}}{{end}}</legend>
-      {{range .Data.Buildings}}<label class="tick"><input type="checkbox" name="building" value="{{.ID}}"{{if $.Data.One}} checked disabled{{end}}>
-        <span>{{.Name}} <small>{{$.T (print "role." .Role)}}</small></span></label>{{end}}</fieldset>
+    {{if .Data.Buildings}}<fieldset class="ticks"><legend>{{if .Data.One}}{{.T "consent.building"}}{{else}}{{.T "consent.buildings"}}{{end}}</legend>
+      {{range .Data.Buildings}}<label class="tick"><input type="checkbox" name="building" value="{{.ID}}"{{if $.Data.One}} checked disabled{{else if index $.Data.Ticked .ID}} checked{{end}}>
+        <span>{{.Name}} <small>{{$.T (print "role." .Role)}}</small></span></label>{{end}}</fieldset>{{else}}<p>{{.T "consent.none_yet"}}</p>{{end}}
     {{if .Data.Write}}<fieldset class="ticks"><legend>{{.T "consent.rights"}}</legend>
       <label class="tick"><input type="checkbox" checked disabled><span>{{.T "consent.read"}}</span></label>
-      <label class="tick"><input type="checkbox" name="write" value="on"><span>{{.T "consent.write"}} <small>{{.T "consent.write_about"}}</small></span></label></fieldset>
+      <label class="tick"><input type="checkbox" name="write" value="on"{{if index .Data.Ticked "write"}} checked{{end}}><span>{{.T "consent.write"}} <small>{{.T "consent.write_about"}}</small></span></label>
+      {{if .Data.Create}}<label class="tick"><input type="checkbox" name="create" value="on"{{if index .Data.Ticked "create"}} checked{{end}}><span>{{.T "consent.create"}} <small>{{.T "consent.create_about"}}</small></span></label>{{end}}</fieldset>
     {{else}}<p>{{.T "consent.read_only"}}</p>{{end}}
     <p class="muted small">{{.T "consent.about"}}</p>
     <div class="pair"><button class="btn primary" name="decision" value="allow">{{.T "consent.allow"}}</button>

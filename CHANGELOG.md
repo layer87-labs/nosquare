@@ -2,6 +2,12 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## Unreleased
+
+- Server: measuring sheets in the browser. Print one for a storey or single rooms, upload it filled in, compare the values, store them.
+- Server: floor plans, sections and elevations as a PDF from the page of a building.
+- Server: new buildings start in the browser, or by an AI client that has been allowed to create them. Such a client can draw the rooms from a floor plan.
+
 ## 0.1.0 (2026-12-24)
 
 First version.

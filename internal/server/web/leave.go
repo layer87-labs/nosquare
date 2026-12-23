@@ -173,7 +173,7 @@ func (s *Server) exportAccount(w http.ResponseWriter, r *http.Request, c *call) 
 			signedIn = append(signedIn, object{"program": x.ClientHint, "since": x.CreatedAt, "last_used_at": x.LastUsedAt, "until": x.ExpiresAt})
 		}
 		for _, g := range grants {
-			connections = append(connections, object{"client": g.ClientName, "client_id": g.ClientID, "may_change": g.MayWrite, "since": g.CreatedAt,
+			connections = append(connections, object{"client": g.ClientName, "client_id": g.ClientID, "may_change": g.MayWrite, "may_create": g.MayCreate, "since": g.CreatedAt,
 				"last_used_at": g.LastUsedAt, "buildings": g.Buildings})
 		}
 		for _, l := range log {

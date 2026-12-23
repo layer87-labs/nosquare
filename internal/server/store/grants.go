@@ -25,13 +25,13 @@ func (t *Tx) OAuthClient(ctx context.Context, id string) (OAuthClient, error) {
 type Grant struct {
 	ID, AccountID, ClientID, ClientName string
 	RedirectURI, Resource               string
-	MayWrite                            bool
+	MayWrite, MayCreate                 bool
 	CreatedAt                           time.Time
 	LastUsedAt                          *time.Time
 	Buildings                           []string // ids
 }
 
-const grantColumns = `g.id, g.account_id, g.client_id, g.client_name, g.redirect_uri, g.resource, g.may_write, g.created_at, g.last_used_at,
+const grantColumns = `g.id, g.account_id, g.client_id, g.client_name, g.redirect_uri, g.resource, g.may_write, g.may_create, g.created_at, g.last_used_at,
 	array(select b.building_id::text from grant_buildings b where b.grant_id = g.id order by b.building_id)`
 
 const maxGrants = 50 // of an account
@@ -46,9 +46,9 @@ func (t *Tx) CreateGrant(ctx context.Context, g Grant, codeHash []byte, challeng
 		return "", &QuotaError{"grants", maxGrants}
 	}
 	id = NewID()
-	if err := t.exec(ctx, `insert into grants (id, account_id, client_id, client_name, redirect_uri, resource, may_write, code_hash,
-		code_challenge, code_expires_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, now() + $10::interval)`,
-		id, t.actor.account, g.ClientID, g.ClientName, g.RedirectURI, g.Resource, g.MayWrite, codeHash, challenge, valid); err != nil {
+	if err := t.exec(ctx, `insert into grants (id, account_id, client_id, client_name, redirect_uri, resource, may_write, may_create, code_hash,
+		code_challenge, code_expires_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now() + $11::interval)`,
+		id, t.actor.account, g.ClientID, g.ClientName, g.RedirectURI, g.Resource, g.MayWrite, g.MayCreate, codeHash, challenge, valid); err != nil {
 		return "", err
 	}
 	return id, t.tick(ctx, id, g.Buildings)
