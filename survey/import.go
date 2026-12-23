@@ -11,10 +11,11 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
+	"unicode/utf8"
 
 	"github.com/layer87-labs/nosquare"
 	"github.com/layer87-labs/nosquare/building"
@@ -28,6 +29,11 @@ const (
 	boundTolerance = 30.0
 	// MaxEntries is the most values one import takes.
 	MaxEntries = 20_000
+	// maxValue is the most characters one field of a returned sheet may hold: what the largest field of a sheet takes.
+	maxValue = 400
+	// maxValues is the size of all values of a returned sheet with the names of their fields. A PDF can name the same
+	// text in thousands of fields, so its own size says nothing.
+	maxValues = 256 << 10
 )
 
 var images = map[string]bool{".jpg": true, ".jpeg": true, ".png": true, ".heic": true, ".webp": true}
@@ -51,10 +57,18 @@ func ReadReturned(name string, data []byte) (*Returned, error) {
 		return nil, fault.New(fault.Parse, name, "not a readable PDF: %v", err)
 	}
 	r := &Returned{Values: map[string]string{}, Ink: contents.Ink}
+	size := 0
 	for field, value := range contents.Fields {
-		if value != "" && value != "Off" {
-			r.Values[field] = value
+		if value == "" || value == "Off" {
+			continue
 		}
+		if utf8.RuneCountInString(value) > maxValue {
+			return nil, fault.New(fault.Limit, name, "a field holds more than %d characters", maxValue)
+		}
+		if size += len(field) + len(value); size > maxValues {
+			return nil, fault.New(fault.Limit, name, "the fields hold more than %d kB", maxValues>>10)
+		}
+		r.Values[field] = value
 	}
 	for _, prefix := range nosquare.SheetPrefixes() {
 		rest, ok := strings.CutPrefix(contents.Keywords, prefix)
@@ -117,12 +131,15 @@ type Named struct {
 	Entry
 }
 
-var datePattern = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
-
-// CheckDate refuses what is not a day; it becomes part of file names.
+// CheckDate refuses what is not a day, and days to come; it becomes part of file names. Tomorrow is allowed, because it
+// may have begun where the person is.
 func CheckDate(date string) error {
-	if !datePattern.MatchString(date) {
+	day, err := time.Parse(time.DateOnly, date)
+	if err != nil {
 		return fault.New(fault.Usage, "--date", "%q is not a date like 2026-12-23", date)
+	}
+	if day.After(time.Now().UTC().AddDate(0, 0, 1)) {
+		return fault.New(fault.Usage, "--date", "%s is in the future", date)
 	}
 	return nil
 }

@@ -523,7 +523,7 @@ func (s Shape) Gap(other Shape) float64 {
 	if !ok {
 		return math.Inf(1)
 	}
-	return d
+	return Round(d, 6)
 }
 
 // Sound is the area inside a ring. Of one that crosses itself, because of a wrong measurement, it is the largest part.

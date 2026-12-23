@@ -192,6 +192,13 @@ func TestCreate(t *testing.T) {
 	if b := load(t, store); b.Info.Name == nil || *b.Info.Name != `A "quoted" name` {
 		t.Errorf("name is %v", b.Info.Name)
 	}
+	other := storage.NewMemory(nil)
+	if _, err := building.Create(t.Context(), other, "another", "de"); err != nil {
+		t.Fatal(err)
+	}
+	if one, two := load(t, store).Info.ID, load(t, other).Info.ID; one == two || len(one) != len("bldg-0123456789ab") {
+		t.Errorf("ids %s and %s: measuring sheets could not be told apart", one, two)
+	}
 	if _, err := building.Create(t.Context(), store, "again", "de"); fault.CodeOf(err) != fault.Exists {
 		t.Errorf("a second init: %v", err)
 	}

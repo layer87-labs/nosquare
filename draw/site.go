@@ -59,7 +59,7 @@ func (m *Model) siteDrawing(scale float64) *drawing {
 		}
 	}
 	slices.SortStableFunc(slopes, func(a, b slope) int {
-		return cmp.Or(compare(math.RoundToEven(b.high), math.RoundToEven(a.high)), cmp.Compare(a.ID, b.ID))
+		return cmp.Or(compare(even(b.high), even(a.high)), cmp.Compare(a.ID, b.ID))
 	})
 	var named []p2
 	for _, x := range slopes {
@@ -116,7 +116,7 @@ func (m *Model) slope(c *Canvas, x geometry.RoofPlane, free shape, named []p2) [
 	}
 	largest := areas[0]
 	for _, a := range areas {
-		if math.RoundToEven(a.Size()) > math.RoundToEven(largest.Size()) {
+		if even(a.Size()) > even(largest.Size()) {
 			largest = a
 		}
 	}
@@ -152,8 +152,8 @@ func (m *Model) slope(c *Canvas, x geometry.RoofPlane, free shape, named []p2) [
 		if p[2] < lowest[2] {
 			lowest = p
 		}
-		e := edge{side{p.Plan(), q.Plan()}, math.RoundToEven(p[2] + q[2]), math.Abs(p[2]-q[2]) <= 50, (p[2] + q[2]) / 2}
-		longer := func(o edge) bool { return math.RoundToEven(e.length()) > math.RoundToEven(o.length()) }
+		e := edge{side{p.Plan(), q.Plan()}, even(p[2] + q[2]), math.Abs(p[2]-q[2]) <= 50, (p[2] + q[2]) / 2}
+		longer := func(o edge) bool { return even(e.length()) > even(o.length()) }
 		if i == 0 || e.height < eave.height || e.height == eave.height && longer(eave) {
 			eave = e
 		}

@@ -249,7 +249,7 @@ func (s *scene) stretches(p, q p2) []line {
 			for _, x := range s.outlines[i].Covered(a, b) {
 				for _, t := range x {
 					if t *= length; t > 1 && t < length-1 {
-						cuts = append(cuts, math.RoundToEven(plane.Round(t, 3)))
+						cuts = append(cuts, even(plane.Round(t, 3)))
 					}
 				}
 			}
@@ -289,7 +289,7 @@ func dedupe(lines []line) []line {
 	rounded := make([]line, len(lines))
 	for i, l := range lines {
 		for _, p := range l {
-			rounded[i] = append(rounded[i], p2{math.Floor(p[0]*2+0.5) / 2, math.Floor(p[1]*2+0.5) / 2})
+			rounded[i] = append(rounded[i], p2{math.Floor(settled(p[0]*2+0.5)) / 2, math.Floor(settled(p[1]*2+0.5)) / 2})
 		}
 	}
 	var result []line
@@ -306,7 +306,7 @@ func dedupe(lines []line) []line {
 func (m *Model) thinOut(lines []line, gap float64) []line {
 	lines = slices.Clone(lines)
 	slices.SortStableFunc(lines, func(a, b line) int {
-		return compare(math.RoundToEven(b.Length()), math.RoundToEven(a.Length()))
+		return compare(even(b.Length()), even(a.Length()))
 	})
 	heading := func(l line) p2 {
 		if l.Closed() {

@@ -88,7 +88,7 @@ func chooseSides(all []side, least float64, first map[side][]float64) []side {
 			}
 			return 1
 		}
-		return compare(math.RoundToEven(b.length()), math.RoundToEven(a.length()))
+		return compare(even(b.length()), even(a.length()))
 	})
 	var chosen []side
 	for _, s := range long {
@@ -665,7 +665,7 @@ func (p *plan) facadeRows(s side, axesDone map[int]bool) ([]facadeRow, float64) 
 		rows = append(rows, r)
 	}
 	p.axisList = nil
-	key := int(remainder(math.RoundToEven(angleOf(u)/10), 18))
+	key := int(remainder(even(angleOf(u)/10), 18))
 	if !axesDone[key] {
 		p.axisList = p.crossingAxes(s, u)
 	}

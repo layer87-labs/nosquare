@@ -25,7 +25,7 @@ func (m *Model) views() []view {
 		x := view{m.t.word["elevation"] + " " + number, number, frame{corner, look}}
 		if north := m.g.Building.North; north != nil {
 			facing := angleOf(p2{-look[0], -look[1]})
-			turn := int(math.RoundToEven(remainder(*north-facing, 360)/45)) % 8 // clockwise from north
+			turn := int(even(remainder(*north-facing, 360)/45)) % 8 // clockwise from north
 			x.name, x.key = m.t.facing[turn], keys[turn]
 		}
 		result = append(result, x)

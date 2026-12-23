@@ -395,6 +395,8 @@
   "next.E_PDF_TOO_LARGE": "Wähle ein einzelnes Geschoss oder wenige Räume.",
   "error.E_PDF_EMPTY": "Dafür gibt es nichts zu drucken",
   "next.E_PDF_EMPTY": "Wenn nichts mehr fehlt, wähle „Alles neu abfragen“.",
+  "error.E_SHEET_VALUES": "Die Felder dieses PDFs enthalten mehr Text, als auf ein Messblatt passt",
+  "next.E_SHEET_VALUES": "Kürze lange Bemerkungen oder teile das Messblatt auf.",
   "error.E_SHEET": "Dieses Messblatt gehört nicht zu diesem Gebäude",
   "next.E_SHEET": "Prüfe das Gebäude und nimm ein Blatt, das hier erstellt wurde.",
   "error.E_PDF_UNREADABLE": "Dieses PDF lässt sich nicht lesen",

@@ -10,6 +10,7 @@ import (
 
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/internal/pdf"
+	"github.com/layer87-labs/nosquare/internal/plane"
 )
 
 // Formats a sheet can be written in.
@@ -39,9 +40,10 @@ func (s *stratum) to(p p2) p2 { return s.origin.Add(1/s.Scale, p) }
 // strata are the building and, on top of it, the paper.
 func (s *Sheet) strata() []stratum { return []stratum{{s.Drawing, s.Origin}, {s.Paper, p2{}}} }
 
-// thousandths writes a number with up to three decimals.
+// thousandths writes a number with up to three decimals. Processors differ in the last bits of a sum of products;
+// rounding twice keeps that from deciding about a value half way between two thousandths.
 func thousandths(value float64) string {
-	text := strconv.FormatFloat(value, 'f', 3, 64)
+	text := strconv.FormatFloat(plane.Round(value, 6), 'f', 3, 64)
 	text = strings.TrimSuffix(strings.TrimRight(text, "0"), ".")
 	if text == "-0" {
 		return "0"
@@ -161,7 +163,7 @@ func (w *svgWriter) item(item Item) {
 			return
 		}
 		points, large := x.points(), 0
-		if x.End-x.Start > 180 {
+		if settled(x.End-x.Start) > 180 {
 			large = 1
 		}
 		w.printf("<path d=\"M%sA%s %s 0 %d 0 %s\"%s%s%s/>\n", w.at(points[0]), r, r, large, w.at(points[len(points)-1]),

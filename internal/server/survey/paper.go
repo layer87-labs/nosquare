@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"net/url"
 	"path"
 	"regexp"
 	"slices"
@@ -23,10 +24,10 @@ import (
 
 // What comes out of a building on paper, and what comes back: measuring sheets and drawings.
 
-const (
-	maxPDF   = 24 << 20 // of one document
-	maxPages = 60       // of drawings in one document
-)
+const maxPages = 60 // of drawings in one document
+
+// MaxForm is the size of the form with which the browser sends back the values of a sheet it has shown.
+const MaxForm = 1 << 20
 
 // OutlineStorey is a storey to choose from.
 type OutlineStorey struct {
@@ -163,7 +164,7 @@ func (j *job) names(now *state) func(id, name string) string {
 			own[r.ID] = r.Names[j.Input.Tool.Language]
 		}
 	}
-	return func(id, name string) string { return harmlessText(cmp.Or(own[id], name, id)) }
+	return func(id, name string) string { return short(harmlessText(cmp.Or(own[id], name, id))) }
 }
 
 // linked gives doors the edges on their far side, so that a sheet can ask through them. It leads to the same names
@@ -232,9 +233,6 @@ func (j *job) sheet(ctx context.Context, now *state) (*Result, error) {
 	if !slices.ContainsFunc(sheet.Fields, func(f survey.SheetField) bool { return !strings.HasPrefix(f.Name, "notes|") }) {
 		return nil, fault.New(fault.Empty, "", "nothing is missing; ask everything to measure again")
 	}
-	if len(out) > maxPDF {
-		return nil, fault.New(fault.Limit, "", "the document is larger than %d MiB; choose fewer rooms", maxPDF>>20)
-	}
 	record, err := json.Marshal(sheet)
 	if err != nil {
 		return nil, err
@@ -253,18 +251,10 @@ func (t *Tool) day() string {
 	return ""
 }
 
-// recorded puts the sheets the server remembers beside those in the files of the building.
-func (j *job) recorded(now *state) {
-	for id, data := range j.Input.Tool.Sheets {
-		if name := "sheets/" + id + ".json"; now.files[name] == nil {
-			now.files[name] = data
-		}
-	}
-}
-
 var fieldNumber = regexp.MustCompile(`^\d+$`)
 
-// record finds the sheet that values belong to. A number means something else on every sheet, so with several sheets
+// record finds the sheet that values belong to, in the files of the building or among those the server remembers, and
+// puts it into the files. A number means something else on every sheet, so with several sheets
 // one has to say which.
 func (j *job) record(ctx context.Context, now *state, id string, entries []survey.Named) (*survey.Sheet, error) {
 	var known []string
@@ -273,29 +263,39 @@ func (j *job) record(ctx context.Context, now *state, id string, entries []surve
 			known = append(known, strings.TrimSuffix(base, ".json"))
 		}
 	}
+	for sheet := range j.Input.Tool.Sheets {
+		if !slices.Contains(known, sheet) {
+			known = append(known, sheet)
+		}
+	}
 	slices.Sort(known)
 	numbered := slices.ContainsFunc(entries, func(e survey.Named) bool { return fieldNumber.MatchString(e.Name) })
 	switch {
-	case id != "" && !slices.Contains(known, id) && numbered:
+	case id != "" && !slices.Contains(known, id): // the names of fields can be the same in another building
 		return nil, fault.New(fault.Sheet, "sheet", "this building does not know the sheet %s", cut(id))
 	case id == "" && len(known) > 1 && numbered:
 		return nil, fault.New(fault.Sheet, "sheet", "there are several sheets (%s); say which one, its id is in the footer", cut(strings.Join(known, ", ")))
 	case id == "" && len(known) == 1:
 		id = known[0]
 	}
+	if name := "sheets/" + id + ".json"; now.files[name] == nil && j.Input.Tool.Sheets[id] != nil {
+		data, err := unpack(j.Input.Tool.Sheets[id], maxAnswer)
+		if err != nil {
+			return nil, err
+		}
+		now.files[name] = data
+	}
 	return survey.LoadSheet(ctx, storage.NewMemory(now.files), id)
 }
 
-// forgetSheets removes the records an import had no use for.
-func (j *job) forgetSheets(files map[string][]byte, before map[string]bool, used *survey.Sheet) {
-	for id := range j.Input.Tool.Sheets {
-		if name := "sheets/" + id + ".json"; !before[name] && (used == nil || used.ID != id) {
-			delete(files, name)
-		}
+// formSize is about what the browser has to send to store the values.
+func formSize(a ReturnedAnswer) int {
+	values, _ := json.Marshal(a.Entries) // texts only
+	size := len(url.QueryEscape(string(values))) + 4<<10
+	for _, held := range a.Held {
+		size += len("&take=") + len(url.QueryEscape(held.Key))
 	}
-	if used != nil {
-		files["sheets/latest"] = []byte(used.ID + "\n")
-	}
+	return size
 }
 
 // returned reads a filled sheet and shows what an import would lead to.
@@ -317,7 +317,6 @@ func (j *job) returned(ctx context.Context, now *state) (*Result, error) {
 	if read.Handwriting {
 		return plainAnswer(out)
 	}
-	j.recorded(now)
 	values := survey.Fields(read.Values, nil)
 	record, err := j.record(ctx, now, out.Sheet, values)
 	if err != nil {
@@ -374,6 +373,9 @@ func (j *job) returned(ctx context.Context, now *state) (*Result, error) {
 		v := value(h.Key, h.Text)
 		v.Value, v.Expected, v.Reason = h.Read, h.Expected, h.Reason
 		out.Held = append(out.Held, v)
+	}
+	if form := formSize(out); form > MaxForm {
+		return nil, fault.New(fault.Limit, "sheet", "the values are too large to show")
 	}
 	out.Unchanged = len(result.Unchanged)
 	for _, r := range result.Remarks {
@@ -441,9 +443,6 @@ func (j *job) drawing(ctx context.Context, now *state) (*Result, error) {
 	var out bytes.Buffer
 	if err := draw.PDF(&out, sheets...); err != nil {
 		return nil, err
-	}
-	if out.Len() > maxPDF {
-		return nil, fault.New(fault.Limit, "", "the document is larger than %d MiB; choose a storey", maxPDF>>20)
 	}
 	return &Result{Document: out.Bytes(), Answer: json.RawMessage("{}")}, nil
 }

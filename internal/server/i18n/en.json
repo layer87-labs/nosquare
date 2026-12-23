@@ -395,6 +395,8 @@
   "next.E_PDF_TOO_LARGE": "Choose a single storey or a few rooms.",
   "error.E_PDF_EMPTY": "There is nothing to put on this page",
   "next.E_PDF_EMPTY": "If nothing is missing any more, choose “Ask for everything again”.",
+  "error.E_SHEET_VALUES": "The fields of this PDF hold more text than a measuring sheet has room for",
+  "next.E_SHEET_VALUES": "Shorten long remarks, or split the sheet into smaller ones.",
   "error.E_SHEET": "This sheet does not belong to this building",
   "next.E_SHEET": "Check the building and use a sheet that was made here.",
   "error.E_PDF_UNREADABLE": "This PDF cannot be read",
