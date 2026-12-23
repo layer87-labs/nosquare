@@ -1,0 +1,38 @@
+{{define "main"}}{{$b := .Data.Building}}<div class="column wide">
+<div class="head"><div><h1>{{.T "sheets.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a></p></div></div>
+{{if .Data.Problem}}{{template "problem" .}}{{end}}
+{{if not .Data.Rooms}}<div class="notice"><p>{{.T "sheets.no_rooms"}}</p></div>{{else}}
+<section class="card">
+  <h2>{{.T "sheets.make"}}</h2>
+  <p class="muted">{{.T "sheets.about"}}</p>
+  <form method="get" action="/buildings/{{$b.ID}}/sheets/pdf" class="stack">
+    <label>{{.T "sheets.storey"}} <select name="storey"><option value="">{{.T "sheets.all_storeys"}}</option>{{range .Data.Storeys}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
+    <details class="choice"><summary>{{.T "sheets.rooms"}}</summary>
+      <p class="hint">{{.T "sheets.rooms_about"}}</p>
+      {{range .Data.Storeys}}{{if .Rooms}}<fieldset class="ticks grid"><legend>{{.Name}}</legend>
+        {{range .Rooms}}<label class="tick"><input type="checkbox" name="room" value="{{.ID}}"><span>{{.Name}}</span></label>{{end}}</fieldset>{{end}}{{end}}</details>
+    <label class="tick"><input type="checkbox" name="everything" value="on"><span>{{.T "sheets.everything"}} <small>{{.T "sheets.everything_about"}}</small></span></label>
+    <div class="pair"><button class="btn primary">{{.T "sheets.download"}}</button></div>
+  </form>
+</section>
+{{if $b.CanWrite}}<section class="card" id="upload">
+  <h2>{{.T "sheets.return"}}</h2>
+  <p class="muted">{{.T "sheets.return_about"}}</p>
+  <form method="post" enctype="multipart/form-data" action="/buildings/{{$b.ID}}/sheets" class="stack" data-busy="{{.T "sheets.reading"}}">
+    <label>{{.T "sheets.pdf"}} <span class="muted">{{.T "sheets.up_to" "limit" .Data.Limit}}</span> <input type="file" name="archive" required accept=".pdf,application/pdf"></label>
+    <label>{{.T "sheets.date"}} <input type="date" name="date" value="{{.Data.Today}}" required></label>
+    <label>{{.T "sheets.by"}} <span class="muted">{{.T "field.optional"}}</span> <input name="by" maxlength="100" placeholder="{{.Person.Label}}"></label>
+    <div class="pair"><button class="btn primary">{{.T "sheets.read"}}</button></div>
+  </form>
+</section>{{end}}
+<section class="card" id="drawings">
+  <h2>{{.T "drawings.title"}}</h2>
+  <p class="muted">{{.T "drawings.about"}}</p>
+  <form method="get" action="/buildings/{{$b.ID}}/drawings/pdf" class="stack">
+    <label>{{.T "drawings.type"}} <select name="type">{{range .Data.Drawings}}<option value="{{.}}">{{$.T (print "drawing." .)}}</option>{{end}}</select></label>
+    <label>{{.T "sheets.storey"}} <span class="muted">{{.T "drawings.storey_about"}}</span> <select name="storey"><option value="">{{.T "sheets.all_storeys"}}</option>{{range .Data.Storeys}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
+    <label class="tick"><input type="checkbox" name="furniture" value="on"><span>{{.T "drawings.furniture"}}</span></label>
+    <div class="pair"><button class="btn">{{.T "drawings.download"}}</button></div>
+  </form>
+</section>{{end}}
+</div>{{end}}

@@ -29,7 +29,7 @@
   <p class="muted">{{.T "connections.about"}}</p>
   {{template "address" .}}
   {{if .Data.Connections}}<ul class="rows">{{range $g := .Data.Connections}}
-    <li><div class="grow"><strong>{{.ClientName}}</strong> <span class="badge">{{if .MayWrite}}{{$.T "connections.write"}}{{else}}{{$.T "connections.read"}}{{end}}</span>
+    <li><div class="grow"><strong>{{.ClientName}}</strong> <span class="badge">{{if .MayWrite}}{{$.T "connections.write"}}{{else}}{{$.T "connections.read"}}{{end}}</span>{{if .MayCreate}} <span class="badge">{{$.T "connections.create"}}</span>{{end}}
       <small>{{range $i, $name := .Names}}{{if $i}}, {{end}}{{$name}}{{else}}{{$.T "connections.nothing"}}{{end}}</small>
       <small>{{if .LastUsedAt}}{{$.T "account.last_used"}} <time datetime="{{$.Machine .LastUsedAt}}">{{$.Date .LastUsedAt}}</time>{{else}}{{$.T "connections.unused"}}{{end}}</small></div>
       <form method="post" action="/account/connections/{{.ID}}"><button class="btn small" name="action" value="revoke">{{$.T "connections.end"}}</button></form>

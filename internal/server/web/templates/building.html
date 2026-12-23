@@ -3,13 +3,18 @@
 <div class="head">
   <div><h1>{{$b.Name}}</h1>
     <p class="muted small">{{.Data.Shown.Info.Storeys}} {{.T "buildings.storeys"}} · {{.Data.Shown.Info.Rooms}} {{.T "buildings.rooms"}} · {{.Area .Data.Shown.Info.NetArea 1}} {{.T "building.area"}} · {{.Data.Shown.Info.Observations}} {{.T "building.observations"}}</p></div>
-  <div class="pair"><a class="btn" href="/buildings/{{$b.ID}}/view{{if not .Data.Head}}?version={{.Data.Shown.ID}}{{end}}">{{.T "building.full"}}</a>
+  <div class="pair">{{if .Data.Shown.Info.Rooms}}<a class="btn" href="/buildings/{{$b.ID}}/sheets">{{.T "sheets.title"}}</a>
+    <a class="btn" href="/buildings/{{$b.ID}}/view{{if not .Data.Head}}?version={{.Data.Shown.ID}}{{end}}">{{.T "building.full"}}</a>{{end}}
     {{if $b.CanWrite}}<a class="btn primary" href="/buildings/{{$b.ID}}/new">{{.T "upload.version"}}</a>{{end}}</div>
 </div>
 {{if not .Data.Head}}<div class="notice"><p>{{.T "building.old" "seq" (print .Data.Shown.Seq)}} <a href="/buildings/{{$b.ID}}">{{.T "building.to_head"}}</a></p></div>{{end}}
-{{if or .Data.Shown.Info.Undetermined .Data.Shown.Info.Suspects}}<div class="notice">
-  {{with .Data.Shown.Info.Undetermined}}<p>{{.}} {{$.T "building.undetermined"}}</p>{{end}}{{with .Data.Shown.Info.Suspects}}<p>{{.}} {{$.T "building.suspects"}}</p>{{end}}</div>{{end}}
-<div class="stage">{{if .Asset "viewer.js"}}<nosquare-viewer src="{{.Data.Source}}" lang="{{.Language}}"></nosquare-viewer>{{else}}<p class="muted">{{.T "building.no_viewer"}}</p>{{end}}</div>
+{{if and .Data.Shown.Info.Rooms (or .Data.Shown.Info.Undetermined .Data.Shown.Info.Suspects)}}<div class="notice">
+  {{with .Data.Shown.Info.Undetermined}}<p>{{$.T "building.undetermined"}}: {{.}}</p>{{end}}{{with .Data.Shown.Info.Suspects}}<p>{{$.T "building.suspects"}}: {{.}}</p>{{end}}</div>{{end}}
+{{if not .Data.Shown.Info.Rooms}}<section class="card">
+  <h2>{{.T "first.title"}}</h2>
+  {{if and $b.CanWrite .Data.MCP}}<p>{{.T "first.ai"}}</p>{{template "address" .}}<p class="muted">{{.T "first.say"}}</p>{{end}}
+  <p class="muted">{{.T "first.then"}}</p>
+</section>{{else}}<div class="stage">{{if .Asset "viewer.js"}}<nosquare-viewer src="{{.Data.Source}}" lang="{{.Language}}"></nosquare-viewer>{{else}}<p class="muted">{{.T "building.no_viewer"}}</p>{{end}}</div>{{end}}
 <div class="columns">
 <section class="card" id="versions">
   <h2>{{.T "versions.title"}}</h2>
@@ -49,7 +54,7 @@
     <label>{{.T "members.role"}} <select name="role"><option value="viewer">{{.T "role.viewer"}}</option>{{if eq $b.Role "owner"}}<option value="editor">{{.T "role.editor"}}</option>{{end}}</select></label>
     <button class="btn">{{.T "members.invite"}}</button></form>{{end}}
 </section>
-{{if .Data.MCP}}<section class="card">
+{{if and .Data.MCP (or .Data.Shown.Info.Rooms (not $b.CanWrite))}}<section class="card">
   <h2>{{.T "connections.title"}}</h2>
   <p class="muted">{{.T "connections.one"}}</p>
   {{template "address" .}}

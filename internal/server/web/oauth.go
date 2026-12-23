@@ -159,9 +159,11 @@ type consentData struct {
 	Client, Host, ReturnHost string
 	Document, Loopback       bool // whether Host is proven; whether the client runs on the computer of the person
 	Write                    bool // whether the client asks for it
+	Create                   bool // whether it can be allowed to create buildings
 	One                      bool // endpoint of one building
 	Buildings                []cardView
 	Problem                  *Problem
+	Ticked                   map[string]bool // what the person had ticked before a problem: ids of buildings, write, create
 }
 
 func (s *Server) consentPage(w http.ResponseWriter, r *http.Request, c *call) error {
@@ -174,7 +176,7 @@ func (s *Server) consent(w http.ResponseWriter, r *http.Request, c *call, query 
 		return s.refuseClient(w, r, c, a, err)
 	}
 	data := consentData{Request: query, Client: line(a.client.Name, 60), ReturnHost: a.redirect.Hostname(), Loopback: oauth.Loopback(a.redirect),
-		Write: a.write, One: a.building != "", Problem: problem}
+		Write: a.write, Create: a.write && a.building == "" && s.ownLimit(c.person) > 0, One: a.building != "", Problem: problem}
 	if u, err := url.Parse(a.client.ID); err == nil && u.Host != "" {
 		data.Host, data.Document = u.Host, true
 	}
@@ -193,8 +195,12 @@ func (s *Server) consent(w http.ResponseWriter, r *http.Request, c *call, query 
 		return store.ErrNotFound
 	}
 	status := http.StatusOK
-	if problem != nil {
+	if problem != nil { // only then: a link must not be able to tick anything
 		status = problem.Status
+		data.Ticked = map[string]bool{"write": r.PostForm.Get("write") == "on", "create": r.PostForm.Get("create") == "on"}
+		for _, id := range r.PostForm["building"] {
+			data.Ticked[id] = true
+		}
 	}
 	s.render(w, c, status, "consent", "consent.title", data)
 	return nil
@@ -248,12 +254,17 @@ func (s *Server) decideConsent(w http.ResponseWriter, r *http.Request, c *call) 
 	if a.building != "" {
 		buildings = []string{a.building}
 	}
-	if len(buildings) == 0 {
-		return s.consent(w, r, c, query, &Problem{Status: http.StatusBadRequest, Code: "E_NO_BUILDING"})
+	write := a.write && r.PostForm.Get("write") == "on"
+	create := a.write && a.building == "" && r.PostForm.Get("create") == "on"
+	if create && !write { // a building nobody may fill is of no use
+		return s.consent(w, r, c, query, &Problem{Status: http.StatusBadRequest, Code: "E_CREATE_ONLY"})
+	}
+	if len(buildings) == 0 && !create {
+		return s.consent(w, r, c, query, &Problem{Status: http.StatusBadRequest, Code: "E_NOTHING_TICKED"})
 	}
 	code := auth.Secret()
 	g := store.Grant{ClientID: a.client.ID, ClientName: line(a.client.Name, 60), RedirectURI: a.redirect.String(), Resource: a.resource,
-		MayWrite: a.write && r.PostForm.Get("write") == "on", Buildings: buildings}
+		MayWrite: write, MayCreate: create, Buildings: buildings}
 	if g.ClientName == "" {
 		g.ClientName = a.redirect.Hostname()
 	}

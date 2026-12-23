@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -33,6 +34,13 @@ const (
 	ToolAdd     = "add"
 	ToolImport  = "import"
 	ToolEdit    = "edit"
+	ToolCreate  = "create" // without files: makes them
+	ToolPlan    = "plan"
+	// for pages, see paper.go
+	ToolOutline  = "outline"
+	ToolSheet    = "sheet"
+	ToolReturned = "returned"
+	ToolDraw     = "draw"
 )
 
 // Tool is one question or change.
@@ -44,6 +52,11 @@ type Tool struct {
 	// Confirmed takes values far from what was expected.
 	Confirmed bool
 	Newer     map[string][]byte // ToolCompare: the state to compare with
+	Sheets    map[string][]byte // ToolImport, ToolReturned: records of sheets by id, as ToolSheet has made them, gzip
+	PDF       []byte            // ToolReturned: the filled sheet
+	Evidence  string            // ToolImport: hash of the file the values come from; default: of the arguments
+	Take      []string          // ToolImport after a preview in the browser: keys of doubtful values to take, no others
+	Chosen    bool              // whether Take has been decided
 }
 
 const (
@@ -96,6 +109,16 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 		return j.importSheet(ctx, now)
 	case ToolEdit:
 		return j.edit(ctx, now)
+	case ToolPlan:
+		return j.plan(ctx, now)
+	case ToolOutline:
+		return j.outline(ctx, now)
+	case ToolSheet:
+		return j.sheet(ctx, now)
+	case ToolReturned:
+		return j.returned(ctx, now)
+	case ToolDraw:
+		return j.drawing(ctx, now)
 	}
 	return nil, fault.New(fault.Usage, "", "unknown tool")
 }
@@ -458,16 +481,22 @@ func (j *job) importSheet(ctx context.Context, now *state) (*Result, error) {
 		entries = append(entries, survey.Named{Name: e.Field, Entry: survey.Entry{Value: e.Value, From: e.From, To: e.To,
 			Qualifier: e.Qualifier, Assumed: e.Assumed, Replaces: e.Replaces}})
 	}
-	store := storage.NewMemory(now.files)
-	record, err := survey.LoadSheet(ctx, store, args.Sheet)
+	files := maps.Clone(now.files) // without the record of a sheet that the server remembers
+	record, err := j.record(ctx, now, args.Sheet, entries)
 	if err != nil {
 		return nil, err
 	}
-	catalogue, err := survey.NewCatalogue(ctx, now.b, survey.FactsFrom(now.b, now.result))
+	catalogue, store, _, err := j.linked(ctx, now)
 	if err != nil {
 		return nil, err
 	}
-	options := survey.ImportOptions{Evidence: survey.Evidence(t.Args), Date: args.Date, By: cmp.Or(args.By, t.By), Record: record, DryRun: true}
+	options := survey.ImportOptions{Evidence: cmp.Or(t.Evidence, survey.Evidence(t.Args)), Date: args.Date, By: cmp.Or(args.By, t.By), Record: record, DryRun: true}
+	if t.Chosen {
+		options.Confirm = map[string]bool{}
+		for _, key := range t.Take {
+			options.Confirm[key] = true
+		}
+	}
 	careful, err := catalogue.Import(ctx, store, entries, options)
 	if err != nil {
 		return nil, err
@@ -476,8 +505,8 @@ func (j *job) importSheet(ctx context.Context, now *state) (*Result, error) {
 	for _, held := range careful.Held {
 		c.Doubtful = append(c.Doubtful, held.Key+": "+held.Text+" ("+held.Reason+")")
 	}
-	c.NeedsConfirm = len(careful.Held) > 0 && !t.Confirmed
-	options.Confirmed, options.DryRun = len(careful.Held) > 0, false // the preview shows what a confirmation would lead to
+	c.NeedsConfirm = len(careful.Held) > 0 && !t.Confirmed && !t.Chosen
+	options.Confirmed, options.DryRun = len(careful.Held) > 0 && !t.Chosen, false // the preview shows what a confirmation would lead to
 	taken, err := catalogue.Import(ctx, store, entries, options)
 	if err != nil {
 		return nil, err
@@ -486,9 +515,14 @@ func (j *job) importSheet(ctx context.Context, now *state) (*Result, error) {
 	if t.Confirmed {
 		c.Import = taken
 	}
-	files, err := j.readBack(ctx, store)
-	if err != nil {
+	if len(taken.Added) == 0 { // then neither the record nor the edges of doors are worth a version
+		return j.changed(ctx, now, files, c)
+	}
+	if files, err = j.readBack(ctx, store); err != nil {
 		return nil, err
+	}
+	if record != nil {
+		files["sheets/latest"] = []byte(record.ID + "\n")
 	}
 	return j.changed(ctx, now, files, c)
 }

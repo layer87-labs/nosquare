@@ -438,6 +438,15 @@ func TestSheetOfAnotherBuildingIsRefused(t *testing.T) {
 	}
 }
 
+// A building made before ids were unique, or a copy.
+func TestUnknownSheetOfTheSameBuildingIsRefused(t *testing.T) {
+	sheet, _ := makeSheet(t, unmeasured(t))
+	code, out := call(t, "obs", "import", sheet, unmeasured(t))
+	if code != 2 || len(out.Errors) == 0 || out.Errors[0].Code != "E_SHEET" {
+		t.Errorf("code %d, %+v", code, out.Errors)
+	}
+}
+
 func TestDictationOfARoom(t *testing.T) {
 	root := unmeasured(t)
 	_, out := call(t, "obs", "parse", "Washroom: 143, 288, 148, 289, 318, 328, Höhe 245", root)

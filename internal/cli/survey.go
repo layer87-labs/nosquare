@@ -264,6 +264,9 @@ func importCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) 
 			if err != nil {
 				return result{}, err
 			}
+			if record == nil && id != "" { // names of fields can be the same in another building
+				return result{}, fault.New(fault.Sheet, id, "this building does not know the sheet %s", id)
+			}
 			entries := survey.Fields(returned.Values, record)
 			if *values != "" {
 				if data, err = readLimited(*values); err != nil {
