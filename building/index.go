@@ -22,12 +22,14 @@ const (
 	categoryNode     = "node"
 	categorySegment  = "segment"
 	categoryControl  = "control"
+	categoryFitting  = "fitting"
 )
 
 var prefixes = map[string]string{
 	categoryStorey: "s-", categoryRoom: "r-", categoryPoint: "p-", categoryWall: "w-", categoryOpening: "op-",
 	categoryElement: "e-", categoryNode: "n-", categorySegment: "g-", categorySystem: "sys-", categoryBuildUp: "b-",
 	categoryControl: "c-", categoryAxis: "ax-", categoryBuilding: "bldg-",
+	categoryFitting: "fit-",
 }
 
 func (l *loader) add(category, id string, object any, file, owner string) {
@@ -175,6 +177,17 @@ func (l *loader) file(f File, described map[string]int) error {
 			l.add(categoryControl, s.Controls[i].ID, &s.Controls[i], f.Path, s.ID)
 		}
 		b.Systems = append(b.Systems, s)
+	case "fittings.yaml":
+		var content struct {
+			Fittings []Fitting `json:"fittings"`
+		}
+		if err := l.decode(f, &content); err != nil {
+			return err
+		}
+		for i := range content.Fittings {
+			l.add(categoryFitting, content.Fittings[i].ID, &content.Fittings[i], f.Path, "")
+		}
+		b.Fittings = append(b.Fittings, content.Fittings...)
 	case "bindings":
 		var content struct {
 			Bindings []Binding `json:"bindings"`

@@ -1,0 +1,4 @@
+# Counted on site, not placed in the plan.
+fittings:
+  - {id: "fit-corridor-socket", type: "elec:socket", room: "r-corridor", count: 3, gangs: 2, props: {core.socket_kind: "standard"}, source: "survey"}
+  - {id: "fit-corridor-switch", type: "elec:switch", room: "r-corridor", count: 1, props: {core.switch_kind: "series"}, source: "survey"}

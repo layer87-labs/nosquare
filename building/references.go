@@ -110,7 +110,7 @@ func (l *loader) references(ctx context.Context) error {
 	r.need(datum.XAxisTo, place, categoryPoint)
 	r.need(datum.Storey, place, categoryStorey)
 	for _, check := range []func(){
-		r.allPoints, r.allStoreys, r.allRooms, r.allElements, r.allSystems, r.allBindings,
+		r.allPoints, r.allStoreys, r.allRooms, r.allElements, r.allSystems, r.allBindings, r.allFittings,
 		func() { l.b.withdrawn = r.observations(l.b.Sessions) },
 	} {
 		if err := ctx.Err(); err != nil {
@@ -292,6 +292,12 @@ func (r *references) end(end, place string) {
 	}
 	if !slices.ContainsFunc(r.b.Node(id).Ports, func(p Port) bool { return p.ID == port }) {
 		r.fail(place, "%s has no port %s", id, port)
+	}
+}
+
+func (r *references) allFittings() {
+	for _, f := range r.b.Fittings {
+		r.need(f.Room, r.place(f.ID), categoryRoom)
 	}
 }
 

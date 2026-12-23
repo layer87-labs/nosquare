@@ -1286,6 +1286,71 @@
         }
       }
     },
+    "fittings_file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fittings"
+      ],
+      "properties": {
+        "fittings": {
+          "type": "array",
+          "maxItems": 10000,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "type",
+              "room",
+              "count"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "type": {
+                "type": "string",
+                "maxLength": 100,
+                "pattern": "^[a-z][a-z0-9_-]*:[a-z][a-z0-9_]*$"
+              },
+              "room": {
+                "$ref": "#/$defs/id"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "how many units the room has that are not placed in the plan"
+              },
+              "gangs": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8,
+                "description": "inserts that share one frame"
+              },
+              "props": {
+                "$ref": "#/$defs/props"
+              },
+              "source": {
+                "enum": [
+                  "survey",
+                  "photo",
+                  "lidar",
+                  "plan",
+                  "statement",
+                  "assumed"
+                ]
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 2000
+              }
+            }
+          }
+        }
+      }
+    },
     "bindings_file": {
       "type": "object",
       "additionalProperties": false,

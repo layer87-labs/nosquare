@@ -324,21 +324,21 @@ openings:
     jambs: {inside: ["p-parlour-1-j1", "p-parlour-1-j2"]}
     reference: "finished"
     sashes: [{from: 0, to: 0.5, kind: "turn", hinge: 0}, {from: 0.5, to: 1, kind: "turn", hinge: 1}]
-    props: {core.glazing: "single", core.construction: "box window"}
+    props: {core.glazing: "single", core.frame: "wood", core.construction: "box window"}
   - id: "op-parlour-2"
     type: "core:window"
     host: "w-parlour-out-1"
     jambs: {inside: ["p-parlour-2-j1", "p-parlour-2-j2"]}
     reference: "finished"
     sashes: [{from: 0, to: 0.5, kind: "turn", hinge: 0}, {from: 0.5, to: 1, kind: "turn", hinge: 1}]
-    props: {core.glazing: "single", core.construction: "box window"}
+    props: {core.glazing: "single", core.frame: "wood", core.construction: "box window"}
   - id: "op-kitchen"
     type: "core:window"
     host: "w-kitchen-out-1"
     jambs: {inside: ["p-kitchen-j1", "p-kitchen-j2"]}
     reference: "finished"
     sashes: [{from: 0, to: 0.5, kind: "turn", hinge: 0}, {from: 0.5, to: 1, kind: "turn", hinge: 1}]
-    props: {core.glazing: "single", core.construction: "box window"}
+    props: {core.glazing: "single", core.frame: "wood", core.construction: "box window"}
   - id: "op-washroom"
     type: "core:window"
     host: "w-washroom-out-2"

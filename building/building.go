@@ -47,6 +47,7 @@ type Building struct {
 	Elements []*Element
 	Systems  []*System
 	Bindings []Binding
+	Fittings []Fitting
 	Findings []Finding
 	Registry *registry.Registry
 	// PropertySources says where values in props come from, by object and key. Values written in the model have none.
@@ -166,6 +167,7 @@ var modelFiles = []struct{ pattern, part string }{
 	{"model/storeys/*.yaml", "storey_file"},
 	{"model/elements/*.yaml", "elements_file"},
 	{"model/systems/*.yaml", "system_file"},
+	{fittingsPath, "fittings_file"},
 	{"model/bindings/*.yaml", "bindings_file"},
 	{object.Dir + "*.yaml", "object_file"},
 }
@@ -282,6 +284,9 @@ func (l *loader) model(ctx context.Context) error {
 			node, err := l.yaml(ctx, name)
 			if name == l.configFile {
 				currentKey(node)
+			}
+			if errors.Is(err, fs.ErrNotExist) && name == fittingsPath {
+				continue // optional
 			}
 			if errors.Is(err, fs.ErrNotExist) {
 				return fault.New(fault.NoBuilding, "", "%s is missing", name)
