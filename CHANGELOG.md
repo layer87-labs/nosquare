@@ -9,7 +9,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Server: floor plans, sections and elevations as a PDF from the page of a building.
 - Server: new buildings start in the browser, or by an AI client that has been allowed to create them. Such a client can draw the rooms from a floor plan.
 
-## 0.1.0 (not released yet)
+## 0.1.0 (2026-12-24)
 
 First version.
 
