@@ -17,7 +17,7 @@ const maxNewStoreys = 12
 
 // CreateArgs describe a new building.
 type CreateArgs struct {
-	Name     string `json:"name" jsonschema:"what the person calls it"`
+	Name     string `json:"name" jsonschema:"what the person calls it, otherwise something neutral such as House; nothing personal from a plan"`
 	Language string `json:"language,omitempty" jsonschema:"de or en, for names and labels; default: the language of the person"`
 	Storeys  int    `json:"storeys,omitempty" jsonschema:"number of storeys from the ground floor up, 1 to 12; default 1. Their ids are s-ground, s-upper, s-upper-2 and so on"`
 	Basement bool   `json:"basement,omitempty" jsonschema:"whether there is a basement, s-basement"`
@@ -25,7 +25,7 @@ type CreateArgs struct {
 
 // PlanArgs bring a floor plan.
 type PlanArgs struct {
-	Plan    string `json:"plan" jsonschema:"the sheet as YAML, see read_model part=guide id=drawings"`
+	Plan    string `json:"plan" jsonschema:"the sheet as YAML, see read_model part=guide id=drawings; without names of people, addresses, plot or file numbers"`
 	Replace bool   `json:"replace,omitempty" jsonschema:"enter the same revision of a drawing again, only for typing errors"`
 }
 
