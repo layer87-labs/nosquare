@@ -270,7 +270,11 @@ func (m *importer) history(item *Item) []*observation.Observation {
 	}
 	for _, s := range m.c.Building.Sessions {
 		for _, o := range s.Rows {
-			if item.Template.Kind == observation.Offset {
+			if item.Group == groupLevel {
+				if o.Kind == observation.LevelTransfer && pair(o.From, o.To) == pair(item.Template.From, item.Template.To) {
+					out = append(out, o)
+				}
+			} else if item.Template.Kind == observation.Offset {
 				if o.Kind == observation.Offset && o.At == item.Template.At && samePair(o.Chord, item.Template.Chord) {
 					out = append(out, o)
 				}
@@ -496,7 +500,15 @@ func (m *importer) value(p pending, rowUnit string, active map[string]bool, res 
 	case cell.Qualifier == "approx":
 		reading.Note = "approximate"
 	}
-	same := func(o *observation.Observation) bool { return len(o.Value) == 1 && o.Value[0] == mm }
+	same := func(o *observation.Observation) bool {
+		if len(o.Value) != 1 {
+			return false
+		}
+		if o.Kind == observation.LevelTransfer && o.From != item.Template.From { // measured the other way round
+			return o.Value[0] == -mm
+		}
+		return o.Value[0] == mm
+	}
 	if cell.Qualifier == "bound" {
 		if slices.ContainsFunc(open, same) {
 			res.Unchanged = append(res.Unchanged, item.Key)
@@ -537,6 +549,8 @@ func (m *importer) value(p pending, rowUnit string, active map[string]bool, res 
 		check = max(sigma, ApproxSigma)
 	}
 	switch {
+	case metresForCentimetres(item, cell, p.Value, mm):
+		problem = "unit"
 	case replacedBefore:
 		problem = "was_replaced_before"
 	case !fits(item, mm, check, false):
@@ -579,6 +593,15 @@ func (m *importer) value(p pending, rowUnit string, active map[string]bool, res 
 	m.stamp(r)
 	*rows = append(*rows, r.Node)
 	res.Readings = append(res.Readings, reading)
+}
+
+// metresForCentimetres tells that a height or depth outdoors, asked for in cm, was probably written in metres like the
+// distances beside it. Somebody digs by this number.
+func metresForCentimetres(item *Item, cell Cell, text string, mm float64) bool {
+	if cell.Unit != "" || item.Group != groupDepth && item.Group != groupLevel {
+		return false
+	}
+	return item.Group == groupDepth && mm < shallow || strings.ContainsAny(text, ".,") && math.Abs(*cell.Number) < 3
 }
 
 // Finding is something a person has to look at after an import, in the language of the sheet.

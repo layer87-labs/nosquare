@@ -39,14 +39,20 @@ type Change struct {
 	model  bool // the file changes
 	rows   []*canon.Node
 	origin furniture.Origin
+	added  map[string]bool // points
+	next   map[string]int  // number for the next id with a stem
 }
+
+// Outside reports whether a point belongs to the plot, or was added to it by this change.
+func (c *Change) Outside(id string) bool { return c.added[id] || c.b.Outside(id) }
 
 // Begin starts a change of a building with its derived geometry.
 func Begin(b *building.Building, g *geometry.Geometry, origin furniture.Origin) (*Change, error) {
 	if origin.Source == "" {
 		origin.Source = "survey"
 	}
-	c := &Change{Places: NewPlaces(g), b: b, origin: origin, root: &canon.Node{Kind: canon.Map}}
+	c := &Change{Places: NewPlaces(g), b: b, origin: origin, root: &canon.Node{Kind: canon.Map},
+		added: map[string]bool{}, next: map[string]int{}}
 	for _, f := range b.Files {
 		if f.Path == File {
 			root, err := canon.ParseYAML(f.Root.YAML(), File)
@@ -108,10 +114,16 @@ func (c *Change) free(prefix, name string) string {
 		}
 		return false
 	}
-	id := prefix + stem
-	for n := 2; taken(id); n++ {
-		id = prefix + stem + "-" + strconv.Itoa(n)
+	stem = prefix + stem
+	id := stem
+	for n := max(c.next[stem], 2); c.next[stem] > 0 || taken(id); n++ {
+		id = stem + "-" + strconv.Itoa(n)
+		c.next[stem] = n + 1
+		if !taken(id) {
+			break
+		}
 	}
+	c.next[stem] = max(c.next[stem], 2)
 	return id
 }
 
@@ -123,6 +135,9 @@ func (c *Change) Point(name, kind string, on []string) (id string, added bool, e
 		return "", false, fault.New(fault.Usage, name, "a point needs a name of up to %d characters", maxName)
 	}
 	if id, err := c.Places.Find(name); err == nil {
+		if !c.Outside(id) {
+			return "", false, fault.New(fault.Usage, name, "a corner or point of the house is called this; choose another name")
+		}
 		if len(on) > 0 {
 			return "", false, fault.New(fault.Usage, name, "this point is there; what line it lies on is in %s", File)
 		}
@@ -149,6 +164,7 @@ func (c *Change) Point(name, kind string, on []string) (id string, added bool, e
 		entry.Set("on", texts(ends))
 	}
 	c.append("points", entry)
+	c.added[id] = true
 	c.Places.Name(name, id)
 	c.Places.Name(id, id)
 	return id, true, nil
@@ -309,12 +325,14 @@ func (c *Change) Beside(at, a, b string, along *furniture.Measure, left furnitur
 	})
 }
 
-// Level records how much higher a point of the terrain lies than another point or the floor of a storey.
+// Level records how much higher the second lies than the first: points of the terrain, or the floor of a storey.
 func (c *Change) Level(from, to string, higher furniture.Measure) {
 	c.row(observation.LevelTransfer, higher, levelSigma, func(r *canon.Node) {
 		r.Set("from", canon.NewString(from))
 		r.Set("to", canon.NewString(to))
-	}, func(o *observation.Observation) bool { return o.From == from && o.To == to })
+	}, func(o *observation.Observation) bool {
+		return o.From == from && o.To == to || o.From == to && o.To == from
+	})
 }
 
 // Depth records how deep the top of the lines at a point, or of one line or trench, lies below the terrain.

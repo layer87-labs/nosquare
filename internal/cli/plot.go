@@ -32,10 +32,19 @@ func originFlags(flags *flag.FlagSet) func() (furniture.Origin, error) {
 	}
 }
 
+// lengthOutside reads a length with its unit. Without one 0.8 could be metres and 60 centimetres, and somebody digs by it.
+func lengthOutside(text string) (furniture.Measure, error) {
+	m, err := furniture.ParseMeasure(text)
+	if text = strings.TrimSpace(text); err == nil && !strings.HasSuffix(text, "m") {
+		err = fault.New(fault.Usage, text, "needs its unit, e.g. 60cm or 4.20m")
+	}
+	return m, err
+}
+
 // measureFlag declares a length that may be missing.
 func measureFlag(flags *flag.FlagSet, target **furniture.Measure, name, about string) {
 	flags.Func(name, about, func(text string) error {
-		m, err := furniture.ParseMeasure(text)
+		m, err := lengthOutside(text)
 		*target = &m
 		return err
 	})
@@ -134,7 +143,7 @@ func plotPointCommand(a *app, flags *flag.FlagSet) func(context.Context, []strin
 		if !ok {
 			return fault.New(fault.Usage, "--from", "is a point and a length, e.g. A=7.26m")
 		}
-		m, err := furniture.ParseMeasure(value)
+		m, err := lengthOutside(value)
 		from = append(from, pair{name, m})
 		return err
 	})
@@ -176,7 +185,7 @@ func plotPointCommand(a *app, flags *flag.FlagSet) func(context.Context, []strin
 				return "", nil, err
 			}
 			if below != nil {
-				c.Level(plot.GroundStorey(now.Building), id, furniture.Measure{Value: -below.Value, Estimated: below.Estimated})
+				c.Level(id, plot.GroundStorey(now.Building), *below)
 			}
 			if depth != nil {
 				c.Depth(id, *depth)
@@ -241,7 +250,7 @@ func plotAddCommand(a *app, flags *flag.FlagSet) func(context.Context, []string)
 	}
 	for _, size := range plot.Sizes {
 		flags.Func(size, about[size], func(text string) error {
-			m, err := furniture.ParseMeasure(text)
+			m, err := lengthOutside(text)
 			sizes[size] = &m
 			return err
 		})

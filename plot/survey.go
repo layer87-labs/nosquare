@@ -2,6 +2,7 @@ package plot
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
@@ -90,23 +91,23 @@ func checkedPoints(p *building.Plot) map[string]bool {
 		for _, x := range p.Points {
 			conditions[x.ID] = len(x.On) / 2
 		}
+		counted := map[string]bool{} // the same length measured twice checks no other
 		for _, o := range p.Observations {
 			places := o.Mentioned()
 			if slices.ContainsFunc(places, func(id string) bool { known, ours := left[id]; return ours && !known }) {
 				continue
 			}
+			key := string(o.Kind) + "|" + strings.Join(slices.Sorted(slices.Values(places)), "|")
+			if counted[key] {
+				continue
+			}
+			counted[key] = true
+			conditionsOf := map[observation.Kind]int{observation.Distance: 1, observation.Offset: 1, observation.Coordinate: 2}[o.Kind]
+			if o.Kind == observation.Offset && o.AlongKnown {
+				conditionsOf = 2
+			}
 			for _, id := range places {
-				switch o.Kind {
-				case observation.Distance:
-					conditions[id]++
-				case observation.Coordinate:
-					conditions[id] += 2
-				case observation.Offset:
-					conditions[id]++
-					if o.AlongKnown {
-						conditions[id]++
-					}
-				}
+				conditions[id] += conditionsOf
 			}
 		}
 		for id, still := range left {

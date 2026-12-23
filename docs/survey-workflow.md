@@ -151,7 +151,7 @@ The plot is measured from the house. `nosquare plan --plot` prints a sheet for i
 4. Height: how far the terrain lies below the finished floor of the ground storey, with a laser level or a string and spirit level.
 5. Depth of a line: from the terrain to the top of the pipe or cable, only where it is seen, best while the trench is open. A usual depth is never written down as one.
 
-`nosquare obs import` reads the filled sheet back, adds the new points to `model/plot.yaml` and holds what does not fit, as for a room. Single points go in directly:
+`nosquare obs import` reads the filled sheet back, adds the new points to `model/plot.yaml` and holds what does not fit, as for a room. The letters mean the corners they had when the sheet was printed, also when the house has got another corner since. Distances are in metres, heights and depths in cm: a depth like 0,8 is held, because it was probably meant in metres. Single points go in directly:
 
 ```sh
 nosquare plot list                                              # corners with their letters, points, and what is missing
@@ -162,7 +162,7 @@ nosquare plot add fence --points S1,S2 --height 1.2m
 nosquare plot add tree --name "Apple tree" --points Apple --crown 4m
 ```
 
-A length without a unit is in mm; a `~` in front marks an estimate, for example a distance that was paced off. A value that is measured again replaces the one before.
+A length needs its unit (`60cm`, `4.20m`); a `~` in front marks an estimate, for example a distance that was paced off. A value that is measured again replaces the one before.
 
 ## Sources
 

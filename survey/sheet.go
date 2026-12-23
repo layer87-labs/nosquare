@@ -56,6 +56,9 @@ type Sheet struct {
 	Fields   []SheetField `json:"fields"`
 	Pages    int          `json:"pages"`
 	Locale   string       `json:"locale"`
+	// Places are the names on a sheet for outdoors and the points they meant when it was printed: the letters move on
+	// when the house gets another corner.
+	Places map[string]string `json:"places,omitempty"`
 	// Clashes are texts on top of each other, for tests.
 	Clashes []string `json:"-"`
 }

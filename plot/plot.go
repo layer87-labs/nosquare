@@ -4,10 +4,12 @@ package plot
 
 import (
 	"cmp"
+	"maps"
 	"math"
 	"slices"
 	"strings"
 
+	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/plane"
@@ -134,6 +136,40 @@ func NewPlaces(g *geometry.Geometry) *Places {
 	if g.Site != nil {
 		for _, x := range g.Points {
 			if x.Storey == nil && x.Label != nil {
+				p.Name(*x.Label, x.ID)
+			}
+		}
+	}
+	return p
+}
+
+// Names are all names except the ids, to be kept with a printed sheet.
+func (p *Places) Names() map[string]string {
+	names := map[string]string{}
+	for name, id := range p.names {
+		if id != "" && name != id {
+			names[name] = id
+		}
+	}
+	return names
+}
+
+// RecordedPlaces finds points by the names that were printed on a sheet, and points of the plot by their labels of today.
+// Letters of house corners that are not on the sheet are unknown: they could mean another corner now.
+func RecordedPlaces(names map[string]string, b *building.Building) *Places {
+	p := &Places{names: map[string]string{}, labels: map[string]string{}}
+	for _, name := range slices.Sorted(maps.Keys(names)) {
+		if b.Point(names[name]) != nil {
+			p.Name(name, names[name])
+		}
+	}
+	if b.Plot != nil {
+		for _, x := range b.Plot.Points {
+			p.names[strings.ToLower(x.ID)] = x.ID
+			if x.Label == nil {
+				continue
+			}
+			if _, taken := p.names[strings.ToLower(strings.TrimSpace(*x.Label))]; !taken {
 				p.Name(*x.Label, x.ID)
 			}
 		}
