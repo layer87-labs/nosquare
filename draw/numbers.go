@@ -26,7 +26,7 @@ func (n Numbers) step(step float64) float64 {
 
 func (n Numbers) rounded(mm, step float64) int {
 	step = n.step(step)
-	return int(math.RoundToEven(math.Floor(mm/step+0.5+1e-9) * step))
+	return int(even(math.Floor(settled(mm/step)+0.5) * step))
 }
 
 var raised = []rune("⁰¹²³⁴⁵⁶⁷⁸⁹")
@@ -63,7 +63,7 @@ func (n Numbers) level(value, step float64) string {
 }
 
 func (n Numbers) decimal(value float64, digits int) string {
-	return strings.Replace(strconv.FormatFloat(value, 'f', digits, 64), ".", n.Separator, 1)
+	return strings.Replace(strconv.FormatFloat(settled(value), 'f', digits, 64), ".", n.Separator, 1)
 }
 
 // row writes the dimensions between neighbouring places, rounded so that they add up to the rounded whole. The
@@ -75,12 +75,12 @@ func (n Numbers) row(places []float64, step float64, openings map[int]bool) []st
 	total, sum := 0.0, 0.0
 	for i := range count {
 		spans[i] = places[i+1] - places[i]
-		steps[i] = math.Floor(spans[i]/step + 0.5 + 1e-9)
+		steps[i] = math.Floor(settled(spans[i]/step) + 0.5)
 		order[i] = i
 		total += spans[i]
 		sum += steps[i]
 	}
-	missing := math.Floor(total/step+0.5+1e-9) - sum
+	missing := math.Floor(settled(total/step)+0.5) - sum
 	sign := -1.0
 	if missing > 0 {
 		sign = 1
@@ -109,8 +109,16 @@ func (n Numbers) row(places []float64, step float64, openings map[int]bool) []st
 	return result
 }
 
+// settled is a computed number without its last bits. These differ between processors, some of which multiply and add
+// in one step: 0.5 on one is 0.49999999999999994 on the next. So nothing may be compared, rounded to a coarser grid or
+// put in order by them; that is done with settled numbers.
+func settled(value float64) float64 { return plane.Round(value, 6) }
+
+// even is the nearest whole number.
+func even(value float64) float64 { return math.RoundToEven(settled(value)) }
+
 func compare(a, b float64) int {
-	switch {
+	switch a, b = settled(a), settled(b); {
 	case a < b:
 		return -1
 	case a > b:

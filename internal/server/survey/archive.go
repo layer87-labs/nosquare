@@ -198,3 +198,16 @@ func tarEntries(data []byte, limits ArchiveLimits) ([]entry, error) {
 		all = append(all, entry{name, func(int64) ([]byte, error) { return content, nil }})
 	}
 }
+
+// unpack returns the content of one compressed text.
+func unpack(packed []byte, limit int) ([]byte, error) {
+	reader, err := gzip.NewReader(bytes.NewReader(packed))
+	if err != nil {
+		return nil, err
+	}
+	data, err := io.ReadAll(io.LimitReader(reader, int64(limit)+1))
+	if err == nil && len(data) > limit {
+		err = fault.New(fault.Limit, "", "more than %d bytes", limit)
+	}
+	return data, err
+}

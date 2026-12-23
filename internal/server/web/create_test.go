@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/layer87-labs/nosquare/internal/server/survey/program"
 	"github.com/layer87-labs/nosquare/skill"
 )
 
@@ -143,6 +144,32 @@ func TestConsentKeepsTicks(t *testing.T) {
 	for _, want := range []string{tick("create", "on", false), tick("write", "on", false), tick("building", house, false)} {
 		if !strings.Contains(page.Body, want) {
 			t.Errorf("from a link: no %s", want)
+		}
+	}
+}
+
+// Two buildings made from the same plan have the same names for everything, but every sheet belongs to one of them.
+func TestSheetOfATwinIsRefused(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	ai := ada.mayCreate()
+	house := func() string {
+		made := ai.must("create_building", map[string]any{"name": "House", "language": "en"})
+		id := at(made, "building.id").(string)
+		plan := map[string]any{"building_id": id, "base_version": at(made, "head_version.id"), "message": "x", "plan": planOfTheGuide(t)}
+		plan["confirm"] = ai.must("enter_plan", plan)["confirm"]
+		ai.must("enter_plan", plan)
+		return "/buildings/" + id + "/sheets"
+	}
+	one, two := house(), house()
+	sheet := ada.pdf(one + "/pdf?everything=on")
+	_, after, _ := strings.Cut(string(sheet), "/T (distance|")
+	name, _, _ := strings.Cut(after, ")")
+	filled := program.Fill(t, sheet, map[string]string{"distance|" + name: "300"})
+	for path, status := range map[string]int{one: 200, two: 422} {
+		if a := ada.upload(path, filled, "date", "2026-12-22"); a.Status != status {
+			t.Errorf("%s: %d, want %d", path, a.Status, status)
 		}
 	}
 }

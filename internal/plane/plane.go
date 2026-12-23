@@ -21,6 +21,10 @@ func (p P3) Round() P3 { return P3{R1(p[0]), R1(p[1]), R1(p[2])} }
 // Round rounds both coordinates to 0.1 mm.
 func (p P2) Round() P2 { return P2{R1(p[0]), R1(p[1])} }
 
+// settled is the point on a grid of a millionth of a millimetre. Points are compared and put in order there: the last
+// bits of a computed coordinate differ between processors and must not decide anything.
+func (p P2) settled() P2 { return P2{Round(p[0], 6), Round(p[1], 6)} }
+
 // At gives the point a height.
 func (p P2) At(z float64) P3 { return P3{p[0], p[1], z} }
 

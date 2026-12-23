@@ -78,7 +78,7 @@ PostgreSQL 16 or newer. Ids are UUIDv7 generated in Go. All timestamps `timestam
 | `share_links` | id, building_id, version_id (null = follows head), token_hash, label, options (jsonb), expires_at, revoked_at, views | see 7 |
 | `oauth_clients`, `grants`, `grant_buildings`, `grant_tokens`, `confirmations` | see 5 | codes and tokens stored as hashes |
 | `idempotency_keys` | account_id, key, request_hash, status, response, created_at | 24 hours |
-| `sheets` | building_id, id, account_id, record (bytea, gzip), created_at | what the numbers on a printed sheet stand for; the last 20 of a person per building. The PDF itself is not stored |
+| `sheets` | building_id, id, account_id, record (bytea, gzip), created_at | what the numbers on a printed sheet stand for; the last 20 of a person per building, 512 kB at most; they count towards `stored_bytes`. The PDF itself is not stored |
 | `mail_outbox` | id, kind, recipient, body, attempts, send_after, sent_at | body emptied after sending, final failure or refusal; never logged |
 | `rate_counters` | bucket, window_start, count | only for mail and request-form limits |
 | `audit_log` | id, at, actor_kind, actor_id, building_id, action, target, trace_id, ip_prefix, details (jsonb) | append-only: the server role has INSERT and SELECT only |
