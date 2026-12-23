@@ -119,3 +119,30 @@ func TestCreateNeedsItsOwnPermission(t *testing.T) {
 		t.Errorf("%d buildings", n)
 	}
 }
+
+// After a problem the ticks are still there. Threat: a link that opens the page with permissions ticked already.
+func TestConsentKeepsTicks(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	house, _ := ada.create("House")
+	other, _ := ada.create("Other")
+	tick := func(name, value string, on bool) string {
+		if on {
+			return `name="` + name + `" value="` + value + `" checked>`
+		}
+		return `name="` + name + `" value="` + value + `">`
+	}
+	page := ada.post("/oauth/authorize", "request", i.ask().Encode(), "decision", "allow", "create", "on", "building", house)
+	for _, want := range []string{tick("create", "on", true), tick("write", "on", false), tick("building", house, true), tick("building", other, false)} {
+		if !strings.Contains(page.Body, want) {
+			t.Errorf("after a problem: no %s", want)
+		}
+	}
+	page = ada.get("/oauth/authorize?" + i.ask().Encode() + "&write=on&create=on&building=" + house)
+	for _, want := range []string{tick("create", "on", false), tick("write", "on", false), tick("building", house, false)} {
+		if !strings.Contains(page.Body, want) {
+			t.Errorf("from a link: no %s", want)
+		}
+	}
+}

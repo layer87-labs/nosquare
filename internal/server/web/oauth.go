@@ -163,6 +163,7 @@ type consentData struct {
 	One                      bool // endpoint of one building
 	Buildings                []cardView
 	Problem                  *Problem
+	Ticked                   map[string]bool // what the person had ticked before a problem: ids of buildings, write, create
 }
 
 func (s *Server) consentPage(w http.ResponseWriter, r *http.Request, c *call) error {
@@ -194,8 +195,12 @@ func (s *Server) consent(w http.ResponseWriter, r *http.Request, c *call, query 
 		return store.ErrNotFound
 	}
 	status := http.StatusOK
-	if problem != nil {
+	if problem != nil { // only then: a link must not be able to tick anything
 		status = problem.Status
+		data.Ticked = map[string]bool{"write": r.PostForm.Get("write") == "on", "create": r.PostForm.Get("create") == "on"}
+		for _, id := range r.PostForm["building"] {
+			data.Ticked[id] = true
+		}
 	}
 	s.render(w, c, status, "consent", "consent.title", data)
 	return nil
