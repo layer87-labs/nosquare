@@ -27,9 +27,10 @@ var ranges = map[string][2]float64{
 	"cross": {200, 6000}, "height": {200, 8000}, "underside": {1000, 6000}, "opening_height": {300, 4000},
 	"sill": {0, 2500}, "bow": {-300, 300}, "thickness": {30, 1500}, "beam_size": {20, 1000}, "spacing": {200, 2000},
 	"niche": {0, 6000}, "stair": {0, 10000}, "slab": {50, 800}, "storey": {1500, 8000}, "step": {-800, 800}, "level": {-60, 60}, "lean": {-100, 100},
+	groupTape: {300, 100000}, groupLevel: {-20000, 20000}, groupDepth: {0, 5000},
 }
 
-var signedGroups = map[string]bool{"bow": true, "step": true, "level": true, "lean": true}
+var signedGroups = map[string]bool{"bow": true, "step": true, "level": true, "lean": true, groupLevel: true}
 
 // values of these groups are always written in centimetres
 var alwaysCM = signedGroups
@@ -122,13 +123,18 @@ func readCell(item *Item, cell Cell, sigma float64, rowUnit string) (float64, st
 			units = append(units, u)
 		}
 	}
-	if alwaysCM[item.Group] || (item.Expected == nil && math.Abs(number) >= 30) { // nobody writes 45 metres
+	if item.Group == groupTape { // across a garden people read metres off the tape
+		units = []string{"m", "cm"}
+	} else if alwaysCM[item.Group] || item.Group == groupDepth || (item.Expected == nil && math.Abs(number) >= 30) { // nobody writes 45 metres
 		units = []string{"cm"}
 	}
 	for _, unit := range units {
 		if mm := number * unitFactor[unit]; fits(item, mm, sigma, cell.Qualifier == "bound") {
 			return mm, unit
 		}
+	}
+	if item.Group == groupTape {
+		return number * unitFactor["m"], "m"
 	}
 	return number * 10, "cm"
 }
