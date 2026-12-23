@@ -115,7 +115,7 @@ go test ./...
 
 | Workflow | When | What |
 |---|---|---|
-| `ci` | pull requests, `main`, every week | formatting, vet, staticcheck, govulncheck, licences, private data; all tests on ARM, Windows and, except for pull requests, macOS, on Linux with the race detector; the server with PostgreSQL; 60 s per fuzz target; the viewer in a browser; the image with Docker Compose |
+| `ci` | pull requests, `main`, every week | formatting, vet, staticcheck, govulncheck, licences, private data; all tests on ARM and Windows, on Linux with the race detector, and every week or by hand on macOS; the server with PostgreSQL; 60 s per fuzz target; the viewer in a browser; the image with Docker Compose. A draft runs lint and the tests on ARM, a pull request with documentation only runs lint |
 | `ci`, started by hand | before a release | the same with ten minutes per fuzz target |
 | `site` | pull requests that touch the website | builds and tests it; it is published only when started by hand |
 | `release` | tag `v*` on `main` | `ci`, then programs, image and chart with signatures, and a draft of the release |
