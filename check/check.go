@@ -118,6 +118,12 @@ var rules = map[string]struct {
 	"angle_not_right":            {Anomaly, "corners are up to %s degrees off a right angle"},
 	"undetermined":               {Undetermined, "measurements are missing"},
 	"position_missing":           {Undetermined, "position is not known"},
+	"plot_point_unplaced":        {Undetermined, "has no place yet: measure it from two or more known points"},
+	"plot_point_ambiguous":       {Undetermined, "two places fit the measurements; a third distance tells which"},
+	"plot_height_loose":          {Undetermined, "its height is not connected to the house"},
+	"terrain_too_detailed":       {Undetermined, "has too many points for a surface; the terrain is left out"},
+	"area_impossible":            {Contradiction, "its outline crosses itself: a measurement or the order of the points is wrong"},
+	"boundary_impossible":        {Contradiction, "the boundary crosses itself: a measurement or the order of the points is wrong"},
 	"reference_not_convertible":  {Undetermined, "raw dimension cannot be converted: plaster thickness is unknown"},
 	"plan_deviation":             {PlanDeviation, "plan and survey differ by %s mm"},
 	"chain_not_closed":           {Anomaly, "dimensions add up to %s mm, the drawing says %s mm"},
@@ -207,7 +213,7 @@ func (c *checker) measurements() {
 		}
 		c.add(newFinding(s.Rule, objects))
 	}
-	rows := byID(c.b.Observations)
+	rows := byID(c.b.Rows())
 	unitOf := func(id string) string {
 		if rows[id].Kind == observation.Angle {
 			return "degrees"

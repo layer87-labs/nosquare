@@ -12,3 +12,7 @@ types:
   - {type: "net:knx_push_button", category: "node", names: {en: "KNX push button", de: "KNX-Taster"}, ifc: "IfcSwitchingDevice", size: [80, 20, 80]}
   - {type: "net:knx_presence", category: "node", names: {en: "KNX presence detector", de: "KNX-Präsenzmelder"}, ifc: "IfcSensor", size: [100, 100, 40], mount: "ceiling"}
   - {type: "net:knx_thermostat", category: "node", names: {en: "KNX room controller", de: "KNX-Raumtemperaturregler"}, ifc: "IfcController", size: [80, 20, 80]}
+  - {type: "net:control", category: "system", names: {en: "Control", de: "Steuerung"}, ifc: "IfcDistributionSystem", color: "#d98a1f", discipline: "control"}
+  - {type: "net:control_cable", category: "segment", names: {en: "Control cable", de: "Steuerleitung"}, ifc: "IfcCableSegment"}
+  - {type: "net:controller", category: "node", names: {en: "Controller", de: "Steuergerät"}, ifc: "IfcController", size: [200, 60, 150]}
+  - {type: "net:intercom", category: "node", names: {en: "Door station", de: "Türsprechstelle"}, ifc: "IfcCommunicationsAppliance", size: [120, 50, 250], outdoor: true}

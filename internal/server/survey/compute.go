@@ -223,7 +223,7 @@ func (j *job) derive(ctx context.Context, files map[string][]byte) (*building.Bu
 
 func summaryOf(b *building.Building, derived *geometry.Result) Summary {
 	s := summarize(derived.Geometry)
-	s.Observations, s.Undetermined, s.Suspects = len(b.Observations), len(derived.Report.UndeterminedPoints), len(derived.Report.Suspects)
+	s.Observations, s.Undetermined, s.Suspects = len(b.Rows()), len(derived.Report.UndeterminedPoints), len(derived.Report.Suspects)
 	return s
 }
 

@@ -495,14 +495,15 @@ func TestIdempotencyKey(t *testing.T) {
 }
 
 func TestLimitsOfAnAccount(t *testing.T) {
-	i := start(t, func(c *config.Config) { c.Limits.Buildings = 1; c.Limits.UploadBytes = 100_000 })
+	house := archive(t, "detached-house", nil)
+	i := start(t, func(c *config.Config) { c.Limits.Buildings = 1; c.Limits.UploadBytes = int64(len(house)) + 10_000 })
 	b := i.signIn("admin@example.org")
 	b.create("House")
-	a := b.api("POST", "/buildings", archive(t, "detached-house", nil), "Content-Type", "application/zip")
+	a := b.api("POST", "/buildings", house, "Content-Type", "application/zip")
 	if a.Status != 403 || field(t, a, "code") != "E_QUOTA_BUILDINGS" {
 		t.Errorf("second building: %d %s", a.Status, a.Body)
 	}
-	if a := b.api("POST", "/buildings", bytes.Repeat([]byte("x"), 120_000), "Content-Type", "application/zip"); a.Status != 413 {
+	if a := b.api("POST", "/buildings", bytes.Repeat([]byte("x"), len(house)+20_000), "Content-Type", "application/zip"); a.Status != 413 {
 		t.Errorf("large upload: %d", a.Status)
 	}
 	if a := b.upload("/buildings/new", bytes.Repeat([]byte("x"), 300_000)); a.Status != 413 || !strings.Contains(a.Body, `type="file"`) {

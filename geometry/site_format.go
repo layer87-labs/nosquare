@@ -1,0 +1,125 @@
+package geometry
+
+import (
+	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/internal/plane"
+)
+
+// Site is the plot around the house. Areas, barriers, objects and trenches are in the order of the model.
+type Site struct {
+	ID string `json:"id"`
+	building.Named
+	Box       [2]Point3     `json:"bbox"`
+	Boundary  *Boundary     `json:"boundary,omitempty"`
+	Terrain   Terrain       `json:"terrain"`
+	Areas     []*SiteArea   `json:"areas"`
+	Barriers  []*Barrier    `json:"barriers"`
+	Objects   []*SiteObject `json:"objects"`
+	Trenches  []*Trench     `json:"trenches"`
+	Crossings []Crossing    `json:"crossings"`
+}
+
+// Boundary is the edge of the plot.
+type Boundary struct {
+	Points     []string   `json:"points"`
+	Ring       []Point3   `json:"ring"`
+	Area       Quantity   `json:"area"`
+	Perimeter  float64    `json:"perimeter"`
+	Sigma      float64    `json:"sigma"`
+	Provenance Provenance `json:"provenance"`
+	Determined bool       `json:"determined"`
+}
+
+// Terrain is the surface of the plot without the house. It is not determined when no height was measured.
+type Terrain struct {
+	Facets     [][]Point3 `json:"facets"`
+	Determined bool       `json:"determined"`
+}
+
+// Ground says how deep something lies outside. Without a Depth nobody knows.
+type Ground struct {
+	Point           string     `json:"point"`
+	Terrain         float64    `json:"terrain"`
+	Depth           *float64   `json:"depth"`
+	DepthSigma      *float64   `json:"depth_sigma,omitempty"`
+	DepthProvenance Provenance `json:"depth_provenance,omitempty"`
+	Sigma           float64    `json:"sigma"` // of the place in plan
+}
+
+// SiteItem is what everything on the plot has in common.
+type SiteItem struct {
+	ID string `json:"id"`
+	building.Named
+	Type       string         `json:"type"`
+	Points     []string       `json:"points"`
+	Sigma      float64        `json:"sigma"`
+	Props      map[string]any `json:"props"`
+	State      building.State `json:"state"`
+	Provenance Provenance     `json:"provenance"`
+	Determined bool           `json:"determined"`
+}
+
+// SiteArea is a lawn, bed, terrace, driveway, path or pond.
+type SiteArea struct {
+	SiteItem
+	Ring   []Point3   `json:"ring"`
+	Facets [][]Point3 `json:"facets"` // without the house and without what lies on top
+	Area   Quantity   `json:"area"`
+}
+
+// Barrier is a fence, garden wall, hedge or gate.
+type Barrier struct {
+	SiteItem
+	Line   []Point3 `json:"line"`
+	Closed bool     `json:"closed"`
+	Length float64  `json:"length"`
+	Height Quantity `json:"height"`
+	Width  Quantity `json:"width"`
+	Solids []Solid  `json:"solids"`
+}
+
+// SiteObject is a tree, an outbuilding or something else that stands on the plot.
+type SiteObject struct {
+	SiteItem
+	Position       Point3     `json:"position"`
+	Size           [3]float64 `json:"size"` // of a tree: crown, trunk, height
+	SizeProvenance Provenance `json:"size_provenance"`
+	Ring           []Point3   `json:"ring,omitempty"`
+	Solids         []Solid    `json:"solids"`
+}
+
+// Trench is shared by all lines whose route follows it.
+type Trench struct {
+	SiteItem
+	Line     []Point3  `json:"line"`
+	Ground   []*Ground `json:"ground"` // one per point
+	Width    Quantity  `json:"width"`
+	Length   float64   `json:"length"`
+	Segments []string  `json:"segments"`
+}
+
+// Crossing is a place where two lines cross in plan.
+type Crossing struct {
+	Segments  [2]string   `json:"segments"`
+	At        plane.P2    `json:"at"`
+	Depths    [2]*float64 `json:"depths"`
+	Clearance *float64    `json:"clearance"` // between the tops of both
+}
+
+// items lists everything on the plot.
+func (s *Site) items() []*SiteItem {
+	var all []*SiteItem
+	for _, x := range s.Areas {
+		all = append(all, &x.SiteItem)
+	}
+	for _, x := range s.Barriers {
+		all = append(all, &x.SiteItem)
+	}
+	for _, x := range s.Objects {
+		all = append(all, &x.SiteItem)
+	}
+	for _, x := range s.Trenches {
+		all = append(all, &x.SiteItem)
+	}
+	return all
+}

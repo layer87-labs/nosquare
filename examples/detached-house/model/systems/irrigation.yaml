@@ -1,0 +1,162 @@
+system:
+  id: "sys-irrigation"
+  type: "plumb:irrigation"
+  name: "Irrigation"
+  names: {de: "Bewässerung"}
+  medium: "water"
+  source: "n-irrigation-valve"
+  fed_by: "sys-cold-water"
+points:
+  - id: "p-irrigation-wall"
+    kind: "route"
+    placement: {host: {room: "r-utility", edge: ["p-utility-2", "p-utility-3"]}, anchor: "p-utility-2"}
+nodes:
+  - id: "n-irrigation-valve"
+    type: "plumb:shut_off_valve"
+    name: "Garden water shut-off"
+    names: {de: "Absperrung Gartenwasser"}
+    placement: {host: {room: "r-utility", edge: ["p-utility-2", "p-utility-3"]}, anchor: "p-utility-2"}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}]
+    props: {plumb.flow: 45}
+  - id: "n-valve-box"
+    type: "plumb:valve_box"
+    name: "Valve box"
+    names: {de: "Ventilkasten"}
+    placement: {host: {point: "p-water-2"}}
+    ports:
+      - {id: "in", role: "in"}
+      - {id: "out-1", role: "out"}
+      - {id: "out-2", role: "out"}
+      - {id: "out-3", role: "out"}
+      - {id: "out-4", role: "out"}
+  - id: "n-valve-south"
+    type: "plumb:zone_valve"
+    name: "Zone 1: lawn south"
+    names: {de: "Zone 1: Rasen Süd"}
+    placement: {host: {point: "p-valve-2"}}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}]
+  - id: "n-valve-north"
+    type: "plumb:zone_valve"
+    name: "Zone 2: lawn north"
+    names: {de: "Zone 2: Rasen Nord"}
+    placement: {host: {point: "p-valve-1"}}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}]
+  - id: "n-valve-bed"
+    type: "plumb:zone_valve"
+    name: "Zone 3: bed"
+    names: {de: "Zone 3: Beet"}
+    placement: {host: {point: "p-valve-3"}}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}]
+  - id: "n-sprinkler-se"
+    type: "plumb:sprinkler"
+    name: "Sprinkler 1"
+    names: {de: "Regner 1"}
+    placement: {host: {point: "p-lawn-2"}, turn: 135}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}]
+    props: {plumb.radius: 8, plumb.arc: 90, plumb.flow: 9}
+  - id: "n-sprinkler-sw"
+    type: "plumb:sprinkler"
+    name: "Sprinkler 2"
+    names: {de: "Regner 2"}
+    placement: {host: {point: "p-lawn-1"}, turn: 45}
+    ports: [{id: "in", role: "in"}]
+    props: {plumb.radius: 8, plumb.arc: 90, plumb.flow: 9}
+  - id: "n-sprinkler-ne"
+    type: "plumb:sprinkler"
+    name: "Sprinkler 3"
+    names: {de: "Regner 3"}
+    placement: {host: {point: "p-lawn-3"}, turn: 225}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}]
+    props: {plumb.radius: 8, plumb.arc: 90, plumb.flow: 9}
+  - id: "n-sprinkler-nw"
+    type: "plumb:sprinkler"
+    name: "Sprinkler 4"
+    names: {de: "Regner 4"}
+    placement: {host: {point: "p-lawn-4"}, turn: 315}
+    ports: [{id: "in", role: "in"}]
+    props: {plumb.radius: 8, plumb.arc: 90, plumb.flow: 9}
+  - id: "n-drip-start"
+    type: "plumb:junction"
+    name: "Start of the drip line"
+    names: {de: "Beginn Tropfschlauch"}
+    placement: {host: {point: "p-drip-1"}}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}]
+  - id: "n-drip-end"
+    type: "plumb:line_end"
+    name: "End of the drip line"
+    names: {de: "Ende Tropfschlauch"}
+    placement: {host: {point: "p-drip-2"}}
+    ports: [{id: "in", role: "in"}]
+  - id: "n-garden-hydrant"
+    type: "plumb:garden_hydrant"
+    name: "Water point west"
+    names: {de: "Wassersteckdose West"}
+    placement: {host: {point: "p-hydrant"}}
+    ports: [{id: "in", role: "in"}]
+segments:
+  - id: "g-irrigation-main"
+    type: "plumb:pipe"
+    from: "n-irrigation-valve/out"
+    to: "n-valve-box/in"
+    route: [{via: "p-irrigation-wall"}, {via: "p-water-out"}, {via: "p-water-1"}]
+    props: {core.size: [32], core.material: "PE"}
+  - id: "g-irrigation-v1"
+    type: "plumb:pipe"
+    from: "n-valve-box/out-1"
+    to: "n-valve-south/in"
+    route: []
+    props: {core.size: [25], core.material: "PE"}
+  - id: "g-irrigation-v2"
+    type: "plumb:pipe"
+    from: "n-valve-box/out-2"
+    to: "n-valve-north/in"
+    route: []
+    props: {core.size: [25], core.material: "PE"}
+  - id: "g-irrigation-v3"
+    type: "plumb:pipe"
+    from: "n-valve-box/out-3"
+    to: "n-valve-bed/in"
+    route: []
+    props: {core.size: [25], core.material: "PE"}
+  - id: "g-zone-south-1"
+    type: "plumb:pipe"
+    from: "n-valve-south/out"
+    to: "n-sprinkler-se/in"
+    route: [{via: "p-zone-1"}]
+    props: {core.size: [25], core.material: "PE"}
+  - id: "g-zone-south-2"
+    type: "plumb:pipe"
+    from: "n-sprinkler-se/out"
+    to: "n-sprinkler-sw/in"
+    route: []
+    props: {core.size: [25], core.material: "PE"}
+  - id: "g-zone-north-1"
+    type: "plumb:pipe"
+    from: "n-valve-north/out"
+    to: "n-sprinkler-ne/in"
+    route: [{via: "p-zone-2"}]
+    props: {core.size: [25], core.material: "PE"}
+  - id: "g-zone-north-2"
+    type: "plumb:pipe"
+    from: "n-sprinkler-ne/out"
+    to: "n-sprinkler-nw/in"
+    route: []
+    props: {core.size: [25], core.material: "PE"}
+  - id: "g-drip-feed"
+    type: "plumb:pipe"
+    from: "n-valve-bed/out"
+    to: "n-drip-start/in"
+    route: []
+    props: {core.size: [20], core.material: "PE"}
+  - id: "g-drip"
+    type: "plumb:drip_line"
+    from: "n-drip-start/out"
+    to: "n-drip-end/in"
+    route: []
+    props: {core.size: [16], plumb.flow: 12}
+  - id: "g-hydrant"
+    type: "plumb:pipe"
+    from: "n-valve-box/out-4"
+    to: "n-garden-hydrant/in"
+    route: [{via: "p-hydrant-1"}]
+    props: {core.size: [25], core.material: "PE"}

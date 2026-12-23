@@ -48,6 +48,7 @@ type Building struct {
 	Systems  []*System
 	Bindings []Binding
 	Fittings []Fitting
+	Plot     *Plot // nil: nothing is known around the house
 	Findings []Finding
 	Entries  []Entry
 	Boards   []*Board
@@ -57,7 +58,8 @@ type Building struct {
 
 	Files    []File
 	Sessions []Session
-	// Observations are the active ones of all sessions: those that nothing supersedes.
+	// Observations are the active ones of all sessions: those that nothing supersedes. What gives a point of the plot
+	// its place or height is in Plot.Observations instead.
 	Observations []*observation.Observation
 
 	index            map[string]entry
@@ -279,7 +281,7 @@ func (l *loader) model(ctx context.Context) error {
 			if name == l.configFile {
 				currentKey(node)
 			}
-			if errors.Is(err, fs.ErrNotExist) && name == fittingsPath {
+			if errors.Is(err, fs.ErrNotExist) && (name == fittingsPath || name == plotPath) {
 				continue // optional
 			}
 			if errors.Is(err, fs.ErrNotExist) {
@@ -356,6 +358,7 @@ func decodeObservation(node *canon.Node, place string) (*observation.Observation
 	if err := node.Decode(row); err != nil {
 		return nil, fault.List{fault.Wrap(fault.Schema, place, err)}
 	}
+	row.AlongKnown = node.Get("along") != nil
 	if row.Kind == observation.Property {
 		if err := node.Get("value").Decode(&row.Content); err != nil {
 			return nil, fault.List{fault.Wrap(fault.Schema, place, err)}
@@ -464,6 +467,7 @@ func (l *loader) finish() {
 		}
 	}
 	b.Observations = observation.Active(b.Observations)
+	b.takeOutside()
 	for _, o := range b.Observations {
 		if wall := cmpOr(o.Wall, o.Target.Wall); wall != "" {
 			b.wallObservations[wall] = append(b.wallObservations[wall], o)

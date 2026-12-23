@@ -111,7 +111,7 @@ type Origin struct{ Source, By, Date string }
 func Rows(b *building.Building, settings []Setting, from Origin) ([]*canon.Node, error) {
 	type about struct{ target, key string }
 	active := map[about]*observation.Observation{}
-	for _, o := range b.Observations {
+	for _, o := range b.Rows() {
 		if o.Kind == observation.Property {
 			active[about{o.Target.ID, o.Param}] = o
 		}

@@ -69,7 +69,7 @@ func (a *app) derive(ctx context.Context, store building.Reader) (*building.Buil
 	if err != nil {
 		return nil, nil, err
 	}
-	a.log.DebugContext(ctx, "derived", "building", b.Info.ID, "observations", len(b.Observations),
+	a.log.DebugContext(ctx, "derived", "building", b.Info.ID, "observations", len(b.Rows()),
 		"load", loaded.Sub(start), "derive", time.Since(loaded))
 	return b, g, nil
 }

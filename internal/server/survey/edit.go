@@ -694,10 +694,10 @@ func difference(before, after *building.Building) Difference {
 		}
 	}
 	rows := map[string]bool{}
-	for _, o := range before.Observations {
+	for _, o := range before.Rows() {
 		rows[o.ID] = true
 	}
-	for _, o := range after.Observations {
+	for _, o := range after.Rows() {
 		if rows[o.ID] {
 			delete(rows, o.ID)
 		} else {

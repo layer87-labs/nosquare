@@ -71,7 +71,7 @@ func (c *checker) drawings() {
 	slices.SortStableFunc(chains, func(a, b *observation.Observation) int {
 		return cmp.Or(observation.CompareIssue(a, b), cmp.Compare(a.ID, b.ID))
 	})
-	rowsThatCount := byID(c.b.Observations)
+	rowsThatCount := byID(c.b.Rows())
 	counted := slices.DeleteFunc(slices.Clone(chains), func(o *observation.Observation) bool { return rowsThatCount[o.ID] == nil })
 	// in the order in which one mistake explains the next difference
 	d := &differences{checker: c, finished: geometry.FinishedHeights(c.b)}
@@ -90,7 +90,7 @@ func (c *checker) drawings() {
 		}
 	}
 	d.report()
-	for _, o := range c.b.Observations {
+	for _, o := range c.b.Rows() {
 		if o.Kind == observation.Note && o.Question {
 			c.add(newFinding("open_question", []string{o.ID}, o.Note))
 		}

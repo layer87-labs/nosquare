@@ -1,4 +1,4 @@
-# geometry.json, format 1.3
+# geometry.json, format 1.4
 
 The contract between the core and every view (viewer, drawings, exports). The authority is the JSON Schema
 [`schema/geometry.schema.json`](../schema/geometry.schema.json); every field has its meaning there. This page explains the ideas behind it. Real files: `examples/*/derived/geometry.json`.
@@ -11,6 +11,8 @@ The contract between the core and every view (viewer, drawings, exports). The au
 - 1.1 added `names`, `building.ground`, `materials`, `node.mount`, `segment.storeys`, `opening.sashes`, `system.fed_by`, the solid roles `under_wall` and `string`, `roof.cheeks` and `discipline`, `shut_off`, `appearance`, `mount` on types.
 
 **1.1** adds `ceiling.void`, `storeys[].outline_parts`, `types[].outdoor` and the ceiling kind `roof`. The first three are present only where they apply.
+
+**1.4** adds the plot: the key `site`, and `ground` and `coverage` on lines and devices outside. All of it is absent without a plot.
 
 **1.3** adds properties, objects of one's own and niches. Files of buildings without them differ from 1.2 in the version only.
 
@@ -42,6 +44,29 @@ The contract between the core and every view (viewer, drawings, exports). The au
 | Ids | permanent; use them as the key for selection, never the name |
 | Angles | counter-clockwise from +x. `north_deg` is the direction of north; `null` when unknown |
 
+## The plot
+
+`site` is there when the building has a plot. The house does not change with it: `building.bbox`, storeys and rooms are the same with and without. Everything in `site` carries `sigma` (place in plan, mm), `provenance`, `determined` and, where it is an object, `state` and `props`.
+
+| Key | Content |
+|---|---|
+| `id`, `name`, `names`, `bbox` | the plot, and the box around everything on it including lines |
+| `boundary` | `points` (ids), `ring` (with the terrain height), `area` (quantity, m²), `perimeter`; absent when the boundary is not known |
+| `terrain` | `facets` of the surface without the house, `determined: false` when no height was measured |
+| `areas` | lawn, bed, terrace, driveway, path, water: `ring`, `facets` (on the terrain), `area` |
+| `barriers` | fence, garden wall, hedge, gate: `line` on the terrain, `closed`, `length` (of a gate its opening), `height`, `width`, `solids` |
+| `objects` | trees (`crown`, `trunk`, `height`) and outbuildings (`ring`, `solids`): `position` |
+| `trenches` | `line` on the terrain, `width`, `ground` per point of the line as for lines below, `segments` that lie in it, `length` |
+| `crossings` | two segments that cross or run into each other in plan: `segments`, `at` (x, y), `depths` of both (`null`: unknown), `clearance` between them in height. Between two points of a line both numbers are interpolated in a straight line; the terrain in between may differ |
+
+**Lines outside** are segments of their system like all others. `ground` is parallel to `polyline`: `null` for a point inside the house or at the port of a device, otherwise
+
+```json
+{"point": "p-tr-2", "terrain": -420, "depth": 620, "depth_sigma": 30, "depth_provenance": "survey", "sigma": 41}
+```
+
+`terrain` is the height of the surface there, `depth` how far the top of the line lies below it, `null` when nobody knows; the polyline then runs at the surface, and a view has to show that. `sigma` is how far the place in plan may be off. A device outside has `storey` and `room` empty and the same `ground`. `length_outside` is the part of the length from the wall on. A device counts from its top: `depth` is how far that lies below the terrain. A sprinkler has `coverage`: the ring it waters.
+
 ## How sure is it
 
 Every object carries `determined` and `provenance`, every measured value `sigma` (1 σ) as well.
@@ -70,6 +95,7 @@ An object that cannot be placed at all is left out; `derived/report.json` and `n
 | `elements` | columns, beams, joists, chimneys, lifts, fixtures: a box or a set of solids |
 | `slab_openings` | holes in slabs that belong to no stair; everything is already cut, the outline is for plans |
 | `systems` | one entry per network: `nodes`, `segments`, `controls` |
+| `site` | since 1.4: the plot around the house, see below; absent without one |
 | `grid` | named axes |
 | `objects` | since 1.3: shapes of free objects by key, shared by all elements that look the same |
 | `properties` | since 1.3: the registered properties that occur in `props`: names, kind, unit, the types they belong to (`for`), names of the values that occur |

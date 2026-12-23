@@ -39,9 +39,10 @@ const (
 	Plumbing   Group = "plumbing"
 	Other      Group = "other"
 	Surfaces   Group = "surfaces"
+	Outdoors   Group = "outdoors"
 )
 
-var groups = []Group{Windows, Doors, Electrical, Frames, Heating, Plumbing, Other, Surfaces}
+var groups = []Group{Windows, Doors, Electrical, Frames, Heating, Plumbing, Other, Surfaces, Outdoors}
 
 // GroupName is the heading of a group.
 func GroupName(g Group, lang string) string {
@@ -60,6 +61,8 @@ func GroupName(g Group, lang string) string {
 		return i18n.T(lang, "Water")
 	case Surfaces:
 		return i18n.T(lang, "Surfaces")
+	case Outdoors:
+		return i18n.T(lang, "Outdoors")
 	}
 	return i18n.T(lang, "Other")
 }
@@ -199,6 +202,7 @@ func Of(b *building.Building, g *geometry.Result, sel Selection, lang string) (*
 	c.openings()
 	doubled := c.fittings()
 	c.surfaces()
+	c.outdoors()
 
 	list := &List{Building: cmp.Or(deref(g.Geometry.Building.Name), g.Geometry.Building.ID), Lang: lang, Lines: []Line{}, Gaps: []Gap{}}
 	for _, l := range c.lines {
@@ -342,6 +346,9 @@ func deref(s *string) string {
 func round2(v float64) float64 { return math.Round(v*100) / 100 }
 
 func (c *counter) roomName(id string) string {
+	if id == outside {
+		return i18n.T(c.lang, "Outside")
+	}
 	r := c.rooms[id]
 	if r == nil {
 		return id
@@ -749,7 +756,7 @@ func (c *counter) fittings() []string {
 		nodes = append(nodes, s.Nodes...)
 	}
 	for _, n := range nodes {
-		if n.State == building.Removed {
+		if n.State == building.Removed || n.Ground != nil {
 			continue
 		}
 		placed[[2]string{n.Room, n.Type}] = true

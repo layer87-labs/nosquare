@@ -3,19 +3,20 @@ package plane
 import (
 	"math"
 	"math/big"
+	"slices"
 
 	"github.com/layer87-labs/nosquare/fault"
 )
 
-// maxTriangulated limits the corners of an uneven floor: the time grows with the cube of their number.
-const maxTriangulated = 500
+// MaxCorners limits the corners of an uneven floor: the time grows with the cube of their number.
+const MaxCorners = 500
 
 // triangulate covers a ring with triangles of its vertex indices, each counter-clockwise. The ring is cut ear by ear;
 // then edges are flipped until every triangle is as compact as possible (constrained Delaunay), which makes the
 // result independent of the order of cutting. The coordinates have to be rounded to tenths.
 func (k *Kit) triangulate(r Ring) [][3]int {
-	if len(r) > maxTriangulated {
-		k.Fail(fault.New(fault.Limit, k.place, "an uneven surface may have %d corners, this one has %d", maxTriangulated, len(r)))
+	if len(r) > MaxCorners {
+		k.Fail(fault.New(fault.Limit, k.place, "an uneven surface may have %d corners, this one has %d", MaxCorners, len(r)))
 		return nil
 	}
 	t := triangulation{pts: make([][2]int64, len(r))}
@@ -28,6 +29,61 @@ func (k *Kit) triangulate(r Ring) [][3]int {
 	}
 	t.improve()
 	return t.triangles
+}
+
+// Terrain covers a ring with triangles that also use the points inside it. Points on the ring or outside are left out.
+func (k *Kit) Terrain(ring, inside []P3) [][]P3 {
+	if len(ring)+len(inside) > MaxCorners {
+		k.Fail(fault.New(fault.Limit, k.place, "an uneven surface may have %d corners, this one has %d", MaxCorners, len(ring)+len(inside)))
+		return nil
+	}
+	all := slices.Concat(ring, inside)
+	t := triangulation{pts: make([][2]int64, len(all))}
+	for i, p := range all {
+		t.pts[i] = [2]int64{int64(math.Round(p[0] * 10)), int64(math.Round(p[1] * 10))}
+	}
+	corners := t.pts
+	t.pts = corners[:len(ring)]
+	if !t.clip(k, PlanRing(ring).DoubleArea() > 0) {
+		k.Fail(fault.New(fault.Geometry, k.place, "the boundary crosses itself"))
+		return nil
+	}
+	t.pts = corners
+	for v := len(ring); v < len(all); v++ {
+		t.insert(v)
+	}
+	t.improve()
+	result := make([][]P3, len(t.triangles))
+	for i, f := range t.triangles {
+		result[i] = startLow([]P3{all[f[0]], all[f[1]], all[f[2]]})
+	}
+	slices.SortFunc(result, func(a, b []P3) int { return slices.CompareFunc(a, b, comparePoint3) })
+	return result
+}
+
+// insert splits the triangle around a point, or the two on both sides of the edge it lies on.
+func (t *triangulation) insert(v int) {
+	var result [][3]int
+	for _, f := range t.triangles {
+		a, b, c := f[0], f[1], f[2]
+		around := [3]int64{t.turn(a, b, v), t.turn(b, c, v), t.turn(c, a, v)}
+		zero := 0
+		for _, s := range around {
+			if s == 0 {
+				zero++
+			}
+		}
+		if min(around[0], around[1], around[2]) < 0 || zero > 1 { // not here, or a corner that is there already
+			result = append(result, f)
+			continue
+		}
+		for i, s := range around {
+			if s > 0 {
+				result = append(result, [3]int{f[i], f[(i+1)%3], v})
+			}
+		}
+	}
+	t.triangles = result
 }
 
 type triangulation struct {

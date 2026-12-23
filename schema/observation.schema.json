@@ -161,7 +161,8 @@
       ]
     },
     "along": {
-      "type": "number"
+      "type": "number",
+      "description": "position: from the anchor of its host edge; offset: from the first point of the chord towards the second"
     },
     "height": {
       "type": "number"

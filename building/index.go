@@ -23,13 +23,14 @@ const (
 	categorySegment  = "segment"
 	categoryControl  = "control"
 	categoryFitting  = "fitting"
+	categoryPlot     = "plot"
 )
 
 var prefixes = map[string]string{
 	categoryStorey: "s-", categoryRoom: "r-", categoryPoint: "p-", categoryWall: "w-", categoryOpening: "op-",
 	categoryElement: "e-", categoryNode: "n-", categorySegment: "g-", categorySystem: "sys-", categoryBuildUp: "b-",
 	categoryControl: "c-", categoryAxis: "ax-", categoryBuilding: "bldg-",
-	categoryFitting: "fit-",
+	categoryFitting: "fit-", categoryPlot: "plot-",
 }
 
 func (l *loader) add(category, id string, object any, file, owner string) {
@@ -177,6 +178,8 @@ func (l *loader) file(f File, described map[string]int) error {
 			l.add(categoryControl, s.Controls[i].ID, &s.Controls[i], f.Path, s.ID)
 		}
 		b.Systems = append(b.Systems, s)
+	case "plot.yaml":
+		return l.plot(f)
 	case "fittings.yaml":
 		var content struct {
 			Fittings []Fitting `json:"fittings"`
