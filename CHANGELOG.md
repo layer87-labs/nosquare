@@ -7,6 +7,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Server: measuring sheets in the browser. Print one for a storey or single rooms, upload it filled in, compare the values, store them.
 - Server: floor plans, sections and elevations as a PDF from the page of a building.
 - Server: new buildings start in the browser, or by an AI client that has been allowed to create them. Such a client can draw the rooms from a floor plan.
+- Bill of quantities (`nosquare quantities`): windows and doors by size and way of opening, sockets, switches and frames, radiators, floor and wall areas, with what is not recorded; as text, CSV, XLSX or PDF. Fittings can be counted per room without placing them (`nosquare count set`, or dictated).
 
 ## 0.1.0 (2026-12-24)
 
@@ -20,5 +21,4 @@ First version.
 - Pipes, cables and valves as a network: what shuts off what.
 - Properties such as glazing, and free objects such as shelves from templates.
 - Optional server for several people: sign-in by mail link, sharing with roles, versions, export and deletion, and a connection for AI clients (MCP). With Docker Compose and a Helm chart.
-- Bill of quantities (`nosquare quantities`): windows and doors by size and way of opening, sockets, switches and frames, radiators, floor and wall areas, with what is not recorded; as text, CSV, XLSX or PDF. Fittings can be counted per room without placing them (`nosquare count set`, or dictated).
 - Skill for AI agents. Messages in English and German.
