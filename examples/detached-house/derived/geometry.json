@@ -338,7 +338,7 @@
  "format": "nosquare-geometry",
  "generator": {"solver": "robust-3", "tool": "nosquare", "version": "0.2.0"},
  "grid": [],
- "input_hash": "d979755d637c261724bb7163882d24944cfc293c2cd3d70383bb30a2a8ba0aa2",
+ "input_hash": "64f9cf70eb8f5eeb76e6a3b9be0ea9bec607f1f3b35ab2aa8b9d9f22cfd9965e",
  "locale": "en",
  "materials": {
   "EPS": {"category": "insulation", "color": "#eef0f2", "names": {"de": "EPS-Dämmung", "en": "EPS"}, "registered": true},
@@ -7941,7 +7941,7 @@
    "fed_by": null,
    "foreign_nodes": [],
    "id": "sys-supply",
-   "length": 2150,
+   "length": 6701.4,
    "medium": null,
    "name": "Electrical supply",
    "names": {"de": "Stromzuführung"},
@@ -7990,7 +7990,8 @@
       {"id": "out-6", "position": [6965, 6060, 1400], "role": "out"},
       {"id": "out-7", "position": [6965, 6060, 1400], "role": "out"},
       {"id": "out-8", "position": [6965, 6060, 1400], "role": "out"},
-      {"id": "out-9", "position": [6965, 6060, 1400], "role": "out"}
+      {"id": "out-9", "position": [6965, 6060, 1400], "role": "out"},
+      {"id": "sub", "position": [6965, 6060, 1400], "role": "out"}
      ],
      "position": [6965, 6060, 1400],
      "props": {},
@@ -8000,6 +8001,29 @@
      "size": [550, 200, 1100],
      "state": "existing",
      "storey": "s-ground",
+     "surface": null,
+     "type": "elec:board"
+    },
+    {
+     "determined": true,
+     "direction": [1, 0],
+     "element": null,
+     "gang": null,
+     "hidden": false,
+     "id": "n-board-upper",
+     "mount": "wall",
+     "mounting_height": 1400,
+     "name": "Sub-board upper floor",
+     "names": {"de": "Unterverteiler Dachgeschoss"},
+     "ports": [{"id": "in", "position": [3805, 4360, 4200], "role": "in"}],
+     "position": [3805, 4360, 4200],
+     "props": {},
+     "provenance": "plan",
+     "room": "r-landing",
+     "sigma": 42.4,
+     "size": [550, 200, 1100],
+     "state": "existing",
+     "storey": "s-upper",
      "surface": null,
      "type": "elec:board"
     }
@@ -8021,7 +8045,8 @@
      "storeys": ["s-ground"],
      "to": "n-board/in",
      "type": "elec:cable"
-    }
+    },
+    {"determined": true, "from": "n-board/sub", "id": "g-supply-2", "length": 4551.4, "name": null, "points": [null, null], "polyline": [[6965, 6060, 1400], [3805, 4360, 4200]], "props": {"core.size": [15], "elec.cable": "NYM-J 5x6"}, "provenance": "plan", "sigma": 42.4, "size": [15], "state": "existing", "storeys": ["s-ground", "s-upper"], "to": "n-board-upper/in", "type": "elec:cable"}
    ],
    "source": "n-power-entry",
    "type": "elec:supply"

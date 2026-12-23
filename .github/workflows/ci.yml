@@ -182,7 +182,9 @@ jobs:
               ./solve:FuzzSolve
               ./internal/plane:FuzzShapes
               ./geometry:FuzzDerive
+              ./building:FuzzBoards
               ./quantity:FuzzParse
+              ./canon:FuzzJSON
           - part: 3
             targets: >-
               ./building:FuzzFittings
@@ -289,3 +291,23 @@ jobs:
       - if: failure()
         working-directory: deploy/compose
         run: docker compose logs --tail 100
+
+  # The one result to look at, and the check that main requires. A job may be skipped only where `scope` says so. For a
+  # draft it has another name, so that a pull request just marked as ready cannot be merged on the results of the draft.
+  ok:
+    name: ${{ github.event.pull_request.draft && 'ci ok (draft)' || 'ci ok' }}
+    if: always()
+    needs: [scope, lint, test, race, server, fuzz, viewer, image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r '.scope.outputs as $scope | to_entries[]
+            | (.key == "test" and $scope.tests == "false" or
+               (.key | IN("scope", "lint", "test") | not) and $scope.everything == "false") as $may_skip
+            | (.value.result == "success" or .value.result == "skipped" and $may_skip) as $fine
+            | "\(if $fine then "ok" else "NOT OK" end)  \(.key): \(.value.result)"' <<< "$NEEDS" | tee results
+          test -s results
+          ! grep -q '^NOT OK' results

@@ -798,3 +798,4 @@
 {"id": "o-plan-0798", "kind": "position", "target": "p-network-9-1", "along": 1195, "height": -150, "depth": 0, "sigma": 30, "instrument": "plan", "source": "plan"}
 {"id": "o-plan-0799", "kind": "position", "target": "p-network-9-2", "along": 1555, "height": -150, "depth": 0, "sigma": 30, "instrument": "plan", "source": "plan"}
 {"id": "o-plan-0800", "kind": "position", "target": "p-network-9-3", "along": 1555, "height": -150, "depth": 700, "sigma": 30, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0801", "kind": "position", "target": "n-board-upper", "along": 300, "height": 1400, "depth": 0, "sigma": 30, "instrument": "plan", "source": "plan"}
