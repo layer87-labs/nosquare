@@ -174,3 +174,22 @@ button.line:hover { background: var(--hover); }
 summary { cursor: pointer; }
 details[open] > summary + * { margin-top: 14px; }
 .line .amount { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Distribution boards: one unit of the drawing is a module of the rail. */
+.rail { overflow-x: auto; }
+.rail svg { display: block; min-width: 100%; height: auto; }
+.rail .bar-of-row { fill: var(--border); }
+.rail .device rect { fill: var(--card); stroke: var(--border-strong); }
+.rail .device text { fill: var(--fg); font-size: 9px; text-anchor: middle; }
+.rail .device .mark { font-size: 10.5px; font-weight: 600; }
+.rail .protects rect { fill: var(--hover); }
+.rail .empty-place rect { stroke-dasharray: 3 3; fill: none; }
+.rail .behind rect { stroke: var(--accent); stroke-width: 1.5; }
+.rail .chosen rect { fill: var(--accent); stroke: var(--accent); }
+.rail .chosen text { fill: var(--card); }
+a.line { text-decoration: none; }
+a.line:hover { background: var(--hover); }
+a.line[aria-current=true] { border-color: var(--accent); background: var(--hover); }
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; overflow-wrap: anywhere; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; }

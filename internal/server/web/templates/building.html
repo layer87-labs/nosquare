@@ -5,6 +5,7 @@
     <p class="muted small">{{.Data.Shown.Info.Storeys}} {{.T "buildings.storeys"}} · {{.Data.Shown.Info.Rooms}} {{.T "buildings.rooms"}} · {{.Area .Data.Shown.Info.NetArea 1}} {{.T "building.area"}} · {{.Data.Shown.Info.Observations}} {{.T "building.observations"}}</p></div>
   <div class="pair">{{if .Data.Shown.Info.Rooms}}<a class="btn" href="/buildings/{{$b.ID}}/sheets">{{.T "sheets.title"}}</a>
     <a class="btn" href="/buildings/{{$b.ID}}/quantities">{{.T "quantities.title"}}</a>
+    <a class="btn" href="/buildings/{{$b.ID}}/boards">{{.T "boards.title"}}</a>
     <a class="btn" href="/buildings/{{$b.ID}}/todo">{{.T "todo.title"}}</a>
     <a class="btn" href="/buildings/{{$b.ID}}/view{{if not .Data.Head}}?version={{.Data.Shown.ID}}{{end}}">{{.T "building.full"}}</a>{{end}}
     {{if $b.CanWrite}}<a class="btn primary" href="/buildings/{{$b.ID}}/new">{{.T "upload.version"}}</a>{{end}}</div>

@@ -220,8 +220,8 @@ func rename(name string) []any {
 }
 
 const (
-	readTools  = "building_status check drawing_link list_buildings next_measurements quantities read_model sheet_link todo_list view_link"
-	writeTools = "add_observations building_status check drawing_link edit_model enter_plan import_sheet list_buildings next_measurements quantities read_model sheet_link todo_list view_link write_entry"
+	readTools  = "boards building_status check drawing_link list_buildings next_measurements quantities read_model sheet_link todo_list view_link"
+	writeTools = "add_observations boards building_status check drawing_link edit_model enter_plan import_sheet list_buildings next_measurements quantities read_model sheet_link todo_list view_link write_entry"
 )
 
 func TestAnAIWorksOnABuilding(t *testing.T) {

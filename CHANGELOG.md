@@ -10,6 +10,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Live view (`nosquare view --live`): lamps, open windows and doors, temperatures and valves in the 3D view, read from your own Home Assistant. Read only, and nothing of it leaves your computer: see [docs/live-view.md](docs/live-view.md).
 - Distribution boards: record what is in a box, row by row and module by module, what each device protects or switches and what feeds it, also over sub-boards and patch panels (`nosquare board add`, `set`, `remove`, `list`). This is documentation and no proof that anything is dead.
 - A sheet for the door of the box (`nosquare board print`): the box drawn row by row with colours for each residual current device, and a table of number, rooms, what, protection and phase; A4 portrait or landscape, German or English.
+- Server: the distribution boards as a page. It tells which breaker a socket, a light, a line or a room is on and what goes off with a device, marks that in the 3D view, and offers the sheet for the door. AI clients ask the same with `boards`.
 
 ## 0.2.0 (2026-12-24)
 
