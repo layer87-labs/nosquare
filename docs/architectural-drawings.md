@@ -51,12 +51,12 @@ Additions specific to this tool, shown on every sheet:
 ## 3. What `nosquare draw` makes
 
 ```
-nosquare draw <building> [--type plan|section|elevation|site|room|systems|structure ... | --all]
+nosquare draw <building> [--type plan|section|elevation|site|outdoor|room|systems|structure ... | --all]
              [--scale 1:50] [--precision 1] [--format pdf|svg|dxf] [--lang de|en]
-             [--storey s-ground] [--room r-kitchen] [--furniture] [--at X,Y,X,Y] [--out DIR] [--date D] [--author A]
+             [--storey s-ground] [--room r-kitchen] [--furniture] [--show house|plot] [--at X,Y,X,Y] [--out DIR] [--date D] [--author A]
 ```
 
-Flags may stand before the command, and before or after the directory. `--furniture` shows free objects in the plans of storeys and rooms, in thin lines as seen from above.
+Flags may stand before the command, and before or after the directory. `--furniture` shows free objects in the plans of storeys and rooms, in thin lines as seen from above. `--show plot` draws the plot around the house in floor plans, services plans, sections and elevations; `--show house` leaves it out of the site plan. Without the flag a site plan has the plot and everything else the house alone; lines that lead outside then end at its wall.
 
 Input is only the geometry (`docs/geometry-format.md`): a building directory, or a `geometry.json` file. Files go to `drawings/` in the building, one per sheet. The same input gives the same bytes. Without `--scale`, buildings up to 20 m get 1:50 and larger ones 1:100; a room sheet gets 1:20 if it fits on A3, otherwise 1:25 or 1:50 on A2. The title block states the day of the last observation (`--date` sets another one); a `geometry.json` has none, so the field is left out.
 
@@ -65,9 +65,10 @@ Input is only the geometry (`docs/geometry-format.md`): a building directory, or
 | `plan` | one per storey: cut 1 m above the floor, walls hatched by material (layers from 1:50 up), openings with sill (BRH) or width/height, swings, stairs with cut line, walking line and riser formula, chimneys, beams and level changes above dashed, lines of 1 m and 2 m clear height under slopes, room stamps, up to three rows of dimensions in front of every part of the facade and the overall size once, clear dimensions inside, grid axes, section marks, north arrow |
 | `section` | A through the main stair, B across the ridge or across A; `--at` sets a free line. Layers and floor build-up, voids, suspended and planned ceilings, clear heights (no dimension across a storey nobody measured), storey heights, levels, roof pitch, ground, everything beyond the cut with hidden lines removed |
 | `elevation` | four sides with hidden lines removed, sash symbols, levels, ground. Named by compass direction if north is known, otherwise numbered with a key plan |
-| `site` | roof from above over the outline, slopes, levels. **Not an official site plan** |
+| `site` | roof from above over the outline, slopes, levels. With a plot: boundary with stones, levels and lengths, setbacks from the corners of the house square to every side, areas with their size, trees, fences, outbuildings. **Not an official site plan** |
+| `outdoor` | only with a plot. One plan per discipline with the lines outside and the depth at every point, trenches, crossings, and a table: what lies where, how deep, how sure, and how to find the place with a tape from the house (along a wall and out from it, or the distances to two corners, with a third where two would also fit another place). One more sheet has the trenches in section, 1:10. **A depth nobody recorded is written as `?`**, its line is dashed, and no usual depth is put in its place; one from a plan or assumed has a `~` |
 | `room` | plan of one room and all its walls unrolled clockwise as seen from inside, with openings, fixtures, pipes and cables, dimensions, wall areas and a table of every item (from the left corner, above the floor). Made for drilling, tiling and furniture |
-| `systems` | per discipline (water, heating, power, control, ventilation, gas, exhaust) and storey: lines and devices on a pale plan, sizes, risers, circuit numbers, legend, lengths. Lines on top of each other are drawn side by side, 1.1 mm apart on paper; they end at their devices, and where a device belongs to another discipline, at a stroke with its name |
+| `systems` | per discipline (water, heating, power, control, ventilation, gas, exhaust, irrigation) and storey: lines and devices on a pale plan, sizes, risers, circuit numbers, legend, lengths. Lines on top of each other are drawn side by side, 1.1 mm apart on paper; they end at their devices, and where a device belongs to another discipline, at a stroke with its name |
 | `structure` | per storey: load-bearing walls, lintels, beams, joists, columns, ring beams, openings in the slab above; for the roof: rafters, purlins, plates, collar ties and posts with their spacing. Position numbers and a member list with cross-section, length, count and material. Only where the geometry has members (group `structure`). Plans leave out rafters, lintels and ring beams, sections cut them. **No structural analysis** |
 
 Every sheet has a frame with filing margin, title block, scale bar, a legend of what is used on it, the smallest paper that fits (A4 to A0, strips with the height of a standard size for long drawings) with the drawing centred in the free area, and the status note. The note states two accuracies (95 %, worst case): of a dimension within one room, and of the position of the rooms to each other in the whole storey.
@@ -95,7 +96,7 @@ The package `draw` reads no files except its embedded texts and fonts.
 |---|---|---|
 | Input | `model.go` | reads geometry 1.x only, no observations; names, rounding step, accuracies, layers of a wall as strips |
 | Projection | `solids.go` | horizontal and vertical cut of a solid (`bottom`/`top` rings), hidden lines: an edge stays where no surface lies more than a small tolerance in front of it; joints between coplanar parts vanish |
-| Views | `plan.go`, `section.go`, `room.go`, `site.go`, `services.go` + `lanes.go`, `structure.go` | fill a `Canvas` in building millimetres, y up |
+| Views | `plan.go`, `section.go`, `room.go`, `site.go`, `services.go` + `lanes.go`, `structure.go`, `plot.go`, `outdoor.go`, `trench.go` | fill a `Canvas` in building millimetres, y up |
 | Primitives | `canvas.go`, `hatch.go`, `symbols.go` | path, arc, text, hatch, dimension; pens per scale; number format; hatch phase fixed to the origin of the building |
 | Layout | `sheet.go` | paper size, place of the drawing, title block, legends |
 | Output | `output.go` | the same item list as SVG, PDF and DXF |
@@ -107,7 +108,7 @@ What every change has to keep, in order of importance:
 3. **Honesty.** Undetermined parts dashed, unknown build-up grey, status note on every sheet, nothing invented.
 4. **Determinism.** The same geometry gives the same bytes: no clock, no random order, ties in a search decided by a stable order and rounded keys.
 5. **Text placement.** `Canvas.take` marks used places with weights, `cost` rates a place, `place` takes the first free one of a list of candidates. No two texts may overlap and every text stands on the part it describes.
-6. **Layer names** (`A-WALL`, `A-DIMS`, `S-…`) and `data-id`, on which other programs rely.
+6. **Layer names** (`A-WALL`, `A-DIMS`, `S-…`, `P-…` for the plot) and `data-id`, on which other programs rely.
 
 `draw/draw_test.go` holds literal dimensions of the examples, `draw/testdata/sheets.txt` a checksum of every sheet.
 
