@@ -1,6 +1,7 @@
 import type { Layer, Quantity } from '../contract.ts';
 import { contentsOfWall, disciplineOf, isShutOff, shutOffValves } from '../disciplines.ts';
 import { dict, type Lang } from '../i18n.ts';
+import { type LiveState, liveRows } from '../live.ts';
 import { type Entity, type Model, nodeOf, type Trace } from '../model.ts';
 import { isInternal, propertyName, propertyText, propsOf } from '../properties.ts';
 import { PROVENANCE_COLORS } from '../scene/styles.ts';
@@ -33,6 +34,8 @@ export interface DetailContext {
   trace: Trace | null;
   scope: 'run' | 'path';
   lit: Set<string>;
+  /** What Home Assistant says about the object; lamps are then only shown, not switched. */
+  live: { now: LiveState | undefined } | null;
   actions: DetailActions;
 }
 
@@ -235,8 +238,9 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       e.kind === 'room' && h('button', { class: 'btn', onclick: () => actions.focus(c.room === e.id ? null : e.id) }, icon('target'), c.room === e.id ? t.unfocus : t.focus),
       e.kind !== 'room' && h('button', { class: 'btn', onclick: () => actions.zoom(e.id) }, icon('target'), t.zoomTo),
       e.kind !== 'room' && h('button', { class: 'btn', onclick: () => actions.hide(e.id) }, icon('hide'), t.hideThis),
-      lamps.length > 0 && h('button', { class: 'btn', 'aria-pressed': String(on), onclick: () => actions.toggle(e.id) }, icon('lamp'), on ? t.on : t.off)),
+      lamps.length > 0 && !c.live && h('button', { class: 'btn', 'aria-pressed': String(on), onclick: () => actions.toggle(e.id) }, icon('lamp'), on ? t.on : t.off)),
     h('dl', {}, ...rows),
+    c.live?.now && h('section', { class: 'now' }, h('h3', {}, t.live.title), h('dl', {}, ...liveRows(c.live.now, lang).map(([name, value]) => h('div', { class: 'row' }, h('dt', {}, name), h('dd', {}, value)))), h('p', { class: 'muted' }, t.live.source)),
     ...sections,
     h('p', { class: 'id' }, e.id));
 }

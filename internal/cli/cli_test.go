@@ -93,6 +93,34 @@ func TestDerivedCommands(t *testing.T) {
 	}
 }
 
+func TestServerRefusesOtherPages(t *testing.T) {
+	handler := onlyLocal("127.0.0.1:4000", http.NotFoundHandler())
+	for _, c := range []struct {
+		name    string
+		headers map[string]string
+		want    int
+	}{
+		{"own page", map[string]string{"Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "cors"}, 404},
+		{"typed address", map[string]string{"Sec-Fetch-Site": "none", "Sec-Fetch-Mode": "navigate"}, 404},
+		{"link from another page", map[string]string{"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document"}, 404},
+		{"frame in another page", map[string]string{"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "iframe"}, 403},
+		{"script of another page", map[string]string{"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "no-cors"}, 403},
+		{"another port of this computer", map[string]string{"Sec-Fetch-Site": "same-site", "Sec-Fetch-Mode": "cors"}, 403},
+		{"other origin", map[string]string{"Origin": "http://127.0.0.1:5000"}, 403},
+		{"own origin", map[string]string{"Origin": "http://127.0.0.1:4000"}, 404},
+	} {
+		r := httptest.NewRequest("GET", "http://127.0.0.1:4000/states/building.json", nil)
+		for name, value := range c.headers {
+			r.Header.Set(name, value)
+		}
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		if w.Code != c.want {
+			t.Errorf("%s: %d, want %d", c.name, w.Code, c.want)
+		}
+	}
+}
+
 func TestServerAnswersOnlyUnderItsOwnName(t *testing.T) {
 	handler := onlyLocal("127.0.0.1:4000", http.NotFoundHandler())
 	for host, want := range map[string]int{"127.0.0.1:4000": 404, "localhost:4000": 404, "example.org:4000": 403} {
