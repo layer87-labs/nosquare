@@ -603,6 +603,7 @@
 "hinges right": "Band rechts"
 "length": "Länge"
 "no such entry": "diesen Eintrag gibt es nicht"
+"only a new entry can be made of a finding": "nur ein neuer Eintrag kann aus einem Befund entstehen"
 "no such room": "diesen Raum gibt es nicht"
 "nosquare count set --room <room> --type <type> --count <n>": "nosquare count set --room <Raum> --type <Art> --count <n>"
 "nosquare quantities": "nosquare quantities"
