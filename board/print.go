@@ -500,11 +500,12 @@ func (s *sheet) table(box *Box) error {
 		if what != x.Kind && d.Kind != "breaker" {
 			what += " (" + x.Kind + ")"
 		}
-		if d.Note != "" {
-			what += " – " + d.Note
-		}
+		// the warning before the note: a long note is cut off at the end
 		if len(x.AlsoFedBy) > 0 {
 			what += " – " + i18n.T(s.lang, "also fed by %s", strings.Join(x.AlsoFedBy, ", "))
+		}
+		if d.Note != "" {
+			what += " – " + d.Note
 		}
 		residual := x.Residual + s.elsewhere(x)
 		if x.ResidualID == d.ID {
@@ -516,7 +517,12 @@ func (s *sheet) table(box *Box) error {
 		}
 		rooms := strings.Join(x.Rooms, ", ")
 		if len(x.Channels) > 0 {
-			rooms = "" // the outputs below name theirs
+			// the outputs below name theirs; here only those of circuits the device protects itself
+			var own []string
+			for _, c := range d.Circuits {
+				own = append(own, s.view.nodes(c)...)
+			}
+			rooms = strings.Join(s.view.roomNames(own), ", ")
 		}
 		size, color := 9.0, pdf.Black
 		if small(d.Kind) {
