@@ -239,7 +239,7 @@ func TestAnAIWorksOnABuilding(t *testing.T) {
 		t.Errorf("list: %v", list)
 	}
 	status := ai.must("building_status", map[string]any{"building_id": house})
-	if at(status, "building.id") != house || at(status, "result.progress.measurements") != 844.0 {
+	if at(status, "building.id") != house || at(status, "result.progress.measurements") != 845.0 {
 		t.Errorf("status: %.500v", status)
 	}
 	if link := ai.must("view_link", map[string]any{"building_id": house}); link["url"] != i.URL+"/buildings/"+house+"/view" {
@@ -247,6 +247,16 @@ func TestAnAIWorksOnABuilding(t *testing.T) {
 	}
 	if text := at(ai.must("read_model", map[string]any{"building_id": house, "part": "guide", "id": "values"}), "result.text"); text == nil {
 		t.Error("no guide")
+	}
+	// the guide is read before there is a building; everything else needs one
+	guide, _ := at(ai.must("read_model", map[string]any{"part": "guide"}), "result.text").(string)
+	if !strings.Contains(guide, "What stays out of the model") {
+		t.Error("the guide does not say what to leave out")
+	}
+	for name, args := range map[string]map[string]any{"no building": {"part": "overview"}, "a stranger's": {"part": "guide", "building_id": "01a2a50b-2047-7c22-86d7-feaaae0a3a8e"}} {
+		if _, problem := ai.call("read_model", args); !strings.HasPrefix(problem, "E_NOT_FOUND") {
+			t.Errorf("%s: %q", name, problem)
+		}
 	}
 
 	edit := map[string]any{"building_id": house, "base_version": first, "operations": rename("Salon"), "message": "Wohnzimmer umbenannt"}

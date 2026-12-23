@@ -141,7 +141,7 @@ func number(v float64) string { return canon.FormatNumber(plane.R1(v) + 0) }
 
 func (d *drafter) chains() {
 	for n, c := range d.spec.Chains {
-		place := "chain " + strconv.Itoa(n+1)
+		place := "chain " + strconv.Itoa(n+1) + " (" + c.Axis + ")"
 		known := d.marks[c.Axis]
 		if len(c.Marks) != len(c.Values)+1 {
 			d.fail(place, "%d dimensions need %d marks, there are %d", len(c.Values), len(c.Values)+1, len(c.Marks))

@@ -2,7 +2,7 @@
 
 No coordinates and no measured numbers in the model. Start: `nosquare init <dir> --name "..." --locale de`.
 
-1. List the storeys and rooms you see. Let the person confirm the list and the names before writing files.
+1. List the storeys and rooms you see, by their use and without names of people or addresses from the plan. Let the person confirm the list and the names before writing files.
 2. `model/storeys/<storey>.yaml`, shaped like the example below. Ids are permanent: `r-kitchen`, `p-kitchen-1`,
    `w-...`, `op-...`. Room boundaries run **counter-clockwise** seen from above. Every wall has two faces: two rooms,
    or a room and the outside ring (`{outline: <storey id>, edge}`). Set the storey `name` in `model/building.yaml`

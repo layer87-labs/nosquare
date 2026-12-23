@@ -1,7 +1,8 @@
 # A new building from its drawings
 
 For structural or architectural drawings with dimension chains, and for simple floor plans. Nothing is measured; you read,
-the person confirms.
+the person confirms. Take over the building, not the people: no names, addresses, plot or file numbers, handwritten remarks
+("What stays out of the model" in [SKILL.md](SKILL.md)).
 
 1. `nosquare init <directory>`, then one YAML sheet per drawing. The format is below; `nosquare draft` refuses what does not fit and names the place.
 2. Read the title block first: number, revision, date. Then ask, or read from the legend, whether the chains are
@@ -13,6 +14,16 @@ the person confirms.
    no wall is a shaft, a niche or a misread number. Never add a thickness only to make the message disappear.
 7. `nosquare derive`, `nosquare check`.
 
+**A plan of a house that already stands** says what was planned, not what was built. Put `sigma: 50` at the top level of the
+sheet: every value then counts as read from a plan, good to about 5 cm, until somebody measures. Without it the values
+count as 1 cm, which is right only for a new building. Give the drawing a number of your own such as `ground-1`; the printed
+one is often a file or plot number.
+
+**What the plan does not say:** an opening needs a height. A window whose height is not known is left out and goes under
+`questions` with its place and width; it is entered as soon as somebody has measured it. Where no sill is printed, ask
+whether the window reaches the floor. Doors, windows and passages in one storey are `type: door`, `window` and
+`core:passage` (an opening without a door).
+
 A floor plan without chains, or a photo of one: write down the lengths that are printed and nothing else. Chains need every
 part, so ask the person for what is missing, wall thicknesses first. If a length is only an estimate, say so in the title
 of the drawing and under `questions`. Several storeys go into one sheet if they share their outside walls.
@@ -21,10 +32,10 @@ of the drawing and under `questions`. Several storeys go into one sheet if they 
 
 ```yaml
 draft: 1
-drawing: {number: "A-101", revision: a, title: "Ground floor", issued: "2026-03-02"}   # the day of the drawing, or of the photo
+drawing: {number: "A-101", revision: a, title: "Ground floor", issued: "2026-03-02"}   # the day of the drawing, or of the photo; number and title without names or addresses
 sizes: raw                # chains go from masonry to masonry; "finished" is the default
 plaster: 15               # taken off every room side, with raw sizes
-chains:                   # one mark more than values; null where nothing refers to
+chains:                   # n values have n + 1 marks, first and last included; null where nothing refers to
   - {axis: x, marks: [W, A, B, C, D, E], values: [300, 4000, 175, 3000, 300], total: 7775}
   - {axis: y, marks: [S, K, N, O], values: [300, 5000, 300], total: 5600}
   - {axis: x, marks: [W, F1, F2, E], values: [1300, 1500, 4975]}
@@ -56,7 +67,8 @@ on the sheet. Ids are lowercase with dashes.
 
 | You see | You do |
 |---|---|
-| a number you cannot read, or two drawings that contradict | an entry under `questions`; it stays in `check` until it is answered |
+| a number you cannot read | ask before you enter anything; never fill it in from the rest. If the person does not know, leave it out and put it under `questions` |
+| two drawings that contradict | an entry under `questions`; it stays in `check` until it is answered |
 | `chain_not_closed` | read the chain again; when it is really drawn like that, ask the planner |
 | `drawing_difference` | name both values and both dates; the later one is in use |
 | `... walls fit; name the side` | add `side: north` (+y on the sheet) to the opening |

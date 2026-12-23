@@ -62,7 +62,7 @@ plans/<date>/                released drawing sets
 - Ids are permanent, lowercase ASCII, `<prefix>-<slug>`: `s-` storey, `r-` room, `p-` point, `w-` wall, `op-` opening, `e-` element, `n-` network node, `g-` segment, `sys-` system, `c-` control, `b-` wall build-up, `ax-` grid axis, `bldg-` building, `o-` observation, `f-` finding. Unique per building.
 - An id never encodes position, compass direction or order and is never reused. Renaming changes `name`, not the id. Sheet labels (`A1`, `M17`) are aliases stored next to the id.
 - Observation ids are `o-<session>-<running number>`; one session file has one writer, so parallel sessions merge without conflict.
-- `nosquare.yaml`: `schema: 1`, `nosquare: ">=0.1,<0.2"`. Schema changes come with a numbered migration.
+- `nosquare.yaml`: `schema: 1`, `nosquare: ">=0.1"` (the releases it is meant for, as a note for people; the program goes by `schema`). Schema changes come with a numbered migration.
 - History is git. No backup files, no status fields per value.
 
 ## 5. Observations
