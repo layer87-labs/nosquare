@@ -69,7 +69,7 @@ func Create(ctx context.Context, store Store, name, locale string) ([]string, er
 			Nosquare    string      `json:"nosquare"`
 			Locale      string      `json:"locale"`
 			Instruments instruments `json:"instruments"`
-		}{nosquare.SchemaVersion, ">=0.1,<0.2", locale, instruments{Instrument{3}, Instrument{2}, Instrument{1}, Instrument{50}}}},
+		}{nosquare.SchemaVersion, ">=0.1", locale, instruments{Instrument{3}, Instrument{2}, Instrument{1}, Instrument{50}}}},
 		{"model/building.yaml", struct {
 			Building building `json:"building"`
 			Storeys  []storey `json:"storeys"`

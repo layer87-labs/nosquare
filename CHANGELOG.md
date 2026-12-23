@@ -2,7 +2,9 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
-## Unreleased
+## 0.2.0 (2026-12-24)
+
+The format of a building is the same, with two new optional files: `model/fittings.yaml` and `todo.yaml`. 0.1.0 reads such a building without them. For a server see [Upgrade and rollback](docs/operations.md#upgrade-and-rollback).
 
 - Bill of quantities (`nosquare quantities`): windows and doors by size and way of opening, sockets, switches and frames, radiators, floor and wall areas, with what is not recorded; as text, CSV, XLSX or PDF. Fittings can be counted per room without placing them (`nosquare count set`, or dictated).
 - To-do list (`nosquare todo`): questions, contradictions, jobs and defects with place, person, due date and answer; a finding of `check` can be taken over and follows the measurements; PDF with small plans, or CSV.
