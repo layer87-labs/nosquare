@@ -169,3 +169,98 @@ func TestSecondBreakerByACable(t *testing.T) {
 		t.Errorf("F3: %v, also %v", a.Off.Nodes, a.Off.AlsoFedBy)
 	}
 }
+
+// changedBoard is what the core makes of a call: the answer, and the content of the boards afterwards.
+func changedBoard(t *testing.T, p *Pool, files map[string][]byte, args string, confirmed bool) (Change, map[string][]byte) {
+	t.Helper()
+	_, r := asked(t, p, files, Tool{Name: ToolBoard, Language: "en", Args: []byte(args), Confirmed: confirmed})
+	var c Change
+	if err := json.Unmarshal(r.Answer, &c); err != nil {
+		t.Fatal(err)
+	}
+	return c, r.Files
+}
+
+func TestWriteBoard(t *testing.T) {
+	p, files := pool(usual()), example(t, "detached-house")
+	// two new devices that name each other, and one that is there
+	c, after := changedBoard(t, p, files, `{"board":"Sub-board upper floor","devices":[
+		{"kind":"rcbo","label":"F20","row":2,"rating":16,"characteristic":"B","residual_ma":30,"poles":1,"neutral":true,"fed_by":"Q4","circuits":["Sockets kitchen"]},
+		{"kind":"relay","label":"K2","row":2,"fed_by":"F20"},
+		{"label":"F11","text":"Reserve"}],"remove":["dev-free-3"]}`, false)
+	if !c.NeedsConfirm || len(c.Devices) != 3 || c.Devices[0].Feeder != "Q4" || c.Devices[1].Feeder != "F20" || c.Devices[1].Device.Slot != 3 || c.Devices[1].Residual != "F20" {
+		t.Errorf("%+v", c.Devices)
+	}
+	if d := c.Devices[2].Device; d.ID != "dev-f11" || d.Text != "Reserve" || d.Rating != 16 || d.State != "unknown" {
+		t.Errorf("what was left out does not stay: %+v", d)
+	}
+	var changed []string
+	for _, x := range slices.Concat(c.Difference.Added, c.Difference.Removed) {
+		changed = append(changed, x.ID)
+	}
+	for _, x := range c.Difference.Changed {
+		changed = append(changed, x.ID)
+	}
+	if want := []string{"dev-f20", "dev-k2", "dev-free-3", "n-board-upper", "dev-f11"}; !slices.Equal(changed, want) {
+		t.Errorf("changed: %q, want %q", changed, want)
+	}
+	if got := ways(boardsOf(t, p, after, `{"object":"n-so-kitchen-2"}`)); !slices.Equal(got, []string{"dev-f2: F2 Q2 Q1: Socket 2", "dev-f20: F20 Q4 F8 Q1: Socket 2"}) {
+		t.Errorf("the kitchen on two breakers: %q", got)
+	}
+	if other := boardsOf(t, p, after, `{"board":"n-board"}`); len(other.Boards[0].Items) != 16 {
+		t.Errorf("the other box has %d devices now", len(other.Boards[0].Items))
+	}
+	if confirmed, _ := changedBoard(t, p, files, `{"board":"n-board","note":"checked"}`, true); confirmed.NeedsConfirm {
+		t.Error("asks again")
+	}
+	// what a misread photo looks like
+	if c, _ := changedBoard(t, p, files, `{"board":"n-board","devices":[{"kind":"breaker","label":"F30","row":2,"slot":8}]}`, false); !strings.Contains(strings.Join(c.Remarks, "\n"), "overlap in row 2") {
+		t.Errorf("%q", c.Remarks)
+	}
+	for args, code := range map[string]fault.Code{
+		`{"board":"n-none"}`: fault.Ref,
+		`{"board":"n-board","devices":[{"label":"F99","text":"new without a kind"}]}`:  fault.Usage,
+		`{"board":"n-board","devices":[{"label":"F2","circuits":["Sockets kitchn"]}]}`: fault.Ref,
+		`{"board":"n-board","devices":[{"label":"F2","fed_by":"Q99"}]}`:                fault.Ref,
+		`{"board":"n-board","devices":[{"kind":"toaster","label":"F31"}]}`:             fault.Usage,
+		// the same device twice, by its label and by its id
+		`{"board":"n-board","devices":[{"kind":"breaker","label":"F40","rating":16},{"kind":"breaker","label":"F40","rating":10}]}`: fault.Usage,
+		`{"board":"n-board","devices":[{"label":"F2","rating":10},{"id":"dev-f2","text":"x"}]}`:                                     fault.Usage,
+		`{"board":"n-board-upper","devices":[{"label":"F11","fed_by":"Q2"}]}`:                                                       fault.Ref,   // a device of the other box
+		`{"board":"n-so-kitchen-2","rows":1}`:                                                                                       fault.Usage, // a socket
+		`{"board":"n-board","remove":["F99"]}`:                                                                                      fault.Ref,
+	} {
+		if _, err := p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolBoard, Args: []byte(args), Time: "2026-12-24T01:00:00+00:00"}}); fault.CodeOf(err) != code {
+			t.Errorf("%s: %v", args, err)
+		}
+	}
+	// a device that others name, and one that would feed itself
+	for _, args := range []string{`{"board":"n-board","remove":["Q2"]}`, `{"board":"n-board","devices":[{"label":"Q1","fed_by":"F2"}]}`} {
+		if _, err := p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolBoard, Args: []byte(args), Time: "2026-12-24T01:00:00+00:00"}}); err == nil {
+			t.Errorf("%s works", args)
+		}
+	}
+}
+
+// What a call changes about the box itself is in the preview, and a changed connection is no longer known for certain.
+func TestWriteBoardShowsAll(t *testing.T) {
+	p, files := pool(usual()), example(t, "detached-house")
+	files["model/systems/shed.yaml"] = []byte(`system: {id: "sys-shed", type: "elec:circuit", name: "Shed"}
+nodes:
+  - {id: "n-board-shed", name: "Box in the shed", type: "elec:board", ports: [{id: "in", role: "in"}],
+     placement: {host: {room: "r-utility", edge: ["p-utility-4", "p-utility-1"]}, anchor: "p-utility-4"}}
+segments: []
+`)
+	c, after := changedBoard(t, p, files, `{"board":"n-board-shed","fed_by":"F2","rows":3,"modules":18,"note":"hello","devices":[{"kind":"breaker","label":"F50","state":"known"}]}`, true)
+	if x := c.Box; x == nil || x.Node != "n-board-shed" || x.Rows != 3 || x.Modules != 18 || x.Note != "hello" || !strings.Contains(x.FedBy, "F2") {
+		t.Fatalf("%+v", c.Box)
+	}
+	c, after = changedBoard(t, p, after, `{"board":"n-board-shed","devices":[{"label":"F50","text":"Light"}]}`, true)
+	if c.Devices[0].Device.State != "known" {
+		t.Errorf("a text changes the state to %s", c.Devices[0].Device.State)
+	}
+	c, _ = changedBoard(t, p, after, `{"board":"n-board-shed","devices":[{"label":"F50","fed_by":"dev-q3"}]}`, false)
+	if remarks := strings.Join(c.Remarks, "\n"); c.Devices[0].Device.State != "assumed" || !strings.Contains(remarks, "F50 was known") || !strings.Contains(remarks, "F50 is fed by Q3 in another box") {
+		t.Errorf("%s, %q", c.Devices[0].Device.State, c.Remarks)
+	}
+}

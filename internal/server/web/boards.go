@@ -266,3 +266,12 @@ func (m *client) boards(in boardArgs) (answerOf, error) {
 	}
 	return a, err
 }
+
+type boardWriteArgs struct {
+	changeArgs
+	survey.BoardWriteArgs
+}
+
+func (m *client) writeBoard(in boardWriteArgs) (answerOf, error) {
+	return m.change(survey.ToolBoard, in.changeArgs, in.BoardWriteArgs)
+}

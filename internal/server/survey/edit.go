@@ -630,6 +630,18 @@ type described struct {
 // objects of a building by id, from all of its model files.
 func objects(b *building.Building) map[string]described {
 	result := map[string]described{}
+	for _, x := range b.Boards {
+		box := *x
+		box.Devices = nil
+		if node, err := canon.FromValue(&box); err == nil {
+			result["board "+x.Node] = described{Named{"board", x.Node, ""}, node}
+		}
+		for _, d := range x.Devices {
+			if node, err := canon.FromValue(d); err == nil {
+				result[d.ID] = described{Named{"device", d.ID, d.Label}, node}
+			}
+		}
+	}
 	for _, f := range b.Files {
 		if info := f.Root.Get("building"); f.Path == buildingFile && info != nil {
 			result[text(info, "id")] = described{Named{"building", text(info, "id"), text(info, "name")}, info}

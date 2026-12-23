@@ -106,3 +106,34 @@ func TestSecondFeedOnThePage(t *testing.T) {
 		t.Error("the second feed is not named")
 	}
 }
+
+func TestAnAIRecordsABoard(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	a := ada.api("POST", "/buildings?name=House", archive(t, "detached-house", nil), "Content-Type", "application/zip")
+	house := field(t, a, "building")
+	ai := ada.connect(true, house)
+	head := at(ai.must("building_status", map[string]any{"building_id": house}), "head_version.id")
+	write := map[string]any{"building_id": house, "base_version": head, "board": "n-board-upper",
+		"devices": []map[string]any{{"label": "F11", "text": "Reserve"}}}
+	preview := ai.must("write_board", write)
+	if preview["confirm"] == nil || at(preview, "result.devices.0.device.text") != "Reserve" {
+		t.Errorf("preview: %.600v", preview)
+	}
+	if page := ada.get("/buildings/" + house + "/boards"); strings.Contains(page.Body, "Reserve") {
+		t.Error("stored before the person agreed")
+	}
+	wrong := map[string]any{"building_id": house, "base_version": head, "board": "n-board-upper",
+		"devices": []map[string]any{{"label": "F11", "circuit": "Sockets kitchen"}}}
+	if _, problem := ai.call("write_board", wrong); problem == "" {
+		t.Error("an unknown field is taken without a word")
+	}
+	write["confirm"] = preview["confirm"]
+	if done := ai.must("write_board", write); at(done, "result.applied") != true {
+		t.Errorf("%.600v", done)
+	}
+	if page := ada.get("/buildings/" + house + "/boards"); !strings.Contains(page.Body, "Reserve") {
+		t.Error("not stored")
+	}
+}
