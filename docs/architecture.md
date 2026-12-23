@@ -64,6 +64,8 @@ A single polygon operation is not interrupted by the context, only the steps bet
 
 `geometry/golden_test.go` compares the three examples and the small buildings in `geometry/testdata` byte by byte, on Linux (x86, ARM), macOS and Windows. After an intended change: `go test ./geometry -run ByteByByte -update`, then read the diff. `draw/golden_test.go` does the same with checksums of the drawings (`go test ./draw -run Golden -update`).
 
+Processors differ in the last bits of a computed number: ARM multiplies and adds in one step, x86 does not. So nothing may be decided by them. What is compared, rounded or put in order is first put on a grid of a millionth of a millimetre (`plane.Round`, in `draw` `settled` and `even`). `TestLastBitsDecideNothing` in `draw` finds what forgets it, on any processor: it draws buildings whose coordinates are off by 1e-10 mm and expects the same sheets.
+
 ### The solver
 
 `solve/golden_test.go` compares the solver with 20 frozen problems (`solve/testdata`), solved independently with another library: the examples and generated houses with crooked walls, furniture, wrong values and half-measured doors. Coordinates agree within 0.01 mm where they are known to 100 mm, uncertainties within 1 %, suspects and advice in the same order. What the solver does on purpose:
@@ -112,7 +114,7 @@ go test ./...
 
 | Workflow | When | What |
 |---|---|---|
-| `ci` | pull requests, `main`, every week | formatting, vet, staticcheck, govulncheck, licences, private data; all tests on ARM, macOS and Windows, on Linux with the race detector; the server with PostgreSQL; 60 s per fuzz target; the viewer in a browser; the image with Docker Compose |
+| `ci` | pull requests, `main`, every week | formatting, vet, staticcheck, govulncheck, licences, private data; all tests on ARM, Windows and, except for pull requests, macOS, on Linux with the race detector; the server with PostgreSQL; 60 s per fuzz target; the viewer in a browser; the image with Docker Compose |
 | `ci`, started by hand | before a release | the same with ten minutes per fuzz target |
 | `site` | pull requests that touch the website | builds and tests it; it is published only when started by hand |
 | `release` | tag `v*` on `main` | `ci`, then programs, image and chart with signatures, and a draft of the release |

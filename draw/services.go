@@ -85,9 +85,10 @@ func course(polyline []p3, low, high float64) (parts []line, risers []p2) {
 			current = nil
 		}
 	}
+	low, high = settled(low), settled(high)
 	for i := 1; i < len(polyline); i++ {
 		p, q := polyline[i-1], polyline[i]
-		a, b := min(p[2], q[2]), max(p[2], q[2])
+		a, b := settled(min(p[2], q[2])), settled(max(p[2], q[2]))
 		if plane.Dist(p.Plan(), q.Plan()) < 1 { // steep
 			inside := a < high && b >= low
 			if inside && (a < low || b >= high) {
@@ -98,7 +99,7 @@ func course(polyline []p3, low, high float64) (parts []line, risers []p2) {
 			}
 			continue
 		}
-		if middle := (a + b) / 2; middle < low || middle >= high {
+		if middle := settled((a + b) / 2); middle < low || middle >= high {
 			end()
 			continue
 		}
@@ -177,7 +178,7 @@ func (v *services) draw() {
 				lines = append(lines, serviceRun{run{key, l}, g, style})
 			}
 			for _, at := range places {
-				here := place{math.RoundToEven(at[0] / 20), math.RoundToEven(at[1] / 20), key}
+				here := place{even(at[0] / 20), even(at[1] / 20), key}
 				if !seen[here] {
 					seen[here] = true
 					marks = append(marks, riser{at, style})
@@ -296,7 +297,7 @@ func (v *services) riserMarks(risers []riser) {
 func longest(l line) side {
 	best := side{l[0], l[1]}
 	for i := 2; i < len(l); i++ {
-		if s := (side{l[i-1], l[i]}); math.RoundToEven(s.length()) > math.RoundToEven(best.length()) {
+		if s := (side{l[i-1], l[i]}); even(s.length()) > even(best.length()) {
 			best = s
 		}
 	}
@@ -306,7 +307,7 @@ func longest(l line) side {
 func byLength(lines []serviceRun, length func(line) float64) []serviceRun {
 	lines = slices.Clone(lines)
 	slices.SortStableFunc(lines, func(a, b serviceRun) int {
-		return compare(math.RoundToEven(length(b.run.points)), math.RoundToEven(length(a.run.points)))
+		return compare(even(length(b.run.points)), even(length(a.run.points)))
 	})
 	return lines
 }

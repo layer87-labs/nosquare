@@ -111,7 +111,7 @@ func (c *Canvas) chain(r row) {
 	for i := range order {
 		order[i] = i
 	}
-	fits := func(i int) bool { return widths[i] <= spans[i]-c.mm(0.8) }
+	fits := func(i int) bool { return settled(widths[i]-spans[i]+c.mm(0.8)) <= 0 }
 	slices.SortStableFunc(order, func(a, b int) int {
 		switch {
 		case fits(a) == fits(b):

@@ -110,7 +110,7 @@ func beside(p, o runPiece, gap float64) bool {
 func bundles(pieces []runPiece, gap float64) [][]runPiece {
 	left := slices.Clone(pieces)
 	slices.SortStableFunc(left, func(a, b runPiece) int {
-		return cmp.Or(compare(math.RoundToEven(b.length()), math.RoundToEven(a.length())),
+		return cmp.Or(compare(even(b.length()), even(a.length())),
 			cmp.Compare(a.run, b.run), cmp.Compare(a.index, b.index))
 	})
 	var result [][]runPiece
@@ -149,7 +149,7 @@ type lane struct {
 func lanes(bundle []runPiece, gap float64, shifts map[[2]int]float64) {
 	first := bundle[0]
 	for _, p := range bundle {
-		if a, b := math.RoundToEven(p.length()), math.RoundToEven(first.length()); a > b || a == b && p.run < first.run {
+		if a, b := even(p.length()), even(first.length()); a > b || a == b && p.run < first.run {
 			first = p
 		}
 	}
@@ -174,7 +174,7 @@ func lanes(bundle []runPiece, gap float64, shifts map[[2]int]float64) {
 		centre += l.mean / float64(len(keys))
 	}
 	slices.SortFunc(keys, func(a, b *lane) int {
-		place := func(l *lane) float64 { return math.RoundToEven(plane.Round(l.mean/gap, 4)) }
+		place := func(l *lane) float64 { return even(plane.Round(l.mean/gap, 4)) }
 		return cmp.Or(compare(place(a), place(b)), a.key.compare(b.key))
 	})
 	var filled [][]runPiece
