@@ -107,6 +107,9 @@ type Line struct {
 	Unit    string   `json:"unit"` // pcs, m2 or m
 	Places  []Place  `json:"places"`
 	Basis   Basis    `json:"basis"`
+	// Objects are the ids, as in geometry.json, of what the line counts and that has a place there: openings, nodes,
+	// and rooms for surfaces. Sorted, without duplicates; what was only counted has none.
+	Objects []string `json:"objects"`
 }
 
 // Gap is something that an order would need and that is not recorded.
@@ -157,6 +160,10 @@ func Of(b *building.Building, g *geometry.Result, sel Selection, lang string) (*
 	for _, l := range c.lines {
 		slices.SortFunc(l.Places, func(a, b Place) int { return cmp.Compare(a.Room, b.Room) })
 		l.Count = round2(l.Count)
+		slices.Sort(l.Objects)
+		if l.Objects = slices.Compact(l.Objects); l.Objects == nil {
+			l.Objects = []string{}
+		}
 		list.Lines = append(list.Lines, *l)
 	}
 	slices.SortFunc(list.Lines, func(a, b Line) int {
@@ -246,7 +253,7 @@ func (c *counter) matches(props map[string]any) bool {
 }
 
 // add puts n of a thing into the line with the same group, type, name, size and details.
-func (c *counter) add(l Line, room string, n float64, basis observation.Provenance) {
+func (c *counter) add(l Line, room string, n float64, basis observation.Provenance, objects ...string) {
 	l.Unit = cmp.Or(l.Unit, "pcs")
 	key := strings.Join(append([]string{string(l.Group), l.Type, l.Name, l.SizeText("en")}, l.Details...), "\x00")
 	line := c.lines[key]
@@ -256,6 +263,7 @@ func (c *counter) add(l Line, room string, n float64, basis observation.Provenan
 		c.lines[key] = line
 	}
 	line.Count += n
+	line.Objects = append(line.Objects, objects...)
 	line.Basis.add(basis, n)
 	i := slices.IndexFunc(line.Places, func(p Place) bool { return p.Room == room })
 	if i < 0 {
@@ -372,7 +380,7 @@ func (c *counter) openings() {
 		if o.State != "" && o.State != building.Existing {
 			details = append(details, c.state(o.State))
 		}
-		c.add(Line{Group: group, Type: o.Type, Name: c.typeName(o.Type), Size: size, Details: details}, room, 1, observation.Weakest(classes...))
+		c.add(Line{Group: group, Type: o.Type, Name: c.typeName(o.Type), Size: size, Details: details}, room, 1, observation.Weakest(classes...), o.ID)
 	}
 }
 
@@ -459,6 +467,7 @@ type thing struct {
 	state      building.State
 	basis      observation.Provenance
 	n          int
+	ids        []string // of the placed node
 }
 
 func (c *counter) thing(t thing) {
@@ -483,10 +492,10 @@ func (c *counter) thing(t thing) {
 	if t.state != "" && t.state != building.Existing {
 		details = append(details, c.state(t.state))
 	}
-	c.add(Line{Group: group, Type: t.kind, Name: c.typeName(t.kind), Details: details}, t.room, float64(t.n), t.basis)
+	c.add(Line{Group: group, Type: t.kind, Name: c.typeName(t.kind), Details: details}, t.room, float64(t.n), t.basis, t.ids...)
 }
 
-func (c *counter) frame(room string, gangs, n int, basis observation.Provenance) {
+func (c *counter) frame(room string, gangs, n int, basis observation.Provenance, ids ...string) {
 	if !c.wanted(Frames, "frame", room) || len(c.sel.Where) > 0 {
 		return
 	}
@@ -494,7 +503,7 @@ func (c *counter) frame(room string, gangs, n int, basis observation.Provenance)
 	if gangs > 1 {
 		detail = i18n.T(c.lang, "%d gangs", gangs)
 	}
-	c.add(Line{Group: Frames, Type: "frame", Name: c.typeName("frame"), Details: []string{detail}}, room, float64(n), basis)
+	c.add(Line{Group: Frames, Type: "frame", Name: c.typeName("frame"), Details: []string{detail}}, room, float64(n), basis, ids...)
 }
 
 // fittings counts the placed nodes and the counted entries, and returns a note for every room that has both of a type.
@@ -503,6 +512,7 @@ func (c *counter) fittings() []string {
 		room  string
 		n     int
 		basis []observation.Provenance
+		ids   []string
 	}
 	frames := map[string]*frame{}
 	var order []string
@@ -516,7 +526,7 @@ func (c *counter) fittings() []string {
 			continue
 		}
 		placed[[2]string{n.Room, n.Type}] = true
-		c.thing(thing{n.Type, n.Room, n.Props, n.State, n.Provenance, 1})
+		c.thing(thing{n.Type, n.Room, n.Props, n.State, n.Provenance, 1, []string{n.ID}})
 		if !building.HasFrame(n.Type) {
 			continue
 		}
@@ -530,16 +540,17 @@ func (c *counter) fittings() []string {
 		}
 		frames[id].n++
 		frames[id].basis = append(frames[id].basis, n.Provenance)
+		frames[id].ids = append(frames[id].ids, n.ID)
 	}
 	for _, id := range order {
 		f := frames[id]
-		c.frame(f.room, f.n, 1, observation.Weakest(f.basis...))
+		c.frame(f.room, f.n, 1, observation.Weakest(f.basis...), f.ids...)
 	}
 	var notes []string
 	for _, f := range c.b.Fittings {
 		basis := (&observation.Observation{Source: f.Source}).Provenance()
 		gangs := max(f.Gangs, 1)
-		c.thing(thing{f.Type, f.Room, f.Props, "", basis, f.Count * gangs})
+		c.thing(thing{f.Type, f.Room, f.Props, "", basis, f.Count * gangs, nil})
 		if building.HasFrame(f.Type) && c.matches(f.Props) {
 			c.frame(f.Room, gangs, f.Count, basis)
 		}
@@ -560,7 +571,7 @@ func (c *counter) surfaces() {
 			continue
 		}
 		line := func(kind, unit string, value float64, classes ...observation.Provenance) {
-			c.add(Line{Group: Surfaces, Type: kind, Name: c.typeName(kind), Unit: unit}, r.ID, round2(value), observation.Weakest(classes...))
+			c.add(Line{Group: Surfaces, Type: kind, Name: c.typeName(kind), Unit: unit}, r.ID, round2(value), observation.Weakest(classes...), r.ID)
 		}
 		// what takes away from wall and skirting
 		var holes, gaps float64

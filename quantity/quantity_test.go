@@ -285,3 +285,26 @@ func FuzzParse(f *testing.F) {
 		}
 	})
 }
+
+// A line names what it counts, so that a page can show it; what was only counted has no place.
+func TestObjectsOfALine(t *testing.T) {
+	list, _ := count(t, quantity.Selection{Room: "r-corridor", Types: []string{"door", "socket"}})
+	for _, l := range list.Lines {
+		switch {
+		case l.Type == "core:door" && l.SizeText("en") == "101 × 208 cm (structural opening)":
+			if !slices.Equal(l.Objects, []string{"op-front-door"}) {
+				t.Errorf("front door: %q", l.Objects)
+			}
+		case l.Type == "elec:socket":
+			if l.Objects == nil || len(l.Objects) != 0 || l.Count != 6 {
+				t.Errorf("counted sockets: %q, %v", l.Objects, l.Count)
+			}
+		}
+	}
+	list, _ = count(t, quantity.Selection{Room: "r-parlour", Types: []string{"switch", "frames"}})
+	for _, l := range list.Lines {
+		if l.Type == "frame" && l.Details[0] == "2 gangs" && !slices.Equal(l.Objects, []string{"n-parlour-frame-1", "n-parlour-frame-2"}) {
+			t.Errorf("frame of two: %q", l.Objects)
+		}
+	}
+}
