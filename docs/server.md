@@ -98,11 +98,13 @@ A building is the set of files of a building directory (data-model.md section 3)
 - Restoring an old version creates a new version with the old manifest. History is never rewritten.
 - A building's versions are kept until its storage quota is reached; then the write is refused with an error that names the fix (delete old unpinned versions). There is no silent thinning.
 
-### Attachments (photos, plan PDFs)
+### Plans, photos and scans
 
-**Decision: none yet. Later optional, off by default, stored in PostgreSQL with hard limits.** Reason: photos are the only thing that could turn 60 kB per house into hundreds of megabytes, they are the most sensitive content, and the wish is PostgreSQL as the only storage. Alternative: an S3-compatible store, sensible only when one instance holds more than about 20 GB of attachments.
+**Decision: the server takes none, and there is no upload for them.** People give a plan to their own AI client, which sends rooms, openings and dimensions. Reason: plans and photos carry names, addresses, plot numbers and scribbled notes, and what is not here cannot leak. They are also the only thing that could turn 60 kB per building into hundreds of megabytes.
 
-Until then `evidence/...` references in observations stay what they are: a path and a hash; the file stays with its owner. When enabled: PDF, JPEG, PNG and WebP only (checked by content, not by name), 10 MB per file, 50 MB per building, images re-encoded with metadata such as GPS position removed, PDFs only ever sent as a download, never shown inline, never included in a share link unless switched on per link.
+Two kinds of files arrive: an archive of a building, of which only the files in `building/files.go` are kept, and a filled measuring sheet as PDF. The PDF is read in memory and thrown away; what stays are the values the person confirms and the hash of the file. `evidence/...` references in observations are a path and a hash; the file stays with its owner.
+
+What a client writes is free text all the same. The instructions of the server and the guide tell it to leave out everything about people; the preview lets the person see what would be stored. That is no guarantee.
 
 ### Protection against cross-tenant access
 
@@ -270,12 +272,11 @@ A thin wrapper: every tool calls the same store and core functions as the HTTP A
 | `enter_plan` | write | rooms, walls and openings from the dimensions of a floor plan, in the format of `nosquare draft` |
 | `write_entry` | write | up to 50 new entries on the to-do list, also made of findings of `check`, as one version; or a change of one entry, where what is not given stays |
 | `create_building` | create | an empty building with its storeys; offered only with the permission for it |
-| `upload_link` | write | later: a one-time link to a page where the person uploads a plan or photo |
 
 - **Every write** needs `base_version`, is validated and derived in the process for untrusted input before anything is stored, creates exactly one version and returns its number, the difference and the findings it opened or closed. When somebody was faster, the answer is `E_VERSION_CONFLICT` with the versions since and what they changed.
 - **`edit_model` takes objects, never files or paths.** Ids cannot change, storeys and the building cannot be added or removed, and what the schema refuses is refused. Removing an object also removes the observations that refer to it; the answer says how many. The version before keeps everything.
 - An answer has at most 200 kB and comes in pages, so that a large building does not fill the context of the model.
-- Files do not travel through tool arguments. Reason: an AI client reads the photo or PDF itself and sends values; binary data as base64 in a tool call is slow, size-limited and passes through the model. Uploads go through the browser with `upload_link`.
+- Files do not travel through tool arguments. Reason: an AI client reads the photo or PDF itself and sends values; binary data as base64 in a tool call is slow, size-limited and passes through the model.
 - **`write_entry` stores new entries at once, a change only after a confirmation** that shows the entry before and after: what somebody wrote down is not changed behind their back. Every entry says when, by whom and which way (browser, AI client, command line) it was last written.
 - **What is stored without asking has a limit of its own**: 50 versions a day and building, for new entries and measurements together, out of the 200 that a building may get. All versions from AI clients together, confirmed or not, may take up three quarters of them (150), so a person in the browser always has some left. When a building has too many versions, these go first, and they never push out any other.
 - Not in the first version: confirming a finding as a real deviation, MCP over stdio, and `login`, `push` and `pull` of the CLI.

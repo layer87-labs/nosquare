@@ -57,12 +57,13 @@ func (c *checker) boards() {
 				if s == nil {
 					continue
 				}
-				sockets := slices.ContainsFunc(s.Nodes, func(n *building.Node) bool { return n.Type == "elec:socket" && n.State != building.Removed })
+				reached := c.b.Reached(s)
+				sockets := slices.ContainsFunc(reached, func(n *building.Node) bool { return n.Type == "elec:socket" })
 				if sockets && !behindResidual {
 					c.add(newFinding("socket_circuit_without_rcd", []string{d.ID, id}, name))
 				}
 				// a consumer on three phases behind a single pole
-				if len(d.Phases) == 1 && slices.ContainsFunc(s.Nodes, func(n *building.Node) bool { return n.Props["elec.three_phase"] == true }) {
+				if len(d.Phases) == 1 && slices.ContainsFunc(reached, func(n *building.Node) bool { return n.Props["elec.three_phase"] == true }) {
 					c.add(newFinding("three_phase_on_one", []string{d.ID, id}, name))
 				}
 			}
