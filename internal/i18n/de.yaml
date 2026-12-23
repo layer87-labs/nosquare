@@ -797,3 +797,7 @@
 "nosquare board add <node> --kind breaker --label F1": "nosquare board add <Knoten> --kind breaker --label F1"
 "nosquare board list": "nosquare board list"
 "nosquare board print": "nosquare board print"
+"%s feeds itself, or more than %d devices lie in front of it": "%s speist sich selbst, oder mehr als %d Geräte liegen davor"
+"%s is no electrical circuit": "%s ist kein Stromkreis"
+"several have this name; give the id: %s": "mehrere heißen so; gib die Kennung an: %s"
+"a device needs --kind": "ein Gerät braucht --kind"

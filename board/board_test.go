@@ -62,10 +62,10 @@ func TestOff(t *testing.T) {
 	}
 	// the breaker that feeds the sub-board takes all of it with it
 	f8 := v.Off("dev-f8")
-	if len(f8.Devices) != 8 || len(f8.Nodes) != 10 || !slices.Equal(f8.Circuits, []string{"Sockets attic storey, south", "Sockets attic storey, north"}) {
+	if len(f8.Devices) != 6 || len(f8.Nodes) != 10 || !slices.Equal(f8.Circuits, []string{"Sockets attic storey, south", "Sockets attic storey, north"}) {
 		t.Errorf("behind F8: %q, %d nodes, %q", labels(f8.Devices), len(f8.Nodes), f8.Circuits)
 	}
-	if n := len(v.Off("dev-q1").Devices); n != 20 {
+	if n := len(v.Off("dev-q1").Devices); n != 18 {
 		t.Errorf("behind the main switch: %d devices", n)
 	}
 	if v.Off("dev-nothing") != nil {
@@ -120,5 +120,27 @@ func TestLoads(t *testing.T) {
 		if load.Watt != 2400 || load.Known != 1 || load.Total < 1 {
 			t.Errorf("%+v", load)
 		}
+	}
+}
+
+// Switching a device off may not be enough: what it serves may hang on another one too.
+func TestAlsoFedBy(t *testing.T) {
+	if got := labels(view(t, nil).Off("dev-f2").AlsoFedBy); len(got) != 0 {
+		t.Errorf("F2: %q", got)
+	}
+	// the actuator switches lights that the breaker in front of it feeds directly
+	if got := labels(view(t, nil).Off("dev-a1").AlsoFedBy); !slices.Equal(got, []string{"F6"}) {
+		t.Errorf("A1: %q", got)
+	}
+	twice := view(t, func(files map[string][]byte) {
+		const file = "model/boards.yaml"
+		changed := strings.Replace(string(files[file]), "sys-circuit-utility", "sys-circuit-kitchen", 1)
+		if changed == string(files[file]) {
+			t.Fatal("no circuit to change")
+		}
+		files[file] = []byte(changed)
+	})
+	if got := labels(twice.Off("dev-f2").AlsoFedBy); !slices.Equal(got, []string{"F3"}) {
+		t.Errorf("F2 with the kitchen on F3 too: %q", got)
 	}
 }

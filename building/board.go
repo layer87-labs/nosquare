@@ -79,6 +79,9 @@ const (
 	MaxChannels   = 64
 	MaxDeviceText = 200
 	MaxBoardNote  = 1000
+	// MaxFeeders is how many devices may lie one behind the other. Real installations have a handful; the limit
+	// keeps every walk up to the supply short.
+	MaxFeeders = 32
 )
 
 const boardsPath = "model/boards.yaml"
@@ -118,14 +121,24 @@ func (b *Building) Board(node string) *Board {
 
 // Device returns a device and its board, or nils.
 func (b *Building) Device(id string) (*Device, *Board) {
+	at := b.devices[id]
+	return at.device, at.board
+}
+
+type deviceAt struct {
+	device *Device
+	board  *Board
+}
+
+func (b *Building) indexDevices() {
+	b.devices = map[string]deviceAt{}
 	for _, x := range b.Boards {
 		for _, d := range x.Devices {
-			if d.ID == id {
-				return d, x
+			if _, there := b.devices[d.ID]; !there {
+				b.devices[d.ID] = deviceAt{d, x}
 			}
 		}
 	}
-	return nil, nil
 }
 
 // Feeder is the device in front of d: its own, else the one that feeds its board; nil at the top.
@@ -140,7 +153,7 @@ func (b *Building) Feeder(d *Device, board *Board) (*Device, *Board) {
 	return b.Device(id)
 }
 
-// boardProblems checks what a schema cannot: names, references and that no device feeds itself.
+// allBoards checks what a schema cannot: names, references and that no device feeds itself.
 func (r *references) allBoards() {
 	nodes, ids := map[string]bool{}, map[string]bool{}
 	if len(r.b.Boards) > MaxBoards {
@@ -164,22 +177,21 @@ func (r *references) allBoards() {
 				r.fail(place, "the label %s is used twice on %s", d.Label, board.Node)
 			}
 			labels[d.Label] = true
-			for _, c := range d.Circuits {
-				r.need(c, place, categorySystem)
+			circuits := slices.Clone(d.Circuits)
+			for _, c := range d.Channels {
+				circuits = append(circuits, c.Circuits...)
+			}
+			for _, c := range circuits {
+				if r.need(c, place, categorySystem) && !strings.HasPrefix(r.b.System(c).Type, "elec:") {
+					r.fail(place, "%s is no electrical circuit", c)
+				}
 			}
 			for _, c := range d.Channels {
-				for _, s := range c.Circuits {
-					r.need(s, place, categorySystem)
-				}
 				for _, n := range c.Nodes {
 					r.need(n, place, categoryNode)
 				}
 			}
 		}
-	}
-	devices := 0
-	for _, board := range r.b.Boards {
-		devices += len(board.Devices)
 	}
 	for _, board := range r.b.Boards {
 		if board.FedBy != "" && !ids[board.FedBy] {
@@ -192,8 +204,8 @@ func (r *references) allBoards() {
 			}
 			x, on := d, board
 			for n := 0; x != nil; n++ {
-				if n > devices {
-					r.fail(boardsPath+" ("+d.ID+")", "%s feeds itself", d.ID)
+				if n > MaxFeeders {
+					r.fail(boardsPath+" ("+d.ID+")", "%s feeds itself, or more than %d devices lie in front of it", d.ID, MaxFeeders)
 					break
 				}
 				x, on = r.b.Feeder(x, on)

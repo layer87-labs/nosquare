@@ -63,6 +63,7 @@ type Building struct {
 	index            map[string]entry
 	storeyIndex      map[string]int
 	withdrawn        map[string]bool
+	devices          map[string]deviceAt
 	wallObservations map[string][]*observation.Observation
 	templates        map[string]*object.Template
 	inputHash        string
@@ -418,9 +419,11 @@ func (l *loader) boards(ctx context.Context) error {
 	if len(l.problems) > 0 {
 		return l.problems
 	}
-	return l.decode(File{boardsPath, node}, &struct {
+	err = l.decode(File{boardsPath, node}, &struct {
 		Boards *[]*Board `json:"boards"`
 	}{&l.b.Boards})
+	l.b.indexDevices()
+	return err
 }
 
 func (l *loader) registry(ctx context.Context) error {

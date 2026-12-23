@@ -29,9 +29,13 @@ type deviceFlags struct {
 	slot, width, rating, residual                        *float64
 	neutral                                              *bool
 	channels                                             repeated
+	// own are the names of the flags of a device
+	own map[string]bool
 }
 
 func deviceParts(flags *flag.FlagSet) *deviceFlags {
+	common := map[string]bool{}
+	flags.VisitAll(func(x *flag.Flag) { common[x.Name] = true })
 	f := &deviceFlags{flags: flags,
 		kind:     flags.String("kind", "", strings.Join(building.DeviceKinds, ", ")),
 		label:    flags.String("label", "", "what is written next to it, e.g. F7"),
@@ -52,6 +56,8 @@ func deviceParts(flags *flag.FlagSet) *deviceFlags {
 		neutral:  flags.Bool("neutral", false, "the neutral is switched too"),
 	}
 	flags.Var(&f.channels, "channel", "output of an actuator or port of a panel as name=id,id (nodes or circuits); repeat for each")
+	f.own = map[string]bool{}
+	flags.VisitAll(func(x *flag.Flag) { f.own[x.Name] = !common[x.Name] })
 	return f
 }
 
@@ -65,19 +71,39 @@ func list(s string) []string {
 	return result
 }
 
-// circuit finds a system by id or by its name in any language.
+// circuit finds an electrical circuit by id or by its name in any language.
 func circuit(b *building.Building, wanted string) (string, error) {
+	var found []string
 	for _, s := range b.Systems {
-		if s.ID == wanted || s.Name != nil && strings.EqualFold(*s.Name, wanted) {
+		if !strings.HasPrefix(s.Type, "elec:") {
+			continue
+		}
+		if s.ID == wanted {
 			return s.ID, nil
 		}
-		for _, name := range s.Names {
-			if strings.EqualFold(name, wanted) {
-				return s.ID, nil
-			}
+		if named(s.Named, wanted) {
+			found = append(found, s.ID)
 		}
 	}
-	return "", fault.New(fault.Ref, wanted, "no such circuit")
+	switch len(found) {
+	case 0:
+		return "", fault.New(fault.Ref, wanted, "no such circuit")
+	case 1:
+		return found[0], nil
+	}
+	return "", fault.New(fault.Usage, wanted, "several have this name; give the id: %s", strings.Join(found, ", "))
+}
+
+func named(n building.Named, wanted string) bool {
+	if n.Name != nil && strings.EqualFold(*n.Name, wanted) {
+		return true
+	}
+	for _, name := range n.Names {
+		if strings.EqualFold(name, wanted) {
+			return true
+		}
+	}
+	return false
 }
 
 // device finds a device by id or label; inside says which box is meant when a label is used in several.
@@ -176,6 +202,8 @@ func (f *deviceFlags) apply(b *building.Building, d *building.Device, inside str
 					channel.Nodes = append(channel.Nodes, target)
 				} else if id, err := circuit(b, target); err == nil {
 					channel.Circuits = append(channel.Circuits, id)
+				} else if strings.HasPrefix(target, "n-") || strings.HasPrefix(target, "sys-") || fault.CodeOf(err) != fault.Ref {
+					return err // a mistyped id must not end up as text
 				} else {
 					channel.Text = strings.TrimSpace(channel.Text + " " + target)
 				}
@@ -220,19 +248,21 @@ func boxNode(b *building.Building, wanted string) (string, error) {
 	if b.Node(wanted) != nil {
 		return wanted, nil
 	}
+	var found []string
 	for _, s := range b.Systems {
 		for _, n := range s.Nodes {
-			if n.Name != nil && strings.EqualFold(*n.Name, wanted) {
-				return n.ID, nil
-			}
-			for _, name := range n.Names {
-				if strings.EqualFold(name, wanted) {
-					return n.ID, nil
-				}
+			if named(n.Named, wanted) {
+				found = append(found, n.ID)
 			}
 		}
 	}
-	return "", fault.New(fault.Ref, wanted, "no such node")
+	switch len(found) {
+	case 0:
+		return "", fault.New(fault.Ref, wanted, "no such node")
+	case 1:
+		return found[0], nil
+	}
+	return "", fault.New(fault.Usage, wanted, "several have this name; give the id: %s", strings.Join(found, ", "))
 }
 
 func clone(x *building.Board) building.Board {
@@ -268,6 +298,13 @@ func boardAddCommand(a *app, flags *flag.FlagSet) func(context.Context, []string
 				x.FedBy = front.ID
 			}
 			if *parts.kind == "" { // only the box
+				device := false
+				flags.Visit(func(x *flag.Flag) {
+					device = device || !slices.Contains([]string{"rows", "modules", "box-fed-by"}, x.Name) && parts.own[x.Name]
+				})
+				if device {
+					return result{}, fault.New(fault.Usage, "--kind", "a device needs --kind")
+				}
 				return a.save(ctx, store, b, x, a.t("recorded the box %s", node))
 			}
 			d := &building.Device{Row: 1}

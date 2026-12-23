@@ -187,7 +187,7 @@ func (v *View) Find(name string) []*Item {
 // chain is the device and what lies in front of it, nearest first. Loading a building refuses circles.
 func (v *View) chain(d *building.Device, board *building.Board) []*building.Device {
 	var chain []*building.Device
-	for d != nil && len(chain) < building.MaxBoards*building.MaxDevices {
+	for d != nil && len(chain) <= building.MaxFeeders {
 		chain = append(chain, d)
 		d, board = v.b.Feeder(d, board)
 	}
@@ -290,11 +290,14 @@ func (v *View) item(d *building.Device, board *building.Board) *Item {
 
 // Behind is what a device feeds: the devices after it, also in other boxes, and what they and it serve.
 type Behind struct {
-	Item     *Item    `json:"device"`
-	Devices  []*Item  `json:"devices"`
-	Circuits []string `json:"circuits"`
-	Nodes    []string `json:"nodes"`
-	Rooms    []string `json:"rooms"`
+	Item    *Item   `json:"device"`
+	Devices []*Item `json:"devices"`
+	// AlsoFedBy are devices that do not lie behind this one and still serve something it serves: switching this one
+	// off may leave that live.
+	AlsoFedBy []*Item  `json:"also_fed_by"`
+	Circuits  []string `json:"circuits"`
+	Nodes     []string `json:"nodes"`
+	Rooms     []string `json:"rooms"`
 }
 
 // Off says what a device feeds according to the record. It returns nil for an unknown device.
@@ -303,12 +306,12 @@ func (v *View) Off(id string) *Behind {
 	if d == nil {
 		return nil
 	}
-	result := &Behind{Item: v.items[id], Devices: []*Item{}, Circuits: []string{}, Nodes: []string{}}
+	result := &Behind{Item: v.items[id], Devices: []*Item{}, AlsoFedBy: []*Item{}, Circuits: []string{}, Nodes: []string{}}
 	var circuits, nodes []string
 	for _, x := range v.b.Boards {
 		for _, other := range x.Devices {
 			if slices.Contains(v.chain(other, x), d) {
-				if other != d {
+				if other != d && other.Kind != "blank" && other.Kind != "free" {
 					result.Devices = append(result.Devices, v.items[other.ID])
 				}
 				circuits = append(circuits, other.Circuits...)
@@ -321,8 +324,20 @@ func (v *View) Off(id string) *Behind {
 	}
 	slices.Sort(circuits)
 	slices.Sort(nodes)
+	nodes = slices.Compact(nodes)
+	for _, x := range v.b.Boards {
+		for _, other := range x.Devices {
+			shared := func(n string) bool {
+				_, found := slices.BinarySearch(nodes, n)
+				return found
+			}
+			if !slices.Contains(v.chain(other, x), d) && slices.ContainsFunc(v.served(other), shared) {
+				result.AlsoFedBy = append(result.AlsoFedBy, v.items[other.ID])
+			}
+		}
+	}
 	result.Circuits = append(result.Circuits, v.circuitNames(slices.Compact(circuits))...)
-	result.Nodes = append(result.Nodes, slices.Compact(nodes)...)
+	result.Nodes = append(result.Nodes, nodes...)
 	result.Rooms = v.roomNames(result.Nodes)
 	return result
 }
