@@ -41,7 +41,7 @@ func (m *Model) markers() []Marker {
 		var longest side
 		for i, w := 1, m.stairs[0].WalkingLine; i < len(w); i++ {
 			s := side{w[i-1].Plan(), w[i].Plan()}
-			if i == 1 || math.RoundToEven(s.length()) > math.RoundToEven(longest.length()) {
+			if i == 1 || even(s.length()) > even(longest.length()) {
 				longest = s
 			}
 		}

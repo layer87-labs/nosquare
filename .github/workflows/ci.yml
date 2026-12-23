@@ -1,6 +1,6 @@
 name: ci
 
-# Everything, for every pull request and for main. release.yml runs the same before it builds.
+# Everything, for every pull request (without macOS) and for main. release.yml runs the same before it builds.
 # By hand: a longer search with the fuzz targets.
 on:
   pull_request:
@@ -47,11 +47,12 @@ jobs:
       - run: helm lint --strict deploy/helm/nosquare --set baseURL=https://nosquare.example.org
 
   # The same input has to give the same bytes on every processor. The server runs on Linux only, see below.
+  # Runners with macOS are few and have the same processor as Linux on ARM: not for pull requests.
   test:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04-arm, macos-15, windows-2025]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-24.04-arm", "windows-2025"]' || '["ubuntu-24.04-arm", "windows-2025", "macos-15"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     defaults:
