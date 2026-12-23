@@ -147,3 +147,25 @@ func TestNumbered(t *testing.T) {
 		t.Errorf("%v", objects)
 	}
 }
+
+// A second supply often comes by a cable of another circuit that ends at the socket.
+func TestSecondBreakerByACable(t *testing.T) {
+	p, files := pool(usual()), example(t, "detached-house")
+	const circuit = "model/systems/circuit-utility.yaml"
+	files[circuit] = append(files[circuit], []byte(`  - id: "g-second"
+    type: "elec:cable"
+    from: "n-so-shower-1/in"
+    to: "n-so-kitchen-2/in"
+    route: []
+`)...)
+	for _, object := range []string{"n-so-kitchen-2", "sys-circuit-kitchen", "sys-circuit-utility", "r-kitchen"} {
+		a := boardsOf(t, p, files, `{"object":"`+object+`"}`)
+		if got := strings.Join(ways(a), "; "); len(a.Several) != 1 || a.Several[0].ID != "n-so-kitchen-2" || !strings.Contains(got, "dev-f2: ") || !strings.Contains(got, "dev-f3: ") {
+			t.Errorf("%s: %s, several: %v", object, got, a.Several)
+		}
+	}
+	a := boardsOf(t, p, files, `{"device":"F3"}`)
+	if !slices.Contains(a.Off.Nodes, "n-so-kitchen-2") || len(a.Off.AlsoFedBy) != 1 || a.Off.AlsoFedBy[0].Device.ID != "dev-f2" {
+		t.Errorf("F3: %v, also %v", a.Off.Nodes, a.Off.AlsoFedBy)
+	}
+}

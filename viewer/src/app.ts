@@ -3,6 +3,7 @@
  *   ?building=<id> or ?src=<same-origin url>, &embed, &lang, &theme, &units   and the view after the #.
  */
 import './element.ts';
+import type { Live } from './live.ts';
 
 const query = new URLSearchParams(location.search);
 const viewer = document.createElement('nosquare-viewer');
@@ -58,10 +59,11 @@ async function start() {
     document.body.append(viewer);
     return;
   }
-  const buildings = (await (await fetch('./buildings/index.json')).json()) as { id: string; name: string; names?: Record<string, string> }[];
-  const id = buildings.find((b) => b.id === query.get('building'))?.id ?? buildings[0].id;
+  const buildings = (await (await fetch('./buildings/index.json')).json()) as { id: string; name: string; names?: Record<string, string>; live?: boolean }[];
+  const { id, live } = buildings.find((b) => b.id === query.get('building')) ?? buildings[0];
   viewer.setAttribute('src', `./buildings/${id}.json`);
   document.body.append(viewer);
+  if (live) follow(`./states/${id}.json`);
   if (embed || buildings.length < 2) return;
   const select = document.createElement('select');
   select.setAttribute('aria-label', lang === 'de' ? 'Gebäude' : 'Building');
@@ -72,6 +74,18 @@ async function start() {
   });
   select.slot = 'building';
   viewer.append(select);
+}
+/** Asks for the present states while the page can be seen. */
+async function follow(address: string) {
+  for (;;) {
+    if (!document.hidden) {
+      viewer.live = await fetch(address).then(
+        async (answer) => (answer.ok ? ((await answer.json()) as Live) : { states: [], problem: 'unexpected' }),
+        () => ({ states: [], problem: 'gone' }),
+      );
+    }
+    await new Promise((done) => setTimeout(done, 3000));
+  }
 }
 start();
 

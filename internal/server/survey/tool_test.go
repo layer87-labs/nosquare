@@ -136,7 +136,7 @@ func TestMeasurementsThroughTools(t *testing.T) {
 	answer, r := asked(t, p, files, add(near, false))
 	expect(t, answer, "needs_confirmation", false, "observations.0.id", "o-2026-12-23-ai-001", "observations.0.by", "Ada", "observations.0.value", 6402,
 		"difference.observations.added", 1)
-	if r.Summary.Observations != 896 {
+	if r.Summary.Observations != 897 {
 		t.Errorf("%d observations", r.Summary.Observations)
 	}
 	// Threat: a value far from what was expected goes in unseen.
@@ -192,8 +192,8 @@ func TestPages(t *testing.T) {
 			break
 		}
 	}
-	if len(seen) != 895 {
-		t.Errorf("%d observations on all pages, want 895", len(seen))
+	if len(seen) != 896 {
+		t.Errorf("%d observations on all pages, want 896", len(seen))
 	}
 }
 
