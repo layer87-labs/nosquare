@@ -79,12 +79,13 @@ test('nosquare view --live shows what Home Assistant says and keeps the token', 
     await page.addInitScript(() => localStorage.setItem('nosquare.lang', 'en'));
     await shows(page, `${url}#storey=s-ground`, url);
     const chip = page.locator('.chip.live');
-    await expect(chip).toHaveText('Live · 2 lamps on · 1 open');
+    await expect(chip).toHaveText(/^Live · 2 lamps on · 1 open · \d+ no answer$/);
     await expect(page.locator('.label-room', { hasText: 'Living' })).toContainText('21.4 °C');
     await page.waitForTimeout(400);
     await page.screenshot({ path: 'test-results/shots/live-ground.png' });
     await chip.click();
-    expect(await page.evaluate(() => document.querySelector('nosquare-viewer')!.view)).toContain('mark=n-light-kitchen,n-light-hall,op-kitchen-east');
+    await expect(chip).toHaveAttribute('aria-pressed', 'true');
+    expect(page.url()).not.toContain('mark'); // what is open now is not for a link
     await page.waitForTimeout(400);
     await page.screenshot({ path: 'test-results/shots/live-busy.png' });
     await chip.click();

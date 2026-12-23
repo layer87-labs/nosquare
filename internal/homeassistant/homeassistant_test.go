@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/layer87-labs/nosquare/building"
 )
@@ -210,6 +211,28 @@ func TestProblemsNameNeitherAddressNorToken(t *testing.T) {
 	}
 	if elsewhere > 0 {
 		t.Error("followed a redirect with the token")
+	}
+}
+
+func TestAQuestionEndsWithTheProgram(t *testing.T) {
+	asked := make(chan struct{})
+	silent := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		close(asked)
+		<-r.Context().Done()
+	}))
+	defer silent.Close()
+	ctx, stop := context.WithCancel(context.Background())
+	go func() { <-asked; stop() }()
+	start := time.Now()
+	if _, err := client(t, silent.URL, token).States(ctx, nil); err == nil || time.Since(start) > 5*time.Second {
+		t.Errorf("%v after %s", err, time.Since(start))
+	}
+}
+
+func TestOtherProgramsDoNotGetTheToken(t *testing.T) {
+	got := WithoutSettings([]string{"PATH=/bin", TokenVariable + "=" + token, AddressVariable + "=http://home.example", "LANG=C"})
+	if strings.Join(got, " ") != "PATH=/bin LANG=C" {
+		t.Error(got)
 	}
 }
 

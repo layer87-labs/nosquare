@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -202,8 +203,16 @@ type entity struct {
 	} `json:"attributes"`
 }
 
+// WithoutSettings is an environment for other programs, without address and token.
+func WithoutSettings(environment []string) []string {
+	return slices.DeleteFunc(environment, func(entry string) bool {
+		name, _, _ := strings.Cut(entry, "=")
+		return strings.EqualFold(name, AddressVariable) || strings.EqualFold(name, TokenVariable)
+	})
+}
+
 // States returns what the bound objects do now, in the order of the bindings. Several calls within two seconds share one
-// question, however many windows are open.
+// question, however many windows are open; so the context should not be that of one of them.
 func (c *Client) States(ctx context.Context, bindings []building.Binding) ([]State, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -212,7 +221,7 @@ func (c *Client) States(ctx context.Context, bindings []building.Binding) ([]Sta
 		for _, b := range bindings {
 			wanted[b.Entity] = true
 		}
-		c.last, c.cause = c.ask(context.WithoutCancel(ctx), wanted) // others wait for the same answer
+		c.last, c.cause = c.ask(ctx, wanted)
 		c.at = time.Now()
 	}
 	if c.cause != nil {

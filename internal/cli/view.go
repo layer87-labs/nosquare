@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"os"
 	"os/exec"
 	"runtime"
 	"slices"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/fault"
+	"github.com/layer87-labs/nosquare/internal/homeassistant"
 	"github.com/layer87-labs/nosquare/viewer"
 )
 
@@ -27,7 +29,7 @@ func viewCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (r
 		var home *home
 		if *live {
 			var err error
-			if home, err = a.home(*settings, d); err != nil {
+			if home, err = a.home(ctx, *settings, d); err != nil {
 				return result{}, err
 			}
 		}
@@ -51,9 +53,11 @@ func viewCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (r
 		host := listener.Addr().String()
 		address := "http://" + host + "/"
 		if home != nil {
-			if _, err := home.client.States(ctx, d.b.Bindings); err != nil {
-				fmt.Fprintln(a.Err, home.explain(a, err))
-			}
+			go func() { // the page is there while Home Assistant thinks
+				if _, err := home.client.States(ctx, d.b.Bindings); err != nil && ctx.Err() == nil {
+					fmt.Fprintln(a.Err, home.explain(a, err))
+				}
+			}()
 			handler = home.wrap(handler)
 		}
 		fmt.Fprintf(a.Err, "%s shows %s; Ctrl+C ends it\n", address, d.title())
@@ -124,7 +128,9 @@ func openBrowser(ctx context.Context, address string) {
 	case "windows":
 		name, args = "rundll32", []string{"url.dll,FileProtocolHandler", address}
 	}
-	if c := exec.CommandContext(ctx, name, args...); c.Start() == nil {
+	c := exec.CommandContext(ctx, name, args...)
+	c.Env = homeassistant.WithoutSettings(os.Environ()) // a browser and its children live on for days
+	if c.Start() == nil {
 		go func() { _ = c.Wait() }()
 	}
 }

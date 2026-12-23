@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -14,11 +15,12 @@ import (
 
 // home is the Home Assistant beside a building that is shown on this computer.
 type home struct {
+	ctx      context.Context // of the program: a question outlives the page that asked first, but not Ctrl+C
 	client   *homeassistant.Client
 	bindings atomic.Pointer[[]building.Binding]
 }
 
-func (a *app) home(file string, d derived) (*home, error) {
+func (a *app) home(ctx context.Context, file string, d derived) (*home, error) {
 	if len(d.b.Bindings) == 0 {
 		return nil, fault.New(fault.Empty, "model/bindings/home-assistant.yaml", "no object is bound to an entity of Home Assistant yet; see docs/live-view.md")
 	}
@@ -32,7 +34,7 @@ func (a *app) home(file string, d derived) (*home, error) {
 	if err != nil {
 		return nil, err
 	}
-	h := &home{client: homeassistant.New(settings)}
+	h := &home{ctx: ctx, client: homeassistant.New(settings)}
 	h.bindings.Store(&d.b.Bindings)
 	return h, nil
 }
@@ -41,13 +43,13 @@ func (a *app) home(file string, d derived) (*home, error) {
 func (h *home) wrap(next http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/", next)
-	mux.HandleFunc("GET /states/building.json", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /states/building.json", func(w http.ResponseWriter, _ *http.Request) {
 		var answer struct {
 			States  []homeassistant.State `json:"states"`
 			Problem homeassistant.Problem `json:"problem,omitempty"`
 		}
 		answer.States = []homeassistant.State{}
-		if found, err := h.client.States(r.Context(), *h.bindings.Load()); err != nil {
+		if found, err := h.client.States(h.ctx, *h.bindings.Load()); err != nil {
 			answer.Problem = problemOf(err)
 		} else {
 			answer.States = found

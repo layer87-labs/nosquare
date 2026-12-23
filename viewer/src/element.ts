@@ -117,7 +117,8 @@ export class NosquareViewer extends HTMLElement {
   }
   /** Current view as URL parameters, the same text a deep link carries. */
   get view(): string {
-    return this.model ? encodeState(this.state, this.model) : (this.getAttribute('view') ?? '');
+    // What is on or open now is for this screen only, not for a link or the history of the browser.
+    return this.model ? encodeState(this.now ? { ...this.state, mark: [] } : this.state, this.model) : (this.getAttribute('view') ?? '');
   }
   set view(text: string) {
     if (!this.model) return;
@@ -668,8 +669,8 @@ export class NosquareViewer extends HTMLElement {
     ui.toggles.demo.hidden = !!now;
     if (!now) return;
     const t = dict[this.language].live;
-    const { lamps, openings } = busy(model, now);
-    const text = now.problem ? (t.problems[now.problem] ?? t.problems.unexpected) : [t.chip, `${lamps.length} ${lamps.length === 1 ? t.lampOn : t.lampsOn}`, `${openings.length} ${t.openings}`].join(' · ');
+    const { lamps, openings, missing } = busy(model, now);
+    const text = now.problem ? (t.problems[now.problem] ?? t.problems.unexpected) : [t.chip, `${lamps.length} ${lamps.length === 1 ? t.lampOn : t.lampsOn}`, `${openings.length} ${t.openings}`, ...(missing ? [`${missing} ${t.missing}`] : [])].join(' · ');
     ui.live.classList.toggle('problem', !!now.problem);
     ui.live.setAttribute('aria-pressed', String(this.state.mark.length > 0));
     if (ui.live.textContent !== text) ui.live.replaceChildren(h('span', { class: 'dot' }), text);

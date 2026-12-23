@@ -26,12 +26,12 @@ export const LIVE_OPEN = '#f59e0b';
 export const LIVE_FLOWS = '#16a34a';
 
 /** Objects that are on or stand open, with what the chip says about them. */
-export function busy(model: Model, live: Live): { lamps: string[]; openings: string[]; known: number } {
+export function busy(model: Model, live: Live): { lamps: string[]; openings: string[]; missing: number } {
   const there = live.states.filter((s) => model.entities.has(s.id));
   return {
     lamps: there.filter((s) => s.on && model.isLamp(s.id)).map((s) => s.id),
     openings: there.filter((s) => s.open && model.entities.get(s.id)!.kind === 'opening').map((s) => s.id),
-    known: there.filter((s) => !s.missing).length,
+    missing: there.filter((s) => s.missing).length,
   };
 }
 

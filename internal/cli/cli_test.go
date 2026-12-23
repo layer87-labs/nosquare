@@ -6,9 +6,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/layer87-labs/nosquare/internal/homeassistant"
 	"github.com/layer87-labs/nosquare/internal/houses"
 )
 
@@ -131,4 +134,30 @@ func TestServerAnswersOnlyUnderItsOwnName(t *testing.T) {
 			t.Errorf("%s: %d, want %d", host, w.Code, want)
 		}
 	}
+}
+
+func TestBrowserDoesNotGetTheToken(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("the browser is started with another program here")
+	}
+	dir := t.TempDir()
+	seen := filepath.Join(dir, "seen")
+	script := "#!/bin/sh\n/usr/bin/env > '" + seen + ".part'; /bin/mv '" + seen + ".part' '" + seen + "'\n"
+	if err := os.WriteFile(filepath.Join(dir, "xdg-open"), []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	t.Setenv(homeassistant.TokenVariable, "invented")
+	t.Setenv(homeassistant.AddressVariable, "http://home.example")
+	openBrowser(t.Context(), "http://127.0.0.1:4000/")
+	for range 200 {
+		if found, err := os.ReadFile(seen); err == nil {
+			if !strings.Contains(string(found), "PATH=") || strings.Contains(string(found), "NOSQUARE_HOME_ASSISTANT") {
+				t.Errorf("the browser gets\n%s", found)
+			}
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Error("the browser was not started")
 }
