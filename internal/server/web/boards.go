@@ -58,6 +58,8 @@ type drawnDevice struct {
 	ID, Class, Title    string
 	X, Y, Width, Middle float64
 	Mark, Rating        string
+	// lengths to squeeze them to, 0: as they are
+	MarkSqueezed, RatingSqueezed float64
 }
 
 const (
@@ -93,9 +95,8 @@ func drawBox(x *board.Box, chosen string, behind map[string]bool) boxView {
 		s := drawnDevice{Class: classes, X: (d.Slot-1)*moduleWidth + 1, Y: float64(d.Row-1)*rowPitch + (rowPitch-deviceTall)/2, Width: d.Width*moduleWidth - 2,
 			Title: strings.Join(slices.DeleteFunc([]string{board.Mark(d), item.What, board.Rating(d)}, func(s string) bool { return s == "" }), " · ")}
 		s.Middle = s.X + s.Width/2
-		// what does not fit is left out here; the list below has it
-		s.Mark = fitting(s.Width, 6, board.Mark(d))
-		s.Rating = fitting(s.Width, 5, board.Rating(d), strings.Split(board.Rating(d), " ")[0])
+		s.Mark, s.MarkSqueezed = fitting(s.Width, 6.2, board.Mark(d))
+		s.Rating, s.RatingSqueezed = fitting(s.Width, 5, board.Rating(d))
 		if !empty {
 			s.ID = d.ID
 		}
@@ -107,15 +108,17 @@ func drawBox(x *board.Box, chosen string, behind map[string]bool) boxView {
 	return b
 }
 
-// fitting is the first text that fits into a width, or the beginning of the last one.
-func fitting(width, letter float64, texts ...string) string {
-	room := max(int(width/letter), 1)
-	for _, text := range texts {
-		if len([]rune(text)) <= room {
-			return text
-		}
+// fitting is a text for a width, with the length to squeeze it to when it is a little too long. A longer one is left
+// out as a whole: "F1.12" cut to "F1.1" would be the name of another breaker.
+func fitting(width, letter float64, text string) (shown string, squeezed float64) {
+	needed := float64(len([]rune(text))) * letter
+	switch {
+	case needed <= width:
+		return text, 0
+	case needed <= 2*width:
+		return text, width - 2
 	}
-	return string([]rune(texts[len(texts)-1])[:room])
+	return "…", 0
 }
 
 type deviceText struct{ Mark, What, Rating, Details string }

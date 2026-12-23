@@ -42,11 +42,10 @@ func TestWhichBreaker(t *testing.T) {
 	for object, want := range map[string][]string{
 		"n-so-kitchen-2": {"dev-f2: F2 Q2 Q1: Socket 2"},
 		// the actuator switches the light, the breaker in front of it is named once
-		"n-light-kitchen":      {"dev-f6: A1 F6 Q3 Q1: Light kitchen"},
-		"g-circuit-kitchen-3":  {"dev-f2: F2 Q2 Q1: Sockets kitchen"},
-		"sys-circuit-kitchen":  {"dev-f2: F2 Q2 Q1: Sockets kitchen"},
-		"n-board-upper":        {"dev-f8: F8 Q1: Sub-board upper floor"},
-		"sys-circuit-bedrooms": {"dev-f9: F9 Q4 F8 Q1: Sockets attic storey, south"},
+		"n-light-kitchen":     {"dev-f6: A1 F6 Q3 Q1: Light kitchen"},
+		"g-circuit-kitchen-3": {"dev-f2: F2 Q2 Q1: Socket 1, Socket 2, Socket 3, Socket 4"},
+		"sys-circuit-kitchen": {"dev-f2: F2 Q2 Q1: Socket 1, Socket 2, Socket 3, Socket 4"},
+		"n-board-upper":       {"dev-f8: F8 Q1: Sub-board upper floor"},
 	} {
 		if got := ways(boardsOf(t, p, files, `{"object":"`+object+`"}`)); !slices.Equal(got, want) {
 			t.Errorf("%s: %q, want %q", object, got, want)
@@ -104,6 +103,48 @@ func TestSheetForTheDoor(t *testing.T) {
 	}
 	if _, err := p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolBoxes, Args: []byte(`{"format":"exe"}`)}}); fault.CodeOf(err) != fault.Usage {
 		t.Errorf("a format that does not exist: %v", err)
+	}
+}
+
+// A socket whose place nobody has measured is a socket all the same.
+func TestBreakerWithoutAPlace(t *testing.T) {
+	p, files := pool(usual()), example(t, "detached-house")
+	const rows = "observations/plan.jsonl"
+	var kept [][]byte
+	for _, row := range bytes.Split(files[rows], []byte("\n")) {
+		if !bytes.Contains(row, []byte(`"n-so-kitchen-2"`)) {
+			kept = append(kept, row)
+		}
+	}
+	files[rows] = bytes.Join(kept, []byte("\n"))
+	if got := ways(boardsOf(t, p, files, `{"object":"n-so-kitchen-2"}`)); !slices.Equal(got, []string{"dev-f2: F2 Q2 Q1: Socket 2"}) {
+		t.Errorf("the socket: %q", got)
+	}
+	if got := ways(boardsOf(t, p, files, `{"object":"r-kitchen"}`)); !slices.Contains(got, "dev-f2: F2 Q2 Q1: Socket 1, Socket 2, Socket 3, Socket 4") {
+		t.Errorf("the kitchen: %q", got)
+	}
+}
+
+// Who asks for a socket on two breakers has to learn that both must be off.
+func TestSeveralBreakers(t *testing.T) {
+	p, files := pool(usual()), example(t, "detached-house")
+	files["model/boards.yaml"] = bytes.Replace(files["model/boards.yaml"], []byte(`{name: "B", nodes: ["n-light-kitchen"]}`), []byte(`{name: "B", nodes: ["n-light-kitchen", "n-so-kitchen-2"]}`), 1)
+	for _, object := range []string{"n-so-kitchen-2", "sys-circuit-kitchen", "r-kitchen"} {
+		a := boardsOf(t, p, files, `{"object":"`+object+`"}`)
+		if got := strings.Join(ways(a), "; "); len(a.Several) != 1 || a.Several[0].ID != "n-so-kitchen-2" || !strings.Contains(got, "dev-f2: ") || !strings.Contains(got, "dev-f6: ") {
+			t.Errorf("%s: %s, several: %v", object, got, a.Several)
+		}
+	}
+	if a := boardsOf(t, p, files, `{"object":"n-light-kitchen"}`); a.Several != nil {
+		t.Errorf("an actuator and its breaker are one way: %v", a.Several)
+	}
+}
+
+func TestNumbered(t *testing.T) {
+	objects := []Object{{"a", "Socket"}, {"b", "Socket"}, {"c", "Socket 1"}, {"d", "Light"}}
+	numbered(objects)
+	if want := []Object{{"a", "Socket 2"}, {"b", "Socket 3"}, {"c", "Socket 1"}, {"d", "Light"}}; !slices.Equal(objects, want) {
+		t.Errorf("%v", objects)
 	}
 }
 

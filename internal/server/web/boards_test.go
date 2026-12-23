@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 )
@@ -65,6 +66,25 @@ func TestBoardsByAnAI(t *testing.T) {
 	}
 	if _, problem := ai.call("boards", map[string]any{"building_id": other}); !strings.HasPrefix(problem, "E_NOT_FOUND") {
 		t.Errorf("a building that is not ticked: %q", problem)
+	}
+}
+
+// Threat: a wrong label. "F1.12" cut to "F1.1" is the name of another breaker, and the ? says that nobody is sure.
+func TestLabelsAreNeverCut(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	const name = "model/boards.yaml"
+	content, err := os.ReadFile("../../../examples/detached-house/" + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	boards := strings.NewReplacer(`label: "F2"`, `label: "F1.12"`, `label: "F3"`, `label: "F1.1.1.1.1"`, `label: "F11"`, `label: "F12"`).Replace(string(content))
+	a := ada.api("POST", "/buildings?name=House", archive(t, "detached-house", map[string]string{name: boards}), "Content-Type", "application/zip")
+	page := ada.get("/buildings/" + field(t, a, "building") + "/boards").Body
+	for _, want := range []string{`lengthAdjust="spacingAndGlyphs">F1.12</text>`, `lengthAdjust="spacingAndGlyphs">F12 ?</text>`, `dy="22">…</text>`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("no %s", want)
+		}
 	}
 }
 
