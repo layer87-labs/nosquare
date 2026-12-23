@@ -715,7 +715,7 @@ func (w *work) report() *Report {
 	if w.plot != nil {
 		rows = append(rows, w.plot.residuals...)
 	}
-	for _, o := range w.b.Observations {
+	for _, o := range w.b.Rows() {
 		if o.Provenance() != observation.Survey {
 			delete(explained, o.ID)
 		}

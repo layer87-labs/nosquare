@@ -82,6 +82,10 @@ func (w *work) node(n *building.Node, gangs map[string]int) *Node {
 	base := 0.0
 	if at.ground != nil {
 		base = at.ground.Terrain
+		size[1] = w.b.Registry.Size(n.Type)[1] // the dimension "depth" of a device outside is how deep it lies
+		if at.ground.Depth != nil {
+			at.position[2] = r1(at.position[2] - size[2]/2) // the depth is that of its top
+		}
 	} else {
 		base = w.floorZ(at.room, at.position.Plan())
 	}
@@ -93,6 +97,9 @@ func (w *work) node(n *building.Node, gangs map[string]int) *Node {
 	}
 	if result.Mount == "" {
 		result.Mount = w.b.Registry.Mount(n.Type)
+		if at.ground != nil && result.Mount == "wall" {
+			result.Mount = "floor"
+		}
 	}
 	if n.Gang != nil {
 		result.Gang = &Gang{n.Gang.ID, n.Gang.Index, gangs[n.Gang.ID]}
@@ -221,20 +228,21 @@ func (w *work) segment(g *building.Segment, ports map[string]Point3, nodes map[s
 	}
 	outside := false
 	result.Ground = []*Ground{nil}
-	under := func(point string) { // a point of the plot: the line lies below it
-		at := w.lineGround(g.ID, point)
+	ends := w.routeOutside(g)
+	under := func(i int) { // a point of the plot: the line lies below it
+		point := ends[i]
+		at := w.lineGround(g, ends, i)
 		outside = true
 		result.Points, result.Polyline = append(result.Points, &point), append(result.Polyline, at.at(w.xy[point]))
 		result.Ground = append(result.Ground, at)
 		use(at.Sigma, w.weakest(point), w.determined(point) && at.Depth != nil)
 	}
-	ends := w.routeOutside(g)
-	if first := ends[0]; first != "" {
-		under(first)
+	if ends[0] != "" {
+		under(0)
 	}
-	for _, v := range g.Route {
+	for i, v := range g.Route {
 		if w.b.Outside(v.Via) {
-			under(v.Via)
+			under(i + 1)
 			continue
 		}
 		at := w.placed[v.Via]
@@ -242,12 +250,14 @@ func (w *work) segment(g *building.Segment, ports map[string]Point3, nodes map[s
 		result.Ground = append(result.Ground, nil)
 		use(at.sigma, at.provenance, at.determined)
 	}
-	if last := ends[len(ends)-1]; last != "" {
-		under(last)
+	if ends[len(ends)-1] != "" {
+		under(len(ends) - 1)
 	}
 	result.Points, result.Polyline = append(result.Points, nil), append(result.Polyline, to)
 	if result.Ground = append(result.Ground, nil); !outside {
 		result.Ground = nil
+	} else {
+		result.LengthOutside = w.lengthOutside(result)
 	}
 	result.Provenance = observation.Weakest(provenance...)
 	low, high := math.Inf(1), math.Inf(-1) // inside the house

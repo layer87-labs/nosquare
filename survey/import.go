@@ -400,7 +400,7 @@ func (c *Catalogue) Import(ctx context.Context, store building.Store, values []N
 		}
 	}
 	active := map[string]bool{}
-	for _, ob := range c.Building.Observations {
+	for _, ob := range c.Building.Rows() {
 		active[ob.ID] = true
 	}
 	var rows []*canon.Node
@@ -429,7 +429,7 @@ func (c *Catalogue) Import(ctx context.Context, store building.Store, values []N
 
 func (m *importer) note(p pending, rows *[]*canon.Node) {
 	old := ""
-	for _, o := range m.c.Building.Observations {
+	for _, o := range m.c.Building.Rows() {
 		if o.Label != p.name {
 			continue
 		}
@@ -452,7 +452,7 @@ func (m *importer) value(p pending, rowUnit string, active map[string]bool, res 
 	item, cell := p.item, p.cell
 	history := m.history(item)
 	var open []*observation.Observation // skip and lower-bound notes
-	for _, o := range m.c.Building.Observations {
+	for _, o := range m.c.Building.Rows() {
 		if (o.Kind == observation.Skip || o.Kind == observation.Note) && o.Label == item.Key {
 			open = append(open, o)
 		}
@@ -584,7 +584,7 @@ type Finding struct {
 func (c *Catalogue) Findings(locale string) []Finding {
 	t := TextsFor(locale)
 	rows := map[string]*observation.Observation{}
-	for _, o := range c.Building.Observations {
+	for _, o := range c.Building.Rows() {
 		rows[o.ID] = o
 	}
 	d := &drawer{c: c, t: t}

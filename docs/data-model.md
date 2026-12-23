@@ -410,7 +410,7 @@ An element has exactly one of three shapes: `outline` (lawn, bed, terrace, drive
 
 | Observation | Measured outside |
 |---|---|
-| `distance` | tape or laser from two or more house corners, stones or other points. Two distances leave two places, one on either side; the one outside the house is taken, and `check` asks for a third distance where both are possible |
+| `distance` | tape or laser from two or more house corners, stones or other points. Two distances leave two places, one on either side; the one outside the house is taken, and `check` asks for a third distance where both are possible; until then the point, and what is measured from it, counts as not determined |
 | `offset` with `along` | along the line of a wall and square to it: `chord: [a, b]`, `along` from `a` towards `b`, `value` to the left of it. Seen from outside, with the outside ring running counter-clockwise, the garden is to the right: negative |
 | `level_transfer` | height difference of the terrain between two points, or from a storey (its finished floor) to a point |
 | `coordinate`, `angle`, `constraint` | as inside |
@@ -418,7 +418,7 @@ An element has exactly one of three shapes: `outline` (lawn, bed, terrace, drive
 
 **Terrain.** `ground` of the building is the height of the terrain where nothing else is known. Measured points shape the terrain; between them it is interpolated, and says so (`determined: false`).
 
-**Lines outside.** Systems, nodes and segments are those of section 9, and one segment may lead from the distribution board in the cellar to the gate. Outside, a route goes over points of the plot (`via`), and a node stands on one: `placement: {host: {point: "p-gate-left"}, turn: 90}`, its height by the dimension `depth` or `height_above_ground`. The depth of a line at a point is the first of these that is known: the dimension `depth` of `<segment>/<point>`, of the point, of the segment, of a trench that runs through the point. When none is, the depth is **unknown**, never a usual value. A trench is shared by all segments whose route follows two or more of its points in a row.
+**Lines outside.** Systems, nodes and segments are those of section 9, and one segment may lead from the distribution board in the cellar to the gate. Outside, a route goes over points of the plot (`via`), and a node stands on one: `placement: {host: {point: "p-gate-left"}, turn: 90}`, its height by the dimension `depth` or `height_above_ground`. The depth of a line at a point is the first of these that is known: the dimension `depth` of `<segment>/<point>`, of the point, of the segment, of the trench that the line follows there (it has this point and the one before or after it in common with the trench). A trench that is only planned tells the depth of planned lines only, and two trenches with different depths tell nothing. When none is, the depth is **unknown**, never a usual value. A trench is shared by all segments whose route follows two or more of its points in a row.
 
 ## Files from before the name
 

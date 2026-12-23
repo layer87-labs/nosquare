@@ -73,7 +73,7 @@ func (c *counter) outdoors() {
 				}
 				details = append(details, "⌀ "+strings.Join(parts, " × ")+" mm")
 			}
-			line(g.Type, "m", round2(g.LengthOutside()/1000), g.State, g.Provenance, g.Props, g.ID, details...)
+			line(g.Type, "m", round2(g.LengthOutside/1000), g.State, g.Provenance, g.Props, g.ID, details...)
 		}
 	}
 }

@@ -20,6 +20,7 @@ const (
 	tieSigma     = 1e6    // of a height that nothing ties to the house
 	samePlace    = 300.0  // two possible places closer than this are one
 	unlikely     = 100.0  // squared misfit in sigma from which on a place is excluded by the other measurements
+	startFrom    = 12     // the best measurements of a point give its start; all of them decide on the result
 	inHouse      = 100.0  // mm inside the outline: not a place in the garden
 )
 
@@ -31,6 +32,7 @@ type plot struct {
 	terrain  map[string]float64 // measured heights of the surface, also at points of the house
 	sigmas   map[string]float64
 	surface  *plane.Surface
+	house    []plane.Ring // its plan where it stands in the terrain
 	measured bool // at least one height was
 
 	residuals []solve.Residual // of the heights
@@ -90,12 +92,12 @@ func (l locus) meet(o locus) []Point2 {
 }
 
 // loci are the measurements of a point whose other points have a place.
-func (w *work) loci(id string, on []string, placed map[string]Point2) []locus {
+func loci(id string, on []string, rows []*observation.Observation, placed map[string]Point2) []locus {
 	var found []locus
 	has := func(points ...string) bool {
 		return !slices.ContainsFunc(points, func(p string) bool { _, ok := placed[p]; return !ok })
 	}
-	for _, o := range w.b.Plot.Observations {
+	for _, o := range rows {
 		sigma := math.Hypot(o.Sigma, 10) // the places it counts from are only rough yet
 		switch o.Kind {
 		case observation.Distance:
@@ -129,7 +131,7 @@ func (w *work) loci(id string, on []string, placed map[string]Point2) []locus {
 }
 
 // guess finds the most likely place of a point and tells whether another one is as good.
-func (w *work) guess(on []string, loci []locus, placed map[string]Point2) (best Point2, ambiguous, ok bool) {
+func (w *work) guess(on []string, loci []locus, placed map[string]Point2) (at Point2, ambiguous, ok bool) {
 	type candidate struct {
 		at     Point2
 		misfit float64
@@ -150,11 +152,13 @@ func (w *work) guess(on []string, loci []locus, placed map[string]Point2) (best 
 		c.house = w.insideHouse(p)
 		all = append(all, c)
 	}
-	for i, l := range loci {
+	best := slices.SortedStableFunc(slices.Values(loci), func(a, b locus) int { return cmp.Compare(a.sigma, b.sigma) })
+	best = best[:min(len(best), startFrom)]
+	for i, l := range best {
 		if l.kind == solve.Coordinate {
 			add(l.centre)
 		}
-		for _, o := range loci[:i] {
+		for _, o := range best[:i] {
 			for _, p := range o.meet(l) {
 				add(p)
 			}
@@ -210,21 +214,37 @@ func (w *work) sitePoints() error {
 	placed := maps.Clone(w.xy)
 	todo := slices.Clone(p.Points)
 	guessed := map[string]Point2{}
+	about := map[string][]*observation.Observation{}
+	for _, o := range p.Observations {
+		for _, id := range slices.Compact(slices.Sorted(slices.Values(o.Mentioned()))) {
+			about[id] = append(about[id], o)
+		}
+	}
+	var uncertain []string // one of two places, or measured from such a point
 	for _, allowTwo := range []bool{false, true} {
 		for progress := true; progress; {
 			progress = false
 			todo = slices.DeleteFunc(todo, func(x *building.Point) bool {
-				at, ambiguous, ok := w.guess(x.On, w.loci(x.ID, x.On, placed), placed)
+				if w.ctx.Err() != nil {
+					return false
+				}
+				at, ambiguous, ok := w.guess(x.On, loci(x.ID, x.On, about[x.ID], placed), placed)
 				if !ok || ambiguous && !allowTwo {
 					return false
 				}
 				if ambiguous {
 					w.skip(x.ID, "plot_point_ambiguous", x.ID)
 				}
+				if allowTwo { // from what is certain it had no place
+					uncertain = append(uncertain, x.ID)
+				}
 				placed[x.ID], guessed[x.ID], progress = at, at, true
 				return true
 			})
 		}
+	}
+	if err := w.ctx.Err(); err != nil {
+		return err
 	}
 	for _, x := range todo {
 		w.skip(x.ID, "plot_point_unplaced", x.ID)
@@ -291,6 +311,9 @@ func (w *work) sitePoints() error {
 			return err
 		}
 		p.plan = found
+		for _, id := range uncertain {
+			found.Determined[id] = false
+		}
 		for q := range guessed {
 			if xy, ok := found.XY[q]; ok {
 				w.xy[q] = Point2(xy).Round()

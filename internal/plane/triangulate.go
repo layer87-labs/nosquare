@@ -8,15 +8,15 @@ import (
 	"github.com/layer87-labs/nosquare/fault"
 )
 
-// maxTriangulated limits the corners of an uneven floor: the time grows with the cube of their number.
-const maxTriangulated = 500
+// MaxCorners limits the corners of an uneven floor: the time grows with the cube of their number.
+const MaxCorners = 500
 
 // triangulate covers a ring with triangles of its vertex indices, each counter-clockwise. The ring is cut ear by ear;
 // then edges are flipped until every triangle is as compact as possible (constrained Delaunay), which makes the
 // result independent of the order of cutting. The coordinates have to be rounded to tenths.
 func (k *Kit) triangulate(r Ring) [][3]int {
-	if len(r) > maxTriangulated {
-		k.Fail(fault.New(fault.Limit, k.place, "an uneven surface may have %d corners, this one has %d", maxTriangulated, len(r)))
+	if len(r) > MaxCorners {
+		k.Fail(fault.New(fault.Limit, k.place, "an uneven surface may have %d corners, this one has %d", MaxCorners, len(r)))
 		return nil
 	}
 	t := triangulation{pts: make([][2]int64, len(r))}
@@ -33,8 +33,8 @@ func (k *Kit) triangulate(r Ring) [][3]int {
 
 // Terrain covers a ring with triangles that also use the points inside it. Points on the ring or outside are left out.
 func (k *Kit) Terrain(ring, inside []P3) [][]P3 {
-	if len(ring)+len(inside) > maxTriangulated {
-		k.Fail(fault.New(fault.Limit, k.place, "an uneven surface may have %d corners, this one has %d", maxTriangulated, len(ring)+len(inside)))
+	if len(ring)+len(inside) > MaxCorners {
+		k.Fail(fault.New(fault.Limit, k.place, "an uneven surface may have %d corners, this one has %d", MaxCorners, len(ring)+len(inside)))
 		return nil
 	}
 	all := slices.Concat(ring, inside)

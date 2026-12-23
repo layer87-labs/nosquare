@@ -469,20 +469,21 @@ type Node struct {
 type Segment struct {
 	ID string `json:"id"`
 	building.Named
-	Type       string         `json:"type"`
-	From       string         `json:"from"`
-	To         string         `json:"to"`
-	Points     []*string      `json:"points"` // null for the ends
-	Polyline   []Point3       `json:"polyline"`
-	Ground     []*Ground      `json:"ground,omitempty"` // parallel to Polyline, nil inside the house and at a port
-	Storeys    []string       `json:"storeys"`
-	Length     float64        `json:"length"`
-	Size       any            `json:"size"`
-	Sigma      float64        `json:"sigma"`
-	Props      map[string]any `json:"props"`
-	State      building.State `json:"state"`
-	Provenance Provenance     `json:"provenance"`
-	Determined bool           `json:"determined"`
+	Type          string         `json:"type"`
+	From          string         `json:"from"`
+	To            string         `json:"to"`
+	Points        []*string      `json:"points"` // null for the ends
+	Polyline      []Point3       `json:"polyline"`
+	Ground        []*Ground      `json:"ground,omitempty"` // parallel to Polyline, nil inside the house and at a port
+	Storeys       []string       `json:"storeys"`
+	Length        float64        `json:"length"`
+	LengthOutside float64        `json:"length_outside,omitempty"` // from the wall on
+	Size          any            `json:"size"`
+	Sigma         float64        `json:"sigma"`
+	Props         map[string]any `json:"props"`
+	State         building.State `json:"state"`
+	Provenance    Provenance     `json:"provenance"`
+	Determined    bool           `json:"determined"`
 }
 
 // Report is report.json: how well the measurements fit.

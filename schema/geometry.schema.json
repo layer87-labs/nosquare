@@ -2163,6 +2163,7 @@
           "type": "number",
           "description": "mm"
         },
+        "length_outside": {"type": "number", "description": "since 1.4; the part of the length outside the house, from the wall on, mm"},
         "size": {
           "anyOf": [
             {

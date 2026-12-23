@@ -201,3 +201,4 @@
 {"id": "o-2026-04-18-garden-201", "kind": "position", "target": "p-power-corner", "along": 160, "height": 2450, "depth": 0, "sigma": 20, "source": "survey", "time": "2026-04-18"}
 {"id": "o-2026-04-18-garden-202", "kind": "position", "target": "p-control-corner", "along": 160, "height": 2400, "depth": 0, "sigma": 20, "source": "survey", "time": "2026-04-18"}
 {"id": "o-2026-04-18-garden-203", "kind": "position", "target": "n-gate-controller", "along": 1400, "height": 1500, "depth": 0, "sigma": 10, "source": "survey", "time": "2026-04-18"}
+{"id": "o-2026-04-18-garden-204", "kind": "dimension", "target": "n-gate-drive", "param": "height_above_ground", "value": 180, "sigma": 10, "instrument": "tape", "source": "survey", "time": "2026-04-18"}

@@ -57,7 +57,7 @@ The contract between the core and every view (viewer, drawings, exports). The au
 | `barriers` | fence, garden wall, hedge, gate: `line` on the terrain, `closed`, `length` (of a gate its opening), `height`, `width`, `solids` |
 | `objects` | trees (`crown`, `trunk`, `height`) and outbuildings (`ring`, `solids`): `position` |
 | `trenches` | `line` on the terrain, `width`, `ground` per point of the line as for lines below, `segments` that lie in it, `length` |
-| `crossings` | two segments that cross or run into each other in plan: `segments`, `at` (x, y), `depths` of both (`null`: unknown), `clearance` between them in height |
+| `crossings` | two segments that cross or run into each other in plan: `segments`, `at` (x, y), `depths` of both (`null`: unknown), `clearance` between them in height. Between two points of a line both numbers are interpolated in a straight line; the terrain in between may differ |
 
 **Lines outside** are segments of their system like all others. `ground` is parallel to `polyline`: `null` for a point inside the house or at the port of a device, otherwise
 
@@ -65,7 +65,7 @@ The contract between the core and every view (viewer, drawings, exports). The au
 {"point": "p-tr-2", "terrain": -420, "depth": 620, "depth_sigma": 30, "depth_provenance": "survey", "sigma": 41}
 ```
 
-`terrain` is the height of the surface there, `depth` how far the top of the line lies below it, `null` when nobody knows; the polyline then runs at the surface, and a view has to show that. `sigma` is how far the place in plan may be off. A device outside has `storey` and `room` empty and the same `ground`. A sprinkler has `coverage`: the ring it waters.
+`terrain` is the height of the surface there, `depth` how far the top of the line lies below it, `null` when nobody knows; the polyline then runs at the surface, and a view has to show that. `sigma` is how far the place in plan may be off. A device outside has `storey` and `room` empty and the same `ground`. `length_outside` is the part of the length from the wall on. A device counts from its top: `depth` is how far that lies below the terrain. A sprinkler has `coverage`: the ring it waters.
 
 ## How sure is it
 
