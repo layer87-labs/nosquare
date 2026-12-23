@@ -117,6 +117,7 @@ func commands() []command {
 		{"plot point", "<name> [directory]", "add or measure a point outside: --from A=7.26m, or --line A,B --along --out", plotPointCommand},
 		{"plot add", "<type> [directory]", "add a lawn, fence, gate, tree, trench or another thing standing on points", plotAddCommand},
 		{"plot boundary", "<points> [directory]", "say which points the plot goes around, e.g. S1,S2,S3,S4", plotBoundaryCommand},
+		{"dig", "[directory]", "what is recorded in the ground around a place, and how deep: --at S1, or --from A=4.20m --from B=6.80m", digCommand},
 		{"prop set", "<id ...> <key=value ...> [directory]", "record properties such as glazing=triple", propSetCommand},
 		{"prop list", "[id ...] [directory]", "properties of objects, or the known ones with --known", propListCommand},
 		{"count set", "[key=value ...] [directory]", "record how many of a thing a room has without placing them", countSetCommand},

@@ -1,0 +1,112 @@
+package dig_test
+
+import (
+	"math"
+	"testing"
+
+	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/dig"
+	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/plane"
+	"github.com/layer87-labs/nosquare/observation"
+)
+
+func depth(v float64) *float64 { return &v }
+
+// A line along the x axis, 750 mm deep at its start and 450 mm at its end, 3 m long.
+func garden(change func(*geometry.Segment)) *geometry.Geometry {
+	s := &geometry.Segment{
+		ID: "g-1", Type: "electric:cable", State: building.Existing,
+		Polyline: []geometry.Point3{{0, 0, -750}, {3000, 0, -450}},
+		Ground: []*geometry.Ground{
+			{Point: "p-a", Depth: depth(750), DepthSigma: depth(30), DepthProvenance: observation.Survey, Sigma: 40},
+			{Point: "p-b", Depth: depth(450), DepthSigma: depth(50), DepthProvenance: observation.Survey, Sigma: 30},
+		},
+	}
+	if change != nil {
+		change(s)
+	}
+	return &geometry.Geometry{
+		Points:  []*geometry.Point{{ID: "p-a", Determined: true}, {ID: "p-b", Determined: true}, {ID: "p-c"}},
+		Systems: []*geometry.System{{ID: "sys", Segments: []*geometry.Segment{s}}},
+	}
+}
+
+func place(x, y float64) dig.Place {
+	return dig.Place{At: geometry.Point2{x, y}, Sigma: 30, Certain: true}
+}
+
+func only(t *testing.T, a dig.Answer) dig.Buried {
+	t.Helper()
+	if len(a.Found) != 1 {
+		t.Fatalf("found %+v, want one", a.Found)
+	}
+	return a.Found[0]
+}
+
+func TestDepthBetweenTwoPoints(t *testing.T) {
+	b := only(t, dig.At(garden(nil), place(1000, 500), 1000, nil))
+	if b.Distance != 500 || *b.Depth != 650 || *b.DepthSigma != 50 || b.Sigma != 50 || b.DepthSource != observation.Survey || !b.Certain {
+		t.Errorf("%+v", b)
+	}
+}
+
+// What nobody measured must not look measured.
+func TestWhatIsNotKnownIsSaid(t *testing.T) {
+	for name, c := range map[string]struct {
+		change func(*geometry.Segment)
+		right  func(dig.Buried) bool
+	}{
+		"unknown at one end": {func(s *geometry.Segment) { s.Ground[1].Depth = nil }, func(b dig.Buried) bool { return b.Depth == nil }},
+		"assumed at one end": {func(s *geometry.Segment) { s.Ground[1].DepthProvenance = observation.Assumed },
+			func(b dig.Buried) bool { return b.DepthSource == observation.Assumed }},
+		"place not certain": {func(s *geometry.Segment) { s.Ground[1].Point = "p-c" }, func(b dig.Buried) bool { return !b.Certain }},
+		"planned":           {func(s *geometry.Segment) { s.State = building.Planned }, func(b dig.Buried) bool { return b.State == building.Planned }},
+	} {
+		if b := only(t, dig.At(garden(c.change), place(1000, 500), 1000, nil)); !c.right(b) {
+			t.Errorf("%s: %+v", name, b)
+		}
+	}
+}
+
+func TestUncertaintyWidensTheCircle(t *testing.T) {
+	near, far := 1000+2*math.Hypot(40, 30)-1, 1000+2*math.Hypot(40, 30)+1
+	if len(dig.At(garden(nil), place(1000, near), 1000, nil).Found) != 1 || len(dig.At(garden(nil), place(1000, far), 1000, nil).Found) != 0 {
+		t.Error("a line is listed when it may lie within the distance, and no further")
+	}
+}
+
+func TestWhatIsLeftOut(t *testing.T) {
+	removed := garden(func(s *geometry.Segment) { s.State = building.Removed })
+	inside := garden(func(s *geometry.Segment) { s.Ground = []*geometry.Ground{nil, nil} })
+	for name, g := range map[string]*geometry.Geometry{"removed": removed, "inside the house": inside} {
+		if a := dig.At(g, place(1000, 0), 1000, nil); len(a.Found) != 0 {
+			t.Errorf("%s: %+v", name, a.Found)
+		}
+	}
+	house := []plane.Ring{{{0, 0}, {4000, 0}, {4000, 4000}, {0, 4000}}}
+	if !dig.At(inside, place(1000, 1000), 1000, house).House {
+		t.Error("it does not say that the place is in the house")
+	}
+}
+
+func TestTrenchAndDevice(t *testing.T) {
+	g := garden(nil)
+	line := g.Systems[0].Segments[0]
+	trench := &geometry.Trench{Line: line.Polyline, Ground: line.Ground, Segments: []string{"g-1"}}
+	trench.ID, trench.State = "e-trench", building.Existing
+	g.Site = &geometry.Site{Trenches: []*geometry.Trench{trench}}
+	if b := only(t, dig.At(g, place(1000, 0), 1000, nil)); b.Kind != dig.Line {
+		t.Errorf("the trench of a listed line: %+v", b)
+	}
+	g.Systems = nil
+	if b := only(t, dig.At(g, place(1000, 0), 1000, nil)); b.Kind != dig.Trench || *b.Depth != 650 {
+		t.Errorf("a trench alone: %+v", b)
+	}
+	tap := &geometry.Node{ID: "n-tap", State: building.Existing, Position: geometry.Point3{5000, 0, 0}, Size: [3]float64{200, 200, 30}, Ground: &geometry.Ground{Point: "p-a"}}
+	lamp := &geometry.Node{ID: "n-lamp", State: building.Existing, Position: geometry.Point3{5000, 0, 900}, Size: [3]float64{200, 200, 800}, MountingHeight: 900, Ground: &geometry.Ground{Point: "p-a"}}
+	g.Systems = []*geometry.System{{ID: "sys", Nodes: []*geometry.Node{tap, lamp}}}
+	if b := only(t, dig.At(g, place(5000, 600), 1000, nil)); b.ID != "n-tap" || b.Depth != nil || b.Distance != 500 {
+		t.Errorf("a device whose depth nobody knows: %+v", b)
+	}
+}
