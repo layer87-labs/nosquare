@@ -426,4 +426,4 @@ A found line has `spots`, the places where it was seen, in the order in which it
 two corners of the wall as `edge`, one of them as `anchor`, `along` from it and `height` above the floor, in mm) or a
 `point` of the model, e.g. of the plot. `from` and `to` name the nodes at its ends once they are known, `circuit` the
 circuit. `live` is `live`, `dead` or `unknown`: it repeats what somebody says and is never a proof. While an end is not
-known and the line is not recorded as dead, `check` asks for it and the to-do list holds the question.
+known, `check` asks for it and the to-do list holds the question, also for a line that is said to be dead.

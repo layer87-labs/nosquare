@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -66,11 +67,12 @@ func (f Found) Number() int {
 	return n
 }
 
-// OpenEnds counts the ends of which nobody knows where they lead; a dead line asks no question any more.
+// OpenEnds counts the ends of which nobody knows where they lead. A line that is said to be dead stays open: dead
+// today can be a circuit that is switched off.
 func (f Found) OpenEnds() int {
 	n := 0
 	for _, end := range []string{f.From, f.To} {
-		if end == "" && f.Live != "dead" {
+		if end == "" {
 			n++
 		}
 	}
@@ -147,6 +149,48 @@ func (b *Building) checkFound(f *Found) error {
 		}
 	}
 	return nil
+}
+
+// Straight says how long the wall between two corners of a room is, and whether the boundary runs straight from the
+// one to the other (the edges of doors in between are fine). known is false while a position is missing.
+func Straight(boundary []string, at func(id string) (x, y float64, ok bool), from, to string) (length float64, straight, known bool) {
+	ax, ay, a := at(from)
+	bx, by, b := at(to)
+	i, j := slices.Index(boundary, from), slices.Index(boundary, to)
+	if !a || !b || i < 0 || j < 0 || i == j {
+		return 0, false, false
+	}
+	length = math.Hypot(bx-ax, by-ay)
+	if length == 0 {
+		return 0, false, false
+	}
+	// either way round the room may be the wall
+	walk := func(i, j int) bool {
+		for k := (i + 1) % len(boundary); k != j; k = (k + 1) % len(boundary) {
+			x, y, ok := at(boundary[k])
+			if !ok {
+				continue
+			}
+			along := ((x-ax)*(bx-ax) + (y-ay)*(by-ay)) / length
+			across := ((x-ax)*(by-ay) - (y-ay)*(bx-ax)) / length
+			if math.Abs(across) > wallTolerance || along < -wallTolerance || along > length+wallTolerance {
+				return false
+			}
+		}
+		return true
+	}
+	return length, walk(i, j) || walk(j, i), true
+}
+
+const wallTolerance = 50.0 // mm
+
+// RemoveFound takes a line out of the record, e.g. one written down by mistake.
+func (b *Building) RemoveFound(ctx context.Context, store Store, id string) error {
+	all := slices.DeleteFunc(slices.Clone(b.Found), func(f *Found) bool { return f.ID == id })
+	if len(all) == len(b.Found) {
+		return fault.New(fault.Ref, id, "no such found line")
+	}
+	return writeFound(ctx, store, all)
 }
 
 // SetFound records a found line: a new one gets the next number, one with an id replaces that. b is not changed.

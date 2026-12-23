@@ -8,6 +8,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Distribution boards: record what is in a box, row by row and module by module, what each device protects or switches and what feeds it, also over sub-boards and patch panels (`nosquare board add`, `set`, `remove`, `list`). This is documentation and no proof that anything is dead.
 - A sheet for the door of the box (`nosquare board print`): the box drawn row by row with colours for each residual current device, and a table of number, rooms, what, protection and phase; A4 portrait or landscape, German or English.
 - Cover strips to cut out at scale 1:1 (`board print --format strips`) and the circuit list as CSV or XLSX.
+- Questions to the boxes: what a device feeds and what else feeds the same (`nosquare board off`), which devices lie in front of a socket (`board for`), recorded load per phase (`board phases`).
 - Found lines (`nosquare found add`, `set`, `list`): write down a cable or pipe that somebody came across. An end
   that nobody knows becomes a question on the to-do list.
 - Hints of `check` about the record of the boxes, e.g. a socket circuit with no residual current device recorded.
@@ -27,9 +28,6 @@ The format of a building is the same, with two new optional files: `model/fittin
 - Server: AI clients may store 150 of the 200 versions a building gets a day, and 50 of them without asking the person (`NOSQUARE_LIMIT_AUTOMATIC_VERSIONS_PER_DAY`). When a building has too many versions, those stored without asking go first.
 - Server: an upload keeps every file of a building. In 0.1.0 a tar.gz archive lost the content of the records of measuring sheets (`sheets/`), and own types more than one directory below `types/` were missing; upload such a building once more. Zip archives kept the records. Files that do not belong to a building are now named after the upload.
 - Fixed: in rare cases areas were wrong without a message. An area with a very sharp tip could vanish, and outlines that touch in the origin of the building could give another result from run to run. The example buildings are not affected.
-- Distribution boards: record what is in a box, row by row and module by module, what each device protects or switches and what feeds it, also over sub-boards and patch panels (`nosquare board add`, `set`, `remove`, `list`). This is documentation and no proof that anything is dead.
-- A sheet for the door of the box (`nosquare board print`): the box drawn row by row with colours for each residual current device, and a table of number, rooms, what, protection and phase; A4 portrait or landscape, German or English.
-- Questions to the boxes: what a device feeds and what else feeds the same (`nosquare board off`), which devices lie in front of a socket (`board for`), recorded load per phase (`board phases`).
 
 ## 0.1.0 (2026-12-24)
 

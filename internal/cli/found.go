@@ -69,6 +69,13 @@ func spot(b *building.Building, c *survey.Catalogue, text string) (building.Spot
 		}
 		corners = append(corners, room.Corners[n-1])
 	}
+	length, straight, known := building.Straight(room.Boundary, func(id string) (float64, float64, bool) {
+		p, ok := room.Positions[id]
+		return p[0], p[1], ok
+	}, corners[0], corners[1])
+	if known && !straight {
+		return building.Spot{}, fault.New(fault.Usage, "--spot", "the corners %s are not the two ends of one wall", parts[1])
+	}
 	result := building.Spot{Room: id, Edge: corners, Anchor: corners[0]}
 	for i, target := range []**float64{&result.Along, &result.Height} {
 		if len(parts) > i+2 && parts[i+2] != "" {
@@ -79,6 +86,9 @@ func spot(b *building.Building, c *survey.Catalogue, text string) (building.Spot
 			mm := v * 10
 			*target = &mm
 		}
+	}
+	if known && result.Along != nil && !board.OnWall(length, *result.Along) {
+		return result, fault.New(fault.Usage, "--spot", "the wall is only %.0f cm long", length/10)
 	}
 	return result, nil
 }
@@ -161,7 +171,7 @@ func foundWrite(a *app, flags *flag.FlagSet, needsID bool) func(context.Context,
 			if len(f.Spots) > 0 {
 				where = foundWhere(b, f.Spots[0], a.lang)
 			}
-			question := i18n.T(a.lang, "Where does the line found here lead? (%s)", strings.TrimSpace(cmp.Or(f.Look, i18n.T(a.lang, f.Kind))+" "+f.Size+", "+where))
+			question := i18n.T(a.lang, "Where does the line found here lead? (%s)", strings.TrimSpace(cmp.Or(f.Look, i18n.T(a.lang, f.Kind))+" "+f.Size)+", "+where)
 			written, err := b.RecordFound(ctx, store, f, question, today(), "cli")
 			if err != nil {
 				return result{}, err
@@ -218,15 +228,15 @@ func foundListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string) (
 		lines := []line{}
 		out := result{next: "nosquare found set <number> --circuit <name>"}
 		for _, f := range d.b.Found {
-			lines = append(lines, line{f, f.OpenEnds(), board.Locate(d.r, f)})
-			head := []string{i18n.T(a.lang, f.Kind), f.Look, f.Color, f.Size, i18n.T(a.lang, f.Live)}
+			lines = append(lines, line{f, f.OpenEnds(), board.Locate(d.b, d.r, f)})
+			head := []string{i18n.T(a.lang, f.Kind), f.Look, f.Color, f.Size, said(f, a.lang)}
 			head = slices.DeleteFunc(head, func(s string) bool { return s == "" })
 			out.lines = append(out.lines, fmt.Sprintf("%3d  %s", f.Number(), strings.Join(head, " · ")))
 			for _, s := range f.Spots {
 				out.lines = append(out.lines, "     "+foundWhere(d.b, s, a.lang))
 			}
 			if f.Guess != "" {
-				out.lines = append(out.lines, "     "+a.t("guess: %s", strings.TrimSpace(f.Guess+" "+f.By)))
+				out.lines = append(out.lines, "     "+a.t("guess: %s", f.Guess))
 			}
 			if n := f.OpenEnds(); n > 0 {
 				out.lines = append(out.lines, "     "+a.t("%d end(s) not known", n))
@@ -235,10 +245,47 @@ func foundListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string) (
 		if len(lines) == 0 {
 			out.lines = []string{a.t("no found lines recorded")}
 			out.next = "nosquare found add --spot <room:wall:cm:height>"
+		} else {
+			out.lines = append(out.lines, board.Notice(a.lang))
 		}
 		out.data = struct {
 			Found any `json:"found"`
 		}{lines}
 		return out, nil
 	})
+}
+
+// said is what somebody says about a line being live: never without who said it, and never as a fact.
+func said(f *building.Found, lang string) string {
+	if f.Live == "unknown" {
+		return i18n.T(lang, "not known whether live")
+	}
+	who := cmp.Or(f.By, i18n.T(lang, "nobody named"))
+	if f.Date != "" {
+		who += ", " + f.Date
+	}
+	if f.Live == "dead" {
+		return i18n.T(lang, "said to be dead (%s)", who)
+	}
+	return i18n.T(lang, "said to be live (%s)", who)
+}
+
+func foundRemoveCommand(a *app, _ *flag.FlagSet) func(context.Context, []string) (result, error) {
+	return func(ctx context.Context, args []string) (result, error) {
+		if len(args) == 0 {
+			return result{}, fault.New(fault.Usage, "found remove", "the number of the found line is needed")
+		}
+		return a.withBuilding(ctx, args, 1, func(store building.Store, b *building.Building) (result, error) {
+			id := args[0]
+			if _, err := strconv.Atoi(id); err == nil {
+				id = "found-" + id
+			}
+			if err := b.RemoveFound(ctx, store, id); err != nil {
+				return result{}, err
+			}
+			return result{data: struct {
+				Removed string `json:"removed"`
+			}{id}, lines: []string{a.t("removed %s", id)}, next: "nosquare found list"}, nil
+		})
+	}
 }
