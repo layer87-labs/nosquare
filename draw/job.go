@@ -1,6 +1,7 @@
 package draw
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"math"
@@ -16,11 +17,17 @@ import (
 
 // Types of drawings in the order in which they are numbered.
 func Types() []string {
-	return []string{"plan", "section", "elevation", "site", "room", "systems", "structure"}
+	return []string{"plan", "section", "elevation", "site", "outdoor", "room", "systems", "structure"}
 }
 
 // Scales are the usual ones, as the number after 1:.
-func Scales() []float64 { return []float64{20, 25, 50, 100, 200} }
+func Scales() []float64 { return []float64{10, 20, 25, 50, 100, 200, 500} }
+
+// House and Plot are how much a drawing shows.
+const (
+	House = "house"
+	Plot  = "plot"
+)
 
 // Request says what to draw.
 type Request struct {
@@ -30,6 +37,7 @@ type Request struct {
 	Room      string         // only this one
 	Section   *[2][2]float64 // where section A runs instead of the places chosen for the building
 	Furniture bool           // plans of storeys and rooms show free objects
+	Show      string         // House or Plot; empty: a site plan shows the plot, everything else the house alone
 }
 
 type job func(*Model) (*drawing, error)
@@ -58,6 +66,26 @@ func (m *Model) jobs(r Request) ([]job, error) {
 			site = 200
 		}
 	}
+	whole := m.g.Site != nil && r.Show != House // for the drawings that are about the plot
+	if r.Show == Plot {
+		if m.g.Site == nil {
+			return nil, fault.New(fault.Ref, "plot", "this building has no plot yet; see docs/data-model.md, section 13")
+		}
+		size = max(size, m.plotSize())
+	}
+	outside := 100.0
+	if whole {
+		if size := m.plotSize(); size > 100_000 {
+			outside = 500
+		} else if size > 50_000 {
+			outside = 200
+		}
+		site = cmp.Or(r.Scale, outside)
+	}
+	outside = cmp.Or(r.Scale, outside)
+	if r.Show == Plot && r.Scale == 0 && size > 20_000 {
+		scale = max(100, outside)
+	}
 	marks := m.markers()
 	if r.Section != nil {
 		marks = []Marker{marker("A", r.Section[0], r.Section[1])}
@@ -68,7 +96,10 @@ func (m *Model) jobs(r Request) ([]job, error) {
 	}
 	var result []job
 	add := func(draw func(*Model) *drawing) {
-		result = append(result, func(m *Model) (*drawing, error) { return draw(m), nil })
+		result = append(result, func(m *Model) (*drawing, error) {
+			m.around = r.Show == Plot
+			return draw(m), nil
+		})
 	}
 	for _, kind := range r.Types {
 		switch kind {
@@ -85,7 +116,22 @@ func (m *Model) jobs(r Request) ([]job, error) {
 				add(func(m *Model) *drawing { return m.elevationDrawing(v, scale) })
 			}
 		case "site":
-			add(func(m *Model) *drawing { return m.siteDrawing(site) })
+			add(func(m *Model) *drawing {
+				m.around = whole
+				return m.siteDrawing(site)
+			})
+		case "outdoor":
+			if m.g.Site == nil {
+				continue
+			}
+			for _, d := range m.disciplines() {
+				if len(m.outdoors(d)) > 0 {
+					add(func(m *Model) *drawing { return m.outdoorDrawing(d, outside) })
+				}
+			}
+			if len(m.trenchCuts()) > 0 {
+				add(func(m *Model) *drawing { return m.trenchDrawing(cmp.Or(r.Scale, 10)) })
+			}
 		case "room":
 			for _, x := range m.rooms {
 				wanted := x.ID == r.Room || r.Room == "" && slices.Contains(storeys, x.Storey) && x.Floor.Kind != "none"

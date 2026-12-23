@@ -68,7 +68,7 @@ This is version 0.1. It works from the first measurement to the drawing, but fil
 | Works | Does not work yet |
 |---|---|
 | survey, contradiction checks, advice what to measure next | an editor with a mouse; rooms are described in text files, by you or an agent |
-| 3D view, also as one file that works offline | IFC export for BIM programs |
+| 3D view, also as one file that works offline | pipes, cables and furniture in the IFC file for BIM programs |
 | drawings to scale with dimensions, sections, elevations, services | curved walls (approximated by straight pieces) and sloping terrain |
 | pipes, cables, valves: what shuts off what | import of laser scans |
 | furniture and other objects from templates, properties such as glazing | languages other than English and German |

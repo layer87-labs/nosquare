@@ -27,6 +27,7 @@ flowchart LR
 | `building` | loads, checks and extends a building through a small storage interface |
 | `solve` | interface for the adjustment, the robust solver, advice on the next measurement |
 | `geometry` | derives `geometry.json` and `report.json` from a building |
+| `ifc` | the building as IFC4 for BIM programs, see [ifc.md](ifc.md) |
 | `advice` | which measurements help most next, from the catalogue of the measuring sheet |
 | `object` | templates of free objects: library, arithmetic, solids |
 | `furniture`, `property` | put objects into rooms; record, dictate and list properties, CSV |
@@ -115,7 +116,7 @@ go test ./...
 
 | Workflow | When | What |
 |---|---|---|
-| `ci` | pull requests, `main`, every week | formatting, vet, staticcheck, govulncheck, licences, private data; all tests on ARM, Windows and, except for pull requests, macOS, on Linux with the race detector; the server with PostgreSQL; 60 s per fuzz target; the viewer in a browser; the image with Docker Compose |
+| `ci` | pull requests, `main`, every week | formatting, vet, staticcheck, govulncheck, licences, private data; all tests on ARM and Windows, on Linux with the race detector, and every week or by hand on macOS; the server with PostgreSQL; 60 s per fuzz target; the viewer in a browser; the image with Docker Compose. A draft runs lint and the tests on ARM, a pull request with documentation only runs lint. `ci ok` is green when everything that this kind of change needs is green |
 | `ci`, started by hand | before a release | the same with ten minutes per fuzz target |
 | `site` | pull requests that touch the website | builds and tests it; it is published only when started by hand |
 | `release` | tag `v*` on `main` | `ci`, then programs, image and chart with signatures, and a draft of the release |

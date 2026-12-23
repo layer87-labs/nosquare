@@ -52,14 +52,20 @@ storeys:
     clear_height: 2700
     outline: {box: [W, S, E, O]}                       # left, bottom, right, top; or corners: [[W, S], …]
     rooms:
-      - {id: living, name: "Living room", box: [A, K, B, N]}
+      - {id: living, name: "Living room", box: [A, K, B, N], floor: oak}
       - {id: kitchen, name: "Kitchen", box: [C, K, D, N]}
     openings:
       - {id: terrace, type: window, room: living, span: [F1, F2], side: south, height: 2300, sill: 180}
-      - {id: door, type: door, room: living, to: kitchen, span: ["K+500", "K+1385"], height: 2190, sill: 0}
+      - {id: door, type: door, room: living, to: kitchen, span: ["K+500", "K+1385"], height: 2190, sill: 0,
+         opens_into: living, hinge: "K+500"}           # only when the swing of the leaf is drawn
 questions:
   - "Is the terrace door 1500 or 1510 wide?"
 ```
+
+**What may be left out:** in a storey everything but `id` and `elevation`; build-ups are needed only with raw sizes. In a
+wall everything but `id` and `thickness`; `outside` is the insulation and render in front of the drawn outline, only with raw
+sizes. `floor` of a room, `opens_into` and `hinge` of a door are written down when the drawing shows them. Leave out what you do
+not know instead of filling in what is usual.
 
 All lengths are millimetres. Marks are the lines between the dimensions; the first chain of an axis starts at 0, every
 further one shares a mark with it. A place is a mark, a mark with an offset (`K+500`) or a number. `side: north` is +y, up
@@ -72,6 +78,7 @@ on the sheet. Ids are lowercase with dashes.
 | `chain_not_closed` | read the chain again; when it is really drawn like that, ask the planner |
 | `drawing_difference` | name both values and both dates; the later one is in use |
 | `... walls fit; name the side` | add `side: north` (+y on the sheet) to the opening |
+| `opening_above_ceiling` | read height and sill again; a window that lights the storey above too gets `through` with the rooms there |
 | `raw_height_not_convertible` | ask for floor build-up and ceiling lining of the storey |
 
 A new revision is a new sheet with the same number, never an edit of the old one. `--replace` is only for your own typing

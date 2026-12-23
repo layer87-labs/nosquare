@@ -65,7 +65,13 @@ func (v *standing) drawElevation() {
 		v.lines(s.visible(x.p, x.q, x.plane, -1), ink("A-GLAZING-SYMBOL", "hatch").dashed("hidden").of(x.id))
 	}
 	low, high := v.bounds()
-	v.terrain(low[0]-v.mm(7), high[0]+v.mm(7), shape{})
+	if v.m.around {
+		first := len(v.Items)
+		v.surroundings(-50, v.m.silhouette(faces), shape{}, false)
+		v.under(first)
+	} else {
+		v.terrain(low[0]-v.mm(7), high[0]+v.mm(7), shape{})
+	}
 	marks := v.heights(false)
 	v.levelMarks(high[0]+v.mm(8), marks)
 	var places []float64
@@ -77,6 +83,15 @@ func (v *standing) drawElevation() {
 	if places = levels(places); len(places) > 1 {
 		v.verticalChain(low[0]-v.mm(8), places, low[0]-v.mm(18))
 	}
+}
+
+// silhouette is everything that faces cover.
+func (m *Model) silhouette(faces []face) shape {
+	outlines := make([]shape, len(faces))
+	for i, x := range faces {
+		outlines[i] = x.outline.Shape()
+	}
+	return m.kit.Union(outlines...)
 }
 
 // above is the part of a straight line over a height.

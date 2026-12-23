@@ -56,6 +56,10 @@ No line laser, sloped floors, ceilings with beams or open joists: [heights.md](h
 The garden, the driveway, lines outside: [plot.md](plot.md).
 Furniture from a photo, kinds of windows, open or closed stairs: [objects.md](objects.md).
 
+## Distribution boards
+
+`nosquare board add <node> --kind breaker --label F2 --row 2 --rating 16 --char B --phase L1 --fed-by Q2 --circuit "Sockets kitchen"` records one device; `board list` reads it back. Ask row by row, from left to right, and record only what is written there or what the user says: `--state unknown` for a device whose purpose nobody knows. The record is no proof that a circuit is dead: never tell the user it is safe to work on something because of it; work on a box is for electricians.
+
 ## Little time
 
 Order of benefit: the sides of all rooms and one height each, one diagonal per room, then door by door the whole set

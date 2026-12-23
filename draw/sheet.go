@@ -486,7 +486,7 @@ func (m *Model) scaleBar(k float64, north bool) *Canvas {
 		height = 24
 	}
 	c.ring(sheetInk, "", rectangle(0, -height, blockWidth, 0)...)
-	step := map[float64]float64{20: 400, 25: 500, 50: 1000, 100: 2000}[k]
+	step := map[float64]float64{10: 200, 20: 400, 25: 500, 50: 1000, 100: 2000, 500: 10_000}[k]
 	if step == 0 {
 		step = 4000
 	}
@@ -623,6 +623,11 @@ func (m *Model) planDrawing(storey string, scale float64, markers []Marker) *dra
 	p := m.newPlan(storey, scale)
 	p.markers = markers
 	p.draw()
+	if m.around && m.onGround(p.storey) {
+		first := len(p.Items)
+		m.plot(p.Canvas, m.house(), plotStyle{color: pale})
+		p.under(first)
+	}
 	d := &drawing{
 		canvas: p.Canvas, title: m.t.word["plan"] + " " + m.name(m.storey[storey].Named), name: "plan-" + shortID(storey, "s-"),
 		storeys: []string{storey}, north: true,

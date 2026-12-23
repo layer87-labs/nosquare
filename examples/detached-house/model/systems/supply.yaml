@@ -34,8 +34,15 @@ nodes:
       - {id: "out-7", role: "out"}
       - {id: "out-8", role: "out"}
       - {id: "out-9", role: "out"}
+      - {id: "sub", role: "out"}
       - {id: "out-10", role: "out"}
       - {id: "out-11", role: "out"}
+  - id: "n-board-upper"
+    name: "Sub-board upper floor"
+    names: {de: "Unterverteiler Dachgeschoss"}
+    type: "elec:board"
+    placement: {host: {room: "r-landing", edge: ["p-landing-1", "p-landing-2"]}, anchor: "p-landing-1"}
+    ports: [{id: "in", role: "in"}]
 segments:
   - id: "g-supply-1"
     type: "elec:cable"
@@ -43,3 +50,9 @@ segments:
     to: "n-board/in"
     route: [{via: "p-supply-1-1"}, {via: "p-supply-1-2"}]
     props: {elec.cable: "NYM-J 5x16", core.size: [25]}
+  - id: "g-supply-2"
+    type: "elec:cable"
+    from: "n-board/sub"
+    to: "n-board-upper/in"
+    route: []
+    props: {elec.cable: "NYM-J 5x6", core.size: [15]}

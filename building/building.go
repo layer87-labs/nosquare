@@ -51,6 +51,7 @@ type Building struct {
 	Plot     *Plot // nil: nothing is known around the house
 	Findings []Finding
 	Entries  []Entry
+	Boards   []*Board
 	Registry *registry.Registry
 	// PropertySources says where values in props come from, by object and key. Values written in the model have none.
 	PropertySources map[string]map[string]string
@@ -64,6 +65,7 @@ type Building struct {
 	index            map[string]entry
 	storeyIndex      map[string]int
 	withdrawn        map[string]bool
+	devices          map[string]deviceAt
 	wallObservations map[string][]*observation.Observation
 	templates        map[string]*object.Template
 	inputHash        string
@@ -181,7 +183,7 @@ func Load(ctx context.Context, source Reader, limits Limits) (*Building, error) 
 		index: map[string]entry{}, templates: map[string]*object.Template{}, storeyIndex: map[string]int{}, wallObservations: map[string][]*observation.Observation{},
 	}}
 	for _, step := range []func(context.Context) error{
-		l.version, l.model, l.sessions, l.findings, l.entries, l.registry, l.objects, l.references,
+		l.version, l.model, l.sessions, l.findings, l.entries, l.boards, l.registry, l.objects, l.references,
 	} {
 		if err := step(ctx); err != nil {
 			return nil, err
@@ -406,6 +408,25 @@ func (l *loader) entries(ctx context.Context) error {
 		seen[e.ID] = true
 	}
 	return l.problems.Err()
+}
+
+// boards reads what is inside the distribution boards. Like the to-do list it is not an input of the geometry.
+func (l *loader) boards(ctx context.Context) error {
+	node, err := l.yaml(ctx, boardsPath)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	l.problems = append(l.problems, schema.Check(schema.Model, "boards_file", node, boardsPath)...)
+	if len(l.problems) > 0 {
+		return l.problems
+	}
+	err = l.decode(File{boardsPath, node}, &struct {
+		Boards *[]*Board `json:"boards"`
+	}{&l.b.Boards})
+	l.b.indexDevices()
+	return err
 }
 
 func (l *loader) registry(ctx context.Context) error {

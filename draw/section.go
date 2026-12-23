@@ -620,7 +620,14 @@ func (v *section) annotate() {
 	m := v.m
 	low, high := v.body.Bounds()
 	x0, x1 := low[0], high[0]
-	v.terrain(x0-v.mm(7), x1+v.mm(7), v.body)
+	if m.around {
+		first := len(v.Items)
+		faces, _ := v.surfaces(1, true)
+		v.surroundings(0, m.kit.Union(v.body, m.silhouette(faces)), v.body, true)
+		v.under(first)
+	} else {
+		v.terrain(x0-v.mm(7), x1+v.mm(7), v.body)
+	}
 	type height struct{ s, low, high float64 }
 	var first []height
 	for _, r := range m.rooms {
