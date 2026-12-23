@@ -23,11 +23,19 @@ A wrong dimension is a bug, not a security problem: please open an issue.
 
 ## Check a download
 
-Every release has `SHA256SUMS` and a signed provenance that says which commit and workflow built it:
+Every release has `SHA256SUMS`, a signature of it and a signed provenance that says which commit and workflow built the files. No key is needed: the signature belongs to the release workflow of this repository.
 
 ```sh
-sha256sum --check --ignore-missing SHA256SUMS
-gh attestation verify nosquare_*.tar.gz --repo layer87-labs/nosquare
+sha256sum --check --ignore-missing SHA256SUMS      # macOS: shasum -a 256 --check --ignore-missing SHA256SUMS
+gh attestation verify <archive> --repo layer87-labs/nosquare
+cosign verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github\.com/layer87-labs/nosquare/\.github/workflows/release\.yml@refs/tags/v'
 ```
 
-`SHA256SUMS` is signed as well (`SHA256SUMS.sigstore.json`, for `cosign verify-blob`). [Running the server](docs/operations.md#image) says how to check the image.
+On Windows, compare the output of `Get-FileHash <archive>` with the line in `SHA256SUMS`. [Running the server](docs/operations.md#image) says how to check the image and the chart.
+
+The programs are not signed by a developer registered with Apple or Microsoft, so both systems warn. When the checksum is right:
+
+- **macOS:** `xattr -d com.apple.quarantine nosquare`, or allow the program in System Settings, Privacy & Security, after the first attempt.
+- **Windows:** in the window of SmartScreen choose "More info", then "Run anyway".

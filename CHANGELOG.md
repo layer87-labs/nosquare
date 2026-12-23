@@ -6,7 +6,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 - Server: measuring sheets in the browser. Print one for a storey or single rooms, upload it filled in, compare the values, store them.
 
-## 0.1.0 (not released yet)
+## 0.1.0 (2026-12-24)
 
 First version.
 
