@@ -11,8 +11,7 @@ import (
 )
 
 const (
-	decimals      = 6 // of a mm; the library goes wrong when corners differ in the last bits only, so all lie on this grid
-	grid          = 1e-6
+	grid          = 1e-6 // of a mm; the library goes wrong when corners differ in the last bits only, so all lie on this grid
 	mostSides     = 4000 // of outlines that are untangled: the time grows with the square
 	mostCrossings = 2000
 )
@@ -57,8 +56,14 @@ func (k *Kit) untangle(s Shape) geom.Geometry {
 			return geom.Geometry{}
 		}
 		a, b := side[0], side[1]
-		on := slices.DeleteFunc(slices.Clone(corners), func(c P2) bool { return SegmentDistance(c, a, b) > reach })
-		slices.SortFunc(on, func(p, q P2) int { return cmp.Compare(p.Sub(a).Dot(b.Sub(a)), q.Sub(a).Dot(b.Sub(a))) })
+		along := func(c P2) float64 { return c.Sub(a).Dot(b.Sub(a)) }
+		// A side ends at its ends, also where another corner lies right behind one. Otherwise an odd number of pieces
+		// would end there, and the walk through them would lose the whole area.
+		on := slices.DeleteFunc(slices.Clone(corners), func(c P2) bool {
+			return c == a || c == b || along(c) <= 0 || along(c) >= along(b) || SegmentDistance(c, a, b) > reach
+		})
+		slices.SortFunc(on, func(p, q P2) int { return cmp.Compare(along(p), along(q)) })
+		on = slices.Concat([]P2{a}, on, []P2{b})
 		for i := 1; i < len(on); i++ {
 			toggle(on[i-1], on[i])
 			toggle(on[i], on[i-1])
@@ -67,8 +72,17 @@ func (k *Kit) untangle(s Shape) geom.Geometry {
 	return k.oddly(loops(corners, odd))
 }
 
-// onGrid divides because that gives the number nearest to the decimal, like reading it from a file.
-func onGrid(p P2) P2 { return P2{math.Round(p[0]*1e6) / 1e6, math.Round(p[1]*1e6) / 1e6} }
+// onGrid divides because that gives the number nearest to the decimal, like reading it from a file. Adding 0 turns
+// minus zero into zero: the library takes them for two corners at one point, and its result is then a matter of luck.
+func onGrid(p P2) P2 { return P2{math.Round(p[0]*1e6)/1e6 + 0, math.Round(p[1]*1e6)/1e6 + 0} }
+
+// snap puts all corners on the grid.
+func snap(g geom.Geometry) geom.Geometry {
+	return g.TransformXY(func(p geom.XY) geom.XY {
+		q := onGrid(P2{p.X, p.Y})
+		return geom.XY{X: q[0], Y: q[1]}
+	})
+}
 
 // meetings lists the ends of all sides and the points where two sides cross, in order.
 func meetings(sides [][2]P2) (corners []P2, ok bool) {
@@ -141,5 +155,5 @@ func (k *Kit) oddly(shapes []geom.Geometry) geom.Geometry {
 	if err != nil {
 		k.Fail(fault.New(fault.Geometry, k.place, "an outline crosses itself: %.200s", err))
 	}
-	return g.SnapToGrid(decimals)
+	return snap(g)
 }
