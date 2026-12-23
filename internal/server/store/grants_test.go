@@ -136,3 +136,26 @@ func TestAClientReachesOnlyItsBuildings(t *testing.T) {
 		t.Errorf("%d versions, want 3", n)
 	}
 }
+
+// Threat: a client creates buildings although the person has not allowed that.
+func TestOnlyAPermittedClientCreates(t *testing.T) {
+	w := newWorld(t)
+	ada := w.account("ada@example.org")
+	id, _ := w.building(ada, map[string][]byte{"nosquare.yaml": []byte("x")})
+	client := w.connect(ada, id, true)
+	if err := w.as(client, func(ctx context.Context, tx *store.Tx) error { _, err := tx.CreateBuilding(ctx, "X", 10); return err }); !errors.Is(err, store.ErrForbidden) {
+		t.Errorf("created: %v", err)
+	}
+	if err := w.as(client, func(ctx context.Context, tx *store.Tx) error {
+		may, err := tx.MayOwnMore(ctx, 10)
+		if may {
+			t.Error("may own more")
+		}
+		return err
+	}); err != nil {
+		t.Error(err)
+	}
+	if n := w.count(`select count(*) from buildings`); n != 1 {
+		t.Errorf("%d buildings", n)
+	}
+}

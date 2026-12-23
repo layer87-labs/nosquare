@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/layer87-labs/nosquare/internal/server/auth"
+	"github.com/layer87-labs/nosquare/internal/server/i18n"
 	"github.com/layer87-labs/nosquare/internal/server/store"
 	"github.com/layer87-labs/nosquare/internal/server/survey"
 )
@@ -76,11 +77,11 @@ func (s *Server) mayOwnMore(ctx context.Context, c *call) error {
 }
 
 // createBuilding computes first and stores then, so that nothing is left behind when the files are refused.
-func (s *Server) createBuilding(ctx context.Context, c *call, name string, archive []byte, message, via string) (store.Version, error) {
+func (s *Server) createBuilding(ctx context.Context, c *call, name string, input survey.Input, n store.NewVersion) (store.Version, error) {
 	if err := s.mayOwnMore(ctx, c); err != nil { // before any work is done for it
 		return store.Version{}, err
 	}
-	result, err := s.Pool.Derive(ctx, c.person.ID, survey.Input{Archive: archive})
+	result, err := s.Pool.Derive(ctx, c.person.ID, input)
 	if err != nil {
 		return store.Version{}, err
 	}
@@ -99,10 +100,11 @@ func (s *Server) createBuilding(ctx context.Context, c *call, name string, archi
 		if err != nil {
 			return err
 		}
+		n.Building, n.Files = id, result.Files
 		if err := tx.Audit(ctx, c.origin, id, "building.create", "", nil); err != nil {
 			return err
 		}
-		v, _, err = s.store(ctx, tx, c, store.NewVersion{Building: id, Files: result.Files, Message: message, Via: via}, result)
+		v, _, err = s.store(ctx, tx, c, n, result)
 		return err
 	})
 	return v, err
@@ -310,6 +312,7 @@ func (s *Server) askForBuildings(w http.ResponseWriter, r *http.Request, c *call
 type uploadData struct {
 	Building *store.Building // nil for a new one
 	Name     string
+	Start    string // name for an empty building
 	Message  string
 	Limit    string
 	Problem  *Problem
@@ -384,6 +387,28 @@ func broken(err error) error {
 	return &Problem{Status: http.StatusBadRequest, Code: "E_REQUEST"}
 }
 
+// startBuilding creates a building with empty storeys.
+func (s *Server) startBuilding(w http.ResponseWriter, r *http.Request, c *call) error {
+	if err := r.ParseForm(); err != nil {
+		return broken(err)
+	}
+	args := survey.CreateArgs{Name: line(r.PostForm.Get("name"), 200), Language: i18n.Known(r.PostForm.Get("language")), Basement: r.PostForm.Get("basement") == "on"}
+	args.Storeys, _ = strconv.Atoi(r.PostForm.Get("storeys"))
+	v, err := s.newBuilding(r.Context(), c, args, store.NewVersion{Via: "web"})
+	if err != nil {
+		return s.uploadFailed(w, r, c, "upload.new", uploadData{Limit: size(s.Config.Limits.UploadBytes), Start: args.Name}, err)
+	}
+	return redirect(w, r, "/buildings/"+v.BuildingID)
+}
+
+func (s *Server) newBuilding(ctx context.Context, c *call, args survey.CreateArgs, n store.NewVersion) (store.Version, error) {
+	data, err := json.Marshal(args)
+	if err != nil {
+		return store.Version{}, err
+	}
+	return s.createBuilding(ctx, c, args.Name, survey.Input{Tool: &survey.Tool{Name: survey.ToolCreate, Args: data, Language: c.language}}, n)
+}
+
 func (s *Server) uploadBuilding(w http.ResponseWriter, r *http.Request, c *call) error {
 	data := uploadData{Limit: size(s.Config.Limits.UploadBytes)}
 	err := s.fits(r, s.uploadLimit())
@@ -403,7 +428,7 @@ func (s *Server) uploadBuilding(w http.ResponseWriter, r *http.Request, c *call)
 		data.Name, data.Message = line(fields["name"], 200), line(fields["message"], 200)
 		if err = s.small(archive); err == nil {
 			var v store.Version
-			if v, err = s.createBuilding(r.Context(), c, data.Name, archive, data.Message, "web"); err == nil {
+			if v, err = s.createBuilding(r.Context(), c, data.Name, survey.Input{Archive: archive}, store.NewVersion{Message: data.Message, Via: "web"}); err == nil {
 				return redirect(w, r, "/buildings/"+v.BuildingID)
 			}
 		}

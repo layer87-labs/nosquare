@@ -205,7 +205,7 @@ func (s *Server) apiCreateBuilding(w http.ResponseWriter, r *http.Request, c *ca
 	if name == "" {
 		name = line(r.URL.Query().Get("name"), 200)
 	}
-	v, err := s.createBuilding(r.Context(), c, name, data, line(fields["message"], 200), "api")
+	v, err := s.createBuilding(r.Context(), c, name, survey.Input{Archive: data}, store.NewVersion{Message: line(fields["message"], 200), Via: "api"})
 	if err != nil {
 		return err
 	}

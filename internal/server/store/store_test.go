@@ -293,7 +293,7 @@ func TestStrangerSeesNothingWithUnscopedSQL(t *testing.T) {
 		`update audit_log set action = 'x'`, `delete from audit_log`, `insert into buildings (id, name) values (gen_random_uuid(), 'x')`,
 		`insert into building_members (building_id, account_id, role) select '` + id + `', '` + stranger.AccountID() + `', 'owner'`,
 		`update versions set manifest = '{}'`, `update blobs set data = ''`, `alter table blobs disable row level security`,
-		`update invitations set email = 'stranger@example.org'`, `update grants set may_write = true`, `update grant_buildings set building_id = building_id`,
+		`update invitations set email = 'stranger@example.org'`, `update grants set may_write = true`, `update grants set may_create = true`, `update grant_buildings set building_id = building_id`,
 		`update sheets set record = ''`, `insert into sheets (building_id, id, account_id, record, raw_size) values ('` + id + `', '0123abce', '` + stranger.AccountID() + `', '', 0)`} {
 		for _, kind := range []string{"account", "auth", "system"} {
 			if _, err := as(kind, stranger.AccountID(), sql); err == nil || !strings.Contains(err.Error(), "42501") {

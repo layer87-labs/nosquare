@@ -44,6 +44,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	page("POST /buildings/ask", signedIn, s.askForBuildings)
 	page("GET /buildings/new", signedIn, s.newBuildingPage)
 	mux.Handle("POST /buildings/new", s.handle(signedIn, upload, s.uploadBuilding))
+	page("POST /buildings/new/empty", signedIn, s.startBuilding)
 	page("GET /buildings/{building}", signedIn, s.buildingPage)
 	page("GET /buildings/{building}/view", signedIn, s.viewPage)
 	page("GET /buildings/{building}/new", signedIn, s.newVersionPage)

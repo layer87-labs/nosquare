@@ -1038,6 +1038,6 @@ func guide(chapter string) (any, bool, error) {
 		return nil, true, fault.New(fault.Usage, "id", "the chapters are SKILL, topology, values, findings, heights, obstacles, objects, drawings")
 	}
 	return map[string]any{"text": string(data), "remark": "It is written for the command line. Here check, building_status, next_measurements, " +
-		"import_sheet, add_observations and edit_model do the same, and every change becomes a version by itself. Objects: read_model part=objects lists the templates, " +
+		"import_sheet, add_observations and edit_model do the same, enter_plan takes the sheet of a drawing, and every change becomes a version by itself. Objects: read_model part=objects lists the templates, " +
 		"edit_model places them (place), saves templates of one's own (save_template) and records properties (set_properties); view_link shows the person the result."}, true, nil
 }

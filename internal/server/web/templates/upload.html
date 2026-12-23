@@ -1,8 +1,19 @@
-{{define "main"}}<section class="narrow wide card">
-  <h1>{{if .Data.Building}}{{.T "upload.version"}}{{else}}{{.T "upload.new"}}{{end}}</h1>
+{{define "main"}}{{if not .Data.Building}}<section class="narrow wide card">
+  <h1>{{.T "start.title"}}</h1>
+  <p class="muted">{{.T "start.about"}}</p>
+  {{if and .Data.Problem .Data.Start}}{{template "problem" .}}{{end}}
+  <form method="post" action="/buildings/new/empty" class="stack">
+    <label>{{.T "field.name"}} <input name="name" value="{{.Data.Start}}" required maxlength="200"></label>
+    <label>{{.T "start.storeys"}} <input type="number" name="storeys" value="1" min="1" max="12" required></label>
+    <label class="tick"><input type="checkbox" name="basement" value="on"><span>{{.T "start.basement"}}</span></label>
+    <label>{{.T "start.language"}} <select name="language"><option value="de"{{if eq .Language "de"}} selected{{end}}>Deutsch</option><option value="en"{{if eq .Language "en"}} selected{{end}}>English</option></select></label>
+    <div class="pair"><button class="btn primary">{{.T "start.send"}}</button></div>
+  </form>
+</section>{{end}}<section class="narrow wide card">
+  {{if .Data.Building}}<h1>{{.T "upload.version"}}</h1>{{else}}<h2>{{.T "upload.existing"}}</h2>{{end}}
   {{with .Data.Building}}<p>{{$.T "upload.version_about" "name" .Name}}</p>{{end}}
   <p class="muted">{{.T "upload.about" "limit" .Data.Limit}}</p>
-  {{if .Data.Problem}}{{template "problem" .}}
+  {{if and .Data.Problem (not .Data.Start)}}{{template "problem" .}}
   {{if .Data.Problem.Errors}}<details open><summary>{{.T "upload.problems"}}</summary><ul class="problems">{{range .Data.Problem.Errors}}<li><code>{{.Code}}</code> {{if .Place}}<code>{{.Place}}</code>{{end}} {{.Message}}</li>{{end}}</ul></details>{{end}}{{end}}
   <form method="post" enctype="multipart/form-data" class="stack" data-busy="{{.T "upload.sending"}}">
     {{with .Data.Building}}<input type="hidden" name="head" value="{{.HeadID}}">{{end}}
@@ -10,7 +21,7 @@
     {{if .Data.Building}}<label>{{.T "upload.message"}} <span class="muted">{{.T "field.optional"}}</span> <input name="message" value="{{.Data.Message}}" maxlength="200"></label>
     {{else}}<label>{{.T "upload.name"}} <span class="muted">{{.T "field.optional"}}</span> <input name="name" value="{{.Data.Name}}" maxlength="200"></label>
     <p class="hint">{{.T "upload.name_hint"}}</p>{{end}}
-    <div class="pair"><button class="btn primary">{{.T "upload.send"}}</button>
+    <div class="pair"><button class="btn{{if .Data.Building}} primary{{end}}">{{.T "upload.send"}}</button>
     <a class="btn" href="{{if .Data.Building}}/buildings/{{.Data.Building.ID}}{{else}}/buildings{{end}}">{{.T "upload.cancel"}}</a></div>
   </form>
 </section>{{end}}

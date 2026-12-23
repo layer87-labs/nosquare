@@ -157,6 +157,9 @@ func cut(text string) string {
 }
 
 func (j *job) compute(ctx context.Context) (*Result, error) {
+	if j.Input.Tool != nil && j.Input.Tool.Name == ToolCreate {
+		return j.create(ctx)
+	}
 	files, limits := j.Input.Files, j.Limits
 	if len(files) == 0 {
 		var err error
