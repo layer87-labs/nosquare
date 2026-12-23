@@ -103,6 +103,7 @@ func todoWrite(a *app, flags *flag.FlagSet, needsID bool) func(context.Context, 
 		}
 		parts.apply(b, &entry)
 		entry.Kind = cmp.Or(entry.Kind, "question")
+		entry.Changed, entry.ChangedBy, entry.ChangedVia = today(), "", "cli"
 		entry, err = b.SetEntry(ctx, store, entry)
 		if err != nil {
 			return result{}, err
@@ -137,6 +138,7 @@ func todoTakeCommand(a *app, flags *flag.FlagSet) func(context.Context, []string
 			return result{}, err
 		}
 		entry.Who, entry.Due, entry.Date = *who, *due, today()
+		entry.Changed, entry.ChangedVia = today(), "cli"
 		if entry, err = d.b.SetEntry(ctx, d.store, entry); err != nil {
 			return result{}, err
 		}

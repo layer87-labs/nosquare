@@ -1376,7 +1376,10 @@
               "date": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
               "by": {"type": "string", "maxLength": 200},
               "finding": {"type": "string", "maxLength": 300},
-              "reopened": {"type": "boolean"}
+              "reopened": {"type": "boolean"},
+              "changed": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+              "changed_by": {"type": "string", "maxLength": 200},
+              "changed_via": {"enum": ["browser", "ai", "cli"]}
             }
           }
         }

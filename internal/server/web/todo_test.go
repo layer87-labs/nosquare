@@ -1,10 +1,14 @@
 package web_test
 
 import (
+	"fmt"
 	"net/http"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
+
+	"github.com/layer87-labs/nosquare/internal/server/config"
 )
 
 var headField = regexp.MustCompile(`name="head" value="([^"]+)"`)
@@ -47,7 +51,7 @@ func TestToDoPage(t *testing.T) {
 		t.Fatalf("new entry: %d %s %s", a.Status, a.Location, a.Body)
 	}
 	list = ada.get(base + "?who=Bo")
-	has(list, "Is this &lt;b&gt;wall&lt;/b&gt; load-bearing?\nAsk before March.", "Entries: 1", "<strong>4 · Question</strong>", "until 2027-02-28")
+	has(list, "by ada@example.org in the browser", "Is this &lt;b&gt;wall&lt;/b&gt; load-bearing?\nAsk before March.", "Entries: 1", "<strong>4 · Question</strong>", "until 2027-02-28")
 	has(ada.get(strings.TrimSuffix(base, "/todo")), "To-do list: new entry", "Version 2")
 
 	// Threat: lost update. The list was changed since the page was loaded.
@@ -74,6 +78,19 @@ func TestToDoPage(t *testing.T) {
 	if a := ada.post(base, "finding", finding[1]); a.Status != http.StatusUnprocessableEntity || !strings.Contains(a.Body, "is already on the list") {
 		t.Errorf("the same finding again: %d", a.Status)
 	}
+
+	// dropped, it stays in sight as long as the check reports it, and can be taken up again
+	write := func(state string) {
+		t.Helper()
+		if a := ada.post(base, "number", "5", "head", headField.FindStringSubmatch(ada.get(base).Body)[1], "state", state); a.Status != http.StatusSeeOther {
+			t.Errorf("%s: %d", state, a.Status)
+		}
+	}
+	write("dropped")
+	has(ada.get(base), "Entries: 3", "Dropped, still reported by the check: 1", "Take up again", "the check still reports it")
+	write("open")
+	has(ada.get(base), "Entries: 4", "<strong>5 · ")
+	hasNot(ada.get(base), "Take up again")
 
 	for name, form := range map[string][]string{
 		"no text": {"text", " "}, "no such day": {"text", "x", "due", "2027-02-30"}, "no such object": {"text", "x", "place", "r-none"},
@@ -158,9 +175,19 @@ func TestToDoByAnAI(t *testing.T) {
 	if _, problem := ai.call("write_entry", map[string]any{"building_id": house, "base_version": head, "number": 4, "state": "cleared"}); !strings.HasPrefix(problem, "E_VERSION_CONFLICT") {
 		t.Errorf("an old version: %q", problem)
 	}
-	// only what is given changes; the same again makes no version
+	// Threat: what somebody wrote down is changed unseen. A change is shown first and stored when it is confirmed.
+	// Only what is given changes; the same again makes no version.
 	change := map[string]any{"building_id": house, "base_version": at(written, "head_version.id"), "number": 4, "state": "cleared", "answer": "Ordered"}
+	shown := ai.must("write_entry", change)
+	if at(shown, "result.applied") != false || at(shown, "result.entry_before.now") != "open" || at(shown, "result.entry.now") != "cleared" || strings.Contains(ada.get(base+"?state=cleared").Body, "Ordered") {
+		t.Errorf("a change that nobody has confirmed: %v", shown)
+	}
+	change["confirm"] = shown["confirm"]
 	cleared := ai.must("write_entry", change)
+	delete(change, "confirm")
+	if at(cleared, "result.entry.changed_via") != "ai" || !strings.Contains(ada.get(base+"?state=cleared").Body, "through an AI client") {
+		t.Errorf("which way: %v", at(cleared, "result.entry"))
+	}
 	if at(cleared, "result.entry.now") != "cleared" || at(cleared, "result.entry.text") != "Order the door" || at(cleared, "result.entry.answered") == nil {
 		t.Errorf("cleared: %v", cleared)
 	}
@@ -170,5 +197,87 @@ func TestToDoByAnAI(t *testing.T) {
 	}
 	if _, problem := ada.connect(false, house).call("write_entry", change); problem == "" {
 		t.Error("a connection that may only read has written")
+	}
+}
+
+// Threat: an AI client uses up the versions of a day. Several entries go into one version, and what is stored without
+// asking has a limit of its own, so that people always have some left.
+func TestAnAILeavesRoomForPeople(t *testing.T) {
+	i := start(t, func(c *config.Config) { c.Limits.AutomaticPerDay = 2 })
+	i.publish()
+	ada := i.person("ada@example.org")
+	base := ada.terrace()
+	house := strings.Split(base, "/")[2]
+	ai := ada.connect(true, house)
+	head := func() any { return at(ai.must("todo_list", map[string]any{"building_id": house}), "head_version.id") }
+	finding := regexp.MustCompile(`name="finding" value="([^"]+)"`).FindStringSubmatch(ada.get(base).Body)[1]
+
+	long := strings.Repeat("0123456789", 390) + "THE END"
+	several := []map[string]any{{"text": long, "place": "Kitchen"}, {"finding": finding, "who": "Bo"}}
+	r := ai.must("write_entry", map[string]any{"building_id": house, "base_version": head(), "new": several})
+	if fmt.Sprint(at(r, "result.entries")) != "[4 5]" || at(r, "head_version.number") != 2.0 {
+		t.Errorf("several at once: %v", r)
+	}
+	for name, wrong := range map[string]map[string]any{
+		"twice":     {"new": []map[string]any{{"text": "a"}, {"finding": finding}}},
+		"one wrong": {"new": []map[string]any{{"text": "a"}, {"text": " "}}},
+		"both":      {"new": []map[string]any{{"text": "a"}}, "text": "b"},
+		"many":      {"new": slicesOf(51, map[string]any{"text": "a"})},
+	} {
+		wrong["building_id"], wrong["base_version"] = house, head()
+		if _, problem := ai.call("write_entry", wrong); problem == "" || at(ai.must("todo_list", map[string]any{"building_id": house}), "head_version.number") != 2.0 {
+			t.Errorf("%s: %q", name, problem)
+		}
+	}
+	// a long text is read whole, so nothing is lost when it comes back
+	list := ai.must("todo_list", map[string]any{"building_id": house, "room": "Kitchen"})
+	entries := at(list, "result.entries").([]any)
+	if entries[len(entries)-1].(map[string]any)["text"] != long {
+		t.Error("a long text is cut")
+	}
+
+	ai.must("write_entry", map[string]any{"building_id": house, "base_version": head(), "text": "second"})
+	third := map[string]any{"building_id": house, "base_version": head(), "text": "third"}
+	if _, problem := ai.call("write_entry", third); !strings.HasPrefix(problem, "E_QUOTA_AUTOMATIC_PER_DAY") {
+		t.Errorf("more than its share: %q", problem)
+	}
+	if _, problem := ai.call("add_observations", map[string]any{"building_id": house, "base_version": head(),
+		"observations": []map[string]any{{"kind": "note", "note": "x"}}}); !strings.HasPrefix(problem, "E_QUOTA_AUTOMATIC_PER_DAY") {
+		t.Errorf("measurements beyond the share: %q", problem)
+	}
+	if a := ada.post(base, "text", "mine"); a.Status != http.StatusSeeOther {
+		t.Errorf("the person: %d", a.Status)
+	}
+	change := map[string]any{"building_id": house, "base_version": head(), "number": 4, "who": "Bo"}
+	change["confirm"] = ai.must("write_entry", change)["confirm"]
+	if r := ai.must("write_entry", change); at(r, "result.applied") != true {
+		t.Errorf("what the person agrees to: %v", r)
+	}
+}
+
+func slicesOf[T any](n int, value T) (all []T) {
+	for range n {
+		all = append(all, value)
+	}
+	return all
+}
+
+// New entries take nothing from anybody, so people who write at the same time do not get in each other's way.
+func TestNewEntriesAtTheSameTime(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	base := ada.terrace()
+	bob := i.join(ada, strings.Split(base, "/")[2], "bob@example.org", "editor")
+	var all sync.WaitGroup
+	status := make([]int, 4)
+	for n := range status {
+		all.Go(func() { status[n] = []*browser{ada, bob}[n%2].post(base, "text", fmt.Sprint("parallel ", n)).Status })
+	}
+	all.Wait()
+	page := ada.get(base).Body
+	for n := range status {
+		if status[n] != http.StatusSeeOther || !strings.Contains(page, fmt.Sprint("parallel ", n)) {
+			t.Errorf("entry %d: %d", n, status[n])
+		}
 	}
 }

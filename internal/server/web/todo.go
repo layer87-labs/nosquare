@@ -1,8 +1,10 @@
 package web
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -18,6 +20,8 @@ import (
 )
 
 // The to-do list of the present state of a building.
+
+const entryTries = 5 // to store a new entry while others are writing
 
 const entryLimit = 128 << 10 // of the form for an entry: two texts of 4000 characters, encoded
 
@@ -68,6 +72,18 @@ func (v View) Entry(x todo.Item) entryText {
 	}
 	if x.Note != "" {
 		details = append(details, x.Note)
+	}
+	if x.Changed != "" {
+		way := "todo.way_unknown"
+		switch x.ChangedVia {
+		case "browser":
+			way = "todo.way_browser"
+		case "ai":
+			way = "todo.way_ai"
+		case "cli":
+			way = "todo.way_cli"
+		}
+		details = append(details, i18n.T(v.Language, way, "date", dayText(x.Changed, v.Language), "who", cmp.Or(x.ChangedBy, i18n.T(v.Language, "todo.somebody"))))
 	}
 	return entryText{strconv.Itoa(x.Number), todo.KindName(x.Kind, v.Language), x.Where, todo.StateName(x.Now, v.Language), x.Text, strings.Join(details, " · "), x.Answer}
 }
@@ -191,10 +207,10 @@ func (s *Server) writeEntry(w http.ResponseWriter, r *http.Request, c *call) err
 			*to = &value
 		}
 	}
-	head, message := b.HeadID, i18n.T(c.language, "todo.message_new")
+	message := i18n.T(c.language, "todo.message_new")
 	if args.Number != 0 { // a new entry takes nothing from anybody, but a change may be based on something old
 		message = i18n.T(c.language, "todo.message_change", "number", strconv.Itoa(args.Number))
-		if r.PostForm.Get("head") != head {
+		if r.PostForm.Get("head") != b.HeadID {
 			return store.ErrConflict
 		}
 	}
@@ -202,9 +218,19 @@ func (s *Server) writeEntry(w http.ResponseWriter, r *http.Request, c *call) err
 	if err != nil {
 		return err
 	}
-	tool := survey.Tool{Name: survey.ToolEntry, Args: data}
-	if _, _, err := s.addVersion(r.Context(), c, store.NewVersion{Building: b.ID, Expected: head, Message: message, Via: "web"},
-		s.work(r.Context(), c, b.ID, head, tool, false)); err != nil {
+	tool := survey.Tool{Name: survey.ToolEntry, Args: data, Confirmed: true, Via: "browser"}
+	for try := 1; ; try++ {
+		_, _, err = s.addVersion(r.Context(), c, store.NewVersion{Building: b.ID, Expected: b.HeadID, Message: message, Via: "web"},
+			s.work(r.Context(), c, b.ID, b.HeadID, tool, false))
+		// a new entry goes on top of what somebody else has stored in the meantime
+		if args.Number != 0 || try == entryTries || !errors.Is(err, store.ErrConflict) {
+			break
+		}
+		if b, err = s.writable(r, c); err != nil {
+			return err
+		}
+	}
+	if err != nil {
 		if code := fault.CodeOf(err); code == fault.Usage || code == fault.Ref || code == fault.Exists || code == fault.Limit {
 			return &Problem{Status: http.StatusUnprocessableEntity, Code: "E_ENTRY", Args: []string{"reason", fault.All(err)[0].Message}}
 		}
@@ -237,5 +263,11 @@ func (m *client) todoList(in todoArgs) (answerOf, error) {
 }
 
 func (m *client) writeEntry(in entryArgs) (answerOf, error) {
+	if in.Message == "" {
+		in.Message = i18n.T(m.c.language, "todo.message_new")
+		if in.Number != 0 {
+			in.Message = i18n.T(m.c.language, "todo.message_change", "number", strconv.Itoa(in.Number))
+		}
+	}
 	return m.change(survey.ToolEntry, in.changeArgs, in.EntryArgs)
 }

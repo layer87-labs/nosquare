@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"strconv"
 	"testing"
 	"time"
 
@@ -302,5 +303,52 @@ func TestOldestVersionsGoFirst(t *testing.T) {
 	var quota *store.QuotaError
 	if err := add("6"); !errors.As(err, &quota) || quota.Quota != "versions" {
 		t.Errorf("everything is pinned: %v", err)
+	}
+}
+
+// Threat: an AI client that writes a lot pushes out what people have made.
+func TestAutomaticVersionsGoFirst(t *testing.T) {
+	w := newWorld(t)
+	owner := w.account("owner@example.org")
+	id, v1 := w.building(owner, map[string][]byte{"a": []byte("1")})
+	head := v1.ID
+	add := func(content string, automatic bool) error {
+		return w.as(owner, func(ctx context.Context, tx *store.Tx) error {
+			n := version(id, head, map[string][]byte{"a": []byte(content)})
+			if n.Automatic = automatic; automatic {
+				n.Via = "mcp"
+			}
+			v, _, err := tx.AddVersion(ctx, n, store.VersionLimits{StoredBytes: 1 << 20, PerDay: 200, Automatic: 4, Versions: 4, Buildings: 1})
+			if err == nil {
+				head = v.ID
+			}
+			return err
+		})
+	}
+	for n, automatic := range []bool{false, true, true, true, false, true} { // versions 2 to 7
+		if err := add(strconv.Itoa(n+2), automatic); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 1, 2 and 6 are by people; of the automatic ones only the latest is left
+	if n := w.count(`select sum(case when seq in (1, 2, 6, 7) then 1 else 100 end) from versions`); n != 4 {
+		t.Errorf("versions: %d, want 4", n)
+	}
+	// those that are gone still count for the day
+	var quota *store.QuotaError
+	if err := add("8", true); !errors.As(err, &quota) || quota.Quota != "automatic_per_day" {
+		t.Errorf("a fifth automatic version: %v", err)
+	}
+	if err := add("8", false); err != nil {
+		t.Errorf("a person: %v", err)
+	}
+	// 1, 2, 6 and 8 are by people now, and none of them makes room for an automatic one
+	w.owner(`update buildings set automatic_day = automatic_day - 1`)
+	if err := add("9", true); !errors.As(err, &quota) || quota.Quota != "versions" {
+		t.Errorf("an automatic version pushes out one of a person: %v", err)
+	}
+	w.owner(`update versions set automatic = true, via = 'mcp' where seq = 2`)
+	if err := add("9", true); err != nil {
+		t.Errorf("the next day: %v", err)
 	}
 }
