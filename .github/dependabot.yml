@@ -11,9 +11,6 @@ updates:
     schedule: {interval: weekly}
     cooldown: {default-days: 14}
     groups: {npm: {patterns: ["*"]}}
-    ignore:
-      - dependency-name: "@types/node" # follows the Node version of the workflows
-        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly}
