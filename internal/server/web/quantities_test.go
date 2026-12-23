@@ -67,7 +67,7 @@ func TestQuantitiesByAnAI(t *testing.T) {
 	if total != 9 || !strings.Contains(at(answer, "remark").(string), i.URL+"/buildings/"+house+"/quantities") {
 		t.Errorf("%v windows, %v", total, at(answer, "remark"))
 	}
-	if _, problem := ai.call("quantities", map[string]any{"building_id": house, "kinds": []string{"windoes"}}); !strings.Contains(problem, "no such kind") {
+	if _, problem := ai.call("quantities", map[string]any{"building_id": house, "kinds": []string{"windoes"}}); !strings.Contains(problem, "not a type or group") {
 		t.Errorf("a spelling mistake: %q", problem)
 	}
 	if _, problem := ai.call("quantities", map[string]any{"building_id": other}); !strings.HasPrefix(problem, "E_NOT_FOUND") {

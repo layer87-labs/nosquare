@@ -12,7 +12,6 @@ import (
 	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/quantity"
-	"github.com/layer87-labs/nosquare/registry"
 )
 
 // The bill of quantities: as an answer for an AI client, as a page, and as a file for a supplier.
@@ -72,11 +71,6 @@ func (j *job) quantities(ctx context.Context, now *state) (*Result, error) {
 	var err error
 	if which.Storey, which.Room, err = placeOf(now.b, args.Storey, args.Room); err != nil {
 		return nil, err
-	}
-	for _, kind := range args.Kinds { // otherwise a spelling mistake would read as "there are none"
-		if !knownKind(now.b, kind) {
-			return nil, fault.New(fault.Usage, kind, "no such kind; known are windows, doors, electrical, frames, heating, plumbing, other, surfaces and the types of the model")
-		}
 	}
 	list, err := quantity.Of(now.b, now.result, which, t.Language)
 	if err != nil {
@@ -163,16 +157,4 @@ func placeOf(b *building.Building, storey, room string) (storeyID, roomID string
 		return "", "", fault.New(fault.Usage, room, "several rooms have this name: %s", strings.Join(found, ", "))
 	}
 	return storeyID, found[0], nil
-}
-
-func knownKind(b *building.Building, kind string) bool {
-	switch quantity.Group(kind) {
-	case "floor", "wall", "skirting", "frame", quantity.Windows, quantity.Doors, quantity.Electrical, quantity.Frames,
-		quantity.Heating, quantity.Plumbing, quantity.Other, quantity.Surfaces:
-		return true
-	}
-	return slices.ContainsFunc(b.Registry.Types(), func(t registry.Type) bool {
-		_, short, _ := strings.Cut(t.Type, ":")
-		return t.Type == kind || short == kind
-	})
 }

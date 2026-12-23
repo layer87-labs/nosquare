@@ -647,7 +647,6 @@
 "line under the heading of the PDF; nothing from the building is added by itself": "Zeile unter der Überschrift des PDF; vom Gebäude kommt nichts von selbst hinzu"
 "address or sender to print on the PDF": "Adresse oder Absender für das PDF"
 "only what has this property, e.g. glazing=double; may be repeated": "nur was diese Eigenschaft hat, z. B. glazing=double; mehrfach möglich"
-"no such kind; known are windows, doors, electrical, frames, heating, plumbing, other, surfaces and the types of the model": "diese Art gibt es nicht; bekannt sind windows, doors, electrical, frames, heating, plumbing, other, surfaces und die Typen des Modells"
 "several rooms have this name: %s": "mehrere Räume heißen so: %s"
 "Sizes to be checked by the supplier on site before ordering.": "Maße vor der Bestellung vom Anbieter vor Ort prüfen lassen."
 "Sockets": "Steckdosen"
