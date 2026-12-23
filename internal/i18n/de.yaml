@@ -841,3 +841,7 @@
 "a node of the type %s is no distribution board; it has to be one of %s": "ein Knoten der Art %s ist kein Verteiler; möglich sind %s"
 "this device is there twice in one call": "dieses Gerät steht zweimal in einem Aufruf"
 "not in this box; if the one in another box is meant, give its id: %s": "nicht in diesem Kasten; ist das Gerät in einem anderen Kasten gemeint, gib seine Kennung an: %s"
+"Fed from more than one device, switching one off may not be enough: %s": "Von mehr als einem Gerät gespeist, eines abzuschalten reicht vielleicht nicht: %s"
+"also fed by %s": "auch gespeist von %s"
+"Changed on": "Geändert am"
+"by": "von"

@@ -1,8 +1,10 @@
 package survey
 
 import (
+	"bytes"
 	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -377,7 +379,9 @@ func only(found []string, wanted, none string) (string, error) {
 }
 
 func sameBoard(a, b *building.Board) bool {
-	return board.Version(a) == board.Version(b)
+	x, errX := json.Marshal(a)
+	y, errY := json.Marshal(b)
+	return errX == nil && errY == nil && bytes.Equal(x, y)
 }
 
 // crowded names devices that cannot be where they are said to be, as happens when a photo is misread.
