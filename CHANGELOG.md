@@ -8,6 +8,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Lines outside with their depth below the terrain, in trenches they share, from the distribution board to the gate. A depth that nobody measured stays unknown. Types for irrigation, rain water, gate drives and control lines; the bill of quantities counts metres and parts outside.
 - Site plan to scale with boundary, setbacks, areas, trees and fences, and plans of the lines outside per trade (`nosquare draw --type site --type outdoor`): depth at every point, trenches in section, and how to find each point with a tape from the house. `--show plot` draws the plot around the house in floor plans, services plans, sections and elevations. New scales 1:10 and 1:500.
 - `derived/geometry.json` has format 1.4: only additions, see docs/geometry-format.md.
+- Live view (`nosquare view --live`): lamps, open windows and doors, temperatures and valves in the 3D view, read from your own Home Assistant. Read only, and nothing of it leaves your computer: see [docs/live-view.md](docs/live-view.md).
 
 ## 0.2.0 (2026-12-24)
 

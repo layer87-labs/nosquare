@@ -270,12 +270,12 @@ func TestATrenchTellsOnlyTheDepthOfLinesInIt(t *testing.T) {
 		t.Errorf("a line that crosses the trench at one point is %v deep, want unknown", *d)
 	}
 	for _, state := range []string{"planned", "removed"} {
-		g := edited(t, plotFile, trench, trench+", state: \""+state+"\"")
+		g := edited(t, plotFile, trench, trench+"\n    state: \""+state+"\"")
 		if d := depthAt(t, g, "g-power-gate", "p-power-1"); d != nil || segment(t, g, "g-power-gate").Determined {
 			t.Errorf("%s trench: depth %v, want unknown", state, d)
 		}
 	}
-	two := edited(t, plotFile, "  - {id: \"e-trench-power\"", "  - {id: \"e-other\", type: \"site:trench\", line: [\"p-power-1\", \"p-power-2\"]}\n  - {id: \"e-trench-power\"")
+	two := edited(t, plotFile, "  - id: \"e-trench-power\"\n", "  - {id: \"e-other\", type: \"site:trench\", line: [\"p-power-1\", \"p-power-2\"]}\n  - id: \"e-trench-power\"\n")
 	if d := depthAt(t, two, "g-power-gate", "p-power-1"); d != nil {
 		t.Errorf("two trenches, one of unknown depth: %v", *d)
 	}
@@ -300,7 +300,7 @@ func TestOneOfTwoPlacesIsNotMeasured(t *testing.T) {
 
 func TestLinesThatCrossNextToTheWall(t *testing.T) {
 	h := houses.Example(t, "detached-house")
-	h.Edit("model/systems/circuit-outdoors.yaml", "{via: \"p-power-wall\"}, {via: \"p-power-out\"}, {via: \"p-power-1\"}, {via: \"p-power-2\"}", "{via: \"p-power-wall\"}, {via: \"p-water-1\"}, {via: \"p-power-2\"}")
+	h.Edit("model/systems/circuit-outdoors.yaml", "      - {via: \"p-power-out\"}\n      - {via: \"p-power-1\"}\n      - {via: \"p-power-2\"}\n", "      - {via: \"p-water-1\"}\n      - {via: \"p-power-2\"}\n")
 	h.Edit("model/systems/irrigation.yaml", "{via: \"p-water-out\"}, {via: \"p-water-1\"}", "{via: \"p-power-1\"}")
 	_, r := h.Derive()
 	for _, c := range r.Geometry.Site.Crossings {
