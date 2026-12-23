@@ -92,15 +92,23 @@ func (f *Flow) Wrap(value string, font Font, width float64) []string {
 		if line != "" {
 			lines = append(lines, line)
 		}
+		// cut letter by letter, each measured once: a pasted word may have thousands
 		letters := []rune(word)
-		for f.Doc.TextWidth(string(letters), font, Size) > width && len(letters) > 1 {
-			n := len(letters) - 1
-			for n > 1 && f.Doc.TextWidth(string(letters[:n]), font, Size) > width {
-				n--
+		start, used := 0, 0.0
+		measured := map[rune]float64{}
+		for i, r := range letters {
+			w, ok := measured[r]
+			if !ok {
+				w = f.Doc.TextWidth(string(r), font, Size)
+				measured[r] = w
 			}
-			lines, letters = append(lines, string(letters[:n])), letters[n:]
+			if used+w > width && i > start {
+				lines = append(lines, string(letters[start:i]))
+				start, used = i, 0
+			}
+			used += w
 		}
-		line = string(letters)
+		line = string(letters[start:])
 	}
 	if line != "" {
 		lines = append(lines, line)

@@ -30,7 +30,7 @@ type Fitting struct {
 
 // HasFrame says whether inserts of the type sit in frames, which can hold several.
 func HasFrame(kind string) bool {
-	return kind == "elec:socket" || kind == "elec:switch" || kind == "net:outlet"
+	return kind == "elec:socket" || kind == "elec:switch" || kind == "net:outlet" || kind == "net:knx_push_button"
 }
 
 // Limits of fitting entries.
@@ -60,7 +60,7 @@ func (b *Building) SetFittings(ctx context.Context, store Store, entries []Fitti
 			return nil, fault.New(fault.Usage, "gangs", "has to be between 1 and %d", MaxGangs)
 		}
 		if e.Gangs > 1 && !HasFrame(e.Type) {
-			return nil, fault.New(fault.Usage, "gangs", "only sockets, switches and data outlets share a frame")
+			return nil, fault.New(fault.Usage, "gangs", "only sockets, switches, data outlets and push buttons share a frame")
 		}
 		if _, category := b.Kind(e.Room); category != categoryRoom {
 			return nil, fault.New(fault.Ref, e.Room, "no such room")
