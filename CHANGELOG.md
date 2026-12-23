@@ -20,4 +20,5 @@ First version.
 - Pipes, cables and valves as a network: what shuts off what.
 - Properties such as glazing, and free objects such as shelves from templates.
 - Optional server for several people: sign-in by mail link, sharing with roles, versions, export and deletion, and a connection for AI clients (MCP). With Docker Compose and a Helm chart.
+- Bill of quantities (`nosquare quantities`): windows and doors by size and way of opening, sockets, switches and frames, radiators, floor and wall areas, with what is not recorded; as text, CSV, XLSX or PDF. Fittings can be counted per room without placing them (`nosquare count set`, or dictated).
 - Skill for AI agents. Messages in English and German.

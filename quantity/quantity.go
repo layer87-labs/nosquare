@@ -1,0 +1,632 @@
+// Package quantity counts what a building has: windows and doors by size and make, fittings, frames and surfaces.
+// It never adds what is not recorded: a gap stays a gap and is named.
+package quantity
+
+import (
+	"cmp"
+	"fmt"
+	"math"
+	"slices"
+	"strings"
+
+	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/canon"
+	"github.com/layer87-labs/nosquare/fault"
+	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/i18n"
+	"github.com/layer87-labs/nosquare/observation"
+	"github.com/layer87-labs/nosquare/property"
+)
+
+// Selection limits a list. The zero value takes everything.
+type Selection struct {
+	Storey, Room string   // ids
+	Types        []string // full types, names after the colon, or groups: window, socket, electrical, surfaces
+	Where        []property.Setting
+}
+
+// Group of lines, in the order of the list.
+type Group string
+
+const (
+	Windows    Group = "windows"
+	Doors      Group = "doors"
+	Electrical Group = "electrical"
+	Frames     Group = "frames"
+	Heating    Group = "heating"
+	Plumbing   Group = "plumbing"
+	Other      Group = "other"
+	Surfaces   Group = "surfaces"
+)
+
+var groups = []Group{Windows, Doors, Electrical, Frames, Heating, Plumbing, Other, Surfaces}
+
+// GroupName is the heading of a group.
+func GroupName(g Group, lang string) string {
+	switch g {
+	case Windows:
+		return i18n.T(lang, "Windows")
+	case Doors:
+		return i18n.T(lang, "Doors")
+	case Electrical:
+		return i18n.T(lang, "Electrical")
+	case Frames:
+		return i18n.T(lang, "Frames")
+	case Heating:
+		return i18n.T(lang, "Heating and air")
+	case Plumbing:
+		return i18n.T(lang, "Water")
+	case Surfaces:
+		return i18n.T(lang, "Surfaces")
+	}
+	return i18n.T(lang, "Other")
+}
+
+// Basis says how much of a line was measured on site, read off a plan or assumed. The three add up to the count.
+type Basis struct {
+	Measured float64 `json:"measured"`
+	Plan     float64 `json:"from_plan"`
+	Assumed  float64 `json:"assumed"`
+}
+
+func (b *Basis) add(p observation.Provenance, n float64) {
+	switch p {
+	case observation.Survey:
+		b.Measured += n
+	case observation.Plan:
+		b.Plan += n
+	default:
+		b.Assumed += n
+	}
+}
+
+// Place is how much of a line one room has.
+type Place struct {
+	Room  string  `json:"room"`
+	Name  string  `json:"name"`
+	Count float64 `json:"count"`
+}
+
+// Size of an opening in mm, rounded to whole centimetres; nil is not recorded.
+type Size struct {
+	Width     *float64 `json:"width"`
+	Height    *float64 `json:"height"`
+	Sill      *float64 `json:"sill,omitempty"`
+	Reference string   `json:"reference,omitempty"`
+}
+
+// Line is one kind of thing with its count.
+type Line struct {
+	Number  int      `json:"number"`
+	Group   Group    `json:"group"`
+	Type    string   `json:"type"`
+	Name    string   `json:"name"`
+	Size    *Size    `json:"size,omitempty"`
+	Details []string `json:"details"`
+	Count   float64  `json:"count"`
+	Unit    string   `json:"unit"` // pcs, m2 or m
+	Places  []Place  `json:"places"`
+	Basis   Basis    `json:"basis"`
+}
+
+// Gap is something that an order would need and that is not recorded.
+type Gap struct {
+	Type    string `json:"type"`
+	What    string `json:"what"`
+	Missing int    `json:"missing"`
+	Total   int    `json:"total"`
+	Text    string `json:"text"`
+}
+
+// List is a bill of quantities.
+type List struct {
+	Building string   `json:"building"`
+	Lang     string   `json:"lang"`
+	Lines    []Line   `json:"lines"`
+	Gaps     []Gap    `json:"gaps"`
+	Notes    []string `json:"notes"`
+}
+
+type counter struct {
+	b     *building.Building
+	g     *geometry.Result
+	sel   Selection
+	lang  string
+	lines map[string]*Line
+	gaps  map[[2]string]*Gap
+	rooms map[string]*geometry.Room
+}
+
+// Of counts a derived building.
+func Of(b *building.Building, g *geometry.Result, sel Selection, lang string) (*List, error) {
+	c := &counter{b: b, g: g, sel: sel, lang: lang, lines: map[string]*Line{}, gaps: map[[2]string]*Gap{}, rooms: map[string]*geometry.Room{}}
+	for _, r := range g.Geometry.Rooms {
+		c.rooms[r.ID] = r
+	}
+	if sel.Room != "" && c.rooms[sel.Room] == nil {
+		return nil, fault.New(fault.Ref, sel.Room, "no such room")
+	}
+	if sel.Storey != "" && b.Storey(sel.Storey) == nil {
+		return nil, fault.New(fault.Ref, sel.Storey, "no such storey")
+	}
+	c.openings()
+	doubled := c.fittings()
+	c.surfaces()
+
+	list := &List{Building: cmp.Or(deref(g.Geometry.Building.Name), g.Geometry.Building.ID), Lang: lang, Lines: []Line{}, Gaps: []Gap{}}
+	for _, l := range c.lines {
+		slices.SortFunc(l.Places, func(a, b Place) int { return cmp.Compare(a.Room, b.Room) })
+		l.Count = round2(l.Count)
+		list.Lines = append(list.Lines, *l)
+	}
+	slices.SortFunc(list.Lines, func(a, b Line) int {
+		return cmp.Or(cmp.Compare(slices.Index(groups, a.Group), slices.Index(groups, b.Group)),
+			cmp.Compare(a.Type, b.Type), cmp.Compare(a.Name, b.Name),
+			cmp.Compare(a.SizeText(lang), b.SizeText(lang)), cmp.Compare(strings.Join(a.Details, "|"), strings.Join(b.Details, "|")))
+	})
+	for i := range list.Lines {
+		list.Lines[i].Number = i + 1
+		if list.Lines[i].Details == nil {
+			list.Lines[i].Details = []string{}
+		}
+	}
+	for _, gap := range c.gaps {
+		if gap.Missing == 0 {
+			continue
+		}
+		gap.Text = i18n.T(lang, "%s: %s not recorded for %d of %d", c.typeName(gap.Type), gap.What, gap.Missing, gap.Total)
+		list.Gaps = append(list.Gaps, *gap)
+	}
+	slices.SortFunc(list.Gaps, func(a, b Gap) int { return cmp.Or(cmp.Compare(a.Type, b.Type), cmp.Compare(a.What, b.What)) })
+	list.Notes = doubled
+	if slices.ContainsFunc(list.Lines, func(l Line) bool { return l.Size != nil }) {
+		list.Notes = append(list.Notes, i18n.T(lang, "Sizes for ordering windows and doors must be taken by the supplier. This list does not replace that."))
+	}
+	if list.Notes == nil {
+		list.Notes = []string{}
+	}
+	return list, nil
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+func round2(v float64) float64 { return math.Round(v*100) / 100 }
+
+func (c *counter) roomName(id string) string {
+	r := c.rooms[id]
+	if r == nil {
+		return id
+	}
+	return cmp.Or(r.Names[c.lang], deref(r.Name), id)
+}
+
+func (c *counter) typeName(kind string) string {
+	switch kind {
+	case "floor":
+		return i18n.T(c.lang, "Floor area")
+	case "wall":
+		return i18n.T(c.lang, "Wall area without openings")
+	case "skirting":
+		return i18n.T(c.lang, "Skirting board")
+	case "frame":
+		return i18n.T(c.lang, "Frame")
+	}
+	t, _ := c.b.Registry.Type(kind)
+	return cmp.Or(t.Names[c.lang], t.Names["en"], kind)
+}
+
+// wanted says whether the selection takes this type in one of these rooms.
+func (c *counter) wanted(group Group, kind string, rooms ...string) bool {
+	if len(c.sel.Types) > 0 {
+		_, short, _ := strings.Cut(kind, ":")
+		if !slices.ContainsFunc(c.sel.Types, func(t string) bool {
+			return t == kind || t == cmp.Or(short, kind) || t == string(group)
+		}) {
+			return false
+		}
+	}
+	return slices.ContainsFunc(rooms, func(id string) bool {
+		r := c.rooms[id]
+		return (c.sel.Room == "" || id == c.sel.Room) && (c.sel.Storey == "" || r != nil && r.Storey == c.sel.Storey)
+	})
+}
+
+func (c *counter) matches(props map[string]any) bool {
+	for _, w := range c.sel.Where {
+		if props[w.Key] != w.Value {
+			return false
+		}
+	}
+	return true
+}
+
+// add puts n of a thing into the line with the same group, type, name, size and details.
+func (c *counter) add(l Line, room string, n float64, basis observation.Provenance) {
+	l.Unit = cmp.Or(l.Unit, "pcs")
+	key := strings.Join(append([]string{string(l.Group), l.Type, l.Name, l.SizeText("en")}, l.Details...), "\x00")
+	line := c.lines[key]
+	if line == nil {
+		line = &l
+		line.Places = []Place{}
+		c.lines[key] = line
+	}
+	line.Count += n
+	line.Basis.add(basis, n)
+	i := slices.IndexFunc(line.Places, func(p Place) bool { return p.Room == room })
+	if i < 0 {
+		line.Places = append(line.Places, Place{Room: room, Name: c.roomName(room)})
+		i = len(line.Places) - 1
+	}
+	line.Places[i].Count = round2(line.Places[i].Count + n)
+}
+
+// expect counts n objects for which an order would need the thing, missing when it is not recorded.
+func (c *counter) expect(kind, what string, n int, missing bool) {
+	key := [2]string{kind, what}
+	gap := c.gaps[key]
+	if gap == nil {
+		gap = &Gap{Type: kind, What: what}
+		c.gaps[key] = gap
+	}
+	gap.Total += n
+	if missing {
+		gap.Missing += n
+	}
+}
+
+// detail is "Label: value", or empty when the property is not recorded.
+func (c *counter) detail(props map[string]any, key string) string {
+	value := props[key]
+	if value == nil {
+		return ""
+	}
+	text := property.Text(c.b.Registry, key, value, c.lang)
+	if p, _ := c.b.Registry.Property(key); p.Unit != "" {
+		text += " " + p.Unit
+	}
+	return property.Label(c.b.Registry, key, c.lang) + ": " + text
+}
+
+// details of the properties that are recorded.
+func (c *counter) details(props map[string]any, keys ...string) []string {
+	var result []string
+	for _, key := range keys {
+		if text := c.detail(props, key); text != "" {
+			result = append(result, text)
+		}
+	}
+	return result
+}
+
+// known is the value of a quantity in whole centimetres, or nil when nobody recorded it.
+func known(q geometry.Quantity) *float64 {
+	if q.Value == nil || q.Provenance == observation.Assumed && !q.Determined {
+		return nil
+	}
+	v := math.Round(*q.Value/10) * 10
+	return &v
+}
+
+func (c *counter) openings() {
+	for _, o := range c.g.Geometry.Openings {
+		var group Group
+		switch {
+		case o.State == building.Removed:
+			continue
+		case o.Type == "core:door":
+			group = Doors
+		case o.Type == "core:passage" || o.Type == "core:niche":
+			continue
+		default:
+			group = Windows
+		}
+		var rooms []string
+		for _, r := range o.Rooms {
+			if r != nil {
+				rooms = append(rooms, *r)
+			}
+		}
+		if !c.wanted(group, o.Type, rooms...) || !c.matches(o.Props) {
+			continue
+		}
+		room := rooms[0]
+		if slices.Contains(rooms, c.sel.Room) {
+			room = c.sel.Room
+		}
+		size := &Size{Width: known(o.Width), Height: known(o.Height), Reference: o.Reference}
+		classes := []observation.Provenance{observation.Assumed}
+		if size.Width != nil && size.Height != nil {
+			classes = []observation.Provenance{o.Width.Provenance, o.Height.Provenance}
+		}
+		c.expect(o.Type, i18n.T(c.lang, "width"), 1, size.Width == nil)
+		c.expect(o.Type, i18n.T(c.lang, "height"), 1, size.Height == nil)
+		if group == Windows {
+			// a sill that nobody measured is put at the floor
+			if q := o.SillHeight; q.Value != nil && (q.Provenance != observation.Assumed || *q.Value != 0) {
+				size.Sill = known(q)
+			}
+			c.expect(o.Type, i18n.T(c.lang, "sill height"), 1, size.Sill == nil)
+		}
+		var details []string
+		way, side := c.opening(o)
+		if group == Windows {
+			c.expect(o.Type, i18n.T(c.lang, "way of opening"), 1, way == "")
+		}
+		if side != nil {
+			c.expect(o.Type, i18n.T(c.lang, "side of the hinges"), 1, !*side)
+		}
+		if way != "" {
+			details = append(details, way)
+		}
+		keys := []string{"core.glazing", "core.frame", "core.u_value", "core.shutter", "core.material", "core.fire_rating", "core.lock", "core.color", "core.manufacturer", "core.year"}
+		if group == Windows {
+			c.expect(o.Type, property.Label(c.b.Registry, "core.glazing", c.lang), 1, o.Props["core.glazing"] == nil)
+			c.expect(o.Type, property.Label(c.b.Registry, "core.frame", c.lang), 1, o.Props["core.frame"] == nil)
+		}
+		details = append(details, c.details(o.Props, keys...)...)
+		if o.State != "" && o.State != building.Existing {
+			details = append(details, c.state(o.State))
+		}
+		c.add(Line{Group: group, Type: o.Type, Name: c.typeName(o.Type), Size: size, Details: details}, room, 1, observation.Weakest(classes...))
+	}
+}
+
+func (c *counter) state(s building.State) string {
+	if s == building.Planned {
+		return i18n.T(c.lang, "planned")
+	}
+	return i18n.T(c.lang, "under construction")
+}
+
+// opening describes how a window or door opens. side is nil when nothing has hinges, else whether their side is known.
+func (c *counter) opening(o *geometry.Opening) (way string, side *bool) {
+	kind := func(value string) string {
+		if value == "slide" {
+			value = "sliding"
+		}
+		return property.Text(c.b.Registry, "core.opening_kind", value, c.lang)
+	}
+	complete := true
+	hinged := false
+	hinge := func(text string, at *int) string {
+		hinged = true
+		if at == nil {
+			complete = false
+			return text
+		}
+		where := i18n.T(c.lang, "hinges right")
+		if left(o, *at) {
+			where = i18n.T(c.lang, "hinges left")
+		}
+		return strings.TrimPrefix(text+", "+where, ", ")
+	}
+	turns := func(value string) bool { return value == "turn" || value == "tilt_turn" }
+	var parts []string
+	switch value, _ := o.Props["core.opening_kind"].(string); {
+	case len(o.Sashes) > 0:
+		for _, s := range o.Sashes {
+			text := kind(s.Kind)
+			if turns(s.Kind) {
+				text = hinge(text, s.Hinge)
+			}
+			parts = append(parts, text)
+		}
+		if !left(o, 0) {
+			slices.Reverse(parts) // from left to right, as somebody sees them
+		}
+		way = strings.Join(parts, " | ")
+		if len(parts) > 1 {
+			way = i18n.T(c.lang, "%d sashes: %s", len(parts), way)
+		}
+	case value != "":
+		way = kind(value)
+		if turns(value) {
+			way = hinge(way, o.Hinge)
+		}
+	case o.Type == "core:door":
+		way = hinge("", o.Hinge)
+	}
+	if hinged {
+		side = &complete
+	}
+	return way, side
+}
+
+// left says whether jamb number at is on the left of somebody who looks at the opening: from inside, and for a door
+// from the side it opens to.
+func left(o *geometry.Opening, at int) bool {
+	in, out := o.QuadInside, o.QuadOutside
+	nx, ny := out[0][0]+out[1][0]-in[0][0]-in[1][0], out[0][1]+out[1][1]-in[0][1]-in[1][1]
+	if o.Type == "core:door" && o.Swing != nil && *o.Swing == 1 {
+		nx, ny = -nx, -ny
+	}
+	// jamb 1 is to the right of jamb 0 when the way from 0 to 1 points to the viewer's right, (ny, -nx)
+	rightwards := (in[1][0]-in[0][0])*ny-(in[1][1]-in[0][1])*nx > 0
+	return rightwards == (at == 0)
+}
+
+var kindKeys = map[string]string{"elec:switch": "core.switch_kind", "elec:socket": "core.socket_kind", "net:outlet": "core.outlet_kind"}
+
+// thing is an insert or device, placed or only counted.
+type thing struct {
+	kind, room string
+	props      map[string]any
+	state      building.State
+	basis      observation.Provenance
+	n          int
+}
+
+func (c *counter) thing(t thing) {
+	group := Other
+	switch space, _, _ := strings.Cut(t.kind, ":"); space {
+	case "elec", "net":
+		group = Electrical
+	case "hvac":
+		group = Heating
+	case "plumb":
+		group = Plumbing
+	}
+	if !c.wanted(group, t.kind, t.room) || !c.matches(t.props) {
+		return
+	}
+	var keys []string
+	if key := kindKeys[t.kind]; key != "" {
+		keys = append(keys, key)
+		c.expect(t.kind, property.Label(c.b.Registry, key, c.lang), t.n, t.props[key] == nil)
+	}
+	details := c.details(t.props, append(keys, "core.color", "core.manufacturer", "core.year")...)
+	if t.state != "" && t.state != building.Existing {
+		details = append(details, c.state(t.state))
+	}
+	c.add(Line{Group: group, Type: t.kind, Name: c.typeName(t.kind), Details: details}, t.room, float64(t.n), t.basis)
+}
+
+func (c *counter) frame(room string, gangs, n int, basis observation.Provenance) {
+	if !c.wanted(Frames, "frame", room) || len(c.sel.Where) > 0 {
+		return
+	}
+	detail := i18n.T(c.lang, "1 gang")
+	if gangs > 1 {
+		detail = i18n.T(c.lang, "%d gangs", gangs)
+	}
+	c.add(Line{Group: Frames, Type: "frame", Name: c.typeName("frame"), Details: []string{detail}}, room, float64(n), basis)
+}
+
+// fittings counts the placed nodes and the counted entries, and returns a note for every room that has both of a type.
+func (c *counter) fittings() []string {
+	type frame struct {
+		room  string
+		n     int
+		basis []observation.Provenance
+	}
+	frames := map[string]*frame{}
+	var order []string
+	placed := map[[2]string]bool{}
+	var nodes []*geometry.Node
+	for _, s := range c.g.Geometry.Systems {
+		nodes = append(nodes, s.Nodes...)
+	}
+	for _, n := range nodes {
+		if n.State == building.Removed {
+			continue
+		}
+		placed[[2]string{n.Room, n.Type}] = true
+		c.thing(thing{n.Type, n.Room, n.Props, n.State, n.Provenance, 1})
+		if !building.HasFrame(n.Type) {
+			continue
+		}
+		id := n.ID
+		if n.Gang != nil {
+			id = n.Gang.ID
+		}
+		if frames[id] == nil {
+			frames[id] = &frame{room: n.Room}
+			order = append(order, id)
+		}
+		frames[id].n++
+		frames[id].basis = append(frames[id].basis, n.Provenance)
+	}
+	for _, id := range order {
+		f := frames[id]
+		c.frame(f.room, f.n, 1, observation.Weakest(f.basis...))
+	}
+	var notes []string
+	for _, f := range c.b.Fittings {
+		basis := (&observation.Observation{Source: f.Source}).Provenance()
+		gangs := max(f.Gangs, 1)
+		c.thing(thing{f.Type, f.Room, f.Props, "", basis, f.Count * gangs})
+		if building.HasFrame(f.Type) && c.matches(f.Props) {
+			c.frame(f.Room, gangs, f.Count, basis)
+		}
+		if placed[[2]string{f.Room, f.Type}] && c.wanted(Electrical, f.Type, f.Room) {
+			placed[[2]string{f.Room, f.Type}] = false // say it once
+			notes = append(notes, i18n.T(c.lang, "%s, %s: some are placed in the plan and some only counted. Check that none is counted twice.", c.roomName(f.Room), c.typeName(f.Type)))
+		}
+	}
+	return notes
+}
+
+func (c *counter) surfaces() {
+	if len(c.sel.Where) > 0 {
+		return
+	}
+	for _, r := range c.g.Geometry.Rooms {
+		if r.State == building.Removed || !c.wanted(Surfaces, "room", r.ID) {
+			continue
+		}
+		line := func(kind, unit string, value float64, classes ...observation.Provenance) {
+			c.add(Line{Group: Surfaces, Type: kind, Name: c.typeName(kind), Unit: unit}, r.ID, round2(value), observation.Weakest(classes...))
+		}
+		// what takes away from wall and skirting
+		var holes, gaps float64
+		openings := true
+		for _, o := range c.g.Geometry.Openings {
+			if o.Type == "core:niche" || o.State == building.Removed || !slices.ContainsFunc(o.Rooms[:], func(id *string) bool { return id != nil && *id == r.ID }) {
+				continue
+			}
+			w, h := known(o.Width), known(o.Height)
+			if w == nil || h == nil {
+				openings = false
+				continue
+			}
+			holes += *w * *h / 1e6
+			if o.Type == "core:door" || o.Type == "core:passage" {
+				gaps += *w / 1000
+			}
+		}
+		area := r.Area.Value != nil && r.Determined
+		c.expect("floor", i18n.T(c.lang, "area"), 1, !area)
+		if area {
+			line("floor", "m2", *r.Area.Value, r.Area.Provenance)
+		}
+		height := r.ClearHeight.Determined
+		c.expect("wall", i18n.T(c.lang, "area"), 1, !r.Determined || !height || !openings)
+		if r.Determined && height && openings {
+			line("wall", "m2", max(r.Perimeter*(r.ClearHeight.Min+r.ClearHeight.Max)/2/1e6-holes, 0), r.Provenance, r.ClearHeight.Provenance)
+		}
+		c.expect("skirting", i18n.T(c.lang, "length"), 1, !r.Determined || !openings)
+		if r.Determined && openings {
+			line("skirting", "m", max(r.Perimeter/1000-gaps, 0), r.Provenance)
+		}
+	}
+}
+
+// SizeText is the size of a line as people read it, empty when it has none.
+func (l Line) SizeText(lang string) string {
+	if l.Size == nil {
+		return ""
+	}
+	cm := func(v *float64) string {
+		if v == nil {
+			return "?"
+		}
+		text := canon.FormatNumber(*v / 10)
+		if lang == "de" {
+			text = strings.Replace(text, ".", ",", 1)
+		}
+		return text
+	}
+	text := fmt.Sprintf("%s × %s cm", cm(l.Size.Width), cm(l.Size.Height))
+	if l.Size.Sill != nil {
+		text += ", " + i18n.T(lang, "sill %s cm", cm(l.Size.Sill))
+	}
+	if reference := referenceName(l.Size.Reference, lang); reference != "" {
+		text += " (" + reference + ")"
+	}
+	return text
+}
+
+func referenceName(reference, lang string) string {
+	switch reference {
+	case "structural":
+		return i18n.T(lang, "structural opening")
+	case "finished":
+		return i18n.T(lang, "finished opening")
+	}
+	return reference
+}

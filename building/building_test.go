@@ -220,6 +220,7 @@ func FuzzLoad(f *testing.F) {
 	for _, name := range []string{"model/storeys/ground.yaml", "model/systems/cold-water.yaml", "findings.yaml", "nosquare.yaml"} {
 		f.Add(name, files[name])
 	}
+	f.Add("model/fittings.yaml", []byte(`fittings: [{id: "fit-a", type: "elec:socket", room: "r-kitchen", count: 3, gangs: 2}]`))
 	f.Add("observations/x.jsonl", files["observations/plan.jsonl"][:2000])
 	f.Fuzz(func(t *testing.T, name string, data []byte) {
 		changed := map[string][]byte{}

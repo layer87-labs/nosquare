@@ -48,7 +48,14 @@ mirrors the object for the other corner.
 
 ## Properties
 
-Glazing, frame, U-value, material, lock, year and so on: `nosquare prop list --known`. Dictated sentences go through `Nosquare
-obs parse "all windows in the kitchen are double glazed"`, which prints the command to run after a yes. Direct: `Nosquare
+Glazing, frame, U-value, material, lock, year and so on: `nosquare prop list --known`. Dictated sentences go through `nosquare
+obs parse "all windows in the kitchen are double glazed"`, which prints the command to run after a yes. Direct: `nosquare
 prop set --type window --room Kitchen glazing=double`. Whether a pane is double or triple is not visible in most photos:
 ask, or record "not known" with an empty value (`glazing=`). `risers=open` and `stringers=two` change the drawn stair.
+
+## Counting instead of placing, and the bill of quantities
+
+Sockets, switches, radiators and the like do not need a place to be counted: "kitchen: three double sockets, one double
+rocker" goes through `nosquare obs parse`, which prints `nosquare count set` commands to run after a yes. Count only what
+is not placed in the plan. `nosquare quantities` lists windows, doors, fittings, frames and surfaces
+(`--type window --storey "Ground floor"`, `--format pdf`). Read out what it lists as not recorded, and ask; never guess it.

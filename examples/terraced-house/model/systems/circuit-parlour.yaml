@@ -85,23 +85,28 @@ nodes:
   - id: "n-so-parlour-1"
     type: "elec:socket"
     placement: {host: {room: "r-parlour", edge: ["p-parlour-2", "p-parlour-3"]}, anchor: "p-parlour-2"}
+    props: {core.socket_kind: "standard"}
     ports: [{id: "in", role: "in"}, {id: "out", role: "out"}]
   - id: "n-so-parlour-2"
     type: "elec:socket"
     placement: {host: {room: "r-parlour", edge: ["p-parlour-4", "p-parlour-1"]}, anchor: "p-parlour-1"}
+    props: {core.socket_kind: "standard"}
     ports: [{id: "in", role: "in"}, {id: "out", role: "out"}]
   - id: "n-so-parlour-3"
     type: "elec:socket"
     placement: {host: {room: "r-parlour", edge: ["p-parlour-4", "p-parlour-1"]}, anchor: "p-parlour-4"}
+    props: {core.socket_kind: "standard"}
     ports: [{id: "in", role: "in"}]
   - id: "n-parlour-frame-1"
     type: "elec:switch"
     placement: {host: {room: "r-parlour", edge: ["p-parlour-3", "p-parlour-4"]}, anchor: "p-parlour-3"}
+    props: {core.switch_kind: "single"}
     ports: [{id: "in", role: "in"}, {id: "out", role: "out"}, {id: "out-2", role: "out"}]
     gang: {id: "parlour-frame", index: 0}
   - id: "n-parlour-frame-2"
     type: "elec:switch"
     placement: {host: {room: "r-parlour", edge: ["p-parlour-3", "p-parlour-4"]}, anchor: "p-parlour-3"}
+    props: {core.switch_kind: "series"}
     ports: [{id: "in", role: "in"}, {id: "out", role: "out"}, {id: "out-2", role: "out"}]
     gang: {id: "parlour-frame", index: 1}
   - id: "n-parlour-frame-3"
