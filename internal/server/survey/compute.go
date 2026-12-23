@@ -67,6 +67,7 @@ type Addition struct {
 // Result is everything the server keeps about one state of a building.
 type Result struct {
 	Files     map[string][]byte // what an archive held or an addition led to; nil for plain files
+	LeftOut   *LeftOut          // of the archive
 	InputHash string
 	Geometry  []byte
 	Report    json.RawMessage
@@ -177,9 +178,10 @@ func (j *job) compute(ctx context.Context) (*Result, error) {
 		return j.create(ctx)
 	}
 	files, limits := j.Input.Files, j.Limits
+	var left *LeftOut
 	if len(files) == 0 {
 		var err error
-		if files, _, err = Unpack(j.Input.Archive, ArchiveLimits{Bytes: limits.Bytes, Files: limits.Files}); err != nil {
+		if files, left, err = Unpack(j.Input.Archive, ArchiveLimits{Bytes: limits.Bytes, Files: limits.Files}); err != nil {
 			return nil, err
 		}
 	}
@@ -205,7 +207,7 @@ func (j *job) compute(ctx context.Context) (*Result, error) {
 	}
 	result, err := j.result(b, derived)
 	if err == nil && (len(j.Input.Files) == 0 || j.Input.Add != nil) {
-		result.Files = files
+		result.Files, result.LeftOut = files, left
 	}
 	return result, err
 }

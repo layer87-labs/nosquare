@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -43,21 +44,15 @@ func Example(t testing.TB, name string) *House {
 func Open(t testing.TB, dir string) *House {
 	t.Helper()
 	files := map[string][]byte{}
-	all, err := filepath.Glob(filepath.Join(dir, "*.yaml"))
-	for _, pattern := range []string{"model/*.yaml", "model/*/*.yaml", "observations/*.jsonl"} {
-		more, _ := filepath.Glob(filepath.Join(dir, filepath.FromSlash(pattern)))
-		all = append(all, more...)
-	}
-	if err != nil || len(all) == 0 {
-		t.Fatalf("no building in %s: %v", dir, err)
-	}
-	for _, path := range all {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
+	err := fs.WalkDir(os.DirFS(dir), ".", func(name string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || strings.HasPrefix(name, building.DerivedDir) {
+			return err
 		}
-		name, _ := filepath.Rel(dir, path)
-		files[filepath.ToSlash(name)] = data
+		files[name], err = os.ReadFile(filepath.Join(dir, filepath.FromSlash(name)))
+		return err
+	})
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no building in %s: %v", dir, err)
 	}
 	return &House{Memory: storage.NewMemory(files), t: t}
 }

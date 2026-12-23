@@ -48,6 +48,7 @@ type versionJSON struct {
 	CoreVersion string          `json:"core_version"`
 	Summary     json.RawMessage `json:"summary"`
 	Files       store.Manifest  `json:"files,omitempty"`
+	LeftOut     *survey.LeftOut `json:"left_out,omitempty"` // only in the answer to an upload
 }
 
 func versionOut(v store.Version, files bool) versionJSON {
@@ -211,7 +212,9 @@ func (s *Server) apiCreateBuilding(w http.ResponseWriter, r *http.Request, c *ca
 	}
 	setHead(w, v.ID)
 	w.Header().Set("Location", "/api/v1/buildings/"+v.BuildingID)
-	writeJSON(w, http.StatusCreated, "application/json", versionOut(v, true))
+	out := versionOut(v, true)
+	out.LeftOut = c.leftOut
+	writeJSON(w, http.StatusCreated, "application/json", out)
 	return nil
 }
 
@@ -313,14 +316,16 @@ func (s *Server) apiVersion(w http.ResponseWriter, r *http.Request, c *call) err
 }
 
 // answerVersion tells with the status whether something new was stored.
-func answerVersion(w http.ResponseWriter, v store.Version, created bool) error {
+func answerVersion(w http.ResponseWriter, c *call, v store.Version, created bool) error {
 	setHead(w, v.ID)
 	status := http.StatusOK
 	if created {
 		status = http.StatusCreated
 		w.Header().Set("Location", "/api/v1/buildings/"+v.BuildingID+"/versions/"+v.ID)
 	}
-	writeJSON(w, status, "application/json", versionOut(v, true))
+	out := versionOut(v, true)
+	out.LeftOut = c.leftOut
+	writeJSON(w, status, "application/json", out)
 	return nil
 }
 
@@ -342,7 +347,7 @@ func (s *Server) apiAddVersion(w http.ResponseWriter, r *http.Request, c *call) 
 	if err != nil {
 		return err
 	}
-	return answerVersion(w, v, created)
+	return answerVersion(w, c, v, created)
 }
 
 func (s *Server) apiAddObservations(w http.ResponseWriter, r *http.Request, c *call) error {
@@ -386,7 +391,7 @@ func (s *Server) apiAddObservations(w http.ResponseWriter, r *http.Request, c *c
 	if err != nil {
 		return err
 	}
-	return answerVersion(w, v, created)
+	return answerVersion(w, c, v, created)
 }
 
 func (s *Server) apiRestoreVersion(w http.ResponseWriter, r *http.Request, c *call) error {
@@ -402,7 +407,7 @@ func (s *Server) apiRestoreVersion(w http.ResponseWriter, r *http.Request, c *ca
 	if err != nil {
 		return err
 	}
-	return answerVersion(w, v, v.ID != head)
+	return answerVersion(w, c, v, v.ID != head)
 }
 
 func (s *Server) apiPin(pinned bool) handlerFunc {

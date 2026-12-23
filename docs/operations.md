@@ -186,7 +186,7 @@ Sign-in depends on mail, so test it first. Without a relay the server runs, and 
 1. Create the database, the two roles and the secrets.
 2. Install the chart. The job migrates, the server becomes ready.
 3. Open `baseURL`, sign in with an address from `NOSQUARE_ADMIN_EMAILS`. Without mail: `kubectl exec deploy/<name> -- /nosquare admin login-link you@example.org`.
-4. Upload buildings as a zip of their directory. The server computes the geometry from the measurements itself; files under `derived/` in the archive are ignored.
+4. Upload buildings as a zip of their directory. The server computes the geometry from the measurements itself; files under `derived/` and hidden files in the archive are ignored, every other file that does not belong to a building (photos, notes) is named in the answer and not kept.
 5. Hand them over: "Settings", "Hand the building over to", e-mail address. The person accepts after signing in and becomes the owner, you stay and can go on making changes. An offer from an administrator also approves the account of the recipient. To work together without handing over, invite people instead.
 
 ## Backup and restore

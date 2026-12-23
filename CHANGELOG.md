@@ -8,6 +8,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Server: bill of quantities as a page with filters and downloads (PDF, XLSX, CSV); a line marks its objects in the 3D view. AI clients can ask for it with `quantities`.
 - Server: floor plans, sections and elevations as a PDF from the page of a building.
 - Server: new buildings start in the browser, or by an AI client that has been allowed to create them. Such a client can draw the rooms from a floor plan.
+- Server: an upload keeps every file of a building. Fittings that are counted per room, own types in deeper directories and, in tar.gz archives, the records of measuring sheets were missing before; upload such a building once more. Files that do not belong to a building are now named after the upload.
 
 ## 0.1.0 (2026-12-24)
 

@@ -160,18 +160,6 @@ func (b *Building) WallObservations(wall string) []*observation.Observation {
 // InputHash identifies everything that geometry is derived from. Bindings, findings and comments do not move it.
 func (b *Building) InputHash() string { return b.inputHash }
 
-// the files of a building and the schema part each has to follow, in loading order
-var modelFiles = []struct{ pattern, part string }{
-	{nosquare.ConfigFile, "nosquare"},
-	{"model/building.yaml", "building_file"},
-	{"model/storeys/*.yaml", "storey_file"},
-	{"model/elements/*.yaml", "elements_file"},
-	{"model/systems/*.yaml", "system_file"},
-	{fittingsPath, "fittings_file"},
-	{"model/bindings/*.yaml", "bindings_file"},
-	{object.Dir + "*.yaml", "object_file"},
-}
-
 type loader struct {
 	source   Reader
 	limits   Limits
@@ -268,7 +256,10 @@ func currentKey(config *canon.Node) {
 }
 
 func (l *loader) model(ctx context.Context) error {
-	for _, m := range modelFiles {
+	for _, m := range fileKinds {
+		if m.part == "" {
+			continue
+		}
 		names := []string{m.pattern}
 		if m.pattern == nosquare.ConfigFile {
 			names[0] = l.configFile
@@ -311,11 +302,6 @@ func (l *loader) model(ctx context.Context) error {
 	return nil
 }
 
-func match(pattern, name string) bool {
-	ok, err := path.Match(pattern, name)
-	return ok && err == nil
-}
-
 func (l *loader) sessions(ctx context.Context) error {
 	names, err := l.source.List(ctx, "observations")
 	if err != nil {
@@ -323,7 +309,7 @@ func (l *loader) sessions(ctx context.Context) error {
 	}
 	count := 0
 	for _, name := range names {
-		if !match("observations/*.jsonl", name) {
+		if !IsFile(name) {
 			continue
 		}
 		raw, err := l.read(ctx, name)
@@ -376,17 +362,17 @@ func decodeObservation(node *canon.Node, place string) (*observation.Observation
 }
 
 func (l *loader) findings(ctx context.Context) error {
-	node, err := l.yaml(ctx, "findings.yaml")
+	node, err := l.yaml(ctx, findingsPath)
 	if errors.Is(err, fs.ErrNotExist) {
 		return l.problems.Err()
 	} else if err != nil {
 		return err
 	}
-	l.problems = append(l.problems, schema.Check(schema.Findings, "", node, "findings.yaml")...)
+	l.problems = append(l.problems, schema.Check(schema.Findings, "", node, findingsPath)...)
 	if len(l.problems) > 0 {
 		return l.problems
 	}
-	return l.decode(File{"findings.yaml", node}, &struct {
+	return l.decode(File{findingsPath, node}, &struct {
 		Findings *[]Finding `json:"findings"`
 	}{&l.b.Findings})
 }
@@ -398,7 +384,7 @@ func (l *loader) registry(ctx context.Context) error {
 	}
 	var extra []registry.File
 	for _, name := range names {
-		if path.Ext(name) != ".yaml" {
+		if !IsFile(name) {
 			continue
 		}
 		data, err := l.read(ctx, name)

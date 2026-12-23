@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -92,14 +93,18 @@ func usual() Limits {
 
 func TestUnpackKeepsOnlyTheBuilding(t *testing.T) {
 	files := map[string][]byte{nosquare.ConfigFile: []byte("a"), "model/building.yaml": []byte("b"), "derived/geometry.json": []byte("forged"),
-		"evidence/photo.jpg": []byte("x"), "observations/a.jsonl": []byte("{}"), "model/other.yaml": []byte("x"), "README.md": []byte("x")}
+		"evidence/photo.jpg": []byte("x"), "observations/a.jsonl": []byte("{}"), "model/other.yaml": []byte("x"), "README.md": []byte("x"),
+		".git/config": []byte("x"), "evidence/.DS_Store": []byte("x")}
 	for _, prefix := range []string{"", "my house/"} {
-		got, ignored, err := Unpack(zipped(t, prefix, files), limits)
+		got, left, err := Unpack(zipped(t, prefix, files), limits)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(got) != 3 || got[nosquare.ConfigFile] == nil || got["model/building.yaml"] == nil || got["observations/a.jsonl"] == nil || ignored != 4 {
-			t.Errorf("files %q, %d ignored", Names(got), ignored)
+		if len(got) != 3 || got[nosquare.ConfigFile] == nil || got["model/building.yaml"] == nil || got["observations/a.jsonl"] == nil {
+			t.Errorf("files %q", Names(got))
+		}
+		if want := []string{prefix + "README.md", prefix + "evidence/photo.jpg", prefix + "model/other.yaml"}; left == nil || left.Count != 3 || !slices.Equal(left.Files, want) {
+			t.Errorf("left out %+v, want %q", left, want)
 		}
 	}
 }

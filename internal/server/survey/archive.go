@@ -16,6 +16,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/layer87-labs/nosquare"
+	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/fault"
 )
 
@@ -31,25 +32,41 @@ const skippable = 40 << 20
 
 const maxEntries = 20_000
 
-// patterns are the files a building consists of (docs/data-model.md, section 3). Everything else is left out, above
-// all derived files: the server computes those itself.
-var patterns = []string{
-	"findings.yaml", "model/building.yaml", "model/storeys/*.yaml", "model/elements/*.yaml",
-	"model/objects/*.yaml",
-	"model/systems/*.yaml", "model/bindings/*.yaml", "observations/*.jsonl", "types/*.yaml", "types/*/*.yaml",
-	"sheets/*.json", "sheets/latest", // which number of a printed sheet stands for which value
+// maxLeftOut is how many files an answer names.
+const maxLeftOut = 20
+
+// LeftOut names files of an archive that are not kept because a building does not consist of them.
+type LeftOut struct {
+	Count int      `json:"count"`
+	Files []string `json:"files"` // the first ones by name
 }
 
-func belongs(name string) bool {
-	if slices.Contains(nosquare.ConfigFiles(), name) {
-		return true
+func leftOut(names []string) *LeftOut {
+	if len(names) == 0 {
+		return nil
 	}
-	for _, p := range patterns {
-		if ok, err := path.Match(p, name); ok && err == nil {
+	slices.Sort(names)
+	return &LeftOut{Count: len(names), Files: names[:min(len(names), maxLeftOut)]}
+}
+
+// expected reports whether nobody misses a file that is not kept: the server computes derived files itself, and hidden
+// files come from the system or the editor.
+func expected(name, root string) bool {
+	return strings.HasPrefix(name, root+building.DerivedDir) || strings.HasPrefix(name, ".") || strings.Contains(name, "/.")
+}
+
+// mayBelong is belonging to a building whose place in the archive is not known yet.
+func mayBelong(name string) bool {
+	for {
+		if building.IsFile(name) {
 			return true
 		}
+		_, rest, below := strings.Cut(name, "/")
+		if !below {
+			return false
+		}
+		name = rest
 	}
-	return false
 }
 
 func refuse(place, format string, args ...any) error {
@@ -72,8 +89,8 @@ func checkName(name string) error {
 }
 
 // Unpack reads the files of a building from a zip or tar.gz archive. The building may lie in a directory of the
-// archive. ignored counts the files that do not belong to it.
-func Unpack(data []byte, limits ArchiveLimits) (files map[string][]byte, ignored int, err error) {
+// archive. left names the files that are not kept, except for those nobody expects to be kept.
+func Unpack(data []byte, limits ArchiveLimits) (files map[string][]byte, left *LeftOut, err error) {
 	var all []entry
 	switch {
 	case bytes.HasPrefix(data, []byte("PK\x03\x04")):
@@ -84,7 +101,7 @@ func Unpack(data []byte, limits ArchiveLimits) (files map[string][]byte, ignored
 		err = refuse("", "this is neither a zip nor a tar.gz archive")
 	}
 	if err != nil {
-		return nil, 0, err
+		return nil, nil, err
 	}
 	root, found := "", false
 	for _, e := range all {
@@ -93,32 +110,35 @@ func Unpack(data []byte, limits ArchiveLimits) (files map[string][]byte, ignored
 		}
 	}
 	if !found {
-		return nil, 0, fault.New(fault.NoBuilding, "", "there is no %s in the archive", nosquare.ConfigFile)
+		return nil, nil, fault.New(fault.NoBuilding, "", "there is no %s in the archive", nosquare.ConfigFile)
 	}
 	files = map[string][]byte{}
 	var total int64
+	var others []string
 	for _, e := range all {
 		name, inside := strings.CutPrefix(e.name, root)
-		if !inside || !belongs(name) {
-			ignored++
+		if !inside || !building.IsFile(name) {
+			if !expected(e.name, root) {
+				others = append(others, e.name)
+			}
 			continue
 		}
 		if _, twice := files[name]; twice {
-			return nil, 0, refuse(name, "the file is in the archive twice")
+			return nil, nil, refuse(name, "the file is in the archive twice")
 		}
 		if len(files) >= limits.Files {
-			return nil, 0, fault.New(fault.Limit, "", "more than %d files", limits.Files)
+			return nil, nil, fault.New(fault.Limit, "", "more than %d files", limits.Files)
 		}
 		content, err := e.read(limits.Bytes - total + 1)
 		if err != nil {
-			return nil, 0, refuse(name, "the archive is damaged")
+			return nil, nil, refuse(name, "the archive is damaged")
 		}
 		if total += int64(len(content)); total > limits.Bytes {
-			return nil, 0, fault.New(fault.Limit, name, "the files are larger than %d bytes", limits.Bytes)
+			return nil, nil, fault.New(fault.Limit, name, "the files are larger than %d bytes", limits.Bytes)
 		}
 		files[name] = content
 	}
-	return files, ignored, nil
+	return files, leftOut(others), nil
 }
 
 type entry struct {
@@ -185,7 +205,7 @@ func tarEntries(data []byte, limits ArchiveLimits) ([]entry, error) {
 		}
 		name := path.Clean(header.Name)
 		var content []byte
-		if ext := path.Ext(name); ext == ".yaml" || ext == ".jsonl" {
+		if mayBelong(name) {
 			// one byte more than allowed is enough to notice it later
 			if content, err = io.ReadAll(io.LimitReader(archive, limits.Bytes-kept+1)); err != nil {
 				return nil, refuse(name, "the archive is damaged")

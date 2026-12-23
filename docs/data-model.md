@@ -44,14 +44,18 @@ model/
   elements/<topic>.yaml      stairs, chimney, roof, fixtures
   systems/<system>.yaml      one network per file
   bindings/home-assistant.yaml
+  fittings.yaml              fittings that are counted but not placed (optional)
   objects/<name>.yaml        own templates of free objects (optional)
-types/*.yaml                 own registered types (optional)
+types/**/*.yaml              own registered types (optional)
 observations/<session>.jsonl one file per measuring session, e.g. 2026-12-23-a
 evidence/                    photos, scans, plan images (Git LFS or outside git, referenced by hash)
 findings.yaml                confirmed and open findings
+sheets/<id>.json             which number of a printed measuring sheet stands for which value; sheets/latest names the last one
 derived/geometry.json        committed; derived/report.json (residuals, redundancy)
 plans/<date>/                released drawing sets
 ```
+
+`building/files.go` is the one definition of these files for the program: loading, archives, the versions of the server and downloads go by it. `evidence/`, `derived/` and `plans/` are not in it, a server does not keep them.
 
 ## 4. Identifiers and versioning
 

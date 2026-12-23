@@ -338,6 +338,12 @@ components:
         files:
           type: object
           additionalProperties: {type: object, additionalProperties: false, required: [hash, size], properties: {hash: {type: string, pattern: "^[0-9a-f]{64}$"}, size: {type: integer}}}
+        left_out:
+          description: Only in the answer to an upload; files of the archive that do not belong to a building and are not kept
+          type: object
+          additionalProperties: false
+          required: [count, files]
+          properties: {count: {type: integer}, files: {type: array, maxItems: 20, items: {type: string}}}
     Problem:
       type: object
       required: [type, title, status, detail, code, trace_id]
