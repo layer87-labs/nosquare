@@ -1,0 +1,21 @@
+found:
+  - id: "found-1"
+    kind: "cable"
+    spots:
+      - {room: "r-kitchen", edge: ["p-kitchen-4", "p-kitchen-3"], anchor: "p-kitchen-4", along: 1200, height: 1100}
+      - {room: "r-kitchen", edge: ["p-kitchen-4", "p-kitchen-3"], anchor: "p-kitchen-4", along: 1200, height: 2200}
+    look: "NYM"
+    color: "grey"
+    size: "3x1.5"
+    live: "unknown"
+    guess: "outside light"
+    by: "the previous owner"
+    date: "2026-12-24"
+  - id: "found-2"
+    kind: "pipe"
+    spots: [{room: "r-utility", edge: ["p-utility-3", "p-utility-2"], anchor: "p-utility-3", along: 400, height: 300}]
+    from: "n-board"
+    look: "copper"
+    size: "15 mm"
+    live: "unknown"
+    date: "2026-12-24"
