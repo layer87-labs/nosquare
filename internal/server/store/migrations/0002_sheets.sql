@@ -18,3 +18,17 @@ create policy read on sheets for select using (app_role(building_id) is not null
 create policy make on sheets for insert with check (app_role(building_id) is not null and account_id = app_person());
 create policy again on sheets for update using (app_role(building_id) is not null and account_id = app_person());
 create policy drop_own on sheets for delete using (app_role(building_id) is not null and account_id = app_person());
+
+-- The records count towards the storage of the building. People who may only look at it may print too, but not change its
+-- row, so the database keeps count itself.
+create function count_sheet() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if tg_op = 'INSERT' then
+    update buildings set stored_bytes = stored_bytes + length(new.record) where id = new.building_id;
+  else
+    update buildings set stored_bytes = greatest(stored_bytes - length(old.record), 0) where id = old.building_id;
+  end if;
+  return null;
+end $$;
+revoke execute on function count_sheet() from public;
+create trigger count_sheet after insert or delete on sheets for each row execute function count_sheet();

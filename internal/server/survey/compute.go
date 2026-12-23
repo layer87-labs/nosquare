@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html/template"
 	"io"
 	"maps"
 	"math"
@@ -85,6 +86,21 @@ type Summary struct {
 	Observations int               `json:"observations"`
 	Undetermined int               `json:"undetermined"` // points
 	Suspects     int               `json:"suspects"`     // measurements that contradict others
+}
+
+const (
+	maxDocument = 4 << 20 // of one PDF; sheets and drawings of whole buildings take some hundred kB
+	maxAnswer   = 1 << 20 // of one Answer
+	maxEscaped  = 2 << 20 // of an Answer whose special characters are written out for a page
+)
+
+// fits refuses what would take the server much memory to pass on or to show. How large the building or the uploaded file
+// is says little about it: both can name the same text many times.
+func (r *Result) fits() error {
+	if len(r.PDF) > maxDocument || len(r.Answer) > maxAnswer || len(template.HTMLEscapeString(string(r.Answer))) > maxEscaped {
+		return fault.New(fault.Limit, "", "the answer is too large; ask for a smaller part")
+	}
+	return nil
 }
 
 type job struct {
@@ -174,7 +190,11 @@ func (j *job) compute(ctx context.Context) (*Result, error) {
 		}
 	}
 	if j.Input.Tool != nil {
-		return j.tool(ctx, files)
+		result, err := j.tool(ctx, files)
+		if err == nil {
+			err = result.fits()
+		}
+		return result, err
 	}
 	b, derived, err := j.derive(ctx, files)
 	if err != nil {

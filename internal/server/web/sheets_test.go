@@ -149,6 +149,19 @@ func TestPaperProblems(t *testing.T) {
 			t.Errorf("%s: %d %.200s", name, a.Status, a.Body)
 		}
 	}
+	many := "%PDF-1.4\n1 0 obj\n<</Type /Catalog /AcroForm <</Fields [" + strings.Repeat("<</FT /Tx /T (f) /V 2 0 R>>", 500) +
+		"]>>>>\nendobj\n2 0 obj\n(" + strings.Repeat(`"`, 8000) + ")\nendobj\ntrailer <</Root 1 0 R>>\n"
+	if a := ada.upload(base+"/sheets", []byte(many), "date", "2026-12-22"); a.Status != 422 || !strings.Contains(a.Body, "more text than a measuring sheet") || len(a.Body) > 100_000 {
+		t.Errorf("long values: %d, page of %d bytes", a.Status, len(a.Body))
+	}
+	filled := program.Fill(t, sheet, map[string]string{living: "641"})
+	if a := ada.upload(base+"/sheets", filled, "date", "2999-01-01"); a.Status != 422 {
+		t.Errorf("measured in the far future: %d", a.Status)
+	}
+	other, _ := ada.create("Other")
+	if a := ada.upload("/buildings/"+other+"/sheets", filled, "date", "2026-12-22"); a.Status != 422 || !strings.Contains(a.Body, "does not belong to this building") {
+		t.Errorf("the sheet of a building with the same files: %d", a.Status)
+	}
 	for path, status := range map[string]int{"/sheets/pdf?room=r-none": 422, "/sheets/pdf?storey=s-none": 422} {
 		if a := ada.get(base + path); a.Status != status {
 			t.Errorf("%s: %d", path, a.Status)

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -48,7 +49,7 @@ type Tool struct {
 	// Confirmed takes values far from what was expected.
 	Confirmed bool
 	Newer     map[string][]byte // ToolCompare: the state to compare with
-	Sheets    map[string][]byte // ToolImport, ToolReturned: records of sheets by id, as ToolSheet has made them
+	Sheets    map[string][]byte // ToolImport, ToolReturned: records of sheets by id, as ToolSheet has made them, gzip
 	PDF       []byte            // ToolReturned: the filled sheet
 	Evidence  string            // ToolImport: hash of the file the values come from; default: of the arguments
 	Take      []string          // ToolImport after a preview in the browser: keys of doubtful values to take, no others
@@ -473,11 +474,7 @@ func (j *job) importSheet(ctx context.Context, now *state) (*Result, error) {
 		entries = append(entries, survey.Named{Name: e.Field, Entry: survey.Entry{Value: e.Value, From: e.From, To: e.To,
 			Qualifier: e.Qualifier, Assumed: e.Assumed, Replaces: e.Replaces}})
 	}
-	before := map[string]bool{}
-	for name := range now.files {
-		before[name] = true
-	}
-	j.recorded(now)
+	files := maps.Clone(now.files) // without the record of a sheet that the server remembers
 	record, err := j.record(ctx, now, args.Sheet, entries)
 	if err != nil {
 		return nil, err
@@ -512,14 +509,14 @@ func (j *job) importSheet(ctx context.Context, now *state) (*Result, error) {
 		c.Import = taken
 	}
 	if len(taken.Added) == 0 { // then neither the record nor the edges of doors are worth a version
-		j.forgetSheets(now.files, before, nil)
-		return j.changed(ctx, now, now.files, c)
+		return j.changed(ctx, now, files, c)
 	}
-	files, err := j.readBack(ctx, store)
-	if err != nil {
+	if files, err = j.readBack(ctx, store); err != nil {
 		return nil, err
 	}
-	j.forgetSheets(files, before, record)
+	if record != nil {
+		files["sheets/latest"] = []byte(record.ID + "\n")
+	}
 	return j.changed(ctx, now, files, c)
 }
 
