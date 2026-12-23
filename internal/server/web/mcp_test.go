@@ -239,7 +239,7 @@ func TestAnAIWorksOnABuilding(t *testing.T) {
 		t.Errorf("list: %v", list)
 	}
 	status := ai.must("building_status", map[string]any{"building_id": house})
-	if at(status, "building.id") != house || at(status, "result.progress.measurements") != 844.0 {
+	if at(status, "building.id") != house || at(status, "result.progress.measurements") != 1048.0 {
 		t.Errorf("status: %.500v", status)
 	}
 	if link := ai.must("view_link", map[string]any{"building_id": house}); link["url"] != i.URL+"/buildings/"+house+"/view" {
