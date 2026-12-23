@@ -2,6 +2,7 @@ import { BufferGeometry, Float32BufferAttribute, Group, LineBasicMaterial, LineD
 import type { P2, P3, Room } from '../contract.ts';
 import type { Lang } from '../i18n.ts';
 import { dict } from '../i18n.ts';
+import { degrees, roomTemperature } from '../live.ts';
 import { inRing, Model } from '../model.ts';
 import type { Format } from '../units.ts';
 import type { Engine } from './engine.ts';
@@ -49,7 +50,9 @@ export class Overlay {
           const c = centroid(r.polygon);
           // Seen at an angle the floor hides behind walls: put the name at ceiling height then.
           const z = (model.storey(r.storey)?.elevation.value ?? 0) + (state.view === 'top' ? 0 : r.clear_height.max);
-          this.label('room', [c[0], c[1], z], level, model.name(r, lang), r.area.value ? format.quantity({ ...r.area, value: state.raw && r.raw ? r.raw.area : r.area.value, sigma: null }, 'area') : '', r.area.value ?? 0);
+          const area = r.area.value ? format.quantity({ ...r.area, value: state.raw && r.raw ? r.raw.area : r.area.value, sigma: null }, 'area') : '';
+          const warm = roomTemperature(model, engine.live, r.id);
+          this.label('room', [c[0], c[1], z], level, model.name(r, lang), [area, warm ? degrees(warm, lang) : ''].filter(Boolean).join(' · '), r.area.value ?? 0);
         }
       }
       if (state.explode && !alone) {

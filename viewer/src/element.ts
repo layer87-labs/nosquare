@@ -1,6 +1,7 @@
 import type { Geometry, P3 } from './contract.ts';
 import { parseGeometry } from './contract.ts';
 import { dict, type Lang } from './i18n.ts';
+import { busy, type Live } from './live.ts';
 import { Model, type Trace } from './model.ts';
 import { PropertyColors, propertyKeys, propertyName, propertyText, REST } from './properties.ts';
 import { Engine } from './scene/engine.ts';
@@ -79,6 +80,7 @@ export class NosquareViewer extends HTMLElement {
   private load = 0;
   private ui: Ui | null = null;
   private toastTimer = 0;
+  private now: Live | null = null;
   private readonly dark = matchMedia('(prefers-color-scheme: dark)');
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   private readonly onScheme = () => this.applyTheme();
@@ -115,7 +117,8 @@ export class NosquareViewer extends HTMLElement {
   }
   /** Current view as URL parameters, the same text a deep link carries. */
   get view(): string {
-    return this.model ? encodeState(this.state, this.model) : (this.getAttribute('view') ?? '');
+    // What is on or open now is for this screen only, not for a link or the history of the browser.
+    return this.model ? encodeState(this.now ? { ...this.state, mark: [] } : this.state, this.model) : (this.getAttribute('view') ?? '');
   }
   set view(text: string) {
     if (!this.model) return;
@@ -149,6 +152,36 @@ export class NosquareViewer extends HTMLElement {
     e.restyle();
     if (this.state.sel) this.renderDetail();
     return true;
+  }
+  /**
+   * Shows present states of a home, or none with null. While they are shown, nothing can be switched in the view: it
+   * would look as if the lamp in the room had been switched too.
+   */
+  set live(live: Live | null) {
+    const before = this.now;
+    if (before && JSON.stringify(before) === JSON.stringify(live)) return;
+    this.now = live;
+    this.applyLive(before);
+  }
+  get live(): Live | null {
+    return this.now;
+  }
+  private applyLive(before: Live | null = null) {
+    const { engine, now } = this;
+    if (!engine) return;
+    for (const { id } of before?.states ?? []) {
+      engine.lit.delete(id);
+      engine.overrides.delete(id);
+    }
+    engine.live = new Map((now?.states ?? []).map((s) => [s.id, s]));
+    for (const s of engine.live.values()) {
+      if (s.on) engine.lit.add(s.id);
+      if (s.open !== undefined) engine.overrides.set(s.id, { open: s.open });
+    }
+    if (now && this.tool === 'demo') this.tool = null;
+    engine.restyle();
+    this.renderDetail();
+    this.render(false);
   }
   /** Ids and names, for wiring up states. */
   listElements(kind?: string): { id: string; kind: string; type: string; name: string }[] {
@@ -246,6 +279,7 @@ export class NosquareViewer extends HTMLElement {
     this.bindCanvas(ui.canvas);
     if (/(^|[#&])group=/.test(this.getAttribute('view') ?? '') && !this.hasAttribute('embed')) this.openLines();
     this.setState(this.state, { camera: true, animate: false });
+    if (this.now) this.applyLive(this.now);
     this.emit('nosquare-ready', { building: model.geo.building.id, name: model.geo.building.name });
   }
 
@@ -335,8 +369,9 @@ export class NosquareViewer extends HTMLElement {
     const full = this.getAttribute('full-href');
     const colors = h('div', { class: 'colors card', role: 'status', hidden: true }, h('b'), h('div', { class: 'legend' }),
       h('button', { class: 'reset', onclick: () => this.patch({ color: 'natural' }) }, t.naturalAgain, h('kbd', {}, 'Esc')));
+    const live = h('button', { class: 'chip live', hidden: true, 'data-tip': t.live.show, onclick: () => this.showBusy() });
     const centre = h('div', { class: 'centre' }, model.storeyIds.length > 1 ? h('div', { class: 'group card' }, storeys, explode) : null,
-      chips.size && !embed ? h('div', { class: 'chips', role: 'group', 'aria-label': t.disciplinesTitle }, ...chips.values()) : null, crumb, colors);
+      chips.size && !embed ? h('div', { class: 'chips', role: 'group', 'aria-label': t.disciplinesTitle }, ...chips.values()) : null, live, crumb, colors);
     const tip = h('div', { class: 'tip', hidden: true, 'aria-hidden': 'true' });
     const root = h('div', { class: `root ${this.themeName}${embed ? ' embed' : ''}${Number(remembered('tools')) < 3 ? ' new' : ''}`, onkeydown: (e: KeyboardEvent) => this.shortcut(e) },
       stage,
@@ -346,7 +381,7 @@ export class NosquareViewer extends HTMLElement {
         embed ? (full ? h('a', { class: 'card open-full', href: full, target: '_blank', rel: 'noopener', 'data-tip': t.openFull, 'aria-label': t.openFull }, icon('full', 18)) : h('span')) : settings),
       side, detail, h('div', { class: 'bottom' }, hint, section.el, dock), toast, north, palette.dialog, tip);
     this.bindTips(root, tip);
-    return { root, stage, canvas, storeyButtons, explode, crumb, menu, views, modes, toggles, tree, layers, lines, chips, groups, tabs, side, detail, section, hint, toast, palette, slot, dock, centre, colors, north, format };
+    return { root, stage, canvas, storeyButtons, explode, crumb, menu, views, modes, toggles, tree, layers, lines, chips, groups, tabs, side, detail, section, hint, toast, palette, slot, dock, centre, colors, live, north, format };
   }
 
   /** After three uses the words below the icons go where space is short. */
@@ -538,6 +573,7 @@ export class NosquareViewer extends HTMLElement {
     this.patch(this.sectionOpen ? { cutZ: this.state.cutZ ?? (this.state.cutV ? null : this.defaultCut()) } : { cutZ: null, cutV: null }, this.state.cam === null);
   }
   private setTool(tool: Exclude<Tool, null>) {
+    if (tool === 'demo' && this.now) return;
     this.tool = this.tool === tool ? null : tool;
     const o = this.engine!.overlay;
     o.pending = o.cursor = null;
@@ -555,6 +591,7 @@ export class NosquareViewer extends HTMLElement {
     this.emit('nosquare-settings', { lang: this.language, theme: this.themeName, units: this.unit });
   }
   private toggleLamps(id: string) {
+    if (this.now) return;
     const lamps = this.model!.lampsOf(id);
     const on = !lamps.some((l) => this.engine!.lit.has(l));
     for (const lamp of lamps) {
@@ -562,7 +599,15 @@ export class NosquareViewer extends HTMLElement {
       this.emit('nosquare-toggle', { id: lamp, on });
     }
   }
+  /** Marks what is on or open; a second click ends it. */
+  private showBusy() {
+    if (this.state.mark.length) return void this.mark([]);
+    if (!this.now || !this.model) return;
+    const { lamps, openings } = busy(this.model, this.now);
+    this.mark([...lamps, ...openings]);
+  }
   private toggleAllLamps() {
+    if (this.now) return;
     const e = this.engine!;
     const lamps = [...this.model!.entities.keys()].filter((id) => this.model!.isLamp(id));
     const on = e.lit.size === 0;
@@ -613,8 +658,22 @@ export class NosquareViewer extends HTMLElement {
     ui.hint.hidden = !hint;
     if (hint) ui.hint.replaceChildren(h('span', {}, hint), this.tool === 'demo' ? h('button', { class: 'btn', onclick: () => this.toggleAllLamps() }, icon('lamp'), t.demoAll) : '');
     if (detail) this.renderDetail();
+    this.renderLive();
     this.renderSide();
     this.refreshOverlay();
+  }
+  private renderLive() {
+    const { ui, now, model } = this;
+    if (!ui || !model) return;
+    ui.live.hidden = !now;
+    ui.toggles.demo.hidden = !!now;
+    if (!now) return;
+    const t = dict[this.language].live;
+    const { lamps, openings, missing } = busy(model, now);
+    const text = now.problem ? (t.problems[now.problem] ?? t.problems.unexpected) : [t.chip, `${lamps.length} ${lamps.length === 1 ? t.lampOn : t.lampsOn}`, `${openings.length} ${t.openings}`, ...(missing ? [`${missing} ${t.missing}`] : [])].join(' · ');
+    ui.live.classList.toggle('problem', !!now.problem);
+    ui.live.setAttribute('aria-pressed', String(this.state.mark.length > 0));
+    if (ui.live.textContent !== text) ui.live.replaceChildren(h('span', { class: 'dot' }), text);
   }
   private colorName(color: ColorBy): string {
     const t = dict[this.language];
@@ -657,7 +716,7 @@ export class NosquareViewer extends HTMLElement {
     const same = ui.detail.dataset.for === e.id;
     ui.detail.dataset.for = e.id;
     ui.detail.replaceChildren(detailPanel(e, {
-      model, format: ui.format, lang: this.language, room: state.room, storey: state.storey, trace: this.trace, scope: this.scope, lit: this.engine!.lit,
+      model, format: ui.format, lang: this.language, room: state.room, storey: state.storey, trace: this.trace, scope: this.scope, lit: this.engine!.lit, live: this.now && { now: this.engine!.live.get(e.id) },
       actions: {
         select: (id) => this.reveal(id),
         focus: (room) => (room ? this.focusRoom(room) : this.leaveRoom()),
@@ -890,7 +949,7 @@ export class NosquareViewer extends HTMLElement {
       ...(model.groups.includes('furniture') ? [{ label: t.groups.furniture, icon: 'layers', run: () => this.patch({ off: this.state.off.includes('furniture') ? this.state.off.filter((g) => g !== 'furniture') : [...this.state.off, 'furniture'] }) } as Command] : []),
       { label: `${t.colorBy}: ${t.natural}`, icon: 'layers', run: () => this.patch({ color: 'natural' }) },
       { label: t.controls, icon: 'relation', keys: 'R', run: () => this.patch({ controls: !this.state.controls }) },
-      { label: t.demoAll, icon: 'lamp', run: () => this.toggleAllLamps() },
+      ...(this.now ? [] : [{ label: t.demoAll, icon: 'lamp', run: () => this.toggleAllLamps() } as Command]),
       { label: t.copyLink, icon: 'link', run: () => this.copyLink() },
     ];
     ui.palette.open(model, this.language, commands, (id) => this.reveal(id));
@@ -911,6 +970,7 @@ interface Ui {
   tree: HTMLElement;
   layers: LayersPanel;
   colors: HTMLElement;
+  live: HTMLButtonElement;
   lines: { el: HTMLElement; update(s: ViewState): void };
   chips: Map<string, HTMLButtonElement>;
   groups: Map<string, string[]>;
