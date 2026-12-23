@@ -87,3 +87,20 @@ describe('properties', () => {
     expect(alpha('w-living-hall', 'wall')).toBeLessThan(0.1);
   });
 });
+
+describe('marks', () => {
+  const model = load();
+  const looks = (view: string) => {
+    const style = makeStyler({ state: decodeState(view, model), model, theme: 'light', level: null, traced: new Set(), hover: null, cutaway: new Set(), hidden: new Set(), lit: new Set(), overrides: new Map() });
+    return (id: string) => style(buildParts(model).map((p) => ({ state: p.entity.status.state, solids: [], ...p }) as unknown as Part).find((p) => p.entity.id === id && p.role !== 'glass')!);
+  };
+  it('let several objects stand out and everything else step back', () => {
+    const look = looks('mark=op-kitchen-south,op-kitchen-east');
+    expect([look('op-kitchen-south').highlight, look('op-kitchen-east').highlight, look('op-living-south').highlight]).toEqual([true, true, false]);
+    expect(look('op-living-south').alpha).toBeLessThanOrEqual(0.08);
+    expect(looks('')('op-living-south').alpha).toBe(1);
+  });
+  it('are part of a link; ids that do not exist are dropped', () => {
+    expect(encodeState(decodeState('mark=op-kitchen-south,op-none', model), model)).toBe('mark=op-kitchen-south');
+  });
+});

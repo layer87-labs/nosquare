@@ -35,6 +35,7 @@ Slot `building`: a control of your page, e.g. a list of buildings.
 |---|---|
 | `setElementState(id, {on, open, color})` | lamp lit, door or window open, any colour (`null` resets). `false` when the id is unknown |
 | `select(id)`, `focusRoom(id)` | `null` clears |
+| `mark(ids)` | these objects stand out, everything else steps back; `[]` clears. Returns how many of them exist |
 | `view` | read or set the view as text |
 | `data = {…}` | show a building that is already in memory |
 | `listElements(kind?)` | ids, types and names |
@@ -54,6 +55,7 @@ The app keeps the view in the URL after `#`, so every view is a link. Only what 
 | Parameter | Meaning |
 |---|---|
 | `storey`, `room`, `sel` | ids: storey alone, focused room, selected object |
+| `mark` | ids of objects that stand out together |
 | `mode` | `solid` `xray` `wire` |
 | `view` | `orbit` `top` `walk` |
 | `group` | quick selections: `water` `power` `control` `gas` `ventilation`, several with a comma; opens see-through |

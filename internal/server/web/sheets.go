@@ -137,7 +137,7 @@ func (s *Server) makeSheet(ctx context.Context, c *call, building, version strin
 	if err := json.Unmarshal(result.Answer, &a); err != nil {
 		return a, nil, err
 	}
-	return a, result.PDF, s.Store.As(ctx, c.actor, func(tx *store.Tx) error { return tx.SaveSheet(ctx, building, a.ID, a.Record) })
+	return a, result.Document, s.Store.As(ctx, c.actor, func(tx *store.Tx) error { return tx.SaveSheet(ctx, building, a.ID, a.Record) })
 }
 
 func (s *Server) sendDrawing(w http.ResponseWriter, r *http.Request, c *call) error {
@@ -163,12 +163,16 @@ func (s *Server) draw(ctx context.Context, c *call, building, version string, ar
 	if err != nil {
 		return nil, err
 	}
-	return result.PDF, nil
+	return result.Document, nil
 }
 
 func (s *Server) sendPDF(w http.ResponseWriter, r *http.Request, c *call, name string, document []byte) error {
-	w.Header().Set("Content-Type", "application/pdf")
-	w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''"+url.PathEscape(name+".pdf"))
+	return s.sendFile(w, r, c, name+".pdf", "application/pdf", document)
+}
+
+func (s *Server) sendFile(w http.ResponseWriter, r *http.Request, c *call, name, contentType string, document []byte) error {
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''"+url.PathEscape(name))
 	w.Header().Set("Content-Length", strconv.Itoa(len(document)))
 	return s.send(w, r, s.transfers, c.person.ID, func(out io.Writer) error {
 		_, err := out.Write(document)

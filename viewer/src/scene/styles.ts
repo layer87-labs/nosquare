@@ -128,6 +128,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
   const litRooms = new Set([...lit].flatMap((id) => model.entities.get(id)?.rooms ?? []));
   const showCover = state.cover && (walk || level === null) && state.view !== 'top';
   const selected = state.sel;
+  const marked = new Set(state.mark);
   const apart = (state.room !== null && !walk) || hidden.size > 0 || bones;
   const cut = state.cutZ !== null || state.cutV !== null;
   const property = ['natural', 'provenance', 'uncertainty'].includes(state.color) ? null : new PropertyColors(model, state.color);
@@ -137,7 +138,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     const e = part.entity;
     const role = part.role;
     const member = traced.has(e.id);
-    const isSelected = selected === e.id;
+    const isSelected = selected === e.id || marked.has(e.id);
     if (hidden.has(e.id) && !isSelected) return HIDDEN;
     if (!states.has(part.state) && !isSelected) return HIDDEN;
     if (level !== null && !part.levels.includes(level)) return HIDDEN;
@@ -238,6 +239,13 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
       alpha = Math.min(alpha, 0.08);
       edge = linear(EDGE_CLEAR[t]);
       edgeAlpha = Math.min(edgeAlpha, 0.12);
+      seeThrough = true;
+    }
+    // The same when a list marks its objects.
+    if (marked.size && !isSelected && !member) {
+      alpha = Math.min(alpha, 0.08);
+      edge = linear(EDGE_CLEAR[t]);
+      edgeAlpha = Math.min(edgeAlpha, 0.18);
       seeThrough = true;
     }
     // While a run is traced, other systems step back.

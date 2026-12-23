@@ -130,6 +130,14 @@ func (j *job) catalogue(ctx context.Context, now *state) (*survey.Catalogue, err
 }
 
 func (j *job) outline(ctx context.Context, now *state) (*Result, error) {
+	list, err := j.storeys(ctx, now)
+	if err != nil {
+		return nil, err
+	}
+	return plainAnswer(list)
+}
+
+func (j *job) storeys(ctx context.Context, now *state) ([]OutlineStorey, error) {
 	c, err := j.catalogue(ctx, now)
 	if err != nil {
 		return nil, err
@@ -143,7 +151,7 @@ func (j *job) outline(ctx context.Context, now *state) (*Result, error) {
 		}
 		list = append(list, storey)
 	}
-	return plainAnswer(list)
+	return list, nil
 }
 
 // names returns the names of storeys and rooms in the language of the person, if they have one.
@@ -233,7 +241,7 @@ func (j *job) sheet(ctx context.Context, now *state) (*Result, error) {
 	}
 	r, err := plainAnswer(SheetAnswer{sheet.ID, len(sheet.Fields), sheet.Pages, record})
 	if err == nil {
-		r.PDF = out
+		r.Document = out
 	}
 	return r, err
 }
@@ -437,7 +445,7 @@ func (j *job) drawing(ctx context.Context, now *state) (*Result, error) {
 	if out.Len() > maxPDF {
 		return nil, fault.New(fault.Limit, "", "the document is larger than %d MiB; choose a storey", maxPDF>>20)
 	}
-	return &Result{PDF: out.Bytes(), Answer: json.RawMessage("{}")}, nil
+	return &Result{Document: out.Bytes(), Answer: json.RawMessage("{}")}, nil
 }
 
 // lastObserved is the day of the last measurement, or empty.

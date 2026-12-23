@@ -187,6 +187,22 @@ test('state from outside: lamp on, events', async ({ page }) => {
   expect(result).toEqual({ ok: true, changed: true, unknown: false, seen: [{ id: result.id, kind: 'node' }], id: result.id });
 });
 
+test('marks: set from outside, Escape ends them', async ({ page }) => {
+  await open(page, '/component.html');
+  const result = await page.evaluate(() => {
+    const el = document.querySelector('nosquare-viewer')!;
+    const windows = el.listElements('opening').filter((o) => o.type === 'core:window').map((o) => o.id);
+    const before = el.snapshot();
+    const count = el.mark([...windows, 'op-none']);
+    return { wanted: windows.length, count, changed: before !== el.snapshot(), view: el.view };
+  });
+  expect(result.count).toBe(result.wanted);
+  expect(result.changed).toBe(true);
+  expect(result.view).toContain('mark=');
+  await page.locator('nosquare-viewer canvas').first().press('Escape');
+  expect(await page.evaluate(() => document.querySelector('nosquare-viewer')!.view)).not.toContain('mark=');
+});
+
 test('phone', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
   const page = await context.newPage();

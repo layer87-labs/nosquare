@@ -172,6 +172,7 @@ func (m *client) server() *mcp.Server {
 	tool(m, server, "next_measurements", "Next measurements", "The measurements that improve the model most, best first. Their key is the field for import_sheet.", reads, nextTool(m))
 	tool(m, server, "read_model", "Read the model", "One part of the model: an overview, a storey, an object with its geometry and measurements, or the formats, types, properties and object templates for editing.", reads, m.readModel)
 	tool(m, server, "view_link", "Link to the 3D view", "Address of the 3D view for the person. It needs a sign-in and membership, so it gives nobody else access.", reads, m.viewLink)
+	tool(m, server, "quantities", "Bill of quantities", "Counts what is in the building: windows and doors by size and way of opening, sockets, switches and their frames, radiators, areas of floors and walls. For questions such as how many windows there are on the ground floor and how they open, and for enquiries to suppliers. gaps names what is not recorded; say that too, and never fill it in. objects are ids for read_model.", reads, m.quantities)
 	tool(m, server, "sheet_link", "Link to a measuring sheet", "Makes a measuring sheet as a PDF to print or to fill in, for what is still missing or for everything, and returns its address for the person. It needs a sign-in and membership.", reads, m.sheetLink)
 	tool(m, server, "drawing_link", "Link to a drawing", "Draws floor plans, a section or elevations to scale as a PDF and returns its address for the person. It needs a sign-in and membership.", reads, m.drawingLink)
 	if !m.canWrite {
@@ -272,7 +273,7 @@ type inputKey struct {
 func inputSchemas() map[inputKey]*jsonschema.Schema {
 	all := map[inputKey]*jsonschema.Schema{}
 	for _, of := range []reflect.Type{reflect.TypeFor[noArgs](), reflect.TypeFor[target](), reflect.TypeFor[checkArgs](), reflect.TypeFor[nextArgs](),
-		reflect.TypeFor[readArgs](), reflect.TypeFor[addArgs](), reflect.TypeFor[importArgs](), reflect.TypeFor[planArgs](), reflect.TypeFor[sheetArgs](), reflect.TypeFor[drawingArgs](), reflect.TypeFor[survey.CreateArgs](), reflect.TypeFor[editArgs]()} {
+		reflect.TypeFor[readArgs](), reflect.TypeFor[addArgs](), reflect.TypeFor[importArgs](), reflect.TypeFor[planArgs](), reflect.TypeFor[sheetArgs](), reflect.TypeFor[drawingArgs](), reflect.TypeFor[quantityArgs](), reflect.TypeFor[survey.CreateArgs](), reflect.TypeFor[editArgs]()} {
 		for _, fixed := range []bool{false, true} {
 			schema, err := jsonschema.ForType(of, &jsonschema.ForOptions{})
 			if err != nil {

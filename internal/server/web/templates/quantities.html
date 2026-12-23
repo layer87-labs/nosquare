@@ -1,0 +1,28 @@
+{{define "head"}}{{if .Asset "viewer.js"}}<script type="module" src="{{.Asset "viewer.js"}}"></script>{{end}}{{end}}
+{{define "main"}}{{$b := .Data.Building}}{{$viewer := .Asset "viewer.js"}}{{$lang := .Language}}<div class="page">
+<div class="head"><div><h1>{{.T "quantities.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a></p></div></div>
+<div class="counted">
+{{if $viewer}}<div class="stage"><nosquare-viewer src="{{.Data.Source}}" lang="{{$lang}}" view="{{.Data.View}}" embed></nosquare-viewer></div>{{end}}
+<section class="card">
+  {{if $viewer}}<p class="muted">{{.T "quantities.about"}}</p>{{end}}
+  <form method="get" class="filter">
+    <label>{{.T "quantities.where"}} <select name="place"><option value="">{{.T "quantities.everywhere"}}</option>
+      {{range .Data.Storeys}}<optgroup label="{{.Name}}"><option value="{{.ID}}"{{if eq .ID $.Data.Place}} selected{{end}}>{{$.T "quantities.storey" "name" .Name}}</option>
+        {{range .Rooms}}<option value="{{.ID}}"{{if eq .ID $.Data.Place}} selected{{end}}>{{.Name}}</option>{{end}}</optgroup>{{end}}</select></label>
+    <label>{{.T "quantities.kind"}} <select name="kind"><option value="">{{.T "quantities.everything"}}</option>
+      {{range .Data.Kinds}}<option value="{{.ID}}"{{if eq .ID $.Data.Kind}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+    <button class="btn">{{.T "quantities.show"}}</button>
+  </form>
+  {{range .Data.Groups}}<h2>{{.Name}}</h2>
+  <ul class="lines">{{range .Lines}}<li>
+    {{if and $viewer .Marks}}<button type="button" class="line" data-mark="{{.Marks}}" aria-pressed="false">{{template "line" (.In $lang)}}{{if not .Objects}}<small>{{$.T "quantities.rooms_only"}}</small>{{end}}</button>
+    {{else}}<div class="line">{{template "line" (.In $lang)}}</div>{{end}}</li>{{end}}</ul>{{else}}<p>{{.T "quantities.none"}}</p>{{end}}
+  {{if .Data.List.Gaps}}<h2>{{.T "quantities.gaps"}}</h2>
+  <ul class="rows small">{{range .Data.List.Gaps}}<li>{{.Text}}</li>{{end}}</ul>{{end}}
+  {{range .Data.List.Notes}}<div class="notice"><p>{{.}}</p></div>{{end}}
+  {{if .Data.List.Lines}}<h2>{{.T "quantities.download"}}</h2>
+  <div class="pair">{{range .Data.Files}}<a class="btn" href="{{.Address}}">{{.Name}}</a>{{end}}</div>{{end}}
+</section>
+</div>
+</div>{{end}}
+{{define "line"}}<span><strong>{{.Name}}</strong>{{with .Size}} {{.}}{{end}}</span><span class="amount">{{.Amount}}</span>{{with .Details}}<small>{{.}}</small>{{end}}<small>{{.Where}}<br>{{.From}}</small>{{end}}

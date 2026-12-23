@@ -5,6 +5,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 ## Unreleased
 
 - Server: measuring sheets in the browser. Print one for a storey or single rooms, upload it filled in, compare the values, store them.
+- Server: bill of quantities as a page with filters and downloads (PDF, XLSX, CSV); a line marks its objects in the 3D view. AI clients can ask for it with `quantities`.
 - Server: floor plans, sections and elevations as a PDF from the page of a building.
 - Server: new buildings start in the browser, or by an AI client that has been allowed to create them. Such a client can draw the rooms from a floor plan.
 

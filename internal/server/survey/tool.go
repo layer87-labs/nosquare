@@ -40,6 +40,9 @@ const (
 	ToolSheet    = "sheet"
 	ToolReturned = "returned"
 	ToolDraw     = "draw"
+	// see quantities.go
+	ToolQuantities = "quantities"
+	ToolCounted    = "counted" // the same for a page or as a file
 )
 
 // Tool is one question or change.
@@ -116,6 +119,8 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 		return j.sheet(ctx, now)
 	case ToolReturned:
 		return j.returned(ctx, now)
+	case ToolQuantities, ToolCounted:
+		return j.quantities(ctx, now)
 	case ToolDraw:
 		return j.drawing(ctx, now)
 	}
@@ -136,17 +141,21 @@ func answered(answer any) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	var value any
-	if err := json.Unmarshal(data, &value); err != nil {
-		return nil, err
-	}
-	if data, err = json.Marshal(harmless(value)); err != nil {
+	if data, err = harmlessJSON(data); err != nil {
 		return nil, err
 	}
 	if len(data) > answerBytes {
 		return nil, fault.New(fault.Limit, "", "the answer is larger than %d bytes; ask for a smaller part", answerBytes)
 	}
 	return &Result{Answer: data}, nil
+}
+
+func harmlessJSON(data []byte) ([]byte, error) {
+	var value any
+	if err := json.Unmarshal(data, &value); err != nil {
+		return nil, err
+	}
+	return json.Marshal(harmless(value))
 }
 
 func harmless(value any) any {

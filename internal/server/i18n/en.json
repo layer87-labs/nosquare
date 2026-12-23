@@ -420,5 +420,17 @@
   "error.E_CREATE_ONLY": "Creating buildings needs “Change” as well",
   "next.E_CREATE_ONLY": "Tick both, or neither.",
   "error.E_NOTHING_TICKED": "Nothing is ticked",
-  "next.E_NOTHING_TICKED": "Tick at least one building."
+  "next.E_NOTHING_TICKED": "Tick at least one building.",
+  "quantities.title": "Bill of quantities",
+  "quantities.about": "Count what is in the building, for example to ask for offers. Select a line to mark its objects in the 3D view.",
+  "quantities.where": "Where",
+  "quantities.everywhere": "Whole building",
+  "quantities.storey": "All of {name}",
+  "quantities.kind": "What",
+  "quantities.everything": "Everything",
+  "quantities.show": "Show",
+  "quantities.download": "Download this list",
+  "quantities.none": "Nothing of this kind is recorded here.",
+  "quantities.rooms_only": "counted without a position; marks the rooms",
+  "quantities.gaps": "Not recorded"
 }

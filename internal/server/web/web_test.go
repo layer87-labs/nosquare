@@ -87,7 +87,7 @@ func start(t testing.TB, change ...func(*config.Config)) *instance {
 	limits := survey.LimitsOf(c.Limits)
 	limits.Program = program.Path
 	pool := survey.NewPool(limits, log, metrics)
-	server.Config.Handler = web.New(web.Server{Config: c, Store: db.Store, Auth: i.auth, Pool: pool, Clients: i.clients, Log: log, Metrics: metrics})
+	server.Config.Handler = web.New(web.Server{Config: c, Viewer: []byte("export {}"), Store: db.Store, Auth: i.auth, Pool: pool, Clients: i.clients, Log: log, Metrics: metrics})
 	server.Config.ErrorLog = slog.NewLogLogger(slog.DiscardHandler, 0)
 	if c.Limits.Stall < time.Second { // tests with slow clients: the kernel must not take a whole file off the server
 		server.Config.ConnState = func(conn net.Conn, state http.ConnState) {

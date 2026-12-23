@@ -22,10 +22,10 @@ func paper(t *testing.T, p *Pool, files map[string][]byte, args string) (SheetAn
 	if err := json.Unmarshal(r.Answer, &a); err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.HasPrefix(r.PDF, []byte("%PDF-")) || r.Files != nil {
-		t.Fatalf("%d bytes, files %v", len(r.PDF), r.Files != nil)
+	if !bytes.HasPrefix(r.Document, []byte("%PDF-")) || r.Files != nil {
+		t.Fatalf("%d bytes, files %v", len(r.Document), r.Files != nil)
 	}
-	return a, r.PDF
+	return a, r.Document
 }
 
 func TestSheetGoesOutAndComesBack(t *testing.T) {
@@ -132,10 +132,10 @@ func TestDrawings(t *testing.T) {
 	pages := map[string]int{}
 	for _, args := range []string{`{}`, `{"storey":"s-ground"}`, `{"storey":"s-ground","furniture":true}`, `{"type":"section"}`, `{"type":"elevation"}`} {
 		_, r := asked(t, p, files, Tool{Name: ToolDraw, Language: "de", Args: []byte(args)})
-		if !bytes.HasPrefix(r.PDF, []byte("%PDF-")) {
-			t.Errorf("%s: %d bytes", args, len(r.PDF))
+		if !bytes.HasPrefix(r.Document, []byte("%PDF-")) {
+			t.Errorf("%s: %d bytes", args, len(r.Document))
 		}
-		pages[args] = bytes.Count(r.PDF, []byte("/Type /Page "))
+		pages[args] = bytes.Count(r.Document, []byte("/Type /Page "))
 	}
 	if pages[`{"storey":"s-ground"}`] != 1 || pages[`{}`] <= 1 || pages[`{"type":"elevation"}`] != 4 {
 		t.Errorf("pages: %v", pages)
