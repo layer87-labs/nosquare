@@ -67,7 +67,7 @@ func hatchLines(areas []area, name string, scale float64) []line {
 				}
 			}
 			low, high := turned[0].Bounds()
-			first, last := math.Ceil(low[1]/spacing-f.phase), math.Floor(high[1]/spacing-f.phase)
+			first, last := math.Ceil(settled(low[1]/spacing-f.phase)), math.Floor(settled(high[1]/spacing-f.phase))
 			for i := first; i <= last; i++ {
 				at := (i + f.phase) * spacing
 				for _, s := range plane.RowThrough(at, turned) {
@@ -92,10 +92,10 @@ func dashed(s [2]float64, at float64, f family, scale float64) [][2]float64 {
 	on, period := f.dash[0]*scale, (f.dash[0]+f.dash[1])*scale
 	shift := 0.0
 	if f.spacing <= 3 {
-		shift = remainder(math.RoundToEven(at/(f.spacing*scale))*0.37, 1) * period
+		shift = remainder(even(at/(f.spacing*scale))*0.37, 1) * period
 	}
 	var result [][2]float64
-	for i := math.Floor((s[0] - shift) / period); i <= math.Ceil((s[1]-shift)/period); i++ {
+	for i := math.Floor(settled((s[0] - shift) / period)); i <= math.Ceil(settled((s[1]-shift)/period)); i++ {
 		start := i*period + shift
 		if part := [2]float64{max(start, s[0]), min(start+on, s[1])}; part[1]-part[0] > 1e-6 {
 			result = append(result, part)
@@ -134,7 +134,7 @@ func zigzag(strip ring, direction p2, fill []area, scale float64) []line {
 	}
 	step := max((outer-inner)*0.35, 0.7*scale)
 	var points line
-	for i := math.Floor(from / step); i <= math.Ceil(to/step); i++ {
+	for i := math.Floor(settled(from / step)); i <= math.Ceil(settled(to/step)); i++ {
 		across := inner
 		if math.Mod(i, 2) != 0 {
 			across = outer

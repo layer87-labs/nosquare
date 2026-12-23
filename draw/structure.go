@@ -102,8 +102,8 @@ func (s *structure) number() {
 			p.step = 5
 		}
 		k := key{
-			p.kind, p.material, math.RoundToEven(p.width / p.step), math.RoundToEven(p.height / p.step),
-			math.RoundToEven(p.length / 10),
+			p.kind, p.material, even(p.width / p.step), even(p.height / p.step),
+			even(p.length / 10),
 		}
 		if found[k] == nil {
 			s.positions = append(s.positions, p)
@@ -322,7 +322,7 @@ func (v *framePlan) spacing() {
 		farthest := math.Inf(-1)
 		for _, s := range e.Solids {
 			for _, p := range s.Bottom {
-				if far := math.RoundToEven(plane.Dist(p.Plan(), middle)); far > farthest {
+				if far := even(plane.Dist(p.Plan(), middle)); far > farthest {
 					farthest, foot = far, p.Plan()
 				}
 			}
@@ -339,9 +339,9 @@ func (v *framePlan) spacing() {
 		if places = distinct(places, 20); len(places) < 2 {
 			continue
 		}
-		key := []float64{math.RoundToEven(places[0]/100) * 100}
+		key := []float64{even(places[0]/100) * 100}
 		for i := 1; i < len(places); i++ {
-			key = append(key, math.RoundToEven((places[i]-places[i-1])/10))
+			key = append(key, even((places[i]-places[i-1])/10))
 		}
 		if slices.ContainsFunc(done, func(o []float64) bool { return slices.Equal(o, key) }) {
 			continue
@@ -463,7 +463,7 @@ func middleLine(r ring) side {
 	a := downwards(side{plane.Mid(c[0], c[1]), plane.Mid(c[2], c[3])})
 	b := downwards(side{plane.Mid(c[1], c[2]), plane.Mid(c[3], c[0])})
 	level := math.Abs(b.q[0]-b.p[0]) > math.Abs(a.q[0]-a.p[0])
-	if d := math.RoundToEven(b.length()) - math.RoundToEven(a.length()); d > 0 || d == 0 && level {
+	if d := even(b.length()) - even(a.length()); d > 0 || d == 0 && level {
 		return b
 	}
 	return a
@@ -474,7 +474,7 @@ func longestSide(r ring) side {
 	var best side
 	for i, p := range r {
 		s := side{p, r[(i+1)%len(r)]}
-		d := math.RoundToEven(s.length()) - math.RoundToEven(best.length())
+		d := even(s.length()) - even(best.length())
 		if d > 0 || d == 0 && s.p[1]+s.q[1] > best.p[1]+best.q[1]+1 {
 			best = s
 		}

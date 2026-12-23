@@ -98,6 +98,7 @@ func rectangle(x0, y0, x1, y1 float64) ring { return ring{{x0, y0}, {x1, y0}, {x
 // cost says how much a place is already used: 0 is free. The place has to be convex and counter-clockwise.
 func (c *Canvas) cost(place ring) float64 {
 	low, high := place.Bounds()
+	low, high = low.Add(-1e-6, p2{1, 1}), high.Add(1e-6, p2{1, 1}) // what touches may not be left out
 	size := area{place}.Size()
 	touches, shared := 0.0, 0.0
 	for i := range c.claims {
@@ -133,6 +134,7 @@ func meets(place ring, a area) bool {
 
 // within reports whether a line comes closer to a convex ring than a distance.
 func within(l line, place ring, distance float64) bool {
+	distance = settled(distance)
 	for i := 1; i < len(l); i++ {
 		if convexContains(place, l[i-1]) {
 			return true
@@ -146,9 +148,13 @@ func within(l line, place ring, distance float64) bool {
 	return false
 }
 
+// turn is positive when the second vector lies to the left of the first, and zero in the same direction. Of places in a
+// building it is an area in mm², so a thousandth is nothing.
+func turn(u, v p2) float64 { return plane.Round(u.Cross(v), 3) }
+
 func convexContains(r ring, p p2) bool {
 	for i, a := range r {
-		if r[(i+1)%len(r)].Sub(a).Cross(p.Sub(a)) < 0 {
+		if turn(r[(i+1)%len(r)].Sub(a), p.Sub(a)) < 0 {
 			return false
 		}
 	}
@@ -160,8 +166,8 @@ func segmentGap(a, b, c, d p2) float64 {
 	if (u.Cross(c.Sub(a)) > 0) != (u.Cross(d.Sub(a)) > 0) && (v.Cross(a.Sub(c)) > 0) != (v.Cross(b.Sub(c)) > 0) {
 		return 0
 	}
-	return min(plane.SegmentDistance(a, c, d), plane.SegmentDistance(b, c, d),
-		plane.SegmentDistance(c, a, b), plane.SegmentDistance(d, a, b))
+	return settled(min(plane.SegmentDistance(a, c, d), plane.SegmentDistance(b, c, d),
+		plane.SegmentDistance(c, a, b), plane.SegmentDistance(d, a, b)))
 }
 
 // overlap reports whether two convex rings have a point in common.
@@ -169,7 +175,7 @@ func overlap(a, b ring) bool {
 	for range 2 {
 		for i, p := range a {
 			side := a[(i+1)%len(a)].Sub(p)
-			if !slices.ContainsFunc(b, func(q p2) bool { return side.Cross(q.Sub(p)) >= 0 }) {
+			if !slices.ContainsFunc(b, func(q p2) bool { return turn(side, q.Sub(p)) >= 0 }) {
 				return false
 			}
 		}

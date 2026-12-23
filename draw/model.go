@@ -273,7 +273,7 @@ func (m *Model) openWells() {
 }
 
 func levelRing(r []p3) bool {
-	return !slices.ContainsFunc(r, func(p p3) bool { return math.RoundToEven(p[2]) != math.RoundToEven(r[0][2]) })
+	return !slices.ContainsFunc(r, func(p p3) bool { return even(p[2]) != even(r[0][2]) })
 }
 
 // without cuts a hole out of a level ring; sloping ones stay as they are.
@@ -422,7 +422,7 @@ func (m *Model) mainDirection() p2 {
 	for _, s := range m.g.Storeys {
 		for _, o := range m.outlines(s) {
 			for _, e := range sides(o) {
-				if length := math.RoundToEven(plane.Dist(e.p, e.q)); length > best {
+				if length := even(plane.Dist(e.p, e.q)); length > best {
 					best, u = length, plane.Unit(e.p, e.q)
 				}
 			}
@@ -724,7 +724,7 @@ func (m *Model) accuracy(storeys []string) (float64, bool) {
 			worst, found = max(worst, *p.SigmaXY), true
 		}
 	}
-	return math.Ceil(2*worst/5) * 5, found
+	return math.Ceil(settled(2*worst/5)) * 5, found
 }
 
 // roomAccuracy is the length of a side of a room, 95 %, least certain room, rounded up to 5 mm. The area tells it: an
@@ -743,5 +743,5 @@ func (m *Model) roomAccuracy(storeys []string) (float64, bool) {
 		diagonal := math.Sqrt(max(perimeter*perimeter/4-2*s.Area(), s.Area()))
 		worst, found = max(worst, sigma*1e6/diagonal), true
 	}
-	return math.Ceil(2*worst/5) * 5, found
+	return math.Ceil(settled(2*worst/5)) * 5, found
 }
