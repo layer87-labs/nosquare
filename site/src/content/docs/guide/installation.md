@@ -7,17 +7,13 @@ Nosquare is one program file for Linux, macOS and Windows.
 
 ## Download
 
-From the first release on, archives for every system are on the [releases page](https://github.com/layer87-labs/nosquare/releases). Unpack one and put `nosquare` into a folder of your `PATH`. Each release has checksums and a signed provenance:
+Take the archive for your system from the [releases page](https://github.com/layer87-labs/nosquare/releases/latest), unpack it and put `nosquare` into a folder of your `PATH`.
 
-```sh
-gh attestation verify nosquare_*.tar.gz --repo layer87-labs/nosquare
-```
-
-macOS and Windows warn about a program from the internet that is not signed by a registered developer. The files are not signed that way.
+macOS and Windows warn before the first start, because the program is not signed by a developer registered with Apple or Microsoft. [Check a download](https://github.com/layer87-labs/nosquare/blob/main/SECURITY.md#check-a-download) says how to compare the checksum, verify the signature and start the program after that.
 
 ## Build it with Go
 
-Until then, or if you prefer: [Go](https://go.dev/dl/) 1.21 or newer fetches the version the program asks for by itself.
+If you prefer: [Go](https://go.dev/dl/) 1.21 or newer fetches the version the program asks for by itself.
 
 ```sh
 go install github.com/layer87-labs/nosquare/cmd/nosquare@latest
@@ -33,10 +29,10 @@ nosquare --version
 
 ## Pin a version
 
-The format of the files can still change. For a building you care about, install a fixed commit and update on purpose:
+The format of the files can still change. For a building you care about, install a fixed version and update on purpose:
 
 ```sh
-go install github.com/layer87-labs/nosquare/cmd/nosquare@<commit>
+go install github.com/layer87-labs/nosquare/cmd/nosquare@v0.1.0
 ```
 
 The building says in `nosquare.yaml` which versions it works with. Another version refuses to touch it.
