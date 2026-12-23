@@ -30,7 +30,10 @@ type ArchiveLimits struct {
 // unpacked where they are not needed, but in a tar archive one has to read past everything.
 const skippable = 40 << 20
 
-const maxEntries = 20_000
+const (
+	maxEntries = 20_000
+	maxDepth   = 20 // of directories
+)
 
 // maxLeftOut is how many files an answer names.
 const maxLeftOut = 20
@@ -46,7 +49,11 @@ func leftOut(names []string) *LeftOut {
 		return nil
 	}
 	slices.Sort(names)
-	return &LeftOut{Count: len(names), Files: names[:min(len(names), maxLeftOut)]}
+	left := &LeftOut{Count: len(names)}
+	for _, name := range names[:min(len(names), maxLeftOut)] {
+		left.Files = append(left.Files, harmlessText(name))
+	}
+	return left
 }
 
 // expected reports whether nobody misses a file that is not kept: the server computes derived files itself, and hidden
@@ -79,6 +86,9 @@ func checkName(name string) error {
 	}
 	if strings.HasPrefix(name, "/") || strings.Contains(name, "\\") || strings.Contains(name, ":") {
 		return refuse(name, "absolute paths are not allowed")
+	}
+	if strings.Count(name, "/") > maxDepth {
+		return refuse("", "directories are nested deeper than %d", maxDepth)
 	}
 	for part := range strings.SplitSeq(name, "/") {
 		if part == ".." {

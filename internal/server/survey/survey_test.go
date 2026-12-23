@@ -109,6 +109,14 @@ func TestUnpackKeepsOnlyTheBuilding(t *testing.T) {
 	}
 }
 
+func TestLeftOutNamesAreHarmless(t *testing.T) {
+	deep := strings.Repeat("d/", 20) + "x.txt" // as deep as it may be
+	_, left, err := Unpack(zipped(t, "", map[string][]byte{nosquare.ConfigFile: nil, deep: nil, "photo\u202egnp.exe": nil}), limits)
+	if err != nil || left == nil || !slices.Equal(left.Files, []string{deep, "photognp.exe"}) {
+		t.Errorf("%+v %v", left, err)
+	}
+}
+
 type zeros struct{}
 
 func (zeros) Read(p []byte) (int, error) { clear(p); return len(p), nil }
@@ -150,6 +158,7 @@ func TestHostileUploads(t *testing.T) {
 		"too many files":       {zipped(t, "", many), fault.Limit},
 		"path leads out":       {zipped(t, "", map[string][]byte{"nosquare.yaml": nil, "model/../../etc/x.yaml": nil}), "E_ARCHIVE"},
 		"absolute path":        {zipped(t, "", map[string][]byte{"nosquare.yaml": nil, "/etc/passwd": nil}), "E_ARCHIVE"},
+		"nested too deeply":    {zipped(t, "", map[string][]byte{"nosquare.yaml": nil, strings.Repeat("d/", 21) + "x.txt": nil}), "E_ARCHIVE"},
 		"no archive":           {[]byte("hello"), "E_ARCHIVE"},
 		"cut off":              {house(nil)[:5000], "E_ARCHIVE"},
 		"no building":          {zipped(t, "", map[string][]byte{"x.txt": nil}), fault.NoBuilding},
