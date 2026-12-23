@@ -57,7 +57,8 @@ type Tool struct {
 	Args     []byte // JSON, one of the types below
 	Language string
 	By, Time string
-	// Confirmed takes values far from what was expected.
+	Via      string // ToolEntry: which way it came: browser or ai
+	// Confirmed takes values far from what was expected, and changes entries of the to-do list.
 	Confirmed bool
 	Newer     map[string][]byte // ToolCompare: the state to compare with
 	Sheets    map[string][]byte // ToolImport, ToolReturned: records of sheets by id, as ToolSheet has made them, gzip
@@ -148,12 +149,14 @@ func (t *Tool) arguments(target any) error {
 }
 
 // answered turns an answer into JSON, with all texts of the building cut to a length and free of control characters.
-func answered(answer any) (*Result, error) {
+func answered(answer any) (*Result, error) { return answeredWith(answer, harmlessJSON) }
+
+func answeredWith(answer any, clean func([]byte) ([]byte, error)) (*Result, error) {
 	data, err := canon.JSON(answer)
 	if err != nil {
 		return nil, err
 	}
-	if data, err = harmlessJSON(data); err != nil {
+	if data, err = clean(data); err != nil {
 		return nil, err
 	}
 	if len(data) > answerBytes {
@@ -348,7 +351,9 @@ type Change struct {
 	NeedsConfirm bool            `json:"needs_confirmation"`
 	Doubtful     []string        `json:"doubtful,omitempty"` // why a confirmation is needed
 	Import       any             `json:"import,omitempty"`
+	EntryBefore  *todo.Item      `json:"entry_before,omitempty"`
 	Entry        *todo.Item      `json:"entry,omitempty"`
+	Entries      []int           `json:"entries,omitempty"`      // numbers of several new ones
 	Added        []*canon.Node   `json:"observations,omitempty"` // as they were understood
 	Difference   Difference      `json:"difference"`
 	Findings     FindingsChanged `json:"findings"`
@@ -405,7 +410,11 @@ func (j *job) changedTo(now, after *state, c Change) (*Result, error) {
 	c.Difference = difference(now.b, after.b)
 	c.Findings = compareFindings(now.found, after.found)
 	c.Before, c.After = summaryOf(now.b, now.result), summaryOf(after.b, after.result)
-	answer, err := answered(c)
+	clean := harmlessJSON
+	if c.Entry != nil { // whole, because it may come back
+		clean = visibleJSON
+	}
+	answer, err := answeredWith(c, clean)
 	if err != nil {
 		return nil, err
 	}

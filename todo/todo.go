@@ -21,10 +21,12 @@ type Item struct {
 	// Now is the state that counts: the one a person set, unless a finding says otherwise.
 	Now string `json:"now"`
 	// Note says why Now differs from State.
-	Note   string `json:"note,omitempty"`
-	Room   string `json:"room,omitempty"` // id
-	Storey string `json:"storey,omitempty"`
-	Where  string `json:"where"` // as people read it
+	Note string `json:"note,omitempty"`
+	// Reported says that an entry was dropped although the check still reports its finding.
+	Reported bool   `json:"still_reported,omitempty"`
+	Room     string `json:"room,omitempty"` // id
+	Storey   string `json:"storey,omitempty"`
+	Where    string `json:"where"` // as people read it
 }
 
 // Filter limits a list; empty fields take everything.
@@ -44,9 +46,13 @@ func Of(b *building.Building, g *geometry.Result, findings []check.Finding, filt
 	result := []Item{}
 	for _, e := range b.Entries {
 		item := Item{Entry: e, Number: e.Number(), Now: e.State}
-		// a dropped entry stays dropped; else the measurements have the last word
+		// a dropped entry stays dropped, with a word about it; else the measurements decide
 		switch {
-		case e.Finding == "" || e.State == "dropped":
+		case e.Finding == "":
+		case e.State == "dropped":
+			if item.Reported = open[e.Finding]; item.Reported {
+				item.Note = i18n.T(lang, "the check still reports it")
+			}
 		case open[e.Finding] && e.State == "cleared":
 			item.Now, item.Note = "open", i18n.T(lang, "the check still reports it")
 		case !open[e.Finding] && e.State == "open" && !e.Reopened:

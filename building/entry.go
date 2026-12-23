@@ -33,6 +33,10 @@ type Entry struct {
 	Finding  string `json:"finding,omitempty"` // id of a finding of check
 	// Reopened says that a person opened an entry again that is tied to a finding: the check does not close it then.
 	Reopened bool `json:"reopened,omitempty"`
+	// when, by whom and which way it was last written
+	Changed    string `json:"changed,omitempty"`
+	ChangedBy  string `json:"changed_by,omitempty"`
+	ChangedVia string `json:"changed_via,omitempty"`
 }
 
 // SetState is what a person does to the state of an entry, on the given day. Opening it again takes the date of the
@@ -76,10 +80,10 @@ func (b *Building) checkEntry(e, before Entry) error {
 		return fault.New(fault.Usage, "text", "an entry needs a text")
 	case utf8.RuneCountInString(e.Text) > MaxEntryText || utf8.RuneCountInString(e.Answer) > MaxEntryText:
 		return fault.New(fault.Limit, "text", "has more than %d characters", MaxEntryText)
-	case utf8.RuneCountInString(e.Who) > MaxEntryName || utf8.RuneCountInString(e.By) > MaxEntryName:
+	case utf8.RuneCountInString(e.Who) > MaxEntryName || utf8.RuneCountInString(e.By) > MaxEntryName || utf8.RuneCountInString(e.ChangedBy) > MaxEntryName:
 		return fault.New(fault.Limit, "who", "has more than %d characters", MaxEntryName)
 	}
-	for _, date := range []string{e.Due, e.Date, e.Answered} {
+	for _, date := range []string{e.Due, e.Date, e.Answered, e.Changed} {
 		if _, err := time.Parse("2006-01-02", date); date != "" && err != nil {
 			return fault.New(fault.Usage, date, "has to be a date as YYYY-MM-DD")
 		}
@@ -95,35 +99,48 @@ func (b *Building) checkEntry(e, before Entry) error {
 
 // SetEntry records an entry: a new one gets the next number, one with an id replaces that. b is not changed.
 func (b *Building) SetEntry(ctx context.Context, store Store, e Entry) (Entry, error) {
-	if e.State == "" {
-		e.State = "open"
-	}
-	all := slices.Clone(b.Entries)
-	i := slices.IndexFunc(all, func(o Entry) bool { return o.ID == e.ID })
-	var before Entry
-	if i >= 0 {
-		before = all[i]
-	}
-	if err := b.checkEntry(e, before); err != nil {
+	set, err := b.SetEntries(ctx, store, []Entry{e})
+	if err != nil {
 		return e, err
 	}
-	switch {
-	case e.ID == "":
-		last := 0
-		for _, o := range all {
-			last = max(last, o.Number())
+	return set[0], nil
+}
+
+// SetEntries records several entries at once, or none of them.
+func (b *Building) SetEntries(ctx context.Context, store Store, entries []Entry) ([]Entry, error) {
+	all, entries := slices.Clone(b.Entries), slices.Clone(entries)
+	last := 0
+	for _, o := range all {
+		last = max(last, o.Number())
+	}
+	for n := range entries {
+		e := &entries[n]
+		if e.State == "" {
+			e.State = "open"
 		}
-		e.ID = fmt.Sprintf("td-%d", last+1)
-		all = append(all, e)
-	case i < 0:
-		return e, fault.New(fault.Ref, e.ID, "no such entry")
-	default:
-		all[i] = e
+		i := slices.IndexFunc(all, func(o Entry) bool { return o.ID == e.ID })
+		var before Entry
+		if i >= 0 {
+			before = all[i]
+		}
+		if err := b.checkEntry(*e, before); err != nil {
+			return nil, err
+		}
+		switch {
+		case e.ID == "":
+			last++
+			e.ID = fmt.Sprintf("td-%d", last)
+			all = append(all, *e)
+		case i < 0:
+			return nil, fault.New(fault.Ref, e.ID, "no such entry")
+		default:
+			all[i] = *e
+		}
 	}
 	if len(all) > MaxEntries {
-		return e, fault.New(fault.Limit, entriesPath, "more than %d entries", MaxEntries)
+		return nil, fault.New(fault.Limit, entriesPath, "more than %d entries", MaxEntries)
 	}
-	return e, writeEntries(ctx, store, all)
+	return entries, writeEntries(ctx, store, all)
 }
 
 func writeEntries(ctx context.Context, store Store, all []Entry) error {
@@ -142,7 +159,8 @@ func writeEntries(ctx context.Context, store Store, all []Entry) error {
 	for _, e := range all {
 		value := map[string]any{"id": e.ID, "kind": e.Kind, "text": e.Text, "state": e.State}
 		for key, v := range map[string]string{"place": e.Place, "who": e.Who, "due": e.Due, "answer": e.Answer,
-			"answered": e.Answered, "date": e.Date, "by": e.By, "finding": e.Finding} {
+			"answered": e.Answered, "date": e.Date, "by": e.By, "finding": e.Finding,
+			"changed": e.Changed, "changed_by": e.ChangedBy, "changed_via": e.ChangedVia} {
 			if v != "" {
 				value[key] = v
 			}

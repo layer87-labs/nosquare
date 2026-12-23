@@ -22,6 +22,7 @@ const (
 	entryBytes     = 200 << 10 // of the entries on one page
 	offeredEntries = 50        // findings that a page offers to put on the list
 	offeredPeople  = 100
+	entriesAtOnce  = 50
 )
 
 // TodoArgs choose entries.
@@ -50,6 +51,8 @@ type TodoAnswer struct {
 	Count   int         `json:"count"` // of all that match
 	Entries []todo.Item `json:"entries"`
 	Offset  int         `json:"next_offset,omitempty"`
+	// Reported were dropped although the check still reports them. They are named along with the open ones.
+	Reported []todo.Item `json:"dropped_but_still_reported,omitempty"`
 }
 
 // ListAnswer is what a page shows.
@@ -72,6 +75,18 @@ type EntryArgs struct {
 	Due     *string `json:"due,omitempty" jsonschema:"until when, as YYYY-MM-DD"`
 	State   *string `json:"state,omitempty" jsonschema:"open, cleared or dropped; only as the person has said"`
 	Answer  *string `json:"answer,omitempty" jsonschema:"what came of it"`
+
+	New []NewEntry `json:"new,omitempty" jsonschema:"several new entries at once, up to 50, stored as one version; then leave out all the other fields"`
+}
+
+// NewEntry is one of several new entries.
+type NewEntry struct {
+	Finding string `json:"finding,omitempty" jsonschema:"id of a finding of check to put on the list"`
+	Kind    string `json:"kind,omitempty" jsonschema:"question (default), contradiction, job or defect"`
+	Text    string `json:"text,omitempty" jsonschema:"what it is about, in the words of the person; for a finding its own words are the default"`
+	Place   string `json:"place,omitempty" jsonschema:"id of the object it is about, or the name of a room; empty: the whole building"`
+	Who     string `json:"who,omitempty" jsonschema:"who is to clear it"`
+	Due     string `json:"due,omitempty" jsonschema:"until when, as YYYY-MM-DD"`
 }
 
 func (j *job) entries(now *state, args TodoArgs) ([]todo.Item, error) {
@@ -111,7 +126,22 @@ func (j *job) todo(now *state) (*Result, error) {
 	}
 	a := TodoAnswer{Count: len(items)}
 	a.Entries, a.Offset = page(items, args.Offset, shownEntries, pageBytes)
-	return answered(a)
+	if a.Reported, err = j.reported(now, args); err != nil {
+		return nil, err
+	}
+	return answeredWith(a, visibleJSON) // whole texts: what is read here may come back with a change
+}
+
+// reported are entries that somebody has dropped although the check still names them.
+func (j *job) reported(now *state, args TodoArgs) ([]todo.Item, error) {
+	if args.State != "" && args.State != "open" || args.Offset != 0 {
+		return nil, nil
+	}
+	args.State = "dropped"
+	items, err := j.entries(now, args)
+	items = slices.DeleteFunc(items, func(x todo.Item) bool { return !x.Reported })
+	items, _ = page(items, 0, offeredEntries, pageBytes/2)
+	return items, err
 }
 
 func (j *job) list(ctx context.Context, now *state) (*Result, error) {
@@ -134,6 +164,9 @@ func (j *job) list(ctx context.Context, now *state) (*Result, error) {
 	}
 	a := ListAnswer{TodoAnswer: TodoAnswer{Count: len(items)}, People: []string{}}
 	a.Entries, a.Offset = page(items, args.Offset, shownEntries, entryBytes)
+	if a.Reported, err = j.reported(now, args.TodoArgs); err != nil {
+		return nil, err
+	}
 	if a.Storeys, err = j.storeys(ctx, now); err != nil {
 		return nil, err
 	}
@@ -198,18 +231,20 @@ func (j *job) entriesFile(now *state, items []todo.Item, args ListArgs) (*Result
 	return &Result{Document: out.Bytes(), Answer: json.RawMessage("{}")}, nil
 }
 
-// entry writes an entry down or changes one.
+// entry writes entries down or changes one.
 func (j *job) entry(ctx context.Context, now *state) (*Result, error) {
 	t := j.Input.Tool
 	var args EntryArgs
 	if err := t.arguments(&args); err != nil {
 		return nil, err
 	}
-	all := func(s *state) []todo.Item { return todo.Of(s.b, s.result, s.found, todo.Filter{}, t.Language) }
+	if len(args.New) > 0 {
+		return j.newEntries(ctx, now, args)
+	}
 	was := todo.Item{Entry: building.Entry{Kind: "question", State: "open"}, Now: "open"}
 	switch {
 	case args.Number != 0:
-		items := all(now)
+		items := j.items(now)
 		i := slices.IndexFunc(items, func(x todo.Item) bool { return x.Number == args.Number })
 		if i < 0 {
 			return nil, fault.New(fault.Ref, "number", "no such entry")
@@ -225,10 +260,85 @@ func (j *job) entry(ctx context.Context, now *state) (*Result, error) {
 		}
 		was.Entry = taken
 	}
-	e := was.Entry
-	if args.Number == 0 {
-		e.Date, e.By = t.day(), firstRunes(t.By, building.MaxEntryName)
+	e, err := j.written(now, was, args)
+	if err != nil {
+		return nil, err
 	}
+	if args.Number != 0 && e == was.Entry {
+		return j.changedTo(now, now, Change{Entry: &was})
+	}
+	after, _, err := j.setEntries(ctx, now, []building.Entry{e})
+	if err != nil {
+		return nil, err
+	}
+	items := j.items(after)
+	i := len(items) - 1 // a new one has the highest number
+	if args.Number != 0 {
+		i = slices.IndexFunc(items, func(x todo.Item) bool { return x.Number == args.Number })
+	}
+	c := Change{Entry: &items[i]}
+	if args.Number != 0 {
+		c.EntryBefore = &was
+	}
+	// what somebody wrote down changes only when a person agrees, and nothing new begins as done
+	c.NeedsConfirm = (args.Number != 0 || e.State != "open") && !t.Confirmed
+	return j.changedTo(now, after, c)
+}
+
+func (j *job) newEntries(ctx context.Context, now *state, args EntryArgs) (*Result, error) {
+	t := j.Input.Tool
+	if args.Number != 0 || args.Finding != "" || args.Kind != nil || args.Text != nil || args.Place != nil || args.Who != nil ||
+		args.Due != nil || args.State != nil || args.Answer != nil {
+		return nil, fault.New(fault.Usage, "new", "with new, leave out all other fields")
+	}
+	if len(args.New) > entriesAtOnce {
+		return nil, fault.New(fault.Limit, "new", "more than %d entries", entriesAtOnce)
+	}
+	given := func(text string) *string {
+		if text == "" {
+			return nil
+		}
+		return &text
+	}
+	var entries []building.Entry
+	for _, n := range args.New {
+		was := todo.Item{Entry: building.Entry{Kind: "question", State: "open"}, Now: "open"}
+		if n.Finding != "" {
+			taken, err := todo.Take(now.b, now.found, n.Finding, t.Language)
+			if err != nil {
+				return nil, err
+			}
+			if slices.ContainsFunc(entries, func(e building.Entry) bool { return e.Finding == n.Finding }) {
+				return nil, fault.New(fault.Exists, n.Finding, "is already on the list")
+			}
+			was.Entry = taken
+		}
+		e, err := j.written(now, was, EntryArgs{Kind: given(n.Kind), Text: given(n.Text), Place: given(n.Place), Who: given(n.Who), Due: given(n.Due)})
+		if err != nil {
+			return nil, err
+		}
+		entries = append(entries, e)
+	}
+	after, set, err := j.setEntries(ctx, now, entries)
+	if err != nil {
+		return nil, err
+	}
+	c := Change{}
+	for _, e := range set {
+		c.Entries = append(c.Entries, e.Number())
+	}
+	return j.changedTo(now, after, c)
+}
+
+// items is the whole list.
+func (j *job) items(s *state) []todo.Item {
+	return todo.Of(s.b, s.result, s.found, todo.Filter{}, j.Input.Tool.Language)
+}
+
+// written puts what is given into an entry. It returns the same entry when that changes nothing.
+func (j *job) written(now *state, was todo.Item, args EntryArgs) (building.Entry, error) {
+	t := j.Input.Tool
+	e := was.Entry
 	// A page shows texts without characters that nobody sees. What comes back like that has not been changed.
 	set := func(to, given *string) bool {
 		if given == nil || strings.TrimSpace(*given) == strings.TrimSpace(visibleText(*to)) {
@@ -246,7 +356,7 @@ func (j *job) entry(ctx context.Context, now *state) (*Result, error) {
 			if _, room, err := placeOf(now.b, "", e.Place); err == nil {
 				e.Place = room
 			} else if fault.CodeOf(err) == fault.Usage { // several rooms have this name
-				return nil, err
+				return e, err
 			}
 		}
 	}
@@ -255,29 +365,34 @@ func (j *job) entry(ctx context.Context, now *state) (*Result, error) {
 	}
 	if args.State != nil && *args.State != was.Now {
 		e.SetState(*args.State, t.day())
+		if was.Reported { // taken up again, it follows the check as before
+			e.Reopened = false
+		}
 	}
-	if args.Number != 0 && e == was.Entry {
-		return j.changedTo(now, now, Change{Entry: &was})
+	if e.ID != "" && e == was.Entry {
+		return e, nil
 	}
+	e.Changed, e.ChangedBy, e.ChangedVia = t.day(), firstRunes(t.By, building.MaxEntryName), t.Via
+	if e.ID == "" {
+		e.Date, e.By = e.Changed, e.ChangedBy
+	}
+	return e, nil
+}
+
+func (j *job) setEntries(ctx context.Context, now *state, entries []building.Entry) (after *state, set []building.Entry, err error) {
 	memory := storage.NewMemory(now.files)
-	e, err := now.b.SetEntry(ctx, memory, e)
-	if err != nil {
-		return nil, err
+	if set, err = now.b.SetEntries(ctx, memory, entries); err != nil {
+		return nil, nil, err
 	}
 	files, err := j.readBack(ctx, memory)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := j.Limits.weigh(files); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	after, err := j.open(ctx, files)
-	if err != nil {
-		return nil, err
-	}
-	items := all(after)
-	i := slices.IndexFunc(items, func(x todo.Item) bool { return x.ID == e.ID })
-	return j.changedTo(now, after, Change{Entry: &items[i]})
+	after, err = j.open(ctx, files)
+	return after, set, err
 }
 
 func firstRunes(text string, runes int) string {

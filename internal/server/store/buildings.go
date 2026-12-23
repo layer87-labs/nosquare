@@ -173,13 +173,15 @@ type NewVersion struct {
 	InputHash, CoreVersion string
 	Summary                any
 	Message, Via, Client   string
+	Automatic              bool // stored by an AI client without asking the person
 }
 
 // VersionLimits bound what a building may take up.
 type VersionLimits struct {
 	StoredBytes int64
 	PerDay      int
-	Versions    int // of a building; beyond it the oldest one that is not pinned goes
+	Automatic   int // a day, of those that nobody was asked about, so that people always have some left
+	Versions    int // of a building; beyond it one that is not pinned goes, see thinOut
 	Buildings   int // of an owner; all their buildings together, deleted ones too, may take up this many times StoredBytes
 }
 
@@ -224,19 +226,30 @@ func (t *Tx) AddVersion(ctx context.Context, n NewVersion, limits VersionLimits)
 	if today >= limits.PerDay {
 		return Version{}, false, &QuotaError{"versions_per_day", int64(limits.PerDay)}
 	}
+	if n.Automatic {
+		var count int
+		if err := t.tx.QueryRow(ctx, `update buildings set automatic_day = (now() at time zone 'utc')::date,
+			automatic_count = case when automatic_day = (now() at time zone 'utc')::date then automatic_count else 0 end + 1
+			where id = $1 returning automatic_count`, b.ID).Scan(&count); err != nil {
+			return Version{}, false, err
+		}
+		if count > limits.Automatic {
+			return Version{}, false, &QuotaError{"automatic_per_day", int64(limits.Automatic)}
+		}
+	}
 	if err := t.addBlobs(ctx, b.ID, n.Files); err != nil {
 		return Version{}, false, err
 	}
 	id := NewID()
 	if err := t.exec(ctx, `insert into versions (id, building_id, seq, parent_id, manifest, input_hash, core_version, summary, message,
-		created_by, via, client) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-		id, b.ID, seq, null(head), manifest, n.InputHash, n.CoreVersion, n.Summary, n.Message, t.actor.account, n.Via, n.Client); err != nil {
+		created_by, via, client, automatic) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+		id, b.ID, seq, null(head), manifest, n.InputHash, n.CoreVersion, n.Summary, n.Message, t.actor.account, n.Via, n.Client, n.Automatic); err != nil {
 		return Version{}, false, err
 	}
 	if err := t.one(ctx, `update buildings set head_version_id = $2, updated_at = now() where id = $1`, b.ID, id); err != nil {
 		return Version{}, false, err
 	}
-	if err := t.thinOut(ctx, b.ID, limits.Versions); err != nil {
+	if err := t.thinOut(ctx, b.ID, limits.Versions, n.Automatic); err != nil {
 		return Version{}, false, err
 	}
 	stored, err := t.measure(ctx, b.ID)
@@ -405,16 +418,17 @@ func (t *Tx) collectGarbage(ctx context.Context, building string) error {
 }
 
 // thinOut keeps the number of versions in bounds. Pinned versions and the head stay; when nothing else is left to go, the
-// new version is refused. An AI client pushes out only versions that came from one.
-func (t *Tx) thinOut(ctx context.Context, building string, limit int) error {
+// new version is refused. Automatic versions go first, then the oldest, and an
+// automatic one pushes out no others. What a person has made in the browser is never pushed out by an AI client.
+func (t *Tx) thinOut(ctx context.Context, building string, limit int, automatic bool) error {
 	var count int
 	if err := t.tx.QueryRow(ctx, `select count(*) from versions where building_id = $1`, building).Scan(&count); err != nil || count <= limit {
 		return err
 	}
 	tag, err := t.tx.Exec(ctx, `delete from versions where building_id = $1 and id in (select id from versions
 		where building_id = $1 and not pinned and id <> (select head_version_id from buildings where id = $1)
-			and (via = 'mcp' or app_kind() = 'account') order by seq limit $2)`,
-		building, count-limit)
+			and (automatic or not $3 and (via = 'mcp' or app_kind() = 'account')) order by automatic desc, seq limit $2)`,
+		building, count-limit, automatic)
 	if err != nil {
 		return err
 	}

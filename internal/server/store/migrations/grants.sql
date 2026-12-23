@@ -10,7 +10,7 @@ grant update (name, company, locale) on accounts to {{role}};
 grant select, insert, update, delete on access_requests to {{role}};
 grant select, insert, update, delete on login_tokens, sessions, mail_outbox, rate_events, idempotency_keys to {{role}};
 grant select on buildings to {{role}};
-grant update (name, head_version_id, stored_bytes, updated_at, deleted_at) on buildings to {{role}};
+grant update (name, head_version_id, stored_bytes, updated_at, deleted_at, automatic_day, automatic_count) on buildings to {{role}};
 grant select, delete on building_members to {{role}};
 grant update (role) on building_members to {{role}};
 grant select, insert, delete on invitations to {{role}};
