@@ -207,6 +207,22 @@ func TestDeviceBelowTheFloor(t *testing.T) {
 	}
 }
 
+// A wrong sill or height shows when the opening ends above the ceiling.
+func TestWindowAboveTheCeiling(t *testing.T) {
+	h := houses.Example(t, "detached-house")
+	h.Add(houses.Row{"kind": "dimension", "target": "op-kitchen-south", "param": "sill_height", "value": 2500, "sigma": 0.001})
+	if _, ok := findings(t, h)["opening_above_ceiling op-kitchen-south"]; !ok {
+		t.Error("not found")
+	}
+	h = houses.Example(t, "detached-house")
+	h.Add(houses.Row{"kind": "dimension", "target": "op-kitchen-south", "param": "sill_height", "value": 2500, "sigma": 0.001})
+	h.Edit("model/storeys/ground.yaml", "    ceiling: {surface: \"level\"}\n    props: {core.use: \"kitchen\"}\n  - id: \"r-study\"",
+		"    ceiling: {surface: \"none\"}\n    props: {core.use: \"kitchen\"}\n  - id: \"r-study\"")
+	if _, ok := findings(t, h)["opening_above_ceiling op-kitchen-south"]; ok {
+		t.Error("a room without a ceiling")
+	}
+}
+
 func TestNetworkWithAMissingPiece(t *testing.T) {
 	h := houses.Example(t, "detached-house")
 	const file = "model/systems/circuit-kitchen.yaml"

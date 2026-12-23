@@ -175,7 +175,7 @@
           "outside": {
             "type": "number",
             "minimum": 0,
-            "description": "raw sizes: insulation and render outside the drawn outline"
+            "description": "only with raw sizes and only for outer walls: insulation and render in front of the drawn outline; may be left out"
           },
           "top": {
             "type": "string",
@@ -231,15 +231,18 @@
           },
           "floor_build_up": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0,
+            "description": "raw floor to finished floor; may be left out with finished sizes"
           },
           "ceiling_build_up": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0,
+            "description": "raw ceiling to finished ceiling; may be left out with finished sizes"
           },
           "slab_thickness": {
             "type": "number",
-            "exclusiveMinimum": 0
+            "exclusiveMinimum": 0,
+            "description": "may be left out when nobody knows it"
           },
           "clear_height": {
             "type": "number",
@@ -332,6 +335,10 @@
                   "type": "number",
                   "exclusiveMinimum": 0
                 },
+                "floor": {
+                  "type": "string",
+                  "description": "floor covering, e.g. oak or tiles"
+                },
                 "ceiling": {
                   "enum": [
                     "level",
@@ -413,6 +420,14 @@
                     "$ref": "#/$defs/slug"
                   },
                   "description": "rooms above that the same opening lights"
+                },
+                "opens_into": {
+                  "$ref": "#/$defs/slug",
+                  "description": "room into which the leaf opens; only when it is drawn"
+                },
+                "hinge": {
+                  "$ref": "#/$defs/place",
+                  "description": "the one of the two places of the span where the hinges are"
                 }
               }
             }

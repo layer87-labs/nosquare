@@ -1044,12 +1044,31 @@ func types(category string) (any, bool, error) {
 	return map[string]any{"types": result, "remark": "any other namespace:name is allowed too and is drawn as a plain box"}, true, nil
 }
 
+// commandTools say what an AI client uses instead of a command of the guide.
+var commandTools = map[string]string{
+	"nosquare init":              "create_building",
+	"nosquare draft":             "enter_plan. Its preview lists rooms and openings with their sizes: show that to the person once instead of reading back every chain. With replace: true it is --replace",
+	"nosquare derive":            "not needed",
+	"nosquare check":             "check",
+	"nosquare status":            "building_status, next_measurements",
+	"nosquare plan":              "sheet_link",
+	"nosquare obs add":           "add_observations",
+	"nosquare obs import":        "import_sheet",
+	"nosquare confirm":           "not available here: write_entry puts the finding on the to-do list together with what the person says",
+	"nosquare draw":              "drawing_link",
+	"nosquare view":              "view_link",
+	"nosquare quantities":        "quantities",
+	"nosquare todo":              "todo_list to read, write_entry to write",
+	"nosquare object":            "read_model part=objects lists the templates; edit_model places them (place) and saves templates of one's own (save_template)",
+	"nosquare prop set":          "edit_model with set_properties",
+	"writing files below model/": "edit_model",
+}
+
 func guide(chapter string) (any, bool, error) {
 	data, err := fs.ReadFile(skill.Files, "nosquare/"+cmp.Or(chapter, "SKILL")+".md")
 	if err != nil {
 		return nil, true, fault.New(fault.Usage, "id", "the chapters are SKILL, topology, values, findings, heights, obstacles, objects, drawings")
 	}
-	return map[string]any{"text": string(data), "remark": "It is written for the command line. Here check, building_status, next_measurements, " +
-		"import_sheet, add_observations and edit_model do the same, enter_plan takes the sheet of a drawing, and every change becomes a version by itself. Objects: read_model part=objects lists the templates, " +
-		"edit_model places them (place), saves templates of one's own (save_template) and records properties (set_properties); view_link shows the person the result."}, true, nil
+	return map[string]any{"text": string(data), "tools": commandTools, "remark": "It is written for the command line; tools says what does the same here. " +
+		"There is no directory and no derive: every change is computed at once and becomes a version by itself."}, true, nil
 }

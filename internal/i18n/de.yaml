@@ -864,3 +864,6 @@
 "open the file in a BIM program or in a viewer for IFC": "die Datei in einem BIM-Programm oder einem Betrachter für IFC öffnen"
 "a point lies more than 1000 km away": "ein Punkt liegt mehr als 1000 km entfernt"
 "a list contains null": "eine Liste enthält null"
+"reaches %s mm above the ceiling and is not said to go on in the storey above": "reicht %s mm über die Decke, ohne dass es im Geschoss darüber weitergeht"
+"%s is on neither side of the opening": "%s liegt auf keiner Seite der Öffnung"
+"the hinge has to be one of the two places of the span": "das Band muss an einer der beiden Stellen der Spanne sitzen"
