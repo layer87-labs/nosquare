@@ -3,6 +3,7 @@ package planning
 import (
 	"context"
 	"math"
+	"slices"
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/fault"
@@ -22,6 +23,9 @@ const SunNote = "Direct sun under a clear sky, by the sun's own time: at 12 it i
 // AssumedNorth is said beside every result when nobody has measured where north is.
 const AssumedNorth = "north is only assumed here, so the hours and the shade are rough; read a compass at one side of the house"
 
+// UncountedText is said beside every result when something next door has no shape.
+const UncountedText = "%s casts no shade here: its outline crosses itself"
+
 // MissingText says what has to be known before anything can be said about the sun.
 func MissingText(s *Sunshine) string {
 	switch {
@@ -39,7 +43,9 @@ type Sunshine struct {
 	Latitude     *float64   `json:"latitude,omitempty"`
 	NorthAssumed bool       `json:"north_assumed,omitempty"` // say so beside every number
 	Fields       []FieldSun `json:"fields,omitempty"`
-	Note         string     `json:"note,omitempty"`
+	// Uncounted names what stands next door but has no shape, so that its shade is missing in every number.
+	Uncounted []string `json:"uncounted,omitempty"`
+	Note      string   `json:"note,omitempty"`
 }
 
 // FieldSun is the shade on one field.
@@ -87,6 +93,11 @@ func Sun(ctx context.Context, b *building.Building, g *geometry.Geometry, lang s
 		return s, nil
 	}
 	s.Note = i18n.T(lang, SunNote)
+	for _, x := range around(b, lang) {
+		if !slices.ContainsFunc(g.Around, func(a *geometry.Around) bool { return a.ID == x.ID }) {
+			s.Uncounted = append(s.Uncounted, x.Name)
+		}
+	}
 	bodies, tops := bodiesOf(ctx, g)
 	var spent solar.Effort
 	for _, f := range g.Solar {

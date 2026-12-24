@@ -53,7 +53,7 @@ func TestNorthFromACompass(t *testing.T) {
 	if s := sunOf(t, files); s.NorthAssumed {
 		t.Error("still an estimate")
 	}
-	for _, bad := range []planning.Sky{{}, {Latitude: ptr(80)}, {Latitude: ptr(math.NaN())}, {Facing: &planning.Facing{Side: "Z", Degrees: 10}}, {Facing: &planning.Facing{Side: "A", Degrees: 400}}} {
+	for _, bad := range []planning.Sky{{}, {Latitude: ptr(50), Estimated: true}, {North: ptr(1), Facing: &planning.Facing{Side: "A", Degrees: 10}}, {Latitude: ptr(80)}, {Latitude: ptr(math.NaN())}, {Facing: &planning.Facing{Side: "Z", Degrees: 10}}, {Facing: &planning.Facing{Side: "A", Degrees: 400}}} {
 		refused(t, files, planning.Request{Sky: &bad})
 	}
 }
@@ -144,10 +144,26 @@ func TestATreeNextDoorAndWhatIsRefused(t *testing.T) {
 		"no width":        {Height: 5000, Beside: &planning.Beside{Side: "A", Width: 0, Depth: 10}},
 		"no such side":    {Height: 5000, Beside: &planning.Beside{Side: "Q", Width: 10, Depth: 10}},
 		"a tree and both": {Height: 5000, Crown: 100, Outline: square},
+		"both places":     {Outline: square, Height: 5000, Beside: &planning.Beside{Side: "A", Width: 10, Depth: 10}},
+		"a tree's eaves":  {Height: 5000, Crown: 4000, Eaves: ptr(3000), Beside: &planning.Beside{Side: "A"}},
+		"a tree's width":  {Height: 5000, Crown: 4000, Beside: &planning.Beside{Side: "A", Width: 10}},
+		"a flat ridge":    {Outline: square, Height: 5000, Away: true},
 		"unknown":         {ID: "e-roof", Height: 5000, Outline: square},
 	} {
 		if err := refused(t, files, planning.Request{Shade: &s}); err == nil {
 			t.Error(what, "was taken")
 		}
+	}
+}
+
+// Something next door without a shape must not look as if it cast no shade.
+func TestWhatHasNoShapeIsNamedBesideTheResult(t *testing.T) {
+	files := house(t)
+	files["model/elements/around.yaml"] = []byte(`elements:
+  - {id: "e-knot", name: "Barn", type: "core:neighbour", shade: {outline: [[-5000, 0], [-9000, 4000], [-5000, 4000], [-9000, 0]], height: 9000}}
+`)
+	s := sunOf(t, files)
+	if !slices.Equal(s.Uncounted, []string{"Barn"}) || len(s.Fields) != 1 {
+		t.Errorf("%+v", s)
 	}
 }

@@ -265,9 +265,15 @@ func (r *references) allElements() {
 			}
 		}
 		if s := e.Shade; s != nil {
-			tree, house := s.At != nil && s.Crown > 0, len(s.Outline) >= 3
-			if tree == house || s.Eaves != nil && (len(s.Outline) != 4 || *s.Eaves >= s.Height || s.Ridge == "") {
-				r.fail(place, "shade is an outline or a tree; a pitched roof needs four corners, its ridge and eaves below it")
+			tree := e.Type == "site:tree"
+			if tree && (s.At == nil || !(s.Crown > 0) || len(s.Outline) > 0 || s.Eaves != nil || s.Ridge != "") {
+				r.fail(place, "a tree next door is a site:tree with at and crown, and nothing of a building")
+			}
+			if !tree && (s.At != nil || s.Crown != 0 || len(s.Outline) < 3) {
+				r.fail(place, "a building next door has an outline and nothing of a tree; a tree is a site:tree")
+			}
+			if s.Eaves != nil && (len(s.Outline) != 4 || *s.Eaves >= s.Height || s.Ridge == "") {
+				r.fail(place, "a pitched roof next door needs four corners, its ridge and eaves below it")
 			}
 		}
 		if r.template(e, place); e.Object != "" && e.Placement == nil {

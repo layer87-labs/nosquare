@@ -1070,6 +1070,7 @@
   "solar.tree_height": "Höhe, m",
   "solar.message_sky": "Ort und Himmelsrichtung",
   "solar.message_next": "Etwas nebenan, das Schatten wirft",
+  "solar.uncounted": "{name} wirft hier keinen Schatten: Der Umriss kreuzt sich selbst. Entferne es und trag es neu ein.",
   "solar.next_remove": "Entfernen",
   "solar.note": "Das zeigt nur, was auf das Dach passt. Statik, Befestigung, Wind- und Schneelast und die elektrische Auslegung sind nicht betrachtet: Lass sie von einer Fachkraft prüfen.",
   "planning.title": "Planung",

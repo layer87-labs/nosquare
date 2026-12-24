@@ -109,6 +109,12 @@ func TestRefused(t *testing.T) {
 			"only at the edge of a roof heights count from the eaves"},
 		{"an object that looks at itself", "model/plot.yaml", "elements:\n", "elements:\n  - {id: \"e-bench\", type: \"core:bench\", object: \"bench\", at: \"p-stone-1\", towards: \"p-stone-1\"}\n",
 			"(e-bench): the front of an object looks to another point"},
+		{"a tree next door that is called a building", "model/elements/around.yaml", `outline: [[-4500, 4520], [-4500, -5480], [-13500, -5480], [-13500, 4520]]`, `at: [4000, -6000], crown: 8000`,
+			"(e-next-door): a building next door has an outline and nothing of a tree"},
+		{"a building next door with the place of a tree", "model/elements/around.yaml", `outline: [`, `at: [4000, -6000], outline: [`,
+			"(e-next-door): a building next door has an outline and nothing of a tree"},
+		{"a tree next door with an outline", "model/elements/around.yaml", `"core:neighbour"`, `"site:tree"`,
+			"(e-next-door): a tree next door is a site:tree with at and crown"},
 		{"thickness without reference surface", row, "", `{"id":"o-test-1","kind":"thickness","wall":"w-study-hall","at":"op-study-door","value":145,"source":"survey","sigma":3}`,
 			"E_SCHEMA observations/test.jsonl:1: / (o-test-1)"},
 	} {

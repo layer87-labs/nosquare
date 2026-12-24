@@ -1070,6 +1070,7 @@
   "solar.tree_height": "Height, m",
   "solar.message_sky": "Place and compass direction",
   "solar.message_next": "Something next door that casts shade",
+  "solar.uncounted": "{name} casts no shade here: its outline crosses itself. Remove it and enter it again.",
   "solar.next_remove": "Remove",
   "solar.note": "This only shows what fits on the roof. The structure, the fixing, wind and snow loads and the electrical design have not been looked at: have a professional check them.",
   "planning.title": "Planning",

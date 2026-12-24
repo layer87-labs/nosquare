@@ -25,7 +25,7 @@
 {{with .Basis}}<p class="muted small">{{.}}</p>{{end}}
 {{if .Unmet}}<p class="notice">{{$.T "solar.unmet" "n" (print .Unmet)}}</p>{{end}}
 {{with .Sun}}<p><strong>{{.}}</strong></p>{{end}}{{with .Lost}}<p class="muted small">{{.}}</p>{{end}}
-{{if .TooLarge}}<p class="notice">{{$.T "solar.too_large"}}</p>{{end}}{{if and .Sun $.Data.Sun.NorthAssumed}}<p class="notice">{{$.T "solar.north_assumed"}}</p>{{end}}
+{{if .TooLarge}}<p class="notice">{{$.T "solar.too_large"}}</p>{{end}}{{if .Sun}}{{range $.Data.Sun.Uncounted}}<p class="notice">{{$.T "solar.uncounted" "name" .}}</p>{{end}}{{end}}{{if and .Sun $.Data.Sun.NorthAssumed}}<p class="notice">{{$.T "solar.north_assumed"}}</p>{{end}}
 {{with .Yearly}}<p>{{.}} <span class="muted small">{{$.T "solar.yearly_about"}}</span></p>{{end}}
 {{with .Around}}<p class="muted small">{{$.T "solar.around"}} {{.}}</p>{{end}}
 {{with .Picture}}{{template "drawing" .}}<p class="muted small">{{$.T "solar.picture"}}{{end}}{{if .Picture}}{{if .Shaded}} {{$.T "solar.picture_shaded"}}{{end}}</p>{{end}}

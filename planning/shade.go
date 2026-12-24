@@ -138,8 +138,19 @@ func (e *editor) shade(s *Shade, done *Done) error {
 	if !(s.Height >= 100 && s.Height <= 300_000) || s.Eaves != nil && !(*s.Eaves >= 0 && *s.Eaves < s.Height) {
 		return fault.New(fault.Usage, "height", "a height lies between 0.1 and 300 m, and the eaves lie below the ridge")
 	}
+	// what does not go together is refused, or somebody believes that it counts
+	b := s.Beside
+	if b != nil && (len(s.Outline) > 0 || s.At != nil) {
+		return fault.New(fault.Usage, "shade", "give either the side of the house it stands beside, or its place, not both")
+	}
+	if tree && (s.Eaves != nil || s.Away || b != nil && (b.Width != 0 || b.Depth != 0)) {
+		return fault.New(fault.Usage, "shade", "a tree has a crown and a height, but no eaves, ridge, width or depth")
+	}
+	if s.Away && s.Eaves == nil {
+		return fault.New(fault.Usage, "away", "only a pitched roof has a ridge: give the height of the eaves too")
+	}
 	outline, at := slices.Clone(s.Outline), s.At
-	if b := s.Beside; b != nil {
+	if b != nil {
 		side, err := e.side(b.Side)
 		if err != nil {
 			return err
@@ -226,6 +237,12 @@ func (e *editor) shade(s *Shade, done *Done) error {
 func (e *editor) sky(s *Sky) error {
 	if s.Latitude == nil && s.North == nil && s.Facing == nil {
 		return fault.New(fault.Usage, "sky", "give the latitude, north or both")
+	}
+	if s.North != nil && s.Facing != nil {
+		return fault.New(fault.Usage, "sky", "give either north or the compass reading, not both")
+	}
+	if s.Estimated && s.North == nil && s.Facing == nil {
+		return fault.New(fault.Usage, "sky", "only a direction can be roughly known: give the compass reading too")
 	}
 	if v := s.Latitude; v != nil {
 		if !(math.Abs(*v) <= 66) {

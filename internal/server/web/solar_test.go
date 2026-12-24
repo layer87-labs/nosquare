@@ -99,6 +99,7 @@ func TestSolarPanelsInTheBrowserAndByAnAI(t *testing.T) {
 		"far":       {"do", "tree", "side", "A", "start", "9999999", "crown", "8", "height", "12"},
 		"latitude":  {"do", "sky", "latitude", "95"},
 		"nothing":   {"do", "sky"},
+		"rough":     {"do", "sky", "latitude", "50", "rough", "1"},
 	} {
 		if a := ada.post(path, append([]string{"head", head}, values...)...); a.Status != http.StatusUnprocessableEntity {
 			t.Errorf("%s: %d", what, a.Status)

@@ -125,6 +125,9 @@ func (a *app) sun(s *planning.Sunshine) []string {
 			lines = append(lines, "    "+seasons[day.Season]+": "+strings.Join(hours, ", "))
 		}
 	}
+	if len(s.Uncounted) > 0 {
+		lines = append(lines, a.t(planning.UncountedText, strings.Join(s.Uncounted, ", ")))
+	}
 	if s.NorthAssumed {
 		lines = append(lines, a.t(planning.AssumedNorth))
 	}

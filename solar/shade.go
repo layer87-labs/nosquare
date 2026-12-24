@@ -86,6 +86,10 @@ func Shade(ctx context.Context, s Scene, spent *Effort) (*Result, error) {
 	t := newTracer(s)
 	t.tests = spent.tests
 	defer func() { spent.tests = t.tests }()
+	tooMuch := fault.New(fault.Limit, "", "there is too much on and around this roof to follow the shade; look at fewer panels")
+	if t.tests > maxTests {
+		return nil, tooMuch
+	}
 	full, lost := 0.0, make([]float64, len(s.Panels))
 	for _, m := range months {
 		for hour := step / 2; hour < 24; hour += step {
@@ -104,7 +108,7 @@ func Shade(ctx context.Context, s Scene, spent *Effort) (*Result, error) {
 				lost[i] += weight * share
 			}
 			if t.tests > maxTests {
-				return nil, fault.New(fault.Limit, "", "there is too much on and around this roof to follow the shade; look at fewer panels")
+				return nil, tooMuch
 			}
 		}
 	}
@@ -128,6 +132,9 @@ func Shade(ctx context.Context, s Scene, spent *Effort) (*Result, error) {
 				row[n] += share / float64(len(s.Panels))
 			}
 			row[n] = round(row[n])
+		}
+		if t.tests > maxTests {
+			return nil, tooMuch
 		}
 		r.Hours = append(r.Hours, row)
 	}
@@ -228,6 +235,9 @@ func (t *tracer) shaded(direction Vector) []float64 {
 		}
 	}
 	for i, all := range t.panels {
+		if t.tests > maxTests {
+			break // whoever asked looks at the number and says so
+		}
 		hit := 0
 		for _, from := range all {
 			for _, b := range bodies {

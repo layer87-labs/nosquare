@@ -140,10 +140,19 @@ func TestTooMuchToFollowIsRefused(t *testing.T) {
 	}
 	s.Bodies = []Body{body}
 	start := time.Now()
-	if _, err := Shade(t.Context(), s, nil); err == nil {
+	var spent Effort
+	if _, err := Shade(t.Context(), s, &spent); err == nil {
 		t.Error("not refused")
 	}
-	if spent := time.Since(start); spent > 30*time.Second {
-		t.Errorf("only after %v", spent)
+	if spent.tests > maxTests+2*len(body.Triangles)*9 {
+		t.Errorf("went on to %d", spent.tests)
+	}
+	// nothing is left for another field, however small it is
+	before := spent.tests
+	if _, err := Shade(t.Context(), Scene{Latitude: 51, Panels: s.Panels[:1], Bodies: s.Bodies}, &spent); err == nil || spent.tests != before {
+		t.Errorf("%v after %d", err, spent.tests-before)
+	}
+	if took := time.Since(start); took > 30*time.Second {
+		t.Errorf("only after %v", took)
 	}
 }
