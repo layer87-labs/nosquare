@@ -21,6 +21,8 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - The 3D view marks planned panels that lose a fifth or more of the direct sun with a colour and a cross and says how much, on the server and in `nosquare view`. Without the direction of north it gives no result, and it calls an estimate one.
 - Fixed: on the solar page the N of the north arrow was cut off, the plan under "Sun and shade" left much space empty on a wide screen, and the numbers on long roofs were too small to read.
 - Fixed: the notes about a missing or estimated direction of north began with a small letter.
+- Two values in that table are different now: the height of a roof window is its length on the slope, no longer the usual thickness of 100 mm, and the width of joists is that of one joist, no longer their length.
+- Fixed: the source of the place of a niche or a roof window left out who measured the distance to the corner and the height above the floor, and for a niche it counted the size instead. A place that somebody only told no longer counts as measured, in the 3D view, in `nosquare object walls`, in the list of quantities, in the IFC export and as `provenance` in `geometry.json`.
 
 ## 0.8.0 — 2026-12-24
 
