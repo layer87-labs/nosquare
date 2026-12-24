@@ -55,7 +55,7 @@ const lengthwise = (d: BuildingElement) => !!(d.axis || d.section || d.spacing);
 function aboutPlace(e: Entity): 'all' | 'plan' | null {
   if (e.kind === 'object') return 'all';
   if (e.kind === 'node') return e.data.surface ? null : 'all';
-  if (e.kind !== 'element' || e.type === 'core:niche' || e.type === 'core:ceiling_void') return null; // there it covers the size too
+  if (e.kind !== 'element' || e.type === 'core:ceiling_void') return null; // there it covers the height too
   return lengthwise(e.data) && !e.data.section ? 'plan' : 'all'; // the file does not say who measured how high a beam lies
 }
 

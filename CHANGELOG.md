@@ -17,6 +17,8 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - A drawing with too many lines for its small picture says so instead of leaving the place empty.
 - Plans of lines and devices name the found lines of their storey, which they do not draw, and say that the floor plan shows them.
 - When nobody measured a size, the card in the 3D view says so below width, depth and height, for example of a piece of furniture that was only placed. "Position: read off a plan" makes clear that the first label is about the place. For devices, such as a socket or a basin, the card does not say yet where their size comes from. `nosquare object view` says it too, `object walls` also when the place on the wall or above the floor is a guess, and the table of `nosquare export csv` has a new column after the height, "Weakest source of width and height". The columns of the properties move one to the right; whoever reads the table by position has to adapt that.
+- Two values in that table are different now: the height of a roof window is its length on the slope, no longer the usual thickness of 100 mm, and the width of joists is that of one joist, no longer their length.
+- Fixed: the source of the place of a niche or a roof window left out who measured the distance to the corner and the height above the floor, and for a niche it counted the size instead. A place that somebody only told no longer counts as measured, in the 3D view, in `nosquare object walls`, in the list of quantities, in the IFC export and as `provenance` in `geometry.json`.
 
 ## 0.8.0 — 2026-12-24
 
