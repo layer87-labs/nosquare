@@ -1,0 +1,99 @@
+system:
+  id: "sys-rain-water"
+  type: "plumb:rain_water"
+  name: "Rain water"
+  names: {de: "Regenwasser"}
+  source: "n-infiltration"
+  medium: "water"
+nodes:
+  - id: "n-gutter-west-end"
+    type: "plumb:gutter_end"
+    name: "Gutter end west"
+    names: {de: "Rinnenende West"}
+    placement: {host: {element: "e-roof", edge: ["p-roof-7", "p-roof-8"]}, anchor: "p-roof-8"}
+    ports: [{id: "out", role: "out"}]
+  - id: "n-gutter-west-outlet"
+    type: "plumb:gutter_outlet"
+    name: "Gutter outlet west"
+    names: {de: "Rinnenablauf West"}
+    placement: {host: {element: "e-roof", edge: ["p-roof-7", "p-roof-8"]}, anchor: "p-roof-8"}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}]
+  - id: "n-gutter-east-end"
+    type: "plumb:gutter_end"
+    name: "Gutter end east"
+    names: {de: "Rinnenende Ost"}
+    placement: {host: {element: "e-roof", edge: ["p-roof-7", "p-roof-8"]}, anchor: "p-roof-7"}
+    ports: [{id: "out", role: "out"}]
+  - id: "n-gutter-east-outlet"
+    type: "plumb:gutter_outlet"
+    name: "Gutter outlet east"
+    names: {de: "Rinnenablauf Ost"}
+    placement: {host: {element: "e-roof", edge: ["p-roof-7", "p-roof-8"]}, anchor: "p-roof-7"}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}]
+  - id: "n-down-west"
+    type: "plumb:downpipe"
+    name: "Downpipe west"
+    names: {de: "Fallrohr West"}
+    placement: {host: {point: "p-down-west"}}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}]
+  - id: "n-down-east"
+    type: "plumb:downpipe"
+    name: "Downpipe east"
+    names: {de: "Fallrohr Ost"}
+    placement: {host: {point: "p-down-east"}}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}]
+  - id: "n-infiltration"
+    type: "plumb:soakaway"
+    name: "Infiltration trench below the basin"
+    names: {de: "Rigole unter der Mulde"}
+    placement: {host: {point: "p-infiltration"}}
+    ports: [{id: "in", role: "in"}, {id: "in-2", role: "in"}]
+segments:
+  - id: "g-gutter-west"
+    type: "plumb:gutter"
+    name: "Gutter west"
+    names: {de: "Dachrinne West"}
+    from: "n-gutter-west-end/out"
+    to: "n-gutter-west-outlet/in"
+    route: []
+    props: {core.size: [250], core.material: "zinc", plumb.brackets: 54}
+  - id: "g-downpipe-west"
+    type: "plumb:rain_pipe"
+    name: "Downpipe west"
+    names: {de: "Fallrohr West"}
+    from: "n-gutter-west-outlet/out"
+    to: "n-down-west/in"
+    route: []
+    props: {core.size: [150], core.material: "zinc", plumb.brackets: 6}
+  - id: "g-gutter-east"
+    type: "plumb:gutter"
+    name: "Gutter east"
+    names: {de: "Dachrinne Ost"}
+    from: "n-gutter-east-end/out"
+    to: "n-gutter-east-outlet/in"
+    route: []
+    props: {core.size: [250], core.material: "zinc", plumb.brackets: 54}
+  - id: "g-downpipe-east"
+    type: "plumb:rain_pipe"
+    name: "Downpipe east"
+    names: {de: "Fallrohr Ost"}
+    from: "n-gutter-east-outlet/out"
+    to: "n-down-east/in"
+    route: []
+    props: {core.size: [150], core.material: "zinc", plumb.brackets: 6}
+  - id: "g-rain-west"
+    type: "plumb:pipe"
+    name: "Rain water west"
+    names: {de: "Regenwasser West"}
+    from: "n-down-west/out"
+    to: "n-infiltration/in"
+    route: [{via: "p-rain-1"}, {via: "p-rain-4"}]
+    props: {core.size: [160], core.material: "PP"}
+  - id: "g-rain-east"
+    type: "plumb:pipe"
+    name: "Rain water east"
+    names: {de: "Regenwasser Ost"}
+    from: "n-down-east/out"
+    to: "n-infiltration/in-2"
+    route: [{via: "p-rain-2"}, {via: "p-rain-3"}, {via: "p-rain-4"}]
+    props: {core.size: [160], core.material: "PP"}

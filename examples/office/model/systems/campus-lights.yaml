@@ -1,0 +1,180 @@
+system:
+  id: "sys-campus-lights"
+  type: "elec:circuit"
+  name: "Path lights"
+  names: {de: "Wegeleuchten"}
+  source: "n-main-board"
+nodes:
+  - id: "n-path-light-10"
+    type: "elec:path_luminaire"
+    name: "Path light 10"
+    names: {de: "Wegeleuchte 10"}
+    placement: {host: {point: "p-light-10"}}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}, {id: "out-2", role: "out"}]
+    props: {elec.power: 18}
+  - id: "n-path-light-1"
+    type: "elec:path_luminaire"
+    name: "Path light 1"
+    names: {de: "Wegeleuchte 1"}
+    placement: {host: {point: "p-light-1"}}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}, {id: "out-2", role: "out"}]
+    props: {elec.power: 18}
+  - id: "n-path-light-2"
+    type: "elec:path_luminaire"
+    name: "Path light 2"
+    names: {de: "Wegeleuchte 2"}
+    placement: {host: {point: "p-light-2"}}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}, {id: "out-2", role: "out"}]
+    props: {elec.power: 18}
+  - id: "n-path-light-3"
+    type: "elec:path_luminaire"
+    name: "Path light 3"
+    names: {de: "Wegeleuchte 3"}
+    placement: {host: {point: "p-light-3"}}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}, {id: "out-2", role: "out"}]
+    props: {elec.power: 18}
+  - id: "n-path-light-4"
+    type: "elec:path_luminaire"
+    name: "Path light 4"
+    names: {de: "Wegeleuchte 4"}
+    placement: {host: {point: "p-light-4"}}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}, {id: "out-2", role: "out"}]
+    props: {elec.power: 18}
+  - id: "n-path-light-5"
+    type: "elec:path_luminaire"
+    name: "Path light 5"
+    names: {de: "Wegeleuchte 5"}
+    placement: {host: {point: "p-light-5"}}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}, {id: "out-2", role: "out"}]
+    props: {elec.power: 18}
+  - id: "n-path-light-11"
+    type: "elec:path_luminaire"
+    name: "Path light 11"
+    names: {de: "Wegeleuchte 11"}
+    placement: {host: {point: "p-light-11"}}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}, {id: "out-2", role: "out"}]
+    props: {elec.power: 18}
+  - id: "n-path-light-12"
+    type: "elec:path_luminaire"
+    name: "Path light 12"
+    names: {de: "Wegeleuchte 12"}
+    placement: {host: {point: "p-light-12"}}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}, {id: "out-2", role: "out"}]
+    props: {elec.power: 18}
+  - id: "n-path-light-6"
+    type: "elec:path_luminaire"
+    name: "Path light 6"
+    names: {de: "Wegeleuchte 6"}
+    placement: {host: {point: "p-light-6"}}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}, {id: "out-2", role: "out"}]
+    props: {elec.power: 18}
+  - id: "n-path-light-7"
+    type: "elec:path_luminaire"
+    name: "Path light 7"
+    names: {de: "Wegeleuchte 7"}
+    placement: {host: {point: "p-light-7"}}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}, {id: "out-2", role: "out"}]
+    props: {elec.power: 18}
+  - id: "n-path-light-8"
+    type: "elec:path_luminaire"
+    name: "Path light 8"
+    names: {de: "Wegeleuchte 8"}
+    placement: {host: {point: "p-light-8"}}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}, {id: "out-2", role: "out"}]
+    props: {elec.power: 18}
+  - id: "n-path-light-9"
+    type: "elec:path_luminaire"
+    name: "Path light 9"
+    names: {de: "Wegeleuchte 9"}
+    placement: {host: {point: "p-light-9"}}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}, {id: "out-2", role: "out"}]
+    props: {elec.power: 18}
+segments:
+  - id: "g-path-light-10"
+    type: "elec:cable"
+    from: "n-main-board/out-4"
+    to: "n-path-light-10/in"
+    route:
+      - {via: "p-campus-1"}
+      - {via: "p-campus-2"}
+      - {via: "p-campus-3"}
+      - {via: "p-campus-4"}
+      - {via: "p-campus-5"}
+      - {via: "p-campus-6"}
+      - {via: "p-power-out"}
+      - {via: "p-power-1"}
+    props: {elec.cable: "NYY-J 5x2.5", core.size: [16]}
+  - id: "g-path-light-1"
+    type: "elec:cable"
+    from: "n-path-light-10/out"
+    to: "n-path-light-1/in"
+    route: [{via: "p-light-turn"}]
+    props: {elec.cable: "NYY-J 5x2.5", core.size: [16]}
+  - id: "g-path-light-2"
+    type: "elec:cable"
+    from: "n-path-light-1/out"
+    to: "n-path-light-2/in"
+    route: []
+    props: {elec.cable: "NYY-J 5x2.5", core.size: [16]}
+  - id: "g-path-light-3"
+    type: "elec:cable"
+    from: "n-path-light-2/out"
+    to: "n-path-light-3/in"
+    route: []
+    props: {elec.cable: "NYY-J 5x2.5", core.size: [16]}
+  - id: "g-path-light-4"
+    type: "elec:cable"
+    from: "n-path-light-3/out"
+    to: "n-path-light-4/in"
+    route: []
+    props: {elec.cable: "NYY-J 5x2.5", core.size: [16]}
+  - id: "g-path-light-5"
+    type: "elec:cable"
+    from: "n-path-light-4/out"
+    to: "n-path-light-5/in"
+    route: [{via: "p-barrier-turn"}]
+    props: {elec.cable: "NYY-J 5x2.5", core.size: [16]}
+  - id: "g-path-light-11"
+    type: "elec:cable"
+    from: "n-path-light-10/out-2"
+    to: "n-path-light-11/in"
+    route: [{via: "p-light-turn"}]
+    props: {elec.cable: "NYY-J 5x2.5", core.size: [16]}
+  - id: "g-path-light-12"
+    type: "elec:cable"
+    from: "n-path-light-11/out"
+    to: "n-path-light-12/in"
+    route: []
+    props: {elec.cable: "NYY-J 5x2.5", core.size: [16]}
+  - id: "g-path-light-6"
+    type: "elec:cable"
+    from: "n-main-board/out-5"
+    to: "n-path-light-6/in"
+    route:
+      - {via: "p-campus-1"}
+      - {via: "p-campus-2"}
+      - {via: "p-campus-3"}
+      - {via: "p-campus-4"}
+      - {via: "p-campus-5"}
+      - {via: "p-campus-6"}
+      - {via: "p-power-out"}
+      - {via: "p-power-1"}
+    props: {elec.cable: "NYY-J 5x2.5", core.size: [16]}
+  - id: "g-path-light-7"
+    type: "elec:cable"
+    from: "n-path-light-6/out"
+    to: "n-path-light-7/in"
+    route: []
+    props: {elec.cable: "NYY-J 5x2.5", core.size: [16]}
+  - id: "g-path-light-8"
+    type: "elec:cable"
+    from: "n-path-light-7/out"
+    to: "n-path-light-8/in"
+    route: []
+    props: {elec.cable: "NYY-J 5x2.5", core.size: [16]}
+  - id: "g-path-light-9"
+    type: "elec:cable"
+    from: "n-path-light-8/out"
+    to: "n-path-light-9/in"
+    route: []
+    props: {elec.cable: "NYY-J 5x2.5", core.size: [16]}

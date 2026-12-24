@@ -431,7 +431,18 @@ elements:                                    # the same kind of element as in th
   - {id: "e-trench", type: "site:trench", line: ["p-tr-1", "p-tr-2", "p-tr-3"], props: {site.warning_tape: true}}
 ```
 
-An element has exactly one of three shapes: `outline` (lawn, bed, terrace, driveway, path, water, outbuilding, raised bed, compost, sandpit), `line` (fence, garden wall, hedge, gate, trench; `closed: true` for a ring) or `at` (tree and anything that stands on one point). Sizes are `dimension` observations: `height`, `width` (thickness of a wall or hedge, width of a trench), `crown` and `trunk` (diameters of a tree), `depth` (of a trench). A garage that touches the house is a part of the storey (`outline_parts`), one that stands alone an outbuilding.
+An element has exactly one of three shapes: `outline` (lawn, bed, meadow, terrace, driveway, path, parking spaces, water, infiltration basin, outbuilding, raised bed, compost, sandpit), `line` (fence, garden wall, hedge, gate, trench; `closed: true` for a ring) or `at` (tree and anything that stands on one point). Sizes are `dimension` observations: `height`, `width` (thickness of a wall or hedge, width of a trench), `crown` and `trunk` (diameters of a tree), `depth` (of a trench). A garage that touches the house is a part of the storey (`outline_parts`), one that stands alone an outbuilding.
+
+**Parking spaces** are one element per row: an outline of four points whose first side runs along the row, and how many spaces share it, 1 to 200, `props: {site.bays: 8, site.reserved_for: "charging"}`. The lines between them follow from that; a row that cannot be divided this way is reported by `nosquare check`.
+
+**Objects from templates** (section 8) stand on the plot too: a table with benches, a bench, a bicycle stand, a shade sail, a barrier, or a template of your own. `at` is the middle of the object, and its front looks to the point `towards`; without one it looks along the negative y axis of the building. Sizes are `dimension` observations as in the house. A `car` shows whether it fits; drawings and lists of quantities leave it out.
+
+```yaml
+  - {id: "e-table", type: "core:table", object: "picnic-table", at: "p-table"}
+  - {id: "e-barrier", type: "site:gate", object: "barrier", at: "p-barrier", towards: "p-street", props: {site.gate_kind: "barrier"}}
+```
+
+`examples/office` has a campus with all of this, a charging board with its circuits, and charging posts that are only planned.
 
 **Places.** Points of the plot are measured from the house: they are adjusted after it and never move it. Points of the house may be used in every observation. A mistake in the garden is reported like one inside, with the measurements that could be wrong.
 

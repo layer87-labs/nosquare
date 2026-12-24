@@ -12,6 +12,16 @@ Planning: lay out lines and devices in the measured building before anything is 
 - The same by command line (`nosquare planned list`, `nosquare planned apply`) and for AI clients (`read_plan`, `change_plan`).
 - It is a planning aid: nothing is sized or checked against a standard.
 
+The campus around the example office:
+
+- The example office stands on a campus: a plot with six corners, one of them cut off, a car park with charging posts, charging board, trenches and cables, a break area, paths with lights, a bicycle stand, a barrier, trees, and rain water that runs from the roof into an infiltration basin. Three more charging posts are only planned.
+- Rows of parking spaces with their lines, reserved for charging, disabled persons, visitors or delivery. They are counted in the list of quantities.
+- New kinds of things: charging post, infiltration basin, flower meadow, bicycle stand, shade sail and vehicle. New templates: table with benches, bicycle stand, shade sail, barrier and car.
+- Objects from templates can stand on the plot, with their front towards a point.
+- The connected load of a distribution board counts wallboxes, charging posts and path lights.
+- `geometry.json` is format 1.6: `object` and `direction` on things on the plot, `marks` on parking spaces.
+- The fall of a gutter is left out when one of its ends was measured from the ground.
+
 ## 0.6.1 (2026-12-24)
 
 - The page of a building shows a still picture of the 3D view. A click opens the view over the whole window, on a computer in a new tab, with the name of the building as the way back. Tasks and picture stand side by side, and points not determined yet are a line below the name instead of a yellow box.

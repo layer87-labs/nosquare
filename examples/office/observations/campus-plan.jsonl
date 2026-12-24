@@ -1,0 +1,10 @@
+{"id": "o-campus-plan-001", "kind": "coordinate", "at": "p-plan-1", "value": [102800, -13500], "sigma": 50, "instrument": "plan", "source": "plan"}
+{"id": "o-campus-plan-002", "kind": "coordinate", "at": "p-plan-2", "value": [102800, -30600], "sigma": 50, "instrument": "plan", "source": "plan"}
+{"id": "o-campus-plan-003", "kind": "coordinate", "at": "p-post-5", "value": [91500, -30600], "sigma": 50, "instrument": "plan", "source": "plan"}
+{"id": "o-campus-plan-004", "kind": "coordinate", "at": "p-post-6", "value": [86500, -30600], "sigma": 50, "instrument": "plan", "source": "plan"}
+{"id": "o-campus-plan-005", "kind": "coordinate", "at": "p-post-7", "value": [81500, -30600], "sigma": 50, "instrument": "plan", "source": "plan"}
+{"id": "o-campus-plan-006", "kind": "dimension", "target": "e-trench-planned", "param": "depth", "value": 700, "sigma": 30, "instrument": "plan", "source": "plan"}
+{"id": "o-campus-plan-007", "kind": "dimension", "target": "e-trench-planned", "param": "width", "value": 400, "sigma": 30, "instrument": "plan", "source": "plan"}
+{"id": "o-campus-plan-008", "kind": "dimension", "target": "n-charging-5", "param": "height_above_ground", "value": 0, "sigma": 20, "instrument": "plan", "source": "plan"}
+{"id": "o-campus-plan-009", "kind": "dimension", "target": "n-charging-6", "param": "height_above_ground", "value": 0, "sigma": 20, "instrument": "plan", "source": "plan"}
+{"id": "o-campus-plan-010", "kind": "dimension", "target": "n-charging-7", "param": "height_above_ground", "value": 0, "sigma": 20, "instrument": "plan", "source": "plan"}

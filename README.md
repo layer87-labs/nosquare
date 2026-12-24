@@ -64,11 +64,11 @@ A room takes about 20 values. Every command ends with the next sensible step, an
 
 ## What works, and what does not
 
-This is version 0.1. It works from the first measurement to the drawing, but file formats can still change, and few people have used it.
+Nosquare works from the first measurement to the drawing, but it is young: before version 1.0 file formats can still change, and few people have used it. What is new stands in the [changelog](CHANGELOG.md).
 
 | Works | Does not work yet |
 |---|---|
-| survey, contradiction checks, advice what to measure next | an editor with a mouse; rooms are described in text files, by you or an agent |
+| survey, contradiction checks, advice what to measure next | drawing with the mouse; rooms are entered in a form of the server, or described in text files by you or an agent |
 | 3D view, also as one file that works offline | pipes, cables and furniture in the IFC file for BIM programs |
 | drawings to scale with dimensions, sections, elevations, services | curved walls (approximated by straight pieces) and sloping terrain |
 | pipes, cables, valves: what shuts off what | import of laser scans |
@@ -88,6 +88,7 @@ This is version 0.1. It works from the first measurement to the drawing, but fil
 | [Geometry format](docs/geometry-format.md) | `geometry.json`, for programs that want to read a building |
 | [Survey method](docs/survey-workflow.md) | instruments, measurements per room, checks |
 | [Architecture](docs/architecture.md) | how the program is built, for contributors |
+| [Look and language](docs/design.md) | simplicity first: how pages, viewer and texts are made |
 
 ## Taking part
 

@@ -121,6 +121,16 @@ export function wallBases(model: Model): { wall: string; storey: string; solids:
 const fillings: Record<string, { color: string; below: number }> = {
   'site:raised_bed': { color: 'planting', below: -60 }, 'site:sandbox': { color: 'sand', below: -4 }, 'site:compost': { color: 'dark_wood', below: -40 },
 };
+/** Colour of the ground of parking spaces that are kept for somebody. */
+const reserved: Record<string, string> = { charging: 'road_green', accessible: 'road_blue', visitors: 'road_grey', delivery: 'road_grey' };
+
+/** A line painted on the ground, a little above it. */
+function pushStrip(mesh: Mesh, p: P3, q: P3, width: number, up: number): void {
+  const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
+  if (length < 1) return;
+  const [x, y] = [(-(q[1] - p[1]) / length) * (width / 2), ((q[0] - p[0]) / length) * (width / 2)];
+  pushRing(mesh, [[p[0] - x, p[1] - y, p[2] + up], [q[0] - x, q[1] - y, q[2] + up], [q[0] + x, q[1] + y, q[2] + up], [p[0] + x, p[1] + y, p[2] + up]]);
+}
 function filling(solids: Solid[], below: number): Solid[] {
   return solids.map((s) => {
     const c = [0, 1].map((k) => s.top.reduce((n, p) => n + p[k], 0) / s.top.length);
@@ -422,6 +432,21 @@ export function buildParts(model: Model): PartInput[] {
       const mesh = emptyMesh();
       for (const f of a.facets) pushRing(mesh, shift(f, 15)); // clear of the terrain
       parts.push({ entity: e, role: 'area', color: typeColor(a.type), mesh, edges: ringEdges(shift(a.ring, 20)), dashed: dashedOf(e), ...outside });
+      if (!a.marks) continue;
+      const paint = emptyMesh();
+      for (const [p, q] of a.marks) pushStrip(paint, p, q, 100, 45);
+      // A bar across every space that is kept for somebody.
+      const kept = reserved[String(a.props['site.reserved_for'])];
+      if (kept) {
+        const bars = emptyMesh();
+        a.marks.slice(1).forEach(([q, q2], i) => {
+          const [p, p2] = a.marks![i];
+          const at = (from: P3, to: P3, k: number): P3 => [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k, from[2] + (to[2] - from[2]) * k];
+          pushRing(bars, shift([at(at(p, p2, 0.05), at(q, q2, 0.05), 0.06), at(at(p, p2, 0.05), at(q, q2, 0.05), 0.94), at(at(p, p2, 0.97), at(q, q2, 0.97), 0.94), at(at(p, p2, 0.97), at(q, q2, 0.97), 0.06)], 30));
+        });
+        parts.push({ entity: e, role: 'area', color: kept, mesh: bars, edges: [], ...outside });
+      }
+      parts.push({ entity: e, role: 'area', color: 'road_paint', mesh: paint, edges: [], ...outside });
     }
     for (const b of site.barriers) {
       const e = entity(b.id);
@@ -436,6 +461,11 @@ export function buildParts(model: Model): PartInput[] {
     }
     for (const o of site.objects) {
       const e = entity(o.id);
+      const free = o.object === undefined ? undefined : geo.objects?.[o.object];
+      if (free) {
+        for (const p of free.parts) solidsPart(e, p.color === 'glass' ? 'glass' : 'object', p.color, placeSolids(p.solids, o.position, o.direction!), [0], outside);
+        continue;
+      }
       if (o.type !== 'site:tree') {
         const top = fillings[o.type];
         if (top) solidsPart(e, 'object', top.color, filling(o.solids, top.below), [0], { ...outside, edges: [] });

@@ -830,6 +830,7 @@
 "%s is no electrical circuit": "%s ist kein Stromkreis"
 "several have this name; give the id: %s": "mehrere heißen so; gib die Kennung an: %s"
 "a device needs --kind": "ein Gerät braucht --kind"
+"has no parking spaces: a row needs an outline of four points and a whole number of spaces from 1 to 200": "hat keine Stellplätze: Eine Reihe braucht einen Umriss aus vier Punkten und eine ganze Zahl von 1 bis 200 Plätzen"
 "an element of the plot has either an outline, a line or one point": "ein Element des Grundstücks hat entweder einen Umriss, eine Linie oder einen Punkt"
 "too many lines outside to compare": "zu viele Leitungen draußen zum Vergleichen"
 "Outdoors": "Außenbereich"

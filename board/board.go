@@ -518,5 +518,9 @@ func (v *View) Loads() []Load {
 }
 
 func consumes(kind string) bool {
-	return kind == "elec:socket" || kind == "elec:connection" || kind == "elec:luminaire" || kind == "elec:spotlight"
+	switch kind {
+	case "elec:socket", "elec:connection", "elec:luminaire", "elec:spotlight", "elec:path_luminaire", "elec:wallbox", "elec:charging_post":
+		return true
+	}
+	return false
 }
