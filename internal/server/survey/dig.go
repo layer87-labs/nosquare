@@ -47,7 +47,7 @@ type Here struct {
 	House    bool            `json:"house"` // inside the house, where lines are not looked at
 	Found    []Buried        `json:"found"`
 	Unplaced []Object        `json:"unplaced"` // recorded somewhere in the garden; may lie here too
-	Passing  []Buried        `json:"passing"`  // found lines seen a little further away; where they lead is not known, maybe here
+	Passing  []Seen          `json:"passing"`  // found lines seen a little further away; where they lead is not known, maybe here
 	Notice   string          `json:"notice"`
 }
 
@@ -57,6 +57,13 @@ type Buried struct {
 	Name     string `json:"name"`
 	KindName string `json:"kind_name"`
 	Measured bool   `json:"depth_measured"` // the depth was measured on site, not taken from a plan or assumed
+}
+
+// Seen is a found line in words.
+type Seen struct {
+	dig.Seen
+	Name     string `json:"name"`
+	KindName string `json:"kind_name"`
 }
 
 // DigPoint is a corner of the house or a point of the plot.
@@ -80,10 +87,13 @@ func (j *job) dig(ctx context.Context, now *state) (*Result, error) {
 	for _, c := range corners {
 		a.Points = append(a.Points, DigPoint{c.Point, harmlessText(c.Mark), true})
 	}
-	if g.Site != nil {
-		places := plot.NewPlaces(g)
+	if now.b.Plot != nil && g.Site != nil {
+		places, outside := plot.NewPlaces(g), map[string]bool{}
+		for _, p := range now.b.Plot.Points {
+			outside[p.ID] = true
+		}
 		for _, p := range g.Points {
-			if p.Storey == nil && p.X != nil && p.Y != nil {
+			if outside[p.ID] && p.X != nil && p.Y != nil {
 				a.Points = append(a.Points, DigPoint{ID: p.ID, Label: harmlessText(places.Label(p.ID))})
 			}
 		}
@@ -106,18 +116,15 @@ func (j *job) dig(ctx context.Context, now *state) (*Result, error) {
 	}
 	answer := dig.At(g, place, args.Within, house)
 	here := &Here{At: answer.At, Sigma: answer.Sigma, Certain: answer.Certain, Within: answer.Within, House: answer.House,
-		Found: []Buried{}, Unplaced: []Object{}, Passing: []Buried{}, Notice: i18n.T(j.Input.Tool.Language, dig.Notice)}
+		Found: []Buried{}, Unplaced: []Object{}, Passing: []Seen{}, Notice: i18n.T(j.Input.Tool.Language, dig.Notice)}
 	a.Here = here
 	names := j.digNames(now)
-	named := func(b dig.Buried) Buried {
-		b.Props = nil
-		return Buried{Buried: b, Name: names(b.ID), KindName: i18n.T(j.Input.Tool.Language, names(b.Type)), Measured: b.Depth != nil && b.DepthSource == observation.Survey}
-	}
 	for _, b := range answer.Found {
-		here.Found = append(here.Found, named(b))
+		b.Props = nil
+		here.Found = append(here.Found, Buried{Buried: b, Name: names(b.ID), KindName: i18n.T(j.Input.Tool.Language, names(b.Type)), Measured: b.Depth != nil && b.DepthSource == observation.Survey})
 	}
 	for _, b := range answer.Passing {
-		here.Passing = append(here.Passing, named(b))
+		here.Passing = append(here.Passing, Seen{Seen: b, Name: names(b.ID), KindName: i18n.T(j.Input.Tool.Language, names(b.Type))})
 	}
 	for _, u := range answer.Unplaced {
 		here.Unplaced = append(here.Unplaced, Object{u.ID, names(u.ID)})

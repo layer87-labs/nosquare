@@ -36,6 +36,22 @@ func TestDigPage(t *testing.T) {
 	if a := ada.get("/buildings/" + seen + "/dig?point=p-rain-1"); !strings.Contains(a.Body, "the way between them is a guess") {
 		t.Error("a guessed way is shown like a measured one")
 	}
+	// where nothing else is recorded, a line that was seen a few metres on is named, and nobody reads "nothing"
+	made = ada.api("POST", "/buildings?name=near", archive(t, "detached-house", map[string]string{"model/found.yaml": "found:\n  - {id: found-1, kind: pipe, live: unknown, spots: [{point: p-path-1}]}\n"}), "Content-Type", "application/zip")
+	near, empty := field(t, made, "building"), "/dig?from=A&distance=8.5&from=B&distance=9&within=1"
+	if a := ada.get("/buildings/" + house + empty); !strings.Contains(a.Body, "Nothing is recorded here") {
+		t.Fatal("the place is not empty")
+	}
+	if a := ada.get(base); strings.Contains(a.Body, "roof") {
+		t.Error("nobody measures from the ridge")
+	}
+	if a := ada.get("/buildings/" + near + empty); !strings.Contains(a.Body, "Somebody came across these lines nearby") || !strings.Contains(a.Body, "found line 1 (pipe), seen ") || strings.Contains(a.Body, "Nothing is recorded here") {
+		t.Errorf("%.3000s", a.Body[strings.Index(a.Body, "answer"):])
+	}
+	told := ada.connect(false, near).must("what_lies_here", map[string]any{"building_id": near, "from": []any{map[string]any{"point": "A", "distance_mm": 8500}, map[string]any{"point": "B", "distance_mm": 9000}}})
+	if text, _ := told["remark"].(string); !strings.Contains(text, "passing") || at(told, "result.here.passing.0.name") != "found line 1 (pipe)" {
+		t.Error(told)
+	}
 	// an answer is never about another place than the one that was typed
 	for _, query := range []string{"point=p-rain-1&from=A&distance=3&from=B&distance=9", "from=A&distance=3", "from=&distance=3&from=B&distance=9", "from=A&distance=&from=B&distance=9", "point=nowhere"} {
 		if a := ada.get(base + "?" + query); a.Status != http.StatusUnprocessableEntity || !strings.Contains(a.Body, "not clear which place") {
