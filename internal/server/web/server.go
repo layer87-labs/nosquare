@@ -163,7 +163,7 @@ func (s *Server) observe(next http.Handler) http.Handler {
 		start := time.Now()
 		// always a trace of its own: a "traceparent" from outside is the word of a stranger and is not read
 		ctx, span := s.Tracer.Start(r.Context(), method(r.Method), trace.WithNewRoot(), trace.WithSpanKind(trace.SpanKindServer))
-		defer span.End()
+		defer func() { span.End() }() // deferred directly, End would write the text of a panic into the span
 		found := &info{actorKind: store.Anonymous.Kind()}
 		r = r.WithContext(context.WithValue(ctx, infoKey{}, found))
 		w.Header().Set("X-Trace-Id", obs.Trace(ctx))

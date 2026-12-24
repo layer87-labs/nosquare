@@ -347,7 +347,7 @@ The server sends metrics and traces to an [OpenTelemetry](https://opentelemetry.
 | `OTEL_RESOURCE_ATTRIBUTES` | | such as `deployment.environment.name=production` |
 | `OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG` | all | `traceidratio` and `0.1` keep one request of ten |
 
-A wrong protocol, sampler or address stops the start. The variables for one signal work too: with only `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` there are metrics and no traces; it takes the whole address, with `/v1/metrics` or what the receiver has instead. In the Helm chart these are the values below `telemetry`, and `networkPolicy.telemetry` opens the way to the collector.
+A wrong protocol, sampler, header or address stops the start with a message that names the variable; so does a password in the address, which belongs into the headers. The variables for one signal work too: with only `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` there are metrics and no traces; it takes the whole address, with `/v1/metrics` or what the receiver has instead. In the Helm chart these are the values below `telemetry`, and `networkPolicy.telemetry` opens the way to the collector.
 
 **A collector that is down or slow** does not slow anything down. Spans that do not fit into the queue are dropped, the log says `W_TELEMETRY` at most once a minute, and stopping takes up to 5 seconds longer.
 

@@ -128,15 +128,20 @@ func TestWithoutACollector(t *testing.T) {
 
 func TestSettingsThatAreWrong(t *testing.T) {
 	for name, value := range map[string]string{
-		"OTEL_EXPORTER_OTLP_ENDPOINT":        "collector:4318",
-		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": "https://",
-		"OTEL_EXPORTER_OTLP_PROTOCOL":        "http/json",
-		"OTEL_TRACES_SAMPLER":                "sometimes",
+		"OTEL_EXPORTER_OTLP_ENDPOINT":         "collector:4318",
+		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT":  "https://",
+		"OTEL_EXPORTER_OTLP_PROTOCOL":         "http/json",
+		"OTEL_TRACES_SAMPLER":                 "sometimes",
+		"OTEL_EXPORTER_OTLP_METRICS_ENDPOINT": "https://me:hunter2@collector",
+		"OTEL_EXPORTER_OTLP_HEADERS":          "Bearer hunter2",
+		"OTEL_EXPORTER_OTLP_METRICS_HEADERS":  "authorization=100%hunter2",
 	} {
 		env := map[string]string{"OTEL_EXPORTER_OTLP_ENDPOINT": "http://collector:4318"}
 		env[name] = value
 		if _, err := Start(t.Context(), func(key string) string { return env[key] }, NewLogger(io.Discard), ""); err == nil || !strings.Contains(err.Error(), name) {
 			t.Errorf("%s=%s: %v", name, value, err)
+		} else if strings.Contains(err.Error(), "hunter2") {
+			t.Errorf("the message has the password: %v", err)
 		}
 	}
 }
