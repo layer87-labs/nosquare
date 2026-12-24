@@ -96,7 +96,9 @@ if (root) {
   const point = (s) => {
     const garden = !outside() && floors[at].ground && inGarden(s.x, s.y);
     const out = outside() || garden;
-    return { x: s.x, y: s.y, node: s.node ?? '', label: s.label ?? '', cm: out ? draft.depth ?? null : draft.cm, out };
+    // a new point gets what the field shows; where the points differ, the usual value, and the list shows it
+    const { value } = common(out);
+    return { x: s.x, y: s.y, node: s.node ?? '', label: s.label ?? '', cm: value !== '' ? value : out ? draft.depth ?? null : draft.cm, out };
   };
 
   const svg = shape('svg', { class: 'plan', role: 'img' });
@@ -258,12 +260,18 @@ if (root) {
   const button = (label, onclick, attrs = {}) => el('button', { type: 'button', class: 'btn', onclick, ...attrs }, label);
 
   const tools = el('div', { class: 'tools' });
+  // how much of this floor is left out because it belongs to another trade
+  const hidden = () => {
+    const trades = planning();
+    const f = floors[at];
+    return [...f.lines.filter((l) => draft?.id !== l.id), ...f.devices].filter((x) => !x.planned && !trades.has(trade(x.type))).length;
+  };
   const bar = () => el('div', { class: 'row', role: 'group', 'aria-label': t.floor }, ...floors.map((f, i) => button(f.name, () => {
     if (draft?.points.length) return; // a draft stays on its floor
     at = i; view = null; marked = null; draw();
   }, { 'aria-pressed': String(i === at), disabled: Boolean(draft?.points.length) && i !== at })),
   el('span', { class: 'gap' }),
-  el('label', { class: 'inline' }, el('input', { type: 'checkbox', checked: others, onchange: (e) => { others = e.target.checked; render(); } }), ` ${t.others}`),
+  el('label', { class: 'inline' }, el('input', { type: 'checkbox', checked: others, onchange: (e) => { others = e.target.checked; render(); } }), ` ${t.others} (${hidden()})`),
   button('+', () => zoom(0.75), { 'aria-label': t.zoom_in }), button('−', () => zoom(1.33), { 'aria-label': t.zoom_out }),
   button('⤢', () => { view = null; marked = null; render(); }, { 'aria-label': t.fit, title: t.fit }));
 
@@ -273,6 +281,13 @@ if (root) {
     if (!free.length) return { value: (out ? draft.depth : draft.cm) ?? '' };
     return free.every((p) => p.cm === free[0].cm) ? { value: free[0].cm ?? '' } : { value: '', placeholder: t.various };
   };
+  // "60", "60 cm" or "62,5"; anything else is refused and the field shows what it was before
+  const centimetres = (text, then) => {
+    const typed = text.trim().replace(/\s*cm$/i, '').replace(',', '.');
+    const n = typed === '' ? null : Number(typed);
+    if (n !== null && !Number.isFinite(n)) return draw();
+    return change(() => then(n));
+  };
   const set = (out, cm) => {
     if (out) draft.depth = cm; else draft.cm = cm;
     for (const p of draft.points) if (Boolean(p.out) === out) p.cm = cm;
@@ -280,7 +295,7 @@ if (root) {
   const measure = (out) => {
     const { value, placeholder } = common(out);
     return el('div', {}, el('label', {}, out ? t.depth : t.height,
-      el('input', { value, placeholder, inputmode: 'numeric', onchange: (e) => change(() => set(out, e.target.value === '' ? null : Number(e.target.value))) })),
+      el('input', { value, placeholder, inputmode: 'numeric', onchange: (e) => centimetres(e.target.value, (cm) => set(out, cm)) })),
     el('div', { class: 'row chips', role: 'group', 'aria-label': t.quick }, ...(out ? [40, 60, 80] : [30, 105, 230]).map((cm) => button(`${cm}`, () => change(() => set(out, cm)), { class: 'btn small' }))));
   };
 
@@ -307,7 +322,7 @@ if (root) {
       d.points.length > 0 && el('ol', { class: 'points', 'aria-label': t.points }, ...d.points.map((p, i) => el('li', {},
         p.label && el('span', {}, p.label),
         !p.node && el('label', { class: 'inline' }, p.out ? t.depth_short : t.height_short,
-          el('input', { value: p.cm ?? '', inputmode: 'numeric', size: 4, onchange: (e) => change(() => { p.cm = e.target.value === '' ? null : Number(e.target.value); }) }), 'cm'),
+          el('input', { value: p.cm ?? '', inputmode: 'numeric', size: 4, onchange: (e) => centimetres(e.target.value, (cm) => { p.cm = cm; }) }), 'cm'),
         button('×', () => change(() => d.points.splice(i, 1)), { 'aria-label': `${t.remove_point} ${i + 1}` }))))),
       el('div', { class: 'row actions' },
         button(t.save, send, { class: 'btn primary', disabled: d.points.length < (line ? 2 : 1) }),
@@ -318,6 +333,8 @@ if (root) {
   const draw = () => {
     tools.replaceChildren(...panel().filter(Boolean));
     floorBar.replaceChildren(bar());
+    // a place on another floor cannot be shown while something is being drawn here
+    for (const b of document.querySelectorAll('[data-show]')) b.disabled = Boolean(draft?.points.length) && b.dataset.show.split('|')[0] !== floors[at].id;
     render();
   };
 
@@ -371,8 +388,8 @@ if (root) {
     if (index < 0) continue;
     b.hidden = false;
     b.addEventListener('click', () => {
-      if (!draft) at = index;
-      if (at !== index) return;
+      if (draft?.points.length && at !== index) return;
+      at = index;
       marked = [Number(x), Number(y)];
       const ratio = svg.clientHeight / Math.max(1, svg.clientWidth);
       view = { x: marked[0] - 6000, y: -marked[1] - 6000 * ratio, w: 12000, h: 12000 * ratio };
