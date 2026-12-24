@@ -66,7 +66,12 @@ func (w *work) surface(room *building.Room, part string, cuts []plane.Shape) *Su
 		if measured > 0 {
 			limit = pointer(r1(sum / float64(measured)))
 		}
-		result.Facets = w.roofFacets(w.rings[room.ID], limit, cuts)
+		if top, class := w.flatPart(room); class != "" {
+			limit, result.Provenance = pointer(r1(top)), observation.Weakest(result.Provenance, class)
+		}
+		var roofs []Provenance
+		result.Facets, roofs = w.roofFacets(w.rings[room.ID], limit, cuts)
+		result.Provenance = observation.Weakest(append(roofs, result.Provenance)...) // on the slope it is as good as the roof
 		result.Determined = len(result.Facets) > 0
 	default:
 		chords := make([][2]int, len(spec.Breaklines))
@@ -114,9 +119,8 @@ func direction(x, y float64) float64 {
 	return degrees
 }
 
-// roofFacets is a ceiling that follows the underside of the roof up to a height.
-func (w *work) roofFacets(ring plane.Ring, limit *float64, cuts []plane.Shape) [][]Point3 {
-	var facets [][]Point3
+// roofFacets is a ceiling that follows the underside of the roof up to a height, with the classes of the roofs it follows.
+func (w *work) roofFacets(ring plane.Ring, limit *float64, cuts []plane.Shape) (facets [][]Point3, roofs []Provenance) {
 	for _, piece := range w.belowRoof(w.Sound(ring), limit) {
 		shape := piece.shape
 		for _, c := range cuts {
@@ -124,9 +128,93 @@ func (w *work) roofFacets(ring plane.Ring, limit *float64, cuts []plane.Shape) [
 		}
 		for _, q := range w.WithoutHoles(shape) {
 			facets = append(facets, liftTo(q.Outline(), func(p Point2) float64 { return r1(piece.z(p)) }))
+			if piece.roof != "" {
+				roofs = append(roofs, piece.roof)
+			}
 		}
 	}
-	return facets
+	return facets, roofs
+}
+
+// flatPart is the height at which a ceiling below a roof is level, when a corner was measured where the slope is: at a
+// knee wall the height says nothing about the middle of the room. The other corners count, those with the best source, but
+// none that is lower than a corner on the slope: a level part is the highest part of its ceiling. Without any the ceiling
+// reaches the highest corner on the slope. The class is empty when no corner is on the slope.
+func (w *work) flatPart(room *building.Room) (top float64, class Provenance) {
+	const near = 50.0 // old walls are crooked
+	flat := map[Provenance][]float64{}
+	var slope *float64
+	on := Provenance("")
+	for _, p := range room.Boundary {
+		z, ok := w.floorAt(room, p)
+		if !ok {
+			continue
+		}
+		for _, o := range w.heights.sources[heightVar{ceiling, p}] {
+			from := z
+			switch o.Kind {
+			case observation.ClearHeight:
+			case observation.HeightAboveLine:
+				from = w.heights.values[heightVar{line, room.ID}]
+			default:
+				continue
+			}
+			h := from + o.Value.Number()
+			if under := w.underside(w.xy[p]); o.Provenance() == observation.Assumed || under == nil || math.Abs(*under-h) > max(near, 3*o.Sigma) {
+				flat[o.Provenance()] = append(flat[o.Provenance()], h)
+			} else if slope == nil || h > *slope {
+				slope, on = &h, o.Provenance()
+			}
+		}
+	}
+	if slope == nil {
+		return 0, ""
+	}
+	for _, class := range []Provenance{observation.Survey, observation.Plan, observation.Assumed} {
+		sum, n := 0.0, 0.0
+		for _, h := range flat[class] {
+			if h >= *slope-near {
+				sum, n = sum+h, n+1
+			}
+		}
+		if n > 0 {
+			return sum / n, class
+		}
+	}
+	return *slope, on
+}
+
+// floorAt is the floor below a corner. Clear heights that contradict each other pull the adjusted floor along; where
+// nobody has measured the floor itself, it is the level that it is assumed to have.
+func (w *work) floorAt(room *building.Room, p string) (float64, bool) {
+	z, ok := w.heights.values[heightVar{floor, p}], w.heights.determined[heightVar{floor, p}]
+	base := ""
+	for _, q := range room.Boundary {
+		for _, o := range w.heights.sources[heightVar{floor, q}] {
+			switch o.Kind {
+			case observation.ClearHeight:
+			case observation.Constraint:
+				base = o.To
+			default:
+				return z, ok
+			}
+		}
+	}
+	if v := (heightVar{level, base}); base != "" && w.heights.determined[v] {
+		return w.heights.values[v], true
+	}
+	return z, ok
+}
+
+// underside is the height of the lowest roof over a place.
+func (w *work) underside(at Point2) *float64 {
+	var low *float64
+	for _, u := range w.undersides {
+		if z := u.plane.Z(at); u.shape.Distance(at) < 1 && (low == nil || z < *low) {
+			low = &z
+		}
+	}
+	return low
 }
 
 func (w *work) assumptions(room *building.Room, part string) []string {
