@@ -1,4 +1,4 @@
-// Package mail hands plain-text messages to a mail relay.
+// Package mail writes the mails of the server and hands them to a mail relay.
 package mail
 
 import (
@@ -9,7 +9,9 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"mime"
+	"mime/multipart"
 	"mime/quotedprintable"
 	"net"
 	"net/smtp"
@@ -22,7 +24,11 @@ import (
 )
 
 // Message is one mail to one person.
-type Message struct{ To, Subject, Body string }
+type Message struct {
+	To, Subject, Body string
+	HTML              string // the same as Body, designed; empty: a plain text mail
+	Language          string // of both; may be empty
+}
 
 // Sender delivers mails.
 type Sender interface {
@@ -94,20 +100,46 @@ func (s SMTP) compose(m Message, now time.Time) []byte {
 	var id [16]byte
 	rand.Read(id[:])
 	_, domain, _ := strings.Cut(s.Config.From.Address, "@")
-	var out bytes.Buffer
-	for _, header := range [][2]string{
+	text := textproto.MIMEHeader{"Content-Type": {"text/plain; charset=utf-8"}, "Content-Transfer-Encoding": {"quoted-printable"}}
+	var body bytes.Buffer
+	contentType, encoding := text.Get("Content-Type"), "quoted-printable"
+	if m.HTML == "" {
+		encode(&body, m.Body)
+	} else {
+		parts := multipart.NewWriter(&body) // its random boundary cannot turn up in quoted-printable text
+		// the last part is the preferred one
+		for _, part := range [][2]string{{"text/plain", m.Body}, {"text/html", m.HTML}} {
+			w, _ := parts.CreatePart(textproto.MIMEHeader{ // a buffer takes everything
+				"Content-Type": {part[0] + "; charset=utf-8"}, "Content-Transfer-Encoding": {"quoted-printable"}})
+			encode(w, part[1])
+		}
+		_ = parts.Close()
+		contentType, encoding = mime.FormatMediaType("multipart/alternative", map[string]string{"boundary": parts.Boundary()}), ""
+	}
+	headers := [][2]string{
 		{"From", s.Config.From.String()}, {"To", m.To}, {"Subject", mime.QEncoding.Encode("utf-8", m.Subject)},
 		{"Date", now.Format(time.RFC1123Z)}, {"Message-ID", "<" + hex.EncodeToString(id[:]) + "@" + domain + ">"},
-		{"MIME-Version", "1.0"}, {"Content-Type", "text/plain; charset=utf-8"},
-		{"Content-Transfer-Encoding", "quoted-printable"}, {"Auto-Submitted", "auto-generated"},
-	} {
+		{"MIME-Version", "1.0"}, {"Content-Type", contentType}, {"Auto-Submitted", "auto-generated"},
+	}
+	if encoding != "" {
+		headers = append(headers, [2]string{"Content-Transfer-Encoding", encoding})
+	}
+	if m.Language != "" {
+		headers = append(headers, [2]string{"Content-Language", m.Language})
+	}
+	var out bytes.Buffer
+	for _, header := range headers {
 		fmt.Fprintf(&out, "%s: %s\r\n", header[0], header[1])
 	}
 	out.WriteString("\r\n")
-	body := quotedprintable.NewWriter(&out)
-	_, _ = body.Write([]byte(m.Body)) // a buffer takes everything
-	_ = body.Close()
+	out.Write(body.Bytes())
 	return out.Bytes()
+}
+
+func encode(w io.Writer, text string) {
+	quoted := quotedprintable.NewWriter(w)
+	_, _ = quoted.Write([]byte(text)) // the writers here are buffers
+	_ = quoted.Close()
 }
 
 // Permanent tells whether trying again is pointless.

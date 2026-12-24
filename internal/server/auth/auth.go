@@ -18,6 +18,7 @@ import (
 	"github.com/layer87-labs/nosquare/internal/server/config"
 	"github.com/layer87-labs/nosquare/internal/server/i18n"
 	"github.com/layer87-labs/nosquare/internal/server/jobs"
+	"github.com/layer87-labs/nosquare/internal/server/mail"
 	"github.com/layer87-labs/nosquare/internal/server/store"
 )
 
@@ -165,11 +166,10 @@ func (s *Service) RequestLink(ctx context.Context, origin store.Origin, email, l
 		}); err != nil {
 			return err
 		}
+		letter := mail.Write(&s.Config, language, mail.SignIn, "link", s.linkURL(link), "code", code[:4]+"-"+code[4:])
 		return tx.Queue(ctx, store.Mail{
 			Kind: store.MailSignIn, Recipient: email, TraceID: origin.TraceID, Known: remembered, OnlyFrom: onlyFrom,
-			Subject: i18n.T(language, "mail.sign_in.subject", "instance", s.Config.InstanceName),
-			Body: i18n.T(language, "mail.sign_in.body", "instance", s.Config.InstanceName, "host", s.Config.BaseURL.Host,
-				"link", s.linkURL(link), "code", code[:4]+"-"+code[4:]),
+			Subject: letter.Subject, Body: letter.Body, HTML: letter.HTML, Language: letter.Language,
 		}, linkValid)
 	})
 	if err != nil {
@@ -318,8 +318,11 @@ func (s *Service) Remember(ctx context.Context, account, email, known string) (s
 
 // Standing decides for the outbox about a mail, see jobs.Standing.
 func (s *Service) Standing(ctx context.Context, tx *store.Tx, m store.Mail) (jobs.Standing, error) {
-	if m.Kind != store.MailSignIn && m.Kind != store.MailInvitation {
-		return jobs.First, nil // from the administration, or about the own account
+	switch m.Kind {
+	case store.MailApproval, store.MailRemoved: // an administrator is behind it
+		return jobs.First, nil
+	case store.MailClosed, store.MailAccepted: // to accounts, and anybody with two of them can cause many
+		return jobs.Second, nil
 	}
 	known, may, err := tx.MaySignIn(ctx, m.Recipient)
 	if err != nil {
@@ -402,11 +405,10 @@ func (s *Service) TellAdministrators(ctx context.Context) error {
 				return err
 			}
 			language := i18n.Known(locale)
+			letter := mail.Write(&s.Config, language, mail.Requests, "link", s.Config.BaseURL.String()+"/admin")
 			if err := tx.Queue(ctx, store.Mail{
 				Kind: store.MailApproval, Recipient: email, // the outbox treats both alike
-				Subject: i18n.T(language, "mail.requests.subject", "instance", s.Config.InstanceName),
-				Body: i18n.T(language, "mail.requests.body", "instance", s.Config.InstanceName, "host", s.Config.BaseURL.Host,
-					"link", s.Config.BaseURL.String()+"/admin"),
+				Subject: letter.Subject, Body: letter.Body, HTML: letter.HTML, Language: letter.Language,
 			}, approvalValid); err != nil {
 				return err
 			}
@@ -457,11 +459,10 @@ func (s *Service) letIn(ctx context.Context, tx *store.Tx, origin store.Origin, 
 			return person, err
 		}
 	}
+	letter := mail.Write(&s.Config, r.Locale, mail.Approval, "link", s.Config.BaseURL.String()+"/sign-in")
 	return person, tx.Queue(ctx, store.Mail{
 		Kind: store.MailApproval, Recipient: r.Email, TraceID: origin.TraceID,
-		Subject: i18n.T(r.Locale, "mail.approval.subject", "instance", s.Config.InstanceName),
-		Body: i18n.T(r.Locale, "mail.approval.body", "instance", s.Config.InstanceName, "host", s.Config.BaseURL.Host,
-			"link", s.Config.BaseURL.String()+"/sign-in"),
+		Subject: letter.Subject, Body: letter.Body, HTML: letter.HTML, Language: letter.Language,
 	}, approvalValid)
 }
 

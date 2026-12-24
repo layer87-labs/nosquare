@@ -38,8 +38,9 @@ func TestInvitation(t *testing.T) {
 		t.Fatalf("%d %s", a.Status, a.Body)
 	}
 	m := i.nextMail()
-	// names are chosen freely and would make the mail useful for spam
-	if m.To != "grace@example.org" || strings.Contains(m.Subject+m.Body, "Secret House") || !strings.Contains(m.Body, "admin@example.org") {
+	// names are chosen freely: the building is named in the text, not in the subject, and mail.Name keeps links out of it
+	if m.To != "grace@example.org" || strings.Contains(m.Subject, "Secret House") || !strings.Contains(m.Body, "Secret House") ||
+		!strings.Contains(m.Body, "You can look at the building.") || !strings.Contains(m.Body, "admin@example.org") || m.HTML == "" {
 		t.Errorf("mail to %s: %s", m.To, m.Body)
 	}
 	link := invitationLink.FindString(m.Body)
@@ -69,6 +70,14 @@ func TestInvitation(t *testing.T) {
 	if a := grace.get("/buildings/" + building); a.Status != 200 {
 		t.Errorf("after accepting: %d", a.Status)
 	}
+	// whoever invited hears of it; grace signed in with a mail of her own before
+	told := i.nextMail()
+	for told.To != "admin@example.org" {
+		told = i.nextMail()
+	}
+	if !strings.Contains(told.Body, "grace@example.org has accepted") || !strings.Contains(told.Body, "/buildings/"+building) {
+		t.Errorf("told: %s", told.Body)
+	}
 	if a := grace.post(offer, "action", "accept"); a.Status != 404 {
 		t.Errorf("a second time: %d", a.Status)
 	}
@@ -91,7 +100,7 @@ func TestSigningInAcceptsTheInvitation(t *testing.T) {
 		ownerExec(i, `delete from rate_events`) // the limit of mails to one address is not what this is about
 		b := i.browser()
 		b.post("/sign-in", "email", email, "next", next)
-		return b, b.post("/sign-in/link", "token", token(i.nextMail())).Location
+		return b, b.post("/sign-in/link", "token", token(i.signInMail())).Location
 	}
 	_, next := invite("grace@example.org")
 	grace, to := enter("grace@example.org", next)

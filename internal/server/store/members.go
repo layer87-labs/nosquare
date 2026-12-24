@@ -119,6 +119,14 @@ func (t *Tx) AnswerInvitation(ctx context.Context, id string, accept bool, limit
 	return *building, nil
 }
 
+// Acceptance is what whoever invited is told.
+type Acceptance struct{ InviterEmail, InviterLocale, Building, Guest string }
+
+// Accepted answers for an invitation that the current account has just accepted; nothing when there is nobody to tell.
+func (t *Tx) Accepted(ctx context.Context, id string) ([]Acceptance, error) {
+	return collect[Acceptance](ctx, t, `select * from accepted_invitation($1)`, id)
+}
+
 // SetRole changes the role of a member to editor or viewer.
 func (t *Tx) SetRole(ctx context.Context, building, account, role string) error {
 	if _, err := t.need(ctx, building, Owner); err != nil {

@@ -180,7 +180,7 @@ So request 50m CPU and 192 MB, limit memory to 512 MB and set no CPU limit. For 
 
 Sign-in depends on mail, so test it first. Without a relay the server runs, and `admin login-link` prints links.
 
-- Mails are plain text and few: one per sign-in, invitation, request and approval.
+- Mails are few: one per sign-in, invitation, accepted invitation, request, approval and closed or deleted account. Each has a plain text and an HTML part that say the same; the HTML loads nothing (no images, fonts or tracking) and links the imprint and privacy pages you configured.
 - **SPF, DKIM, DMARC:** the relay has to be allowed to send for the domain of `NOSQUARE_MAIL_FROM`, and has to sign with DKIM for it. The server signs nothing itself. A missing record usually shows as sign-in links in the spam folder.
 - Certificates of the relay are checked. Switch link rewriting and click tracking off for these mails; the links are secrets. A scanner that opens links does no harm, because a link only works after a click on the button behind it.
 - `nosquare_mails_total{result}` counts failures. The log names the domain of the recipient, never the address.

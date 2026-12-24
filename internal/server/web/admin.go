@@ -15,6 +15,7 @@ import (
 	"github.com/layer87-labs/nosquare/internal/server/config"
 	"github.com/layer87-labs/nosquare/internal/server/i18n"
 	"github.com/layer87-labs/nosquare/internal/server/jobs"
+	"github.com/layer87-labs/nosquare/internal/server/mail"
 	"github.com/layer87-labs/nosquare/internal/server/store"
 )
 
@@ -186,10 +187,10 @@ type adminAccountData struct {
 
 // removedMail tells somebody that their account was deleted, and until when they can have it back.
 func (s *Server) removedMail(language, email, trace string, until time.Time) store.Mail {
-	return store.Mail{Kind: store.MailClosed, Recipient: email, TraceID: trace,
-		Subject: i18n.T(language, "mail.closed.subject", "instance", s.Config.InstanceName),
-		Body: i18n.T(language, "mail.closed.body", "instance", s.Config.InstanceName, "host", s.Config.BaseURL.Host,
-			"day", until.UTC().Format(time.DateOnly), "days", fmt.Sprint(s.Config.BackupDays), "link", s.Config.BaseURL.String()+"/sign-in")}
+	letter := mail.Write(&s.Config, language, mail.Removed, "day", until.UTC().Format(time.DateOnly), "days", fmt.Sprint(s.Config.BackupDays),
+		"link", s.Config.BaseURL.String()+"/sign-in")
+	return store.Mail{Kind: store.MailRemoved, Recipient: email, TraceID: trace,
+		Subject: letter.Subject, Body: letter.Body, HTML: letter.HTML, Language: letter.Language}
 }
 
 // steps of an administrator, and whether they may meet another administrator.

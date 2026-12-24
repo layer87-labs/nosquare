@@ -57,7 +57,7 @@ func TestHeaderInjection(t *testing.T) {
 
 func TestCompose(t *testing.T) {
 	s := SMTP{config.SMTP{From: netmail.Address{Name: "Haus", Address: "haus@example.org"}}}
-	text := string(s.compose(Message{"b@example.org", "Schlüssel", "Grüße\n"}, time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)))
+	text := string(s.compose(Message{To: "b@example.org", Subject: "Schlüssel", Body: "Grüße\n"}, time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)))
 	for _, want := range []string{"Subject: =?utf-8?q?Schl=C3=BCssel?=\r\n", "Date: Fri, 02 Jan 2026 03:04:05 +0000\r\n",
 		"Auto-Submitted: auto-generated\r\n", "\r\n\r\nGr=C3=BC=C3=9Fe\r\n"} {
 		if !strings.Contains(text, want) {

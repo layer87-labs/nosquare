@@ -2,6 +2,11 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## Unreleased
+
+- The invitation mail names who invites, the building, the role and until when the link works. Whoever invited gets a mail when it is accepted.
+- Mails (sign-in, invitation, approval, requests, closed account) have a designed HTML part with a button, the code in large letters and links to imprint and privacy, in light and dark. The plain text part stays.
+
 ## 0.4.1 (2026-12-24)
 
 Corrections only.
