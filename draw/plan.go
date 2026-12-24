@@ -102,6 +102,7 @@ func (p *plan) building() {
 	p.floors()
 	p.drawOpenings()
 	p.fixtures()
+	p.downpipes()
 	if p.m.furniture && !p.base {
 		p.furniture()
 	}

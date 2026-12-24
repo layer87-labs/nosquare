@@ -1,0 +1,66 @@
+system:
+  id: "sys-garden-water"
+  type: "plumb:cold_water"
+  name: "Drinking water outside"
+  names: {de: "Trinkwasser außen"}
+  medium: "water"
+  source: "n-irrigation-valve"
+  fed_by: "sys-cold-water"
+points:
+  - id: "p-irrigation-wall"
+    kind: "route"
+    placement: {host: {room: "r-utility", edge: ["p-utility-2", "p-utility-3"]}, anchor: "p-utility-2"}
+  - id: "p-tap-1"
+    kind: "route"
+    placement: {host: {room: "r-utility", edge: ["p-utility-1", "p-utility-2"]}, anchor: "p-utility-2"}
+  - id: "p-tap-2"
+    kind: "route"
+    placement: {host: {room: "r-kitchen", edge: ["p-kitchen-3", "p-kitchen-4"]}, anchor: "p-kitchen-3"}
+  - id: "p-tap-3"
+    kind: "route"
+    placement: {host: {room: "r-kitchen", edge: ["p-kitchen-1", "p-kitchen-2"]}, anchor: "p-kitchen-2"}
+nodes:
+  - id: "n-irrigation-valve"
+    type: "plumb:shut_off_valve"
+    name: "Garden water shut-off"
+    names: {de: "Absperrung Gartenwasser"}
+    placement: {host: {room: "r-utility", edge: ["p-utility-2", "p-utility-3"]}, anchor: "p-utility-2"}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}, {id: "out-2", role: "out"}]
+    props: {plumb.flow: 45}
+  - id: "n-water-branch"
+    type: "plumb:junction"
+    name: "Branch west"
+    names: {de: "Abzweig West"}
+    placement: {host: {point: "p-water-2"}}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}]
+  - id: "n-garden-hydrant"
+    type: "plumb:garden_hydrant"
+    name: "Water point west"
+    names: {de: "Wassersteckdose West"}
+    placement: {host: {point: "p-hydrant"}}
+    ports: [{id: "in", role: "in"}]
+  - id: "n-garden-tap"
+    type: "plumb:garden_tap"
+    name: "Tap at the terrace"
+    names: {de: "Wasserhahn Terrasse"}
+    placement: {host: {room: "r-kitchen", edge: ["p-kitchen-1", "p-kitchen-2"]}, anchor: "p-kitchen-2", turn: 180}
+    ports: [{id: "in", role: "in"}]
+segments:
+  - id: "g-irrigation-main"
+    type: "plumb:pipe"
+    from: "n-irrigation-valve/out"
+    to: "n-water-branch/in"
+    route: [{via: "p-irrigation-wall"}, {via: "p-water-out"}, {via: "p-water-1"}]
+    props: {core.size: [32], core.material: "PE"}
+  - id: "g-hydrant"
+    type: "plumb:pipe"
+    from: "n-water-branch/out"
+    to: "n-garden-hydrant/in"
+    route: [{via: "p-hydrant-1"}]
+    props: {core.size: [25], core.material: "PE"}
+  - id: "g-garden-tap"
+    type: "plumb:pipe"
+    from: "n-irrigation-valve/out-2"
+    to: "n-garden-tap/in"
+    route: [{via: "p-tap-1"}, {via: "p-tap-2"}, {via: "p-tap-3"}]
+    props: {core.size: [20], core.material: "PE-X"}

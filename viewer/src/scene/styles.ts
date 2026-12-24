@@ -5,6 +5,7 @@ import { isShutOff } from '../disciplines.ts';
 import { LIVE_FLOWS, LIVE_OPEN, type LiveState } from '../live.ts';
 import { PropertyColors } from '../properties.ts';
 import type { ViewState } from '../state.ts';
+import { GUTTER } from '../water.ts';
 import { HIDDEN, type Part, type Style } from './batch.ts';
 
 export type Theme = 'light' | 'dark';
@@ -24,6 +25,7 @@ const TOKENS: Record<string, [string, string]> = {
   roof: ['#b9806b', '#7a5043'],
   gravel: ['#c9c5bb', '#6f6c66'],
   terrain: ['#c3c8ab', '#66705a'],
+  sand: ['#e3d2a6', '#a8986f'],
   planting: ['#a9bd8f', '#5f7350'],
   solar: ['#52627d', '#36455e'],
   metal: ['#aab0b7', '#767c85'],
@@ -117,9 +119,9 @@ export interface StyleInput {
 export const VALVE = '#e11d48';
 
 const LAYER: Partial<Record<Part['role'], ViewState['hide'][number]>> = {
-  wall: 'walls', slab: 'slabs', floor: 'slabs', roof: 'roofs', stair: 'stairs', element: 'elements', void: 'voids', frame: 'openings', 'leaf-open': 'openings', 'leaf-closed': 'openings',
+  wall: 'walls', slab: 'slabs', floor: 'slabs', roof: 'roofs', gutter: 'roofs', stair: 'stairs', element: 'elements', void: 'voids', frame: 'openings', 'leaf-open': 'openings', 'leaf-closed': 'openings',
 };
-const XRAY: Partial<Record<Part['role'], number>> = { wall: 0.1, slab: 0.05, floor: 0.16, ceiling: 0.03, roof: 0.07, stair: 0.22, element: 0.4, void: 0.14, frame: 0.18, 'leaf-open': 0.16, 'leaf-closed': 0.16, glass: 0.08, ground: 0.16, area: 0.18, barrier: 0.2, object: 0.12, trench: 0.3, footprint: 0.3 };
+const XRAY: Partial<Record<Part['role'], number>> = { wall: 0.1, slab: 0.05, floor: 0.16, ceiling: 0.03, roof: 0.07, gutter: 0.3, stair: 0.22, element: 0.4, void: 0.14, frame: 0.18, 'leaf-open': 0.16, 'leaf-closed': 0.16, glass: 0.08, ground: 0.16, area: 0.18, barrier: 0.2, object: 0.12, trench: 0.3, footprint: 0.3 };
 /** With the ground see-through and the house solid. */
 const CLEAR: Partial<Record<Part['role'], number>> = { ground: 0.22, area: 0.26, barrier: 0.5, object: 0.4, trench: 0.3, footprint: 0.6 };
 
@@ -167,7 +169,8 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     if (role === 'void' && !cut && state.mode === 'solid' && !isSelected) return HIDDEN;
     if (part.when === 'storey' && level === null && !state.explode) return HIDDEN;
 
-    const inSystem = role === 'node' || role === 'tube' || role === 'pattern' || role === 'heated' || role === 'coverage';
+    const drawn = role === 'gutter' && (member || isSelected || model.isPartOf(e, systems));
+    const inSystem = drawn || role === 'node' || role === 'tube' || role === 'pattern' || role === 'heated' || role === 'coverage';
     const garden = part.outside && !inSystem && role !== 'found';
     if (role === 'trench' && !dug && selected !== e.id) return HIDDEN;
     if (bones && !inSystem && !isSelected && !model.isStructure(e)) return HIDDEN;
@@ -178,6 +181,8 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     } else {
       const layer = role === 'glass' ? (e.kind === 'opening' ? 'openings' : e.kind === 'wall' ? 'walls' : e.kind === 'roof' ? 'roofs' : 'elements') : LAYER[role];
       if (layer && hide.has(layer)) return HIDDEN;
+      // A gutter goes with the roof it hangs on.
+      if (role === 'gutter' && e.type === GUTTER && !showCover) return HIDDEN;
     }
     if ((role === 'ceiling' || e.kind === 'roof') && !showCover) return HIDDEN;
     if (role === 'leaf-open' || role === 'leaf-closed') {

@@ -65,7 +65,7 @@ func TestOff(t *testing.T) {
 	if len(f8.Devices) != 6 || len(f8.Nodes) != 10 || !slices.Equal(f8.Circuits, []string{"Sockets attic storey, south", "Sockets attic storey, north"}) {
 		t.Errorf("behind F8: %q, %d nodes, %q", labels(f8.Devices), len(f8.Nodes), f8.Circuits)
 	}
-	if n := len(v.Off("dev-q1").Devices); n != 19 {
+	if n := len(v.Off("dev-q1").Devices); n != 26 {
 		t.Errorf("behind the main switch: %d devices", n)
 	}
 	if v.Off("dev-nothing") != nil {

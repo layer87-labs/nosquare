@@ -2,7 +2,7 @@
  "building": {"bbox": [[0, 0, -250], [4000, 3000, 0]], "datum": {"point": "p-a1", "storey": "s-ground", "x_axis_to": "p-a2"}, "ground": null, "id": "bldg-main", "name": "New building", "north_deg": null},
  "elements": [],
  "format": "nosquare-geometry",
- "generator": {"solver": "robust-3", "tool": "nosquare", "version": "0.5.1"},
+ "generator": {"solver": "robust-3", "tool": "nosquare", "version": "0.6.0"},
  "grid": [],
  "input_hash": "3f5a550c9961bdf79c774c0a099dc0892876b646bd7b6a80478384ce1416d5c0",
  "locale": "en",
@@ -45,6 +45,6 @@
  "systems": [],
  "types": {"core:room": {"category": "room", "color": null, "ifc": "IfcSpace", "layer": "core:room", "names": {"de": "Raum", "en": "Room"}, "registered": true, "symbol": "core:room"}},
  "units": {"angle": "deg", "area": "m2", "length": "mm", "volume": "m3"},
- "version": "1.4",
+ "version": "1.5",
  "walls": []
 }

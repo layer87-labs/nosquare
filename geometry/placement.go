@@ -27,6 +27,9 @@ func (w *work) place(id string, p *building.Placement) *position {
 	if p.Host.Point != "" {
 		return w.placeOutside(id, p)
 	}
+	if p.Host.Element != "" && len(p.Host.Edge) == 2 {
+		return w.placeAtEaves(id, p)
+	}
 	rows := w.positions[id]
 	room, ends, from := p.Host.Room, p.Host.Edge, p.From
 	var element *building.Element

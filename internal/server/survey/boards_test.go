@@ -73,7 +73,7 @@ func TestWhatGoesOff(t *testing.T) {
 	if a.Boards != nil || !slices.Contains(behind, "F9") || !slices.Contains(behind, "Q4") || !slices.Contains(a.Off.Circuits, "Sockets attic storey, south") {
 		t.Errorf("F8: %q %q", behind, a.Off.Circuits)
 	}
-	if all := boardsOf(t, p, files, `{}`); len(all.Boards) != 3 {
+	if all := boardsOf(t, p, files, `{}`); len(all.Boards) != 4 {
 		t.Errorf("%d boards", len(all.Boards))
 	}
 	if one := boardsOf(t, p, files, `{"board":"n-board-upper"}`); len(one.Boards) != 1 || one.Boards[0].FedBy == "" {
@@ -207,7 +207,7 @@ func TestWriteBoard(t *testing.T) {
 	if got := ways(boardsOf(t, p, after, `{"object":"n-so-kitchen-2"}`)); !slices.Equal(got, []string{"dev-f2: F2 Q2 Q1: Socket 2", "dev-f20: F20 Q4 F8 Q1: Socket 2"}) {
 		t.Errorf("the kitchen on two breakers: %q", got)
 	}
-	if other := boardsOf(t, p, after, `{"board":"n-board"}`); len(other.Boards[0].Items) != 16 {
+	if other := boardsOf(t, p, after, `{"board":"n-board"}`); len(other.Boards[0].Items) != 21 {
 		t.Errorf("the other box has %d devices now", len(other.Boards[0].Items))
 	}
 	if confirmed, _ := changedBoard(t, p, files, `{"board":"n-board","note":"checked"}`, true); confirmed.NeedsConfirm {
@@ -245,21 +245,21 @@ func TestWriteBoard(t *testing.T) {
 // What a call changes about the box itself is in the preview, and a changed connection is no longer known for certain.
 func TestWriteBoardShowsAll(t *testing.T) {
 	p, files := pool(usual()), example(t, "detached-house")
-	files["model/systems/shed.yaml"] = []byte(`system: {id: "sys-shed", type: "elec:circuit", name: "Shed"}
+	files["model/systems/loft.yaml"] = []byte(`system: {id: "sys-loft", type: "elec:circuit", name: "Loft"}
 nodes:
-  - {id: "n-board-shed", name: "Box in the shed", type: "elec:board", ports: [{id: "in", role: "in"}],
+  - {id: "n-board-loft", name: "Box in the loft", type: "elec:board", ports: [{id: "in", role: "in"}],
      placement: {host: {room: "r-utility", edge: ["p-utility-4", "p-utility-1"]}, anchor: "p-utility-4"}}
 segments: []
 `)
-	c, after := changedBoard(t, p, files, `{"board":"n-board-shed","fed_by":"F2","rows":3,"modules":18,"note":"hello","devices":[{"kind":"breaker","label":"F50","state":"known"}]}`, true)
-	if x := c.Box; x == nil || x.Node != "n-board-shed" || x.Rows != 3 || x.Modules != 18 || x.Note != "hello" || !strings.Contains(x.FedBy, "F2") {
+	c, after := changedBoard(t, p, files, `{"board":"n-board-loft","fed_by":"F2","rows":3,"modules":18,"note":"hello","devices":[{"kind":"breaker","label":"F50","state":"known"}]}`, true)
+	if x := c.Box; x == nil || x.Node != "n-board-loft" || x.Rows != 3 || x.Modules != 18 || x.Note != "hello" || !strings.Contains(x.FedBy, "F2") {
 		t.Fatalf("%+v", c.Box)
 	}
-	c, after = changedBoard(t, p, after, `{"board":"n-board-shed","devices":[{"label":"F50","text":"Light"}]}`, true)
+	c, after = changedBoard(t, p, after, `{"board":"n-board-loft","devices":[{"label":"F50","text":"Light"}]}`, true)
 	if c.Devices[0].Device.State != "known" {
 		t.Errorf("a text changes the state to %s", c.Devices[0].Device.State)
 	}
-	c, _ = changedBoard(t, p, after, `{"board":"n-board-shed","devices":[{"label":"F50","fed_by":"dev-q3"}]}`, false)
+	c, _ = changedBoard(t, p, after, `{"board":"n-board-loft","devices":[{"label":"F50","fed_by":"dev-q3"}]}`, false)
 	if remarks := strings.Join(c.Remarks, "\n"); c.Devices[0].Device.State != "assumed" || !strings.Contains(remarks, "F50 was known") || !strings.Contains(remarks, "F50 is fed by Q3 in another box") {
 		t.Errorf("%s, %q", c.Devices[0].Device.State, c.Remarks)
 	}

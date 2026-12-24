@@ -86,7 +86,7 @@ func TestLoadExamples(t *testing.T) {
 }
 
 func TestRefused(t *testing.T) {
-	const ground, water, row = "model/storeys/ground.yaml", "model/systems/cold-water.yaml", "observations/test.jsonl"
+	const ground, water, rain, row = "model/storeys/ground.yaml", "model/systems/cold-water.yaml", "model/systems/rain-water.yaml", "observations/test.jsonl"
 	for _, test := range []struct{ name, file, old, changed, want string }{
 		{"schema error names file, path and object", ground, `name: "Kitchen"`, "name: 7",
 			"E_SCHEMA model/storeys/ground.yaml: /rooms/1/name (r-kitchen)"},
@@ -101,6 +101,12 @@ func TestRefused(t *testing.T) {
 		{"other schema version", "nosquare.yaml", "schema: 1", "schema: 2", "E_VERSION"},
 		{"repeated key", ground, `name: "Kitchen"`, "name: \"Kitchen\"\n    name: \"Kitchen\"", "E_PARSE model/storeys/ground.yaml:"},
 		{"not a number", "nosquare.yaml", "sigma: 3", "sigma: .nan", "E_SCHEMA nosquare.yaml:"},
+		{"a gutter across the roof", rain, `edge: ["p-roof-1", "p-roof-2"]}, anchor: "p-roof-1"`, `edge: ["p-roof-1", "p-roof-3"]}, anchor: "p-roof-1"`,
+			"(n-gutter-south-end): e-roof has no plane with the edge p-roof-1 and p-roof-3"},
+		{"a gutter measured from elsewhere", rain, `edge: ["p-roof-1", "p-roof-2"]}, anchor: "p-roof-1"`, `edge: ["p-roof-1", "p-roof-2"]}, anchor: "p-roof-4"`,
+			"anchor p-roof-4 is not an end of the host edge"},
+		{"a socket below the eaves", "model/systems/circuit-living.yaml", `anchor: "p-living-2"}`, `anchor: "p-living-2", from: "eaves"}`,
+			"only at the edge of a roof heights count from the eaves"},
 		{"thickness without reference surface", row, "", `{"id":"o-test-1","kind":"thickness","wall":"w-study-hall","at":"op-study-door","value":145,"source":"survey","sigma":3}`,
 			"E_SCHEMA observations/test.jsonl:1: / (o-test-1)"},
 	} {

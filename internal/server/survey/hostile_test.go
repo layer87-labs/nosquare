@@ -99,7 +99,7 @@ func TestHostileBuildings(t *testing.T) {
 		"keys, YAML":        {house(t, storey, "a: "+strings.ReplaceAll(manyKeys(5000), `"kind":"distance",`, "")), "more than 1000 keys"},
 		"huge numbers":      {house(t, rows, "["+strings.Repeat("1e300,", 100_000)+"0]"), "more than 1000 entries"},
 		"huge numbers,YAML": {house(t, storey, "a: ["+strings.Repeat("1e300,", 100_000)+"0]"), "more than 1000 entries"},
-		"many numbers":      {house(t, rows, "["+strings.Repeat("0,", 930_000)+"0]"), "more than 1000 entries"},
+		"many numbers":      {house(t, rows, "["+strings.Repeat("0,", 880_000)+"0]"), "more than 1000 entries"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			begin := time.Now()
@@ -123,7 +123,7 @@ func TestProcessIsKilledAtItsLimits(t *testing.T) {
 		want  error
 	}{
 		"time":   {site(squares(2000)), ErrTimeout},
-		"memory": {house(t, rows, "["+strings.Repeat("1e300,", 930_000)+"0]"), ErrMemory},
+		"memory": {house(t, rows, "["+strings.Repeat("1e300,", 880_000)+"0]"), ErrMemory},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := pool(open)

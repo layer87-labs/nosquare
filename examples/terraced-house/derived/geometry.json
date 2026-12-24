@@ -99,7 +99,7 @@
   }
  ],
  "format": "nosquare-geometry",
- "generator": {"solver": "robust-3", "tool": "nosquare", "version": "0.5.1"},
+ "generator": {"solver": "robust-3", "tool": "nosquare", "version": "0.6.0"},
  "grid": [],
  "input_hash": "52948ce0b2628d146c4ea1940104f48c1c776c038e7d1ef9820a8ed1c5cabd5a",
  "locale": "en",
@@ -955,7 +955,7 @@
  "properties": {
   "core.frame": {"choices": {"wood": {"de": "Holz", "en": "Wood"}}, "for": ["core:window", "core:roof_window", "core:door", "core:glass_wall", "core:curtain_wall"], "kind": "choice", "names": {"de": "Rahmen", "en": "Frame"}},
   "core.glazing": {"choices": {"single": {"de": "Einfach", "en": "Single"}}, "for": ["core:window", "core:roof_window", "core:door", "core:glass_wall", "core:curtain_wall", "core:skylight"], "kind": "choice", "names": {"de": "Verglasung", "en": "Glazing"}},
-  "core.material": {"choices": {"oak": {"de": "Eiche", "en": "Oak"}, "spruce": {"de": "Fichte", "en": "Spruce"}}, "for": ["opening", "element", "wall", "node", "segment"], "kind": "text", "names": {"de": "Material", "en": "Material"}},
+  "core.material": {"choices": {"copper": {"de": "Kupfer", "en": "Copper"}, "oak": {"de": "Eiche", "en": "Oak"}, "spruce": {"de": "Fichte", "en": "Spruce"}}, "for": ["opening", "element", "wall", "node", "segment"], "kind": "text", "names": {"de": "Material", "en": "Material"}},
   "core.socket_kind": {"choices": {"standard": {"de": "Standard", "en": "Standard"}}, "for": ["elec:socket"], "kind": "choice", "names": {"de": "Steckdosenart", "en": "Socket kind"}},
   "core.switch_kind": {"choices": {"series": {"de": "Doppelwippe", "en": "Double rocker"}, "single": {"de": "Einzelwippe", "en": "Single rocker"}}, "for": ["elec:switch"], "kind": "choice", "names": {"de": "Schalterart", "en": "Switch kind"}}
  },
@@ -6158,7 +6158,7 @@
   "plumb:wc": {"category": "node", "color": null, "ifc": "IfcSanitaryTerminal", "layer": "core:node", "names": {"de": "WC", "en": "Toilet"}, "registered": true, "symbol": "plumb:wc"}
  },
  "units": {"angle": "deg", "area": "m2", "length": "mm", "volume": "m3"},
- "version": "1.4",
+ "version": "1.5",
  "walls": [
   {
    "build_up": "b-brick",

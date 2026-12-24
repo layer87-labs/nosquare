@@ -249,6 +249,10 @@ export interface Segment extends Status {
   /** Since 1.4: parallel to `polyline`, null inside the house and at the port of a device. */
   ground?: (Ground | null)[];
   length_outside?: number;
+  /** Since 1.5, of a gutter: the part of the roof plane straight above it, m² seen from above. */
+  catchment?: { roof: string; plane: string; area: number; determined: boolean; provenance: Provenance };
+  /** Since 1.5, of a gutter: how much lower it ends than it begins, mm. */
+  fall?: { value: number; sigma: number };
   length: number;
   size: number[] | null;
   sigma: number | null;

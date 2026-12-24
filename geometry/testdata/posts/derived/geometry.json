@@ -32,7 +32,7 @@
   }
  ],
  "format": "nosquare-geometry",
- "generator": {"solver": "robust-3", "tool": "nosquare", "version": "0.5.1"},
+ "generator": {"solver": "robust-3", "tool": "nosquare", "version": "0.6.0"},
  "grid": [],
  "input_hash": "0410d58cd7ab0b184489bfa725a41ebc5068a73280e6b3cd4ebaa4de8df407c3",
  "locale": "en",
@@ -362,7 +362,7 @@
   "core:window": {"category": "opening", "color": null, "ifc": "IfcWindow", "layer": "core:opening", "names": {"de": "Fenster", "en": "Window"}, "registered": true, "symbol": "core:window"}
  },
  "units": {"angle": "deg", "area": "m2", "length": "mm", "volume": "m3"},
- "version": "1.4",
+ "version": "1.5",
  "walls": [
   {
    "build_up": "b-bearing",

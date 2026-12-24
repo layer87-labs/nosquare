@@ -66,7 +66,8 @@ func (w *work) site() {
 				continue
 			}
 			shape := w.Sound(ring)
-			if e.Type == OutbuildingType {
+			if t, _ := w.b.Registry.Type(e.Type); e.Type == OutbuildingType || t.Size != nil { // it has a height
+
 				out.Objects = append(out.Objects, w.outbuilding(e, item, ring))
 			} else {
 				out.Areas = append(out.Areas, w.area(item, ring, w.Difference(w.Difference(shape, house), above)))

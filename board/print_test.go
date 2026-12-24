@@ -51,8 +51,8 @@ func TestSheetLayout(t *testing.T) {
 			if clashes := doc.Clashes(); len(clashes) > 0 {
 				t.Errorf("%s, landscape %v: %s", lang, landscape, strings.Join(clashes, "\n"))
 			}
-			// three boxes, the big one on one page in portrait
-			if n := doc.Pages(); n < 3 || n > 4 {
+			// four boxes, the big one on one page in portrait
+			if n := doc.Pages(); n < 4 || n > 5 {
 				t.Errorf("%s, landscape %v: %d pages", lang, landscape, n)
 			}
 			var content bytes.Buffer
@@ -138,7 +138,7 @@ func TestSheetSays(t *testing.T) {
 	}
 }
 
-// The box of the example, 18 devices and an actuator with 8 outputs, fits on one sheet.
+// The box of the example, 23 devices in four rows and an actuator with 8 outputs, fits on one sheet.
 func TestSheetOnOnePage(t *testing.T) {
 	for _, lang := range []string{"en", "de"} {
 		doc, err := detached(t, lang).document(Print{Boards: []string{"n-board"}})

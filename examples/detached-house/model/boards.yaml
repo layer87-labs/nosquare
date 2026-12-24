@@ -1,6 +1,6 @@
 boards:
   - node: "n-board"
-    rows: 3
+    rows: 4
     modules: 12
     date: "2026-12-24"
     devices:
@@ -189,6 +189,72 @@ boards:
         fed_by: "dev-q3"
         circuits: ["sys-circuit-outdoors"]
         state: "known"
+      - id: "dev-q5"
+        kind: "rcd"
+        label: "Q5"
+        row: 4
+        slot: 1
+        width: 4
+        poles: 3
+        neutral: true
+        rating: 40
+        residual_ma: 30
+        residual_type: "A"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-q1"
+        state: "known"
+      - id: "dev-f13"
+        kind: "breaker"
+        label: "F13"
+        row: 4
+        slot: 5
+        width: 3
+        poles: 3
+        rating: 16
+        characteristic: "C"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-q5"
+        circuits: ["sys-circuit-wallbox"]
+        state: "known"
+      - id: "dev-f14"
+        kind: "breaker"
+        label: "F14"
+        text: "Sub-board garden shed"
+        row: 4
+        slot: 8
+        width: 3
+        poles: 3
+        rating: 25
+        characteristic: "C"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-q1"
+        state: "known"
+      - id: "dev-f15"
+        kind: "breaker"
+        label: "F15"
+        row: 4
+        slot: 11
+        width: 1
+        poles: 1
+        rating: 10
+        characteristic: "B"
+        phases: ["L1"]
+        fed_by: "dev-q5"
+        circuits: ["sys-circuit-front-garden"]
+        state: "known"
+      - id: "dev-f16"
+        kind: "breaker"
+        label: "F16"
+        row: 4
+        slot: 12
+        width: 1
+        poles: 1
+        rating: 16
+        characteristic: "B"
+        phases: ["L2"]
+        fed_by: "dev-q5"
+        circuits: ["sys-circuit-cistern-pump"]
+        state: "known"
   - node: "n-board-upper"
     rows: 2
     modules: 12
@@ -267,6 +333,39 @@ boards:
         state: "unknown"
       - {id: "dev-free-2", kind: "free", row: 1, slot: 11, width: 2, state: "known"}
       - {id: "dev-free-3", kind: "free", row: 2, slot: 1, width: 12, state: "known"}
+  - node: "n-board-shed"
+    rows: 1
+    modules: 8
+    fed_by: "dev-f14"
+    date: "2026-12-24"
+    devices:
+      - id: "dev-q6"
+        kind: "rcd"
+        label: "Q6"
+        row: 1
+        slot: 1
+        width: 4
+        poles: 3
+        neutral: true
+        rating: 40
+        residual_ma: 30
+        residual_type: "A"
+        phases: ["L1", "L2", "L3"]
+        state: "known"
+      - id: "dev-f17"
+        kind: "breaker"
+        label: "F17"
+        row: 1
+        slot: 5
+        width: 1
+        poles: 1
+        rating: 16
+        characteristic: "B"
+        phases: ["L1"]
+        fed_by: "dev-q6"
+        circuits: ["sys-circuit-shed"]
+        state: "known"
+      - {id: "dev-free-4", kind: "free", row: 1, slot: 6, width: 3, state: "known"}
   - node: "n-rack"
     rows: 1
     modules: 24

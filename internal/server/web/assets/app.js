@@ -34,9 +34,9 @@
     if (document.body.matches('.page-view, .page-example')) {
       const viewer = document.querySelector('nosquare-viewer');
       if (viewer) {
-        if (location.hash.length > 1) viewer.setAttribute('view', location.hash.slice(1));
+        if (location.hash.includes('=')) viewer.setAttribute('view', location.hash.slice(1));
         addEventListener('nosquare-view', ({ detail: { view } }) => history.replaceState(null, '', location.pathname + location.search + (view && '#' + view)));
-        addEventListener('hashchange', () => { viewer.view = location.hash.slice(1); });
+        addEventListener('hashchange', () => { if (!location.hash || location.hash.includes('=')) viewer.view = location.hash.slice(1); }); // #main is the skip link
         addEventListener('keydown', (event) => { if (event.target === document.body) viewer.handleKey?.(event); });
       }
     }

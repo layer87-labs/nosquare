@@ -7,6 +7,7 @@ import (
 	"encoding/xml"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"slices"
 	"strings"
@@ -394,8 +395,8 @@ func TestPushButtonFrames(t *testing.T) {
 		}
 		return list.Totals[0].Count
 	}
-	if n := frames(); n != 40 {
-		t.Errorf("%v frames, want 40", n)
+	if n := frames(); n != 41 {
+		t.Errorf("%v frames, want 41", n)
 	}
 	b, _ := load(t, store)
 	for _, f := range []building.Fitting{
@@ -407,7 +408,59 @@ func TestPushButtonFrames(t *testing.T) {
 		}
 		b, _ = load(t, store)
 	}
-	if n := frames(); n != 42 {
-		t.Errorf("%v frames, want 42", n)
+	if n := frames(); n != 43 {
+		t.Errorf("%v frames, want 43", n)
+	}
+}
+
+// By hand: two gutters of 11.07 m with 16 brackets each, two downpipes of 3.96 m with two bends and 3 brackets each.
+func TestGuttersAndDownpipes(t *testing.T) {
+	b, g := load(t, example(t, "detached-house"))
+	for kind, want := range map[string]struct {
+		unit  string
+		count float64
+	}{
+		"plumb:gutter": {"m", 22.14}, "plumb:gutter_bracket": {"pcs", 32},
+		"plumb:rain_pipe": {"m", 7.92}, "plumb:rain_pipe_bracket": {"pcs", 6}, "plumb:rain_pipe_bend": {"pcs", 4},
+	} {
+		list, err := quantity.Of(b, g, quantity.Selection{Types: []string{kind}}, "en")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(list.Totals) != 1 || list.Totals[0].Unit != want.unit || math.Abs(list.Totals[0].Count-want.count) > 0.03 {
+			t.Errorf("%s: %+v, want %v %s", kind, list.Totals, want.count, want.unit)
+		}
+		// nobody recorded the way of the downpipes, so their bends are assumed
+		if assumed := list.Lines[0].Basis.Assumed > 0; assumed != (kind == "plumb:rain_pipe_bend") {
+			t.Errorf("%s: %+v", kind, list.Lines[0].Basis)
+		}
+	}
+	// one that is led over a point of the plot still counts once
+	store := example(t, "detached-house")
+	const file = "model/systems/rain-water.yaml"
+	in, err := store.Open(t.Context(), file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := io.ReadAll(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const pipe = "    to: \"n-downpipe/in\"\n    route: []"
+	if !bytes.Contains(text, []byte(pipe)) {
+		t.Fatal("no downpipe without a route")
+	}
+	if err := store.Write(t.Context(), file, bytes.Replace(text, []byte(pipe), []byte("    to: \"n-downpipe/in\"\n    route: [{via: \"p-rain-1\"}]"), 1)); err != nil {
+		t.Fatal(err)
+	}
+	b, g = load(t, store)
+	list, err := quantity.Of(b, g, quantity.Selection{Types: []string{"plumb:rain_pipe"}}, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range list.Lines {
+		if x.Group != quantity.Plumbing {
+			t.Errorf("counted again: %+v", x)
+		}
 	}
 }

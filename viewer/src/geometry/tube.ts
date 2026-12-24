@@ -28,6 +28,45 @@ function profile(size: number[], sides: number): [number, number][] {
   });
 }
 
+/** A half-round gutter along a line that is its rim: open at the top, closed at both ends, seen from both sides. */
+export function pushGutter(mesh: Mesh, line: P3[], width: number, sides = 7): number[] {
+  const heights: number[] = [];
+  const put = (corners: P3[], normal: P3, z: number) => {
+    for (const p of corners) {
+      mesh.position.push(...p);
+      mesh.normal.push(...normal);
+      mesh.shade.push(1);
+      heights.push(z);
+    }
+  };
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [a, b] = [line[i], line[i + 1]];
+    const flat: P3 = [b[0] - a[0], b[1] - a[1], 0];
+    if (length(flat) < 1) continue;
+    const dir = unit(flat);
+    const side: P3 = [-dir[1], dir[0], 0];
+    const at = (end: P3, k: number, r: number): P3 => {
+      const w = (k / sides) * Math.PI;
+      return add(end, [side[0] * Math.cos(w) * r, side[1] * Math.cos(w) * r, -Math.sin(w) * r]);
+    };
+    const [outer, inner] = [width / 2, width / 2 - 6];
+    for (let k = 0; k < sides; k++) {
+      const middle = ((k + 0.5) / sides) * Math.PI;
+      const n: P3 = [side[0] * Math.cos(middle), side[1] * Math.cos(middle), -Math.sin(middle)];
+      for (const [r, turn] of [[outer, false], [inner, true]] as const) {
+        const [p, q, s, t] = [at(a, k, r), at(b, k, r), at(b, k + 1, r), at(a, k + 1, r)];
+        put(turn ? [p, q, s, p, s, t] : [p, s, q, p, t, s], turn ? scale(n, -1) : n, a[2]);
+      }
+      for (const [end, normal, turn] of [[a, scale(dir, -1), true], [b, dir, false]] as const) {
+        const tri = [end, at(end, k, outer), at(end, k + 1, outer)];
+        put(turn ? tri : [tri[0], tri[2], tri[1]], normal, a[2]);
+        put(turn ? [tri[0], tri[2], tri[1]] : tri, scale(normal, -1), a[2]);
+      }
+    }
+  }
+  return heights;
+}
+
 /**
  * Sweeps a profile along a polyline with mitred bends, so pipes keep their width around every corner.
  * Returns for each new vertex the height of the path point it belongs to.

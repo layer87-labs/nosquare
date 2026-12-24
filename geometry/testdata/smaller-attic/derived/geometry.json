@@ -2,7 +2,7 @@
  "building": {"bbox": [[0, 0, -250], [6000, 4000, 6500]], "datum": {"point": "p-low-0-0", "storey": "s-low", "x_axis_to": "p-low-6-0"}, "ground": null, "id": "bldg-test", "name": "Test", "north_deg": null},
  "elements": [],
  "format": "nosquare-geometry",
- "generator": {"solver": "robust-3", "tool": "nosquare", "version": "0.5.1"},
+ "generator": {"solver": "robust-3", "tool": "nosquare", "version": "0.6.0"},
  "grid": [],
  "input_hash": "b862a79940e291e54b81482aae78209dd5972e481d65bf6e18032b7f5203d7e7",
  "locale": "en",
@@ -118,7 +118,7 @@
   "core:wall": {"category": "wall", "color": null, "ifc": "IfcWall", "layer": "core:wall", "names": {"de": "Wand", "en": "Wall"}, "registered": true, "symbol": "core:wall"}
  },
  "units": {"angle": "deg", "area": "m2", "length": "mm", "volume": "m3"},
- "version": "1.4",
+ "version": "1.5",
  "walls": [
   {
    "build_up": null,

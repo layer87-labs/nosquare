@@ -7,6 +7,7 @@ import { type Entity, isOutside, type Model, nodeOf, type Trace } from '../model
 import { isInternal, propertyName, propertyText, propsOf } from '../properties.ts';
 import { PROVENANCE_COLORS } from '../scene/styles.ts';
 import type { Format } from '../units.ts';
+import { gutterFall, RAIN_PIPE, GUTTER, waterWay } from '../water.ts';
 import { h, icon } from './dom.ts';
 import { lineName } from './lines.ts';
 
@@ -42,6 +43,8 @@ export interface DetailContext {
   actions: DetailActions;
 }
 
+/** Devices named on the way of the water, each direction. */
+const WAY = 8;
 const PROP_HIDDEN = new Set(['core.size', 'core.sashes']);
 const SOURCE_COLORS: Record<string, string> = { survey: PROVENANCE_COLORS.survey, lidar: PROVENANCE_COLORS.survey, plan: PROVENANCE_COLORS.plan, photo: PROVENANCE_COLORS.plan, statement: PROVENANCE_COLORS.plan, assumption: PROVENANCE_COLORS.assumed };
 
@@ -224,7 +227,8 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       const d = e.data;
       if (d.surface) row(f.heatedArea, `${format.number(d.surface.area, 1)} m²`);
       else {
-        if (!d.ground) row(f.mounting, format.length(d.mounting_height));
+        if (d.room === '' && !d.ground) row(t.aboveGround, model.geo.building.ground?.value != null ? format.length(d.position[2] - model.geo.building.ground.value) : null);
+        else if (!d.ground) row(f.mounting, format.length(d.mounting_height));
         else if (d.ground.depth === null && d.mounting_height > 0) row(t.aboveGround, format.length(d.mounting_height - (d.size[2] ?? 0) / 2));
         else row(t.depth, d.ground.depth === null ? t.depthUnknown : number(d.ground.depth, d.ground.depth_sigma, d.ground.depth_provenance));
         size(d.size, [f.width, f.depth, f.height]);
@@ -247,6 +251,11 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       if (d.length_outside && d.length - d.length_outside > 1) row(t.outdoors, format.length(d.length_outside));
       if (d.size?.length === 1) row(f.diameter, `${format.number(d.size[0], 0)} mm`);
       else if (d.size) row(f.crossSection, `${d.size.map((v) => format.number(v, 0)).join(' × ')} mm`);
+      if (d.type === GUTTER) {
+        const fall = gutterFall(model, d);
+        const way = fall === null || !fall.outlet || Math.abs(fall.perMetre) < 0.05 ? '' : fall.perMetre > 0 ? t.water.toOutlet : t.water.fromOutlet;
+        row(f.slope, fall === null ? t.water.noFall : fall.uneven ? t.water.uneven : `${format.number(Math.abs(fall.perMetre), 1)} mm/m ${way}${fall.uncertain ? ` (${t.water.fallUncertain})` : ''}`);
+      }
       row(f.from, link(nodeOf(d.from)));
       row(f.to, link(nodeOf(d.to)));
       crossed(d.id);
@@ -277,6 +286,18 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
   if (storey) row(f.storey, model.name(storey, lang));
   if (e.system) row(f.system, model.name(e.system, lang) === model.typeName(e.system.type, lang) ? model.name(e.system, lang) : `${model.name(e.system, lang)} · ${model.typeName(e.system.type, lang)}`);
 
+  const way = waterWay(model, e);
+  if (way) {
+    const shown = (ids: string[]) => [list(ids.slice(0, WAY)), ids.length > WAY ? h('p', { class: 'muted' }, t.water.more(ids.length - WAY)) : null];
+    if (way.roof !== null && (e.system?.type === 'plumb:rain_water' || e.type === GUTTER || e.type === RAIN_PIPE)) {
+      const { area, partial, assumed } = way.roof;
+      const square = `${assumed ? '~ ' : ''}${format.number(area, 1)}`;
+      section(t.water.rain, h('p', {}, area === 0 ? t.water.unknownRoof : (partial ? t.water.perMmPartly : t.water.perMm)(square)), assumed ? h('p', { class: 'warn' }, t.water.assumedRoof) : null, h('p', { class: 'muted' }, t.water.estimate));
+    }
+    if (way.from.length) section(t.water.from, ...shown(way.from));
+    if (way.to.length) section(t.water.to, ...shown(way.to));
+    if (way.lines.length > 1) section(t.water.way, h('button', { class: 'btn', onclick: () => actions.show([...way.from, ...way.to, ...way.lines]) }, icon('layers', 14), t.water.show));
+  }
   if (c.trace) {
     const ids = c.scope === 'run' ? c.trace.run : c.trace.path;
     const total = ids.reduce((s, id) => s + (model.entities.get(id)?.kind === 'segment' ? (model.entities.get(id)!.data as { length: number }).length : 0), 0);

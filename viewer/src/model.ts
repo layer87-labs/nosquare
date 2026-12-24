@@ -110,7 +110,7 @@ export class Model {
       if (Math.max(...d.solids.flatMap((s) => s.top.map((p) => p[2]))) > Math.max(...ceilings) + 1) this.overhead.add(d.id);
     }
     for (const system of geo.systems) {
-      for (const d of system.nodes) put({ kind: 'node', id: d.id, type: d.type, storey: d.storey || null, rooms: d.ground ? [] : known([d.room ?? this.roomBefore(d)]), status: d, sigma: d.sigma, system, data: d });
+      for (const d of system.nodes) put({ kind: 'node', id: d.id, type: d.type, storey: d.storey || null, rooms: d.ground || d.room === '' ? [] : known([d.room ?? this.roomBefore(d)]), status: d, sigma: d.sigma, system, data: d });
     }
     for (const system of geo.systems) {
       for (const d of system.segments) {

@@ -1,0 +1,21 @@
+system:
+  id: "sys-circuit-cistern-pump"
+  type: "elec:circuit"
+  name: "Cistern pump"
+  names: {de: "Zisternenpumpe"}
+  source: "n-board"
+nodes: []
+segments:
+  - id: "g-pump-supply"
+    type: "elec:cable"
+    from: "n-board/out-13"
+    to: "n-pump/power"
+    route:
+      - {via: "p-power-in"}
+      - {via: "p-power-corner"}
+      - {via: "p-power-wall"}
+      - {via: "p-power-out"}
+      - {via: "p-power-1"}
+      - {via: "p-cable-1"}
+      - {via: "p-cable-2"}
+    props: {elec.cable: "NYY-J 3x2.5", core.size: [14], site.conduit: "DN 50"}

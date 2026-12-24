@@ -2229,7 +2229,7 @@
   }
  ],
  "format": "nosquare-geometry",
- "generator": {"solver": "robust-3", "tool": "nosquare", "version": "0.5.1"},
+ "generator": {"solver": "robust-3", "tool": "nosquare", "version": "0.6.0"},
  "grid": [
   {"id": "ax-1", "line": [[450, 0], [450, 25200]], "name": "1"},
   {"id": "ax-2", "line": [[8550, 0], [8550, 25200]], "name": "2"},
@@ -65634,7 +65634,7 @@
   "plumb:wc": {"category": "node", "color": null, "ifc": "IfcSanitaryTerminal", "layer": "core:node", "names": {"de": "WC", "en": "Toilet"}, "registered": true, "symbol": "plumb:wc"}
  },
  "units": {"angle": "deg", "area": "m2", "length": "mm", "volume": "m3"},
- "version": "1.4",
+ "version": "1.5",
  "walls": [
   {
    "build_up": "b-facade",

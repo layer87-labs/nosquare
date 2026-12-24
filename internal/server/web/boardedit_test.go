@@ -98,11 +98,11 @@ func TestBoardEnteredInTheBrowser(t *testing.T) {
 		return ada.post(path, "head", read().Head, "board", string(data), "name", "Garage box").Status
 	}
 	for _, label := range []string{"f1", first} { // the id finds the device as well
-		if code := send(map[string]any{"board": node, "devices": []map[string]any{{"kind": "breaker", "label": label, "text": "garden", "row": 1, "slot": 1, "width": 1}}}); code != http.StatusUnprocessableEntity {
+		if code := send(map[string]any{"board": node, "devices": []map[string]any{{"kind": "breaker", "label": label, "text": "greenhouse", "row": 1, "slot": 1, "width": 1}}}); code != http.StatusUnprocessableEntity {
 			t.Errorf("%s twice: %d", label, code)
 		}
 	}
-	if page := ada.get("/buildings/" + house + "/boards").Body; !strings.Contains(page, "sockets") || strings.Contains(page, "garden") {
+	if page := ada.get("/buildings/" + house + "/boards").Body; !strings.Contains(page, "sockets") || strings.Contains(page, "greenhouse") {
 		t.Error("the device that was there has changed")
 	}
 	// a corner twice, two corners without a wall between them, a name without end

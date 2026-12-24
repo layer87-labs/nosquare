@@ -2,7 +2,7 @@
  "conflicts": [],
  "defaults": [],
  "folded_rooms": [],
- "input_hash": "fd5877bd62d2ee8ba15e36ec4517149b541b006482858b2f8f16dca5d7095f1d",
+ "input_hash": "9a8eb25c28c54a60f832152e30bccef6c10c818eb2d392670c0f7e6508a8dc6e",
  "largest_residuals": [
   {"id": "o-2026-04-18-garden-011", "residual": -36.4, "sigma": 30, "standardized": -1.6},
   {"id": "o-2026-04-18-garden-077", "residual": -23.7, "sigma": 20, "standardized": -1.8},
@@ -42,7 +42,7 @@
   },
   "storeys": {"s-ground": {"grade": "view", "sigma": 43.4}, "s-upper": {"grade": "view", "sigma": 44.3}}
  },
- "redundancy": {"checkable": 181, "measurements": 348},
+ "redundancy": {"checkable": 181, "measurements": 436},
  "scatter": 1,
  "skipped": [],
  "straightness": 3,

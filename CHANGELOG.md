@@ -5,9 +5,20 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 ## Unreleased
 
 - The page of a building shows a still picture of the 3D view. A click opens the view over the whole window, on a computer in a new tab, with the name of the building as the way back. Tasks and picture stand side by side, and points not determined yet are a line below the name instead of a yellow box.
-- Links to the 3D view carry what is marked: from distribution boards, quantities, the to-do list and "What lies here", and new from each found line. The address of the full view follows what you look at, so it can be copied.
+- Links to the 3D view carry what is marked: from distribution boards, quantities, the to-do list and "What lies here", and new from each found line. The address of the full view follows what you look at, so it can be copied for people who are signed in.
 - Names of storeys are cut later in the 3D view.
 - On Linux the pages no longer take over a monospace font of the desktop.
+
+## 0.6.0 (2026-12-24)
+
+Rain water, from the roof to the garden. There is no migration, see [Upgrade and rollback](docs/operations.md#upgrade-and-rollback).
+
+- Gutters and downpipes can be recorded as parts of a house: at the eaves, with height, fall, diameter and material. They are in the 3D view, in elevations, floor plans and site plans, and in the bill of quantities with metres, bends and brackets. A house without them stays as it is.
+- A click on a gutter, pipe, cistern, pump or sprinkler tells where the water comes from and where it goes, across all systems, and shows the whole way. For rain water it says how many litres a millimetre of rain brings at most from the roof above the gutters, and says so when something on the way is not recorded.
+- New kinds of things: rain water filter, pump, wallbox, path light, robot mower dock with boundary wire, raised bed, compost and sandpit.
+- The example house has a garden worth looking at: gutters and downpipes, filter, cistern with pump and overflow to a soakaway, a shed with its own sub-board, path lights, a door station at the garden gate, a wallbox, a robot mower, raised beds and a tap at the terrace. The lines have a depth and a fuse; two depths are left unknown, as in a real garden.
+- The sheet with the trenches in section goes on in a second row instead of growing wider than any printer. The sheet for the door of a box with four rows fits on one page.
+- `geometry.json` is format 1.5: gutters have a `catchment` and a `fall`.
 
 ## 0.5.1 (2026-12-24)
 

@@ -106,6 +106,25 @@ export function fixtureParts(type: string, low: P3, direction: [number, number],
       { color: 'ceramic', solids: [box(0, d * 0.4, w, d * 0.35, h * 0.05, h * 0.12), box(0, d * 0.4, w, d * 0.35, h * 0.88, h * 0.95)] },
     ];
   }
+  if (kind === 'path_luminaire') {
+    return [
+      { color: 'dark', solids: [prism(disc(0, d / 2, w * 0.28, 10), 0, h * 0.72), prism(disc(0, d / 2, w / 2, 12), h * 0.94, h)] },
+      { color: 'lamp', solids: [prism(disc(0, d / 2, w * 0.4, 12), h * 0.72, h * 0.94)] },
+    ];
+  }
+  if (kind === 'wallbox') {
+    return [
+      { color: 'ceramic', solids: [box(0, 0, w, d * 0.7, 0, h)] },
+      { color: 'dark', solids: [box(0, d * 0.7, w * 0.7, d * 0.1, h * 0.55, h * 0.9), upright(0, h * 0.28, w * 0.22, d * 0.7, d)] },
+    ];
+  }
+  if (kind === 'mower_dock') {
+    const mower = rounded(w * 0.8, d * 0.22, d, 60, w * 0.3);
+    return [
+      { color: 'dark', solids: [box(0, 0, w, d, 0, 25), box(0, 0, w * 0.35, d * 0.15, 25, h)] },
+      { color: 'device', solids: [prism(mower, 60, h * 0.72, rounded(w * 0.66, d * 0.28, d * 0.94, 50, w * 0.25))] },
+    ];
+  }
   if (kind === 'cooktop') {
     const r = Math.min(w, d);
     const spots: [number, number, number][] = [[-0.25, 0.28, 0.13], [0.25, 0.28, 0.17], [-0.25, 0.72, 0.17], [0.25, 0.72, 0.13]];

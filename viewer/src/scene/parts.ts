@@ -2,10 +2,11 @@ import type { Layer, Node, P3, Room, Solid, Surface } from '../contract.ts';
 import { featureEdges, objectEdges } from '../geometry/edges.ts';
 import { boxSolid, clampSolid, cylinderSolid, emptyMesh, type Mesh, placeSolids, pushPrism, pushRing, pushTriangle, uncoveredSides } from '../geometry/mesh.ts';
 import { openingParts } from '../geometry/opening.ts';
-import { pushTube } from '../geometry/tube.ts';
+import { pushGutter, pushTube } from '../geometry/tube.ts';
 import { foundShape, pieces } from './found.ts';
 import { type Entity, inGarden, inRing, type Model } from '../model.ts';
 import { runsOf, terrainAt } from '../ground.ts';
+import { GUTTER, RAIN_PIPE } from '../water.ts';
 import type { PartInput, Role } from './batch.ts';
 import { BELOW_FLOOR, Covered } from './covered.ts';
 import { type FixturePart, fixtureParts } from './fixtures.ts';
@@ -59,6 +60,7 @@ function shift(ring: P3[], dz: number): P3[] {
 /** Colour of a device as it looks in the room; the colour of its system is used when that layer is on. */
 function deviceColor(type: string): string {
   if (/luminaire|spotlight/.test(type)) return 'lamp';
+  if (/gutter|downpipe/.test(type)) return 'metal';
   if (/wc|basin|bathtub|shower|urinal|sink|radiator|socket|switch|push_button|outlet|blank_box|presence|access_point|diffuser|room_controller/.test(type)) return 'ceramic';
   return 'device';
 }
@@ -73,11 +75,16 @@ export function nodeParts(n: Node): FixturePart[] {
 
 function nodeSolids(n: Node): Solid[] {
   const [w = 80, d = 40, h = 80] = n.size;
+  if (/gutter_(end|outlet)$/.test(n.type)) {
+    // hangs below the rim of the gutter, which is its place
+    if (w !== d) return [boxSolid([n.position[0] + (n.direction[1] * d) / 2, n.position[1] - (n.direction[0] * d) / 2, n.position[2] - h], n.direction, w, d, h)];
+    return [cylinderSolid([n.position[0], n.position[1], n.position[2] - 70 - h], w / 2, h, 14)];
+  }
   const round = /luminaire|spotlight|access_point|presence|smoke|detector/.test(n.type) && w === d;
   // Up to version 1.0 nothing said how a device is mounted; only round ones were taken by their middle.
   const forward = n.mount && n.mount !== 'wall' && !round && !/junction$/.test(n.type) ? -d / 2 : 0;
   const low: P3 = [n.position[0] - n.direction[1] * forward, n.position[1] + n.direction[0] * forward, n.position[2] - h / 2];
-  if (round || (n.ground && w === d && /sprinkler|cistern|soakaway|downpipe/.test(n.type))) return [cylinderSolid(n.ground ? [n.position[0], n.position[1], low[2]] : low, w / 2, h, 24)];
+  if (round || (n.ground && w === d && /sprinkler|cistern|soakaway|downpipe|pump|rain_filter/.test(n.type))) return [cylinderSolid(n.ground ? [n.position[0], n.position[1], low[2]] : low, w / 2, h, 24)];
   if (/junction$/.test(n.type)) return [cylinderSolid(low, Math.min(w, 70) / 2, Math.min(h, 70), 12)];
   const back = (depth: number, up = 0): P3 => [low[0] - n.direction[1] * depth, low[1] + n.direction[0] * depth, low[2] + up];
   if (/storage|tank/.test(n.type) && w === d) return [cylinderSolid(back(d / 2), w / 2, h, 28)];
@@ -107,6 +114,22 @@ export function wallBases(model: Model): { wall: string; storey: string; solids:
       })
       .map((ring): Solid => ({ role: 'body', bottom: ring.map((p): P3 => [p[0], p[1], low]), top: ring.map((p): P3 => [p[0], p[1], base]) }));
     return solids.length ? [{ wall: w.id, storey: w.storey, solids }] : [];
+  });
+}
+
+/** What lies in a raised bed or a sandpit, and how far below the rim, mm. Above it, so that it is seen, when negative. */
+const fillings: Record<string, { color: string; below: number }> = {
+  'site:raised_bed': { color: 'planting', below: -60 }, 'site:sandbox': { color: 'sand', below: -4 }, 'site:compost': { color: 'dark_wood', below: -40 },
+};
+function filling(solids: Solid[], below: number): Solid[] {
+  return solids.map((s) => {
+    const c = [0, 1].map((k) => s.top.reduce((n, p) => n + p[k], 0) / s.top.length);
+    const inner = s.top.map((p): P3 => {
+      const reach = Math.hypot(p[0] - c[0], p[1] - c[1]);
+      const k = Math.max(0.5, 1 - 130 / (reach || 1));
+      return [c[0] + (p[0] - c[0]) * k, c[1] + (p[1] - c[1]) * k, p[2]];
+    });
+    return { role: 'body', bottom: inner, top: shift(inner, -below) };
   });
 }
 
@@ -339,12 +362,28 @@ export function buildParts(model: Model): PartInput[] {
         continue;
       }
       for (const p of nodeParts(n)) solidsPart(e, 'node', p.color, p.solids, at, { layerColor: color, outside: !!n.ground });
+      if (n.ground && /intercom$/.test(n.type) && n.mounting_height - n.size[2]! / 2 > 100) {
+        // Stands free: a post carries it.
+        const foot: P3 = [n.position[0], n.position[1], n.ground.terrain];
+        solidsPart(e, 'node', 'metal', [boxSolid(foot, n.direction, 70, 70, n.position[2] - n.size[2]! / 2 - n.ground.terrain, true)], at, { layerColor: color, outside: true, edges: [] });
+      }
       if (n.coverage && geo.site) {
         const ring = n.coverage.map((p): P3 => [p[0], p[1], (terrainAt(geo.site!, p) ?? n.ground?.terrain ?? n.position[2]) + 40]);
         parts.push({ entity: e, role: 'coverage', color, mesh: emptyMesh(), edges: ringEdges(ring), levels: at, dashed: true, outside: true });
       }
     }
     for (const g of system.segments) {
+      if (g.type === GUTTER || g.type === RAIN_PIPE) {
+        // Part of the house: there without its lines being switched on.
+        const e = entity(g.id);
+        const mesh = emptyMesh();
+        const width = g.size?.[0] ?? (g.type === GUTTER ? 150 : 100);
+        const heights = g.type === GUTTER ? pushGutter(mesh, g.polyline, width) : pushTube(mesh, g.polyline, [width], 10);
+        const levels = [...new Set(g.polyline.map((p) => model.levelAt(p[2])))].sort((a, b) => a - b);
+        const metal = typeof g.props['core.material'] === 'string' ? materialColor(model, g.props['core.material'], 'metal') : 'metal';
+        parts.push({ entity: e, role: 'gutter', color: metal, layerColor: color, mesh, levels, vertexLevels: heights.map((z) => model.levelAt(z)), dashed: dashedOf(e) });
+        continue;
+      }
       // Thin runs are drawn thicker than they are: at 1:1 they would vanish at building scale.
       const flue = (g.size?.length ?? 0) > 1;
       const least = system.type.startsWith('elec') || system.type.startsWith('net') ? 22 : 30;
@@ -398,6 +437,12 @@ export function buildParts(model: Model): PartInput[] {
     for (const o of site.objects) {
       const e = entity(o.id);
       if (o.type !== 'site:tree') {
+        const top = fillings[o.type];
+        if (top) solidsPart(e, 'object', top.color, filling(o.solids, top.below), [0], { ...outside, edges: [] });
+        if (typeof o.props['core.material'] === 'string') {
+          solidsPart(e, 'object', materialColor(model, o.props['core.material'], typeColor(o.type)), o.solids, [0], outside);
+          continue;
+        }
         solidsPart(e, 'object', typeColor(o.type), o.solids, [0], outside);
         continue;
       }

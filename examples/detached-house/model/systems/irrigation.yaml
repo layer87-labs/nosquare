@@ -4,31 +4,22 @@ system:
   name: "Irrigation"
   names: {de: "Bewässerung"}
   medium: "water"
-  source: "n-irrigation-valve"
-  fed_by: "sys-cold-water"
-points:
-  - id: "p-irrigation-wall"
-    kind: "route"
-    placement: {host: {room: "r-utility", edge: ["p-utility-2", "p-utility-3"]}, anchor: "p-utility-2"}
+  source: "n-pump"
+  fed_by: "sys-rain-water"
 nodes:
-  - id: "n-irrigation-valve"
-    type: "plumb:shut_off_valve"
-    name: "Garden water shut-off"
-    names: {de: "Absperrung Gartenwasser"}
-    placement: {host: {room: "r-utility", edge: ["p-utility-2", "p-utility-3"]}, anchor: "p-utility-2"}
-    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}]
-    props: {plumb.flow: 45}
+  - id: "n-pump"
+    type: "plumb:pump"
+    name: "Pump in the cistern"
+    names: {de: "Pumpe in der Zisterne"}
+    placement: {host: {point: "p-pump"}}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}, {id: "power", role: "in"}]
+    props: {plumb.flow: 60}
   - id: "n-valve-box"
     type: "plumb:valve_box"
     name: "Valve box"
     names: {de: "Ventilkasten"}
     placement: {host: {point: "p-water-2"}}
-    ports:
-      - {id: "in", role: "in"}
-      - {id: "out-1", role: "out"}
-      - {id: "out-2", role: "out"}
-      - {id: "out-3", role: "out"}
-      - {id: "out-4", role: "out"}
+    ports: [{id: "in", role: "in"}, {id: "out-1", role: "out"}, {id: "out-2", role: "out"}, {id: "out-3", role: "out"}]
   - id: "n-valve-south"
     type: "plumb:zone_valve"
     name: "Zone 1: lawn south"
@@ -87,18 +78,20 @@ nodes:
     names: {de: "Ende Tropfschlauch"}
     placement: {host: {point: "p-drip-2"}}
     ports: [{id: "in", role: "in"}]
-  - id: "n-garden-hydrant"
-    type: "plumb:garden_hydrant"
-    name: "Water point west"
-    names: {de: "Wassersteckdose West"}
-    placement: {host: {point: "p-hydrant"}}
-    ports: [{id: "in", role: "in"}]
 segments:
-  - id: "g-irrigation-main"
+  - id: "g-pump-suction"
     type: "plumb:pipe"
-    from: "n-irrigation-valve/out"
+    from: "n-cistern/out"
+    to: "n-pump/in"
+    route: []
+    props: {core.size: [32], core.material: "PE"}
+  - id: "g-irrigation-pressure"
+    type: "plumb:pipe"
+    name: "Pressure pipe to the valve box"
+    names: {de: "Druckleitung zum Ventilkasten"}
+    from: "n-pump/out"
     to: "n-valve-box/in"
-    route: [{via: "p-irrigation-wall"}, {via: "p-water-out"}, {via: "p-water-1"}]
+    route: [{via: "p-pressure"}]
     props: {core.size: [32], core.material: "PE"}
   - id: "g-irrigation-v1"
     type: "plumb:pipe"
@@ -154,9 +147,3 @@ segments:
     to: "n-drip-end/in"
     route: []
     props: {core.size: [16], plumb.flow: 12}
-  - id: "g-hydrant"
-    type: "plumb:pipe"
-    from: "n-valve-box/out-4"
-    to: "n-garden-hydrant/in"
-    route: [{via: "p-hydrant-1"}]
-    props: {core.size: [25], core.material: "PE"}

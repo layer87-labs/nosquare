@@ -1,0 +1,29 @@
+system:
+  id: "sys-supply-shed"
+  type: "elec:supply"
+  name: "Supply of the garden shed"
+  names: {de: "Zuleitung Gartenhaus"}
+  source: "n-board"
+nodes:
+  - id: "n-board-shed"
+    type: "elec:board"
+    name: "Sub-board garden shed"
+    names: {de: "Unterverteiler Gartenhaus"}
+    placement: {host: {point: "p-shed-board"}, turn: 90}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}, {id: "out-2", role: "out"}]
+segments:
+  - id: "g-supply-3"
+    type: "elec:cable"
+    from: "n-board/sub-2"
+    to: "n-board-shed/in"
+    route:
+      - {via: "p-power-in"}
+      - {via: "p-shed-in"}
+      - {via: "p-shed-corner"}
+      - {via: "p-shed-top"}
+      - {via: "p-shed-wall"}
+      - {via: "p-shed-out"}
+      - {via: "p-front-1"}
+      - {via: "p-shed-1"}
+      - {via: "p-shed-2"}
+    props: {elec.cable: "NYY-J 5x6", core.size: [20], site.conduit: "DN 63"}

@@ -571,8 +571,9 @@ export class NosquareViewer extends HTMLElement {
   private announceView() {
     if (!this.model) return;
     const full = this.getAttribute('full-href')?.split('#')[0];
-    if (full) this.root.querySelector('.open-full')?.setAttribute('href', this.view ? `${full}#${this.view}` : full);
-    this.emit('nosquare-view', { view: this.view });
+    const { view } = this;
+    if (full) this.root.querySelector('.open-full')?.setAttribute('href', view ? `${full}#${view}` : full);
+    this.emit('nosquare-view', { view });
   }
 
   private showStorey(id: string | null) {

@@ -63,15 +63,36 @@ func (m *Model) trenchCuts() []cut {
 	return result
 }
 
-// trenchDrawing shows the trenches cut across, side by side, seen along the way of their points.
+// trenchRow is the width on paper, mm, after which the next cross-sections go below: what an A1 sheet holds.
+const trenchRow = 480
+
+// trenchDrawing shows the trenches cut across, side by side in rows, seen along the way of their points.
 func (m *Model) trenchDrawing(scale float64) *drawing {
 	c, word := newCanvas(scale, m.numbers), m.t.word
-	at, unknown := 0.0, false
+	row, down, at, unknown := newCanvas(scale, m.numbers), 0.0, 0.0, false
+	finish := func() {
+		if len(row.Items) == 0 {
+			return
+		}
+		low, high := row.bounds()
+		if len(c.Items) > 0 {
+			down -= high[1] + c.mm(12)
+		}
+		for _, x := range row.Items {
+			c.add(x.moved(p2{0, down}))
+		}
+		down += low[1]
+		row, at = newCanvas(scale, m.numbers), 0
+	}
 	for _, x := range m.trenchCuts() {
 		var missing bool
-		at, missing = m.trenchCut(c, x, at)
+		at, missing = m.trenchCut(row, x, at)
 		unknown = unknown || missing
+		if at > c.mm(trenchRow) {
+			finish()
+		}
 	}
+	finish()
 	d := &drawing{
 		canvas: c, title: word["trenches"], name: "outdoor-trenches", storeys: m.storeyIDs(),
 		notes: []string{word["trench_note"], word["depth_note"], word["dig_note"]},
