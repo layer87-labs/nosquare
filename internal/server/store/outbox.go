@@ -6,6 +6,9 @@ import (
 )
 
 // Mail kinds.
+// OnlyAccounts instead of a network: the mail goes out only to somebody who has an account or is invited.
+const OnlyAccounts = "accounts"
+
 const (
 	MailSignIn     = "sign_in"
 	MailInvitation = "invitation"
@@ -20,7 +23,7 @@ type Mail struct {
 	ID, Kind, Recipient, Subject, Body, HTML, Language, TraceID string
 	Attempts                                                    int
 	Known                                                       bool   // asked for in a browser that has signed in before
-	OnlyFrom                                                    string // a network; the mail goes out only to somebody who has signed in from there
+	OnlyFrom                                                    string // a network; the mail goes out only to somebody who has signed in from there. Or OnlyAccounts
 }
 
 // Queue puts a mail into the outbox. It is sent after the transaction is committed, or dropped when valid is over.

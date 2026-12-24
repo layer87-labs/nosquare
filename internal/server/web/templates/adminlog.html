@@ -4,6 +4,6 @@
 {{if not .Data.Entries}}<p>{{.T "admin.log_empty"}}</p>{{end}}
 <ul class="rows">{{range .Data.Entries}}<li><div class="grow"><strong>{{$.T (print "log." .Action)}}</strong>{{with .Details.limit}} <span class="badge">{{.}}</span>{{end}}{{with .Details.status}} <span class="badge">{{$.T (print "admin.state_" .)}}</span>{{end}}
   <small>{{with .TargetWho}}{{.}}{{else}}{{$.T "admin.log_gone"}}{{end}}</small>
-  <small><time datetime="{{$.Machine .At}}">{{$.Date .At}}</time> {{$.T "versions.by"}} {{if or (eq .Action "login_link.create") (eq .Action "account.erase")}}{{$.T "admin.log_operator"}}{{else if .Actor}}{{.Actor}}{{else}}{{$.T "admin.log_gone"}}{{end}}</small></div></li>{{end}}</ul>
+  <small><time datetime="{{$.Machine .At}}">{{$.Date .At}}</time> {{$.T "versions.by"}} {{if eq .Action "login_link.create"}}{{$.T "admin.log_operator"}}{{else if .Actor}}{{.Actor}}{{else}}{{$.T "admin.log_gone"}}{{end}}</small></div></li>{{end}}</ul>
 <div class="pages">{{template "pages" .}}</div></section>
 </div>{{end}}

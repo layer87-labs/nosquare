@@ -80,7 +80,7 @@ func start(t testing.TB, change ...func(*config.Config)) *instance {
 	metrics := &obs.Metrics{}
 	i.seen, i.clients = metrics, oauth.NewFetcher()
 	log := obs.NewLogger(i.Log)
-	i.auth = &auth.Service{Store: db.Store, Config: c, Rates: auth.DefaultRates}
+	i.auth = &auth.Service{Store: db.Store, Config: c, Rates: auth.RatesOf(c.Limits)}
 	outbox := jobs.NewOutbox(jobs.Outbox{Store: db.Store, Sender: relay(i.mail), Standing: i.auth.Standing, PerDay: c.Limits.MailsPerDay,
 		Log: log, Mails: metrics.Counter("mails", "", "kind", "result")})
 	i.auth.Kick = outbox.Kick
@@ -398,7 +398,7 @@ func TestCode(t *testing.T) {
 // Threat: finding out which addresses have an account.
 func TestKnownAndUnknownAddressLookTheSame(t *testing.T) {
 	i := start(t)
-	i.auth.Rates = auth.Rates{MailsPerAddress: 1000, MailsPerAddressDay: 1000, MailsPerAddressTotal: 1000, MailsPerNetwork: 1000,
+	i.auth.Rates = auth.Rates{MailsPerAddress: 1000, MailsPerAddressDay: 1000, MailsPerAddressTotal: 1000, MailsPerNetwork: 1000, AsksPerNetwork: 1000,
 		MailsPerNetworkDay: 1000, MailsPerAreaDay: 1000, MailsKnown: 1000, RequestsPerNetwork: 10}
 	i.account("known@example.org")
 	took := map[string][]time.Duration{}
@@ -454,8 +454,13 @@ func TestMailFlood(t *testing.T) {
 	for n := range 7 { // ten in an hour from one network, whatever the address
 		i.browser().post("/sign-in", "email", string(rune('a'+n))+"@example.org")
 	}
-	if a := i.browser().post("/sign-in", "email", "z@example.org"); a.Status != 429 {
-		t.Errorf("the eleventh request of a network gets %d", a.Status)
+	if a := i.browser().post("/sign-in", "email", "z@example.org"); a.Location != "/sign-in/code?crowded=1" {
+		t.Errorf("the eleventh request of a network leads to %q", a.Location)
+	}
+	// and an end for each network, so that the queue stays short
+	ownerExec(i, `insert into rate_events (bucket) select bucket from rate_events, generate_series(1, 100) where bucket like 'sign-in-asked:%'`)
+	if a := i.browser().post("/sign-in", "email", "y@example.org"); a.Status != 429 {
+		t.Errorf("more than a hundred requests of a network in an hour: %d", a.Status)
 	}
 }
 
@@ -499,8 +504,8 @@ func TestStrangerCannotLockSomebodyOut(t *testing.T) {
 		}
 	}
 	i.settled()
-	if n := i.count(`select count(*) from mail_outbox where result = 'sent'`); n != 30 {
-		t.Errorf("%d mails to one address in a day, want 30", n)
+	if n := i.count(`select count(*) from mail_outbox where result = 'sent'`); n != 15 {
+		t.Errorf("%d mails to one address in a day, want 15", n)
 	}
 }
 

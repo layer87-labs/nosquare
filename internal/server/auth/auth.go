@@ -52,18 +52,21 @@ type Service struct {
 type Rates struct {
 	MailsPerAddress, MailsPerAddressDay int // from one network, in 15 minutes and in a day
 	MailsPerAddressTotal                int // from everywhere, in a day
-	MailsPerNetwork, MailsPerNetworkDay int // for all addresses, in an hour and in a day
+	MailsPerAddressOwn                  int // after that, from networks somebody has signed in from before, in a day
+	MailsKnown                          int // to one address from all browsers that have signed in before, in a day
+	MailsPerNetwork, MailsPerNetworkDay int // to all addresses, in an hour and in a day; accounts get theirs all the same
 	MailsPerAreaDay                     int // the same for a whole provider or a part of it, see area
-	MailsKnown, MailsKnownDay           int // for all addresses from browsers that have signed in before, per network in an hour and in a day
-	MailsKnownAddress                   int // to one address from all of those browsers, in a day
+	AsksPerNetwork                      int // without a known browser in an hour, whoever gets a mail then: keeps the queue short
 	RequestsPerNetwork                  int // for access, in a day
 	MailsToStranger                     int // to one address that an administrator lets in, in a day
 }
 
-// DefaultRates are the limits of docs/server.md, section 3.
-var DefaultRates = Rates{MailsPerAddress: 3, MailsPerAddressDay: 10, MailsPerAddressTotal: 30,
-	MailsPerNetwork: 10, MailsPerNetworkDay: 40, MailsPerAreaDay: 200,
-	MailsKnown: 20, MailsKnownDay: 60, MailsKnownAddress: 12, RequestsPerNetwork: 10, MailsToStranger: 3}
+// RatesOf returns the limits of docs/server.md, section 3.
+func RatesOf(l config.Limits) Rates {
+	return Rates{MailsPerAddress: 3, MailsPerAddressDay: 10, MailsPerAddressTotal: 15, MailsPerAddressOwn: 10, MailsKnown: 12,
+		MailsPerNetwork: max(l.MailsPerNetwork/4, 1), MailsPerNetworkDay: l.MailsPerNetwork, MailsPerAreaDay: 5 * l.MailsPerNetwork,
+		AsksPerNetwork: max(10*l.MailsPerNetwork/4, 10), RequestsPerNetwork: 10, MailsToStranger: 3}
+}
 
 // Secret returns 32 random bytes as text for a link or a cookie.
 func Secret() string {
@@ -124,29 +127,25 @@ func browserHash(email, secret string) []byte { return store.Hash("known\n" + em
 // browser that has signed in before, or empty. Nothing here looks at whether the address has an account: the same
 // statements run for every address, and the outbox decides later whether a mail is sent. So neither the answer nor its
 // timing tells who has an account.
-func (s *Service) RequestLink(ctx context.Context, origin store.Origin, email, language, next, known string) (string, error) {
-	link, browser, code := Secret(), Secret(), newCode()
-	err := s.Store.As(ctx, store.Auth, func(tx *store.Tx) error {
+func (s *Service) RequestLink(ctx context.Context, origin store.Origin, email, language, next, secret string) (browser string, crowded bool, err error) {
+	link, code := Secret(), newCode()
+	browser = Secret()
+	err = s.Store.As(ctx, store.Auth, func(tx *store.Tx) error {
 		// Counted for address and network together: a stranger who asks for links to somebody's address uses up the
 		// stranger's own share, not the one of the person who wants to sign in. A browser that has signed in to this
 		// address before has shares of its own, which nobody else can touch.
-		remembered, err := tx.KnowsBrowser(ctx, browserHash(email, known))
+		remembered, err := tx.KnowsBrowser(ctx, browserHash(email, secret))
 		if err != nil {
 			return err
 		}
 		here := addressBucket("sign-in", email) + "@" + origin.Network
-		rates := []store.Rate{
-			{Bucket: "sign-in-network:" + origin.Network, Limit: s.Rates.MailsPerNetwork, Window: time.Hour},
-			{Bucket: "sign-in-network:" + origin.Network, Limit: s.Rates.MailsPerNetworkDay, Window: 24 * time.Hour}}
+		first := []store.Rate{{Bucket: "sign-in-asked:" + origin.Network, Limit: s.Rates.AsksPerNetwork, Window: time.Hour}}
 		if remembered {
 			// for the address too: every sign-in can make one more browser known, so a share for each would have no end
-			here = addressBucket("sign-in-known", known)
-			rates = []store.Rate{
-				{Bucket: "sign-in-known-network:" + origin.Network, Limit: s.Rates.MailsKnown, Window: time.Hour},
-				{Bucket: "sign-in-known-network:" + origin.Network, Limit: s.Rates.MailsKnownDay, Window: 24 * time.Hour},
-				{Bucket: addressBucket("sign-in-known-to", email), Limit: s.Rates.MailsKnownAddress, Window: 24 * time.Hour}}
+			here = addressBucket("sign-in-known", secret)
+			first = []store.Rate{{Bucket: addressBucket("sign-in-known-to", email), Limit: s.Rates.MailsKnown, Window: 24 * time.Hour}}
 		}
-		ok, err := tx.Allow(ctx, append(rates,
+		ok, err := tx.Allow(ctx, append(first,
 			store.Rate{Bucket: here, Limit: s.Rates.MailsPerAddress, Window: 15 * time.Minute},
 			store.Rate{Bucket: here, Limit: s.Rates.MailsPerAddressDay, Window: 24 * time.Hour})...)
 		if err != nil {
@@ -155,18 +154,29 @@ func (s *Service) RequestLink(ctx context.Context, origin store.Origin, email, l
 		if !ok {
 			return ErrTooMany
 		}
-		// When strangers in many networks have used up what an address or an area gets in a day, people still get mails where
-		// they have signed in before. Whether that is so is not said here, because it would tell that there is an account.
-		wide, onlyFrom := []store.Rate{
-			{Bucket: "sign-in-area:" + area(origin.Network), Limit: s.Rates.MailsPerAreaDay, Window: 24 * time.Hour},
-			{Bucket: addressBucket("sign-in", email), Limit: s.Rates.MailsPerAddressTotal, Window: 24 * time.Hour}}, ""
-		if remembered {
-			wide = []store.Rate{{Bucket: "sign-in-known-area:" + area(origin.Network), Limit: s.Rates.MailsPerAreaDay, Window: 24 * time.Hour}}
+		// What strangers or neighbours have used up is not refused here, because it is not the fault of the one who asks and
+		// the answer would tell whether there is an account. The outbox finds out who gets the mail all the same.
+		onlyFrom := ""
+		if !remembered {
+			network, wide := "sign-in-network:"+origin.Network, "sign-in-area:"+area(origin.Network)
+			if ok, err = tx.Allow(ctx,
+				store.Rate{Bucket: network, Limit: s.Rates.MailsPerNetwork, Window: time.Hour},
+				store.Rate{Bucket: network, Limit: s.Rates.MailsPerNetworkDay, Window: 24 * time.Hour},
+				store.Rate{Bucket: wide, Limit: s.Rates.MailsPerAreaDay, Window: 24 * time.Hour}); err != nil {
+				return err
+			} else if !ok {
+				onlyFrom, crowded = store.OnlyAccounts, true
+			}
+			if ok, err = tx.Allow(ctx, store.Rate{Bucket: addressBucket("sign-in", email), Limit: s.Rates.MailsPerAddressTotal, Window: 24 * time.Hour}); err != nil {
+				return err
+			} else if !ok {
+				onlyFrom = origin.Network
+			}
 		}
-		if ok, err = tx.Allow(ctx, wide...); err != nil {
+		if used, err := tx.Counted(ctx, jobs.MailsOfTheDay, 24*time.Hour); err != nil {
 			return err
-		} else if !ok {
-			onlyFrom = origin.Network
+		} else if used >= jobs.Stranger.Share(s.Config.Limits.MailsPerDay) {
+			crowded = true
 		}
 		if err := tx.CreateLoginToken(ctx, store.LoginToken{
 			Email: email, TokenHash: store.Hash(link), CodeHash: codeHash(email, browser, code), BrowserHash: store.Hash(browser),
@@ -181,10 +191,10 @@ func (s *Service) RequestLink(ctx context.Context, origin store.Origin, email, l
 		}, linkValid)
 	})
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	s.Kick()
-	return browser, nil
+	return browser, crowded, nil
 }
 
 // linkURL is the link of a mail. What it holds is of no use without the cookie of the browser that asked for it, so it may
@@ -323,39 +333,53 @@ func (s *Service) Remember(ctx context.Context, account, email, known string) (s
 
 // Standing decides for the outbox about a mail, see jobs.Standing.
 func (s *Service) Standing(ctx context.Context, tx *store.Tx, m store.Mail) (jobs.Standing, error) {
-	switch m.Kind {
-	case store.MailApproval, store.MailRemoved: // an administrator is behind it
-		return jobs.First, nil
-	case store.MailClosed, store.MailAccepted: // to accounts, and anybody with two of them can cause many
-		return jobs.Second, nil
-	}
-	known, may, err := tx.MaySignIn(ctx, m.Recipient)
+	account, may, err := tx.MaySignIn(ctx, m.Recipient)
 	if err != nil {
 		return jobs.Refused, err
 	}
-	if m.Kind == store.MailSignIn {
-		if !s.mayJoin(known, may, m.Recipient) {
+	switch m.Kind {
+	case store.MailSignIn:
+	case store.MailApproval, store.MailRemoved: // an administrator is behind it
+		return jobs.Known, nil
+	case store.MailInvitation: // whoever invites chooses the address
+		return jobs.Stranger, nil
+	default: // to accounts, and anybody with two of them can cause many
+		return jobs.Notice, nil
+	}
+	if !s.mayJoin(account, may, m.Recipient) {
+		return jobs.Refused, nil
+	}
+	switch m.OnlyFrom {
+	case "":
+	case store.OnlyAccounts:
+		if !account && !may && !slices.Contains(s.Config.AdminEmails, m.Recipient) { // may: invited
 			return jobs.Refused, nil
 		}
-		if m.OnlyFrom != "" {
-			if from, err := tx.SignedInFrom(ctx, m.Recipient, m.OnlyFrom); err != nil || !from {
+	default:
+		if from, err := tx.SignedInFrom(ctx, m.Recipient, m.OnlyFrom); err != nil || !from {
+			return jobs.Refused, err
+		}
+		if m.Attempts <= 1 {
+			if ok, err := tx.Allow(ctx, store.Rate{Bucket: addressBucket("sign-in-own", m.Recipient), Limit: s.Rates.MailsPerAddressOwn, Window: 24 * time.Hour}); err != nil || !ok {
 				return jobs.Refused, err
 			}
 		}
 	}
-	switch {
-	case m.Kind == store.MailSignIn && slices.Contains(s.Config.AdminEmails, m.Recipient):
+	if slices.Contains(s.Config.AdminEmails, m.Recipient) {
 		return jobs.First, nil
-	case m.Known:
-		// anybody can make accounts and use browsers with them; those that are not new are what is worth a share of its own
-		if settled, err := tx.Settled(ctx, m.Recipient); err != nil || settled || s.Config.Registration != config.Open {
-			return jobs.Known, err
-		}
-		return jobs.Second, nil
-	case known:
-		return jobs.Second, nil
+	} else if !account {
+		return jobs.Stranger, nil
 	}
-	return jobs.Stranger, nil
+	// accounts that anybody can make have a share of their own, so that they cannot use up that of the others
+	if settled, err := tx.Settled(ctx, m.Recipient); err != nil {
+		return jobs.Refused, err
+	} else if !settled && s.Config.Registration == config.Open {
+		return jobs.New, nil
+	}
+	if m.Known {
+		return jobs.Known, nil
+	}
+	return jobs.Second, nil
 }
 
 // ConsoleLink creates a link for the operator of the host. It works in any browser, once, for 10 minutes, and creates

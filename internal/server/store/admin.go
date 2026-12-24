@@ -62,16 +62,9 @@ func (t *Tx) Lock(ctx context.Context, account string, locked bool) error {
 	return t.done(ctx, `select lock_account($1, $2)`, account, locked)
 }
 
-// Erase removes an account that has been deleted, with its buildings, before the 30 days are over. Only the system may.
-func (t *Tx) Erase(ctx context.Context, email string) error {
-	var id *string
-	if err := t.tx.QueryRow(ctx, `select erase_account($1)`, email).Scan(&id); err != nil {
-		return err
-	}
-	if id == nil {
-		return ErrNotFound
-	}
-	return t.Audit(ctx, Origin{}, "", "account.erase", *id, nil)
+// Erase removes an account and the buildings that only it owns at once and for good. Not that of an administrator.
+func (t *Tx) Erase(ctx context.Context, account string) error {
+	return t.done(ctx, `select erase_account($1)`, account)
 }
 
 // SignOutEverywhere ends all sessions and AI connections of an account.
@@ -109,6 +102,6 @@ func (t *Tx) AdminLog(ctx context.Context, limit, skip int) ([]AdminEntry, error
 		from audit_log l left join accounts a on a.id = l.actor_id
 		left join accounts o on o.id::text = case when l.action = 'login_link.create' then l.actor_id::text else l.target end
 		left join access_requests r on l.action in ('access.approve', 'access.reject') and r.id::text = l.target
-		where l.building_id is null and app_is_admin() and (l.action like 'administer.%' or l.action in ('account.administer', 'access.approve', 'access.reject', 'login_link.create', 'account.erase'))
+		where l.building_id is null and app_is_admin() and (l.action like 'administer.%' or l.action in ('account.administer', 'access.approve', 'access.reject', 'login_link.create'))
 		order by l.at desc, l.id desc limit $1 offset $2`, limit, skip)
 }

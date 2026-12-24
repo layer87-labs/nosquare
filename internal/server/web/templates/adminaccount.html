@@ -34,5 +34,9 @@
 {{if not .Data.ClosedAt}}<section class="card">
   <h2>{{.T "admin.delete"}}</h2><p class="muted">{{.T "admin.delete_about"}}</p>
   <p><a class="btn danger" href="/admin/accounts/{{.Data.ID}}/delete">{{.T "admin.delete_go"}}</a></p>
-</section>{{end}}{{end}}
+</section>{{end}}
+<section class="card">
+  <h2>{{.T "admin.erase"}}</h2><p class="muted">{{.T "admin.erase_about"}}</p>
+  <p><a class="btn danger" href="/admin/accounts/{{.Data.ID}}/erase">{{.T "admin.delete_go"}}</a></p>
+</section>{{end}}
 </div>{{end}}

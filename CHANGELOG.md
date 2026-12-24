@@ -19,14 +19,15 @@ Everybody can sign up, if whoever runs the server wants that. Read [Open to ever
 ### Administration
 
 - Accounts can be searched and leafed through, each with the day it joined, the last sign-in, the number of its buildings and the storage they take up. Names and contents of buildings are never shown.
-- Accounts can be locked and unlocked, signed out everywhere and deleted; a page before the deletion says what is lost, and the account can come back for 30 days. Somebody can be let in by address without having asked. Administrators cannot lock or delete themselves or each other.
+- Accounts can be locked and unlocked, signed out everywhere and deleted; a page before the deletion says what is lost, and the account can come back for 30 days. In case of abuse an account can be erased for good at once. Somebody can be let in by address without having asked. Administrators cannot lock or delete themselves or each other.
 - A log shows what administrators have done. The overview warns when mails, new accounts or storage come close to their limit.
 
 ### Limits
 
 - New limits for the storage of all buildings together (`NOSQUARE_LIMIT_TOTAL_BYTES`, 2 GB), and on an open server for new accounts per day and network and for what an account may store in its first 30 days.
-- Mails of a day are shared out: addresses without an account can use up half of them at most, and get no more than 5 a day.
-- New accounts and single networks can no longer take all places for uploads and downloads on an open server.
+- Mails of a day are shared out: new addresses, invitations and notices can use up half of them at most, and one address gets no more than 5 a day. Sign-ins of accounts have reserves, the last one for administrators. How many mails new addresses in one network can ask for is a setting (`NOSQUARE_LIMIT_MAILS_PER_NETWORK`).
+- New accounts and single networks can no longer take all places for uploads, downloads and computations on an open server.
+- An account can make 3000 changes a day. Signing out other devices, removing members, taking back invitations and ending AI connections do not count.
 
 ## 0.4.1 (2026-12-24)
 

@@ -59,7 +59,7 @@ func (s *Server) requestLink(w http.ResponseWriter, r *http.Request, c *call) er
 	if err != nil {
 		return refuse(&Problem{Status: http.StatusBadRequest, Code: "E_EMAIL"})
 	}
-	browser, err := s.Auth.RequestLink(r.Context(), c.origin, email, c.language, data.Next, s.cookie(r, knownCookie))
+	browser, crowded, err := s.Auth.RequestLink(r.Context(), c.origin, email, c.language, data.Next, s.cookie(r, knownCookie))
 	if errors.Is(err, auth.ErrTooMany) {
 		return refuse(problemOf(err))
 	} else if err != nil {
@@ -67,11 +67,15 @@ func (s *Server) requestLink(w http.ResponseWriter, r *http.Request, c *call) er
 	}
 	s.setCookie(w, browserCookie, browser, 20*time.Minute)
 	s.setCookie(w, addressCookie, base64.RawURLEncoding.EncodeToString([]byte(email)), 20*time.Minute)
+	if crowded {
+		return redirect(w, r, "/sign-in/code?crowded=1")
+	}
 	return redirect(w, r, "/sign-in/code")
 }
 
 type codeData struct {
 	Address string // that was typed in
+	Crowded bool   // the mails for new addresses are used up, for all or for the network
 	Problem *Problem
 }
 
@@ -92,7 +96,7 @@ func (s *Server) codePage(w http.ResponseWriter, r *http.Request, c *call) error
 	if s.cookie(r, browserCookie) == "" {
 		return redirect(w, r, "/sign-in")
 	}
-	s.render(w, c, http.StatusOK, "code", "code.title", codeData{Address: s.typed(r)})
+	s.render(w, c, http.StatusOK, "code", "code.title", codeData{Address: s.typed(r), Crowded: r.URL.Query().Get("crowded") != ""})
 	return nil
 }
 
@@ -102,7 +106,7 @@ func (s *Server) confirmCode(w http.ResponseWriter, r *http.Request, c *call) er
 		s.signIns.Inc("code", "refused")
 		p := &Problem{Status: http.StatusForbidden, Code: "E_CODE"}
 		note(r, func(i *info) { i.code = p.Code })
-		s.render(w, c, p.Status, "code", "code.title", codeData{s.typed(r), p})
+		s.render(w, c, p.Status, "code", "code.title", codeData{Address: s.typed(r), Problem: p})
 		return nil
 	} else if err != nil {
 		return err

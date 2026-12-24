@@ -29,14 +29,15 @@ const (
 // gauge is something that has a limit.
 type gauge struct {
 	Name, Now, Limit string
-	Percent          int
+	Percent, Warn    int
 }
 
 // High warns while there is still time to do something.
-func (g gauge) High() bool { return g.Percent >= 80 }
+func (g gauge) High() bool { return g.Percent >= g.Warn }
 
 type adminData struct {
 	Proxied  bool // see noticeProxy
+	Erased   bool // an account, just before
 	Gauges   []gauge
 	Counts   store.Counts
 	Requests []store.AccessRequest
@@ -70,7 +71,7 @@ func (s *Server) adminPage(w http.ResponseWriter, r *http.Request, c *call) erro
 
 func (s *Server) administration(w http.ResponseWriter, r *http.Request, c *call, typed string, problem *Problem) error {
 	ctx, page := r.Context(), pageNumber(r)
-	data := adminData{Proxied: s.proxied.Load(), Text: line(r.URL.Query().Get("q"), 100), Status: r.URL.Query().Get("status"), Typed: typed, Problem: problem}
+	data := adminData{Proxied: s.proxied.Load(), Erased: r.URL.Query().Get("done") == "erase", Text: line(r.URL.Query().Get("q"), 100), Status: r.URL.Query().Get("status"), Typed: typed, Problem: problem}
 	if !slices.Contains(accountStates, data.Status) {
 		data.Status = ""
 	}
@@ -97,11 +98,12 @@ func (s *Server) administration(w http.ResponseWriter, r *http.Request, c *call,
 	}
 	l, v := s.Config.Limits, View{Language: c.language}
 	add := func(name, now, limit string, part, whole int64) {
-		data.Gauges = append(data.Gauges, gauge{i18n.T(c.language, name), now, limit, int(100 * part / max(whole, 1))})
+		data.Gauges = append(data.Gauges, gauge{i18n.T(c.language, name), now, limit, int(100 * part / max(whole, 1)), 80})
 	}
 	add("admin.storage", v.Size(data.Counts.AllBytes), v.Size(l.AllBytes), data.Counts.AllBytes, l.AllBytes)
 	add("admin.mails", strconv.Itoa(mails), strconv.Itoa(l.MailsPerDay), int64(mails), int64(l.MailsPerDay))
 	if s.Config.Registration == config.Open {
+		data.Gauges[1].Warn = 40 // at half of them nobody new gets one, see jobs.Standing
 		add("admin.joined", strconv.Itoa(joined), strconv.Itoa(l.NewAccounts), int64(joined), int64(l.NewAccounts))
 	}
 	if n := len(data.Accounts); n > 0 {
@@ -183,6 +185,7 @@ type adminAccountData struct {
 	Until        time.Time
 	BackupDays   int
 	Problem      *Problem
+	Now          bool // the page is about erasing at once
 }
 
 // removedMail tells somebody that their account was deleted, and until when they can have it back.
@@ -280,6 +283,9 @@ func (s *Server) adminDeletePage(w http.ResponseWriter, r *http.Request, c *call
 	return s.deleting(w, r, c, nil)
 }
 
+// atOnce tells whether a request is about erasing, which leaves no 30 days to come back.
+func atOnce(r *http.Request) bool { return strings.HasSuffix(r.URL.Path, "/erase") }
+
 func (s *Server) deleting(w http.ResponseWriter, r *http.Request, c *call, problem *Problem) error {
 	var data adminAccountData
 	if err := s.Store.As(r.Context(), c.actor, func(tx *store.Tx) (err error) {
@@ -289,7 +295,7 @@ func (s *Server) deleting(w http.ResponseWriter, r *http.Request, c *call, probl
 		if data.IsAdmin {
 			return &Problem{Status: http.StatusConflict, Code: "E_ADMINISTRATOR"}
 		}
-		if data.ClosedAt != nil {
+		if data.Now = atOnce(r); data.ClosedAt != nil && !data.Now {
 			return store.ErrNotFound
 		}
 		data.Farewell, err = tx.FarewellOf(r.Context(), data.ID)
@@ -301,7 +307,11 @@ func (s *Server) deleting(w http.ResponseWriter, r *http.Request, c *call, probl
 	if data.Problem = problem; problem != nil {
 		status = problem.Status
 	}
-	s.render(w, c, status, "admindelete", "admin.delete", data)
+	title := "admin.delete"
+	if data.Now {
+		title = "admin.erase"
+	}
+	s.render(w, c, status, "admindelete", title, data)
 	return nil
 }
 
@@ -317,6 +327,12 @@ func (s *Server) adminDelete(w http.ResponseWriter, r *http.Request, c *call) er
 		}
 		if wrong = !strings.EqualFold(strings.TrimSpace(r.PostFormValue("email")), account.Email); wrong {
 			return nil
+		}
+		if atOnce(r) {
+			if err := tx.Audit(ctx, c.origin, "", "administer.erase", account.ID, nil); err != nil {
+				return err
+			}
+			return tx.Erase(ctx, account.ID)
 		}
 		if err := tx.CloseAccountOf(ctx, account.ID); err != nil {
 			return err
@@ -334,6 +350,9 @@ func (s *Server) adminDelete(w http.ResponseWriter, r *http.Request, c *call) er
 	}
 	if wrong {
 		return s.deleting(w, r, c, &Problem{Status: http.StatusBadRequest, Code: "E_CONFIRM_ADDRESS"})
+	}
+	if atOnce(r) {
+		return redirect(w, r, "/admin?done=erase")
 	}
 	s.Auth.Kick()
 	return redirect(w, r, "/admin/accounts/"+r.PathValue("id"))
