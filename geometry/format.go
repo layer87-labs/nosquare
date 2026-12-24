@@ -373,7 +373,7 @@ type Element struct {
 	Position       Point3         `json:"position"`
 	Direction      Point2         `json:"direction"`
 	Size           [3]float64     `json:"size"`
-	SizeProvenance Provenance     `json:"size_provenance"`
+	SizeProvenance Provenance     `json:"size_provenance"` // of what was entered; see docs/geometry-format.md
 	Axis           *[2]Point3     `json:"axis"`
 	Spacing        *float64       `json:"spacing"`
 	Solids         []Solid        `json:"solids"`
