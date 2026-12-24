@@ -22,7 +22,12 @@
   <iframe class="letter" sandbox src="/admin/messages/{{$m.ID}}/mail?language=en" title="{{.T "message.preview"}}, English"></iframe></section>
 {{if and (eq $m.State "draft") .Mail .Data.Reach}}<section class="card"><h2>{{.T "message.send"}}</h2>
   <p>{{.T "message.send_about"}}{{if eq $m.Kind "service"}} <strong>{{.T "message.no_ads"}}</strong>{{end}}</p>
-  <form method="post" action="/admin/messages/{{$m.ID}}/send" class="filter">
+  {{if .Data.Code}}<p role="status">{{.T "message.code_sent" "address" .Person.Email}}</p>
+  <form method="post" action="/admin/messages/{{$m.ID}}/send" class="stack">
+    <label>{{.T "field.code"}} <input class="code" name="code" required autofocus autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="ABCD-2345"></label>
+    <div class="pair"><button class="btn primary">{{.T "message.send"}}</button><a class="btn" href="/admin/messages/{{$m.ID}}">{{.T "close.cancel"}}</a></div></form>
+  {{else}}<form method="post" action="/admin/messages/{{$m.ID}}/confirm" class="filter"><input type="hidden" name="content" value="{{$m.Content}}">
     <label>{{.T "message.confirm" "count" (print .Data.Reach)}} <input name="count" required inputmode="numeric" autocomplete="off" maxlength="9"></label>
-    <button class="btn primary">{{.T "message.send"}}</button></form></section>{{end}}
+    <button class="btn primary">{{.T "message.get_code"}}</button></form>
+  <p class="hint">{{.T "message.code_about"}}</p>{{end}}</section>{{end}}
 </div>{{end}}

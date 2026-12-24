@@ -201,8 +201,10 @@ Under "Administration", "Messages" an administrator can write to the people with
 
 - **Agreeing:** people are asked once on their page of buildings, and find the box in their account. It is never ticked beforehand, and nothing depends on it. The server keeps the words they agreed to, when, and when and how it ended; all of it is in the export of their data. It goes with the account, or at the end of the third calendar year after the year in which it ended.
 - **Ending:** the link opens a page with a button, so a scanner that opens links ends nothing. News also carry `List-Unsubscribe` and `List-Unsubscribe-Post` (RFC 8058), with which mail programs offer their own button. For that the DKIM signature of your relay has to cover both headers. The link needs no sign-in and works for 12 months. If somebody writes to you instead, end it on their page under "Administration"; nobody can agree there for somebody else.
-- **Sending:** write subject and text in both languages, look at the preview, send a test to yourself, then type the number of people to confirm. If that number has changed meanwhile, nothing is sent. Everybody gets the language of their account. Locked and closed accounts are left out.
+- **Sending:** write subject and text in both languages, look at the preview, send a test to yourself, then type the number of people. A code comes to your address; it works for 15 minutes, five attempts, in this browser, and only for this message as you saw it. So a stolen session is not enough to write to everybody. If the text, the kind or the number of people has changed meanwhile, nothing is sent. When a message starts, every address in `NOSQUARE_ADMIN_EMAILS` gets a mail with a link to stop it. Everybody gets the language of their account. Locked and closed accounts are left out.
 - **Pace:** one mail about every three seconds, and never in front of other mails. "Stop" ends it for good, except for a mail that is just being handed over.
+- **Addresses that have to wait:** when the relay does not take a mail for one address yet, the others go on. It is tried again every half hour and has failed after 12 hours. When the relay itself does not work, the message waits for up to three days.
+- **Switching news off:** stop a running message first. `NOSQUARE_NEWS=false` keeps new ones from starting, but one that has started goes on.
 - **Never twice:** after a restart it goes on where it was. If the server stops at the very moment it hands a mail over, nobody knows whether it arrived; that mail counts as failed and is not sent again.
 - **Numbers:** sent, failed and left out. There is no tracking of opening or clicking. "Sent" means that your relay took the mail.
 - "No more invitations" does not stop service messages. The log of the administration notes who sent or stopped what. Messages are kept for three years, who got them for 12 months.
@@ -323,7 +325,7 @@ Physical backups with write-ahead logs (CloudNativePG, pgBackRest) work as well;
 
 **From 0.6.1 to 0.7.0:** `/metrics` is gone. Whoever scraped it sets `OTEL_EXPORTER_OTLP_ENDPOINT` instead, see [Telemetry](#telemetry), and changes dashboards and alerts to the new names under [Figures](#figures). Two migrations only add functions, tables and columns and take a moment; 0.6.1 runs on the new schema too, and after a rollback its old endpoint is back.
 
-Stop a running message before you go back: 0.6.1 sends the few mails that are already in the outbox, at most five, without the check whether they are still wanted, and leaves the rest where it is.
+Stop a running message before you go back: 0.6.1 sends the mails that are already in the outbox, a few and those that wait for their address, without the check whether they are still wanted, and leaves the rest where it is.
 
 **From 0.6.0 to 0.6.1:** nothing to do; the same holds for the way back.
 

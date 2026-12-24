@@ -351,7 +351,7 @@ func (s *Service) Standing(ctx context.Context, tx *store.Tx, m store.Mail) (job
 	}
 	switch m.Kind {
 	case store.MailSignIn:
-	case store.MailApproval, store.MailRemoved, store.MessageService, store.MessageNews: // an administrator is behind it; of messages only the test comes here
+	case store.MailApproval, store.MailRemoved, store.MailOffice, store.MessageService, store.MessageNews: // an administrator is behind it; of messages only the test comes here
 		return jobs.Known, nil
 	case store.MailInvitation: // whoever invites chooses the address
 		return jobs.Stranger, nil

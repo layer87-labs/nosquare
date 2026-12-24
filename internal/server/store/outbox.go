@@ -14,12 +14,13 @@ const (
 	MailInvitation = "invitation"
 	MailApproval   = "approval"
 	MailClosed     = "closed"
-	MailAccepted   = "accepted" // an invitation, told to whoever invited
-	MailRemoved    = "removed"  // an administrator has deleted the account
+	MailAccepted   = "accepted"       // an invitation, told to whoever invited
+	MailRemoved    = "removed"        // an administrator has deleted the account
+	MailOffice     = "administration" // to administrators, about messages: the code to send one, and that one goes out
 )
 
 // MailKinds are all of them.
-var MailKinds = []string{MailSignIn, MailInvitation, MailApproval, MailClosed, MailAccepted, MailRemoved, MessageService, MessageNews}
+var MailKinds = []string{MailSignIn, MailInvitation, MailApproval, MailClosed, MailAccepted, MailRemoved, MessageService, MessageNews, MailOffice}
 
 // Mail is a message that waits in the outbox.
 type Mail struct {
@@ -59,7 +60,7 @@ func (t *Tx) ClaimMail(ctx context.Context) (*Mail, error) {
 			send_after = now() + least(interval '10 minutes', interval '1 minute' * power(3, attempts))
 		where id = (select id from mail_outbox where done_at is null and send_after <= now()
 				and (recipient_id is null or not exists (select from mail_outbox m where m.sending and m.done_at is null))
-			order by recipient_id is not null, urgent desc, only_from <> '', send_after, id limit 1 for update skip locked)
+			order by recipient_id is not null, deferred, urgent desc, only_from <> '', send_after, id limit 1 for update skip locked)
 		returning id, kind, recipient, subject, body, html, language, trace_id, attempts, known, urgent, only_from, network, coalesce(invitation::text, ''), coalesce(recipient_id::text, ''), unsubscribe`)
 	if err != nil || len(mails) == 0 {
 		return nil, err

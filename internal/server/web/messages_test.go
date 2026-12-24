@@ -14,6 +14,8 @@ import (
 
 func withNews(c *config.Config) { c.News = true }
 
+var contentPattern = regexp.MustCompile(`name="content" value="([0-9a-f]{64})"`)
+
 const (
 	ticked    = `name="wanted" value="yes" checked`
 	notTicked = `name="wanted" value="yes">`
@@ -116,21 +118,52 @@ func TestAMessageFromTheDraftToTheMail(t *testing.T) {
 	if slices.Sort(tests); tests[0] != "[Test] Hallo" || tests[1] != "[Test] Hello <b>" {
 		t.Errorf("tests: %q", tests)
 	}
+	shown := contentPattern.FindStringSubmatch(page.Body)[1]
 	for _, wrong := range []string{"", "2", "yes"} {
-		if a := boss.post(here+"/send", "count", wrong); a.Status != http.StatusConflict || !strings.Contains(a.Body, "That is not the number of people") {
-			t.Errorf("sent to %q: %d", wrong, a.Status)
+		if a := boss.post(here+"/confirm", "count", wrong, "content", shown); a.Status != http.StatusConflict || !strings.Contains(a.Body, "That is not the number of people") {
+			t.Errorf("a code for %q people: %d", wrong, a.Status)
 		}
 	}
-	for path, status := range map[string]int{"": 404, "/edit": 404, "/mail": 404} {
-		if a := ada.get(here + path); a.Status != status {
+	for _, path := range []string{"", "/edit", "/mail"} {
+		if a := ada.get(here + path); a.Status != http.StatusNotFound {
 			t.Errorf("an ordinary account gets %s: %d", path, a.Status)
 		}
 	}
-	if a := ada.post(here+"/send", "count", "1"); a.Status != http.StatusNotFound {
-		t.Errorf("an ordinary account sends: %d", a.Status)
+	if a := ada.post(here+"/confirm", "count", "1", "content", shown); a.Status != http.StatusNotFound {
+		t.Errorf("an ordinary account gets a code: %d", a.Status)
 	}
-	if a := boss.post(here+"/send", "count", "1"); a.Location != here {
+	// somebody changes the text while the page is open
+	boss.post(here, append(message("news"), "text_en", "Other")...)
+	if a := boss.post(here+"/confirm", "count", "1", "content", shown); a.Status != http.StatusConflict || !strings.Contains(a.Body, "was changed in the meantime") {
+		t.Errorf("a code for a text that nobody has seen: %d", a.Status)
+	}
+	boss.post(here, message("news")...)
+
+	if a := boss.post(here+"/confirm", "count", "1", "content", shown); a.Location != here+"?code" || !strings.Contains(boss.get(a.Location).Body, `name="code"`) {
+		t.Fatalf("no code: %d %s", a.Status, a.Body)
+	}
+	letter := i.nextMail()
+	code := codePattern.FindString(letter.Body)
+	if letter.To != "admin@example.org" || code == "" || strings.Contains(letter.Subject, code) || !strings.Contains(letter.Body, "Hello <b>") {
+		t.Fatalf("the mail with the code: %+v", letter)
+	}
+	thief := i.signIn("admin@example.org") // the same account in another browser
+	for name, b := range map[string]*browser{"another browser": thief, "an ordinary account": ada} {
+		if a := b.post(here+"/send", "code", code); a.Status == http.StatusSeeOther {
+			t.Errorf("%s sends with the code", name)
+		}
+	}
+	if a := i.browser().post("/sign-in/code", "code", code); a.Status == http.StatusSeeOther {
+		t.Error("the code signs in")
+	}
+	if a := boss.post(here+"/send", "code", "AAAA-AAAA"); a.Status != http.StatusConflict || !strings.Contains(a.Body, "The code is wrong") || !strings.Contains(a.Body, `name="code"`) {
+		t.Errorf("a wrong code: %d", a.Status)
+	}
+	if a := boss.post(here+"/send", "code", strings.ToLower(code)); a.Location != here {
 		t.Fatalf("send: %d %s", a.Status, a.Body)
+	}
+	if notice := i.nextMail(); notice.To != "admin@example.org" || !strings.Contains(notice.Subject, "goes to 1 people") || !strings.Contains(notice.Body, i.URL+here) {
+		t.Errorf("the notice: %+v", notice)
 	}
 	if moved, err := i.messages.Step(t.Context()); err != nil || !moved {
 		t.Fatal(moved, err)
@@ -170,8 +203,12 @@ func TestAMessageFromTheDraftToTheMail(t *testing.T) {
 	if known.Status != 200 || agreed(i) != 0 || trace.ReplaceAllString(known.Body, "") != trace.ReplaceAllString(unknown.Body, "") || known.Header.Get("Set-Cookie") != "" {
 		t.Errorf("one click: %d, %d agreed, or the answers differ", known.Status, agreed(i))
 	}
-	if token := strings.TrimPrefix(link.Path, "/unsubscribe/"); strings.Contains(i.Log.String(), token) {
-		t.Error("the link is in the log")
+	i.settled()
+	told := i.Log.String() + strings.Join(i.seen.Spans(), "\n") + i.metrics()
+	for _, secret := range []string{strings.TrimPrefix(link.Path, "/unsubscribe/"), code, strings.ReplaceAll(code, "-", "")} {
+		if strings.Contains(told, secret) {
+			t.Errorf("%s is in the log or in the telemetry", secret)
+		}
 	}
 }
 
@@ -180,7 +217,8 @@ func TestStopAMessage(t *testing.T) {
 	i.account("ada@example.org")
 	boss := i.signIn("admin@example.org")
 	here := boss.post("/admin/messages", message("service")...).Location
-	boss.post(here+"/send", "count", "2")
+	boss.post(here+"/confirm", "count", "2", "content", contentPattern.FindStringSubmatch(boss.get(here).Body)[1])
+	boss.post(here+"/send", "code", codePattern.FindString(i.nextMail().Body))
 	if a := boss.post(here + "/stop"); a.Location != here {
 		t.Fatalf("stop: %d %s", a.Status, a.Body)
 	}
@@ -214,5 +252,17 @@ func TestAdministratorsCanOnlyEndNews(t *testing.T) {
 	}
 	if !strings.Contains(boss.get("/admin/log").Body, "News ended on request") {
 		t.Error("not in the log")
+	}
+}
+
+func TestCodesOfAnHour(t *testing.T) {
+	i := start(t)
+	boss := i.signIn("admin@example.org")
+	here := boss.post("/admin/messages", message("service")...).Location
+	shown := contentPattern.FindStringSubmatch(boss.get(here).Body)[1]
+	for n := range 6 {
+		if a := boss.post(here+"/confirm", "count", "1", "content", shown); (a.Status == http.StatusSeeOther) != (n < 5) {
+			t.Errorf("code %d: %d", n+1, a.Status)
+		}
 	}
 }

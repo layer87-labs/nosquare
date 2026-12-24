@@ -23,6 +23,7 @@ type Message struct {
 	StartedAt, FinishedAt    *time.Time // finished: nothing is on its way any more
 	Sent, Failed, Left, Open int64      // left out: locked, closed or withdrawn in the meantime, or stopped
 	Found                    int64
+	Content                  string // to tell whether kind or texts have changed
 }
 
 // In returns the texts for a language.
@@ -41,12 +42,13 @@ type messageRow struct {
 	CreatedAt                                                     time.Time
 	StartedAt, FinishedAt                                         *time.Time
 	Sent, Failed, Left, Open, Found                               int64
+	Content                                                       string
 }
 
 func (r messageRow) message() Message {
 	return Message{ID: r.ID, Kind: r.Kind, English: Texts{r.SubjectEN, r.TextEN}, German: Texts{r.SubjectDE, r.TextDE}, State: r.State,
 		Author: r.Author, CreatedAt: r.CreatedAt, StartedAt: r.StartedAt, FinishedAt: r.FinishedAt,
-		Sent: r.Sent, Failed: r.Failed, Left: r.Left, Open: r.Open, Found: r.Found}
+		Sent: r.Sent, Failed: r.Failed, Left: r.Left, Open: r.Open, Found: r.Found, Content: r.Content}
 }
 
 const administeredMessages = `select * from administered_messages($1, $2, $3)`
@@ -91,17 +93,34 @@ func (t *Tx) MessageReach(ctx context.Context, kind string) (count int64, err er
 	return count, err
 }
 
-// StartMessage sends a draft to exactly as many people as somebody has confirmed. When there are more or fewer in the
-// meantime, or none, it does nothing; ErrNotFound: there is no such draft.
-func (t *Tx) StartMessage(ctx context.Context, id string, confirmed int64) (started bool, err error) {
-	var count *int64
-	if err := t.tx.QueryRow(ctx, `select start_message($1, $2)`, id, confirmed).Scan(&count); err != nil {
-		return false, err
+// What can come of asking for a code and of using it.
+const (
+	CodeAsked      = "asked"
+	MessageStarted = "started"
+	CodeWrong      = "code"    // or too old, used up, or somebody else's
+	OtherContent   = "changed" // the message is not the one that was looked at
+	OtherPeople    = "people"  // it would go to another number of people, or to nobody
+)
+
+// AskMessageCode keeps a code for a draft with the content and the number of people that the administrator has confirmed.
+func (t *Tx) AskMessageCode(ctx context.Context, id, content string, people int64, code []byte, valid time.Duration) (string, error) {
+	return t.outcome(ctx, `select ask_message_code($1, $2, $3, $4, $5)`, id, content, people, code, valid)
+}
+
+// StartMessage sends a draft. Unless it returns an error, the transaction has to be committed: a wrong code counts.
+func (t *Tx) StartMessage(ctx context.Context, id string, code []byte) (string, error) {
+	return t.outcome(ctx, `select start_message($1, $2)`, id, code)
+}
+
+func (t *Tx) outcome(ctx context.Context, sql string, args ...any) (string, error) {
+	var result *string
+	if err := t.tx.QueryRow(ctx, sql, args...).Scan(&result); err != nil {
+		return "", err
 	}
-	if count == nil {
-		return false, ErrNotFound
+	if result == nil {
+		return "", ErrNotFound
 	}
-	return *count == confirmed && confirmed > 0, nil
+	return *result, nil
 }
 
 // StopMessage ends the dispatch of a message for good.
@@ -126,10 +145,12 @@ func (t *Tx) NextRecipient(ctx context.Context, tokenHash []byte) (*Recipient, e
 	return &found[0], nil
 }
 
-// MessagesOnTheWay counts the mails of messages in the outbox.
-func (t *Tx) MessagesOnTheWay(ctx context.Context) (count int, err error) {
-	err = t.tx.QueryRow(ctx, `select count(*) from mail_outbox where recipient_id is not null and done_at is null`).Scan(&count)
-	return count, err
+// MessagesOnTheWay counts the mails of messages in the outbox: those that are next, and those that the relay did not take
+// for their address yet.
+func (t *Tx) MessagesOnTheWay(ctx context.Context) (next, deferred int, err error) {
+	err = t.tx.QueryRow(ctx, `select count(*) filter (where not deferred), count(*) filter (where deferred) from mail_outbox
+		where recipient_id is not null and done_at is null`).Scan(&next, &deferred)
+	return next, deferred, err
 }
 
 // MessageDue tells whether the mail of a message may still leave.
@@ -146,6 +167,12 @@ func (t *Tx) FinishMessages(ctx context.Context) error {
 // NotSent says that the relay did not take the mail of a message, so that it is tried again.
 func (t *Tx) NotSent(ctx context.Context, mail string) error {
 	return t.exec(ctx, `update mail_outbox set sending = false where id = $1`, mail)
+}
+
+// Deferred says the same when only this address was the reason. Such mails stand behind all others and have less time.
+func (t *Tx) Deferred(ctx context.Context, mail string, pause, valid time.Duration) error {
+	return t.exec(ctx, `update mail_outbox set sending = false, deferred = true, send_after = greatest(send_after, now() + $2::interval),
+		drop_after = least(drop_after, now() + $3::interval) where id = $1`, mail, pause, valid)
 }
 
 // Consent is one time that somebody agreed to get news.

@@ -1,9 +1,12 @@
 package jobs_test
 
 import (
+	"bufio"
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"net"
 	"net/textproto"
 	"net/url"
 	"strings"
@@ -103,7 +106,7 @@ func (p *post) run() func() {
 
 const waiting = `select count(*) from mail_outbox where done_at is null`
 
-func newPost(t *testing.T, kind string) *post {
+func newPost(t *testing.T, kind string, more ...string) *post {
 	t.Helper()
 	p := &post{t: t, db: testdb.New(t)}
 	var err error
@@ -116,7 +119,12 @@ func newPost(t *testing.T, kind string) *post {
 	p.outbox = jobs.NewOutbox(jobs.Outbox{Store: p.db.Store, Sender: p, PerDay: 10, Log: obs.NewLogger(io.Discard),
 		Mails: obs.Meter{}.Counter("mails", "mail", "", "kind", "result")})
 	p.messages = &jobs.Messages{Store: p.db.Store, Config: c, Outbox: p.outbox, Log: obs.NewLogger(io.Discard)}
-	for _, person := range [][2]string{{"ada@example.org", "en"}, {"berta@example.org", "de"}, {"boss@example.org", "en"}} {
+	people := [][2]string{{"ada@example.org", "en"}, {"berta@example.org", "de"}}
+	for _, address := range more {
+		people = append(people, [2]string{address, "en"})
+	}
+	people = append(people, [2]string{"boss@example.org", "en"})
+	for _, person := range people {
 		p.as(store.Auth, func(ctx context.Context, tx *store.Tx) error {
 			account, err := tx.EnsureAccount(ctx, person[0], "", "", person[1], nil)
 			p.boss = store.Account(account.ID)
@@ -130,11 +138,17 @@ func newPost(t *testing.T, kind string) *post {
 		if err != nil {
 			return err
 		}
-		started, err := tx.StartMessage(ctx, p.message, 3)
-		if err == nil && !started {
-			err = errors.New("not started")
+		m, err := tx.MessageOf(ctx, p.message)
+		if err != nil {
+			return err
 		}
-		return err
+		if _, err = tx.AskMessageCode(ctx, m.ID, m.Content, int64(len(people)), []byte("code"), time.Minute); err != nil {
+			return err
+		}
+		if outcome, err := tx.StartMessage(ctx, m.ID, []byte("code")); err != nil || outcome != store.MessageStarted {
+			return errors.Join(errors.New("not started: "+outcome), err)
+		}
+		return nil
 	})
 	return p
 }
@@ -250,4 +264,84 @@ func TestNothingLeavesAfterTheStop(t *testing.T) {
 	if len(p.arrived()) != 0 || p.count(`select left_out from messages where state = 'stopped' and finished_at is not null`) != 3 {
 		t.Errorf("%d mails after the stop", len(p.arrived()))
 	}
+}
+
+// relay is a mail server that asks to come back later for addresses of one domain. It returns who got a mail.
+func relay(t *testing.T, later string) (config.SMTP, func() []string) {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+	var mu sync.Mutex
+	var got []string
+	serve := func(conn net.Conn) {
+		defer func() { _ = conn.Close() }()
+		_, _ = fmt.Fprint(conn, "220 test\r\n")
+		to, text := "", false
+		for lines := bufio.NewScanner(conn); lines.Scan(); {
+			line, answer := lines.Text(), "250 ok"
+			switch {
+			case text && line != ".":
+				continue
+			case text:
+				text = false
+				mu.Lock()
+				got = append(got, to)
+				mu.Unlock()
+			case strings.HasPrefix(line, "RCPT") && strings.Contains(line, later):
+				answer = "450 4.1.2 Domain not found"
+			case strings.HasPrefix(line, "RCPT"):
+				to = line
+			case line == "DATA":
+				text, answer = true, "354 go on"
+			}
+			_, _ = fmt.Fprint(conn, answer+"\r\n")
+		}
+	}
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			go serve(conn)
+		}
+	}()
+	return config.SMTP{Host: "127.0.0.1", Port: listener.Addr().(*net.TCPAddr).Port, TLS: "none"}, func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]string(nil), got...)
+	}
+}
+
+// Threat: a few addresses whose domain has gone hold up a message to everybody.
+func TestAddressesThatHaveToWaitStepAside(t *testing.T) {
+	var gone []string
+	for n := range 7 {
+		gone = append(gone, fmt.Sprintf("p%d@gone.example.net", n))
+	}
+	p := newPost(t, store.MessageService, gone...)
+	p.sql(`update message_recipients set id = ('00000000-0000-0000-0000-' || lpad(right(id::text, 6), 12, '0'))::uuid
+		where account_id in (select id from accounts where email like '%gone%')`) // first in the list
+	settings, got := relay(t, "gone.example.net")
+	p.outbox.Sender = mail.SMTP{Config: settings}
+	defer p.run()()
+	for range 1000 {
+		if _, err := p.messages.Step(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if len(got()) == 3 {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if len(got()) != 3 {
+		t.Fatalf("arrived: %v", got())
+	}
+	p.until(7, `select count(*) from mail_outbox where deferred and done_at is null and not sending
+		and send_after > now() + interval '25 minutes' and drop_after < now() + interval '12 hours'`)
+	p.sql(`update mail_outbox set drop_after = now() where deferred`)
+	p.until(7, `select count(*) from message_recipients where state = 'failed'`)
 }

@@ -15,7 +15,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - The connected load of a distribution board counts wallboxes, charging posts and path lights.
 - `geometry.json` is format 1.6: `object` and `direction` on things on the plot, `marks` on parking spaces.
 - The fall of a gutter is left out when one of its ends was measured from the ground.
-- Administrators can write to the users, in both languages, with a preview, a test to themselves and a confirmed number of recipients. Service messages about running the instance go to every active account; news go only to people who agreed. A message goes out slowly, never holds up a sign-in mail, can be stopped, and nobody gets it twice.
+- Administrators can write to the users, in both languages, with a preview, a test to themselves and a code by mail before anything goes out. Service messages about running the instance go to every active account; news go only to people who agreed. A message goes out slowly, never holds up a sign-in mail, can be stopped, and nobody gets it twice.
 - "News by email" in the account: off until somebody ticks it, offered once, ended there or with the link in every such mail. For operators it is off until `NOSQUARE_NEWS=true`.
 - New settings for the postal address below every mail, for the address that gets the answers, and for how many mails of messages leave in a day. There is a migration that only adds things, see [Upgrade and rollback](docs/operations.md#upgrade-and-rollback).
 

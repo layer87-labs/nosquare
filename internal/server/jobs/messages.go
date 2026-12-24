@@ -23,10 +23,13 @@ type Messages struct {
 }
 
 const (
-	messagesAhead = 5               // in the outbox at a time, those that wait for another attempt included
+	messagesAhead = 5               // in the outbox at a time
+	maxDeferred   = 500             // beside them, mails that the relay does not take for their address yet
 	messagePace   = 3 * time.Second // between two of them
 	messageIdle   = 30 * time.Second
-	messageValid  = 72 * time.Hour // then a mail that no server took has failed
+	messageValid  = 72 * time.Hour // then a mail that the relay did not take, whatever the address, has failed
+	deferredPause = 30 * time.Minute
+	deferredValid = 12 * time.Hour
 )
 
 // MessagesOfTheDay is the counter of the mails of messages. They do not count towards MailsOfTheDay, so a message takes
@@ -57,7 +60,7 @@ func (m *Messages) Step(ctx context.Context) (moved bool, err error) {
 		if err := tx.FinishMessages(ctx); err != nil {
 			return err
 		}
-		if count, err := tx.MessagesOnTheWay(ctx); err != nil || count >= messagesAhead {
+		if next, deferred, err := tx.MessagesOnTheWay(ctx); err != nil || next >= messagesAhead || deferred >= maxDeferred {
 			return err
 		}
 		token := rand.Text()

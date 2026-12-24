@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/layer87-labs/nosquare/internal/server/auth"
 	"github.com/layer87-labs/nosquare/internal/server/i18n"
 	"github.com/layer87-labs/nosquare/internal/server/jobs"
 	"github.com/layer87-labs/nosquare/internal/server/mail"
@@ -172,6 +173,7 @@ type messageData struct {
 	Reach        int64 // people it would go to now
 	PerDay, Days int
 	Tested       bool
+	Code         bool // is on its way to the administrator
 	Problem      *Problem
 }
 
@@ -184,7 +186,8 @@ func (s *Server) showMessage(w http.ResponseWriter, r *http.Request, c *call, pr
 	if err != nil {
 		return err
 	}
-	data := messageData{Message: message, PerDay: s.Config.Limits.MessagesPerDay, Tested: r.URL.Query().Has("tested"), Problem: problem}
+	data := messageData{Message: message, PerDay: s.Config.Limits.MessagesPerDay, Tested: r.URL.Query().Has("tested"),
+		Code: r.URL.Query().Has("code") || problem != nil && problem.Code == "E_MESSAGE_CODE", Problem: problem}
 	if message.State == "draft" {
 		if err := s.Store.As(r.Context(), c.actor, func(tx *store.Tx) (err error) {
 			data.Reach, err = tx.MessageReach(r.Context(), message.Kind)
@@ -229,23 +232,28 @@ func (s *Server) testMail(m store.Message, to, language string) store.Mail {
 		SubjectEN: m.English.Subject, TextEN: m.English.Text, SubjectDE: m.German.Subject, TextDE: m.German.Text}, link)
 }
 
+// messageStep takes one of the steps that change nothing in the texts. Sending takes two: "confirm" with the number of
+// people brings a code by mail, "send" needs that code.
 func (s *Server) messageStep(w http.ResponseWriter, r *http.Request, c *call) error {
 	ctx, step := r.Context(), r.PathValue("step")
 	message, err := s.message(r, c)
 	if err != nil {
 		return err
 	}
-	if s.Config.SMTP.Host == "" && (step == "test" || step == "send") {
-		return &Problem{Status: http.StatusConflict, Code: "E_NO_MAIL"}
+	switch step {
+	case "test", "confirm", "send":
+		if s.Config.SMTP.Host == "" {
+			return &Problem{Status: http.StatusConflict, Code: "E_NO_MAIL"}
+		} else if step != "test" && message.Kind == store.MessageNews && !s.Config.News {
+			return store.ErrNotFound
+		}
 	}
-	if step == "send" && message.Kind == store.MessageNews && !s.Config.News {
-		return store.ErrNotFound
-	}
-	here, wrong := "/admin/messages/"+message.ID, false
-	if err := s.Store.As(ctx, c.actor, func(tx *store.Tx) error {
-		subject := map[string]string{"subject": message.In(c.language).Subject}
-		switch step {
-		case "test":
+	here := "/admin/messages/" + message.ID
+	sending := auth.Message{Message: message, Language: c.language, Session: s.cookie(r, sessionCookie)}
+	var outcome string
+	switch step {
+	case "test":
+		err = s.Store.As(ctx, c.actor, func(tx *store.Tx) error {
 			for _, language := range i18n.Languages {
 				test := s.testMail(message, c.person.Email, language)
 				test.Subject, test.TraceID = "[Test] "+test.Subject, c.origin.TraceID
@@ -254,38 +262,40 @@ func (s *Server) messageStep(w http.ResponseWriter, r *http.Request, c *call) er
 				}
 			}
 			return nil
-		case "send":
-			count, err := strconv.ParseInt(strings.TrimSpace(r.PostFormValue("count")), 10, 64)
-			if err != nil {
-				wrong = true
-				return nil
-			}
-			started, err := tx.StartMessage(ctx, message.ID, count)
-			if wrong = err == nil && !started; err != nil || wrong {
-				return err
-			}
-			subject["count"] = strconv.FormatInt(count, 10)
-			return tx.Audit(ctx, c.origin, "", "administer.message_send", message.ID, subject)
-		case "stop":
+		})
+		here += "?tested"
+	case "confirm":
+		people, wrong := strconv.ParseInt(strings.TrimSpace(r.PostFormValue("count")), 10, 64)
+		if wrong != nil {
+			outcome = store.OtherPeople
+			break
+		}
+		sending.Content = r.PostFormValue("content") // what the page showed, not what is stored by now
+		outcome, err = s.Auth.AskMessageCode(ctx, c.actor, c.origin, c.person.Email, sending, people)
+		here += "?code"
+	case "send":
+		outcome, err = s.Auth.StartMessage(ctx, c.actor, c.origin, sending, r.PostFormValue("code"))
+	case "stop":
+		err = s.Store.As(ctx, c.actor, func(tx *store.Tx) error {
 			if err := tx.StopMessage(ctx, message.ID); err != nil {
 				return err
 			}
-			return tx.Audit(ctx, c.origin, "", "administer.message_stop", message.ID, subject)
-		case "discard":
-			return tx.DiscardMessage(ctx, message.ID)
-		}
+			return tx.Audit(ctx, c.origin, "", "administer.message_stop", message.ID, map[string]string{"subject": message.In(c.language).Subject})
+		})
+	case "discard":
+		err = s.Store.As(ctx, c.actor, func(tx *store.Tx) error { return tx.DiscardMessage(ctx, message.ID) })
+		here = "/admin/messages"
+	default:
 		return store.ErrNotFound
-	}); err != nil {
+	}
+	if err != nil {
 		return err
 	}
-	switch {
-	case wrong:
-		return s.showMessage(w, r, c, &Problem{Status: http.StatusConflict, Code: "E_RECIPIENTS"})
-	case step == "test":
+	if code := map[string]string{store.OtherPeople: "E_RECIPIENTS", store.OtherContent: "E_MESSAGE_CHANGED", store.CodeWrong: "E_MESSAGE_CODE"}[outcome]; code != "" {
+		return s.showMessage(w, r, c, &Problem{Status: http.StatusConflict, Code: code})
+	}
+	if step == "test" {
 		s.Auth.Kick()
-		return redirect(w, r, here+"?tested")
-	case step == "discard":
-		return redirect(w, r, "/admin/messages")
 	}
 	return redirect(w, r, here)
 }

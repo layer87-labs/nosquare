@@ -109,3 +109,46 @@ func TestHeadersOfNews(t *testing.T) {
 		t.Errorf("a way out of a mail that has none:\n%s", other)
 	}
 }
+
+// answers is a relay that says the same for every recipient, or hangs up when that is empty.
+func answers(t *testing.T, line string) config.SMTP {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+	go func() {
+		conn, err := listener.Accept()
+		if err != nil {
+			return
+		}
+		defer func() { _ = conn.Close() }()
+		_, _ = conn.Write([]byte("220 test\r\n"))
+		for lines := bufio.NewScanner(conn); lines.Scan(); {
+			answer := "250 ok"
+			if strings.HasPrefix(lines.Text(), "RCPT") {
+				if answer = line; answer == "" {
+					return
+				}
+			}
+			_, _ = conn.Write([]byte(answer + "\r\n"))
+		}
+	}()
+	return config.SMTP{Host: "127.0.0.1", Port: listener.Addr().(*net.TCPAddr).Port, TLS: "none", From: netmail.Address{Address: "a@example.org"}}
+}
+
+func TestWhoseFaultADelayIs(t *testing.T) {
+	for line, deferred := range map[string]bool{"450 4.1.2 domain not found": true, "": true, "421 4.3.2 closing": false, "550 5.1.1 no such user": false} {
+		err := SMTP{Config: answers(t, line)}.Send(t.Context(), Message{To: "b@example.org", Subject: "s", Body: "b"})
+		if err == nil || Deferred(err) != deferred {
+			t.Errorf("%q: %v, of the address: %v", line, err, Deferred(err))
+		}
+	}
+	gone, _ := net.Listen("tcp", "127.0.0.1:0")
+	port := gone.Addr().(*net.TCPAddr).Port
+	_ = gone.Close()
+	if err := (SMTP{Config: config.SMTP{Host: "127.0.0.1", Port: port, TLS: "none"}}).Send(t.Context(), Message{To: "b@example.org"}); err == nil || Deferred(err) {
+		t.Errorf("no relay: %v", err)
+	}
+}

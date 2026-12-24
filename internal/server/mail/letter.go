@@ -26,6 +26,8 @@ var (
 	Closed     = Kind{"mail.closed.subject", "mail.closed.body", "mail.closed.button"}
 	Accepted   = Kind{"mail.accepted.subject", "mail.accepted.body", "mail.accepted.button"}
 	Removed    = Kind{"mail.removed.subject", "mail.removed.body", "mail.removed.button"}
+	Confirm    = Kind{"mail.confirm.subject", "mail.confirm.body", "mail.confirm.button"}
+	Started    = Kind{"mail.started.subject", "mail.started.body", "mail.started.button"}
 )
 
 // Letter is what a mail says, as plain text and as HTML.

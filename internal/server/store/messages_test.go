@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/layer87-labs/nosquare/internal/server/store"
 )
@@ -24,13 +25,37 @@ func (w world) draft(admin store.Actor, m store.Message) (id string) {
 	return id
 }
 
-func (w world) begin(admin store.Actor, id string, people int64) (started bool) {
+func (w world) ask(admin store.Actor, id string, people int64, code string) (outcome string) {
 	w.t.Helper()
-	w.must(admin, func(ctx context.Context, tx *store.Tx) (err error) {
-		started, err = tx.StartMessage(ctx, id, people)
+	w.must(admin, func(ctx context.Context, tx *store.Tx) error {
+		m, err := tx.MessageOf(ctx, id)
+		if err != nil {
+			return err
+		}
+		outcome, err = tx.AskMessageCode(ctx, id, m.Content, people, store.Hash(code), time.Minute)
 		return err
 	})
-	return started
+	return outcome
+}
+
+func (w world) begin(admin store.Actor, id, code string) (outcome string) {
+	w.t.Helper()
+	w.must(admin, func(ctx context.Context, tx *store.Tx) (err error) {
+		outcome, err = tx.StartMessage(ctx, id, store.Hash(code))
+		return err
+	})
+	return outcome
+}
+
+// send asks for a code and uses it.
+func (w world) send(admin store.Actor, id string, people int64) {
+	w.t.Helper()
+	if got := w.ask(admin, id, people, "code"); got != store.CodeAsked {
+		w.t.Fatalf("no code: %s", got)
+	}
+	if got := w.begin(admin, id, "code"); got != store.MessageStarted {
+		w.t.Fatalf("not started: %s", got)
+	}
 }
 
 func (w world) next(token string) (found *store.Recipient) {
@@ -62,9 +87,7 @@ func TestNewsGoOnlyToPeopleWhoAgreed(t *testing.T) {
 
 	news := outage
 	news.Kind = store.MessageNews
-	if !w.begin(boss, w.draft(boss, news), 1) {
-		t.Fatal("not started")
-	}
+	w.send(boss, w.draft(boss, news), 1)
 	if found := w.next("link"); found == nil || found.Email != "ada@example.org" {
 		t.Fatalf("goes to %v", found)
 	}
@@ -101,16 +124,17 @@ func TestMessageStartsOnceForTheConfirmedNumber(t *testing.T) {
 	boss := w.admin("boss@example.org")
 	w.account("ada@example.org")
 	id := w.draft(boss, outage)
-	if w.begin(boss, id, 1) || w.count(`select count(*) from message_recipients`) != 0 {
-		t.Fatal("started for another number of people")
+	if got := w.ask(boss, id, 1, "code"); got != store.OtherPeople {
+		t.Fatalf("a code for another number of people: %s", got)
 	}
-	if !w.begin(boss, id, 2) {
-		t.Fatal("not started")
-	}
+	w.send(boss, id, 2)
 	for name, step := range map[string]func(context.Context, *store.Tx) error{
-		"start again": func(ctx context.Context, tx *store.Tx) error { _, err := tx.StartMessage(ctx, id, 2); return err },
-		"change":      func(ctx context.Context, tx *store.Tx) error { m := outage; m.ID = id; return tx.ChangeMessage(ctx, m) },
-		"discard":     func(ctx context.Context, tx *store.Tx) error { return tx.DiscardMessage(ctx, id) },
+		"start again": func(ctx context.Context, tx *store.Tx) error {
+			_, err := tx.StartMessage(ctx, id, store.Hash("code"))
+			return err
+		},
+		"change":  func(ctx context.Context, tx *store.Tx) error { m := outage; m.ID = id; return tx.ChangeMessage(ctx, m) },
+		"discard": func(ctx context.Context, tx *store.Tx) error { return tx.DiscardMessage(ctx, id) },
 	} {
 		if err := w.as(boss, step); !errors.Is(err, store.ErrNotFound) {
 			t.Errorf("%s: %v", name, err)
@@ -148,11 +172,17 @@ func TestOnlyAdministratorsWrite(t *testing.T) {
 			if found, err := tx.NextRecipient(ctx, store.Hash("x")); err != nil || found != nil {
 				t.Errorf("%s takes %v (%v)", name, found, err)
 			}
-			if _, err := tx.StartMessage(ctx, id, 2); !errors.Is(err, store.ErrNotFound) {
+			if _, err := tx.StartMessage(ctx, id, store.Hash("code")); !errors.Is(err, store.ErrNotFound) {
 				t.Errorf("%s starts: %v", name, err)
 			}
 			return nil
 		})
+		if err := w.as(actor, func(ctx context.Context, tx *store.Tx) error {
+			_, err := tx.AskMessageCode(ctx, id, "x", 2, store.Hash("code"), time.Minute)
+			return err
+		}); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("%s asks for a code: %v", name, err)
+		}
 		if err := w.as(actor, func(ctx context.Context, tx *store.Tx) error { _, err := tx.DraftMessage(ctx, outage); return err }); err == nil {
 			t.Errorf("%s writes a message", name)
 		}
@@ -165,7 +195,7 @@ func TestOnlyAdministratorsWrite(t *testing.T) {
 	}); err != nil {
 		t.Error(err)
 	}
-	for _, sql := range []string{`select * from message_recipients`, `select 1 / count(*) from message_audience('service')`, `update messages set state = 'sending'`,
+	for _, sql := range []string{`select * from message_recipients`, `select * from message_codes`, `select 1 / count(*) from message_audience('service')`, `update messages set state = 'sending'`,
 		`insert into news_consents (id, account_id, wording) select gen_random_uuid(), app_account(), 'x'`} {
 		if rawAs(w, "account", ada.AccountID(), sql) == nil {
 			t.Errorf("allowed: %s", sql)
@@ -212,4 +242,52 @@ func TestEndedConsentsAreDeleted(t *testing.T) {
 	if n := w.count(`select count(*) from news_consents`); n != 1 {
 		t.Errorf("%d after the account is gone", n)
 	}
+}
+
+// Threat: a stolen session writes to everybody, or somebody changes the text after it was looked at.
+func TestTheCodeIsForOneMessageAsItWas(t *testing.T) {
+	w := newWorld(t)
+	boss, second := w.admin("boss@example.org"), w.admin("second@example.org")
+	id, other := w.draft(boss, outage), w.draft(boss, outage)
+	want := func(what, got, want string) {
+		t.Helper()
+		if got != want || got != store.MessageStarted && w.count(`select count(*) from message_recipients`) != 0 {
+			t.Errorf("%s: %q instead of %q", what, got, want)
+		}
+	}
+	want("without a code", w.begin(boss, id, "code"), store.CodeWrong)
+	w.ask(boss, id, 2, "code")
+	want("for another message", w.begin(boss, other, "code"), store.CodeWrong)
+	want("by somebody else", w.begin(second, id, "code"), store.CodeWrong)
+	for range 5 {
+		want("a wrong one", w.begin(boss, id, "wrong"), store.CodeWrong)
+	}
+	want("after five wrong ones", w.begin(boss, id, "code"), store.CodeWrong)
+
+	w.ask(boss, id, 2, "code")
+	w.owner(`update message_codes set expires_at = now() - interval '1 second'`)
+	want("too late", w.begin(boss, id, "code"), store.CodeWrong)
+
+	for what, change := range map[string]func(m *store.Message){
+		"another text":    func(m *store.Message) { m.German.Text = "Anders" },
+		"another subject": func(m *store.Message) { m.English.Subject = "Other" },
+		"another kind":    func(m *store.Message) { m.Kind = store.MessageNews },
+	} {
+		w.ask(boss, id, 2, "code")
+		m := outage
+		m.ID = id
+		change(&m)
+		w.must(second, func(ctx context.Context, tx *store.Tx) error { return tx.ChangeMessage(ctx, m) })
+		want(what, w.begin(boss, id, "code"), store.OtherContent)
+		want(what+", once more", w.begin(boss, id, "code"), store.CodeWrong)
+		m = outage
+		m.ID = id
+		w.must(second, func(ctx context.Context, tx *store.Tx) error { return tx.ChangeMessage(ctx, m) })
+	}
+
+	w.ask(boss, id, 2, "code")
+	w.account("ada@example.org")
+	want("one more person", w.begin(boss, id, "code"), store.OtherPeople)
+	w.ask(boss, id, 3, "code")
+	want("as it was", w.begin(boss, id, "code"), store.MessageStarted)
 }

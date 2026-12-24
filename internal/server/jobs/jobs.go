@@ -132,7 +132,7 @@ func (o *Outbox) step(ctx context.Context, running *sync.WaitGroup) bool {
 		if err != nil {
 			o.failed(ctx, err)
 			if m.RecipientID != "" {
-				o.again(ctx, m.ID)
+				o.again(ctx, m.ID, false)
 			}
 		} else if result == "" {
 			result = o.send(ctx, *m)
@@ -240,7 +240,7 @@ func (o *Outbox) send(ctx context.Context, m store.Mail) string {
 		// a message waits until the relay works again, it must not fail for everybody meanwhile
 		if message := m.RecipientID != ""; !mail.Permanent(err) || message && mail.Reason(err) == mail.ReasonRelay {
 			if message && !mail.Unsure(err) {
-				o.again(ctx, m.ID)
+				o.again(ctx, m.ID, mail.Deferred(err))
 			}
 			return "" // stays in the outbox until it is too old
 		}
@@ -257,10 +257,15 @@ func (o *Outbox) send(ctx context.Context, m store.Mail) string {
 }
 
 // again lets the mail of a message be tried once more. If this fails, the mail counts as unsure and is not sent again.
-func (o *Outbox) again(ctx context.Context, mail string) {
+func (o *Outbox) again(ctx context.Context, mail string, deferred bool) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	if err := o.Store.As(ctx, store.System, func(tx *store.Tx) error { return tx.NotSent(ctx, mail) }); err != nil {
+	if err := o.Store.As(ctx, store.System, func(tx *store.Tx) error {
+		if deferred {
+			return tx.Deferred(ctx, mail, deferredPause, deferredValid)
+		}
+		return tx.NotSent(ctx, mail)
+	}); err != nil {
 		o.failed(ctx, err)
 	}
 }

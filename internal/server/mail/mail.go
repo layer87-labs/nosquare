@@ -81,21 +81,22 @@ func (s SMTP) Send(ctx context.Context, m Message) error {
 	if err := client.Mail(s.Config.From.Address); err != nil {
 		return err
 	}
+	// what goes wrong from here on is about this mail, unless the relay says that it closes
 	if err := client.Rcpt(m.To); err != nil {
-		return err
+		return ownFault{err}
 	}
 	w, err := client.Data()
 	if err != nil {
-		return err
+		return ownFault{err}
 	}
 	if _, err := w.Write(s.compose(m, time.Now())); err != nil {
-		return err
+		return ownFault{err}
 	}
 	if err := w.Close(); err != nil {
 		if reply := (*textproto.Error)(nil); !errors.As(err, &reply) { // everything is sent, and there is no answer
 			return unsure{err}
 		}
-		return err
+		return ownFault{err}
 	}
 	_ = client.Quit() // the relay has accepted the message already
 	return nil
@@ -181,6 +182,18 @@ func (u unsure) Unwrap() error { return u.error }
 
 // Unsure tells whether the relay may have taken the mail although sending it failed.
 func Unsure(err error) bool { return errors.As(err, new(unsure)) }
+
+// ownFault is a failure after the relay had agreed to take a mail from here.
+type ownFault struct{ error }
+
+func (o ownFault) Unwrap() error { return o.error }
+
+// Deferred tells whether the relay may take other mails while it does not take this one: it asks to try again later, or it
+// was still finding out about the address.
+func Deferred(err error) bool {
+	var reply *textproto.Error
+	return errors.As(err, new(ownFault)) && !Permanent(err) && !(errors.As(err, &reply) && reply.Code == 421)
+}
 
 // Permanent tells whether trying again is pointless.
 func Permanent(err error) bool {

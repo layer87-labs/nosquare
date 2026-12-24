@@ -1032,5 +1032,19 @@
   "admin.news_about": "If somebody writes to you that they want no more news, end them here. Only the person can switch them on again.",
   "admin.news_end": "End news",
   "admin.done_news": "This account gets no more news.",
-  "log.administer.news": "News ended on request"
+  "log.administer.news": "News ended on request",
+  "message.get_code": "Mail me the code",
+  "message.code_about": "Before it goes out, we mail you a code. That way nobody can write to everybody just by getting hold of your browser.",
+  "message.code_sent": "The code is on its way to {address}. It works for 15 minutes, in this browser, and only for the message as you see it here.",
+  "kind.administration": "To administrators",
+  "error.E_MESSAGE_CHANGED": "The message was changed in the meantime. Nothing was sent",
+  "next.E_MESSAGE_CHANGED": "Look at it again, then confirm it.",
+  "error.E_MESSAGE_CODE": "The code is wrong or no longer valid. Nothing was sent",
+  "next.E_MESSAGE_CODE": "Check it, or cancel and get a new one. A code allows five attempts.",
+  "mail.confirm.subject": "Code to send your message from {instance}",
+  "mail.confirm.body": "# Send a message to {count} people?\n\nIt is about: {subject}\n\nType in this code to send it: {code}\n\nIt works once and for 15 minutes, and only for the message as you saw it.\n{link}\n\n> Was this not you? Then somebody is signed in as you. Do not pass the code on, and sign out everywhere under “Account”.\n",
+  "mail.confirm.button": "Look at the message",
+  "mail.started.subject": "A message from {instance} goes to {count} people",
+  "mail.started.body": "# A message is being sent\n\nIt goes to {count} people and is about: {subject}\n\nIs that not intended? Stop it now, the mails go out slowly.\n{link}\n\n> Every administrator gets this mail, also whoever sent the message.\n",
+  "mail.started.button": "Look at it or stop it"
 }

@@ -56,10 +56,11 @@ alter table message_recipients enable row level security;
 alter table mail_outbox
   add column recipient_id uuid,                       -- of a message; null for all other mails and for a test
   add column unsubscribe text not null default '',    -- link for the header; holds a secret and is emptied like the text
+  add column deferred boolean not null default false, -- of a message: the relay did not take it for this address yet
   add column sending boolean not null default false;  -- a mail of a message was given to the relay, and nobody knows the outcome yet
 alter table mail_outbox drop constraint mail_outbox_kind_check;
 alter table mail_outbox add constraint mail_outbox_kind_check
-  check (kind in ('sign_in', 'invitation', 'approval', 'closed', 'accepted', 'removed', 'service', 'news'));
+  check (kind in ('sign_in', 'invitation', 'approval', 'closed', 'accepted', 'removed', 'service', 'news', 'administration'));
 create index mail_outbox_messages on mail_outbox (recipient_id) where recipient_id is not null and done_at is null;
 
 -- What somebody says about news in their account. Without words nothing is agreed to.
@@ -119,12 +120,56 @@ create function message_reach(which text) returns bigint
   select count(*) from message_audience(which)
 $$;
 
--- Starts a draft, once, for exactly as many people as the administrator has confirmed. Null: there is no such draft.
--- Otherwise how many there are; nothing has happened when that is another number.
-create function start_message(target uuid, confirmed bigint) returns bigint
+-- What a message says, in all languages, and to whom it goes, as one value to compare.
+create function message_content(m messages) returns text language sql immutable as $$
+  select encode(sha256(convert_to(jsonb_build_array(m.kind, m.subject_en, m.text_en, m.subject_de, m.text_de)::text, 'UTF8')), 'hex')
+$$;
+
+-- The code that an administrator got by mail to start a message. It counts for this message with these texts, for this
+-- number of people, and for the one who asked. A new one replaces it.
+create table message_codes (
+  message_id uuid primary key references messages on delete cascade,
+  account_id uuid not null references accounts on delete cascade,
+  code_hash  bytea not null,
+  content    text not null,
+  people     bigint not null,
+  expires_at timestamptz not null,
+  attempts   integer not null default 0
+);
+alter table message_codes enable row level security;
+
+-- Keeps the code when the administrator has seen the message as it is now and knows how many people get it. Null: there is
+-- no such draft.
+create function ask_message_code(target uuid, seen text, confirmed bigint, code bytea, valid interval) returns text
   language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   one messages;
+begin
+  if not app_is_admin() then
+    return null;
+  end if;
+  select * into one from messages where id = target and state = 'draft' for update;
+  if not found then
+    return null;
+  elsif message_content(one) is distinct from seen then
+    return 'changed';
+  elsif confirmed = 0 or message_reach(one.kind) is distinct from confirmed then
+    return 'people';
+  end if;
+  insert into message_codes (message_id, account_id, code_hash, content, people, expires_at)
+    values (one.id, app_account(), code, seen, confirmed, now() + valid)
+    on conflict (message_id) do update set account_id = excluded.account_id, code_hash = excluded.code_hash, content = excluded.content,
+      people = excluded.people, expires_at = excluded.expires_at, attempts = 0;
+  return 'asked';
+end $$;
+
+-- Starts a draft, once, with the code. A wrong one is counted, so the caller has to commit whatever comes back. Null: there
+-- is no such draft.
+create function start_message(target uuid, code bytea) returns text
+  language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  one messages;
+  asked message_codes;
   people bigint;
 begin
   if not app_is_admin() then
@@ -134,14 +179,23 @@ begin
   if not found then
     return null;
   end if;
+  update message_codes set attempts = attempts + 1
+    where message_id = one.id and account_id = app_account() and attempts < 5 and expires_at > now() returning * into asked;
+  if not found or asked.code_hash is distinct from code then
+    return 'code';
+  end if;
+  delete from message_codes where message_id = one.id;
+  if message_content(one) <> asked.content then
+    return 'changed';
+  end if;
   insert into message_recipients (message_id, account_id) select one.id, who from message_audience(one.kind) who;
   get diagnostics people = row_count;
-  if people <> confirmed or people = 0 then
+  if people <> asked.people then
     delete from message_recipients where message_id = one.id;
-    return people;
+    return 'people';
   end if;
   update messages set state = 'sending', started_at = now() where id = one.id;
-  return people;
+  return 'started';
 end $$;
 
 -- What has not gone out stays here. A mail that is just being handed over cannot be called back.
@@ -222,15 +276,15 @@ end $$;
 -- Messages as an administrator sees them, with numbers and without anybody's name.
 create function administered_messages(one uuid, how_many integer, skip integer)
   returns table (id uuid, kind text, subject_en text, text_en text, subject_de text, text_de text, state text, author text,
-    created_at timestamptz, started_at timestamptz, finished_at timestamptz, sent bigint, failed bigint, left_out bigint, open bigint, found bigint)
+    created_at timestamptz, started_at timestamptz, finished_at timestamptz, sent bigint, failed bigint, left_out bigint, open bigint, found bigint, content text)
   language sql stable security definer set search_path = public, pg_temp as $$
   with chosen as (
-    select m.*, count(*) over () as found from messages m where app_is_admin() and (one is null or m.id = one)
+    select m.*, message_content(m) as content, count(*) over () as found from messages m where app_is_admin() and (one is null or m.id = one)
     order by m.created_at desc, m.id desc limit how_many offset skip)
   select c.id, c.kind, c.subject_en, c.text_en, c.subject_de, c.text_de, c.state, coalesce(nullif(a.name, ''), a.email, ''),
     c.created_at, c.started_at, c.finished_at,
     case when c.finished_at is null then n.sent else c.sent end, case when c.finished_at is null then n.failed else c.failed end,
-    case when c.finished_at is null then n.left_out else c.left_out end, n.open, c.found
+    case when c.finished_at is null then n.left_out else c.left_out end, n.open, c.found, c.content
   from chosen c left join accounts a on a.id = c.created_by,
     lateral (select count(*) filter (where r.state = 'sent') as sent, count(*) filter (where r.state = 'failed') as failed,
       count(*) filter (where r.state = 'left_out') as left_out, count(*) filter (where r.state in ('waiting', 'queued')) as open
@@ -295,6 +349,7 @@ begin
   delete from accounts where closed_at < now() - interval '30 days';
   delete from audit_log where at < now() - interval '12 months';
   delete from message_recipients r using messages m where m.id = r.message_id and m.finished_at < now() - interval '12 months';
+  delete from message_codes where expires_at < now();
   delete from messages where finished_at < now() - interval '3 years';
   delete from news_consents where consent_over(withdrawn_at, now());
 end $$;

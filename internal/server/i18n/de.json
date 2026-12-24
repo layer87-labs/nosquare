@@ -1032,5 +1032,19 @@
   "admin.news_about": "Wenn dir jemand schreibt, dass keine Neuigkeiten mehr kommen sollen, beende sie hier. Wieder einschalten kann sie nur die Person selbst.",
   "admin.news_end": "Neuigkeiten beenden",
   "admin.done_news": "Dieses Konto bekommt keine Neuigkeiten mehr.",
-  "log.administer.news": "Neuigkeiten auf Wunsch beendet"
+  "log.administer.news": "Neuigkeiten auf Wunsch beendet",
+  "message.get_code": "Code per Mail anfordern",
+  "message.code_about": "Bevor sie hinausgeht, schicken wir dir einen Code. So kann niemand an alle schreiben, nur weil er an deinen Browser gekommen ist.",
+  "message.code_sent": "Der Code ist unterwegs an {address}. Er gilt 15 Minuten, in diesem Browser und nur für die Nachricht, wie du sie hier siehst.",
+  "kind.administration": "An die Verwaltung",
+  "error.E_MESSAGE_CHANGED": "Die Nachricht wurde inzwischen geändert. Es wurde nichts verschickt",
+  "next.E_MESSAGE_CHANGED": "Sieh sie dir noch einmal an und bestätige sie dann.",
+  "error.E_MESSAGE_CODE": "Der Code stimmt nicht oder gilt nicht mehr. Es wurde nichts verschickt",
+  "next.E_MESSAGE_CODE": "Prüf ihn oder brich ab und hol dir einen neuen. Ein Code erlaubt fünf Versuche.",
+  "mail.confirm.subject": "Code zum Verschicken deiner Nachricht von {instance}",
+  "mail.confirm.body": "# Nachricht an {count} Personen verschicken?\n\nEs geht um: {subject}\n\nZum Verschicken gib diesen Code ein: {code}\n\nEr gilt einmal und 15 Minuten, und nur für die Nachricht, wie du sie gesehen hast.\n{link}\n\n> Du warst das nicht? Dann ist jemand mit deinem Konto angemeldet. Gib den Code nicht weiter und melde dich unter „Konto“ überall ab.\n",
+  "mail.confirm.button": "Nachricht ansehen",
+  "mail.started.subject": "Eine Nachricht von {instance} geht an {count} Personen",
+  "mail.started.body": "# Eine Nachricht wird verschickt\n\nSie geht an {count} Personen, und es geht um: {subject}\n\nIst das nicht gewollt? Dann halte sie jetzt an, die Mails gehen langsam hinaus.\n{link}\n\n> Diese Mail bekommen alle in der Verwaltung, auch wer die Nachricht verschickt hat.\n",
+  "mail.started.button": "Ansehen oder anhalten"
 }
