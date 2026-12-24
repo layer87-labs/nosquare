@@ -221,12 +221,14 @@ func (w *work) junctions(s *building.Storey, shapes []*wallShape) map[string][]p
 type piece struct {
 	shape plane.Shape
 	z     func(Point2) float64
+	roof  Provenance // of the plane that it follows; empty where it is level
 }
 
 // underside of a roof plane.
 type underside struct {
 	shape plane.Shape
 	plane plane.Plane
+	class Provenance
 }
 
 func constant(z float64) func(Point2) float64 { return func(Point2) float64 { return z } }
@@ -234,9 +236,9 @@ func constant(z float64) func(Point2) float64 { return func(Point2) float64 { re
 // belowRoof cuts a shape into pieces that end at the underside of the roof or, if lower, at the limit.
 func (w *work) belowRoof(shape plane.Shape, limit *float64) []piece {
 	var pieces []piece
-	add := func(s plane.Shape, z func(Point2) float64) {
+	add := func(s plane.Shape, z func(Point2) float64, roof Provenance) {
 		for _, part := range w.Parts(s) {
-			pieces = append(pieces, piece{part, z})
+			pieces = append(pieces, piece{part, z, roof})
 		}
 	}
 	open := shape
@@ -248,14 +250,14 @@ func (w *work) belowRoof(shape plane.Shape, limit *float64) []piece {
 		under := w.Intersection(shape, u.shape)
 		if limit != nil {
 			below := w.Intersection(under, u.plane.Below(*limit, low, high))
-			add(w.Difference(under, below), constant(*limit))
+			add(w.Difference(under, below), constant(*limit), "")
 			under = below
 			open = w.Difference(open, u.shape)
 		}
-		add(under, u.plane.Z)
+		add(under, u.plane.Z, u.class)
 	}
 	if limit != nil {
-		add(open, constant(*limit))
+		add(open, constant(*limit), "")
 	}
 	return pieces
 }
@@ -375,7 +377,7 @@ func (w *work) open(s plane.Shape, width float64) plane.Shape {
 
 // solids fills a part of the wall; low and high replace its bottom and top.
 func (e *extent) solids(role string, shape plane.Shape, low, high func(Point2) float64) []Solid {
-	parts := []piece{{shape, e.end}}
+	parts := []piece{{shape, e.end, ""}}
 	if high != nil {
 		parts[0].z = high
 	} else if e.top == "roof" {

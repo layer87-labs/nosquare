@@ -3,6 +3,7 @@ package geometry_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"path/filepath"
 	"slices"
@@ -552,5 +553,34 @@ elements:
 	}
 	for _, p := range s.WalkingLine {
 		near(t, "the ladder stands on the storey below", p[2], 2800, 0.2)
+	}
+}
+
+// A knee wall is low, and that says nothing about the middle of the room, nor does a corner of it that is lower still.
+func TestAKneeWallDoesNotLimitTheCeiling(t *testing.T) {
+	const typed = 2500
+	for _, x := range []struct {
+		name     string
+		measured []float64
+		top      float64
+	}{ // the roof is 1000 above the corners and 3500 at its ridge
+		{"on the slope", []float64{1000, 1000, 1000, 1000}, typed},
+		{"one lower", []float64{1000, 1000, 1000, 930}, typed},
+		{"two lower", []float64{1000, 1000, 930, 930}, typed},
+		{"a level part measured", []float64{1000, 1000, 2300, 2300}, 2300},
+		{"none on the slope", []float64{920, 920, 920, 920}, 920}, // no different from a level ceiling
+	} {
+		h := houses.Open(t, "testdata/below-roof")
+		h.DropLines("observations/test.jsonl", `"o-test-23"`)
+		h.DropLines("observations/test.jsonl", `"o-test-24"`)
+		for i, p := range []string{"p-attic-0d5-0d5", "p-attic-5d5-0d5", "p-attic-5d5-3d5", "p-attic-0d5-3d5"} {
+			h.Add(houses.Row{"id": fmt.Sprintf("o-knee-%d", i), "kind": "clear_height", "at": p, "value": x.measured[i]},
+				houses.Row{"id": fmt.Sprintf("o-typed-%d", i), "kind": "clear_height", "at": p, "value": typed, "source": "assumption", "sigma": 100})
+		}
+		_, r := h.Derive()
+		c := room(t, r.Geometry, "r-attic").ClearHeight
+		if math.Abs(c.Max-x.top) > 15 {
+			t.Errorf("%s: the ceiling reaches %g, want %g", x.name, c.Max, x.top)
+		}
 	}
 }
