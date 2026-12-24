@@ -12,7 +12,7 @@ For everybody who changes something people see: web pages, viewer, printed sheet
 4. **Show what is unknown.** Never fill a gap with a guess. "Nobody measured where" is a good answer.
 5. **Calm.** A house is never finished, so open points are normal: a line of text, not a warning. Yellow means "look at this", red means "this did not work" or "this cannot be undone". Nothing blinks, nothing pops up by itself.
 6. **Say what happened and what to do next,** in that order, without blame.
-7. **It works everywhere:** at 390 px with a thumb, with the keyboard alone, in light and dark, in German and English. Forms work without JavaScript.
+7. **It works everywhere:** at 390 px with a thumb, with the keyboard alone, in light and dark, in German and English. Forms work without JavaScript; the one for distribution boards is the exception, and says so.
 
 | Yes | No |
 |---|---|
@@ -24,9 +24,9 @@ For everybody who changes something people see: web pages, viewer, printed sheet
 
 ## What is there already
 
-Use what exists before you make something new. The styles are in [app.css](../internal/server/web/assets/app.css) (pages) and [styles.css](../viewer/src/styles.css) (viewer); both use the same names. No CSS framework, no web fonts, no icons from a library, nothing loaded from another host.
+Use what exists before you make something new. The styles are in [app.css](../internal/server/web/assets/app.css) (pages) and [styles.css](../viewer/src/styles.css) (viewer); they use the same names where both need them. No CSS framework, no web fonts, no icons from a library, nothing loaded from another host.
 
-**Colours** have names, and only the names are used. Each has a value for light and one for dark.
+**Colours** have names, and only the names are used. Each has a value for light and one for dark. These are the ones of the pages:
 
 | Name | Light | Dark | For |
 |---|---|---|---|
@@ -34,8 +34,9 @@ Use what exists before you make something new. The styles are in [app.css](../in
 | `--card`, `--bg`, `--bg-end` | `#fff`, `#f7f7f8`, `#ececef` | `#18181b`, `#1d1d21`, `#111113` | cards, page |
 | `--border`, `--border-strong` | `#e4e4e7`, `#b4b4bd` | `#2e2e33`, `#52525b` | lines, frames of fields |
 | `--active`, `--on-active` | `#18181b`, `#fafafa` | `#f4f4f5`, `#18181b` | the main button, what is chosen |
-| `--accent`, `--ring` | `#2563eb` | `#60a5fa` | links, focus |
-| `--warn`, `--bad`, `--good`, each with `-bg` | `#92400e`, `#b91c1c`, `#166534` | `#fcd34d`, `#fca5a5`, `#86efac` | notices, and nothing else |
+| `--accent`, `--ring` | `#2563eb`, `#2563eb` | `#60a5fa`, `#60a5fa` | links, focus |
+| `--warn`, `--bad`, `--good` | `#92400e`, `#b91c1c`, `#166534` | `#fcd34d`, `#fca5a5`, `#86efac` | text of notices, and nothing else |
+| `--warn-bg`, `--bad-bg`, `--good-bg` | `#fef3c7`, `#fee2e2`, `#dcfce7` | `#42300a`, `#450a0a`, `#052e16` | the ground behind it |
 
 Strong colours belong to the house: water, power, heating. The page around it stays grey. A colour never says something alone; there is always a word or a shape too.
 
@@ -46,14 +47,14 @@ Strong colours belong to the house: water, power, heating. The page around it st
 | Part | Class | Notes |
 |---|---|---|
 | Card | `card` | one topic each |
-| Button | `btn`, `btn primary`, `btn small` | 38 px high on a phone; its text says what happens: "Withdraw", not "OK" |
+| Button | `btn`, `btn primary`, `btn small` | 38 px high, 44 px on a phone or touch screen; its text says what happens: "Withdraw", not "OK" |
 | Notice | `notice`, `notice bad`, `notice good` | one or two sentences, at the place it is about |
 | List | `rows` | name first, details `muted` below, actions at the end |
 | Label | `badge` | one word |
 | More actions | `menu` (a `details` element) | works without JavaScript |
 | Empty page | `card empty` | what will be here, and the one step that leads there |
 
-What cannot be undone asks once, names what is lost, and its button has the class `danger`. What can be undone does not ask.
+Ask only when something is lost or somebody else is affected. Ask once, name what happens, and give the button the class `danger`. Everything else is done right away.
 
 ## Texts
 

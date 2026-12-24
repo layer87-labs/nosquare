@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you! Tell us about the situation; you do not need a solution. We answer every wish, and sometimes with a no: Nosquare stays simple, and what makes it harder for most people is left out, even when it is a good idea ([why](https://github.com/layer87-labs/nosquare/blob/main/docs/design.md)).
+        Thank you! Tell us about the situation; you do not need a solution. We read every wish, and sometimes we say no: Nosquare stays simple, and what makes it harder for most people is left out, even when it is a good idea ([why](https://github.com/layer87-labs/nosquare/blob/main/docs/design.md)).
 
         Please no data of a real building: no plans, photos, addresses or measurements.
   - type: textarea

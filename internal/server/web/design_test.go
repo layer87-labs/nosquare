@@ -34,7 +34,7 @@ func TestStyleGuideHasTheColours(t *testing.T) {
 		for n, theme := range []string{light, dark} {
 			values := colour.FindAllStringSubmatch(cells[2+n], -1)
 			for k, name := range names {
-				if name == "--ring" || !strings.HasPrefix(name, "--") {
+				if !strings.HasPrefix(name, "--") {
 					continue
 				}
 				if k >= len(values) || !strings.Contains(theme, name+": "+values[k][1]+";") {
@@ -43,7 +43,7 @@ func TestStyleGuideHasTheColours(t *testing.T) {
 			}
 		}
 	}
-	if rows != 6 {
-		t.Errorf("%d rows of colours, want 6", rows)
+	if rows != 7 {
+		t.Errorf("%d rows of colours, want 7", rows)
 	}
 }
