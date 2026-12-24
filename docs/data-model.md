@@ -236,6 +236,19 @@ Width at three heights and height at two sides lets a skewed opening be stored a
 
 Every object with an id can carry properties. `registry/types/properties.yaml` lists the known ones with labels in both languages, kind (`choice`, `number` with unit and range, `text`, `date`, `yes_no`), choices, further words for dictation and the types they belong to: glazing, frame, U-value, opening kind, shutter, fire and smoke protection, lock, risers, stringers, material, year, manufacturer, colour, date of installation. Unknown keys are kept and shown as somebody's own.
 
+**Shutters** are properties of the window, door or roof window they belong to, because there is at most one per opening and it goes when the window goes:
+
+| Key | Values |
+|---|---|
+| `core.shutter` | `none`, `roller`, `blind` (outside venetian blind), `screen` (textile), `hinged`, `sliding`; `roller_electric` from before there was a drive stays valid and reads as `roller` with a motor |
+| `core.shutter_box` | `on_wall` and `in_reveal` (built on outside), `in_insulation`, `in_wall` (above the window), `on_frame`, `in_room` |
+| `core.shutter_access` | the side the box opens to: `inside`, `outside` |
+| `core.shutter_drive`, `core.shutter_side` | `belt`, `crank`, `motor`; `left`, `right`, always seen from inside |
+| `core.shutter_state` | `existing` (also when nothing is said) or `planned` |
+| `core.shutter_box_u_value` | from a data sheet; nothing uses it yet |
+
+A missing key means that nobody recorded it, which is something else than `none`. The measures are `dimension` observations of the window with their own parameters, so that they never change its size: `outside_width_top/mid/bottom`, `outside_height_left/right` (outside, from wall to wall, left and right as seen from outside), `reveal_depth_outside`, `room_above/left/right`, `shutter_box_height/depth/width`. They are what somebody measured and no order sizes: the program takes nothing off. A motor is a device `elec:shutter_motor`; its property `elec.shutter` names the window.
+
 A property is written in `props` of the model or, better, as an observation: that has a source, a date and a history. The observation wins, a later one replaces an earlier one, and `null` says that nobody knows (it also takes back a value of the model or type). `nosquare prop set --type window --room Kitchen glazing=double` writes observations, `nosquare obs parse "all windows in the kitchen are double glazed"` proposes that command, `nosquare export csv` writes a table. `core.risers` and `core.stringers` change the solids of a stair.
 
 Prices and documents are not kept.
