@@ -14,8 +14,12 @@ import (
 // boards gives hints about what is recorded of the distribution boards. They are about the record, and none of them
 // says that an installation is in order or safe.
 func (c *checker) boards() {
+	points := map[string]*geometry.Point{}
+	for _, p := range c.g.Points {
+		points[p.ID] = p
+	}
 	for _, f := range c.b.Found {
-		c.spots(f)
+		c.spots(f, points)
 		if f.OpenEnds() > 0 {
 			kind := i18n.M("cable")
 			switch f.Kind {
@@ -100,11 +104,7 @@ func (c *checker) circuitsBehind(d *building.Device, board *building.Board, prot
 }
 
 // spots gives hints about places of found lines that do not lie where they say, e.g. after a wall was measured again.
-func (c *checker) spots(f *building.Found) {
-	points := map[string]*geometry.Point{}
-	for _, p := range c.g.Points {
-		points[p.ID] = p
-	}
+func (c *checker) spots(f *building.Found, points map[string]*geometry.Point) {
 	for _, s := range f.Spots {
 		room := c.b.Room(s.Room)
 		if room == nil || len(s.Edge) != 2 {

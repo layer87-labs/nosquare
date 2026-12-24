@@ -204,3 +204,23 @@ func TestFoundRefuses(t *testing.T) {
 		t.Errorf("%d lines written", len(after.Found))
 	}
 }
+
+// The to-do entry of a removed line stays; its number must not come back and inherit it.
+func TestFoundNumbersAreNotUsedAgain(t *testing.T) {
+	store := storage.NewMemory(hut(t))
+	found := building.Found{Kind: "cable", Spots: []building.Spot{{Room: "r-kitchen", Edge: []string{"p-a", "p-b"}, Anchor: "p-a"}}}
+	first, err := load(t, store).RecordFound(t.Context(), store, found, "Where does it lead?", "2026-01-02", "cli")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = load(t, store).RemoveFound(t.Context(), store, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	second, err := load(t, store).RecordFound(t.Context(), store, found, "And this one?", "2026-01-03", "cli")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.ID != "found-2" || len(load(t, store).Entries) != 2 {
+		t.Errorf("%s, %d entries", second.ID, len(load(t, store).Entries))
+	}
+}

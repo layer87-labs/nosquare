@@ -62,10 +62,19 @@ func planCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (r
 	rooms := flags.String("rooms", "", "comma separated room names or ids")
 	missing := flags.Bool("missing-only", false, "leave out what has been measured and ask only what a drawing needs; default once a room has measurements")
 	date := flags.String("date", today(), "printed on the sheet")
+	outdoors := flags.Bool("plot", false, "the sheet for outdoors: points of the plot, distances from house corners, depth of lines")
 	return func(ctx context.Context, args []string) (result, error) {
 		dir, err := directory(args, 0)
 		if err != nil {
 			return result{}, err
+		}
+		if *outdoors {
+			if err := survey.CheckDate(*date); err != nil {
+				return result{}, err
+			}
+			all := false
+			flags.Visit(func(f *flag.Flag) { all = all || f.Name == "missing-only" && !*missing })
+			return a.plotSheet(ctx, dir, *output, *date, all)
 		}
 		if *priority < 1 || *priority > 3 {
 			return result{}, fault.New(fault.Usage, "--priority", "is 1, 2 or 3")
@@ -320,6 +329,9 @@ func importReport(a *app, r *survey.ImportResult, findings []survey.Finding, dry
 			expected = a.t(", expected about %s", mm(h.Expected))
 		}
 		lines = append(lines, a.t("HELD    %s: %q %s%s", h.Key, h.Text, a.t(h.Reason), expected))
+	}
+	for _, id := range r.Points {
+		lines = append(lines, a.t("added %s", id))
 	}
 	for _, v := range r.Remarks {
 		lines = append(lines, a.t("remark  %s", v))

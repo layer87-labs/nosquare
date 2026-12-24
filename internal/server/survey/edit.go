@@ -1072,7 +1072,7 @@ var commandTools = map[string]string{
 func guide(chapter string) (any, bool, error) {
 	data, err := fs.ReadFile(skill.Files, "nosquare/"+cmp.Or(chapter, "SKILL")+".md")
 	if err != nil {
-		return nil, true, fault.New(fault.Usage, "id", "the chapters are SKILL, topology, values, findings, heights, obstacles, objects, drawings")
+		return nil, true, fault.New(fault.Usage, "id", "the chapters are SKILL, topology, values, findings, heights, obstacles, objects, plot, drawings")
 	}
 	return map[string]any{"text": string(data), "tools": commandTools, "remark": "It is written for the command line; tools says what does the same here. " +
 		"There is no directory and no derive: every change is computed at once and becomes a version by itself."}, true, nil

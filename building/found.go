@@ -206,9 +206,16 @@ func (b *Building) SetFound(ctx context.Context, store Store, f Found) (*Found, 
 	i := slices.IndexFunc(all, func(o *Found) bool { return o.ID == f.ID })
 	switch {
 	case f.ID == "":
+		// a number is never handed out twice: an entry of the to-do list outlives a removed line
 		last := 0
 		for _, o := range all {
 			last = max(last, o.Number())
+		}
+		for _, e := range b.Entries {
+			if rest, ok := strings.CutPrefix(e.Finding, OpenEndRule("found-")); ok {
+				n, _ := strconv.Atoi(rest)
+				last = max(last, n)
+			}
 		}
 		f.ID = fmt.Sprintf("found-%d", last+1)
 		all = append(all, &f)

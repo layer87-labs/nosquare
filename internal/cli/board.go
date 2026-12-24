@@ -17,6 +17,7 @@ import (
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/internal/i18n"
+	"github.com/layer87-labs/nosquare/quantity"
 )
 
 type repeated []string
@@ -438,10 +439,11 @@ func boardListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string) (
 
 func boardPrintCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (result, error) {
 	only := flags.String("board", "", "node of one box (default: all)")
-	format := flags.String("format", "pdf", "pdf: the sheet for the door")
+	format := flags.String("format", "pdf", "pdf: the sheet for the door; strips: cover strips at 1:1; csv, xlsx: the circuit list")
+	height := flags.Float64("strip-height", 0, "height of a cover strip in mm (default 18)")
 	landscape := flags.Bool("landscape", false, "paper across")
 	title := flags.String("title", "", "heading instead of the name of the box")
-	target := flags.String("output", "", "file to write (default: <building>-board.<format>)")
+	target := flags.String("output", "", "file to write (default: named after the building)")
 	return a.withResult(0, func(ctx context.Context, d derived, _ []string) (result, error) {
 		view := board.Of(d.b, d.r, a.lang)
 		if len(view.Boxes) == 0 {
@@ -455,22 +457,37 @@ func boardPrintCommand(a *app, flags *flag.FlagSet) func(context.Context, []stri
 			}
 			options.Boards = []string{node}
 		}
+		if *height != 0 && *format != "strips" {
+			return result{}, fault.New(fault.Usage, "--strip-height", "belongs to --format strips")
+		}
 		var content bytes.Buffer
+		name, next := "-board.pdf", "print it at 100 % and put it into the door of the box"
+		var err error
 		switch *format {
 		case "pdf":
-			if err := view.WritePDF(&content, options); err != nil {
-				return result{}, err
-			}
+			err = view.WritePDF(&content, options)
+		case "strips":
+			name, next = "-board-strips.pdf", "print at 100 %, check the line of 100 mm, then cut out the strips"
+			err = view.WriteStrips(&content, options, *height)
+		case "csv":
+			name, next = "-circuits.csv", "nosquare board list"
+			err = quantity.TextCSV(&content, a.lang, view.Table(options))
+		case "xlsx":
+			name, next = "-circuits.xlsx", "nosquare board list"
+			err = quantity.TextXLSX(&content, []int{24, 8, 5, 8, 26, 34, 40, 16, 6, 9, 10, 14}, view.Table(options))
 		default:
-			return result{}, fault.New(fault.Usage, "--format", "has to be pdf")
+			err = fault.New(fault.Usage, "--format", "has to be pdf, strips, csv or xlsx")
 		}
-		file := cmp.Or(*target, filepath.Base(d.root)+"-board."+*format)
+		if err != nil {
+			return result{}, err
+		}
+		file := cmp.Or(*target, filepath.Base(d.root)+name)
 		if err := os.WriteFile(file, content.Bytes(), 0o644); err != nil {
 			return result{}, fault.Wrap(fault.IO, file, err)
 		}
 		return result{data: struct {
 			File string `json:"file"`
-		}{file}, lines: []string{a.t("wrote %s", file)}, next: "print it at 100 % and put it into the door of the box"}, nil
+		}{file}, lines: []string{a.t("wrote %s", file)}, next: next}, nil
 	})
 }
 
