@@ -5,6 +5,7 @@ package draft_test
 import (
 	"context"
 	"io"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/draft"
+	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/storage"
 )
@@ -242,5 +244,63 @@ func TestDoorSwingAndFloor(t *testing.T) {
 		if _, err := draft.Apply(ctx, house(t), sheet(t, hallDoor, strings.Replace(hallDoor, "sill: 0}", `sill: 0, `+strings.Replace(wrong, "K+500", `"K+500"`, 1)+`}`, 1)), "sheet.yaml", false); err == nil {
 			t.Errorf("%s is taken", wrong)
 		}
+	}
+}
+
+// problems of a sheet, each as its place and message
+func problems(t *testing.T, store *storage.Memory, data []byte) []string {
+	t.Helper()
+	_, err := draft.Apply(ctx, store, data, "plan", false)
+	var said []string
+	for _, p := range fault.All(err) {
+		said = append(said, p.Place+": "+p.Message)
+	}
+	return said
+}
+
+// Mistakes of all stages are named at once, and nothing that only follows from another mistake.
+func TestMistakesAreNamedTogether(t *testing.T) {
+	const garden, hall = "span: [F1, F2]", "type: door, room: living, to: hall"
+	for name, test := range map[string]struct {
+		change []string
+		want   []string
+	}{
+		"format, geometry and types": {
+			[]string{"plaster: 15", "plaster: thick", "id: living, name:", "id: living, colour: red, name:", garden, "span: [F1, X9]", hall, "type: gate, room: living, to: hall"},
+			[]string{"plan: /plaster: got string, want number", "'colour' was unexpected", "openings/1/type (hall-door)", "plan (op-garden): X9 is no mark of a chain"},
+		},
+		"a room that cannot be read is not missed elsewhere": {
+			[]string{"id: hall, name:", "id: hall, floor: 3, name:", garden, "span: [F1, X9]"},
+			[]string{"(hall): ", "plan (op-garden): X9 is no mark of a chain"},
+		},
+		"nor a mark of a broken chain": {
+			[]string{"values: [300, 4000, 175, 3000, 300], total: 7775", "values: [300, 4000, 175, 3000], total: 7775", hall, "type: door, room: living, to: nowhere"},
+			[]string{"plan (chain 1 (x)): 4 dimensions need 5 marks, there are 6", "plan (op-hall-door): r-nowhere is no room of this storey"},
+		},
+		"rooms and openings": {
+			[]string{"box: [C, M, D, N]", "box: [C, K, D, N]", garden, "span: [F1, X9]", hall, "type: door, room: living, to: nowhere"},
+			[]string{"overlap", "X9 is no mark of a chain", "r-nowhere is no room of this storey"},
+		},
+		"nothing left to go on with": {[]string{"draft: 1", "draft: 2", garden, "span: [F1, X9]"}, []string{"plan: /draft: value must be 1"}},
+	} {
+		store := house(t)
+		before := content(t, store)
+		got := problems(t, store, sheet(t, test.change...))
+		if len(got) != len(test.want) {
+			t.Errorf("%s: %d problems, want %d: %q", name, len(got), len(test.want), got)
+		}
+		for _, want := range test.want {
+			if !slices.ContainsFunc(got, func(s string) bool { return strings.Contains(s, want) }) {
+				t.Errorf("%s: no %q in %q", name, want, got)
+			}
+		}
+		if after := content(t, store); !maps.Equal(before, after) {
+			t.Errorf("%s: something was written", name)
+		}
+	}
+	store := house(t)
+	apply(t, store, sheet(t), false)
+	if got := problems(t, store, sheet(t, garden, "span: [F1, X9]")); len(got) != 2 || !strings.Contains(got[0], "already drafted") {
+		t.Errorf("%q", got)
 	}
 }

@@ -18,6 +18,11 @@
         }
       ],
       "description": "a mark of a chain, a mark with an offset in mm (A+1200), or a number"
+    },
+    "type": {
+      "type": "string",
+      "pattern": "^([a-z][a-z0-9-]*(:[a-z0-9_-]+)+)?$",
+      "description": "namespace:name, as in the model; may be left out"
     }
   },
   "type": "object",
@@ -160,7 +165,7 @@
             "exclusiveMinimum": 0
           },
           "type": {
-            "type": "string"
+            "$ref": "#/$defs/type"
           },
           "load_bearing": {
             "type": "boolean"
@@ -178,7 +183,13 @@
             "description": "only with raw sizes and only for outer walls: insulation and render in front of the drawn outline; may be left out"
           },
           "top": {
-            "type": "string",
+            "enum": [
+              "storey",
+              "ceiling",
+              "roof",
+              "height",
+              ""
+            ],
             "description": "as in the model: storey, ceiling or roof; default storey"
           },
           "layers": {
@@ -194,7 +205,20 @@
               ],
               "properties": {
                 "function": {
-                  "type": "string"
+                  "enum": [
+                    "plaster",
+                    "structure",
+                    "infill",
+                    "insulation",
+                    "cladding",
+                    "air",
+                    "membrane",
+                    "boards",
+                    "joists",
+                    "suspended",
+                    "screed",
+                    "finish"
+                  ]
                 },
                 "material": {
                   "type": "string"
@@ -305,7 +329,7 @@
                   "type": "string"
                 },
                 "type": {
-                  "type": "string"
+                  "$ref": "#/$defs/type"
                 },
                 "use": {
                   "type": "string"
@@ -381,7 +405,9 @@
                   "type": "string"
                 },
                 "type": {
-                  "type": "string"
+                  "type": "string",
+                  "pattern": "^(door|window|passage|[a-z][a-z0-9-]*(:[a-z0-9_-]+)+)$",
+                  "description": "door, window, passage or a type of the model such as core:door"
                 },
                 "room": {
                   "$ref": "#/$defs/slug"

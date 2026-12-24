@@ -123,6 +123,12 @@ type drafter struct {
 	placed   map[string]plane.P2
 	order    []*storey
 	drafted  map[string]*storeyNodes
+
+	// what cannot be judged because of a mistake that is named already
+	vague    map[string]bool // axes on which marks are missing
+	unread   map[string]bool // rooms and storeys, by id
+	nameless bool            // a room without a readable id was left out
+	loose    bool            // the kinds of walls or the sizes are not all known
 }
 
 type storeyNodes struct{ outline, points, rooms, walls, openings []*canon.Node }
@@ -145,6 +151,7 @@ func (d *drafter) chains() {
 		known := d.marks[c.Axis]
 		if len(c.Marks) != len(c.Values)+1 {
 			d.fail(place, "%d dimensions need %d marks, there are %d", len(c.Values), len(c.Values)+1, len(c.Marks))
+			d.vague[c.Axis] = true
 			continue
 		}
 		at := make([]float64, 1, len(c.Marks))
@@ -161,7 +168,10 @@ func (d *drafter) chains() {
 			}
 		}
 		if !shared && len(known) > 0 {
-			d.fail(place, "shares no mark with the chains of this axis above it")
+			if !d.vague[c.Axis] {
+				d.fail(place, "shares no mark with the chains of this axis above it")
+			}
+			d.vague[c.Axis] = true
 			continue
 		}
 		for k, m := range c.Marks {
@@ -179,9 +189,10 @@ func (d *drafter) chains() {
 	}
 }
 
-func (d *drafter) coordinate(axis string, p place, where string) float64 {
+// coordinate returns the place on an axis; false when no chain has the mark.
+func (d *drafter) coordinate(axis string, p place, where string) (float64, bool) {
 	if p.text == "" {
-		return p.number
+		return p.number, true
 	}
 	m := placeText.FindStringSubmatch(p.text)
 	if m != nil {
@@ -190,11 +201,24 @@ func (d *drafter) coordinate(axis string, p place, where string) float64 {
 			if m[2] == "-" {
 				offset = -offset
 			}
-			return at + offset
+			return at + offset, true
 		}
 	}
-	d.fail(where, "%s is no mark of a chain along %s", p.text, axis)
-	return 0
+	if !d.vague[axis] {
+		d.fail(where, "%s is no mark of a chain along %s", p.text, axis)
+	}
+	return 0, false
+}
+
+// marked reports whether any chain has the mark of a place.
+func (d *drafter) marked(p place) bool {
+	m := placeText.FindStringSubmatch(p.text)
+	if p.text == "" || m == nil {
+		return p.text == ""
+	}
+	_, x := d.marks["x"][m[1]]
+	_, y := d.marks["y"][m[1]]
+	return x || y
 }
 
 var axes = [2]string{"x", "y"}
@@ -210,12 +234,19 @@ func (d *drafter) ring(id, prefix string, o outline, where string) *ring {
 		return nil
 	}
 	corners = slices.Clone(corners)
-	known := len(d.problems)
+	known := true
+	named := map[string]bool{} // the marks of a box are used twice, but named once
 	pts := make(plane.Ring, len(corners))
 	for i, c := range corners {
-		pts[i] = plane.P2{d.coordinate("x", c[0], id), d.coordinate("y", c[1], id)}
+		for k, axis := range axes {
+			if key := axis + " " + c[k].text; !named[key] {
+				at, ok := d.coordinate(axis, c[k], id)
+				pts[i][k], known = at, known && ok
+				named[key] = c[k].text != "" && !ok
+			}
+		}
 	}
-	if len(d.problems) > known {
+	if !known {
 		return nil
 	}
 	short := false
@@ -248,24 +279,31 @@ func (d *drafter) ring(id, prefix string, o outline, where string) *ring {
 	return r
 }
 
-func (d *drafter) err() error {
-	if err := d.Err(); err != nil {
-		return err
-	}
-	return d.problems.Err()
-}
-
+// build goes on after a mistake as far as what follows can be judged without what is wrong, so that all mistakes of a
+// sheet are named together. Whether there were any is in d.problems.
 func (d *drafter) build() error {
 	d.chains()
-	if err := d.err(); err != nil {
-		return err
-	}
 	outlines := map[string]*ring{}
 	count := 0
+	storeys, openings := map[string]bool{}, map[string]bool{}
 	for _, s := range d.order {
 		id := "s-" + s.ID
+		if storeys[id] {
+			d.fail(id, "a storey is listed twice")
+			d.unread[id], d.nameless = true, true
+			continue
+		}
+		storeys[id] = true
+		for _, o := range s.Openings {
+			if openings[o.ID] {
+				d.fail("op-"+o.ID, "an opening is listed twice")
+			}
+			openings[o.ID] = true
+		}
 		if s.Outline != nil {
-			outlines[id] = d.ring(id, s.ID+"-x", *s.Outline, id)
+			if outlines[id] = d.ring(id, s.ID+"-x", *s.Outline, id); outlines[id] == nil {
+				d.unread[id] = true
+			}
 		}
 		for _, r := range s.Rooms {
 			if count++; count > maxRooms {
@@ -273,39 +311,49 @@ func (d *drafter) build() error {
 			}
 			if _, twice := d.rooms["r-"+r.ID]; twice {
 				d.fail("r-"+r.ID, "a room is listed twice")
+				d.unread[id] = true
 				continue
 			}
-			if made := d.ring("r-"+r.ID, r.ID+"-", r.outline, "r-"+r.ID); made != nil {
-				d.rooms[made.id] = located{id, made}
+			made := d.ring("r-"+r.ID, r.ID+"-", r.outline, "r-"+r.ID)
+			if made == nil {
+				d.unread[id], d.unread["r-"+r.ID] = true, true
+				continue
 			}
+			d.rooms[made.id] = located{id, made}
 		}
-	}
-	if err := d.err(); err != nil {
-		return err
 	}
 	for _, s := range d.order {
 		id := "s-" + s.ID
 		var rings []*ring
 		for _, r := range s.Rooms {
-			rings = append(rings, d.rooms["r-"+r.ID].ring)
+			if at := d.rooms["r-"+r.ID]; at.ring != nil && at.storey == id && !slices.Contains(rings, at.ring) {
+				rings = append(rings, at.ring)
+			}
 		}
-		d.overlaps(rings)
-		if err := d.err(); err != nil {
-			return err
+		if d.overlaps(rings) || d.loose {
+			d.unread[id] = true
+		}
+		if d.unread[id] { // a room too few or in the wrong place changes which walls there are
+			continue
 		}
 		d.walls[id] = d.findWalls(rings, outlines[id])
 		d.finish(rings, outlines[id], d.walls[id])
 	}
-	if err := d.err(); err != nil {
+	if err := d.Err(); err != nil {
 		return err
 	}
 	d.levels()
 	for _, s := range d.order {
-		if len(s.Rooms) > 0 {
+		switch {
+		case d.unread["s-"+s.ID]:
+			for i := range s.Openings[:min(len(s.Openings), maxItems)] {
+				d.sides("s-"+s.ID, &s.Openings[i])
+			}
+		case len(s.Rooms) > 0:
 			d.storey(s, outlines["s-"+s.ID])
 		}
 	}
-	if err := d.err(); err != nil {
+	if err := d.Err(); err != nil || len(d.problems) > 0 {
 		return err
 	}
 	for _, c := range d.spec.Chains {
@@ -334,14 +382,16 @@ func (d *drafter) build() error {
 	return nil
 }
 
-func (d *drafter) overlaps(rings []*ring) {
+func (d *drafter) overlaps(rings []*ring) (found bool) {
 	for n, a := range rings {
 		for _, b := range rings[n+1:] {
 			if d.Intersection(plane.Polygon(a.drawn), plane.Polygon(b.drawn)).Area() > 1e4 {
 				d.fail(a.id, "%s and %s overlap", a.id, b.id)
+				found = true
 			}
 		}
 	}
+	return found
 }
 
 func (d *drafter) findWalls(rings []*ring, outline *ring) []*wall {
@@ -704,7 +754,10 @@ func (d *drafter) host(storey, room, to string, span [2]place, side, where strin
 		if unknown {
 			continue
 		}
-		along := [2]float64{d.coordinate(axes[axis], span[0], where), d.coordinate(axes[axis], span[1], where)}
+		var along [2]float64
+		for n := range along {
+			along[n], _ = d.coordinate(axes[axis], span[n], where) // known, see above
+		}
 		start, end := a[axis]+w.span[0]*(b[axis]-a[axis]), a[axis]+w.span[1]*(b[axis]-a[axis])
 		if min(along[0], along[1]) >= min(start, end)-1 && max(along[0], along[1]) <= max(start, end)+1 &&
 			math.Abs(along[0]-along[1]) >= 1 {
@@ -738,18 +791,44 @@ func spell(p place) string {
 	return number(p.number)
 }
 
-func (d *drafter) opening(storey string, spec *opening) *canon.Node {
+// sides returns the rooms on both sides of an opening and reports what is wrong with it apart from the walls.
+func (d *drafter) sides(storey string, spec *opening) (room, to string, ok bool) {
 	id := "op-" + spec.ID
-	room := "r-" + spec.Room
-	to := ""
+	room, ok = "r-"+spec.Room, true
 	if spec.To != "" && spec.To != "outside" {
 		to = "r-" + spec.To
 	}
 	for _, r := range []string{room, to} {
-		if r != "" && d.rooms[r].storey != storey {
-			d.fail(id, "%s is no room of this storey", r)
-			return nil
+		if r == "" || d.rooms[r].storey == storey {
+			continue
 		}
+		if ok = false; !d.unread[r] && !d.nameless {
+			d.fail(id, "%s is no room of this storey", r)
+		}
+	}
+	if into := "r-" + spec.Opens; spec.Opens != "" && into != room && into != to {
+		d.fail(id, "%s is on neither side of the opening", into)
+	}
+	for _, p := range spec.Span {
+		if !d.marked(p) {
+			if ok = false; !d.vague["x"] && !d.vague["y"] {
+				d.fail(id, "%s is no mark of a chain", p.text)
+			}
+		}
+	}
+	for _, name := range spec.Through {
+		if above := "r-" + name; d.rooms[above].ring == nil && !d.unread[above] && !d.nameless {
+			d.fail(id, "%s is no room of this drawing", above)
+		}
+	}
+	return room, to, ok
+}
+
+func (d *drafter) opening(storey string, spec *opening) *canon.Node {
+	id := "op-" + spec.ID
+	room, to, ok := d.sides(storey, spec)
+	if !ok {
+		return nil
 	}
 	h, ok := d.host(storey, room, to, spec.Span, spec.Side, id)
 	if !ok {
@@ -788,15 +867,12 @@ func (d *drafter) opening(storey string, spec *opening) *canon.Node {
 	entry.Set("reference", canon.NewString(reference))
 	entry.Set("props", object(drawnBy, d.spec.Drawing.Number))
 	if spec.Opens != "" {
-		if into := "r-" + spec.Opens; into != room && into != to {
-			d.fail(id, "%s is on neither side of the opening", into)
-		} else {
-			entry.Set("swing", canon.NewString(into))
-		}
+		entry.Set("swing", canon.NewString("r-"+spec.Opens))
 	}
 	if spec.Hinge != nil {
-		at := d.coordinate(axes[h.axis], *spec.Hinge, id)
-		if n := slices.Index(along[:], at); n < 0 {
+		if at, known := d.coordinate(axes[h.axis], *spec.Hinge, id); !known {
+			// named already
+		} else if n := slices.Index(along[:], at); n < 0 {
 			d.fail(id, "the hinge has to be one of the two places of the span")
 		} else {
 			entry.Set("hinge", canon.NewString(jambs[n]))
@@ -806,8 +882,7 @@ func (d *drafter) opening(storey string, spec *opening) *canon.Node {
 	for _, name := range spec.Through {
 		above := "r-" + name
 		at, exists := d.rooms[above]
-		if !exists {
-			d.fail(id, "%s is no room of this drawing", above)
+		if !exists || d.unread[at.storey] {
 			continue
 		}
 		side := spec.Side
@@ -916,12 +991,17 @@ func Apply(ctx context.Context, store building.Store, data []byte, where string,
 	if err != nil {
 		return nil, err
 	}
-	if problems := schema.Check(schema.Draft, "", node, where); len(problems) > 0 {
+	spec, d := &sheet{}, &drafter{
+		where: where, marks: map[string]map[string]float64{"x": {}, "y": {}}, atMark: map[[2]string]string{},
+		rooms: map[string]located{}, walls: map[string][]*wall{}, points: map[string][]*canon.Node{},
+		placed: map[string]plane.P2{}, drafted: map[string]*storeyNodes{}, vague: map[string]bool{}, unread: map[string]bool{},
+	}
+	problems := schema.Check(schema.Draft, "", node, where)
+	if len(problems) > 0 && !d.leaveOut(node, problems) {
 		return nil, problems
 	}
-	spec := &sheet{}
 	if err := node.Decode(spec); err != nil {
-		return nil, fault.Wrap(fault.Parse, where, err)
+		return nil, append(problems, fault.Wrap(fault.Parse, where, err))
 	}
 	b, err := building.Load(ctx, store, building.Limits{})
 	if err != nil {
@@ -933,19 +1013,17 @@ func Apply(ctx context.Context, store building.Store, data []byte, where string,
 	}
 	path := "observations/" + session + ".jsonl"
 	if !replace && slices.ContainsFunc(b.Sessions, func(s building.Session) bool { return s.Path == path }) {
-		return nil, fault.New(fault.Exists, path, "this revision is already drafted; a changed drawing has a new revision")
+		problems = append(problems, fault.New(fault.Exists, path, "this revision is already drafted; a changed drawing has a new revision"))
 	}
-	d := &drafter{
-		Kit: plane.NewKit(ctx), b: b, spec: spec, where: where, raw: spec.Sizes == "raw",
-		marks: map[string]map[string]float64{"x": {}, "y": {}}, atMark: map[[2]string]string{},
-		rooms: map[string]located{}, walls: map[string][]*wall{}, points: map[string][]*canon.Node{},
-		placed: map[string]plane.P2{}, drafted: map[string]*storeyNodes{},
-	}
+	d.Kit, d.b, d.spec, d.raw = plane.NewKit(ctx), b, spec, spec.Sizes == "raw"
 	for i := range spec.Storeys {
 		d.order = append(d.order, &spec.Storeys[i])
 	}
 	slices.SortStableFunc(d.order, func(a, b *storey) int { return cmp.Compare(a.Elevation, b.Elevation) })
 	if err := d.build(); err != nil {
+		return nil, err
+	}
+	if err := append(problems, d.problems...).Err(); err != nil {
 		return nil, err
 	}
 	files, err := d.modelFiles(ctx, store)

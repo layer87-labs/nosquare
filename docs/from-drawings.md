@@ -11,7 +11,8 @@ nosquare derive my-house
 nosquare check my-house                        # chains that do not close, drawings that differ, open questions
 ```
 
-`draft` writes all or nothing (in Go: `draft.Apply`). It returns what was written
+`draft` writes all or nothing (in Go: `draft.Apply`). Mistakes of a sheet are named together, as far as the rest can be judged
+without the part that is wrong. It returns what was written
 and what the drawing leaves open. A door or passage without `sill` in raw heights stands on the raw floor.
 
 ## The sheet
