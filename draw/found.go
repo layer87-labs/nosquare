@@ -98,17 +98,20 @@ func (m *Model) foundLabel(f *geometry.Found, heights []string, on bool) string 
 }
 
 // foundLines draws the found lines on this wall, by the rule of the plan: broken where the height or the way is not
-// known. Where nobody knows the height, the whole height of the wall is marked.
+// known. Where nobody knows the height, the whole height of the wall is marked. Lines seen from the room behind count as
+// far as recorded ones do.
 func (w *roomWall) foundLines(c *Canvas) {
 	if len(w.m.g.Found) == 0 {
 		return
 	}
 	all := w.m.wallsOf(w.room)
+	behind := func(x *geometry.FoundPoint) bool { return x.Room != w.room.ID }
 	here := func(x *geometry.FoundPoint) bool {
-		if x.Room != w.room.ID {
-			return false
-		}
 		at := x.P.Plan()
+		if behind(x) { // seen from the other side, and whoever drills deep enough from here meets it as well
+			s, depth := w.frame.s(at), w.frame.depth(at)
+			return x.Room != "" && x.Storey == w.room.Storey && s >= 0 && s <= w.length() && depth > 0 && depth <= inWall
+		}
 		own := plane.SegmentDistance(at, w.p, w.q)
 		return own < onWall && !slices.ContainsFunc(all, func(o *roomWall) bool { return plane.SegmentDistance(at, o.p, o.q) < own-1 })
 	}
@@ -122,7 +125,7 @@ func (w *roomWall) foundLines(c *Canvas) {
 		}
 		var first *p2
 		var heights []string
-		on := false
+		on, other := false, false
 		// stub shows where a line goes on that nobody has followed; the direction is the one it has here
 		stub := func(end, from *geometry.FoundPoint) {
 			a, b := at(end), at(from)
@@ -137,6 +140,7 @@ func (w *roomWall) foundLines(c *Canvas) {
 			if !here(x) {
 				continue
 			}
+			other = other || behind(x)
 			p := at(x)
 			if x.HeightKnown {
 				c.circle(p, c.mm(0.7), style, "")
@@ -150,7 +154,12 @@ func (w *roomWall) foundLines(c *Canvas) {
 				first = &p2{p[0], p[1]}
 			}
 			before, after := i > 0 && here(f.Points[i-1]), i+1 < len(f.Points) && here(f.Points[i+1])
-			if after && (x.HeightKnown || f.Points[i+1].HeightKnown) {
+			if after && !x.HeightKnown && !f.Points[i+1].HeightKnown { // anywhere between the two
+				s := at(f.Points[i+1])[0]
+				for _, z := range []float64{c.mm(1), top - c.mm(1)} {
+					draw(style.dashed("undetermined"), p2{p[0], z}, p2{s, z})
+				}
+			} else if after {
 				next, line := at(f.Points[i+1]), style
 				if !x.Joined || !x.HeightKnown || !f.Points[i+1].HeightKnown {
 					line = line.dashed("undetermined")
@@ -177,6 +186,9 @@ func (w *roomWall) foundLines(c *Canvas) {
 			continue
 		}
 		text := w.m.foundLabel(f, heights, on)
+		if other {
+			text += " · " + w.m.t.word["found_behind"]
+		}
 		var spots []spot
 		for _, d := range []float64{3, -3, 7, -7, 11, -11} {
 			spots = append(spots, spot{at: p2{first[0], first[1] + c.mm(d)}, value: text})

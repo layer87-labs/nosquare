@@ -131,3 +131,47 @@ func TestFoundLinesOnTheWalls(t *testing.T) {
 		}
 	}
 }
+
+// Whoever drills from here also meets what was seen from the room behind, but not what is in the wall after that.
+func TestFoundLinesSeenFromTheOtherSide(t *testing.T) {
+	g := load(t, "detached-house")
+	m := modelOf(t, g, "en", 0)
+	var wall *roomWall
+	for _, w := range m.wallsOf(m.room["r-kitchen"]) {
+		if w.letter == "A" {
+			wall = w
+		}
+	}
+	at := func(along, depth float64, known bool, storey string) *geometry.FoundPoint {
+		p := wall.p.Add(along, wall.u).Add(depth, plane.Left(wall.u))
+		return &geometry.FoundPoint{P: geometry.Point3{p[0], p[1], 900}, HeightKnown: known, Joined: true, Storey: storey, Room: "r-living"}
+	}
+	g.Found = []*geometry.Found{
+		{ID: "found-1", Number: 1, Points: []*geometry.FoundPoint{at(500, 205, true, "s-ground")}},
+		{ID: "found-2", Number: 2, Points: []*geometry.FoundPoint{at(500, 900, true, "s-ground")}},
+		{ID: "found-3", Number: 3, Points: []*geometry.FoundPoint{at(500, 205, true, "s-upper")}},
+		{ID: "found-4", Number: 4, Points: []*geometry.FoundPoint{at(500, 205, false, "s-ground"), at(2500, 205, false, "s-ground")}},
+	}
+	m = modelOf(t, g, "en", 0)
+	var got []string
+	stretches := 0
+	for _, w := range m.wallsOf(m.room["r-kitchen"]) {
+		c := newCanvas(20, m.numbers)
+		w.foundLines(c)
+		for _, x := range c.Flat() {
+			if x, ok := x.(Text); ok {
+				got = append(got, w.letter+": "+x.Value)
+			}
+			if p, ok := x.(Path); ok && p.Style.Dash == "undetermined" && math.Abs(p.Points[0][0]-p.Points[1][0]) > 1999 {
+				stretches++
+			}
+		}
+	}
+	want := []string{"A: Found 1 · h 0.90 m · seen from the other side", "A: Found 4 · h ? / ? m · seen from the other side"}
+	if !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+	if stretches != 2 {
+		t.Errorf("%d broken lines between two places without a height, want one at the floor and one at the ceiling", stretches)
+	}
+}
