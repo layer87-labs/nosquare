@@ -2,7 +2,7 @@ import type { Layer, Node, P3, Room, Solid, Surface } from '../contract.ts';
 import { featureEdges, objectEdges } from '../geometry/edges.ts';
 import { boxSolid, clampSolid, cylinderSolid, emptyMesh, type Mesh, placeSolids, pushPrism, pushRing, pushTriangle, uncoveredSides } from '../geometry/mesh.ts';
 import { openingParts } from '../geometry/opening.ts';
-import { pushGutter, pushTube } from '../geometry/tube.ts';
+import { dashes, pushGutter, pushTube } from '../geometry/tube.ts';
 import { foundShape, pieces } from './found.ts';
 import { type Entity, inGarden, inRing, type Model } from '../model.ts';
 import { runsOf, terrainAt } from '../ground.ts';
@@ -396,12 +396,12 @@ export function buildParts(model: Model): PartInput[] {
       }
       // Thin runs are drawn thicker than they are: at 1:1 they would vanish at building scale.
       const flue = (g.size?.length ?? 0) > 1;
-      const least = system.type.startsWith('elec') || system.type.startsWith('net') ? 22 : 30;
+      const least = g.state === 'planned' ? 55 : system.type.startsWith('elec') || system.type.startsWith('net') ? 22 : 30;
       const size = flue ? g.size! : [Math.max(least, g.size?.[0] ?? 0)];
       for (const { outside, line } of runsOf(g)) {
         const mesh: Mesh = emptyMesh();
         // The garden is seen from further away.
-        const heights = pushTube(mesh, line, outside && !flue ? [Math.max(45, size[0])] : size, size[0] > 60 ? 12 : 6);
+        const heights = (g.state === 'planned' ? dashes(line) : [line]).flatMap((piece) => pushTube(mesh, piece, outside && !flue ? [Math.max(45, size[0])] : size, size[0] > 60 ? 12 : 6));
         const levels = outside ? [0] : [...new Set(line.map((p) => model.levelAt(p[2])))].sort((a, b) => a - b);
         const all = Array.from({ length: levels.at(-1)! - levels[0] + 1 }, (_, i) => levels[0] + i);
         parts.push({ entity: entity(g.id), role: 'tube', color, mesh, levels: all, vertexLevels: heights.map((z) => (outside ? 0 : model.levelAt(z))), line, outside });

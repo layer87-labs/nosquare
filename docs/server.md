@@ -18,7 +18,7 @@ Three ways to use Nosquare, one binary:
 
 What the server does: sign people in, store buildings with their versions, run `derive` and `check` from the core, deliver the viewer and `geometry.json`, share by link, accept an AI client over MCP.
 
-What it does not do: render anything (the browser does), edit geometry, run AI models, send any mail other than sign-in and invitation mail, track visitors.
+What it does not do: render anything (the browser does), edit geometry, run AI models, send mail other than for sign-in, invitations, the account itself and messages of the administration, track visitors.
 
 ## 1. Packages and process model
 
@@ -33,9 +33,9 @@ internal/server/
   auth/                 magic link, sessions, OIDC sign-in, access requests
   oauth/                who an AI client is: its published document and redirect addresses
   store/                all SQL (pgx/v5), migrations, row-level security setup
-  jobs/                 derive worker pool, mail outbox sender, retention sweeper
+  jobs/                 derive worker pool, mail outbox sender, messages to the users, retention sweeper
   mail/                 SMTP sending, plain-text templates
-  obs/                  slog setup, trace id, metrics, health
+  obs/                  slog setup, telemetry, health
 api/openapi.yaml        the HTTP contract (source of truth)
 deploy/helm/nosquare/    Helm chart
 deploy/compose/         docker compose for home users
@@ -81,6 +81,10 @@ PostgreSQL 16 or newer. Ids are UUIDv7 generated in Go. All timestamps `timestam
 | `sheets` | building_id, id, account_id, record (bytea, gzip), created_at | what the numbers on a printed sheet stand for; the last 20 of a person per building, 512 kB at most; they count towards `stored_bytes`. The PDF itself is not stored |
 | `no_invitations` | hash, since | addresses that want no invitations |
 | `mail_outbox` | id, kind, recipient, body, attempts, send_after, sent_at, result, reason | body emptied after sending, final failure or refusal; never logged |
+| `news_consents` | id, account_id, wording, agreed_at, withdrawn_at, withdrawn_by | who agreed to news, to which words; one open row per account at most; an ended one is deleted at the end of the third calendar year after |
+| `messages` | id, kind, subject and text in both languages, state, created_by, started_at, finished_at, numbers | what the administration writes to the users |
+| `message_recipients` | id, message_id, account_id, state, token_hash | one row per message and account; read and written by functions of the database only |
+| `message_codes` | message_id, account_id, code_hash, content, people, expires_at, attempts | the code to start a message, at most one for each |
 | `rate_events` | bucket, at | only for limits of mails, requests and new accounts; 24 hours, 7 days for mails to addresses without an account |
 | `known_browsers` | hash, account_id, last_used_at | hash of the address and a secret in the browser; 400 days, 20 per account |
 | `audit_log` | id, at, actor_kind, actor_id, building_id, action, target, trace_id, ip_prefix, details (jsonb) | append-only: the server role has INSERT and SELECT only |
@@ -238,6 +242,16 @@ Later, as a second way to sign in after a first magic link, with WebAuthn. Nothi
 
 SMTP submission with TLS to a relay the operator chooses. Plain text and HTML that say the same, no tracking, one picture (the logo, which travels with the mail), nothing loaded from anywhere, the instance name in the subject. The operator is responsible for SPF, DKIM and DMARC of the sender domain; the deployment notes say how to test them. Failed sends are retried with back-off for one hour and then dropped; the sign-in page tells the person to try again.
 
+**Messages of the administration** use the same outbox. Starting one writes a row for each recipient; a background job moves them into the outbox one by one, at most five ahead beside those that the relay does not take for their address yet (at most 500, they stand behind all others), with a counter of their own for the day. So the outbox stays short, a stop works at once, and nobody is in the list twice.
+
+- **Order:** the mails of messages are claimed after all others, and one at a time, so the other places of the outbox stay free for sign-ins.
+- **At most once:** other mails are sent again when the outcome is unknown, because a second sign-in mail does no harm. The mail of a message is marked while the relay has it; when the mark is still there after a restart, or the connection ended after the text and before the answer, it counts as failed.
+- **Asked again before it leaves:** whether the message was stopped, and whether the account is still active and still wants news.
+- **The link that ends news** is random, only its hash is stored, and it can do nothing else. `GET` shows a button. The `POST` reads no cookie and no body, because mail programs send it themselves (RFC 8058), and the answer does not tell whether the link was right.
+- **Who a message goes to** is decided in the database (`message_audience`), not in the page. The administrator confirms a number, and nothing starts when the number is another one by then.
+- **A second proof:** starting needs a code from a mail to the administrator. It is made like that of a sign-in and bound to the message, a hash of its kind and texts, the number of people, the account and the session. It signs nobody in. Only its hash is stored, in `message_codes`; five attempts, 15 minutes, five codes an hour.
+- The text of a message is paragraphs and `https://` links that show where they lead. The preview is the mail itself in a sandboxed frame whose policy allows neither scripts nor requests.
+
 ## 5. MCP
 
 Checked on 2026-12-23: the current MCP specification revision is **2026-07-28** [verified]; the official Go SDK `github.com/modelcontextprotocol/go-sdk` is at **v1.9.1** (2026-12-07) and supports that revision since v1.7.0 [verified].
@@ -295,11 +309,13 @@ A thin wrapper: every tool calls the same store and core functions as the HTTP A
 | `found_lines` | read | cables and pipes that people came across: where, what they look like, which ends are not known |
 | `todo_list` | read | the to-do list: open entries, or by state, kind, room and person, in pages with whole texts; findings that were dropped although the check still reports them are named apart |
 | `sheet_link`, `drawing_link` | read | makes a measuring sheet or a drawing and returns its address, which requires sign-in |
+| `read_plan` | read | what is planned: lines with lengths, devices, material, what a planned line comes close to, and the note that it is a planning aid |
 | `add_observations` | write | appends observations, returns the read-back and the change in findings |
 | `import_sheet` | write | takes the values of a measuring sheet as the client read them; doubtful ones are held, not entered |
 | `edit_model` | write | up to 200 operations as one version: add, set and remove rooms, walls, openings, elements, installations and points; place free objects from templates, save templates of one's own, record properties with their source |
 | `enter_plan` | write | rooms, walls and openings from the dimensions of a floor plan, in the format of `nosquare draft` |
 | `write_found_line` | write | writes down a line that was found; a new one is stored at once, a change with `confirm` |
+| `change_plan` | write | plan lines and devices, drop them or record them as built; always shown first and stored with `confirm` |
 | `write_board` | write | records what is inside a distribution board; always shown first and stored with `confirm` |
 | `write_entry` | write | up to 50 new entries on the to-do list, also made of findings of `check`, as one version; or a change of one entry, where what is not given stays |
 | `create_building` | create | an empty building with its storeys; offered only with the permission for it |
@@ -424,16 +440,17 @@ A plan tied to an account describes a person's home, so every building is confid
 ## 10. Observability
 
 - **Logs:** `log/slog`, JSON on standard output, one line per request and per background job. Fields: `time`, `level`, `msg`, `trace_id`, `route` (the pattern, not the path), `method`, `status`, `duration_ms`, `actor_kind`, `account_id`, `building_id`, `code`. Nothing is written to files.
-- **Trace id:** an incoming W3C `traceparent` is taken over, otherwise one is created. It is in every log line, in the response header and in every error body, and the error page shows it, so "it failed, id 4f2a..." is enough to find the cause. No tracing library yet; the format leaves the door open.
-- **Metrics:** Prometheus format on a second port (default 9090) that is not routed to the outside: requests and durations by route and status, derive duration, queue depth and rejections, mails by result, sign-ins by result, tokens issued, database pool, stored bytes, counts of accounts and buildings. No label carries an account, building or address.
-- **Health:** on the same second port, `/healthz` (the process is alive, no database call) and `/readyz` (database reachable and schema version matches).
+- **Trace id:** every request begins a trace of its own. A `traceparent` from outside is not read: the server is open to strangers, who must not choose ids or what is recorded. The id is in every log line, in the response header and in every error body, and the error page shows it, so "it failed, id 4f2a..." is enough to find the cause.
+- **Metrics and traces:** the server sends them with OTLP to a collector, set up with the standard `OTEL_*` variables; without one nothing is sent. There is no endpoint to scrape: one way is enough, and it needs no way in. Spans are written by hand around requests, transactions and computations, because ready-made instrumentation adds paths, addresses and SQL. Attributes come from a fixed set; the tests of the pages look through everything that would be sent. The names are in [operations.md](operations.md#figures).
+- **Counts of use** are read by every replica, at most once a minute, with one function of the database that only the server itself and administrators can call. All replicas report the same and `max` is right; choosing one that reports would need an election for no gain.
+- **Health:** on a second port (default 9090) that is not routed to the outside, `/healthz` (the process is alive, no database call) and `/readyz` (database reachable and schema version matches).
 - **Audit log:** in the database, not in the log stream: sign-ins, member and role changes, links created and revoked, versions created and restored, exports, deletions, admin decisions, client grants. Members with role `owner` can read the entries of their building.
 - **Never logged:** magic links, codes, cookies, `Authorization` headers, any token, share link paths, e-mail addresses (the account id is logged; for mail delivery only the recipient's domain), names, building content, request and response bodies, query strings, full IP addresses (shortened to /24 or /56).
 
 ## 11. Deployment
 
 - **Image:** as in section 1. One image for server, migration job and admin commands.
-- **Helm chart** `deploy/helm/nosquare`, generic for any Kubernetes: Deployment, Service, optional Ingress or HTTPRoute, migration Job as pre-install and pre-upgrade hook, NetworkPolicy (in: ingress and metrics scraper; out: database, SMTP, DNS, HTTPS for client documents and OIDC), PodDisruptionBudget when replicas > 1, optional ServiceMonitor. The database is given as an existing secret with a connection URL. **The chart creates no database.** Reason: any PostgreSQL works, and the operator's own way of running it (for example CloudNativePG with backups) should not be hidden inside this chart; the documentation carries an example cluster manifest.
+- **Helm chart** `deploy/helm/nosquare`, generic for any Kubernetes: Deployment, Service, optional Ingress or HTTPRoute, migration Job as pre-install and pre-upgrade hook, NetworkPolicy (in: ingress; out: database, SMTP, DNS, collector, HTTPS for client documents and OIDC), PodDisruptionBudget when replicas > 1. The database is given as an existing secret with a connection URL. **The chart creates no database.** Reason: any PostgreSQL works, and the operator's own way of running it (for example CloudNativePG with backups) should not be hidden inside this chart; the documentation carries an example cluster manifest.
 - **docker compose** for home users: `nosquare` and `postgres:18` with a named volume, a commented reverse-proxy example for TLS, an optional local mail catcher profile for trying it out. Settings in one `.env` file; `NOSQUARE_BASE_URL` is the only required one.
 - **TLS** ends at the ingress or reverse proxy. The server trusts `X-Forwarded-For` only from configured networks.
 - **Resources, settings, secrets, probes, backup, upgrade:** [operations.md](operations.md) has everything an operator needs, with measured numbers.
@@ -461,7 +478,7 @@ Decided while building. The sections above are corrected where a sentence would 
 | Plan | Code | Reason |
 |---|---|---|
 | Row-level security forced | enabled, not forced | `pg_dump` as the owner of the tables refuses forced tables. The server refuses to start as owner, superuser or with `BYPASSRLS`, so it is always bound |
-| Generated queries, metrics and mail libraries | written by hand on `pgx`, `net/smtp` and a small text exposition | about 60 queries and five metrics do not pay for three dependencies |
+| Generated queries and mail libraries | written by hand on `pgx` and `net/smtp` | about 60 queries do not pay for two dependencies |
 | Case-insensitive column type for addresses | lower case in code, checked by the table | no extension needed |
 | Results in object storage or beside the blobs | in `geometries`, compressed; head and the five latest others per building | they can be computed again at any time, so they are a cache without a quota |
 | Sign-in through the JSON API | pages only | no client needs it |

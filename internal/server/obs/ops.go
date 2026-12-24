@@ -7,8 +7,8 @@ import (
 	"time"
 )
 
-// Ops serves health and metrics. It belongs on a port that is not reachable from outside.
-func Ops(metrics *Metrics, ready func(context.Context) error) http.Handler {
+// Ops serves health. It belongs on a port that is not reachable from outside.
+func Ops(ready func(context.Context) error) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { fmt.Fprintln(w, "ok") })
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
@@ -19,10 +19,6 @@ func Ops(metrics *Metrics, ready func(context.Context) error) http.Handler {
 			return
 		}
 		fmt.Fprintln(w, "ready")
-	})
-	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
-		metrics.Write(w)
 	})
 	return mux
 }

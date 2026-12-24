@@ -62,6 +62,11 @@ func TestDocuments(t *testing.T) {
 	f := NewFetcher()
 	f.HTTP.Transport = answers(func(r *http.Request) (*http.Response, error) {
 		asked++
+		for _, name := range []string{"Traceparent", "Tracestate", "Baggage"} { // a stranger learns nothing about our traces
+			if r.Header.Get(name) != "" {
+				t.Errorf("%s is sent along", name)
+			}
+		}
 		return &http.Response{StatusCode: status, Header: header, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
 	})
 	now := time.Now()

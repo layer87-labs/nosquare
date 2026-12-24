@@ -1,0 +1,6 @@
+{{define "main"}}<section class="narrow card">
+  <h1>{{.T "unsubscribe.title"}}</h1>
+  {{if .Data.Done}}<p role="status">{{.T "unsubscribe.done"}}</p>
+  {{else}}<p>{{.T "unsubscribe.about" "instance" .Instance}}</p>
+  <form method="post" action="/unsubscribe/{{.Data.Token}}"><button class="btn primary">{{.T "unsubscribe.button"}}</button></form>{{end}}
+</section>{{end}}

@@ -31,11 +31,11 @@ export default defineConfig({
         { label: 'Demo', items: ['demo/detached-house', 'demo/terraced-house', 'demo/office'] },
         {
           label: 'Guide',
-          items: ['guide/how-it-works', 'guide/first-building', 'guide/measuring', 'guide/ai-and-program', 'guide/claude-code', 'guide/viewer', 'guide/drawings', 'guide/objects-and-properties', 'guide/accuracy', 'guide/limits', 'guide/installation'],
+          items: ['guide/how-it-works', 'guide/first-building', 'guide/measuring', 'guide/ai-and-program', 'reference/why', 'guide/claude-code', 'guide/viewer', 'guide/drawings', 'guide/objects-and-properties', 'guide/accuracy', 'guide/limits', 'guide/installation'],
         },
         {
           label: 'Reference',
-          items: ['reference/cli', 'reference/viewer', 'reference/data-model', 'reference/geometry-format', 'reference/own-types', 'reference/from-drawings', 'reference/survey-method', ...(existsSync('../docs/operations.md') ? ['reference/operations'] : []), 'reference/accuracy-study'],
+          items: ['reference/cli', 'reference/viewer', 'reference/data-model', 'reference/geometry-format', 'reference/own-types', 'reference/from-drawings', 'reference/survey-method', 'reference/self-hosting', ...(existsSync('../docs/operations.md') ? ['reference/operations'] : []), 'reference/accuracy-study'],
         },
       ],
     }),

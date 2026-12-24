@@ -25,6 +25,11 @@
   <p class="muted">{{.T "admin.sessions_now"}} {{.Data.Sessions}}. {{.T "admin.sessions_about"}}</p>
   <form method="post" action="/admin/accounts/{{.Data.ID}}"><button class="btn" name="step" value="sessions">{{.T "admin.sessions_end"}}</button></form>
 </section>
+{{with .Data.NewsSince}}<section class="card">
+  <h2>{{$.T "news.title"}}</h2>
+  <p class="muted">{{$.T "news.since"}} <time data-day datetime="{{$.Machine .}}">{{$.On .}}</time>. {{$.T "admin.news_about"}}</p>
+  <form method="post" action="/admin/accounts/{{$.Data.ID}}"><button class="btn" name="step" value="news">{{$.T "admin.news_end"}}</button></form>
+</section>{{end}}
 {{if not .Data.IsAdmin}}<section class="card">
   {{if eq .Data.Status "disabled"}}<h2>{{.T "admin.unlock"}}</h2><p class="muted">{{.T "admin.unlock_about"}}</p>
   <form method="post" action="/admin/accounts/{{.Data.ID}}"><button class="btn" name="step" value="unlock">{{.T "admin.unlock"}}</button></form>

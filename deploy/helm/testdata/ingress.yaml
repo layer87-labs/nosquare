@@ -1,0 +1,18 @@
+# Behind an ingress controller, with mail.
+baseURL: https://nosquare.example.org
+settings:
+  NOSQUARE_ADMIN_EMAILS: you@example.org
+  NOSQUARE_TRUSTED_PROXIES: 10.0.0.0/8
+  NOSQUARE_PRIVACY_URL: https://example.org/privacy
+  NOSQUARE_IMPRINT_URL: https://example.org/imprint
+smtp: {host: smtp.example.org, from: "nosquare <nosquare@example.org>", secret: nosquare-smtp}
+ingress:
+  enabled: true
+  className: nginx
+  tlsSecret: nosquare-tls
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 5m
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "120"
+networkPolicy:
+  ingressFrom: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}}]

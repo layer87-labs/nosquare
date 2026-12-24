@@ -468,7 +468,7 @@ func TestNewAccountsLeavePlaces(t *testing.T) {
 		}
 	}
 	if !i.transfers("4") {
-		t.Fatalf("new accounts hold more or less than half of the places: %s", regexp.MustCompile(`nosquare_transfers \d+`).FindString(i.metrics()))
+		t.Fatalf("new accounts hold more or less than half of the places: %s", regexp.MustCompile(`nosquare\.transfers \d+`).FindString(i.metrics()))
 	}
 	old := i.signInQuietly("old@example.org")
 	ownerExec(i, `update accounts set created_at = created_at - interval '31 days' where email = 'old@example.org'`)
@@ -517,6 +517,9 @@ func TestAdministration(t *testing.T) {
 	page := boss.get("/admin").Body
 	if !strings.Contains(page, "2 Buildings") && !strings.Contains(page, "2 buildings") {
 		t.Errorf("no number of buildings: %s", page)
+	}
+	if !strings.Contains(page, "Accounts in use: 4 in 24 hours, 4 in 7 days, 4 in 30 days · Buildings: 2 changed in 7 days, 2 shared · Open invitations: 0 · Accounts with an AI: 0") {
+		t.Error("no line of figures, or a wrong one")
 	}
 	for n := range 30 {
 		i.account(fmt.Sprintf("many%d@example.com", n))

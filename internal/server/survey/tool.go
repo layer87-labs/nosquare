@@ -85,6 +85,7 @@ type Tool struct {
 
 const (
 	answerBytes = 120 << 10 // of one answer; hosted clients cut off at about 150 000 characters
+	planBytes   = 4 << 20   // of what the planning page draws on
 	pageBytes   = 40 << 10  // of the objects in one answer
 	noteLength  = 2000      // of one text
 )
@@ -133,6 +134,10 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 		return j.importSheet(ctx, now)
 	case ToolEdit:
 		return j.edit(ctx, now)
+	case ToolPlanning:
+		return j.planning(ctx, now)
+	case ToolPlanned, ToolDrafting:
+		return j.planned(ctx, now)
 	case ToolPlan:
 		return j.plan(ctx, now)
 	case ToolOutline:
@@ -185,6 +190,11 @@ func (t *Tool) arguments(target any) error {
 func answered(answer any) (*Result, error) { return answeredWith(answer, harmlessJSON) }
 
 func answeredWith(answer any, clean func([]byte) ([]byte, error)) (*Result, error) {
+	return answeredWithin(answer, clean, answerBytes)
+}
+
+// answeredWithin is for an answer that only a page of this server reads and that no AI client has to take in.
+func answeredWithin(answer any, clean func([]byte) ([]byte, error), limit int) (*Result, error) {
 	data, err := canon.JSON(answer)
 	if err != nil {
 		return nil, err
@@ -192,8 +202,8 @@ func answeredWith(answer any, clean func([]byte) ([]byte, error)) (*Result, erro
 	if data, err = clean(data); err != nil {
 		return nil, err
 	}
-	if len(data) > answerBytes {
-		return nil, fault.New(fault.Limit, "", "the answer is larger than %d bytes; ask for a smaller part", answerBytes)
+	if len(data) > limit {
+		return nil, fault.New(fault.Limit, "", "the answer is larger than %d bytes; ask for a smaller part", limit)
 	}
 	return &Result{Answer: data}, nil
 }

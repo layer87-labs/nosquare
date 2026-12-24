@@ -4,6 +4,28 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ## Unreleased
 
+Two migrations, see [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback).
+
+### Planning
+
+Lay out lines and devices in the measured building before anything is built.
+
+- A page **Planning** per building: a floor plan per storey and of the plot to draw planned cables, pipes and ducts on, point by point, with the height or depth of each, and to place planned devices. Points can be moved, inserted and removed, with undo, on a computer and on a phone.
+- The page takes the width of the window: a floor plan with walls, doors and windows, recorded lines thin in the colour of their trade (other trades behind a switch), first only kind, height and name. Hints name what a line meets and show the place.
+- The lengths and the material of the planned part, hints where a planned line crosses or comes close to a recorded line, an opening, a structural member or a tree, and buttons to drop something or to record that it is built, with what was measured. Every step is a version.
+- The 3D view switches between existing, with plan and plan only; planned lines are dashed. Drawings draw the plan when asked (`--planned`, or the tick on the sheets page), dash-dotted with a note.
+- The same by command line (`nosquare planned list`, `nosquare planned apply`) and for AI clients (`read_plan`, `change_plan`).
+- It is a planning aid: nothing is sized or checked against a standard.
+
+### Telemetry
+
+- **Breaking for whoever runs a server:** `/metrics` is gone. The server speaks OpenTelemetry and sends metrics and traces to a collector itself, set up with the standard variables such as `OTEL_EXPORTER_OTLP_ENDPOINT`; without one nothing is sent. The metrics have new names, see [Figures](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#figures).
+- How much an instance is used, as counts: accounts in use within 1, 7 and 30 days, accounts with a connected AI client, buildings changed and shared, open invitations. They stand on top of the administration page and are among the metrics. Nothing new is stored about people.
+- A dashboard for Grafana in `deploy/grafana`.
+- The trace id on an error page is always one of the server; an id in a `traceparent` header is no longer taken over.
+
+### The campus around the example office
+
 - The example office stands on a campus: a plot with six corners, one of them cut off, a car park with charging posts, charging board, trenches and cables, a break area, paths with lights, a bicycle stand, a barrier, trees, and rain water that runs from the roof into an infiltration basin. Three more charging posts are only planned.
 - Rows of parking spaces with their lines, reserved for charging, disabled persons, visitors or delivery. They are counted in the list of quantities.
 - New kinds of things: charging post, infiltration basin, flower meadow, bicycle stand, shade sail and vehicle. New templates: table with benches, bicycle stand, shade sail, barrier and car.
@@ -11,6 +33,34 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - The connected load of a distribution board counts wallboxes, charging posts and path lights.
 - `geometry.json` is format 1.6: `object` and `direction` on things on the plot, `marks` on parking spaces.
 - The fall of a gutter is left out when one of its ends was measured from the ground.
+
+### Helm chart
+
+The Helm chart is hardened and documented, see [its README](https://github.com/layer87-labs/nosquare/blob/main/deploy/helm/nosquare/README.md). Installations upgrade without changes, unless one of these applies:
+
+- The chart now checks the values. A key it does not know, such as a typo, stops the upgrade with a message that names it.
+- `settings.NOSQUARE_DATABASE_URL`, `NOSQUARE_DATABASE_OWNER_URL`, `NOSQUARE_SMTP_PASSWORD` and `OTEL_EXPORTER_OTLP_HEADERS` are refused: passwords and tokens belong into Secrets.
+- `podLabels` with `app.kubernetes.io/name`, `instance` or `component` is refused: the Service and the NetworkPolicy select by them.
+- `httpRoute.enabled` without `httpRoute.parentRefs` is refused; such a route belonged to no Gateway.
+- The ServiceMonitor and the Service `<name>-ops` are gone. `serviceMonitor` and `networkPolicy.metricsFrom` are ignored: set `telemetry.endpoint` and `networkPolicy.telemetry` instead.
+
+New:
+
+- The server has a ServiceAccount of its own without rights or token, a startup probe, and on Kubernetes 1.30 or later keeps serving for 5 seconds while it leaves the Service.
+- Released charts name their image by digest.
+- `telemetry` configures OpenTelemetry.
+- New values: `serviceAccount`, `podDisruptionBudget`, `topologySpreadConstraints`, `shutdownDelaySeconds`, `annotations`, `extraEnv`, `extraVolumes`, `extraVolumeMounts`, `httpRoute.annotations`, `networkPolicy.dns`, `networkPolicy.extraEgress`, `networkPolicy.migration`.
+- The migration job runs on the same nodes as the server (`nodeSelector`, `tolerations`, `affinity`, `priorityClassName`).
+- Fixed: a large number in `settings`, such as a limit in bytes, reached the server as `1.073741824e+10`, which it refuses.
+
+### Messages to the users
+
+- Administrators can write to the users, in both languages, with a preview, a test to themselves and a code by mail before anything goes out. Service messages about running the instance go to every active account; news go only to people who agreed. A message goes out slowly, never holds up a sign-in mail, can be stopped, and nobody gets it twice.
+- "News by email" in the account: off until somebody ticks it, offered once, ended there or with the link in every such mail. For operators it is off until `NOSQUARE_NEWS=true`.
+- New settings for the postal address below every mail, for the address that gets the answers, and for how many mails of messages leave in a day.
+
+### Releases
+
 - Releases are signed for `main` instead of their tag. If you check signatures with the identity of the workflow, change it as [described](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#image).
 - The released image is scanned every day, and a known problem in one of its parts leads to a new release by itself.
 

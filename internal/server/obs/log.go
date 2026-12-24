@@ -3,12 +3,11 @@ package obs
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"io"
 	"log/slog"
 	"slices"
-	"strings"
+
+	"go.opentelemetry.io/otel/trace"
 )
 
 // allowed are the only fields that reach the log. Anything else is replaced, so that a new log call cannot leak an
@@ -21,34 +20,18 @@ var allowed = []string{
 
 type traceKey struct{}
 
-// WithTrace puts a trace id into the context.
+// WithTrace puts the trace id of an earlier request into the context, for work that is done because of it.
 func WithTrace(ctx context.Context, id string) context.Context {
 	return context.WithValue(ctx, traceKey{}, id)
 }
 
-// Trace returns the trace id of the context, or "".
+// Trace returns the trace id of the context: that of its span, or the one of WithTrace, or "".
 func Trace(ctx context.Context) string {
+	if span := trace.SpanContextFromContext(ctx); span.HasTraceID() {
+		return span.TraceID().String()
+	}
 	id, _ := ctx.Value(traceKey{}).(string)
 	return id
-}
-
-// NewTrace returns a random W3C trace id.
-func NewTrace() string {
-	var id [16]byte
-	rand.Read(id[:]) // never fails
-	return hex.EncodeToString(id[:])
-}
-
-// ParseTraceparent returns the trace id of a W3C traceparent header, or "" when it is not valid.
-func ParseTraceparent(header string) string {
-	parts := strings.Split(header, "-")
-	if len(parts) != 4 || len(parts[0]) != 2 || len(parts[1]) != 32 || len(parts[2]) != 16 || len(parts[3]) != 2 {
-		return ""
-	}
-	if raw, err := hex.DecodeString(parts[1]); err != nil || !slices.ContainsFunc(raw, func(b byte) bool { return b != 0 }) {
-		return ""
-	}
-	return strings.ToLower(parts[1])
 }
 
 type handler struct{ slog.Handler }

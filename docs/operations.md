@@ -1,6 +1,6 @@
 # Running the server
 
-Everything needed to run an instance on Kubernetes or with Docker Compose. The reasons behind it are in [server.md](server.md).
+Everything needed to run an instance on Kubernetes or with Docker Compose. New to this? Start with [self-hosting](self-hosting.md). The reasons behind it are in [server.md](server.md).
 
 An instance is one container and one PostgreSQL database. Nothing else is stored anywhere: no volume, no cache, no queue.
 
@@ -20,11 +20,11 @@ For your own changes, build it: `docker build -t nosquare .` in the root of the 
 
 | | |
 |---|---|
-| Size | 39 MB unpacked |
+| Size | 48 MB unpacked |
 | Commands | `serve` (default), `db migrate`, `db verify`, `admin login-link <e-mail>` |
 | User | 65532, no root, read-only file system, no capabilities, no writable directory |
 | Port 8080 | pages and API; the only one to route to the outside |
-| Port 9090 | `/healthz`, `/readyz`, `/metrics`; never route it to the outside |
+| Port 9090 | `/healthz`, `/readyz`; never route it to the outside |
 | Processor | the image is tested on amd64; for arm64 only the program is |
 
 The server starts its own program again for every computation and limits that process. It needs Linux and the usual system calls; the `RuntimeDefault` seccomp profile is enough.
@@ -70,7 +70,7 @@ Special characters in a password have to be percent-encoded in a URL. There is n
 helm install nosquare oci://ghcr.io/layer87-labs/charts/nosquare --version <version> --namespace nosquare --values values.yaml
 ```
 
-The chart is signed like the image; `cosign verify` with the same options takes `ghcr.io/layer87-labs/charts/nosquare@sha256:...`. From a checkout, use `deploy/helm/nosquare` instead of the address.
+Values, examples, rollback and the security settings are in [the README of the chart](../deploy/helm/nosquare/README.md). The chart is signed like the image; `cosign verify` with the same options takes `ghcr.io/layer87-labs/charts/nosquare@sha256:...`. From a checkout, use `deploy/helm/nosquare` instead of the address.
 
 ```yaml
 baseURL: https://nosquare.example.org
@@ -82,24 +82,27 @@ settings:
   NOSQUARE_IMPRINT_URL: https://example.org/imprint
   NOSQUARE_CONTACT: nosquare@example.org
 smtp: {host: smtp.example.org, port: 587, tls: starttls, from: "nosquare <nosquare@example.org>", secret: nosquare-smtp}
-ingress: {enabled: true, className: nginx, tlsSecret: nosquare-tls}
+ingress:
+  enabled: true
+  className: nginx
+  tlsSecret: nosquare-tls
+  annotations: {nginx.ingress.kubernetes.io/proxy-body-size: 5m}   # ingress-nginx accepts 1 MB otherwise
 networkPolicy:
   ingressFrom: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}}]
-  metricsFrom: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}}]
   database: {to: [{podSelector: {matchLabels: {app: database}}}], port: 5432}
 ```
 
 | Object | When |
 |---|---|
-| Deployment, two Services (`<name>`, `<name>-ops`) | always |
+| Deployment, Service, ServiceAccount | always |
 | Job `<name>-migrate` | before every install and upgrade, as a hook. Argo CD runs it as PreSync. Database and secrets have to exist before that, so with Argo CD they belong into an earlier application or an earlier sync wave of PreSync hooks |
 | NetworkPolicy | unless switched off |
-| Ingress or HTTPRoute, ServiceMonitor | when enabled |
+| Ingress or HTTPRoute | when enabled |
 | PodDisruptionBudget | with more than one replica |
 
-The policy lets out DNS, the database, the mail relay and HTTPS to public addresses. HTTPS is only needed to fetch the metadata documents of AI clients; switch `networkPolicy.https` off when nobody connects one. The migration job has no policy of its own: in a namespace that denies everything it needs DNS and the database.
+The policy lets out DNS, the database, the mail relay and HTTPS to public addresses. HTTPS is only needed to fetch the metadata documents of AI clients; switch `networkPolicy.https` off when nobody connects one. In a namespace that denies everything, set `networkPolicy.migration: true` so that the migration job reaches DNS and the database.
 
-**Proxy in front:** it has to end TLS, pass on `Host` or not (both work), set `X-Forwarded-For` and accept bodies of 2.1 MB. The server needs `Content-Length`; a proxy that turns uploads into chunked requests gets `411`. Set `NOSQUARE_TRUSTED_PROXIES`, otherwise all visitors share one rate limit; the log then says `W_UNTRUSTED_PROXY`. Time-outs of the proxy should be at least 120 seconds.
+**Proxy in front:** it has to end TLS, pass on `Host` or not (both work), set `X-Forwarded-For` and accept bodies of 5 MB (a filled measuring sheet may have 4 MB). The server needs `Content-Length`; a proxy that turns uploads into chunked requests gets `411`. Set `NOSQUARE_TRUSTED_PROXIES`, otherwise all visitors share one rate limit; the log then says `W_UNTRUSTED_PROXY`. Time-outs of the proxy should be at least 120 seconds.
 
 **Subdomain of a larger domain:** works without precautions elsewhere. Cookies have the `__Host-` prefix and no domain, every request that changes something needs the exact origin of `baseURL`, and `Strict-Transport-Security` is sent without `includeSubDomains`.
 
@@ -130,6 +133,9 @@ Only `NOSQUARE_BASE_URL` and `NOSQUARE_DATABASE_URL` are required. A wrong value
 | `NOSQUARE_SMTP_HOST`, `NOSQUARE_SMTP_PORT`, `NOSQUARE_SMTP_TLS` | , `587`, `starttls` | `_TLS`: `starttls`, `tls` or `none` (only without a login) |
 | `NOSQUARE_SMTP_USERNAME`, `NOSQUARE_SMTP_PASSWORD` | | |
 | `NOSQUARE_MAIL_FROM` | | required with a relay: `Name <address>`, or only the address; the name of the instance is used then |
+| `NOSQUARE_MAIL_REPLY_TO` | | where answers to mails go, `Name <address>` or only the address; without it they go to `NOSQUARE_MAIL_FROM` |
+| `NOSQUARE_MAIL_ADDRESS` | | who runs the instance, with the postal address, on one line below every mail; many countries want it in news |
+| `NOSQUARE_NEWS` | `false` | people are asked once whether they want news by mail, and administrators can write some; see [Messages to the users](#messages-to-the-users) |
 | `GOMEMLIMIT` | none | memory the server itself aims for; the chart sets 130 MiB |
 
 Limits of one instance. All of them are whole numbers above 0; `NOSQUARE_LIMIT_BUILDINGS_INVITED` may be 0.
@@ -145,6 +151,7 @@ Limits of one instance. All of them are whole numbers above 0; `NOSQUARE_LIMIT_B
 | `NOSQUARE_LIMIT_MEMBERS` | 20 | one building, open invitations included |
 | `NOSQUARE_LIMIT_INVITATIONS_PER_DAY` | 20 | one account |
 | `NOSQUARE_LIMIT_MAILS_PER_DAY` | 500 | the whole instance, in reserves: see "Open to everybody" |
+| `NOSQUARE_LIMIT_MESSAGES_PER_DAY` | 300 | mails of messages to the users, beside `NOSQUARE_LIMIT_MAILS_PER_DAY`; the rest of a message waits for the next day. Keep the sum below what your relay allows |
 | `NOSQUARE_LIMIT_MAILS_PER_NETWORK` | 40 | sign-in mails for new addresses that one network (/24 or /48) can ask for in a day; a quarter of it in an hour, five times as many from the /16 or /32 around it |
 | `NOSQUARE_LIMIT_TOTAL_BYTES` | 2 GB | all buildings of the instance, computed results included; the administration warns from four fifths on |
 | `NOSQUARE_LIMIT_NEW_ACCOUNTS_PER_DAY`, `NOSQUARE_LIMIT_NEW_ACCOUNTS_PER_NETWORK` | 100, 10 | with `open` only: accounts that strangers make in 24 hours, in all and from one network (at most half of all from the /16 or /32 around it) |
@@ -186,7 +193,26 @@ Sign-in depends on mail, so test it first. Without a relay the server runs, and 
 - Mails are few: one per sign-in, invitation, accepted invitation, request, approval and closed or deleted account. Each has a plain text and an HTML part that say the same; the HTML loads nothing (no images, fonts or tracking) and links the imprint and privacy pages you configured. During an update or after a rollback, a mail sent by a replica of the version before keeps its HTML, with the link, in the database until the row is deleted a day later.
 - **SPF, DKIM, DMARC:** the relay has to be allowed to send for the domain of `NOSQUARE_MAIL_FROM`, and has to sign with DKIM for it. The server signs nothing itself. A missing record usually shows as sign-in links in the spam folder.
 - Certificates of the relay are checked. Switch link rewriting and click tracking off for these mails; the links are secrets. A scanner that opens links does no harm, because a link only works after a click on the button behind it.
-- `nosquare_mails_total{result}` counts failures. The log names the domain of the recipient, never the address.
+- `nosquare_mails_total{result}` counts failures, see [Figures](#figures). The log names the domain of the recipient, never the address.
+
+### Messages to the users
+
+Under "Administration", "Messages" an administrator can write to the people with an account. There are two kinds, and they never mix:
+
+| | Goes to | Can be switched off |
+|---|---|---|
+| **Service message** | every active account | no, and the mail says why it comes. So it is only for running the service: an outage, security, changed terms. No advertising |
+| **News** | people who agreed, with `NOSQUARE_NEWS=true` only | in the account, and with a link in every mail |
+
+- **Agreeing:** people are asked once on their page of buildings, and find the box in their account. It is never ticked beforehand, and nothing depends on it. The server keeps the words they agreed to, when, and when and how it ended; all of it is in the export of their data. It goes with the account, or at the end of the third calendar year after the year in which it ended.
+- **Ending:** the link opens a page with a button, so a scanner that opens links ends nothing. News also carry `List-Unsubscribe` and `List-Unsubscribe-Post` (RFC 8058), with which mail programs offer their own button. For that the DKIM signature of your relay has to cover both headers. The link needs no sign-in and works for 12 months. If somebody writes to you instead, end it on their page under "Administration"; nobody can agree there for somebody else.
+- **Sending:** write subject and text in both languages, look at the preview, send a test to yourself, then type the number of people. A code comes to your address; it works for 15 minutes, five attempts, in this browser, and only for this message as you saw it. So a stolen session is not enough to write to everybody. If the text, the kind or the number of people has changed meanwhile, nothing is sent. When a message starts, every address in `NOSQUARE_ADMIN_EMAILS` gets a mail with a link to stop it. Everybody gets the language of their account. Locked and closed accounts are left out.
+- **Pace:** one mail about every three seconds, and never in front of other mails. "Stop" ends it for good, except for a mail that is just being handed over.
+- **Addresses that have to wait:** when the relay does not take a mail for one address yet, the others go on. It is tried again every half hour and has failed after 36 hours. When the relay itself does not work, the message waits for up to three days.
+- **Switching news off:** stop a running message first. `NOSQUARE_NEWS=false` keeps new ones from starting, but one that has started goes on.
+- **Never twice:** after a restart it goes on where it was. If the server stops at the very moment it hands a mail over, nobody knows whether it arrived; that mail counts as failed and is not sent again.
+- **Numbers:** sent, failed and left out. There is no tracking of opening or clicking. "Sent" means that your relay took the mail.
+- "No more invitations" does not stop service messages. The log of the administration notes who sent or stopped what. Messages are kept for three years, who got them for 12 months.
 
 ## First start
 
@@ -260,7 +286,7 @@ What remains, and what to do then:
 
 ## Administration
 
-"Administration" shows accounts with numbers: when they joined, the last sign-in, how many buildings they own and how much these take up. It never shows names or contents of buildings.
+"Administration" begins with how much the instance is used: counts of accounts, buildings, invitations and connected AI clients, the same as under [Figures](#figures). Below, it shows accounts with numbers: when they joined, the last sign-in, how many buildings they own and how much these take up. It never shows names or contents of buildings.
 
 - **Lock:** ends all sessions and AI connections with the next request, and no sign-in mail goes out any more. Buildings stay for the others who work on them.
 - **Delete:** like deleting one's own account. It can come back for 30 days, buildings with another owner stay, and the page says before what is lost. It does not keep anybody out: the person can sign in again and has the account back. To keep somebody out, lock the account; if you delete a locked one, the address is free again after 30 days.
@@ -304,6 +330,10 @@ Physical backups with write-ahead logs (CloudNativePG, pgBackRest) work as well;
 
 A version that is not named here needs nothing, neither for the upgrade nor for the way back. Patch releases can come at any time: when a part of the image has a known problem and there is a version without it, a release follows by itself. The image is scanned every day.
 
+**From 0.6.1 to 0.7.0:** `/metrics` is gone. Whoever scraped it sets `OTEL_EXPORTER_OTLP_ENDPOINT` instead, see [Telemetry](#telemetry), and changes dashboards and alerts to the new names under [Figures](#figures). Two migrations only add functions, tables and columns and take a moment; 0.6.1 runs on the new schema too, and after a rollback its old endpoint is back. After a rollback, a building with objects from templates on its plot, such as parked cars, is refused ("The files do not fit together"); nothing is lost, and it opens again with 0.7.0. All others open, planned lines included.
+
+Stop a running message before you go back: 0.6.1 sends the mails that are already in the outbox, a few and those that wait for their address, without the check whether they are still wanted, and leaves the rest where it is.
+
 **From 0.6.0 to 0.6.1:** nothing to do; the same holds for the way back.
 
 **From 0.5.1 to 0.6.0:** no setting has to change and there is no migration. Results and drawings are computed again the first time somebody opens a building, which takes seconds. After a rollback to 0.5.1, a building with gutters or one of the new kinds of things is refused ("The files do not fit together"); nothing is lost, and it opens again with 0.6.0. All other buildings open as before.
@@ -329,11 +359,61 @@ JSON lines on standard output. Every error page shows a trace id; search for it 
 | Worth an alert | Sign |
 |---|---|
 | Not ready | `/readyz` for more than 2 minutes |
-| Errors | `nosquare_http_requests_total{status=~"5..",status!="503"}` rises |
-| Full | `status="503"` or `nosquare_derive_total{result="busy"}` keeps rising |
-| Storage | `nosquare_database_content_bytes` above four fifths of `NOSQUARE_LIMIT_TOTAL_BYTES` |
+| Errors | `http_server_request_duration_seconds_count{http_response_status_code=~"5..",http_response_status_code!="503"}` rises |
+| Full | `http_response_status_code="503"` or `nosquare_derive_runs_total{result="busy"}` keeps rising |
+| Storage | `nosquare_storage_used_bytes` above four fifths of `nosquare_storage_limit_bytes` |
 | Mail does not go out | `nosquare_mails_total` with a result other than `sent` |
 | Restarts | a container that restarts has met something this page does not know; please report it |
+| No figures | `nosquare_storage_limit_bytes` is absent, or `W_TELEMETRY` in the log |
+
+### Telemetry
+
+The server sends metrics and traces to an [OpenTelemetry](https://opentelemetry.io) collector (the Collector itself, Grafana Alloy, or anything else that takes OTLP). Nothing has to be scraped. It is set up with the standard variables:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | | address of the collector, such as `http://collector:4318`. Empty: nothing is measured, sent or tried |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf` | or `grpc`, usually with port 4317 |
+| `OTEL_EXPORTER_OTLP_HEADERS` | | such as `authorization=Bearer%20...`; belongs into a secret |
+| `OTEL_SERVICE_NAME` | `nosquare` | choose another one for each instance |
+| `OTEL_RESOURCE_ATTRIBUTES` | | such as `deployment.environment.name=production` |
+| `OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG` | all | `traceidratio` and `0.1` keep one request of ten |
+
+A wrong protocol, sampler, header or address stops the start with a message that names the variable; so does a password in the address, which belongs into the headers. The variables for one signal work too: with only `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` there are metrics and no traces; it takes the whole address, with `/v1/metrics` or what the receiver has instead. In the Helm chart these are the values below `telemetry`, and `networkPolicy.telemetry` opens the way to the collector.
+
+**A collector that is down or slow** does not slow anything down. Spans that do not fit into the queue are dropped, the log says `W_TELEMETRY` at most once a minute, and stopping takes up to 5 seconds longer.
+
+**Logs** stay JSON lines on standard output. Their `trace_id` is the id of the trace, also when nothing is sent. The one of a mail is that of the request that asked for it.
+
+**What is never sent:** addresses, names, networks, ids of accounts and buildings, tokens, paths, queries, SQL, and the text of errors. Pages appear as routes, such as `/buildings/{building}`. A trace begins here: a `traceparent` from outside is not read, and none is sent to others.
+
+### Figures
+
+Names as Prometheus and Mimir have them after the usual translation; in OTLP they have dots, for example `nosquare.accounts.used`.
+
+| Metric | Labels | Aggregation |
+|---|---|---|
+| `nosquare_accounts` | `status`: `active`, `disabled`, `closed` | `max` |
+| `nosquare_accounts_used` | `days`: `1`, `7`, `30` | `max` |
+| `nosquare_accounts_with_ai` | | `max` |
+| `nosquare_buildings`, `nosquare_buildings_shared` | | `max` |
+| `nosquare_buildings_changed` | `days`: `7`, `30` | `max` |
+| `nosquare_invitations_open` | | `max` |
+| `nosquare_storage_used_bytes`, `nosquare_storage_limit_bytes` | | `max` |
+| `http_server_request_duration_seconds` | `http_route`, `http_request_method`, `http_response_status_code`, `error_type`, `url_scheme` | `sum` |
+| `nosquare_mails_total` | `kind`, `result`: `sent`, `refused`, `dropped` | `sum` |
+| `nosquare_sign_ins_total` | `way`, `result` | `sum` |
+| `nosquare_tool_calls_total` | `tool`, `result` | `sum` |
+| `nosquare_derive_runs_total`, `nosquare_derive_duration_seconds` | `result` on the first | `sum` |
+| `nosquare_derive_running`, `nosquare_derive_waiting`, `nosquare_derive_workers`, `nosquare_transfers` | | `sum` |
+| `db_client_connection_count` | `db_client_connection_state`: `used`, `idle` | `sum` |
+| `go_*` | | by `instance` |
+
+**More than one replica:** each has an `instance` of its own (`service.instance.id`, random at every start). The counts from the database are the same in all of them, so take `max`: `max by (days) (nosquare_accounts_used)`. A `sum` would count everybody once for each replica. What a replica does itself is added up: `sum(rate(...))`. After a restart Prometheus still knows the old replica for five minutes, so sums of workers or connections are too high for that long; a `max` is not.
+
+**Accounts used** are active accounts that somebody has used within so many days, in a browser or through an AI client. It is a lower bound: a day after signing out, only the moment of signing in is still known. The counts are read at most once a minute. Nothing is stored for them that was not there before.
+
+**Dashboard for Grafana:** import [`deploy/grafana/nosquare.json`](../deploy/grafana/nosquare.json) and choose the data source.
 
 ## Emergencies
 

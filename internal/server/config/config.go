@@ -46,6 +46,8 @@ type Config struct {
 	PrivacyURL     string // links in the footer and beside the forms
 	ImprintURL     string
 	TermsURL       string // of use; also beside the sign-in where everybody can sign up
+	News           bool   // whether people are asked if they want news by mail, and administrators can write some
+	MailAddress    string // postal address below every mail, on one line, optional
 	Examples       bool   // whether visitors may look at the examples of the program
 
 	MCP             bool // whether AI clients can be connected
@@ -61,6 +63,7 @@ type SMTP struct {
 	Port                     int
 	TLS                      string // starttls, tls or none
 	From                     mail.Address
+	ReplyTo                  *mail.Address // nil: answers go to From
 }
 
 // Limits of one instance. The number of buildings can be changed per account by an administrator.
@@ -77,6 +80,7 @@ type Limits struct {
 	Members           int   // per building, open invitations included
 	InvitationsPerDay int   // per account
 	MailsPerDay       int   // whole instance; half of them for addresses without an account, see jobs.Outbox
+	MessagesPerDay    int   // mails of messages to the users, beside MailsPerDay
 	MailsPerNetwork   int   // sign-in mails somebody can ask for in a day; a quarter of it in an hour, five times as many around it
 	NewAccounts       int   // of the whole instance in a day, while everybody may join
 	NewAccountsOwn    int   // the same, of one network
@@ -108,7 +112,7 @@ type Limits struct {
 // DefaultLimits are the limits of a public instance.
 var DefaultLimits = Limits{
 	Buildings: 10, StoredBytes: 20 << 20, UploadBytes: 2 << 20, UnpackedBytes: 10 << 20, Files: 500,
-	Versions: 500, VersionsPerDay: 200, AutomaticPerDay: 50, Members: 20, InvitationsPerDay: 20, MailsPerDay: 500, MailsPerNetwork: 40,
+	Versions: 500, VersionsPerDay: 200, AutomaticPerDay: 50, Members: 20, InvitationsPerDay: 20, MailsPerDay: 500, MessagesPerDay: 300, MailsPerNetwork: 40,
 	NewAccounts: 100, NewAccountsOwn: 10, NewAccountBytes: 50 << 20, AllBytes: 2 << 30,
 	DeriveWorkers: 2, DeriveQueue: 16, DeriveTimeout: 20 * time.Second, DeriveWait: 15 * time.Second, DeriveMemory: 224 << 20, DeriveResult: 32 << 20,
 	Transfers: 16, TransfersOwn: 3, BytesPerSecond: 16 << 10, Stall: 10 * time.Second,
@@ -170,6 +174,8 @@ func Load(getenv func(string) string) (Config, error) {
 		ImprintURL:   r.link("IMPRINT_URL"),
 		TermsURL:     r.link("TERMS_URL"),
 		Examples:     r.text("EXAMPLES", "true") != "false",
+		News:         r.flag("NEWS"),
+		MailAddress:  strings.Join(strings.Fields(r.text("MAIL_ADDRESS", "")), " "),
 		BackupDays:   30,
 		MCP:          r.text("MCP", "true") != "false",
 		Limits:       DefaultLimits,
@@ -246,6 +252,11 @@ func (r *reader) smtp(c *Config) {
 		}
 		c.SMTP.From = *from
 	}
+	if text := r.text("MAIL_REPLY_TO", ""); text != "" {
+		if c.SMTP.ReplyTo, err = mail.ParseAddress(text); err != nil {
+			r.fail("MAIL_REPLY_TO", "%q is not an e-mail address", text)
+		}
+	}
 	switch c.SMTP.TLS {
 	case "starttls", "tls":
 	case "none":
@@ -274,6 +285,7 @@ func (r *reader) limits(l *Limits) {
 	number(r, "LIMIT_MEMBERS", &l.Members)
 	number(r, "LIMIT_INVITATIONS_PER_DAY", &l.InvitationsPerDay)
 	number(r, "LIMIT_MAILS_PER_DAY", &l.MailsPerDay)
+	number(r, "LIMIT_MESSAGES_PER_DAY", &l.MessagesPerDay)
 	number(r, "LIMIT_MAILS_PER_NETWORK", &l.MailsPerNetwork)
 	number(r, "LIMIT_NEW_ACCOUNTS_PER_DAY", &l.NewAccounts)
 	number(r, "LIMIT_NEW_ACCOUNTS_PER_NETWORK", &l.NewAccountsOwn)

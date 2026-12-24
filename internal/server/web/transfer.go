@@ -104,10 +104,10 @@ func (s *Server) marked(r *http.Request, p *store.Person) *http.Request {
 	return r
 }
 
-func (t *transfers) running() float64 {
+func (t *transfers) running() int64 {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return float64(t.all)
+	return int64(t.all)
 }
 
 // pace moves the deadline of a connection along with what gets through.

@@ -93,6 +93,7 @@ Go itself: the older of the two supported release lines, raised with every secur
 | `golang.org/x/text` | messages of the schema library | |
 | `jackc/pgx/v5` | PostgreSQL, only in the server | |
 | `modelcontextprotocol/go-sdk` | connection of AI clients, only in the server | |
+| `go.opentelemetry.io/otel` with its SDK, OTLP exporters and runtime metrics, `go-logr/logr` | metrics and traces, only in the server | brings gRPC and protobuf along; no other instrumentation, see [server.md](server.md#10-observability) |
 
 ## Good to know
 

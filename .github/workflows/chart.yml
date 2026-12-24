@@ -1,0 +1,40 @@
+name: chart
+
+# The Helm chart: lint, schema, rendering, the APIs and the security properties, then a real installation in kind with
+# PostgreSQL, upgraded from the last published chart. ci.yml calls it when the chart or the image changed.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  chart:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      # pinned by version and checksum; helm and kubeconform Apache-2.0, kind Apache-2.0
+      - name: tools
+        run: |
+          mkdir "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP/bin"
+          fetch() { curl -fsSL --retry 3 -o "$1" "$2"; echo "$3  $1" | sha256sum --check --quiet; }
+          fetch helm.tgz https://get.helm.sh/helm-v3.22.0-linux-amd64.tar.gz 1e4ab49e429626cf6c6958d914248b78c9730803c2751b87627e171dc800e7bb
+          fetch kubeconform.tgz https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+          fetch kind https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64 aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d
+          tar xzf helm.tgz --strip-components 1 linux-amd64/helm
+          tar xzf kubeconform.tgz kubeconform
+          chmod +x kind
+          echo "$PWD" >> "$GITHUB_PATH"
+      - run: helm lint --strict deploy/helm/nosquare --values deploy/helm/testdata/complete.yaml
+      - run: go vet -tags chart ./deploy/helm
+      - name: rendering, schema, APIs, hardening, table of values
+        run: NOSQUARE_KUBECONFORM=$(command -v kubeconform) go test -count=1 -tags chart ./deploy/helm
+      - name: install, upgrade and roll back in kind
+        run: deploy/helm/e2e.sh

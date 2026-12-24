@@ -82,7 +82,7 @@ func tarred(t testing.TB, headers []tar.Header, content io.Reader) []byte {
 
 func TestMain(m *testing.M) { program.Main(m) }
 
-func pool(l Limits) *Pool { return NewPool(l, obs.NewLogger(io.Discard), &obs.Metrics{}) }
+func pool(l Limits) *Pool { return NewPool(l, obs.NewLogger(io.Discard), obs.Meter{}) }
 
 // usual are the limits of an instance on which nothing was changed.
 func usual() Limits {

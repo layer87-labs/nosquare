@@ -25,6 +25,8 @@ var places = []place{
 	{"site/package-lock.json", "\n    \"\": {\n      \"name\": \"@nosquare/site\",\n      \"version\": \"%s\",\n"},
 	{"deploy/helm/nosquare/Chart.yaml", "\nversion: %s\n"},
 	{"deploy/helm/nosquare/Chart.yaml", "\nappVersion: \"%s\"\n"},
+	{"docs/self-hosting.md", "/nosquare:%s' >> .env"},
+	{"docs/self-hosting.md", "(`...:%s@sha256:...`)"},
 	{"site/src/content/docs/guide/installation.md", "/cmd/nosquare@v%s\n"},
 	{"examples/**/derived/geometry.json", "\"tool\": \"nosquare\", \"version\": \"%s\"}"},
 	{"geometry/testdata/**/derived/geometry.json", "\"tool\": \"nosquare\", \"version\": \"%s\"}"},
