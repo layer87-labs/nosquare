@@ -2169,13 +2169,25 @@
         "catchment": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["roof", "plane", "area"],
+          "required": ["roof", "plane", "area", "determined", "provenance"],
           "properties": {
             "roof": {"$ref": "#/$defs/id"},
             "plane": {"type": "string"},
-            "area": {"type": "number", "description": "seen from above, m²: at most as many litres per millimetre of rain"}
+            "area": {"type": "number", "description": "seen from above, m²: at most as many litres per millimetre of rain"},
+            "determined": {"type": "boolean", "description": "of the corners of the plane"},
+            "provenance": {"$ref": "#/$defs/provenance"}
           },
-          "description": "since 1.5; the part of a roof that drains into this gutter"
+          "description": "since 1.5; the part of a roof plane straight above this gutter"
+        },
+        "fall": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value", "sigma"],
+          "properties": {
+            "value": {"type": "number", "description": "how much lower the gutter ends than it begins, mm"},
+            "sigma": {"type": "number", "description": "of the two heights below the eaves, mm"}
+          },
+          "description": "since 1.5; of a gutter between two places at one eaves"
         },
         "size": {
           "anyOf": [

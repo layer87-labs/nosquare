@@ -252,7 +252,7 @@ func (w *work) segment(g *building.Segment, ports map[string]Point3, nodes map[s
 		}
 	}
 	if g.Type == GutterType {
-		result.Catchment = w.catchment(g, from, to)
+		result.Catchment, result.Fall = w.catchment(g, from, to), w.fall(g, from, to)
 	}
 	under := func(i int) { // a point of the plot: the line lies below it
 		point := ends[i]

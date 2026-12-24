@@ -430,5 +430,37 @@ func TestGuttersAndDownpipes(t *testing.T) {
 		if len(list.Totals) != 1 || list.Totals[0].Unit != want.unit || math.Abs(list.Totals[0].Count-want.count) > 0.03 {
 			t.Errorf("%s: %+v, want %v %s", kind, list.Totals, want.count, want.unit)
 		}
+		// nobody recorded the way of the downpipes, so their bends are assumed
+		if assumed := list.Lines[0].Basis.Assumed > 0; assumed != (kind == "plumb:rain_pipe_bend") {
+			t.Errorf("%s: %+v", kind, list.Lines[0].Basis)
+		}
+	}
+	// one that is led over a point of the plot still counts once
+	store := example(t, "detached-house")
+	const file = "model/systems/rain-water.yaml"
+	in, err := store.Open(t.Context(), file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := io.ReadAll(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const pipe = "    to: \"n-downpipe/in\"\n    route: []"
+	if !bytes.Contains(text, []byte(pipe)) {
+		t.Fatal("no downpipe without a route")
+	}
+	if err := store.Write(t.Context(), file, bytes.Replace(text, []byte(pipe), []byte("    to: \"n-downpipe/in\"\n    route: [{via: \"p-rain-1\"}]"), 1)); err != nil {
+		t.Fatal(err)
+	}
+	b, g = load(t, store)
+	list, err := quantity.Of(b, g, quantity.Selection{Types: []string{"plumb:rain_pipe"}}, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range list.Lines {
+		if x.Group != quantity.Plumbing {
+			t.Errorf("counted again: %+v", x)
+		}
 	}
 }

@@ -485,6 +485,7 @@ type Segment struct {
 	Length        float64        `json:"length"`
 	LengthOutside float64        `json:"length_outside,omitempty"` // from the wall on
 	Catchment     *Catchment     `json:"catchment,omitempty"`      // of a gutter
+	Fall          *Fall          `json:"fall,omitempty"`           // of a gutter
 	Size          any            `json:"size"`
 	Sigma         float64        `json:"sigma"`
 	Props         map[string]any `json:"props"`

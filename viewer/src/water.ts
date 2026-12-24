@@ -4,12 +4,21 @@ import { type Entity, type Model, nodeOf } from './model.ts';
 export const GUTTER = 'plumb:gutter';
 export const RAIN_PIPE = 'plumb:rain_pipe';
 
+export interface Roof {
+  /** m², seen from above. */
+  area: number;
+  /** Something on the way up is not recorded or has no direction: more may flow in. */
+  partial: boolean;
+  /** A corner of the roof is assumed, or its place is not certain. */
+  assumed: boolean;
+}
+
 /** Where the water at a place comes from and goes to: devices, the nearest first. */
 export interface WaterWay {
   from: string[];
   to: string[];
-  /** m² of roof, seen from above, whose rain passes here; null when no gutter lies upstream. */
-  roof: number | null;
+  /** Rain from the roof planes straight above the gutters on the way; null when no gutter lies upstream. */
+  roof: Roof | null;
   /** The lines of both directions. */
   lines: string[];
 }
@@ -52,14 +61,59 @@ export function waterWay(model: Model, e: Entity): WaterWay | null {
   };
   const from = follow([here ? here.from : e.id], true);
   const to = follow([here ? here.to : e.id], false);
-  const roofs = all.filter((x) => passed.has(x.segment.id) && x.segment.catchment).map((x) => x.segment.catchment!.area);
-  return { from, to, roof: roofs.length ? roofs.reduce((a, b) => a + b, 0) : null, lines: [...new Set([...passed, ...beyond])] };
+  const gutters = all.filter((x) => passed.has(x.segment.id) && x.segment.type === GUTTER).map((x) => x.segment.catchment);
+  const known = gutters.filter((c) => c !== undefined);
+  const roof = gutters.length ? {
+    area: known.reduce((a, c) => a + c.area, 0),
+    partial: known.length < gutters.length || openUpstream(model, [...from, here ? here.from : e.id], all),
+    assumed: known.some((c) => !c.determined || c.provenance === 'assumed'),
+  } : null;
+  return { from, to, roof, lines: [...new Set([...passed, ...beyond])] };
 }
 
-/** Fall of a gutter towards its outlet, mm per m; null when it is recorded as level or nobody measured the heights. */
-export function gutterFall(g: Segment): number | null {
-  const [a, b] = [g.polyline[0], g.polyline[g.polyline.length - 1]];
-  const run = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const fall = a[2] - b[2];
-  return run > 1 && Math.abs(fall) >= 0.5 ? (fall / run) * 1000 : null;
+/** Whether water may arrive at one of these devices that nobody recorded: an inlet without a line, or a line whose direction is unknown. */
+function openUpstream(model: Model, nodes: string[], all: { segment: Segment }[]): boolean {
+  const directed = new Set(all.map((x) => x.segment.id));
+  const wanted = new Set(nodes);
+  const joined = new Set<string>();
+  for (const s of model.geo.systems) {
+    for (const g of s.segments) {
+      joined.add(g.from).add(g.to);
+      if (s.type.startsWith('plumb:') && !directed.has(g.id) && g.state !== 'planned' && g.state !== 'removed' && (wanted.has(nodeOf(g.from)) || wanted.has(nodeOf(g.to)))) return true;
+    }
+  }
+  return model.geo.systems.some((s) => s.nodes.some((n) => wanted.has(n.id) && n.ports.some((p) => p.role !== 'out' && !joined.has(`${n.id}/${p.id}`))));
+}
+
+export interface GutterFall {
+  /** mm per m along the gutter, positive towards the outlet; without an outlet at one end, its size only. */
+  perMetre: number;
+  /** Whether one end is an outlet, so that the direction means something. */
+  outlet: boolean;
+  /** Less than what the measured heights leave open, 95 %. */
+  uncertain: boolean;
+  /** Lower somewhere in the middle than at both ends, or higher: water does not run through. */
+  uneven: boolean;
+}
+
+/** Fall of a gutter; null where its heights do not tell one. */
+export function gutterFall(model: Model, g: Segment): GutterFall | null {
+  if (!g.fall) return null;
+  let run = 0;
+  for (let i = 1; i < g.polyline.length; i++) run += Math.hypot(g.polyline[i][0] - g.polyline[i - 1][0], g.polyline[i][1] - g.polyline[i - 1][1]);
+  if (run < 1) return null;
+  const isOutlet = (port: string) => {
+    const e = model.entities.get(nodeOf(port));
+    return e?.kind === 'node' && e.data.type === 'plumb:gutter_outlet';
+  };
+  const [start, end] = [isOutlet(g.from), isOutlet(g.to)];
+  const outlet = start !== end;
+  const steps = g.polyline.slice(1).map((p, i) => g.polyline[i][2] - p[2]);
+  const value = (g.fall.value / run) * 1000;
+  return {
+    perMetre: outlet ? (start ? -value : value) : Math.abs(value),
+    outlet,
+    uncertain: Math.abs(g.fall.value) < 1.96 * g.fall.sigma,
+    uneven: steps.some((d) => d > 0.5) && steps.some((d) => d < -0.5),
+  };
 }

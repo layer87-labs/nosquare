@@ -12,7 +12,7 @@ The contract between the core and every view (viewer, drawings, exports). The au
 
 **1.1** adds `ceiling.void`, `storeys[].outline_parts`, `types[].outdoor` and the ceiling kind `roof`. The first three are present only where they apply.
 
-**1.5** adds `catchment` on gutters: the part of the roof that drains into them, seen from above. Absent on all other lines. What hangs at the edge of a roof (gutter ends and outlets) has an empty `room` and no `ground`.
+**1.5** adds on gutters `catchment`, the part of the roof plane straight above them, seen from above, and `fall`, how much lower they end than they begin. `catchment` is absent where it cannot be told, for example at an edge that two planes share. What hangs at the edge of a roof (gutter ends and outlets) has an empty `room` and no `ground`.
 
 **1.4** adds the plot: the key `site`, and `ground` and `coverage` on lines and devices outside. All of it is absent without a plot.
 

@@ -35,14 +35,18 @@ func (c *counter) drainage() {
 			if g.State != building.Existing {
 				details = append(details, c.state(g.State))
 			}
-			add := func(kind, unit string, n float64) {
+			add := func(kind, unit string, n float64, basis observation.Provenance) {
 				if n > 0 && c.wanted(Plumbing, kind, outside) {
-					c.add(Line{Group: Plumbing, Type: kind, Name: c.typeName(kind), Unit: unit, Details: details}, outside, n, g.Provenance, g.ID)
+					c.add(Line{Group: Plumbing, Type: kind, Name: c.typeName(kind), Unit: unit, Details: details}, outside, n, basis, g.ID)
 				}
 			}
-			add(g.Type, "m", round2(g.Length/1000))
+			add(g.Type, "m", round2(g.Length/1000), g.Provenance)
 			for _, kind := range slices.Sorted(maps.Keys(parts)) {
-				add(kind, "", parts[kind])
+				basis := g.Provenance
+				if kind == "plumb:rain_pipe_bend" && !slices.ContainsFunc(g.Points, func(p *string) bool { return p != nil }) {
+					basis = observation.Assumed // nobody recorded the way, it is the usual one
+				}
+				add(kind, "", parts[kind], basis)
 			}
 		}
 	}
@@ -105,7 +109,7 @@ func (c *counter) outdoors() {
 			}
 		}
 		for _, g := range s.Segments {
-			if g.Ground == nil {
+			if g.Ground == nil || g.Type == geometry.GutterType || g.Type == geometry.RainPipeType { // those are counted with the house
 				continue
 			}
 			var details []string

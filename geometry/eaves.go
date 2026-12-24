@@ -23,6 +23,15 @@ type Catchment struct {
 	Roof  string  `json:"roof"`
 	Plane string  `json:"plane"`
 	Area  float64 `json:"area"` // seen from above, m²; one litre per millimetre of rain and square metre at most
+	// of the corners of the plane
+	Determined bool       `json:"determined"`
+	Provenance Provenance `json:"provenance"`
+}
+
+// Fall is how much lower the end of a gutter lies than its beginning, mm.
+type Fall struct {
+	Value float64 `json:"value"`
+	Sigma float64 `json:"sigma"`
 }
 
 // placeAtEaves puts something at the edge of a roof: along the edge, up from it (or from the ground) and from the edge
@@ -92,6 +101,17 @@ func (w *work) roofSide(roof *building.Element, ends []string) float64 {
 	return 0
 }
 
+// planesAt counts the planes of a roof that have an edge.
+func planesAt(roof *building.Element, ends []string) int {
+	count := 0
+	for i := range roof.Planes {
+		if planeAt(&building.Element{Planes: roof.Planes[i : i+1]}, ends) != nil {
+			count++
+		}
+	}
+	return count
+}
+
 // planeAt is the plane of a roof that has an edge.
 func planeAt(roof *building.Element, ends []string) *building.RoofPlane {
 	for i, x := range roof.Planes {
@@ -104,26 +124,72 @@ func planeAt(roof *building.Element, ends []string) *building.RoofPlane {
 	return nil
 }
 
-// catchment is what drains into a gutter: the plane above its eaves, by the share of the eaves that the gutter runs along.
-func (w *work) catchment(g *building.Segment, from, to Point3) *Catchment {
-	id, _ := cutPort(g.From)
+// eavesOf is the edge of a roof that a node hangs at, nil for other nodes.
+func (w *work) eavesOf(port string) (*building.Element, *building.Placement) {
+	id, _ := cutPort(port)
 	n := w.b.Node(id)
 	if n == nil || n.Placement == nil || len(n.Placement.Host.Edge) != 2 || n.Placement.Host.Element == "" {
+		return nil, nil
+	}
+	return w.b.Element(n.Placement.Host.Element), n.Placement
+}
+
+// catchment is what drains into a gutter: the strip of the plane above the part of the eaves that the gutter runs along,
+// at right angles to it. A gutter between two edges, or at an edge that two planes share, has none: nobody can say
+// which part drains into it.
+func (w *work) catchment(g *building.Segment, from, to Point3) *Catchment {
+	roof, start := w.eavesOf(g.From)
+	other, end := w.eavesOf(g.To)
+	if roof == nil || roof != other || !slices.Contains(end.Host.Edge, start.Host.Edge[0]) || !slices.Contains(end.Host.Edge, start.Host.Edge[1]) {
 		return nil
 	}
-	roof, ends := w.b.Element(n.Placement.Host.Element), n.Placement.Host.Edge
-	x := planeAt(roof, ends)
-	if x == nil || !w.known(x.Points...) {
+	ends := start.Host.Edge
+	x, side := planeAt(roof, ends), w.roofSide(roof, ends)
+	if x == nil || side == 0 || planesAt(roof, ends) != 1 || !w.known(x.Points...) {
 		return nil
 	}
 	a, c := w.xy[ends[0]], w.xy[ends[1]]
 	u, length := plane.Unit(a, c), plane.Dist(a, c)
 	s, t := from.Plan().Sub(a).Dot(u), to.Plan().Sub(a).Dot(u)
-	covered := min(max(s, t), length) - max(min(s, t), 0)
-	if covered <= 0 {
+	low, high := max(min(s, t), 0), min(max(s, t), length)
+	if high <= low {
 		return nil
 	}
-	return &Catchment{Roof: roof.ID, Plane: x.ID, Area: plane.Round(math.Abs(w.at(x.Points).DoubleArea())/2e6*covered/length, 1)}
+	const far = 1e6 // mm, beyond every roof
+	n := plane.Left(u)
+	inwards := Point2{side * n[0], side * n[1]}
+	p, q := a.Add(low, u), a.Add(high, u)
+	strip := plane.Ring{p, q, q.Add(far, inwards), p.Add(far, inwards)}
+	if strip.DoubleArea() < 0 {
+		slices.Reverse(strip)
+	}
+	return &Catchment{
+		Roof: roof.ID, Plane: x.ID, Area: plane.Round(math.Abs(w.at(x.Points).ClipConvex(strip).DoubleArea())/2e6, 1),
+		Determined: w.determined(x.Points...), Provenance: w.weakest(x.Points...),
+	}
+}
+
+// fall is how much lower a gutter ends than it begins. Both heights count from the same eaves, so only what was measured
+// there makes it uncertain; ends at different edges tell nothing about it.
+func (w *work) fall(g *building.Segment, from, to Point3) *Fall {
+	roof, start := w.eavesOf(g.From)
+	other, end := w.eavesOf(g.To)
+	if roof == nil || roof != other || !slices.Contains(end.Host.Edge, start.Host.Edge[0]) || !slices.Contains(end.Host.Edge, start.Host.Edge[1]) {
+		return nil
+	}
+	variance := 0.0
+	for _, port := range []string{g.From, g.To} {
+		id, _ := cutPort(port)
+		total := 0.0
+		for _, o := range w.positions[id] {
+			total += 1 / (o.Sigma * o.Sigma)
+		}
+		if total == 0 {
+			return nil
+		}
+		variance += 1 / total
+	}
+	return &Fall{Value: r1(from[2] - to[2]), Sigma: r1(math.Sqrt(variance))}
 }
 
 // downpipe is the way of a rain pipe from the gutter: straight down, over to the wall at half a right angle, down.

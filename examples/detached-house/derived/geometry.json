@@ -10365,8 +10365,9 @@
    ],
    "segments": [
     {
-     "catchment": {"area": 53.8, "plane": "south", "roof": "e-roof"},
+     "catchment": {"area": 53.8, "determined": true, "plane": "south", "provenance": "plan", "roof": "e-roof"},
      "determined": true,
+     "fall": {"sigma": 14.1, "value": 30},
      "from": "n-gutter-south-end/out",
      "id": "g-gutter-south",
      "length": 11070,
@@ -10384,8 +10385,9 @@
      "type": "plumb:gutter"
     },
     {
-     "catchment": {"area": 53.8, "plane": "north", "roof": "e-roof"},
+     "catchment": {"area": 53.8, "determined": true, "plane": "north", "provenance": "plan", "roof": "e-roof"},
      "determined": true,
+     "fall": {"sigma": 14.1, "value": 30},
      "from": "n-gutter-north-end/out",
      "id": "g-gutter-north",
      "length": 11070,

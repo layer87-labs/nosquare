@@ -252,8 +252,9 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       if (d.size?.length === 1) row(f.diameter, `${format.number(d.size[0], 0)} mm`);
       else if (d.size) row(f.crossSection, `${d.size.map((v) => format.number(v, 0)).join(' × ')} mm`);
       if (d.type === GUTTER) {
-        const fall = gutterFall(d);
-        row(f.slope, fall === null ? t.water.level : `${format.number(Math.abs(fall), 1)} mm/m ${fall > 0 ? t.water.toOutlet : t.water.fromOutlet}`);
+        const fall = gutterFall(model, d);
+        const way = fall === null || !fall.outlet || Math.abs(fall.perMetre) < 0.05 ? '' : fall.perMetre > 0 ? t.water.toOutlet : t.water.fromOutlet;
+        row(f.slope, fall === null ? t.water.noFall : fall.uneven ? t.water.uneven : `${format.number(Math.abs(fall.perMetre), 1)} mm/m ${way}${fall.uncertain ? ` (${t.water.fallUncertain})` : ''}`);
       }
       row(f.from, link(nodeOf(d.from)));
       row(f.to, link(nodeOf(d.to)));
@@ -289,8 +290,9 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
   if (way) {
     const shown = (ids: string[]) => [list(ids.slice(0, WAY)), ids.length > WAY ? h('p', { class: 'muted' }, t.water.more(ids.length - WAY)) : null];
     if (way.roof !== null && (e.system?.type === 'plumb:rain_water' || e.type === GUTTER || e.type === RAIN_PIPE)) {
-      const litres = format.number(way.roof, 0);
-      section(t.water.rain, h('p', {}, t.water.perMm(litres, format.number(way.roof, 1))), h('p', { class: 'muted' }, t.water.estimate));
+      const { area, partial, assumed } = way.roof;
+      const square = `${assumed ? '~ ' : ''}${format.number(area, 1)}`;
+      section(t.water.rain, h('p', {}, area === 0 ? t.water.unknownRoof : (partial ? t.water.perMmPartly : t.water.perMm)(square)), assumed ? h('p', { class: 'warn' }, t.water.assumedRoof) : null, h('p', { class: 'muted' }, t.water.estimate));
     }
     if (way.from.length) section(t.water.from, ...shown(way.from));
     if (way.to.length) section(t.water.to, ...shown(way.to));
