@@ -85,7 +85,7 @@ PostgreSQL 16 or newer. Ids are UUIDv7 generated in Go. All timestamps `timestam
 
 **Members per building, no organisations.** Reason: the wish is "invite someone to my house", and one join table expresses it; an organisation layer would need its own roles, billing owner and transfer rules that nobody has asked for. Alternative: organisations own buildings; it can be added later as an optional `org_id` on `buildings` without touching versions.
 
-**Instance admins** (`is_admin`, set from `NOSQUARE_ADMIN_EMAILS`) decide access requests, set an account's building limit and disable accounts. They have no access to buildings they are not a member of; there is no bypass role in the application.
+**Instance admins** (`is_admin`, set from `NOSQUARE_ADMIN_EMAILS`) decide access requests, set an account's building limit and disable accounts. A mail tells them when there are new requests, once a day at most and without naming anybody. They have no access to buildings they are not a member of; there is no bypass role in the application.
 
 ### Versions as immutable snapshots
 
@@ -298,6 +298,8 @@ Room names, notes and observation remarks are written by other people (co-editor
 
 ### Destructive actions
 
+**Rooms without an AI client:** `/buildings/{id}/rooms/new` adds a room with four walls, or an L, from the lengths that somebody types in. They are stored as `source: statement` with a standard deviation of 20 mm in `observations/rooms.jsonl`, so every measurement outweighs them. The outline of the storey grows around the new room, an outer wall that it covers becomes the wall between two rooms, and openings stay where they are. No room, no position and no measured value that was there changes; where a door or a window would end up in a corner, nothing is stored.
+
 **Decision: nothing an AI client does is irreversible.** Deleting a building or version, removing or inviting a member and restoring a version exist only in the browser. `edit_model` may remove objects, as part of a version that can be undone.
 
 `edit_model` and `enter_plan` always, `write_entry` for a change of an entry, and `add_observations` and `import_sheet` for a value far from what was expected, need a second step: the first call stores nothing and returns a preview with a confirmation token. The second call passes it with the same arguments. The token works once, for 10 minutes, for this connection, building, base version and exactly these arguments. `dry_run` asks for the preview in any case. Tools carry the annotations `readOnlyHint`, `destructiveHint` and `idempotentHint` so that clients ask the person. This is an obstacle for a model, not proof that a person agreed; the real safety is the version before.
@@ -321,7 +323,7 @@ Room names, notes and observation remarks are written by other people (co-editor
 
 Two different things:
 
-- **Invitation:** to an e-mail address, role `viewer` or `editor`, mail with a link valid 7 days, one use; the invited person signs in with that address. Owners invite and remove; editors may invite viewers. There is one open invitation per address and building, and it ends when the member leaves or is removed. A member becomes an owner by accepting an offer of an owner, because the building then counts for their limit. The last owner cannot leave. Invited people who were never approved work on the buildings they were invited to; for buildings of their own they send a request with a button.
+- **Invitation:** to an e-mail address, role `viewer` or `editor`, mail with a link valid 7 days, one use; the invited person signs in with that address, and doing so from the page behind the link accepts the invitation. Owners invite and remove; editors may invite viewers. There is one open invitation per address and building, and it ends when the member leaves or is removed. A member becomes an owner by accepting an offer of an owner, because the building then counts for their limit. The last owner cannot leave. Invited people who were never approved work on the buildings they were invited to; for buildings of their own they send a request with a button.
 - **Read-only link:** for people without an account.
 
 **Read-only links:** 32 random bytes in the path `/s/<token>`, stored as a hash, so the address is shown once at creation; a lost link is replaced by a new one. Expiry is required: 7, 30 (default) or 365 days. Revocation is immediate. A link follows the head version or is fixed to one version. Each link has a label so the owner knows who got which one. Alternative: store the token readable to show it again, rejected because a leaked backup would then contain working links.

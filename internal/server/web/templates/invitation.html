@@ -5,6 +5,6 @@
   {{if .Data.Mine}}<form method="post" action="/invitations/{{.Data.Offer.ID}}" class="pair"><button class="btn primary" name="action" value="accept">{{.T "invitation.accept"}}</button>
     <button class="btn" name="action" value="decline">{{.T "invitation.decline"}}</button></form>
   {{else if .Person}}<div class="notice"><p>{{.T "invitation.other" "address" .Data.Offer.Email "you" .Person.Email}}</p></div>
-  {{else}}<form method="post" action="/sign-in" class="stack"><input type="hidden" name="email" value="{{.Data.Offer.Email}}"><input type="hidden" name="next" value="/buildings">
+  {{else}}<form method="post" action="/sign-in" class="stack"><input type="hidden" name="email" value="{{.Data.Offer.Email}}"><input type="hidden" name="next" value="{{.Data.Next}}">
     <p>{{.T "invitation.sign_in" "address" .Data.Offer.Email}}</p><button class="btn primary">{{.T "signin.send"}}</button></form>{{end}}
 </section>{{end}}

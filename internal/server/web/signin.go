@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"errors"
 	"net/http"
 	"slices"
@@ -89,10 +90,10 @@ func (s *Server) confirmCode(w http.ResponseWriter, r *http.Request, c *call) er
 	} else if err != nil {
 		return err
 	}
-	return s.welcome(w, r, "code", result)
+	return s.welcome(w, r, c, "code", result)
 }
 
-func (s *Server) welcome(w http.ResponseWriter, r *http.Request, way string, result auth.SignedIn) error {
+func (s *Server) welcome(w http.ResponseWriter, r *http.Request, c *call, way string, result auth.SignedIn) error {
 	s.signIns.Inc(way, "ok")
 	if old := s.cookie(r, sessionCookie); old != "" { // the browser forgets it, so nobody else may use it either
 		if err := s.Auth.End(r.Context(), old); err != nil {
@@ -101,10 +102,11 @@ func (s *Server) welcome(w http.ResponseWriter, r *http.Request, way string, res
 	}
 	s.setCookie(w, browserCookie, "", 0)
 	s.setCookie(w, sessionCookie, result.Secret, auth.SessionAbsolute)
-	if result.Next == "" {
-		result.Next = startPage
+	next, err := s.accept(r, c, result.Secret, cmp.Or(result.Next, startPage))
+	if err != nil {
+		return err
 	}
-	return redirect(w, r, result.Next)
+	return redirect(w, r, next)
 }
 
 type linkData struct {
@@ -138,7 +140,7 @@ func (s *Server) confirmLink(w http.ResponseWriter, r *http.Request, c *call) er
 	} else if err != nil {
 		return err
 	}
-	return s.welcome(w, r, "link", result)
+	return s.welcome(w, r, c, "link", result)
 }
 
 func (s *Server) signOut(w http.ResponseWriter, r *http.Request, c *call) error {

@@ -1,6 +1,8 @@
 {{define "main"}}{{$b := .Data.Building}}<div class="column wide">
 <div class="head"><div><h1>{{.T "sheets.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a></p></div></div>
 {{if .Data.Problem}}{{template "problem" .}}{{end}}
+{{with .Data.New}}<section class="card" role="status"><h2>{{$.T "rooms.made" "name" .Name}}</h2><p>{{$.T "rooms.made_about"}}</p>
+  <div class="pair"><a class="btn primary" href="/buildings/{{$b.ID}}/sheets/pdf?room={{.ID}}">{{$.T "rooms.sheet"}}</a><a class="btn" href="/buildings/{{$b.ID}}/rooms/new">{{$.T "rooms.another"}}</a><a class="btn" href="/buildings/{{$b.ID}}">{{$.T "rooms.look"}}</a></div></section>{{end}}
 {{if not .Data.Rooms}}<div class="notice"><p>{{.T "sheets.no_rooms"}}</p>{{if $b.CanWrite}}<p><a href="/buildings/{{$b.ID}}#connect">{{.T "found.first_steps"}}</a></p>{{end}}</div>{{else}}
 <section class="card">
   <h2>{{.T "sheets.make"}}</h2>
@@ -12,7 +14,7 @@
       {{range .Data.Storeys}}{{if .Rooms}}<fieldset class="ticks grid"><legend>{{.Name}}</legend>
         {{range .Rooms}}<label class="tick"><input type="checkbox" name="room" value="{{.ID}}"><span>{{.Name}}</span></label>{{end}}</fieldset>{{end}}{{end}}</details>
     <label class="tick"><input type="checkbox" name="everything" value="on"><span>{{.T "sheets.everything"}} <small>{{.T "sheets.everything_about"}}</small></span></label>
-    <div class="pair"><button class="btn primary">{{.T "sheets.download"}}</button></div>
+    <div class="pair"><button class="btn{{if not .Data.New}} primary{{end}}">{{.T "sheets.download"}}</button></div>
   </form>
 </section>
 <section class="card" id="outside">

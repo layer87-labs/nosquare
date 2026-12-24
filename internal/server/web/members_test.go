@@ -77,6 +77,50 @@ func TestInvitation(t *testing.T) {
 	}
 }
 
+// Whoever signs in from the page of an invitation has accepted it. Nothing else that leads through a sign-in does that.
+func TestSigningInAcceptsTheInvitation(t *testing.T) {
+	i := start(t)
+	owner := i.signIn("admin@example.org")
+	building, _ := owner.create("House")
+	invite := func(email string) (id, next string) {
+		a := owner.api("POST", "/buildings/"+building+"/invitations", []byte(`{"email": "`+email+`", "role": "viewer"}`), "Content-Type", jsonType)
+		page := i.browser().get(invitationLink.FindString(i.nextMail().Body)).Body
+		return field(t, a, "id"), regexp.MustCompile(`name="next" value="([^"]+)"`).FindStringSubmatch(page)[1]
+	}
+	enter := func(email, next string) (*browser, string) {
+		ownerExec(i, `delete from rate_events`) // the limit of mails to one address is not what this is about
+		b := i.browser()
+		b.post("/sign-in", "email", email, "next", next)
+		return b, b.post("/sign-in/link", "token", token(i.nextMail())).Location
+	}
+	_, next := invite("grace@example.org")
+	grace, to := enter("grace@example.org", next)
+	if to != "/buildings/"+building || grace.get(to).Status != http.StatusOK {
+		t.Errorf("after signing in: %s", to)
+	}
+	if _, to := enter("grace@example.org", next); to != "/buildings" {
+		t.Errorf("a second time: %s", to)
+	}
+	// threat: whoever has invited knows the number of the invitation and sends a link that signs in and accepts
+	id, next := invite("hedy@example.org")
+	for _, made := range []string{"/invitation/accepted?by=" + id, "/invitation/accepted?by=", "/invitations/" + id} {
+		if _, to := enter("hedy@example.org", made); strings.HasPrefix(to, "/buildings/") {
+			t.Errorf("%s leads to %s", made, to)
+		}
+	}
+	// threat: a stolen invitation, used with an account of one's own
+	i.person("thief@example.org")
+	if thief, to := enter("thief@example.org", next); to != "/buildings" || thief.get("/buildings/"+building).Status != http.StatusNotFound {
+		t.Errorf("the thief gets to %s", to)
+	}
+	if hedy, _ := enter("hedy@example.org", ""); hedy.get("/buildings/"+building).Status != http.StatusNotFound {
+		t.Error("accepted without a word")
+	}
+	if a := grace.get(next); a.Location != "/buildings" {
+		t.Errorf("opened by hand: %d %s", a.Status, a.Location)
+	}
+}
+
 func TestWithdrawnInvitation(t *testing.T) {
 	i := start(t)
 	owner := i.signIn("admin@example.org")

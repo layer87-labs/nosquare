@@ -6,6 +6,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 - The list of versions shows the latest three, the older ones on demand. A version without a message says what it has changed, e.g. "New: 2 rooms, 3 openings".
 - What lies here: tap the place in a plan of the plot that shows the lines, instead of looking for it in a list of points. The answer counts in how exactly the place can be hit at that zoom, and the plan marks it, also when it was measured with a tape. The lists are still there, one tap away.
+- Rooms can be added without an AI client: name, width, depth and height are enough, doors, windows and an L shape are possible, and the new room shares a wall with one that is there or stands above it. Then follows its measuring sheet, and every measurement takes the place of a rough size.
 - The page of a building begins with the three things most people come for: measure rooms, record a line, look up a fuse. An empty building shows the first three steps instead. Uploading files moved to the settings.
 - An AI client can begin a circuit or a network of pipes with `edit_model` (`kind: system`). Before, a building that was created on the server could get neither a distribution board nor a cable. Devices that are dictated without their place go on in the next row when one is full.
 - Walls of the lowest storeys are drawn when the height of the next storey is not known yet, as after entering a floor plan.
@@ -14,6 +15,11 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - A click on a found line in the list of what lies in the ground selects it in the 3D view, also those a few metres on. Found lines in the garden are shown when the plot is shown alone.
 - What lies here: a line without a place is called by its circuit and where it leads, not just "cable".
 - The page that shows the values of a filled sheet says how a held value was read, also when nothing is known to compare it with.
+- When something cannot be stored, the reason is in the language of the person.
+- Administrators get a mail when somebody asks for access, once a day at most.
+- Signing in from the page of an invitation accepts it; there is no second button to find.
+- When a filled sheet brings no value that can be taken, the page no longer offers to store a version of nothing.
+- `read_model` lists the points of the plot, so an AI client can lay a line outside, and `write_board` asks for the rows of a box early.
 - Empty pages say what to do next, buttons and links are large enough for a finger, downloads are named after the building, and going back to a version says so in the list of versions.
 
 ## 0.3.0 (2026-12-24)

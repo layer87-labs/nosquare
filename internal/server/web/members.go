@@ -2,9 +2,11 @@ package web
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/layer87-labs/nosquare/internal/server/config"
@@ -165,14 +167,56 @@ func (s *Server) revokeInvitationPage(w http.ResponseWriter, r *http.Request, c 
 type invitationData struct {
 	Offer store.Offer
 	Mine  bool // whether the person who is signed in is the one who was invited
+	Next  string
+}
+
+// Signing in through the page of an invitation accepts it. What the sign-in carries along is the hash of the link and
+// not the number of the invitation: whoever has invited knows the number, but only the mail holds the link, so nobody
+// can send somebody through a sign-in that accepts something unseen.
+const acceptPath = "/invitation/accepted?by="
+
+// accept takes the invitation that a sign-in has come from and returns where to go. When it is no longer open, the list
+// of buildings shows what there is.
+func (s *Server) accept(r *http.Request, c *call, secret, next string) (string, error) {
+	proof, ok := strings.CutPrefix(next, acceptPath)
+	if !ok {
+		return next, nil
+	}
+	hash, err := hex.DecodeString(proof)
+	if err != nil {
+		return startPage, nil
+	}
+	_, person, err := s.Auth.Session(r.Context(), secret)
+	if err != nil {
+		return "", err
+	}
+	invited := &call{person: &person, actor: store.Account(person.ID), origin: c.origin}
+	var offer store.Offer
+	if err := s.Store.As(r.Context(), store.Anonymous, func(tx *store.Tx) (err error) {
+		offer, err = tx.OfferByToken(r.Context(), hash)
+		return err
+	}); err != nil {
+		return startPage, nil // withdrawn or answered in the meantime
+	}
+	building, err := s.answerInvitation(r.Context(), invited, offer.ID, true)
+	if err != nil {
+		return startPage, nil // it is still offered there, and answering it there says what is in the way
+	}
+	return "/buildings/" + building, nil
+}
+
+// acceptedPage is where a sign-in leads whose invitation was not taken, for example with the back button.
+func (s *Server) acceptedPage(w http.ResponseWriter, r *http.Request, c *call) error {
+	return redirect(w, r, startPage)
 }
 
 // invitationPage tells the holder of the link what it is about. The link alone gives no access: the invited address has
 // to sign in.
 func (s *Server) invitationPage(w http.ResponseWriter, r *http.Request, c *call) error {
-	var data invitationData
+	hash := store.Hash(r.URL.Query().Get("token"))
+	data := invitationData{Next: acceptPath + hex.EncodeToString(hash)}
 	if err := s.Store.As(r.Context(), store.Anonymous, func(tx *store.Tx) (err error) {
-		data.Offer, err = tx.OfferByToken(r.Context(), store.Hash(r.URL.Query().Get("token")))
+		data.Offer, err = tx.OfferByToken(r.Context(), hash)
 		return err
 	}); err != nil {
 		return err

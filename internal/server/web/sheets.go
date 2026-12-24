@@ -76,6 +76,7 @@ type sheetsData struct {
 	Today    string
 	Limit    string
 	Problem  *Problem
+	New      *survey.OutlineRoom // the room that has just been typed in
 }
 
 // Rooms counts what a sheet can ask about.
@@ -102,6 +103,11 @@ func (s *Server) showSheets(w http.ResponseWriter, r *http.Request, c *call, pro
 	}
 	if err := json.Unmarshal(result.Answer, &data.Storeys); err != nil {
 		return err
+	}
+	for _, storey := range data.Storeys {
+		if k := slices.IndexFunc(storey.Rooms, func(o survey.OutlineRoom) bool { return o.ID == r.URL.Query().Get("new") }); k >= 0 {
+			data.New = &storey.Rooms[k]
+		}
 	}
 	status := http.StatusOK
 	if problem != nil {
@@ -254,6 +260,11 @@ type returnedData struct {
 	Building store.Building
 	Date, By string
 	Values   string // JSON; the values as they were on the sheet
+}
+
+// Doubtful reports whether a value waits for a tick.
+func (d returnedData) Doubtful() bool {
+	return slices.ContainsFunc(d.Held, func(v survey.PaperValue) bool { return v.Doubtful() })
 }
 
 // readSheet shows what a filled sheet would change.

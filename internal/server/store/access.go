@@ -39,6 +39,19 @@ func (t *Tx) OpenRequests(ctx context.Context) (count int, err error) {
 	return count, err
 }
 
+// NewRequests counts the open requests that have come since a counter was last raised, a day at most.
+func (t *Tx) NewRequests(ctx context.Context, bucket string) (count int, err error) {
+	err = t.tx.QueryRow(ctx, `select count(*) from access_requests where status = 'pending' and created_at >
+		coalesce((select max(at) from rate_events where bucket = $1), now() - interval '24 hours')`, bucket).Scan(&count)
+	return count, err
+}
+
+// LocaleOf is the language of an account, empty when there is none with that address.
+func (t *Tx) LocaleOf(ctx context.Context, email string) (locale string, err error) {
+	err = t.tx.QueryRow(ctx, `select coalesce((select locale from accounts where email = $1), '')`, email).Scan(&locale)
+	return locale, err
+}
+
 // Decide closes an open request.
 func (t *Tx) Decide(ctx context.Context, id string, approve bool) (AccessRequest, error) {
 	status := "rejected"

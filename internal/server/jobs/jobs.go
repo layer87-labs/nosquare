@@ -180,13 +180,13 @@ func (o *Outbox) send(ctx context.Context, m store.Mail) string {
 	return result
 }
 
-// Sweep deletes expired rows every hour until the context ends.
-func Sweep(ctx context.Context, s *store.Store, log *slog.Logger) {
-	ticker := time.NewTicker(time.Hour)
+// Every does something at an interval until the context ends.
+func Every(ctx context.Context, interval time.Duration, log *slog.Logger, name string, do func(context.Context) error) {
+	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for {
-		if err := s.As(ctx, store.System, func(tx *store.Tx) error { return tx.Sweep(ctx) }); err != nil && ctx.Err() == nil {
-			log.ErrorContext(ctx, "sweep failed", "error", err)
+		if err := do(ctx); err != nil && ctx.Err() == nil {
+			log.ErrorContext(ctx, name+" failed", "error", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -194,4 +194,11 @@ func Sweep(ctx context.Context, s *store.Store, log *slog.Logger) {
 		case <-ticker.C:
 		}
 	}
+}
+
+// Sweep deletes expired rows every hour until the context ends.
+func Sweep(ctx context.Context, s *store.Store, log *slog.Logger) {
+	Every(ctx, time.Hour, log, "sweep", func(ctx context.Context) error {
+		return s.As(ctx, store.System, func(tx *store.Tx) error { return tx.Sweep(ctx) })
+	})
 }

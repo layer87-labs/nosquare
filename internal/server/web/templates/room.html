@@ -1,0 +1,48 @@
+{{define "opening"}}{{$n := index . 0}}{{$v := index . 1}}<fieldset><legend>{{$v.T "rooms.opening" "number" (print $n)}}</legend>
+  <div class="filter lengths"><label>{{$v.T "rooms.kind"}} <select name="kind{{$n}}"><option value="window">{{$v.T "rooms.window"}}</option><option value="door">{{$v.T "rooms.door"}}</option><option value="passage">{{$v.T "rooms.passage"}}</option></select></label>
+    <label>{{$v.T "rooms.in_wall"}} <select name="in{{$n}}"><option value="a">A</option><option value="b">B</option><option value="c">C</option><option value="d">D</option></select></label></div>
+  <div class="filter lengths"><label>{{$v.T "rooms.opening_width"}} <input name="width{{$n}}" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off"></label>
+    <label>{{$v.T "rooms.opening_height"}} <input name="height{{$n}}" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off"></label>
+    <label>{{$v.T "rooms.sill"}} <input name="sill{{$n}}" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off"></label>
+    <label>{{$v.T "rooms.along"}} <input name="along{{$n}}" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off"></label></div></fieldset>{{end}}
+{{define "main"}}{{$b := .Data.Building}}{{$address := print "/buildings/" $b.ID "/rooms/new"}}<div class="column wide">
+<div class="head"><div><h1>{{.T "rooms.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a></p></div></div>
+{{if not .Data.First}}<section class="card"><h2>{{.T "rooms.where"}}</h2>
+  <form method="get" action="{{$address}}#sizes" class="stack">
+    <label>{{.T "rooms.storey"}} <select name="storey">{{range .Data.Storeys}}<option value="{{.ID}}"{{if eq .ID $.Data.Storey}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+    <label>{{.T "rooms.beside"}} <select name="beside"><option value="">{{.T "rooms.alone"}}</option>{{range .Data.Storeys}}{{if .Rooms}}<optgroup label="{{.Name}}">{{range .Rooms}}<option value="{{.ID}}"{{if $.Data.Beside}}{{if eq .ID $.Data.Beside.RoomID}} selected{{end}}{{end}}>{{.Name}}</option>{{end}}</optgroup>{{end}}{{end}}</select></label>
+    <p class="hint">{{.T "rooms.beside_hint"}}</p>
+    <div class="pair"><button class="btn{{if not .Data.Storey}} primary{{end}}">{{.T "rooms.next"}}</button></div>
+  </form></section>{{end}}
+{{if or .Data.First .Data.Storey}}<section class="card" id="sizes"><h2>{{.T "rooms.sizes"}}</h2>
+  <p class="muted">{{.T "rooms.about"}}</p>
+  {{if and .Data.Beside (not .Data.Beside.Outline)}}<div class="notice"><p>{{.T "rooms.unknown" "room" .Data.Beside.RoomName}}</p></div>{{else}}
+  <form method="post" action="{{$address}}" class="stack" data-busy="{{.T "todo.saving"}}">
+    {{if .Data.First}}{{if gt (len .Data.Storeys) 1}}<label>{{.T "rooms.storey"}} <select name="storey">{{range .Data.Storeys}}<option value="{{.ID}}"{{if eq .ID "s-ground"}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>{{else}}{{range .Data.Storeys}}<input type="hidden" name="storey" value="{{.ID}}">{{end}}{{end}}{{else}}<input type="hidden" name="storey" value="{{.Data.Storey}}">{{end}}
+    <label>{{.T "rooms.name"}} <input name="name" required maxlength="100" autocomplete="off"></label>
+    {{with .Data.Beside}}<input type="hidden" name="beside" value="{{.RoomID}}">
+    {{if $.Data.Shared}}<fieldset><legend>{{$.T "rooms.wall" "room" .RoomName}}</legend>
+      <svg class="sketch" viewBox="0 0 {{.Width}} {{.Height}}" role="img" aria-label="{{.RoomName}}"><polygon points="{{.Outline}}"/>{{range .Openings}}<line x1="{{.X1}}" y1="{{.Y1}}" x2="{{.X2}}" y2="{{.Y2}}"/>{{end}}{{range .Corners}}<text x="{{.X}}" y="{{.Y}}">{{.Text}}</text>{{end}}</svg>
+      <div class="options walls">{{range .Walls}}<label><input type="radio" name="wall" value="{{.Wall}}" required> <span><strong>{{.Wall}}</strong> {{if .Length}}{{$.Metres .Length}}{{end}}{{if .Outside}} · {{$.T "found.outside"}}{{else}}{{with .To}} · {{$.T "found.towards" "room" .}}{{end}}{{end}}</span></label>{{end}}</div></fieldset>
+    <div class="filter"><label>{{$.T "rooms.from"}} <select name="from"><option value="start">{{$.T "rooms.from_start"}}</option><option value="end">{{$.T "rooms.from_end"}}</option></select></label>
+      <label>{{$.T "rooms.shift"}} <input name="shift" pattern="-?[0-9]*" maxlength="6" value="0" autocomplete="off"></label>
+      <label>{{$.T "rooms.between"}} <input name="between" inputmode="numeric" pattern="[0-9]*" maxlength="3" required value="{{$.Data.Between}}" autocomplete="off"></label></div>
+    <p class="hint">{{$.T "rooms.shift_hint" "room" .RoomName}}</p>{{else}}<p class="hint">{{$.T "rooms.over" "room" .RoomName}}</p>{{end}}{{end}}
+    <fieldset><legend>{{.T "rooms.new"}}</legend>
+      <svg class="sketch" viewBox="0 0 240 180" role="img" aria-label="{{.T "rooms.sketch"}}"><polygon points="40,30 200,30 200,150 40,150"/><text x="120" y="172">A</text><text x="22" y="95">B</text><text x="120" y="21">C</text><text x="218" y="95">D</text></svg>
+      <div class="filter lengths"><label>{{.T "rooms.width"}} <input name="width" inputmode="numeric" pattern="[0-9]*" maxlength="5" required autocomplete="off"></label>
+      <label>{{.T "rooms.depth"}} <input name="depth" inputmode="numeric" pattern="[0-9]*" maxlength="5" required autocomplete="off"></label>
+      <label>{{.T "rooms.height"}} <input name="height" inputmode="numeric" pattern="[0-9]*" maxlength="5" required autocomplete="off"></label>
+      <label>{{.T "rooms.outer"}} <input name="outer" inputmode="numeric" pattern="[0-9]*" maxlength="3" required value="{{.Data.Outer}}" autocomplete="off"></label></div>
+      <p class="hint">{{if .Data.Shared}}{{.T "rooms.letters_shared" "room" .Data.Beside.RoomName}}{{else}}{{.T "rooms.letters"}}{{end}} {{.T "rooms.lengths_hint"}}</p></fieldset>
+    <details class="choice"><summary>{{.T "rooms.openings"}}</summary>
+      <p class="hint">{{.T "rooms.openings_hint"}}</p>
+      {{range .Data.Rows}}{{template "opening" ($.With .)}}{{end}}
+      <details class="choice"><summary>{{.T "rooms.more_openings"}}</summary>{{range .Data.MoreRows}}{{template "opening" ($.With .)}}{{end}}</details></details>
+    <details class="choice"><summary>{{.T "rooms.l_shape"}}</summary>
+      <label>{{.T "rooms.corner"}} <select name="corner"><option value="">{{.T "rooms.no_corner"}}</option><option value="ab">A – B</option><option value="bc">B – C</option><option value="cd">C – D</option><option value="da">D – A</option></select></label>
+      <div class="filter lengths"><label>{{.T "rooms.cut_width"}} <input name="cut_width" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off"></label>
+      <label>{{.T "rooms.cut_depth"}} <input name="cut_depth" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off"></label></div></details>
+    <div class="pair"><button class="btn primary">{{.T "rooms.save"}}</button><a class="btn" href="/buildings/{{$b.ID}}">{{.T "upload.cancel"}}</a></div>
+  </form>{{end}}</section>{{end}}
+</div>{{end}}

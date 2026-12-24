@@ -59,6 +59,7 @@ const (
 	ToolLines  = "found_lines"
 	ToolSeen   = "found_page" // the same, with all a page needs
 	ToolFound  = "found"      // writes one
+	ToolRoom   = "room"       // makes one, see rooms.go
 )
 
 // Tool is one question or change.
@@ -156,6 +157,8 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 		return j.lines(ctx, now)
 	case ToolFound:
 		return j.found(ctx, now)
+	case ToolRoom:
+		return j.room(ctx, now)
 	}
 	return nil, fault.New(fault.Usage, "", "unknown tool")
 }
@@ -381,6 +384,7 @@ type Change struct {
 	Devices      []*board.Item   `json:"devices,omitempty"` // of a distribution board, those that were written, as they are afterwards
 	LineBefore   *FoundLine      `json:"found_line_before,omitempty"`
 	Line         *FoundLine      `json:"found_line,omitempty"`   // as it is afterwards
+	Room         *Object         `json:"room,omitempty"`         // the new one of ToolRoom
 	Plan         *PlanRead       `json:"plan,omitempty"`         // what a floor plan was read as, to compare with it
 	Added        []*canon.Node   `json:"observations,omitempty"` // as they were understood
 	Difference   Difference      `json:"difference"`

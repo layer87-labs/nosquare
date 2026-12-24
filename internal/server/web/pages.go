@@ -140,6 +140,9 @@ type View struct {
 	assets map[string]string
 }
 
+// With hands a value and the page to a part of a template.
+func (v View) With(value any) []any { return []any{value, v} }
+
 // Asset returns the path of a file, or "" when this binary has none of that name.
 func (v View) Asset(name string) string { return v.assets[name] }
 
