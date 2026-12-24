@@ -15,6 +15,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ### Fixes
 
+- Fixed: an AI that asked several things at once was told that the server is busy. Up to eight calls of one account now wait for their turn, for 30 seconds instead of 15, and take one place in the queue however many they are. For operators: `NOSQUARE_DERIVE_QUEUE` counts accounts now, no longer calls.
 - Fixed: `nosquare draw -all` stopped at the site plan ("does not fit on a sheet") as long as no storey had an outline. The site plan is left out until there is one.
 - Fixed: plans came to nothing when one storey had only rooms without a place yet. Such a storey now gets a sheet that says so, and sections and elevations name it with the lines found in it. The first part is by jay23606.
 

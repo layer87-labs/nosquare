@@ -31,7 +31,7 @@ var (
 	ErrMemory = errors.New("the computation takes too much memory")
 )
 
-const perAccount = 3 // one running and two waiting
+const perAccount = 9 // one running and eight waiting: an AI asks several things at once
 
 // Limits of the pool and of one building.
 type Limits struct {
@@ -68,8 +68,9 @@ type Pool struct {
 	slots   chan struct{}
 	young   chan struct{} // slots that newcomers may have, one less than all
 	mu      sync.Mutex
-	waiting int
-	queued  int // newcomers among them
+	waiting int // calls
+	queued  int // those of newcomers among them
+	fresh   int // newcomers among the accounts
 	account map[string]*turn
 	seconds obs.Timer
 	results obs.Counter
@@ -78,6 +79,7 @@ type Pool struct {
 type turn struct {
 	slot  chan struct{} // one run at a time
 	users int
+	young bool
 }
 
 // NewPool prepares the workers.
@@ -241,24 +243,31 @@ type newcomer struct{}
 // worker less than there are, if there is more than one, and half of the queue.
 func AsNewcomer(ctx context.Context) context.Context { return context.WithValue(ctx, newcomer{}, true) }
 
-// enter waits for a slot. The queue is short on purpose: a quick refusal is better than a long wait.
+// enter waits for a slot. An account has one place in the queue, however many calls it has there: they take turns behind
+// it, so many calls of one account neither fill the queue nor delay another one by more than a run.
+// All second calls together are limited as well, because a call that waits keeps its request in memory; those of newcomers
+// get half of that.
 func (p *Pool) enter(ctx context.Context, account string) (release func(), err error) {
 	young := ctx.Value(newcomer{}) != nil
 	p.mu.Lock()
 	own, ok := p.account[account]
 	if !ok {
-		own = &turn{slot: make(chan struct{}, 1)}
-		p.account[account] = own
-	}
-	if p.waiting >= p.limits.Queue || young && p.queued >= (p.limits.Queue+1)/2 || own.users >= perAccount {
-		if own.users == 0 {
-			delete(p.account, account)
+		if len(p.account) >= p.limits.Workers+p.limits.Queue || young && p.fresh >= cap(p.young)+(p.limits.Queue+1)/2 {
+			p.mu.Unlock()
+			return nil, ErrBusy
 		}
+		own = &turn{slot: make(chan struct{}, 1), young: young}
+		p.account[account] = own
+		if young {
+			p.fresh++
+		}
+	}
+	if own.users >= perAccount || own.users > 0 && (p.waiting >= 2*p.limits.Queue || own.young && p.queued >= p.limits.Queue) {
 		p.mu.Unlock()
 		return nil, ErrBusy
 	}
 	p.waiting++
-	if young {
+	if own.young {
 		p.queued++
 	}
 	own.users++
@@ -269,12 +278,15 @@ func (p *Pool) enter(ctx context.Context, account string) (release func(), err e
 		defer p.mu.Unlock()
 		if own.users--; own.users == 0 {
 			delete(p.account, account)
+			if own.young {
+				p.fresh--
+			}
 		}
 	}
 	defer func() {
 		p.mu.Lock()
 		p.waiting--
-		if young {
+		if own.young {
 			p.queued--
 		}
 		p.mu.Unlock()
