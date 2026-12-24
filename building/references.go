@@ -202,8 +202,9 @@ func (r *references) allRooms() {
 			for _, f := range w.Faces {
 				r.edge(f, r.place(w.ID))
 			}
-			if w.BuildUp != nil {
-				r.need(*w.BuildUp, r.place(w.ID), categoryBuildUp)
+			if w.BuildUp != nil && r.need(*w.BuildUp, r.place(w.ID), categoryBuildUp) &&
+				slices.ContainsFunc(r.b.BuildUp(w).Layers, func(l Layer) bool { return l.Between != nil }) {
+				r.fail(r.place(w.ID), "%s has a layer of two materials; that is only for roofs", *w.BuildUp)
 			}
 		}
 		for _, o := range s.Openings {
@@ -288,11 +289,31 @@ func (r *references) allElements() {
 		for _, p := range e.Planes {
 			r.points(p.Points, place)
 		}
+		r.roofBuildUps(e, place)
 		switch {
 		case len(e.Flights) > 0 && (e.From == "" || e.To == ""):
 			r.fail(place, "a stair needs the storeys it leads from and to")
 		case len(e.Run) > 0 && e.Room == "":
 			r.fail(place, "an element with a run needs its room")
+		}
+	}
+}
+
+func (r *references) roofBuildUps(e *Element, place string) {
+	if len(e.Planes) == 0 && (e.BuildUp != nil || e.Corners != "") {
+		r.fail(place, "only a roof with planes has layers and corners")
+	}
+	var layers []Layer
+	if e.BuildUp != nil && r.need(*e.BuildUp, place, categoryBuildUp) {
+		layers = lookup[BuildUp](r.b, *e.BuildUp).Layers
+	}
+	for _, p := range e.Planes {
+		if p.BuildUp != nil {
+			r.need(*p.BuildUp, place, categoryBuildUp)
+		}
+		// <roof>/<name> is the address of a layer and of a plane
+		if slices.ContainsFunc(layers, func(l Layer) bool { return l.ID == p.ID }) {
+			r.fail(place, "a layer of %s has the same id as the plane %s", *e.BuildUp, p.ID)
 		}
 	}
 }
@@ -464,6 +485,15 @@ func (r *references) dimensionTarget(target, place string) {
 	case *Wall:
 		if buildUp := r.b.BuildUp(object); buildUp != nil {
 			layers = buildUp.Layers
+		}
+	case *Element:
+		if slices.ContainsFunc(object.Planes, func(p RoofPlane) bool { return p.ID == name }) {
+			return
+		}
+		if object.BuildUp != nil {
+			if buildUp := lookup[BuildUp](r.b, *object.BuildUp); buildUp != nil {
+				layers = buildUp.Layers
+			}
 		}
 	}
 	if !slices.ContainsFunc(layers, func(l Layer) bool { return l.ID == name }) {

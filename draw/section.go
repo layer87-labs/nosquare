@@ -2,14 +2,17 @@ package draw
 
 import (
 	"cmp"
+	"fmt"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/plane"
 	"github.com/layer87-labs/nosquare/observation"
+	"github.com/layer87-labs/nosquare/property"
 )
 
 func isElement(tag string) bool { return strings.HasPrefix(tag, "element") }
@@ -165,6 +168,8 @@ type section struct {
 	mark Marker
 	used usedPatterns
 	body shape // everything that is cut
+	// inclined are the cut pieces of insulation in roofs, as they lie
+	inclined []ring
 }
 
 // interval is where the section line runs through areas in plan.
@@ -207,7 +212,7 @@ func (v *section) draw() {
 	detailed := v.Scale <= 50
 	c := &cutParts{layers: map[hatched][]shape{}}
 	walls := v.cutWalls(c, detailed)
-	v.cutOthers(c, walls)
+	v.cutOthers(c, walls, detailed)
 	k := v.m.kit
 	solid := k.Union(append(v.m.grown(c.others, 0.3), walls)...)
 	v.cutSlabs(c, solid, detailed)
@@ -293,7 +298,7 @@ func (m *Model) grown(parts []shape, by float64) []shape {
 	return result
 }
 
-func (v *section) cutOthers(c *cutParts, walls shape) {
+func (v *section) cutOthers(c *cutParts, walls shape, detailed bool) {
 	m, k := v.m, v.m.kit
 	free := func(solids ...geometry.Solid) []shape {
 		var result []shape
@@ -309,16 +314,38 @@ func (v *section) cutOthers(c *cutParts, walls shape) {
 			if x.Material != nil && m.pattern(*x.Material, "") == "glass" {
 				pattern = "glass"
 			}
-			parts := free(roofSolid(x))
-			for _, h := range x.Holes {
-				for _, hole := range v.cut(roofHole(x, h)) {
-					for i := range parts {
-						parts[i] = k.Difference(parts[i], hole)
+			open := func(parts []shape) []shape {
+				for _, h := range x.Holes {
+					for _, hole := range v.cut(roofHole(x, h)) {
+						for i := range parts {
+							parts[i] = k.Difference(parts[i], hole)
+						}
+					}
+				}
+				return parts
+			}
+			parts := open(free(roofSolid(x)))
+			c.others = append(c.others, parts...)
+			layers := roofBands(x)
+			switch {
+			case len(layers) == 0 || pattern == "glass":
+				c.add(pattern, "", parts...)
+			case !detailed:
+				main := mainRoofLayer(layers)
+				c.add(m.roofPattern(main), roofMaterial(main), parts...)
+			default:
+				for _, l := range layers {
+					layer := m.roofPattern(l.layer)
+					c.add(layer, roofMaterial(l.layer), open(free(l.solid))...)
+					if layer == "insulation" {
+						for _, s := range v.cut(l.solid) {
+							for _, a := range s.Areas() {
+								v.inclined = append(v.inclined, a[0])
+							}
+						}
 					}
 				}
 			}
-			c.add(pattern, "", parts...)
-			c.others = append(c.others, parts...)
 		}
 	}
 	for _, e := range m.elements {
@@ -477,7 +504,7 @@ func (v *section) fillLayer(key hatched, parts []shape, detailed bool, strips []
 		return
 	}
 	union := v.m.joined(parts)
-	if !v.m.thinner(union, v.mm(0.25)) {
+	if key.pattern != "air" && !v.m.thinner(union, v.mm(0.25)) {
 		if key.pattern == "metal" && !v.m.thinner(union, v.mm(1.5)) {
 			return // a housing, not a solid block of metal: outline only
 		}
@@ -500,6 +527,12 @@ func (v *section) insulation(union shape, strips [][2]float64) {
 	var lines []line
 	rest := union
 	low, high := union.Bounds()
+	for _, r := range v.inclined {
+		if part := v.m.kit.Intersection(rest, plane.Polygon(r)); part.Area() > 1 {
+			lines = append(lines, zigzag(r, alongLongest(r), part.Areas(), v.Scale)...)
+			rest = v.m.kit.Difference(rest, plane.Polygon(r))
+		}
+	}
 	for _, s := range strips {
 		strip := rectangle(s[0], low[1], s[1], high[1])
 		part := v.m.kit.Intersection(rest, plane.Polygon(strip))
@@ -514,6 +547,17 @@ func (v *section) insulation(union shape, strips [][2]float64) {
 	v.add(Hatch{
 		Areas: solidAreas(union), Pattern: "insulation", Lines: lines, Style: ink("A-SECTION-HATCH", "hatch"),
 	})
+}
+
+// alongLongest is the direction of the longest side of a ring.
+func alongLongest(r ring) p2 {
+	var longest line
+	for i, p := range r {
+		if l := (line{p, r[(i+1)%len(r)]}); longest == nil || plane.R1(l.Length()) > plane.R1(longest.Length()) {
+			longest = l
+		}
+	}
+	return plane.Unit(longest[0], longest[1])
 }
 
 // surface is a floor or ceiling along the section, each piece from left to right.
@@ -905,6 +949,69 @@ func (v *section) buildUps() *Canvas {
 	return table(m.t.word["build_up"], []string{m.t.word["build_up_head"], m.t.word["rooms"]}, rows, []float64{100, 80})
 }
 
+// length is a length in mm as the drawings write numbers.
+func (m *Model) length(mm float64) string {
+	return strings.Replace(strconv.FormatFloat(settled(mm), 'f', -1, 64), ".", m.t.word["decimal"], 1)
+}
+
+// roofLayers lists the layers of the roofs that the section goes through, a table for each kind.
+func (v *section) roofLayers() []*Canvas {
+	m, lang := v.m, v.m.language
+	var result []*Canvas
+	var seen []string
+	for _, r := range m.roofs {
+		for _, x := range r.Planes {
+			if len(x.Layers) == 0 || len(v.cut(roofSolid(x))) == 0 {
+				continue
+			}
+			var rows [][]string
+			size := func(q geometry.Quantity) string {
+				if q.Value == nil {
+					return "?"
+				}
+				return m.length(*q.Value)
+			}
+			for i := range x.Layers {
+				l := &x.Layers[i]
+				text := l.Kind(lang) + ": " + m.materialName(l.Material)
+				if l.Ribs() {
+					ribs, between := m.t.word["ribs_unknown"], m.t.word["between_unknown"]
+					if l.Width.Value != nil || l.Spacing.Value != nil {
+						ribs = m.t.fill("ribs", "width", size(*l.Width), "spacing", size(*l.Spacing))
+					}
+					if l.Between != nil {
+						between = m.t.fill("between", "material", m.materialName(*l.Between))
+					}
+					text += " (" + ribs + "; " + between + ")"
+				}
+				source := ""
+				switch {
+				case l.Remainder:
+					source = m.t.word["remainder"]
+				case l.Thickness.Value != nil:
+					source = property.SourceName(l.Source, lang)
+				case !l.Counts():
+					source = m.t.word["not_counted"]
+				}
+				rows = append(rows, []string{text, size(l.Thickness), source})
+			}
+			whole := "?"
+			if x.Thickness.Determined {
+				whole = size(x.Thickness)
+			}
+			rows = append(rows, []string{m.t.word["total"], whole, ""})
+			key := fmt.Sprint(rows)
+			if slices.Contains(seen, key) {
+				continue
+			}
+			seen = append(seen, key)
+			title := m.t.fill("roof_layers", "name", cmp.Or(m.name(r.Named), m.typeName(r.Type)))
+			result = append(result, table(title, []string{m.t.word["build_up_head"], "mm", m.t.word["source"]}, rows, []float64{120, 15, 45}))
+		}
+	}
+	return result
+}
+
 func (m *Model) sectionDrawing(mark Marker, scale float64) *drawing {
 	v := &section{standing: m.newStanding(frame{mark.P, mark.Look}, scale), mark: mark, used: usedPatterns{}}
 	v.draw()
@@ -917,6 +1024,7 @@ func (m *Model) sectionDrawing(mark Marker, scale float64) *drawing {
 	if extra := v.buildUps(); extra != nil {
 		d.blocks = append(d.blocks, extra)
 	}
+	d.blocks = append(d.blocks, v.roofLayers()...)
 	d.blocks = append(d.blocks, m.keyPlan(&mark, nil, ""))
 	if v.ground == nil {
 		d.notes = append(d.notes, word["terrain_unknown"])

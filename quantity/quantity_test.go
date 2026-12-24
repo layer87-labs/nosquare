@@ -513,3 +513,35 @@ func TestCampus(t *testing.T) {
 		}
 	}
 }
+
+func TestLayersOfARoof(t *testing.T) {
+	b, g := load(t, house(t))
+	list, err := quantity.Of(b, g, quantity.Selection{Types: []string{"roof"}}, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	details := map[string][]string{}
+	for _, l := range list.Lines {
+		details[l.Name] = l.Details
+		if l.Group == quantity.Roofs && l.Count != 82.41 {
+			t.Errorf("%s: %v m²", l.Name, l.Count)
+		}
+	}
+	for name, want := range map[string][]string{
+		"Rafters: Spruce":                {"140 mm thick (measured)", "90 mm wide, every 720 mm", "between them: Wood fibre"},
+		"Battens: Spruce":                {"24 mm thick (stated)", "not known: width, spacing", "between them: Air"},
+		"Membrane: Vapour control layer": {"thickness not known"},
+	} {
+		if !slices.Equal(details[name], want) {
+			t.Errorf("%s: %q, want %q", name, details[name], want)
+		}
+	}
+	for _, total := range list.Totals {
+		if total.Group == quantity.Roofs && total.Count != 82.41 {
+			t.Errorf("seven layers of one roof are not %v m² of roof", total.Count)
+		}
+	}
+	if len(list.Gaps) != 0 {
+		t.Errorf("a membrane without a thickness is no gap: %v", gaps(list))
+	}
+}

@@ -60,7 +60,7 @@ plans/<date>/                released drawing sets
 
 ## 4. Identifiers and versioning
 
-- Ids are permanent, lowercase ASCII, `<prefix>-<slug>`: `s-` storey, `r-` room, `p-` point, `w-` wall, `op-` opening, `e-` element, `n-` network node, `g-` segment, `sys-` system, `c-` control, `b-` wall build-up, `ax-` grid axis, `bldg-` building, `o-` observation, `f-` finding. Unique per building.
+- Ids are permanent, lowercase ASCII, `<prefix>-<slug>`: `s-` storey, `r-` room, `p-` point, `w-` wall, `op-` opening, `e-` element, `n-` network node, `g-` segment, `sys-` system, `c-` control, `b-` build-up of a wall or roof, `ax-` grid axis, `bldg-` building, `o-` observation, `f-` finding. Unique per building.
 - An id never encodes position, compass direction or order and is never reused. Renaming changes `name`, not the id. Sheet labels (`A1`, `M17`) are aliases stored next to the id.
 - Observation ids are `o-<session>-<running number>`; one session file has one writer, so parallel sessions merge without conflict.
 - `nosquare.yaml`: `schema: 1`, `nosquare: ">=0.1"` (the releases it is meant for, as a note for people; the program goes by `schema`). Schema changes come with a numbered migration.
@@ -161,6 +161,38 @@ build_ups:
 ```
 
 Thickness is a `dimension` observation on `b-outer/masonry`, or on `w-street/masonry` for one wall that differs. Unknown layers simply have none. One unknown layer is computed as the remainder of the derived wall thickness; known layers that do not fit into the derived range (min to max along the wall) raise `layers_thickness_mismatch`.
+
+### Layers of a roof
+
+A roof refers to a build-up in the same way, ordered from inside to outside. One build-up can serve several roofs, and a plane that is built differently, such as a dormer, names its own:
+
+```yaml
+# building.yaml
+build_ups:
+  - id: "b-roof"
+    layers:
+      - {id: "boards", function: "boards", material: "spruce"}
+      - {id: "vapour", function: "membrane", material: "vapour control layer"}
+      - {id: "rafters", function: "rafters", material: "spruce", between: "wood fibre"}
+      - {id: "counter", function: "counter_battens", material: "spruce", between: "air"}
+      - {id: "battens", function: "battens", material: "spruce", between: "air"}
+      - {id: "tiles", function: "covering", material: "clay tiles"}
+# elements/roof.yaml
+elements:
+  - id: "e-roof"
+    type: "core:roof"
+    build_up: "b-roof"
+    planes:
+      - {id: "street", points: ["p-roof-1", "p-roof-2", "p-roof-5", "p-roof-4"]}
+      - {id: "dormer", points: ["p-roof-7", "p-roof-8", "p-roof-9", "p-roof-10"], build_up: "b-dormer"}
+```
+
+- **Rafters and what lies between them are one layer.** `material` is the wood, `between` the material of the spaces: `"air"` when they are empty, left out when nobody knows. So are battens and counter battens. Their `width` and `spacing` (from middle to middle) are dimensions like the thickness. Rafters that are filled only in part are two layers, one with insulation and one with air. Sheathing is `boards`, a board on the rafters `sarking`.
+- **Numbers** are `dimension` observations on `b-roof/rafters` (`thickness`, `width`, `spacing`), or on `e-roof/rafters` for one roof that differs. A thickness of the whole is recorded on `e-roof`, that of one plane on `e-roof/dormer`. A plane with a build-up of its own takes nothing that was said of the rest of the roof. A layer must not have the id of a plane.
+- **Thickness.** When all layers that count are known, the roof is as thick as their sum, and as uncertain as the weakest of them. If one is unknown, a recorded thickness of the whole gives it as the remainder. Without that the roof is not determined and only drawn: at least 200 mm, or what is known. If the whole was recorded as well and does not fit, `check` raises `roof_layers_mismatch`; the sum is used and the recorded value kept beside it.
+- **A membrane** without a thickness does not count and is no gap; its thickness stays unknown. If one is recorded, it counts.
+- **Which side the points lie on.** `corners: "outside"` (default) means the top of the covering, `corners: "inside"` the visible underside. The roof grows away from the side that was given. When a layer is added and the *other* side is the one that stays, the heights of the points have to change: `geometry.ChangeRoof` says by how much and gives the measures before and after. It refuses when the thickness is unknown, or when planes that share a corner would move by different heights.
+- Nothing here says anything about insulation values, damp or structure.
 
 ### Ceilings, beams and construction state
 

@@ -170,6 +170,76 @@ func roofSolid(x geometry.RoofPlane) geometry.Solid {
 	return geometry.Solid{Bottom: x.Underside, Top: x.Ring}
 }
 
+// roofBand is one layer of a roof as a solid.
+type roofBand struct {
+	layer *geometry.WallLayer
+	solid geometry.Solid
+}
+
+// roofBands divides a plane into its layers, from inside to outside: none when a thickness that counts is not known.
+func roofBands(x geometry.RoofPlane) []roofBand {
+	var result []roofBand
+	sum := 0.0
+	for i := range x.Layers {
+		l := &x.Layers[i]
+		if !l.Counts() {
+			continue
+		}
+		if l.Thickness.Value == nil {
+			return nil
+		}
+		if *l.Thickness.Value > 0 {
+			sum += *l.Thickness.Value
+			result = append(result, roofBand{layer: l})
+		}
+	}
+	at := 0.0
+	between := func(part float64) []p3 {
+		var ring []p3
+		for i, q := range x.Ring {
+			low := x.Underside[i]
+			ring = append(ring, p3{q[0], q[1], low[2] + (q[2]-low[2])*part})
+		}
+		return ring
+	}
+	for i := range result {
+		end := at + *result[i].layer.Thickness.Value
+		result[i].solid = geometry.Solid{Bottom: between(at / sum), Top: between(end / sum)}
+		at = end
+	}
+	return result
+}
+
+// mainRoofLayer stands for a roof when its layers are too thin to draw.
+func mainRoofLayer(layers []roofBand) *geometry.WallLayer {
+	return slices.MaxFunc(layers, func(a, b roofBand) int {
+		return compare(*a.layer.Thickness.Value, *b.layer.Thickness.Value)
+	}).layer
+}
+
+// roofMaterial is what fills most of a layer: between rafters and battens, whose places are not recorded, the material
+// there; empty when nobody knows it.
+func roofMaterial(l *geometry.WallLayer) string {
+	switch {
+	case !l.Ribs():
+		return l.Material
+	case l.Between != nil:
+		return *l.Between
+	}
+	return ""
+}
+
+func (m *Model) roofPattern(l *geometry.WallLayer) string {
+	material := roofMaterial(l)
+	switch {
+	case material == "":
+		return "unknown"
+	case m.g.Materials[material].Category == "air":
+		return "air"
+	}
+	return m.pattern(material, l.Function)
+}
+
 // roofHole is what a roof window takes out of a roof, at right angles to it.
 func roofHole(x geometry.RoofPlane, hole []p3) geometry.Solid {
 	fit, thick := plane.Fit(x.Ring), 0.0

@@ -43,3 +43,34 @@ func TestTwoRoofWindowsInOnePlaceAndPanelsUnderOne(t *testing.T) {
 		}
 	}
 }
+
+func TestLayersOfARoofAndItsMeasuredThickness(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		rows []houses.Row
+		want []string // objects of the finding
+	}{
+		{"fits", nil, nil}, // 250 mm in the example, layers and plan
+		{"thicker layer", []houses.Row{{"kind": "dimension", "target": "e-roof/rafters", "param": "thickness", "value": 240, "sigma": 1}}, []string{"e-roof"}},
+		{"one side was measured", []houses.Row{{"kind": "dimension", "target": "e-roof/street", "param": "thickness", "value": 400, "sigma": 3}}, []string{"e-roof/street"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			h := houses.Example(t, "terraced-house")
+			h.Add(test.rows...)
+			b, r := h.Derive()
+			found, err := check.Run(t.Context(), b, r, r.Geometry.InputHash)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, f := range found {
+				if f.Rule == "roof_layers_mismatch" {
+					got = append(got, f.Objects...)
+				}
+			}
+			if !slices.Equal(got, test.want) {
+				t.Errorf("got %v, want %v", got, test.want)
+			}
+		})
+	}
+}

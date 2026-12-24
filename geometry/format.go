@@ -7,7 +7,7 @@ import (
 	"github.com/layer87-labs/nosquare/registry"
 )
 
-// The types below are geometry.json, format 1.5. schema/geometry.schema.json describes every field.
+// The types below are geometry.json, format 1.8. schema/geometry.schema.json describes every field.
 
 // Point2 is a place in the plan, Point3 one with a height; both in mm.
 type (
@@ -246,13 +246,20 @@ type WallThickness struct {
 	Determined bool       `json:"determined"`
 }
 
-// WallLayer is a layer of a wall, from face 0 to face 1.
+// WallLayer is a layer of a wall, from face 0 to face 1, or of a roof, from inside to outside.
 type WallLayer struct {
 	ID        string   `json:"id"`
 	Function  string   `json:"function"`
 	Material  string   `json:"material"`
 	Thickness Quantity `json:"thickness"`
-	Remainder bool     `json:"remainder"` // what the others leave of the wall
+	Remainder bool     `json:"remainder"` // what the others leave of the wall or roof
+
+	// The rest is only there for roofs. Source is that of the thickness as it was recorded, empty without one.
+	Source string `json:"source,omitempty"`
+	// Between is the material between rafters or battens; nil when nobody knows. Width and Spacing are theirs.
+	Between *string   `json:"between,omitempty"`
+	Width   *Quantity `json:"width,omitempty"`
+	Spacing *Quantity `json:"spacing,omitempty"`
 }
 
 // Wall is a wall with its openings cut out.
@@ -320,10 +327,15 @@ type RoofPlane struct {
 	Ring      []Point3 `json:"ring"`
 	Underside []Point3 `json:"underside"`
 	Thickness Quantity `json:"thickness"`
-	Pitch     float64  `json:"pitch_deg"`
-	Azimuth   *float64 `json:"azimuth_deg"`
-	Area      float64  `json:"area"`
-	Material  *string  `json:"material"`
+	// BuildUp and Layers are absent when no layers are recorded. Total is the thickness as it was given for the whole; only
+	// beside layers, which give the thickness themselves when all are known.
+	BuildUp  *string     `json:"build_up,omitempty"`
+	Layers   []WallLayer `json:"layers,omitempty"`
+	Total    *Quantity   `json:"total,omitempty"`
+	Pitch    float64     `json:"pitch_deg"`
+	Azimuth  *float64    `json:"azimuth_deg"`
+	Area     float64     `json:"area"`
+	Material *string     `json:"material"`
 	// Holes are the roof windows in it, on the upper side.
 	Holes [][]Point3 `json:"holes,omitempty"`
 }

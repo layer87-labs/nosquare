@@ -332,6 +332,15 @@ func TestSectionRunsThroughTheStairAndLooksAtTheOtherFlight(t *testing.T) {
 	}
 }
 
+func TestLayersOfARoofInTheSection(t *testing.T) {
+	s := named(t, drawnOf(t, "terraced-house", "section", 50, "en"), "section-b")
+	missing(t, "table", textsOf(s.Paper, ""), "Rafters: Spruce (90 mm wide, every 720 mm; between them: Wood fibre)",
+		"140", "measured", "Membrane: Vapour control layer", "not counted", "Covering: Clay tiles", "40", "stated", "250")
+	if text := onPaper(named(t, drawnOf(t, "detached-house", "section", 50, "en"), "section-a")); strings.Contains(text, "Roof layers") {
+		t.Error("a roof without layers has a table of them")
+	}
+}
+
 func TestFreeSection(t *testing.T) {
 	m := modelOf(t, load(t, "detached-house"), "de", 0)
 	s := sheets(t, m, Request{Types: []string{"section"}, Scale: 50, Section: &[2][2]float64{{2000, -500}, {2000, 9000}}})

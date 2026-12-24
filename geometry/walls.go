@@ -564,20 +564,8 @@ func (w *work) wallLayers(wall *building.Wall, thickness WallThickness) []WallLa
 	if buildUp == nil {
 		return nil
 	}
-	var layers []WallLayer
-	missing, count := 0, 0
-	rest, sigma := thickness.Mean, thickness.Sigma
-	for i, l := range buildUp.Layers {
-		q := orUnknown(w.layer(wall.ID, buildUp.ID, l.ID))
-		if !q.known() {
-			missing, count = i, count+1
-		}
-		rest, sigma = rest-q.number(), math.Hypot(sigma, q.uncertainty())
-		layers = append(layers, WallLayer{l.ID, l.Function, l.Material, q, false})
-	}
-	if count == 1 && rest > 0 {
-		layers[missing].Thickness, layers[missing].Remainder = quantity(rest, sigma, thickness.Provenance), true
-	}
+	layers := w.layers(wall.ID, buildUp)
+	fillRemainder(layers, quantity(thickness.Mean, thickness.Sigma, thickness.Provenance), func(*WallLayer) bool { return true })
 	return layers
 }
 

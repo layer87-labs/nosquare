@@ -95,6 +95,21 @@ func (d dimensions) get(target, param string) *Quantity {
 	return nil
 }
 
+// sources from strong to weak; provenance puts them into three classes.
+var sources = []string{"survey", "lidar", "photo", "plan", "statement", "assumption"}
+
+// source is where a dimension comes from, the weakest of several; empty without one.
+func (d dimensions) source(target, param string) string {
+	last := -1
+	for _, o := range d[[2]string{target, param}] {
+		last = max(last, slices.Index(sources, o.Source))
+	}
+	if last < 0 {
+		return ""
+	}
+	return sources[last]
+}
+
 func (d dimensions) value(target, param string, standard float64) (float64, Provenance) {
 	if q := d.get(target, param); q != nil {
 		return q.number(), q.Provenance
@@ -229,9 +244,34 @@ func (m *model) plaster(w *building.Wall, side int) (extra, bool) {
 	return total, true
 }
 
-// layer is the thickness of a layer in this wall or, without one, in its build-up.
-func (m *model) layer(wall, buildUp, layer string) *Quantity {
-	if q := m.dims.get(wall+"/"+layer, "thickness"); q != nil {
+// layers are those of a build-up with their thickness in this wall or roof.
+func (m *model) layers(owner string, b *building.BuildUp) []WallLayer {
+	var result []WallLayer
+	for _, l := range b.Layers {
+		result = append(result, WallLayer{ID: l.ID, Function: l.Function, Material: l.Material, Thickness: orUnknown(m.layer(owner, b.ID, l.ID))})
+	}
+	return result
+}
+
+// fillRemainder gives the only layer without a thickness what the others leave of the whole.
+func fillRemainder(layers []WallLayer, whole Quantity, counts func(*WallLayer) bool) {
+	missing, count := 0, 0
+	rest, sigma := whole.number(), whole.uncertainty()
+	for i := range layers {
+		if l := &layers[i]; !l.Thickness.known() && counts(l) {
+			missing, count = i, count+1
+		} else {
+			rest, sigma = rest-l.Thickness.number(), math.Hypot(sigma, l.Thickness.uncertainty())
+		}
+	}
+	if count == 1 && rest > 0 {
+		layers[missing].Thickness, layers[missing].Remainder = quantity(rest, sigma, whole.Provenance), true
+	}
+}
+
+// layer is the thickness of a layer in this wall or roof or, without one, in its build-up.
+func (m *model) layer(owner, buildUp, layer string) *Quantity {
+	if q := m.dims.get(owner+"/"+layer, "thickness"); q != nil {
 		return q
 	}
 	return m.dims.get(buildUp+"/"+layer, "thickness")

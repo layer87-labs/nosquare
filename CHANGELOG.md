@@ -2,6 +2,10 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## Unreleased
+
+- A roof can have layers, from the boards inside to the tiles, as walls have them: rafters with what lies between them, battens, membranes, sarking. The roof is as thick as its layers when all of them are known, a layer nobody knows stays unknown, and `check` says when the sum does not fit a thickness that was measured. A dormer can be built differently. Sections, elevations and the list of quantities show the layers and where every number comes from. For now they are entered in the files or by an AI client; pages for them follow. The format of `geometry.json` is 1.8 for such buildings; what 0.8.0 does with them is under [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback).
+
 ## 0.8.0 — 2026-12-24
 
 ### Solar panels, sun and roof windows

@@ -478,6 +478,9 @@ func (w *work) storey(s *building.Storey, rooms []*Room) *Storey {
 func (w *work) summary() {
 	b, g := w.b, w.out
 	g.Format, g.Version = nosquare.GeometryFormat, nosquare.GeometryVersion
+	if !g.roofLayers() {
+		g.Version = "1.7" // without them nothing has changed, and the file stays as it was
+	}
 	g.Generator = Generator{"nosquare", nosquare.Version, w.options.Solver.Name()}
 	g.InputHash, g.Locale = b.InputHash(), b.Config.Locale
 	g.Units = Units{"mm", "deg", "m2", "m3"}
@@ -639,6 +642,12 @@ func (w *work) describe() {
 		for _, p := range x.Planes {
 			if p.Material != nil {
 				material(*p.Material)
+			}
+			for _, l := range p.Layers {
+				material(l.Material)
+				if l.Between != nil {
+					material(*l.Between)
+				}
 			}
 		}
 	}

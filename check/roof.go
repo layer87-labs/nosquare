@@ -42,3 +42,34 @@ func (c *checker) onRoofs() {
 		}
 	}
 }
+
+// roofLayers compares the layers of a roof with the thickness that was given for the whole.
+func (c *checker) roofLayers() {
+	for _, r := range c.g.Roofs {
+		type sums struct{ layers, whole float64 }
+		var order []sums
+		planes := map[sums][]string{}
+		for _, p := range r.Planes {
+			if p.Total == nil || p.Total.Value == nil || p.Total.Sigma == nil {
+				continue
+			}
+			total, tolerance, known, complete := addUp(p.Layers, *p.Total.Sigma, (*geometry.WallLayer).Counts)
+			whole := *p.Total.Value
+			if known == 0 || total <= whole+tolerance && (!complete || total >= whole-tolerance) {
+				continue
+			}
+			key := sums{total, whole}
+			if planes[key] == nil {
+				order = append(order, key)
+			}
+			planes[key] = append(planes[key], r.ID+"/"+p.ID)
+		}
+		for _, key := range order {
+			objects := planes[key]
+			if len(objects) == len(r.Planes) {
+				objects = []string{r.ID}
+			}
+			c.add(newFinding("roof_layers_mismatch", objects, number(key.layers), number(key.whole)).with(key.layers, "mm"))
+		}
+	}
+}

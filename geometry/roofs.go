@@ -22,11 +22,8 @@ func (w *work) roof(e *building.Element) *Roof {
 		ID: e.ID, Named: e.Named, Type: e.Type, Props: e.Props, State: e.State.Or(), Provenance: w.weakest(ids...),
 		Determined: w.determined(ids...),
 	}
-	thickness := assume(200)
-	if q := w.dims.get(e.ID, "thickness"); q != nil {
-		thickness = *q
-	}
-	for _, p := range e.Planes {
+	for i := range e.Planes {
+		p := &e.Planes[i]
 		height := map[Point2]float64{}
 		for _, id := range p.Points {
 			height[w.xy[id]] = w.freeZ[id]
@@ -43,9 +40,15 @@ func (w *work) roof(e *building.Element) *Roof {
 		top := liftTo(ring, func(at Point2) float64 { return height[at] })
 		fit := plane.Fit(top)
 		slant := math.Hypot(1, fit.Gradient())
-		drop := thickness.number() * slant
+		of := w.roofThickness(e, p)
+		drop := of.thickness.number() * slant
+		if e.Corners == RoofInside { // the points lie on the lower side
+			for i := range top {
+				top[i][2] += drop
+			}
+		}
 		one := RoofPlane{
-			ID: p.ID, Thickness: thickness, Material: p.Material, Pitch: r1(math.Atan(fit.Gradient()) * 180 / math.Pi),
+			ID: p.ID, Thickness: of.thickness, BuildUp: of.buildUp, Layers: of.layers, Total: of.total, Material: of.material, Pitch: r1(math.Atan(fit.Gradient()) * 180 / math.Pi),
 			Area: plane.Round(ring.SquareMetres()*slant, 2),
 		}
 		for _, q := range top {

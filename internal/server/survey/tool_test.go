@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/layer87-labs/nosquare/fault"
+	"github.com/layer87-labs/nosquare/geometry"
 )
 
 func asked(t *testing.T, p *Pool, files map[string][]byte, tool Tool) (map[string]any, *Result) {
@@ -94,6 +95,30 @@ func TestEditTheModel(t *testing.T) {
 
 	answer, _ = asked(t, p, files, Tool{Name: ToolCompare, Newer: r.Files})
 	expect(t, answer, "added.0.id", "e-bench-1", "changed.1.fields.name.after", "Salon", "observations.added", 4)
+}
+
+// An AI client enters the layers of a roof and their thicknesses in one change.
+func TestLayersOfARoofThroughTools(t *testing.T) {
+	tool := Tool{Name: ToolEdit, Language: "en", Args: []byte(`{"operations":[
+		{"op":"add","kind":"build_up","values":{"id":"b-roof","name":"Roof","layers":[
+			{"id":"rafters","function":"rafters","material":"spruce","between":"wood fibre"},
+			{"id":"foil","function":"membrane","material":"roofing underlay"},
+			{"id":"tiles","function":"covering","material":"clay tiles"}]}},
+		{"op":"set","kind":"element","id":"e-roof","values":{"build_up":"b-roof"}}],
+		"observations":[
+			{"kind":"dimension","target":"b-roof/rafters","param":"thickness","value":180,"sigma":3,"source":"survey"},
+			{"kind":"dimension","target":"b-roof/tiles","param":"thickness","value":50,"sigma":10,"source":"statement"}]}`)}
+	answer, r := asked(t, pool(usual()), example(t, "detached-house"), tool)
+	expect(t, answer, "needs_confirmation", true, "difference.observations.added", 2,
+		"findings.counts.contradictions", 1) // a plan says 300 mm
+	var g geometry.Geometry
+	if err := json.Unmarshal(r.Geometry, &g); err != nil {
+		t.Fatal(err)
+	}
+	p := g.Roofs[0].Planes[0]
+	if p.Thickness.Value == nil || *p.Thickness.Value != 230 || len(p.Layers) != 3 || p.Layers[2].Source != "statement" {
+		t.Errorf("%+v", p)
+	}
 }
 
 // Threat: an AI client is talked into something that is no edit of the model, or writes nonsense.

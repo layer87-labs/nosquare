@@ -101,7 +101,7 @@
  "format": "nosquare-geometry",
  "generator": {"solver": "robust-3", "tool": "nosquare", "version": "0.8.0"},
  "grid": [],
- "input_hash": "52948ce0b2628d146c4ea1940104f48c1c776c038e7d1ef9820a8ed1c5cabd5a",
+ "input_hash": "af3033170af5bebd0e6ce372bde613520275e92c4cf45d6bd5bd8e0f58a3364a",
  "locale": "en",
  "materials": {
   "PP": {"category": "plastic", "color": "#9aa0a6", "names": {"de": "PP", "en": "PP"}, "registered": true},
@@ -118,11 +118,14 @@
   "oak": {"category": "wood", "color": "#b98d5a", "names": {"de": "Eiche", "en": "Oak"}, "registered": true},
   "oak frame with clay": {"category": "wood", "color": "#c2a077", "names": {"de": "Eichenfachwerk mit Lehm", "en": "Oak frame with clay"}, "registered": true},
   "oak frame with wattle and daub": {"category": "wood", "color": "#c2a077", "names": {"de": "Eichenfachwerk mit Lehmgeflecht", "en": "Oak frame with wattle and daub"}, "registered": true},
+  "roofing underlay": {"category": "membrane", "color": "#8d99a3", "names": {"de": "Unterspannbahn", "en": "Roofing underlay"}, "registered": true},
   "spruce": {"category": "wood", "color": "#dfc08f", "names": {"de": "Fichte", "en": "Spruce"}, "registered": true},
   "spruce floor boards": {"category": "wood", "color": "#d6b27a", "names": {"de": "Fichtendielen", "en": "Spruce floor boards"}, "registered": true},
   "stainless steel": {"category": "metal", "color": "#b9bfc5", "names": {"de": "Edelstahl", "en": "Stainless steel"}, "registered": true},
   "stoneware": {"category": "ceramic", "color": "#8a5a44", "names": {"de": "Steinzeug", "en": "Stoneware"}, "registered": true},
-  "unknown": {"category": "unknown", "color": null, "names": {"de": "Unbekannt", "en": "Unknown"}, "registered": true}
+  "unknown": {"category": "unknown", "color": null, "names": {"de": "Unbekannt", "en": "Unknown"}, "registered": true},
+  "vapour control layer": {"category": "membrane", "color": "#9fb4c4", "names": {"de": "Dampfbremse", "en": "Vapour control layer"}, "registered": true},
+  "wood fibre": {"category": "insulation", "color": "#c8a878", "names": {"de": "Holzfaser", "en": "Wood fibre"}, "registered": true}
  },
  "openings": [
   {
@@ -969,21 +972,63 @@
     {
      "area": 41.51,
      "azimuth_deg": 272.5,
+     "build_up": "b-roof",
      "id": "street",
+     "layers": [
+      {"function": "boards", "id": "boards", "material": "spruce", "remainder": false, "source": "survey", "thickness": {"determined": true, "provenance": "survey", "sigma": 1, "value": 22}},
+      {"function": "membrane", "id": "vapour_control", "material": "vapour control layer", "remainder": false, "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}},
+      {"between": "wood fibre", "function": "rafters", "id": "rafters", "material": "spruce", "remainder": false, "source": "survey", "spacing": {"determined": true, "provenance": "survey", "sigma": 10, "value": 720}, "thickness": {"determined": true, "provenance": "survey", "sigma": 2, "value": 140}, "width": {"determined": true, "provenance": "survey", "sigma": 2, "value": 90}},
+      {"function": "membrane", "id": "underlay", "material": "roofing underlay", "remainder": false, "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}},
+      {
+       "between": "air",
+       "function": "counter_battens",
+       "id": "counter_battens",
+       "material": "spruce",
+       "remainder": false,
+       "source": "statement",
+       "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null},
+       "thickness": {"determined": true, "provenance": "assumed", "sigma": 5, "value": 24},
+       "width": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}
+      },
+      {"between": "air", "function": "battens", "id": "battens", "material": "spruce", "remainder": false, "source": "statement", "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}, "thickness": {"determined": true, "provenance": "assumed", "sigma": 5, "value": 24}, "width": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}},
+      {"function": "covering", "id": "tiles", "material": "clay tiles", "remainder": false, "source": "statement", "thickness": {"determined": true, "provenance": "assumed", "sigma": 10, "value": 40}}
+     ],
      "material": "clay tiles",
      "pitch_deg": 44.4,
      "ring": [[-59.7, -368, 5653.6], [5259.6, -212.2, 5653.6], [5271.8, 5507.9, 11178.6], [83.3, 5202.7, 11178.6]],
-     "thickness": {"determined": true, "provenance": "plan", "sigma": 5, "value": 250},
+     "thickness": {"determined": true, "provenance": "assumed", "sigma": 12.4, "value": 250},
+     "total": {"determined": true, "provenance": "plan", "sigma": 5, "value": 250},
      "underside": [[-59.7, -368, 5303.5], [5259.6, -212.2, 5303.5], [5271.8, 5507.9, 10828.5], [83.3, 5202.7, 10828.5]]
     },
     {
      "area": 40.9,
      "azimuth_deg": 94.5,
+     "build_up": "b-roof",
      "id": "yard",
+     "layers": [
+      {"function": "boards", "id": "boards", "material": "spruce", "remainder": false, "source": "survey", "thickness": {"determined": true, "provenance": "survey", "sigma": 1, "value": 22}},
+      {"function": "membrane", "id": "vapour_control", "material": "vapour control layer", "remainder": false, "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}},
+      {"between": "wood fibre", "function": "rafters", "id": "rafters", "material": "spruce", "remainder": false, "source": "survey", "spacing": {"determined": true, "provenance": "survey", "sigma": 10, "value": 720}, "thickness": {"determined": true, "provenance": "survey", "sigma": 2, "value": 140}, "width": {"determined": true, "provenance": "survey", "sigma": 2, "value": 90}},
+      {"function": "membrane", "id": "underlay", "material": "roofing underlay", "remainder": false, "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}},
+      {
+       "between": "air",
+       "function": "counter_battens",
+       "id": "counter_battens",
+       "material": "spruce",
+       "remainder": false,
+       "source": "statement",
+       "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null},
+       "thickness": {"determined": true, "provenance": "assumed", "sigma": 5, "value": 24},
+       "width": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}
+      },
+      {"between": "air", "function": "battens", "id": "battens", "material": "spruce", "remainder": false, "source": "statement", "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}, "thickness": {"determined": true, "provenance": "assumed", "sigma": 5, "value": 24}, "width": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}},
+      {"function": "covering", "id": "tiles", "material": "clay tiles", "remainder": false, "source": "statement", "thickness": {"determined": true, "provenance": "assumed", "sigma": 10, "value": 40}}
+     ],
      "material": "clay tiles",
      "pitch_deg": 44.7,
      "ring": [[83.3, 5202.7, 11178.6], [5271.8, 5507.9, 11178.6], [5314.1, 11218.2, 5653.6], [126.5, 10713, 5653.6]],
-     "thickness": {"determined": true, "provenance": "plan", "sigma": 5, "value": 250},
+     "thickness": {"determined": true, "provenance": "assumed", "sigma": 12.4, "value": 250},
+     "total": {"determined": true, "provenance": "plan", "sigma": 5, "value": 250},
      "underside": [[83.3, 5202.7, 10827.1], [5271.8, 5507.9, 10827.1], [5314.1, 11218.2, 5302.1], [126.5, 10713, 5302.1]]
     }
    ],
@@ -6158,7 +6203,7 @@
   "plumb:wc": {"category": "node", "color": null, "ifc": "IfcSanitaryTerminal", "layer": "core:node", "names": {"de": "WC", "en": "Toilet"}, "registered": true, "symbol": "plumb:wc"}
  },
  "units": {"angle": "deg", "area": "m2", "length": "mm", "volume": "m3"},
- "version": "1.7",
+ "version": "1.8",
  "walls": [
   {
    "build_up": "b-brick",

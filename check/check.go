@@ -99,6 +99,7 @@ var rules = map[string]struct {
 	"outline_impossible":         {Contradiction, "the outside walls cross each other: a measurement is far off"},
 	"wall_impossible":            {Contradiction, "the two faces of the wall do not lie opposite each other"},
 	"layers_thickness_mismatch":  {Contradiction, "layers add up to %s mm, the wall is %s to %s mm thick"},
+	"roof_layers_mismatch":       {Contradiction, "layers add up to %s mm, the roof is recorded as %s mm thick"},
 	"network_disconnected":       {Contradiction, "%s node(s) are not connected to the source"},
 	"niche_too_deep":             {Recheck, "the niche is as deep as the wall or deeper"},
 	"niche_overlaps":             {Recheck, "the niche shares its place with an opening or another niche"},
@@ -219,6 +220,7 @@ func Run(ctx context.Context, b *building.Building, r *geometry.Result, stored s
 	c.boards()
 	c.planned()
 	c.onRoofs()
+	c.roofLayers()
 	for name, t := range c.g.Types {
 		if !t.Registered {
 			c.add(newFinding("unregistered_type", []string{name}))
@@ -298,28 +300,37 @@ var slips = map[string]i18n.Text{
 	solve.Unit:    i18n.M("another unit"),
 }
 
+// addUp is the thickness of the layers that count, as far as it is known, and by how much it may differ from what was
+// measured with this sigma. Not complete: a layer is not known, or only as what the others leave.
+func addUp(layers []geometry.WallLayer, sigma float64, counts func(*geometry.WallLayer) bool) (total, tolerance float64, known int, complete bool) {
+	variance := sigma * sigma
+	complete = true
+	for i := range layers {
+		layer := &layers[i]
+		if !counts(layer) {
+			continue
+		}
+		if layer.Remainder {
+			complete = false
+			continue
+		}
+		known++
+		q := layer.Thickness
+		if q.Value == nil {
+			complete = false
+		} else {
+			total += *q.Value
+		}
+		if q.Sigma != nil {
+			variance += *q.Sigma * *q.Sigma
+		}
+	}
+	return plane.R1(total), max(5, 3*math.Sqrt(variance)), known, complete
+}
+
 func (c *checker) walls() {
 	for _, w := range c.g.Walls {
-		total, variance := 0.0, w.Thickness.Sigma*w.Thickness.Sigma
-		known, complete := 0, true
-		for _, layer := range w.Layers {
-			if layer.Remainder {
-				complete = false
-				continue
-			}
-			known++
-			q := layer.Thickness
-			if q.Value == nil {
-				complete = false
-			} else {
-				total += *q.Value
-			}
-			if q.Sigma != nil {
-				variance += *q.Sigma * *q.Sigma
-			}
-		}
-		total = plane.R1(total)
-		tolerance := max(5, 3*math.Sqrt(variance))
+		total, tolerance, known, complete := addUp(w.Layers, w.Thickness.Sigma, func(*geometry.WallLayer) bool { return true })
 		tooThick, tooThin := total > w.Thickness.Max+tolerance, total < w.Thickness.Min-tolerance
 		if known > 0 && (tooThick || complete && tooThin) {
 			c.add(newFinding("layers_thickness_mismatch", []string{w.ID},

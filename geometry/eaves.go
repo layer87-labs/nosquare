@@ -59,6 +59,9 @@ func (w *work) placeAtEaves(id string, p *building.Placement) *position {
 	}
 	result := &position{u: plane.Unit(a, c), element: &roof.ID, determined: w.determined(ends...)}
 	result.n = plane.Left(result.u)
+	lift, sure := w.lift(roof, planeAt(roof, ends))
+	from, to = from+lift, to+lift
+	result.determined = result.determined && sure
 	inwards := Point2{side * result.n[0], side * result.n[1]}
 	at := a.Add(along, result.u).Add(depth, inwards)
 	base := from + (to-from)*along/length
@@ -69,7 +72,7 @@ func (w *work) placeAtEaves(id string, p *building.Placement) *position {
 		}
 		var corners []Point3
 		for _, id := range x.Points {
-			corners = append(corners, w.xy[id].At(w.freeZ[id]))
+			corners = append(corners, w.xy[id].At(w.freeZ[id]+lift))
 		}
 		fit := plane.Fit(corners)
 		rise := max(0, fit.A*inwards[0]+fit.B*inwards[1])
