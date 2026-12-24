@@ -3,6 +3,7 @@ package jobs
 
 import (
 	"context"
+	"encoding/hex"
 	"log/slog"
 	"math/rand/v2"
 	"strings"
@@ -18,11 +19,11 @@ import (
 type Outbox struct {
 	Store  *store.Store
 	Sender mail.Sender // nil when no relay is configured; mails are then dropped
-	// MayReceive decides whether an address gets a sign-in mail.
-	MayReceive func(ctx context.Context, tx *store.Tx, email string) (bool, error)
-	PerDay     int // for the whole instance
-	Log        *slog.Logger
-	Mails      *obs.Family // by kind and result
+	// Standing says how much of the mails of a day a mail may use up; nil: everything.
+	Standing func(ctx context.Context, tx *store.Tx, m store.Mail) (Standing, error)
+	PerDay   int // for the whole instance
+	Log      *slog.Logger
+	Mails    *obs.Family // by kind and result
 
 	// Whether an address has an account decides whether a mail leaves, and nobody may learn that from the time their own
 	// mail takes. So mails do not wait for each other: each one has a slot of its own, which it holds for Hold whether
@@ -33,6 +34,27 @@ type Outbox struct {
 	wake  chan struct{}
 	slots chan struct{}
 }
+
+// Standing says whom a mail is for. Everybody can cause mails, so those who have less to lose have to stop earlier when a
+// day has seen many: strangers after half of them, accounts after four fifths. The last fifth is for people in browsers
+// they have signed in with before, and for administrators.
+type Standing int
+
+const (
+	Refused  Standing = iota // gets none
+	Stranger                 // an address without an account
+	Second                   // an account
+	First
+)
+
+// To an address without an account. Nobody there has asked us for anything, as far as we know.
+const (
+	perStranger       = 5  // in a day
+	perStrangerWeekly = 10 // in 7 days
+)
+
+// MailsOfTheDay is the counter of all mails of the instance.
+const MailsOfTheDay = "mail-instance"
 
 // NewOutbox prepares the outbox; its channel has to exist before the first Kick.
 func NewOutbox(o Outbox) *Outbox {
@@ -129,10 +151,11 @@ func (o *Outbox) claim(ctx context.Context) (m *store.Mail) {
 // decide tells whether a mail may leave; if not, result says why.
 func (o *Outbox) decide(ctx context.Context, m store.Mail) (result string, err error) {
 	err = o.Store.As(ctx, store.System, func(tx *store.Tx) error {
-		if m.Kind == store.MailSignIn {
-			if ok, err := o.MayReceive(ctx, tx, m.Recipient); err != nil {
+		standing := First
+		if o.Standing != nil {
+			if standing, err = o.Standing(ctx, tx, m); err != nil {
 				return err
-			} else if !ok {
+			} else if standing == Refused {
 				result = store.MailRefused
 				return tx.FinishMail(ctx, m.ID, result)
 			}
@@ -145,7 +168,17 @@ func (o *Outbox) decide(ctx context.Context, m store.Mail) (result string, err e
 			return nil // counted at the first attempt
 		}
 		// counted here and not when somebody asks, so that made-up addresses cannot use up the limit for everybody
-		if ok, err := tx.Allow(ctx, store.Rate{Bucket: "mail-instance", Limit: o.PerDay, Window: 24 * time.Hour}); err != nil {
+		rates := []store.Rate{{Bucket: MailsOfTheDay, Limit: o.PerDay, Window: 24 * time.Hour}}
+		switch standing {
+		case Second:
+			rates[0].Limit = o.PerDay - o.PerDay/5
+		case Stranger:
+			rates[0].Limit = o.PerDay - o.PerDay/2
+			address := store.Weekly + "stranger:" + hex.EncodeToString(store.Hash(m.Recipient))
+			rates = append(rates, store.Rate{Bucket: address, Limit: perStranger, Window: 24 * time.Hour},
+				store.Rate{Bucket: address, Limit: perStrangerWeekly, Window: 7 * 24 * time.Hour})
+		}
+		if ok, err := tx.Allow(ctx, rates...); err != nil {
 			return err
 		} else if !ok {
 			result = store.MailRefused

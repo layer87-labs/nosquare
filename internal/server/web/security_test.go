@@ -117,10 +117,10 @@ func (r slowRelay) Send(_ context.Context, m mail.Message) error {
 func TestQueueDoesNotTellWhoHasAnAccount(t *testing.T) {
 	db := testdb.New(t)
 	c := config.Config{BaseURL: &url.URL{Scheme: "http", Host: "localhost"}, Registration: config.Request, Limits: config.DefaultLimits}
-	service := &auth.Service{Store: db.Store, Config: c, Rates: auth.Rates{MailsPerAddress: 1000, MailsPerAddressDay: 1000, MailsPerAddressTotal: 1000, MailsPerNetwork: 1000}}
+	service := &auth.Service{Store: db.Store, Config: c, Rates: auth.Rates{MailsPerAddress: 1000, MailsPerAddressDay: 1000, MailsPerAddressTotal: 1000, MailsPerNetwork: 1000, MailsPerNetworkDay: 1000, MailsPerAreaDay: 1000}}
 	sent := make(chan mail.Message, 100)
 	metrics := &obs.Metrics{}
-	outbox := jobs.NewOutbox(jobs.Outbox{Store: db.Store, Sender: slowRelay{sent, 200 * time.Millisecond}, MayReceive: service.MayReceive,
+	outbox := jobs.NewOutbox(jobs.Outbox{Store: db.Store, Sender: slowRelay{sent, 200 * time.Millisecond}, Standing: service.Standing,
 		PerDay: 1000, Parallel: 8, Hold: 250 * time.Millisecond, Log: obs.NewLogger(&safeBuffer{}), Mails: metrics.Counter("m", "", "kind", "result")})
 	service.Kick = outbox.Kick
 	for _, email := range []string{"victim@example.org", "attacker@example.org"} {
@@ -137,12 +137,12 @@ func TestQueueDoesNotTellWhoHasAnAccount(t *testing.T) {
 	defer func() { cancel(); <-done }()
 	probe := func(email string) time.Duration {
 		for range 2 {
-			if _, err := service.RequestLink(ctx, store.Origin{Network: "n"}, email, "en", ""); err != nil {
+			if _, err := service.RequestLink(ctx, store.Origin{Network: "n"}, email, "en", "", ""); err != nil {
 				t.Fatal(err)
 			}
 		}
 		begin := time.Now()
-		if _, err := service.RequestLink(ctx, store.Origin{Network: "n"}, "attacker@example.org", "en", ""); err != nil {
+		if _, err := service.RequestLink(ctx, store.Origin{Network: "n"}, "attacker@example.org", "en", "", ""); err != nil {
 			t.Fatal(err)
 		}
 		for m := range sent {
@@ -253,7 +253,7 @@ func parallel(n int, f func(int)) {
 func TestSingleUseInParallel(t *testing.T) {
 	i := start(t)
 	for round := range 3 {
-		browser, err := i.auth.RequestLink(t.Context(), store.Origin{}, "admin@example.org", "en", "")
+		browser, err := i.auth.RequestLink(t.Context(), store.Origin{}, "admin@example.org", "en", "", "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -284,7 +284,7 @@ func TestSingleUseInParallel(t *testing.T) {
 
 func TestParallelCodeAttemptsAreCounted(t *testing.T) {
 	i := start(t)
-	browser, err := i.auth.RequestLink(t.Context(), store.Origin{}, "admin@example.org", "en", "")
+	browser, err := i.auth.RequestLink(t.Context(), store.Origin{}, "admin@example.org", "en", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}

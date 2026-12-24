@@ -102,9 +102,9 @@ func New(s Server) *Server {
 	s.schemas, s.inputs = mcp.NewSchemaCache(), inputSchemas()
 	s.toolCalls = s.Metrics.Counter("tool_calls_total", "Calls of AI clients by tool and result.", "tool", "result")
 	s.mcpServer = s.newMCP()
-	s.transfers = &transfers{limit: s.Config.Limits.Transfers, own: s.Config.Limits.TransfersOwn, byAccount: map[string]int{}}
+	s.transfers = newTransfers(s.Config.Limits.Transfers, s.Config.Limits.TransfersOwn, s.Config.Registration == config.Open)
 	s.pictures = &pictures{}
-	s.visits = &transfers{limit: 4 * s.transfers.limit, own: s.transfers.limit, byAccount: map[string]int{}}
+	s.visits = newTransfers(4*s.transfers.limit, s.transfers.limit, false)
 	s.Metrics.Gauge("transfers", "Uploads and downloads of buildings on their way.", s.transfers.running)
 	s.requests = s.Metrics.Counter("http_requests_total", "Requests by route and status.", "route", "status")
 	s.duration = s.Metrics.Seconds("http_request_duration_seconds", "Duration of requests by route.", "route")
@@ -386,7 +386,7 @@ func (s *Server) identify(r *http.Request, c *call) error {
 	if found, ok := r.Context().Value(infoKey{}).(*info); ok {
 		found.actorKind, found.account = c.actor.Kind(), person.ID
 	}
-	if person.IsAdmin && !c.api && r.Method == "GET" {
+	if person.IsAdmin && !c.api && r.Method == "GET" && s.Config.Registration != config.Open {
 		return s.Store.As(r.Context(), c.actor, func(tx *store.Tx) (err error) {
 			c.openRequests, err = tx.OpenRequests(r.Context())
 			return err
@@ -400,6 +400,8 @@ func (s *Server) identify(r *http.Request, c *call) error {
 const (
 	sessionCookie  = "session"
 	browserCookie  = "signin"
+	addressCookie  = "address" // that was typed in, for the page about the code
+	knownCookie    = "known"   // tells that somebody has signed in here before
 	languageCookie = product.Name + "-language"
 )
 

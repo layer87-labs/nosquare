@@ -186,7 +186,7 @@ func (s *Server) exportAccount(w http.ResponseWriter, r *http.Request, c *call) 
 	}
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Content-Disposition", `attachment; filename="my-data-`+time.Now().UTC().Format(time.DateOnly)+`.zip"`)
-	return s.send(w, r, s.transfers, c.person.ID, func(out io.Writer) error {
+	return s.send(w, r, s.transfers, s.traveller(c), func(out io.Writer) error {
 		archive := zip.NewWriter(out)
 		readme, err := archive.Create("README.txt")
 		if err != nil {

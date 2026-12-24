@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/layer87-labs/nosquare/internal/server/auth"
+	"github.com/layer87-labs/nosquare/internal/server/config"
 	"github.com/layer87-labs/nosquare/internal/server/i18n"
 	"github.com/layer87-labs/nosquare/internal/server/store"
 	"github.com/layer87-labs/nosquare/internal/server/survey"
@@ -26,7 +27,12 @@ import (
 
 func (s *Server) versionLimits() store.VersionLimits {
 	perDay := s.Config.Limits.VersionsPerDay // a quarter is left for people
-	return store.VersionLimits{Clients: perDay - perDay/4, StoredBytes: s.Config.Limits.StoredBytes, Versions: s.Config.Limits.Versions, PerDay: s.Config.Limits.VersionsPerDay, Automatic: s.Config.Limits.AutomaticPerDay, Buildings: s.Config.Limits.Buildings}
+	var newBytes int64
+	if s.Config.Registration == config.Open { // otherwise somebody has let every account in
+		newBytes = s.Config.Limits.NewAccountBytes
+	}
+	return store.VersionLimits{Clients: perDay - perDay/4, StoredBytes: s.Config.Limits.StoredBytes, Versions: s.Config.Limits.Versions, PerDay: s.Config.Limits.VersionsPerDay, Automatic: s.Config.Limits.AutomaticPerDay, Buildings: s.Config.Limits.Buildings,
+		NewAccountBytes: newBytes, AllBytes: s.Config.Limits.AllBytes}
 }
 
 // buildingID takes an id from the path. Whatever cannot be an id does not exist.
@@ -758,7 +764,7 @@ func (s *Server) sendStored(w http.ResponseWriter, r *http.Request, c *call, con
 		w.Header().Set("Content-Encoding", "gzip")
 		w.Header().Set("Content-Length", strconv.FormatInt(content.Size, 10))
 	}
-	return s.send(w, r, s.transfers, c.person.ID, func(out io.Writer) error {
+	return s.send(w, r, s.transfers, s.traveller(c), func(out io.Writer) error {
 		in := s.Store.Read(r.Context(), c.actor, content, 0, content.Size)
 		if plain {
 			unpacked, err := gzip.NewReader(in)
@@ -794,7 +800,7 @@ func (s *Server) sendArchive(w http.ResponseWriter, r *http.Request, c *call) er
 	}
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''"+url.PathEscape(fileName(b.Name)+"-"+strconv.Itoa(v.Seq)+".zip"))
-	return s.send(w, r, s.transfers, c.person.ID, func(out io.Writer) error {
+	return s.send(w, r, s.transfers, s.traveller(c), func(out io.Writer) error {
 		archive := zip.NewWriter(out)
 		for _, name := range slices.Sorted(maps.Keys(v.Manifest)) {
 			if err := s.addPacked(r, c, archive, "building/"+name, files[v.Manifest[name].Hash]); err != nil {

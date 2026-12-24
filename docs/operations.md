@@ -116,7 +116,7 @@ Only `NOSQUARE_BASE_URL` and `NOSQUARE_DATABASE_URL` are required. A wrong value
 | `NOSQUARE_AUTO_MIGRATE` | `false` | migrate at the start; for one container at home, needs the owner URL |
 | `NOSQUARE_LISTEN`, `NOSQUARE_OPS_LISTEN` | `:8080`, `:9090` in the image | |
 | `NOSQUARE_INSTANCE_NAME` | `nosquare` | name in pages and mails |
-| `NOSQUARE_REGISTRATION` | `request` | `closed`: invited people only; `request`: people ask, an administrator approves; `open` |
+| `NOSQUARE_REGISTRATION` | `request` | `closed`: invited people only; `request`: people ask, an administrator approves; `open`: everybody with an e-mail address, see [Open to everybody](#open-to-everybody) |
 | `NOSQUARE_ADMIN_EMAILS` | | comma separated; they may sign in from the start and approve others |
 | `NOSQUARE_CONTACT` | | shown in the footer and on error pages |
 | `NOSQUARE_PRIVACY_URL`, `NOSQUARE_IMPRINT_URL` | | links in the footer and beside the forms; the log warns with `W_LEGAL_LINKS` while they are missing |
@@ -142,7 +142,10 @@ Limits of one instance. All of them are whole numbers above 0; `NOSQUARE_LIMIT_B
 | `NOSQUARE_LIMIT_AUTOMATIC_VERSIONS_PER_DAY` | 50 | one building, versions that AI clients store without asking; so people always have some of the day left |
 | `NOSQUARE_LIMIT_MEMBERS` | 20 | one building, open invitations included |
 | `NOSQUARE_LIMIT_INVITATIONS_PER_DAY` | 20 | one account |
-| `NOSQUARE_LIMIT_MAILS_PER_DAY` | 500 | the whole instance |
+| `NOSQUARE_LIMIT_MAILS_PER_DAY` | 500 | the whole instance; to addresses without an account only while fewer than half are used, to accounts in a browser they have not signed in with only while fewer than four fifths are |
+| `NOSQUARE_LIMIT_TOTAL_BYTES` | 2 GB | all buildings of the instance, computed results included; the administration warns from four fifths on |
+| `NOSQUARE_LIMIT_NEW_ACCOUNTS_PER_DAY`, `NOSQUARE_LIMIT_NEW_ACCOUNTS_PER_NETWORK` | 100, 10 | with `open` only: accounts that strangers make in 24 hours, in all and from one network (four times that from the /16 or /32 around it) |
+| `NOSQUARE_LIMIT_NEW_ACCOUNT_BYTES` | 50 MB | with `open` only: all buildings of an account in its first 30 days |
 | `NOSQUARE_LIMIT_REQUESTS_PER_MINUTE` | 300 | one network (/24 or /56) |
 | `NOSQUARE_LIMIT_TRANSFERS`, `NOSQUARE_LIMIT_TRANSFERS_PER_ACCOUNT` | 16, 3 | uploads and downloads at a time. Without a value: `GOMEMLIMIT / (4 x upload size)` |
 | `NOSQUARE_LIMIT_BYTES_PER_SECOND`, `NOSQUARE_LIMIT_STALL_SECONDS` | 16384, 10 | the least a transfer has to reach |
@@ -190,6 +193,50 @@ Sign-in depends on mail, so test it first. Without a relay the server runs, and 
 4. Upload buildings as a zip of their directory. The server computes the geometry from the measurements itself; files under `derived/` and hidden files in the archive are ignored, every other file that does not belong to a building (photos, notes) is named in the answer and not kept.
 5. Hand them over: "Settings", "Hand the building over to", e-mail address. The person accepts after signing in and becomes the owner, you stay and can go on making changes. An offer from an administrator also approves the account of the recipient. To work together without handing over, invite people instead.
 
+## Open to everybody
+
+With `NOSQUARE_REGISTRATION=open`, signing in is signing up: whoever confirms an e-mail address has an account and can create buildings. Before you switch:
+
+1. Set `NOSQUARE_TRUSTED_PROXIES`. Most limits below count by network; without it everybody shares one.
+2. Set `NOSQUARE_PRIVACY_URL`, `NOSQUARE_IMPRINT_URL` and `NOSQUARE_CONTACT`. You now store data of people you do not know, and somebody has to be there when they write.
+3. Compare `NOSQUARE_LIMIT_TOTAL_BYTES` with the size of the database volume and `NOSQUARE_LIMIT_MAILS_PER_DAY` with what your mail relay allows. Leave a third of the volume free: the log, indexes and write-ahead logs come on top.
+4. Decide the open requests for access. They are not shown any more, and nobody is told that they can now simply sign up. People who had only been invited get buildings of their own at the next start; a number an administrator has set stays.
+
+**Closing it again:** set `NOSQUARE_REGISTRATION` to `request` or `closed` and restart (Helm: `settings`, Compose: `.env`). It counts from the next request on, also for sign-in links that are already in a mailbox. Accounts that exist stay. There is no switch in the administration, so that somebody who gets hold of an administrator's mailbox cannot open the instance.
+
+What keeps one stranger from spoiling it for the others:
+
+| | Limit |
+|---|---|
+| Sign-in mails somebody can ask for | 10 an hour and 40 a day from one network (/24 or /56), 200 a day from the network around it (/16 or /32) |
+| Sign-in mails to one address | 3 in 15 minutes and 10 a day from one network, 30 a day from everywhere. After that only somebody who has signed in from that network before, or in that browser, still gets them |
+| Mails to an address without an account | 5 a day, 10 in 7 days, of any kind |
+| Mails of the instance | see `NOSQUARE_LIMIT_MAILS_PER_DAY`: strangers have to stop first, people in a browser they know last |
+| New accounts | see `NOSQUARE_LIMIT_NEW_ACCOUNTS_PER_DAY` |
+| Invitations | 20 a day per account, 30 per network |
+| Storage | an account has 50 MB in its first 30 days; when four fifths of the instance are full, accounts that young cannot store anything more |
+| Uploads and downloads | one network, and all accounts younger than 30 days together, get half of the places at most; once half are taken, everybody gets one at a time |
+| Changes | 3000 a day per account, so that nobody fills the log |
+
+What remains, and what to do then:
+
+- Somebody with many networks can use up the mails for strangers or the new accounts of a day. Nobody new can join until the next day; people with an account are not affected. The administration shows it.
+- Somebody who has kept accounts for more than 30 days counts as an old one. Lock them; their buildings then stay but do not grow.
+- Whoever is locked out can come back with another address. The limits above apply to that one too.
+- A new device in a new network gets no mail while somebody attacks exactly this address from many networks. The browser used before works; otherwise `admin login-link`.
+- Invited people may see the address of an inviter they do not know. It is the only thing in the mail that a stranger can choose.
+- Nothing protects against so many requests that the network or the proxy gives up. That is up to what stands in front of the server.
+
+## Administration
+
+"Administration" shows accounts with numbers: when they joined, the last sign-in, how many buildings they own and how much these take up. It never shows names or contents of buildings.
+
+- **Lock:** ends all sessions and AI connections with the next request, and no sign-in mail goes out any more. Buildings stay for the others who work on them.
+- **Delete:** like deleting one's own account. It can come back for 30 days, buildings with another owner stay, and the page says before what is lost. It does not keep anybody out: the person can sign in again and has the account back. To keep somebody out, lock the account; if you delete a locked one, the address is free again after 30 days.
+- **Sign out everywhere**, **number of buildings**, **let somebody in** by address.
+- Administrators cannot be locked or deleted there, neither by themselves nor by each other. Take the address out of `NOSQUARE_ADMIN_EMAILS` first.
+- "Log" lists all of this for 12 months.
+
 ## Backup and restore
 
 Back up the database, nothing else. Restored sessions and sign-in links would work again, so remove them. Backups hold personal data and floor plans: encrypt them, and delete them after a time you can name in the privacy notice.
@@ -218,6 +265,8 @@ Physical backups with write-ahead logs (CloudNativePG, pgBackRest) work as well;
 
 **Rollback:** set the old digest again. One release back always works, because migrations of a release keep what the one before needs. There are no migrations backwards; further back means restoring a backup. Results of the computation belong to a version of the core and are computed again on demand.
 
+**From 0.4.1 to 0.5.0:** no setting has to change. Two migrations add columns, a table and functions; nothing is rewritten. New limits hold for every instance: all buildings together may take up 2 GB (`NOSQUARE_LIMIT_TOTAL_BYTES`), so set it before the upgrade if yours holds more, and mails to addresses without an account stop at half of the mails of a day. After a rollback to 0.4.1 the old administration page works again; an administrator still cannot be locked, which it answers with "not found". Go back to `NOSQUARE_REGISTRATION=request` before a rollback: 0.4.1 has none of the limits for an open instance.
+
 **From 0.4.0 to 0.4.1:** nothing to do; the same holds for the way back.
 
 **From 0.3.0 to 0.4.0:** no setting has to change and there is no migration. Results and drawings are computed again the first time somebody opens a building, which takes seconds. Where people ask for access (`NOSQUARE_REGISTRATION=request`), the addresses in `NOSQUARE_ADMIN_EMAILS` now get a mail about new requests, once a day at most; it counts towards the mails of the instance per day. A rollback to 0.3.0 loses nothing: rooms and distribution boards entered in the browser are ordinary versions, and 0.3.0 shows them. AI clients see the changed descriptions of the tools after they have connected again.
@@ -237,11 +286,13 @@ JSON lines on standard output. Every error page shows a trace id; search for it 
 | Not ready | `/readyz` for more than 2 minutes |
 | Errors | `nosquare_http_requests_total{status=~"5..",status!="503"}` rises |
 | Full | `status="503"` or `nosquare_derive_total{result="busy"}` keeps rising |
+| Storage | `nosquare_database_content_bytes` above four fifths of `NOSQUARE_LIMIT_TOTAL_BYTES` |
 | Mail does not go out | `nosquare_mails_total` with a result other than `sent` |
 | Restarts | a container that restarts has met something this page does not know; please report it |
 
 ## Emergencies
 
-- **Lock one person out:** "Administration", disable the account. It works with the next request.
+- **Lock one person out:** "Administration", choose the account, "Lock account". It works with the next request.
+- **Too many strangers:** set `NOSQUARE_REGISTRATION=closed` and restart, see [Open to everybody](#open-to-everybody).
 - **Lock everybody out:** `delete from sessions` as the owner role.
 - **Nobody can sign in:** look at the mails first, then use `admin login-link`.

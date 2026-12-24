@@ -17,6 +17,7 @@ var ErrTooManyInvitations = errors.New("too many invitations")
 const (
 	invitationsPerInviter = 3
 	invitationsPerAddress = 10
+	invitationsPerNetwork = 30 // of everybody in it
 )
 
 // Invite offers a role in a building to an address and sends one mail. The mail carries no text a person can choose, such
@@ -31,6 +32,7 @@ func (s *Service) Invite(ctx context.Context, by store.Actor, origin store.Origi
 		}
 		ok, err := tx.Allow(ctx,
 			store.Rate{Bucket: "invite:" + account, Limit: s.Config.Limits.InvitationsPerDay, Window: 24 * time.Hour},
+			store.Rate{Bucket: "invite-network:" + origin.Network, Limit: invitationsPerNetwork, Window: 24 * time.Hour},
 			store.Rate{Bucket: addressBucket("invited-by-"+account, email), Limit: invitationsPerInviter, Window: 24 * time.Hour},
 			store.Rate{Bucket: addressBucket("invited", email), Limit: invitationsPerAddress, Window: 24 * time.Hour})
 		if err != nil {

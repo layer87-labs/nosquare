@@ -38,7 +38,12 @@ func (s *Server) routes(mux *http.ServeMux) {
 
 	page("GET /admin", admin, s.adminPage)
 	page("POST /admin/requests/{id}", admin, s.decideRequest)
+	page("POST /admin/people", admin, s.letIn)
+	page("GET /admin/accounts/{id}", admin, s.adminAccountPage)
 	page("POST /admin/accounts/{id}", admin, s.administerAccount)
+	page("GET /admin/accounts/{id}/delete", admin, s.adminDeletePage)
+	page("POST /admin/accounts/{id}/delete", admin, s.adminDelete)
+	page("GET /admin/log", admin, s.adminLogPage)
 
 	page("GET /buildings", signedIn, s.buildingsPage)
 	page("POST /buildings/ask", signedIn, s.askForBuildings)

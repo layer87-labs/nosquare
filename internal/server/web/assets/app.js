@@ -43,7 +43,8 @@
       });
     }
     const format = new Intl.DateTimeFormat(root.lang, { dateStyle: 'medium', timeStyle: 'short' });
-    for (const time of document.querySelectorAll('time[datetime]')) time.textContent = format.format(new Date(time.dateTime));
+    const day = new Intl.DateTimeFormat(root.lang, { dateStyle: 'medium' });
+    for (const time of document.querySelectorAll('time[datetime]')) time.textContent = ('day' in time.dataset ? day : format).format(new Date(time.dateTime));
   });
 
   // signing out takes the drafts of boards with it: the next person at this computer must not read them

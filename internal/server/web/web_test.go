@@ -81,7 +81,7 @@ func start(t testing.TB, change ...func(*config.Config)) *instance {
 	i.seen, i.clients = metrics, oauth.NewFetcher()
 	log := obs.NewLogger(i.Log)
 	i.auth = &auth.Service{Store: db.Store, Config: c, Rates: auth.DefaultRates}
-	outbox := jobs.NewOutbox(jobs.Outbox{Store: db.Store, Sender: relay(i.mail), MayReceive: i.auth.MayReceive, PerDay: c.Limits.MailsPerDay,
+	outbox := jobs.NewOutbox(jobs.Outbox{Store: db.Store, Sender: relay(i.mail), Standing: i.auth.Standing, PerDay: c.Limits.MailsPerDay,
 		Log: log, Mails: metrics.Counter("mails", "", "kind", "result")})
 	i.auth.Kick = outbox.Kick
 	limits := survey.LimitsOf(c.Limits)
@@ -573,7 +573,7 @@ func TestDisabledAccountIsOutAtOnce(t *testing.T) {
 	id := i.account("ada@example.org")
 	ada := i.signIn("ada@example.org")
 	boss := i.signIn("admin@example.org")
-	if a := boss.post("/admin/accounts/"+id, "status", "disabled"); a.Status != http.StatusSeeOther {
+	if a := boss.post("/admin/accounts/"+id, "step", "lock"); a.Status != http.StatusSeeOther {
 		t.Fatalf("disable: %d %s", a.Status, a.Body)
 	}
 	if ada.signedIn() {

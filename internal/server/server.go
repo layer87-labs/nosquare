@@ -54,7 +54,7 @@ func Run(ctx context.Context, c config.Config, logs io.Writer) error {
 	}
 	metrics := &obs.Metrics{}
 	service := &auth.Service{Store: db, Config: c, Rates: auth.DefaultRates}
-	outbox := jobs.Outbox{Store: db, MayReceive: service.MayReceive, PerDay: c.Limits.MailsPerDay, Log: log,
+	outbox := jobs.Outbox{Store: db, Standing: service.Standing, PerDay: c.Limits.MailsPerDay, Log: log,
 		Parallel: 8, Hold: 2 * time.Second, Jitter: time.Second,
 		Mails: metrics.Counter("mails_total", "Mails by kind and result.", "kind", "result")}
 	if c.SMTP.Host != "" {
@@ -127,7 +127,12 @@ func whenReady(ctx context.Context, db *store.Store, do func()) {
 
 func prepare(ctx context.Context, db *store.Store, c config.Config, log *slog.Logger) {
 	for {
-		err := db.As(ctx, store.System, func(tx *store.Tx) error { return tx.SyncAdmins(ctx, c.AdminEmails) })
+		err := db.As(ctx, store.System, func(tx *store.Tx) error {
+			if err := tx.SyncAdmins(ctx, c.AdminEmails); err != nil || c.Registration != config.Open {
+				return err
+			}
+			return tx.LiftInvitedLimits(ctx)
+		})
 		if err == nil || ctx.Err() != nil {
 			break
 		}
@@ -163,6 +168,7 @@ func gauges(m *obs.Metrics, db *store.Store) {
 	m.Gauge("accounts", "Accounts.", read(func(c store.Counts) int64 { return c.Accounts }))
 	m.Gauge("buildings", "Buildings that are not deleted.", read(func(c store.Counts) int64 { return c.Buildings }))
 	m.Gauge("stored_bytes", "Stored files of all buildings, compressed.", read(func(c store.Counts) int64 { return c.StoredBytes }))
+	m.Gauge("database_content_bytes", "Files of all buildings and the results kept for them; NOSQUARE_LIMIT_TOTAL_BYTES is about this.", read(func(c store.Counts) int64 { return c.AllBytes }))
 	m.Gauge("database_connections", "Connections in use.", func() float64 {
 		used, _ := db.Connections()
 		return float64(used)

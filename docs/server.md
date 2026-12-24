@@ -14,7 +14,7 @@ Three ways to use Nosquare, one binary:
 |---|---|---|---|
 | Local | `nosquare serve <dir>` | the building directory | none, listens on 127.0.0.1 only |
 | Self-hosted | `nosquare serve --database-url ...` | PostgreSQL | built in |
-| Public instance | same as self-hosted | PostgreSQL | built in, registration closed at first |
+| Public instance | same as self-hosted | PostgreSQL | built in, registration by request first, then open |
 
 What the server does: sign people in, store buildings with their versions, run `derive` and `check` from the core, deliver the viewer and `geometry.json`, share by link, accept an AI client over MCP.
 
@@ -80,12 +80,13 @@ PostgreSQL 16 or newer. Ids are UUIDv7 generated in Go. All timestamps `timestam
 | `idempotency_keys` | account_id, key, request_hash, status, response, created_at | 24 hours |
 | `sheets` | building_id, id, account_id, record (bytea, gzip), created_at | what the numbers on a printed sheet stand for; the last 20 of a person per building, 512 kB at most; they count towards `stored_bytes`. The PDF itself is not stored |
 | `mail_outbox` | id, kind, recipient, body, attempts, send_after, sent_at | body emptied after sending, final failure or refusal; never logged |
-| `rate_counters` | bucket, window_start, count | only for mail and request-form limits |
+| `rate_events` | bucket, at | only for limits of mails, requests and new accounts; 24 hours, 7 days for mails to addresses without an account |
+| `known_browsers` | hash, account_id, last_used_at | hash of the address and a secret in the browser; 400 days, 20 per account |
 | `audit_log` | id, at, actor_kind, actor_id, building_id, action, target, trace_id, ip_prefix, details (jsonb) | append-only: the server role has INSERT and SELECT only |
 
 **Members per building, no organisations.** Reason: the wish is "invite someone to my house", and one join table expresses it; an organisation layer would need its own roles, billing owner and transfer rules that nobody has asked for. Alternative: organisations own buildings; it can be added later as an optional `org_id` on `buildings` without touching versions.
 
-**Instance admins** (`is_admin`, set from `NOSQUARE_ADMIN_EMAILS`) decide access requests, set an account's building limit and disable accounts. A mail tells them when there are new requests, once a day at most and without naming anybody. They have no access to buildings they are not a member of; there is no bypass role in the application.
+**Instance admins** (`is_admin`, set from `NOSQUARE_ADMIN_EMAILS`) decide access requests, let people in by address, set an account's building limit, sign accounts out, lock and delete them. They cannot do the last two to administrators. A mail tells them when there are new requests, once a day at most and without naming anybody. They have no access to buildings they are not a member of; there is no bypass role in the application.
 
 ### Versions as immutable snapshots
 
@@ -154,7 +155,7 @@ Small instance (50 people, 100 buildings): below 100 MB. 10,000 houses with 50 v
 - **Lost updates:** every write to a building sends `If-Match` with the head version id it was based on. A different head gives `412` with the current head; a missing header gives `428`. `geometry.json` is served with a strong `ETag` (its hash) and, on a versioned URL, `Cache-Control: private, immutable`.
 - **Idempotency:** creating requests accept `Idempotency-Key`. The same key with the same body returns the stored response for 24 hours; the same key with a different body gives `422`. Observations carry their own ids, so adding an observation that already exists with the same content is a no-op and with different content is a conflict.
 - **AI clients** have a limit by network that is ten times wider, because hosted clients send the requests of all their users from a few addresses, and the same limit per account as people, counted separately from the person's browser.
-- **Rate limits:** token buckets in memory per account and per network prefix (/24 for IPv4, /56 for IPv6), answered with `429` and `Retry-After`. Counted in PostgreSQL because they cost money or reputation: sign-in mails (3 per address and requesting network in 15 minutes and 10 per day, so that a stranger cannot use up somebody else's share; 30 per address per day from everywhere; 10 per network per hour; an instance-wide daily cap that counts only mails that are really sent) and access requests.
+- **Rate limits:** token buckets in memory per account and per network prefix (/24 for IPv4, /56 for IPv6), answered with `429` and `Retry-After`. Counted in PostgreSQL because they cost money or reputation: sign-in mails (3 per address and requesting network in 15 minutes and 10 per day, so that a stranger cannot use up somebody else's share; 30 per address per day from everywhere; 10 per hour and 40 per day per network, 200 per day per /16 or /32; an instance-wide daily cap that counts only mails that are really sent), new accounts and access requests. A browser in which somebody has signed in to an address before has shares of its own, see 4.
 - **Quotas** (defaults of the public instance, all configurable, per account adjustable by an admin):
 
 | Quota | Default |
@@ -183,7 +184,18 @@ Small instance (50 people, 100 buildings): below 100 MB. 10,000 houses with 50 v
 
 ### Registration modes
 
-`NOSQUARE_REGISTRATION` is `closed` (only invited or approved addresses), `request` (closed plus a public request form: e-mail, name, company optional, a line of text) or `open`. The public instance starts with `request`. In `open` mode the first confirmed link for an unknown address creates the account.
+`NOSQUARE_REGISTRATION` is `closed` (only invited or approved addresses), `request` (closed plus a public request form: e-mail, name, company optional, a line of text) or `open`. In `open` mode the first confirmed link for an unknown address creates the account and leads to the first building; there is no second form. The mode is a setting and no switch in the administration.
+
+### What an open instance needs
+
+Everybody can cause mails, accounts and stored files, so each of these has an order in which people have to stop, and those who have been there longest stop last. What decides about it must not tell who has an account.
+
+- **Known browsers.** A sign-in leaves a random secret in the browser (`__Host-known`, 400 days) and the hash of address and secret in the database. A request from such a browser is counted for this browser and not for the address or the network, so nobody else can use its share up. The secret gives no access and only the holder learns anything from it. At most 20 per account; signing out everywhere by an administrator removes them.
+- **Known networks.** When an address has had its 30 mails of a day, further requests look the same to whoever asks, but the outbox sends the mail only if the log knows a sign-in to this address from the same network. That is decided in the background, so the answer does not tell that there is an account.
+- **Mails of the day** are one counter with three marks: strangers stop at a half, accounts at four fifths, known browsers and administrators at the end. Mails to an address without an account are also counted for that address, 5 a day and 10 in 7 days. The mark for strangers can tell somebody who uses up half of a day's mails whether one more address has an account; accepted, because it costs a day and is seen in the administration.
+- **New accounts** are counted when the address has been confirmed, so the answer may be honest.
+- **Storage** is counted as files plus the kept results of the core. For 30 days an account has less of it, and it stops at four fifths of the instance.
+- **Places for transfers**, see 6.
 
 ### Magic link
 
@@ -315,7 +327,7 @@ Room names, notes and observation remarks are written by other people (co-editor
 - **Memory** (`NOSQUARE_DERIVE_MEMORY_BYTES`, 224 MB): `RLIMIT_DATA`, because the Go runtime reserves far more addresses than it uses and cannot live with `RLIMIT_AS`. About 60 MB of it are reserved and never filled. The largest example takes 110 MB, the worst building seen 170 MB. The answer is `E_DERIVE_MEMORY`. Size a container for `workers x 170 MB + 130 MB`: 512 MB for two workers.
 - **Refused early**, so that the usual attack costs milliseconds: sizes of section 3; archive entries only under the known directories, no absolute paths, no `..`, no links; aliases in YAML; 1 000 000 values, 500 rooms, 1 000 corners of a ring or entries of a list, 1 000 keys of an object, no number above 10^15 where the schema wants a number. A pass ends after 100 problems.
 - **Queue:** 2 runs at a time, 16 waiting for at most 15 seconds, one run per account. Beyond that the answer is `503` with `Retry-After`. Unpacking is part of the run, so no more than two uploads are unpacked at a time, and files that come from the database are loaded only when it is their turn.
-- **Uploads and downloads** take memory for as long as the other side likes to take; a review filled the container with 206 uploads that never ended. So 16 of them run at a time (`NOSQUARE_LIMIT_TRANSFERS`; without it `GOMEMLIMIT / (4 x upload size)`, between 4 and 64) and 3 per account, beyond that `503` at once. Right, quota, head version and `Content-Length` (required) are checked before the first byte of the body is read. Both directions have to reach 16 kB per second and may not stop for 10 seconds. Archive, geometry and report go out in pieces of 64 kB as they are stored, each piece read in a transaction of its own; an answer that breaks off closes the connection, so half a file never looks complete. Forms are limited to 32 kB. Six accounts together can still take all places; that costs others a wait, not the server. Accepted for a small instance, to be looked at again before registration is open. The examples for visitors have places of their own, by network.
+- **Uploads and downloads** take memory for as long as the other side likes to take; a review filled the container with 206 uploads that never ended. So 16 of them run at a time (`NOSQUARE_LIMIT_TRANSFERS`; without it `GOMEMLIMIT / (4 x upload size)`, between 4 and 64) and 3 per account, beyond that `503` at once. Right, quota, head version and `Content-Length` (required) are checked before the first byte of the body is read. Both directions have to reach 16 kB per second and may not stop for 10 seconds. Archive, geometry and report go out in pieces of 64 kB as they are stored, each piece read in a transaction of its own; an answer that breaks off closes the connection, so half a file never looks complete. Forms are limited to 32 kB. With open registration, one network and all accounts younger than 30 days together get half of the places at most, and once half are taken everybody gets one at a time; AI clients count by account only, because many people share the network of their provider. Many accounts older than that, in several networks, can still take all places; that costs others a wait, not the server. The examples for visitors have places of their own, by network.
 - **Cost per call:** results are cached under (`input_hash`, `core_version`), so repeating a request costs one lookup. Measured on one developer machine: the houses 0.3 seconds, the office with 118 rooms 1.8 seconds, 1 000 rooms 8 seconds.
 - Limits of the kernel exist on Linux only. On other systems the server runs without them, which is fine for trying it out.
 
@@ -342,7 +354,7 @@ Pages under `/s/` send `X-Robots-Tag: noindex`, `Referrer-Policy: no-referrer`, 
 
 ## 8. Privacy
 
-A plan tied to an account describes a person's home, so every building is confidential by default: links expire and names are off. Only the session and sign-in cookies exist; there is no analytics and nothing is loaded from other hosts. Whoever runs an instance for others is responsible for its imprint, privacy notice, terms and contracts; the server links to the pages the operator names.
+A plan tied to an account describes a person's home, so every building is confidential by default: links expire and names are off. The only cookies are for the session, the sign-in on its way, the language, and one that remembers for 400 days that somebody has signed in in this browser (see 4); there is no analytics and nothing is loaded from other hosts. Whoever runs an instance for others is responsible for its imprint, privacy notice, terms and contracts; the server links to the pages the operator names.
 
 **Taking data along:** `/account/export` is one archive with the account, the sessions, the AI connections, the person's own entries of the log and every building they can see with all versions.
 
@@ -369,7 +381,10 @@ A plan tied to an account describes a person's home, so every building is confid
 | Stolen or forwarded magic link | browser binding, 15 minutes, one use, hashes only | Test: link in a second browser gives no session; second use fails; the database holds no usable token |
 | Phishing through "approve my other device" | no cross-device approval, code typed in the starting browser, 5 attempts | Test: the sixth code attempt kills the token |
 | Finding out which addresses have accounts | same answer and timing, mail sent in the background, no mail to unknown addresses | Test: responses for known and unknown address are identical; timing difference below a set threshold over 200 runs |
-| Server abused to flood someone with mail | limits per address, network and instance, counted in PostgreSQL | Test: the fourth request within 15 minutes queues no mail |
+| Server abused to flood someone with mail | limits per address, network and instance, counted in PostgreSQL; without an account 5 a day and 10 a week | Tests: the fourth request within 15 minutes queues no mail; 30 networks ask for the same address three days in a row |
+| Somebody is kept from signing in | known browsers and known networks have shares nobody else can use up | Test: 60 requests from 20 networks, then the owner in the known browser, in a new browser at home, and a stranger |
+| Accounts that cost nothing use up mails, storage or places | those who joined last stop first | Tests: 40 made-up addresses, storage at four fifths, 18 held uploads of six accounts |
+| An administrator, or somebody with their mailbox, looks into buildings or locks the others out | numbers only, checked in the database; administrators only by configuration | Tests: every page and function as somebody else, against another administrator, and searched for names of buildings |
 | Cross-site request with the victim's session | `CrossOriginProtection`, `SameSite=Lax`, JSON only | Test: cross-origin `POST` with a valid cookie is rejected |
 | Requests held open to use up the memory | places per account and in total, minimum rate, checks before the body, pieces instead of whole files | Test: held and trickled uploads and slow readers of every large answer get `503` or are cut off, and their places are free again |
 | Script injected through names, notes or geometry | geometry only from the server's own `derive`, viewer writes text with `textContent`, CSP without inline script | Browser test: a building whose names contain markup shows it as text and raises no CSP report |
@@ -435,7 +450,7 @@ Decided while building. The sections above are corrected where a sentence would 
 | Results in object storage or beside the blobs | in `geometries`, compressed; head and the five latest others per building | they can be computed again at any time, so they are a cache without a quota |
 | Sign-in through the JSON API | pages only | no client needs it |
 | A new request invalidates older links | older ones stay valid for their 15 minutes; a sign-in ends all | otherwise a stranger could make somebody's link useless by asking for another one |
-| One limit per address for sign-in mails | per address and network, and 30 a day for the address | a stranger must not lock somebody out. Accepted for the small instance: whoever uses three or more networks can still use up the 30 of an address for a day; the console link always works |
+| One limit per address for sign-in mails | per address and network, and 30 a day for the address | a stranger must not lock somebody out. Whoever uses three or more networks can use up the 30; then the owner still gets mails in a browser or network they have signed in with before, and the console link always works |
 | Outbox sends mails one after the other | eight slots, each held for two seconds, with jitter | otherwise the time the own mail takes tells whether the address before it has an account. Accepted: a relay that needs more than two seconds can still show it once all slots are taken |
 | Proxy headers | believed only from `NOSQUARE_TRUSTED_PROXIES`; otherwise a warning `W_UNTRUSTED_PROXY` in the log and for administrators | believing them unasked would let everybody choose their address |
 | `derive` in a worker pool inside the process | a process per run | see section 6 |

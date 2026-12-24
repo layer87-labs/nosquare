@@ -8,7 +8,7 @@ grant select on accounts to {{role}};
 grant insert (id, email, name, company, locale, building_limit) on accounts to {{role}};
 grant update (name, company, locale) on accounts to {{role}};
 grant select, insert, update, delete on access_requests to {{role}};
-grant select, insert, update, delete on login_tokens, sessions, mail_outbox, rate_events, idempotency_keys to {{role}};
+grant select, insert, update, delete on login_tokens, sessions, mail_outbox, rate_events, idempotency_keys, known_browsers to {{role}};
 grant select on buildings to {{role}};
 grant update (name, head_version_id, stored_bytes, updated_at, deleted_at, automatic_day, automatic_count) on buildings to {{role}};
 grant select, delete on building_members to {{role}};

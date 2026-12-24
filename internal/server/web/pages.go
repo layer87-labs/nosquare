@@ -173,6 +173,15 @@ func (v View) Area(m2 float64, digits int) string {
 	return text
 }
 
+// Size writes a number of bytes in megabytes.
+func (v View) Size(bytes int64) string {
+	digits := 0
+	if bytes < 100<<20 {
+		digits = 1
+	}
+	return strings.Replace(v.Area(float64(bytes)/(1<<20), digits), "-0", "0", 1) + " MB"
+}
+
 // Length writes a length in centimetres, as on the sheets.
 func (v View) Length(mm *float64) string {
 	if mm == nil {
@@ -183,6 +192,17 @@ func (v View) Length(mm *float64) string {
 		text = strings.Replace(text, ".", ",", 1)
 	}
 	return text + " cm"
+}
+
+// Administering tells whether this is a page of the administration.
+func (v View) Administering() bool { return strings.HasPrefix(v.Page, "admin") }
+
+// On is a date without the time.
+func (v View) On(t time.Time) string {
+	if v.Language == "de" {
+		return t.UTC().Format("02.01.2006")
+	}
+	return t.UTC().Format(time.DateOnly)
 }
 
 // Date is what people see without JavaScript.

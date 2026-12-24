@@ -62,29 +62,18 @@ func (t *Tx) Decide(ctx context.Context, id string, approve bool) (AccessRequest
 		where r.id = $1 and r.status = 'pending' returning `+requestColumns, id, status, t.actor.account)
 }
 
-// Accounts lists all accounts for an administrator, without anything about their buildings.
-func (t *Tx) Accounts(ctx context.Context) ([]Person, error) {
-	return collect[Person](ctx, t, `select `+personColumns+` from accounts where app_is_admin() order by created_at desc, id desc limit 1000`)
-}
-
-// Administer changes status and limit of an account.
-func (t *Tx) Administer(ctx context.Context, account, status string, limit *int) error {
-	var done bool
-	if err := t.tx.QueryRow(ctx, `select administer_account($1, $2, $3)`, account, status, limit).Scan(&done); err != nil {
-		return err
-	}
-	if !done {
-		return ErrNotFound
-	}
-	return nil
+// Granted closes an open request of an address that has been let in without it.
+func (t *Tx) Granted(ctx context.Context, email string) error {
+	return t.exec(ctx, `update access_requests set status = 'approved', decided_at = now(), decided_by = $2
+		where email = $1 and status = 'pending'`, email, t.actor.account)
 }
 
 // Counts describe the size of the instance.
-type Counts struct{ Accounts, Buildings, StoredBytes int64 }
+type Counts struct{ Accounts, Buildings, StoredBytes, AllBytes int64 }
 
 // InstanceCounts are for the metrics.
 func (t *Tx) InstanceCounts(ctx context.Context) (Counts, error) {
-	return single[Counts](ctx, t, `select accounts, buildings, stored_bytes from instance_counts()`)
+	return single[Counts](ctx, t, `select accounts, buildings, stored_bytes, instance_bytes() from instance_counts()`)
 }
 
 // AuditEntry is one line of the audit log.
@@ -94,6 +83,8 @@ type AuditEntry struct {
 	Details                        map[string]string
 }
 
+const maxSteps = 3000 // of an account in a day, so that nobody fills the log; more than all versions of ten buildings
+
 // Audit records what the actor of this transaction did. The entry exists if and only if the step itself is committed.
 func (t *Tx) Audit(ctx context.Context, origin Origin, building, action, target string, details map[string]string) error {
 	if details == nil {
@@ -102,6 +93,16 @@ func (t *Tx) Audit(ctx context.Context, origin Origin, building, action, target 
 	account := t.actor.account
 	if account == "" {
 		account = origin.Account
+	}
+	if t.actor.kind == "account" && action != "account.close" { // leaving is always possible
+		var count int
+		if err := t.tx.QueryRow(ctx, `select count(*) from (select from audit_log where actor_id = $1 and at > now() - interval '1 day' limit $2) l`,
+			t.actor.account, maxSteps).Scan(&count); err != nil {
+			return err
+		}
+		if count >= maxSteps {
+			return &QuotaError{Quota: "steps_per_day", Limit: maxSteps}
+		}
 	}
 	return t.exec(ctx, `insert into audit_log (id, actor_kind, actor_id, building_id, action, target, trace_id, network, details)
 		values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,

@@ -74,5 +74,5 @@ func (s *Server) sendPictures(w http.ResponseWriter, r *http.Request, c *call) e
 		s.pictures.put(b.HeadID, packed)
 	}
 	w.Header().Set("Content-Type", "image/svg+xml")
-	return s.send(w, r, s.transfers, c.person.ID, func(out io.Writer) error { return copyPacked(w, r, out, packed) })
+	return s.send(w, r, s.transfers, s.traveller(c), func(out io.Writer) error { return copyPacked(w, r, out, packed) })
 }

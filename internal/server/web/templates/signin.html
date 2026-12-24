@@ -1,6 +1,7 @@
 {{define "main"}}<section class="narrow card">
-  <h1>{{.T "signin.title"}}</h1>
-  <p class="muted">{{.T "signin.about"}}</p>
+  {{if eq .Registration "open"}}<h1>{{.T "signin.open_title"}}</h1>
+  <p class="muted">{{.T "signin.open_about"}}</p>{{else}}<h1>{{.T "signin.title"}}</h1>
+  <p class="muted">{{.T "signin.about"}}</p>{{end}}
   {{if .Data.Problem}}{{template "problem" .}}{{end}}
   {{if not .Mail}}<div class="notice"><p>{{.T "signin.no_mail"}}</p></div>{{end}}
   <form method="post" action="/sign-in" class="stack">

@@ -184,6 +184,9 @@ type VersionLimits struct {
 	Automatic   int // a day, of those that nobody was asked about, so that people always have some left
 	Versions    int // of a building; beyond it one that is not pinned goes, see thinOut
 	Buildings   int // of an owner; all their buildings together, deleted ones too, may take up this many times StoredBytes
+
+	NewAccountBytes int64 // of an owner in the first 30 days, results of the core included; 0: like everybody else
+	AllBytes        int64 // of the instance, the same; 0: no limit
 }
 
 // AddVersion stores the files that are new and moves the head. When nothing differs from the head, the head is
@@ -282,6 +285,16 @@ func (t *Tx) ownerHasRoom(ctx context.Context, building string, limits VersionLi
 	}
 	if full {
 		return &QuotaError{Quota: "account_bytes", Limit: int64(limits.Buildings) * limits.StoredBytes}
+	}
+	if limits.AllBytes == 0 {
+		return nil
+	}
+	var lacking *string
+	if err := t.tx.QueryRow(ctx, `select lacks_room($1, $2, $3)`, building, limits.NewAccountBytes, limits.AllBytes).Scan(&lacking); err != nil {
+		return err
+	}
+	if lacking != nil {
+		return &QuotaError{Quota: *lacking, Limit: map[string]int64{"instance_bytes": limits.AllBytes, "new_account_bytes": limits.NewAccountBytes}[*lacking]}
 	}
 	return nil
 }

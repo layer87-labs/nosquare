@@ -16,7 +16,7 @@
   <a class="brand" href="{{.Home}}"><img src="{{.Asset "icon.svg"}}" alt="" width="22" height="22"><span>{{.Instance}}</span></a>
   {{if .Person}}<nav aria-label="{{.T "nav.label"}}">
     <a href="/buildings"{{if eq .Page "buildings"}} aria-current="page"{{end}}>{{.T "nav.buildings"}}</a>
-    {{if .Person.IsAdmin}}<a href="/admin"{{if eq .Page "admin"}} aria-current="page"{{end}}>{{.T "nav.admin"}}{{if .OpenRequests}} <span class="count">{{.OpenRequests}}</span>{{end}}</a>{{end}}
+    {{if .Person.IsAdmin}}<a href="/admin"{{if .Administering}} aria-current="page"{{end}}>{{.T "nav.admin"}}{{if .OpenRequests}} <span class="count">{{.OpenRequests}}</span>{{end}}</a>{{end}}
     <a href="/account"{{if eq .Page "account"}} aria-current="page"{{end}}>{{.T "nav.account"}}</a>
     <form method="post" action="/sign-out"><button class="link">{{.T "nav.sign_out"}}</button></form>
   </nav>{{end}}
@@ -40,5 +40,7 @@
 
 {{define "privacy"}}{{with .Privacy}}<p class="small muted">{{$.T "privacy.note"}} <a href="{{.}}" rel="noopener">{{$.T "foot.privacy"}}</a></p>{{end}}{{end}}
 
+{{define "state"}}{{$one := index . 0}}{{$page := index . 1}}{{if $one.IsAdmin}} <span class="badge">{{$page.T "admin.is_admin"}}</span>{{end}}{{if eq $one.Status "disabled"}} <span class="badge bad">{{$page.T "admin.state_disabled"}}</span>{{end}}{{if $one.ClosedAt}} <span class="badge">{{$page.T "admin.state_closed"}}</span>{{end}}{{end}}
+{{define "pages"}}{{if or .Data.Before .Data.After}}<nav class="pair" aria-label="{{.T "admin.pages"}}">{{with .Data.Before}}<a class="btn small" href="{{.}}">{{$.T "admin.before"}}</a>{{end}}{{with .Data.After}}<a class="btn small" href="{{.}}">{{$.T "admin.after"}}</a>{{end}}</nav>{{end}}{{end}}
 {{define "problem"}}<div class="notice bad" role="alert"><p>{{.ProblemText .Data.Problem}}</p>{{with .ProblemNext .Data.Problem}}<p>{{.}}</p>{{end}}</div>{{end}}
 {{define "address"}}<div class="copy"><label>{{.T "connections.address"}} <input readonly value="{{.Data.MCP}}"></label><button type="button" class="btn" data-copy="{{.T "connections.copied"}}" hidden>{{.T "connections.copy"}}</button></div>{{end}}

@@ -1,7 +1,17 @@
 {{define "main"}}<div class="column wide">
-<h1>{{.T "admin.title"}}</h1>
+<div class="head"><h1>{{.T "admin.title"}}</h1><a class="btn" href="/admin/log">{{.T "admin.log"}}</a></div>
 {{if .Data.Proxied}}<div class="notice bad"><p><strong>{{.T "admin.proxy"}}</strong></p><p>{{.T "admin.proxy_about"}} <code>W_UNTRUSTED_PROXY</code></p></div>{{end}}
 <section class="card">
+  <h2>{{.T "admin.state"}}</h2>
+  <p>{{.T (print "admin.mode_" .Registration)}} <span class="muted">{{.T "admin.mode_change"}} <code>NOSQUARE_REGISTRATION</code></span></p>
+  <dl class="gauges">
+    <div><dt>{{.T "admin.accounts"}}</dt><dd>{{.Data.Counts.Accounts}}</dd></div>
+    <div><dt>{{.T "admin.buildings"}}</dt><dd>{{.Data.Counts.Buildings}}</dd></div>
+    {{range .Data.Gauges}}<div{{if .High}} class="high"{{end}}><dt>{{.Name}}</dt><dd>{{.Now}} <small>{{$.T "admin.of"}} {{.Limit}}</small></dd>
+      <progress max="100" value="{{.Percent}}" aria-label="{{.Name}}">{{.Percent}} %</progress>{{if .High}}<small>{{$.T "admin.high"}}</small>{{end}}</div>{{end}}
+  </dl>
+</section>
+{{if ne .Registration "open"}}<section class="card">
   <h2>{{.T "admin.requests"}}</h2>
   {{if not .Data.Requests}}<p class="muted">{{.T "admin.no_requests"}}</p>{{end}}
   <ul class="rows">{{range .Data.Requests}}
@@ -14,17 +24,29 @@
         <button class="btn small" name="decision" value="reject">{{$.T "admin.reject"}}</button></form>
       {{else}}<span class="badge">{{$.T (print "admin.status_" .Status)}}</span>{{end}}</li>{{end}}
   </ul>
+</section>{{end}}
+<section class="card">
+  <h2>{{.T "admin.let_in"}}</h2>
+  <p class="muted">{{.T "admin.let_in_about"}}</p>
+  {{if .Data.Problem}}{{template "problem" .}}{{end}}
+  <form method="post" action="/admin/people" class="filter">
+    <label>{{.T "field.email"}} <input type="email" name="email" value="{{.Data.Typed}}" required autocomplete="off" inputmode="email" maxlength="254"></label>
+    <button class="btn primary">{{.T "admin.let_in_send"}}</button></form>
 </section>
 <section class="card">
   <h2>{{.T "admin.accounts"}}</h2>
   <p class="muted">{{.T "admin.accounts_about"}}</p>
-  <ul class="rows">{{range .Data.Accounts}}
-    <li><div class="grow"><strong>{{.Label}}</strong>{{if .IsAdmin}} <span class="badge">{{$.T "admin.is_admin"}}</span>{{end}}{{if eq .Status "disabled"}} <span class="badge bad">{{$.T "admin.disabled"}}</span>{{else if eq .Status "closed"}} <span class="badge">{{$.T "admin.closed"}}</span>{{end}}
-      <small>{{.Email}} · <time datetime="{{$.Machine .CreatedAt}}">{{$.Date .CreatedAt}}</time></small></div>
-      <form method="post" action="/admin/accounts/{{.ID}}" class="pair">
-        <label class="inline">{{$.T "admin.limit"}} <input type="number" name="limit" min="0" max="10000" value="{{with .BuildingLimit}}{{.}}{{end}}" placeholder="{{$.Data.DefaultLimit}}"></label>
-        <button class="btn small" name="status" value="{{.Status}}">{{$.T "admin.set"}}</button>
-        {{if ne .ID $.Person.ID}}{{if ne .Status "disabled"}}<button class="btn small" name="status" value="disabled" data-confirm="{{$.T "admin.confirm_disable"}}">{{$.T "admin.disable"}}</button>{{else}}<button class="btn small" name="status" value="active">{{$.T "admin.enable"}}</button>{{end}}{{end}}</form></li>{{end}}
+  <form method="get" action="/admin" class="filter">
+    <label>{{.T "admin.search"}} <input type="search" name="q" value="{{.Data.Text}}" maxlength="100"></label>
+    <label>{{.T "admin.which"}} <select name="status"><option value="">{{.T "admin.all"}}</option>
+      {{range .Data.States}}<option value="{{.}}"{{if eq . $.Data.Status}} selected{{end}}>{{$.T (print "admin.state_" .)}}</option>{{end}}</select></label>
+    <button class="btn">{{.T "admin.show"}}</button></form>
+  {{if not .Data.Accounts}}<p class="muted">{{.T "admin.nobody"}}</p>{{else}}
+  <ul class="rows people">{{range .Data.Accounts}}
+    <li><a class="grow" href="/admin/accounts/{{.ID}}"><strong>{{.Label}}</strong>{{template "state" $.With .}}
+      <small>{{if .Name}}{{.Email}} · {{end}}{{$.T "admin.since"}} <time data-day datetime="{{$.Machine .CreatedAt}}">{{$.On .CreatedAt}}</time> · {{$.T "admin.last"}} {{with .LastSignIn}}<time data-day datetime="{{$.Machine .}}">{{$.On .}}</time>{{else}}{{$.T "admin.never"}}{{end}}</small></a>
+      <span class="amounts">{{.Buildings}} {{if eq .Buildings 1}}{{$.T "admin.building"}}{{else}}{{$.T "admin.buildings"}}{{end}}<small>{{$.Size .Bytes}}</small></span></li>{{end}}
   </ul>
+  <div class="pages"><small>{{.Data.From}}–{{.Data.To}} {{.T "admin.of"}} {{.Data.All}}</small>{{template "pages" .}}</div>{{end}}
 </section>
 </div>{{end}}

@@ -128,7 +128,8 @@ func TestCloseAnAccount(t *testing.T) {
 		t.Error("the wrong building is gone")
 	}
 	admin := i.signIn("admin@example.org")
-	admin.post("/admin/accounts/"+i.account("ada@example.org"), "status", "disabled", "limit", "3")
+	admin.post("/admin/accounts/"+i.account("ada@example.org"), "step", "limit", "limit", "3")
+	admin.post("/admin/accounts/"+i.account("ada@example.org"), "step", "lock")
 	if n := i.count(`select count(*) from accounts where status = 'disabled' and closed_at is not null and building_limit = 3`); n != 1 {
 		t.Error("an administrator keeps a closed account from being erased")
 	}
@@ -144,7 +145,7 @@ func TestCloseAnAccount(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	admin.post("/admin/accounts/"+i.account("ada@example.org"), "status", "active", "limit", "3")
+	admin.post("/admin/accounts/"+i.account("ada@example.org"), "step", "unlock")
 	if n := i.count(`select count(*) from accounts where status = 'closed' and closed_at is not null`); n != 1 {
 		t.Error("enabling opens an account that its owner has closed")
 	}

@@ -73,7 +73,10 @@ func TestNothingIsDecidedBeforeTheDelay(t *testing.T) {
 	var asked atomic.Bool
 	outbox := jobs.NewOutbox(jobs.Outbox{Store: db.Store, Sender: refusing{}, PerDay: 10, Log: obs.NewLogger(io.Discard),
 		Mails: (&obs.Metrics{}).Counter("mails", "", "kind", "result"), Jitter: 1000 * time.Hour,
-		MayReceive: func(context.Context, *store.Tx, string) (bool, error) { asked.Store(true); return true, nil }})
+		Standing: func(context.Context, *store.Tx, store.Mail) (jobs.Standing, error) {
+			asked.Store(true)
+			return jobs.First, nil
+		}})
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() { defer close(done); outbox.Run(ctx) }()
