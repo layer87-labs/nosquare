@@ -49,7 +49,9 @@ type Result struct {
 	Rooms    []string
 	Walls    []string
 	Openings []string
-	Remarks  []i18n.Text
+	// Questions are the ids of the rows that hold those of the sheet.
+	Questions []string
+	Remarks   []i18n.Text
 }
 
 // ring is a room or the outline of a storey, counter-clockwise, as drawn and with finished surfaces.
@@ -1055,7 +1057,8 @@ func Apply(ctx context.Context, store building.Store, data []byte, where string,
 		return nil, err
 	}
 	var lines []*canon.Node
-	for n, row := range append(d.datum(), d.rows...) {
+	var questions []string
+	for n, row := range append(d.datum(path), d.rows...) {
 		line := object("id", fmt.Sprintf("o-%s-%04d", session, n+1), "source", "plan", "instrument", "plan")
 		for i, k := range row.Keys {
 			line.Set(k, row.Items[i])
@@ -1069,12 +1072,15 @@ func Apply(ctx context.Context, store building.Store, data []byte, where string,
 		}
 		line.Set("issued", canon.NewString(spec.Drawing.Issued))
 		lines = append(lines, line)
+		if text(line, "question") == "true" {
+			questions = append(questions, text(line, "id"))
+		}
 	}
 	files[path] = canon.JSONL(lines)
 	if _, err := building.Load(ctx, overlay{store, files}, building.Limits{}); err != nil {
 		return nil, err
 	}
-	result := &Result{Remarks: d.remarks}
+	result := &Result{Remarks: d.remarks, Questions: questions}
 	for name := range files {
 		result.Files = append(result.Files, name)
 	}
@@ -1100,11 +1106,17 @@ func Apply(ctx context.Context, store building.Store, data []byte, where string,
 	return result, nil
 }
 
-// datum gives a new building, whose origin has no place yet, the zero of the first chains.
-func (d *drafter) datum() []*canon.Node {
+// datum gives a new building, whose origin has no place yet, the zero of the first chains. path is the file that is written.
+func (d *drafter) datum(path string) []*canon.Node {
 	placed := map[string]bool{}
+	var replaced []*observation.Observation // these place nothing any more
+	for _, file := range d.b.Sessions {
+		if file.Path == path {
+			replaced = file.Rows
+		}
+	}
 	for _, o := range d.b.Observations {
-		if o.Kind == observation.Coordinate {
+		if o.Kind == observation.Coordinate && !slices.Contains(replaced, o) {
 			placed[o.At] = true
 		}
 	}

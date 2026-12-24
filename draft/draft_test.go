@@ -359,3 +359,16 @@ func TestStatedValues(t *testing.T) {
 		t.Error(rows)
 	}
 }
+
+// The only drawing of a building also places its origin. Entered again it is the same file, however often.
+func TestReplacedDrawingKeepsTheOrigin(t *testing.T) {
+	store := house(t)
+	apply(t, store, sheet(t), false)
+	want := content(t, store)
+	for range 2 {
+		apply(t, store, sheet(t), true)
+		if !maps.Equal(content(t, store), want) {
+			t.Fatal("the same sheet gives another building")
+		}
+	}
+}
