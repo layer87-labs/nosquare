@@ -18,6 +18,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Two values in that table are different now: the height of a roof window is its length on the slope, no longer the usual thickness of 100 mm, and the width of joists is that of one joist, no longer their length.
 - Fixed: the source of the place of a niche or a roof window left out who measured the distance to the corner and the height above the floor, and for a niche it counted the size instead. A place that somebody only told no longer counts as measured, in the 3D view, in `nosquare object walls`, in the list of quantities, in the IFC export and as `provenance` in `geometry.json`.
 - Fixed: a request for access that was stored while the daily mail to the administrators went out was never announced. It is in the next mail now.
+- Versions say more about what changed: a count of other objects after the first three kinds, and a word when only the building, an axis, a set of layers or a point changed. For versions stored by an older server they say how many rooms, storeys or measurements there are more or fewer than before, because nothing else is known.
 
 ## 0.8.0 — 2026-12-24
 
