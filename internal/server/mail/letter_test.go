@@ -3,6 +3,7 @@ package mail
 import (
 	"bytes"
 	"encoding/base64"
+	"html"
 	"io"
 	"mime"
 	"mime/multipart"
@@ -44,6 +45,7 @@ var all = map[string]struct {
 var (
 	anchors = regexp.MustCompile(`href="([^"]*)"`)
 	left    = regexp.MustCompile(`\{[a-z]+\}`)
+	tags    = regexp.MustCompile(`<[^>]*>`)
 )
 
 // Every mail in both languages, as text and as HTML. With NOSQUARE_MAIL_PREVIEW=<directory> the HTML is written there to
@@ -77,7 +79,9 @@ func TestLetters(t *testing.T) {
 					t.Errorf("%s %s: %q is only in the text", name, language, line)
 				}
 			}
-			inbox := said[:strings.Index(said, "</div>")]
+			// an inbox shows the first few hundred characters of the text, hidden or not
+			shown := []rune(html.UnescapeString(tags.ReplaceAllString(said[strings.Index(said, "<body"):], "")))
+			inbox := string(shown[:min(300, len(shown))])
 			if strings.Contains(inbox, "K7QF") || strings.Contains(l.Subject, "K7QF") {
 				t.Errorf("%s: the code is shown on a locked screen", name)
 			}
@@ -94,7 +98,7 @@ func TestLetters(t *testing.T) {
 			if strings.Count(l.HTML, "src=") != 1 || !strings.Contains(l.HTML, `src="cid:`+LogoID+`" alt=""`) {
 				t.Errorf("%s: the one picture is the logo that travels with the mail", name)
 			}
-			if len(l.HTML) > 8_000 {
+			if len(l.HTML) > 10_000 {
 				t.Errorf("%s: %d bytes", name, len(l.HTML))
 			}
 			if preview != "" {

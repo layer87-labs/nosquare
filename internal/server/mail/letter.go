@@ -47,6 +47,8 @@ var page = template.Must(template.New("letter").Funcs(template.FuncMap{
 		return `<!--[if mso]><table role="presentation" width="520" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->`
 	},
 	"outlookClose": func() template.HTML { return `<!--[if mso]></td></tr></table><![endif]-->` },
+	// mail programs fill the preview up with whatever follows, which would be the code; invisible characters take the room
+	"padding": func() template.HTML { return template.HTML(strings.Repeat("&#847;&zwnj;&nbsp;", 110)) },
 }).Parse(letterHTML))
 
 type block struct {
@@ -154,7 +156,7 @@ func Write(c *config.Config, language string, kind Kind, pairs ...string) Letter
 	}
 	paragraph()
 	v.Notes = notes
-	// What an inbox shows beside the subject, also on a locked screen. Never the code: whoever has asked for it in their own
+	// What an inbox shows beside the subject, also on a locked screen. Not the code, as far as a sender decides that: whoever has asked for it in their own
 	// browser and reads it there could sign in as the person it was sent to.
 	v.Preview = afterCode
 	for _, b := range v.Blocks {
