@@ -361,7 +361,7 @@ func (w *work) assemble() error {
 		return err
 	}
 	for _, step := range []func(){
-		w.roofsAndStairs, w.slabOpenings, w.storeys, w.slabs, w.cheeks, w.elements, w.site, w.systems, w.crossings, w.unplaced, w.foundLines, w.siteBox, w.summary,
+		w.roofsAndStairs, w.slabOpenings, w.storeys, w.slabs, w.cheeks, w.elements, w.solar, w.site, w.systems, w.crossings, w.unplaced, w.foundLines, w.siteBox, w.summary,
 	} {
 		step()
 		if err := w.Err(); err != nil {
@@ -637,6 +637,10 @@ func (w *work) describe() {
 				material(*p.Material)
 			}
 		}
+	}
+	for _, x := range g.Solar {
+		use(x.Type, "element")
+		props(x.Props)
 	}
 	for _, x := range g.Stairs {
 		use(x.Type, "element")

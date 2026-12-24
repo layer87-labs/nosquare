@@ -218,6 +218,7 @@ func TestMembersHaveTheirCrossSectionAndTheirLength(t *testing.T) {
 
 func TestRoofWindowHasItsOutlineInAnElevation(t *testing.T) {
 	g := load(t, "detached-house")
+	g.Elements = slices.DeleteFunc(g.Elements, func(e *geometry.Element) bool { return e.On != nil }) // only the window of this test
 	roof := g.Roofs[0].Planes[0]
 	fit, ring := plane.Fit(roof.Ring), plane.PlanRing(roof.Ring)
 	low, high := ring.Bounds()
@@ -254,6 +255,37 @@ func TestRoofWindowHasItsOutlineInAnElevation(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("no elevation shows a window 800 wide and %.0f high", rise)
+	}
+}
+
+// What lies on the roof is seen from outside and from above, and a section goes through the hole of a window.
+func TestWhatLiesOnTheRoofIsDrawn(t *testing.T) {
+	count := func(g *geometry.Geometry, r Request, layer string) (most int) {
+		for _, s := range sheets(t, modelOf(t, g, "en", 0), r) {
+			n := 0
+			for _, x := range s.Drawing.Items {
+				if path, ok := x.(Path); ok && path.Look().Layer == layer {
+					n++
+				}
+			}
+			most = max(most, n)
+		}
+		return most
+	}
+	g := load(t, "detached-house")
+	elevation := Request{Types: []string{"elevation"}, Scale: 50}
+	if n := count(g, elevation, "A-SOLAR"); n != 0 {
+		t.Errorf("%d planned panels without being asked", n)
+	}
+	elevation.Planned = true
+	if n := count(g, elevation, "A-SOLAR"); n < 25 {
+		t.Errorf("%d panels in the elevations", n)
+	}
+	section := Request{Types: []string{"section"}, Scale: 50, Section: &[2][2]float64{{7600, -1000}, {7600, 10000}}} // through the window of a child
+	with := count(g, section, "A-OPENING")
+	g.Elements = slices.DeleteFunc(g.Elements, func(e *geometry.Element) bool { return e.On != nil })
+	if without := count(g, section, "A-OPENING"); with != without+1 {
+		t.Errorf("%d and %d pieces of windows in the sections", with, without)
 	}
 }
 

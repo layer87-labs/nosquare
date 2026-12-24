@@ -1,0 +1,7 @@
+elements:
+  - id: "e-solar-1"
+    name: "Solar panels south"
+    names: {de: "Solarmodule Süd"}
+    type: "core:solar_panels"
+    state: "planned"
+    panels: {roof: "e-roof", plane: "south", size: [1134, 1762], power: 440, upright: true, gap: 20, edge: 300, clearance: 200}

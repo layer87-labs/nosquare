@@ -90,6 +90,8 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.Handle("POST /buildings/{building}/found", s.handle(signedIn, entryLimit, s.writeFound))
 	page("GET /buildings/{building}/planning", signedIn, s.planningPage)
 	mux.Handle("POST /buildings/{building}/planning", s.handle(signedIn, entryLimit, s.writePlanning))
+	page("GET /buildings/{building}/solar", signedIn, s.solarPage)
+	mux.Handle("POST /buildings/{building}/solar", s.handle(signedIn, entryLimit, s.writeSolar))
 	page("GET /buildings/{building}/rooms/new", signedIn, s.roomPage)
 	mux.Handle("POST /buildings/{building}/rooms/new", s.handle(signedIn, entryLimit, s.writeRoom))
 	page("GET /buildings/{building}/todo", signedIn, s.todoPage)

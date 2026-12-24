@@ -206,6 +206,19 @@ type RoofPlane struct {
 	Material *string  `json:"material"`
 }
 
+// Panels are solar panels that fill one plane of a roof as far as they have their place.
+type Panels struct {
+	Roof      string     `json:"roof"`
+	Plane     string     `json:"plane"`
+	Size      [2]float64 `json:"size"`  // width and length of a panel, mm
+	Power     *float64   `json:"power"` // W of one panel
+	Upright   bool       `json:"upright"`
+	Gap       float64    `json:"gap"`       // between two panels
+	Edge      float64    `json:"edge"`      // to the edges of the roof
+	Clearance float64    `json:"clearance"` // around windows, chimneys and dormers
+	Without   [][2]int   `json:"without"`   // row and column of panels that were taken away
+}
+
 // Element is a stair, roof, beam, chimney or anything else that is neither room, wall nor opening.
 type Element struct {
 	ID string `json:"id"`
@@ -243,6 +256,8 @@ type Element struct {
 	Object string            `json:"object"` // free object: name of its template
 	Colors map[string]string `json:"colors"`
 	Mirror bool              `json:"mirror"`
+
+	Panels *Panels `json:"panels"`
 
 	Props map[string]any `json:"props"`
 	Note  string         `json:"note"`

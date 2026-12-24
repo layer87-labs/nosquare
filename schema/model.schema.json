@@ -88,9 +88,10 @@
             "storey",
             "underside",
             "eaves",
-            "ground"
+            "ground",
+            "slope"
           ],
-          "description": "zero of 'height'; default floor, on an element: underside. At the edge of a roof only eaves (default: the edge itself) or ground (the terrain)"
+          "description": "zero of 'height'; default floor, on an element: underside. At the edge of a roof only eaves (default: the edge itself, straight up), slope (from the edge up along the roof) or ground (the terrain)"
         },
         "align": {
           "enum": [
@@ -644,6 +645,23 @@
             }
           },
           "minItems": 1
+        },
+        "panels": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["roof", "plane", "size", "gap", "edge", "clearance"],
+          "description": "solar panels: they fill one plane of a roof as far as they have their place; lengths in mm",
+          "properties": {
+            "roof": {"$ref": "#/$defs/id"},
+            "plane": {"type": "string", "description": "id of the plane of the roof"},
+            "size": {"type": "array", "items": {"type": "number", "minimum": 200, "maximum": 5000}, "minItems": 2, "maxItems": 2, "description": "width and length of one panel"},
+            "power": {"type": "number", "exclusiveMinimum": 0, "maximum": 2000, "description": "W of one panel"},
+            "upright": {"type": "boolean", "description": "the length goes up the roof; else along it"},
+            "gap": {"type": "number", "minimum": 0, "maximum": 1000, "description": "between two panels"},
+            "edge": {"type": "number", "minimum": 0, "maximum": 5000, "description": "from the edges of the plane"},
+            "clearance": {"type": "number", "minimum": 0, "maximum": 5000, "description": "around windows, chimneys, dormers and whatever else stands out of the roof"},
+            "without": {"type": "array", "maxItems": 3000, "items": {"type": "array", "items": {"type": "integer", "minimum": 1}, "minItems": 2, "maxItems": 2}, "description": "panels that were taken away: row up the roof and column to the right, both from 1"}
+          }
         },
         "planes": {
           "type": "array",

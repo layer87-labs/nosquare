@@ -201,6 +201,7 @@ func Of(b *building.Building, g *geometry.Result, sel Selection, lang string) (*
 	}
 	c.openings()
 	doubled := c.fittings()
+	c.solar()
 	c.drainage()
 	c.surfaces()
 	c.outdoors()
@@ -611,7 +612,66 @@ func (c *counter) openings() {
 		}
 		all = append(all, pending{Line{Group: group, Type: o.Type, Name: c.typeName(o.Type), Size: size, Details: details}, room, observation.Weakest(classes...), o.ID})
 	}
-	c.bySize(all)
+	c.bySize(append(all, c.roofWindows()...))
+}
+
+// roofWindows are the windows in the slopes, also those that were entered by their corners.
+func (c *counter) roofWindows() []pending {
+	var all []pending
+	add := func(id, room string, width, height *float64, props map[string]any, state building.State, basis observation.Provenance) {
+		if state == building.Removed || !c.wanted(Windows, geometry.RoofWindowType, room) || !c.matches(props) {
+			return
+		}
+		kind := geometry.RoofWindowType
+		size := &Size{Width: width, Height: height}
+		c.expect(kind, i18n.T(c.lang, "width"), 1, width == nil)
+		c.expect(kind, i18n.T(c.lang, "height"), 1, height == nil)
+		c.expect(kind, property.Label(c.b.Registry, "core.glazing", c.lang), 1, props["core.glazing"] == nil)
+		var details []string
+		if value, _ := props["core.opening_kind"].(string); value != "" {
+			details = append(details, property.Text(c.b.Registry, "core.opening_kind", value, c.lang))
+		}
+		details = append(details, c.details(props, "core.glazing", "core.frame", "core.u_value", "core.shutter", "core.color", "core.manufacturer", "core.year")...)
+		if state != "" && state != building.Existing {
+			details = append(details, c.state(state))
+		}
+		all = append(all, pending{Line{Group: Windows, Type: kind, Name: c.typeName(kind), Size: size, Details: details}, room, basis, id})
+	}
+	for _, e := range c.g.Geometry.Elements {
+		if e.Type != geometry.RoofWindowType {
+			continue
+		}
+		var width, height *float64
+		if e.SizeProvenance != observation.Assumed {
+			width, height = pointer(math.Round(e.Size[0])), pointer(math.Round(e.Size[1]))
+		}
+		add(e.ID, deref(e.Room), width, height, e.Props, e.State, observation.Weakest(e.Provenance, e.SizeProvenance))
+	}
+	for _, r := range c.g.Geometry.Roofs {
+		if r.Type == geometry.RoofWindowType {
+			add(r.ID, "", nil, nil, r.Props, r.State, r.Provenance)
+		}
+	}
+	return all
+}
+
+func pointer(v float64) *float64 { return &v }
+
+// solar counts the panels on the roof.
+func (c *counter) solar() {
+	for _, f := range c.g.Geometry.Solar {
+		if len(f.Panels) == 0 || !c.wanted(Electrical, f.Type, "") || !c.matches(f.Props) {
+			continue
+		}
+		details := []string{fmt.Sprintf("%.0f × %.0f mm", min(f.Size[0], f.Size[1]), max(f.Size[0], f.Size[1]))}
+		if f.Power != nil {
+			details = append(details, fmt.Sprintf("%g W", *f.Power))
+		}
+		if f.State != "" && f.State != building.Existing {
+			details = append(details, c.state(f.State))
+		}
+		c.add(Line{Group: Electrical, Type: f.Type, Name: c.typeName(f.Type), Details: details}, "", float64(len(f.Panels)), f.Provenance, f.ID)
+	}
 }
 
 func (c *counter) state(s building.State) string {

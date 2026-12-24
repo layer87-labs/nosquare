@@ -4,7 +4,9 @@ import (
 	"cmp"
 	"math"
 	"slices"
+	"strconv"
 
+	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/plane"
 )
@@ -67,6 +69,7 @@ func (m *Model) siteDrawing(scale float64) *drawing {
 		k.At(x.ID)
 		free := k.Difference(m.inner(x.Ring), k.Grow(covered, 1))
 		c.outline(free.Simplify(1), ink("A-ROOF", "visible").of(x.roof.ID))
+		m.onRoof(c, geometry.OnRoof{Roof: x.roof.ID, Plane: x.ID}, free)
 		named = m.slope(c, x.RoofPlane, free, named)
 		covered = k.Union(covered, free)
 	}
@@ -110,6 +113,7 @@ func (m *Model) siteDrawing(scale float64) *drawing {
 		if !m.g.Site.Terrain.Determined {
 			d.notes = append(d.notes, word["terrain_unknown"])
 		}
+		d.notes = append(d.notes, m.solarNotes()...)
 		return d
 	}
 	if ground := m.g.Building.Ground; ground != nil && ground.Value != nil {
@@ -120,7 +124,58 @@ func (m *Model) siteDrawing(scale float64) *drawing {
 	} else {
 		d.notes = append(d.notes, word["terrain_unknown"])
 	}
+	d.notes = append(d.notes, m.solarNotes()...)
 	return d
+}
+
+// onRoof draws the windows and the solar panels of a slope as far as they are seen from above.
+func (m *Model) onRoof(c *Canvas, on geometry.OnRoof, free shape) {
+	for _, f := range m.solar() {
+		if f.OnRoof != on {
+			continue
+		}
+		style := ink("A-SOLAR", "thin").of(f.ID)
+		if f.State == building.Planned {
+			style.Dash = plannedDash
+		}
+		for _, x := range f.Panels {
+			top := m.kit.Intersection(m.inner(x.Solid.Top), free)
+			c.fill(top, tint(m.colorOf(f.Type), 0.18), "A-SOLAR")
+			c.outline(top, style)
+			c.take(top, 0.5, 0.1)
+		}
+	}
+	for _, e := range m.elements {
+		if e.On == nil || *e.On != on {
+			continue
+		}
+		for _, s := range e.Solids {
+			top := m.kit.Intersection(m.inner(s.Top), free)
+			c.fill(top, "#dcebf5", "A-GLAZING")
+			c.outline(top, ink("A-GLAZING", "thin").of(e.ID))
+			c.take(top, 1, 0.3)
+		}
+	}
+}
+
+// solarNotes say how many panels there are and what nobody has looked at.
+func (m *Model) solarNotes() []string {
+	var notes []string
+	for _, f := range m.solar() {
+		key, power := "solar_count", ""
+		if f.Power != nil {
+			key, power = "solar_power", m.numbers.decimal(*f.Power*float64(len(f.Panels))/1000, 2)
+		}
+		note := m.t.fill(key, "name", cmp.Or(m.name(f.Named), m.typeName(f.Type)), "count", strconv.Itoa(len(f.Panels)), "power", power)
+		if f.State == building.Planned {
+			note += ", " + m.t.word["planned"]
+		}
+		notes = append(notes, note+".")
+	}
+	if notes != nil {
+		notes = append(notes, m.t.word["solar_note"])
+	}
+	return notes
 }
 
 // slope draws an arrow down a roof with its pitch, and the levels of the highest and the lowest edge. Named are the

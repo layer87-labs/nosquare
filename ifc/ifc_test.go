@@ -124,7 +124,7 @@ func TestBodiesAreClosedAndLookOutwards(t *testing.T) {
 func TestOnlyWhatStandsIsWritten(t *testing.T) {
 	g := load(t, "detached-house")
 	_, all := export(t, g, Options{})
-	want := Count{Storeys: 2, Spaces: 11, Walls: 34, Openings: 25, Windows: 13, Doors: 10, Slabs: 11, Roofs: 1, Stairs: 1, Elements: 9}
+	want := Count{Storeys: 2, Spaces: 11, Walls: 34, Openings: 25, Windows: 16, Doors: 10, Slabs: 11, Roofs: 1, Stairs: 1, Elements: 9}
 	if all != want {
 		t.Errorf("%+v", all)
 	}
@@ -132,6 +132,11 @@ func TestOnlyWhatStandsIsWritten(t *testing.T) {
 	_, less := export(t, g, Options{})
 	if less.Walls != 33 || less.Openings != 25-len(g.Walls[0].Openings) {
 		t.Errorf("without a wall %+v", less)
+	}
+	// the panels are only planned; once they lie on the roof they are written
+	g.Solar[0].State = "existing"
+	if _, more := export(t, g, Options{}); more.Elements != 10 {
+		t.Errorf("with panels %+v", more)
 	}
 }
 

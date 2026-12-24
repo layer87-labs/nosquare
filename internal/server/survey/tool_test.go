@@ -70,8 +70,8 @@ func TestEditTheModel(t *testing.T) {
 		"difference.changed.1.id", "r-living", "difference.changed.1.fields.name.before", "Living room", "difference.changed.1.fields.name.after", "Salon",
 		"difference.changed.1.fields.props.after", `map[core.use:living home.floor:oak]`,
 		"difference.changed.2.id", "s-ground", "difference.changed.2.fields.name.after", "Below",
-		"difference.observations.added", 4, "after.observations", 1207, "findings.counts.contradictions", 0)
-	if r.Summary.Observations != 1207 || len(r.Geometry) == 0 || !strings.Contains(string(r.Files["model/elements/fixtures.yaml"]), "e-bench-1") {
+		"difference.observations.added", 4, "after.observations", 1218, "findings.counts.contradictions", 0)
+	if r.Summary.Observations != 1218 || len(r.Geometry) == 0 || !strings.Contains(string(r.Files["model/elements/fixtures.yaml"]), "e-bench-1") {
 		t.Errorf("the new state is not complete: %+v", r.Summary)
 	}
 	if got, want := fmt.Sprint(r.Summary.Changes), "map[element:{1 0 0} observation:{4 0 0} opening:{0 1 0} room:{0 1 0} storey:{0 1 0}]"; got != want {
@@ -86,7 +86,7 @@ func TestEditTheModel(t *testing.T) {
 
 	// removing it takes its measurements along, and nothing else
 	answer, gone := asked(t, p, r.Files, edits(`{"op":"remove","kind":"element","id":"e-bench-1"}`))
-	expect(t, answer, "difference.removed.0.id", "e-bench-1", "difference.observations.removed", 4, "after.observations", 1203,
+	expect(t, answer, "difference.removed.0.id", "e-bench-1", "difference.observations.removed", 4, "after.observations", 1214,
 		"remarks.0", "4 observations of the removed objects are removed too")
 	if strings.Contains(string(gone.Files["observations/2026-12-23-sheet.jsonl"]), "e-bench-1") {
 		t.Error("a measurement of the removed object is still there")
@@ -139,7 +139,7 @@ func TestMeasurementsThroughTools(t *testing.T) {
 	answer, r := asked(t, p, files, add(near, false))
 	expect(t, answer, "needs_confirmation", false, "observations.0.id", "o-2026-12-23-ai-001", "observations.0.by", "Ada", "observations.0.value", 6402,
 		"difference.observations.added", 1)
-	if r.Summary.Observations != 1204 {
+	if r.Summary.Observations != 1215 {
 		t.Errorf("%d observations", r.Summary.Observations)
 	}
 	// Threat: a value far from what was expected goes in unseen.
@@ -195,8 +195,8 @@ func TestPages(t *testing.T) {
 			break
 		}
 	}
-	if len(seen) != 1203 {
-		t.Errorf("%d observations on all pages, want 1203", len(seen))
+	if len(seen) != 1214 {
+		t.Errorf("%d observations on all pages, want 1214", len(seen))
 	}
 }
 

@@ -71,6 +71,7 @@ func wall(b *building.Building, room string, along, height float64) planning.Pla
 
 func TestPlanALineBuildItAndTakeItBack(t *testing.T) {
 	files := house(t)
+	delete(files, "model/elements/solar.yaml") // nothing planned yet
 	before, _ := derive(t, files)
 	line := planning.Line{Type: "elec:cable", Size: ptr(2.5), Name: "Charger",
 		From: planning.End{Type: "elec:socket", Place: wall(before, "r-kitchen", 500, 300)},

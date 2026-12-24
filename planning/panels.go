@@ -1,0 +1,402 @@
+package planning
+
+import (
+	"cmp"
+	"fmt"
+	"math"
+	"slices"
+
+	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/canon"
+	"github.com/layer87-labs/nosquare/fault"
+	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/i18n"
+)
+
+// A size of panel that many makers have, as a suggestion for somebody who has not chosen one. Nothing takes it by itself.
+const (
+	UsualWidth  = 1134.0 // mm
+	UsualLength = 1762.0
+	UsualPower  = 440.0 // W
+)
+
+// What is kept free when nobody says otherwise, in mm.
+const (
+	UsualGap       = 20.0
+	UsualEdge      = 300.0
+	UsualClearance = 200.0
+)
+
+// PanelsNote is shown wherever planned solar panels are.
+const PanelsNote = "The panels only show what fits on the roof. The structure, the fixing, wind and snow loads and the electrical design have not been looked at: have a professional check them."
+
+// Panels is one field of solar panels on one plane of a roof. The panels find their places themselves.
+type Panels struct {
+	ID        string   `json:"id,omitempty" jsonschema:"a planned field to change; what is left out stays. Empty: a new one"`
+	Name      string   `json:"name,omitempty"`
+	Roof      string   `json:"roof,omitempty" jsonschema:"id of the roof, as read_plan lists it under roofs; needed for a new field"`
+	Plane     string   `json:"plane,omitempty" jsonschema:"id of the plane of this roof; needed for a new field"`
+	Width     *float64 `json:"width,omitempty" jsonschema:"mm, the short side of a panel; needed for a new field. Ask the person; 1134 is usual"`
+	Length    *float64 `json:"length,omitempty" jsonschema:"mm, the long side of a panel; needed for a new field. Ask the person; 1762 is usual"`
+	Power     *float64 `json:"power,omitempty" jsonschema:"W of one panel, when the person knows it"`
+	Upright   *bool    `json:"upright,omitempty" jsonschema:"true, the default: the long side goes up the roof; false: along it"`
+	Gap       *float64 `json:"gap,omitempty" jsonschema:"mm between two panels, default 20"`
+	Edge      *float64 `json:"edge,omitempty" jsonschema:"mm to the edges of the roof, default 300"`
+	Clearance *float64 `json:"clearance,omitempty" jsonschema:"mm around roof windows, chimneys and dormers, default 200"`
+	TakeAway  [][2]int `json:"take_away,omitempty" jsonschema:"panels to leave out, each as row up the roof and column to the right, as read_plan has them"`
+	PutBack   [][2]int `json:"put_back,omitempty" jsonschema:"places left out before that get their panel again"`
+	Clear     []string `json:"clear,omitempty" jsonschema:"name or power to empty"`
+}
+
+func (e *editor) findField(id string) (string, *canon.Node, error) {
+	for _, name := range e.names("model/", ".yaml") {
+		root, err := e.root(name)
+		if err != nil {
+			return "", nil, err
+		}
+		for _, x := range items(root, "elements") {
+			if text(x, "id") == id {
+				return name, x, nil
+			}
+		}
+	}
+	return "", nil, fault.New(fault.Ref, id, "there are no planned solar panels of this id")
+}
+
+const plannedPanels = "model/elements/planned-panels.yaml"
+
+func (e *editor) panels(p *Panels, done *Done) error {
+	if err := e.checkName(p.Name); err != nil {
+		return err
+	}
+	now := building.Panels{Upright: true, Gap: UsualGap, Edge: UsualEdge, Clearance: UsualClearance}
+	var object *canon.Node
+	if p.ID != "" {
+		old := e.b.Element(p.ID)
+		if old == nil || old.Panels == nil || old.State != building.Planned {
+			return fault.New(fault.Ref, p.ID, "there are no planned solar panels of this id")
+		}
+		var err error
+		if _, object, err = e.findField(p.ID); err != nil {
+			return err
+		}
+		now = *old.Panels
+	} else if p.Roof == "" || p.Plane == "" || p.Width == nil || p.Length == nil {
+		return fault.New(fault.Usage, "panels", "new panels need the roof and its plane, and the width and length of a panel")
+	}
+	before := now
+	now.Roof, now.Plane = cmp.Or(p.Roof, now.Roof), cmp.Or(p.Plane, now.Plane)
+	if p.Width != nil {
+		now.Size[0] = *p.Width
+	}
+	if p.Length != nil {
+		now.Size[1] = *p.Length
+	}
+	if now.Size[0] > now.Size[1] { // width is the short side
+		now.Size[0], now.Size[1] = now.Size[1], now.Size[0]
+	}
+	if p.Power != nil {
+		now.Power = p.Power
+	}
+	if p.Upright != nil {
+		now.Upright = *p.Upright
+	}
+	for _, v := range []struct {
+		from *float64
+		to   *float64
+	}{{p.Gap, &now.Gap}, {p.Edge, &now.Edge}, {p.Clearance, &now.Clearance}} {
+		if v.from != nil {
+			*v.to = *v.from
+		}
+	}
+	for _, v := range []struct {
+		value, low, high float64
+		place            string
+	}{
+		{now.Size[0], 200, 5000, "width"}, {now.Size[1], 200, 5000, "length"}, {now.Gap, 0, 1000, "gap"}, {now.Edge, 0, 5000, "edge"},
+		{now.Clearance, 0, 5000, "clearance"},
+	} {
+		if !(v.value >= v.low && v.value <= v.high) {
+			return fault.New(fault.Usage, v.place, "this has to lie between %g and %g mm", v.low, v.high)
+		}
+	}
+	if now.Power != nil && !(*now.Power > 0 && *now.Power <= 2000) {
+		return fault.New(fault.Usage, "power", "the power of a panel lies between 1 and 2000 W")
+	}
+	if !slices.ContainsFunc(Slopes(e.b, e.g, ""), func(s Slope) bool { return s.Roof == now.Roof && s.Plane == now.Plane }) {
+		return fault.New(fault.Ref, now.Roof, "this roof or its plane is not there, or its corners are not known yet")
+	}
+	// another layout has other rows and columns
+	if now.Roof != before.Roof || now.Plane != before.Plane || now.Size != before.Size || now.Upright != before.Upright ||
+		now.Gap != before.Gap || now.Edge != before.Edge || now.Clearance != before.Clearance {
+		now.Without = nil
+		if len(p.TakeAway)+len(p.PutBack) > 0 {
+			return fault.New(fault.Usage, "take_away", "change the layout first; the panels get new rows and columns with it")
+		}
+	}
+	if len(p.TakeAway)+len(p.PutBack) > 0 {
+		i := slices.IndexFunc(e.g.Solar, func(f *geometry.SolarField) bool { return f.ID == p.ID && p.ID != "" })
+		if i < 0 {
+			return fault.New(fault.Usage, "take_away", "single panels can be left out once the field is there")
+		}
+		has := func(list []geometry.Panel, at [2]int) bool {
+			return slices.ContainsFunc(list, func(x geometry.Panel) bool { return x.Row == at[0] && x.Column == at[1] })
+		}
+		now.Without = slices.Clone(now.Without)
+		for _, at := range p.TakeAway {
+			if !has(e.g.Solar[i].Panels, at) {
+				return fault.New(fault.Ref, "take_away", "there is no panel in row %d, column %d", at[0], at[1])
+			}
+			now.Without = append(now.Without, at)
+		}
+		for _, at := range p.PutBack {
+			if !slices.Contains(now.Without, at) {
+				return fault.New(fault.Ref, "put_back", "no panel was left out in row %d, column %d", at[0], at[1])
+			}
+			now.Without = slices.DeleteFunc(now.Without, func(x [2]int) bool { return x == at })
+		}
+		slices.SortFunc(now.Without, func(a, b [2]int) int { return cmp.Or(cmp.Compare(a[0], b[0]), cmp.Compare(a[1], b[1])) })
+		now.Without = slices.Compact(now.Without)
+	}
+	name := p.Name
+	for _, field := range p.Clear {
+		switch field {
+		case "name":
+			name = ""
+			if object != nil {
+				object.Delete("name")
+				object.Delete("names")
+			}
+		case "power":
+			now.Power = nil
+		default:
+			return fault.New(fault.Usage, "clear", "only name and power can be emptied")
+		}
+	}
+	value := map[string]any{"roof": now.Roof, "plane": now.Plane, "size": now.Size, "upright": now.Upright, "gap": now.Gap,
+		"edge": now.Edge, "clearance": now.Clearance}
+	if now.Power != nil {
+		value["power"] = *now.Power
+	}
+	if len(now.Without) > 0 {
+		value["without"] = now.Without
+	}
+	if object != nil {
+		node, err := canon.FromValue(value)
+		if err != nil {
+			return err
+		}
+		object.Set("panels", node)
+		if name != "" {
+			object.Delete("names")
+			object.Set("name", canon.NewString(name))
+		}
+		done.Created = []string{p.ID}
+		return nil
+	}
+	if _, ok := e.files[plannedPanels]; !ok && e.roots[plannedPanels] == nil {
+		root, err := canon.FromValue(map[string]any{"elements": []any{}})
+		if err != nil {
+			return err
+		}
+		e.roots[plannedPanels] = root
+	}
+	id := e.next("e-plan-")
+	field := map[string]any{"id": id, "type": geometry.SolarType, "state": "planned", "panels": value}
+	if name != "" {
+		field["name"] = name
+	}
+	done.Created = []string{id}
+	return e.push(plannedPanels, "elements", field)
+}
+
+func isField(x *building.Element) bool { return x != nil && x.Panels != nil }
+
+func (e *editor) dropField(id string, done *Done) error {
+	name, _, err := e.findField(id)
+	if err != nil {
+		return err
+	}
+	e.drop(name, "elements", id)
+	done.Removed = append(done.Removed, id)
+	return e.forget(map[string]bool{id: true})
+}
+
+// Field is one planned field of solar panels.
+type Field struct {
+	ID        string   `json:"id"`
+	Name      string   `json:"name,omitempty"`
+	Roof      string   `json:"roof"`
+	Plane     string   `json:"plane"`
+	Where     string   `json:"where"` // the plane in words
+	Count     int      `json:"count"`
+	Width     float64  `json:"width"` // mm, the short side
+	Length    float64  `json:"length"`
+	Upright   bool     `json:"upright"`
+	Power     *float64 `json:"power,omitempty"`     // W of one panel
+	Kilowatts *float64 `json:"kilowatts,omitempty"` // of all together
+	Gap       float64  `json:"gap"`
+	Edge      float64  `json:"edge"`
+	Clearance float64  `json:"clearance"`
+	Rows      []Row    `json:"rows,omitempty"`
+	Without   [][2]int `json:"without,omitempty"`   // row and column of the places left out
+	KeptFree  []string `json:"kept_free,omitempty"` // what the panels go around
+	Known     bool     `json:"known"`               // false: the roof has no place yet
+}
+
+// Row says which columns of a row have a panel.
+type Row struct {
+	Row     int   `json:"row"`
+	Columns []int `json:"columns"`
+}
+
+// Slope is a plane of a roof on which panels could lie.
+type Slope struct {
+	Roof   string  `json:"roof"`
+	Plane  string  `json:"plane"`
+	Number int     `json:"number"` // from 1 on, over all roofs
+	Name   string  `json:"name"`   // which way it faces, if north is recorded
+	Pitch  float64 `json:"pitch_deg"`
+	Area   float64 `json:"area"` // m²
+}
+
+var compass = []string{"north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"}
+
+// Slopes are the planes of the roofs in words.
+func Slopes(b *building.Building, g *geometry.Geometry, lang string) []Slope {
+	result := []Slope{}
+	names := map[string]int{}
+	for _, r := range g.Roofs {
+		if r.Type == geometry.RoofWindowType || r.State == building.Removed || b.Registry.Describe(r.Type, "element").Appearance == "glass" {
+			continue
+		}
+		for _, x := range r.Planes {
+			name := i18n.T(lang, "sloping side")
+			switch {
+			case x.Azimuth == nil || x.Pitch < 1:
+				name = i18n.T(lang, "flat roof")
+			case g.Building.North != nil:
+				turn := math.Mod(math.Round((*g.Building.North-*x.Azimuth)*10)/10+720+22.5, 360)
+				name = i18n.T(lang, "faces "+compass[int(turn/45)])
+			}
+			names[name]++
+			result = append(result, Slope{r.ID, x.ID, len(result) + 1, name, x.Pitch, x.Area})
+		}
+	}
+	for i := range result { // those with the same name are told apart by their number
+		if names[result[i].Name] > 1 {
+			result[i].Name += fmt.Sprintf(" (%d)", result[i].Number)
+		}
+	}
+	return result
+}
+
+// Picture is a side of a roof seen at right angles, to the right along it and up the slope, in mm from its lower left.
+type Picture struct {
+	Size     [2]float64     `json:"size"`
+	Outline  [][2]float64   `json:"outline"`
+	KeptFree [][][2]float64 `json:"kept_free"`
+	Panels   []PanelPlace   `json:"panels"`
+	Without  []PanelPlace   `json:"without"`
+}
+
+// PanelPlace is a panel in a picture, with its lower left corner.
+type PanelPlace struct {
+	Row    int        `json:"row"`
+	Column int        `json:"column"`
+	At     [2]float64 `json:"at"`
+	Size   [2]float64 `json:"size"`
+}
+
+// PictureOf draws a field of panels on its side of the roof, or nil when nobody knows where that is.
+func PictureOf(g *geometry.Geometry, id string) *Picture {
+	i := slices.IndexFunc(g.Solar, func(f *geometry.SolarField) bool { return f.ID == id })
+	if i < 0 {
+		return nil
+	}
+	f := g.Solar[i]
+	for _, r := range g.Roofs {
+		for k := range r.Planes {
+			if r.ID != f.Roof || r.Planes[k].ID != f.Plane {
+				continue
+			}
+			flat := r.Planes[k].Flat()
+			low, high := [2]float64{math.Inf(1), math.Inf(1)}, [2]float64{math.Inf(-1), math.Inf(-1)}
+			for _, p := range r.Planes[k].Ring {
+				at := flat(p)
+				for n := range 2 {
+					low[n], high[n] = min(low[n], at[n]), max(high[n], at[n])
+				}
+			}
+			ring := func(points []geometry.Point3) [][2]float64 {
+				result := make([][2]float64, len(points))
+				for n, p := range points {
+					at := flat(p)
+					result[n] = [2]float64{math.Round(at[0] - low[0]), math.Round(at[1] - low[1])}
+				}
+				return result
+			}
+			places := func(panels []geometry.Panel) []PanelPlace {
+				result := make([]PanelPlace, len(panels))
+				for n, p := range panels {
+					result[n] = PanelPlace{p.Row, p.Column, ring(p.Solid.Bottom[:1])[0], f.Size}
+				}
+				return result
+			}
+			picture := &Picture{Size: [2]float64{math.Round(high[0] - low[0]), math.Round(high[1] - low[1])}, Outline: ring(r.Planes[k].Ring),
+				Panels: places(f.Panels), Without: places(f.Without)}
+			for _, x := range f.KeptFree {
+				picture.KeptFree = append(picture.KeptFree, ring(x.Ring))
+			}
+			return picture
+		}
+	}
+	return nil
+}
+
+// fields are the planned fields of panels.
+func fields(b *building.Building, g *geometry.Geometry, lang string, slopes []Slope) []Field {
+	result := []Field{}
+	for _, x := range b.Elements {
+		if !isField(x) || x.State != building.Planned {
+			continue
+		}
+		p := x.Panels
+		f := Field{ID: x.ID, Name: cmp.Or(x.Names[i18n.Language(lang)], value(x.Name)), Roof: p.Roof, Plane: p.Plane, Where: p.Plane,
+			Width: min(p.Size[0], p.Size[1]), Length: max(p.Size[0], p.Size[1]), Upright: p.Upright, Power: p.Power, Gap: p.Gap, Edge: p.Edge,
+			Clearance: p.Clearance}
+		for _, s := range slopes {
+			if s.Roof == p.Roof && s.Plane == p.Plane {
+				f.Where = s.Name
+			}
+		}
+		if i := slices.IndexFunc(g.Solar, func(s *geometry.SolarField) bool { return s.ID == x.ID }); i >= 0 {
+			derived := g.Solar[i]
+			f.Known, f.Count = true, len(derived.Panels)
+			for _, panel := range derived.Panels {
+				if len(f.Rows) == 0 || f.Rows[len(f.Rows)-1].Row != panel.Row {
+					f.Rows = append(f.Rows, Row{Row: panel.Row})
+				}
+				last := &f.Rows[len(f.Rows)-1]
+				last.Columns = append(last.Columns, panel.Column)
+			}
+			for _, panel := range derived.Without {
+				f.Without = append(f.Without, [2]int{panel.Row, panel.Column})
+			}
+			for _, k := range derived.KeptFree {
+				name := k.ID
+				if e := b.Element(k.ID); e != nil {
+					words := b.Registry.Describe(e.Type, "element").Names
+					name = cmp.Or(e.Names[i18n.Language(lang)], value(e.Name), words[i18n.Language(lang)], words["en"], k.ID)
+				}
+				f.KeptFree = append(f.KeptFree, name)
+			}
+			if p.Power != nil {
+				all := math.Round(*p.Power*float64(f.Count)) / 1000
+				f.Kilowatts = &all
+			}
+		}
+		result = append(result, f)
+	}
+	return result
+}

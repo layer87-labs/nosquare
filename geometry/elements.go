@@ -24,12 +24,14 @@ func (w *work) elements() {
 		}
 		var result *Element
 		switch {
-		case len(e.Planes) > 0 || len(e.Flights) > 0 || len(e.Slabs) > 0:
+		case len(e.Planes) > 0 || len(e.Flights) > 0 || len(e.Slabs) > 0 || e.Panels != nil:
 			continue
 		case len(e.Line) > 0 || e.Over != "":
 			result = w.member(e, openings)
 		case e.Type == NicheType:
 			result = w.recess(e)
+		case e.Type == RoofWindowType && e.Placement != nil && (e.Placement.Host.Room != "" || len(e.Placement.Host.Edge) == 2):
+			result = w.roofWindow(e)
 		case len(e.Run) > 0:
 			result = w.beam(e)
 		case e.Object != "":
@@ -63,6 +65,9 @@ func (w *work) elementStoreys(e *building.Element, result *Element) (string, []s
 	if result.Room != nil {
 		storey = w.b.Owner(*result.Room)
 	}
+	if result.Room == nil && len(e.Passes) == 0 && len(w.b.Storeys) > 0 {
+		storey = w.b.Storeys[len(w.b.Storeys)-1].ID // on the roof
+	}
 	if len(e.Passes) == 0 {
 		return storey, []string{storey}
 	}
@@ -79,8 +84,12 @@ func (w *work) boxed(e *building.Element) *Element {
 	}
 	size, provenance := w.sizes(e.ID, e.Type)
 	z := at.position[2]
+	room := &at.room
+	if *room == "" { // on the roof
+		room = w.roomBelow(at.position)
+	}
 	return &Element{
-		Room: &at.room, Position: at.position, Direction: vector4(at.u), Size: size, SizeProvenance: provenance,
+		Room: room, Position: at.position, Direction: vector4(at.u), Size: size, SizeProvenance: provenance,
 		Solids: []Solid{w.flatPrism("body", at.box(size[0], size[1]), z, z+size[2])},
 		Sigma:  &at.sigma, Provenance: at.provenance, Determined: at.determined,
 	}

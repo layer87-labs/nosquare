@@ -173,7 +173,7 @@ type NewFixture struct {
 	Corner, Edge           string
 	Distance, Width, Depth float64
 	Height                 float64 // 0: the height of the room
-	Sill                   float64 // niche: floor to its lower edge
+	Sill                   float64 // niche and roof window: floor to its lower edge
 	Assumed                bool
 	Evidence, Date         string
 }
@@ -207,7 +207,11 @@ func (c *Catalogue) AddFixture(ctx context.Context, store building.Store, f NewF
 	if anchor != ends[0] && anchor != ends[1] || f.Edge != "near" && f.Edge != "far" {
 		return nil, fault.New(fault.Ref, room.ID, "the corner is one end of the wall, and the edge is near or far")
 	}
-	if !(f.Width > 0 && f.Depth > 0 && f.Distance >= 0) {
+	niche, window := f.Type == geometry.NicheType, f.Type == geometry.RoofWindowType
+	if window && !(f.Width > 0 && f.Height > 0 && f.Sill > 0 && f.Distance >= 0) {
+		return nil, fault.New(fault.Usage, "", "a roof window needs its width, its height up the slope and the sill, all positive")
+	}
+	if !window && !(f.Width > 0 && f.Depth > 0 && f.Distance >= 0) {
 		return nil, fault.New(fault.Usage, "", "width and depth must be positive, the distance not negative")
 	}
 	along := f.Distance + f.Width/2
@@ -215,7 +219,6 @@ func (c *Catalogue) AddFixture(ctx context.Context, store building.Store, f NewF
 		along = f.Distance - f.Width/2
 	}
 	height := f.Height
-	niche := f.Type == geometry.NicheType
 	if niche && !(height > 0 && f.Sill >= 0) {
 		return nil, fault.New(fault.Usage, "", "a niche needs its height, and the sill is not negative")
 	}
@@ -277,6 +280,9 @@ func (c *Catalogue) AddFixture(ctx context.Context, store building.Store, f NewF
 		param string
 		value float64
 	}{{"width", f.Width}, {"depth", f.Depth}, {"height", height}} {
+		if window && d.param == "depth" {
+			continue
+		}
 		r := newRow()
 		r.text("kind", string(observation.Dimension))
 		r.text("target", id)
@@ -284,7 +290,7 @@ func (c *Catalogue) AddFixture(ctx context.Context, store building.Store, f NewF
 		r.number("value", d.value)
 		rows = append(rows, common(r))
 	}
-	if niche { // asked again as such, so that the sheet can correct each on its own
+	if niche || window { // asked again as such, so that the sheet can correct each on its own
 		for _, d := range []struct {
 			param string
 			value float64

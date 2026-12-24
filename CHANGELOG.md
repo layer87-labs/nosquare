@@ -2,6 +2,16 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## Unreleased
+
+### Solar panels and roof windows
+
+- Lay solar panels on a side of the roof: choose the side and the size of a panel and see how many fit. They keep away from the edges and go around roof windows, chimneys and dormers. Single ones can be left out. In the browser under **Planning**, on the command line (`nosquare planned apply`) and for AI clients (`change_plan`).
+- The panels are in the 3D view, the elevations, the roof plan and the list of quantities, marked as planned until you say that they are built.
+- It is what fits, nothing more: structure, fixing, wind, snow and the electrical design are not looked at.
+- Roof windows lie in the slope and open the roof, in 3D and in sections. They can be entered from the room or on the roof, measuring sheets ask for them, and they are counted.
+- The format of `geometry.json` is 1.7, see [geometry-format.md](https://github.com/layer87-labs/nosquare/blob/main/docs/geometry-format.md). What an older version does with such buildings is under [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback).
+
 ## 0.7.0 — 2026-12-24
 
 Two migrations, see [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback).

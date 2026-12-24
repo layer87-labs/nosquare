@@ -7,7 +7,7 @@
 <div id="beside">
 <ul class="legend"><li><svg viewBox="0 0 40 8" width="40" height="8" aria-hidden="true"><path d="M0 4h40" stroke="currentColor" stroke-width="1.5" opacity=".45"/></svg> {{.T "planning.legend_existing"}}</li>
 <li><svg viewBox="0 0 40 8" width="40" height="8" aria-hidden="true"><path d="M0 4h40" stroke="currentColor" stroke-width="3" stroke-dasharray="7 4"/></svg> {{.T "planning.legend_planned"}}</li></ul>
-{{if or .Data.Lines .Data.Devices}}<p><a class="btn" href="/buildings/{{$b.ID}}/view#states=existing,planned&amp;mode=xray" data-tab>{{.T "planning.show_3d"}}</a></p>{{end}}
+{{if or .Data.Lines .Data.Devices .Data.Panels}}<p><a class="btn" href="/buildings/{{$b.ID}}/view#states=existing,planned&amp;mode=xray" data-tab>{{.T "planning.show_3d"}}</a></p>{{end}}
 <details class="caveat muted small"><summary>{{.T "planning.note_short"}}</summary><p>{{.Data.Note}}</p></details>
 </div>
 {{if $b.CanWrite}}<form method="post" action="{{$address}}" id="plansave" hidden><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do"><input type="hidden" name="request"></form>{{end}}
@@ -26,9 +26,12 @@
 {{if $b.CanWrite}}<div class="row"><form method="post" action="{{$address}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="built"><input type="hidden" name="id" value="{{.ID}}"><button class="btn">{{$.T "planning.built"}}</button></form>
 <form method="post" action="{{$address}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="remove"><input type="hidden" name="id" value="{{.ID}}"><button class="btn">{{$.T "planning.remove"}}</button></form></div>{{end}}</div>{{end}}
 </section>{{end}}
+<section class="card"><h2>{{.T "solar.title"}}</h2>
+{{range .Data.Panels}}<div class="planned"><p><strong>{{or .Name .Where}}</strong>{{if .Known}} · {{$.T "solar.count" "n" (print .Count)}}{{end}}</p></div>{{else}}<p class="muted">{{.T "solar.about"}}</p>{{end}}
+<p><a class="btn" href="/buildings/{{$b.ID}}/solar">{{.T "solar.open"}}</a></p></section>
 {{if .Data.Material}}<section class="card"><h2>{{.T "planning.material"}}</h2><p class="muted small">{{.T "planning.material_about"}} {{.Data.Note}}</p>
 <table><tbody>{{range .Data.Material}}<tr><td>{{.What}}</td><td class="num">{{.Quantity}}</td></tr>{{end}}</tbody></table></section>{{end}}
-{{if and $b.CanWrite (or .Data.Lines .Data.Devices)}}<div class="quiet"><details><summary>{{.T "planning.all_built"}}</summary><form method="post" action="{{$address}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="built">{{range .Data.Lines}}<input type="hidden" name="id" value="{{.ID}}">{{end}}{{range .Data.Devices}}<input type="hidden" name="id" value="{{.ID}}">{{end}}
+{{if and $b.CanWrite (or .Data.Lines .Data.Devices .Data.Panels)}}<div class="quiet"><details><summary>{{.T "planning.all_built"}}</summary><form method="post" action="{{$address}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="built">{{range .Data.Lines}}<input type="hidden" name="id" value="{{.ID}}">{{end}}{{range .Data.Devices}}<input type="hidden" name="id" value="{{.ID}}">{{end}}{{range .Data.Panels}}<input type="hidden" name="id" value="{{.ID}}">{{end}}
 <p class="muted small">{{.T "planning.all_built_about"}}</p><button class="btn">{{.T "planning.built_confirm"}}</button></form></details>
 <details><summary>{{.T "planning.discard"}}</summary><form method="post" action="{{$address}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="discard">
 <label class="inline"><input type="checkbox" name="sure" value="1" required> {{.T "planning.discard_sure"}}</label> <button class="btn">{{.T "planning.discard"}}</button></form></details></div>{{end}}

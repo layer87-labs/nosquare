@@ -13,3 +13,6 @@ elements:
     planes:
       - {id: "south", points: ["p-roof-1", "p-roof-2", "p-roof-3", "p-roof-4"], material: "clay tiles"}
       - {id: "north", points: ["p-roof-4", "p-roof-3", "p-roof-5", "p-roof-6"], material: "clay tiles"}
+  - {id: "e-window-child-1", name: "Window south", names: {de: "Dachfenster Süd"}, type: "core:roof_window", placement: {host: {room: "r-child-1", edge: ["p-child-1-1", "p-child-1-2"]}, anchor: "p-child-1-1"}, props: {core.glazing: "triple", core.opening_kind: "tilt"}}
+  - {id: "e-window-bath", name: "Window bath", names: {de: "Dachfenster Bad"}, type: "core:roof_window", placement: {host: {room: "r-bath", edge: ["p-bath-4", "p-bath-5"]}, anchor: "p-bath-5"}, props: {core.glazing: "triple", core.opening_kind: "tilt"}}
+  - {id: "e-window-landing", name: "Window landing", names: {de: "Dachfenster Flur"}, type: "core:roof_window", placement: {host: {element: "e-roof", edge: ["p-roof-5", "p-roof-6"]}, anchor: "p-roof-6", from: "slope"}, props: {core.glazing: "triple"}}

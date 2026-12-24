@@ -1,0 +1,11 @@
+{"id": "o-roof-window-01", "kind": "dimension", "target": "e-window-child-1", "param": "offset", "value": 1880, "sigma": 5, "instrument": "tape", "source": "survey", "time": "2026-12-12"}
+{"id": "o-roof-window-02", "kind": "dimension", "target": "e-window-child-1", "param": "sill_height", "value": 1450, "sigma": 5, "instrument": "tape", "source": "survey", "time": "2026-12-12"}
+{"id": "o-roof-window-03", "kind": "dimension", "target": "e-window-child-1", "param": "width", "value": 660, "sigma": 5, "instrument": "tape", "source": "survey", "time": "2026-12-12"}
+{"id": "o-roof-window-04", "kind": "dimension", "target": "e-window-child-1", "param": "height", "value": 1180, "sigma": 5, "instrument": "tape", "source": "survey", "time": "2026-12-12"}
+{"id": "o-roof-window-05", "kind": "dimension", "target": "e-window-bath", "param": "offset", "value": 1820, "sigma": 5, "instrument": "tape", "source": "survey", "time": "2026-12-12"}
+{"id": "o-roof-window-06", "kind": "dimension", "target": "e-window-bath", "param": "sill_height", "value": 1400, "sigma": 5, "instrument": "tape", "source": "survey", "time": "2026-12-12"}
+{"id": "o-roof-window-07", "kind": "dimension", "target": "e-window-bath", "param": "width", "value": 660, "sigma": 5, "instrument": "tape", "source": "survey", "time": "2026-12-12"}
+{"id": "o-roof-window-08", "kind": "dimension", "target": "e-window-bath", "param": "height", "value": 1180, "sigma": 5, "instrument": "tape", "source": "survey", "time": "2026-12-12"}
+{"id": "o-roof-window-09", "kind": "position", "target": "e-window-landing", "along": 5665, "height": 1900, "depth": 0, "sigma": 5, "instrument": "tape", "source": "survey", "time": "2026-12-12"}
+{"id": "o-roof-window-10", "kind": "dimension", "target": "e-window-landing", "param": "width", "value": 550, "sigma": 5, "instrument": "tape", "source": "survey", "time": "2026-12-12"}
+{"id": "o-roof-window-11", "kind": "dimension", "target": "e-window-landing", "param": "height", "value": 780, "sigma": 5, "instrument": "tape", "source": "survey", "time": "2026-12-12"}

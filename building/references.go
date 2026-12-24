@@ -92,7 +92,7 @@ func (r *references) placement(p *Placement, place string) {
 	}
 	ends := p.Host.Edge
 	if len(ends) == 0 || p.Host.Room != "" {
-		if p.From == "eaves" || p.From == "ground" {
+		if p.From == "eaves" || p.From == "ground" || p.From == "slope" {
 			r.fail(place, "only at the edge of a roof heights count from the %s", p.From)
 		}
 	}
@@ -132,8 +132,8 @@ func (r *references) eaves(roof *Element, p *Placement, place string) {
 		r.fail(place, "%s has no plane with the edge %s", roof.ID, strings.Join(p.Host.Edge, " and "))
 	case !slices.Contains(p.Host.Edge, p.Anchor):
 		r.fail(place, "anchor %s is not an end of the host edge", p.Anchor)
-	case p.From != "" && p.From != "eaves" && p.From != "ground":
-		r.fail(place, "at the edge of a roof heights count from the eaves or the ground, not from the %s", p.From)
+	case p.From != "" && p.From != "eaves" && p.From != "ground" && p.From != "slope":
+		r.fail(place, "at the edge of a roof heights count from the eaves, up the slope or from the ground, not from the %s", p.From)
 	}
 }
 
@@ -251,6 +251,11 @@ func (r *references) allElements() {
 		}
 		if len(e.Slabs) > 0 && (len(e.Outline) > 0) == (e.Around != "") {
 			r.fail(place, "a slab opening has either an outline or an element it goes around")
+		}
+		if p := e.Panels; p != nil && r.need(p.Roof, place, categoryElement) {
+			if roof := r.b.Element(p.Roof); !slices.ContainsFunc(roof.Planes, func(x RoofPlane) bool { return x.ID == p.Plane }) {
+				r.fail(place, "%s has no plane %s", p.Roof, p.Plane)
+			}
 		}
 		if r.template(e, place); e.Object != "" && e.Placement == nil {
 			r.fail(place, "an object needs its placement")

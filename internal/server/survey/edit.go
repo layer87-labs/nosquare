@@ -74,15 +74,15 @@ type Operation struct {
 // Fixture is placed by the core, with its measurements. Lengths are mm.
 type Fixture struct {
 	Room     string    `json:"room"`
-	Type     string    `json:"type" jsonschema:"e.g. core:chimney, core:kitchen_unit; any namespace:name works and is drawn as a box"`
+	Type     string    `json:"type" jsonschema:"e.g. core:chimney, core:kitchen_unit; core:roof_window lies in the slope above the wall it is measured from; any namespace:name works and is drawn as a box"`
 	Name     string    `json:"name"`
 	Wall     [2]string `json:"wall" jsonschema:"the two corner numbers of the wall, as in marks of the room"`
 	Corner   string    `json:"corner" jsonschema:"corner number the distance is measured from, one of the two"`
 	Edge     string    `json:"edge" jsonschema:"near or far: which edge of the thing the distance goes to"`
 	Distance float64   `json:"distance"`
 	Width    float64   `json:"width"`
-	Depth    float64   `json:"depth"`
-	Height   float64   `json:"height,omitempty" jsonschema:"default: up to the ceiling"`
+	Depth    float64   `json:"depth,omitempty" jsonschema:"into the room; needed, but not for a core:roof_window"`
+	Height   float64   `json:"height,omitempty" jsonschema:"default: up to the ceiling; of a core:roof_window up the slope, needed"`
 	Sill     float64   `json:"sill,omitempty" jsonschema:"height of its lower edge above the floor"`
 	Assumed  bool      `json:"assumed,omitempty" jsonschema:"estimated, not measured"`
 }

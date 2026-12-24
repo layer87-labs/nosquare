@@ -1,0 +1,117 @@
+package planning_test
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/planning"
+)
+
+func field(t *testing.T, files map[string][]byte, id string) planning.Field {
+	t.Helper()
+	b, g := derive(t, files)
+	list := planning.List(b, g.Geometry, "en")
+	i := slices.IndexFunc(list.Panels, func(f planning.Field) bool { return f.ID == id })
+	if i < 0 {
+		t.Fatalf("%s is not planned, but %+v", id, list.Panels)
+	}
+	if list.PanelsNote == "" {
+		t.Error("nothing says what has not been looked at")
+	}
+	return list.Panels[i]
+}
+
+func TestPlanPanelsTakeSomeAwayAndBuildThem(t *testing.T) {
+	files := house(t)
+	files, done := apply(t, files, planning.Request{Panels: &planning.Panels{Roof: "e-roof", Plane: "north", Width: ptr(1134), Length: ptr(1762), Power: ptr(400)}})
+	id := done.Created[0]
+	f := field(t, files, id)
+	if f.Where != "faces north-west" || !f.Upright || f.Edge != 300 || f.Clearance != 200 || f.Gap != 20 || len(f.KeptFree) != 2 {
+		t.Errorf("%+v", f)
+	}
+	all := f.Count
+	if all < 20 || all > 25 || *f.Kilowatts != float64(all)*0.4 {
+		t.Errorf("%d panels with %v kW", all, *f.Kilowatts)
+	}
+	at := [2]int{f.Rows[0].Row, f.Rows[0].Columns[0]}
+	files, _ = apply(t, files, planning.Request{Panels: &planning.Panels{ID: id, TakeAway: [][2]int{at}}})
+	if f = field(t, files, id); f.Count != all-1 || !slices.Equal(f.Without, [][2]int{at}) {
+		t.Errorf("%d of %d panels are left, without %v", f.Count, all, f.Without)
+	}
+	if err := refused(t, files, planning.Request{Panels: &planning.Panels{ID: id, TakeAway: [][2]int{at}}}); err == nil {
+		t.Error("the same panel was taken away twice")
+	}
+	// the power is no layout: the place stays empty
+	files, _ = apply(t, files, planning.Request{Panels: &planning.Panels{ID: id, Power: ptr(450)}})
+	if f = field(t, files, id); f.Count != all-1 || *f.Power != 450 {
+		t.Errorf("%+v", f)
+	}
+	again, _ := apply(t, files, planning.Request{Panels: &planning.Panels{ID: id, PutBack: [][2]int{at}}})
+	if f = field(t, again, id); f.Count != all || len(f.Without) != 0 {
+		t.Errorf("%+v", f)
+	}
+	// lying they have other rows, so all places are filled again
+	flat := false
+	again, _ = apply(t, files, planning.Request{Panels: &planning.Panels{ID: id, Upright: &flat}})
+	if f = field(t, again, id); len(f.Without) != 0 || f.Upright {
+		t.Errorf("%+v", f)
+	}
+
+	built, _ := apply(t, files, planning.Request{Built: []string{id}})
+	b, g := derive(t, built)
+	if b.Element(id).State.Or() != building.Existing || slices.Contains(planning.Planned(b), id) || len(g.Geometry.Solar) != 2 {
+		t.Error("the panels are not there")
+	}
+	if err := refused(t, built, planning.Request{Remove: []string{id}}); err == nil {
+		t.Error("built panels were dropped as if they were planned")
+	}
+	gone, _ := apply(t, files, planning.Request{Remove: []string{id}})
+	if _, there := gone["model/elements/planned-panels.yaml"]; there {
+		t.Error("an empty file is left")
+	}
+	// what somebody wrote into a file of their own can be changed and dropped as well
+	files, _ = apply(t, house(t), planning.Request{Panels: &planning.Panels{ID: "e-solar-1", Edge: ptr(500), Name: "South side"}})
+	if f = field(t, files, "e-solar-1"); f.Edge != 500 || f.Name != "South side" {
+		t.Errorf("%+v", f)
+	}
+	files, _ = apply(t, files, planning.Request{Discard: true})
+	if b, _ := derive(t, files); len(planning.Planned(b)) != 0 {
+		t.Error("something is planned still")
+	}
+}
+
+func TestSidesOfTheRoof(t *testing.T) {
+	b, g := derive(t, house(t))
+	names := func() (all []string) {
+		for _, s := range planning.Slopes(b, g.Geometry, "en") {
+			all = append(all, s.Name)
+		}
+		return all
+	}
+	if got := names(); !slices.Equal(got, []string{"faces south-east", "faces north-west"}) {
+		t.Error(got)
+	}
+	g.Geometry.Building.North = nil // nobody knows: no direction is made up
+	if got := names(); !slices.Equal(got, []string{"sloping side (1)", "sloping side (2)"}) {
+		t.Error(got)
+	}
+}
+
+func TestPanelsNobodyCouldLayAreRefused(t *testing.T) {
+	files := house(t)
+	for what, p := range map[string]planning.Panels{
+		"no size":       {Roof: "e-roof", Plane: "south"},
+		"no such plane": {Roof: "e-roof", Plane: "west", Width: ptr(1000), Length: ptr(1700)},
+		"a wall":        {Roof: "e-solar-1", Plane: "south", Width: ptr(1000), Length: ptr(1700)},
+		"tiny":          {Roof: "e-roof", Plane: "south", Width: ptr(10), Length: ptr(1700)},
+		"negative edge": {Roof: "e-roof", Plane: "south", Width: ptr(1000), Length: ptr(1700), Edge: ptr(-1)},
+		"no power":      {Roof: "e-roof", Plane: "south", Width: ptr(1000), Length: ptr(1700), Power: ptr(0)},
+		"single ones":   {Roof: "e-roof", Plane: "south", Width: ptr(1000), Length: ptr(1700), TakeAway: [][2]int{{1, 1}}},
+		"unknown":       {ID: "e-roof", Edge: ptr(100)},
+	} {
+		if err := refused(t, files, planning.Request{Panels: &p}); err == nil {
+			t.Error(what, "was taken")
+		}
+	}
+}

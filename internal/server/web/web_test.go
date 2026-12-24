@@ -193,7 +193,7 @@ func (b *browser) get(path string) answer {
 func (b *browser) post(path string, form ...string) answer {
 	values := url.Values{}
 	for n := 0; n+1 < len(form); n += 2 {
-		values.Set(form[n], form[n+1])
+		values.Add(form[n], form[n+1])
 	}
 	r, _ := http.NewRequest("POST", b.i.URL+path, strings.NewReader(values.Encode()))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")

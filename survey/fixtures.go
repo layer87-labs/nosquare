@@ -16,6 +16,8 @@ import (
 )
 
 var fixtureWords = []struct{ word, kind string }{
+	{"dachfenster", geometry.RoofWindowType}, {"dachflächenfenster", geometry.RoofWindowType}, {"roof window", geometry.RoofWindowType},
+	{"skylight", geometry.RoofWindowType},
 	{"kamin", "core:chimney"}, {"schornstein", "core:chimney"}, {"chimney", "core:chimney"},
 	{"stütze", "core:column"}, {"pfeiler", "core:column"}, {"column", "core:column"},
 	{"küchenzeile", "core:kitchen_unit"}, {"nische", "core:niche"}, {"niche", "core:niche"},
@@ -56,7 +58,7 @@ type Fixture struct {
 	Width    *float64 `json:"width_mm"`
 	Distance *float64 `json:"distance_mm"`
 	Height   *float64 `json:"height_mm"`
-	Sill     *float64 `json:"sill_mm,omitempty"` // niches only
+	Sill     *float64 `json:"sill_mm,omitempty"` // niches and roof windows only
 	Wall     []string `json:"wall"`
 	Corner   string   `json:"corner,omitempty"`
 	Edge     string   `json:"edge,omitempty"` // near or far side of the thing the distance reaches
@@ -107,8 +109,7 @@ func ParseFixture(text string) *Fixture {
 	}
 	out.Depth, out.Width = find(depthPatterns), find(widthPatterns)
 	out.Distance, out.Height = find(distancePatterns), find(heightPatterns)
-	niche := out.Type == geometry.NicheType
-	if niche {
+	if out.Type == geometry.NicheType || out.Type == geometry.RoofWindowType {
 		out.Sill = find(sillPatterns)
 	}
 	if m := wallPattern.FindStringSubmatch(line); m != nil {
@@ -150,7 +151,8 @@ func side(word string) string {
 
 // missing lists what still has to be said.
 func missing(out *Fixture) []i18n.Text {
-	niche := out.Type == geometry.NicheType
+	window := out.Type == geometry.RoofWindowType
+	recess := window || out.Type == geometry.NicheType
 	var ask []i18n.Text
 	if out.Wall == nil {
 		ask = append(ask, i18n.M("on which wall it stands (two corner numbers)"))
@@ -163,16 +165,16 @@ func missing(out *Fixture) []i18n.Text {
 	}
 	for _, v := range []struct {
 		name  i18n.Text
-		value *float64
-	}{{i18n.M("the width"), out.Width}, {i18n.M("the depth"), out.Depth}, {i18n.M("the distance"), out.Distance}} {
-		if v.value == nil {
+		given bool
+	}{{i18n.M("the width"), out.Width != nil}, {i18n.M("the depth"), window || out.Depth != nil}, {i18n.M("the distance"), out.Distance != nil}} {
+		if !v.given {
 			ask = append(ask, v.name)
 		}
 	}
-	if niche && out.Height == nil {
+	if recess && out.Height == nil {
 		ask = append(ask, i18n.M("the height"))
 	}
-	if niche && out.Sill == nil {
+	if recess && out.Sill == nil {
 		ask = append(ask, i18n.M("the height of its lower edge above the floor"))
 	}
 	return ask

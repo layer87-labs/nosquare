@@ -31,6 +31,11 @@ func (m *Model) shows(s building.State) bool { return shown(s) || m.planned && s
 // plannedDash is how a planned line looks, so that it is told apart without its colour.
 const plannedDash = "section"
 
+// solar are the fields of solar panels that are drawn.
+func (m *Model) solar() []*geometry.SolarField {
+	return slices.DeleteFunc(slices.Clone(m.g.Solar), func(f *geometry.SolarField) bool { return !m.shows(f.State) })
+}
+
 func (m *Model) hasPlanned() bool {
 	return slices.ContainsFunc(m.systems, func(s *geometry.System) bool {
 		return slices.ContainsFunc(s.Segments, func(g *geometry.Segment) bool { return g.State == building.Planned }) ||
@@ -89,7 +94,7 @@ func Parse(data []byte) (*geometry.Geometry, error) {
 		return nil, fault.Wrap(fault.Parse, "geometry.json", err)
 	}
 	if empty(g.Storeys) || empty(g.Points) || empty(g.Rooms) || empty(g.Walls) || empty(g.Openings) || empty(g.Slabs) ||
-		empty(g.Roofs) || empty(g.Stairs) || empty(g.Elements) || empty(g.SlabOpenings) || empty(g.Systems) {
+		empty(g.Roofs) || empty(g.Stairs) || empty(g.Elements) || empty(g.SlabOpenings) || empty(g.Systems) || empty(g.Solar) {
 		return nil, fault.New(fault.Parse, "geometry.json", "a list contains null")
 	}
 	return &g, nil

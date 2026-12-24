@@ -111,6 +111,8 @@ var rules = map[string]struct {
 	"object_blocks_door":         {Anomaly, "stands in the way of %s: %s mm"},
 	"objects_overlap":            {Anomaly, "is %s mm inside of %s"},
 	"object_impossible":          {Contradiction, "cannot be built with these sizes"},
+	"not_in_roof":                {Undetermined, "does not lie in a slope of the roof with these measurements"},
+	"solar_too_many":             {Undetermined, "these are more solar panels than can be shown; take larger ones or a smaller roof"},
 	"wall_gap":                   {Anomaly, "part of the storey belongs to no room and no wall"},
 	"opening_above_ceiling":      {Anomaly, "reaches %s mm above the ceiling and is not said to go on in the storey above"},
 	"level_change_between_rooms": {Anomaly, "floor changes by %s mm at this opening"},

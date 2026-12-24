@@ -75,7 +75,7 @@ type drawer struct {
 	page     *pdf.Page
 	y        float64
 	sheet    *Sheet
-	short    map[string]string // short labels of beam and niche fields by key
+	short    map[string]string // short labels of beam, niche and roof window fields by key
 	building string            // name
 	err      error
 }
@@ -259,8 +259,8 @@ func label(t Texts, i *Item) string {
 		return t["width"]
 	case group == "stair":
 		group = "stair_" + i.Key[strings.LastIndex(i.Key, "|")+1:]
-	case group == "niche":
-		group = "niche_" + i.Key[strings.LastIndex(i.Key, "|")+1:]
+	case group == "niche" || group == "roof_window":
+		group += "_" + i.Key[strings.LastIndex(i.Key, "|")+1:]
 	case group == "beam_size":
 		group = "beam_" + i.Key[strings.LastIndex(i.Key, "|")+1:]
 	}
@@ -607,12 +607,12 @@ func (d *drawer) roomState(r *Room) string {
 	return line
 }
 
-// legend names the beams and niches of a room once; their fields only carry B1 or N1.
+// legend names the beams, niches and roof windows of a room once; their fields only carry B1, N1 or W1.
 func (d *drawer) legend(room *Room) []string {
 	numbers, count := map[string]string{}, map[string]int{}
 	var parts []string
 	for _, i := range room.Items {
-		prefix := map[string]string{"underside": "B", "beam_size": "B", "spacing": "B", "niche": "N"}[i.Group]
+		prefix := map[string]string{"underside": "B", "beam_size": "B", "spacing": "B", "niche": "N", "roof_window": "W"}[i.Group]
 		if prefix == "" || !(d.sel.Wants(i) || d.sel.Known(i)) {
 			continue
 		}
@@ -728,7 +728,7 @@ const mustMark = "\x00must "
 const asBuiltH = 52 // label and two lines of writing
 
 var roomGroups = [][]string{{"side"}, {"diagonal"}, {"section"}, {"bow"}, {"height"},
-	{"underside", "beam_size", "spacing"}, {"niche"}}
+	{"underside", "beam_size", "spacing"}, {"niche"}, {"roof_window"}}
 
 func (d *drawer) roomBlock(room *Room, order int) {
 	var rows [][]*Item
