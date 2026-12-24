@@ -364,3 +364,6 @@ a.preview:hover > .btn { background: var(--hover); }
 .planned { border-top: 1px solid var(--border); padding: 8px 0; }
 .planned form { margin: 0; }
 td.num { text-align: right; white-space: nowrap; }
+
+/* messages to the users */
+.letter { width: 100%; height: 480px; border: 1px solid var(--border); border-radius: 8px; resize: vertical; }

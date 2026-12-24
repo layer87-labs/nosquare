@@ -18,7 +18,7 @@ Three ways to use Nosquare, one binary:
 
 What the server does: sign people in, store buildings with their versions, run `derive` and `check` from the core, deliver the viewer and `geometry.json`, share by link, accept an AI client over MCP.
 
-What it does not do: render anything (the browser does), edit geometry, run AI models, send any mail other than sign-in and invitation mail, track visitors.
+What it does not do: render anything (the browser does), edit geometry, run AI models, send mail other than for sign-in, invitations, the account itself and messages of the administration, track visitors.
 
 ## 1. Packages and process model
 
@@ -33,7 +33,7 @@ internal/server/
   auth/                 magic link, sessions, OIDC sign-in, access requests
   oauth/                who an AI client is: its published document and redirect addresses
   store/                all SQL (pgx/v5), migrations, row-level security setup
-  jobs/                 derive worker pool, mail outbox sender, retention sweeper
+  jobs/                 derive worker pool, mail outbox sender, messages to the users, retention sweeper
   mail/                 SMTP sending, plain-text templates
   obs/                  slog setup, telemetry, health
 api/openapi.yaml        the HTTP contract (source of truth)
@@ -81,6 +81,10 @@ PostgreSQL 16 or newer. Ids are UUIDv7 generated in Go. All timestamps `timestam
 | `sheets` | building_id, id, account_id, record (bytea, gzip), created_at | what the numbers on a printed sheet stand for; the last 20 of a person per building, 512 kB at most; they count towards `stored_bytes`. The PDF itself is not stored |
 | `no_invitations` | hash, since | addresses that want no invitations |
 | `mail_outbox` | id, kind, recipient, body, attempts, send_after, sent_at, result, reason | body emptied after sending, final failure or refusal; never logged |
+| `news_consents` | id, account_id, wording, agreed_at, withdrawn_at, withdrawn_by | who agreed to news, to which words; one open row per account at most; an ended one is deleted at the end of the third calendar year after |
+| `messages` | id, kind, subject and text in both languages, state, created_by, started_at, finished_at, numbers | what the administration writes to the users |
+| `message_recipients` | id, message_id, account_id, state, token_hash | one row per message and account; read and written by functions of the database only |
+| `message_codes` | message_id, account_id, code_hash, content, people, expires_at, attempts | the code to start a message, at most one for each |
 | `rate_events` | bucket, at | only for limits of mails, requests and new accounts; 24 hours, 7 days for mails to addresses without an account |
 | `known_browsers` | hash, account_id, last_used_at | hash of the address and a secret in the browser; 400 days, 20 per account |
 | `audit_log` | id, at, actor_kind, actor_id, building_id, action, target, trace_id, ip_prefix, details (jsonb) | append-only: the server role has INSERT and SELECT only |
@@ -237,6 +241,16 @@ Later, as a second way to sign in after a first magic link, with WebAuthn. Nothi
 ### Mail
 
 SMTP submission with TLS to a relay the operator chooses. Plain text and HTML that say the same, no tracking, one picture (the logo, which travels with the mail), nothing loaded from anywhere, the instance name in the subject. The operator is responsible for SPF, DKIM and DMARC of the sender domain; the deployment notes say how to test them. Failed sends are retried with back-off for one hour and then dropped; the sign-in page tells the person to try again.
+
+**Messages of the administration** use the same outbox. Starting one writes a row for each recipient; a background job moves them into the outbox one by one, at most five ahead beside those that the relay does not take for their address yet (at most 500, they stand behind all others), with a counter of their own for the day. So the outbox stays short, a stop works at once, and nobody is in the list twice.
+
+- **Order:** the mails of messages are claimed after all others, and one at a time, so the other places of the outbox stay free for sign-ins.
+- **At most once:** other mails are sent again when the outcome is unknown, because a second sign-in mail does no harm. The mail of a message is marked while the relay has it; when the mark is still there after a restart, or the connection ended after the text and before the answer, it counts as failed.
+- **Asked again before it leaves:** whether the message was stopped, and whether the account is still active and still wants news.
+- **The link that ends news** is random, only its hash is stored, and it can do nothing else. `GET` shows a button. The `POST` reads no cookie and no body, because mail programs send it themselves (RFC 8058), and the answer does not tell whether the link was right.
+- **Who a message goes to** is decided in the database (`message_audience`), not in the page. The administrator confirms a number, and nothing starts when the number is another one by then.
+- **A second proof:** starting needs a code from a mail to the administrator. It is made like that of a sign-in and bound to the message, a hash of its kind and texts, the number of people, the account and the session. It signs nobody in. Only its hash is stored, in `message_codes`; five attempts, 15 minutes, five codes an hour.
+- The text of a message is paragraphs and `https://` links that show where they lead. The preview is the mail itself in a sandboxed frame whose policy allows neither scripts nor requests.
 
 ## 5. MCP
 

@@ -323,7 +323,9 @@ type accountData struct {
 	Sessions []store.Session
 	Current  string
 	Saved    bool
-	Unwanted bool // no invitations by mail
+	Unwanted bool           // no invitations by mail
+	News     *store.Consent // in force
+	AskNews  bool           // whether there are news at all, or a consent that can be withdrawn
 
 	MCP         string // address for AI clients, empty when they are switched off
 	Connections []connection
@@ -355,6 +357,14 @@ func (s *Server) accountPage(w http.ResponseWriter, r *http.Request, c *call) er
 		if data.Unwanted, err = tx.WantsNoInvitations(r.Context(), c.person.Email); err != nil {
 			return err
 		}
+		consents, err := tx.Consents(r.Context())
+		if err != nil {
+			return err
+		}
+		if len(consents) > 0 && consents[0].WithdrawnAt == nil {
+			data.News = &consents[0]
+		}
+		data.AskNews = s.askingForNews() || data.News != nil
 		if data.Sessions, err = tx.Sessions(r.Context(), c.person.ID, auth.SessionIdle); err != nil || !s.Config.MCP {
 			return err
 		}

@@ -180,7 +180,8 @@ type adminAccountData struct {
 	DefaultLimit int
 	New          bool // and therefore with less room, see newcomer
 	NewBytes     int64
-	Erased       time.Time // when a closed account is gone for good
+	NewsSince    *time.Time // agreed to news
+	Erased       time.Time  // when a closed account is gone for good
 	Farewell     store.Farewell
 	Until        time.Time
 	BackupDays   int
@@ -197,7 +198,7 @@ func (s *Server) removedMail(language, email, trace string, until time.Time) sto
 }
 
 // steps of an administrator, and whether they may meet another administrator.
-var steps = map[string]bool{"limit": true, "lock": false, "unlock": true, "sessions": true, "delete": false, "let_in": true}
+var steps = map[string]bool{"limit": true, "lock": false, "unlock": true, "sessions": true, "news": true, "delete": false, "let_in": true}
 
 func (s *Server) administered(r *http.Request, c *call, tx *store.Tx) (data adminAccountData, err error) {
 	id := r.PathValue("id")
@@ -205,6 +206,9 @@ func (s *Server) administered(r *http.Request, c *call, tx *store.Tx) (data admi
 		return data, store.ErrNotFound
 	}
 	if data.AccountSummary, err = tx.AccountOf(r.Context(), id); err != nil {
+		return data, err
+	}
+	if data.NewsSince, err = tx.NewsSince(r.Context(), id); err != nil {
 		return data, err
 	}
 	data.DefaultLimit, data.BackupDays, data.Until = s.Config.Limits.Buildings, s.Config.BackupDays, time.Now().Add(comeBack)
@@ -252,6 +256,8 @@ func (s *Server) administerAccount(w http.ResponseWriter, r *http.Request, c *ca
 			err = tx.Lock(ctx, id, false)
 		case "sessions":
 			err = tx.SignOutEverywhere(ctx, id)
+		case "news":
+			err = tx.EndNews(ctx, id)
 		case "limit":
 			var limit *int
 			if text := strings.TrimSpace(r.PostFormValue("limit")); text != "" {

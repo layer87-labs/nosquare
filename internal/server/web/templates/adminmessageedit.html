@@ -1,0 +1,16 @@
+{{define "main"}}<div class="column">
+<h1>{{.Title}}</h1>
+{{if .Data.Problem}}{{template "problem" .}}{{end}}
+<form method="post" action="/admin/messages{{with .Data.ID}}/{{.}}{{end}}" class="stack">
+<section class="card"><fieldset class="ticks"><legend>{{.T "message.kind"}}</legend>
+  <label class="tick"><input type="radio" name="kind" value="service" required{{if eq .Data.Kind "service"}} checked{{end}}><span>{{.T "kind.service"}}<small class="muted">{{.T "message.service_about"}}</small></span></label>
+  <label class="tick"><input type="radio" name="kind" value="news" required{{if eq .Data.Kind "news"}} checked{{end}}{{if not .Data.News}} disabled{{end}}><span>{{.T "kind.news"}}<small class="muted">{{.T "message.news_about"}}{{if not .Data.News}} {{.T "message.news_off"}} <code>NOSQUARE_NEWS=true</code>{{end}}</small></span></label></fieldset></section>
+<section class="card" lang="de"><h2>Deutsch</h2>
+  <label>{{.T "message.subject"}} <input name="subject_de" value="{{.Data.German.Subject}}" required maxlength="150" autocomplete="off"></label>
+  <label>{{.T "message.text"}} <textarea name="text_de" rows="9" required maxlength="5000">{{.Data.German.Text}}</textarea></label></section>
+<section class="card" lang="en"><h2>English</h2>
+  <label>{{.T "message.subject"}} <input name="subject_en" value="{{.Data.English.Subject}}" required maxlength="150" autocomplete="off"></label>
+  <label>{{.T "message.text"}} <textarea name="text_en" rows="9" required maxlength="5000">{{.Data.English.Text}}</textarea></label></section>
+<p class="hint">{{.T "message.format"}}</p>
+<div class="pair"><button class="btn primary">{{.T "message.preview"}}</button><a class="btn" href="/admin/messages{{with .Data.ID}}/{{.}}{{end}}">{{.T "close.cancel"}}</a></div>
+</form></div>{{end}}

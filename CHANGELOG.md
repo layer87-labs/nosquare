@@ -49,6 +49,14 @@ New:
 - The migration job runs on the same nodes as the server (`nodeSelector`, `tolerations`, `affinity`, `priorityClassName`).
 - Fixed: a large number in `settings`, such as a limit in bytes, reached the server as `1.073741824e+10`, which it refuses.
 
+### Messages to the users
+
+The update adds one migration, see [Upgrade and rollback](docs/operations.md#upgrade-and-rollback).
+
+- Administrators can write to the users, in both languages, with a preview, a test to themselves and a code by mail before anything goes out. Service messages about running the instance go to every active account; news go only to people who agreed. A message goes out slowly, never holds up a sign-in mail, can be stopped, and nobody gets it twice.
+- "News by email" in the account: off until somebody ticks it, offered once, ended there or with the link in every such mail. For operators it is off until `NOSQUARE_NEWS=true`.
+- New settings for the postal address below every mail, for the address that gets the answers, and for how many mails of messages leave in a day.
+
 ## 0.6.1 (2026-12-24)
 
 - The page of a building shows a still picture of the 3D view. A click opens the view over the whole window, on a computer in a new tab, with the name of the building as the way back. Tasks and picture stand side by side, and points not determined yet are a line below the name instead of a yellow box.

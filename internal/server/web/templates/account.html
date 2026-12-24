@@ -13,6 +13,10 @@
       <option value="en"{{if eq .Person.Locale "en"}} selected{{end}}>English</option></select></label>
     <button class="btn primary">{{.T "account.save"}}</button>
   </form>
+  {{if .Data.AskNews}}<form method="post" action="/account/news" class="stack" id="news">
+    <label class="tick"><input type="checkbox" name="wanted" value="yes"{{if .Data.News}} checked{{end}}><span>{{.T "news.title"}}<small class="muted">{{.T "news.consent" "instance" .Instance}}</small>
+      {{with .Data.News}}<small class="muted">{{$.T "news.since"}} <time data-day datetime="{{$.Machine .AgreedAt}}">{{$.On .AgreedAt}}</time></small>{{end}}</span></label>
+    <div class="pair"><button class="btn">{{.T "account.save"}}</button></div></form>{{end}}
   <form method="post" action="/account/invitations"><p class="small muted">{{if .Data.Unwanted}}{{.T "account.unwanted"}}{{else}}{{.T "account.wanted"}}{{end}}
     <button class="link small" name="wanted" value="{{if .Data.Unwanted}}yes{{else}}no{{end}}">{{if .Data.Unwanted}}{{.T "account.want"}}{{else}}{{.T "account.unwant"}}{{end}}</button></p></form>
 </section>

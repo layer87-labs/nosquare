@@ -37,6 +37,8 @@ var all = map[string]struct {
 		"role", "You can look at the building.", "day", "1 January 2027", "link", "https://house.example.org/invitation#Xk3pQ9vT2mLrB7nC5dWs8yHf1jGaZe4uRoI6tN0bKcA"}},
 	"accepted": {Accepted, []string{"address", "grace@example.org", "building", "Garden house", "link", "https://house.example.org/buildings/0199"}},
 	"removed":  {Removed, []string{"day", "23 January 2027", "days", "30", "link", "https://house.example.org/sign-in"}},
+	"confirm":  {Confirm, []string{"count", "401", "subject", "Maintenance on Saturday", "code", "K7QF-2MXD", "link", "https://house.example.org/admin/messages/0199"}},
+	"started":  {Started, []string{"count", "401", "subject", "Maintenance on Saturday", "link", "https://house.example.org/admin/messages/0199"}},
 	"approval": {Approval, []string{"link", "https://house.example.org/sign-in"}},
 	"requests": {Requests, []string{"link", "https://house.example.org/admin"}},
 	"closed":   {Closed, []string{"day", "23 January 2027", "days", "30", "link", "https://house.example.org/sign-in"}},

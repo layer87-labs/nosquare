@@ -32,6 +32,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	page("GET /account", signedIn, s.accountPage)
 	page("POST /account", signedIn, s.updateAccount)
 	page("POST /account/invitations", signedIn, s.wantInvitations)
+	page("POST /account/news", signedIn, s.setNews)
 	page("GET /account/export", signedIn, s.exportAccount)
 	page("GET /account/close", signedIn, s.closeAccountPage)
 	page("POST /account/close", signedIn, s.closeAccount)
@@ -49,6 +50,19 @@ func (s *Server) routes(mux *http.ServeMux) {
 	page("POST /admin/accounts/{id}/erase", admin, s.adminDelete)
 	page("GET /admin/log", admin, s.adminLogPage)
 	page("GET /admin/mails", admin, s.adminMailsPage)
+
+	page("GET /admin/messages", admin, s.messagesPage)
+	page("GET /admin/messages/new", admin, s.newMessagePage)
+	mux.Handle("POST /admin/messages", s.handle(admin, messageLimit, s.writeMessage))
+	page("GET /admin/messages/{id}", admin, s.messagePage)
+	page("GET /admin/messages/{id}/edit", admin, s.editMessagePage)
+	page("GET /admin/messages/{id}/mail", admin, s.messageMail)
+	mux.Handle("POST /admin/messages/{id}", s.handle(admin, messageLimit, s.writeMessage))
+	page("POST /admin/messages/{id}/{step}", admin, s.messageStep)
+
+	// mail programs send the POST themselves (RFC 8058), without cookie or origin; nobody is identified here
+	mux.HandleFunc("GET /unsubscribe/{token}", s.open(s.unsubscribePage))
+	mux.HandleFunc("POST /unsubscribe/{token}", s.open(s.unsubscribe))
 
 	page("GET /buildings", signedIn, s.buildingsPage)
 	page("POST /buildings/ask", signedIn, s.askForBuildings)

@@ -131,6 +131,9 @@ Only `NOSQUARE_BASE_URL` and `NOSQUARE_DATABASE_URL` are required. A wrong value
 | `NOSQUARE_SMTP_HOST`, `NOSQUARE_SMTP_PORT`, `NOSQUARE_SMTP_TLS` | , `587`, `starttls` | `_TLS`: `starttls`, `tls` or `none` (only without a login) |
 | `NOSQUARE_SMTP_USERNAME`, `NOSQUARE_SMTP_PASSWORD` | | |
 | `NOSQUARE_MAIL_FROM` | | required with a relay: `Name <address>`, or only the address; the name of the instance is used then |
+| `NOSQUARE_MAIL_REPLY_TO` | | where answers to mails go, `Name <address>` or only the address; without it they go to `NOSQUARE_MAIL_FROM` |
+| `NOSQUARE_MAIL_ADDRESS` | | who runs the instance, with the postal address, on one line below every mail; many countries want it in news |
+| `NOSQUARE_NEWS` | `false` | people are asked once whether they want news by mail, and administrators can write some; see [Messages to the users](#messages-to-the-users) |
 | `GOMEMLIMIT` | none | memory the server itself aims for; the chart sets 130 MiB |
 
 Limits of one instance. All of them are whole numbers above 0; `NOSQUARE_LIMIT_BUILDINGS_INVITED` may be 0.
@@ -146,6 +149,7 @@ Limits of one instance. All of them are whole numbers above 0; `NOSQUARE_LIMIT_B
 | `NOSQUARE_LIMIT_MEMBERS` | 20 | one building, open invitations included |
 | `NOSQUARE_LIMIT_INVITATIONS_PER_DAY` | 20 | one account |
 | `NOSQUARE_LIMIT_MAILS_PER_DAY` | 500 | the whole instance, in reserves: see "Open to everybody" |
+| `NOSQUARE_LIMIT_MESSAGES_PER_DAY` | 300 | mails of messages to the users, beside `NOSQUARE_LIMIT_MAILS_PER_DAY`; the rest of a message waits for the next day. Keep the sum below what your relay allows |
 | `NOSQUARE_LIMIT_MAILS_PER_NETWORK` | 40 | sign-in mails for new addresses that one network (/24 or /48) can ask for in a day; a quarter of it in an hour, five times as many from the /16 or /32 around it |
 | `NOSQUARE_LIMIT_TOTAL_BYTES` | 2 GB | all buildings of the instance, computed results included; the administration warns from four fifths on |
 | `NOSQUARE_LIMIT_NEW_ACCOUNTS_PER_DAY`, `NOSQUARE_LIMIT_NEW_ACCOUNTS_PER_NETWORK` | 100, 10 | with `open` only: accounts that strangers make in 24 hours, in all and from one network (at most half of all from the /16 or /32 around it) |
@@ -188,6 +192,25 @@ Sign-in depends on mail, so test it first. Without a relay the server runs, and 
 - **SPF, DKIM, DMARC:** the relay has to be allowed to send for the domain of `NOSQUARE_MAIL_FROM`, and has to sign with DKIM for it. The server signs nothing itself. A missing record usually shows as sign-in links in the spam folder.
 - Certificates of the relay are checked. Switch link rewriting and click tracking off for these mails; the links are secrets. A scanner that opens links does no harm, because a link only works after a click on the button behind it.
 - `nosquare_mails_total{result}` counts failures, see [Figures](#figures). The log names the domain of the recipient, never the address.
+
+### Messages to the users
+
+Under "Administration", "Messages" an administrator can write to the people with an account. There are two kinds, and they never mix:
+
+| | Goes to | Can be switched off |
+|---|---|---|
+| **Service message** | every active account | no, and the mail says why it comes. So it is only for running the service: an outage, security, changed terms. No advertising |
+| **News** | people who agreed, with `NOSQUARE_NEWS=true` only | in the account, and with a link in every mail |
+
+- **Agreeing:** people are asked once on their page of buildings, and find the box in their account. It is never ticked beforehand, and nothing depends on it. The server keeps the words they agreed to, when, and when and how it ended; all of it is in the export of their data. It goes with the account, or at the end of the third calendar year after the year in which it ended.
+- **Ending:** the link opens a page with a button, so a scanner that opens links ends nothing. News also carry `List-Unsubscribe` and `List-Unsubscribe-Post` (RFC 8058), with which mail programs offer their own button. For that the DKIM signature of your relay has to cover both headers. The link needs no sign-in and works for 12 months. If somebody writes to you instead, end it on their page under "Administration"; nobody can agree there for somebody else.
+- **Sending:** write subject and text in both languages, look at the preview, send a test to yourself, then type the number of people. A code comes to your address; it works for 15 minutes, five attempts, in this browser, and only for this message as you saw it. So a stolen session is not enough to write to everybody. If the text, the kind or the number of people has changed meanwhile, nothing is sent. When a message starts, every address in `NOSQUARE_ADMIN_EMAILS` gets a mail with a link to stop it. Everybody gets the language of their account. Locked and closed accounts are left out.
+- **Pace:** one mail about every three seconds, and never in front of other mails. "Stop" ends it for good, except for a mail that is just being handed over.
+- **Addresses that have to wait:** when the relay does not take a mail for one address yet, the others go on. It is tried again every half hour and has failed after 36 hours. When the relay itself does not work, the message waits for up to three days.
+- **Switching news off:** stop a running message first. `NOSQUARE_NEWS=false` keeps new ones from starting, but one that has started goes on.
+- **Never twice:** after a restart it goes on where it was. If the server stops at the very moment it hands a mail over, nobody knows whether it arrived; that mail counts as failed and is not sent again.
+- **Numbers:** sent, failed and left out. There is no tracking of opening or clicking. "Sent" means that your relay took the mail.
+- "No more invitations" does not stop service messages. The log of the administration notes who sent or stopped what. Messages are kept for three years, who got them for 12 months.
 
 ## First start
 
@@ -303,7 +326,9 @@ Physical backups with write-ahead logs (CloudNativePG, pgBackRest) work as well;
 
 **Rollback:** set the old digest again. One release back always works, because migrations of a release keep what the one before needs. There are no migrations backwards; further back means restoring a backup. Results of the computation belong to a version of the core and are computed again on demand.
 
-**From 0.6.1 to 0.7.0:** `/metrics` is gone. Whoever scraped it sets `OTEL_EXPORTER_OTLP_ENDPOINT` instead, see [Telemetry](#telemetry), and changes dashboards and alerts to the new names under [Figures](#figures). One migration adds a function. After a rollback to 0.6.1 the old endpoint is back.
+**From 0.6.1 to 0.7.0:** `/metrics` is gone. Whoever scraped it sets `OTEL_EXPORTER_OTLP_ENDPOINT` instead, see [Telemetry](#telemetry), and changes dashboards and alerts to the new names under [Figures](#figures). Two migrations only add functions, tables and columns and take a moment; 0.6.1 runs on the new schema too, and after a rollback its old endpoint is back.
+
+Stop a running message before you go back: 0.6.1 sends the mails that are already in the outbox, a few and those that wait for their address, without the check whether they are still wanted, and leaves the rest where it is.
 
 **From 0.6.0 to 0.6.1:** nothing to do; the same holds for the way back.
 
