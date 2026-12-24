@@ -2,8 +2,5 @@ system: {id: "sys-yard", type: "elec:circuit", name: "Yard power", source: "n-ya
 nodes:
   - {id: "n-yard-a", type: "elec:junction_box", placement: {host: {point: "p-c1"}}, ports: [{id: "out", role: "out"}]}
   - {id: "n-yard-b", type: "elec:light", placement: {host: {point: "p-c2"}}, ports: [{id: "in", role: "in"}]}
-  - {id: "n-yard-c", type: "elec:junction_box", placement: {host: {point: "p-w1"}}, ports: [{id: "in", role: "in"}, {id: "out", role: "out"}]}
-  - {id: "n-yard-d", type: "elec:light", placement: {host: {point: "p-w2"}}, ports: [{id: "in", role: "in"}]}
 segments:
-  - {id: "g-garden", type: "elec:cable", from: "n-yard-c/out", to: "n-yard-d/in", route: []}
   - {id: "g-cable", type: "elec:cable", from: "n-yard-a/out", to: "n-yard-b/in", route: []}
