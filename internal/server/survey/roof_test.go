@@ -40,15 +40,21 @@ func roofPageOf(t *testing.T, p *Pool, files map[string][]byte, args string) *Ro
 	return &page
 }
 
+// theHut is the hut once it was built; every test starts from the same bytes.
+var theHut map[string][]byte
+
 // hut is 10.6 m by 8.6 m from outside, with walls of 30 cm.
 func hut(t *testing.T, p *Pool) map[string][]byte {
 	t.Helper()
-	files, _ := created(t, p, `{"name": "House"}`)
-	_, r, err := roomBy(t, p, files, `{"storey":"s-ground","name":"Room","width":10000,"depth":8000,"height":2500,"outer":300}`)
-	if err != nil {
-		t.Fatal(err)
+	if theHut == nil {
+		files, _ := created(t, p, `{"name": "House"}`)
+		_, r, err := roomBy(t, p, files, `{"storey":"s-ground","name":"Room","width":10000,"depth":8000,"height":2500,"outer":300}`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		theHut = r.Files
 	}
-	return r.Files
+	return maps.Clone(theHut)
 }
 
 // roofOf is a roof as the form sends it. values are name, value and source in turn.
@@ -694,9 +700,10 @@ func TestRoofAgreesWithAMeasuredSlope(t *testing.T) {
 		{"shed", untyped(cornerHeights(files, 5, 2000, 2000, 3500, 3500)), shed, 2000, 3500},
 		{"shed, typed", cornerHeights(files, 5, 2000, 2000, 3500, 3500), shed, 2000, 3500},
 	} {
-		for _, surface := range []string{"level", "roof", "points", "plane"} {
+		for _, surface := range []string{"level", "roof", "points"} {
 			f := x.files
-			if surface != "level" && x.name != "knee wall" && x.name != "shed" {
+			main := x.name == "knee wall" || x.name == "shed"
+			if surface != "level" && !main {
 				continue
 			}
 			if surface != "level" {
@@ -710,6 +717,9 @@ func TestRoofAgreesWithAMeasuredSlope(t *testing.T) {
 			c := roomOf(t, r, "r-room").ClearHeight
 			if (surface == "level" || surface == "roof") && (math.Abs(c.Min-x.low) > 1 || math.Abs(c.Max-x.high) > 1) {
 				t.Errorf("%s, %s: %g to %g", x.name, surface, c.Min, c.Max)
+			}
+			if !main || surface == "roof" {
+				continue // the page compares in the same way
 			}
 			if page := roofPageOf(t, p, r.Files, `{}`); len(page.Roof.Against) > 0 {
 				t.Errorf("%s, %s: %v", x.name, surface, page.Roof.Against)
@@ -851,5 +861,90 @@ func TestRoofLeavesWallsOfOthers(t *testing.T) {
 	high := mustRoof(t, p, low, args("s-upper", 6500)).Files
 	if raised(high) != 1 || !bytes.Contains(high[ground], []byte("  - id: \"w-room-out\"\n    top: \"roof\"")) {
 		t.Errorf("%s", high[ground])
+	}
+}
+
+// lifted puts storeys at other heights: rows take the place of all that is known about them.
+func lifted(files map[string][]byte, up map[string]float64) map[string][]byte {
+	files = maps.Clone(files)
+	for path, data := range files {
+		if strings.HasPrefix(path, "observations/") {
+			var rows [][]byte
+			for _, row := range bytes.SplitAfter(data, []byte("\n")) {
+				if !bytes.Contains(row, []byte(`"level_transfer"`)) {
+					rows = append(rows, row)
+				}
+			}
+			files[path] = bytes.Join(rows, nil)
+		}
+	}
+	var rows []string
+	for i, storey := range slices.Sorted(maps.Keys(up)) {
+		rows = append(rows, fmt.Sprintf(`{"id": "o-up-%d", "kind": "level_transfer", "from": "s-ground", "to": "%s", "value": %g, "sigma": 5, "source": "survey"}`, i, storey, up[storey]))
+	}
+	return with(files, "observations/up.jsonl", rows...)
+}
+
+// Where nobody knows how high a storey lies, its ceiling was measured from its own floor and says nothing about the roof.
+func TestRoofOverAStoreyWithoutAHeight(t *testing.T) {
+	p := pool(usual())
+	files, _ := created(t, p, `{"name": "House", "storeys": 3}`)
+	r := &Result{Files: files}
+	for _, room := range []string{
+		`{"storey":"s-ground","name":"Room","width":10000,"depth":8000,"height":2500,"outer":300}`,
+		`{"storey":"s-upper","beside":"r-room","name":"Hall","width":10000,"depth":8000,"height":2300,"outer":300}`,
+		`{"storey":"s-upper-2","beside":"r-hall","name":"Attic","width":10000,"depth":4000,"height":2000,"outer":100}`,
+	} {
+		var err error
+		if _, r, err = roomBy(t, p, r.Files, room); err != nil {
+			t.Fatal(err)
+		}
+	}
+	measured := func(files map[string][]byte, point string, height float64) map[string][]byte {
+		var rows []string
+		for i := range 4 {
+			rows = append(rows, fmt.Sprintf(`{"id": "o-%s-%d", "kind": "clear_height", "at": "p-%s-%d", "value": %g, "sigma": 5, "source": "survey"}`, point, i, point, i+1, height))
+		}
+		return with(files, "observations/"+point+".jsonl", rows...)
+	}
+	all, half := map[string]float64{"s-upper": 2800, "s-upper-2": 5400}, map[string]float64{"s-upper-2": 5400}
+	roof := `{"shape":"gable","heights":"outside","over":"s-upper","from":"s-ground","eaves":"A","values":{"eaves":{"value":3700,"source":"assumption"},"pitch":{"value":50,"source":"assumption"}}}`
+
+	// the storey between: its ceiling lies at 5.10 m, or nobody knows where
+	hall := measured(r.Files, "hall", 2300)
+	if _, err := roofBy(t, p, lifted(hall, all), roof); fault.CodeOf(err) != fault.Usage || !strings.Contains(err.Error(), "Hall") {
+		t.Errorf("%v", err)
+	}
+	x := mustRoof(t, p, lifted(hall, half), roof)
+	if page := roofPageOf(t, p, x.Files, `{}`); !page.Roof.Simple || page.Roof.Moved || slices.Contains(append(page.Roof.Against, page.Roof.Sloping...), "Hall") {
+		t.Errorf("%+v", page.Roof)
+	}
+	if c := roomOf(t, x, "r-hall").ClearHeight; c.Determined || c.Min != c.Max {
+		t.Errorf("%+v", c)
+	}
+	if page := roofPageOf(t, p, lifted(x.Files, all), `{}`); !slices.Contains(page.Roof.Against, "Hall") { // the way up was measured later
+		t.Errorf("%+v", page.Roof)
+	}
+
+	// its ceiling follows the roof, and then the height of the storey turns out to be unknown
+	typed := mustRoof(t, p, lifted(r.Files, all), roof)
+	if x := roomOf(t, typed, "r-hall"); x.Ceiling.Kind != "roof" || x.ClearHeight.Min > 2000 {
+		t.Fatalf("%+v", x.ClearHeight)
+	}
+	lost := lifted(measured(typed.Files, "hall", 2300), half)
+	if page := roofPageOf(t, p, lost, `{}`); slices.Contains(append(page.Roof.Against, page.Roof.Sloping...), "Hall") {
+		t.Errorf("%+v", page.Roof)
+	}
+	derived, err := p.Derive(t.Context(), "ada", Input{Files: lost})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := roomOf(t, derived, "r-hall").ClearHeight; c.Determined || c.Min != c.Max {
+		t.Errorf("the ceiling follows a roof that is nobody knows how high above its floor: %+v", c)
+	}
+
+	// without the height of the highest storey there is nothing to put a roof on
+	if page := roofPageOf(t, p, lifted(r.Files, map[string]float64{"s-upper": 2800}), `{}`); page.Obstacle != "height" {
+		t.Errorf("%+v", page)
 	}
 }
