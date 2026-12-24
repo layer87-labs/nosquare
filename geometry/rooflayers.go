@@ -206,19 +206,34 @@ func (m *model) roofThickness(e *building.Element, p *building.RoofPlane) roofin
 	if last := result.layers[len(result.layers)-1]; result.material == nil && last.Function == "covering" {
 		result.material = &last.Material
 	}
-	sum, sigma, class, complete := addUp(result.layers)
-	switch added := quantity(sum, sigma, class); {
-	case complete && (total == nil || !betterKnown(*total, added)):
-		result.thickness = added
-	case total != nil:
-		result.thickness = *total
-		if !complete {
-			fillRemainder(result.layers, *total, (*WallLayer).Counts)
-		}
-	default:
-		result.thickness = assume(max(usualRoof, sum))
+	_, _, _, complete := addUp(result.layers)
+	if result.thickness = thicknessOf(result.layers, total); total != nil && !complete {
+		fillRemainder(result.layers, *total, (*WallLayer).Counts)
 	}
 	return result
+}
+
+// thicknessOf is that of a plane with layers.
+func thicknessOf(layers []WallLayer, total *Quantity) Quantity {
+	sum, sigma, class, complete := addUp(layers)
+	switch added := quantity(sum, sigma, class); {
+	case complete && (total == nil || !betterKnown(*total, added)):
+		return added
+	case total != nil:
+		return *total
+	}
+	return assume(max(usualRoof, sum))
+}
+
+// ThicknessWith is how thick a plane with layers would be, had total been recorded for the whole.
+func (x *RoofPlane) ThicknessWith(total *Quantity) Quantity {
+	layers := slices.Clone(x.Layers)
+	for i := range layers {
+		if layers[i].Remainder { // what the total of now leaves
+			layers[i].Thickness.Value = nil
+		}
+	}
+	return thicknessOf(layers, total)
 }
 
 func (m *model) ofLayer(owner, buildUp, layer, param string) Quantity {

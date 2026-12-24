@@ -138,6 +138,8 @@ type PresentRoof struct {
 	Sloping  []string  `json:"sloping,omitempty"`   // names of the rooms that it cuts into
 	Against  []string  `json:"against,omitempty"`   // names of those whose ceiling was measured higher
 	Lower    []Lower   `json:"lower,omitempty"`     // rooms whose ceiling was measured lower than the slope
+	Level    []Level   `json:"level,omitempty"`     // rooms whose ceiling may be level
+	Layered  *Layered  `json:"layered,omitempty"`   // when its layers say how thick it is
 	FromName string    `json:"from_name,omitempty"` // of the storey
 	raised   []string  // walls that the form lets go up to the roof
 }
@@ -146,6 +148,41 @@ type PresentRoof struct {
 type Lower struct {
 	Name string  `json:"name"`
 	By   float64 `json:"by"` // mm, at the corner where it is most
+}
+
+// Level is a room that was measured where the slope is, at a height that a level ceiling could have as well. The model
+// lets it go up to the height that somebody has only stated.
+type Level struct {
+	Name     string  `json:"name"`
+	Measured float64 `json:"measured"`
+	Top      float64 `json:"top"`
+}
+
+// Layered is the thickness of a roof with layers: the least and the most of its planes, and whether it is known.
+type Layered struct {
+	Low   float64 `json:"low"`
+	High  float64 `json:"high"`
+	Known bool    `json:"known"`
+}
+
+// layered is empty when there are no layers, or when the thickness recorded for the whole counts.
+func layered(now *state, id string) (l *Layered) {
+	for _, r := range now.result.Geometry.Roofs {
+		if r.ID != id {
+			continue
+		}
+		for _, p := range r.Planes {
+			if len(p.Layers) == 0 || p.Thickness.Value == nil || p.Total != nil && p.Total.Value != nil && *p.Total.Value == *p.Thickness.Value {
+				return nil
+			}
+			v := *p.Thickness.Value
+			if l == nil {
+				l = &Layered{v, v, true}
+			}
+			l.Low, l.High, l.Known = min(l.Low, v), max(l.High, v), l.Known && p.Thickness.Determined
+		}
+	}
+	return l
 }
 
 // roofPlace is the house as a rectangle: along the eaves and across them.
@@ -371,23 +408,76 @@ func (a *RoofArgs) check() error {
 type roofPlan struct {
 	place  roofPlace
 	points []plane.P3
-	slope  float64 // rise over run
-	drop   float64 // from the top to the underside, straight down
+	slope  float64    // rise over run
+	drops  [2]float64 // of each plane, from the points to the underside, straight down
 }
 
 func (p *roofPlan) pitch() float64 { return plane.R1(math.Atan(p.slope) * 180 / math.Pi) }
 
 // underside is the height of the slope as one sees it in the room.
 func (p *roofPlan) underside(at plane.P2) float64 {
-	across := p.place.across(at)
+	across, drop := p.place.across(at), p.drops[0]
 	if len(p.points) == 6 && across > p.place.width/2 {
-		across = p.place.width - across
+		across, drop = p.place.width-across, p.drops[1]
 	}
-	return p.points[0][2] + (across-p.place.across(plane.P2{p.points[0][0], p.points[0][1]}))*p.slope - p.drop
+	return p.points[0][2] + (across-p.place.across(plane.P2{p.points[0][0], p.points[0][1]}))*p.slope - drop
 }
 
-// computed is where the corners of the roof are.
-func (b *roofBase) computed(now *state, a *RoofArgs) (*roofPlan, error) {
+// thicknesses are those of both planes with the values of a. roof is the one that is there and was are its values: with
+// layers its thickness is their sum, unless what is recorded for the whole is better known.
+func (now *state) thicknesses(roof *building.Element, was, a *RoofArgs) (thick [2]float64) {
+	typed, given := a.Values[RoofThickness]
+	if thick = [2]float64{roofThickness, roofThickness}; given {
+		thick = [2]float64{typed.Value, typed.Value}
+	}
+	if roof == nil {
+		return thick
+	}
+	before, recorded := was.Values[RoofThickness]
+	for _, r := range now.result.Geometry.Roofs {
+		if r.ID != roof.ID {
+			continue
+		}
+		for i := range thick {
+			p := roof.Planes[min(i, len(roof.Planes)-1)]
+			k := slices.IndexFunc(r.Planes, func(x geometry.RoofPlane) bool { return x.ID == p.ID })
+			if k < 0 || r.Planes[k].Thickness.Value == nil {
+				continue
+			}
+			x := &r.Planes[k]
+			_, own := now.b.RoofBuildUp(roof, &p)
+			own = own || slices.ContainsFunc(now.b.Observations, func(o *observation.Observation) bool {
+				return o.Kind == observation.Dimension && o.Param == "thickness" && o.Target.ID == roof.ID+"/"+p.ID
+			})
+			switch {
+			case own || given == recorded && typed == before:
+				thick[i] = *x.Thickness.Value
+			case len(x.Layers) > 0:
+				var total *geometry.Quantity
+				if given {
+					sigma := doubtOf(typed.Source)
+					total = &geometry.Quantity{Value: &typed.Value, Sigma: &sigma, Provenance: roofClass[typed.Source], Determined: true}
+				}
+				thick[i] = *x.ThicknessWith(total).Value
+			}
+		}
+	}
+	return thick
+}
+
+// doubtOf is the uncertainty in mm of a length that somebody has typed in.
+func doubtOf(source string) float64 {
+	switch source {
+	case "survey":
+		return 10
+	case "plan":
+		return 30
+	}
+	return 200
+}
+
+// computed is where the corners of the roof are: on the underside or on the covering, as corners says.
+func (b *roofBase) computed(now *state, a *RoofArgs, corners string, thick [2]float64) (*roofPlan, error) {
 	i := -1
 	if len(a.Eaves) == 1 {
 		for k := range b.sides {
@@ -436,14 +526,15 @@ func (b *roofBase) computed(now *state, a *RoofArgs) (*roofPlan, error) {
 			return nil, fault.New(fault.Usage, "values", "these heights give a pitch of %g degrees; a simple roof has between %g and %g. Check the heights and the side of the eaves", degrees, lowestPitch, steepestPitch)
 		}
 	}
-	thickness := roofThickness
-	if v, ok := a.Values[RoofThickness]; ok {
-		thickness = v.Value
-	}
-	p.drop = thickness * math.Hypot(1, p.slope)
-	at := *floor.Elevation.Value + value(RoofEaves) - start*p.slope // the top of the roof over the outer side of the wall
-	if a.Heights == RoofInside {
-		at += p.drop
+	slant := math.Hypot(1, p.slope)
+	at := *floor.Elevation.Value + value(RoofEaves) - start*p.slope // over the outer side of the wall
+	switch {
+	case corners != RoofInside:
+		if p.drops = [2]float64{thick[0] * slant, thick[1] * slant}; a.Heights == RoofInside {
+			at += p.drops[0]
+		}
+	case a.Heights == RoofOutside:
+		at -= thick[0] * slant
 	}
 	over, sides := value(RoofOverhang), value(RoofSides)
 	corner := func(along, across float64) {
@@ -713,6 +804,31 @@ func (p *roofPlan) lower(r *geometry.Room, said map[string][]reading) (by float6
 	return by
 }
 
+// leastLevel is a height below which nobody expects a level ceiling: what was measured there is a knee wall.
+const leastLevel = 1800.0
+
+// maybeLevel is the height of a ceiling that was measured the same everywhere and only where the slope is, 0 when there
+// is no doubt. It could be level just there; the model follows the slope up to a height that nobody has measured.
+func (p *roofPlan) maybeLevel(r *geometry.Room, said map[string][]reading) float64 {
+	if r.Ceiling == nil || r.Ceiling.Kind != "roof" {
+		return 0
+	}
+	low, high, sum, n := math.Inf(1), math.Inf(-1), 0.0, 0.0
+	touches := false
+	for _, id := range r.Points {
+		x := strongest(said[id])
+		if x == nil || x.recorded == observation.Assumed {
+			continue
+		}
+		low, high, sum, n = min(low, x.value), max(high, x.value), sum+x.value, n+1
+		touches = touches || math.Abs(p.underside(x.at)-x.ceiling) <= x.leeway
+	}
+	if !touches || low < leastLevel || high-low > roofTolerance || r.ClearHeight.Max <= high+roofTolerance {
+		return 0
+	}
+	return math.Round(sum / n)
+}
+
 func (c *cutRoom) called(lang string) string { return roomCalled(c.Room, lang) }
 
 func roomCalled(r *geometry.Room, lang string) string {
@@ -891,6 +1007,9 @@ func (j *job) roofPage(now *state) (*Result, error) {
 	base := j.roofBase(now, over)
 	base.page.Roof = present
 	if present != nil && present.Simple {
+		present.Layered = layered(now, e.ID)
+	}
+	if present != nil && present.Simple {
 		if base.floors[cmp.Or(present.Args.From, "-")] == nil && present.Args.From != "" {
 			present.Args.From = ""
 		}
@@ -902,7 +1021,7 @@ func (j *job) roofPage(now *state) (*Result, error) {
 		if len(base.sides) > 0 {
 			ids := roofCorners(e)
 			present.Args.Eaves = base.eavesOf(placesOf(rows, ids), e)
-			p, err := base.computed(now, present.Args)
+			p, err := base.computed(now, present.Args, e.Corners, now.thicknesses(e, present.Args, present.Args))
 			if present.Moved = err != nil; err == nil {
 				present.Pitch = p.pitch()
 				for i, id := range ids {
@@ -925,6 +1044,9 @@ func (j *job) roofPage(now *state) (*Result, error) {
 					}
 					if by := p.lower(r, said); by > 0 {
 						present.Lower = append(present.Lower, Lower{roomCalled(r, lang), by})
+					}
+					if height := p.maybeLevel(r, said); height > 0 {
+						present.Level = append(present.Level, Level{roomCalled(r, lang), height, r.ClearHeight.Max})
 					}
 				}
 			}
@@ -952,7 +1074,15 @@ func (j *job) roofWrite(ctx context.Context, now *state) (*Result, error) {
 	if len(base.sides) == 0 {
 		return nil, fault.New(fault.Usage, "over", "choose the storey that the roof lies over")
 	}
-	plan, err := base.computed(now, &args)
+	corners := ""
+	if args.Heights == RoofInside { // then nothing that is assumed about the thickness gets into the corners
+		corners = RoofInside
+	}
+	var was *RoofArgs
+	if present != nil {
+		was = present.Args
+	}
+	plan, err := base.computed(now, &args, corners, now.thicknesses(old, was, &args))
 	if err != nil {
 		return nil, err
 	}
@@ -989,7 +1119,7 @@ func (j *job) roofWrite(ctx context.Context, now *state) (*Result, error) {
 		choice.Set("walls", fields("walls", raised).Get("walls"))
 	}
 	if old == nil {
-		if id, ids, err = b.newRoof(args.Shape, len(plan.points), choice); err != nil {
+		if id, ids, err = b.newRoof(args.Shape, corners, len(plan.points), choice); err != nil {
 			return nil, err
 		}
 	} else {
@@ -1003,7 +1133,7 @@ func (j *job) roofWrite(ctx context.Context, now *state) (*Result, error) {
 				return nil, fault.New(fault.Usage, id, "somebody has recorded something at a corner or on one side of this roof. It would lose its place with another shape or other eaves, so the roof stays as it is")
 			}
 		}
-		if ids, err = b.reshape(id, ids, args.Shape, len(plan.points), choice); err != nil {
+		if ids, err = b.reshape(id, ids, args.Shape, corners, len(plan.points), choice); err != nil {
 			return nil, err
 		}
 	}
@@ -1095,13 +1225,18 @@ func (b *roomBuilder) held(model *building.Building, id string, ids []string) (b
 
 // reshape gives the roof its planes. The element stays with everything that is recorded on it, and so do its corners;
 // a shed roof has two fewer.
-func (b *roomBuilder) reshape(id string, ids []string, shape string, corners int, choice *canon.Node) ([]string, error) {
+func (b *roomBuilder) reshape(id string, ids []string, shape, side string, corners int, choice *canon.Node) ([]string, error) {
 	path, list, i, err := b.find("element", id)
 	if err != nil {
 		return nil, err
 	}
 	roof := list.Items[i]
 	roof.Get("props").Set(roofChoice, choice)
+	if side == RoofInside {
+		roof.Set("corners", canon.NewString(side))
+	} else {
+		roof.Delete("corners")
+	}
 	b.dirty[path] = true
 	if len(ids) == corners {
 		return ids, nil
@@ -1144,7 +1279,7 @@ func (b *roomBuilder) reshape(id string, ids []string, shape string, corners int
 }
 
 // newRoof writes the planes over corners that have no place yet.
-func (b *roomBuilder) newRoof(shape string, corners int, choice *canon.Node) (id string, ids []string, err error) {
+func (b *roomBuilder) newRoof(shape, side string, corners int, choice *canon.Node) (id string, ids []string, err error) {
 	root := &canon.Node{Kind: canon.Map}
 	if b.files[roofFile] != nil {
 		if root, err = b.editor.root(roofFile); err != nil {
@@ -1171,7 +1306,13 @@ func (b *roomBuilder) newRoof(shape string, corners int, choice *canon.Node) (id
 		planes.Items = append(planes.Items, fields("id", strconv.Itoa(i+1), "points", corners))
 	}
 	name, german := roofName(shape)
-	push("elements", fields("id", id, "name", name, "names", fields("de", german), "type", roofType, "planes", planes, "props", fields(roofChoice, choice)))
+	roof := fields("id", id, "name", name, "names", fields("de", german), "type", roofType)
+	if side == RoofInside {
+		roof.Set("corners", canon.NewString(side))
+	}
+	roof.Set("planes", planes)
+	roof.Set("props", fields(roofChoice, choice))
+	push("elements", roof)
 	return id, ids, nil
 }
 
@@ -1239,15 +1380,14 @@ func (b *roomBuilder) roofRows(id string, ids []string, a *RoofArgs, plan *roofP
 	for _, name := range RoofValues {
 		v, given := a.Values[name]
 		if given {
-			sigma := map[string]float64{"survey": 10, "plan": 30}[v.Source]
-			if sigma == 0 {
-				sigma = 200
-			}
+			sigma := doubtOf(v.Source)
 			if name == RoofPitch {
 				doubt, sigma = max(doubt, sigma), max(sigma/40, 1) // degrees
 			}
-			doubt = max(doubt, sigma)
-			classes = append(classes, roofClass[v.Source])
+			if name != RoofThickness || a.Heights != RoofInside { // the corners do not depend on it
+				doubt = max(doubt, sigma)
+				classes = append(classes, roofClass[v.Source])
+			}
 			same := false
 			for _, o := range rows[name] {
 				if o.Param == roofParam(name, a.Heights) && valueOf(o) == v {
@@ -1266,8 +1406,7 @@ func (b *roomBuilder) roofRows(id string, ids []string, a *RoofArgs, plan *roofP
 			continue
 		}
 		gone = append(gone, rows[name]...)
-		if name == RoofOverhang || name == RoofSides || name == RoofThickness && a.Heights == RoofInside {
-			// the roof goes on, nobody has said how far; or it lies on a slope measured from below, nobody has said how high
+		if name == RoofOverhang || name == RoofSides { // the roof goes on, nobody has said how far
 			classes = append(classes, observation.Assumed)
 		}
 	}

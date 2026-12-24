@@ -337,6 +337,16 @@ func (d *roofData) present(page *survey.RoofPage, language string) {
 			unit = "°"
 		}
 		switch {
+		case name == survey.RoofThickness && r.Layered != nil:
+			value := v.Area(r.Layered.Low/10, 1)
+			if r.Layered.High > r.Layered.Low {
+				value += "–" + v.Area(r.Layered.High/10, 1)
+			}
+			key := "roof.layer_unknown"
+			if r.Layered.Known {
+				key = "roof.from_layers"
+			}
+			add(names[name], value+unit, t(key))
 		case known:
 			add(names[name], roofNumber(name, x.Value, language)+unit, source(x))
 		case name == survey.RoofPitch && r.Pitch > 0:
@@ -366,6 +376,9 @@ func (d *roofData) present(page *survey.RoofPage, language string) {
 			rooms = append(rooms, x.Name+" ("+v.Area(x.By/10, 0)+" cm)")
 		}
 		d.Notices = append(d.Notices, t("roof.lower", "rooms", strings.Join(rooms, ", ")))
+	}
+	for _, x := range r.Level {
+		d.Notices = append(d.Notices, t("roof.level", "room", x.Name, "measured", v.Area(x.Measured/1000, 2), "top", v.Area(x.Top/1000, 2)))
 	}
 	if len(r.Sloping) > 0 {
 		rooms := strings.Join(r.Sloping, ", ")

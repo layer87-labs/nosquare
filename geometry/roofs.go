@@ -19,8 +19,9 @@ func (w *work) roof(e *building.Element) *Roof {
 		w.skip(e.ID, "undetermined", e.ID)
 		return nil
 	}
+	given := w.weakest(ids...) // what lies below a roof that was given from inside does not depend on its thickness
 	result := &Roof{
-		ID: e.ID, Named: e.Named, Type: e.Type, Props: e.Props, State: e.State.Or(), Provenance: w.weakest(ids...),
+		ID: e.ID, Named: e.Named, Type: e.Type, Props: e.Props, State: e.State.Or(), Provenance: given,
 		Determined: w.determined(ids...), sigmas: map[string]float64{},
 	}
 	if e.Corners == RoofInside {
@@ -63,7 +64,7 @@ func (w *work) roof(e *building.Element) *Roof {
 			one.Azimuth = pointer(direction(-fit.A, -fit.B))
 		}
 		result.Planes = append(result.Planes, one)
-		w.undersides = append(w.undersides, underside{plane.Polygon(ring), plane.Fit(one.Underside), result.Provenance})
+		w.undersides = append(w.undersides, underside{plane.Polygon(ring), plane.Fit(one.Underside), given})
 	}
 	return result
 }
