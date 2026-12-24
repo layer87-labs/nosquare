@@ -130,7 +130,7 @@ Each opening gets its own small sheet with an elevation sketch from inside.
 | Wall thickness | with the sash open, folding rule through the opening, at both edges | 2 |
 | Outside (when reachable) | outer reveal depth, outer clear width and height, sill projection | 4 |
 | Extras | roller-shutter box (height, depth), division and opening type of the sashes, handle side: by photo and spoken note | photo |
-| Shutters outside | only at windows where a shutter is recorded. There: height and depth of the box. Planned: width at the top, middle and bottom, height left and right, each from wall to wall outside, and by the kind depth of the reveal, room above and beside | folding rule |
+| Shutters outside | only at windows that are to get a shutter; where one is there already the sheet stays as it was. Width at the top, middle and bottom, height left and right, each from wall to wall outside, and by the kind depth of the reveal, room above and beside | folding rule |
 
 Doors additionally: both crosswise distances through the open door, threshold or level change between the rooms, hinge side, swing direction, frame dimension, clear passage width and height.
 

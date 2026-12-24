@@ -17,10 +17,14 @@ because nobody mentioned a shutter.
   `outside_width_bottom`, `outside_height_left`, `outside_height_right`, `reveal_depth_outside`, `room_above`,
   `room_left`, `room_right`, `shutter_box_height`, `shutter_box_depth`, `shutter_box_width`. They are taken outside, left
   and right as seen from outside. Never fill them in from the size of the window inside.
-- The next measuring sheet asks for what is missing.
+- Of several values for one measure the last measured one counts, never a mean. To correct one, give the new row
+  `supersedes` with the id of the old one.
+- The next measuring sheet asks for what is missing where a shutter is planned.
 - **Measured sizes are no order sizes.** Take nothing off, add nothing, and say so: before ordering, somebody measures
   again or follows the instructions of the manufacturer.
 - To make one electric: `change_plan` (command line: `nosquare planned apply`) with a device
-  `{type: "elec:shutter_motor", opening: "<window>"}`, or a line `elec:cable` that ends there. Do not name a motor, a
+  `{type: "elec:shutter_motor", opening: "<window>"}`, or a line `elec:cable` that ends there. The
+  place of the motor is assumed (`place_assumed`). A line without `via` is straight only (`way_not_drawn`): the cable
+  will be longer. Say both. Do not name a motor, a
   cable cross-section or a fuse. Electrical work is for a qualified electrician: say it every time.
 - Whether a shutter saves heat is not computed yet. Make no promise.

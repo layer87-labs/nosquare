@@ -68,6 +68,8 @@ plans/<date>/                released drawing sets
 
 ## 5. Observations
 
+A row supersedes one other row. When a new value takes the place of several, a `note` with `supersedes` takes out each of the others; the same way takes a wrong value back without a new one.
+
 One JSON object per line. Common fields: `id`, `kind`, `value`, `sigma` (1 σ, default from the instrument), `instrument`, `source` (`survey` | `plan` | `photo` | `lidar` | `statement` | `assumption`), `by`, `time` (`at` is the place), `reference` (which surface was touched, see below), optional `label`, `evidence`, `note`, `supersedes`.
 
 | kind | Refers to | Meaning |
@@ -247,7 +249,7 @@ Every object with an id can carry properties. `registry/types/properties.yaml` l
 | `core.shutter_state` | `existing` (also when nothing is said) or `planned` |
 | `core.shutter_box_u_value` | from a data sheet; nothing uses it yet |
 
-A missing key means that nobody recorded it, which is something else than `none`. The measures are `dimension` observations of the window with their own parameters, so that they never change its size: `outside_width_top/mid/bottom`, `outside_height_left/right` (outside, from wall to wall, left and right as seen from outside), `reveal_depth_outside`, `room_above/left/right`, `shutter_box_height/depth/width`. They are what somebody measured and no order sizes: the program takes nothing off. A motor is a device `elec:shutter_motor`; its property `elec.shutter` names the window.
+A missing key means that nobody recorded it, which is something else than `none`. The measures are `dimension` observations of the window with their own parameters, so that they never change its size: `outside_width_top/mid/bottom`, `outside_height_left/right` (outside, from wall to wall, left and right as seen from outside), `reveal_depth_outside`, `room_above/left/right`, `shutter_box_height/depth/width`. They are what somebody measured and no order sizes: the program takes nothing off, and of several values it never takes the mean: a measured one counts before one from a plan, that before a guess, and of equals the last. A motor is a device `elec:shutter_motor`; its property `elec.shutter` names the window. A cable whose ends are known and whose way is not has `core.way_not_drawn`.
 
 A property is written in `props` of the model or, better, as an observation: that has a source, a date and a history. The observation wins, a later one replaces an earlier one, and `null` says that nobody knows (it also takes back a value of the model or type). `nosquare prop set --type window --room Kitchen glazing=double` writes observations, `nosquare obs parse "all windows in the kitchen are double glazed"` proposes that command, `nosquare export csv` writes a table. `core.risers` and `core.stringers` change the solids of a stair.
 
