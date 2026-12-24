@@ -218,3 +218,29 @@ func FuzzApply(f *testing.F) {
 		_, _ = draft.Apply(limited, store, data, "sheet.yaml", false)
 	})
 }
+
+// What a drawing shows of a door and a floor gets into the model.
+func TestDoorSwingAndFloor(t *testing.T) {
+	store := house(t)
+	apply(t, store, sheet(t, hallDoor, strings.Replace(hallDoor, "sill: 0}", `sill: 0, opens_into: hall, hinge: "K+1010"}`, 1),
+		`name: "Hall",`, `name: "Hall", floor: tiles,`), false)
+	b, err := building.Load(ctx, store, building.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := b.Room("r-hall").Props["core.floor_covering"]; got != "tiles" {
+		t.Errorf("floor of the hall: %v", got)
+	}
+	for _, s := range b.Storeys {
+		for _, o := range s.Openings {
+			if o.ID == "op-hall-door" && (o.Swing != "r-hall" || o.Hinge == "" || o.Hinge != o.Jambs.Inside[0] && o.Hinge != o.Jambs.Inside[1]) {
+				t.Errorf("swing %q, hinge %q of %v", o.Swing, o.Hinge, o.Jambs.Inside)
+			}
+		}
+	}
+	for _, wrong := range []string{"opens_into: attic", "hinge: K+500"} {
+		if _, err := draft.Apply(ctx, house(t), sheet(t, hallDoor, strings.Replace(hallDoor, "sill: 0}", `sill: 0, `+strings.Replace(wrong, "K+500", `"K+500"`, 1)+`}`, 1)), "sheet.yaml", false); err == nil {
+			t.Errorf("%s is taken", wrong)
+		}
+	}
+}

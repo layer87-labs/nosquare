@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/layer87-labs/nosquare/advice"
+	"github.com/layer87-labs/nosquare/board"
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/check"
@@ -49,6 +50,10 @@ const (
 	ToolTodo  = "todo"
 	ToolList  = "list" // the same for a page or as a file
 	ToolEntry = "entry"
+	// see boards.go
+	ToolBoards = "boards"
+	ToolBoxes  = "boxes" // the same for a page or as a file
+	ToolBoard  = "board" // writes into one
 )
 
 // Tool is one question or change.
@@ -136,6 +141,10 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 		return j.list(ctx, now)
 	case ToolEntry:
 		return j.entry(ctx, now)
+	case ToolBoards, ToolBoxes:
+		return j.boards(ctx, now)
+	case ToolBoard:
+		return j.board(ctx, now)
 	}
 	return nil, fault.New(fault.Usage, "", "unknown tool")
 }
@@ -357,6 +366,9 @@ type Change struct {
 	EntryBefore  *todo.Item      `json:"entry_before,omitempty"`
 	Entry        *todo.Item      `json:"entry,omitempty"`
 	Entries      []int           `json:"entries,omitempty"`      // numbers of several new ones
+	Box          *board.Box      `json:"box,omitempty"`          // a distribution board as it is afterwards, without its devices
+	Devices      []*board.Item   `json:"devices,omitempty"`      // of a distribution board, those that were written, as they are afterwards
+	Plan         *PlanRead       `json:"plan,omitempty"`         // what a floor plan was read as, to compare with it
 	Added        []*canon.Node   `json:"observations,omitempty"` // as they were understood
 	Difference   Difference      `json:"difference"`
 	Findings     FindingsChanged `json:"findings"`

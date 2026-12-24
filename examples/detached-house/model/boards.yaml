@@ -1,0 +1,278 @@
+boards:
+  - node: "n-board"
+    rows: 3
+    modules: 12
+    date: "2026-12-24"
+    devices:
+      - id: "dev-q1"
+        kind: "main_switch"
+        label: "Q1"
+        row: 1
+        slot: 1
+        width: 3
+        poles: 3
+        rating: 63
+        phases: ["L1", "L2", "L3"]
+        state: "known"
+      - id: "dev-f0"
+        kind: "surge_protection"
+        label: "F0"
+        row: 1
+        slot: 4
+        width: 4
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-q1"
+        state: "known"
+      - id: "dev-a1"
+        kind: "actuator"
+        label: "A1"
+        text: "KNX lights"
+        row: 1
+        slot: 8
+        width: 4
+        fed_by: "dev-f6"
+        channels:
+          - {name: "A", nodes: ["n-light-living-a", "n-light-living-b"]}
+          - {name: "B", nodes: ["n-light-kitchen"]}
+          - {name: "C", nodes: ["n-light-study"]}
+          - {name: "D", nodes: ["n-light-hall"]}
+          - {name: "E", nodes: ["n-light-utility", "n-light-shower"]}
+          - {name: "F", nodes: ["n-light-bedroom"]}
+          - {name: "G", nodes: ["n-light-child-1", "n-light-child-2"]}
+          - {name: "H", nodes: ["n-light-landing", "n-light-bath"]}
+        state: "known"
+      - {id: "dev-x1", kind: "terminals", label: "X1", row: 1, slot: 12, width: 1, state: "known"}
+      - id: "dev-q2"
+        kind: "rcd"
+        label: "Q2"
+        row: 2
+        slot: 1
+        width: 4
+        poles: 3
+        neutral: true
+        rating: 40
+        residual_ma: 30
+        residual_type: "A"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-q1"
+        state: "known"
+      - id: "dev-f1"
+        kind: "breaker"
+        label: "F1"
+        row: 2
+        slot: 5
+        width: 3
+        poles: 3
+        rating: 16
+        characteristic: "B"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-q2"
+        circuits: ["sys-circuit-cooker"]
+        state: "known"
+      - id: "dev-f2"
+        kind: "breaker"
+        label: "F2"
+        row: 2
+        slot: 8
+        width: 1
+        poles: 1
+        rating: 16
+        characteristic: "B"
+        phases: ["L1"]
+        fed_by: "dev-q2"
+        circuits: ["sys-circuit-kitchen"]
+        state: "known"
+      - id: "dev-f3"
+        kind: "breaker"
+        label: "F3"
+        row: 2
+        slot: 9
+        width: 1
+        poles: 1
+        rating: 16
+        characteristic: "B"
+        phases: ["L2"]
+        fed_by: "dev-q2"
+        circuits: ["sys-circuit-utility"]
+        state: "known"
+      - id: "dev-f4"
+        kind: "breaker"
+        label: "F4"
+        row: 2
+        slot: 10
+        width: 1
+        poles: 1
+        rating: 16
+        characteristic: "B"
+        phases: ["L3"]
+        fed_by: "dev-q2"
+        circuits: ["sys-circuit-living"]
+        state: "known"
+      - id: "dev-f5"
+        kind: "breaker"
+        label: "F5"
+        row: 2
+        slot: 11
+        width: 1
+        poles: 1
+        rating: 16
+        characteristic: "B"
+        phases: ["L1"]
+        fed_by: "dev-q2"
+        circuits: ["sys-circuit-study"]
+        state: "known"
+      - {id: "dev-free", kind: "free", row: 2, slot: 12, width: 1, state: "known"}
+      - id: "dev-q3"
+        kind: "rcd"
+        label: "Q3"
+        row: 3
+        slot: 1
+        width: 4
+        poles: 3
+        neutral: true
+        rating: 40
+        residual_ma: 30
+        residual_type: "A"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-q1"
+        state: "known"
+      - id: "dev-f6"
+        kind: "breaker"
+        label: "F6"
+        row: 3
+        slot: 5
+        width: 1
+        poles: 1
+        rating: 10
+        characteristic: "B"
+        phases: ["L2"]
+        fed_by: "dev-q3"
+        circuits: ["sys-circuit-lights"]
+        state: "known"
+      - id: "dev-f7"
+        kind: "breaker"
+        label: "F7"
+        text: "Heat pump"
+        row: 3
+        slot: 6
+        width: 3
+        poles: 3
+        rating: 16
+        characteristic: "C"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-q1"
+        circuits: ["sys-circuit-heat-pump"]
+        state: "assumed"
+      - id: "dev-f8"
+        kind: "breaker"
+        label: "F8"
+        text: "Sub-board upper floor"
+        row: 3
+        slot: 9
+        width: 3
+        poles: 3
+        rating: 35
+        characteristic: "C"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-q1"
+        state: "known"
+      - {id: "dev-blank", kind: "blank", row: 3, slot: 12, width: 1, state: "known"}
+  - node: "n-board-upper"
+    rows: 2
+    modules: 12
+    fed_by: "dev-f8"
+    date: "2026-12-24"
+    devices:
+      - id: "dev-q4"
+        kind: "rcd"
+        label: "Q4"
+        row: 1
+        slot: 1
+        width: 4
+        poles: 3
+        neutral: true
+        rating: 40
+        residual_ma: 30
+        residual_type: "A"
+        phases: ["L1", "L2", "L3"]
+        state: "known"
+      - id: "dev-f9"
+        kind: "breaker"
+        label: "F9"
+        row: 1
+        slot: 5
+        width: 1
+        poles: 1
+        rating: 16
+        characteristic: "B"
+        phases: ["L1"]
+        fed_by: "dev-q4"
+        circuits: ["sys-circuit-bedrooms"]
+        state: "known"
+      - id: "dev-f10"
+        kind: "breaker"
+        label: "F10"
+        row: 1
+        slot: 6
+        width: 1
+        poles: 1
+        rating: 16
+        characteristic: "B"
+        phases: ["L2"]
+        fed_by: "dev-q4"
+        circuits: ["sys-circuit-north"]
+        state: "known"
+      - id: "dev-t1"
+        kind: "transformer"
+        label: "T1"
+        text: "Door bell"
+        row: 1
+        slot: 7
+        width: 2
+        fed_by: "dev-f10"
+        state: "assumed"
+      - id: "dev-k1"
+        kind: "relay"
+        label: "K1"
+        text: "Staircase timer"
+        row: 1
+        slot: 9
+        width: 1
+        fed_by: "dev-f9"
+        state: "unknown"
+      - id: "dev-f11"
+        kind: "breaker"
+        label: "F11"
+        row: 1
+        slot: 10
+        width: 1
+        poles: 1
+        rating: 16
+        characteristic: "B"
+        phases: ["L3"]
+        fed_by: "dev-q4"
+        state: "unknown"
+      - {id: "dev-free-2", kind: "free", row: 1, slot: 11, width: 2, state: "known"}
+      - {id: "dev-free-3", kind: "free", row: 2, slot: 1, width: 12, state: "known"}
+  - node: "n-rack"
+    rows: 1
+    modules: 24
+    date: "2026-12-24"
+    devices:
+      - id: "dev-pp1"
+        kind: "patch_panel"
+        label: "PP1"
+        text: "Data outlets"
+        row: 1
+        slot: 1
+        width: 24
+        channels:
+          - {name: "1", nodes: ["n-study-data-1"]}
+          - {name: "2", nodes: ["n-study-data-2"]}
+          - {name: "3", nodes: ["n-data-living"]}
+          - {name: "4", nodes: ["n-data-bedroom"]}
+          - {name: "5", nodes: ["n-data-child-1"]}
+          - {name: "6", nodes: ["n-data-child-2"]}
+          - {name: "7", nodes: ["n-ap-ground"]}
+          - {name: "8", nodes: ["n-ap-upper"]}
+        state: "known"

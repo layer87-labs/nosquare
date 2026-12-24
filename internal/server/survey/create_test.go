@@ -2,6 +2,7 @@ package survey
 
 import (
 	"encoding/json"
+	"math"
 	"strings"
 	"testing"
 
@@ -62,11 +63,44 @@ func TestPlanOfTheGuide(t *testing.T) {
 	args, _ := json.Marshal(PlanArgs{Plan: example})
 	answer, _ := asked(t, p, files, Tool{Name: ToolPlan, Args: args, Language: "de"})
 	expect(t, answer, "needs_confirmation", true, "before.rooms", 0, "after.rooms", 2, "after.storeys", 3)
+	raw, _ := json.Marshal(answer)
+	var preview Change
+	if err := json.Unmarshal(raw, &preview); err != nil {
+		t.Fatal(err)
+	}
+	if p := preview.Plan; p == nil || len(p.Rooms) != 2 || p.Rooms[0].Name != "Living room" || p.Rooms[0].Width != 3970 || p.Rooms[0].Depth == 0 || p.Rooms[0].Height != 2505 ||
+		len(p.Openings) != 2 || *p.Openings[0].Width != 885 || len(p.Openings[0].Rooms) != 2 || len(p.Openings[1].Rooms) != 1 || len(p.Notices) == 0 || p.Questions == "" {
+		t.Errorf("%+v", p)
+	}
 	answer, r := asked(t, p, files, Tool{Name: ToolPlan, Args: args, Language: "de", Confirmed: true})
 	expect(t, answer, "needs_confirmation", false)
+	// a corrected drawing shows what changes, not only what is new
+	wider := strings.NewReplacer("revision: a", "revision: b", "[300, 4000, 175, 3000, 300], total: 7775", "[300, 4500, 175, 2500, 300], total: 7775").Replace(example)
+	second, _ := json.Marshal(PlanArgs{Plan: wider, Replace: true})
+	corrected, _ := asked(t, p, r.Files, Tool{Name: ToolPlan, Args: second, Language: "de"})
+	raw, _ = json.Marshal(corrected)
+	preview = Change{}
+	if err := json.Unmarshal(raw, &preview); err != nil {
+		t.Fatal(err)
+	}
+	if p := preview.Plan; len(p.Rooms) != 2 || p.Rooms[0].Before == nil || p.Rooms[0].Before.Width != 3970 || p.Rooms[0].Width != 4470 || p.Unchanged != 2-len(p.Openings) {
+		t.Errorf("%+v", p)
+	}
 	sheet, document := paper(t, p, r.Files, `{}`)
 	if sheet.Fields < 20 || len(document) == 0 {
 		t.Errorf("%d fields", sheet.Fields)
+	}
+	// a door that only moves is a change too
+	moved := strings.NewReplacer("revision: a", "revision: b", `"K+500"`, `"K+900"`, `"K+1385"`, `"K+1785"`).Replace(example)
+	third, _ := json.Marshal(PlanArgs{Plan: moved, Replace: true})
+	shifted, _ := asked(t, p, r.Files, Tool{Name: ToolPlan, Args: third, Language: "de"})
+	raw, _ = json.Marshal(shifted)
+	preview = Change{}
+	if err := json.Unmarshal(raw, &preview); err != nil {
+		t.Fatal(err)
+	}
+	if p := preview.Plan; len(p.Rooms) != 0 || len(p.Openings) != 1 || p.Openings[0].ID != "op-door" || math.Abs(p.Openings[0].From[1]-p.Openings[0].Before.From[1]) != 400 || p.Unchanged != 3 {
+		t.Errorf("%+v", p)
 	}
 	for name, plan := range map[string]string{"no YAML": "{", "not closed": strings.Replace(example, "box: [A, K, B, N]", "box: [A, K, Q, N]", 1), "bomb": "a: &a [x,x]\nb: &b [*a,*a]\n"} {
 		args, _ := json.Marshal(PlanArgs{Plan: plan})

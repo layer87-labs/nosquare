@@ -62,7 +62,7 @@ type Buried struct {
 type Answer struct {
 	Place
 	Within float64 `json:"within"`
-	// House is true when the place is not in the garden: lines inside are not looked at.
+	// House is true when the place is inside the house, where lines are not looked at.
 	House bool     `json:"house"`
 	Found []Buried `json:"found"`
 }

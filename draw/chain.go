@@ -21,6 +21,7 @@ type row struct {
 	at       float64      // place of the text in its interval; 0 is the middle
 	step     float64      // rounding in mm
 	inside   bool         // without extension lines
+	sign     string       // before every number, e.g. ~
 }
 
 // rowAlong makes a row whose measured points lie on the line from the origin.
@@ -62,6 +63,9 @@ func (c *Canvas) chain(r row) {
 	}
 	count := len(ends) - 1
 	values := c.Numbers.row(r.places, r.step, r.openings)
+	for i := range values {
+		values[i] = r.sign + values[i]
+	}
 	labels := make([]Text, count)
 	leaders := make([]*Path, count)
 	widths, spans := make([]float64, count), make([]float64, count)

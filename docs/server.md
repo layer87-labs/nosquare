@@ -264,12 +264,14 @@ A thin wrapper: every tool calls the same store and core functions as the HTTP A
 | `read_model` | read | one part: overview, a storey, an object with its geometry and observations, the schemas, types, known properties, object templates and the guide of the skill |
 | `view_link` | read | a link to the viewer of this instance that requires sign-in |
 | `quantities` | read | counts windows, doors, fittings and surfaces, by storey, room and kind, with what is not recorded |
+| `boards` | read | what is inside the distribution boards; which breaker a socket, a light, a cable or a room is on; what goes off with a device |
 | `todo_list` | read | the to-do list: open entries, or by state, kind, room and person, in pages with whole texts; findings that were dropped although the check still reports them are named apart |
 | `sheet_link`, `drawing_link` | read | makes a measuring sheet or a drawing and returns its address, which requires sign-in |
 | `add_observations` | write | appends observations, returns the read-back and the change in findings |
 | `import_sheet` | write | takes the values of a measuring sheet as the client read them; doubtful ones are held, not entered |
 | `edit_model` | write | up to 200 operations as one version: add, set and remove rooms, walls, openings, elements, installations and points; place free objects from templates, save templates of one's own, record properties with their source |
 | `enter_plan` | write | rooms, walls and openings from the dimensions of a floor plan, in the format of `nosquare draft` |
+| `write_board` | write | records what is inside a distribution board; always shown first and stored with `confirm` |
 | `write_entry` | write | up to 50 new entries on the to-do list, also made of findings of `check`, as one version; or a change of one entry, where what is not given stays |
 | `create_building` | create | an empty building with its storeys; offered only with the permission for it |
 

@@ -139,7 +139,7 @@ func TestSavedAnswersHaveALimit(t *testing.T) {
 	i := start(t, func(c *config.Config) { c.Limits.Answers = 5; c.Limits.AnswerBytes = 300_000 })
 	owner := i.signIn("admin@example.org")
 	files := map[string]string{}
-	for n := range 455 {
+	for n := range 450 {
 		files[fmt.Sprintf("observations/2026-01-01-%s%03d.jsonl", strings.Repeat("x", 60), n)] = ""
 	}
 	data := archive(t, "detached-house", files)

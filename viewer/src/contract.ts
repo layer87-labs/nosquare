@@ -74,6 +74,7 @@ export interface Point {
   x: number | null;
   y: number | null;
   sigma_xy: number | null;
+  determined?: boolean;
 }
 export interface Room extends Status {
   id: string;
@@ -232,6 +233,10 @@ export interface Node extends Status {
   surface: { on: string; polygon: P3[]; pattern: P3[] | null; area: number } | null;
   sigma: number | null;
   props: Props;
+  /** Since 1.4, outside the house only; `storey` and `room` are empty then. */
+  ground?: Ground;
+  /** Since 1.4: the ring that a sprinkler waters. */
+  coverage?: P2[];
 }
 export interface Segment extends Status {
   id: string;
@@ -241,10 +246,74 @@ export interface Segment extends Status {
   from: string;
   to: string;
   polyline: P3[];
+  /** Since 1.4: parallel to `polyline`, null inside the house and at the port of a device. */
+  ground?: (Ground | null)[];
+  length_outside?: number;
   length: number;
   size: number[] | null;
   sigma: number | null;
   props: Props;
+}
+/** Since 1.4: how deep something lies outside. */
+export interface Ground {
+  point: string;
+  terrain: number;
+  /** Of its top below the terrain, null when nobody knows. */
+  depth: number | null;
+  depth_sigma?: number;
+  /** Who says so; absent without a depth. */
+  depth_provenance?: Provenance;
+  sigma: number;
+}
+interface SiteItem extends Status {
+  id: string;
+  name: string | null;
+  names?: Record<string, string>;
+  type: string;
+  points: string[];
+  sigma: number;
+  props: Props;
+}
+export interface SiteArea extends SiteItem {
+  ring: P3[];
+  facets: P3[][];
+  area: Quantity;
+}
+export interface Barrier extends SiteItem {
+  line: P3[];
+  closed: boolean;
+  length: number;
+  height: Quantity;
+  width: Quantity;
+  solids: Solid[];
+}
+export interface SiteObject extends SiteItem {
+  position: P3;
+  /** Width, depth and height; of a tree crown, trunk and height. */
+  size: P3;
+  ring?: P3[];
+  solids: Solid[];
+}
+export interface Trench extends SiteItem {
+  line: P3[];
+  ground: Ground[];
+  width: Quantity;
+  length: number;
+  segments: string[];
+}
+/** Since 1.4: the plot around the house. */
+export interface Site {
+  id: string;
+  name: string | null;
+  names?: Record<string, string>;
+  bbox: [P3, P3];
+  boundary?: Status & { ring: P3[]; area: Quantity; perimeter: number; sigma: number };
+  terrain: { facets: P3[][]; determined: boolean };
+  areas: SiteArea[];
+  barriers: Barrier[];
+  objects: SiteObject[];
+  trenches: Trench[];
+  crossings: { segments: [string, string]; at: P2; depths: [number | null, number | null]; clearance: number | null }[];
 }
 export interface Control {
   id: string;
@@ -305,6 +374,7 @@ export interface Geometry {
   stairs: Stair[];
   elements: BuildingElement[];
   systems: System[];
+  site?: Site;
   types: Record<string, TypeInfo>;
   /** Since 1.1, by the text used as `material`. */
   materials: Record<string, MaterialInfo>;
