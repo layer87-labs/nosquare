@@ -63,3 +63,20 @@ export function pieces(line: P3[], on = 120, off = 90): P3[][] {
   }
   return out;
 }
+
+export interface Looking {
+  mode: 'solid' | 'xray' | 'wire';
+  /** One storey is shown alone. */
+  alone: boolean;
+  cut: boolean;
+  /** The room in focus, and the selected object. */
+  room: string | null;
+  sel: string | null;
+}
+
+/** A label floats above everything, so it is only shown where the line itself can be seen, or was asked for. */
+export function labelled(f: Found, v: Looking): boolean {
+  if (v.sel === f.id) return true;
+  if (v.room) return f.points.some((p) => p.room === v.room);
+  return v.mode !== 'solid' || v.alone || v.cut;
+}

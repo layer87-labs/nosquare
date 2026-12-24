@@ -1,4 +1,4 @@
-import { foundShape } from './found.ts';
+import { foundShape, labelled } from './found.ts';
 import { BufferGeometry, Float32BufferAttribute, Group, LineBasicMaterial, LineDashedMaterial, LineSegments, QuadraticBezierCurve3, Vector3 } from 'three';
 import type { P2, P3, Room } from '../contract.ts';
 import { AROUND, terrainAt } from '../ground.ts';
@@ -68,7 +68,8 @@ export class Overlay {
     }
 
     if (state.labels && state.view !== 'walk') {
-      for (const f of model.geo.found ?? []) {
+      const looking = { mode: state.mode, alone: engine.level !== null, cut: state.cutZ !== null || state.cutV !== null, room: state.room, sel: state.sel };
+      for (const f of (model.geo.found ?? []).filter((f) => labelled(f, looking))) {
         for (const tip of foundShape(f).open) {
           const level = model.levelAt(tip[2]);
           if (engine.level !== null && level !== engine.level) continue;
