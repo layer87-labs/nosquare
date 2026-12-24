@@ -4,6 +4,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -63,6 +64,18 @@ parts: [{shape: "board", size: ["width", "depth"], thickness: 20, repeat: [{coun
 		before := mustRead(t, filepath.Join(root, "model/elements/furniture.yaml"))
 		if code, out, _ := runMain(t, "", args...); code != 2 || mustRead(t, filepath.Join(root, "model/elements/furniture.yaml")) != before {
 			t.Errorf("%v: %d %s", args, code, out)
+		}
+	}
+}
+
+// The titles stand below each other, however long the names are.
+func TestTemplatesInColumns(t *testing.T) {
+	_, out, _ := runMain(t, "", "object", "list", t.TempDir(), "--lang", "en")
+	lines := strings.Split(out, "\n")
+	for name, title := range map[string]string{"chest-of-drawers": "Chest of drawers:", "corner-bench": "Corner bench:", "bed": "Bed:"} {
+		i := slices.IndexFunc(lines, func(l string) bool { return strings.HasPrefix(l, name+" ") })
+		if i < 0 || strings.Index(lines[i], title) != 17 {
+			t.Errorf("%s: %q", name, lines)
 		}
 	}
 }

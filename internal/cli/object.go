@@ -81,6 +81,10 @@ func objectListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string) 
 		}
 		templates := []template{}
 		var lines []string
+		width := 0
+		for name := range all {
+			width = max(width, len(name))
+		}
 		for _, name := range slices.Sorted(mapKeys(all)) {
 			t := all[name]
 			x := template{name, cmp.Or(t.Object.Names[a.lang], t.Object.Name), slices.Contains(own, name), map[string]float64{}, t.Colors}
@@ -88,7 +92,7 @@ func objectListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string) 
 				x.Params[p.Name] = p.Default
 			}
 			templates = append(templates, x)
-			lines = append(lines, fmt.Sprintf("%-15s %s: %s", name, x.Title, a.paramText(t)))
+			lines = append(lines, fmt.Sprintf("%-*s %s: %s", width, name, x.Title, a.paramText(t)))
 		}
 		for _, o := range objects {
 			lines = append(lines, a.t("%s is a %s in %s", o.ID, o.Object, o.Room))
