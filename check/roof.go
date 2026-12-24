@@ -17,10 +17,15 @@ func (c *checker) onRoofs() {
 		}
 	}
 	for i, a := range windows {
-		one := c.Sound(plane.PlanRing(a.Solids[0].Top))
+		one := plane.PlanRing(a.Solids[0].Top)
 		for _, b := range windows[:i] {
-			if *a.On == *b.On && c.Intersection(one, c.Sound(plane.PlanRing(b.Solids[0].Top))).Area() > 100 {
+			// a planned window may take the place of one that is there
+			if *a.On != *b.On || (a.State == building.Planned) != (b.State == building.Planned) {
+				continue
+			}
+			if two := plane.PlanRing(b.Solids[0].Top); one.Meets(two) && c.Intersection(c.Sound(one), c.Sound(two)).Area() > 100 {
 				c.add(newFinding("roof_windows_overlap", []string{b.ID, a.ID}))
+				break // one is enough to look at the place
 			}
 		}
 	}

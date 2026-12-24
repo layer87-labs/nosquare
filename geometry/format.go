@@ -49,6 +49,7 @@ type Geometry struct {
 	Systems      []*System      `json:"systems"`
 	Site         *Site          `json:"site,omitempty"`
 	Solar        []*SolarField  `json:"solar,omitempty"`
+	Around       []*Around      `json:"around,omitempty"` // next door, only for its shadow
 	// Found are cables and pipes that somebody came across. They are not derived from measurements: whoever shows or
 	// draws a building attaches them, and derived/geometry.json never holds them.
 	Found []*Found `json:"found,omitempty"`
@@ -82,10 +83,14 @@ type Units struct {
 type Building struct {
 	ID string `json:"id"`
 	building.Named
-	North  *float64       `json:"north_deg"`
-	Ground *Quantity      `json:"ground"`
-	Datum  building.Datum `json:"datum"`
-	Box    [2]Point3      `json:"bbox"`
+	North *float64 `json:"north_deg"`
+	// NorthProvenance says how much north can be trusted; empty without one.
+	NorthProvenance Provenance `json:"north_provenance,omitempty"`
+	// Latitude is in degrees, for the way of the sun.
+	Latitude *Quantity      `json:"latitude,omitempty"`
+	Ground   *Quantity      `json:"ground"`
+	Datum    building.Datum `json:"datum"`
+	Box      [2]Point3      `json:"bbox"`
 }
 
 // Axis is a named line of the grid.

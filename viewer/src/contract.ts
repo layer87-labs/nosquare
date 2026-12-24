@@ -219,6 +219,19 @@ export interface SolarField extends Status {
   panels: { row: number; column: number; solid: Solid }[];
   props: Props;
 }
+/** Since 1.7: a building or a tree next door. It is no part of the house and only casts shade. */
+export interface Around {
+  id: string;
+  name: string | null;
+  names?: Record<string, string>;
+  type: string;
+  position: P3;
+  /** Of a tree as of one in the garden: crown, trunk, height. */
+  size: P3;
+  solids: Solid[];
+  state: string;
+  props: Props;
+}
 /** Since 1.3. x along `direction` of the element, y to its left, z up, from its `position`. */
 export interface ObjectShape {
   parts: { color: string; solids: Solid[] }[];
@@ -411,6 +424,7 @@ export interface Geometry {
   elements: BuildingElement[];
   systems: System[];
   solar?: SolarField[];
+  around?: Around[];
   site?: Site;
   /** Cables and pipes of which only a part is known; only in a geometry made for showing. */
   found?: Found[];

@@ -69,12 +69,14 @@ type Measure struct {
 	Depth  *float64 `json:"depth,omitempty" jsonschema:"outside: mm below the terrain"`
 }
 
-// Request is one change of the plan. Exactly one of line, device, panels, remove, built and discard is given.
+// Request is one change of the plan. Exactly one of line, device, panels, shade, sky, remove, built and discard is given.
 type Request struct {
 	Line     *Line     `json:"line,omitempty" jsonschema:"draw a planned line, or draw one again"`
 	Device   *Device   `json:"device,omitempty" jsonschema:"place a planned device"`
 	Panels   *Panels   `json:"panels,omitempty" jsonschema:"solar panels on a plane of a roof, new or changed"`
-	Remove   []string  `json:"remove,omitempty" jsonschema:"planned lines, devices and fields of panels to drop"`
+	Shade    *Shade    `json:"shade,omitempty" jsonschema:"a building or a tree next door, only for the shade on the solar panels, new or replaced"`
+	Sky      *Sky      `json:"sky,omitempty" jsonschema:"latitude and north, without which nothing can be said about the sun"`
+	Remove   []string  `json:"remove,omitempty" jsonschema:"planned lines, devices and fields of panels to drop, or shade that is no longer there"`
 	Built    []string  `json:"built,omitempty" jsonschema:"planned lines, devices and fields of panels that are built now; they become existing"`
 	Measured []Measure `json:"measured,omitempty" jsonschema:"with built: heights and depths found on site"`
 	Discard  bool      `json:"discard,omitempty" jsonschema:"drop everything that is planned"`
@@ -161,13 +163,13 @@ func Apply(b *building.Building, g *geometry.Geometry, files map[string][]byte, 
 		}
 	}
 	given := 0
-	for _, is := range []bool{r.Line != nil, r.Device != nil, r.Panels != nil, len(r.Remove) > 0, len(r.Built) > 0, r.Discard} {
+	for _, is := range []bool{r.Line != nil, r.Device != nil, r.Panels != nil, r.Shade != nil, r.Sky != nil, len(r.Remove) > 0, len(r.Built) > 0, r.Discard} {
 		if is {
 			given++
 		}
 	}
 	if given != 1 || len(r.Measured) > 0 && len(r.Built) == 0 {
-		return nil, Done{}, fault.New(fault.Usage, "", "give one of line, device, panels, remove, built or discard")
+		return nil, Done{}, fault.New(fault.Usage, "", "give one of line, device, panels, shade, sky, remove, built or discard")
 	}
 	var done Done
 	var err error
@@ -181,6 +183,10 @@ func Apply(b *building.Building, g *geometry.Geometry, files map[string][]byte, 
 		}
 	case r.Panels != nil:
 		err = e.panels(r.Panels, &done)
+	case r.Shade != nil:
+		err = e.shade(r.Shade, &done)
+	case r.Sky != nil:
+		err = e.sky(r.Sky)
 	case len(r.Remove) > 0:
 		err = e.remove(r.Remove, &done)
 	case len(r.Built) > 0:
@@ -857,7 +863,7 @@ func (e *editor) remove(ids []string, done *Done) error {
 				return fault.New(fault.Usage, id, "only planned things can be dropped here")
 			}
 			nodes = append(nodes, id)
-		} else if x := e.b.Element(id); isField(x) && x.State == building.Planned {
+		} else if x := e.b.Element(id); isField(x) && x.State == building.Planned || x != nil && x.Shade != nil {
 			if err := e.dropField(id, done); err != nil {
 				return err
 			}
@@ -912,9 +918,11 @@ func (e *editor) remove(ids []string, done *Done) error {
 
 // sweep drops planned systems that hold nothing any more.
 func (e *editor) sweep() error {
-	if root := e.roots[plannedPanels]; root != nil && len(items(root, "elements")) == 0 {
-		delete(e.files, plannedPanels)
-		delete(e.roots, plannedPanels)
+	for _, name := range []string{plannedPanels, aroundFile} {
+		if root := e.roots[name]; root != nil && len(items(root, "elements")) == 0 {
+			delete(e.files, name)
+			delete(e.roots, name)
+		}
 	}
 	for _, name := range e.names("model/systems/planned-", ".yaml") {
 		root, err := e.root(name)

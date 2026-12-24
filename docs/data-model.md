@@ -369,7 +369,21 @@ Solar panels are one element per field of equal panels:
 - `without` are places over which no panel is planned, in mm along the roof (from the left, looking at it) and up the slope, from the lower left corner around the plane. A place belongs to the roof, not to a number in a row: when a window recorded later moves the panels, the place stays empty. `check` says when no panel would lie on it any more (`panels_left_out_unmet`).
 - Only planned panels find their places anew. Panels that are built are a fact: recording them as built writes their lower left corners into `places`, counted in the same way, and nothing moves them after that. If something recorded later lies in the same place, `check` points it out (`panels_collide`, `panels_beyond_roof`).
 - At most 60 fields and 3000 panels in a building, and a limit for the computing; what goes beyond is reported (`solar_too_many`) and not laid.
+- `yield` is the number of kWh a year per kWp that somebody knows for the area. The program never fills it in.
 - Antennas, vents and everything else nobody recorded is not known to the program. It says what fits, nothing about structure, fixing, wind, snow or the electrical design.
+
+What stands next door and casts shade is an element with `shade`. It belongs to no room, storey or quantity and is not in the IFC file:
+
+```yaml
+  - {id: "e-next-door", type: "core:neighbour", shade: {outline: [[-4500, 4520], [-4500, -5480], [-13500, -5480], [-13500, 4520]], height: 14000}}
+  - {id: "e-hall", type: "core:neighbour", shade: {outline: [[11000, 0], [19000, 0], [19000, 9000], [11000, 9000]], height: 9000, eaves: 6000, ridge: "second"}}
+  - {id: "e-lime", type: "site:tree", shade: {at: [4000, -14000], crown: 8000, height: 15000}}
+```
+
+- Heights are from the ground at the house. Without `eaves` the roof is flat; with it, the outline has four corners and the ridge runs along the first or the second side.
+- Where the house stands is one number, the `latitude` in degrees, a `dimension` of the building like `north`. One decimal is kept, which is about 11 km. There is no longitude, because hours are given by the sun's own time: at 12 it is highest.
+
+The package `solar` computes the position of the sun and follows its rays over twelve days of a year. The tests compare the position with published values and shadows with a calculation by hand. What it says is the share of the *direct* sun under a clear sky that shade takes: clouds, light from the whole sky, leaves in winter and what a shaded panel does to others in its string are not in it. Panels are looked at in up to nine places each; roofs, dormers, chimneys, walls, trees and buildings on the plot cast shade too. The result is computed when somebody asks (`nosquare planned list`, the page, `read_plan`) and is not in `geometry.json`. When there is too much on and around a roof, there is a message instead of numbers.
 
 **IFC4 mapping** [assumed: class names from memory, to be verified against buildingSMART when the export is built]: storey `IfcBuildingStorey`, room `IfcSpace`, wall `IfcWall`, floor/ceiling `IfcSlab`, roof `IfcRoof`, window `IfcWindow`, door `IfcDoor`, stairs `IfcStair`, chimney `IfcChimney`, system `IfcDistributionSystem`, port `IfcDistributionPort`, pipe `IfcPipeSegment`, fitting `IfcPipeFitting`, cable `IfcCableSegment`, duct `IfcDuctSegment`, socket `IfcOutlet`, switch `IfcSwitchingDevice`, luminaire `IfcLightFixture`, sanitary `IfcSanitaryTerminal`, radiator `IfcSpaceHeater`, valve `IfcValve`, boiler `IfcBoiler`, board `IfcElectricDistributionBoard`, meter `IfcFlowMeter`, sensor `IfcSensor`, unknown `IfcBuildingElementProxy`. Surface heating has no single obvious class; planned as pipe segments with a property set.
 

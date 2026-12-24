@@ -1,5 +1,5 @@
 {
- "building": {"bbox": [[0, -2600, -250], [98100, 25200, 14200]], "datum": {"point": "p-level-0-x1", "storey": "s-level-0", "x_axis_to": "p-level-0-x2"}, "ground": {"determined": true, "provenance": "plan", "sigma": 20, "value": -50}, "id": "bldg-office", "name": "Office building", "names": {"de": "Bürogebäude"}, "north_deg": 110},
+ "building": {"bbox": [[0, -2600, -250], [98100, 25200, 14200]], "datum": {"point": "p-level-0-x1", "storey": "s-level-0", "x_axis_to": "p-level-0-x2"}, "ground": {"determined": true, "provenance": "plan", "sigma": 20, "value": -50}, "id": "bldg-office", "name": "Office building", "names": {"de": "Bürogebäude"}, "north_deg": 110, "north_provenance": "plan"},
  "elements": [
   {
    "axis": null,

@@ -1,0 +1,6 @@
+elements:
+  - id: "e-next-door"
+    name: "Flats next door"
+    names: {de: "Mehrfamilienhaus nebenan"}
+    type: "core:neighbour"
+    shade: {outline: [[-4500, 4520], [-4500, -5480], [-13500, -5480], [-13500, 4520]], height: 14000}

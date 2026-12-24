@@ -6,9 +6,11 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/layer87-labs/nosquare/building"
@@ -23,6 +25,12 @@ import (
 func plannedListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string) (result, error) {
 	return a.withResult(0, func(ctx context.Context, d derived, _ []string) (result, error) {
 		list := planning.List(d.b, d.r.Geometry, a.lang)
+		var err error
+		if len(list.Panels) > 0 {
+			if list.Sun, err = planning.Sun(ctx, d.b, d.r.Geometry, a.lang); err != nil {
+				return result{}, err
+			}
+		}
 		var lines []string
 		for _, r := range list.Lines {
 			lines = append(lines, fmt.Sprintf("%s  %s %s  %s → %s  %.2f m", r.ID, r.Kind, r.Size, r.From, r.To, r.Metres))
@@ -49,11 +57,26 @@ func plannedListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string)
 				lines = append(lines, "    "+a.t("%d place(s) left out by hand meet no panel any more", f.Unmet))
 			}
 		}
+		if list.Sun != nil {
+			lines = append(lines, a.sun(list.Sun)...)
+		}
 		if len(list.Roofs) > 0 {
 			lines = append(lines, "", a.t("Roof planes for panels:"))
 			for _, s := range list.Roofs {
 				lines = append(lines, fmt.Sprintf("  %d. %s / %s  %s, %.1f m², %.1f°", s.Number, s.Roof, s.Plane, s.Name, s.Area, s.Pitch))
 			}
+		}
+		if len(list.Sides) > 0 {
+			lines = append(lines, "", a.t("Sides of the house:"))
+			for _, s := range list.Sides {
+				lines = append(lines, strings.TrimRight(fmt.Sprintf("  %s  %.2f m  %s", s.Letter, s.Length/1000, s.Facing), " "))
+			}
+		}
+		for i, x := range list.Around {
+			if i == 0 {
+				lines = append(lines, "", a.t("Next door, only for the shade:"))
+			}
+			lines = append(lines, fmt.Sprintf("  %s  %s  %.1f m", x.ID, x.Name, x.Height/1000))
 		}
 		if len(list.Material) > 0 {
 			lines = append(lines, "")
@@ -77,6 +100,41 @@ func plannedListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string)
 		return result{data: list, lines: lines}, nil
 	})
 }
+
+// sun says how much shade there is on the panels.
+func (a *app) sun(s *planning.Sunshine) []string {
+	lines := []string{""}
+	if len(s.Missing) > 0 {
+		return append(lines, a.t(planning.MissingText(s)))
+	}
+	seasons := map[string]string{"december": a.t("December"), "march": a.t("March and September"), "june": a.t("June")}
+	for _, f := range s.Fields {
+		if f.TooLarge {
+			lines = append(lines, f.ID+"  "+a.t("too much to follow the shade; plan fewer panels"))
+			continue
+		}
+		lines = append(lines, f.ID+"  "+a.t("shade takes %s %% of the direct sun of a year; %d panels lose less than 20 %%", percent(f.Lost), f.Good))
+		for _, p := range f.Shaded {
+			lines = append(lines, "    "+a.t("row %d, column %d loses %s %%", p.Row, p.Column, percent(p.Lost)))
+		}
+		for _, day := range f.Seasons {
+			var hours []string
+			for _, h := range day.Hours {
+				hours = append(hours, fmt.Sprintf("%d:00 %s %%", h.Hour, percent(h.Lost)))
+			}
+			lines = append(lines, "    "+seasons[day.Season]+": "+strings.Join(hours, ", "))
+		}
+	}
+	if len(s.Uncounted) > 0 {
+		lines = append(lines, a.t(planning.UncountedText, strings.Join(s.Uncounted, ", ")))
+	}
+	if s.NorthAssumed {
+		lines = append(lines, a.t(planning.AssumedNorth))
+	}
+	return append(lines, s.Note)
+}
+
+func percent(share float64) string { return strconv.FormatFloat(math.Round(share*100), 'f', 0, 64) }
 
 func plannedApplyCommand(a *app, _ *flag.FlagSet) func(context.Context, []string) (result, error) {
 	return func(ctx context.Context, args []string) (_ result, err error) {
@@ -139,8 +197,19 @@ func plannedApplyCommand(a *app, _ *flag.FlagSet) func(context.Context, []string
 					}
 				}
 			}
-			return result{data: done, lines: []string{fmt.Sprintf("planned %s, dropped %s, built %s", strings.Join(done.Created, " "),
-				strings.Join(done.Removed, " "), strings.Join(done.Built, " "))}, next: "nosquare planned list"}, nil
+			lines := []string{}
+			for _, x := range []struct {
+				what string
+				ids  []string
+			}{{"planned", done.Created}, {"dropped", done.Removed}, {"built", done.Built}} {
+				if len(x.ids) > 0 {
+					lines = append(lines, x.what+" "+strings.Join(x.ids, " "))
+				}
+			}
+			if len(lines) == 0 {
+				lines = []string{"stored"}
+			}
+			return result{data: done, lines: lines, next: "nosquare planned list"}, nil
 		})(ctx, args)
 	}
 }

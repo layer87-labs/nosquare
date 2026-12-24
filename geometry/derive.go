@@ -361,7 +361,7 @@ func (w *work) assemble() error {
 		return err
 	}
 	for _, step := range []func(){
-		w.roofsAndStairs, w.slabOpenings, w.storeys, w.slabs, w.cheeks, w.elements, w.solar, w.site, w.systems, w.crossings, w.unplaced, w.foundLines, w.siteBox, w.summary,
+		w.roofsAndStairs, w.slabOpenings, w.storeys, w.slabs, w.cheeks, w.elements, w.solar, w.around, w.site, w.systems, w.crossings, w.unplaced, w.foundLines, w.siteBox, w.summary,
 	} {
 		step()
 		if err := w.Err(); err != nil {
@@ -485,8 +485,9 @@ func (w *work) summary() {
 		ID: b.Info.ID, Named: b.Info.Named, Datum: b.Info.Datum, Ground: w.dims.get(b.Info.ID, "ground"), Box: g.bounds(),
 	}
 	if north := w.dims.get(b.Info.ID, "north"); north != nil {
-		g.Building.North = north.Value
+		g.Building.North, g.Building.NorthProvenance = north.Value, north.Provenance
 	}
+	g.Building.Latitude = w.dims.get(b.Info.ID, "latitude")
 	for _, a := range b.Grid {
 		if w.known(a.Points...) {
 			g.Grid = append(g.Grid, Axis{a.ID, a.Name, [2]Point2{w.xy[a.Points[0]], w.xy[a.Points[1]]}})
@@ -622,6 +623,9 @@ func (w *work) describe() {
 	for _, x := range g.Elements {
 		use(x.Type, "element")
 		props(x.Props)
+	}
+	for _, x := range g.Around {
+		use(x.Type, "element")
 	}
 	if s := g.Site; s != nil {
 		for _, x := range s.items() {

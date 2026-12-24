@@ -4,6 +4,7 @@
   "title": "nosquare building directory, schema 1; one $defs entry per file kind",
   "$defs": {
     "roof_place": {"type": "array", "items": {"type": "number", "minimum": -10000, "maximum": 1000000}, "minItems": 2, "maxItems": 2, "description": "mm along the roof and up the slope, from the lower left corner around the plane"},
+    "shade_place": {"type": "array", "items": {"type": "number", "minimum": -1000000, "maximum": 1000000}, "minItems": 2, "maxItems": 2},
     "id": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)+$"
@@ -647,6 +648,20 @@
           },
           "minItems": 1
         },
+        "shade": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["height"],
+          "description": "a building next door or a tree, only for its shadow; mm in the coordinates of the building, heights from the ground at the house",
+          "properties": {
+            "outline": {"type": "array", "minItems": 3, "maxItems": 40, "items": {"$ref": "#/$defs/shade_place"}},
+            "height": {"type": "number", "exclusiveMinimum": 0, "maximum": 300000, "description": "of the ridge, of a flat roof, or of the top of a tree"},
+            "eaves": {"type": "number", "minimum": 0, "maximum": 300000, "description": "a pitched roof over four corners begins here"},
+            "ridge": {"enum": ["first", "second"], "description": "the side of the outline the ridge runs along"},
+            "at": {"$ref": "#/$defs/shade_place"},
+            "crown": {"type": "number", "exclusiveMinimum": 0, "maximum": 60000, "description": "width of the crown"}
+          }
+        },
         "panels": {
           "type": "object",
           "additionalProperties": false,
@@ -657,6 +672,7 @@
             "plane": {"type": "string", "description": "id of the plane of the roof"},
             "size": {"type": "array", "items": {"type": "number", "minimum": 200, "maximum": 5000}, "minItems": 2, "maxItems": 2, "description": "short and long side of one panel"},
             "power": {"type": "number", "exclusiveMinimum": 0, "maximum": 2000, "description": "W of one panel"},
+            "yield": {"type": "number", "exclusiveMinimum": 0, "maximum": 3000, "description": "kWh a year per kWp on this side of the roof, an estimate for the area"},
             "upright": {"type": "boolean", "description": "the length goes up the roof; else along it"},
             "gap": {"type": "number", "minimum": 0, "maximum": 1000, "description": "between two panels"},
             "edge": {"type": "number", "minimum": 0, "maximum": 5000, "description": "from the edges of the plane"},

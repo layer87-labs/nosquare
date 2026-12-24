@@ -212,6 +212,7 @@ type Panels struct {
 	Plane     string     `json:"plane"`
 	Size      [2]float64 `json:"size"`  // width and length of a panel, mm
 	Power     *float64   `json:"power"` // W of one panel
+	Yield     *float64   `json:"yield"` // kWh a year per kWp on this side, if somebody knows it for the area
 	Upright   bool       `json:"upright"`
 	Gap       float64    `json:"gap"`       // between two panels
 	Edge      float64    `json:"edge"`      // to the edges of the roof
@@ -221,6 +222,17 @@ type Panels struct {
 	Places [][2]float64 `json:"places"`
 	// Without are places, counted in the same way, over which no panel is planned.
 	Without [][2]float64 `json:"without"`
+}
+
+// Shade is something next door as far as its shadow needs it: a building with an outline, or a tree. It does not belong to
+// the building and is counted nowhere. Lengths in mm, heights from the ground at the house.
+type Shade struct {
+	Outline [][2]float64 `json:"outline"`
+	Height  float64      `json:"height"` // to the ridge, or to the top of a tree
+	Eaves   *float64     `json:"eaves"`  // of a pitched roof over four corners
+	Ridge   string       `json:"ridge"`  // the side of the outline it runs along: first or second
+	At      *[2]float64  `json:"at"`     // of a tree
+	Crown   float64      `json:"crown"`  // its width
 }
 
 // Element is a stair, roof, beam, chimney or anything else that is neither room, wall nor opening.
@@ -262,6 +274,7 @@ type Element struct {
 	Mirror bool              `json:"mirror"`
 
 	Panels *Panels `json:"panels"`
+	Shade  *Shade  `json:"shade"`
 
 	Props map[string]any `json:"props"`
 	Note  string         `json:"note"`

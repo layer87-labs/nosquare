@@ -12,6 +12,7 @@ types:
   - {type: "core:passage", category: "opening", names: {en: "Passage", de: "Durchgang"}, ifc: "IfcOpeningElement"}
   - {type: "core:niche", category: "element", names: {en: "Niche", de: "Nische"}, ifc: "IfcOpeningElement", size: [1000, 120, 1000], group: "opening"}
   - {type: "core:roof_window", category: "element", names: {en: "Roof window", de: "Dachfenster"}, ifc: "IfcWindow", size: [780, 1180, 100], appearance: "glass", group: "opening"}
+  - {type: "core:neighbour", category: "element", names: {en: "Building next door", de: "Nachbarhaus"}, ifc: "IfcBuildingElementProxy", color: "#c9c6bf", group: "around"}
   - {type: "core:solar_panels", category: "element", names: {en: "Solar panels", de: "Solarmodule"}, ifc: "IfcBuildingElementProxy", color: "#27364f", group: "solar"}
   - {type: "core:roof", category: "element", names: {en: "Roof", de: "Dach"}, ifc: "IfcRoof", group: "roof"}
   - {type: "core:skylight", category: "element", names: {en: "Glass roof", de: "Glasdach"}, ifc: "IfcRoof", appearance: "glass", group: "roof"}

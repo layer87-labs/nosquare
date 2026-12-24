@@ -16,6 +16,14 @@ func TestTwoRoofWindowsInOnePlaceAndPanelsUnderOne(t *testing.T) {
 `)); err != nil {
 		t.Fatal(err)
 	}
+	// a larger one planned in the place of another is an ordinary plan
+	if err := h.Write(t.Context(), "model/elements/plan.yaml", []byte(`elements:
+  - {id: "e-larger", type: "core:roof_window", state: "planned", placement: {host: {element: "e-roof", edge: ["p-roof-5", "p-roof-6"]}, anchor: "p-roof-6", from: "slope"}}
+`)); err != nil {
+		t.Fatal(err)
+	}
+	h.Add(houses.Row{"kind": "dimension", "target": "e-larger", "param": "width", "value": 900}, houses.Row{"kind": "dimension", "target": "e-larger", "param": "height", "value": 1200},
+		houses.Row{"kind": "position", "target": "e-larger", "along": 5665, "height": 1700, "depth": 0})
 	h.Edit("model/elements/solar.yaml", "panels:", "panels:\n      without: [[1, 1]]")
 	h.Add(houses.Row{"kind": "dimension", "target": "e-double", "param": "width", "value": 550}, houses.Row{"kind": "dimension", "target": "e-double", "param": "height", "value": 780},
 		houses.Row{"kind": "position", "target": "e-double", "along": 5900, "height": 2100, "depth": 0}) // the one of the landing is at 5665 and 1900
@@ -23,6 +31,11 @@ func TestTwoRoofWindowsInOnePlaceAndPanelsUnderOne(t *testing.T) {
 	found, err := check.Run(t.Context(), b, r, r.Geometry.InputHash)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if slices.ContainsFunc(found, func(f check.Finding) bool {
+		return f.Rule == "roof_windows_overlap" && slices.Contains(f.Objects, "e-larger")
+	}) {
+		t.Error("a planned window contradicts the one it replaces")
 	}
 	for _, rule := range []string{"panels_beyond_roof", "panels_left_out_unmet", "roof_windows_overlap"} {
 		if !slices.ContainsFunc(found, func(f check.Finding) bool { return f.Rule == rule }) {
