@@ -1,7 +1,7 @@
 name: merge
 
-# Merges updates of dependencies that need no person, when their checks are green. What needs one is decided in
-# internal/cmd/upkeep/merge.go: major versions, everything that changes more than a version, and red checks.
+# Merges updates and patch releases that need no person, when their checks are green. What needs one is decided in
+# internal/cmd/upkeep/merge.go: major versions, everything that changes more than a version, new functions, red checks.
 # The code comes from main and never from the pull request; of that only what GitHub says about it is read.
 on:
   workflow_run:
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   merge:
-    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.actor.login == 'dependabot[bot]'
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.actor.type == 'Bot'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -34,4 +34,5 @@ jobs:
           cache: false
       - env:
           GH_TOKEN: ${{ github.token }}
+          UPKEEP_BOT: ${{ vars.UPKEEP_BOT }}
         run: go run ./internal/cmd/upkeep merge

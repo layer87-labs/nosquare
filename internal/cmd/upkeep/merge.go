@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"path"
 	"regexp"
 	"slices"
@@ -15,6 +16,12 @@ const (
 	releaseHead = "chore/release-"
 	goHead      = "chore/go-"
 )
+
+// own are the accounts under which upkeep opens pull requests: the token of a workflow, and the app of the repository if
+// it has one.
+func own(login string) bool {
+	return login == actions || login != "" && login == os.Getenv("UPKEEP_BOT")
+}
 
 // pull is what decides whether a pull request may be merged without a person.
 type pull struct {
@@ -30,6 +37,7 @@ type pull struct {
 	Commits []commit
 	Files   []file
 	Checks  []check // oldest first
+	Needed  string  // the check that has to be green in any case
 
 	Released, Version string // of a release: the version before, and the one in the pull request
 }
@@ -65,7 +73,7 @@ const (
 // judge decides. In doubt a person looks. It trusts nothing but what GitHub itself vouches for: who opened the pull
 // request, who signed each commit, which files change, and the checks of exactly this commit.
 func judge(p pull) (verdict, string) {
-	if p.Author != dependabot && p.Author != actions {
+	if p.Author != dependabot && !own(p.Author) {
 		return ignore, "opened by a person"
 	}
 	if p.Fork || p.Base != "main" || p.Draft {
@@ -96,10 +104,10 @@ func judge(p pull) (verdict, string) {
 	if reason != "" {
 		return person, reason
 	}
-	return checks(p.Checks)
+	return checks(p.Checks, p.Needed)
 }
 
-func checks(all []check) (verdict, string) {
+func checks(all []check, needed string) (verdict, string) {
 	latest := map[string]check{}
 	for _, c := range all {
 		latest[fmt.Sprint(c.App, " ", c.Name)] = c
@@ -114,8 +122,8 @@ func checks(all []check) (verdict, string) {
 			return wait, "a check is running: " + c.Name
 		}
 	}
-	if latest[fmt.Sprint(actionsApp, " ci ok")].Conclusion != "success" {
-		return wait, "ci has not run"
+	if latest[fmt.Sprint(actionsApp, " ", needed)].Conclusion != "success" {
+		return wait, "the check has not run: " + needed
 	}
 	return merge, ""
 }

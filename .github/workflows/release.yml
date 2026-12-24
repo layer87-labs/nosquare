@@ -8,7 +8,7 @@ on:
   push:
     branches: [main]
     paths: [CHANGELOG.md]
-  workflow_dispatch: # upkeep starts it, because what a workflow merges starts nothing by itself
+  workflow_dispatch: # merge and upkeep start it, because what a workflow merges starts nothing by itself
 
 permissions:
   contents: read

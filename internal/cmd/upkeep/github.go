@@ -95,7 +95,7 @@ func (hub github) pulls() ([]pull, error) {
 	}
 	var pulls []pull
 	for _, e := range slices.Concat(pages...) {
-		if e.User.Login != dependabot && e.User.Login != actions {
+		if e.User.Login != dependabot && !own(e.User.Login) {
 			continue
 		}
 		p := pull{Number: e.Number, Author: e.User.Login, Draft: e.Draft, Base: e.Base.Ref, Head: e.Head.Ref, SHA: e.Head.SHA}
@@ -154,7 +154,7 @@ func (hub github) details(p *pull) error {
 	for _, r := range all {
 		p.Checks = append(p.Checks, check{r.Name, r.App.ID, r.Status, r.Conclusion})
 	}
-	if p.Author != actions || !strings.HasPrefix(p.Head, releaseHead) {
+	if !own(p.Author) || !strings.HasPrefix(p.Head, releaseHead) {
 		return nil
 	}
 	latest, err := gh(nil, "api", "repos/"+hub.repo+"/releases/latest", "--jq", ".tag_name")
@@ -194,14 +194,10 @@ func (hub github) merge(p pull) error {
 		fmt.Println("not merged, the next run tries again:", err)
 		return nil
 	}
-	if p.Author == actions && strings.HasPrefix(p.Head, releaseHead) {
-		return hub.start("release.yml", "main")
+	if own(p.Author) && strings.HasPrefix(p.Head, releaseHead) {
+		return hub.send("POST", "actions/workflows/release.yml/dispatches", map[string]string{"ref": "main"})
 	}
 	return nil
-}
-
-func (hub github) start(workflow, branch string) error {
-	return hub.send("POST", "actions/workflows/"+workflow+"/dispatches", map[string]string{"ref": branch})
 }
 
 const needsPerson = "needs a person"
@@ -224,8 +220,9 @@ type proposal struct {
 	Files                    map[string]string
 }
 
-// propose opens a pull request with one commit, which GitHub signs, and starts its checks. An older proposal of the
-// same kind is closed. A branch that is there already means that this has been proposed.
+// propose opens a pull request with one commit, which GitHub signs. An older proposal of the same kind is closed. A branch
+// that is there already means that this has been proposed. The checks run like for any other pull request; opened with the
+// token of a workflow, somebody has to allow them first.
 func (hub github) propose(p proposal) error {
 	out, err := exec.Command("git", "rev-parse", "HEAD").Output()
 	if err != nil {
@@ -254,7 +251,7 @@ func (hub github) propose(p proposal) error {
 		return err
 	}
 	for _, old := range pulls {
-		if old.Author == actions && !old.Fork && strings.HasPrefix(old.Head, kind) && old.Head != p.Head {
+		if own(old.Author) && !old.Fork && strings.HasPrefix(old.Head, kind) && old.Head != p.Head {
 			if err := hub.send("PATCH", fmt.Sprintf("pulls/%d", old.Number), map[string]string{"state": "closed"}); err != nil {
 				return err
 			}
@@ -270,12 +267,10 @@ func (hub github) propose(p proposal) error {
 	}
 	number := strings.TrimSpace(string(out))
 	fmt.Println("opened", number, p.Title)
-	if p.Label != "" {
-		if err := hub.send("POST", "issues/"+number+"/labels", map[string][]string{"labels": {p.Label}}); err != nil {
-			return err
-		}
+	if p.Label == "" {
+		return nil
 	}
-	return hub.start("ci.yml", p.Head)
+	return hub.send("POST", "issues/"+number+"/labels", map[string][]string{"labels": {p.Label}})
 }
 
 func (hub github) commit(p proposal, base string) error {

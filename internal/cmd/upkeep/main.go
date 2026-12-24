@@ -1,7 +1,7 @@
 // Command upkeep does the work on this repository that nobody should have to think of. The workflows upkeep, merge and
 // release start it, always from main and never with code of a pull request.
 //
-//	upkeep merge [-wait 50m]                  merges updates and patch releases that need no person
+//	upkeep merge [-check "ci ok"]             merges updates and patch releases that need no person
 //	upkeep go                                 proposes the newest patch version of Go
 //	upkeep compare -released a.json,b.json -main c.json,d.json
 //	                                          what a release would solve, and what is still open (reports of grype)
@@ -34,7 +34,7 @@ func run(args []string) error {
 		return errors.New("what?")
 	}
 	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
-	patience := flags.Duration("wait", 0, "wait so long for the checks of pull requests opened here")
+	needed := flags.String("check", "ci ok", "the check that has to be green")
 	released := flags.String("released", "", "reports about the release")
 	main := flags.String("main", "", "reports about main")
 	asked := flags.String("version", "", "version to release")
@@ -48,7 +48,7 @@ func run(args []string) error {
 	}
 	switch args[0] {
 	case "merge":
-		return mergeAll(hub, *patience)
+		return mergeAll(hub, *needed)
 	case "go":
 		return proposeGo(hub)
 	case "compare":
@@ -182,30 +182,24 @@ func due(hub github) error {
 	return nil
 }
 
-func mergeAll(hub github, patience time.Duration) error {
-	for end := time.Now().Add(patience); ; time.Sleep(time.Minute) {
-		pulls, err := hub.pulls()
+func mergeAll(hub github, needed string) error {
+	pulls, err := hub.pulls()
+	if err != nil {
+		return err
+	}
+	for _, p := range pulls {
+		p.Needed = needed
+		result, reason := judge(p)
+		fmt.Printf("#%d %s: %s %s\n", p.Number, p.Head, result, reason)
+		switch result {
+		case merge:
+			err = hub.merge(p)
+		case person:
+			err = hub.askPerson(p, reason)
+		}
 		if err != nil {
 			return err
 		}
-		waiting := false
-		for _, p := range pulls {
-			result, reason := judge(p)
-			fmt.Printf("#%d %s: %s %s\n", p.Number, p.Head, result, reason)
-			switch result {
-			case merge:
-				err = hub.merge(p)
-			case person:
-				err = hub.askPerson(p, reason)
-			case wait:
-				waiting = waiting || p.Author == actions
-			}
-			if err != nil {
-				return err
-			}
-		}
-		if !waiting || time.Now().After(end) {
-			return nil
-		}
 	}
+	return nil
 }

@@ -21,7 +21,7 @@ func one(name string, lines ...string) []file { return []file{{name, "modified",
 func fromDependabot(files []file) pull {
 	return pull{
 		Author: dependabot, Base: "main", Head: "dependabot/x", SHA: "b", Files: files,
-		Commits: []commit{{"b", dependabot, true}}, Checks: []check{{"ci ok", actionsApp, "completed", "success"}},
+		Commits: []commit{{"b", dependabot, true}}, Checks: []check{{"ci ok", actionsApp, "completed", "success"}}, Needed: "ci ok",
 	}
 }
 
@@ -96,6 +96,8 @@ func TestOnlyOwnPullRequestsAreMerged(t *testing.T) {
 		"a commit in its name":  {func(p *pull) { p.Commits[0].Verified = false }, person},
 		"a newer commit":        {func(p *pull) { p.SHA = "c" }, wait},
 		"no checks":             {func(p *pull) { p.Checks = nil }, wait},
+		"the app of others":     {func(p *pull) { p.Author, p.Commits[0].Author = "other[bot]", "other[bot]" }, ignore},
+		"another one needed":    {func(p *pull) { p.Needed = "check" }, wait},
 		"checks of others":      {func(p *pull) { p.Checks[0].App = 1 }, wait},
 		"running":               {func(p *pull) { p.Checks = append(p.Checks, check{"ci ok", actionsApp, "in_progress", ""}) }, wait},
 		"another check running": {func(p *pull) { p.Checks = append(p.Checks, check{"CodeQL", 2, "queued", ""}) }, wait},
@@ -273,5 +275,22 @@ func TestReports(t *testing.T) {
 	}
 	if _, err := fixable([]byte(`{}`)); err == nil {
 		t.Error("an empty report says that all is well")
+	}
+}
+
+func TestOwnApp(t *testing.T) {
+	p := fromDependabot([]file{{"CHANGELOG.md", "modified", ""}})
+	p.Author, p.Commits[0].Author, p.Head = "helper[bot]", "helper[bot]", "chore/release-0.6.2-0123456"
+	p.Released, p.Version = "0.6.1", "0.6.2"
+	if result, _ := judge(p); result != ignore {
+		t.Errorf("an unknown app: %s", result)
+	}
+	t.Setenv("UPKEEP_BOT", "helper[bot]")
+	if result, reason := judge(p); result != merge {
+		t.Errorf("the own app: %s, %s", result, reason)
+	}
+	p.Commits[0].Author = actions
+	if result, _ := judge(p); result != person {
+		t.Errorf("a commit by another account: %s", result)
 	}
 }
