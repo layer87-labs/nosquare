@@ -192,7 +192,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
       // A gutter goes with the roof it hangs on.
       if (role === 'gutter' && e.type === GUTTER && !showCover) return HIDDEN;
     }
-    if ((role === 'ceiling' || e.kind === 'roof') && !showCover) return HIDDEN;
+    if ((role === 'ceiling' || e.kind === 'roof' || e.kind === 'solar' || (e.kind === 'element' && e.data.on)) && !showCover) return HIDDEN;
     if (role === 'leaf-open' || role === 'leaf-closed') {
       const open = overrides.get(e.id)?.open ?? !live?.size; // with live states only what is known to be open
       if (open !== (role === 'leaf-open')) return HIDDEN;

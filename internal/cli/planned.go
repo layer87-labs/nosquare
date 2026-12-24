@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/layer87-labs/nosquare/building"
@@ -29,6 +30,31 @@ func plannedListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string)
 		for _, p := range list.Devices {
 			lines = append(lines, fmt.Sprintf("%s  %s %s", p.ID, p.Kind, p.Where))
 		}
+		for _, f := range list.Panels {
+			text := fmt.Sprintf("%s  %s: ", f.ID, f.Where) + a.t("%d panels", f.Count)
+			if f.Kilowatts != nil {
+				text += fmt.Sprintf(", %g kWp", *f.Kilowatts)
+			}
+			if f.Known {
+				text += " (" + a.t(planning.BasisText(f.Basis)) + ")"
+			}
+			if len(f.KeptFree) > 0 {
+				text += ", " + a.t("around %s", strings.Join(f.KeptFree, ", "))
+			}
+			lines = append(lines, text)
+			for _, row := range slices.Backward(f.Rows) {
+				lines = append(lines, "    "+a.t("row %d: columns %s", row.Row, strings.Trim(fmt.Sprint(row.Columns), "[]")))
+			}
+			if f.Unmet > 0 {
+				lines = append(lines, "    "+a.t("%d place(s) left out by hand meet no panel any more", f.Unmet))
+			}
+		}
+		if len(list.Roofs) > 0 {
+			lines = append(lines, "", a.t("Roof planes for panels:"))
+			for _, s := range list.Roofs {
+				lines = append(lines, fmt.Sprintf("  %d. %s / %s  %s, %.1f m², %.1f°", s.Number, s.Roof, s.Plane, s.Name, s.Area, s.Pitch))
+			}
+		}
 		if len(list.Material) > 0 {
 			lines = append(lines, "")
 		}
@@ -45,6 +71,9 @@ func plannedListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string)
 			}
 		}
 		lines = append(lines, "", list.Note)
+		if list.PanelsNote != "" {
+			lines = append(lines, list.PanelsNote)
+		}
 		return result{data: list, lines: lines}, nil
 	})
 }

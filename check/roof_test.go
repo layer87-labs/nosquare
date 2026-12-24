@@ -1,0 +1,32 @@
+package check_test
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/layer87-labs/nosquare/check"
+	"github.com/layer87-labs/nosquare/internal/houses"
+)
+
+func TestTwoRoofWindowsInOnePlaceAndPanelsUnderOne(t *testing.T) {
+	h := houses.Example(t, "detached-house")
+	if err := h.Write(t.Context(), "model/elements/more.yaml", []byte(`elements:
+  - {id: "e-double", type: "core:roof_window", placement: {host: {element: "e-roof", edge: ["p-roof-5", "p-roof-6"]}, anchor: "p-roof-6", from: "slope"}}
+  - {id: "e-solar-there", type: "core:solar_panels", panels: {roof: "e-roof", plane: "north", size: [1134, 1762], gap: 20, edge: 300, clearance: 200, places: [[-5000, 1000]]}}
+`)); err != nil {
+		t.Fatal(err)
+	}
+	h.Edit("model/elements/solar.yaml", "panels:", "panels:\n      without: [[1, 1]]")
+	h.Add(houses.Row{"kind": "dimension", "target": "e-double", "param": "width", "value": 550}, houses.Row{"kind": "dimension", "target": "e-double", "param": "height", "value": 780},
+		houses.Row{"kind": "position", "target": "e-double", "along": 5900, "height": 2100, "depth": 0}) // the one of the landing is at 5665 and 1900
+	b, r := h.Derive()
+	found, err := check.Run(t.Context(), b, r, r.Geometry.InputHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rule := range []string{"panels_beyond_roof", "panels_left_out_unmet", "roof_windows_overlap"} {
+		if !slices.ContainsFunc(found, func(f check.Finding) bool { return f.Rule == rule }) {
+			t.Errorf("no finding %s", rule)
+		}
+	}
+}

@@ -4,6 +4,17 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ## Unreleased
 
+### Solar panels and roof windows
+
+- Lay solar panels on a side of the roof: choose the side and the size of a panel and see how many fit. They keep away from the edges and go around roof windows, chimneys and dormers. Single ones can be left out. In the browser under **Planning**, on the command line (`nosquare planned apply`) and for AI clients (`change_plan`).
+- The panels are in the 3D view, the elevations, the roof plan and the list of quantities, marked as planned until you say that they are built. Built panels keep the places they had; when something recorded later lies in the same place, `check` says so.
+- With the number of panels stands where the measures of the roof come from: measured, read off a plan or estimated.
+- It is what fits, nothing more: structure, fixing, wind, snow and the electrical design are not looked at.
+- Roof windows lie in the slope and open the roof, in 3D and in sections. They can be entered from the room or on the roof, measuring sheets ask for them, and they are counted.
+- The format of `geometry.json` is 1.7, see [geometry-format.md](https://github.com/layer87-labs/nosquare/blob/main/docs/geometry-format.md). What an older version does with such buildings is under [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback).
+
+### Fixes
+
 - Fixed: an AI that asked several things at once was told that the server is busy. Up to eight calls of one account now wait for their turn, for 30 seconds instead of 15, and take one place in the queue however many they are. For operators: `NOSQUARE_DERIVE_QUEUE` counts accounts now, no longer calls.
 - Fixed: `nosquare draw -all` stopped at the site plan ("does not fit on a sheet") as long as no storey had an outline. The site plan is left out until there is one.
 

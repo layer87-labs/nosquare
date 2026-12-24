@@ -22,7 +22,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
-    "@types/node": "24.19.4",
+    "@types/node": "24.19.5",
     "@types/three": "0.187.0",
     "typescript": "7.0.2",
     "vite": "8.4.2",

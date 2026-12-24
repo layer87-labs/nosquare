@@ -15,6 +15,18 @@ Example "stair edge to wall instead of corner to corner". In a values file:
 `"to": "1a"` (another point of that room). A point that does not exist yet: `nosquare point add` first.
 If neither end is a point or wall of the model, ask which corner or wall it was; do not record it.
 
+## Roof windows
+Two numbers place one: along the wall below the slope from a corner to its near side, and from the floor straight up to its
+lower edge. Two are its size: width, and height up the slope.
+`nosquare fixture add --room attic --type core:roof_window --wall 1-2 --from-corner 1 --distance 140 --edge near --width 66 --height 118 --sill 120`
+
+## Solar panels
+Ask which side of the roof and which panel (width, length, power from its data sheet); `nosquare planned list` names the
+sides. Record roof windows and chimneys first, the panels go around them. Then `nosquare planned apply` with
+`panels: {roof: e-roof, plane: south, width: 1134, length: 1762, power: 440}` and say how many fit. 1134 × 1762 is only a
+usual size: say so if you use it. Structure, fixing, wind, snow and the electrical design are for professionals, and no yield is
+calculated: do not guess one.
+
 ## A thing on no plan (chimney, column, kitchen unit)
 `nosquare obs parse "chimney 34 deep, 59 wide, 3.10 from the back wall to its outer side"` returns what was understood
 and at most one `question`. Find the wall numbers from the sheet's plan and the photo; say which wall you took.

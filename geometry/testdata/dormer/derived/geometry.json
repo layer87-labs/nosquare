@@ -79,6 +79,6 @@
  "systems": [],
  "types": {"core:roof": {"category": "element", "color": null, "group": "roof", "ifc": "IfcRoof", "layer": "core:element", "names": {"de": "Dach", "en": "Roof"}, "registered": true, "symbol": "core:roof"}, "core:room": {"category": "room", "color": null, "ifc": "IfcSpace", "layer": "core:room", "names": {"de": "Raum", "en": "Room"}, "registered": true, "symbol": "core:room"}},
  "units": {"angle": "deg", "area": "m2", "length": "mm", "volume": "m3"},
- "version": "1.6",
+ "version": "1.7",
  "walls": []
 }

@@ -175,3 +175,38 @@ func TestFoundLinesSeenFromTheOtherSide(t *testing.T) {
 		t.Errorf("%d broken lines between two places without a height, want one at the floor and one at the ceiling", stretches)
 	}
 }
+
+// A storey whose only room is half measured has no outline, so its plan has nothing to draw. The plan is not left out
+// without a word: it says so, and names the found lines on the storey.
+func TestStoreyWithOnlyAHalfMeasuredRoomIsNamed(t *testing.T) {
+	g := load(t, "detached-house")
+	var kitchen *geometry.Room
+	for _, r := range g.Rooms {
+		if r.ID == "r-kitchen" {
+			kitchen = r
+		}
+	}
+	name := "Annex"
+	annex := *g.Storeys[0]
+	annex.ID, annex.Named, annex.Outline, annex.OutlineParts, annex.Rooms = "s-annex", building.Named{Name: &name}, nil, nil, []string{"r-annex"}
+	room := *kitchen
+	room.ID, room.Storey, room.Named, room.Polygon, room.Points, room.Determined = "r-annex", annex.ID, building.Named{Name: &name}, nil, nil, false
+	room.Measured = &geometry.Measured{Sides: [][2]string{{"a", "b"}}, Missing: []string{"diagonal"}}
+	g.Storeys = []*geometry.Storey{&annex}
+	g.Rooms = []*geometry.Room{&room}
+	g.Walls, g.Openings, g.Slabs, g.Stairs, g.Elements, g.Systems, g.Roofs, g.SlabOpenings, g.Site = nil, nil, nil, nil, nil, nil, nil, nil, nil
+	g.FoundUnplaced = []geometry.FoundUnplaced{{ID: "found-3", Number: 3, Storey: annex.ID, Room: room.ID, RoomName: name}}
+	r := Request{Types: []string{"plan"}, Storey: annex.ID, Scale: 50}
+	var drawn []string
+	for _, x := range sheets(t, modelOf(t, g, "en", 0), r)[0].Drawing.Flat() {
+		if text, ok := x.(Text); ok {
+			drawn = append(drawn, text.Value)
+		}
+	}
+	if want := "Not drawn: the outline of this storey is not known yet."; !slices.Contains(drawn, want) {
+		t.Errorf("the plan lacks %q: %q", want, drawn)
+	}
+	if notes := notesOf(t, g, r); !strings.Contains(notes, "Found 3 (Annex)") {
+		t.Errorf("the notes lack the found line: %s", notes)
+	}
+}

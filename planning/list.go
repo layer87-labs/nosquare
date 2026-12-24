@@ -49,13 +49,17 @@ type Sum struct {
 type Plan struct {
 	Lines    []Run   `json:"lines"`
 	Devices  []Piece `json:"devices"`
+	Panels   []Field `json:"panels"`
+	Roofs    []Slope `json:"roofs"` // where panels could lie
 	Material []Sum   `json:"material"`
 	Note     string  `json:"note"`
+	// PanelsNote is there when panels are planned.
+	PanelsNote string `json:"panels_note,omitempty"`
 }
 
 // List is the planned part of a building in one language.
 func List(b *building.Building, g *geometry.Geometry, lang string) Plan {
-	p := Plan{Lines: []Run{}, Devices: []Piece{}, Material: []Sum{}, Note: i18n.T(lang, Note)}
+	p := Plan{Lines: []Run{}, Devices: []Piece{}, Roofs: Slopes(b, g, lang), Material: []Sum{}, Note: i18n.T(lang, Note)}
 	kind := func(name, category string) string {
 		names := b.Registry.Describe(name, category).Names
 		return cmp.Or(names[i18n.Language(lang)], names["en"], name)
@@ -126,6 +130,18 @@ func List(b *building.Building, g *geometry.Geometry, lang string) Plan {
 			sums[[2]string{piece.Kind, "pcs"}]++
 			p.Devices = append(p.Devices, piece)
 		}
+	}
+	p.Panels = fields(b, g, lang, p.Roofs)
+	for _, f := range p.Panels {
+		p.PanelsNote = i18n.T(lang, PanelsNote)
+		if f.Count == 0 {
+			continue
+		}
+		what := fmt.Sprintf("%s %.0f × %.0f mm", kind(geometry.SolarType, "element"), f.Width, f.Length)
+		if f.Power != nil {
+			what += fmt.Sprintf(", %g W", *f.Power)
+		}
+		sums[[2]string{what, "pcs"}] += float64(f.Count)
 	}
 	for key, n := range sums {
 		p.Material = append(p.Material, Sum{key[0], math.Round(n*100) / 100, key[1]})

@@ -229,7 +229,7 @@ Width at three heights and height at two sides lets a skewed opening be stored a
 - A type is registered by a file `types/<namespace>/<name>.yaml` (in the tool or in the building directory): JSON Schema of its `props`, required ports, default layer, plan symbol, 3D proxy shape, IFC class, translations of its display name.
 - `props` is a flat map of namespaced keys. Keys starting with `Pset_` or `Qto_` use the IFC4 property set names verbatim (`Pset_WallCommon.IsExternal`); others are `<namespace>.<name>`.
 - **An unknown type is not an error.** It is validated against the base schema (id, type, placement, props as free map), kept through every round trip, drawn as a generic symbol with its name, and exported to IFC as `IfcBuildingElementProxy`. A warning lists unregistered types. A type moves into the core after its second real use.
-- Placement of anything: `placement: {host: {room, edge} | {element} | {element: <roof>, edge}, anchor: <end of the edge>, from: floor | ceiling | storey | underside | eaves | ground}`; the numbers are one `position` observation (`along`, `height`, `depth`), so "about here, from a photo" is simply a large sigma. `eaves` and `ground` belong to the edge of a roof, see [Gutters and downpipes](#gutters-and-downpipes).
+- Placement of anything: `placement: {host: {room, edge} | {element} | {element: <roof>, edge}, anchor: <end of the edge>, from: floor | ceiling | storey | underside | eaves | ground | slope}`; the numbers are one `position` observation (`along`, `height`, `depth`), so "about here, from a photo" is simply a large sigma. `eaves` and `ground` belong to the edge of a roof, see [Gutters and downpipes](#gutters-and-downpipes), and so does `slope`, see [Roof windows and solar panels](#roof-windows-and-solar-panels).
 - One registry file per namespace, `types/<namespace>.yaml`, instead of one file per type.
 
 ### Properties
@@ -344,11 +344,38 @@ segments:
 - `catchment` in `geometry.json` is the part of the roof plane straight above the gutter, seen from above. One square metre gives **at most** one litre per millimetre of rain; what wets the roof, evaporates or overflows is not taken off, and water from a higher roof, a dormer or a valley is not in it. At an edge that two planes share there is no `catchment`.
 - The bill of quantities has metres of gutter and downpipe, the bends of the drawn way, which are assumed when no route is recorded, and brackets where `plumb.brackets` says how many there are.
 
+### Roof windows and solar panels
+
+A roof window (`core:roof_window`) lies in the slope it is measured at, and the roof is open there. `width` runs level, `height` up the slope. There are two ways to say where it is:
+
+```yaml
+elements:
+  # from the room below: along the wall from a corner, sill_height straight up from the floor to its lower edge
+  - {id: "e-window-1", type: "core:roof_window", placement: {host: {room: "r-attic", edge: ["p-attic-1", "p-attic-2"]}, anchor: "p-attic-1", from: "floor"}}
+  # on the roof: the position is that of the middle of its lower edge, along the edge and up the slope, in true lengths
+  - {id: "e-window-2", type: "core:roof_window", placement: {host: {element: "e-roof", edge: ["p-roof-1", "p-roof-2"]}, anchor: "p-roof-1", from: "slope"}}
+```
+
+`nosquare fixture add --type core:roof_window` writes the first kind, and measuring sheets ask for the same numbers. A window that is only planned cuts no hole.
+
+Solar panels are one element per field of equal panels:
+
+```yaml
+  - {id: "e-solar-1", type: "core:solar_panels", state: "planned", panels: {roof: "e-roof", plane: "south", size: [1134, 1762], power: 440, upright: true, gap: 20, edge: 300, clearance: 200, without: [[7800, 1180]]}}
+```
+
+- `size` is the short and the long side in mm, `power` that of one panel in W, if somebody knows it. `upright` puts the long side up the slope.
+- Nobody enters places. The panels stand in rows and columns, `edge` away from the edges of the plane and `clearance` away from what is recorded on it: roof windows, chimneys, dormers, walls that stick out. Another field on the same plane keeps its places too. Of the possible starts of the grid the one with the most panels is taken.
+- `without` are places over which no panel is planned, in mm along the roof (from the left, looking at it) and up the slope, from the lower left corner around the plane. A place belongs to the roof, not to a number in a row: when a window recorded later moves the panels, the place stays empty. `check` says when no panel would lie on it any more (`panels_left_out_unmet`).
+- Only planned panels find their places anew. Panels that are built are a fact: recording them as built writes their lower left corners into `places`, counted in the same way, and nothing moves them after that. If something recorded later lies in the same place, `check` points it out (`panels_collide`, `panels_beyond_roof`).
+- At most 60 fields and 3000 panels in a building, and a limit for the computing; what goes beyond is reported (`solar_too_many`) and not laid.
+- Antennas, vents and everything else nobody recorded is not known to the program. It says what fits, nothing about structure, fixing, wind, snow or the electrical design.
+
 **IFC4 mapping** [assumed: class names from memory, to be verified against buildingSMART when the export is built]: storey `IfcBuildingStorey`, room `IfcSpace`, wall `IfcWall`, floor/ceiling `IfcSlab`, roof `IfcRoof`, window `IfcWindow`, door `IfcDoor`, stairs `IfcStair`, chimney `IfcChimney`, system `IfcDistributionSystem`, port `IfcDistributionPort`, pipe `IfcPipeSegment`, fitting `IfcPipeFitting`, cable `IfcCableSegment`, duct `IfcDuctSegment`, socket `IfcOutlet`, switch `IfcSwitchingDevice`, luminaire `IfcLightFixture`, sanitary `IfcSanitaryTerminal`, radiator `IfcSpaceHeater`, valve `IfcValve`, boiler `IfcBoiler`, board `IfcElectricDistributionBoard`, meter `IfcFlowMeter`, sensor `IfcSensor`, unknown `IfcBuildingElementProxy`. Surface heating has no single obvious class; planned as pipe segments with a property set.
 
 ### Planning
 
-What is planned is not a second model: a node, segment or element with `state: planned`, and route points like any other. Observations of planned places carry the source `plan`. The package `planning` turns a wanted place (x and y on a storey, or a wall of a room and the way along it, or a place on the plot) into such points, lists what is planned with lengths as drawn, and removes the state when something is built. A line starts in the system of the device it starts at if that is of the same trade, else in `model/systems/planned-*.yaml`. The distances at which `check` points out that a planned line comes close to something are not taken from any standard.
+What is planned is not a second model: a node, segment or element with `state: planned`, and route points like any other. Observations of planned places carry the source `plan`. The package `planning` turns a wanted place (x and y on a storey, or a wall of a room and the way along it, or a place on the plot) into such points, lists what is planned with lengths as drawn, and removes the state when something is built. Solar panels are planned with the side of the roof and the size of a panel and stand in `model/elements/planned-panels.yaml`; another size or distance lays them anew, places left out stay empty. Built, they keep the places they have. A line starts in the system of the device it starts at if that is of the same trade, else in `model/systems/planned-*.yaml`. The distances at which `check` points out that a planned line comes close to something are not taken from any standard.
 
 ## 10. Findings and confirmed deviations
 

@@ -170,6 +170,27 @@ func roofSolid(x geometry.RoofPlane) geometry.Solid {
 	return geometry.Solid{Bottom: x.Underside, Top: x.Ring}
 }
 
+// roofHole is what a roof window takes out of a roof, at right angles to it.
+func roofHole(x geometry.RoofPlane, hole []p3) geometry.Solid {
+	fit, thick := plane.Fit(x.Ring), 0.0
+	for i := range min(len(x.Ring), len(x.Underside)) {
+		thick = max(thick, x.Ring[i][2]-x.Underside[i][2])
+	}
+	const beyond = 60 // mm on both sides
+	slant := math.Hypot(1, fit.Gradient())
+	out := p3{-fit.A / slant, -fit.B / slant, 1 / slant}
+	var s geometry.Solid
+	for _, p := range hole {
+		low, high := p, p
+		for k := range 3 {
+			low[k] -= out[k] * (thick/slant + beyond)
+			high[k] += out[k] * beyond
+		}
+		s.Bottom, s.Top = append(s.Bottom, low), append(s.Top, high)
+	}
+	return s
+}
+
 // surfaces are all faces that can be seen from a distance on; inside is false for an elevation.
 func (v *standing) surfaces(near float64, inside bool) ([]face, []symbolLine) {
 	m := v.m
@@ -191,7 +212,12 @@ func (v *standing) surfaces(near float64, inside bool) ([]face, []symbolLine) {
 	}
 	for _, e := range m.elements {
 		m.kit.At(e.ID)
-		if e.Type != "core:ceiling_void" {
+		switch {
+		case e.On != nil: // the pane; what holds it is hidden in the roof
+			for _, s := range e.Solids {
+				found = append(found, m.flatFaces(s.Top, v.frame, near, "roof window", e.ID)...)
+			}
+		case e.Type != "core:ceiling_void":
 			add(e.Solids, "element "+e.ID, e.ID)
 		}
 	}
@@ -203,11 +229,26 @@ func (v *standing) surfaces(near float64, inside bool) ([]face, []symbolLine) {
 		}
 		for _, x := range r.Planes {
 			add([]geometry.Solid{roofSolid(x)}, tag, r.ID)
+			if inside { // seen from the room
+				for _, h := range x.Holes {
+					found = append(found, m.flatFaces(roofHole(x, h).Bottom, v.frame, near, "roof window", r.ID)...)
+				}
+			}
 		}
 	}
 	for _, g := range m.drainage() {
 		m.kit.At(g.ID)
 		add(g.Body(), "gutter", g.ID)
+	}
+	for _, f := range m.solar() {
+		m.kit.At(f.ID)
+		tag := "solar"
+		if f.State == building.Planned {
+			tag = "solar planned"
+		}
+		for _, x := range f.Panels { // the side that is seen is enough
+			found = append(found, m.flatFaces(x.Solid.Top, v.frame, near, tag, f.ID)...)
+		}
 	}
 	slab := "wall"
 	if inside {

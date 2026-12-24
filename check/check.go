@@ -111,6 +111,12 @@ var rules = map[string]struct {
 	"object_blocks_door":         {Anomaly, "stands in the way of %s: %s mm"},
 	"objects_overlap":            {Anomaly, "is %s mm inside of %s"},
 	"object_impossible":          {Contradiction, "cannot be built with these sizes"},
+	"not_in_roof":                {Undetermined, "does not lie in a slope of the roof with these measurements"},
+	"panels_collide":             {Anomaly, "solar panels that are there lie on something else that is recorded on the roof; one of the two is not where it is said to be"},
+	"panels_beyond_roof":         {Anomaly, "solar panels that are there reach beyond their side of the roof as it is recorded"},
+	"panels_left_out_unmet":      {Anomaly, "%s place(s) left out by hand meet no panel any more"},
+	"roof_windows_overlap":       {Contradiction, "lies in the same place of the roof as another window"},
+	"solar_too_many":             {Undetermined, "these are more solar panels than can be shown; take larger ones or a smaller roof"},
 	"wall_gap":                   {Anomaly, "part of the storey belongs to no room and no wall"},
 	"opening_above_ceiling":      {Anomaly, "reaches %s mm above the ceiling and is not said to go on in the storey above"},
 	"level_change_between_rooms": {Anomaly, "floor changes by %s mm at this opening"},
@@ -212,6 +218,7 @@ func Run(ctx context.Context, b *building.Building, r *geometry.Result, stored s
 	c.ground()
 	c.boards()
 	c.planned()
+	c.onRoofs()
 	for name, t := range c.g.Types {
 		if !t.Registered {
 			c.add(newFinding("unregistered_type", []string{name}))

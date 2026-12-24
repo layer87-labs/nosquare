@@ -62,6 +62,24 @@ func (w *work) placeAtEaves(id string, p *building.Placement) *position {
 	inwards := Point2{side * result.n[0], side * result.n[1]}
 	at := a.Add(along, result.u).Add(depth, inwards)
 	base := from + (to-from)*along/length
+	if x := planeAt(roof, ends); p.From == "slope" { // height counts up the slope
+		if slices.ContainsFunc(x.Points, func(id string) bool { _, ok := w.freeZ[id]; return !ok }) {
+			w.skip(id, "position_missing", id)
+			return nil
+		}
+		var corners []Point3
+		for _, id := range x.Points {
+			corners = append(corners, w.xy[id].At(w.freeZ[id]))
+		}
+		fit := plane.Fit(corners)
+		rise := max(0, fit.A*inwards[0]+fit.B*inwards[1])
+		at = at.Add(height/math.Hypot(1, rise), inwards)
+		base, height = fit.Z(at), 0
+		if side < 0 {
+			result.u = Point2{-result.u[0], -result.u[1]}
+			result.n = plane.Left(result.u)
+		}
+	}
 	if p.From == "ground" {
 		base = 0
 		if w.plot != nil {

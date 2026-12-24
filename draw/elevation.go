@@ -51,8 +51,8 @@ func (v *standing) drawElevation() {
 			pen = "dim"
 		case "frame":
 			pen = "thin"
-		case "roof window":
-			pen = "roof window"
+		case "roof window", "solar", "solar planned":
+			pen = s.faces[x.face].tag
 		}
 		lines[pen] = append(lines[pen], l)
 	}
@@ -60,6 +60,8 @@ func (v *standing) drawElevation() {
 	v.lines(dedupe(lines["dim"]), ink("A-GLAZING", "dim"))
 	v.lines(dedupe(lines["thin"]), ink("A-OPENING", "thin"))
 	v.lines(dedupe(lines["roof window"]), ink("A-ROOF-WINDOW", "thin"))
+	v.lines(dedupe(lines["solar"]), ink("A-SOLAR", "thin"))
+	v.lines(dedupe(lines["solar planned"]), ink("A-SOLAR", "thin").dashed(plannedDash))
 	v.lines(v.m.thinOut(dedupe(lines["visible"]), v.mm(0.9)), ink("A-FACADE", "visible"))
 	for _, x := range symbols {
 		v.lines(s.visible(x.p, x.q, x.plane, -1), ink("A-GLAZING-SYMBOL", "hatch").dashed("hidden").of(x.id))

@@ -90,7 +90,7 @@ export function treePanel(model: Model, lang: Lang, actions: SideActions): HTMLE
             id: rid, run: () => actions.focus(rid), children: inside.length ? () => inside.map((e) => leaf(e, 3)) : undefined,
           });
         }),
-        ...[...model.entities.values()].filter((e) => e.storey === id && (['stair', 'roof'].includes(e.kind) || (e.kind === 'element' && !e.rooms.length))).map((e) => leaf(e, 2)),
+        ...[...model.entities.values()].filter((e) => e.storey === id && (['stair', 'roof', 'solar'].includes(e.kind) || (e.kind === 'element' && !e.rooms.length))).map((e) => leaf(e, 2)),
       ],
     }));
   }

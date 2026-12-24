@@ -36,6 +36,7 @@ Measuring method for a layperson with a laser distance meter and a folding rule.
 | Wall course | gap between a taut string (corner to corner) and the wall at the edges of the openings | 1 where walls bulge more than about 5 mm, else 3 |
 | Wall lean | distance plumb line to wall at top and bottom | 2, when visibly leaning |
 | Roof slope | knee-wall height, height where the ceiling turns horizontal, horizontal distance between the two | 2 |
+| Roof window | corner to its near side along the wall below, floor to its lower edge straight up, width, and height up the slope | 1 |
 
 **Order of benefit** when time is short: sides, one diagonal per room, then door by door everything that belongs to it (sections on both sides, thickness at both edges, crosswise). A single value at a door brings nothing; the set does. `nosquare status` names the next most useful ones and says what the survey is good enough for: a 3D view or a drawing.
 

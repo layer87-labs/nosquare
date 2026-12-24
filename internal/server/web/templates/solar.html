@@ -1,0 +1,40 @@
+{{define "drawing"}}<svg class="roofside" viewBox="{{.Box}}" aria-hidden="true">{{range .Paths}}<path class="{{.Class}}" d="{{.D}}"/>{{end}}{{range .Labels}}<text class="{{.Class}}" x="{{.X}}" y="{{.Y}}" font-size="{{.Size}}">{{.Text}}</text>{{end}}</svg>{{end}}
+{{define "panelfields"}}{{$f := .Form}}
+<label>{{.Page.T "solar.side"}} <select name="side" required>{{range $f.Sides}}<option value="{{.Value}}"{{if .Chosen}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+<div class="measures"><label>{{.Page.T "solar.width"}} <input name="width" value="{{$f.Width}}" inputmode="decimal" required maxlength="12" autocomplete="off"></label>
+<label>{{.Page.T "solar.length"}} <input name="length" value="{{$f.Length}}" inputmode="decimal" required maxlength="12" autocomplete="off"></label>
+<label>{{.Page.T "solar.power"}} <input name="power" value="{{$f.Power}}" inputmode="decimal" maxlength="12" autocomplete="off"></label></div>
+{{if not $f.ID}}<p class="hint">{{.Page.T "solar.usual"}}</p>{{end}}
+<details class="choice"><summary>{{.Page.T "solar.more"}}</summary><div class="stack more">
+<label class="inline"><input type="checkbox" name="lying" value="1"{{if $f.Lying}} checked{{end}}> {{.Page.T "solar.lying"}}</label>
+<div class="measures"><label>{{.Page.T "solar.edge"}} <input name="edge" value="{{$f.Edge}}" inputmode="decimal" maxlength="12" autocomplete="off"></label>
+<label>{{.Page.T "solar.clearance"}} <input name="clearance" value="{{$f.Clearance}}" inputmode="decimal" maxlength="12" autocomplete="off"></label>
+<label>{{.Page.T "solar.gap"}} <input name="gap" value="{{$f.Gap}}" inputmode="decimal" maxlength="12" autocomplete="off"></label></div></div></details>{{end}}
+{{define "main"}}{{$b := .Data.Building}}{{$address := print "/buildings/" $b.ID "/solar"}}<div class="column wide pile">
+<div class="head"><div><h1>{{.T "solar.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a> · <a href="/buildings/{{$b.ID}}/planning">{{.T "planning.title"}}</a></p></div></div>
+{{if .Data.Changed}}<p class="muted">{{.T "planning.saved"}} {{.T "planning.back"}} <a href="/buildings/{{$b.ID}}#versions">{{.T "planning.versions"}}</a></p>{{end}}
+{{if not .Data.Roofs}}<section class="card empty"><p>{{.T "solar.no_roof"}}</p></section>{{end}}
+{{range .Data.Fields}}<section class="card"><h2>{{.Title}}</h2>
+<p class="big">{{.Total}}</p>
+{{with .Basis}}<p class="muted small">{{.}}</p>{{end}}
+{{if .Unmet}}<p class="notice">{{$.T "solar.unmet" "n" (print .Unmet)}}</p>{{end}}
+{{with .Around}}<p class="muted small">{{$.T "solar.around"}} {{.}}</p>{{end}}
+{{with .Picture}}{{template "drawing" .}}<p class="muted small">{{$.T "solar.picture"}}</p>{{end}}
+<div class="pair"><a class="btn" href="/buildings/{{$b.ID}}/view#states=existing,planned&amp;sel={{.ID}}" data-tab>{{$.T "planning.show_3d"}}</a>
+{{if $b.CanWrite}}<form method="post" action="{{$address}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="remove"><input type="hidden" name="id" value="{{.ID}}"><button class="btn">{{$.T "planning.remove"}}</button></form></div>
+<details class="choice"><summary>{{$.T "solar.change"}}</summary><form method="post" action="{{$address}}" class="stack more"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="lay"><input type="hidden" name="id" value="{{.ID}}">
+{{template "panelfields" ($.Panel .Form)}}{{if .Without}}<p class="hint">{{$.T "solar.stays_empty"}}</p>{{end}}<div class="pair"><button class="btn primary">{{$.T "solar.lay_again"}}</button></div></form></details>
+{{if .Rows}}{{$name := .Title}}<details class="choice"><summary>{{$.T "solar.single"}}</summary><form method="post" action="{{$address}}" class="stack more"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="single"><input type="hidden" name="id" value="{{.ID}}">
+<p class="hint">{{$.T "solar.single_about"}}</p>
+{{range .Rows}}<fieldset class="panels"><legend>{{$.T "solar.row" "n" (print .Row)}}</legend>{{range .Places}}<label class="inline"><input type="checkbox" name="{{if .Out}}put{{else}}take{{end}}" value="{{.Value}}"> {{.Column}}{{if .Out}} {{$.T "solar.put"}}{{end}}</label>{{end}}</fieldset>{{end}}
+<div class="pair"><button class="btn primary">{{$.T "solar.single_save"}}</button></div></form></details>{{end}}
+<details class="choice"><summary>{{$.T "planning.built"}}</summary><form method="post" action="{{$address}}" class="stack more"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="built"><input type="hidden" name="id" value="{{.ID}}">
+<p class="hint">{{$.T "solar.built_about"}}</p><div class="pair"><button class="btn">{{$.T "planning.built_confirm"}}</button></div></form></details>{{else}}</div>{{end}}
+</section>{{end}}
+{{if and .Data.Roofs (not .Data.Fields) (not $b.CanWrite)}}<section class="card empty"><p>{{.T "planning.lines_none"}}</p></section>{{end}}
+{{if and .Data.Roofs $b.CanWrite}}<section class="card">{{if .Data.Fields}}<details class="choice"><summary>{{.T "solar.another"}}</summary>{{end}}
+<form method="post" action="{{$address}}" class="stack{{if .Data.Fields}} more{{end}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="lay">
+{{with .Data.Above}}<div class="above">{{template "drawing" .}}</div>{{end}}
+{{template "panelfields" ($.Panel .Data.Usual)}}<div class="pair"><button class="btn primary">{{.T "solar.lay"}}</button></div></form>{{if .Data.Fields}}</details>{{end}}</section>{{end}}
+{{if .Data.Roofs}}<p class="muted small">{{.Data.Note}}</p>{{end}}
+</div>{{end}}

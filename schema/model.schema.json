@@ -3,6 +3,7 @@
   "$id": "https://nosquare.invalid/schema/model-1.json",
   "title": "nosquare building directory, schema 1; one $defs entry per file kind",
   "$defs": {
+    "roof_place": {"type": "array", "items": {"type": "number", "minimum": -10000, "maximum": 1000000}, "minItems": 2, "maxItems": 2, "description": "mm along the roof and up the slope, from the lower left corner around the plane"},
     "id": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)+$"
@@ -88,9 +89,10 @@
             "storey",
             "underside",
             "eaves",
-            "ground"
+            "ground",
+            "slope"
           ],
-          "description": "zero of 'height'; default floor, on an element: underside. At the edge of a roof only eaves (default: the edge itself) or ground (the terrain)"
+          "description": "zero of 'height'; default floor, on an element: underside. At the edge of a roof only eaves (default: the edge itself, straight up), slope (from the edge up along the roof) or ground (the terrain)"
         },
         "align": {
           "enum": [
@@ -644,6 +646,24 @@
             }
           },
           "minItems": 1
+        },
+        "panels": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["roof", "plane", "size", "gap", "edge", "clearance"],
+          "description": "solar panels: they fill one plane of a roof as far as they have their place; lengths in mm",
+          "properties": {
+            "roof": {"$ref": "#/$defs/id"},
+            "plane": {"type": "string", "description": "id of the plane of the roof"},
+            "size": {"type": "array", "items": {"type": "number", "minimum": 200, "maximum": 5000}, "minItems": 2, "maxItems": 2, "description": "short and long side of one panel"},
+            "power": {"type": "number", "exclusiveMinimum": 0, "maximum": 2000, "description": "W of one panel"},
+            "upright": {"type": "boolean", "description": "the length goes up the roof; else along it"},
+            "gap": {"type": "number", "minimum": 0, "maximum": 1000, "description": "between two panels"},
+            "edge": {"type": "number", "minimum": 0, "maximum": 5000, "description": "from the edges of the plane"},
+            "clearance": {"type": "number", "minimum": 0, "maximum": 5000, "description": "around windows, chimneys, dormers and whatever else stands out of the roof"},
+            "places": {"type": "array", "maxItems": 3000, "items": {"$ref": "#/$defs/roof_place"}, "description": "of panels that are there: their lower left corners"},
+            "without": {"type": "array", "maxItems": 3000, "items": {"$ref": "#/$defs/roof_place"}, "description": "places over which no panel is planned"}
+          }
         },
         "planes": {
           "type": "array",
