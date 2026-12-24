@@ -17,6 +17,18 @@ type Site struct {
 	Objects   []*SiteObject `json:"objects"`
 	Trenches  []*Trench     `json:"trenches"`
 	Crossings []Crossing    `json:"crossings"`
+	// Unplaced is recorded in the garden, but a point it needs has no place yet, so it is nowhere else in the geometry.
+	Unplaced []Unplaced `json:"unplaced,omitempty"`
+}
+
+// Unplaced is a line, device or trench in the garden that cannot be drawn.
+type Unplaced struct {
+	ID string `json:"id"`
+	building.Named
+	Kind   string         `json:"kind"` // line, device or trench
+	Type   string         `json:"type"`
+	System string         `json:"system,omitempty"`
+	State  building.State `json:"state"`
 }
 
 // Boundary is the edge of the plot.

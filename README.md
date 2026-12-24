@@ -53,6 +53,7 @@ nosquare obs import filled.pdf      # or type values, or dictate them: nosquare 
 nosquare derive                     # computes the geometry
 nosquare check                      # tells you what contradicts, and which value is the likely culprit
 nosquare plan --plot                # the same for the garden: points, terrain, depth of lines
+nosquare dig --from A=4.2m --from B=6.8m   # before digging: which lines are recorded here, and how deep
 nosquare view                       # 3D in the browser; with --live as your Home Assistant sees it
 nosquare draw --all                 # plans, sections, elevations and pipes to scale: PDF, SVG or DXF
 ```

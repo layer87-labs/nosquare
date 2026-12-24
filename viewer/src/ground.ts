@@ -47,8 +47,11 @@ export function runsOf(s: Segment): { outside: boolean; line: P3[] }[] {
   return runs;
 }
 
-/** Where a line passes a place in the garden, and how deep it lies there. Null for a line that stays in the house. */
-export function closest(model: Model, s: Line, at: ArrayLike<number>): Buried | null {
+/**
+ * Where a line passes a place in the garden, and how deep it lies there: the nearest of the legs that may lie within the
+ * distance, which a leg further away does when its place is uncertain. Null when none does.
+ */
+export function closest(model: Model, s: Line, at: ArrayLike<number>, within = Infinity): Buried | null {
   let best: Buried | null = null;
   for (let i = 0; i + 1 < s.polyline.length; i++) {
     if (!outsideLeg(s, i)) continue;
@@ -59,13 +62,15 @@ export function closest(model: Model, s: Line, at: ArrayLike<number>): Buried | 
     const distance = Math.hypot(a[0] + dx * t - at[0], a[1] + dy * t - at[1]);
     // At a device the line has no depth of its own: that of the only other end of the leg holds there when both share a place.
     const [p, q] = [s.ground![i], s.ground![i + 1]];
+    const sigma = Math.max(p?.sigma ?? 0, q?.sigma ?? 0);
+    if (distance - 2 * sigma > within) continue;
     const same = length < 1;
     const one = p ?? q!;
     const known = p && q ? p.depth !== null && q.depth !== null : same && one.depth !== null;
     if (best && (distance > best.distance || (distance === best.distance && !(known && best.depth === null)))) continue;
     const between = (x: number, y: number) => x + (y - x) * t;
     best = {
-      id: s.id, distance, sigma: Math.max(p?.sigma ?? 0, q?.sigma ?? 0),
+      id: s.id, distance, sigma,
       depth: !known ? null : p && q ? between(p.depth!, q.depth!) : one.depth,
       depthSigma: !known ? null : Math.max(p?.depth_sigma ?? 0, q?.depth_sigma ?? 0) || null,
       source: known ? (weaker(p?.depth_provenance, q?.depth_provenance) ?? 'assumed') : null,
@@ -80,20 +85,22 @@ export function around(model: Model, at: ArrayLike<number>, within = AROUND): Bu
   const found: Buried[] = [];
   for (const system of model.geo.systems) {
     for (const s of system.segments) {
-      const x = s.state === 'removed' ? null : closest(model, s, at);
-      if (x && x.distance - 2 * x.sigma <= within) found.push(x);
+      const x = s.state === 'removed' ? null : closest(model, s, at, within);
+      if (x) found.push(x);
     }
     for (const n of system.nodes) {
       if (!n.ground || n.state === 'removed' || !underground(n)) continue;
-      const distance = Math.max(0, Math.hypot(n.position[0] - at[0], n.position[1] - at[1]) - Math.max(n.size[0] ?? 0, n.size[1] ?? 0) / 2);
+      // To its corners, however it is turned: rather a little too near than too far.
+      const distance = Math.max(0, Math.hypot(n.position[0] - at[0], n.position[1] - at[1]) - Math.hypot(n.size[0] ?? 0, n.size[1] ?? 0) / 2);
       if (distance - 2 * n.ground.sigma <= within) found.push({ id: n.id, distance, depth: n.ground.depth, depthSigma: n.ground.depth_sigma ?? null, source: n.ground.depth === null ? null : (weaker(n.ground.depth_provenance) ?? 'assumed'),
         sigma: n.ground.sigma, certain: model.placed(n.ground.point), state: n.state });
     }
   }
   for (const x of model.geo.site?.trenches ?? []) {
-    if (x.state === 'removed' || x.segments.some((id) => found.some((f) => f.id === id))) continue;
-    const hit = closest(model, { id: x.id, polyline: x.line, ground: x.ground, state: x.state }, at);
-    if (hit && hit.distance - 2 * hit.sigma <= within) found.push({ ...hit, empty: x.segments.length === 0 });
+    const hit = closest(model, { id: x.id, polyline: x.line, ground: x.ground, state: x.state }, at, within);
+    // One whose lines are listed says nothing new, unless only the trench has a depth.
+    const told = hit && x.segments.some((id) => found.some((f) => f.id === id && (f.depth !== null || hit.depth === null)));
+    if (hit && !told && x.state !== 'removed') found.push({ ...hit, empty: x.segments.length === 0 });
   }
   return found.sort((a, b) => a.distance - b.distance);
 }

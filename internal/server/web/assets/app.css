@@ -206,6 +206,7 @@ a.line[aria-current=true] { border-color: var(--accent); background: var(--hover
 .options span { min-width: 0; overflow-wrap: anywhere; }
 .options.walls { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
 .finds .badge { grid-column: 1 / -1; justify-self: start; }
+.tape { display: grid; grid-template-columns: minmax(0, 1fr) 110px auto; gap: 8px; align-items: baseline; }
 .options + .hint { margin-top: 8px; }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 legend { padding: 0 0 6px; font-size: 14px; font-weight: 500; }

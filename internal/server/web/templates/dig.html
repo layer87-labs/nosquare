@@ -1,0 +1,28 @@
+{{define "head"}}{{if .Asset "viewer.js"}}<script type="module" src="{{.Asset "viewer.js"}}"></script>{{end}}{{end}}
+{{define "main"}}{{$b := .Data.Building}}{{$viewer := .Asset "viewer.js"}}<div class="page">
+<div class="head"><div><h1>{{.T "dig.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a></p></div></div>
+{{if not .Data.Site}}<section class="card"><p>{{.T "dig.no_site"}}</p><p class="muted">{{.T "dig.no_site_next"}}</p><p><a class="btn" href="/buildings/{{$b.ID}}/sheets#outside">{{.T "sheets.outside"}}</a></p></section>{{else}}<div class="counted">
+{{if $viewer}}<div class="stage"><nosquare-viewer src="{{.Data.Source}}" lang="{{.Language}}" view="{{.Data.View}}" embed></nosquare-viewer></div>{{end}}
+<div class="pile">
+<section class="card" id="where"><h2>{{.T "dig.where"}}</h2>
+  <form method="get" action="/buildings/{{$b.ID}}/dig#answer" class="stack">
+    <label>{{.T "dig.point"}} <select name="point"><option value="">{{.T "dig.by_distances"}}</option>{{range .Data.Points}}<option value="{{.ID}}"{{if eq .ID $.Data.Point}} selected{{end}}>{{if .Corner}}{{$.T "dig.corner" "name" .Label}}{{else}}{{.Label}}{{end}}</option>{{end}}</select></label>
+    <fieldset><legend>{{.T "dig.distances"}}</legend>{{range .Data.From}}{{$from := .Point}}<div class="tape">
+      <select name="from" aria-label="{{$.T "dig.from"}}"><option value=""></option>{{range $.Data.Points}}<option value="{{.ID}}"{{if eq .ID $from}} selected{{end}}>{{if .Corner}}{{$.T "dig.corner" "name" .Label}}{{else}}{{.Label}}{{end}}</option>{{end}}</select>
+      <input name="distance" value="{{.Distance}}" inputmode="decimal" maxlength="12" aria-label="{{$.T "dig.distance"}}" autocomplete="off"><span>m</span></div>{{end}}</fieldset>
+    <p class="hint">{{.T "dig.distances_hint"}}</p>
+    <label>{{.T "dig.within"}} <input name="within" value="{{.Data.Within}}" inputmode="decimal" maxlength="12" autocomplete="off"></label>
+    <div class="pair"><button class="btn primary">{{.T "dig.ask"}}</button></div>
+  </form>
+</section>
+{{with .Data.Here}}<section class="card" id="answer"><h2>{{$.T "dig.answer" "within" ($.Metres .Within)}}</h2>
+  <p class="muted">{{$.T "dig.sigma" "sigma" ($.Metres .Sigma)}}</p>
+  {{if not .Certain}}<div class="notice"><p>{{$.T "dig.two_places"}}</p></div>{{end}}
+  {{if .House}}<div class="notice"><p>{{$.T "dig.in_house"}}</p></div>{{end}}
+  {{if .Found}}<ul class="lines finds">{{range .Found}}{{$text := $.Buried .}}<li><div class="line"><span><strong>{{$text.Title}}</strong></span><span class="text">{{$text.Depth}}</span><small>{{$text.Away}}</small>{{with $text.Hint}}<small>{{.}}</small>{{end}}</div></li>{{end}}</ul>{{else}}{{if not .Unplaced}}<p>{{$.T "dig.nothing"}}</p>{{end}}{{end}}
+  {{with .Unplaced}}<div class="notice"><p>{{$.T "dig.unplaced" "objects" ($.ObjectList .)}}</p></div>{{end}}
+  <div class="notice"><p>{{.Notice}}</p></div>
+</section>{{end}}
+</div>
+</div>{{end}}
+</div>{{end}}

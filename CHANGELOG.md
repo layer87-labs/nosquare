@@ -6,6 +6,8 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 - The plot around the house (`model/plot.yaml`): boundary, lawn, beds, terrace, driveway, fences, gates, trees, outbuildings and the height of the terrain, measured with tape and laser from the corners of the house. The garden never changes the house; a mistake in the garden is named like one inside.
 - Lines outside with their depth below the terrain, in trenches they share, from the distribution board to the gate. A depth that nobody measured stays unknown. Types for irrigation, rain water, gate drives and control lines; the bill of quantities counts metres and parts outside.
+- Survey the garden: `nosquare plan --plot` prints a sheet with lettered house corners, and `obs import` turns the filled sheet into points; `nosquare plot point`, `plot add`, `plot boundary` and `plot list` do the same one by one and say how certain each place is.
+- `nosquare dig`: before digging, what is recorded around a place, how far away and how deep, with the uncertainty of both. The place is a point, or measured with the tape from house corners without storing it.
 - 3D view: house only, house on its plot, or the plot alone. The ground can be made see-through to show the lines below it; a click on a line tells its depth there, a click on the ground lists everything recorded within one metre.
 - Site plan to scale with boundary, setbacks, areas, trees and fences, and plans of the lines outside per trade (`nosquare draw --type site --type outdoor`): depth at every point, trenches in section, and how to find each point with a tape from the house. `--show plot` draws the plot around the house in floor plans, services plans, sections and elevations. New scales 1:10 and 1:500.
 - Survey the garden: `nosquare plan --plot` prints a sheet with lettered house corners, and `obs import` turns the filled sheet into points; `nosquare plot point`, `plot add`, `plot boundary` and `plot list` do the same one by one and say how certain each place is.
@@ -26,6 +28,8 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
   the distance from the corner and the height. AI clients have the tools `found_lines` and `write_found_line`.
 - Server: the measuring sheet for outside to print, fill in and send back; site plan and plans of the lines outside, also
   with the plot around the house; cover strips and the circuit list of a box as a workbook or CSV.
+- Server: "what lies here" before somebody digs: lines around a point or a place measured with a tape, on a page beside the
+  3D view and for AI clients (`what_lies_here`).
 - Hints of `check` about the record of the boxes, e.g. a socket circuit with no residual current device recorded.
   A hint is about the record and never says that an installation is safe.
 

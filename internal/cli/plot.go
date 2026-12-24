@@ -118,30 +118,66 @@ func number(v *float64) float64 {
 
 func metres(mm float64) string { return fmt.Sprintf("%.2f m", mm/1000) }
 
-func plotPointCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (result, error) {
-	origin := originFlags(flags)
-	kind := flags.String("kind", "", "boundary_stone, or site for any other point (default)")
-	on := flags.String("on", "", "two points on whose line it lies, e.g. a post in a fence: S1,S2")
-	line := flags.String("line", "", "two points, e.g. A,B: the line of a wall from which --along and --out, --left or --right count")
-	type pair struct {
-		point string
-		m     furniture.Measure
-	}
-	var from []pair
+// placeFlags are the ways to say where a point lies.
+type placeFlags struct {
+	from                    []distanceFrom
+	line                    *string
+	along, out, left, right *furniture.Measure
+}
+
+type distanceFrom struct {
+	point string
+	m     furniture.Measure
+}
+
+func declarePlace(flags *flag.FlagSet) *placeFlags {
+	p := &placeFlags{line: flags.String("line", "", "two points, e.g. A,B: the line of a wall from which --along and --out, --left or --right count")}
 	flags.Func("from", "distance from a corner or point, e.g. A=7.26m; repeatable, three are best", func(text string) error {
 		name, value, ok := strings.Cut(text, "=")
 		if !ok {
 			return fault.New(fault.Usage, "--from", "is a point and a length, e.g. A=7.26m")
 		}
 		m, err := lengthOutside(value)
-		from = append(from, pair{name, m})
+		p.from = append(p.from, distanceFrom{name, m})
 		return err
 	})
-	var along, out, left, right, below, depth *furniture.Measure
-	measureFlag(flags, &along, "along", "from the first point of --line towards the second")
-	measureFlag(flags, &out, "out", "square to a wall of the house, away from it")
-	measureFlag(flags, &left, "left", "square to --line, to its left")
-	measureFlag(flags, &right, "right", "square to --line, to its right")
+	measureFlag(flags, &p.along, "along", "from the first point of --line towards the second")
+	measureFlag(flags, &p.out, "out", "square to a wall of the house, away from it")
+	measureFlag(flags, &p.left, "left", "square to --line, to its left")
+	measureFlag(flags, &p.right, "right", "square to --line, to its right")
+	return p
+}
+
+func (p *placeFlags) given() bool {
+	return len(p.from) > 0 || *p.line != "" || p.along != nil || p.out != nil || p.left != nil || p.right != nil
+}
+
+// measure records where a point lies.
+func (p *placeFlags) measure(c *plot.Change, g *geometry.Geometry, id string) error {
+	for _, f := range p.from {
+		other, err := c.Places.Find(f.point)
+		if err != nil {
+			return err
+		}
+		if err := c.Distance(other, id, f.m); err != nil {
+			return err
+		}
+	}
+	if *p.line != "" {
+		return besideWall(c, g, id, list(*p.line), p.along, p.out, p.left, p.right)
+	}
+	if p.along != nil || p.out != nil || p.left != nil || p.right != nil {
+		return fault.New(fault.Usage, "--line", "say from which wall or line, e.g. --line A,B")
+	}
+	return nil
+}
+
+func plotPointCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (result, error) {
+	origin := originFlags(flags)
+	kind := flags.String("kind", "", "boundary_stone, or site for any other point (default)")
+	on := flags.String("on", "", "two points on whose line it lies, e.g. a post in a fence: S1,S2")
+	place := declarePlace(flags)
+	var below, depth *furniture.Measure
 	measureFlag(flags, &below, "below-floor", "how far the terrain lies below the floor of the ground storey")
 	measureFlag(flags, &depth, "depth", "how deep the lines lie here: terrain to the top of the pipe or cable")
 	return func(ctx context.Context, args []string) (result, error) {
@@ -157,21 +193,7 @@ func plotPointCommand(a *app, flags *flag.FlagSet) func(context.Context, []strin
 			if err != nil {
 				return "", nil, err
 			}
-			for _, f := range from {
-				other, err := c.Places.Find(f.point)
-				if err != nil {
-					return "", nil, err
-				}
-				if err := c.Distance(other, id, f.m); err != nil {
-					return "", nil, err
-				}
-			}
-			if *line != "" {
-				err = besideWall(c, now.Derived.Geometry, id, list(*line), along, out, left, right)
-			} else if along != nil || out != nil || left != nil || right != nil {
-				err = fault.New(fault.Usage, "--line", "say from which wall or line, e.g. --line A,B")
-			}
-			if err != nil {
+			if err := place.measure(c, now.Derived.Geometry, id); err != nil {
 				return "", nil, err
 			}
 			if below != nil {

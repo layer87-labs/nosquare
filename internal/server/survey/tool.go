@@ -54,6 +54,8 @@ const (
 	ToolBoards = "boards"
 	ToolBoxes  = "boxes" // the same for a page or as a file
 	ToolBoard  = "board" // writes into one
+	ToolDig    = "dig"
+	ToolGround = "dig_page" // the same, also without a place
 	ToolLines  = "found_lines"
 	ToolSeen   = "found_page" // the same, with all a page needs
 	ToolFound  = "found"      // writes one
@@ -148,6 +150,8 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 		return j.boards(ctx, now)
 	case ToolBoard:
 		return j.board(ctx, now)
+	case ToolDig, ToolGround:
+		return j.dig(ctx, now)
 	case ToolLines, ToolSeen:
 		return j.lines(ctx, now)
 	case ToolFound:

@@ -265,6 +265,7 @@ A thin wrapper: every tool calls the same store and core functions as the HTTP A
 | `view_link` | read | a link to the viewer of this instance that requires sign-in |
 | `quantities` | read | counts windows, doors, fittings and surfaces, by storey, room and kind, with what is not recorded |
 | `boards` | read | what is inside the distribution boards; which breaker a socket, a light, a cable or a room is on; what goes off with a device |
+| `what_lies_here` | read | lines, trenches and devices recorded around a place in the garden, with distance and depth, and what is not certain about them |
 | `found_lines` | read | cables and pipes that people came across: where, what they look like, which ends are not known |
 | `todo_list` | read | the to-do list: open entries, or by state, kind, room and person, in pages with whole texts; findings that were dropped although the check still reports them are named apart |
 | `sheet_link`, `drawing_link` | read | makes a measuring sheet or a drawing and returns its address, which requires sign-in |
