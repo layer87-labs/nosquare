@@ -2,6 +2,17 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## 0.6.0 (2026-12-24)
+
+Rain water, from the roof to the garden. There is no migration, see [Upgrade and rollback](docs/operations.md#upgrade-and-rollback).
+
+- Gutters and downpipes can be recorded as parts of a house: at the eaves, with height, fall, diameter and material. They are in the 3D view, in elevations, floor plans and site plans, and in the bill of quantities with metres, bends and brackets. A house without them stays as it is.
+- A click on a gutter, pipe, cistern, pump or sprinkler tells where the water comes from and where it goes, across all systems, and shows the whole way. For rain water it says how many litres a millimetre of rain brings at most from the roof above the gutters, and says so when something on the way is not recorded.
+- New kinds of things: rain water filter, pump, wallbox, path light, robot mower dock with boundary wire, raised bed, compost and sandpit.
+- The example house has a garden worth looking at: gutters and downpipes, filter, cistern with pump and overflow to a soakaway, a shed with its own sub-board, path lights, a door station at the garden gate, a wallbox, a robot mower, raised beds and a tap at the terrace. The lines have a depth and a fuse; two depths are left unknown, as in a real garden.
+- The sheet with the trenches in section goes on in a second row instead of growing wider than any printer. The sheet for the door of a box with four rows fits on one page.
+- `geometry.json` is format 1.5: gutters have a `catchment` and a `fall`.
+
 ## 0.5.1 (2026-12-24)
 
 Invitations can be followed. The update adds one migration, see [Upgrade and rollback](docs/operations.md#upgrade-and-rollback).
@@ -38,15 +49,6 @@ Everybody can sign up, if whoever runs the server wants that. Read [Open to ever
 - Mails of a day are shared out: new addresses, invitations and notices can use up half of them at most, and one address gets no more than 5 a day. Sign-ins of accounts have reserves, the last one for administrators. How many mails new addresses in one network can ask for is a setting (`NOSQUARE_LIMIT_MAILS_PER_NETWORK`).
 - New accounts and single networks can no longer take all places for uploads, downloads and computations on an open server.
 - An account can make 3000 changes a day. Signing out other devices, removing members, taking back invitations and ending AI connections do not count.
-
-### Rain water, from the roof to the garden
-
-- Gutters and downpipes can be recorded as parts of a house: at the eaves, with height, fall, diameter and material. They are in the 3D view, in elevations, floor plans and site plans, and in the bill of quantities with metres, bends and brackets. A house without them stays as it is.
-- A click on a gutter, pipe, cistern, pump or sprinkler tells where the water comes from and where it goes, across all systems, and shows the whole way. For rain water it says how many litres a millimetre of rain brings at most from the roof above the gutters, and says so when something on the way is not recorded.
-- New kinds of things: rain water filter, pump, wallbox, path light, robot mower dock with boundary wire, raised bed, compost and sandpit.
-- The example house has a garden worth looking at: gutters and downpipes, filter, cistern with pump and overflow to a soakaway, a shed with its own sub-board, path lights, a door station at the garden gate, a wallbox, a robot mower, raised beds and a tap at the terrace. The lines have a depth and a fuse; two depths are left unknown, as in a real garden.
-- The sheet with the trenches in section goes on in a second row instead of growing wider than any printer. The sheet for the door of a box with four rows fits on one page.
-- `geometry.json` is format 1.5: gutters have a `catchment` and a `fall`.
 
 ## 0.4.1 (2026-12-24)
 
