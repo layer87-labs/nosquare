@@ -20,6 +20,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/layer87-labs/nosquare"
+	"github.com/layer87-labs/nosquare/board"
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/fault"
@@ -228,6 +229,7 @@ func summaryOf(b *building.Building, derived *geometry.Result) Summary {
 }
 
 func (j *job) result(b *building.Building, derived *geometry.Result) (*Result, error) {
+	board.Attach(b, derived) // the 3D view shows the found lines
 	data, err := canon.JSON(derived.Geometry)
 	if err != nil {
 		return nil, err

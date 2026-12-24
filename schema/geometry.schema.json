@@ -26,6 +26,7 @@
     "types"
   ],
   "properties": {
+    "found": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "number", "kind", "live", "open_start", "open_end", "points"], "properties": {"id": {"type": "string"}, "kind": {"type": "string"}, "look": {"type": "string"}, "color": {"type": "string"}, "size": {"type": "string"}, "by": {"type": "string"}, "date": {"type": "string"}, "guess": {"type": "string"}, "note": {"type": "string"}, "circuit": {"type": "string"}, "number": {"type": "integer"}, "live": {"enum": ["live", "dead", "unknown"]}, "open_start": {"type": "boolean"}, "open_end": {"type": "boolean"}, "points": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["p", "height_known", "floor", "top"], "properties": {"p": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}}, "height_known": {"type": "boolean"}, "floor": {"type": "number"}, "top": {"type": "number"}, "storey": {"type": "string"}, "room": {"type": "string"}}}}}}},
     "format": {
       "const": "nosquare-geometry"
     },

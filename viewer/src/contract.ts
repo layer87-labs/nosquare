@@ -305,6 +305,8 @@ export interface Geometry {
   stairs: Stair[];
   elements: BuildingElement[];
   systems: System[];
+  /** Cables and pipes of which only a part is known; only in a geometry made for showing. */
+  found?: Found[];
   types: Record<string, TypeInfo>;
   /** Since 1.1, by the text used as `material`. */
   materials: Record<string, MaterialInfo>;
@@ -333,4 +335,33 @@ export function parseGeometry(data: unknown): Geometry {
   const filled = { ...g, types: g.types ?? {}, materials: g.materials ?? {}, objects: g.objects ?? {}, properties: g.properties ?? {}, property_sources: g.property_sources ?? {} } as Record<string, unknown>;
   for (const key of list) filled[key] = g[key] ?? [];
   return filled as unknown as Geometry;
+}
+
+export interface Found {
+  id: string;
+  number: number;
+  kind: 'cable' | 'pipe' | 'duct';
+  look?: string;
+  color?: string;
+  size?: string;
+  /** What somebody says, never a proof. */
+  live: 'live' | 'dead' | 'unknown';
+  by?: string;
+  date?: string;
+  guess?: string;
+  note?: string;
+  circuit?: string;
+  /** The line goes on there and nobody knows where. */
+  open_start: boolean;
+  open_end: boolean;
+  points: FoundPoint[];
+}
+export interface FoundPoint {
+  p: P3;
+  /** Without it the line runs somewhere between `floor` and `top`. */
+  height_known: boolean;
+  floor: number;
+  top: number;
+  storey?: string;
+  room?: string;
 }

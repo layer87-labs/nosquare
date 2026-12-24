@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/layer87-labs/nosquare/advice"
+	"github.com/layer87-labs/nosquare/board"
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/draw"
@@ -425,6 +426,7 @@ func (j *job) drawing(ctx context.Context, now *state) (*Result, error) {
 	if !slices.Contains(Drawings, args.Type) {
 		return nil, fault.New(fault.Usage, "type", "no such type of drawing; known: %s", strings.Join(Drawings, ", "))
 	}
+	board.Attach(now.b, now.result)
 	data, err := canon.JSON(now.result.Geometry)
 	if err != nil {
 		return nil, err

@@ -2,7 +2,14 @@ export type Lang = 'en' | 'de';
 
 const en = {
   outside: 'outside',
-  types: { 'core:slab': 'Floor slab' } as Record<string, string>,
+  goesOn: 'goes on, unknown',
+  found: {
+    kind: 'Kind', live: 'Live', by: 'Says who', guess: 'Guess', circuit: 'Circuit', note: 'Note', height: 'Height above floor', ends: 'Way', proof: 'Please note',
+    kinds: { cable: 'Cable', pipe: 'Pipe', duct: 'Duct' },
+    saidDead: 'said to be dead', saidLive: 'said to be live', unknownLive: 'not known', nobody: 'nobody named',
+    heightUnknown: 'not measured everywhere: drawn broken', goesOnText: 'goes on, nobody knows where', noProof: 'A record, no proof that anything is dead.',
+  },
+  types: { 'core:slab': 'Floor slab', 'core:found': 'Found line' } as Record<string, string>,
   title: '3D building viewer',
   loading: 'Loading building …',
   loadError: 'The building could not be loaded.',
@@ -154,7 +161,14 @@ export type Dict = typeof en;
 
 const de: Dict = {
   outside: 'außen',
-  types: { 'core:slab': 'Bodenplatte / Decke' },
+  goesOn: 'weiter unbekannt',
+  found: {
+    kind: 'Art', live: 'Spannung', by: 'Wer sagt das', guess: 'Vermutung', circuit: 'Stromkreis', note: 'Notiz', height: 'Höhe über Boden', ends: 'Verlauf', proof: 'Hinweis',
+    kinds: { cable: 'Leitung', pipe: 'Rohr', duct: 'Kanal' },
+    saidDead: 'soll tot sein', saidLive: 'soll unter Spannung stehen', unknownLive: 'unbekannt', nobody: 'niemand genannt',
+    heightUnknown: 'nicht überall gemessen: unterbrochen gezeichnet', goesOnText: 'geht weiter, niemand weiß wohin', noProof: 'Eine Aufzeichnung, kein Nachweis der Spannungsfreiheit.',
+  },
+  types: { 'core:slab': 'Bodenplatte / Decke', 'core:found': 'Fund' },
   title: '3D-Gebäudeansicht',
   loading: 'Gebäude wird geladen …',
   loadError: 'Das Gebäude konnte nicht geladen werden.',

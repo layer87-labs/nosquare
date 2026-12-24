@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/layer87-labs/nosquare/advice"
+	"github.com/layer87-labs/nosquare/board"
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/check"
@@ -237,6 +238,7 @@ func traceCommand(a *app, _ *flag.FlagSet) func(context.Context, []string) (resu
 func exportCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (result, error) {
 	target := flags.String("output", "", "file to write (default: <building>.html in the current directory)")
 	return a.withResult(0, func(_ context.Context, d derived, _ []string) (result, error) {
+		board.Attach(d.b, d.r)
 		data, err := canon.JSON(d.r.Geometry)
 		if err != nil {
 			return result{}, err

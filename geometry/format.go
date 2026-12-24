@@ -28,27 +28,30 @@ type Quantity struct {
 
 // Geometry is the content of geometry.json.
 type Geometry struct {
-	Format       string                                  `json:"format"`
-	Version      string                                  `json:"version"`
-	Generator    Generator                               `json:"generator"`
-	InputHash    string                                  `json:"input_hash"`
-	Locale       string                                  `json:"locale"`
-	Units        Units                                   `json:"units"`
-	Building     Building                                `json:"building"`
-	Grid         []Axis                                  `json:"grid"`
-	Storeys      []*Storey                               `json:"storeys"`
-	Points       []*Point                                `json:"points"`
-	Rooms        []*Room                                 `json:"rooms"`
-	Walls        []*Wall                                 `json:"walls"`
-	Openings     []*Opening                              `json:"openings"`
-	Slabs        []*Slab                                 `json:"slabs"`
-	Roofs        []*Roof                                 `json:"roofs"`
-	Stairs       []*Stair                                `json:"stairs"`
-	Elements     []*Element                              `json:"elements"`
-	SlabOpenings []*SlabOpening                          `json:"slab_openings,omitempty"`
-	Systems      []*System                               `json:"systems"`
-	Types        map[string]registry.Description         `json:"types"`
-	Materials    map[string]registry.MaterialDescription `json:"materials"`
+	Format       string         `json:"format"`
+	Version      string         `json:"version"`
+	Generator    Generator      `json:"generator"`
+	InputHash    string         `json:"input_hash"`
+	Locale       string         `json:"locale"`
+	Units        Units          `json:"units"`
+	Building     Building       `json:"building"`
+	Grid         []Axis         `json:"grid"`
+	Storeys      []*Storey      `json:"storeys"`
+	Points       []*Point       `json:"points"`
+	Rooms        []*Room        `json:"rooms"`
+	Walls        []*Wall        `json:"walls"`
+	Openings     []*Opening     `json:"openings"`
+	Slabs        []*Slab        `json:"slabs"`
+	Roofs        []*Roof        `json:"roofs"`
+	Stairs       []*Stair       `json:"stairs"`
+	Elements     []*Element     `json:"elements"`
+	SlabOpenings []*SlabOpening `json:"slab_openings,omitempty"`
+	Systems      []*System      `json:"systems"`
+	// Found are cables and pipes that somebody came across. They are not derived from measurements: whoever shows or
+	// draws a building attaches them, and derived/geometry.json never holds them.
+	Found     []*Found                                `json:"found,omitempty"`
+	Types     map[string]registry.Description         `json:"types"`
+	Materials map[string]registry.MaterialDescription `json:"materials"`
 
 	Objects         map[string]*ObjectShape                 `json:"objects,omitempty"`
 	Properties      map[string]registry.PropertyDescription `json:"properties,omitempty"`
@@ -517,4 +520,36 @@ type Skipped struct {
 type Redundancy struct {
 	Measurements int `json:"measurements"`
 	Checkable    int `json:"checkable"`
+}
+
+// Found is a cable or pipe of which only a part is known.
+type Found struct {
+	ID     string `json:"id"`
+	Number int    `json:"number"`
+	Kind   string `json:"kind"`
+	Look   string `json:"look,omitempty"`
+	Color  string `json:"color,omitempty"`
+	Size   string `json:"size,omitempty"`
+	// Live is what somebody says, never a proof: live, dead or unknown.
+	Live    string `json:"live"`
+	By      string `json:"by,omitempty"`
+	Date    string `json:"date,omitempty"`
+	Guess   string `json:"guess,omitempty"`
+	Note    string `json:"note,omitempty"`
+	Circuit string `json:"circuit,omitempty"` // its name
+	// OpenStart and OpenEnd say that the line goes on there and nobody knows where.
+	OpenStart bool          `json:"open_start"`
+	OpenEnd   bool          `json:"open_end"`
+	Points    []*FoundPoint `json:"points"`
+}
+
+// FoundPoint is a place where a found line was seen, or the node where it is known to end.
+type FoundPoint struct {
+	P Point3 `json:"p"`
+	// Where the height is not known the line runs somewhere on the vertical from Floor to Top.
+	HeightKnown bool    `json:"height_known"`
+	Floor       float64 `json:"floor"`
+	Top         float64 `json:"top"`
+	Storey      string  `json:"storey,omitempty"`
+	Room        string  `json:"room,omitempty"`
 }

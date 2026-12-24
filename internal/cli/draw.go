@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/layer87-labs/nosquare/board"
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/draw"
@@ -159,6 +160,7 @@ func (a *app) geometryOf(ctx context.Context, source string) (g *geometry.Geomet
 		return nil, "", "", err
 	}
 	// the way through the file format makes sure that a drawing shows what every other reader gets
+	board.Attach(b, r)
 	data, err := canon.JSON(r.Geometry)
 	if err != nil {
 		return nil, "", "", err

@@ -13,6 +13,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/layer87-labs/nosquare/board"
 	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/internal/homeassistant"
@@ -41,6 +42,7 @@ func viewCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (r
 			if home != nil {
 				home.bindings.Store(&b.Bindings)
 			}
+			board.Attach(b, r)
 			return canon.JSON(r.Geometry)
 		})
 		if err != nil {

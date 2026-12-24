@@ -162,6 +162,22 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       row(f.to, link(nodeOf(d.to)));
       break;
     }
+    case 'found': {
+      const d = e.data;
+      const w = t.found;
+      row(w.kind, [w.kinds[d.kind], d.look, d.color, d.size].filter(Boolean).join(' · '));
+      // never without who says so, and never as a fact
+      row(w.live, d.live === 'dead' ? w.saidDead : d.live === 'live' ? w.saidLive : w.unknownLive);
+      row(w.by, [d.by || w.nobody, d.date].filter(Boolean).join(', '));
+      row(w.guess, d.guess ?? null);
+      row(w.circuit, d.circuit ?? null);
+      row(w.note, d.note ?? null);
+      const heights = d.points.filter((p) => p.height_known).map((p) => format.length(p.p[2] - p.floor));
+      row(w.height, heights.length === d.points.length ? heights.join(', ') : w.heightUnknown);
+      if (d.open_start || d.open_end) row(w.ends, w.goesOnText);
+      row(w.proof, w.noProof);
+      break;
+    }
   }
 
   if (e.kind !== 'room' && e.rooms.length) {
