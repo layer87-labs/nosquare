@@ -66,7 +66,7 @@ func ptr(v float64) *float64 { return &v }
 // The kitchen of the example house: 1.5 m along its first wall, 300 mm above the floor.
 func wall(b *building.Building, room string, along, height float64) planning.Place {
 	r := b.Room(room)
-	return planning.Place{Room: room, Wall: r.Boundary[:2], Along: along, Height: ptr(height)}
+	return planning.Place{Room: room, Wall: r.Boundary[:2], Along: ptr(along), Height: ptr(height)}
 }
 
 func TestPlanALineBuildItAndTakeItBack(t *testing.T) {
@@ -144,10 +144,9 @@ func TestAPlannedLineOnARecordedOneIsPointedOut(t *testing.T) {
 	}
 	a, c := there.Polyline[0], there.Polyline[1]
 	mid := geometry.Point3{(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2}
-	at := planning.Place{Storey: there.Storeys[0], X: mid[0], Y: mid[1], Height: ptr(mid[2])}
+	at := planning.Place{Storey: there.Storeys[0], X: ptr(mid[0]), Y: ptr(mid[1]), Height: ptr(mid[2])}
 	other := at
-	other.X += 700
-	other.Y += 700
+	other.X, other.Y = ptr(mid[0]+700), ptr(mid[1]+700)
 	out, done := apply(t, files, planning.Request{Line: &planning.Line{Type: "plumb:pipe", From: planning.End{Place: at}, To: planning.End{Place: other}}})
 	b, g := derive(t, out)
 	findings, err := check.Run(t.Context(), b, g, g.Geometry.InputHash)
@@ -184,8 +183,8 @@ func TestASingleDeviceOfATradeNobodyRecorded(t *testing.T) {
 func TestAPointSomethingElseStandsOnStays(t *testing.T) {
 	files := house(t)
 	planned, done := apply(t, files, planning.Request{Line: &planning.Line{Type: "elec:cable",
-		From: planning.End{Place: planning.Place{X: -3000, Y: 1000}}, Via: []planning.Place{{X: -3000, Y: 3000}},
-		To: planning.End{Place: planning.Place{X: -4000, Y: 3000}}}})
+		From: planning.End{Place: planning.Place{X: ptr(-3000), Y: ptr(1000)}}, Via: []planning.Place{{X: ptr(-3000), Y: ptr(3000)}},
+		To: planning.End{Place: planning.Place{X: ptr(-4000), Y: ptr(3000)}}}})
 	b, _ := derive(t, planned)
 	point := ""
 	for _, s := range segments(b) {
@@ -203,8 +202,8 @@ func TestAPointSomethingElseStandsOnStays(t *testing.T) {
 
 func TestANumberWithAConfirmationIsNotGivenAgain(t *testing.T) {
 	files := house(t)
-	line := &planning.Line{Type: "elec:cable", From: planning.End{Place: planning.Place{X: -3000, Y: 1000}},
-		To: planning.End{Place: planning.Place{X: -4000, Y: 3000}}}
+	line := &planning.Line{Type: "elec:cable", From: planning.End{Place: planning.Place{X: ptr(-3000), Y: ptr(1000)}},
+		To: planning.End{Place: planning.Place{X: ptr(-4000), Y: ptr(3000)}}}
 	_, first := apply(t, files, planning.Request{Line: line})
 	files["findings.yaml"] = []byte("findings:\n  - id: \"f-planned-crosses-line-" + first.Created[0] + "-x\"\n")
 	b, g := derive(t, house(t))
@@ -218,17 +217,17 @@ func TestWhatDoesNotFitIsRefused(t *testing.T) {
 	files := house(t)
 	// beside no room of the upper floor: not silently into the garden
 	refused(t, files, planning.Request{Device: &planning.Device{Type: "elec:socket",
-		Place: planning.Place{Storey: "s-upper", X: -9000, Y: -9000, Height: ptr(1100)}}})
+		Place: planning.Place{Storey: "s-upper", X: ptr(-9000), Y: ptr(-9000), Height: ptr(1100)}}})
 	planned, done := apply(t, files, planning.Request{Line: &planning.Line{Type: "elec:cable",
-		From: planning.End{Place: planning.Place{X: -3000, Y: 1000}}, To: planning.End{Place: planning.Place{X: -4000, Y: 3000}}}})
+		From: planning.End{Place: planning.Place{X: ptr(-3000), Y: ptr(1000)}}, To: planning.End{Place: planning.Place{X: ptr(-4000), Y: ptr(3000)}}}})
 	from, _ := ends(t, planned, done.Created[0])
 	refused(t, planned, planning.Request{Built: done.Created, Measured: []planning.Measure{{Point: from, Height: ptr(600)}}})
 }
 
 func TestDrawingAgainKeepsWhatWasRecorded(t *testing.T) {
 	files := house(t)
-	line := planning.Line{Type: "elec:cable", From: planning.End{Place: planning.Place{X: -3000, Y: 1000}},
-		To: planning.End{Place: planning.Place{X: -4000, Y: 3000}}}
+	line := planning.Line{Type: "elec:cable", From: planning.End{Place: planning.Place{X: ptr(-3000), Y: ptr(1000)}},
+		To: planning.End{Place: planning.Place{X: ptr(-4000), Y: ptr(3000)}}}
 	planned, done := apply(t, files, planning.Request{Line: &line})
 	name := "model/systems/planned-elec-circuit.yaml"
 	planned[name] = []byte(strings.Replace(string(planned[name]), `type: "elec:cable"`, "type: \"elec:cable\"\n    props: {\"elec.cable\": \"NYY 3x2.5\"}", 1))
@@ -274,8 +273,8 @@ func TestWhatLiesInTheWayIsPointedOut(t *testing.T) {
 				l := math.Hypot(q[0]-p[0], q[1]-p[1])
 				dx, dy := -(q[1]-p[1])/l*600, (q[0]-p[0])/l*600
 				for _, depth := range []*float64{nil, ptr(300)} {
-					cross(planning.Line{Type: "plumb:pipe", From: planning.End{Place: planning.Place{X: mx - dx, Y: my - dy, Depth: depth}},
-						To: planning.End{Place: planning.Place{X: mx + dx, Y: my + dy, Depth: depth}}}, "g-wallbox")
+					cross(planning.Line{Type: "plumb:pipe", From: planning.End{Place: planning.Place{X: ptr(mx - dx), Y: ptr(my - dy), Depth: depth}},
+						To: planning.End{Place: planning.Place{X: ptr(mx + dx), Y: ptr(my + dy), Depth: depth}}}, "g-wallbox")
 				}
 				break
 			}
@@ -290,7 +289,7 @@ func TestWhatLiesInTheWayIsPointedOut(t *testing.T) {
 		p := f.Points[0]
 		z := p.P[2] + 500 - p.Floor // above the floor of that room
 		wall := func(along float64) planning.Place {
-			return planning.Place{Storey: p.Storey, X: p.P[0] + along, Y: p.P[1], Height: ptr(z)}
+			return planning.Place{Storey: p.Storey, X: ptr(p.P[0] + along), Y: ptr(p.P[1]), Height: ptr(z)}
 		}
 		cross(planning.Line{Type: "plumb:pipe", From: planning.End{Place: wall(-200)}, To: planning.End{Place: wall(200)}}, "found-1")
 		return
@@ -317,7 +316,7 @@ func TestAPipeStaysInItsSystem(t *testing.T) {
 		return ""
 	}
 	pipe := planning.Line{Type: "plumb:pipe", System: "plumb:hot_water", Name: "to the sink",
-		From: planning.End{Place: planning.Place{X: -3000, Y: 1000}}, To: planning.End{Place: planning.Place{X: -4000, Y: 3000}}}
+		From: planning.End{Place: planning.Place{X: ptr(-3000), Y: ptr(1000)}}, To: planning.End{Place: planning.Place{X: ptr(-4000), Y: ptr(3000)}}}
 	planned, done := apply(t, files, planning.Request{Line: &pipe})
 	from, _ := ends(t, planned, done.Created[0])
 
@@ -332,9 +331,42 @@ func TestAPipeStaysInItsSystem(t *testing.T) {
 		t.Error("the name was not emptied")
 	}
 
-	branch := planning.Line{Type: "plumb:pipe", From: planning.End{Node: from}, To: planning.End{Place: planning.Place{X: -5000, Y: 1000}}}
+	branch := planning.Line{Type: "plumb:pipe", From: planning.End{Node: from}, To: planning.End{Place: planning.Place{X: ptr(-5000), Y: ptr(1000)}}}
 	joined, second := apply(t, planned, planning.Request{Line: &branch})
 	if got := system(joined, second.Created[0]); got != "plumb:hot_water" {
 		t.Errorf("a branch: %q", got)
+	}
+}
+
+// A coordinate that is left out is not zero: the line would end up in the corner of the plot and look as if somebody
+// had wanted it there.
+func TestAPlaceWithoutCoordinatesIsRefused(t *testing.T) {
+	files := house(t)
+	b, g := derive(t, files)
+	room := b.Room("r-kitchen")
+	for name, c := range map[string]struct {
+		place planning.Place
+		ok    bool
+	}{
+		"nothing":             {planning.Place{}, false},
+		"only y":              {planning.Place{Y: ptr(1000)}, false},
+		"only x, in a room":   {planning.Place{Storey: "s-ground", X: ptr(1000), Height: ptr(300)}, false},
+		"wall without along":  {planning.Place{Room: room.ID, Wall: room.Boundary[:2], Height: ptr(300)}, false},
+		"room without height": {planning.Place{Storey: "s-ground", X: ptr(1000), Y: ptr(1000)}, false},
+		"wall without height": {planning.Place{Room: room.ID, Wall: room.Boundary[:2], Along: ptr(500)}, false},
+		"zero on purpose":     {planning.Place{X: ptr(0), Y: ptr(0)}, true},
+		"at the corner":       {planning.Place{Room: room.ID, Wall: room.Boundary[:2], Along: ptr(0), Height: ptr(300)}, true},
+	} {
+		_, _, asDevice := planning.Apply(b, g.Geometry, files, planning.Request{Device: &planning.Device{Type: "elec:socket", Place: c.place}}, "2026-12-24")
+		there := planning.Place{X: ptr(-4000), Y: ptr(3000)}
+		_, _, onTheWay := planning.Apply(b, g.Geometry, files, planning.Request{Line: &planning.Line{Type: "elec:cable",
+			From: planning.End{Place: there}, Via: []planning.Place{c.place}, To: planning.End{Place: planning.Place{X: ptr(-3000), Y: ptr(1000)}}}}, "2026-12-24")
+		_, _, atTheStart := planning.Apply(b, g.Geometry, files, planning.Request{Line: &planning.Line{Type: "elec:cable",
+			From: planning.End{Place: c.place}, To: planning.End{Place: there}}}, "2026-12-24")
+		for where, err := range map[string]error{"device": asDevice, "via": onTheWay, "from": atTheStart} {
+			if c.ok != (err == nil) {
+				t.Errorf("%s, %s: %v", name, where, err)
+			}
+		}
 	}
 }

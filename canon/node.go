@@ -122,6 +122,13 @@ func (n *Node) Decode(target any) error {
 	return json.Unmarshal(n.appendFlow(nil, jsonStyle), target)
 }
 
+// DecodeKnown is Decode for input that somebody writes by hand: a field the struct does not have is an error.
+func (n *Node) DecodeKnown(target any) error {
+	decoder := json.NewDecoder(bytes.NewReader(n.appendFlow(nil, jsonStyle)))
+	decoder.DisallowUnknownFields()
+	return decoder.Decode(target)
+}
+
 // FromValue converts a struct with json tags, a map or a slice; struct fields keep their order.
 func FromValue(value any) (*Node, error) {
 	var buffer bytes.Buffer
