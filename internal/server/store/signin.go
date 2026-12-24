@@ -276,9 +276,10 @@ func (t *Tx) RevokeSession(ctx context.Context, account, session string) error {
 }
 
 // RevokeOtherSessions ends all sessions of an account but one.
-func (t *Tx) RevokeOtherSessions(ctx context.Context, account, keep string) error {
-	return t.exec(ctx, `update sessions set revoked_at = now() where account_id = $1 and id <> $2 and revoked_at is null`,
-		account, keep)
+func (t *Tx) RevokeOtherSessions(ctx context.Context, account, keep string) (ended bool, err error) {
+	err = t.tx.QueryRow(ctx, `with ended as (update sessions set revoked_at = now() where account_id = $1 and id <> $2 and revoked_at is null returning id)
+		select count(*) > 0 from ended`, account, keep).Scan(&ended)
+	return ended, err
 }
 
 // UpdateAccount changes what a person says about themselves.

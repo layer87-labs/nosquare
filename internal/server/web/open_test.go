@@ -202,6 +202,73 @@ func TestMailsOfTheDayAreShared(t *testing.T) {
 	}
 }
 
+// Threat: one network makes accounts, and their sign-ins use up what is there for new addresses.
+func TestNewAccountsLeaveMailsForNewAddresses(t *testing.T) {
+	for networks, want := range map[int]int{1: 5, 10: 20} { // a twentieth of 100 for one network, a fifth for all
+		leaveMails(t, networks, want)
+	}
+}
+
+func leaveMails(t *testing.T, networks, want int) {
+	t.Helper()
+	i := start(t, open, proxied, func(c *config.Config) { c.Limits.MailsPerDay = 100 })
+	var known []*browser
+	for n := range 10 {
+		known = append(known, i.signInQuietly(fmt.Sprintf("m%d@example.org", n)))
+	}
+	for range 3 {
+		for n, b := range known {
+			email := fmt.Sprintf("m%d@example.org", n)
+			ip := fmt.Sprintf("198.%d.100.7", 20+n%networks)
+			b.ask(ip, email)
+			i.browser().ask(ip, email)
+		}
+	}
+	i.settled()
+	if n := len(i.mail); n != want {
+		t.Errorf("%d mails for new accounts in %d networks, want %d", n, networks, want)
+	}
+	i.mailed("")
+	if i.browser().ask("203.0.113.9", "new@example.org"); i.mailed("new@example.org") != 1 {
+		t.Error("no mail for a new address")
+	}
+}
+
+// Threat: so many requests that the mails of all others wait behind them.
+func TestTheQueueStaysShort(t *testing.T) {
+	i := start(t, open, proxied, func(c *config.Config) { c.Limits.MailsPerNetwork = 4 }) // 10 an hour, 50 for the area
+	got := 0
+	for n := range 60 {
+		if i.browser().ask(fmt.Sprintf("2001:db8:%x::1", n), fmt.Sprintf("a%d@example.org", n)) == 303 {
+			got++
+		}
+	}
+	if got != 50 {
+		t.Errorf("%d requests of one area in an hour, want 50", got)
+	}
+	i.settled()
+	i.mailed("")
+	queue := func(to, onlyFrom string, urgent bool) {
+		if err := i.Store.As(t.Context(), store.System, func(tx *store.Tx) error {
+			return tx.Queue(t.Context(), store.Mail{Kind: store.MailSignIn, Recipient: to, OnlyFrom: onlyFrom, Urgent: urgent}, time.Hour)
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	queue("last@example.org", store.OnlyAccounts, false)
+	queue("second@example.org", "", false)
+	queue("first@example.org", "", true)
+	for _, want := range []string{"first@example.org", "second@example.org", "last@example.org"} {
+		var m *store.Mail
+		if err := i.Store.As(t.Context(), store.System, func(tx *store.Tx) (err error) {
+			m, err = tx.ClaimMail(t.Context())
+			return err
+		}); err != nil || m == nil || m.Recipient != want {
+			t.Fatalf("%+v %v, want %s", m, err, want)
+		}
+	}
+}
+
 // signInQuietly signs in without a mail.
 func (i *instance) signInQuietly(email string) *browser {
 	i.t.Helper()
@@ -669,6 +736,10 @@ func TestStepsOfADay(t *testing.T) {
 	}
 	// a thief who fills the log is not safe behind it
 	ada.post("/account/sessions/others/revoke")
+	steps := i.count(`select count(*) from audit_log`)
+	if ada.post("/account/sessions/others/revoke"); i.count(`select count(*) from audit_log`) != steps {
+		t.Error("ending nothing fills the log")
+	}
 	if a := stolen.get("/buildings"); a.Status == 200 {
 		t.Error("the other session is still signed in")
 	}

@@ -43,7 +43,7 @@ const (
 	Refused  Standing = iota // gets none
 	Stranger                 // an address without an account, and all invitations
 	Notice                   // about something others have done
-	New                      // sign-in to one of the accounts that anybody can make, see Settled
+	New                      // sign-in to one of the accounts that anybody can make, see Settled; a fifth of the day at most, a twentieth from one network
 	Second                   // sign-in to any other account
 	Known                    // the same in a browser that has signed in before, or an administrator has caused it
 	First                    // sign-in of an administrator, who is needed when somebody uses up all others
@@ -177,6 +177,10 @@ func (o *Outbox) decide(ctx context.Context, m store.Mail) (result string, err e
 		}
 		// counted here and not when somebody asks, so that made-up addresses cannot use up the limit for everybody
 		rates := []store.Rate{{Bucket: MailsOfTheDay, Limit: standing.Share(o.PerDay), Window: 24 * time.Hour}}
+		if standing == New { // or they would use up what is there for those who want to join
+			rates = append(rates, store.Rate{Bucket: MailsOfTheDay + "-new", Limit: max(o.PerDay/5, 1), Window: 24 * time.Hour},
+				store.Rate{Bucket: MailsOfTheDay + "-new@" + m.Network, Limit: max(o.PerDay/20, 1), Window: 24 * time.Hour})
+		}
 		if standing == Stranger {
 			address := store.Weekly + "stranger:" + hex.EncodeToString(store.Hash(m.Recipient))
 			rates = append(rates, store.Rate{Bucket: address, Limit: perStranger, Window: 24 * time.Hour},
