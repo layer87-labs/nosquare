@@ -104,7 +104,7 @@ func (j *job) tryArrangement(ctx context.Context, now *state) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	if answer.Room, err = arrange.Of(now.b, now.result.Geometry, id, roomOf(catalogue, id).Marks, now.found, j.Input.Tool.Language); err != nil {
+	if answer.Room, err = arrange.Of(now.b, now.result.Geometry, id, catalogued(catalogue, id).Marks, now.found, j.Input.Tool.Language); err != nil {
 		return nil, err
 	}
 	answer.Notes = append(answer.Notes, j.strays(answer.Room, ids, args.Pieces)...)
@@ -157,7 +157,7 @@ func (j *job) roomFor(b *building.Building, g *geometry.Geometry, id string) (st
 	return ids[0], nil
 }
 
-func roomOf(c *survey.Catalogue, id string) *survey.Room {
+func catalogued(c *survey.Catalogue, id string) *survey.Room {
 	rooms := c.Rooms()
 	if i := slices.IndexFunc(rooms, func(r *survey.Room) bool { return r.ID == id }); i >= 0 {
 		return rooms[i]
@@ -197,7 +197,7 @@ func (j *job) arrange(ctx context.Context, catalogue *survey.Catalogue, store bu
 	if len(a.Pieces)+len(a.Without) > maxPieces {
 		return nil, nil, fault.New(fault.Limit, "pieces", "at most %d pieces at once", maxPieces)
 	}
-	b, room := catalogue.Building, roomOf(catalogue, a.Room)
+	b, room := catalogue.Building, catalogued(catalogue, a.Room)
 	r, err := arrange.Of(b, catalogue.Derived.Geometry, a.Room, room.Marks, nil, j.Input.Tool.Language)
 	if err != nil {
 		return nil, nil, err

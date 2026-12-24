@@ -45,7 +45,7 @@ export interface DetailContext {
 
 /** Devices named on the way of the water, each direction. */
 const WAY = 8;
-const PROP_HIDDEN = new Set(['core.size', 'core.sashes']);
+const PROP_HIDDEN = new Set(['core.size', 'core.sashes', 'core.simple_roof']);
 const SOURCE_COLORS: Record<string, string> = { survey: PROVENANCE_COLORS.survey, lidar: PROVENANCE_COLORS.survey, plan: PROVENANCE_COLORS.plan, photo: PROVENANCE_COLORS.plan, statement: PROVENANCE_COLORS.plan, assumption: PROVENANCE_COLORS.assumed };
 
 /** Beams, joists and members: their size begins with the length, which comes from points and not from what was entered. */

@@ -19,7 +19,7 @@
 {{define "main"}}{{$b := .Data.Building}}{{$address := print "/buildings/" $b.ID "/solar"}}<div class="column wide pile">
 <div class="head"><div><h1>{{.T "solar.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a> · <a href="/buildings/{{$b.ID}}/planning">{{.T "planning.title"}}</a></p></div></div>
 {{if .Data.Changed}}<p class="muted">{{.T "planning.saved"}} {{.T "planning.back"}} <a href="/buildings/{{$b.ID}}#versions">{{.T "planning.versions"}}</a></p>{{end}}
-{{if not .Data.Roofs}}<section class="card empty"><p>{{.T "solar.no_roof"}}</p></section>{{end}}
+{{if not .Data.Roofs}}<section class="card empty"><p>{{.T "solar.no_roof"}}</p>{{if $b.CanWrite}}<p><a class="btn primary" href="/buildings/{{$b.ID}}/roof">{{.T "roof.enter"}}</a></p>{{end}}</section>{{end}}
 {{range .Data.Fields}}<section class="card"><h2>{{.Title}}</h2>
 <p class="big">{{.Total}}</p>
 {{with .Basis}}<p class="muted small">{{.}}</p>{{end}}
