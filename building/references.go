@@ -256,6 +256,13 @@ func (r *references) allElements() {
 			if roof := r.b.Element(p.Roof); !slices.ContainsFunc(roof.Planes, func(x RoofPlane) bool { return x.ID == p.Plane }) {
 				r.fail(place, "%s has no plane %s", p.Roof, p.Plane)
 			}
+			if p.Size[0] > p.Size[1] {
+				r.fail(place, "the short side of a panel comes first in its size")
+			}
+			// what is built is a fact: it must not be laid out anew
+			if fixed := e.State != Planned && e.State != Removed; fixed && len(p.Places) == 0 || e.State == Planned && len(p.Places) > 0 {
+				r.fail(place, "solar panels that are there need their places, and planned ones have none; record planned ones as built in the plan")
+			}
 		}
 		if r.template(e, place); e.Object != "" && e.Placement == nil {
 			r.fail(place, "an object needs its placement")

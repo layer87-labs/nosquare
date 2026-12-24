@@ -11,6 +11,7 @@ import (
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/i18n"
+	"github.com/layer87-labs/nosquare/observation"
 )
 
 // A size of panel that many makers have, as a suggestion for somebody who has not chosen one. Nothing takes it by itself.
@@ -126,37 +127,45 @@ func (e *editor) panels(p *Panels, done *Done) error {
 	if !slices.ContainsFunc(Slopes(e.b, e.g, ""), func(s Slope) bool { return s.Roof == now.Roof && s.Plane == now.Plane }) {
 		return fault.New(fault.Ref, now.Roof, "this roof or its plane is not there, or its corners are not known yet")
 	}
-	// another layout has other rows and columns
-	if now.Roof != before.Roof || now.Plane != before.Plane || now.Size != before.Size || now.Upright != before.Upright ||
-		now.Gap != before.Gap || now.Edge != before.Edge || now.Clearance != before.Clearance {
-		now.Without = nil
-		if len(p.TakeAway)+len(p.PutBack) > 0 {
-			return fault.New(fault.Usage, "take_away", "change the layout first; the panels get new rows and columns with it")
-		}
+	if now.Roof != before.Roof || now.Plane != before.Plane {
+		now.Without = nil // places of another side
 	}
 	if len(p.TakeAway)+len(p.PutBack) > 0 {
-		i := slices.IndexFunc(e.g.Solar, func(f *geometry.SolarField) bool { return f.ID == p.ID && p.ID != "" })
-		if i < 0 {
+		// rows and columns are those the person sees, so the layout has to be the one that is there
+		if now.Roof != before.Roof || now.Plane != before.Plane || now.Size != before.Size || now.Upright != before.Upright ||
+			now.Gap != before.Gap || now.Edge != before.Edge || now.Clearance != before.Clearance {
+			return fault.New(fault.Usage, "take_away", "change the layout first; the panels get new rows and columns with it")
+		}
+		x, f := e.laid(p.ID)
+		if x == nil {
 			return fault.New(fault.Usage, "take_away", "single panels can be left out once the field is there")
 		}
-		has := func(list []geometry.Panel, at [2]int) bool {
-			return slices.ContainsFunc(list, func(x geometry.Panel) bool { return x.Row == at[0] && x.Column == at[1] })
+		has := func(list []geometry.Panel, at [2]int) int {
+			return slices.IndexFunc(list, func(x geometry.Panel) bool { return x.Row == at[0] && x.Column == at[1] })
 		}
 		now.Without = slices.Clone(now.Without)
 		for _, at := range p.TakeAway {
-			if !has(e.g.Solar[i].Panels, at) {
+			k := has(f.Panels, at)
+			if k < 0 {
 				return fault.New(fault.Ref, "take_away", "there is no panel in row %d, column %d", at[0], at[1])
 			}
-			now.Without = append(now.Without, at)
+			corner := x.Place(f.Panels[k])
+			middle := [2]float64{math.Round(corner[0] + f.Size[0]/2), math.Round(corner[1] + f.Size[1]/2)}
+			if !slices.Contains(now.Without, middle) {
+				now.Without = append(now.Without, middle)
+			}
 		}
 		for _, at := range p.PutBack {
-			if !slices.Contains(now.Without, at) {
+			k := has(f.Without, at)
+			if k < 0 {
 				return fault.New(fault.Ref, "put_back", "no panel was left out in row %d, column %d", at[0], at[1])
 			}
-			now.Without = slices.DeleteFunc(now.Without, func(x [2]int) bool { return x == at })
+			corner := x.Place(f.Without[k])
+			now.Without = slices.DeleteFunc(now.Without, func(p [2]float64) bool {
+				return p[0] >= corner[0] && p[0] <= corner[0]+f.Size[0] && p[1] >= corner[1] && p[1] <= corner[1]+f.Size[1]
+			})
 		}
-		slices.SortFunc(now.Without, func(a, b [2]int) int { return cmp.Or(cmp.Compare(a[0], b[0]), cmp.Compare(a[1], b[1])) })
-		now.Without = slices.Compact(now.Without)
+		slices.SortFunc(now.Without, func(a, b [2]float64) int { return cmp.Or(cmp.Compare(a[1], b[1]), cmp.Compare(a[0], b[0])) })
 	}
 	name := p.Name
 	for _, field := range p.Clear {
@@ -210,6 +219,51 @@ func (e *editor) panels(p *Panels, done *Done) error {
 	return e.push(plannedPanels, "elements", field)
 }
 
+// laid is a field with the plane it lies on.
+func (e *editor) laid(id string) (*geometry.RoofPlane, *geometry.SolarField) {
+	i := slices.IndexFunc(e.g.Solar, func(f *geometry.SolarField) bool { return f.ID == id && id != "" })
+	if i < 0 {
+		return nil, nil
+	}
+	return planeOf(e.g, e.g.Solar[i]), e.g.Solar[i]
+}
+
+func planeOf(g *geometry.Geometry, f *geometry.SolarField) *geometry.RoofPlane {
+	for _, r := range g.Roofs {
+		for k := range r.Planes {
+			if r.ID == f.Roof && r.Planes[k].ID == f.Plane {
+				return &r.Planes[k]
+			}
+		}
+	}
+	return nil
+}
+
+// buildField writes down where the panels are: from now on they stay there, whatever else becomes known about the roof.
+func (e *editor) buildField(id string) error {
+	_, object, err := e.findField(id)
+	if err != nil {
+		return err
+	}
+	x, f := e.laid(id)
+	if x == nil || len(f.Panels) == 0 {
+		return fault.New(fault.Usage, id, "there is no panel on the roof that could have been built")
+	}
+	places := make([][2]float64, len(f.Panels))
+	for i, p := range f.Panels {
+		places[i] = x.Place(p)
+	}
+	node, err := canon.FromValue(places)
+	if err != nil {
+		return err
+	}
+	panels := object.Get("panels")
+	panels.Set("places", node)
+	panels.Delete("without")
+	object.Delete("state")
+	return nil
+}
+
 func isField(x *building.Element) bool { return x != nil && x.Panels != nil }
 
 func (e *editor) dropField(id string, done *Done) error {
@@ -241,7 +295,10 @@ type Field struct {
 	Rows      []Row    `json:"rows,omitempty"`
 	Without   [][2]int `json:"without,omitempty"`   // row and column of the places left out
 	KeptFree  []string `json:"kept_free,omitempty"` // what the panels go around
+	Unmet     int      `json:"unmet,omitempty"`     // places left out where there would be no panel anyway
 	Known     bool     `json:"known"`               // false: the roof has no place yet
+	// Basis says where the measures of the roof come from: survey, plan or assumed. Say it with every number.
+	Basis geometry.Provenance `json:"basis"`
 }
 
 // Row says which columns of a row have a panel.
@@ -315,43 +372,57 @@ func PictureOf(g *geometry.Geometry, id string) *Picture {
 		return nil
 	}
 	f := g.Solar[i]
-	for _, r := range g.Roofs {
-		for k := range r.Planes {
-			if r.ID != f.Roof || r.Planes[k].ID != f.Plane {
-				continue
-			}
-			flat := r.Planes[k].Flat()
-			low, high := [2]float64{math.Inf(1), math.Inf(1)}, [2]float64{math.Inf(-1), math.Inf(-1)}
-			for _, p := range r.Planes[k].Ring {
-				at := flat(p)
-				for n := range 2 {
-					low[n], high[n] = min(low[n], at[n]), max(high[n], at[n])
-				}
-			}
-			ring := func(points []geometry.Point3) [][2]float64 {
-				result := make([][2]float64, len(points))
-				for n, p := range points {
-					at := flat(p)
-					result[n] = [2]float64{math.Round(at[0] - low[0]), math.Round(at[1] - low[1])}
-				}
-				return result
-			}
-			places := func(panels []geometry.Panel) []PanelPlace {
-				result := make([]PanelPlace, len(panels))
-				for n, p := range panels {
-					result[n] = PanelPlace{p.Row, p.Column, ring(p.Solid.Bottom[:1])[0], f.Size}
-				}
-				return result
-			}
-			picture := &Picture{Size: [2]float64{math.Round(high[0] - low[0]), math.Round(high[1] - low[1])}, Outline: ring(r.Planes[k].Ring),
-				Panels: places(f.Panels), Without: places(f.Without)}
-			for _, x := range f.KeptFree {
-				picture.KeptFree = append(picture.KeptFree, ring(x.Ring))
-			}
-			return picture
+	x := planeOf(g, f)
+	if x == nil {
+		return nil
+	}
+	flat := x.Flat()
+	low, high := [2]float64{math.Inf(1), math.Inf(1)}, [2]float64{math.Inf(-1), math.Inf(-1)}
+	for _, p := range x.Ring {
+		at := flat(p)
+		for n := range 2 {
+			low[n], high[n] = min(low[n], at[n]), max(high[n], at[n])
 		}
 	}
-	return nil
+	ring := func(points []geometry.Point3) [][2]float64 {
+		result := make([][2]float64, len(points))
+		for n, p := range points {
+			at := flat(p)
+			result[n] = [2]float64{math.Round(at[0] - low[0]), math.Round(at[1] - low[1])}
+		}
+		return result
+	}
+	places := func(panels []geometry.Panel) []PanelPlace {
+		result := make([]PanelPlace, len(panels))
+		for n, p := range panels {
+			result[n] = PanelPlace{p.Row, p.Column, ring(p.Solid.Bottom[:1])[0], f.Size}
+		}
+		return result
+	}
+	picture := &Picture{Size: [2]float64{math.Round(high[0] - low[0]), math.Round(high[1] - low[1])}, Outline: ring(x.Ring),
+		Panels: places(f.Panels), Without: places(f.Without)}
+	for _, k := range f.KeptFree {
+		picture.KeptFree = append(picture.KeptFree, ring(k.Ring))
+	}
+	return picture
+}
+
+func basisOf(f *geometry.SolarField) geometry.Provenance {
+	if !f.Determined {
+		return observation.Assumed
+	}
+	return f.Provenance
+}
+
+// BasisText says where the measures of a roof come from.
+func BasisText(basis geometry.Provenance) string {
+	switch basis {
+	case observation.Survey:
+		return "roof measured"
+	case observation.Plan:
+		return "roof read off a plan"
+	}
+	return "roof estimated"
 }
 
 // fields are the planned fields of panels.
@@ -372,7 +443,7 @@ func fields(b *building.Building, g *geometry.Geometry, lang string, slopes []Sl
 		}
 		if i := slices.IndexFunc(g.Solar, func(s *geometry.SolarField) bool { return s.ID == x.ID }); i >= 0 {
 			derived := g.Solar[i]
-			f.Known, f.Count = true, len(derived.Panels)
+			f.Known, f.Count, f.Unmet, f.Basis = true, len(derived.Panels), derived.Unmet, basisOf(derived)
 			for _, panel := range derived.Panels {
 				if len(f.Rows) == 0 || f.Rows[len(f.Rows)-1].Row != panel.Row {
 					f.Rows = append(f.Rows, Row{Row: panel.Row})

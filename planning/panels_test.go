@@ -1,10 +1,12 @@
 package planning_test
 
 import (
+	"math"
 	"slices"
 	"testing"
 
 	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/planning"
 )
 
@@ -51,11 +53,14 @@ func TestPlanPanelsTakeSomeAwayAndBuildThem(t *testing.T) {
 	if f = field(t, again, id); f.Count != all || len(f.Without) != 0 {
 		t.Errorf("%+v", f)
 	}
-	// lying they have other rows, so all places are filled again
+	// lying they have other rows, but the place on the roof stays empty
 	flat := false
 	again, _ = apply(t, files, planning.Request{Panels: &planning.Panels{ID: id, Upright: &flat}})
-	if f = field(t, again, id); len(f.Without) != 0 || f.Upright {
+	if f = field(t, again, id); len(f.Without) == 0 && f.Unmet == 0 || f.Upright {
 		t.Errorf("%+v", f)
+	}
+	if f.Basis != "plan" {
+		t.Errorf("the corners of the roof come from a plan, it says %q", f.Basis)
 	}
 
 	built, _ := apply(t, files, planning.Request{Built: []string{id}})
@@ -114,4 +119,43 @@ func TestPanelsNobodyCouldLayAreRefused(t *testing.T) {
 			t.Error(what, "was taken")
 		}
 	}
+}
+
+// Built panels stay as they are when another field is planned beside them or an older one is dropped.
+func TestBuiltPanelsDoNotChangeWithThePlan(t *testing.T) {
+	solids := func(files map[string][]byte, id string) (result []geometry.Point3) {
+		_, g := derive(t, files)
+		for _, f := range g.Geometry.Solar {
+			for _, p := range f.Panels {
+				if f.ID == id {
+					result = append(result, p.Solid.Top[0])
+				}
+			}
+		}
+		return result
+	}
+	files := house(t)
+	files, one := apply(t, files, planning.Request{Panels: &planning.Panels{Roof: "e-roof", Plane: "north", Width: ptr(1134), Length: ptr(1762)}})
+	files, two := apply(t, files, planning.Request{Panels: &planning.Panels{Roof: "e-roof", Plane: "north", Width: ptr(600), Length: ptr(900)}})
+	planned := solids(files, two.Created[0])
+	files, _ = apply(t, files, planning.Request{Built: two.Created})
+	near := func(when string) {
+		t.Helper()
+		now := solids(files, two.Created[0])
+		if len(now) != len(planned) || len(now) == 0 {
+			t.Fatalf("%s: %d panels, there were %d", when, len(now), len(planned))
+		}
+		for i := range now {
+			for k := range 3 {
+				if math.Abs(now[i][k]-planned[i][k]) > 0.3 {
+					t.Fatalf("%s: panel %d went from %v to %v", when, i, planned[i], now[i])
+				}
+			}
+		}
+	}
+	near("built")
+	files, _ = apply(t, files, planning.Request{Remove: one.Created})
+	near("the first field is gone")
+	apply(t, files, planning.Request{Panels: &planning.Panels{Roof: "e-roof", Plane: "north", Width: ptr(1134), Length: ptr(1762)}})
+	near("another one is planned")
 }

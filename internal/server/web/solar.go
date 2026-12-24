@@ -8,9 +8,11 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/server/i18n"
 	"github.com/layer87-labs/nosquare/internal/server/store"
 	"github.com/layer87-labs/nosquare/internal/server/survey"
+	"github.com/layer87-labs/nosquare/observation"
 	"github.com/layer87-labs/nosquare/planning"
 )
 
@@ -42,6 +44,7 @@ type solarForm struct {
 type solarField struct {
 	planning.Field
 	Title, Total string
+	Basis        string // where the measures of the roof come from
 	Around       string
 	Picture      *solarDrawing
 	Form         solarForm
@@ -192,6 +195,9 @@ func (s *Server) solarPage(w http.ResponseWriter, r *http.Request, c *call) erro
 		if f.Kilowatts != nil && f.Count > 0 {
 			x.Total += " · " + local(*f.Kilowatts, 1) + " kWp"
 		}
+		if f.Known {
+			x.Basis = roofBasis(c.language, f.Basis)
+		}
 		x.Form = solarForm{ID: f.ID, Width: number(f.Width), Length: number(f.Length), Gap: number(f.Gap), Edge: number(f.Edge),
 			Clearance: number(f.Clearance), Lying: !f.Upright, Sides: sides(f.Roof, f.Plane)}
 		if f.Power != nil {
@@ -205,6 +211,17 @@ func (s *Server) solarPage(w http.ResponseWriter, r *http.Request, c *call) erro
 	}
 	s.render(w, c, http.StatusOK, "solar", "solar.title", d)
 	return nil
+}
+
+// roofBasis says where the measures of the roof come from; a number of panels is worth no more than they are.
+func roofBasis(language string, basis geometry.Provenance) string {
+	switch basis {
+	case observation.Survey:
+		return i18n.T(language, "solar.basis_survey")
+	case observation.Plan:
+		return i18n.T(language, "solar.basis_plan")
+	}
+	return i18n.T(language, "solar.basis_assumed")
 }
 
 // solarRows lists the places from the top row down, as they are drawn.

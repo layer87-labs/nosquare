@@ -2286,6 +2286,8 @@
         "azimuth_deg": {"type": ["number", "null"], "description": "downhill direction, counter-clockwise from +x"},
         "panels": {"type": "array", "items": {"$ref": "#/$defs/solar_panel"}},
         "without": {"type": "array", "items": {"$ref": "#/$defs/solar_panel"}, "description": "places that somebody has left empty"},
+        "unmet": {"type": "integer", "description": "places somebody wanted empty where there would be no panel anyway; absent: none"},
+        "collides": {"type": "array", "items": {"$ref": "#/$defs/id"}, "description": "of panels that are there: what lies in the same place, or the roof itself when they reach beyond it; absent: nothing"},
         "kept_free": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "ring"], "properties": {"id": {"$ref": "#/$defs/id"}, "ring": {"$ref": "#/$defs/ring3"}}}, "description": "what the panels go around, on the top surface of the roof"},
         "props": {"$ref": "#/$defs/props"},
         "state": {"$ref": "#/$defs/state"},

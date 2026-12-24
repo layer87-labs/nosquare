@@ -361,20 +361,21 @@ elements:
 Solar panels are one element per field of equal panels:
 
 ```yaml
-  - {id: "e-solar-1", type: "core:solar_panels", state: "planned", panels: {roof: "e-roof", plane: "south", size: [1134, 1762], power: 440, upright: true, gap: 20, edge: 300, clearance: 200, without: [[1, 9]]}}
+  - {id: "e-solar-1", type: "core:solar_panels", state: "planned", panels: {roof: "e-roof", plane: "south", size: [1134, 1762], power: 440, upright: true, gap: 20, edge: 300, clearance: 200, without: [[7800, 1180]]}}
 ```
 
 - `size` is the short and the long side in mm, `power` that of one panel in W, if somebody knows it. `upright` puts the long side up the slope.
 - Nobody enters places. The panels stand in rows and columns, `edge` away from the edges of the plane and `clearance` away from what is recorded on it: roof windows, chimneys, dormers, walls that stick out. Another field on the same plane keeps its places too. Of the possible starts of the grid the one with the most panels is taken.
-- `without` names panels to leave out, as row (from below) and column (from the left, looking at the roof).
-- At most 60 fields and 3000 places in one; more is reported (`solar_too_many`) and not laid.
+- `without` are places over which no panel is planned, in mm along the roof (from the left, looking at it) and up the slope, from the lower left corner around the plane. A place belongs to the roof, not to a number in a row: when a window recorded later moves the panels, the place stays empty. `check` says when no panel would lie on it any more (`panels_left_out_unmet`).
+- Only planned panels find their places anew. Panels that are built are a fact: recording them as built writes their lower left corners into `places`, counted in the same way, and nothing moves them after that. If something recorded later lies in the same place, `check` points it out (`panels_collide`, `panels_beyond_roof`).
+- At most 60 fields and 3000 panels in a building, and a limit for the computing; what goes beyond is reported (`solar_too_many`) and not laid.
 - Antennas, vents and everything else nobody recorded is not known to the program. It says what fits, nothing about structure, fixing, wind, snow or the electrical design.
 
 **IFC4 mapping** [assumed: class names from memory, to be verified against buildingSMART when the export is built]: storey `IfcBuildingStorey`, room `IfcSpace`, wall `IfcWall`, floor/ceiling `IfcSlab`, roof `IfcRoof`, window `IfcWindow`, door `IfcDoor`, stairs `IfcStair`, chimney `IfcChimney`, system `IfcDistributionSystem`, port `IfcDistributionPort`, pipe `IfcPipeSegment`, fitting `IfcPipeFitting`, cable `IfcCableSegment`, duct `IfcDuctSegment`, socket `IfcOutlet`, switch `IfcSwitchingDevice`, luminaire `IfcLightFixture`, sanitary `IfcSanitaryTerminal`, radiator `IfcSpaceHeater`, valve `IfcValve`, boiler `IfcBoiler`, board `IfcElectricDistributionBoard`, meter `IfcFlowMeter`, sensor `IfcSensor`, unknown `IfcBuildingElementProxy`. Surface heating has no single obvious class; planned as pipe segments with a property set.
 
 ### Planning
 
-What is planned is not a second model: a node, segment or element with `state: planned`, and route points like any other. Observations of planned places carry the source `plan`. The package `planning` turns a wanted place (x and y on a storey, or a wall of a room and the way along it, or a place on the plot) into such points, lists what is planned with lengths as drawn, and removes the state when something is built. Solar panels are planned with the side of the roof and the size of a panel and stand in `model/elements/planned-panels.yaml`; another size or distance lays them anew and forgets which ones were left out. A line starts in the system of the device it starts at if that is of the same trade, else in `model/systems/planned-*.yaml`. The distances at which `check` points out that a planned line comes close to something are not taken from any standard.
+What is planned is not a second model: a node, segment or element with `state: planned`, and route points like any other. Observations of planned places carry the source `plan`. The package `planning` turns a wanted place (x and y on a storey, or a wall of a room and the way along it, or a place on the plot) into such points, lists what is planned with lengths as drawn, and removes the state when something is built. Solar panels are planned with the side of the roof and the size of a panel and stand in `model/elements/planned-panels.yaml`; another size or distance lays them anew, places left out stay empty. Built, they keep the places they have. A line starts in the system of the device it starts at if that is of the same trade, else in `model/systems/planned-*.yaml`. The distances at which `check` points out that a planned line comes close to something are not taken from any standard.
 
 ## 10. Findings and confirmed deviations
 

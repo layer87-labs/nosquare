@@ -950,11 +950,9 @@ func (e *editor) build(ids []string, measured []Measure, done *Done) error {
 	points := map[string]bool{}
 	for id := range all {
 		if x := e.b.Element(id); isField(x) && x.State == building.Planned {
-			_, object, err := e.findField(id)
-			if err != nil {
+			if err := e.buildField(id); err != nil {
 				return err
 			}
-			object.Delete("state")
 			done.Built = append(done.Built, id)
 			continue
 		}

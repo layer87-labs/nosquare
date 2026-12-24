@@ -216,7 +216,11 @@ type Panels struct {
 	Gap       float64    `json:"gap"`       // between two panels
 	Edge      float64    `json:"edge"`      // to the edges of the roof
 	Clearance float64    `json:"clearance"` // around windows, chimneys and dormers
-	Without   [][2]int   `json:"without"`   // row and column of panels that were taken away
+	// Places are the lower left corners of panels that are there, in mm along the roof and up the slope from the lower left
+	// corner around the plane. Panels that are planned find their places themselves and have none.
+	Places [][2]float64 `json:"places"`
+	// Without are places, counted in the same way, over which no panel is planned.
+	Without [][2]float64 `json:"without"`
 }
 
 // Element is a stair, roof, beam, chimney or anything else that is neither room, wall nor opening.

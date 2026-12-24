@@ -35,12 +35,18 @@ func plannedListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string)
 			if f.Kilowatts != nil {
 				text += fmt.Sprintf(", %g kWp", *f.Kilowatts)
 			}
+			if f.Known {
+				text += " (" + a.t(planning.BasisText(f.Basis)) + ")"
+			}
 			if len(f.KeptFree) > 0 {
 				text += ", " + a.t("around %s", strings.Join(f.KeptFree, ", "))
 			}
 			lines = append(lines, text)
 			for _, row := range slices.Backward(f.Rows) {
 				lines = append(lines, "    "+a.t("row %d: columns %s", row.Row, strings.Trim(fmt.Sprint(row.Columns), "[]")))
+			}
+			if f.Unmet > 0 {
+				lines = append(lines, "    "+a.t("%d place(s) left out by hand meet no panel any more", f.Unmet))
 			}
 		}
 		if len(list.Roofs) > 0 {

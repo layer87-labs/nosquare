@@ -24,7 +24,7 @@ func TestSolarPanelsInTheBrowserAndByAnAI(t *testing.T) {
 		}
 		return a.Body, m[1]
 	}
-	if a := eve.get(path); a.Status != http.StatusOK || strings.Contains(a.Body, "<form method=\"post\" action=\""+path) || !strings.Contains(a.Body, "25 panels · 11.0 kWp") {
+	if a := eve.get(path); a.Status != http.StatusOK || strings.Contains(a.Body, "<form method=\"post\" action=\""+path) || !strings.Contains(a.Body, "25 panels · 11.0 kWp") || !strings.Contains(a.Body, "read off a plan") {
 		t.Fatalf("viewer: %d %s", a.Status, a.Body)
 	}
 	page, head := read()

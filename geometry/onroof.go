@@ -65,6 +65,19 @@ func (x *RoofPlane) Flat() func(Point3) Point2 {
 	return func(p Point3) Point2 { return s.of(p.Plan()) }
 }
 
+// Place is where a panel lies on its plane: its lower left corner, in mm along the roof and up the slope from the lower
+// left corner around the plane.
+func (x *RoofPlane) Place(p Panel) [2]float64 {
+	flat := x.Flat()
+	ring := make(plane.Ring, len(x.Ring))
+	for i, q := range x.Ring {
+		ring[i] = flat(q)
+	}
+	low, _ := ring.Bounds()
+	at := flat(p.Solid.Bottom[0])
+	return [2]float64{plane.R1(at[0] - low[0]), plane.R1(at[1] - low[1])}
+}
+
 // slopes are the planes of the roofs. Roof windows with corners of their own are not among them.
 func (w *work) slopes() []slope {
 	var result []slope
@@ -118,7 +131,11 @@ func (w *work) roofWindow(e *building.Element) *Element {
 		return nil
 	}
 	if e.State.Or() == building.Existing || e.State == building.UnderConstruction {
-		s.plane.Holes = append(s.plane.Holes, hole)
+		// two windows in one place: only the first one is cut out, and check says so
+		ring := plane.PlanRing(hole)
+		if !slices.ContainsFunc(s.plane.Holes, func(h []Point3) bool { return w.Intersection(w.Sound(ring), w.Sound(plane.PlanRing(h))).Area() > 0 }) {
+			s.plane.Holes = append(s.plane.Holes, hole)
+		}
 	}
 	result.Solids = []Solid{w.prism("body", bottom, top)}
 	result.Position, result.Direction = s.at(foot, 0).Round(), vector4(s.u)
@@ -238,9 +255,11 @@ const (
 	panelLow, panelHigh = 80.0, 120.0 // mm above the roof between which panels are drawn
 	standsOut           = 20.0        // mm above the roof from which something is in the way
 
-	maxFields = 60     // of panels in a building
-	maxCells  = 3000   // of one field
-	maxChecks = 20_000 // of a panel against everything around it, for one field
+	maxFields = 60         // of panels in a building
+	maxPanels = 3000       // in all fields of a building together
+	maxCells  = 3000       // looked at for one field
+	maxChecks = 600_000    // of a place against an edge of something, for one field
+	maxTests  = 30_000_000 // the same for all fields together
 )
 
 // OnRoof is the plane of a roof on which something lies.
@@ -264,6 +283,11 @@ type SolarField struct {
 	Azimuth   *float64   `json:"azimuth_deg"` // downhill, counter-clockwise from +x
 	Panels    []Panel    `json:"panels"`
 	Without   []Panel    `json:"without"` // would fit, but somebody has taken them away
+	// Unmet counts places somebody wanted empty where there would be no panel anyway.
+	Unmet int `json:"unmet,omitempty"`
+	// Collides names what lies where panels are that are there: something on the roof, or the roof itself when they reach
+	// beyond it. They stay where they are.
+	Collides []string `json:"collides,omitempty"`
 	// KeptFree is what the panels go around.
 	KeptFree   []KeptFree     `json:"kept_free"`
 	Props      map[string]any `json:"props"`
@@ -286,26 +310,43 @@ type KeptFree struct {
 	Ring []Point3 `json:"ring"`
 }
 
-// solar fills planes of the roof with panels.
+// solar puts panels on planes of the roof: those that are there where they are, planned ones where they fit then.
 func (w *work) solar() {
-	all := w.slopes()
-	fields := 0
+	var there, planned []*building.Element
 	for _, e := range w.b.Elements {
-		if e.Panels == nil || e.State == building.Removed {
-			continue
+		switch {
+		case e.Panels == nil || e.State == building.Removed:
+		case e.State == building.Planned:
+			planned = append(planned, e)
+		default:
+			there = append(there, e)
 		}
+	}
+	if len(there)+len(planned) == 0 {
+		return
+	}
+	all := w.slopes()
+	things := map[int][]blocked{} // what stands out of a slope
+	budget := &effort{panels: maxPanels, tests: maxTests}
+	for n, e := range slices.Concat(there, planned) {
 		w.At(e.ID)
+		if w.Err() != nil {
+			return
+		}
 		p := e.Panels
 		i := slices.IndexFunc(all, func(s slope) bool { return s.roof.ID == p.Roof && s.plane.ID == p.Plane })
 		if i < 0 {
 			w.skip(e.ID, "undetermined", e.ID, p.Roof)
 			continue
 		}
-		if fields++; fields > maxFields {
+		if n >= maxFields {
 			w.skip(e.ID, "solar_too_many", e.ID)
 			continue
 		}
 		s := all[i]
+		if _, known := things[i]; !known {
+			things[i] = w.onSlope(&s)
+		}
 		f := &SolarField{
 			ID: e.ID, Named: e.Named, Type: e.Type, OnRoof: OnRoof{p.Roof, p.Plane}, Size: [2]float64{p.Size[0], p.Size[1]}, Power: p.Power,
 			Gap: p.Gap, Edge: p.Edge, Clearance: p.Clearance, Pitch: s.plane.Pitch, Azimuth: s.plane.Azimuth, Panels: []Panel{}, Without: []Panel{},
@@ -314,29 +355,55 @@ func (w *work) solar() {
 		if !p.Upright {
 			f.Size[0], f.Size[1] = f.Size[1], f.Size[0]
 		}
-		var blocked []blocked
-		for _, o := range w.onSlope(&s) {
+		var around []blocked
+		for _, o := range things[i] {
 			var ring []Point3
 			for _, c := range o.ring {
 				ring = append(ring, s.at(c, 0).Round())
 			}
 			f.KeptFree = append(f.KeptFree, KeptFree{o.id, ring})
 			o.clear = p.Clearance
-			blocked = append(blocked, o)
+			around = append(around, o)
 		}
-		for _, other := range w.out.Solar { // what lies there already
-			if other.OnRoof == f.OnRoof {
-				for _, x := range other.Panels {
-					blocked = append(blocked, rectangleOf(x.corner, p.Gap))
+		ring := gridRing(&s)
+		origin, _ := ring.Bounds()
+		var cells []Panel
+		if e.State != building.Planned {
+			cells = placed(p.Places, origin, f.Size, p.Gap)
+			budget.panels -= len(cells)
+			budget.tests -= len(cells) * edges(ring, around)
+			if min(budget.panels, budget.tests) < 0 {
+				w.skip(e.ID, "solar_too_many", e.ID)
+				continue
+			}
+			f.Collides = collisions(cells, ring, around, s.roof.ID)
+		} else {
+			for _, other := range w.out.Solar { // what lies there already
+				if other.OnRoof == f.OnRoof {
+					for _, x := range other.Panels {
+						around = append(around, rectangleOf(x.corner, p.Gap))
+					}
 				}
 			}
+			var ok bool
+			if cells, ok = fill(ring, f.Size, p.Gap, p.Edge, around, budget); !ok {
+				w.skip(e.ID, "solar_too_many", e.ID)
+				continue
+			}
 		}
-		cells, ok := fill(gridRing(&s), f.Size, p.Gap, p.Edge, blocked)
-		if !ok {
-			w.skip(e.ID, "solar_too_many", e.ID)
-			continue
+		empty := make([]bool, len(cells))
+		for _, at := range p.Without {
+			met := false
+			for k, c := range cells {
+				if covers(c.corner, origin.Add(1, at)) {
+					empty[k], met = true, true
+				}
+			}
+			if !met {
+				f.Unmet++
+			}
 		}
-		for _, c := range cells {
+		for k, c := range cells {
 			low, high := c.corner[0], c.corner[1]
 			corners := []Point2{low, {high[0], low[1]}, high, {low[0], high[1]}}
 			bottom, top := make([]Point3, 4), make([]Point3, 4)
@@ -344,7 +411,7 @@ func (w *work) solar() {
 				bottom[i], top[i] = s.at(at, panelLow*s.slant), s.at(at, panelHigh*s.slant)
 			}
 			c.Solid = w.prism("body", bottom, top)
-			if slices.Contains(p.Without, [2]int{c.Row, c.Column}) {
+			if empty[k] {
 				f.Without = append(f.Without, c)
 			} else {
 				f.Panels = append(f.Panels, c)
@@ -353,6 +420,55 @@ func (w *work) solar() {
 		w.out.Solar = append(w.out.Solar, f)
 	}
 }
+
+func covers(c [2]Point2, p Point2) bool {
+	return p[0] >= c[0][0] && p[0] <= c[1][0] && p[1] >= c[0][1] && p[1] <= c[1][1]
+}
+
+// placed are panels that are there. They are numbered as if they lay in one grid.
+func placed(places [][2]float64, origin Point2, size [2]float64, gap float64) []Panel {
+	low := Point2{math.Inf(1), math.Inf(1)}
+	for _, p := range places {
+		low = Point2{min(low[0], p[0]), min(low[1], p[1])}
+	}
+	number := func(p [2]float64, k int) int { return int(math.Round((p[k]-low[k])/(size[k]+gap))) + 1 }
+	var result []Panel
+	for _, p := range places {
+		at := origin.Add(1, p)
+		at = Point2{plane.R1(at[0]), plane.R1(at[1])}
+		result = append(result, Panel{Row: number(p, 1), Column: number(p, 0), corner: [2]Point2{at, {plane.R1(at[0] + size[0]), plane.R1(at[1] + size[1])}}})
+	}
+	slices.SortStableFunc(result, func(a, b Panel) int { return cmp.Or(cmp.Compare(a.Row, b.Row), cmp.Compare(a.Column, b.Column)) })
+	return result
+}
+
+// collisions names what lies where panels are.
+func collisions(panels []Panel, ring plane.Ring, around []blocked, roof string) []string {
+	const little = 2.0 // mm
+	var result []string
+	add := func(id string) {
+		if !slices.Contains(result, id) {
+			result = append(result, id)
+		}
+	}
+	for _, p := range panels {
+		c := [2]Point2{p.corner[0].Add(little, Point2{1, 1}), p.corner[1].Add(-little, Point2{1, 1})}
+		if !fits(c, ring, 0, nil) {
+			add(roof)
+		}
+		for _, o := range around {
+			o.clear = 0
+			if o.reaches(c) {
+				add(o.id)
+			}
+		}
+	}
+	slices.Sort(result)
+	return result
+}
+
+// effort is what may still be spent on all fields of a building together.
+type effort struct{ panels, tests int }
 
 func gridRing(s *slope) plane.Ring {
 	ring := make(plane.Ring, len(s.ring))
@@ -364,13 +480,14 @@ func gridRing(s *slope) plane.Ring {
 
 // blocked is something in the grid of a slope that a panel stays away from.
 type blocked struct {
-	id    string
-	ring  plane.Ring
-	clear float64
+	id        string
+	ring      plane.Ring
+	low, high Point2
+	clear     float64
 }
 
 func rectangleOf(c [2]Point2, clear float64) blocked {
-	return blocked{ring: plane.Ring{c[0], {c[1][0], c[0][1]}, c[1], {c[0][0], c[1][1]}}, clear: clear}
+	return blocked{ring: plane.Ring{c[0], {c[1][0], c[0][1]}, c[1], {c[0][0], c[1][1]}}, low: c[0], high: c[1], clear: clear}
 }
 
 // onSlope is what stands out of a slope: windows, chimneys, dormers, walls, whatever else is recorded.
@@ -385,6 +502,7 @@ func (w *work) onSlope(s *slope) []blocked {
 		for _, p := range ring {
 			x.ring = append(x.ring, s.of(p))
 		}
+		x.low, x.high = x.ring.Bounds()
 		result = append(result, x)
 	}
 	out := func(solid Solid) bool {
@@ -437,7 +555,7 @@ func (w *work) onSlope(s *slope) []blocked {
 
 // fill lays equal panels into a ring: in straight rows and columns, moved so that as many as possible have their place.
 // It is not ok when there would be too many to look at.
-func fill(ring plane.Ring, size [2]float64, gap, edge float64, around []blocked) (best []Panel, ok bool) {
+func fill(ring plane.Ring, size [2]float64, gap, edge float64, around []blocked, left *effort) (best []Panel, ok bool) {
 	low, high := ring.Bounds()
 	step := [2]float64{size[0] + gap, size[1] + gap}
 	var starts [2][]float64
@@ -455,8 +573,10 @@ func fill(ring plane.Ring, size [2]float64, gap, edge float64, around []blocked)
 		first := low[k] + edge
 		wanted := []float64{first + (room-(n*step[k]-gap))/2, first, high[k] - edge - size[k]}
 		for _, o := range around {
-			from, to := o.ring.Bounds()
-			wanted = append(wanted, to[k]+o.clear, from[k]-o.clear-size[k])
+			if len(wanted) > 200 {
+				break
+			}
+			wanted = append(wanted, o.high[k]+o.clear, o.low[k]-o.clear-size[k])
 		}
 		for _, x := range wanted {
 			start := plane.R1(first + math.Mod(math.Mod(plane.R1(x-first), step[k])+step[k], step[k]))
@@ -466,15 +586,17 @@ func fill(ring plane.Ring, size [2]float64, gap, edge float64, around []blocked)
 		}
 	}
 	cells := counts[0] * counts[1]
-	if cells > maxCells {
+	each := cells * edges(ring, around) // of one way to lay them
+	if cells > maxCells || each > left.tests {
 		return nil, false
 	}
 	// few ways to lay many panels, many ways to lay few
-	for k := 0; len(starts[0])*len(starts[1])*cells > max(maxChecks, cells); k++ {
+	for k := 0; len(starts[0])*len(starts[1])*each > max(min(maxChecks, left.tests), each); k++ {
 		if longer := &starts[k%2]; len(*longer) > 1 {
 			*longer = (*longer)[:len(*longer)-1]
 		}
 	}
+	left.tests -= len(starts[0]) * len(starts[1]) * each
 	for _, b := range starts[1] {
 		for _, a := range starts[0] {
 			var found []Panel
@@ -491,6 +613,9 @@ func fill(ring plane.Ring, size [2]float64, gap, edge float64, around []blocked)
 				best = found
 			}
 		}
+	}
+	if left.panels -= len(best); left.panels < 0 {
+		return nil, false
 	}
 	if len(best) > 0 { // counted from the first ones that have their place
 		row, column := best[0].Row, slices.MinFunc(best, func(a, b Panel) int { return cmp.Compare(a.Column, b.Column) }).Column
@@ -509,16 +634,24 @@ func fits(c [2]Point2, ring plane.Ring, edge float64, around []blocked) bool {
 	if !ring.Contains(plane.Mid(c[0], c[1])) || gapToRing(c, ring) < edge-spare {
 		return false
 	}
-	for _, o := range around {
-		low, high := o.ring.Bounds()
-		if low[0]-c[1][0] >= o.clear || c[0][0]-high[0] >= o.clear || low[1]-c[1][1] >= o.clear || c[0][1]-high[1] >= o.clear {
-			continue
-		}
-		if o.ring.Contains(plane.Mid(c[0], c[1])) || gapToRing(c, o.ring) < o.clear-spare {
-			return false
-		}
+	return !slices.ContainsFunc(around, func(o blocked) bool { return o.reaches(c) })
+}
+
+// reaches says whether a panel is too near.
+func (o *blocked) reaches(c [2]Point2) bool {
+	if o.low[0]-c[1][0] >= o.clear || c[0][0]-o.high[0] >= o.clear || o.low[1]-c[1][1] >= o.clear || c[0][1]-o.high[1] >= o.clear {
+		return false
 	}
-	return true
+	return o.ring.Contains(plane.Mid(c[0], c[1])) || gapToRing(c, o.ring) < o.clear-spare
+}
+
+// edges are what one place has to be compared with.
+func edges(ring plane.Ring, around []blocked) int {
+	n := len(ring)
+	for _, o := range around {
+		n += len(o.ring)
+	}
+	return n
 }
 
 // gapToRing is the distance of a rectangle from the edges of a ring, less than any distance when an edge goes through it.

@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/houses"
@@ -23,7 +25,11 @@ func roofed(t *testing.T, elements string, rows ...houses.Row) (*geometry.Geomet
 	if err := h.Write(t.Context(), "model/elements/on-roof.yaml", []byte("elements:\n"+elements)); err != nil {
 		t.Fatal(err)
 	}
-	h.DropLines("model/elements/roof.yaml", "e-window-") // the example has some of its own
+	const roof = "model/elements/roof.yaml" // the example has windows of its own, below the roof
+	text, _, found := strings.Cut(h.Text(roof), "  - id: \"e-window-")
+	if err := h.Write(t.Context(), roof, []byte(text)); err != nil || !found {
+		t.Fatal(err, "no windows in the example")
+	}
 	h.DropLines("observations/2026-12-12-roof-windows.jsonl", "e-window-")
 	if err := h.Write(t.Context(), "model/elements/solar.yaml", []byte("elements: []\n")); err != nil {
 		t.Fatal(err)
@@ -169,9 +175,30 @@ func TestPanelsGoAroundWindowsAndChimneys(t *testing.T) {
 	}
 	// taken away, a panel leaves its place to nobody
 	first := f.Panels[0]
-	g, _ = roofed(t, things+fmt.Sprintf(panels, "south", true, 300, fmt.Sprintf(", without: [[%d, %d]]", first.Row, first.Column)), rows...)
-	if again := g.Solar[0]; len(again.Panels) != len(f.Panels)-1 || len(again.Without) != 1 || again.Without[0].Solid.Top[0] != first.Solid.Top[0] {
+	x := planeOf(t, g, f)
+	at := x.Place(first)
+	empty := fmt.Sprintf(", without: [[%v, %v]]", at[0]+500, at[1]+500)
+	g, _ = roofed(t, things+fmt.Sprintf(panels, "south", true, 300, empty), rows...)
+	again := g.Solar[0]
+	if len(again.Panels) != len(f.Panels)-1 || len(again.Without) != 1 || again.Without[0].Solid.Top[0] != first.Solid.Top[0] || again.Unmet != 0 {
 		t.Errorf("%d panels are left and %d places empty", len(again.Panels), len(again.Without))
+	}
+	// the place is one of the roof: when a window moves the panels, there is still none over it
+	g, _ = roofed(t, things+pane2+fmt.Sprintf(panels, "south", true, 300, empty), append(size("e-pane-2", 700, 900), append(rows,
+		houses.Row{"kind": "position", "target": "e-pane-2", "along": 400, "height": 2500, "depth": 0, "sigma": 10})...)...)
+	moved := g.Solar[0]
+	if moved.Panels[0].Solid.Top[0] == again.Panels[0].Solid.Top[0] && len(moved.Panels) == len(again.Panels) {
+		t.Fatal("the second window changes nothing, so nothing is tested")
+	}
+	for _, p := range moved.Panels {
+		if c := x.Place(p); c[0] <= at[0]+500 && c[0]+1134 >= at[0]+500 && c[1] <= at[1]+500 && c[1]+1762 >= at[1]+500 {
+			t.Errorf("panel %d/%d lies where none was wanted", p.Row, p.Column)
+		}
+	}
+	// a place at which there is no panel anyway is told
+	g, _ = roofed(t, things+fmt.Sprintf(panels, "south", true, 300, ", without: [[10, 10]]"), rows...)
+	if g.Solar[0].Unmet != 1 || len(g.Solar[0].Panels) != len(f.Panels) {
+		t.Errorf("%d places meet nothing", g.Solar[0].Unmet)
 	}
 }
 
@@ -218,5 +245,74 @@ elements: [{id: "e-dormer", type: "core:roof", planes: [{id: "top", points: ["p-
 		if dx, dy := max(low[0]-b[0], a[0]-high[0], 0), max(low[1]-b[1], a[1]-high[1], 0); math.Hypot(dx, dy) < 199.5 {
 			t.Errorf("panel %d/%d is %.0f mm from the dormer", p.Row, p.Column, math.Hypot(dx, dy))
 		}
+	}
+}
+
+func planeOf(t *testing.T, g *geometry.Geometry, f *geometry.SolarField) *geometry.RoofPlane {
+	t.Helper()
+	r := houses.By(t, g.Roofs, func(x *geometry.Roof) string { return x.ID }, f.Roof)
+	i := slices.IndexFunc(r.Planes, func(x geometry.RoofPlane) bool { return x.ID == f.Plane })
+	return &r.Planes[i]
+}
+
+const pane2 = `  - {id: "e-pane-2", type: "core:roof_window", placement: {host: {element: "e-roof", edge: ["p-roof-1", "p-roof-2"]}, anchor: "p-roof-1", from: "slope"}}
+`
+
+// What is built is a fact: neither a window recorded later nor another field moves or takes a panel.
+func TestBuiltPanelsStayWhereTheyAre(t *testing.T) {
+	const built = `  - {id: "e-there", type: "core:solar_panels", panels: {roof: "e-roof", plane: "south", size: [1134, 1762], gap: 20, edge: 300, clearance: 200, upright: true, places: [[1000, 400], [2154, 400], [9000, 5000]]}}
+`
+	g, _ := roofed(t, built)
+	f := g.Solar[0]
+	x := planeOf(t, g, f)
+	want := [][2]float64{{1000, 400}, {2154, 400}, {9000, 5000}}
+	same := func(f *geometry.SolarField) {
+		t.Helper()
+		if f.ID != "e-there" || len(f.Panels) != 3 {
+			t.Fatalf("%s has %d panels", f.ID, len(f.Panels))
+		}
+		for i, p := range f.Panels {
+			if at := x.Place(p); math.Abs(at[0]-want[i][0]) > 0.3 || math.Abs(at[1]-want[i][1]) > 0.3 {
+				t.Errorf("panel %d lies at %v", i, at)
+			}
+		}
+	}
+	same(f)
+	if !slices.Equal(f.Collides, []string{"e-roof"}) { // the third one is higher than the ridge
+		t.Errorf("collides with %v", f.Collides)
+	}
+	// "a" sorts before it, and the window lies where the first two are
+	g, _ = roofed(t, strings.ReplaceAll(fmt.Sprintf(panels, "south", true, 300, ""), "e-solar", "e-a")+pane2+built, append(size("e-pane-2", 700, 900),
+		houses.Row{"kind": "position", "target": "e-pane-2", "along": 1500, "height": 600, "depth": 0, "sigma": 10})...)
+	same(g.Solar[0])
+	if !slices.Contains(g.Solar[0].Collides, "e-pane-2") {
+		t.Errorf("collides with %v", g.Solar[0].Collides)
+	}
+	for _, p := range g.Solar[1].Panels { // the planned ones keep away from those that are there
+		for _, at := range want[:2] {
+			if c := x.Place(p); c[0] < at[0]+1134+19 && c[0]+1134+19 > at[0] && c[1] < at[1]+1762+19 && c[1]+1762+19 > at[1] {
+				t.Errorf("panel %d/%d lies on one that is there", p.Row, p.Column)
+			}
+		}
+	}
+}
+
+// Fields count together, so that no building takes longer than a person waits.
+func TestManyFieldsAreRefusedBeforeTheyTakeLong(t *testing.T) {
+	var many strings.Builder
+	for i := range 60 {
+		fmt.Fprintf(&many, "  - {id: \"e-solar-%d\", type: \"core:solar_panels\", state: \"planned\", panels: {roof: \"e-roof\", plane: \"south\", size: [200, 200], gap: 0, edge: 0, clearance: 0}}\n", i+1)
+	}
+	began := time.Now()
+	g, r := roofed(t, many.String())
+	if took := time.Since(began); took > 10*time.Second {
+		t.Errorf("took %s", took)
+	}
+	n := 0
+	for _, f := range g.Solar {
+		n += len(f.Panels)
+	}
+	if n < 1700 || n > 3000 || !slices.ContainsFunc(r.Report.Skipped, func(s geometry.Skipped) bool { return s.Rule == "solar_too_many" }) {
+		t.Errorf("%d panels, skipped %v", n, r.Report.Skipped)
 	}
 }
