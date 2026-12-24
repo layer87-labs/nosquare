@@ -49,7 +49,7 @@ func TestFurnitureInTheWay(t *testing.T) {
 					if *f.Value != c.value {
 						t.Errorf("%v, want %v", *f.Value, c.value)
 					}
-				} else if c.rule == "" {
+				} else if c.rule == "" && f.Rule != "found_open_end" { // the example has two lines that lead nobody knows where
 					t.Error(f)
 				}
 			}

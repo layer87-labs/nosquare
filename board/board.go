@@ -198,7 +198,7 @@ func (v *View) alsoFedBy(x *Item) []string {
 			found[other.ID] = true
 		}
 	}
-	for _, c := range circuitsOf(d) {
+	for _, c := range d.AllCircuits() {
 		for _, other := range v.listing[c] {
 			found[other.ID] = true
 		}
@@ -230,7 +230,7 @@ func (v *View) version(box *Box) string {
 	}
 	named(box.Node)
 	for _, x := range box.Items {
-		for _, c := range circuitsOf(x.Device) {
+		for _, c := range x.Device.AllCircuits() {
 			if s := v.b.System(c); s != nil {
 				printed = append(printed, s.Named)
 			}
@@ -318,7 +318,7 @@ func (v *View) index() {
 			for _, n := range v.serves[d.ID] {
 				v.serving[n] = append(v.serving[n], d)
 			}
-			for _, c := range slices.Compact(slices.Sorted(slices.Values(circuitsOf(d)))) {
+			for _, c := range slices.Compact(slices.Sorted(slices.Values(d.AllCircuits()))) {
 				v.listing[c] = append(v.listing[c], d)
 			}
 		}
@@ -416,15 +416,6 @@ type Behind struct {
 	Rooms     []string `json:"rooms"`
 }
 
-// circuitsOf are the circuits a device protects itself or through its channels.
-func circuitsOf(d *building.Device) []string {
-	circuits := slices.Clone(d.Circuits)
-	for _, c := range d.Channels {
-		circuits = append(circuits, c.Circuits...)
-	}
-	return circuits
-}
-
 // Off says what a device feeds according to the record. It returns nil for an unknown device.
 func (v *View) Off(id string) *Behind {
 	d, _ := v.b.Device(id)
@@ -439,7 +430,7 @@ func (v *View) Off(id string) *Behind {
 		if other != d && other.Kind != "blank" && other.Kind != "free" {
 			result.Devices = append(result.Devices, v.items[other.ID])
 		}
-		circuits = append(circuits, circuitsOf(other)...)
+		circuits = append(circuits, other.AllCircuits()...)
 		nodes = append(nodes, v.serves[other.ID]...)
 	}
 	slices.Sort(circuits)

@@ -141,6 +141,29 @@ Every measurement names its **reference** (reveal, frame outside, glass, structu
 - Point clouds and meshes are stored as evidence files (outside git or via Git LFS), not as a geometry source.
 - Sensible use: first one scan per room for topology and the measuring sheet, then targeted laser measurements. Whether that saves time is shown in phase 8.
 
+## 11. Outdoors
+
+The plot is measured from the house. `nosquare plan --plot` prints a sheet for it: a plan of the house with a letter at every corner (`A`, `B`, … clockwise as seen from above, the same letters every time as long as the outline stays), a row for each point whose place is not certain or not checked yet, and empty rows for new points.
+
+1. Give each point a short name and measure its distance from **three** corners or boundary stones, in metres, tape or laser straight and level. Two distances fix a place, the third shows a mistake. On a slope hold the tape level and plumb down.
+2. Where a point lies in line with a wall, two distances leave two mirrored places. Take a third point off that line. Near a wall it is quicker to measure along the wall and square away from it.
+3. Boundary stones first: from there the far end of the garden is measured with short tapes.
+4. Height: how far the terrain lies below the finished floor of the ground storey, with a laser level or a string and spirit level.
+5. Depth of a line: from the terrain to the top of the pipe or cable, only where it is seen, best while the trench is open. A usual depth is never written down as one.
+
+`nosquare obs import` reads the filled sheet back, adds the new points to `model/plot.yaml` and holds what does not fit, as for a room. The letters mean the corners they had when the sheet was printed, also when the house has got another corner since. Distances are in metres, heights and depths in cm: a depth like 0,8 is held, because it was probably meant in metres. Single points go in directly:
+
+```sh
+nosquare plot list                                              # corners with their letters, points, and what is missing
+nosquare plot point S1 --kind boundary_stone --from A=7.26m --from B=15.93m --from D=15.34m
+nosquare plot point Tap --line B,C --along 2.40m --out 0.30m --depth 45cm
+nosquare plot boundary S1,S2,S3,S4 --name Garden
+nosquare plot add fence --points S1,S2 --height 1.2m
+nosquare plot add tree --name "Apple tree" --points Apple --crown 4m
+```
+
+A length needs its unit (`60cm`, `4.20m`); a `~` in front marks an estimate, for example a distance that was paced off. A value that is measured again replaces the one before.
+
 ## Sources
 
 - Bosch GLM 50 C, technical data: https://www.bosch-professional.com/lb/en/services/downloads/user-manuals/200356428/en-GB/5230656651.html [verified]

@@ -29,3 +29,4 @@ properties:
   - {key: "plumb.arc", names: {en: "Arc", de: "Sektor"}, kind: "number", unit: "°", min: 1, max: 360, for: ["plumb:sprinkler"], words: ["arc", "sektor"]}
   - {key: "plumb.flow", names: {en: "Flow", de: "Durchfluss"}, kind: "number", unit: "l/min", min: 0, max: 10000, for: ["plumb:sprinkler", "plumb:drip_line", "plumb:shut_off_valve", "plumb:water_entry"], words: ["flow", "durchfluss"]}
   - {key: "plumb.volume", names: {en: "Volume", de: "Volumen"}, kind: "number", unit: "l", min: 0, max: 1000000, for: ["plumb:cistern", "plumb:storage"], words: ["volume", "volumen", "fassungsvermögen"]}
+  - {key: "elec.three_phase", names: {en: "Three phase", de: "Drehstrom"}, kind: "yes_no", for: ["elec:connection", "elec:socket"]}

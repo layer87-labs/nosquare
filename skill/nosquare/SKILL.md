@@ -53,6 +53,7 @@ A number you cannot read for sure is a question to the person, never a guess.
 
 Blocked corners, furniture, a chimney that is on no plan, stairs in the way: [obstacles.md](obstacles.md).
 No line laser, sloped floors, ceilings with beams or open joists: [heights.md](heights.md).
+The garden, the driveway, lines outside: [plot.md](plot.md).
 Furniture from a photo, kinds of windows, open or closed stairs: [objects.md](objects.md).
 
 ## Distribution boards
@@ -75,3 +76,11 @@ values: read it yourself). Output follows the building's locale; add `--lang de|
 
 At most three things at once, each concrete: room, corner numbers as printed on the sheet, what to hold the laser to.
 Say what a measurement is for when it is not obvious. Report progress in one sentence.
+
+## Found lines
+
+When somebody opens a wall and finds a cable or pipe, record it at once, also when little is known:
+`nosquare found add --look NYM --size 3x1.5 --spot kitchen:1-2:120:110 --by "who says so"`. The spot is room, the two
+corner numbers of `object walls`, distance from the first corner and height, both in cm. Ask only for what the person
+can see; never guess `--live`, and never say that a line is dead. Later: `nosquare found set 1 --to <node>` or
+`--circuit <name>`.
