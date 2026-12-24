@@ -39,19 +39,28 @@ type pull struct {
 	Checks  []check // oldest first
 	Needed  string  // the check that has to be green in any case
 
-	Released, Version string // of a release: the version before, and the one in the pull request
+	Release proposed // only of a release
+}
+
+// proposed is what a proposal of a release has to look like when it was made from the present main.
+type proposed struct {
+	Released, Version string            // the version before, and the one in the pull request
+	Stale             bool              // main has moved on since
+	Blobs             map[string]string // the files that change, with the hashes that git gives them
 }
 
 type commit struct {
-	SHA      string
-	Author   string
-	Verified bool
+	SHA       string
+	Author    string // taken from the address in the commit, so it proves nothing alone
+	Committer string // web-flow: made and signed by GitHub, for the program that is the author
+	Verified  bool
 }
 
 type file struct {
 	Name   string
 	Status string
 	Patch  string // missing when it is very long
+	Blob   string // hash of the new content
 }
 
 type check struct {
@@ -67,6 +76,7 @@ const (
 	merge  verdict = "merge"
 	wait   verdict = "wait"   // checks are not through yet
 	person verdict = "person" // somebody has to look
+	stale  verdict = "stale"  // a release that main has overtaken
 	ignore verdict = "ignore" // not ours
 )
 
@@ -83,7 +93,7 @@ func judge(p pull) (verdict, string) {
 		return wait, "it is just changing"
 	}
 	for _, c := range p.Commits {
-		if c.Author != p.Author || !c.Verified {
+		if c.Author != p.Author || c.Committer != "web-flow" || !c.Verified {
 			return person, "somebody has added a commit"
 		}
 	}
@@ -103,6 +113,9 @@ func judge(p pull) (verdict, string) {
 	}
 	if reason != "" {
 		return person, reason
+	}
+	if p.Release.Stale {
+		return stale, "main has moved on"
 	}
 	return checks(p.Checks, p.Needed)
 }
@@ -199,6 +212,43 @@ func update(files []file) string {
 			return reason
 		}
 	}
+	return untried(files)
+}
+
+// website.yml checks and publishes; these are only used to publish.
+var publishing = regexp.MustCompile(`^uses: (docker/login-action|actions/attest-build-provenance)@`)
+
+// untried finds an action that runs with the right to write or to sign, but not in ci: a green check says nothing about
+// it.
+func untried(files []file) string {
+	added := func(f file) (lines []string) {
+		for line := range strings.Lines(f.Patch) {
+			if strings.HasPrefix(line, "+") {
+				lines = append(lines, strings.TrimLeft(strings.TrimSpace(line[1:]), "- "))
+			}
+		}
+		return lines
+	}
+	var tried []string
+	for _, f := range files {
+		if f.Name == ".github/workflows/ci.yml" || f.Name == ".github/workflows/website.yml" {
+			for _, line := range added(f) {
+				if !publishing.MatchString(line) {
+					tried = append(tried, line)
+				}
+			}
+		}
+	}
+	for _, f := range files {
+		switch f.Name {
+		case ".github/workflows/release.yml", ".github/workflows/upkeep.yml", ".github/workflows/merge.yml", ".github/workflows/website.yml":
+			for _, line := range added(f) {
+				if !slices.Contains(tried, line) {
+					return "the checks do not try it: `" + line + "`"
+				}
+			}
+		}
+	}
 	return ""
 }
 
@@ -243,35 +293,35 @@ func sameThings(f file, read func(string) (step, bool)) string {
 	return ""
 }
 
-// release lets a patch release and one that solves a known problem through. New functions go out when somebody says so.
+// release lets a patch release and one that solves a known problem through, if it changes nothing but what upkeep itself
+// would change, byte for byte. New functions go out when somebody says so.
 func release(p pull) string {
-	for _, f := range p.Files {
-		if f.Status != "modified" || f.Name != "CHANGELOG.md" && !carriesVersion(f.Name) {
-			return "a release does not change " + f.Name
-		}
-	}
-	before, err := parseVersion(p.Released)
+	before, err := parseVersion(p.Release.Released)
 	if err != nil {
 		return err.Error()
 	}
-	after, err := parseVersion(p.Version)
+	after, err := parseVersion(p.Release.Version)
 	if err != nil {
 		return err.Error()
 	}
 	if slices.Compare(after[:], before[:]) <= 0 {
 		return fmt.Sprintf("%s does not follow %s", after, before)
 	}
-	if after[0] == before[0] && (after[1] == before[1] || slices.Contains(p.Labels, "security")) {
-		return ""
+	if after[0] != before[0] || after[1] != before[1] && !slices.Contains(p.Labels, "security") {
+		return "it has new functions; merge it when they should go out"
 	}
-	return "it has new functions; merge it when they should go out"
-}
-
-func carriesVersion(name string) bool {
-	return slices.ContainsFunc(places, func(p place) bool {
-		base, end, deep := strings.Cut(p.glob, "/**/")
-		return name == p.glob || deep && strings.HasPrefix(name, base+"/") && strings.HasSuffix(name, "/"+end)
-	})
+	if p.Release.Stale {
+		return "" // there is nothing to compare with
+	}
+	if len(p.Files) != len(p.Release.Blobs) {
+		return fmt.Sprintf("a release changes %d files, not %d", len(p.Release.Blobs), len(p.Files))
+	}
+	for _, f := range p.Files {
+		if f.Status != "modified" || f.Blob == "" || f.Blob != p.Release.Blobs[f.Name] {
+			return "not what a release changes: " + f.Name
+		}
+	}
+	return ""
 }
 
 var goLine = regexp.MustCompile(`^(?:go |FROM --platform=\$BUILDPLATFORM golang:)(\d+\.\d+)\.\d+(?:-alpine@sha256:[0-9a-f]{64} AS build)?$`)

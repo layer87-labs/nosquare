@@ -3,13 +3,16 @@ package main
 import (
 	"bytes"
 	"cmp"
+	"crypto/sha1" // as git does
 	"encoding/json"
 	"fmt"
 	"maps"
+	"os"
 	"os/exec"
-	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/layer87-labs/nosquare"
 )
 
 // github talks to the repository with the program gh, which has the token of the workflow.
@@ -113,8 +116,12 @@ func (hub github) pulls() ([]pull, error) {
 
 func (hub github) details(p *pull) error {
 	commits, err := get[[]struct {
-		SHA    string `json:"sha"`
-		Author *login `json:"author"`
+		SHA       string `json:"sha"`
+		Author    *login `json:"author"`
+		Committer *login `json:"committer"`
+		Parents   []struct {
+			SHA string `json:"sha"`
+		} `json:"parents"`
 		Commit struct {
 			Verification struct {
 				Verified bool `json:"verified"`
@@ -124,10 +131,17 @@ func (hub github) details(p *pull) error {
 	if err != nil {
 		return err
 	}
+	var parents []string
 	for _, c := range slices.Concat(commits...) {
+		for _, parent := range c.Parents {
+			parents = append(parents, parent.SHA)
+		}
 		one := commit{SHA: c.SHA, Verified: c.Commit.Verification.Verified}
 		if c.Author != nil {
 			one.Author = c.Author.Login
+		}
+		if c.Committer != nil {
+			one.Committer = c.Committer.Login
 		}
 		p.Commits = append(p.Commits, one)
 	}
@@ -135,6 +149,7 @@ func (hub github) details(p *pull) error {
 		Name   string `json:"filename"`
 		Status string `json:"status"`
 		Patch  string `json:"patch"`
+		Blob   string `json:"sha"`
 	}](hub, fmt.Sprintf("pulls/%d/files?per_page=100", p.Number))
 	if err != nil {
 		return err
@@ -157,19 +172,68 @@ func (hub github) details(p *pull) error {
 	if !own(p.Author) || !strings.HasPrefix(p.Head, releaseHead) {
 		return nil
 	}
-	latest, err := gh(nil, "api", "repos/"+hub.repo+"/releases/latest", "--jq", ".tag_name")
+	p.Release, err = hub.proposed(p.SHA, parents)
+	return err
+}
+
+func (hub github) text(args ...string) (string, error) {
+	out, err := gh(nil, append([]string{"api"}, args...)...)
+	return strings.TrimSpace(string(out)), err
+}
+
+// proposed makes the release again that a pull request proposes, from the files of main here.
+func (hub github) proposed(sha string, parents []string) (proposed, error) {
+	tag, err := hub.text("repos/"+hub.repo+"/releases/latest", "--jq", ".tag_name")
 	if err != nil {
-		return err
+		return proposed{}, err
 	}
-	p.Released = strings.TrimPrefix(strings.TrimSpace(string(latest)), "v")
-	code, err := gh(nil, "api", "-H", "Accept: application/vnd.github.raw", "repos/"+hub.repo+"/contents/version.go?ref="+p.SHA)
+	r := proposed{Released: strings.TrimPrefix(tag, "v")}
+	out, err := gh(nil, "api", "-H", "Accept: application/vnd.github.raw", "repos/"+hub.repo+"/contents/CHANGELOG.md?ref="+sha)
 	if err != nil {
-		return err
+		return r, err
 	}
-	if m := regexp.MustCompile(`(?m)^\tVersion += "(.+)"$`).FindSubmatch(code); m != nil {
-		p.Version = string(m[1])
+	changelog := string(out)
+	r.Version = topRelease(changelog)
+	main, err := hub.text("repos/"+hub.repo+"/git/ref/heads/main", "--jq", ".object.sha")
+	if err != nil {
+		return r, err
 	}
-	return nil
+	here, err := head()
+	if err != nil {
+		return r, err
+	}
+	if main != here || !slices.Equal(parents, []string{here}) {
+		r.Stale = true
+		return r, nil
+	}
+	present, err := os.ReadFile("CHANGELOG.md")
+	if err != nil {
+		return r, err
+	}
+	files, err := setVersion(".", nosquare.Version, r.Version)
+	if err != nil {
+		return r, err
+	}
+	if sameRelease(string(present), changelog, r.Version) {
+		files["CHANGELOG.md"] = changelog
+	} else {
+		files["CHANGELOG.md"] = "" // no hash fits
+	}
+	r.Blobs = map[string]string{}
+	for name, text := range files {
+		r.Blobs[name] = blob(text)
+	}
+	return r, nil
+}
+
+func head() (string, error) {
+	out, err := exec.Command("git", "rev-parse", "HEAD").Output()
+	return strings.TrimSpace(string(out)), err
+}
+
+// blob is the hash that git gives a file.
+func blob(text string) string {
+	return fmt.Sprintf("%x", sha1.Sum(fmt.Appendf(nil, "blob %d\x00%s", len(text), text)))
 }
 
 type checkRuns struct {
@@ -190,14 +254,33 @@ type checkRun struct {
 // starts no other workflow by itself, so the release is started here.
 func (hub github) merge(p pull) error {
 	err := hub.send("PUT", fmt.Sprintf("pulls/%d/merge", p.Number), map[string]string{"sha": p.SHA, "merge_method": "squash", "commit_message": ""})
-	if err != nil {
-		fmt.Println("not merged, the next run tries again:", err)
+	if err != nil && strings.Contains(err.Error(), "(HTTP 409)") {
+		fmt.Println("it has just changed, the next run looks again")
 		return nil
+	}
+	if err != nil {
+		fmt.Println(err)
+		return hub.askPerson(p, "GitHub refuses to merge it, maybe because of a conflict.")
 	}
 	if own(p.Author) && strings.HasPrefix(p.Head, releaseHead) {
 		return hub.send("POST", "actions/workflows/release.yml/dispatches", map[string]string{"ref": "main"})
 	}
 	return nil
+}
+
+// again closes a proposal that main has overtaken, and has a new one made.
+func (hub github) again(p pull) error {
+	if err := hub.close(p); err != nil {
+		return err
+	}
+	return hub.send("POST", "actions/workflows/upkeep.yml/dispatches", map[string]string{"ref": "main"})
+}
+
+func (hub github) close(p pull) error {
+	if err := hub.send("PATCH", fmt.Sprintf("pulls/%d", p.Number), map[string]string{"state": "closed"}); err != nil {
+		return err
+	}
+	return hub.send("DELETE", "git/refs/heads/"+p.Head, struct{}{})
 }
 
 const needsPerson = "needs a person"
@@ -224,11 +307,10 @@ type proposal struct {
 // that is there already means that this has been proposed. The checks run like for any other pull request; opened with the
 // token of a workflow, somebody has to allow them first.
 func (hub github) propose(p proposal) error {
-	out, err := exec.Command("git", "rev-parse", "HEAD").Output()
+	base, err := head() // the files come from this commit of main
 	if err != nil {
 		return err
 	}
-	base := strings.TrimSpace(string(out)) // the files come from this commit of main
 	kind := goHead
 	if strings.HasPrefix(p.Head, releaseHead) {
 		kind = releaseHead
@@ -252,15 +334,12 @@ func (hub github) propose(p proposal) error {
 	}
 	for _, old := range pulls {
 		if own(old.Author) && !old.Fork && strings.HasPrefix(old.Head, kind) && old.Head != p.Head {
-			if err := hub.send("PATCH", fmt.Sprintf("pulls/%d", old.Number), map[string]string{"state": "closed"}); err != nil {
-				return err
-			}
-			if err := hub.send("DELETE", "git/refs/heads/"+old.Head, struct{}{}); err != nil {
+			if err := hub.close(old); err != nil {
 				return err
 			}
 		}
 	}
-	out, err = gh(map[string]string{"title": p.Title, "body": p.Body, "head": p.Head, "base": "main"},
+	out, err := gh(map[string]string{"title": p.Title, "body": p.Body, "head": p.Head, "base": "main"},
 		"api", "repos/"+hub.repo+"/pulls", "--input", "-", "--jq", ".number")
 	if err != nil {
 		return err

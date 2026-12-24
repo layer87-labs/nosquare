@@ -111,6 +111,10 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.due.outputs.version }}
+        run: scripts/not-released.sh "$VERSION"
       - id: push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -157,6 +161,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
       - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.due.outputs.version }}
+        run: scripts/not-released.sh "$VERSION"
+      - env:
           VERSION: ${{ needs.due.outputs.version }}
           CHARTS: ghcr.io/${{ github.repository_owner }}/charts
           DIGEST: ${{ needs.image.outputs.digest }}
@@ -195,6 +203,7 @@ jobs:
       - env:
           VERSION: ${{ needs.due.outputs.version }}
         run: |
+          scripts/not-released.sh "$VERSION"
           (cd out/release && sha256sum --check --quiet SHA256SUMS)
           gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.draft and .tag_name == \"v$VERSION\") | .id" |
             while read -r id; do gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"; done

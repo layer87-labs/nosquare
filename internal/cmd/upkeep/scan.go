@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -35,6 +36,11 @@ type finding struct {
 	Since                              time.Time // the fix exists; zero if nobody knows since when
 }
 
+var (
+	plainID   = regexp.MustCompile(`^[A-Z]+-[\w-]+$`)
+	plainName = regexp.MustCompile(`^[\w@.+~:/-]*$`)
+)
+
 // fixable are the problems for which there is a version without them. The others nobody here can solve; they are in the
 // security tab.
 func fixable(reports ...[]byte) (map[string]finding, error) {
@@ -51,6 +57,11 @@ func fixable(reports ...[]byte) (map[string]finding, error) {
 			v := m.Vulnerability
 			if v.Fix.State != "fixed" {
 				continue
+			}
+			// these texts end up in the changelog and in an issue
+			if !plainID.MatchString(v.ID) || !plainName.MatchString(m.Artifact.Name) || !plainName.MatchString(m.Artifact.Version) ||
+				slices.ContainsFunc(v.Fix.Versions, func(version string) bool { return !plainName.MatchString(version) }) {
+				return nil, fmt.Errorf("a strange name in the report: %q %q", v.ID, m.Artifact.Name)
 			}
 			f := finding{ID: v.ID, Severity: v.Severity, Name: m.Artifact.Name, Version: m.Artifact.Version, Fixed: strings.Join(v.Fix.Versions, ", ")}
 			for _, a := range v.Fix.Available {

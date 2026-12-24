@@ -109,6 +109,26 @@ func dateChangelog(changelog, version, day, note string) (string, error) {
 	return before + "## " + version + " — " + day + "\n\n" + text + "\n\n" + released, nil
 }
 
+var securityNote = regexp.MustCompile(`^- New versions of parts with known problems: [^\n]+\.$`)
+
+// sameRelease tells whether a changelog is the present one with its waiting part dated, and at most the note about
+// security in front.
+func sameRelease(present, proposed, version string) bool {
+	m := regexp.MustCompile(`(?m)^## ` + regexp.QuoteMeta(version) + ` — (\d{4}-\d{2}-\d{2})\n\n(.*)\n`).FindStringSubmatch(proposed)
+	if m == nil {
+		return false
+	}
+	for _, note := range []string{"", m[2]} {
+		if note != "" && !securityNote.MatchString(note) {
+			continue
+		}
+		if text, err := dateChangelog(present, version, m[1], note); err == nil && text == proposed {
+			return true
+		}
+	}
+	return false
+}
+
 // topRelease returns the version on top of the changelog, or "" while it is not dated.
 func topRelease(changelog string) string {
 	if m := dated.FindStringSubmatch(heading.FindString(changelog)); m != nil {

@@ -172,8 +172,13 @@ func due(hub github) error {
 	if top == "" {
 		return nil
 	}
-	if released, err := hub.isReleased(top); released || err != nil {
+	if released, err := hub.isReleased(top); err != nil {
 		return err
+	} else if released {
+		if there, err := hub.exists("releases/tags/v" + top); err == nil && !there {
+			fmt.Fprintf(os.Stderr, "::warning::v%s has a tag but no release\n", top)
+		}
+		return nil
 	}
 	if _, err := setVersion(".", top, top); err != nil {
 		return err
@@ -194,6 +199,8 @@ func mergeAll(hub github, needed string) error {
 		switch result {
 		case merge:
 			err = hub.merge(p)
+		case stale:
+			err = hub.again(p)
 		case person:
 			err = hub.askPerson(p, reason)
 		}

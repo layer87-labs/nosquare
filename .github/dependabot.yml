@@ -19,7 +19,12 @@ updates:
     directory: /
     schedule: {interval: weekly}
     cooldown: {default-days: 14}
-    groups: {actions: {patterns: ["*"], update-types: [minor, patch]}}
+    groups:
+      # what ci does not run waits for a person, so it comes alone
+      publishing:
+        patterns: ["sigstore/*", "layer87-labs/*", "docker/*", "anchore/*", "github/*", actions/create-github-app-token, actions/attest-build-provenance, actions/download-artifact]
+        update-types: [minor, patch]
+      actions: {patterns: ["*"], update-types: [minor, patch]}
   - package-ecosystem: docker
     directory: /
     schedule: {interval: weekly}
