@@ -1,6 +1,6 @@
 {
   "name": "@nosquare/viewer",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "description": "Read-only 3D viewer for nosquare geometry.json as a web component",
   "type": "module",

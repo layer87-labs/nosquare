@@ -2,7 +2,7 @@
  "building": {"bbox": [[-160, -160, -430], [7935, 5760, 5350]], "datum": {"point": "p-datum", "storey": "s-ground", "x_axis_to": "p-datum-x"}, "ground": null, "id": "bldg-main", "name": "New building", "north_deg": null},
  "elements": [],
  "format": "nosquare-geometry",
- "generator": {"solver": "robust-3", "tool": "nosquare", "version": "0.5.0"},
+ "generator": {"solver": "robust-3", "tool": "nosquare", "version": "0.5.1"},
  "grid": [],
  "input_hash": "3254c9d3ba3b05d7b6e767ab9b92e2154b211e5b7c63a2f316cc630343241f94",
  "locale": "en",
