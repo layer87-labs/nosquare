@@ -125,8 +125,9 @@ func loops(corners []P2, pieces map[P2][]P2) []geom.Geometry {
 				pieces[here] = pieces[here][1:]
 				pieces[next] = slices.Delete(pieces[next], slices.Index(pieces[next], here), slices.Index(pieces[next], here)+1)
 				if i := slices.Index(path, next); i >= 0 {
-					if loop := path[i:]; loop.DoubleArea() != 0 {
-						result = append(result, Polygon(loop).g)
+					// not DoubleArea: it rounds to a tenth of a millimetre and loses long strips that are thinner
+					if loop := Polygon(path[i:]); loop.Area() > grid {
+						result = append(result, loop.g)
 					}
 					path = path[:i+1]
 				} else {
