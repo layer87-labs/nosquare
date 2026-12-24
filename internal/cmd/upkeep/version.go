@@ -81,7 +81,7 @@ const unreleased = "## Unreleased"
 
 var (
 	heading = regexp.MustCompile(`(?m)^## .*$`)
-	dated   = regexp.MustCompile(`^## (\d+\.\d+\.\d+) — \d{4}-\d{2}-\d{2}$`)
+	dated   = regexp.MustCompile(`^## (\d+\.\d+\.\d+) — (\d{4}-\d{2}-\d{2})$`)
 )
 
 // split takes the changelog apart: what stands before the first version, what waits to be released, what was released.
@@ -104,7 +104,11 @@ func split(changelog string) (before, waiting, released string) {
 // dateChangelog makes a release out of what is waiting, with a note about security in front if there is one.
 func dateChangelog(changelog, version, day, note string) (string, error) {
 	before, waiting, released := split(changelog)
-	text := strings.TrimSpace(strings.TrimSpace(note) + "\n\n" + waiting)
+	note = strings.TrimSpace(note)
+	if note != "" && slices.Contains(strings.Split(waiting, "\n"), note) {
+		note = "" // a version that never came out has said the same
+	}
+	text := strings.TrimSpace(note + "\n\n" + waiting)
 	if text == "" {
 		return "", errors.New("the changelog has nothing to release")
 	}
@@ -129,6 +133,49 @@ func sameRelease(present, proposed, version string) bool {
 		}
 	}
 	return false
+}
+
+// section is a version that the changelog says is out.
+type section struct{ version, day string }
+
+func sections(changelog string) []section {
+	var all []section
+	for _, line := range heading.FindAllString(changelog, -1) {
+		if m := dated.FindStringSubmatch(line); m != nil {
+			all = append(all, section{m[1], m[2]})
+		}
+	}
+	return all
+}
+
+// fold puts the lines of versions that never came out to what is waiting, as if they had not been dated, so that the next
+// release has all of them. The versions are the newest of the changelog.
+func fold(changelog string, stuck []section) string {
+	if len(stuck) == 0 {
+		return changelog
+	}
+	before, waiting, released := split(changelog)
+	texts := []string{waiting}
+	for range stuck {
+		at := heading.FindAllStringIndex(released, 2)
+		text, rest := released[at[0][1]:], ""
+		if len(at) > 1 {
+			text, rest = released[at[0][1]:at[1][0]], released[at[1][0]:]
+		}
+		texts, released = append(texts, text), rest
+	}
+	// lines without a heading of their own come first, or they would end up below a foreign one
+	var plain, titled []string
+	for _, text := range texts {
+		text = strings.TrimSpace(text)
+		at := len(text)
+		if i := strings.Index("\n"+text, "\n### "); i >= 0 {
+			at = i
+		}
+		plain, titled = append(plain, strings.TrimSpace(text[:at])), append(titled, strings.TrimSpace(text[at:]))
+	}
+	parts := slices.DeleteFunc(append(plain, titled...), func(part string) bool { return part == "" })
+	return before + unreleased + "\n\n" + strings.Join(parts, "\n\n") + "\n\n" + released
 }
 
 // topRelease returns the version on top of the changelog, or "" while it is not dated.
@@ -160,8 +207,12 @@ func parseVersion(text string) (version, error) {
 func (v version) String() string { return fmt.Sprintf("%d.%d.%d", v[0], v[1], v[2]) }
 
 // next checks the version the commits ask for. Before 1.0 a breaking change makes a new minor version; the step to 1.0
-// is taken by a person who asks for that version.
-func next(current, asked version) (version, error) {
+// is taken by a person who asks for that version. The commits are counted from the last release, so when the current
+// version never came out they ask for the same one again; its number is left out then.
+func next(current, asked version, stuck bool) (version, error) {
+	if stuck && slices.Compare(asked[:], current[:]) <= 0 {
+		return version{current[0], current[1], current[2] + 1}, nil
+	}
 	if slices.Compare(asked[:], current[:]) <= 0 {
 		return asked, fmt.Errorf("%s does not follow %s", asked, current)
 	}
