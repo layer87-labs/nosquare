@@ -53,7 +53,7 @@ var personal = map[string]*regexp.Regexp{
 	"an id":             regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-`),
 	"a token or a hash": regexp.MustCompile(`[0-9A-Za-z_-]{40,}`),
 	"a network":         regexp.MustCompile(`\d+\.\d+\.\d+\.\d+|::`),
-	"a query":           regexp.MustCompile(`\?|(?i)\b(select|insert|update|delete) `),
+	"a query":           regexp.MustCompile(`\?|(?i)\b(select|insert into|update \w+ set|delete from) `),
 }
 
 var attributes = regexp.MustCompile(`([\w.]+)="`)

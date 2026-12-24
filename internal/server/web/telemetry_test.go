@@ -53,7 +53,7 @@ func TestWhatACollectorLearns(t *testing.T) {
 			t.Errorf("%q would be sent", secret)
 		}
 	}
-	for _, line := range []string{`x{kind="ada@example.org"}`, `x{kind="` + id + `"}`, `x{kind="192.0.2.7"}`, `x{http.route="/a?b"}`, `x{kind="select 1"}`,
+	for _, line := range []string{`x{kind="ada@example.org"}`, `x{kind="` + id + `"}`, `x{kind="192.0.2.7"}`, `x{http.route="/a?b"}`, `x{kind="select 1"}`, `x{kind="DELETE FROM accounts"}`,
 		`x{kind="` + strings.Repeat("a1", 22) + `"}`, `x{user_agent.original="y"}`} {
 		if obstest.Personal(line) == "" {
 			t.Errorf("not found: %s", line)
