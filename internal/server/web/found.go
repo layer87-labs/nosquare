@@ -95,7 +95,7 @@ type foundText struct{ Title, Badge, Details, Leads string }
 // FoundLine puts a found line into words.
 func (v View) FoundLine(l survey.FoundLine) foundText {
 	var what, details, leads []string
-	for _, text := range []string{l.KindName, l.Look, l.Color, l.Size} {
+	for _, text := range []string{i18n.T(v.Language, "found."+l.Kind), l.Look, l.Color, l.Size} {
 		if text != "" {
 			what = append(what, text)
 		}
@@ -103,7 +103,10 @@ func (v View) FoundLine(l survey.FoundLine) foundText {
 	if l.Guess != "" {
 		details = append(details, i18n.T(v.Language, "found.guessed", "guess", l.Guess))
 	}
-	badge := i18n.T(v.Language, "found.live_unknown")
+	badge := ""
+	if l.Kind == "cable" {
+		badge = i18n.T(v.Language, "found.says_nothing")
+	}
 	if l.Live != "unknown" {
 		who := l.By
 		if who == "" {

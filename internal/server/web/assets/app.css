@@ -203,6 +203,9 @@ a.line[aria-current=true] { border-color: var(--accent); background: var(--hover
 .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .options label { display: flex; gap: 10px; align-items: center; min-height: 44px; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: 8px; cursor: pointer; }
 .options label:has(:checked) { border-color: var(--accent); background: var(--hover); }
+.options span { min-width: 0; overflow-wrap: anywhere; }
+.options.walls { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.finds .badge { grid-column: 1 / -1; justify-self: start; }
 .options + .hint { margin-top: 8px; }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 legend { padding: 0 0 6px; font-size: 14px; font-weight: 500; }

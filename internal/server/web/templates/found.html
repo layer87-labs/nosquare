@@ -13,7 +13,7 @@
     {{with .Data.Sketch}}<input type="hidden" name="room" value="{{.RoomID}}">
     <fieldset><legend>{{$.T "found.wall" "room" .RoomName}}</legend>
       <svg class="sketch" viewBox="0 0 {{.Width}} {{.Height}}" role="img" aria-label="{{.RoomName}}"><polygon points="{{.Outline}}"/>{{range .Openings}}<line x1="{{.X1}}" y1="{{.Y1}}" x2="{{.X2}}" y2="{{.Y2}}"/>{{end}}{{range .Corners}}<text x="{{.X}}" y="{{.Y}}">{{.Text}}</text>{{end}}</svg>
-      <div class="options">{{range .Walls}}<label><input type="radio" name="wall" value="{{.Wall}}" required> <span><strong>{{.Wall}}</strong> {{$.Metres .Length}}{{if .Outside}} · {{$.T "found.outside"}}{{else}}{{with .To}} · {{$.T "found.towards" "room" .}}{{end}}{{end}}</span></label>{{end}}</div>
+      <div class="options walls">{{range .Walls}}<label><input type="radio" name="wall" value="{{.Wall}}" required> <span><strong>{{.Wall}}</strong> {{$.Metres .Length}}{{if .Outside}} · {{$.T "found.outside"}}{{else}}{{with .To}} · {{$.T "found.towards" "room" .}}{{end}}{{end}}</span></label>{{end}}</div>
       <p class="hint">{{$.T "found.wall_hint"}}</p></fieldset>
     <div class="filter"><label>{{$.T "found.along"}} <input name="along" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off"></label>
       <label>{{$.T "found.height"}} <input name="height" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off"></label></div>
@@ -42,7 +42,7 @@
     {{if not .Data.Editing}}<p class="hint">{{.T "found.question_hint"}}</p>{{end}}
   </form>{{end}}</section>{{end}}
 <section class="card" id="lines"><h2>{{.T "found.count" "count" (print .Data.Count)}}</h2>
-  {{if .Data.Lines}}<ul class="lines">{{range .Data.Lines}}{{$text := $.FoundLine .}}<li><div class="line"><span><strong>{{.Number}} · {{$text.Title}}</strong></span><span class="badge">{{$text.Badge}}</span>
+  {{if .Data.Lines}}<ul class="lines finds">{{range .Data.Lines}}{{$text := $.FoundLine .}}<li><div class="line"><span><strong>{{.Number}} · {{$text.Title}}</strong></span>{{with $text.Badge}}<span class="badge">{{.}}</span>{{end}}
     {{range .Where}}<span class="text">{{.}}</span>{{end}}{{with $text.Leads}}<small>{{.}}</small>{{end}}{{with $text.Details}}<small class="text">{{.}}</small>{{end}}</div>
     {{if $b.CanWrite}}<p class="act"><a class="btn small" href="{{$address}}?edit={{.Number}}#new">{{$.T "found.add"}}</a></p>{{end}}</li>{{end}}</ul>
   {{with .Data.More}}<p><a class="btn" href="{{$address}}?from={{.}}#lines">{{$.T "todo.more"}}</a></p>{{end}}

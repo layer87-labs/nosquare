@@ -473,6 +473,7 @@
   "found.live_unknown": "not known",
   "found.live_yes": "yes",
   "found.live_no": "no",
+  "found.says_nothing": "not known whether it is live",
   "found.says_live": "live, says {who}",
   "found.says_dead": "dead, says {who}",
   "found.no_proof": "What is written here is no proof that a line is dead. Measure before you touch or cut it.",

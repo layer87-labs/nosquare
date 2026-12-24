@@ -473,6 +473,7 @@
   "found.live_unknown": "nicht bekannt",
   "found.live_yes": "ja",
   "found.live_no": "nein",
+  "found.says_nothing": "Spannung nicht bekannt",
   "found.says_live": "unter Spannung, sagt {who}",
   "found.says_dead": "spannungsfrei, sagt {who}",
   "found.no_proof": "Was hier steht, beweist nicht, dass eine Leitung spannungsfrei ist. Miss nach, bevor du sie anfasst oder durchtrennst.",
