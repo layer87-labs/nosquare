@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/layer87-labs/nosquare/board"
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/plane"
@@ -15,67 +16,271 @@ import (
 const (
 	touching = 20.0  // mm between two lines that count as crossing
 	close    = 100.0 // mm to another line
-	sampled  = 50.0  // mm between the places of a planned line that are looked at
+	unsure   = 500.0 // mm: the most that an uncertain place widens these
+	sampled  = 50.0  // mm between the places of a planned line that are looked at in an opening or a member
 )
 
-// planned looks at what planned lines would run into: recorded lines, openings, structural members and trees.
-func (c *checker) planned() {
-	type run struct {
-		system *geometry.System
-		s      *geometry.Segment
-	}
-	var planned, there []run
-	for _, system := range c.g.Systems {
-		for _, s := range system.Segments {
-			switch s.State {
-			case building.Planned:
-				planned = append(planned, run{system, s})
-			case building.Removed:
-			default:
-				there = append(there, run{system, s})
-			}
+type box3 struct{ low, high geometry.Point3 }
+
+func boxOf(points ...geometry.Point3) box3 {
+	b := box3{geometry.Point3{math.Inf(1), math.Inf(1), math.Inf(1)}, geometry.Point3{math.Inf(-1), math.Inf(-1), math.Inf(-1)}}
+	for _, p := range points {
+		for i := range p {
+			b.low[i], b.high[i] = min(b.low[i], p[i]), max(b.high[i], p[i])
 		}
 	}
-	for _, p := range planned {
-		if c.Err() != nil {
-			return
+	return b
+}
+
+// near tells whether two boxes come within margin of each other; flat leaves the height aside.
+func (b box3) near(o box3, margin float64, flat bool) bool {
+	for i := range b.low {
+		if flat && i == 2 {
+			continue
 		}
-		ends := []string{nodeOfPort(p.s.From), nodeOfPort(p.s.To)}
-		points := along(p.s.Polyline)
-		for _, o := range there {
-			// lines that meet at a device or a box are meant to
-			if slices.Contains(ends, nodeOfPort(o.s.From)) || slices.Contains(ends, nodeOfPort(o.s.To)) {
-				continue
-			}
-			gap := math.Inf(1)
-			for _, at := range points {
-				for i := 0; i+1 < len(o.s.Polyline); i++ {
-					gap = min(gap, toSegment3(at, o.s.Polyline[i], o.s.Polyline[i+1]))
+		if b.low[i]-margin > o.high[i] || o.low[i]-margin > b.high[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// stretch is one straight piece of a line.
+type stretch struct {
+	a, b  geometry.Point3
+	out   bool // in the ground, where only the plan counts: somebody has to dig down past whatever lies above
+	sigma float64
+	box   box3
+}
+
+func straight(a, b geometry.Point3, out bool, sigma float64) stretch {
+	return stretch{a, b, out, sigma, boxOf(a, b)}
+}
+
+// there is something that is already in the building or the ground, and that a planned line can meet.
+type there struct {
+	id        string
+	ends      []string // the devices it ends at
+	stretches []stretch
+}
+
+func stretches(s *geometry.Segment) []stretch {
+	var result []stretch
+	ground := len(s.Ground) == len(s.Polyline)
+	for i := 0; i+1 < len(s.Polyline); i++ {
+		out, sigma := false, s.Sigma
+		if ground {
+			for _, p := range s.Ground[i : i+2] {
+				if p != nil {
+					out, sigma = true, max(sigma, p.Sigma)
 				}
 			}
+		}
+		result = append(result, straight(s.Polyline[i], s.Polyline[i+1], out, sigma))
+	}
+	return result
+}
+
+// recorded are the lines that are there: those of the systems and those that somebody came across.
+func (c *checker) recorded() []there {
+	var result []there
+	for _, system := range c.g.Systems {
+		for _, s := range system.Segments {
+			if s.State != building.Planned && s.State != building.Removed {
+				result = append(result, there{s.ID, []string{nodeOfPort(s.From), nodeOfPort(s.To)}, stretches(s)})
+			}
+		}
+	}
+	// found lines are not part of the derived geometry; they are placed for this look only
+	shape, placed := *c.g, *c.r
+	placed.Geometry = &shape
+	board.Attach(c.b, &placed)
+	for _, f := range shape.Found {
+		var list []stretch
+		for i, p := range f.Points {
+			// a stretch between two places on one wall; a place alone counts as itself
+			next := p
+			if p.Joined && i+1 < len(f.Points) {
+				next = f.Points[i+1]
+			} else if i > 0 && f.Points[i-1].Joined {
+				continue
+			}
+			heights := [][2]float64{{p.P[2], next.P[2]}}
+			if !p.HeightKnown || !next.HeightKnown { // somewhere on the vertical: look at all of it
+				heights = nil
+				for z := min(p.Floor, next.Floor); z <= max(p.Top, next.Top); z += close {
+					heights = append(heights, [2]float64{z, z})
+				}
+			}
+			for _, h := range heights {
+				list = append(list, straight(geometry.Point3{p.P[0], p.P[1], h[0]}, geometry.Point3{next.P[0], next.P[1], h[1]}, false, 50))
+			}
+		}
+		result = append(result, there{id: f.ID, stretches: list})
+	}
+	if c.g.Site != nil {
+		for _, f := range c.g.Site.Found {
+			var list []stretch
+			for i := range f.Spots {
+				list = append(list, straight(f.Spots[i], f.Spots[min(i+1, len(f.Spots)-1)], true, 100))
+			}
+			result = append(result, there{id: f.ID, stretches: list})
+		}
+	}
+	return result
+}
+
+// gapTo3 is how far a planned line stays from another, and how much of that nobody can be sure of. A found line in the
+// garden is also one in a room, so the nearest of all counts.
+func (c *checker) gapTo3(planned []stretch, o there) (gap, spare float64) {
+	gap = math.Inf(1)
+	for _, p := range planned {
+		if c.Err() != nil {
+			return gap, spare
+		}
+		for _, x := range o.stretches {
+			flat, slack := p.out || x.out, 0.0
+			if flat {
+				slack = min(unsure, max(p.sigma, x.sigma))
+			}
+			if !p.box.near(x.box, close+slack, flat) {
+				continue
+			}
+			a, b, d, e := p.a, p.b, x.a, x.b
+			if flat {
+				a[2], b[2], d[2], e[2] = 0, 0, 0, 0
+			}
+			if g := shortest(a, b, d, e); g-slack < gap-spare {
+				gap, spare = g, slack
+			}
+		}
+	}
+	return gap, spare
+}
+
+// planned looks at what planned lines would run into: recorded and found lines, openings, structural members and trees.
+func (c *checker) planned() {
+	var planned []*geometry.Segment
+	for _, system := range c.g.Systems {
+		for _, s := range system.Segments {
+			if s.State == building.Planned {
+				planned = append(planned, s)
+			}
+		}
+	}
+	if len(planned) == 0 {
+		return
+	}
+	others := c.recorded()
+	for _, s := range planned {
+		ends := []string{nodeOfPort(s.From), nodeOfPort(s.To)}
+		list := stretches(s)
+		found := map[string]bool{}
+		for _, o := range others {
+			if c.Err() != nil {
+				return
+			}
+			// lines that meet at a device or a box are meant to
+			if found[o.id] || slices.ContainsFunc(o.ends, func(end string) bool { return slices.Contains(ends, end) }) {
+				continue
+			}
+			gap, spare := c.gapTo3(list, o)
+			rule := ""
 			switch {
-			case gap <= touching:
-				c.add(newFinding("planned_crosses_line", []string{p.s.ID, o.s.ID}))
-			case gap < close:
+			case gap-spare <= touching:
+				rule = "planned_crosses_line"
+			case gap-spare < close:
+				rule = "planned_near_line"
+			default:
+				continue
+			}
+			found[o.id] = true
+			if rule == "planned_crosses_line" {
+				c.add(newFinding(rule, []string{s.ID, o.id}))
+			} else {
 				value := plane.R1(gap)
-				c.add(newFinding("planned_near_line", []string{p.s.ID, o.s.ID}, number(value)).with(value, "mm"))
+				c.add(newFinding(rule, []string{s.ID, o.id}, number(value)).with(value, "mm"))
 			}
 		}
 		for _, o := range c.g.Openings {
-			if o.State != building.Removed && slices.ContainsFunc(points, func(at geometry.Point3) bool { return inOpening(at, o) }) {
-				c.add(newFinding("planned_at_opening", []string{p.s.ID, o.ID}))
+			if o.State != building.Removed {
+				box := boxOf(append(o.QuadInside[:], o.QuadOutside[:]...)...)
+				if c.runsInto(list, box, func(at geometry.Point3) bool { return inOpening(at, o) }) {
+					c.add(newFinding("planned_at_opening", []string{s.ID, o.ID}))
+				}
 			}
 		}
 		for _, e := range c.g.Elements {
-			if e.State == building.Removed || e.State == building.Planned || !structural(e.Type) {
+			if e.State == building.Removed || e.State == building.Planned || !structural(e.Type) || len(e.Solids) == 0 {
 				continue
 			}
-			if slices.ContainsFunc(points, func(at geometry.Point3) bool { return inSolid(at, e.Solids) }) {
-				c.add(newFinding("planned_at_member", []string{p.s.ID, e.ID}))
+			var corners []geometry.Point3
+			for _, x := range e.Solids {
+				corners = append(append(corners, x.Bottom...), x.Top...)
+			}
+			if c.runsInto(list, boxOf(corners...), func(at geometry.Point3) bool { return inSolid(at, e.Solids) }) {
+				c.add(newFinding("planned_at_member", []string{s.ID, e.ID}))
 			}
 		}
-		c.underTree(p.s)
+		c.underTree(s)
 	}
+}
+
+// runsInto looks at the places of a line that lie in the box around something, and only at those.
+func (c *checker) runsInto(list []stretch, box box3, inside func(geometry.Point3) bool) bool {
+	for _, p := range list {
+		if c.Err() != nil || !p.box.near(box, 0, false) {
+			continue
+		}
+		from, to := 0.0, 1.0
+		for i := range p.a {
+			if d := p.b[i] - p.a[i]; d != 0 {
+				u, v := (box.low[i]-p.a[i])/d, (box.high[i]-p.a[i])/d
+				from, to = max(from, min(u, v)), min(to, max(u, v))
+			}
+		}
+		if from > to {
+			continue
+		}
+		n := max(1, int(min(400, math.Ceil((to-from)*plane.Dist3(p.a, p.b)/sampled))))
+		for j := range n + 1 {
+			t := from + (to-from)*float64(j)/float64(n)
+			if inside(geometry.Point3{p.a[0] + t*(p.b[0]-p.a[0]), p.a[1] + t*(p.b[1]-p.a[1]), p.a[2] + t*(p.b[2]-p.a[2])}) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// shortest is the shortest distance between two straight pieces.
+func shortest(a, b, c, d geometry.Point3) float64 {
+	var u, v, w [3]float64
+	for i := range u {
+		u[i], v[i], w[i] = b[i]-a[i], d[i]-c[i], a[i]-c[i]
+	}
+	dot := func(x, y [3]float64) float64 { return x[0]*y[0] + x[1]*y[1] + x[2]*y[2] }
+	uu, uv, vv, uw, vw := dot(u, u), dot(u, v), dot(v, v), dot(u, w), dot(v, w)
+	clamp := func(x float64) float64 { return max(0, min(1, x)) }
+	s, t := 0.0, 0.0
+	if det := uu*vv - uv*uv; det > 1e-9*uu*vv {
+		s = clamp((uv*vw - vv*uw) / det)
+	}
+	if vv > 0 {
+		t = (uv*s + vw) / vv
+	}
+	// an end of the second piece is the nearest: look again for the place on the first
+	if clamped := clamp(t); clamped != t || vv == 0 {
+		t = clamped
+		if uu > 0 {
+			s = clamp((t*uv - uw) / uu)
+		}
+	}
+	var p, q geometry.Point3
+	for i := range p {
+		p[i], q[i] = a[i]+s*u[i], c[i]+t*v[i]
+	}
+	return plane.Dist3(p, q)
 }
 
 func (c *checker) underTree(s *geometry.Segment) {
@@ -101,33 +306,6 @@ func (c *checker) underTree(s *geometry.Segment) {
 func nodeOfPort(end string) string {
 	node, _, _ := strings.Cut(end, "/")
 	return node
-}
-
-// along are places on a line, close enough together that nothing of a hand's width lies between two.
-func along(line []geometry.Point3) []geometry.Point3 {
-	var result []geometry.Point3
-	for i := 0; i+1 < len(line); i++ {
-		a, b := line[i], line[i+1]
-		n := int(min(2000, math.Ceil(plane.Dist3(a, b)/sampled)))
-		for j := range max(1, n) {
-			t := float64(j) / float64(max(1, n))
-			result = append(result, geometry.Point3{a[0] + t*(b[0]-a[0]), a[1] + t*(b[1]-a[1]), a[2] + t*(b[2]-a[2])})
-		}
-	}
-	if len(line) > 0 {
-		result = append(result, line[len(line)-1])
-	}
-	return result
-}
-
-func toSegment3(p, a, b geometry.Point3) float64 {
-	d := [3]float64{b[0] - a[0], b[1] - a[1], b[2] - a[2]}
-	length := d[0]*d[0] + d[1]*d[1] + d[2]*d[2]
-	t := 0.0
-	if length > 0 {
-		t = max(0, min(1, ((p[0]-a[0])*d[0]+(p[1]-a[1])*d[1]+(p[2]-a[2])*d[2])/length))
-	}
-	return plane.Dist3(p, geometry.Point3{a[0] + t*d[0], a[1] + t*d[1], a[2] + t*d[2]})
 }
 
 // inOpening tells whether a place lies in the hole of a window or door, between its two faces.

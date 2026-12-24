@@ -4,6 +4,8 @@ const root = document.querySelector('#planning');
 if (root) {
   const data = JSON.parse(root.dataset.plan);
   const { floors, types, devices, text: t, write } = data;
+  // a plan that is sent and refused must not be lost: it is kept until the page says it is saved
+  const kept = `nosquare.plan.${data.building}`;
   const form = document.querySelector('#plansave');
   const NS = 'http://www.w3.org/2000/svg';
   const el = (tag, attrs = {}, ...children) => {
@@ -70,7 +72,21 @@ if (root) {
     }
     return best ?? { x: Math.round(x / 50) * 50, y: Math.round(y / 50) * 50 };
   };
-  const point = (s) => ({ x: s.x, y: s.y, node: s.node ?? '', label: s.label ?? '', cm: draft.cm, out: outside() });
+  // farther than this from every room, a place on the ground floor is in the garden
+  const inGarden = (x, y) => floors[at].rooms.every(({ polygon }) => {
+    let inside = false;
+    return polygon.every(([ax, ay], i) => {
+      const [bx, by] = polygon[(i + 1) % polygon.length];
+      if (ay > y !== by > y && x < ax + ((y - ay) / (by - ay)) * (bx - ax)) inside = !inside;
+      const len = (bx - ax) ** 2 + (by - ay) ** 2;
+      const s = len ? Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / len)) : 0;
+      return Math.hypot(ax + s * (bx - ax) - x, ay + s * (by - ay) - y) > 600;
+    }) && !inside;
+  });
+  const point = (s) => {
+    const garden = !outside() && floors[at].ground && inGarden(s.x, s.y);
+    return { x: s.x, y: s.y, node: s.node ?? '', label: s.label ?? '', cm: garden ? null : draft.cm, out: outside() || garden };
+  };
 
   const svg = shape('svg', { class: 'plan', role: 'img' });
   const toPlan = (event) => {
@@ -160,6 +176,8 @@ if (root) {
       return;
     }
     const s = snap(...toPlan(e), 18 * unit());
+    // upstairs there is no garden to step into
+    if (!outside() && !floors[at].ground && inGarden(s.x, s.y)) return;
     change(() => { if (draft.mode === 'device') draft.points = [point({ x: s.x, y: s.y })]; else draft.points.push(point(s)); });
   });
   const zoom = (factor) => {
@@ -176,11 +194,12 @@ if (root) {
     const d = draft;
     const request = d.mode === 'device'
       ? { type: d.type, name: d.name, ...place(d.points[0]) }
-      : { id: d.id || undefined, type: d.type, name: d.name, conduit: d.conduit,
+      : { id: d.id || undefined, type: d.type, system: d.system || undefined, name: d.name, conduit: d.conduit,
         size: d.size === '' ? undefined : Number(d.size.replace(',', '.')),
         from: end(d.points[0], d.startType), via: d.points.slice(1, -1).map(place), to: end(d.points.at(-1), d.endType) };
     form.elements.do.value = d.mode;
     form.elements.request.value = JSON.stringify(request);
+    try { sessionStorage.setItem(kept, JSON.stringify({ at, draft })); } catch { /* storage is off */ }
     draft = null;
     form.requestSubmit();
   };
@@ -211,7 +230,7 @@ if (root) {
     return [
       el('p', { class: 'muted small' }, d.id ? `${t.change_line}. ` : '', line ? t.tap : t.tap_device),
       el('div', { class: 'fields' },
-        line ? choose(t.kind, types, d.type, (v) => { d.type = v; }) : choose(t.device, devices, d.type, (v) => { d.type = v; }),
+        line ? choose(t.kind, types.map((x) => ({ type: `${x.type}|${x.system ?? ''}`, name: x.name })), `${d.type}|${d.system ?? ''}`, (v) => { [d.type, d.system] = v.split('|'); }) : choose(t.device, devices, d.type, (v) => { d.type = v; }),
         line && field(t.size, d.size, (v) => { d.size = v; }, { inputmode: 'decimal' }),
         field(t.name, d.name, (v) => { d.name = v; }, { maxlength: 120 }),
         line && field(t.conduit, d.conduit, (v) => { d.conduit = v; }, { maxlength: 120 }),
@@ -229,7 +248,7 @@ if (root) {
       el('div', { class: 'row' },
         button(t.save, send, { class: 'btn primary', disabled: d.points.length < (line ? 2 : 1) }),
         button(t.undo, undo, { disabled: !past.length }),
-        button(t.cancel, () => { draft = null; draw(); })),
+        button(t.cancel, () => { draft = null; try { sessionStorage.removeItem(kept); } catch { /* storage is off */ } draw(); })),
     ];
   };
   const draw = () => {
@@ -239,6 +258,11 @@ if (root) {
   };
 
   root.append(el('div', { class: 'floors' }), svg, tools);
+  try {
+    if (data.saved) sessionStorage.removeItem(kept);
+    const before = write && JSON.parse(sessionStorage.getItem(kept));
+    if (before?.draft && floors[before.at]) ({ at, draft } = before);
+  } catch { /* storage is off or holds nothing usable */ }
   draw();
   new ResizeObserver(() => render()).observe(svg);
 
@@ -257,6 +281,8 @@ if (root) {
       const l = floor.lines.find((x) => x.id === id);
       at = index; view = null; start('line');
       draft.id = id; draft.type = l.type; draft.name = l.name ?? '';
+      draft.size = l.size ?? ''; draft.conduit = l.conduit ?? '';
+      draft.system = types.some((x) => x.type === l.type && x.system === l.system) ? l.system : '';
       draft.points = l.points.map((p, i) => {
         const node = i === 0 ? l.from : i === l.points.length - 1 ? l.to : '';
         const mm = p.outside ? p.depth : p.height;

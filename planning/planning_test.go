@@ -2,12 +2,14 @@ package planning_test
 
 import (
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/layer87-labs/nosquare/board"
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/check"
 	"github.com/layer87-labs/nosquare/geometry"
@@ -157,4 +159,148 @@ func TestAPlannedLineOnARecordedOneIsPointedOut(t *testing.T) {
 	}) {
 		t.Fatalf("not pointed out: %v", there.Polyline)
 	}
+}
+
+func refused(t *testing.T, files map[string][]byte, r planning.Request) error {
+	t.Helper()
+	b, g := derive(t, files)
+	_, _, err := planning.Apply(b, g.Geometry, files, r, "2026-12-24")
+	if err == nil {
+		t.Fatalf("not refused: %+v", r)
+	}
+	return err
+}
+
+func TestASingleDeviceOfATradeNobodyRecorded(t *testing.T) {
+	files := house(t)
+	b, _ := derive(t, files)
+	planned, done := apply(t, files, planning.Request{Device: &planning.Device{Type: "plumb:wc", Place: wall(b, "r-kitchen", 500, 0)}})
+	b, g := derive(t, planned) // the new system file loads
+	if got := planning.List(b, g.Geometry, "en"); len(got.Devices) != 1 || got.Devices[0].ID != done.Created[0] {
+		t.Fatalf("%+v", got)
+	}
+}
+
+func TestAPointSomethingElseStandsOnStays(t *testing.T) {
+	files := house(t)
+	planned, done := apply(t, files, planning.Request{Line: &planning.Line{Type: "elec:cable",
+		From: planning.End{Place: planning.Place{X: -3000, Y: 1000}}, Via: []planning.Place{{X: -3000, Y: 3000}},
+		To: planning.End{Place: planning.Place{X: -4000, Y: 3000}}}})
+	b, _ := derive(t, planned)
+	point := ""
+	for _, s := range segments(b) {
+		if s.ID == done.Created[0] {
+			point = s.Route[0].Via
+		}
+	}
+	// somebody has put a tree on a point of the planned line
+	planned["model/plot.yaml"] = append(planned["model/plot.yaml"], []byte("  - {id: \"e-tree-on-plan\", type: \"site:tree\", at: \""+point+"\"}\n")...)
+	after, _ := apply(t, planned, planning.Request{Discard: true})
+	if b, _ := derive(t, after); b.Point(point) == nil {
+		t.Fatal("the point of the tree is gone")
+	}
+}
+
+func TestANumberWithAConfirmationIsNotGivenAgain(t *testing.T) {
+	files := house(t)
+	line := &planning.Line{Type: "elec:cable", From: planning.End{Place: planning.Place{X: -3000, Y: 1000}},
+		To: planning.End{Place: planning.Place{X: -4000, Y: 3000}}}
+	_, first := apply(t, files, planning.Request{Line: line})
+	files["findings.yaml"] = []byte("findings:\n  - id: \"f-planned-crosses-line-" + first.Created[0] + "-x\"\n")
+	b, g := derive(t, house(t))
+	_, second, err := planning.Apply(b, g.Geometry, files, planning.Request{Line: line}, "2026-12-24")
+	if err != nil || second.Created[0] == first.Created[0] {
+		t.Fatalf("%v %v %v", err, first.Created, second.Created)
+	}
+}
+
+func TestWhatDoesNotFitIsRefused(t *testing.T) {
+	files := house(t)
+	// beside no room of the upper floor: not silently into the garden
+	refused(t, files, planning.Request{Device: &planning.Device{Type: "elec:socket",
+		Place: planning.Place{Storey: "s-upper", X: -9000, Y: -9000, Height: ptr(1100)}}})
+	planned, done := apply(t, files, planning.Request{Line: &planning.Line{Type: "elec:cable",
+		From: planning.End{Place: planning.Place{X: -3000, Y: 1000}}, To: planning.End{Place: planning.Place{X: -4000, Y: 3000}}}})
+	from, _ := ends(t, planned, done.Created[0])
+	refused(t, planned, planning.Request{Built: done.Created, Measured: []planning.Measure{{Point: from, Height: ptr(600)}}})
+}
+
+func TestDrawingAgainKeepsWhatWasRecorded(t *testing.T) {
+	files := house(t)
+	line := planning.Line{Type: "elec:cable", From: planning.End{Place: planning.Place{X: -3000, Y: 1000}},
+		To: planning.End{Place: planning.Place{X: -4000, Y: 3000}}}
+	planned, done := apply(t, files, planning.Request{Line: &line})
+	name := "model/systems/planned-elec-circuit.yaml"
+	planned[name] = []byte(strings.Replace(string(planned[name]), `type: "elec:cable"`, "type: \"elec:cable\"\n    props: {\"elec.cable\": \"NYY 3x2.5\"}", 1))
+	line.ID = done.Created[0]
+	from, to := ends(t, planned, line.ID)
+	line.From, line.To = planning.End{Node: from}, planning.End{Node: to}
+	again, _ := apply(t, planned, planning.Request{Line: &line})
+	if !strings.Contains(string(again[name]), "NYY 3x2.5") {
+		t.Fatalf("%s", again[name])
+	}
+}
+
+// Outside one has to dig past whatever lies above, and a found line counts like a recorded one.
+func TestWhatLiesInTheWayIsPointedOut(t *testing.T) {
+	files := house(t)
+	b, g := derive(t, files)
+	cross := func(line planning.Line, with string) {
+		t.Helper()
+		out, done := apply(t, files, planning.Request{Line: &line})
+		b, g := derive(t, out)
+		findings, err := check.Run(t.Context(), b, g, g.Geometry.InputHash)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.ContainsFunc(findings, func(f check.Finding) bool {
+			return strings.HasPrefix(f.Rule, "planned_") && slices.Equal(f.Objects, []string{done.Created[0], with})
+		}) {
+			t.Errorf("no finding for %s: %+v", with, findings)
+		}
+	}
+	// the wallbox cable in the garden, with the depth of the new pipe left out or well above the cable
+	for _, s := range g.Geometry.Systems {
+		for _, x := range s.Segments {
+			if x.ID != "g-wallbox" {
+				continue
+			}
+			for i := 0; i+1 < len(x.Polyline); i++ {
+				p, q := x.Polyline[i], x.Polyline[i+1]
+				if x.Ground[i] == nil || x.Ground[i+1] == nil {
+					continue
+				}
+				mx, my := (p[0]+q[0])/2, (p[1]+q[1])/2
+				l := math.Hypot(q[0]-p[0], q[1]-p[1])
+				dx, dy := -(q[1]-p[1])/l*600, (q[0]-p[0])/l*600
+				for _, depth := range []*float64{nil, ptr(300)} {
+					cross(planning.Line{Type: "plumb:pipe", From: planning.End{Place: planning.Place{X: mx - dx, Y: my - dy, Depth: depth}},
+						To: planning.End{Place: planning.Place{X: mx + dx, Y: my + dy, Depth: depth}}}, "g-wallbox")
+				}
+				break
+			}
+		}
+	}
+	// found-1 runs up the kitchen wall, between 1100 and 2200 above the floor
+	board.Attach(b, g)
+	for _, f := range g.Geometry.Found {
+		if f.ID != "found-1" {
+			continue
+		}
+		p := f.Points[0]
+		z := p.P[2] + 500 - p.Floor // above the floor of that room
+		wall := func(along float64) planning.Place {
+			return planning.Place{Storey: p.Storey, X: p.P[0] + along, Y: p.P[1], Height: ptr(z)}
+		}
+		cross(planning.Line{Type: "plumb:pipe", From: planning.End{Place: wall(-200)}, To: planning.End{Place: wall(200)}}, "found-1")
+		return
+	}
+	t.Fatal("the example has no found line")
+}
+
+func segments(b *building.Building) (all []*building.Segment) {
+	for _, s := range b.Systems {
+		all = append(all, s.Segments...)
+	}
+	return all
 }

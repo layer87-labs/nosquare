@@ -14,7 +14,9 @@ import (
 	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/check"
 	"github.com/layer87-labs/nosquare/fault"
+	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/planning"
+	"github.com/layer87-labs/nosquare/storage"
 )
 
 func plannedListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string) (result, error) {
@@ -84,6 +86,14 @@ func plannedApplyCommand(a *app, _ *flag.FlagSet) func(context.Context, []string
 			}
 			after, done, err := planning.Apply(d.b, d.r.Geometry, files, request, today())
 			if err != nil {
+				return result{}, err
+			}
+			// nothing is written that would not load again
+			trial, err := building.Load(ctx, storage.NewMemory(after), building.Limits{})
+			if err != nil {
+				return result{}, err
+			}
+			if _, err := geometry.Derive(ctx, trial, geometry.Options{}); err != nil {
 				return result{}, err
 			}
 			for name, data := range after {

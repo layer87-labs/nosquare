@@ -67,7 +67,7 @@ func (s *Server) planningPage(w http.ResponseWriter, r *http.Request, c *call) e
 		words[key] = i18n.T(c.language, "planning."+key)
 	}
 	data, err := json.Marshal(map[string]any{"floors": answer.Floors, "types": answer.LineTypes, "devices": answer.DeviceTypes, "text": words,
-		"write": b.CanWrite()})
+		"write": b.CanWrite(), "building": b.ID, "saved": r.URL.Query().Get("saved") != ""})
 	if err != nil {
 		return err
 	}
@@ -91,7 +91,7 @@ func (s *Server) planningPage(w http.ResponseWriter, r *http.Request, c *call) e
 				}
 				for i, p := range l.Points {
 					field, value, key := "", p.Height, "planning.height_at"
-					if p.Depth != nil || floor.ID == "" {
+					if p.Out || floor.ID == "" {
 						value, key, field = p.Depth, "planning.depth_at", "d."
 					} else {
 						field = "h."

@@ -4,6 +4,7 @@ package planning
 
 import (
 	"cmp"
+	"maps"
 	"math"
 	"path"
 	"regexp"
@@ -17,6 +18,7 @@ import (
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/plane"
+	"github.com/layer87-labs/nosquare/observation"
 )
 
 // Place is where something is wanted: by plan coordinates on a storey, or by a wall of a room and the way along it.
@@ -43,6 +45,7 @@ type End struct {
 type Line struct {
 	ID      string   `json:"id,omitempty" jsonschema:"a planned line to draw again; empty: a new one"`
 	Type    string   `json:"type" jsonschema:"type of segment: elec:cable, elec:conduit, net:cable, plumb:pipe, hvac:pipe, hvac:duct ..."`
+	System  string   `json:"system,omitempty" jsonschema:"type of system a run belongs to, e.g. plumb:hot_water; default by the type of line"`
 	Name    string   `json:"name,omitempty"`
 	Size    *float64 `json:"size,omitempty" jsonschema:"diameter or cross-section as for this type of line"`
 	Conduit string   `json:"conduit,omitempty" jsonschema:"the empty conduit it goes into"`
@@ -102,6 +105,17 @@ var trades = map[string]struct{ system, end string }{
 	"hvac:pipe": {"hvac:heating_circuit", "hvac:junction"}, "hvac:duct": {"hvac:supply_air", "hvac:duct_junction"},
 }
 
+// Systems are the systems a line of a type can belong to; the first is the usual one.
+func Systems(lineType string) []string {
+	more := map[string][]string{"plumb:pipe": {"plumb:hot_water", "plumb:waste_water", "plumb:gas", "plumb:rain_water", "plumb:irrigation"},
+		"hvac:pipe": {"hvac:cooling_circuit"}, "hvac:duct": {"hvac:extract_air"}}
+	trade, ok := trades[lineType]
+	if !ok {
+		return nil
+	}
+	return append([]string{trade.system}, more[lineType]...)
+}
+
 // LineTypes are the types a line can be planned of, sorted.
 func LineTypes() []string {
 	var result []string
@@ -130,10 +144,7 @@ var numbered = regexp.MustCompile(`\b(?:n|g|p|o|sys)-plan(?:ning)?(?:-end)?-(\d+
 func Apply(b *building.Building, g *geometry.Geometry, files map[string][]byte, r Request, day string) (map[string][]byte, Done, error) {
 	e := &editor{b: b, g: g, files: map[string][]byte{}, roots: map[string]*canon.Node{}, before: map[string]string{}, points: map[string]plane.P2{}, day: day}
 	for name, data := range files {
-		e.files[name] = data
-		if !strings.HasPrefix(name, "model/") && !strings.HasPrefix(name, "observations/") {
-			continue
-		}
+		e.files[name] = data // a confirmation or a note keeps a number taken after its object is gone
 		for _, m := range numbered.FindAllSubmatch(data, -1) {
 			if n, err := strconv.Atoi(string(m[1])); err == nil && n < 1_000_000 {
 				e.number = max(e.number, n)
@@ -422,8 +433,8 @@ func (e *editor) locate(p Place) (spot, error) {
 			}
 		}
 	}
-	if s.room == "" && e.b.Plot == nil {
-		return s, fault.New(fault.Usage, "", "this place is in no room and beside none")
+	if s.room == "" {
+		return s, fault.New(fault.Usage, "", "this place is in no room and beside none; for a place outside leave the storey out")
 	}
 	return s, nil
 }
@@ -514,7 +525,7 @@ func (e *editor) planned(systemType string) (string, error) {
 	_, short, _ := strings.Cut(systemType, ":")
 	root, err := canon.FromValue(map[string]any{"system": map[string]any{
 		"id": "sys-planned-" + strings.ReplaceAll(short, "_", "-"), "type": systemType, "name": "Planned",
-		"names": map[string]any{"de": "Geplant"}}})
+		"names": map[string]any{"de": "Geplant"}}, "nodes": []any{}, "segments": []any{}})
 	if err != nil {
 		return "", err
 	}
@@ -551,6 +562,12 @@ func (e *editor) line(l *Line, done *Done) error {
 	if len(l.Via) > maxPoints {
 		return fault.New(fault.Limit, "via", "a line has at most %d points", maxPoints)
 	}
+	if l.System != "" {
+		if !slices.Contains(Systems(l.Type), l.System) {
+			return fault.New(fault.Usage, "system", "a line of this type belongs to one of: %s", strings.Join(Systems(l.Type), ", "))
+		}
+		trade.system = l.System
+	}
 	if err := e.checkName(l.Name); err != nil {
 		return err
 	}
@@ -561,12 +578,18 @@ func (e *editor) line(l *Line, done *Done) error {
 		return fault.New(fault.Usage, "to", "a line has two different ends")
 	}
 	id := l.ID
+	segment := map[string]any{}
 	if id != "" {
 		old := e.segment(id)
 		if old == nil || old.State != building.Planned {
 			return fault.New(fault.Ref, id, "there is no planned line of this id")
 		}
-		if err := e.dropLine(old, []string{l.From.Node, l.To.Node}, map[string]bool{old.ID: true}, &Done{}); err != nil {
+		_, object, err := e.find("segments", id)
+		if err != nil || object == nil {
+			return cmp.Or(err, error(fault.New(fault.Ref, id, "there is no planned line of this id")))
+		}
+		segment, _ = object.Any().(map[string]any)
+		if err := e.dropLine(old, []string{l.From.Node, l.To.Node}, map[string]bool{old.ID: true}, true, &Done{}); err != nil {
 			return err
 		}
 	}
@@ -582,7 +605,7 @@ func (e *editor) line(l *Line, done *Done) error {
 		}
 		if name != "" {
 			root := e.roots[name]
-			if kind := text(root.Get("system"), "type"); sameTrade(kind, trade.system) {
+			if text(root.Get("system"), "type") == trade.system {
 				file = name
 			}
 		}
@@ -628,11 +651,15 @@ func (e *editor) line(l *Line, done *Done) error {
 	if id == "" {
 		id = e.next("g-plan-")
 	}
-	segment := map[string]any{"id": id, "type": l.Type, "from": from, "to": to, "route": route, "state": "planned"}
+	maps.Copy(segment, map[string]any{"id": id, "type": l.Type, "from": from, "to": to, "route": route, "state": "planned"})
 	if l.Name != "" {
 		segment["name"] = l.Name
+		delete(segment, "names")
 	}
-	props := map[string]any{}
+	props, _ := segment["props"].(map[string]any)
+	if props == nil {
+		props = map[string]any{}
+	}
 	if l.Size != nil && *l.Size > 0 && *l.Size < 1e5 {
 		props["core.size"] = []float64{*l.Size}
 	}
@@ -644,12 +671,6 @@ func (e *editor) line(l *Line, done *Done) error {
 	}
 	done.Created = []string{id}
 	return e.push(file, "segments", segment)
-}
-
-func sameTrade(a, b string) bool {
-	x, _, _ := strings.Cut(a, ":")
-	y, _, _ := strings.Cut(b, ":")
-	return x == y
 }
 
 func at(err error, place string) error {
@@ -676,42 +697,93 @@ func node(end string) string {
 	return id
 }
 
-// dropLine takes a planned line out with its points and with the neutral ends nothing else uses.
-func (e *editor) dropLine(old *building.Segment, keep []string, dropping map[string]bool, done *Done) error {
+// inUse tells whether something that stays needs a point: a line, a device, a thing of the plot or a measurement.
+func (e *editor) inUse(point string, gone map[string]bool) bool {
+	for _, s := range e.b.Systems {
+		for _, g := range s.Segments {
+			if !gone[g.ID] && slices.ContainsFunc(g.Route, func(v building.Via) bool { return v.Via == point }) {
+				return true
+			}
+		}
+		for _, n := range s.Nodes {
+			if !gone[n.ID] && n.Placement != nil && n.Placement.Host.Point == point {
+				return true
+			}
+		}
+	}
+	if p := e.b.Plot; p != nil {
+		if slices.Contains(p.Boundary, point) {
+			return true
+		}
+		for _, x := range p.Elements {
+			if !gone[x.ID] && (x.At == point || x.Towards == point || slices.Contains(x.Line, point) || slices.Contains(x.Outline, point)) {
+				return true
+			}
+		}
+		for _, x := range p.Points {
+			if x.ID != point && !gone[x.ID] && slices.Contains(x.On, point) {
+				return true
+			}
+		}
+	}
+	return slices.ContainsFunc(e.b.Observations, func(o *observation.Observation) bool {
+		return (o.From == point || o.To == point || slices.Contains(o.Points, point)) && !gone[o.Target.ID]
+	})
+}
+
+func (e *editor) dropPoint(point string, gone map[string]bool) error {
+	if !strings.HasPrefix(point, "p-plan-") || e.inUse(point, gone) {
+		return nil
+	}
+	file, _, err := e.find("points", point)
+	if err != nil || file == "" {
+		return err
+	}
+	e.drop(file, "points", point)
+	gone[point] = true
+	return nil
+}
+
+// dropLine takes a planned line out with its points and with the neutral ends nothing else uses. A line that is drawn
+// again keeps its id, and with it what was observed about it.
+func (e *editor) dropLine(old *building.Segment, keep []string, dropping map[string]bool, again bool, done *Done) error {
 	name, _, err := e.find("segments", old.ID)
 	if err != nil {
 		return err
+	}
+	if name == "" {
+		return fault.New(fault.Ref, old.ID, "this one is not in a system or plot file; change it with edit_model")
 	}
 	e.drop(name, "segments", old.ID)
 	done.Removed = append(done.Removed, old.ID)
 	used := map[string]bool{}
 	for _, s := range e.b.Systems {
 		for _, g := range s.Segments {
-			if dropping[g.ID] {
-				continue
-			}
-			used[node(g.From)], used[node(g.To)] = true, true
-			for _, v := range g.Route {
-				used[v.Via] = true
+			if !dropping[g.ID] {
+				used[node(g.From)], used[node(g.To)] = true, true
 			}
 		}
 	}
-	gone := map[string]bool{old.ID: true}
-	for _, v := range old.Route {
-		if !used[v.Via] && strings.HasPrefix(v.Via, "p-plan-") {
-			gone[v.Via] = true
-			if file, _, err := e.find("points", v.Via); err != nil {
-				return err
-			} else if file != "" {
-				e.drop(file, "points", v.Via)
-			}
-		}
-	}
+	gone := maps.Clone(dropping)
+	var ends []string
 	for _, end := range []string{node(old.From), node(old.To)} {
 		if strings.HasPrefix(end, "n-plan-end-") && !used[end] && !slices.Contains(keep, end) {
-			if err := e.dropNode(end, gone); err != nil {
-				return err
-			}
+			ends, gone[end] = append(ends, end), true
+		}
+	}
+	for _, v := range old.Route {
+		if err := e.dropPoint(v.Via, gone); err != nil {
+			return err
+		}
+	}
+	for _, end := range ends {
+		if err := e.dropNode(end, gone); err != nil {
+			return err
+		}
+	}
+	if again {
+		for id := range dropping {
+			delete(gone, id)
 		}
 	}
 	return e.forget(gone)
@@ -719,19 +791,16 @@ func (e *editor) dropLine(old *building.Segment, keep []string, dropping map[str
 
 func (e *editor) dropNode(id string, gone map[string]bool) error {
 	file, _, err := e.find("nodes", id)
-	if err != nil || file == "" {
+	if err != nil {
 		return err
+	}
+	if file == "" {
+		return fault.New(fault.Ref, id, "this one is not in a system or plot file; change it with edit_model")
 	}
 	e.drop(file, "nodes", id)
 	gone[id] = true
-	if n := e.b.Node(id); n != nil && n.Placement != nil && strings.HasPrefix(n.Placement.Host.Point, "p-plan-") {
-		point := n.Placement.Host.Point
-		if name, _, err := e.find("points", point); err != nil {
-			return err
-		} else if name != "" {
-			e.drop(name, "points", point)
-			gone[point] = true
-		}
+	if n := e.b.Node(id); n != nil && n.Placement != nil && n.Placement.Host.Point != "" {
+		return e.dropPoint(n.Placement.Host.Point, gone)
 	}
 	return nil
 }
@@ -754,7 +823,9 @@ func (e *editor) remove(ids []string, done *Done) error {
 			return fault.New(fault.Ref, id, "there is no planned line or device of this id")
 		} else if name, _, err := e.find("elements", id); err != nil {
 			return err
-		} else if name != "" {
+		} else if name == "" {
+			return fault.New(fault.Ref, id, "this one is not in a system or plot file; change it with edit_model")
+		} else {
 			e.drop(name, "elements", id)
 			done.Removed = append(done.Removed, id)
 			if err := e.forget(map[string]bool{id: true}); err != nil {
@@ -778,7 +849,7 @@ func (e *editor) remove(ids []string, done *Done) error {
 	for _, s := range e.b.Systems {
 		for _, g := range s.Segments {
 			if lines[g.ID] {
-				if err := e.dropLine(g, nodes, lines, done); err != nil {
+				if err := e.dropLine(g, nodes, lines, false, done); err != nil {
 					return err
 				}
 			}
@@ -879,6 +950,12 @@ func (e *editor) measure(m Measure) error {
 	if n := e.b.Node(id); n != nil && n.Placement != nil && n.Placement.Host.Point != "" {
 		id = n.Placement.Host.Point
 	}
+	switch outside := e.b.Outside(id); {
+	case outside && m.Height != nil:
+		return fault.New(fault.Usage, m.Point, "this point lies outside: give its depth, not a height")
+	case !outside && m.Depth != nil:
+		return fault.New(fault.Usage, m.Point, "this point lies in the building: give its height, not a depth")
+	}
 	var position, depth map[string]any
 	for _, o := range e.b.Observations { // in order: the last one counts
 		switch {
@@ -888,7 +965,10 @@ func (e *editor) measure(m Measure) error {
 			depth = map[string]any{"supersedes": o.ID}
 		}
 	}
-	if m.Height != nil && position != nil {
+	if m.Height != nil && position == nil {
+		return fault.New(fault.Usage, m.Point, "no height can be recorded for this point; change it with edit_model")
+	}
+	if m.Height != nil {
 		position["kind"], position["target"], position["height"] = "position", id, *m.Height
 		position["sigma"], position["source"] = sigmaBuilt, "survey"
 		if err := e.observe(position); err != nil {

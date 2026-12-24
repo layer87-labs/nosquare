@@ -147,6 +147,11 @@ export function pushTube(mesh: Mesh, line: P3[], size: number[], sides = 8): num
 
 /** A line cut into dashes, so that what is only planned looks it, whatever the colour. */
 export function dashes(line: P3[], on = 220, off = 130): P3[][] {
+  // a very long line gets longer dashes instead of ever more of them
+  const total = line.slice(1).reduce((sum, p, i) => sum + length(sub(p, line[i])), 0);
+  const stretch = Math.max(1, total / (on + off) / 300);
+  on *= stretch;
+  off *= stretch;
   const out: P3[][] = [];
   let piece: P3[] = line.length ? [line[0]] : [];
   let drawing = true;

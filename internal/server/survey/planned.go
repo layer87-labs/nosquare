@@ -32,8 +32,9 @@ type PlannedAnswer struct {
 
 // Choice is a type that can be planned, in words.
 type Choice struct {
-	Type string `json:"type"`
-	Name string `json:"name"`
+	Type   string `json:"type"`
+	System string `json:"system,omitempty"` // of a line that can belong to several kinds of system
+	Name   string `json:"name"`
 }
 
 // Floor is one storey, or the plot with the id "", as far as a plan needs it.
@@ -46,6 +47,7 @@ type Floor struct {
 	Trees    [][]float64   `json:"trees,omitempty"`    // x, y, radius of the crown
 	Devices  []FloorDevice `json:"devices"`
 	Lines    []FloorLine   `json:"lines"`
+	Ground   bool          `json:"ground,omitempty"` // the storey from which one steps into the garden
 }
 
 type FloorRoom struct {
@@ -67,6 +69,9 @@ type FloorLine struct {
 	Type    string       `json:"type"`
 	Name    string       `json:"name,omitempty"`
 	Planned bool         `json:"planned,omitempty"`
+	System  string       `json:"system,omitempty"` // type of its system
+	Size    string       `json:"size,omitempty"`
+	Conduit string       `json:"conduit,omitempty"`
 	From    string       `json:"from"`
 	To      string       `json:"to"`
 	Points  []FloorPoint `json:"points"`
@@ -104,11 +109,20 @@ func (j *job) planned(_ context.Context, now *state) (*Result, error) {
 			return names["en"]
 		}
 		for _, t := range planning.LineTypes() {
-			a.LineTypes = append(a.LineTypes, Choice{t, name(t, "segment")})
+			for i, system := range planning.Systems(t) {
+				words := name(t, "segment")
+				if len(planning.Systems(t)) > 1 {
+					words += " · " + name(system, "system")
+				}
+				if i == 0 {
+					system = ""
+				}
+				a.LineTypes = append(a.LineTypes, Choice{t, system, words})
+			}
 		}
 		for _, t := range now.b.Registry.Types() {
 			if discipline, _, _ := strings.Cut(t.Type, ":"); t.Category == "node" && (discipline == "elec" || discipline == "net" || discipline == "plumb" || discipline == "hvac") {
-				a.DeviceTypes = append(a.DeviceTypes, Choice{t.Type, name(t.Type, "node")})
+				a.DeviceTypes = append(a.DeviceTypes, Choice{Type: t.Type, Name: name(t.Type, "node")})
 			}
 		}
 		slices.SortFunc(a.DeviceTypes, func(x, y Choice) int { return strings.Compare(x.Name, y.Name) })
@@ -146,7 +160,7 @@ func floors(b *building.Building, g *geometry.Geometry, lang string, name func(s
 			level[s.ID] = *s.Elevation.Value
 		}
 		index[s.ID] = len(result)
-		result = append(result, Floor{ID: s.ID, Name: said(s.Names, s.Name, s.ID), Rooms: []FloorRoom{}, Devices: []FloorDevice{}, Lines: []FloorLine{}})
+		result = append(result, Floor{Ground: s.Order == 0 && g.Site != nil, ID: s.ID, Name: said(s.Names, s.Name, s.ID), Rooms: []FloorRoom{}, Devices: []FloorDevice{}, Lines: []FloorLine{}})
 	}
 	for _, r := range g.Rooms {
 		if i, ok := index[r.Storey]; ok && r.State != building.Removed && len(r.Polygon) > 2 {
@@ -211,7 +225,11 @@ func floors(b *building.Building, g *geometry.Geometry, lang string, name func(s
 			from, _, _ := strings.Cut(x.From, "/")
 			to, _, _ := strings.Cut(x.To, "/")
 			line := func(floor float64) FloorLine {
-				l := FloorLine{ID: x.ID, Type: x.Type, Name: said(x.Names, x.Name, ""), Planned: x.State == building.Planned, From: from, To: to}
+				l := FloorLine{ID: x.ID, Type: x.Type, Name: said(x.Names, x.Name, ""), Planned: x.State == building.Planned, System: s.Type, From: from, To: to}
+				l.Conduit, _ = x.Props["site.conduit"].(string)
+				if sizes, ok := x.Props["core.size"].([]any); ok && len(sizes) == 1 {
+					l.Size = harmlessText(fmt.Sprint(sizes[0]))
+				}
 				for i, at := range x.Polyline {
 					p := FloorPoint{X: at[0], Y: at[1]}
 					switch {
