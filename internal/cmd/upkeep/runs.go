@@ -25,7 +25,9 @@ type workflowRun struct {
 	Status     string    `json:"status"`
 	Conclusion string    `json:"conclusion"`
 	URL        string    `json:"html_url"`
+	Attempt    int       `json:"run_attempt"`
 	Created    time.Time `json:"created_at"`
+	Updated    time.Time `json:"updated_at"`
 }
 
 const dependabotUpdates = "dynamic/dependabot/dependabot-updates"
@@ -44,6 +46,14 @@ func (r workflowRun) name() string {
 		return "Dependabot: " + notPlain.ReplaceAllString(updateNumber.ReplaceAllString(r.Title, ""), "")
 	}
 	return strings.TrimPrefix(r.Path, ".github/workflows/") + " on " + notPlain.ReplaceAllString(r.Branch, "")
+}
+
+// page is the address of the run. One that was started again has the same number but failed anew, so it is another one.
+func (r workflowRun) page() string {
+	if r.Attempt > 1 {
+		return fmt.Sprintf("%s/attempts/%d", r.URL, r.Attempt)
+	}
+	return r.URL
 }
 
 // lastResults returns the last run of each workflow that came to a result, by name. main and a tag count apart: that main
@@ -134,8 +144,8 @@ func (hub github) reportFailures(workflows []string, look, changelog string, now
 		}
 	}
 	for name, r := range last {
-		if r.failed() && !settled[r.URL] {
-			failed[name] = failure{name, r.Created.UTC().Format(time.DateOnly), r.URL}
+		if r.failed() && !settled[r.page()] {
+			failed[name] = failure{name, r.Created.UTC().Format(time.DateOnly), r.page()}
 		}
 	}
 	if look != "success" {
@@ -143,14 +153,14 @@ func (hub github) reportFailures(workflows []string, look, changelog string, now
 		failed[name] = failure{name, now.UTC().Format(time.DateOnly), hub.page("actions/runs/" + os.Getenv("GITHUB_RUN_ID"))}
 	}
 	if len(stuck) > 0 {
-		state, err := hub.releaseState(stuck[0].version)
+		onItsWay, _, err := hub.releaseStates(stuck)
 		if err != nil {
 			return err
 		}
 		for _, s := range stuck {
 			name := releaseRow + s.version
 			// one that has just been started is no news, but does not settle the matter either
-			if _, before := known[name]; before || state != running {
+			if _, before := known[name]; before || !onItsWay {
 				failed[name] = failure{name, s.day, hub.page("actions/workflows/release.yml")}
 			}
 		}
@@ -234,12 +244,12 @@ type state string
 
 const (
 	running state = "running"
-	stopped state = "stopped" // somebody has cancelled it
+	stopped state = "stopped" // somebody has cancelled it, or it ran out of time
 	over    state = "over"    // failed, or never started
 )
 
-// releaseState looks at the newest run of the release. One that a newer run in the same group has pushed aside is not the
-// newest, so a cancelled one was cancelled by a person, or ran out of time.
+// releaseState looks at the runs of the release. While one runs or waits, a version without a tag is on its way, whatever
+// stands on top of the changelog by now. Otherwise the last run that was about this version decides.
 func (hub github) releaseState(version string) (state, error) {
 	page, err := getOne[workflowRuns](hub, "actions/workflows/release.yml/runs?branch=main&per_page=100")
 	if err != nil {
@@ -248,19 +258,55 @@ func (hub github) releaseState(version string) (state, error) {
 	if slices.ContainsFunc(page.Runs, func(r workflowRun) bool { return r.Status != "completed" }) {
 		return running, nil
 	}
-	if len(page.Runs) == 0 {
-		return over, nil
+	slices.SortFunc(page.Runs, func(a, b workflowRun) int { return -cmp.Compare(a.ID, b.ID) })
+	for _, r := range page.Runs {
+		if r.Conclusion == "success" || r.Conclusion == "skipped" {
+			continue // the version has no tag, so there was nothing to do
+		}
+		changelog, err := hub.text("-H", "Accept: application/vnd.github.raw", "repos/"+hub.repo+"/contents/CHANGELOG.md?ref="+r.SHA)
+		if err != nil {
+			return "", err
+		}
+		if top := topRelease(changelog); top == "" {
+			continue
+		} else if top != version {
+			return over, nil // before the time of this version
+		}
+		if r.Conclusion != "cancelled" {
+			return over, nil
+		}
+		if aside, err := hub.pushedAside(r, page.Runs); err != nil {
+			return "", err
+		} else if !aside {
+			return stopped, nil
+		}
 	}
-	newest := slices.MaxFunc(page.Runs, func(a, b workflowRun) int { return cmp.Compare(a.ID, b.ID) })
-	if newest.Conclusion != "cancelled" {
-		return over, nil
+	return over, nil
+}
+
+// pushedAside tells whether GitHub has cancelled a waiting run because a newer one of the same group came: it never had a
+// job, and it ended when the other one began. In doubt a person has done it.
+func (hub github) pushedAside(r workflowRun, all []workflowRun) (bool, error) {
+	if !slices.ContainsFunc(all, func(n workflowRun) bool { return n.ID > r.ID && n.Created.Sub(r.Updated).Abs() < 10*time.Second }) {
+		return false, nil
 	}
-	changelog, err := hub.text("-H", "Accept: application/vnd.github.raw", "repos/"+hub.repo+"/contents/CHANGELOG.md?ref="+newest.SHA)
-	if err != nil {
-		return "", err
+	jobs, err := getOne[struct {
+		Total *int `json:"total_count"`
+	}](hub, fmt.Sprintf("actions/runs/%d/jobs", r.ID))
+	return jobs.Total != nil && *jobs.Total == 0, err
+}
+
+// releaseStates sums up the versions that are not out: whether one is on its way, and which one a person has stopped.
+func (hub github) releaseStates(stuck []section) (onItsWay bool, stoppedVersion string, err error) {
+	for _, s := range stuck {
+		state, err := hub.releaseState(s.version)
+		if err != nil {
+			return false, "", err
+		}
+		onItsWay = onItsWay || state == running
+		if state == stopped && stoppedVersion == "" {
+			stoppedVersion = s.version
+		}
 	}
-	if topRelease(changelog) != version {
-		return over, nil // that was another version
-	}
-	return stopped, nil
+	return onItsWay, stoppedVersion, nil
 }

@@ -152,6 +152,10 @@ func TestReleasesThatMergeThemselves(t *testing.T) {
 		"one file more":            {func(p *pull) { p.Files = append(p.Files, file{Name: "main.go", Status: "modified"}) }, person},
 		"one file less":            {func(p *pull) { p.Files = p.Files[:1] }, person},
 		"overtaken":                {func(p *pull) { p.Release.Stale, p.Release.Blobs = true, nil }, stale},
+		"release on its way":       {func(p *pull) { p.Release.OnItsWay = true }, wait},
+		"on its way, overtaken":    {func(p *pull) { p.Release.OnItsWay, p.Release.Stale = true, true }, wait},
+		"somebody stopped it":      {func(p *pull) { p.Release.Stopped = "0.6.1" }, person},
+		"stopped, but a solution":  {func(p *pull) { p.Release.Stopped, p.Labels = "0.6.1", []string{"security"} }, person},
 		"overtaken, functions":     {func(p *pull) { p.Release.Stale, p.Release.Version = true, "0.7.0" }, person},
 	} {
 		p := valid()

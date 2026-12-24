@@ -218,6 +218,17 @@ func (hub github) proposed(sha string, parents []string) (proposed, error) {
 	}
 	changelog := string(out)
 	r.Version = topRelease(changelog)
+	present, err := os.ReadFile("CHANGELOG.md")
+	if err != nil {
+		return r, err
+	}
+	stuck, err := hub.stuck(string(present))
+	if err != nil {
+		return r, err
+	}
+	if r.OnItsWay, r.Stopped, err = hub.releaseStates(stuck); err != nil {
+		return r, err
+	}
 	main, err := hub.text("repos/"+hub.repo+"/git/ref/heads/main", "--jq", ".object.sha")
 	if err != nil {
 		return r, err
@@ -229,14 +240,6 @@ func (hub github) proposed(sha string, parents []string) (proposed, error) {
 	if main != here || !slices.Equal(parents, []string{here}) {
 		r.Stale = true
 		return r, nil
-	}
-	present, err := os.ReadFile("CHANGELOG.md")
-	if err != nil {
-		return r, err
-	}
-	stuck, err := hub.stuck(string(present))
-	if err != nil {
-		return r, err
 	}
 	files, err := setVersion(".", nosquare.Version, r.Version)
 	if err != nil {
@@ -287,12 +290,19 @@ func (hub github) merge(p pull) error {
 		return nil
 	}
 	if err != nil {
-		// another run of this program may have been faster; if so, it has also started the release
-		state, unknown := hub.text(fmt.Sprintf("repos/%s/pulls/%d", hub.repo, p.Number), "--jq", ".state")
+		// another run of this program may have been faster, or only the answer got lost
+		now, unknown := getOne[struct {
+			State  string `json:"state"`
+			Merged bool   `json:"merged"`
+		}](hub, fmt.Sprintf("pulls/%d", p.Number))
 		if unknown != nil {
 			return errors.Join(err, unknown)
 		}
-		if state != "open" {
+		if now.Merged {
+			fmt.Println("it is merged already")
+			return hub.afterMerge(p) // starting a release twice does no harm: the second finds nothing to do
+		}
+		if now.State != "open" {
 			fmt.Println("it is closed already")
 			return nil
 		}
@@ -303,6 +313,10 @@ func (hub github) merge(p pull) error {
 		fmt.Println(err)
 		return hub.askPerson(p, "GitHub refuses to merge it, maybe because of a conflict.")
 	}
+	return hub.afterMerge(p)
+}
+
+func (hub github) afterMerge(p pull) error {
 	if own(p.Author) && strings.HasPrefix(p.Head, releaseHead) {
 		return hub.send("POST", "actions/workflows/release.yml/dispatches", map[string]string{"ref": "main"})
 	}

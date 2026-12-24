@@ -151,7 +151,8 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
           VERSION: ${{ needs.look.outputs.version }}
-        run: '"$RUNNER_TEMP/upkeep" release -version "$VERSION" -note "$RUNNER_TEMP/report/solved.md"'
+          TYPED: ${{ inputs.version != '' }}
+        run: '"$RUNNER_TEMP/upkeep" release -version "$VERSION" -typed="$TYPED" -note "$RUNNER_TEMP/report/solved.md"'
       - if: "!cancelled()"
         env:
           GH_TOKEN: ${{ steps.app.outputs.token || github.token }}

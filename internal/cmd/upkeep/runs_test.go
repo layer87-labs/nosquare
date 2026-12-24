@@ -17,7 +17,7 @@ import (
 )
 
 // fakeHub answers instead of GitHub: the first answer whose key is part of the request, and an empty page otherwise. It
-// returns what would have been written.
+// returns what would have been written. A key with $ at the end has to be the end of the request.
 func fakeHub(t *testing.T, answers map[string]string) *[]string {
 	t.Helper()
 	var written []string
@@ -34,7 +34,7 @@ func fakeHub(t *testing.T, answers map[string]string) *[]string {
 			written = append(written, request)
 		}
 		for key, answer := range answers {
-			if strings.Contains(request, key) {
+			if whole, end := strings.CutSuffix(key, "$"); strings.Contains(request, key) || end && strings.HasSuffix(request, whole) {
 				if problem, bad := strings.CutPrefix(answer, "error: "); bad {
 					return nil, errors.New(problem)
 				}
@@ -144,6 +144,7 @@ func TestReportFailures(t *testing.T) {
 		"Dependabot works":            {map[string]string{robot: "[" + runs(dependabotUpdates, "main", "success") + "]", openIssue: issue("Dependabot: docker in /.")}, nil, true},
 		"an older tag":                {map[string]string{openIssue: issue("website.yml on v1.2.2")}, nil, true},
 		"closed by a person":          {map[string]string{push: runs(site, "main", "failure"), closedOne: settled}, nil, false},
+		"closed, started again, red":  {map[string]string{push: strings.Replace(runs(site, "main", "failure"), `"id": 1`, `"id": 1, "run_attempt": 2`, 1), closedOne: settled}, []string{onMain}, false},
 		"red after it was closed":     {map[string]string{push: runs(site, "main", "failure"), closedOne: issue(onMain)}, []string{onMain}, false},
 	} {
 		c.answers["releases/latest"] = "v1.2.3"
@@ -239,7 +240,7 @@ func TestStuckReleaseIsReported(t *testing.T) {
 		if c.out {
 			tag = "{}"
 		}
-		written := fakeHub(t, map[string]string{"releases/latest": "v0.8.0", "tags/v0.9.": tag, "issues?state=open": c.open, releaseRun: c.runs})
+		written := fakeHub(t, map[string]string{"releases/latest": "v0.8.0", "tags/v0.9.": tag, "issues?state=open": c.open, releaseRun: c.runs, "contents/CHANGELOG.md": c.changelog})
 		if err := hub.reportFailures(nil, "success", c.changelog, time.Now()); err != nil {
 			t.Fatal(err)
 		}
@@ -335,6 +336,20 @@ func TestSecurityReleasePassesAStuckOne(t *testing.T) {
 			}
 		}
 	}
+	// a proposal that was made before is looked at while a release runs
+	defer func() {
+		here, err := head()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, main := range map[string]string{"up to date": here, "main has moved on": "other"} {
+			fakeHub(t, map[string]string{"tags/v" + current: notThere, "contents/CHANGELOG.md?ref=new": "x", "releases/latest": "v0.0.1",
+				"git/ref/heads/main": main, releaseRun: `{"workflow_runs": [{"id": 3, "status": "in_progress"}]}`})
+			if r, err := (github{"example/repo"}).proposed("new", []string{here}); err != nil || !r.OnItsWay {
+				t.Errorf("%s: %+v, %v", name, r, err)
+			}
+		}
+	}()
 	section := "## " + current + " — " + day + "\n\n- Stuck.\n"
 	write("# Changelog\n\n## Unreleased\n\n- New.\n\n" + section + old)
 	t.Chdir(root)
@@ -347,22 +362,32 @@ func TestSecurityReleasePassesAStuckOne(t *testing.T) {
 	following := version{v[0], v[1], v[2] + 1}.String()
 	cancelled := `{"workflow_runs": [{"id": 1, "status": "completed", "conclusion": "cancelled", "head_sha": "abc"}]}`
 	failed := strings.Replace(cancelled, "cancelled", "failure", 1)
+	nothingDue := `{"id": 2, "status": "completed", "conclusion": "success", "created_at": "2027-01-02T10:00:00Z"}`
+	stoppedBefore := strings.Replace(cancelled, `[`, `[`+nothingDue+`,`, 1)
+	above := "# Changelog\n\n## Unreleased\n\n- New.\n\n" + section + old
 	for name, c := range map[string]struct {
 		changelog, runs, note string
-		proposed              bool
+		typed, proposed       bool
+		stopped               string
 	}{
-		"new lines above it":        {"# Changelog\n\n## Unreleased\n\n- New.\n\n" + section + old, failed, "solved.md", true},
-		"new lines, nothing solved": {"# Changelog\n\n## Unreleased\n\n- New.\n\n" + section + old, failed, "", true},
-		"on top, tried again":       {"# Changelog\n\n" + section + old, failed, "solved.md", false},
-		"on top, stopped":           {"# Changelog\n\n" + section + old, cancelled, "solved.md", true},
-		"stopped, nothing solved":   {"# Changelog\n\n" + section + old, cancelled, "", false},
+		"new lines above it":        {above, failed, "solved.md", false, true, ""},
+		"new lines, nothing solved": {above, failed, "", false, true, ""},
+		"on top, tried again":       {"# Changelog\n\n" + section + old, failed, "solved.md", false, false, ""},
+		"on top, stopped":           {"# Changelog\n\n" + section + old, cancelled, "solved.md", false, true, current},
+		"stopped, nothing solved":   {"# Changelog\n\n" + section + old, cancelled, "", false, false, ""},
+		"stopped, new lines":        {above, stoppedBefore, "solved.md", false, true, current},
+		"stopped, new, not solved":  {above, stoppedBefore, "", false, true, current},
+		"new lines, running":        {above, strings.Replace(failed, `[`, `[{"id": 3, "status": "in_progress"},`, 1), "solved.md", false, false, ""},
+		"new lines, waiting":        {above, strings.Replace(failed, `[`, `[{"id": 3, "status": "pending"},`, 1), "solved.md", false, false, ""},
+		"on top, running":           {"# Changelog\n\n" + section + old, `{"workflow_runs": [{"id": 3, "status": "in_progress"}]}`, "solved.md", false, false, ""},
+		"typed, too low":            {above, failed, "solved.md", true, false, ""},
 	} {
 		if err := os.WriteFile("CHANGELOG.md", []byte(c.changelog), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		written := fakeHub(t, map[string]string{"tags/v" + current: notThere, "git/ref/heads/": notThere, "contents/CHANGELOG.md?ref=abc": c.changelog,
+		written := fakeHub(t, map[string]string{"tags/v" + current: notThere, "git/ref/heads/": notThere, "contents/CHANGELOG.md?ref=abc": "# Changelog\n\n" + section + old,
 			releaseRun: c.runs, "example/repo/pulls --input": `{"number": 9, "user": {"login": "github-actions[bot]"}}`})
-		if err := proposeRelease(github{"example/repo"}, current, c.note); err != nil {
+		if err := proposeRelease(github{"example/repo"}, current, c.typed, c.note); (err != nil) != c.typed {
 			t.Errorf("%s: %v", name, err)
 		}
 		if n := wrote(*written, "POST", "git/refs", releaseHead+following); (n == 1) != c.proposed || !c.proposed && len(*written) != 0 {
@@ -400,9 +425,9 @@ func TestSecurityReleasePassesAStuckOne(t *testing.T) {
 			t.Fatal(err)
 		}
 		fakeHub(t, map[string]string{"tags/v" + current: notThere, "contents/CHANGELOG.md?ref=new": made["CHANGELOG.md"],
-			"releases/latest": "v0.0.1", "git/ref/heads/main": here})
+			"releases/latest": "v0.0.1", "git/ref/heads/main": here, releaseRun: c.runs, "contents/CHANGELOG.md?ref=abc": "# Changelog\n\n" + section + old})
 		r, err := (github{"example/repo"}).proposed("new", []string{here})
-		if err != nil || r.Stale || r.Version != following || len(r.Blobs) != len(made) {
+		if err != nil || r.Stale || r.OnItsWay || r.Stopped != c.stopped || r.Version != following || len(r.Blobs) != len(made) {
 			t.Errorf("%s: %+v, %v", name, r, err)
 		}
 		for file, text := range made {
@@ -525,7 +550,10 @@ func TestProposalAsksForItsChecks(t *testing.T) {
 func TestStartRelease(t *testing.T) {
 	hub := github{"example/repo"}
 	page := func(runs ...string) string { return `{"workflow_runs": [` + strings.Join(runs, ",") + `]}` }
-	cancelled, before := `{"id": 5, "status": "completed", "conclusion": "cancelled", "head_sha": "abc"}`, `{"id": 4, "status": "completed", "conclusion": "failure"}`
+	cancelled, before := `{"id": 5, "status": "completed", "conclusion": "cancelled", "head_sha": "abc", "updated_at": "2027-01-02T10:00:00Z"}`, `{"id": 4, "status": "completed", "conclusion": "failure", "head_sha": "abc"}`
+	newer := func(conclusion, sha, created string) string {
+		return `{"id": 6, "status": "completed", "conclusion": "` + conclusion + `", "head_sha": "` + sha + `", "created_at": "2027-01-02T` + created + `Z"}`
+	}
 	for name, c := range map[string]struct {
 		answer, version string
 		starts          int
@@ -537,10 +565,14 @@ func TestStartRelease(t *testing.T) {
 		"waiting":                         {page(`{"id": 5, "status": "queued"}`), "0.9.0", 0, false},
 		"stopped by a person":             {page(before, cancelled), "0.9.0", 0, false},
 		"another version was stopped":     {page(before, cancelled), "0.9.1", 1, false},
-		"pushed aside, the newer one red": {page(cancelled, `{"id": 6, "status": "completed", "conclusion": "failure"}`), "0.9.0", 1, false},
+		"stopped, tried again, red":       {page(cancelled, newer("failure", "abc", "11:00:00")), "0.9.0", 1, false},
+		"stopped, a green run since":      {page(cancelled, newer("success", "above", "11:00:00")), "0.9.0", 0, false},
+		"stopped, a red run of new lines": {page(cancelled, newer("failure", "above", "11:00:00")), "0.9.0", 0, false},
+		"pushed aside":                    {page(cancelled, newer("success", "above", "09:59:59")), "0.9.0", 1, false},
 		"no answer":                       {"error: (HTTP 502)", "0.9.0", 0, true},
 	} {
-		written := fakeHub(t, map[string]string{releaseRun: c.answer, "contents/CHANGELOG.md?ref=abc": stuckTop + stuckLast})
+		written := fakeHub(t, map[string]string{releaseRun: c.answer, "contents/CHANGELOG.md?ref=abc": stuckTop + stuckLast,
+			"contents/CHANGELOG.md?ref=above": stuckBelow, "actions/runs/5/jobs": `{"total_count": 0}`})
 		if err := hub.startRelease(c.version); (err != nil) != c.fails {
 			t.Errorf("%s: %v", name, err)
 		}
@@ -551,23 +583,54 @@ func TestStartRelease(t *testing.T) {
 }
 
 func TestMergedByAnotherRun(t *testing.T) {
+	const conflict = "(HTTP 405) Pull Request is not mergeable"
+	update, release := pull{Number: 3, Author: dependabot, SHA: "a"}, pull{Number: 3, Author: actions, Head: releaseHead + "1.2.3-abc", SHA: "a"}
 	for name, c := range map[string]struct {
+		p              pull
 		problem, state string
-		asks           int
+		asks, starts   int
 		fails          bool
 	}{
-		"merged already":  {"(HTTP 405) Pull Request is not mergeable", "closed", 0, false},
-		"main just moved": {"(HTTP 405) Base branch was modified. Review and try the merge again.", "open", 0, false},
-		"a conflict":      {"(HTTP 405) Pull Request is not mergeable", "open", 1, false},
-		"nobody can say":  {"(HTTP 502)", "error: (HTTP 502)", 0, true},
-		"a newer commit":  {"(HTTP 409)", "open", 0, false},
+		"merged already":         {update, conflict, `{"state": "closed", "merged": true}`, 0, 0, false},
+		"a release, answer lost": {release, "(HTTP 502)", `{"state": "closed", "merged": true}`, 0, 1, false},
+		"a release, only closed": {release, conflict, `{"state": "closed", "merged": false}`, 0, 0, false},
+		"a release, a conflict":  {release, conflict, `{"state": "open", "merged": false}`, 1, 0, false},
+		"main just moved":        {update, "(HTTP 405) Base branch was modified. Review and try the merge again.", `{"state": "open"}`, 0, 0, false},
+		"a conflict":             {update, conflict, `{"state": "open"}`, 1, 0, false},
+		"nobody can say":         {release, "(HTTP 502)", "error: (HTTP 502)", 0, 0, true},
+		"a newer commit":         {update, "(HTTP 409)", `{"state": "open"}`, 0, 0, false},
 	} {
-		written := fakeHub(t, map[string]string{"pulls/3/merge": "error: " + c.problem, "pulls/3 --jq .state": c.state})
-		if err := (github{"example/repo"}).merge(pull{Number: 3, Author: dependabot, SHA: "a"}); (err != nil) != c.fails {
+		written := fakeHub(t, map[string]string{"pulls/3/merge": "error: " + c.problem, "repo/pulls/3$": c.state})
+		if err := (github{"example/repo"}).merge(c.p); (err != nil) != c.fails {
 			t.Errorf("%s: %v", name, err)
 		}
 		if n := wrote(*written, "issues/3/comments"); n != c.asks {
 			t.Errorf("%s: asked %d times", name, n)
+		}
+		if n := wrote(*written, "release.yml/dispatches"); n != c.starts {
+			t.Errorf("%s: started %d times", name, n)
+		}
+	}
+}
+
+// A run that had a job was at work, so it was not pushed aside, even if another one began at that moment.
+func TestPushedAside(t *testing.T) {
+	at := time.Date(2027, 1, 2, 10, 0, 0, 0, time.UTC)
+	r := workflowRun{ID: 5, Updated: at}
+	for name, c := range map[string]struct {
+		jobs   string
+		others []workflowRun
+		want   bool
+	}{
+		"waited":            {`{"total_count": 0}`, []workflowRun{{ID: 6, Created: at.Add(-time.Second)}}, true},
+		"was at work":       {`{"total_count": 3}`, []workflowRun{{ID: 6, Created: at.Add(-time.Second)}}, false},
+		"no newer one then": {`{"total_count": 0}`, []workflowRun{{ID: 6, Created: at.Add(time.Hour)}, {ID: 4, Created: at}}, false},
+		"alone":             {`{"total_count": 0}`, []workflowRun{r}, false},
+		"no number":         {`{}`, []workflowRun{{ID: 6, Created: at}}, false},
+	} {
+		fakeHub(t, map[string]string{"actions/runs/5/jobs": c.jobs})
+		if got, err := (github{"example/repo"}).pushedAside(r, c.others); err != nil || got != c.want {
+			t.Errorf("%s: %v, %v", name, got, err)
 		}
 	}
 }

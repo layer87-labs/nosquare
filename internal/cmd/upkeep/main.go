@@ -7,7 +7,8 @@
 //	                                          what a release would solve, and what is still open (reports of grype)
 //	upkeep issue text.md                      keeps the one issue about open problems
 //	upkeep waiting                            fails when the changelog has nothing to release
-//	upkeep release -version 1.2.3 [-note f]   proposes a release
+//	upkeep release -version 1.2.3 [-typed] [-note f]
+//	                                          proposes a release; typed: a person has asked for this version
 //	upkeep resume                             starts the release again that is due and did not come out
 //	upkeep failed [-look success] ci.yml …    keeps the one issue about these workflows and Dependabot, when they failed
 //	upkeep due                                prints the version that is ready to be released, or nothing
@@ -42,6 +43,7 @@ func run(args []string) error {
 	released := flags.String("released", "", "reports about the release")
 	main := flags.String("main", "", "reports about main")
 	asked := flags.String("version", "", "version to release")
+	typed := flags.Bool("typed", false, "a person has asked for this version")
 	note := flags.String("note", "", "file with a note about security")
 	look := flags.String("look", "success", "result of the job before, of the same run")
 	if err := flags.Parse(args[1:]); err != nil {
@@ -73,7 +75,7 @@ func run(args []string) error {
 	case "resume":
 		return resume(hub)
 	case "release":
-		return proposeRelease(hub, *asked, *note)
+		return proposeRelease(hub, *asked, *typed, *note)
 	case "waiting":
 		changelog, err := os.ReadFile("CHANGELOG.md")
 		if err != nil {
@@ -116,7 +118,7 @@ func compare(released, main string) error {
 	return os.WriteFile("open.md", []byte(open(now, time.Now())), 0o644)
 }
 
-func proposeRelease(hub github, asked, noteFile string) error {
+func proposeRelease(hub github, asked string, typed bool, noteFile string) error {
 	var note string
 	if noteFile != "" {
 		text, err := os.ReadFile(noteFile)
@@ -133,16 +135,18 @@ func proposeRelease(hub github, asked, noteFile string) error {
 	if err != nil {
 		return err
 	}
-	if top := topRelease(string(changelog)); top != "" && len(stuck) > 0 {
-		// It comes out with everything on main, solved problems too. Only if somebody has stopped it, it will not.
-		state, err := hub.releaseState(top)
-		if err != nil {
-			return err
-		}
-		if state != stopped || note == "" {
-			fmt.Println(top, "is not released yet")
-			return nil
-		}
+	onItsWay, stoppedVersion, err := hub.releaseStates(stuck)
+	if err != nil {
+		return err
+	}
+	if onItsWay { // also with new lines above it: a version without a tag is not stuck before its release is over
+		fmt.Println("a release is on its way")
+		return nil
+	}
+	// The version on top comes out with everything on main, solved problems too. Only if somebody has stopped it, it will not.
+	if top := topRelease(string(changelog)); top != "" && len(stuck) > 0 && (stoppedVersion != top || note == "") {
+		fmt.Println(top, "is not released yet")
+		return nil
 	}
 	text := fold(string(changelog), stuck)
 	if _, waiting, _ := split(text); waiting == "" && note == "" {
@@ -157,7 +161,7 @@ func proposeRelease(hub github, asked, noteFile string) error {
 	if err != nil {
 		return err
 	}
-	if to, err = next(current, to, len(stuck) > 0); err != nil {
+	if to, err = next(current, to, len(stuck) > 0 && !typed); err != nil {
 		return err
 	}
 	files, err := setVersion(".", current.String(), to.String())
