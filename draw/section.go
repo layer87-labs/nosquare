@@ -921,6 +921,6 @@ func (m *Model) sectionDrawing(mark Marker, scale float64) *drawing {
 	if v.ground == nil {
 		d.notes = append(d.notes, word["terrain_unknown"])
 	}
-	d.notes = append(d.notes, m.leftOut()...)
+	d.notes = append(d.notes, m.notShown()...)
 	return d
 }

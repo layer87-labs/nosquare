@@ -19,6 +19,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 ### Fixes
 
 - Fixed: `nosquare draw -all` stopped at the site plan ("does not fit on a sheet") as long as no storey had an outline. The site plan is left out until there is one.
+- Fixed: plans came to nothing when one storey had only rooms without a place yet. Such a storey now gets a sheet that says so, and sections and elevations name it with the lines found in it. The first part is by jay23606.
 
 ## 0.7.0 — 2026-12-24
 

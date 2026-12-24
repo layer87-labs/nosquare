@@ -122,7 +122,7 @@ func (m *Model) elevationDrawing(x view, scale float64) *drawing {
 	if v.ground == nil {
 		d.notes = []string{m.t.word["terrain_unknown"]}
 	}
-	d.notes = append(d.notes, m.leftOut()...)
+	d.notes = append(d.notes, m.notShown()...)
 	return d
 }
 

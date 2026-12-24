@@ -456,7 +456,8 @@ func (m *Model) qualityNotes(storeys []string) []string {
 	}
 	n, all := general(float64(measured)), general(float64(total))
 	switch {
-	case none == total && total > 0:
+	case total == 0: // nothing to say about rooms
+	case none == total:
 		notes = append(notes, word["source_none"])
 	case some > 0:
 		notes = append(notes, m.t.fill("source_partly", "n", n, "some", general(float64(some)), "total", all))
@@ -631,10 +632,18 @@ func (m *Model) planDrawing(storey string, scale float64, markers []Marker) *dra
 		m.plot(p.Canvas, m.house(), plotStyle{color: pale})
 		p.under(first)
 	}
-	if low, _ := p.Canvas.bounds(); math.IsInf(low[0], 0) {
-		// nothing has an outline, and a drawing without anything is dropped together with its notes: the sheet says
-		// so instead, and the notes below name the found lines of the storey
-		p.Canvas.write(0, 0, m.t.word["no_outline"], p.textHeight())
+	// A drawing without anything is dropped together with its notes, and marks or posts alone explain nothing.
+	low, high := p.Canvas.bounds()
+	nothing := math.IsInf(low[0], 0)
+	if nothing {
+		low, high = p2{}, p2{}
+	}
+	if nothing || m.withoutOutline(p.storey) {
+		var spots []spot
+		for _, up := range []float64{0, 10, -10, 20, -20} {
+			spots = append(spots, spot{p2{(low[0] + high[0]) / 2, (low[1]+high[1])/2 + p.mm(up)}, m.t.word["no_outline"], 0})
+		}
+		p.place(spots, lettering{style: sheetText, mask: true})
 	}
 	d := &drawing{
 		canvas: p.Canvas, title: m.t.word["plan"] + " " + m.name(m.storey[storey].Named), name: "plan-" + shortID(storey, "s-"),
@@ -643,7 +652,7 @@ func (m *Model) planDrawing(storey string, scale float64, markers []Marker) *dra
 	if len(p.used) > 0 {
 		d.blocks = []*Canvas{m.materialLegend(p.used)}
 	}
-	d.notes = append(m.lostLines(storey, ""), m.leftOut()...)
+	d.notes = slices.Concat(m.lostLines(storey, ""), m.withoutSheet(), m.leftOut())
 	return d
 }
 
