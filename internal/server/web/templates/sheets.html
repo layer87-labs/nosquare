@@ -37,7 +37,8 @@
   <h2>{{.T "drawings.title"}}</h2>
   <p class="muted">{{.T "drawings.about"}}</p>
   <form method="get" action="/buildings/{{$b.ID}}/drawings/pdf" class="stack">
-    <label>{{.T "drawings.type"}} <select name="type">{{range .Data.Drawings}}<option value="{{.}}">{{$.T (print "drawing." .)}}</option>{{end}}</select></label>
+    <fieldset class="pictures"><legend>{{.T "drawings.type"}}</legend>
+      {{range $i, $type := .Data.Drawings}}<label><input type="radio" name="type" value="{{$type}}"{{if not $i}} checked{{end}}><span class="picture"><img src="/buildings/{{$b.ID}}/drawings/pictures" class="nr{{$i}}" alt="" loading="lazy"></span><span>{{$.T (print "drawing." $type)}}</span></label>{{end}}</fieldset>
     <label>{{.T "sheets.storey"}} <span class="muted">{{.T "drawings.storey_about"}}</span> <select name="storey"><option value="">{{.T "sheets.all_storeys"}}</option>{{range .Data.Storeys}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
     <label class="tick"><input type="checkbox" name="furniture" value="on"><span>{{.T "drawings.furniture"}}</span></label>
     <label class="tick"><input type="checkbox" name="plot" value="on"><span>{{.T "drawings.plot"}}</span></label>

@@ -541,16 +541,7 @@ func (j *job) drawing(ctx context.Context, now *state) (*Result, error) {
 	if !slices.Contains(Drawings, args.Type) {
 		return nil, fault.New(fault.Usage, "type", "no such type of drawing; known: %s", strings.Join(Drawings, ", "))
 	}
-	board.Attach(now.b, now.result)
-	data, err := canon.JSON(now.result.Geometry)
-	if err != nil {
-		return nil, err
-	}
-	g, err := draw.Parse(data) // a drawing shows what every other reader gets
-	if err != nil {
-		return nil, err
-	}
-	m, err := draw.New(ctx, g, j.Input.Tool.Language, 0)
+	m, err := j.drawable(ctx, now)
 	if err != nil {
 		return nil, err
 	}
@@ -580,6 +571,32 @@ func (j *job) drawing(ctx context.Context, now *state) (*Result, error) {
 		return nil, err
 	}
 	return &Result{Document: out.Bytes(), Answer: json.RawMessage("{}")}, nil
+}
+
+func (j *job) drawable(ctx context.Context, now *state) (*draw.Model, error) {
+	board.Attach(now.b, now.result)
+	data, err := canon.JSON(now.result.Geometry)
+	if err != nil {
+		return nil, err
+	}
+	g, err := draw.Parse(data) // a drawing shows what every other reader gets
+	if err != nil {
+		return nil, err
+	}
+	return draw.New(ctx, g, j.Input.Tool.Language, 0)
+}
+
+// pictures are the Drawings in small, all in one SVG.
+func (j *job) pictures(ctx context.Context, now *state) (*Result, error) {
+	m, err := j.drawable(ctx, now)
+	if err != nil {
+		return nil, err
+	}
+	picture, err := m.Previews(ctx, Drawings...)
+	if err != nil {
+		return nil, err
+	}
+	return &Result{Document: picture, Answer: json.RawMessage("{}")}, nil
 }
 
 // lastObserved is the day of the last measurement, or empty.

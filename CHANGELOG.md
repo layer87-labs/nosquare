@@ -4,6 +4,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ## Unreleased
 
+- Drawings: the choice of a drawing shows a small picture of each kind for this very building. They are made in one go when somebody scrolls to them, and kept.
 - The page of a building begins with the three things most people come for: measure rooms, record a line, look up a fuse. An empty building shows the first three steps instead. Uploading files moved to the settings.
 - An AI client can begin a circuit or a network of pipes with `edit_model` (`kind: system`). Before, a building that was created on the server could get neither a distribution board nor a cable. Devices that are dictated without their place go on in the next row when one is full.
 - Walls of the lowest storeys are drawn when the height of the next storey is not known yet, as after entering a floor plan.

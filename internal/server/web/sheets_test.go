@@ -105,6 +105,13 @@ func TestPaperRights(t *testing.T) {
 	base := "/buildings/" + house
 	sheet := viewer.pdf(base + "/sheets/pdf?room=r-living&everything=on")
 	viewer.pdf(base + "/drawings/pdf?type=plan&storey=s-ground")
+	pictures := viewer.get(base + "/drawings/pictures") // before the stranger asks, so they are kept already
+	if pictures.Status != http.StatusOK || pictures.Header.Get("Content-Type") != "image/svg+xml" || !strings.Contains(pictures.Body, "<path") {
+		t.Errorf("pictures: %d, %.100s", pictures.Status, pictures.Body)
+	}
+	if a := ada.get(base + "/drawings/pictures"); a.Body != pictures.Body || a.Header.Get("ETag") != pictures.Header.Get("ETag") {
+		t.Error("the same version has other pictures")
+	}
 	if page := viewer.get(base + "/sheets"); page.Status != http.StatusOK || strings.Contains(page.Body, `type="file"`) {
 		t.Errorf("a viewer is offered to upload (%d)", page.Status)
 	}
@@ -114,7 +121,7 @@ func TestPaperRights(t *testing.T) {
 	if a := viewer.post(base+"/sheets/values", "values", "[]"); a.Status != http.StatusForbidden {
 		t.Errorf("a viewer stores: %d", a.Status)
 	}
-	for _, path := range []string{"/sheets", "/sheets/pdf", "/drawings/pdf"} {
+	for _, path := range []string{"/sheets", "/sheets/pdf", "/drawings/pdf", "/drawings/pictures"} {
 		if a := stranger.get(base + path); a.Status != http.StatusNotFound {
 			t.Errorf("a stranger gets %d for %s", a.Status, path)
 		}

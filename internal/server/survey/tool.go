@@ -43,6 +43,7 @@ const (
 	ToolSheet    = "sheet"
 	ToolReturned = "returned"
 	ToolDraw     = "draw"
+	ToolPictures = "pictures" // small ones of all Drawings
 	// see quantities.go
 	ToolQuantities = "quantities"
 	ToolCounted    = "counted" // the same for a page or as a file
@@ -138,6 +139,8 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 		return j.returned(ctx, now)
 	case ToolQuantities, ToolCounted:
 		return j.quantities(ctx, now)
+	case ToolPictures:
+		return j.pictures(ctx, now)
 	case ToolDraw:
 		return j.drawing(ctx, now)
 	case ToolTodo:
