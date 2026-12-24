@@ -287,7 +287,7 @@ export class NosquareViewer extends HTMLElement {
   private build() {
     const model = this.model!;
     if (this.hasAttribute('still')) return this.picture(model);
-    const keep = this.engine ? { lit: this.engine.lit, overrides: this.engine.overrides, hidden: this.engine.hidden } : null;
+    const keep = this.engine ? { lit: this.engine.lit, shut: this.engine.shut, overrides: this.engine.overrides, hidden: this.engine.hidden } : null;
     this.teardown();
     const ui = (this.ui = this.createUi(model));
     this.root.replaceChildren(ui.root);
@@ -394,14 +394,16 @@ export class NosquareViewer extends HTMLElement {
       measure: tool('ruler', 'measure', t.measure, () => this.setTool('measure'), 'L'),
       controls: tool('relation', 'controls', t.controlsHint, () => this.patch({ controls: !this.state.controls }), 'R'),
       demo: tool('lamp', 'demo', t.demo, () => this.setTool('demo'), 'O'),
+      shutters: tool('shutter', 'shutters', t.shutter.all, () => this.toggleAllShutters(), 'J'),
     };
     toggles.cover.classList.add('extra');
+    const shutters = model.shutters.length > 0;
     const hasLamps = [...model.entities.keys()].some((id) => model.isLamp(id));
     const sep = () => h('span', { class: 'sep' });
     const dock = h('div', { class: 'dock card', role: 'toolbar', 'aria-label': t.view },
       h('div', { class: 'group', role: 'radiogroup', 'aria-label': t.view }, views.orbit, views.top, embed ? null : views.walk), sep(),
       h('div', { class: 'group extra', role: 'radiogroup', 'aria-label': t.display }, modes.solid, modes.xray, embed ? null : modes.wire), h('span', { class: 'sep extra' }),
-      h('div', { class: 'group' }, toggles.cover, ...(embed ? [] : [toggles.section, toggles.dims, toggles.labels, toggles.measure, model.controls.length ? toggles.controls : null, hasLamps ? toggles.demo : null]), tool('home', 'home', t.home, () => this.goHome(), 'H')));
+      h('div', { class: 'group' }, toggles.cover, ...(embed ? [] : [toggles.section, toggles.dims, toggles.labels, toggles.measure, model.controls.length ? toggles.controls : null, hasLamps ? toggles.demo : null, shutters ? toggles.shutters : null]), tool('home', 'home', t.home, () => this.goHome(), 'H')));
 
     const tree = treePanel(model, this.language, {
       select: (id) => this.reveal(id), focus: (id) => this.focusRoom(id), storey: (id) => this.showStorey(id), patch: (p) => this.patch(p), only: (ids) => this.onlySystems(ids), scope: (scope) => this.setScope(scope),
@@ -694,6 +696,20 @@ export class NosquareViewer extends HTMLElement {
     const { lamps, openings } = busy(this.model, this.now);
     this.mark([...lamps, ...openings]);
   }
+  private toggleShutter(id: string) {
+    const { shut } = this.engine!;
+    if (!shut.delete(id)) shut.add(id);
+    this.engine!.restyle();
+    this.render(true);
+  }
+  /** Opens all as soon as one is closed. */
+  private toggleAllShutters() {
+    const { shut } = this.engine!;
+    if (shut.size) shut.clear();
+    else for (const id of this.model!.shutters) shut.add(id);
+    this.engine!.restyle();
+    this.render(true);
+  }
   private toggleAllLamps() {
     if (this.now) return;
     const e = this.engine!;
@@ -736,7 +752,7 @@ export class NosquareViewer extends HTMLElement {
     ui.explode.setAttribute('aria-pressed', String(state.explode));
     for (const [k, b] of Object.entries(ui.views)) b.setAttribute('aria-checked', String(k === state.view));
     for (const [k, b] of Object.entries(ui.modes)) b.setAttribute('aria-checked', String(k === state.mode));
-    const pressed = { cover: state.cover, section: this.sectionOpen, dims: state.dims, labels: state.labels, measure: this.tool === 'measure', controls: state.controls, demo: this.tool === 'demo' };
+    const pressed = { cover: state.cover, section: this.sectionOpen, dims: state.dims, labels: state.labels, measure: this.tool === 'measure', controls: state.controls, demo: this.tool === 'demo', shutters: this.engine!.shut.size > 0 };
     for (const [k, b] of Object.entries(ui.toggles)) b.setAttribute('aria-pressed', String(pressed[k as keyof typeof pressed]));
     ui.crumb.hidden = !state.room;
     if (state.room) ui.crumb.replaceChildren(h('span', {}, model.roomName(state.room, this.language)), icon('close', 14));
@@ -806,7 +822,7 @@ export class NosquareViewer extends HTMLElement {
     const same = ui.detail.dataset.for === e.id;
     ui.detail.dataset.for = e.id;
     ui.detail.replaceChildren(detailPanel(e, {
-      model, format: ui.format, lang: this.language, room: state.room, storey: state.storey, trace: this.trace, scope: this.scope, spot: this.spot, lit: this.engine!.lit, live: this.now && { now: this.engine!.live.get(e.id) },
+      model, format: ui.format, lang: this.language, room: state.room, storey: state.storey, trace: this.trace, scope: this.scope, spot: this.spot, lit: this.engine!.lit, shut: this.engine!.shut, live: this.now && { now: this.engine!.live.get(e.id) },
       actions: {
         select: (id) => this.reveal(id),
         focus: (room) => (room ? this.focusRoom(room) : this.leaveRoom()),
@@ -814,6 +830,7 @@ export class NosquareViewer extends HTMLElement {
         hide: (id) => { this.engine!.hidden.add(id); this.patch({ sel: null }); },
         close: () => { this.patch({ sel: null }); ui.canvas.focus({ preventScroll: true }); },
         toggle: (id) => this.toggleLamps(id),
+        shutter: (id) => this.toggleShutter(id),
         showRun: () => this.patch({ storey: null, room: null, mode: 'xray', cam: null, view: 'orbit' }, true),
         show: (ids) => {
           this.engine!.traced = new Set(ids);
@@ -998,6 +1015,7 @@ export class NosquareViewer extends HTMLElement {
       '/': () => this.openPalette(), b: () => this.toggleSide(), 1: () => this.setView('orbit'), 2: () => this.setView('top'), 3: () => this.setView('walk'),
       4: () => this.patch({ mode: 'solid' }), 5: () => this.patch({ mode: 'xray' }), 6: () => this.patch({ mode: 'wire' }), c: () => this.patch({ cover: !this.state.cover }),
       v: () => this.toggleSection(), m: () => this.toggleDims(), n: () => this.patch({ labels: !this.state.labels }), l: () => this.setTool('measure'), r: () => this.patch({ controls: !this.state.controls }),
+      ...(this.model?.shutters.length ? { j: () => this.toggleAllShutters() } : {}),
       o: () => this.setTool('demo'), h: () => this.goHome(), x: () => this.patch({ explode: !this.state.explode, storey: null, room: null, cam: null, view: 'orbit' }, true),
     };
     if (this.hasAttribute('embed') || !run[key] || (walk && 'wasdqe'.includes(key))) return;
@@ -1054,6 +1072,7 @@ export class NosquareViewer extends HTMLElement {
       { label: `${t.colorBy}: ${t.natural}`, icon: 'layers', run: () => this.patch({ color: 'natural' }) },
       { label: t.controls, icon: 'relation', keys: 'R', run: () => this.patch({ controls: !this.state.controls }) },
       ...(this.now ? [] : [{ label: t.demoAll, icon: 'lamp', run: () => this.toggleAllLamps() } as Command]),
+      ...(model.shutters.length ? [{ label: t.shutter.all, icon: 'shutter', keys: 'J', run: () => this.toggleAllShutters() } as Command] : []),
       { label: t.copyLink, icon: 'link', run: () => this.copyLink() },
     ];
     ui.palette.open(model, this.language, commands, (id) => this.reveal(id));
@@ -1072,7 +1091,7 @@ interface Ui {
   menu: HTMLButtonElement;
   views: Record<View, HTMLButtonElement>;
   modes: Record<Mode, HTMLButtonElement>;
-  toggles: Record<'cover' | 'section' | 'dims' | 'labels' | 'measure' | 'controls' | 'demo', HTMLButtonElement>;
+  toggles: Record<'cover' | 'section' | 'dims' | 'labels' | 'measure' | 'controls' | 'demo' | 'shutters', HTMLButtonElement>;
   tree: HTMLElement;
   layers: LayersPanel;
   colors: HTMLElement;

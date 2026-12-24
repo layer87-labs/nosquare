@@ -299,6 +299,7 @@ type Opening struct {
 	Sashes      []building.Sash `json:"sashes,omitempty"`
 	Walls       []string        `json:"walls,omitempty"` // when it goes through several storeys
 	Storeys     []string        `json:"storeys,omitempty"`
+	Shutter     *Shutter        `json:"shutter,omitempty"`
 	Props       map[string]any  `json:"props"`
 	State       building.State  `json:"state"`
 	Provenance  Provenance      `json:"provenance"`
@@ -387,6 +388,7 @@ type Element struct {
 	Opening        string         `json:"opening,omitempty"`
 	Object         string         `json:"object,omitempty"` // key in objects; solids is empty then
 	On             *OnRoof        `json:"on,omitempty"`     // a roof window: the plane it lies in
+	Shutter        *Shutter       `json:"shutter,omitempty"`
 	Props          map[string]any `json:"props"`
 	State          building.State `json:"state"`
 	Provenance     Provenance     `json:"provenance"`

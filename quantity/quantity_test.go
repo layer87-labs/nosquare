@@ -15,6 +15,7 @@ import (
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/property"
 	"github.com/layer87-labs/nosquare/quantity"
 	"github.com/layer87-labs/nosquare/storage"
@@ -511,5 +512,28 @@ func TestCampus(t *testing.T) {
 		if strings.HasPrefix(what, geometry.VehicleType) {
 			t.Error("a parked car is on the list")
 		}
+	}
+}
+
+func TestAPlannedShutterIsNotCountedAsOneThatIsThere(t *testing.T) {
+	h := houses.Example(t, "detached-house")
+	for param, value := range map[string]string{"core.shutter": "roller", "core.shutter_state": "planned"} {
+		h.Add(houses.Row{"kind": "property", "target": "op-kitchen-south", "param": param, "value": value})
+	}
+	h.Add(houses.Row{"kind": "property", "target": "op-kitchen-east", "param": "core.shutter", "value": "roller"})
+	b, g := load(t, h)
+	list, err := quantity.Of(b, g, quantity.Selection{}, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := map[string]string{}
+	for _, l := range list.Lines {
+		if len(l.Objects) == 1 && strings.HasPrefix(l.Objects[0], "op-kitchen-") {
+			found[l.Objects[0]] = strings.Join(l.Details, "; ")
+		}
+	}
+	if south, east := found["op-kitchen-south"], found["op-kitchen-east"]; !strings.Contains(south, "Roller shutter (planned)") ||
+		!strings.Contains(east, "Roller shutter") || strings.Contains(east, "planned") {
+		t.Errorf("%q", found)
 	}
 }

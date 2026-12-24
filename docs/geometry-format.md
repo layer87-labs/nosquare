@@ -1,4 +1,4 @@
-# geometry.json, format 1.7
+# geometry.json, format 1.8
 
 The contract between the core and every view (viewer, drawings, exports). The authority is the JSON Schema
 [`schema/geometry.schema.json`](../schema/geometry.schema.json); every field has its meaning there. This page explains the ideas behind it. Real files: `examples/*/derived/geometry.json`.
@@ -13,6 +13,8 @@ The contract between the core and every view (viewer, drawings, exports). The au
 **1.1** adds `ceiling.void`, `storeys[].outline_parts`, `types[].outdoor` and the ceiling kind `roof`. The first three are present only where they apply.
 
 **1.7** adds what lies on a roof. `roofs[].planes[].holes` are the roof windows cut into a plane, on its top surface; `ring` and `underside` stay uncut. Elements in or on a slope have `on` with `roof` and `plane`. `solar` lists fields of equal solar panels: `size` as they lie (along the roof, up the slope), `pitch_deg`, `azimuth_deg` as for the plane, `panels` with `row`, `column` and `solid`, `without` for the places left out, `unmet` for the number of places left out by hand on which no panel would lie, `collides` with what lies where panels are that are there already, and `kept_free` with the outline of what they go around. `around` lists buildings and trees next door that only cast shade: `position`, `size` and `solids` as for things on the plot, a tree without solids. `building` has `latitude` and `north_provenance`, which says whether north is measured, read off a plan or assumed.
+
+**1.8** adds shutters and blinds outside. `openings[].shutter` (and `elements[].shutter` of a roof window, without a drawing) has `kind`, `box`, `access`, `drive`, `side`, `state` and `measures` with what is known. `curtain` is what it covers when it is closed, on the outer face. `box_solid` is there only when place, height and depth of the box are known. `assumed` says what of the two nobody has measured: `curtain_place` how far out the curtain runs, `box_place` where exactly the box sits, `box_width` that it is as wide as the opening. A building without shutters is still written as 1.7, byte by byte as before.
 
 **1.6** adds on things that stand on the plot `object` and `direction`, for those made from a template: `object` is a key into `objects` as for elements in the house, `solids` is then empty, `position` is the middle of the back, `direction` runs along it and the front lies to the left. Rows of parking spaces have `marks`, the lines between the spaces.
 

@@ -500,6 +500,9 @@ func (w *work) storey(s *building.Storey, rooms []*Room) *Storey {
 func (w *work) summary() {
 	b, g := w.b, w.out
 	g.Format, g.Version = nosquare.GeometryFormat, nosquare.GeometryVersion
+	if !g.shutters() {
+		g.Version = "1.7" // without them nothing has changed, and the file stays as it was
+	}
 	g.Generator = Generator{"nosquare", nosquare.Version, w.options.Solver.Name()}
 	g.InputHash, g.Locale = b.InputHash(), b.Config.Locale
 	g.Units = Units{"mm", "deg", "m2", "m3"}
@@ -560,6 +563,11 @@ func (g *Geometry) bounds() [2]Point3 {
 	add, addSolids := b.add, b.addSolids
 	for _, x := range g.Walls {
 		addSolids(x.Solids)
+	}
+	for _, x := range g.Openings {
+		if x.Shutter != nil && x.Shutter.BoxSolid != nil {
+			addSolids([]Solid{*x.Shutter.BoxSolid})
+		}
 	}
 	for _, x := range g.Slabs {
 		addSolids(x.Solids)
