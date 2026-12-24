@@ -1,0 +1,851 @@
+package survey
+
+import (
+	"cmp"
+	"context"
+	"math"
+	"slices"
+	"strconv"
+
+	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/canon"
+	"github.com/layer87-labs/nosquare/fault"
+	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/i18n"
+	"github.com/layer87-labs/nosquare/internal/plane"
+	"github.com/layer87-labs/nosquare/observation"
+	"github.com/layer87-labs/nosquare/planning"
+	"github.com/layer87-labs/nosquare/storage"
+)
+
+// A simple roof typed in by hand: a gable roof with its ridge in the middle, or a shed roof, over a house with four
+// sides. What somebody has given is kept as dimensions of the roof, each with its source, and the corners are computed
+// from it and from the walls. A roof that did not come from here, or that somebody has changed since, is only shown.
+
+const (
+	ToolRoofPage = "roof_page"  // what the form needs, and the roof that is there
+	ToolRoofForm = "roof_write" // makes the roof or changes it
+
+	roofType      = "core:roof"
+	roofFile      = "model/elements/roof.yaml"
+	roofChoice    = "core.simple_roof" // property of a roof made here: what was chosen in the form
+	roofWriter    = "form"             // instrument of its corners
+	roofThickness = 200.0              // what the geometry takes while nobody knows it
+	lowestPitch   = 3.0
+	steepestPitch = 75.0
+)
+
+// Shapes and ways to measure a height.
+const (
+	RoofGable   = "gable"
+	RoofShed    = "shed"
+	RoofInside  = "inside"  // from the floor to the slope that one sees in the room, at the inner side of the wall
+	RoofOutside = "outside" // to the top of the covering, at the outer side of the wall
+)
+
+// The values of the form.
+const (
+	RoofEaves     = "eaves"
+	RoofRidge     = "ridge" // of a shed roof: at the high wall
+	RoofPitch     = "pitch"
+	RoofOverhang  = "overhang"
+	RoofSides     = "sides" // overhang everywhere but at the eaves
+	RoofThickness = "thickness"
+)
+
+// RoofValues are all of them in the order of the form.
+var RoofValues = []string{RoofEaves, RoofRidge, RoofPitch, RoofOverhang, RoofSides, RoofThickness}
+
+var roofLimits = map[string][2]float64{RoofEaves: {0, 30_000}, RoofRidge: {0, 40_000}, RoofPitch: {lowestPitch, steepestPitch},
+	RoofOverhang: {0, 3000}, RoofSides: {0, 3000}, RoofThickness: {20, 1000}}
+
+// roofParam is the name of a value in the files.
+func roofParam(value, heights string) string {
+	switch {
+	case value == RoofEaves || value == RoofRidge:
+		return value + map[string]string{RoofInside: "_height_inside", RoofOutside: "_height"}[heights]
+	case value == RoofSides:
+		return "overhang_sides"
+	}
+	return value
+}
+
+// RoofArgs are what somebody types in. What is missing from Values is not known.
+type RoofArgs struct {
+	Shape   string               `json:"shape"`
+	Heights string               `json:"heights"`
+	From    string               `json:"from,omitempty"` // the storey from whose floor the heights count; default: the top one
+	Over    string               `json:"over,omitempty"` // the storey whose outline the roof covers; needed when they differ
+	Eaves   string               `json:"eaves"`          // letter of the side with the eaves, or of one of the two
+	Values  map[string]RoofValue `json:"values"`
+}
+
+// RoofValue is a length in mm, or the pitch in degrees, and where it comes from: survey, plan or assumption.
+type RoofValue struct {
+	Value  float64 `json:"value"`
+	Source string  `json:"source"`
+}
+
+// RoofPageArgs choose the outline to show.
+type RoofPageArgs struct {
+	Over string `json:"over,omitempty"`
+}
+
+// RoofPage is what ToolRoofPage answers.
+type RoofPage struct {
+	// Obstacle says why there can be no roof yet: rooms, apart, wings or height.
+	Obstacle string       `json:"obstacle,omitempty"`
+	Storeys  []Object     `json:"storeys"`         // whose floor is known, from the top; the first one carries the roof
+	Empty    []Object     `json:"empty,omitempty"` // above it, without rooms
+	Covers   []RoofCover  `json:"covers,omitempty"`
+	Over     string       `json:"over,omitempty"`  // the outline that Sides belong to; empty: to be chosen from Covers
+	Sides    []RoofEdge   `json:"sides,omitempty"` // four
+	Rooms    []FloorRoom  `json:"rooms,omitempty"`
+	Openings [][2]P2      `json:"openings,omitempty"`
+	Basis    string       `json:"basis,omitempty"` // provenance of length and width of the house
+	Roof     *PresentRoof `json:"roof,omitempty"`
+}
+
+// P2 is a place on the plan in mm.
+type P2 = [2]float64
+
+// RoofCover is an outline that a roof could lie over.
+type RoofCover struct {
+	Object
+	Width float64 `json:"width"`
+	Depth float64 `json:"depth"`
+}
+
+// RoofEdge is a side of the house, seen from outside from its left corner.
+type RoofEdge struct {
+	Letter string  `json:"letter"`
+	From   P2      `json:"from"`
+	To     P2      `json:"to"`
+	Length float64 `json:"length"`
+}
+
+// PresentRoof is the roof that is there.
+type PresentRoof struct {
+	ID     string `json:"id"`
+	Name   string `json:"name,omitempty"`
+	Simple bool   `json:"simple"` // the form can change it
+	// Args are what somebody gave, with Simple only.
+	Args     *RoofArgs `json:"args,omitempty"`
+	Pitch    float64   `json:"pitch,omitempty"` // computed
+	Moved    bool      `json:"moved,omitempty"` // the walls or a value have changed since
+	Carries  bool      `json:"carries,omitempty"`
+	Sloping  []string  `json:"sloping,omitempty"`   // names of the rooms that it cuts into
+	FromName string    `json:"from_name,omitempty"` // of the storey
+}
+
+// roofPlace is the house as a rectangle: along the eaves and across them.
+type roofPlace struct {
+	corner plane.P2 // left end of the eaves, seen from outside
+	u, n   plane.P2
+	length float64
+	width  float64
+}
+
+func (p roofPlace) at(along, across float64) plane.P2 {
+	return p.corner.Add(along, p.u).Add(across, p.n)
+}
+
+func (p roofPlace) across(q plane.P2) float64 { return q.Sub(p.corner).Dot(p.n) }
+
+// fourSides are those of the box around an outline, along its longest side, with the letters that the page for solar panels uses.
+func fourSides(ring plane.Ring) (sides []roofPlace, ok bool) {
+	edges := planning.SidesOf(ring)
+	if len(edges) < 3 {
+		return nil, false
+	}
+	longest := edges[0]
+	for _, e := range edges {
+		if e.Length > longest.Length+1 {
+			longest = e
+		}
+	}
+	u := plane.Unit(longest.From, longest.To)
+	// the side that comes nearest to the direction of side A gets its letter
+	first := plane.Unit(edges[0].From, edges[0].To)
+	for range 3 {
+		if u.Dot(first) > math.Sqrt2/2-1e-9 {
+			break
+		}
+		u = plane.Left(u)
+	}
+	for range 4 {
+		n := plane.Left(u)
+		low, high := plane.P2{math.Inf(1), math.Inf(1)}, plane.P2{math.Inf(-1), math.Inf(-1)}
+		for _, p := range ring {
+			a, b := p.Dot(u), p.Dot(n)
+			low, high = plane.P2{min(low[0], a), min(low[1], b)}, plane.P2{max(high[0], a), max(high[1], b)}
+		}
+		sides = append(sides, roofPlace{corner: plane.P2{}.Add(low[0], u).Add(low[1], n), u: u, n: n, length: high[0] - low[0], width: high[1] - low[1]})
+		u = n
+	}
+	// a bay or a crooked wall is no wing
+	return sides, math.Abs(ring.DoubleArea())/2 >= 0.93*sides[0].length*sides[0].width
+}
+
+const roofLetters = "ABCD"
+
+// roofBase is the part of a building that a roof needs.
+type roofBase struct {
+	page   *RoofPage
+	top    *geometry.Storey
+	floors map[string]*geometry.Storey
+	sides  []roofPlace
+}
+
+func (j *job) roofBase(now *state, over string) *roofBase {
+	lang := i18n.Language(j.Input.Tool.Language)
+	b := &roofBase{page: &RoofPage{Storeys: []Object{}}, floors: map[string]*geometry.Storey{}}
+	name := func(s *geometry.Storey) Object { return Object{s.ID, cmp.Or(s.Names[lang], colorOf(s.Name), s.ID)} }
+	storeys := slices.Clone(now.result.Geometry.Storeys)
+	slices.SortStableFunc(storeys, func(x, y *geometry.Storey) int { return y.Order - x.Order })
+	for _, s := range storeys {
+		if b.top == nil && len(s.Outline) < 3 {
+			if len(s.Rooms) == 0 {
+				b.page.Empty = append(b.page.Empty, name(s))
+				continue
+			}
+			b.page.Obstacle = "apart" // rooms whose place is not known
+			return b
+		}
+		if b.top == nil {
+			b.top = s
+		}
+		if s.Elevation.Value != nil && s.Elevation.Determined {
+			b.floors[s.ID] = s
+			b.page.Storeys = append(b.page.Storeys, name(s))
+		}
+	}
+	if b.top == nil {
+		b.page.Obstacle = "rooms"
+		return b
+	}
+	if b.floors[b.top.ID] == nil {
+		b.page.Obstacle = "height"
+		return b
+	}
+	if len(b.top.OutlineParts) > 0 {
+		b.page.Obstacle = "apart"
+		return b
+	}
+	var covers []*geometry.Storey
+	found := map[string][]roofPlace{}
+	differ := false
+	for _, s := range storeys {
+		if s != b.top && (len(s.Outline) < 3 || len(s.OutlineParts) > 0 || s.Order < 0) {
+			continue
+		}
+		sides, ok := fourSides(s.Outline)
+		if !ok {
+			continue
+		}
+		covers, found[s.ID] = append(covers, s), sides
+		low, high := s.Outline.Bounds()
+		topLow, topHigh := b.top.Outline.Bounds()
+		for i := range low {
+			differ = differ || math.Abs(low[i]-topLow[i]) > 300 || math.Abs(high[i]-topHigh[i]) > 300
+		}
+	}
+	if len(covers) == 0 || found[b.top.ID] == nil && !differ {
+		b.page.Obstacle = "wings"
+		return b
+	}
+	covered := covers[0]
+	if differ {
+		covered = nil
+		for _, s := range covers {
+			b.page.Covers = append(b.page.Covers, RoofCover{name(s), math.Round(found[s.ID][0].length), math.Round(found[s.ID][0].width)})
+			if s.ID == over {
+				covered = s
+			}
+		}
+		if covered == nil {
+			return b
+		}
+	}
+	b.page.Over, b.sides = covered.ID, found[covered.ID]
+	for i, p := range b.sides {
+		b.page.Sides = append(b.page.Sides, RoofEdge{Letter: roofLetters[i : i+1], From: p.corner, To: p.at(p.length, 0), Length: math.Round(p.length)})
+	}
+	for _, r := range now.result.Geometry.Rooms {
+		if r.Storey == covered.ID && r.State != building.Removed && len(r.Polygon) > 2 {
+			room := FloorRoom{Name: harmlessText(cmp.Or(r.Names[lang], colorOf(r.Name)))}
+			for _, p := range r.Polygon {
+				room.Polygon = append(room.Polygon, []float64{p[0], p[1]})
+			}
+			b.page.Rooms = append(b.page.Rooms, room)
+		}
+	}
+	for _, o := range now.result.Geometry.Openings {
+		if o.Storey == covered.ID && o.State != building.Removed {
+			from, to := o.QuadOutside[0], o.QuadOutside[1]
+			b.page.Openings = append(b.page.Openings, [2]P2{{from[0], from[1]}, {to[0], to[1]}})
+		}
+	}
+	b.page.Basis = string(outlineBasis(now, covered.ID))
+	return b
+}
+
+// outlineBasis says how length and width of the house are known.
+func outlineBasis(now *state, storey string) observation.Provenance {
+	at := map[string]observation.Provenance{}
+	for _, p := range now.result.Geometry.Points {
+		at[p.ID] = p.Provenance
+	}
+	var found []observation.Provenance
+	for _, ring := range now.b.Storey(storey).Rings() {
+		for _, p := range ring {
+			found = append(found, at[p])
+		}
+	}
+	return observation.Weakest(found...)
+}
+
+func (a *RoofArgs) check() error {
+	if a.Shape != RoofGable && a.Shape != RoofShed {
+		return fault.New(fault.Usage, "shape", "a simple roof is a gable roof or a shed roof")
+	}
+	if a.Heights != RoofInside && a.Heights != RoofOutside {
+		return fault.New(fault.Usage, "heights", "say whether the heights were measured inside or outside")
+	}
+	for name, v := range a.Values {
+		limits, known := roofLimits[name]
+		if !known {
+			return fault.New(fault.Usage, "values", "a roof has no such measure")
+		}
+		if v.Source != "survey" && v.Source != "plan" && v.Source != "assumption" {
+			return fault.New(fault.Usage, name, "say for every measure whether it is measured, read off a plan or estimated")
+		}
+		if v.Value >= limits[0] && v.Value <= limits[1] { // not a number is never inside
+			continue
+		}
+		switch name {
+		case RoofPitch:
+			return fault.New(fault.Usage, name, "the pitch lies between %g and %g degrees", limits[0], limits[1])
+		case RoofEaves, RoofRidge:
+			return fault.New(fault.Usage, name, "a height lies between 0 and %g m", limits[1]/1000)
+		case RoofThickness:
+			return fault.New(fault.Usage, name, "a roof is between 2 cm and 1 m thick")
+		}
+		return fault.New(fault.Usage, name, "an overhang is at most 3 m")
+	}
+	_, eaves := a.Values[RoofEaves]
+	_, ridge := a.Values[RoofRidge]
+	_, pitch := a.Values[RoofPitch]
+	if !eaves || !ridge && !pitch {
+		return fault.New(fault.Usage, "values", "give the height at the eaves, and the height of the ridge or the pitch")
+	}
+	if ridge && pitch {
+		return fault.New(fault.Usage, "values", "give either the height of the ridge or the pitch, not both")
+	}
+	return nil
+}
+
+// roofPlan is a roof as it is computed from its values.
+type roofPlan struct {
+	place  roofPlace
+	points []plane.P3
+	slope  float64 // rise over run
+	drop   float64 // from the top to the underside, straight down
+}
+
+func (p *roofPlan) pitch() float64 { return plane.R1(math.Atan(p.slope) * 180 / math.Pi) }
+
+// underside is the height of the slope as one sees it in the room.
+func (p *roofPlan) underside(at plane.P2) float64 {
+	across := p.place.across(at)
+	if len(p.points) == 6 && across > p.place.width/2 {
+		across = p.place.width - across
+	}
+	return p.points[0][2] + (across-p.place.across(plane.P2{p.points[0][0], p.points[0][1]}))*p.slope - p.drop
+}
+
+// computed is where the corners of the roof are.
+func (b *roofBase) computed(now *state, a *RoofArgs) (*roofPlan, error) {
+	i := -1
+	if len(a.Eaves) == 1 {
+		for k := range b.sides {
+			if roofLetters[k] == a.Eaves[0] {
+				i = k
+			}
+		}
+	}
+	if i < 0 {
+		return nil, fault.New(fault.Usage, "eaves", "choose the side of the house with the eaves")
+	}
+	floor := b.floors[cmp.Or(a.From, b.top.ID)]
+	if floor == nil {
+		return nil, fault.New(fault.Usage, "from", "the height of this storey is not known")
+	}
+	value := func(name string) float64 { return a.Values[name].Value }
+	p := &roofPlan{place: b.sides[i]}
+	// between the two places at which the heights were taken
+	start, end := 0.0, p.place.width
+	if a.Heights == RoofInside {
+		near, far := math.Inf(1), math.Inf(-1)
+		for _, r := range now.result.Geometry.Rooms {
+			if r.Storey == b.top.ID && r.State != building.Removed {
+				for _, q := range r.Polygon {
+					near, far = min(near, p.place.across(q)), max(far, p.place.across(q))
+				}
+			}
+		}
+		start, end = max(near, 0), min(far, p.place.width)
+	}
+	if a.Shape == RoofGable {
+		start, end = min(start, p.place.width-end), p.place.width/2
+	}
+	run := end - start
+	if !(run >= 300) {
+		return nil, fault.New(fault.Usage, "eaves", "the house is too narrow on this side for a roof")
+	}
+	if v, ok := a.Values[RoofPitch]; ok {
+		p.slope = math.Tan(v.Value * math.Pi / 180)
+	} else {
+		p.slope = (value(RoofRidge) - value(RoofEaves)) / run
+		if p.slope <= 0 {
+			return nil, fault.New(fault.Usage, "values", "the highest place has to lie above the eaves")
+		}
+		if degrees := p.pitch(); degrees < lowestPitch || degrees > steepestPitch {
+			return nil, fault.New(fault.Usage, "values", "these heights give a pitch of %g degrees; a simple roof has between %g and %g. Check the heights and the side of the eaves", degrees, lowestPitch, steepestPitch)
+		}
+	}
+	thickness := roofThickness
+	if v, ok := a.Values[RoofThickness]; ok {
+		thickness = v.Value
+	}
+	p.drop = thickness * math.Hypot(1, p.slope)
+	at := *floor.Elevation.Value + value(RoofEaves) - start*p.slope // the top of the roof over the outer side of the wall
+	if a.Heights == RoofInside {
+		at += p.drop
+	}
+	over, sides := value(RoofOverhang), value(RoofSides)
+	corner := func(along, across float64) {
+		rise := across
+		if a.Shape == RoofGable {
+			rise = min(across, p.place.width-across)
+		}
+		q := p.place.at(along, across)
+		p.points = append(p.points, plane.P3{plane.R1(q[0]) + 0, plane.R1(q[1]) + 0, plane.R1(at+rise*p.slope) + 0})
+	}
+	left, right := -sides, p.place.length+sides
+	corner(left, -over)
+	corner(right, -over)
+	if a.Shape == RoofShed {
+		corner(right, p.place.width+sides)
+		corner(left, p.place.width+sides)
+	} else {
+		corner(right, p.place.width/2)
+		corner(left, p.place.width/2)
+		corner(right, p.place.width+over)
+		corner(left, p.place.width+over)
+	}
+	return p, nil
+}
+
+// cuts are the rooms under the roof whose ceiling, as far as it is known, would stick out of the slope. ridge reports
+// that the roof lies below a ceiling altogether.
+func (b *roofBase) cuts(now *state, p *roofPlan) (rooms []*geometry.Room, ridge bool) {
+	ceiling := map[string]float64{}
+	for _, x := range now.result.Geometry.Points {
+		if x.ZCeiling != nil {
+			ceiling[x.ID] = *x.ZCeiling
+		}
+	}
+	highest := p.underside(p.place.at(0, p.place.width/2))
+	if len(p.points) == 4 {
+		highest = p.underside(p.place.at(0, p.place.width))
+	}
+	for _, r := range now.result.Geometry.Rooms {
+		if r.Storey != b.top.ID || r.State == building.Removed || len(r.Polygon) == 0 {
+			continue
+		}
+		height, known := math.Inf(-1), false
+		for _, id := range now.b.Room(r.ID).Boundary {
+			if z, ok := ceiling[id]; ok {
+				height, known = max(height, z), true
+			}
+		}
+		if !known {
+			continue
+		}
+		ridge = ridge || height > highest+50
+		if slices.ContainsFunc(r.Polygon, func(q plane.P2) bool { return p.underside(q) < height-10 }) {
+			rooms = append(rooms, r)
+		}
+	}
+	return rooms, ridge
+}
+
+// presentRoof is the roof of the building, and what the form knows about it.
+func (j *job) presentRoof(b *building.Building) (*building.Element, *PresentRoof, map[string][]*observation.Observation) {
+	var roofs []*building.Element
+	for _, e := range b.Elements {
+		if (e.Type == roofType || len(e.Planes) > 0) && e.State != building.Removed {
+			roofs = append(roofs, e)
+		}
+	}
+	if len(roofs) == 0 {
+		return nil, nil, nil
+	}
+	e := roofs[0]
+	lang := i18n.Language(j.Input.Tool.Language)
+	r := &PresentRoof{ID: e.ID, Name: cmp.Or(e.Names[lang], colorOf(e.Name), i18n.T(lang, "Roof"))}
+	choice, _ := e.Props[roofChoice].(map[string]any)
+	word := func(key string) string { s, _ := choice[key].(string); return s }
+	a := &RoofArgs{Shape: word("shape"), Heights: word("heights"), From: word("from"), Over: word("over"), Values: map[string]RoofValue{}}
+	planes := map[string]int{RoofGable: 2, RoofShed: 1}[a.Shape]
+	if len(roofs) > 1 || planes == 0 || len(e.Planes) != planes || e.Placement != nil || a.Heights != RoofInside && a.Heights != RoofOutside {
+		return e, r, nil
+	}
+	ids := roofCorners(e)
+	if len(ids) != 2+2*planes {
+		return e, r, nil
+	}
+	// every corner has the one row that the form has written, and nothing else speaks of it
+	rows := map[string][]*observation.Observation{}
+	for _, o := range b.Observations {
+		if o.Kind == observation.Dimension && o.Target.ID == e.ID {
+			for _, name := range RoofValues {
+				if o.Param == roofParam(name, a.Heights) {
+					rows[name] = append(rows[name], o)
+				}
+			}
+			continue
+		}
+		for _, id := range o.Mentioned() {
+			if slices.Contains(ids, id) && o.Kind != observation.Note && o.Kind != observation.Photo {
+				rows[id] = append(rows[id], o)
+			}
+		}
+	}
+	for _, id := range ids {
+		if x := rows[id]; len(x) != 1 || x[0].Kind != observation.Coordinate || x[0].Instrument != roofWriter || len(x[0].Value) != 3 {
+			return e, r, nil
+		}
+	}
+	for _, name := range RoofValues {
+		if x := rows[name]; len(x) > 0 {
+			last := x[len(x)-1]
+			source := map[observation.Provenance]string{observation.Survey: "survey", observation.Plan: "plan"}[last.Provenance()]
+			a.Values[name] = RoofValue{last.Value.Number(), cmp.Or(source, "assumption")}
+		}
+	}
+	if a.check() != nil {
+		return e, r, nil
+	}
+	r.Simple, r.Args, r.Carries = true, a, carries(b, e)
+	return e, r, rows
+}
+
+// roofCorners are the points of a roof in the order in which the form makes them, or nothing when it has other planes.
+func roofCorners(e *building.Element) []string {
+	first := e.Planes[0].Points
+	if len(first) != 4 || e.Planes[0].ID != "1" {
+		return nil
+	}
+	if len(e.Planes) == 1 {
+		return first
+	}
+	second := e.Planes[1].Points
+	if len(second) != 4 || e.Planes[1].ID != "2" || second[0] != first[3] || second[1] != first[2] {
+		return nil
+	}
+	return slices.Concat(first, second[2:])
+}
+
+// carries reports whether something lies on the roof or hangs from it and would lose its place with another shape.
+func carries(b *building.Building, roof *building.Element) bool {
+	on := func(p *building.Placement) bool { return p != nil && p.Host.Element == roof.ID }
+	for _, e := range b.Elements {
+		if on(e.Placement) || e.Panels != nil && e.Panels.Roof == roof.ID {
+			return true
+		}
+	}
+	for _, s := range b.Systems {
+		if slices.ContainsFunc(s.Nodes, func(n *building.Node) bool { return on(n.Placement) }) {
+			return true
+		}
+	}
+	return false
+}
+
+// eavesOf finds the side of the house that the eaves of a roof run along.
+func (b *roofBase) eavesOf(points map[string]plane.P2, e *building.Element) string {
+	ids := roofCorners(e)
+	u := plane.Unit(points[ids[0]], points[ids[1]])
+	for i, s := range b.sides {
+		if s.u.Dot(u) > math.Sqrt2/2 {
+			return roofLetters[i : i+1]
+		}
+	}
+	return ""
+}
+
+func placesOf(rows map[string][]*observation.Observation, ids []string) map[string]plane.P2 {
+	at := map[string]plane.P2{}
+	for _, id := range ids {
+		at[id] = plane.P2{rows[id][0].Value[0], rows[id][0].Value[1]}
+	}
+	return at
+}
+
+func (j *job) roofPage(now *state) (*Result, error) {
+	var args RoofPageArgs
+	if err := j.Input.Tool.arguments(&args); err != nil {
+		return nil, err
+	}
+	e, present, rows := j.presentRoof(now.b)
+	over := args.Over
+	if over == "" && present != nil && present.Simple {
+		over = present.Args.Over
+	}
+	base := j.roofBase(now, over)
+	base.page.Roof = present
+	if present != nil && present.Simple {
+		if base.floors[cmp.Or(present.Args.From, "-")] == nil && present.Args.From != "" {
+			present.Args.From = ""
+		}
+		for _, s := range base.page.Storeys {
+			if base.top != nil && s.ID == cmp.Or(present.Args.From, base.top.ID) {
+				present.FromName = s.Name
+			}
+		}
+		if len(base.sides) > 0 {
+			ids := roofCorners(e)
+			present.Args.Eaves = base.eavesOf(placesOf(rows, ids), e)
+			p, err := base.computed(now, present.Args)
+			if present.Moved = err != nil; err == nil {
+				present.Pitch = p.pitch()
+				for i, id := range ids {
+					v := rows[id][0].Value
+					present.Moved = present.Moved || plane.Dist3(p.points[i], plane.P3{v[0], v[1], v[2]}) > 20
+				}
+				cut, _ := base.cuts(now, p)
+				lang := i18n.Language(j.Input.Tool.Language)
+				for _, r := range cut {
+					present.Sloping = append(present.Sloping, cmp.Or(r.Names[lang], colorOf(r.Name), r.ID))
+				}
+			}
+		}
+	}
+	return answeredWithin(base.page, visibleJSON, planBytes)
+}
+
+func (j *job) roofWrite(ctx context.Context, now *state) (*Result, error) {
+	var args RoofArgs
+	if err := j.Input.Tool.arguments(&args); err != nil {
+		return nil, err
+	}
+	if err := args.check(); err != nil {
+		return nil, err
+	}
+	old, present, rows := j.presentRoof(now.b)
+	if present != nil && !present.Simple {
+		return nil, fault.New(fault.Usage, present.ID, "this form cannot show the roof that is there, so it does not change it")
+	}
+	base := j.roofBase(now, args.Over)
+	if base.page.Obstacle != "" {
+		return nil, fault.New(fault.Usage, "roof", "the walls do not carry a simple roof yet")
+	}
+	if len(base.sides) == 0 {
+		return nil, fault.New(fault.Usage, "over", "choose the storey that the roof lies over")
+	}
+	plan, err := base.computed(now, &args)
+	if err != nil {
+		return nil, err
+	}
+	cut, below := base.cuts(now, plan)
+	if below {
+		return nil, fault.New(fault.Usage, "values", "the roof would end below the ceiling of the rooms; check the heights and the floor they count from")
+	}
+	choice := fields("shape", args.Shape, "heights", args.Heights, "from", cmp.Or(args.From, base.top.ID), "over", base.page.Over)
+
+	b := &roomBuilder{editor: newEditor(now.files), now: now, taken: map[string]bool{}} // for its ids and rows
+	var id string
+	var ids []string
+	keep := false
+	if old != nil {
+		ids = roofCorners(old)
+		keep = present.Args.Shape == args.Shape && base.eavesOf(placesOf(rows, ids), old) == args.Eaves
+		if !keep && present.Carries {
+			return nil, fault.New(fault.Usage, old.ID, "solar panels, windows or gutters are on this roof. Remove them before you give it another shape or other eaves")
+		}
+	}
+	if keep {
+		id = old.ID
+		path, list, i, err := b.find("element", id)
+		if err != nil {
+			return nil, err
+		}
+		list.Items[i].Get("props").Set(roofChoice, choice)
+		b.dirty[path] = true
+	} else {
+		if old != nil {
+			for _, x := range append([][2]string{{"element", old.ID}}, corners(ids)...) {
+				if err := b.step(step{Op: "remove", Kind: x[0], ID: x[1]}); err != nil {
+					return nil, err
+				}
+			}
+			files := b.write()
+			gone := newEditor(files)
+			if _, err := gone.forget(now.b, append(slices.Clone(ids), old.ID)); err != nil {
+				return nil, err
+			}
+			*b.editor = *newEditor(gone.files)
+			rows = nil
+		}
+		if id, ids, err = b.newRoof(args.Shape, len(plan.points), choice); err != nil {
+			return nil, err
+		}
+	}
+	if err := b.reach(base.top.ID, cut); err != nil {
+		return nil, err
+	}
+	b.roofRows(id, ids, &args, plan, observation.Provenance(base.page.Basis), rows)
+
+	files := b.write()
+	c := Change{NeedsConfirm: !j.Input.Tool.Confirmed}
+	if len(b.rows) > 0 {
+		model, err := building.Load(ctx, storage.NewMemory(files), j.Limits.building())
+		if err != nil {
+			return nil, err
+		}
+		raw, err := canon.JSON(nodes(b.rows...))
+		if err != nil {
+			return nil, err
+		}
+		if files, c.Added, _, err = j.observe(ctx, &state{files: files, b: model, result: now.result}, "roof", raw); err != nil {
+			return nil, err
+		}
+	}
+	return j.changed(ctx, now, files, c)
+}
+
+func corners(ids []string) (result [][2]string) {
+	for _, id := range ids {
+		result = append(result, [2]string{"point", id})
+	}
+	return result
+}
+
+// newRoof writes the planes over corners that have no place yet.
+func (b *roomBuilder) newRoof(shape string, corners int, choice *canon.Node) (id string, ids []string, err error) {
+	root := &canon.Node{Kind: canon.Map}
+	if b.files[roofFile] != nil {
+		if root, err = b.editor.root(roofFile); err != nil {
+			return "", nil, err
+		}
+	}
+	b.roots[roofFile], b.dirty[roofFile] = root, true
+	push := func(list string, item *canon.Node) {
+		n := root.Get(list)
+		if n == nil || n.Kind != canon.List {
+			n = nodes()
+			root.Set(list, n)
+		}
+		n.Items = append(n.Items, item)
+	}
+	id = b.free("e-roof")
+	for i := range corners {
+		p := b.free("p-" + id[2:] + "-" + strconv.Itoa(i+1))
+		ids = append(ids, p)
+		push("points", fields("id", p, "kind", "roof"))
+	}
+	name, names := "Gable roof", fields("de", "Satteldach")
+	planes := nodes(fields("id", "1", "points", ids[:4]))
+	if shape == RoofShed {
+		name, names = "Shed roof", fields("de", "Pultdach")
+	} else {
+		planes.Items = append(planes.Items, fields("id", "2", "points", []string{ids[3], ids[2], ids[4], ids[5]}))
+	}
+	push("elements", fields("id", id, "name", name, "names", names, "type", roofType, "planes", planes, "props", fields(roofChoice, choice)))
+	return id, ids, nil
+}
+
+// reach lets the outer walls of a storey go up to the roof, and the ceilings that it cuts follow it. A wall or a
+// ceiling that somebody has described otherwise stays.
+func (b *roomBuilder) reach(storey string, cut []*geometry.Room) error {
+	path, root, err := b.storeyFile(storey)
+	if err != nil {
+		return err
+	}
+	b.root = root
+	for _, w := range b.now.b.Storey(storey).Walls {
+		if w.Top == "" && slices.ContainsFunc(w.Faces, func(f building.Face) bool { return f.Outline != "" }) {
+			b.item("walls", w.ID).Set("top", canon.NewString("roof"))
+			b.dirty[path] = true
+		}
+	}
+	for _, r := range cut {
+		if ceiling := b.item("rooms", r.ID).Get("ceiling"); text(ceiling, "surface") == "level" {
+			ceiling.Set("surface", canon.NewString("roof"))
+			b.dirty[path] = true
+		}
+	}
+	return nil
+}
+
+// roofRows writes what somebody gave and the corners that follow from it. A row that says the same stays.
+func (b *roomBuilder) roofRows(id string, ids []string, a *RoofArgs, plan *roofPlan, outline observation.Provenance, rows map[string][]*observation.Observation) {
+	classes := []observation.Provenance{outline}
+	class := map[string]observation.Provenance{"survey": observation.Survey, "plan": observation.Plan}
+	doubt := statedSigma
+	// what is not known any more, or was given in another way, is taken back by a remark
+	var gone []*observation.Observation
+	for _, name := range RoofValues {
+		v, given := a.Values[name]
+		if given {
+			sigma := map[string]float64{"survey": 10, "plan": 30}[v.Source]
+			if sigma == 0 {
+				sigma = 200
+			}
+			if name == RoofPitch {
+				doubt, sigma = max(doubt, sigma), max(sigma/40, 1) // degrees
+			}
+			doubt = max(doubt, sigma)
+			classes = append(classes, cmp.Or(class[v.Source], observation.Assumed))
+			same := false
+			for _, o := range rows[name] {
+				if o.Param == roofParam(name, a.Heights) && o.Value.Number() == v.Value && o.Source == v.Source {
+					same = true
+				} else {
+					gone = append(gone, o)
+				}
+			}
+			if !same {
+				pairs := []any{"target", id, "param", roofParam(name, a.Heights), "value", v.Value, "sigma", sigma, "source", v.Source}
+				if n := len(gone); n > 0 && len(rows[name]) > 0 {
+					pairs, gone = append(pairs, "supersedes", gone[n-1].ID), gone[:n-1]
+				}
+				b.say("dimension", pairs...)
+			}
+			continue
+		}
+		gone = append(gone, rows[name]...)
+		if name == RoofOverhang || name == RoofSides {
+			classes = append(classes, observation.Assumed) // the roof goes on, nobody has said how far
+		}
+	}
+	for _, o := range gone {
+		b.say("note", "target", id, "note", "no longer given: "+o.Param, "supersedes", o.ID, "source", "statement")
+	}
+	source := map[observation.Provenance]string{observation.Survey: "survey", observation.Plan: "plan"}[observation.Weakest(classes...)]
+	for i, p := range ids {
+		q := plan.points[i]
+		pairs := []any{"at", p, "value", &canon.Node{Kind: canon.List, Items: []*canon.Node{canon.NewNumber(q[0]), canon.NewNumber(q[1]), canon.NewNumber(q[2])}},
+			"sigma", doubt, "instrument", roofWriter, "source", cmp.Or(source, "statement")}
+		if x := rows[p]; len(x) > 0 {
+			o := x[0]
+			if slices.Equal(o.Value, observation.Value{q[0], q[1], q[2]}) && o.Source == cmp.Or(source, "statement") && o.Sigma == doubt {
+				continue
+			}
+			pairs = append(pairs, "supersedes", o.ID)
+		}
+		b.say("coordinate", pairs...)
+	}
+}

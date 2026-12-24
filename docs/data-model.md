@@ -344,6 +344,20 @@ segments:
 - `catchment` in `geometry.json` is the part of the roof plane straight above the gutter, seen from above. One square metre gives **at most** one litre per millimetre of rain; what wets the roof, evaporates or overflows is not taken off, and water from a higher roof, a dormer or a valley is not in it. At an edge that two planes share there is no `catchment`.
 - The bill of quantities has metres of gutter and downpipe, the bends of the drawn way, which are assumed when no route is recorded, and brackets where `plumb.brackets` says how many there are.
 
+### Roofs entered in the browser
+
+The form of the server writes an ordinary roof: an element `core:roof` with one or two planes over its own points. What somebody typed in is kept beside it, as `dimension` observations of the roof with their own source:
+
+| `param` | what it is |
+|---|---|
+| `eaves_height_inside`, `ridge_height_inside` | from the floor to the slope, at the inner side of the wall and at the ridge, or at the high wall of a shed roof |
+| `eaves_height`, `ridge_height` | from the floor to the top of the covering, at the outer side of the wall and at the ridge or the high wall |
+| `pitch` | in degrees, in place of the ridge height |
+| `overhang`, `overhang_sides` | level, at the eaves and on the other sides |
+| `thickness` | of the roof, as for every roof |
+
+A value that nobody gave has no row. Without an overhang the roof ends at the wall. The points get `coordinate` observations with `instrument: "form"`, computed from these values and the outline; their source is that of the weakest value behind them, and `statement` when one is estimated or missing. The property `core.simple_roof` holds what was chosen: `shape`, `heights` (`inside` or `outside`), `from` (the storey whose floor the heights count from) and `over` (the storey whose outline the roof covers). The model never reads these rows and this property to place the roof, except `thickness`. A change of the points by other means is allowed; the form then leaves the roof alone.
+
 ### Roof windows and solar panels
 
 A roof window (`core:roof_window`) lies in the slope it is measured at, and the roof is open there. `width` runs level, `height` up the slope. There are two ways to say where it is:

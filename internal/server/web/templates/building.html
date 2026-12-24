@@ -16,7 +16,8 @@
 {{else}}<div class="preview">{{.Data.Plan}}<p class="muted small">{{.T "building.no_viewer"}}</p></div>{{end}}</div>
 <nav class="links" aria-label="{{.T "ways.more"}}">
   <a href="/buildings/{{$b.ID}}/todo">{{.T "todo.title"}}</a>
-  {{if $b.CanWrite}}<a href="/buildings/{{$b.ID}}/rooms/new">{{.T "rooms.title"}}</a>{{end}}
+  {{if $b.CanWrite}}<a href="/buildings/{{$b.ID}}/rooms/new">{{.T "rooms.title"}}</a>
+  <a href="/buildings/{{$b.ID}}/roof">{{.T "roof.title"}}</a>{{end}}
   <a href="/buildings/{{$b.ID}}/planning">{{.T "planning.title"}}</a>
   <a href="/buildings/{{$b.ID}}/quantities">{{.T "quantities.title"}}</a>
   <a href="/buildings/{{$b.ID}}/dig">{{.T "dig.title"}}</a>

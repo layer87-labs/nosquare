@@ -10,7 +10,7 @@ Measuring a house gives you hundreds of numbers. Entering hundreds of numbers in
 
 A language model is good at exactly this part. You stand in the kitchen and say "370, 196, 370, 197". It repeats the values, you say yes, and they are stored. It can also read a photographed measuring sheet, or an old floor plan, and list the rooms.
 
-That is why most buildings are meant to be made this way: through [MCP](https://modelcontextprotocol.io), an open protocol that lets an AI program use other programs. You can do without. Rooms, distribution boards and found lines can be entered in the browser, and a filled measuring sheet can be uploaded as a PDF.
+That is why most buildings are meant to be made this way: through [MCP](https://modelcontextprotocol.io), an open protocol that lets an AI program use other programs. You can do without. Rooms, a simple roof, distribution boards and found lines can be entered in the browser, and a filled measuring sheet can be uploaded as a PDF.
 
 ## The program itself contains no AI
 
