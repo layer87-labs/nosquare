@@ -55,6 +55,10 @@ func TestRoomsByHand(t *testing.T) {
 			t.Errorf("%s: %s %s", c.Room.Name, f.ID, f.Message)
 		}
 		files, last = r.Files, r
+		// also while the storey above has no room yet, and so no height
+		if picture, err := p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolPictures}}); err != nil || !strings.Contains(string(picture.Document), "<path") {
+			t.Fatalf("%s: no drawings: %v", c.Room.Name, err)
+		}
 	}
 	if last.Summary.Undetermined != 0 {
 		t.Errorf("%d points without a place", last.Summary.Undetermined)

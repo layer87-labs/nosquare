@@ -87,6 +87,7 @@ func New(ctx context.Context, g *geometry.Geometry, wanted string, precision flo
 	if major, _, _ := strings.Cut(g.Version, "."); !nosquare.IsGeometry(g.Format) || major != "1" {
 		return nil, fault.New(fault.Geometry, "geometry.json", "expected %s version 1.x, got %q", nosquare.GeometryFormat, g.Version)
 	}
+	g = withoutEmptyStoreys(g)
 	m := &Model{
 		g: g, language: language(wanted), kit: plane.NewKit(ctx), systems: g.Systems,
 		storey: map[string]*geometry.Storey{}, room: map[string]*geometry.Room{}, wall: map[string]*geometry.Wall{},
@@ -125,6 +126,41 @@ func New(ctx context.Context, g *geometry.Geometry, wanted string, precision flo
 		m.layers[w.ID] = m.wallLayers(w)
 	}
 	return m, m.kit.Err()
+}
+
+// withoutEmptyStoreys leaves out the storeys whose height nobody knows and that nothing stands on, as in a building
+// that is entered one storey after the other. Any other storey without a height is an error.
+func withoutEmptyStoreys(g *geometry.Geometry) *geometry.Geometry {
+	used := map[string]bool{}
+	for _, r := range g.Rooms {
+		used[r.Storey] = true
+	}
+	for _, w := range g.Walls {
+		used[w.Storey] = true
+	}
+	for _, o := range g.Openings {
+		used[o.Storey] = true
+		for _, id := range o.Storeys {
+			used[id] = true
+		}
+	}
+	for _, s := range g.Slabs {
+		used[s.Storey] = true
+	}
+	for _, e := range g.Elements {
+		used[e.Storey] = true
+	}
+	for _, y := range g.Systems {
+		for _, n := range y.Nodes {
+			used[n.Storey] = true
+		}
+	}
+	out := *g
+	out.Storeys = slices.DeleteFunc(slices.Clone(g.Storeys), func(s *geometry.Storey) bool { return s.Elevation.Value == nil && !used[s.ID] })
+	if len(out.Storeys) == 0 {
+		return g
+	}
+	return &out
 }
 
 // knowledge is how much of a room is known.

@@ -40,6 +40,7 @@ The browser is enough: measure rooms, fill distribution boards and look up what 
 
 ### Corrected
 
+- Drawings of a building whose upper storey has no room yet; until now every drawing was refused until something stood on each storey.
 - Walls of the lowest storeys are drawn when the height of the next storey is not known yet, as after entering a floor plan.
 - A colour in a type of your own has to be written as `#rgb` or `#rrggbb`; drawings take grey for anything else. Until now it got into SVG files as it was written, markup included.
 
