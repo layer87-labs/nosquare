@@ -273,6 +273,17 @@ func walkingOrder(b *building.Building, storey *building.Storey) []*building.Roo
 	return out
 }
 
+// OpeningNumbers are the numbers of windows and doors as a measuring sheet has them, on each storey from 1.
+func OpeningNumbers(b *building.Building) map[string]int {
+	numbers := map[string]int{}
+	for _, s := range b.Storeys {
+		for _, o := range numberOpenings(b, s, walkingOrder(b, s)) {
+			numbers[o.ID] = o.Number
+		}
+	}
+	return numbers
+}
+
 func numberOpenings(b *building.Building, storey *building.Storey, order []*building.Room) []*Opening {
 	rank := map[string]int{}
 	for i, r := range order {

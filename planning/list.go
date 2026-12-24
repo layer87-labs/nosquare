@@ -10,6 +10,7 @@ import (
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/i18n"
+	"github.com/layer87-labs/nosquare/survey"
 )
 
 // Note is shown wherever a plan is shown, printed or handed out.
@@ -98,6 +99,10 @@ func List(b *building.Building, g *geometry.Geometry, lang string) Plan {
 		}
 		return name
 	}
+	windows := map[string]string{} // for the motors of shutters, several of which can be in one room
+	for id, number := range survey.OpeningNumbers(b) {
+		windows[id] = i18n.T(lang, "no. %d on the measuring sheet", number)
+	}
 	floating := g.Floating()
 	// how long a line is on the way to or from a storey of unknown height is not known either
 	rises := func(floors []string) bool { return len(slices.Compact(floors)) > 1 }
@@ -133,6 +138,9 @@ func List(b *building.Building, g *geometry.Geometry, lang string) Plan {
 			piece := Piece{ID: n.ID, Name: cmp.Or(n.Names[i18n.Language(lang)], value(n.Name)), Type: n.Type, Kind: kind(n.Type, "node")}
 			if derived := nodes[n.ID]; derived != nil {
 				piece.Where = rooms[derived.Room]
+			}
+			if of, _ := n.Props[geometry.ShutterMotorOf].(string); windows[of] != "" {
+				piece.Where = strings.TrimPrefix(piece.Where+", "+windows[of], ", ")
 			}
 			sums[[2]string{piece.Kind, "pcs"}]++
 			p.Devices = append(p.Devices, piece)
