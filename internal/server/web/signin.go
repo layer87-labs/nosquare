@@ -111,7 +111,7 @@ func (s *Server) codePage(w http.ResponseWriter, r *http.Request, c *call) error
 func (s *Server) confirmCode(w http.ResponseWriter, r *http.Request, c *call) error {
 	result, err := s.Auth.ByCode(r.Context(), c.origin, r.PostFormValue("code"), s.cookie(r, browserCookie), clientHint(r), c.language)
 	if errors.Is(err, auth.ErrInvalid) {
-		s.signIns.Inc("code", "refused")
+		s.signIns.Inc(r.Context(), "code", "refused")
 		p := &Problem{Status: http.StatusForbidden, Code: "E_CODE"}
 		note(r, func(i *info) { i.code = p.Code })
 		s.render(w, c, p.Status, "code", "code.title", codeData{Address: s.typed(r), Problem: p})
@@ -123,7 +123,7 @@ func (s *Server) confirmCode(w http.ResponseWriter, r *http.Request, c *call) er
 }
 
 func (s *Server) welcome(w http.ResponseWriter, r *http.Request, c *call, way string, result auth.SignedIn) error {
-	s.signIns.Inc(way, "ok")
+	s.signIns.Inc(r.Context(), way, "ok")
 	if old := s.cookie(r, sessionCookie); old != "" { // the browser forgets it, so nobody else may use it either
 		if err := s.Auth.End(r.Context(), old); err != nil {
 			return err
@@ -187,7 +187,7 @@ func (s *Server) confirmLink(w http.ResponseWriter, r *http.Request, c *call) er
 	token, browser := r.PostFormValue("token"), s.cookie(r, browserCookie)
 	result, err := s.Auth.ByLink(r.Context(), c.origin, token, browser, clientHint(r), c.language)
 	if errors.Is(err, auth.ErrInvalid) {
-		s.signIns.Inc("link", "refused")
+		s.signIns.Inc(r.Context(), "link", "refused")
 		note(r, func(i *info) { i.code = "E_SIGN_IN_INVALID" })
 		state, err := s.Auth.Inspect(r.Context(), token, browser)
 		if err != nil {

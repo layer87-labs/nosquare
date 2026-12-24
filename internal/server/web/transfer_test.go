@@ -53,7 +53,7 @@ func reply(t *testing.T, conn net.Conn) *http.Response {
 
 func (i *instance) transfers(want string) bool {
 	for range 300 {
-		if strings.Contains(i.metrics(), "\nnosquare_transfers "+want+"\n") {
+		if strings.Contains(i.metrics(), "\nnosquare.transfers "+want+"\n") {
 			return true
 		}
 		time.Sleep(10 * time.Millisecond)

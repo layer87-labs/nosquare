@@ -70,12 +70,20 @@ func (t *Tx) Granted(ctx context.Context, email string) error {
 		where email = $1 and status = 'pending'`, email, t.actor.account)
 }
 
-// Counts describe the size of the instance.
-type Counts struct{ Accounts, Buildings, StoredBytes, AllBytes int64 }
+// Counts describe the size of the instance and how much it is used. They say nothing about whom.
+type Counts struct {
+	Accounts, Buildings, StoredBytes, AllBytes int64
+	Active, Disabled, Closed                   int64 // accounts by status
+	Used1, Used7, Used30                       int64 // active accounts used within so many days
+	WithAI                                     int64 // active accounts with a connected AI client
+	Changed7, Changed30                        int64 // buildings changed within so many days
+	Shared                                     int64 // buildings with more than one member
+	Invitations                                int64 // that are open
+}
 
-// InstanceCounts are for the metrics.
+// InstanceCounts are for the metrics and the administration, nobody else gets them.
 func (t *Tx) InstanceCounts(ctx context.Context) (Counts, error) {
-	return single[Counts](ctx, t, `select accounts, buildings, stored_bytes, instance_bytes() from instance_counts()`)
+	return single[Counts](ctx, t, `select c.accounts, c.buildings, c.stored_bytes, instance_bytes(), u.* from instance_counts() c, instance_usage() u`)
 }
 
 // AuditEntry is one line of the audit log.

@@ -119,9 +119,8 @@ func TestQueueDoesNotTellWhoHasAnAccount(t *testing.T) {
 	c := config.Config{BaseURL: &url.URL{Scheme: "http", Host: "localhost"}, Registration: config.Request, Limits: config.DefaultLimits}
 	service := &auth.Service{Store: db.Store, Config: c, Rates: auth.Rates{MailsPerAddress: 1000, MailsPerAddressDay: 1000, MailsPerAddressTotal: 1000, MailsPerNetwork: 1000, AsksPerNetwork: 1000, MailsPerNetworkDay: 1000, MailsPerAreaDay: 1000}}
 	sent := make(chan mail.Message, 100)
-	metrics := &obs.Metrics{}
 	outbox := jobs.NewOutbox(jobs.Outbox{Store: db.Store, Sender: slowRelay{sent, 200 * time.Millisecond}, Standing: service.Standing,
-		PerDay: 1000, Parallel: 8, Hold: 250 * time.Millisecond, Log: obs.NewLogger(&safeBuffer{}), Mails: metrics.Counter("m", "", "kind", "result")})
+		PerDay: 1000, Parallel: 8, Hold: 250 * time.Millisecond, Log: obs.NewLogger(&safeBuffer{}), Mails: obs.Meter{}.Counter("m", "mail", "", "kind", "result")})
 	service.Kick = outbox.Kick
 	for _, email := range []string{"victim@example.org", "attacker@example.org"} {
 		if err := db.Store.As(t.Context(), store.Auth, func(tx *store.Tx) error {
@@ -209,7 +208,7 @@ func TestAddressTakenOutOfTheConfigurationIsNoAdmin(t *testing.T) {
 	b := i.signIn("admin@example.org")
 	// the same database, a server whose configuration no longer names the address; sync_admins has not run (it runs once)
 	c := config.Config{BaseURL: &url.URL{Scheme: "http", Host: "localhost"}, Registration: config.Request, Limits: config.DefaultLimits}
-	site := web.New(web.Server{Config: c, Store: i.Store, Log: obs.NewLogger(i.Log), Metrics: &obs.Metrics{},
+	site := web.New(web.Server{Config: c, Store: i.Store, Log: obs.NewLogger(i.Log),
 		Auth: &auth.Service{Store: i.Store, Config: c, Rates: auth.RatesOf(c.Limits), Kick: func() {}}})
 	r := httptest.NewRequest("GET", "/admin", nil)
 	u, _ := url.Parse(i.URL)

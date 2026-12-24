@@ -1,144 +1,96 @@
 package obs
 
 import (
-	"fmt"
-	"io"
-	"slices"
-	"strconv"
-	"strings"
-	"sync"
+	"context"
 	"time"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/metric/noop"
 
 	"github.com/layer87-labs/nosquare/internal/server/product"
 )
 
-// Metrics keeps counters, histograms and gauges and writes them in the Prometheus text format. Labels come from a
-// fixed set of values in the code, never from a request.
-type Metrics struct {
-	mu       sync.Mutex
-	families []*Family
-}
+// Meter declares what the server counts. Values of attributes come from a fixed set in the code or are routes as they are
+// declared, never from a request: no address, name, network, id or path. The zero Meter counts nothing.
+type Meter struct{ metric.Meter }
 
-// Family is one metric with all its label values.
-type Family struct {
-	name, help, kind string
-	labels           []string
-	buckets          []float64
-	mu               sync.Mutex
-	series           map[string]*series
-	read             func() float64
-}
-
-type series struct {
-	sum     float64
-	count   uint64
-	buckets []uint64
-}
-
-func (m *Metrics) add(f *Family) *Family {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	f.name = product.MetricPrefix + f.name
-	f.series = map[string]*series{}
-	m.families = append(m.families, f)
-	return f
-}
-
-// Counter declares a number that only grows.
-func (m *Metrics) Counter(name, help string, labels ...string) *Family {
-	return m.add(&Family{name: name, help: help, kind: "counter", labels: labels})
-}
-
-// Seconds declares a histogram of durations.
-func (m *Metrics) Seconds(name, help string, labels ...string) *Family {
-	return m.add(&Family{name: name, help: help, kind: "histogram", labels: labels,
-		buckets: []float64{.005, .025, .1, .25, .5, 1, 2.5, 5, 10}})
-}
-
-// Gauge declares a value that is read when the metrics are fetched.
-func (m *Metrics) Gauge(name, help string, read func() float64) {
-	m.add(&Family{name: name, help: help, kind: "gauge", read: read})
-}
-
-func (f *Family) get(values []string) *series {
-	if len(values) != len(f.labels) {
-		panic("obs: wrong number of labels for " + f.name)
+func (m Meter) meter() metric.Meter {
+	if m.Meter == nil {
+		return noop.NewMeterProvider().Meter("")
 	}
-	pairs := make([]string, len(values))
+	return m.Meter
+}
+
+// must is for names that are written in the code: the first test finds a wrong one.
+func must[T any](instrument T, err error) T {
+	if err != nil {
+		panic("obs: " + err.Error())
+	}
+	return instrument
+}
+
+// Counter is a number that only grows.
+type Counter struct {
+	counter metric.Int64Counter
+	keys    []string
+}
+
+// Counter declares one; what it counts is a word in the singular, name goes behind the name of the product.
+func (m Meter) Counter(name, what, about string, keys ...string) Counter {
+	return Counter{must(m.meter().Int64Counter(product.MetricPrefix+name, metric.WithUnit("{"+what+"}"), metric.WithDescription(about))), keys}
+}
+
+// Inc adds one. There is a value for each key.
+func (c Counter) Inc(ctx context.Context, values ...string) { c.add(ctx, 1, values) }
+
+func (c Counter) add(ctx context.Context, n int64, values []string) {
+	if len(values) != len(c.keys) {
+		panic("obs: wrong number of values")
+	}
+	attributes := make([]attribute.KeyValue, len(values))
 	for i, v := range values {
-		pairs[i] = f.labels[i] + "=" + strconv.Quote(v)
+		attributes[i] = attribute.String(c.keys[i], v)
 	}
-	key := strings.Join(pairs, ",")
-	s, ok := f.series[key]
-	if !ok {
-		s = &series{buckets: make([]uint64, len(f.buckets))}
-		f.series[key] = s
-	}
-	return s
+	c.counter.Add(ctx, n, metric.WithAttributes(attributes...))
 }
 
-// Inc adds one to a counter.
-func (f *Family) Inc(labels ...string) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.get(labels).count++
+// Zero makes a value known before it happens for the first time. Otherwise the step from nothing to 1 is no increase for whoever
+// watches, and the first failure goes unseen.
+func (c Counter) Zero(values ...string) { c.add(context.Background(), 0, values) }
+
+// Timer is a histogram of durations.
+type Timer struct{ histogram metric.Float64Histogram }
+
+// Timer declares one with its full name, because some have a name that everybody uses.
+func (m Meter) Timer(name, about string) Timer {
+	return Timer{must(m.meter().Float64Histogram(name, metric.WithUnit("s"), metric.WithDescription(about),
+		metric.WithExplicitBucketBoundaries(.005, .01, .025, .05, .075, .1, .25, .5, .75, 1, 2.5, 5, 7.5, 10, 20)))}
 }
 
-// Observe adds a duration to a histogram.
-func (f *Family) Observe(d time.Duration, labels ...string) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	s := f.get(labels)
-	s.count++
-	s.sum += d.Seconds()
-	for i, limit := range f.buckets {
-		if d.Seconds() <= limit {
-			s.buckets[i]++
-		}
-	}
+// Observe adds a duration.
+func (t Timer) Observe(ctx context.Context, d time.Duration, attributes ...attribute.KeyValue) {
+	t.histogram.Record(ctx, d.Seconds(), metric.WithAttributes(attributes...))
 }
 
-// Write prints all metrics.
-func (m *Metrics) Write(w io.Writer) {
-	m.mu.Lock()
-	families := slices.Clone(m.families)
-	m.mu.Unlock()
-	for _, f := range families {
-		fmt.Fprintf(w, "# HELP %s %s\n# TYPE %s %s\n", f.name, f.help, f.name, f.kind)
-		if f.read != nil {
-			fmt.Fprintf(w, "%s %g\n", f.name, f.read())
-			continue
-		}
-		f.write(w)
-	}
+// Value is one value of a gauge.
+type Value struct {
+	Now        int64
+	Attributes []attribute.KeyValue
 }
 
-func (f *Family) write(w io.Writer) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	keys := make([]string, 0, len(f.series))
-	for key := range f.series {
-		keys = append(keys, key)
-	}
-	slices.Sort(keys)
-	for _, key := range keys {
-		s := f.series[key]
-		if f.kind == "counter" {
-			fmt.Fprintf(w, "%s%s %d\n", f.name, braces(key), s.count)
-			continue
-		}
-		for i, limit := range f.buckets {
-			fmt.Fprintf(w, "%s_bucket%s %d\n", f.name, braces(key, fmt.Sprintf("le=\"%g\"", limit)), s.buckets[i])
-		}
-		fmt.Fprintf(w, "%s_bucket%s %d\n", f.name, braces(key, `le="+Inf"`), s.count)
-		fmt.Fprintf(w, "%s_sum%s %g\n%s_count%s %d\n", f.name, braces(key), s.sum, f.name, braces(key), s.count)
-	}
+// Gauge declares values that are read when they are sent. Without a value there is a gap, which is right when it is not known.
+func (m Meter) Gauge(name, unit, about string, read func(context.Context) []Value) {
+	must(m.meter().Int64ObservableGauge(name, metric.WithUnit(unit), metric.WithDescription(about),
+		metric.WithInt64Callback(func(ctx context.Context, o metric.Int64Observer) error {
+			for _, v := range read(ctx) {
+				o.Observe(v.Now, metric.WithAttributes(v.Attributes...))
+			}
+			return nil
+		})))
 }
 
-func braces(pairs ...string) string {
-	pairs = slices.DeleteFunc(pairs, func(p string) bool { return p == "" })
-	if len(pairs) == 0 {
-		return ""
-	}
-	return "{" + strings.Join(pairs, ",") + "}"
+// Level is a gauge of the product with one value, such as the length of a queue.
+func (m Meter) Level(name, unit, about string, read func() int64) {
+	m.Gauge(product.MetricPrefix+name, unit, about, func(context.Context) []Value { return []Value{{Now: read()}} })
 }
