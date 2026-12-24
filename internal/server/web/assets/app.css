@@ -314,35 +314,52 @@ a.preview:hover > .btn { background: var(--hover); }
 .ask { display: grid; gap: 10px; justify-items: start; padding-top: 14px; border-top: 1px solid var(--border); }
 @media (max-width: 560px) { .people li { flex-wrap: nowrap; align-items: start; } .people .grow { flex-basis: 0; } }
 
-/* planning */
-#planning { display: grid; gap: 10px; }
-#planning .row, .planned .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* planning: the plan gets the window, the fields a narrow column beside it */
+.planning { max-width: 1888px; margin: 0 auto; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+#planning { display: grid; gap: 10px 16px; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; }
+#planning .floors { grid-column: 1 / -1; }
+#planning .row, .planned .row, .quiet { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#planning .gap { flex: 1; }
 #planning button[aria-pressed=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-#planning .plan { width: 100%; height: min(70vh, 640px); background: var(--card); border: 1px solid var(--border); border-radius: 12px; touch-action: none; user-select: none; }
-#planning .plan path, #planning .plan rect, #planning .plan circle { vector-effect: non-scaling-stroke; }
-#planning .room { fill: var(--hover); stroke: var(--border-strong); stroke-width: 1.5; }
-#planning .outline { fill: none; stroke: var(--border-strong); stroke-width: 1; }
-#planning .opening { fill: var(--card); stroke: var(--muted); stroke-width: 1; }
-#planning .tree { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2 3; }
-#planning .label, #planning .number { text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
-#planning .label { fill: var(--muted); }
-#planning .number { fill: var(--card); font-weight: 600; }
-#planning .run { fill: none; stroke: var(--fg); stroke-width: 1.5; stroke-linejoin: round; opacity: .7; pointer-events: none; }
-#planning .run.planned { stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 8 5; opacity: 1; }
-#planning .run.chosen { stroke: var(--accent); stroke-width: 3.5; stroke-dasharray: 8 5; opacity: 1; }
-#planning .knot { fill: var(--accent); }
-#planning .device { fill: var(--fg); }
-#planning .device.planned { fill: var(--card); stroke: var(--accent); stroke-width: 2; stroke-dasharray: 3 2; }
-#planning .handle { fill: var(--accent); cursor: move; }
-#planning .middle { fill: var(--card); stroke: var(--accent); stroke-width: 1.5; cursor: copy; }
-#planning .tools, #planning .points { display: grid; gap: 10px; }
-#planning .fields, .measures { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+#planning .plan { width: 100%; height: max(420px, calc(100dvh - 250px)); background: var(--card); border: 1px solid var(--border); border-radius: 12px; touch-action: none; user-select: none; }
+#planning .aside, #planning .tools, #planning #beside, #planning .fields, #planning .points, #planning .more, .measures { display: grid; gap: 10px; align-content: start; }
+#planning .aside { max-height: max(420px, calc(100dvh - 250px)); overflow: auto; padding: 2px; }
+.measures { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 #planning .fields label { display: block; }
 #planning .fields input, #planning .fields select { display: block; width: 100%; }
+#planning .chips { margin-top: 4px; }
+#planning .plan path, #planning .plan rect, #planning .plan circle { vector-effect: non-scaling-stroke; }
+#planning .room { fill: var(--hover); stroke: none; }
+#planning .wall { fill: var(--border-strong); stroke: none; }
+#planning .outline { fill: none; stroke: var(--border-strong); stroke-width: 1; }
+#planning .opening { fill: var(--card); stroke: var(--border-strong); stroke-width: 1; }
+#planning .leaf, #planning .swing { fill: none; stroke: var(--muted); stroke-width: 1.2; }
+#planning .swing { stroke-width: .8; }
+#planning .tree { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2 3; }
+#planning .label, #planning .number { text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+#planning .label { fill: var(--fg); paint-order: stroke; stroke: var(--card); stroke-width: .3em; stroke-linejoin: round; }
+#planning .number { fill: var(--card); font-weight: 600; }
+#planning .run, #planning .halo { fill: none; stroke-linejoin: round; pointer-events: none; }
+#planning .run { stroke-width: 1.2; opacity: .45; }
+#planning .halo { stroke: var(--card); stroke-width: 7; }
+#planning .run.planned { stroke-width: 3.5; stroke-dasharray: 9 5; opacity: 1; }
+#planning .run.chosen { stroke-width: 4.5; }
+#planning .device { opacity: .6; }
+#planning .device.planned { fill: var(--card); stroke-width: 2.5; stroke-dasharray: 3 2; opacity: 1; }
+#planning .handle { fill: var(--accent); cursor: move; }
+#planning .middle { fill: var(--card); stroke: var(--accent); stroke-width: 1.5; cursor: copy; }
+#planning .marked { fill: none; stroke: var(--bad); stroke-width: 2.5; pointer-events: none; }
 #planning .points { padding-left: 1.4em; margin: 0; }
 #planning .points li > * { display: inline-flex; vertical-align: middle; margin: 0 8px 0 0; }
-#planning .run.faint, #planning .device.faint { opacity: .16; }
 #planning .points input { width: 6em; }
+.planning .below { margin: 0 auto; width: 100%; max-width: 860px; }
+.caveat p { margin: 4px 0 0; }
+.quiet { gap: 8px 24px; align-items: start; }
+@media (max-width: 860px) {
+  #planning { grid-template-columns: minmax(0, 1fr); }
+  #planning .plan { height: 56dvh; }
+  #planning .aside { max-height: none; overflow: visible; }
+}
 .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0; margin: 0; list-style: none; font-size: 13px; color: var(--muted); }
 .planned { border-top: 1px solid var(--border); padding: 8px 0; }
 .planned form { margin: 0; }

@@ -92,3 +92,17 @@ func TestPlanningInTheBrowserAndByAnAI(t *testing.T) {
 		t.Error("still planned")
 	}
 }
+
+// The campus has more to draw than an answer for an AI client may hold; the page has to open all the same.
+func TestThePlanningPageOfTheLargestExampleOpens(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	a := ada.api("POST", "/buildings?name=office", archive(t, "office", nil), "Content-Type", "application/zip")
+	if a.Status != http.StatusCreated {
+		t.Fatalf("create: %d %.500s", a.Status, a.Body)
+	}
+	if page := ada.get("/buildings/" + field(t, a, "building") + "/planning"); page.Status != http.StatusOK {
+		t.Fatalf("%d %.500s", page.Status, page.Body)
+	}
+}

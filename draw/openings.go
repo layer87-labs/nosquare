@@ -209,6 +209,15 @@ func (m *Model) glazing(w *geometry.Wall) float64 {
 // leaf of a door in plan.
 type leaf struct{ hinge, closed, open p2 }
 
+// DoorLeaves is each leaf of a door seen from above: its hinge, where it rests closed and where it rests open.
+func DoorLeaves(o *geometry.Opening) [][3][2]float64 {
+	var result [][3][2]float64
+	for _, l := range doorLeaves(o) {
+		result = append(result, [3][2]float64{l.hinge, l.closed, l.open})
+	}
+	return result
+}
+
 func doorLeaves(o *geometry.Opening) []leaf {
 	if o.Hinge == nil || o.Swing == nil || *o.Swing < 0 || *o.Swing > 1 {
 		return nil

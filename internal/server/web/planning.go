@@ -1,12 +1,15 @@
 package web
 
 import (
+	"cmp"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/layer87-labs/nosquare/check"
 	"github.com/layer87-labs/nosquare/internal/server/i18n"
 	"github.com/layer87-labs/nosquare/internal/server/store"
 	"github.com/layer87-labs/nosquare/internal/server/survey"
@@ -41,13 +44,69 @@ type planningMeasure struct {
 
 type planningFinding struct {
 	Message string
-	Objects string
+	Show    string // floor|x|y of the place, "" when nobody can say
+}
+
+// finding says in words what a planned line meets, and where that is.
+func finding(language string, f check.Finding, things map[string]survey.Thing, number func(float64) string) planningFinding {
+	words := func(key string, pairs ...string) string { return i18n.T(language, "planning."+key, pairs...) }
+	var a, b survey.Thing
+	if len(f.Objects) > 0 {
+		a = things[f.Objects[0]]
+	}
+	if len(f.Objects) > 1 {
+		b = things[f.Objects[1]]
+	}
+	subject := cmp.Or(a.Name, a.Rooms, words("a_line"))
+	if a.Name == "" && a.To != "" {
+		subject = words("line_to", "kind", subject, "to", a.To)
+	}
+	var other string
+	switch b.Kind {
+	case "line", "planned":
+		if b.Name != "" {
+			other = words("thing_line", "name", b.Name)
+		} else {
+			other = words("thing_unnamed_line", "kind", b.Rooms)
+		}
+	case "found":
+		other = words("thing_found", "n", cmp.Or(b.Name, "?"))
+	case "door", "window", "passage":
+		other = strings.TrimSpace(words("thing_"+b.Kind) + " " + cmp.Or(b.Name, b.Rooms))
+	case "member":
+		other = words("thing_member", "kind", cmp.Or(b.Name, b.Rooms))
+	case "tree":
+		other = words("thing_tree")
+		if b.Name != "" {
+			other += " (" + b.Name + ")"
+		}
+	}
+	result := planningFinding{Message: subject + ": " + f.Message}
+	value := ""
+	if f.Value != nil {
+		value = number(*f.Value)
+	}
+	if _, ok := i18n.Lookup(language, "planning.says_"+f.Rule); ok && other != "" {
+		result.Message = words("says_"+f.Rule, "line", subject, "other", other, "mm", value)
+	}
+	at, known := survey.Meeting(a, b)
+	floor := b.Floor
+	if b.Kind == "line" || b.Kind == "found" {
+		floor = cmp.Or(a.Floor, b.Floor)
+	}
+	if !known && len(a.At) > 0 {
+		at, floor, known = a.At[len(a.At)/2], a.Floor, true
+	}
+	if known {
+		result.Show = fmt.Sprintf("%s|%.0f|%.0f", floor, at[0], at[1])
+	}
+	return result
 }
 
 // the words of the script
 var planningTexts = []string{"draw_line", "draw_device", "kind", "device", "size", "name", "conduit", "height", "depth", "points",
 	"start", "end", "no_device", "remove_point", "undo", "cancel", "save", "tap", "tap_device", "change_line", "height_short", "depth_short", "floor",
-	"zoom_in", "zoom_out", "fit", "quick", "not_here"}
+	"zoom_in", "zoom_out", "fit", "quick", "not_here", "more", "others", "various", "open_end"}
 
 func (s *Server) planningPage(w http.ResponseWriter, r *http.Request, c *call) error {
 	b, err := s.readable(r, c)
@@ -110,7 +169,7 @@ func (s *Server) planningPage(w http.ResponseWriter, r *http.Request, c *call) e
 		d.Lines = append(d.Lines, line)
 	}
 	for _, f := range answer.Findings {
-		d.Findings = append(d.Findings, planningFinding{f.Message, strings.Join(f.Objects, ", ")})
+		d.Findings = append(d.Findings, finding(c.language, f, answer.Things, number))
 	}
 	s.render(w, c, http.StatusOK, "planning", "planning.title", d)
 	return nil
