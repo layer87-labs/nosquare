@@ -15,7 +15,7 @@ import (
 	"github.com/layer87-labs/nosquare/internal/server/store"
 )
 
-func open(c *config.Config) { c.Registration = config.Open }
+func open(c *config.Config) { c.Registration, c.TermsURL = config.Open, "https://example.org/terms" }
 
 // ask types an address in somewhere and tells what the server answers.
 func (b *browser) ask(ip, email string) int {
@@ -38,7 +38,7 @@ func TestSignInIsSignUp(t *testing.T) {
 	i := start(t, open)
 	b := i.browser()
 	page := b.get("/sign-in").Body
-	if !strings.Contains(page, "Sign in or start") || strings.Contains(page, "request-access") {
+	if !strings.Contains(page, "Sign in or start") || !strings.Contains(page, `What applies here: <a href="https://example.org/terms"`) || strings.Contains(page, "request-access") {
 		t.Errorf("sign-in page: %s", page)
 	}
 	b.post("/sign-in", "email", "Ada@example.org")

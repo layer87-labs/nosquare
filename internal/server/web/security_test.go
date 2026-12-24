@@ -231,7 +231,7 @@ func TestConsoleSignInInTheAuditLog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, secret, _ := strings.Cut(link, "token=")
+	_, secret, _ := strings.Cut(link, "#")
 	if a := i.browser().post("/sign-in/link", "token", secret); a.Status != 303 {
 		t.Fatal(a.Status)
 	}

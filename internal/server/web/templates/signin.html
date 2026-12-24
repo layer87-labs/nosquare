@@ -12,5 +12,6 @@
   </form>
   {{if eq .Registration "request"}}<p class="small">{{.T "signin.no_account"}} <a href="/request-access">{{.T "signin.request"}}</a></p>{{end}}
   {{if .Examples}}<p class="small"><a href="/examples">{{.T "examples.look"}}</a></p>{{end}}
+  {{if eq .Registration "open"}}{{template "terms" .}}{{end}}
   {{template "privacy" .}}
 </section>{{end}}

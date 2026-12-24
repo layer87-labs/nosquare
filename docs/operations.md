@@ -119,7 +119,7 @@ Only `NOSQUARE_BASE_URL` and `NOSQUARE_DATABASE_URL` are required. A wrong value
 | `NOSQUARE_REGISTRATION` | `request` | `closed`: invited people only; `request`: people ask, an administrator approves; `open`: everybody with an e-mail address, see [Open to everybody](#open-to-everybody) |
 | `NOSQUARE_ADMIN_EMAILS` | | comma separated; they may sign in from the start and approve others |
 | `NOSQUARE_CONTACT` | | shown in the footer and on error pages |
-| `NOSQUARE_PRIVACY_URL`, `NOSQUARE_IMPRINT_URL` | | links in the footer and beside the forms; the log warns with `W_LEGAL_LINKS` while they are missing |
+| `NOSQUARE_PRIVACY_URL`, `NOSQUARE_IMPRINT_URL`, `NOSQUARE_TERMS_URL` | | links in the footer and beside the forms, the terms of use beside the sign-in only with open registration; the log warns with `W_LEGAL_LINKS` while the first two are missing |
 | `NOSQUARE_BACKUP_DAYS` | `30` | how long you keep backups; people are told so before they delete something. Set it to what is true |
 | `NOSQUARE_EXAMPLES` | `true` | three invented buildings under `/examples`, visible without an account |
 | `NOSQUARE_MCP` | `true` | AI clients can be connected at `/mcp`; `false` removes the endpoints |
@@ -198,7 +198,7 @@ Sign-in depends on mail, so test it first. Without a relay the server runs, and 
 With `NOSQUARE_REGISTRATION=open`, signing in is signing up: whoever confirms an e-mail address has an account and can create buildings. Before you switch:
 
 1. Set `NOSQUARE_TRUSTED_PROXIES`. Most limits below count by network; without it everybody shares one.
-2. Set `NOSQUARE_PRIVACY_URL`, `NOSQUARE_IMPRINT_URL` and `NOSQUARE_CONTACT`. You now store data of people you do not know, and somebody has to be there when they write.
+2. Set `NOSQUARE_PRIVACY_URL`, `NOSQUARE_IMPRINT_URL`, `NOSQUARE_CONTACT` and, if you have some, `NOSQUARE_TERMS_URL`. You now store data of people you do not know, and somebody has to be there when they write.
 3. Compare `NOSQUARE_LIMIT_TOTAL_BYTES` with the size of the database volume and `NOSQUARE_LIMIT_MAILS_PER_DAY` with what your mail relay allows. Leave a third of the volume free: the log, indexes and write-ahead logs come on top.
 4. Decide the open requests for access. They are not shown any more, and nobody is told that they can now simply sign up. People who had only been invited get buildings of their own at the next start; a number an administrator has set stays.
 
@@ -217,6 +217,8 @@ What keeps one stranger from spoiling it for the others:
 | Storage | an account has 50 MB in its first 30 days; when four fifths of the instance are full, accounts that young cannot store anything more |
 | Uploads and downloads | one network, and all accounts younger than 30 days together, get half of the places at most; once half are taken, everybody gets one at a time |
 | Changes | 3000 a day per account, so that nobody fills the log |
+
+The proxy in front logs addresses of pages. The secret of a sign-in link is among them; it is of no use without the cookie of the browser that asked for it, works once and for 15 minutes. Secrets that would tell something by themselves, those of invitations and of `admin login-link`, stand behind a `#`, which browsers do not send. Links in invitations from before 0.5.0 still have theirs in the address: whoever reads the log could see the name of the building and the two addresses, not accept the invitation.
 
 What remains, and what to do then:
 

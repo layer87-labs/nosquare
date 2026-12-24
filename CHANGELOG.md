@@ -12,6 +12,8 @@ Everybody can sign up, if whoever runs the server wants that. Read [Open to ever
 - With `request`, the page after typing in an address says that only addresses with access get a mail, and leads to the request for access with the address filled in. It says so to everybody, so it does not tell who has an account.
 - Nobody can keep somebody else from signing in by asking for mails to their address: a browser or a network that has been used to sign in before still gets one.
 - Mails have a designed HTML part with a button, the code in large letters and links to imprint and privacy, in light and dark. The plain text stays.
+- The secret of an invitation link stands behind a `#`, so it is in no log of a proxy. Links in older mails still work.
+- `NOSQUARE_TERMS_URL` links to your terms of use, in the footer and beside an open sign-in.
 - The invitation mail names who invites, the building, the role and until when the link works. Whoever invited gets a mail when it is accepted.
 
 ### Administration

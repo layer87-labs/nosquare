@@ -34,6 +34,13 @@
     document.addEventListener('click', (event) => {
       for (const menu of document.querySelectorAll('details.menu[open]')) if (!menu.contains(event.target)) menu.open = false;
     });
+    // a link whose secret stands behind the "#", where no server and no log on the way sees it
+    const unwrap = document.querySelector('form[data-unwrap]');
+    if (unwrap && location.hash.length > 1) {
+      unwrap.elements.token.value = location.hash.slice(1);
+      history.replaceState(null, '', location.pathname);
+      unwrap.submit();
+    }
     for (const input of document.querySelectorAll('[data-here]')) input.value = location.pathname + location.search;
     for (const button of navigator.clipboard ? document.querySelectorAll('[data-copy]') : []) {
       button.hidden = false;

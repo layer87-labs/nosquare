@@ -400,8 +400,9 @@ func (s *Server) identify(r *http.Request, c *call) error {
 const (
 	sessionCookie  = "session"
 	browserCookie  = "signin"
-	addressCookie  = "address" // that was typed in, for the page about the code
-	knownCookie    = "known"   // tells that somebody has signed in here before
+	addressCookie  = "address"    // that was typed in, for the page about the code
+	inviteCookie   = "invitation" // the secret of the link that was opened
+	knownCookie    = "known"      // tells that somebody has signed in here before
 	languageCookie = product.Name + "-language"
 )
 

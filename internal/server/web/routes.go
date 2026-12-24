@@ -19,6 +19,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	page("POST /sign-in/code", public, s.confirmCode)
 	page("GET /sign-in/link", public, s.linkPage)
 	page("POST /sign-in/link", public, s.confirmLink)
+	page("POST /sign-in/link/open", public, s.openLink)
 	page("POST /sign-out", public, s.signOut)
 	page("GET /request-access", public, s.requestPage)
 	page("POST /request-access", public, s.requestAccess)
@@ -84,6 +85,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	page("POST /buildings/{building}/members/{account}", signedIn, s.memberAction)
 	page("GET /buildings/{building}/log", signedIn, s.logPage)
 	page("GET /invitation", public, s.invitationPage)
+	page("POST /invitation", public, s.openInvitation)
 	page("GET /invitation/accepted", public, s.acceptedPage)
 	page("POST /invitations/{invitation}", signedIn, s.answerInvitationPage)
 

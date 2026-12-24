@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"context"
 	"encoding/hex"
 	"errors"
@@ -226,15 +227,30 @@ func (s *Server) acceptedPage(w http.ResponseWriter, r *http.Request, c *call) e
 	return redirect(w, r, startPage)
 }
 
+// openInvitation takes what stands behind the "#" of the link and keeps it in a cookie, so that it is in no address and
+// the page can be loaded again.
+func (s *Server) openInvitation(w http.ResponseWriter, r *http.Request, c *call) error {
+	if token := r.PostFormValue("token"); len(token) <= 100 {
+		s.setCookie(w, inviteCookie, token, time.Hour)
+	}
+	return redirect(w, r, "/invitation")
+}
+
 // invitationPage tells the holder of the link what it is about. The link alone gives no access: the invited address has
 // to sign in.
 func (s *Server) invitationPage(w http.ResponseWriter, r *http.Request, c *call) error {
-	hash := store.Hash(r.URL.Query().Get("token"))
+	token := cmp.Or(r.URL.Query().Get("token"), s.cookie(r, inviteCookie)) // in the address: links from before 0.5.0
+	if token == "" {
+		s.render(w, c, http.StatusOK, "open", "invitation.title", openData{Action: "/invitation", About: "open.invitation"})
+		return nil
+	}
+	hash := store.Hash(token)
 	data := invitationData{Next: acceptPath + hex.EncodeToString(hash)}
 	if err := s.Store.As(r.Context(), store.Anonymous, func(tx *store.Tx) (err error) {
 		data.Offer, err = tx.OfferByToken(r.Context(), hash)
 		return err
 	}); err != nil {
+		s.setCookie(w, inviteCookie, "", 0)
 		return err
 	}
 	data.Mine = c.person != nil && c.person.Email == data.Offer.Email
@@ -252,6 +268,7 @@ func (s *Server) answerInvitationPage(w http.ResponseWriter, r *http.Request, c 
 	if err != nil {
 		return err
 	}
+	s.setCookie(w, inviteCookie, "", 0)
 	if !accept {
 		return redirect(w, r, "/buildings")
 	}

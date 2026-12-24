@@ -31,6 +31,7 @@
   <button type="button" data-theme-toggle hidden>{{.T "foot.theme"}}</button>
   {{if .Contact}}<span>{{.T "foot.contact"}}: {{.Contact}}</span>{{end}}
   {{if .Examples}}<a href="/examples">{{.T "examples.title"}}</a>{{end}}
+  {{with .Terms}}<a href="{{.}}" rel="noopener">{{$.T "foot.terms"}}</a>{{end}}
   {{with .Privacy}}<a href="{{.}}" rel="noopener">{{$.T "foot.privacy"}}</a>{{end}}
   {{with .Imprint}}<a href="{{.}}" rel="noopener">{{$.T "foot.imprint"}}</a>{{end}}
   <span class="muted">Nosquare {{.Version}}</span>
@@ -38,6 +39,8 @@
 </body>
 </html>{{end}}
 
+{{define "unwrap"}}<form method="post" action="{{.}}" data-unwrap hidden><input type="hidden" name="token"></form>{{end}}
+{{define "terms"}}{{with .Terms}}<p class="small muted">{{$.T "terms.note"}} <a href="{{.}}" rel="noopener">{{$.T "foot.terms"}}</a></p>{{end}}{{end}}
 {{define "privacy"}}{{with .Privacy}}<p class="small muted">{{$.T "privacy.note"}} <a href="{{.}}" rel="noopener">{{$.T "foot.privacy"}}</a></p>{{end}}{{end}}
 
 {{define "state"}}{{$one := index . 0}}{{$page := index . 1}}{{if $one.IsAdmin}} <span class="badge">{{$page.T "admin.is_admin"}}</span>{{end}}{{if eq $one.Status "disabled"}} <span class="badge bad">{{$page.T "admin.state_disabled"}}</span>{{end}}{{if $one.ClosedAt}} <span class="badge">{{$page.T "admin.state_closed"}}</span>{{end}}{{end}}

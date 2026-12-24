@@ -56,7 +56,7 @@ func TestSiblingSubdomainGetsNothing(t *testing.T) {
 	id := "01a2a393-c197-7eff-aeb1-5cd7d6f2b708"
 	for _, step := range []string{
 		"POST /sign-out", "POST /language", "POST /account", "POST /account/sessions/others/revoke", "POST /buildings/new", "POST /buildings/ask",
-		"POST /buildings/" + id + "/delete", "POST /buildings/" + id + "/invitations", "POST /invitations/" + id, "POST /admin/accounts/" + id, "POST /admin/accounts/" + id + "/delete", "POST /admin/people",
+		"POST /buildings/" + id + "/delete", "POST /buildings/" + id + "/invitations", "POST /invitations/" + id, "POST /invitation", "POST /sign-in/link/open", "POST /admin/accounts/" + id, "POST /admin/accounts/" + id + "/delete", "POST /admin/people",
 		"POST /api/v1/buildings", "PATCH /api/v1/buildings/" + id, "DELETE /api/v1/buildings/" + id, "PUT /api/v1/buildings/" + id + "/versions/" + id + "/pin",
 	} {
 		method, path, _ := strings.Cut(step, " ")

@@ -45,7 +45,8 @@ type Config struct {
 	BackupDays     int    // how long backups are kept, for what people are told about deletion
 	PrivacyURL     string // links in the footer and beside the forms
 	ImprintURL     string
-	Examples       bool // whether visitors may look at the examples of the program
+	TermsURL       string // of use; also beside the sign-in where everybody can sign up
+	Examples       bool   // whether visitors may look at the examples of the program
 
 	MCP             bool // whether AI clients can be connected
 	MCPRegistration bool // whether clients may register themselves; those that publish a document about themselves need not
@@ -166,6 +167,7 @@ func Load(getenv func(string) string) (Config, error) {
 		Contact:      r.text("CONTACT", ""),
 		PrivacyURL:   r.link("PRIVACY_URL"),
 		ImprintURL:   r.link("IMPRINT_URL"),
+		TermsURL:     r.link("TERMS_URL"),
 		Examples:     r.text("EXAMPLES", "true") != "false",
 		BackupDays:   30,
 		MCP:          r.text("MCP", "true") != "false",

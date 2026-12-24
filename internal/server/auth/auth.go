@@ -179,6 +179,8 @@ func (s *Service) RequestLink(ctx context.Context, origin store.Origin, email, l
 	return browser, nil
 }
 
+// linkURL is the link of a mail. What it holds is of no use without the cookie of the browser that asked for it, so it may
+// stand in the address, where proxies log it, and works without scripts. Links that anybody can use have it behind a "#".
 func (s *Service) linkURL(secret string) string {
 	return s.Config.BaseURL.String() + "/sign-in/link?token=" + url.QueryEscape(secret)
 }
@@ -364,7 +366,7 @@ func (s *Service) ConsoleLink(ctx context.Context, email string) (string, error)
 		}
 		return tx.Audit(ctx, store.Origin{Account: person.ID}, "", "login_link.create", "console", nil)
 	})
-	return s.linkURL(link), err
+	return s.Config.BaseURL.String() + "/sign-in/link#" + link, err
 }
 
 // AskForAccess stores the request form of somebody without an account. The answer is the same for every address.

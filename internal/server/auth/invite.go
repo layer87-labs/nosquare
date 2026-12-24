@@ -49,7 +49,7 @@ func (s *Service) Invite(ctx context.Context, by store.Actor, origin store.Origi
 		letter := mail.Write(&s.Config, language, mail.Invitation, "inviter", inviter, "address", email,
 			"building", mail.Name(b.Name), "role", i18n.T(language, "invitation.role_"+role),
 			"day", time.Now().Add(InvitationValid).UTC().Format(time.DateOnly),
-			"link", s.Config.BaseURL.String()+"/invitation?token="+secret)
+			"link", s.Config.BaseURL.String()+"/invitation#"+secret)
 		if err := tx.Queue(ctx, store.Mail{
 			Kind: store.MailInvitation, Recipient: email, TraceID: origin.TraceID,
 			Subject: letter.Subject, Body: letter.Body, HTML: letter.HTML, Language: letter.Language,

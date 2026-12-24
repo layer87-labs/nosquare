@@ -1,0 +1,6 @@
+{{define "main"}}<section class="narrow card">
+  <h1>{{.Title}}</h1>
+  <p>{{.T .Data.About}}</p>
+  <p><a class="btn primary" href="/sign-in">{{.T "signin.title"}}</a></p>
+  {{template "unwrap" .Data.Action}}
+</section>{{end}}

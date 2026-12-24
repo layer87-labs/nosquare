@@ -370,7 +370,7 @@ A plan tied to an account describes a person's home, so every building is confid
 | Request logs (shortened addresses) | 14 days |
 | Deleted buildings, closed accounts | 30 days |
 | Audit log | 12 months |
-| Accounts never used after approval | 12 months, then a notice and deletion |
+| Accounts nobody uses | until the person or an administrator deletes them; "Administration" shows the last sign-in |
 
 ## 9. Threat model
 

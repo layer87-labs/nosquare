@@ -124,6 +124,7 @@ func (s *Server) welcome(w http.ResponseWriter, r *http.Request, c *call, way st
 	s.setCookie(w, knownCookie, known, 400*24*time.Hour) // longer than that browsers keep none
 	s.setCookie(w, browserCookie, "", 0)
 	s.setCookie(w, addressCookie, "", 0)
+	s.setCookie(w, inviteCookie, "", 0)
 	s.setCookie(w, sessionCookie, result.Secret, auth.SessionAbsolute)
 	next := cmp.Or(result.Next, startPage)
 	if result.New && (next == startPage || next == "/") { // there is nothing to see yet
@@ -144,6 +145,22 @@ type linkData struct {
 // linkPage only looks. Mail scanners and previews open links too; what they fetch must not use a link up.
 func (s *Server) linkPage(w http.ResponseWriter, r *http.Request, c *call) error {
 	token := r.URL.Query().Get("token")
+	if token == "" { // it may be behind the "#"
+		s.render(w, c, http.StatusOK, "open", "link.title", openData{Action: "/sign-in/link/open", About: "open.link"})
+		return nil
+	}
+	return s.showLink(w, r, c, token)
+}
+
+// openData is a page whose link holds a secret behind the "#". Browsers keep that part to themselves, so it gets into no
+// log; a script sends it on.
+type openData struct{ Action, About string }
+
+func (s *Server) openLink(w http.ResponseWriter, r *http.Request, c *call) error {
+	return s.showLink(w, r, c, r.PostFormValue("token"))
+}
+
+func (s *Server) showLink(w http.ResponseWriter, r *http.Request, c *call, token string) error {
 	state, err := s.Auth.Inspect(r.Context(), token, s.cookie(r, browserCookie))
 	if err != nil {
 		return err

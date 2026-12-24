@@ -126,16 +126,16 @@ func parsePages() map[string]*template.Template {
 
 // View is what a template sees.
 type View struct {
-	Language, Title, Page string
-	Instance, Contact     string
-	Privacy, Imprint      string // links, empty when not configured
-	Examples              bool
-	Version, TraceID      string
-	Registration          string
-	Mail                  bool // whether this instance can send mail
-	Person                *store.Person
-	OpenRequests          int
-	Data                  any
+	Language, Title, Page   string
+	Instance, Contact       string
+	Terms, Privacy, Imprint string // links, empty when not configured
+	Examples                bool
+	Version, TraceID        string
+	Registration            string
+	Mail                    bool // whether this instance can send mail
+	Person                  *store.Person
+	OpenRequests            int
+	Data                    any
 
 	assets map[string]string
 }
@@ -218,7 +218,7 @@ func (v View) Date(t time.Time) string {
 
 func (s *Server) render(w http.ResponseWriter, c *call, status int, page, title string, data any) {
 	v := View{Language: c.language, Title: i18n.T(c.language, title), Page: page, Instance: s.Config.InstanceName,
-		Contact: s.Config.Contact, Privacy: s.Config.PrivacyURL, Imprint: s.Config.ImprintURL, Examples: len(s.examples) > 0, Version: nosquare.Version, TraceID: c.origin.TraceID,
+		Contact: s.Config.Contact, Terms: s.Config.TermsURL, Privacy: s.Config.PrivacyURL, Imprint: s.Config.ImprintURL, Examples: len(s.examples) > 0, Version: nosquare.Version, TraceID: c.origin.TraceID,
 		Registration: string(s.Config.Registration), Mail: s.Config.SMTP.Host != "", Person: c.person,
 		OpenRequests: c.openRequests, Data: data, assets: s.assetPaths}
 	var out bytes.Buffer // so that an error in a template does not leave half a page
