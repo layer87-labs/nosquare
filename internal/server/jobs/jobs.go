@@ -36,15 +36,16 @@ type Outbox struct {
 }
 
 // Standing says whom a mail is for. Everybody can cause mails, so those who have less to lose have to stop earlier when a
-// day has seen many: strangers after half of them, accounts after four fifths. The last fifth is for people in browsers
-// they have signed in with before, and for administrators.
+// day has seen many: strangers after half of them, accounts after four fifths, people in browsers they have signed in
+// with before after nine tenths. The last tenth is for administrators, who are needed when somebody does this.
 type Standing int
 
 const (
 	Refused  Standing = iota // gets none
 	Stranger                 // an address without an account
 	Second                   // an account
-	First
+	Known                    // the same, asked for in a browser that has signed in before
+	First                    // an administrator, or a mail that one has caused
 )
 
 // To an address without an account. Nobody there has asked us for anything, as far as we know.
@@ -170,6 +171,8 @@ func (o *Outbox) decide(ctx context.Context, m store.Mail) (result string, err e
 		// counted here and not when somebody asks, so that made-up addresses cannot use up the limit for everybody
 		rates := []store.Rate{{Bucket: MailsOfTheDay, Limit: o.PerDay, Window: 24 * time.Hour}}
 		switch standing {
+		case Known:
+			rates[0].Limit = o.PerDay - o.PerDay/10
 		case Second:
 			rates[0].Limit = o.PerDay - o.PerDay/5
 		case Stranger:

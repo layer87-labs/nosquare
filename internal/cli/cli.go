@@ -156,6 +156,7 @@ func commands() []command {
 		{"db migrate", "", "bring the database of the server up to date", migrateCommand},
 		{"db verify", "", "check every stored file against its hash", verifyCommand},
 		{"admin login-link", "<e-mail>", "print a sign-in link, also for an instance without mail", loginLinkCommand},
+		{"admin erase", "<e-mail>", "remove a deleted account and its buildings before the 30 days are over", eraseCommand},
 		{"licenses", "", "licences of the software and fonts inside this program", licensesCommand},
 	}
 }

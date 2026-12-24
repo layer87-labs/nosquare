@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"time"
 )
 
@@ -83,6 +85,11 @@ type AuditEntry struct {
 	Details                        map[string]string
 }
 
+// Taking rights away is always possible: a thief who fills the log must not be safe behind it. None of these can be
+// repeated without a step that counts, except for what an administrator does.
+var alwaysPossible = []string{"account.close", "session.revoke", "connection.revoke", "connection.misuse", "member.remove", "member.leave",
+	"invitation.revoke", "invitation.decline"}
+
 const maxSteps = 3000 // of an account in a day, so that nobody fills the log; more than all versions of ten buildings
 
 // Audit records what the actor of this transaction did. The entry exists if and only if the step itself is committed.
@@ -94,14 +101,18 @@ func (t *Tx) Audit(ctx context.Context, origin Origin, building, action, target 
 	if account == "" {
 		account = origin.Account
 	}
-	if t.actor.kind == "account" && action != "account.close" { // leaving is always possible
+	if t.actor.kind == "account" && !slices.Contains(alwaysPossible, action) && !strings.HasPrefix(action, "administer.") {
+		limit := maxSteps
+		if action == "connection.change" { // can take rights away as well as give them, and has no end
+			limit += maxSteps / 10
+		}
 		var count int
 		if err := t.tx.QueryRow(ctx, `select count(*) from (select from audit_log where actor_id = $1 and at > now() - interval '1 day' limit $2) l`,
-			t.actor.account, maxSteps).Scan(&count); err != nil {
+			t.actor.account, limit).Scan(&count); err != nil {
 			return err
 		}
-		if count >= maxSteps {
-			return &QuotaError{Quota: "steps_per_day", Limit: maxSteps}
+		if count >= limit {
+			return &QuotaError{Quota: "steps_per_day", Limit: int64(limit)}
 		}
 	}
 	return t.exec(ctx, `insert into audit_log (id, actor_kind, actor_id, building_id, action, target, trace_id, network, details)

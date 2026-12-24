@@ -362,6 +362,9 @@ func (s *Server) handle(needs access, limit int64, fn handlerFunc) http.HandlerF
 			s.fail(w, r, c, store.ErrNotFound)
 			return
 		}
+		if c.person != nil {
+			r = s.marked(r, c.person)
+		}
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		if err := fn(w, r, c); err != nil {
 			s.fail(w, r, c, err)

@@ -92,30 +92,51 @@ func verifyCommand(*app, *flag.FlagSet) func(context.Context, []string) (result,
 	}
 }
 
+// withAddress runs a command for the operator that needs the database and an e-mail address.
+func withAddress(ctx context.Context, args []string, run func(config.Config, *store.Store, string) (result, error)) (result, error) {
+	if len(args) != 1 {
+		return result{}, fault.New(fault.Usage, "", "one e-mail address is required")
+	}
+	email, err := config.NormalizeEmail(args[0])
+	if err != nil {
+		return result{}, fault.Wrap(fault.Usage, "", err)
+	}
+	c, err := config.Load(os.Getenv)
+	if err != nil {
+		return result{}, configured(err)
+	}
+	db, err := store.Open(ctx, c.DatabaseURL)
+	if err != nil {
+		return result{}, err
+	}
+	defer db.Close()
+	return run(c, db, email)
+}
+
 func loginLinkCommand(*app, *flag.FlagSet) func(context.Context, []string) (result, error) {
 	return func(ctx context.Context, args []string) (result, error) {
-		if len(args) != 1 {
-			return result{}, fault.New(fault.Usage, "", "one e-mail address is required")
-		}
-		email, err := config.NormalizeEmail(args[0])
-		if err != nil {
-			return result{}, fault.Wrap(fault.Usage, "", err)
-		}
-		c, err := config.Load(os.Getenv)
-		if err != nil {
-			return result{}, configured(err)
-		}
-		db, err := store.Open(ctx, c.DatabaseURL)
-		if err != nil {
-			return result{}, err
-		}
-		defer db.Close()
-		link, err := (&auth.Service{Store: db, Config: c}).ConsoleLink(ctx, email)
-		if err != nil {
-			return result{}, err
-		}
-		return result{data: struct {
-			Link string `json:"link"`
-		}{link}, lines: []string{link}, next: "open the link within 10 minutes; it works once"}, nil
+		return withAddress(ctx, args, func(c config.Config, db *store.Store, email string) (result, error) {
+			link, err := (&auth.Service{Store: db, Config: c}).ConsoleLink(ctx, email)
+			if err != nil {
+				return result{}, err
+			}
+			return result{data: struct {
+				Link string `json:"link"`
+			}{link}, lines: []string{link}, next: "open the link within 10 minutes; it works once"}, nil
+		})
+	}
+}
+
+func eraseCommand(*app, *flag.FlagSet) func(context.Context, []string) (result, error) {
+	return func(ctx context.Context, args []string) (result, error) {
+		return withAddress(ctx, args, func(_ config.Config, db *store.Store, email string) (result, error) {
+			err := db.As(ctx, store.System, func(tx *store.Tx) error { return tx.Erase(ctx, email) })
+			if errors.Is(err, store.ErrNotFound) {
+				return result{}, fault.New(fault.Usage, "", "no deleted account has the address %s; delete it in the administration first", email)
+			} else if err != nil {
+				return result{}, err
+			}
+			return result{lines: []string{"erased " + email + " and the buildings that nobody else owned"}}, nil
+		})
 	}
 }

@@ -1,6 +1,8 @@
 package mail
 
 import (
+	"bytes"
+	"encoding/base64"
 	"io"
 	"mime"
 	"mime/multipart"
@@ -31,12 +33,12 @@ var all = map[string]struct {
 }{
 	"sign-in": {SignIn, []string{"link", link, "code", "K7QF-2MXD"}},
 	"invitation": {Invitation, []string{"inviter", "Ada Example (ada@example.org)", "address", "grace@example.org", "building", "Garden house",
-		"role", "You can look at the building.", "day", "2027-01-01", "link", "https://house.example.org/invitation#Xk3pQ9vT2mLrB7nC5dWs8yHf1jGaZe4uRoI6tN0bKcA"}},
+		"role", "You can look at the building.", "day", "1 January 2027", "link", "https://house.example.org/invitation#Xk3pQ9vT2mLrB7nC5dWs8yHf1jGaZe4uRoI6tN0bKcA"}},
 	"accepted": {Accepted, []string{"address", "grace@example.org", "building", "Garden house", "link", "https://house.example.org/buildings/0199"}},
-	"removed":  {Removed, []string{"day", "2027-01-23", "days", "30", "link", "https://house.example.org/sign-in"}},
+	"removed":  {Removed, []string{"day", "23 January 2027", "days", "30", "link", "https://house.example.org/sign-in"}},
 	"approval": {Approval, []string{"link", "https://house.example.org/sign-in"}},
 	"requests": {Requests, []string{"link", "https://house.example.org/admin"}},
-	"closed":   {Closed, []string{"day", "2027-01-23", "days", "30", "link", "https://house.example.org/sign-in"}},
+	"closed":   {Closed, []string{"day", "23 January 2027", "days", "30", "link", "https://house.example.org/sign-in"}},
 }
 
 var (
@@ -51,6 +53,9 @@ func TestLetters(t *testing.T) {
 	for name, m := range all {
 		for _, language := range []string{"en", "de"} {
 			pairs := slices.Clone(m.pairs)
+			if i := slices.Index(pairs, "day"); i >= 0 {
+				pairs[i+1] = Day(language, time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC))
+			}
 			if i := slices.Index(pairs, "role"); i >= 0 {
 				pairs[i+1] = i18n.T(language, "invitation.role_viewer")
 			}
@@ -64,26 +69,36 @@ func TestLetters(t *testing.T) {
 			// the HTML says what the text says
 			said := regexp.MustCompile(`\s+`).ReplaceAllString(l.HTML, " ")
 			for _, line := range strings.Split(strings.Split(l.Body, "\n-- \n")[0], "\n") {
+				if _, link, ok := strings.Cut(line, ": https://"); ok {
+					line = "https://" + link // the label is on the button
+				}
 				line, _, _ = strings.Cut(line, "K7QF-2MXD")
 				if line = strings.TrimSpace(line); line != "" && !strings.Contains(said, strings.ReplaceAll(line, "'", "&#39;")) {
 					t.Errorf("%s %s: %q is only in the text", name, language, line)
 				}
+			}
+			inbox := said[:strings.Index(said, "</div>")]
+			if strings.Contains(inbox, "K7QF") || strings.Contains(l.Subject, "K7QF") {
+				t.Errorf("%s: the code is shown on a locked screen", name)
 			}
 			for _, a := range anchors.FindAllStringSubmatch(l.HTML, -1) {
 				if a[1] != instance("").ImprintURL && a[1] != instance("").PrivacyURL && !strings.HasPrefix(a[1], "https://house.example.org") {
 					t.Errorf("%s: a link to %s", name, a[1])
 				}
 			}
-			for _, never := range []string{"<img", "src=", "url(", "<script", "@import", "@font-face"} {
+			for _, never := range []string{`src="http`, `src="//`, "url(", "<script", "@import", "@font-face"} {
 				if strings.Contains(l.HTML, never) {
 					t.Errorf("%s: %s would load something", name, never)
 				}
+			}
+			if strings.Count(l.HTML, "src=") != 1 || !strings.Contains(l.HTML, `src="cid:`+LogoID+`" alt=""`) {
+				t.Errorf("%s: the one picture is the logo that travels with the mail", name)
 			}
 			if len(l.HTML) > 8_000 {
 				t.Errorf("%s: %d bytes", name, len(l.HTML))
 			}
 			if preview != "" {
-				for ext, content := range map[string]string{".html": l.HTML, ".txt": "Subject: " + l.Subject + "\n\n" + l.Body} {
+				for ext, content := range map[string]string{".html": strings.ReplaceAll(l.HTML, "cid:"+LogoID, "data:image/png;base64,"+base64.StdEncoding.EncodeToString(logo)), ".txt": "Subject: " + l.Subject + "\n\n" + l.Body} {
 					if err := os.WriteFile(filepath.Join(preview, name+"-"+language+ext), []byte(content), 0o600); err != nil {
 						t.Fatal(err)
 					}
@@ -150,6 +165,15 @@ func TestNamesOfOthers(t *testing.T) {
 	}
 }
 
+func TestDay(t *testing.T) {
+	at := time.Date(2027, 1, 1, 23, 30, 0, 0, time.UTC)
+	for language, want := range map[string]string{"en": "1 January 2027", "de": "1. Januar 2027"} {
+		if got := Day(language, at); got != want {
+			t.Errorf("%s: %q", language, got)
+		}
+	}
+}
+
 func TestComposeWithHTML(t *testing.T) {
 	s := SMTP{config.SMTP{From: netmail.Address{Name: "Haus", Address: "haus@example.org"}}}
 	l := Write(instance("Nosquare"), "de", SignIn, all["sign-in"].pairs...)
@@ -163,14 +187,32 @@ func TestComposeWithHTML(t *testing.T) {
 		t.Fatal(m.Header, err)
 	}
 	parts := multipart.NewReader(m.Body, params["boundary"])
-	for _, want := range []struct{ kind, text string }{{"text/plain", l.Body}, {"text/html", l.HTML}} {
-		p, err := parts.NextPart() // decodes quoted-printable
+	text := func(p *multipart.Part, kind, want string) {
+		t.Helper()
+		got, err := io.ReadAll(p) // decoded from quoted-printable
+		if err != nil || !strings.HasPrefix(p.Header.Get("Content-Type"), kind) || strings.ReplaceAll(string(got), "\r\n", "\n") != want {
+			t.Errorf("%s: %q %v", kind, got, err)
+		}
+	}
+	next := func(r *multipart.Reader) *multipart.Part {
+		t.Helper()
+		p, err := r.NextPart()
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := io.ReadAll(p)
-		if err != nil || !strings.HasPrefix(p.Header.Get("Content-Type"), want.kind) || strings.ReplaceAll(string(got), "\r\n", "\n") != want.text {
-			t.Errorf("%s: %q %v", want.kind, got, err)
-		}
+		return p
+	}
+	text(next(parts), "text/plain", l.Body)
+	withLogo := next(parts)
+	kind, params, err = mime.ParseMediaType(withLogo.Header.Get("Content-Type"))
+	if err != nil || kind != "multipart/related" {
+		t.Fatal(kind, err)
+	}
+	related := multipart.NewReader(withLogo, params["boundary"])
+	text(next(related), "text/html", l.HTML)
+	picture := next(related)
+	got, err := io.ReadAll(base64.NewDecoder(base64.StdEncoding, picture))
+	if err != nil || picture.Header.Get("Content-Id") != "<"+LogoID+">" || !bytes.HasPrefix(got, []byte("\x89PNG")) {
+		t.Error(picture.Header, err)
 	}
 }

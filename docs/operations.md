@@ -145,7 +145,7 @@ Limits of one instance. All of them are whole numbers above 0; `NOSQUARE_LIMIT_B
 | `NOSQUARE_LIMIT_MAILS_PER_DAY` | 500 | the whole instance; to addresses without an account only while fewer than half are used, to accounts in a browser they have not signed in with only while fewer than four fifths are |
 | `NOSQUARE_LIMIT_TOTAL_BYTES` | 2 GB | all buildings of the instance, computed results included; the administration warns from four fifths on |
 | `NOSQUARE_LIMIT_NEW_ACCOUNTS_PER_DAY`, `NOSQUARE_LIMIT_NEW_ACCOUNTS_PER_NETWORK` | 100, 10 | with `open` only: accounts that strangers make in 24 hours, in all and from one network (four times that from the /16 or /32 around it) |
-| `NOSQUARE_LIMIT_NEW_ACCOUNT_BYTES` | 50 MB | with `open` only: all buildings of an account in its first 30 days |
+| `NOSQUARE_LIMIT_NEW_ACCOUNT_BYTES` | 20 MB | with `open` only: all buildings of an account in its first 30 days |
 | `NOSQUARE_LIMIT_REQUESTS_PER_MINUTE` | 300 | one network (/24 or /56) |
 | `NOSQUARE_LIMIT_TRANSFERS`, `NOSQUARE_LIMIT_TRANSFERS_PER_ACCOUNT` | 16, 3 | uploads and downloads at a time. Without a value: `GOMEMLIMIT / (4 x upload size)` |
 | `NOSQUARE_LIMIT_BYTES_PER_SECOND`, `NOSQUARE_LIMIT_STALL_SECONDS` | 16384, 10 | the least a transfer has to reach |

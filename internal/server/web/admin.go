@@ -187,7 +187,7 @@ type adminAccountData struct {
 
 // removedMail tells somebody that their account was deleted, and until when they can have it back.
 func (s *Server) removedMail(language, email, trace string, until time.Time) store.Mail {
-	letter := mail.Write(&s.Config, language, mail.Removed, "day", until.UTC().Format(time.DateOnly), "days", fmt.Sprint(s.Config.BackupDays),
+	letter := mail.Write(&s.Config, language, mail.Removed, "day", mail.Day(language, until), "days", fmt.Sprint(s.Config.BackupDays),
 		"link", s.Config.BaseURL.String()+"/sign-in")
 	return store.Mail{Kind: store.MailRemoved, Recipient: email, TraceID: trace,
 		Subject: letter.Subject, Body: letter.Body, HTML: letter.HTML, Language: letter.Language}
@@ -244,9 +244,9 @@ func (s *Server) administerAccount(w http.ResponseWriter, r *http.Request, c *ca
 		details := map[string]string{}
 		switch step {
 		case "lock":
-			err = tx.Administer(ctx, id, "disabled", account.BuildingLimit)
+			err = tx.Lock(ctx, id, true)
 		case "unlock":
-			err = tx.Administer(ctx, id, "active", account.BuildingLimit)
+			err = tx.Lock(ctx, id, false)
 		case "sessions":
 			err = tx.SignOutEverywhere(ctx, id)
 		case "limit":
@@ -259,7 +259,7 @@ func (s *Server) administerAccount(w http.ResponseWriter, r *http.Request, c *ca
 				limit = &n
 			}
 			details["limit"] = cmp.Or(strings.TrimSpace(r.PostFormValue("limit")), fmt.Sprint(s.Config.Limits.Buildings))
-			err = tx.Administer(ctx, id, account.Status, limit)
+			err = tx.SetLimit(ctx, id, limit)
 		default:
 			return store.ErrNotFound
 		}

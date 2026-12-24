@@ -121,7 +121,7 @@ begin
     return false;
   end if;
   -- whether its owner has closed it is something else and stays as it is: it is erased in time, and enabling does not reopen it
-  update accounts set disabled = (new_status = 'disabled'), building_limit = new_limit,
+  update accounts set disabled = coalesce(new_status = 'disabled', disabled), building_limit = new_limit,
     limit_chosen_at = case when new_limit is null then null when new_limit is distinct from building_limit then now() else limit_chosen_at end where id = target;
   if not found then
     return false;
@@ -144,6 +144,34 @@ begin
   update grants set revoked_at = now() where account_id = target and revoked_at is null;
   delete from known_browsers where account_id = target;
   return true;
+end $$;
+
+-- Locks or unlocks and leaves the limit alone, so that two administrators do not undo what the other one does.
+create function lock_account(target uuid, locked boolean) returns boolean
+  language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  perform from accounts where id = target for update;
+  return administer_account(target, case when locked then 'disabled' else 'active' end, (select building_limit from accounts where id = target));
+end $$;
+
+-- Erases at once what was deleted before: an account and the buildings that only it owned. For the operator, on the
+-- host; it cannot be taken back.
+create function erase_account(address text) returns uuid
+  language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  one accounts;
+begin
+  select * into one from accounts where email = address and closed_at is not null and app_kind() = 'system' for update;
+  if not found then
+    return null;
+  end if;
+  delete from buildings b where b.deleted_at is not null
+    and exists (select from building_members m where m.building_id = b.id and m.account_id = one.id and m.role = 'owner')
+    and not exists (select from building_members m where m.building_id = b.id and m.account_id <> one.id and m.role = 'owner');
+  delete from access_requests where email = address;
+  delete from invitations where email = address;
+  delete from accounts where id = one.id;
+  return one.id;
 end $$;
 
 -- Closes an account: what nobody else owns is deleted with it, everything else is left. Both can be taken back for 30

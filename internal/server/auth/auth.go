@@ -54,14 +54,16 @@ type Rates struct {
 	MailsPerAddressTotal                int // from everywhere, in a day
 	MailsPerNetwork, MailsPerNetworkDay int // for all addresses, in an hour and in a day
 	MailsPerAreaDay                     int // the same for a whole provider or a part of it, see area
-	MailsKnown                          int // for all addresses from browsers that have signed in before, per network in an hour
+	MailsKnown, MailsKnownDay           int // for all addresses from browsers that have signed in before, per network in an hour and in a day
+	MailsKnownAddress                   int // to one address from all of those browsers, in a day
 	RequestsPerNetwork                  int // for access, in a day
 	MailsToStranger                     int // to one address that an administrator lets in, in a day
 }
 
 // DefaultRates are the limits of docs/server.md, section 3.
 var DefaultRates = Rates{MailsPerAddress: 3, MailsPerAddressDay: 10, MailsPerAddressTotal: 30,
-	MailsPerNetwork: 10, MailsPerNetworkDay: 40, MailsPerAreaDay: 200, MailsKnown: 30, RequestsPerNetwork: 10, MailsToStranger: 3}
+	MailsPerNetwork: 10, MailsPerNetworkDay: 40, MailsPerAreaDay: 200,
+	MailsKnown: 20, MailsKnownDay: 60, MailsKnownAddress: 12, RequestsPerNetwork: 10, MailsToStranger: 3}
 
 // Secret returns 32 random bytes as text for a link or a cookie.
 func Secret() string {
@@ -135,11 +137,14 @@ func (s *Service) RequestLink(ctx context.Context, origin store.Origin, email, l
 		here := addressBucket("sign-in", email) + "@" + origin.Network
 		rates := []store.Rate{
 			{Bucket: "sign-in-network:" + origin.Network, Limit: s.Rates.MailsPerNetwork, Window: time.Hour},
-			{Bucket: "sign-in-network:" + origin.Network, Limit: s.Rates.MailsPerNetworkDay, Window: 24 * time.Hour},
-			{Bucket: "sign-in-area:" + area(origin.Network), Limit: s.Rates.MailsPerAreaDay, Window: 24 * time.Hour}}
+			{Bucket: "sign-in-network:" + origin.Network, Limit: s.Rates.MailsPerNetworkDay, Window: 24 * time.Hour}}
 		if remembered {
+			// for the address too: every sign-in can make one more browser known, so a share for each would have no end
 			here = addressBucket("sign-in-known", known)
-			rates = []store.Rate{{Bucket: "sign-in-known-network:" + origin.Network, Limit: s.Rates.MailsKnown, Window: time.Hour}}
+			rates = []store.Rate{
+				{Bucket: "sign-in-known-network:" + origin.Network, Limit: s.Rates.MailsKnown, Window: time.Hour},
+				{Bucket: "sign-in-known-network:" + origin.Network, Limit: s.Rates.MailsKnownDay, Window: 24 * time.Hour},
+				{Bucket: addressBucket("sign-in-known-to", email), Limit: s.Rates.MailsKnownAddress, Window: 24 * time.Hour}}
 		}
 		ok, err := tx.Allow(ctx, append(rates,
 			store.Rate{Bucket: here, Limit: s.Rates.MailsPerAddress, Window: 15 * time.Minute},
@@ -150,15 +155,18 @@ func (s *Service) RequestLink(ctx context.Context, origin store.Origin, email, l
 		if !ok {
 			return ErrTooMany
 		}
-		// When strangers in many networks have used up what an address gets in a day, its owner still gets mails where they
-		// have signed in before. Whether that is so is not said here, because it would tell that there is an account.
-		onlyFrom := ""
-		if !remembered {
-			if ok, err = tx.Allow(ctx, store.Rate{Bucket: addressBucket("sign-in", email), Limit: s.Rates.MailsPerAddressTotal, Window: 24 * time.Hour}); err != nil {
-				return err
-			} else if !ok {
-				onlyFrom = origin.Network
-			}
+		// When strangers in many networks have used up what an address or an area gets in a day, people still get mails where
+		// they have signed in before. Whether that is so is not said here, because it would tell that there is an account.
+		wide, onlyFrom := []store.Rate{
+			{Bucket: "sign-in-area:" + area(origin.Network), Limit: s.Rates.MailsPerAreaDay, Window: 24 * time.Hour},
+			{Bucket: addressBucket("sign-in", email), Limit: s.Rates.MailsPerAddressTotal, Window: 24 * time.Hour}}, ""
+		if remembered {
+			wide = []store.Rate{{Bucket: "sign-in-known-area:" + area(origin.Network), Limit: s.Rates.MailsPerAreaDay, Window: 24 * time.Hour}}
+		}
+		if ok, err = tx.Allow(ctx, wide...); err != nil {
+			return err
+		} else if !ok {
+			onlyFrom = origin.Network
 		}
 		if err := tx.CreateLoginToken(ctx, store.LoginToken{
 			Email: email, TokenHash: store.Hash(link), CodeHash: codeHash(email, browser, code), BrowserHash: store.Hash(browser),
@@ -249,7 +257,7 @@ func (s *Service) signIn(ctx context.Context, tx *store.Tx, origin store.Origin,
 		if ok, err := tx.Allow(ctx,
 			store.Rate{Bucket: NewAccounts, Limit: s.Config.Limits.NewAccounts, Window: 24 * time.Hour},
 			store.Rate{Bucket: NewAccounts + ":" + origin.Network, Limit: s.Config.Limits.NewAccountsOwn, Window: 24 * time.Hour},
-			store.Rate{Bucket: NewAccounts + "-area:" + area(origin.Network), Limit: 4 * s.Config.Limits.NewAccountsOwn, Window: 24 * time.Hour}); err != nil {
+			store.Rate{Bucket: NewAccounts + "-area:" + area(origin.Network), Limit: max(s.Config.Limits.NewAccounts/2, s.Config.Limits.NewAccountsOwn), Window: 24 * time.Hour}); err != nil {
 			return SignedIn{}, err
 		} else if !ok {
 			return SignedIn{}, ErrFull
@@ -295,11 +303,6 @@ func (s *Service) newLimit(email string) *int {
 	return &s.Config.Limits.BuildingsInvited
 }
 
-func (s *Service) maySignIn(ctx context.Context, tx *store.Tx, email string) (bool, error) {
-	known, may, err := tx.MaySignIn(ctx, email)
-	return s.mayJoin(known, may, email), err
-}
-
 func (s *Service) mayJoin(known, may bool, email string) bool {
 	return may || !known && (s.Config.Registration == config.Open || slices.Contains(s.Config.AdminEmails, email))
 }
@@ -341,8 +344,14 @@ func (s *Service) Standing(ctx context.Context, tx *store.Tx, m store.Mail) (job
 		}
 	}
 	switch {
-	case m.Known || slices.Contains(s.Config.AdminEmails, m.Recipient):
+	case m.Kind == store.MailSignIn && slices.Contains(s.Config.AdminEmails, m.Recipient):
 		return jobs.First, nil
+	case m.Known:
+		// anybody can make accounts and use browsers with them; those that are not new are what is worth a share of its own
+		if settled, err := tx.Settled(ctx, m.Recipient); err != nil || settled || s.Config.Registration != config.Open {
+			return jobs.Known, err
+		}
+		return jobs.Second, nil
 	case known:
 		return jobs.Second, nil
 	}
@@ -457,7 +466,7 @@ func (s *Service) letIn(ctx context.Context, tx *store.Tx, origin store.Origin, 
 		return person, err
 	}
 	if person.BuildingLimit != nil && *person.BuildingLimit <= s.Config.Limits.BuildingsInvited { // so far only invited
-		if err := tx.Administer(ctx, person.ID, person.Status, nil); err != nil {
+		if err := tx.SetLimit(ctx, person.ID, nil); err != nil {
 			return person, err
 		}
 	}

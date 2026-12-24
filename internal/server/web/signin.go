@@ -128,7 +128,7 @@ func (s *Server) welcome(w http.ResponseWriter, r *http.Request, c *call, way st
 	s.setCookie(w, sessionCookie, result.Secret, auth.SessionAbsolute)
 	next := cmp.Or(result.Next, startPage)
 	if result.New && (next == startPage || next == "/") { // there is nothing to see yet
-		next = "/buildings/new"
+		next = firstPage
 	}
 	next, err = s.accept(r, c, result.Secret, next)
 	if err != nil {
@@ -136,6 +136,8 @@ func (s *Server) welcome(w http.ResponseWriter, r *http.Request, c *call, way st
 	}
 	return redirect(w, r, next)
 }
+
+const firstPage = "/buildings/new" // after the first sign-in
 
 type linkData struct {
 	Token string
@@ -196,6 +198,7 @@ func (s *Server) signOut(w http.ResponseWriter, r *http.Request, c *call) error 
 		}
 	}
 	s.setCookie(w, sessionCookie, "", 0)
+	s.setCookie(w, inviteCookie, "", 0)
 	return redirect(w, r, "/sign-in")
 }
 
