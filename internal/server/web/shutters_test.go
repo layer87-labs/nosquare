@@ -3,6 +3,7 @@ package web_test
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"testing"
@@ -46,7 +47,7 @@ func TestShutterPage(t *testing.T) {
 	}
 	page = ada.get(base)
 	if text := at(page, window); !strings.Contains(text, "planned Roller shutter · Box: Outside in the reveal Drive: Belt, left, seen from inside") ||
-		!strings.Contains(text, "Width top ? Width middle ? Width bottom ? Height left ? Height right ? Reveal depth ?") {
+		!strings.Contains(text, "Width top ? Width middle ? Width bottom ? Height left, from outside ? Height right, from outside ? Reveal depth ?") {
 		t.Error(text)
 	}
 	if text := at(page, "op-kitchen-east"); !strings.Contains(text, "Roller shutter") || strings.Contains(text, "left, seen from inside") {
@@ -60,7 +61,7 @@ func TestShutterPage(t *testing.T) {
 		t.Fatalf("%d %s", a.Status, a.Body)
 	}
 	if text := at(ada.get(base), window); !strings.Contains(text, "Width middle 1805.5 mm measured") || !strings.Contains(text, "Width outside: smallest 1805.5 mm, largest 1812 mm") ||
-		!strings.Contains(text, "Height left ? Height right ? Reveal depth 140 mm measured") {
+		!strings.Contains(text, "Height left, from outside ? Height right, from outside ? Reveal depth 140 mm measured") {
 		t.Error(text)
 	}
 	// a new value takes the place of the old one, and says where it comes from
@@ -86,11 +87,11 @@ func TestShutterPage(t *testing.T) {
 		}
 	}
 	// Threat: too many windows at once.
-	many := form()
-	for n := range 201 {
-		many = append(many, "also", fmt.Sprint("op-", n))
+	many := url.Values{"head": {head()}, "opening": {window}, "kind": {"roller"}}
+	for range 201 {
+		many.Add("also", "op-kitchen-east")
 	}
-	if a := ada.post(base, many...); a.Status < 400 || a.Status >= 500 {
+	if a := ada.postForm(base, many); a.Status < 400 || a.Status >= 500 || !strings.Contains(a.Body, "200") {
 		t.Errorf("201 windows: %d", a.Status)
 	}
 
@@ -138,8 +139,101 @@ func TestShutterPage(t *testing.T) {
 		t.Error(text)
 	}
 	has(ada.get(home+"/planning"), "Shutter motor", "no. 15 on the measuring sheet")
-	if a := ada.get(base + "?edit=" + window); strings.Contains(a.Body, `value="motor"><input type="hidden" name="opening"`) {
+	has(ada.get(home+"/planning"), "straight line only, way not drawn yet", "place assumed")
+	if a := ada.get(base + "?edit=" + window); strings.Contains(a.Body, `name="do" value="motor"`) {
 		t.Error("a second motor is offered")
+	}
+}
+
+// Threat: a corrected measure changes nothing, because older values go on counting, or one shows up that nobody measured.
+func TestOneMeasureOfAShutterReplacesAllOthers(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	house, version := ada.create("detached-house")
+	base := "/buildings/" + house + "/shutters"
+	head := func() string { return headField.FindStringSubmatch(ada.get(base + "?edit=op-kitchen-south").Body)[1] }
+	ai := ada.connect(true, house)
+	width := func(window string, value int, source string) map[string]any {
+		return map[string]any{"kind": "dimension", "target": window, "param": "outside_width_top", "value": value, "sigma": 3, "source": source}
+	}
+	const twice, guessed = "op-kitchen-south", "op-kitchen-east"
+	ai.must("add_observations", map[string]any{"building_id": house, "base_version": version, "observations": []any{
+		width(twice, 1900, "survey"), width(twice, 1910, "survey"), width(guessed, 1910, "survey"), width(guessed, 1700, "assumption"),
+	}})
+	for _, window := range []string{twice, guessed} {
+		form := func(more ...string) answer {
+			t.Helper()
+			a := ada.post(base, append([]string{"head", head(), "opening", window, "kind", "roller", "state", "planned", "box", "on_wall"}, more...)...)
+			if a.Status != http.StatusSeeOther {
+				t.Fatalf("%s: %d %s", window, a.Status, a.Body)
+			}
+			return ada.get(base + "?edit=" + window)
+		}
+		for _, step := range []struct {
+			name, want string
+			fields     []string
+		}{
+			{"nothing typed", "So far: 1910 mm, measured", nil},
+			{"a new value", "So far: 1812 mm, measured", []string{"outside_width_top", "1812"}},
+			{"a guess", "So far: 1800 mm, estimated", []string{"outside_width_top", "1800", "source", "assumption"}},
+		} {
+			if page := form(step.fields...); !strings.Contains(page.Body, step.want) || strings.Count(page.Body, "So far: ") != 1 {
+				t.Errorf("%s, %s: no %q", window, step.name, step.want)
+			}
+		}
+		if page := form("forget", "outside_width_top"); strings.Contains(page.Body, "So far: ") {
+			t.Errorf("%s: a value that was taken back is still there", window)
+		}
+	}
+	for name, fields := range map[string][]string{"both": {"outside_width_top", "1812", "forget", "outside_width_top"}, "no measure": {"forget", "width"}} {
+		if a := ada.post(base, append([]string{"head", head(), "opening", twice, "kind", "roller", "state", "planned"}, fields...)...); a.Status < 400 || a.Status >= 500 {
+			t.Errorf("%s: %d", name, a.Status)
+		}
+	}
+}
+
+func TestTheSameShutterAtOtherWindowsKeepsWhatIsKnown(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	house, _ := ada.create("detached-house")
+	base := "/buildings/" + house + "/shutters"
+	page := func(window string) string { return ada.get(base + "?edit=" + window).Body }
+	save := func(fields ...string) {
+		t.Helper()
+		if a := ada.post(base, append([]string{"head", headField.FindStringSubmatch(page("op-kitchen-south"))[1]}, fields...)...); a.Status != http.StatusSeeOther {
+			t.Fatalf("%d %s", a.Status, a.Body)
+		}
+	}
+	first := page("op-kitchen-south")
+	for _, want := range []string{"What is fitted outside at the window?", "Nothing", "slats that tilt", `name="outside_width_top"`, `name="shutter_box_height"`} {
+		if !strings.Contains(first, want) { // before anything is saved
+			t.Errorf("no %s", want)
+		}
+	}
+	if fields, more := strings.Index(first, `name="source"`), strings.Index(first, `<details class="choice some">`); fields < 0 || fields > more {
+		t.Error("where a measure comes from is asked under More")
+	}
+	if strings.Contains(first, `name="do" value="motor"`) {
+		t.Error("a motor for a shutter that nobody has recorded")
+	}
+	save("opening", "op-kitchen-east", "kind", "roller", "state", "existing", "box", "in_wall", "access", "inside", "drive", "crank", "side", "left")
+	save("opening", "op-kitchen-south", "kind", "roller", "state", "planned", "side", "right", "drive", "motor", "also", "op-kitchen-east")
+	east := page("op-kitchen-east")
+	for _, want := range []string{`value="planned" checked`, `value="in_wall" checked`, `value="inside" checked`, `value="motor" checked`, `value="left" checked`} {
+		if !strings.Contains(east, want) {
+			t.Errorf("not copied, or lost: %s", want)
+		}
+	}
+	if !strings.Contains(east, "Now: Roller shutter · Place of the box not known · Drive: Motor, right, seen from inside · planned") {
+		t.Error("the tick of the kitchen window in the south does not say what is there")
+	}
+	if !strings.Contains(east, `name="do" value="motor"`) || !strings.Contains(east, "Plan the motor and its cable") {
+		t.Error("a shutter that is to get a motor is not offered one")
+	}
+	save("opening", "op-kitchen-south", "kind", "none", "also", "op-kitchen-east")
+	if east = page("op-kitchen-east"); !strings.Contains(east, `value="none" required checked`) || strings.Contains(east, `value="in_wall" checked`) {
+		t.Error("nothing is there any more, but its box is")
 	}
 }
 

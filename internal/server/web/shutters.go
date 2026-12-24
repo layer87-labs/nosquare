@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"encoding/json"
 	"net/http"
 	"net/url"
@@ -47,16 +48,20 @@ type shutterRow struct {
 type shutterMeasure struct{ Param, Name, Value, Source string }
 
 type shutterChoice struct {
-	Value, Name string
-	Chosen      bool
+	Value, Name, About string
+	Chosen             bool
 }
+
+// shutterField asks for one measure. Its class says when it is wanted, see app.css; a browser that cannot tell shows all.
+type shutterField struct{ Param, Name, Class, Before, Forget string }
 
 type shutterForm struct {
 	shutterRow
 	Kinds, States, Boxes, Accesses, Drives, Sides []shutterChoice
-	First, More                                   []shutterMeasure
+	Widths, Sizes                                 []shutterField
 	Others                                        []shutterRow
 	Roof, CanMotor                                bool
+	Driven                                        bool // it has a motor already, or is to get one
 }
 
 func (s *Server) shuttersPage(w http.ResponseWriter, r *http.Request, c *call) error {
@@ -110,6 +115,14 @@ func (s *Server) shuttersPage(w http.ResponseWriter, r *http.Request, c *call) e
 // what a measure comes from, in words; whoever writes another source gets the last one
 var shutterSource = map[string]string{"survey": "shutters.from_survey", "lidar": "shutters.from_survey", "photo": "shutters.from_photo",
 	"plan": "shutters.from_plan", "statement": "shutters.from_statement", "assumption": "shutters.from_assumed"}
+
+// when a measure is wanted: the same as Shutter.Wanted, but for what is chosen in the form right now
+var shutterFieldClass = map[string]string{"reveal_depth_outside": "reveal", "room_above": "above", "room_left": "beside", "room_right": "beside",
+	"shutter_box_height": "boxsize", "shutter_box_depth": "boxsize", "shutter_box_width": "rare"}
+
+// what a layperson sees of each kind
+var shutterAbout = map[string]string{"roller": "shutters.about_roller", "blind": "shutters.about_blind", "screen": "shutters.about_screen",
+	"hinged": "shutters.about_hinged", "sliding": "shutters.about_sliding"}
 
 func (d *shutterData) word(key, value string) string {
 	for _, x := range d.Choices[key] {
@@ -193,12 +206,19 @@ func (d *shutterData) form(language string) *shutterForm {
 	choices := func(key, chosen string, left ...string) (result []shutterChoice) {
 		for _, x := range d.Choices[key] {
 			if !slices.Contains(left, x.Type) {
-				result = append(result, shutterChoice{x.Type, x.Name, x.Type == chosen})
+				result = append(result, shutterChoice{Value: x.Type, Name: x.Name, Chosen: x.Type == chosen})
 			}
 		}
 		return result
 	}
 	f.Kinds = choices(geometry.ShutterKey, now.Kind, "roller_electric") // says the same as a roller with a motor
+	for i, x := range f.Kinds {
+		if x.Value == "none" {
+			f.Kinds[i].Name = i18n.T(language, "shutters.nothing")
+		} else if about := shutterAbout[x.Value]; about != "" {
+			f.Kinds[i].About = i18n.T(language, about)
+		}
+	}
 	f.States = choices(geometry.ShutterStateKey, string(now.State))
 	f.Boxes = choices(geometry.ShutterBoxKey, now.Box)
 	f.Accesses = choices(geometry.ShutterAccessKey, now.Access)
@@ -206,14 +226,16 @@ func (d *shutterData) form(language string) *shutterForm {
 	f.Sides = choices(geometry.ShutterSideKey, now.Side)
 	if !f.Roof {
 		for _, param := range geometry.ShutterMeasures {
-			m := shutterMeasure{Param: param, Name: d.Names[param]}
+			m := shutterField{Param: param, Name: d.Names[param], Class: cmp.Or(shutterFieldClass[param], "opening")}
 			if q, ok := now.Measures[param]; ok && q.Value != nil {
-				m.Value = millimetres(*q.Value, language)
+				m.Class += " known"
+				m.Before = i18n.T(language, "shutters.before", "value", millimetres(*q.Value, language), "source", i18n.T(language, shutterSource[f.Sources[param]]))
+				m.Forget = i18n.T(language, "shutters.forget")
 			}
-			if slices.Contains(now.Wanted(), param) {
-				f.First = append(f.First, m)
+			if strings.HasPrefix(param, "outside_width_") {
+				f.Widths = append(f.Widths, m)
 			} else {
-				f.More = append(f.More, m)
+				f.Sizes = append(f.Sizes, m)
 			}
 		}
 	}
@@ -222,7 +244,7 @@ func (d *shutterData) form(language string) *shutterForm {
 			f.Others = append(f.Others, x)
 		}
 	}
-	f.CanMotor = f.Shutter != nil && !f.Roof && f.Motor == "" && now.Drive != "motor"
+	f.CanMotor, f.Driven = f.Shutter != nil && !f.Roof && f.Motor == "", now.Drive == "motor"
 	return f
 }
 
@@ -268,7 +290,7 @@ func (s *Server) writeShutter(w http.ResponseWriter, r *http.Request, c *call) e
 
 func shutterFormOf(form url.Values) (*survey.ShutterArgs, error) {
 	args := &survey.ShutterArgs{Opening: form.Get("opening"), Also: form["also"], Kind: form.Get("kind"), State: form.Get("state"), Box: form.Get("box"),
-		Access: form.Get("access"), Drive: form.Get("drive"), Side: form.Get("side"), Source: form.Get("source"), Measures: map[string]float64{}}
+		Access: form.Get("access"), Drive: form.Get("drive"), Side: form.Get("side"), Source: form.Get("source"), Forget: form["forget"], Measures: map[string]float64{}}
 	if args.Kind == "" {
 		return nil, &Problem{Status: http.StatusBadRequest, Code: "E_REQUEST"}
 	}

@@ -11,7 +11,6 @@ import (
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/i18n"
-	"github.com/layer87-labs/nosquare/observation"
 	"github.com/layer87-labs/nosquare/property"
 	"github.com/layer87-labs/nosquare/storage"
 	"github.com/layer87-labs/nosquare/survey"
@@ -94,20 +93,14 @@ func (j *job) windows(now *state) []ShutterWindow {
 			}
 		}
 	}
-	sources := map[string]map[string]string{}
-	for _, o := range now.b.Observations { // in order: with several the last one counts
-		if shutters[o.Target.ID] == nil || o.Kind != observation.Dimension || !slices.Contains(geometry.ShutterMeasures, o.Param) {
-			continue
-		}
-		if sources[o.Target.ID] == nil {
-			sources[o.Target.ID] = map[string]string{}
-		}
-		sources[o.Target.ID][o.Param] = o.Source
-	}
 	all := []ShutterWindow{}
 	add := func(w ShutterWindow, props map[string]any) {
 		w.Recorded = props[geometry.ShutterKey] != nil
-		if w.Shutter, w.Sources = shutters[w.ID], sources[w.ID]; w.Shutter != nil {
+		if w.Shutter = shutters[w.ID]; w.Shutter != nil {
+			w.Sources = map[string]string{}
+			for param, o := range w.Shutter.Rows {
+				w.Sources[param] = o.Source
+			}
 			if w.Type != geometry.RoofWindowType {
 				for _, param := range w.Shutter.Wanted() {
 					if _, ok := w.Shutter.Measures[param]; !ok {
@@ -233,7 +226,7 @@ func (j *job) shutterPage(now *state, offset int) (*Result, error) {
 // measure that is left out stays as it is.
 type ShutterArgs struct {
 	Opening  string             `json:"opening"`
-	Also     []string           `json:"also,omitempty"` // windows that get the same, but neither its side nor its measures
+	Also     []string           `json:"also,omitempty"` // windows that get what was answered; what is empty stays there as it is, and side and measures are not copied
 	Kind     string             `json:"kind"`
 	State    string             `json:"state,omitempty"`
 	Box      string             `json:"box,omitempty"`
@@ -242,6 +235,7 @@ type ShutterArgs struct {
 	Side     string             `json:"side,omitempty"`
 	Measures map[string]float64 `json:"measures,omitempty"` // mm
 	Source   string             `json:"source,omitempty"`   // of the measures
+	Forget   []string           `json:"forget,omitempty"`   // measures that were wrong: nobody knows them any more
 }
 
 const mostWindows = 200
@@ -270,6 +264,14 @@ func (j *job) shutter(ctx context.Context, now *state) (*Result, error) {
 			return nil, fault.New(fault.Usage, "measures", "these measures are those of a wall; what fits a roof window goes by the window itself")
 		}
 	}
+	// what this kind does not have is gone, everything else that is empty was not answered
+	gone := map[string]bool{geometry.ShutterBoxKey: true, geometry.ShutterAccessKey: true}
+	switch {
+	case args.Kind == "none":
+		gone[geometry.ShutterStateKey], gone[geometry.ShutterDriveKey] = true, true
+	case !(&geometry.Shutter{Kind: args.Kind}).HasLeaves():
+		clear(gone)
+	}
 	var settings []property.Setting
 	for i, id := range append([]string{args.Opening}, args.Also...) {
 		if !known[id] {
@@ -282,8 +284,11 @@ func (j *job) shutter(ctx context.Context, now *state) (*Result, error) {
 			values = append(values, struct{ key, text string }{geometry.ShutterSideKey, args.Side})
 		}
 		for _, v := range values {
-			if v.text == "" && props[v.key] == nil {
-				continue // nobody knew it, nobody knows it
+			if v.text == "" && (props[v.key] == nil || i > 0 && !gone[v.key]) {
+				if v.key != geometry.ShutterDriveKey || i == 0 || args.Kind != "roller" || props[geometry.ShutterKey] != "roller_electric" {
+					continue // nobody knew it, nobody knows it, or another window knows better
+				}
+				v.text = "motor" // the old kind said so in one word with the roller
 			}
 			value, err := property.Read(now.b.Registry, v.key, v.text)
 			if err != nil {
@@ -321,23 +326,29 @@ func shutterRows(b *building.Building, args ShutterArgs) ([]*canon.Node, error) 
 		return nil, fault.New(fault.Usage, "source", "the source is survey, plan, statement or assumption")
 	}
 	var rows []*canon.Node
+	given := 0
 	for _, param := range geometry.ShutterMeasures {
-		value, given := args.Measures[param]
-		if !given {
+		old := b.Values(args.Opening, param)
+		if slices.Contains(args.Forget, param) {
+			given++
+			if _, both := args.Measures[param]; both {
+				return nil, fault.New(fault.Usage, param, "give a new value or say that it is not known, not both")
+			}
+			rows = append(rows, building.Replace(nil, old, "taken back: not known")...)
+			continue
+		}
+		value, ok := args.Measures[param]
+		if !ok {
 			continue
 		}
 		if low, high := survey.ShutterBounds(param); value < low || value > high {
 			return nil, fault.New(fault.Usage, param, "%g mm cannot be right; it is between %g and %g mm. Give millimetres, not centimetres", value, low, high)
 		}
+		given++
 		row := fields("kind", "dimension", "target", args.Opening, "param", param, "value", value, "sigma", sigma, "source", source)
-		for _, o := range b.Observations { // in order: the last one is corrected
-			if o.Kind == observation.Dimension && o.Target.ID == args.Opening && o.Param == param {
-				row.Set("supersedes", canon.NewString(o.ID))
-			}
-		}
-		rows = append(rows, row)
+		rows = append(rows, building.Replace(row, old, "replaced by a new value")...)
 	}
-	if len(rows) != len(args.Measures) {
+	if given != len(args.Measures)+len(args.Forget) {
 		return nil, fault.New(fault.Usage, "measures", "there is no such measure of a shutter")
 	}
 	return rows, nil
