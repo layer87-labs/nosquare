@@ -22,7 +22,7 @@ type pictures struct {
 }
 
 type picture struct {
-	version string
+	version string // with the language
 	packed  []byte
 }
 
@@ -57,21 +57,22 @@ func (s *Server) sendPictures(w http.ResponseWriter, r *http.Request, c *call) e
 	if err != nil {
 		return err
 	}
-	etag := `"` + b.HeadID + "-" + survey.CoreVersion + `"`
+	version := b.HeadID + "-" + c.language // there may be a word in them
+	etag := `"` + version + "-" + survey.CoreVersion + `"`
 	w.Header().Set("ETag", etag)
 	w.Header().Set("Cache-Control", "private, no-cache")
 	if strings.Contains(r.Header.Get("If-None-Match"), etag) {
 		w.WriteHeader(http.StatusNotModified)
 		return nil
 	}
-	packed := s.pictures.get(b.HeadID)
+	packed := s.pictures.get(version)
 	if packed == nil {
-		result, err := s.Pool.DeriveFrom(r.Context(), c.person.ID, s.work(r.Context(), c, b.ID, b.HeadID, survey.Tool{Name: survey.ToolPictures}, false))
+		result, err := s.Pool.DeriveFrom(r.Context(), c.person.ID, s.work(r.Context(), c, b.ID, b.HeadID, survey.Tool{Name: survey.ToolPictures, Language: c.language}, false))
 		if err != nil {
 			return dropHeaders(w, err)
 		}
 		packed = store.Pack(result.Document)
-		s.pictures.put(b.HeadID, packed)
+		s.pictures.put(version, packed)
 	}
 	w.Header().Set("Content-Type", "image/svg+xml")
 	return s.send(w, r, s.transfers, s.traveller(c), func(out io.Writer) error { return copyPacked(w, r, out, packed) })

@@ -14,12 +14,13 @@ const (
 	previewWidth  = 400.0
 	previewHeight = 300.0
 	previewMargin = 12.0
-	previewBytes  = 200_000 // a drawing with more lines than that is left out: nobody would see them
+	previewBytes  = 200_000 // a drawing with more lines than that is left out, with a word: nobody would see them
 )
 
 // Previews is one SVG with a small picture of the first drawing of every type, one below the other. There is an empty
-// place where a building has no such drawing. Only lines and areas are in it: no text, no dimensions and no hatches, so
-// nothing somebody has written gets into a page with it.
+// place where a building has no such drawing, and a sentence where a drawing has too many lines for a small picture.
+// Otherwise only lines and areas are in it: no text, no dimensions and no hatches, so nothing somebody has written gets
+// into a page with it.
 func (m *Model) Previews(ctx context.Context, types ...string) ([]byte, error) {
 	var out strings.Builder
 	fmt.Fprintf(&out, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %g %g" fill="none" stroke-linecap="round" stroke-linejoin="round">`,
@@ -40,12 +41,29 @@ func (m *Model) Previews(ctx context.Context, types ...string) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		if picture := d.canvas.preview(float64(i) * previewHeight); len(picture) <= previewBytes {
-			out.WriteString(picture)
+		top := float64(i) * previewHeight
+		picture := d.canvas.preview(top)
+		if len(picture) > previewBytes {
+			picture = m.tooFine(top)
 		}
+		out.WriteString(picture)
 	}
 	out.WriteString("</svg>")
 	return []byte(out.String()), ctx.Err()
+}
+
+// tooFine says in the middle of a place why there is no picture, in letters that can be read where it is 140 px wide.
+func (m *Model) tooFine(top float64) string {
+	const size = 34.0
+	rows := wrap(m.t.word["too_fine"], previewWidth-8*previewMargin, size*0.72) // the height of capitals
+	var out strings.Builder
+	fmt.Fprintf(&out, `<text font-family="Helvetica, Arial, sans-serif" font-size="%g" text-anchor="middle" fill="#404040">`, size)
+	for i, row := range rows {
+		y := top + previewHeight/2 + (float64(i)-float64(len(rows)-1)/2)*size*1.25 + size*0.35
+		fmt.Fprintf(&out, `<tspan x="%g" y="%.1f">%s</tspan>`, previewWidth/2, y, escaped(row))
+	}
+	out.WriteString("</text>")
+	return out.String()
 }
 
 func (c *Canvas) preview(top float64) string {
