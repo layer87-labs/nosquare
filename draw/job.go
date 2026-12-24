@@ -113,6 +113,9 @@ func (m *Model) jobs(r Request) ([]job, error) {
 				add(func(m *Model) *drawing { return m.sectionDrawing(x, scale) })
 			}
 		case "elevation":
+			if m.nothingStands() {
+				continue
+			}
 			for _, v := range m.views() {
 				add(func(m *Model) *drawing { return m.elevationDrawing(v, scale) })
 			}

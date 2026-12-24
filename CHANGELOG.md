@@ -9,6 +9,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - New furniture: a desk, a fridge and a chest of drawers. `nosquare object list` and AI clients offer them.
 - Fixed: a found line whose place nobody has measured was named only on the sheet of the room it was found in. The sheet of the room on the other side of the wall warns of it too.
 - Fixed: a found line in a thin wall that juts into a room was shown on one side of that wall only.
+- Fixed: `nosquare draw -all` stopped at the elevations ("nothing to draw") as long as no room of the building had a place. They are left out until there is something to see; plans and sections name the found lines.
 
 ## 0.8.0 — 2026-12-24
 

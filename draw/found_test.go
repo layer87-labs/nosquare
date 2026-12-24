@@ -270,6 +270,26 @@ func TestStoreyWithOnlyAHalfMeasuredRoomIsNamed(t *testing.T) {
 	}
 }
 
+// The first room of a new building is half measured, and nothing else has a place. There is nothing to be seen from
+// outside, and that stops neither the plan nor the sections, which name the found lines.
+func TestABuildingWithOnlyAHalfMeasuredRoomIsDrawn(t *testing.T) {
+	h := houses.Open(t, "../geometry/testdata/room-without-diagonal")
+	b, r := h.Derive()
+	g := r.Geometry
+	g.Rooms, g.Slabs = nil, nil // as when no side was measured
+	b.Found = []*building.Found{{ID: "found-1", Kind: "cable", Live: "unknown", Spots: []building.Spot{{Room: "r-a"}}}}
+	board.Attach(b, r)
+	var names []string
+	for _, s := range sheets(t, modelOf(t, g, "en", 0), Request{Types: Types()}) {
+		if names = append(names, s.Name); !strings.Contains(onPaper(s), "Found 1 (A).") {
+			t.Errorf("%s: %s", s.Name, onPaper(s))
+		}
+	}
+	if want := []string{"plan-ground", "section-a", "section-b"}; !slices.Equal(names, want) {
+		t.Errorf("%q, want %q", names, want)
+	}
+}
+
 // A storey on which only the corners of a room are named is in the geometry without the room. Its plan says so in letters
 // that can be read, also beside the marks and posts that are drawn there, and the drawings of the whole house name it.
 func TestStoreyWithoutAnOutlineIsNamedOnEveryDrawing(t *testing.T) {
