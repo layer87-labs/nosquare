@@ -180,13 +180,14 @@ func bodiesOf(ctx context.Context, g *geometry.Geometry) (bodies []solar.Body, t
 		}
 		add(geometry.OnRoof{}, r.Cheeks...)
 	}
+	floating := g.Floating()
 	for _, x := range g.Walls {
-		if there(x.State) {
+		if there(x.State) && !floating.Storey(x.Storey) {
 			add(geometry.OnRoof{}, x.Solids...)
 		}
 	}
 	for _, x := range g.Elements {
-		if there(x.State) && x.On == nil {
+		if there(x.State) && x.On == nil && floating.Of(x.ID) == "" {
 			add(geometry.OnRoof{}, x.Solids...)
 		}
 	}

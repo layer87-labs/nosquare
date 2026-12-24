@@ -26,7 +26,7 @@ type Run struct {
 	From    string  `json:"from"`
 	To      string  `json:"to"`
 	Metres  float64 `json:"metres"` // as drawn, without any reserve
-	Known   bool    `json:"known"`  // false: an end or a point has no place yet
+	Known   bool    `json:"known"`  // false: an end or a point has no place yet, or a storey no height
 }
 
 // Piece is one planned device.
@@ -98,6 +98,9 @@ func List(b *building.Building, g *geometry.Geometry, lang string) Plan {
 		}
 		return name
 	}
+	floating := g.Floating()
+	// how long a line is on the way to or from a storey of unknown height is not known either
+	rises := func(floors []string) bool { return len(slices.Compact(floors)) > 1 }
 	lengths := map[string]*geometry.Segment{}
 	for _, s := range g.Systems {
 		for _, x := range s.Segments {
@@ -113,7 +116,7 @@ func List(b *building.Building, g *geometry.Geometry, lang string) Plan {
 			run := Run{ID: x.ID, Name: cmp.Or(x.Names[i18n.Language(lang)], value(x.Name)), Type: x.Type, Kind: kind(x.Type, "segment"),
 				From: called(node(x.From)), To: called(node(x.To)), Size: size(x.Props["core.size"])}
 			run.Conduit, _ = x.Props["site.conduit"].(string)
-			if derived := lengths[x.ID]; derived != nil {
+			if derived := lengths[x.ID]; derived != nil && !rises(floating.Along(derived)) {
 				run.Metres, run.Known = math.Round(derived.Length/10)/100, true
 				sums[[2]string{strings.TrimSpace(run.Kind + " " + run.Size), "m"}] += run.Metres
 				if run.Conduit != "" {

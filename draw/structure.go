@@ -534,7 +534,7 @@ func (m *Model) structureDrawing(storey string, scale float64, roof bool) *drawi
 	v.draw()
 	d := &drawing{
 		canvas: v.Canvas, title: m.t.word["structure"], name: "structure-" + shortID(storey, "s-"), storeys: []string{storey},
-		subtitle: m.name(m.storey[storey].Named), north: true, blocks: v.blocks(), notes: []string{m.t.word["structure_note"]},
+		subtitle: m.name(m.storey[storey].Named), north: true, blocks: v.blocks(), notes: append([]string{m.t.word["structure_note"]}, m.leftOut()...),
 	}
 	if roof {
 		d.title, d.name = m.t.word["roof_framing"], "structure-roof-"+shortID(storey, "s-")

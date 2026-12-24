@@ -62,3 +62,23 @@ describe('window over two storeys', () => {
     expect(house.entities.get('op-stair-window')!.rooms).toEqual(['r-hall', 'r-landing']);
   });
 });
+
+describe('a storey without a height', () => {
+  const raw = JSON.parse(readFileSync(new URL('../../examples/detached-house/derived/geometry.json', import.meta.url), 'utf8'));
+  const unknown = { value: null, sigma: null, provenance: 'assumed', determined: false };
+  raw.storeys.push({ ...raw.storeys[1], id: 's-loft', name: 'Loft', order: 2, elevation: unknown, height: null, rooms: [], outline: [], outline_parts: [] });
+  raw.elements.find((e: { id: string }) => e.id === 'e-rafters-south').storeys = ['s-upper', 's-loft'];
+  const begun = new Model(parseGeometry(raw));
+
+  it('takes nothing from the storeys whose height is known', () => {
+    expect([0, 2700, 7000].map((z) => begun.levelAt(z))).toEqual([0, 1, 1]);
+    expect(begun.floorOf(2)).toBeNull();
+    expect(begun.floorAbove(0)).toBe(2800);
+    expect(begun.floorAbove(1)).toBe(Infinity);
+  });
+  it('leaves what reaches into it whole on the storey below', () => {
+    const rafters = buildParts(begun).filter((p) => p.entity.id === 'e-rafters-south');
+    expect(rafters.map((p) => p.levels)).toEqual([[1]]);
+    expect(rafters[0]!.solids).toHaveLength(raw.elements.find((e: { id: string }) => e.id === 'e-rafters-south').solids.length);
+  });
+});

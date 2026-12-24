@@ -2,6 +2,11 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## Unreleased
+
+- Fixed: a storey whose height nobody has measured stopped every drawing ("has no elevation") as soon as a rafter or anything else belonged to it, and lines and parts of other storeys were counted to it. Everything else is drawn now, and the drawings name the storey and the stairs that lead to it.
+- Fixed: on such a storey, cables and pipes stay on their own floor, also on the planning page and in the 3D view. Drawings say how many lines of a circuit or network are missing and do not count their length. A planned line up to such a storey has no length in the material list, because nobody knows it. The 3D view no longer cuts the storey below away.
+
 ## 0.8.0 — 2026-12-24
 
 ### Solar panels, sun and roof windows

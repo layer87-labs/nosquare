@@ -103,7 +103,9 @@ func (w *work) member(e *building.Element, openings map[string]*Opening) *Elemen
 			result.Position[i] = r1((result.Axis[0][i] + result.Axis[1][i]) / 2)
 		}
 	}
-	if result.Storeys = e.Passes; len(result.Storeys) == 0 {
+	if result.Storeys = e.Passes; len(result.Storeys) == 0 && opening != nil && !w.levelKnown(opening.Storey) {
+		result.Storeys = []string{opening.Storey}
+	} else if len(result.Storeys) == 0 {
 		low, high := heightRange(result.Solids, first[2])
 		if low, high = low+1, high-1; pitch >= steep { // a column may stand on the raw slab, below the level of its floor
 			low = max(low, min(w.floorAbove(low), high))
@@ -133,6 +135,9 @@ func (w *work) member(e *building.Element, openings map[string]*Opening) *Elemen
 // floorAbove is the level of the floor for a height in its build-up, down to the raw slab, otherwise the height itself.
 func (w *work) floorAbove(z float64) float64 {
 	for _, s := range w.b.Storeys {
+		if !w.levelKnown(s.ID) {
+			continue
+		}
 		thickness := floorBuildUp
 		if q := w.storeyBuildUp(s.ID); q != nil {
 			thickness = q.number()
@@ -150,7 +155,7 @@ func (w *work) withoutEaves(storeys []string, a, c Point3) []string {
 	if a[2] > c[2] {
 		a, c = c, a
 	}
-	for len(storeys) > 1 {
+	for len(storeys) > 1 && w.levelKnown(storeys[1]) {
 		ceiling := w.elevation(storeys[1])
 		inside := false
 		const steps = 50

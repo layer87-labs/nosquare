@@ -187,12 +187,12 @@ export function buildParts(model: Model): PartInput[] {
 
   /** What passes several storeys is cut at their floors, so that each storey shows its own piece. */
   const storeyPieces = (solids: Solid[], levels: number[]): [number, Solid[]][] => {
-    const sorted = [...levels].sort((a, b) => a - b);
-    const floor = (k: number) => model.storey(model.storeyIds[k])?.elevation.value ?? 0;
+    // Where a storey without a height would begin nobody knows: its piece stays with the storey below.
+    const sorted = [...levels].sort((a, b) => a - b).filter((l, i) => i === 0 || model.floorOf(l) !== null);
     return sorted
       .map((l, i): [number, Solid[]] => {
-        const low = i === 0 ? -Infinity : floor(l);
-        const high = i === sorted.length - 1 ? Infinity : floor(l + 1);
+        const low = i === 0 ? -Infinity : model.floorOf(l)!;
+        const high = i === sorted.length - 1 ? Infinity : model.floorAbove(l);
         return [l, sorted.length === 1 ? solids : solids.map((s) => clampSolid(s, low, high)).filter((s) => s !== null)];
       })
       .filter(([, piece]) => piece.length > 0);
@@ -418,28 +418,34 @@ export function buildParts(model: Model): PartInput[] {
       }
     }
     for (const g of system.segments) {
+      const pointLevels = model.levelsOf(g);
       if (g.type === GUTTER || g.type === RAIN_PIPE) {
         // Part of the house: there without its lines being switched on.
         const e = entity(g.id);
         const mesh = emptyMesh();
         const width = g.size?.[0] ?? (g.type === GUTTER ? 150 : 100);
         const heights = g.type === GUTTER ? pushGutter(mesh, g.polyline, width) : pushTube(mesh, g.polyline, [width], 10);
-        const levels = [...new Set(g.polyline.map((p) => model.levelAt(p[2])))].sort((a, b) => a - b);
+        const levels = [...new Set(pointLevels)].sort((a, b) => a - b);
         const metal = typeof g.props['core.material'] === 'string' ? materialColor(model, g.props['core.material'], 'metal') : 'metal';
-        parts.push({ entity: e, role: 'gutter', color: metal, layerColor: color, mesh, levels, vertexLevels: heights.map((z) => model.levelAt(z)), dashed: dashedOf(e) });
+        parts.push({ entity: e, role: 'gutter', color: metal, layerColor: color, mesh, levels, vertexLevels: heights.map((z) => model.levelBeside(g.polyline, pointLevels, z)), dashed: dashedOf(e) });
         continue;
       }
       // Thin runs are drawn thicker than they are: at 1:1 they would vanish at building scale.
       const flue = (g.size?.length ?? 0) > 1;
       const least = g.state === 'planned' ? 55 : system.type.startsWith('elec') || system.type.startsWith('net') ? 22 : 30;
       const size = flue ? g.size! : [Math.max(least, g.size?.[0] ?? 0)];
-      for (const { outside, line } of runsOf(g)) {
+      const runs = runsOf(g).flatMap(({ outside, line }): { outside: boolean; line: P3[]; lineLevels: number[]; knobs: P3[] }[] => {
+        const lineLevels = line.map((p) => pointLevels[g.polyline.indexOf(p)]);
+        return outside ? [{ outside, line, lineLevels, knobs: [] }] : model.comparable(line, lineLevels).map((piece) => ({ outside, ...piece }));
+      });
+      for (const { outside, line, lineLevels, knobs } of runs) {
         const mesh: Mesh = emptyMesh();
         // The garden is seen from further away.
         const heights = (g.state === 'planned' ? dashes(line) : [line]).flatMap((piece) => pushTube(mesh, piece, outside && !flue ? [Math.max(45, size[0])] : size, size[0] > 60 ? 12 : 6));
-        const levels = outside ? [0] : [...new Set(line.map((p) => model.levelAt(p[2])))].sort((a, b) => a - b);
+        for (const [x, y, z] of knobs) heights.push(...pushTube(mesh, [[x, y, z - 45], [x, y, z + 45]], [90], 8));
+        const levels = outside ? [0] : [...new Set(lineLevels)].sort((a, b) => a - b);
         const all = Array.from({ length: levels.at(-1)! - levels[0] + 1 }, (_, i) => levels[0] + i);
-        parts.push({ entity: entity(g.id), role: 'tube', color, mesh, levels: all, vertexLevels: heights.map((z) => (outside ? 0 : model.levelAt(z))), line, outside });
+        parts.push({ entity: entity(g.id), role: 'tube', color, mesh, levels: all, vertexLevels: heights.map((z) => (outside ? 0 : model.levelBeside(line, lineLevels, z))), line, lineLevels, outside });
       }
     }
   }
@@ -545,7 +551,7 @@ export function buildParts(model: Model): PartInput[] {
     for (const s of strokes) for (const line of s.broken ? pieces(s.line) : [s.line]) pushTube(mesh, line, [s.broken ? 26 : 34], 6);
     // a knob where the line goes on into the unknown
     for (const [x, y, z] of open) pushTube(mesh, [[x, y, z - 45], [x, y, z + 45]], [90], 8);
-    const levels = [...new Set(f.points.map((p) => model.levelAt(p.p[2])))].sort((a, b) => a - b);
+    const levels = [...new Set(f.points.map((p) => model.floating(p.storey) ?? model.levelAt(p.p[2])))].sort((a, b) => a - b);
     parts.push({ entity: entity(f.id), role: 'found', color: f.live === 'dead' ? '#8b8b94' : '#e11d9a', mesh, levels: levels.length ? levels : [0], outside: f.points.every(inGarden) });
   }
   return parts;

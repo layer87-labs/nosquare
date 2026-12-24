@@ -86,7 +86,9 @@ func (w *work) boxed(e *building.Element) *Element {
 	z := at.position[2]
 	room := &at.room
 	if *room == "" { // on the roof
-		room = w.roomBelow(at.position)
+		if room = w.roomBelow(at.position); room != nil && !w.floorKnown(*room) {
+			room = nil // its height does not count from the floor of that room
+		}
 	}
 	return &Element{
 		Room: room, Position: at.position, Direction: vector4(at.u), Size: size, SizeProvenance: provenance,

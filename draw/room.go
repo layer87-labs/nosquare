@@ -520,10 +520,12 @@ func (m *Model) roomSheet(room *geometry.Room, scale, largest float64) *drawing 
 	for part := range slices.Chunk(rows, 26) {
 		blocks = append(blocks, table(word["devices"], head, part, []float64{12, 58, 16, 22, 24, 48}))
 	}
+	notes := append(m.lostLines(room.Storey, room.ID), word["drilling_note"], word["unrolled_note"])
+	notes = append(notes, m.linesLeftOut(func(x lostLine) bool { return slices.Contains(x.rooms, room.ID) })...)
 	d := &drawing{
 		canvas: p.Canvas, title: word["room"] + " " + m.name(room.Named), name: "room-" + shortID(room.ID, "r-"),
 		storeys: []string{room.Storey}, subtitle: m.name(m.storey[room.Storey].Named), north: true,
-		blocks: append(blocks, m.keyPlan(nil, nil, room.ID)), notes: append(m.lostLines(room.Storey, room.ID), word["drilling_note"], word["unrolled_note"]),
+		blocks: append(blocks, m.keyPlan(nil, nil, room.ID)), notes: notes,
 	}
 	sizes, corners := make([]p2, len(views)), make([]p2, len(views))
 	for i, v := range views {
