@@ -2,10 +2,12 @@ package check_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/layer87-labs/nosquare/check"
 	"github.com/layer87-labs/nosquare/internal/houses"
+	"github.com/layer87-labs/nosquare/observation"
 )
 
 const plotFile, irrigation = "model/plot.yaml", "model/systems/irrigation.yaml"
@@ -62,6 +64,22 @@ func TestHintsAboutLinesInTheGround(t *testing.T) {
 				t.Errorf("%s: %v, want %v", c.rule, got, c.want)
 			}
 		})
+	}
+	h := houses.Example(t, "detached-house")
+	limits("depth: {elec: 600}")(h)
+	b, r := h.Derive()
+	for _, s := range r.Geometry.Systems {
+		for _, x := range s.Segments {
+			for _, p := range x.Ground {
+				if p != nil {
+					p.DepthProvenance = observation.Assumed
+				}
+			}
+		}
+	}
+	found, err := check.Run(t.Context(), b, r, r.Geometry.InputHash)
+	if err != nil || len(found) != 1 || !strings.HasPrefix(found[0].Message, "lies ~ 550 mm") {
+		t.Errorf("an assumed depth: %v %+v", err, found)
 	}
 	if got := hints(t, houses.Example(t, "detached-house")); len(got) != 0 {
 		t.Errorf("without own limits: %v", got)

@@ -9,6 +9,7 @@ import (
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/plane"
 	"github.com/layer87-labs/nosquare/network"
+	"github.com/layer87-labs/nosquare/observation"
 )
 
 // How much of a lawn may stay dry without a hint, in m² and as a share.
@@ -47,14 +48,16 @@ func (c *checker) shallow(system *geometry.System, s *geometry.Segment, limits b
 			break
 		}
 	}
-	least := math.Inf(1)
+	least, about := math.Inf(1), ""
 	for _, p := range s.Ground {
-		if p != nil && p.Depth != nil {
-			least = min(least, *p.Depth)
+		if p != nil && p.Depth != nil && *p.Depth < least {
+			if least, about = *p.Depth, ""; p.DepthProvenance != observation.Survey {
+				about = "~ " // nobody measured it on site
+			}
 		}
 	}
 	if least < limit {
-		c.add(newFinding("line_shallow", []string{s.ID}, number(plane.R1(least)), number(limit)).with(plane.R1(least), "mm"))
+		c.add(newFinding("line_shallow", []string{s.ID}, about+number(plane.R1(least)), number(limit)).with(plane.R1(least), "mm"))
 	}
 }
 
