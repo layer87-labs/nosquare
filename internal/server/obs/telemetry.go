@@ -73,7 +73,7 @@ func Start(ctx context.Context, getenv func(string) string, log *slog.Logger, ve
 	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) {
 		now, before := time.Now().Unix(), last.Load()
 		if now-before >= 60 && last.CompareAndSwap(before, now) {
-			log.Warn("telemetry was not sent", "code", "W_TELEMETRY", "error", err.Error())
+			log.Warn("telemetry was not sent", "code", "W_TELEMETRY", "error", fmt.Sprintf("%.300s", err)) // a collector may answer with much
 		}
 	}))
 	otel.SetLogger(logr.FromSlogHandler(log.Handler()))
@@ -135,6 +135,16 @@ func protocolOf(getenv func(string) string, signal string) (string, error) {
 	// the value stays out of the message, it may hold a password
 	if u, err := url.Parse(endpoint); err != nil || u.Host == "" || u.Scheme != "http" && u.Scheme != "https" {
 		return "", errors.New(name + " must be an address with http:// or https://")
+	} else if u.User != nil {
+		return "", errors.New(name + " must not hold a password, it belongs into OTEL_EXPORTER_OTLP_HEADERS")
+	}
+	if name, headers := of("HEADERS"); headers != "" {
+		for pair := range strings.SplitSeq(headers, ",") {
+			key, value, ok := strings.Cut(pair, "=")
+			if _, err := url.PathUnescape(value); !ok || strings.TrimSpace(key) == "" || err != nil {
+				return "", errors.New(name + " must be name=value,name=value with special characters percent-encoded")
+			}
+		}
 	}
 	switch name, protocol := of("PROTOCOL"); protocol {
 	case "", "http/protobuf":
