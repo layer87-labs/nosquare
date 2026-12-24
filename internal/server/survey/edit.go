@@ -657,6 +657,8 @@ type Difference struct {
 		Removed int `json:"removed"`
 	} `json:"observations"`
 	More int `json:"more,omitempty"` // objects that are not listed
+
+	tally map[string]Tally // all of them, and the observations
 }
 
 // Named is an object by its id.
@@ -737,6 +739,16 @@ func objects(b *building.Building) map[string]described {
 func difference(before, after *building.Building) Difference {
 	d := Difference{Added: []Named{}, Changed: []ChangedObject{}, Removed: []Named{}}
 	was, is := objects(before), objects(after)
+	d.tally = map[string]Tally{}
+	counted := map[Named]bool{} // the outline of a storey is an entry of its own, but no other storey
+	tell := func(n Named, one Tally) {
+		if n.Name = ""; counted[n] {
+			return
+		}
+		counted[n] = true
+		sum := d.tally[n.Kind]
+		d.tally[n.Kind] = Tally{sum.Added + one.Added, sum.Changed + one.Changed, sum.Removed + one.Removed}
+	}
 	room := func() bool {
 		if len(d.Added)+len(d.Changed)+len(d.Removed) < shownObjects {
 			return true
@@ -747,6 +759,7 @@ func difference(before, after *building.Building) Difference {
 	for _, id := range slices.Sorted(maps.Keys(is)) {
 		old, known := was[id]
 		if !known {
+			tell(is[id].Named, Tally{Added: 1})
 			if room() {
 				d.Added = append(d.Added, is[id].Named)
 			}
@@ -759,13 +772,19 @@ func difference(before, after *building.Building) Difference {
 				fields[key] = FieldChange{a, b}
 			}
 		}
-		if len(fields) > 0 && room() {
-			d.Changed = append(d.Changed, ChangedObject{is[id].Named, fields})
+		if len(fields) > 0 {
+			tell(is[id].Named, Tally{Changed: 1})
+			if room() {
+				d.Changed = append(d.Changed, ChangedObject{is[id].Named, fields})
+			}
 		}
 	}
 	for _, id := range slices.Sorted(maps.Keys(was)) {
-		if _, still := is[id]; !still && room() {
-			d.Removed = append(d.Removed, was[id].Named)
+		if _, still := is[id]; !still {
+			tell(was[id].Named, Tally{Removed: 1})
+			if room() {
+				d.Removed = append(d.Removed, was[id].Named)
+			}
 		}
 	}
 	rows := map[string]bool{}
@@ -780,6 +799,9 @@ func difference(before, after *building.Building) Difference {
 		}
 	}
 	d.Observations.Removed = len(rows)
+	if d.Observations.Added+d.Observations.Removed > 0 {
+		d.tally["observation"] = Tally{Added: d.Observations.Added, Removed: d.Observations.Removed}
+	}
 	return d
 }
 

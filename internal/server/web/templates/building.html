@@ -28,10 +28,13 @@
 <div class="columns">
 <section class="card" id="versions">
   <h2>{{.T "versions.title"}}</h2>
-  <ul class="rows">{{range .Data.Versions}}
+  <ul class="rows">{{range $i, $version := .Data.Versions}}{{if $.Data.Folds $i}}
+  </ul>
+  <details class="older"{{if $.Data.Unfolded}} open{{end}}><summary>{{$.T "versions.older" "count" (print $.Data.Older)}}</summary>
+  <ul class="rows">{{end}}
     <li><div class="grow"><strong>{{$.T "versions.number" "seq" (print .Seq)}}</strong>
         {{if eq .ID $b.HeadID}}<span class="badge">{{$.T "versions.present"}}</span>{{end}}{{if .Pinned}} <span class="badge">{{$.T "versions.pinned"}}</span>{{end}}{{if and (eq .ID $.Data.Shown.ID) (not $.Data.Head)}} <span class="badge">{{$.T "versions.shown"}}</span>{{end}}
-        {{if .Message}}<p>{{.Message}}</p>{{else if eq .Seq 1}}<p>{{$.T "versions.first"}}</p>{{end}}
+        {{if .Message}}<p>{{.Message}}</p>{{else if eq .Seq 1}}<p>{{$.T "versions.first"}}</p>{{else}}{{with $.Changes .}}<p>{{.}}</p>{{end}}{{end}}
         <small><time datetime="{{$.Machine .CreatedAt}}">{{$.Date .CreatedAt}}</time>{{if .Author}} {{$.T "versions.by"}} {{.Author}}{{end}}{{with .Client}} {{$.T "versions.with"}} {{.}}{{end}}</small></div>
       <details class="menu"><summary class="btn small">{{$.T "versions.more"}}</summary><div class="card">
         {{if ne .ID $.Data.Shown.ID}}<a href="/buildings/{{$b.ID}}?version={{.ID}}">{{$.T "versions.show"}}</a>{{end}}
@@ -41,7 +44,7 @@
           {{if .Pinned}}<button name="action" value="unpin">{{$.T "versions.unpin"}}</button>{{else}}<button name="action" value="pin">{{$.T "versions.pin"}}</button>
           {{if ne .ID $b.HeadID}}<button class="danger" name="action" value="delete" data-confirm="{{$.T "versions.confirm_delete"}}">{{$.T "versions.delete"}}</button>{{end}}{{end}}</form>{{end}}
       </div></details></li>{{end}}
-  </ul>
+  </ul>{{if .Data.Older}}</details>{{end}}
 </section>
 <div class="pile">
 <section class="card" id="members">

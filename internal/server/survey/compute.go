@@ -88,6 +88,15 @@ type Summary struct {
 	Observations int               `json:"observations"`
 	Undetermined int               `json:"undetermined"` // points
 	Suspects     int               `json:"suspects"`     // measurements that contradict others
+	// Changes by kind of object against the state before; missing when it is not known.
+	Changes map[string]Tally `json:"changes,omitempty"`
+}
+
+// Tally counts objects of one kind.
+type Tally struct {
+	Added   int `json:"added,omitempty"`
+	Changed int `json:"changed,omitempty"`
+	Removed int `json:"removed,omitempty"`
 }
 
 const (

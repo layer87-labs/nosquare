@@ -173,6 +173,7 @@ button.line:hover { background: var(--hover); }
 .act { padding: 0 10px 10px; }
 summary { cursor: pointer; }
 details[open] > summary + * { margin-top: 14px; }
+.older { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 .line .amount { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Distribution boards: one unit of the drawing is a module of the rail. */

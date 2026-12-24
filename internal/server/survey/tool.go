@@ -451,6 +451,7 @@ func (j *job) changedTo(now, after *state, c Change) (*Result, error) {
 		return nil, err
 	}
 	result.Files, result.Answer = after.files, answer.Answer
+	result.Summary.Changes = c.Difference.tally
 	return result, nil
 }
 

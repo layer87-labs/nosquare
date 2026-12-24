@@ -74,6 +74,9 @@ func TestEditTheModel(t *testing.T) {
 	if r.Summary.Observations != 1104 || len(r.Geometry) == 0 || !strings.Contains(string(r.Files["model/elements/fixtures.yaml"]), "e-bench-1") {
 		t.Errorf("the new state is not complete: %+v", r.Summary)
 	}
+	if got, want := fmt.Sprint(r.Summary.Changes), "map[element:{1 0 0} observation:{4 0 0} opening:{0 1 0} room:{0 1 0} storey:{0 1 0}]"; got != want {
+		t.Errorf("changes are %s, want %s", got, want)
+	}
 	if !strings.Contains(string(files["model/storeys/ground.yaml"]), "Living room") {
 		t.Error("the files of the caller have changed")
 	}

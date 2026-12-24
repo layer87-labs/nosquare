@@ -500,7 +500,50 @@ func (s *Server) uploadVersion(w http.ResponseWriter, r *http.Request, c *call) 
 
 type versionView struct {
 	store.Version
-	Info survey.Summary
+	Info   survey.Summary
+	before *survey.Summary // nil when that version is gone
+}
+
+// kindsShown are the kinds of objects a person knows, the most telling first.
+var kindsShown = []string{"room", "opening", "element", "board", "device", "segment", "node", "found line", "wall", "storey", "system", "control", "template", "observation"}
+
+// Changes says what a version without a message has changed, e.g. "New: 2 rooms, 3 openings".
+func (v View) Changes(version versionView) string {
+	changes := version.Info.Changes
+	if changes == nil && version.before != nil { // stored by an older server, or as files: only the totals are known
+		now, was := version.Info, version.before
+		changes = map[string]survey.Tally{"room": grown(now.Rooms - was.Rooms), "storey": grown(now.Storeys - was.Storeys), "observation": grown(now.Observations - was.Observations)}
+	}
+	var parts []string
+	for _, step := range []struct {
+		key   string
+		count func(survey.Tally) int
+	}{
+		{"versions.new", func(t survey.Tally) int { return t.Added }},
+		{"versions.changed", func(t survey.Tally) int { return t.Changed }},
+		{"versions.removed", func(t survey.Tally) int { return t.Removed }},
+	} {
+		var list []string
+		for _, kind := range kindsShown {
+			if n := step.count(changes[kind]); n > 0 && len(list) < 3 {
+				list = append(list, counted(v.Language, kind, n))
+			}
+		}
+		if len(list) > 0 {
+			parts = append(parts, v.T(step.key, "list", strings.Join(list, ", ")))
+		}
+	}
+	return strings.Join(parts, " · ")
+}
+
+func grown(n int) survey.Tally { return survey.Tally{Added: max(n, 0), Removed: max(-n, 0)} }
+
+func counted(language, kind string, n int) string {
+	key := "versions.count_" + strings.ReplaceAll(kind, " ", "_")
+	if n == 1 {
+		key += "_one"
+	}
+	return i18n.T(language, key, "count", strconv.Itoa(n))
 }
 
 type buildingData struct {
@@ -560,7 +603,7 @@ func (s *Server) buildingData(r *http.Request, c *call) (data buildingData, err 
 		}
 		found := false
 		for _, v := range versions {
-			view := versionView{v, summaryOf(v.Summary)}
+			view := versionView{Version: v, Info: summaryOf(v.Summary)}
 			data.Versions = append(data.Versions, view)
 			if v.ID == shown {
 				data.Shown, found = view, true
@@ -568,6 +611,13 @@ func (s *Server) buildingData(r *http.Request, c *call) (data buildingData, err 
 		}
 		if !found {
 			return store.ErrNotFound
+		}
+		infos := map[string]*survey.Summary{}
+		for i := range data.Versions {
+			infos[data.Versions[i].ID] = &data.Versions[i].Info
+		}
+		for i := range data.Versions {
+			data.Versions[i].before = infos[data.Versions[i].ParentID]
 		}
 		if data.Members, err = tx.Members(r.Context(), id); err != nil || !data.Building.CanWrite() {
 			return err
@@ -579,6 +629,20 @@ func (s *Server) buildingData(r *http.Request, c *call) (data buildingData, err 
 	data.Head = shown == data.Building.HeadID
 	data.Source = "/api/v1/buildings/" + id + "/versions/" + shown + "/geometry"
 	return data, err
+}
+
+// versionsShown is how many versions the page lists at once; the rest is one tap away.
+const versionsShown = 3
+
+// Older are the versions behind the latest ones.
+func (d buildingData) Older() int { return max(0, len(d.Versions)-versionsShown) }
+
+// Folds reports whether the older versions begin before the one at an index.
+func (d buildingData) Folds(i int) bool { return i == versionsShown }
+
+// Unfolded reports whether the version that is shown is one of the older ones.
+func (d buildingData) Unfolded() bool {
+	return slices.ContainsFunc(d.Versions[min(versionsShown, len(d.Versions)):], func(v versionView) bool { return v.ID == d.Shown.ID }) && !d.Head
 }
 
 func (s *Server) renameBuilding(w http.ResponseWriter, r *http.Request, c *call) error {
