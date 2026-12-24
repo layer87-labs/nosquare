@@ -1094,3 +1094,7 @@
 "a door or a window does not fit into wall %s; check its width and its distance from the corner": "eine Tür oder ein Fenster passt nicht in Wand %s; prüf die Breite und den Abstand von der Ecke"
 "two doors or windows lie over each other in wall %s; give their distances from the corner": "in Wand %s liegen zwei Türen oder Fenster übereinander; gib ihre Abstände von der Ecke an"
 "a window that goes through several storeys is in that wall; no room fits behind it": "in dieser Wand ist ein Fenster, das durch mehrere Geschosse geht; dahinter passt kein Raum"
+"a new box needs a name": "ein neuer Kasten braucht einen Namen"
+"no such wall": "diese Wand gibt es nicht"
+"this number is in the box already: %s": "diese Nummer gibt es im Kasten schon: %s"
+"the name of the box is too long": "der Name des Kastens ist zu lang"

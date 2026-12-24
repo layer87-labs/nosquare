@@ -246,3 +246,28 @@ legend { padding: 0 0 6px; font-size: 14px; font-weight: 500; }
   .foot { gap: 0 20px; }
 }
 @media (max-width: 560px) { .ways { grid-template-columns: minmax(0, 1fr); } .ways p { gap: 0 20px; } }
+
+/* The form for a distribution board: rows of the box as they are, big keys for a thumb. */
+#boardedit { display: grid; gap: 14px; }
+#boardedit label { display: block; margin-bottom: 8px; }
+#boardedit input:not([type=checkbox]), #boardedit select { display: block; width: 100%; }
+#boardedit .tick { display: flex; gap: 10px; align-items: center; }
+.sizes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.cabinet { overflow-x: auto; }
+.cabinet-rows { display: grid; gap: 8px; width: max-content; min-width: 100%; }
+.cabinet-row { position: relative; height: 62px; border: 1px solid var(--border); border-radius: 6px; }
+.cabinet-row.here { border-color: var(--accent); background: var(--hover); }
+.part { position: absolute; top: 4px; bottom: 4px; min-width: 0; padding: 0 1px; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 3px; background: var(--card); color: var(--fg); font: inherit; font-size: 11px; line-height: 1.3; }
+.part b, .part small { display: block; }
+.part.chosen small { color: inherit; }
+.part.kind-free, .part.kind-blank { border-style: dashed; background: none; }
+.part.kind-rcd, .part.kind-rcbo { background: var(--hover); }
+.part.open { border-color: var(--accent); border-style: dashed; }
+.part.chosen { background: var(--accent); border-color: var(--accent); color: var(--card); }
+.keys { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.keys .btn { min-height: 56px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.chip { min-height: 44px; min-width: 48px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--card); color: var(--fg); font: inherit; }
+.chip[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--card); }
+#boardsave { position: sticky; bottom: 0; padding: 8px 0; background: var(--bg); }
+#boardsave .btn { width: 100%; min-height: 52px; }

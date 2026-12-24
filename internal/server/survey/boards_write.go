@@ -65,10 +65,20 @@ func (j *job) board(ctx context.Context, now *state) (*Result, error) {
 	if err := j.Input.Tool.arguments(&args); err != nil {
 		return nil, err
 	}
+	after, c, err := j.writeBoard(ctx, now, args)
+	if err != nil {
+		return nil, err
+	}
+	return j.changedTo(now, after, c)
+}
+
+// writeBoard returns the state with the box as described, and what changed.
+func (j *job) writeBoard(ctx context.Context, now *state, args BoardWriteArgs) (*state, Change, error) {
+	none := Change{}
 	b := now.b
 	node, err := namedNode(b, args.Board)
 	if err != nil {
-		return nil, err
+		return nil, none, err
 	}
 	x, rows := building.Board{Node: node, Modules: 12, Rows: 1}, maxRows
 	if have := b.Board(node); have != nil {
@@ -76,7 +86,7 @@ func (j *job) board(ctx context.Context, now *state) (*Result, error) {
 		x.Devices = slices.Clone(have.Devices)
 		rows = x.Rows // the box is known, so it does not grow by itself
 	} else if kind := b.Node(node).Type; !slices.Contains(boxTypes, kind) {
-		return nil, fault.New(fault.Usage, node, "a node of the type %s is no distribution board; it has to be one of %s", kind, strings.Join(boxTypes, ", "))
+		return nil, none, fault.New(fault.Usage, node, "a node of the type %s is no distribution board; it has to be one of %s", kind, strings.Join(boxTypes, ", "))
 	}
 	assign(&x.Rows, args.Rows)
 	assign(&x.Modules, args.Modules)
@@ -84,9 +94,9 @@ func (j *job) board(ctx context.Context, now *state) (*Result, error) {
 	for _, wanted := range args.Remove {
 		d, err := deviceIn(x.Devices, wanted)
 		if err != nil {
-			return nil, err
+			return nil, none, err
 		} else if d == nil {
-			return nil, fault.New(fault.Ref, wanted, "no such device")
+			return nil, none, fault.New(fault.Ref, wanted, "no such device")
 		}
 		x.Devices = slices.DeleteFunc(x.Devices, func(o *building.Device) bool { return o == d })
 	}
@@ -94,7 +104,7 @@ func (j *job) board(ctx context.Context, now *state) (*Result, error) {
 	written := make([]*building.Device, len(args.Devices))
 	for i, given := range args.Devices {
 		if written[i], err = put(&x, given, written[:i], rows); err != nil {
-			return nil, err
+			return nil, none, err
 		}
 		if args.Rows == nil {
 			x.Rows = max(x.Rows, written[i].Row)
@@ -106,7 +116,7 @@ func (j *job) board(ctx context.Context, now *state) (*Result, error) {
 		d := written[i]
 		before := *d
 		if err := connect(b, &x, d, given); err != nil {
-			return nil, err
+			return nil, none, err
 		}
 		if d.State == "known" && given.State == nil && !sameConnections(&before, d) {
 			d.State = "assumed"
@@ -118,7 +128,7 @@ func (j *job) board(ctx context.Context, now *state) (*Result, error) {
 		if *args.FedBy != "" {
 			d, err := outside(b, node, *args.FedBy)
 			if err != nil {
-				return nil, err
+				return nil, none, err
 			}
 			x.FedBy = d.ID
 		}
@@ -129,18 +139,18 @@ func (j *job) board(ctx context.Context, now *state) (*Result, error) {
 	memory := storage.NewMemory(now.files)
 	set, err := b.SetBoard(ctx, memory, x)
 	if err != nil {
-		return nil, err
+		return nil, none, err
 	}
 	files, err := j.readBack(ctx, memory)
 	if err != nil {
-		return nil, err
+		return nil, none, err
 	}
 	if err := j.Limits.weigh(files); err != nil {
-		return nil, err
+		return nil, none, err
 	}
 	after, err := j.open(ctx, files)
 	if err != nil {
-		return nil, err
+		return nil, none, err
 	}
 	c := Change{NeedsConfirm: !j.Input.Tool.Confirmed, Remarks: slices.Concat(remarks, crowded(set), []string{board.Notice(j.Input.Tool.Language)})}
 	v := board.Of(after.b, after.result, j.Input.Tool.Language)
@@ -161,7 +171,7 @@ func (j *job) board(ctx context.Context, now *state) (*Result, error) {
 			c.Remarks = append(c.Remarks, fmt.Sprintf("%s is fed by %s in another box: %s", board.Label(d), board.Label(front), name(box.Node)))
 		}
 	}
-	return j.changedTo(now, after, c)
+	return after, c, nil
 }
 
 // maxRows is what the schema allows.
