@@ -47,7 +47,7 @@ create function instance_bytes() returns bigint language sql stable security def
   return ((select coalesce(sum(stored_bytes), 0) from buildings) + (select coalesce(sum(length(data) + length(report)), 0) from geometries))::bigint;
 
 -- Which limit of the instance keeps a building from growing; null when there is room. For the first 30 days an account may
--- take up new_bytes only, and it has to stop when four fifths of the instance are full; the rest is for those who were
+-- take up a fifth of new_bytes, more every day, and it has to stop when four fifths of the instance are full; the rest is for those who were
 -- there before. An account whose limit an administrator has chosen is not new. new_bytes 0: nobody is new.
 create function lacks_room(target uuid, new_bytes bigint, all_bytes bigint) returns text
   language plpgsql security definer set search_path = public, pg_temp as $$
@@ -69,7 +69,7 @@ begin
     if taken > all_bytes / 5 * 4 then
       return 'instance_bytes';
     end if;
-    if new_bytes < (select sum(taken_up(m.building_id)) from building_members m where m.account_id = newcomer.id and m.role = 'owner') then
+    if new_bytes * (0.2 + 0.8 * extract(epoch from now() - newcomer.created_at) / (30 * 86400)) < (select sum(taken_up(m.building_id)) from building_members m where m.account_id = newcomer.id and m.role = 'owner') then
       return 'new_account_bytes';
     end if;
   end loop;
@@ -121,7 +121,7 @@ begin
     return false;
   end if;
   -- whether its owner has closed it is something else and stays as it is: it is erased in time, and enabling does not reopen it
-  update accounts set disabled = (new_status = 'disabled'), building_limit = new_limit,
+  update accounts set disabled = coalesce(new_status = 'disabled', disabled), building_limit = new_limit,
     limit_chosen_at = case when new_limit is null then null when new_limit is distinct from building_limit then now() else limit_chosen_at end where id = target;
   if not found then
     return false;
@@ -143,6 +143,38 @@ begin
   update sessions set revoked_at = now() where account_id = target and revoked_at is null;
   update grants set revoked_at = now() where account_id = target and revoked_at is null;
   delete from known_browsers where account_id = target;
+  return true;
+end $$;
+
+-- Locks or unlocks and leaves the limit alone, so that two administrators do not undo what the other one does.
+create function lock_account(target uuid, locked boolean) returns boolean
+  language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  perform from accounts where id = target for update;
+  return administer_account(target, case when locked then 'disabled' else 'active' end, (select building_limit from accounts where id = target));
+end $$;
+
+-- Erases an account and the buildings that only it owns at once; nobody can take it back. For an administrator, when
+-- somebody abuses the instance, but not on another administrator. Buildings with other owners stay.
+create function erase_account(target uuid) returns boolean
+  language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  one accounts;
+begin
+  if not app_is_admin() then
+    return false;
+  end if;
+  perform close_account_of(target); -- false when that has happened before
+  select * into one from accounts where id = target and closed_at is not null and not is_admin for update;
+  if not found then
+    return false;
+  end if;
+  delete from buildings b where b.deleted_at is not null
+    and exists (select from building_members m where m.building_id = b.id and m.account_id = one.id and m.role = 'owner')
+    and not exists (select from building_members m where m.building_id = b.id and m.account_id <> one.id and m.role = 'owner');
+  delete from access_requests where email = one.email;
+  delete from invitations where email = one.email;
+  delete from accounts where id = one.id;
   return true;
 end $$;
 

@@ -41,13 +41,17 @@ func newTransfers(limit, own int, open bool) *transfers {
 }
 
 // full tells whether there is no place for somebody. With open registration one network and all new accounts together
-// get half of the places at most, and once half of them are taken, everybody gets one at a time.
+// get half of the places at most, new accounts in one network a quarter, and once half of them are taken, everybody gets
+// one at a time.
 func (t *transfers) full(who traveller) bool {
 	if t.all >= t.limit || t.byAccount[who.account] >= t.own {
 		return true
 	}
-	half := (t.limit + 1) / 2
-	return t.open && (who.network != "" && t.byNetwork[who.network] >= half || who.new && t.new >= half || t.all >= half && t.byAccount[who.account] > 0)
+	half, own := (t.limit+1)/2, (t.limit+1)/2
+	if who.new {
+		own = (t.limit + 3) / 4
+	}
+	return t.open && (who.network != "" && t.byNetwork[who.network] >= own || who.new && t.new >= half || t.all >= half && t.byAccount[who.account] > 0)
 }
 
 func (t *transfers) enter(who traveller) (leave func(), err error) {
@@ -90,6 +94,14 @@ func (s *Server) traveller(c *call) traveller {
 // database draws the same line for storage, see lacks_room.
 func (s *Server) newcomer(p *store.Person) bool {
 	return s.Config.Registration == config.Open && !p.IsAdmin && time.Since(p.CreatedAt) < 30*24*time.Hour
+}
+
+// marked lets the pool of computations know as well.
+func (s *Server) marked(r *http.Request, p *store.Person) *http.Request {
+	if s.newcomer(p) {
+		return r.WithContext(survey.AsNewcomer(r.Context()))
+	}
+	return r
 }
 
 func (t *transfers) running() float64 {

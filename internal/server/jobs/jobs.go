@@ -35,17 +35,25 @@ type Outbox struct {
 	slots chan struct{}
 }
 
-// Standing says whom a mail is for. Everybody can cause mails, so those who have less to lose have to stop earlier when a
-// day has seen many: strangers after half of them, accounts after four fifths. The last fifth is for people in browsers
-// they have signed in with before, and for administrators.
+// Standing of a mail says how much of the mails of a day may be used up already when it goes out. What is left then is
+// the reserve of all those above, which nobody below can touch.
 type Standing int
 
 const (
 	Refused  Standing = iota // gets none
-	Stranger                 // an address without an account
-	Second                   // an account
-	First
+	Stranger                 // an address without an account, and all invitations
+	Notice                   // about something others have done
+	New                      // sign-in to one of the accounts that anybody can make, see Settled
+	Second                   // sign-in to any other account
+	Known                    // the same in a browser that has signed in before, or an administrator has caused it
+	First                    // sign-in of an administrator, who is needed when somebody uses up all others
 )
+
+// Share is the part of the mails of a day at which mails of this standing stop.
+func (s Standing) Share(perDay int) int {
+	tenths := map[Standing]int{Stranger: 5, Notice: 5, New: 7, Second: 8, Known: 9, First: 10}
+	return perDay - perDay*(10-tenths[s])/10
+}
 
 // To an address without an account. Nobody there has asked us for anything, as far as we know.
 const (
@@ -175,13 +183,7 @@ func (o *Outbox) decide(ctx context.Context, m store.Mail) (result string, err e
 			return nil // counted at the first attempt
 		}
 		// counted here and not when somebody asks, so that made-up addresses cannot use up the limit for everybody
-		rates := []store.Rate{{Bucket: MailsOfTheDay, Limit: o.PerDay, Window: 24 * time.Hour}}
-		switch standing {
-		case Second:
-			rates[0].Limit = o.PerDay - o.PerDay/5
-		case Stranger:
-			rates[0].Limit = o.PerDay - o.PerDay/2
-		}
+		rates := []store.Rate{{Bucket: MailsOfTheDay, Limit: standing.Share(o.PerDay), Window: 24 * time.Hour}}
 		to := func(name string, day, week int) {
 			address := store.Weekly + name + ":" + hex.EncodeToString(store.Hash(m.Recipient))
 			rates = append(rates, store.Rate{Bucket: address, Limit: day, Window: 24 * time.Hour},

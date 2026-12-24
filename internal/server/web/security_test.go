@@ -117,7 +117,7 @@ func (r slowRelay) Send(_ context.Context, m mail.Message) error {
 func TestQueueDoesNotTellWhoHasAnAccount(t *testing.T) {
 	db := testdb.New(t)
 	c := config.Config{BaseURL: &url.URL{Scheme: "http", Host: "localhost"}, Registration: config.Request, Limits: config.DefaultLimits}
-	service := &auth.Service{Store: db.Store, Config: c, Rates: auth.Rates{MailsPerAddress: 1000, MailsPerAddressDay: 1000, MailsPerAddressTotal: 1000, MailsPerNetwork: 1000, MailsPerNetworkDay: 1000, MailsPerAreaDay: 1000}}
+	service := &auth.Service{Store: db.Store, Config: c, Rates: auth.Rates{MailsPerAddress: 1000, MailsPerAddressDay: 1000, MailsPerAddressTotal: 1000, MailsPerNetwork: 1000, AsksPerNetwork: 1000, MailsPerNetworkDay: 1000, MailsPerAreaDay: 1000}}
 	sent := make(chan mail.Message, 100)
 	metrics := &obs.Metrics{}
 	outbox := jobs.NewOutbox(jobs.Outbox{Store: db.Store, Sender: slowRelay{sent, 200 * time.Millisecond}, Standing: service.Standing,
@@ -137,12 +137,12 @@ func TestQueueDoesNotTellWhoHasAnAccount(t *testing.T) {
 	defer func() { cancel(); <-done }()
 	probe := func(email string) time.Duration {
 		for range 2 {
-			if _, err := service.RequestLink(ctx, store.Origin{Network: "n"}, email, "en", "", ""); err != nil {
+			if _, _, err := service.RequestLink(ctx, store.Origin{Network: "n"}, email, "en", "", ""); err != nil {
 				t.Fatal(err)
 			}
 		}
 		begin := time.Now()
-		if _, err := service.RequestLink(ctx, store.Origin{Network: "n"}, "attacker@example.org", "en", "", ""); err != nil {
+		if _, _, err := service.RequestLink(ctx, store.Origin{Network: "n"}, "attacker@example.org", "en", "", ""); err != nil {
 			t.Fatal(err)
 		}
 		for m := range sent {
@@ -210,7 +210,7 @@ func TestAddressTakenOutOfTheConfigurationIsNoAdmin(t *testing.T) {
 	// the same database, a server whose configuration no longer names the address; sync_admins has not run (it runs once)
 	c := config.Config{BaseURL: &url.URL{Scheme: "http", Host: "localhost"}, Registration: config.Request, Limits: config.DefaultLimits}
 	site := web.New(web.Server{Config: c, Store: i.Store, Log: obs.NewLogger(i.Log), Metrics: &obs.Metrics{},
-		Auth: &auth.Service{Store: i.Store, Config: c, Rates: auth.DefaultRates, Kick: func() {}}})
+		Auth: &auth.Service{Store: i.Store, Config: c, Rates: auth.RatesOf(c.Limits), Kick: func() {}}})
 	r := httptest.NewRequest("GET", "/admin", nil)
 	u, _ := url.Parse(i.URL)
 	for _, cookie := range b.Jar.Cookies(u) {
@@ -253,7 +253,7 @@ func parallel(n int, f func(int)) {
 func TestSingleUseInParallel(t *testing.T) {
 	i := start(t)
 	for round := range 3 {
-		browser, err := i.auth.RequestLink(t.Context(), store.Origin{}, "admin@example.org", "en", "", "")
+		browser, _, err := i.auth.RequestLink(t.Context(), store.Origin{}, "admin@example.org", "en", "", "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -284,7 +284,7 @@ func TestSingleUseInParallel(t *testing.T) {
 
 func TestParallelCodeAttemptsAreCounted(t *testing.T) {
 	i := start(t)
-	browser, err := i.auth.RequestLink(t.Context(), store.Origin{}, "admin@example.org", "en", "", "")
+	browser, _, err := i.auth.RequestLink(t.Context(), store.Origin{}, "admin@example.org", "en", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -313,8 +313,8 @@ func TestHostHeaderAndForgedForward(t *testing.T) {
 	i = start(t, proxied)
 	for n := range 11 {
 		a := i.browser().from(fmt.Sprintf("10.9.%d.1, 198.51.100.7", n), "POST", "/sign-in", fmt.Sprintf("email=x%d@example.org", n))
-		if n == 10 && a.Status != 429 {
-			t.Errorf("forged addresses get around the limit: %d", a.Status)
+		if n == 10 && a.Location != "/sign-in/code?crowded=1" {
+			t.Errorf("forged addresses get around the limit: %s", a.Location)
 		}
 	}
 }
@@ -349,11 +349,11 @@ func TestSessionsEnd(t *testing.T) {
 // Fails when every peer is believed.
 func TestForwardedHeaderFromAStranger(t *testing.T) {
 	i := start(t) // no proxy configured
-	last := 0
+	last := ""
 	for n := range 11 {
-		last = i.browser().from(fmt.Sprintf("10.9.%d.1", n), "POST", "/sign-in", fmt.Sprintf("email=x%d@example.org", n)).Status
+		last = i.browser().from(fmt.Sprintf("10.9.%d.1", n), "POST", "/sign-in", fmt.Sprintf("email=x%d@example.org", n)).Location
 	}
-	if last != 429 {
-		t.Errorf("made-up X-Forwarded-For gets around the limit: %d", last)
+	if last != "/sign-in/code?crowded=1" {
+		t.Errorf("made-up X-Forwarded-For gets around the limit: %s", last)
 	}
 }

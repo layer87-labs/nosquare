@@ -67,7 +67,7 @@ func (s *Server) requestLink(w http.ResponseWriter, r *http.Request, c *call) er
 			}
 		}
 	}
-	browser, err := s.Auth.RequestLink(r.Context(), c.origin, email, c.language, data.Next, s.cookie(r, knownCookie))
+	browser, crowded, err := s.Auth.RequestLink(r.Context(), c.origin, email, c.language, data.Next, s.cookie(r, knownCookie))
 	if errors.Is(err, auth.ErrTooMany) {
 		return refuse(problemOf(err))
 	} else if err != nil {
@@ -75,11 +75,15 @@ func (s *Server) requestLink(w http.ResponseWriter, r *http.Request, c *call) er
 	}
 	s.setCookie(w, browserCookie, browser, 20*time.Minute)
 	s.setCookie(w, addressCookie, base64.RawURLEncoding.EncodeToString([]byte(email)), 20*time.Minute)
+	if crowded {
+		return redirect(w, r, "/sign-in/code?crowded=1")
+	}
 	return redirect(w, r, "/sign-in/code")
 }
 
 type codeData struct {
 	Address string // that was typed in
+	Crowded bool   // the mails for new addresses are used up, for all or for the network
 	Problem *Problem
 }
 
@@ -100,7 +104,7 @@ func (s *Server) codePage(w http.ResponseWriter, r *http.Request, c *call) error
 	if s.cookie(r, browserCookie) == "" {
 		return redirect(w, r, "/sign-in")
 	}
-	s.render(w, c, http.StatusOK, "code", "code.title", codeData{Address: s.typed(r)})
+	s.render(w, c, http.StatusOK, "code", "code.title", codeData{Address: s.typed(r), Crowded: r.URL.Query().Get("crowded") != ""})
 	return nil
 }
 
@@ -110,7 +114,7 @@ func (s *Server) confirmCode(w http.ResponseWriter, r *http.Request, c *call) er
 		s.signIns.Inc("code", "refused")
 		p := &Problem{Status: http.StatusForbidden, Code: "E_CODE"}
 		note(r, func(i *info) { i.code = p.Code })
-		s.render(w, c, p.Status, "code", "code.title", codeData{s.typed(r), p})
+		s.render(w, c, p.Status, "code", "code.title", codeData{Address: s.typed(r), Problem: p})
 		return nil
 	} else if err != nil {
 		return err
@@ -136,7 +140,7 @@ func (s *Server) welcome(w http.ResponseWriter, r *http.Request, c *call, way st
 	s.setCookie(w, sessionCookie, result.Secret, auth.SessionAbsolute)
 	next := cmp.Or(result.Next, startPage)
 	if result.New && (next == startPage || next == "/") { // there is nothing to see yet
-		next = "/buildings/new"
+		next = firstPage
 	}
 	next, err = s.accept(r, c, result.Secret, next)
 	if err != nil {
@@ -144,6 +148,8 @@ func (s *Server) welcome(w http.ResponseWriter, r *http.Request, c *call, way st
 	}
 	return redirect(w, r, next)
 }
+
+const firstPage = "/buildings/new" // after the first sign-in
 
 type linkData struct {
 	Token string
@@ -204,6 +210,7 @@ func (s *Server) signOut(w http.ResponseWriter, r *http.Request, c *call) error 
 		}
 	}
 	s.setCookie(w, sessionCookie, "", 0)
+	s.setCookie(w, inviteCookie, "", 0)
 	return redirect(w, r, "/sign-in")
 }
 

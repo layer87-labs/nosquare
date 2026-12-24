@@ -65,8 +65,10 @@ type Pool struct {
 	limits  Limits
 	log     *slog.Logger
 	slots   chan struct{}
+	young   chan struct{} // slots that newcomers may have, one less than all
 	mu      sync.Mutex
 	waiting int
+	queued  int // newcomers among them
 	account map[string]*turn
 	seconds *obs.Family
 	results *obs.Family
@@ -79,7 +81,8 @@ type turn struct {
 
 // NewPool prepares the workers.
 func NewPool(limits Limits, log *slog.Logger, metrics *obs.Metrics) *Pool {
-	p := &Pool{limits: limits, log: log, slots: make(chan struct{}, limits.Workers), account: map[string]*turn{},
+	p := &Pool{limits: limits, log: log, slots: make(chan struct{}, limits.Workers),
+		young: make(chan struct{}, max(1, limits.Workers-1)), account: map[string]*turn{},
 		seconds: metrics.Seconds("derive_duration_seconds", "Duration of runs of the core."),
 		results: metrics.Counter("derive_total", "Runs of the core by result.", "result")}
 	metrics.Gauge("derive_waiting", "Runs that wait for a worker.", func() float64 {
@@ -222,15 +225,22 @@ func (t *tail) about(texts ...string) bool {
 	return slices.ContainsFunc(texts, func(text string) bool { return strings.Contains(t.String(), text) })
 }
 
+type newcomer struct{}
+
+// AsNewcomer marks what is asked for by one of the accounts that anybody can make many of. All of them together get one
+// worker less than there are, if there is more than one, and half of the queue.
+func AsNewcomer(ctx context.Context) context.Context { return context.WithValue(ctx, newcomer{}, true) }
+
 // enter waits for a slot. The queue is short on purpose: a quick refusal is better than a long wait.
 func (p *Pool) enter(ctx context.Context, account string) (release func(), err error) {
+	young := ctx.Value(newcomer{}) != nil
 	p.mu.Lock()
 	own, ok := p.account[account]
 	if !ok {
 		own = &turn{slot: make(chan struct{}, 1)}
 		p.account[account] = own
 	}
-	if p.waiting >= p.limits.Queue || own.users >= perAccount {
+	if p.waiting >= p.limits.Queue || young && p.queued >= (p.limits.Queue+1)/2 || own.users >= perAccount {
 		if own.users == 0 {
 			delete(p.account, account)
 		}
@@ -238,6 +248,9 @@ func (p *Pool) enter(ctx context.Context, account string) (release func(), err e
 		return nil, ErrBusy
 	}
 	p.waiting++
+	if young {
+		p.queued++
+	}
 	own.users++
 	p.mu.Unlock()
 
@@ -251,29 +264,36 @@ func (p *Pool) enter(ctx context.Context, account string) (release func(), err e
 	defer func() {
 		p.mu.Lock()
 		p.waiting--
+		if young {
+			p.queued--
+		}
 		p.mu.Unlock()
 	}()
 	patience := time.NewTimer(p.limits.Wait)
 	defer patience.Stop()
-	select {
-	case own.slot <- struct{}{}:
-	case <-patience.C:
-		leave()
-		return nil, ErrBusy
-	case <-ctx.Done():
-		leave()
-		return nil, ctx.Err()
+	// first the turn of the account, then that of the newcomers, so that nobody holds a worker while waiting
+	places := []chan struct{}{own.slot, p.slots}
+	if young {
+		places = []chan struct{}{own.slot, p.young, p.slots}
 	}
-	select {
-	case p.slots <- struct{}{}:
-	case <-patience.C:
-		<-own.slot
+	taken := 0
+	free := func() {
+		for _, place := range slices.Backward(places[:taken]) {
+			<-place
+		}
 		leave()
-		return nil, ErrBusy
-	case <-ctx.Done():
-		<-own.slot
-		leave()
-		return nil, ctx.Err()
 	}
-	return func() { <-p.slots; <-own.slot; leave() }, nil
+	for _, place := range places {
+		select {
+		case place <- struct{}{}:
+			taken++
+		case <-patience.C:
+			free()
+			return nil, ErrBusy
+		case <-ctx.Done():
+			free()
+			return nil, ctx.Err()
+		}
+	}
+	return free, nil
 }

@@ -185,6 +185,12 @@ func (t *Tx) RememberBrowser(ctx context.Context, account string, hash []byte) e
 		(select hash from known_browsers where account_id = $1 order by last_used_at desc limit $2)`, account, maxKnownBrowsers)
 }
 
+// Settled tells whether the account of an address is older than those that count as new, see lacks_room.
+func (t *Tx) Settled(ctx context.Context, email string) (settled bool, err error) {
+	err = t.tx.QueryRow(ctx, `select exists (select from accounts where email = $1 and created_at < now() - interval '30 days')`, email).Scan(&settled)
+	return settled, err
+}
+
 // SignedInFrom tells whether somebody has signed in to an address from a network before.
 func (t *Tx) SignedInFrom(ctx context.Context, email, network string) (known bool, err error) {
 	err = t.tx.QueryRow(ctx, `select signed_in_from($1, $2)`, email, network).Scan(&known)

@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"testing"
@@ -32,6 +33,15 @@ func (i *instance) mailed(email string) (n int) {
 		}
 	}
 	return n
+}
+
+func (b *browser) forget(cookie string) {
+	home, _ := url.Parse(b.i.URL)
+	for _, c := range b.Jar.Cookies(home) {
+		if strings.HasSuffix(c.Name, cookie) {
+			b.Jar.SetCookies(home, []*http.Cookie{{Name: c.Name, Path: "/", Secure: true, MaxAge: -1}})
+		}
+	}
 }
 
 func TestSignInIsSignUp(t *testing.T) {
@@ -101,8 +111,8 @@ func TestNobodyLocksAnAddressOut(t *testing.T) {
 				t.Fatalf("request %d: %d", n, status)
 			}
 		}
-		if got := i.mailed("ada@example.org"); got != 29 {
-			t.Errorf("%s: %d mails of the attacker have gone out, want 30 a day with the first one", registration, got)
+		if got := i.mailed("ada@example.org"); got != 14 {
+			t.Errorf("%s: %d mails of the attacker have gone out, want 15 a day with the first one", registration, got)
 		}
 		if ada.ask("192.0.2.1", "ada@example.org"); i.mailed("ada@example.org") != 1 {
 			t.Errorf("%s: no mail for the browser that has signed in before, in a new network", registration)
@@ -160,6 +170,8 @@ func TestMailsOfTheDayAreShared(t *testing.T) {
 	i := start(t, open, proxied, func(c *config.Config) { c.Limits.MailsPerDay = 20 })
 	i.account("ada@example.org")
 	i.account("bob@example.org")
+	ownerExec(i, `update accounts set created_at = created_at - interval '31 days'`)
+	i.account("new@example.org")
 	bob := i.browser()
 	bob.ask("203.0.113.9", "bob@example.org")
 	bob.from("203.0.113.9", "POST", "/sign-in/link", "token="+token(i.nextMail()))
@@ -171,12 +183,17 @@ func TestMailsOfTheDayAreShared(t *testing.T) {
 		t.Errorf("%d mails to strangers after the first one, want half of 20 in all", len(i.mail))
 	}
 	i.mailed("")
-	for n := range 12 {
-		i.browser().ask(fmt.Sprintf("198.%d.100.7", 80+n), "ada@example.org")
+	flood := func(email string, want int) {
+		t.Helper()
+		for n := range 12 {
+			i.browser().ask(fmt.Sprintf("198.%d.100.7", 80+n), email)
+		}
+		if n := i.mailed(email); n != want {
+			t.Errorf("%d mails to %s, want %d", n, email, want)
+		}
 	}
-	if n := i.mailed("ada@example.org"); n != 6 {
-		t.Errorf("%d mails to an account, want up to four fifths of 20", n)
-	}
+	flood("new@example.org", 4) // up to 14 of 20 for accounts that anybody can make
+	flood("ada@example.org", 2) // up to 16 for the others
 	if bob.ask("192.0.2.1", "bob@example.org"); i.mailed("bob@example.org") != 1 {
 		t.Error("nothing left for somebody in a browser they have used before")
 	}
@@ -201,8 +218,12 @@ func (i *instance) signInQuietly(email string) *browser {
 func TestOneNetworkCannotAskForever(t *testing.T) {
 	i := start(t, open, proxied)
 	refused := 0
+	i.account("ada@example.org")
 	for n := range 60 {
-		if i.browser().ask("198.51.100.7", fmt.Sprintf("a%d@example.org", n)) == 429 {
+		email := fmt.Sprintf("a%d@example.org", n)
+		b := i.browser()
+		b.ask("198.51.100.7", email)
+		if i.mailed(email) == 0 {
 			refused++
 		}
 		if n%10 == 9 {
@@ -210,7 +231,15 @@ func TestOneNetworkCannotAskForever(t *testing.T) {
 		}
 	}
 	if refused != 20 {
-		t.Errorf("%d of 60 in six hours are refused, want 20", refused)
+		t.Errorf("%d of 60 in six hours get no mail, want 20", refused)
+	}
+	b := i.browser()
+	a := b.from("198.51.100.7", "POST", "/sign-in", "email=z@example.org")
+	if a.Location != "/sign-in/code?crowded=1" || !strings.Contains(b.get(a.Location).Body, "from your network") {
+		t.Errorf("nobody is told why no mail comes: %s", a.Location)
+	}
+	if i.browser().ask("198.51.100.7", "ada@example.org"); i.mailed("ada@example.org") != 1 {
+		t.Error("neighbours lock somebody out who has an account")
 	}
 	// a whole block of IPv6 addresses is many networks, but one area
 	i = start(t, open, proxied)
@@ -220,8 +249,60 @@ func TestOneNetworkCannotAskForever(t *testing.T) {
 			got++
 		}
 	}
-	if got != 200 {
-		t.Errorf("%d requests from one area, want 200", got)
+	if got != 260 { // refusing would lock out everybody who shares a provider with the attacker
+		t.Errorf("%d requests from one area are answered, want all", got)
+	}
+	i.settled()
+	if len(i.mail) != 200 {
+		t.Errorf("%d mails for one area, want 200", len(i.mail))
+	}
+	// people of that area with an account still get in where they have been before
+	i.mailed("")
+	ada := i.account("ada@example.org")
+	ownerExec(i, `insert into audit_log (id, actor_kind, actor_id, action, network) values (gen_random_uuid(), 'auth', '`+ada+`', 'session.create', '2001:db8:7700::/56')`)
+	if i.browser().ask("2001:db8:7700::9", "ada@example.org"); i.mailed("ada@example.org") != 1 {
+		t.Error("no mail for an account in its own network")
+	}
+}
+
+// Threat: one account makes ever more browsers known, each with a share of its own, until no mail of the day is left.
+func TestKnownBrowsersAreNoWayAround(t *testing.T) {
+	i := start(t, open, proxied, func(c *config.Config) { c.Limits.MailsPerDay = 100 })
+	i.account("mallory@example.org")
+	i.account("ada@example.org")
+	ownerExec(i, `update accounts set created_at = created_at - interval '31 days'`)
+	ada := i.browser()
+	ada.ask("203.0.113.9", "ada@example.org")
+	ada.from("203.0.113.9", "POST", "/sign-in/link", "token="+token(i.nextMail()))
+	sent := 0
+	b := i.browser()
+	for n := range 300 {
+		ip := fmt.Sprintf("198.51.100.%d", n%200)
+		if b.ask(ip, "mallory@example.org") == 303 {
+			i.settled()
+			if len(i.mail) > 0 {
+				sent++
+				link := token(i.nextMail())
+				b.forget("known") // and signs in as if in one more browser
+				if a := b.from(ip, "POST", "/sign-in/link", "token="+link); a.Status != 303 {
+					t.Fatalf("sign in: %d", a.Status)
+				}
+			}
+		}
+		if n%5 == 4 {
+			ownerExec(i, `update rate_events set at = at - interval '16 minutes'`)
+		}
+	}
+	if sent < 5 || sent > 22 { // 10 as anybody and 12 in browsers it is known in
+		t.Errorf("one account got %d mails in a day", sent)
+	}
+	if ada.ask("192.0.2.1", "ada@example.org"); i.mailed("ada@example.org") != 1 {
+		t.Error("nothing left for others")
+	}
+	// even when all others together have used up theirs, administrators get in
+	ownerExec(i, `insert into rate_events (bucket) select 'mail-instance' from generate_series(1, 90 - (select count(*) from rate_events where bucket = 'mail-instance'))`)
+	if i.browser().ask("192.0.2.1", "admin@example.org"); i.mailed("admin@example.org") != 1 {
+		t.Error("nothing left for administrators")
 	}
 }
 
@@ -279,13 +360,15 @@ func TestStorageOfNewAccounts(t *testing.T) {
 	try := func(b *browser) string {
 		return b.api("POST", "/buildings?name=More", archive(t, "detached-house", nil), "Content-Type", "application/zip").Body
 	}
-	i = limited(size, 1<<30) // results are counted once they are there
+	i = limited(size*5, 1<<30) // a fifth of it on the first day; results are counted once they are there
 	ada = i.signIn("ada@example.org")
 	ada.create("House")
 	if body := try(ada); !strings.Contains(body, "In the first 30 days") {
 		t.Errorf("a second building: %.500s", body)
 	}
-	ownerExec(i, `update accounts set created_at = created_at - interval '31 days'`)
+	ownerExec(i, `update accounts set created_at = created_at - interval '15 days'`)
+	ada.create("More")
+	ownerExec(i, `update accounts set created_at = created_at - interval '16 days'`)
 	ada.create("Second-house")
 
 	i = limited(1<<30, size*5/2) // two are four fifths
@@ -482,6 +565,50 @@ func TestAdministration(t *testing.T) {
 }
 
 // The database refuses too, whatever the pages do.
+// Threat: somebody fills the storage, and the administration cannot free it for 30 days.
+func TestEraseAtOnce(t *testing.T) {
+	i := start(t, open)
+	mallory, bob := i.signIn("mallory@example.org"), i.signIn("bob@example.org")
+	mallory.create("Rubbish")
+	shared, _ := mallory.create("Shared")
+	id := i.account("mallory@example.org")
+	ownerExec(i, `insert into building_members (building_id, account_id, role) values ('`+shared+`', '`+i.account("bob@example.org")+`', 'owner')`)
+	boss := i.signIn("admin@example.org")
+	path := "/admin/accounts/" + id + "/erase"
+	if a := boss.get(path); a.Status != 200 || !strings.Contains(a.Body, "Nobody can bring them back") || !strings.Contains(a.Body, "deleted with the account: 1") {
+		t.Fatalf("page: %d %s", a.Status, a.Body)
+	}
+	if a := boss.post(path, "email", "bob@example.org"); a.Status != 400 {
+		t.Errorf("wrong address: %d", a.Status)
+	}
+	if a := bob.post(path, "email", "mallory@example.org"); a.Status != 404 {
+		t.Errorf("not an administrator: %d", a.Status)
+	}
+	if a := boss.post("/admin/accounts/"+i.account("admin@example.org")+"/erase", "email", "admin@example.org"); a.Status != 409 {
+		t.Errorf("an administrator: %d", a.Status)
+	}
+	if a := boss.post(path, "email", "mallory@example.org"); a.Location != "/admin?done=erase" {
+		t.Fatalf("erase: %d %s", a.Status, a.Body)
+	}
+	if n := i.count(`select count(*) from buildings`); n != 1 {
+		t.Errorf("%d buildings are left, want the shared one", n)
+	}
+	if a := bob.get("/buildings/" + shared); a.Status != 200 {
+		t.Errorf("the shared building: %d", a.Status)
+	}
+	if i.count(`select count(*) from accounts where email = 'mallory@example.org'`) != 0 || i.count(`select instance_bytes()`) != i.count(`select taken_up(id) from buildings`) {
+		t.Error("something is left")
+	}
+	if page := boss.get("/admin/log").Body; !strings.Contains(page, "Account erased for good") {
+		t.Error("the log does not say so")
+	}
+	// also after the person has deleted the account
+	bob.post("/account/close", "email", "bob@example.org")
+	if a := boss.post("/admin/accounts/"+i.account("bob@example.org")+"/erase", "email", "bob@example.org"); a.Status != 303 || i.count(`select count(*) from buildings`) != 0 {
+		t.Errorf("a deleted account: %d", a.Status)
+	}
+}
+
 func TestAdministrationInTheDatabase(t *testing.T) {
 	i := start(t, func(c *config.Config) { c.AdminEmails = []string{"admin@example.org", "second@example.org"} })
 	i.signIn("admin@example.org")
@@ -492,7 +619,7 @@ func TestAdministrationInTheDatabase(t *testing.T) {
 	}
 	for name, step := range map[string]func(string) func(*store.Tx) error{
 		"lock": func(id string) func(*store.Tx) error {
-			return func(tx *store.Tx) error { return tx.Administer(t.Context(), id, "disabled", nil) }
+			return func(tx *store.Tx) error { return tx.Lock(t.Context(), id, true) }
 		},
 		"close": func(id string) func(*store.Tx) error {
 			return func(tx *store.Tx) error { return tx.CloseAccountOf(t.Context(), id) }
@@ -535,9 +662,15 @@ func TestStepsOfADay(t *testing.T) {
 	i := start(t)
 	ada := i.person("ada@example.org")
 	house, _ := ada.create("House")
+	stolen := i.signInQuietly("ada@example.org")
 	ownerExec(i, `insert into audit_log (id, actor_kind, actor_id, action) select gen_random_uuid(), 'account', a.id, 'x' from accounts a, generate_series(1, 3000) where a.email = 'ada@example.org'`)
 	if a := ada.post("/buildings/"+house+"/name", "name", "Other"); a.Status != http.StatusForbidden {
 		t.Errorf("one more: %d", a.Status)
+	}
+	// a thief who fills the log is not safe behind it
+	ada.post("/account/sessions/others/revoke")
+	if a := stolen.get("/buildings"); a.Status == 200 {
+		t.Error("the other session is still signed in")
 	}
 	if a := ada.post("/account/close", "email", "ada@example.org"); a.Status != 200 {
 		t.Errorf("leaving: %d", a.Status)

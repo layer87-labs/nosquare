@@ -53,8 +53,18 @@ func (t *Tx) FarewellOf(ctx context.Context, id string) (Farewell, error) {
 }
 
 // Administer changes status and limit of an account. Administrators cannot be disabled.
-func (t *Tx) Administer(ctx context.Context, account, status string, limit *int) error {
-	return t.done(ctx, `select administer_account($1, $2, $3)`, account, status, limit)
+func (t *Tx) SetLimit(ctx context.Context, account string, limit *int) error {
+	return t.done(ctx, `select administer_account($1, null, $2)`, account, limit)
+}
+
+// Lock locks an account, with all its sessions and AI connections, or unlocks it. Not that of an administrator.
+func (t *Tx) Lock(ctx context.Context, account string, locked bool) error {
+	return t.done(ctx, `select lock_account($1, $2)`, account, locked)
+}
+
+// Erase removes an account and the buildings that only it owns at once and for good. Not that of an administrator.
+func (t *Tx) Erase(ctx context.Context, account string) error {
+	return t.done(ctx, `select erase_account($1)`, account)
 }
 
 // SignOutEverywhere ends all sessions and AI connections of an account.

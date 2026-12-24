@@ -2,6 +2,7 @@
   <h1>{{.T "code.title"}}</h1>
   {{if eq .Registration "open"}}<p>{{if .Data.Address}}{{.T "code.open_to" "address" .Data.Address}}{{else}}{{.T "code.open"}}{{end}} {{.T "code.how"}}</p>
   {{else}}<p>{{if .Data.Address}}{{.T "code.only_to" "address" .Data.Address}}{{else}}{{.T "code.only"}}{{end}} {{.T "code.how"}}</p>{{end}}
+  {{if .Data.Crowded}}<div class="notice" role="status"><p>{{.T "code.crowded"}}</p></div>{{end}}
   {{if .Data.Problem}}{{template "problem" .}}{{end}}
   <form method="post" action="/sign-in/code" class="stack">
     <label>{{.T "field.code"}}

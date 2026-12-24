@@ -1,15 +1,17 @@
-{{define "main"}}<section class="narrow wide card">
-  <h1>{{.T "admin.delete"}}</h1>
+{{define "main"}}{{$title := "admin.delete"}}{{$path := "delete"}}{{if .Data.Now}}{{$title = "admin.erase"}}{{$path = "erase"}}{{end}}<section class="narrow wide card">
+  <h1>{{.T $title}}</h1>
   <p><strong>{{.Data.Label}}</strong>{{if .Data.Name}} <span class="muted">{{.Data.Email}}</span>{{end}}</p>
   {{if .Data.Problem}}{{template "problem" .}}{{end}}
   <ul class="steps">
     <li>{{.T "admin.delete_out"}}</li>
     {{with .Data.Farewell}}{{if .Gone}}<li>{{$.T "admin.delete_gone" "count" (print .Gone)}}{{if .Losing}} <strong>{{$.T "admin.delete_losing" "count" (print .Losing)}}</strong>{{end}}</li>{{end}}
     {{if .Stays}}<li>{{$.T "admin.delete_stays" "count" (print .Stays)}}</li>{{end}}{{end}}
-    <li>{{.T "delete.until"}} <time datetime="{{.Machine .Data.Until}}">{{.Date .Data.Until}}</time> {{if eq .Data.Status "disabled"}}{{.T "admin.delete_locked"}}{{else}}{{.T "admin.delete_back"}}{{end}}</li>
-    <li>{{.T "admin.delete_erased"}} {{.T "delete.backups" "days" (print .Data.BackupDays)}}</li>
+    {{if .Data.Now}}<li><strong>{{.T "admin.erase_final"}}</strong> {{.T "delete.backups" "days" (print .Data.BackupDays)}}</li>
+    <li>{{.T "admin.erase_again"}}</li>
+    {{else}}<li>{{.T "delete.until"}} <time datetime="{{.Machine .Data.Until}}">{{.Date .Data.Until}}</time> {{if eq .Data.Status "disabled"}}{{.T "admin.delete_locked"}}{{else}}{{.T "admin.delete_back"}}{{end}}</li>
+    <li>{{.T "admin.delete_erased"}} {{.T "delete.backups" "days" (print .Data.BackupDays)}}</li>{{end}}
   </ul>
-  <form method="post" action="/admin/accounts/{{.Data.ID}}/delete" class="stack">
+  <form method="post" action="/admin/accounts/{{.Data.ID}}/{{$path}}" class="stack">
     <label>{{.T "close.type" "address" .Data.Email}} <input type="email" name="email" required autocomplete="off" maxlength="254"></label>
-    <div class="pair"><button class="btn danger">{{.T "admin.delete"}}</button><a class="btn" href="/admin/accounts/{{.Data.ID}}">{{.T "close.cancel"}}</a></div></form>
+    <div class="pair"><button class="btn danger">{{.T $title}}</button><a class="btn" href="/admin/accounts/{{.Data.ID}}">{{.T "close.cancel"}}</a></div></form>
 </section>{{end}}

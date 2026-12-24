@@ -45,6 +45,8 @@ func (s *Server) routes(mux *http.ServeMux) {
 	page("POST /admin/accounts/{id}", admin, s.administerAccount)
 	page("GET /admin/accounts/{id}/delete", admin, s.adminDeletePage)
 	page("POST /admin/accounts/{id}/delete", admin, s.adminDelete)
+	page("GET /admin/accounts/{id}/erase", admin, s.adminDeletePage)
+	page("POST /admin/accounts/{id}/erase", admin, s.adminDelete)
 	page("GET /admin/log", admin, s.adminLogPage)
 	page("GET /admin/mails", admin, s.adminMailsPage)
 

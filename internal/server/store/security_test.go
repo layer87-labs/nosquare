@@ -206,7 +206,7 @@ func TestAdministerNeedsAnAdministrator(t *testing.T) {
 	w := newWorld(t)
 	person, other := w.account("person@example.org"), w.account("other@example.org")
 	if err := w.as(person, func(ctx context.Context, tx *store.Tx) error {
-		return tx.Administer(ctx, other.AccountID(), "disabled", nil)
+		return tx.Lock(ctx, other.AccountID(), true)
 	}); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("%v", err)
 	}

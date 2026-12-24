@@ -53,7 +53,7 @@ func Run(ctx context.Context, c config.Config, logs io.Writer) error {
 		log.Warn("NOSQUARE_PRIVACY_URL or NOSQUARE_IMPRINT_URL is not set; an instance that others can reach usually needs both", "code", "W_LEGAL_LINKS")
 	}
 	metrics := &obs.Metrics{}
-	service := &auth.Service{Store: db, Config: c, Rates: auth.DefaultRates}
+	service := &auth.Service{Store: db, Config: c, Rates: auth.RatesOf(c.Limits)}
 	outbox := jobs.Outbox{Store: db, Standing: service.Standing, PerDay: c.Limits.MailsPerDay, Log: log,
 		Parallel: 8, Hold: 2 * time.Second, Jitter: time.Second,
 		Mails: metrics.Counter("mails_total", "Mails by kind and result.", "kind", "result")}

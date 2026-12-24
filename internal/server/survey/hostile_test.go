@@ -265,6 +265,36 @@ func TestOneRunPerAccount(t *testing.T) {
 	other()
 }
 
+// Threat: accounts that anybody can make keep all workers busy.
+func TestNewcomersLeaveAWorker(t *testing.T) {
+	l := usual()
+	l.Workers, l.Queue, l.Wait = 2, 4, 100*time.Millisecond
+	p := pool(l)
+	young := AsNewcomer(t.Context())
+	first, err := p.enter(young, "a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	waiting := make(chan error, 6)
+	for _, account := range []string{"b", "c", "d", "e", "f", "g"} {
+		go func() { _, err := p.enter(young, account); waiting <- err }()
+	}
+	old, err := p.enter(t.Context(), "old")
+	if err != nil {
+		t.Fatalf("no worker for an old account: %v", err)
+	}
+	for range 6 {
+		if err := <-waiting; !errors.Is(err, ErrBusy) {
+			t.Errorf("a second newcomer: %v", err)
+		}
+	}
+	first()
+	old()
+	if len(p.account) != 0 || p.waiting != 0 || p.queued != 0 || len(p.young) != 0 || len(p.slots) != 0 {
+		t.Error("something is left behind")
+	}
+}
+
 func TestCallerGoesAway(t *testing.T) {
 	l := usual()
 	l.Rooms = 0

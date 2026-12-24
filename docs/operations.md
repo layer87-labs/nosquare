@@ -142,10 +142,11 @@ Limits of one instance. All of them are whole numbers above 0; `NOSQUARE_LIMIT_B
 | `NOSQUARE_LIMIT_AUTOMATIC_VERSIONS_PER_DAY` | 50 | one building, versions that AI clients store without asking; so people always have some of the day left |
 | `NOSQUARE_LIMIT_MEMBERS` | 20 | one building, open invitations included |
 | `NOSQUARE_LIMIT_INVITATIONS_PER_DAY` | 20 | one account |
-| `NOSQUARE_LIMIT_MAILS_PER_DAY` | 500 | the whole instance; to addresses without an account only while fewer than half are used, to accounts in a browser they have not signed in with only while fewer than four fifths are |
+| `NOSQUARE_LIMIT_MAILS_PER_DAY` | 500 | the whole instance, in reserves: see "Open to everybody" |
+| `NOSQUARE_LIMIT_MAILS_PER_NETWORK` | 40 | sign-in mails for new addresses that one network (/24 or /56) can ask for in a day; a quarter of it in an hour, five times as many from the /16 or /32 around it |
 | `NOSQUARE_LIMIT_TOTAL_BYTES` | 2 GB | all buildings of the instance, computed results included; the administration warns from four fifths on |
-| `NOSQUARE_LIMIT_NEW_ACCOUNTS_PER_DAY`, `NOSQUARE_LIMIT_NEW_ACCOUNTS_PER_NETWORK` | 100, 10 | with `open` only: accounts that strangers make in 24 hours, in all and from one network (four times that from the /16 or /32 around it) |
-| `NOSQUARE_LIMIT_NEW_ACCOUNT_BYTES` | 50 MB | with `open` only: all buildings of an account in its first 30 days |
+| `NOSQUARE_LIMIT_NEW_ACCOUNTS_PER_DAY`, `NOSQUARE_LIMIT_NEW_ACCOUNTS_PER_NETWORK` | 100, 10 | with `open` only: accounts that strangers make in 24 hours, in all and from one network (at most half of all from the /16 or /32 around it) |
+| `NOSQUARE_LIMIT_NEW_ACCOUNT_BYTES` | 50 MB | with `open` only: all buildings of an account in its first 30 days; a fifth of it at the start and more every day |
 | `NOSQUARE_LIMIT_REQUESTS_PER_MINUTE` | 300 | one network (/24 or /56) |
 | `NOSQUARE_LIMIT_TRANSFERS`, `NOSQUARE_LIMIT_TRANSFERS_PER_ACCOUNT` | 16, 3 | uploads and downloads at a time. Without a value: `GOMEMLIMIT / (4 x upload size)` |
 | `NOSQUARE_LIMIT_BYTES_PER_SECOND`, `NOSQUARE_LIMIT_STALL_SECONDS` | 16384, 10 | the least a transfer has to reach |
@@ -208,26 +209,51 @@ What keeps one stranger from spoiling it for the others:
 
 | | Limit |
 |---|---|
-| Sign-in mails somebody can ask for | 10 an hour and 40 a day from one network (/24 or /56), 200 a day from the network around it (/16 or /32) |
-| Sign-in mails to one address | 3 in 15 minutes and 10 a day from one network, 30 a day from everywhere. After that only somebody who has signed in from that network before, or in that browser, still gets them |
+| Sign-in mails to new addresses | 10 an hour and 40 a day from one network, 200 a day from the network around it, see `NOSQUARE_LIMIT_MAILS_PER_NETWORK`. Whoever has an account or an invitation gets theirs all the same. The page says that many are signing in |
+| Requests for sign-in mails | ten times the hourly number from one network, after that 429; browsers that have signed in before do not count |
+| Sign-in mails to one address | 3 in 15 minutes and 10 a day from one network, 15 a day from everywhere. After that 10 more, but only for networks somebody has signed in from before. Browsers that have signed in before: 12 a day together |
 | Mails to an address without an account | 5 a day, 10 in 7 days |
 | Invitations to one address, with or without an account | 3 a day, 7 in 7 days, from everybody together; none when the address has asked for that |
-| Mails of the instance | see `NOSQUARE_LIMIT_MAILS_PER_DAY`: strangers have to stop first, people in a browser they know last |
 | New accounts | see `NOSQUARE_LIMIT_NEW_ACCOUNTS_PER_DAY` |
 | Invitations | 20 a day per account, 30 per network |
-| Storage | an account has 50 MB in its first 30 days; when four fifths of the instance are full, accounts that young cannot store anything more |
-| Uploads and downloads | one network, and all accounts younger than 30 days together, get half of the places at most; once half are taken, everybody gets one at a time |
-| Changes | 3000 a day per account, so that nobody fills the log |
+| Storage | an account has 10 MB on its first day and 50 MB after 30 days; when four fifths of the instance are full, accounts that young cannot store anything more |
+| Uploads and downloads | one network, and all accounts younger than 30 days together, get half of the places at most, such accounts in one network a quarter; once half are taken, everybody gets one at a time |
+| Computations | one at a time per account; all accounts younger than 30 days together never get the last worker, and half of the queue |
+| Changes | 3000 a day per account, so that nobody fills the log. Signing out, removing members, taking back invitations, ending AI connections and closing the account are always possible |
+
+The mails of a day have reserves. Each kind stops when this much of `NOSQUARE_LIMIT_MAILS_PER_DAY` is used up, so what is left belongs to those further down:
+
+| Mail | Stops at |
+|---|---|
+| to new addresses, invitations, notices | 50 % |
+| sign-in to accounts younger than 30 days | 70 % |
+| sign-in to older accounts | 80 % |
+| the same in a browser that has signed in before | 90 % |
+| sign-in of administrators | 100 % |
+
+For a day on which many people come, for example after a post somewhere, raise the limits before and lower them again afterwards. For 300 sign-ups a day, many of them from company networks and mobile providers behind few addresses:
+
+```
+NOSQUARE_LIMIT_MAILS_PER_DAY=1500
+NOSQUARE_LIMIT_MAILS_PER_NETWORK=200
+NOSQUARE_LIMIT_NEW_ACCOUNTS_PER_DAY=400
+NOSQUARE_LIMIT_NEW_ACCOUNTS_PER_NETWORK=100
+NOSQUARE_LIMIT_REQUESTS_PER_MINUTE=1200
+```
+
+That is about 600 to 800 mails on such a day (calculated: two for each new account, and some invitations), 1500 at the very most, and about 80 in the busiest hour. Your relay has to allow it. A higher limit for one network also gives an attacker there more.
 
 The proxy in front logs addresses of pages. The secret of a sign-in link is among them; it is of no use without the cookie of the browser that asked for it, works once and for 15 minutes. Secrets that would tell something by themselves, those of invitations and of `admin login-link`, stand behind a `#`, which browsers do not send. Links in invitations from before 0.5.0 still have theirs in the address: whoever reads the log could see the name of the building and the two addresses, not accept the invitation.
 
 What remains, and what to do then:
 
-- Somebody with many networks can use up the mails for strangers or the new accounts of a day. Nobody new can join until the next day; people with an account are not affected. The administration shows it.
+- Somebody with many networks can use up the mails for new addresses or the new accounts of a day. Nobody new can join until the next day; people with an account are not affected. The administration shows it.
+- Somebody with many new accounts can use up the reserve of all accounts younger than 30 days, so that their owners cannot sign in on another device for the rest of the day. Whoever is signed in stays signed in. Lock the accounts.
+- Somebody can fill the storage with many accounts: with the defaults, one network can take up to 100 MB on the first day. New accounts stop at four fifths of `NOSQUARE_LIMIT_TOTAL_BYTES`, older ones at the end; the administration warns before. Erase the accounts for good, or raise the limit if the disk allows it.
 - Somebody who has kept accounts for more than 30 days counts as an old one. Lock them; their buildings then stay but do not grow.
 - Whoever is locked out can come back with another address. The limits above apply to that one too.
 - A new device in a new network gets no mail while somebody attacks exactly this address from many networks. The browser used before works; otherwise `admin login-link`.
-- Invited people may see the address of an inviter they do not know. It is the only thing in the mail that a stranger can choose.
+- Invited people may see an inviter they do not know. The name of the person, their address and the name of the building are the only things in the mail that a stranger can choose.
 - Nothing protects against so many requests that the network or the proxy gives up. That is up to what stands in front of the server.
 
 ## Administration
@@ -236,6 +262,7 @@ What remains, and what to do then:
 
 - **Lock:** ends all sessions and AI connections with the next request, and no sign-in mail goes out any more. Buildings stay for the others who work on them.
 - **Delete:** like deleting one's own account. It can come back for 30 days, buildings with another owner stay, and the page says before what is lost. It does not keep anybody out: the person can sign in again and has the account back. To keep somebody out, lock the account; if you delete a locked one, the address is free again after 30 days.
+- **Erase for good now:** for abuse. The account and the buildings only it owned are gone at once, and the storage is free. Nobody can take it back; what is in your backups stays there until they are deleted. To keep somebody out, lock the account and keep it.
 - **Sign out everywhere**, **number of buildings**, **let somebody in** by address.
 - Administrators cannot be locked or deleted there, neither by themselves nor by each other. Take the address out of `NOSQUARE_ADMIN_EMAILS` first.
 - **Mails:** what has become of the mails of the last day, and of approvals for 30 days: waiting, handed to the mail server, refused by it with the reason, or not sent. Of other people's mails only the kind and the part of the address behind the "@" are shown.
@@ -271,7 +298,9 @@ Physical backups with write-ahead logs (CloudNativePG, pgBackRest) work as well;
 
 **Rollback:** set the old digest again. One release back always works, because migrations of a release keep what the one before needs. There are no migrations backwards; further back means restoring a backup. Results of the computation belong to a version of the core and are computed again on demand.
 
-**From 0.4.1 to 0.5.0:** no setting has to change. Three migrations add columns, two tables and functions; nothing is rewritten. Of invitations from before the update no state of the mail is known. New limits hold for every instance: all buildings together may take up 2 GB (`NOSQUARE_LIMIT_TOTAL_BYTES`), so set it before the upgrade if yours holds more, and mails to addresses without an account stop at half of the mails of a day. After a rollback to 0.4.1 the old administration page works again; an administrator still cannot be locked, which it answers with "not found". Go back to `NOSQUARE_REGISTRATION=request` before a rollback: 0.4.1 has none of the limits for an open instance.
+**From 0.5.0 to 0.5.1:** no setting has to change. One migration adds columns, a table and functions; nothing is rewritten. What became of mails before the upgrade is only partly known. After a rollback to 0.5.0, invitations go out again to addresses that want none.
+
+**From 0.4.1 to 0.5.0:** no setting has to change. Two migrations add columns, a table and functions; nothing is rewritten. New limits hold for every instance: all buildings together may take up 2 GB (`NOSQUARE_LIMIT_TOTAL_BYTES`), so set it before the upgrade if yours holds more, and mails to addresses without an account stop at half of the mails of a day. After a rollback to 0.4.1 the old administration page works again; an administrator still cannot be locked, which it answers with "not found". Go back to `NOSQUARE_REGISTRATION=request` before a rollback: 0.4.1 has none of the limits for an open instance.
 
 **From 0.4.0 to 0.4.1:** nothing to do; the same holds for the way back.
 
@@ -279,7 +308,7 @@ Physical backups with write-ahead logs (CloudNativePG, pgBackRest) work as well;
 
 **From 0.2.0 to 0.3.0:** no setting has to change and there is no migration. Results are computed again the first time somebody opens a building, which takes seconds. After a rollback to 0.2.0, distribution boards, found lines and the plot are not shown but stay in the versions. A building with devices or lines standing outside is refused by 0.2.0 ("The files do not fit together"); nothing is lost, and it opens again with 0.3.0. A building downloaded from 0.3.0 and uploaded to 0.2.0 loses its boards, found lines and plot; the page names the files that were not kept. AI clients see the new tools after they have connected again.
 
-**From 0.1.0 to 0.2.0:** no setting has to change; `NOSQUARE_LIMIT_AUTOMATIC_VERSIONS_PER_DAY` is new. Three migrations add columns and a table; nothing is rewritten. Results are computed again the first time somebody opens a building, which takes seconds. After a rollback to 0.1.0, to-do lists and counted fittings are not shown but stay in the versions; a building downloaded from 0.2.0 and uploaded to 0.1.0 loses them. An AI client has to connect again before it may create buildings.
+**From 0.1.0 to 0.2.0:** no setting has to change; `NOSQUARE_LIMIT_AUTOMATIC_VERSIONS_PER_DAY` is new. Two migrations add columns and a table; nothing is rewritten. Results are computed again the first time somebody opens a building, which takes seconds. After a rollback to 0.1.0, to-do lists and counted fittings are not shown but stay in the versions; a building downloaded from 0.2.0 and uploaded to 0.1.0 loses them. An AI client has to connect again before it may create buildings.
 
 A migration that has been released never changes. `db migrate` refuses a database whose migrations differ from its own, for example one created by a build before the first release: export the buildings and start with a new database.
 

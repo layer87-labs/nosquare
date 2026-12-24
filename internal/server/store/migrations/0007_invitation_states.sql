@@ -52,21 +52,18 @@ begin
     where id = about;
   return true;
 end $$;
-revoke execute on function finish_mail(uuid, text, text) from public;
 
 -- Somebody has done something on the page of an invitation.
 create function invitation_opened(token bytea) returns void
   language sql security definer set search_path = public, pg_temp as $$
   update invitations i set opened_at = now() where i.token_hash = token and i.opened_at is null and is_open(i)
 $$;
-revoke execute on function invitation_opened(bytea) from public;
 
 -- The holder of a link wants no more invitations. The link is in the mail only, so nobody else can ask for this.
 create function stop_invitations(token bytea) returns void
   language sql security definer set search_path = public, pg_temp as $$
   insert into no_invitations (hash) select address_hash(email) from invitations where token_hash = token on conflict do nothing
 $$;
-revoke execute on function stop_invitations(bytea) from public;
 
 -- The same for somebody who is signed in, both ways.
 create function want_invitations(wanted boolean) returns void
@@ -83,7 +80,6 @@ begin
     insert into no_invitations (hash) values (mine) on conflict do nothing;
   end if;
 end $$;
-revoke execute on function want_invitations(boolean) from public;
 
 -- For the outbox, and for the account itself.
 create function wants_no_invitations(address text) returns boolean
@@ -91,7 +87,6 @@ create function wants_no_invitations(address text) returns boolean
   select (app_kind() = 'system' or exists (select from accounts where id = app_account() and email = address))
     and exists (select from no_invitations where hash = address_hash(address))
 $$;
-revoke execute on function wants_no_invitations(text) from public;
 
 -- Mails as an administrator sees them. The address is shown only where an administrator has written to it; of all others
 -- the part behind the "@".
@@ -107,4 +102,5 @@ create function administered_mails(how_many integer, skip integer)
   from mail_outbox o where app_is_admin()
   order by o.created_at desc, o.id desc limit how_many offset skip
 $$;
-revoke execute on function administered_mails(integer, integer) from public;
+
+revoke execute on all functions in schema public from public;
