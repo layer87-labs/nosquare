@@ -18,6 +18,8 @@ export interface Buried {
   /** False when the measurements allow another place too. */
   certain: boolean;
   state: Status['state'];
+  /** Somebody came across it: only spots of it are known. */
+  found?: boolean;
   /** A trench in which no line is recorded. */
   empty?: boolean;
 }
@@ -95,6 +97,11 @@ export function around(model: Model, at: ArrayLike<number>, within = AROUND): Bu
       if (distance - 2 * n.ground.sigma <= within) found.push({ id: n.id, distance, depth: n.ground.depth, depthSigma: n.ground.depth_sigma ?? null, source: n.ground.depth === null ? null : (weaker(n.ground.depth_provenance) ?? 'assumed'),
         sigma: n.ground.sigma, certain: model.placed(n.ground.point), state: n.state });
     }
+  }
+  for (const f of model.geo.site?.found ?? []) {
+    const [polyline, ground] = f.spots.length === 1 ? [[f.spots[0], f.spots[0]], [f.ground[0], f.ground[0]]] : [f.spots, f.ground];
+    const hit = closest(model, { id: f.id, polyline, ground, state: 'existing' }, at, within);
+    if (hit) found.push({ ...hit, found: true });
   }
   for (const x of model.geo.site?.trenches ?? []) {
     const hit = closest(model, { id: x.id, polyline: x.line, ground: x.ground, state: x.state }, at, within);

@@ -54,6 +54,11 @@ describe('the ground', () => {
     expect(around(model, at).map((x) => x.id)).not.toContain(trench.id);
     expect(around(unknown, at).map((x) => x.id)).toContain(trench.id);
   });
+  it('lists what somebody came across, also at a single spot', () => {
+    const ground = [{ point: 'p-lawn-1', terrain: 0, depth: 300, sigma: 30, depth_provenance: 'survey' }];
+    const seen = new Model({ ...model.geo, site: { ...model.geo.site!, found: [{ id: 'found-1', kind: 'cable', spots: [[5000, -7000, -300]], ground }] } } as typeof model.geo);
+    expect(around(seen, [5000, -7400])).toMatchObject([{ id: 'found-1', found: true, distance: 400, depth: 300 }]);
+  });
   it('never lists the part of a line inside the house', () => {
     const inside = line('g-power-gate').polyline[1];
     expect(closest(model, line('g-power-gate'), inside)!.distance).toBeGreaterThan(500);

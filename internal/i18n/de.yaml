@@ -1050,3 +1050,6 @@
 "is either a point or a place on a wall": "ist entweder ein Punkt oder eine Stelle an einer Wand"
 "WARNING recorded in the garden, but nobody has measured where; it may lie here as well:": "WARNUNG Im Garten erfasst, aber niemand hat gemessen, wo; es kann auch hier liegen:"
 "say where: a point, or distances from two or better three points": "sag, wo: ein Punkt, oder Abstände von zwei, besser drei Punkten"
+"found line %s": "Fund %s"
+"seen only in places; nobody knows where it leads": "nur stellenweise gesehen; niemand weiß, wohin sie führt"
+"found line %d (%s)": "gefundene Leitung %d (%s)"

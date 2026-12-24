@@ -110,7 +110,7 @@ func (j *job) dig(ctx context.Context, now *state) (*Result, error) {
 	names := j.digNames(now)
 	for _, b := range answer.Found {
 		b.Props = nil
-		here.Found = append(here.Found, Buried{Buried: b, Name: names(b.ID), KindName: names(b.Type), Measured: b.Depth != nil && b.DepthSource == observation.Survey})
+		here.Found = append(here.Found, Buried{Buried: b, Name: names(b.ID), KindName: i18n.T(j.Input.Tool.Language, names(b.Type)), Measured: b.Depth != nil && b.DepthSource == observation.Survey})
 	}
 	for _, u := range answer.Unplaced {
 		here.Unplaced = append(here.Unplaced, Object{u.ID, names(u.ID)})
@@ -207,6 +207,9 @@ func (j *job) digNames(now *state) func(id string) string {
 				all[u.ID] = names.of(u.Named, u.Type, u.ID)
 			}
 		}
+	}
+	for _, f := range now.b.Found {
+		all[f.ID] = i18n.T(names.lang, "found line %d (%s)", f.Number(), i18n.T(names.lang, f.Kind))
 	}
 	return func(id string) string {
 		if all[id] != "" {

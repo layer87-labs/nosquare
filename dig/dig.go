@@ -36,6 +36,8 @@ const (
 	Line   = "line"
 	Device = "device"
 	Trench = "trench"
+	// Found is a line somebody came across: only spots of it are known, the way between and beyond them is not.
+	Found = "found"
 )
 
 // Buried is something in the ground.
@@ -124,6 +126,16 @@ func At(g *geometry.Geometry, place Place, within float64, house []plane.Ring) A
 		}
 	}
 	if g.Site != nil {
+		for _, f := range g.Site.Found {
+			spots, ground := f.Spots, f.Ground
+			if len(spots) == 1 {
+				spots, ground = append(spots[:1:1], spots[0]), append(ground[:1:1], ground[0])
+			}
+			if b, ok := closest(spots, ground, place.At, uncertain, near); ok {
+				b.ID, b.Kind, b.Type, b.State = f.ID, Found, f.Kind, building.Existing
+				add(b)
+			}
+		}
 		for _, t := range g.Site.Trenches {
 			b, ok := closest(t.Line, t.Ground, place.At, uncertain, near)
 			// one whose lines are listed says nothing new, unless only the trench has a depth

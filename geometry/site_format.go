@@ -19,13 +19,24 @@ type Site struct {
 	Crossings []Crossing    `json:"crossings"`
 	// Unplaced is recorded in the garden, but a point it needs has no place yet, so it is nowhere else in the geometry.
 	Unplaced []Unplaced `json:"unplaced,omitempty"`
+	// Found are lines somebody came across in the garden and of which only spots are known.
+	Found []FoundLine `json:"found,omitempty"`
+}
+
+// FoundLine is a run of spots in the garden at which a found line was seen. Between them it probably runs straight;
+// where it leads beyond them nobody knows.
+type FoundLine struct {
+	ID     string    `json:"id"`
+	Kind   string    `json:"kind"` // cable, pipe or duct
+	Spots  []Point3  `json:"spots"`
+	Ground []*Ground `json:"ground"` // one per spot
 }
 
 // Unplaced is a line, device or trench in the garden that cannot be drawn.
 type Unplaced struct {
 	ID string `json:"id"`
 	building.Named
-	Kind   string         `json:"kind"` // line, device or trench
+	Kind   string         `json:"kind"` // line, device, trench or found
 	Type   string         `json:"type"`
 	System string         `json:"system,omitempty"`
 	State  building.State `json:"state"`

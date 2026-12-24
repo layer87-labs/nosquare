@@ -688,3 +688,35 @@ func (w *work) unplaced() {
 		}
 	}
 }
+
+// foundLines puts lines that somebody came across on the plot, as far as their spots have a place.
+func (w *work) foundLines() {
+	site := w.out.Site
+	if site == nil {
+		return
+	}
+	for _, f := range w.b.Found {
+		run, lost := FoundLine{ID: f.ID, Kind: f.Kind}, false
+		finish := func() {
+			if len(run.Spots) > 0 {
+				site.Found = append(site.Found, run)
+			}
+			run.Spots, run.Ground = nil, nil
+		}
+		for _, spot := range f.Spots {
+			switch {
+			case !w.b.Outside(spot.Point):
+				finish()
+			case !w.known(spot.Point):
+				finish()
+				lost = true
+			default:
+				g := w.groundAt(spot.Point, spot.Point)
+				run.Spots, run.Ground = append(run.Spots, g.at(w.xy[spot.Point])), append(run.Ground, g)
+			}
+		}
+		if finish(); lost {
+			site.Unplaced = append(site.Unplaced, Unplaced{ID: f.ID, Kind: "found", Type: f.Kind, State: building.Existing})
+		}
+	}
+}
