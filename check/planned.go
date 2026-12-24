@@ -51,11 +51,56 @@ type stretch struct {
 	out   bool // in the ground, where only the plan counts: somebody has to dig down past whatever lies above
 	sigma float64
 	box   box3
+	// floor is the storey from whose floor the heights count when nobody knows how high that lies: they fit each other
+	// and nothing else.
+	floor string
 }
 
 func straight(a, b geometry.Point3, out bool, sigma float64) stretch {
-	return stretch{a, b, out, sigma, boxOf(a, b)}
+	return stretch{a: a, b: b, out: out, sigma: sigma, box: boxOf(a, b)}
 }
+
+// steep is how far a line may go sideways on its way to another storey and still count as going straight up, in mm.
+const steep = 500
+
+// between is a stretch whose ends count from two floors, "" where the height is known. Of a line that goes straight up or
+// down to a storey of unknown height is known on which side of its ends it runs; of any other one not even that.
+func (c *checker) between(s stretch, from, to string) []stretch {
+	switch {
+	case from == to:
+		s.floor = from
+		return []stretch{s}
+	case s.out: // looked at in plan only
+		s.floor = unsaid
+		return []stretch{s}
+	case from != "" && to != "" || plane.Dist(s.a.Plan(), s.b.Plan()) > steep:
+		return nil
+	case from != "":
+		s.a, s.b, from, to = s.b, s.a, to, from
+	}
+	at := slices.IndexFunc(c.g.Storeys, func(x *geometry.Storey) bool { return x.ID == to })
+	low, high := math.Inf(-1), math.Inf(1) // the known storeys below and above
+	for i, x := range c.g.Storeys {
+		if v := x.Elevation.Value; v != nil && i < at {
+			low = max(low, *v)
+		} else if v != nil && i > at {
+			high = min(high, *v)
+		}
+	}
+	const far = 1e5
+	end, begin := s.b, s.a // as far as the next known storey, and from beyond the floor of the unknown one
+	if s.a[2] < high {
+		end[2], begin[2] = max(s.a[2], min(high, s.a[2]+far)), s.b[2]-far
+	} else {
+		end[2], begin[2] = min(s.a[2], max(low, s.a[2]-far)), s.b[2]+far
+	}
+	near, beyond := straight(s.a, end, false, s.sigma), straight(begin, s.b, false, s.sigma)
+	beyond.floor = to
+	return []stretch{near, beyond}
+}
+
+// unsaid is the floor of a stretch whose height cannot be compared with anything.
+const unsaid = "?"
 
 // there is something that is already in the building or the ground, and that a planned line can meet.
 type there struct {
@@ -64,8 +109,9 @@ type there struct {
 	stretches []stretch
 }
 
-func stretches(s *geometry.Segment) []stretch {
+func (c *checker) stretches(s *geometry.Segment, floating geometry.Floating) []stretch {
 	var result []stretch
+	floors := floating.Along(s)
 	ground := len(s.Ground) == len(s.Polyline)
 	for i := 0; i+1 < len(s.Polyline); i++ {
 		out, sigma := false, s.Sigma
@@ -76,18 +122,18 @@ func stretches(s *geometry.Segment) []stretch {
 				}
 			}
 		}
-		result = append(result, straight(s.Polyline[i], s.Polyline[i+1], out, sigma))
+		result = append(result, c.between(straight(s.Polyline[i], s.Polyline[i+1], out, sigma), floors[i], floors[i+1])...)
 	}
 	return result
 }
 
 // recorded are the lines that are there: those of the systems and those that somebody came across.
-func (c *checker) recorded() []there {
+func (c *checker) recorded(floating geometry.Floating) []there {
 	var result []there
 	for _, system := range c.g.Systems {
 		for _, s := range system.Segments {
 			if s.State != building.Planned && s.State != building.Removed {
-				result = append(result, there{s.ID, []string{nodeOfPort(s.From), nodeOfPort(s.To)}, stretches(s)})
+				result = append(result, there{s.ID, []string{nodeOfPort(s.From), nodeOfPort(s.To)}, c.stretches(s, floating)})
 			}
 		}
 	}
@@ -113,7 +159,8 @@ func (c *checker) recorded() []there {
 				}
 			}
 			for _, h := range heights {
-				list = append(list, straight(geometry.Point3{p.P[0], p.P[1], h[0]}, geometry.Point3{next.P[0], next.P[1], h[1]}, false, 50))
+				piece := straight(geometry.Point3{p.P[0], p.P[1], h[0]}, geometry.Point3{next.P[0], next.P[1], h[1]}, false, 50)
+				list = append(list, c.between(piece, floating.Of(p.Room), floating.Of(next.Room))...)
 			}
 		}
 		result = append(result, there{id: f.ID, stretches: list})
@@ -142,6 +189,8 @@ func (c *checker) gapTo3(planned []stretch, o there) (gap, spare float64) {
 			flat, slack := p.out || x.out, 0.0
 			if flat {
 				slack = min(unsure, max(p.sigma, x.sigma))
+			} else if p.floor != x.floor {
+				continue
 			}
 			if !p.box.near(x.box, close+slack, flat) {
 				continue
@@ -171,10 +220,11 @@ func (c *checker) planned() {
 	if len(planned) == 0 {
 		return
 	}
-	others := c.recorded()
+	floating := c.g.Floating()
+	others := c.recorded(floating)
 	for _, s := range planned {
 		ends := []string{nodeOfPort(s.From), nodeOfPort(s.To)}
-		list := stretches(s)
+		list := c.stretches(s, floating)
 		found := map[string]bool{}
 		for _, o := range others {
 			if c.Err() != nil {
@@ -205,7 +255,7 @@ func (c *checker) planned() {
 		for _, o := range c.g.Openings {
 			if o.State != building.Removed {
 				box := boxOf(append(o.QuadInside[:], o.QuadOutside[:]...)...)
-				if c.runsInto(list, box, func(at geometry.Point3) bool { return inOpening(at, o) }) {
+				if c.runsInto(list, floating.Of(o.ID), box, func(at geometry.Point3) bool { return inOpening(at, o) }) {
 					c.add(newFinding("planned_at_opening", []string{s.ID, o.ID}))
 				}
 			}
@@ -218,7 +268,7 @@ func (c *checker) planned() {
 			for _, x := range e.Solids {
 				corners = append(append(corners, x.Bottom...), x.Top...)
 			}
-			if c.runsInto(list, boxOf(corners...), func(at geometry.Point3) bool { return inSolid(at, e.Solids) }) {
+			if c.runsInto(list, floating.Of(e.ID), boxOf(corners...), func(at geometry.Point3) bool { return inSolid(at, e.Solids) }) {
 				c.add(newFinding("planned_at_member", []string{s.ID, e.ID}))
 			}
 		}
@@ -226,10 +276,11 @@ func (c *checker) planned() {
 	}
 }
 
-// runsInto looks at the places of a line that lie in the box around something, and only at those.
-func (c *checker) runsInto(list []stretch, box box3, inside func(geometry.Point3) bool) bool {
+// runsInto looks at the places of a line that lie in the box around something, and only at those. Floor is from where the
+// heights of the box count, as for a stretch.
+func (c *checker) runsInto(list []stretch, floor string, box box3, inside func(geometry.Point3) bool) bool {
 	for _, p := range list {
-		if c.Err() != nil || !p.box.near(box, 0, false) {
+		if c.Err() != nil || p.floor != floor || !p.box.near(box, 0, false) {
 			continue
 		}
 		from, to := 0.0, 1.0

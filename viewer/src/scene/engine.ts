@@ -793,8 +793,8 @@ export class Engine {
         const level = part.levels[0];
         const line: P3[] = part.line ?? [[((part.box[0] + part.box[3]) / 2) * 1000 + o[0], ((part.box[1] + part.box[4]) / 2) * 1000 + o[1], ((part.box[2] + part.box[5]) / 2) * 1000 + o[2]]];
         for (let i = 0; i < Math.max(1, line.length - 1); i++) {
-          const wa = this.toWorld(line[i], part.line ? this.model.levelAt(line[i][2]) : level);
-          const wb = line[i + 1] ? this.toWorld(line[i + 1], this.model.levelAt(line[i + 1][2])) : wa;
+          const wa = this.toWorld(line[i], part.lineLevels?.[i] ?? level);
+          const wb = line[i + 1] ? this.toWorld(line[i + 1], part.lineLevels?.[i + 1] ?? level) : wa;
           const a = this.toScreen(wa);
           const b = this.toScreen(wb);
           if (!a.front || !b.front) continue;

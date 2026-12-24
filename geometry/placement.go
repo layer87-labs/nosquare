@@ -132,23 +132,45 @@ func (p *position) box(width, depth float64) plane.Ring {
 	return plane.Rectangle(p.position.Plan(), p.u, p.n, [2]float64{-width / 2, width / 2}, [2]float64{0, depth})
 }
 
-// storeysBetween lists the storeys from the one that contains the lower height to the one with the upper. A
-// storey whose height nobody knows contains nothing for its height, it is only passed on the way to a higher one.
+// storeysBetween lists the storeys from the one that contains the lower height to the one with the upper.
 func (w *work) storeysBetween(low, high, tolerance float64) []string {
+	first := w.storeyAt(low, tolerance)
+	return w.storeyRange(first, max(first, w.storeyAt(high, tolerance)))
+}
+
+func (w *work) storeyRange(first, last int) []string {
 	var ids []string
-	first, last := 0, 0
-	for i, s := range w.b.Storeys {
+	for _, s := range w.b.Storeys[first : last+1] {
 		ids = append(ids, s.ID)
-		if !w.levelKnown(s.ID) {
-			continue
-		}
-		z := w.elevation(s.ID) - tolerance
-		if z <= low {
-			first = i
-		}
-		if z <= high {
-			last = i
+	}
+	return ids
+}
+
+// storeyAt is the index of the storey that contains a height. One whose own height nobody knows contains only what is
+// clearly above the ceilings of the storey below it, and only when it has rooms in the plan.
+func (w *work) storeyAt(z, tolerance float64) int {
+	at, found := 0, false
+	for i, s := range w.b.Storeys {
+		if w.levelKnown(s.ID) && (!found || w.elevation(s.ID)-tolerance <= z) {
+			at, found = i, true
 		}
 	}
-	return slices.Clone(ids[first : max(first, last)+1])
+	if !found || at+1 == len(w.b.Storeys) || w.levelKnown(w.b.Storeys[at+1].ID) ||
+		!slices.ContainsFunc(w.b.Storeys[at+1].Rooms, func(r *building.Room) bool { return len(w.rings[r.ID]) > 0 }) {
+		return at
+	}
+	highest := math.Inf(-1)
+	for _, r := range w.b.Storeys[at].Rooms {
+		if surfaceOf(r, ceiling).Surface == "none" {
+			continue
+		}
+		if _, complete := w.vertexHeights(r, ceiling); w.ceilings[r.ID].Empty() || !complete {
+			return at
+		}
+		highest = max(highest, w.highest(r.ID))
+	}
+	if !math.IsInf(highest, -1) && z > highest+usualSlab {
+		at++
+	}
+	return at
 }

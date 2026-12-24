@@ -578,10 +578,14 @@ func (m *Model) servicesDrawing(storey, kind string, scale float64) *drawing {
 		v.under(first)
 	}
 	word := m.t.word
+	notes := []string{word["length_note"], word["drilling_note"]}
+	if lost := m.linesLeftOut(func(x lostLine) bool { return m.discipline(x.system) == kind }); lost != nil {
+		notes = slices.Concat(notes, lost, []string{word["left_out_lengths"]})
+	}
 	return &drawing{
 		canvas: v.Canvas, title: word["systems"] + " " + cmp.Or(m.t.disciplines[kind], kind),
 		name: "services-" + kind + "-" + shortID(storey, "s-"), storeys: []string{storey},
 		subtitle: m.name(m.storey[storey].Named), north: true, blocks: v.blocks(),
-		notes: []string{word["length_note"], word["drilling_note"]},
+		notes: append(notes, m.leftOut()...),
 	}
 }

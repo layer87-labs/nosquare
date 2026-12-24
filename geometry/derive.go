@@ -211,7 +211,9 @@ func (w *work) solution(point string) *solve.Solution {
 	return w.plan
 }
 
-// elevation is the level of the floor of a storey, 0 when nobody knows it: ask levelKnown before it decides anything.
+// elevation is the level of the floor of a storey. When nobody knows it, it is only where the solver has left the storey,
+// any number at all. Heights that count from such a floor fit each other and nothing else: ask levelKnown, floorKnown or
+// ceilingKnown before one is compared with a height of another storey, of the roof or of the ground.
 func (w *work) elevation(storey string) float64 {
 	return r1(w.heights.values[heightVar{level, storey}])
 }
@@ -224,6 +226,14 @@ func (w *work) floorKnown(room string) bool {
 		return true
 	}
 	_, complete := w.vertexHeights(w.b.Room(room), floor)
+	return complete
+}
+
+func (w *work) ceilingKnown(room string) bool {
+	if w.levelKnown(w.b.Owner(room)) {
+		return true
+	}
+	_, complete := w.vertexHeights(w.b.Room(room), ceiling)
 	return complete
 }
 

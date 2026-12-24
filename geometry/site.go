@@ -675,7 +675,7 @@ func (w *work) siteBox() {
 }
 
 // lengthOutside is how much of a line lies outside the house, from the wall on, mm.
-func (w *work) lengthOutside(s *Segment) float64 {
+func (w *work) lengthOutside(s *Segment, legs []float64) float64 {
 	length := 0.0
 	for i := 1; i < len(s.Ground); i++ {
 		a, b := s.Polyline[i-1], s.Polyline[i]
@@ -688,7 +688,7 @@ func (w *work) lengthOutside(s *Segment) float64 {
 		case q == nil:
 			share -= w.plot.leaves(b.Plan(), a.Plan())
 		}
-		length += share * plane.Dist3(a, b)
+		length += share * legs[i]
 	}
 	return r1(length)
 }

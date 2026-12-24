@@ -308,6 +308,7 @@ func floors(b *building.Building, g *geometry.Geometry, lang string, name func(s
 			}
 		}
 	}
+	floating := g.Floating()
 	nodes := map[string]*geometry.Node{}
 	for _, s := range g.Systems {
 		for _, n := range s.Nodes {
@@ -332,6 +333,7 @@ func floors(b *building.Building, g *geometry.Geometry, lang string, name func(s
 			}
 			from, _, _ := strings.Cut(x.From, "/")
 			to, _, _ := strings.Cut(x.To, "/")
+			floors := floating.Along(x)
 			line := func(floor *float64) FloorLine {
 				l := FloorLine{ID: x.ID, Type: x.Type, Name: said(x.Names, x.Name, ""), Planned: x.State == building.Planned, System: s.Type, Color: color(s.Type), From: from, To: to}
 				l.Conduit, _ = x.Props["site.conduit"].(string)
@@ -350,7 +352,7 @@ func floors(b *building.Building, g *geometry.Geometry, lang string, name func(s
 					}
 					if i < len(x.Ground) && x.Ground[i] != nil {
 						p.Depth, p.Out = x.Ground[i].Depth, true
-					} else if floor != nil {
+					} else if floor != nil && floors[i] == "" {
 						h := at[2] - *floor
 						p.Height = &h
 					}

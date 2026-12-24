@@ -103,7 +103,9 @@ func (w *work) member(e *building.Element, openings map[string]*Opening) *Elemen
 			result.Position[i] = r1((result.Axis[0][i] + result.Axis[1][i]) / 2)
 		}
 	}
-	if result.Storeys = e.Passes; len(result.Storeys) == 0 {
+	if result.Storeys = e.Passes; len(result.Storeys) == 0 && opening != nil && !w.levelKnown(opening.Storey) {
+		result.Storeys = []string{opening.Storey}
+	} else if len(result.Storeys) == 0 {
 		low, high := heightRange(result.Solids, first[2])
 		if low, high = low+1, high-1; pitch >= steep { // a column may stand on the raw slab, below the level of its floor
 			low = max(low, min(w.floorAbove(low), high))

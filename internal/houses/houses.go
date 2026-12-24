@@ -92,6 +92,22 @@ func (h *House) DropLines(name, part string) {
 	}
 }
 
+// WithoutHeight is an example of which nobody has measured how high one storey lies; everything on it is measured.
+func WithoutHeight(t testing.TB, name, storey string) *House {
+	t.Helper()
+	h := Example(t, name)
+	survey := map[string]string{"terraced-house": "observations/2026-01-10-a.jsonl"}[name]
+	if survey == "" {
+		survey = "observations/plan.jsonl"
+	}
+	h.DropLines(survey, `"to": "`+storey+`"`)
+	if name == "terraced-house" && storey == "s-upper" { // the attic was measured from there
+		h.DropLines(survey, `"from": "s-upper", "to": "s-attic"`)
+		h.Add(Row{"kind": "level_transfer", "from": "s-ground", "to": "s-attic", "value": 5297})
+	}
+	return h
+}
+
 // Row is an observation; id, source (survey) and sigma (3) are added when they are missing.
 type Row map[string]any
 

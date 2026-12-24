@@ -1,0 +1,94 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { parseGeometry } from '../src/contract.ts';
+import { contentsOfWall, sharesOf } from '../src/disciplines.ts';
+import { Model } from '../src/model.ts';
+import { buildParts } from '../src/scene/parts.ts';
+
+const read = (id: string) => JSON.parse(readFileSync(new URL(`../../examples/${id}/derived/geometry.json`, import.meta.url), 'utf8'));
+
+/** The building as it is derived when nobody has measured how high a storey lies: a number that means nothing instead. */
+function floating(id: string, storey: string, leftover: number) {
+  const raw = read(id);
+  const s = raw.storeys.find((x: { id: string }) => x.id === storey);
+  const by = leftover - s.elevation.value;
+  s.elevation = { value: null, sigma: null, provenance: 'assumed', determined: false };
+  s.height = null;
+  const rooms = new Set(raw.rooms.filter((r: { storey: string }) => r.storey === storey).map((r: { id: string }) => r.id));
+  const moved = new Set<string>();
+  const move = (p: number[]) => { p[2] = Math.round((p[2]! + by) * 10) / 10; };
+  for (const p of raw.points) if (rooms.has(p.room)) moved.add(p.id);
+  for (const w of raw.walls) if (w.storey === storey) for (const x of w.solids) [...x.bottom, ...x.top].forEach(move);
+  for (const y of raw.systems) for (const n of y.nodes) if (rooms.has(n.room)) { moved.add(n.id); move(n.position); }
+  for (const y of raw.systems) {
+    for (const g of y.segments) {
+      const at = [g.from.split('/')[0], ...g.points.slice(1, -1), g.to.split('/')[0]];
+      g.polyline.forEach((p: number[], i: number) => { if (moved.has(at[i])) move(p); });
+    }
+  }
+  return parseGeometry(raw);
+}
+
+describe.each([['terraced-house', 's-attic'], ['terraced-house', 's-upper'], ['detached-house', 's-upper'], ['office', 's-level-2']])('%s with nobody knowing how high %s lies', { timeout: 30_000 }, (id, storey) => {
+  const known = new Model(parseGeometry(read(id)));
+  const model = new Model(floating(id, storey, -927));
+  const level = model.storeyIds.indexOf(storey);
+  const segments = model.geo.systems.flatMap((s) => s.segments);
+  const before = new Map(known.geo.systems.flatMap((s) => s.segments).map((g) => [g.id, g]));
+
+  it('leaves its lines where they are', () => {
+    const roomed = new Set(known.geo.systems.flatMap((s) => s.nodes).filter((n) => n.room).map((n) => n.id)); // gutters hang on the roof
+    const within = segments.filter((g) => roomed.has(g.from.split('/')[0]!) && known.levelsOf(before.get(g.id)!).every((l) => l === level));
+    expect(within.length).toBeGreaterThan(0);
+    for (const g of within) {
+      expect(model.levelsOf(g).every((l) => l === level), g.id).toBe(true);
+      expect(model.entities.get(g.id)!.rooms, g.id).toEqual(known.entities.get(g.id)!.rooms);
+      expect(sharesOf(model, g).map((s) => [s.storey, s.room]), g.id).toEqual(sharesOf(known, before.get(g.id)!).map((s) => [s.storey, s.room]));
+    }
+    const parts = new Map(buildParts(model).filter((p) => p.role === 'tube').map((p) => [p.entity.id, p]));
+    for (const g of within.filter((g) => parts.has(g.id))) expect(parts.get(g.id)!.levels, g.id).toEqual([level]);
+  });
+  it('counts no metres of the way up that nobody has measured', () => {
+    for (const g of segments) {
+      const flat = g.polyline.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - g.polyline[i]![0], p[1] - g.polyline[i]![1]), 0);
+      const total = sharesOf(model, g).reduce((sum, s) => sum + s.length, 0);
+      const was = sharesOf(known, before.get(g.id)!).reduce((sum, s) => sum + s.length, 0);
+      expect(total, g.id).toBeLessThanOrEqual(was + 1);
+      expect(total, g.id).toBeGreaterThanOrEqual(flat - 1);
+    }
+  });
+  it('draws no way up that nobody has measured', () => {
+    const tubes = buildParts(model).filter((p) => p.role === 'tube' && !p.outside);
+    const shown = new Set(tubes.map((p) => p.entity.id));
+    const leading = segments.filter((g) => shown.has(g.id) && model.levelsOf(g).includes(level) && model.levelsOf(g).some((l) => l !== level));
+    expect(leading.length).toBeGreaterThan(0);
+    for (const p of tubes.filter((p) => p.levels.includes(level))) {
+      // one that passes on its way from the floor below to the one above belongs to neither
+      if (p.lineLevels!.includes(level)) expect(p.levels, p.entity.id).toEqual([level]);
+    }
+    for (const g of leading) {
+      const own = tubes.filter((p) => p.entity.id === g.id);
+      expect(own.length, g.id).toBeGreaterThan(1);
+      expect(own.every((p) => p.mesh.position.length > 0), g.id).toBe(true);
+    }
+  });
+  it('finds nothing in the walls of another storey', () => {
+    const every = Math.ceil(model.geo.walls.length / 20); // of the office only some
+    for (const wall of model.geo.walls.filter((_, i) => i % every === 0)) {
+      const was = contentsOfWall(known, known.geo.walls.find((w) => w.id === wall.id)!);
+      const is = contentsOfWall(model, wall);
+      const ids = new Set(was.map((x) => x.id));
+      for (const x of is) expect(ids.has(x.id), `${wall.id} ${x.id}`).toBe(true);
+    }
+  });
+});
+
+describe('a found line on a storey without a height', () => {
+  it('is on that storey', () => {
+    const raw = floating('terraced-house', 's-attic', -927) as unknown as { found: unknown[] };
+    const at = (z: number) => ({ p: [2000, 2000, z], storey: 's-attic', room: 'r-studio', wall: null, joined: z < -500, floor: -927, top: 1323, height_known: true });
+    raw.found = [{ id: 'found-1', number: 1, kind: 'cable', live: 'unknown', points: [at(-627), at(573)] }];
+    const model = new Model(parseGeometry(raw));
+    expect(buildParts(model).filter((p) => p.role === 'found').map((p) => p.levels)).toEqual([[2]]);
+  });
+});

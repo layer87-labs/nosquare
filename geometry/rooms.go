@@ -55,7 +55,11 @@ func (w *work) surface(room *building.Room, part string, cuts []plane.Shape) *Su
 	if measured > 0 {
 		result.Sigma = pointer(r1(sigma))
 	}
-	switch spec.Surface {
+	shape := spec.Surface
+	if shape == "roof" && !w.floorKnown(room.ID) { // how far the roof is above the floor is not known
+		shape, result.Determined = "level", false
+	}
+	switch shape {
 	case "none":
 	case "roof":
 		var limit *float64
@@ -70,7 +74,7 @@ func (w *work) surface(room *building.Room, part string, cuts []plane.Shape) *Su
 			chords[i] = [2]int{slices.Index(room.Boundary, line[0]), slices.Index(room.Boundary, line[1])}
 		}
 		fit := plane.Fit(pts)
-		switch spec.Surface {
+		switch shape {
 		case "level":
 			mean := 0.0
 			for _, z := range heights {
@@ -80,7 +84,7 @@ func (w *work) surface(room *building.Room, part string, cuts []plane.Shape) *Su
 		case "plane":
 			pts = liftTo(plane.PlanRing(pts), func(p Point2) float64 { return r1(fit.Z(p)) })
 		}
-		if gradient := fit.Gradient(); spec.Surface != "level" && len(chords) == 0 && gradient > 0.0005 {
+		if gradient := fit.Gradient(); shape != "level" && len(chords) == 0 && gradient > 0.0005 {
 			result.Slope = &Slope{plane.Round(gradient*1000, 1), direction(fit.A, fit.B)}
 		}
 		result.Facets = w.Facets(pts, chords, cuts)
@@ -253,7 +257,8 @@ func (w *work) room(s *building.Storey, room *building.Room, low, high *Surface)
 	lowest, highest := slices.Min(clear), slices.Max(clear)
 	result.Volume = plane.Round(volume, 1)
 	result.ClearHeight = ClearHeight{
-		Min: r1(lowest), Max: r1(highest), Provenance: high.Provenance, Determined: high.Determined || high.Kind == "none",
+		Min: r1(lowest), Max: r1(highest), Provenance: high.Provenance,
+		Determined: (high.Determined || high.Kind == "none") && w.floorKnown(room.ID),
 	}
 	if low.Sigma != nil || high.Sigma != nil {
 		sum := 0.0

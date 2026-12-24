@@ -278,6 +278,8 @@ export interface Segment extends Status {
   from: string;
   to: string;
   polyline: P3[];
+  /** Parallel to `polyline`: the point of the building it passes there, null at its ends. */
+  points?: (string | null)[];
   /** Since 1.4: parallel to `polyline`, null inside the house and at the port of a device. */
   ground?: (Ground | null)[];
   length_outside?: number;

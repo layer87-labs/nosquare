@@ -81,6 +81,7 @@ Every object carries `determined` and `provenance`, every measured value `sigma`
 
 - `provenance`: `survey` (measured on site), `plan` (read off a drawing), `assumed`.
 - `determined: false`: a measurement is missing. The values are placeholders (e.g. 2500 mm clear height) and a view must show that, for example dashed.
+- A storey whose `elevation` has no value: nobody has measured how high it lies. Heights (`z`) of what is in its rooms fit each other, and nothing else: where they start is a number without meaning. Do not compare them with the ground, the roof or another storey. What does not count from its floor, such as a rafter, a gutter or a window placed on the slope, has a proper height.
 - `measured` on a room that is not determined says what of it was measured on site: `sides` as pairs of corners, `height` true for the clear height, and `missing`, what it takes to determine the room: `sides`, `diagonal`, `openings` (their places along the walls), `height`. Without the key nothing was measured. The corners in `points` say on their own whether the shape is known.
 - A *quantity* is `{"value": 360, "sigma": 5.2, "provenance": "plan", "determined": true}`; `value` is `null` when nothing is known.
 - `assumptions` on floors, ceilings and wall faces lists the observations that assume "level" or "plumb". The list becomes empty when a spirit-level reading replaces the assumption.
@@ -155,6 +156,7 @@ Structural members with a `section` have `size` = length, width, height of the c
 - `types[].discipline` of the system type groups networks: `water`, `power`, `control`, `gas`, `ventilation`, `exhaust`.
 - `mount` says what `position` means: `wall` the middle of the back, `ceiling` and `floor` the middle of the footprint, `inline` a fitting in a pipe.
 - `segments[].storeys` lists every storey a run passes.
+- A line to a room of a storey of unknown height passes that storey. Its `length` then lacks the way up or down that nobody has measured, and it is `determined: false`.
 - `controls` are logical relations, not cables: a push button acts on an actuator channel, the channel on a luminaire.
 - `hidden: true`: behind plaster. `gang` groups the inserts of a multi-gang frame. `mounting_height` counts from the finished floor. `element` names the beam a luminaire is mounted on.
 - `surface` with `pattern`: heated area and a schematic pipe run, not the real one.
