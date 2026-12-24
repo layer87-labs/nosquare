@@ -152,14 +152,54 @@ var parts = []struct{ name, content string }{
 
 // WriteXLSX writes the list as a workbook. The same list gives the same bytes.
 func (l *List) WriteXLSX(w io.Writer) error {
+	return writeWorkbook(w, []int{6, 14, 26, 34, 60, 8, 6, 44, 10, 10, 10}, l.table())
+}
+
+// TextXLSX writes rows of texts as a workbook with one sheet; widths are those of the columns in characters.
+func TextXLSX(w io.Writer, widths []int, rows [][]string) error {
+	cells := make([][]cell, len(rows))
+	for i, row := range rows {
+		for _, v := range row {
+			cells[i] = append(cells[i], cell{text: v})
+		}
+	}
+	return writeWorkbook(w, widths, cells)
+}
+
+// TextCSV writes rows of texts as CSV the way of the language, safe to open in a spreadsheet.
+func TextCSV(w io.Writer, lang string, rows [][]string) error {
+	var out bytes.Buffer
+	c := csv.NewWriter(&out)
+	if lang == "de" {
+		out.WriteString("\uFEFF")
+		c.Comma = ';'
+	}
+	for _, row := range rows {
+		record := make([]string, len(row))
+		for i, v := range row {
+			record[i] = property.Harmless(v)
+		}
+		if err := c.Write(record); err != nil {
+			return err
+		}
+	}
+	c.Flush()
+	if err := c.Error(); err != nil {
+		return err
+	}
+	_, err := w.Write(out.Bytes())
+	return err
+}
+
+func writeWorkbook(w io.Writer, widths []int, rows [][]cell) error {
 	var sheet bytes.Buffer
 	sheet.WriteString(`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>`)
-	for i, width := range []int{6, 14, 26, 34, 60, 8, 6, 44, 10, 10, 10} {
+	for i, width := range widths {
 		n := strconv.Itoa(i + 1)
 		sheet.WriteString(`<col min="` + n + `" max="` + n + `" width="` + strconv.Itoa(width) + `" customWidth="1"/>`)
 	}
 	sheet.WriteString(`</cols><sheetData>`)
-	for _, row := range l.table() {
+	for _, row := range rows {
 		sheet.WriteString("<row>")
 		for _, v := range row {
 			if v.is {

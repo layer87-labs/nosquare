@@ -176,7 +176,19 @@ boards:
         phases: ["L1", "L2", "L3"]
         fed_by: "dev-q1"
         state: "known"
-      - {id: "dev-blank", kind: "blank", row: 3, slot: 12, width: 1, state: "known"}
+      - id: "dev-f12"
+        kind: "breaker"
+        label: "F12"
+        row: 3
+        slot: 12
+        width: 1
+        poles: 1
+        rating: 16
+        characteristic: "B"
+        phases: ["L3"]
+        fed_by: "dev-q3"
+        circuits: ["sys-circuit-outdoors"]
+        state: "known"
   - node: "n-board-upper"
     rows: 2
     modules: 12

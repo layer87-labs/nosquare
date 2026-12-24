@@ -18,6 +18,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Drawings: the sheet of a floor plan can say what covers the floor of a room (`floor`), into which room a door opens (`opens_into`) and where its hinges are (`hinge`)
 - `check` names a door or window that reaches far above the ceiling of its room, as a misread sill or height does
 - Server: when an AI client enters a floor plan, the preview lists the rooms and openings with their sizes and what the drawing leaves open; the guide says which tool does what a command does
+- Cover strips to cut out at scale 1:1 (`board print --format strips`) and the circuit list as CSV or XLSX.
 - Questions to the boxes: what a device feeds and what else feeds the same (`nosquare board off`), which devices lie in front of a socket (`board for`), recorded load per phase (`board phases`).
 - Found lines (`nosquare found add`, `set`, `list`): write down a cable or pipe that somebody came across. An end
   that nobody knows becomes a question on the to-do list.

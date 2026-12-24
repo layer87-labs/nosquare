@@ -54,10 +54,10 @@ func labels(items []*board.Item) []string {
 func TestOff(t *testing.T) {
 	v := view(t, nil)
 	q3 := v.Off("dev-q3")
-	if got := labels(q3.Devices); !slices.Equal(got, []string{"A1", "F6"}) {
+	if got := labels(q3.Devices); !slices.Equal(got, []string{"A1", "F6", "F12"}) {
 		t.Errorf("behind Q3: %q", got)
 	}
-	if len(q3.Nodes) != 13 || len(q3.Rooms) != 11 { // the actuator and twelve lights
+	if len(q3.Nodes) != 15 || len(q3.Rooms) != 11 { // the actuator, twelve lights, the gate and the garage
 		t.Errorf("Q3 serves %d nodes in %d rooms", len(q3.Nodes), len(q3.Rooms))
 	}
 	// the breaker that feeds the sub-board takes all of it with it
@@ -65,7 +65,7 @@ func TestOff(t *testing.T) {
 	if len(f8.Devices) != 6 || len(f8.Nodes) != 10 || !slices.Equal(f8.Circuits, []string{"Sockets attic storey, south", "Sockets attic storey, north"}) {
 		t.Errorf("behind F8: %q, %d nodes, %q", labels(f8.Devices), len(f8.Nodes), f8.Circuits)
 	}
-	if n := len(v.Off("dev-q1").Devices); n != 18 {
+	if n := len(v.Off("dev-q1").Devices); n != 19 {
 		t.Errorf("behind the main switch: %d devices", n)
 	}
 	if v.Off("dev-nothing") != nil {

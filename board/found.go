@@ -19,10 +19,19 @@ type Place struct {
 // Locate gives the places of a found line, in the order of its spots. A spot whose place in plan cannot be worked out,
 // e.g. one without a distance, or one beside its wall, is left out.
 func Locate(b *building.Building, g *geometry.Result, f *building.Found) []Place {
+	return NewLocator(b, g)(f)
+}
+
+// NewLocator is Locate for many lines of one building: the points are looked up only once.
+func NewLocator(b *building.Building, g *geometry.Result) func(*building.Found) []Place {
 	points := map[string]*geometry.Point{}
 	for _, p := range g.Geometry.Points {
 		points[p.ID] = p
 	}
+	return func(f *building.Found) []Place { return locate(b, points, f) }
+}
+
+func locate(b *building.Building, points map[string]*geometry.Point, f *building.Found) []Place {
 	at := func(id string) (float64, float64, bool) {
 		if p := points[id]; p != nil && p.X != nil && p.Y != nil {
 			return *p.X, *p.Y, true

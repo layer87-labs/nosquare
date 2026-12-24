@@ -227,8 +227,9 @@ func foundListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string) (
 		}
 		lines := []line{}
 		out := result{next: "nosquare found set <number> --circuit <name>"}
+		locate := board.NewLocator(d.b, d.r)
 		for _, f := range d.b.Found {
-			lines = append(lines, line{f, f.OpenEnds(), board.Locate(d.b, d.r, f)})
+			lines = append(lines, line{f, f.OpenEnds(), locate(f)})
 			head := []string{i18n.T(a.lang, f.Kind), f.Look, f.Color, f.Size, said(f, a.lang)}
 			head = slices.DeleteFunc(head, func(s string) bool { return s == "" })
 			out.lines = append(out.lines, fmt.Sprintf("%3d  %s", f.Number(), strings.Join(head, " · ")))
