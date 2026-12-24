@@ -7,6 +7,13 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Fixed: a storey whose height nobody has measured stopped every drawing ("has no elevation") as soon as a rafter or anything else belonged to it, and lines and parts of other storeys were counted to it. Everything else is drawn now, and the drawings name the storey and the stairs that lead to it.
 - Fixed: on such a storey, cables and pipes stay on their own floor, also on the planning page and in the 3D view. Drawings say how many lines of a circuit or network are missing and do not count their length. A planned line up to such a storey has no length in the material list, because nobody knows it. The 3D view no longer cuts the storey below away.
 - New furniture: a desk, a fridge and a chest of drawers. `nosquare object list` and AI clients offer them.
+- Fixed: a found line whose place nobody has measured was named only on the sheet of the room it was found in. The sheet of the room on the other side of the wall warns of it too.
+- Fixed: a found line in a thin wall that juts into a room was shown on one side of that wall only.
+- Fixed: `nosquare draw -all` stopped at the elevations ("nothing to draw") as long as no room of the building had a place. They are left out until there is something to see; plans and sections name the found lines.
+- Fixed: `nosquare draw -all` stopped as well when nothing on the plot had a place yet. The site plan is then left out.
+- The warning about found lines names the room in the language of the sheet.
+- A drawing with too many lines for its small picture says so instead of leaving the place empty.
+- Plans of lines and devices name the found lines of their storey, which they do not draw, and say that the floor plan shows them.
 - When nobody measured a size, the card in the 3D view says so below width, depth and height, for example of a piece of furniture that was only placed. "Position: read off a plan" makes clear that the first label is about the place. For devices, such as a socket or a basin, the card does not say yet where their size comes from. `nosquare object view` says it too, `object walls` also when the place on the wall or above the floor is a guess, and the table of `nosquare export csv` has a new column after the height, "Weakest source of width and height". The columns of the properties move one to the right; whoever reads the table by position has to adapt that.
 
 ## 0.8.0 — 2026-12-24

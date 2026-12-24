@@ -51,11 +51,26 @@ func solidAreas(s shape) []area {
 	return slices.DeleteFunc(s.Areas(), func(a area) bool { return a.Size() <= 1 })
 }
 
+// fits reports whether something could be on any sheet: up to 10 m of paper, and not so far out that the next line of a
+// pattern falls on the last one. It is false for bounds that are not numbers.
+func fits(low, high p2, scale float64) bool {
+	const longest, farthest = 10_000, 1e9 // mm on paper
+	for i := range low {
+		if !(high[i]-low[i] <= longest*scale && math.Abs(low[i]) <= farthest*scale && math.Abs(high[i]) <= farthest*scale) {
+			return false
+		}
+	}
+	return true
+}
+
 // hatchLines fills areas with the lines of a pattern. The phase is fixed to the origin of the building, so
 // neighbouring areas match.
 func hatchLines(areas []area, name string, scale float64) []line {
 	var result []line
 	for _, a := range areas {
+		if low, high := a.Bounds(); !fits(low, high, scale) {
+			continue
+		}
 		for _, f := range patterns[name].families {
 			sin, cos := sincos(f.angle)
 			u, n := p2{cos, sin}, p2{-sin, cos}
@@ -116,7 +131,7 @@ func zigzag(strip ring, direction p2, fill []area, scale float64) []line {
 			low[i], high[i] = min(low[i], from[i]), max(high[i], to[i])
 		}
 	}
-	if size < 1 {
+	if !(size >= 1) || !fits(low, high, scale) {
 		return nil
 	}
 	u := direction

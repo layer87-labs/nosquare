@@ -563,6 +563,11 @@ two corners of the wall as `edge`, one of them as `anchor`, `along` from it and 
 circuit. `live` is `live`, `dead` or `unknown`: it repeats what somebody says and is never a proof. While an end is not
 known, `check` asks for it and the to-do list holds the question, also for a line that is said to be dead.
 
-The 3D view and the floor plans show found lines; `derived/geometry.json` does not contain them. On the measuring sheet
-each room has an optional row for one: kind, wall (two corner numbers, the distance counts from the first), height and
-distance in cm, colour or size, note. A value that cannot be is held back and asked about.
+The 3D view, the floor plans and the walls on the sheet of a room show found lines; `derived/geometry.json` does not
+contain them. A line that was seen on the other side of a wall is shown as well when it lies at most 300 mm behind the
+surface, also where that is the same room. Where nobody measured the place, the floor plan and the sheet of the room
+name the line in a warning, and so do the sheets of the rooms on the other side of that wall. The plans of lines and
+devices draw no found lines; they name them and point to the floor plan.
+
+On the measuring sheet each room has an optional row for one: kind, wall (two corner numbers, the distance counts from the
+first), height and distance in cm, colour or size, note. A value that cannot be is held back and asked about.
