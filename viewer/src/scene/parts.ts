@@ -60,8 +60,8 @@ function shift(ring: P3[], dz: number): P3[] {
 /** Colour of a device as it looks in the room; the colour of its system is used when that layer is on. */
 function deviceColor(type: string): string {
   if (/luminaire|spotlight/.test(type)) return 'lamp';
-  if (/wc|basin|bathtub|shower|urinal|sink|radiator|socket|switch|push_button|outlet|blank_box|presence|access_point|diffuser|room_controller/.test(type)) return 'ceramic';
   if (/gutter|downpipe/.test(type)) return 'metal';
+  if (/wc|basin|bathtub|shower|urinal|sink|radiator|socket|switch|push_button|outlet|blank_box|presence|access_point|diffuser|room_controller/.test(type)) return 'ceramic';
   return 'device';
 }
 
