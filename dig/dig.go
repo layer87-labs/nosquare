@@ -62,6 +62,14 @@ type Buried struct {
 	Props       map[string]any      `json:"props,omitempty"`
 }
 
+// Seen is a line somebody came across near the place.
+type Seen struct {
+	ID   string `json:"id"`
+	Type string `json:"type"` // cable, pipe or duct
+	// Distance is to the nearest spot at which it was seen.
+	Distance float64 `json:"distance"`
+}
+
 // Answer is what is recorded around a place, the nearest first.
 type Answer struct {
 	Place
@@ -72,7 +80,7 @@ type Answer struct {
 	// Unplaced is recorded somewhere in the garden, but nobody knows where: it may lie here as well.
 	Unplaced []geometry.Unplaced `json:"unplaced"`
 	// Passing are found lines seen within Reach but not within the distance: where they lead is not known, maybe here.
-	Passing []Buried `json:"passing"`
+	Passing []Seen `json:"passing"`
 	// Notice belongs to every answer, also to an empty one.
 	Notice string `json:"notice"`
 }
@@ -83,7 +91,7 @@ const Notice = "This is what is recorded, not proof that the ground is free. Ask
 // At lists the lines, devices and trenches around a place. What may lie within the distance when its place and the one
 // asked for are off by twice their uncertainty is listed too.
 func At(g *geometry.Geometry, place Place, within float64, house []plane.Ring) Answer {
-	a := Answer{Place: place, Within: within, Found: []Buried{}, Unplaced: []geometry.Unplaced{}, Passing: []Buried{}, Notice: Notice}
+	a := Answer{Place: place, Within: within, Found: []Buried{}, Unplaced: []geometry.Unplaced{}, Passing: []Seen{}, Notice: Notice}
 	if g.Site != nil {
 		a.Unplaced = append(a.Unplaced, g.Site.Unplaced...)
 	}
@@ -135,19 +143,9 @@ func At(g *geometry.Geometry, place Place, within float64, house []plane.Ring) A
 			if len(spots) == 1 {
 				spots, ground = append(spots[:1:1], spots[0]), append(ground[:1:1], ground[0])
 			}
-			b, here := closest(spots, ground, place.At, uncertain, near)
-			if !here {
-				b, _ = closest(spots, ground, place.At, uncertain, func(x *Buried) bool {
-					x.Sigma = math.Hypot(x.Sigma, place.Sigma)
-					return x.Distance <= max(Reach, within)
-				})
-			}
-			switch b.ID, b.Kind, b.Type, b.State = f.ID, Found, f.Kind, building.Existing; {
-			case here:
+			if b, ok := closest(spots, ground, place.At, uncertain, near); ok {
+				b.ID, b.Kind, b.Type, b.State = f.ID, Found, f.Kind, building.Existing
 				add(b)
-			case b.Distance > 0:
-				b.Distance, b.Sigma = math.Round(b.Distance*10)/10, math.Round(b.Sigma*10)/10
-				a.Passing = append(a.Passing, b)
 			}
 		}
 		for _, t := range g.Site.Trenches {
@@ -162,14 +160,40 @@ func At(g *geometry.Geometry, place Place, within float64, house []plane.Ring) A
 			}
 		}
 	}
-	// a line that is listed at one of its runs needs no second mention
-	a.Passing = slices.DeleteFunc(a.Passing, func(p Buried) bool {
-		return slices.ContainsFunc(a.Found, func(f Buried) bool { return f.ID == p.ID })
-	})
+	if g.Site != nil {
+		a.Passing = passing(g.Site.Found, a.Found, place.At, max(Reach, within))
+	}
 	slices.SortStableFunc(a.Found, func(x, y Buried) int {
 		return cmp.Or(cmp.Compare(x.Distance, y.Distance), cmp.Compare(x.ID, y.ID))
 	})
 	return a
+}
+
+// passing are the found lines that are not listed but may lead through here, each once: their spots, or the straight way
+// between them, come closer than reach.
+func passing(lines []geometry.FoundLine, listed []Buried, at plane.P2, reach float64) []Seen {
+	out := []Seen{}
+	for _, f := range lines {
+		if slices.ContainsFunc(listed, func(b Buried) bool { return b.ID == f.ID }) {
+			continue
+		}
+		way, spot := math.Inf(1), math.Inf(1)
+		for i, p := range f.Spots {
+			spot = min(spot, plane.Dist(p.Plan(), at))
+			way = min(way, plane.SegmentDistance(at, f.Spots[max(i-1, 0)].Plan(), p.Plan()))
+		}
+		if way > reach {
+			continue
+		}
+		spot = math.Round(spot*10) / 10
+		if i := slices.IndexFunc(out, func(x Seen) bool { return x.ID == f.ID }); i >= 0 {
+			out[i].Distance = min(out[i].Distance, spot)
+			continue
+		}
+		out = append(out, Seen{f.ID, f.Kind, spot})
+	}
+	slices.SortStableFunc(out, func(x, y Seen) int { return cmp.Or(cmp.Compare(x.Distance, y.Distance), cmp.Compare(x.ID, y.ID)) })
+	return out
 }
 
 // underground reports whether a part of a device lies in the ground, or nobody knows.

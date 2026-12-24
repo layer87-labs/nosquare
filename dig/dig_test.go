@@ -2,6 +2,7 @@ package dig_test
 
 import (
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/layer87-labs/nosquare/building"
@@ -165,5 +166,27 @@ func TestAFoundLineNearbyMayPassHere(t *testing.T) {
 	}
 	if a := dig.At(g, place(-9000, 0), 1000, nil); len(a.Passing) != 0 {
 		t.Errorf("12 m away: %+v", a.Passing)
+	}
+}
+
+// Its two spots lie 30 m apart and the way between them 5 m from here; it was seen twice more, elsewhere.
+func TestAFoundLineIsNamedOnceByWhereItWasSeen(t *testing.T) {
+	g := garden(nil)
+	g.Systems = nil
+	at := func(id string, spots ...geometry.Point3) geometry.FoundLine {
+		f := geometry.FoundLine{ID: id, Kind: "pipe", Spots: spots}
+		for range spots {
+			f.Ground = append(f.Ground, &geometry.Ground{Point: "p-a", Sigma: 40})
+		}
+		return f
+	}
+	g.Site = &geometry.Site{Found: []geometry.FoundLine{at("found-2", geometry.Point3{-15_000, 5000}, geometry.Point3{15_000, 5000}), at("found-2", geometry.Point3{0, 9000}), at("found-1", geometry.Point3{0, 3000})}}
+	want := []dig.Seen{{ID: "found-1", Type: "pipe", Distance: 3000}, {ID: "found-2", Type: "pipe", Distance: 9000}}
+	if got := dig.At(g, place(0, 0), 1000, nil).Passing; !slices.Equal(got, want) {
+		t.Errorf("%+v, want %+v", got, want)
+	}
+	g.Site.Found = g.Site.Found[:1]
+	if got := dig.At(g, place(0, 0), 1000, nil).Passing; len(got) != 1 || got[0].Distance != 15811.4 {
+		t.Errorf("only the way between comes near: %+v", got)
 	}
 }
