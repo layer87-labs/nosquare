@@ -25,6 +25,9 @@ import (
 	"github.com/layer87-labs/nosquare/internal/server/store"
 	"github.com/layer87-labs/nosquare/internal/server/survey"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
 
 const (
@@ -41,7 +44,8 @@ type Server struct {
 	Clients *oauth.Fetcher
 	Viewer  []byte // the web component; empty when the binary was built without it
 	Log     *slog.Logger
-	Metrics *obs.Metrics
+	Meter   obs.Meter
+	Tracer  trace.Tracer // nil: requests have a trace id, and that is all
 
 	handler   http.Handler
 	limiter   *limiter
@@ -49,13 +53,12 @@ type Server struct {
 	mcpServer http.Handler
 	schemas   *mcp.SchemaCache
 	inputs    map[inputKey]*jsonschema.Schema
-	toolCalls *obs.Family
+	toolCalls obs.Counter
 	transfers *transfers
 	pictures  *pictures
 	visits    *transfers // the same for the examples, by network: visitors do not take the places of members
-	requests  *obs.Family
-	duration  *obs.Family
-	signIns   *obs.Family
+	duration  obs.Timer
+	signIns   obs.Counter
 	proxied   *atomic.Bool // whether a proxy seems to be in front that is not configured
 
 	assets     map[string]asset
@@ -100,15 +103,17 @@ func New(s Server) *Server {
 	s.limiter = newLimiter(s.Config.Limits.RequestsPerMinute)
 	s.tools = newLimiter(10 * s.Config.Limits.RequestsPerMinute)
 	s.schemas, s.inputs = mcp.NewSchemaCache(), inputSchemas()
-	s.toolCalls = s.Metrics.Counter("tool_calls_total", "Calls of AI clients by tool and result.", "tool", "result")
+	if s.Tracer == nil {
+		s.Tracer = obs.Silent()
+	}
+	s.toolCalls = s.Meter.Counter("tool_calls", "call", "Calls of AI clients by tool and result.", "tool", "result")
 	s.mcpServer = s.newMCP()
 	s.transfers = newTransfers(s.Config.Limits.Transfers, s.Config.Limits.TransfersOwn, s.Config.Registration == config.Open)
 	s.pictures = &pictures{}
 	s.visits = newTransfers(4*s.transfers.limit, s.transfers.limit, false)
-	s.Metrics.Gauge("transfers", "Uploads and downloads of buildings on their way.", s.transfers.running)
-	s.requests = s.Metrics.Counter("http_requests_total", "Requests by route and status.", "route", "status")
-	s.duration = s.Metrics.Seconds("http_request_duration_seconds", "Duration of requests by route.", "route")
-	s.signIns = s.Metrics.Counter("sign_ins_total", "Sign-ins by way and result.", "way", "result")
+	s.Meter.Level("transfers", "{transfer}", "Uploads and downloads of buildings on their way.", s.transfers.running)
+	s.duration = s.Meter.Timer("http.server.request.duration", "Duration of HTTP server requests.")
+	s.signIns = s.Meter.Counter("sign_ins", "sign_in", "Sign-ins by way and result.", "way", "result")
 	s.assets, s.assetPaths = loadAssets(s.Viewer)
 	s.proxied = new(atomic.Bool)
 	if s.Config.Examples {
@@ -156,13 +161,12 @@ func (r *recorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 func (s *Server) observe(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
-		trace := obs.ParseTraceparent(r.Header.Get("Traceparent"))
-		if trace == "" {
-			trace = obs.NewTrace()
-		}
+		// always a trace of its own: a "traceparent" from outside is the word of a stranger and is not read
+		ctx, span := s.Tracer.Start(r.Context(), method(r.Method), trace.WithNewRoot(), trace.WithSpanKind(trace.SpanKindServer))
+		defer span.End()
 		found := &info{actorKind: store.Anonymous.Kind()}
-		r = r.WithContext(context.WithValue(obs.WithTrace(r.Context(), trace), infoKey{}, found))
-		w.Header().Set("X-Trace-Id", trace)
+		r = r.WithContext(context.WithValue(ctx, infoKey{}, found))
+		w.Header().Set("X-Trace-Id", obs.Trace(ctx))
 		out := &recorder{ResponseWriter: w}
 		defer func() {
 			if p := recover(); p != nil {
@@ -187,8 +191,7 @@ func (s *Server) logRequest(r *http.Request, status int, elapsed time.Duration, 
 	if route == "" {
 		route = "none"
 	}
-	s.requests.Inc(route, strconv.Itoa(status))
-	s.duration.Observe(elapsed, route)
+	s.measure(r, status, elapsed, found)
 	attrs := []any{"route", route, "method", method(r.Method), "status", status, "duration_ms", elapsed.Milliseconds(),
 		"actor_kind", found.actorKind}
 	for _, pair := range [][2]string{{"account_id", found.account}, {"building_id", found.building}, {"code", found.code}} {
@@ -209,6 +212,35 @@ func (s *Server) logRequest(r *http.Request, status int, elapsed time.Duration, 
 		attrs = append(attrs, "error", found.err)
 	}
 	s.Log.Log(r.Context(), level, "request", attrs...)
+}
+
+// measure says the same to the collector, and less: whom and which building only the log knows. The path is left out although
+// the conventions ask for it, because ids and secrets stand in paths; the route tells enough.
+func (s *Server) measure(r *http.Request, status int, elapsed time.Duration, found *info) {
+	method := method(r.Method)
+	if method == "other" {
+		method = "_OTHER"
+	}
+	attributes := []attribute.KeyValue{attribute.String("http.request.method", method), attribute.String("url.scheme", s.Config.BaseURL.Scheme)}
+	if status != 0 {
+		attributes = append(attributes, attribute.Int("http.response.status_code", status))
+	}
+	if status >= 500 {
+		attributes = append(attributes, attribute.String("error.type", strconv.Itoa(status)))
+	}
+	span := trace.SpanFromContext(r.Context())
+	if start := strings.Index(r.Pattern, "/"); start >= 0 { // the pattern begins with the method
+		attributes = append(attributes, attribute.String("http.route", r.Pattern[start:]))
+		span.SetName(method + " " + r.Pattern[start:])
+	}
+	s.duration.Observe(r.Context(), elapsed, attributes...)
+	span.SetAttributes(attributes...)
+	if found.code != "" {
+		span.SetAttributes(attribute.String(product.MetricPrefix+"code", found.code))
+	}
+	if status >= 500 {
+		span.SetStatus(codes.Error, "")
+	}
 }
 
 // method keeps made-up methods out of the log.

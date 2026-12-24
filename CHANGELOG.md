@@ -2,6 +2,13 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## Unreleased
+
+- **Breaking for whoever runs a server:** `/metrics` is gone. The server speaks OpenTelemetry and sends metrics and traces to a collector itself, set up with the standard variables such as `OTEL_EXPORTER_OTLP_ENDPOINT`; without one nothing is sent. The metrics have new names, see [Figures](docs/operations.md#figures).
+- How much an instance is used, as counts: accounts in use within 1, 7 and 30 days, accounts with a connected AI client, buildings changed and shared, open invitations. They stand on top of the administration page and are among the metrics. Nothing new is stored about people.
+- A dashboard for Grafana in `deploy/grafana`.
+- The trace id on an error page is always one of the server; an id in a `traceparent` header is no longer taken over.
+
 ## 0.6.1 (2026-12-24)
 
 - The page of a building shows a still picture of the 3D view. A click opens the view over the whole window, on a computer in a new tab, with the name of the building as the way back. Tasks and picture stand side by side, and points not determined yet are a line below the name instead of a yellow box.

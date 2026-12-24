@@ -32,7 +32,7 @@ func TestRefusedMailLosesItsTextAndIsNotInTheLog(t *testing.T) {
 	}
 	var log strings.Builder
 	outbox := jobs.NewOutbox(jobs.Outbox{Store: db.Store, Sender: refusing{}, PerDay: 10, Log: obs.NewLogger(io.Writer(&log)),
-		Mails: (&obs.Metrics{}).Counter("mails", "", "kind", "result")})
+		Mails: obs.Meter{}.Counter("mails", "mail", "", "kind", "result")})
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() { defer close(done); outbox.Run(ctx) }()
@@ -72,7 +72,7 @@ func TestNothingIsDecidedBeforeTheDelay(t *testing.T) {
 	}
 	var asked atomic.Bool
 	outbox := jobs.NewOutbox(jobs.Outbox{Store: db.Store, Sender: refusing{}, PerDay: 10, Log: obs.NewLogger(io.Discard),
-		Mails: (&obs.Metrics{}).Counter("mails", "", "kind", "result"), Jitter: 1000 * time.Hour,
+		Mails: obs.Meter{}.Counter("mails", "mail", "", "kind", "result"), Jitter: 1000 * time.Hour,
 		Standing: func(context.Context, *store.Tx, store.Mail) (jobs.Standing, error) {
 			asked.Store(true)
 			return jobs.First, nil

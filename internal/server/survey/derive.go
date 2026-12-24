@@ -19,6 +19,7 @@ import (
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/internal/server/config"
 	"github.com/layer87-labs/nosquare/internal/server/obs"
+	"github.com/layer87-labs/nosquare/internal/server/product"
 )
 
 var (
@@ -70,8 +71,8 @@ type Pool struct {
 	waiting int
 	queued  int // newcomers among them
 	account map[string]*turn
-	seconds *obs.Family
-	results *obs.Family
+	seconds obs.Timer
+	results obs.Counter
 }
 
 type turn struct {
@@ -80,16 +81,21 @@ type turn struct {
 }
 
 // NewPool prepares the workers.
-func NewPool(limits Limits, log *slog.Logger, metrics *obs.Metrics) *Pool {
+func NewPool(limits Limits, log *slog.Logger, meter obs.Meter) *Pool {
 	p := &Pool{limits: limits, log: log, slots: make(chan struct{}, limits.Workers),
 		young: make(chan struct{}, max(1, limits.Workers-1)), account: map[string]*turn{},
-		seconds: metrics.Seconds("derive_duration_seconds", "Duration of runs of the core."),
-		results: metrics.Counter("derive_total", "Runs of the core by result.", "result")}
-	metrics.Gauge("derive_waiting", "Runs that wait for a worker.", func() float64 {
+		seconds: meter.Timer(product.MetricPrefix+"derive.duration", "Duration of computations of a building."),
+		results: meter.Counter("derive.runs", "run", "Computations of a building by result.", "result")}
+	for _, result := range []string{"ok", "refused", "failed", "timeout", "memory", "busy"} {
+		p.results.Zero(result)
+	}
+	meter.Level("derive.waiting", "{run}", "Computations that wait for a worker.", func() int64 {
 		p.mu.Lock()
 		defer p.mu.Unlock()
-		return float64(p.waiting)
+		return int64(p.waiting)
 	})
+	meter.Level("derive.running", "{run}", "Computations at the moment.", func() int64 { return int64(len(p.slots)) })
+	meter.Level("derive.workers", "{run}", "Computations that can run at a time.", func() int64 { return int64(limits.Workers) })
 	return p
 }
 
@@ -101,10 +107,12 @@ func (p *Pool) Derive(ctx context.Context, account string, in Input) (*Result, e
 
 // DeriveFrom loads the input only when it is its turn, so that nothing large waits in the queue.
 func (p *Pool) DeriveFrom(ctx context.Context, account string, load func() (Input, error)) (*Result, error) {
+	_, entered := obs.Step(ctx, "wait for a worker")
 	release, err := p.enter(ctx, account)
+	entered()
 	if err != nil {
 		if errors.Is(err, ErrBusy) {
-			p.results.Inc("busy")
+			p.results.Inc(ctx, "busy")
 		}
 		return nil, err
 	}
@@ -114,33 +122,35 @@ func (p *Pool) DeriveFrom(ctx context.Context, account string, load func() (Inpu
 		return nil, err
 	}
 	begin := time.Now()
+	_, computed := obs.Step(ctx, "compute")
 	a, err := p.run(ctx, job{p.limits, in})
-	p.seconds.Observe(time.Since(begin))
+	computed()
+	p.seconds.Observe(ctx, time.Since(begin))
 	switch {
 	case errors.Is(err, ErrTimeout):
-		p.results.Inc("timeout")
+		p.results.Inc(ctx, "timeout")
 	case errors.Is(err, ErrMemory):
-		p.results.Inc("memory")
+		p.results.Inc(ctx, "memory")
 	case err != nil:
-		p.results.Inc("failed")
+		p.results.Inc(ctx, "failed")
 	case len(a.Problems) > 0:
-		p.results.Inc("refused")
+		p.results.Inc(ctx, "refused")
 		var list fault.List
 		for i := range a.Problems {
 			list = append(list, &a.Problems[i])
 		}
 		return nil, list
 	case a.Result == nil:
-		p.results.Inc("failed")
+		p.results.Inc(ctx, "failed")
 		return nil, fmt.Errorf("the core failed: %s", a.Failure)
 	default:
 		if in.Tool != nil { // the process has checked it, but it is the one that reads foreign files
 			if err := a.Result.fits(); err != nil {
-				p.results.Inc("refused")
+				p.results.Inc(ctx, "refused")
 				return nil, err
 			}
 		}
-		p.results.Inc("ok")
+		p.results.Inc(ctx, "ok")
 	}
 	return a.Result, err
 }

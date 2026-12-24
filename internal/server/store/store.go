@@ -14,7 +14,9 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/layer87-labs/nosquare/internal/server/obs"
 	"github.com/layer87-labs/nosquare/internal/server/product"
+	"go.opentelemetry.io/otel/attribute"
 )
 
 var (
@@ -132,10 +134,10 @@ func connect(ctx context.Context, url string) (*pgxpool.Pool, error) {
 // Close waits for running transactions.
 func (s *Store) Close() { s.pool.Close() }
 
-// Connections returns how many connections are in use and how many there can be.
-func (s *Store) Connections() (used, limit int32) {
+// Connections returns how many connections are in use and how many wait for something to do.
+func (s *Store) Connections() (used, idle int32) {
 	stat := s.pool.Stat()
-	return stat.AcquiredConns(), stat.MaxConns()
+	return stat.AcquiredConns(), stat.IdleConns()
 }
 
 // Ready fails when the database is not reachable or has another schema than this binary needs.
@@ -156,6 +158,8 @@ func (s *Store) Ready(ctx context.Context) error {
 
 // As runs fn in one transaction on behalf of an actor. An error rolls everything back.
 func (s *Store) As(ctx context.Context, actor Actor, fn func(*Tx) error) error {
+	ctx, end := obs.Step(ctx, "transaction", attribute.String("db.system.name", "postgresql")) // and never what is asked
+	defer end()
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `select set_config('app.actor_kind', $1, true), set_config('app.account_id', $2, true), set_config('app.grant_id', $3, true)`,
 			actor.Kind(), actor.account, actor.grant); err != nil {

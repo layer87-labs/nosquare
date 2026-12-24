@@ -965,5 +965,9 @@
   "building.open": "3D-Ansicht öffnen",
   "building.new_tab": "(neuer Tab)",
   "ways.more": "Mehr zum Gebäude",
-  "found.in_view": "In 3D zeigen"
+  "found.in_view": "In 3D zeigen",
+  "admin.figures_used": "Genutzte Konten: {day} in 24 Stunden, {week} in 7 Tagen, {month} in 30 Tagen",
+  "admin.figures_buildings": "Gebäude: {week} in 7 Tagen geändert, {shared} geteilt",
+  "admin.figures_invitations": "Offene Einladungen: {open}",
+  "admin.figures_ai": "Konten mit KI: {number}"
 }
