@@ -52,6 +52,9 @@ func TestUpdatesThatMergeThemselves(t *testing.T) {
 
 func TestUpdatesThatNeedAPerson(t *testing.T) {
 	uses := "      - uses: actions/checkout@" + sha + " # v6"
+	if _, reason := judge(fromDependabot(one("viewer/package.json", `-    "three": "0.187.0"`, `+    "three": "0.188.0"`))); !strings.Contains(reason, "look at a building in the browser") {
+		t.Errorf("three: %s", reason)
+	}
 	for name, files := range map[string][]file{
 		"major, go":                   one("go.mod", "-\texample.org/a v1.2.0", "+\texample.org/a v2.0.0"),
 		"major, npm":                  one("viewer/package.json", `-    "vite": "7.1.0",`, `+    "vite": "8.0.0",`),
@@ -266,7 +269,7 @@ func TestNextVersion(t *testing.T) {
 	} {
 		current, _ := parseVersion(c[0])
 		asked, _ := parseVersion(c[1])
-		got, err := next(current, asked)
+		got, err := next(current, asked, false)
 		if c[2] == "" && err == nil || c[2] != "" && got.String() != c[2] {
 			t.Errorf("%s asked for %s: %s, %v", c[0], c[1], got, err)
 		}

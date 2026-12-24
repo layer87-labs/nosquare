@@ -65,7 +65,11 @@ func run(args []string) error {
 		}
 		return hub.keepIssue(problems, string(text))
 	case "failed":
-		return hub.reportFailures(flags.Args(), *look, time.Now())
+		changelog, err := os.ReadFile("CHANGELOG.md")
+		if err != nil && !errors.Is(err, os.ErrNotExist) { // the website has none
+			return err
+		}
+		return hub.reportFailures(flags.Args(), *look, string(changelog), time.Now())
 	case "resume":
 		return resume(hub)
 	case "release":
@@ -125,17 +129,23 @@ func proposeRelease(hub github, asked, noteFile string) error {
 	if err != nil {
 		return err
 	}
-	if top := topRelease(string(changelog)); top != "" {
-		released, err := hub.isReleased(top)
+	stuck, err := hub.stuck(string(changelog))
+	if err != nil {
+		return err
+	}
+	if top := topRelease(string(changelog)); top != "" && len(stuck) > 0 {
+		// It comes out with everything on main, solved problems too. Only if somebody has stopped it, it will not.
+		state, err := hub.releaseState(top)
 		if err != nil {
 			return err
 		}
-		if !released {
+		if state != stopped || note == "" {
 			fmt.Println(top, "is not released yet")
 			return nil
 		}
 	}
-	if _, waiting, _ := split(string(changelog)); waiting == "" && note == "" {
+	text := fold(string(changelog), stuck)
+	if _, waiting, _ := split(text); waiting == "" && note == "" {
 		fmt.Println("nothing to release")
 		return nil
 	}
@@ -147,14 +157,14 @@ func proposeRelease(hub github, asked, noteFile string) error {
 	if err != nil {
 		return err
 	}
-	if to, err = next(current, to); err != nil {
+	if to, err = next(current, to, len(stuck) > 0); err != nil {
 		return err
 	}
 	files, err := setVersion(".", current.String(), to.String())
 	if err != nil {
 		return err
 	}
-	if files["CHANGELOG.md"], err = dateChangelog(string(changelog), to.String(), time.Now().UTC().Format(time.DateOnly), note); err != nil {
+	if files["CHANGELOG.md"], err = dateChangelog(text, to.String(), time.Now().UTC().Format(time.DateOnly), note); err != nil {
 		return err
 	}
 	p := proposal{
@@ -164,6 +174,9 @@ func proposeRelease(hub github, asked, noteFile string) error {
 			"another step.\n\nA patch release, or one that solves a known problem, merges by itself when the checks are green. " +
 			"One with new functions waits until somebody merges it.\n",
 		Files: files,
+	}
+	for _, s := range stuck {
+		p.Body += "\n" + s.version + " stood in the changelog but never came out. Its lines are part of this release.\n"
 	}
 	if note != "" {
 		p.Label = "security"
@@ -205,7 +218,8 @@ func dueVersion(hub github) (string, error) {
 }
 
 // resume starts the release again when it was decided and has not come out, because it failed or was never started. It
-// tests everything anew and publishes nothing twice, so this decides nothing.
+// tests everything anew and publishes nothing twice, so this decides nothing. When new lines are waiting above the version,
+// main has more than it says; then nothing is due, and the next proposal passes it over.
 func resume(hub github) error {
 	version, err := dueVersion(hub)
 	if err != nil || version == "" {
@@ -215,30 +229,38 @@ func resume(hub github) error {
 }
 
 func (hub github) startRelease(version string) error {
-	pages, err := get[workflowRuns](hub, "actions/workflows/release.yml/runs?branch=main&created="+since(time.Now())+"&per_page=100")
+	state, err := hub.releaseState(version)
 	if err != nil {
 		return err
 	}
-	for _, page := range pages {
-		for _, r := range page.Runs {
-			if r.Status != "completed" {
-				fmt.Println(version, "is on its way")
-				return nil
-			}
-		}
+	switch state {
+	case running:
+		fmt.Println(version, "is on its way")
+		return nil
+	case stopped:
+		fmt.Println("somebody has stopped the release of", version)
+		return nil
 	}
 	fmt.Println(version, "is due, starting the release")
 	return hub.send("POST", "actions/workflows/release.yml/dispatches", map[string]string{"ref": "main"})
 }
 
 func mergeAll(hub github, needed string) error {
-	pulls, err := hub.pulls()
+	open, err := hub.pulls()
 	if err != nil {
 		return err
 	}
+	var pulls []pull
+	var problems []error // one pull request must not hold up the others
+	for _, p := range open {
+		if err := hub.details(&p); err != nil {
+			problems = append(problems, fmt.Errorf("#%d: %w", p.Number, err))
+			continue
+		}
+		pulls = append(pulls, p)
+	}
 	// A release was judged against main as it is now, so it goes first: what is merged after it is not in it.
 	slices.SortStableFunc(pulls, func(a, b pull) int { return -cmp.Compare(len(a.Release.Version), len(b.Release.Version)) })
-	var problems []error // one pull request must not hold up the others
 	for _, p := range pulls {
 		p.Needed = needed
 		result, reason := judge(p)

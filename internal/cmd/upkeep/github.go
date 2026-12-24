@@ -49,6 +49,16 @@ func get[T any](hub github, path string) ([]T, error) {
 	return pages, json.Unmarshal(out, &pages)
 }
 
+// getOne reads one page, or one thing.
+func getOne[T any](hub github, path string) (T, error) {
+	var one T
+	out, err := gh(nil, "api", "repos/"+hub.repo+"/"+path)
+	if err != nil {
+		return one, err
+	}
+	return one, json.Unmarshal(out, &one)
+}
+
 func (hub github) send(method, path string, body any) error {
 	_, err := gh(body, "api", "-X", method, "repos/"+hub.repo+"/"+path, "--input", "-")
 	return err
@@ -63,6 +73,20 @@ func (hub github) exists(path string) (bool, error) {
 	return err == nil, err
 }
 
+// stuck are the versions on top of the changelog that say they are out and have no tag, newest first.
+func (hub github) stuck(changelog string) ([]section, error) {
+	var stuck []section
+	for _, s := range sections(changelog) {
+		if released, err := hub.isReleased(s.version); err != nil {
+			return nil, err
+		} else if released {
+			break
+		}
+		stuck = append(stuck, s)
+	}
+	return stuck, nil
+}
+
 func (hub github) isReleased(version string) (bool, error) {
 	there, err := hub.exists("releases/tags/v" + version)
 	if there || err != nil {
@@ -75,7 +99,7 @@ type login struct {
 	Login string `json:"login"`
 }
 
-// pulls reads the open pull requests of the two programs that may open some here.
+// pulls lists the open pull requests of the programs that may open some here; details reads the rest of one.
 func (hub github) pulls() ([]pull, error) {
 	type entry struct {
 		Number int   `json:"number"`
@@ -108,9 +132,6 @@ func (hub github) pulls() ([]pull, error) {
 		p.Fork = e.Head.Repo == nil || e.Head.Repo.FullName != hub.repo
 		for _, l := range e.Labels {
 			p.Labels = append(p.Labels, l.Name)
-		}
-		if err := hub.details(&p); err != nil {
-			return nil, err
 		}
 		pulls = append(pulls, p)
 	}
@@ -213,11 +234,15 @@ func (hub github) proposed(sha string, parents []string) (proposed, error) {
 	if err != nil {
 		return r, err
 	}
+	stuck, err := hub.stuck(string(present))
+	if err != nil {
+		return r, err
+	}
 	files, err := setVersion(".", nosquare.Version, r.Version)
 	if err != nil {
 		return r, err
 	}
-	if sameRelease(string(present), changelog, r.Version) {
+	if sameRelease(fold(string(present), stuck), changelog, r.Version) {
 		files["CHANGELOG.md"] = changelog
 	} else {
 		files["CHANGELOG.md"] = "" // no hash fits
@@ -262,6 +287,19 @@ func (hub github) merge(p pull) error {
 		return nil
 	}
 	if err != nil {
+		// another run of this program may have been faster; if so, it has also started the release
+		state, unknown := hub.text(fmt.Sprintf("repos/%s/pulls/%d", hub.repo, p.Number), "--jq", ".state")
+		if unknown != nil {
+			return errors.Join(err, unknown)
+		}
+		if state != "open" {
+			fmt.Println("it is closed already")
+			return nil
+		}
+		if strings.Contains(err.Error(), "Base branch was modified") {
+			fmt.Println("main has just changed, the next run tries again")
+			return nil
+		}
 		fmt.Println(err)
 		return hub.askPerson(p, "GitHub refuses to merge it, maybe because of a conflict.")
 	}
@@ -296,24 +334,23 @@ func (hub github) askPerson(p pull, reason string) error {
 
 func (hub github) tell(p pull, body string) error {
 	issue := fmt.Sprintf("issues/%d/", p.Number)
+	var unlabelled error // the words matter more than the label
 	if !slices.Contains(p.Labels, needsPerson) {
-		if err := hub.send("POST", issue+"labels", map[string][]string{"labels": {needsPerson}}); err != nil {
-			return err
-		}
+		unlabelled = hub.send("POST", issue+"labels", map[string][]string{"labels": {needsPerson}})
 	}
 	pages, err := get[[]struct {
 		User login  `json:"user"`
 		Body string `json:"body"`
 	}](hub, issue+"comments?per_page=100")
 	if err != nil {
-		return err
+		return errors.Join(unlabelled, err)
 	}
 	for _, c := range slices.Concat(pages...) {
 		if own(c.User.Login) && strings.TrimSpace(c.Body) == strings.TrimSpace(body) {
-			return nil
+			return unlabelled
 		}
 	}
-	return hub.send("POST", issue+"comments", map[string]string{"body": body})
+	return errors.Join(unlabelled, hub.send("POST", issue+"comments", map[string]string{"body": body}))
 }
 
 // allowChecks is said when a pull request is opened with the token of a workflow. GitHub then keeps its checks back, and
@@ -385,15 +422,14 @@ func (hub github) propose(p proposal) (err error) {
 		return err
 	}
 	fmt.Println("opened", made.Number, p.Title)
+	var unlabelled error // that must not keep the request below from being made
 	if p.Label != "" {
-		if err := hub.send("POST", fmt.Sprintf("issues/%d/labels", made.Number), map[string][]string{"labels": {p.Label}}); err != nil {
-			return err
-		}
+		unlabelled = hub.send("POST", fmt.Sprintf("issues/%d/labels", made.Number), map[string][]string{"labels": {p.Label}})
 	}
 	if made.User.Login != actions {
-		return nil // the app: its checks run
+		return unlabelled // the app: its checks run
 	}
-	return hub.tell(pull{Number: made.Number}, allowChecks)
+	return errors.Join(unlabelled, hub.tell(pull{Number: made.Number}, allowChecks))
 }
 
 func (hub github) commit(p proposal, base string) error {
@@ -422,8 +458,12 @@ type notice struct{ title, label, done string }
 
 var (
 	problems = notice{"A known problem in the image has not been solved by itself", "security", "Solved on main."}
-	failures = notice{"Something that should run by itself has failed", needsPerson, "It works again."}
+	failures = notice{"Something that should run by itself has failed", needsPerson, "It works again, or a newer release has taken its place."}
 )
+
+func issuesOf(n notice, state string) string {
+	return "issues?state=" + state + "&creator=github-actions%5Bbot%5D&labels=" + url.QueryEscape(n.label) + "&per_page=100"
+}
 
 // keepIssue keeps one issue of a kind: opened, brought up to date, and closed when there is nothing to say.
 func (hub github) keepIssue(n notice, text string) error {
@@ -432,7 +472,7 @@ func (hub github) keepIssue(n notice, text string) error {
 		Title  string `json:"title"`
 		Body   string `json:"body"`
 	}
-	pages, err := get[[]issue](hub, "issues?state=open&creator=github-actions%5Bbot%5D&labels="+url.QueryEscape(n.label)+"&per_page=100")
+	pages, err := get[[]issue](hub, issuesOf(n, "open"))
 	if err != nil {
 		return err
 	}
