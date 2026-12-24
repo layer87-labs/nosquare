@@ -105,15 +105,22 @@ func (w *roomWall) foundLines(c *Canvas) {
 		return
 	}
 	all := w.m.wallsOf(w.room)
-	behind := func(x *geometry.FoundPoint) bool { return x.Room != w.room.ID }
-	here := func(x *geometry.FoundPoint) bool {
+	on := func(o *roomWall, at p2) bool {
+		own := plane.SegmentDistance(at, o.p, o.q)
+		return own < onWall && !slices.ContainsFunc(all, func(x *roomWall) bool { return plane.SegmentDistance(at, x.p, x.q) < own-1 })
+	}
+	// behind: seen from the other side, and whoever drills deep enough from here meets it as well. A thin wall that juts
+	// into a room has the same room on both sides.
+	behind := func(x *geometry.FoundPoint) bool {
 		at := x.P.Plan()
-		if behind(x) { // seen from the other side, and whoever drills deep enough from here meets it as well
-			s, depth := w.frame.s(at), w.frame.depth(at)
-			return x.Room != "" && x.Storey == w.room.Storey && s >= 0 && s <= w.length() && depth > 0 && depth <= inWall
+		s, depth := w.frame.s(at), w.frame.depth(at)
+		if x.Room == "" || x.Storey != w.room.Storey || s < 0 || s > w.length() || depth <= 0 || depth > inWall {
+			return false
 		}
-		own := plane.SegmentDistance(at, w.p, w.q)
-		return own < onWall && !slices.ContainsFunc(all, func(o *roomWall) bool { return plane.SegmentDistance(at, o.p, o.q) < own-1 })
+		return x.Room != w.room.ID || !on(w, at) && slices.ContainsFunc(all, func(o *roomWall) bool { return o.u.Dot(w.u) < -0.7 && on(o, at) })
+	}
+	here := func(x *geometry.FoundPoint) bool {
+		return x.Room == w.room.ID && on(w, x.P.Plan()) || behind(x)
 	}
 	top := cmp.Or(w.room.ClearHeight.Max, 2500)
 	for _, f := range w.m.g.Found {
@@ -125,7 +132,7 @@ func (w *roomWall) foundLines(c *Canvas) {
 		}
 		var first *p2
 		var heights []string
-		on, other := false, false
+		open, other := false, false
 		// stub shows where a line goes on that nobody has followed; the direction is the one it has here
 		stub := func(end, from *geometry.FoundPoint) {
 			a, b := at(end), at(from)
@@ -172,12 +179,12 @@ func (w *roomWall) foundLines(c *Canvas) {
 				draw(line, p, next)
 			}
 			if !before && (i > 0 || f.OpenStart) {
-				if on = true; after {
+				if open = true; after {
 					stub(x, f.Points[i+1])
 				}
 			}
 			if !after && (i+1 < len(f.Points) || f.OpenEnd) {
-				if on = true; before {
+				if open = true; before {
 					stub(x, f.Points[i-1])
 				}
 			}
@@ -185,7 +192,7 @@ func (w *roomWall) foundLines(c *Canvas) {
 		if first == nil {
 			continue
 		}
-		text := w.m.foundLabel(f, heights, on)
+		text := w.m.foundLabel(f, heights, open)
 		if other {
 			text += " · " + w.m.t.word["found_behind"]
 		}
@@ -197,20 +204,45 @@ func (w *roomWall) foundLines(c *Canvas) {
 	}
 }
 
-// lostLines is the note about the found lines of a storey, or of one of its rooms, whose place is not known.
+// lostLines is the note about the found lines of a storey, or of one of its rooms, whose place is not known. For a room
+// those in the walls of the room behind count as well.
 func (m *Model) lostLines(storey, room string) []string {
-	const most = 20
 	var lines []string
+	add := func(number int, name string) {
+		lines = append(lines, m.t.word["found"]+" "+strconv.Itoa(number)+" ("+name+")")
+	}
 	for _, f := range m.g.FoundUnplaced {
 		if f.Storey == storey && (room == "" || f.Room == room) {
-			lines = append(lines, m.t.word["found"]+" "+strconv.Itoa(f.Number)+" ("+f.RoomName+")")
+			add(f.Number, f.RoomName)
 		}
 	}
+	for _, f := range m.g.FoundBehind {
+		if f.Room == room {
+			add(f.Number, f.RoomName)
+		}
+	}
+	return m.warning("found_lost", lines)
+}
+
+// foundElsewhere is the note on a drawing that does not show the found lines of its storey.
+func (m *Model) foundElsewhere(storey string) []string {
+	var lines []string
+	for _, f := range m.g.Found {
+		if slices.ContainsFunc(f.Points, func(x *geometry.FoundPoint) bool { return x.Storey == storey }) {
+			lines = append(lines, m.t.word["found"]+" "+strconv.Itoa(f.Number))
+		}
+	}
+	return m.warning("found_elsewhere", lines)
+}
+
+// warning is a note that names found lines, the first of them when there are many.
+func (m *Model) warning(note string, lines []string) []string {
+	const most = 20
 	if len(lines) == 0 {
 		return nil
 	}
 	if more := len(lines) - most; more > 0 {
 		lines = append(lines[:most], m.t.fill("found_more", "count", strconv.Itoa(more)))
 	}
-	return []string{m.t.fill("found_lost", "lines", strings.Join(lines, ", "))}
+	return []string{m.t.fill(note, "lines", strings.Join(lines, ", "))}
 }

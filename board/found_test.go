@@ -2,6 +2,7 @@ package board_test
 
 import (
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/layer87-labs/nosquare/board"
@@ -58,5 +59,37 @@ func TestAttachInAHalfMeasuredRoom(t *testing.T) {
 	want := geometry.FoundUnplaced{ID: "found-7", Number: 7, Storey: "s-ground", Room: "r-kitchen", RoomName: "Kitchen"}
 	if got := r.Geometry.FoundUnplaced; len(got) != 1 || got[0] != want {
 		t.Errorf("%+v", got)
+	}
+}
+
+// Whoever drills from the room behind meets the line as well: behind the wall that was named, or behind any wall.
+func TestRoomsBehindAnUnplacedLine(t *testing.T) {
+	b, r := houses.Example(t, "detached-house").Derive()
+	for name, x := range map[string]struct {
+		edge []string
+		want string
+	}{
+		"one wall":              {[]string{"p-kitchen-4", "p-kitchen-3"}, "r-utility"},
+		"an outer wall":         {[]string{"p-kitchen-1", "p-kitchen-2"}, ""},
+		"beside the door":       {[]string{"p-kitchen-utility-j2", "p-kitchen-4"}, "r-utility"},
+		"no wall named":         {nil, "r-living r-utility"},
+		"a corner that is gone": {[]string{"p-kitchen-4", "p-kitchen-9"}, "r-living r-utility"},
+	} {
+		b.Found = []*building.Found{{ID: "found-7", Kind: "cable", Live: "unknown", Spots: []building.Spot{{Room: "r-kitchen", Edge: x.edge}}}}
+		board.Attach(b, r)
+		var got []string
+		for _, f := range r.Geometry.FoundBehind {
+			if got = append(got, f.Room); f.Number != 7 || f.RoomName != "Kitchen" {
+				t.Errorf("%s: %+v", name, f)
+			}
+		}
+		if strings.Join(got, " ") != x.want {
+			t.Errorf("%s: %q, want %q", name, got, x.want)
+		}
+	}
+	// a wall of the living room with two rooms behind it
+	b.Found = []*building.Found{{ID: "found-7", Kind: "cable", Live: "unknown", Spots: []building.Spot{{Room: "r-living", Edge: []string{"p-living-3", "p-living-4"}}}}}
+	if board.Attach(b, r); len(r.Geometry.FoundBehind) != 2 || r.Geometry.FoundBehind[0].Room != "r-hall" || r.Geometry.FoundBehind[1].Room != "r-study" {
+		t.Errorf("%+v", r.Geometry.FoundBehind)
 	}
 }

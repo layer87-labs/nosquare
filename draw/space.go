@@ -57,12 +57,12 @@ func (c *Canvas) take(s shape, weight, touch float64) {
 			corners += len(r) + 1
 		}
 	}
-	if touch > 0 || corners < 60 {
+	low, high := s.Bounds()
+	if touch > 0 || corners < 60 || !fits(low, high, c.Scale) {
 		c.claim(claim{areas: areas, weight: weight, touch: touch})
 		return
 	}
 	// large shapes such as all walls of a storey in tiles: looking up a place stays cheap
-	low, high := s.Bounds()
 	size := max((high[0]-low[0])/20, (high[1]-low[1])/20, 1)
 	for x := low[0]; x < high[0]; x += size {
 		column := clipAll(areas, rectangle(x, low[1], x+size, high[1]))

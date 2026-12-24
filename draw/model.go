@@ -111,7 +111,7 @@ func New(ctx context.Context, g *geometry.Geometry, wanted string, precision flo
 	if major, _, _ := strings.Cut(g.Version, "."); !nosquare.IsGeometry(g.Format) || major != "1" {
 		return nil, fault.New(fault.Geometry, "geometry.json", "expected %s version 1.x, got %q", nosquare.GeometryFormat, g.Version)
 	}
-	g, left, gone, lines := withoutUnknownHeights(g)
+	g, left, gone, lines := withoutUnknownHeights(g, language(wanted))
 	m := &Model{
 		g: g, language: language(wanted), kit: plane.NewKit(ctx), systems: g.Systems,
 		storey: map[string]*geometry.Storey{}, room: map[string]*geometry.Room{}, wall: map[string]*geometry.Wall{},
@@ -157,7 +157,7 @@ func New(ctx context.Context, g *geometry.Geometry, wanted string, precision flo
 // floor: rooms, walls, what stands there and the lines that end there. What has a height of its own stays, such as a
 // rafter that belongs to such a storey; its sheet is then that of the storey below. Left names the storeys and the stairs
 // that lead to them.
-func withoutUnknownHeights(g *geometry.Geometry) (rest *geometry.Geometry, left []building.Named, gone []string, lines []lostLine) {
+func withoutUnknownHeights(g *geometry.Geometry, language string) (rest *geometry.Geometry, left []building.Named, gone []string, lines []lostLine) {
 	out := *g
 	out.Storeys = nil
 	instead := map[string]string{} // for what has a height of its own
@@ -268,8 +268,11 @@ func withoutUnknownHeights(g *geometry.Geometry) (rest *geometry.Geometry, left 
 			}
 			unplaced := geometry.FoundUnplaced{ID: f.ID, Number: f.Number, Storey: p.Storey, Room: p.Room, RoomName: p.Room}
 			for _, r := range g.Rooms {
-				if r.ID == p.Room && r.Name != nil {
-					unplaced.RoomName = *r.Name
+				if r.ID == p.Room {
+					if r.Name != nil {
+						unplaced.RoomName = *r.Name
+					}
+					unplaced.RoomName = cmp.Or(r.Names[language], unplaced.RoomName)
 				}
 			}
 			if !slices.Contains(out.FoundUnplaced, unplaced) {

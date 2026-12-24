@@ -77,6 +77,19 @@ func combine(rows []*observation.Observation) Quantity {
 // dimensions are the `dimension` observations by target and parameter.
 type dimensions map[[2]string][]*observation.Observation
 
+// Sources tells where measures of an element come from: the weakest source of those named, as SizeProvenance counts it.
+// One without a dimension is assumed. The underside of a beam is a measure like any other.
+func Sources(b *building.Building) func(id string, params ...string) Provenance {
+	d := newDimensions(b.Rows())
+	return func(id string, params ...string) Provenance {
+		found := make([]Provenance, len(params))
+		for i, param := range params {
+			_, found[i] = d.value(id, param, 0)
+		}
+		return observation.Weakest(found...)
+	}
+}
+
 func newDimensions(rows []*observation.Observation) dimensions {
 	d := dimensions{}
 	for _, o := range rows {

@@ -582,6 +582,7 @@ func (m *Model) servicesDrawing(storey, kind string, scale float64) *drawing {
 	if lost := m.linesLeftOut(func(x lostLine) bool { return m.discipline(x.system) == kind }); lost != nil {
 		notes = slices.Concat(notes, lost, []string{word["left_out_lengths"]})
 	}
+	notes = slices.Concat(notes, m.foundElsewhere(storey), m.lostLines(storey, ""))
 	return &drawing{
 		canvas: v.Canvas, title: word["systems"] + " " + cmp.Or(m.t.disciplines[kind], kind),
 		name: "services-" + kind + "-" + shortID(storey, "s-"), storeys: []string{storey},

@@ -575,7 +575,7 @@ func (j *job) drawing(ctx context.Context, now *state) (*Result, error) {
 }
 
 func (j *job) drawable(ctx context.Context, now *state) (*draw.Model, error) {
-	board.Attach(now.b, now.result)
+	board.AttachIn(cmp.Or(j.Input.Tool.Language, now.b.Config.Locale), now.b, now.result)
 	data, err := canon.JSON(now.result.Geometry)
 	if err != nil {
 		return nil, err
