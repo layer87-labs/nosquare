@@ -401,7 +401,7 @@ func TestRoofKeepsWhatOthersRecorded(t *testing.T) {
 	files = with(files, "observations/theirs.jsonl", theirs...)
 	files = replaced(t, files, roofFile, `type: "core:roof"`, `type: "core:roof"`+"\n    state: \"planned\"")
 	files = replaced(t, files, roofFile, `name: "Gable roof"`, `name: "Old roof"`)
-	files = replaced(t, files, roofFile, `props: {`, `props: {"x.covering": "clay", `)
+	files = replaced(t, files, roofFile, "props:\n", "props:\n      \"x.covering\": \"clay\"\n")
 	shed := `{"shape":"shed","heights":"outside","eaves":"A","values":{"eaves":{"value":3000,"source":"plan"},"ridge":{"value":5000,"source":"plan"},"thickness":{"value":245,"source":"survey"}}}`
 	across := `{"shape":"gable","heights":"outside","eaves":"B","values":{"eaves":{"value":3000,"source":"plan"},"ridge":{"value":6000,"source":"plan"},"thickness":{"value":245,"source":"survey"}}}`
 	for _, args := range []string{shed, across} {
@@ -650,5 +650,206 @@ func TestRoofSaysTheSameEveryTime(t *testing.T) {
 		if err := a.check(); !strings.Contains(err.Error(), "a height lies between") {
 			t.Fatal(err)
 		}
+	}
+}
+
+// cornerHeights are clear heights that somebody has measured in the first corners of the hut.
+func cornerHeights(files map[string][]byte, sigma float64, heights ...float64) map[string][]byte {
+	var rows []string
+	for i, h := range heights {
+		rows = append(rows, fmt.Sprintf(`{"id": "o-m-%d", "kind": "clear_height", "at": "p-room-%d", "value": %g, "sigma": %g, "source": "survey"}`, i+1, i+1, h, sigma))
+	}
+	return with(files, "observations/measured.jsonl", rows...)
+}
+
+// A measured ceiling is compared with the slope corner by corner: at a knee wall it is low, and that is right.
+func TestRoofAgreesWithAMeasuredSlope(t *testing.T) {
+	p := pool(usual())
+	files := hut(t, p)
+	knee := roofOf("gable", "inside", "A", "eaves", 1000, "survey", "ridge", 4000, "survey")
+	guess := roofOf("gable", "inside", "A", "eaves", 1000, "assumption", "ridge", 4000, "assumption")
+	shed := roofOf("shed", "inside", "A", "eaves", 2000, "survey", "ridge", 3500, "survey")
+	untyped := func(files map[string][]byte) map[string][]byte { // without the height from the form for rooms
+		files = maps.Clone(files)
+		var rows [][]byte
+		for _, row := range bytes.SplitAfter(files["observations/rooms.jsonl"], []byte("\n")) {
+			if !bytes.Contains(row, []byte(`"clear_height"`)) && !bytes.Contains(row, []byte(`"surface": "ceiling"`)) {
+				rows = append(rows, row)
+			}
+		}
+		files["observations/rooms.jsonl"] = bytes.Join(rows, nil)
+		return files
+	}
+	for _, x := range []struct {
+		name      string
+		files     map[string][]byte
+		roof      string
+		low, high float64
+	}{
+		// the room is typed as 2500 high, and that is its middle
+		{"knee wall", cornerHeights(files, 5, 1000, 1000, 1000, 1000), knee, 1000, 2500},
+		{"crooked knee wall", cornerHeights(files, 3, 1000, 1015, 1020, 1000), knee, 1000, 2500},
+		{"one corner, the others typed", cornerHeights(files, 5, 1000), knee, 1000, 2500},
+		{"rough measurements", cornerHeights(files, 60, 1150, 1150, 1150, 1150), knee, 1000, 2500},
+		{"shed", untyped(cornerHeights(files, 5, 2000, 2000, 3500, 3500)), shed, 2000, 3500},
+		{"shed, typed", cornerHeights(files, 5, 2000, 2000, 3500, 3500), shed, 2000, 3500},
+	} {
+		for _, surface := range []string{"level", "roof", "points", "plane"} {
+			f := x.files
+			if surface != "level" && x.name != "knee wall" && x.name != "shed" {
+				continue
+			}
+			if surface != "level" {
+				f = replaced(t, f, "model/storeys/ground.yaml", `ceiling: {surface: "level"}`, `ceiling: {surface: "`+surface+`"}`)
+			}
+			r, err := roofBy(t, p, f, x.roof)
+			if err != nil {
+				t.Errorf("%s, %s: %v", x.name, surface, err)
+				continue
+			}
+			c := roomOf(t, r, "r-room").ClearHeight
+			if (surface == "level" || surface == "roof") && (math.Abs(c.Min-x.low) > 1 || math.Abs(c.Max-x.high) > 1) {
+				t.Errorf("%s, %s: %g to %g", x.name, surface, c.Min, c.Max)
+			}
+			if page := roofPageOf(t, p, r.Files, `{}`); len(page.Roof.Against) > 0 {
+				t.Errorf("%s, %s: %v", x.name, surface, page.Roof.Against)
+			}
+		}
+	}
+	// the knee wall is measured only after the roof was entered: no contradiction, and the roof can be saved again
+	later := cornerHeights(mustRoof(t, p, files, knee).Files, 5, 1000, 1000, 1000, 1000)
+	if page := roofPageOf(t, p, later, `{}`); len(page.Roof.Against) > 0 {
+		t.Errorf("%v", page.Roof.Against)
+	}
+	if c := roomOf(t, mustRoof(t, p, later, knee), "r-room").ClearHeight; c.Min != 1000 || c.Max != 2500 {
+		t.Errorf("%+v", c)
+	}
+	// where the ceiling follows an estimated roof, it is estimated, however well a corner is known
+	high := untyped(cornerHeights(files, 5, 2000, 2000, 3500, 3500))
+	if c := roomOf(t, mustRoof(t, p, high, roofOf("shed", "inside", "A", "eaves", 2000, "assumption", "ridge", 3500, "assumption")), "r-room").ClearHeight; c.Provenance != "assumed" {
+		t.Errorf("%+v", c)
+	}
+
+	// what is wrong stays wrong, and the message names what was measured
+	refused := func(name string, files map[string][]byte, roof string, words ...string) {
+		t.Helper()
+		_, err := roofBy(t, p, files, roof)
+		if fault.CodeOf(err) != fault.Usage {
+			t.Errorf("%s: %v", name, err)
+			return
+		}
+		for _, w := range words {
+			if !strings.Contains(err.Error(), w) {
+				t.Errorf("%s: %q is not in %v", name, w, err)
+			}
+		}
+	}
+	refused("level ceiling", cornerHeights(files, 5, 2500, 2500, 2500, 2500), roofOf("gable", "outside", "A", "eaves", 2300, "assumption", "ridge", 5000, "assumption"), "Room", "2.50 m", "2.25 m")
+	refused("one corner, the others typed", cornerHeights(files, 5, 1400), guess, "1.40 m", "1.00 m")
+	refused("one corner of a knee wall", cornerHeights(files, 5, 1000, 1000, 1000, 1200), guess, "1.20 m", "1.00 m")
+	line := []string{}
+	for i := range 4 {
+		line = append(line, fmt.Sprintf(`{"id": "o-b-%d", "kind": "height_below_line", "at": "p-room-%d", "value": 900, "sigma": 2, "source": "survey"}`, i, i+1),
+			fmt.Sprintf(`{"id": "o-a-%d", "kind": "height_above_line", "at": "p-room-%d", "value": 700, "sigma": 2, "source": "survey"}`, i, i+1))
+	}
+	refused("measured from a line", with(untyped(files), "observations/line.jsonl", line...), knee, "1.60 m", "1.00 m")
+}
+
+// Heights that are the same where the slope is not belong to a level ceiling, and that one is level in the corners too
+// that nobody has measured.
+func TestRoofKnowsALevelCeiling(t *testing.T) {
+	p := pool(usual())
+	files, _ := created(t, p, `{"name": "House"}`)
+	_, r, err := roomBy(t, p, files, `{"storey":"s-ground","name":"Room","width":10000,"depth":8000,"height":2500,"outer":300,"openings":[{"wall":"b","kind":"window","width":1000,"height":1200,"sill":900}]}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var jamb string
+	for _, x := range derived(t, r).Points {
+		if x.Kind == "opening_edge" && x.Room != nil && jamb == "" {
+			jamb = x.ID
+		}
+	}
+	row := func(id, at string, value float64) string {
+		return fmt.Sprintf(`{"id": "%s", "kind": "clear_height", "at": "%s", "value": %g, "sigma": 5, "source": "survey"}`, id, at, value)
+	}
+	shed := roofOf("shed", "inside", "A", "eaves", 2000, "assumption", "ridge", 3500, "assumption")
+	level := with(r.Files, "observations/m.jsonl", row("o-m-1", jamb, 2500), row("o-m-2", "p-room-3", 2500), row("o-m-3", "p-room-4", 2500))
+	if _, err := roofBy(t, p, level, shed); fault.CodeOf(err) != fault.Usage || !strings.Contains(err.Error(), "2.00 m") {
+		t.Errorf("%v", err)
+	}
+	slope := with(r.Files, "observations/m.jsonl", row("o-m-2", "p-room-3", 3500), row("o-m-3", "p-room-4", 3500))
+	if _, err := roofBy(t, p, slope, shed); err != nil {
+		t.Errorf("only the high side was measured: %v", err)
+	}
+}
+
+// The attic of the example was measured with its knee walls: the roof that is there can be entered again.
+func TestRoofOverTheMeasuredStudio(t *testing.T) {
+	p := pool(usual())
+	raw := []byte(`{"operations": [{"op": "remove", "kind": "element", "id": "e-roof"}]}`)
+	_, r := asked(t, p, example(t, "terraced-house"), Tool{Name: ToolEdit, Language: "en", Via: "ai", Confirmed: true, Args: raw})
+	roof := func(eaves int) string {
+		return fmt.Sprintf(`{"shape":"gable","heights":"inside","over":"s-attic","eaves":"A","values":{"eaves":{"value":%d,"source":"survey"},"pitch":{"value":44.4,"source":"survey"}}}`, eaves)
+	}
+	for _, eaves := range []int{550, 600} {
+		if x := roomOf(t, mustRoof(t, p, r.Files, roof(eaves)), "r-studio"); x.Ceiling.Kind != "points" {
+			t.Errorf("%+v", x.Ceiling)
+		}
+	}
+	if _, err := roofBy(t, p, r.Files, roof(300)); fault.CodeOf(err) != fault.Usage || !strings.Contains(err.Error(), "Studio") {
+		t.Errorf("%v", err)
+	}
+}
+
+// The mark of the form is not for others.
+func TestRoofMarkIsNotForOthers(t *testing.T) {
+	p := pool(usual())
+	files := mustRoof(t, p, hut(t, p), gableOutside).Files
+	const row = `{"kind": "dimension", "target": "e-roof", "param": "eaves_height", "value": 3333, "sigma": 3, "instrument": "form", "source": "survey"`
+	for _, tool := range []Tool{
+		{Name: ToolAdd, Args: []byte(`{"observations": [` + row + `}]}`)},
+		{Name: ToolEdit, Args: []byte(`{"observations": [` + row + `}]}`)},
+	} {
+		tool.By, tool.Time, tool.Confirmed = "Ada", "2026-12-23T10:00:00+00:00", true
+		if _, err := p.Derive(t.Context(), "ada", Input{Files: files, Tool: &tool}); fault.CodeOf(err) != fault.Usage || !strings.Contains(err.Error(), "instrument") {
+			t.Errorf("%s: %v", tool.Name, err)
+		}
+	}
+	// in a file: two values for one measure, so the roof is only shown
+	if page := roofPageOf(t, p, with(files, "observations/theirs.jsonl", row+`, "id": "o-x-1"}`), `{}`); page.Roof.Simple {
+		t.Errorf("%+v", page.Roof)
+	}
+	remark := with(files, "observations/theirs.jsonl", `{"id": "o-x-1", "kind": "note", "at": "p-roof-6", "note": "Rotten", "instrument": "form", "source": "statement"}`)
+	if _, err := roofBy(t, p, remark, roofOf("shed", "outside", "A", "eaves", 3000, "plan", "ridge", 5000, "plan")); fault.CodeOf(err) != fault.Usage {
+		t.Errorf("a remark is lost: %v", err)
+	}
+}
+
+// A wall that somebody else lets go up to the roof keeps that when the roof moves to another storey.
+func TestRoofLeavesWallsOfOthers(t *testing.T) {
+	p := pool(usual())
+	files, _ := created(t, p, `{"name": "House", "storeys": 2}`)
+	_, r, err := roomBy(t, p, files, `{"storey":"s-ground","name":"Room","width":10000,"depth":8000,"height":2500,"outer":300}`)
+	if err == nil {
+		_, r, err = roomBy(t, p, r.Files, `{"storey":"s-upper","beside":"r-room","name":"Attic","width":10000,"depth":5000,"height":2300,"outer":100}`)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	const ground = "model/storeys/ground.yaml"
+	raised := func(files map[string][]byte) int { return bytes.Count(files[ground], []byte(`top: "roof"`)) }
+	theirs := replaced(t, r.Files, ground, "  - id: \"w-room-out\"\n", "  - id: \"w-room-out\"\n    top: \"roof\"\n")
+	args := func(over string, eaves int) string {
+		return fmt.Sprintf(`{"shape":"gable","heights":"outside","over":"%s","from":"s-ground","eaves":"A","values":{"eaves":{"value":%d,"source":"plan"},"pitch":{"value":45,"source":"plan"}}}`, over, eaves)
+	}
+	low := mustRoof(t, p, theirs, args("s-ground", 3400)).Files
+	low = mustRoof(t, p, low, args("s-ground", 3500)).Files // the form remembers its walls when it is saved again
+	if raised(low) != 4 {
+		t.Fatalf("%s", low[ground])
+	}
+	high := mustRoof(t, p, low, args("s-upper", 6500)).Files
+	if raised(high) != 1 || !bytes.Contains(high[ground], []byte("  - id: \"w-room-out\"\n    top: \"roof\"")) {
+		t.Errorf("%s", high[ground])
 	}
 }

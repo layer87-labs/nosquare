@@ -168,6 +168,9 @@ func (j *job) edit(ctx context.Context, now *state) (*Result, error) {
 	}
 	files := e.write()
 	if len(args.Observations) > 0 {
+		if err := foreign(args.Observations); err != nil {
+			return nil, err
+		}
 		b, err := building.Load(ctx, storage.NewMemory(files), j.Limits.building())
 		if err != nil {
 			return nil, err

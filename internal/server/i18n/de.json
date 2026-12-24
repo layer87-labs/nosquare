@@ -629,6 +629,8 @@
   "todo.until": "bis {date}",
   "todo.message_new": "To-do-Liste: neuer Eintrag",
   "todo.message_change": "To-do-Liste: Eintrag {number}",
+  "error.E_ROOF_LENGTH": "Längen stehen hier in Zentimetern, 2,5 m sind also 250. Das passt nicht: {value}",
+  "next.E_ROOF_LENGTH": "Geh zurück und schreib 250 für 2,5 m.",
   "error.E_CENTIMETRES": "Das ist keine Länge in ganzen Zentimetern: {value}",
   "next.E_CENTIMETRES": "Geh zurück und schreib 120 für 1,20 m; deine Eingaben sind noch da.",
   "error.E_DIG_PLACE": "Es ist nicht klar, welche Stelle gemeint ist.",

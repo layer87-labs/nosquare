@@ -148,7 +148,7 @@ func roofLength(name, text string, kept map[string]string) (*float64, error) {
 		least = 100
 	}
 	if wrong != nil || !(n > 0 && n <= 10_000) || n < least && text != kept[name] {
-		return nil, err
+		return nil, &Problem{Status: http.StatusUnprocessableEntity, Code: "E_ROOF_LENGTH", Args: []string{"value", line(strings.TrimSpace(text), 40)}}
 	}
 	mm := math.Round(n*1e4) / 1e3
 	return &mm, nil

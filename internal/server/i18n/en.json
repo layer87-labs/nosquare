@@ -629,6 +629,8 @@
   "todo.until": "until {date}",
   "todo.message_new": "To-do list: new entry",
   "todo.message_change": "To-do list: entry {number}",
+  "error.E_ROOF_LENGTH": "Lengths here are in centimetres, 2.5 m is 250. This does not fit: {value}",
+  "next.E_ROOF_LENGTH": "Go back and write 250 for 2.5 m.",
   "error.E_CENTIMETRES": "This is no length in whole centimetres: {value}",
   "next.E_CENTIMETRES": "Go back and write 120 for 1.20 m; what you typed is still there.",
   "error.E_DIG_PLACE": "It is not clear which place is meant.",

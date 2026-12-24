@@ -180,8 +180,8 @@ func TestRoofTakesMillimetresAndNamesMistakes(t *testing.T) {
 		if name != "eaves" {
 			send = append(send, "eaves", "110")
 		}
-		if a := ada.post(path, append(send, name, wrong)...); a.Status != http.StatusUnprocessableEntity {
-			t.Errorf("%s %s: %d", name, wrong, a.Status)
+		if a := ada.post(path, append(send, name, wrong)...); a.Status != http.StatusUnprocessableEntity || !strings.Contains(a.Body, "2.5 m is 250") {
+			t.Errorf("%s %s: %d %s", name, wrong, a.Status, a.Body)
 		}
 	}
 	if a := ada.post(path, values("eaves", "110", "thickness", "24.53", "thickness_from", "survey", "overhang", "50,5", "overhang_from", "survey")...); a.Status != http.StatusSeeOther {

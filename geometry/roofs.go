@@ -56,7 +56,7 @@ func (w *work) roof(e *building.Element) *Roof {
 			one.Azimuth = pointer(direction(-fit.A, -fit.B))
 		}
 		result.Planes = append(result.Planes, one)
-		w.undersides = append(w.undersides, underside{plane.Polygon(ring), plane.Fit(one.Underside)})
+		w.undersides = append(w.undersides, underside{plane.Polygon(ring), plane.Fit(one.Underside), result.Provenance})
 	}
 	return result
 }

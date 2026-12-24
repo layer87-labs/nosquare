@@ -138,6 +138,7 @@ type PresentRoof struct {
 	Sloping  []string  `json:"sloping,omitempty"`   // names of the rooms that it cuts into
 	Against  []string  `json:"against,omitempty"`   // names of those whose ceiling was measured higher
 	FromName string    `json:"from_name,omitempty"` // of the storey
+	raised   []string  // walls that the form lets go up to the roof
 }
 
 // roofPlace is the house as a rectangle: along the eaves and across them.
@@ -461,25 +462,122 @@ func (b *roofBase) computed(now *state, a *RoofArgs) (*roofPlan, error) {
 	return p, nil
 }
 
-// cutRoom is a room whose ceiling, as far as it is known, would stick out of the slope.
-type cutRoom struct {
-	*geometry.Room
-	ceiling  observation.Provenance // the best that somebody has said about its height
-	measured float64                // the highest place, from the floor of the room
+// roofTolerance is how far a ceiling may reach into the slope before the two contradict each other: old walls are crooked.
+const roofTolerance = 50.0
+
+// reading is a height of a ceiling that somebody has recorded at a point, as it was recorded and not as it was adjusted.
+type reading struct {
+	at       plane.P2
+	value    float64 // from the floor
+	ceiling  float64 // the same as a level
+	floor    float64
+	leeway   float64
+	recorded observation.Provenance
 }
 
-// cuts are the rooms under the roof that it cuts into. below reports that the roof ends below a ceiling altogether.
-func (b *roofBase) cuts(now *state, p *roofPlan) (rooms []cutRoom, below bool) {
+// readings are the heights of the ceiling at each point.
+func readings(now *state) map[string][]reading {
 	points := map[string]*geometry.Point{}
 	for _, x := range now.result.Geometry.Points {
 		points[x.ID] = x
 	}
-	said := map[string]observation.Provenance{}
-	for _, o := range now.b.Observations {
-		if o.Kind == observation.ClearHeight || o.Kind == observation.HeightAboveLine {
-			said[o.At] = better(said[o.At], o.Provenance())
+	rooms := map[string]*geometry.Room{}
+	for _, r := range now.result.Geometry.Rooms {
+		rooms[r.ID] = r
+	}
+	// Clear heights that contradict each other pull the adjusted floor along. Where nobody has measured the floor itself,
+	// it is the level that it is assumed to have.
+	level, looked := map[string]float64{}, map[string]bool{}
+	for _, s := range now.result.Geometry.Storeys {
+		if s.Elevation.Value != nil {
+			level[s.ID] = *s.Elevation.Value
 		}
 	}
+	base := map[string]string{}
+	for _, o := range now.b.Observations {
+		switch o.Kind {
+		case observation.HeightBelowLine, observation.LevelTransfer:
+			for _, id := range []string{o.At, o.From, o.To} {
+				if x := points[id]; x != nil && x.Room != nil {
+					looked[*x.Room] = true
+				}
+			}
+		case observation.LevelReading, observation.Slope:
+			looked[o.Target.Room] = looked[o.Target.Room] || o.Target.Surface == "floor"
+		case observation.Constraint:
+			if o.Relation == "level" && o.Target.Surface == "floor" {
+				base[o.Target.Room] = o.To
+			}
+		}
+	}
+	floorAt := func(x *geometry.Point) float64 {
+		if z, ok := level[base[*x.Room]]; ok && !looked[*x.Room] {
+			return z
+		}
+		return *x.ZFloor
+	}
+	lines := map[string][]float64{} // reference lines of the rooms
+	usable := func(o *observation.Observation) (*geometry.Point, bool) {
+		x := points[o.At]
+		return x, x != nil && x.Room != nil && rooms[*x.Room] != nil && x.X != nil && x.ZFloor != nil
+	}
+	for _, o := range now.b.Observations {
+		if x, ok := usable(o); ok && o.Kind == observation.HeightBelowLine {
+			lines[*x.Room] = append(lines[*x.Room], floorAt(x)+o.Value.Number())
+		}
+	}
+	found := map[string][]reading{}
+	for _, o := range now.b.Observations {
+		x, ok := usable(o)
+		if !ok {
+			continue
+		}
+		floor, top := floorAt(x), 0.0
+		switch o.Kind {
+		case observation.ClearHeight:
+			top = floor + o.Value.Number()
+			if o.Datum == "raw" {
+				r := rooms[*x.Room]
+				if r.Floor == nil || r.Ceiling == nil || r.Floor.BuildUp == nil || r.Ceiling.BuildUp == nil || r.Floor.BuildUp.Value == nil || r.Ceiling.BuildUp.Value == nil {
+					continue // the model does not use it either
+				}
+				top -= *r.Floor.BuildUp.Value + *r.Ceiling.BuildUp.Value
+			}
+		case observation.HeightAboveLine:
+			line := lines[*x.Room]
+			if len(line) == 0 {
+				continue
+			}
+			for _, z := range line {
+				top += z / float64(len(line))
+			}
+			top += o.Value.Number()
+		default:
+			continue
+		}
+		found[o.At] = append(found[o.At], reading{plane.P2{*x.X, *x.Y}, top - floor, top, floor, max(roofTolerance, 3*o.Sigma), o.Provenance()})
+	}
+	return found
+}
+
+// cutRoom is a room whose ceiling would stick out of the slope. against is set when that contradicts what somebody has
+// measured or read off a plan.
+type cutRoom struct {
+	*geometry.Room
+	against *against
+}
+
+// against is the place where a known height and the slope differ most, both from the floor.
+type against struct{ known, slope float64 }
+
+// cuts are the rooms under the roof that it cuts into. below reports that the roof ends below a ceiling altogether.
+// roof is the class of its heights.
+func (b *roofBase) cuts(now *state, p *roofPlan, roof observation.Provenance) (rooms []cutRoom, below bool) {
+	points := map[string]*geometry.Point{}
+	for _, x := range now.result.Geometry.Points {
+		points[x.ID] = x
+	}
+	said := readings(now)
 	highest := p.underside(p.place.at(0, p.place.width/2))
 	if len(p.points) == 4 {
 		highest = p.underside(p.place.at(0, p.place.width))
@@ -488,71 +586,123 @@ func (b *roofBase) cuts(now *state, p *roofPlan) (rooms []cutRoom, below bool) {
 		if !slices.Contains(b.under, r.Storey) || r.State == building.Removed || len(r.Polygon) == 0 {
 			continue
 		}
-		c := cutRoom{Room: r, ceiling: observation.Assumed}
-		if r.Ceiling != nil {
-			c.ceiling = better(c.ceiling, r.Ceiling.Provenance)
-		}
-		height, known := math.Inf(-1), false
-		for _, id := range now.b.Room(r.ID).Boundary {
+		height := math.Inf(-1)
+		for _, id := range r.Points {
 			if x := points[id]; x != nil && x.ZCeiling != nil {
-				if height, known = max(height, *x.ZCeiling), true; x.ZFloor != nil {
-					c.measured = max(c.measured, *x.ZCeiling-*x.ZFloor)
-				}
-				c.ceiling = better(c.ceiling, said[id])
+				height = max(height, *x.ZCeiling)
 			}
 		}
-		if !known {
+		var known []reading
+		for _, x := range now.result.Geometry.Points { // in the order of the files
+			if x.Room != nil && *x.Room == r.ID {
+				known = append(known, said[x.ID]...)
+			}
+		}
+		if math.IsInf(height, -1) && len(known) == 0 {
 			continue
 		}
-		below = below || height > highest+50
-		if slices.ContainsFunc(r.Polygon, func(q plane.P2) bool { return p.underside(q) < height-10 }) {
+		below = below || height > highest+roofTolerance
+		for _, x := range known {
+			height = max(height, x.ceiling)
+		}
+		c := cutRoom{Room: r, against: p.against(r, known, roof)}
+		level := r.Ceiling != nil && r.Ceiling.Kind == "level"
+		sticksOut := c.against != nil
+		for i, q := range r.Polygon {
+			z := height
+			if !level { // a corner that somebody has measured speaks for itself
+				if x := strongest(said[r.Points[i]]); x != nil && x.recorded != observation.Assumed {
+					z = x.ceiling
+				} else if x := points[r.Points[i]]; r.Ceiling != nil && r.Ceiling.Kind != "roof" && x != nil && x.ZCeiling != nil {
+					z = *x.ZCeiling
+				}
+			}
+			sticksOut = sticksOut || p.underside(q) < z-roofTolerance
+		}
+		if sticksOut {
 			rooms = append(rooms, c)
 		}
 	}
 	return rooms, below
 }
 
+// strongest is the reading that counts at a point: the class first, then the smaller uncertainty.
+func strongest(list []reading) (best *reading) {
+	for i := range list {
+		x := &list[i]
+		if best == nil || x.recorded == best.recorded && x.leeway <= best.leeway ||
+			x.recorded != best.recorded && observation.Weakest(x.recorded, best.recorded) == best.recorded {
+			best = x
+		}
+	}
+	return best
+}
+
+// against compares what is known of a ceiling with the slope, place by place: at the knee wall a ceiling is low, and only
+// there. Nothing outdoes a measured height, and only a measured roof outdoes one from a plan. Heights that are the same
+// where the slope is not belong to a level ceiling; that one is as high where nobody has measured.
+func (p *roofPlan) against(r *geometry.Room, known []reading, roof observation.Provenance) *against {
+	at := map[plane.P2][]reading{}
+	var places []plane.P2
+	for _, x := range known {
+		if x.recorded == observation.Survey || x.recorded == observation.Plan && roof != observation.Survey {
+			if at[x.at] == nil {
+				places = append(places, x.at)
+			}
+			at[x.at] = append(at[x.at], x)
+		}
+	}
+	if len(places) == 0 {
+		return nil
+	}
+	var worst *against
+	compare := func(x *reading, q plane.P2) {
+		if under := p.underside(q); under < x.ceiling-x.leeway && (worst == nil || x.ceiling-under > worst.known-worst.slope) {
+			worst = &against{x.value, under - x.floor}
+		}
+	}
+	low, high := math.Inf(1), math.Inf(-1)
+	lowest, highest := math.Inf(1), math.Inf(-1)
+	var one *reading
+	leeway := roofTolerance
+	for _, q := range places {
+		x := strongest(at[q])
+		compare(x, q)
+		low, high = min(low, x.ceiling), max(high, x.ceiling)
+		lowest, highest = min(lowest, p.underside(q)), max(highest, p.underside(q))
+		if leeway = max(leeway, x.leeway); one == nil || x.ceiling < one.ceiling {
+			one = x
+		}
+	}
+	if r.Ceiling != nil && r.Ceiling.Kind == "level" && high-low <= leeway && highest-lowest > 2*leeway {
+		for _, q := range r.Polygon {
+			compare(one, q)
+		}
+	}
+	return worst
+}
+
 func (c *cutRoom) called(lang string) string { return cmp.Or(c.Names[lang], colorOf(c.Name), c.ID) }
 
 func metresIn(mm float64, lang string) string {
-	text := strconv.FormatFloat(mm/1000, 'f', 2, 64)
+	text := strconv.FormatFloat(max(mm, 0)/1000, 'f', 2, 64)
 	if lang == "de" {
 		text = strings.Replace(text, ".", ",", 1)
 	}
 	return text
 }
 
-// better is the stronger of two classes; the empty one says nothing.
-func better(a, b observation.Provenance) observation.Provenance {
-	switch {
-	case a == "" || a == b:
-		return b
-	case b == "":
-		return a
-	case observation.Weakest(a, b) == a:
-		return b
-	}
-	return a
-}
-
 var roofClass = map[string]observation.Provenance{"survey": observation.Survey, "plan": observation.Plan, "assumption": observation.Assumed}
 
-// against are the rooms whose ceiling somebody has measured or read off a plan, and that these heights would cut all the
-// same. Only a measured roof outdoes a ceiling from a plan; nothing outdoes a measured one.
-func (a *RoofArgs) against(rooms []cutRoom) (result []cutRoom) {
+// known is how well the heights of the roof are known.
+func (a *RoofArgs) known() observation.Provenance {
 	var classes []observation.Provenance
 	for _, name := range []string{RoofEaves, RoofRidge, RoofPitch} {
 		if v, ok := a.Values[name]; ok {
 			classes = append(classes, roofClass[v.Source])
 		}
 	}
-	roof := observation.Weakest(classes...)
-	for _, r := range rooms {
-		if r.ceiling == observation.Survey || r.ceiling == observation.Plan && roof != observation.Survey {
-			result = append(result, r)
-		}
-	}
-	return result
+	return observation.Weakest(classes...)
 }
 
 // presentRoof is the roof of the building, and what the form knows about it.
@@ -571,6 +721,13 @@ func (j *job) presentRoof(b *building.Building) (*building.Element, *PresentRoof
 	r := &PresentRoof{ID: e.ID, Name: cmp.Or(e.Names[lang], colorOf(e.Name), i18n.T(lang, "Roof"))}
 	choice, _ := e.Props[roofChoice].(map[string]any)
 	word := func(key string) string { s, _ := choice[key].(string); return s }
+	if walls, _ := choice["walls"].([]any); len(walls) > 0 {
+		for _, x := range walls {
+			if id, ok := x.(string); ok {
+				r.raised = append(r.raised, id)
+			}
+		}
+	}
 	a := &RoofArgs{Shape: word("shape"), Heights: word("heights"), From: word("from"), Over: word("over"), Values: map[string]RoofValue{}}
 	planes := map[string]int{RoofGable: 2, RoofShed: 1}[a.Shape]
 	if len(roofs) > 1 || planes == 0 || len(e.Planes) != planes || e.Placement != nil || a.Heights != RoofInside && a.Heights != RoofOutside {
@@ -611,16 +768,14 @@ func (j *job) presentRoof(b *building.Building) (*building.Element, *PresentRoof
 				others = append(others, o)
 			}
 		}
+		if len(others) == 0 {
+			others = rows[name] // the form keeps one row for a value; a second one that says otherwise is not its own
+		}
 		for i, o := range others {
 			if valueOf(o) != valueOf(others[max(i-1, 0)]) {
 				return e, r, nil
 			}
-		}
-		if x := cmp.Or(len(others), len(rows[name])); x > 0 {
-			if len(others) == 0 {
-				others = rows[name]
-			}
-			a.Values[name] = valueOf(others[x-1])
+			a.Values[name] = valueOf(o)
 		}
 	}
 	if a.check() != nil {
@@ -719,11 +874,10 @@ func (j *job) roofPage(now *state) (*Result, error) {
 					v := rows[id][0].Value
 					present.Moved = present.Moved || plane.Dist3(p.points[i], plane.P3{v[0], v[1], v[2]}) > 20
 				}
-				cut, _ := base.cuts(now, p)
+				cut, _ := base.cuts(now, p, present.Args.known())
 				lang := i18n.Language(j.Input.Tool.Language)
-				against := present.Args.against(cut)
 				for _, r := range cut {
-					if slices.Contains(against, r) {
+					if r.against != nil {
 						present.Against = append(present.Against, r.called(lang))
 					} else {
 						present.Sloping = append(present.Sloping, r.called(lang))
@@ -758,14 +912,14 @@ func (j *job) roofWrite(ctx context.Context, now *state) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	cut, below := base.cuts(now, plan)
+	cut, below := base.cuts(now, plan, args.known())
 	if below {
 		return nil, fault.New(fault.Usage, "values", "the roof would end below the ceiling of the rooms; check the heights and the floor they count from")
 	}
-	if against := args.against(cut); len(against) > 0 {
-		r, lang := against[0], i18n.Language(j.Input.Tool.Language)
-		return nil, fault.New(fault.Usage, r.ID, "the ceiling of %s is known to be %s m high, and this roof would cut through it. Check the heights and the side of the eaves; a ceiling that was measured stays as it is",
-			harmlessText(r.called(lang)), metresIn(r.measured, lang))
+	if i := slices.IndexFunc(cut, func(r cutRoom) bool { return r.against != nil }); i >= 0 {
+		r, lang := cut[i], i18n.Language(j.Input.Tool.Language)
+		return nil, fault.New(fault.Usage, r.ID, "the ceiling of %s is known to be %s m high, and this roof would leave only %s m at one corner. Check the heights and the side of the eaves; a ceiling that was measured stays as it is",
+			harmlessText(r.called(lang)), metresIn(r.against.known, lang), metresIn(r.against.slope, lang))
 	}
 	choice := fields("shape", args.Shape, "heights", args.Heights, "from", cmp.Or(args.From, base.top.ID), "over", base.page.Over)
 
@@ -779,6 +933,16 @@ func (j *job) roofWrite(ctx context.Context, now *state) (*Result, error) {
 		if !keep && present.Carries {
 			return nil, fault.New(fault.Usage, old.ID, "solar panels, windows or gutters are on this roof. Remove them before you give it another shape or other eaves")
 		}
+	}
+	before, raised := "", []string(nil)
+	if old != nil {
+		before, raised = present.Args.Over, present.raised
+	}
+	if raised, err = b.reach(base.under, cut, before, raised); err != nil {
+		return nil, err
+	}
+	if len(raised) > 0 {
+		choice.Set("walls", fields("walls", raised).Get("walls"))
 	}
 	if old == nil {
 		if id, ids, err = b.newRoof(args.Shape, len(plan.points), choice); err != nil {
@@ -798,13 +962,6 @@ func (j *job) roofWrite(ctx context.Context, now *state) (*Result, error) {
 		if ids, err = b.reshape(id, ids, args.Shape, len(plan.points), choice); err != nil {
 			return nil, err
 		}
-	}
-	before := ""
-	if old != nil {
-		before = present.Args.Over
-	}
-	if err := b.reach(base.under, cut, before); err != nil {
-		return nil, err
 	}
 	b.roofRows(id, ids, &args, plan, observation.Provenance(base.page.Basis), rows)
 
@@ -846,7 +1003,7 @@ func (b *roomBuilder) held(model *building.Building, id string, ids []string) (b
 	place := func(text string) bool { return slices.Contains(ids, text) || strings.HasPrefix(text, id+"/") }
 	for _, s := range model.Sessions {
 		for _, o := range s.Rows { // replaced ones too: they are the history of somebody else
-			if o.Instrument != roofWriter && slices.ContainsFunc(append(o.Mentioned(), o.Target.ID), place) {
+			if (o.Instrument != roofWriter || o.Kind != observation.Coordinate) && slices.ContainsFunc(append(o.Mentioned(), o.Target.ID), place) {
 				return true, nil
 			}
 		}
@@ -976,9 +1133,10 @@ func (b *roomBuilder) newRoof(shape string, corners int, choice *canon.Node) (id
 
 // reach lets the outer walls of the storeys under the roof go up to it, and the ceilings that it cuts follow it. A wall
 // or a ceiling that somebody has described otherwise stays. Below another storey a wall goes up only where it stands
-// free. Walls of a storey that the roof lay over before, and does not any more, end at their storey again.
-// before is the storey whose outline it covered.
-func (b *roomBuilder) reach(storeys []string, rooms []cutRoom, before string) error {
+// free. Walls of a storey that the roof lay over before, and does not any more, end at their storey again, unless somebody
+// else has raised them. before is the storey whose outline it covered; raised are the walls that the form has raised, and
+// what comes back are those that it has raised now.
+func (b *roomBuilder) reach(storeys []string, rooms []cutRoom, before string, raised []string) (now []string, err error) {
 	order, lowest := map[string]int{}, math.MaxInt
 	for _, s := range b.now.result.Geometry.Storeys {
 		if order[s.ID] = s.Order; s.ID == before {
@@ -992,7 +1150,7 @@ func (b *roomBuilder) reach(storeys []string, rooms []cutRoom, before string) er
 		}
 		path, root, err := b.storeyFile(s.ID)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		b.root = root
 		for _, w := range s.Walls {
@@ -1002,7 +1160,12 @@ func (b *roomBuilder) reach(storeys []string, rooms []cutRoom, before string) er
 			switch {
 			case under && w.Top == "":
 				b.item("walls", w.ID).Set("top", canon.NewString("roof"))
-			case !under && w.Top == "roof":
+				now = append(now, w.ID)
+			case w.Top == "roof" && slices.Contains(raised, w.ID):
+				if under {
+					now = append(now, w.ID)
+					continue
+				}
 				b.item("walls", w.ID).Delete("top")
 			default:
 				continue
@@ -1019,7 +1182,8 @@ func (b *roomBuilder) reach(storeys []string, rooms []cutRoom, before string) er
 			}
 		}
 	}
-	return nil
+	slices.Sort(now)
+	return now, nil
 }
 
 // roofRows writes what somebody gave and the corners that follow from it. A row that says the same stays.
