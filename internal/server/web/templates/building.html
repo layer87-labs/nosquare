@@ -5,8 +5,8 @@
     <p class="muted small">{{with .Data.Shown.Info}}{{.Storeys}} {{if eq .Storeys 1}}{{$.T "buildings.storey"}}{{else}}{{$.T "buildings.storeys"}}{{end}}{{if .Rooms}} · {{.Rooms}} {{if eq .Rooms 1}}{{$.T "buildings.room"}}{{else}}{{$.T "buildings.rooms"}}{{end}} · {{$.Area .NetArea 1}} {{$.T "building.area"}} · {{.Observations}} {{$.T "building.observations"}}{{end}}{{end}}</p></div>
 </div>
 {{if .Data.Shown.Info.Rooms}}<nav class="ways" aria-label="{{.T "ways.label"}}">
-  <a class="card" href="/buildings/{{$b.ID}}/sheets"><strong>{{.T "ways.measure"}}</strong><small>{{.T "ways.measure_about"}}</small></a>
-  <a class="card" href="/buildings/{{$b.ID}}/found"><strong>{{.T "ways.line"}}</strong><small>{{.T "ways.line_about"}}</small></a>
+  <a class="card" href="/buildings/{{$b.ID}}/sheets">{{if $b.CanWrite}}<strong>{{.T "ways.measure"}}</strong><small>{{.T "ways.measure_about"}}</small>{{else}}<strong>{{.T "sheets.title"}}</strong>{{end}}</a>
+  <a class="card" href="/buildings/{{$b.ID}}/found">{{if $b.CanWrite}}<strong>{{.T "ways.line"}}</strong><small>{{.T "ways.line_about"}}</small>{{else}}<strong>{{.T "found.title"}}</strong>{{end}}</a>
   <a class="card" href="/buildings/{{$b.ID}}/boards"><strong>{{.T "ways.board"}}</strong><small>{{.T "ways.board_about"}}</small></a>
   <p><a href="/buildings/{{$b.ID}}/todo">{{.T "todo.title"}}</a>
     <a href="/buildings/{{$b.ID}}/quantities">{{.T "quantities.title"}}</a>
