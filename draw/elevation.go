@@ -75,6 +75,11 @@ func (v *standing) drawElevation() {
 		v.lines(s.visible(x.p, x.q, x.plane, -1), ink("A-GLAZING-SYMBOL", "hatch").dashed("hidden").of(x.id))
 	}
 	low, high := v.bounds()
+	if low[0] > high[0] { // everything lies below the ground, as in a house of which only the cellar is known
+		for _, p := range v.m.extent() {
+			low[0], high[0] = min(low[0], v.frame.s(p)), max(high[0], v.frame.s(p))
+		}
+	}
 	if v.m.around {
 		first := len(v.Items)
 		v.surroundings(-50, v.m.silhouette(faces), shape{}, false)

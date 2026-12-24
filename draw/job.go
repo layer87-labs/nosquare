@@ -120,8 +120,8 @@ func (m *Model) jobs(r Request) ([]job, error) {
 				add(func(m *Model) *drawing { return m.elevationDrawing(v, scale) })
 			}
 		case "site":
-			if !whole && len(m.roofs) == 0 && !slices.ContainsFunc(m.g.Storeys, func(s *geometry.Storey) bool { return len(m.outlines(s)) > 0 }) {
-				continue // nothing measured so far says where the house ends
+			if !m.hasOutline() && (!whole || m.emptyPlot()) {
+				continue // nothing measured so far says where the house or its garden ends
 			}
 			add(func(m *Model) *drawing {
 				m.around = whole
