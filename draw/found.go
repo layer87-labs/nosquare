@@ -207,7 +207,6 @@ func (w *roomWall) foundLines(c *Canvas) {
 // lostLines is the note about the found lines of a storey, or of one of its rooms, whose place is not known. For a room
 // those in the walls of the room behind count as well.
 func (m *Model) lostLines(storey, room string) []string {
-	const most = 20
 	var lines []string
 	add := func(number int, name string) {
 		lines = append(lines, m.t.word["found"]+" "+strconv.Itoa(number)+" ("+name+")")
@@ -222,11 +221,17 @@ func (m *Model) lostLines(storey, room string) []string {
 			add(f.Number, f.RoomName)
 		}
 	}
+	return m.warning("found_lost", lines)
+}
+
+// warning is a note that names found lines, the first of them when there are many.
+func (m *Model) warning(note string, lines []string) []string {
+	const most = 20
 	if len(lines) == 0 {
 		return nil
 	}
 	if more := len(lines) - most; more > 0 {
 		lines = append(lines[:most], m.t.fill("found_more", "count", strconv.Itoa(more)))
 	}
-	return []string{m.t.fill("found_lost", "lines", strings.Join(lines, ", "))}
+	return []string{m.t.fill(note, "lines", strings.Join(lines, ", "))}
 }

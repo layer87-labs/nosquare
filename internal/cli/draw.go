@@ -163,7 +163,7 @@ func (a *app) geometryOf(ctx context.Context, source string) (g *geometry.Geomet
 		return nil, "", "", err
 	}
 	// the way through the file format makes sure that a drawing shows what every other reader gets
-	board.Attach(b, r)
+	board.AttachIn(cmp.Or(a.lang, b.Config.Locale), b, r)
 	data, err := canon.JSON(r.Geometry)
 	if err != nil {
 		return nil, "", "", err

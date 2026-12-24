@@ -3,6 +3,7 @@ package board
 import (
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
@@ -79,13 +80,16 @@ func locate(b *building.Building, points map[string]*geometry.Point, f *building
 func OnWall(length, along float64) bool { return along >= -50 && along <= length+50 }
 
 // Attach puts the found lines of a building into its geometry, for the 3D view and the drawings.
-func Attach(b *building.Building, r *geometry.Result) {
-	r.Geometry.Found, r.Geometry.FoundUnplaced, r.Geometry.FoundBehind = overlay(b, r)
+func Attach(b *building.Building, r *geometry.Result) { AttachIn(b.Config.Locale, b, r) }
+
+// AttachIn is Attach with the names of rooms in one language, as far as they have one.
+func AttachIn(language string, b *building.Building, r *geometry.Result) {
+	r.Geometry.Found, r.Geometry.FoundUnplaced, r.Geometry.FoundBehind = overlay(language, b, r)
 }
 
 // overlay are the found lines with their places, the places that cannot be worked out, and the rooms behind their walls.
 // A line without any place is only among the latter two; check reports places that do not fit their wall.
-func overlay(b *building.Building, g *geometry.Result) (result []*geometry.Found, unplaced []geometry.FoundUnplaced, across []geometry.FoundBehind) {
+func overlay(language string, b *building.Building, g *geometry.Result) (result []*geometry.Found, unplaced []geometry.FoundUnplaced, across []geometry.FoundBehind) {
 	if len(b.Found) == 0 {
 		return nil, nil, nil
 	}
@@ -137,6 +141,8 @@ func overlay(b *building.Building, g *geometry.Result) (result []*geometry.Found
 		}
 		return floor, top
 	}
+	seen, warned := map[geometry.FoundUnplaced]bool{}, map[geometry.FoundBehind]bool{}
+	walls := map[string][]string{} // the rooms behind them: many lines are found on the same few walls
 	for _, f := range b.Found {
 		out := &geometry.Found{ID: f.ID, Number: f.Number(), Kind: f.Kind, Look: f.Look, Color: f.Color, Size: f.Size,
 			Live: f.Live, By: f.By, Date: f.Date, Guess: f.Guess, Note: f.Note, OpenStart: f.From == "", OpenEnd: f.To == ""}
@@ -160,13 +166,20 @@ func overlay(b *building.Building, g *geometry.Result) (result []*geometry.Found
 			if lost.Storey == "" || slices.ContainsFunc(places, func(p Place) bool { return p.Spot == i }) {
 				continue
 			}
-			lost.RoomName = name(b.Room(spot.Room).Named, b.Config.Locale, spot.Room)
-			if !slices.Contains(unplaced, lost) {
-				unplaced = append(unplaced, lost)
+			lost.RoomName = name(b.Room(spot.Room).Named, language, spot.Room)
+			if !seen[lost] {
+				seen[lost], unplaced = true, append(unplaced, lost)
 			}
-			for _, room := range behind(b, lost.Storey, spot) {
-				if other := (geometry.FoundBehind{Room: room, Number: lost.Number, RoomName: lost.RoomName}); !slices.Contains(across, other) {
-					across = append(across, other)
+			wall := strings.Join(append([]string{spot.Room}, spot.Edge...), " ")
+			rooms, known := walls[wall]
+			if !known {
+				rooms = behind(b, lost.Storey, spot)
+				walls[wall] = rooms
+			}
+			for _, room := range rooms {
+				other := geometry.FoundBehind{Room: room, Number: lost.Number, RoomName: lost.RoomName}
+				if !warned[other] {
+					warned[other], across = true, append(across, other)
 				}
 			}
 		}

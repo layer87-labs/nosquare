@@ -102,6 +102,10 @@ func TestTheSheetOfTheRoomBehindWarnsToo(t *testing.T) {
 			t.Errorf("%s lacks %q: %s", room, want, notes)
 		}
 	}
+	board.AttachIn("de", b, r)
+	if notes := notesOf(t, r.Geometry, Request{Types: []string{"room"}, Room: "r-utility", Scale: 50}); !strings.Contains(notes, "Found 7 (Küche)") {
+		t.Errorf("the kitchen has a German name: %s", notes)
+	}
 	if notes := notesOf(t, r.Geometry, Request{Types: []string{"room"}, Room: "r-study", Scale: 50}); strings.Contains(notes, "WARNING") {
 		t.Errorf("the study has no wall in common with the kitchen: %s", notes)
 	}
