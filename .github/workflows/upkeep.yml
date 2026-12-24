@@ -1,11 +1,13 @@
 name: upkeep
 
-# What nobody should have to think of. Every day: is there a known problem in the released image that main no longer has?
-# Then there is a release. Is there one that stays? Then there is one issue. Is there a new patch version of Go? Then it
-# comes in. On Mondays, and by hand, what has gathered in the changelog is proposed as a release.
+# What nobody should have to think of. Twice a day: is there a known problem in the released image that main no longer
+# has? Then there is a release. Is there one that stays? Then there is one issue. Is there a new patch version of Go? Then
+# it comes in. Did something fail that runs by itself? Then an issue says so, and a release that got stuck is started
+# again. On Monday mornings, and by hand, what has gathered in the changelog is proposed as a release.
 on:
   schedule:
-    - cron: "23 4 * * *"
+    - cron: "23 4 * * *" # after Dependabot, see dependabot.yml
+    - cron: "23 16 * * *" # what was merged in the morning goes out on the same day
   workflow_dispatch:
     inputs:
       version:
@@ -73,8 +75,9 @@ jobs:
       - id: when
         env:
           EVENT: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
         run: |
-          if [ "$EVENT" = workflow_dispatch ] || [ -s "$RUNNER_TEMP/report/solved.md" ] || [ "$(date -u +%u)" = 1 ]; then
+          if [ "$EVENT" = workflow_dispatch ] || [ -s "$RUNNER_TEMP/report/solved.md" ] || [ "$(date -u +%u) $SCHEDULE" = "1 23 4 * * *" ]; then
             if [ -s "$RUNNER_TEMP/report/solved.md" ] || go run ./internal/cmd/upkeep waiting; then echo "release=true" >> "$GITHUB_OUTPUT"; fi
           fi
       - id: relctl
@@ -99,7 +102,8 @@ jobs:
 
   # Writes. A new version of Go comes in also when looking has failed. The pull requests are opened by an app that may do
   # nothing else and has no stored key: GitHub gives its token only to this workflow on main. Checks of pull requests that
-  # a workflow opens with its own token run only after somebody has allowed them; without the app it is like that here.
+  # a workflow opens with its own token run only after somebody has allowed them; without the app it is like that here, and
+  # a comment asks for it. Starting ci by hand does not help: such a run does not count for the rule of main.
   act:
     needs: look
     if: "!cancelled() && github.ref == 'refs/heads/main'"
@@ -124,21 +128,26 @@ jobs:
           go-version-file: go.mod
           cache: false
       - run: go build -o "$RUNNER_TEMP/upkeep" ./internal/cmd/upkeep
+      - env:
+          LOOK: ${{ needs.look.result }}
+        run: '"$RUNNER_TEMP/upkeep" failed -look "$LOOK" ci.yml merge.yml release.yml upkeep.yml'
+      - if: "!cancelled()"
+        run: '"$RUNNER_TEMP/upkeep" resume'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        if: needs.look.result == 'success'
+        if: "!cancelled() && needs.look.result == 'success'"
         with:
           name: report
           path: ${{ runner.temp }}/report
-      - if: needs.look.result == 'success'
+      - if: "!cancelled() && needs.look.result == 'success'"
         run: '"$RUNNER_TEMP/upkeep" issue "$RUNNER_TEMP/report/open.md"'
       - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: app
-        if: vars.UPKEEP_CLIENT_ID != ''
+        if: "!cancelled() && vars.UPKEEP_CLIENT_ID != ''"
         with:
           client-id: ${{ vars.UPKEEP_CLIENT_ID }}
           permission-contents: write
           permission-pull-requests: write
-      - if: needs.look.outputs.version != ''
+      - if: "!cancelled() && needs.look.outputs.version != ''"
         env:
           GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
           VERSION: ${{ needs.look.outputs.version }}

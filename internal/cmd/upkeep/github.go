@@ -5,8 +5,10 @@ import (
 	"cmp"
 	"crypto/sha1" // as git does
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
+	"net/url"
 	"os"
 	"os/exec"
 	"slices"
@@ -18,7 +20,8 @@ import (
 // github talks to the repository with the program gh, which has the token of the workflow.
 type github struct{ repo string }
 
-func gh(input any, args ...string) ([]byte, error) {
+// gh is a variable so that the tests can stand in for GitHub.
+var gh = func(input any, args ...string) ([]byte, error) {
 	command := exec.Command("gh", args...)
 	var problem bytes.Buffer
 	command.Stderr = &problem
@@ -285,17 +288,40 @@ func (hub github) close(p pull) error {
 
 const needsPerson = "needs a person"
 
-// askPerson says once why a pull request is not merged by itself.
+// askPerson says why a pull request is not merged by itself, once for each reason: a second one must not be lost because
+// there was a first.
 func (hub github) askPerson(p pull, reason string) error {
-	if slices.Contains(p.Labels, needsPerson) {
-		return nil
-	}
+	return hub.tell(p, "This is not merged by itself: "+reason)
+}
+
+func (hub github) tell(p pull, body string) error {
 	issue := fmt.Sprintf("issues/%d/", p.Number)
-	if err := hub.send("POST", issue+"labels", map[string][]string{"labels": {needsPerson}}); err != nil {
+	if !slices.Contains(p.Labels, needsPerson) {
+		if err := hub.send("POST", issue+"labels", map[string][]string{"labels": {needsPerson}}); err != nil {
+			return err
+		}
+	}
+	pages, err := get[[]struct {
+		User login  `json:"user"`
+		Body string `json:"body"`
+	}](hub, issue+"comments?per_page=100")
+	if err != nil {
 		return err
 	}
-	return hub.send("POST", issue+"comments", map[string]string{"body": "This is not merged by itself: " + reason})
+	for _, c := range slices.Concat(pages...) {
+		if own(c.User.Login) && strings.TrimSpace(c.Body) == strings.TrimSpace(body) {
+			return nil
+		}
+	}
+	return hub.send("POST", issue+"comments", map[string]string{"body": body})
 }
+
+// allowChecks is said when a pull request is opened with the token of a workflow. GitHub then keeps its checks back, and
+// nothing in the repository may let them run: checks that a workflow starts itself do not count for the rule of main.
+const allowChecks = "The checks wait for you: read the change, then press **Approve workflows to run** at the bottom of this page. " +
+	"When they are green, this is merged within the hour, unless another comment here says that it waits for something else.\n\n" +
+	"The button is not needed when `upkeep` has its own GitHub app: " +
+	"https://github.com/layer87-labs/nosquare/blob/main/docs/architecture.md#what-happens-without-a-person"
 
 // proposal is a pull request that is opened here.
 type proposal struct {
@@ -305,8 +331,8 @@ type proposal struct {
 
 // propose opens a pull request with one commit, which GitHub signs. An older proposal of the same kind is closed. A branch
 // that is there already means that this has been proposed. The checks run like for any other pull request; opened with the
-// token of a workflow, somebody has to allow them first.
-func (hub github) propose(p proposal) error {
+// token of a workflow, somebody has to allow them first and is told so.
+func (hub github) propose(p proposal) (err error) {
 	base, err := head() // the files come from this commit of main
 	if err != nil {
 		return err
@@ -325,6 +351,12 @@ func (hub github) propose(p proposal) error {
 	if err := hub.send("POST", "git/refs", map[string]string{"ref": "refs/heads/" + p.Head, "sha": base}); err != nil {
 		return err
 	}
+	opened := false
+	defer func() {
+		if err != nil && !opened { // a branch alone would look like a proposal and prevent the next attempt
+			err = errors.Join(err, hub.send("DELETE", "git/refs/heads/"+p.Head, struct{}{}))
+		}
+	}()
 	if err := hub.commit(p, base); err != nil {
 		return err
 	}
@@ -340,16 +372,28 @@ func (hub github) propose(p proposal) error {
 		}
 	}
 	out, err := gh(map[string]string{"title": p.Title, "body": p.Body, "head": p.Head, "base": "main"},
-		"api", "repos/"+hub.repo+"/pulls", "--input", "-", "--jq", ".number")
+		"api", "repos/"+hub.repo+"/pulls", "--input", "-")
 	if err != nil {
 		return err
 	}
-	number := strings.TrimSpace(string(out))
-	fmt.Println("opened", number, p.Title)
-	if p.Label == "" {
-		return nil
+	opened = true
+	var made struct {
+		Number int   `json:"number"`
+		User   login `json:"user"`
 	}
-	return hub.send("POST", "issues/"+number+"/labels", map[string][]string{"labels": {p.Label}})
+	if err := json.Unmarshal(out, &made); err != nil {
+		return err
+	}
+	fmt.Println("opened", made.Number, p.Title)
+	if p.Label != "" {
+		if err := hub.send("POST", fmt.Sprintf("issues/%d/labels", made.Number), map[string][]string{"labels": {p.Label}}); err != nil {
+			return err
+		}
+	}
+	if made.User.Login != actions {
+		return nil // the app: its checks run
+	}
+	return hub.tell(pull{Number: made.Number}, allowChecks)
 }
 
 func (hub github) commit(p proposal, base string) error {
@@ -373,27 +417,33 @@ func (hub github) commit(p proposal, base string) error {
 	return err
 }
 
-const issueTitle = "A known problem in the image has not been solved by itself"
+// notice is an issue that exists as long as there is something to say.
+type notice struct{ title, label, done string }
 
-// keepIssue keeps one issue about open problems: opened, brought up to date, and closed when there is nothing to say.
-func (hub github) keepIssue(text string) error {
+var (
+	problems = notice{"A known problem in the image has not been solved by itself", "security", "Solved on main."}
+	failures = notice{"Something that should run by itself has failed", needsPerson, "It works again."}
+)
+
+// keepIssue keeps one issue of a kind: opened, brought up to date, and closed when there is nothing to say.
+func (hub github) keepIssue(n notice, text string) error {
 	type issue struct {
 		Number int    `json:"number"`
 		Title  string `json:"title"`
 		Body   string `json:"body"`
 	}
-	pages, err := get[[]issue](hub, "issues?state=open&creator=github-actions%5Bbot%5D&labels=security&per_page=100")
+	pages, err := get[[]issue](hub, "issues?state=open&creator=github-actions%5Bbot%5D&labels="+url.QueryEscape(n.label)+"&per_page=100")
 	if err != nil {
 		return err
 	}
 	for _, i := range slices.Concat(pages...) {
-		if i.Title != issueTitle {
+		if i.Title != n.title {
 			continue
 		}
 		path := fmt.Sprintf("issues/%d", i.Number)
 		switch {
 		case text == "":
-			if err := hub.send("POST", path+"/comments", map[string]string{"body": "Solved on main."}); err != nil {
+			if err := hub.send("POST", path+"/comments", map[string]string{"body": n.done}); err != nil {
 				return err
 			}
 			return hub.send("PATCH", path, map[string]string{"state": "closed"})
@@ -405,5 +455,5 @@ func (hub github) keepIssue(text string) error {
 	if text == "" {
 		return nil
 	}
-	return hub.send("POST", "issues", map[string]any{"title": issueTitle, "body": text, "labels": []string{"security"}})
+	return hub.send("POST", "issues", map[string]any{"title": n.title, "body": text, "labels": []string{n.label}})
 }

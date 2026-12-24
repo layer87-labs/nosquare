@@ -107,6 +107,8 @@ func TestOnlyOwnPullRequestsAreMerged(t *testing.T) {
 		"signed by a person":    {func(p *pull) { p.Commits[0].Committer = "somebody" }, person},
 		"a newer commit":        {func(p *pull) { p.SHA = "c" }, wait},
 		"no checks":             {func(p *pull) { p.Checks = nil }, wait},
+		"waiting for approval":  {func(p *pull) { p.Checks = []check{{"CodeQL", 2, "completed", "success"}} }, wait},
+		"only a draft was seen": {func(p *pull) { p.Checks[0].Name = "ci ok (draft)" }, wait},
 		"the app of others":     {func(p *pull) { p.Author, p.Commits[0].Author = "other[bot]", "other[bot]" }, ignore},
 		"another one needed":    {func(p *pull) { p.Needed = "check" }, wait},
 		"checks of others":      {func(p *pull) { p.Checks[0].App = 1 }, wait},

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"regexp"
@@ -125,13 +126,14 @@ func checks(all []check, needed string) (verdict, string) {
 	for _, c := range all {
 		latest[fmt.Sprint(c.App, " ", c.Name)] = c
 	}
-	for _, c := range latest {
-		if c.Status == "completed" && !slices.Contains([]string{"success", "skipped", "neutral"}, c.Conclusion) {
+	names := slices.Sorted(maps.Keys(latest)) // the reason is always the same one
+	for _, name := range names {
+		if c := latest[name]; c.Status == "completed" && !slices.Contains([]string{"success", "skipped", "neutral"}, c.Conclusion) {
 			return person, "a check failed: " + c.Name
 		}
 	}
-	for _, c := range latest {
-		if c.Status != "completed" {
+	for _, name := range names {
+		if c := latest[name]; c.Status != "completed" {
 			return wait, "a check is running: " + c.Name
 		}
 	}
@@ -262,6 +264,9 @@ func sameThings(f file, read func(string) (step, bool)) string {
 			continue
 		}
 		s, ok := read(line[1:])
+		if !ok && strings.Contains(line, `"three": `) {
+			return f.Name + ": `three` draws the picture; look at a building in the browser before you merge it"
+		}
 		if !ok {
 			return fmt.Sprintf("%s: `%s`", f.Name, strings.TrimSpace(line[1:]))
 		}
