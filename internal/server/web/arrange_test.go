@@ -137,3 +137,24 @@ func TestTheAnswerHasAPicture(t *testing.T) {
 		t.Error(problem)
 	}
 }
+
+// Who has one room is asked nothing about a house, and reads that the AI can move furniture.
+func TestABuildingOfOneRoom(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	house := ada.flat(t)
+	sheets := ada.get("/buildings/" + house + "/sheets").Body
+	for text, want := range map[string]bool{`<details class="whole"><summary>Measuring sheet for outside`: true, "Only certain rooms": false} {
+		if strings.Contains(sheets, text) != want {
+			t.Errorf("with one room %q: %v", text, !want)
+		}
+	}
+	if page := ada.get("/buildings/" + house).Body; !strings.Contains(page, "It can also try furniture.") {
+		t.Error("nobody says that furniture can be tried")
+	}
+	large, _ := ada.create("detached-house")
+	if sheets := ada.get("/buildings/" + large + "/sheets").Body; !strings.Contains(sheets, "Only certain rooms") || !strings.Contains(sheets, "<h2>Measuring sheet for outside") {
+		t.Error("a house has lost its choice of rooms or its sheet for outside")
+	}
+}

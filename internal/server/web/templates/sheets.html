@@ -8,22 +8,22 @@
   <h2>{{.T "sheets.make"}}</h2>
   <p class="muted">{{.T "sheets.about"}}</p>
   <form method="get" action="/buildings/{{$b.ID}}/sheets/pdf" class="stack">
-    <label>{{.T "sheets.storey"}} <select name="storey"><option value="">{{.T "sheets.all_storeys"}}</option>{{range .Data.Storeys}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
+    {{if gt .Data.Rooms 1}}<label>{{.T "sheets.storey"}} <select name="storey"><option value="">{{.T "sheets.all_storeys"}}</option>{{range .Data.Storeys}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
     <details class="choice"><summary>{{.T "sheets.rooms"}}</summary>
       <p class="hint">{{.T "sheets.rooms_about"}}</p>
       {{range .Data.Storeys}}{{if .Rooms}}<fieldset class="ticks grid"><legend>{{.Name}}</legend>
-        {{range .Rooms}}<label class="tick"><input type="checkbox" name="room" value="{{.ID}}"><span>{{.Name}}</span></label>{{end}}</fieldset>{{end}}{{end}}</details>
+        {{range .Rooms}}<label class="tick"><input type="checkbox" name="room" value="{{.ID}}"><span>{{.Name}}</span></label>{{end}}</fieldset>{{end}}{{end}}</details>{{end}}
     <label class="tick"><input type="checkbox" name="everything" value="on"><span>{{.T "sheets.everything"}} <small>{{.T "sheets.everything_about"}}</small></span></label>
     <div class="pair"><button class="btn{{if not .Data.New}} primary{{end}}">{{.T "sheets.download"}}</button></div>
   </form>
 </section>
 <section class="card" id="outside">
-  <h2>{{.T "sheets.outside"}}</h2>
+  {{$one := eq .Data.Rooms 1}}{{if $one}}<details class="whole"><summary>{{.T "sheets.outside"}}</summary>{{else}}<h2>{{.T "sheets.outside"}}</h2>{{end}}
   <p class="muted">{{.T "sheets.outside_about"}}</p>
   <form method="get" action="/buildings/{{$b.ID}}/sheets/pdf" class="stack"><input type="hidden" name="outside" value="on">
     <label class="tick"><input type="checkbox" name="everything" value="on"><span>{{.T "sheets.everything"}} <small>{{.T "sheets.everything_about"}}</small></span></label>
     <div class="pair"><button class="btn">{{.T "sheets.download"}}</button></div>
-  </form>
+  </form>{{if $one}}</details>{{end}}
 </section>
 {{if $b.CanWrite}}<section class="card" id="upload">
   <h2>{{.T "sheets.return"}}</h2>
