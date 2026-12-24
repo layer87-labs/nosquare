@@ -1,95 +1,109 @@
-# Every setting is explained in docs/operations.md.
+# The settings people change are on top. Every one of the server itself: docs/operations.md in the repository.
 
-image:
-  repository: ghcr.io/layer87-labs/nosquare
-  tag: ""      # default: appVersion
-  digest: ""   # sha256:..., wins over the tag
-  pullPolicy: IfNotPresent
-imagePullSecrets: []
+baseURL: "" # required: the address people type, https:// and without a path
 
-# One is enough for hundreds of people. Rate limits are counted per replica.
-replicas: 1
-
-# The address people type. Required.
-baseURL: ""
-
-# Further NOSQUARE_* variables, for example:
+# NOSQUARE_* variables of the server, for example:
 #   NOSQUARE_ADMIN_EMAILS: you@example.org
 #   NOSQUARE_REGISTRATION: request
 #   NOSQUARE_TRUSTED_PROXIES: 10.0.0.0/8   # where the ingress controller connects from; required with ingress or httpRoute
 #   NOSQUARE_PRIVACY_URL: https://example.org/privacy
 #   NOSQUARE_IMPRINT_URL: https://example.org/imprint
-#   NOSQUARE_MCP: "false"      # no AI clients
-settings: {}
+#   NOSQUARE_MCP: "false"                  # no AI clients
+# Passwords and database URLs do not belong here, they come from Secrets.
+settings: {} # NOSQUARE_* variables by name
 
 database:
-  # Secret with the connection URL of the role that serves. It owns nothing.
-  serverSecret: {name: nosquare-database, key: server-url}
-  # Secret with the connection URL of the role that owns the tables. Only the migration gets it.
-  ownerSecret: {name: nosquare-database, key: owner-url}
+  # Existing Secret with the connection URL of the role that serves. It owns nothing.
+  serverSecret: {name: nosquare-database, key: server-url} # its Secret and key
+  # Existing Secret with the connection URL of the role that owns the tables. Only the migration gets it.
+  ownerSecret: {name: nosquare-database, key: owner-url} # its Secret and key
 
 smtp:
-  host: ""     # empty: no mail, people sign in with links of `nosquare admin login-link`
-  port: 587
-  tls: starttls  # starttls, tls or none
-  from: ""     # nosquare <nosquare@example.org>
-  # Secret with the keys username and password; empty for a relay without a login
-  secret: ""
+  host: ""      # mail relay; empty: no mail, people sign in with links of `nosquare admin login-link`
+  port: 587     # port of the relay
+  tls: starttls # starttls, tls or none
+  from: ""      # sender, such as: nosquare <nosquare@example.org>
+  secret: ""    # existing Secret with the keys username and password; empty for a relay without a login
+
+# Classic Ingress. Uploads need a body size of 5 MB and time-outs of 120 s at the proxy, see the README of the chart.
+ingress:
+  enabled: false  # create an Ingress for the host of baseURL
+  className: ""   # ingress class; empty: the default of the cluster
+  annotations: {} # annotations of the Ingress, for body size, time-outs or certificates
+  tlsSecret: ""   # Secret with the certificate; empty: TLS ends somewhere else
+
+# Gateway API, instead of an Ingress
+httpRoute:
+  enabled: false  # create an HTTPRoute for the host of baseURL
+  annotations: {} # annotations of the route
+  parentRefs: []  # the Gateway, such as [{name: gateway, namespace: gateway-system}]
+
+image:
+  repository: ghcr.io/layer87-labs/nosquare # image, or your mirror of it
+  tag: ""      # default: the version of the chart, pinned by digest in released charts
+  digest: ""   # sha256:..., wins over the tag
+  pullPolicy: IfNotPresent # when to pull
+imagePullSecrets: [] # Secrets for a private registry, such as [{name: registry}]
+
+# One is enough for hundreds of people. Rate limits are counted per replica.
+replicas: 1 # server pods
+
+# Used with more than one replica.
+podDisruptionBudget:
+  enabled: true     # keep the others serving while a node is drained
+  maxUnavailable: 1 # pods that may be away at a time
+topologySpreadConstraints: [] # spread the replicas; without a labelSelector the one of the server is added
 
 migration:
-  enabled: true
-  # Before anything else is installed or upgraded. Argo CD runs these hooks as PreSync.
-  annotations:
+  enabled: true # bring the database up to date before every install and upgrade
+  annotations: # hook annotations of the job; Argo CD runs them as PreSync
     helm.sh/hook: pre-install,pre-upgrade
     helm.sh/hook-weight: "0"
     helm.sh/hook-delete-policy: before-hook-creation
-  resources:
+  resources: # requests and limits of the migration job
     requests: {cpu: 20m, memory: 32Mi}
     limits: {memory: 128Mi}
 
 # Two computations at a time need up to 170 MB each beside the server; see docs/operations.md before lowering this.
-resources:
+resources: # requests and limits of the server; no CPU limit on purpose
   requests: {cpu: 50m, memory: 192Mi}
   limits: {memory: 512Mi}
-goMemoryLimit: 130MiB
+goMemoryLimit: 130MiB # memory the server itself aims for (GOMEMLIMIT)
+shutdownDelaySeconds: 5 # keep serving while the pod leaves the Service; Kubernetes 1.30 or later, 0: stop at once
 
 service:
-  type: ClusterIP
-  port: 80
-  annotations: {}
+  type: ClusterIP # type of the Service for pages and API
+  port: 80        # its port
+  annotations: {} # its annotations
 
-ingress:
-  enabled: false
-  className: ""
-  annotations: {}
-  tlsSecret: ""
-
-# Gateway API, instead of an ingress
-httpRoute:
-  enabled: false
-  parentRefs: []
+serviceAccount:
+  create: true    # an account of its own, without rights and without a token
+  name: ""        # default: the name of the release; with create: false an existing one
+  annotations: {} # annotations of the account
 
 networkPolicy:
-  enabled: true
-  # Who may reach the pages: the namespace or pods of the ingress controller. Required with ingress or httpRoute.
-  # Empty: everybody in the cluster.
-  ingressFrom: []
-  # Who may read /metrics. Empty: nobody.
-  metricsFrom: []
-  # Where database and mail relay are, as NetworkPolicy peers. Empty: any address on that port.
-  database: {to: [], port: 5432}
-  smtp: {to: []}
-  # HTTPS to public addresses, for the metadata documents of AI clients
-  https: true
+  enabled: true # deny everything but what is listed here
+  ingressFrom: [] # who may reach the pages: your ingress controller; required with ingress or httpRoute, empty: everybody
+  metricsFrom: []  # who may read /metrics on port 9090; empty: nobody
+  database: {to: [], port: 5432} # where the database is, as NetworkPolicy peers; empty: any address on that port
+  smtp: {to: []}   # where the mail relay is; empty: any address on smtp.port
+  dns: {to: []}    # where DNS is; empty: any address on port 53
+  https: true      # HTTPS to public addresses, for the metadata documents of AI clients
+  extraEgress: []  # further egress rules, as in a NetworkPolicy
+  migration: false # a policy for the migration job too, for namespaces that deny everything
 
 serviceMonitor:
-  enabled: false
-  labels: {}
-  interval: 60s
+  enabled: false # for the Prometheus operator
+  labels: {}     # labels your Prometheus selects by
+  interval: 60s  # how often it reads
 
-podAnnotations: {}
-podLabels: {}
-nodeSelector: {}
-tolerations: []
-affinity: {}
-priorityClassName: ""
+annotations: {}     # annotations of the Deployment
+podAnnotations: {}  # annotations of the server pods
+podLabels: {}       # labels of the server and migration pods
+nodeSelector: {}    # nodes the pods may run on
+tolerations: []     # taints the pods tolerate
+affinity: {}        # affinity of the pods
+priorityClassName: "" # priority class of the pods
+extraEnv: []        # further variables of the server and the migration, as in a container
+extraVolumes: []    # further volumes, such as the certificate authority of the database
+extraVolumeMounts: [] # where the server and the migration mount them

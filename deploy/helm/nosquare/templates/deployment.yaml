@@ -4,6 +4,9 @@ kind: Deployment
 metadata:
   name: {{ include "nosquare.name" . }}
   labels: {{- include "nosquare.labels" . | nindent 4 }}
+  {{- with .Values.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
 spec:
   replicas: {{ .Values.replicas }}
   selector:
@@ -21,7 +24,9 @@ spec:
       {{- end }}
     spec:
       {{- include "nosquare.podSecurity" . | nindent 6 }}
-      terminationGracePeriodSeconds: 30 # running requests get 20
+      serviceAccountName: {{ include "nosquare.serviceAccountName" . }}
+      # The wait before the stop, 20 s for running requests, and a margin.
+      terminationGracePeriodSeconds: {{ add 25 .Values.shutdownDelaySeconds }}
       containers:
         - name: nosquare
           image: {{ include "nosquare.image" . }}
@@ -30,25 +35,33 @@ spec:
           env:
             - {name: NOSQUARE_BASE_URL, value: {{ required "baseURL is required, e.g. https://nosquare.example.org" .Values.baseURL | quote }}}
             - {name: GOMEMLIMIT, value: {{ .Values.goMemoryLimit | quote }}}
-            - name: NOSQUARE_DATABASE_URL
-              valueFrom: {secretKeyRef: {name: {{ .Values.database.serverSecret.name }}, key: {{ .Values.database.serverSecret.key }}}}
+            {{- include "nosquare.secretEnv" (dict "name" "NOSQUARE_DATABASE_URL" "ref" .Values.database.serverSecret) | nindent 12 }}
             {{- with .Values.smtp }}{{ if .host }}
             - {name: NOSQUARE_SMTP_HOST, value: {{ .host | quote }}}
             - {name: NOSQUARE_SMTP_PORT, value: {{ .port | quote }}}
             - {name: NOSQUARE_SMTP_TLS, value: {{ .tls | quote }}}
             - {name: NOSQUARE_MAIL_FROM, value: {{ required "smtp.from is required with smtp.host" .from | quote }}}
             {{- if .secret }}
-            - name: NOSQUARE_SMTP_USERNAME
-              valueFrom: {secretKeyRef: {name: {{ .secret }}, key: username}}
-            - name: NOSQUARE_SMTP_PASSWORD
-              valueFrom: {secretKeyRef: {name: {{ .secret }}, key: password}}
+            {{- include "nosquare.secretEnv" (dict "name" "NOSQUARE_SMTP_USERNAME" "ref" (dict "name" .secret "key" "username")) | nindent 12 }}
+            {{- include "nosquare.secretEnv" (dict "name" "NOSQUARE_SMTP_PASSWORD" "ref" (dict "name" .secret "key" "password")) | nindent 12 }}
             {{- end }}{{ end }}{{ end }}
             {{- range $name, $value := .Values.settings }}
+            {{- /* YAML numbers arrive as floats; 10737418240 must not become 1.073741824e+10 */}}
+            {{- if and (kindIs "float64" $value) (eq (floor $value) $value) }}{{ $value = printf "%.0f" $value }}{{ end }}
             - {name: {{ $name }}, value: {{ $value | toString | quote }}}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
             {{- end }}
           ports:
             - {name: http, containerPort: 8080}
             - {name: ops, containerPort: 9090}
+          # healthz does not ask the database: a pod whose database is away is taken out of service, not restarted.
+          startupProbe:
+            httpGet: {path: /healthz, port: ops}
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 30
           readinessProbe:
             httpGet: {path: /readyz, port: ops}
             periodSeconds: 5
@@ -58,17 +71,25 @@ spec:
             periodSeconds: 20
             timeoutSeconds: 3
             failureThreshold: 5
+          {{- /* The image has no shell; the kubelet itself can wait from Kubernetes 1.30 on. */}}
+          {{- if and .Values.shutdownDelaySeconds (semverCompare ">=1.30-0" .Capabilities.KubeVersion.Version) }}
+          lifecycle:
+            preStop:
+              sleep: {seconds: {{ .Values.shutdownDelaySeconds }}}
+          {{- end }}
           resources: {{- toYaml .Values.resources | nindent 12 }}
           securityContext: {{- include "nosquare.containerSecurity" . | nindent 12 }}
-      {{- with .Values.priorityClassName }}
-      priorityClassName: {{ . }}
+          {{- with .Values.extraVolumeMounts }}
+          volumeMounts: {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- with .Values.extraVolumes }}
+      volumes: {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.nodeSelector }}
-      nodeSelector: {{- toYaml . | nindent 8 }}
-      {{- end }}
-      {{- with .Values.tolerations }}
-      tolerations: {{- toYaml . | nindent 8 }}
-      {{- end }}
-      {{- with .Values.affinity }}
-      affinity: {{- toYaml . | nindent 8 }}
+      {{- with include "nosquare.scheduling" . }}{{ . | nindent 6 }}{{ end }}
+      {{- with .Values.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- range . }}
+        {{- $selector := dict "labelSelector" (dict "matchLabels" (merge (dict "app.kubernetes.io/component" "server") (include "nosquare.selector" $ | fromYaml))) }}
+        - {{- toYaml (merge (deepCopy .) $selector) | nindent 10 }}
+        {{- end }}
       {{- end }}

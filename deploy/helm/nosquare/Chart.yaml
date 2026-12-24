@@ -6,5 +6,17 @@ version: 0.6.1
 appVersion: "0.6.1"
 kubeVersion: ">=1.27.0-0"
 home: https://github.com/layer87-labs/nosquare
+icon: https://raw.githubusercontent.com/layer87-labs/nosquare/main/internal/server/web/assets/icon.svg
+sources:
+  - https://github.com/layer87-labs/nosquare
+keywords: [building, survey, floor-plan, ifc, mcp]
+maintainers:
+  - name: layer87-labs
+    url: https://github.com/layer87-labs
 annotations:
   artifacthub.io/license: Apache-2.0
+  artifacthub.io/links: |
+    - name: Running the server
+      url: https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md
+    - name: Changelog
+      url: https://github.com/layer87-labs/nosquare/blob/main/CHANGELOG.md

@@ -22,6 +22,9 @@ spec:
     {{- end }}
   egress:
     - ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+      {{- with $p.dns.to }}
+      to: {{- toYaml . | nindent 8 }}
+      {{- end }}
     - ports: [{port: {{ $p.database.port }}}]
       {{- with $p.database.to }}
       to: {{- toYaml . | nindent 8 }}
@@ -41,4 +44,37 @@ spec:
         - ipBlock:
             cidr: 2000::/3
     {{- end }}
+    {{- with $p.extraEgress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- if and $p.migration .Values.migration.enabled }}
+---
+# For the migration job, in namespaces that deny everything. A hook like the job, and there before it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "nosquare.name" . }}-migrate
+  labels: {{- include "nosquare.labels" . | nindent 4 }}
+  {{- with merge (dict "helm.sh/hook-weight" "-1") .Values.migration.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "nosquare.selector" . | nindent 6 }}
+      app.kubernetes.io/component: migration
+  policyTypes: [Ingress, Egress]
+  egress:
+    - ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+      {{- with $p.dns.to }}
+      to: {{- toYaml . | nindent 8 }}
+      {{- end }}
+    - ports: [{port: {{ $p.database.port }}}]
+      {{- with $p.database.to }}
+      to: {{- toYaml . | nindent 8 }}
+      {{- end }}
+    {{- with $p.extraEgress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}
 {{- end }}

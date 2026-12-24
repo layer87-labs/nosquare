@@ -68,7 +68,7 @@ Special characters in a password have to be percent-encoded in a URL. There is n
 helm install nosquare oci://ghcr.io/layer87-labs/charts/nosquare --version <version> --namespace nosquare --values values.yaml
 ```
 
-The chart is signed like the image; `cosign verify` with the same options takes `ghcr.io/layer87-labs/charts/nosquare@sha256:...`. From a checkout, use `deploy/helm/nosquare` instead of the address.
+Values, examples, rollback and the security settings are in [the README of the chart](../deploy/helm/nosquare/README.md). The chart is signed like the image; `cosign verify` with the same options takes `ghcr.io/layer87-labs/charts/nosquare@sha256:...`. From a checkout, use `deploy/helm/nosquare` instead of the address.
 
 ```yaml
 baseURL: https://nosquare.example.org
@@ -80,7 +80,11 @@ settings:
   NOSQUARE_IMPRINT_URL: https://example.org/imprint
   NOSQUARE_CONTACT: nosquare@example.org
 smtp: {host: smtp.example.org, port: 587, tls: starttls, from: "nosquare <nosquare@example.org>", secret: nosquare-smtp}
-ingress: {enabled: true, className: nginx, tlsSecret: nosquare-tls}
+ingress:
+  enabled: true
+  className: nginx
+  tlsSecret: nosquare-tls
+  annotations: {nginx.ingress.kubernetes.io/proxy-body-size: 5m}   # ingress-nginx accepts 1 MB otherwise
 networkPolicy:
   ingressFrom: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}}]
   metricsFrom: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}}]
@@ -89,13 +93,13 @@ networkPolicy:
 
 | Object | When |
 |---|---|
-| Deployment, two Services (`<name>`, `<name>-ops`) | always |
+| Deployment, two Services (`<name>`, `<name>-ops`), ServiceAccount | always |
 | Job `<name>-migrate` | before every install and upgrade, as a hook. Argo CD runs it as PreSync. Database and secrets have to exist before that, so with Argo CD they belong into an earlier application or an earlier sync wave of PreSync hooks |
 | NetworkPolicy | unless switched off |
 | Ingress or HTTPRoute, ServiceMonitor | when enabled |
 | PodDisruptionBudget | with more than one replica |
 
-The policy lets out DNS, the database, the mail relay and HTTPS to public addresses. HTTPS is only needed to fetch the metadata documents of AI clients; switch `networkPolicy.https` off when nobody connects one. The migration job has no policy of its own: in a namespace that denies everything it needs DNS and the database.
+The policy lets out DNS, the database, the mail relay and HTTPS to public addresses. HTTPS is only needed to fetch the metadata documents of AI clients; switch `networkPolicy.https` off when nobody connects one. In a namespace that denies everything, set `networkPolicy.migration: true` so that the migration job reaches DNS and the database.
 
 **Proxy in front:** it has to end TLS, pass on `Host` or not (both work), set `X-Forwarded-For` and accept bodies of 2.1 MB. The server needs `Content-Length`; a proxy that turns uploads into chunked requests gets `411`. Set `NOSQUARE_TRUSTED_PROXIES`, otherwise all visitors share one rate limit; the log then says `W_UNTRUSTED_PROXY`. Time-outs of the proxy should be at least 120 seconds.
 

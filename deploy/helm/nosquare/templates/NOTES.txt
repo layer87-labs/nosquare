@@ -1,8 +1,16 @@
 {{ .Values.baseURL }}
+{{- if not (or .Values.ingress.enabled .Values.httpRoute.enabled) }}
+
+Nothing routes to the server yet. Switch on ingress or httpRoute, or point your own proxy to the Service {{ include "nosquare.name" . }}.
+{{- end }}
+{{- if and .Values.ingress.enabled (not .Values.ingress.tlsSecret) }}
+
+ingress.tlsSecret is empty: whatever is in front of the Ingress has to end TLS.
+{{- end }}
 
 The first administrator is whoever signs in with an address in NOSQUARE_ADMIN_EMAILS. Without mail:
   kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "nosquare.name" . }} -- /nosquare admin login-link you@example.org
-{{- if not .Values.settings.NOSQUARE_TRUSTED_PROXIES }}
+{{- if not (.Values.settings | default dict).NOSQUARE_TRUSTED_PROXIES }}
 
 WARNING: NOSQUARE_TRUSTED_PROXIES is not set. Behind a proxy all visitors share one limit, and one of them can block sign-in for everybody.
 {{- end }}

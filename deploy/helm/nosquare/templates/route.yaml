@@ -29,6 +29,9 @@ kind: HTTPRoute
 metadata:
   name: {{ include "nosquare.name" . }}
   labels: {{- include "nosquare.labels" . | nindent 4 }}
+  {{- with .Values.httpRoute.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
 spec:
   parentRefs: {{- toYaml .Values.httpRoute.parentRefs | nindent 4 }}
   hostnames: [{{ include "nosquare.host" . }}]

@@ -37,6 +37,7 @@ jobs:
     outputs:
       tests: ${{ steps.scope.outputs.tests }}
       everything: ${{ steps.scope.outputs.everything }}
+      chart: ${{ steps.scope.outputs.chart }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -61,9 +62,16 @@ jobs:
               everything=false
             fi
           fi
+          # a kind cluster only for what it installs
+          chart=$everything
+          if [ "$EVENT" = pull_request ] && [ "$BASE" = main ] && [ -n "$changed" ] &&
+            ! grep -qE '^(deploy/helm/|deploy/compose/roles\.sh$|Dockerfile$|\.github/workflows/(ci|chart)\.yml$)' <<< "$changed"; then
+            chart=false
+          fi
+          echo "chart=$chart" >> "$GITHUB_OUTPUT"
           echo "tests=$tests" >> "$GITHUB_OUTPUT"
           echo "everything=$everything" >> "$GITHUB_OUTPUT"
-          echo "tests: $tests, everything: $everything" >> "$GITHUB_STEP_SUMMARY"
+          echo "tests: $tests, everything: $everything, chart: $chart" >> "$GITHUB_STEP_SUMMARY"
 
   lint:
     runs-on: ubuntu-24.04
@@ -315,12 +323,17 @@ jobs:
         working-directory: deploy/compose
         run: docker compose logs --tail 100
 
+  chart:
+    needs: scope
+    if: needs.scope.outputs.chart == 'true'
+    uses: ./.github/workflows/chart.yml
+
   # The one result to look at, and the check that main requires. A job may be skipped only where `scope` says so. For a
   # draft it has another name, so that a pull request just marked as ready cannot be merged on the results of the draft.
   ok:
     name: ${{ github.event.pull_request.draft && 'ci ok (draft)' || 'ci ok' }}
     if: always()
-    needs: [scope, lint, test, race, server, fuzz, viewer, image, ifc]
+    needs: [scope, lint, test, race, server, fuzz, viewer, image, ifc, chart]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -330,7 +343,8 @@ jobs:
         run: |
           jq -r '.scope.outputs as $scope | to_entries[]
             | (.key == "test" and $scope.tests == "false" or
-               (.key | IN("scope", "lint", "test") | not) and $scope.everything == "false") as $may_skip
+               .key == "chart" and $scope.chart == "false" or
+               (.key | IN("scope", "lint", "test", "chart") | not) and $scope.everything == "false") as $may_skip
             | (.value.result == "success" or .value.result == "skipped" and $may_skip) as $fine
             | "\(if $fine then "ok" else "NOT OK" end)  \(.key): \(.value.result)"' <<< "$NEEDS" | tee results
           test -s results
