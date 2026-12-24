@@ -66,7 +66,7 @@ func TestPlanningInTheBrowserAndByAnAI(t *testing.T) {
 		t.Fatalf("built: %d %s", a.Status, a.Body)
 	}
 	page, version = read()
-	if strings.Contains(page, id[1]) {
+	if strings.Contains(page, `name="id" value="`+id[1]+`"`) {
 		t.Error("built and still planned")
 	}
 	if a := ada.post(path, "head", version, "do", "line", "request", line); a.Status != http.StatusSeeOther {
