@@ -29,7 +29,28 @@ The campus around the example office:
 - `geometry.json` is format 1.6: `object` and `direction` on things on the plot, `marks` on parking spaces.
 - The fall of a gutter is left out when one of its ends was measured from the ground.
 
-Messages to the users. The update adds one migration, see [Upgrade and rollback](docs/operations.md#upgrade-and-rollback).
+### Helm chart
+
+The Helm chart is hardened and documented, see [its README](deploy/helm/nosquare/README.md). Installations upgrade without changes, unless one of these applies:
+
+- The chart now checks the values. A key it does not know, such as a typo, stops the upgrade with a message that names it.
+- `settings.NOSQUARE_DATABASE_URL`, `NOSQUARE_DATABASE_OWNER_URL`, `NOSQUARE_SMTP_PASSWORD` and `OTEL_EXPORTER_OTLP_HEADERS` are refused: passwords and tokens belong into Secrets.
+- `podLabels` with `app.kubernetes.io/name`, `instance` or `component` is refused: the Service and the NetworkPolicy select by them.
+- `httpRoute.enabled` without `httpRoute.parentRefs` is refused; such a route belonged to no Gateway.
+- The ServiceMonitor and the Service `<name>-ops` are gone. `serviceMonitor` and `networkPolicy.metricsFrom` are ignored: set `telemetry.endpoint` and `networkPolicy.telemetry` instead.
+
+New:
+
+- The server has a ServiceAccount of its own without rights or token, a startup probe, and on Kubernetes 1.30 or later keeps serving for 5 seconds while it leaves the Service.
+- Released charts name their image by digest.
+- `telemetry` configures OpenTelemetry.
+- New values: `serviceAccount`, `podDisruptionBudget`, `topologySpreadConstraints`, `shutdownDelaySeconds`, `annotations`, `extraEnv`, `extraVolumes`, `extraVolumeMounts`, `httpRoute.annotations`, `networkPolicy.dns`, `networkPolicy.extraEgress`, `networkPolicy.migration`.
+- The migration job runs on the same nodes as the server (`nodeSelector`, `tolerations`, `affinity`, `priorityClassName`).
+- Fixed: a large number in `settings`, such as a limit in bytes, reached the server as `1.073741824e+10`, which it refuses.
+
+### Messages to the users
+
+The update adds one migration, see [Upgrade and rollback](docs/operations.md#upgrade-and-rollback).
 
 - Administrators can write to the users, in both languages, with a preview, a test to themselves and a code by mail before anything goes out. Service messages about running the instance go to every active account; news go only to people who agreed. A message goes out slowly, never holds up a sign-in mail, can be stopped, and nobody gets it twice.
 - "News by email" in the account: off until somebody ticks it, offered once, ended there or with the link in every such mail. For operators it is off until `NOSQUARE_NEWS=true`.

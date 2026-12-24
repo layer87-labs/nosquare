@@ -13,14 +13,14 @@ description: What Nosquare is not, and what does not work yet.
 
 ## What does not work yet
 
-Nosquare is version 0.1. File formats can still change.
+Nosquare is young. File formats can still change before version 1.0; the [changelog](https://github.com/layer87-labs/nosquare/blob/main/CHANGELOG.md) says when.
 
 - The file for BIM programs (IFC) has the building without its pipes, cables and furniture. There is no import of laser scans.
 - The figures on [accuracy](../accuracy/) come from computed houses. A real house has not been compared yet.
-- The terrain is one flat level. A slope around the house cannot be described.
+- The terrain follows the points you measured. Between them it is interpolated, and the model says so.
 - Curved walls are approximated by straight pieces.
 - The measuring sheet and the dictation know English and German.
-- There is no editor with a mouse. Rooms are described in text files, by you or by an AI.
+- There is no editor with a mouse. On a server you type in the lengths of a room in the browser, or your AI does it. On your own computer, rooms are described in text files, by you or by an AI.
 
 ## What it will not become
 

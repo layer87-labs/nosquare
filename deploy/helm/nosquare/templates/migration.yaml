@@ -15,19 +15,33 @@ spec:
       labels:
         {{- include "nosquare.labels" . | nindent 8 }}
         app.kubernetes.io/component: migration
+        {{- with .Values.podLabels }}{{ toYaml . | nindent 8 }}{{ end }}
     spec:
       {{- include "nosquare.podSecurity" . | nindent 6 }}
       restartPolicy: Never
+      {{- /* The chart's own ServiceAccount does not exist yet when a hook runs; an existing one does. */}}
+      {{- if and (not .Values.serviceAccount.create) .Values.serviceAccount.name }}
+      serviceAccountName: {{ .Values.serviceAccount.name }}
+      {{- end }}
       containers:
         - name: migrate
           image: {{ include "nosquare.image" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args: [db, migrate]
           env:
-            - name: NOSQUARE_DATABASE_URL # names the role that gets the rights
-              valueFrom: {secretKeyRef: {name: {{ .Values.database.serverSecret.name }}, key: {{ .Values.database.serverSecret.key }}}}
-            - name: NOSQUARE_DATABASE_OWNER_URL
-              valueFrom: {secretKeyRef: {name: {{ .Values.database.ownerSecret.name }}, key: {{ .Values.database.ownerSecret.key }}}}
+            # names the role that gets the rights
+            {{- include "nosquare.secretEnv" (dict "name" "NOSQUARE_DATABASE_URL" "ref" .Values.database.serverSecret) | nindent 12 }}
+            {{- include "nosquare.secretEnv" (dict "name" "NOSQUARE_DATABASE_OWNER_URL" "ref" .Values.database.ownerSecret) | nindent 12 }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           resources: {{- toYaml .Values.migration.resources | nindent 12 }}
           securityContext: {{- include "nosquare.containerSecurity" . | nindent 12 }}
+          {{- with .Values.extraVolumeMounts }}
+          volumeMounts: {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- with .Values.extraVolumes }}
+      volumes: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with include "nosquare.scheduling" . }}{{ . | nindent 6 }}{{ end }}
 {{- end }}

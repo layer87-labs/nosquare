@@ -8,16 +8,20 @@ import sharp from 'sharp';
 
 const OUT = 'src/assets/shots';
 const WIDE = { width: 1400, height: 880 };
+/** The picture on top of the README: house and garden from the south-east. */
+const WIDE_FLAT = { width: 1400, height: 800 };
+const GARDEN = 'cam=28500,-16500,14000,7000,1500,1200';
 const CARD = { width: 720, height: 450 };
 /** `ui`: with the controls of the full viewer. `zoom`: the part of the view to keep, as x, y, width and height from 0 to 1. */
 const SHOTS = [
+  { name: 'hero', building: 'detached-house', view: `ground=clear&mode=xray&group=water,rain,irrigation,power,control&${GARDEN}`, size: WIDE_FLAT },
   { name: 'detached-house-whole', building: 'detached-house', view: '', size: WIDE },
   { name: 'terraced-house-whole', building: 'terraced-house', view: '', size: WIDE },
   { name: 'office-whole', building: 'office', view: '', size: WIDE },
   { name: 'detached-house-card', building: 'detached-house', view: 'layers=plumb:cold_water,plumb:hot_water,plumb:waste_water&mode=xray', size: CARD, zoom: [0.14, 0.1, 0.72, 0.72] },
   { name: 'terraced-house-card', building: 'terraced-house', view: 'cutv=y,5400', size: CARD, zoom: [0.22, 0.1, 0.52, 0.52] },
   { name: 'office-card', building: 'office', view: 'cutv=y,11500', size: { width: 720, height: 640 }, zoom: [0, 0.01, 1, 0.703] },
-  { name: 'viewer', building: 'detached-house', view: 'group=water&sel=n-basin-bath', size: { width: 1280, height: 800 }, ui: true },
+  { name: 'viewer', building: 'detached-house', view: 'scope=house&group=water&sel=n-basin-bath', size: { width: 1280, height: 800 }, ui: true },
   { name: 'provenance', building: 'terraced-house', view: 'color=provenance&cover=0&storey=s-ground', size: { width: 1280, height: 720 }, ui: true },
 ];
 

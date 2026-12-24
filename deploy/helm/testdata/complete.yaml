@@ -1,0 +1,54 @@
+# Everything switched on: Gateway API, two replicas, a private certificate authority, closed network.
+baseURL: https://nosquare.example.org
+settings:
+  NOSQUARE_ADMIN_EMAILS: you@example.org
+  NOSQUARE_TRUSTED_PROXIES: 10.0.0.0/8
+  NOSQUARE_LIMIT_TOTAL_BYTES: 10737418240
+  NOSQUARE_MCP: false
+smtp: {host: smtp.example.org, port: 465, tls: tls, from: nosquare@example.org, secret: nosquare-smtp}
+httpRoute:
+  enabled: true
+  annotations: {example.org/owner: web}
+  parentRefs: [{name: gateway, namespace: gateway-system, sectionName: https}]
+image:
+  digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+imagePullSecrets: [{name: registry}]
+replicas: 3
+podDisruptionBudget: {maxUnavailable: 1}
+topologySpreadConstraints:
+  - {maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway}
+serviceAccount:
+  annotations: {example.org/owner: web}
+networkPolicy:
+  ingressFrom: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: gateway-system}}}]
+  telemetry: {to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}}], port: 4317}
+  database: {to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: database}}}], port: 5432}
+  smtp: {to: [{ipBlock: {cidr: 192.0.2.10/32}}]}
+  dns: {to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}}]}
+  https: false
+  migration: true
+  extraEgress:
+    - ports: [{port: 6432}]
+      to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: database}}}]
+telemetry:
+  endpoint: http://collector.monitoring:4317
+  protocol: grpc
+  headersSecret: {name: nosquare-telemetry, key: headers}
+  serviceName: buildings
+  resourceAttributes: {deployment.environment.name: production, service.namespace: web}
+  sampler: parentbased_traceidratio
+  samplerArg: "0.1"
+annotations: {reloader.stakater.com/auto: "true"}
+podAnnotations: {example.org/owner: web}
+podLabels: {example.org/team: web}
+nodeSelector: {kubernetes.io/os: linux}
+tolerations: [{key: dedicated, operator: Equal, value: web, effect: NoSchedule}]
+affinity:
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 1
+        podAffinityTerm: {topologyKey: kubernetes.io/hostname, labelSelector: {matchLabels: {app.kubernetes.io/name: nosquare}}}
+priorityClassName: important
+extraEnv: [{name: SSL_CERT_FILE, value: /etc/ca/ca.crt}]
+extraVolumes: [{name: ca, configMap: {name: database-ca}}]
+extraVolumeMounts: [{name: ca, mountPath: /etc/ca, readOnly: true}]
