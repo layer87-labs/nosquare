@@ -80,8 +80,8 @@ func start(t testing.TB, change ...func(*config.Config)) *instance {
 	metrics := &obs.Metrics{}
 	i.seen, i.clients = metrics, oauth.NewFetcher()
 	log := obs.NewLogger(i.Log)
-	i.auth = &auth.Service{Store: db.Store, Config: c, Rates: auth.DefaultRates}
-	outbox := jobs.NewOutbox(jobs.Outbox{Store: db.Store, Sender: relay(i.mail), MayReceive: i.auth.MayReceive, PerDay: c.Limits.MailsPerDay,
+	i.auth = &auth.Service{Store: db.Store, Config: c, Rates: auth.RatesOf(c.Limits)}
+	outbox := jobs.NewOutbox(jobs.Outbox{Store: db.Store, Sender: relay(i.mail), Standing: i.auth.Standing, PerDay: c.Limits.MailsPerDay,
 		Log: log, Mails: metrics.Counter("mails", "", "kind", "result")})
 	i.auth.Kick = outbox.Kick
 	limits := survey.LimitsOf(c.Limits)
@@ -200,7 +200,7 @@ func (b *browser) post(path string, form ...string) answer {
 }
 
 var (
-	linkPattern  = regexp.MustCompile(`/sign-in/link\?token=(\S+)`)
+	linkPattern  = regexp.MustCompile(`/sign-in/link(?:\?token=|#)(\S+)`)
 	codePattern  = regexp.MustCompile(`[A-Z2-9]{4}-[A-Z2-9]{4}`)
 	tracePattern = regexp.MustCompile(`[0-9a-f]{32}`)
 )
@@ -398,7 +398,8 @@ func TestCode(t *testing.T) {
 // Threat: finding out which addresses have an account.
 func TestKnownAndUnknownAddressLookTheSame(t *testing.T) {
 	i := start(t)
-	i.auth.Rates = auth.Rates{MailsPerAddress: 1000, MailsPerAddressDay: 1000, MailsPerAddressTotal: 1000, MailsPerNetwork: 1000, RequestsPerNetwork: 10}
+	i.auth.Rates = auth.Rates{MailsPerAddress: 1000, MailsPerAddressDay: 1000, MailsPerAddressTotal: 1000, MailsPerNetwork: 1000, AsksPerNetwork: 1000,
+		MailsPerNetworkDay: 1000, MailsPerAreaDay: 1000, MailsKnown: 1000, RequestsPerNetwork: 10}
 	i.account("known@example.org")
 	took := map[string][]time.Duration{}
 	pages := map[string]string{}
@@ -411,7 +412,7 @@ func TestKnownAndUnknownAddressLookTheSame(t *testing.T) {
 			i.settled() // the outbox writes more for a known address; Jitter spreads that in the server, there is none here
 			wrong := b.post("/sign-in/code", "code", "AAAA-AAAA")
 			seen := strings.Join([]string{a.Location, a.Body, b.get("/sign-in/code").Body, wrong.Body}, "\n")
-			pages[email] = tracePattern.ReplaceAllString(seen, "")
+			pages[email] = strings.ReplaceAll(tracePattern.ReplaceAllString(seen, ""), email, "ADDRESS")
 		}
 	}
 	if pages["known@example.org"] != pages["other@example.org"] {
@@ -453,8 +454,13 @@ func TestMailFlood(t *testing.T) {
 	for n := range 7 { // ten in an hour from one network, whatever the address
 		i.browser().post("/sign-in", "email", string(rune('a'+n))+"@example.org")
 	}
-	if a := i.browser().post("/sign-in", "email", "z@example.org"); a.Status != 429 {
-		t.Errorf("the eleventh request of a network gets %d", a.Status)
+	if a := i.browser().post("/sign-in", "email", "z@example.org"); a.Location != "/sign-in/code?crowded=1" {
+		t.Errorf("the eleventh request of a network leads to %q", a.Location)
+	}
+	// and an end for each network, so that the queue stays short
+	ownerExec(i, `insert into rate_events (bucket) select bucket from rate_events, generate_series(1, 100) where bucket like 'sign-in-asked:%'`)
+	if a := i.browser().post("/sign-in", "email", "y@example.org"); a.Status != 429 {
+		t.Errorf("more than a hundred requests of a network in an hour: %d", a.Status)
 	}
 }
 
@@ -491,13 +497,15 @@ func TestStrangerCannotLockSomebodyOut(t *testing.T) {
 	if a := person.post("/sign-in/link", "token", token(i.signInMail())); a.Status != 303 {
 		t.Errorf("the link that has arrived does not work after the limit: %d", a.Status)
 	}
-	// from everywhere together there is still an end
-	refused := false
+	// from everywhere together there is still an end, of which nobody is told
 	for n := range 40 {
-		refused = refused || ask(i.browser(), fmt.Sprintf("192.0.%d.1", n)) == 429
+		if got := ask(i.browser(), fmt.Sprintf("192.0.%d.1", n)); got != 303 {
+			t.Errorf("request from network %d: %d", n, got)
+		}
 	}
-	if refused == false || i.count(`select count(*) from mail_outbox`) != 30 {
-		t.Errorf("%d mails to one address in a day, want 30", i.count(`select count(*) from mail_outbox`))
+	i.settled()
+	if n := i.count(`select count(*) from mail_outbox where result = 'sent'`); n != 15 {
+		t.Errorf("%d mails to one address in a day, want 15", n)
 	}
 }
 
@@ -583,7 +591,7 @@ func TestDisabledAccountIsOutAtOnce(t *testing.T) {
 	id := i.account("ada@example.org")
 	ada := i.signIn("ada@example.org")
 	boss := i.signIn("admin@example.org")
-	if a := boss.post("/admin/accounts/"+id, "status", "disabled"); a.Status != http.StatusSeeOther {
+	if a := boss.post("/admin/accounts/"+id, "step", "lock"); a.Status != http.StatusSeeOther {
 		t.Fatalf("disable: %d %s", a.Status, a.Body)
 	}
 	if ada.signedIn() {
@@ -593,6 +601,21 @@ func TestDisabledAccountIsOutAtOnce(t *testing.T) {
 	i.settled()
 	if len(i.mail) != 0 {
 		t.Error("a disabled account gets a mail")
+	}
+}
+
+func TestConsoleLinkIsInNoLog(t *testing.T) {
+	i := start(t)
+	link, err := i.auth.ConsoleLink(t.Context(), "admin@example.org")
+	if err != nil || !strings.HasPrefix(link, i.URL+"/sign-in/link#") {
+		t.Fatalf("%s %v", link, err)
+	}
+	b := i.browser()
+	if page := b.get("/sign-in/link").Body; !strings.Contains(page, `action="/sign-in/link/open" data-unwrap`) {
+		t.Errorf("no form: %s", page)
+	}
+	if page := b.post("/sign-in/link/open", "token", linkPattern.FindStringSubmatch(link)[1]).Body; !strings.Contains(page, `action="/sign-in/link"`) || b.signedIn() {
+		t.Errorf("no page to confirm: %s", page)
 	}
 }
 
@@ -614,10 +637,10 @@ func TestConsoleLink(t *testing.T) {
 		t.Errorf("open: %d", a.Status)
 	}
 	secret, _ := url.Parse(link)
-	if b.post("/sign-in/link", "token", secret.Query().Get("token")); !b.signedIn() {
+	if b.post("/sign-in/link", "token", secret.Fragment); !b.signedIn() {
 		t.Error("not signed in")
 	}
-	if a := i.browser().post("/sign-in/link", "token", secret.Query().Get("token")); a.Status != http.StatusForbidden {
+	if a := i.browser().post("/sign-in/link", "token", secret.Fragment); a.Status != http.StatusForbidden {
 		t.Errorf("the link works twice: %d", a.Status)
 	}
 }

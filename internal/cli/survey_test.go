@@ -483,7 +483,7 @@ func TestSkillIsInstalledWithItsVersion(t *testing.T) {
 	dir := t.TempDir()
 	code, _ := call(t, "skill", "install", dir)
 	text, err := os.ReadFile(filepath.Join(dir, ".claude/skills/nosquare/SKILL.md"))
-	if code != 0 || err != nil || !strings.Contains(string(text), "version: 0.4.1") {
+	if code != 0 || err != nil || !strings.Contains(string(text), "version: 0.5.1") {
 		t.Errorf("code %d, %v", code, err)
 	}
 }

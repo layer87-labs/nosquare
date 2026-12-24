@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/layer87-labs/nosquare/internal/server/auth"
+	"github.com/layer87-labs/nosquare/internal/server/config"
 	"github.com/layer87-labs/nosquare/internal/server/i18n"
 	"github.com/layer87-labs/nosquare/internal/server/store"
 	"github.com/layer87-labs/nosquare/internal/server/survey"
@@ -26,7 +27,12 @@ import (
 
 func (s *Server) versionLimits() store.VersionLimits {
 	perDay := s.Config.Limits.VersionsPerDay // a quarter is left for people
-	return store.VersionLimits{Clients: perDay - perDay/4, StoredBytes: s.Config.Limits.StoredBytes, Versions: s.Config.Limits.Versions, PerDay: s.Config.Limits.VersionsPerDay, Automatic: s.Config.Limits.AutomaticPerDay, Buildings: s.Config.Limits.Buildings}
+	var newBytes int64
+	if s.Config.Registration == config.Open { // otherwise somebody has let every account in
+		newBytes = s.Config.Limits.NewAccountBytes
+	}
+	return store.VersionLimits{Clients: perDay - perDay/4, StoredBytes: s.Config.Limits.StoredBytes, Versions: s.Config.Limits.Versions, PerDay: s.Config.Limits.VersionsPerDay, Automatic: s.Config.Limits.AutomaticPerDay, Buildings: s.Config.Limits.Buildings,
+		NewAccountBytes: newBytes, AllBytes: s.Config.Limits.AllBytes}
 }
 
 // buildingID takes an id from the path. Whatever cannot be an id does not exist.
@@ -553,10 +559,23 @@ type buildingData struct {
 	Head     bool   // whether the shown version is the head
 	Source   string // of the viewer
 
-	Members     []store.Member
-	Invitations []store.Invitation
-	Invited     bool   // whether an invitation has just been sent
-	MCP         string // address for AI clients that work on this building only
+	Members []store.Member
+	Traces  []store.Trace
+	Invited bool   // whether an invitation has just been sent
+	MCP     string // address for AI clients that work on this building only
+}
+
+// Invitations that somebody still has to answer, and Answered the others of the last 30 days.
+func (d buildingData) Invitations() []store.Trace { return traces(d.Traces, true) }
+func (d buildingData) Answered() []store.Trace    { return traces(d.Traces, false) }
+
+func traces(all []store.Trace, waiting bool) (some []store.Trace) {
+	for _, one := range all {
+		if one.Again() == waiting {
+			some = append(some, one)
+		}
+	}
+	return some
 }
 
 func (s *Server) buildingPage(w http.ResponseWriter, r *http.Request, c *call) error {
@@ -622,7 +641,7 @@ func (s *Server) buildingData(r *http.Request, c *call) (data buildingData, err 
 		if data.Members, err = tx.Members(r.Context(), id); err != nil || !data.Building.CanWrite() {
 			return err
 		}
-		data.Invitations, err = tx.Invitations(r.Context(), id)
+		data.Traces, err = tx.Traces(r.Context(), id)
 		return err
 	})
 	data.Invited = r.URL.Query().Has("invited")
@@ -758,7 +777,7 @@ func (s *Server) sendStored(w http.ResponseWriter, r *http.Request, c *call, con
 		w.Header().Set("Content-Encoding", "gzip")
 		w.Header().Set("Content-Length", strconv.FormatInt(content.Size, 10))
 	}
-	return s.send(w, r, s.transfers, c.person.ID, func(out io.Writer) error {
+	return s.send(w, r, s.transfers, s.traveller(c), func(out io.Writer) error {
 		in := s.Store.Read(r.Context(), c.actor, content, 0, content.Size)
 		if plain {
 			unpacked, err := gzip.NewReader(in)
@@ -794,7 +813,7 @@ func (s *Server) sendArchive(w http.ResponseWriter, r *http.Request, c *call) er
 	}
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''"+url.PathEscape(fileName(b.Name)+"-"+strconv.Itoa(v.Seq)+".zip"))
-	return s.send(w, r, s.transfers, c.person.ID, func(out io.Writer) error {
+	return s.send(w, r, s.transfers, s.traveller(c), func(out io.Writer) error {
 		archive := zip.NewWriter(out)
 		for _, name := range slices.Sorted(maps.Keys(v.Manifest)) {
 			if err := s.addPacked(r, c, archive, "building/"+name, files[v.Manifest[name].Hash]); err != nil {

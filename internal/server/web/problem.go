@@ -56,6 +56,9 @@ func problemOf(err error) *Problem {
 		if !quota.Again.IsZero() {
 			args = append(args, "again", quota.Again.UTC().Format("2006-01-02 15:04 UTC"))
 		}
+		if quota.Quota == "new_account_bytes" {
+			args[1] = size(quota.Limit)
+		}
 		return &Problem{Status: http.StatusForbidden, Code: "E_QUOTA_" + strings.ToUpper(quota.Quota), Args: args,
 			Extra: map[string]string{"quota": quota.Quota, "limit": limit}}
 	case errors.Is(err, os.ErrDeadlineExceeded): // of the connection
@@ -72,6 +75,10 @@ func problemOf(err error) *Problem {
 		return &Problem{Status: http.StatusTooManyRequests, Code: "E_TOO_MANY_INVITATIONS"}
 	case errors.Is(err, auth.ErrTooMany):
 		return &Problem{Status: http.StatusTooManyRequests, Code: "E_TOO_MANY_MAILS"}
+	case errors.Is(err, auth.ErrLocked):
+		return &Problem{Status: http.StatusConflict, Code: "E_LOCKED"}
+	case errors.Is(err, auth.ErrFull):
+		return &Problem{Status: http.StatusTooManyRequests, Code: "E_TOO_MANY_ACCOUNTS"}
 	case errors.Is(err, auth.ErrInvalid):
 		return &Problem{Status: http.StatusForbidden, Code: "E_SIGN_IN_INVALID"}
 	case errors.As(err, &tooLarge):

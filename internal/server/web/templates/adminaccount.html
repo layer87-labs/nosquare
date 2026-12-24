@@ -1,0 +1,42 @@
+{{define "main"}}<div class="column">
+<div class="head"><h1>{{.Data.Label}}</h1><a class="btn" href="/admin">{{.T "admin.back"}}</a></div>
+{{with .Data.Done}}<div class="notice good" role="status"><p>{{$.T (print "admin.done_" .)}}</p></div>{{end}}
+<section class="card">
+  {{if or .Data.Name .Data.IsAdmin .Data.ClosedAt (eq .Data.Status "disabled")}}<p>{{if .Data.Name}}{{.Data.Email}}{{end}}{{template "state" .With .Data.AccountSummary}}</p>{{end}}
+  <dl class="gauges">
+    <div><dt>{{.T "admin.since"}}</dt><dd><time data-day datetime="{{.Machine .Data.CreatedAt}}">{{.On .Data.CreatedAt}}</time></dd></div>
+    <div><dt>{{.T "admin.last"}}</dt><dd>{{with .Data.LastSignIn}}<time data-day datetime="{{$.Machine .}}">{{$.On .}}</time>{{else}}{{.T "admin.never"}}{{end}}</dd></div>
+    <div><dt>{{.T "admin.buildings"}}</dt><dd>{{.Data.Buildings}}</dd></div>
+    <div><dt>{{.T "admin.storage"}}</dt><dd>{{.Size .Data.Bytes}}{{if .Data.New}} <small>{{.T "admin.of"}} {{.Size .Data.NewBytes}}</small>{{end}}</dd></div>
+  </dl>
+  {{if .Data.New}}<p class="small muted">{{.T "admin.new_about"}}</p>{{end}}
+  {{if .Data.ClosedAt}}<p>{{.T "admin.erased"}} <time data-day datetime="{{.Machine .Data.Erased}}">{{.On .Data.Erased}}</time>. {{if eq .Data.Status "disabled"}}{{.T "admin.erased_locked"}}{{else}}{{.T "admin.erased_back"}}{{end}}</p>{{end}}
+  {{if .Data.IsAdmin}}<p class="small muted">{{.T "admin.admin_about"}} <code>NOSQUARE_ADMIN_EMAILS</code></p>{{end}}
+</section>
+<section class="card">
+  <h2>{{.T "admin.limit"}}</h2>
+  <p class="muted">{{.T "admin.limit_about" "limit" (print .Data.DefaultLimit)}}</p>
+  <form method="post" action="/admin/accounts/{{.Data.ID}}" class="filter">
+    <label>{{.T "admin.limit_field"}} <input type="number" name="limit" min="0" max="10000" inputmode="numeric" value="{{with .Data.BuildingLimit}}{{.}}{{end}}" placeholder="{{.Data.DefaultLimit}}"></label>
+    <button class="btn" name="step" value="limit">{{.T "admin.set"}}</button></form>
+</section>
+<section class="card">
+  <h2>{{.T "admin.sessions"}}</h2>
+  <p class="muted">{{.T "admin.sessions_now"}} {{.Data.Sessions}}. {{.T "admin.sessions_about"}}</p>
+  <form method="post" action="/admin/accounts/{{.Data.ID}}"><button class="btn" name="step" value="sessions">{{.T "admin.sessions_end"}}</button></form>
+</section>
+{{if not .Data.IsAdmin}}<section class="card">
+  {{if eq .Data.Status "disabled"}}<h2>{{.T "admin.unlock"}}</h2><p class="muted">{{.T "admin.unlock_about"}}</p>
+  <form method="post" action="/admin/accounts/{{.Data.ID}}"><button class="btn" name="step" value="unlock">{{.T "admin.unlock"}}</button></form>
+  {{else}}<h2>{{.T "admin.lock"}}</h2><p class="muted">{{.T "admin.lock_about"}}</p>
+  <form method="post" action="/admin/accounts/{{.Data.ID}}"><button class="btn danger" name="step" value="lock">{{.T "admin.lock"}}</button></form>{{end}}
+</section>
+{{if not .Data.ClosedAt}}<section class="card">
+  <h2>{{.T "admin.delete"}}</h2><p class="muted">{{.T "admin.delete_about"}}</p>
+  <p><a class="btn danger" href="/admin/accounts/{{.Data.ID}}/delete">{{.T "admin.delete_go"}}</a></p>
+</section>{{end}}
+<section class="card">
+  <h2>{{.T "admin.erase"}}</h2><p class="muted">{{.T "admin.erase_about"}}</p>
+  <p><a class="btn danger" href="/admin/accounts/{{.Data.ID}}/erase">{{.T "admin.delete_go"}}</a></p>
+</section>{{end}}
+</div>{{end}}

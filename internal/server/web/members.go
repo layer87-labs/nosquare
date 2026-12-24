@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"context"
 	"encoding/hex"
 	"errors"
@@ -133,6 +134,28 @@ func pathIDs(r *http.Request, name string) (building, id string, err error) {
 	return building, id, nil
 }
 
+// inviteAgain sends the mail once more. That is a new invitation with a new link and counts as one; the old link ends.
+func (s *Server) inviteAgain(r *http.Request, c *call, building, id string) error {
+	ctx := r.Context()
+	var before *store.Trace
+	if err := s.Store.As(ctx, c.actor, func(tx *store.Tx) error {
+		traces, err := tx.Traces(ctx, building)
+		for _, one := range traces {
+			if one.ID == id && one.Again() {
+				before = &one
+			}
+		}
+		return err
+	}); err != nil {
+		return err
+	}
+	if before == nil {
+		return store.ErrNotFound
+	}
+	_, err := s.Auth.Invite(ctx, c.actor, c.origin, mail.From(c.language, c.person.Name, c.person.Email), c.person.ID, building, before.Email, before.Role, c.language)
+	return err
+}
+
 // Pages -------------------------------------------------------------------------------------------------------------------
 
 func (s *Server) inviteMember(w http.ResponseWriter, r *http.Request, c *call) error {
@@ -180,10 +203,50 @@ func (s *Server) revokeInvitationPage(w http.ResponseWriter, r *http.Request, c 
 	return redirect(w, r, "/buildings/"+building+"#members")
 }
 
+func (s *Server) inviteAgainPage(w http.ResponseWriter, r *http.Request, c *call) error {
+	building, id, err := pathIDs(r, "invitation")
+	if err != nil {
+		return err
+	}
+	if err := s.inviteAgain(r, c, building, id); err != nil {
+		return err
+	}
+	return redirect(w, r, "/buildings/"+building+"?invited#members")
+}
+
+// opened notes that somebody is really there: a script sends this after the first movement of a hand on the page. What
+// scanners of mail providers fetch does not count, as far as they do not move a mouse.
+func (s *Server) opened(ctx context.Context, tokenHash []byte) error {
+	return s.Store.As(ctx, store.Anonymous, func(tx *store.Tx) error { return tx.InvitationOpened(ctx, tokenHash) })
+}
+
+func (s *Server) invitationOpened(w http.ResponseWriter, r *http.Request, c *call) error {
+	if token := s.cookie(r, inviteCookie); token != "" {
+		if err := s.opened(r.Context(), store.Hash(token)); err != nil {
+			return err
+		}
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Server) stopInvitations(w http.ResponseWriter, r *http.Request, c *call) error {
+	token := s.cookie(r, inviteCookie)
+	if token == "" {
+		return store.ErrNotFound
+	}
+	if err := s.Store.As(r.Context(), store.Anonymous, func(tx *store.Tx) error { return tx.StopInvitations(r.Context(), store.Hash(token)) }); err != nil {
+		return err
+	}
+	return redirect(w, r, "/invitation?stopped")
+}
+
 type invitationData struct {
-	Offer store.Offer
-	Mine  bool // whether the person who is signed in is the one who was invited
-	Next  string
+	Offer   store.Offer
+	Stopped bool
+	Over    bool // no longer open
+	Mine    bool // whether the person who is signed in is the one who was invited
+	Next    string
 }
 
 // Signing in through the page of an invitation accepts it. What the sign-in carries along is the hash of the link and
@@ -226,18 +289,49 @@ func (s *Server) acceptedPage(w http.ResponseWriter, r *http.Request, c *call) e
 	return redirect(w, r, startPage)
 }
 
+// openInvitation takes what stands behind the "#" of the link and keeps it in a cookie, so that it is in no address and
+// the page can be loaded again.
+func (s *Server) openInvitation(w http.ResponseWriter, r *http.Request, c *call) error {
+	if token := r.PostFormValue("token"); len(token) <= 100 {
+		s.setCookie(w, inviteCookie, token, time.Hour)
+	}
+	return redirect(w, r, "/invitation")
+}
+
 // invitationPage tells the holder of the link what it is about. The link alone gives no access: the invited address has
 // to sign in.
 func (s *Server) invitationPage(w http.ResponseWriter, r *http.Request, c *call) error {
-	hash := store.Hash(r.URL.Query().Get("token"))
-	data := invitationData{Next: acceptPath + hex.EncodeToString(hash)}
+	token := r.URL.Query().Get("token") // links from before 0.5.0
+	if token != "" && len(token) <= 100 {
+		s.setCookie(w, inviteCookie, token, time.Hour)
+	}
+	token = cmp.Or(token, s.cookie(r, inviteCookie))
+	if token == "" {
+		s.render(w, c, http.StatusOK, "open", "invitation.title", openData{Action: "/invitation", About: "open.invitation"})
+		return nil
+	}
+	hash := store.Hash(token)
+	data := invitationData{Stopped: r.URL.Query().Has("stopped"), Next: acceptPath + hex.EncodeToString(hash)}
 	if err := s.Store.As(r.Context(), store.Anonymous, func(tx *store.Tx) (err error) {
-		data.Offer, err = tx.OfferByToken(r.Context(), hash)
+		if data.Offer, err = tx.OfferByToken(r.Context(), hash); errors.Is(err, store.ErrNotFound) {
+			if data.Over, err = tx.WasInvited(r.Context(), hash); err == nil && !data.Over {
+				return store.ErrNotFound
+			}
+		}
 		return err
 	}); err != nil {
+		s.setCookie(w, inviteCookie, "", 0)
 		return err
 	}
-	data.Mine = c.person != nil && c.person.Email == data.Offer.Email
+	if data.Over { // neither the building nor who has invited is shown any more, only the way to stop it
+		s.render(w, c, http.StatusGone, "invitation", "invitation.title", data)
+		return nil
+	}
+	if data.Mine = c.person != nil && c.person.Email == data.Offer.Email; data.Mine {
+		if err := s.opened(r.Context(), hash); err != nil { // no scanner is signed in
+			return err
+		}
+	}
 	s.render(w, c, http.StatusOK, "invitation", "invitation.title", data)
 	return nil
 }
@@ -252,6 +346,7 @@ func (s *Server) answerInvitationPage(w http.ResponseWriter, r *http.Request, c 
 	if err != nil {
 		return err
 	}
+	s.setCookie(w, inviteCookie, "", 0)
 	if !accept {
 		return redirect(w, r, "/buildings")
 	}

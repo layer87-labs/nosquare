@@ -1,0 +1,10 @@
+{{define "main"}}<div class="column">
+<div class="head"><h1>{{.T "admin.mail_list"}}</h1><a class="btn" href="/admin">{{.T "admin.back"}}</a></div>
+<section class="card"><p class="muted">{{.T "admin.mails_about"}}</p>
+{{if not .Data.Mails}}<p>{{.T "admin.log_empty"}}</p>{{end}}
+<ul class="rows">{{range .Data.Mails}}{{$state := .State}}<li><div class="grow"><strong>{{$.T (print "kind." .Kind)}}</strong> <span class="muted">{{.Recipient}}</span>
+  <small{{if or (eq $state "refused") (eq $state "held")}} class="bad"{{end}}>{{$.T (print "trace." $state)}}, {{if .DoneAt}}<time datetime="{{$.Machine .DoneAt}}">{{$.Date .DoneAt}}</time>{{else}}<time datetime="{{$.Machine .QueuedAt}}">{{$.Date .QueuedAt}}</time>{{end}}{{with .Reason}}. {{$.T (print "reason." .)}}{{end}}</small>
+  {{if eq .Kind "approval"}}<small>{{if .SignedIn}}{{$.T "admin.signed_in"}}{{else}}{{$.T "admin.not_signed_in"}}{{end}}</small>{{end}}</div>
+  {{if and (eq .Kind "approval") (not .SignedIn)}}<form method="post" action="/admin/people"><input type="hidden" name="email" value="{{.Recipient}}"><button class="btn small">{{$.T "members.again"}}</button></form>{{end}}</li>{{end}}</ul>
+<div class="pages">{{template "pages" .}}</div></section>
+</div>{{end}}

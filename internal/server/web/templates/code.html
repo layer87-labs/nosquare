@@ -1,6 +1,8 @@
 {{define "main"}}<section class="narrow card">
   <h1>{{.T "code.title"}}</h1>
-  <p>{{.T "code.about"}}</p>
+  {{if eq .Registration "open"}}<p>{{if .Data.Address}}{{.T "code.open_to" "address" .Data.Address}}{{else}}{{.T "code.open"}}{{end}} {{.T "code.how"}}</p>
+  {{else}}<p>{{if .Data.Address}}{{.T "code.only_to" "address" .Data.Address}}{{else}}{{.T "code.only"}}{{end}} {{.T "code.how"}}</p>{{end}}
+  {{if .Data.Crowded}}<div class="notice" role="status"><p>{{.T "code.crowded"}}</p></div>{{end}}
   {{if .Data.Problem}}{{template "problem" .}}{{end}}
   <form method="post" action="/sign-in/code" class="stack">
     <label>{{.T "field.code"}}
@@ -8,4 +10,6 @@
     <button class="btn primary">{{.T "code.confirm"}}</button>
   </form>
   <p class="small muted">{{.T "code.nothing"}} <a href="/sign-in">{{.T "code.again"}}</a></p>
+  {{if eq .Registration "request"}}<div class="ask"><p class="small">{{.T "code.no_access"}}</p><a class="btn" href="/request-access">{{.T "signin.request"}}</a></div>
+  {{else if eq .Registration "closed"}}<p class="small muted">{{.T "code.closed"}}</p>{{end}}
 </section>{{end}}

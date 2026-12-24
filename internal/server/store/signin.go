@@ -52,6 +52,9 @@ type Rate struct {
 	Window time.Duration
 }
 
+// Weekly begins the names of counters whose window is longer than a day.
+const Weekly = "week-"
+
 // Allow counts an event against all limits and tells whether every one had room. When one is full, nothing is counted.
 func (t *Tx) Allow(ctx context.Context, rates ...Rate) (bool, error) {
 	// one lock for all counters: these events are rare, and a fixed order avoids deadlocks
@@ -78,6 +81,12 @@ func (t *Tx) Allow(ctx context.Context, rates ...Rate) (bool, error) {
 		}
 	}
 	return true, nil
+}
+
+// Counted tells how many events a counter has seen.
+func (t *Tx) Counted(ctx context.Context, bucket string, window time.Duration) (count int, err error) {
+	err = t.tx.QueryRow(ctx, `select count(*) from rate_events where bucket = $1 and at > now() - $2::interval`, bucket, window).Scan(&count)
+	return count, err
 }
 
 // CreateLoginToken stores an attempt to sign in.
@@ -158,6 +167,41 @@ func (t *Tx) MaySignIn(ctx context.Context, email string) (known, may bool, err 
 	return known, may, err
 }
 
+const maxKnownBrowsers = 20 // of an account; the one that was used longest ago goes first
+
+// KnowsBrowser tells whether somebody has signed in to an account from this browser before.
+func (t *Tx) KnowsBrowser(ctx context.Context, hash []byte) (known bool, err error) {
+	err = t.tx.QueryRow(ctx, `select exists (select from known_browsers where hash = $1)`, hash).Scan(&known)
+	return known, err
+}
+
+// RememberBrowser makes a browser known for an account.
+func (t *Tx) RememberBrowser(ctx context.Context, account string, hash []byte) error {
+	if err := t.exec(ctx, `insert into known_browsers (hash, account_id) values ($1, $2)
+		on conflict (hash) do update set last_used_at = now()`, hash, account); err != nil {
+		return err
+	}
+	return t.exec(ctx, `delete from known_browsers where account_id = $1 and hash not in
+		(select hash from known_browsers where account_id = $1 order by last_used_at desc limit $2)`, account, maxKnownBrowsers)
+}
+
+// Settled tells whether the account of an address is older than those that count as new, see lacks_room.
+func (t *Tx) Settled(ctx context.Context, email string) (settled bool, err error) {
+	err = t.tx.QueryRow(ctx, `select exists (select from accounts where email = $1 and created_at < now() - interval '30 days')`, email).Scan(&settled)
+	return settled, err
+}
+
+// SignedInFrom tells whether somebody has signed in to an address from a network before.
+func (t *Tx) SignedInFrom(ctx context.Context, email, network string) (known bool, err error) {
+	err = t.tx.QueryRow(ctx, `select signed_in_from($1, $2)`, email, network).Scan(&known)
+	return known, err
+}
+
+// LiftInvitedLimits lets everybody have buildings of their own who could not because they were only invited.
+func (t *Tx) LiftInvitedLimits(ctx context.Context) error {
+	return t.exec(ctx, `select lift_invited_limits()`)
+}
+
 // EnsureAccount returns the account of an address and creates it when there is none. limit is the number
 // of buildings a new account may own, nil for the limit of the instance.
 func (t *Tx) EnsureAccount(ctx context.Context, email, name, company, locale string, limit *int) (Person, error) {
@@ -232,9 +276,10 @@ func (t *Tx) RevokeSession(ctx context.Context, account, session string) error {
 }
 
 // RevokeOtherSessions ends all sessions of an account but one.
-func (t *Tx) RevokeOtherSessions(ctx context.Context, account, keep string) error {
-	return t.exec(ctx, `update sessions set revoked_at = now() where account_id = $1 and id <> $2 and revoked_at is null`,
-		account, keep)
+func (t *Tx) RevokeOtherSessions(ctx context.Context, account, keep string) (ended bool, err error) {
+	err = t.tx.QueryRow(ctx, `with ended as (update sessions set revoked_at = now() where account_id = $1 and id <> $2 and revoked_at is null returning id)
+		select count(*) > 0 from ended`, account, keep).Scan(&ended)
+	return ended, err
 }
 
 // UpdateAccount changes what a person says about themselves.
@@ -247,8 +292,9 @@ func (t *Tx) Sweep(ctx context.Context) error {
 	for _, sql := range []string{
 		`delete from login_tokens where expires_at < now() - interval '24 hours'`,
 		`delete from sessions where coalesce(revoked_at, expires_at) < now() - interval '24 hours'`,
-		`delete from mail_outbox where done_at < now() - interval '24 hours'`,
-		`delete from rate_events where at < now() - interval '24 hours'`,
+		`delete from mail_outbox where done_at < now() - case kind when 'approval' then interval '30 days' else interval '24 hours' end`,
+		`delete from rate_events where at < now() - case when starts_with(bucket, '` + Weekly + `') then interval '7 days' else interval '24 hours' end`,
+		`delete from known_browsers where last_used_at < now() - interval '400 days'`,
 		`delete from confirmations where expires_at < now()`,
 		`delete from grant_tokens where expires_at < now()`,
 		// a grant ends with its last token, or when nobody has fetched the first one

@@ -2,10 +2,42 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
-## Unreleased
+## 0.5.1 (2026-12-24)
 
+Invitations can be followed. The update adds one migration, see [Upgrade and rollback](docs/operations.md#upgrade-and-rollback).
+
+- Members who may invite see what has become of an invitation: handed to the mail server, refused with a reason, opened, accepted, declined, withdrawn or expired. It can be sent again. The invited person is told on the page that this is seen. There is no tracking pixel.
+- Whoever wants no invitations by mail can say so on the page behind the link or in the account.
+- Administrators see what has become of mails, and whether somebody they have let in has signed in.
+- One address gets at most 3 invitations a day and 7 in 7 days, with or without an account, and at most 2 a day and 3 in 7 days from one inviter.
+- Erasing an account for good also removes its address from the list of mails.
+
+## 0.5.0 (2026-12-24)
+
+Everybody can sign up, if whoever runs the server wants that. Read [Open to everybody](docs/operations.md#open-to-everybody) before you switch, and [Upgrade and rollback](docs/operations.md#upgrade-and-rollback) for two new limits that hold for every server.
+
+### Signing in
+
+- With `NOSQUARE_REGISTRATION=open`, signing in is signing up: one field for the address, and the first sign-in leads to creating a building. Nothing about requests is shown.
+- With `request`, the page after typing in an address says that only addresses with access get a mail, and leads to the request for access with the address filled in. It says so to everybody, so it does not tell who has an account.
+- Nobody can keep somebody else from signing in by asking for mails to their address: a browser or a network that has been used to sign in before still gets one.
+- Mails have a designed HTML part with a button, the code in large letters and links to imprint and privacy, in light and dark. The plain text stays.
+- The secret of an invitation link stands behind a `#`, so it is in no log of a proxy. Links in older mails still work.
+- `NOSQUARE_TERMS_URL` links to your terms of use, in the footer and beside an open sign-in.
 - The invitation mail names who invites, the building, the role and until when the link works. Whoever invited gets a mail when it is accepted.
-- Mails (sign-in, invitation, approval, requests, closed account) have a designed HTML part with a button, the code in large letters and links to imprint and privacy, in light and dark. The plain text part stays.
+
+### Administration
+
+- Accounts can be searched and leafed through, each with the day it joined, the last sign-in, the number of its buildings and the storage they take up. Names and contents of buildings are never shown.
+- Accounts can be locked and unlocked, signed out everywhere and deleted; a page before the deletion says what is lost, and the account can come back for 30 days. In case of abuse an account can be erased for good at once. Somebody can be let in by address without having asked. Administrators cannot lock or delete themselves or each other.
+- A log shows what administrators have done. The overview warns when mails, new accounts or storage come close to their limit.
+
+### Limits
+
+- New limits for the storage of all buildings together (`NOSQUARE_LIMIT_TOTAL_BYTES`, 2 GB), and on an open server for new accounts per day and network and for what an account may store in its first 30 days.
+- Mails of a day are shared out: new addresses, invitations and notices can use up half of them at most, and one address gets no more than 5 a day. Sign-ins of accounts have reserves, the last one for administrators. How many mails new addresses in one network can ask for is a setting (`NOSQUARE_LIMIT_MAILS_PER_NETWORK`).
+- New accounts and single networks can no longer take all places for uploads, downloads and computations on an open server.
+- An account can make 3000 changes a day. Signing out other devices, removing members, taking back invitations and ending AI connections do not count.
 
 ### Rain water, from the roof to the garden
 

@@ -181,7 +181,7 @@ func (s *Server) sendFile(w http.ResponseWriter, r *http.Request, c *call, name,
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''"+url.PathEscape(name))
 	w.Header().Set("Content-Length", strconv.Itoa(len(document)))
-	return s.send(w, r, s.transfers, c.person.ID, func(out io.Writer) error {
+	return s.send(w, r, s.transfers, s.traveller(c), func(out io.Writer) error {
 		_, err := out.Write(document)
 		return err
 	})

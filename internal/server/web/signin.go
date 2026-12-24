@@ -2,10 +2,11 @@ package web
 
 import (
 	"cmp"
+	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -59,23 +60,51 @@ func (s *Server) requestLink(w http.ResponseWriter, r *http.Request, c *call) er
 	if err != nil {
 		return refuse(&Problem{Status: http.StatusBadRequest, Code: "E_EMAIL"})
 	}
-	browser, err := s.Auth.RequestLink(r.Context(), c.origin, email, c.language, data.Next)
+	if proof, ok := strings.CutPrefix(data.Next, acceptPath); ok { // from the page of an invitation, so somebody is there
+		if hash, err := hex.DecodeString(proof); err == nil {
+			if err := s.opened(r.Context(), hash); err != nil {
+				return err
+			}
+		}
+	}
+	browser, crowded, err := s.Auth.RequestLink(r.Context(), c.origin, email, c.language, data.Next, s.cookie(r, knownCookie))
 	if errors.Is(err, auth.ErrTooMany) {
 		return refuse(problemOf(err))
 	} else if err != nil {
 		return err
 	}
 	s.setCookie(w, browserCookie, browser, 20*time.Minute)
+	s.setCookie(w, addressCookie, base64.RawURLEncoding.EncodeToString([]byte(email)), 20*time.Minute)
+	if crowded {
+		return redirect(w, r, "/sign-in/code?crowded=1")
+	}
 	return redirect(w, r, "/sign-in/code")
 }
 
-type codeData struct{ Problem *Problem }
+type codeData struct {
+	Address string // that was typed in
+	Crowded bool   // the mails for new addresses are used up, for all or for the network
+	Problem *Problem
+}
+
+// typed is the address that was typed in on the page before. It stays out of the path, which ends up in logs of others.
+func (s *Server) typed(r *http.Request) string {
+	text, err := base64.RawURLEncoding.DecodeString(s.cookie(r, addressCookie))
+	if err != nil {
+		return ""
+	}
+	email, err := config.NormalizeEmail(string(text))
+	if err != nil {
+		return ""
+	}
+	return email
+}
 
 func (s *Server) codePage(w http.ResponseWriter, r *http.Request, c *call) error {
 	if s.cookie(r, browserCookie) == "" {
 		return redirect(w, r, "/sign-in")
 	}
-	s.render(w, c, http.StatusOK, "code", "code.title", codeData{})
+	s.render(w, c, http.StatusOK, "code", "code.title", codeData{Address: s.typed(r), Crowded: r.URL.Query().Get("crowded") != ""})
 	return nil
 }
 
@@ -85,7 +114,7 @@ func (s *Server) confirmCode(w http.ResponseWriter, r *http.Request, c *call) er
 		s.signIns.Inc("code", "refused")
 		p := &Problem{Status: http.StatusForbidden, Code: "E_CODE"}
 		note(r, func(i *info) { i.code = p.Code })
-		s.render(w, c, p.Status, "code", "code.title", codeData{p})
+		s.render(w, c, p.Status, "code", "code.title", codeData{Address: s.typed(r), Problem: p})
 		return nil
 	} else if err != nil {
 		return err
@@ -100,14 +129,27 @@ func (s *Server) welcome(w http.ResponseWriter, r *http.Request, c *call, way st
 			return err
 		}
 	}
+	known, err := s.Auth.Remember(r.Context(), result.Person.ID, result.Person.Email, s.cookie(r, knownCookie))
+	if err != nil {
+		return err
+	}
+	s.setCookie(w, knownCookie, known, 400*24*time.Hour) // longer than that browsers keep none
 	s.setCookie(w, browserCookie, "", 0)
+	s.setCookie(w, addressCookie, "", 0)
+	s.setCookie(w, inviteCookie, "", 0)
 	s.setCookie(w, sessionCookie, result.Secret, auth.SessionAbsolute)
-	next, err := s.accept(r, c, result.Secret, cmp.Or(result.Next, startPage))
+	next := cmp.Or(result.Next, startPage)
+	if result.New && (next == startPage || next == "/") { // there is nothing to see yet
+		next = firstPage
+	}
+	next, err = s.accept(r, c, result.Secret, next)
 	if err != nil {
 		return err
 	}
 	return redirect(w, r, next)
 }
+
+const firstPage = "/buildings/new" // after the first sign-in
 
 type linkData struct {
 	Token string
@@ -117,6 +159,22 @@ type linkData struct {
 // linkPage only looks. Mail scanners and previews open links too; what they fetch must not use a link up.
 func (s *Server) linkPage(w http.ResponseWriter, r *http.Request, c *call) error {
 	token := r.URL.Query().Get("token")
+	if token == "" { // it may be behind the "#"
+		s.render(w, c, http.StatusOK, "open", "link.title", openData{Action: "/sign-in/link/open", About: "open.link"})
+		return nil
+	}
+	return s.showLink(w, r, c, token)
+}
+
+// openData is a page whose link holds a secret behind the "#". Browsers keep that part to themselves, so it gets into no
+// log; a script sends it on.
+type openData struct{ Action, About string }
+
+func (s *Server) openLink(w http.ResponseWriter, r *http.Request, c *call) error {
+	return s.showLink(w, r, c, r.PostFormValue("token"))
+}
+
+func (s *Server) showLink(w http.ResponseWriter, r *http.Request, c *call, token string) error {
 	state, err := s.Auth.Inspect(r.Context(), token, s.cookie(r, browserCookie))
 	if err != nil {
 		return err
@@ -152,6 +210,7 @@ func (s *Server) signOut(w http.ResponseWriter, r *http.Request, c *call) error 
 		}
 	}
 	s.setCookie(w, sessionCookie, "", 0)
+	s.setCookie(w, inviteCookie, "", 0)
 	return redirect(w, r, "/sign-in")
 }
 
@@ -172,7 +231,7 @@ func (s *Server) requestPage(w http.ResponseWriter, r *http.Request, c *call) er
 	if err := s.mayAsk(); err != nil {
 		return err
 	}
-	s.render(w, c, http.StatusOK, "request", "request.title", requestData{Done: r.URL.Query().Has("done")})
+	s.render(w, c, http.StatusOK, "request", "request.title", requestData{Form: store.AccessRequest{Email: s.typed(r)}, Done: r.URL.Query().Has("done")})
 	return nil
 }
 
@@ -264,6 +323,7 @@ type accountData struct {
 	Sessions []store.Session
 	Current  string
 	Saved    bool
+	Unwanted bool // no invitations by mail
 
 	MCP         string // address for AI clients, empty when they are switched off
 	Connections []connection
@@ -280,9 +340,21 @@ type connection struct {
 // Has tells whether a building is ticked.
 func (c connection) Has(id string) bool { return slices.Contains(c.Grant.Buildings, id) }
 
+func (s *Server) wantInvitations(w http.ResponseWriter, r *http.Request, c *call) error {
+	if err := s.Store.As(r.Context(), c.actor, func(tx *store.Tx) error {
+		return tx.WantInvitations(r.Context(), r.PostFormValue("wanted") == "yes")
+	}); err != nil {
+		return err
+	}
+	return redirect(w, r, "/account?saved")
+}
+
 func (s *Server) accountPage(w http.ResponseWriter, r *http.Request, c *call) error {
 	data := accountData{Current: c.session.ID, Saved: r.URL.Query().Has("saved")}
 	if err := s.Store.As(r.Context(), c.actor, func(tx *store.Tx) (err error) {
+		if data.Unwanted, err = tx.WantsNoInvitations(r.Context(), c.person.Email); err != nil {
+			return err
+		}
 		if data.Sessions, err = tx.Sessions(r.Context(), c.person.ID, auth.SessionIdle); err != nil || !s.Config.MCP {
 			return err
 		}
@@ -336,7 +408,8 @@ func (s *Server) revokeSession(w http.ResponseWriter, r *http.Request, c *call) 
 
 func (s *Server) revokeOthers(w http.ResponseWriter, r *http.Request, c *call) error {
 	if err := s.Store.As(r.Context(), c.actor, func(tx *store.Tx) error {
-		if err := tx.RevokeOtherSessions(r.Context(), c.person.ID, c.session.ID); err != nil {
+		// the step is always possible, so it must not fill the log when there is nothing to end
+		if ended, err := tx.RevokeOtherSessions(r.Context(), c.person.ID, c.session.ID); err != nil || !ended {
 			return err
 		}
 		return tx.Audit(r.Context(), c.origin, "", "session.revoke", "others", nil)
@@ -344,63 +417,4 @@ func (s *Server) revokeOthers(w http.ResponseWriter, r *http.Request, c *call) e
 		return err
 	}
 	return redirect(w, r, "/account")
-}
-
-// Administration ---------------------------------------------------------------------------------------------------------
-
-type adminData struct {
-	Proxied      bool // see noticeProxy
-	Requests     []store.AccessRequest
-	Accounts     []store.Person
-	DefaultLimit int
-}
-
-func (s *Server) adminPage(w http.ResponseWriter, r *http.Request, c *call) error {
-	data := adminData{Proxied: s.proxied.Load(), DefaultLimit: s.Config.Limits.Buildings}
-	if err := s.Store.As(r.Context(), c.actor, func(tx *store.Tx) (err error) {
-		if data.Requests, err = tx.AccessRequests(r.Context()); err != nil {
-			return err
-		}
-		data.Accounts, err = tx.Accounts(r.Context())
-		return err
-	}); err != nil {
-		return err
-	}
-	s.render(w, c, http.StatusOK, "admin", "admin.title", data)
-	return nil
-}
-
-func (s *Server) decideRequest(w http.ResponseWriter, r *http.Request, c *call) error {
-	id, decision := r.PathValue("id"), r.PostFormValue("decision")
-	if !store.IsID(id) || decision != "approve" && decision != "reject" {
-		return store.ErrNotFound
-	}
-	if err := s.Auth.Decide(r.Context(), c.actor, c.origin, id, decision == "approve"); err != nil {
-		return err
-	}
-	return redirect(w, r, "/admin")
-}
-
-func (s *Server) administerAccount(w http.ResponseWriter, r *http.Request, c *call) error {
-	id, status := r.PathValue("id"), r.PostFormValue("status")
-	if !store.IsID(id) || status != "active" && status != "closed" && status != "disabled" {
-		return store.ErrNotFound
-	}
-	var limit *int
-	if text := strings.TrimSpace(r.PostFormValue("limit")); text != "" {
-		n, err := strconv.Atoi(text)
-		if err != nil || n < 0 || n > 10_000 {
-			return &Problem{Status: http.StatusBadRequest, Code: "E_NUMBER"}
-		}
-		limit = &n
-	}
-	if err := s.Store.As(r.Context(), c.actor, func(tx *store.Tx) error {
-		if err := tx.Administer(r.Context(), id, status, limit); err != nil {
-			return err
-		}
-		return tx.Audit(r.Context(), c.origin, "", "account.administer", id, map[string]string{"status": status})
-	}); err != nil {
-		return err
-	}
-	return redirect(w, r, "/admin")
 }

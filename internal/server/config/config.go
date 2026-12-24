@@ -45,7 +45,8 @@ type Config struct {
 	BackupDays     int    // how long backups are kept, for what people are told about deletion
 	PrivacyURL     string // links in the footer and beside the forms
 	ImprintURL     string
-	Examples       bool // whether visitors may look at the examples of the program
+	TermsURL       string // of use; also beside the sign-in where everybody can sign up
+	Examples       bool   // whether visitors may look at the examples of the program
 
 	MCP             bool // whether AI clients can be connected
 	MCPRegistration bool // whether clients may register themselves; those that publish a document about themselves need not
@@ -75,7 +76,12 @@ type Limits struct {
 	AutomaticPerDay   int   // per building, versions that AI clients store without asking
 	Members           int   // per building, open invitations included
 	InvitationsPerDay int   // per account
-	MailsPerDay       int   // whole instance
+	MailsPerDay       int   // whole instance; half of them for addresses without an account, see jobs.Outbox
+	MailsPerNetwork   int   // sign-in mails somebody can ask for in a day; a quarter of it in an hour, five times as many around it
+	NewAccounts       int   // of the whole instance in a day, while everybody may join
+	NewAccountsOwn    int   // the same, of one network
+	NewAccountBytes   int64 // all buildings of one account in its first 30 days, a fifth at the start and more every day, while everybody may join
+	AllBytes          int64 // all buildings of the instance
 	DeriveWorkers     int
 	DeriveQueue       int
 	DeriveTimeout     time.Duration // of one computation
@@ -102,7 +108,8 @@ type Limits struct {
 // DefaultLimits are the limits of a public instance.
 var DefaultLimits = Limits{
 	Buildings: 10, StoredBytes: 20 << 20, UploadBytes: 2 << 20, UnpackedBytes: 10 << 20, Files: 500,
-	Versions: 500, VersionsPerDay: 200, AutomaticPerDay: 50, Members: 20, InvitationsPerDay: 20, MailsPerDay: 500,
+	Versions: 500, VersionsPerDay: 200, AutomaticPerDay: 50, Members: 20, InvitationsPerDay: 20, MailsPerDay: 500, MailsPerNetwork: 40,
+	NewAccounts: 100, NewAccountsOwn: 10, NewAccountBytes: 50 << 20, AllBytes: 2 << 30,
 	DeriveWorkers: 2, DeriveQueue: 16, DeriveTimeout: 20 * time.Second, DeriveWait: 15 * time.Second, DeriveMemory: 224 << 20, DeriveResult: 32 << 20,
 	Transfers: 16, TransfersOwn: 3, BytesPerSecond: 16 << 10, Stall: 10 * time.Second,
 	RequestsPerMinute: 300, Answers: 200, AnswerBytes: 1 << 20,
@@ -161,6 +168,7 @@ func Load(getenv func(string) string) (Config, error) {
 		Contact:      r.text("CONTACT", ""),
 		PrivacyURL:   r.link("PRIVACY_URL"),
 		ImprintURL:   r.link("IMPRINT_URL"),
+		TermsURL:     r.link("TERMS_URL"),
 		Examples:     r.text("EXAMPLES", "true") != "false",
 		BackupDays:   30,
 		MCP:          r.text("MCP", "true") != "false",
@@ -266,6 +274,11 @@ func (r *reader) limits(l *Limits) {
 	number(r, "LIMIT_MEMBERS", &l.Members)
 	number(r, "LIMIT_INVITATIONS_PER_DAY", &l.InvitationsPerDay)
 	number(r, "LIMIT_MAILS_PER_DAY", &l.MailsPerDay)
+	number(r, "LIMIT_MAILS_PER_NETWORK", &l.MailsPerNetwork)
+	number(r, "LIMIT_NEW_ACCOUNTS_PER_DAY", &l.NewAccounts)
+	number(r, "LIMIT_NEW_ACCOUNTS_PER_NETWORK", &l.NewAccountsOwn)
+	number(r, "LIMIT_NEW_ACCOUNT_BYTES", &l.NewAccountBytes)
+	number(r, "LIMIT_TOTAL_BYTES", &l.AllBytes)
 	number(r, "LIMIT_REQUESTS_PER_MINUTE", &l.RequestsPerMinute)
 	// An upload takes up to four times its size for a moment: read, copied out of the form, on its way to the process
 	// that computes. All of them together have to fit into what the operator grants the server.

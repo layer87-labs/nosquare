@@ -93,6 +93,8 @@ func (s *Server) serveMCP(w http.ResponseWriter, r *http.Request, c *call) error
 	}
 	c.person, c.actor, c.language = &person, store.Client(person.ID, m.grant.ID), i18n.Known(person.Locale)
 	note(r, func(i *info) { i.actorKind, i.account = c.actor.Kind(), person.ID })
+	r = s.marked(r, c.person)
+	m.r = r
 	if !s.limiter.allow("account "+person.ID, time.Now()) {
 		return tooMany(w)
 	}

@@ -116,10 +116,10 @@ Only `NOSQUARE_BASE_URL` and `NOSQUARE_DATABASE_URL` are required. A wrong value
 | `NOSQUARE_AUTO_MIGRATE` | `false` | migrate at the start; for one container at home, needs the owner URL |
 | `NOSQUARE_LISTEN`, `NOSQUARE_OPS_LISTEN` | `:8080`, `:9090` in the image | |
 | `NOSQUARE_INSTANCE_NAME` | `nosquare` | name in pages and mails |
-| `NOSQUARE_REGISTRATION` | `request` | `closed`: invited people only; `request`: people ask, an administrator approves; `open` |
+| `NOSQUARE_REGISTRATION` | `request` | `closed`: invited people only; `request`: people ask, an administrator approves; `open`: everybody with an e-mail address, see [Open to everybody](#open-to-everybody) |
 | `NOSQUARE_ADMIN_EMAILS` | | comma separated; they may sign in from the start and approve others |
 | `NOSQUARE_CONTACT` | | shown in the footer and on error pages |
-| `NOSQUARE_PRIVACY_URL`, `NOSQUARE_IMPRINT_URL` | | links in the footer and beside the forms; the log warns with `W_LEGAL_LINKS` while they are missing |
+| `NOSQUARE_PRIVACY_URL`, `NOSQUARE_IMPRINT_URL`, `NOSQUARE_TERMS_URL` | | links in the footer and beside the forms, the terms of use beside the sign-in only with open registration; the log warns with `W_LEGAL_LINKS` while the first two are missing |
 | `NOSQUARE_BACKUP_DAYS` | `30` | how long you keep backups; people are told so before they delete something. Set it to what is true |
 | `NOSQUARE_EXAMPLES` | `true` | three invented buildings under `/examples`, visible without an account |
 | `NOSQUARE_MCP` | `true` | AI clients can be connected at `/mcp`; `false` removes the endpoints |
@@ -142,7 +142,11 @@ Limits of one instance. All of them are whole numbers above 0; `NOSQUARE_LIMIT_B
 | `NOSQUARE_LIMIT_AUTOMATIC_VERSIONS_PER_DAY` | 50 | one building, versions that AI clients store without asking; so people always have some of the day left |
 | `NOSQUARE_LIMIT_MEMBERS` | 20 | one building, open invitations included |
 | `NOSQUARE_LIMIT_INVITATIONS_PER_DAY` | 20 | one account |
-| `NOSQUARE_LIMIT_MAILS_PER_DAY` | 500 | the whole instance |
+| `NOSQUARE_LIMIT_MAILS_PER_DAY` | 500 | the whole instance, in reserves: see "Open to everybody" |
+| `NOSQUARE_LIMIT_MAILS_PER_NETWORK` | 40 | sign-in mails for new addresses that one network (/24 or /48) can ask for in a day; a quarter of it in an hour, five times as many from the /16 or /32 around it |
+| `NOSQUARE_LIMIT_TOTAL_BYTES` | 2 GB | all buildings of the instance, computed results included; the administration warns from four fifths on |
+| `NOSQUARE_LIMIT_NEW_ACCOUNTS_PER_DAY`, `NOSQUARE_LIMIT_NEW_ACCOUNTS_PER_NETWORK` | 100, 10 | with `open` only: accounts that strangers make in 24 hours, in all and from one network (at most half of all from the /16 or /32 around it) |
+| `NOSQUARE_LIMIT_NEW_ACCOUNT_BYTES` | 50 MB | with `open` only: all buildings of an account in its first 30 days; a fifth of it at the start and more every day |
 | `NOSQUARE_LIMIT_REQUESTS_PER_MINUTE` | 300 | one network (/24 or /56) |
 | `NOSQUARE_LIMIT_TRANSFERS`, `NOSQUARE_LIMIT_TRANSFERS_PER_ACCOUNT` | 16, 3 | uploads and downloads at a time. Without a value: `GOMEMLIMIT / (4 x upload size)` |
 | `NOSQUARE_LIMIT_BYTES_PER_SECOND`, `NOSQUARE_LIMIT_STALL_SECONDS` | 16384, 10 | the least a transfer has to reach |
@@ -177,7 +181,7 @@ So request 50m CPU and 192 MB, limit memory to 512 MB and set no CPU limit. For 
 
 Sign-in depends on mail, so test it first. Without a relay the server runs, and `admin login-link` prints links.
 
-- Mails are few: one per sign-in, invitation, accepted invitation, request, approval and closed or deleted account. During an update or after a rollback, a mail sent by a replica of the version before keeps its HTML, with the link, in the database until the row is deleted a day later. Each has a plain text and an HTML part that say the same; the HTML loads nothing (no images, fonts or tracking) and links the imprint and privacy pages you configured.
+- Mails are few: one per sign-in, invitation, accepted invitation, request, approval and closed or deleted account. Each has a plain text and an HTML part that say the same; the HTML loads nothing (no images, fonts or tracking) and links the imprint and privacy pages you configured. During an update or after a rollback, a mail sent by a replica of the version before keeps its HTML, with the link, in the database until the row is deleted a day later.
 - **SPF, DKIM, DMARC:** the relay has to be allowed to send for the domain of `NOSQUARE_MAIL_FROM`, and has to sign with DKIM for it. The server signs nothing itself. A missing record usually shows as sign-in links in the spam folder.
 - Certificates of the relay are checked. Switch link rewriting and click tracking off for these mails; the links are secrets. A scanner that opens links does no harm, because a link only works after a click on the button behind it.
 - `nosquare_mails_total{result}` counts failures. The log names the domain of the recipient, never the address.
@@ -189,6 +193,84 @@ Sign-in depends on mail, so test it first. Without a relay the server runs, and 
 3. Open `baseURL`, sign in with an address from `NOSQUARE_ADMIN_EMAILS`. Without mail: `kubectl exec deploy/<name> -- /nosquare admin login-link you@example.org`.
 4. Upload buildings as a zip of their directory. The server computes the geometry from the measurements itself; files under `derived/` and hidden files in the archive are ignored, every other file that does not belong to a building (photos, notes) is named in the answer and not kept.
 5. Hand them over: "Settings", "Hand the building over to", e-mail address. The person accepts after signing in and becomes the owner, you stay and can go on making changes. An offer from an administrator also approves the account of the recipient. To work together without handing over, invite people instead.
+
+## Open to everybody
+
+With `NOSQUARE_REGISTRATION=open`, signing in is signing up: whoever confirms an e-mail address has an account and can create buildings. Before you switch:
+
+1. Set `NOSQUARE_TRUSTED_PROXIES`. Most limits below count by network; without it everybody shares one.
+2. Set `NOSQUARE_PRIVACY_URL`, `NOSQUARE_IMPRINT_URL`, `NOSQUARE_CONTACT` and, if you have some, `NOSQUARE_TERMS_URL`. You now store data of people you do not know, and somebody has to be there when they write.
+3. Compare `NOSQUARE_LIMIT_TOTAL_BYTES` with the size of the database volume and `NOSQUARE_LIMIT_MAILS_PER_DAY` with what your mail relay allows. Leave a third of the volume free: the log, indexes and write-ahead logs come on top.
+4. Decide the open requests for access. They are not shown any more, and nobody is told that they can now simply sign up. People who had only been invited get buildings of their own at the next start; a number an administrator has set stays.
+
+**Closing it again:** set `NOSQUARE_REGISTRATION` to `request` or `closed` and restart (Helm: `settings`, Compose: `.env`). It counts from the next request on, also for sign-in links that are already in a mailbox. Accounts that exist stay. There is no switch in the administration, so that somebody who gets hold of an administrator's mailbox cannot open the instance.
+
+One network is a /24 for IPv4 and a /48 for IPv6 here, the network around it a /16 or /32. What keeps one stranger from spoiling it for the others:
+
+| | Limit |
+|---|---|
+| Sign-in mails to new addresses | 10 an hour and 40 a day from one network, 200 a day from the network around it, see `NOSQUARE_LIMIT_MAILS_PER_NETWORK`. Whoever has an account or an invitation gets theirs all the same. The page says that many are signing in |
+| Requests for sign-in mails | ten times the hourly number from one network and five times that from the network around it, after that 429; browsers that have signed in before do not count |
+| Sign-in mails to one address | 3 in 15 minutes and 10 a day from one network, 15 a day from everywhere. After that 10 more, but only for networks somebody has signed in from before. Browsers that have signed in before: 12 a day together |
+| Mails to an address without an account | 5 a day, 10 in 7 days |
+| Invitations to one address, with or without an account | 3 a day, 7 in 7 days, from everybody together, of these 2 a day and 3 in 7 days from one inviter; none when the address has asked for that |
+| New accounts | see `NOSQUARE_LIMIT_NEW_ACCOUNTS_PER_DAY` |
+| Invitations | 20 a day per account, 30 per network |
+| Storage | an account has 10 MB on its first day and 50 MB after 30 days; when four fifths of the instance are full, accounts that young cannot store anything more |
+| Uploads and downloads | one network, and all accounts younger than 30 days together, get half of the places at most, such accounts in one network a quarter; once half are taken, everybody gets one at a time |
+| Computations | one at a time per account; all accounts younger than 30 days together never get the last worker, and half of the queue |
+| Changes | 3000 a day per account, so that nobody fills the log. Signing out, removing members, taking back invitations, ending AI connections and closing the account are always possible |
+
+The mails of a day have reserves. Each kind stops when this much of `NOSQUARE_LIMIT_MAILS_PER_DAY` is used up, so what is left belongs to those further down:
+
+| Mail | Stops at |
+|---|---|
+| to new addresses, invitations, notices | 50 % |
+| sign-in to accounts younger than 30 days | 70 %, and 20 % for this kind alone, 5 % for one network |
+| sign-in to older accounts | 80 % |
+| the same in a browser that has signed in before | 90 % |
+| sign-in of administrators | 100 % |
+
+For a day on which many people come, for example after a post somewhere, raise the limits before and lower them again afterwards. For 300 sign-ups a day, many of them from company networks and mobile providers behind few addresses:
+
+```
+NOSQUARE_LIMIT_MAILS_PER_DAY=1500
+NOSQUARE_LIMIT_MAILS_PER_NETWORK=200
+NOSQUARE_LIMIT_NEW_ACCOUNTS_PER_DAY=400
+NOSQUARE_LIMIT_NEW_ACCOUNTS_PER_NETWORK=100
+NOSQUARE_LIMIT_REQUESTS_PER_MINUTE=1200
+```
+
+That is about 600 to 800 mails on such a day (calculated: two for each new account, and some invitations), 1500 at the very most, and about 80 in the busiest hour. Your relay has to allow it. A higher limit for one network also gives an attacker there more.
+
+The proxy in front logs addresses of pages. The secret of a sign-in link is among them; it is of no use without the cookie of the browser that asked for it, works once and for 15 minutes. Secrets that would tell something by themselves, those of invitations and of `admin login-link`, stand behind a `#`, which browsers do not send. Links in invitations from before 0.5.0 still have theirs in the address: whoever reads the log could see the name of the building and the two addresses, not accept the invitation.
+
+What remains, and what to do then:
+
+- Somebody with many networks can use up the mails for new addresses or the new accounts of a day. Nobody new can join until the next day; people with an account are not affected. The administration shows it.
+- Somebody with new accounts in four networks or more can use up what accounts younger than 30 days get in a day (20 %), so that their owners cannot sign in on another device until the next day. New addresses still have at least 30 %. Whoever is signed in stays signed in. Lock the accounts.
+- Somebody can fill the storage with many accounts: with the defaults, one network can take up to 100 MB on the first day. New accounts stop at four fifths of `NOSQUARE_LIMIT_TOTAL_BYTES`, older ones at the end; the administration warns before. Erase the accounts for good, or raise the limit if the disk allows it.
+- Somebody who has kept accounts for more than 30 days counts as an old one. Lock them; their buildings then stay but do not grow.
+- Whoever is locked out can come back with another address. The limits above apply to that one too.
+- A new device in a new network gets no mail while somebody attacks exactly this address from two or more networks. The browser used before works; otherwise `admin login-link`.
+- Invited people may see an inviter they do not know. The name of the person, their address and the name of the building are the only things in the mail that a stranger can choose.
+- Nothing protects against so many requests that the network or the proxy gives up. That is up to what stands in front of the server.
+
+## Administration
+
+"Administration" shows accounts with numbers: when they joined, the last sign-in, how many buildings they own and how much these take up. It never shows names or contents of buildings.
+
+- **Lock:** ends all sessions and AI connections with the next request, and no sign-in mail goes out any more. Buildings stay for the others who work on them.
+- **Delete:** like deleting one's own account. It can come back for 30 days, buildings with another owner stay, and the page says before what is lost. It does not keep anybody out: the person can sign in again and has the account back. To keep somebody out, lock the account; if you delete a locked one, the address is free again after 30 days.
+- **Erase for good now:** for abuse. The account and the buildings only it owned are gone at once, and the storage is free. Nobody can take it back; what is in your backups stays there until they are deleted. To keep somebody out, lock the account and keep it.
+- **Sign out everywhere**, **number of buildings**, **let somebody in** by address.
+- Administrators cannot be locked or deleted there, neither by themselves nor by each other. Take the address out of `NOSQUARE_ADMIN_EMAILS` first.
+- **Mails:** what has become of the mails of the last day, and of approvals for 30 days: waiting, handed to the mail server, refused by it with the reason, or not sent. Of other people's mails only the kind and the part of the address behind the "@" are shown.
+- "Log" lists what administrators have done, for 12 months.
+
+**Handed over is not read.** The states come from the answers of your mail relay. Most relays take every mail and find out later that an address does not exist; the bounce then arrives in the mailbox of `NOSQUARE_MAIL_FROM`, and Nosquare does not know of it. Look there now and then, or use an address that somebody reads. There is no tracking pixel; "invitation opened" is noted when somebody moves a mouse, touches the screen or presses a key on the page of the invitation, or signs in from there. Programs of mail providers that open links do none of this as a rule.
+
+**No more invitations:** whoever has the mail can stop invitations to their address, and take that back in their account. For somebody who has no account and wants them again, the owner of the database runs `delete from no_invitations where hash = address_hash('the address in small letters')`.
 
 ## Backup and restore
 
@@ -218,6 +300,10 @@ Physical backups with write-ahead logs (CloudNativePG, pgBackRest) work as well;
 
 **Rollback:** set the old digest again. One release back always works, because migrations of a release keep what the one before needs. There are no migrations backwards; further back means restoring a backup. Results of the computation belong to a version of the core and are computed again on demand.
 
+**From 0.5.0 to 0.5.1:** no setting has to change. One migration adds columns, a table and functions; nothing is rewritten. What became of mails before the upgrade is only partly known; an invitation whose mail an old replica sends during the update stays at "waiting". After a rollback to 0.5.0, invitations go out again to addresses that want none.
+
+**From 0.4.1 to 0.5.0:** no setting has to change. Two migrations add columns, a table and functions; nothing is rewritten. New limits hold for every instance: all buildings together may take up 2 GB (`NOSQUARE_LIMIT_TOTAL_BYTES`), so set it before the upgrade if yours holds more, and mails to addresses without an account stop at half of the mails of a day. After a rollback to 0.4.1 the old administration page works again; an administrator still cannot be locked, which it answers with "not found". Go back to `NOSQUARE_REGISTRATION=request` before a rollback: 0.4.1 has none of the limits for an open instance.
+
 **From 0.4.0 to 0.4.1:** nothing to do; the same holds for the way back.
 
 **From 0.3.0 to 0.4.0:** no setting has to change and there is no migration. Results and drawings are computed again the first time somebody opens a building, which takes seconds. Where people ask for access (`NOSQUARE_REGISTRATION=request`), the addresses in `NOSQUARE_ADMIN_EMAILS` now get a mail about new requests, once a day at most; it counts towards the mails of the instance per day. A rollback to 0.3.0 loses nothing: rooms and distribution boards entered in the browser are ordinary versions, and 0.3.0 shows them. AI clients see the changed descriptions of the tools after they have connected again.
@@ -237,11 +323,13 @@ JSON lines on standard output. Every error page shows a trace id; search for it 
 | Not ready | `/readyz` for more than 2 minutes |
 | Errors | `nosquare_http_requests_total{status=~"5..",status!="503"}` rises |
 | Full | `status="503"` or `nosquare_derive_total{result="busy"}` keeps rising |
+| Storage | `nosquare_database_content_bytes` above four fifths of `NOSQUARE_LIMIT_TOTAL_BYTES` |
 | Mail does not go out | `nosquare_mails_total` with a result other than `sent` |
 | Restarts | a container that restarts has met something this page does not know; please report it |
 
 ## Emergencies
 
-- **Lock one person out:** "Administration", disable the account. It works with the next request.
+- **Lock one person out:** "Administration", choose the account, "Lock account". It works with the next request.
+- **Too many strangers:** set `NOSQUARE_REGISTRATION=closed` and restart, see [Open to everybody](#open-to-everybody).
 - **Lock everybody out:** `delete from sessions` as the owner role.
 - **Nobody can sign in:** look at the mails first, then use `admin login-link`.

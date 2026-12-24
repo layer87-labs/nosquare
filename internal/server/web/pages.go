@@ -126,16 +126,16 @@ func parsePages() map[string]*template.Template {
 
 // View is what a template sees.
 type View struct {
-	Language, Title, Page string
-	Instance, Contact     string
-	Privacy, Imprint      string // links, empty when not configured
-	Examples              bool
-	Version, TraceID      string
-	Registration          string
-	Mail                  bool // whether this instance can send mail
-	Person                *store.Person
-	OpenRequests          int
-	Data                  any
+	Language, Title, Page   string
+	Instance, Contact       string
+	Terms, Privacy, Imprint string // links, empty when not configured
+	Examples                bool
+	Version, TraceID        string
+	Registration            string
+	Mail                    bool // whether this instance can send mail
+	Person                  *store.Person
+	OpenRequests            int
+	Data                    any
 
 	assets map[string]string
 }
@@ -173,6 +173,18 @@ func (v View) Area(m2 float64, digits int) string {
 	return text
 }
 
+// Size writes a number of bytes in megabytes.
+func (v View) Size(bytes int64) string {
+	if bytes < 1<<20 {
+		return v.Area(float64(bytes)/(1<<10), 0) + " kB"
+	}
+	digits := 0
+	if bytes < 100<<20 && bytes%(1<<20) != 0 {
+		digits = 1
+	}
+	return strings.Replace(v.Area(float64(bytes)/(1<<20), digits), "-0", "0", 1) + " MB"
+}
+
 // Length writes a length in centimetres, as on the sheets.
 func (v View) Length(mm *float64) string {
 	if mm == nil {
@@ -185,6 +197,17 @@ func (v View) Length(mm *float64) string {
 	return text + " cm"
 }
 
+// Administering tells whether this is a page of the administration.
+func (v View) Administering() bool { return strings.HasPrefix(v.Page, "admin") }
+
+// On is a date without the time.
+func (v View) On(t time.Time) string {
+	if v.Language == "de" {
+		return t.UTC().Format("02.01.2006")
+	}
+	return t.UTC().Format(time.DateOnly)
+}
+
 // Date is what people see without JavaScript.
 func (v View) Date(t time.Time) string {
 	if v.Language == "de" {
@@ -195,7 +218,7 @@ func (v View) Date(t time.Time) string {
 
 func (s *Server) render(w http.ResponseWriter, c *call, status int, page, title string, data any) {
 	v := View{Language: c.language, Title: i18n.T(c.language, title), Page: page, Instance: s.Config.InstanceName,
-		Contact: s.Config.Contact, Privacy: s.Config.PrivacyURL, Imprint: s.Config.ImprintURL, Examples: len(s.examples) > 0, Version: nosquare.Version, TraceID: c.origin.TraceID,
+		Contact: s.Config.Contact, Terms: s.Config.TermsURL, Privacy: s.Config.PrivacyURL, Imprint: s.Config.ImprintURL, Examples: len(s.examples) > 0, Version: nosquare.Version, TraceID: c.origin.TraceID,
 		Registration: string(s.Config.Registration), Mail: s.Config.SMTP.Host != "", Person: c.person,
 		OpenRequests: c.openRequests, Data: data, assets: s.assetPaths}
 	var out bytes.Buffer // so that an error in a template does not leave half a page

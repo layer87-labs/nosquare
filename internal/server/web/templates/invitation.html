@@ -1,10 +1,16 @@
-{{define "main"}}<section class="narrow card">
+{{define "main"}}<section class="narrow card"{{if not .Data.Over}} data-opened="/invitation/opened"{{end}}>
   <h1>{{.T "invitation.title"}}</h1>
-  <p>{{.T "invitation.about" "inviter" .Data.Offer.Inviter "building" .Data.Offer.BuildingName}}</p>
+  {{if .Data.Over}}<p>{{.T "invitation.over"}}</p>
+  {{else}}  <p>{{.T "invitation.about" "inviter" .Data.Offer.Inviter "building" .Data.Offer.BuildingName}}</p>
   <p class="muted">{{.T (print "invitation.role_" .Data.Offer.Role)}}</p>
   {{if .Data.Mine}}<form method="post" action="/invitations/{{.Data.Offer.ID}}" class="pair"><button class="btn primary" name="action" value="accept">{{.T "invitation.accept"}}</button>
     <button class="btn" name="action" value="decline">{{.T "invitation.decline"}}</button></form>
   {{else if .Person}}<div class="notice"><p>{{.T "invitation.other" "address" .Data.Offer.Email "you" .Person.Email}}</p></div>
   {{else}}<form method="post" action="/sign-in" class="stack"><input type="hidden" name="email" value="{{.Data.Offer.Email}}"><input type="hidden" name="next" value="{{.Data.Next}}">
     <p>{{.T "invitation.sign_in" "address" .Data.Offer.Email}}</p><button class="btn primary">{{.T "signin.send"}}</button></form>{{end}}
+  <p class="small muted">{{.T "invitation.seen"}}</p>
+  {{if eq .Registration "open"}}{{template "terms" .}}{{end}}{{end}}
+  {{template "unwrap" "/invitation"}}
+  {{if .Data.Stopped}}<div class="notice good" role="status"><p>{{.T "invitation.stopped"}}</p></div>
+  {{else}}<form method="post" action="/invitation/stop"><button class="link small" data-confirm="{{.T "invitation.stop_confirm"}}">{{.T "invitation.stop"}}</button></form>{{end}}
 </section>{{end}}

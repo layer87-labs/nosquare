@@ -9,9 +9,20 @@ import (
 	"testing"
 
 	"github.com/layer87-labs/nosquare/internal/server/config"
+	"github.com/layer87-labs/nosquare/internal/server/mail"
 )
 
-var invitationLink = regexp.MustCompile(`/invitation\?token=\S+`)
+var invitationLink = regexp.MustCompile(`/invitation#(\S+)`)
+
+// open does what a browser does with the link of an invitation: what stands behind the "#" goes into a form.
+func (b *browser) open(m mail.Message) answer {
+	b.i.t.Helper()
+	if page := b.get("/invitation"); !strings.Contains(page.Body, `action="/invitation" data-unwrap`) {
+		b.i.t.Errorf("a page without the form: %d", page.Status)
+	}
+	b.post("/invitation", "token", invitationLink.FindStringSubmatch(m.Body)[1])
+	return b.get("/invitation")
+}
 
 const jsonType = "application/json"
 
@@ -43,9 +54,11 @@ func TestInvitation(t *testing.T) {
 		!strings.Contains(m.Body, "You can look at the building.") || !strings.Contains(m.Body, "admin@example.org") || m.HTML == "" {
 		t.Errorf("mail to %s: %s", m.To, m.Body)
 	}
-	link := invitationLink.FindString(m.Body)
-	if page := i.browser().get(link); page.Status != 200 || !strings.Contains(page.Body, "Secret House") {
+	if page := i.browser().open(m); page.Status != 200 || !strings.Contains(page.Body, "Secret House") {
 		t.Errorf("page of the link: %d", page.Status)
+	}
+	if page := i.browser().get("/invitation?token=" + invitationLink.FindStringSubmatch(m.Body)[1]); !strings.Contains(page.Body, "Secret House") {
+		t.Errorf("a link as in mails before 0.5.0: %d", page.Status)
 	}
 	// threat: a stolen link. It shows what it is about and gives nothing to another account.
 	thief := i.person("thief@example.org")
@@ -81,7 +94,7 @@ func TestInvitation(t *testing.T) {
 	if a := grace.post(offer, "action", "accept"); a.Status != 404 {
 		t.Errorf("a second time: %d", a.Status)
 	}
-	if a := i.browser().get(link); a.Status != 404 {
+	if a := i.browser().open(m); a.Status != 410 || strings.Contains(a.Body, "House") {
 		t.Errorf("the used link: %d", a.Status)
 	}
 }
@@ -93,7 +106,7 @@ func TestSigningInAcceptsTheInvitation(t *testing.T) {
 	building, _ := owner.create("House")
 	invite := func(email string) (id, next string) {
 		a := owner.api("POST", "/buildings/"+building+"/invitations", []byte(`{"email": "`+email+`", "role": "viewer"}`), "Content-Type", jsonType)
-		page := i.browser().get(invitationLink.FindString(i.nextMail().Body)).Body
+		page := i.browser().open(i.nextMail()).Body
 		return field(t, a, "id"), regexp.MustCompile(`name="next" value="([^"]+)"`).FindStringSubmatch(page)[1]
 	}
 	enter := func(email, next string) (*browser, string) {
@@ -139,7 +152,7 @@ func TestWithdrawnInvitation(t *testing.T) {
 	if a := owner.api("DELETE", "/buildings/"+building+"/invitations/"+id, nil); a.Status != 204 {
 		t.Fatalf("%d %s", a.Status, a.Body)
 	}
-	if a := i.browser().get(invitationLink.FindString(m.Body)); a.Status != 404 {
+	if a := i.browser().open(m); a.Status != 410 || strings.Contains(a.Body, "House") {
 		t.Errorf("link: %d", a.Status)
 	}
 	i.browser().post("/sign-in", "email", "grace@example.org")
@@ -260,14 +273,14 @@ func TestInvitationLimits(t *testing.T) {
 	invite := func(email string) answer {
 		return owner.api("POST", "/buildings/"+building+"/invitations", []byte(`{"email": "`+email+`", "role": "viewer"}`), "Content-Type", jsonType)
 	}
-	for n, want := range []int{201, 201, 201, 429} {
+	for n, want := range []int{201, 201, 429} {
 		if a := invite("grace@example.org"); a.Status != want {
 			t.Errorf("invitation %d of one address: %d, want %d", n+1, a.Status, want)
 		}
 	}
-	for n, want := range []int{201, 201, 429} {
+	for n, want := range []int{201, 201, 201, 429} {
 		if a := invite(fmt.Sprintf("p%d@example.org", n)); a.Status != want {
-			t.Errorf("invitation %d of the account: %d, want %d %s", n+4, a.Status, want, a.Body)
+			t.Errorf("invitation %d of the account: %d, want %d %s", n+3, a.Status, want, a.Body)
 		}
 	}
 	if n := i.count(`select count(*) from mail_outbox where kind = 'invitation'`); n != 5 {

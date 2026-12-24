@@ -13,6 +13,8 @@
       <option value="en"{{if eq .Person.Locale "en"}} selected{{end}}>English</option></select></label>
     <button class="btn primary">{{.T "account.save"}}</button>
   </form>
+  <form method="post" action="/account/invitations"><p class="small muted">{{if .Data.Unwanted}}{{.T "account.unwanted"}}{{else}}{{.T "account.wanted"}}{{end}}
+    <button class="link small" name="wanted" value="{{if .Data.Unwanted}}yes{{else}}no{{end}}">{{if .Data.Unwanted}}{{.T "account.want"}}{{else}}{{.T "account.unwant"}}{{end}}</button></p></form>
 </section>
 <section class="card">
   <h2>{{.T "account.sessions"}}</h2>

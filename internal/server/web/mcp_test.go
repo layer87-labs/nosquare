@@ -760,7 +760,7 @@ func TestTokens(t *testing.T) {
 	got = i.exchange(code())
 	admin := i.signIn("admin@example.org")
 	id := i.account("ada@example.org")
-	admin.post("/admin/accounts/"+id, "status", "disabled", "limit", "")
+	admin.post("/admin/accounts/"+id, "step", "lock")
 	if works(got.Access) || i.tokens("grant_type", "refresh_token", "refresh_token", got.Refresh).Error != "invalid_grant" {
 		t.Error("a disabled account still has a working connection")
 	}

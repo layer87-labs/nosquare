@@ -94,5 +94,5 @@ func (s *Server) exampleGeometry(w http.ResponseWriter, r *http.Request, c *call
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 	}
 	w.Header().Set("Content-Type", "application/json")
-	return s.send(w, r, s.visits, c.origin.Network, func(out io.Writer) error { return copyPacked(w, r, out, e.packed) })
+	return s.send(w, r, s.visits, traveller{account: c.origin.Network}, func(out io.Writer) error { return copyPacked(w, r, out, e.packed) })
 }

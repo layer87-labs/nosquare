@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/layer87-labs/nosquare/internal/server/config"
 	"github.com/layer87-labs/nosquare/internal/server/store"
 	"github.com/layer87-labs/nosquare/internal/server/survey"
 )
@@ -20,27 +21,87 @@ import (
 type transfers struct {
 	mu        sync.Mutex
 	limit     int
-	own       int // per account
+	own       int  // per account
+	open      bool // everybody can have accounts, so it takes more than a number per account
 	all       int
+	new       int
 	byAccount map[string]int
+	byNetwork map[string]int
 }
 
-func (t *transfers) enter(account string) (leave func(), err error) {
+// traveller is whose transfer it is.
+type traveller struct {
+	account string
+	network string // empty: not known, or that of an AI provider, which many people share
+	new     bool   // the account is, see newcomer
+}
+
+func newTransfers(limit, own int, open bool) *transfers {
+	return &transfers{limit: limit, own: own, open: open, byAccount: map[string]int{}, byNetwork: map[string]int{}}
+}
+
+// full tells whether there is no place for somebody. With open registration one network and all new accounts together
+// get half of the places at most, new accounts in one network a quarter, and once half of them are taken, everybody gets
+// one at a time.
+func (t *transfers) full(who traveller) bool {
+	if t.all >= t.limit || t.byAccount[who.account] >= t.own {
+		return true
+	}
+	half, own := (t.limit+1)/2, (t.limit+1)/2
+	if who.new {
+		own = (t.limit + 3) / 4
+	}
+	return t.open && (who.network != "" && t.byNetwork[who.network] >= own || who.new && t.new >= half || t.all >= half && t.byAccount[who.account] > 0)
+}
+
+func (t *transfers) enter(who traveller) (leave func(), err error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.all >= t.limit || t.byAccount[account] >= t.own {
+	if t.full(who) {
 		return nil, survey.ErrBusy
 	}
-	t.all++
-	t.byAccount[account]++
+	t.count(who, 1)
 	return func() {
 		t.mu.Lock()
 		defer t.mu.Unlock()
-		t.all--
-		if t.byAccount[account]--; t.byAccount[account] == 0 {
-			delete(t.byAccount, account)
-		}
+		t.count(who, -1)
 	}, nil
+}
+
+func (t *transfers) count(who traveller, by int) {
+	t.all += by
+	if who.new {
+		t.new += by
+	}
+	if t.byAccount[who.account] += by; t.byAccount[who.account] == 0 {
+		delete(t.byAccount, who.account)
+	}
+	if t.byNetwork[who.network] += by; t.byNetwork[who.network] == 0 {
+		delete(t.byNetwork, who.network)
+	}
+}
+
+// traveller is the person of a request.
+func (s *Server) traveller(c *call) traveller {
+	who := traveller{c.person.ID, c.origin.Network, s.newcomer(c.person)}
+	if c.actor.GrantID() != "" {
+		who.network = ""
+	}
+	return who
+}
+
+// newcomer tells whether an account is one of those that anybody can make as many of as they have addresses. The
+// database draws the same line for storage, see lacks_room.
+func (s *Server) newcomer(p *store.Person) bool {
+	return s.Config.Registration == config.Open && !p.IsAdmin && time.Since(p.CreatedAt) < 30*24*time.Hour
+}
+
+// marked lets the pool of computations know as well.
+func (s *Server) marked(r *http.Request, p *store.Person) *http.Request {
+	if s.newcomer(p) {
+		return r.WithContext(survey.AsNewcomer(r.Context()))
+	}
+	return r
 }
 
 func (t *transfers) running() float64 {
@@ -125,7 +186,7 @@ func stopReading(w http.ResponseWriter, r *http.Request) {
 
 // receive makes room for a large body. It has to run after everything that can be refused without the body.
 func (s *Server) receive(w http.ResponseWriter, r *http.Request, c *call) (leave func(), err error) {
-	if leave, err = s.transfers.enter(c.person.ID); err != nil {
+	if leave, err = s.transfers.enter(s.traveller(c)); err != nil {
 		return nil, err
 	}
 	l, control := s.Config.Limits, http.NewResponseController(w)
@@ -167,7 +228,7 @@ func (s *Server) receiving(limit int64, check, fn handlerFunc) http.HandlerFunc 
 
 // send streams a large answer. An error after the first byte cuts the connection, so that nobody takes half a file for a
 // whole one.
-func (s *Server) send(w http.ResponseWriter, r *http.Request, places *transfers, who string, stream func(io.Writer) error) error {
+func (s *Server) send(w http.ResponseWriter, r *http.Request, places *transfers, who traveller, stream func(io.Writer) error) error {
 	if r.Method == http.MethodHead {
 		return nil
 	}
