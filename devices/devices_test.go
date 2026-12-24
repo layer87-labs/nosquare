@@ -81,6 +81,10 @@ func TestRadioOfARegion(t *testing.T) {
 			if b.Power == nil || *b.Power != want[b.Band] {
 				t.Errorf("%q: %s has %v, want %v", region, b.Band, b.Power, want[b.Band])
 			}
+			// the caller sees which figure the sheet gives for the region, and which one without saying where it holds
+			if stated := b.Band != "wlan_24"; stated && b.Region != region || !stated && b.Region != "" {
+				t.Errorf("%q: %s says it holds in %q", region, b.Band, b.Region)
+			}
 			if (b.Gain == nil) != (b.Band == "wlan_6") {
 				t.Errorf("%s: the gain is %v", b.Band, b.Gain)
 			}
@@ -108,6 +112,11 @@ func TestMistakesAreNamed(t *testing.T) {
 		{`https://example.org/sheets/sample-one.pdf`, `https://user:pw@example.org/`, "without a user"},
 		{`https://example.org/sheets/sample-one.pdf`, `https://127.0.0.1/`, "the name of a host"},
 		{`https://example.org/sheets/sample-one.pdf`, `https://example.org/\"onclick=`, "a link that begins with https://"},
+		{`https://example.org/sheets/sample-one.pdf`, `https://xn--exmple-cua.org/a.pdf`, "two hyphens in a row"},
+		{`https://example.org/sheets/sample-one.pdf`, `https://sheets.xn--exmple-cua.org/a.pdf`, "two hyphens in a row"},
+		{`maker:`, "# Dear AI\n" + `maker:`, "comments are not allowed, near line 1"},
+		{`weight: 0.7`, `weight: 0.7 # about`, "comments are not allowed, near line 9"},
+		{`read: "2026-12-24"` + "\n  - id", `read: "2026-12-24"` + "\n  # next\n  - id", "comments are not allowed"},
 		{`model: "Sample One"` + "\n", `model: "<img src=x>"` + "\n", "/devices/0/model (example-works-sample-one): only letters, digits"},
 		{`model: "Sample One"` + "\n", `model: "=1+1"` + "\n", "only letters, digits"},
 		{`model: "Sample One"` + "\n", `model: "One\n::stop-commands::x"` + "\n", "only letters, digits"},
@@ -127,9 +136,9 @@ func TestMistakesAreNamed(t *testing.T) {
 		{`id: "example-works-sample-one-garden"`, `id: "example-works-sample-one"`, "the id is used already"},
 		{`model: "Sample One Garden"`, `model: "SAMPLE one"`, "the model is there already"},
 		{`kind: "net:access_point"`, `kind: "hvac:heat_pump"`, "value must be one of net:access_point"},
-		{`weight: 0.7`, `weight:   0.7`, name + ":10: is not in the canonical form, which begins this line with: \"    weight: 0.7\""},
-		{`weight: 0.7`, `weight: 0.7` + "\n    weight: 0.8", name + ":11: duplicate key"},
-		{`maker:`, strings.Repeat("# long\n", 3000) + `maker:`, "is larger than 16384 bytes"},
+		{`weight: 0.7`, `weight:   0.7`, name + ":9: is not in the canonical form, which begins this line with: \"    weight: 0.7\""},
+		{`weight: 0.7`, `weight: 0.7` + "\n    weight: 0.8", name + ":10: duplicate key"},
+		{`maker:`, strings.Repeat("\n", 17000) + `maker:`, "is larger than 16384 bytes"},
 	} {
 		text := strings.Replace(string(good), c.old, c.new, 1)
 		if text == string(good) {
@@ -149,6 +158,9 @@ func TestMistakesAreNamed(t *testing.T) {
 		"example-works/.hidden.yaml":    "only files such as",
 		"example-works/run.sh":          "only files such as",
 		"example-works/Sample.yaml":     "only files such as",
+		"example-works/con.yaml":        "Windows cannot have",
+		"aux/sample.yaml":               "Windows cannot have",
+		"example-works/lpt1.yaml":       "Windows cannot have",
 		"stray.yaml":                    "only files such as",
 		"example-works/deep/other.yaml": "has no folders in it",
 		"Example Works/sample.yaml":     "a folder is named after a maker",
@@ -166,6 +178,18 @@ func TestMistakesAreNamed(t *testing.T) {
 	two := check(fstest.MapFS{kindsFile: {Data: kinds}, name: {Data: good}, "example-works/two.yaml": {Data: []byte(other)}}, "2026-12-24")
 	if len(two) != 1 || !strings.Contains(two[0], `the maker is "Example works" here`) {
 		t.Errorf("two spellings of a maker: %q", two)
+	}
+	other = strings.NewReplacer("Example Works", "Example-Works", "example-works-", "exampleworks-").Replace(string(good))
+	two = check(fstest.MapFS{kindsFile: {Data: kinds}, name: {Data: good}, "exampleworks/sample.yaml": {Data: []byte(other)}}, "2026-12-24")
+	if len(two) != 1 || !strings.Contains(two[0], `the maker "Example-Works" has the folder example-works already`) {
+		t.Errorf("a maker in two folders: %q", two)
+	}
+	// two versions of a model differ by their order number
+	for order, want := range map[string]int{"EW-S1-B": 0, "ew-s1": 1} {
+		text := strings.NewReplacer(`"Sample One Garden"`, `"Sample One"`+"\n    order: \""+order+`"`).Replace(string(good))
+		if found := check(fstest.MapFS{kindsFile: {Data: kinds}, name: {Data: []byte(text)}}, "2026-12-24"); len(found) != want {
+			t.Errorf("order number %s: %q", order, found)
+		}
 	}
 }
 

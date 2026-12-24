@@ -44,7 +44,7 @@ func (a *app) devices(list *devices.List, words string) (result, error) {
 			title = a.t("%s (no longer sold)", title)
 		}
 		r.lines = append(r.lines, d.ID+"  "+title)
-		for _, line := range a.radio(d.AllRadio()) {
+		for _, line := range a.device(d) {
 			r.lines = append(r.lines, "    "+line)
 		}
 		r.lines = append(r.lines, "    "+a.t("%s, read on %s", d.Sheet, d.Read))
@@ -53,6 +53,53 @@ func (a *app) devices(list *devices.List, words string) (result, error) {
 		r.lines = append(r.lines, a.t("and %d more; add a word", more))
 	}
 	return r, nil
+}
+
+// device writes what the entry says, and names what it does not say.
+func (a *app) device(d devices.Device) (lines []string) {
+	var known, missing []string
+	say := func(what string, there bool, text func() string) {
+		if there {
+			known = append(known, text())
+		} else {
+			missing = append(missing, what)
+		}
+	}
+	say(a.t("size"), len(d.Size) == 3, func() string {
+		return a.t("%s x %s x %s mm (width, depth, height)", canon.FormatNumber(d.Size[0]), canon.FormatNumber(d.Size[1]), canon.FormatNumber(d.Size[2]))
+	})
+	say(a.t("weight"), d.Weight != nil, func() string { return canon.FormatNumber(*d.Weight) + " kg" })
+	say(a.t("power supply"), d.Supply != nil, func() string {
+		var parts []string
+		if d.Supply.PoE != "" {
+			parts = append(parts, d.Supply.PoE)
+		}
+		if d.Supply.Class != nil {
+			parts = append(parts, a.t("PoE class %d", *d.Supply.Class))
+		}
+		if d.Supply.Watts != nil {
+			parts = append(parts, a.t("draws up to %s W", canon.FormatNumber(*d.Supply.Watts)))
+		}
+		return strings.Join(parts, ", ")
+	})
+	say(a.t("whether it may be outdoors"), d.Outdoor != nil, func() string {
+		if *d.Outdoor {
+			return a.t("also for outdoors")
+		}
+		return a.t("only for indoors")
+	})
+	if len(known) > 0 {
+		lines = append(lines, strings.Join(known, "; "))
+	}
+	if d.Kind == "net:access_point" {
+		lines = append(lines, a.radio(d.AllRadio())...)
+	} else if d.Figures != nil {
+		lines = append(lines, a.t("figures of this kind are only in --json so far"))
+	}
+	if len(missing) > 0 {
+		lines = append(lines, a.t("not known: %s", strings.Join(missing, ", ")))
+	}
+	return lines
 }
 
 func (a *app) radio(r devices.Radio) (lines []string) {
@@ -67,6 +114,8 @@ func (a *app) radio(r devices.Radio) (lines []string) {
 		line := cmp.Or(names[b.Band], b.Band)
 		if b.Region != "" {
 			line += " (" + strings.ToUpper(b.Region) + ")"
+		} else {
+			line += " (" + a.t("the sheet does not say where") + ")"
 		}
 		power := number(b.Power, "dBm")
 		switch {

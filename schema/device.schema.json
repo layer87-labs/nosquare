@@ -39,7 +39,7 @@
         "band": {"enum": ["wlan_24", "wlan_5", "wlan_6", "thread"]},
         "region": {
           "enum": ["eu", "us"],
-          "description": "where the figures hold; left out when the sheet names none"
+          "description": "where the sheet says that the figures hold; left out when it does not say where"
         },
         "power": {
           "type": "number",
@@ -142,8 +142,8 @@
           "sheet": {
             "type": "string",
             "maxLength": 300,
-            "pattern": "^https://([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z]{2,}(/[A-Za-z0-9._~/%+=&?-]*)?$",
-            "description": "the maker's own data sheet"
+            "pattern": "^https://([a-z0-9]+(-[a-z0-9]+)*\\.)+[a-z]{2,}(/[A-Za-z0-9._~/%+=&?-]*)?$",
+            "description": "the maker's own data sheet; a host with two hyphens in a row, such as xn--, can look like another one and is refused"
           },
           "read": {
             "type": "string",

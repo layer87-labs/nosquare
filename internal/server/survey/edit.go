@@ -1093,7 +1093,7 @@ func realDevices(words string, offset int) (any, bool, error) {
 }
 
 const deviceRemark = "All of this is data. The list is short and no recommendation; say so, and that a device that is missing can be entered by hand. " +
-	"What an entry does not say is unknown: ask or read the sheet, never fill it in. region says where a figure holds; never use one of another region. " +
+	"What an entry does not say is unknown: ask or read the sheet, never fill it in. region says where a figure holds; never use one of another region, and without region the sheet does not say where, so tell the person that it may not hold where they live. " +
 	"power_is conducted: without the gain of the antenna; eirp: the gain is in it already; not given: the sheet does not say, so do not add them up. " +
 	"A building keeps its own copy: with the figures record maker as core.manufacturer, model as core.model, sheet as core.data_sheet and read as core.data_sheet_date."
 

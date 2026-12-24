@@ -33,13 +33,16 @@ const (
 
 var slug = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
+// reserved are names that no file can have on Windows, whatever its extension.
+var reserved = regexp.MustCompile(`^(con|prn|aux|nul|com[0-9]|lpt[0-9])$`)
+
 // hints say what a pattern means.
 var hints = map[string]string{
 	"maker": "only letters, digits, spaces and . , + & ( ) ' - are possible, beginning with a letter or digit",
 	"model": "only letters, digits, spaces and . , + & ( ) ' - are possible, beginning with a letter or digit",
 	"order": "only letters, digits, spaces and . , + & ( ) ' - are possible, beginning with a letter or digit",
 	"id":    "small letters, digits and single hyphens, such as example-works-sample-one",
-	"sheet": "a link that begins with https:// and the name of a host in small letters, without a user, a port or a #",
+	"sheet": "a link that begins with https:// and the name of a host in small letters, without a user, a port, a # or two hyphens in a row as in xn--",
 	"read":  "a day such as 2026-12-24",
 }
 
@@ -58,7 +61,9 @@ func check(files fs.FS, today string) (problems []string) {
 	if err != nil {
 		fail(kindsFile, "%v", err)
 	}
-	ids, models, makers, all := map[string]string{}, map[string]string{}, map[string]string{}, int64(0)
+	ids, makers, folders, all := map[string]string{}, map[string]string{}, map[string]string{}, int64(0)
+	type version struct{ file, order string }
+	models := map[string][]version{}
 	err = fs.WalkDir(files, ".", func(name string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -67,6 +72,12 @@ func check(files fs.FS, today string) (problems []string) {
 		folder = strings.TrimSuffix(folder, "/")
 		switch {
 		case name == "." || name == kindsFile:
+			return nil
+		case reserved.MatchString(strings.TrimSuffix(base, ".yaml")):
+			fail(name, "Windows cannot have a file or folder with this name; add a word to it")
+			if entry.IsDir() {
+				return fs.SkipDir
+			}
 			return nil
 		case entry.IsDir() && folder == "" && slug.MatchString(base):
 			return nil
@@ -104,6 +115,10 @@ func check(files fs.FS, today string) (problems []string) {
 			}
 			return nil
 		}
+		if line, _ := differs(root.YAML(), root.YAMLWithoutComments()); line > 0 {
+			fail(name, "comments are not allowed, near line %d", line)
+			return nil
+		}
 		if line, want := differs(data, root.YAML()); want != "" {
 			fail(fmt.Sprintf("%s:%d", name, line), "is not in the canonical form, which begins this line with: %s (go test ./devices -update writes it)", want)
 		}
@@ -116,6 +131,12 @@ func check(files fs.FS, today string) (problems []string) {
 			fail(name, "the maker is %q here and %q in other files of the folder", f.Maker, before)
 		}
 		makers[folder] = f.Maker
+		plain := strings.Join(split(f.Maker), "")
+		if before := folders[plain]; before != "" && before != folder {
+			fail(name, "the maker %q has the folder %s already", f.Maker, before)
+		} else {
+			folders[plain] = folder
+		}
 		if kinds[f.Kind] == nil {
 			fail(name, "the kind %s is missing in %s", f.Kind, kindsFile)
 		}
@@ -129,10 +150,13 @@ func check(files fs.FS, today string) (problems []string) {
 			}
 			ids[d.ID] = name
 			model := folder + " " + strings.ToLower(d.Model)
-			if models[model] != "" {
-				fail(at, "the model is there already in %s", models[model])
+			for _, other := range models[model] {
+				if d.Order == "" || other.order == "" || strings.EqualFold(d.Order, other.order) {
+					fail(at, "the model is there already in %s; two versions of it need an order number each", other.file)
+					break
+				}
 			}
-			models[model] = name
+			models[model] = append(models[model], version{name, d.Order})
 			if _, err := time.Parse(time.DateOnly, d.Read); err != nil {
 				fail(at, "read: there is no day %s", d.Read)
 			} else if d.Read > today {
@@ -251,6 +275,11 @@ func TestKindsFitTogether(t *testing.T) {
 	for kind := range kinds {
 		if _, ok := known.Type(kind); !ok {
 			t.Errorf("%s in kinds.yaml is no registered type, see registry/types", kind)
+		}
+		for _, key := range []string{"core.manufacturer", "core.model", "core.data_sheet", "core.data_sheet_date"} {
+			if p, ok := known.Property(key); !ok || !p.Fits(kind, "node") && !p.Fits(kind, "opening") {
+				t.Errorf("a building cannot record %s for %s, see registry/types/properties.yaml", key, kind)
+			}
 		}
 		if !slices.Contains(published.Properties.Kind.Enum, kind) || !slices.Contains(figures, kind) {
 			t.Errorf("schema/device.schema.json needs %s in the list of kinds and a branch that says what its figures are", kind)

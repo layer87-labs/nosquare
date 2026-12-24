@@ -61,14 +61,15 @@ type Radio struct {
 // Band is what a device sends in one band: wlan_24, wlan_5, wlan_6 or thread.
 type Band struct {
 	Band        string   `json:"band"`
-	Region      string   `json:"region"`
-	Power       *float64 `json:"power"` // dBm
-	Gain        *float64 `json:"gain"`  // dBi
+	Region      string   `json:"region"` // eu or us; empty: the sheet does not say where the figures hold
+	Power       *float64 `json:"power"`  // dBm
+	Gain        *float64 `json:"gain"`   // dBi
 	Directional *bool    `json:"directional"`
 }
 
-// Radio returns the figures of a device that sends, for a region (eu or us). Figures that hold only elsewhere are left
-// out, so without a region only those come that hold everywhere.
+// Radio returns the figures of a device that sends, for a region (eu or us). Figures for another region are left out.
+// A band whose Region is empty comes too: the sheet does not say where it holds, so the caller has to say that it may
+// not hold in this region.
 func (d Device) Radio(region string) Radio {
 	r := d.AllRadio()
 	r.Bands = slices.DeleteFunc(r.Bands, func(b Band) bool { return b.Region != "" && b.Region != region })

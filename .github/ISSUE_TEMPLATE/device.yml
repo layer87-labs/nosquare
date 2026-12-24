@@ -18,7 +18,7 @@ body:
     id: sheet
     attributes:
       label: Link to the maker's data sheet
-      description: On the maker's own website, not in a shop. Figures come only from there.
+      description: On the maker's own website, not in a shop. Figures come only from there, and only if the terms of that website allow taking them; otherwise the device cannot be added.
       placeholder: https://
     validations: {required: true}
   - type: textarea

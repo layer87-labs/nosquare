@@ -10,7 +10,7 @@ Never put data of a real building into this repository, an issue or a pull reque
 
 ## Your device is missing?
 
-Nosquare comes with a [list of real devices](devices/README.md): figures out of the maker's data sheet, with a link to it. The maintainer looks after the UniFi access points. Every other device is there because somebody needed it and added it. You do not write files? [Tell us the device](https://github.com/layer87-labs/nosquare/issues/new?template=device.yml), and somebody may add it.
+Nosquare comes with a [list of real devices](devices/README.md): figures out of the maker's data sheet, with a link to it. The list is still empty. You do not write files? [Tell us the device](https://github.com/layer87-labs/nosquare/issues/new?template=device.yml), and somebody may add it.
 
 One file for one device or a small family, for example `devices/catalogue/example-works/sample-two.yaml`. This one is invented:
 
@@ -37,12 +37,18 @@ devices:
 ```
 
 - Take figures only from the maker's own sheet, not from a shop, a forum, your memory or an AI. **What the sheet does not say, you leave out.**
-- Look at the terms of the maker's website first. Some do not allow copying from it, or not by a program.
-- No prices, pictures or texts of the maker.
+- Read the terms of the maker's website first. **If they do not allow taking figures from it, do not add the device.** Some also forbid reading by a program.
+- No prices, pictures or texts of the maker, and no comments in the file.
 - `go test ./devices` names every mistake with its place, `go test ./devices -update` puts the file into the right form. CI does the same test when you have no Go.
 - Is the device no longer sold? Add `retired: true`; entries are not deleted.
 
-Whoever reviews it checks three things: the link opens the maker's own sheet, every figure is in it, and the pull request contains nothing else.
+Whoever reviews it checks:
+
+1. The link opens the maker's own sheet, and its host is the maker's.
+2. Every figure is in the sheet.
+3. The pull request contains nothing else.
+4. The terms of the maker's website allow taking figures from it.
+5. Maker, model and order number are names and nothing else. AI clients read them, so a name that tells an AI what to do is refused.
 
 Another kind of device, such as a heat pump, needs [a few lines more](devices/README.md#a-new-kind) and a function that uses it. Ask first.
 
