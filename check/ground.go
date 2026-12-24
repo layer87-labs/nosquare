@@ -115,6 +115,9 @@ func (c *checker) around(s *geometry.Segment, fromTree float64) {
 	for _, b := range c.g.Site.Barriers {
 		planned(&b.SiteItem, gapTo(parts, plane.PlanRing(b.Line), b.Closed))
 	}
+	for _, b := range c.g.Site.Banks {
+		planned(&b.SiteItem, gapTo(parts, plane.PlanRing(b.Top), false))
+	}
 	for _, t := range c.g.Site.Trenches {
 		if !slices.Contains(t.Segments, s.ID) {
 			planned(&t.SiteItem, gapTo(parts, plane.PlanRing(t.Line), false))

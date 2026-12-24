@@ -302,6 +302,8 @@ export interface Ground {
   /** Who says so; absent without a depth. */
   depth_provenance?: Provenance;
   sigma: number;
+  /** Since 1.8: a wall or bank follows before the next point, so nobody knows how deep the line lies in between. */
+  step_after?: boolean;
 }
 interface SiteItem extends Status {
   id: string;
@@ -319,7 +321,19 @@ export interface SiteArea extends SiteItem {
   /** Since 1.6: lines on the ground between parking spaces. */
   marks?: [P3, P3][];
 }
+/** Since 1.8: a slope between two levels. */
+export interface Bank extends SiteItem {
+  top: P3[];
+  foot: P3[];
+  facets: P3[][];
+  length: number;
+  /** Of the top above the foot; absent when not measured. */
+  height?: Quantity;
+  pitch_deg?: number;
+}
 export interface Barrier extends SiteItem {
+  /** Since 1.8: the lower ground along a wall between two levels; line is then the upper one. */
+  foot?: P3[];
   line: P3[];
   closed: boolean;
   length: number;
@@ -350,12 +364,14 @@ export interface Site {
   name: string | null;
   names?: Record<string, string>;
   bbox: [P3, P3];
-  boundary?: Status & { ring: P3[]; area: Quantity; perimeter: number; sigma: number };
+  /** edge since 1.8: ring with the places on its sides where the ground bends. */
+  boundary?: Status & { ring: P3[]; edge?: P3[]; area: Quantity; perimeter: number; sigma: number };
   terrain: { facets: P3[][]; determined: boolean };
   areas: SiteArea[];
   barriers: Barrier[];
   objects: SiteObject[];
   trenches: Trench[];
+  banks?: Bank[];
   /** Spots in the garden at which somebody came across a line. */
   found?: { id: string; kind: 'cable' | 'pipe' | 'duct'; spots: P3[]; ground: Ground[] }[];
   /** Recorded in the garden, but a point it needs has no place yet: it is nowhere else. */

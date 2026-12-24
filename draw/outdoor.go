@@ -242,7 +242,7 @@ func about(grounds ...*geometry.Ground) string {
 
 // depthBetween is the depth of a line at a place between two of its points.
 func (m *Model) depthBetween(p, q *geometry.Ground, share float64) string {
-	if p == nil || q == nil || p.Depth == nil || q.Depth == nil {
+	if p == nil || q == nil || p.Depth == nil || q.Depth == nil || p.StepAfter && share > 0 && share < 1 {
 		return "?"
 	}
 	return about(p, q) + m.numbers.metres(*p.Depth+(*q.Depth-*p.Depth)*share, 10)

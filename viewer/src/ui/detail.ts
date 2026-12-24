@@ -136,6 +136,12 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       len(f.height, e.data.height);
       len(f.thickness, e.data.width);
       break;
+    case 'bank':
+      row(f.length, format.length(e.data.length));
+      if (e.data.height) len(f.height, e.data.height);
+      if (e.data.pitch_deg !== undefined) row(f.slope, `${format.number(e.data.pitch_deg, 0)}° (${format.number(Math.tan((e.data.pitch_deg * Math.PI) / 180) * 100, 0)} %)`);
+      below();
+      break;
     case 'around':
     case 'object': {
       const [w, d, height] = e.data.size;

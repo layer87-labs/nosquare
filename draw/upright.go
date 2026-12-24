@@ -17,6 +17,7 @@ type standing struct {
 	m      *Model
 	frame  frame
 	ground *float64
+	hung   bool // the ground lies deeper than the walls that are recorded
 }
 
 func (m *Model) newStanding(f frame, scale float64) standing {

@@ -12,6 +12,17 @@ const model = load('detached-house');
 const line = (id: string) => model.entities.get(id)!.data as Segment;
 
 describe('the ground', () => {
+  it('shows a bank, and dashed where the ground lies deeper than the walls that are recorded', () => {
+    const geo = JSON.parse(readFileSync(new URL('../../examples/detached-house/derived/geometry.json', import.meta.url), 'utf8'));
+    const own = (e: { entity: { id: string }; color: string }) => e.entity.id === geo.site.id && e.color === 'concrete';
+    const before = buildParts(new Model(parseGeometry(structuredClone(geo)))).filter(own).length;
+    for (const f of geo.site.terrain.facets) for (const p of f) p[2] -= 1000;
+    const { solids: _, line: top, closed: _c, height, width: _w, ...rest } = geo.site.barriers[0];
+    geo.site.banks = [{ ...rest, id: 'e-bank', type: 'site:bank', top, foot: top, facets: [geo.site.terrain.facets[0]], length: 1000, height, pitch_deg: 45 }];
+    const parts = buildParts(new Model(parseGeometry(geo)));
+    expect(parts.filter(own).length).toBe(before + 1);
+    expect(parts.some((p) => p.entity.id === 'e-bank' && p.role === 'area')).toBe(true);
+  });
   it('finds the place somebody looks at on a slope, and none beside the plot', () => {
     // rises by 100 mm per metre in x
     const slope: P3[][] = [[[0, 0, 0], [4000, 0, 400], [4000, 3000, 400], [0, 3000, 0]]];
@@ -31,6 +42,13 @@ describe('the ground', () => {
     expect(closest(model, s, [500, 300])).toMatchObject({ distance: 300, depth: 600, sigma: 50 });
     expect(closest(model, s, [1500, 0])).toMatchObject({ distance: 0, depth: null });
     expect(depthRange(s.ground!)).toEqual({ min: 400, max: 800, gaps: true, onSite: false });
+  });
+  it('tells no depth between two points with a wall or bank in between', () => {
+    const [a, b] = [{ point: 'a', terrain: 0, depth: 600, sigma: 30, step_after: true }, { point: 'b', terrain: 900, depth: 600, sigma: 30 }];
+    const s = { ...line('g-power-garage'), polyline: [[0, 0, -600], [1000, 0, 300]], ground: [a, b] } as Segment;
+    expect(closest(model, s, [500, 0])!.depth).toBeNull();
+    expect(closest(model, s, [-100, 0])!.depth).toBe(600);
+    expect(closest(model, s, [1100, 0])!.depth).toBe(600);
   });
   it('takes over the weaker source, the state and an uncertain place', () => {
     const ground = [{ point: 'a', terrain: 0, depth: 750, sigma: 30, depth_provenance: 'survey' }, { point: 'b', terrain: 0, depth: 750, sigma: 30, depth_provenance: 'assumed' }];

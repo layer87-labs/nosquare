@@ -1,6 +1,8 @@
 package geometry
 
 import (
+	"slices"
+
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/internal/plane"
 )
@@ -16,6 +18,7 @@ type Site struct {
 	Barriers  []*Barrier    `json:"barriers"`
 	Objects   []*SiteObject `json:"objects"`
 	Trenches  []*Trench     `json:"trenches"`
+	Banks     []*Bank       `json:"banks,omitempty"`
 	Crossings []Crossing    `json:"crossings"`
 	// Unplaced is recorded in the garden, but a point it needs has no place yet, so it is nowhere else in the geometry.
 	Unplaced []Unplaced `json:"unplaced,omitempty"`
@@ -64,6 +67,7 @@ type MissingPlace struct {
 type Boundary struct {
 	Points     []string   `json:"points"`
 	Ring       []Point3   `json:"ring"`
+	Edge       []Point3   `json:"edge,omitempty"` // Ring with every place on its sides where the ground bends
 	Area       Quantity   `json:"area"`
 	Perimeter  float64    `json:"perimeter"`
 	Sigma      float64    `json:"sigma"`
@@ -85,6 +89,8 @@ type Ground struct {
 	DepthSigma      *float64   `json:"depth_sigma,omitempty"`
 	DepthProvenance Provenance `json:"depth_provenance,omitempty"`
 	Sigma           float64    `json:"sigma"` // of the place in plan
+	// StepAfter is true when a wall or bank follows before the next point: how deep the line lies in between nobody knows.
+	StepAfter bool `json:"step_after,omitempty"`
 }
 
 // SiteItem is what everything on the plot has in common.
@@ -110,10 +116,22 @@ type SiteArea struct {
 	Marks [][2]Point3 `json:"marks,omitempty"`
 }
 
+// Bank is a slope between two levels.
+type Bank struct {
+	SiteItem
+	Top    []Point3   `json:"top"`
+	Foot   []Point3   `json:"foot"` // in the direction of Top; empty when nobody recorded it
+	Facets [][]Point3 `json:"facets"`
+	Length float64    `json:"length"`           // of the top
+	Height *Quantity  `json:"height,omitempty"` // of the top above the foot halfway along, absent when not measured
+	Pitch  *float64   `json:"pitch_deg,omitempty"`
+}
+
 // Barrier is a fence, garden wall, hedge or gate.
 type Barrier struct {
 	SiteItem
 	Line   []Point3 `json:"line"`
+	Foot   []Point3 `json:"foot,omitempty"` // of a wall between two levels: the lower ground along it
 	Closed bool     `json:"closed"`
 	Length float64  `json:"length"`
 	Height Quantity `json:"height"`
@@ -168,5 +186,13 @@ func (s *Site) items() []*SiteItem {
 	for _, x := range s.Trenches {
 		all = append(all, &x.SiteItem)
 	}
+	for _, x := range s.Banks {
+		all = append(all, &x.SiteItem)
+	}
 	return all
+}
+
+// sloped reports whether something on the plot needs what format 1.8 has added.
+func (s *Site) sloped() bool {
+	return s != nil && (len(s.Banks) > 0 || s.Boundary != nil && s.Boundary.Edge != nil || slices.ContainsFunc(s.Barriers, func(b *Barrier) bool { return len(b.Foot) > 0 }))
 }

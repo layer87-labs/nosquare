@@ -8,6 +8,13 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Fixed: on such a storey, cables and pipes stay on their own floor, also on the planning page and in the 3D view. Drawings say how many lines of a circuit or network are missing and do not count their length. A planned line up to such a storey has no length in the material list, because nobody knows it. The 3D view no longer cuts the storey below away.
 - New furniture: a desk, a fridge and a chest of drawers. `nosquare object list` and AI clients offer them.
 
+### Plots on a slope
+
+- The ground can have a step: a garden wall between two levels, or a bank with its top and its foot. It breaks there, in the 3D view, sections, elevations and the site plan, and is no longer a long ramp.
+- The height of the ground can be measured at the corners of the house. An elevation then ends at the ground as it is, and shows dashed what nobody has recorded. The house stays level.
+- How deep a cable or pipe lies between two points with a wall or bank in between is now unknown. Until now the depth at both points was simply carried on, which could be far too deep or too shallow.
+- Fixed: a height measured on the boundary between two of its corners was ignored.
+
 ## 0.8.0 — 2026-12-24
 
 ### Solar panels, sun and roof windows

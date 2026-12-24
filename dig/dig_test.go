@@ -220,3 +220,15 @@ func TestAFoundLineIsNamedOnceByWhereItWasSeen(t *testing.T) {
 		t.Errorf("only the way between comes near: %+v", got)
 	}
 }
+
+// A wall or bank between two points: only at the points themselves the depth is known.
+func TestAStepBetweenTwoPointsHidesTheDepth(t *testing.T) {
+	g := garden(func(s *geometry.Segment) { s.Ground[0].StepAfter = true })
+	a, b := g.Systems[0].Segments[0].Polyline[0], g.Systems[0].Segments[0].Polyline[1]
+	if x := only(t, dig.At(g, place((a[0]+b[0])/2, (a[1]+b[1])/2), 300, nil)); x.Depth != nil || x.DepthSource != "" {
+		t.Errorf("%+v", x)
+	}
+	if x := only(t, dig.At(g, place(a[0], a[1]), 300, nil)); x.Depth == nil {
+		t.Errorf("%+v", x)
+	}
+}

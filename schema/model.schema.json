@@ -723,7 +723,15 @@
             "$ref": "#/$defs/id"
           },
           "minItems": 2,
-          "description": "structural member: ends of its axis with heights (coordinates of three numbers); more points make a bent one; plot: fence, garden wall, hedge, gate, trench"
+          "description": "structural member: ends of its axis with heights (coordinates of three numbers); more points make a bent one; plot: fence, garden wall, hedge, gate, trench, upper edge of a bank"
+        },
+        "foot": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 2,
+          "description": "plot: of a garden wall between two levels or a bank: the points along its lower edge; line is then its upper edge. Both need measured heights at their ends"
         },
         "at": {
           "$ref": "#/$defs/id",

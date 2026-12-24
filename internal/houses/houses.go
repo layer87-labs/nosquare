@@ -43,6 +43,11 @@ func Example(t testing.TB, name string) *House {
 // Open copies a building directory without its derived files.
 func Open(t testing.TB, dir string) *House {
 	t.Helper()
+	return &House{Memory: storage.NewMemory(read(t, dir)), t: t}
+}
+
+func read(t testing.TB, dir string) map[string][]byte {
+	t.Helper()
 	files := map[string][]byte{}
 	err := fs.WalkDir(os.DirFS(dir), ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || strings.HasPrefix(name, building.DerivedDir) {
@@ -54,7 +59,7 @@ func Open(t testing.TB, dir string) *House {
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no building in %s: %v", dir, err)
 	}
-	return &House{Memory: storage.NewMemory(files), t: t}
+	return files
 }
 
 // Text returns a file.
@@ -152,4 +157,17 @@ func By[T any](t testing.TB, items []T, id func(T) string, want string) T {
 		t.Fatalf("%s does not exist", want)
 	}
 	return items[i]
+}
+
+// Slope is the terraced house on an invented plot that rises to the back: a driveway that falls to the street, a garden
+// on two levels with a wall between them, and a bank behind it.
+func Slope(t testing.TB) *House {
+	t.Helper()
+	h := Example(t, "terraced-house")
+	for name, data := range read(t, filepath.Join(Root(), "internal", "houses", "testdata", "slope")) {
+		if err := h.Write(context.Background(), name, data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return h
 }

@@ -9,6 +9,7 @@ types:
   - {type: "site:outbuilding", category: "element", names: {en: "Outbuilding", de: "Nebengebäude"}, ifc: "IfcBuildingElementProxy", size: [3000, 3000, 2500], color: "#d5d0c6", group: "site"}
   - {type: "site:fence", category: "element", names: {en: "Fence", de: "Zaun"}, ifc: "IfcRailing", size: [1000, 40, 1200], color: "#8b8f94", appearance: "bars", group: "site"}
   - {type: "site:garden_wall", category: "element", names: {en: "Garden wall", de: "Gartenmauer"}, ifc: "IfcWall", size: [1000, 240, 1000], color: "#c9c2b6", group: "site"}
+  - {type: "site:bank", category: "element", names: {en: "Bank", de: "Böschung"}, ifc: "IfcGeographicElement", color: "#7a8f52", group: "site"}
   - {type: "site:hedge", category: "element", names: {en: "Hedge", de: "Hecke"}, ifc: "IfcGeographicElement", size: [1000, 600, 1800], color: "#4f7f42", group: "site"}
   - {type: "site:gate", category: "element", names: {en: "Gate", de: "Tor"}, ifc: "IfcDoor", size: [3500, 60, 1200], color: "#4a4f55", appearance: "bars", group: "site"}
   - {type: "site:tree", category: "element", names: {en: "Tree", de: "Baum"}, ifc: "IfcGeographicElement", size: [3000, 200, 4000], color: "#5d8f4a", group: "site"}

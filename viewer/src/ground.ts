@@ -70,7 +70,9 @@ export function closest(model: Model, s: Line, at: ArrayLike<number>, within = I
     if (distance - 2 * sigma > within) continue;
     const same = length < 1;
     const one = p ?? q!;
-    const known = p && q ? p.depth !== null && q.depth !== null : same && one.depth !== null;
+    // Behind a wall or bank the ground is at another height: only at the points themselves a depth is known.
+    const step = !!p?.step_after && t > 0 && t < 1;
+    const known = p && q ? p.depth !== null && q.depth !== null && !step : same && one.depth !== null;
     if (best && (distance > best.distance || (distance === best.distance && !(known && best.depth === null)))) continue;
     const between = (x: number, y: number) => x + (y - x) * t;
     best = {
@@ -179,4 +181,15 @@ export function terrainAt(site: Site, at: P2): number | null {
     }
   }
   return null;
+}
+
+/** Height of the ground at a corner of the house: that of the closest corner of the terrain, null when none is near. */
+export function groundBeside(site: Site, at: ArrayLike<number>): number | null {
+  let best: number | null = null;
+  let distance = 50;
+  for (const p of site.terrain.facets.flat()) {
+    const away = Math.hypot(p[0] - at[0], p[1] - at[1]);
+    if (away < distance) [best, distance] = [p[2], away];
+  }
+  return best;
 }

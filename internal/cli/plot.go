@@ -346,6 +346,9 @@ func plotListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string) (r
 				for _, x := range g.Site.Barriers {
 					elements = append(elements, element{ID: x.ID, Type: x.Type, Name: nameIn(x.Named, a.lang, x.Type), Along: x.Length})
 				}
+				for _, x := range g.Site.Banks {
+					elements = append(elements, element{ID: x.ID, Type: x.Type, Name: nameIn(x.Named, a.lang, x.Type), Along: x.Length})
+				}
 				for _, x := range g.Site.Trenches {
 					elements = append(elements, element{ID: x.ID, Type: x.Type, Name: nameIn(x.Named, a.lang, x.Type), Along: x.Length})
 				}

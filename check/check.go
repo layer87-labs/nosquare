@@ -128,6 +128,8 @@ var rules = map[string]struct {
 	"plot_point_unplaced":        {Undetermined, "has no place yet: measure it from two or more known points"},
 	"plot_point_ambiguous":       {Undetermined, "two places fit the measurements; a third distance tells which"},
 	"plot_height_loose":          {Undetermined, "its height is not connected to the house"},
+	"step_height_missing":        {Undetermined, "has no step in the ground yet: measure the height at both ends of its top and of its foot"},
+	"step_impossible":            {Contradiction, "gives no step in the ground: its foot has to lie beside its top and below it, and walls and banks must not cross"},
 	"terrain_too_detailed":       {Undetermined, "has too many points for a surface; the terrain is left out"},
 	"spaces_impossible":          {Undetermined, "has no parking spaces: a row needs an outline of four points and a whole number of spaces from 1 to 200"},
 	"area_impossible":            {Contradiction, "its outline crosses itself: a measurement or the order of the points is wrong"},

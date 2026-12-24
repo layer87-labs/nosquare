@@ -100,6 +100,13 @@ func (c *counter) outdoors() {
 		}
 		line(x.Type, "m", round2(x.Length/1000), x.State, x.Provenance, x.Props, x.ID, details...)
 	}
+	for _, x := range site.Banks {
+		var details []string
+		if x.Height != nil {
+			details = append(details, i18n.T(c.lang, "height %s cm", property.Text(c.b.Registry, "", math.Round(*x.Height.Value/10), c.lang)))
+		}
+		line(x.Type, "m", round2(x.Length/1000), x.State, x.Provenance, x.Props, x.ID, details...)
+	}
 	for _, x := range site.Objects {
 		if x.Type == geometry.VehicleType {
 			continue // to see whether it fits, nothing to buy

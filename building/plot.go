@@ -34,12 +34,28 @@ func (b *Building) takeOutside() {
 		return
 	}
 	var house []*observation.Observation
+	corner := map[string]bool{} // of the house, outside: the height there is that of the ground
+	for _, s := range b.Storeys {
+		for _, ring := range s.Rings() {
+			for _, id := range ring {
+				corner[id] = true
+			}
+		}
+	}
+	for _, s := range b.Storeys {
+		for _, r := range s.Rooms {
+			for _, id := range r.Boundary {
+				delete(corner, id)
+			}
+		}
+	}
+	beside := func(a, c string) bool { return corner[a] && (corner[c] || b.Storey(c) != nil) }
 	for _, o := range b.Observations {
 		places := slices.Concat([]string{o.At, o.From, o.To}, o.Points, o.Chord)
 		switch o.Kind {
 		case observation.Distance, observation.Offset, observation.Coordinate, observation.Angle, observation.Constraint,
 			observation.LevelTransfer, observation.Note:
-			if slices.ContainsFunc(places, b.Outside) {
+			if slices.ContainsFunc(places, b.Outside) || o.Kind == observation.LevelTransfer && (beside(o.From, o.To) || beside(o.To, o.From)) {
 				b.Plot.Observations = append(b.Plot.Observations, o)
 				continue
 			}
@@ -84,6 +100,9 @@ func (l *loader) plot(f File) error {
 	return nil
 }
 
+// stepped are the types that can have ground at two heights beside them.
+var stepped = []string{"site:garden_wall", "site:bank"}
+
 func (r *references) plot() {
 	p := r.b.Plot
 	if p == nil {
@@ -99,6 +118,9 @@ func (r *references) plot() {
 		place := r.place(e.ID)
 		r.points(slices.Concat(e.Outline, e.Line), place)
 		r.need(e.At, place, categoryPoint)
+		if r.points(e.Foot, place+" foot"); len(e.Foot) > 0 && (len(e.Line) < 2 || len(e.Foot) < 2 || e.Closed || !slices.Contains(stepped, e.Type)) {
+			r.fail(place, "only a garden wall or a bank has a foot: an open line of two points or more beside its line")
+		}
 		shapes := 0
 		for _, has := range []bool{len(e.Outline) > 0, len(e.Line) > 0, e.At != ""} {
 			if has {

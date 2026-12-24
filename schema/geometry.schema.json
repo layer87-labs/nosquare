@@ -2250,7 +2250,8 @@
         "depth": {"anyOf": [{"type": "number"}, {"type": "null"}], "description": "top of the line below the terrain; null: nobody knows, the line is then drawn at the surface"},
         "depth_sigma": {"type": "number"},
         "depth_provenance": {"$ref": "#/$defs/provenance"},
-        "sigma": {"type": "number", "description": "how far the place in plan may be off"}
+        "sigma": {"type": "number", "description": "how far the place in plan may be off"},
+        "step_after": {"const": true, "description": "since 1.8; a wall or bank lies between this point and the next, so nobody knows how deep the line lies in between: do not interpolate"}
       }
     },
     "around": {
@@ -2390,6 +2391,7 @@
         "properties": {
           "points": {"type": "array", "items": {"$ref": "#/$defs/id"}},
           "ring": {"$ref": "#/$defs/ring3", "description": "counter-clockwise, with the height of the terrain"},
+          "edge": {"$ref": "#/$defs/ring3", "description": "since 1.8: ring with every place on its sides where the ground bends; absent when there is none"},
           "marks": {"type": "array", "items": {"type": "array", "items": {"$ref": "#/$defs/point3"}, "minItems": 2, "maxItems": 2}, "description": "since 1.6; lines on the ground between parking spaces, and at both ends of the row"},
           "area": {"$ref": "#/$defs/quantity", "description": "m2"},
           "perimeter": {"type": "number", "description": "mm"},
@@ -2428,6 +2430,7 @@
           "id": {"$ref": "#/$defs/id"}, "name": {"anyOf": [{"type": "string"}, {"type": "null"}]}, "names": {"$ref": "#/$defs/names"}, "type": {"type": "string"},
           "points": {"type": "array", "items": {"$ref": "#/$defs/id"}},
           "line": {"type": "array", "items": {"$ref": "#/$defs/point3"}},
+          "foot": {"type": "array", "items": {"$ref": "#/$defs/point3"}, "description": "since 1.8: of a garden wall between two levels, the lower ground along it, in the direction of line; line is then the upper ground, and height counts from the foot"},
           "closed": {"type": "boolean"},
           "length": {"type": "number", "description": "mm; of a gate its opening"},
           "height": {"$ref": "#/$defs/quantity"},
@@ -2453,6 +2456,22 @@
           "sigma": {"type": "number", "description": "place in plan, 1 sigma, mm"}, "state": {"$ref": "#/$defs/state"}, "props": {"$ref": "#/$defs/props"}, "determined": {"type": "boolean"}, "provenance": {"$ref": "#/$defs/provenance"}
         }
       }, "description": "trees, outbuildings and whatever stands on one point"},
+        "banks": {"type": "array", "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "type", "sigma", "state", "props", "determined", "provenance", "points", "top", "foot", "facets", "length"],
+        "properties": {
+          "id": {"$ref": "#/$defs/id"}, "name": {"anyOf": [{"type": "string"}, {"type": "null"}]}, "names": {"$ref": "#/$defs/names"}, "type": {"type": "string"},
+          "points": {"type": "array", "items": {"$ref": "#/$defs/id"}},
+          "top": {"type": "array", "items": {"$ref": "#/$defs/point3"}, "description": "the upper edge"},
+          "foot": {"type": "array", "items": {"$ref": "#/$defs/point3"}, "description": "the lower edge in the direction of top; empty when nobody recorded it"},
+          "facets": {"type": "array", "items": {"$ref": "#/$defs/ring3"}, "description": "the slope on the terrain"},
+          "length": {"type": "number", "description": "mm, of the top in plan"},
+          "height": {"$ref": "#/$defs/quantity", "description": "of the top above the foot halfway along; absent when the heights are not measured"},
+          "pitch_deg": {"type": "number", "description": "there; nothing is said about whether the bank holds"},
+          "sigma": {"type": "number", "description": "place in plan, 1 sigma, mm"}, "state": {"$ref": "#/$defs/state"}, "props": {"$ref": "#/$defs/props"}, "determined": {"type": "boolean"}, "provenance": {"$ref": "#/$defs/provenance"}
+        }
+      }, "description": "since 1.8: slopes between two levels; absent without any"},
         "trenches": {"type": "array", "items": {
         "type": "object",
         "additionalProperties": false,

@@ -31,6 +31,8 @@ type plot struct {
 	base     float64            // uncertainty of the points of the house that were used
 	terrain  map[string]float64 // measured heights of the surface, also at points of the house
 	sigmas   map[string]float64
+	levels   map[string]Provenance // who tells the height
+	steps    []step
 	surface  *plane.Surface
 	house    []plane.Ring // its plan where it stands in the terrain
 	measured bool         // at least one height was
@@ -210,7 +212,7 @@ func (w *work) sitePoints() error {
 	if w.b.Plot == nil {
 		return nil
 	}
-	p := &plot{Plot: w.b.Plot, plan: solve.NewSolution(), terrain: map[string]float64{}, sigmas: map[string]float64{}}
+	p := &plot{Plot: w.b.Plot, plan: solve.NewSolution(), terrain: map[string]float64{}, sigmas: map[string]float64{}, levels: map[string]Provenance{}}
 	placed := maps.Clone(w.xy)
 	todo := slices.Clone(p.Points)
 	guessed := map[string]Point2{}
@@ -402,6 +404,11 @@ func (w *work) siteHeights() error {
 			continue
 		}
 		p.terrain[id], p.sigmas[id], p.measured = r1(x[i]), r1(sigma), true
+		for _, r := range rows {
+			if slices.ContainsFunc(r.terms, func(t solve.Term) bool { return t.Index == i }) {
+				p.levels[id] = observation.Weakest(cmp.Or(p.levels[id], r.who), r.who)
+			}
+		}
 	}
 	for i, r := range rows {
 		left := r.value
@@ -430,7 +437,19 @@ func (w *work) heightOf(id string) heightVar {
 
 // terrainAt is the height of the surface at a point. Where it was not measured it follows from the measured points
 // around, the closer the more.
+// A height on the other side of a wall or bank says nothing.
 func (p *plot) terrainAt(at Point2, known map[string]Point3, otherwise float64) float64 {
+	if slices.ContainsFunc(p.steps, func(s step) bool { return s.high }) {
+		near := map[string]Point3{}
+		for id, q := range known {
+			if !p.overStep(at, q.Plan()) {
+				near[id] = q
+			}
+		}
+		if len(near) > 0 {
+			known = near
+		}
+	}
 	sum, total := 0.0, 0.0
 	for _, id := range slices.Sorted(maps.Keys(known)) {
 		q := known[id]

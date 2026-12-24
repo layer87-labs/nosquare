@@ -1,4 +1,4 @@
-# geometry.json, format 1.7
+# geometry.json, format 1.8
 
 The contract between the core and every view (viewer, drawings, exports). The authority is the JSON Schema
 [`schema/geometry.schema.json`](../schema/geometry.schema.json); every field has its meaning there. This page explains the ideas behind it. Real files: `examples/*/derived/geometry.json`.
@@ -11,6 +11,8 @@ The contract between the core and every view (viewer, drawings, exports). The au
 - 1.1 added `names`, `building.ground`, `materials`, `node.mount`, `segment.storeys`, `opening.sashes`, `system.fed_by`, the solid roles `under_wall` and `string`, `roof.cheeks` and `discipline`, `shut_off`, `appearance`, `mount` on types.
 
 **1.1** adds `ceiling.void`, `storeys[].outline_parts`, `types[].outdoor` and the ceiling kind `roof`. The first three are present only where they apply.
+
+**1.8** adds steps in the ground of the plot. `site.banks` are slopes between two levels with `top`, `foot`, `facets`, `length`, `height` and `pitch_deg`. A garden wall between two levels has `foot`, and `boundary.edge` is the ring with the places on its sides where the ground bends. `step_after` on the `ground` of a line says that a wall or bank follows before the next point: how deep the line lies in between is **unknown**, and a reader must not interpolate there. A plot without any of this is still written as 1.7, byte for byte as before.
 
 **1.7** adds what lies on a roof. `roofs[].planes[].holes` are the roof windows cut into a plane, on its top surface; `ring` and `underside` stay uncut. Elements in or on a slope have `on` with `roof` and `plane`. `solar` lists fields of equal solar panels: `size` as they lie (along the roof, up the slope), `pitch_deg`, `azimuth_deg` as for the plane, `panels` with `row`, `column` and `solid`, `without` for the places left out, `unmet` for the number of places left out by hand on which no panel would lie, `collides` with what lies where panels are that are there already, and `kept_free` with the outline of what they go around. `around` lists buildings and trees next door that only cast shade: `position`, `size` and `solids` as for things on the plot, a tree without solids. `building` has `latitude` and `north_provenance`, which says whether north is measured, read off a plan or assumed.
 
@@ -61,11 +63,12 @@ The contract between the core and every view (viewer, drawings, exports). The au
 | `terrain` | `facets` of the surface without the house, `determined: false` when no height was measured |
 | `areas` | lawn, bed, terrace, driveway, path, water: `ring`, `facets` (on the terrain), `area` |
 | `barriers` | fence, garden wall, hedge, gate: `line` on the terrain, `closed`, `length` (of a gate its opening), `height`, `width`, `solids` |
+| `banks` | since 1.8: `top` and `foot` with their heights, `facets` of the slope, `length`, `height`, `pitch_deg` |
 | `objects` | trees (`crown`, `trunk`, `height`) and outbuildings (`ring`, `solids`): `position` |
 | `trenches` | `line` on the terrain, `width`, `ground` per point of the line as for lines below, `segments` that lie in it, `length` |
 | `found` | spots in the garden at which a found line was seen: `id`, `kind` (`cable`, `pipe`, `duct`), `spots`, `ground`. Between spots it probably runs straight, beyond them nobody knows. Absent when there are none |
 | `unplaced` | lines, devices and trenches recorded in the garden that are nowhere else in the file, because a point they need has no place yet: `id`, `name`, `kind`, `type`, `system`, `state`; `missing`: the points and devices that need a place; `runs`: the parts that are known (`line`, `ground` as for lines below), with nothing known between and beyond them. Absent when there are none. A reader that shows what lies in the ground has to name them |
-| `crossings` | two segments that cross or run into each other in plan: `segments`, `at` (x, y), `depths` of both (`null`: unknown), `clearance` between them in height. Between two points of a line both numbers are interpolated in a straight line; the terrain in between may differ |
+| `crossings` | two segments that cross or run into each other in plan: `segments`, `at` (x, y), `depths` of both (`null`: unknown), `clearance` between them in height. Between two points of a line both numbers are interpolated in a straight line; the terrain in between may differ. Behind a `step_after` they are `null` |
 
 **Lines outside** are segments of their system like all others. `ground` is parallel to `polyline`: `null` for a point inside the house or at the port of a device, otherwise
 

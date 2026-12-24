@@ -225,6 +225,11 @@ func twice[T any](line []T) []T {
 	return line
 }
 
+// step reports whether a wall or bank lies between two points of a line: only at the points themselves a depth is known.
+func step(p, q *geometry.Ground, t float64) bool {
+	return p != nil && q != nil && p.StepAfter && t > 0 && t < 1
+}
+
 // closest is where a line passes a place outside and how deep it lies there: the nearest of the legs that count as near.
 // A leg further away counts too when its place is so uncertain that it may lie here. False when none does.
 func closest(line []geometry.Point3, ground []*geometry.Ground, at plane.P2, uncertain map[string]bool, near func(*Buried) bool) (best Buried, found bool) {
@@ -254,7 +259,7 @@ func closest(line []geometry.Point3, ground []*geometry.Ground, at plane.P2, unc
 		if length < 1 {
 			one, other = cmp.Or(p, q), cmp.Or(q, p)
 		}
-		if one != nil && other != nil && one.Depth != nil && other.Depth != nil {
+		if one != nil && other != nil && one.Depth != nil && other.Depth != nil && !step(p, q, t) {
 			depth := math.Round((*one.Depth+t*(*other.Depth-*one.Depth))*10) / 10
 			x.Depth, x.DepthSource = &depth, observation.Weakest(one.DepthProvenance, other.DepthProvenance)
 			sigma := 0.0

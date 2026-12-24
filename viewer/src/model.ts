@@ -1,5 +1,5 @@
 import type {
-  Around, Barrier, BuildingElement, Control, Found, FoundPoint, Geometry, Named, Node, Opening, P2, P3, Roof, Room, Segment, Site, SiteArea, SiteObject, Slab, SolarField, Stair, Status, System, Trench, Wall,
+  Around, Bank, Barrier, BuildingElement, Control, Found, FoundPoint, Geometry, Named, Node, Opening, P2, P3, Roof, Room, Segment, Site, SiteArea, SiteObject, Slab, SolarField, Stair, Status, System, Trench, Wall,
 } from './contract.ts';
 import type { Lang } from './i18n.ts';
 import { dict } from './i18n.ts';
@@ -36,13 +36,14 @@ export type Entity = Base &
     | { kind: 'barrier'; data: Barrier }
     | { kind: 'object'; data: SiteObject }
     | { kind: 'trench'; data: Trench }
+    | { kind: 'bank'; data: Bank }
   );
 
 /** Around the house: the plot, what is on it, and lines and devices with a part outside. */
 export const isOutside = (e: Entity): boolean => SITE_KINDS.has(e.kind) || ((e.kind === 'node' || e.kind === 'segment') && !!e.data.ground) || (e.kind === 'found' && e.data.points.some(inGarden));
 /** A found line was seen there outside the house. */
 export const inGarden = (p: FoundPoint): boolean => !p.room && !p.storey;
-const SITE_KINDS = new Set<Entity['kind']>(['plot', 'area', 'barrier', 'object', 'trench', 'around']);
+const SITE_KINDS = new Set<Entity['kind']>(['plot', 'area', 'barrier', 'object', 'trench', 'bank', 'around']);
 
 export interface Trace {
   /** Everything connected within the system, including the nodes of other systems it ends at. */
@@ -145,12 +146,13 @@ export class Model {
     if (!site) return;
     const { boundary, terrain } = site;
     const status: Status = { state: 'existing', provenance: boundary?.provenance ?? 'assumed', determined: terrain.determined && (boundary?.determined ?? true) };
-    const base = (d: SiteArea | Barrier | SiteObject | Trench) => ({ id: d.id, type: d.type, storey: null, rooms: [], status: d, sigma: d.sigma });
+    const base = (d: SiteArea | Barrier | SiteObject | Trench | Bank) => ({ id: d.id, type: d.type, storey: null, rooms: [], status: d, sigma: d.sigma });
     put({ kind: 'plot', id: site.id, type: 'core:plot', storey: null, rooms: [], status, sigma: boundary?.sigma ?? null, data: site });
     for (const d of site.areas) put({ kind: 'area', ...base(d), data: d });
     for (const d of site.barriers) put({ kind: 'barrier', ...base(d), data: d });
     for (const d of site.objects) put({ kind: 'object', ...base(d), data: d });
     for (const d of site.trenches) put({ kind: 'trench', ...base(d), data: d });
+    for (const d of site.banks ?? []) put({ kind: 'bank', ...base(d), data: d });
   }
 
   /** Group an element is switched with; up to version 1.1 there is only one. */

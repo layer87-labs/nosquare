@@ -303,6 +303,7 @@ func (w *work) segment(g *building.Segment, ports map[string]Point3, nodes map[s
 	if !outside {
 		result.Ground = nil
 	} else {
+		w.breaks(result.Polyline, result.Ground)
 		result.LengthOutside = w.lengthOutside(result, legs)
 	}
 	result.Provenance = observation.Weakest(provenance...)

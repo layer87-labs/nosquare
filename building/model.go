@@ -254,6 +254,7 @@ type Element struct {
 
 	Line        []string `json:"line"` // structural member: ends of its axis with heights
 	Closed      bool     `json:"closed"`
+	Foot        []string `json:"foot"`    // plot: the lower edge of a wall between two levels or of a bank; line is the upper one
 	Level       string   `json:"level"`   // which height of the cross-section the line gives
 	Section     string   `json:"section"` // shape of the cross-section
 	Ends        string   `json:"ends"`

@@ -472,7 +472,7 @@ elements:                                    # the same kind of element as in th
   - {id: "e-trench", type: "site:trench", line: ["p-tr-1", "p-tr-2", "p-tr-3"], props: {site.warning_tape: true}}
 ```
 
-An element has exactly one of three shapes: `outline` (lawn, bed, meadow, terrace, driveway, path, parking spaces, water, infiltration basin, outbuilding, raised bed, compost, sandpit), `line` (fence, garden wall, hedge, gate, trench; `closed: true` for a ring) or `at` (tree and anything that stands on one point). Sizes are `dimension` observations: `height`, `width` (thickness of a wall or hedge, width of a trench), `crown` and `trunk` (diameters of a tree), `depth` (of a trench). A garage that touches the house is a part of the storey (`outline_parts`), one that stands alone an outbuilding.
+An element has exactly one of three shapes: `outline` (lawn, bed, meadow, terrace, driveway, path, parking spaces, water, infiltration basin, outbuilding, raised bed, compost, sandpit), `line` (fence, garden wall, hedge, gate, trench, bank; `closed: true` for a ring) or `at` (tree and anything that stands on one point). Sizes are `dimension` observations: `height`, `width` (thickness of a wall or hedge, width of a trench), `crown` and `trunk` (diameters of a tree), `depth` (of a trench). A garage that touches the house is a part of the storey (`outline_parts`), one that stands alone an outbuilding.
 
 **Parking spaces** are one element per row: an outline of four points whose first side runs along the row, and how many spaces share it, 1 to 200, `props: {site.bays: 8, site.reserved_for: "charging"}`. The lines between them follow from that; a row that cannot be divided this way is reported by `nosquare check`.
 
@@ -496,6 +496,19 @@ An element has exactly one of three shapes: `outline` (lawn, bed, meadow, terrac
 | `dimension` `depth` | how deep the **top** of a line lies below the terrain |
 
 **Terrain.** `ground` of the building is the height of the terrain where nothing else is known. Measured points shape the terrain; between them it is interpolated, and says so (`determined: false`).
+
+A height can be measured at a corner of the house too (`level_transfer` between the storey and a point of its outside ring): so a house may lie deeper in the ground on one side than on the other. As soon as one corner has a height of its own, the one `ground` of the building is no longer used at the others. The house itself stays level whatever is measured outside.
+
+**Steps in the ground.** A garden wall between two levels and a bank (`site:bank`) have two edges: `line` is the upper one, `foot` the lower one, two points or more each, side by side. The heights at both ends of both are measured like any other, points in between may have one. The ground then breaks along these lines and is not a ramp from one level to the other.
+
+```yaml
+  - {id: "e-wall", type: "site:garden_wall", line: ["p-top-1", "p-top-2"], foot: ["p-foot-1", "p-foot-2"]}
+  - {id: "e-bank", type: "site:bank", line: ["p-crest-1", "p-crest-2"], foot: ["p-toe-1", "p-toe-2"]}
+```
+
+The height of such a wall counts from its foot; without a measured one it is drawn up to the ground behind it. An edge that ends within 30 cm of the boundary goes on up to it. A point without a height is no corner of the ground on such a plot, and a height on the other side of a step says nothing about this side. While a height is missing (`step_height_missing`), or the foot is not beside and below the top (`step_impossible`), the ground has no step, and `check` says so. A wall or bank that is only planned does not change the ground.
+
+Where a line passes a wall or bank, its depth is known at its points only. In between it is **unknown**: add a point close to the step on either side if you know more. Nothing is said about whether a bank or wall holds, or how steep it may be. That needs a professional.
 
 **Lines outside.** Systems, nodes and segments are those of section 9, and one segment may lead from the distribution board in the cellar to the gate. Outside, a route goes over points of the plot (`via`), and a node stands on one: `placement: {host: {point: "p-gate-left"}, turn: 90}`, its height by the dimension `depth` or `height_above_ground`. The depth of a line at a point is the first of these that is known: the dimension `depth` of `<segment>/<point>`, of the point, of the segment, of the trench that the line follows there (it has this point and the one before or after it in common with the trench). A trench that is only planned tells the depth of planned lines only, and two trenches with different depths tell nothing. When none is, the depth is **unknown**, never a usual value. A trench is shared by all segments whose route follows two or more of its points in a row.
 
