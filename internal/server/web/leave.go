@@ -169,6 +169,22 @@ func (s *Server) exportAccount(w http.ResponseWriter, r *http.Request, c *call) 
 		if err != nil {
 			return err
 		}
+		consents, err := tx.Consents(ctx)
+		if err != nil {
+			return err
+		}
+		messages, err := tx.OwnMessages(ctx)
+		if err != nil {
+			return err
+		}
+		news, received := []object{}, []object{}
+		for _, x := range consents {
+			news = append(news, object{"wording": x.Wording, "agreed_at": x.AgreedAt, "withdrawn_at": x.WithdrawnAt, "withdrawn_by": x.WithdrawnBy})
+		}
+		for _, x := range messages {
+			received = append(received, object{"kind": x.Kind, "subject": x.Subject, "at": x.StartedAt, "state": x.State})
+		}
+		account["news_consents"], account["messages"] = news, received
 		signedIn, connections, steps := []object{}, []object{}, []object{}
 		for _, x := range sessions {
 			signedIn = append(signedIn, object{"program": x.ClientHint, "since": x.CreatedAt, "last_used_at": x.LastUsedAt, "until": x.ExpiresAt})

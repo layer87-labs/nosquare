@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"net"
 	netmail "net/mail"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -63,5 +64,48 @@ func TestCompose(t *testing.T) {
 		if !strings.Contains(text, want) {
 			t.Errorf("%q is missing in\n%s", want, text)
 		}
+	}
+}
+
+func TestMessagesSayWhyTheyCome(t *testing.T) {
+	base, _ := url.Parse("https://house.example.org") // is one
+	c := &config.Config{BaseURL: base, InstanceName: "Test", MailAddress: "Test Ltd, 1 Main Street"}
+	text := "First <b>line</b>\r\nsecond, see https://example.org/a?b=1&c=2.\r\n\r\n\r\njavascript:alert(1) http://example.org"
+	service, news := WriteMessage(c, "en", "Hello", text, ""), WriteMessage(c, "de", "Hallo", text, "https://house.example.org/unsubscribe/x")
+	for _, want := range []string{"First &lt;b&gt;line&lt;/b&gt;<br>second", `href="https://example.org/a?b=1&amp;c=2"`, "</a>.", "Test Ltd, 1 Main Street", "cannot be switched off"} {
+		if !strings.Contains(service.HTML, want) {
+			t.Errorf("no %q in %s", want, service.HTML)
+		}
+	}
+	for _, not := range []string{`href="javascript`, `href="http:`, "unsubscribe"} {
+		if strings.Contains(service.HTML, not) {
+			t.Errorf("%q in a service message", not)
+		}
+	}
+	if !strings.Contains(service.Body, "Test Ltd, 1 Main Street") || !strings.Contains(service.Body, "cannot be switched off") {
+		t.Errorf("text: %s", service.Body)
+	}
+	if !strings.Contains(news.Body, "Keine Neuigkeiten mehr: https://house.example.org/unsubscribe/x") || !strings.Contains(news.HTML, `href="https://house.example.org/unsubscribe/x"`) {
+		t.Errorf("news without a way out: %s", news.Body)
+	}
+	if ordinary := Write(c, "en", Closed); !strings.Contains(ordinary.Body, "Test Ltd, 1 Main Street") {
+		t.Errorf("the postal address is missing: %s", ordinary.Body)
+	}
+}
+
+func TestHeadersOfNews(t *testing.T) {
+	relay := SMTP{Config: config.SMTP{From: netmail.Address{Address: "a@example.org"}, ReplyTo: &netmail.Address{Address: "answers@example.org"}}}
+	head := func(m Message) string {
+		found, _, _ := strings.Cut(string(relay.compose(m, time.Now())), "\r\n\r\n")
+		return found
+	}
+	news := head(Message{To: "b@example.org", Subject: "s", Body: "b", Unsubscribe: "https://example.org/unsubscribe/x"})
+	for _, want := range []string{"List-Unsubscribe: <https://example.org/unsubscribe/x>", "List-Unsubscribe-Post: List-Unsubscribe=One-Click", "Reply-To: <answers@example.org>"} {
+		if !strings.Contains(news, want) {
+			t.Errorf("no %q in\n%s", want, news)
+		}
+	}
+	if other := head(Message{To: "b@example.org", Subject: "s", Body: "b"}); strings.Contains(other, "Unsubscribe") {
+		t.Errorf("a way out of a mail that has none:\n%s", other)
 	}
 }

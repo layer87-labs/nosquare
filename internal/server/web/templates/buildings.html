@@ -20,6 +20,12 @@
     <span class="tags"><span class="badge">{{$.T (print "role." .Role)}}</span>{{if gt .Members 1}}<span class="badge">{{.Members}} {{$.T "buildings.members"}}</span>{{end}}</span>
   </a></li>{{end}}
 </ul>
+{{if .Data.OfferNews}}<section class="card" id="news">
+  <form method="post" action="/account/news" class="stack"><input type="hidden" name="next" value="buildings">
+    <label class="tick"><input type="checkbox" name="wanted" value="yes"><span>{{.T "news.title"}}<small class="muted">{{.T "news.consent" "instance" .Instance}}</small></span></label>
+    {{template "privacy" .}}
+    <div class="pair"><button class="btn">{{.T "account.save"}}</button><button class="btn" name="no" value="yes">{{.T "news.no"}}</button></div></form>
+</section>{{end}}
 {{if .Data.Deleted}}<section class="card">
   <h2>{{.T "buildings.deleted"}}</h2><p class="muted">{{.T "buildings.deleted_about"}}</p>
   <ul class="rows">{{range .Data.Deleted}}<li><div class="grow"><strong>{{.Name}}</strong> <small><time datetime="{{$.Machine .DeletedAt}}">{{$.Date .DeletedAt}}</time></small></div>

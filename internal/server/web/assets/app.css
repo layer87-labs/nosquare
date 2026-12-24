@@ -313,3 +313,5 @@ a.preview:hover > .btn { background: var(--hover); }
 .pages:empty { display: none; }
 .ask { display: grid; gap: 10px; justify-items: start; padding-top: 14px; border-top: 1px solid var(--border); }
 @media (max-width: 560px) { .people li { flex-wrap: nowrap; align-items: start; } .people .grow { flex-basis: 0; } }
+
+.letter { width: 100%; height: 480px; border: 1px solid var(--border); border-radius: 8px; resize: vertical; }

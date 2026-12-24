@@ -1,0 +1,28 @@
+{{define "main"}}{{$m := .Data.Message}}{{$texts := $m.In .Language}}<div class="column">
+<div class="head"><h1>{{$texts.Subject}}</h1><a class="btn" href="/admin/messages">{{.T "message.back"}}</a></div>
+{{if .Data.Tested}}<div class="notice good" role="status"><p>{{.T "message.tested" "address" .Person.Email}}</p></div>{{end}}
+{{if .Data.Problem}}{{template "problem" .}}{{end}}
+{{if not .Mail}}<div class="notice"><p>{{.T "message.no_mail"}}</p></div>{{end}}
+<section class="card">
+  <p><span class="badge">{{.T (print "kind." $m.Kind)}}</span> <strong>{{.T (print "message.state_" $m.State)}}</strong></p>
+  {{if eq $m.State "draft"}}<p>{{if eq $m.Kind "news"}}{{.T "message.to_news" "count" (print .Data.Reach)}}{{else}}{{.T "message.to_service" "count" (print .Data.Reach)}}{{end}}
+    {{if gt .Data.Days 1}}{{.T "message.days" "limit" (print .Data.PerDay) "days" (print .Data.Days)}}{{end}}</p>
+  <div class="pair"><a class="btn" href="/admin/messages/{{$m.ID}}/edit">{{.T "message.edit"}}</a>
+    {{if .Mail}}<form method="post" action="/admin/messages/{{$m.ID}}/test"><button class="btn">{{.T "message.test"}}</button></form>{{end}}
+    <form method="post" action="/admin/messages/{{$m.ID}}/discard"><button class="btn danger" data-confirm="{{.T "message.discard_confirm"}}">{{.T "message.discard"}}</button></form></div>
+  {{else}}<dl class="gauges">
+    <div><dt>{{.T "message.sent"}}</dt><dd>{{$m.Sent}}</dd></div><div><dt>{{.T "message.open"}}</dt><dd>{{$m.Open}}</dd></div>
+    <div><dt>{{.T "message.failed"}}</dt><dd>{{$m.Failed}}</dd></div><div><dt>{{.T "message.left"}}</dt><dd>{{$m.Left}}</dd></div></dl>
+  <p class="hint">{{.T "message.numbers"}}</p>
+  {{if eq $m.State "sending"}}<form method="post" action="/admin/messages/{{$m.ID}}/stop"><button class="btn danger" data-confirm="{{.T "message.stop_confirm"}}">{{.T "message.stop"}}</button></form>{{end}}{{end}}
+</section>
+<section class="card"><h2>Deutsch</h2><p class="muted">{{$m.German.Subject}}</p>
+  <iframe class="letter" sandbox src="/admin/messages/{{$m.ID}}/mail?language=de" title="{{.T "message.preview"}}, Deutsch"></iframe></section>
+<section class="card"><h2>English</h2><p class="muted">{{$m.English.Subject}}</p>
+  <iframe class="letter" sandbox src="/admin/messages/{{$m.ID}}/mail?language=en" title="{{.T "message.preview"}}, English"></iframe></section>
+{{if and (eq $m.State "draft") .Mail .Data.Reach}}<section class="card"><h2>{{.T "message.send"}}</h2>
+  <p>{{.T "message.send_about"}}{{if eq $m.Kind "service"}} <strong>{{.T "message.no_ads"}}</strong>{{end}}</p>
+  <form method="post" action="/admin/messages/{{$m.ID}}/send" class="filter">
+    <label>{{.T "message.confirm" "count" (print .Data.Reach)}} <input name="count" required inputmode="numeric" autocomplete="off" maxlength="9"></label>
+    <button class="btn primary">{{.T "message.send"}}</button></form></section>{{end}}
+</div>{{end}}

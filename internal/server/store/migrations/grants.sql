@@ -26,3 +26,6 @@ grant select, insert, delete on grant_tokens to {{role}};
 grant update (used_at) on grant_tokens to {{role}};
 grant select, insert, delete on sheets to {{role}};
 grant update (created_at) on sheets to {{role}};
+grant select on news_consents to {{role}};
+grant select, insert, delete on messages to {{role}};
+grant update (kind, subject_en, text_en, subject_de, text_de) on messages to {{role}};

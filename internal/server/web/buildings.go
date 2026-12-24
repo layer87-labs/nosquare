@@ -267,12 +267,13 @@ func summaryOf(raw json.RawMessage) (summary survey.Summary) {
 }
 
 type buildingsData struct {
-	Offers  []store.Offer
-	Cards   []cardView
-	Deleted []store.Building
-	Guest   bool // may not own buildings
-	Ask     bool // but may ask for it
-	Asked   bool // and has done so
+	OfferNews bool // asked once
+	Offers    []store.Offer
+	Cards     []cardView
+	Deleted   []store.Building
+	Guest     bool // may not own buildings
+	Ask       bool // but may ask for it
+	Asked     bool // and has done so
 }
 
 func (s *Server) buildingsPage(w http.ResponseWriter, r *http.Request, c *call) error {
@@ -292,6 +293,13 @@ func (s *Server) buildingsPage(w http.ResponseWriter, r *http.Request, c *call) 
 		}
 		if data.Asked, err = tx.Asked(r.Context(), c.person.Email); err != nil {
 			return err
+		}
+		if s.askingForNews() {
+			offered, err := tx.NewsOffered(r.Context())
+			if err != nil {
+				return err
+			}
+			data.OfferNews = !offered
 		}
 		data.Deleted, err = tx.DeletedBuildings(r.Context())
 		return err

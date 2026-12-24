@@ -78,6 +78,10 @@ func Run(ctx context.Context, c config.Config, logs io.Writer) error {
 	defer background.Wait()
 	defer cancel()
 	background.Go(func() { sender.Run(ctx) })
+	if outbox.Sender != nil {
+		messages := &jobs.Messages{Store: db, Config: &c, Outbox: sender, Log: log}
+		background.Go(func() { whenReady(ctx, db, func() { messages.Run(ctx) }) })
+	}
 	background.Go(func() { whenReady(ctx, db, func() { prepare(ctx, db, c, log) }) })
 	background.Go(func() {
 		whenReady(ctx, db, func() {

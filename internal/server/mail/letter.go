@@ -54,12 +54,20 @@ var page = template.Must(template.New("letter").Funcs(template.FuncMap{
 type block struct {
 	Text, Code string
 	Button     bool
+	Parts      []part // of a paragraph with links; empty: Text
+}
+
+// part is a piece of a paragraph: text, a link that shows where it leads, or the end of a line.
+type part struct {
+	Text, Link string
+	Break      bool
 }
 
 type view struct {
 	Language, Subject, Preview, Instance, Host, Home string
 	Button, Link, CopyLink, Heading                  string
 	Notes                                            []string
+	Unsubscribe, UnsubscribeURL, Address             string
 	Imprint, ImprintURL, Privacy, PrivacyURL         string
 	Blocks                                           []block
 }
@@ -165,7 +173,12 @@ func Write(c *config.Config, language string, kind Kind, pairs ...string) Letter
 		}
 	}
 
-	l := Letter{Language: language, Subject: fill(i18n.T(language, kind.subject)), Body: strings.Join(text, "\n") + "\n"}
+	return v.letter(c, fill(i18n.T(language, kind.subject)), strings.Join(text, "\n")+"\n")
+}
+
+// letter puts the foot below a mail and lays it out.
+func (v view) letter(c *config.Config, subject, body string) Letter {
+	l, language, name := Letter{Language: v.Language, Subject: subject, Body: body}, v.Language, v.Instance
 	v.Subject = l.Subject
 	l.Body += "\n-- \n" + name + ", " + c.BaseURL.String() + "\n"
 	if c.ImprintURL != "" {
@@ -175,6 +188,9 @@ func Write(c *config.Config, language string, kind Kind, pairs ...string) Letter
 	if c.PrivacyURL != "" {
 		v.Privacy, v.PrivacyURL = i18n.T(language, "mail.privacy"), c.PrivacyURL
 		l.Body += v.Privacy + ": " + v.PrivacyURL + "\n"
+	}
+	if v.Address = c.MailAddress; v.Address != "" {
+		l.Body += v.Address + "\n"
 	}
 	var out strings.Builder
 	if err := page.Execute(&out, v); err == nil { // without it the mail is still complete as text

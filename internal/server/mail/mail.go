@@ -29,6 +29,7 @@ type Message struct {
 	To, Subject, Body string
 	HTML              string // the same as Body, designed; empty: a plain text mail
 	Language          string // of both; may be empty
+	Unsubscribe       string // link that ends mails like this one with a single request (RFC 8058); empty: none
 }
 
 // Sender delivers mails.
@@ -41,7 +42,7 @@ type SMTP struct{ Config config.SMTP }
 
 // Send delivers a message or fails within 30 seconds.
 func (s SMTP) Send(ctx context.Context, m Message) error {
-	if strings.ContainsAny(m.To+m.Subject, "\r\n") {
+	if strings.ContainsAny(m.To+m.Subject+m.Unsubscribe, "\r\n") {
 		return errors.New("line break in a mail header")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
@@ -91,6 +92,9 @@ func (s SMTP) Send(ctx context.Context, m Message) error {
 		return err
 	}
 	if err := w.Close(); err != nil {
+		if reply := (*textproto.Error)(nil); !errors.As(err, &reply) { // everything is sent, and there is no answer
+			return unsure{err}
+		}
 		return err
 	}
 	_ = client.Quit() // the relay has accepted the message already
@@ -140,6 +144,12 @@ func (s SMTP) compose(m Message, now time.Time) []byte {
 	if encoding != "" {
 		headers = append(headers, [2]string{"Content-Transfer-Encoding", encoding})
 	}
+	if s.Config.ReplyTo != nil {
+		headers = append(headers, [2]string{"Reply-To", s.Config.ReplyTo.String()})
+	}
+	if m.Unsubscribe != "" {
+		headers = append(headers, [2]string{"List-Unsubscribe", "<" + m.Unsubscribe + ">"}, [2]string{"List-Unsubscribe-Post", "List-Unsubscribe=One-Click"})
+	}
 	if m.Language != "" {
 		headers = append(headers, [2]string{"Content-Language", m.Language})
 	}
@@ -163,6 +173,14 @@ func encode(w io.Writer, text string) {
 	_, _ = quoted.Write([]byte(text)) // the writers here are buffers
 	_ = quoted.Close()
 }
+
+// unsure is a failure after which the relay may have the mail all the same.
+type unsure struct{ error }
+
+func (u unsure) Unwrap() error { return u.error }
+
+// Unsure tells whether the relay may have taken the mail although sending it failed.
+func Unsure(err error) bool { return errors.As(err, new(unsure)) }
 
 // Permanent tells whether trying again is pointless.
 func Permanent(err error) bool {

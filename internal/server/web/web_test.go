@@ -43,7 +43,8 @@ type instance struct {
 	auth *auth.Service
 	seen *obs.Metrics
 
-	clients *oauth.Fetcher
+	clients  *oauth.Fetcher
+	messages *jobs.Messages // moves on with Step only
 }
 
 type safeBuffer struct {
@@ -84,6 +85,7 @@ func start(t testing.TB, change ...func(*config.Config)) *instance {
 	outbox := jobs.NewOutbox(jobs.Outbox{Store: db.Store, Sender: relay(i.mail), Standing: i.auth.Standing, PerDay: c.Limits.MailsPerDay,
 		Log: log, Mails: metrics.Counter("mails", "", "kind", "result")})
 	i.auth.Kick = outbox.Kick
+	i.messages = &jobs.Messages{Store: db.Store, Config: &i.auth.Config, Outbox: outbox, Log: log}
 	limits := survey.LimitsOf(c.Limits)
 	limits.Program = program.Path
 	pool := survey.NewPool(limits, log, metrics)

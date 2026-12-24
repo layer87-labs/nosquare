@@ -47,11 +47,14 @@
 {{- else if .Code}}
   <p class="code" style="margin:0 0 18px;padding:14px 6px;background-color:#f7f7f8;border:1px solid #b4b4bd;border-radius:8px;text-align:center;font-family:Consolas,Menlo,'Courier New',monospace;font-size:32px;line-height:40px;font-weight:bold;letter-spacing:3px;color:#18181b;white-space:nowrap;">{{.Code}}</p>
 {{- else}}
-  <p class="fg" style="margin:0 0 14px;font-size:16px;line-height:24px;color:#18181b;overflow-wrap:anywhere;word-break:break-word;">{{.Text}}</p>
+  <p class="fg" style="margin:0 0 14px;font-size:16px;line-height:24px;color:#18181b;overflow-wrap:anywhere;word-break:break-word;">{{if .Parts}}{{range .Parts}}{{if .Break}}<br>{{else if .Link}}<a class="accent" href="{{.Link}}" style="color:#2563eb;">{{.Link}}</a>{{else}}{{.Text}}{{end}}{{end}}{{else}}{{.Text}}{{end}}</p>
 {{- end}}
 {{end -}}
 {{range .Notes}}
   <p class="muted" style="margin:0 0 12px;font-size:13px;line-height:19px;color:#6b6b75;overflow-wrap:anywhere;">{{.}}</p>
+{{- end}}
+{{- if .UnsubscribeURL}}
+  <p class="muted" style="margin:0 0 12px;font-size:13px;line-height:19px;color:#6b6b75;"><a class="accent" href="{{.UnsubscribeURL}}" style="color:#2563eb;">{{.Unsubscribe}}</a></p>
 {{- end}}
 {{- if .Link}}
   <p class="muted" style="margin:0 0 12px;font-size:12px;line-height:18px;color:#6b6b75;">{{.CopyLink}}<br><a class="accent" href="{{.Link}}" style="color:#2563eb;word-break:break-all;">{{.Link}}</a></p>
@@ -61,6 +64,7 @@
   {{.Instance}} · <a href="{{.Home}}" style="color:#6b6b75;">{{.Host}}</a>
   {{- if .ImprintURL}} · <a href="{{.ImprintURL}}" style="color:#6b6b75;">{{.Imprint}}</a>{{end}}
   {{- if .PrivacyURL}} · <a href="{{.PrivacyURL}}" style="color:#6b6b75;">{{.Privacy}}</a>{{end}}
+  {{- with .Address}}<br>{{.}}{{end}}
 </td></tr>
 </table>
 {{outlookClose}}

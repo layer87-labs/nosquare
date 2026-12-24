@@ -1,0 +1,9 @@
+{{define "main"}}<div class="column">
+<div class="head"><h1>{{.T "message.title"}}</h1><div class="pair"><a class="btn primary" href="/admin/messages/new">{{.T "message.new"}}</a><a class="btn" href="/admin">{{.T "admin.back"}}</a></div></div>
+<section class="card"><p class="muted">{{.T "message.about"}}</p>
+{{if not .Data.Messages}}<p>{{.T "message.none"}}</p>{{end}}
+<ul class="rows">{{range .Data.Messages}}{{$texts := .In $.Language}}<li><div class="grow"><a href="/admin/messages/{{.ID}}"><strong>{{$texts.Subject}}</strong></a> <span class="badge">{{$.T (print "kind." .Kind)}}</span>
+  <small>{{$.T (print "message.state_" .State)}}, {{with .StartedAt}}<time datetime="{{$.Machine .}}">{{$.Date .}}</time>{{else}}<time datetime="{{$.Machine .CreatedAt}}">{{$.Date .CreatedAt}}</time>{{end}}{{with .Author}} {{$.T "versions.by"}} {{.}}{{end}}</small></div>
+  {{if .StartedAt}}<span class="amounts">{{.Sent}} {{$.T "message.sent"}}{{if .Open}}<small>{{.Open}} {{$.T "message.open"}}</small>{{end}}{{if .Failed}}<small class="bad">{{.Failed}} {{$.T "message.failed"}}</small>{{end}}</span>{{end}}</li>{{end}}</ul>
+<div class="pages">{{template "pages" .}}</div></section>
+</div>{{end}}
