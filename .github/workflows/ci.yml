@@ -2,7 +2,8 @@ name: ci
 
 # Everything, for every pull request that is ready and for main. release.yml runs the same before it builds.
 # A draft runs lint and the tests on Linux; the rest comes when it is marked ready. A pull request that changes nothing
-# but documentation runs lint, one that only adds devices to the list runs lint and the tests on Linux. main always runs everything.
+# but documentation runs lint, one that only adds or changes devices in the list
+# runs lint and the tests on Linux. main always runs everything.
 # macOS runs every week and by hand. By hand there is also a longer search with the fuzz targets.
 on:
   pull_request:
@@ -58,8 +59,9 @@ jobs:
             # Only against main: a result belongs to the commit and would still count if the base changed to main later.
             if [ "$BASE" = main ] && [ -n "$changed" ] && ! grep -vE "$text" <<< "$changed" && ! grep -xE 'docs/(operations|design)\.md' <<< "$changed"; then
               tests=false everything=false
-            # entries in the list of devices are data that ./devices checks
-            elif [ "$BASE" = main ] && [ -n "$changed" ] && ! grep -vE '^devices/catalogue/[a-z0-9-]+/[a-z0-9-]+\.yaml$' <<< "$changed"; then
+            # Entries in the list of devices are data that ./devices checks. Not when one goes away or gets another name.
+            elif [ "$BASE" = main ] && [ -n "$changed" ] && [ -z "$(git diff --name-only --no-renames --diff-filter=am HEAD^1 HEAD)" ] &&
+              ! grep -vE '^devices/catalogue/[a-z0-9-]+/[a-z0-9-]+\.yaml$' <<< "$changed"; then
               everything=false
             elif [ "$DRAFT" = true ]; then
               everything=false

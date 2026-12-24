@@ -120,7 +120,7 @@ go test ./...
 
 | Workflow | When | What |
 |---|---|---|
-| `ci` | pull requests, `main`, every week | formatting, vet, staticcheck, govulncheck, licences, private data; all tests on ARM and Windows, on Linux with the race detector, and every week or by hand on macOS; the server with PostgreSQL; 60 s per fuzz target; the viewer in a browser; the image with Docker Compose. A draft runs lint and the tests on ARM, a pull request with documentation only runs lint. `ci ok` is green when everything that this kind of change needs is green |
+| `ci` | pull requests, `main`, every week | formatting, vet, staticcheck, govulncheck, licences, private data; all tests on ARM and Windows, on Linux with the race detector, and every week or by hand on macOS; the server with PostgreSQL; 60 s per fuzz target; the viewer in a browser; the image with Docker Compose. A draft runs lint and the tests on ARM, a pull request with documentation only runs lint, one that only adds or changes entries in `devices/catalogue` runs lint and the tests on ARM. `ci ok` is green when everything that this kind of change needs is green |
 | `ci`, started by hand | when somebody wants it | the same with ten minutes per fuzz target |
 | `site` | pull requests that touch the website | builds and tests it; it is published only when started by hand |
 | `merge` | after `ci` of a pull request by a program | merges patch and minor versions, and patch releases, when all checks are green |
