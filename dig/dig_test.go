@@ -106,7 +106,47 @@ func TestTrenchAndDevice(t *testing.T) {
 	tap := &geometry.Node{ID: "n-tap", State: building.Existing, Position: geometry.Point3{5000, 0, 0}, Size: [3]float64{200, 200, 30}, Ground: &geometry.Ground{Point: "p-a"}}
 	lamp := &geometry.Node{ID: "n-lamp", State: building.Existing, Position: geometry.Point3{5000, 0, 900}, Size: [3]float64{200, 200, 800}, MountingHeight: 900, Ground: &geometry.Ground{Point: "p-a"}}
 	g.Systems = []*geometry.System{{ID: "sys", Nodes: []*geometry.Node{tap, lamp}}}
-	if b := only(t, dig.At(g, place(5000, 600), 1000, nil)); b.ID != "n-tap" || b.Depth != nil || b.Distance != 500 {
+	if b := only(t, dig.At(g, place(5000, 600), 1000, nil)); b.ID != "n-tap" || b.Depth != nil || b.Distance != 458.6 {
 		t.Errorf("a device whose depth nobody knows: %+v", b)
+	}
+}
+
+// The nearest leg lies 1100 mm away for sure; another one at 1150 mm may be off by 800 mm.
+func TestAnUncertainLegFurtherAwayCounts(t *testing.T) {
+	leg := func(sigma float64, ends ...geometry.Point3) *geometry.Segment {
+		g := &geometry.Ground{Point: "p-a", Depth: depth(500), DepthProvenance: observation.Survey, Sigma: sigma}
+		return &geometry.Segment{ID: "g-1", State: building.Existing, Polyline: ends, Ground: []*geometry.Ground{g, g}}
+	}
+	near, vague := leg(5, geometry.Point3{0, 1100}, geometry.Point3{30_000, 1100}), leg(400, geometry.Point3{30_000, -1150}, geometry.Point3{0, -1150})
+	both := leg(0)
+	both.Polyline, both.Ground = append(near.Polyline, vague.Polyline...), append(near.Ground, vague.Ground...)
+	g := garden(nil)
+	g.Systems[0].Segments[0] = near
+	if a := dig.At(g, place(1500, 0), 1000, nil); len(a.Found) != 0 {
+		t.Errorf("1100 mm away for sure: %+v", a.Found)
+	}
+	g.Systems[0].Segments[0] = both
+	if b := only(t, dig.At(g, place(1500, 0), 1000, nil)); b.Distance != 1150 {
+		t.Errorf("may lie here: %+v", b)
+	}
+}
+
+func TestATrenchTellsTheDepthItsLineDoesNot(t *testing.T) {
+	g := garden(nil)
+	line := g.Systems[0].Segments[0]
+	trench := &geometry.Trench{Line: line.Polyline, Ground: line.Ground, Segments: []string{"g-1"}}
+	trench.ID, trench.State = "e-trench", building.Existing
+	g.Site = &geometry.Site{Trenches: []*geometry.Trench{trench}}
+	line.Ground = []*geometry.Ground{{Point: "p-a", Sigma: 30}, {Point: "p-b", Sigma: 30}}
+	if a := dig.At(g, place(1000, 0), 1000, nil); len(a.Found) != 2 || a.Found[0].ID != "e-trench" || *a.Found[0].Depth != 650 || a.Found[1].Depth != nil {
+		t.Errorf("%+v", a.Found)
+	}
+}
+
+func TestWhatHasNoPlaceIsAlwaysNamed(t *testing.T) {
+	g := garden(nil)
+	g.Site = &geometry.Site{Unplaced: []geometry.Unplaced{{ID: "g-lost", Kind: dig.Line}}}
+	if a := dig.At(g, place(90_000, 0), 1000, nil); len(a.Found) != 0 || len(a.Unplaced) != 1 || a.Notice == "" {
+		t.Errorf("%+v", a)
 	}
 }

@@ -41,7 +41,7 @@ names; never fill in numbers from a standard from memory. No hint does not mean 
 ## "Can I dig here?"
 
 `nosquare dig --from A=4.2m --from B=6.8m` (or `--at S1`, `--line A,B --along 2m --out 3m`), `--within 2m` for a wider
-circle. Pass on distance and depth with their ±, what is unknown, and always the last line: this is what is recorded,
+circle. Pass on distance and depth with their ±, what is unknown, everything under "nobody has measured where", and always the last line: this is what is recorded,
 no proof that the ground is free. Never answer "yes, it is free".
 
 Somebody will dig by this. Say how certain a place is, and that lines are searched with a detector and dug free by hand.

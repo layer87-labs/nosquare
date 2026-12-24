@@ -643,3 +643,48 @@ func (p *plot) leaves(inside, outside Point2) float64 {
 	}
 	return last
 }
+
+// unplaced lists what is recorded in the ground but missing in the result, because one of its points has no place.
+func (w *work) unplaced() {
+	if w.out.Site == nil {
+		return
+	}
+	there := map[string]bool{}
+	for _, t := range w.out.Site.Trenches {
+		there[t.ID] = true
+	}
+	for _, s := range w.out.Systems {
+		for _, n := range s.Nodes {
+			there[n.ID] = true
+		}
+		for _, x := range s.Segments {
+			there[x.ID] = true
+		}
+	}
+	add := func(id string, named building.Named, kind, of, system string, state building.State) {
+		if !there[id] && state != building.Removed {
+			w.out.Site.Unplaced = append(w.out.Site.Unplaced, Unplaced{id, named, kind, of, system, state.Or()})
+		}
+	}
+	for _, e := range w.b.Plot.Elements {
+		if e.Type == "site:trench" {
+			add(e.ID, e.Named, "trench", e.Type, "", e.State)
+		}
+	}
+	for _, s := range w.b.Systems {
+		garden := map[string]bool{}
+		for _, n := range s.Nodes {
+			if n.Placement != nil && n.Placement.Host.Point != "" {
+				garden[n.ID] = true
+				add(n.ID, n.Named, "device", n.Type, s.ID, n.State)
+			}
+		}
+		for _, x := range s.Segments {
+			from, _, _ := strings.Cut(x.From, "/")
+			to, _, _ := strings.Cut(x.To, "/")
+			if garden[from] || garden[to] || slices.ContainsFunc(x.Route, func(v building.Via) bool { return w.b.Outside(v.Via) }) {
+				add(x.ID, x.Named, "line", x.Type, s.ID, x.State)
+			}
+		}
+	}
+}

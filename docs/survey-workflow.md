@@ -174,6 +174,8 @@ nosquare dig --at S1
 
 It lists every line, device and trench that may lie within the distance (1 m unless `--within` says otherwise): how far away, how deep, and the uncertainty of both. A line that would lie within the circle if its place were off by twice its uncertainty is listed too. `~` marks a depth that was not measured on site; between a known and an unknown point the depth is unknown. The place asked for is not stored.
 
+A line, device or trench that is recorded but has a point nobody measured has no place at all. It is named in every answer, whatever the distance, because it may lie here as well. Distances to devices are to their corners.
+
 The answer covers what somebody recorded and nothing else. It never says that the ground is free: plans of the utilities, a detector and digging by hand stay necessary.
 
 ## Sources
