@@ -711,6 +711,7 @@
   "versions.count_point_one": "1 point",
   "versions.count_point": "{count} points",
   "dig.tap": "Tap the place in the picture. Zoom in first, then you hit it more exactly.",
+  "dig.no_terrain": "The ground of this plot cannot be shown, so nothing can be tapped in the picture. Choose a point from the list or measure with a tape.",
   "dig.here": "What lies here?",
   "dig.looking": "Looking …",
   "dig.otherwise": "Choose a point from a list or measure with a tape",

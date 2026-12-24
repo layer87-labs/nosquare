@@ -711,6 +711,7 @@
   "versions.count_point_one": "1 Punkt",
   "versions.count_point": "{count} Punkte",
   "dig.tap": "Tippe im Bild auf die Stelle. Zoome vorher heran, dann triffst du sie genauer.",
+  "dig.no_terrain": "Der Boden dieses Grundstücks lässt sich nicht darstellen, deshalb kannst du im Bild nichts antippen. Nimm einen Punkt aus der Liste oder miss mit dem Bandmaß.",
   "dig.here": "Was liegt hier?",
   "dig.looking": "Wird nachgesehen …",
   "dig.otherwise": "Punkt aus einer Liste wählen oder mit dem Maßband messen",
