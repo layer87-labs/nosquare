@@ -59,6 +59,8 @@ type Change struct {
 	Params map[string]Measure
 	Note   string
 	Origin Origin
+	// Told: the place is one that somebody wants or names, not one that was measured.
+	Told bool
 }
 
 // Add puts an object made from a template into a room and returns its id.
@@ -91,12 +93,23 @@ func Add(ctx context.Context, store building.Store, b *building.Building, templa
 	if err := apply(entry, b, t, c); err != nil {
 		return "", err
 	}
+	root, err := modelFile(b)
+	if err != nil {
+		return "", err
+	}
+	elements := root.Get("elements")
+	elements.Items = append(elements.Items, entry)
+	return id, commit(ctx, store, b, map[string]*canon.Node{modelPath: root}, rows(b, id, c), c.Origin.Date)
+}
+
+// modelFile is a copy of the file that new objects go into.
+func modelFile(b *building.Building) (*canon.Node, error) {
 	root := &canon.Node{Kind: canon.Map}
 	for _, f := range b.Files {
 		if f.Path == modelPath {
 			copied, err := canon.ParseYAML(f.Root.YAML(), f.Path)
 			if err != nil {
-				return "", err
+				return nil, err
 			}
 			root = copied
 		}
@@ -104,9 +117,166 @@ func Add(ctx context.Context, store building.Store, b *building.Building, templa
 	if root.Get("elements") == nil {
 		root.Set("elements", &canon.Node{Kind: canon.List})
 	}
-	elements := root.Get("elements")
-	elements.Items = append(elements.Items, entry)
-	return id, commit(ctx, store, b, modelPath, root, rows(b, id, c), c.Origin.Date)
+	return root, nil
+}
+
+// Piece is one object of an arrangement: one that is there, or a new one made from a template.
+type Piece struct {
+	ID       string
+	Template string // only without an ID
+	Planned  *bool  // whether nobody has it yet; nil: as it was, and a new one is there
+	Change
+}
+
+// Arrange places several objects at once and takes others out of the room. An object that was marked as gone comes back
+// when it is placed. The ids are those of the pieces, in their order.
+func Arrange(ctx context.Context, store building.Store, b *building.Building, pieces []Piece, without []string, date string) ([]string, error) {
+	roots := map[string]*canon.Node{}
+	entry := func(id string) (*building.Element, *canon.Node, error) {
+		e, path, root, found, err := find(b, id)
+		if err == nil && e.Object == "" {
+			err = fault.New(fault.Ref, id, "there is no object with this id")
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+		if roots[path] == nil {
+			roots[path] = root
+			return e, found, nil
+		}
+		i := slices.IndexFunc(roots[path].Get("elements").Items, func(n *canon.Node) bool { return n.Get("id").Text == id })
+		return e, roots[path].Get("elements").Items[i], nil
+	}
+	var ids []string
+	var measured []*canon.Node
+	taken := map[string]bool{}
+	for _, p := range pieces {
+		id, template := p.ID, p.Template
+		var node *canon.Node
+		if id != "" {
+			e, found, err := entry(id)
+			if err != nil {
+				return nil, err
+			}
+			template, node = e.Object, found
+			if e.State == building.Removed {
+				node.Delete("state")
+				if planned, _ := e.Props[building.WasPlanned].(bool); planned {
+					setPlanned(node, true)
+				}
+			}
+			forget(node)
+			if p.Above != nil {
+				node.Get("placement").Delete("from")
+			}
+		}
+		t := b.Template(template)
+		if t == nil {
+			return nil, fault.New(fault.Ref, template, "there is no such template; nosquare object list shows them")
+		}
+		if node == nil {
+			for n := 1; id == "" || taken[id]; n++ {
+				if free := "e-" + template + "-" + strconv.Itoa(n); !taken[free] {
+					if _, category := b.Kind(free); category == "" {
+						id = free
+					}
+				}
+			}
+			taken[id] = true
+			node = &canon.Node{Kind: canon.Map}
+			node.Set("id", canon.NewString(id))
+			node.Set("type", canon.NewString(t.Object.Type))
+			node.Set("object", canon.NewString(template))
+			if roots[modelPath] == nil {
+				root, err := modelFile(b)
+				if err != nil {
+					return nil, err
+				}
+				roots[modelPath] = root
+			}
+			list := roots[modelPath].Get("elements")
+			if list == nil {
+				list = &canon.Node{Kind: canon.List}
+				roots[modelPath].Set("elements", list)
+			}
+			list.Items = append(list.Items, node)
+		}
+		if p.Planned != nil {
+			setPlanned(node, *p.Planned)
+		}
+		if err := apply(node, b, t, p.Change); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+		measured = append(measured, rows(b, id, p.Change)...)
+	}
+	for _, id := range without {
+		e, node, err := entry(id)
+		if err != nil {
+			return nil, err
+		}
+		takeOut(e, node)
+	}
+	return ids, commit(ctx, store, b, roots, measured, date)
+}
+
+func setPlanned(node *canon.Node, planned bool) {
+	if node.Delete("state"); planned {
+		node.Set("state", canon.NewString(string(building.Planned)))
+	}
+}
+
+// takeOut marks an object as gone, and remembers when nobody had it.
+func takeOut(e *building.Element, node *canon.Node) {
+	if e.State != building.Removed { // it may have been planned an earlier time
+		forget(node)
+	}
+	if e.State == building.Planned && e.Object != "" {
+		props := node.Get("props")
+		if props == nil {
+			props = &canon.Node{Kind: canon.Map}
+			node.Set("props", props)
+		}
+		props.Set(building.WasPlanned, &canon.Node{Kind: canon.Bool, Text: "true"})
+	}
+	node.Set("state", canon.NewString(string(building.Removed)))
+}
+
+// forget removes the mark of a piece that is back.
+func forget(node *canon.Node) {
+	if props := node.Get("props"); props != nil {
+		if props.Delete(building.WasPlanned); len(props.Keys) == 0 {
+			node.Delete("props")
+		}
+	}
+}
+
+// Weaker names the sizes that somebody has measured or read off a plan and that a change replaces with an estimate.
+func Weaker(b *building.Building, id string, sizes map[string]Measure) (result []*observation.Observation) {
+	for _, name := range sorted(sizes) {
+		if !sizes[name].Estimated {
+			continue
+		}
+		for _, o := range slices.Backward(b.Observations) {
+			if o.Target.ID == id && o.Kind == observation.Dimension && o.Param == name && len(o.Value) == 1 {
+				if o.Source == "survey" || o.Source == "lidar" || o.Source == "plan" {
+					result = append(result, o)
+				}
+				break
+			}
+		}
+	}
+	return result
+}
+
+// Measured is the place of an object that somebody has measured or read off a plan; nil when there is none.
+func Measured(b *building.Building, id string) *observation.Observation {
+	for _, o := range slices.Backward(b.Observations) {
+		if o.Target.ID == id && o.Kind == observation.Position && slices.Contains([]string{"survey", "lidar", "plan"}, o.Source) {
+			return o
+		}
+	}
+	return nil
 }
 
 // Set changes an object that is there.
@@ -121,17 +291,17 @@ func Set(ctx context.Context, store building.Store, b *building.Building, id str
 	if err := apply(entry, b, b.Template(e.Object), c); err != nil {
 		return err
 	}
-	return commit(ctx, store, b, path, root, rows(b, id, c), c.Origin.Date)
+	return commit(ctx, store, b, map[string]*canon.Node{path: root}, rows(b, id, c), c.Origin.Date)
 }
 
 // Remove marks an object or any other element as gone. Its measures stay in the observations.
 func Remove(ctx context.Context, store building.Store, b *building.Building, id string) error {
-	_, path, root, entry, err := find(b, id)
+	e, path, root, entry, err := find(b, id)
 	if err != nil {
 		return err
 	}
-	entry.Set("state", canon.NewString(string(building.Removed)))
-	return commit(ctx, store, b, path, root, nil, "")
+	takeOut(e, entry)
+	return commit(ctx, store, b, map[string]*canon.Node{path: root}, nil, "")
 }
 
 func pointer[T any](value T) *T { return &value }
@@ -253,33 +423,49 @@ func sorted[V any](m map[string]V) []string {
 // rows are the observations with the measures; they replace those that are there.
 func rows(b *building.Building, id string, c Change) []*canon.Node {
 	var result []*canon.Node
-	last := func(match func(*observation.Observation) bool) *observation.Observation {
-		for _, o := range slices.Backward(b.Observations) {
+	of := func(all []*observation.Observation, match func(*observation.Observation) bool) (result []*observation.Observation) {
+		for _, o := range slices.Backward(all) {
 			if o.Target.ID == id && match(o) {
-				return o
+				result = append(result, o)
 			}
 		}
-		return nil
+		return result
 	}
-	add := func(row *canon.Node, estimated bool, before *observation.Observation) {
+	// Everything that nothing has replaced yet, newest first. Somebody may have measured again without saying what that
+	// replaces, and the value of an older drawing would count again without that of the later one.
+	var stored []*observation.Observation
+	for _, s := range b.Sessions {
+		stored = append(stored, s.Rows...)
+	}
+	stored = observation.NotSuperseded(stored)
+	add := func(row *canon.Node, estimated bool, match func(*observation.Observation) bool) {
+		before := of(stored, match)
 		source, sigma := c.Origin.Source, 10.0
+		if c.Told && row.Get("along") != nil {
+			source, sigma = "statement", 50
+		}
 		if estimated {
 			source = "assumption"
 		}
 		if source == "assumption" {
 			sigma = 100
 		}
-		row.Set("sigma", canon.NewNumber(sigma))
+		// A row replaces one other, so there is one for each. Together they are as uncertain as one.
+		row.Set("sigma", canon.NewNumber(math.Round(sigma*math.Sqrt(float64(max(len(before), 1)))*10)/10))
 		row.Set("source", canon.NewString(source))
 		for _, field := range []struct{ key, text string }{{"evidence", c.Origin.Evidence}, {"by", c.Origin.By}, {"time", c.Origin.Date}} {
 			if field.text != "" {
 				row.Set(field.key, canon.NewString(field.text))
 			}
 		}
-		if before != nil {
-			row.Set("supersedes", canon.NewString(before.ID))
-		}
 		result = append(result, row)
+		for i, o := range before {
+			if i > 0 {
+				row = &canon.Node{Kind: canon.Map, Keys: slices.Clone(row.Keys), Items: slices.Clone(row.Items)}
+				result = append(result, row)
+			}
+			row.Set("supersedes", canon.NewString(o.ID))
+		}
 	}
 	start := func(kind observation.Kind) *canon.Node {
 		row := &canon.Node{Kind: canon.Map}
@@ -288,7 +474,8 @@ func rows(b *building.Building, id string, c Change) []*canon.Node {
 		return row
 	}
 	if c.Along != nil || c.Out != nil || c.Above != nil {
-		before := last(func(o *observation.Observation) bool { return o.Kind == observation.Position })
+		position := func(o *observation.Observation) bool { return o.Kind == observation.Position }
+		before := of(b.Observations, position)
 		row, estimated := start(observation.Position), false
 		for _, m := range []struct {
 			key string
@@ -302,48 +489,71 @@ func rows(b *building.Building, id string, c Change) []*canon.Node {
 			value := 0.0
 			if m.new != nil {
 				value, estimated = m.new.Value, estimated || m.new.Estimated
-			} else if before != nil {
-				value, estimated = m.old(before), estimated || before.Source == "assumption"
+			} else if len(before) > 0 {
+				value, estimated = mean(before, m.old), estimated || before[0].Source == "assumption"
 			}
 			row.Set(m.key, canon.NewNumber(value))
 		}
-		add(row, estimated, before)
+		add(row, estimated, position)
 	}
 	for _, name := range sorted(c.Params) {
 		m := c.Params[name]
 		row := start(observation.Dimension)
 		row.Set("param", canon.NewString(name))
 		row.Set("value", canon.NewNumber(m.Value))
-		add(row, m.Estimated, last(func(o *observation.Observation) bool {
+		add(row, m.Estimated, func(o *observation.Observation) bool {
 			return o.Kind == observation.Dimension && o.Param == name
-		}))
+		})
 	}
 	return result
 }
 
-// commit writes a model file and adds the observations. When the building no longer loads or refuses them, the file
-// is put back.
-func commit(ctx context.Context, store building.Store, b *building.Building, path string, root *canon.Node,
-	added []*canon.Node, date string) error {
-	before := []byte("elements: []\n")
-	if slices.ContainsFunc(b.Files, func(f building.File) bool { return f.Path == path }) {
-		data, err := building.ReadFile(ctx, store, path, building.DefaultLimits.FileBytes)
-		if err != nil {
-			return err
-		}
-		before = data
+// mean is what several measures of one place give together, as the geometry takes them.
+func mean(rows []*observation.Observation, value func(*observation.Observation) float64) float64 {
+	if len(rows) == 1 {
+		return value(rows[0])
 	}
-	if err := store.Write(ctx, path, root.YAML()); err != nil {
-		return fault.Wrap(fault.IO, path, err)
+	total, sum := 0.0, 0.0
+	for _, o := range rows {
+		weight := 1 / (o.Sigma * o.Sigma)
+		total, sum = total+weight, sum+weight*value(o)
+	}
+	return math.Round(sum/total*10) / 10
+}
+
+// commit writes model files and adds the observations. When the building no longer loads or refuses them, the files
+// are put back.
+func commit(ctx context.Context, store building.Store, b *building.Building, roots map[string]*canon.Node,
+	added []*canon.Node, date string) error {
+	before := map[string][]byte{}
+	back := func(err error) error {
+		for _, path := range sorted(before) {
+			if restore := store.Write(ctx, path, before[path]); restore != nil {
+				return fault.Wrap(fault.IO, path, restore)
+			}
+		}
+		return err
+	}
+	for _, path := range sorted(roots) {
+		old := []byte("elements: []\n")
+		if slices.ContainsFunc(b.Files, func(f building.File) bool { return f.Path == path }) {
+			data, err := building.ReadFile(ctx, store, path, building.DefaultLimits.FileBytes)
+			if err != nil {
+				return back(err)
+			}
+			old = data
+		}
+		if err := store.Write(ctx, path, roots[path].YAML()); err != nil {
+			return back(fault.Wrap(fault.IO, path, err))
+		}
+		before[path] = old
 	}
 	after, err := building.Load(ctx, store, building.Limits{})
 	if err == nil && len(added) > 0 {
 		_, err = after.Add(ctx, store, date+"-objects", added, building.AddOptions{Confirmed: true})
 	}
 	if err != nil {
-		if restore := store.Write(ctx, path, before); restore != nil {
-			return fault.Wrap(fault.IO, path, restore)
-		}
+		return back(err)
 	}
-	return err
+	return nil
 }

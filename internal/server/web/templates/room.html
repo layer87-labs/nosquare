@@ -32,8 +32,7 @@
       <svg class="sketch" viewBox="0 0 240 180" role="img" aria-label="{{.T "rooms.sketch"}}"><polygon points="40,30 200,30 200,150 40,150"/><text x="120" y="172">A</text><text x="22" y="95">B</text><text x="120" y="21">C</text><text x="218" y="95">D</text></svg>
       <div class="filter lengths"><label>{{.T "rooms.width"}} <input name="width" inputmode="numeric" pattern="[0-9]*" maxlength="5" required autocomplete="off"></label>
       <label>{{.T "rooms.depth"}} <input name="depth" inputmode="numeric" pattern="[0-9]*" maxlength="5" required autocomplete="off"></label>
-      <label>{{.T "rooms.height"}} <input name="height" inputmode="numeric" pattern="[0-9]*" maxlength="5" required autocomplete="off"></label>
-      <label>{{.T "rooms.outer"}} <input name="outer" inputmode="numeric" pattern="[0-9]*" maxlength="3" required value="{{.Data.Outer}}" autocomplete="off"></label></div>
+      <label>{{.T "rooms.height"}} <input name="height" inputmode="numeric" pattern="[0-9]*" maxlength="5" required autocomplete="off"></label></div>
       <p class="hint">{{if .Data.Shared}}{{.T "rooms.letters_shared" "room" .Data.Beside.RoomName}}{{else}}{{.T "rooms.letters"}}{{end}} {{.T "rooms.lengths_hint"}}</p></fieldset>
     <details class="choice"><summary>{{.T "rooms.openings"}}</summary>
       <p class="hint">{{.T "rooms.openings_hint"}}</p>
@@ -43,6 +42,9 @@
       <label>{{.T "rooms.corner"}} <select name="corner"><option value="">{{.T "rooms.no_corner"}}</option><option value="ab">A – B</option><option value="bc">B – C</option><option value="cd">C – D</option><option value="da">D – A</option></select></label>
       <div class="filter lengths"><label>{{.T "rooms.cut_width"}} <input name="cut_width" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off"></label>
       <label>{{.T "rooms.cut_depth"}} <input name="cut_depth" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off"></label></div></details>
+    <details class="choice"><summary>{{.T "rooms.outer"}}</summary>
+      <label>{{.T "rooms.outer_thickness"}} <input name="outer" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="{{.Data.Outer}}" autocomplete="off"></label>
+      <p class="hint">{{.T "rooms.outer_hint"}}</p></details>
     <div class="pair"><button class="btn primary">{{.T "rooms.save"}}</button><a class="btn" href="/buildings/{{$b.ID}}">{{.T "upload.cancel"}}</a></div>
   </form>{{end}}</section>{{end}}
 </div>{{end}}

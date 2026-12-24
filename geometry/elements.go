@@ -42,7 +42,7 @@ func (w *work) elements() {
 		if result == nil {
 			continue
 		}
-		result.ID, result.Named, result.Type, result.Props, result.State = e.ID, e.Named, e.Type, e.Props, e.State.Or()
+		result.ID, result.Named, result.Type, result.Props, result.State = e.ID, e.Named, e.Type, building.ShownProps(e.Props), e.State.Or()
 		if result.Storeys == nil {
 			result.Storey, result.Storeys = w.elementStoreys(e, result)
 		}

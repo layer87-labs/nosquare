@@ -82,7 +82,7 @@
 </section>
 {{if and .Data.MCP (or .Data.Shown.Info.Rooms (not $b.CanWrite))}}<section class="card" id="connect">
   <h2>{{.T "connections.title"}}</h2>
-  <p class="muted">{{.T "connections.one"}}</p>
+  <p class="muted">{{.T "connections.one"}}</p>{{if .Data.Shown.Info.Rooms}}<p>{{.T "connections.furniture"}}</p>{{end}}
   {{template "address" .}}
   <p class="small"><a href="/account#connections">{{.T "connections.all"}}</a></p>
 </section>{{end}}
