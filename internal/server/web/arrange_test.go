@@ -177,13 +177,13 @@ func TestTheThicknessNobodyHasMeasured(t *testing.T) {
 				continue
 			}
 			for line := range strings.Lines(data) {
-				if strings.Contains(line, `"at":"p-ground-x`) {
-					var o struct{ At, Source string }
-					if err := json.Unmarshal([]byte(line), &o); err != nil {
-						t.Fatal(err)
-					}
+				var o struct{ At, Source string }
+				if err := json.Unmarshal([]byte(line), &o); err != nil {
+					t.Fatal(err)
+				}
+				if strings.HasPrefix(o.At, "p-ground-x") {
 					found[o.Source]++
-				} else if strings.Contains(line, `"at":"p-zimmer-1"`) && !strings.Contains(line, `"statement"`) {
+				} else if strings.HasPrefix(o.At, "p-zimmer-") && o.Source != "statement" {
 					t.Errorf("a size that somebody has typed: %s", line)
 				}
 			}
