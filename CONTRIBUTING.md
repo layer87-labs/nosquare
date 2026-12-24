@@ -23,7 +23,7 @@ npm --prefix viewer test
 
 ### An empty Linux machine
 
-Tried on Ubuntu 24.04, as root in a container. Start such a container with `docker run --init`: without it, ended processes stay behind, and the second run of the tests in the browser believes the first is still going.
+Tried on Ubuntu 24.04 on x86-64, as root in a container. Start such a container with `docker run --init`: without it, ended processes stay behind, and the second run of the tests in the browser believes the first is still going.
 
 ```sh
 apt-get update && apt-get install -y git curl ca-certificates xz-utils golang-go postgresql-common
