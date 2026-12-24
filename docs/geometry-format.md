@@ -148,7 +148,9 @@ Home Assistant bindings are deliberately **not** in this file. They stay in `mod
 
 Where the height of the underside of a beam comes from is not in this file, nor is the source of the size of devices.
 
- `position` is the middle of the back side at the bottom, `direction` the unit vector along the width. Beams have an `axis` (middle of the underside), joists a `spacing` and one solid per joist.
+For niches and roof windows placed from the room, `provenance` is the weakest source of the corners of the wall, the distance along it (`offset`) and the height of the lower edge (`sill_height`). Up to 0.8.0 it left out the last two, and for niches it counted the size instead.
+
+`position` is the middle of the back side at the bottom, `direction` the unit vector along the width. Beams have an `axis` (middle of the underside), joists a `spacing` and one solid per joist.
 
 Free objects (since 1.3) have an `object`, a key in `objects`, and empty `solids`. The parts of the shape are solids with a colour name (`wood`, `white`, `metal`, ...); x runs along `direction`, y to its left, z up, from `position`. With `u = direction` and `v = (-u.y, u.x)` a point is at `position + x·u + y·v + z`. In Go: `Geometry.ObjectSolids`.
 
