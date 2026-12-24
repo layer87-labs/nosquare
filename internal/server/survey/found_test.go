@@ -98,9 +98,14 @@ func TestFoundLineInAnUnmeasuredRoom(t *testing.T) {
 	if a.Room == nil || a.Room.Measured || len(a.Room.Ring) != 0 || len(a.Room.Walls) != 4 {
 		t.Fatalf("%+v", a.Room)
 	}
-	c, _ := foundBy(t, p, files, `{"spots":[{"room":"Kitchen","wall":"1-2","along_mm":1200}]}`, false)
-	if !strings.HasSuffix(c.Line.Where[0], "120 cm from corner 1") {
+	c, after := foundBy(t, p, files, `{"spots":[{"room":"Kitchen","wall":"1-2","along_mm":1200,"height_mm":1100}]}`, false)
+	if !strings.HasSuffix(c.Line.Where[0], "120 cm from corner 1, 110 cm above the floor") {
 		t.Errorf("%q", c.Line.Where)
+	}
+	// the question stays, while the corners may get other numbers once they are measured
+	answer, _ := asked(t, p, after, Tool{Name: ToolTodo, Language: "en", Args: []byte(`{}`)})
+	if text, _ := json.Marshal(answer); !strings.Contains(string(text), "(cable, Kitchen, 110 cm above the floor)") {
+		t.Errorf("%.900s", text)
 	}
 }
 

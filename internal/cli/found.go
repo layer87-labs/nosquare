@@ -169,7 +169,7 @@ func foundWrite(a *app, flags *flag.FlagSet, needsID bool) func(context.Context,
 			}
 			where := f.ID
 			if len(f.Spots) > 0 {
-				where = foundWhere(c, f.Spots[0], a.lang)
+				where = foundWhere(c, f.Spots[0], a.lang, c.LastingSpotText)
 			}
 			question := i18n.T(a.lang, "Where does the line found here lead? (%s)", strings.TrimSpace(cmp.Or(f.Look, i18n.T(a.lang, f.Kind))+" "+f.Size)+", "+where)
 			written, err := b.RecordFound(ctx, store, f, question, today(), "cli")
@@ -196,15 +196,15 @@ func foundSetCommand(a *app, flags *flag.FlagSet) func(context.Context, []string
 }
 
 // foundWhere describes a spot in words.
-func foundWhere(c *survey.Catalogue, s building.Spot, lang string) string {
-	text := s.Room
+func foundWhere(c *survey.Catalogue, s building.Spot, lang string, text func(lang, room string, s building.Spot) string) string {
+	name := s.Room
 	if room := c.Building.Room(s.Room); room != nil {
-		text = room.Names[lang]
-		if text == "" && room.Name != nil {
-			text = *room.Name
+		name = room.Names[lang]
+		if name == "" && room.Name != nil {
+			name = *room.Name
 		}
 	}
-	return c.SpotText(lang, cmp.Or(text, s.Room), s)
+	return text(lang, cmp.Or(name, s.Room), s)
 }
 
 func foundListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string) (result, error) {
@@ -227,7 +227,7 @@ func foundListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string) (
 			head = slices.DeleteFunc(head, func(s string) bool { return s == "" })
 			out.lines = append(out.lines, fmt.Sprintf("%3d  %s", f.Number(), strings.Join(head, " · ")))
 			for _, s := range f.Spots {
-				out.lines = append(out.lines, "     "+foundWhere(c, s, a.lang))
+				out.lines = append(out.lines, "     "+foundWhere(c, s, a.lang, c.SpotText))
 			}
 			if f.Guess != "" {
 				out.lines = append(out.lines, "     "+a.t("guess: %s", f.Guess))
