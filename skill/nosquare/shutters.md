@@ -1,0 +1,26 @@
+# Shutters and blinds outside
+
+Ask per window, only what the person wants to know about. "Not recorded" and `none` are two things: never write `none`
+because nobody mentioned a shutter.
+
+| Property of the window | Values |
+|---|---|
+| `core.shutter` | none, roller, blind (outside venetian blind), screen (textile), hinged, sliding |
+| `core.shutter_state` | existing, planned |
+| `core.shutter_box` | on_wall or in_reveal (built on outside), in_insulation, in_wall (above the window), on_frame, in_room (old box in the room) |
+| `core.shutter_access` | the side the box opens to: inside, outside |
+| `core.shutter_drive`, `core.shutter_side` | belt, crank, motor; left, right, seen from inside |
+
+- MCP: `edit_model` with `set_properties` on the window, `read_model part=shutters` for the list with what is missing.
+  Command line: `nosquare prop set`.
+- Measures are `dimension` observations of the window in mm: `outside_width_top`, `outside_width_mid`,
+  `outside_width_bottom`, `outside_height_left`, `outside_height_right`, `reveal_depth_outside`, `room_above`,
+  `room_left`, `room_right`, `shutter_box_height`, `shutter_box_depth`, `shutter_box_width`. They are taken outside, left
+  and right as seen from outside. Never fill them in from the size of the window inside.
+- The next measuring sheet asks for what is missing.
+- **Measured sizes are no order sizes.** Take nothing off, add nothing, and say so: before ordering, somebody measures
+  again or follows the instructions of the manufacturer.
+- To make one electric: `change_plan` (command line: `nosquare planned apply`) with a device
+  `{type: "elec:shutter_motor", opening: "<window>"}`, or a line `elec:cable` that ends there. Do not name a motor, a
+  cable cross-section or a fuse. Electrical work is for a qualified electrician: say it every time.
+- Whether a shutter saves heat is not computed yet. Make no promise.
