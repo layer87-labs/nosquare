@@ -1,0 +1,28 @@
+object:
+  name: "Barrier"
+  names: {de: "Schranke"}
+  type: "site:gate"
+  note: "Boom over a driveway, closed, with its drive at the left"
+params:
+  - {name: "width", default: 4500, min: 1000, max: 30000}
+  - {name: "depth", default: 350, min: 200, max: 3000}
+  - {name: "height", default: 1100, min: 800, max: 3000}
+colors: {drive: "dark_grey", boom: "white", stripes: "black", rest: "metal"}
+parts:
+  - {name: "drive", shape: "box", size: [350, "depth", "height"], color: "drive"}
+  - name: "boom"
+    shape: "box"
+    at: [350, "depth / 2 - 40", "height - 220"]
+    size: ["width - 350", 80, 90]
+    color: "boom"
+  - name: "stripe"
+    shape: "box"
+    at: ["width * 0.2", "depth / 2 - 42", "height - 222"]
+    size: ["width * 0.08", 84, 94]
+    color: "stripes"
+    repeat: [{count: 5, step: ["width * 0.16", 0, 0]}]
+  - name: "rest"
+    shape: "box"
+    at: ["width - 160", "depth / 2 - 50", 0]
+    size: [100, 100, "height - 222"]
+    color: "rest"

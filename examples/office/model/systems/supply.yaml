@@ -48,7 +48,14 @@ nodes:
     names: {de: "Hauptverteiler"}
     type: "elec:board"
     placement: {host: {room: "r-inner-4-0", edge: ["p-inner-4-0-3", "p-inner-4-0-4"]}, anchor: "p-inner-4-0-3"}
-    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}, {id: "out-2", role: "out"}]
+    ports:
+      - {id: "in", role: "in"}
+      - {id: "out", role: "out"}
+      - {id: "out-2", role: "out"}
+      - {id: "out-3", role: "out"}
+      - {id: "out-4", role: "out"}
+      - {id: "out-5", role: "out"}
+      - {id: "out-6", role: "out"}
   - id: "n-board-w-0"
     name: "Floor distribution board W0"
     names: {de: "Unterverteiler W0"}
