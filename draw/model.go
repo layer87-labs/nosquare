@@ -195,10 +195,20 @@ func withoutEmptyStoreys(g *geometry.Geometry) (rest *geometry.Geometry, left []
 	return &out, left
 }
 
-// leftOut is the note about what a drawing cannot show because nobody knows how high it is.
+// leftOut are the notes about what a drawing cannot show because nobody knows how high it is, or where.
 func (m *Model) leftOut() []string {
+	var flat []building.Named
+	for _, s := range m.g.Storeys {
+		if m.withoutOutline(s) {
+			flat = append(flat, s.Named)
+		}
+	}
+	return append(m.named("left_out", m.left), m.named("left_out_outline", flat)...)
+}
+
+func (m *Model) named(note string, left []building.Named) []string {
 	var names []string
-	for _, n := range m.left {
+	for _, n := range left {
 		if name := m.name(n); name != "" && !slices.Contains(names, name) {
 			names = append(names, name)
 		}
@@ -206,7 +216,24 @@ func (m *Model) leftOut() []string {
 	if len(names) == 0 {
 		return nil
 	}
-	return []string{m.t.fill("left_out", "names", strings.Join(names, ", "))}
+	return []string{m.t.fill(note, "names", strings.Join(names, ", "))}
+}
+
+// withoutOutline reports whether somebody began to measure rooms of a storey and none of them has a place yet.
+func (m *Model) withoutOutline(s *geometry.Storey) bool {
+	return len(s.Outline)+len(s.OutlineParts)+len(m.roomsOn(s.ID))+len(m.wallsOn(s.ID)) == 0 &&
+		slices.ContainsFunc(m.g.Points, func(p *geometry.Point) bool { return p.Room != nil && p.Storey != nil && *p.Storey == s.ID })
+}
+
+// notShown are the notes of a drawing of the whole building: found lines on storeys that it leaves out, and leftOut.
+func (m *Model) notShown() []string {
+	var notes []string
+	for _, s := range m.g.Storeys {
+		if m.withoutOutline(s) {
+			notes = append(notes, m.lostLines(s.ID, "")...)
+		}
+	}
+	return append(notes, m.leftOut()...)
 }
 
 // knowledge is how much of a room is known.
