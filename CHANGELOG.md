@@ -4,7 +4,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ## Unreleased
 
-- A roof can have layers, from the boards inside to the tiles, as walls have them: rafters with what lies between them, battens, membranes, sarking. The roof is as thick as its layers when all of them are known, a layer nobody knows stays unknown, and `check` says when the sum does not fit a thickness that was measured. A dormer can be built differently. Sections, elevations and the list of quantities show the layers and where every number comes from. For now they are entered in the files or by an AI client; pages for them follow. The format of `geometry.json` is 1.8 for such buildings; what 0.8.0 does with them is under [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback).
+- A roof can have layers, from the boards inside to the tiles, as walls have them: rafters with what lies between them, battens, membranes, sarking. The roof is as thick as its layers, or as was recorded for the whole when that is better known; a layer nobody knows stays unknown, and `check` says when the two do not fit. A dormer can be built differently. Sections and the list of quantities show the layers and where every number comes from. A roof can also be given by its underside; as long as nobody knows its thickness, drawings then give no level for ridge and eaves. For now all this is entered in the files or by an AI client; pages for them follow. The format of `geometry.json` is 1.8 for such buildings; what 0.8.0 does with them is under [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback).
 
 ## 0.8.0 — 2026-12-24
 

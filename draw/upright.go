@@ -170,6 +170,22 @@ func roofSolid(x geometry.RoofPlane) geometry.Solid {
 	return geometry.Solid{Bottom: x.Underside, Top: x.Ring}
 }
 
+// roofGuessed says whether the outer side of a roof is only drawn: it was given from inside, and nobody knows how thick it
+// is. A level is a number that people build by, so there is none then for ridge and eaves.
+func (m *Model) roofGuessed() bool {
+	return slices.ContainsFunc(m.roofs, func(r *geometry.Roof) bool {
+		return slices.ContainsFunc(r.Planes, func(p geometry.RoofPlane) bool { return !r.OutsideKnown(&p) })
+	})
+}
+
+// roofNotes say why levels are missing.
+func (m *Model) roofNotes() []string {
+	if m.roofGuessed() {
+		return []string{m.t.word["roof_guessed"]}
+	}
+	return nil
+}
+
 // roofBand is one layer of a roof as a solid.
 type roofBand struct {
 	layer *geometry.WallLayer
@@ -407,7 +423,7 @@ func (v *standing) heights(raw bool) []levelName {
 	}
 	top, eaves := math.Inf(-1), math.Inf(1)
 	for _, r := range m.roofs {
-		if m.glass(r.Type) {
+		if m.glass(r.Type) || m.roofGuessed() {
 			continue
 		}
 		for _, x := range r.Planes {

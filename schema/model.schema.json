@@ -564,7 +564,7 @@
                 ],
                 "description": "sarking: boards or insulation boards on the rafters; covering: tiles, slate, metal"
               },
-              "between": {"type": "string", "description": "of rafters, battens and counter battens in a roof: the material between them, air when there is nothing; left out when nobody knows. Their width and spacing are the dimensions width and spacing of the layer"},
+              "between": {"type": "string", "description": "only of rafters, battens and counter battens in a roof: the material between them, air when there is nothing; left out when nobody knows. Their width and spacing are the dimensions width and spacing of the layer"},
               "material": {
                 "type": "string"
               }

@@ -996,8 +996,9 @@
      "material": "clay tiles",
      "pitch_deg": 44.4,
      "ring": [[-59.7, -368, 5653.6], [5259.6, -212.2, 5653.6], [5271.8, 5507.9, 11178.6], [83.3, 5202.7, 11178.6]],
-     "thickness": {"determined": true, "provenance": "assumed", "sigma": 12.4, "value": 250},
+     "thickness": {"determined": true, "provenance": "plan", "sigma": 5, "value": 250},
      "total": {"determined": true, "provenance": "plan", "sigma": 5, "value": 250},
+     "total_source": "plan",
      "underside": [[-59.7, -368, 5303.5], [5259.6, -212.2, 5303.5], [5271.8, 5507.9, 10828.5], [83.3, 5202.7, 10828.5]]
     },
     {
@@ -1027,8 +1028,9 @@
      "material": "clay tiles",
      "pitch_deg": 44.7,
      "ring": [[83.3, 5202.7, 11178.6], [5271.8, 5507.9, 11178.6], [5314.1, 11218.2, 5653.6], [126.5, 10713, 5653.6]],
-     "thickness": {"determined": true, "provenance": "assumed", "sigma": 12.4, "value": 250},
+     "thickness": {"determined": true, "provenance": "plan", "sigma": 5, "value": 250},
      "total": {"determined": true, "provenance": "plan", "sigma": 5, "value": 250},
+     "total_source": "plan",
      "underside": [[83.3, 5202.7, 10827.1], [5271.8, 5507.9, 10827.1], [5314.1, 11218.2, 5302.1], [126.5, 10713, 5302.1]]
     }
    ],

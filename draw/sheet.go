@@ -579,10 +579,11 @@ func table(title string, head []string, rows [][]string, widths []float64) *Canv
 	return c
 }
 
-func swatch(pattern string) func(*Canvas, p2) {
+// swatch shows a pattern as the drawing does: insulation is a zigzag only where its layers are drawn.
+func swatch(pattern string, detailed bool) func(*Canvas, p2) {
 	return func(c *Canvas, at p2) {
 		r := rectangle(at[0]-6, at[1]-2.2, at[0]+6, at[1]+2.2)
-		if pattern == "insulation" {
+		if pattern == "insulation" && detailed {
 			c.add(Hatch{
 				Areas: []area{{r}}, Pattern: pattern, Lines: zigzag(r, p2{1, 0}, []area{{r}}, 1), Style: ink("A-SHEET", "hatch"),
 			})
@@ -599,7 +600,7 @@ func stroke(pen, dash, color string) func(*Canvas, p2) {
 	}
 }
 
-func (m *Model) materialLegend(used usedPatterns) *Canvas {
+func (m *Model) materialLegend(used usedPatterns, detailed bool) *Canvas {
 	var rows []legendRow
 	for _, pattern := range sortedKeys(used) {
 		label := m.t.word["unknown_material"]
@@ -609,7 +610,7 @@ func (m *Model) materialLegend(used usedPatterns) *Canvas {
 				label += ": " + strings.Join(names, ", ")
 			}
 		}
-		rows = append(rows, legendRow{swatch(pattern), label})
+		rows = append(rows, legendRow{swatch(pattern, detailed), label})
 	}
 	return legend(m.t.word["materials"], rows, 2)
 }
@@ -650,7 +651,7 @@ func (m *Model) planDrawing(storey string, scale float64, markers []Marker) *dra
 		storeys: []string{storey}, north: true,
 	}
 	if len(p.used) > 0 {
-		d.blocks = []*Canvas{m.materialLegend(p.used)}
+		d.blocks = []*Canvas{m.materialLegend(p.used, p.Scale <= 50)}
 	}
 	d.notes = slices.Concat(m.lostLines(storey, ""), m.withoutSheet(), m.leftOut())
 	return d

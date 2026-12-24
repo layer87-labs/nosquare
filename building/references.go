@@ -145,7 +145,7 @@ func (l *loader) references(ctx context.Context) error {
 	r.need(datum.XAxisTo, place, categoryPoint)
 	r.need(datum.Storey, place, categoryStorey)
 	for _, check := range []func(){
-		r.allPoints, r.allStoreys, r.allRooms, r.allElements, r.allSystems, r.allBindings, r.allFittings, r.allBoards, r.allFound, r.plot,
+		r.allPoints, r.allStoreys, r.allRooms, r.allBuildUps, r.allElements, r.allSystems, r.allBindings, r.allFittings, r.allBoards, r.allFound, r.plot,
 		func() { l.b.withdrawn = r.observations(l.b.Sessions) },
 	} {
 		if err := ctx.Err(); err != nil {
@@ -236,6 +236,19 @@ func (r *references) opening(o *Opening) {
 	}
 }
 
+// twoMaterials are the kinds of layers with something between them.
+var twoMaterials = []string{"rafters", "battens", "counter_battens"}
+
+func (r *references) allBuildUps() {
+	for _, u := range r.b.BuildUps {
+		for _, l := range u.Layers {
+			if l.Between != nil && !slices.Contains(twoMaterials, l.Function) {
+				r.fail(r.place(u.ID), "only rafters, battens and counter battens have something between them, %s has not", l.ID)
+			}
+		}
+	}
+}
+
 func (r *references) allElements() {
 	for _, e := range r.b.Elements {
 		place := r.place(e.ID)
@@ -299,18 +312,26 @@ func (r *references) allElements() {
 	}
 }
 
+// maxRoofLayers is far more than any roof has: every layer is drawn, and listed on the sheet.
+const maxRoofLayers = 50
+
 func (r *references) roofBuildUps(e *Element, place string) {
 	if len(e.Planes) == 0 && (e.BuildUp != nil || e.Corners != "") {
 		r.fail(place, "only a roof with planes has layers and corners")
 	}
-	var layers []Layer
-	if e.BuildUp != nil && r.need(*e.BuildUp, place, categoryBuildUp) {
-		layers = lookup[BuildUp](r.b, *e.BuildUp).Layers
-	}
-	for _, p := range e.Planes {
-		if p.BuildUp != nil {
-			r.need(*p.BuildUp, place, categoryBuildUp)
+	layersOf := func(id *string) []Layer {
+		if id == nil || !r.need(*id, place, categoryBuildUp) {
+			return nil
 		}
+		layers := lookup[BuildUp](r.b, *id).Layers
+		if len(layers) > maxRoofLayers {
+			r.fail(place, "%s has %d layers, a roof has at most %d", *id, len(layers), maxRoofLayers)
+		}
+		return layers
+	}
+	layers := layersOf(e.BuildUp)
+	for _, p := range e.Planes {
+		layersOf(p.BuildUp)
 		// <roof>/<name> is the address of a layer and of a plane
 		if slices.ContainsFunc(layers, func(l Layer) bool { return l.ID == p.ID }) {
 			r.fail(place, "a layer of %s has the same id as the plane %s", *e.BuildUp, p.ID)
@@ -446,6 +467,9 @@ func (r *references) observation(o *observation.Observation, place string) {
 	t := o.Target
 	if t.ID != "" {
 		r.dimensionTarget(t.ID, place)
+		if o.Param == "thickness" && o.Value.Number() < 0 && r.ofRoof(t.ID) {
+			r.fail(place, "%s cannot be thinner than nothing", t.ID)
+		}
 		return
 	}
 	roomExists := r.need(t.Room, place, categoryRoom)
@@ -455,6 +479,18 @@ func (r *references) observation(o *observation.Observation, place string) {
 	if !slices.ContainsFunc(r.b.Wall(t.Wall).Faces, func(f Face) bool { return f.Room == t.Room }) {
 		r.fail(place, "%s has no face towards %s", t.Wall, t.Room)
 	}
+}
+
+// ofRoof says whether a thickness is that of a roof, of one of its planes, or of a layer that a roof has.
+func (r *references) ofRoof(target string) bool {
+	owner, _, _ := strings.Cut(target, "/")
+	if e, ok := r.b.index[owner].object.(*Element); ok {
+		return e.BuildUp != nil || e.Corners != "" || strings.Contains(target, "/")
+	}
+	return slices.ContainsFunc(r.b.Elements, func(e *Element) bool {
+		return e.BuildUp != nil && *e.BuildUp == owner ||
+			slices.ContainsFunc(e.Planes, func(p RoofPlane) bool { return p.BuildUp != nil && *p.BuildUp == owner })
+	})
 }
 
 func (r *references) dimensionTarget(target, place string) {

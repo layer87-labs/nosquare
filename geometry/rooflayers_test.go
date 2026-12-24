@@ -149,7 +149,7 @@ func TestOnePlaneOfARoofMayDiffer(t *testing.T) {
 	h.Add(issue()...)
 	h.Add(thick("e-roof", 372, "survey"), thick("e-roof/board", 25, "survey"), thick("b-thin/board", 12.5, "survey"))
 	_, r, _ := roofOf(t, h)
-	near(t, "main roof", *r.Planes[0].Thickness.Value, 385, 0)
+	near(t, "main roof as measured, which is better known than tiles that are assumed", *r.Planes[0].Thickness.Value, 372, 0)
 	dormer := r.Planes[2]
 	if dormer.Thickness.Determined || dormer.Total != nil || dormer.Layers[1].Thickness.Value != nil {
 		t.Errorf("what was measured on the roof says nothing about the dormer: %+v", dormer)
@@ -158,7 +158,7 @@ func TestOnePlaneOfARoofMayDiffer(t *testing.T) {
 
 	h.Add(thick("e-roof/plane-2", 150, "survey")) // measured on the dormer
 	_, r, _ = roofOf(t, h)
-	near(t, "main roof", *r.Planes[0].Thickness.Value, 385, 0)
+	near(t, "main roof as measured, which is better known than tiles that are assumed", *r.Planes[0].Thickness.Value, 372, 0)
 	near(t, "dormer", *r.Planes[2].Thickness.Value, 150, 0)
 	near(t, "rafters of the dormer", *r.Planes[2].Layers[1].Thickness.Value, 137.5, 0)
 }
@@ -287,4 +287,119 @@ func TestGutterHangsAtTheCoveringOfARoofGivenFromInside(t *testing.T) {
 	near(t, "eaves inside as recorded", yard.Underside[3][2], 5653.6, 0)
 	near(t, "eaves outside, 250 mm in a slope of 44.7 degrees", yard.Ring[3][2], 6005.1, 0.3)
 	near(t, "50 mm below the eaves", segment(t, g, "g-gutter").Polyline[0][2], yard.Ring[3][2]-50, 0.2)
+}
+
+func TestBetterKnownThicknessPlacesTheRoof(t *testing.T) {
+	for _, test := range []struct {
+		name        string
+		layers, sum string // sources
+		sigma       float64
+		want        float64
+		class       geometry.Provenance
+	}{
+		{"measured whole, a layer told", "statement", "survey", 3, 260, "survey"},
+		{"measured layers, whole from a plan", "survey", "plan", 1, 250, "survey"},
+		{"both measured, whole more exact", "survey", "survey", 0.5, 260, "survey"},
+		{"both measured, layers more exact", "survey", "survey", 5, 250, "survey"},
+		{"both the same", "plan", "plan", 1.4, 250, "plan"}, // the layers are 1 and 1 mm uncertain
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			h := roofHouse(t, "below-roof")
+			h.Edit(roofFile, `build_up: "b-roof"`, `build_up: "b-thin"`)
+			whole := thick("e-roof", 260, test.sum)
+			whole["sigma"] = test.sigma
+			h.Add(thick("b-thin/board", 50, test.layers), thick("b-thin/rafters", 200, "survey"), whole)
+			_, r, _ := roofOf(t, h)
+			p := r.Planes[0]
+			near(t, "thickness", *p.Thickness.Value, test.want, 0)
+			if p.Thickness.Provenance != test.class || p.Total == nil || *p.Total.Value != 260 || p.TotalSource != test.sum {
+				t.Errorf("%+v, total %+v %s", p.Thickness, p.Total, p.TotalSource)
+			}
+			if sum, complete := p.LayerSum(); sum != 250 || !complete {
+				t.Errorf("layers add up to %v, %v", sum, complete)
+			}
+		})
+	}
+}
+
+// Only the side that was given is known without a thickness.
+func TestOuterSideOfARoofGivenFromInside(t *testing.T) {
+	for _, test := range []struct {
+		name, corners, source string
+		determined            bool
+		class                 geometry.Provenance
+		version               string
+	}{
+		{"thickness unknown", "inside", "", false, "assumed", "1.8"},
+		{"from a plan", "inside", "plan", true, "plan", "1.8"},
+		{"measured", "inside", "survey", true, "survey", "1.8"},
+		{"given on the covering", "outside", "", true, "survey", "1.7"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			h := houses.Open(t, filepath.Join("testdata", "below-roof"))
+			h.Edit(roofFile, `type: "core:roof"`, "type: \"core:roof\"\n    corners: \""+test.corners+`"`)
+			h.DropLines(roofRows, total)
+			if test.source != "" {
+				h.Add(thick("e-roof", 300, test.source))
+			}
+			_, r, g := roofOf(t, h)
+			if r.Determined != test.determined || r.Provenance != test.class || r.OutsideKnown(&r.Planes[0]) != test.determined || g.Version != test.version {
+				t.Errorf("determined %v, %s, version %s", r.Determined, r.Provenance, g.Version)
+			}
+		})
+	}
+}
+
+func TestGutterAtARoofOfUnknownThickness(t *testing.T) {
+	inside := func(rows ...houses.Row) func(*houses.House) {
+		return func(h *houses.House) {
+			h.Edit(roofFile, `build_up: "b-roof"`, `corners: "inside"`)
+			h.DropLines("observations/plan.jsonl", "o-plan-0110")
+			h.DropLines("observations/2026-12-14-roof.jsonl", "b-roof/")
+			h.Add(rows...)
+		}
+	}
+	node := func(g *geometry.Geometry) *geometry.Node {
+		var all []*geometry.Node
+		for _, s := range g.Systems {
+			all = append(all, s.Nodes...)
+		}
+		return houses.By(t, all, func(n *geometry.Node) string { return n.ID }, "n-end")
+	}
+	g, _ := hung(t, 0, inside())
+	if node(g).Determined {
+		t.Error("nobody knows how high the edge of the covering is")
+	}
+	g, _ = hung(t, 0, inside(thick("e-roof", 250, "statement")))
+	if n := node(g); !n.Determined || n.Provenance != "assumed" {
+		t.Errorf("as weak as the thickness: %v, %s", n.Determined, n.Provenance)
+	}
+}
+
+func TestSourceOfALayerIsThatOfItsValue(t *testing.T) {
+	h := roofHouse(t, "below-roof")
+	h.Add(issue()...)
+	h.Add(houses.Row{"id": "o-tiles-1", "kind": "dimension", "target": "b-roof/battens", "param": "thickness", "value": 38, "sigma": 0.1, "source": "survey"})
+	_, r, _ := roofOf(t, h) // told as 30 before
+	l := r.Planes[0].Layers[6]
+	if l.Source != "survey" || l.Thickness.Provenance != "survey" {
+		t.Errorf("%+v", l)
+	}
+}
+
+// The two slopes of the terraced house have 44.4 and 44.7 degrees: 300 mm more are 419.9 and 422.1 mm straight up.
+func TestRidgeBetweenSlopesOfDifferentPitch(t *testing.T) {
+	h := houses.Example(t, "terraced-house")
+	h.DropLines("observations/plan.jsonl", "o-plan-0110")
+	_, before, _ := roofOf(t, h)
+	h.Add(thick("e-roof/rafters", 440, "survey"))
+	e, after, _ := roofOf(t, h)
+	change, err := geometry.ChangeRoof(e, before, after, "inside")
+	if err != nil {
+		t.Fatal(err)
+	}
+	street, ridge, yard := change.Corners["p-roof-1"], change.Corners["p-roof-3"], change.Corners["p-roof-6"]
+	near(t, "street", street, 419.9, 0.3)
+	near(t, "yard", yard, 422.1, 0.4)
+	near(t, "ridge", ridge, (street+yard)/2, 0.1)
 }

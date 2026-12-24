@@ -70,7 +70,7 @@ func (m *Model) siteDrawing(scale float64) *drawing {
 		free := k.Difference(m.inner(x.Ring), k.Grow(covered, 1))
 		c.outline(free.Simplify(1), ink("A-ROOF", "visible").of(x.roof.ID))
 		m.onRoof(c, geometry.OnRoof{Roof: x.roof.ID, Plane: x.ID}, free)
-		named = m.slope(c, x.RoofPlane, free, named)
+		named = m.slope(c, x.RoofPlane, x.roof.OutsideKnown(&x.RoofPlane), free, named)
 		covered = k.Union(covered, free)
 	}
 	m.gutters(c)
@@ -113,7 +113,7 @@ func (m *Model) siteDrawing(scale float64) *drawing {
 		if !m.g.Site.Terrain.Determined {
 			d.notes = append(d.notes, word["terrain_unknown"])
 		}
-		d.notes = append(d.notes, m.solarNotes()...)
+		d.notes = append(append(d.notes, m.roofNotes()...), m.solarNotes()...)
 		return d
 	}
 	if ground := m.g.Building.Ground; ground != nil && ground.Value != nil {
@@ -124,7 +124,7 @@ func (m *Model) siteDrawing(scale float64) *drawing {
 	} else {
 		d.notes = append(d.notes, word["terrain_unknown"])
 	}
-	d.notes = append(d.notes, m.solarNotes()...)
+	d.notes = append(append(d.notes, m.roofNotes()...), m.solarNotes()...)
 	return d
 }
 
@@ -179,8 +179,8 @@ func (m *Model) solarNotes() []string {
 }
 
 // slope draws an arrow down a roof with its pitch, and the levels of the highest and the lowest edge. Named are the
-// edges that have a text already: two slopes share the ridge.
-func (m *Model) slope(c *Canvas, x geometry.RoofPlane, free shape, named []p2) []p2 {
+// edges that have a text already: two slopes share the ridge. Without a known outer side there are no levels.
+func (m *Model) slope(c *Canvas, x geometry.RoofPlane, known bool, free shape, named []p2) []p2 {
 	areas := free.Areas()
 	if len(areas) == 0 {
 		return named
@@ -203,7 +203,9 @@ func (m *Model) slope(c *Canvas, x geometry.RoofPlane, free shape, named []p2) [
 			name.Bold = true
 			rows = append(rows, name)
 		}
-		rows = append(rows, c.letter(centre, m.numbers.level(x.Ring[0][2], 10), 0, style))
+		if known {
+			rows = append(rows, c.letter(centre, m.numbers.level(x.Ring[0][2], 10), 0, style))
+		}
 		for i, r := range rows {
 			r.At[1] -= float64(i) * c.mm(c.textHeight()+1.2)
 			c.text(r)
@@ -253,7 +255,7 @@ func (m *Model) slope(c *Canvas, x geometry.RoofPlane, free shape, named []p2) [
 	angle = upright(angleOf(u))
 	for i, e := range []edge{eave, ridge} {
 		at, v := plane.Mid(e.p, e.q), upOf(angle)
-		if e.length() < c.mm(22) || !e.level ||
+		if !known || e.length() < c.mm(22) || !e.level ||
 			slices.ContainsFunc(named, func(o p2) bool { return plane.Dist(at, o) < 100 }) {
 			continue
 		}

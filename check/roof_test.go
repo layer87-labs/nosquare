@@ -74,3 +74,25 @@ func TestLayersOfARoofAndItsMeasuredThickness(t *testing.T) {
 		})
 	}
 }
+
+func TestRoofFromInsideOfUnknownThickness(t *testing.T) {
+	h := houses.Example(t, "detached-house")
+	h.Edit("model/elements/roof.yaml", `type: "core:roof"`, "type: \"core:roof\"\n    corners: \"inside\"")
+	has := func() bool {
+		b, r := h.Derive()
+		found, err := check.Run(t.Context(), b, r, r.Geometry.InputHash)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return slices.ContainsFunc(found, func(f check.Finding) bool {
+			return f.Rule == "roof_thickness_missing" && f.Class == check.Undetermined && slices.Equal(f.Objects, []string{"e-roof"})
+		})
+	}
+	if has() {
+		t.Error("a plan says how thick it is")
+	}
+	h.DropLines("observations/plan.jsonl", "o-plan-0273")
+	if !has() {
+		t.Error("nobody is told that the heights of ridge and eaves are not known")
+	}
+}

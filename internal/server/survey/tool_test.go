@@ -110,13 +110,13 @@ func TestLayersOfARoofThroughTools(t *testing.T) {
 			{"kind":"dimension","target":"b-roof/tiles","param":"thickness","value":50,"sigma":10,"source":"statement"}]}`)}
 	answer, r := asked(t, pool(usual()), example(t, "detached-house"), tool)
 	expect(t, answer, "needs_confirmation", true, "difference.observations.added", 2,
-		"findings.counts.contradictions", 1) // a plan says 300 mm
+		"findings.counts.contradictions", 1) // a plan says 300 mm, which counts more than what somebody has told
 	var g geometry.Geometry
 	if err := json.Unmarshal(r.Geometry, &g); err != nil {
 		t.Fatal(err)
 	}
 	p := g.Roofs[0].Planes[0]
-	if p.Thickness.Value == nil || *p.Thickness.Value != 230 || len(p.Layers) != 3 || p.Layers[2].Source != "statement" {
+	if sum, _ := p.LayerSum(); sum != 230 || p.Thickness.Value == nil || *p.Thickness.Value != 300 || len(p.Layers) != 3 || p.Layers[2].Source != "statement" {
 		t.Errorf("%+v", p)
 	}
 }

@@ -68,6 +68,7 @@ type work struct {
 	heights         *heights
 	xy              map[string]Point2
 	freeZ           map[string]float64 // heights given with coordinates
+	freeSigma       map[string]float64 // their uncertainty
 	positions       map[string][]*observation.Observation
 	pointProvenance map[string]Provenance
 	skipped         []Skipped
@@ -111,7 +112,7 @@ func Derive(ctx context.Context, b *building.Building, options Options) (result 
 		partly: map[string]partly{},
 		model:  m, Kit: plane.NewKit(ctx), ctx: ctx, options: options, plan: plan, heights: h,
 		skipped: append(skipped, h.skipped...),
-		xy:      make(map[string]Point2, len(plan.XY)), freeZ: map[string]float64{},
+		xy:      make(map[string]Point2, len(plan.XY)), freeZ: map[string]float64{}, freeSigma: map[string]float64{},
 		positions: map[string][]*observation.Observation{}, pointProvenance: map[string]Provenance{},
 		rings: map[string]plane.Ring{}, floors: map[string]*plane.Surface{}, ceilings: map[string]*plane.Surface{},
 		outlines: map[string][]plane.Ring{}, voids: map[string]float64{}, leaning: map[string][]leaningFace{},
@@ -328,7 +329,7 @@ func (w *work) sortObservations() {
 	}
 	for p, rows := range free {
 		q := combine(rows)
-		w.freeZ[p] = q.number()
+		w.freeZ[p], w.freeSigma[p] = q.number(), q.uncertainty()
 	}
 	for p, rows := range touching {
 		w.pointProvenance[p] = observation.Dominant(rows)

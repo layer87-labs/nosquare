@@ -7,6 +7,7 @@ import (
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/internal/plane"
+	"github.com/layer87-labs/nosquare/observation"
 )
 
 func (w *work) roof(e *building.Element) *Roof {
@@ -20,7 +21,13 @@ func (w *work) roof(e *building.Element) *Roof {
 	}
 	result := &Roof{
 		ID: e.ID, Named: e.Named, Type: e.Type, Props: e.Props, State: e.State.Or(), Provenance: w.weakest(ids...),
-		Determined: w.determined(ids...),
+		Determined: w.determined(ids...), sigmas: map[string]float64{},
+	}
+	if e.Corners == RoofInside {
+		result.Corners = RoofInside
+	}
+	for _, id := range ids {
+		result.sigmas[id] = w.freeSigma[id]
 	}
 	for i := range e.Planes {
 		p := &e.Planes[i]
@@ -46,9 +53,11 @@ func (w *work) roof(e *building.Element) *Roof {
 			for i := range top {
 				top[i][2] += drop
 			}
+			result.Determined = result.Determined && of.thickness.Determined
+			result.Provenance = observation.Weakest(result.Provenance, of.thickness.Provenance)
 		}
 		one := RoofPlane{
-			ID: p.ID, Thickness: of.thickness, BuildUp: of.buildUp, Layers: of.layers, Total: of.total, Material: of.material, Pitch: r1(math.Atan(fit.Gradient()) * 180 / math.Pi),
+			ID: p.ID, Thickness: of.thickness, BuildUp: of.buildUp, Layers: of.layers, Total: of.total, TotalSource: of.source, Material: of.material, Pitch: r1(math.Atan(fit.Gradient()) * 180 / math.Pi),
 			Area: plane.Round(ring.SquareMetres()*slant, 2),
 		}
 		for _, q := range top {

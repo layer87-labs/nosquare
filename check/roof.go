@@ -1,6 +1,7 @@
 package check
 
 import (
+	"slices"
 	"strconv"
 
 	"github.com/layer87-labs/nosquare/building"
@@ -46,6 +47,9 @@ func (c *checker) onRoofs() {
 // roofLayers compares the layers of a roof with the thickness that was given for the whole.
 func (c *checker) roofLayers() {
 	for _, r := range c.g.Roofs {
+		if r.State != building.Removed && slices.ContainsFunc(r.Planes, func(p geometry.RoofPlane) bool { return !r.OutsideKnown(&p) }) {
+			c.add(newFinding("roof_thickness_missing", []string{r.ID}))
+		}
 		type sums struct{ layers, whole float64 }
 		var order []sums
 		planes := map[sums][]string{}

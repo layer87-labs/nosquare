@@ -165,11 +165,16 @@ func meet(a, b, c, d p2) (p2, bool) {
 
 type section struct {
 	standing
-	mark Marker
-	used usedPatterns
-	body shape // everything that is cut
-	// inclined are the cut pieces of insulation in roofs, as they lie
-	inclined []ring
+	mark     Marker
+	used     usedPatterns
+	body     shape // everything that is cut
+	inclined []inclined
+}
+
+// inclined is a cut piece of insulation in a roof as it lies, and what other parts leave of it.
+type inclined struct {
+	ring ring
+	free []area
 }
 
 // interval is where the section line runs through areas in plan.
@@ -336,11 +341,12 @@ func (v *section) cutOthers(c *cutParts, walls shape, detailed bool) {
 			default:
 				for _, l := range layers {
 					layer := m.roofPattern(l.layer)
-					c.add(layer, roofMaterial(l.layer), open(free(l.solid))...)
+					parts := open(free(l.solid))
+					c.add(layer, roofMaterial(l.layer), parts...)
 					if layer == "insulation" {
 						for _, s := range v.cut(l.solid) {
 							for _, a := range s.Areas() {
-								v.inclined = append(v.inclined, a[0])
+								v.inclined = append(v.inclined, inclined{a[0], v.within(parts, a[0])})
 							}
 						}
 					}
@@ -527,11 +533,13 @@ func (v *section) insulation(union shape, strips [][2]float64) {
 	var lines []line
 	rest := union
 	low, high := union.Bounds()
-	for _, r := range v.inclined {
-		if part := v.m.kit.Intersection(rest, plane.Polygon(r)); part.Area() > 1 {
-			lines = append(lines, zigzag(r, alongLongest(r), part.Areas(), v.Scale)...)
-			rest = v.m.kit.Difference(rest, plane.Polygon(r))
-		}
+	var roofs []shape
+	for _, x := range v.inclined {
+		lines = append(lines, zigzag(x.ring, alongLongest(x.ring), x.free, v.Scale)...)
+		roofs = append(roofs, plane.Polygon(x.ring))
+	}
+	if len(roofs) > 0 {
+		rest = v.m.kit.Difference(rest, v.m.joined(roofs))
 	}
 	for _, s := range strips {
 		strip := rectangle(s[0], low[1], s[1], high[1])
@@ -547,6 +555,17 @@ func (v *section) insulation(union shape, strips [][2]float64) {
 	v.add(Hatch{
 		Areas: solidAreas(union), Pattern: "insulation", Lines: lines, Style: ink("A-SECTION-HATCH", "hatch"),
 	})
+}
+
+// within are the parts that lie in a ring.
+func (v *section) within(parts []shape, r ring) []area {
+	var result []area
+	for _, p := range parts {
+		if p.Near(plane.Polygon(r), 0) {
+			result = append(result, solidAreas(v.m.kit.Intersection(p, plane.Polygon(r)))...)
+		}
+	}
+	return result
 }
 
 // alongLongest is the direction of the longest side of a ring.
@@ -995,11 +1014,18 @@ func (v *section) roofLayers() []*Canvas {
 				}
 				rows = append(rows, []string{text, size(l.Thickness), source})
 			}
-			whole := "?"
-			if x.Thickness.Determined {
-				whole = size(x.Thickness)
+			sum, complete := x.LayerSum()
+			switch {
+			case complete && x.Total != nil: // both, whichever the roof is drawn with
+				rows = append(rows, []string{m.t.word["layers_sum"], m.length(sum), ""},
+					[]string{m.t.word["roof_total"], size(*x.Total), property.SourceName(x.TotalSource, lang)})
+			case complete:
+				rows = append(rows, []string{m.t.word["total"], m.length(sum), ""})
+			case x.Total != nil:
+				rows = append(rows, []string{m.t.word["roof_total"], size(*x.Total), property.SourceName(x.TotalSource, lang)})
+			default:
+				rows = append(rows, []string{m.t.word["total"], "?", ""})
 			}
-			rows = append(rows, []string{m.t.word["total"], whole, ""})
 			key := fmt.Sprint(rows)
 			if slices.Contains(seen, key) {
 				continue
@@ -1019,7 +1045,7 @@ func (m *Model) sectionDrawing(mark Marker, scale float64) *drawing {
 	d := &drawing{
 		canvas: v.Canvas, title: word["section"] + " " + mark.Letter + "–" + mark.Letter,
 		name: "section-" + strings.ToLower(mark.Letter), storeys: m.storeyIDs(),
-		blocks: []*Canvas{m.materialLegend(v.used)}, notes: []string{word["foundation"]},
+		blocks: []*Canvas{m.materialLegend(v.used, scale <= 50)}, notes: []string{word["foundation"]},
 	}
 	if extra := v.buildUps(); extra != nil {
 		d.blocks = append(d.blocks, extra)
@@ -1029,6 +1055,6 @@ func (m *Model) sectionDrawing(mark Marker, scale float64) *drawing {
 	if v.ground == nil {
 		d.notes = append(d.notes, word["terrain_unknown"])
 	}
-	d.notes = append(d.notes, m.notShown()...)
+	d.notes = append(append(d.notes, m.roofNotes()...), m.notShown()...)
 	return d
 }

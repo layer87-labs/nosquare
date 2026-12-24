@@ -1,7 +1,9 @@
 package quantity
 
 import (
+	"cmp"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/layer87-labs/nosquare/building"
@@ -14,6 +16,7 @@ import (
 
 // roofLayers lists the layers of the roofs with their area.
 func (c *counter) roofLayers() (notes []string) {
+	var both []string
 	for _, r := range c.g.Geometry.Roofs {
 		if r.State == building.Removed || !c.wanted(Roofs, r.Type, "") || !c.matches(r.Props) {
 			continue
@@ -22,6 +25,13 @@ func (c *counter) roofLayers() (notes []string) {
 			p := &r.Planes[i]
 			if len(p.Layers) == 0 {
 				continue
+			}
+			if sum, complete := p.LayerSum(); complete && p.Total != nil && p.Total.Value != nil {
+				text := i18n.T(c.lang, "%s: the layers add up to %s mm, recorded for the whole are %s mm (%s).", cmp.Or(r.Names[c.lang], deref(r.Name), c.typeName(r.Type)),
+					Number(sum, c.lang), Number(*p.Total.Value, c.lang), property.SourceName(p.TotalSource, c.lang))
+				if !slices.Contains(both, text) {
+					both = append(both, text)
+				}
 			}
 			area := roofArea(p)
 			if c.slopes == nil {
@@ -49,7 +59,7 @@ func (c *counter) roofLayers() (notes []string) {
 			}
 		}
 	}
-	return notes
+	return append(notes, both...)
 }
 
 // roofArea is what a plane has without its windows, in m².

@@ -98,16 +98,23 @@ func (d dimensions) get(target, param string) *Quantity {
 // sources from strong to weak; provenance puts them into three classes.
 var sources = []string{"survey", "lidar", "photo", "plan", "statement", "assumption"}
 
-// source is where a dimension comes from, the weakest of several; empty without one.
+// source is where a dimension comes from; empty without one. Of several observations it is the one with the most weight
+// in the class that provenance names, so both always say the same.
 func (d dimensions) source(target, param string) string {
-	last := -1
-	for _, o := range d[[2]string{target, param}] {
-		last = max(last, slices.Index(sources, o.Source))
+	rows := d[[2]string{target, param}]
+	class, weight := observation.Dominant(rows), map[string]float64{}
+	for _, o := range rows {
+		if o.Provenance() == class {
+			weight[o.Source] += 1 / (o.Sigma * o.Sigma)
+		}
 	}
-	if last < 0 {
-		return ""
+	best := ""
+	for _, s := range sources {
+		if weight[s] > weight[best] {
+			best = s
+		}
 	}
-	return sources[last]
+	return best
 }
 
 func (d dimensions) value(target, param string, standard float64) (float64, Provenance) {

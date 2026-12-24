@@ -328,14 +328,16 @@ type RoofPlane struct {
 	Underside []Point3 `json:"underside"`
 	Thickness Quantity `json:"thickness"`
 	// BuildUp and Layers are absent when no layers are recorded. Total is the thickness as it was given for the whole; only
-	// beside layers, which give the thickness themselves when all are known.
-	BuildUp  *string     `json:"build_up,omitempty"`
-	Layers   []WallLayer `json:"layers,omitempty"`
-	Total    *Quantity   `json:"total,omitempty"`
-	Pitch    float64     `json:"pitch_deg"`
-	Azimuth  *float64    `json:"azimuth_deg"`
-	Area     float64     `json:"area"`
-	Material *string     `json:"material"`
+	// beside layers. Thickness is their sum when all are known, unless the total is better known.
+	BuildUp *string     `json:"build_up,omitempty"`
+	Layers  []WallLayer `json:"layers,omitempty"`
+	Total   *Quantity   `json:"total,omitempty"`
+	// TotalSource is that of Total, as Source of a layer.
+	TotalSource string   `json:"total_source,omitempty"`
+	Pitch       float64  `json:"pitch_deg"`
+	Azimuth     *float64 `json:"azimuth_deg"`
+	Area        float64  `json:"area"`
+	Material    *string  `json:"material"`
 	// Holes are the roof windows in it, on the upper side.
 	Holes [][]Point3 `json:"holes,omitempty"`
 }
@@ -344,13 +346,17 @@ type RoofPlane struct {
 type Roof struct {
 	ID string `json:"id"`
 	building.Named
-	Type       string         `json:"type"`
+	Type string `json:"type"`
+	// Corners is RoofInside when the heights were given there, and empty when they were given on the covering.
+	Corners    string         `json:"corners,omitempty"`
 	Planes     []RoofPlane    `json:"planes"`
 	Cheeks     []Solid        `json:"cheeks,omitempty"`
 	Props      map[string]any `json:"props"`
 	State      building.State `json:"state"`
 	Provenance Provenance     `json:"provenance"`
 	Determined bool           `json:"determined"`
+
+	sigmas map[string]float64 // of the heights recorded for its points, for ChangeRoof
 }
 
 // Stair is a stair with all its flights.
