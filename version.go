@@ -3,7 +3,7 @@
 package nosquare
 
 const (
-	Version         = "0.6.1"
+	Version         = "0.7.0"
 	SchemaVersion   = 1
 	GeometryVersion = "1.6"
 )
