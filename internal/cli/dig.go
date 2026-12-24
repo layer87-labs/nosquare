@@ -5,6 +5,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -140,13 +141,19 @@ func (a *app) digLines(x dig.Answer, g *geometry.Geometry) []string {
 		}
 		lines = append(lines, line)
 	}
-	if len(x.Found) == 0 && len(x.Unplaced) == 0 {
+	if len(x.Found) == 0 && len(x.Unplaced) == 0 && len(x.Passing) == 0 {
 		lines = append(lines, "  "+a.t("nothing; a line that nobody recorded may still be there"))
 	}
 	if len(x.Unplaced) > 0 {
 		lines = append(lines, a.t("WARNING recorded in the garden, but nobody has measured where; it may lie here as well:"))
 		for _, u := range x.Unplaced {
 			lines = append(lines, fmt.Sprintf("  %s (%s)", nameIn(u.Named, a.lang, cmp.Or(names[u.ID], names[u.System], u.Type)), u.ID))
+		}
+	}
+	if len(x.Passing) > 0 {
+		lines = append(lines, a.t("WARNING somebody came across these lines nearby; nobody knows where they lead, maybe through here:"))
+		for _, b := range x.Passing {
+			lines = append(lines, "  "+a.t("%s, seen %s away", fmt.Sprintf("%s (%s)", names[b.ID], b.ID), metres(b.Distance)))
 		}
 	}
 	if guessed {
@@ -159,7 +166,7 @@ func (a *app) digLines(x dig.Answer, g *geometry.Geometry) []string {
 func (a *app) digNames(g *geometry.Geometry, x dig.Answer) map[string]string {
 	lang, names, nodes := a.lang, map[string]string{}, map[string]string{}
 	found := func(id string) { names[id] = a.t("found line %s", strings.TrimPrefix(id, "found-")) }
-	for _, b := range x.Found {
+	for _, b := range slices.Concat(x.Found, x.Passing) {
 		if b.Kind == dig.Found {
 			found(b.ID)
 		}

@@ -112,6 +112,17 @@ export function around(model: Model, at: ArrayLike<number>, within = AROUND): Bu
   return found.sort((a, b) => a.distance - b.distance);
 }
 
+/** Found lines seen within 10 m but not around the place: nobody knows where they lead, maybe through here. */
+export function passing(model: Model, at: ArrayLike<number>, listed: Buried[], reach = 10_000): { id: string; distance: number }[] {
+  const seen = new Map<string, number>();
+  for (const f of model.geo.site?.found ?? []) {
+    if (listed.some((x) => x.id === f.id)) continue;
+    const distance = Math.min(...f.spots.map((p) => Math.hypot(p[0] - at[0], p[1] - at[1])));
+    if (distance <= reach) seen.set(f.id, Math.min(distance, seen.get(f.id) ?? Infinity));
+  }
+  return [...seen].map(([id, distance]) => ({ id, distance })).sort((a, b) => a.distance - b.distance);
+}
+
 /** At least a part of the device lies in the ground, or nobody knows. */
 const underground = (n: Node) => (n.ground!.depth === null && n.mounting_height <= 0) || n.position[2] - (n.size[2] ?? 0) / 2 < n.ground!.terrain - 20;
 /** Nothing of the device shows above the ground. */

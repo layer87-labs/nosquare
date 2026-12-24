@@ -1,6 +1,6 @@
 import type { Ground, Layer, P3, Provenance, Quantity } from '../contract.ts';
 import { contentsOfWall, disciplineOf, isShutOff, shutOffValves } from '../disciplines.ts';
-import { AROUND, around, type Buried, closest, depthRange, onSite } from '../ground.ts';
+import { AROUND, around, type Buried, closest, depthRange, onSite, passing } from '../ground.ts';
 import { dict, type Lang } from '../i18n.ts';
 import { type LiveState, liveRows } from '../live.ts';
 import { type Entity, isOutside, type Model, nodeOf, type Trace } from '../model.ts';
@@ -95,15 +95,18 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     if (!c.spot) return;
     const found = around(model, c.spot);
     const called = (id: string) => (id.startsWith('found-') ? `${t.foundLine} ${id.slice(6)}` : lineName(model, id, lang));
+    const near = passing(model, c.spot, found);
     const lost = model.geo.site?.unplaced ?? [];
     const within = format.meters(AROUND);
     section(`${t.buried}${found.length ? ` (${found.length})` : ''}`,
       found.length ? h('button', { class: 'btn', onclick: () => actions.show(found.filter((x) => !x.found).map((x) => x.id)) }, icon('layers', 14), t.highlight) : null,
       found.length ? h('ul', { class: 'items buried' }, ...found.map((x) => h('li', {}, h('button', { class: 'item', onclick: () => x.found || actions.select(x.id) },
         h('span', { class: 'swatch', style: `background:${swatch(model, x.id)}` }), h('span', { class: 'grow' }, called(x.id), h('small', { class: x.depth === null ? 'warn' : null }, deep(x)), h('small', {}, [`${format.number(x.distance / 1000, 2)} m ± ${format.number(x.sigma / 1000, 2)} m ${t.away}`, x.certain ? '' : t.placeUncertain, x.state === 'existing' ? '' : t.states[x.state], x.empty ? t.trenchEmpty : '', x.found ? t.foundPartly : ''].filter(Boolean).join(' · '))))))) : null,
+      near.length ? h('p', { class: 'warn' }, t.passing) : null,
+      near.length ? h('ul', { class: 'lost' }, ...near.map((x) => h('li', {}, called(x.id), h('small', {}, ` ${format.number(x.distance / 1000, 1)} m ${t.away}`)))) : null,
       lost.length ? h('p', { class: 'warn' }, t.unplaced) : null,
       lost.length ? h('ul', { class: 'lost' }, ...lost.map((x) => h('li', {}, (x.kind === 'found' ? called(x.id) : model.name(x, lang)) || model.geo.systems.filter((s) => s.id === x.system).map((s) => model.name(s, lang))[0] || x.type, h('small', {}, ` ${x.id}`)))) : null,
-      h('p', { class: 'muted' }, (found.length || lost.length ? t.buriedNote : t.buriedNone).replace('{d}', within)));
+      h('p', { class: 'muted' }, (found.length || near.length || lost.length ? t.buriedNote : t.buriedNone).replace('{d}', within)));
   };
 
   switch (e.kind) {

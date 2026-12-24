@@ -150,3 +150,20 @@ func TestWhatHasNoPlaceIsAlwaysNamed(t *testing.T) {
 		t.Errorf("%+v", a)
 	}
 }
+
+// A cable was seen 3 m away. Where it goes from there nobody knows.
+func TestAFoundLineNearbyMayPassHere(t *testing.T) {
+	g := garden(nil)
+	g.Systems = nil
+	g.Site = &geometry.Site{Found: []geometry.FoundLine{{ID: "found-1", Kind: "cable", Spots: []geometry.Point3{{3000, 0, 0}}, Ground: []*geometry.Ground{{Point: "p-a", Sigma: 40}}}}}
+	a := dig.At(g, place(0, 0), 1000, nil)
+	if len(a.Found) != 0 || len(a.Passing) != 1 || a.Passing[0].Distance != 3000 || a.Passing[0].ID != "found-1" {
+		t.Errorf("3 m away: %+v %+v", a.Found, a.Passing)
+	}
+	if a := dig.At(g, place(2500, 0), 1000, nil); len(a.Found) != 1 || len(a.Passing) != 0 {
+		t.Errorf("within the distance: %+v %+v", a.Found, a.Passing)
+	}
+	if a := dig.At(g, place(-9000, 0), 1000, nil); len(a.Passing) != 0 {
+		t.Errorf("12 m away: %+v", a.Passing)
+	}
+}

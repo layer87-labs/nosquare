@@ -1046,3 +1046,5 @@
 "belongs to --format strips": "gehört zu --format strips"
 "found line %s": "Fund %s"
 "seen only in places; nobody knows where it leads": "nur stellenweise gesehen; niemand weiß, wohin sie führt"
+"WARNING somebody came across these lines nearby; nobody knows where they lead, maybe through here:": "WARNUNG Diese Leitungen hat jemand in der Nähe gefunden; niemand weiß, wohin sie führen, vielleicht hier entlang:"
+"%s, seen %s away": "%s, gesehen in %s Entfernung"

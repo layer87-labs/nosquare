@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseGeometry, type Segment } from '../src/contract.ts';
 import { sharesOf } from '../src/disciplines.ts';
-import { around, closest, depthRange, runsOf, terrainAt } from '../src/ground.ts';
+import { around, closest, depthRange, passing, runsOf, terrainAt } from '../src/ground.ts';
 import { Model } from '../src/model.ts';
 import { buildParts } from '../src/scene/parts.ts';
 import { decodeState, encodeState } from '../src/state.ts';
@@ -58,6 +58,9 @@ describe('the ground', () => {
     const ground = [{ point: 'p-lawn-1', terrain: 0, depth: 300, sigma: 30, depth_provenance: 'survey' }];
     const seen = new Model({ ...model.geo, site: { ...model.geo.site!, found: [{ id: 'found-1', kind: 'cable', spots: [[5000, -7000, -300]], ground }] } } as typeof model.geo);
     expect(around(seen, [5000, -7400])).toMatchObject([{ id: 'found-1', found: true, distance: 400, depth: 300 }]);
+    expect(passing(seen, [5000, -7400], around(seen, [5000, -7400]))).toEqual([]);
+    expect(passing(seen, [5000, -10000], [])).toEqual([{ id: 'found-1', distance: 3000 }]);
+    expect(passing(seen, [5000, -17500], [])).toEqual([]);
   });
   it('never lists the part of a line inside the house', () => {
     const inside = line('g-power-gate').polyline[1];
