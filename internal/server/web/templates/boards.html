@@ -2,7 +2,7 @@
 {{define "main"}}{{$b := .Data.Building}}{{$viewer := .Asset "viewer.js"}}{{$address := print "/buildings/" $b.ID "/boards"}}<div class="page">
 <div class="head"><div><h1>{{.T "boards.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a></p></div></div>
 {{if not .Data.Boxes}}<section class="card"><p>{{.T "boards.none"}}</p><p class="muted">{{.T "boards.none_ai"}}</p>{{if $b.CanWrite}}<div class="pair"><a class="btn primary" href="{{$address}}/edit">{{.T "boardedit.enter"}}</a><a class="btn" href="/buildings/{{$b.ID}}#connect">{{.T "boards.connect"}}</a></div>{{end}}</section>{{else}}<div class="counted">
-{{if $viewer}}<div class="stage"><nosquare-viewer src="{{.Data.Source}}" lang="{{.Language}}" view="{{.Data.View}}" embed></nosquare-viewer></div>{{end}}
+{{if $viewer}}<div class="stage"><nosquare-viewer src="{{.Data.Source}}" lang="{{.Language}}" view="{{.Data.View}}" embed full-href="/buildings/{{$b.ID}}/view"></nosquare-viewer></div>{{end}}
 <div class="pile">
 <section class="card" id="which"><h2>{{.T "boards.which"}}</h2>
   <form method="get" action="{{$address}}#which" class="filter">

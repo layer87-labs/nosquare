@@ -2,7 +2,7 @@
 {{define "main"}}{{$b := .Data.Building}}{{$viewer := .Asset "viewer.js"}}<div class="page">
 <div class="head"><div><h1>{{.T "dig.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a></p></div></div>
 {{if not .Data.Site}}<section class="card"><p>{{.T "dig.no_site"}}</p><p class="muted">{{.T "dig.no_site_next"}}</p><p><a class="btn" href="/buildings/{{$b.ID}}/sheets#outside">{{.T "sheets.outside"}}</a></p></section>{{else}}<div class="counted">
-{{if $viewer}}<div class="stage"><nosquare-viewer src="{{.Data.Source}}" lang="{{.Language}}" view="{{.Data.View}}" place="{{.Data.Marked}}" embed></nosquare-viewer></div>{{end}}
+{{if $viewer}}<div class="stage"><nosquare-viewer src="{{.Data.Source}}" lang="{{.Language}}" view="{{.Data.View}}" place="{{.Data.Marked}}" embed full-href="/buildings/{{$b.ID}}/view"></nosquare-viewer></div>{{end}}
 <div class="pile">
 <section class="card" id="where"><h2>{{.T "dig.where"}}</h2>
   {{if $viewer}}<form method="get" action="/buildings/{{$b.ID}}/dig#answer" class="stack" data-tapped data-busy="{{.T "dig.looking"}}">

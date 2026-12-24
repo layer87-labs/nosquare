@@ -190,8 +190,7 @@
   "uploaded.more": "and {count} more",
   "uploaded.why": "A building consists of its model, measurements, findings, own types and measuring sheets. Keep photos, scans and notes elsewhere.",
   "uploaded.open": "To the building",
-  "building.full": "Whole window",
-  "building.back": "Back",
+  "building.back": "Back to the page of the building",
   "building.no_viewer": "This server was built without the 3D viewer.",
   "building.old": "You are looking at version {seq}, not at the current state.",
   "building.to_head": "Show the current state",
@@ -962,5 +961,9 @@
   "kind.approval": "Approval",
   "kind.closed": "Own account deleted",
   "kind.accepted": "Invitation accepted",
-  "kind.removed": "Account deleted by the administration"
+  "kind.removed": "Account deleted by the administration",
+  "building.open": "Open 3D view",
+  "building.new_tab": "(new tab)",
+  "ways.more": "More about the building",
+  "found.in_view": "Show in 3D"
 }

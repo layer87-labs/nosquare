@@ -2,7 +2,7 @@
 {{define "main"}}{{$b := .Data.Building}}{{$viewer := .Asset "viewer.js"}}{{$form := .Data.Form}}{{$address := print "/buildings/" $b.ID "/todo"}}<div class="page">
 <div class="head"><div><h1>{{.T "todo.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a></p></div></div>
 <div class="counted">
-{{if $viewer}}<div class="stage"><nosquare-viewer src="{{.Data.Source}}" lang="{{.Language}}" embed></nosquare-viewer></div>{{end}}
+{{if $viewer}}<div class="stage"><nosquare-viewer src="{{.Data.Source}}" lang="{{.Language}}" embed full-href="/buildings/{{$b.ID}}/view"></nosquare-viewer></div>{{end}}
 <div class="pile">
 {{if $b.CanWrite}}<section class="card"><details{{if or .Data.Editing (and (not .Data.Count) (not .Data.Here))}} open{{end}} id="entry"><summary><strong>{{if .Data.Editing}}{{.T "todo.entry" "number" (print $form.Number)}}{{else}}{{.T "todo.new"}}{{end}}</strong></summary>
   <form method="post" action="{{$address}}" class="stack" data-busy="{{.T "todo.saving"}}">

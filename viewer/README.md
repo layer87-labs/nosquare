@@ -27,7 +27,8 @@ npm run e2e        # needs a build and `npx playwright install --only-shell chro
 | `lang`, `theme`, `units` | `en` `de`; `light` `dark` `auto`; `m` `cm` |
 | `embed` | reduced controls, for a box in a page |
 | `view` | the view to start with, see below |
-| `full-href` | target of the "open full view" link in `embed` mode |
+| `full-href` | target of the "open full view" link in `embed` mode; the present view is added after `#` |
+| `still` | only a picture of the view, drawn once: no controls, no running graphics. The content of the element shows until it is there, and when there is none |
 | `place` | a click chooses a place on the plot instead of an object. Empty, or `x,y,radius` in mm to mark one |
 
 Slot `building`: a control of your page, e.g. a list of buildings.

@@ -23,7 +23,7 @@ func TestFoundLinePage(t *testing.T) {
 	}
 	has(ada.get(home), `href="`+base+`"`)
 	page := ada.get(base)
-	has(page, "Found so far: 2", `<option value="r-kitchen"`, "no proof that a line is dead")
+	has(page, `/view#mark=found-1&amp;mode=xray" data-tab>Show in 3D`, "Found so far: 2", `<option value="r-kitchen"`, "no proof that a line is dead")
 	if strings.Contains(page.Body, `name="wall"`) {
 		t.Error("walls before a room is chosen")
 	}

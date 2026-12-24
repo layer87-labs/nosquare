@@ -479,6 +479,13 @@ func (t *Tx) Geometry(ctx context.Context, building, inputHash, coreVersion stri
 	return g, err
 }
 
+// Preview is the small floor plan of a version, or empty when it is not stored any more.
+func (t *Tx) Preview(ctx context.Context, building, inputHash string) (plan string, err error) {
+	err = translate(t.tx.QueryRow(ctx, `select coalesce((select preview from geometries where building_id = $1 and input_hash = $2
+		order by created_at desc limit 1), '')`, building, inputHash).Scan(&plan))
+	return plan, err
+}
+
 // PutGeometry keeps a result. Only the head, pinned versions and the five latest others stay stored; the rest can be
 // computed again.
 func (t *Tx) PutGeometry(ctx context.Context, building, inputHash, coreVersion string, raw, report []byte, preview string) error {

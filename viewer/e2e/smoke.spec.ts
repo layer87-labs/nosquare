@@ -307,6 +307,33 @@ test('a building without a plot offers no choice of it', async ({ page }) => {
   await expect(page.getByRole('radio', { name: 'Plot only' })).toHaveCount(0);
 });
 
+test('a still picture leaves no graphics running, and shows what is inside when there is none', async ({ page }) => {
+  const problems = await open(page, '/?building=detached-house&lang=en&theme=light');
+  const states = await page.evaluate(async () => {
+    const show = async (src: string) => {
+      const viewer = document.createElement('nosquare-viewer');
+      viewer.style.height = '300px';
+      viewer.setAttribute('still', '');
+      viewer.setAttribute('src', src);
+      viewer.append('Floor plan');
+      const done = new Promise((r) => { for (const name of ['nosquare-ready', 'nosquare-error']) viewer.addEventListener(name, r, { once: true }); });
+      document.body.append(viewer);
+      await done;
+      const root = viewer.shadowRoot!;
+      return { drawn: (root.querySelector('img')?.src.length ?? 0) > 10_000, instead: !!root.querySelector('slot'), rest: root.querySelectorAll('canvas, button').length };
+    };
+    return [await show('./buildings/detached-house.json'), await show('./buildings/none.json')];
+  });
+  expect(states).toEqual([{ drawn: true, instead: false, rest: 0 }, { drawn: false, instead: true, rest: 0 }]);
+  expect(problems.filter((p) => !p.includes('404'))).toEqual([]);
+});
+
+test('the link to the full view carries what is shown', async ({ page }) => {
+  await open(page, '/?building=detached-house&lang=en&embed');
+  await page.evaluate(() => document.querySelector('nosquare-viewer')!.mark(['n-light-kitchen']));
+  await expect(page.locator('nosquare-viewer .open-full')).toHaveAttribute('href', /building=detached-house[^#]*#(.*&)?mark=n-light-kitchen/);
+});
+
 test('a tap chooses a place on the plot, not in the house', async ({ page }) => {
   const problems = await open(page, '/?building=detached-house&lang=en&theme=light#scope=plot&ground=clear&view=top');
   await page.evaluate(() => {

@@ -33,7 +33,6 @@ const fullHref = () => {
 viewer.addEventListener('nosquare-view', (e) => {
   const { view } = (e as CustomEvent<{ view: string }>).detail;
   history.replaceState(null, '', `${location.pathname}${location.search}${view ? `#${view}` : ''}`);
-  viewer.shadowRoot?.querySelector('.open-full')?.setAttribute('href', fullHref());
 });
 viewer.addEventListener('nosquare-ready', (e) => {
   document.title = `${(e as CustomEvent<{ name: string }>).detail.name} · Nosquare`;

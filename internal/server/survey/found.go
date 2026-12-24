@@ -52,6 +52,7 @@ type FoundLine struct {
 	ToName      string   `json:"to_name,omitempty"`
 	CircuitName string   `json:"circuit_name,omitempty"`
 	OpenEnds    int      `json:"open_ends"`
+	Drawn       bool     `json:"drawn"` // the 3D view can show where it is
 }
 
 // LinesPage is what the page needs besides.
@@ -179,9 +180,11 @@ func (j *job) foundLines(ctx context.Context, now *state, names *objectNames) ([
 	if err != nil {
 		return nil, err
 	}
+	board.Attach(now.b, now.result)
 	for _, f := range now.b.Found {
 		line := FoundLine{Found: f, Number: f.Number(), KindName: i18n.T(j.Input.Tool.Language, f.Kind), Where: []string{}, Rooms: []string{},
-			FromName: j.nodeName(now, names, f.From), ToName: j.nodeName(now, names, f.To), OpenEnds: f.OpenEnds()}
+			FromName: j.nodeName(now, names, f.From), ToName: j.nodeName(now, names, f.To), OpenEnds: f.OpenEnds(),
+			Drawn: slices.ContainsFunc(now.result.Geometry.Found, func(x *geometry.Found) bool { return x.ID == f.ID })}
 		if s := now.b.System(f.Circuit); s != nil {
 			line.CircuitName = names.of(s.Named, s.Type, s.ID)
 		}

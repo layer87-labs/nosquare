@@ -558,6 +558,7 @@ type buildingData struct {
 	Versions []versionView
 	Head     bool   // whether the shown version is the head
 	Source   string // of the viewer
+	preview  string // floor plan, SVG
 
 	Members []store.Member
 	Traces  []store.Trace
@@ -588,6 +589,26 @@ func (s *Server) buildingPage(w http.ResponseWriter, r *http.Request, c *call) e
 	}
 	s.render(w, c, http.StatusOK, "building", "buildings.title", data)
 	return nil
+}
+
+// Plan is safe to put into a page, see cardView.Drawing.
+func (d buildingData) Plan() template.HTML { return template.HTML(d.preview) }
+
+// Page is the address of the page with the version that is shown.
+func (d buildingData) Page() string {
+	if d.Head {
+		return "/buildings/" + d.Building.ID
+	}
+	return "/buildings/" + d.Building.ID + "?version=" + d.Shown.ID
+}
+
+// Full is the address of the 3D view over the whole window.
+func (d buildingData) Full() string {
+	address := "/buildings/" + d.Building.ID + "/view"
+	if !d.Head {
+		address += "?version=" + d.Shown.ID
+	}
+	return address
 }
 
 // viewPage is the viewer alone, over the whole window.
@@ -637,6 +658,9 @@ func (s *Server) buildingData(r *http.Request, c *call) (data buildingData, err 
 		}
 		for i := range data.Versions {
 			data.Versions[i].before = infos[data.Versions[i].ParentID]
+		}
+		if data.preview, err = tx.Preview(r.Context(), id, data.Shown.InputHash); err != nil {
+			return err
 		}
 		if data.Members, err = tx.Members(r.Context(), id); err != nil || !data.Building.CanWrite() {
 			return err

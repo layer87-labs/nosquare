@@ -2,7 +2,7 @@
 {{define "main"}}{{$b := .Data.Building}}{{$viewer := .Asset "viewer.js"}}{{$lang := .Language}}<div class="page">
 <div class="head"><div><h1>{{.T "quantities.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a></p></div></div>
 <div class="counted">
-{{if $viewer}}<div class="stage"><nosquare-viewer src="{{.Data.Source}}" lang="{{$lang}}" view="{{.Data.View}}" embed></nosquare-viewer></div>{{end}}
+{{if $viewer}}<div class="stage"><nosquare-viewer src="{{.Data.Source}}" lang="{{$lang}}" view="{{.Data.View}}" embed full-href="/buildings/{{$b.ID}}/view"></nosquare-viewer></div>{{end}}
 <section class="card">
   {{if $viewer}}<p class="muted">{{.T "quantities.about"}}</p>{{end}}
   <form method="get" class="filter">

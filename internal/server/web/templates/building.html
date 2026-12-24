@@ -1,23 +1,26 @@
 {{define "head"}}{{if .Asset "viewer.js"}}<script type="module" src="{{.Asset "viewer.js"}}"></script>{{end}}{{end}}
+{{define "title"}}{{.Data.Building.Name}}{{end}}
 {{define "main"}}{{$b := .Data.Building}}<div class="page">
 <div class="head">
   <div><h1>{{$b.Name}}</h1>
-    <p class="muted small">{{with .Data.Shown.Info}}{{.Storeys}} {{if eq .Storeys 1}}{{$.T "buildings.storey"}}{{else}}{{$.T "buildings.storeys"}}{{end}}{{if .Rooms}} · {{.Rooms}} {{if eq .Rooms 1}}{{$.T "buildings.room"}}{{else}}{{$.T "buildings.rooms"}}{{end}} · {{$.Area .NetArea 1}} {{$.T "building.area"}} · {{.Observations}} {{$.T "building.observations"}}{{end}}{{end}}</p></div>
+    <p class="muted small">{{with .Data.Shown.Info}}{{.Storeys}} {{if eq .Storeys 1}}{{$.T "buildings.storey"}}{{else}}{{$.T "buildings.storeys"}}{{end}}{{if .Rooms}} · {{.Rooms}} {{if eq .Rooms 1}}{{$.T "buildings.room"}}{{else}}{{$.T "buildings.rooms"}}{{end}} · {{$.Area .NetArea 1}} {{$.T "building.area"}} · {{.Observations}} {{$.T "building.observations"}}{{with .Undetermined}} · {{if and $b.CanWrite $.Data.Head}}<a href="/buildings/{{$b.ID}}/todo#findings">{{$.T "building.undetermined"}}: {{.}}</a>{{else}}{{$.T "building.undetermined"}}: {{.}}{{end}}{{end}}{{end}}{{end}}</p></div>
 </div>
-{{if .Data.Shown.Info.Rooms}}<nav class="ways" aria-label="{{.T "ways.label"}}">
+{{if not .Data.Head}}<div class="notice"><p>{{.T "building.old" "seq" (print .Data.Shown.Seq)}} <a href="/buildings/{{$b.ID}}">{{.T "building.to_head"}}</a></p></div>{{end}}
+{{if .Data.Shown.Info.Rooms}}{{with .Data.Shown.Info.Suspects}}<div class="notice"><p>{{$.T "building.suspects"}}: {{.}}{{if and $b.CanWrite $.Data.Head}} · <a href="/buildings/{{$b.ID}}/todo#findings">{{$.T "building.look"}}</a>{{end}}</p></div>{{end}}
+<div class="overview"><nav class="ways" aria-label="{{.T "ways.label"}}">
   <a class="card" href="/buildings/{{$b.ID}}/sheets">{{if $b.CanWrite}}<strong>{{.T "ways.measure"}}</strong><small>{{.T "ways.measure_about"}}</small>{{else}}<strong>{{.T "sheets.title"}}</strong>{{end}}</a>
   <a class="card" href="/buildings/{{$b.ID}}/found">{{if $b.CanWrite}}<strong>{{.T "ways.line"}}</strong><small>{{.T "ways.line_about"}}</small>{{else}}<strong>{{.T "found.title"}}</strong>{{end}}</a>
   <a class="card" href="/buildings/{{$b.ID}}/boards"><strong>{{.T "ways.board"}}</strong><small>{{.T "ways.board_about"}}</small></a>
-  <p><a href="/buildings/{{$b.ID}}/todo">{{.T "todo.title"}}</a>
-    {{if $b.CanWrite}}<a href="/buildings/{{$b.ID}}/rooms/new">{{.T "rooms.title"}}</a>{{end}}
-    <a href="/buildings/{{$b.ID}}/quantities">{{.T "quantities.title"}}</a>
-    <a href="/buildings/{{$b.ID}}/dig">{{.T "dig.title"}}</a>
-    <a href="/buildings/{{$b.ID}}/sheets#drawings">{{.T "drawings.title"}}</a>
-    <a href="/buildings/{{$b.ID}}/view{{if not .Data.Head}}?version={{.Data.Shown.ID}}{{end}}">{{.T "building.full"}}</a></p>
+</nav>
+{{if .Asset "viewer.js"}}<a class="preview" href="{{.Data.Full}}" data-tab><nosquare-viewer still src="{{.Data.Source}}" lang="{{.Language}}" aria-hidden="true">{{.Data.Plan}}</nosquare-viewer><span class="btn">{{.T "building.open"}}<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 3h7v7M13 3 4 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="unseen" data-tab-hint hidden>{{.T "building.new_tab"}}</span></span></a>
+{{else}}<div class="preview">{{.Data.Plan}}<p class="muted small">{{.T "building.no_viewer"}}</p></div>{{end}}</div>
+<nav class="links" aria-label="{{.T "ways.more"}}">
+  <a href="/buildings/{{$b.ID}}/todo">{{.T "todo.title"}}</a>
+  {{if $b.CanWrite}}<a href="/buildings/{{$b.ID}}/rooms/new">{{.T "rooms.title"}}</a>{{end}}
+  <a href="/buildings/{{$b.ID}}/quantities">{{.T "quantities.title"}}</a>
+  <a href="/buildings/{{$b.ID}}/dig">{{.T "dig.title"}}</a>
+  <a href="/buildings/{{$b.ID}}/sheets#drawings">{{.T "drawings.title"}}</a>
 </nav>{{end}}
-{{if not .Data.Head}}<div class="notice"><p>{{.T "building.old" "seq" (print .Data.Shown.Seq)}} <a href="/buildings/{{$b.ID}}">{{.T "building.to_head"}}</a></p></div>{{end}}
-{{if and .Data.Shown.Info.Rooms (or .Data.Shown.Info.Undetermined .Data.Shown.Info.Suspects)}}<div class="notice">
-  {{with .Data.Shown.Info.Undetermined}}<p>{{$.T "building.undetermined"}}: {{.}}</p>{{end}}{{with .Data.Shown.Info.Suspects}}<p>{{$.T "building.suspects"}}: {{.}}</p>{{end}}{{if and $b.CanWrite .Data.Head}}<p><a href="/buildings/{{$b.ID}}/todo#findings">{{.T "building.look"}}</a></p>{{end}}</div>{{end}}
 {{if not .Data.Shown.Info.Rooms}}<section class="card"{{if $b.CanWrite}} id="connect"{{end}}>
   {{if $b.CanWrite}}<h2>{{.T "first.title"}}</h2>
   {{if .Data.MCP}}<ol class="next">
@@ -26,7 +29,7 @@
     <li><strong>{{.T "first.measure"}}</strong><p>{{.T "first.measure_about"}}</p></li></ol>{{end}}
   <h3>{{.T "first.by_hand"}}</h3><p>{{.T "first.by_hand_about"}}</p><p><a class="btn" href="/buildings/{{$b.ID}}/rooms/new">{{.T "rooms.title"}}</a></p>
   <p class="muted small">{{.T "first.files"}} <a href="/buildings/{{$b.ID}}/new">{{.T "upload.version"}}</a></p>{{else}}<p class="muted">{{.T "first.wait"}}</p>{{end}}
-</section>{{else}}<div class="stage">{{if .Asset "viewer.js"}}<nosquare-viewer src="{{.Data.Source}}" lang="{{.Language}}"></nosquare-viewer>{{else}}<p class="muted">{{.T "building.no_viewer"}}</p>{{end}}</div>{{end}}
+</section>{{end}}
 <div class="columns">
 <section class="card" id="versions">
   <h2>{{.T "versions.title"}}</h2>

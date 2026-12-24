@@ -908,6 +908,11 @@ export class Engine {
     this.overlay.dispose();
     this.renderer.dispose();
   }
+  /** Also gives the drawing context back at once: a browser has only a few of them. */
+  release() {
+    this.dispose();
+    this.renderer.forceContextLoss();
+  }
 }
 
 function hitsBox(o: Vector3, d: Vector3, box: number[], low: number, high: number, limit: number): boolean {

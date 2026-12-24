@@ -17,7 +17,7 @@ html { -webkit-text-size-adjust: 100%; background: var(--bg-end); }
 body {
   margin: 0; min-height: 100dvh; display: flex; flex-direction: column; color: var(--fg);
   background: radial-gradient(120% 90% at 50% 20%, var(--bg), var(--bg-end)) fixed;
-  font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font: 15px/1.5 /* no system-ui: on Linux that is whatever the desktop uses, monospace included */ -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', 'Open Sans', Cantarell, Ubuntu, 'Liberation Sans', 'DejaVu Sans', Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 h1, h2, p, ul { margin: 0; padding: 0; }
@@ -32,7 +32,8 @@ code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap:
 .skip { position: absolute; left: -999px; }
 .skip:focus { left: 12px; top: 12px; z-index: 10; background: var(--card); padding: 8px 12px; border-radius: 7px; }
 
-.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--card); }
+.bar > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 1240px; margin: 0 auto; }
+.bar { padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--card); }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; color: inherit; text-decoration: none; letter-spacing: -.01em; }
 .bar nav { display: flex; align-items: center; gap: 2px; }
 .bar nav a, .link { font: inherit; font-size: 14px; color: var(--muted); background: none; border: 0; text-decoration: none; padding: 7px 10px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
@@ -89,7 +90,7 @@ input::placeholder { color: var(--muted); opacity: .6; }
   main { padding: 16px 12px; }
   .card { padding: 18px 16px; }
   .narrow { margin-top: 12px; }
-  .bar { padding: 8px 10px 8px 12px; gap: 6px; }
+  .bar { padding: 8px 10px 8px 12px; } .bar > div { gap: 6px; }
   .bar nav a, .link { padding: 9px 7px; font-size: 13px; }
   .btn.small { min-height: 38px; }
 }
@@ -235,10 +236,24 @@ legend { padding: 0 0 6px; font-size: 14px; font-weight: 500; }
 .more:not([open]) ~ .more:not([open]) { display: none; }
 
 /* What to do with a building: three ways first, the rest as links. */
-.ways { display: grid; gap: 10px 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.overview { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr); }
+.ways { display: grid; gap: 12px; }
+.ways a.card { align-content: center; }
+.preview { position: relative; display: block; min-height: 400px; overflow: hidden; color: inherit; border: 1px solid var(--border); border-radius: 12px; background: radial-gradient(120% 90% at 50% 20%, var(--bg), var(--bg-end)); }
+.preview nosquare-viewer { position: absolute; inset: 0; min-height: 0; pointer-events: none; }
+.preview .plan { position: absolute; inset: 0; padding: 48px; opacity: .45; }
+.preview > .btn { position: absolute; right: 14px; bottom: 14px; box-shadow: 0 1px 4px #0000001f; }
+.preview > p { position: absolute; left: 14px; bottom: 14px; }
+a.preview:hover { border-color: var(--border-strong); }
+a.preview:hover > .btn { background: var(--hover); }
+.links { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.links a { display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 6px 12px; font-size: 14px; font-weight: 500; text-align: center; color: inherit; text-decoration: none; background: var(--card); border: 1px solid var(--border); border-radius: 8px; }
+.links a:hover { border-color: var(--border-strong); background: var(--hover); }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.back { gap: 6px; padding: 0 9px; }
+.back span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ways a.card { gap: 2px; padding: 14px 16px; color: inherit; text-decoration: none; }
 .ways a.card:hover { border-color: var(--border-strong); background: var(--hover); }
-.ways p { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 14px; }
 .next { margin: 0; padding-left: 22px; display: grid; gap: 16px; }
 .next li::marker { font-weight: 600; }
 .next li > * + * { margin-top: 4px; }
@@ -246,13 +261,13 @@ legend { padding: 0 0 6px; font-size: 14px; font-weight: 500; }
 /* Fingers need more room than a mouse. */
 @media (max-width: 560px), (pointer: coarse) {
   .btn, .btn.small, .copy .btn, input:not([type=hidden], [type=checkbox], [type=radio]), select { min-height: 44px; }
-  .bar nav a, .link, .menu a, .menu button, .foot a, .foot button, .ways p a { min-height: 44px; display: inline-flex; align-items: center; }
+  .bar nav a, .link, .menu a, .menu button, .foot a, .foot button { min-height: 44px; display: inline-flex; align-items: center; }
   .menu a, .menu button { width: 100%; }
   .tick { padding: 11px 0; }
   .whole summary, .choice > summary, details:not(.menu) > summary { padding: 11px 0; }
   .foot { gap: 0 20px; }
 }
-@media (max-width: 560px) { .ways { grid-template-columns: minmax(0, 1fr); } .ways p { gap: 0 20px; } }
+@media (max-width: 860px) { .overview { grid-template-columns: minmax(0, 1fr); } .preview { min-height: min(62vw, 420px); } .preview nosquare-viewer { height: calc(100% - 54px); } .preview .plan { padding: 20px; } .links { grid-template-columns: repeat(2, minmax(0, 1fr)); } .links a { min-height: 44px; } }
 
 /* The form for a distribution board: rows of the box as they are, big keys for a thumb. */
 #boardedit { display: grid; gap: 14px; }

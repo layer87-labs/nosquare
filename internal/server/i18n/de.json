@@ -190,8 +190,7 @@
   "uploaded.more": "und {count} weitere",
   "uploaded.why": "Ein Gebäude besteht aus Modell, Messwerten, Befunden, eigenen Typen und Messblättern. Fotos, Scans und Notizen bitte woanders aufbewahren.",
   "uploaded.open": "Zum Gebäude",
-  "building.full": "Ganzes Fenster",
-  "building.back": "Zurück",
+  "building.back": "Zurück zur Seite des Gebäudes",
   "building.no_viewer": "Dieser Server wurde ohne den 3D-Betrachter gebaut.",
   "building.old": "Du siehst Version {seq}, nicht den aktuellen Stand.",
   "building.to_head": "Aktuellen Stand zeigen",
@@ -962,5 +961,9 @@
   "kind.approval": "Freigabe",
   "kind.closed": "Eigenes Konto gelöscht",
   "kind.accepted": "Einladung angenommen",
-  "kind.removed": "Konto von der Verwaltung gelöscht"
+  "kind.removed": "Konto von der Verwaltung gelöscht",
+  "building.open": "3D-Ansicht öffnen",
+  "building.new_tab": "(neuer Tab)",
+  "ways.more": "Mehr zum Gebäude",
+  "found.in_view": "In 3D zeigen"
 }

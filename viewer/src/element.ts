@@ -58,13 +58,14 @@ const styled = (root: ShadowRoot): ShadowRoot => {
  * <nosquare-viewer src="geometry.json">: read-only 3D view of a building.
  *
  * Attributes: src, lang (en|de), theme (light|dark|auto), units (m|cm), embed, view (URL parameters of a view), full-href,
- * place (x,y,radius in mm, or empty: somebody chooses a place on the plot).
+ * place (x,y,radius in mm, or empty: somebody chooses a place on the plot), still (a picture; what is inside the element
+ * shows until it is there, and stays when there is none).
  * Slot `building`: an own control for choosing the building.
  * Events (bubbling, composed): nosquare-ready, nosquare-select {id, kind}, nosquare-view {view}, nosquare-toggle {id, on},
  * nosquare-place {x, y, sigma}, nosquare-settings {lang, theme, units}, nosquare-error {message}.
  */
 export class NosquareViewer extends HTMLElement {
-  static observedAttributes = ['src', 'lang', 'theme', 'units', 'embed', 'view', 'full-href', 'place'];
+  static observedAttributes = ['src', 'lang', 'theme', 'units', 'embed', 'view', 'full-href', 'place', 'still'];
 
   private readonly root = styled(this.attachShadow({ mode: 'open' }));
   private engine: Engine | null = null;
@@ -227,6 +228,7 @@ export class NosquareViewer extends HTMLElement {
   }
   private message(text: string, detail = '') {
     this.teardown();
+    if (this.hasAttribute('still')) return this.root.replaceChildren(h('slot'));
     this.root.replaceChildren(h('div', { class: `root ${this.themeName}`, role: 'status' }, h('div', { class: 'message' }, h('p', {}, text), detail ? h('p', { class: 'muted' }, detail) : null)));
   }
   private teardown() {
@@ -246,6 +248,7 @@ export class NosquareViewer extends HTMLElement {
     const root = this.root.querySelector('.root');
     root?.classList.toggle('dark', this.themeName === 'dark');
     root?.classList.toggle('light', this.themeName === 'light');
+    if (this.model && this.hasAttribute('still')) return this.build();
     if (!this.engine) return;
     this.engine.theme = this.themeName;
     this.engine.restyle();
@@ -254,8 +257,36 @@ export class NosquareViewer extends HTMLElement {
 
   // Building the interface -------------------------------------------------------------------------------------------
 
+  /** Draws the building once and gives the graphics memory back: what stays is an image. */
+  private picture(model: Model) {
+    this.teardown();
+    const stage = h('div', { class: 'stage' }, h('canvas'));
+    const root = h('div', { class: `root still ${this.themeName}` }, stage, h('slot'));
+    this.root.replaceChildren(root);
+    let engine: Engine | null = null;
+    try {
+      engine = new Engine(stage, stage.querySelector('canvas')!, model);
+      engine.theme = this.themeName;
+      engine.reducedMotion = true;
+      engine.applyState(this.state);
+      const edge = Math.min(24, root.clientHeight / 16);
+      engine.setInsets({ left: edge, right: edge, top: edge, bottom: edge });
+      if (this.state.cam) engine.setCameraMm(this.state.cam);
+      else engine.home(false);
+      const img = h('img', { src: engine.snapshot(), alt: '', draggable: 'false' });
+      root.replaceChildren(img);
+      this.emit('nosquare-ready', { building: model.geo.building.id, name: model.geo.building.name });
+    } catch {
+      this.root.replaceChildren(h('slot'));
+      this.emit('nosquare-error', { message: 'webgl' });
+    } finally {
+      engine?.release();
+    }
+  }
+
   private build() {
     const model = this.model!;
+    if (this.hasAttribute('still')) return this.picture(model);
     const keep = this.engine ? { lit: this.engine.lit, overrides: this.engine.overrides, hidden: this.engine.hidden } : null;
     this.teardown();
     const ui = (this.ui = this.createUi(model));
@@ -408,7 +439,7 @@ export class NosquareViewer extends HTMLElement {
       h('div', { class: 'top' },
         embed ? h('span') : h('div', { class: 'group start' }, h('div', { class: 'group card' }, menu), search, slot),
         centre,
-        embed ? (full ? h('a', { class: 'card open-full', href: full, target: '_blank', rel: 'noopener', 'data-tip': t.openFull, 'aria-label': t.openFull }, icon('full', 18)) : h('span')) : settings),
+        embed ? (full ? h('a', { class: 'card open-full', href: full, target: window === window.top && matchMedia('(max-width: 760px)').matches ? null : '_blank', rel: 'noopener', 'data-tip': t.openFull, 'aria-label': t.openFull }, icon('full', 18)) : h('span')) : settings),
       side, detail, h('div', { class: 'bottom' }, hint, section.el, dock), toast, north, palette.dialog, tip);
     this.bindTips(root, tip);
     return { root, stage, canvas, storeyButtons, explode, scopes, earth, crumb, menu, views, modes, toggles, tree, layers, lines, chips, groups, tabs, side, detail, section, hint, toast, palette, slot, dock, centre, colors, live, north, format };
@@ -538,7 +569,10 @@ export class NosquareViewer extends HTMLElement {
     this.announceView();
   }
   private announceView() {
-    if (this.model) this.emit('nosquare-view', { view: this.view });
+    if (!this.model) return;
+    const full = this.getAttribute('full-href')?.split('#')[0];
+    if (full) this.root.querySelector('.open-full')?.setAttribute('href', this.view ? `${full}#${this.view}` : full);
+    this.emit('nosquare-view', { view: this.view });
   }
 
   private showStorey(id: string | null) {
@@ -808,7 +842,9 @@ export class NosquareViewer extends HTMLElement {
     const { clientWidth: w, clientHeight: hgt } = ui.root;
     const narrow = w < 760;
     const embed = this.hasAttribute('embed');
-    const home = ui.root.querySelector(narrow ? '.side > header > .grow' : '.start');
+    // A way back stays in sight, a list of buildings moves into the panel.
+    const back = ui.slot.assignedElements().some((x) => x.localName === 'a');
+    const home = ui.root.querySelector(narrow && !back ? '.side > header > .grow' : '.start');
     if (home && ui.slot.parentElement !== home) home.append(ui.slot);
     const sheet = narrow && (!ui.side.hidden || !ui.detail.hidden);
     engine.setInsets({

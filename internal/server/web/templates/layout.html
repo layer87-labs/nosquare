@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>{{.Title}} · {{.Instance}}</title>
+<title>{{block "title" .}}{{.Title}}{{end}} · {{.Instance}}</title>
 <link rel="icon" href="{{.Asset "icon.svg"}}">
 <link rel="stylesheet" href="{{.Asset "app.css"}}">
 <script src="{{.Asset "app.js"}}"></script>
@@ -12,7 +12,7 @@
 </head>
 <body class="page-{{.Page}}">
 <a class="skip" href="#main">{{.T "nav.skip"}}</a>
-<header class="bar">
+<header class="bar"><div>
   <a class="brand" href="{{.Home}}"><img src="{{.Asset "icon.svg"}}" alt="" width="22" height="22"><span>{{.Instance}}</span></a>
   {{if .Person}}<nav aria-label="{{.T "nav.label"}}">
     <a href="/buildings"{{if eq .Page "buildings"}} aria-current="page"{{end}}>{{.T "nav.buildings"}}</a>
@@ -20,7 +20,7 @@
     <a href="/account"{{if eq .Page "account"}} aria-current="page"{{end}}>{{.T "nav.account"}}</a>
     <form method="post" action="/sign-out"><button class="link">{{.T "nav.sign_out"}}</button></form>
   </nav>{{end}}
-</header>
+</div></header>
 <main id="main">{{template "main" .}}</main>
 <footer class="foot">
   <form method="post" action="/language">

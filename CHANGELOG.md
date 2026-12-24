@@ -2,6 +2,13 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## Unreleased
+
+- The page of a building shows a still picture of the 3D view. A click opens the view over the whole window, on a computer in a new tab, with the name of the building as the way back. Tasks and picture stand side by side, and points not determined yet are a line below the name instead of a yellow box.
+- Links to the 3D view carry what is marked: from distribution boards, quantities, the to-do list and "What lies here", and new from each found line. The address of the full view follows what you look at, so it can be copied.
+- Names of storeys are cut later in the 3D view.
+- On Linux the pages no longer take over a monospace font of the desktop.
+
 ## 0.5.1 (2026-12-24)
 
 Invitations can be followed. The update adds one migration, see [Upgrade and rollback](docs/operations.md#upgrade-and-rollback).

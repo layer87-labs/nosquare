@@ -25,6 +25,21 @@
       apply();
     });
     apply();
+    // on a large screen the 3D view gets a tab of its own; on a phone it takes the place of the page
+    if (matchMedia('(min-width: 760px)').matches) {
+      for (const link of document.querySelectorAll('[data-tab]')) link.target = '_blank';
+      for (const hint of document.querySelectorAll('[data-tab-hint]')) hint.hidden = false;
+    }
+    // the viewer over the whole window: what it shows stands behind the "#", so every view is a link
+    if (document.body.matches('.page-view, .page-example')) {
+      const viewer = document.querySelector('nosquare-viewer');
+      if (viewer) {
+        if (location.hash.length > 1) viewer.setAttribute('view', location.hash.slice(1));
+        addEventListener('nosquare-view', ({ detail: { view } }) => history.replaceState(null, '', location.pathname + location.search + (view && '#' + view)));
+        addEventListener('hashchange', () => { viewer.view = location.hash.slice(1); });
+        addEventListener('keydown', (event) => { if (event.target === document.body) viewer.handleKey?.(event); });
+      }
+    }
     // the viewer has its own switch for the theme; the page follows it
     addEventListener('nosquare-settings', (event) => {
       if (event.detail.theme === root.dataset.theme) return;
