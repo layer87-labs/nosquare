@@ -100,8 +100,8 @@ const en = {
     planned: 'Planned, not there yet.', assumed: 'Not measured, only drawn like this:', noBox: 'The box is not drawn, because its height or depth is missing.',
     guess: { curtain_place: 'how far out it runs', box_place: 'where exactly the box sits', box_width: 'the box as wide as the opening' } as Record<string, string>,
     measures: {
-      outside_width_top: 'Width outside, top', outside_width_mid: 'Width outside, middle', outside_width_bottom: 'Width outside, bottom', outside_height_left: 'Height outside, left', outside_height_right: 'Height outside, right',
-      reveal_depth_outside: 'Reveal depth outside', room_above: 'Room above', room_left: 'Room left', room_right: 'Room right', shutter_box_height: 'Box height', shutter_box_depth: 'Box depth', shutter_box_width: 'Box width',
+      outside_width_top: 'Width outside, top', outside_width_mid: 'Width outside, middle', outside_width_bottom: 'Width outside, bottom', outside_height_left: 'Height left, from outside', outside_height_right: 'Height right, from outside',
+      reveal_depth_outside: 'Reveal depth outside', room_above: 'Room above', room_left: 'Room left, from outside', room_right: 'Room right, from outside', shutter_box_height: 'Box height', shutter_box_depth: 'Box depth', shutter_box_width: 'Box width',
     } as Record<string, string>,
   },
   theme: 'Light or dark',
@@ -318,8 +318,8 @@ const de: Dict = {
     planned: 'Geplant, noch nicht da.', assumed: 'Nicht gemessen, nur so gezeichnet:', noBox: 'Der Kasten ist nicht gezeichnet, weil Höhe oder Tiefe fehlt.',
     guess: { curtain_place: 'wie weit außen er läuft', box_place: 'wo genau der Kasten sitzt', box_width: 'der Kasten so breit wie die Öffnung' },
     measures: {
-      outside_width_top: 'Breite außen, oben', outside_width_mid: 'Breite außen, Mitte', outside_width_bottom: 'Breite außen, unten', outside_height_left: 'Höhe außen, links', outside_height_right: 'Höhe außen, rechts',
-      reveal_depth_outside: 'Laibungstiefe außen', room_above: 'Platz darüber', room_left: 'Platz links', room_right: 'Platz rechts', shutter_box_height: 'Kasten Höhe', shutter_box_depth: 'Kasten Tiefe', shutter_box_width: 'Kasten Breite',
+      outside_width_top: 'Breite außen, oben', outside_width_mid: 'Breite außen, Mitte', outside_width_bottom: 'Breite außen, unten', outside_height_left: 'Höhe links, von außen', outside_height_right: 'Höhe rechts, von außen',
+      reveal_depth_outside: 'Laibungstiefe außen', room_above: 'Platz darüber', room_left: 'Platz links, von außen', room_right: 'Platz rechts, von außen', shutter_box_height: 'Kasten Höhe', shutter_box_depth: 'Kasten Tiefe', shutter_box_width: 'Kasten Breite',
     },
   },
   theme: 'Hell oder dunkel',

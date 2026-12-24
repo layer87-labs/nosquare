@@ -82,6 +82,22 @@ test('a click in the 3D view focuses a room, a click on a run traces it', async 
   await expect(detail).toContainText('11,495 m');
 });
 
+test('the card says that the box of a shutter is an estimate', async ({ page }) => {
+  await page.route('**/buildings/detached-house.json', async (route) => {
+    const response = await route.fetch();
+    const g = await response.json();
+    const size = (value: number, provenance: string) => ({ value, sigma: 3, provenance, determined: true });
+    g.openings.find((o: { id: string }) => o.id === 'op-kitchen-south').shutter = { kind: 'roller', state: 'existing',
+      measures: { shutter_box_height: size(200, 'assumed'), shutter_box_depth: size(180, 'survey'), outside_height_left: size(1204, 'survey') } };
+    await route.fulfill({ response, json: g });
+  });
+  await open(page, '/?building=detached-house&lang=en#sel=op-kitchen-south');
+  const detail = page.getByRole('complementary', { name: 'Details' });
+  await expect(detail.locator('.row', { hasText: 'Box height' })).toContainText('assumed or only told');
+  await expect(detail.locator('.row', { hasText: 'Box depth' })).not.toContainText('assumed');
+  await expect(detail.locator('.row', { hasText: 'Height left, from outside' })).toBeVisible();
+});
+
 test('the card says when nobody measured a size, and what its first label is about', async ({ page }) => {
   await open(page, '/?building=detached-house&lang=en#sel=e-sofa-1');
   const detail = page.getByRole('complementary', { name: 'Details' });

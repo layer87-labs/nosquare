@@ -90,7 +90,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
   const shutter = (s: Shutter | undefined) => {
     if (!s) return;
     const known = Object.entries(s.measures).map(([key, q]) => h('div', { class: 'row' }, h('dt', {}, t.shutter.measures[key] ?? key),
-      h('dd', {}, format.quantity(q), h('span', { class: 'dot', style: `background:${PROVENANCE_COLORS[q.provenance]}`, title: t.prov[q.provenance] }))));
+      h('dd', {}, format.quantity(q), h('span', { class: 'dot', style: `background:${PROVENANCE_COLORS[q.provenance]}`, title: t.prov[q.provenance] })), q.provenance === 'assumed' ? h('dd', { class: 'below muted' }, t.oneAssumed) : null));
     const said = [s.state === 'planned' ? t.shutter.planned : '', s.assumed?.length ? `${t.shutter.assumed} ${s.assumed.map((x) => t.shutter.guess[x] ?? x).join(', ')}.` : '', s.curtain && s.kind !== 'hinged' && s.kind !== 'sliding' && !(s.measures.shutter_box_height && s.measures.shutter_box_depth) ? t.shutter.noBox : ''].filter(Boolean);
     section(t.shutter.title, h('dl', {}, ...known), h('p', { class: 'muted' }, said.join(' ')));
   };
