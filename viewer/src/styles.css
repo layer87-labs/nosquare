@@ -62,6 +62,7 @@ canvas { touch-action: none; display: block; }
 .shown { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 100%; }
 .shown > .group { max-width: 100%; min-width: 0; }
 .items.buried { max-height: none; }
+.lost { margin: 4px 0 8px; padding: 0; list-style: none; }
 .buried .grow small { display: block; }
 .buried .item { height: auto; padding-block: 5px; align-items: flex-start; }
 .warn { color: #b45309; }

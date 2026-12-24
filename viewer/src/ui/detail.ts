@@ -101,7 +101,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       found.length ? h('ul', { class: 'items buried' }, ...found.map((x) => h('li', {}, h('button', { class: 'item', onclick: () => actions.select(x.id) },
         h('span', { class: 'swatch', style: `background:${swatch(model, x.id)}` }), h('span', { class: 'grow' }, lineName(model, x.id, lang), h('small', { class: x.depth === null ? 'warn' : null }, deep(x)), h('small', {}, [`${format.number(x.distance / 1000, 2)} m ± ${format.number(x.sigma / 1000, 2)} m ${t.away}`, x.certain ? '' : t.placeUncertain, x.state === 'existing' ? '' : t.states[x.state], x.empty ? t.trenchEmpty : ''].filter(Boolean).join(' · '))))))) : null,
       lost.length ? h('p', { class: 'warn' }, t.unplaced) : null,
-      lost.length ? h('ul', { class: 'items buried' }, ...lost.map((x) => h('li', {}, model.name(x, lang) || model.geo.systems.filter((s) => s.id === x.system).map((s) => model.name(s, lang))[0] || x.type, h('small', {}, ` ${x.id}`)))) : null,
+      lost.length ? h('ul', { class: 'lost' }, ...lost.map((x) => h('li', {}, model.name(x, lang) || model.geo.systems.filter((s) => s.id === x.system).map((s) => model.name(s, lang))[0] || x.type, h('small', {}, ` ${x.id}`)))) : null,
       h('p', { class: 'muted' }, (found.length || lost.length ? t.buriedNote : t.buriedNone).replace('{d}', within)));
   };
 
