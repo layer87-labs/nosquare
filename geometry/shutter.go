@@ -5,6 +5,7 @@ import (
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/internal/plane"
+	"github.com/layer87-labs/nosquare/observation"
 )
 
 // What is recorded about a shutter or a blind outside. The kind is the oldest of these properties: a building that only
@@ -39,6 +40,8 @@ type Shutter struct {
 	State  building.State `json:"state"`
 	// Measures are those of ShutterMeasures that are known.
 	Measures map[string]Quantity `json:"measures"`
+	// Rows are the observations they are taken from.
+	Rows map[string]*observation.Observation `json:"-"`
 	// Curtain covers the opening when it is closed: lower left, lower right, upper right, upper left on the outer face.
 	Curtain  []Point3 `json:"curtain,omitempty"`
 	BoxSolid *Solid   `json:"box_solid,omitempty"`
@@ -104,7 +107,7 @@ func Shutters(b *building.Building) map[string]*Shutter {
 func (m *model) shutter(id string, props map[string]any, state building.State) *Shutter {
 	said := func(key string) string { text, _ := props[key].(string); return text }
 	s := &Shutter{Kind: said(ShutterKey), Box: said(ShutterBoxKey), Access: said(ShutterAccessKey), Drive: said(ShutterDriveKey),
-		Side: said(ShutterSideKey), State: building.Existing, Measures: map[string]Quantity{}}
+		Side: said(ShutterSideKey), State: building.Existing, Measures: map[string]Quantity{}, Rows: map[string]*observation.Observation{}}
 	if s.Kind == "" || s.Kind == "none" {
 		return nil
 	}
@@ -120,8 +123,9 @@ func (m *model) shutter(id string, props map[string]any, state building.State) *
 		s.State = building.Planned
 	}
 	for _, param := range ShutterMeasures {
-		if q := m.dims.get(id, param); q != nil {
-			s.Measures[param] = *q
+		// never a mean: somebody orders by the number that was measured
+		if o := observation.Counts(m.dims[[2]string{id, param}]); o != nil {
+			s.Measures[param], s.Rows[param] = quantity(o.Value.Number(), o.Sigma, o.Provenance()), o
 		}
 	}
 	return s
@@ -190,8 +194,8 @@ func (s *Shutter) hang(w *work, o *Opening) {
 	s.BoxSolid = &solid
 }
 
-// shutters reports whether the file has any.
-func (g *Geometry) shutters() bool {
+// hasShutters reports whether the file has any.
+func (g *Geometry) hasShutters() bool {
 	return slices.ContainsFunc(g.Openings, func(o *Opening) bool { return o.Shutter != nil }) ||
 		slices.ContainsFunc(g.Elements, func(e *Element) bool { return e.Shutter != nil })
 }

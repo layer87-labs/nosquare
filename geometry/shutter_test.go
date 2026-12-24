@@ -8,6 +8,7 @@ import (
 	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/houses"
+	"github.com/layer87-labs/nosquare/observation"
 	"github.com/layer87-labs/nosquare/schema"
 )
 
@@ -153,6 +154,26 @@ func TestWhatIsMeasuredForAShutter(t *testing.T) {
 	} {
 		if got := c.s.Wanted(); !slices.Equal(got, c.want) {
 			t.Errorf("%+v: %v", c.s, got)
+		}
+	}
+}
+
+// Threat: somebody orders by the mean of two numbers, which nobody has measured.
+func TestAMeasureIsNeverAMean(t *testing.T) {
+	const param = "outside_width_top"
+	guess := sized(kitchen, param, 1700)
+	guess["source"], guess["sigma"] = "assumption", 50
+	for name, c := range map[string]struct {
+		rows []houses.Row
+		want float64
+	}{
+		"measured twice":              {[]houses.Row{sized(kitchen, param, 1900), sized(kitchen, param, 1910)}, 1910},
+		"guessed, then measured":      {[]houses.Row{guess, sized(kitchen, param, 1812)}, 1812},
+		"measured, and guessed later": {[]houses.Row{sized(kitchen, param, 1812), guess}, 1812},
+	} {
+		_, s := shuttered(t, kitchen, append(c.rows, says(kitchen, "core.shutter", "roller"))...)
+		if q := s.Measures[param]; q.Value == nil || *q.Value != c.want || q.Provenance != observation.Survey {
+			t.Errorf("%s: %+v", name, q)
 		}
 	}
 }

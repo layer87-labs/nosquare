@@ -912,14 +912,23 @@ func (i *Item) ForShutter() bool {
 	return i.Group == groupShutterOpening || i.Group == groupShutterSpace || i.Group == groupShutterBox
 }
 
-// shutter asks for what is needed at a window that has a shutter or is to get one, and for nothing at the others.
+// shutter asks for what is needed at a window that is to get a shutter, and for nothing at the others: whoever lives with
+// one keeps the sheet they know, and measures its box on the page of the shutters if they want to.
 func (w *builder) shutter(storey *Storey, o *Opening) {
 	s := w.shutters[o.ID]
-	if s == nil {
+	if s == nil || s.State != building.Planned {
 		return
 	}
 	for _, param := range s.Wanted() {
-		o.Outside = append(o.Outside, w.dimension(o.ID, param, Item{Group: shutterGroup(param), Priority: 2, Storey: storey.ID, Label: strconv.Itoa(o.Number), Opening: o.ID}))
+		i := w.dimension(o.ID, param, Item{Group: shutterGroup(param), Priority: 2, Storey: storey.ID, Label: strconv.Itoa(o.Number), Opening: o.ID})
+		if known := s.Rows[param]; known != nil { // the same number as everywhere else
+			value := known.Value.Number()
+			i.Expected, i.ExpectedSigma = &value, known.Sigma
+			if i.Measured = nil; known.Provenance() == observation.Survey {
+				i.Measured = []*observation.Observation{known}
+			}
+		}
+		o.Outside = append(o.Outside, i)
 	}
 }
 
