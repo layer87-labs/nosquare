@@ -16,6 +16,19 @@ func (w *work) object(e *building.Element) *Element {
 	if at == nil {
 		return nil
 	}
+	size, sizes, key := w.templated(e)
+	if key == "" {
+		return nil
+	}
+	return &Element{
+		Room: &at.room, Position: at.position, Direction: vector4(at.u), Size: size, SizeProvenance: sizes, Object: key,
+		Sigma: &at.sigma, Provenance: at.provenance, Determined: at.determined,
+	}
+}
+
+// templated builds the shape of an element from its template and returns the key it is filed under, none when it is
+// impossible.
+func (w *work) templated(e *building.Element) (size [3]float64, sizes Provenance, key string) {
 	t := w.b.Template(e.Object)
 	given := map[string]float64{}
 	found := make([]Provenance, 0, 3)
@@ -35,11 +48,11 @@ func (w *work) object(e *building.Element) *Element {
 	shape, err := t.Build(given, e.Colors, e.Mirror)
 	if err != nil {
 		w.skip(e.ID, "object_impossible", e.ID)
-		return nil
+		return size, sizes, ""
 	}
 	if w.solids+shape.Count() > w.options.MaxSolids {
 		w.tooManySolids(e.ID)
-		return nil
+		return size, sizes, ""
 	}
 	result := &ObjectShape{}
 	for _, c := range shape.Parts {
@@ -49,11 +62,7 @@ func (w *work) object(e *building.Element) *Element {
 		}
 		result.Parts = append(result.Parts, part)
 	}
-	return &Element{
-		Room: &at.room, Position: at.position, Direction: vector4(at.u), Size: shape.Size,
-		SizeProvenance: observation.Weakest(found...), Object: w.shapeKey(e.Object, result), Sigma: &at.sigma,
-		Provenance: at.provenance, Determined: at.determined,
-	}
+	return shape.Size, observation.Weakest(found...), w.shapeKey(e.Object, result)
 }
 
 // shapeKey files a shape under the name of its template, with a number when there are several.
@@ -81,17 +90,29 @@ func (w *work) shapeKey(name string, shape *ObjectShape) string {
 
 // ObjectSolids returns the solids of a free object in the coordinates of the building; none for other elements.
 func (g *Geometry) ObjectSolids(e *Element) []Solid {
-	shape := g.Objects[e.Object]
+	return g.shapeAt(e.Object, e.Position, e.Direction)
+}
+
+// SolidsOf returns the solids of something that stands on the plot in the coordinates of the building.
+func (g *Geometry) SolidsOf(o *SiteObject) []Solid {
+	if o.Object == "" {
+		return o.Solids
+	}
+	return g.shapeAt(o.Object, o.Position, *o.Direction)
+}
+
+func (g *Geometry) shapeAt(key string, position Point3, direction Point2) []Solid {
+	shape := g.Objects[key]
 	if shape == nil {
 		return nil
 	}
-	length := math.Hypot(e.Direction[0], e.Direction[1])
-	u := Point2{e.Direction[0] / length, e.Direction[1] / length}
+	length := math.Hypot(direction[0], direction[1])
+	u := Point2{direction[0] / length, direction[1] / length}
 	v := plane.Left(u)
 	ring := func(points []Point3) []Point3 {
 		result := make([]Point3, len(points))
 		for i, p := range points {
-			result[i] = e.Position.Plan().Add(p[0], u).Add(p[1], v).At(e.Position[2] + p[2]).Round()
+			result[i] = position.Plan().Add(p[0], u).Add(p[1], v).At(position[2] + p[2]).Round()
 		}
 		return result
 	}

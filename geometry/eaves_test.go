@@ -139,6 +139,10 @@ func TestNoCatchmentWhereNobodyCanTell(t *testing.T) {
 	if g := segment(t, corner, "g-gutter"); g.Catchment != nil || g.Fall != nil {
 		t.Errorf("between two eaves: %+v %+v", g.Catchment, g.Fall)
 	}
+	ground, _ := hung(t, 0, swap(`from: "eaves"`, `from: "ground"`, 1))
+	if g := segment(t, ground, "g-gutter"); g.Fall != nil {
+		t.Errorf("the terrain counts as exact: %+v", g.Fall)
+	}
 	shared, _ := hung(t, 0, swap(`"p-roof-5"`, `"p-roof-3"`, -1), swap(`"p-roof-6"`, `"p-roof-4"`, -1))
 	if g := segment(t, shared, "g-gutter"); g.Catchment != nil {
 		t.Errorf("at an edge of two planes: %+v", g.Catchment)

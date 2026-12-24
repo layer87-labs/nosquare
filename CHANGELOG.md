@@ -8,6 +8,13 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - How much an instance is used, as counts: accounts in use within 1, 7 and 30 days, accounts with a connected AI client, buildings changed and shared, open invitations. They stand on top of the administration page and are among the metrics. Nothing new is stored about people.
 - A dashboard for Grafana in `deploy/grafana`.
 - The trace id on an error page is always one of the server; an id in a `traceparent` header is no longer taken over.
+- The example office stands on a campus: a plot with six corners, one of them cut off, a car park with charging posts, charging board, trenches and cables, a break area, paths with lights, a bicycle stand, a barrier, trees, and rain water that runs from the roof into an infiltration basin. Three more charging posts are only planned.
+- Rows of parking spaces with their lines, reserved for charging, disabled persons, visitors or delivery. They are counted in the list of quantities.
+- New kinds of things: charging post, infiltration basin, flower meadow, bicycle stand, shade sail and vehicle. New templates: table with benches, bicycle stand, shade sail, barrier and car.
+- Objects from templates can stand on the plot, with their front towards a point.
+- The connected load of a distribution board counts wallboxes, charging posts and path lights.
+- `geometry.json` is format 1.6: `object` and `direction` on things on the plot, `marks` on parking spaces.
+- The fall of a gutter is left out when one of its ends was measured from the ground.
 
 ## 0.6.1 (2026-12-24)
 

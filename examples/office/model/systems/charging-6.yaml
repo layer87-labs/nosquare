@@ -1,0 +1,30 @@
+system:
+  id: "sys-charging-6"
+  type: "elec:circuit"
+  name: "Charging post 6 (planned)"
+  names: {de: "Ladesäule 6 (geplant)"}
+  source: "n-charge-board"
+nodes:
+  - id: "n-charging-6"
+    type: "elec:charging_post"
+    name: "Charging post 6"
+    names: {de: "Ladesäule 6"}
+    placement: {host: {point: "p-post-6"}}
+    ports: [{id: "in", role: "in"}]
+    state: "planned"
+    props: {elec.power: 22000}
+segments:
+  - id: "g-charging-6"
+    type: "elec:cable"
+    from: "n-charge-board/out-6"
+    to: "n-charging-6/in"
+    route:
+      - {via: "p-post-1"}
+      - {via: "p-post-2"}
+      - {via: "p-post-3"}
+      - {via: "p-post-4"}
+      - {via: "p-plan-1"}
+      - {via: "p-plan-2"}
+      - {via: "p-post-5"}
+    state: "planned"
+    props: {elec.cable: "NYY-J 5x10", core.size: [24], site.conduit: "DN 75"}

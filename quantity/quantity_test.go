@@ -464,3 +464,30 @@ func TestGuttersAndDownpipes(t *testing.T) {
 		}
 	}
 }
+
+func TestCampus(t *testing.T) {
+	b, g := load(t, example(t, "office"))
+	list, err := quantity.Of(b, g, quantity.Selection{}, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]float64{}
+	for _, l := range list.Lines {
+		if l.Group == quantity.Outdoors {
+			got[l.Type+" "+strings.Join(l.Details, ", ")] += l.Count
+		}
+	}
+	for what, want := range map[string]float64{
+		"site:parking Reserved for: Charging": 8, "site:parking Reserved for: Disabled persons": 2, "site:parking ": 15, "elec:charging_post ": 4,
+		"elec:charging_post planned": 3, "core:table ": 5, "site:gate Opens: Barrier": 1,
+	} {
+		if got[what] != want {
+			t.Errorf("%s: %v, want %v", what, got[what], want)
+		}
+	}
+	for what := range got {
+		if strings.HasPrefix(what, geometry.VehicleType) {
+			t.Error("a parked car is on the list")
+		}
+	}
+}

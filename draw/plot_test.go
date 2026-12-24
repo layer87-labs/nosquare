@@ -300,3 +300,24 @@ func TestGuttersInTheDrawings(t *testing.T) {
 		t.Error("no downpipe in the floor plan")
 	}
 }
+
+// Parking spaces say how many they are, furniture without a name says nothing and parked cars are not on the plan.
+func TestCampusOnTheSitePlan(t *testing.T) {
+	g := load(t, "office")
+	all := sheets(t, modelOf(t, g, "en", 0), Request{Types: []string{"site"}})
+	texts := writtenOn(all[0].Drawing)
+	count := map[string]int{}
+	for _, x := range texts {
+		count[x]++
+	}
+	for text, want := range map[string]int{"Charging": 1, "Spaces: 8": 1, "Table": 0, "Vehicle": 0, "Bicycle stand": 1, "Shade sail": 1} {
+		if count[text] != want {
+			t.Errorf("%q stands %d times on the plan, want %d", text, count[text], want)
+		}
+	}
+	for _, x := range all[0].Drawing.Items {
+		if x.Look().ID == "e-car-1" {
+			t.Fatalf("%s is on the plan", x.Look().ID)
+		}
+	}
+}
