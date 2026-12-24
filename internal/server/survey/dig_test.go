@@ -37,6 +37,12 @@ func TestWhatLiesHere(t *testing.T) {
 			t.Errorf("%+v", f)
 		}
 	}
+	near := ""
+	for _, x := range a.Points {
+		if x.Label == "D1" {
+			near = x.ID
+		}
+	}
 	// the same place by tape from three corners
 	var corners []DigPoint
 	for _, x := range a.Points {
@@ -73,6 +79,21 @@ func TestWhatLiesHere(t *testing.T) {
 		if _, err := p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolDig, Args: []byte(args), Time: "2026-12-24T01:00:00+00:00"}}); fault.CodeOf(err) != code {
 			t.Errorf("%s: %v", args, err)
 		}
+	}
+	// a cable somebody saw at the cistern, asked about from a point a few metres on
+	files["model/found.yaml"] = []byte("found:\n  - {id: found-1, kind: cable, live: unknown, spots: [{point: " + near + "}]}\n")
+	passing := false
+	for _, x := range a.Points {
+		here := ground(t, p, files, ToolDig, `{"point":"`+x.ID+`","within_mm":100}`).Here
+		for _, f := range here.Passing {
+			passing = passing || f.ID == "found-1" && f.Name == "found line 1 (cable)" && f.Distance > 100 && f.Distance <= 10_000
+		}
+		if len(here.Passing)+len(here.Found) == 0 && math.Hypot(here.At[0]-known.At[0], here.At[1]-known.At[1]) < 9000 {
+			t.Errorf("%s: the line found nearby is not named", x.Label)
+		}
+	}
+	if !passing {
+		t.Error("nobody hears of a line that may pass here")
 	}
 	if none := ground(t, p, example(t, "terraced-house"), ToolGround, `{}`); none.Site {
 		t.Error("a house without a plot has one")

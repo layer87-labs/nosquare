@@ -484,6 +484,8 @@
   "dig.in_house": "Diese Stelle liegt im Haus. Angesehen werden nur Leitungen im Garten.",
   "dig.nothing": "Hier ist nichts eingetragen. Eine Leitung, die niemand eingetragen hat, kann trotzdem da sein.",
   "dig.unplaced": "Im Garten eingetragen, aber niemand hat gemessen, wo. Es kann auch hier liegen: {objects}",
+  "dig.passing": "Diese Leitungen hat jemand in der Nähe gefunden. Niemand weiß, wohin sie führen, vielleicht hier entlang:",
+  "dig.seen": "gesehen in {distance} Entfernung",
   "dig.away": "{distance} entfernt, ± {sigma}",
   "dig.depth": "{depth} tief",
   "dig.depth_unknown": "Tiefe unbekannt",

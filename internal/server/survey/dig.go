@@ -47,6 +47,7 @@ type Here struct {
 	House    bool            `json:"house"` // inside the house, where lines are not looked at
 	Found    []Buried        `json:"found"`
 	Unplaced []Object        `json:"unplaced"` // recorded somewhere in the garden; may lie here too
+	Passing  []Buried        `json:"passing"`  // found lines seen a little further away; where they lead is not known, maybe here
 	Notice   string          `json:"notice"`
 }
 
@@ -105,12 +106,18 @@ func (j *job) dig(ctx context.Context, now *state) (*Result, error) {
 	}
 	answer := dig.At(g, place, args.Within, house)
 	here := &Here{At: answer.At, Sigma: answer.Sigma, Certain: answer.Certain, Within: answer.Within, House: answer.House,
-		Found: []Buried{}, Unplaced: []Object{}, Notice: i18n.T(j.Input.Tool.Language, dig.Notice)}
+		Found: []Buried{}, Unplaced: []Object{}, Passing: []Buried{}, Notice: i18n.T(j.Input.Tool.Language, dig.Notice)}
 	a.Here = here
 	names := j.digNames(now)
-	for _, b := range answer.Found {
+	named := func(b dig.Buried) Buried {
 		b.Props = nil
-		here.Found = append(here.Found, Buried{Buried: b, Name: names(b.ID), KindName: i18n.T(j.Input.Tool.Language, names(b.Type)), Measured: b.Depth != nil && b.DepthSource == observation.Survey})
+		return Buried{Buried: b, Name: names(b.ID), KindName: i18n.T(j.Input.Tool.Language, names(b.Type)), Measured: b.Depth != nil && b.DepthSource == observation.Survey}
+	}
+	for _, b := range answer.Found {
+		here.Found = append(here.Found, named(b))
+	}
+	for _, b := range answer.Passing {
+		here.Passing = append(here.Passing, named(b))
 	}
 	for _, u := range answer.Unplaced {
 		here.Unplaced = append(here.Unplaced, Object{u.ID, names(u.ID)})

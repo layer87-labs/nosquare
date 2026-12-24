@@ -484,6 +484,8 @@
   "dig.in_house": "This place is inside the house. Only lines in the garden are looked at.",
   "dig.nothing": "Nothing is recorded here. A line that nobody recorded may still be there.",
   "dig.unplaced": "Recorded in the garden, but nobody has measured where. It may lie here as well: {objects}",
+  "dig.passing": "Somebody came across these lines nearby. Nobody knows where they lead, maybe through here:",
+  "dig.seen": "seen {distance} away",
   "dig.away": "{distance} away, ± {sigma}",
   "dig.depth": "{depth} deep",
   "dig.depth_unknown": "Depth unknown",
