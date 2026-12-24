@@ -112,7 +112,7 @@ func (a *app) digLines(x dig.Answer, g *geometry.Geometry) []string {
 	if x.House {
 		lines = append(lines, a.t("WARNING this place is inside the house; only lines in the garden are looked at"))
 	}
-	names := digNames(g, a.lang)
+	names := a.digNames(g, x)
 	guessed := false
 	for _, b := range x.Found {
 		depth := a.t("depth unknown")
@@ -129,6 +129,9 @@ func (a *app) digLines(x dig.Answer, g *geometry.Geometry) []string {
 			}
 		}
 		line := fmt.Sprintf("  %s ± %s  %s  %s (%s)", metres(b.Distance), metres(b.Sigma), depth, cmp.Or(names[b.ID], b.ID), b.ID)
+		if b.Kind == dig.Found {
+			line += ", " + a.t("seen only in places; nobody knows where it leads")
+		}
 		if !b.Certain {
 			line += ", " + a.t("place not certain")
 		}
@@ -143,7 +146,7 @@ func (a *app) digLines(x dig.Answer, g *geometry.Geometry) []string {
 	if len(x.Unplaced) > 0 {
 		lines = append(lines, a.t("WARNING recorded in the garden, but nobody has measured where; it may lie here as well:"))
 		for _, u := range x.Unplaced {
-			lines = append(lines, fmt.Sprintf("  %s (%s)", nameIn(u.Named, a.lang, cmp.Or(names[u.System], u.Type)), u.ID))
+			lines = append(lines, fmt.Sprintf("  %s (%s)", nameIn(u.Named, a.lang, cmp.Or(names[u.ID], names[u.System], u.Type)), u.ID))
 		}
 	}
 	if guessed {
@@ -153,8 +156,19 @@ func (a *app) digLines(x dig.Answer, g *geometry.Geometry) []string {
 }
 
 // digNames calls a line by its system and where it leads, like the 3D view.
-func digNames(g *geometry.Geometry, lang string) map[string]string {
-	names, nodes := map[string]string{}, map[string]string{}
+func (a *app) digNames(g *geometry.Geometry, x dig.Answer) map[string]string {
+	lang, names, nodes := a.lang, map[string]string{}, map[string]string{}
+	found := func(id string) { names[id] = a.t("found line %s", strings.TrimPrefix(id, "found-")) }
+	for _, b := range x.Found {
+		if b.Kind == dig.Found {
+			found(b.ID)
+		}
+	}
+	for _, u := range x.Unplaced {
+		if u.Kind == dig.Found {
+			found(u.ID)
+		}
+	}
 	kind := func(t string) string { return cmp.Or(g.Types[t].Names[lang], g.Types[t].Names["en"], t) }
 	for _, s := range g.Systems {
 		names[s.ID] = nameIn(s.Named, lang, kind(s.Type))

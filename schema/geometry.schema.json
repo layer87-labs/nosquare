@@ -2225,6 +2225,21 @@
       "required": ["id", "name", "bbox", "terrain", "areas", "barriers", "objects", "trenches", "crossings"],
       "description": "since 1.4; the plot around the house, absent without one",
       "properties": {
+        "found": {
+          "type": "array",
+          "description": "spots in the garden at which a found line (model/found.yaml) was seen, one entry per run of spots; between them it probably runs straight, beyond them nobody knows. Absent when there are none",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "kind", "spots", "ground"],
+            "properties": {
+              "id": {"$ref": "#/$defs/id"},
+              "kind": {"enum": ["cable", "pipe", "duct"]},
+              "spots": {"type": "array", "items": {"$ref": "#/$defs/point3"}, "minItems": 1},
+              "ground": {"type": "array", "items": {"$ref": "#/$defs/ground"}}
+            }
+          }
+        },
         "unplaced": {
           "type": "array",
           "description": "lines, devices and trenches recorded in the garden that are nowhere else in this file, because a point they need has no place yet; absent when there are none. Whoever shows what lies in the ground has to name them",
@@ -2236,7 +2251,7 @@
               "id": {"$ref": "#/$defs/id"},
               "name": {"anyOf": [{"type": "string"}, {"type": "null"}]},
               "names": {"$ref": "#/$defs/names"},
-              "kind": {"enum": ["line", "device", "trench"]},
+              "kind": {"enum": ["line", "device", "trench", "found"]},
               "type": {"type": "string"},
               "system": {"$ref": "#/$defs/id"},
               "state": {"$ref": "#/$defs/state"}

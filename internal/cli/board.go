@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -16,6 +17,7 @@ import (
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/internal/i18n"
+	"github.com/layer87-labs/nosquare/quantity"
 )
 
 type repeated []string
@@ -437,10 +439,11 @@ func boardListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string) (
 
 func boardPrintCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (result, error) {
 	only := flags.String("board", "", "node of one box (default: all)")
-	format := flags.String("format", "pdf", "pdf: the sheet for the door")
+	format := flags.String("format", "pdf", "pdf: the sheet for the door; strips: cover strips at 1:1; csv, xlsx: the circuit list")
+	height := flags.Float64("strip-height", 0, "height of a cover strip in mm (default 18)")
 	landscape := flags.Bool("landscape", false, "paper across")
 	title := flags.String("title", "", "heading instead of the name of the box")
-	target := flags.String("output", "", "file to write (default: <building>-board.<format>)")
+	target := flags.String("output", "", "file to write (default: named after the building)")
 	return a.withResult(0, func(ctx context.Context, d derived, _ []string) (result, error) {
 		view := board.Of(d.b, d.r, a.lang)
 		if len(view.Boxes) == 0 {
@@ -454,21 +457,122 @@ func boardPrintCommand(a *app, flags *flag.FlagSet) func(context.Context, []stri
 			}
 			options.Boards = []string{node}
 		}
+		if *height != 0 && *format != "strips" {
+			return result{}, fault.New(fault.Usage, "--strip-height", "belongs to --format strips")
+		}
 		var content bytes.Buffer
+		name, next := "-board.pdf", "print it at 100 % and put it into the door of the box"
+		var err error
 		switch *format {
 		case "pdf":
-			if err := view.WritePDF(&content, options); err != nil {
-				return result{}, err
-			}
+			err = view.WritePDF(&content, options)
+		case "strips":
+			name, next = "-board-strips.pdf", "print at 100 %, check the line of 100 mm, then cut out the strips"
+			err = view.WriteStrips(&content, options, *height)
+		case "csv":
+			name, next = "-circuits.csv", "nosquare board list"
+			err = quantity.TextCSV(&content, a.lang, view.Table(options))
+		case "xlsx":
+			name, next = "-circuits.xlsx", "nosquare board list"
+			err = quantity.TextXLSX(&content, []int{24, 8, 5, 8, 26, 34, 40, 16, 6, 9, 10, 14}, view.Table(options))
 		default:
-			return result{}, fault.New(fault.Usage, "--format", "has to be pdf")
+			err = fault.New(fault.Usage, "--format", "has to be pdf, strips, csv or xlsx")
 		}
-		file := cmp.Or(*target, filepath.Base(d.root)+"-board."+*format)
+		if err != nil {
+			return result{}, err
+		}
+		file := cmp.Or(*target, filepath.Base(d.root)+name)
 		if err := os.WriteFile(file, content.Bytes(), 0o644); err != nil {
 			return result{}, fault.Wrap(fault.IO, file, err)
 		}
 		return result{data: struct {
 			File string `json:"file"`
-		}{file}, lines: []string{a.t("wrote %s", file)}, next: "print it at 100 % and put it into the door of the box"}, nil
+		}{file}, lines: []string{a.t("wrote %s", file)}, next: next}, nil
+	})
+}
+
+func boardOffCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (result, error) {
+	inside := flags.String("board", "", "node of the box, when a label is used in several")
+	return a.withResult(1, func(ctx context.Context, d derived, args []string) (result, error) {
+		if len(args) == 0 {
+			return result{}, fault.New(fault.Usage, "board off", "the label or id of the device is needed")
+		}
+		found, _, err := device(d.b, args[0], *inside)
+		if err != nil {
+			return result{}, err
+		}
+		view := board.Of(d.b, d.r, a.lang)
+		off := view.Off(found.ID)
+		out := result{data: off, next: "nosquare board list"}
+		add := func(head string, items []string) {
+			if len(items) > 0 {
+				out.lines = append(out.lines, head+": "+strings.Join(items, ", "))
+			}
+		}
+		names := func(items []*board.Item) []string {
+			var result []string
+			for _, x := range items {
+				result = append(result, board.Label(x.Device)+" ("+x.What+")")
+			}
+			return result
+		}
+		out.lines = []string{a.t("%s feeds according to the record:", board.Label(found))}
+		add(a.t("devices"), names(off.Devices))
+		add(a.t("circuits"), off.Circuits)
+		add(a.t("rooms"), off.Rooms)
+		if len(off.Circuits)+len(off.Devices)+len(off.Nodes) == 0 {
+			out.lines = append(out.lines, a.t("nothing recorded, which does not mean nothing"))
+		}
+		add(a.t("also fed from elsewhere, switching %s off may not be enough", board.Label(found)), names(off.AlsoFedBy))
+		out.lines = append(out.lines, board.Notice(a.lang))
+		return out, nil
+	})
+}
+
+func boardForCommand(a *app, _ *flag.FlagSet) func(context.Context, []string) (result, error) {
+	return a.withResult(1, func(ctx context.Context, d derived, args []string) (result, error) {
+		if len(args) == 0 {
+			return result{}, fault.New(fault.Usage, "board for", "the node is needed, by id or name")
+		}
+		node, err := boxNode(d.b, args[0])
+		if err != nil {
+			return result{}, err
+		}
+		view := board.Of(d.b, d.r, a.lang)
+		chains := view.For(node)
+		out := result{data: struct {
+			Node   string          `json:"node"`
+			Chains [][]*board.Item `json:"chains"`
+		}{node, chains}, next: "nosquare board off <label>"}
+		for _, chain := range chains {
+			var parts []string
+			for _, x := range chain {
+				part := board.Mark(x.Device) + " " + x.Kind
+				if r := board.Rating(x.Device); r != "" {
+					part += " " + r
+				}
+				parts = append(parts, part+" ["+view.Box(x.Board).Name+"]")
+			}
+			out.lines = append(out.lines, strings.Join(parts, " ← "))
+		}
+		if len(chains) == 0 {
+			out.lines = []string{a.t("no device is recorded for %s; it may still be live", node)}
+		}
+		out.lines = append(out.lines, board.Notice(a.lang))
+		return out, nil
+	})
+}
+
+func boardPhasesCommand(a *app, _ *flag.FlagSet) func(context.Context, []string) (result, error) {
+	return a.withResult(0, func(ctx context.Context, d derived, _ []string) (result, error) {
+		view := board.Of(d.b, d.r, a.lang)
+		loads := view.Loads()
+		out := result{data: struct {
+			Phases []board.Load `json:"phases"`
+		}{loads}, next: "nosquare prop set <id> elec.power=<watt>"}
+		for _, l := range loads {
+			out.lines = append(out.lines, a.t("%s: %d W recorded for %d of %d consumers", l.Phase, int(math.Round(l.Watt)), l.Known, l.Total))
+		}
+		return out, nil
 	})
 }

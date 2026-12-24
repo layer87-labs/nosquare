@@ -313,8 +313,10 @@ export interface Site {
   barriers: Barrier[];
   objects: SiteObject[];
   trenches: Trench[];
+  /** Spots in the garden at which somebody came across a line. */
+  found?: { id: string; kind: 'cable' | 'pipe' | 'duct'; spots: P3[]; ground: Ground[] }[];
   /** Recorded in the garden, but a point it needs has no place yet: it is nowhere else. */
-  unplaced?: { id: string; name: string | null; names?: Record<string, string>; kind: 'line' | 'device' | 'trench'; type: string; system?: string; state: Status['state'] }[];
+  unplaced?: { id: string; name: string | null; names?: Record<string, string>; kind: 'line' | 'device' | 'trench' | 'found'; type: string; system?: string; state: Status['state'] }[];
   crossings: { segments: [string, string]; at: P2; depths: [number | null, number | null]; clearance: number | null }[];
 }
 export interface Control {

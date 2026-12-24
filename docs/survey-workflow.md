@@ -176,6 +176,8 @@ It lists every line, device and trench that may lie within the distance (1 m unl
 
 A line, device or trench that is recorded but has a point nobody measured has no place at all. It is named in every answer, whatever the distance, because it may lie here as well. Distances to devices are to their corners.
 
+A found line (`nosquare found`) with spots in the garden is listed too: straight between its spots, although nobody knows its way there or beyond.
+
 The answer covers what somebody recorded and nothing else. It never says that the ground is free: plans of the utilities, a detector and digging by hand stay necessary.
 
 ## Sources

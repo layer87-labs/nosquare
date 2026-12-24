@@ -405,6 +405,15 @@ func writeBoards(ctx context.Context, store Store, all []*Board) error {
 	return nil
 }
 
+// AllCircuits are the circuits a device protects itself or through its channels.
+func (d *Device) AllCircuits() []string {
+	circuits := slices.Clone(d.Circuits)
+	for _, c := range d.Channels {
+		circuits = append(circuits, c.Circuits...)
+	}
+	return circuits
+}
+
 // Reached are the nodes that a circuit supplies according to the record, boxes left out: its own nodes and the nodes
 // at which one of its cables begins or ends, which may belong to the file of another circuit.
 func (b *Building) Reached(s *System) []*Node {

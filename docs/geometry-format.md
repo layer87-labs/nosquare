@@ -57,6 +57,7 @@ The contract between the core and every view (viewer, drawings, exports). The au
 | `barriers` | fence, garden wall, hedge, gate: `line` on the terrain, `closed`, `length` (of a gate its opening), `height`, `width`, `solids` |
 | `objects` | trees (`crown`, `trunk`, `height`) and outbuildings (`ring`, `solids`): `position` |
 | `trenches` | `line` on the terrain, `width`, `ground` per point of the line as for lines below, `segments` that lie in it, `length` |
+| `found` | spots in the garden at which a found line was seen: `id`, `kind` (`cable`, `pipe`, `duct`), `spots`, `ground`. Between spots it probably runs straight, beyond them nobody knows. Absent when there are none |
 | `unplaced` | lines, devices and trenches recorded in the garden that are nowhere else in the file, because a point they need has no place yet: `id`, `name`, `kind`, `type`, `system`, `state`. Absent when there are none. A reader that shows what lies in the ground has to name them |
 | `crossings` | two segments that cross or run into each other in plan: `segments`, `at` (x, y), `depths` of both (`null`: unknown), `clearance` between them in height. Between two points of a line both numbers are interpolated in a straight line; the terrain in between may differ |
 

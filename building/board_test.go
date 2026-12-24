@@ -148,3 +148,79 @@ func FuzzBoards(f *testing.F) {
 		}
 	})
 }
+
+func TestRecordFound(t *testing.T) {
+	store := storage.NewMemory(hut(t))
+	b := load(t, store)
+	before := b.InputHash()
+	along := 500.0
+	found := building.Found{Kind: "cable", Spots: []building.Spot{{Room: "r-kitchen", Edge: []string{"p-a", "p-b"}, Anchor: "p-a", Along: &along}}}
+
+	first, err := b.RecordFound(t.Context(), store, found, "Where does it lead?", "2026-01-02", "cli")
+	if err != nil {
+		t.Fatal(err)
+	}
+	after := load(t, store)
+	if first.ID != "found-1" || first.Live != "unknown" || first.OpenEnds() != 2 || after.InputHash() != before {
+		t.Errorf("%+v", first)
+	}
+	if len(after.Entries) != 1 || after.Entries[0].Kind != "question" || after.Entries[0].Finding != building.OpenEndRule("found-1") {
+		t.Fatalf("to-do: %+v", after.Entries)
+	}
+
+	// a second record of the same line asks no second question
+	known := *first
+	known.From = "n-board"
+	if _, err = after.RecordFound(t.Context(), store, known, "Where does it lead?", "2026-01-03", "cli"); err != nil {
+		t.Fatal(err)
+	}
+	after = load(t, store)
+	if len(after.Found) != 1 || after.Found[0].OpenEnds() != 1 || len(after.Entries) != 1 {
+		t.Errorf("%d lines, %d entries", len(after.Found), len(after.Entries))
+	}
+
+	second, err := after.SetFound(t.Context(), store, found)
+	if err != nil || second.ID != "found-2" {
+		t.Fatalf("%v %v", second, err)
+	}
+}
+
+func TestFoundRefuses(t *testing.T) {
+	store := storage.NewMemory(hut(t))
+	b := load(t, store)
+	spot := []building.Spot{{Room: "r-kitchen", Edge: []string{"p-a", "p-b"}, Anchor: "p-a"}}
+	for name, found := range map[string]building.Found{
+		"no spot":          {Kind: "cable"},
+		"unknown kind":     {Kind: "rope", Spots: spot},
+		"anchor elsewhere": {Kind: "cable", Spots: []building.Spot{{Room: "r-kitchen", Edge: []string{"p-a", "p-b"}, Anchor: "p-c"}}},
+		"no such node":     {Kind: "cable", Spots: spot, To: "n-nothing"},
+		"no such number":   {ID: "found-9", Kind: "cable", Spots: spot},
+	} {
+		if _, err := b.SetFound(t.Context(), store, found); err == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+	if after := load(t, store); len(after.Found) != 0 {
+		t.Errorf("%d lines written", len(after.Found))
+	}
+}
+
+// The to-do entry of a removed line stays; its number must not come back and inherit it.
+func TestFoundNumbersAreNotUsedAgain(t *testing.T) {
+	store := storage.NewMemory(hut(t))
+	found := building.Found{Kind: "cable", Spots: []building.Spot{{Room: "r-kitchen", Edge: []string{"p-a", "p-b"}, Anchor: "p-a"}}}
+	first, err := load(t, store).RecordFound(t.Context(), store, found, "Where does it lead?", "2026-01-02", "cli")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = load(t, store).RemoveFound(t.Context(), store, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	second, err := load(t, store).RecordFound(t.Context(), store, found, "And this one?", "2026-01-03", "cli")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.ID != "found-2" || len(load(t, store).Entries) != 2 {
+		t.Errorf("%s, %d entries", second.ID, len(load(t, store).Entries))
+	}
+}
