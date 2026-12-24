@@ -17,6 +17,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Depths count from the ground as it is now. Under a planned surface the drawing for a trade and the 3D view also say how deep a line will lie then. When the surface is built, lines stay where they were measured, and their depth is unknown until the new ground was measured above them. `nosquare check` names lines that a planned surface would lay open.
 - Steps outside, an inspection shaft with the height of its cover, and the fall of waste and rain water pipes where the ground was measured at both ends.
 - On the command line: `nosquare plot point A --below-floor 45cm` for the ground at a corner of the house, `plot add --foot` and `--steps`, `plot fall` and `plot built`. On the measuring sheet a row with the letter of a corner and a height does the first of these.
+- In the browser, "Ground outside" takes heights at points and house corners, and under "More" walls, banks and a planned fall. AI clients can add and change what stands on the plot with `edit_model`; until now they could not.
 - Where water runs, how steep something may be and whether a wall or bank holds is not calculated, and the drawings say so.
 - Fixed: a height measured on the boundary between two of its corners was ignored.
 

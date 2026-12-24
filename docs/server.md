@@ -312,7 +312,7 @@ A thin wrapper: every tool calls the same store and core functions as the HTTP A
 | `read_plan` | read | what is planned: lines with lengths, devices, solar panels with the shade on them, the sides of the roof and of the house, material, what a planned line comes close to, and the note that it is a planning aid |
 | `add_observations` | write | appends observations, returns the read-back and the change in findings |
 | `import_sheet` | write | takes the values of a measuring sheet as the client read them; doubtful ones are held, not entered |
-| `edit_model` | write | up to 200 operations as one version: add, set and remove rooms, walls, openings, elements, installations and points; place free objects from templates, save templates of one's own, record properties with their source |
+| `edit_model` | write | up to 200 operations as one version: add, set and remove rooms, walls, openings, elements, installations and points; place free objects from templates, save templates of one's own, record properties with their source; also points and elements of the plot |
 | `enter_plan` | write | rooms, walls and openings from the dimensions of a floor plan, in the format of `nosquare draft` |
 | `write_found_line` | write | writes down a line that was found; a new one is stored at once, a change with `confirm` |
 | `change_plan` | write | plan lines, devices and solar panels, enter what casts shade next door and where the house stands, drop them or record them as built; always shown first and stored with `confirm` |
@@ -341,6 +341,8 @@ Room names, notes and observation remarks are written by other people (co-editor
 ### Destructive actions
 
 **Rooms without an AI client:** `/buildings/{id}/rooms/new` adds a room with four walls, or an L, from the lengths that somebody types in. They are stored as `source: statement` with a standard deviation of 20 mm in `observations/rooms.jsonl`, so every measurement outweighs them. The outline of the storey grows around the new room, an outer wall that it covers becomes the wall between two rooms, and openings stay where they are. No room, no position and no measured value that was there changes; where a door or a window would end up in a corner, nothing is stored.
+
+**The ground outside without an AI client:** `/buildings/{id}/ground` lists the known heights with their source and takes the height of the ground at a point or a corner of the house, in cm below the floor of the ground storey. Under "More" it enters a wall or bank between two levels, with its foot as two new points, and plans a surface with a fall in percent. A planned one can be dropped, or said to be built since a day; [which surface a depth counts from](data-model.md) follows from that. A wall or bank whose foot would lie in the house, not below its top, or across another one is refused. The page never moves the house. Points in the garden come from the measuring sheet; surfaces, steps outside and shafts from files or an AI client.
 
 **Decision: nothing an AI client does is irreversible.** Deleting a building or version, removing or inviting a member and restoring a version exist only in the browser. `edit_model` may remove objects, as part of a version that can be undone.
 

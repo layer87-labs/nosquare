@@ -17,6 +17,7 @@ import (
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/furniture"
 	"github.com/layer87-labs/nosquare/object"
+	"github.com/layer87-labs/nosquare/plot"
 	"github.com/layer87-labs/nosquare/property"
 	"github.com/layer87-labs/nosquare/registry"
 	"github.com/layer87-labs/nosquare/schema"
@@ -64,7 +65,7 @@ type Operation struct {
 	// Kind is one of Kinds.
 	Kind    string         `json:"kind,omitempty" jsonschema:"building, storey, room, wall, opening, point, element, node, segment, control, system, build_up or axis"`
 	ID      string         `json:"id,omitempty" jsonschema:"object to change, or the name of a template"`
-	In      string         `json:"in,omitempty" jsonschema:"add: id of the storey (room, wall, opening, point) or of the system (node, segment, control, point on the way of a line) it belongs to"`
+	In      string         `json:"in,omitempty" jsonschema:"add: id of the storey (room, wall, opening, point) or of the system (node, segment, control, point on the way of a line) it belongs to, or plot for a point outside"`
 	Values  map[string]any `json:"values,omitempty" jsonschema:"add: the whole object as read_model part=schema describes it, with its id, and for a system id, type and name, e.g. sys-kitchen, elec:circuit, Kitchen, before the nodes and segments that go into it; set: a JSON merge patch, so objects are merged, lists and values replaced, and null removes; set_properties: known or own properties such as glazing or my.paint, null for not known; save_template: the template as guide chapter objects describes it, its name as id"`
 	Place   *Place         `json:"place,omitempty" jsonschema:"place: a free object such as a shelf, a table or a bench, made from a template; with id: change the object that is there"`
 	Source  string         `json:"source,omitempty" jsonschema:"set_properties: survey (seen or measured), plan, statement (somebody said so; default) or assumption"`
@@ -233,7 +234,11 @@ func text(n *canon.Node, key string) string {
 // find returns the list that holds an object, and its place there.
 func (e *editor) find(kind, id string) (path string, list *canon.Node, index int, err error) {
 	k := kinds[kind]
-	for _, path := range e.paths(k.dir) {
+	paths := e.paths(k.dir)
+	if kind == "element" { // those outside are in the file of the plot
+		paths = append(paths, e.paths(plot.File)...)
+	}
+	for _, path := range paths {
 		root, err := e.root(path)
 		if err != nil {
 			return "", nil, 0, err
@@ -372,6 +377,9 @@ func (e *editor) add(kind, in string, values *canon.Node) (err error) {
 	case "system":
 		return e.addSystem(values)
 	case "point":
+		if path, root, err = e.plotFile(in); root != nil || err != nil {
+			break
+		}
 		if path, root, err = e.fileOf(systemsDir, "system", in); err != nil {
 			path, root, err = e.storeyFile(in)
 		}
@@ -380,6 +388,12 @@ func (e *editor) add(kind, in string, values *canon.Node) (err error) {
 	case "node", "segment", "control":
 		path, root, err = e.fileOf(systemsDir, "system", in)
 	case "element":
+		if strings.HasPrefix(text(values, "type"), "site:") {
+			in = "plot"
+		}
+		if path, root, err = e.plotFile(in); root != nil || err != nil {
+			break
+		}
 		if path = addedElements; e.files[path] == nil && e.roots[path] == nil {
 			root = &canon.Node{Kind: canon.Map}
 			e.roots[path] = root
@@ -400,6 +414,28 @@ func (e *editor) add(kind, in string, values *canon.Node) (err error) {
 	list.Items = append(list.Items, values)
 	e.dirty[path] = true
 	return nil
+}
+
+// plotFile is the file of the plot when in names it; the first thing outside begins it.
+func (e *editor) plotFile(in string) (string, *canon.Node, error) {
+	if len(e.paths(plot.File)) == 0 {
+		if in != "plot" {
+			return "", nil, nil
+		}
+		about, root := &canon.Node{Kind: canon.Map}, &canon.Node{Kind: canon.Map}
+		about.Set("id", canon.NewString("plot-1"))
+		root.Set("plot", about)
+		e.roots[plot.File] = root
+		return plot.File, root, nil
+	}
+	root, err := e.root(plot.File)
+	if err != nil {
+		return "", nil, err
+	}
+	if in != "plot" && in != text(root.Get("plot"), "id") || in == "" {
+		return "", nil, nil
+	}
+	return plot.File, root, nil
 }
 
 // addSystem begins the file of a circuit or a network of pipes.
@@ -718,7 +754,7 @@ func objects(b *building.Building) map[string]described {
 		}
 		for kind, k := range kinds {
 			list := f.Root.Get(k.list)
-			if !strings.HasPrefix(f.Path, k.dir) || list == nil {
+			if list == nil || !strings.HasPrefix(f.Path, k.dir) && (kind != "element" || f.Path != plot.File) {
 				continue
 			}
 			for _, n := range list.Items {
@@ -1154,6 +1190,7 @@ var commandTools = map[string]string{
 	"nosquare quantities":        "quantities",
 	"nosquare todo":              "todo_list to read, write_entry to write",
 	"nosquare object":            "read_model part=objects lists the templates; edit_model places them (place) and saves templates of one's own (save_template)",
+	"nosquare plot":              "edit_model: a point with in: plot, or an element of a type site: with outline, line, foot or grade, add_observations for distances, heights (level_transfer to s-ground) and depths. A height measured after a new surface was built does not supersede the one from before: that one says where the lines lie",
 	"nosquare prop set":          "edit_model with set_properties",
 	"writing files below model/": "edit_model",
 }

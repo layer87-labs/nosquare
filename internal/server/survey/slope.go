@@ -1,0 +1,329 @@
+package survey
+
+import (
+	"context"
+	"math"
+	"slices"
+
+	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/fault"
+	"github.com/layer87-labs/nosquare/furniture"
+	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/plane"
+	"github.com/layer87-labs/nosquare/observation"
+	"github.com/layer87-labs/nosquare/plot"
+	"github.com/layer87-labs/nosquare/storage"
+)
+
+// The ground around the house, typed in by hand: its height at points and house corners, walls and banks between two
+// levels, and surfaces with a wanted fall.
+
+const (
+	ToolSlope     = "slope_page"
+	ToolSlopeForm = "slope_form"
+
+	SlopeGround = "ground"
+	SlopeStep   = "step"
+	SlopeFall   = "fall"
+	SlopeBuilt  = "built"
+	SlopeRemove = "remove"
+
+	slopeListed = 400 // points, areas and steps on the page, each
+)
+
+// SlopePage is what the page about the ground shows.
+type SlopePage struct {
+	Floor    string       `json:"floor"` // the storey whose floor the heights count from
+	House    []plane.Ring `json:"house"`
+	Boundary plane.Ring   `json:"boundary,omitempty"`
+	Points   []SlopePoint `json:"points"`
+	Areas    []SlopeArea  `json:"areas"`
+	Steps    []SlopeEdge  `json:"steps"`
+	More     bool         `json:"more,omitempty"` // there are too many to list all
+}
+
+// SlopePoint is a point of the plot or an outer corner of the house.
+type SlopePoint struct {
+	ID     string                 `json:"id"`
+	Label  string                 `json:"label"`
+	At     geometry.Point2        `json:"at"`
+	Corner bool                   `json:"corner,omitempty"`
+	Below  *float64               `json:"below,omitempty"` // mm the ground lies below the floor, when that was measured directly
+	Source observation.Provenance `json:"source,omitempty"`
+}
+
+// SlopeArea is a driveway, path, terrace or row of parking spaces.
+type SlopeArea struct {
+	Object
+	Ring   plane.Ring         `json:"ring"`
+	State  building.State     `json:"state"`
+	Points []string           `json:"points"`
+	Fall   *geometry.AreaFall `json:"fall,omitempty"`
+	From   string             `json:"from,omitempty"` // labels of the points of a wanted fall
+	To     string             `json:"to,omitempty"`
+}
+
+// SlopeEdge is a wall or bank between two levels.
+type SlopeEdge struct {
+	Object
+	Type   string         `json:"type"`
+	State  building.State `json:"state"`
+	Top    plane.Ring     `json:"top"`
+	Foot   plane.Ring     `json:"foot"`
+	Height *float64       `json:"height,omitempty"`
+}
+
+// SlopeArgs are what one form of the page sends. Lengths are mm.
+type SlopeArgs struct {
+	Do      string   `json:"do"`
+	Source  string   `json:"source,omitempty"` // survey, plan or assumption
+	Point   string   `json:"point,omitempty"`  // SlopeGround
+	Below   *float64 `json:"below,omitempty"`  // of the floor, also the height of a new surface at From
+	Kind    string   `json:"kind,omitempty"`   // SlopeStep: wall or bank
+	Name    string   `json:"name,omitempty"`
+	From    string   `json:"from,omitempty"`
+	To      string   `json:"to,omitempty"`
+	House   bool     `json:"house,omitempty"` // the lower ground is on the side of the house
+	Away    float64  `json:"away,omitempty"`
+	Down    float64  `json:"down,omitempty"`
+	DownTo  *float64 `json:"down_to,omitempty"` // at To, when it differs
+	Planned bool     `json:"planned,omitempty"`
+	Area    string   `json:"area,omitempty"`
+	Percent float64  `json:"percent,omitempty"`
+	Day     string   `json:"day,omitempty"`
+}
+
+var slopedAreas = []string{"site:driveway", "site:path", "site:terrace", geometry.ParkingType}
+
+func (j *job) slopePage(now *state) (*Result, error) {
+	g, places := now.result.Geometry, plot.NewPlaces(now.result.Geometry)
+	names := &objectNames{now: now, lang: j.Input.Tool.Language}
+	house, corners := plot.House(g)
+	page := SlopePage{House: house, Points: []SlopePoint{}, Areas: []SlopeArea{}, Steps: []SlopeEdge{}, Floor: plot.GroundStorey(now.b)}
+	if s := now.b.Storey(page.Floor); s != nil {
+		page.Floor = names.of(s.Named, "", s.ID)
+	}
+	heights := groundHeights(now.b)
+	add := func(id, label string, at geometry.Point2, corner bool) {
+		if len(page.Points) == slopeListed {
+			page.More = true
+			return
+		}
+		p := SlopePoint{ID: id, Label: harmlessText(label), At: at, Corner: corner}
+		if x, ok := heights[id]; ok {
+			below := -x.up
+			p.Below, p.Source = &below, x.source
+		}
+		page.Points = append(page.Points, p)
+	}
+	for _, c := range corners {
+		if now.b.GroundCorner(c.Point) {
+			add(c.Point, c.Mark, c.At, true)
+		}
+	}
+	for _, p := range g.Points {
+		if now.b.Outside(p.ID) && p.X != nil && p.Y != nil {
+			add(p.ID, places.Label(p.ID), geometry.Point2{*p.X, *p.Y}, false)
+		}
+	}
+	if g.Site == nil {
+		return answeredWith(page, visibleJSON)
+	}
+	if b := g.Site.Boundary; b != nil {
+		page.Boundary = plane.PlanRing(b.Ring)
+	}
+	for _, a := range g.Site.Areas {
+		if a.State == building.Removed || !slices.Contains(slopedAreas, a.Type) {
+			continue
+		}
+		if len(page.Areas) == slopeListed {
+			page.More = true
+			break
+		}
+		x := SlopeArea{Object: Object{a.ID, names.of(a.Named, a.Type, a.ID)}, Ring: plane.PlanRing(a.Ring), State: a.State, Points: a.Points, Fall: a.Fall}
+		if e := now.b.Element(a.ID); e != nil && e.Grade != nil {
+			x.From, x.To = harmlessText(places.Label(e.Grade.From)), harmlessText(places.Label(e.Grade.To))
+		}
+		page.Areas = append(page.Areas, x)
+	}
+	edge := func(x geometry.SiteItem, top, foot []geometry.Point3, height *geometry.Quantity) {
+		if e := now.b.Element(x.ID); x.State == building.Removed || e == nil || len(e.Foot) == 0 {
+			return
+		}
+		if len(page.Steps) == slopeListed {
+			page.More = true
+			return
+		}
+		e := SlopeEdge{Object: Object{x.ID, names.of(x.Named, x.Type, x.ID)}, Type: x.Type, State: x.State, Top: plane.PlanRing(top), Foot: plane.PlanRing(foot)}
+		if height != nil {
+			e.Height = height.Value
+		}
+		page.Steps = append(page.Steps, e)
+	}
+	for _, x := range g.Site.Barriers {
+		edge(x.SiteItem, x.Line, x.Foot, stepHeight(x))
+	}
+	for _, x := range g.Site.Banks {
+		edge(x.SiteItem, x.Top, x.Foot, x.Height)
+	}
+	return answeredWith(page, visibleJSON)
+}
+
+type groundHeight struct {
+	up     float64 // mm above the floor of the ground storey
+	source observation.Provenance
+}
+
+// groundHeights follows the measured heights from the floor to the points, also from one point to the next like from the
+// top of a wall to its foot. The latest measurement counts.
+func groundHeights(b *building.Building) map[string]groundHeight {
+	floor := plot.GroundStorey(b)
+	outside := func(id string) bool { return b.Outside(id) || b.GroundCorner(id) }
+	known := map[string]groundHeight{floor: {source: observation.Survey}}
+	for grown := true; grown; {
+		grown = false
+		for _, direct := range []bool{true, false} {
+			for _, o := range slices.Backward(b.Rows()) {
+				if o.Kind != observation.LevelTransfer || direct != (o.From == floor || o.To == floor) {
+					continue
+				}
+				from, there := known[o.From]
+				to, here := known[o.To]
+				switch up := o.Value.Number(); {
+				case there && !here && outside(o.To):
+					known[o.To] = groundHeight{from.up + up, observation.Weakest(from.source, o.Provenance())}
+				case here && !there && outside(o.From):
+					known[o.From] = groundHeight{to.up - up, observation.Weakest(to.source, o.Provenance())}
+				default:
+					continue
+				}
+				grown = true
+			}
+		}
+	}
+	return known
+}
+
+// stepHeight is how far the ground behind a wall lies above that in front of it, in the middle between its ends.
+func stepHeight(x *geometry.Barrier) *geometry.Quantity {
+	if len(x.Line) < 2 || len(x.Foot) < 2 || x.State != building.Existing {
+		return nil
+	}
+	high := (x.Line[0][2] + x.Line[len(x.Line)-1][2] - x.Foot[0][2] - x.Foot[len(x.Foot)-1][2]) / 2
+	if high = math.Round(high); high <= 0 {
+		return nil
+	}
+	return &geometry.Quantity{Value: &high}
+}
+
+func (j *job) slopeWrite(ctx context.Context, now *state) (*Result, error) {
+	var a SlopeArgs
+	if err := j.Input.Tool.arguments(&a); err != nil {
+		return nil, err
+	}
+	if a.Source == "" {
+		a.Source = "survey"
+	}
+	if !slices.Contains([]string{"survey", "plan", "assumption"}, a.Source) {
+		return nil, fault.New(fault.Usage, "source", "a value is measured, from a plan, or a guess")
+	}
+	origin := furniture.Origin{Source: a.Source, By: j.Input.Tool.By, Date: j.Input.Tool.day()}
+	change, err := plot.Begin(now.b, now.result.Geometry, origin)
+	if err != nil {
+		return nil, err
+	}
+	measure := func(mm float64) furniture.Measure {
+		return furniture.Measure{Value: mm, Estimated: a.Source == "assumption"}
+	}
+	id := ""
+	switch a.Do {
+	case SlopeGround:
+		if a.Below == nil {
+			return nil, fault.New(fault.Usage, "below", "the height is missing")
+		}
+		_, err = change.Ground(a.Point, measure(*a.Below))
+	case SlopeStep:
+		s := plot.Step{Kind: a.Kind, Name: a.Name, From: a.From, To: a.To, Away: measure(a.Away), Down: [2]furniture.Measure{measure(a.Down), measure(a.Down)}, Planned: a.Planned}
+		if a.DownTo != nil {
+			s.Down[1] = measure(*a.DownTo)
+		}
+		if s.Left, err = houseIsLeft(now.result.Geometry, change.Places, a.From, a.To); err != nil {
+			return nil, err
+		}
+		s.Left = s.Left == a.House
+		id, err = change.Step(s)
+	case SlopeFall:
+		var height *float64
+		if a.Below != nil {
+			up := -*a.Below
+			height = &up
+		}
+		_, err = change.Fall(a.Area, a.From, a.To, a.Percent, height)
+	case SlopeBuilt:
+		err = change.Built(a.Area, a.Day)
+	case SlopeRemove:
+		err = change.Drop(a.Area)
+	default:
+		return nil, fault.New(fault.Usage, "do", "unknown action")
+	}
+	if err != nil {
+		return nil, err
+	}
+	memory := storage.NewMemory(now.files)
+	if _, err := change.Write(ctx, memory, j.Input.Tool.day()+"-plot"); err != nil {
+		return nil, err
+	}
+	files, err := j.readBack(ctx, memory)
+	if err != nil {
+		return nil, err
+	}
+	if err := j.Limits.weigh(files); err != nil {
+		return nil, err
+	}
+	after, err := j.open(ctx, files)
+	if err != nil {
+		return nil, err
+	}
+	if id != "" {
+		house, _ := plot.House(after.result.Geometry)
+		foot := after.b.Element(id).Foot
+		for _, p := range after.result.Geometry.Points {
+			if slices.Contains(foot, p.ID) && p.X != nil && p.Y != nil && slices.ContainsFunc(house, func(r plane.Ring) bool { return r.Contains(plane.P2{*p.X, *p.Y}) }) {
+				return nil, fault.New(fault.Usage, a.From, "the foot would lie in the house: check the distance and which side is lower")
+			}
+		}
+	}
+	for _, f := range after.found { // it would stand there without a step in the ground
+		if id != "" && slices.Contains(f.Objects, id) {
+			switch f.Rule {
+			case "step_height_missing":
+				return nil, fault.New(fault.Usage, a.From, "enter the height of the ground at both ends of the upper edge first")
+			case "step_impossible":
+				return nil, fault.New(fault.Usage, a.From, "this wall or bank would cross another one, or its foot would not lie below it")
+			}
+		}
+	}
+	return j.changedTo(now, after, Change{NeedsConfirm: !j.Input.Tool.Confirmed})
+}
+
+// houseIsLeft reports on which side of a line the house stands.
+func houseIsLeft(g *geometry.Geometry, places *plot.Places, from, to string) (bool, error) {
+	var at [2]plane.P2
+	for i, name := range []string{from, to} {
+		id, err := places.Find(name)
+		if err != nil {
+			return false, err
+		}
+		k := slices.IndexFunc(g.Points, func(p *geometry.Point) bool { return p.ID == id && p.X != nil && p.Y != nil })
+		if k < 0 {
+			return false, fault.New(fault.Usage, name, "this point has no place yet: measure it first")
+		}
+		at[i] = plane.P2{*g.Points[k].X, *g.Points[k].Y}
+	}
+	house, _ := plot.House(g)
+	if len(house) == 0 {
+		return false, fault.New(fault.Usage, from, "the outline of the house is not known yet")
+	}
+	low, high := house[0].Bounds()
+	return at[1].Sub(at[0]).Cross(plane.Mid(low, high).Sub(at[0])) > 0, nil
+}

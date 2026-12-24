@@ -176,6 +176,10 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 		return j.found(ctx, now)
 	case ToolRoom:
 		return j.room(ctx, now)
+	case ToolSlope:
+		return j.slopePage(now)
+	case ToolSlopeForm:
+		return j.slopeWrite(ctx, now)
 	}
 	return nil, fault.New(fault.Usage, "", "unknown tool")
 }
