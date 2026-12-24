@@ -38,6 +38,7 @@ types:
   - {type: "core:stove", category: "element", names: {en: "Stove", de: "Ofen"}, ifc: "IfcSpaceHeater", size: [500, 450, 1050], group: "furniture"}
   - {type: "core:radiator_cover", category: "element", names: {en: "Radiator cover", de: "Heizkörperverkleidung"}, ifc: "IfcFurniture", size: [1200, 220, 850], group: "furniture"}
   - {type: "core:plant", category: "element", names: {en: "Plant", de: "Pflanze"}, ifc: "IfcFurniture", size: [600, 600, 1200], group: "furniture"}
+  - {type: "core:fridge", category: "element", names: {en: "Fridge", de: "Kühlschrank"}, ifc: "IfcElectricAppliance", size: [600, 650, 1850], group: "furniture"}
   - {type: "core:cooktop", category: "element", names: {en: "Cooktop", de: "Kochfeld"}, ifc: "IfcElectricAppliance", size: [600, 520, 10], group: "equipment"}
   - {type: "core:balustrade", category: "element", names: {en: "Balustrade", de: "Brüstungsgeländer"}, ifc: "IfcRailing", size: [2000, 60, 1100], appearance: "glass", group: "railing"}
   - {type: "core:canopy", category: "element", names: {en: "Canopy", de: "Vordach"}, ifc: "IfcRoof", size: [3000, 1500, 200], group: "outdoor"}

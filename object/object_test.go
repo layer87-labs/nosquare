@@ -199,6 +199,7 @@ func TestLimitsOfFurniture(t *testing.T) {
 		size     [3]float64
 	}{
 		{"desk", [3]float64{1400, 700, 740}},
+		{"fridge", [3]float64{600, 650, 1850}},
 	} {
 		tpl := Library()[c.template]
 		if tpl == nil {
