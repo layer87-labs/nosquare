@@ -981,3 +981,31 @@ func TestRoofOverAStoreyWithoutAHeight(t *testing.T) {
 		t.Errorf("%+v", page)
 	}
 }
+
+// A height that somebody has only stated for a sheet does not hold up a roof, one that was read off the plan does. The
+// sheet can be entered again below the roof.
+func TestRoofOverAPlan(t *testing.T) {
+	p := pool(usual())
+	empty, _ := created(t, p, `{"name": "House"}`)
+	enter := func(files map[string][]byte, stated string, replace bool) *Result {
+		t.Helper()
+		args, _ := json.Marshal(PlanArgs{Replace: replace, Plan: "draft: 1\ndrawing: {number: g, issued: \"2026-12-24\"}\nchains:\n  - {axis: x, marks: [W, A, B, E], values: [300, 10000, 300]}\n  - {axis: y, marks: [S, K, N, O], values: [300, 8000, 300]}\n" +
+			"walls:\n  - {id: outer, thickness: 300}\nstoreys:\n  - {id: ground, elevation: 0, clear_height: 2500" + stated + ", outline: {box: [W, S, E, O]}, rooms: [{id: hall, name: Hall, box: [A, K, B, N]}]}\n"})
+		_, r := asked(t, p, files, Tool{Name: ToolPlan, Language: "en", Confirmed: true, Args: args})
+		return r
+	}
+	read, told := enter(empty, "", false).Files, enter(empty, ", stated: [clear_height]", false).Files
+	low := roofOf(RoofGable, RoofInside, roofPageOf(t, p, told, `{}`).Sides[0].Letter, RoofEaves, 1500, "plan", RoofPitch, 35, "plan")
+	if _, err := roofBy(t, p, read, low); fault.CodeOf(err) != fault.Usage || !strings.Contains(err.Error(), "2.5 m high") && !strings.Contains(err.Error(), "2.50 m high") {
+		t.Errorf("a height from the plan: %v", err)
+	}
+	r := mustRoof(t, p, told, low)
+	want := theRoof(t, r)
+	again := enter(r.Files, ", stated: [clear_height]", true)
+	if got := theRoof(t, again); len(got.Planes) != len(want.Planes) {
+		t.Errorf("the roof has changed: %+v", got)
+	}
+	if page := roofPageOf(t, p, again.Files, `{}`); page.Roof == nil || !page.Roof.Simple || page.Roof.Moved {
+		t.Errorf("the form no longer knows the roof: %+v", page.Roof)
+	}
+}
