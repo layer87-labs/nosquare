@@ -105,15 +105,22 @@ func (w *roomWall) foundLines(c *Canvas) {
 		return
 	}
 	all := w.m.wallsOf(w.room)
-	behind := func(x *geometry.FoundPoint) bool { return x.Room != w.room.ID }
-	here := func(x *geometry.FoundPoint) bool {
+	on := func(o *roomWall, at p2) bool {
+		own := plane.SegmentDistance(at, o.p, o.q)
+		return own < onWall && !slices.ContainsFunc(all, func(x *roomWall) bool { return plane.SegmentDistance(at, x.p, x.q) < own-1 })
+	}
+	// behind: seen from the other side, and whoever drills deep enough from here meets it as well. A thin wall that juts
+	// into a room has the same room on both sides.
+	behind := func(x *geometry.FoundPoint) bool {
 		at := x.P.Plan()
-		if behind(x) { // seen from the other side, and whoever drills deep enough from here meets it as well
-			s, depth := w.frame.s(at), w.frame.depth(at)
-			return x.Room != "" && x.Storey == w.room.Storey && s >= 0 && s <= w.length() && depth > 0 && depth <= inWall
+		s, depth := w.frame.s(at), w.frame.depth(at)
+		if x.Room == "" || x.Storey != w.room.Storey || s < 0 || s > w.length() || depth <= 0 || depth > inWall {
+			return false
 		}
-		own := plane.SegmentDistance(at, w.p, w.q)
-		return own < onWall && !slices.ContainsFunc(all, func(o *roomWall) bool { return plane.SegmentDistance(at, o.p, o.q) < own-1 })
+		return x.Room != w.room.ID || !on(w, at) && slices.ContainsFunc(all, func(o *roomWall) bool { return o.u.Dot(w.u) < -0.7 && on(o, at) })
+	}
+	here := func(x *geometry.FoundPoint) bool {
+		return x.Room == w.room.ID && on(w, x.P.Plan()) || behind(x)
 	}
 	top := cmp.Or(w.room.ClearHeight.Max, 2500)
 	for _, f := range w.m.g.Found {
@@ -125,7 +132,7 @@ func (w *roomWall) foundLines(c *Canvas) {
 		}
 		var first *p2
 		var heights []string
-		on, other := false, false
+		open, other := false, false
 		// stub shows where a line goes on that nobody has followed; the direction is the one it has here
 		stub := func(end, from *geometry.FoundPoint) {
 			a, b := at(end), at(from)
@@ -172,12 +179,12 @@ func (w *roomWall) foundLines(c *Canvas) {
 				draw(line, p, next)
 			}
 			if !before && (i > 0 || f.OpenStart) {
-				if on = true; after {
+				if open = true; after {
 					stub(x, f.Points[i+1])
 				}
 			}
 			if !after && (i+1 < len(f.Points) || f.OpenEnd) {
-				if on = true; before {
+				if open = true; before {
 					stub(x, f.Points[i-1])
 				}
 			}
@@ -185,7 +192,7 @@ func (w *roomWall) foundLines(c *Canvas) {
 		if first == nil {
 			continue
 		}
-		text := w.m.foundLabel(f, heights, on)
+		text := w.m.foundLabel(f, heights, open)
 		if other {
 			text += " · " + w.m.t.word["found_behind"]
 		}

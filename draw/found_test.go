@@ -107,6 +107,40 @@ func TestTheSheetOfTheRoomBehindWarnsToo(t *testing.T) {
 	}
 }
 
+// A thin wall that juts into a room has that room on both faces. What was seen on one face is met from the other as well,
+// and stays off the walls that only meet it at a corner.
+func TestFoundLineInAWallThatJutsIntoTheRoom(t *testing.T) {
+	g := load(t, "detached-house")
+	i := slices.IndexFunc(g.Rooms, func(r *geometry.Room) bool { return r.ID == "r-kitchen" })
+	kitchen := *g.Rooms[i]
+	low, high := kitchen.Polygon[0], kitchen.Polygon[0]
+	for _, p := range kitchen.Polygon {
+		low, high = p2{min(low[0], p[0]), min(low[1], p[1])}, p2{max(high[0], p[0]), max(high[1], p[1])}
+	}
+	x := low[0] + 1500
+	kitchen.Polygon = plane.Ring{low, {x, low[1]}, {x, low[1] + 1200}, {x + 100, low[1] + 1200}, {x + 100, low[1]}, {high[0], low[1]}, high, {low[0], high[1]}}
+	g.Rooms[i] = &kitchen
+	at := func(room string, height float64) []*geometry.FoundPoint {
+		return []*geometry.FoundPoint{{P: geometry.Point3{x, low[1] + 700, height}, HeightKnown: true, Storey: "s-ground", Room: room}}
+	}
+	g.Found = []*geometry.Found{{ID: "found-1", Number: 1, Points: at("r-kitchen", 900)}}
+	m := modelOf(t, g, "en", 0)
+	got := map[p2]string{} // by the direction somebody looks in who stands before the wall
+	for _, w := range m.wallsOf(m.room["r-kitchen"]) {
+		c := newCanvas(20, m.numbers)
+		w.foundLines(c)
+		for _, item := range c.Flat() {
+			if text, ok := item.(Text); ok {
+				got[w.frame.look] += text.Value
+			}
+		}
+	}
+	want := map[p2]string{{1, 0}: "Found 1 · h 0.90 m", {-1, 0}: "Found 1 · h 0.90 m · seen from the other side"}
+	if !maps.Equal(got, want) {
+		t.Errorf("%v, want %v", got, want)
+	}
+}
+
 // The walls are what people drill into: a line is where it was seen, whole only between places seen on the same wall.
 func TestFoundLinesOnTheWalls(t *testing.T) {
 	g := load(t, "detached-house")
