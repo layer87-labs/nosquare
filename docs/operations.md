@@ -1,6 +1,6 @@
 # Running the server
 
-Everything needed to run an instance on Kubernetes or with Docker Compose. The reasons behind it are in [server.md](server.md).
+Everything needed to run an instance on Kubernetes or with Docker Compose. New to this? Start with [self-hosting](self-hosting.md). The reasons behind it are in [server.md](server.md).
 
 An instance is one container and one PostgreSQL database. Nothing else is stored anywhere: no volume, no cache, no queue.
 

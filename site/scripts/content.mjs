@@ -18,6 +18,8 @@ const fail = (text) => {
 
 /** Source file in the repository -> page. The order in the sidebar is in astro.config.mjs. */
 const PAGES = {
+  'docs/why.md': { slug: 'why', description: 'Your own AI instead of a chat, text files instead of a closed format, and what we say no to.' },
+  'docs/self-hosting.md': { slug: 'self-hosting', description: 'Which way for whom, what a server needs, what to watch, and a checklist before you open it to everybody.' },
   'docs/data-model.md': { slug: 'data-model', description: 'Observations, model and derived geometry: what is stored, and why.' },
   'docs/geometry-format.md': { slug: 'geometry-format', title: 'Geometry format', description: 'geometry.json, the contract between the core and every view.' },
   'docs/from-drawings.md': { slug: 'from-drawings', title: 'From construction drawings', description: 'New buildings: rooms, walls and openings from the dimension chains of a drawing, and what check says about them.' },

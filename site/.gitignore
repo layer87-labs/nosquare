@@ -7,6 +7,8 @@ public/viewer/
 public/measuring-sheet.pdf
 public/sheets/
 src/content/docs/reference/operations.md
+src/content/docs/reference/why.md
+src/content/docs/reference/self-hosting.md
 src/generated/
 src/content/docs/reference/images/
 src/content/docs/reference/accuracy-study.md
