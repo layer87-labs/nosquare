@@ -132,12 +132,16 @@ func (p *position) box(width, depth float64) plane.Ring {
 	return plane.Rectangle(p.position.Plan(), p.u, p.n, [2]float64{-width / 2, width / 2}, [2]float64{0, depth})
 }
 
-// storeysBetween lists the storeys from the one that contains the lower height to the one with the upper.
+// storeysBetween lists the storeys from the one that contains the lower height to the one with the upper. A
+// storey whose height nobody knows contains nothing for its height, it is only passed on the way to a higher one.
 func (w *work) storeysBetween(low, high, tolerance float64) []string {
 	var ids []string
 	first, last := 0, 0
 	for i, s := range w.b.Storeys {
 		ids = append(ids, s.ID)
+		if !w.levelKnown(s.ID) {
+			continue
+		}
 		z := w.elevation(s.ID) - tolerance
 		if z <= low {
 			first = i

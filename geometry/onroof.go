@@ -157,7 +157,7 @@ func within(r plane.Ring, p Point2, distance float64) bool {
 func (w *work) roomBelow(at Point3) *string {
 	for _, s := range slices.Backward(w.b.Storeys) {
 		for _, r := range s.Rooms {
-			if ring, ok := w.rings[r.ID]; ok && !w.b.Registry.Outdoor(r.Type) && ring.Contains(at.Plan()) && w.floorZ(r.ID, at.Plan()) < at[2] {
+			if ring, ok := w.rings[r.ID]; ok && !w.b.Registry.Outdoor(r.Type) && ring.Contains(at.Plan()) && w.floorKnown(r.ID) && w.floorZ(r.ID, at.Plan()) < at[2] {
 				return &r.ID
 			}
 		}
@@ -194,7 +194,7 @@ func (w *work) windowFromRoom(e *building.Element, width float64, result *Elemen
 	if height != nil {
 		sill = height.number()
 	}
-	if !w.known(ends[:]...) || total == 0 && (offset == nil || height == nil) {
+	if !w.known(ends[:]...) || !w.floorKnown(room) || total == 0 && (offset == nil || height == nil) {
 		return nil, Point2{}
 	}
 	a, c := w.xy[ends[0]], w.xy[ends[1]]

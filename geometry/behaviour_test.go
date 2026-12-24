@@ -491,3 +491,66 @@ func TestPartlyMeasuredRoomSaysWhatIsMissing(t *testing.T) {
 		t.Errorf("one side: %+v", r.Geometry.Rooms[0].Measured)
 	}
 }
+
+// A storey whose height nobody knows is not at the height of the datum: nothing belongs to it for its height, and what is
+// there stays where it was.
+func TestAStoreyWithoutAHeightTakesNothingFromTheOthers(t *testing.T) {
+	storeys := func(g *geometry.Geometry) map[string][]string {
+		result := map[string][]string{}
+		for _, e := range g.Elements {
+			result[e.ID] = e.Storeys
+		}
+		for _, s := range g.Systems {
+			for _, n := range s.Nodes {
+				result[n.ID] = []string{n.Storey}
+			}
+			for _, x := range s.Segments {
+				result[x.ID] = x.Storeys
+			}
+		}
+		return result
+	}
+	_, before := houses.Example(t, "detached-house").Derive()
+	h := houses.Example(t, "detached-house")
+	const upper = `  - {id: "s-upper", name: "Attic storey", names: {de: "Dachgeschoss"}}
+`
+	h.Edit("model/building.yaml", upper, upper+`  - {id: "s-loft", name: "Loft"}
+`)
+	for path, text := range map[string]string{
+		"model/storeys/loft.yaml": `storey: {id: "s-loft", outline: []}
+points: []
+rooms: []
+walls: []
+openings: []
+`,
+		"model/elements/loft.yaml": `points:
+  - {id: "p-ladder-1", kind: "stair"}
+  - {id: "p-ladder-2", kind: "stair"}
+elements:
+  - {id: "e-ladder", type: "core:stair", from: "s-upper", to: "s-loft", construction: "open", flights: [{line: ["p-ladder-1", "p-ladder-2"], risers: 12}]}
+`,
+	} {
+		if err := h.Write(t.Context(), path, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h.Add(houses.Row{"kind": "coordinate", "at": "p-ladder-1", "value": []float64{4000, 4500}},
+		houses.Row{"kind": "coordinate", "at": "p-ladder-2", "value": []float64{6500, 4500}})
+	_, r := h.Derive()
+	was, is := storeys(before.Geometry), storeys(r.Geometry)
+	if was["e-rafters-south"][0] != "s-upper" || was["e-lintel-front-door"][0] != "s-ground" {
+		t.Fatal(was["e-rafters-south"], was["e-lintel-front-door"])
+	}
+	for id, want := range was {
+		if !slices.Equal(is[id], want) {
+			t.Errorf("%s belongs to %v, want %v", id, is[id], want)
+		}
+	}
+	s := stair(t, r.Geometry, "e-ladder")
+	if s.Rise.Value != nil || len(s.Solids) != 0 || len(s.Footprint) != 4 {
+		t.Errorf("a ladder of unknown height rises %v per step, has %d solids and a plan of %d corners", s.Rise.Value, len(s.Solids), len(s.Footprint))
+	}
+	for _, p := range s.WalkingLine {
+		near(t, "the ladder stands on the storey below", p[2], 2800, 0.2)
+	}
+}

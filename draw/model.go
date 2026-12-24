@@ -59,7 +59,7 @@ type band struct {
 // Model is what the drawings read: the geometry with an index, names in one language and the layers of walls as
 // areas. It is read-only after New.
 type Model struct {
-	left []building.Named // storeys and stairs that no drawing shows, see withoutEmptyStoreys
+	left []building.Named // storeys, stairs and lines that no drawing shows, see withoutUnknownHeights
 	gone []string         // the storeys among them
 
 	g        *geometry.Geometry
@@ -109,7 +109,7 @@ func New(ctx context.Context, g *geometry.Geometry, wanted string, precision flo
 	if major, _, _ := strings.Cut(g.Version, "."); !nosquare.IsGeometry(g.Format) || major != "1" {
 		return nil, fault.New(fault.Geometry, "geometry.json", "expected %s version 1.x, got %q", nosquare.GeometryFormat, g.Version)
 	}
-	g, left, gone := withoutEmptyStoreys(g)
+	g, left, gone := withoutUnknownHeights(g)
 	m := &Model{
 		g: g, language: language(wanted), kit: plane.NewKit(ctx), systems: g.Systems,
 		storey: map[string]*geometry.Storey{}, room: map[string]*geometry.Room{}, wall: map[string]*geometry.Wall{},
@@ -150,55 +150,108 @@ func New(ctx context.Context, g *geometry.Geometry, wanted string, precision flo
 	return m, m.kit.Err()
 }
 
-// withoutEmptyStoreys leaves out the storeys whose height nobody knows and that nothing stands on, as in a building
-// that is entered one storey after the other. Any other storey without a height is an error.
-// Stairs that lead to such a storey have no height either and go with it.
-func withoutEmptyStoreys(g *geometry.Geometry) (rest *geometry.Geometry, left []building.Named, gone []string) {
-	used := map[string]bool{}
-	for _, r := range g.Rooms {
-		used[r.Storey] = true
-	}
-	for _, w := range g.Walls {
-		used[w.Storey] = true
-	}
-	for _, o := range g.Openings {
-		used[o.Storey] = true
-		for _, id := range o.Storeys {
-			used[id] = true
-		}
-	}
-	for _, s := range g.Slabs {
-		used[s.Storey] = true
-	}
-	for _, e := range g.Elements {
-		used[e.Storey] = true
-	}
-	for _, y := range g.Systems {
-		for _, n := range y.Nodes {
-			used[n.Storey] = true
-		}
-	}
+// withoutUnknownHeights leaves out the storeys whose height nobody knows, with everything whose height counts from their
+// floor: rooms, walls, what stands there and the lines that end there. What has a height of its own stays, such as a
+// rafter that belongs to such a storey; its sheet is then that of the storey below. Left names the storeys, the stairs
+// that lead to them and the lines.
+func withoutUnknownHeights(g *geometry.Geometry) (rest *geometry.Geometry, left []building.Named, gone []string) {
 	out := *g
-	out.Storeys, out.Stairs = nil, nil
+	out.Storeys = nil
+	instead := map[string]string{} // for what has a height of its own
 	for _, s := range g.Storeys {
-		if s.Elevation.Value == nil && !used[s.ID] {
-			gone, left = append(gone, s.ID), append(left, s.Named)
-		} else {
+		if s.Elevation.Value != nil {
 			out.Storeys = append(out.Storeys, s)
+			continue
+		}
+		gone, left = append(gone, s.ID), append(left, s.Named)
+		if n := len(out.Storeys); n > 0 {
+			instead[s.ID] = out.Storeys[n-1].ID
 		}
 	}
-	if len(out.Storeys) == 0 {
+	if len(gone) == 0 || len(out.Storeys) == 0 {
 		return g, nil, nil
 	}
+	lost := func(storey string) bool { return slices.Contains(gone, storey) }
+	out.Rooms = without(g.Rooms, func(r *geometry.Room) bool { return lost(r.Storey) })
+	out.Walls = without(g.Walls, func(w *geometry.Wall) bool { return lost(w.Storey) })
+	out.Openings = without(g.Openings, func(o *geometry.Opening) bool { return lost(o.Storey) })
+	out.Slabs = without(g.Slabs, func(s *geometry.Slab) bool { return lost(s.Storey) })
+	rooms := map[string]bool{}
+	for _, r := range g.Rooms {
+		rooms[r.ID] = lost(r.Storey)
+	}
+	out.Elements = nil
+	for _, e := range g.Elements {
+		if lost(e.Storey) {
+			if e.Room != nil && rooms[*e.Room] && e.Section == "" { // a member with a cross-section lies between points
+				continue
+			}
+			moved := *e
+			moved.Storey = cmp.Or(instead[e.Storey], out.Storeys[0].ID)
+			e = &moved
+		}
+		out.Elements = append(out.Elements, e)
+	}
+	out.Stairs = nil
 	for _, s := range g.Stairs {
-		if slices.Contains(gone, s.From) || slices.Contains(gone, s.To) {
+		if lost(s.From) || lost(s.To) {
 			left = append(left, s.Named)
 		} else {
 			out.Stairs = append(out.Stairs, s)
 		}
 	}
+	nodes := map[string]bool{}
+	for _, y := range g.Systems {
+		for _, n := range y.Nodes {
+			nodes[n.ID] = n.Ground == nil && lost(n.Storey)
+		}
+	}
+	for _, p := range g.Points { // that a line passes
+		nodes[p.ID] = nodes[p.ID] || p.Storey != nil && lost(*p.Storey)
+	}
+	out.Systems = nil
+	for _, y := range g.Systems {
+		system := *y
+		system.Nodes = without(y.Nodes, func(n *geometry.Node) bool { return nodes[n.ID] })
+		system.Segments = without(y.Segments, func(s *geometry.Segment) bool {
+			from, _, _ := strings.Cut(s.From, "/")
+			to, _, _ := strings.Cut(s.To, "/")
+			return nodes[from] || nodes[to] || slices.ContainsFunc(s.Points, func(p *string) bool { return p != nil && nodes[*p] })
+		})
+		if len(system.Segments) < len(y.Segments) {
+			left = append(left, y.Named)
+		}
+		out.Systems = append(out.Systems, &system)
+	}
+	out.Found, out.FoundUnplaced = nil, slices.Clone(g.FoundUnplaced)
+	for _, f := range g.Found {
+		line := *f
+		line.Points = nil
+		for i, p := range f.Points {
+			if !lost(p.Storey) {
+				point := *p
+				point.Joined = p.Joined && i+1 < len(f.Points) && !lost(f.Points[i+1].Storey)
+				line.Points = append(line.Points, &point)
+				continue
+			}
+			unplaced := geometry.FoundUnplaced{ID: f.ID, Number: f.Number, Storey: p.Storey, Room: p.Room, RoomName: p.Room}
+			for _, r := range g.Rooms {
+				if r.ID == p.Room && r.Name != nil {
+					unplaced.RoomName = *r.Name
+				}
+			}
+			if !slices.Contains(out.FoundUnplaced, unplaced) {
+				out.FoundUnplaced = append(out.FoundUnplaced, unplaced)
+			}
+		}
+		if len(line.Points) > 0 {
+			out.Found = append(out.Found, &line)
+		}
+	}
 	return &out, left, gone
 }
+
+func without[T any](all []T, out func(T) bool) []T { return slices.DeleteFunc(slices.Clone(all), out) }
 
 // leftOut are the notes about what a drawing cannot show because nobody knows how high it is, or where.
 func (m *Model) leftOut() []string {

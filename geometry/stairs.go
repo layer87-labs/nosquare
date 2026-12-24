@@ -44,8 +44,15 @@ func (w *work) stair(e *building.Element) *Stair {
 		return nil
 	}
 	low, high := w.elevation(e.From), w.elevation(e.To)
+	reaches := w.levelKnown(e.From) && w.levelKnown(e.To)
+	if !reaches { // nobody knows how high it rises: it stays flat on the floor that is known, and has no body
+		if !w.levelKnown(e.From) {
+			low = high
+		}
+		high = low
+	}
 	raw := e.Reference == "raw"
-	if raw {
+	if raw && reaches {
 		below, above := w.storeyBuildUp(e.From), w.storeyBuildUp(e.To)
 		if below == nil || above == nil {
 			w.skip(e.ID, "raw_height_not_convertible", e.ID)
@@ -59,7 +66,8 @@ func (w *work) stair(e *building.Element) *Stair {
 		low: low, high: high, z: low,
 	}
 	setting, stringers := e.Props["core.risers"], e.Props["core.stringers"]
-	if e.Construction == "open" || setting == "open" || stringers == "one" || stringers == "two" {
+	if !reaches {
+	} else if e.Construction == "open" || setting == "open" || stringers == "one" || stringers == "two" {
 		b.closed, b.strings = setting == "closed", 2
 		switch stringers {
 		case "none":
@@ -103,6 +111,9 @@ func (w *work) stair(e *building.Element) *Stair {
 	}
 	height := orUnknown(w.storeyHeight(e.From))
 	result.Rise = rounded(b.rise, height.uncertainty()/float64(risers), height.Provenance, height.Determined, 1)
+	if !reaches {
+		result.Solids, result.Rise = nil, unknown()
+	}
 	if counted > 0 {
 		result.Going = quantity(going/float64(counted), w.plan.Sigma(ids[0])/float64(risers), result.Provenance)
 	} else {

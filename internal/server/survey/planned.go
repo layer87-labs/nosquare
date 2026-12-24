@@ -246,12 +246,10 @@ func floors(b *building.Building, g *geometry.Geometry, lang string, name func(s
 	var result []Floor
 	storeys := slices.Clone(g.Storeys)
 	slices.SortFunc(storeys, func(a, b *geometry.Storey) int { return a.Order - b.Order })
-	level := map[string]float64{}
+	level := map[string]*float64{}
 	index := map[string]int{}
 	for _, s := range storeys {
-		if s.Elevation.Value != nil {
-			level[s.ID] = *s.Elevation.Value
-		}
+		level[s.ID] = s.Elevation.Value
 		index[s.ID] = len(result)
 		result = append(result, Floor{Ground: s.Order == 0 && g.Site != nil, ID: s.ID, Name: said(s.Names, s.Name, s.ID), Rooms: []FloorRoom{}, Devices: []FloorDevice{}, Lines: []FloorLine{}})
 	}
@@ -334,7 +332,7 @@ func floors(b *building.Building, g *geometry.Geometry, lang string, name func(s
 			}
 			from, _, _ := strings.Cut(x.From, "/")
 			to, _, _ := strings.Cut(x.To, "/")
-			line := func(floor float64) FloorLine {
+			line := func(floor *float64) FloorLine {
 				l := FloorLine{ID: x.ID, Type: x.Type, Name: said(x.Names, x.Name, ""), Planned: x.State == building.Planned, System: s.Type, Color: color(s.Type), From: from, To: to}
 				l.Conduit, _ = x.Props["site.conduit"].(string)
 				if sizes, ok := x.Props["core.size"].([]any); ok && len(sizes) == 1 {
@@ -352,8 +350,8 @@ func floors(b *building.Building, g *geometry.Geometry, lang string, name func(s
 					}
 					if i < len(x.Ground) && x.Ground[i] != nil {
 						p.Depth, p.Out = x.Ground[i].Depth, true
-					} else {
-						h := at[2] - floor
+					} else if floor != nil {
+						h := at[2] - *floor
 						p.Height = &h
 					}
 					l.Points = append(l.Points, p)
@@ -366,7 +364,7 @@ func floors(b *building.Building, g *geometry.Geometry, lang string, name func(s
 				}
 			}
 			if len(x.Ground) > 0 && slices.ContainsFunc(x.Ground, func(p *geometry.Ground) bool { return p != nil }) {
-				plot.Lines = append(plot.Lines, line(0))
+				plot.Lines = append(plot.Lines, line(new(float64)))
 			}
 		}
 	}

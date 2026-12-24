@@ -133,6 +133,9 @@ func (w *work) member(e *building.Element, openings map[string]*Opening) *Elemen
 // floorAbove is the level of the floor for a height in its build-up, down to the raw slab, otherwise the height itself.
 func (w *work) floorAbove(z float64) float64 {
 	for _, s := range w.b.Storeys {
+		if !w.levelKnown(s.ID) {
+			continue
+		}
 		thickness := floorBuildUp
 		if q := w.storeyBuildUp(s.ID); q != nil {
 			thickness = q.number()
@@ -150,7 +153,7 @@ func (w *work) withoutEaves(storeys []string, a, c Point3) []string {
 	if a[2] > c[2] {
 		a, c = c, a
 	}
-	for len(storeys) > 1 {
+	for len(storeys) > 1 && w.levelKnown(storeys[1]) {
 		ceiling := w.elevation(storeys[1])
 		inside := false
 		const steps = 50

@@ -101,7 +101,7 @@ An object that cannot be placed at all is left out; `derived/report.json` and `n
 | `roofs` | planes with top surface and underside, and `holes` for roof windows |
 | `solar` | since 1.7: solar panels on the planes |
 | `around` | since 1.7: what stands next door; part of no quantity |
-| `stairs` | risers, rise, going, walking line, one solid per step and landing |
+| `stairs` | risers, rise, going, walking line, one solid per step and landing. Where the height of one of the two storeys is not known, `rise` has no value, `solids` is empty and the walking line lies flat on the other floor |
 | `elements` | columns, beams, joists, chimneys, lifts, fixtures: a box or a set of solids |
 | `slab_openings` | holes in slabs that belong to no stair; everything is already cut, the outline is for plans |
 | `systems` | one entry per network: `nodes`, `segments`, `controls` |

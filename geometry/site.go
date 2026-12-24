@@ -110,6 +110,9 @@ func (w *work) houseOnGround() plane.Shape {
 	ground := w.dims.number(w.b.Info.ID, "ground", 0)
 	var parts []plane.Ring
 	for _, s := range w.out.Storeys {
+		if !s.Elevation.known() {
+			continue
+		}
 		low := s.Elevation.number()
 		high := low + 2500
 		if s.Height.known() {

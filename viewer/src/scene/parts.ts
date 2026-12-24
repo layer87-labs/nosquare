@@ -187,12 +187,12 @@ export function buildParts(model: Model): PartInput[] {
 
   /** What passes several storeys is cut at their floors, so that each storey shows its own piece. */
   const storeyPieces = (solids: Solid[], levels: number[]): [number, Solid[]][] => {
-    const sorted = [...levels].sort((a, b) => a - b);
-    const floor = (k: number) => model.storey(model.storeyIds[k])?.elevation.value ?? 0;
+    // Where a storey without a height would begin nobody knows: its piece stays with the storey below.
+    const sorted = [...levels].sort((a, b) => a - b).filter((l, i) => i === 0 || model.floorOf(l) !== null);
     return sorted
       .map((l, i): [number, Solid[]] => {
-        const low = i === 0 ? -Infinity : floor(l);
-        const high = i === sorted.length - 1 ? Infinity : floor(l + 1);
+        const low = i === 0 ? -Infinity : model.floorOf(l)!;
+        const high = i === sorted.length - 1 ? Infinity : model.floorAbove(l);
         return [l, sorted.length === 1 ? solids : solids.map((s) => clampSolid(s, low, high)).filter((s) => s !== null)];
       })
       .filter(([, piece]) => piece.length > 0);

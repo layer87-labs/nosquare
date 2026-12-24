@@ -380,11 +380,10 @@ export class Engine {
   /** Pipes run on through floors: a storey shown alone ends at its own floor and the next one. */
   private get storeyPlanes(): Plane[] {
     if (this.level === null) return [];
-    const ids = this.model.storeyIds;
     const planes: Plane[] = [];
-    const floor = (i: number) => this.model.storey(ids[i])?.elevation.value ?? 0;
-    if (this.level < ids.length - 1) planes.push({ normal: [0, 0, 1], d: floor(this.level + 1) + 4 });
-    if (this.level > 0) planes.push({ normal: [0, 0, -1], d: 400 - floor(this.level) });
+    const [floor, above] = [this.model.floorOf(this.level), this.model.floorAbove(this.level)];
+    if (floor !== null && above !== Infinity) planes.push({ normal: [0, 0, 1], d: above + 4 });
+    if (this.level > 0 && floor !== null) planes.push({ normal: [0, 0, -1], d: 400 - floor });
     return planes;
   }
 

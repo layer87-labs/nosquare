@@ -211,8 +211,20 @@ func (w *work) solution(point string) *solve.Solution {
 	return w.plan
 }
 
+// elevation is the level of the floor of a storey, 0 when nobody knows it: ask levelKnown before it decides anything.
 func (w *work) elevation(storey string) float64 {
 	return r1(w.heights.values[heightVar{level, storey}])
+}
+
+func (w *work) levelKnown(storey string) bool { return w.heights.determined[heightVar{level, storey}] }
+
+// floorKnown reports whether the height of the floor of a room is known, by itself or with that of its storey.
+func (w *work) floorKnown(room string) bool {
+	if w.levelKnown(w.b.Owner(room)) {
+		return true
+	}
+	_, complete := w.vertexHeights(w.b.Room(room), floor)
+	return complete
 }
 
 func (w *work) nextStorey(storey string) string {

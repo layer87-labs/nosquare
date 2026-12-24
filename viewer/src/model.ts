@@ -183,10 +183,24 @@ export class Model {
   /** Storey index of a height; what runs in the floor build-up or the ceiling void belongs to the storey below. */
   levelAt(z: number): number {
     let level = 0;
-    this.storeyIds.forEach((id, i) => {
-      if (z >= (this.storey(id)?.elevation.value ?? 0) - 130) level = i;
+    this.storeyIds.forEach((_, i) => {
+      if (z >= (this.floorOf(i) ?? Infinity) - 130) level = i;
     });
     return level;
+  }
+
+  /** Height of the floor of a storey, null when nobody knows it. */
+  floorOf(level: number): number | null {
+    return this.storey(this.storeyIds[level] ?? null)?.elevation.value ?? null;
+  }
+
+  /** Height of the next floor above a storey that is known, Infinity when there is none. */
+  floorAbove(level: number): number {
+    for (let i = level + 1; i < this.storeyIds.length; i++) {
+      const floor = this.floorOf(i);
+      if (floor !== null) return floor;
+    }
+    return Infinity;
   }
 
   storey(id: string | null) {

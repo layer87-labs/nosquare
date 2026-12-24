@@ -295,7 +295,7 @@ func (w *work) extent(storey string, wall *building.Wall) *extent {
 		}
 	}
 	// how high the next storey lies may not be known yet; the wall then ends at its ceiling
-	if next := w.nextStorey(storey); next != "" && w.heights.determined[heightVar{level, next}] {
+	if next := w.nextStorey(storey); next != "" && w.levelKnown(next) {
 		e.upper = pointer(w.elevation(next))
 		if e.top == "roof" && e.external {
 			e.above = union(w, w.outlines[next])
