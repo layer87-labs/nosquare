@@ -1069,3 +1069,5 @@
 "%s, seen %s away": "%s, gesehen in %s Entfernung"
 "a new box needs a name": "ein neuer Kasten braucht einen Namen"
 "no such wall": "diese Wand gibt es nicht"
+"this number is in the box already: %s": "diese Nummer gibt es im Kasten schon: %s"
+"the name of the box is too long": "der Name des Kastens ist zu lang"

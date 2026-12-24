@@ -50,7 +50,7 @@ func (s *Server) boardEditPage(w http.ResponseWriter, r *http.Request, c *call) 
 	for _, kind := range boardEditKinds {
 		kinds = append(kinds, [2]string{kind, i18n.T(c.language, "boardedit.kind_"+kind)})
 	}
-	data, err := json.Marshal(map[string]any{"building": b.ID, "head": b.HeadID, "there": answer, "text": words,
+	data, err := json.Marshal(map[string]any{"building": b.ID, "account": c.person.ID, "head": b.HeadID, "there": answer, "text": words,
 		"kinds": kinds, "wanted": line(r.URL.Query().Get("board"), 200)})
 	if err != nil {
 		return err

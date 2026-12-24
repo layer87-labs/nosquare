@@ -20,7 +20,9 @@ if (root) {
 
   let draft = null; // { head, box: node or '', name, room, wall, rows, modules, devices, removed, selected, row }
   let old = null; // a draft made on an older version of the building
-  const key = (box) => `nosquare.board.${data.building}.${box || 'new'}`;
+  const key = (box) => `nosquare.board.${data.account}.${data.building}.${box || 'new'}`;
+  // left over from a save that was refused; only the save of this page may drop a draft
+  try { sessionStorage.removeItem('nosquare.board.sent'); } catch { /* storage is off */ }
   const store = {
     get: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
     set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* no room: the page still works */ } },
@@ -29,8 +31,35 @@ if (root) {
   const fresh = (node) => {
     const have = there.boxes.find((b) => b.node === node);
     return { head: data.head, box: have?.node ?? '', name: have?.name ?? t.name_default, room: there.rooms[0]?.id ?? '', wall: 0,
-      rows: have?.rows || 0, modules: have?.modules || 12, removed: [], selected: null, row: 1, dirty: false,
+      rows: have?.rows || 0, modules: have?.modules || 12, sized: [], removed: [], selected: null, row: 1, dirty: false,
       devices: (have?.devices ?? []).map((d) => ({ ...d })) };
+  };
+  // what has been touched is all that is sent for a device that was there, so that what others have written stays
+  const touch = (d, field) => { d.edited = true; d.touched = [...new Set([...(d.touched ?? []), field])]; };
+  // A draft made on an older version, laid over the box as it is now: new devices stay new, of the others only what was
+  // touched here, and what somebody else has taken out stays out.
+  const rebased = (kept) => {
+    draft = { ...fresh(kept.box), name: kept.name, room: kept.room, wall: kept.wall, row: kept.row, sized: kept.sized ?? [], dirty: true };
+    for (const field of draft.sized) draft[field] = kept[field];
+    draft.removed = kept.removed.filter((id) => draft.devices.some((d) => d.id === id));
+    draft.devices = draft.devices.filter((d) => !draft.removed.includes(d.id));
+    for (const mine of kept.devices) {
+      const there = mine.id && draft.devices.find((d) => d.id === mine.id);
+      if (there) {
+        for (const field of mine.touched ?? []) { there[field] = mine[field]; touch(there, field); }
+      } else if (mine.added) {
+        const d = { ...mine };
+        // its place may be taken meanwhile
+        if (inRow(d.row).some((o) => d.slot < o.slot + widthOf(o) && o.slot < d.slot + widthOf(d))) place(d);
+        draft.devices.push(d);
+      }
+    }
+    draft.rows = Math.max(draft.rows, ...draft.devices.map((d) => d.row));
+  };
+  // behind the last one of the row, or in the next row with room
+  const place = (d) => {
+    while (endOf(d.row) + widthOf(d) > draft.modules + 1 && endOf(d.row) > 1 && d.row < 20) d.row++;
+    d.slot = endOf(d.row);
   };
   const open = (node) => {
     draft = fresh(node);
@@ -57,28 +86,24 @@ if (root) {
   const add = (usual, other) => {
     const [poles, neutral, width] = USUAL[usual] ?? [1, false, 1];
     const kind = usual === 'breaker3' ? 'breaker' : usual === 'other' ? other : usual;
-    let row = draft.row;
-    if (endOf(row) + width > draft.modules + 1 && endOf(row) > 1) {
-      while (row <= draft.rows && endOf(row) + width > draft.modules + 1) row++;
-      draft.rows = Math.max(draft.rows, row);
-    }
-    if (row > 20) return;
-    const d = { kind, row, slot: endOf(row), width, label: '', text: '', state: 'assumed', added: true, edited: true, n: Date.now() + Math.random() };
+    const d = { kind, row: draft.row, slot: 1, width, label: '', text: '', state: 'assumed', added: true, edited: true, n: Date.now() + Math.random() };
+    place(d);
+    draft.rows = Math.max(draft.rows, d.row);
     if (poles) Object.assign(d, { poles, neutral });
     if (kind === 'breaker' || kind === 'rcbo') Object.assign(d, { label: nextLabel('F'), rating: last(kind, 'rating') ?? 16, characteristic: last(kind, 'characteristic') ?? 'B' });
     if (kind === 'rcd') Object.assign(d, { label: nextLabel('Q'), rating: last(kind, 'rating') ?? 40, residual_ma: last(kind, 'residual_ma') ?? 30 });
     if (kind === 'main_switch') Object.assign(d, { label: nextLabel('Q'), rating: last(kind, 'rating') ?? 63 });
     draft.devices.push(d);
-    draft.row = row;
+    draft.row = d.row;
     draft.selected = ident(d);
     changed();
   };
   const ident = (d) => d.id ?? String(d.n);
-  const edit = (d, field, value) => { d[field] = value; d.edited = true; changed(); };
+  const edit = (d, field, value) => { d[field] = value; touch(d, field); changed(); };
   // without drawing the page anew: the keyboard stays, and a tap on a button that ends the typing is not lost
   const typed = (d, field, value) => {
     d[field] = value;
-    d.edited = true;
+    touch(d, field);
     draft.dirty = true;
     store.set(key(draft.box), draft);
     root.querySelector('.cabinet')?.replaceWith(box());
@@ -137,7 +162,7 @@ if (root) {
       choose([...new Set([1, 2, 3, 4, 6, 8, widthOf(d)])].sort((a, b) => a - b).map((w) => [String(w), String(w)]), String(widthOf(d)), (v) => {
         // what follows in the row moves along
         const by = Number(v) - widthOf(d);
-        for (const o of inRow(d.row)) if (o !== d && o.slot > d.slot) { o.slot = Math.max(d.slot + Number(v), o.slot + by); o.edited = true; }
+        for (const o of inRow(d.row)) if (o !== d && o.slot > d.slot) { o.slot = Math.max(d.slot + Number(v), o.slot + by); touch(o, 'slot'); }
         edit(d, 'width', Number(v));
       }, t.width),
       el('div', { class: 'pair' },
@@ -158,8 +183,8 @@ if (root) {
 
   const sizes = () => el('section', { class: 'card sizes' },
     choose(Array.from({ length: 8 }, (_, i) => [String(i + 1), String(i + 1)]).concat(draft.rows > 8 ? [[String(draft.rows), String(draft.rows)]] : []), String(draft.rows || 2),
-      (v) => { draft.rows = Math.max(Number(v), ...draft.devices.map((d) => d.row)); draft.row = Math.min(draft.row, draft.rows); changed(); }, t.rows),
-    choose([...new Set([8, 12, 13, 14, 18, 24, draft.modules])].sort((a, b) => a - b).map((m) => [String(m), String(m)]), String(draft.modules), (v) => { draft.modules = Number(v); changed(); }, t.modules));
+      (v) => { draft.rows = Math.max(Number(v), ...draft.devices.map((d) => d.row)); draft.row = Math.min(draft.row, draft.rows); draft.sized = [...new Set([...draft.sized, 'rows'])]; changed(); }, t.rows),
+    choose([...new Set([8, 12, 13, 14, 18, 24, draft.modules])].sort((a, b) => a - b).map((m) => [String(m), String(m)]), String(draft.modules), (v) => { draft.modules = Number(v); draft.sized = [...new Set([...draft.sized, 'modules'])]; changed(); }, t.modules));
 
   function draw() {
     const started = draft.rows > 0;
@@ -167,10 +192,10 @@ if (root) {
     const parts = [
       old && el('div', { class: 'notice' }, el('p', {}, t.draft_old),
         el('div', { class: 'pair' },
-          el('button', { type: 'button', class: 'btn', onclick: () => { draft = { ...old, head: data.head }; old = null; changed(); } }, t.draft_use),
+          el('button', { type: 'button', class: 'btn', onclick: () => { rebased(old); old = null; changed(); } }, t.draft_use),
           el('button', { type: 'button', class: 'btn', onclick: () => { store.drop(key(draft.box)); old = null; draw(); } }, t.discard))),
       setup(), sizes(),
-      !started && el('button', { type: 'button', class: 'btn primary', onclick: () => { draft.rows = 2; changed(); } }, t.start),
+      !started && el('button', { type: 'button', class: 'btn primary', onclick: () => { draft.rows = 2; draft.sized = ['rows']; changed(); } }, t.start),
       started && box(),
       started && !chosen && el('section', { class: 'card' },
         el('h2', {}, `${t.add} · ${t.row} ${draft.row}`),
@@ -186,13 +211,13 @@ if (root) {
       } }, t.discard),
     ];
     const at = scrollY;
-    root.replaceChildren(...parts.filter(Boolean));
+    root.replaceChildren(...(old ? parts.slice(0, 1) : parts).filter(Boolean));
     scrollTo(0, at);
-    form.hidden = !started;
+    form.hidden = !started || Boolean(old);
   }
 
   form.addEventListener('submit', (event) => {
-    const bad = draft.devices.find(twice);
+    const bad = draft.devices.find((d) => d.added && twice(d)) ?? draft.devices.find(twice); // the one typed here
     if (bad) {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -200,15 +225,19 @@ if (root) {
       draw();
       return;
     }
-    const send = { board: draft.box || draft.name.trim() || t.name_default, rows: Math.max(draft.rows, 1, ...draft.devices.map((d) => d.row)), modules: draft.modules,
-      remove: draft.removed,
+    const send = { board: draft.box || draft.name.trim() || t.name_default, remove: draft.removed,
       devices: draft.devices.filter((d) => d.edited).map((d) => {
         const out = {};
-        for (const f of ['id', 'kind', 'label', 'text', 'row', 'slot', 'width', 'poles', 'neutral', 'rating', 'characteristic', 'residual_ma', 'circuits', 'state']) {
+        const fields = d.added ? ['kind', 'label', 'text', 'row', 'slot', 'width', 'poles', 'neutral', 'rating', 'characteristic', 'residual_ma', 'circuits', 'state'] : ['id', ...d.touched];
+        for (const f of fields) {
           if (d[f] !== undefined) out[f] = d[f];
         }
         return out;
       }) };
+    // of the size only what was chosen here, or what the devices need
+    const needed = Math.max(1, ...draft.devices.map((d) => d.row));
+    if (!draft.box || draft.sized.includes('rows') || needed > (there.boxes.find((b) => b.node === draft.box)?.rows ?? 0)) send.rows = Math.max(draft.rows, needed);
+    if (!draft.box || draft.sized.includes('modules')) send.modules = draft.modules;
     if (!draft.box) {
       const room = there.rooms.find((r) => r.id === draft.room);
       send.new = { room: draft.room, edge: room?.walls[draft.wall]?.edge };

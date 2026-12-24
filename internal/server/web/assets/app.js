@@ -46,6 +46,13 @@
     for (const time of document.querySelectorAll('time[datetime]')) time.textContent = format.format(new Date(time.dateTime));
   });
 
+  // signing out takes the drafts of boards with it: the next person at this computer must not read them
+  document.addEventListener('submit', (event) => {
+    if (event.target.getAttribute('action') !== '/sign-out') return;
+    try {
+      for (const k of Object.keys(localStorage)) if (k.startsWith('nosquare.board.')) localStorage.removeItem(k);
+    } catch { /* storage is off */ }
+  });
   document.addEventListener('submit', (event) => {
     const question = event.submitter?.dataset.confirm;
     if (question && !confirm(question)) return event.preventDefault();

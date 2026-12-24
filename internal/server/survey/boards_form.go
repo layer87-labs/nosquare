@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/canon"
@@ -123,6 +124,9 @@ func (j *job) boardForm(ctx context.Context, now *state) (*Result, error) {
 			return nil, err
 		}
 	}
+	if err := onlyNewLabels(at.b, args.BoardWriteArgs); err != nil {
+		return nil, err
+	}
 	after, c, err := j.writeBoard(ctx, at, args.BoardWriteArgs)
 	if err != nil {
 		return nil, err
@@ -133,13 +137,44 @@ func (j *job) boardForm(ctx context.Context, now *state) (*Result, error) {
 	return j.changedTo(now, after, c)
 }
 
+// onlyNewLabels refuses a new device of the form whose number is in the box already. writeBoard would take the label
+// for that device and change it, which is right for somebody who dictates and wrong for a draft made before that
+// device was written down.
+func onlyNewLabels(b *building.Building, args BoardWriteArgs) error {
+	node, err := namedNode(b, args.Board)
+	if err != nil {
+		return err
+	}
+	have := b.Board(node)
+	if have == nil {
+		return nil
+	}
+	for _, given := range args.Devices {
+		if given.ID != "" || given.Label == nil || *given.Label == "" {
+			continue
+		}
+		for _, d := range have.Devices {
+			// one that is taken out or gets another number in the same call gives its number free
+			freed := slices.Contains(args.Remove, d.ID) || slices.ContainsFunc(args.Devices, func(o DeviceArgs) bool {
+				return o.ID == d.ID && o.Label != nil && !strings.EqualFold(*o.Label, d.Label)
+			})
+			if strings.EqualFold(d.Label, *given.Label) && !freed {
+				return fault.New(fault.Usage, d.Label, "this number is in the box already: %s", d.Label)
+			}
+		}
+	}
+	return nil
+}
+
 // placeBox adds the node of a box to the electrical supply, on a wall of a room.
 func (j *job) placeBox(ctx context.Context, now *state, name string, where NewBox) (string, *state, error) {
 	if name = strings.TrimSpace(name); name == "" {
 		return "", nil, fault.New(fault.Usage, "name", "a new box needs a name")
+	} else if utf8.RuneCountInString(name) > maxBoxName {
+		return "", nil, fault.New(fault.Limit, "name", "the name of the box is too long")
 	}
 	room := now.b.Room(where.Room)
-	if room == nil || !slices.Contains(room.Boundary, where.Edge[0]) || !slices.Contains(room.Boundary, where.Edge[1]) {
+	if room == nil || !isWall(room.Boundary, where.Edge) {
 		return "", nil, fault.New(fault.Ref, where.Room, "no such wall")
 	}
 	e := newEditor(now.files)
@@ -206,6 +241,14 @@ func (j *job) askPurpose(ctx context.Context, now *state, c Change) (*state, err
 		return nil, err
 	}
 	return j.open(ctx, files)
+}
+
+const maxBoxName = 80
+
+// isWall reports whether the two corners follow each other in the boundary.
+func isWall(boundary []string, edge [2]string) bool {
+	i, j := slices.Index(boundary, edge[0]), slices.Index(boundary, edge[1])
+	return i >= 0 && j >= 0 && ((i+1)%len(boundary) == j || (j+1)%len(boundary) == i)
 }
 
 func rank(system string) int {

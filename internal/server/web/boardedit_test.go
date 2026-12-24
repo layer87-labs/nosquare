@@ -77,6 +77,40 @@ func TestBoardEnteredInTheBrowser(t *testing.T) {
 	if a := ada.post(path, values...); a.Status != http.StatusPreconditionFailed {
 		t.Errorf("stale: %d", a.Status)
 	}
+	// Threat: a draft from before brings a new device with a number that somebody else has used meanwhile. It must not
+	// take over that device.
+	f2 := read()
+	node := ""
+	for _, x := range f2.There.Boxes {
+		if x.Name == "Garage box" {
+			node = x.Node
+		}
+	}
+	send := func(board map[string]any) int {
+		t.Helper()
+		data, err := json.Marshal(board)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ada.post(path, "head", read().Head, "board", string(data), "name", "Garage box").Status
+	}
+	if code := send(map[string]any{"board": node, "devices": []map[string]any{{"kind": "breaker", "label": "f1", "text": "garden", "row": 1, "slot": 1, "width": 1}}}); code != http.StatusUnprocessableEntity {
+		t.Errorf("a number twice: %d", code)
+	}
+	if page := ada.get("/buildings/" + house + "/boards").Body; !strings.Contains(page, "sockets") || strings.Contains(page, "garden") {
+		t.Error("the device that was there has changed")
+	}
+	// a corner twice, two corners without a wall between them, a name without end
+	wall := f2.There.Rooms[0].Walls
+	for what, box := range map[string]map[string]any{
+		"one corner": {"board": "B", "new": map[string]any{"room": f2.There.Rooms[0].ID, "edge": []string{wall[0].Edge[0], wall[0].Edge[0]}}},
+		"no wall":    {"board": "B", "new": map[string]any{"room": f2.There.Rooms[0].ID, "edge": []string{wall[0].Edge[0], wall[1].Edge[1]}}},
+		"long name":  {"board": strings.Repeat("x", 81), "new": map[string]any{"room": f2.There.Rooms[0].ID, "edge": wall[0].Edge}},
+	} {
+		if code := send(box); code != http.StatusUnprocessableEntity {
+			t.Errorf("%s: %d", what, code)
+		}
+	}
 	if len(read().There.Boxes) != len(f.There.Boxes)+1 {
 		t.Error("the new box is not offered for changing")
 	}
