@@ -236,10 +236,8 @@ func (w *work) windowFromRoom(e *building.Element, width float64, result *Elemen
 		sigma = math.Hypot(sigma, 1/math.Sqrt(total))
 	}
 	result.Room, result.Sigma = &room, pointer(r1(sigma))
-	result.Provenance, result.Determined = w.weakest(ends[:]...), w.determined(ends[:]...)
-	if len(rows) > 0 {
-		result.Provenance = observation.Weakest(observation.Dominant(rows), result.Provenance)
-	}
+	result.Provenance = observation.Weakest(placedBy(rows, offset, height), w.weakest(ends[:]...))
+	result.Determined = w.determined(ends[:]...)
 	z := w.floorZ(room, start) + sill
 	all := w.slopes()
 	var facets [][]Point3

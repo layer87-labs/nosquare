@@ -114,3 +114,43 @@ func mustRead(t *testing.T, path string) string {
 	}
 	return string(data)
 }
+
+// The hint about the place is about the place, the one about the size about the size.
+func TestWallsSayWhoseNicheWasOnlyTold(t *testing.T) {
+	for _, c := range []struct{ told, want string }{
+		{"", "e-niche-1 from 3000 to 3600, 200 to 700 above the floor\n"},
+		{"offset", "above the floor (place on the wall or above the floor assumed or only told)\n"},
+		{"sill_height", "above the floor (place on the wall or above the floor assumed or only told)\n"},
+		{"depth", "e-niche-1 from 3000 to 3600, 200 to 700 above the floor\n"}, // it is not in the list
+		{"width", "above the floor (width or height assumed or only told)\n"},
+	} {
+		root := house(t, "detached-house")
+		if code, out, err := runMain(t, "", "fixture", "add", root, "--type", "core:niche", "--room", "r-kitchen", "--wall", "2-3", "--from-corner", "2",
+			"--distance", "300", "--edge", "near", "--width", "60", "--height", "50", "--sill", "20", "--depth", "10"); code != 0 {
+			t.Fatal(out, err)
+		}
+		files, err := filepath.Glob(filepath.Join(root, "observations/*.jsonl"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		changed := 0
+		for _, file := range files {
+			lines := strings.Split(mustRead(t, file), "\n")
+			for i, line := range lines {
+				if strings.Contains(line, `"target": "e-niche-1", "param": "`+c.told+`"`) {
+					lines[i] = strings.Replace(line, `"source": "survey"`, `"source": "statement"`, 1)
+					changed++
+				}
+			}
+			if err := os.WriteFile(file, []byte(strings.Join(lines, "\n")), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if (changed == 1) != (c.told != "") {
+			t.Fatalf("%q: %d rows changed", c.told, changed)
+		}
+		if code, out, err := runMain(t, "", "object", "walls", root, "--room", "kitchen"); code != 0 || !strings.Contains(out+"\n", c.want) {
+			t.Errorf("told %q: %d %s%s", c.told, code, out, err)
+		}
+	}
+}
