@@ -59,3 +59,28 @@ func TestDig(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// A line that somebody recorded must not vanish because one of its points was not measured.
+func TestDigNamesLinesWithoutAPlace(t *testing.T) {
+	root := house(t, "detached-house")
+	edit := func(name, old, changed string) {
+		path := filepath.Join(root, name)
+		data, err := os.ReadFile(path)
+		if err != nil || !strings.Contains(string(data), old) {
+			t.Fatalf("%s: %v, %q is not there", name, err, old)
+		}
+		if err := os.WriteFile(path, []byte(strings.Replace(string(data), old, changed, 1)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	edit("model/plot.yaml", "elements:\n", "  - {id: \"p-new\", kind: \"site\"}\nelements:\n")
+	edit("model/systems/rain-water.yaml", `{via: "p-rain-1"}`, `{via: "p-rain-1"}, {via: "p-new"}`)
+	edit("model/plot.yaml", `line: ["p-water-out", "p-water-1", "p-water-2"]`, `line: ["p-water-out", "p-new"]`)
+	for _, lang := range []string{"en", "de"} {
+		var out, errs strings.Builder
+		if code := Main(t.Context(), []string{"dig", root, "--at", "D1", "--lang", lang}, Streams{In: strings.NewReader(""), Out: &out, Err: &errs}); code != 0 ||
+			!strings.Contains(out.String(), "(g-rain-1)") || !strings.Contains(out.String(), "(e-trench-water)") {
+			t.Errorf("%d\n%s%s", code, out.String(), errs.String())
+		}
+	}
+}

@@ -49,6 +49,7 @@ func digCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (re
 			}
 			house, _ := plot.House(g)
 			answer := dig.At(g, where, within.Value, house)
+			answer.Notice = a.t(dig.Notice)
 			return result{data: answer, lines: a.digLines(answer, g), next: "nosquare view shows it: see-through ground (G), then click"}, nil
 		})
 	}
@@ -136,13 +137,19 @@ func (a *app) digLines(x dig.Answer, g *geometry.Geometry) []string {
 		}
 		lines = append(lines, line)
 	}
-	if len(x.Found) == 0 {
+	if len(x.Found) == 0 && len(x.Unplaced) == 0 {
 		lines = append(lines, "  "+a.t("nothing; a line that nobody recorded may still be there"))
+	}
+	if len(x.Unplaced) > 0 {
+		lines = append(lines, a.t("WARNING recorded in the garden, but nobody has measured where; it may lie here as well:"))
+		for _, u := range x.Unplaced {
+			lines = append(lines, fmt.Sprintf("  %s (%s)", nameIn(u.Named, a.lang, cmp.Or(names[u.System], u.Type)), u.ID))
+		}
 	}
 	if guessed {
 		lines = append(lines, a.t("~ was not measured on site but taken from a plan or assumed"))
 	}
-	return append(lines, a.t("This is what is recorded, not proof that the ground is free. Ask the utilities for their plans, look for lines with a detector, and dig by hand near them."))
+	return append(lines, x.Notice)
 }
 
 // digNames calls a line by its system and where it leads, like the 3D view.
@@ -150,6 +157,7 @@ func digNames(g *geometry.Geometry, lang string) map[string]string {
 	names, nodes := map[string]string{}, map[string]string{}
 	kind := func(t string) string { return cmp.Or(g.Types[t].Names[lang], g.Types[t].Names["en"], t) }
 	for _, s := range g.Systems {
+		names[s.ID] = nameIn(s.Named, lang, kind(s.Type))
 		for _, n := range s.Nodes {
 			nodes[n.ID] = nameIn(n.Named, lang, kind(n.Type))
 			names[n.ID] = nodes[n.ID]

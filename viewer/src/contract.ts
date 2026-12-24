@@ -313,6 +313,8 @@ export interface Site {
   barriers: Barrier[];
   objects: SiteObject[];
   trenches: Trench[];
+  /** Recorded in the garden, but a point it needs has no place yet: it is nowhere else. */
+  unplaced?: { id: string; name: string | null; names?: Record<string, string>; kind: 'line' | 'device' | 'trench'; type: string; system?: string; state: Status['state'] }[];
   crossings: { segments: [string, string]; at: P2; depths: [number | null, number | null]; clearance: number | null }[];
 }
 export interface Control {

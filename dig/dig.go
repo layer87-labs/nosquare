@@ -65,55 +65,72 @@ type Answer struct {
 	// House is true when the place is inside the house, where lines are not looked at.
 	House bool     `json:"house"`
 	Found []Buried `json:"found"`
+	// Unplaced is recorded somewhere in the garden, but nobody knows where: it may lie here as well.
+	Unplaced []geometry.Unplaced `json:"unplaced"`
+	// Notice belongs to every answer, also to an empty one.
+	Notice string `json:"notice"`
 }
+
+// Notice says what an answer is worth; it has a translation.
+const Notice = "This is what is recorded, not proof that the ground is free. Ask the utilities for their plans, look for lines with a detector, and dig by hand near them."
 
 // At lists the lines, devices and trenches around a place. What may lie within the distance when its place and the one
 // asked for are off by twice their uncertainty is listed too.
 func At(g *geometry.Geometry, place Place, within float64, house []plane.Ring) Answer {
-	a := Answer{Place: place, Within: within, Found: []Buried{}}
+	a := Answer{Place: place, Within: within, Found: []Buried{}, Unplaced: []geometry.Unplaced{}, Notice: Notice}
+	if g.Site != nil {
+		a.Unplaced = append(a.Unplaced, g.Site.Unplaced...)
+	}
 	a.House = slices.ContainsFunc(house, func(r plane.Ring) bool { return r.Contains(place.At) })
 	uncertain := map[string]bool{}
 	for _, p := range g.Points {
 		uncertain[p.ID] = !p.Determined
 	}
-	add := func(b Buried) bool {
-		b.Sigma = math.Round(math.Hypot(b.Sigma, place.Sigma)*10) / 10
-		b.Distance = math.Round(b.Distance*10) / 10
-		near := b.Distance-2*b.Sigma <= within
-		if near {
-			a.Found = append(a.Found, b)
-		}
-		return near
+	// near takes the uncertainty of the place asked for into account, then decides.
+	near := func(b *Buried) bool {
+		b.Sigma = math.Hypot(b.Sigma, place.Sigma)
+		return b.Distance-2*b.Sigma <= within
 	}
-	listed := map[string]bool{}
+	add := func(b Buried) {
+		b.Distance, b.Sigma = math.Round(b.Distance*10)/10, math.Round(b.Sigma*10)/10
+		a.Found = append(a.Found, b)
+	}
+	tells := map[string]bool{} // listed lines: is their depth known here?
 	for _, system := range g.Systems {
 		for _, s := range system.Segments {
 			if s.State == building.Removed {
 				continue
 			}
-			if b, ok := closest(s.Polyline, s.Ground, place.At, uncertain); ok {
+			if b, ok := closest(s.Polyline, s.Ground, place.At, uncertain, near); ok {
 				b.ID, b.Kind, b.Type, b.System, b.State, b.Props = s.ID, Line, s.Type, system.ID, s.State, maps.Clone(s.Props)
-				listed[s.ID] = add(b)
+				add(b)
+				tells[s.ID] = b.Depth != nil
 			}
 		}
 		for _, n := range system.Nodes {
 			if n.Ground == nil || n.State == building.Removed || !underground(n) {
 				continue
 			}
-			distance := max(0, plane.Dist(n.Position.Plan(), place.At)-max(n.Size[0], n.Size[1])/2)
-			add(Buried{
+			// to its corners, however it is turned: rather a little too near than too far
+			distance := max(0, plane.Dist(n.Position.Plan(), place.At)-math.Hypot(n.Size[0], n.Size[1])/2)
+			b := Buried{
 				ID: n.ID, Kind: Device, Type: n.Type, System: system.ID, State: n.State, Props: maps.Clone(n.Props), Distance: distance,
 				Sigma: n.Ground.Sigma, Certain: !uncertain[n.Ground.Point],
 				Depth: n.Ground.Depth, DepthSigma: n.Ground.DepthSigma, DepthSource: n.Ground.DepthProvenance,
-			})
+			}
+			if near(&b) {
+				add(b)
+			}
 		}
 	}
 	if g.Site != nil {
-		for _, t := range g.Site.Trenches { // one whose lines are listed says nothing new
-			if t.State == building.Removed || slices.ContainsFunc(t.Segments, func(id string) bool { return listed[id] }) {
-				continue
-			}
-			if b, ok := closest(t.Line, t.Ground, place.At, uncertain); ok {
+		for _, t := range g.Site.Trenches {
+			b, ok := closest(t.Line, t.Ground, place.At, uncertain, near)
+			// one whose lines are listed says nothing new, unless only the trench has a depth
+			if ok && t.State != building.Removed && !slices.ContainsFunc(t.Segments, func(id string) bool {
+				known, listed := tells[id]
+				return listed && (known || b.Depth == nil)
+			}) {
 				b.ID, b.Kind, b.Type, b.State, b.Props = t.ID, Trench, t.Type, t.State, maps.Clone(t.Props)
 				add(b)
 			}
@@ -133,8 +150,9 @@ func underground(n *geometry.Node) bool {
 	return n.Position[2]-n.Size[2]/2 < n.Ground.Terrain-covered
 }
 
-// closest is where a line passes a place outside and how deep it lies there. False for a line that stays inside.
-func closest(line []geometry.Point3, ground []*geometry.Ground, at plane.P2, uncertain map[string]bool) (best Buried, found bool) {
+// closest is where a line passes a place outside and how deep it lies there: the nearest of the legs that count as near.
+// A leg further away counts too when its place is so uncertain that it may lie here. False when none does.
+func closest(line []geometry.Point3, ground []*geometry.Ground, at plane.P2, uncertain map[string]bool, near func(*Buried) bool) (best Buried, found bool) {
 	if len(ground) != len(line) {
 		return best, false
 	}
@@ -173,6 +191,9 @@ func closest(line []geometry.Point3, ground []*geometry.Ground, at plane.P2, unc
 			if sigma > 0 {
 				x.DepthSigma = &sigma
 			}
+		}
+		if !near(&x) {
+			continue
 		}
 		if !found || x.Distance < best.Distance || x.Distance == best.Distance && best.Depth == nil && x.Depth != nil {
 			best, found = x, true

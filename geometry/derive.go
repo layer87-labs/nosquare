@@ -359,7 +359,7 @@ func (w *work) assemble() error {
 		return err
 	}
 	for _, step := range []func(){
-		w.roofsAndStairs, w.slabOpenings, w.storeys, w.slabs, w.cheeks, w.elements, w.site, w.systems, w.crossings, w.siteBox, w.summary,
+		w.roofsAndStairs, w.slabOpenings, w.storeys, w.slabs, w.cheeks, w.elements, w.site, w.systems, w.crossings, w.unplaced, w.siteBox, w.summary,
 	} {
 		step()
 		if err := w.Err(); err != nil {
