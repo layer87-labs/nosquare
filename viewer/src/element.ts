@@ -1,4 +1,4 @@
-import type { Geometry, P3 } from './contract.ts';
+import type { Geometry, P2, P3 } from './contract.ts';
 import { parseGeometry } from './contract.ts';
 import { dict, type Lang } from './i18n.ts';
 import { busy, type Live } from './live.ts';
@@ -57,13 +57,14 @@ const styled = (root: ShadowRoot): ShadowRoot => {
 /**
  * <nosquare-viewer src="geometry.json">: read-only 3D view of a building.
  *
- * Attributes: src, lang (en|de), theme (light|dark|auto), units (m|cm), embed, view (URL parameters of a view), full-href.
+ * Attributes: src, lang (en|de), theme (light|dark|auto), units (m|cm), embed, view (URL parameters of a view), full-href,
+ * place (x,y,radius in mm, or empty: somebody chooses a place on the plot).
  * Slot `building`: an own control for choosing the building.
  * Events (bubbling, composed): nosquare-ready, nosquare-select {id, kind}, nosquare-view {view}, nosquare-toggle {id, on},
- * nosquare-settings {lang, theme, units}, nosquare-error {message}.
+ * nosquare-place {x, y, sigma}, nosquare-settings {lang, theme, units}, nosquare-error {message}.
  */
 export class NosquareViewer extends HTMLElement {
-  static observedAttributes = ['src', 'lang', 'theme', 'units', 'embed', 'view', 'full-href'];
+  static observedAttributes = ['src', 'lang', 'theme', 'units', 'embed', 'view', 'full-href', 'place'];
 
   private readonly root = styled(this.attachShadow({ mode: 'open' }));
   private engine: Engine | null = null;
@@ -107,6 +108,7 @@ export class NosquareViewer extends HTMLElement {
     if (name === 'src') this.fetchSource();
     else if (name === 'theme') this.applyTheme();
     else if (name === 'view') this.view = now ?? '';
+    else if (name === 'place' && before !== null && now !== null) this.showPlace();
     else if (this.model) this.build();
   }
 
@@ -282,7 +284,29 @@ export class NosquareViewer extends HTMLElement {
     if (/(^|[#&])group=/.test(this.getAttribute('view') ?? '') && !this.hasAttribute('embed')) this.openLines();
     this.setState(this.state, { camera: true, animate: false });
     if (this.now) this.applyLive(this.now);
+    if (this.hasAttribute('place')) this.showPlace(true);
     this.emit('nosquare-ready', { building: model.geo.building.id, name: model.geo.building.name });
+  }
+
+  /** Marks the place of the attribute; `near` also moves there. */
+  private showPlace(near = false) {
+    const { engine } = this;
+    if (!engine) return;
+    const [x, y, radius] = (this.getAttribute('place') ?? '').split(',').map(Number);
+    const at: P2 | null = this.getAttribute('place') && Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null;
+    engine.overlay.asking = at && { at, radius: radius || 0 };
+    if (at && near) engine.showPlace(at, (radius || 0) + 2500, false);
+    this.refreshOverlay();
+  }
+  private choosePlace(x: number, y: number, pixels: number) {
+    const engine = this.engine!;
+    const hit = engine.pick(x, y, 0);
+    const seen = hit && !isOutside(hit.entity) ? null : engine.groundAt(x, y);
+    if (!seen) return this.toast(dict[this.language].choosePlace);
+    this.ui!.toast.hidden = true;
+    const [px, py] = seen.at.map(Math.round);
+    this.setAttribute('place', `${px},${py}`);
+    this.emit('nosquare-place', { x: px, y: py, sigma: Math.ceil((pixels * seen.pixel) / 10) * 10 });
   }
 
   private createUi(model: Model): Ui {
@@ -340,11 +364,12 @@ export class NosquareViewer extends HTMLElement {
       controls: tool('relation', 'controls', t.controlsHint, () => this.patch({ controls: !this.state.controls }), 'R'),
       demo: tool('lamp', 'demo', t.demo, () => this.setTool('demo'), 'O'),
     };
+    toggles.cover.classList.add('extra');
     const hasLamps = [...model.entities.keys()].some((id) => model.isLamp(id));
     const sep = () => h('span', { class: 'sep' });
     const dock = h('div', { class: 'dock card', role: 'toolbar', 'aria-label': t.view },
       h('div', { class: 'group', role: 'radiogroup', 'aria-label': t.view }, views.orbit, views.top, embed ? null : views.walk), sep(),
-      h('div', { class: 'group', role: 'radiogroup', 'aria-label': t.display }, modes.solid, modes.xray, embed ? null : modes.wire), sep(),
+      h('div', { class: 'group extra', role: 'radiogroup', 'aria-label': t.display }, modes.solid, modes.xray, embed ? null : modes.wire), h('span', { class: 'sep extra' }),
       h('div', { class: 'group' }, toggles.cover, ...(embed ? [] : [toggles.section, toggles.dims, toggles.labels, toggles.measure, model.controls.length ? toggles.controls : null, hasLamps ? toggles.demo : null]), tool('home', 'home', t.home, () => this.goHome(), 'H')));
 
     const tree = treePanel(model, this.language, {
@@ -378,7 +403,7 @@ export class NosquareViewer extends HTMLElement {
     const centre = h('div', { class: 'centre' }, h('div', { class: 'shown' }, model.storeyIds.length > 1 ? h('div', { class: 'group card' }, storeys, explode) : null, plot),
       chips.size && !embed ? h('div', { class: 'chips', role: 'group', 'aria-label': t.disciplinesTitle }, ...chips.values()) : null, live, crumb, colors);
     const tip = h('div', { class: 'tip', hidden: true, 'aria-hidden': 'true' });
-    const root = h('div', { class: `root ${this.themeName}${embed ? ' embed' : ''}${Number(remembered('tools')) < 3 ? ' new' : ''}`, onkeydown: (e: KeyboardEvent) => this.shortcut(e) },
+    const root = h('div', { class: `root ${this.themeName}${embed ? ' embed' : ''}${this.hasAttribute('place') ? ' choosing' : ''}${Number(remembered('tools')) < 3 ? ' new' : ''}`, onkeydown: (e: KeyboardEvent) => this.shortcut(e) },
       stage,
       h('div', { class: 'top' },
         embed ? h('span') : h('div', { class: 'group start' }, h('div', { class: 'group card' }, menu), search, slot),
@@ -853,6 +878,7 @@ export class NosquareViewer extends HTMLElement {
 
   private hover(x: number, y: number) {
     const engine = this.engine!;
+    if (this.hasAttribute('place')) return void (engine.canvas.style.cursor = 'crosshair');
     const hit = engine.pick(x, y);
     if (this.tool === 'measure') {
       engine.overlay.cursor = hit ? (engine.snap(hit, x, y) ?? hit.world) : null;
@@ -869,6 +895,7 @@ export class NosquareViewer extends HTMLElement {
 
   private activate(x: number, y: number, tolerance: number) {
     const engine = this.engine!;
+    if (this.hasAttribute('place')) return this.choosePlace(x, y, tolerance / 4);
     const hit = engine.pick(x, y, tolerance);
     if (this.tool === 'measure') {
       if (!hit) return;

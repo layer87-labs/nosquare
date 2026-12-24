@@ -269,3 +269,27 @@ test('a building without a plot offers no choice of it', async ({ page }) => {
   await open(page, '/?building=terraced-house&lang=en');
   await expect(page.getByRole('radio', { name: 'Plot only' })).toHaveCount(0);
 });
+
+test('a tap chooses a place on the plot, not in the house', async ({ page }) => {
+  const problems = await open(page, '/?building=detached-house&lang=en&theme=light#scope=plot&ground=clear&view=top');
+  await page.evaluate(() => {
+    document.querySelector('nosquare-viewer')!.setAttribute('embed', '');
+    document.querySelector('nosquare-viewer')!.setAttribute('place', '');
+    addEventListener('nosquare-place', (e) => ((window as unknown as { chosen: unknown }).chosen = (e as CustomEvent).detail));
+  });
+  await page.waitForTimeout(500);
+  const chosen = () => page.evaluate(() => (window as unknown as { chosen?: { x: number; y: number; sigma: number } }).chosen);
+  const box = (await page.locator('nosquare-viewer').boundingBox())!;
+  const at = (x: number, y: number) => page.mouse.click(box.x + box.width * x, box.y + box.height * y);
+  await at(0.02, 0.5);
+  expect(await chosen()).toBeUndefined();
+  await expect(page.locator('nosquare-viewer .toast')).toBeVisible();
+  await at(0.5, 0.75);
+  const place = (await chosen())!;
+  expect(place.y).toBeLessThan(0); // the garden is south of the house
+  expect(place.sigma).toBeGreaterThan(0);
+  expect(await page.locator('nosquare-viewer').getAttribute('place')).toBe(`${place.x},${place.y}`);
+  await expect(page.locator('nosquare-viewer .label-place')).toBeVisible();
+  await page.screenshot({ path: shot('place') });
+  expect(problems).toEqual([]);
+});

@@ -137,6 +137,26 @@ export function depthRange(ground: (Ground | null)[]): { min: number; max: numbe
   return known.length ? { min: Math.min(...known), max: Math.max(...known), gaps: known.length < points.length, onSite: points.every((g) => g.depth === null || onSite(g.depth_provenance)) } : null;
 }
 
+/** Where a line of sight meets the terrain first, all in mm; null beside the plot and below the house. */
+export function seenOnTerrain(facets: P3[][], from: P3, direction: P3): P3 | null {
+  let best = Infinity;
+  for (const [a, ...rest] of facets) {
+    for (let i = 0; i + 1 < rest.length; i++) {
+      const [u, v] = [rest[i], rest[i + 1]].map((p): P3 => [p[0] - a[0], p[1] - a[1], p[2] - a[2]]);
+      const n: P3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      const slope = n[0] * direction[0] + n[1] * direction[1] + n[2] * direction[2];
+      if (Math.abs(slope) < 1e-9 || Math.abs(n[2]) < 1e-9) continue;
+      const t = (n[0] * (a[0] - from[0]) + n[1] * (a[1] - from[1]) + n[2] * (a[2] - from[2])) / slope;
+      if (t <= 0 || t >= best) continue;
+      const [x, y] = [from[0] + t * direction[0] - a[0], from[1] + t * direction[1] - a[1]];
+      const p = (x * v[1] - y * v[0]) / n[2];
+      const q = (y * u[0] - x * u[1]) / n[2];
+      if (p >= -1e-6 && q >= -1e-6 && p + q <= 1 + 1e-6) best = t;
+    }
+  }
+  return best < Infinity ? [0, 1, 2].map((k) => from[k] + best * direction[k]) as P3 : null;
+}
+
 /** Height of the terrain at a place, null where there is none, e.g. below the house. */
 export function terrainAt(site: Site, at: P2): number | null {
   for (const [a, b, c, ...rest] of site.terrain.facets) {

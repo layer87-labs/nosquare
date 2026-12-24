@@ -637,5 +637,10 @@
   "buildings.room": "Raum",
   "found.no_rooms": "Dieses Gebäude hat noch keine Räume, also auch keine Wand, an der sich eine Leitung eintragen lässt.",
   "found.first_steps": "Zu den ersten Schritten",
-  "todo.none_write": "Schreib hier auf, was noch zu fragen, zu erledigen oder nachzumessen ist, zum Beispiel für den Elektrobetrieb."
+  "todo.none_write": "Schreib hier auf, was noch zu fragen, zu erledigen oder nachzumessen ist, zum Beispiel für den Elektrobetrieb.",
+  "dig.tap": "Tippe im Bild auf die Stelle. Zoome vorher heran, dann triffst du sie genauer.",
+  "dig.here": "Was liegt hier?",
+  "dig.looking": "Wird nachgesehen …",
+  "dig.otherwise": "Punkt aus einer Liste wählen oder mit dem Maßband messen",
+  "dig.tapped": "Um die angetippte Stelle"
 }

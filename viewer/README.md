@@ -28,6 +28,7 @@ npm run e2e        # needs a build and `npx playwright install --only-shell chro
 | `embed` | reduced controls, for a box in a page |
 | `view` | the view to start with, see below |
 | `full-href` | target of the "open full view" link in `embed` mode |
+| `place` | a click chooses a place on the plot instead of an object. Empty, or `x,y,radius` in mm to mark one |
 
 Slot `building`: a control of your page, e.g. a list of buildings.
 
@@ -42,7 +43,7 @@ Slot `building`: a control of your page, e.g. a list of buildings.
 | `listElements(kind?)` | ids, types and names |
 | `snapshot()` | PNG as data URL |
 
-Events: `nosquare-ready`, `nosquare-select {id, kind}`, `nosquare-view {view}`, `nosquare-toggle {id, on}` (a lamp was switched in the view), `nosquare-settings`, `nosquare-error`.
+Events: `nosquare-ready`, `nosquare-select {id, kind}`, `nosquare-view {view}`, `nosquare-toggle {id, on}` (a lamp was switched in the view), `nosquare-place {x, y, sigma}` (a place was chosen, in mm; `sigma` is how exactly somebody can hit it at this zoom), `nosquare-settings`, `nosquare-error`.
 
 ## Links and iframes
 

@@ -13,8 +13,10 @@ func TestDigPage(t *testing.T) {
 	house, _ := ada.create("detached-house")
 	base := "/buildings/" + house + "/dig"
 	for query, wants := range map[string][]string{
-		"":                {"Corner A of the house", `view="scope=plot&amp;ground=clear"`},
-		"?point=p-rain-1": {"Recorded within 1.00 m", "Around ", "not proof that the ground is free", `view="scope=plot&amp;ground=clear&amp;mark=`, " deep"},
+		"":                             {"Corner A of the house", `view="scope=plot&amp;ground=clear&amp;view=top" place=""`, `name="at" value=""`},
+		"?point=p-rain-1":              {"Recorded within 1.00 m", "Around ", "not proof that the ground is free", `view="scope=plot&amp;ground=clear&amp;view=top&amp;mark=`, `,1000" embed`, " deep"},
+		"?at=11000,-6200,200&within=1": {"Around the place you tapped", "The place itself is known to ± 0.20 m", `place="11000,-6200,1000"`, " deep"},
+		"?at=11000,-6200,0":            {"The place itself is known to ± 0.03 m"}, // nobody taps to the millimetre
 		"?from=A&distance=14%2C2&from=B&distance=5&from=&distance=": {"they fit another place as well", "14.20 m from A, 5.00 m from B"},
 	} {
 		page := ada.get(base + query)
@@ -53,10 +55,14 @@ func TestDigPage(t *testing.T) {
 		t.Error(told)
 	}
 	// an answer is never about another place than the one that was typed
-	for _, query := range []string{"point=p-rain-1&from=A&distance=3&from=B&distance=9", "from=A&distance=3", "from=&distance=3&from=B&distance=9", "from=A&distance=&from=B&distance=9", "point=nowhere"} {
+	for _, query := range []string{"point=p-rain-1&from=A&distance=3&from=B&distance=9", "from=A&distance=3", "from=&distance=3&from=B&distance=9", "from=A&distance=&from=B&distance=9", "point=nowhere",
+		"at=1,2", "at=1,2,x", "at=NaN,1,1", "at=1e300,1,1", "at=1,2,3&point=p-rain-1", "at=1,2,3&from=A&distance=3&from=B&distance=9"} {
 		if a := ada.get(base + "?" + query); a.Status != http.StatusUnprocessableEntity || !strings.Contains(a.Body, "not clear which place") {
 			t.Errorf("%s: %d", query, a.Status)
 		}
+	}
+	if _, problem := ada.connect(false, house).call("what_lies_here", map[string]any{"building_id": house, "at": []any{1, 2}}); problem == "" {
+		t.Error("a client can make up a place that nobody has tapped")
 	}
 	if a := bo.get(base); a.Status != http.StatusNotFound { // Threat: a stranger reads.
 		t.Errorf("a stranger: %d", a.Status)

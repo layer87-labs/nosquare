@@ -159,7 +159,8 @@ input[type=file]::file-selector-button { font: inherit; font-weight: 500; color:
 /* Bill of quantities: the building stays in sight while the list scrolls. */
 .counted { display: grid; gap: 16px; align-items: start; grid-template-columns: minmax(0, 1fr); }
 .counted .stage { position: sticky; top: 0; z-index: 2; height: 42dvh; min-height: 240px; }
-@media (min-width: 1000px) { .counted { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } .counted .stage { top: 16px; height: calc(100dvh - 32px); max-height: 860px; } }
+.counted .card { scroll-margin-top: calc(max(42dvh, 240px) + 12px); }
+@media (min-width: 1000px) { .counted { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } .counted .stage { top: 16px; height: calc(100dvh - 32px); max-height: 860px; } .counted .card { scroll-margin-top: 16px; } }
 .filter { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
 .filter label { flex: 1 1 200px; }
 .lines { list-style: none; display: grid; gap: 2px; margin: 0 -10px; }

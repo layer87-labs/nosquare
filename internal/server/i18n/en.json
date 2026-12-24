@@ -637,5 +637,10 @@
   "buildings.room": "room",
   "found.no_rooms": "This building has no rooms yet, so there is no wall to record a line on.",
   "found.first_steps": "To the first steps",
-  "todo.none_write": "Write down here what has to be asked, done or measured again, for example for the electrician."
+  "todo.none_write": "Write down here what has to be asked, done or measured again, for example for the electrician.",
+  "dig.tap": "Tap the place in the picture. Zoom in first, then you hit it more exactly.",
+  "dig.here": "What lies here?",
+  "dig.looking": "Looking …",
+  "dig.otherwise": "Choose a point from a list or measure with a tape",
+  "dig.tapped": "Around the place you tapped"
 }

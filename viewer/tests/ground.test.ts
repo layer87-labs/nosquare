@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { parseGeometry, type Segment } from '../src/contract.ts';
+import { type P3, parseGeometry, type Segment } from '../src/contract.ts';
 import { sharesOf } from '../src/disciplines.ts';
-import { around, closest, depthRange, passing, runsOf, terrainAt } from '../src/ground.ts';
+import { around, closest, depthRange, passing, runsOf, seenOnTerrain, terrainAt } from '../src/ground.ts';
 import { Model } from '../src/model.ts';
 import { buildParts } from '../src/scene/parts.ts';
 import { decodeState, encodeState } from '../src/state.ts';
@@ -12,6 +12,19 @@ const model = load('detached-house');
 const line = (id: string) => model.entities.get(id)!.data as Segment;
 
 describe('the ground', () => {
+  it('finds the place somebody looks at on a slope, and none beside the plot', () => {
+    // rises by 100 mm per metre in x
+    const slope: P3[][] = [[[0, 0, 0], [4000, 0, 400], [4000, 3000, 400], [0, 3000, 0]]];
+    expect(seenOnTerrain(slope, [1000, 2500, 9000], [0, 0, -1])!.map(Math.round)).toEqual([1000, 2500, 100]);
+    const aslant = seenOnTerrain(slope, [0, 1000, 2100], [1, 0, -1])!;
+    expect(aslant[0]).toBeCloseTo(2100 / 1.1, 6);
+    expect(aslant[2]).toBeCloseTo(aslant[0] / 10, 6);
+    expect(seenOnTerrain(slope, [5000, 1000, 2000], [0, 0, -1])).toBeNull();
+    expect(seenOnTerrain(slope, [1000, 1000, 2000], [0, 0, 1])).toBeNull();
+    const site = model.geo.site!;
+    const [x, y] = model.geo.points.filter((p) => p.id === 'p-rain-1').map((p) => [p.x!, p.y!])[0];
+    expect(seenOnTerrain(site.terrain.facets, [x, y, 50000], [0, 0, -1])![2]).toBeCloseTo(terrainAt(site, [x, y])!, 3);
+  });
   it('interpolates the depth between two points and keeps it unknown next to one that nobody measured', () => {
     const [a, b, c] = [{ point: 'a', terrain: 0, depth: 400, sigma: 30 }, { point: 'b', terrain: 0, depth: 800, sigma: 50 }, { point: 'c', terrain: 0, depth: null, sigma: 20 }];
     const s = { ...line('g-power-garage'), polyline: [[0, 0, -400], [1000, 0, -800], [2000, 0, 0]], ground: [a, b, c] } as Segment;
