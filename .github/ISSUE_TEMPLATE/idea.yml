@@ -1,17 +1,23 @@
 name: Something is missing
-description: A kind of wall, a drawing, a type, a step that is too hard
+description: Something Nosquare cannot do yet, or a step that is too hard
 labels: [enhancement]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! Tell us about the situation; you do not need a solution. We answer every wish, and sometimes with a no: Nosquare stays simple, and what makes it harder for most people is left out, even when it is a good idea ([why](https://github.com/layer87-labs/nosquare/blob/main/docs/design.md)).
+
+        Please no data of a real building: no plans, photos, addresses or measurements.
   - type: textarea
     id: situation
     attributes:
       label: What are you trying to do?
-      description: The situation, not the solution. Please no data of a real building.
+      description: "For example: I have opened a wall and want to note three cables before it is closed tomorrow."
     validations: {required: true}
   - type: textarea
     id: today
     attributes:
-      label: How do you do it today?
+      label: How do you do it today, and what is hard about it?
   - type: textarea
     id: idea
     attributes:

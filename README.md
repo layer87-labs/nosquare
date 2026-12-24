@@ -87,6 +87,7 @@ This is version 0.1. It works from the first measurement to the drawing, but fil
 | [Geometry format](docs/geometry-format.md) | `geometry.json`, for programs that want to read a building |
 | [Survey method](docs/survey-workflow.md) | instruments, measurements per room, checks |
 | [Architecture](docs/architecture.md) | how the program is built, for contributors |
+| [Look and language](docs/design.md) | simplicity first: how pages, viewer and texts are made |
 
 ## Taking part
 

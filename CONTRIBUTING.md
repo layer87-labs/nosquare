@@ -1,6 +1,8 @@
 # Contributing
 
-Thank you for helping. Small fixes can come as a pull request right away. For anything larger, open an issue first, so that nobody works on something that does not fit.
+Thank you for helping. You do not have to write code: saying [what is missing](https://github.com/layer87-labs/nosquare/issues/new?template=idea.yml) or [what is wrong](https://github.com/layer87-labs/nosquare/issues/new?template=bug.yml) helps too.
+
+**Small fixes** can come as a pull request right away. **For anything larger, [ask first](https://github.com/layer87-labs/nosquare/issues/new?template=build.yml),** so that nobody works on something that does not fit. We say no when a change makes Nosquare more complicated for most people, also to good ideas. For a start, look at the [good first issues](https://github.com/layer87-labs/nosquare/labels/good%20first%20issue).
 
 ## Houses are private
 
@@ -17,7 +19,7 @@ go test ./...
 npm --prefix viewer test
 ```
 
-[docs/architecture.md](docs/architecture.md) says what lives where. The website has its own [instructions](site/README.md).
+[docs/architecture.md](docs/architecture.md) says what lives where, [AGENTS.md](AGENTS.md) is a short map, also for AI agents. The website has its own [instructions](site/README.md).
 
 ## Rules that keep the program trustworthy
 
@@ -26,6 +28,10 @@ npm --prefix viewer test
 - **Domain packages** (`building`, `geometry`, `solve`, `draw`, ...) know no HTTP, no database and no file system.
 - **Texts are translated.** The English text is the key, German is in `internal/i18n/de.yaml`; a test fails when one is missing. You do not speak German? Say so in the pull request.
 - **Dependencies** are few, pure Go, permissively licensed and at least two weeks old. After a change run `go run ./internal/cmd/licenses`.
+
+## What people see
+
+Nosquare is meant to be simple. [docs/design.md](docs/design.md) says how it looks and speaks, which parts exist already, and what to check before a pull request. Add screenshots, one of them of a phone.
 
 ## Tests
 
