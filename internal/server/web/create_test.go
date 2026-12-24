@@ -39,7 +39,7 @@ func TestStartInTheBrowser(t *testing.T) {
 	if a.Status != http.StatusSeeOther {
 		t.Fatalf("%d %.300s", a.Status, a.Body)
 	}
-	if page := ada.get(a.Location); page.Status != http.StatusOK || !strings.Contains(page.Body, "Next: the floor plan") || strings.Contains(page.Body, "<nosquare-viewer") {
+	if page := ada.get(a.Location); page.Status != http.StatusOK || !strings.Contains(page.Body, "Your first three steps") || strings.Contains(page.Body, "<nosquare-viewer") {
 		t.Errorf("the page of an empty building: %d", page.Status)
 	}
 	if n := i.count(`select (summary->>'storeys')::int from versions v join buildings b on b.head_version_id = v.id where b.name = 'Haus "Mühle"'`); n != 3 {

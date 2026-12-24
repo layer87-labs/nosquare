@@ -168,6 +168,31 @@ func (m *model) corners(ring []string) []string {
 	return slices.DeleteFunc(slices.Clone(ring), m.onLine)
 }
 
+// bends are the points of a ring that give it its shape: all but those that lie on a side, between the two points whose
+// line they are on. A point that is on the line of others elsewhere can be a bend.
+func (m *model) bends(ring []string) []string {
+	var result []string
+	for i, p := range ring {
+		on := m.b.Point(p).On
+		end := func(step int) string {
+			for k := 1; k < len(ring); k++ {
+				q := ring[((i+step*k)%len(ring)+len(ring))%len(ring)]
+				if other := m.b.Point(q).On; slices.Contains(on, q) || len(other) != 2 || !slices.Contains(on, other[0]) || !slices.Contains(on, other[1]) {
+					return q
+				}
+			}
+			return p
+		}
+		if len(on) == 2 {
+			if a, b := end(-1), end(1); a != b && slices.Contains(on, a) && slices.Contains(on, b) {
+				continue
+			}
+		}
+		result = append(result, p)
+	}
+	return result
+}
+
 // extra is a thickness that a raw dimension has to be converted by.
 type extra struct{ value, sigma float64 }
 

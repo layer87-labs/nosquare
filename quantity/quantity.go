@@ -928,7 +928,7 @@ func (c *counter) surfaces() {
 			}
 		}
 		if c.wanted(Surfaces, "floor", r.ID) {
-			area := r.Area.Value != nil && r.Determined
+			area := r.Area.Value != nil && r.Area.Determined
 			c.expect("floor", i18n.T(c.lang, "area"), 1, !area)
 			if area {
 				line("floor", "m2", *r.Area.Value, r.Area.Provenance)
@@ -936,14 +936,14 @@ func (c *counter) surfaces() {
 		}
 		if c.wanted(Surfaces, "wall", r.ID) {
 			area, round := wallArea(r)
-			ok := r.Determined && r.ClearHeight.Determined && sizes && round
+			ok := r.Area.Determined && r.ClearHeight.Determined && sizes && round
 			c.expect("wall", i18n.T(c.lang, "area"), 1, !ok)
 			if ok {
 				line("wall", "m2", max(area-holes, 0), r.Provenance, r.ClearHeight.Provenance)
 			}
 		}
 		if c.wanted(Surfaces, "skirting", r.ID) {
-			ok := r.Determined && sizes && sills
+			ok := r.Area.Determined && sizes && sills
 			c.expect("skirting", i18n.T(c.lang, "length"), 1, !ok)
 			if ok {
 				line("skirting", "m", max(r.Perimeter/1000-gaps, 0), r.Provenance)

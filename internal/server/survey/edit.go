@@ -406,8 +406,8 @@ func (e *editor) add(kind, in string, values *canon.Node) (err error) {
 func (e *editor) addSystem(values *canon.Node) error {
 	id := text(values, "id")
 	name, ok := strings.CutPrefix(id, "sys-")
-	if !ok || !systemName.MatchString(name) {
-		return fault.New(fault.Usage, id, "the id of a system is sys- and lower-case letters, digits and dashes, e.g. sys-kitchen")
+	if !ok || len(name) > 60 || !systemName.MatchString(name) {
+		return fault.New(fault.Usage, id, "the id of a system is sys- and at most 60 lower-case letters, digits and dashes, e.g. sys-kitchen")
 	}
 	if _, _, err := e.fileOf(systemsDir, "system", id); err == nil {
 		return fault.New(fault.Exists, id, "is there already")

@@ -630,11 +630,12 @@
   "first.wait": "This building has no rooms yet. Somebody who may change it has to add them.",
   "boards.connect": "Connect an AI",
   "boards.unsure": "A question mark means that nobody has confirmed the entry yet.",
-  "todo.none": "Nothing is open. Write down here what has to be asked, done or measured again, for example for the electrician.",
+  "todo.none": "Nothing is open.",
   "todo.show_all": "Show cleared entries too",
   "returned.read_as": "Read as {read}.",
   "buildings.storey": "storey",
   "buildings.room": "room",
   "found.no_rooms": "This building has no rooms yet, so there is no wall to record a line on.",
-  "found.first_steps": "To the first steps"
+  "found.first_steps": "To the first steps",
+  "todo.none_write": "Write down here what has to be asked, done or measured again, for example for the electrician."
 }

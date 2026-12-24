@@ -365,6 +365,35 @@ func TestWallsWithoutTheHeightOfTheNextStorey(t *testing.T) {
 	}
 }
 
+// The edge of a door may be anywhere on its wall without changing the area. The bend of a recess is on a wall as well, and
+// does change it.
+func TestAreaNeedsTheBendsOfARoom(t *testing.T) {
+	for _, c := range []struct {
+		boundary string
+		known    bool
+	}{
+		{`"p-hall-1", "p-hall-n1", "p-hall-n4", "p-hall-2"`, true},
+		{`"p-hall-1", "p-hall-n1", "p-hall-n2", "p-hall-n3", "p-hall-n4", "p-hall-2"`, false},
+	} {
+		h := small(t, "posts")
+		ground := "model/storeys/ground.yaml"
+		h.Edit(ground, `boundary: ["p-hall-1", "p-hall-2"`, "boundary: ["+c.boundary)
+		h.Edit(ground, `  - {id: "p-hall-2", kind: "corner"}`, `  - {id: "p-hall-2", kind: "corner"}
+  - {id: "p-hall-n1", kind: "corner", on: ["p-hall-1", "p-hall-2"]}
+  - {id: "p-hall-n2", kind: "corner"}
+  - {id: "p-hall-n3", kind: "corner"}
+  - {id: "p-hall-n4", kind: "corner", on: ["p-hall-1", "p-hall-2"]}`)
+		at := func(point string, x, y float64) houses.Row {
+			return houses.Row{"id": "o-" + point + "-1", "kind": "coordinate", "at": point, "value": []float64{x, y}, "source": "plan", "sigma": 10}
+		}
+		h.Add(at("p-hall-n2", 5000, 600), at("p-hall-n3", 6000, 600), houses.Row{"id": "o-tape-1", "kind": "distance", "from": "p-living-1", "to": "p-living-2", "value": 3975})
+		_, r := h.Derive()
+		if hall := room(t, r.Geometry, "r-hall"); hall.Area.Determined != c.known || hall.Determined {
+			t.Errorf("%s: area known %t, room known %t", c.boundary, hall.Area.Determined, hall.Determined)
+		}
+	}
+}
+
 func TestSlabThicknessOfOneRoom(t *testing.T) {
 	h := small(t, "posts")
 	h.Add(houses.Row{"id": "o-more-1", "kind": "dimension", "target": "r-living", "param": "slab_thickness", "value": 300})

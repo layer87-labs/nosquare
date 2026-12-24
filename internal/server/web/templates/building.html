@@ -17,9 +17,9 @@
 {{if not .Data.Head}}<div class="notice"><p>{{.T "building.old" "seq" (print .Data.Shown.Seq)}} <a href="/buildings/{{$b.ID}}">{{.T "building.to_head"}}</a></p></div>{{end}}
 {{if and .Data.Shown.Info.Rooms (or .Data.Shown.Info.Undetermined .Data.Shown.Info.Suspects)}}<div class="notice">
   {{with .Data.Shown.Info.Undetermined}}<p>{{$.T "building.undetermined"}}: {{.}}</p>{{end}}{{with .Data.Shown.Info.Suspects}}<p>{{$.T "building.suspects"}}: {{.}}</p>{{end}}{{if and $b.CanWrite .Data.Head}}<p><a href="/buildings/{{$b.ID}}/todo#findings">{{.T "building.look"}}</a></p>{{end}}</div>{{end}}
-{{if not .Data.Shown.Info.Rooms}}<section class="card" id="connect">
-  <h2>{{.T "first.title"}}</h2>
-  {{if $b.CanWrite}}{{if .Data.MCP}}<ol class="next">
+{{if not .Data.Shown.Info.Rooms}}<section class="card"{{if $b.CanWrite}} id="connect"{{end}}>
+  {{if $b.CanWrite}}<h2>{{.T "first.title"}}</h2>
+  {{if .Data.MCP}}<ol class="next">
     <li><strong>{{.T "first.connect"}}</strong><p>{{.T "first.connect_about"}}</p>{{template "address" .}}</li>
     <li><strong>{{.T "first.plan"}}</strong><p>{{.T "first.plan_about"}}</p><p class="muted small">{{.T "first.privacy"}}</p></li>
     <li><strong>{{.T "first.measure"}}</strong><p>{{.T "first.measure_about"}}</p></li></ol>{{end}}

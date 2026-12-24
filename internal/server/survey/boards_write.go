@@ -70,10 +70,11 @@ func (j *job) board(ctx context.Context, now *state) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	x := building.Board{Node: node, Modules: 12, Rows: 1}
+	x, rows := building.Board{Node: node, Modules: 12, Rows: 1}, maxRows
 	if have := b.Board(node); have != nil {
 		x = *have
 		x.Devices = slices.Clone(have.Devices)
+		rows = x.Rows // the box is known, so it does not grow by itself
 	} else if kind := b.Node(node).Type; !slices.Contains(boxTypes, kind) {
 		return nil, fault.New(fault.Usage, node, "a node of the type %s is no distribution board; it has to be one of %s", kind, strings.Join(boxTypes, ", "))
 	}
@@ -89,7 +90,6 @@ func (j *job) board(ctx context.Context, now *state) (*Result, error) {
 		}
 		x.Devices = slices.DeleteFunc(x.Devices, func(o *building.Device) bool { return o == d })
 	}
-	rows := maxRows
 	assign(&rows, args.Rows)
 	written := make([]*building.Device, len(args.Devices))
 	for i, given := range args.Devices {

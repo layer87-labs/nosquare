@@ -212,10 +212,11 @@ func (w *work) room(s *building.Storey, room *building.Room, low, high *Surface)
 	result := &Room{
 		ID: room.ID, Named: room.Named, Type: room.Type, Storey: s.ID, LOD: room.LOD, Points: ids, Polygon: ring,
 		Floor: low, Ceiling: high, Perimeter: r1(ring.Perimeter()), Props: room.Props, State: room.State.Or(),
-		Provenance: w.weakest(w.corners(ids)...), Determined: w.determined(w.corners(ids)...),
+		Provenance: w.weakest(w.corners(ids)...), Determined: w.determined(ids...),
 	}
 	area := plane.Round(ring.SquareMetres(), 2)
-	result.Area = rounded(area, w.plan.Propagate(ids, gradient), result.Provenance, result.Determined, 2)
+	// a door that slides along its wall does not change the area
+	result.Area = rounded(area, w.plan.Propagate(ids, gradient), result.Provenance, w.determined(w.bends(ids)...), 2)
 
 	drop := 0.0
 	for _, l := range high.Layers {

@@ -630,11 +630,12 @@
   "first.wait": "Dieses Gebäude hat noch keine Räume. Anlegen kann sie, wer es ändern darf.",
   "boards.connect": "KI verbinden",
   "boards.unsure": "Ein Fragezeichen heißt: Diesen Eintrag hat noch niemand bestätigt.",
-  "todo.none": "Nichts offen. Schreib hier auf, was noch zu fragen, zu erledigen oder nachzumessen ist, zum Beispiel für den Elektrobetrieb.",
+  "todo.none": "Nichts offen.",
   "todo.show_all": "Auch Geklärtes zeigen",
   "returned.read_as": "Gelesen als {read}.",
   "buildings.storey": "Geschoss",
   "buildings.room": "Raum",
   "found.no_rooms": "Dieses Gebäude hat noch keine Räume, also auch keine Wand, an der sich eine Leitung eintragen lässt.",
-  "found.first_steps": "Zu den ersten Schritten"
+  "found.first_steps": "Zu den ersten Schritten",
+  "todo.none_write": "Schreib hier auf, was noch zu fragen, zu erledigen oder nachzumessen ist, zum Beispiel für den Elektrobetrieb."
 }

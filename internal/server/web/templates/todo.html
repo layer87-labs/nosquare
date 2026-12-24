@@ -34,7 +34,7 @@
     {{if .Data.People}}<label>{{.T "todo.who"}} <select name="who"><option value="">{{.T "todo.everybody"}}</option>{{range .Data.People}}<option value="{{.}}"{{if eq . $.Data.Args.Who}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
     <button class="btn">{{.T "quantities.show"}}</button>
   </form>
-  <h2>{{.T "todo.count" "count" (print .Data.Count)}}</h2>{{else}}<p class="muted">{{.T "todo.none"}}</p>
+  <h2>{{.T "todo.count" "count" (print .Data.Count)}}</h2>{{else}}<p class="muted">{{.T "todo.none"}}{{if $b.CanWrite}} {{.T "todo.none_write"}}{{end}}</p>
   <p class="small"><a href="{{$address}}?state=all">{{.T "todo.show_all"}}</a></p>{{end}}
   {{if .Data.Entries}}<ul class="lines">{{range .Data.Entries}}<li>
     {{if and $viewer .Place}}<button type="button" class="line" data-mark="{{.Place}}" aria-pressed="false">{{template "entry" ($.Entry .)}}</button>{{else}}<div class="line">{{template "entry" ($.Entry .)}}</div>{{end}}

@@ -2,6 +2,7 @@ package survey
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"strings"
 	"testing"
@@ -134,10 +135,17 @@ func TestFirstLinesOfANewBuilding(t *testing.T) {
 	answer, r = asked(t, p, r.Files, Tool{Name: ToolBoard, Args: board, Language: "en", Confirmed: true})
 	// twelve modules a row: 4 + 4 + 3, then the next row
 	expect(t, answer, "box.rows", 2, "devices.2.device.row", 1, "devices.2.device.slot", 9, "devices.3.device.row", 2, "devices.3.device.slot", 1, "devices.4.device.row", 2, "devices.4.device.slot", 4)
+	// a box that is recorded does not grow by itself: what does not fit is named
+	more, _ := json.Marshal(map[string]any{"board": "Box", "devices": []any{map[string]any{"kind": "rcd", "label": "Q3", "row": 2, "poles": 3, "neutral": true}, map[string]any{"kind": "rcd", "label": "Q4", "poles": 3, "neutral": true}, map[string]any{"kind": "breaker", "label": "F4"}}})
+	answer, _ = asked(t, p, r.Files, Tool{Name: ToolBoard, Args: more, Language: "en"})
+	if text, _ := json.Marshal(answer); fmt.Sprint(pick(answer, "box.rows")) != "2" || !strings.Contains(string(text), "F4 lies beyond the box of 2 rows") {
+		t.Errorf("%s", text)
+	}
 	for operation, code := range map[string]fault.Code{
-		`{"op": "add", "kind": "system", "values": {"id": "sys-supply", "type": "elec:supply", "name": "Again"}}`:       fault.Exists,
-		`{"op": "add", "kind": "system", "values": {"id": "sys-../../nosquare", "type": "elec:supply", "name": "Out"}}`: fault.Usage, // Threat: a path
-		`{"op": "remove", "kind": "system", "id": "sys-supply"}`:                                                        fault.Usage,
+		`{"op": "add", "kind": "system", "values": {"id": "sys-supply", "type": "elec:supply", "name": "Again"}}`:                         fault.Exists,
+		`{"op": "add", "kind": "system", "values": {"id": "sys-../../nosquare", "type": "elec:supply", "name": "Out"}}`:                   fault.Usage, // Threat: a path
+		`{"op": "add", "kind": "system", "values": {"id": "sys-` + strings.Repeat("a", 61) + `", "type": "elec:supply", "name": "Long"}}`: fault.Usage,
+		`{"op": "remove", "kind": "system", "id": "sys-supply"}`:                                                                          fault.Usage,
 	} {
 		tool := edits(operation)
 		if _, err := p.Derive(t.Context(), "ada", Input{Files: r.Files, Tool: &tool}); fault.CodeOf(err) != code {
