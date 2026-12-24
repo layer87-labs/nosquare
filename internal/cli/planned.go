@@ -56,7 +56,7 @@ func plannedApplyCommand(a *app, _ *flag.FlagSet) func(context.Context, []string
 		}
 		var content []byte
 		if args[0] == "-" {
-			content, err = io.ReadAll(io.LimitReader(os.Stdin, 1<<20))
+			content, err = io.ReadAll(io.LimitReader(a.In, 1<<20))
 		} else {
 			content, err = os.ReadFile(args[0])
 		}
@@ -68,7 +68,7 @@ func plannedApplyCommand(a *app, _ *flag.FlagSet) func(context.Context, []string
 			return result{}, err
 		}
 		var request planning.Request
-		if err := node.Decode(&request); err != nil {
+		if err := node.DecodeKnown(&request); err != nil {
 			return result{}, fault.New(fault.Usage, args[0], "%v", err)
 		}
 		return a.withResult(1, func(ctx context.Context, d derived, _ []string) (result, error) {
