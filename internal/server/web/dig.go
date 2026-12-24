@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/dig"
+	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/internal/server/i18n"
 	"github.com/layer87-labs/nosquare/internal/server/store"
 	"github.com/layer87-labs/nosquare/internal/server/survey"
@@ -23,7 +25,28 @@ type digData struct {
 	View     string
 	Point    string
 	From     []digFrom
+	measured []survey.DigFrom
 	Within   string
+}
+
+// Around says which place the answer is about, by the names that people read.
+func (d digData) Around(v View) string {
+	name := func(id string) string {
+		for _, p := range d.Points {
+			if p.ID == id || p.Label == id {
+				return p.Label
+			}
+		}
+		return id
+	}
+	if d.Point != "" {
+		return i18n.T(v.Language, "dig.around", "point", name(d.Point))
+	}
+	var tapes []string
+	for _, f := range d.measured {
+		tapes = append(tapes, i18n.T(v.Language, "dig.tape", "distance", v.Metres(f.Distance), "point", name(f.Point)))
+	}
+	return strings.Join(tapes, ", ")
 }
 
 type digFrom struct{ Point, Distance string }
@@ -46,6 +69,9 @@ func (v View) Buried(b survey.Buried) digText {
 		}
 	}
 	var hints []string
+	if b.Kind == dig.Found {
+		hints = append(hints, t("dig.only_seen"))
+	}
 	if b.Depth != nil && !b.Measured {
 		hints = append(hints, t("dig.not_measured"))
 	}
@@ -68,6 +94,10 @@ func metres(text string) (float64, error) {
 	return math.Round(v * 1000), nil
 }
 
+func digPlace() error {
+	return &Problem{Status: http.StatusUnprocessableEntity, Code: "E_DIG_PLACE"}
+}
+
 func (s *Server) digPage(w http.ResponseWriter, r *http.Request, c *call) error {
 	b, err := s.readable(r, c)
 	if err != nil {
@@ -83,8 +113,11 @@ func (s *Server) digPage(w http.ResponseWriter, r *http.Request, c *call) error 
 			f = digFrom{line(points[i], 200), line(distances[i], 40)}
 		}
 		data.From = append(data.From, f)
-		if f.Distance == "" || data.Point != "" {
+		if f == (digFrom{}) {
 			continue
+		}
+		if data.Point != "" || f.Point == "" || f.Distance == "" {
+			return digPlace() // an answer for one of two places would be taken for the other
 		}
 		mm, err := metres(f.Distance)
 		if err != nil {
@@ -92,6 +125,10 @@ func (s *Server) digPage(w http.ResponseWriter, r *http.Request, c *call) error 
 		}
 		args.From = append(args.From, survey.DigFrom{Point: f.Point, Distance: mm})
 	}
+	if len(args.From) == 1 {
+		return digPlace()
+	}
+	data.measured = args.From
 	if within := q.Get("within"); within != "" {
 		data.Within = line(within, 40)
 		if args.Within, err = metres(within); err != nil {
@@ -103,6 +140,9 @@ func (s *Server) digPage(w http.ResponseWriter, r *http.Request, c *call) error 
 		return err
 	}
 	result, err := s.Pool.DeriveFrom(r.Context(), c.person.ID, s.work(r.Context(), c, b.ID, b.HeadID, survey.Tool{Name: survey.ToolGround, Args: content}, false))
+	if fault.CodeOf(err) == fault.Ref {
+		return digPlace()
+	}
 	if err != nil {
 		return err
 	}
@@ -135,7 +175,7 @@ func (m *client) whatLiesHere(in digArgs) (answerOf, error) {
 			q.Add("from", f.Point)
 			q.Add("distance", strconv.FormatFloat(f.Distance/1000, 'f', -1, 64))
 		}
-		a.Remark = "Tell the person the notice, every line whose place is not certain, every depth that is unknown or not measured on site, and what is in unplaced. An empty list does not mean that the ground is free. Never say that it is safe to dig. The person sees it at " + m.s.page(a.Building.ID, "/dig", q)
+		a.Remark = "Tell the person the notice, every line whose place is not certain, that a line of the kind \"found\" was seen only in places and its way between them is a guess, every depth that is unknown or not measured on site, and what is in unplaced and in passing. An empty list does not mean that the ground is free. Never say that it is safe to dig. The person sees it at " + m.s.page(a.Building.ID, "/dig", q)
 	}
 	return a, err
 }

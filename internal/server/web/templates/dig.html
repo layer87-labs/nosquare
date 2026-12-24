@@ -16,6 +16,7 @@
   </form>
 </section>
 {{with .Data.Here}}<section class="card" id="answer"><h2>{{$.T "dig.answer" "within" ($.Metres .Within)}}</h2>
+  <p><strong>{{$.Data.Around $}}</strong></p>
   <p class="muted">{{$.T "dig.sigma" "sigma" ($.Metres .Sigma)}}</p>
   {{if not .Certain}}<div class="notice"><p>{{$.T "dig.two_places"}}</p></div>{{end}}
   {{if .House}}<div class="notice"><p>{{$.T "dig.in_house"}}</p></div>{{end}}
