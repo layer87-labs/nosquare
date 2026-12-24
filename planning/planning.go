@@ -141,6 +141,9 @@ type editor struct {
 
 var numbered = regexp.MustCompile(`\b(?:n|g|p|o|sys)-plan(?:ning)?(?:-end)?-(\d+)\b`)
 
+// OpenEnd begins the id of the neutral end of a planned line: a place, not a device somebody chose.
+const OpenEnd = "n-plan-end-"
+
 // Apply changes the model files of a building. It returns all files; those that are no longer needed are left out.
 func Apply(b *building.Building, g *geometry.Geometry, files map[string][]byte, r Request, day string) (map[string][]byte, Done, error) {
 	e := &editor{b: b, g: g, files: map[string][]byte{}, roots: map[string]*canon.Node{}, before: map[string]string{}, points: map[string]plane.P2{}, day: day}
@@ -537,7 +540,7 @@ func (e *editor) planned(systemType string) (string, error) {
 // port finds the node an end is at, in the model or just made, and returns "node/port".
 func (e *editor) port(end End, file, other string) (string, error) {
 	if end.Node == "" {
-		id, err := e.device(file, cmp.Or(end.Type, other), "", end.Place, map[bool]string{true: "n-plan-end-"}[end.Type == ""])
+		id, err := e.device(file, cmp.Or(end.Type, other), "", end.Place, map[bool]string{true: OpenEnd}[end.Type == ""])
 		return id + "/a", err
 	}
 	_, node, err := e.find("nodes", end.Node)
@@ -787,7 +790,7 @@ func (e *editor) dropLine(old *building.Segment, keep []string, dropping map[str
 	gone := maps.Clone(dropping)
 	var ends []string
 	for _, end := range []string{node(old.From), node(old.To)} {
-		if strings.HasPrefix(end, "n-plan-end-") && !used[end] && !slices.Contains(keep, end) {
+		if strings.HasPrefix(end, OpenEnd) && !used[end] && !slices.Contains(keep, end) {
 			ends, gone[end] = append(ends, end), true
 		}
 	}

@@ -1,14 +1,19 @@
 package survey
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/layer87-labs/nosquare/board"
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/check"
+	"github.com/layer87-labs/nosquare/draw"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/i18n"
 	"github.com/layer87-labs/nosquare/planning"
@@ -24,10 +29,11 @@ const (
 // PlannedAnswer is what ToolPlanned answers.
 type PlannedAnswer struct {
 	planning.Plan
-	Findings    []check.Finding `json:"findings"`
-	LineTypes   []Choice        `json:"line_types,omitempty"`
-	DeviceTypes []Choice        `json:"device_types,omitempty"`
-	Floors      []Floor         `json:"floors,omitempty"`
+	Findings    []check.Finding  `json:"findings"`
+	Things      map[string]Thing `json:"things,omitempty"` // what the findings are about, for a page
+	LineTypes   []Choice         `json:"line_types,omitempty"`
+	DeviceTypes []Choice         `json:"device_types,omitempty"`
+	Floors      []Floor          `json:"floors,omitempty"`
 }
 
 // Choice is a type that can be planned, in words.
@@ -35,19 +41,38 @@ type Choice struct {
 	Type   string `json:"type"`
 	System string `json:"system,omitempty"` // of a line that can belong to several kinds of system
 	Name   string `json:"name"`
+	Color  string `json:"color,omitempty"` // of the trade
+}
+
+// Thing is what a finding is about, as far as a sentence and a plan need it.
+type Thing struct {
+	Kind  string       `json:"kind"` // planned, line, found, door, window, passage, member or tree
+	Name  string       `json:"name,omitempty"`
+	Rooms string       `json:"rooms,omitempty"`
+	To    string       `json:"to,omitempty"` // the device a line leads to
+	Floor string       `json:"floor"`        // the floor it is shown on, "" the plot
+	At    [][2]float64 `json:"at,omitempty"`
 }
 
 // Floor is one storey, or the plot with the id "", as far as a plan needs it.
 type Floor struct {
-	ID       string        `json:"id"`
-	Name     string        `json:"name"`
-	Rooms    []FloorRoom   `json:"rooms"`
-	Openings [][][]float64 `json:"openings,omitempty"` // the footprint of each, in mm
-	Outlines [][][]float64 `json:"outlines,omitempty"` // on the plot: boundary, house, areas
-	Trees    [][]float64   `json:"trees,omitempty"`    // x, y, radius of the crown
-	Devices  []FloorDevice `json:"devices"`
-	Lines    []FloorLine   `json:"lines"`
-	Ground   bool          `json:"ground,omitempty"` // the storey from which one steps into the garden
+	ID       string         `json:"id"`
+	Name     string         `json:"name"`
+	Rooms    []FloorRoom    `json:"rooms"`
+	Walls    [][][]float64  `json:"walls,omitempty"` // footprints, in mm
+	Openings []FloorOpening `json:"openings,omitempty"`
+	Outlines [][][]float64  `json:"outlines,omitempty"` // on the plot: boundary, house, areas
+	Trees    [][]float64    `json:"trees,omitempty"`    // x, y, radius of the crown
+	Devices  []FloorDevice  `json:"devices"`
+	Lines    []FloorLine    `json:"lines"`
+	Ground   bool           `json:"ground,omitempty"` // the storey from which one steps into the garden
+}
+
+// FloorOpening is a door, a window or a passage as a plan shows it.
+type FloorOpening struct {
+	Kind    string          `json:"kind"` // door, window or passage
+	Polygon [][]float64     `json:"polygon"`
+	Leaves  [][3][2]float64 `json:"leaves,omitempty"` // hinge, closed, open
 }
 
 type FloorRoom struct {
@@ -62,6 +87,7 @@ type FloorDevice struct {
 	X       float64 `json:"x"`
 	Y       float64 `json:"y"`
 	Planned bool    `json:"planned,omitempty"`
+	Color   string  `json:"color,omitempty"`
 }
 
 type FloorLine struct {
@@ -70,6 +96,7 @@ type FloorLine struct {
 	Name    string       `json:"name,omitempty"`
 	Planned bool         `json:"planned,omitempty"`
 	System  string       `json:"system,omitempty"` // type of its system
+	Color   string       `json:"color,omitempty"`
 	Size    string       `json:"size,omitempty"`
 	Conduit string       `json:"conduit,omitempty"`
 	From    string       `json:"from"`
@@ -117,7 +144,8 @@ func (j *job) planned(_ context.Context, now *state) (*Result, error) {
 				if i == 0 {
 					system = ""
 				}
-				a.LineTypes = append(a.LineTypes, Choice{t, system, words})
+				color := now.b.Registry.Describe(planning.Systems(t)[i], "system").Color
+				a.LineTypes = append(a.LineTypes, Choice{t, system, words, colorOf(color)})
 			}
 		}
 		for _, t := range now.b.Registry.Types() {
@@ -127,7 +155,8 @@ func (j *job) planned(_ context.Context, now *state) (*Result, error) {
 		}
 		slices.SortFunc(a.DeviceTypes, func(x, y Choice) int { return strings.Compare(x.Name, y.Name) })
 		a.Floors = floors(now.b, now.result.Geometry, lang, name)
-		return answeredWith(a, visibleJSON)
+		a.Things = things(now.b, now.result.Geometry, lang, name, a.Findings)
+		return answeredWithin(a, visibleJSON, planBytes)
 	}
 	return answered(a)
 }
@@ -150,6 +179,7 @@ func floors(b *building.Building, g *geometry.Geometry, lang string, name func(s
 		}
 		return or
 	}
+	color := func(system string) string { return colorOf(b.Registry.Describe(system, "system").Color) }
 	var result []Floor
 	storeys := slices.Clone(g.Storeys)
 	slices.SortFunc(storeys, func(a, b *geometry.Storey) int { return a.Order - b.Order })
@@ -171,9 +201,25 @@ func floors(b *building.Building, g *geometry.Geometry, lang string, name func(s
 			result[i].Rooms = append(result[i].Rooms, room)
 		}
 	}
+	for _, w := range g.Walls {
+		if i, ok := index[w.Storey]; ok && w.State != building.Removed {
+			for _, ring := range w.Footprint {
+				var points [][]float64
+				for _, p := range ring {
+					points = append(points, []float64{p[0], p[1]})
+				}
+				result[i].Walls = append(result[i].Walls, points)
+			}
+		}
+	}
 	for _, o := range g.Openings {
 		if i, ok := index[o.Storey]; ok && o.State != building.Removed {
-			result[i].Openings = append(result[i].Openings, xy([]geometry.Point3{o.QuadInside[0], o.QuadInside[1], o.QuadOutside[1], o.QuadOutside[0]}))
+			opening := FloorOpening{Kind: openingKind(o.Type),
+				Polygon: xy([]geometry.Point3{o.QuadInside[0], o.QuadInside[1], o.QuadOutside[1], o.QuadOutside[0]})}
+			if opening.Kind == "door" {
+				opening.Leaves = draw.DoorLeaves(o)
+			}
+			result[i].Openings = append(result[i].Openings, opening)
 		}
 	}
 	plot := Floor{Name: i18n.T(lang, "Plot"), Rooms: []FloorRoom{}, Devices: []FloorDevice{}, Lines: []FloorLine{}}
@@ -205,10 +251,11 @@ func floors(b *building.Building, g *geometry.Geometry, lang string, name func(s
 	for _, s := range g.Systems {
 		for _, n := range s.Nodes {
 			nodes[n.ID] = n
-			if n.State == building.Removed || !n.Determined || n.Surface != nil {
+			// the neutral end of a planned line is an open end, not a device somebody chose
+			if n.State == building.Removed || !n.Determined || n.Surface != nil || strings.HasPrefix(n.ID, planning.OpenEnd) {
 				continue
 			}
-			device := FloorDevice{ID: n.ID, Type: n.Type, Name: said(n.Names, n.Name, name(n.Type, "node")), X: n.Position[0], Y: n.Position[1], Planned: n.State == building.Planned}
+			device := FloorDevice{ID: n.ID, Type: n.Type, Name: said(n.Names, n.Name, name(n.Type, "node")), X: n.Position[0], Y: n.Position[1], Planned: n.State == building.Planned, Color: color(s.Type)}
 			if i, ok := index[n.Storey]; ok {
 				result[i].Devices = append(result[i].Devices, device)
 			}
@@ -225,7 +272,7 @@ func floors(b *building.Building, g *geometry.Geometry, lang string, name func(s
 			from, _, _ := strings.Cut(x.From, "/")
 			to, _, _ := strings.Cut(x.To, "/")
 			line := func(floor float64) FloorLine {
-				l := FloorLine{ID: x.ID, Type: x.Type, Name: said(x.Names, x.Name, ""), Planned: x.State == building.Planned, System: s.Type, From: from, To: to}
+				l := FloorLine{ID: x.ID, Type: x.Type, Name: said(x.Names, x.Name, ""), Planned: x.State == building.Planned, System: s.Type, Color: color(s.Type), From: from, To: to}
 				l.Conduit, _ = x.Props["site.conduit"].(string)
 				if sizes, ok := x.Props["core.size"].([]any); ok && len(sizes) == 1 {
 					l.Size = harmlessText(fmt.Sprint(sizes[0]))
@@ -289,4 +336,164 @@ func (j *job) planning(ctx context.Context, now *state) (*Result, error) {
 		}
 	}
 	return j.changed(ctx, now, files, c)
+}
+
+func colorOf(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+func openingKind(kind string) string {
+	switch {
+	case strings.Contains(kind, "window") || strings.Contains(kind, "skylight"):
+		return "window"
+	case strings.Contains(kind, "door") || strings.Contains(kind, "gate"):
+		return "door"
+	}
+	return "passage"
+}
+
+// things describes what the findings name.
+func things(b *building.Building, g *geometry.Geometry, lang string, name func(string, string) string, findings []check.Finding) map[string]Thing {
+	wanted := map[string]bool{}
+	for _, f := range findings {
+		for _, id := range f.Objects {
+			wanted[id] = true
+		}
+	}
+	result := map[string]Thing{}
+	given := func(names map[string]string, fallback *string) string {
+		return harmlessText(cmp.Or(names[i18n.Language(lang)], colorOf(fallback)))
+	}
+	rooms := map[string]string{}
+	for _, r := range g.Rooms {
+		rooms[r.ID] = given(r.Names, r.Name)
+	}
+	points := func(p ...geometry.Point3) (at [][2]float64) {
+		for _, x := range p {
+			at = append(at, [2]float64{x[0], x[1]})
+		}
+		return at
+	}
+	for _, s := range g.Systems {
+		for _, x := range s.Segments {
+			if !wanted[x.ID] {
+				continue
+			}
+			t := Thing{Kind: "line", Name: given(x.Names, x.Name), Rooms: name(x.Type, "segment"), At: points(x.Polyline...)}
+			if x.State == building.Planned {
+				t.Kind = "planned"
+				end, _, _ := strings.Cut(x.To, "/")
+				if n := b.Node(end); n != nil && !strings.HasPrefix(end, planning.OpenEnd) {
+					t.To = harmlessText(cmp.Or(n.Names[i18n.Language(lang)], colorOf(n.Name), name(n.Type, "node")))
+				}
+			}
+			if len(x.Storeys) > 0 && !slices.ContainsFunc(x.Ground, func(p *geometry.Ground) bool { return p != nil }) {
+				t.Floor = x.Storeys[0]
+			}
+			result[x.ID] = t
+		}
+	}
+	for _, o := range g.Openings {
+		if !wanted[o.ID] {
+			continue
+		}
+		t := Thing{Kind: openingKind(o.Type), Name: given(o.Names, o.Name), Floor: o.Storey, At: points(o.QuadInside[0], o.QuadInside[1], o.QuadOutside[1], o.QuadOutside[0])}
+		var between []string
+		for _, id := range o.Rooms {
+			if id != nil && rooms[*id] != "" {
+				between = append(between, rooms[*id])
+			}
+		}
+		t.Rooms = strings.Join(between, " – ")
+		result[o.ID] = t
+	}
+	for _, e := range g.Elements {
+		if !wanted[e.ID] || len(e.Solids) == 0 {
+			continue
+		}
+		t := Thing{Kind: "member", Name: given(e.Names, e.Name), Rooms: name(e.Type, "element")}
+		for _, x := range e.Solids {
+			t.At = append(t.At, points(x.Bottom...)...)
+		}
+		if len(e.Storeys) > 0 {
+			t.Floor = e.Storeys[0]
+		}
+		result[e.ID] = t
+	}
+	if g.Site != nil {
+		for _, o := range g.Site.Objects {
+			if wanted[o.ID] {
+				result[o.ID] = Thing{Kind: "tree", Name: given(o.Names, o.Name), At: points(o.Position)}
+			}
+		}
+		for _, f := range g.Site.Found {
+			if wanted[f.ID] {
+				result[f.ID] = Thing{Kind: "found", At: points(f.Spots...)}
+			}
+		}
+	}
+	shown := *g
+	board.Attach(b, &geometry.Result{Geometry: &shown})
+	for _, f := range shown.Found {
+		if wanted[f.ID] {
+			t := Thing{Kind: "found", Name: strconv.Itoa(f.Number)}
+			for _, p := range f.Points {
+				t.At, t.Floor = append(t.At, points(p.P)...), p.Storey
+			}
+			result[f.ID] = t
+		}
+	}
+	return result
+}
+
+// Meeting is where to look for a finding about two things: the middle of the second, or for a line the place of it that
+// comes nearest to the first.
+func Meeting(a, b Thing) (at [2]float64, known bool) {
+	if len(b.At) == 0 {
+		return at, false
+	}
+	if b.Kind != "line" && b.Kind != "found" || len(a.At) == 0 {
+		for _, p := range b.At {
+			at[0], at[1] = at[0]+p[0]/float64(len(b.At)), at[1]+p[1]/float64(len(b.At))
+		}
+		return at, true
+	}
+	best := math.Inf(1)
+	nearest := func(from, line [][2]float64) {
+		for _, p := range from {
+			for i := range max(1, len(line)-1) {
+				q, r := line[i], line[min(i+1, len(line)-1)]
+				dx, dy := r[0]-q[0], r[1]-q[1]
+				t := 0.0
+				if l := dx*dx + dy*dy; l > 0 {
+					t = max(0, min(1, ((p[0]-q[0])*dx+(p[1]-q[1])*dy)/l))
+				}
+				x, y := q[0]+t*dx, q[1]+t*dy
+				if d := math.Hypot(p[0]-x, p[1]-y); d < best {
+					best, at = d, [2]float64{(p[0] + x) / 2, (p[1] + y) / 2}
+				}
+			}
+		}
+	}
+	nearest(a.At, b.At)
+	nearest(b.At, a.At)
+	// two lines that cross meet where neither has a point
+	for i := range len(a.At) - 1 {
+		for j := range len(b.At) - 1 {
+			p, q, r, s := a.At[i], a.At[i+1], b.At[j], b.At[j+1]
+			det := (q[0]-p[0])*(s[1]-r[1]) - (q[1]-p[1])*(s[0]-r[0])
+			if det == 0 {
+				continue
+			}
+			t := ((r[0]-p[0])*(s[1]-r[1]) - (r[1]-p[1])*(s[0]-r[0])) / det
+			u := ((r[0]-p[0])*(q[1]-p[1]) - (r[1]-p[1])*(q[0]-p[0])) / det
+			if t >= 0 && t <= 1 && u >= 0 && u <= 1 {
+				return [2]float64{p[0] + t*(q[0]-p[0]), p[1] + t*(q[1]-p[1])}, true
+			}
+		}
+	}
+	return at, true
 }

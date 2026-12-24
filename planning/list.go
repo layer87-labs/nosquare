@@ -72,6 +72,12 @@ func List(b *building.Building, g *geometry.Geometry, lang string) Plan {
 	}
 	called := func(id string) string {
 		n := nodes[id]
+		if strings.HasPrefix(id, OpenEnd) {
+			if n != nil && rooms[n.Room] != "" {
+				return i18n.T(lang, "open end") + " (" + rooms[n.Room] + ")"
+			}
+			return i18n.T(lang, "open end")
+		}
 		if n == nil {
 			if m := b.Node(id); m != nil {
 				return cmp.Or(m.Names[i18n.Language(lang)], value(m.Name), kind(m.Type, "node"))
@@ -110,7 +116,7 @@ func List(b *building.Building, g *geometry.Geometry, lang string) Plan {
 		}
 		for _, n := range system.Nodes {
 			// a neutral end of a line is not something to buy
-			if n.State != building.Planned || strings.HasPrefix(n.ID, "n-plan-end-") {
+			if n.State != building.Planned || strings.HasPrefix(n.ID, OpenEnd) {
 				continue
 			}
 			piece := Piece{ID: n.ID, Name: cmp.Or(n.Names[i18n.Language(lang)], value(n.Name)), Type: n.Type, Kind: kind(n.Type, "node")}

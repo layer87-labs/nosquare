@@ -26,6 +26,9 @@ if (root) {
   let at = Math.max(0, floors.findIndex((f) => f.devices.length || f.lines.length || f.rooms.length));
   let draft = null; // { mode: 'line'|'device', id, type, size, name, conduit, startType, endType, height, points: [] }
   let past = [];
+  let others = false; // lines and devices of other trades than the one being planned are shown only when asked for
+  let more = false;
+  let marked = null; // [x, y] of the place a finding is about
   let view = null; // { x, y, w, h } in plan millimetres, y pointing down
 
   // every change of the draft goes through here, so that it can be taken back
@@ -33,14 +36,16 @@ if (root) {
   const undo = () => { if (past.length) { draft = JSON.parse(past.pop()); draw(); } };
   const start = (mode) => {
     draft = { mode, id: '', type: mode === 'line' ? 'elec:cable' : 'elec:socket', size: '', name: '', conduit: '', startType: '', endType: '',
-      cm: outside() ? 60 : 30, points: [] };
+      cm: 30, depth: outside() ? 60 : null, points: [] };
     past = [];
     draw();
   };
 
   const bounds = () => {
     const f = floors[at];
-    const all = [...f.rooms.flatMap((r) => r.polygon), ...(f.outlines ?? []).flat(), ...f.devices.map((d) => [d.x, d.y]),
+    // a storey is framed by its walls, not by what runs out into the garden
+    const house = [...f.rooms.flatMap((r) => r.polygon), ...(f.walls ?? []).flat()];
+    const all = house.length ? house : [...(f.outlines ?? []).flat(), ...f.devices.map((d) => [d.x, d.y]),
       ...f.lines.flatMap((l) => l.points.map((p) => [p.x, p.y]))];
     if (!all.length) return { x: -5000, y: -5000, w: 10000, h: 10000 };
     const xs = all.map((p) => p[0]); const ys = all.map((p) => -p[1]);
@@ -49,15 +54,20 @@ if (root) {
     return { x: x - w * 0.06, y: y - h * 0.06, w: w * 1.12, h: h * 1.12 };
   };
 
-  // What a tap is meant to hit: a device, a corner, a wall, else a grid of 5 cm.
-  // lines and devices of the trade being planned are the ones that matter; the others stay faint
   const trade = (type) => (type ?? '').split(':')[0];
-  const faint = (type) => (draft && trade(type) !== trade(draft.type) ? ' faint' : '');
+  const planning = () => {
+    if (draft) return new Set([trade(draft.type)]);
+    const planned = floors.flatMap((f) => [...f.lines, ...f.devices]).filter((x) => x.planned).map((x) => trade(x.type));
+    return new Set(planned.length ? planned : ['elec']);
+  };
+  const visible = (x, trades = planning()) => x.planned || others || trades.has(trade(x.type));
+
+  // What a tap is meant to hit: a device, a corner, a wall, else a grid of 5 cm.
   const snap = (x, y, reach) => {
     const f = floors[at];
     let best = null;
     const offer = (distance, value) => { if (distance <= reach && (!best || distance < best.d)) best = { d: distance, ...value }; };
-    for (const d of f.devices.filter((d) => !faint(d.type))) offer(Math.hypot(d.x - x, d.y - y) * 0.6, { x: d.x, y: d.y, node: d.id, label: d.name });
+    for (const d of f.devices.filter((d) => visible(d))) offer(Math.hypot(d.x - x, d.y - y) * 0.6, { x: d.x, y: d.y, node: d.id, label: d.name });
     if (best) return best;
     for (const r of f.rooms) {
       for (let i = 0; i < r.polygon.length; i += 1) {
@@ -85,7 +95,8 @@ if (root) {
   });
   const point = (s) => {
     const garden = !outside() && floors[at].ground && inGarden(s.x, s.y);
-    return { x: s.x, y: s.y, node: s.node ?? '', label: s.label ?? '', cm: garden ? null : draft.cm, out: outside() || garden };
+    const out = outside() || garden;
+    return { x: s.x, y: s.y, node: s.node ?? '', label: s.label ?? '', cm: out ? draft.depth ?? null : draft.cm, out };
   };
 
   const svg = shape('svg', { class: 'plan', role: 'img' });
@@ -93,7 +104,8 @@ if (root) {
     const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse());
     return [p.x, -p.y];
   };
-  const unit = () => view.w / Math.max(1, svg.clientWidth); // millimetres of the plan per pixel
+  // millimetres of the plan per pixel: the view is fitted into the picture whole
+  const unit = () => Math.max(view.w / Math.max(1, svg.clientWidth), view.h / Math.max(1, svg.clientHeight));
 
   const render = () => {
     const f = floors[at];
@@ -102,34 +114,69 @@ if (root) {
     const u = unit();
     const path = (ring, close) => ring.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${-y}`).join('') + (close ? 'Z' : '');
     const parts = [];
-    for (const r of f.rooms) {
-      parts.push(shape('path', { class: 'room', d: path(r.polygon, true) }));
-      const xs = r.polygon.map((p) => p[0]); const ys = r.polygon.map((p) => p[1]);
-      const label = shape('text', { class: 'label', x: (Math.min(...xs) + Math.max(...xs)) / 2, y: -(Math.min(...ys) + Math.max(...ys)) / 2, 'font-size': 12 * u });
-      label.textContent = r.name;
-      parts.push(label);
-    }
+    const trades = planning();
+    const text = (content, x, y, size, name) => {
+      const node = shape('text', { class: name, x, y: -y, 'font-size': size * u });
+      node.textContent = content;
+      return node;
+    };
     for (const ring of f.outlines ?? []) parts.push(shape('path', { class: 'outline', d: path(ring, true) }));
-    for (const ring of f.openings ?? []) parts.push(shape('path', { class: 'opening', d: path(ring, true) }));
-    for (const [x, y, r] of f.trees ?? []) parts.push(shape('circle', { class: 'tree', cx: x, cy: -y, r }));
-    for (const l of f.lines) {
-      if (draft?.id === l.id) continue;
-      const d = path(l.points.map((p) => [p.x, p.y]), false);
-      parts.push(shape('path', { class: (l.planned ? 'run planned' : 'run') + faint(l.type), d }));
-      if (l.planned) for (const p of l.points) parts.push(shape('rect', { class: 'knot', x: p.x - 3 * u, y: -p.y - 3 * u, width: 6 * u, height: 6 * u }));
+    for (const r of f.rooms) parts.push(shape('path', { class: 'room', d: path(r.polygon, true) }));
+    for (const ring of f.walls ?? []) parts.push(shape('path', { class: 'wall', d: path(ring, true) }));
+    for (const o of f.openings ?? []) {
+      parts.push(shape('path', { class: `opening ${o.kind}`, d: path(o.polygon, true) }));
+      const [a, b, c, e] = o.polygon;
+      const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      if (o.kind === 'window') parts.push(shape('path', { class: 'leaf', d: path([mid(a, e), mid(b, c)], false) }));
+      for (const [hinge, closed, open] of o.leaves ?? []) {
+        const r = Math.hypot(closed[0] - hinge[0], closed[1] - hinge[1]);
+        // which way round the arc goes, seen with y pointing down
+        const turn = (closed[0] - hinge[0]) * (open[1] - hinge[1]) - (closed[1] - hinge[1]) * (open[0] - hinge[0]);
+        parts.push(shape('path', { class: 'leaf', d: path([hinge, open], false) }),
+          shape('path', { class: 'swing', d: `M${open[0]} ${-open[1]}A${r} ${r} 0 0 ${turn > 0 ? 1 : 0} ${closed[0]} ${-closed[1]}` }));
+      }
     }
-    for (const d of f.devices) {
-      const mark = shape(d.planned ? 'rect' : 'circle', d.planned
-        ? { class: 'device planned' + faint(d.type), x: d.x - 5 * u, y: -d.y - 5 * u, width: 10 * u, height: 10 * u }
-        : { class: 'device' + faint(d.type), cx: d.x, cy: -d.y, r: 4 * u });
+    for (const [x, y, r] of f.trees ?? []) parts.push(shape('circle', { class: 'tree', cx: x, cy: -y, r }));
+    const shown = f.lines.filter((l) => draft?.id !== l.id && visible(l, trades));
+    for (const l of shown.filter((l) => !l.planned)) parts.push(shape('path', { class: 'run', stroke: l.color || 'currentColor', d: path(l.points.map((p) => [p.x, p.y]), false) }));
+    // from far away the recorded devices are only noise
+    for (const d of u > 60 ? [] : f.devices.filter((d) => !d.planned && visible(d, trades))) {
+      const mark = shape('circle', { class: 'device', fill: d.color || 'currentColor', cx: d.x, cy: -d.y, r: 3.5 * u });
       const title = shape('title', {});
       title.textContent = d.name;
       mark.append(title);
       parts.push(mark);
     }
+    const planned = (line, name, color) => {
+      const d = path(line.map((p) => [p.x, p.y]), false);
+      parts.push(shape('path', { class: 'halo', d }), shape('path', { class: name, stroke: color || 'currentColor', d }));
+    };
+    for (const l of shown.filter((l) => l.planned)) planned(l.points, 'run planned', l.color);
+    for (const d of f.devices.filter((d) => d.planned)) {
+      const mark = shape('rect', { class: 'device planned', stroke: d.color || 'currentColor', x: d.x - 6 * u, y: -d.y - 6 * u, width: 12 * u, height: 12 * u });
+      const title = shape('title', {});
+      title.textContent = d.name;
+      mark.append(title);
+      parts.push(mark);
+    }
+    const color = draft && (draft.mode === 'line' ? types.find((x) => x.type === draft.type && (x.system ?? '') === (draft.system ?? ''))?.color : null);
+    if (draft?.mode === 'line' && draft.points.length > 1) planned(draft.points, 'run planned chosen', color);
+    // names last, so that no line hides them; where two would lie on each other the larger room keeps its name, and the
+    // other one shows when one comes closer
+    const taken = [];
+    const named = f.rooms.map((r) => {
+      const xs = r.polygon.map((p) => p[0]); const ys = r.polygon.map((p) => p[1]);
+      const [left, right, low, high] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      return { name: r.name, x: (left + right) / 2, y: (low + high) / 2, area: (right - left) * (high - low) };
+    }).sort((a, b) => b.area - a.area);
+    for (const r of named) {
+      const w = r.name.length * 3.8 * u; const h = 8 * u;
+      if (taken.some((q) => Math.abs(q.x - r.x) < q.w + w && Math.abs(q.y - r.y) < q.h + h)) continue;
+      taken.push({ x: r.x, y: r.y, w, h });
+      parts.push(text(r.name, r.x, r.y, 13, 'label'));
+    }
+    if (marked) parts.push(shape('circle', { class: 'marked', cx: marked[0], cy: -marked[1], r: 18 * u }));
     if (draft?.points.length) {
-      const d = path(draft.points.map((p) => [p.x, p.y]), false);
-      if (draft.mode === 'line') parts.push(shape('path', { class: 'run chosen', d }));
       draft.points.forEach((p, i) => {
         parts.push(shape('circle', { class: 'handle', cx: p.x, cy: -p.y, r: 9 * u, 'data-point': i }));
         const n = shape('text', { class: 'number', x: p.x, y: -p.y, 'font-size': 11 * u });
@@ -211,42 +258,58 @@ if (root) {
   const button = (label, onclick, attrs = {}) => el('button', { type: 'button', class: 'btn', onclick, ...attrs }, label);
 
   const tools = el('div', { class: 'tools' });
-  const bar = () => {
-    const tabs = el('div', { class: 'row', role: 'group', 'aria-label': t.floor }, ...floors.map((f, i) => button(f.name, () => {
-      if (draft?.points.length) return; // a draft stays on its floor
-      at = i; view = null; draw();
-    }, { 'aria-pressed': String(i === at), disabled: Boolean(draft?.points.length) && i !== at })),
-    button('+', () => zoom(0.75), { 'aria-label': t.zoom_in }), button('−', () => zoom(1.33), { 'aria-label': t.zoom_out }),
-    button('⤢', () => { view = null; render(); }, { 'aria-label': t.fit, title: t.fit }));
-    return tabs;
+  const bar = () => el('div', { class: 'row', role: 'group', 'aria-label': t.floor }, ...floors.map((f, i) => button(f.name, () => {
+    if (draft?.points.length) return; // a draft stays on its floor
+    at = i; view = null; marked = null; draw();
+  }, { 'aria-pressed': String(i === at), disabled: Boolean(draft?.points.length) && i !== at })),
+  el('span', { class: 'gap' }),
+  el('label', { class: 'inline' }, el('input', { type: 'checkbox', checked: others, onchange: (e) => { others = e.target.checked; render(); } }), ` ${t.others}`),
+  button('+', () => zoom(0.75), { 'aria-label': t.zoom_in }), button('−', () => zoom(1.33), { 'aria-label': t.zoom_out }),
+  button('⤢', () => { view = null; marked = null; render(); }, { 'aria-label': t.fit, title: t.fit }));
+
+  // one height for every point in a room and one depth for every point outside, unless somebody sets them one by one
+  const common = (out) => {
+    const free = draft.points.filter((p) => !p.node && Boolean(p.out) === out);
+    if (!free.length) return { value: (out ? draft.depth : draft.cm) ?? '' };
+    return free.every((p) => p.cm === free[0].cm) ? { value: free[0].cm ?? '' } : { value: '', placeholder: t.various };
   };
+  const set = (out, cm) => {
+    if (out) draft.depth = cm; else draft.cm = cm;
+    for (const p of draft.points) if (Boolean(p.out) === out) p.cm = cm;
+  };
+  const measure = (out) => {
+    const { value, placeholder } = common(out);
+    return el('div', {}, el('label', {}, out ? t.depth : t.height,
+      el('input', { value, placeholder, inputmode: 'numeric', onchange: (e) => change(() => set(out, e.target.value === '' ? null : Number(e.target.value))) })),
+    el('div', { class: 'row chips', role: 'group', 'aria-label': t.quick }, ...(out ? [40, 60, 80] : [30, 105, 230]).map((cm) => button(`${cm}`, () => change(() => set(out, cm)), { class: 'btn small' }))));
+  };
+
   const panel = () => {
     if (!write) return [];
     if (!draft) return [el('div', { class: 'row' }, button(t.draw_line, () => start('line'), { class: 'btn primary' }), button(t.draw_device, () => start('device')))];
     const d = draft;
     const line = d.mode === 'line';
-    const measure = outside() ? t.depth : t.height;
     const ends = [{ type: '', name: t.no_device }, ...devices];
-    const quick = outside() ? [40, 60, 80] : [30, 105, 230];
+    const inside = d.points.some((p) => !p.out) || !d.points.length && !outside();
+    const out = d.points.some((p) => p.out) || !d.points.length && outside();
     return [
       el('p', { class: 'muted small' }, d.id ? `${t.change_line}. ` : '', line ? t.tap : t.tap_device),
       el('div', { class: 'fields' },
         line ? choose(t.kind, types.map((x) => ({ type: `${x.type}|${x.system ?? ''}`, name: x.name })), `${d.type}|${d.system ?? ''}`, (v) => { [d.type, d.system] = v.split('|'); }) : choose(t.device, devices, d.type, (v) => { d.type = v; }),
-        line && field(t.size, d.size, (v) => { d.size = v; }, { inputmode: 'decimal' }),
-        field(t.name, d.name, (v) => { d.name = v; }, { maxlength: 120 }),
-        line && field(t.conduit, d.conduit, (v) => { d.conduit = v; }, { maxlength: 120 }),
-        line && !d.id && choose(t.start, ends, d.startType, (v) => { d.startType = v; }),
-        line && !d.id && choose(t.end, ends, d.endType, (v) => { d.endType = v; }),
-        field(measure, d.cm, (v) => { d.cm = Number(v); if (!line) d.points.forEach((p) => { p.cm = d.cm; }); }, { inputmode: 'numeric' })),
-      el('div', { class: 'row', role: 'group', 'aria-label': t.quick }, ...quick.map((cm) => button(`${cm} cm`, () => change(() => {
-        d.cm = cm; if (!line) d.points.forEach((p) => { p.cm = cm; });
-      })))),
-      line && d.points.length > 0 && el('ol', { class: 'points', 'aria-label': t.points }, ...d.points.map((p, i) => el('li', {},
+        inside && measure(false),
+        out && measure(true),
+        field(t.name, d.name, (v) => { d.name = v; }, { maxlength: 120 })),
+      line && el('details', { class: 'more', open: more, ontoggle: (e) => { more = e.target.open; } }, el('summary', {}, t.more), el('div', { class: 'fields' },
+        field(t.size, d.size, (v) => { d.size = v; }, { inputmode: 'decimal' }),
+        field(t.conduit, d.conduit, (v) => { d.conduit = v; }, { maxlength: 120 }),
+        !d.id && choose(t.start, ends, d.startType, (v) => { d.startType = v; }),
+        !d.id && choose(t.end, ends, d.endType, (v) => { d.endType = v; })),
+      d.points.length > 0 && el('ol', { class: 'points', 'aria-label': t.points }, ...d.points.map((p, i) => el('li', {},
         p.label && el('span', {}, p.label),
         !p.node && el('label', { class: 'inline' }, p.out ? t.depth_short : t.height_short,
           el('input', { value: p.cm ?? '', inputmode: 'numeric', size: 4, onchange: (e) => change(() => { p.cm = e.target.value === '' ? null : Number(e.target.value); }) }), 'cm'),
-        button('×', () => change(() => d.points.splice(i, 1)), { 'aria-label': `${t.remove_point} ${i + 1}` })))),
-      el('div', { class: 'row' },
+        button('×', () => change(() => d.points.splice(i, 1)), { 'aria-label': `${t.remove_point} ${i + 1}` }))))),
+      el('div', { class: 'row actions' },
         button(t.save, send, { class: 'btn primary', disabled: d.points.length < (line ? 2 : 1) }),
         button(t.undo, undo, { disabled: !past.length }),
         button(t.cancel, () => { draft = null; try { sessionStorage.removeItem(kept); } catch { /* storage is off */ } draw(); })),
@@ -254,11 +317,13 @@ if (root) {
   };
   const draw = () => {
     tools.replaceChildren(...panel().filter(Boolean));
-    root.querySelector('.floors').replaceChildren(bar());
+    floorBar.replaceChildren(bar());
     render();
   };
 
-  root.append(el('div', { class: 'floors' }), svg, tools);
+  const floorBar = el('div', { class: 'floors' });
+  const aside = el('div', { class: 'aside' }, tools, document.querySelector('#beside'));
+  root.append(floorBar, svg, aside);
   try {
     if (data.saved) {
       sessionStorage.removeItem(kept);
@@ -289,10 +354,28 @@ if (root) {
       draft.size = l.size ?? ''; draft.conduit = l.conduit ?? '';
       draft.system = types.some((x) => x.type === l.type && x.system === l.system) ? l.system : '';
       draft.points = l.points.map((p, i) => {
-        const node = i === 0 ? l.from : i === l.points.length - 1 ? l.to : '';
+        let node = i === 0 ? l.from : i === l.points.length - 1 ? l.to : '';
+        // an open end that only this line has can be moved and given a height like any point
+        if (node.startsWith('n-plan-end-') && !floors.some((f) => f.lines.some((x) => x.id !== l.id && (x.from === node || x.to === node)))) node = '';
         const mm = p.outside ? p.depth : p.height;
         return { x: p.x, y: p.y, node, label: floor.devices.find((d) => d.id === node)?.name ?? '', cm: mm === undefined ? null : Math.round(mm / 10), out: Boolean(p.outside) };
       });
+      draw();
+      root.scrollIntoView({ behavior: 'smooth' });
+    });
+  }
+  // show the place a finding is about
+  for (const b of document.querySelectorAll('[data-show]')) {
+    const [floor, x, y] = b.dataset.show.split('|');
+    const index = floors.findIndex((f) => f.id === floor);
+    if (index < 0) continue;
+    b.hidden = false;
+    b.addEventListener('click', () => {
+      if (!draft) at = index;
+      if (at !== index) return;
+      marked = [Number(x), Number(y)];
+      const ratio = svg.clientHeight / Math.max(1, svg.clientWidth);
+      view = { x: marked[0] - 6000, y: -marked[1] - 6000 * ratio, w: 12000, h: 12000 * ratio };
       draw();
       root.scrollIntoView({ behavior: 'smooth' });
     });

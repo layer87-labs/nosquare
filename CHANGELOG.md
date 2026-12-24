@@ -7,6 +7,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 Planning: lay out lines and devices in the measured building before anything is built. There is no migration.
 
 - A page **Planning** per building: a floor plan per storey and of the plot to draw planned cables, pipes and ducts on, point by point, with the height or depth of each, and to place planned devices. Points can be moved, inserted and removed, with undo, on a computer and on a phone.
+- The page takes the width of the window: a floor plan with walls, doors and windows, recorded lines thin in the colour of their trade (other trades behind a switch), first only kind, height and name. Hints name what a line meets and show the place.
 - The lengths and the material of the planned part, hints where a planned line crosses or comes close to a recorded line, an opening, a structural member or a tree, and buttons to drop something or to record that it is built, with what was measured. Every step is a version.
 - The 3D view switches between existing, with plan and plan only; planned lines are dashed. Drawings draw the plan when asked (`--planned`, or the tick on the sheets page), dash-dotted with a note.
 - The same by command line (`nosquare planned list`, `nosquare planned apply`) and for AI clients (`read_plan`, `change_plan`).
