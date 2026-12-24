@@ -41,6 +41,11 @@ type Quad [4]plane.P2
 type Suspect struct {
 	ID      string
 	Certain bool // a contradiction; otherwise chance could still explain it
+	// Group is the number of suspects that explain the same conflict, First the one of them to measure again first.
+	Group int
+	First bool
+	// WouldFit is the reading that a usual slip turned into this one, 0 when there is none.
+	WouldFit float64
 }
 
 // Grade says what the data of a room or storey are good enough for.

@@ -246,14 +246,22 @@ func (c *checker) measurements() {
 	explained := map[string]bool{}
 	for _, conflict := range c.r.Report.Conflicts {
 		var ids []string
-		for _, s := range conflict.Suspects {
+		suspects := conflict.InOrder()
+		for _, s := range suspects {
 			ids, explained[s.ID] = append(ids, s.ID), true
 		}
-		var group i18n.Text
-		if len(ids) > 1 {
-			group = i18n.M(" (or one of the %d listed: they explain it equally well)", len(ids))
+		first := suspects[0]
+		var hint i18n.Text
+		switch {
+		case len(ids) > 1 && first.WouldFit != nil:
+			hint = i18n.M(" (or one of the %d listed: they explain it equally well; repeat this one first, it would fit if it were %s mm: %s)",
+				len(ids), number(*first.WouldFit), slips[first.Slip])
+		case len(ids) > 1:
+			hint = i18n.M(" (or one of the %d listed: they explain it equally well; repeat this one first)", len(ids))
+		case first.WouldFit != nil:
+			hint = i18n.M(" (it would fit if it were %s mm: %s)", number(*first.WouldFit), slips[first.Slip])
 		}
-		wrong(conflict.Strength == solve.Contradiction, ids, conflict.Suspects[0].OffBy, group)
+		wrong(conflict.Strength == solve.Contradiction, ids, first.OffBy, hint)
 	}
 	for _, s := range c.r.Report.Suspects {
 		if explained[s.ID] {
@@ -266,6 +274,14 @@ func (c *checker) measurements() {
 			c.measured("plan_deviation", s.Residual, unit, o.ID)
 		}
 	}
+}
+
+// slips are usual mistakes with a number.
+var slips = map[string]i18n.Text{
+	solve.Digits:  i18n.M("two digits swapped"),
+	solve.Metre:   i18n.M("a metre or the first digit wrong"),
+	solve.Decimal: i18n.M("ten centimetres off"),
+	solve.Unit:    i18n.M("another unit"),
 }
 
 func (c *checker) walls() {

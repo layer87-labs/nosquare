@@ -46,6 +46,9 @@ type reach struct {
 // facts are the measurements, looked up by point.
 type facts struct {
 	*network
+	// trial: a measurement was left out. Without the one from the origin to the axis only the origin has a place, and the
+	// first room is laid there.
+	trial       bool
 	lengths     map[line]float64
 	neighbours  map[int][]neighbour
 	on          map[int]line // points on a wall
@@ -159,7 +162,11 @@ func (k *facts) step(p, q int) (float64, bool) {
 // start returns approximate places. corners: places from an earlier adjustment, of which only the points on walls
 // are placed anew.
 func (n *network) start(equations []indexed, corners places) places {
-	k := n.facts(equations)
+	return n.facts(equations).start(corners)
+}
+
+func (k *facts) start(corners places) places {
+	n := k.network
 	start := places{}
 	if corners == nil {
 		for p, xy := range k.coordinates {
@@ -381,7 +388,7 @@ func (k *facts) placeRing(ring []int, start places) {
 		move = k.throughDoor(local, start)
 	}
 	if move == nil {
-		if !slices.Contains(ring, k.origin) || slices.ContainsFunc(members, func(p int) bool { return start.has(p) }) {
+		if !slices.Contains(ring, k.origin) || slices.ContainsFunc(members, func(p int) bool { return start.has(p) && !(k.trial && p == k.origin) }) {
 			return
 		}
 		ahead := k.axis
@@ -392,7 +399,7 @@ func (k *facts) placeRing(ring []int, start places) {
 			}
 		}
 		length := orOne(apart(local[k.origin], local[ahead]))
-		move = rigid([]vector{local[k.origin], local[ahead]}, []vector{{0, 0}, {length, 0}})
+		move = rigid([]vector{local[k.origin], local[ahead]}, []vector{start[k.origin], plus(start[k.origin], vector{length, 0})}) // in the origin unless it has a place
 	}
 	for _, p := range members {
 		if !start.has(p) {
@@ -445,6 +452,15 @@ func (k *facts) shape(ring []int) places {
 		first = d
 	}
 	xy := places{0: {0, 0}, 1: {first, 0}}
+	if _, ok := lengths[line{0, 1}]; !ok { // rather from a side whose length is known, when that leads all around
+		for i := 1; i < n && len(xy) < n; i++ {
+			if d, ok := lengths[pair(i, (i+1)%n)]; ok {
+				if around := triangles(places{i: {0, 0}, (i + 1) % n: {d, 0}}, lengths, n); len(around) == n {
+					xy = around
+				}
+			}
+		}
+	}
 	for len(xy) < n {
 		if i, at, ok := bestTriangle(xy, lengths, n); ok {
 			xy[i] = at
@@ -459,6 +475,18 @@ func (k *facts) shape(ring []int) places {
 		result[p] = xy[i]
 	}
 	return result
+}
+
+// triangles places as many corners as triangles over placed ones reach.
+func triangles(xy places, lengths map[line]float64, n int) places {
+	for len(xy) < n {
+		i, at, ok := bestTriangle(xy, lengths, n)
+		if !ok {
+			break
+		}
+		xy[i] = at
+	}
+	return xy
 }
 
 // bestTriangle is the unplaced corner with the best-shaped triangle over two placed corners.

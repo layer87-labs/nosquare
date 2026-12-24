@@ -737,7 +737,11 @@ func (w *work) report() *Report {
 	for _, c := range conflicts {
 		conflict := Conflict{Strength: c.Strength, TestValue: r1(c.Test)}
 		for _, s := range c.Suspects {
-			conflict.Suspects = append(conflict.Suspects, Suspect{s.ID, r1(s.Residual)})
+			suspect := Suspect{ID: s.ID, OffBy: r1(s.Residual)}
+			if s.Slip != nil {
+				suspect.WouldFit, suspect.Slip = pointer(r1(s.Slip.Value)), s.Slip.Kind
+			}
+			conflict.Suspects = append(conflict.Suspects, suspect)
 			if !blamed[s.ID] {
 				blamed[s.ID] = true
 				r.Suspects = append(r.Suspects, describe(byID[s.ID]))
@@ -745,6 +749,9 @@ func (w *work) report() *Report {
 		}
 		for _, s := range c.Others {
 			conflict.LessLikely = append(conflict.LessLikely, s.ID)
+		}
+		if len(c.Suspects) > 1 {
+			conflict.RepeatFirst = c.Suspects[c.First()].ID
 		}
 		r.Conflicts = append(r.Conflicts, conflict)
 	}

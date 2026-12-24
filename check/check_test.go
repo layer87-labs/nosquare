@@ -285,6 +285,41 @@ func TestWrongValueIsAContradictionThatNamesAllWhoCouldBeIt(t *testing.T) {
 	}
 }
 
+// 3180 with two digits swapped: the walls and diagonals of the room explain it equally well, one is to be repeated first.
+func TestTheSwappedDigitsAreRepeatedFirst(t *testing.T) {
+	h := houses.Example(t, "terraced-house")
+	h.Add(houses.Row{"kind": "distance", "from": "p-parlour-1", "to": "p-parlour-2", "value": 3810, "instrument": "laser",
+		"supersedes": "o-2026-01-10-a-0425"})
+	found := measurementFindings(t, h)
+	if len(found) != 1 || found[0].Objects[0] != "o-test-1" || !strings.Contains(found[0].Message, "it would fit if it were 3180 mm: two digits swapped") {
+		t.Fatalf("%+v", found)
+	}
+	b, r := h.Derive()
+	for _, o := range b.Rows() {
+		if o.ID == "o-test-1" && o.Value[0] != 3810 {
+			t.Error("a guess changed the value")
+		}
+	}
+	if c := r.Report.Conflicts[0]; len(c.Suspects) > 1 && c.RepeatFirst != "o-test-1" {
+		t.Errorf("%+v", c)
+	}
+}
+
+func TestAValueMeasuredTwiceIsNotRepeatedFirst(t *testing.T) {
+	h := houses.Example(t, "terraced-house")
+	first := func() string { _, r := h.Derive(); return r.Report.Conflicts[0].RepeatFirst }
+	wrong := houses.Row{"kind": "distance", "from": "p-studio-2", "to": "p-studio-5", "value": 6920, "instrument": "laser", "supersedes": "o-2026-01-10-a-0595"}
+	h.Add(wrong)
+	if got := first(); got != "o-test-1" {
+		t.Errorf("%q first, want o-test-1", got)
+	}
+	wrong["value"], wrong["supersedes"] = 6922, "o-test-1"
+	h.Add(wrong)
+	if got := first(); got == "" || got == "o-test-2" {
+		t.Errorf("%q first: it was measured twice", got)
+	}
+}
+
 func TestNonsenseNeverStopsTheCalculation(t *testing.T) {
 	for _, row := range []houses.Row{
 		{"from": "p-parlour-1", "to": "p-parlour-2", "value": 318},

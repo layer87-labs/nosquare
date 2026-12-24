@@ -44,6 +44,10 @@ type Equation struct {
 	Value  [2]float64 // the second part only for Coordinate and Same
 	Sigma  float64
 	Source Source
+	// Reading is what was read off, before plaster and direction were taken into account; 0 when nobody read a number.
+	Reading float64
+	// Repeated: it was measured again later with the same result.
+	Repeated bool
 }
 
 // Assumed reports whether nobody measured or drew the value.
@@ -76,6 +80,8 @@ type Suspect struct {
 	ID        string
 	Residual  float64 // measured minus what the others predict
 	Remaining float64 // weighted square sum that is left without this measurement
+	Chance    float64 // a guess how likely this suspect is the wrong one; those of a conflict add up to 1
+	Slip      *Slip   // a usual slip that would explain it, nil when none does
 }
 
 // Conflict is a group of measurements that cannot all be right.
@@ -84,6 +90,17 @@ type Conflict struct {
 	Test     float64
 	Suspects []Suspect // explain it equally well: the data cannot tell them apart
 	Others   []Suspect // explain it less well
+}
+
+// First is the suspect to measure again first: the more likely it is the wrong one, the more its repetition decides.
+func (c *Conflict) First() int {
+	first := 0
+	for i, s := range c.Suspects {
+		if s.Chance > c.Suspects[first].Chance+1e-6 { // equal ones in their order, whatever the last bit says
+			first = i
+		}
+	}
+	return first
 }
 
 // Solution holds coordinates and their covariance. Points without a start value are missing.

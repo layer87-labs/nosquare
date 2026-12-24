@@ -3,6 +3,7 @@ package observation
 import (
 	"cmp"
 	"fmt"
+	"math"
 	"strings"
 )
 
@@ -27,6 +28,23 @@ func NotSuperseded(rows []*Observation) []*Observation {
 		}
 	}
 	return without(rows, replaced)
+}
+
+// Repeated are the ids of rows that replace a survey value and give the same again, within what a tape can tell.
+func Repeated(rows []*Observation) map[string]bool {
+	byID := map[string]*Observation{}
+	for _, o := range rows {
+		byID[o.ID] = o
+	}
+	result := map[string]bool{}
+	for _, o := range rows {
+		old := byID[o.Supersedes]
+		if old != nil && old.Provenance() == Survey && o.Provenance() == Survey && len(o.Value) == 1 && len(old.Value) == 1 &&
+			o.subject() == old.subject() && math.Abs(o.Value[0]-old.Value[0]) <= max(5, 2*math.Hypot(o.Sigma, old.Sigma)) {
+			result[o.ID] = true
+		}
+	}
+	return result
 }
 
 func without(rows []*Observation, ids map[string]bool) []*Observation {

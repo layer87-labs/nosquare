@@ -62,8 +62,12 @@ func FactsFrom(b *building.Building, result *geometry.Result) Facts {
 		}
 	}
 	for _, c := range result.Report.Conflicts {
-		for _, x := range c.Suspects {
-			f.Suspects = append(f.Suspects, Suspect{ID: x.ID, Certain: c.Strength == "contradiction"})
+		for i, x := range c.InOrder() {
+			s := Suspect{ID: x.ID, Certain: c.Strength == "contradiction", Group: len(c.Suspects), First: i == 0}
+			if x.WouldFit != nil && i == 0 { // a guess about every one of them would only confuse
+				s.WouldFit = *x.WouldFit
+			}
+			f.Suspects = append(f.Suspects, s)
 		}
 	}
 	quality := result.Report.Quality

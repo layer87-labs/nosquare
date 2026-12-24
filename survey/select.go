@@ -15,7 +15,7 @@ const maxRemeasure = 12
 type Request struct {
 	Item        *Item
 	Observation *observation.Observation
-	Certain     bool
+	Suspect     Suspect
 }
 
 // Options choose what goes on a sheet.
@@ -131,7 +131,7 @@ func (c *Catalogue) Select(o Options) (*Selection, error) {
 		item := c.Items[KeyOf(c.Building, row)]
 		if item != nil && (item.Room == "" || s.Room(item.Room)) &&
 			!slices.ContainsFunc(s.Remeasure, func(r Request) bool { return r.Item == item }) {
-			s.Remeasure = append(s.Remeasure, Request{item, row, suspect.Certain})
+			s.Remeasure = append(s.Remeasure, Request{item, row, suspect})
 		}
 	}
 	for _, i := range c.Order {

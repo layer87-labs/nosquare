@@ -20,6 +20,8 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Signing in from the page of an invitation accepts it; there is no second button to find.
 - When a filled sheet brings no value that can be taken, the page no longer offers to store a version of nothing.
 - `read_model` lists the points of the plot, so an AI client can lay a line outside, and `write_board` asks for the rows of a box early.
+- One wrong measurement no longer means repeating all six of a room. Of several that explain a contradiction equally well, `check`, the measuring sheet, the import and the to-do list name the one to repeat first, and recognise usual slips: "it would fit if it were 6030 mm: two digits swapped", also a metre too many or too few, a lost first digit and metres for centimetres. It stays a guess and changes no value. A value measured again with the same result is not asked for first again.
+- A first wall that was entered far too short (0.43 m for 4.31 m) no longer puts the blame on the wall opposite.
 - Empty pages say what to do next, buttons and links are large enough for a finger, downloads are named after the building, and going back to a version says so in the list of versions.
 
 ## 0.3.0 (2026-12-24)

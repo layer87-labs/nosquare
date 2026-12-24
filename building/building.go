@@ -66,6 +66,7 @@ type Building struct {
 	index            map[string]entry
 	storeyIndex      map[string]int
 	withdrawn        map[string]bool
+	repeated         map[string]bool // rows that replace one with the same result
 	devices          map[string]deviceAt
 	wallObservations map[string][]*observation.Observation
 	templates        map[string]*object.Template
@@ -116,6 +117,9 @@ func (b *Building) StoreyIndex(id string) int {
 // Withdrawn reports whether a row belongs to an older revision of a drawing and speaks of something that the newer
 // revision no longer has.
 func (b *Building) Withdrawn(o *observation.Observation) bool { return b.withdrawn[o.ID] }
+
+// Repeated reports whether a value was measured again with the same result.
+func (b *Building) Repeated(o *observation.Observation) bool { return b.repeated[o.ID] }
 
 func (b *Building) withdrawnRows(sessions []Session) map[string]bool {
 	var rows []*observation.Observation
@@ -484,6 +488,7 @@ func (l *loader) finish() {
 			}
 		}
 	}
+	b.repeated = observation.Repeated(b.Observations)
 	b.Observations = observation.Active(b.Observations)
 	b.takeOutside()
 	for _, o := range b.Observations {
