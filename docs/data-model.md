@@ -202,7 +202,7 @@ elements:
 - Every object, surface and layer may have a `state`: `existing` (default), `planned`, `under_construction`, `removed`. "Raw joists now, suspended ceiling later" is a ceiling `under_construction` with a layer `planned`.
 - `core:boxed_beam` and `core:beam` have a `run` between two points on the sides of the room and the dimensions `width`, `height`, `underside`. `core:joists` additionally have `spacing`; the run gives direction and position of one joist.
 - **Void above a ceiling.** An older part with lower rooms under a level upper floor leaves empty space. It is a ceiling layer with `function: "air"` and a `thickness`, after the layers in front of it: `[{id: "boards", function: "suspended", …}, {id: "space", function: "air", …}]`. The measured clear height stays the visible ceiling; the floor above starts behind the void. Without a thickness no void is drawn.
-- **Below a roof** a ceiling can be `surface: "roof"`: it follows the underside of the roof planes up to the measured clear height, or to the ridge when there is none. One height is enough for an attic. Measured slopes (`points` with break lines) are the better choice as soon as they exist.
+- **Below a roof** a ceiling can be `surface: "roof"`: it follows the underside of the roof planes up to the measured clear height, or to the ridge when there is none. One height is enough for an attic. When a corner was measured where the slope is, such as a knee wall, that height does not limit the ceiling: the other heights do, unless they are lower than that corner, and without any the highest corner on the slope. A corner is on the slope when it agrees with the roof to 5 cm or three times its uncertainty. When no corner does, the measured heights limit the ceiling as if it were level. Where the ceiling follows the roof, its clear height is no better known than the roof. Measured slopes (`points` with break lines) are the better choice as soon as they exist.
 - A wall with `top: "roof"` ends at the roof or at the storey above, whichever is lower. That covers eaves below the upper floor. An outer wall beside a smaller upper storey goes on up to the roof.
 - **Structural members** (`core:rafter`, `purlin`, `collar_tie`, `wall_plate`, `trimmer`, `ring_beam`, `lintel`, `upstand_beam`, `post`, `brace`, `beam`) have a `line` of points with heights, so any inclination, and need no room. `level` says which height of the cross-section the line gives (`underside`, `axis`, `top`), `section` its shape (`rectangle`, `round`, `i`, `u`, `l`, `t`), `ends: "plumb"` cuts rafters upright. Sizes are dimensions: `width`, `height`, `web`, `flange`. More than two points, or `closed: true`, make a ring beam. A lintel names its opening with `over` and a `bearing`.
 - **Arrays.** `towards: <point>` repeats a member up to that point, by the dimensions `spacing`, `start` and `count`; a `count` without `spacing` is spread evenly. `last: true` adds one at the end, `omit: [3]` leaves the third out. When that point has a height, the members rise or fall evenly towards it.
@@ -377,6 +377,20 @@ segments:
 - One gutter hangs at one edge. One that goes round a corner is two gutters with a node between them.
 - `catchment` in `geometry.json` is the part of the roof plane straight above the gutter, seen from above. One square metre gives **at most** one litre per millimetre of rain; what wets the roof, evaporates or overflows is not taken off, and water from a higher roof, a dormer or a valley is not in it. At an edge that two planes share there is no `catchment`.
 - The bill of quantities has metres of gutter and downpipe, the bends of the drawn way, which are assumed when no route is recorded, and brackets where `plumb.brackets` says how many there are.
+
+### Roofs entered in the browser
+
+The form of the server writes an ordinary roof: an element `core:roof` with one or two planes over its own points. What somebody typed in is kept beside it, as `dimension` observations of the roof with their own source:
+
+| `param` | what it is |
+|---|---|
+| `eaves_height_inside`, `ridge_height_inside` | from the floor to the slope, at the inner side of the wall and at the ridge, or at the high wall of a shed roof |
+| `eaves_height`, `ridge_height` | from the floor to the top of the covering, at the outer side of the wall and at the ridge or the high wall |
+| `pitch` | in degrees, in place of the ridge height |
+| `overhang`, `overhang_sides` | level, at the eaves and on the other sides |
+| `thickness` | of the roof, as for every roof |
+
+These rows have `instrument: "form"`; one without it is from somebody else and goes before them. The mark belongs to the form: rows from an AI client that carry it are refused. In a file nobody can tell who set it. Two marked rows with different values for one measure make the roof one that is only shown; a single one is taken for the form's own, so leave the mark out of files you write. A value that nobody gave has no row. Without an overhang the roof ends at the wall. The points get `coordinate` observations with the same `instrument`, computed from these values and the outline; their source is that of the weakest value behind them, and `statement` when one is estimated, an overhang is missing, or heights were measured inside and the thickness is missing. The property `core.simple_roof` holds what was chosen: `shape`, `heights` (`inside` or `outside`), `from` (the storey whose floor the heights count from), `over` (the storey whose outline the roof covers) and `walls` (those that the form has given `top: "roof"`; only these end at their storey again when the roof moves to another one). The model never reads these rows and this property to place the roof, except `thickness`. A change of the points by other means is allowed; the form then leaves the roof alone.
 
 ### Roof windows and solar panels
 
