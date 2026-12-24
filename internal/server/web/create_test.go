@@ -173,3 +173,31 @@ func TestSheetOfATwinIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// A plan can be looked at before there is a building, also by a client that may only read. Nothing is stored.
+func TestCheckAPlanWithoutABuilding(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	house, _ := ada.create("detached-house")
+	everything := `select (select count(*) from buildings) + (select count(*) from versions) + (select count(*) from blobs) + (select count(*) from confirmations)`
+	before := i.count(everything)
+	reader, plan := ada.connect(false, house), planOfTheGuide(t)
+	for name, ai := range map[string]*ai{"reads": reader, "has no building": ada.mayCreate()} {
+		a := ai.must("check_plan", map[string]any{"plan": plan})
+		if rooms, _ := at(a, "result.plan.rooms").([]any); len(rooms) == 0 || at(a, "confirm") != nil || !strings.Contains(at(a, "remark").(string), "Nothing is stored") {
+			t.Errorf("%s: %v", name, a)
+		}
+		_, said := ai.call("check_plan", map[string]any{"plan": strings.Replace(strings.Replace(plan, "draft: 1", "draft: 1\ncolour: red", 1), "span: [", "span: [Q9, ", 1)})
+		if !strings.Contains(said, "colour") {
+			t.Errorf("%s: %s", name, said)
+		}
+	}
+	// Threat: somebody brings more than an upload may hold
+	if _, said := reader.call("check_plan", map[string]any{"plan": "draft: 1\n#" + strings.Repeat("a", 3<<20)}); !strings.Contains(said, "Too Large") {
+		t.Errorf("a sheet of 3 MB: %.200s", said)
+	}
+	if n := i.count(everything); n != before {
+		t.Errorf("%d rows more than before", n-before)
+	}
+}

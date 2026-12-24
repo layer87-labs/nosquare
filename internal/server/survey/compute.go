@@ -191,6 +191,13 @@ func (j *job) compute(ctx context.Context) (*Result, error) {
 	if j.Input.Tool != nil && j.Input.Tool.Name == ToolCreate {
 		return j.create(ctx)
 	}
+	if j.Input.Tool != nil && j.Input.Tool.Name == ToolCheckPlan {
+		result, err := j.checkPlan(ctx)
+		if err == nil {
+			err = result.fits()
+		}
+		return result, err
+	}
 	files, limits := j.Input.Files, j.Limits
 	var left *LeftOut
 	if len(files) == 0 {

@@ -228,3 +228,33 @@ func TestQuestionsOfAPlanAreOnTheList(t *testing.T) {
 		t.Errorf("%d entries", len(list))
 	}
 }
+
+// A plan is checked without a building, within the limits of an upload, and nothing comes back that could be stored.
+func TestCheckPlan(t *testing.T) {
+	guide, err := skill.Files.ReadFile("nosquare/drawings.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, example, _ := strings.Cut(string(guide), "```yaml\n")
+	example, _, _ = strings.Cut(example, "```")
+	check := func(l Limits, plan string) (*Result, error) {
+		args, _ := json.Marshal(CheckPlanArgs{plan})
+		return pool(l).Derive(t.Context(), "ada", Input{Tool: &Tool{Name: ToolCheckPlan, Args: args, Language: "en", Confirmed: true}})
+	}
+	r, err := check(usual(), example)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var a PlanChecked
+	if err := json.Unmarshal(r.Answer, &a); err != nil || len(a.Plan.Rooms) == 0 || len(a.Plan.Openings) == 0 {
+		t.Errorf("%v: %s", err, r.Answer)
+	}
+	if len(r.Files) > 0 || r.Geometry != nil {
+		t.Error("the answer holds a building")
+	}
+	small := usual()
+	small.Bytes = 1000
+	if _, err := check(small, example); fault.CodeOf(err) != fault.Limit {
+		t.Errorf("a sheet over the limit: %v", err)
+	}
+}

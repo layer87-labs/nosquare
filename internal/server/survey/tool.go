@@ -28,16 +28,17 @@ import (
 
 // Names of the tools that need the core.
 const (
-	ToolStatus  = "status"
-	ToolCheck   = "check"
-	ToolNext    = "next"
-	ToolRead    = "read"
-	ToolCompare = "compare"
-	ToolAdd     = "add"
-	ToolImport  = "import"
-	ToolEdit    = "edit"
-	ToolCreate  = "create" // without files: makes them
-	ToolPlan    = "plan"
+	ToolStatus    = "status"
+	ToolCheck     = "check"
+	ToolNext      = "next"
+	ToolRead      = "read"
+	ToolCompare   = "compare"
+	ToolAdd       = "add"
+	ToolImport    = "import"
+	ToolEdit      = "edit"
+	ToolCreate    = "create"     // without files: makes them
+	ToolCheckPlan = "check_plan" // without files and leaves none
+	ToolPlan      = "plan"
 	// for pages, see paper.go
 	ToolOutline  = "outline"
 	ToolSheet    = "sheet"

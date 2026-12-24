@@ -57,6 +57,48 @@ func storeyNames(language string, upper int) (basement, ground string, above []s
 	return basement, ground, above
 }
 
+// CheckPlanArgs bring a floor plan that is only looked at.
+type CheckPlanArgs struct {
+	Plan string `json:"plan" jsonschema:"the sheet as YAML, as for enter_plan; without names of people, addresses, plot or file numbers"`
+}
+
+// PlanChecked is what a plan would give in an empty building.
+type PlanChecked struct {
+	Plan    *PlanRead `json:"plan"`
+	Remarks []string  `json:"remarks,omitempty"`
+}
+
+// checkPlan reads a plan into a building that exists only for this answer.
+func (j *job) checkPlan(ctx context.Context) (*Result, error) {
+	var args CheckPlanArgs
+	if err := j.Input.Tool.arguments(&args); err != nil {
+		return nil, err
+	}
+	if err := j.Limits.weigh(map[string][]byte{"plan": []byte(args.Plan)}); err != nil {
+		return nil, err
+	}
+	memory := storage.NewMemory(nil)
+	if _, err := building.Create(ctx, memory, "Plan", j.Input.Tool.Language); err != nil {
+		return nil, err
+	}
+	files, err := j.readBack(ctx, memory)
+	if err != nil {
+		return nil, err
+	}
+	now, err := j.open(ctx, files)
+	if err != nil {
+		return nil, err
+	}
+	_, c, err := j.drafted(ctx, now, PlanArgs{Plan: args.Plan})
+	if err != nil {
+		return nil, err
+	}
+	if c.Plan.Questions != "" {
+		c.Plan.Questions = "The open questions get onto the to-do list of the person once the plan is entered."
+	}
+	return answered(PlanChecked{c.Plan, c.Remarks})
+}
+
 // create makes a building with empty storeys.
 func (j *job) create(ctx context.Context) (*Result, error) {
 	var args CreateArgs
@@ -148,22 +190,31 @@ func (j *job) plan(ctx context.Context, now *state) (*Result, error) {
 	if err := j.Input.Tool.arguments(&args); err != nil {
 		return nil, err
 	}
+	after, c, err := j.drafted(ctx, now, args)
+	if err != nil {
+		return nil, err
+	}
+	return j.changedTo(now, after, c)
+}
+
+// drafted returns the state with the plan in it.
+func (j *job) drafted(ctx context.Context, now *state, args PlanArgs) (*state, Change, error) {
+	c := Change{NeedsConfirm: !j.Input.Tool.Confirmed}
 	memory := storage.NewMemory(now.files)
 	made, err := draft.Apply(ctx, memory, []byte(args.Plan), "plan", args.Replace)
 	if err != nil {
-		return nil, err
+		return nil, c, err
 	}
 	files, err := j.readBack(ctx, memory)
 	if err != nil {
-		return nil, err
+		return nil, c, err
 	}
-	c := Change{NeedsConfirm: !j.Input.Tool.Confirmed}
 	for _, remark := range made.Remarks {
 		c.Remarks = append(c.Remarks, remark.In(j.Input.Tool.Language))
 	}
 	questions, err := j.ask(ctx, now, files, made.Questions)
 	if err != nil {
-		return nil, err
+		return nil, c, err
 	}
 	files, c.Entries = questions.files, questions.numbers
 	if questions.left > 0 {
@@ -173,17 +224,17 @@ func (j *job) plan(ctx context.Context, now *state) (*Result, error) {
 		c.Remarks = append(c.Remarks, i18n.T(j.Input.Tool.Language, "the drawing no longer asks this, so it is cleared on the to-do list: %s", strings.Join(questions.gone, ", ")))
 	}
 	if err := j.Limits.weigh(files); err != nil {
-		return nil, err
+		return nil, c, err
 	}
 	after, err := j.open(ctx, files)
 	if err != nil {
-		return nil, err
+		return nil, c, err
 	}
 	c.Plan = j.planRead(now, after)
 	if len(c.Entries) > 0 {
 		c.Plan.Questions = "The open questions get onto the to-do list of the person together with the plan; entries has their numbers."
 	}
-	return j.changedTo(now, after, c)
+	return after, c, nil
 }
 
 // noted is what became of the questions of a drawing.
