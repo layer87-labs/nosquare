@@ -188,7 +188,7 @@ func (m *client) server() *mcp.Server {
 	tool(m, server, "todo_list", "To-do list", "What people wrote down about the building to be cleared: questions, contradictions, jobs and defects, with place, person, due date and answer. now is the state that counts; an entry made of a finding of check follows the measurements. dropped_but_still_reported are findings that somebody has set aside and the check still reports.", reads, m.todoList)
 	tool(m, server, "sheet_link", "Link to a measuring sheet", "Makes a measuring sheet as a PDF to print or to fill in, for what is still missing or for everything, and returns its address for the person. It needs a sign-in and membership.", reads, m.sheetLink)
 	tool(m, server, "drawing_link", "Link to a drawing", "Draws floor plans, a section or elevations to scale as a PDF and returns its address for the person. It needs a sign-in and membership.", reads, m.drawingLink)
-	tool(m, server, "try_arrangement", "Try furniture in a room", "Shows how a room looks with its furniture somewhere else, and stores nothing: for wishes such as the bed on the left and the wardrobe on the right. Call it first without pieces: it returns the corners, doors, windows, sockets, radiators and pieces of the room with their places. Then call it with the pieces to move, to add (template and sizes) or to leave out, as often as the person wants. facts are measured, such as what overlaps, what keeps a door from opening or how wide a way is; unknown says what could not be looked at. Pass on both, and never fill in a size that nobody has measured: ask, or mark an estimate with ~. The taste is the person's.", reads, question[arrangeArgs](m, survey.ToolArrange, false))
+	toolWithPictures(m, server, "try_arrangement", "Try furniture in a room", "Shows how a room looks with its furniture somewhere else, as a picture in 3D and a plan, and stores nothing: for wishes such as the bed on the left and the wardrobe on the right. Show the person the pictures. Call it first without pieces: it returns the corners, doors, windows, sockets, radiators and pieces of the room with their places. Then call it with the pieces to move, to add (template and sizes) or to leave out, as often as the person wants. facts are measured, such as what overlaps, what keeps a door from opening or how wide a way is; unknown says what could not be looked at. Pass on both, and never fill in a size that nobody has measured: ask, or mark an estimate with ~. The taste is the person's.", reads, questionWithPictures[arrangeArgs](m, survey.ToolArrange, false))
 	if !m.canWrite {
 		return server
 	}
@@ -264,6 +264,14 @@ type targeted interface{ id() string }
 
 // tool registers a handler. Errors become an answer that a model can work with.
 func tool[In, Out any](m *client, server *mcp.Server, name, title, about string, kind toolKind, handler func(In) (Out, error)) {
+	toolWithPictures(m, server, name, title, about, kind, func(in In) (Out, [][]byte, error) {
+		out, err := handler(in)
+		return out, nil, err
+	})
+}
+
+// toolWithPictures is a tool whose answer also has pictures that the client can show.
+func toolWithPictures[In, Out any](m *client, server *mcp.Server, name, title, about string, kind toolKind, handler func(In) (Out, [][]byte, error)) {
 	no, yes := false, true
 	hints := &mcp.ToolAnnotations{Title: title, ReadOnlyHint: kind == reads, DestructiveHint: &no, OpenWorldHint: &no, IdempotentHint: kind == reads}
 	if kind == edits {
@@ -272,14 +280,25 @@ func tool[In, Out any](m *client, server *mcp.Server, name, title, about string,
 	t := &mcp.Tool{Name: name, Title: title, Description: about, Annotations: hints, InputSchema: m.s.inputs[inputKey{reflect.TypeFor[In](), m.building != ""}]}
 	mcp.AddTool(server, t, func(_ context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
 		trace.SpanFromContext(m.r.Context()).SetAttributes(attribute.String(product.MetricPrefix+"tool", name))
-		out, err := handler(in)
+		out, pictures, err := handler(in)
 		if err != nil {
 			problem := m.explain(err)
 			m.s.toolCalls.Inc(m.r.Context(), name, problem.code)
 			return nil, out, problem
 		}
 		m.s.toolCalls.Inc(m.r.Context(), name, "ok")
-		return nil, out, nil
+		if len(pictures) == 0 {
+			return nil, out, nil
+		}
+		text, err := json.Marshal(out) // what the SDK writes when there is no other content
+		if err != nil {
+			return nil, out, err
+		}
+		answer := &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(text)}}}
+		for _, data := range pictures {
+			answer.Content = append(answer.Content, &mcp.ImageContent{Data: data, MIMEType: "image/png"})
+		}
+		return answer, out, nil
 	})
 }
 
@@ -476,24 +495,32 @@ func (m *client) input(v store.Version, tool survey.Tool, newer *store.Version) 
 
 // question asks the core about the head version.
 func question[In targeted](m *client, name string, storage bool) func(In) (answerOf, error) {
-	return func(in In) (a answerOf, err error) {
+	ask := questionWithPictures[In](m, name, storage)
+	return func(in In) (answerOf, error) {
+		a, _, err := ask(in)
+		return a, err
+	}
+}
+
+func questionWithPictures[In targeted](m *client, name string, storage bool) func(In) (answerOf, [][]byte, error) {
+	return func(in In) (a answerOf, pictures [][]byte, err error) {
 		b, head, err := m.find(in)
 		if err != nil {
-			return a, err
+			return a, nil, err
 		}
 		args, err := json.Marshal(in)
 		if err != nil {
-			return a, err
+			return a, nil, err
 		}
 		result, err := m.s.Pool.DeriveFrom(m.r.Context(), m.c.person.ID, m.input(head, survey.Tool{Name: name, Args: args}, nil))
 		if err != nil {
-			return a, err
+			return a, nil, err
 		}
 		a = answerAbout(b, head)
 		if storage {
 			a.Remark = fmt.Sprintf("%d of %d kB of storage are in use", b.StoredBytes>>10, m.s.Config.Limits.StoredBytes>>10)
 		}
-		return a, json.Unmarshal(result.Answer, &a.Result)
+		return a, result.Pictures, json.Unmarshal(result.Answer, &a.Result)
 	}
 }
 
@@ -521,7 +548,7 @@ func nextTool(m *client) func(nextArgs) (answerOf, error) {
 
 type arrangeArgs struct {
 	target
-	survey.Arrangement
+	survey.ArrangeArgs
 }
 
 // readArgs do not need a building: the guide and the formats are read before there is one.

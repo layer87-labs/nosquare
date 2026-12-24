@@ -26,6 +26,13 @@ type Arrangement struct {
 	Without []string  `json:"without,omitempty" jsonschema:"ids of pieces to leave out of the room"`
 }
 
+// ArrangeArgs are an Arrangement to try, and how to show it.
+type ArrangeArgs struct {
+	Arrangement
+	Picture string `json:"picture,omitempty" jsonschema:"both (default), view: in 3D, plan: from above, or none"`
+	From    string `json:"from,omitempty" jsonschema:"corner number to look from in the 3D picture; default: the one from which least is hidden"`
+}
+
 // PieceAt is one piece of it: one that is there, or a new one.
 type PieceAt struct {
 	ID       string            `json:"id,omitempty" jsonschema:"piece that is there or was taken out; leave it out for a new one"`
@@ -56,9 +63,12 @@ const (
 )
 
 func (j *job) tryArrangement(ctx context.Context, now *state) (*Result, error) {
-	var args Arrangement
+	var args ArrangeArgs
 	if err := j.Input.Tool.arguments(&args); err != nil {
 		return nil, err
+	}
+	if !slices.Contains([]string{"", "both", "view", "plan", "none"}, args.Picture) {
+		return nil, fault.New(fault.Usage, "picture", "picture is both, view, plan or none")
 	}
 	id, err := j.roomFor(now.b, now.result.Geometry, args.Room)
 	if err != nil {
@@ -72,7 +82,7 @@ func (j *job) tryArrangement(ctx context.Context, now *state) (*Result, error) {
 			return nil, err
 		}
 		store := storage.NewMemory(now.files)
-		if err := j.arrange(ctx, catalogue, store, args); err != nil {
+		if err := j.arrange(ctx, catalogue, store, args.Arrangement); err != nil {
 			return nil, err
 		}
 		files, err := j.readBack(ctx, store)
@@ -92,7 +102,25 @@ func (j *job) tryArrangement(ctx context.Context, now *state) (*Result, error) {
 		return nil, err
 	}
 	answer.Facts, answer.Unknown = answer.Room.Facts()
-	return answered(answer)
+	result, err := answered(answer)
+	if err != nil {
+		return nil, err
+	}
+	if args.Picture != "plan" && args.Picture != "none" {
+		view, err := answer.Room.View(args.From)
+		if err != nil {
+			return nil, err
+		}
+		result.Pictures = append(result.Pictures, view)
+	}
+	if args.Picture != "view" && args.Picture != "none" {
+		plan, err := answer.Room.Plan()
+		if err != nil {
+			return nil, err
+		}
+		result.Pictures = append(result.Pictures, plan)
+	}
+	return result, nil
 }
 
 // roomFor takes the only room of a building when none is named.

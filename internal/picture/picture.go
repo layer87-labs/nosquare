@@ -21,7 +21,8 @@ type Face struct {
 // Camera looks from one point at another.
 type Camera struct {
 	From, At plane.P3
-	Angle    float64 // of view across the picture, degrees
+	Angle    float64  // of view across the picture, degrees
+	Light    plane.P3 // direction to the light; zero: above and behind the eye
 }
 
 type vector [3]float64
@@ -73,6 +74,9 @@ func Draw(faces []Face, camera Camera, width, height int) *image.RGBA {
 	var light vector // from above and a little from the left of the eye
 	for i := range light {
 		light[i] = 0.75*up[i] - 0.55*ahead[i] - 0.35*right[i]
+	}
+	if camera.Light != (plane.P3{}) {
+		light = vector(camera.Light)
 	}
 	light = light.unit()
 	seen := map[[4]int]int32{} // plane -> number, so that parts of one plane have no line between them

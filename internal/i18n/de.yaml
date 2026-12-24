@@ -1256,3 +1256,8 @@
 "Window": "Fenster"
 "(a size is only estimated)": "(ein Maß ist nur geschätzt)"
 "the wall": "die Wand"
+"picture is both, view, plan or none": "picture ist both, view, plan oder none"
+"the picture is too large; leave it out with picture: none": "das Bild ist zu groß; lass es mit picture: none weg"
+"the room has no such corner, only %s": "der Raum hat keine solche Ecke, nur %s"
+"Height of the room not known, walls cut off.": "Höhe des Raums nicht bekannt, Wände abgeschnitten."
+"(?): a size is not known, drawn with a usual one.": "(?): Ein Maß ist nicht bekannt, gezeichnet mit einem üblichen."

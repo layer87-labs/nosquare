@@ -338,6 +338,9 @@ func (r *Room) fixtures(b *building.Building, g *geometry.Geometry) {
 			if n.Room != r.ID || n.State == building.Removed || !n.Determined || n.Hidden || n.Surface != nil || n.Mount != "wall" {
 				continue
 			}
+			if _, away := r.ring.Nearest(n.Position.Plan()); away > 150 && !r.ring.Contains(n.Position.Plan()) {
+				continue // on the other side of the wall
+			}
 			kind := b.Registry.Describe(n.Type, "node").Names
 			at := r.frame.to(n.Position.Plan())
 			f := Fixed{ID: n.ID, Kind: cmp.Or(kind[i18n.Language(r.lang)], kind["en"], n.Type), X: math.Round(at[0]), Y: math.Round(at[1]),

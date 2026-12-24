@@ -13,6 +13,8 @@ one single room is enough.
 3. **Try.** One call holds everything: `id` for a piece that is there, `template` with x and y for a new one (`box` for anything
    without a template of its own), `without` for what should go. What you do not name stays where it is. For a piece at a wall the
    middle is half its depth away from the wall; at 90 and 270 degrees the width runs from bottom to top.
+   The answer has two pictures: the room in 3D and the plan. **Show them.** `from` looks from another corner, `picture: "none"` saves
+   them while you are still correcting a place. A name with (?) stands for a piece of which a size is not known.
 4. **Read `facts` before you answer.** If something overlaps or reaches through a wall and the person did not ask for that, move it
    and try again. Tell the person the rest with its measures, such as a leaf that opens only halfway or a socket behind the wardrobe,
    and everything under `unknown`. Whether it looks good is up to the person. The widths of ways are no rule of a standard.

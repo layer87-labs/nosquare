@@ -1,9 +1,13 @@
 package web_test
 
 import (
+	"bytes"
 	"encoding/json"
+	"image/png"
 	"strings"
 	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // flat is a building of one room, made in the browser as somebody does who rents a room.
@@ -94,5 +98,42 @@ func TestNamesOfFurnitureAreHarmless(t *testing.T) {
 	data, _ := json.Marshal(a)
 	if strings.ContainsAny(string(data)+problem, "\u202e\u200b\U000e0041") || len(data)+len(problem) > 40000 {
 		t.Errorf("%d bytes: %.300s %.300s", len(data), data, problem)
+	}
+}
+
+// The answer has pictures that a client can show, and the text of the answer for one that reads no structured content.
+func TestTheAnswerHasAPicture(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	house := ada.flat(t)
+	ai := ada.connect(false, house)
+	for kind, want := range map[string]int{"": 2, "view": 1, "plan": 1, "none": 0} {
+		args := map[string]any{"building_id": house, "pieces": []any{bedAt(700, "name", "<img src=x onerror=alert(1)>")}}
+		if kind != "" {
+			args["picture"] = kind
+		}
+		result, err := ai.CallTool(t.Context(), &mcp.CallToolParams{Name: "try_arrangement", Arguments: args})
+		if err != nil || result.IsError {
+			t.Fatalf("%q: %v %v", kind, err, result)
+		}
+		pictures := 0
+		for _, content := range result.Content[1:] {
+			img := content.(*mcp.ImageContent)
+			if _, err := png.Decode(bytes.NewReader(img.Data)); err != nil || img.MIMEType != "image/png" {
+				t.Errorf("%q: %s %v", kind, img.MIMEType, err)
+			}
+			pictures++
+		}
+		var text map[string]any
+		if err := json.Unmarshal([]byte(result.Content[0].(*mcp.TextContent).Text), &text); err != nil || at(text, "result.tried") != true || result.StructuredContent == nil {
+			t.Errorf("%q: %v %v", kind, err, text)
+		}
+		if pictures != want {
+			t.Errorf("%q: %d pictures, want %d", kind, pictures, want)
+		}
+	}
+	if _, problem := ai.call("try_arrangement", map[string]any{"building_id": house, "picture": "film"}); !strings.Contains(problem, "picture is both") {
+		t.Error(problem)
 	}
 }
