@@ -202,6 +202,11 @@ func objects(b *building.Building, lang string) []Object {
 		}
 		add(e.ID, e.Named, e.From, room)
 	}
+	if b.Plot != nil {
+		for _, e := range b.Plot.Elements {
+			add(e.ID, e.Named, "")
+		}
+	}
 	for _, s := range b.Systems {
 		for _, n := range s.Nodes {
 			room := ""

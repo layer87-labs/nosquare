@@ -75,6 +75,26 @@ func places(g *geometry.Result) *index {
 		}
 		set(e.ID, room, e.Storey, e.Named, plane.P2{e.Position[0], e.Position[1]})
 	}
+	if site := g.Geometry.Site; site != nil {
+		plan := func(points []geometry.Point3) (out []plane.P2) {
+			for _, p := range points {
+				out = append(out, p.Plan())
+			}
+			return out
+		}
+		for _, a := range site.Areas {
+			set(a.ID, "", "", a.Named, plan(a.Ring)...)
+		}
+		for _, b := range site.Barriers {
+			set(b.ID, "", "", b.Named, plan(b.Line)...)
+		}
+		for _, o := range site.Objects {
+			set(o.ID, "", "", o.Named, o.Position.Plan())
+		}
+		for _, t := range site.Trenches {
+			set(t.ID, "", "", t.Named, plan(t.Line)...)
+		}
+	}
 	return x
 }
 
