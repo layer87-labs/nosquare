@@ -1,6 +1,7 @@
 package geometry_test
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -359,19 +360,22 @@ func TestGutterAtARoofOfUnknownThickness(t *testing.T) {
 			h.Add(rows...)
 		}
 	}
-	node := func(g *geometry.Geometry) *geometry.Node {
+	node := func(g *geometry.Geometry, id string) *geometry.Node {
 		var all []*geometry.Node
 		for _, s := range g.Systems {
 			all = append(all, s.Nodes...)
 		}
-		return houses.By(t, all, func(n *geometry.Node) string { return n.ID }, "n-end")
+		return houses.By(t, all, func(n *geometry.Node) string { return n.ID }, id)
 	}
 	g, _ := hung(t, 0, inside())
-	if node(g).Determined {
+	if node(g, "n-end").Determined {
 		t.Error("nobody knows how high the edge of the covering is")
 	}
+	if !node(g, "n-foot").Determined {
+		t.Error("the foot of the pipe is measured from the ground, wherever the covering may be")
+	}
 	g, _ = hung(t, 0, inside(thick("e-roof", 250, "statement")))
-	if n := node(g); !n.Determined || n.Provenance != "assumed" {
+	if n := node(g, "n-end"); !n.Determined || n.Provenance != "assumed" {
 		t.Errorf("as weak as the thickness: %v, %s", n.Determined, n.Provenance)
 	}
 }
@@ -402,4 +406,124 @@ func TestRidgeBetweenSlopesOfDifferentPitch(t *testing.T) {
 	near(t, "street", street, 419.9, 0.3)
 	near(t, "yard", yard, 422.1, 0.4)
 	near(t, "ridge", ridge, (street+yard)/2, 0.1)
+}
+
+// Another layer makes the thickness that was measured before the work worthless, however well it was measured.
+func TestOldThicknessOfTheWholeAfterWork(t *testing.T) {
+	roofs := func(change func(*houses.House)) (*building.Element, *geometry.Roof, *geometry.Roof) {
+		h := roofHouse(t, "below-roof")
+		h.Edit(roofFile, `build_up: "b-roof"`, `build_up: "b-thin"`)
+		h.Add(thick("b-thin/board", 50, "survey"), thick("b-thin/rafters", 200, "survey"), thick("e-roof", 250, "survey"))
+		_, before, _ := roofOf(t, h)
+		change(h)
+		e, after, _ := roofOf(t, h)
+		return e, before, after
+	}
+	sarking := func(h *houses.House) {
+		h.Edit("model/building.yaml", `      - {id: "rafters", function: "rafters", material: "spruce"}`, `      - {id: "rafters", function: "rafters", material: "spruce"}`+"\n"+`      - {id: "on_top", function: "sarking", material: "wood fibre board"}`)
+	}
+	const refused = "250 mm recorded for the whole describe the roof before its layers changed"
+	for name, test := range map[string]struct {
+		change func(*houses.House)
+		want   string
+		up     float64
+	}{
+		"a layer that does not fit":    {func(h *houses.House) { sarking(h); h.Add(thick("b-thin/on_top", 60, "survey")) }, refused, 0},
+		"a thin layer that would fit":  {func(h *houses.House) { sarking(h); h.Add(thick("b-thin/on_top", 3, "survey")) }, refused, 0},
+		"a layer of unknown thickness": {sarking, refused, 0},
+		"measured again": {func(h *houses.House) {
+			sarking(h)
+			h.Add(thick("b-thin/on_top", 60, "survey"), houses.Row{"id": "o-again-1", "kind": "dimension", "target": "e-roof", "param": "thickness", "value": 310, "sigma": 1, "supersedes": "o-e-roof-survey-1"})
+		}, "", 84.9},
+		"withdrawn": {func(h *houses.House) {
+			sarking(h)
+			h.Add(thick("b-thin/on_top", 60, "survey"), houses.Row{"id": "o-again-1", "kind": "note", "note": "before the work", "supersedes": "o-e-roof-survey-1"})
+		}, "", 84.9},
+		"nothing": {func(*houses.House) {}, "", 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e, before, after := roofs(test.change)
+			change, err := geometry.ChangeRoof(e, before, after, "inside")
+			if test.want != "" {
+				if err == nil || !strings.Contains(err.Error(), test.want) {
+					t.Errorf("got %v, want %s", err, test.want)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			near(t, "up", change.Corners["p-roof-0-0"], test.up, 0.11)
+		})
+	}
+}
+
+// Both slopes have 45 degrees: what one side gets more than the other is 1.41 times as much straight up.
+func TestHowFarPlanesMayDisagreeAboutTheirRidge(t *testing.T) {
+	for _, test := range []struct {
+		name         string
+		sigma, extra float64
+		ok           bool
+	}{
+		{"4.2 mm, ridge exact", 1, 3, true},
+		{"8.5 mm, ridge exact", 1, 6, false},
+		{"8.5 mm, ridge known to 9 mm", 3, 6, true},
+		{"14.1 mm, ridge known to 9 mm", 3, 10, false},
+		{"14.1 mm, ridge from an old plan", 80, 10, true},
+		{"28.3 mm, ridge from an old plan", 80, 20, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			h := houses.Open(t, filepath.Join("testdata", "below-roof"))
+			h.DropLines(roofRows, total)
+			for _, at := range []string{"p-roof-3-0", "p-roof-3-4"} {
+				h.Edit(roofRows, `"sigma": 1, "kind": "coordinate", "at": "`+at+`"`, `"sigma": `+strconv.FormatFloat(test.sigma, 'f', -1, 64)+`, "kind": "coordinate", "at": "`+at+`"`)
+			}
+			h.Add(thick("e-roof", 200, "survey"))
+			_, before, _ := roofOf(t, h)
+			h.Add(thick("e-roof/plane-0", 260, "survey"), thick("e-roof/plane-1", 260+test.extra, "survey"))
+			e, after, _ := roofOf(t, h)
+			change, err := geometry.ChangeRoof(e, before, after, "inside")
+			if (err == nil) != test.ok {
+				t.Fatal(err)
+			}
+			if err != nil {
+				return
+			}
+			for id, z := range map[string]float64{"p-roof-0-0": 3500, "p-roof-0-4": 3500, "p-roof-6-0": 3500, "p-roof-6-4": 3500, "p-roof-3-0": 6500, "p-roof-3-4": 6500} {
+				row := `"at": "` + id + `", "value": [` + map[byte]string{'0': "0", '3': "3000", '6': "6000"}[id[7]] + ", " + map[byte]string{'0': "0", '4': "4000"}[id[9]] + ", "
+				h.Edit(roofRows, row+strconv.FormatFloat(z, 'f', 1, 64)+"]", row+strconv.FormatFloat(z+change.Corners[id], 'f', 1, 64)+"]")
+			}
+			_, stored, _ := roofOf(t, h)
+			for i, p := range change.Planes {
+				for what, x := range map[string]struct {
+					told *[2]float64
+					ring []geometry.Point3
+				}{"outside": {p.After.Outside, stored.Planes[i].Ring}, "inside": {p.After.Inside, stored.Planes[i].Underside}} {
+					low, high := x.ring[0][2], x.ring[0][2]
+					for _, q := range x.ring {
+						low, high = min(low, q[2]), max(high, q[2])
+					}
+					near(t, p.Plane+" eaves "+what, x.told[0], low, 0)
+					near(t, p.Plane+" ridge "+what, x.told[1], high, 0)
+				}
+			}
+		})
+	}
+}
+
+func TestChangeOfARoofReadFromTheFile(t *testing.T) {
+	h := roofHouse(t, "below-roof")
+	h.Add(issue()...)
+	e, r, _ := roofOf(t, h)
+	data, err := json.Marshal(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var read geometry.Roof
+	if err := json.Unmarshal(data, &read); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := geometry.ChangeRoof(e, &read, r, "inside"); err == nil || !strings.Contains(err.Error(), "read from geometry.json") {
+		t.Error(err)
+	}
 }

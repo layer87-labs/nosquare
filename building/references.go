@@ -410,13 +410,16 @@ func (r *references) allBindings() {
 // observations checks all rows and returns those that were withdrawn with an older revision of a drawing.
 func (r *references) observations(sessions []Session) map[string]bool {
 	withdrawn := r.b.withdrawnRows(sessions)
-	seen := map[string]bool{}
+	seen, superseded := map[string]bool{}, map[string]bool{}
 	for _, s := range sessions {
 		for _, o := range s.Rows {
 			if seen[o.ID] {
 				r.problems = append(r.problems, fault.New(fault.DuplicateID, s.Path, "%s is used twice", o.ID))
 			}
 			seen[o.ID] = true
+			if o.Supersedes != "" && !withdrawn[o.ID] {
+				superseded[o.Supersedes] = true
+			}
 		}
 	}
 	for _, s := range sessions {
@@ -430,6 +433,9 @@ func (r *references) observations(sessions []Session) map[string]bool {
 			default:
 				if !withdrawn[o.ID] {
 					r.observation(o, place)
+					if t := o.Target.ID; o.Param == "thickness" && o.Value.Number() < 0 && !superseded[o.ID] && r.ofRoof(t) {
+						r.fail(place, "%s cannot be thinner than nothing", t)
+					}
 				}
 			}
 		}
@@ -467,9 +473,6 @@ func (r *references) observation(o *observation.Observation, place string) {
 	t := o.Target
 	if t.ID != "" {
 		r.dimensionTarget(t.ID, place)
-		if o.Param == "thickness" && o.Value.Number() < 0 && r.ofRoof(t.ID) {
-			r.fail(place, "%s cannot be thinner than nothing", t.ID)
-		}
 		return
 	}
 	roomExists := r.need(t.Room, place, categoryRoom)
@@ -485,7 +488,8 @@ func (r *references) observation(o *observation.Observation, place string) {
 func (r *references) ofRoof(target string) bool {
 	owner, _, _ := strings.Cut(target, "/")
 	if e, ok := r.b.index[owner].object.(*Element); ok {
-		return e.BuildUp != nil || e.Corners != "" || strings.Contains(target, "/")
+		return e.BuildUp != nil || e.Corners != "" || strings.Contains(target, "/") ||
+			slices.ContainsFunc(e.Planes, func(p RoofPlane) bool { return p.BuildUp != nil })
 	}
 	return slices.ContainsFunc(r.b.Elements, func(e *Element) bool {
 		return e.BuildUp != nil && *e.BuildUp == owner ||

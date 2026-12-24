@@ -169,6 +169,7 @@ type section struct {
 	used     usedPatterns
 	body     shape // everything that is cut
 	inclined []inclined
+	notes    []string
 }
 
 // inclined is a cut piece of insulation in a roof as it lies, and what other parts leave of it.
@@ -332,6 +333,9 @@ func (v *section) cutOthers(c *cutParts, walls shape, detailed bool) {
 			parts := open(free(roofSolid(x)))
 			c.others = append(c.others, parts...)
 			layers := roofBands(x)
+			if sum, contradicts := x.Contradicts(); contradicts && len(parts) > 0 {
+				v.notes = append(v.notes, m.t.fill("roof_contradicts", "name", m.roofName(r), "sum", m.length(sum), "total", m.length(*x.Total.Value)))
+			}
 			switch {
 			case len(layers) == 0 || pattern == "glass":
 				c.add(pattern, "", parts...)
@@ -1031,7 +1035,7 @@ func (v *section) roofLayers() []*Canvas {
 				continue
 			}
 			seen = append(seen, key)
-			title := m.t.fill("roof_layers", "name", cmp.Or(m.name(r.Named), m.typeName(r.Type)))
+			title := m.t.fill("roof_layers", "name", m.roofName(r))
 			result = append(result, table(title, []string{m.t.word["build_up_head"], "mm", m.t.word["source"]}, rows, []float64{120, 15, 45}))
 		}
 	}
@@ -1055,6 +1059,7 @@ func (m *Model) sectionDrawing(mark Marker, scale float64) *drawing {
 	if v.ground == nil {
 		d.notes = append(d.notes, word["terrain_unknown"])
 	}
-	d.notes = append(append(d.notes, m.roofNotes()...), m.notShown()...)
+	slices.Sort(v.notes)
+	d.notes = slices.Concat(d.notes, m.roofNotes(), slices.Compact(v.notes), m.notShown())
 	return d
 }

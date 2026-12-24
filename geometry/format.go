@@ -342,6 +342,8 @@ type RoofPlane struct {
 	Material    *string  `json:"material"`
 	// Holes are the roof windows in it, on the upper side.
 	Holes [][]Point3 `json:"holes,omitempty"`
+
+	points []roofPoint // as recorded, in the order of Ring, for ChangeRoof
 }
 
 // Roof is a set of slopes; cheeks close upright gaps between them.

@@ -56,10 +56,12 @@ func (m *Model) extent() [4]p2 {
 }
 
 // ridge is the highest level edge of a sloping roof.
-func (m *Model) ridge() (side, bool) {
+func (m *Model) ridge() (side, bool) { return m.ridgeOf(m.roofs) }
+
+func (m *Model) ridgeOf(roofs []*geometry.Roof) (side, bool) {
 	var best side
 	highest := math.Inf(-1)
-	for _, r := range m.roofs {
+	for _, r := range roofs {
 		if m.glass(r.Type) {
 			continue
 		}
@@ -171,19 +173,23 @@ func roofSolid(x geometry.RoofPlane) geometry.Solid {
 }
 
 // roofGuessed says whether the outer side of a roof is only drawn: it was given from inside, and nobody knows how thick it
-// is. A level is a number that people build by, so there is none then for ridge and eaves.
-func (m *Model) roofGuessed() bool {
-	return slices.ContainsFunc(m.roofs, func(r *geometry.Roof) bool {
-		return slices.ContainsFunc(r.Planes, func(p geometry.RoofPlane) bool { return !r.OutsideKnown(&p) })
-	})
+// is. A level is a number that people build by, so there is none then for its ridge and eaves.
+func roofGuessed(r *geometry.Roof) bool {
+	return slices.ContainsFunc(r.Planes, func(p geometry.RoofPlane) bool { return !r.OutsideKnown(&p) })
 }
+
+func (m *Model) roofName(r *geometry.Roof) string { return cmp.Or(m.name(r.Named), m.typeName(r.Type)) }
 
 // roofNotes say why levels are missing.
 func (m *Model) roofNotes() []string {
-	if m.roofGuessed() {
-		return []string{m.t.word["roof_guessed"]}
+	var notes []string
+	for _, r := range m.roofs {
+		if roofGuessed(r) {
+			notes = append(notes, m.t.fill("roof_guessed", "name", m.roofName(r)))
+		}
 	}
-	return nil
+	slices.Sort(notes)
+	return slices.Compact(notes)
 }
 
 // roofBand is one layer of a roof as a solid.
@@ -192,8 +198,12 @@ type roofBand struct {
 	solid geometry.Solid
 }
 
-// roofBands divides a plane into its layers, from inside to outside: none when a thickness that counts is not known.
+// roofBands divides a plane into its layers, from inside to outside: none when a thickness that counts is not known,
+// or when they do not fit into the thickness that was recorded for the whole.
 func roofBands(x geometry.RoofPlane) []roofBand {
+	if _, contradicts := x.Contradicts(); contradicts {
+		return nil
+	}
 	var result []roofBand
 	sum := 0.0
 	for i := range x.Layers {
@@ -422,8 +432,9 @@ func (v *standing) heights(raw bool) []levelName {
 		marks = append(marks, levelName{*v.ground, word["terrain"]})
 	}
 	top, eaves := math.Inf(-1), math.Inf(1)
-	for _, r := range m.roofs {
-		if m.glass(r.Type) || m.roofGuessed() {
+	roofs := slices.DeleteFunc(slices.Clone(m.roofs), roofGuessed)
+	for _, r := range roofs {
+		if m.glass(r.Type) {
 			continue
 		}
 		for _, x := range r.Planes {
@@ -437,7 +448,7 @@ func (v *standing) heights(raw bool) []levelName {
 	}
 	if !math.IsInf(top, -1) {
 		name := word["roof_edge"]
-		if _, ok := m.ridge(); ok {
+		if _, ok := m.ridgeOf(roofs); ok {
 			name = word["ridge"]
 		}
 		marks = append(marks, levelName{top, name})

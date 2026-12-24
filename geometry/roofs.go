@@ -31,9 +31,9 @@ func (w *work) roof(e *building.Element) *Roof {
 	}
 	for i := range e.Planes {
 		p := &e.Planes[i]
-		height := map[Point2]float64{}
+		named := map[Point2]string{}
 		for _, id := range p.Points {
-			height[w.xy[id]] = w.freeZ[id]
+			named[w.xy[id]] = id
 		}
 		ring := w.at(p.Points)
 		if ring.DoubleArea() < 0 {
@@ -44,25 +44,20 @@ func (w *work) roof(e *building.Element) *Roof {
 			w.skip(e.ID, "undetermined", e.ID)
 			continue
 		}
-		top := liftTo(ring, func(at Point2) float64 { return height[at] })
-		fit := plane.Fit(top)
-		slant := math.Hypot(1, fit.Gradient())
+		corners := liftTo(ring, func(at Point2) float64 { return w.freeZ[named[at]] })
 		of := w.roofThickness(e, p)
-		drop := of.thickness.number() * slant
-		if e.Corners == RoofInside { // the points lie on the lower side
-			for i := range top {
-				top[i][2] += drop
-			}
+		outside, inside, fit := roofSides(corners, e.Corners, of.thickness.number())
+		slant := math.Hypot(1, fit.Gradient())
+		if e.Corners == RoofInside {
 			result.Determined = result.Determined && of.thickness.Determined
 			result.Provenance = observation.Weakest(result.Provenance, of.thickness.Provenance)
 		}
 		one := RoofPlane{
-			ID: p.ID, Thickness: of.thickness, BuildUp: of.buildUp, Layers: of.layers, Total: of.total, TotalSource: of.source, Material: of.material, Pitch: r1(math.Atan(fit.Gradient()) * 180 / math.Pi),
+			ID: p.ID, Ring: outside, Underside: inside, Thickness: of.thickness, BuildUp: of.buildUp, Layers: of.layers, Total: of.total, TotalSource: of.source, Material: of.material, Pitch: r1(math.Atan(fit.Gradient()) * 180 / math.Pi),
 			Area: plane.Round(ring.SquareMetres()*slant, 2),
 		}
-		for _, q := range top {
-			one.Ring = append(one.Ring, q.Round())
-			one.Underside = append(one.Underside, Point3{q[0], q[1], q[2] - drop}.Round())
+		for i, q := range corners {
+			one.points = append(one.points, roofPoint{named[ring[i]], q})
 		}
 		if fit.Gradient() >= 1e-3 {
 			one.Azimuth = pointer(direction(-fit.A, -fit.B))

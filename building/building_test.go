@@ -401,3 +401,20 @@ func TestRoofWithTooManyLayers(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestNegativeThicknessOfARoof(t *testing.T) {
+	const wrong = `{"id":"o-test-1","kind":"dimension","target":"e-roof","param":"thickness","value":-250,"source":"survey","sigma":3}` + "\n"
+	const right = `{"id":"o-test-2","kind":"dimension","target":"e-roof","param":"thickness","value":250,"source":"survey","sigma":3,"supersedes":"o-test-1"}` + "\n"
+	store := example(t, "terraced-house")
+	edit(t, store, "model/elements/roof.yaml", "    build_up: \"b-roof\"\n", "")
+	edit(t, store, "model/elements/roof.yaml", `{id: "yard", `, `{id: "yard", build_up: "b-roof", `) // only one plane has layers
+	for rows, want := range map[string]string{wrong: "e-roof cannot be thinner than nothing", wrong + right: ""} {
+		if err := store.Write(t.Context(), "observations/test.jsonl", []byte(rows)); err != nil {
+			t.Fatal(err)
+		}
+		_, err := building.Load(t.Context(), store, building.Limits{})
+		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+			t.Errorf("got %v, want %q", err, want)
+		}
+	}
+}

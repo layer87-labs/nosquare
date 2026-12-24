@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/internal/i18n"
 	"github.com/layer87-labs/nosquare/internal/plane"
@@ -19,7 +20,8 @@ const (
 
 const (
 	usualRoof      = 200.0 // mm, drawn while nobody knows the thickness
-	leastTolerance = 5.0   // mm, as check allows between a sum and a thickness of the whole
+	leastTolerance = 5.0   // mm, between two ways to know the same
+	mostTolerance  = 20.0  // mm, by which planes may disagree about a corner, however uncertain its height is
 )
 
 // ribs are the kinds of layers that consist of two materials.
@@ -81,6 +83,57 @@ func (r *Roof) OutsideKnown(p *RoofPlane) bool {
 func (x *RoofPlane) LayerSum() (float64, bool) {
 	sum, _, _, complete := addUp(x.Layers)
 	return plane.R1(sum), complete
+}
+
+// Contradicts says whether the layers cannot add up to the thickness that was recorded for the whole, and what those that
+// are known add up to. Within the uncertainty of both, and always within a few millimetres, they agree.
+func (x *RoofPlane) Contradicts() (sum float64, contradicts bool) {
+	sum, sigma, _, complete := addUp(x.Layers)
+	sum = plane.R1(sum)
+	if sum == 0 || !x.Total.known() {
+		return sum, false
+	}
+	whole, tolerance := x.Total.number(), max(leastTolerance, 3*math.Hypot(sigma, x.Total.uncertainty()))
+	return sum, sum > whole+tolerance || complete && sum < whole-tolerance
+}
+
+// afterWork says whether the thickness recorded for the whole is still the one from before the layers were changed. A
+// layer that was only not known before changes nothing at the roof.
+func (x *RoofPlane) afterWork(old *RoofPlane) bool {
+	if !x.Total.known() || !old.Total.known() || x.TotalSource != old.TotalSource || *x.Total.Value != *old.Total.Value || x.Total.uncertainty() != old.Total.uncertainty() {
+		return false
+	}
+	if _, contradicts := x.Contradicts(); contradicts {
+		return true
+	}
+	if len(old.Layers) == 0 {
+		return false
+	}
+	recorded := func(l *WallLayer) bool { return l.Thickness.known() && !l.Remainder }
+	matched := 0
+	for i := range x.Layers {
+		now := &x.Layers[i]
+		if !now.Counts() {
+			continue
+		}
+		k := slices.IndexFunc(old.Layers, func(l WallLayer) bool { return l.ID == now.ID })
+		if k < 0 {
+			return true
+		}
+		before := &old.Layers[k]
+		if before.Counts() {
+			matched++
+			if recorded(before) && recorded(now) && *before.Thickness.Value != *now.Thickness.Value {
+				return true
+			}
+		}
+	}
+	for i := range old.Layers {
+		if old.Layers[i].Counts() {
+			matched--
+		}
+	}
+	return matched != 0
 }
 
 func addUp(layers []WallLayer) (sum, sigma float64, class Provenance, complete bool) {
@@ -216,7 +269,12 @@ type PlaneMeasures struct {
 // has to be recorded when the points lie on the side that stays.
 //
 // Two planes of different pitch would move a corner that they share by slightly different heights. It then moves by the
-// middle, as long as that is within what the height recorded for it is uncertain anyway.
+// middle, as long as they differ by no more than the height recorded for it is uncertain, and never by more than 20 mm.
+// The measures after are those of the roof with the corners at their new heights, so they are what comes out once stored.
+//
+// A thickness recorded for the whole describes the roof as it was then. When layers change and it does not, the change is
+// refused: the old thickness has to be superseded, by a new one or by a note. Both roofs have to come from Derive, since
+// geometry.json does not have the points and their uncertainty; a roof read from it is refused.
 func ChangeRoof(e *building.Element, before, after *Roof, stays string) (*RoofChange, error) {
 	if stays != RoofInside && stays != RoofOutside {
 		return nil, fault.New(fault.Usage, e.ID, "either the inside or the outside of the roof stays")
@@ -242,6 +300,12 @@ func ChangeRoof(e *building.Element, before, after *Roof, stays string) (*RoofCh
 		if old == nil || now == nil {
 			return nil, fault.New(fault.Geometry, e.ID, "the plane %s has no place yet", p.ID)
 		}
+		if len(old.points) == 0 || len(now.points) == 0 {
+			return nil, fault.New(fault.Usage, e.ID, "a roof read from geometry.json does not say how sure its corners are; derive it from the building")
+		}
+		if now.afterWork(old) {
+			return nil, fault.New(fault.Geometry, e.ID, "the %s mm recorded for the whole describe the roof before its layers changed; measure it again, or withdraw that value", canon.FormatNumber(*now.Total.Value))
+		}
 		up := 0.0
 		if stays != given {
 			if !old.Thickness.Determined || !now.Thickness.Determined {
@@ -258,12 +322,15 @@ func ChangeRoof(e *building.Element, before, after *Roof, stays string) (*RoofCh
 				both = [2]float64{up, up}
 			}
 			moves[id] = [2]float64{min(both[0], up), max(both[1], up)}
-			if both = moves[id]; both[1]-both[0] > max(leastTolerance, 3*before.sigmas[id]) {
+			if both = moves[id]; both[1]-both[0] > min(mostTolerance, max(leastTolerance, 3*before.sigmas[id])) {
 				return nil, fault.New(fault.Geometry, e.ID, "the planes that meet at %s would move by different heights; measure its corners again, or keep the other side", id)
 			}
 			result.Corners[id] = plane.R1((both[0] + both[1]) / 2)
 		}
-		result.Planes = append(result.Planes, PlaneChange{p.ID, old.measures(given, 0), now.measures(given, up)})
+	}
+	for _, p := range e.Planes {
+		old, now := find(before, p.ID), find(after, p.ID)
+		result.Planes = append(result.Planes, PlaneChange{p.ID, old.measures(given, nil), now.measures(given, result.Corners)})
 	}
 	return result, nil
 }
@@ -271,20 +338,49 @@ func ChangeRoof(e *building.Element, before, after *Roof, stays string) (*RoofCh
 // drop is how far straight down the inside lies below the covering.
 func (x *RoofPlane) drop() float64 { return x.Ring[0][2] - x.Underside[0][2] }
 
-func (x *RoofPlane) measures(given string, up float64) PlaneMeasures {
+// measures are those of the plane after its points have moved.
+func (x *RoofPlane) measures(given string, moved map[string]float64) PlaneMeasures {
+	corners := make([]Point3, len(x.points))
+	for i, p := range x.points {
+		corners[i] = p.at
+		corners[i][2] += moved[p.id]
+	}
+	outside, inside, _ := roofSides(corners, given, x.Thickness.number())
 	heights := func(ring []Point3) *[2]float64 {
 		low, high := math.Inf(1), math.Inf(-1)
 		for _, p := range ring {
 			low, high = min(low, p[2]), max(high, p[2])
 		}
-		return &[2]float64{plane.R1(low + up), plane.R1(high + up)}
+		return &[2]float64{plane.R1(low), plane.R1(high)}
 	}
 	result := PlaneMeasures{Thickness: x.Thickness}
 	if x.Thickness.Determined || given == RoofOutside {
-		result.Outside = heights(x.Ring)
+		result.Outside = heights(outside)
 	}
 	if x.Thickness.Determined || given == RoofInside {
-		result.Inside = heights(x.Underside)
+		result.Inside = heights(inside)
 	}
 	return result
+}
+
+// roofPoint is a corner of a plane as it was recorded.
+type roofPoint struct {
+	id string
+	at Point3
+}
+
+// roofSides are both sides of a plane whose corners were given on one of them, and its slope.
+func roofSides(corners []Point3, given string, thickness float64) (outside, inside []Point3, fit plane.Plane) {
+	fit = plane.Fit(corners)
+	drop := thickness * math.Hypot(1, fit.Gradient())
+	up := 0.0
+	if given == RoofInside {
+		up = drop
+	}
+	for _, q := range corners {
+		top := q[2] + up
+		outside = append(outside, Point3{q[0], q[1], top}.Round())
+		inside = append(inside, Point3{q[0], q[1], top - drop}.Round())
+	}
+	return outside, inside, fit
 }

@@ -1230,6 +1230,8 @@
 "%s has a layer of two materials; that is only for roofs": "%s hat eine Schicht aus zwei Materialien; das gibt es nur bei Dächern"
 "only a roof with planes has layers and corners": "nur ein Dach mit Dachflächen hat Schichten und Ecken"
 "a layer of %s has the same id as the plane %s": "eine Schicht von %s hat dieselbe Id wie die Dachfläche %s"
+"the %s mm recorded for the whole describe the roof before its layers changed; measure it again, or withdraw that value": "die %s mm für das Ganze beschreiben das Dach, bevor sich seine Schichten geändert haben; miss neu oder zieh diesen Wert zurück"
+"a roof read from geometry.json does not say how sure its corners are; derive it from the building": "ein aus geometry.json gelesenes Dach sagt nicht, wie sicher seine Ecken sind; leite es aus dem Gebäude ab"
 "either the inside or the outside of the roof stays": "entweder die Innenseite oder die Außenseite des Dachs bleibt"
 "the plane %s has no place yet": "die Dachfläche %s hat noch keinen Platz"
 "the thickness of the roof is not known before and after, so nobody can say where its other side stays": "die Dicke des Dachs ist nicht vorher und nachher bekannt, also kann niemand sagen, wo seine andere Seite bleibt"

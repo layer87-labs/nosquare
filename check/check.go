@@ -301,37 +301,28 @@ var slips = map[string]i18n.Text{
 	solve.Unit:    i18n.M("another unit"),
 }
 
-// addUp is the thickness of the layers that count, as far as it is known, and by how much it may differ from what was
-// measured with this sigma. Not complete: a layer is not known, or only as what the others leave.
-func addUp(layers []geometry.WallLayer, sigma float64, counts func(*geometry.WallLayer) bool) (total, tolerance float64, known int, complete bool) {
-	variance := sigma * sigma
-	complete = true
-	for i := range layers {
-		layer := &layers[i]
-		if !counts(layer) {
-			continue
-		}
-		if layer.Remainder {
-			complete = false
-			continue
-		}
-		known++
-		q := layer.Thickness
-		if q.Value == nil {
-			complete = false
-		} else {
-			total += *q.Value
-		}
-		if q.Sigma != nil {
-			variance += *q.Sigma * *q.Sigma
-		}
-	}
-	return plane.R1(total), max(5, 3*math.Sqrt(variance)), known, complete
-}
-
 func (c *checker) walls() {
 	for _, w := range c.g.Walls {
-		total, tolerance, known, complete := addUp(w.Layers, w.Thickness.Sigma, func(*geometry.WallLayer) bool { return true })
+		total, variance := 0.0, w.Thickness.Sigma*w.Thickness.Sigma
+		known, complete := 0, true
+		for _, layer := range w.Layers {
+			if layer.Remainder {
+				complete = false
+				continue
+			}
+			known++
+			q := layer.Thickness
+			if q.Value == nil {
+				complete = false
+			} else {
+				total += *q.Value
+			}
+			if q.Sigma != nil {
+				variance += *q.Sigma * *q.Sigma
+			}
+		}
+		total = plane.R1(total)
+		tolerance := max(5, 3*math.Sqrt(variance))
 		tooThick, tooThin := total > w.Thickness.Max+tolerance, total < w.Thickness.Min-tolerance
 		if known > 0 && (tooThick || complete && tooThin) {
 			c.add(newFinding("layers_thickness_mismatch", []string{w.ID},

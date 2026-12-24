@@ -54,15 +54,11 @@ func (c *checker) roofLayers() {
 		var order []sums
 		planes := map[sums][]string{}
 		for _, p := range r.Planes {
-			if p.Total == nil || p.Total.Value == nil || p.Total.Sigma == nil {
+			total, contradicts := p.Contradicts()
+			if !contradicts {
 				continue
 			}
-			total, tolerance, known, complete := addUp(p.Layers, *p.Total.Sigma, (*geometry.WallLayer).Counts)
-			whole := *p.Total.Value
-			if known == 0 || total <= whole+tolerance && (!complete || total >= whole-tolerance) {
-				continue
-			}
-			key := sums{total, whole}
+			key := sums{total, *p.Total.Value}
 			if planes[key] == nil {
 				order = append(order, key)
 			}
