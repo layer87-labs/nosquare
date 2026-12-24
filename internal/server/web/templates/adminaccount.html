@@ -2,7 +2,7 @@
 <div class="head"><h1>{{.Data.Label}}</h1><a class="btn" href="/admin">{{.T "admin.back"}}</a></div>
 {{with .Data.Done}}<div class="notice good" role="status"><p>{{$.T (print "admin.done_" .)}}</p></div>{{end}}
 <section class="card">
-  <p>{{if .Data.Name}}{{.Data.Email}}{{end}}{{template "state" .With .Data.AccountSummary}}</p>
+  {{if or .Data.Name .Data.IsAdmin .Data.ClosedAt (eq .Data.Status "disabled")}}<p>{{if .Data.Name}}{{.Data.Email}}{{end}}{{template "state" .With .Data.AccountSummary}}</p>{{end}}
   <dl class="gauges">
     <div><dt>{{.T "admin.since"}}</dt><dd><time data-day datetime="{{.Machine .Data.CreatedAt}}">{{.On .Data.CreatedAt}}</time></dd></div>
     <div><dt>{{.T "admin.last"}}</dt><dd>{{with .Data.LastSignIn}}<time data-day datetime="{{$.Machine .}}">{{$.On .}}</time>{{else}}{{.T "admin.never"}}{{end}}</dd></div>

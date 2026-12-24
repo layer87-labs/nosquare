@@ -278,7 +278,7 @@ legend { padding: 0 0 6px; font-size: 14px; font-weight: 500; }
 #boardsave .btn { width: 100%; min-height: 52px; }
 
 /* Administration */
-.gauges { margin: 0; display: grid; gap: 14px 24px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.gauges { margin: 0; display: grid; gap: 14px 24px; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
 .gauges dt { font-size: 13px; color: var(--muted); }
 .gauges dd { margin: 0; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .gauges small { font-weight: 400; }

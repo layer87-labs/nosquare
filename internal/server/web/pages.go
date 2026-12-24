@@ -175,8 +175,11 @@ func (v View) Area(m2 float64, digits int) string {
 
 // Size writes a number of bytes in megabytes.
 func (v View) Size(bytes int64) string {
+	if bytes < 1<<20 {
+		return v.Area(float64(bytes)/(1<<10), 0) + " kB"
+	}
 	digits := 0
-	if bytes < 100<<20 {
+	if bytes < 100<<20 && bytes%(1<<20) != 0 {
 		digits = 1
 	}
 	return strings.Replace(v.Area(float64(bytes)/(1<<20), digits), "-0", "0", 1) + " MB"

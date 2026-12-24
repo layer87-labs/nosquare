@@ -2,8 +2,8 @@ apiVersion: v2
 name: nosquare
 description: Buildings surveyed as text data, for several people. Needs a PostgreSQL database that exists already.
 type: application
-version: 0.4.1
-appVersion: "0.4.1"
+version: 0.5.0
+appVersion: "0.5.0"
 kubeVersion: ">=1.27.0-0"
 home: https://github.com/layer87-labs/nosquare
 annotations:

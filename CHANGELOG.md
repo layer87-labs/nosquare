@@ -2,10 +2,29 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
-## Unreleased
+## 0.5.0 (2026-12-24)
 
+Everybody can sign up, if whoever runs the server wants that. Read [Open to everybody](docs/operations.md#open-to-everybody) before you switch, and [Upgrade and rollback](docs/operations.md#upgrade-and-rollback) for two new limits that hold for every server.
+
+### Signing in
+
+- With `NOSQUARE_REGISTRATION=open`, signing in is signing up: one field for the address, and the first sign-in leads to creating a building. Nothing about requests is shown.
+- With `request`, the page after typing in an address says that only addresses with access get a mail, and leads to the request for access with the address filled in. It says so to everybody, so it does not tell who has an account.
+- Nobody can keep somebody else from signing in by asking for mails to their address: a browser or a network that has been used to sign in before still gets one.
+- Mails have a designed HTML part with a button, the code in large letters and links to imprint and privacy, in light and dark. The plain text stays.
 - The invitation mail names who invites, the building, the role and until when the link works. Whoever invited gets a mail when it is accepted.
-- Mails (sign-in, invitation, approval, requests, closed account) have a designed HTML part with a button, the code in large letters and links to imprint and privacy, in light and dark. The plain text part stays.
+
+### Administration
+
+- Accounts can be searched and leafed through, each with the day it joined, the last sign-in, the number of its buildings and the storage they take up. Names and contents of buildings are never shown.
+- Accounts can be locked and unlocked, signed out everywhere and deleted; a page before the deletion says what is lost, and the account can come back for 30 days. Somebody can be let in by address without having asked. Administrators cannot lock or delete themselves or each other.
+- A log shows what administrators have done. The overview warns when mails, new accounts or storage come close to their limit.
+
+### Limits
+
+- New limits for the storage of all buildings together (`NOSQUARE_LIMIT_TOTAL_BYTES`, 2 GB), and on an open server for new accounts per day and network and for what an account may store in its first 30 days.
+- Mails of a day are shared out: addresses without an account can use up half of them at most, and get no more than 5 a day.
+- New accounts and single networks can no longer take all places for uploads and downloads on an open server.
 
 ## 0.4.1 (2026-12-24)
 
