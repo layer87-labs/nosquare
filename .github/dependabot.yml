@@ -15,6 +15,9 @@ updates:
     cooldown: {default-days: 14}
     commit-message: {prefix: fix, prefix-development: chore, include: scope}
     groups: {npm: {patterns: ["*"], update-types: [minor, patch]}}
+    ignore:
+      - dependency-name: "@types/node" # follows the version of Node in Dockerfile and workflows, not the newest one
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly}
