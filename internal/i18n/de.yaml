@@ -1067,3 +1067,5 @@
 "%s cm from the corner": "%s cm von der Ecke"
 "WARNING somebody came across these lines nearby; nobody knows where they lead, maybe through here:": "WARNUNG Diese Leitungen hat jemand in der Nähe gefunden; niemand weiß, wohin sie führen, vielleicht hier entlang:"
 "%s, seen %s away": "%s, gesehen in %s Entfernung"
+"a new box needs a name": "ein neuer Kasten braucht einen Namen"
+"no such wall": "diese Wand gibt es nicht"
