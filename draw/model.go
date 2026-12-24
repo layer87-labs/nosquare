@@ -55,6 +55,7 @@ type band struct {
 // areas. It is read-only after New.
 type Model struct {
 	left []building.Named // storeys and stairs that no drawing shows, see withoutEmptyStoreys
+	gone []string         // the storeys among them
 
 	g        *geometry.Geometry
 	language string
@@ -103,11 +104,11 @@ func New(ctx context.Context, g *geometry.Geometry, wanted string, precision flo
 	if major, _, _ := strings.Cut(g.Version, "."); !nosquare.IsGeometry(g.Format) || major != "1" {
 		return nil, fault.New(fault.Geometry, "geometry.json", "expected %s version 1.x, got %q", nosquare.GeometryFormat, g.Version)
 	}
-	g, left := withoutEmptyStoreys(g)
+	g, left, gone := withoutEmptyStoreys(g)
 	m := &Model{
 		g: g, language: language(wanted), kit: plane.NewKit(ctx), systems: g.Systems,
 		storey: map[string]*geometry.Storey{}, room: map[string]*geometry.Room{}, wall: map[string]*geometry.Wall{},
-		left: left, loose: map[string]bool{}, layers: map[string][]band{},
+		left: left, gone: gone, loose: map[string]bool{}, layers: map[string][]band{},
 	}
 	for _, p := range g.Points {
 		if !p.Determined && p.Kind != "opening_edge" {
@@ -147,7 +148,7 @@ func New(ctx context.Context, g *geometry.Geometry, wanted string, precision flo
 // withoutEmptyStoreys leaves out the storeys whose height nobody knows and that nothing stands on, as in a building
 // that is entered one storey after the other. Any other storey without a height is an error.
 // Stairs that lead to such a storey have no height either and go with it.
-func withoutEmptyStoreys(g *geometry.Geometry) (rest *geometry.Geometry, left []building.Named) {
+func withoutEmptyStoreys(g *geometry.Geometry) (rest *geometry.Geometry, left []building.Named, gone []string) {
 	used := map[string]bool{}
 	for _, r := range g.Rooms {
 		used[r.Storey] = true
@@ -174,25 +175,24 @@ func withoutEmptyStoreys(g *geometry.Geometry) (rest *geometry.Geometry, left []
 	}
 	out := *g
 	out.Storeys, out.Stairs = nil, nil
-	gone := map[string]bool{}
 	for _, s := range g.Storeys {
 		if s.Elevation.Value == nil && !used[s.ID] {
-			gone[s.ID], left = true, append(left, s.Named)
+			gone, left = append(gone, s.ID), append(left, s.Named)
 		} else {
 			out.Storeys = append(out.Storeys, s)
 		}
 	}
 	if len(out.Storeys) == 0 {
-		return g, nil
+		return g, nil, nil
 	}
 	for _, s := range g.Stairs {
-		if gone[s.From] || gone[s.To] {
+		if slices.Contains(gone, s.From) || slices.Contains(gone, s.To) {
 			left = append(left, s.Named)
 		} else {
 			out.Stairs = append(out.Stairs, s)
 		}
 	}
-	return &out, left
+	return &out, left, gone
 }
 
 // leftOut are the notes about what a drawing cannot show because nobody knows how high it is, or where.
@@ -221,13 +221,24 @@ func (m *Model) named(note string, left []building.Named) []string {
 
 // withoutOutline reports whether somebody began to measure rooms of a storey and none of them has a place yet.
 func (m *Model) withoutOutline(s *geometry.Storey) bool {
-	return len(s.Outline)+len(s.OutlineParts)+len(m.roomsOn(s.ID))+len(m.wallsOn(s.ID)) == 0 &&
+	return len(s.Outline)+len(s.OutlineParts) == 0 &&
+		!slices.ContainsFunc(m.g.Rooms, func(r *geometry.Room) bool { return r.Storey == s.ID }) &&
+		!slices.ContainsFunc(m.g.Walls, func(w *geometry.Wall) bool { return w.Storey == s.ID }) &&
 		slices.ContainsFunc(m.g.Points, func(p *geometry.Point) bool { return p.Room != nil && p.Storey != nil && *p.Storey == s.ID })
+}
+
+// withoutSheet are the found lines on storeys that have no sheet of their own, because nobody knows how high they are.
+func (m *Model) withoutSheet() []string {
+	var notes []string
+	for _, id := range m.gone {
+		notes = append(notes, m.lostLines(id, "")...)
+	}
+	return notes
 }
 
 // notShown are the notes of a drawing of the whole building: found lines on storeys that it leaves out, and leftOut.
 func (m *Model) notShown() []string {
-	var notes []string
+	notes := m.withoutSheet()
 	for _, s := range m.g.Storeys {
 		if m.withoutOutline(s) {
 			notes = append(notes, m.lostLines(s.ID, "")...)

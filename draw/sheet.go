@@ -456,7 +456,8 @@ func (m *Model) qualityNotes(storeys []string) []string {
 	}
 	n, all := general(float64(measured)), general(float64(total))
 	switch {
-	case none == total && total > 0:
+	case total == 0: // nothing to say about rooms
+	case none == total:
 		notes = append(notes, word["source_none"])
 	case some > 0:
 		notes = append(notes, m.t.fill("source_partly", "n", n, "some", general(float64(some)), "total", all))
@@ -651,7 +652,7 @@ func (m *Model) planDrawing(storey string, scale float64, markers []Marker) *dra
 	if len(p.used) > 0 {
 		d.blocks = []*Canvas{m.materialLegend(p.used)}
 	}
-	d.notes = append(m.lostLines(storey, ""), m.leftOut()...)
+	d.notes = slices.Concat(m.lostLines(storey, ""), m.withoutSheet(), m.leftOut())
 	return d
 }
 

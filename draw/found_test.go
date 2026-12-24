@@ -230,6 +230,14 @@ func TestStoreyWithoutAnOutlineIsNamedOnEveryDrawing(t *testing.T) {
 			t.Errorf("%s: %s", kind, notes)
 		}
 	}
+	up.Elevation = geometry.Quantity{} // as when a storey is new: there is no sheet for it, so all others name its lines
+	for _, kind := range []string{"plan", "section", "elevation"} {
+		notes := notesOf(t, g, Request{Types: []string{kind}, Scale: 50})
+		if !strings.Contains(notes, line) || !strings.Contains(notes, "Not drawn because the height is not known: Loft.") {
+			t.Errorf("%s without the height: %s", kind, notes)
+		}
+	}
+	up.Elevation = geometry.Quantity{Value: new(5600.0)}
 	for _, scale := range []float64{50, 100} {
 		sheet := sheets(t, modelOf(t, g, "en", 0), Request{Types: []string{"plan"}, Storey: up.ID, Scale: scale})[0]
 		marks, found := 0, false
