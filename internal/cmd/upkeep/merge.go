@@ -215,7 +215,8 @@ func update(files []file) string {
 	return untried(files)
 }
 
-// website.yml checks and publishes; these are only used to publish.
+// The website of Nosquare is another repository with the same rules. Its website.yml checks and publishes; these are only
+// used to publish.
 var publishing = regexp.MustCompile(`^uses: (docker/login-action|actions/attest-build-provenance)@`)
 
 // untried finds an action that runs with the right to write or to sign, but not in ci: a green check says nothing about
@@ -241,7 +242,8 @@ func untried(files []file) string {
 	}
 	for _, f := range files {
 		switch f.Name {
-		case ".github/workflows/release.yml", ".github/workflows/upkeep.yml", ".github/workflows/merge.yml", ".github/workflows/website.yml":
+		case ".github/workflows/release.yml", ".github/workflows/upkeep.yml", ".github/workflows/merge.yml",
+			".github/workflows/pages.yml", ".github/workflows/website.yml":
 			for _, line := range added(f) {
 				if !slices.Contains(tried, line) {
 					return "the checks do not try it: `" + line + "`"

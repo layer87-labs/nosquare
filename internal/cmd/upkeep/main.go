@@ -12,10 +12,12 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"flag"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -192,6 +194,8 @@ func mergeAll(hub github, needed string) error {
 	if err != nil {
 		return err
 	}
+	// A release was judged against main as it is now, so it goes first: what is merged after it is not in it.
+	slices.SortStableFunc(pulls, func(a, b pull) int { return -cmp.Compare(len(a.Release.Version), len(b.Release.Version)) })
 	for _, p := range pulls {
 		p.Needed = needed
 		result, reason := judge(p)
