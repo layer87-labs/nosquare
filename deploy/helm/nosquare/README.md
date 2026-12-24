@@ -125,6 +125,8 @@ The migration Job runs first. If it fails, the old version keeps serving; `kubec
 helm rollback nosquare --namespace nosquare
 ```
 
+`helm uninstall` and rollbacks leave the ServiceAccount behind on purpose: after a rollback to a chart without it, the Deployment still names it. With Argo CD, going back to such a chart with pruning needs `serviceAccount.annotations: {argocd.argoproj.io/sync-options: Prune=false}` beforehand.
+
 Migrations only add to the schema and are not undone: the version before runs on the newer schema. The [upgrade notes](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback) say when a release is different.
 
 ## Verify the signature

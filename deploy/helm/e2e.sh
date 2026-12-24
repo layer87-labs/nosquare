@@ -17,6 +17,7 @@ finish() {
   if [ "$status" != 0 ]; then
     kubectl get pods,jobs,networkpolicy -A || true
     kubectl -n nosquare describe pods || true
+    kubectl -n nosquare get events --sort-by=.lastTimestamp | tail -n 30 || true
     kubectl -n nosquare logs -l app.kubernetes.io/name=nosquare --all-containers --tail 50 --prefix || true
   fi
   kind delete cluster --name "$cluster" || true
