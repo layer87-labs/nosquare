@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -291,7 +292,47 @@ func TestNewcomersLeaveAWorker(t *testing.T) {
 	}
 	first()
 	old()
-	if len(p.account) != 0 || p.waiting != 0 || p.fresh != 0 || len(p.young) != 0 || len(p.slots) != 0 {
+	if len(p.account) != 0 || p.waiting != 0 || p.queued != 0 || p.fresh != 0 || len(p.young) != 0 || len(p.slots) != 0 {
+		t.Error("something is left behind")
+	}
+}
+
+// Threat: a few new accounts with many calls each use up the places for second calls.
+func TestNewcomersLeaveSecondCalls(t *testing.T) {
+	l := usual()
+	l.Workers, l.Queue, l.Wait = 2, 16, 10*time.Second
+	p := pool(l)
+	ctx, stop := context.WithCancel(t.Context())
+	var calls sync.WaitGroup
+	enter := func(ctx context.Context, account string) {
+		calls.Go(func() {
+			if release, err := p.enter(ctx, account); err == nil {
+				<-ctx.Done()
+				release()
+			}
+		})
+	}
+	waiting := func() int {
+		time.Sleep(50 * time.Millisecond)
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		return p.waiting
+	}
+	for _, account := range []string{"a", "b", "c", "d"} {
+		for range 9 {
+			enter(AsNewcomer(ctx), account)
+		}
+	}
+	before := waiting()
+	for range 9 {
+		enter(ctx, "old")
+	}
+	if after := waiting(); before < l.Queue || before > l.Queue+4 || after != before+8 {
+		t.Errorf("%d calls of newcomers wait, and %d of an old account, want 8", before, after-before)
+	}
+	stop()
+	calls.Wait()
+	if len(p.account) != 0 || p.waiting != 0 || p.queued != 0 || p.fresh != 0 {
 		t.Error("something is left behind")
 	}
 }

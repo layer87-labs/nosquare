@@ -69,6 +69,7 @@ type Pool struct {
 	young   chan struct{} // slots that newcomers may have, one less than all
 	mu      sync.Mutex
 	waiting int // calls
+	queued  int // those of newcomers among them
 	fresh   int // newcomers among the accounts
 	account map[string]*turn
 	seconds obs.Timer
@@ -244,7 +245,8 @@ func AsNewcomer(ctx context.Context) context.Context { return context.WithValue(
 
 // enter waits for a slot. An account has one place in the queue, however many calls it has there: they take turns behind
 // it, so many calls of one account neither fill the queue nor delay another one by more than a run.
-// All second calls together are limited as well, because a call that waits keeps its request in memory.
+// All second calls together are limited as well, because a call that waits keeps its request in memory; those of newcomers
+// get half of that.
 func (p *Pool) enter(ctx context.Context, account string) (release func(), err error) {
 	young := ctx.Value(newcomer{}) != nil
 	p.mu.Lock()
@@ -260,11 +262,14 @@ func (p *Pool) enter(ctx context.Context, account string) (release func(), err e
 			p.fresh++
 		}
 	}
-	if own.users >= perAccount || own.users > 0 && p.waiting >= 2*p.limits.Queue {
+	if own.users >= perAccount || own.users > 0 && (p.waiting >= 2*p.limits.Queue || own.young && p.queued >= p.limits.Queue) {
 		p.mu.Unlock()
 		return nil, ErrBusy
 	}
 	p.waiting++
+	if own.young {
+		p.queued++
+	}
 	own.users++
 	p.mu.Unlock()
 
@@ -281,6 +286,9 @@ func (p *Pool) enter(ctx context.Context, account string) (release func(), err e
 	defer func() {
 		p.mu.Lock()
 		p.waiting--
+		if own.young {
+			p.queued--
+		}
 		p.mu.Unlock()
 	}()
 	patience := time.NewTimer(p.limits.Wait)

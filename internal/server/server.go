@@ -96,7 +96,8 @@ func Run(ctx context.Context, c config.Config, logs io.Writer) error {
 
 	servers := []*http.Server{
 		{Addr: c.Listen, Handler: site, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 60 * time.Second,
-			WriteTimeout: 90 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 32 << 10, ErrorLog: slog.NewLogLogger(slog.DiscardHandler, 0)},
+			// a change that meets another one computes twice
+			WriteTimeout: 2*(c.Limits.DeriveWait+c.Limits.DeriveTimeout) + 30*time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 32 << 10, ErrorLog: slog.NewLogLogger(slog.DiscardHandler, 0)},
 		{Addr: c.OpsListen, Handler: obs.Ops(db.Ready), ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second,
 			ErrorLog: slog.NewLogLogger(slog.DiscardHandler, 0)},
 	}
