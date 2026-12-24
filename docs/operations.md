@@ -300,6 +300,8 @@ Physical backups with write-ahead logs (CloudNativePG, pgBackRest) work as well;
 
 **Rollback:** set the old digest again. One release back always works, because migrations of a release keep what the one before needs. There are no migrations backwards; further back means restoring a backup. Results of the computation belong to a version of the core and are computed again on demand.
 
+**From 0.6.0 to 0.6.1:** nothing to do; the same holds for the way back.
+
 **From 0.5.1 to 0.6.0:** no setting has to change and there is no migration. Results and drawings are computed again the first time somebody opens a building, which takes seconds. After a rollback to 0.5.1, a building with gutters or one of the new kinds of things is refused ("The files do not fit together"); nothing is lost, and it opens again with 0.6.0. All other buildings open as before.
 
 **From 0.5.0 to 0.5.1:** no setting has to change. One migration adds columns, a table and functions; nothing is rewritten. What became of mails before the upgrade is only partly known; an invitation whose mail an old replica sends during the update stays at "waiting". After a rollback to 0.5.0, invitations go out again to addresses that want none.
