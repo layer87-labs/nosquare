@@ -132,3 +132,98 @@ func TestSolarPanelsInTheBrowserAndByAnAI(t *testing.T) {
 		t.Error("the panels of the AI are not there")
 	}
 }
+
+func TestMovePanelsAndChangeWhatStandsNextDoor(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	house, _ := ada.create("detached-house")
+	eve := i.join(ada, house, "viewer@example.org", "viewer")
+	mallory := i.person("mallory@example.org")
+	path := "/buildings/" + house + "/solar"
+	version := regexp.MustCompile(`name="head" value="([^"]+)"`)
+	page := ada.get(path).Body
+	head := version.FindStringSubmatch(page)[1]
+	for _, want := range []string{`<option value="3,9">Row 3, column 9</option>`, `>Row 1, all</option>`, "Move single panels", `name="height" value="14"`, `name="name" value="Flats next door"`, "have a professional check them"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page does not say %q", want)
+		}
+	}
+	if strings.Contains(page, "Lay in straight rows again") {
+		t.Error("they are in straight rows")
+	}
+	next := regexp.MustCompile(`(?s)name="id" value="e-next-door">\s*<label>.*?</form>`).FindString(page)
+	typed := func(name string) string {
+		m := regexp.MustCompile(`name="` + name + `" value="([^"]*)"`).FindStringSubmatch(next)
+		if m == nil {
+			t.Fatalf("no %s in %q", name, next)
+		}
+		return m[1]
+	}
+	side := regexp.MustCompile(`value="([A-Z])" selected`).FindStringSubmatch(next)
+	if side == nil {
+		t.Fatalf("no side is chosen: %s", next)
+	}
+	move := []string{"do", "move", "id", "e-solar-1", "panels", "3,9", "way", "up", "far", "30"}
+	change := []string{"do", "next", "id", "e-next-door", "name", "Flats next door", "side", side[1], "start", typed("start"), "distance", typed("distance"), "width", typed("width"), "depth", typed("depth"), "height", "9,5"}
+	straight := []string{"do", "straight", "id", "e-solar-1"}
+	at := func(head string, values []string) []string { return append([]string{"head", head}, values...) }
+	for name, values := range map[string][]string{"move": move, "change": change, "straight": straight} {
+		// Threat: somebody who may only read plans, and somebody who may not even know that the building is there.
+		if a := eve.post(path, at(head, values)...); a.Status != http.StatusForbidden && a.Status != http.StatusNotFound {
+			t.Errorf("%s by a viewer: %d", name, a.Status)
+		}
+		if a := mallory.post(path, at(head, values)...); a.Status != http.StatusNotFound {
+			t.Errorf("%s by a stranger: %d", name, a.Status)
+		}
+	}
+	// a reason beside the form, which keeps what was typed
+	a := ada.post(path, at(head, []string{"do", "move", "id", "e-solar-1", "panels", "1,6", "way", "right", "far", "400"})...)
+	if a.Status != http.StatusUnprocessableEntity || !strings.Contains(a.Body, `role="alert">The panel in row 1, column 6 has no room there: it would lie on something else on the roof (Window south)`) ||
+		!strings.Contains(a.Body, `<option value="1,6" selected>`) || !strings.Contains(a.Body, `name="far" value="400"`) || !strings.Contains(a.Body, `<option value="right" selected>`) {
+		t.Errorf("%d %s", a.Status, regexp.MustCompile(`role="alert">[^<]*`).FindString(a.Body))
+	}
+	for what, values := range map[string][]string{
+		"no panel": {"do", "move", "id", "e-solar-1", "panels", "", "way", "up", "far", "30"},
+		"no way":   {"do", "move", "id", "e-solar-1", "panels", "3,9", "way", "", "far", "30"},
+		"wall":     {"do", "move", "id", "w-living-hall", "panels", "3,9", "way", "up", "far", "30"},
+		"not next": {"do", "next", "id", "w-living-hall", "height", "9"},
+	} {
+		if a := ada.post(path, at(head, values)...); a.Status != http.StatusUnprocessableEntity {
+			t.Errorf("%s: %d", what, a.Status)
+		}
+	}
+	a = ada.post(path, at(head, move)...)
+	if a.Status != http.StatusSeeOther || !strings.HasSuffix(a.Header.Get("Location"), "&moved=e-solar-1#e-solar-1") {
+		t.Fatalf("%d %s", a.Status, a.Header.Get("Location"))
+	}
+	old := head
+	// Threat: a lost update from a page that was open before.
+	for name, values := range map[string][]string{"move": move, "change": change, "straight": straight} {
+		if a := ada.post(path, at(old, values)...); a.Status != http.StatusPreconditionFailed {
+			t.Errorf("stale %s: %d", name, a.Status)
+		}
+	}
+	page = ada.get(path).Body
+	head = version.FindStringSubmatch(page)[1]
+	if !strings.Contains(page, "Lay in straight rows again") || !strings.Contains(page, "25 panels") {
+		t.Error("nothing says that panels were moved")
+	}
+	if a := ada.post(path, at(head, change)...); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	page = ada.get(path).Body
+	head = version.FindStringSubmatch(page)[1]
+	if !strings.Contains(page, "Flats next door · 9.5 m") || strings.Contains(page, "Flats next door · 14.0 m") || strings.Count(page, `value="e-next-door"`) != 2 {
+		t.Error("it is not 9.5 m high")
+	}
+	if a := ada.post(path, at(head, straight)...); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	if page = ada.get(path).Body; strings.Contains(page, "Lay in straight rows again") {
+		t.Error("not in straight rows")
+	}
+	if strings.Contains(eve.get(path).Body, "Move single panels") {
+		t.Error("a viewer is offered to move panels")
+	}
+}
