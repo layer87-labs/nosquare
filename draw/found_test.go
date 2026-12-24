@@ -294,6 +294,28 @@ func TestABuildingWithOnlyAHalfMeasuredRoomIsDrawn(t *testing.T) {
 	}
 }
 
+// The plan of the lines and devices of a storey is what people drill by as well.
+func TestServicesPlansNameFoundLines(t *testing.T) {
+	g := load(t, "detached-house")
+	at := func(storey string) []*geometry.FoundPoint {
+		return []*geometry.FoundPoint{{P: geometry.Point3{1000, 1000, 300}, HeightKnown: true, Storey: storey, Room: "r-living"}}
+	}
+	g.Found = []*geometry.Found{{ID: "found-1", Number: 1, Points: at("s-ground")}, {ID: "found-2", Number: 2, Points: at("s-upper")}, {ID: "found-3", Number: 3, Points: at("s-ground")}}
+	g.FoundUnplaced = []geometry.FoundUnplaced{{ID: "found-4", Number: 4, Storey: "s-ground", Room: "r-kitchen", RoomName: "Kitchen"}}
+	count := 0
+	for _, s := range sheets(t, modelOf(t, g, "en", 0), Request{Types: []string{"systems"}, Storey: "s-ground"}) {
+		count++
+		for _, want := range []string{"found lines are not drawn here: Found 1, Found 3. They are on the floor plan.", "has not been measured yet: Found 4 (Kitchen)."} {
+			if !strings.Contains(onPaper(s), want) {
+				t.Errorf("%s lacks %q", s.Name, want)
+			}
+		}
+	}
+	if count == 0 {
+		t.Error("no services plan")
+	}
+}
+
 // A storey on which only the corners of a room are named is in the geometry without the room. Its plan says so in letters
 // that can be read, also beside the marks and posts that are drawn there, and the drawings of the whole house name it.
 func TestStoreyWithoutAnOutlineIsNamedOnEveryDrawing(t *testing.T) {

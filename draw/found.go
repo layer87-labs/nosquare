@@ -224,6 +224,17 @@ func (m *Model) lostLines(storey, room string) []string {
 	return m.warning("found_lost", lines)
 }
 
+// foundElsewhere is the note on a drawing that does not show the found lines of its storey.
+func (m *Model) foundElsewhere(storey string) []string {
+	var lines []string
+	for _, f := range m.g.Found {
+		if slices.ContainsFunc(f.Points, func(x *geometry.FoundPoint) bool { return x.Storey == storey }) {
+			lines = append(lines, m.t.word["found"]+" "+strconv.Itoa(f.Number))
+		}
+	}
+	return m.warning("found_elsewhere", lines)
+}
+
 // warning is a note that names found lines, the first of them when there are many.
 func (m *Model) warning(note string, lines []string) []string {
 	const most = 20

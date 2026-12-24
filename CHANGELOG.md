@@ -13,6 +13,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Fixed: `nosquare draw -all` stopped as well when nothing on the plot had a place yet. The site plan is then left out.
 - The warning about found lines names the room in the language of the sheet.
 - A drawing with too many lines for its small picture says so instead of leaving the place empty.
+- Plans of lines and devices name the found lines of their storey, which they do not draw, and say that the floor plan shows them.
 
 ## 0.8.0 — 2026-12-24
 
