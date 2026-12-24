@@ -168,7 +168,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     if (part.when === 'storey' && level === null && !state.explode) return HIDDEN;
 
     const inSystem = role === 'node' || role === 'tube' || role === 'pattern' || role === 'heated' || role === 'coverage';
-    const garden = part.outside && !inSystem;
+    const garden = part.outside && !inSystem && role !== 'found';
     if (role === 'trench' && !dug && selected !== e.id) return HIDDEN;
     if (bones && !inSystem && !isSelected && !model.isStructure(e)) return HIDDEN;
     if (inSystem) {

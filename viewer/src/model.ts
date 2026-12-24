@@ -1,5 +1,5 @@
 import type {
-  Barrier, BuildingElement, Control, Found, Geometry, Named, Node, Opening, P2, P3, Roof, Room, Segment, Site, SiteArea, SiteObject, Slab, Stair, Status, System, Trench, Wall,
+  Barrier, BuildingElement, Control, Found, FoundPoint, Geometry, Named, Node, Opening, P2, P3, Roof, Room, Segment, Site, SiteArea, SiteObject, Slab, Stair, Status, System, Trench, Wall,
 } from './contract.ts';
 import type { Lang } from './i18n.ts';
 import { dict } from './i18n.ts';
@@ -37,7 +37,9 @@ export type Entity = Base &
   );
 
 /** Around the house: the plot, what is on it, and lines and devices with a part outside. */
-export const isOutside = (e: Entity): boolean => SITE_KINDS.has(e.kind) || ((e.kind === 'node' || e.kind === 'segment') && !!e.data.ground);
+export const isOutside = (e: Entity): boolean => SITE_KINDS.has(e.kind) || ((e.kind === 'node' || e.kind === 'segment') && !!e.data.ground) || (e.kind === 'found' && e.data.points.some(inGarden));
+/** A found line was seen there outside the house. */
+export const inGarden = (p: FoundPoint): boolean => !p.room && !p.storey;
 const SITE_KINDS = new Set<Entity['kind']>(['plot', 'area', 'barrier', 'object', 'trench']);
 
 export interface Trace {

@@ -2,7 +2,7 @@ import type { Geometry, P3 } from './contract.ts';
 import { parseGeometry } from './contract.ts';
 import { dict, type Lang } from './i18n.ts';
 import { busy, type Live } from './live.ts';
-import { isOutside, Model, type Trace } from './model.ts';
+import { inGarden, isOutside, Model, type Trace } from './model.ts';
 import { PropertyColors, propertyKeys, propertyName, propertyText, REST } from './properties.ts';
 import { Engine } from './scene/engine.ts';
 import type { Theme } from './scene/styles.ts';
@@ -569,8 +569,9 @@ export class NosquareViewer extends HTMLElement {
     if (isOutside(e)) {
       const garden = e.kind !== 'segment' || this.state.storey === null; // a line into the garden also has a part in the house
       if (garden) Object.assign(p, { storey: null, room: null, explode: false });
-      if (garden && this.state.scope === 'house') p.scope = 'all';
-      if (['node', 'segment', 'trench'].includes(e.kind)) p.earth = true;
+      const alsoInside = e.kind === 'found' && !e.data.points.every(inGarden);
+      if (garden && (this.state.scope === 'house' || alsoInside)) p.scope = 'all';
+      if (['node', 'segment', 'trench', 'found'].includes(e.kind)) p.earth = true;
       this.spot = null;
       this.patch(p);
       this.engine?.zoomTo(id);
