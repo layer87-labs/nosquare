@@ -252,7 +252,9 @@ func (r *references) allElements() {
 		if len(e.Slabs) > 0 && (len(e.Outline) > 0) == (e.Around != "") {
 			r.fail(place, "a slab opening has either an outline or an element it goes around")
 		}
-		r.object(e, place)
+		if r.template(e, place); e.Object != "" && e.Placement == nil {
+			r.fail(place, "an object needs its placement")
+		}
 		r.points(e.Line, place)
 		r.points(e.Outline, place)
 		r.points(e.Run, place)
@@ -271,7 +273,7 @@ func (r *references) allElements() {
 	}
 }
 
-func (r *references) object(e *Element, place string) {
+func (r *references) template(e *Element, place string) {
 	if e.Object == "" {
 		return
 	}
@@ -279,9 +281,6 @@ func (r *references) object(e *Element, place string) {
 	if t == nil {
 		r.fail(place, "there is no object template %s", e.Object)
 		return
-	}
-	if e.Placement == nil {
-		r.fail(place, "an object needs its placement")
 	}
 	for _, name := range slices.Sorted(maps.Keys(e.Colors)) {
 		if _, ok := t.Colors[name]; !ok {

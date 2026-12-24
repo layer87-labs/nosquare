@@ -2,6 +2,7 @@ package board_test
 
 import (
 	"io/fs"
+	"math"
 	"os"
 	"slices"
 	"strings"
@@ -116,9 +117,13 @@ func TestLoads(t *testing.T) {
 		}
 		files[file] = []byte(changed)
 	})
-	for _, load := range v.Loads() {
-		if load.Watt != 2400 || load.Known != 1 || load.Total < 1 {
-			t.Errorf("%+v", load)
+	// a third of the cooker (7200 W) and of the wallbox (11000 W), and on L1 three path lights of 7 W
+	for i, want := range []struct {
+		watt  float64
+		known int
+	}{{6088, 5}, {6067, 2}, {6067, 2}} {
+		if load := v.Loads()[i]; math.Round(load.Watt) != want.watt || load.Known != want.known {
+			t.Errorf("%+v, want %+v", load, want)
 		}
 	}
 }

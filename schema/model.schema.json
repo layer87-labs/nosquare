@@ -725,7 +725,7 @@
         },
         "towards": {
           "$ref": "#/$defs/id",
-          "description": "array: the member is repeated from its line to this point; dimensions spacing, start, count"
+          "description": "plot, free object: the point its front looks to; array: the member is repeated from its line to this point; dimensions spacing, start, count"
         },
         "last": {
           "type": "boolean",

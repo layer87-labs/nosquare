@@ -4,6 +4,13 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ## Unreleased
 
+- The example office stands on a campus: a plot with six corners, one of them cut off, a car park with charging posts, charging board, trenches and cables, a break area, paths with lights, a bicycle stand, a barrier, trees, and rain water that runs from the roof into an infiltration basin. Three more charging posts are only planned.
+- Rows of parking spaces with their lines, reserved for charging, disabled persons, visitors or delivery. They are counted in the list of quantities.
+- New kinds of things: charging post, infiltration basin, flower meadow, bicycle stand, shade sail and vehicle. New templates: table with benches, bicycle stand, shade sail, barrier and car.
+- Objects from templates can stand on the plot, with their front towards a point.
+- The connected load of a distribution board counts wallboxes, charging posts and path lights.
+- `geometry.json` is format 1.6: `object` and `direction` on things on the plot, `marks` on parking spaces.
+- The fall of a gutter is left out when one of its ends was measured from the ground.
 - Releases are signed for `main` instead of their tag. If you check signatures with the identity of the workflow, change it as [described](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#image).
 - The released image is scanned every day, and a known problem in one of its parts leads to a new release by itself.
 

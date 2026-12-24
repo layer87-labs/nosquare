@@ -2323,6 +2323,7 @@
         "properties": {
           "points": {"type": "array", "items": {"$ref": "#/$defs/id"}},
           "ring": {"$ref": "#/$defs/ring3", "description": "counter-clockwise, with the height of the terrain"},
+          "marks": {"type": "array", "items": {"type": "array", "items": {"$ref": "#/$defs/point3"}, "minItems": 2, "maxItems": 2}, "description": "since 1.6; lines on the ground between parking spaces, and at both ends of the row"},
           "area": {"$ref": "#/$defs/quantity", "description": "m2"},
           "perimeter": {"type": "number", "description": "mm"},
           "sigma": {"type": "number"},
@@ -2378,8 +2379,10 @@
           "points": {"type": "array", "items": {"$ref": "#/$defs/id"}},
           "size": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "description": "width, depth, height; of a tree crown, trunk, height"},
           "size_provenance": {"$ref": "#/$defs/provenance"},
-          "ring": {"$ref": "#/$defs/ring3", "description": "of an outbuilding"},
-          "solids": {"type": "array", "items": {"$ref": "#/$defs/solid"}},
+          "ring": {"$ref": "#/$defs/ring3", "description": "of an outbuilding and of an object: the box around it"},
+          "solids": {"type": "array", "items": {"$ref": "#/$defs/solid"}, "description": "empty with an object"},
+          "object": {"type": "string", "description": "since 1.6; key into objects: the shape of something made from a template. position is then the middle of its back"},
+          "direction": {"$ref": "#/$defs/point2", "description": "since 1.6; with an object: along its back, the front lies to the left of it"},
           "sigma": {"type": "number", "description": "place in plan, 1 sigma, mm"}, "state": {"$ref": "#/$defs/state"}, "props": {"$ref": "#/$defs/props"}, "determined": {"type": "boolean"}, "provenance": {"$ref": "#/$defs/provenance"}
         }
       }, "description": "trees, outbuildings and whatever stands on one point"},

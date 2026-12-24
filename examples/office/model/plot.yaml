@@ -1,0 +1,671 @@
+plot:
+  id: "plot-campus"
+  name: "Campus"
+  names: {de: "Campus"}
+  boundary: ["p-stone-1", "p-stone-2", "p-stone-3", "p-stone-4", "p-stone-5", "p-stone-6"]
+  hints: {depth: {elec: 500}, from_tree: 1500}
+points:
+  - {id: "p-stone-1", kind: "boundary_stone", label: "S1"}
+  - {id: "p-stone-2", kind: "boundary_stone", label: "S2"}
+  - {id: "p-stone-3", kind: "boundary_stone", label: "S3"}
+  - {id: "p-stone-4", kind: "boundary_stone", label: "S4"}
+  - {id: "p-stone-5", kind: "boundary_stone", label: "S5"}
+  - {id: "p-stone-6", kind: "boundary_stone", label: "S6"}
+  - {id: "p-meadow-1", kind: "site"}
+  - {id: "p-meadow-2", kind: "site"}
+  - {id: "p-meadow-3", kind: "site"}
+  - {id: "p-meadow-4", kind: "site"}
+  - {id: "p-drive-1", kind: "site"}
+  - {id: "p-drive-2", kind: "site"}
+  - {id: "p-drive-3", kind: "site"}
+  - {id: "p-drive-4", kind: "site"}
+  - {id: "p-drive-5", kind: "site"}
+  - {id: "p-drive-6", kind: "site"}
+  - {id: "p-walk-1", kind: "site"}
+  - {id: "p-walk-2", kind: "site"}
+  - {id: "p-walk-3", kind: "site"}
+  - {id: "p-walk-4", kind: "site"}
+  - {id: "p-car-path-1", kind: "site"}
+  - {id: "p-car-path-2", kind: "site"}
+  - {id: "p-car-path-3", kind: "site"}
+  - {id: "p-car-path-4", kind: "site"}
+  - {id: "p-break-path-1", kind: "site"}
+  - {id: "p-break-path-2", kind: "site"}
+  - {id: "p-break-path-3", kind: "site"}
+  - {id: "p-break-path-4", kind: "site"}
+  - {id: "p-plaza-1", kind: "site"}
+  - {id: "p-plaza-2", kind: "site"}
+  - {id: "p-plaza-3", kind: "site"}
+  - {id: "p-plaza-4", kind: "site"}
+  - {id: "p-break-1", kind: "site"}
+  - {id: "p-break-2", kind: "site"}
+  - {id: "p-break-3", kind: "site"}
+  - {id: "p-break-4", kind: "site"}
+  - {id: "p-break-5", kind: "site"}
+  - {id: "p-planting-1", kind: "site"}
+  - {id: "p-planting-2", kind: "site"}
+  - {id: "p-planting-3", kind: "site"}
+  - {id: "p-planting-4", kind: "site"}
+  - {id: "p-planting-5", kind: "site"}
+  - {id: "p-planting-6", kind: "site"}
+  - {id: "p-basin-1", kind: "site"}
+  - {id: "p-basin-2", kind: "site"}
+  - {id: "p-basin-3", kind: "site"}
+  - {id: "p-basin-4", kind: "site"}
+  - {id: "p-basin-5", kind: "site"}
+  - {id: "p-basin-6", kind: "site"}
+  - {id: "p-basin-7", kind: "site"}
+  - {id: "p-basin-8", kind: "site"}
+  - {id: "p-basin-9", kind: "site"}
+  - {id: "p-basin-10", kind: "site"}
+  - {id: "p-basin-11", kind: "site"}
+  - {id: "p-basin-low-1", kind: "site"}
+  - {id: "p-basin-low-2", kind: "site"}
+  - {id: "p-basin-low-3", kind: "site"}
+  - {id: "p-basin-low-4", kind: "site"}
+  - {id: "p-meadow-south-1", kind: "site"}
+  - {id: "p-meadow-south-2", kind: "site"}
+  - {id: "p-meadow-south-3", kind: "site"}
+  - {id: "p-meadow-south-4", kind: "site"}
+  - {id: "p-round-1", kind: "site"}
+  - {id: "p-round-2", kind: "site"}
+  - {id: "p-round-3", kind: "site"}
+  - {id: "p-round-4", kind: "site"}
+  - {id: "p-round-5", kind: "site"}
+  - {id: "p-round-6", kind: "site"}
+  - {id: "p-round-7", kind: "site"}
+  - {id: "p-round-8", kind: "site"}
+  - {id: "p-round-9", kind: "site"}
+  - {id: "p-round-10", kind: "site"}
+  - {id: "p-round-11", kind: "site"}
+  - {id: "p-round-12", kind: "site"}
+  - {id: "p-round-13", kind: "site"}
+  - {id: "p-round-14", kind: "site"}
+  - {id: "p-parking-a1-1", kind: "site"}
+  - {id: "p-parking-a1-2", kind: "site"}
+  - {id: "p-parking-a1-3", kind: "site"}
+  - {id: "p-parking-a1-4", kind: "site"}
+  - {id: "p-parking-a2-1", kind: "site"}
+  - {id: "p-parking-a2-2", kind: "site"}
+  - {id: "p-parking-a2-3", kind: "site"}
+  - {id: "p-parking-a2-4", kind: "site"}
+  - {id: "p-parking-a3-1", kind: "site"}
+  - {id: "p-parking-a3-2", kind: "site"}
+  - {id: "p-parking-a3-3", kind: "site"}
+  - {id: "p-parking-a3-4", kind: "site"}
+  - {id: "p-parking-b1-1", kind: "site"}
+  - {id: "p-parking-b1-2", kind: "site"}
+  - {id: "p-parking-b1-3", kind: "site"}
+  - {id: "p-parking-b1-4", kind: "site"}
+  - {id: "p-parking-b2-1", kind: "site"}
+  - {id: "p-parking-b2-2", kind: "site"}
+  - {id: "p-parking-b2-3", kind: "site"}
+  - {id: "p-parking-b2-4", kind: "site"}
+  - {id: "p-parking-b3-1", kind: "site"}
+  - {id: "p-parking-b3-2", kind: "site"}
+  - {id: "p-parking-b3-3", kind: "site"}
+  - {id: "p-parking-b3-4", kind: "site"}
+  - {id: "p-waste-1", kind: "site"}
+  - {id: "p-waste-2", kind: "site"}
+  - {id: "p-waste-3", kind: "site"}
+  - {id: "p-waste-4", kind: "site"}
+  - {id: "p-fence-walk-1", kind: "site", on: ["p-stone-2", "p-stone-3"]}
+  - {id: "p-fence-drive-2", kind: "site", on: ["p-stone-2", "p-stone-3"]}
+  - {id: "p-shrubs-1-1", kind: "site"}
+  - {id: "p-shrubs-1-2", kind: "site"}
+  - {id: "p-shrubs-2-1", kind: "site"}
+  - {id: "p-shrubs-2-2", kind: "site"}
+  - {id: "p-barrier", kind: "site"}
+  - {id: "p-bicycles", kind: "site"}
+  - {id: "p-sail", kind: "site"}
+  - {id: "p-table-1", kind: "site"}
+  - {id: "p-table-2", kind: "site"}
+  - {id: "p-table-3", kind: "site"}
+  - {id: "p-table-4", kind: "site"}
+  - {id: "p-table-5", kind: "site"}
+  - {id: "p-bench-1", kind: "site"}
+  - {id: "p-bench-1-front", kind: "site"}
+  - {id: "p-bench-2", kind: "site"}
+  - {id: "p-bench-2-front", kind: "site"}
+  - {id: "p-bench-3", kind: "site"}
+  - {id: "p-bench-3-front", kind: "site"}
+  - {id: "p-bench-4", kind: "site"}
+  - {id: "p-bench-4-front", kind: "site"}
+  - {id: "p-bench-5", kind: "site"}
+  - {id: "p-bench-5-front", kind: "site"}
+  - {id: "p-car-1", kind: "site"}
+  - {id: "p-car-1-front", kind: "site"}
+  - {id: "p-car-2", kind: "site"}
+  - {id: "p-car-2-front", kind: "site"}
+  - {id: "p-car-3", kind: "site"}
+  - {id: "p-car-3-front", kind: "site"}
+  - {id: "p-car-4", kind: "site"}
+  - {id: "p-car-4-front", kind: "site"}
+  - {id: "p-car-5", kind: "site"}
+  - {id: "p-car-5-front", kind: "site"}
+  - {id: "p-car-6", kind: "site"}
+  - {id: "p-car-6-front", kind: "site"}
+  - {id: "p-car-7", kind: "site"}
+  - {id: "p-car-8", kind: "site"}
+  - {id: "p-car-9", kind: "site"}
+  - {id: "p-car-10", kind: "site"}
+  - {id: "p-car-11", kind: "site"}
+  - {id: "p-tree-1", kind: "site"}
+  - {id: "p-tree-2", kind: "site"}
+  - {id: "p-tree-3", kind: "site"}
+  - {id: "p-tree-4", kind: "site"}
+  - {id: "p-tree-5", kind: "site"}
+  - {id: "p-tree-6", kind: "site"}
+  - {id: "p-tree-7", kind: "site"}
+  - {id: "p-tree-8", kind: "site"}
+  - {id: "p-tree-9", kind: "site"}
+  - {id: "p-tree-10", kind: "site"}
+  - {id: "p-tree-11", kind: "site"}
+  - {id: "p-tree-12", kind: "site"}
+  - {id: "p-tree-13", kind: "site"}
+  - {id: "p-tree-14", kind: "site"}
+  - {id: "p-tree-15", kind: "site"}
+  - {id: "p-tree-16", kind: "site"}
+  - {id: "p-tree-17", kind: "site"}
+  - {id: "p-tree-18", kind: "site"}
+  - {id: "p-tree-19", kind: "site"}
+  - {id: "p-tree-20", kind: "site"}
+  - {id: "p-tree-21", kind: "site"}
+  - {id: "p-tree-22", kind: "site"}
+  - {id: "p-tree-23", kind: "site"}
+  - {id: "p-tree-24", kind: "site"}
+  - {id: "p-tree-25", kind: "site"}
+  - {id: "p-tree-26", kind: "site"}
+  - {id: "p-power-out", kind: "site", label: "E1"}
+  - {id: "p-power-1", kind: "site", label: "E2"}
+  - {id: "p-charge-board", kind: "site", label: "E3"}
+  - {id: "p-post-1", kind: "site", label: "L1"}
+  - {id: "p-post-2", kind: "site", label: "L2"}
+  - {id: "p-post-3", kind: "site", label: "L3"}
+  - {id: "p-post-4", kind: "site", label: "L4"}
+  - {id: "p-light-turn", kind: "site", label: "E4"}
+  - {id: "p-light-1", kind: "site"}
+  - {id: "p-light-2", kind: "site"}
+  - {id: "p-light-3", kind: "site"}
+  - {id: "p-light-4", kind: "site"}
+  - {id: "p-light-5", kind: "site"}
+  - {id: "p-light-6", kind: "site"}
+  - {id: "p-light-7", kind: "site"}
+  - {id: "p-light-8", kind: "site"}
+  - {id: "p-light-9", kind: "site"}
+  - {id: "p-light-10", kind: "site"}
+  - {id: "p-light-11", kind: "site"}
+  - {id: "p-light-12", kind: "site"}
+  - {id: "p-barrier-turn", kind: "site"}
+  - {id: "p-barrier-drive", kind: "site"}
+  - {id: "p-plan-1", kind: "site"}
+  - {id: "p-plan-2", kind: "site"}
+  - {id: "p-post-5", kind: "site", label: "L5"}
+  - {id: "p-post-6", kind: "site", label: "L6"}
+  - {id: "p-post-7", kind: "site", label: "L7"}
+  - {id: "p-down-west", kind: "site"}
+  - {id: "p-down-east", kind: "site"}
+  - {id: "p-rain-1", kind: "site", label: "D1"}
+  - {id: "p-rain-2", kind: "site", label: "D2"}
+  - {id: "p-rain-3", kind: "site", label: "D3"}
+  - {id: "p-infiltration", kind: "site", label: "D4"}
+  - {id: "p-rain-4", kind: "site", label: "D5"}
+elements:
+  - id: "e-lawn"
+    type: "site:lawn"
+    name: "Lawn"
+    names: {de: "Rasen"}
+    outline: ["p-stone-1", "p-stone-2", "p-stone-3", "p-stone-4", "p-stone-5", "p-stone-6"]
+  - id: "e-meadow"
+    type: "site:meadow"
+    name: "Flower meadow"
+    names: {de: "Blumenwiese"}
+    outline: ["p-meadow-1", "p-meadow-2", "p-meadow-3", "p-meadow-4"]
+  - id: "e-drive"
+    type: "site:driveway"
+    name: "Driveway"
+    names: {de: "Zufahrt"}
+    outline: ["p-drive-1", "p-drive-2", "p-drive-3", "p-drive-4", "p-drive-5", "p-drive-6"]
+    props: {site.surface: "Asphalt"}
+  - id: "e-walk"
+    type: "site:path"
+    name: "Walkway from the street"
+    names: {de: "Fußweg von der Straße"}
+    outline: ["p-walk-1", "p-walk-2", "p-walk-3", "p-walk-4"]
+    props: {site.surface: "Paving"}
+  - id: "e-car-path"
+    type: "site:path"
+    name: "Path to the car park"
+    names: {de: "Weg zum Parkplatz"}
+    outline: ["p-car-path-1", "p-car-path-2", "p-car-path-3", "p-car-path-4"]
+    props: {site.surface: "Paving"}
+  - id: "e-break-path"
+    type: "site:path"
+    name: "Path to the break area"
+    names: {de: "Weg zum Pausenplatz"}
+    outline: ["p-break-path-1", "p-break-path-2", "p-break-path-3", "p-break-path-4"]
+    props: {site.surface: "Gravel"}
+  - id: "e-plaza"
+    type: "site:path"
+    name: "Forecourt"
+    names: {de: "Vorplatz"}
+    outline: ["p-plaza-1", "p-plaza-2", "p-plaza-3", "p-plaza-4"]
+    props: {site.surface: "Paving"}
+  - id: "e-terrace-canteen"
+    type: "site:terrace"
+    name: "Break area"
+    names: {de: "Pausenplatz"}
+    outline: ["p-break-1", "p-break-2", "p-break-3", "p-break-4", "p-break-5"]
+    props: {site.surface: "Timber decking"}
+  - id: "e-planting"
+    type: "site:bed"
+    name: "Planting"
+    names: {de: "Staudenbeet"}
+    outline: ["p-planting-1", "p-planting-2", "p-planting-3", "p-planting-4", "p-planting-5", "p-planting-6"]
+  - id: "e-basin"
+    type: "site:basin"
+    name: "Infiltration basin"
+    names: {de: "Versickerungsmulde"}
+    outline:
+      - "p-basin-1"
+      - "p-basin-2"
+      - "p-basin-3"
+      - "p-basin-4"
+      - "p-basin-5"
+      - "p-basin-6"
+      - "p-basin-7"
+      - "p-basin-8"
+      - "p-basin-9"
+      - "p-basin-10"
+      - "p-basin-11"
+  - id: "e-meadow-south"
+    type: "site:meadow"
+    name: "Flower meadow south"
+    names: {de: "Blumenwiese Süd"}
+    outline: ["p-meadow-south-1", "p-meadow-south-2", "p-meadow-south-3", "p-meadow-south-4"]
+  - id: "e-round"
+    type: "site:path"
+    name: "Path through the green"
+    names: {de: "Weg durchs Grüne"}
+    outline:
+      - "p-round-1"
+      - "p-round-2"
+      - "p-round-3"
+      - "p-round-4"
+      - "p-round-5"
+      - "p-round-6"
+      - "p-round-7"
+      - "p-round-8"
+      - "p-round-9"
+      - "p-round-10"
+      - "p-round-11"
+      - "p-round-12"
+      - "p-round-13"
+      - "p-round-14"
+    props: {site.surface: "Gravel"}
+  - id: "e-parking-a1"
+    type: "site:parking"
+    name: "Accessible"
+    names: {de: "Barrierefrei"}
+    outline: ["p-parking-a1-1", "p-parking-a1-2", "p-parking-a1-3", "p-parking-a1-4"]
+    props: {site.bays: 2, site.reserved_for: "accessible"}
+  - id: "e-parking-a2"
+    type: "site:parking"
+    name: "Charging"
+    names: {de: "Laden"}
+    outline: ["p-parking-a2-1", "p-parking-a2-2", "p-parking-a2-3", "p-parking-a2-4"]
+    props: {site.bays: 8, site.reserved_for: "charging"}
+  - id: "e-parking-a3"
+    type: "site:parking"
+    name: "Visitors"
+    names: {de: "Besuch"}
+    outline: ["p-parking-a3-1", "p-parking-a3-2", "p-parking-a3-3", "p-parking-a3-4"]
+    props: {site.bays: 4, site.reserved_for: "visitors"}
+  - id: "e-parking-b1"
+    type: "site:parking"
+    name: "Staff west"
+    names: {de: "Personal West"}
+    outline: ["p-parking-b1-1", "p-parking-b1-2", "p-parking-b1-3", "p-parking-b1-4"]
+    props: {site.bays: 6}
+  - id: "e-parking-b2"
+    type: "site:parking"
+    name: "Staff middle"
+    names: {de: "Personal Mitte"}
+    outline: ["p-parking-b2-1", "p-parking-b2-2", "p-parking-b2-3", "p-parking-b2-4"]
+    props: {site.bays: 6}
+  - id: "e-parking-b3"
+    type: "site:parking"
+    name: "Staff east"
+    names: {de: "Personal Ost"}
+    outline: ["p-parking-b3-1", "p-parking-b3-2", "p-parking-b3-3", "p-parking-b3-4"]
+    props: {site.bays: 3}
+  - id: "e-waste"
+    type: "site:outbuilding"
+    name: "Waste and recycling"
+    names: {de: "Wertstoffe"}
+    outline: ["p-waste-1", "p-waste-2", "p-waste-3", "p-waste-4"]
+    props: {core.material: "wood"}
+  - id: "e-hedge-street-w"
+    type: "site:hedge"
+    name: "Hedge along the street"
+    names: {de: "Hecke an der Straße"}
+    line: ["p-stone-2", "p-fence-walk-1"]
+  - id: "e-hedge-street-e"
+    type: "site:hedge"
+    name: "Hedge along the street"
+    names: {de: "Hecke an der Straße"}
+    line: ["p-fence-drive-2", "p-stone-3"]
+  - id: "e-hedge-corner"
+    type: "site:hedge"
+    name: "Hedge at the cut corner"
+    names: {de: "Hecke an der schrägen Ecke"}
+    line: ["p-stone-3", "p-stone-4"]
+  - id: "e-fence-east"
+    type: "site:fence"
+    name: "Fence east"
+    names: {de: "Zaun Ost"}
+    line: ["p-stone-4", "p-stone-5"]
+  - id: "e-fence-north"
+    type: "site:fence"
+    name: "Fence north"
+    names: {de: "Zaun Nord"}
+    line: ["p-stone-5", "p-stone-6"]
+  - id: "e-fence-west"
+    type: "site:fence"
+    name: "Fence west"
+    names: {de: "Zaun West"}
+    line: ["p-stone-6", "p-stone-1"]
+  - id: "e-fence-south-west"
+    type: "site:fence"
+    name: "Fence south-west"
+    names: {de: "Zaun Südwest"}
+    line: ["p-stone-1", "p-stone-2"]
+  - id: "e-shrubs-1"
+    type: "site:hedge"
+    name: "Shrubs along the facade"
+    names: {de: "Sträucher an der Fassade"}
+    line: ["p-shrubs-1-1", "p-shrubs-1-2"]
+  - id: "e-shrubs-2"
+    type: "site:hedge"
+    name: "Shrubs along the facade"
+    names: {de: "Sträucher an der Fassade"}
+    line: ["p-shrubs-2-1", "p-shrubs-2-2"]
+  - id: "e-barrier"
+    type: "site:gate"
+    name: "Barrier"
+    names: {de: "Schranke"}
+    object: "barrier"
+    at: "p-barrier"
+    props: {site.gate_kind: "barrier"}
+  - id: "e-bicycles"
+    type: "site:bicycle_stand"
+    name: "Bicycle stand"
+    names: {de: "Fahrradständer"}
+    object: "bicycle-stand"
+    at: "p-bicycles"
+    props: {site.bays: 20}
+  - id: "e-sail"
+    type: "site:shade"
+    name: "Shade sail"
+    names: {de: "Sonnensegel"}
+    object: "shade-sail"
+    at: "p-sail"
+  - {id: "e-table-1", type: "core:table", object: "picnic-table", at: "p-table-1"}
+  - {id: "e-table-2", type: "core:table", object: "picnic-table", at: "p-table-2"}
+  - {id: "e-table-3", type: "core:table", object: "picnic-table", at: "p-table-3"}
+  - {id: "e-table-4", type: "core:table", object: "picnic-table", at: "p-table-4"}
+  - {id: "e-table-5", type: "core:table", object: "picnic-table", at: "p-table-5"}
+  - {id: "e-bench-1", type: "core:bench", object: "bench", at: "p-bench-1", towards: "p-bench-1-front"}
+  - {id: "e-bench-2", type: "core:bench", object: "bench", at: "p-bench-2", towards: "p-bench-2-front"}
+  - {id: "e-bench-3", type: "core:bench", object: "bench", at: "p-bench-3", towards: "p-bench-3-front"}
+  - {id: "e-bench-4", type: "core:bench", object: "bench", at: "p-bench-4", towards: "p-bench-4-front"}
+  - {id: "e-bench-5", type: "core:bench", object: "bench", at: "p-bench-5", towards: "p-bench-5-front"}
+  - id: "e-car-1"
+    type: "site:vehicle"
+    object: "car"
+    at: "p-car-1"
+    towards: "p-car-1-front"
+    colors: {body: "white"}
+  - id: "e-car-2"
+    type: "site:vehicle"
+    object: "car"
+    at: "p-car-2"
+    towards: "p-car-2-front"
+    colors: {body: "dark_grey"}
+  - id: "e-car-3"
+    type: "site:vehicle"
+    object: "car"
+    at: "p-car-3"
+    towards: "p-car-3-front"
+    colors: {body: "light_grey"}
+  - id: "e-car-4"
+    type: "site:vehicle"
+    object: "car"
+    at: "p-car-4"
+    towards: "p-car-4-front"
+    colors: {body: "grey"}
+  - id: "e-car-5"
+    type: "site:vehicle"
+    object: "car"
+    at: "p-car-5"
+    towards: "p-car-5-front"
+    colors: {body: "white"}
+  - id: "e-car-6"
+    type: "site:vehicle"
+    object: "car"
+    at: "p-car-6"
+    towards: "p-car-6-front"
+    colors: {body: "light_grey"}
+  - {id: "e-car-7", type: "site:vehicle", object: "car", at: "p-car-7", colors: {body: "dark_grey"}}
+  - {id: "e-car-8", type: "site:vehicle", object: "car", at: "p-car-8", colors: {body: "white"}}
+  - {id: "e-car-9", type: "site:vehicle", object: "car", at: "p-car-9", colors: {body: "grey"}}
+  - {id: "e-car-10", type: "site:vehicle", object: "car", at: "p-car-10", colors: {body: "light_grey"}}
+  - {id: "e-car-11", type: "site:vehicle", object: "car", at: "p-car-11", colors: {body: "white"}}
+  - id: "e-tree-1"
+    type: "site:tree"
+    name: "Field maple"
+    names: {de: "Feldahorn"}
+    at: "p-tree-1"
+    props: {site.species: "Acer campestre"}
+  - id: "e-tree-2"
+    type: "site:tree"
+    name: "Field maple"
+    names: {de: "Feldahorn"}
+    at: "p-tree-2"
+    props: {site.species: "Acer campestre"}
+  - id: "e-tree-3"
+    type: "site:tree"
+    name: "Field maple"
+    names: {de: "Feldahorn"}
+    at: "p-tree-3"
+    props: {site.species: "Acer campestre"}
+  - id: "e-tree-4"
+    type: "site:tree"
+    name: "Field maple"
+    names: {de: "Feldahorn"}
+    at: "p-tree-4"
+    props: {site.species: "Acer campestre"}
+  - id: "e-tree-5"
+    type: "site:tree"
+    name: "Field maple"
+    names: {de: "Feldahorn"}
+    at: "p-tree-5"
+    props: {site.species: "Acer campestre"}
+  - id: "e-tree-6"
+    type: "site:tree"
+    name: "Small-leaved lime"
+    names: {de: "Winterlinde"}
+    at: "p-tree-6"
+    props: {site.species: "Tilia cordata"}
+  - id: "e-tree-7"
+    type: "site:tree"
+    name: "Small-leaved lime"
+    names: {de: "Winterlinde"}
+    at: "p-tree-7"
+    props: {site.species: "Tilia cordata"}
+  - id: "e-tree-8"
+    type: "site:tree"
+    name: "Small-leaved lime"
+    names: {de: "Winterlinde"}
+    at: "p-tree-8"
+    props: {site.species: "Tilia cordata"}
+  - id: "e-tree-9"
+    type: "site:tree"
+    name: "Small-leaved lime"
+    names: {de: "Winterlinde"}
+    at: "p-tree-9"
+    props: {site.species: "Tilia cordata"}
+  - id: "e-tree-10"
+    type: "site:tree"
+    name: "Serviceberry"
+    names: {de: "Felsenbirne"}
+    at: "p-tree-10"
+    props: {site.species: "Amelanchier lamarckii"}
+  - id: "e-tree-11"
+    type: "site:tree"
+    name: "Serviceberry"
+    names: {de: "Felsenbirne"}
+    at: "p-tree-11"
+    props: {site.species: "Amelanchier lamarckii"}
+  - id: "e-tree-12"
+    type: "site:tree"
+    name: "Serviceberry"
+    names: {de: "Felsenbirne"}
+    at: "p-tree-12"
+    props: {site.species: "Amelanchier lamarckii"}
+  - id: "e-tree-13"
+    type: "site:tree"
+    name: "Serviceberry"
+    names: {de: "Felsenbirne"}
+    at: "p-tree-13"
+    props: {site.species: "Amelanchier lamarckii"}
+  - id: "e-tree-14"
+    type: "site:tree"
+    name: "Serviceberry"
+    names: {de: "Felsenbirne"}
+    at: "p-tree-14"
+    props: {site.species: "Amelanchier lamarckii"}
+  - id: "e-tree-15"
+    type: "site:tree"
+    name: "Serviceberry"
+    names: {de: "Felsenbirne"}
+    at: "p-tree-15"
+    props: {site.species: "Amelanchier lamarckii"}
+  - id: "e-tree-16"
+    type: "site:tree"
+    name: "Hornbeam"
+    names: {de: "Hainbuche"}
+    at: "p-tree-16"
+    props: {site.species: "Carpinus betulus"}
+  - id: "e-tree-17"
+    type: "site:tree"
+    name: "Hornbeam"
+    names: {de: "Hainbuche"}
+    at: "p-tree-17"
+    props: {site.species: "Carpinus betulus"}
+  - id: "e-tree-18"
+    type: "site:tree"
+    name: "Hornbeam"
+    names: {de: "Hainbuche"}
+    at: "p-tree-18"
+    props: {site.species: "Carpinus betulus"}
+  - id: "e-tree-19"
+    type: "site:tree"
+    name: "Hornbeam"
+    names: {de: "Hainbuche"}
+    at: "p-tree-19"
+    props: {site.species: "Carpinus betulus"}
+  - id: "e-tree-20"
+    type: "site:tree"
+    name: "White willow"
+    names: {de: "Silberweide"}
+    at: "p-tree-20"
+    props: {site.species: "Salix alba"}
+  - id: "e-tree-21"
+    type: "site:tree"
+    name: "White willow"
+    names: {de: "Silberweide"}
+    at: "p-tree-21"
+    props: {site.species: "Salix alba"}
+  - id: "e-tree-22"
+    type: "site:tree"
+    name: "Oak"
+    names: {de: "Eiche"}
+    at: "p-tree-22"
+    props: {site.species: "Quercus robur"}
+  - id: "e-tree-23"
+    type: "site:tree"
+    name: "Oak"
+    names: {de: "Eiche"}
+    at: "p-tree-23"
+    props: {site.species: "Quercus robur"}
+  - id: "e-tree-24"
+    type: "site:tree"
+    name: "Oak"
+    names: {de: "Eiche"}
+    at: "p-tree-24"
+    props: {site.species: "Quercus robur"}
+  - id: "e-tree-25"
+    type: "site:tree"
+    name: "Oak"
+    names: {de: "Eiche"}
+    at: "p-tree-25"
+    props: {site.species: "Quercus robur"}
+  - id: "e-tree-26"
+    type: "site:tree"
+    name: "Oak"
+    names: {de: "Eiche"}
+    at: "p-tree-26"
+    props: {site.species: "Quercus robur"}
+  - id: "e-trench-power"
+    type: "site:trench"
+    name: "Trench to the charging board"
+    names: {de: "Graben zum Ladeverteiler"}
+    line: ["p-power-out", "p-power-1", "p-charge-board"]
+    props: {site.warning_tape: true}
+  - id: "e-trench-charging"
+    type: "site:trench"
+    name: "Trench along the charging posts"
+    names: {de: "Graben an den Ladesäulen"}
+    line: ["p-charge-board", "p-post-1", "p-post-2", "p-post-3", "p-post-4"]
+    props: {site.warning_tape: true}
+  - id: "e-trench-walk"
+    type: "site:trench"
+    name: "Trench along the walkway"
+    names: {de: "Graben am Fußweg"}
+    line:
+      - "p-power-1"
+      - "p-light-10"
+      - "p-light-turn"
+      - "p-light-1"
+      - "p-light-2"
+      - "p-light-3"
+      - "p-light-4"
+      - "p-barrier-turn"
+      - "p-light-5"
+    props: {site.warning_tape: true}
+  - id: "e-trench-barrier"
+    type: "site:trench"
+    name: "Trench to the barrier"
+    names: {de: "Graben zur Schranke"}
+    line: ["p-barrier-turn", "p-barrier-drive"]
+    props: {site.warning_tape: true}
+  - id: "e-trench-car-path"
+    type: "site:trench"
+    name: "Trench along the path"
+    names: {de: "Graben am Weg"}
+    line: ["p-power-1", "p-light-6", "p-light-7", "p-light-8", "p-light-9"]
+    props: {site.warning_tape: true}
+  - id: "e-trench-break"
+    type: "site:trench"
+    name: "Trench to the break area"
+    names: {de: "Graben zum Pausenplatz"}
+    line: ["p-light-turn", "p-light-11", "p-light-12"]
+    props: {site.warning_tape: true}
+  - id: "e-trench-planned"
+    type: "site:trench"
+    name: "Trench for more charging posts"
+    names: {de: "Graben für weitere Ladesäulen"}
+    line: ["p-post-4", "p-plan-1", "p-plan-2", "p-post-5", "p-post-6", "p-post-7"]
+    state: "planned"
+    props: {site.warning_tape: true}

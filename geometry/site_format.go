@@ -106,6 +106,8 @@ type SiteArea struct {
 	Ring   []Point3   `json:"ring"`
 	Facets [][]Point3 `json:"facets"` // without the house and without what lies on top
 	Area   Quantity   `json:"area"`
+	// Marks are the lines on the ground between parking spaces, and at both ends of the row.
+	Marks [][2]Point3 `json:"marks,omitempty"`
 }
 
 // Barrier is a fence, garden wall, hedge or gate.
@@ -127,6 +129,10 @@ type SiteObject struct {
 	SizeProvenance Provenance `json:"size_provenance"`
 	Ring           []Point3   `json:"ring,omitempty"`
 	Solids         []Solid    `json:"solids"`
+	// Object is the shape of what was made from a template, a key of objects, instead of Solids. Position is then the
+	// middle of its back, and Direction runs along the back; the front lies to the left of it.
+	Object    string  `json:"object,omitempty"`
+	Direction *Point2 `json:"direction,omitempty"`
 }
 
 // Trench is shared by all lines whose route follows it.

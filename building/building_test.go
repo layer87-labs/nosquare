@@ -107,6 +107,8 @@ func TestRefused(t *testing.T) {
 			"anchor p-roof-4 is not an end of the host edge"},
 		{"a socket below the eaves", "model/systems/circuit-living.yaml", `anchor: "p-living-2"}`, `anchor: "p-living-2", from: "eaves"}`,
 			"only at the edge of a roof heights count from the eaves"},
+		{"an object that looks at itself", "model/plot.yaml", "elements:\n", "elements:\n  - {id: \"e-bench\", type: \"core:bench\", object: \"bench\", at: \"p-stone-1\", towards: \"p-stone-1\"}\n",
+			"(e-bench): the front of an object looks to another point"},
 		{"thickness without reference surface", row, "", `{"id":"o-test-1","kind":"thickness","wall":"w-study-hall","at":"op-study-door","value":145,"source":"survey","sigma":3}`,
 			"E_SCHEMA observations/test.jsonl:1: / (o-test-1)"},
 	} {
