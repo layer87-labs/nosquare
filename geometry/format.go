@@ -55,6 +55,8 @@ type Geometry struct {
 	Found []*Found `json:"found,omitempty"`
 	// FoundUnplaced are the places in rooms at which such a line was seen and that nobody can draw yet.
 	FoundUnplaced []FoundUnplaced `json:"found_unplaced,omitempty"`
+	// FoundBehind are the rooms on the other side of the walls these lines may be in: people drill there as well.
+	FoundBehind []FoundBehind `json:"found_behind,omitempty"`
 
 	Types     map[string]registry.Description         `json:"types"`
 	Materials map[string]registry.MaterialDescription `json:"materials"`
@@ -569,6 +571,13 @@ type FoundUnplaced struct {
 	Storey   string `json:"storey"`
 	Room     string `json:"room"`
 	RoomName string `json:"room_name"`
+}
+
+// FoundBehind says that a line of FoundUnplaced may lie in a wall of another room, seen from its other side.
+type FoundBehind struct {
+	Room     string `json:"room"`
+	Number   int    `json:"number"`
+	RoomName string `json:"room_name"` // of the room it was found in
 }
 
 // FoundPoint is a place where a found line was seen, or the node where it is known to end.

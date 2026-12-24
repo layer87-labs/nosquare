@@ -80,14 +80,14 @@ func OnWall(length, along float64) bool { return along >= -50 && along <= length
 
 // Attach puts the found lines of a building into its geometry, for the 3D view and the drawings.
 func Attach(b *building.Building, r *geometry.Result) {
-	r.Geometry.Found, r.Geometry.FoundUnplaced = overlay(b, r)
+	r.Geometry.Found, r.Geometry.FoundUnplaced, r.Geometry.FoundBehind = overlay(b, r)
 }
 
-// overlay are the found lines with their places, and the places that cannot be worked out. A line without any place is
-// only among the latter; check reports places that do not fit their wall.
-func overlay(b *building.Building, g *geometry.Result) (result []*geometry.Found, unplaced []geometry.FoundUnplaced) {
+// overlay are the found lines with their places, the places that cannot be worked out, and the rooms behind their walls.
+// A line without any place is only among the latter two; check reports places that do not fit their wall.
+func overlay(b *building.Building, g *geometry.Result) (result []*geometry.Found, unplaced []geometry.FoundUnplaced, across []geometry.FoundBehind) {
 	if len(b.Found) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 	storeyOf, level := map[string]string{}, map[string]float64{} // also of rooms that are only half measured
 	for _, s := range b.Storeys {
@@ -164,6 +164,11 @@ func overlay(b *building.Building, g *geometry.Result) (result []*geometry.Found
 			if !slices.Contains(unplaced, lost) {
 				unplaced = append(unplaced, lost)
 			}
+			for _, room := range behind(b, lost.Storey, spot) {
+				if other := (geometry.FoundBehind{Room: room, Number: lost.Number, RoomName: lost.RoomName}); !slices.Contains(across, other) {
+					across = append(across, other)
+				}
+			}
 		}
 		for i, place := range places {
 			room := f.Spots[place.Spot].Room
@@ -187,7 +192,68 @@ func overlay(b *building.Building, g *geometry.Result) (result []*geometry.Found
 			result = append(result, out)
 		}
 	}
-	return result, unplaced
+	return result, unplaced, across
+}
+
+// behind are the rooms on the other side of the wall on which a line was seen, or of all walls of the room when the model
+// has none there. It reads the model, because a wall of a room that is only half measured is not in the geometry.
+func behind(b *building.Building, storey string, spot building.Spot) []string {
+	var wall []string
+	if len(spot.Edge) == 2 {
+		wall = stretch(b, spot.Room, spot.Edge)
+	}
+	var there, all []string
+	known := false
+	for _, w := range b.Storey(storey).Walls {
+		for i, face := range w.Faces {
+			if face.Room != spot.Room {
+				continue
+			}
+			var others []string
+			for k, other := range w.Faces {
+				if k != i && other.Room != "" && other.Room != spot.Room {
+					others = append(others, other.Room)
+				}
+			}
+			all = append(all, others...)
+			part := stretch(b, spot.Room, face.Edge)
+			if part == nil || slices.ContainsFunc(part, func(p string) bool { return slices.Contains(wall, p) }) {
+				there, known = append(there, others...), known || part != nil
+			}
+		}
+	}
+	if !known {
+		there = all
+	}
+	slices.Sort(there)
+	return slices.Compact(there)
+}
+
+// stretch is the part of the boundary of a room between two of its points, the way round with fewer corners: every
+// piece of it by the point it begins at. It is nil when both ways could be meant.
+func stretch(b *building.Building, room string, edge []string) []string {
+	ring := b.Room(room).Boundary
+	way := func(from, to string) (points []string, corners int) {
+		i, j := slices.Index(ring, from), slices.Index(ring, to)
+		if i < 0 || j < 0 {
+			return nil, 0
+		}
+		for ; i != j; i = (i + 1) % len(ring) {
+			if points = append(points, ring[i]); len(b.Point(ring[i]).On) != 2 {
+				corners++
+			}
+		}
+		return points, corners
+	}
+	forward, a := way(edge[0], edge[1])
+	backward, c := way(edge[1], edge[0])
+	switch {
+	case a < c:
+		return forward
+	case c < a:
+		return backward
+	}
+	return nil
 }
 
 func sameWall(a, b building.Spot) bool {

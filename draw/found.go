@@ -197,13 +197,22 @@ func (w *roomWall) foundLines(c *Canvas) {
 	}
 }
 
-// lostLines is the note about the found lines of a storey, or of one of its rooms, whose place is not known.
+// lostLines is the note about the found lines of a storey, or of one of its rooms, whose place is not known. For a room
+// those in the walls of the room behind count as well.
 func (m *Model) lostLines(storey, room string) []string {
 	const most = 20
 	var lines []string
+	add := func(number int, name string) {
+		lines = append(lines, m.t.word["found"]+" "+strconv.Itoa(number)+" ("+name+")")
+	}
 	for _, f := range m.g.FoundUnplaced {
 		if f.Storey == storey && (room == "" || f.Room == room) {
-			lines = append(lines, m.t.word["found"]+" "+strconv.Itoa(f.Number)+" ("+f.RoomName+")")
+			add(f.Number, f.RoomName)
+		}
+	}
+	for _, f := range m.g.FoundBehind {
+		if f.Room == room {
+			add(f.Number, f.RoomName)
 		}
 	}
 	if len(lines) == 0 {

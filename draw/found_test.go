@@ -8,8 +8,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/layer87-labs/nosquare/board"
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/internal/plane"
 )
 
@@ -79,6 +81,29 @@ func TestTheSheetOfARoomWarnsOfItsLines(t *testing.T) {
 		if strings.Contains(notes, "WARNING") != want || strings.Contains(notes, "Found 20 (Kitchen), and 3 more.") != want {
 			t.Errorf("%s: %s", room, notes)
 		}
+	}
+}
+
+// A wall has two sides: the sheet of the room behind it warns as well, and says where the line was found.
+func TestTheSheetOfTheRoomBehindWarnsToo(t *testing.T) {
+	h := houses.Example(t, "detached-house")
+	h.DropLines("observations/plan.jsonl", `"at": "p-kitchen-2"`) // half measured: neither the room nor its walls are drawn
+	b, r := h.Derive()
+	b.Found = []*building.Found{
+		{ID: "found-7", Kind: "cable", Live: "unknown", Spots: []building.Spot{{Room: "r-kitchen", Edge: []string{"p-kitchen-3", "p-kitchen-4"}, Anchor: "p-kitchen-3"}}},
+		{ID: "found-8", Kind: "cable", Live: "unknown", Spots: []building.Spot{{Room: "r-kitchen"}}},
+	}
+	board.Attach(b, r)
+	for room, want := range map[string]string{
+		"r-utility": "whose place has not been measured yet: Found 7 (Kitchen), Found 8 (Kitchen).",
+		"r-living":  "whose place has not been measured yet: Found 8 (Kitchen).",
+	} {
+		if notes := notesOf(t, r.Geometry, Request{Types: []string{"room"}, Room: room, Scale: 50}); !strings.Contains(notes, want) {
+			t.Errorf("%s lacks %q: %s", room, want, notes)
+		}
+	}
+	if notes := notesOf(t, r.Geometry, Request{Types: []string{"room"}, Room: "r-study", Scale: 50}); strings.Contains(notes, "WARNING") {
+		t.Errorf("the study has no wall in common with the kitchen: %s", notes)
 	}
 }
 
