@@ -82,6 +82,22 @@ test('a click in the 3D view focuses a room, a click on a run traces it', async 
   await expect(detail).toContainText('11,495 m');
 });
 
+test('the card says when nobody measured a size, and what its first label is about', async ({ page }) => {
+  await open(page, '/?building=detached-house&lang=en#sel=e-sofa-1');
+  const detail = page.getByRole('complementary', { name: 'Details' });
+  await expect(detail.locator('.badge').first()).toHaveText('Position: read off a plan');
+  await expect(detail.locator('.row', { hasText: '2.100 × 0.900 × 0.800 m' })).toContainText('at least one measure assumed or only told');
+  await expect(detail.locator('.row .dot').first()).toHaveAttribute('title', 'Assumed');
+  // measured ones stay as short as they were
+  await page.evaluate(() => (document.querySelector('nosquare-viewer')!.view = 'sel=e-apple'));
+  await expect(detail.locator('.badge').first()).toHaveText('Position: measured on site');
+  await expect(detail).toContainText('4.000 m');
+  await expect(detail).not.toContainText('assumed');
+  await open(page, '/?building=detached-house&lang=de#sel=e-bed-1&cover=0');
+  await expect(detail.locator('.badge').first()).toHaveText('Lage: aus dem Plan');
+  await expect(detail).toContainText('mindestens ein Maß angenommen oder nur gesagt');
+});
+
 test('measuring between two room corners gives the length of the wall', async ({ page }) => {
   await open(page, '/?building=detached-house&lang=en#storey=s-ground&view=top&labels=0');
   await page.keyboard.press('l');

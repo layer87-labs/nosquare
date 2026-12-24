@@ -73,7 +73,11 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       h('span', { class: 'grow' }, `${t.functions[l.function] ?? l.function}`, h('small', {}, model.materialName(l.material, lang) + (l.state && l.state !== 'existing' ? ` · ${t.states[l.state] ?? l.state}` : '') + (l.drop?.value ? ` · ${t.dropBy} ${format.length(l.drop.value)}` : ''))),
       h('span', { class: 'num' }, l.thickness.value === null ? '–' : format.length(l.thickness.value), l.remainder ? h('small', {}, t.remainder) : null))));
 
-  const size = (d: number[], labels: string[]) => row(labels.join(' × '), format.lengths(d));
+  /** Sizes with the weakest source among them, where the file knows it. */
+  const size = (d: number[], labels: string[], source?: Provenance) => {
+    row(labels.join(' × '), format.lengths(d), source ? { value: null, sigma: null, provenance: source, determined: true } : null);
+    if (source === 'assumed') rows.at(-1)!.append(h('dd', { class: 'below muted' }, t.sizeAssumed));
+  };
 
   /** A depth that nobody saw on site has a ~. */
   const number = (depth: number, sigma: number | null | undefined, source: Provenance | null | undefined) => `${onSite(source) ? '' : '~ '}${format.number(depth / 1000, 2)} m${sigma ? ` ± ${format.number(sigma / 1000, 2)} m` : ''}`;
@@ -140,10 +144,11 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     case 'object': {
       const [w, d, height] = e.data.size;
       if (e.type === 'site:tree') {
-        row(t.tree.crown, format.length(w));
-        row(t.tree.trunk, format.length(d));
-        row(f.height, format.length(height));
-      } else size([w, d, height], [f.width, f.depth, f.height]);
+        const source = e.kind === 'object' ? e.data.size_provenance : undefined;
+        size([w], [t.tree.crown], source);
+        size([d], [t.tree.trunk], source);
+        size([height], [f.height], source);
+      } else size([w, d, height], [f.width, f.depth, f.height], e.kind === 'object' ? e.data.size_provenance : undefined);
       if (e.kind === 'around') section(t.nextDoor, h('p', { class: 'muted' }, t.nextDoorNote));
       break;
     }
@@ -229,7 +234,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       break;
     case 'element': {
       const d = e.data;
-      if (d.size.length === 3) size(d.size, d.axis ? [f.length, f.width, f.height] : [f.width, f.depth, f.height]);
+      if (d.size.length === 3) size(d.size, d.axis ? [f.length, f.width, f.height] : [f.width, f.depth, f.height], d.size_provenance);
       if ((d.count ?? 1) > 1) row(f.count, String(d.count));
       if (d.spacing) row(f.spacing, format.length(d.spacing));
       if (d.section && d.section !== 'rectangle') row(f.section, t.sections[d.section] ?? d.section);
@@ -361,9 +366,11 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
   }
 
   const s = e.status;
+  // the size has a source of its own, so this one is only about the place
+  const source = (e.kind === 'element' || e.kind === 'object') && t.prov[s.provenance] ? `${f.position}: ${t.prov[s.provenance].charAt(0).toLowerCase()}${t.prov[s.provenance].slice(1)}` : t.prov[s.provenance] ?? s.provenance;
   const quality = h('div', { class: 'badges' },
     s.determined
-      ? h('span', { class: 'badge' }, h('span', { class: 'dot', style: `background:${PROVENANCE_COLORS[s.provenance]}` }), t.prov[s.provenance] ?? s.provenance)
+      ? h('span', { class: 'badge' }, h('span', { class: 'dot', style: `background:${PROVENANCE_COLORS[s.provenance]}` }), source)
       : h('span', { class: 'badge warn', title: t.undeterminedHint }, h('span', { class: 'dot', style: `background:${PROVENANCE_COLORS.undetermined}` }), t.undetermined),
     e.sigma !== null && h('span', { class: 'badge', title: f.uncertainty }, format.sigma(e.sigma)),
     h('span', { class: 'badge' }, t.states[s.state] ?? s.state));

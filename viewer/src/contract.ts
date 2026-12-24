@@ -188,6 +188,8 @@ export interface BuildingElement extends Status {
   position: P3;
   direction: P2;
   size: number[];
+  /** The weakest source of its sizes. What was only told counts as assumed. */
+  size_provenance: Provenance;
   axis: P3[] | null;
   spacing: number | null;
   solids: Solid[];
@@ -331,6 +333,8 @@ export interface SiteObject extends SiteItem {
   position: P3;
   /** Width, depth and height; of a tree crown, trunk and height. */
   size: P3;
+  /** The weakest source of the three. What was only told counts as assumed. */
+  size_provenance: Provenance;
   ring?: P3[];
   solids: Solid[];
   /** Since 1.6: key into objects, the shape of something made from a template; position is the middle of its back. */
