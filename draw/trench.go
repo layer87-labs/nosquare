@@ -224,8 +224,12 @@ func (m *Model) trenchCut(c *Canvas, x cut, left float64) (next float64, unknown
 
 // profile is the ground where a plane parallel to the view meets it, from left to right.
 func (v *standing) profile(depth float64) []line {
+	return v.cutAt(depth, v.m.g.Site.Terrain.Facets)
+}
+
+func (v *standing) cutAt(depth float64, facets [][]p3) []line {
 	var ground []line
-	for _, f := range v.m.g.Site.Terrain.Facets {
+	for _, f := range facets {
 		var ends line
 		for i, p := range f {
 			q := f[(i+1)%len(f)]
@@ -336,6 +340,7 @@ func (v *standing) surroundings(depth float64, hidden, body shape, cut bool) {
 	if !cut {
 		return
 	}
+	v.surfaceToCome(depth)
 	type hit struct {
 		at    p2
 		text  string

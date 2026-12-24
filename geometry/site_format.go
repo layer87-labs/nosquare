@@ -91,6 +91,31 @@ type Ground struct {
 	Sigma           float64    `json:"sigma"` // of the place in plan
 	// StepAfter is true when a wall or bank follows before the next point: how deep the line lies in between nobody knows.
 	StepAfter bool `json:"step_after,omitempty"`
+	// FallAfter is how much a pipe falls up to the next point, in percent; negative when it rises. Absent unless the
+	// height is known at both.
+	FallAfter *float64 `json:"fall_after,omitempty"`
+	// Planned is there where an area with a new surface is planned.
+	Planned *PlannedGround `json:"planned,omitempty"`
+
+	z    *float64 // where it lies, when that is known although Depth is not, or not from the present surface
+	sure bool     // its height is known, not only its depth
+}
+
+// PlannedGround says how something will lie below a surface that is planned. Nil is unknown.
+type PlannedGround struct {
+	Area       string   `json:"area"`
+	Terrain    *float64 `json:"terrain"`
+	Depth      *float64 `json:"depth"` // below the planned surface, negative above it
+	DepthSigma *float64 `json:"depth_sigma,omitempty"`
+}
+
+// AreaFall is how much an area falls.
+type AreaFall struct {
+	Percent    float64    `json:"percent"`
+	Sigma      *float64   `json:"sigma,omitempty"`
+	Direction  *Point2    `json:"direction,omitempty"` // downhill; absent on level ground
+	Provenance Provenance `json:"provenance"`
+	Wanted     bool       `json:"wanted,omitempty"` // it is what somebody wants, not what was measured
 }
 
 // SiteItem is what everything on the plot has in common.
@@ -113,7 +138,13 @@ type SiteArea struct {
 	Facets [][]Point3 `json:"facets"` // without the house and without what lies on top
 	Area   Quantity   `json:"area"`
 	// Marks are the lines on the ground between parking spaces, and at both ends of the row.
+	// Of steps outside they are the edges of the steps, from the bottom up.
 	Marks [][2]Point3 `json:"marks,omitempty"`
+	Fall  *AreaFall   `json:"fall,omitempty"`
+	// Planned is the outline at the height of the surface to come; Ring lies on the ground as it is.
+	Planned []Point3 `json:"planned,omitempty"`
+	Rise    *float64 `json:"rise,omitempty"`   // of one step
+	Solids  []Solid  `json:"solids,omitempty"` // of the steps
 }
 
 // Bank is a slope between two levels.
@@ -193,6 +224,14 @@ func (s *Site) items() []*SiteItem {
 }
 
 // sloped reports whether something on the plot needs what format 1.8 has added.
-func (s *Site) sloped() bool {
-	return s != nil && (len(s.Banks) > 0 || s.Boundary != nil && s.Boundary.Edge != nil || slices.ContainsFunc(s.Barriers, func(b *Barrier) bool { return len(b.Foot) > 0 }))
+func (g *Geometry) sloped() bool {
+	s := g.Site
+	for _, x := range g.Systems {
+		if slices.ContainsFunc(x.Nodes, func(n *Node) bool { return n.Cover != nil }) || slices.ContainsFunc(x.Segments, func(l *Segment) bool {
+			return slices.ContainsFunc(l.Ground, func(a *Ground) bool { return a != nil && (a.FallAfter != nil || a.Planned != nil) })
+		}) {
+			return true
+		}
+	}
+	return s != nil && (slices.ContainsFunc(s.Areas, func(a *SiteArea) bool { return a.Fall != nil || a.Type == StepsType }) || len(s.Banks) > 0 || s.Boundary != nil && s.Boundary.Edge != nil || slices.ContainsFunc(s.Barriers, func(b *Barrier) bool { return len(b.Foot) > 0 }))
 }

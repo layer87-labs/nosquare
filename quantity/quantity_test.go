@@ -15,6 +15,7 @@ import (
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/property"
 	"github.com/layer87-labs/nosquare/quantity"
 	"github.com/layer87-labs/nosquare/storage"
@@ -511,5 +512,23 @@ func TestCampus(t *testing.T) {
 		if strings.HasPrefix(what, geometry.VehicleType) {
 			t.Error("a parked car is on the list")
 		}
+	}
+}
+
+func TestStepsAndBanksOutside(t *testing.T) {
+	b, r := houses.Slope(t).Derive()
+	list, err := quantity.Of(b, r, quantity.Selection{}, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]quantity.Line{}
+	for _, l := range list.Lines {
+		got[l.Type] = l
+	}
+	if l := got["site:steps"]; l.Count != 15 || l.Unit != "pcs" {
+		t.Errorf("%+v", l)
+	}
+	if l := got["site:bank"]; l.Count != 11 || l.Unit != "m" || !slices.Contains(l.Details, "height 267 cm") {
+		t.Errorf("%+v", l)
 	}
 }

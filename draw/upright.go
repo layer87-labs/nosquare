@@ -17,6 +17,7 @@ type standing struct {
 	m      *Model
 	frame  frame
 	ground *float64
+	toCome bool // a planned surface is drawn
 	hung   bool // the ground lies deeper than the walls that are recorded
 }
 

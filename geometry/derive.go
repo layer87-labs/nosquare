@@ -500,7 +500,7 @@ func (w *work) storey(s *building.Storey, rooms []*Room) *Storey {
 func (w *work) summary() {
 	b, g := w.b, w.out
 	g.Format, g.Version = nosquare.GeometryFormat, nosquare.GeometryVersion
-	if !g.Site.sloped() {
+	if !g.sloped() {
 		g.Version = "1.7" // nothing new in it, and the file stays as it was
 	}
 	g.Generator = Generator{"nosquare", nosquare.Version, w.options.Solver.Name()}

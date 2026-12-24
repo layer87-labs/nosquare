@@ -78,15 +78,7 @@ func (v *standing) drawElevation() {
 	}
 	marks := v.heights(false)
 	if len(profile) > 0 { // one height would be wrong: the ground at both ends of the house
-		name := v.m.t.word["terrain"]
-		marks = slices.DeleteFunc(marks, func(x levelName) bool { return x.name == name })
-		ends := levels([]float64{profile[0][0][1], profile[len(profile)-1][1][1]})
-		if ends[len(ends)-1]-ends[0] < unevenFrom {
-			ends = ends[:1]
-		}
-		for _, z := range ends {
-			marks = append(marks, levelName{z, name})
-		}
+		marks = v.groundMarks(marks, profile[0][0][1], profile[len(profile)-1][1][1])
 	}
 	v.levelMarks(high[0]+v.mm(8), marks)
 	var places []float64
@@ -98,6 +90,20 @@ func (v *standing) drawElevation() {
 	if places = levels(places); len(places) > 1 {
 		v.verticalChain(low[0]-v.mm(8), places, low[0]-v.mm(18))
 	}
+}
+
+// groundMarks puts the height of the ground at both ends of the house in place of the one for the building.
+func (v *standing) groundMarks(marks []levelName, left, right float64) []levelName {
+	name := v.m.t.word["terrain"]
+	marks = slices.DeleteFunc(marks, func(x levelName) bool { return x.name == name })
+	ends := levels([]float64{left, right})
+	if ends[len(ends)-1]-ends[0] < unevenFrom {
+		ends = ends[:1]
+	}
+	for _, z := range ends {
+		marks = append(marks, levelName{z, name})
+	}
+	return marks
 }
 
 // unevenFrom is how much the ground along a side of the house has to differ from the one height recorded for it before the

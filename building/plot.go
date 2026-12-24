@@ -34,21 +34,7 @@ func (b *Building) takeOutside() {
 		return
 	}
 	var house []*observation.Observation
-	corner := map[string]bool{} // of the house, outside: the height there is that of the ground
-	for _, s := range b.Storeys {
-		for _, ring := range s.Rings() {
-			for _, id := range ring {
-				corner[id] = true
-			}
-		}
-	}
-	for _, s := range b.Storeys {
-		for _, r := range s.Rooms {
-			for _, id := range r.Boundary {
-				delete(corner, id)
-			}
-		}
-	}
+	corner := b.groundCorners()
 	beside := func(a, c string) bool { return corner[a] && (corner[c] || b.Storey(c) != nil) }
 	for _, o := range b.Observations {
 		places := slices.Concat([]string{o.At, o.From, o.To}, o.Points, o.Chord)
@@ -64,6 +50,29 @@ func (b *Building) takeOutside() {
 	}
 	b.Observations = house
 }
+
+// groundCorners are the corners of the house on the outside only: a height measured there is that of the ground.
+func (b *Building) groundCorners() map[string]bool {
+	corner := map[string]bool{}
+	for _, s := range b.Storeys {
+		for _, ring := range s.Rings() {
+			for _, id := range ring {
+				corner[id] = true
+			}
+		}
+	}
+	for _, s := range b.Storeys {
+		for _, r := range s.Rooms {
+			for _, id := range r.Boundary {
+				delete(corner, id)
+			}
+		}
+	}
+	return corner
+}
+
+// GroundCorner reports whether the height of the ground can be measured at a corner of the house.
+func (b *Building) GroundCorner(id string) bool { return b.groundCorners()[id] }
 
 // Rows are all active observations, those of the house and those of the plot.
 func (b *Building) Rows() []*observation.Observation {
@@ -103,6 +112,9 @@ func (l *loader) plot(f File) error {
 // stepped are the types that can have ground at two heights beside them.
 var stepped = []string{"site:garden_wall", "site:bank"}
 
+// paved are the types that can have a wanted fall.
+var paved = []string{"site:driveway", "site:path", "site:terrace", "site:parking"}
+
 func (r *references) plot() {
 	p := r.b.Plot
 	if p == nil {
@@ -132,6 +144,13 @@ func (r *references) plot() {
 		}
 		if e.Placement != nil {
 			r.fail(place, "an element of the plot stands on points, it has no placement")
+		}
+		if g := e.Grade; g != nil {
+			r.need(g.From, place+" grade from", categoryPoint)
+			r.need(g.To, place+" grade to", categoryPoint)
+			if len(e.Outline) == 0 || !slices.Contains(paved, e.Type) || g.From == g.To {
+				r.fail(place, "only a driveway, path, terrace or parking space has a wanted fall, from one point to another")
+			}
 		}
 		r.need(e.Towards, place, categoryPoint)
 		if e.Towards != "" && e.Towards == e.At {

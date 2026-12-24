@@ -4,6 +4,7 @@ types:
   - {type: "site:terrace", category: "element", names: {en: "Terrace", de: "Terrasse"}, ifc: "IfcSlab", color: "#c3b59b", group: "site"}
   - {type: "site:driveway", category: "element", names: {en: "Driveway", de: "Einfahrt"}, ifc: "IfcPavement", color: "#9a9c9f", group: "site"}
   - {type: "site:path", category: "element", names: {en: "Path", de: "Weg"}, ifc: "IfcPavement", color: "#b5b2aa", group: "site"}
+  - {type: "site:steps", category: "element", names: {en: "Steps outside", de: "Stufen außen"}, ifc: "IfcStair", color: "#b0aba0", group: "site"}
   - {type: "site:water", category: "element", names: {en: "Pond or pool", de: "Teich oder Pool"}, ifc: "IfcGeographicElement", color: "#5b9ecb", group: "site"}
   - {type: "site:hole", category: "element", names: {en: "Hole", de: "Grube"}, ifc: "IfcEarthworksCut", color: "#6e5a44", group: "site"}
   - {type: "site:outbuilding", category: "element", names: {en: "Outbuilding", de: "Nebengebäude"}, ifc: "IfcBuildingElementProxy", size: [3000, 3000, 2500], color: "#d5d0c6", group: "site"}

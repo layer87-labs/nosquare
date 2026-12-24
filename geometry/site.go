@@ -83,6 +83,10 @@ func (w *work) site() {
 				out.Objects = append(out.Objects, w.outbuilding(e, item, ring))
 			} else {
 				x := w.area(item, ring, w.Difference(w.Difference(shape, house), above))
+				w.grade(x, e)
+				if e.Type == StepsType {
+					w.stairs(x, e)
+				}
 				if e.Type == ParkingType {
 					x.Marks = w.bays(w.at(e.Outline), Number(e.Props["site.bays"]))
 					if e.Props["site.bays"] != nil && x.Marks == nil {
@@ -138,10 +142,12 @@ func (w *work) siteTerrain(out *Site, house plane.Shape) {
 	}
 	known := map[string]Point3{}
 	for id, z := range p.terrain {
-		if xy, ok := w.xy[id]; ok {
+		old, _ := strings.CutSuffix(id, before)
+		if xy, ok := w.xy[old]; ok {
 			known[id] = xy.At(z)
 		}
 	}
+	w.newSurface(known)
 	cornerMeasured := false
 	for id := range known {
 		cornerMeasured = cornerMeasured || !w.b.Outside(id)
@@ -373,7 +379,12 @@ func (w *work) barrier(e *building.Element, item SiteItem) *Barrier {
 const maxBays = 200
 
 // Bays is the number of parking spaces of an area, 0 when nobody can tell.
-func (a *SiteArea) Bays() int { return max(len(a.Marks)-1, 0) }
+func (a *SiteArea) Bays() int {
+	if a.Type == StepsType {
+		return 0
+	}
+	return max(len(a.Marks)-1, 0)
+}
 
 // bays are the lines between the spaces of a row. The first side of the outline runs along the row.
 func (w *work) bays(ring plane.Ring, count float64) [][2]Point3 {
@@ -463,7 +474,7 @@ func (w *work) trench(e *building.Element, item SiteItem) *Trench {
 		Length: r1(plane.Line(w.at(e.Line)).Length()), Segments: []string{},
 	}
 	for _, q := range e.Line {
-		result.Ground = append(result.Ground, w.groundAt(q, e.ID))
+		result.Ground = append(result.Ground, w.groundAt(q, e.State, e.ID))
 	}
 	w.breaks(result.Line, result.Ground)
 	for _, s := range w.b.Systems {
@@ -508,15 +519,16 @@ func (w *work) routeOutside(g *building.Segment) []string {
 }
 
 // groundAt says how deep something lies at a point, by the first of the targets that has a depth.
-func (w *work) groundAt(point string, targets ...string) *Ground {
+func (w *work) groundAt(point string, state building.State, targets ...string) *Ground {
 	at := w.xy[point]
 	result := &Ground{Point: point, Terrain: w.terrainZ(at), Sigma: r1(w.sigma(point))}
+	var rows []*observation.Observation
 	for _, id := range targets {
-		if q := w.dims.get(id, "depth"); q != nil {
-			result.Depth, result.DepthSigma, result.DepthProvenance = q.Value, q.Sigma, q.Provenance
+		if rows = w.dims[[2]string{id, "depth"}]; len(rows) > 0 {
 			break
 		}
 	}
+	w.bury(result, rows, state.Or() == building.Planned)
 	return result
 }
 
@@ -524,11 +536,13 @@ func (w *work) groundAt(point string, targets ...string) *Ground {
 // only when it was dug: a planned one holds planned lines at most. Trenches that disagree tell nothing.
 func (w *work) lineGround(g *building.Segment, route []string, at int) *Ground {
 	point := route[at]
-	result := w.groundAt(point, g.ID+"/"+point, point, g.ID)
-	if result.Depth != nil {
+	own := []string{g.ID + "/" + point, point, g.ID}
+	result := w.groundAt(point, g.State, own...)
+	if slices.ContainsFunc(own, func(id string) bool { return len(w.dims[[2]string{id, "depth"}]) > 0 }) {
 		return result
 	}
 	var depth *Quantity
+	from := ""
 	for _, e := range w.b.Plot.Elements {
 		state := e.State.Or()
 		if e.Type != TrenchType || state == building.Removed || state == building.Planned && g.State.Or() != building.Planned ||
@@ -539,17 +553,22 @@ func (w *work) lineGround(g *building.Segment, route []string, at int) *Ground {
 		if found == nil || depth != nil && depth.number() != found.number() {
 			return result
 		}
-		depth = found
+		depth, from = found, e.ID
 	}
 	if depth != nil {
-		result.Depth, result.DepthSigma, result.DepthProvenance = depth.Value, depth.Sigma, depth.Provenance
+		return w.groundAt(point, g.State, from)
 	}
 	return result
 }
 
+// buried reports whether it is known where something lies at a point.
+func (g *Ground) buried() bool { return g.Depth != nil || g.z != nil }
+
 func (g *Ground) at(xy Point2) Point3 {
 	z := g.Terrain
-	if g.Depth != nil {
+	if g.z != nil {
+		z = *g.z
+	} else if g.Depth != nil {
 		z -= *g.Depth
 	}
 	return xy.At(z).Round()
@@ -565,12 +584,13 @@ func (w *work) placeOutside(id string, p *building.Placement) *position {
 	sin, cos := math.Sincos(p.Turn * math.Pi / 180)
 	result := &position{
 		u: Point2{cos, sin}, sigma: r1(w.sigma(point)), provenance: w.weakest(point), determined: w.determined(point),
-		ground: w.groundAt(point, id),
+		ground: w.groundAt(point, w.b.Node(id).State, id),
 	}
 	result.n = plane.Left(result.u)
 	result.position = result.ground.at(w.xy[point])
-	if above := w.dims.get(id, "height_above_ground"); above != nil && result.ground.Depth == nil {
+	if above := w.dims.get(id, "height_above_ground"); above != nil && !result.ground.buried() {
 		result.position[2] = r1(result.ground.Terrain + above.number())
+		_, result.ground.sure = w.plot.terrain[point]
 	}
 	return result
 }
@@ -802,7 +822,7 @@ func (w *work) unplaced() {
 		if e.Type == "site:trench" {
 			var part partly
 			for _, q := range e.Line {
-				part.point(w, q, w.known(q), func() *Ground { return w.groundAt(q, e.ID) })
+				part.point(w, q, w.known(q), func() *Ground { return w.groundAt(q, e.State, e.ID) })
 			}
 			w.partly[e.ID] = part.done()
 			add(e.ID, e.Named, "trench", e.Type, "", e.State)
@@ -947,7 +967,7 @@ func (w *work) foundLines() {
 				finish()
 				lost = append(lost, w.missing(spot.Point))
 			default:
-				g := w.groundAt(spot.Point, spot.Point)
+				g := w.groundAt(spot.Point, building.Existing, spot.Point)
 				run.Spots, run.Ground = append(run.Spots, g.at(w.xy[spot.Point])), append(run.Ground, g)
 			}
 		}

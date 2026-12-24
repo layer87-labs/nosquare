@@ -313,6 +313,8 @@ func (m *Model) outdoorDrawing(kind string, scale float64) *drawing {
 		}
 	}
 	v.depths()
+	v.falls()
+	v.covers()
 	drawn := slices.Clone(c.Items[last:])
 	c.Items = c.Items[:last]
 	m.plot(c, v.house, plotStyle{color: pale})
@@ -325,6 +327,12 @@ func (m *Model) outdoorDrawing(kind string, scale float64) *drawing {
 	}
 	if v.unknown {
 		d.notes = append(d.notes, word["depth_unknown_note"])
+	}
+	if m.graded() {
+		d.notes = append(d.notes, word["planned_surface_note"])
+	}
+	if m.sloped() {
+		d.notes = append(d.notes, word["slope_note"])
 	}
 	return d
 }
@@ -494,13 +502,20 @@ func (v *outdoorView) where(corners []houseCorner, used map[string]bool) []*Canv
 				row[0] = v.marks[id]
 				if p := m.point(id); p != nil && !p.Determined {
 					row[4] = word["place_unknown"]
-					rows = append(rows, row)
-					continue
+				} else {
+					row[4] = m.taped(places[id], corners, house, used)
+					row[5] = "±" + general(max(1, math.Ceil(settled(2*x.ground.Sigma/10))))
 				}
-				row[4] = m.taped(places[id], corners, house, used)
-				row[5] = "±" + general(max(1, math.Ceil(settled(2*x.ground.Sigma/10))))
 			}
 			rows = append(rows, row)
+			if p := x.ground.Planned; p != nil {
+				depth, off := word["depth_unknown"], ""
+				if p.Depth != nil {
+					later := &geometry.Ground{Depth: p.Depth, DepthSigma: p.DepthSigma, DepthProvenance: x.ground.DepthProvenance}
+					depth, off = m.depthText(later), spread95(later)
+				}
+				rows = append(rows, []string{"", word["below_planned"], depth, off, "", ""})
+			}
 		}
 	}
 	var result []*Canvas

@@ -91,3 +91,12 @@ func TestHintsAboutLinesInTheGround(t *testing.T) {
 		}
 	}
 }
+
+func TestAPlannedSurfaceAboveALine(t *testing.T) {
+	h := houses.Slope(t)
+	h.Edit(plotFile, "outline: [p-e1, p-e2, p-e3, p-e4]", `outline: [p-e1, p-e2, p-e3, p-e4], state: "planned", grade: {from: "p-e4", to: "p-e1", fall: 2, height: -900}`)
+	h.Add(houses.Row{"kind": "level_transfer", "from": "p-d1", "to": "s-ground", "value": 220})
+	if got := hints(t, h)["line_bared"]; !slices.Equal(got, []string{"g-drain", "e-drive"}) {
+		t.Error("the drain would lie open:", got)
+	}
+}

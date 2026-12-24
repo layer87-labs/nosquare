@@ -80,10 +80,11 @@ func (w *work) node(n *building.Node, gangs map[string]int) *Node {
 	}
 	size, _ := w.sizes(n.ID, n.Type)
 	base := 0.0
+	var cover *Quantity
 	if at.ground != nil {
 		base = at.ground.Terrain
 		size[1] = w.b.Registry.Size(n.Type)[1] // the dimension "depth" of a device outside is how deep it lies
-		if at.ground.Depth != nil {
+		if cover = w.cover(n, at); at.ground.buried() || cover != nil {
 			at.position[2] = r1(at.position[2] - size[2]/2) // the depth is that of its top
 		}
 	} else if at.room != "" {
@@ -92,7 +93,7 @@ func (w *work) node(n *building.Node, gangs map[string]int) *Node {
 	result := &Node{
 		ID: n.ID, Named: n.Named, Type: n.Type, Storey: w.b.Owner(at.room), Room: at.room, Element: at.element,
 		Position: at.position, Direction: vector4(at.u), Mount: n.Mount, Size: size,
-		MountingHeight: r1(at.position[2] - base), Ground: at.ground, Hidden: n.Hidden, Sigma: at.sigma,
+		MountingHeight: r1(at.position[2] - base), Ground: at.ground, Cover: cover, Hidden: n.Hidden, Sigma: at.sigma,
 		Props: n.Props, State: n.State.Or(), Provenance: at.provenance, Determined: at.determined,
 	}
 	if result.Mount == "" {
@@ -304,6 +305,9 @@ func (w *work) segment(g *building.Segment, ports map[string]Point3, nodes map[s
 		result.Ground = nil
 	} else {
 		w.breaks(result.Polyline, result.Ground)
+		if t := w.b.System(w.b.Owner(g.ID)).Type; t == "plumb:waste_water" || t == "plumb:rain_water" { // others need none
+			falls(result.Polyline, result.Ground)
+		}
 		result.LengthOutside = w.lengthOutside(result, legs)
 	}
 	result.Provenance = observation.Weakest(provenance...)

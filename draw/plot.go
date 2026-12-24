@@ -104,6 +104,16 @@ func (m *Model) plot(c *Canvas, mask shape, as plotStyle) {
 	}
 	for _, a := range slices.Backward(s.Areas) {
 		if !shown(a.State) {
+			if m.toCome(a) {
+				free := k.Difference(m.inner(a.Ring), mask).Simplify(0.5)
+				c.outline(free, line("P-AREA", "thin", a.ID).dashed(plannedDash))
+				rows := []string{m.itemName(a.SiteItem)}
+				if as.detailed {
+					rows = append(rows, m.percent(a.Fall))
+					m.fallArrow(c, a, free, line("P-AREA", "thin", a.ID))
+				}
+				captions = append(captions, caption{free, rows, line("P-TEXT", "thin", a.ID), true})
+			}
 			continue
 		}
 		whole := m.inner(a.Ring)
@@ -116,10 +126,9 @@ func (m *Model) plot(c *Canvas, mask shape, as plotStyle) {
 			c.lines(seen, line("P-AREA", "thin", a.ID))
 		}
 		rows := []string{m.itemName(a.SiteItem)}
-		if as.detailed && a.Bays() > 0 {
-			rows = append(rows, m.t.fill("spaces", "count", strconv.Itoa(a.Bays())))
-		} else if as.detailed && a.Area.Value != nil {
-			rows = append(rows, m.numbers.decimal(*a.Area.Value, 1)+" m²")
+		if as.detailed {
+			rows = append(rows, m.areaRows(a)...)
+			m.fallArrow(c, a, free, line("P-AREA", "thin", a.ID))
 		}
 		captions = append(captions, caption{free, rows, line("P-TEXT", "thin", a.ID), false})
 	}

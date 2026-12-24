@@ -3,6 +3,7 @@ package geometry_test
 import (
 	"math"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/layer87-labs/nosquare/geometry"
@@ -94,7 +95,7 @@ func TestADepthDoesNotReachAcrossAStep(t *testing.T) {
 	}
 	h := houses.Slope(t) // the drain crosses the cable right under the wall
 	h.Edit(plotFile, "elements:\n", "  - {id: \"p-v1\", kind: \"site\"}\n  - {id: \"p-v2\", kind: \"site\"}\nelements:\n")
-	h.Edit("model/systems/drain.yaml", `route: [{via: "p-d2"}, {via: "p-d3"}]`, `route: [{via: "p-d2"}, {via: "p-v1"}, {via: "p-v2"}, {via: "p-d3"}]`)
+	h.Edit("model/systems/drain.yaml", `to: "n-street/in", route: []`, `to: "n-street/in", route: [{via: "p-v1"}, {via: "p-v2"}]`)
 	for id, x := range map[string]float64{"p-v1": 6000, "p-v2": 8000} {
 		h.Add(houses.Row{"kind": "offset", "at": id, "chord": []string{"p-ground-x1", "p-ground-x2"}, "along": x, "value": 16000},
 			houses.Row{"kind": "dimension", "target": "g-drain-2/" + id, "param": "depth", "value": 500})
@@ -185,5 +186,203 @@ func TestAHeightOnTheBoundaryCounts(t *testing.T) {
 	near(t, "between two corners", ground(r.Geometry, 8990, 8000), 700, 5)
 	if b := r.Geometry.Site.Boundary; len(b.Ring) != 4 || len(b.Edge) != 5 || len(b.Points) != 4 {
 		t.Errorf("%+v", b)
+	}
+}
+
+func outdoorArea(t *testing.T, g *geometry.Geometry, id string) *geometry.SiteArea {
+	t.Helper()
+	for _, a := range g.Site.Areas {
+		if a.ID == id {
+			return a
+		}
+	}
+	t.Fatal("no area", id)
+	return nil
+}
+
+func groundOf(t *testing.T, g *geometry.Geometry, line, point string) *geometry.Ground {
+	t.Helper()
+	for _, x := range segment(t, g, line).Ground {
+		if x != nil && x.Point == point {
+			return x
+		}
+	}
+	t.Fatal(line, "does not pass", point)
+	return nil
+}
+
+func TestTheFallOfADriveway(t *testing.T) {
+	h := houses.Slope(t)
+	_, r := h.Derive()
+	// 44 cm on 10.5 m
+	f := outdoorArea(t, r.Geometry, "e-drive").Fall
+	if f == nil || f.Provenance != "survey" || f.Wanted || f.Sigma == nil {
+		t.Fatalf("%+v", f)
+	}
+	near(t, "percent", f.Percent, 4.2, 0.15)
+	near(t, "towards the street", f.Direction[1], -1, 0.02)
+	if outdoorArea(t, r.Geometry, "e-lawn").Fall != nil {
+		t.Error("nobody measured the lawn")
+	}
+	h.DropLines("observations/slope.jsonl", `"from": "p-e1"`)
+	h.DropLines("observations/slope.jsonl", `"from": "p-e2"`)
+	if _, r = h.Derive(); outdoorArea(t, r.Geometry, "e-drive").Fall != nil {
+		t.Error("two heights do not make a fall")
+	}
+}
+
+// drains are two pipes under the driveway with their depth and, at one more point, the height of the ground.
+func levelsAlongTheDrain(h *houses.House) {
+	for id, z := range map[string]int{"p-d1": 220, "p-d2": 410, "p-d3": 620} {
+		h.Add(houses.Row{"kind": "level_transfer", "from": id, "to": "s-ground", "value": z, "sigma": 10, "time": "2026-12-24"})
+	}
+}
+
+func TestTheFallOfADrain(t *testing.T) {
+	h := houses.Slope(t)
+	_, r := h.Derive()
+	if groundOf(t, r.Geometry, "g-drain", "p-d1").FallAfter != nil {
+		t.Error("the height of the ground above it is only interpolated")
+	}
+	levelsAlongTheDrain(h)
+	_, r = h.Derive()
+	f := groundOf(t, r.Geometry, "g-drain", "p-d1").FallAfter
+	if f == nil {
+		t.Fatal("no fall")
+	}
+	near(t, "percent", *f, 100*(410+690-220-620)/4504.4, 0.1)
+	if groundOf(t, r.Geometry, "g-cable", "p-c1").FallAfter != nil {
+		t.Error("a cable needs none")
+	}
+}
+
+const planned = `outline: [p-e1, p-e2, p-e3, p-e4], state: "planned", grade: {from: "p-e4", to: "p-e1", fall: 2`
+
+func TestAPlannedSurfaceMovesNoLine(t *testing.T) {
+	h := houses.Slope(t)
+	levelsAlongTheDrain(h)
+	_, r := h.Derive()
+	before := segment(t, r.Geometry, "g-drain")
+	h.Edit(plotFile, "outline: [p-e1, p-e2, p-e3, p-e4]", planned+"}")
+	_, r = h.Derive()
+	after := segment(t, r.Geometry, "g-drain")
+	if !reflect.DeepEqual(before.Polyline, after.Polyline) {
+		t.Errorf("%v %v", before.Polyline, after.Polyline)
+	}
+	x := groundOf(t, r.Geometry, "g-drain", "p-d2")
+	if *x.Depth != 690 || x.Planned == nil || x.Planned.Area != "e-drive" {
+		t.Fatalf("%+v", x)
+	}
+	// from -180 at y 3500 down to the street with 2 %: -290 at y -2000, where the pipe lies at -410 - 690
+	near(t, "below the planned surface", *x.Planned.Depth, 810, 3)
+	near(t, "ground as it is", ground(r.Geometry, 6600, -2000), -410, 3)
+	f := outdoorArea(t, r.Geometry, "e-drive")
+	if !f.Fall.Wanted || f.Fall.Percent != 2 || len(f.Planned) != 4 {
+		t.Errorf("%+v %+v", f.Fall, f.Planned)
+	}
+	// at the cable nobody measured the ground
+	if x := groundOf(t, r.Geometry, "g-cable", "p-c1"); *x.Depth != 600 || x.Planned.Depth != nil || x.Planned.Terrain == nil {
+		t.Errorf("%+v", x)
+	}
+}
+
+// Something planned lies below the surface that is planned, not below the one that is there.
+func TestAPlannedLineCountsFromThePlannedSurface(t *testing.T) {
+	h := houses.Slope(t)
+	levelsAlongTheDrain(h)
+	h.Edit(plotFile, "outline: [p-e1, p-e2, p-e3, p-e4]", planned+"}")
+	h.Edit("model/systems/drain.yaml", `{id: "g-drain",`, `{id: "g-drain", state: "planned",`)
+	_, r := h.Derive()
+	x := groundOf(t, r.Geometry, "g-drain", "p-d2")
+	near(t, "below the planned surface", *x.Planned.Depth, 690, 0.1)
+	near(t, "below the ground as it is", *x.Depth, 570, 3)
+}
+
+func TestASurfaceThatIsBuiltChangesTheDepthNotThePlace(t *testing.T) {
+	h := houses.Slope(t)
+	levelsAlongTheDrain(h)
+	_, r := h.Derive()
+	line := func() []geometry.Point3 { // without the ends at the devices, which stand on the ground
+		p := segment(t, r.Geometry, "g-drain").Polyline
+		return p[1 : len(p)-1]
+	}
+	before := line()
+	h.Edit(plotFile, "outline: [p-e1, p-e2, p-e3, p-e4]", strings.Replace(planned, "planned", "existing", 1)+`, since: "2027-05-01"}`)
+	_, r = h.Derive()
+	x := groundOf(t, r.Geometry, "g-drain", "p-d2")
+	if x.Depth != nil || !reflect.DeepEqual(before, line()) {
+		t.Errorf("nobody has measured the new surface: %+v", x)
+	}
+	near(t, "new ground", ground(r.Geometry, 6600, -2000), -290, 15)
+	// measured again: 12 cm higher
+	h.Add(houses.Row{"kind": "level_transfer", "from": "p-d2", "to": "s-ground", "value": 290, "sigma": 10, "time": "2027-05-02"})
+	_, r = h.Derive()
+	x = groundOf(t, r.Geometry, "g-drain", "p-d2")
+	if x.Depth == nil {
+		t.Fatal("now it is known")
+	}
+	near(t, "deeper", *x.Depth, 810, 1)
+	if !reflect.DeepEqual(before, line()) || len(r.Report.Conflicts) > 0 {
+		t.Error("the pipe has moved", r.Report.Conflicts)
+	}
+	// a depth measured since counts from the surface that is there
+	h.Add(houses.Row{"kind": "dimension", "target": "g-drain/p-d1", "param": "depth", "value": 700, "time": "2027-06-01"})
+	h.DropLines("observations/slope.jsonl", `"target": "g-drain/p-d1"`)
+	if _, r = h.Derive(); *groundOf(t, r.Geometry, "g-drain", "p-d1").Depth != 700 {
+		t.Error("measured on the new surface")
+	}
+}
+
+func TestADepthDoesNotReachIntoANewSurface(t *testing.T) {
+	h := houses.Slope(t)
+	h.Edit(plotFile, "outline: [p-e1, p-e2, p-e3, p-e4]", strings.Replace(planned, "planned", "existing", 1)+`, since: "2020-01-01"}`)
+	_, r := h.Derive()
+	if x := groundOf(t, r.Geometry, "g-cable", "p-c1"); x.StepAfter || x.Depth == nil {
+		t.Errorf("both ends lie under the driveway: %+v", x)
+	}
+	h.Edit("model/systems/yard-power.yaml", `to: "n-yard-b/in", route: []`, `to: "n-yard-b/in", route: [{via: "p-w1"}]`)
+	h.Add(houses.Row{"kind": "dimension", "target": "g-cable/p-w1", "param": "depth", "value": 600})
+	if _, r = h.Derive(); !groundOf(t, r.Geometry, "g-cable", "p-c1").StepAfter {
+		t.Error("the edge of the driveway can be a step")
+	}
+}
+
+func TestTheCoverOfAShaft(t *testing.T) {
+	h := houses.Slope(t)
+	cover := func() *geometry.Quantity {
+		t.Helper()
+		_, r := h.Derive()
+		for _, s := range r.Geometry.Systems {
+			for _, n := range s.Nodes {
+				if n.ID == "n-shaft" {
+					return n.Cover
+				}
+			}
+		}
+		t.Fatal("no shaft")
+		return nil
+	}
+	if q := cover(); q == nil || q.Value != nil {
+		t.Fatalf("nobody has measured it: %+v", q)
+	}
+	levelsAlongTheDrain(h)
+	h.Add(houses.Row{"kind": "dimension", "target": "n-shaft", "param": "height_above_ground", "value": 0})
+	if q := cover(); q.Value == nil || *q.Value != -410 || q.Provenance != "survey" {
+		t.Errorf("%+v", q)
+	}
+}
+
+func TestStepsOutside(t *testing.T) {
+	h := houses.Slope(t)
+	_, r := h.Derive()
+	x := outdoorArea(t, r.Geometry, "e-steps")
+	if len(x.Marks) != 16 || len(x.Solids) != 15 || x.Rise == nil {
+		t.Fatalf("%d marks, %d solids", len(x.Marks), len(x.Solids))
+	}
+	near(t, "rise", *x.Rise, 178, 0.1)
+	near(t, "the highest step", x.Solids[14].Top[0][2], 3520, 1)
+	h.Edit(plotFile, "site.steps: 15", "site.steps: 2.5")
+	if _, r = h.Derive(); !skipped(r, "steps_impossible", "e-steps") {
+		t.Error("half a step")
 	}
 }

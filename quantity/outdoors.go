@@ -85,6 +85,12 @@ func (c *counter) outdoors() {
 			line(x.Type, "", float64(n), x.State, x.Provenance, x.Props, x.ID, c.details(x.Props, "site.reserved_for", "site.surface")...)
 			continue
 		}
+		if x.Type == geometry.StepsType {
+			if n := geometry.Number(x.Props["site.steps"]); n > 0 {
+				line(x.Type, "", n, x.State, x.Provenance, x.Props, x.ID, c.details(x.Props, "site.surface", "core.material")...)
+				continue
+			}
+		}
 		line(x.Type, "m2", *x.Area.Value, x.State, x.Provenance, x.Props, x.ID, c.details(x.Props, "site.surface")...)
 	}
 	for _, x := range site.Barriers {

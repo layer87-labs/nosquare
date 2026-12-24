@@ -632,6 +632,26 @@ func heightAt(pieces []side, s float64) (float64, bool) {
 // usualRoom is about the least height of a storey, mm.
 const usualRoom = 1800
 
+// beside are the levels with the ground as it was measured on both sides of the house, where one height does not tell it.
+func (v *section) beside(marks []levelName, x0, x1 float64) []levelName {
+	if !v.m.around || !v.m.g.Site.Terrain.Determined {
+		return marks
+	}
+	var left, right *float64
+	for _, l := range v.profile(0) {
+		if settled(l[1][0]-x0-1) <= 0 {
+			left = &l[1][1]
+		}
+		if right == nil && settled(l[0][0]-x1+1) >= 0 {
+			right = &l[0][1]
+		}
+	}
+	if left == nil || right == nil || v.ground != nil && max(math.Abs(*left-*v.ground), math.Abs(*right-*v.ground)) <= unevenFrom {
+		return marks
+	}
+	return v.groundMarks(marks, *left, *right)
+}
+
 func (v *section) annotate() {
 	m := v.m
 	low, high := v.body.Bounds()
@@ -654,9 +674,9 @@ func (v *section) annotate() {
 	v.slopes()
 	v.flights()
 	// outside: levels on the right, chains on the left
-	v.levelMarks(x1+v.mm(8), v.heights(v.Scale <= 50))
+	v.levelMarks(x1+v.mm(8), v.beside(v.heights(v.Scale <= 50), x0, x1))
 	var marks []float64
-	for _, x := range v.heights(false) {
+	for _, x := range v.beside(v.heights(false), x0, x1) {
 		marks = append(marks, x.z)
 	}
 	marks = levels(marks)
@@ -920,6 +940,9 @@ func (m *Model) sectionDrawing(mark Marker, scale float64) *drawing {
 	d.blocks = append(d.blocks, m.keyPlan(&mark, nil, ""))
 	if v.ground == nil {
 		d.notes = append(d.notes, word["terrain_unknown"])
+	}
+	if v.toCome {
+		d.notes = append(d.notes, word["planned_surface_line"])
 	}
 	d.notes = append(d.notes, m.notShown()...)
 	return d

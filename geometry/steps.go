@@ -250,10 +250,17 @@ func (p *plot) overStep(a, b Point2) bool {
 	return slices.ContainsFunc(p.steps, func(s step) bool { return crossed(a, b, s.top) || crossed(a, b, s.foot) })
 }
 
+// broken reports whether the surface is another one, or steps, somewhere between two places.
+func (p *plot) broken(a, b Point2) bool {
+	return p.overStep(a, b) || slices.ContainsFunc(p.graded, func(g *graded) bool {
+		return g.built() && (g.covers(a) != g.covers(b) || !g.covers(a) && crossed(a, b, lift(append(slices.Clone(g.ring), g.ring[0]), 0)))
+	})
+}
+
 // breaks marks the points of a line after which a step follows.
 func (w *work) breaks(line []Point3, ground []*Ground) {
 	for i := 1; i < len(ground); i++ {
-		if ground[i-1] == nil || ground[i] == nil || !w.plot.overStep(line[i-1].Plan(), line[i].Plan()) {
+		if ground[i-1] == nil || ground[i] == nil || !w.plot.broken(line[i-1].Plan(), line[i].Plan()) {
 			continue
 		}
 		ground[i-1].StepAfter = true

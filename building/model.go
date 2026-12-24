@@ -235,6 +235,15 @@ type Shade struct {
 	Crown   float64      `json:"crown"`  // its width
 }
 
+// Grade is the wanted fall of a paved area on the plot.
+type Grade struct {
+	From   string   `json:"from"`   // the point at its upper end
+	To     string   `json:"to"`     // the point it falls towards
+	Fall   float64  `json:"fall"`   // percent
+	Height *float64 `json:"height"` // of the surface at From above the finished floor of the datum; nil: that of the ground there
+	Since  string   `json:"since"`  // day from which on it is there; what was measured before counts from the ground before
+}
+
 // Element is a stair, roof, beam, chimney or anything else that is neither room, wall nor opening.
 type Element struct {
 	ID string `json:"id"`
@@ -273,6 +282,8 @@ type Element struct {
 	Object string            `json:"object"` // free object: name of its template
 	Colors map[string]string `json:"colors"`
 	Mirror bool              `json:"mirror"`
+
+	Grade *Grade `json:"grade"`
 
 	Panels *Panels `json:"panels"`
 	Shade  *Shade  `json:"shade"`

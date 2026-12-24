@@ -55,3 +55,43 @@ func TestASectionTellsNoDepthInAStep(t *testing.T) {
 		t.Error("at the point itself it is known")
 	}
 }
+
+// surfaces plans the driveway anew and measures the ground above the drain.
+func surfaces(h *houses.House) {
+	h.Edit("model/plot.yaml", "outline: [p-e1, p-e2, p-e3, p-e4]", `outline: [p-e1, p-e2, p-e3, p-e4], state: "planned", grade: {from: "p-e4", to: "p-e1", fall: 2}`)
+	for id, z := range map[string]int{"p-d1": 220, "p-d2": 410, "p-d3": 620} {
+		h.Add(houses.Row{"kind": "level_transfer", "from": id, "to": "s-ground", "value": z, "sigma": 10, "time": "2026-12-24"})
+	}
+}
+
+func TestFallsOnTheSitePlan(t *testing.T) {
+	missing(t, "texts", writtenOn(slopeSheet(t, "site", "site", nil).Drawing), "Fall 4.2 % (measured)", "Steps: 15, 17.8 cm each")
+	h := houses.Slope(t)
+	surfaces(h)
+	_, r := h.Derive()
+	m := modelOf(t, r.Geometry, "en", 0)
+	for planned, want := range map[bool]bool{true: true, false: false} {
+		s := named(t, sheets(t, m, Request{Types: []string{"site"}, Show: "plot", Planned: planned}), "site")
+		if slices.Contains(writtenOn(s.Drawing), "Fall 2.0 % (wanted)") != want {
+			t.Errorf("with planned things %t", planned)
+		}
+		if !strings.Contains(onPaper(s), "Ask a professional") {
+			t.Error("the sentence is missing")
+		}
+	}
+}
+
+// Whoever digs reads the depth from the ground as it is; the one after the work stands apart.
+func TestDepthsBelowAPlannedSurface(t *testing.T) {
+	h := houses.Slope(t)
+	surfaces(h)
+	_, r := h.Derive()
+	m := modelOf(t, r.Geometry, "en", 0)
+	s := named(t, sheets(t, m, Request{Types: []string{"outdoor"}, Show: "plot", Planned: true}), "outdoor-water")
+	missing(t, "texts", writtenOn(s.Drawing), "D2: 69 / 70", "Fall 5.8 %", "Cover ?")
+	missing(t, "table", textsOf(s.Paper, ""), "– below the planned surface", "81")
+	section := named(t, sheets(t, m, Request{Types: []string{"section"}, Show: "plot", Planned: true, Section: &[2][2]float64{{2000, -2000}, {9500, -2000}}}), "section-a")
+	if !strings.Contains(onPaper(section), "Dash-dotted: the surface that is planned.") {
+		t.Error("the planned surface is not in the section")
+	}
+}

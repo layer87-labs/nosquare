@@ -32,6 +32,7 @@ func (c *checker) ground() {
 		for _, s := range system.Segments {
 			if s.State != building.Removed {
 				c.shallow(system, s, limits)
+				c.bared(s)
 				c.around(s, limits.FromTree)
 			}
 		}
@@ -58,6 +59,19 @@ func (c *checker) shallow(system *geometry.System, s *geometry.Segment, limits b
 	}
 	if least < limit {
 		c.add(newFinding("line_shallow", []string{s.ID}, about+number(plane.R1(least)), number(limit)).with(plane.R1(least), "mm"))
+	}
+}
+
+// bared looks for a line that a planned surface would lay open.
+func (c *checker) bared(s *geometry.Segment) {
+	worst, area := 0.0, ""
+	for _, p := range s.Ground {
+		if p != nil && p.Planned != nil && p.Planned.Depth != nil && *p.Planned.Depth < worst {
+			worst, area = *p.Planned.Depth, p.Planned.Area
+		}
+	}
+	if area != "" {
+		c.add(newFinding("line_bared", []string{s.ID, area}, number(plane.R1(-worst))).with(plane.R1(-worst), "mm"))
 	}
 }
 

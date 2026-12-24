@@ -13,6 +13,10 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - The ground can have a step: a garden wall between two levels, or a bank with its top and its foot. It breaks there, in the 3D view, sections, elevations and the site plan, and is no longer a long ramp.
 - The height of the ground can be measured at the corners of the house. An elevation then ends at the ground as it is, and shows dashed what nobody has recorded. The house stays level.
 - How deep a cable or pipe lies between two points with a wall or bank in between is now unknown. Until now the depth at both points was simply carried on, which could be far too deep or too shallow.
+- A driveway, path, terrace or row of parking spaces shows its fall in percent, from the measured heights of its corners. A wanted fall can be planned; the site plan shows it dash-dotted with an arrow, and a section shows the planned surface beside the ground as it is.
+- Depths count from the ground as it is now. Under a planned surface the drawing for a trade and the 3D view also say how deep a line will lie then. When the surface is built, lines stay where they were measured, and their depth is unknown until the new ground was measured above them. `nosquare check` names lines that a planned surface would lay open.
+- Steps outside, an inspection shaft with the height of its cover, and the fall of waste and rain water pipes where the ground was measured at both ends.
+- Where water runs, how steep something may be and whether a wall or bank holds is not calculated, and the drawings say so.
 - Fixed: a height measured on the boundary between two of its corners was ignored.
 
 ## 0.8.0 — 2026-12-24

@@ -490,7 +490,8 @@ export function buildParts(model: Model): PartInput[] {
       const mesh = emptyMesh();
       for (const f of a.facets) pushRing(mesh, shift(f, 15)); // clear of the terrain
       parts.push({ entity: e, role: 'area', color: typeColor(a.type), mesh, edges: ringEdges(shift(a.ring, 20)), dashed: dashedOf(e), ...outside });
-      if (!a.marks) continue;
+      if (a.solids?.length) solidsPart(e, 'object', typeColor(a.type), a.solids, a.solids.map(() => 0), outside);
+      if (!a.marks || a.solids?.length) continue;
       const paint = emptyMesh();
       for (const [p, q] of a.marks) pushStrip(paint, p, q, 100, 45);
       // A bar across every space that is kept for somebody.

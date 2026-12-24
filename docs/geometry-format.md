@@ -12,7 +12,7 @@ The contract between the core and every view (viewer, drawings, exports). The au
 
 **1.1** adds `ceiling.void`, `storeys[].outline_parts`, `types[].outdoor` and the ceiling kind `roof`. The first three are present only where they apply.
 
-**1.8** adds steps in the ground of the plot. `site.banks` are slopes between two levels with `top`, `foot`, `facets`, `length`, `height` and `pitch_deg`. A garden wall between two levels has `foot`, and `boundary.edge` is the ring with the places on its sides where the ground bends. `step_after` on the `ground` of a line says that a wall or bank follows before the next point: how deep the line lies in between is **unknown**, and a reader must not interpolate there. A plot without any of this is still written as 1.7, byte for byte as before.
+**1.8** adds steps in the ground of the plot. `site.banks` are slopes between two levels with `top`, `foot`, `facets`, `length`, `height` and `pitch_deg`. A garden wall between two levels has `foot`, and `boundary.edge` is the ring with the places on its sides where the ground bends. `step_after` on the `ground` of a line says that a wall or bank follows before the next point: how deep the line lies in between is **unknown**, and a reader must not interpolate there. Areas have a `fall`, steps outside `marks`, `rise` and `solids`, an area with a wanted fall `planned`, the points of lines `fall_after` and `planned`, and an inspection shaft `cover`. A plot without any of this is still written as 1.7, byte for byte as before.
 
 **1.7** adds what lies on a roof. `roofs[].planes[].holes` are the roof windows cut into a plane, on its top surface; `ring` and `underside` stay uncut. Elements in or on a slope have `on` with `roof` and `plane`. `solar` lists fields of equal solar panels: `size` as they lie (along the roof, up the slope), `pitch_deg`, `azimuth_deg` as for the plane, `panels` with `row`, `column` and `solid`, `without` for the places left out, `unmet` for the number of places left out by hand on which no panel would lie, `collides` with what lies where panels are that are there already, and `kept_free` with the outline of what they go around. `around` lists buildings and trees next door that only cast shade: `position`, `size` and `solids` as for things on the plot, a tree without solids. `building` has `latitude` and `north_provenance`, which says whether north is measured, read off a plan or assumed.
 
@@ -62,6 +62,7 @@ The contract between the core and every view (viewer, drawings, exports). The au
 | `boundary` | `points` (ids), `ring` (with the terrain height), `area` (quantity, m²), `perimeter`; absent when the boundary is not known |
 | `terrain` | `facets` of the surface without the house, `determined: false` when no height was measured |
 | `areas` | lawn, bed, terrace, driveway, path, water: `ring`, `facets` (on the terrain), `area` |
+| `areas`, since 1.8 | `fall`: `percent`, `sigma`, `direction` (downhill, absent on level ground), `provenance`; with `wanted` it is what somebody wants, not what was measured. `planned`: the outline at the height of the surface to come, while `ring` lies on the ground as it is. Steps outside: `marks` are the edges from the bottom up, `rise` the height of one, `solids` their bodies; the last two only when all four corners have a height |
 | `barriers` | fence, garden wall, hedge, gate: `line` on the terrain, `closed`, `length` (of a gate its opening), `height`, `width`, `solids` |
 | `banks` | since 1.8: `top` and `foot` with their heights, `facets` of the slope, `length`, `height`, `pitch_deg` |
 | `objects` | trees (`crown`, `trunk`, `height`) and outbuildings (`ring`, `solids`): `position` |
@@ -77,6 +78,8 @@ The contract between the core and every view (viewer, drawings, exports). The au
 ```
 
 `terrain` is the height of the surface there, `depth` how far the top of the line lies below it, `null` when nobody knows; the polyline then runs at the surface, and a view has to show that. `sigma` is how far the place in plan may be off. A device outside has `storey` and `room` empty and the same `ground`. `length_outside` is the part of the length from the wall on. A device counts from its top: `depth` is how far that lies below the terrain. A sprinkler has `coverage`: the ring it waters.
+
+Since 1.8, `depth` and `terrain` always count from the ground as it is now. Where a new surface is planned, `planned` holds the area, the height of that surface and the depth below it, negative when the line would lie above it, `null` when nobody can tell. Where a surface was changed after a line was measured, the polyline stays where it was; `depth` is `null` until the new ground was measured at that point. `fall_after` is how much a waste or rain water pipe falls up to the next point in percent, negative when it rises. It is only there where the ground was measured at both points and the depth is known at both. `cover` of a shaft is the height of its cover above the floor of the datum storey, a quantity whose `value` is `null` when nobody knows it.
 
 ## How sure is it
 

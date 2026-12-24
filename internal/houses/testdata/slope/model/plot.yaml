@@ -36,4 +36,5 @@ elements:
   - {id: "e-lawn", type: "site:lawn", outline: [p-r1, p-r2, p-r3, p-r4], name: "Lower lawn"}
   - {id: "e-wall", type: "site:garden_wall", line: [p-m4, p-m3], name: "Garden wall", foot: [p-m1, p-m2]}
   - {id: "e-bank", type: "site:bank", line: [p-b4, p-b3], name: "Bank", foot: [p-b1, p-b2]}
+  - {id: "e-steps", type: "site:steps", outline: [p-t1, p-t2, p-t3, p-t4], name: "Steps", props: {site.steps: 15}}
   - {id: "e-trench", type: "site:trench", line: [p-d1, p-d2, p-d3], name: "Drain trench"}
