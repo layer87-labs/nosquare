@@ -1,11 +1,16 @@
 package draw
 
 import (
+	"maps"
+	"math"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/plane"
 )
 
 func TestFoundLineInPlan(t *testing.T) {
@@ -59,6 +64,70 @@ func TestWhatIsMissingIsNamed(t *testing.T) {
 			if !strings.Contains(notes, w) {
 				t.Errorf("%s lacks %q: %s", kind, w, notes)
 			}
+		}
+	}
+}
+
+// People drill by the sheet of a room, so it warns as well, and only about its own lines.
+func TestTheSheetOfARoomWarnsOfItsLines(t *testing.T) {
+	g := load(t, "detached-house")
+	for n := 1; n <= 23; n++ {
+		g.FoundUnplaced = append(g.FoundUnplaced, geometry.FoundUnplaced{ID: "found-" + strconv.Itoa(n), Number: n, Storey: "s-ground", Room: "r-kitchen", RoomName: "Kitchen"})
+	}
+	for room, want := range map[string]bool{"r-kitchen": true, "r-living": false} {
+		notes := notesOf(t, g, Request{Types: []string{"room"}, Room: room, Scale: 50})
+		if strings.Contains(notes, "WARNING") != want || strings.Contains(notes, "Found 20 (Kitchen), and 3 more.") != want {
+			t.Errorf("%s: %s", room, notes)
+		}
+	}
+}
+
+// The walls are what people drill into: a line is where it was seen, whole only between places seen on the same wall.
+func TestFoundLinesOnTheWalls(t *testing.T) {
+	g := load(t, "detached-house")
+	var kitchen *geometry.Room
+	for _, r := range g.Rooms {
+		if r.ID == "r-kitchen" {
+			kitchen = r
+		}
+	}
+	a, b := kitchen.Polygon[0], kitchen.Polygon[1]
+	u := plane.Unit(a, b)
+	at := func(along, height float64) *geometry.FoundPoint {
+		p := a.Add(along, u)
+		return &geometry.FoundPoint{P: geometry.Point3{p[0], p[1], height}, HeightKnown: height > 0, Joined: true, Storey: "s-ground", Room: "r-kitchen"}
+	}
+	next := b.Add(800, plane.Unit(b, kitchen.Polygon[2]))
+	far := &geometry.FoundPoint{P: geometry.Point3{next[0], next[1], 300}, HeightKnown: true, Storey: "s-ground", Room: "r-kitchen"}
+	g.Found = []*geometry.Found{
+		{ID: "found-1", Number: 1, Kind: "cable", Look: "NYM", OpenEnd: true, Points: []*geometry.FoundPoint{at(500, 1100), at(1700, 1100)}},
+		{ID: "found-2", Number: 2, Kind: "pipe", Points: []*geometry.FoundPoint{at(2500, 0)}},
+		{ID: "found-3", Number: 3, Kind: "cable", Points: []*geometry.FoundPoint{far}},
+	}
+	m := modelOf(t, g, "en", 0)
+	seen := map[string][]string{} // by line and style: the walls
+	labels := map[string]int{}
+	for _, w := range m.wallsOf(m.room["r-kitchen"]) {
+		c := newCanvas(20, m.numbers)
+		w.foundLines(c)
+		for _, x := range c.Flat() {
+			if p, ok := x.(Path); ok && p.Stroke && p.Fill == "" {
+				key := p.Style.ID + " " + p.Style.Dash
+				seen[key] = append(seen[key], strconv.Itoa(int(math.Round(plane.Dist(p.Points[0], p.Points[1])))))
+			}
+			if x, ok := x.(Text); ok {
+				labels[x.Value]++
+			}
+		}
+	}
+	height := strconv.Itoa(int(math.Round(m.room["r-kitchen"].ClearHeight.Max)))
+	want := map[string][]string{"found-1 ": {"1200"}, "found-1 undetermined": {"350"}, "found-2 undetermined": {height}}
+	if !maps.EqualFunc(seen, want, slices.Equal[[]string]) {
+		t.Errorf("%v, want %v", seen, want)
+	}
+	for _, label := range []string{"Found 1 · NYM · h 1.10 / 1.10 m · goes on, unknown", "Found 2 · h ? m", "Found 3 · h 0.30 m"} {
+		if labels[label] != 1 {
+			t.Errorf("%q stands on %d walls: %v", label, labels[label], labels)
 		}
 	}
 }

@@ -3,10 +3,12 @@ package draw
 import (
 	"cmp"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/plane"
 )
 
 // Found lines in a floor plan: magenta, broken where the height or the way on is not known, grey for what is said to be
@@ -18,12 +20,8 @@ const (
 
 // foundLines draws the cables and pipes that somebody came across on this storey.
 func (p *plan) foundLines() {
-	word := p.m.t.word
 	for _, f := range p.m.g.Found {
-		style := Style{Layer: "A-FOUND", Pen: "visible", Color: foundColor, ID: f.ID}
-		if f.Live == "dead" {
-			style = style.in(deadColor).dashed("hidden")
-		}
+		style := foundStyle(f)
 		on := func(x *geometry.FoundPoint) bool { return x.Storey == p.id }
 		var first *p2
 		var heights []string
@@ -68,21 +66,7 @@ func (p *plan) foundLines() {
 		if n := len(f.Points); n > 1 && f.OpenEnd {
 			stub(n-1, n-2)
 		}
-		parts := []string{word["found"] + " " + strconv.Itoa(f.Number), strings.TrimSpace(f.Look + " " + f.Size),
-			"h " + strings.Join(heights, " / ") + " m"}
-		if f.Live == "dead" {
-			parts = append(parts, strings.ReplaceAll(word["found_dead"], "{who}", cmp.Or(f.By, word["found_nobody"])))
-		}
-		if f.OpenStart || f.OpenEnd {
-			parts = append(parts, word["found_on"])
-		}
-		var label []string
-		for _, part := range parts {
-			if part != "" {
-				label = append(label, part)
-			}
-		}
-		text := strings.Join(label, " · ")
+		text := p.m.foundLabel(f, heights, f.OpenStart || f.OpenEnd)
 		var spots []spot
 		for _, d := range []float64{3, -3, 7, -7, 11, -11} {
 			spots = append(spots, spot{at: p2{first[0], first[1] + p.mm(d)}, value: text})
@@ -91,16 +75,130 @@ func (p *plan) foundLines() {
 	}
 }
 
-// lostLines is the note about the found lines of a storey whose place is not known.
-func (m *Model) lostLines(storey string) []string {
+func foundStyle(f *geometry.Found) Style {
+	style := Style{Layer: "A-FOUND", Pen: "visible", Color: foundColor, ID: f.ID}
+	if f.Live == "dead" {
+		style = style.in(deadColor).dashed("hidden")
+	}
+	return style
+}
+
+// foundLabel names a found line; on tells whether it goes on to where nobody knows.
+func (m *Model) foundLabel(f *geometry.Found, heights []string, on bool) string {
+	word := m.t.word
+	parts := []string{word["found"] + " " + strconv.Itoa(f.Number), strings.TrimSpace(f.Look + " " + f.Size),
+		"h " + strings.Join(heights, " / ") + " m"}
+	if f.Live == "dead" {
+		parts = append(parts, strings.ReplaceAll(word["found_dead"], "{who}", cmp.Or(f.By, word["found_nobody"])))
+	}
+	if on {
+		parts = append(parts, word["found_on"])
+	}
+	return strings.Join(slices.DeleteFunc(parts, func(s string) bool { return s == "" }), " · ")
+}
+
+// foundLines draws the found lines on this wall, by the rule of the plan: broken where the height or the way is not
+// known. Where nobody knows the height, the whole height of the wall is marked.
+func (w *roomWall) foundLines(c *Canvas) {
+	if len(w.m.g.Found) == 0 {
+		return
+	}
+	all := w.m.wallsOf(w.room)
+	here := func(x *geometry.FoundPoint) bool {
+		if x.Room != w.room.ID {
+			return false
+		}
+		at := x.P.Plan()
+		own := plane.SegmentDistance(at, w.p, w.q)
+		return own < onWall && !slices.ContainsFunc(all, func(o *roomWall) bool { return plane.SegmentDistance(at, o.p, o.q) < own-1 })
+	}
+	top := cmp.Or(w.room.ClearHeight.Max, 2500)
+	for _, f := range w.m.g.Found {
+		style := foundStyle(f)
+		at := func(x *geometry.FoundPoint) p2 { return p2{w.frame.s(x.P.Plan()), x.P[2] - w.zero} }
+		draw := func(s Style, points ...p2) {
+			c.line(s, points...)
+			c.takeLines(c.mm(0.3), 1, points)
+		}
+		var first *p2
+		var heights []string
+		on := false
+		// stub shows where a line goes on that nobody has followed; the direction is the one it has here
+		stub := func(end, from *geometry.FoundPoint) {
+			a, b := at(end), at(from)
+			if length := plane.Dist(a, b); end.HeightKnown && from.HeightKnown && length > 1 {
+				tip := a.Add(350, plane.Unit(b, a))
+				tip = p2{min(max(tip[0], 0), w.length()), min(max(tip[1], 0), top)}
+				draw(style.dashed("undetermined"), a, tip)
+				c.text(c.letter(tip, "?", 3, style))
+			}
+		}
+		for i, x := range f.Points {
+			if !here(x) {
+				continue
+			}
+			p := at(x)
+			if x.HeightKnown {
+				c.circle(p, c.mm(0.7), style, "")
+				heights = append(heights, c.Numbers.decimal(p[1]/1000, 2))
+			} else {
+				draw(style.dashed("undetermined"), p2{p[0], 0}, p2{p[0], top})
+				p[1] = top / 2
+				heights = append(heights, "?")
+			}
+			if first == nil {
+				first = &p2{p[0], p[1]}
+			}
+			before, after := i > 0 && here(f.Points[i-1]), i+1 < len(f.Points) && here(f.Points[i+1])
+			if after && (x.HeightKnown || f.Points[i+1].HeightKnown) {
+				next, line := at(f.Points[i+1]), style
+				if !x.Joined || !x.HeightKnown || !f.Points[i+1].HeightKnown {
+					line = line.dashed("undetermined")
+				}
+				if !x.HeightKnown {
+					p[1] = next[1]
+				} else if !f.Points[i+1].HeightKnown {
+					next[1] = p[1]
+				}
+				draw(line, p, next)
+			}
+			if !before && (i > 0 || f.OpenStart) {
+				if on = true; after {
+					stub(x, f.Points[i+1])
+				}
+			}
+			if !after && (i+1 < len(f.Points) || f.OpenEnd) {
+				if on = true; before {
+					stub(x, f.Points[i-1])
+				}
+			}
+		}
+		if first == nil {
+			continue
+		}
+		text := w.m.foundLabel(f, heights, on)
+		var spots []spot
+		for _, d := range []float64{3, -3, 7, -7, 11, -11} {
+			spots = append(spots, spot{at: p2{first[0], first[1] + c.mm(d)}, value: text})
+		}
+		c.place(spots, lettering{style: style, mask: true, apart: true})
+	}
+}
+
+// lostLines is the note about the found lines of a storey, or of one of its rooms, whose place is not known.
+func (m *Model) lostLines(storey, room string) []string {
+	const most = 20
 	var lines []string
 	for _, f := range m.g.FoundUnplaced {
-		if f.Storey == storey {
+		if f.Storey == storey && (room == "" || f.Room == room) {
 			lines = append(lines, m.t.word["found"]+" "+strconv.Itoa(f.Number)+" ("+f.RoomName+")")
 		}
 	}
 	if len(lines) == 0 {
 		return nil
+	}
+	if more := len(lines) - most; more > 0 {
+		lines = append(lines[:most], m.t.fill("found_more", "count", strconv.Itoa(more)))
 	}
 	return []string{m.t.fill("found_lost", "lines", strings.Join(lines, ", "))}
 }

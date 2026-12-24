@@ -329,6 +329,7 @@ func (w *roomWall) draw(scale float64, numbers map[string]int) *Canvas {
 		c.take(holes[len(holes)-1], 0.3, 0)
 	}
 	w.drawDevices(c, devices, numbers)
+	w.foundLines(c)
 	below := w.dimensions(c, body, openings, devices)
 
 	size := squareMetres(body.Area()/1e6, m)
@@ -517,7 +518,7 @@ func (m *Model) roomSheet(room *geometry.Room, scale, largest float64) *drawing 
 	d := &drawing{
 		canvas: p.Canvas, title: word["room"] + " " + m.name(room.Named), name: "room-" + shortID(room.ID, "r-"),
 		storeys: []string{room.Storey}, subtitle: m.name(m.storey[room.Storey].Named), north: true,
-		blocks: append(blocks, m.keyPlan(nil, nil, room.ID)), notes: []string{word["drilling_note"], word["unrolled_note"]},
+		blocks: append(blocks, m.keyPlan(nil, nil, room.ID)), notes: append(m.lostLines(room.Storey, room.ID), word["drilling_note"], word["unrolled_note"]),
 	}
 	sizes, corners := make([]p2, len(views)), make([]p2, len(views))
 	for i, v := range views {

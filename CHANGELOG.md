@@ -6,9 +6,10 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 Corrections only.
 
-- Found lines in a room that is only half measured are in the floor plan where their wall is known. Where it is not, the plan names them and warns that there are more lines. Before, they were missing without a word.
+- Found lines in a room that is only half measured are in the floor plan where their wall is known. Where it is not, the plan and the sheet of the room name them and warn that there are more lines. Before, they were missing without a word.
+- The sheet of a room shows found lines on its walls, not only in the small plan: whole between two places seen on the same wall, broken where the height or the way on is not known.
 - A storey whose height nobody knows is named on the drawings that leave it out. A stair to such a storey no longer keeps every drawing from being made.
-- Room by hand: each door and window has its own frame, and the next one appears when it is asked for. Beside a wall whose thickness was measured, the measured one counts and not the one typed.
+- Room by hand: each door and window has its own frame, and the next one appears when it is asked for. Beside a wall of even thickness that was measured, the measured one counts and not the one typed.
 - Correcting only the note of a measurement no longer counts as measuring twice, which had put the value last among those to repeat.
 
 ## 0.4.0 (2026-12-24)
