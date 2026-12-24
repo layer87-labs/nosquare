@@ -34,6 +34,7 @@ types:
   - {type: "core:chair", category: "element", names: {en: "Chair", de: "Stuhl"}, ifc: "IfcFurniture", size: [450, 500, 850], group: "furniture"}
   - {type: "core:bed", category: "element", names: {en: "Bed", de: "Bett"}, ifc: "IfcFurniture", size: [1600, 2080, 900], group: "furniture"}
   - {type: "core:wardrobe", category: "element", names: {en: "Wardrobe", de: "Schrank"}, ifc: "IfcFurniture", size: [1500, 600, 2100], group: "furniture"}
+  - {type: "core:chest_of_drawers", category: "element", names: {en: "Chest of drawers", de: "Kommode"}, ifc: "IfcFurniture", size: [800, 450, 900], group: "furniture"}
   - {type: "core:sofa", category: "element", names: {en: "Sofa", de: "Sofa"}, ifc: "IfcFurniture", size: [2100, 900, 800], group: "furniture"}
   - {type: "core:stove", category: "element", names: {en: "Stove", de: "Ofen"}, ifc: "IfcSpaceHeater", size: [500, 450, 1050], group: "furniture"}
   - {type: "core:radiator_cover", category: "element", names: {en: "Radiator cover", de: "Heizkörperverkleidung"}, ifc: "IfcFurniture", size: [1200, 220, 850], group: "furniture"}
