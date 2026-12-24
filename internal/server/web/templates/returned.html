@@ -22,6 +22,6 @@
   {{if .Data.FoundLines}}<h2>{{.T "returned.found"}}</h2><ul class="rows small">{{range .Data.FoundLines}}<li>{{.}}</li>{{end}}</ul>{{end}}
   {{if .Data.Remarks}}<h2>{{.T "returned.remarks"}}</h2><ul class="rows small">{{range .Data.Remarks}}<li>{{.}}</li>{{end}}</ul>{{end}}
 </section>
-<div class="pair"><button class="btn primary">{{.T "returned.enter"}}</button><a class="btn" href="/buildings/{{$b.ID}}/sheets">{{.T "upload.cancel"}}</a></div>
+<div class="pair">{{if or .Data.Accepted .Data.FoundLines .Data.Remarks}}<button class="btn primary">{{.T "returned.enter"}}</button><a class="btn" href="/buildings/{{$b.ID}}/sheets">{{.T "upload.cancel"}}</a>{{else}}<a class="btn primary" href="/buildings/{{$b.ID}}/sheets#upload">{{.T "returned.another"}}</a>{{if .Data.Doubtful}}<button class="btn">{{.T "returned.enter_ticked"}}</button>{{end}}{{end}}</div>
 </form>
 </div>{{end}}

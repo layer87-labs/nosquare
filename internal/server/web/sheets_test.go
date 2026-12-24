@@ -61,6 +61,11 @@ func TestSheetRound(t *testing.T) {
 	if n := i.count(`select count(*) from versions where building_id = $1`, house); n != 1 {
 		t.Errorf("the preview made %d versions", n)
 	}
+	// with nothing but doubtful values, storing is not what the page asks for first
+	only := ada.upload(base+"/sheets", program.Fill(t, sheet, map[string]string{child1: "38"}), "date", "2026-12-22", "by", "Bob")
+	if strings.Contains(only.Body, "Store as a new version") || !strings.Contains(only.Body, `<button class="btn">Store what is ticked`) {
+		t.Errorf("only a doubtful value: %d %s", only.Status, only.Body)
+	}
 	form := hiddenFields(preview.Body)
 	if a := ada.post(base+"/sheets/values", form...); a.Location != base {
 		t.Fatalf("store: %d %s", a.Status, a.Body)

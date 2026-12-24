@@ -79,6 +79,11 @@ func Run(ctx context.Context, c config.Config, logs io.Writer) error {
 	defer cancel()
 	background.Go(func() { sender.Run(ctx) })
 	background.Go(func() { whenReady(ctx, db, func() { prepare(ctx, db, c, log) }) })
+	background.Go(func() {
+		whenReady(ctx, db, func() {
+			jobs.Every(ctx, 5*time.Minute, log, "notice of requests", service.TellAdministrators)
+		})
+	})
 
 	servers := []*http.Server{
 		{Addr: c.Listen, Handler: site, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 60 * time.Second,

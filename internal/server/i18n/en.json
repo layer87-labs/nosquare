@@ -248,7 +248,7 @@
   "invitation.accept": "Accept",
   "invitation.decline": "Decline",
   "invitation.other": "This invitation is for {address}, but you are signed in as {you}. Sign out first.",
-  "invitation.sign_in": "Sign in as {address} to accept the invitation. You do not need a password.",
+  "invitation.sign_in": "Sign in as {address}, and the invitation is accepted. You do not need a password.",
   "log.title": "Activity log",
   "log.about": "Who has done what with “{name}”, the latest first.",
   "log.building.create": "Building added",
@@ -692,5 +692,9 @@
   "rooms.another": "Another room",
   "rooms.look": "Look at the building",
   "first.by_hand": "Without an AI",
-  "first.by_hand_about": "Enter the rooms yourself, one after the other. Name, width, depth and height are enough."
+  "first.by_hand_about": "Enter the rooms yourself, one after the other. Name, width, depth and height are enough.",
+  "mail.requests.subject": "Somebody asks for access to {instance}",
+  "mail.requests.body": "Hello,\n\nthere are new requests for access to {instance} at {host}. Look at them here:\n{link}\n\nThis mail comes once a day at most.\n",
+  "returned.another": "Upload another sheet",
+  "returned.enter_ticked": "Store what is ticked"
 }

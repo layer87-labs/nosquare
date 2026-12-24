@@ -76,6 +76,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	page("POST /buildings/{building}/members/{account}", signedIn, s.memberAction)
 	page("GET /buildings/{building}/log", signedIn, s.logPage)
 	page("GET /invitation", public, s.invitationPage)
+	page("GET /invitation/accepted", public, s.acceptedPage)
 	page("POST /invitations/{invitation}", signedIn, s.answerInvitationPage)
 
 	api := func(pattern string, limit int64, fn handlerFunc) { mux.Handle(pattern, s.handle(signedIn, limit, fn)) }

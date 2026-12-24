@@ -248,7 +248,7 @@
   "invitation.accept": "Annehmen",
   "invitation.decline": "Ablehnen",
   "invitation.other": "Diese Einladung gilt für {address}, du bist aber als {you} angemeldet. Melde dich zuerst ab.",
-  "invitation.sign_in": "Melde dich als {address} an, um die Einladung anzunehmen. Ein Passwort brauchst du nicht.",
+  "invitation.sign_in": "Melde dich als {address} an, damit ist die Einladung angenommen. Ein Passwort brauchst du nicht.",
   "log.title": "Protokoll",
   "log.about": "Wer was mit „{name}“ gemacht hat, das Neueste zuerst.",
   "log.building.create": "Gebäude hinzugefügt",
@@ -692,5 +692,9 @@
   "rooms.another": "Noch einen Raum",
   "rooms.look": "Gebäude ansehen",
   "first.by_hand": "Ohne KI",
-  "first.by_hand_about": "Leg die Räume selbst an, einen nach dem anderen. Name, Breite, Tiefe und Höhe genügen."
+  "first.by_hand_about": "Leg die Räume selbst an, einen nach dem anderen. Name, Breite, Tiefe und Höhe genügen.",
+  "mail.requests.subject": "Jemand bittet um Zugang zu {instance}",
+  "mail.requests.body": "Hallo,\n\nes gibt neue Anfragen nach einem Zugang zu {instance} auf {host}. Hier kannst du sie ansehen:\n{link}\n\nDiese Mail kommt höchstens einmal am Tag.\n",
+  "returned.another": "Anderes Messblatt hochladen",
+  "returned.enter_ticked": "Angehaktes speichern"
 }

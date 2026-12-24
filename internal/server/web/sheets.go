@@ -262,6 +262,11 @@ type returnedData struct {
 	Values   string // JSON; the values as they were on the sheet
 }
 
+// Doubtful reports whether a value waits for a tick.
+func (d returnedData) Doubtful() bool {
+	return slices.ContainsFunc(d.Held, func(v survey.PaperValue) bool { return v.Doubtful() })
+}
+
 // readSheet shows what a filled sheet would change.
 func (s *Server) readSheet(w http.ResponseWriter, r *http.Request, c *call) error {
 	b, err := s.writable(r, c)

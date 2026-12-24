@@ -278,6 +278,46 @@ func (s *Service) AskForAccess(ctx context.Context, origin store.Origin, r store
 	})
 }
 
+// TellAdministrators sends them a mail when somebody has asked for access since the last one, at most once a day. It
+// names nobody: who asks stands behind the sign-in. It is not part of the request, whose time must tell nothing.
+func (s *Service) TellAdministrators(ctx context.Context) error {
+	if s.Config.Registration != config.Request {
+		return nil
+	}
+	const bucket = "access-notice"
+	told := false
+	err := s.Store.As(ctx, store.System, func(tx *store.Tx) error {
+		if count, err := tx.NewRequests(ctx, bucket); err != nil || count == 0 {
+			return err
+		}
+		// a little less than the day after which old counters are deleted, so that the last one is still there to compare with
+		if ok, err := tx.Allow(ctx, store.Rate{Bucket: bucket, Limit: 1, Window: 23*time.Hour + 30*time.Minute}); err != nil || !ok {
+			return err
+		}
+		for _, email := range s.Config.AdminEmails {
+			locale, err := tx.LocaleOf(ctx, email)
+			if err != nil {
+				return err
+			}
+			language := i18n.Known(locale)
+			if err := tx.Queue(ctx, store.Mail{
+				Kind: store.MailApproval, Recipient: email, // the outbox treats both alike
+				Subject: i18n.T(language, "mail.requests.subject", "instance", s.Config.InstanceName),
+				Body: i18n.T(language, "mail.requests.body", "instance", s.Config.InstanceName, "host", s.Config.BaseURL.Host,
+					"link", s.Config.BaseURL.String()+"/admin"),
+			}, approvalValid); err != nil {
+				return err
+			}
+		}
+		told = true
+		return nil
+	})
+	if told && err == nil {
+		s.Kick()
+	}
+	return err
+}
+
 // Decide approves or rejects a request on behalf of an administrator. Approval creates the account and sends a mail;
 // a rejection is silent.
 func (s *Service) Decide(ctx context.Context, admin store.Actor, origin store.Origin, id string, approve bool) error {

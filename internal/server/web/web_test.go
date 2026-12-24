@@ -234,6 +234,35 @@ func (i *instance) account(email string) string {
 
 func (b *browser) signedIn() bool { return b.get("/account").Status == http.StatusOK }
 
+// The administrators hear of new requests once a day at most, and not again of the same ones.
+func TestNoticeOfRequests(t *testing.T) {
+	i := start(t)
+	tell := func(mails int) {
+		t.Helper()
+		if err := i.auth.TellAdministrators(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		i.settled()
+		if len(i.mail) != mails {
+			t.Fatalf("%d mails instead of %d", len(i.mail), mails)
+		}
+	}
+	tell(0)
+	i.browser().post("/request-access", "email", "ada@example.org", "name", "Ada")
+	tell(1)
+	if m := i.nextMail(); m.To != "admin@example.org" || !strings.Contains(m.Body, i.URL+"/admin") || strings.Contains(m.Subject+m.Body, "Ada") {
+		t.Errorf("mail to %s: %s", m.To, m.Body)
+	}
+	i.browser().post("/request-access", "email", "grace@example.org", "name", "Grace")
+	tell(0)
+	ownerExec(i, `update rate_events set at = at - interval '23 hours 45 minutes'`)
+	ownerExec(i, `update access_requests set created_at = created_at - interval '23 hours 45 minutes'`)
+	tell(1) // of the second one, which came after the first mail
+	i.nextMail()
+	ownerExec(i, `update rate_events set at = at - interval '23 hours 45 minutes'`)
+	tell(0)
+}
+
 func TestRequestApproveSignIn(t *testing.T) {
 	i := start(t)
 	guest := i.browser()

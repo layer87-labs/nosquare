@@ -12,6 +12,10 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - What lies here: a line without a place is called by its circuit and where it leads, not just "cable".
 - The page that shows the values of a filled sheet says how a held value was read, also when nothing is known to compare it with.
 - When something cannot be stored, the reason is in the language of the person.
+- Administrators get a mail when somebody asks for access, once a day at most.
+- Signing in from the page of an invitation accepts it; there is no second button to find.
+- When a filled sheet brings no value that can be taken, the page no longer offers to store a version of nothing.
+- `read_model` lists the points of the plot, so an AI client can lay a line outside, and `write_board` asks for the rows of a box early.
 - Empty pages say what to do next, buttons and links are large enough for a finger, downloads are named after the building, and going back to a version says so in the list of versions.
 
 ## 0.3.0 (2026-12-24)

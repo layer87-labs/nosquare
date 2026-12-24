@@ -796,7 +796,7 @@ func same(a, b *canon.Node) bool {
 
 // ReadArgs name a part of the model.
 type ReadArgs struct {
-	Part   string `json:"part" jsonschema:"overview: storeys, rooms, systems, things; storey: every object of one storey; object: one object with its geometry and observations; observations: the rows, latest first; and for editing: objects: the templates of free objects, with id the source of one; properties: the known properties; schema: the format of a kind of object; types: registered types; guide: how a survey is done"`
+	Part   string `json:"part" jsonschema:"overview: storeys, rooms, systems, things, points of the plot; storey: every object of one storey; object: one object with its geometry and observations; observations: the rows, latest first; and for editing: objects: the templates of free objects, with id the source of one; properties: the known properties; schema: the format of a kind of object; types: registered types; guide: how a survey is done"`
 	ID     string `json:"id,omitempty" jsonschema:"storey and object: its id; observations: only those about this object; schema: a kind such as opening, or observation; types: a category such as element or opening; guide: a chapter"`
 	Offset int    `json:"offset,omitempty" jsonschema:"continue at next_offset of the last answer"`
 }
@@ -873,6 +873,15 @@ func (j *job) overview(now *state, offset int) (*Result, error) {
 	}
 	for _, s := range now.b.Systems {
 		systems = append(systems, brief{ID: s.ID, Name: name(s.Named), Type: s.Type})
+	}
+	if now.b.Plot != nil {
+		for _, p := range now.b.Plot.Points { // where a line outside may run
+			label := ""
+			if p.Label != nil {
+				label = *p.Label
+			}
+			all = append(all, listed{"plot_point", brief{ID: p.ID, Name: label, Type: p.Kind}})
+		}
 	}
 	shown, next := page(all, offset, 400, pageBytes)
 	return answered(struct {
