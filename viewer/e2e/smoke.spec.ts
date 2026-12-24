@@ -111,7 +111,7 @@ test('the north sign turns with the camera', async ({ page }) => {
   await expect.poll(async () => Math.abs((await sign()) - before)).toBeGreaterThan(20);
 });
 
-test('long storey names are cut short, the bar stays inside the window', async ({ page }) => {
+test('long storey names are cut only where there is no room, the bar stays inside the window', async ({ page }) => {
   await page.route('**/buildings/detached-house.json', async (route) => {
     const geo = await (await route.fetch()).json();
     geo.storeys.forEach((s: { name: string }) => (s.name = `${s.name} with extension and roof terrace`));
@@ -127,7 +127,7 @@ test('long storey names are cut short, the bar stays inside the window', async (
     }
     for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(a[2] !== b[2] || a[1] <= b[0] || b[1] <= a[0]).toBe(true);
     const name = page.getByRole('radio', { name: 'Ground floor with extension and roof terrace' });
-    expect(await name.evaluate((n) => n.scrollWidth > n.clientWidth)).toBe(true);
+    expect(await name.evaluate((n) => n.scrollWidth > n.clientWidth), `cut at ${width}`).toBe(width < 1280);
     await page.screenshot({ path: shot(`long-names-${width}`) });
   }
 });
