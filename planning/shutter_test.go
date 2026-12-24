@@ -111,13 +111,27 @@ func TestAMotorNeedsAShutterAtAWindow(t *testing.T) {
 		}
 	}
 	unknown["observations/plan.jsonl"] = []byte(strings.Join(kept, ""))
-	b, _ = derive(t, unknown)
+	_, r := derive(t, unknown)
+	i := slices.IndexFunc(r.Geometry.Openings, func(o *geometry.Opening) bool { return o.ID == kitchen })
+	if o := r.Geometry.Openings[i]; o.Height.Value != nil && o.Determined {
+		t.Fatalf("the height of the window is still known: %+v", o.Height)
+	}
 	if err := refused(t, unknown, motor(kitchen)); !strings.Contains(err.Error(), "height above the floor") {
 		t.Error(err)
 	}
 	given := motor(kitchen)
 	given.Device.Height = ptr(2300)
-	apply(t, unknown, given)
+	planned, done := apply(t, unknown, given)
+	_, r = derive(t, planned)
+	placed := false
+	for _, s := range r.Geometry.Systems {
+		for _, n := range s.Nodes {
+			placed = placed || n.ID == done.Created[0] && n.Position[2] == 2300
+		}
+	}
+	if !placed {
+		t.Error("the motor is not at the height that was given")
+	}
 }
 
 func TestTheMotorIsOnTheSideOfTheDrive(t *testing.T) {
