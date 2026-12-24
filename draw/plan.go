@@ -88,6 +88,7 @@ func (p *plan) draw() *plan {
 	p.stamps()
 	if !p.base {
 		p.sectionMarks()
+		p.foundLines()
 	}
 	return p
 }
