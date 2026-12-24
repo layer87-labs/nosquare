@@ -189,7 +189,7 @@ Small instance (50 people, 100 buildings): below 100 MB. 10,000 houses with 50 v
 
 1. The person enters an e-mail address. The answer is always the same page ("if this address may sign in, a mail is on its way") after the same time; the mail is queued in `mail_outbox` and sent by a background job. Unknown addresses get no mail in `closed` and `request` mode, so the server cannot be used to send mail to strangers.
 2. The server creates 32 random bytes as link token and a separate 8-character code, stores only their SHA-256 hashes, valid 15 minutes, one use. At the same time it sets a short-lived `__Host-` cookie with a random value in the requesting browser and stores its hash with the token.
-3. The mail is plain text with the link and the code.
+3. The mail has the link and the code, as plain text and as HTML.
 4. Opening the link (`GET`) changes nothing; it shows a page with one button. Only the `POST` from that page consumes the token, in one atomic `UPDATE ... WHERE used_at IS NULL`. Reason: mail scanners and link previews fetch links; they do not press buttons and they do not have the cookie.
 5. The token is accepted only in the browser that holds the matching cookie. Opened anywhere else, the page says so and offers two ways: type the code into the browser where sign-in was started, or start again here. There is deliberately no "approve the other device" button, because that is exactly what a phishing attacker would ask a victim to click.
 6. The code allows 5 attempts, then the token is dead. Older links stay valid until their 15 minutes are over; each one works only in the browser that asked for it. Signing in with one of them ends all others of the same address.
@@ -210,7 +210,7 @@ Later, as a second way to sign in after a first magic link, with WebAuthn. Nothi
 
 ### Mail
 
-SMTP submission with TLS to a relay the operator chooses. Plain text only, no tracking, no images, the instance name in the subject. The operator is responsible for SPF, DKIM and DMARC of the sender domain; the deployment notes say how to test them. Failed sends are retried with back-off for one hour and then dropped; the sign-in page tells the person to try again.
+SMTP submission with TLS to a relay the operator chooses. Plain text and HTML that say the same, no tracking, no images, nothing loaded from anywhere, the instance name in the subject. The operator is responsible for SPF, DKIM and DMARC of the sender domain; the deployment notes say how to test them. Failed sends are retried with back-off for one hour and then dropped; the sign-in page tells the person to try again.
 
 ## 5. MCP
 

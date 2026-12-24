@@ -163,7 +163,7 @@ func (o *Outbox) send(ctx context.Context, m store.Mail) string {
 	_, domain, _ := strings.Cut(m.Recipient, "@")
 	log := o.Log.With("kind", m.Kind, "domain", domain, "attempt", m.Attempts)
 	result := store.MailSent
-	if err := o.Sender.Send(ctx, mail.Message{To: m.Recipient, Subject: m.Subject, Body: m.Body}); err != nil {
+	if err := o.Sender.Send(ctx, mail.Message{To: m.Recipient, Subject: m.Subject, Body: m.Body, HTML: m.HTML, Language: m.Language}); err != nil {
 		log.WarnContext(ctx, "mail not sent", "error", mail.Describe(err))
 		if !mail.Permanent(err) {
 			return "" // stays in the outbox until it is too old

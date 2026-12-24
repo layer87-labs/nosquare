@@ -38,6 +38,12 @@ go test ./geometry -run ByteByByte -update
 go test ./draw -run Golden -update
 ```
 
+To look at the mails, write every kind in both languages as `.html` and `.txt` into a directory you have made:
+
+```sh
+NOSQUARE_MAIL_PREVIEW=/tmp/mails go test ./internal/server/mail -run Letters -count=1
+```
+
 ## Pull requests
 
 - One topic per pull request, with a sentence on why.

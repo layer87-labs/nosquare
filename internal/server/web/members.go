@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/layer87-labs/nosquare/internal/server/config"
+	"github.com/layer87-labs/nosquare/internal/server/mail"
 	"github.com/layer87-labs/nosquare/internal/server/store"
 )
 
@@ -31,7 +32,7 @@ func (s *Server) invite(r *http.Request, c *call, building, address, role string
 	if err != nil {
 		return "", &Problem{Status: http.StatusBadRequest, Code: "E_EMAIL"}
 	}
-	return s.Auth.Invite(r.Context(), c.actor, c.origin, c.person.Email, c.person.ID, building, email, role, c.language)
+	return s.Auth.Invite(r.Context(), c.actor, c.origin, mail.From(c.person.Name, c.person.Email), c.person.ID, building, email, role, c.language)
 }
 
 // setRole changes a role at once, except for that of an owner: this is offered to the member, who gets a mail and has to
@@ -65,7 +66,7 @@ func (s *Server) setRole(r *http.Request, c *call, building, account, role strin
 	case email == "":
 		return false, store.ErrNotFound
 	}
-	_, err = s.Auth.Invite(ctx, c.actor, c.origin, c.person.Email, c.person.ID, building, email, role, c.language)
+	_, err = s.Auth.Invite(ctx, c.actor, c.origin, mail.From(c.person.Name, c.person.Email), c.person.ID, building, email, role, c.language)
 	return err == nil, err
 }
 
@@ -99,10 +100,25 @@ func (s *Server) answerInvitation(ctx context.Context, c *call, id string, accep
 			return err
 		}
 		if accept {
+			told, err := tx.Accepted(ctx, id)
+			if err != nil {
+				return err
+			}
+			for _, a := range told {
+				letter := mail.Write(&s.Config, a.InviterLocale, mail.Accepted, "address", a.Guest, "building", mail.Name(a.Building),
+					"link", s.Config.BaseURL.String()+"/buildings/"+building)
+				if err := tx.Queue(ctx, store.Mail{Kind: store.MailAccepted, Recipient: a.InviterEmail, TraceID: c.origin.TraceID,
+					Subject: letter.Subject, Body: letter.Body, HTML: letter.HTML, Language: letter.Language}, 24*time.Hour); err != nil {
+					return err
+				}
+			}
 			return tx.Audit(ctx, c.origin, building, "invitation.accept", id, nil)
 		}
 		return tx.Audit(ctx, c.origin, "", "invitation.decline", id, nil) // whoever declines may not write into the log of the building
 	})
+	if accept && err == nil {
+		s.Auth.Kick()
+	}
 	return building, err
 }
 

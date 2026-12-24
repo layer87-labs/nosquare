@@ -16,6 +16,7 @@ import (
 
 	"github.com/layer87-labs/nosquare/internal/server/config"
 	"github.com/layer87-labs/nosquare/internal/server/i18n"
+	"github.com/layer87-labs/nosquare/internal/server/mail"
 	"github.com/layer87-labs/nosquare/internal/server/store"
 )
 
@@ -117,11 +118,10 @@ func (s *Service) RequestLink(ctx context.Context, origin store.Origin, email, l
 		}); err != nil {
 			return err
 		}
+		letter := mail.Write(&s.Config, language, mail.SignIn, "link", s.linkURL(link), "code", code[:4]+"-"+code[4:])
 		return tx.Queue(ctx, store.Mail{
 			Kind: store.MailSignIn, Recipient: email, TraceID: origin.TraceID,
-			Subject: i18n.T(language, "mail.sign_in.subject", "instance", s.Config.InstanceName),
-			Body: i18n.T(language, "mail.sign_in.body", "instance", s.Config.InstanceName, "host", s.Config.BaseURL.Host,
-				"link", s.linkURL(link), "code", code[:4]+"-"+code[4:]),
+			Subject: letter.Subject, Body: letter.Body, HTML: letter.HTML, Language: letter.Language,
 		}, linkValid)
 	})
 	if err != nil {
@@ -300,11 +300,10 @@ func (s *Service) TellAdministrators(ctx context.Context) error {
 				return err
 			}
 			language := i18n.Known(locale)
+			letter := mail.Write(&s.Config, language, mail.Requests, "link", s.Config.BaseURL.String()+"/admin")
 			if err := tx.Queue(ctx, store.Mail{
 				Kind: store.MailApproval, Recipient: email, // the outbox treats both alike
-				Subject: i18n.T(language, "mail.requests.subject", "instance", s.Config.InstanceName),
-				Body: i18n.T(language, "mail.requests.body", "instance", s.Config.InstanceName, "host", s.Config.BaseURL.Host,
-					"link", s.Config.BaseURL.String()+"/admin"),
+				Subject: letter.Subject, Body: letter.Body, HTML: letter.HTML, Language: letter.Language,
 			}, approvalValid); err != nil {
 				return err
 			}
@@ -338,11 +337,10 @@ func (s *Service) Decide(ctx context.Context, admin store.Actor, origin store.Or
 					return err
 				}
 			}
+			letter := mail.Write(&s.Config, r.Locale, mail.Approval, "link", s.Config.BaseURL.String()+"/sign-in")
 			if err := tx.Queue(ctx, store.Mail{
 				Kind: store.MailApproval, Recipient: r.Email, TraceID: origin.TraceID,
-				Subject: i18n.T(r.Locale, "mail.approval.subject", "instance", s.Config.InstanceName),
-				Body: i18n.T(r.Locale, "mail.approval.body", "instance", s.Config.InstanceName, "host", s.Config.BaseURL.Host,
-					"link", s.Config.BaseURL.String()+"/sign-in"),
+				Subject: letter.Subject, Body: letter.Body, HTML: letter.HTML, Language: letter.Language,
 			}, approvalValid); err != nil {
 				return err
 			}

@@ -11,25 +11,27 @@ const (
 	MailInvitation = "invitation"
 	MailApproval   = "approval"
 	MailClosed     = "closed"
+	MailAccepted   = "accepted" // an invitation, told to whoever invited
+	MailRemoved    = "removed"  // an administrator has deleted the account
 )
 
 // Mail is a message that waits in the outbox.
 type Mail struct {
-	ID, Kind, Recipient, Subject, Body, TraceID string
-	Attempts                                    int
+	ID, Kind, Recipient, Subject, Body, HTML, Language, TraceID string
+	Attempts                                                    int
 }
 
 // Queue puts a mail into the outbox. It is sent after the transaction is committed, or dropped when valid is over.
 func (t *Tx) Queue(ctx context.Context, m Mail, valid time.Duration) error {
-	return t.exec(ctx, `insert into mail_outbox (id, kind, recipient, subject, body, trace_id, drop_after)
-		values ($1, $2, $3, $4, $5, $6, now() + $7::interval)`,
-		NewID(), m.Kind, m.Recipient, m.Subject, m.Body, m.TraceID, valid)
+	return t.exec(ctx, `insert into mail_outbox (id, kind, recipient, subject, body, html, language, trace_id, drop_after)
+		values ($1, $2, $3, $4, $5, $6, $7, $8, now() + $9::interval)`,
+		NewID(), m.Kind, m.Recipient, m.Subject, m.Body, m.HTML, m.Language, m.TraceID, valid)
 }
 
 // ClaimMail takes the next mail that is due and moves its next attempt into the future, further than one attempt can take, so that a crash while sending
 // repeats the mail later instead of losing it. Several replicas never get the same one.
 func (t *Tx) ClaimMail(ctx context.Context) (*Mail, error) {
-	if err := t.exec(ctx, `update mail_outbox set done_at = now(), result = 'dropped', body = ''
+	if err := t.exec(ctx, `update mail_outbox set done_at = now(), result = 'dropped', body = '', html = ''
 		where done_at is null and drop_after < now()`); err != nil {
 		return nil, err
 	}
@@ -37,7 +39,7 @@ func (t *Tx) ClaimMail(ctx context.Context) (*Mail, error) {
 			send_after = now() + least(interval '10 minutes', interval '1 minute' * power(3, attempts))
 		where id = (select id from mail_outbox where done_at is null and send_after <= now()
 			order by send_after, id limit 1 for update skip locked)
-		returning id, kind, recipient, subject, body, trace_id, attempts`)
+		returning id, kind, recipient, subject, body, html, language, trace_id, attempts`)
 	if err != nil || len(mails) == 0 {
 		return nil, err
 	}
@@ -53,5 +55,5 @@ const (
 
 // FinishMail records the outcome and deletes the text.
 func (t *Tx) FinishMail(ctx context.Context, id, result string) error {
-	return t.one(ctx, `update mail_outbox set done_at = now(), result = $2, body = '' where id = $1`, id, result)
+	return t.one(ctx, `update mail_outbox set done_at = now(), result = $2, body = '', html = '' where id = $1`, id, result)
 }

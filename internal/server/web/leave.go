@@ -12,6 +12,7 @@ import (
 	"unicode"
 
 	"github.com/layer87-labs/nosquare/internal/server/i18n"
+	"github.com/layer87-labs/nosquare/internal/server/mail"
 	"github.com/layer87-labs/nosquare/internal/server/store"
 )
 
@@ -115,10 +116,10 @@ func (s *Server) closeAccount(w http.ResponseWriter, r *http.Request, c *call) e
 			return err
 		}
 		// somebody else may have been at an open browser
+		letter := mail.Write(&s.Config, c.language, mail.Closed,
+			"day", until.UTC().Format(time.DateOnly), "days", fmt.Sprint(s.Config.BackupDays), "link", s.Config.BaseURL.String()+"/sign-in")
 		return tx.Queue(r.Context(), store.Mail{Kind: store.MailClosed, Recipient: c.person.Email, TraceID: c.origin.TraceID,
-			Subject: i18n.T(c.language, "mail.closed.subject", "instance", s.Config.InstanceName),
-			Body: i18n.T(c.language, "mail.closed.body", "instance", s.Config.InstanceName, "host", s.Config.BaseURL.Host,
-				"day", until.UTC().Format(time.DateOnly), "days", fmt.Sprint(s.Config.BackupDays), "link", s.Config.BaseURL.String()+"/sign-in"),
+			Subject: letter.Subject, Body: letter.Body, HTML: letter.HTML, Language: letter.Language,
 		}, 24*time.Hour)
 	}); err != nil {
 		return err

@@ -197,7 +197,7 @@ func TestNewSignInEndsTheOldSession(t *testing.T) {
 	i := start(t)
 	b := i.signIn("admin@example.org")
 	b.post("/sign-in", "email", "admin@example.org")
-	b.post("/sign-in/link", "token", token(i.nextMail()))
+	b.post("/sign-in/link", "token", token(i.signInMail()))
 	if n := i.count(`select count(*) from sessions where revoked_at is null`); n != 1 {
 		t.Errorf("%d sessions for one browser", n)
 	}

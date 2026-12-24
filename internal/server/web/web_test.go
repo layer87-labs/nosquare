@@ -207,6 +207,16 @@ var (
 
 func token(m mail.Message) string { return linkPattern.FindStringSubmatch(m.Body)[1] }
 
+// signInMail is the next mail with a sign-in link; a notice about an accepted invitation can be in front of it.
+func (i *instance) signInMail() mail.Message {
+	i.t.Helper()
+	m := i.nextMail()
+	for !linkPattern.MatchString(m.Body) {
+		m = i.nextMail()
+	}
+	return m
+}
+
 // signIn goes through the mail and returns a signed-in browser. The address needs an account or has to be an admin.
 func (i *instance) signIn(email string) *browser {
 	i.t.Helper()
@@ -214,7 +224,7 @@ func (i *instance) signIn(email string) *browser {
 	if a := b.post("/sign-in", "email", email); a.Location != "/sign-in/code" {
 		i.t.Fatalf("asking for a link: %d %s", a.Status, a.Body)
 	}
-	if a := b.post("/sign-in/link", "token", token(i.nextMail())); a.Status != http.StatusSeeOther {
+	if a := b.post("/sign-in/link", "token", token(i.signInMail())); a.Status != http.StatusSeeOther {
 		i.t.Fatalf("using the link: %d %s", a.Status, a.Body)
 	}
 	return b
@@ -307,7 +317,7 @@ func TestScannerDoesNotUseUpTheLink(t *testing.T) {
 	i := start(t)
 	person := i.browser()
 	person.post("/sign-in", "email", "admin@example.org")
-	link := token(i.nextMail())
+	link := token(i.signInMail())
 	scanner := i.browser()
 	for range 10 {
 		if a := scanner.get("/sign-in/link?token=" + link); a.Status != 200 {
@@ -325,7 +335,7 @@ func TestStolenLink(t *testing.T) {
 	person, thief := i.browser(), i.browser()
 	thief.post("/sign-in", "email", "nobody@example.org") // the thief has a cookie too, but another one
 	person.post("/sign-in", "email", "admin@example.org")
-	link := token(i.nextMail())
+	link := token(i.signInMail())
 	if a := thief.post("/sign-in/link", "token", link); a.Status != http.StatusForbidden || thief.signedIn() {
 		t.Errorf("the link works in another browser: %d", a.Status)
 	}
@@ -478,7 +488,7 @@ func TestStrangerCannotLockSomebodyOut(t *testing.T) {
 	}
 	i.nextMail()
 	i.nextMail()
-	if a := person.post("/sign-in/link", "token", token(i.nextMail())); a.Status != 303 {
+	if a := person.post("/sign-in/link", "token", token(i.signInMail())); a.Status != 303 {
 		t.Errorf("the link that has arrived does not work after the limit: %d", a.Status)
 	}
 	// from everywhere together there is still an end
@@ -497,7 +507,7 @@ func TestSignInEndsAllOtherLinksOfTheAddress(t *testing.T) {
 	first.post("/sign-in", "email", "admin@example.org")
 	old := i.nextMail()
 	second.post("/sign-in", "email", "admin@example.org")
-	if a := second.post("/sign-in/link", "token", token(i.nextMail())); a.Status != 303 {
+	if a := second.post("/sign-in/link", "token", token(i.signInMail())); a.Status != 303 {
 		t.Fatalf("sign in: %d", a.Status)
 	}
 	if a := first.post("/sign-in/link", "token", token(old)); a.Status != http.StatusForbidden {
@@ -563,7 +573,7 @@ func TestOnlyOwnPathsAfterSignIn(t *testing.T) {
 	}
 	b := i.browser()
 	b.post("/sign-in", "email", "admin@example.org", "next", "//evil.example/x")
-	if a := b.post("/sign-in/link", "token", token(i.nextMail())); strings.Contains(a.Location, "evil") {
+	if a := b.post("/sign-in/link", "token", token(i.signInMail())); strings.Contains(a.Location, "evil") {
 		t.Errorf("redirect to %s", a.Location)
 	}
 }
