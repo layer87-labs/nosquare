@@ -38,6 +38,27 @@ describe('the ground', () => {
     const tap = model.geo.systems.flatMap((s) => s.nodes).find((n) => n.id === 'n-garden-hydrant')!;
     expect(around(bare, tap.position)).toMatchObject([{ id: 'n-garden-hydrant', depth: null }]);
   });
+  it('lists a line whose uncertain part may lie here, though its nearest part does not', () => {
+    const g = (point: string, sigma: number) => ({ point, terrain: 0, depth: 500, sigma, depth_provenance: 'survey' });
+    const s = { ...line('g-power-garage'), polyline: [[0, 1100, 0], [30000, 1100, 0], [30000, -1150, 0], [0, -1150, 0]], ground: [g('a', 5), g('b', 5), g('c', 400), g('d', 400)] } as unknown as Segment;
+    expect(closest(model, s, [500, 0], 1000)).toMatchObject({ distance: 1150, sigma: 400 });
+    expect(closest(model, { ...s, polyline: s.polyline.slice(0, 2), ground: s.ground!.slice(0, 2) }, [500, 0], 1000)).toBeNull();
+  });
+  it('counts to the corner of a device, and keeps a trench that alone has a depth', () => {
+    const cistern = model.geo.systems.flatMap((s) => s.nodes).find((n) => n.id === 'n-cistern')!;
+    const corner = [cistern.position[0] + cistern.size[0] / 2 + 600, cistern.position[1] + cistern.size[1] / 2 + 600];
+    expect(around(model, corner).map((x) => x.id)).toContain('n-cistern');
+    const unknown = new Model({ ...model.geo, systems: model.geo.systems.map((s) => ({ ...s, segments: s.segments.map((x) => ({ ...x, ground: x.ground?.map((g) => g && { ...g, depth: null }) })) })) } as typeof model.geo);
+    const trench = model.geo.site!.trenches.find((x) => x.ground.some((g) => g?.depth))!;
+    const at = trench.line[trench.ground.findIndex((g) => g?.depth)];
+    expect(around(model, at).map((x) => x.id)).not.toContain(trench.id);
+    expect(around(unknown, at).map((x) => x.id)).toContain(trench.id);
+  });
+  it('lists what somebody came across, also at a single spot', () => {
+    const ground = [{ point: 'p-lawn-1', terrain: 0, depth: 300, sigma: 30, depth_provenance: 'survey' }];
+    const seen = new Model({ ...model.geo, site: { ...model.geo.site!, found: [{ id: 'found-1', kind: 'cable', spots: [[5000, -7000, -300]], ground }] } } as typeof model.geo);
+    expect(around(seen, [5000, -7400])).toMatchObject([{ id: 'found-1', found: true, distance: 400, depth: 300 }]);
+  });
   it('never lists the part of a line inside the house', () => {
     const inside = line('g-power-gate').polyline[1];
     expect(closest(model, line('g-power-gate'), inside)!.distance).toBeGreaterThan(500);

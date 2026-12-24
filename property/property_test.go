@@ -144,3 +144,14 @@ func TestTableHasTheCrossSectionOfAMember(t *testing.T) {
 		}
 	}
 }
+
+// What was recorded about a tree is listed like what was recorded about a window.
+func TestThingsInTheGarden(t *testing.T) {
+	h := houses.Example(t, "detached-house")
+	h.Add(houses.Row{"kind": "property", "target": "e-apple", "param": "site.species", "value": "Boskoop", "source": "statement"})
+	b, r := h.Derive()
+	var out bytes.Buffer
+	if n, err := property.WriteCSV(&out, b, r.Geometry, []string{"site:tree"}, "en"); err != nil || n != 2 || !strings.Contains(out.String(), "e-apple,Apple tree,Tree,") || !strings.Contains(out.String(), ",Boskoop,") {
+		t.Errorf("%d %v\n%s", n, err, out.String())
+	}
+}

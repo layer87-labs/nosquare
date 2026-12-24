@@ -36,6 +36,9 @@
   <ul class="lines">{{range .Lines}}<li><a class="line" href="{{$address}}?device={{.Device.ID}}#off"{{if $box.Chosen .}} aria-current="true"{{end}}>{{template "device" ($.Device .)}}{{range .Channels}}<small>{{.Name}}: {{.What}}{{with $.Joined .Rooms}} · {{.}}{{end}}</small>{{end}}</a></li>{{end}}</ul>
   <p><strong>{{$.T "boards.sheet"}}</strong></p>
   <div class="pair"><a class="btn" href="{{$address}}/file?board={{.Node}}">{{$.T "boards.upright"}}</a><a class="btn" href="{{$address}}/file?board={{.Node}}&amp;landscape=yes">{{$.T "boards.across"}}</a></div>
+  <p><strong>{{$.T "boards.more"}}</strong></p>
+  <div class="pair"><a class="btn" href="{{$address}}/file?board={{.Node}}&amp;format=strips">{{$.T "boards.strips"}}</a><a class="btn" href="{{$address}}/file?board={{.Node}}&amp;format=xlsx">Excel</a><a class="btn" href="{{$address}}/file?board={{.Node}}&amp;format=csv">CSV</a></div>
+  <p class="hint">{{$.T "boards.strips_hint"}}</p>
 </section>{{end}}
 </div>
 </div>{{end}}

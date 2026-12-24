@@ -164,6 +164,22 @@ nosquare plot add tree --name "Apple tree" --points Apple --crown 4m
 
 A length needs its unit (`60cm`, `4.20m`); a `~` in front marks an estimate, for example a distance that was paced off. A value that is measured again replaces the one before.
 
+### Before digging
+
+```sh
+nosquare dig --from A=4.20m --from B=6.80m --from C=9.10m --within 1.5m
+nosquare dig --line B,C --along 2m --out 1.50m
+nosquare dig --at S1
+```
+
+It lists every line, device and trench that may lie within the distance (1 m unless `--within` says otherwise): how far away, how deep, and the uncertainty of both. A line that would lie within the circle if its place were off by twice its uncertainty is listed too. `~` marks a depth that was not measured on site; between a known and an unknown point the depth is unknown. The place asked for is not stored.
+
+A line, device or trench that is recorded but has a point nobody measured has no place at all. It is named in every answer, whatever the distance, because it may lie here as well. Distances to devices are to their corners.
+
+A found line (`nosquare found`) with spots in the garden is listed too: straight between its spots, although nobody knows its way there or beyond.
+
+The answer covers what somebody recorded and nothing else. It never says that the ground is free: plans of the utilities, a detector and digging by hand stay necessary.
+
 ## Sources
 
 - Bosch GLM 50 C, technical data: https://www.bosch-professional.com/lb/en/services/downloads/user-manuals/200356428/en-GB/5230656651.html [verified]

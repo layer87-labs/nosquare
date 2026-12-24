@@ -14,6 +14,7 @@ import (
 	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/quantity"
 )
 
 // What is inside the distribution boards: which breaker a socket hangs on, and what a device feeds. All of it is what
@@ -91,7 +92,7 @@ func (j *job) boards(ctx context.Context, now *state) (*Result, error) {
 		}
 	}
 	if args.Format != "" {
-		return boxFile(v, box, args)
+		return boxFile(v, box, args, j.Input.Tool.Language)
 	}
 	a := BoxesAnswer{BoardAnswer: BoardAnswer{Notice: board.Notice(t.Language), Loads: v.Loads()}, Places: []BoxPlace{}}
 	page := t.Name == ToolBoxes
@@ -148,16 +149,26 @@ func (j *job) boards(ctx context.Context, now *state) (*Result, error) {
 	return &Result{Answer: data}, err
 }
 
-func boxFile(v *board.View, box *board.Box, args BoxesArgs) (*Result, error) {
-	if args.Format != "pdf" {
-		return nil, fault.New(fault.Usage, "format", "no such format; known: %s", "pdf")
-	}
+func boxFile(v *board.View, box *board.Box, args BoxesArgs, language string) (*Result, error) {
 	p := board.Print{Landscape: args.Landscape}
 	if box != nil {
 		p.Boards = []string{box.Node}
 	}
 	var out bytes.Buffer
-	if err := v.WritePDF(&out, p); err != nil {
+	var err error
+	switch args.Format {
+	case "pdf":
+		err = v.WritePDF(&out, p)
+	case "strips":
+		err = v.WriteStrips(&out, p, 0)
+	case "csv":
+		err = quantity.TextCSV(&out, language, v.Table(p))
+	case "xlsx":
+		err = quantity.TextXLSX(&out, []int{24, 8, 5, 8, 26, 34, 40, 16, 6, 9, 10, 14}, v.Table(p))
+	default:
+		err = fault.New(fault.Usage, "format", "no such format; known: %s", "pdf, strips, csv, xlsx")
+	}
+	if err != nil {
 		return nil, err
 	}
 	return &Result{Document: out.Bytes(), Answer: json.RawMessage("{}")}, nil
@@ -207,6 +218,8 @@ type objectNames struct {
 	lang string
 	room func(id, name string) string
 	all  map[string]Object
+
+	every bool // nodes of all kinds, not only what has to do with electricity
 }
 
 func (o *objectNames) of(n building.Named, kind, id string) string {
@@ -241,7 +254,7 @@ func (o *objectNames) places() []BoxPlace {
 	var outside BoxPlace
 	for _, s := range o.now.b.Systems { // not the derived ones: those without a measured place have to be named too
 		for _, n := range s.Nodes {
-			if n.State == building.Removed || !strings.HasPrefix(n.Type, "elec:") && len(o.v.For(n.ID)) == 0 {
+			if n.State == building.Removed || !o.every && !strings.HasPrefix(n.Type, "elec:") && len(o.v.For(n.ID)) == 0 {
 				continue
 			}
 			in := room[n.ID]

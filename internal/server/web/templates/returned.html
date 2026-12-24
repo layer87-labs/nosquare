@@ -19,6 +19,7 @@
   <h2>{{.T "returned.accepted" "count" (print (len .Data.Accepted))}}</h2>
   {{if .Data.Unchanged}}<p class="muted">{{.T "returned.unchanged" "count" (print .Data.Unchanged)}}</p>{{end}}
   {{if .Data.Accepted}}<ul class="rows small">{{range .Data.Accepted}}<li><div class="grow">{{if .Number}}<strong>{{.Number}}</strong> · {{end}}{{with .Room}}{{.}}, {{end}}{{.Label}}{{with .Note}} <span class="muted">({{.}})</span>{{end}}</div><span>{{if .Value}}{{$.Length .Value}}{{else}}{{.Text}}{{end}}</span></li>{{end}}</ul>{{end}}
+  {{if .Data.FoundLines}}<h2>{{.T "returned.found"}}</h2><ul class="rows small">{{range .Data.FoundLines}}<li>{{.}}</li>{{end}}</ul>{{end}}
   {{if .Data.Remarks}}<h2>{{.T "returned.remarks"}}</h2><ul class="rows small">{{range .Data.Remarks}}<li>{{.}}</li>{{end}}</ul>{{end}}
 </section>
 <div class="pair"><button class="btn primary">{{.T "returned.enter"}}</button><a class="btn" href="/buildings/{{$b.ID}}/sheets">{{.T "upload.cancel"}}</a></div>

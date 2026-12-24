@@ -297,9 +297,9 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
       edgeAlpha = Math.max(edgeAlpha, 0.95);
       if (state.mode !== 'wire' || inSystem) alpha = Math.max(alpha, role === 'glass' ? 0.45 : role === 'heated' ? 0.3 : 0.55);
       seeThrough = false;
-    } else if (hover === e.id && !seeThrough) {
+    } else if (hover === e.id && role !== 'footprint' && !seeThrough) {
       color = mix(color, acc, 0.22);
-    } else if (hover === e.id) {
+    } else if (hover === e.id && role !== 'footprint') {
       color = mix(color, acc, 0.5);
       alpha = Math.max(alpha, 0.22);
     }

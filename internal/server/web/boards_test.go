@@ -7,6 +7,8 @@ import (
 	"testing"
 )
 
+const listXLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
 func TestBoardsPage(t *testing.T) {
 	i := start(t)
 	ada := i.person("ada@example.org")
@@ -32,7 +34,12 @@ func TestBoardsPage(t *testing.T) {
 	if f.Status != http.StatusOK || f.Header.Get("Content-Type") != "application/pdf" || !strings.HasPrefix(f.Body, "%PDF-") {
 		t.Errorf("the sheet: %d %v", f.Status, f.Header)
 	}
-	for path, status := range map[string]int{"?device=dev-none": 422, "?object=r-none": 422, "/file?board=n-none": 422} {
+	for format, want := range map[string][2]string{"strips": {"application/pdf", "%PDF-"}, "xlsx": {listXLSX, "PK"}, "csv": {"text/csv; charset=utf-8", "Box,No.,"}} {
+		if f := ada.get(base + "/file?board=n-board&format=" + format); f.Status != http.StatusOK || f.Header.Get("Content-Type") != want[0] || !strings.HasPrefix(f.Body, want[1]) {
+			t.Errorf("%s: %d %v %.40q", format, f.Status, f.Header, f.Body)
+		}
+	}
+	for path, status := range map[string]int{"/file?board=n-board&format=exe": 404, "?device=dev-none": 422, "?object=r-none": 422, "/file?board=n-none": 422} {
 		if got := ada.get(base + path); got.Status != status {
 			t.Errorf("%s: %d, want %d", path, got.Status, status)
 		}
