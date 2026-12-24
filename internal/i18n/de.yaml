@@ -938,3 +938,7 @@
 "the corners %s are not the two ends of one wall": "die Ecken %s sind nicht die beiden Enden einer Wand"
 "the wall is only %.0f cm long": "die Wand ist nur %.0f cm lang"
 "take out a found line that was recorded by mistake": "eine irrtümlich erfasste Leitung austragen"
+"%s mm does not fit; it has to be between 0 and %s mm": "%s mm passt nicht; es muss zwischen 0 und %s mm liegen"
+"no such wall; the room has %s": "diese Wand gibt es nicht; der Raum hat %s"
+"needs the number of the line": "braucht die Nummer der Leitung"
+"no such point": "diesen Punkt gibt es nicht"

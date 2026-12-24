@@ -219,21 +219,7 @@ func (s *Server) writeEntry(w http.ResponseWriter, r *http.Request, c *call) err
 		return err
 	}
 	tool := survey.Tool{Name: survey.ToolEntry, Args: data, Confirmed: true, Via: "browser"}
-	for try := 1; ; try++ {
-		_, _, err = s.addVersion(r.Context(), c, store.NewVersion{Building: b.ID, Expected: b.HeadID, Message: message, Via: "web"},
-			s.work(r.Context(), c, b.ID, b.HeadID, tool, false))
-		// a new entry goes on top of what somebody else has stored in the meantime
-		if args.Number != 0 || try == entryTries || !errors.Is(err, store.ErrConflict) {
-			break
-		}
-		if b, err = s.writable(r, c); err != nil {
-			return err
-		}
-	}
-	if err != nil {
-		if code := fault.CodeOf(err); code == fault.Usage || code == fault.Ref || code == fault.Exists || code == fault.Limit {
-			return &Problem{Status: http.StatusUnprocessableEntity, Code: "E_ENTRY", Args: []string{"reason", fault.All(err)[0].Message}}
-		}
+	if err := s.storeWritten(r, c, b, message, tool, args.Number == 0); err != nil {
 		return err
 	}
 	back, _ := url.ParseQuery(r.PostForm.Get("back")) // what is not readable is left out
@@ -270,4 +256,23 @@ func (m *client) writeEntry(in entryArgs) (answerOf, error) {
 		}
 	}
 	return m.change(survey.ToolEntry, in.changeArgs, in.EntryArgs)
+}
+
+// storeWritten stores what a form of a page has changed. Something new goes on top of what somebody else has stored in
+// the meantime; a change is refused then.
+func (s *Server) storeWritten(r *http.Request, c *call, b store.Building, message string, tool survey.Tool, isNew bool) error {
+	for try := 1; ; try++ {
+		_, _, err := s.addVersion(r.Context(), c, store.NewVersion{Building: b.ID, Expected: b.HeadID, Message: message, Via: "web"},
+			s.work(r.Context(), c, b.ID, b.HeadID, tool, false))
+		if isNew && try < entryTries && errors.Is(err, store.ErrConflict) {
+			if b, err = s.writable(r, c); err != nil {
+				return err
+			}
+			continue
+		}
+		if code := fault.CodeOf(err); code == fault.Usage || code == fault.Ref || code == fault.Exists || code == fault.Limit {
+			return &Problem{Status: http.StatusUnprocessableEntity, Code: "E_ENTRY", Args: []string{"reason", fault.All(err)[0].Message}}
+		}
+		return err
+	}
 }

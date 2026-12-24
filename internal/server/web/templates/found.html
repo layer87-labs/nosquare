@@ -1,0 +1,52 @@
+{{define "main"}}{{$b := .Data.Building}}{{$form := .Data.Form}}{{$address := print "/buildings/" $b.ID "/found"}}<div class="page">
+<div class="head"><div><h1>{{.T "found.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a></p></div></div>
+<div class="pile slim">
+{{if $b.CanWrite}}<section class="card" id="new"><h2>{{if .Data.Editing}}{{.T "found.change" "number" (print $form.Number)}}{{else}}{{.T "found.new"}}{{end}}</h2>
+  <form method="get" action="{{$address}}#new" class="filter">{{if .Data.Editing}}<input type="hidden" name="edit" value="{{$form.Number}}">{{end}}
+    <label>{{if .Data.Editing}}{{.T "found.another_room"}}{{else}}{{.T "found.room"}}{{end}} <select name="room" required><option value="">{{.T "boards.choose"}}</option>
+      {{range .Data.Storeys}}{{if .Rooms}}<optgroup label="{{.Name}}">{{range .Rooms}}<option value="{{.ID}}"{{if $.Data.Sketch}}{{if eq .ID $.Data.Sketch.RoomID}} selected{{end}}{{end}}>{{.Name}}</option>{{end}}</optgroup>{{end}}{{end}}</select></label>
+    <button class="btn{{if not .Data.Sketch}} primary{{end}}">{{.T "found.to_wall"}}</button>
+  </form>
+  {{if or .Data.Sketch .Data.Editing}}<form method="post" action="{{$address}}" class="stack" data-busy="{{.T "todo.saving"}}">
+    {{if .Data.Editing}}<input type="hidden" name="number" value="{{$form.Number}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="was_live" value="{{$form.Live}}">
+    <ul class="small">{{range $form.Where}}<li>{{.}}</li>{{end}}</ul>{{end}}
+    {{with .Data.Sketch}}<input type="hidden" name="room" value="{{.RoomID}}">
+    <fieldset><legend>{{$.T "found.wall" "room" .RoomName}}</legend>
+      <svg class="sketch" viewBox="0 0 {{.Width}} {{.Height}}" role="img" aria-label="{{.RoomName}}"><polygon points="{{.Outline}}"/>{{range .Openings}}<line x1="{{.X1}}" y1="{{.Y1}}" x2="{{.X2}}" y2="{{.Y2}}"/>{{end}}{{range .Corners}}<text x="{{.X}}" y="{{.Y}}">{{.Text}}</text>{{end}}</svg>
+      <div class="options">{{range .Walls}}<label><input type="radio" name="wall" value="{{.Wall}}" required> <span><strong>{{.Wall}}</strong> {{$.Metres .Length}}{{if .Outside}} · {{$.T "found.outside"}}{{else}}{{with .To}} · {{$.T "found.towards" "room" .}}{{end}}{{end}}</span></label>{{end}}</div>
+      <p class="hint">{{$.T "found.wall_hint"}}</p></fieldset>
+    <div class="filter"><label>{{$.T "found.along"}} <input name="along" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off"></label>
+      <label>{{$.T "found.height"}} <input name="height" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off"></label></div>
+    <p class="hint">{{$.T "found.lengths_hint"}}</p>{{end}}
+    <fieldset><legend>{{.T "found.kind"}}</legend><div class="options">
+      <label><input type="radio" name="kind" value="cable"{{if eq $form.Kind "cable"}} checked{{end}}> <span>{{.T "found.cable"}}</span></label>
+      <label><input type="radio" name="kind" value="pipe"{{if eq $form.Kind "pipe"}} checked{{end}}> <span>{{.T "found.pipe"}}</span></label>
+      <label><input type="radio" name="kind" value="duct"{{if eq $form.Kind "duct"}} checked{{end}}> <span>{{.T "found.duct"}}</span></label></div></fieldset>
+    <fieldset><legend>{{.T "found.live"}}</legend><div class="options">
+      <label><input type="radio" name="live" value="unknown"{{if eq $form.Live "unknown"}} checked{{end}}> <span>{{.T "found.live_unknown"}}</span></label>
+      <label><input type="radio" name="live" value="live"{{if eq $form.Live "live"}} checked{{end}}> <span>{{.T "found.live_yes"}}</span></label>
+      <label><input type="radio" name="live" value="dead"{{if eq $form.Live "dead"}} checked{{end}}> <span>{{.T "found.live_no"}}</span></label></div>
+      <p class="hint">{{.T "found.no_proof"}}</p></fieldset>
+    <div class="filter"><label>{{.T "found.color"}} <span class="muted">{{.T "field.optional"}}</span> <input name="color" value="{{$form.Color}}" maxlength="100" autocomplete="off"></label>
+      <label>{{.T "found.size"}} <span class="muted">{{.T "field.optional"}}</span> <input name="size" value="{{$form.Size}}" maxlength="100" placeholder="3x1,5" autocomplete="off"></label></div>
+    <label>{{.T "found.look"}} <span class="muted">{{.T "field.optional"}}</span> <input name="look" value="{{$form.Look}}" maxlength="100" autocomplete="off"></label>
+    <label>{{.T "found.guess"}} <span class="muted">{{.T "field.optional"}}</span> <input name="guess" value="{{$form.Guess}}" maxlength="100" autocomplete="off"></label>
+    {{if .Data.Editing}}<h3>{{.T "found.known"}}</h3>
+    <label>{{.T "found.circuit"}} <select name="circuit"><option value="">{{.T "found.not_known"}}</option>{{range .Data.Circuits}}<option value="{{.ID}}"{{if eq .ID $form.Circuit}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+    <label>{{.T "found.from"}} <select name="from"><option value="">{{.T "found.not_known"}}</option>{{range .Data.Places}}<optgroup label="{{or .Name ($.T "boards.elsewhere")}}">{{range .Objects}}<option value="{{.ID}}"{{if eq .ID $form.From}} selected{{end}}>{{.Name}}</option>{{end}}</optgroup>{{end}}</select></label>
+    <label>{{.T "found.to"}} <select name="to"><option value="">{{.T "found.not_known"}}</option>{{range .Data.Places}}<optgroup label="{{or .Name ($.T "boards.elsewhere")}}">{{range .Objects}}<option value="{{.ID}}"{{if eq .ID $form.To}} selected{{end}}>{{.Name}}</option>{{end}}</optgroup>{{end}}</select></label>{{end}}
+    <label>{{.T "found.note"}} <span class="muted">{{.T "field.optional"}}</span> <textarea name="note" rows="2" maxlength="1000">
+{{$form.Note}}</textarea></label>
+    <div class="pair"><button class="btn primary">{{.T "todo.save"}}</button>{{if .Data.Editing}}<a class="btn" href="{{$address}}#lines">{{.T "upload.cancel"}}</a>
+      <button class="btn danger" name="action" value="remove" formnovalidate data-confirm="{{.T "found.confirm_remove"}}">{{.T "found.remove"}}</button>{{end}}</div>
+    {{if not .Data.Editing}}<p class="hint">{{.T "found.question_hint"}}</p>{{end}}
+  </form>{{end}}</section>{{end}}
+<section class="card" id="lines"><h2>{{.T "found.count" "count" (print .Data.Count)}}</h2>
+  {{if .Data.Lines}}<ul class="lines">{{range .Data.Lines}}{{$text := $.FoundLine .}}<li><div class="line"><span><strong>{{.Number}} · {{$text.Title}}</strong></span><span class="badge">{{$text.Badge}}</span>
+    {{range .Where}}<span class="text">{{.}}</span>{{end}}{{with $text.Leads}}<small>{{.}}</small>{{end}}{{with $text.Details}}<small class="text">{{.}}</small>{{end}}</div>
+    {{if $b.CanWrite}}<p class="act"><a class="btn small" href="{{$address}}?edit={{.Number}}#new">{{$.T "found.add"}}</a></p>{{end}}</li>{{end}}</ul>
+  {{with .Data.More}}<p><a class="btn" href="{{$address}}?from={{.}}#lines">{{$.T "todo.more"}}</a></p>{{end}}
+  <div class="notice"><p>{{.T "found.no_proof"}}</p></div>{{else}}<p class="muted">{{.T "found.none"}}</p>{{end}}
+</section>
+</div>
+</div>{{end}}

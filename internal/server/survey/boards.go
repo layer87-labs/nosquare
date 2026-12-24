@@ -207,6 +207,8 @@ type objectNames struct {
 	lang string
 	room func(id, name string) string
 	all  map[string]Object
+
+	every bool // nodes of all kinds, not only what has to do with electricity
 }
 
 func (o *objectNames) of(n building.Named, kind, id string) string {
@@ -241,7 +243,7 @@ func (o *objectNames) places() []BoxPlace {
 	var outside BoxPlace
 	for _, s := range o.now.b.Systems { // not the derived ones: those without a measured place have to be named too
 		for _, n := range s.Nodes {
-			if n.State == building.Removed || !strings.HasPrefix(n.Type, "elec:") && len(o.v.For(n.ID)) == 0 {
+			if n.State == building.Removed || !o.every && !strings.HasPrefix(n.Type, "elec:") && len(o.v.For(n.ID)) == 0 {
 				continue
 			}
 			in := room[n.ID]

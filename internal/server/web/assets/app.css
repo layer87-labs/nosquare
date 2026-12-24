@@ -193,3 +193,16 @@ a.line[aria-current=true] { border-color: var(--accent); background: var(--hover
 .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; overflow-wrap: anywhere; }
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; }
+
+/* A found line: a form for one hand, beside the open wall. */
+.pile.slim { max-width: 640px; }
+.sketch { display: block; width: min(100%, 320px); height: auto; margin: 0 auto 10px; }
+.sketch polygon { fill: var(--hover); stroke: var(--fg); stroke-width: 4; stroke-linejoin: round; }
+.sketch line { stroke: var(--card); stroke-width: 5; }
+.sketch text { fill: var(--fg); font-size: 15px; font-weight: 600; text-anchor: middle; }
+.options { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.options label { display: flex; gap: 10px; align-items: center; min-height: 44px; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: 8px; cursor: pointer; }
+.options label:has(:checked) { border-color: var(--accent); background: var(--hover); }
+.options + .hint { margin-top: 8px; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+legend { padding: 0 0 6px; font-size: 14px; font-weight: 500; }

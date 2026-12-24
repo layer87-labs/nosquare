@@ -20,6 +20,8 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Questions to the boxes: what a device feeds and what else feeds the same (`nosquare board off`), which devices lie in front of a socket (`board for`), recorded load per phase (`board phases`).
 - Found lines (`nosquare found add`, `set`, `list`): write down a cable or pipe that somebody came across. An end
   that nobody knows becomes a question on the to-do list.
+- Server: a page to write down a found line on the phone, beside the open wall: choose the room, the wall in a sketch,
+  the distance from the corner and the height. AI clients have the tools `found_lines` and `write_found_line`.
 - Hints of `check` about the record of the boxes, e.g. a socket circuit with no residual current device recorded.
   A hint is about the record and never says that an installation is safe.
 

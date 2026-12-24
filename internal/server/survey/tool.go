@@ -54,6 +54,9 @@ const (
 	ToolBoards = "boards"
 	ToolBoxes  = "boxes" // the same for a page or as a file
 	ToolBoard  = "board" // writes into one
+	ToolLines  = "found_lines"
+	ToolSeen   = "found_page" // the same, with all a page needs
+	ToolFound  = "found"      // writes one
 )
 
 // Tool is one question or change.
@@ -145,6 +148,10 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 		return j.boards(ctx, now)
 	case ToolBoard:
 		return j.board(ctx, now)
+	case ToolLines, ToolSeen:
+		return j.lines(ctx, now)
+	case ToolFound:
+		return j.found(ctx, now)
 	}
 	return nil, fault.New(fault.Usage, "", "unknown tool")
 }
@@ -365,9 +372,11 @@ type Change struct {
 	Import       any             `json:"import,omitempty"`
 	EntryBefore  *todo.Item      `json:"entry_before,omitempty"`
 	Entry        *todo.Item      `json:"entry,omitempty"`
-	Entries      []int           `json:"entries,omitempty"`      // numbers of several new ones
-	Box          *board.Box      `json:"box,omitempty"`          // a distribution board as it is afterwards, without its devices
-	Devices      []*board.Item   `json:"devices,omitempty"`      // of a distribution board, those that were written, as they are afterwards
+	Entries      []int           `json:"entries,omitempty"` // numbers of several new ones
+	Box          *board.Box      `json:"box,omitempty"`     // a distribution board as it is afterwards, without its devices
+	Devices      []*board.Item   `json:"devices,omitempty"` // of a distribution board, those that were written, as they are afterwards
+	LineBefore   *FoundLine      `json:"found_line_before,omitempty"`
+	Line         *FoundLine      `json:"found_line,omitempty"`   // as it is afterwards
 	Plan         *PlanRead       `json:"plan,omitempty"`         // what a floor plan was read as, to compare with it
 	Added        []*canon.Node   `json:"observations,omitempty"` // as they were understood
 	Difference   Difference      `json:"difference"`
