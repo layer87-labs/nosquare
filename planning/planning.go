@@ -31,8 +31,9 @@ type Place struct {
 	Room   string   `json:"room,omitempty" jsonschema:"instead of x and y: a room, a wall of it (two corners next to each other) and along"`
 	Wall   []string `json:"wall,omitempty" jsonschema:"two corner points of the room that follow each other"`
 	Along  *float64 `json:"along,omitempty" jsonschema:"mm from the first of the two corners"`
-	// Opening is a window or door instead of all that: the middle above it, on the wall inside.
-	Opening string   `json:"opening,omitempty" jsonschema:"for a shutter motor, instead of all of the above: the window or door whose shutter it drives"`
+	// Opening is a window or door instead of all that: its upper edge on the wall inside, on the side of the drive, or
+	// in the middle as long as nobody has said the side.
+	Opening string   `json:"opening,omitempty" jsonschema:"for a shutter motor, instead of all of the above: the window or door whose shutter it drives; the place at its upper edge is assumed"`
 	Height  *float64 `json:"height,omitempty" jsonschema:"inside: mm above the finished floor; only a device on the ceiling can go without"`
 	Depth   *float64 `json:"depth,omitempty" jsonschema:"outside: mm below the terrain to the top of the line; leave out when not decided"`
 }
@@ -145,6 +146,9 @@ type editor struct {
 }
 
 var numbered = regexp.MustCompile(`\b(?:n|g|p|o|e|sys)-plan(?:ning)?(?:-end)?-(\d+)\b`)
+
+// WayNotDrawn is the property of a line that is straight only because nobody has said yet where it goes.
+const WayNotDrawn = "core.way_not_drawn"
 
 // OpenEnd begins the id of the neutral end of a planned line: a place, not a device somebody chose.
 const OpenEnd = "n-plan-end-"
@@ -469,7 +473,7 @@ func (e *editor) locate(p Place) (spot, error) {
 	return s, nil
 }
 
-// above is the place in the middle of the upper edge of a window, on the wall inside.
+// above is a place at the upper edge of a window, on the wall inside: on the side of the drive, else in the middle.
 func (e *editor) above(p Place) (spot, error) {
 	i := slices.IndexFunc(e.g.Openings, func(o *geometry.Opening) bool { return o.ID == p.Opening })
 	if i < 0 {
@@ -492,8 +496,21 @@ func (e *editor) above(p Place) (spot, error) {
 		height := plane.R1(*o.SillHeight.Value + *o.Height.Value)
 		p.Height = &height
 	}
-	middle := face[0].Plan().Add(0.5, face[1].Plan().Sub(face[0].Plan()))
-	return e.locate(Place{Storey: o.Storey, X: &middle[0], Y: &middle[1], Height: p.Height})
+	outer := o.QuadOutside
+	if o.Rooms[0] == nil {
+		outer = o.QuadInside
+	}
+	start, along, share := face[0].Plan(), face[1].Plan().Sub(face[0].Plan()), 0.5
+	if s := geometry.Shutters(e.b)[p.Opening]; s != nil && s.Side != "" {
+		// whoever looks out from inside has the right hand on this side
+		out := outer[0].Plan().Sub(start)
+		share = 0
+		if rightwards := along.Dot(plane.P2{out[1], -out[0]}) > 0; rightwards == (s.Side == "right") {
+			share = 1
+		}
+	}
+	place := start.Add(share, along)
+	return e.locate(Place{Storey: o.Storey, X: &place[0], Y: &place[1], Height: p.Height})
 }
 
 // put writes a point or a node at a spot: its placement and what is known of it.
@@ -784,6 +801,11 @@ func (e *editor) line(l *Line, done *Done) error {
 		default:
 			return fault.New(fault.Usage, "clear", "only name, size and conduit can be emptied")
 		}
+	}
+	if len(l.Via) > 0 {
+		delete(props, WayNotDrawn)
+	} else if l.From.Opening != "" || l.To.Opening != "" { // somebody named two ends, and nobody the way between them
+		props[WayNotDrawn] = true
 	}
 	delete(segment, "props")
 	if len(props) > 0 {

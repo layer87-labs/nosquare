@@ -10,11 +10,15 @@ import (
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/i18n"
+	"github.com/layer87-labs/nosquare/observation"
 	"github.com/layer87-labs/nosquare/survey"
 )
 
 // Note is shown wherever a plan is shown, printed or handed out.
 const Note = "A planning aid, not a design: dimensions are not guaranteed and nothing is sized or checked against any standard. Have electrical, gas and structural work checked by a professional, and look for lines before you drill or dig."
+
+// straight is said of a line whose way nobody has drawn yet, wherever its length is shown.
+const straight = "straight line only, way not drawn yet"
 
 // Run is one planned line.
 type Run struct {
@@ -28,6 +32,9 @@ type Run struct {
 	To      string  `json:"to"`
 	Metres  float64 `json:"metres"` // as drawn, without any reserve
 	Known   bool    `json:"known"`  // false: an end or a point has no place yet, or a storey no height
+	// Straight is a line whose way nobody has drawn yet: Metres is the distance of its ends, and the cable will be longer.
+	Straight bool   `json:"way_not_drawn,omitempty"`
+	Remark   string `json:"remark,omitempty"` // that in words
 }
 
 // Piece is one planned device.
@@ -37,6 +44,8 @@ type Piece struct {
 	Type  string `json:"type"`
 	Kind  string `json:"kind"`
 	Where string `json:"where,omitempty"`
+	// Assumed is a place the program chose, because only the window was named.
+	Assumed bool `json:"place_assumed,omitempty"`
 }
 
 // Sum is one line of the material of a plan.
@@ -44,6 +53,8 @@ type Sum struct {
 	What     string  `json:"what"`
 	Quantity float64 `json:"quantity"`
 	Unit     string  `json:"unit"` // m or pcs
+	// Straight is the sum of lines whose way nobody has drawn, apart from the others.
+	Straight bool `json:"way_not_drawn,omitempty"`
 }
 
 // Plan is everything that is planned in a building.
@@ -112,7 +123,11 @@ func List(b *building.Building, g *geometry.Geometry, lang string) Plan {
 			lengths[x.ID] = x
 		}
 	}
-	sums := map[[2]string]float64{}
+	type item struct {
+		what, unit string
+		straight   bool
+	}
+	sums := map[item]float64{}
 	for _, system := range b.Systems {
 		for _, x := range system.Segments {
 			if x.State != building.Planned {
@@ -121,11 +136,14 @@ func List(b *building.Building, g *geometry.Geometry, lang string) Plan {
 			run := Run{ID: x.ID, Name: cmp.Or(x.Names[i18n.Language(lang)], value(x.Name)), Type: x.Type, Kind: kind(x.Type, "segment"),
 				From: called(node(x.From)), To: called(node(x.To)), Size: size(x.Props["core.size"])}
 			run.Conduit, _ = x.Props["site.conduit"].(string)
+			if run.Straight, _ = x.Props[WayNotDrawn].(bool); run.Straight {
+				run.Remark = i18n.T(lang, straight)
+			}
 			if derived := lengths[x.ID]; derived != nil && !rises(floating.Along(derived)) {
 				run.Metres, run.Known = math.Round(derived.Length/10)/100, true
-				sums[[2]string{strings.TrimSpace(run.Kind + " " + run.Size), "m"}] += run.Metres
+				sums[item{strings.TrimSpace(run.Kind + " " + run.Size), "m", run.Straight}] += run.Metres
 				if run.Conduit != "" {
-					sums[[2]string{i18n.T(lang, "Empty conduit") + " " + run.Conduit, "m"}] += run.Metres
+					sums[item{i18n.T(lang, "Empty conduit") + " " + run.Conduit, "m", run.Straight}] += run.Metres
 				}
 			}
 			p.Lines = append(p.Lines, run)
@@ -142,7 +160,11 @@ func List(b *building.Building, g *geometry.Geometry, lang string) Plan {
 			if of, _ := n.Props[geometry.ShutterMotorOf].(string); windows[of] != "" {
 				piece.Where = strings.TrimPrefix(piece.Where+", "+windows[of], ", ")
 			}
-			sums[[2]string{piece.Kind, "pcs"}]++
+			if derived := nodes[n.ID]; n.Type == geometry.ShutterMotorType && (derived == nil || derived.Provenance != observation.Survey) {
+				piece.Assumed = true
+				piece.Where = strings.TrimPrefix(piece.Where+", "+i18n.T(lang, "place assumed"), ", ")
+			}
+			sums[item{piece.Kind, "pcs", false}]++
 			p.Devices = append(p.Devices, piece)
 		}
 	}
@@ -159,10 +181,13 @@ func List(b *building.Building, g *geometry.Geometry, lang string) Plan {
 		if f.Power != nil {
 			what += fmt.Sprintf(", %g W", *f.Power)
 		}
-		sums[[2]string{what, "pcs"}] += float64(f.Count)
+		sums[item{what, "pcs", false}] += float64(f.Count)
 	}
 	for key, n := range sums {
-		p.Material = append(p.Material, Sum{key[0], math.Round(n*100) / 100, key[1]})
+		if key.straight {
+			key.what += ", " + i18n.T(lang, straight)
+		}
+		p.Material = append(p.Material, Sum{key.what, math.Round(n*100) / 100, key.unit, key.straight})
 	}
 	slices.SortFunc(p.Material, func(a, b Sum) int { return cmp.Or(cmp.Compare(a.Unit, b.Unit), cmp.Compare(a.What, b.What)) })
 	return p

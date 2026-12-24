@@ -45,7 +45,7 @@ func TestMakeAShutterElectric(t *testing.T) {
 		t.Fatalf("%+v", motor)
 	}
 	plan := planning.List(b, r.Geometry, "de")
-	if len(plan.Lines) != 1 || !slices.ContainsFunc(plan.Material, func(s planning.Sum) bool { return s.What == "Rollladenmotor" && s.Quantity == 1 }) || !strings.Contains(plan.Note, "Fachkraft") || len(plan.Devices) != 1 || plan.Devices[0].Where != "Küche, Nr. 15 auf dem Messblatt" {
+	if len(plan.Lines) != 1 || !slices.ContainsFunc(plan.Material, func(s planning.Sum) bool { return s.What == "Rollladenmotor" && s.Quantity == 1 }) || !strings.Contains(plan.Note, "Fachkraft") || len(plan.Devices) != 1 || plan.Devices[0].Where != "Küche, Nr. 15 auf dem Messblatt, Platz angenommen" || !plan.Devices[0].Assumed {
 		t.Errorf("%+v", plan)
 	}
 	if s := geometry.Shutters(b)[kitchen]; s.Drive != "belt" {
@@ -118,4 +118,63 @@ func TestAMotorNeedsAShutterAtAWindow(t *testing.T) {
 	given := motor(kitchen)
 	given.Device.Height = ptr(2300)
 	apply(t, unknown, given)
+}
+
+func TestTheMotorIsOnTheSideOfTheDrive(t *testing.T) {
+	// the kitchen lies north of its south window: looking out, the left hand points east
+	for side, x := range map[string]float64{"left": 9540, "right": 7780} {
+		files := withShutters(t)
+		files["observations/side.jsonl"] = []byte(`{"id": "o-side-1", "kind": "property", "target": "op-kitchen-south", "param": "core.shutter_side", "value": "` + side + `", "source": "statement"}` + "\n")
+		planned, done := apply(t, files, planning.Request{Device: &planning.Device{Type: geometry.ShutterMotorType, Place: planning.Place{Opening: kitchen}}})
+		_, r := derive(t, planned)
+		for _, s := range r.Geometry.Systems {
+			for _, n := range s.Nodes {
+				if n.ID == done.Created[0] && (n.Position[0] != x || n.Position[1] != 360) {
+					t.Errorf("%s: %v", side, n.Position)
+				}
+			}
+		}
+	}
+}
+
+// Threat: somebody buys as much cable as the straight line is long.
+func TestAWayNobodyHasDrawnIsNoLengthOfCable(t *testing.T) {
+	files := withShutters(t)
+	b, _ := derive(t, files)
+	drawn := planning.Line{Type: "elec:cable", From: planning.End{Node: "n-board"}, To: planning.End{Type: "elec:socket", Place: wall(b, "r-kitchen", 500, 300)}}
+	files, _ = apply(t, files, planning.Request{Line: &drawn})
+	open := planning.Line{Type: "elec:cable", From: planning.End{Node: "n-board"}, To: planning.End{Type: geometry.ShutterMotorType, Place: planning.Place{Opening: kitchen}}}
+	files, done := apply(t, files, planning.Request{Line: &open})
+	b, r := derive(t, files)
+	plan := planning.List(b, r.Geometry, "en")
+	const note = "straight line only, way not drawn yet"
+	cables := map[string]float64{}
+	for _, s := range plan.Material {
+		if s.Unit == "m" {
+			cables[s.What] = s.Quantity
+		}
+	}
+	metres := map[bool]float64{}
+	for _, l := range plan.Lines {
+		if metres[l.Straight] = l.Metres; l.Straight != (l.ID == done.Created[0]) || l.Straight != (l.Remark == note) {
+			t.Errorf("%+v", l)
+		}
+	}
+	if len(cables) != 2 || cables["Cable"] != metres[false] || cables["Cable, "+note] != metres[true] || metres[true] == 0 {
+		t.Errorf("%v, lines %v", cables, metres)
+	}
+
+	// a new name says nothing about the way, a point on it does
+	from, to := ends(t, files, done.Created[0])
+	again := planning.Line{ID: done.Created[0], Type: "elec:cable", Name: "Shutter", From: planning.End{Node: from}, To: planning.End{Node: to}}
+	for _, via := range [][]planning.Place{nil, {wall(b, "r-kitchen", 500, 2300)}} {
+		again.Via = via
+		files, _ = apply(t, files, planning.Request{Line: &again})
+		b, r = derive(t, files)
+		for _, l := range planning.List(b, r.Geometry, "en").Lines {
+			if l.ID == done.Created[0] && l.Straight != (len(via) == 0) {
+				t.Errorf("%d points: %+v", len(via), l)
+			}
+		}
+	}
 }

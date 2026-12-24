@@ -33,7 +33,11 @@ func plannedListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string)
 		}
 		var lines []string
 		for _, r := range list.Lines {
-			lines = append(lines, fmt.Sprintf("%s  %s %s  %s → %s  %.2f m", r.ID, r.Kind, r.Size, r.From, r.To, r.Metres))
+			text := fmt.Sprintf("%s  %s %s  %s → %s  %.2f m", r.ID, r.Kind, r.Size, r.From, r.To, r.Metres)
+			if r.Remark != "" {
+				text += " (" + r.Remark + ")"
+			}
+			lines = append(lines, text)
 		}
 		for _, p := range list.Devices {
 			lines = append(lines, fmt.Sprintf("%s  %s %s", p.ID, p.Kind, p.Where))
