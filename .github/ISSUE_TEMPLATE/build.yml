@@ -1,0 +1,38 @@
+name: I would like to build something
+description: You want to write the code or the texts yourself
+labels: [enhancement, proposal]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Great! Ask first when it is more than a small fix, so that your time is not lost. We may say no when it makes Nosquare more complicated, and we say so before you start. For a small fix, open a pull request right away.
+
+        Please no data of a real building.
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like to build?
+    validations: {required: true}
+  - type: textarea
+    id: who
+    attributes:
+      label: Who needs it, and when?
+      description: Think of a person in a situation. "Everybody" is rarely right.
+    validations: {required: true}
+  - type: textarea
+    id: small
+    attributes:
+      label: How small can the first version be?
+      description: The smallest thing that already helps somebody. The rest can follow, or turn out not to be needed.
+    validations: {required: true}
+  - type: textarea
+    id: open
+    attributes:
+      label: What are you unsure about?
+  - type: checkboxes
+    id: read
+    attributes:
+      label: Before you start
+      options:
+        - label: I have read [how to contribute](https://github.com/layer87-labs/nosquare/blob/main/CONTRIBUTING.md) and, if people will see it, [how Nosquare looks and speaks](https://github.com/layer87-labs/nosquare/blob/main/docs/design.md)
+          required: true
