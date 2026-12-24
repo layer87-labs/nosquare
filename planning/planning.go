@@ -25,12 +25,12 @@ import (
 // Without a storey and a room the place is on the plot.
 type Place struct {
 	Storey string   `json:"storey,omitempty" jsonschema:"storey id; empty: on the plot, outside"`
-	X      float64  `json:"x,omitempty" jsonschema:"mm, in the plan coordinates of the building, as the points of read_model have them"`
-	Y      float64  `json:"y,omitempty" jsonschema:"mm"`
+	X      *float64 `json:"x,omitempty" jsonschema:"mm, in the plan coordinates of the building, as the points of read_model have them"`
+	Y      *float64 `json:"y,omitempty" jsonschema:"mm"`
 	Room   string   `json:"room,omitempty" jsonschema:"instead of x and y: a room, a wall of it (two corners next to each other) and along"`
 	Wall   []string `json:"wall,omitempty" jsonschema:"two corner points of the room that follow each other"`
-	Along  float64  `json:"along,omitempty" jsonschema:"mm from the first of the two corners"`
-	Height *float64 `json:"height,omitempty" jsonschema:"inside: mm above the finished floor"`
+	Along  *float64 `json:"along,omitempty" jsonschema:"mm from the first of the two corners"`
+	Height *float64 `json:"height,omitempty" jsonschema:"inside: mm above the finished floor; only a device on the ceiling can go without"`
 	Depth  *float64 `json:"depth,omitempty" jsonschema:"outside: mm below the terrain to the top of the line; leave out when not decided"`
 }
 
@@ -93,7 +93,6 @@ const (
 	sigmaPlanned = 20.0
 	sigmaGarden  = 50.0
 	sigmaBuilt   = 10.0
-	usualHeight  = 300.0
 	journal      = "observations/planning.jsonl"
 )
 
@@ -362,8 +361,8 @@ type spot struct {
 
 // locate finds the wall a wanted place belongs to.
 func (e *editor) locate(p Place) (spot, error) {
-	s := spot{height: p.Height, ground: p.Depth, at: plane.P2{p.X, p.Y}}
-	for _, v := range []*float64{p.Height, p.Depth, &p.X, &p.Y, &p.Along} {
+	s := spot{height: p.Height, ground: p.Depth}
+	for _, v := range []*float64{p.Height, p.Depth, p.X, p.Y, p.Along} {
 		if v != nil && (math.IsNaN(*v) || math.Abs(*v) > 1e7) {
 			return s, fault.New(fault.Usage, "", "a number is out of range")
 		}
@@ -372,6 +371,9 @@ func (e *editor) locate(p Place) (spot, error) {
 		room := e.b.Room(p.Room)
 		if room == nil || len(p.Wall) != 2 {
 			return s, fault.New(fault.Ref, p.Room, "give a room of the building and two corners of one of its walls")
+		}
+		if p.Along == nil {
+			return s, fault.New(fault.Usage, p.Room, "a place at a wall needs along, the distance from the first of the two corners")
 		}
 		i := slices.Index(room.Boundary, p.Wall[0])
 		j := slices.Index(room.Boundary, p.Wall[1])
@@ -382,16 +384,20 @@ func (e *editor) locate(p Place) (spot, error) {
 		if (i+1)%n != j {
 			i, j = j, i
 		}
-		s.room, s.wall, s.along = p.Room, [2]string{room.Boundary[i], room.Boundary[j]}, p.Along
+		s.room, s.wall, s.along = p.Room, [2]string{room.Boundary[i], room.Boundary[j]}, *p.Along
 		if p.Wall[0] != room.Boundary[i] { // along was counted from the other corner
 			a, ok := e.points[s.wall[0]]
 			c, ok2 := e.points[s.wall[1]]
 			if ok && ok2 {
-				s.along = plane.Dist(a, c) - p.Along
+				s.along = plane.Dist(a, c) - *p.Along
 			}
 		}
 		return s, nil
 	}
+	if p.X == nil || p.Y == nil {
+		return s, fault.New(fault.Usage, "", "a place needs x and y, or a room, a wall of it and along")
+	}
+	s.at = plane.P2{*p.X, *p.Y}
 	if p.Storey == "" {
 		if e.b.Plot == nil {
 			return s, fault.New(fault.Usage, "", "the building has no plot; give the storey of the place")
@@ -444,13 +450,14 @@ func (e *editor) locate(p Place) (spot, error) {
 func (e *editor) put(id string, s spot, ceiling bool) (placement map[string]any, err error) {
 	if s.room != "" {
 		placement = map[string]any{"host": map[string]any{"room": s.room, "edge": []string{s.wall[0], s.wall[1]}}, "anchor": s.wall[0]}
-		height := usualHeight
-		if ceiling {
-			placement["from"], height = "ceiling", 0
-		}
-		if s.height != nil {
+		height := 0.0
+		switch {
+		case s.height != nil:
 			height = *s.height
-			delete(placement, "from")
+		case ceiling:
+			placement["from"] = "ceiling"
+		default:
+			return nil, fault.New(fault.Usage, s.room, "a place in a room needs a height above the floor")
 		}
 		return placement, e.observe(map[string]any{"kind": "position", "target": id, "along": s.along, "height": height,
 			"depth": s.depth, "sigma": sigmaPlanned, "source": "plan"})
