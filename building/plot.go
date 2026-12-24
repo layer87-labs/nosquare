@@ -13,10 +13,19 @@ type Plot struct {
 	ID string `json:"id"`
 	Named
 	Boundary []string   `json:"boundary"`
+	Hints    *Hints     `json:"hints"`
 	Points   []*Point   `json:"-"`
 	Elements []*Element `json:"-"` // later ones lie on top of earlier ones
 	// Observations say where the points are and how high the terrain is there.
 	Observations []*observation.Observation `json:"-"`
+}
+
+// Hints are the limits for hints about lines in the ground, chosen by the people of this plot. There are no built-in ones.
+type Hints struct {
+	// Depth in mm below which a line is called shallow, by type of line, type of system or its first part (elec).
+	Depth map[string]float64 `json:"depth"`
+	// FromTree is the distance in mm below which a line is called close to a tree.
+	FromTree float64 `json:"from_tree"`
 }
 
 // takeOutside moves the observations about places on the plot away from those of the house, which they do not change.
