@@ -32,7 +32,7 @@ nosquare --version
 The format of the files can still change. For a building you care about, install a fixed version and update on purpose:
 
 ```sh
-go install github.com/layer87-labs/nosquare/cmd/nosquare@v0.3.0
+go install github.com/layer87-labs/nosquare/cmd/nosquare@v0.4.0
 ```
 
 The building says in `nosquare.yaml` which versions it works with. Another version refuses to touch it.

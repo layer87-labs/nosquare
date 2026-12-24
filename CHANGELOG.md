@@ -2,30 +2,46 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
-## Unreleased
+## 0.4.0 (2026-12-24)
 
-- The list of versions shows the latest three, the older ones on demand. A version without a message says what it has changed, e.g. "New: 2 rooms, 3 openings".
-- What lies here: tap the place in a plan of the plot that shows the lines, instead of looking for it in a list of points. The answer counts in how exactly the place can be hit at that zoom, and the plan marks it, also when it was measured with a tape. The lists are still there, one tap away.
+The browser is enough: measure rooms, fill distribution boards and look up what lies in the ground without an AI client. The format of a building is the same. What a server has to do stands in [Upgrade and rollback](docs/operations.md#upgrade-and-rollback).
+
+### Without an AI client
+
 - Rooms can be added without an AI client: name, width, depth and height are enough, doors, windows and an L shape are possible, and the new room shares a wall with one that is there or stands above it. Then follows its measuring sheet, and every measurement takes the place of a rough size.
-- Drawings: the choice of a drawing shows a small picture of each kind for this very building. They are made in one go when somebody scrolls to them, and kept.
-- A colour in a type of your own has to be written as `#rgb` or `#rrggbb`; drawings take grey for anything else. Until now it got into SVG files as it was written, markup included.
 - Distribution boards can be entered and changed in the browser, on a phone in front of the open box: rows, devices with big keys, saved as one version. A breaker without a known purpose becomes a question on the to-do list. Without an AI client.
 - The page of a building begins with the three things most people come for: measure rooms, record a line, look up a fuse. An empty building shows the first three steps instead. Uploading files moved to the settings.
-- An AI client can begin a circuit or a network of pipes with `edit_model` (`kind: system`). Before, a building that was created on the server could get neither a distribution board nor a cable. Devices that are dictated without their place go on in the next row when one is full.
-- Walls of the lowest storeys are drawn when the height of the next storey is not known yet, as after entering a floor plan.
-- A room keeps its area from the plan when the room next door is measured; until now the bill of quantities left it out.
+- Empty pages say what to do next, buttons and links are large enough for a finger, downloads are named after the building, and going back to a version says so in the list of versions.
+
+### What lies here
+
+- What lies here: tap the place in a plan of the plot that shows the lines, instead of looking for it in a list of points. The answer counts in how exactly the place can be hit at that zoom, and the plan marks it, also when it was measured with a tape. The lists are still there, one tap away.
 - What lies here: of a line with a point nobody measured, the part that is known is shown with its distance and depth, and the missing point is named. Before, one unmeasured point in the house took the place from the whole cable. The same in `nosquare dig` and in the 3D view; `geometry.json` has it under `site.unplaced`.
 - A click on a found line in the list of what lies in the ground selects it in the 3D view, also those a few metres on. Found lines in the garden are shown when the plot is shown alone.
 - What lies here: a line without a place is called by its circuit and where it leads, not just "cable".
-- The page that shows the values of a filled sheet says how a held value was read, also when nothing is known to compare it with.
-- When something cannot be stored, the reason is in the language of the person.
-- Administrators get a mail when somebody asks for access, once a day at most.
-- Signing in from the page of an invitation accepts it; there is no second button to find.
-- When a filled sheet brings no value that can be taken, the page no longer offers to store a version of nothing.
-- `read_model` lists the points of the plot, so an AI client can lay a line outside, and `write_board` asks for the rows of a box early.
+
+### Measuring
+
 - One wrong measurement no longer means repeating all six of a room. Of several that explain a contradiction equally well, `check`, the measuring sheet, the import and the to-do list name the one to repeat first, and recognise usual slips: "it would fit if it were 6030 mm: two digits swapped", also a metre too many or too few, a lost first digit and metres for centimetres. It stays a guess and changes no value. A value measured again with the same result is not asked for first again.
 - A first wall that was entered far too short (0.43 m for 4.31 m) no longer puts the blame on the wall opposite.
-- Empty pages say what to do next, buttons and links are large enough for a finger, downloads are named after the building, and going back to a version says so in the list of versions.
+- The page that shows the values of a filled sheet says how a held value was read, also when nothing is known to compare it with.
+- When a filled sheet brings no value that can be taken, the page no longer offers to store a version of nothing.
+- A room keeps its area from the plan when the room next door is measured; until now the bill of quantities left it out.
+
+### Server and AI clients
+
+- Administrators get a mail when somebody asks for access, once a day at most.
+- Signing in from the page of an invitation accepts it; there is no second button to find.
+- When something cannot be stored, the reason is in the language of the person.
+- The list of versions shows the latest three, the older ones on demand. A version without a message says what it has changed, e.g. "New: 2 rooms, 3 openings".
+- Drawings: the choice of a drawing shows a small picture of each kind for this very building. They are made in one go when somebody scrolls to them, and kept.
+- An AI client can begin a circuit or a network of pipes with `edit_model` (`kind: system`). Before, a building that was created on the server could get neither a distribution board nor a cable. Devices that are dictated without their place go on in the next row when one is full.
+- `read_model` lists the points of the plot, so an AI client can lay a line outside, and `write_board` asks for the rows of a box early.
+
+### Corrected
+
+- Walls of the lowest storeys are drawn when the height of the next storey is not known yet, as after entering a floor plan.
+- A colour in a type of your own has to be written as `#rgb` or `#rrggbb`; drawings take grey for anything else. Until now it got into SVG files as it was written, markup included.
 
 ## 0.3.0 (2026-12-24)
 

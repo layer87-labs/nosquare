@@ -83,7 +83,7 @@
   }
  ],
  "format": "nosquare-geometry",
- "generator": {"solver": "robust-3", "tool": "nosquare", "version": "0.3.0"},
+ "generator": {"solver": "robust-3", "tool": "nosquare", "version": "0.4.0"},
  "grid": [],
  "input_hash": "aa034e69b9d4175392f3e40f16ed15516e0009a2661448bc8ade6449e29ce1b6",
  "locale": "en",
