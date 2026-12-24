@@ -29,7 +29,7 @@ const (
 	messageIdle   = 30 * time.Second
 	messageValid  = 72 * time.Hour // then a mail that the relay did not take, whatever the address, has failed
 	deferredPause = 30 * time.Minute
-	deferredValid = 12 * time.Hour
+	deferredValid = 36 * time.Hour // longer than a day: a relay whose quota is used up often answers this way for everybody
 )
 
 // MessagesOfTheDay is the counter of the mails of messages. They do not count towards MailsOfTheDay, so a message takes
