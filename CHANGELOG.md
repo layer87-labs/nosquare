@@ -2,6 +2,16 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## Unreleased
+
+Planning: lay out lines and devices in the measured building before anything is built. There is no migration.
+
+- A page **Planning** per building: a floor plan per storey and of the plot to draw planned cables, pipes and ducts on, point by point, with the height or depth of each, and to place planned devices. Points can be moved, inserted and removed, with undo, on a computer and on a phone.
+- The lengths and the material of the planned part, hints where a planned line crosses or comes close to a recorded line, an opening, a structural member or a tree, and buttons to drop something or to record that it is built, with what was measured. Every step is a version.
+- The 3D view switches between existing, with plan and plan only; planned lines are dashed. Drawings draw the plan when asked (`--planned`, or the tick on the sheets page), dash-dotted with a note.
+- The same by command line (`nosquare planned list`, `nosquare planned apply`) and for AI clients (`read_plan`, `change_plan`).
+- It is a planning aid: nothing is sized or checked against a standard.
+
 ## 0.6.1 (2026-12-24)
 
 - The page of a building shows a still picture of the 3D view. A click opens the view over the whole window, on a computer in a new tab, with the name of the building as the way back. Tasks and picture stand side by side, and points not determined yet are a line below the name instead of a yellow box.

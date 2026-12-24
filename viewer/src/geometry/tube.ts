@@ -144,3 +144,28 @@ export function pushTube(mesh: Mesh, line: P3[], size: number[], sides = 8): num
   cap(ring, dirs[dirs.length - 1], true, path[path.length - 1][2]);
   return heights;
 }
+
+/** A line cut into dashes, so that what is only planned looks it, whatever the colour. */
+export function dashes(line: P3[], on = 220, off = 130): P3[][] {
+  const out: P3[][] = [];
+  let piece: P3[] = line.length ? [line[0]] : [];
+  let drawing = true;
+  let left = on;
+  for (let i = 0; i + 1 < line.length; i++) {
+    const b = line[i + 1];
+    let a = line[i];
+    let rest = length(sub(b, a));
+    while (rest > left) {
+      a = add(a, scale(unit(sub(b, a)), left));
+      rest -= left;
+      if (drawing) out.push([...piece, a]);
+      drawing = !drawing;
+      left = drawing ? on : off;
+      piece = [a];
+    }
+    left -= rest;
+    if (drawing) piece.push(b);
+  }
+  if (drawing && piece.length > 1) out.push(piece);
+  return out;
+}
