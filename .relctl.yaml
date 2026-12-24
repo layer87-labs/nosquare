@@ -1,0 +1,7 @@
+# https://github.com/layer87-labs/relctl
+# Several pull requests make one release. Each adds its line to the changelog under "Unreleased"; a pull request that the
+# workflow upkeep opens turns that into "## X.Y.Z — date". Only what is dated is released.
+version_scheme: changelog
+changelog_file: CHANGELOG.md
+tag_prefix: v
+production_branch: main

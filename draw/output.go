@@ -221,7 +221,7 @@ func PDF(out io.Writer, sheets ...*Sheet) error {
 const points = 72 / 25.4 // per mm
 
 func rgb(color string) uint32 {
-	value, _ := strconv.ParseUint(strings.TrimPrefix(color, "#"), 16, 32)
+	value, _ := strconv.ParseUint(strings.TrimPrefix(color, "#"), 16, 24)
 	return uint32(value)
 }
 

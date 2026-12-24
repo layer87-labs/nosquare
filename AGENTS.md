@@ -56,5 +56,5 @@ Tests of the server need PostgreSQL 18: `NOSQUARE_TEST_DATABASE_URL=postgres://â
 
 1. A test fails without the change. Run the tests of every package you touched.
 2. Files that are compared byte by byte: written again only on purpose, difference read.
-3. The documentation that describes the behaviour says what is true now. A line in `CHANGELOG.md` if users notice it.
+3. The documentation that describes the behaviour says what is true now. A line in `CHANGELOG.md` under `## Unreleased` if users notice it; never change the version yourself.
 4. The pull request says what you ran, what you looked at, and what you did not check.

@@ -21,6 +21,10 @@ Only the latest release gets fixes.
 
 A wrong dimension is a bug, not a security problem: please open an issue.
 
+## Known problems in what we use
+
+The released image is scanned every day. When a library, Go or the base image has a known problem and there is a version without it, that version is tested, merged and released without waiting for anybody. A problem that stays is an [issue](https://github.com/layer87-labs/nosquare/labels/security).
+
 ## Check a download
 
 Every release has `SHA256SUMS`, a signature of it and a signed provenance that says which commit and workflow built the files. No key is needed: the signature belongs to the release workflow of this repository.
@@ -30,8 +34,10 @@ sha256sum --check --ignore-missing SHA256SUMS      # macOS: shasum -a 256 --chec
 gh attestation verify <archive> --repo layer87-labs/nosquare
 cosign verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity-regexp '^https://github\.com/layer87-labs/nosquare/\.github/workflows/release\.yml@refs/tags/v'
+  --certificate-identity-regexp '^https://github\.com/layer87-labs/nosquare/\.github/workflows/release\.yml@refs/(heads/main|tags/v[0-9.]+)$'
 ```
+
+Releases up to 0.6.1 were signed for their tag, newer ones for `main`.
 
 On Windows, compare the output of `Get-FileHash <archive>` with the line in `SHA256SUMS`. [Running the server](docs/operations.md#image) says how to check the image and the chart.
 

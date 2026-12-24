@@ -27,7 +27,7 @@ npm --prefix viewer test
 - **The same input gives the same bytes**, on every system. No clock, no random order, no language model in the program.
 - **Domain packages** (`building`, `geometry`, `solve`, `draw`, ...) know no HTTP, no database and no file system.
 - **Texts are translated.** The English text is the key, German is in `internal/i18n/de.yaml`; a test fails when one is missing. You do not speak German? Say so in the pull request.
-- **Dependencies** are few, pure Go, permissively licensed and at least two weeks old. After a change run `go run ./internal/cmd/licenses`.
+- **Dependencies** are few, pure Go, permissively licensed and at least two weeks old. When something new comes in or a licence changes, run `go run ./internal/cmd/licenses`.
 
 ## What people see
 
@@ -54,7 +54,8 @@ NOSQUARE_MAIL_PREVIEW=/tmp/mails go test ./internal/server/mail -run Letters -co
 
 - One topic per pull request, with a sentence on why.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/): `fix(draw): ...`, `feat(survey): ...`.
-- Add a line to [CHANGELOG.md](CHANGELOG.md) when users notice the change.
+- Add a line to [CHANGELOG.md](CHANGELOG.md) under `## Unreleased` when users notice the change; put that heading on top if it is not there. Leave the version alone: it is set when a [release](docs/architecture.md#what-happens-without-a-person) is made.
+- A change of the database, or one that needs something from people who run a server, gets a paragraph under "Upgrade and rollback" in [docs/operations.md](docs/operations.md).
 - CI has to pass. It also looks for private data; `go run ./internal/cmd/privacy` does the same on your machine.
 
 Your contribution is licensed under the [Apache License 2.0](LICENSE), as section 5 of the licence says. There is nothing to sign.

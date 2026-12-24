@@ -117,7 +117,22 @@ go test ./...
 | Workflow | When | What |
 |---|---|---|
 | `ci` | pull requests, `main`, every week | formatting, vet, staticcheck, govulncheck, licences, private data; all tests on ARM and Windows, on Linux with the race detector, and every week or by hand on macOS; the server with PostgreSQL; 60 s per fuzz target; the viewer in a browser; the image with Docker Compose. A draft runs lint and the tests on ARM, a pull request with documentation only runs lint. `ci ok` is green when everything that this kind of change needs is green |
-| `ci`, started by hand | before a release | the same with ten minutes per fuzz target |
+| `ci`, started by hand | when somebody wants it | the same with ten minutes per fuzz target |
 | `site` | pull requests that touch the website | builds and tests it; it is published only when started by hand |
-| `release` | tag `v*` on `main` | `ci`, then programs, image and chart with signatures, and a draft of the release |
+| `merge` | after `ci` of a pull request by Dependabot | merges patch and minor versions when all checks are green |
+| `upkeep` | every day, and by hand | scans the released image, brings in new patch versions of Go, proposes releases |
+| `release` | a dated version on top of the changelog on `main` | `ci`, then programs, image and chart with signatures, at last the release with its tag |
 | `benchmark` | by hand | the numbers of the accuracy study |
+
+### What happens without a person
+
+The decisions are in `internal/cmd/upkeep`, a program without dependencies that always runs from `main`. No workflow with the right to write ever checks out or runs a pull request.
+
+- **Updates.** Dependabot opens a pull request, two weeks after a new version, at once for a security fix. `merge` merges it when all checks are green, every commit is signed by GitHub for Dependabot, and every changed line only moves a known part within its major version. Everything else gets the label `needs a person` and one sentence why: a major version, another action, a changed permission, a new direct dependency, `three` (it draws the picture), a red check. A new or changed licence makes the check of licences red.
+- **Go.** `go.mod` and the `Dockerfile` have to name the same version, so `upkeep` changes both, for patch versions.
+- **The released image** is scanned with grype, by its digest, together with the libraries in the viewer. All findings are in the security tab. If `main` no longer has one of them, a release follows. If a serious one is still on `main` three days after there is a fix, one issue says so, and closes itself.
+- **Releases.** Pull requests add their line to the changelog under `## Unreleased`. On Mondays, or by hand (Actions > upkeep > Run workflow), `upkeep` opens a pull request that dates the changelog and sets the version everywhere. [relctl](https://github.com/layer87-labs/relctl) reads the version from the commits since the last release: `feat` gives a minor version, everything else a patch. Before 1.0 a breaking change gives a minor version too. A patch release, or one that solves a known problem, merges by itself; one with new functions waits until somebody merges it. Then `release` does the rest, and relctl publishes with the text of the changelog.
+
+Why the changelog decides and not each merge: several pull requests make one release here, and its text is written by people. relctl has other flows for a release per merge.
+
+After a failed `release`, run it again. It publishes at the very end, so nothing is half released except an image or a chart without a release, which the next attempt replaces.

@@ -2,14 +2,19 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
-## 0.6.1 (2026-12-24)
+## Unreleased
+
+- Releases are signed for `main` instead of their tag. If you check signatures with the identity of the workflow, change it as [described](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#image).
+- The released image is scanned every day, and a known problem in one of its parts leads to a new release by itself.
+
+## 0.6.1 — 2026-12-24
 
 - The page of a building shows a still picture of the 3D view. A click opens the view over the whole window, on a computer in a new tab, with the name of the building as the way back. Tasks and picture stand side by side, and points not determined yet are a line below the name instead of a yellow box.
 - Links to the 3D view carry what is marked: from distribution boards, quantities, the to-do list and "What lies here", and new from each found line. The address of the full view follows what you look at, so it can be copied for people who are signed in.
 - Names of storeys are cut later in the 3D view.
 - On Linux the pages no longer take over a monospace font of the desktop.
 
-## 0.6.0 (2026-12-24)
+## 0.6.0 — 2026-12-24
 
 Rain water, from the roof to the garden. There is no migration, see [Upgrade and rollback](docs/operations.md#upgrade-and-rollback).
 
@@ -20,7 +25,7 @@ Rain water, from the roof to the garden. There is no migration, see [Upgrade and
 - The sheet with the trenches in section goes on in a second row instead of growing wider than any printer. The sheet for the door of a box with four rows fits on one page.
 - `geometry.json` is format 1.5: gutters have a `catchment` and a `fall`.
 
-## 0.5.1 (2026-12-24)
+## 0.5.1 — 2026-12-24
 
 Invitations can be followed. The update adds one migration, see [Upgrade and rollback](docs/operations.md#upgrade-and-rollback).
 
@@ -30,7 +35,7 @@ Invitations can be followed. The update adds one migration, see [Upgrade and rol
 - One address gets at most 3 invitations a day and 7 in 7 days, with or without an account, and at most 2 a day and 3 in 7 days from one inviter.
 - Erasing an account for good also removes its address from the list of mails.
 
-## 0.5.0 (2026-12-24)
+## 0.5.0 — 2026-12-24
 
 Everybody can sign up, if whoever runs the server wants that. Read [Open to everybody](docs/operations.md#open-to-everybody) before you switch, and [Upgrade and rollback](docs/operations.md#upgrade-and-rollback) for two new limits that hold for every server.
 
@@ -57,7 +62,7 @@ Everybody can sign up, if whoever runs the server wants that. Read [Open to ever
 - New accounts and single networks can no longer take all places for uploads, downloads and computations on an open server.
 - An account can make 3000 changes a day. Signing out other devices, removing members, taking back invitations and ending AI connections do not count.
 
-## 0.4.1 (2026-12-24)
+## 0.4.1 — 2026-12-24
 
 Corrections only.
 
@@ -67,7 +72,7 @@ Corrections only.
 - Room by hand: each door and window has its own frame, and the next one appears when it is asked for. Beside a wall of even thickness that was measured, the measured one counts and not the one typed.
 - Correcting only the note of a measurement no longer counts as measuring twice, which had put the value last among those to repeat.
 
-## 0.4.0 (2026-12-24)
+## 0.4.0 — 2026-12-24
 
 The browser is enough: measure rooms, fill distribution boards and look up what lies in the ground without an AI client. The format of a building is the same. What a server has to do stands in [Upgrade and rollback](docs/operations.md#upgrade-and-rollback).
 
@@ -109,7 +114,7 @@ The browser is enough: measure rooms, fill distribution boards and look up what 
 - Walls of the lowest storeys are drawn when the height of the next storey is not known yet, as after entering a floor plan.
 - A colour in a type of your own has to be written as `#rgb` or `#rrggbb`; drawings take grey for anything else. Until now it got into SVG files as it was written, markup included.
 
-## 0.3.0 (2026-12-24)
+## 0.3.0 — 2026-12-24
 
 The format of a building is the same, with new optional files: `model/plot.yaml`, `model/boards.yaml` and `model/found.yaml`. What 0.2.0 makes of them, and what a server has to do, stands in [Upgrade and rollback](docs/operations.md#upgrade-and-rollback).
 
@@ -151,7 +156,7 @@ The format of a building is the same, with new optional files: `model/plot.yaml`
 - `check` names a door or window that reaches far above the ceiling of its room, as a misread sill or height does.
 - `derived/geometry.json` has format 1.4: only additions, see docs/geometry-format.md.
 
-## 0.2.0 (2026-12-24)
+## 0.2.0 — 2026-12-24
 
 The format of a building is the same, with two new optional files: `model/fittings.yaml` and `todo.yaml`. 0.1.0 reads such a building without them. For a server see [Upgrade and rollback](docs/operations.md#upgrade-and-rollback).
 
@@ -166,7 +171,7 @@ The format of a building is the same, with two new optional files: `model/fittin
 - Server: an upload keeps every file of a building. In 0.1.0 a tar.gz archive lost the content of the records of measuring sheets (`sheets/`), and own types more than one directory below `types/` were missing; upload such a building once more. Zip archives kept the records. Files that do not belong to a building are now named after the upload.
 - Fixed: in rare cases areas were wrong without a message. An area with a very sharp tip could vanish, and outlines that touch in the origin of the building could give another result from run to run. The example buildings are not affected.
 
-## 0.1.0 (2026-12-24)
+## 0.1.0 — 2026-12-24
 
 First version.
 

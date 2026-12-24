@@ -11,8 +11,10 @@ Every release publishes `ghcr.io/layer87-labs/nosquare` for amd64 and arm64, wit
 ```sh
 cosign verify ghcr.io/layer87-labs/nosquare@sha256:... \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity-regexp '^https://github.com/layer87-labs/nosquare/\.github/workflows/release\.yml@refs/tags/v'
+  --certificate-identity-regexp '^https://github\.com/layer87-labs/nosquare/\.github/workflows/release\.yml@refs/(heads/main|tags/v[0-9.]+)$'
 ```
+
+Releases up to 0.6.1 were signed for their tag, newer ones for `main`, where the release workflow runs since then.
 
 For your own changes, build it: `docker build -t nosquare .` in the root of the repository. The licences of everything inside are in `/licenses` of the image.
 
@@ -299,6 +301,8 @@ Physical backups with write-ahead logs (CloudNativePG, pgBackRest) work as well;
 3. Check `/readyz` and the log.
 
 **Rollback:** set the old digest again. One release back always works, because migrations of a release keep what the one before needs. There are no migrations backwards; further back means restoring a backup. Results of the computation belong to a version of the core and are computed again on demand.
+
+A version that is not named here needs nothing, neither for the upgrade nor for the way back. Patch releases can come at any time: when a part of the image has a known problem and there is a version without it, a release follows by itself. The image is scanned every day.
 
 **From 0.6.0 to 0.6.1:** nothing to do; the same holds for the way back.
 

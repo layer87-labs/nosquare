@@ -1,0 +1,150 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// place is a line that carries the version. In a glob, a last part behind /**/ is looked for in every folder below.
+type place struct{ glob, line string }
+
+var places = []place{
+	{"version.go", "\tVersion         = \"%s\"\n"},
+	{"viewer/package.json", "\n  \"version\": \"%s\",\n"},
+	{"viewer/package-lock.json", "\n  \"version\": \"%s\",\n"},
+	{"viewer/package-lock.json", "\n    \"\": {\n      \"name\": \"@nosquare/viewer\",\n      \"version\": \"%s\",\n"},
+	{"site/package.json", "\n  \"version\": \"%s\",\n"},
+	{"site/package-lock.json", "\n  \"version\": \"%s\",\n"},
+	{"site/package-lock.json", "\n    \"\": {\n      \"name\": \"@nosquare/site\",\n      \"version\": \"%s\",\n"},
+	{"deploy/helm/nosquare/Chart.yaml", "\nversion: %s\n"},
+	{"deploy/helm/nosquare/Chart.yaml", "\nappVersion: \"%s\"\n"},
+	{"site/src/content/docs/guide/installation.md", "/cmd/nosquare@v%s\n"},
+	{"examples/**/derived/geometry.json", "\"tool\": \"nosquare\", \"version\": \"%s\"}"},
+	{"geometry/testdata/**/derived/geometry.json", "\"tool\": \"nosquare\", \"version\": \"%s\"}"},
+}
+
+// setVersion returns the files that carry the version, with the new one in them. It refuses to do half of it.
+func setVersion(root, from, to string) (map[string]string, error) {
+	changed := map[string]string{}
+	for _, p := range places {
+		files, err := find(root, p.glob)
+		if err != nil {
+			return nil, err
+		}
+		if len(files) == 0 {
+			return nil, fmt.Errorf("%s: no such file", p.glob)
+		}
+		for _, file := range files {
+			text, read := changed[file]
+			if !read {
+				data, err := os.ReadFile(filepath.Join(root, file))
+				if err != nil {
+					return nil, err
+				}
+				text = string(data)
+			}
+			old := fmt.Sprintf(p.line, from)
+			if n := strings.Count(text, old); n != 1 {
+				return nil, fmt.Errorf("%s: %q stands there %d times, not once", file, old, n)
+			}
+			changed[file] = strings.Replace(text, old, fmt.Sprintf(p.line, to), 1)
+		}
+	}
+	return changed, nil
+}
+
+func find(root, glob string) ([]string, error) {
+	base, end, deep := strings.Cut(glob, "/**/")
+	if !deep {
+		return []string{glob}, nil
+	}
+	var files []string
+	err := fs.WalkDir(os.DirFS(root), base, func(path string, _ fs.DirEntry, err error) error {
+		if err == nil && strings.HasSuffix(path, "/"+end) {
+			files = append(files, path)
+		}
+		return err
+	})
+	return files, err
+}
+
+const unreleased = "## Unreleased"
+
+var (
+	heading = regexp.MustCompile(`(?m)^## .*$`)
+	dated   = regexp.MustCompile(`^## (\d+\.\d+\.\d+) — \d{4}-\d{2}-\d{2}$`)
+)
+
+// split takes the changelog apart: what stands before the first version, what waits to be released, what was released.
+func split(changelog string) (before, waiting, released string) {
+	at := heading.FindAllStringIndex(changelog, 2)
+	if len(at) == 0 {
+		return changelog, "", ""
+	}
+	before, released = changelog[:at[0][0]], changelog[at[0][0]:]
+	if changelog[at[0][0]:at[0][1]] != unreleased {
+		return before, "", released
+	}
+	waiting, released = changelog[at[0][1]:], ""
+	if len(at) > 1 {
+		waiting, released = changelog[at[0][1]:at[1][0]], changelog[at[1][0]:]
+	}
+	return before, strings.TrimSpace(waiting), released
+}
+
+// dateChangelog makes a release out of what is waiting, with a note about security in front if there is one.
+func dateChangelog(changelog, version, day, note string) (string, error) {
+	before, waiting, released := split(changelog)
+	text := strings.TrimSpace(strings.TrimSpace(note) + "\n\n" + waiting)
+	if text == "" {
+		return "", errors.New("the changelog has nothing to release")
+	}
+	return before + "## " + version + " — " + day + "\n\n" + text + "\n\n" + released, nil
+}
+
+// topRelease returns the version on top of the changelog, or "" while it is not dated.
+func topRelease(changelog string) string {
+	if m := dated.FindStringSubmatch(heading.FindString(changelog)); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+type version [3]int
+
+func parseVersion(text string) (version, error) {
+	var v version
+	parts := strings.Split(text, ".")
+	if len(parts) != 3 {
+		return v, fmt.Errorf("%q is no version", text)
+	}
+	for i, part := range parts {
+		n, err := strconv.Atoi(part)
+		if err != nil || n < 0 || strconv.Itoa(n) != part {
+			return v, fmt.Errorf("%q is no version", text)
+		}
+		v[i] = n
+	}
+	return v, nil
+}
+
+func (v version) String() string { return fmt.Sprintf("%d.%d.%d", v[0], v[1], v[2]) }
+
+// next checks the version the commits ask for. Before 1.0 a breaking change makes a new minor version; the step to 1.0
+// is taken by a person who asks for that version.
+func next(current, asked version) (version, error) {
+	if slices.Compare(asked[:], current[:]) <= 0 {
+		return asked, fmt.Errorf("%s does not follow %s", asked, current)
+	}
+	if current[0] == 0 && asked[0] == 1 {
+		return version{0, current[1] + 1, 0}, nil
+	}
+	return asked, nil
+}

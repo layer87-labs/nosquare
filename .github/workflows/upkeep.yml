@@ -1,0 +1,138 @@
+name: upkeep
+
+# What nobody should have to think of. Every day: is there a known problem in the released image that main no longer has?
+# Then there is a release. Is there one that stays? Then there is one issue. Is there a new patch version of Go? Then it
+# comes in. On Mondays, and by hand, what has gathered in the changelog is proposed as a release.
+on:
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release this version (empty - the commits decide)
+
+permissions: {}
+
+concurrency:
+  group: upkeep
+
+jobs:
+  # Reads only. It builds and runs what is on main.
+  look:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write # results in the security tab
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: anchore/scan-action/download-grype@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        id: grype
+      - name: The released image and the libraries of the viewer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GRYPE: ${{ steps.grype.outputs.cmd }}
+          IMAGE: ghcr.io/${{ github.repository }}
+        run: |
+          cd "$RUNNER_TEMP" && mkdir released main && cd "$GITHUB_WORKSPACE"
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          digest=$(docker buildx imagetools inspect "$IMAGE:${tag#v}" --format '{{.Manifest.Digest}}')
+          echo "$tag is $IMAGE@$digest" | tee -a "$GITHUB_STEP_SUMMARY"
+          git show "$tag:viewer/package-lock.json" > "$RUNNER_TEMP/released/package-lock.json"
+          "$GRYPE" "registry:$IMAGE@$digest" -o "json=$RUNNER_TEMP/released/image.json" -o "sarif=$RUNNER_TEMP/released/image.sarif"
+          "$GRYPE" "file:$RUNNER_TEMP/released/package-lock.json" -o "json=$RUNNER_TEMP/released/viewer.json"
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/released/image.sarif
+          category: released-image
+      - name: The same on main, if there is anything to compare
+        env:
+          GRYPE: ${{ steps.grype.outputs.cmd }}
+        run: |
+          cd "$RUNNER_TEMP" && cp released/image.json released/viewer.json main/ && cd "$GITHUB_WORKSPACE"
+          if jq -es 'any(.[].matches[]; .vulnerability.fix.state == "fixed")' "$RUNNER_TEMP/released/image.json" "$RUNNER_TEMP/released/viewer.json"; then
+            docker build --quiet --tag nosquare:main .
+            "$GRYPE" docker:nosquare:main -o "json=$RUNNER_TEMP/main/image.json"
+            "$GRYPE" file:viewer/package-lock.json -o "json=$RUNNER_TEMP/main/viewer.json"
+          fi
+          go run ./internal/cmd/upkeep compare \
+            -released "$RUNNER_TEMP/released/image.json,$RUNNER_TEMP/released/viewer.json" \
+            -main "$RUNNER_TEMP/main/image.json,$RUNNER_TEMP/main/viewer.json"
+          cat solved.md open.md | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir "$RUNNER_TEMP/report" && mv solved.md open.md "$RUNNER_TEMP/report/"
+      - id: when
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ] || [ -s "$RUNNER_TEMP/report/solved.md" ] || [ "$(date -u +%u)" = 1 ]; then
+            if [ -s "$RUNNER_TEMP/report/solved.md" ] || go run ./internal/cmd/upkeep waiting; then echo "release=true" >> "$GITHUB_OUTPUT"; fi
+          fi
+      - id: relctl
+        if: steps.when.outputs.release == 'true' && inputs.version == ''
+        uses: layer87-labs/relctl-action@795e23b8335ef8961417b6973c678c015882f77e # v1.2.3
+        with:
+          relctl-version: "2.12.1"
+          github-token: ${{ github.token }}
+          run: relctl release create --dry-run --version-scheme conventional-commits
+      - id: version
+        if: steps.when.outputs.release == 'true'
+        env:
+          VERSION: ${{ inputs.version || steps.relctl.outputs.RELCTL_VERSION }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: report
+          path: ${{ runner.temp }}/report
+          retention-days: 7
+
+  # Writes. It opens pull requests, waits for their checks, and merges what needs no person. A new version of Go comes in
+  # also when looking has failed.
+  act:
+    needs: look
+    if: "!cancelled() && github.ref == 'refs/heads/main'"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      checks: read
+      actions: write # start ci for the pull requests opened here, and the release
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go build -o "$RUNNER_TEMP/upkeep" ./internal/cmd/upkeep
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: needs.look.result == 'success'
+        with:
+          name: report
+          path: ${{ runner.temp }}/report
+      - if: needs.look.result == 'success'
+        run: '"$RUNNER_TEMP/upkeep" issue "$RUNNER_TEMP/report/open.md"'
+      - if: needs.look.outputs.version != ''
+        env:
+          VERSION: ${{ needs.look.outputs.version }}
+        run: '"$RUNNER_TEMP/upkeep" release -version "$VERSION" -note "$RUNNER_TEMP/report/solved.md"'
+      - if: "!cancelled()"
+        run: '"$RUNNER_TEMP/upkeep" go'
+      - if: "!cancelled()"
+        run: '"$RUNNER_TEMP/upkeep" merge -wait 75m'

@@ -57,7 +57,7 @@ rights granted to you under this License for this implementation of Go
 shall terminate as of the date such litigation is filed.
 
 ====================================================================================================
-github.com/google/jsonschema-go v0.4.3
+github.com/google/jsonschema-go
 ----------------------------------------------------------------------------------------------------
 
 MIT License
@@ -83,7 +83,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ====================================================================================================
-github.com/jackc/pgpassfile v1.0.0
+github.com/jackc/pgpassfile
 ----------------------------------------------------------------------------------------------------
 
 Copyright (c) 2019 Jack Christensen
@@ -110,7 +110,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ====================================================================================================
-github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761
+github.com/jackc/pgservicefile
 ----------------------------------------------------------------------------------------------------
 
 Copyright (c) 2020 Jack Christensen
@@ -137,7 +137,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ====================================================================================================
-github.com/jackc/pgx/v5 v5.13.0
+github.com/jackc/pgx/v5
 ----------------------------------------------------------------------------------------------------
 
 Copyright (c) 2013-2021 Jack Christensen
@@ -164,7 +164,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ====================================================================================================
-github.com/jackc/puddle/v2 v2.2.3
+github.com/jackc/puddle/v2
 ----------------------------------------------------------------------------------------------------
 
 Copyright (c) 2018 Jack Christensen
@@ -191,7 +191,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ====================================================================================================
-github.com/modelcontextprotocol/go-sdk v1.9.1
+github.com/modelcontextprotocol/go-sdk
 ----------------------------------------------------------------------------------------------------
 
 The MCP project is undergoing a licensing transition from the MIT License to the Apache License, Version 2.0 ("Apache-2.0"). All new code and specification contributions to the project are licensed under Apache-2.0. Documentation contributions (excluding specifications) are licensed under CC-BY-4.0.
@@ -412,7 +412,7 @@ CC-BY-4.0. See https://creativecommons.org/licenses/by/4.0/legalcode for
 the full license text.
 
 ====================================================================================================
-github.com/peterstace/simplefeatures v0.59.0
+github.com/peterstace/simplefeatures
 ----------------------------------------------------------------------------------------------------
 
 Copyright (c) 2019 the contributors.
@@ -442,7 +442,7 @@ Licensed under the Eclipse Distribution License 1.0
 See: https://github.com/locationtech/jts.
 
 ====================================================================================================
-github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
+github.com/santhosh-tekuri/jsonschema/v6
 ----------------------------------------------------------------------------------------------------
 
                                  Apache License
@@ -621,7 +621,7 @@ github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
       of your accepting any such warranty or additional liability.
 
 ====================================================================================================
-github.com/segmentio/asm v1.1.3
+github.com/segmentio/asm
 ----------------------------------------------------------------------------------------------------
 
 MIT License
@@ -647,7 +647,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ====================================================================================================
-github.com/segmentio/encoding v0.5.4
+github.com/segmentio/encoding
 ----------------------------------------------------------------------------------------------------
 
 MIT License
@@ -673,7 +673,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ====================================================================================================
-github.com/yosida95/uritemplate/v3 v3.0.2
+github.com/yosida95/uritemplate/v3
 ----------------------------------------------------------------------------------------------------
 
 Copyright (C) 2016, Kohei YOSHIDA <https://yosida95.com/>. All rights reserved.
@@ -703,7 +703,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ====================================================================================================
-go.yaml.in/yaml/v3 v3.0.6
+go.yaml.in/yaml/v3
 ----------------------------------------------------------------------------------------------------
 
 This project is covered by two different licenses: MIT and Apache.
@@ -772,7 +772,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ====================================================================================================
-golang.org/x/image v0.41.0
+golang.org/x/image
 ----------------------------------------------------------------------------------------------------
 
 Copyright 2009 The Go Authors.
@@ -828,7 +828,7 @@ rights granted to you under this License for this implementation of Go
 shall terminate as of the date such litigation is filed.
 
 ====================================================================================================
-golang.org/x/oauth2 v0.35.0
+golang.org/x/oauth2
 ----------------------------------------------------------------------------------------------------
 
 Copyright 2009 The Go Authors.
@@ -860,63 +860,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ====================================================================================================
-golang.org/x/sync v0.22.0
-----------------------------------------------------------------------------------------------------
-
-Copyright 2009 The Go Authors.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are
-met:
-
-   * Redistributions of source code must retain the above copyright
-notice, this list of conditions and the following disclaimer.
-   * Redistributions in binary form must reproduce the above
-copyright notice, this list of conditions and the following disclaimer
-in the documentation and/or other materials provided with the
-distribution.
-   * Neither the name of Google LLC nor the names of its
-contributors may be used to endorse or promote products derived from
-this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
-"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
-A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
-OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
-DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
-THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-----------------------------------------------------------------------------------------------------
-
-Additional IP Rights Grant (Patents)
-
-"This implementation" means the copyrightable works distributed by
-Google as part of the Go project.
-
-Google hereby grants to You a perpetual, worldwide, non-exclusive,
-no-charge, royalty-free, irrevocable (except as stated in this section)
-patent license to make, have made, use, offer to sell, sell, import,
-transfer and otherwise run, modify and propagate the contents of this
-implementation of Go, where such license applies only to those patent
-claims, both currently owned or controlled by Google and acquired in
-the future, licensable by Google that are necessarily infringed by this
-implementation of Go.  This grant does not include claims that would be
-infringed only as a consequence of further modification of this
-implementation.  If you or your agent or exclusive licensee institute or
-order or agree to the institution of patent litigation against any
-entity (including a cross-claim or counterclaim in a lawsuit) alleging
-that this implementation of Go or any code incorporated within this
-implementation of Go constitutes direct or contributory patent
-infringement, or inducement of patent infringement, then any patent
-rights granted to you under this License for this implementation of Go
-shall terminate as of the date such litigation is filed.
-
-====================================================================================================
-golang.org/x/sys v0.42.0
+golang.org/x/sync
 ----------------------------------------------------------------------------------------------------
 
 Copyright 2009 The Go Authors.
@@ -972,7 +916,7 @@ rights granted to you under this License for this implementation of Go
 shall terminate as of the date such litigation is filed.
 
 ====================================================================================================
-golang.org/x/text v0.41.0
+golang.org/x/sys
 ----------------------------------------------------------------------------------------------------
 
 Copyright 2009 The Go Authors.
@@ -1028,7 +972,7 @@ rights granted to you under this License for this implementation of Go
 shall terminate as of the date such litigation is filed.
 
 ====================================================================================================
-golang.org/x/time v0.15.0
+golang.org/x/text
 ----------------------------------------------------------------------------------------------------
 
 Copyright 2009 The Go Authors.
@@ -1084,7 +1028,63 @@ rights granted to you under this License for this implementation of Go
 shall terminate as of the date such litigation is filed.
 
 ====================================================================================================
-gonum.org/v1/gonum v0.18.0
+golang.org/x/time
+----------------------------------------------------------------------------------------------------
+
+Copyright 2009 The Go Authors.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * Neither the name of Google LLC nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+----------------------------------------------------------------------------------------------------
+
+Additional IP Rights Grant (Patents)
+
+"This implementation" means the copyrightable works distributed by
+Google as part of the Go project.
+
+Google hereby grants to You a perpetual, worldwide, non-exclusive,
+no-charge, royalty-free, irrevocable (except as stated in this section)
+patent license to make, have made, use, offer to sell, sell, import,
+transfer and otherwise run, modify and propagate the contents of this
+implementation of Go, where such license applies only to those patent
+claims, both currently owned or controlled by Google and acquired in
+the future, licensable by Google that are necessarily infringed by this
+implementation of Go.  This grant does not include claims that would be
+infringed only as a consequence of further modification of this
+implementation.  If you or your agent or exclusive licensee institute or
+order or agree to the institution of patent litigation against any
+entity (including a cross-claim or counterclaim in a lawsuit) alleging
+that this implementation of Go or any code incorporated within this
+implementation of Go constitutes direct or contributory patent
+infringement, or inducement of patent infringement, then any patent
+rights granted to you under this License for this implementation of Go
+shall terminate as of the date such litigation is filed.
+
+====================================================================================================
+gonum.org/v1/gonum
 ----------------------------------------------------------------------------------------------------
 
 Copyright ©2013 The Gonum Authors. All rights reserved.
