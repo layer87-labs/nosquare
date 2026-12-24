@@ -1,0 +1,38 @@
+object:
+  name: "Fridge"
+  names: {de: "Kühlschrank"}
+  type: "core:fridge"
+  note: "Stands free; doors 1 or 2, the lower one is the freezer; handles on the left as seen from the front, mirror changes sides"
+params:
+  - {name: "width", default: 600, min: 300, max: 3000}
+  - {name: "depth", default: 650, min: 300, max: 3000}
+  - {name: "height", default: 1850, min: 400, max: 3000}
+  - {name: "doors", default: 2, min: 1, max: 2}
+colors: {body: "light_grey", door: "white", handle: "metal"}
+parts:
+  - {name: "foot", shape: "box", at: [20, 20, 0], size: ["width - 40", "depth - 120", 40], color: "dark_grey"}
+  - {name: "body", shape: "box", at: [0, 0, 40], size: ["width", "depth - 80", "height - 40"], color: "body"}
+  - name: "freezer door"
+    shape: "board"
+    lies: "front"
+    at: [0, "depth - 80", 40]
+    size: ["width", "(doors - 1) * (height * 0.35 - 8)"]
+    thickness: 50
+    color: "door"
+  - name: "door"
+    shape: "board"
+    lies: "front"
+    at: [0, "depth - 80", "40 + (doors - 1) * height * 0.35"]
+    size: ["width", "height * (1 - (doors - 1) * 0.35) - 40"]
+    thickness: 50
+    color: "door"
+  - name: "freezer handle"
+    shape: "box"
+    at: [35, "depth - 30", "height * 0.2"]
+    size: [20, 30, "(doors - 1) * height * 0.13"]
+    color: "handle"
+  - name: "handle"
+    shape: "box"
+    at: [35, "depth - 30", "height * 0.45"]
+    size: [20, 30, "height * 0.2"]
+    color: "handle"

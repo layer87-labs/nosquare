@@ -42,7 +42,7 @@ Strong colours belong to the house: water, power, heating. The page around it st
 
 **Type:** the font of the system. Pages: text 15 px, `h1` 22 px, `h2` 16 px, small 13 px; weights 400, 500 and 600. Fields are 16 px, otherwise phones zoom in.
 
-**Space:** 16 px between cards, 14 px inside a card, 8 px between buttons. Cards have 22 px of padding (16 px on a phone) and round corners of 12 px, buttons and fields 8 px. Pages are at most 1240 px wide, forms 400 to 860 px.
+**Space:** 16 px between cards, 14 px inside a card, 8 px between buttons. Cards have 22 px of padding (16 px on a phone) and round corners of 12 px, buttons and fields 8 px. Pages are at most 1240 px wide, forms 400 to 860 px. The planning page goes up to 1888 px, so that the plan has room, and the 3D view fills the window.
 
 | Part | Class | Notes |
 |---|---|---|

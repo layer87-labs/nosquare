@@ -6,6 +6,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 - Fixed: a storey whose height nobody has measured stopped every drawing ("has no elevation") as soon as a rafter or anything else belonged to it, and lines and parts of other storeys were counted to it. Everything else is drawn now, and the drawings name the storey and the stairs that lead to it.
 - Fixed: on such a storey, cables and pipes stay on their own floor, also on the planning page and in the 3D view. Drawings say how many lines of a circuit or network are missing and do not count their length. A planned line up to such a storey has no length in the material list, because nobody knows it. The 3D view no longer cuts the storey below away.
+- New furniture: a desk, a fridge and a chest of drawers. `nosquare object list` and AI clients offer them.
 - When nobody measured a size, the card in the 3D view says so below width, depth and height, for example of a piece of furniture that was only placed. "Position: read off a plan" makes clear that the first label is about the place. For devices, such as a socket or a basin, the card does not say yet where their size comes from. `nosquare object view` says it too, `object walls` also when the place on the wall or above the floor is a guess, and the table of `nosquare export csv` has a new column after the height, "Weakest source of width and height". The columns of the properties move one to the right; whoever reads the table by position has to adapt that.
 
 ## 0.8.0 — 2026-12-24
