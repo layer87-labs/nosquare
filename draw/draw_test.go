@@ -616,3 +616,19 @@ func TestLineToADeviceOfAnotherDisciplineNamesIt(t *testing.T) {
 	s := named(t, drawnOf(t, "detached-house", "systems", 50, "de"), "services-power-ground")
 	missing(t, "end of circuit 3", textsOf(s.Drawing, "S-ELEC-CIRCUIT"), "3", "Wärmepumpe, Innengerät")
 }
+
+// One room with a missing diagonal is how every survey starts. No storey has an outline then, so there is no site plan,
+// and the other drawings are made all the same.
+func TestAllDrawingsOfARoomThatIsHalfMeasured(t *testing.T) {
+	m := modelOf(t, load(t, "../geometry/testdata/room-without-diagonal"), "en", 0)
+	var titles []string
+	for _, s := range sheets(t, m, Request{Types: Types()}) {
+		titles = append(titles, s.Name)
+	}
+	if want := []string{"plan-ground", "section-a", "section-b", "elevation-1", "elevation-2", "elevation-3", "elevation-4", "room-a"}; !slices.Equal(titles, want) {
+		t.Errorf("drawings %q, want %q", titles, want)
+	}
+	if _, err := m.Count(Request{Types: []string{"site"}}); fault.CodeOf(err) != fault.Empty {
+		t.Errorf("a site plan without an outline: %v", err)
+	}
+}
