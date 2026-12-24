@@ -54,6 +54,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.Handle("POST /buildings/{building}/sheets", s.handle(signedIn, s.sheetLimit(), s.readSheet))
 	mux.Handle("POST /buildings/{building}/sheets/values", s.handle(signedIn, confirmLimit, s.enterSheet))
 	page("GET /buildings/{building}/drawings/pdf", signedIn, s.sendDrawing)
+	page("GET /buildings/{building}/drawings/pictures", signedIn, s.sendPictures)
 	page("GET /buildings/{building}/quantities", signedIn, s.quantitiesPage)
 	page("GET /buildings/{building}/quantities/file", signedIn, s.sendQuantities)
 	page("GET /buildings/{building}/boards", signedIn, s.boardsPage)

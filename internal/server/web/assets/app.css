@@ -154,6 +154,18 @@ input[type=file]::file-selector-button { font: inherit; font-weight: 500; color:
 .steps { padding-left: 18px; display: grid; gap: 8px; overflow-wrap: anywhere; }
 .choice > summary { cursor: pointer; font-size: 14px; font-weight: 500; }
 .choice .ticks, .choice .hint { margin-top: 12px; }
+.pictures { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.pictures legend { padding: 0; margin-bottom: 6px; font-size: 14px; font-weight: 500; }
+.pictures label { position: relative; display: block; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 10px; cursor: pointer; }
+.pictures label > span { display: block; padding: 8px 10px 8px 36px; font-size: 14px; font-weight: 500; }
+.pictures input { position: absolute; bottom: 10px; left: 10px; margin: 0; }
+.pictures label:has(:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.pictures label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pictures .picture { aspect-ratio: 4 / 3; padding: 0; overflow: hidden; background: #fff; border-bottom: 1px solid var(--border); }
+/* one file holds all five, one below the other */
+.picture img { display: block; width: 100%; aspect-ratio: 4 / 15; }
+.picture .nr1 { transform: translateY(-20%); } .picture .nr2 { transform: translateY(-40%); }
+.picture .nr3 { transform: translateY(-60%); } .picture .nr4 { transform: translateY(-80%); }
 .ticks.grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 12px; }
 
 /* Bill of quantities: the building stays in sight while the list scrolls. */

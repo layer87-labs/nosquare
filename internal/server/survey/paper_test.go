@@ -5,7 +5,9 @@ import (
 	"compress/gzip"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -217,6 +219,35 @@ func TestDrawings(t *testing.T) {
 	}
 	if _, err := p.Derive(t.Context(), "ada", Input{Files: example(t, "terraced-house"), Tool: &Tool{Name: ToolDraw, Args: []byte(`{"type":"outdoor"}`)}}); fault.CodeOf(err) != fault.Empty {
 		t.Errorf("lines outside of a house without a plot: %v", err)
+	}
+}
+
+// The pictures are for a page: small, one place for every type, and nothing in them that somebody has written.
+func TestPictures(t *testing.T) {
+	p := pool(usual())
+	for name, empty := range map[string]int{"detached-house": 0, "terraced-house": 1} { // the second has no plot
+		_, r := asked(t, p, example(t, name), Tool{Name: ToolPictures, Language: "de"})
+		picture := string(r.Document)
+		if !strings.HasPrefix(picture, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 1500"`) || len(picture) > 400_000 {
+			t.Errorf("%s: %d bytes, %.100s", name, len(picture), picture)
+		}
+		if rest := regexp.MustCompile(`<path d="[MLZ0-9. -]+"( (fill|stroke|stroke-width|stroke-dasharray)="[#0-9a-fA-F. ]+")*/>`).ReplaceAllString(picture, ""); strings.Count(rest, "<") != 2 {
+			t.Errorf("%s: more than lines and areas: %.300s", name, rest)
+		}
+		var drawn [5]int
+		for _, m := range regexp.MustCompile(`M[0-9.]+ ([0-9.]+)`).FindAllStringSubmatch(picture, -1) {
+			y, _ := strconv.ParseFloat(m[1], 64)
+			drawn[int(y/300)]++
+		}
+		missing := 0
+		for _, n := range drawn {
+			if n == 0 {
+				missing++
+			}
+		}
+		if missing != empty {
+			t.Errorf("%s: lines per picture %v", name, drawn)
+		}
 	}
 }
 
