@@ -30,4 +30,4 @@ The viewer falls back to its earlier guesses when a field is absent (files of ve
 
 ## Open
 
-- **Terrain is one level.** `building.ground` cannot describe a slope or a light well.
+- **Light wells.** Since 1.4 `site.terrain` describes slopes; a hole beside the house is not described yet. Without a plot, `building.ground` is one level.
