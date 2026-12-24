@@ -1,0 +1,1 @@
+{"id": "o-place-01", "kind": "dimension", "target": "bldg-detached-house", "param": "latitude", "value": 51, "sigma": 0.1, "source": "survey", "time": "2026-12-12"}

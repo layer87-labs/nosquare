@@ -264,6 +264,12 @@ func (r *references) allElements() {
 				r.fail(place, "solar panels that are there need their places, and planned ones have none; record planned ones as built in the plan")
 			}
 		}
+		if s := e.Shade; s != nil {
+			tree, house := s.At != nil && s.Crown > 0, len(s.Outline) >= 3
+			if tree == house || s.Eaves != nil && (len(s.Outline) != 4 || *s.Eaves >= s.Height || s.Ridge == "") {
+				r.fail(place, "shade is an outline or a tree; a pitched roof needs four corners, its ridge and eaves below it")
+			}
+		}
 		if r.template(e, place); e.Object != "" && e.Placement == nil {
 			r.fail(place, "an object needs its placement")
 		}

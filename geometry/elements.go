@@ -24,7 +24,7 @@ func (w *work) elements() {
 		}
 		var result *Element
 		switch {
-		case len(e.Planes) > 0 || len(e.Flights) > 0 || len(e.Slabs) > 0 || e.Panels != nil:
+		case len(e.Planes) > 0 || len(e.Flights) > 0 || len(e.Slabs) > 0 || e.Panels != nil || e.Shade != nil:
 			continue
 		case len(e.Line) > 0 || e.Over != "":
 			result = w.member(e, openings)

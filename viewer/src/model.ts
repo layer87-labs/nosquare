@@ -1,5 +1,5 @@
 import type {
-  Barrier, BuildingElement, Control, Found, FoundPoint, Geometry, Named, Node, Opening, P2, P3, Roof, Room, Segment, Site, SiteArea, SiteObject, Slab, SolarField, Stair, Status, System, Trench, Wall,
+  Around, Barrier, BuildingElement, Control, Found, FoundPoint, Geometry, Named, Node, Opening, P2, P3, Roof, Room, Segment, Site, SiteArea, SiteObject, Slab, SolarField, Stair, Status, System, Trench, Wall,
 } from './contract.ts';
 import type { Lang } from './i18n.ts';
 import { dict } from './i18n.ts';
@@ -25,6 +25,7 @@ export type Entity = Base &
     | { kind: 'slab'; data: Slab }
     | { kind: 'roof'; data: Roof }
     | { kind: 'solar'; data: SolarField }
+    | { kind: 'around'; data: Around }
     | { kind: 'stair'; data: Stair }
     | { kind: 'element'; data: BuildingElement }
     | { kind: 'node'; data: Node }
@@ -41,7 +42,7 @@ export type Entity = Base &
 export const isOutside = (e: Entity): boolean => SITE_KINDS.has(e.kind) || ((e.kind === 'node' || e.kind === 'segment') && !!e.data.ground) || (e.kind === 'found' && e.data.points.some(inGarden));
 /** A found line was seen there outside the house. */
 export const inGarden = (p: FoundPoint): boolean => !p.room && !p.storey;
-const SITE_KINDS = new Set<Entity['kind']>(['plot', 'area', 'barrier', 'object', 'trench']);
+const SITE_KINDS = new Set<Entity['kind']>(['plot', 'area', 'barrier', 'object', 'trench', 'around']);
 
 export interface Trace {
   /** Everything connected within the system, including the nodes of other systems it ends at. */
@@ -104,6 +105,8 @@ export class Model {
       put({ kind: 'roof', id: d.id, type: d.type, storey: topStorey, rooms: [], status: d, sigma: max(d.planes.map((p) => p.thickness.sigma)), data: d });
     }
     for (const d of geo.solar ?? []) put({ kind: 'solar', id: d.id, type: d.type, storey: topStorey, rooms: [], status: d, sigma: null, data: d });
+    // Nobody surveys the house next door, so it counts as assumed.
+    for (const d of geo.around ?? []) put({ kind: 'around', id: d.id, type: d.type, storey: null, rooms: [], status: { state: d.state as Status['state'], provenance: 'assumed', determined: true }, sigma: null, data: d });
     for (const d of geo.stairs) put({ kind: 'stair', id: d.id, type: d.type, storey: d.from, rooms: [], status: d, sigma: max([d.going.sigma, d.width.sigma]), data: d });
     for (const d of geo.elements) put({ kind: 'element', id: d.id, type: d.type, storey: d.storey, rooms: known([d.room, ...this.roomsWith(d)]), status: d, sigma: d.sigma, data: d });
     for (const d of geo.elements) {

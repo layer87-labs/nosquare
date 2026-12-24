@@ -254,3 +254,10 @@ func Facing(p, q, a, b P2, direction float64) (gap float64, span [2]float64, str
 	strip = Ring{near0, near1, near1.Add(gap, n), near0.Add(gap, n)}
 	return gap, [2]float64{t0 / length, t1 / length}, strip, true
 }
+
+// Meets says whether the rectangles around two rings overlap: a cheap question before an expensive one.
+func (r Ring) Meets(other Ring) bool {
+	low, high := r.Bounds()
+	from, to := other.Bounds()
+	return low[0] < to[0] && from[0] < high[0] && low[1] < to[1] && from[1] < high[1]
+}

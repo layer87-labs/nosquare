@@ -136,6 +136,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       len(f.height, e.data.height);
       len(f.thickness, e.data.width);
       break;
+    case 'around':
     case 'object': {
       const [w, d, height] = e.data.size;
       if (e.type === 'site:tree') {
@@ -143,6 +144,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
         row(t.tree.trunk, format.length(d));
         row(f.height, format.length(height));
       } else size([w, d, height], [f.width, f.depth, f.height]);
+      if (e.kind === 'around') section(t.nextDoor, h('p', { class: 'muted' }, t.nextDoorNote));
       break;
     }
     case 'trench':

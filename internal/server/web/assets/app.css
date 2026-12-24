@@ -371,6 +371,13 @@ td.num { text-align: right; white-space: nowrap; }
 .roofside .side { fill: var(--hover); stroke: var(--border-strong); }
 .roofside .free { fill: var(--card); stroke: var(--muted); }
 .roofside path.panel { fill: #36455e; stroke: #8fa3c4; }
+.roofside path.shaded { fill: #8a5a16; stroke: #e0b060; }
+.roofside path.next { fill: var(--border); stroke: var(--muted); }
+.roofside path.tree { fill: none; stroke: #4f8a4f; stroke-width: 2; }
+.roofside path.house { stroke: var(--fg); stroke-width: 2; }
+.roofside path.north { fill: var(--fg); stroke: none; }
+.roofside text.letter { fill: var(--fg); font-weight: 600; }
+table.shade { width: 100%; max-width: 480px; }
 .roofside path.out { fill: none; stroke: var(--muted); stroke-dasharray: 4 3; }
 .roofside text { text-anchor: middle; dominant-baseline: central; fill: var(--muted); }
 .roofside text.panel { fill: #fff; }

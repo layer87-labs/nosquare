@@ -30,7 +30,7 @@ export function bars(b: Barrier): Solid[] {
 }
 
 /** A tree: trunk and a round crown. */
-export function tree(o: SiteObject): { trunk: Solid; crown: Mesh } {
+export function tree(o: Pick<SiteObject, 'position' | 'size'>): { trunk: Solid; crown: Mesh } {
   const [width, trunk, height] = o.size;
   const upright = Math.min(width / 2, height * 0.38);
   const [x, y, z] = o.position;

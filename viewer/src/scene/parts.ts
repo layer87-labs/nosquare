@@ -528,6 +528,17 @@ export function buildParts(model: Model): PartInput[] {
       parts.push({ entity: entity(x.id), role: 'trench', color: typeColor(x.type), mesh, edges: x.line.slice(1).map((q, i): [P3, P3] => [[...shift([x.line[i]], 25)[0]], [...shift([q], 25)[0]]]), dashed: true, ...outside });
     }
   }
+  for (const x of geo.around ?? []) {
+    const e = entity(x.id);
+    const outside = { levels: [0], outside: true };
+    if (x.type !== 'site:tree') {
+      solidsPart(e, 'object', 'next_door', x.solids, [0], outside);
+      continue;
+    }
+    const { trunk, crown } = tree(x);
+    solidsPart(e, 'object', 'dark_wood', [trunk], [0], { ...outside, edges: [] });
+    parts.push({ entity: e, role: 'object', color: geo.types[x.type]?.color ?? 'object', mesh: crown, edges: [], ...outside });
+  }
   for (const f of geo.found ?? []) {
     const { strokes, open } = foundShape(f);
     const mesh: Mesh = emptyMesh();

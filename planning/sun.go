@@ -1,0 +1,233 @@
+package planning
+
+import (
+	"context"
+	"math"
+
+	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/fault"
+	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/i18n"
+	"github.com/layer87-labs/nosquare/internal/plane"
+	"github.com/layer87-labs/nosquare/observation"
+	"github.com/layer87-labs/nosquare/solar"
+)
+
+// MuchShade is the share of its sun from which on a panel is pointed out.
+const MuchShade = 0.2
+
+// SunNote is shown wherever the sun is.
+const SunNote = "Direct sun under a clear sky, by the sun's own time: at 12 it is highest. Clouds and light from the whole sky are not in it, trees count as if they had their leaves all year, and shade on one panel can cost others power too."
+
+// AssumedNorth is said beside every result when nobody has measured where north is.
+const AssumedNorth = "north is only assumed here, so the hours and the shade are rough; read a compass at one side of the house"
+
+// MissingText says what has to be known before anything can be said about the sun.
+func MissingText(s *Sunshine) string {
+	switch {
+	case len(s.Missing) == 2:
+		return "nothing can be said about the sun yet: the latitude and the direction of north are missing"
+	case s.Missing[0] == "north":
+		return "nothing can be said about the sun yet: the direction of north is missing"
+	}
+	return "nothing can be said about the sun yet: the latitude is missing"
+}
+
+// Sunshine is what is known about the sun on the planned panels.
+type Sunshine struct {
+	Missing      []string   `json:"missing,omitempty"` // latitude, north: without them there is no result
+	Latitude     *float64   `json:"latitude,omitempty"`
+	NorthAssumed bool       `json:"north_assumed,omitempty"` // say so beside every number
+	Fields       []FieldSun `json:"fields,omitempty"`
+	Note         string     `json:"note,omitempty"`
+}
+
+// FieldSun is the shade on one field.
+type FieldSun struct {
+	ID       string     `json:"id"`
+	TooLarge bool       `json:"too_large,omitempty"` // too much to follow: there are no numbers
+	Lost     float64    `json:"lost"`                // share of the direct sun of a year that shade takes
+	Good     int        `json:"good"`                // panels that lose less than a fifth
+	Shaded   []LostSun  `json:"shaded"`              // those that lose a fifth or more
+	Panels   []LostSun  `json:"-"`
+	Seasons  []Daylight `json:"seasons"`
+}
+
+// LostSun is what one panel loses.
+type LostSun struct {
+	Row    int     `json:"row"`
+	Column int     `json:"column"`
+	Lost   float64 `json:"lost"`
+}
+
+// Daylight is a day of a season, hour by hour of sun time.
+type Daylight struct {
+	Season string     `json:"season"` // december, march (and september) or june
+	Hours  []HourLost `json:"hours"`
+}
+
+// HourLost is how much of a field lies in the shade at an hour at which the sun shines on this side.
+type HourLost struct {
+	Hour int     `json:"hour"`
+	Lost float64 `json:"lost"`
+}
+
+// Sun follows the shade over a year for every planned field. It takes a moment, so nothing else asks for it.
+func Sun(ctx context.Context, b *building.Building, g *geometry.Geometry, lang string) (*Sunshine, error) {
+	s := &Sunshine{NorthAssumed: g.Building.NorthProvenance == observation.Assumed}
+	if q := g.Building.Latitude; q != nil && q.Value != nil && math.Abs(*q.Value) <= 66 {
+		s.Latitude = q.Value
+	} else {
+		s.Missing = append(s.Missing, "latitude")
+	}
+	if g.Building.North == nil {
+		s.Missing = append(s.Missing, "north")
+	}
+	if len(s.Missing) > 0 {
+		return s, nil
+	}
+	s.Note = i18n.T(lang, SunNote)
+	bodies, tops := bodiesOf(ctx, g)
+	var spent solar.Effort
+	for _, f := range g.Solar {
+		if len(f.Panels) == 0 || f.State != building.Planned {
+			continue
+		}
+		scene := solar.Scene{Latitude: *s.Latitude, North: *g.Building.North}
+		low := math.Inf(1)
+		for _, p := range f.Panels {
+			var panel solar.Panel
+			for i := range panel {
+				panel[i] = solar.Vector(p.Solid.Top[i])
+				low = min(low, panel[i][2])
+			}
+			scene.Panels = append(scene.Panels, panel)
+		}
+		for i, body := range bodies {
+			if tops[i].high > low && tops[i].on != f.OnRoof {
+				scene.Bodies = append(scene.Bodies, body)
+			}
+		}
+		x := FieldSun{ID: f.ID, Shaded: []LostSun{}, Seasons: []Daylight{}}
+		result, err := solar.Shade(ctx, scene, &spent)
+		if fault.CodeOf(err) == fault.Limit {
+			x.TooLarge = true
+			s.Fields = append(s.Fields, x)
+			continue
+		} else if err != nil {
+			return nil, err
+		}
+		x.Lost = result.Total
+		for i, p := range f.Panels {
+			lost := LostSun{p.Row, p.Column, result.Lost[i]}
+			if x.Panels = append(x.Panels, lost); lost.Lost >= MuchShade {
+				x.Shaded = append(x.Shaded, lost)
+			}
+		}
+		x.Good = len(f.Panels) - len(x.Shaded)
+		for i, row := range result.Hours {
+			day := Daylight{Season: solar.Seasons[i].Name, Hours: []HourLost{}}
+			for n, v := range row {
+				if !math.IsNaN(v) {
+					day.Hours = append(day.Hours, HourLost{solar.FirstHour + n, v})
+				}
+			}
+			x.Seasons = append(x.Seasons, day)
+		}
+		s.Fields = append(s.Fields, x)
+	}
+	return s, nil
+}
+
+type top struct {
+	high float64
+	on   geometry.OnRoof // the plane it is
+}
+
+// bodiesOf is everything that can throw a shadow on a roof.
+func bodiesOf(ctx context.Context, g *geometry.Geometry) (bodies []solar.Body, tops []top) {
+	kit := plane.NewKit(ctx)
+	add := func(on geometry.OnRoof, solids ...geometry.Solid) {
+		for _, s := range solids {
+			if body, high := bodyOf(kit, s); len(body.Triangles) > 0 {
+				bodies, tops = append(bodies, body), append(tops, top{high, on})
+			}
+		}
+	}
+	tree := func(at geometry.Point3, size [3]float64) {
+		middle, half := geometry.Crown(at, size)
+		bodies = append(bodies, solar.Body{Middle: solar.Vector(middle), Radius: solar.Vector(half)})
+		tops = append(tops, top{high: middle[2] + half[2]})
+	}
+	there := func(s building.State) bool { return s != building.Removed }
+	for _, r := range g.Roofs {
+		if !there(r.State) {
+			continue
+		}
+		for _, x := range r.Planes {
+			add(geometry.OnRoof{Roof: r.ID, Plane: x.ID}, geometry.Solid{Bottom: x.Underside, Top: x.Ring})
+		}
+		add(geometry.OnRoof{}, r.Cheeks...)
+	}
+	for _, x := range g.Walls {
+		if there(x.State) {
+			add(geometry.OnRoof{}, x.Solids...)
+		}
+	}
+	for _, x := range g.Elements {
+		if there(x.State) && x.On == nil {
+			add(geometry.OnRoof{}, x.Solids...)
+		}
+	}
+	for _, x := range g.Around {
+		if add(geometry.OnRoof{}, x.Solids...); x.Type == geometry.TreeType {
+			tree(x.Position, x.Size)
+		}
+	}
+	if g.Site != nil {
+		for _, x := range g.Site.Objects {
+			if !there(x.State) {
+				continue
+			}
+			if add(geometry.OnRoof{}, x.Solids...); x.Type == geometry.TreeType {
+				tree(x.Position, x.Size)
+			}
+		}
+	}
+	return bodies, tops
+}
+
+// bodyOf is the skin of a solid.
+func bodyOf(kit *plane.Kit, s geometry.Solid) (solar.Body, float64) {
+	var body solar.Body
+	n, high := len(s.Top), math.Inf(-1)
+	if n < 3 || len(s.Bottom) != n {
+		return body, high
+	}
+	for _, p := range s.Top {
+		high = max(high, p[2])
+	}
+	ring := plane.PlanRing(s.Top)
+	var parts [][3]int
+	if n > 4 && ring.Simple() {
+		parts = kit.Triangles(ring)
+	}
+	if parts == nil {
+		for i := 1; i+1 < n; i++ {
+			parts = append(parts, [3]int{0, i, i + 1})
+		}
+	}
+	tri := func(a, b, c geometry.Point3) {
+		body.Triangles = append(body.Triangles, [3]solar.Vector{solar.Vector(a), solar.Vector(b), solar.Vector(c)})
+	}
+	for _, t := range parts {
+		tri(s.Top[t[0]], s.Top[t[1]], s.Top[t[2]])
+		tri(s.Bottom[t[0]], s.Bottom[t[1]], s.Bottom[t[2]])
+	}
+	for i := range n {
+		k := (i + 1) % n
+		tri(s.Bottom[i], s.Bottom[k], s.Top[k])
+		tri(s.Bottom[i], s.Top[k], s.Top[i])
+	}
+	return body, high
+}

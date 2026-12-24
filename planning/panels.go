@@ -40,13 +40,14 @@ type Panels struct {
 	Width     *float64 `json:"width,omitempty" jsonschema:"mm, the short side of a panel; needed for a new field. Ask the person; 1134 is usual"`
 	Length    *float64 `json:"length,omitempty" jsonschema:"mm, the long side of a panel; needed for a new field. Ask the person; 1762 is usual"`
 	Power     *float64 `json:"power,omitempty" jsonschema:"W of one panel, when the person knows it"`
+	Yield     *float64 `json:"yield,omitempty" jsonschema:"kWh a year that 1 kWp gives on this side of the roof, only when the person has a number for their area; never a guess of your own"`
 	Upright   *bool    `json:"upright,omitempty" jsonschema:"true, the default: the long side goes up the roof; false: along it"`
 	Gap       *float64 `json:"gap,omitempty" jsonschema:"mm between two panels, default 20"`
 	Edge      *float64 `json:"edge,omitempty" jsonschema:"mm to the edges of the roof, default 300"`
 	Clearance *float64 `json:"clearance,omitempty" jsonschema:"mm around roof windows, chimneys and dormers, default 200"`
 	TakeAway  [][2]int `json:"take_away,omitempty" jsonschema:"panels to leave out, each as row up the roof and column to the right, as read_plan has them"`
 	PutBack   [][2]int `json:"put_back,omitempty" jsonschema:"places left out before that get their panel again"`
-	Clear     []string `json:"clear,omitempty" jsonschema:"name or power to empty"`
+	Clear     []string `json:"clear,omitempty" jsonschema:"name, power or yield to empty"`
 }
 
 func (e *editor) findField(id string) (string, *canon.Node, error) {
@@ -99,6 +100,9 @@ func (e *editor) panels(p *Panels, done *Done) error {
 	if p.Power != nil {
 		now.Power = p.Power
 	}
+	if p.Yield != nil {
+		now.Yield = p.Yield
+	}
 	if p.Upright != nil {
 		now.Upright = *p.Upright
 	}
@@ -123,6 +127,9 @@ func (e *editor) panels(p *Panels, done *Done) error {
 	}
 	if now.Power != nil && !(*now.Power > 0 && *now.Power <= 2000) {
 		return fault.New(fault.Usage, "power", "the power of a panel lies between 1 and 2000 W")
+	}
+	if now.Yield != nil && !(*now.Yield > 0 && *now.Yield <= 3000) {
+		return fault.New(fault.Usage, "yield", "1 kWp gives between 1 and 3000 kWh a year")
 	}
 	if !slices.ContainsFunc(Slopes(e.b, e.g, ""), func(s Slope) bool { return s.Roof == now.Roof && s.Plane == now.Plane }) {
 		return fault.New(fault.Ref, now.Roof, "this roof or its plane is not there, or its corners are not known yet")
@@ -178,14 +185,19 @@ func (e *editor) panels(p *Panels, done *Done) error {
 			}
 		case "power":
 			now.Power = nil
+		case "yield":
+			now.Yield = nil
 		default:
-			return fault.New(fault.Usage, "clear", "only name and power can be emptied")
+			return fault.New(fault.Usage, "clear", "only name, power and yield can be emptied")
 		}
 	}
 	value := map[string]any{"roof": now.Roof, "plane": now.Plane, "size": now.Size, "upright": now.Upright, "gap": now.Gap,
 		"edge": now.Edge, "clearance": now.Clearance}
 	if now.Power != nil {
 		value["power"] = *now.Power
+	}
+	if now.Yield != nil {
+		value["yield"] = *now.Yield
 	}
 	if len(now.Without) > 0 {
 		value["without"] = now.Without
@@ -203,12 +215,8 @@ func (e *editor) panels(p *Panels, done *Done) error {
 		done.Created = []string{p.ID}
 		return nil
 	}
-	if _, ok := e.files[plannedPanels]; !ok && e.roots[plannedPanels] == nil {
-		root, err := canon.FromValue(map[string]any{"elements": []any{}})
-		if err != nil {
-			return err
-		}
-		e.roots[plannedPanels] = root
+	if err := e.begin(plannedPanels); err != nil {
+		return err
 	}
 	id := e.next("e-plan-")
 	field := map[string]any{"id": id, "type": geometry.SolarType, "state": "planned", "panels": value}
@@ -264,6 +272,16 @@ func (e *editor) buildField(id string) error {
 	return nil
 }
 
+// begin makes sure that there is a file for elements.
+func (e *editor) begin(name string) error {
+	if _, ok := e.files[name]; ok || e.roots[name] != nil {
+		return nil
+	}
+	root, err := canon.FromValue(map[string]any{"elements": []any{}})
+	e.roots[name] = root
+	return err
+}
+
 func isField(x *building.Element) bool { return x != nil && x.Panels != nil }
 
 func (e *editor) dropField(id string, done *Done) error {
@@ -289,6 +307,8 @@ type Field struct {
 	Upright   bool     `json:"upright"`
 	Power     *float64 `json:"power,omitempty"`     // W of one panel
 	Kilowatts *float64 `json:"kilowatts,omitempty"` // of all together
+	Yield     *float64 `json:"yield,omitempty"`     // kWh a year per kWp, as somebody entered it for the area
+	Yearly    *float64 `json:"yearly,omitempty"`    // kWh a year with that: an estimate, shade is not taken off
 	Gap       float64  `json:"gap"`
 	Edge      float64  `json:"edge"`
 	Clearance float64  `json:"clearance"`
@@ -363,6 +383,16 @@ type PanelPlace struct {
 	Column int        `json:"column"`
 	At     [2]float64 `json:"at"`
 	Size   [2]float64 `json:"size"`
+	Lost   *float64   `json:"lost,omitempty"` // share of the direct sun that shade takes, when it is known
+}
+
+// Shade writes into every panel what it loses.
+func (p *Picture) Shade(f FieldSun) {
+	for i := range p.Panels {
+		if i < len(f.Panels) {
+			p.Panels[i].Lost = &f.Panels[i].Lost
+		}
+	}
 }
 
 // PictureOf draws a field of panels on its side of the roof, or nil when nobody knows where that is.
@@ -395,7 +425,7 @@ func PictureOf(g *geometry.Geometry, id string) *Picture {
 	places := func(panels []geometry.Panel) []PanelPlace {
 		result := make([]PanelPlace, len(panels))
 		for n, p := range panels {
-			result[n] = PanelPlace{p.Row, p.Column, ring(p.Solid.Bottom[:1])[0], f.Size}
+			result[n] = PanelPlace{Row: p.Row, Column: p.Column, At: ring(p.Solid.Bottom[:1])[0], Size: f.Size}
 		}
 		return result
 	}
@@ -434,7 +464,7 @@ func fields(b *building.Building, g *geometry.Geometry, lang string, slopes []Sl
 		}
 		p := x.Panels
 		f := Field{ID: x.ID, Name: cmp.Or(x.Names[i18n.Language(lang)], value(x.Name)), Roof: p.Roof, Plane: p.Plane, Where: p.Plane,
-			Width: min(p.Size[0], p.Size[1]), Length: max(p.Size[0], p.Size[1]), Upright: p.Upright, Power: p.Power, Gap: p.Gap, Edge: p.Edge,
+			Width: min(p.Size[0], p.Size[1]), Length: max(p.Size[0], p.Size[1]), Upright: p.Upright, Power: p.Power, Yield: p.Yield, Gap: p.Gap, Edge: p.Edge,
 			Clearance: p.Clearance}
 		for _, s := range slopes {
 			if s.Roof == p.Roof && s.Plane == p.Plane {
@@ -465,6 +495,10 @@ func fields(b *building.Building, g *geometry.Geometry, lang string, slopes []Sl
 			if p.Power != nil {
 				all := math.Round(*p.Power*float64(f.Count)) / 1000
 				f.Kilowatts = &all
+				if p.Yield != nil {
+					yearly := math.Round(all**p.Yield/10) * 10
+					f.Yearly = &yearly
+				}
 			}
 		}
 		result = append(result, f)

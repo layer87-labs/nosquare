@@ -1,0 +1,294 @@
+package planning
+
+import (
+	"cmp"
+	"fmt"
+	"math"
+	"slices"
+	"strings"
+
+	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/fault"
+	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/i18n"
+	"github.com/layer87-labs/nosquare/internal/plane"
+)
+
+const (
+	aroundFile    = "model/elements/around.yaml"
+	neighbourType = "core:neighbour"
+	mostAround    = 60
+)
+
+// Shade is a building or a tree next door. It is no part of the building and is counted nowhere.
+type Shade struct {
+	ID      string       `json:"id,omitempty" jsonschema:"one that is there and is replaced by this; empty: a new one"`
+	Name    string       `json:"name,omitempty" jsonschema:"such as Garage next door; no names of people"`
+	Beside  *Beside      `json:"beside,omitempty" jsonschema:"where it stands, from a side of the house"`
+	Outline [][2]float64 `json:"outline,omitempty" jsonschema:"instead of beside, for a building: its corners, x and y in mm as read_model has them"`
+	At      *[2]float64  `json:"at,omitempty" jsonschema:"instead of beside, for a tree: x and y in mm"`
+	Crown   float64      `json:"crown,omitempty" jsonschema:"a tree, with the width of its crown in mm"`
+	Height  float64      `json:"height" jsonschema:"mm from the ground at the house to the ridge, the flat roof or the top of the tree"`
+	Eaves   *float64     `json:"eaves,omitempty" jsonschema:"mm from the ground to where a pitched roof begins; left out: a flat roof"`
+	Away    bool         `json:"away,omitempty" jsonschema:"the ridge runs away from the side of the house, or along the second side of the outline; else along it"`
+}
+
+// Beside is a place beside the house, as a tape has it.
+type Beside struct {
+	Side     string  `json:"side" jsonschema:"letter of the side, as read_plan lists them under sides"`
+	Start    float64 `json:"start" jsonschema:"mm along this side to where the thing begins, or to the middle of a tree, from its left corner for somebody who stands outside and looks at the house. Negative: it sticks out on the left"`
+	Distance float64 `json:"distance" jsonschema:"mm from this side; 0: it touches the house"`
+	Width    float64 `json:"width,omitempty" jsonschema:"mm along the side"`
+	Depth    float64 `json:"depth,omitempty" jsonschema:"mm away from the house"`
+}
+
+// Sky is what has to be known about the place for the sun.
+type Sky struct {
+	Latitude  *float64 `json:"latitude,omitempty" jsonschema:"degrees, negative in the south. One decimal is enough and is all that is kept"`
+	Facing    *Facing  `json:"facing,omitempty" jsonschema:"how north lies, from a compass"`
+	North     *float64 `json:"north,omitempty" jsonschema:"instead of facing: degrees from the x axis of the building to north, counter-clockwise"`
+	Estimated bool     `json:"estimated,omitempty" jsonschema:"true when north is only roughly known; every result then says so"`
+}
+
+// Facing says where a side of the house looks.
+type Facing struct {
+	Side    string  `json:"side" jsonschema:"letter of the side, as read_plan lists them under sides"`
+	Degrees float64 `json:"degrees" jsonschema:"what a compass shows for somebody who stands at this side with the back to the house: 0 north, 90 east, 180 south, 270 west"`
+}
+
+// Side is a straight side of the house, seen from outside from its left corner to its right one.
+type Side struct {
+	Letter string     `json:"letter"`
+	From   [2]float64 `json:"from"`
+	To     [2]float64 `json:"to"`
+	Length float64    `json:"length"` // mm
+	Facing string     `json:"facing,omitempty"`
+}
+
+func (s Side) out() plane.P2 {
+	d := plane.Unit(plane.P2(s.From), plane.P2(s.To))
+	return plane.P2{d[1], -d[0]}
+}
+
+// Sides are the sides of the house around the storey on the ground.
+func Sides(g *geometry.Geometry, lang string) []Side {
+	ground := 0.0
+	if q := g.Building.Ground; q != nil && q.Value != nil {
+		ground = *q.Value
+	}
+	var ring plane.Ring
+	for _, s := range g.Storeys { // from below
+		if len(s.Outline) > 2 && (ring == nil || s.Elevation.Value != nil && *s.Elevation.Value < ground+1500) {
+			ring = s.Outline
+		}
+	}
+	if ring == nil {
+		return []Side{}
+	}
+	if ring.DoubleArea() < 0 {
+		ring = slices.Clone(ring)
+		slices.Reverse(ring)
+	}
+	// begin at a real corner, then go on while the wall stays straight
+	turns := func(a, b, c plane.P2) bool {
+		return plane.Dist(a, b) > 1 && plane.Dist(b, c) > 1 && plane.Unit(a, b).Dot(plane.Unit(b, c)) < math.Cos(5*math.Pi/180)
+	}
+	var corners plane.Ring
+	for i, p := range ring {
+		if turns(ring[(i+len(ring)-1)%len(ring)], p, ring[(i+1)%len(ring)]) {
+			corners = append(corners, p)
+		}
+	}
+	result := []Side{}
+	for i, p := range corners {
+		q := corners[(i+1)%len(corners)]
+		if plane.R1(plane.Dist(p, q)) < 500 || len(result) == 26 {
+			continue
+		}
+		s := Side{Letter: string(rune('A' + len(result))), From: p, To: q, Length: math.Round(plane.Dist(p, q))}
+		if g.Building.North != nil {
+			out := s.out()
+			turn := math.Mod(math.Round((*g.Building.North-math.Atan2(out[1], out[0])*180/math.Pi)*10)/10+720+22.5, 360)
+			s.Facing = i18n.T(lang, "faces "+compass[int(turn/45)])
+		}
+		result = append(result, s)
+	}
+	return result
+}
+
+func (e *editor) side(letter string) (Side, error) {
+	var known []string
+	for _, s := range Sides(e.g, "") {
+		if s.Letter == strings.ToUpper(strings.TrimSpace(letter)) {
+			return s, nil
+		}
+		known = append(known, s.Letter)
+	}
+	return Side{}, fault.New(fault.Ref, "side", "the house has no side %s; it has %s", fmt.Sprintf("%.3s", letter), strings.Join(known, ", "))
+}
+
+func (e *editor) shade(s *Shade, done *Done) error {
+	if err := e.checkName(s.Name); err != nil {
+		return err
+	}
+	tree := s.Crown != 0
+	if tree && !(s.Crown > 0 && s.Crown <= 60_000) {
+		return fault.New(fault.Usage, "crown", "a crown is up to 60 m wide")
+	}
+	if !(s.Height >= 100 && s.Height <= 300_000) || s.Eaves != nil && !(*s.Eaves >= 0 && *s.Eaves < s.Height) {
+		return fault.New(fault.Usage, "height", "a height lies between 0.1 and 300 m, and the eaves lie below the ridge")
+	}
+	outline, at := slices.Clone(s.Outline), s.At
+	if b := s.Beside; b != nil {
+		side, err := e.side(b.Side)
+		if err != nil {
+			return err
+		}
+		if !tree && !(b.Width > 0 && b.Depth > 0) {
+			return fault.New(fault.Usage, "beside", "a place lies within 1000 m of the house, and a width is larger than 0")
+		}
+		along, out := plane.Unit(plane.P2(side.From), plane.P2(side.To)), side.out()
+		place := func(a, b float64) [2]float64 { return plane.P2(side.From).Add(a, along).Add(b, out) }
+		if tree {
+			p := place(b.Start, b.Distance)
+			at = &p
+		} else {
+			outline = [][2]float64{place(b.Start, b.Distance), place(b.Start+b.Width, b.Distance), place(b.Start+b.Width, b.Distance+b.Depth), place(b.Start, b.Distance+b.Depth)}
+		}
+	}
+	if tree && (at == nil || len(s.Outline) > 0) || !tree && (at != nil || len(outline) < 3 || len(outline) > 40) {
+		return fault.New(fault.Usage, "shade", "give an outline of 3 to 40 corners, or the side of the house it stands beside with its width and depth, or for a tree the width of its crown")
+	}
+	if at != nil {
+		outline = [][2]float64{*at}
+	}
+	ring := plane.Ring{}
+	for i, p := range outline {
+		for k, v := range p {
+			if !(math.Abs(v) <= 1_000_000) {
+				return fault.New(fault.Usage, "shade", "a place lies within 1000 m of the house, and a width is larger than 0")
+			}
+			outline[i][k] = math.Round(v)
+		}
+		ring = append(ring, outline[i])
+	}
+	value := map[string]any{"height": math.Round(s.Height)}
+	kind := neighbourType
+	if tree {
+		kind = geometry.TreeType
+		value["at"], value["crown"] = outline[0], math.Round(s.Crown)
+	} else {
+		if !ring.Simple() {
+			return fault.New(fault.Usage, "outline", "the outline crosses itself")
+		}
+		value["outline"] = outline
+		if s.Eaves != nil {
+			if len(outline) != 4 {
+				return fault.New(fault.Usage, "eaves", "a pitched roof needs four corners")
+			}
+			value["eaves"] = math.Round(*s.Eaves)
+			value["ridge"] = map[bool]string{false: "first", true: "second"}[s.Away]
+		}
+	}
+	id := s.ID
+	if id != "" {
+		if old := e.b.Element(id); old == nil || old.Shade == nil {
+			return fault.New(fault.Ref, id, "there is no building or tree next door of this id")
+		}
+		file, _, err := e.findField(id)
+		if err != nil {
+			return err
+		}
+		e.drop(file, "elements", id)
+	} else {
+		all := 0
+		for _, x := range e.b.Elements {
+			if x.Shade != nil {
+				all++
+			}
+		}
+		if all >= mostAround {
+			return fault.New(fault.Limit, "shade", "at most %d buildings and trees next door", mostAround)
+		}
+		id = e.next("e-plan-")
+	}
+	element := map[string]any{"id": id, "type": kind, "shade": value}
+	if s.Name != "" {
+		element["name"] = s.Name
+	}
+	done.Created = []string{id}
+	if err := e.begin(aroundFile); err != nil {
+		return err
+	}
+	return e.push(aroundFile, "elements", element)
+}
+
+func (e *editor) sky(s *Sky) error {
+	if s.Latitude == nil && s.North == nil && s.Facing == nil {
+		return fault.New(fault.Usage, "sky", "give the latitude, north or both")
+	}
+	if v := s.Latitude; v != nil {
+		if !(math.Abs(*v) <= 66) {
+			return fault.New(fault.Usage, "latitude", "a latitude lies between -66 and 66 degrees")
+		}
+		if err := e.about("latitude", math.Round(*v*10)/10, 0.1, false); err != nil {
+			return err
+		}
+	}
+	north := s.North
+	if f := s.Facing; f != nil {
+		side, err := e.side(f.Side)
+		if err != nil {
+			return err
+		}
+		if !(f.Degrees >= 0 && f.Degrees <= 360) {
+			return fault.New(fault.Usage, "facing", "north lies between 0 and 360 degrees")
+		}
+		out := side.out()
+		v := math.Atan2(out[1], out[0])*180/math.Pi + f.Degrees
+		north = &v
+	}
+	if north == nil {
+		return nil
+	}
+	if !(math.Abs(*north) <= 720) {
+		return fault.New(fault.Usage, "north", "north lies between 0 and 360 degrees")
+	}
+	turned := math.Round(math.Mod(*north+720, 360)*10) / 10
+	return e.about("north", turned, 5, s.Estimated)
+}
+
+// about records a number of the building as a whole and takes the place of the one before.
+func (e *editor) about(param string, value, sigma float64, estimated bool) error {
+	row := map[string]any{"kind": "dimension", "target": e.b.Info.ID, "param": param, "value": value, "sigma": sigma, "source": "survey"}
+	if estimated {
+		row["source"], row["sigma"] = "assumption", 3*sigma
+	}
+	for _, o := range e.b.Observations {
+		if string(o.Kind) == "dimension" && o.Target.ID == e.b.Info.ID && o.Param == param {
+			row["supersedes"] = o.ID
+		}
+	}
+	return e.observe(row)
+}
+
+// Next is a building or a tree next door, in a list.
+type Next struct {
+	ID     string  `json:"id"`
+	Name   string  `json:"name"`
+	Tree   bool    `json:"tree,omitempty"`
+	Height float64 `json:"height"` // mm
+}
+
+func around(b *building.Building, lang string) []Next {
+	result := []Next{}
+	for _, x := range b.Elements {
+		if x.Shade == nil || x.State == building.Removed {
+			continue
+		}
+		words := b.Registry.Describe(x.Type, "element").Names
+		name := cmp.Or(x.Names[i18n.Language(lang)], value(x.Name), words[i18n.Language(lang)], words["en"])
+		result = append(result, Next{x.ID, name, x.Shade.At != nil, x.Shade.Height})
+	}
+	return result
+}

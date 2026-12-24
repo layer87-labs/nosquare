@@ -133,7 +133,9 @@ func (w *work) roofWindow(e *building.Element) *Element {
 	if e.State.Or() == building.Existing || e.State == building.UnderConstruction {
 		// two windows in one place: only the first one is cut out, and check says so
 		ring := plane.PlanRing(hole)
-		if !slices.ContainsFunc(s.plane.Holes, func(h []Point3) bool { return w.Intersection(w.Sound(ring), w.Sound(plane.PlanRing(h))).Area() > 0 }) {
+		if !slices.ContainsFunc(s.plane.Holes, func(h []Point3) bool {
+			return ring.Meets(plane.PlanRing(h)) && w.Intersection(w.Sound(ring), w.Sound(plane.PlanRing(h))).Area() > 0
+		}) {
 			s.plane.Holes = append(s.plane.Holes, hole)
 		}
 	}
@@ -276,6 +278,7 @@ type SolarField struct {
 	OnRoof
 	Size      [2]float64 `json:"size"`            // of a panel as it lies: along the roof and up the slope
 	Power     *float64   `json:"power,omitempty"` // W of one panel, if somebody has said it
+	Yield     *float64   `json:"yield,omitempty"` // kWh a year per kWp, as somebody has entered it
 	Gap       float64    `json:"gap"`
 	Edge      float64    `json:"edge"`
 	Clearance float64    `json:"clearance"`
@@ -348,7 +351,7 @@ func (w *work) solar() {
 			things[i] = w.onSlope(&s)
 		}
 		f := &SolarField{
-			ID: e.ID, Named: e.Named, Type: e.Type, OnRoof: OnRoof{p.Roof, p.Plane}, Size: [2]float64{p.Size[0], p.Size[1]}, Power: p.Power,
+			ID: e.ID, Named: e.Named, Type: e.Type, OnRoof: OnRoof{p.Roof, p.Plane}, Size: [2]float64{p.Size[0], p.Size[1]}, Power: p.Power, Yield: p.Yield,
 			Gap: p.Gap, Edge: p.Edge, Clearance: p.Clearance, Pitch: s.plane.Pitch, Azimuth: s.plane.Azimuth, Panels: []Panel{}, Without: []Panel{},
 			KeptFree: []KeptFree{}, Props: e.Props, State: e.State.Or(), Provenance: s.roof.Provenance, Determined: s.roof.Determined,
 		}

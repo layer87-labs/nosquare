@@ -1,5 +1,28 @@
 {
- "building": {"bbox": [[-300, -500, -450], [11020, 9220, 7584.2]], "datum": {"point": "p-ground-x1", "storey": "s-ground", "x_axis_to": "p-ground-x2"}, "ground": {"determined": true, "provenance": "plan", "sigma": 20, "value": -150}, "id": "bldg-detached-house", "name": "Detached house", "names": {"de": "Einfamilienhaus"}, "north_deg": 65},
+ "around": [
+  {
+   "id": "e-next-door",
+   "name": "Flats next door",
+   "names": {"de": "Mehrfamilienhaus nebenan"},
+   "position": [-9000, -480, -150],
+   "props": {},
+   "size": [9000, 10000, 14000],
+   "solids": [{"bottom": [[-13500, 4520, -150], [-13500, -5480, -150], [-4500, -5480, -150], [-4500, 4520, -150]], "role": "body", "top": [[-13500, 4520, 13850], [-13500, -5480, 13850], [-4500, -5480, 13850], [-4500, 4520, 13850]]}],
+   "state": "existing",
+   "type": "core:neighbour"
+  }
+ ],
+ "building": {
+  "bbox": [[-300, -500, -450], [11020, 9220, 7584.2]],
+  "datum": {"point": "p-ground-x1", "storey": "s-ground", "x_axis_to": "p-ground-x2"},
+  "ground": {"determined": true, "provenance": "plan", "sigma": 20, "value": -150},
+  "id": "bldg-detached-house",
+  "latitude": {"determined": true, "provenance": "survey", "sigma": 0.1, "value": 51},
+  "name": "Detached house",
+  "names": {"de": "Einfamilienhaus"},
+  "north_deg": 65,
+  "north_provenance": "plan"
+ },
  "elements": [
   {
    "axis": null,
@@ -404,7 +427,7 @@
  "format": "nosquare-geometry",
  "generator": {"solver": "robust-3", "tool": "nosquare", "version": "0.7.0"},
  "grid": [],
- "input_hash": "bddf04a89e455916afbebdd4a397c007ccd358e76dc6df7a688f445c249b9430",
+ "input_hash": "4fb13467b381057e6a36f1f60528f4411e18a8f11bcfd9c0338d45859555e593",
  "locale": "en",
  "materials": {
   "EPS": {"category": "insulation", "color": "#eef0f2", "names": {"de": "EPS-Dämmung", "en": "EPS"}, "registered": true},
@@ -11108,6 +11131,7 @@
   "core:door": {"category": "opening", "color": null, "ifc": "IfcDoor", "layer": "core:opening", "names": {"de": "Tür", "en": "Door"}, "registered": true, "symbol": "core:door"},
   "core:kitchen_unit": {"category": "element", "color": null, "group": "furniture", "ifc": "IfcFurniture", "layer": "core:element", "names": {"de": "Küchenzeile", "en": "Kitchen unit"}, "registered": true, "symbol": "core:kitchen_unit"},
   "core:lintel": {"category": "element", "color": null, "group": "structure", "ifc": "IfcBeam", "layer": "core:element", "names": {"de": "Sturz", "en": "Lintel"}, "registered": true, "symbol": "core:lintel"},
+  "core:neighbour": {"category": "element", "color": "#c9c6bf", "group": "around", "ifc": "IfcBuildingElementProxy", "layer": "core:element", "names": {"de": "Nachbarhaus", "en": "Building next door"}, "registered": true, "symbol": "core:neighbour"},
   "core:passage": {"category": "opening", "color": null, "ifc": "IfcOpeningElement", "layer": "core:opening", "names": {"de": "Durchgang", "en": "Passage"}, "registered": true, "symbol": "core:passage"},
   "core:post": {"category": "element", "color": null, "group": "structure", "ifc": "IfcColumn", "layer": "core:element", "names": {"de": "Pfosten", "en": "Post"}, "registered": true, "symbol": "core:post"},
   "core:purlin": {"category": "element", "color": null, "group": "structure", "ifc": "IfcBeam", "layer": "core:element", "names": {"de": "Pfette", "en": "Purlin"}, "registered": true, "symbol": "core:purlin"},

@@ -27,6 +27,7 @@
   ],
   "properties": {
     "site": {"$ref": "#/$defs/site"},
+    "around": {"type": "array", "items": {"$ref": "#/$defs/around"}, "description": "since 1.7: buildings and trees next door, only for their shadow; absent without any"},
     "solar": {"type": "array", "items": {"$ref": "#/$defs/solar"}, "description": "since 1.7: solar panels on the roof, planned or there; absent without any"},
     "found_unplaced": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "number", "storey", "room", "room_name"], "properties": {"id": {"type": "string"}, "number": {"type": "integer"}, "storey": {"type": "string"}, "room": {"type": "string"}, "room_name": {"type": "string"}}}},
     "found": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "number", "kind", "live", "open_start", "open_end", "points"], "properties": {"id": {"type": "string"}, "kind": {"type": "string"}, "look": {"type": "string"}, "color": {"type": "string"}, "size": {"type": "string"}, "by": {"type": "string"}, "date": {"type": "string"}, "guess": {"type": "string"}, "note": {"type": "string"}, "circuit": {"type": "string"}, "number": {"type": "integer"}, "live": {"enum": ["live", "dead", "unknown"]}, "open_start": {"type": "boolean"}, "open_end": {"type": "boolean"}, "points": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["p", "height_known", "floor", "top"], "properties": {"p": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}}, "height_known": {"type": "boolean"}, "floor": {"type": "number"}, "top": {"type": "number"}, "storey": {"type": "string"}, "room": {"type": "string"}, "joined": {"type": "boolean"}}}}}}},
@@ -93,6 +94,8 @@
         "names": {
           "$ref": "#/$defs/names"
         },
+        "north_provenance": {"$ref": "#/$defs/provenance"},
+        "latitude": {"$ref": "#/$defs/quantity"},
         "north_deg": {
           "anyOf": [
             {
@@ -2250,6 +2253,18 @@
         "sigma": {"type": "number", "description": "how far the place in plan may be off"}
       }
     },
+    "around": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "type", "position", "size", "solids", "state", "props"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"}, "name": {"type": ["string", "null"]}, "names": {"$ref": "#/$defs/names"}, "type": {"type": "string"},
+        "position": {"$ref": "#/$defs/point3"},
+        "size": {"$ref": "#/$defs/point3", "description": "of a tree: crown, trunk, height; of a building: the box around it"},
+        "solids": {"type": "array", "items": {"$ref": "#/$defs/solid"}, "description": "empty for a tree"},
+        "state": {"$ref": "#/$defs/state"}, "props": {"$ref": "#/$defs/props"}
+      }
+    },
     "on_roof": {
       "type": "object",
       "additionalProperties": false,
@@ -2279,6 +2294,7 @@
         "plane": {"type": "string"},
         "size": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2, "description": "of a panel as it lies: along the roof and up the slope, mm"},
         "power": {"type": "number", "description": "W of one panel; absent when nobody has said it"},
+        "yield": {"type": "number", "description": "kWh a year per kWp, as somebody has entered it"},
         "gap": {"type": "number"},
         "edge": {"type": "number"},
         "clearance": {"type": "number"},

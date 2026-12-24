@@ -33,7 +33,10 @@ const ToolRoof = "solar_page"
 type RoofAnswer struct {
 	planning.Plan
 	Above    []RoofSide                   `json:"above"`
-	Pictures map[string]*planning.Picture `json:"pictures"` // by the id of the field
+	Pictures map[string]*planning.Picture `json:"pictures"`        // by the id of the field
+	Next     [][][]float64                `json:"next,omitempty"`  // buildings next door
+	Trees    [][]float64                  `json:"trees,omitempty"` // x, y, radius
+	North    *float64                     `json:"north,omitempty"`
 }
 
 // RoofSide is a plane of a roof seen from above.
@@ -42,7 +45,7 @@ type RoofSide struct {
 	Ring   [][]float64 `json:"ring"`
 }
 
-func (j *job) roof(now *state) (*Result, error) {
+func (j *job) roof(ctx context.Context, now *state) (*Result, error) {
 	g := now.result.Geometry
 	a := RoofAnswer{Plan: planning.List(now.b, g, j.Input.Tool.Language), Above: []RoofSide{}, Pictures: map[string]*planning.Picture{}}
 	for _, s := range a.Roofs {
@@ -59,6 +62,24 @@ func (j *job) roof(now *state) (*Result, error) {
 			a.Pictures[f.ID] = p
 		}
 	}
+	var err error
+	if a.Sun, err = planning.Sun(ctx, now.b, g, j.Input.Tool.Language); err != nil {
+		return nil, err
+	}
+	for _, f := range a.Sun.Fields {
+		if p := a.Pictures[f.ID]; p != nil {
+			p.Shade(f)
+		}
+	}
+	for _, x := range g.Around {
+		if x.Type == geometry.TreeType {
+			a.Trees = append(a.Trees, []float64{x.Position[0], x.Position[1], x.Size[0] / 2})
+		}
+		for _, s := range x.Solids {
+			a.Next = append(a.Next, xy(s.Bottom))
+		}
+	}
+	a.North = g.Building.North
 	return answeredWithin(a, visibleJSON, planBytes)
 }
 
@@ -150,7 +171,7 @@ type FloorPoint struct {
 	Out    bool     `json:"outside,omitempty"` // it lies on the plot
 }
 
-func (j *job) planned(_ context.Context, now *state) (*Result, error) {
+func (j *job) planned(ctx context.Context, now *state) (*Result, error) {
 	lang := j.Input.Tool.Language
 	a := PlannedAnswer{Plan: planning.List(now.b, now.result.Geometry, lang), Findings: []check.Finding{}}
 	planned := map[string]bool{}
@@ -193,6 +214,12 @@ func (j *job) planned(_ context.Context, now *state) (*Result, error) {
 		a.Floors = floors(now.b, now.result.Geometry, lang, name)
 		a.Things = things(now.b, now.result.Geometry, lang, name, a.Findings)
 		return answeredWithin(a, visibleJSON, planBytes)
+	}
+	if len(a.Panels) > 0 {
+		var err error
+		if a.Sun, err = planning.Sun(ctx, now.b, now.result.Geometry, lang); err != nil {
+			return nil, err
+		}
 	}
 	return answered(a)
 }

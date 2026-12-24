@@ -28,6 +28,7 @@ const TOKENS: Record<string, [string, string]> = {
   sand: ['#e3d2a6', '#a8986f'],
   planting: ['#a9bd8f', '#5f7350'],
   solar: ['#52627d', '#36455e'],
+  next_door: ['#c9c9cf', '#55555e'],
   metal: ['#aab0b7', '#767c85'],
   ceramic: ['#fbfbfa', '#d0d0d6'],
   dark: ['#3d4148', '#1d1f24'],
@@ -153,14 +154,18 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
   const dug = state.earth || state.mode !== 'solid';
   const everyLine = state.earth && !systems.size;
 
+  // What stands next door is there for the panels it shades, and seen together with them.
+  const panels = (model.geo.solar ?? []).some((f) => states.has(f.state));
+
   return (part) => {
     const e = part.entity;
     const role = part.role;
-    if (part.outside ? state.scope === 'house' || level !== null || state.explode : state.scope === 'plot' && !walk) return HIDDEN;
+    if (part.outside ? (state.scope === 'house' && (e.kind !== 'around' || !!model.geo.site)) || level !== null || state.explode : state.scope === 'plot' && !walk) return HIDDEN;
     if (role === 'footprint' && (state.scope !== 'plot' || walk)) return HIDDEN;
     const member = traced.has(e.id);
     const isSelected = role !== 'footprint' && (selected === e.id || marked.has(e.id));
     if (hidden.has(e.id) && !isSelected) return HIDDEN;
+    if (e.kind === 'around' && !panels && !isSelected) return HIDDEN;
     if (level !== null && !part.levels.includes(level)) return HIDDEN;
     if (e.kind === 'element' && !isSelected) {
       if (off.has(model.groupOf(e)) || (state.structure === 'none' && model.isStructure(e))) return HIDDEN;
@@ -206,6 +211,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     let seeThrough = false;
     if (role === 'ground' || role === 'area') edgeAlpha *= 0.7;
     if (role === 'trench') alpha = 0.3;
+    if (e.kind === 'around') alpha = 0.35; // the house behind it stays to be seen
     if (role === 'coverage') {
       edge = color;
       edgeAlpha = 0.9;
