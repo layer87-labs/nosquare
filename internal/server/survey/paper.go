@@ -241,7 +241,7 @@ func (j *job) sheet(ctx context.Context, now *state) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	r, err := plainAnswer(SheetAnswer{sheet.ID, len(sheet.Fields), sheet.Pages, record})
+	r, err := plainAnswer(SheetAnswer{sheet.ID, sheet.Asked(), sheet.Pages, record})
 	if err == nil {
 		r.Document = out
 	}

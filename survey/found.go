@@ -236,3 +236,14 @@ func (c *Catalogue) clearHeight(room string) float64 {
 	}
 	return 0
 }
+
+// Asked is the number of fields that ask for something; the optional found rows do not.
+func (s *Sheet) Asked() int {
+	n := 0
+	for _, f := range s.Fields {
+		if !strings.HasPrefix(f.Name, foundPrefix) {
+			n++
+		}
+	}
+	return n
+}

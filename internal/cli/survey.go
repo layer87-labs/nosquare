@@ -120,7 +120,7 @@ func planCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (r
 				return result{}, err
 			}
 			lines := []string{a.t("wrote %s", target),
-				a.t("sheet %s: %d fields on %d pages", sheet.ID, len(sheet.Fields), sheet.Pages)}
+				a.t("sheet %s: %d fields on %d pages", sheet.ID, sheet.Asked(), sheet.Pages)}
 			unplaced := []string{}
 			for _, r := range c.UnplacedRooms() {
 				unplaced = append(unplaced, r.ID)
@@ -150,7 +150,7 @@ func planCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (r
 					Linked   []string `json:"doors_linked"`
 					Unlinked []string `json:"doors_without_outside_jambs"`
 					Unplaced []string `json:"rooms_without_positions"`
-				}{target, sheet.ID, sheet.Pages, len(sheet.Fields), append([]string{}, linked.Added...), unlinked, unplaced},
+				}{target, sheet.ID, sheet.Pages, sheet.Asked(), append([]string{}, linked.Added...), unlinked, unplaced},
 				lines: lines,
 				next:  "fill it in, then nosquare obs import <file.pdf>",
 			}, nil
