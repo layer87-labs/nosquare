@@ -19,7 +19,9 @@ const (
 	Within = 1000.0
 	// MaxWithin is the largest useful distance.
 	MaxWithin = 100_000.0
-	covered   = 20.0 // mm below the terrain from which on a device lies in the ground
+	// Reach is how far away somebody may have seen a line of unknown course for it to be named, in mm.
+	Reach   = 10_000.0
+	covered = 20.0 // mm below the terrain from which on a device lies in the ground
 )
 
 // Place is where somebody wants to dig.
@@ -69,6 +71,8 @@ type Answer struct {
 	Found []Buried `json:"found"`
 	// Unplaced is recorded somewhere in the garden, but nobody knows where: it may lie here as well.
 	Unplaced []geometry.Unplaced `json:"unplaced"`
+	// Passing are found lines seen within Reach but not within the distance: where they lead is not known, maybe here.
+	Passing []Buried `json:"passing"`
 	// Notice belongs to every answer, also to an empty one.
 	Notice string `json:"notice"`
 }
@@ -79,7 +83,7 @@ const Notice = "This is what is recorded, not proof that the ground is free. Ask
 // At lists the lines, devices and trenches around a place. What may lie within the distance when its place and the one
 // asked for are off by twice their uncertainty is listed too.
 func At(g *geometry.Geometry, place Place, within float64, house []plane.Ring) Answer {
-	a := Answer{Place: place, Within: within, Found: []Buried{}, Unplaced: []geometry.Unplaced{}, Notice: Notice}
+	a := Answer{Place: place, Within: within, Found: []Buried{}, Unplaced: []geometry.Unplaced{}, Passing: []Buried{}, Notice: Notice}
 	if g.Site != nil {
 		a.Unplaced = append(a.Unplaced, g.Site.Unplaced...)
 	}
@@ -131,9 +135,19 @@ func At(g *geometry.Geometry, place Place, within float64, house []plane.Ring) A
 			if len(spots) == 1 {
 				spots, ground = append(spots[:1:1], spots[0]), append(ground[:1:1], ground[0])
 			}
-			if b, ok := closest(spots, ground, place.At, uncertain, near); ok {
-				b.ID, b.Kind, b.Type, b.State = f.ID, Found, f.Kind, building.Existing
+			b, here := closest(spots, ground, place.At, uncertain, near)
+			if !here {
+				b, _ = closest(spots, ground, place.At, uncertain, func(x *Buried) bool {
+					x.Sigma = math.Hypot(x.Sigma, place.Sigma)
+					return x.Distance <= max(Reach, within)
+				})
+			}
+			switch b.ID, b.Kind, b.Type, b.State = f.ID, Found, f.Kind, building.Existing; {
+			case here:
 				add(b)
+			case b.Distance > 0:
+				b.Distance, b.Sigma = math.Round(b.Distance*10)/10, math.Round(b.Sigma*10)/10
+				a.Passing = append(a.Passing, b)
 			}
 		}
 		for _, t := range g.Site.Trenches {
@@ -148,6 +162,10 @@ func At(g *geometry.Geometry, place Place, within float64, house []plane.Ring) A
 			}
 		}
 	}
+	// a line that is listed at one of its runs needs no second mention
+	a.Passing = slices.DeleteFunc(a.Passing, func(p Buried) bool {
+		return slices.ContainsFunc(a.Found, func(f Buried) bool { return f.ID == p.ID })
+	})
 	slices.SortStableFunc(a.Found, func(x, y Buried) int {
 		return cmp.Or(cmp.Compare(x.Distance, y.Distance), cmp.Compare(x.ID, y.ID))
 	})
