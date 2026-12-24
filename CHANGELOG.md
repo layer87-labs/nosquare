@@ -7,6 +7,15 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - The invitation mail names who invites, the building, the role and until when the link works. Whoever invited gets a mail when it is accepted.
 - Mails (sign-in, invitation, approval, requests, closed account) have a designed HTML part with a button, the code in large letters and links to imprint and privacy, in light and dark. The plain text part stays.
 
+### Rain water, from the roof to the garden
+
+- Gutters and downpipes can be recorded as parts of a house: at the eaves, with height, fall, diameter and material. They are in the 3D view, in elevations, floor plans and site plans, and in the bill of quantities with metres, bends and brackets. A house without them stays as it is.
+- A click on a gutter, pipe, cistern, pump or sprinkler tells where the water comes from and where it goes, across all systems, and shows the whole way. For rain water it says how many litres a millimetre of rain brings at most, from the roof area seen from above.
+- New kinds of things: rain water filter, pump, wallbox, path light, robot mower dock with boundary wire, raised bed, compost and sandpit.
+- The example house has a garden worth looking at: gutters and downpipes, filter, cistern with pump and overflow to a soakaway, a shed with its own sub-board, path lights, a door station at the garden gate, a wallbox, a robot mower, raised beds and a tap at the terrace. The lines have a depth and a fuse; two depths are left unknown, as in a real garden.
+- The sheet with the trenches in section goes on in a second row instead of growing wider than any printer. The sheet for the door of a box with four rows fits on one page.
+- `geometry.json` is format 1.5: segments may have a `catchment`.
+
 ## 0.4.1 (2026-12-24)
 
 Corrections only.

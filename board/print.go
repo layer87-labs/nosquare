@@ -21,9 +21,8 @@ type Print struct {
 }
 
 const (
-	margin    = 30.0
-	rowHeight = 72.0
-	maxPages  = 100
+	margin   = 30.0
+	maxPages = 100
 )
 
 // The most modules drawn side by side, so that what is written on a device stays readable.
@@ -92,6 +91,8 @@ type sheet struct {
 	foot   string
 	view   *View
 	repeat func()
+	// of a row of devices: a box with many rows gets lower ones, so that it stays on one sheet
+	rowHeight float64
 }
 
 func (s *sheet) text(x, y float64, value string, size float64, font pdf.Font, color pdf.Color, align pdf.Align, width float64) {
@@ -188,16 +189,21 @@ func (s *sheet) drawing(box *Box) error {
 	}
 	module := min((s.doc.Width-2*margin-18)/float64(min(box.Modules, most)), 48)
 	left := margin + 18
-	for _, p := range parts(box, most) {
-		if err := s.room(rowHeight + 8); err != nil {
+	rows := parts(box, most)
+	s.rowHeight = 72
+	if len(rows) > 3 {
+		s.rowHeight = 65
+	}
+	for _, p := range rows {
+		if err := s.room(s.rowHeight + 8); err != nil {
 			return err
 		}
-		bottom, long := s.y-rowHeight, p.to-p.from
-		s.page.Rect(left-3, bottom-3, module*long+6, rowHeight+6, pdf.Shaded)
-		s.page.Rect(left, bottom+rowHeight/2-2, module*long, 4, rail)
-		s.text(margin-4, bottom+rowHeight/2-4, p.name, 12, pdf.Bold, pdf.Grey, pdf.Left, 0)
+		bottom, long := s.y-s.rowHeight, p.to-p.from
+		s.page.Rect(left-3, bottom-3, module*long+6, s.rowHeight+6, pdf.Shaded)
+		s.page.Rect(left, bottom+s.rowHeight/2-2, module*long, 4, rail)
+		s.text(margin-4, bottom+s.rowHeight/2-4, p.name, 12, pdf.Bold, pdf.Grey, pdf.Left, 0)
 		if p.from > 1 || p.to < float64(box.Modules)+1 {
-			s.text(margin-4, bottom+rowHeight/2-14, fmt.Sprintf("%.0f–%.0f", p.from, p.to-1), 6, pdf.Regular, pdf.Grey, pdf.Left, 0)
+			s.text(margin-4, bottom+s.rowHeight/2-14, fmt.Sprintf("%.0f–%.0f", p.from, p.to-1), 6, pdf.Regular, pdf.Grey, pdf.Left, 0)
 		}
 		for _, x := range box.Items {
 			d := x.Device
@@ -218,19 +224,19 @@ func (s *sheet) device(x *Item, left, bottom, width float64) {
 	middle, inner := left+width/2, width-2
 	switch d.Kind {
 	case "free":
-		s.page.Rect(left, bottom+6, width, rowHeight-12, white)
-		s.outline(left, bottom+6, width, rowHeight-12, pdf.Grey, 0.6, 3)
+		s.page.Rect(left, bottom+6, width, s.rowHeight-12, white)
+		s.outline(left, bottom+6, width, s.rowHeight-12, pdf.Grey, 0.6, 3)
 		if s.doc.TextWidth(x.Kind, pdf.Regular, 7) <= inner {
-			s.text(middle, bottom+rowHeight/2-3, x.Kind, 7, pdf.Regular, pdf.Grey, pdf.Center, inner)
+			s.text(middle, bottom+s.rowHeight/2-3, x.Kind, 7, pdf.Regular, pdf.Grey, pdf.Center, inner)
 		}
 		return
 	case "blank":
-		s.page.Rect(left, bottom+3, width, rowHeight-6, white)
-		s.outline(left, bottom+3, width, rowHeight-6, rail, 0.6, 0)
+		s.page.Rect(left, bottom+3, width, s.rowHeight-6, white)
+		s.outline(left, bottom+3, width, s.rowHeight-6, rail, 0.6, 0)
 		return
 	}
-	s.page.Rect(left, bottom, width, rowHeight, s.tint(x))
-	s.outline(left, bottom, width, rowHeight, pdf.Black, 0.7, 0)
+	s.page.Rect(left, bottom, width, s.rowHeight, s.tint(x))
+	s.outline(left, bottom, width, s.rowHeight, pdf.Black, 0.7, 0)
 
 	// the number first and large: people look for "F4" before anything else
 	largest := func(text string) float64 {
@@ -244,14 +250,14 @@ func (s *sheet) device(x *Item, left, bottom, width float64) {
 	mark, label := Mark(d), Label(d)
 	upright, below := largest(mark), 0.0
 	if upright >= 11 || upright > 0 && mark == label {
-		s.text(middle, bottom+rowHeight-15, mark, upright, pdf.Bold, pdf.Black, pdf.Center, inner)
+		s.text(middle, bottom+s.rowHeight-15, mark, upright, pdf.Bold, pdf.Black, pdf.Center, inner)
 	} else if size := largest(label); size > 0 {
-		s.text(middle, bottom+rowHeight-15, label, size, pdf.Bold, pdf.Black, pdf.Center, inner)
-		s.text(middle, bottom+rowHeight-26, "?", 10, pdf.Bold, pdf.Black, pdf.Center, inner)
+		s.text(middle, bottom+s.rowHeight-15, label, size, pdf.Bold, pdf.Black, pdf.Center, inner)
+		s.text(middle, bottom+s.rowHeight-26, "?", 10, pdf.Bold, pdf.Black, pdf.Center, inner)
 		below = 9
 	} else {
 		size := min(12, inner/0.95)
-		for size > 6 && s.doc.TextWidth(mark, pdf.Bold, size) > rowHeight-26 {
+		for size > 6 && s.doc.TextWidth(mark, pdf.Bold, size) > s.rowHeight-26 {
 			size -= 0.5
 		}
 		s.page.TextUp(s.doc, middle+0.35*size, bottom+23, mark, pdf.Bold, size, pdf.Black)
@@ -263,7 +269,7 @@ func (s *sheet) device(x *Item, left, bottom, width float64) {
 			rating = first
 		}
 		if s.doc.TextWidth(rating, pdf.Regular, 6.5) <= inner {
-			s.text(middle, bottom+rowHeight-25-below, rating, 8, pdf.Regular, pdf.Black, pdf.Center, inner)
+			s.text(middle, bottom+s.rowHeight-25-below, rating, 8, pdf.Regular, pdf.Black, pdf.Center, inner)
 		}
 	}
 	// words are never cut and never tiny here: where they do not fit, the table alone says what it is
@@ -404,9 +410,9 @@ func (s *sheet) table(box *Box) error {
 	full := s.doc.Width - 2*margin
 	heads := [6]string{i18n.T(s.lang, "No."), i18n.T(s.lang, "Rooms"), i18n.T(s.lang, "What"), i18n.T(s.lang, "Protection"),
 		i18n.T(s.lang, "RCD"), i18n.T(s.lang, "Phase")}
-	widths := [6]float64{40, 0, 0, 70, 34, 44}
-	rest := full - 40 - 70 - 34 - 44
-	widths[1], widths[2] = rest*0.45, rest*0.55
+	widths := [6]float64{40, 0, 0, 84, 30, 44}
+	rest := full - 40 - 84 - 30 - 44
+	widths[1], widths[2] = rest*0.53, rest*0.47
 	header := func() {
 		s.page.Rect(margin, s.y-14, full, 14, pdf.Black)
 		x := margin

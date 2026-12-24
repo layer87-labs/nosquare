@@ -70,6 +70,7 @@ func (m *Model) siteDrawing(scale float64) *drawing {
 		named = m.slope(c, x.RoofPlane, free, named)
 		covered = k.Union(covered, free)
 	}
+	m.gutters(c)
 	inner, outer := k.Grow(covered, -1).Areas(), k.Grow(covered, 1).Areas()
 	for _, s := range m.g.Storeys {
 		for _, o := range m.outlines(s) {

@@ -2166,6 +2166,17 @@
           "description": "mm"
         },
         "length_outside": {"type": "number", "description": "since 1.4; the part of the length outside the house, from the wall on, mm"},
+        "catchment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["roof", "plane", "area"],
+          "properties": {
+            "roof": {"$ref": "#/$defs/id"},
+            "plane": {"type": "string"},
+            "area": {"type": "number", "description": "seen from above, m²: at most as many litres per millimetre of rain"}
+          },
+          "description": "since 1.5; the part of a roof that drains into this gutter"
+        },
         "size": {
           "anyOf": [
             {

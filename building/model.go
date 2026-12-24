@@ -78,10 +78,10 @@ type Placement struct {
 	Turn   float64 `json:"turn"`  // degrees counter-clockwise from above
 }
 
-// Host is the edge of a room, an element with a run or a point of the plot.
+// Host is the edge of a room, an element with a run, an edge of a roof or a point of the plot.
 type Host struct {
 	Room    string   `json:"room"`
-	Edge    []string `json:"edge"`
+	Edge    []string `json:"edge"` // of the room, or of a plane of the roof named by Element
 	Element string   `json:"element"`
 	Point   string   `json:"point"` // of the plot
 }

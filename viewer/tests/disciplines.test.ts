@@ -12,9 +12,9 @@ const model = new Model(geo);
 describe('disciplines', () => {
   it('sorts the systems of the detached house into water, irrigation, power and control', () => {
     expect(Object.fromEntries(disciplineGroups(model))).toEqual({
-      water: ['sys-cold-water', 'sys-heating', 'sys-hot-water', 'sys-rain-water', 'sys-waste-water'],
+      water: ['sys-cold-water', 'sys-garden-water', 'sys-heating', 'sys-hot-water', 'sys-rain-water', 'sys-waste-water'],
       irrigation: ['sys-irrigation'],
-      power: ['sys-circuit-bedrooms', 'sys-circuit-cooker', 'sys-circuit-heat-pump', 'sys-circuit-kitchen', 'sys-circuit-lights', 'sys-circuit-living', 'sys-circuit-north', 'sys-circuit-outdoors', 'sys-circuit-study', 'sys-circuit-utility', 'sys-supply'],
+      power: ['sys-circuit-bedrooms', 'sys-circuit-cistern-pump', 'sys-circuit-cooker', 'sys-circuit-front-garden', 'sys-circuit-heat-pump', 'sys-circuit-kitchen', 'sys-circuit-lights', 'sys-circuit-living', 'sys-circuit-north', 'sys-circuit-outdoors', 'sys-circuit-shed', 'sys-circuit-study', 'sys-circuit-utility', 'sys-circuit-wallbox', 'sys-supply-shed', 'sys-supply'],
       control: ['sys-gate-control', 'sys-knx', 'sys-network'],
     });
   });
@@ -32,7 +32,7 @@ describe('disciplines', () => {
   it('has a short link that opens see-through', () => {
     const s = decodeState('group=water', model);
     expect(s.mode).toBe('xray');
-    expect(s.systems).toEqual(['sys-cold-water', 'sys-heating', 'sys-hot-water', 'sys-rain-water', 'sys-waste-water']);
+    expect(s.systems).toEqual(['sys-cold-water', 'sys-garden-water', 'sys-heating', 'sys-hot-water', 'sys-rain-water', 'sys-waste-water']);
     expect(encodeState(s, model)).toBe('group=water');
     expect(encodeState({ ...s, systems: [...s.systems, 'sys-knx'] }, model)).toBe('group=water&layers=net:knx');
     expect(encodeState({ ...initialState(), systems: s.systems }, model)).toBe('group=water&mode=solid');

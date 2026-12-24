@@ -37,6 +37,10 @@ nodes:
       - {id: "sub", role: "out"}
       - {id: "out-10", role: "out"}
       - {id: "out-11", role: "out"}
+      - {id: "out-12", role: "out"}
+      - {id: "out-13", role: "out"}
+      - {id: "out-14", role: "out"}
+      - {id: "sub-2", role: "out"}
   - id: "n-board-upper"
     name: "Sub-board upper floor"
     names: {de: "Unterverteiler Dachgeschoss"}

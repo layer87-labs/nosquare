@@ -33,3 +33,12 @@ types:
   - {type: "plumb:drain", category: "node", names: {en: "Drain", de: "Ablauf"}, ifc: "IfcWasteTerminal", size: [250, 250, 150], outdoor: true}
   - {type: "plumb:cistern", category: "node", names: {en: "Cistern", de: "Zisterne"}, ifc: "IfcTank", size: [2000, 2000, 2000], outdoor: true}
   - {type: "plumb:soakaway", category: "node", names: {en: "Soakaway", de: "Versickerung"}, ifc: "IfcDistributionChamberElement", size: [1500, 1500, 1000], outdoor: true}
+  - {type: "plumb:gutter", category: "segment", names: {en: "Gutter", de: "Dachrinne"}, ifc: "IfcPipeSegment"}
+  - {type: "plumb:rain_pipe", category: "segment", names: {en: "Rain downpipe", de: "Regenfallrohr"}, ifc: "IfcPipeSegment"}
+  - {type: "plumb:gutter_end", category: "node", names: {en: "Gutter end", de: "Rinnenende"}, ifc: "IfcPipeFitting", size: [20, 150, 75], mount: "inline", outdoor: true}
+  - {type: "plumb:gutter_outlet", category: "node", names: {en: "Gutter outlet", de: "Rinnenablauf"}, ifc: "IfcPipeFitting", size: [120, 120, 120], mount: "inline", outdoor: true}
+  - {type: "plumb:rain_filter", category: "node", names: {en: "Rain water filter", de: "Regenwasserfilter"}, ifc: "IfcInterceptor", size: [400, 400, 600], outdoor: true}
+  - {type: "plumb:pump", category: "node", names: {en: "Pump", de: "Pumpe"}, ifc: "IfcPump", size: [250, 250, 500], mount: "floor"}
+  - {type: "plumb:gutter_bracket", category: "node", names: {en: "Gutter bracket", de: "Rinnenhalter"}, ifc: "IfcMechanicalFastener", outdoor: true}
+  - {type: "plumb:rain_pipe_bracket", category: "node", names: {en: "Downpipe bracket", de: "Rohrschelle"}, ifc: "IfcMechanicalFastener", outdoor: true}
+  - {type: "plumb:rain_pipe_bend", category: "node", names: {en: "Downpipe bend", de: "Fallrohrbogen"}, ifc: "IfcPipeFitting", outdoor: true}

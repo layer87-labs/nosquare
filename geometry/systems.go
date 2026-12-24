@@ -86,7 +86,7 @@ func (w *work) node(n *building.Node, gangs map[string]int) *Node {
 		if at.ground.Depth != nil {
 			at.position[2] = r1(at.position[2] - size[2]/2) // the depth is that of its top
 		}
-	} else {
+	} else if at.room != "" {
 		base = w.floorZ(at.room, at.position.Plan())
 	}
 	result := &Node{
@@ -100,6 +100,10 @@ func (w *work) node(n *building.Node, gangs map[string]int) *Node {
 		if at.ground != nil && result.Mount == "wall" {
 			result.Mount = "floor"
 		}
+	}
+	if at.room == "" && at.ground == nil { // at the edge of a roof
+		result.Storey = w.storeysBetween(at.position[2], at.position[2], 0)[0]
+		result.MountingHeight = 0
 	}
 	if n.Gang != nil {
 		result.Gang = &Gang{n.Gang.ID, n.Gang.Index, gangs[n.Gang.ID]}
@@ -139,6 +143,9 @@ func (w *work) heatedSurface(n *building.Node) *HeatedSurface {
 	}
 	return result
 }
+
+// Number is the value of a property that is a number, 0 for everything else.
+func Number(value any) float64 { return numeric(value, 0) }
 
 func numeric(value any, standard float64) float64 {
 	switch v := value.(type) {
@@ -200,6 +207,11 @@ func (w *work) meander(id string, room plane.Ring, inner plane.Shape, spacing fl
 	return line
 }
 
+func cutPort(end string) (node, port string) {
+	node, port, _ = strings.Cut(end, "/")
+	return node, port
+}
+
 func (w *work) segment(g *building.Segment, ports map[string]Point3, nodes map[string]*Node) *Segment {
 	from, okFrom := ports[g.From]
 	to, okTo := ports[g.To]
@@ -230,6 +242,18 @@ func (w *work) segment(g *building.Segment, ports map[string]Point3, nodes map[s
 	outside := false
 	result.Ground = []*Ground{nil}
 	ends := w.routeOutside(g)
+	if g.Type == RainPipeType { // stands on the ground, whatever is below its foot
+		ends[0], ends[len(ends)-1] = "", ""
+		if len(g.Route) == 0 {
+			for _, p := range downpipe(from, to) {
+				result.Points, result.Polyline = append(result.Points, nil), append(result.Polyline, p)
+				result.Ground = append(result.Ground, nil)
+			}
+		}
+	}
+	if g.Type == GutterType {
+		result.Catchment = w.catchment(g, from, to)
+	}
 	under := func(i int) { // a point of the plot: the line lies below it
 		point := ends[i]
 		at := w.lineGround(g, ends, i)

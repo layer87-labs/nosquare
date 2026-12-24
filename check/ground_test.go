@@ -42,17 +42,17 @@ func TestHintsAboutLinesInTheGround(t *testing.T) {
 		rule   string
 		want   []string
 	}{
-		"deep enough": {limits("depth: {elec: 500}"), "line_shallow", nil},
-		"shallow":     {limits("depth: {elec: 600}"), "line_shallow", []string{"g-power-gate"}},
-		"the most exact limit counts": {limits(`depth: {plumb: 900, "plumb:irrigation": 220, "plumb:rain_water": 100, "plumb:drip_line": 10}`),
+		"deep enough": {limits(`depth: {elec: 250, "elec:boundary_wire": 20}`), "line_shallow", nil},
+		"shallow":     {limits("depth: {elec: 600}"), "line_shallow", []string{"g-power-gate", "g-path-light-1", "g-path-light-2", "g-path-light-3", "g-shed-socket", "g-mower-supply", "g-boundary-wire"}},
+		"the most exact limit counts": {limits(`depth: {plumb: 900, "plumb:cold_water": 300, "plumb:irrigation": 220, "plumb:rain_water": 100, "plumb:drip_line": 10}`),
 			"line_shallow", []string{"g-drip-feed"}},
 		"far from the trees": {limits("from_tree: 2300"), "line_near_tree", nil},
-		"close to a tree":    {limits("from_tree: 2400"), "line_near_tree", []string{"g-zone-north-2", "e-apple"}},
+		"close to a tree":    {limits("from_tree: 2400"), "line_near_tree", []string{"g-zone-north-2", "e-apple", "g-boundary-wire", "e-apple"}},
 		"a bed is planned over the drip line": {edit(plotFile, "    outline: [\"p-bed-1\"", "    state: \"planned\"\n    outline: [\"p-bed-1\""),
 			"line_under_planned", []string{"e-bed", "e-bed", "e-bed", "g-drip", "g-drip-feed", "g-zone-south-1"}},
 		"sprinklers too small":          {edit(irrigation, "plumb.radius: 8", "plumb.radius: 4"), "lawn_dry", []string{"e-lawn"}},
-		"too little water":              {edit(irrigation, "plumb.flow: 45", "plumb.flow: 15"), "zone_flow", []string{"n-valve-north", "n-valve-south"}},
-		"nobody knows how much arrives": {edit(irrigation, "    props: {plumb.flow: 45}\n", ""), "zone_flow", nil},
+		"too little water":              {edit(irrigation, "plumb.flow: 60", "plumb.flow: 15"), "zone_flow", []string{"n-valve-north", "n-valve-south"}},
+		"nobody knows how much arrives": {edit(irrigation, "    props: {plumb.flow: 60}\n", ""), "zone_flow", nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := houses.Example(t, "detached-house")
@@ -78,7 +78,9 @@ func TestHintsAboutLinesInTheGround(t *testing.T) {
 		}
 	}
 	found, err := check.Run(t.Context(), b, r, r.Geometry.InputHash)
-	i := slices.IndexFunc(found, func(f check.Finding) bool { return f.Rule == "line_shallow" })
+	i := slices.IndexFunc(found, func(f check.Finding) bool {
+		return f.Rule == "line_shallow" && slices.Contains(f.Objects, "g-power-gate")
+	})
 	if err != nil || i < 0 || !strings.HasPrefix(found[i].Message, "lies ~ 550 mm") {
 		t.Errorf("an assumed depth: %v %+v", err, found)
 	}

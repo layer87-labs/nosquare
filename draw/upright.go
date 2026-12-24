@@ -205,6 +205,10 @@ func (v *standing) surfaces(near float64, inside bool) ([]face, []symbolLine) {
 			add([]geometry.Solid{roofSolid(x)}, tag, r.ID)
 		}
 	}
+	for _, g := range m.drainage() {
+		m.kit.At(g.ID)
+		add(g.Body(), "gutter", g.ID)
+	}
 	slab := "wall"
 	if inside {
 		slab = "slab"

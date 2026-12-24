@@ -6,23 +6,117 @@ system:
   medium: "water"
   source: "n-cistern"
 nodes:
+  - id: "n-gutter-south-end"
+    type: "plumb:gutter_end"
+    name: "Gutter end south-west"
+    names: {de: "Rinnenende Südwest"}
+    placement: {host: {element: "e-roof", edge: ["p-roof-1", "p-roof-2"]}, anchor: "p-roof-1"}
+    ports: [{id: "out", role: "out"}]
+  - id: "n-gutter-south-outlet"
+    type: "plumb:gutter_outlet"
+    name: "Gutter outlet south-east"
+    names: {de: "Rinnenablauf Südost"}
+    placement: {host: {element: "e-roof", edge: ["p-roof-1", "p-roof-2"]}, anchor: "p-roof-2"}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}]
+  - id: "n-gutter-north-end"
+    type: "plumb:gutter_end"
+    name: "Gutter end north-west"
+    names: {de: "Rinnenende Nordwest"}
+    placement: {host: {element: "e-roof", edge: ["p-roof-5", "p-roof-6"]}, anchor: "p-roof-6"}
+    ports: [{id: "out", role: "out"}]
+  - id: "n-gutter-north-outlet"
+    type: "plumb:gutter_outlet"
+    name: "Gutter outlet north-east"
+    names: {de: "Rinnenablauf Nordost"}
+    placement: {host: {element: "e-roof", edge: ["p-roof-5", "p-roof-6"]}, anchor: "p-roof-5"}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}]
   - id: "n-downpipe"
     type: "plumb:downpipe"
     name: "Downpipe south-east"
     names: {de: "Fallrohr Südost"}
     placement: {host: {point: "p-downpipe"}}
-    ports: [{id: "out", role: "out"}]
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}]
+  - id: "n-downpipe-north"
+    type: "plumb:downpipe"
+    name: "Downpipe north-east"
+    names: {de: "Fallrohr Nordost"}
+    placement: {host: {point: "p-downpipe-north"}}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}]
+  - id: "n-rain-filter"
+    type: "plumb:rain_filter"
+    name: "Rain water filter"
+    names: {de: "Regenwasserfilter"}
+    placement: {host: {point: "p-filter"}}
+    ports: [{id: "in", role: "in"}, {id: "in-2", role: "in"}, {id: "out", role: "out"}]
   - id: "n-cistern"
     type: "plumb:cistern"
     name: "Cistern"
     names: {de: "Zisterne"}
     placement: {host: {point: "p-cistern"}}
-    ports: [{id: "in", role: "in"}]
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}, {id: "overflow", role: "out"}]
     props: {plumb.volume: 4000}
+  - id: "n-soakaway"
+    type: "plumb:soakaway"
+    name: "Soakaway"
+    names: {de: "Versickerung"}
+    placement: {host: {point: "p-soakaway"}}
+    ports: [{id: "in", role: "in"}]
 segments:
+  - id: "g-gutter-south"
+    type: "plumb:gutter"
+    name: "Gutter south"
+    names: {de: "Dachrinne Süd"}
+    from: "n-gutter-south-end/out"
+    to: "n-gutter-south-outlet/in"
+    route: []
+    props: {core.size: [150], core.material: "zinc", plumb.brackets: 16}
+  - id: "g-gutter-north"
+    type: "plumb:gutter"
+    name: "Gutter north"
+    names: {de: "Dachrinne Nord"}
+    from: "n-gutter-north-end/out"
+    to: "n-gutter-north-outlet/in"
+    route: []
+    props: {core.size: [150], core.material: "zinc", plumb.brackets: 16}
+  - id: "g-downpipe-south"
+    type: "plumb:rain_pipe"
+    name: "Downpipe south-east"
+    names: {de: "Fallrohr Südost"}
+    from: "n-gutter-south-outlet/out"
+    to: "n-downpipe/in"
+    route: []
+    props: {core.size: [100], core.material: "zinc", plumb.brackets: 3}
+  - id: "g-downpipe-north"
+    type: "plumb:rain_pipe"
+    name: "Downpipe north-east"
+    names: {de: "Fallrohr Nordost"}
+    from: "n-gutter-north-outlet/out"
+    to: "n-downpipe-north/in"
+    route: []
+    props: {core.size: [100], core.material: "zinc", plumb.brackets: 3}
   - id: "g-rain-1"
     type: "plumb:pipe"
     from: "n-downpipe/out"
-    to: "n-cistern/in"
+    to: "n-rain-filter/in"
     route: [{via: "p-rain-1"}]
+    props: {core.size: [110], core.material: "PVC"}
+  - id: "g-rain-2"
+    type: "plumb:pipe"
+    from: "n-downpipe-north/out"
+    to: "n-rain-filter/in-2"
+    route: [{via: "p-rain-2"}]
+    props: {core.size: [110], core.material: "PVC"}
+  - id: "g-rain-filter"
+    type: "plumb:pipe"
+    from: "n-rain-filter/out"
+    to: "n-cistern/in"
+    route: []
+    props: {core.size: [110], core.material: "PVC"}
+  - id: "g-rain-overflow"
+    type: "plumb:pipe"
+    name: "Overflow of the cistern"
+    names: {de: "Überlauf der Zisterne"}
+    from: "n-cistern/overflow"
+    to: "n-soakaway/in"
+    route: [{via: "p-overflow"}]
     props: {core.size: [110], core.material: "PVC"}

@@ -1,0 +1,41 @@
+system:
+  id: "sys-circuit-shed"
+  type: "elec:circuit"
+  name: "Garden shed"
+  names: {de: "Gartenhaus"}
+  source: "n-board-shed"
+nodes:
+  - id: "n-shed-socket"
+    type: "elec:socket"
+    name: "Shed socket"
+    names: {de: "Steckdose Gartenhaus"}
+    placement: {host: {point: "p-shed-socket"}, turn: 270}
+    ports: [{id: "in", role: "in"}]
+    props: {core.socket_kind: "outdoor"}
+  - id: "n-mower-dock"
+    type: "elec:mower_dock"
+    name: "Mower dock"
+    names: {de: "Ladestation Mähroboter"}
+    placement: {host: {point: "p-dock"}, turn: 270}
+    ports: [{id: "in", role: "in"}, {id: "wire-out", role: "out"}, {id: "wire-in", role: "in"}]
+segments:
+  - id: "g-shed-socket"
+    type: "elec:cable"
+    from: "n-board-shed/out"
+    to: "n-shed-socket/in"
+    route: []
+    props: {elec.cable: "NYM-J 3x2.5", core.size: [11]}
+  - id: "g-mower-supply"
+    type: "elec:cable"
+    from: "n-board-shed/out-2"
+    to: "n-mower-dock/in"
+    route: [{via: "p-mower-1"}, {via: "p-mower-2"}]
+    props: {elec.cable: "NYY-J 3x1.5", core.size: [12]}
+  - id: "g-boundary-wire"
+    type: "elec:boundary_wire"
+    name: "Boundary wire of the lawn"
+    names: {de: "Begrenzungskabel Rasen"}
+    from: "n-mower-dock/wire-out"
+    to: "n-mower-dock/wire-in"
+    route: [{via: "p-lawn-4"}, {via: "p-lawn-3"}, {via: "p-lawn-2"}, {via: "p-lawn-1"}]
+    props: {core.size: [4]}

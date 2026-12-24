@@ -2,7 +2,7 @@ building:
   id: "bldg-detached-house"
   name: "Detached house"
   names: {de: "Einfamilienhaus"}
-  description: "Invented example: two storeys, pitched roof, heat pump, KNX lighting"
+  description: "Invented example: two storeys, pitched roof with gutters, garden with cistern, heat pump, KNX lighting"
   datum: {point: "p-ground-x1", x_axis_to: "p-ground-x2", storey: "s-ground"}
 storeys:
   - {id: "s-ground", name: "Ground floor", names: {de: "Erdgeschoss"}}

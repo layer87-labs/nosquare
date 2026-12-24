@@ -201,6 +201,7 @@ func Of(b *building.Building, g *geometry.Result, sel Selection, lang string) (*
 	}
 	c.openings()
 	doubled := c.fittings()
+	c.drainage()
 	c.surfaces()
 	c.outdoors()
 

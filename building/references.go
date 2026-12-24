@@ -91,6 +91,11 @@ func (r *references) placement(p *Placement, place string) {
 		return
 	}
 	ends := p.Host.Edge
+	if len(ends) == 0 || p.Host.Room != "" {
+		if p.From == "eaves" || p.From == "ground" {
+			r.fail(place, "only at the edge of a roof heights count from the %s", p.From)
+		}
+	}
 	if p.Host.Room != "" {
 		r.edge(Face{Room: p.Host.Room, Edge: ends}, place)
 	} else {
@@ -98,6 +103,10 @@ func (r *references) placement(p *Placement, place string) {
 			return
 		}
 		element := r.b.Element(p.Host.Element)
+		if len(ends) > 0 {
+			r.eaves(element, p, place)
+			return
+		}
 		ends = element.Run
 		if len(ends) == 0 || element.Room == "" {
 			r.fail(place, "%s has no run in a room to mount something on", p.Host.Element)
@@ -105,6 +114,26 @@ func (r *references) placement(p *Placement, place string) {
 	}
 	if !slices.Contains(ends, p.Anchor) {
 		r.fail(place, "anchor %s is not an end of the host edge", p.Anchor)
+	}
+}
+
+// eaves checks a place at the edge of a roof.
+func (r *references) eaves(roof *Element, p *Placement, place string) {
+	at := func(x RoofPlane) bool {
+		for i, a := range x.Points {
+			if c := x.Points[(i+1)%len(x.Points)]; containsAll([]string{a, c}, p.Host.Edge) && len(p.Host.Edge) == 2 && p.Host.Edge[0] != p.Host.Edge[1] {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case !slices.ContainsFunc(roof.Planes, at):
+		r.fail(place, "%s has no plane with the edge %s", roof.ID, strings.Join(p.Host.Edge, " and "))
+	case !slices.Contains(p.Host.Edge, p.Anchor):
+		r.fail(place, "anchor %s is not an end of the host edge", p.Anchor)
+	case p.From != "" && p.From != "eaves" && p.From != "ground":
+		r.fail(place, "at the edge of a roof heights count from the eaves or the ground, not from the %s", p.From)
 	}
 }
 

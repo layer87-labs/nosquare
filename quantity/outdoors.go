@@ -1,7 +1,9 @@
 package quantity
 
 import (
+	"maps"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/layer87-labs/nosquare/building"
@@ -13,6 +15,51 @@ import (
 
 // outside is the room of everything on the plot.
 const outside = ""
+
+// drainage counts gutters and downpipes in metres, and their brackets and bends as far as they are known.
+func (c *counter) drainage() {
+	for _, s := range c.g.Geometry.Systems {
+		for _, g := range s.Segments {
+			parts := map[string]float64{"plumb:gutter_bracket": geometry.Number(g.Props["plumb.brackets"])}
+			switch g.Type {
+			case geometry.GutterType:
+			case geometry.RainPipeType:
+				parts = map[string]float64{"plumb:rain_pipe_bracket": geometry.Number(g.Props["plumb.brackets"]), "plumb:rain_pipe_bend": float64(g.Bends())}
+			default:
+				continue
+			}
+			if g.State == building.Removed || !c.matches(g.Props) {
+				continue
+			}
+			details := append(c.details(g.Props, "core.material"), c.diameter(g)...)
+			if g.State != building.Existing {
+				details = append(details, c.state(g.State))
+			}
+			add := func(kind, unit string, n float64) {
+				if n > 0 && c.wanted(Plumbing, kind, outside) {
+					c.add(Line{Group: Plumbing, Type: kind, Name: c.typeName(kind), Unit: unit, Details: details}, outside, n, g.Provenance, g.ID)
+				}
+			}
+			add(g.Type, "m", round2(g.Length/1000))
+			for _, kind := range slices.Sorted(maps.Keys(parts)) {
+				add(kind, "", parts[kind])
+			}
+		}
+	}
+}
+
+// diameter is the size of a line as a detail, empty when none is recorded.
+func (c *counter) diameter(g *geometry.Segment) []string {
+	sizes, _ := g.Size.([]any)
+	if len(sizes) == 0 {
+		return nil
+	}
+	var parts []string
+	for _, v := range sizes {
+		parts = append(parts, property.Text(c.b.Registry, "", v, c.lang))
+	}
+	return []string{"⌀ " + strings.Join(parts, " × ") + " mm"}
+}
 
 // outdoors counts what lies and stands on the plot. Lines count from the wall of the house on.
 func (c *counter) outdoors() {
@@ -66,13 +113,7 @@ func (c *counter) outdoors() {
 				details = append(details, cable)
 			}
 			details = append(details, c.details(g.Props, "core.material", "site.conduit")...)
-			if sizes, _ := g.Size.([]any); len(sizes) > 0 {
-				var parts []string
-				for _, v := range sizes {
-					parts = append(parts, property.Text(c.b.Registry, "", v, c.lang))
-				}
-				details = append(details, "⌀ "+strings.Join(parts, " × ")+" mm")
-			}
+			details = append(details, c.diameter(g)...)
 			line(g.Type, "m", round2(g.LengthOutside/1000), g.State, g.Provenance, g.Props, g.ID, details...)
 		}
 	}

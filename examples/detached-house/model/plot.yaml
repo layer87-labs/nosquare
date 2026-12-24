@@ -59,6 +59,50 @@ points:
   - {id: "p-cistern", kind: "site", label: "D2"}
   - {id: "p-hydrant", kind: "site"}
   - {id: "p-hydrant-1", kind: "site"}
+  - {id: "p-downpipe-north", kind: "site"}
+  - {id: "p-rain-2", kind: "site"}
+  - {id: "p-filter", kind: "site"}
+  - {id: "p-overflow", kind: "site"}
+  - {id: "p-soakaway", kind: "site"}
+  - {id: "p-pump", kind: "site"}
+  - {id: "p-pressure", kind: "site"}
+  - {id: "p-cable-1", kind: "site"}
+  - {id: "p-cable-2", kind: "site"}
+  - {id: "p-wallbox-1", kind: "site"}
+  - {id: "p-wallbox", kind: "site"}
+  - {id: "p-shed-out", kind: "site"}
+  - {id: "p-front-1", kind: "site"}
+  - {id: "p-shed-1", kind: "site"}
+  - {id: "p-shed-2", kind: "site"}
+  - {id: "p-shed-board", kind: "site"}
+  - {id: "p-light-1", kind: "site"}
+  - {id: "p-light-2", kind: "site"}
+  - {id: "p-light-3", kind: "site"}
+  - {id: "p-intercom", kind: "site"}
+  - {id: "p-shed-socket", kind: "site"}
+  - {id: "p-mower-1", kind: "site"}
+  - {id: "p-mower-2", kind: "site"}
+  - {id: "p-dock", kind: "site"}
+  - {id: "p-hut-1", kind: "site"}
+  - {id: "p-hut-2", kind: "site"}
+  - {id: "p-hut-3", kind: "site"}
+  - {id: "p-hut-4", kind: "site"}
+  - {id: "p-bed-a-1", kind: "site"}
+  - {id: "p-bed-a-2", kind: "site"}
+  - {id: "p-bed-a-3", kind: "site"}
+  - {id: "p-bed-a-4", kind: "site"}
+  - {id: "p-bed-b-1", kind: "site"}
+  - {id: "p-bed-b-2", kind: "site"}
+  - {id: "p-bed-b-3", kind: "site"}
+  - {id: "p-bed-b-4", kind: "site"}
+  - {id: "p-compost-1", kind: "site"}
+  - {id: "p-compost-2", kind: "site"}
+  - {id: "p-compost-3", kind: "site"}
+  - {id: "p-compost-4", kind: "site"}
+  - {id: "p-sand-1", kind: "site"}
+  - {id: "p-sand-2", kind: "site"}
+  - {id: "p-sand-3", kind: "site"}
+  - {id: "p-sand-4", kind: "site"}
 elements:
   - id: "e-lawn"
     type: "site:lawn"
@@ -163,4 +207,54 @@ elements:
     name: "Cable trench"
     names: {de: "Kabelgraben"}
     line: ["p-power-out", "p-power-1", "p-power-2", "p-gate-drive"]
+    props: {site.warning_tape: true}
+  - id: "e-shed"
+    type: "site:outbuilding"
+    name: "Garden shed"
+    names: {de: "Gartenhaus"}
+    outline: ["p-hut-1", "p-hut-2", "p-hut-3", "p-hut-4"]
+    props: {core.material: "wood"}
+  - id: "e-raised-bed-a"
+    type: "site:raised_bed"
+    name: "Raised bed 1"
+    names: {de: "Hochbeet 1"}
+    outline: ["p-bed-a-1", "p-bed-a-2", "p-bed-a-3", "p-bed-a-4"]
+  - id: "e-raised-bed-b"
+    type: "site:raised_bed"
+    name: "Raised bed 2"
+    names: {de: "Hochbeet 2"}
+    outline: ["p-bed-b-1", "p-bed-b-2", "p-bed-b-3", "p-bed-b-4"]
+  - id: "e-compost"
+    type: "site:compost"
+    name: "Compost"
+    names: {de: "Kompost"}
+    outline: ["p-compost-1", "p-compost-2", "p-compost-3", "p-compost-4"]
+  - id: "e-sandpit"
+    type: "site:sandbox"
+    name: "Sandpit"
+    names: {de: "Sandkasten"}
+    outline: ["p-sand-1", "p-sand-2", "p-sand-3", "p-sand-4"]
+  - id: "e-trench-cistern"
+    type: "site:trench"
+    name: "Trench to the cistern"
+    names: {de: "Graben zur Zisterne"}
+    line: ["p-power-1", "p-cable-1", "p-cable-2", "p-pump"]
+    props: {site.warning_tape: true}
+  - id: "e-trench-wallbox"
+    type: "site:trench"
+    name: "Trench to the wallbox"
+    names: {de: "Graben zur Wallbox"}
+    line: ["p-power-1", "p-wallbox-1", "p-wallbox"]
+    props: {site.warning_tape: true}
+  - id: "e-trench-shed"
+    type: "site:trench"
+    name: "Trench to the shed"
+    names: {de: "Graben zum Gartenhaus"}
+    line: ["p-shed-out", "p-front-1", "p-shed-1", "p-shed-2", "p-shed-board"]
+    props: {site.warning_tape: true}
+  - id: "e-trench-path"
+    type: "site:trench"
+    name: "Trench along the front path"
+    names: {de: "Graben am Weg"}
+    line: ["p-front-1", "p-light-1", "p-light-2", "p-light-3", "p-intercom"]
     props: {site.warning_tape: true}

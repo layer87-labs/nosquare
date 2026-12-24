@@ -7,7 +7,7 @@ import (
 	"github.com/layer87-labs/nosquare/registry"
 )
 
-// The types below are geometry.json, format 1.4. schema/geometry.schema.json describes every field.
+// The types below are geometry.json, format 1.5. schema/geometry.schema.json describes every field.
 
 // Point2 is a place in the plan, Point3 one with a height; both in mm.
 type (
@@ -484,6 +484,7 @@ type Segment struct {
 	Storeys       []string       `json:"storeys"`
 	Length        float64        `json:"length"`
 	LengthOutside float64        `json:"length_outside,omitempty"` // from the wall on
+	Catchment     *Catchment     `json:"catchment,omitempty"`      // of a gutter
 	Size          any            `json:"size"`
 	Sigma         float64        `json:"sigma"`
 	Props         map[string]any `json:"props"`

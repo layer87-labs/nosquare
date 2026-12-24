@@ -229,7 +229,7 @@ Width at three heights and height at two sides lets a skewed opening be stored a
 - A type is registered by a file `types/<namespace>/<name>.yaml` (in the tool or in the building directory): JSON Schema of its `props`, required ports, default layer, plan symbol, 3D proxy shape, IFC class, translations of its display name.
 - `props` is a flat map of namespaced keys. Keys starting with `Pset_` or `Qto_` use the IFC4 property set names verbatim (`Pset_WallCommon.IsExternal`); others are `<namespace>.<name>`.
 - **An unknown type is not an error.** It is validated against the base schema (id, type, placement, props as free map), kept through every round trip, drawn as a generic symbol with its name, and exported to IFC as `IfcBuildingElementProxy`. A warning lists unregistered types. A type moves into the core after its second real use.
-- Placement of anything: `placement: {host: {room, edge} | {element}, anchor: <end of the edge>, from: floor | ceiling | storey | underside}`; the numbers are one `position` observation (`along`, `height`, `depth`), so "about here, from a photo" is simply a large sigma.
+- Placement of anything: `placement: {host: {room, edge} | {element} | {element: <roof>, edge}, anchor: <end of the edge>, from: floor | ceiling | storey | underside | eaves | ground}`; the numbers are one `position` observation (`along`, `height`, `depth`), so "about here, from a photo" is simply a large sigma. `eaves` and `ground` belong to the edge of a roof, see [Gutters and downpipes](#gutters-and-downpipes).
 - One registry file per namespace, `types/<namespace>.yaml`, instead of one file per type.
 
 ### Properties
@@ -321,6 +321,28 @@ segments:
 - Queries run on the graph: everything on a circuit, everything fed through a valve, every segment inside a wall.
 - Layers in drawings and the viewer are the system types; "all water pipes in the house" is one filter.
 
+### Gutters and downpipes
+
+A gutter and a downpipe are segments of a rain water system (`plumb:gutter`, `plumb:rain_pipe`), so the way of the water goes on without a break from the roof to the cistern and the soakaway. A house without them stays as it is.
+
+```yaml
+# model/systems/rain-water.yaml (invented)
+system: {id: "sys-rain-water", type: "plumb:rain_water", name: "Rain water", medium: "water"}
+nodes:
+  - {id: "n-gutter-end", type: "plumb:gutter_end", placement: {host: {element: "e-roof", edge: ["p-roof-1", "p-roof-2"]}, anchor: "p-roof-1"}, ports: [{id: "out", role: "out"}]}
+  - {id: "n-gutter-outlet", type: "plumb:gutter_outlet", placement: {host: {element: "e-roof", edge: ["p-roof-1", "p-roof-2"]}, anchor: "p-roof-2"}, ports: [{id: "in", role: "in"}, {id: "out", role: "out"}]}
+  - {id: "n-downpipe", type: "plumb:downpipe", placement: {host: {element: "e-roof", edge: ["p-roof-1", "p-roof-2"]}, anchor: "p-roof-2", from: "ground"}, ports: [{id: "in", role: "in"}, {id: "out", role: "out"}]}
+segments:
+  - {id: "g-gutter", type: "plumb:gutter", from: "n-gutter-end/out", to: "n-gutter-outlet/in", route: [], props: {core.size: [150], core.material: "zinc", plumb.brackets: 16}}
+  - {id: "g-downpipe", type: "plumb:rain_pipe", from: "n-gutter-outlet/out", to: "n-downpipe/in", route: [], props: {core.size: [100], core.material: "zinc", plumb.brackets: 3}}
+```
+
+- The host is a roof and one edge of a plane, given by its two neighbouring points. The `position` counts `along` from the anchor, `height` from the edge (`from: "eaves"`, the default; below it is negative) or from the terrain (`from: "ground"`), and `depth` from the edge towards the house: a gutter in front of the eaves has a negative one. Where the plot is measured, the foot of a downpipe may stand on a point of the plot instead.
+- The height is that of the rim of the gutter. Its fall is the difference between end and outlet; nobody has to calculate it, and one nobody measured is not assumed.
+- Between outlet and foot a downpipe goes over to the wall with two bends when both are not above each other. A `route` says it more exactly.
+- `catchment` in `geometry.json` is the part of the roof plane above the gutter, seen from above. One square metre gives **at most** one litre per millimetre of rain; what wets the roof, evaporates or overflows is not taken off.
+- The bill of quantities has metres of gutter and downpipe, the bends of the drawn way, and brackets where `plumb.brackets` says how many there are.
+
 **IFC4 mapping** [assumed: class names from memory, to be verified against buildingSMART when the export is built]: storey `IfcBuildingStorey`, room `IfcSpace`, wall `IfcWall`, floor/ceiling `IfcSlab`, roof `IfcRoof`, window `IfcWindow`, door `IfcDoor`, stairs `IfcStair`, chimney `IfcChimney`, system `IfcDistributionSystem`, port `IfcDistributionPort`, pipe `IfcPipeSegment`, fitting `IfcPipeFitting`, cable `IfcCableSegment`, duct `IfcDuctSegment`, socket `IfcOutlet`, switch `IfcSwitchingDevice`, luminaire `IfcLightFixture`, sanitary `IfcSanitaryTerminal`, radiator `IfcSpaceHeater`, valve `IfcValve`, boiler `IfcBoiler`, board `IfcElectricDistributionBoard`, meter `IfcFlowMeter`, sensor `IfcSensor`, unknown `IfcBuildingElementProxy`. Surface heating has no single obvious class; planned as pipe segments with a property set.
 
 ## 10. Findings and confirmed deviations
@@ -404,7 +426,7 @@ elements:                                    # the same kind of element as in th
   - {id: "e-trench", type: "site:trench", line: ["p-tr-1", "p-tr-2", "p-tr-3"], props: {site.warning_tape: true}}
 ```
 
-An element has exactly one of three shapes: `outline` (lawn, bed, terrace, driveway, path, water, outbuilding), `line` (fence, garden wall, hedge, gate, trench; `closed: true` for a ring) or `at` (tree and anything that stands on one point). Sizes are `dimension` observations: `height`, `width` (thickness of a wall or hedge, width of a trench), `crown` and `trunk` (diameters of a tree), `depth` (of a trench). A garage that touches the house is a part of the storey (`outline_parts`), one that stands alone an outbuilding.
+An element has exactly one of three shapes: `outline` (lawn, bed, terrace, driveway, path, water, outbuilding, raised bed, compost, sandpit), `line` (fence, garden wall, hedge, gate, trench; `closed: true` for a ring) or `at` (tree and anything that stands on one point). Sizes are `dimension` observations: `height`, `width` (thickness of a wall or hedge, width of a trench), `crown` and `trunk` (diameters of a tree), `depth` (of a trench). A garage that touches the house is a part of the storey (`outline_parts`), one that stands alone an outbuilding.
 
 **Places.** Points of the plot are measured from the house: they are adjusted after it and never move it. Points of the house may be used in every observation. A mistake in the garden is reported like one inside, with the measurements that could be wrong.
 

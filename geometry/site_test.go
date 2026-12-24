@@ -168,7 +168,7 @@ func TestDepthOfALine(t *testing.T) {
 		t.Error("a line of unknown depth counts as determined")
 	}
 	trench := houses.By(t, r.Geometry.Site.Trenches, func(x *geometry.Trench) string { return x.ID }, "e-trench-power")
-	if want := []string{"g-power-gate", "g-power-garage", "g-control-gate"}; !slices.Equal(slices.Sorted(slices.Values(trench.Segments)), slices.Sorted(slices.Values(want))) {
+	if want := []string{"g-power-gate", "g-power-garage", "g-control-gate", "g-pump-supply", "g-wallbox"}; !slices.Equal(slices.Sorted(slices.Values(trench.Segments)), slices.Sorted(slices.Values(want))) {
 		t.Error(trench.Segments)
 	}
 }
@@ -176,11 +176,18 @@ func TestDepthOfALine(t *testing.T) {
 func TestLinesThatCross(t *testing.T) {
 	_, r := houses.Example(t, "detached-house").Derive()
 	all := r.Geometry.Site.Crossings
-	if len(all) != 1 || all[0].Segments != [2]string{"g-irrigation-main", "g-rain-1"} {
+	i := slices.IndexFunc(all, func(c geometry.Crossing) bool { return c.Segments == [2]string{"g-irrigation-main", "g-rain-1"} })
+	if len(all) != 7 || i < 0 {
 		t.Fatalf("%+v", all)
 	}
-	near(t, "clearance", *all[0].Clearance, 106, 20)
-	near(t, "x", all[0].At[0], 11500, 60)
+	near(t, "clearance", *all[i].Clearance, 106, 20)
+	near(t, "x", all[i].At[0], 11500, 60)
+	// nobody measured how deep the cable to the garage lies there
+	for _, c := range all {
+		if (c.Clearance == nil) != slices.Contains(c.Segments[:], "g-power-garage") {
+			t.Errorf("clearance of %v: %v", c.Segments, c.Clearance)
+		}
+	}
 }
 
 func TestTerrainAndAreas(t *testing.T) {
@@ -208,9 +215,12 @@ func TestLaterAreasLieOnTop(t *testing.T) {
 	for _, a := range s.Areas {
 		sum += *a.Area.Value
 	}
-	garage := houses.By(t, s.Objects, func(x *geometry.SiteObject) string { return x.ID }, "e-garage")
-	// everything but house and garage is covered exactly once, whichever way round the outline goes
-	near(t, "sum", sum, *s.Boundary.Area.Value-10.72*8.72-area(garage.Ring)/1e6, 0.1)
+	standing := 0.0
+	for _, x := range s.Objects { // garage, shed, raised beds and the like; trees have no outline
+		standing += area(x.Ring) / 1e6
+	}
+	// everything but house and what stands on the plot is covered exactly once, whichever way round the outline goes
+	near(t, "sum", sum, *s.Boundary.Area.Value-10.72*8.72-standing, 0.1)
 }
 
 func TestSprinklerWatersItsSector(t *testing.T) {
@@ -262,10 +272,10 @@ func TestTheDepthOfADeviceIsNotItsSize(t *testing.T) {
 
 func TestATrenchTellsOnlyTheDepthOfLinesInIt(t *testing.T) {
 	const (
-		irrigation = "model/systems/irrigation.yaml"
-		trench     = "line: [\"p-power-out\", \"p-power-1\", \"p-power-2\", \"p-gate-drive\"]"
+		water  = "model/systems/garden-water.yaml"
+		trench = "line: [\"p-power-out\", \"p-power-1\", \"p-power-2\", \"p-gate-drive\"]"
 	)
-	crossing := edited(t, irrigation, "{via: \"p-hydrant-1\"}", "{via: \"p-power-1\"}")
+	crossing := edited(t, water, "{via: \"p-hydrant-1\"}", "{via: \"p-power-1\"}")
 	if d := depthAt(t, crossing, "g-hydrant", "p-power-1"); d != nil {
 		t.Errorf("a line that crosses the trench at one point is %v deep, want unknown", *d)
 	}
@@ -301,7 +311,7 @@ func TestOneOfTwoPlacesIsNotMeasured(t *testing.T) {
 func TestLinesThatCrossNextToTheWall(t *testing.T) {
 	h := houses.Example(t, "detached-house")
 	h.Edit("model/systems/circuit-outdoors.yaml", "      - {via: \"p-power-out\"}\n      - {via: \"p-power-1\"}\n      - {via: \"p-power-2\"}\n", "      - {via: \"p-water-1\"}\n      - {via: \"p-power-2\"}\n")
-	h.Edit("model/systems/irrigation.yaml", "{via: \"p-water-out\"}, {via: \"p-water-1\"}", "{via: \"p-power-1\"}")
+	h.Edit("model/systems/garden-water.yaml", "{via: \"p-water-out\"}, {via: \"p-water-1\"}", "{via: \"p-power-1\"}")
 	_, r := h.Derive()
 	for _, c := range r.Geometry.Site.Crossings {
 		if c.Segments == [2]string{"g-irrigation-main", "g-power-gate"} && c.At[0] < 11300 {

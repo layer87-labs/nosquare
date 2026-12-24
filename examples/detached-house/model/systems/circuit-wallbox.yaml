@@ -1,0 +1,22 @@
+system: {id: "sys-circuit-wallbox", type: "elec:circuit", name: "Wallbox", names: {de: "Wallbox"}, source: "n-board"}
+nodes:
+  - id: "n-wallbox"
+    type: "elec:wallbox"
+    name: "Wallbox at the driveway"
+    names: {de: "Wallbox an der Einfahrt"}
+    placement: {host: {point: "p-wallbox"}}
+    ports: [{id: "in", role: "in"}]
+    props: {elec.power: 11000}
+segments:
+  - id: "g-wallbox"
+    type: "elec:cable"
+    from: "n-board/out-12"
+    to: "n-wallbox/in"
+    route:
+      - {via: "p-power-in"}
+      - {via: "p-power-corner"}
+      - {via: "p-power-wall"}
+      - {via: "p-power-out"}
+      - {via: "p-power-1"}
+      - {via: "p-wallbox-1"}
+    props: {elec.cable: "NYY-J 5x4", core.size: [18]}

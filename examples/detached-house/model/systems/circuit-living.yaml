@@ -77,7 +77,14 @@ nodes:
   - id: "n-so-living-6"
     type: "elec:socket"
     placement: {host: {room: "r-living", edge: ["p-living-1", "p-living-2"]}, anchor: "p-living-2"}
+    ports: [{id: "in", role: "in"}, {id: "out", role: "out"}]
+  - id: "n-socket-terrace"
+    type: "elec:socket"
+    name: "Outdoor socket at the terrace"
+    names: {de: "Außensteckdose Terrasse"}
+    placement: {host: {room: "r-living", edge: ["p-living-1", "p-living-2"]}, anchor: "p-living-2", turn: 180}
     ports: [{id: "in", role: "in"}]
+    props: {core.socket_kind: "outdoor"}
 segments:
   - id: "g-circuit-living-1"
     type: "elec:cable"
@@ -115,3 +122,9 @@ segments:
     to: "n-so-living-6/in"
     route: [{via: "p-circuit-living-6-1"}, {via: "p-circuit-living-6-2"}, {via: "p-circuit-living-6-3"}]
     props: {elec.cable: "NYM-J 3x1.5", core.size: [9], core.installation: "in_ceiling"}
+  - id: "g-circuit-living-7"
+    type: "elec:cable"
+    from: "n-so-living-6/out"
+    to: "n-socket-terrace/in"
+    route: []
+    props: {elec.cable: "NYM-J 3x1.5", core.size: [9]}

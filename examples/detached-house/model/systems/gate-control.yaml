@@ -20,6 +20,12 @@ nodes:
     name: "Gate controller"
     names: {de: "Steuerung Hoftor"}
     placement: {host: {room: "r-utility", edge: ["p-utility-4", "p-utility-1"]}, anchor: "p-utility-4"}
+    ports: [{id: "out", role: "out"}, {id: "in", role: "in"}]
+  - id: "n-intercom"
+    type: "net:intercom"
+    name: "Door station at the garden gate"
+    names: {de: "Sprechstelle am Gartentor"}
+    placement: {host: {point: "p-intercom"}, turn: 180}
     ports: [{id: "out", role: "out"}]
 segments:
   - id: "g-control-gate"
@@ -34,3 +40,21 @@ segments:
       - {via: "p-power-1"}
       - {via: "p-power-2"}
     props: {elec.cable: "A2Y(L)2Y 4x2x0.8", core.size: [12], site.conduit: "DN 40"}
+  - id: "g-intercom"
+    type: "net:control_cable"
+    from: "n-gate-controller/in"
+    to: "n-intercom/out"
+    route:
+      - {via: "p-control-in"}
+      - {via: "p-shed-in"}
+      - {via: "p-shed-corner"}
+      - {via: "p-shed-top"}
+      - {via: "p-shed-wall"}
+      - {via: "p-shed-out"}
+      - {via: "p-front-1"}
+      - {via: "p-light-1"}
+      - {via: "p-light-2"}
+      - {via: "p-light-3"}
+    props: {elec.cable: "A2Y(L)2Y 4x2x0.8", core.size: [12]}
+controls:
+  - {id: "c-intercom-gate", from: "n-intercom", to: "n-gate-drive", function: "open"}

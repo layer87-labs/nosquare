@@ -107,8 +107,8 @@ func TestTrenchShowsEveryLineInIt(t *testing.T) {
 			circles++
 		}
 	}
-	// water at two depths; three cables where the trench begins, two at the gate at two depths
-	if circles != 2+3+2+2 {
+	// water at two depths, the cables to the gate, garage, cistern and wallbox, those to the shed, those along the path
+	if circles != 1+1+5+5+2+2+1+1+1+1+3+3+1+2+3+3+2+1 {
 		t.Errorf("%d lines", circles)
 	}
 	missing(t, "depth and width", values(dimensions(s, "P-DIMS")), "75", "45", "30", "25")
@@ -244,7 +244,7 @@ func TestAssumedDepthIsMarked(t *testing.T) {
 	}
 	power := gardenSheet(t, "outdoor", "", "outdoor-power", assume)
 	missing(t, "plan", writtenOn(power.Drawing), "E1: ~75", "E3: ~62")
-	water := gardenSheet(t, "outdoor", "", "outdoor-irrigation", assume)
+	water := gardenSheet(t, "outdoor", "", "outdoor-water", assume)
 	missing(t, "crossings", writtenOn(water.Paper), "~40", "~60")
 	trench := gardenSheet(t, "outdoor", "", "outdoor-trenches", assume)
 	missing(t, "dimensions in the trench", values(dimensions(trench, "P-DIMS")), "~75", "~45", "30", "25")
@@ -268,5 +268,35 @@ func TestSectionBesideTheWallShowsLines(t *testing.T) {
 				t.Errorf("the section at %.0f does not show %s", x, id)
 			}
 		}
+	}
+}
+
+// A gutter is a part of the house: the elevation along the eaves shows it, the site plan even without the plot, and a
+// floor plan the downpipe it cuts.
+func TestGuttersInTheDrawings(t *testing.T) {
+	has := func(kind, name, layer, id string) bool {
+		return slices.ContainsFunc(gardenSheet(t, kind, House, name, nil).Drawing.Flat(), func(x Item) bool {
+			return x.Look().ID == id && x.Look().Layer == layer
+		})
+	}
+	facade := func(without string) int {
+		return onLayers(gardenSheet(t, "elevation", House, "elevation-south-east", func(g *geometry.Geometry) {
+			for _, s := range g.Systems {
+				s.Segments = slices.DeleteFunc(s.Segments, func(x *geometry.Segment) bool { return x.ID == without })
+			}
+		}).Drawing, "A-FACADE")
+	}
+	all := facade("")
+	if facade("g-gutter-south") >= all || facade("g-downpipe-south") >= all {
+		t.Error("the elevation does not show the gutter and the downpipe in front")
+	}
+	if facade("g-gutter-north") != all {
+		t.Error("the elevation shows the gutter behind the house")
+	}
+	if !has("site", "site", "A-GUTTER", "g-gutter-north") {
+		t.Error("no gutter in the site plan")
+	}
+	if !has("plan", "plan-ground", "A-DOWNPIPE", "g-downpipe-south") {
+		t.Error("no downpipe in the floor plan")
 	}
 }

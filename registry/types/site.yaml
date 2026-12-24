@@ -13,3 +13,6 @@ types:
   - {type: "site:gate", category: "element", names: {en: "Gate", de: "Tor"}, ifc: "IfcDoor", size: [3500, 60, 1200], color: "#4a4f55", appearance: "bars", group: "site"}
   - {type: "site:tree", category: "element", names: {en: "Tree", de: "Baum"}, ifc: "IfcGeographicElement", size: [3000, 200, 4000], color: "#5d8f4a", group: "site"}
   - {type: "site:trench", category: "element", names: {en: "Trench", de: "Graben"}, ifc: "IfcEarthworksCut", color: "#a07b52", group: "site"}
+  - {type: "site:raised_bed", category: "element", names: {en: "Raised bed", de: "Hochbeet"}, ifc: "IfcBuildingElementProxy", size: [2000, 1000, 800], color: "#8f6a45", group: "site"}
+  - {type: "site:compost", category: "element", names: {en: "Compost", de: "Kompost"}, ifc: "IfcBuildingElementProxy", size: [1000, 1000, 900], color: "#7a5c3c", group: "site"}
+  - {type: "site:sandbox", category: "element", names: {en: "Sandpit", de: "Sandkasten"}, ifc: "IfcBuildingElementProxy", size: [1500, 1500, 250], color: "#a9804f", group: "site"}

@@ -57,6 +57,13 @@
               "properties": {
                 "element": {
                   "$ref": "#/$defs/id"
+                },
+                "edge": {
+                  "type": "array",
+                  "items": {"$ref": "#/$defs/id"},
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "of a roof only: the eaves, two neighbouring points of one of its planes"
                 }
               }
             },
@@ -79,9 +86,11 @@
             "floor",
             "ceiling",
             "storey",
-            "underside"
+            "underside",
+            "eaves",
+            "ground"
           ],
-          "description": "zero of 'height'; default floor, on an element: underside"
+          "description": "zero of 'height'; default floor, on an element: underside. At the edge of a roof only eaves (default: the edge itself) or ground (the terrain)"
         },
         "align": {
           "enum": [
