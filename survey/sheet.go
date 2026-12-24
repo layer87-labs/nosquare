@@ -261,6 +261,8 @@ func label(t Texts, i *Item) string {
 		group = "stair_" + i.Key[strings.LastIndex(i.Key, "|")+1:]
 	case group == "niche" || group == "roof_window":
 		group += "_" + i.Key[strings.LastIndex(i.Key, "|")+1:]
+	case i.ForShutter():
+		return t[i.Template.Param]
 	case group == "beam_size":
 		group = "beam_" + i.Key[strings.LastIndex(i.Key, "|")+1:]
 	}
@@ -831,6 +833,32 @@ func (d *drawer) openings(storey *Storey) {
 	}
 }
 
+// shutters asks for the measures outside, only at the windows that have a shutter or are to get one.
+func (d *drawer) shutters(storey *Storey) {
+	const columns = 5
+	left, first := pageWidth-2*margin-columns*cellW, true
+	for _, o := range storey.Openings {
+		if !d.sel.anyRoom(o.Rooms) || !slices.ContainsFunc(o.Outside, d.sel.Wants) {
+			continue
+		}
+		var asked []*Item
+		for _, i := range o.Outside {
+			if d.sel.Wants(i) || d.sel.Known(i) {
+				asked = append(asked, i)
+			}
+		}
+		height := float64((len(asked)+columns-1)/columns) * cellH
+		if first {
+			d.heading(d.t["shutters"], 12, 50+height)
+			d.paragraph(d.t["shutters_rules"], 8, grey, 0)
+			first = false
+		}
+		d.need(height) // one window stays on one page
+		d.circle(plane.P2{margin + 8, d.y - cellH + 18}, strconv.Itoa(o.Number), blue, 8)
+		d.cells([][]*Item{asked}, margin+left, columns)
+	}
+}
+
 func (d *drawer) openingRow(o *Opening, names []string, left float64) {
 	k := 0
 	for _, name := range names {
@@ -915,6 +943,7 @@ func (d *drawer) storeyWanted(storey *Storey) []*Item {
 					all = append(all, i)
 				}
 			}
+			all = append(all, o.Outside...)
 		}
 	}
 	for _, i := range storey.Items {
@@ -966,6 +995,7 @@ func (d *drawer) draw() {
 			}
 		}
 		d.openings(storey)
+		d.shutters(storey)
 		d.stairwell(storey)
 		d.levels(storey)
 		// the remarks take what is left of the page, and never start one for themselves

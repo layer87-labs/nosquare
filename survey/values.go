@@ -27,6 +27,7 @@ var ranges = map[string][2]float64{
 	"cross": {200, 6000}, "height": {200, 8000}, "underside": {1000, 6000}, "opening_height": {300, 4000},
 	"sill": {0, 2500}, "bow": {-300, 300}, "thickness": {30, 1500}, "beam_size": {20, 1000}, "spacing": {200, 2000},
 	"niche": {0, 6000}, "stair": {0, 10000}, "slab": {50, 800}, "storey": {1500, 8000}, "step": {-800, 800}, "level": {-60, 60}, "lean": {-100, 100},
+	groupShutterOpening: {200, 6000}, groupShutterSpace: {0, 3000}, groupShutterBox: {50, 800},
 	groupTape: {300, 100000}, groupLevel: {-20000, 20000}, groupDepth: {0, 5000},
 }
 
