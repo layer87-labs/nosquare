@@ -2,38 +2,45 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
-## Unreleased
+## 0.3.0 (2026-12-24)
+
+The format of a building is the same, with new optional files: `model/plot.yaml`, `model/boards.yaml` and `model/found.yaml`. What 0.2.0 makes of them, and what a server has to do, stands in [Upgrade and rollback](docs/operations.md#upgrade-and-rollback).
+
+### Around the house
 
 - The plot around the house (`model/plot.yaml`): boundary, lawn, beds, terrace, driveway, fences, gates, trees, outbuildings and the height of the terrain, measured with tape and laser from the corners of the house. The garden never changes the house; a mistake in the garden is named like one inside.
 - Lines outside with their depth below the terrain, in trenches they share, from the distribution board to the gate. A depth that nobody measured stays unknown. Types for irrigation, rain water, gate drives and control lines; the bill of quantities counts metres and parts outside.
 - Survey the garden: `nosquare plan --plot` prints a sheet with lettered house corners, and `obs import` turns the filled sheet into points; `nosquare plot point`, `plot add`, `plot boundary` and `plot list` do the same one by one and say how certain each place is.
 - `nosquare dig`: before digging, what is recorded around a place, how far away and how deep, with the uncertainty of both. The place is a point, or measured with the tape from house corners without storing it.
-- `check` gives hints about lines in the garden: shallower than the own limit, close to a tree, where something is planned; lawns no sprinkler reaches, and zones that need more water than arrives. The limits stand in `model/plot.yaml` (`hints`); there are none built in.
-- 3D view: house only, house on its plot, or the plot alone. The ground can be made see-through to show the lines below it; a click on a line tells its depth there, a click on the ground lists everything recorded within one metre.
 - Site plan to scale with boundary, setbacks, areas, trees and fences, and plans of the lines outside per trade (`nosquare draw --type site --type outdoor`): depth at every point, trenches in section, and how to find each point with a tape from the house. `--show plot` draws the plot around the house in floor plans, services plans, sections and elevations. New scales 1:10 and 1:500.
+- `check` gives hints about lines in the garden: shallower than the own limit, close to a tree, where something is planned; lawns no sprinkler reaches, and zones that need more water than arrives. The limits stand in `model/plot.yaml` (`hints`); there are none built in.
 - Things in the garden appear in `nosquare prop list`, in the CSV export and by name in the to-do list, like those in the house.
-- Survey the garden: `nosquare plan --plot` prints a sheet with lettered house corners, and `obs import` turns the filled sheet into points; `nosquare plot point`, `plot add`, `plot boundary` and `plot list` do the same one by one and say how certain each place is.
-- `derived/geometry.json` has format 1.4: only additions, see docs/geometry-format.md.
-- Live view (`nosquare view --live`): lamps, open windows and doors, temperatures and valves in the 3D view, read from your own Home Assistant. Read only, and nothing of it leaves your computer: see [docs/live-view.md](docs/live-view.md).
+
+### Boxes and lines in the wall
+
 - Distribution boards: record what is in a box, row by row and module by module, what each device protects or switches and what feeds it, also over sub-boards and patch panels (`nosquare board add`, `set`, `remove`, `list`). This is documentation and no proof that anything is dead.
-- A sheet for the door of the box (`nosquare board print`): the box drawn row by row with colours for each residual current device, and a table of number, rooms, what, protection and phase; A4 portrait or landscape, German or English.
-- Server: the distribution boards as a page. It tells which breaker a socket, a light, a line or a room is on and what goes off with a device, marks that in the 3D view, and offers the sheet for the door. AI clients ask the same with `boards`. With `write_board` they record a box, for example from a photo of it; nothing is stored before the person agrees.
-- IFC4 export for BIM programs (`nosquare export ifc`): storeys, rooms, walls with their layers, openings, windows, doors, slabs, roofs, stairs, beams and columns. Every object says whether it was measured. Pipes, cables and furniture are not in the file yet.
-- Drawings: the sheet of a floor plan can say what covers the floor of a room (`floor`), into which room a door opens (`opens_into`) and where its hinges are (`hinge`)
-- `check` names a door or window that reaches far above the ceiling of its room, as a misread sill or height does
-- Server: when an AI client enters a floor plan, the preview lists the rooms and openings with their sizes and what the drawing leaves open; the guide says which tool does what a command does
-- Cover strips to cut out at scale 1:1 (`board print --format strips`) and the circuit list as CSV or XLSX.
 - Questions to the boxes: what a device feeds and what else feeds the same (`nosquare board off`), which devices lie in front of a socket (`board for`), recorded load per phase (`board phases`).
-- Found lines (`nosquare found add`, `set`, `list`): write down a cable or pipe that somebody came across. An end
-  that nobody knows becomes a question on the to-do list.
-- Server: a page to write down a found line on the phone, beside the open wall: choose the room, the wall in a sketch,
-  the distance from the corner and the height. AI clients have the tools `found_lines` and `write_found_line`.
-- Server: the measuring sheet for outside to print, fill in and send back; site plan and plans of the lines outside, also
-  with the plot around the house; cover strips and the circuit list of a box as a workbook or CSV.
-- Server: "what lies here" before somebody digs: lines around a point or a place measured with a tape, on a page beside the
-  3D view and for AI clients (`what_lies_here`).
-- Hints of `check` about the record of the boxes, e.g. a socket circuit with no residual current device recorded.
-  A hint is about the record and never says that an installation is safe.
+- Hints of `check` about the record of the boxes, e.g. a socket circuit with no residual current device recorded. A hint is about the record and never says that an installation is safe.
+- A sheet for the door of the box (`nosquare board print`): the box drawn row by row with colours for each residual current device, and a table of number, rooms, what, protection and phase; A4 portrait or landscape, German or English.
+- Cover strips to cut out at scale 1:1 (`board print --format strips`) and the circuit list as CSV or XLSX.
+- Found lines (`nosquare found add`, `set`, `list`): write down a cable or pipe that somebody came across. An end that nobody knows becomes a question on the to-do list.
+
+### Server
+
+- Server: the distribution boards as a page. It tells which breaker a socket, a light, a line or a room is on and what goes off with a device, marks that in the 3D view, and offers the sheet for the door. AI clients ask the same with `boards`. With `write_board` they record a box, for example from a photo of it; nothing is stored before the person agrees.
+- Server: a page to write down a found line on the phone, beside the open wall: choose the room, the wall in a sketch, the distance from the corner and the height. AI clients have the tools `found_lines` and `write_found_line`.
+- Server: "what lies here" before somebody digs: lines around a point or a place measured with a tape, on a page beside the 3D view and for AI clients (`what_lies_here`).
+- Server: the measuring sheet for outside to print, fill in and send back; site plan and plans of the lines outside, also with the plot around the house; cover strips and the circuit list of a box as a workbook or CSV.
+- Server: when an AI client enters a floor plan, the preview lists the rooms and openings with their sizes and what the drawing leaves open; the guide says which tool does what a command does.
+
+### More
+
+- 3D view: house only, house on its plot, or the plot alone. The ground can be made see-through to show the lines below it; a click on a line tells its depth there, a click on the ground lists everything recorded within one metre.
+- Live view (`nosquare view --live`): lamps, open windows and doors, temperatures and valves in the 3D view, read from your own Home Assistant. Read only, and nothing of it leaves your computer: see [docs/live-view.md](docs/live-view.md).
+- IFC4 export for BIM programs (`nosquare export ifc`): storeys, rooms, walls with their layers, openings, windows, doors, slabs, roofs, stairs, beams and columns. Every object says whether it was measured. Pipes, cables and furniture are not in the file yet.
+- Drawings: the sheet of a floor plan can say what covers the floor of a room (`floor`), into which room a door opens (`opens_into`) and where its hinges are (`hinge`).
+- `check` names a door or window that reaches far above the ceiling of its room, as a misread sill or height does.
+- `derived/geometry.json` has format 1.4: only additions, see docs/geometry-format.md.
 
 ## 0.2.0 (2026-12-24)
 
