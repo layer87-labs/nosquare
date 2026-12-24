@@ -441,7 +441,9 @@ func (c *component) fit(ctx context.Context, s *system, start []float64) (*fit, 
 func (c *component) startValues(s *system) []float64 {
 	placed := c.first
 	if s != c.system {
-		placed = c.start(s.equations, nil)
+		k := c.facts(s.equations)
+		k.trial = len(s.equations) < len(c.equations)
+		placed = k.start(nil)
 	}
 	return c.vector(placed)
 }
@@ -595,7 +597,7 @@ func (c *component) conflicts(ctx context.Context, f *fit) (map[int]float64, []C
 		}
 		for _, t := range ranked {
 			e := c.equations[active[t.k]]
-			suspect := Suspect{e.ID, t.fit.missedBy(&e), t.chi2}
+			suspect := Suspect{ID: e.ID, Residual: t.fit.missedBy(&e), Remaining: t.chi2}
 			switch {
 			case t.chi2 <= ranked[0].chi2+equal:
 				conflict.Suspects = append(conflict.Suspects, suspect)
@@ -606,6 +608,7 @@ func (c *component) conflicts(ctx context.Context, f *fit) (map[int]float64, []C
 				conflict.Others = append(conflict.Others, suspect)
 			}
 		}
+		c.judge(f, active, ranked, conflict.Suspects)
 		found = append(found, conflict)
 		f = ranked[0].fit
 		active = slices.Delete(slices.Clone(active), ranked[0].k, ranked[0].k+1)

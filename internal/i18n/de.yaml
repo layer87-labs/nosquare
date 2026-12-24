@@ -1,5 +1,11 @@
 # German texts, keyed by the English ones.
-" (or one of the %d listed: they explain it equally well)": " (oder einer der %d genannten Werte: sie erklären es gleich gut)"
+" (or one of the %d listed: they explain it equally well; repeat this one first)": " (oder einer der %d genannten Werte: sie erklären es gleich gut; diesen zuerst nachmessen)"
+" (or one of the %d listed: they explain it equally well; repeat this one first, it would fit if it were %s mm: %s)": " (oder einer der %d genannten Werte: sie erklären es gleich gut; diesen zuerst nachmessen, er würde passen, wenn es %s mm wären: %s)"
+" (it would fit if it were %s mm: %s)": " (es würde passen, wenn es %s mm wären: %s)"
+"two digits swapped": "zwei Ziffern vertauscht"
+"a metre or the first digit wrong": "ein Meter oder die erste Ziffer falsch"
+"ten centimetres off": "zehn Zentimeter daneben"
+"another unit": "andere Einheit"
 "%4d  page %d  %s  [%s]": "%4d  Seite %d  %s  [%s]"
 "%d connected points, the limit is %d": "%d zusammenhängende Punkte, die Grenze ist %d"
 "%d contradiction(s), %d other open finding(s)": "%d Widerspruch/Widersprüche, %d weitere offene Befunde"

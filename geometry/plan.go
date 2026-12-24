@@ -61,6 +61,9 @@ func (m *model) planProblem() (*solve.Problem, []Skipped) {
 
 func (m *model) planEquation(o *observation.Observation, edges map[string][2]string) (*solve.Equation, *Skipped) {
 	e := &solve.Equation{ID: o.ID, Sigma: o.Sigma, Value: [2]float64{o.Value.Number()}, Source: solve.Source(o.Provenance())}
+	if o.Provenance() == observation.Survey {
+		e.Reading, e.Repeated = e.Value[0], m.b.Repeated(o)
+	}
 	switch o.Kind {
 	case observation.Distance:
 		e.Kind, e.Points = solve.Distance, []string{o.From, o.To}

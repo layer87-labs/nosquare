@@ -375,12 +375,28 @@ type Conflict struct {
 	TestValue  float64   `json:"test_value"`
 	Suspects   []Suspect `json:"suspects"`    // explain it equally well
 	LessLikely []string  `json:"less_likely"` // explain it less well
+	// RepeatFirst is the suspect whose repetition decides most: by what people usually get wrong and how rooms usually
+	// look. A guess, the measurements themselves cannot tell. It is empty when there is one suspect.
+	RepeatFirst string `json:"repeat_first,omitempty"`
+}
+
+// InOrder are the suspects, the one to measure again first in front.
+func (c *Conflict) InOrder() []Suspect {
+	i := slices.IndexFunc(c.Suspects, func(s Suspect) bool { return s.ID == c.RepeatFirst })
+	if i <= 0 {
+		return c.Suspects
+	}
+	return slices.Concat(c.Suspects[i:i+1], c.Suspects[:i], c.Suspects[i+1:])
 }
 
 // Suspect is a measurement with its difference from what the others predict.
 type Suspect struct {
 	ID    string  `json:"id"`
 	OffBy float64 `json:"off_by"`
+	// WouldFit is a reading that would fit the others and that a usual slip turns into this one: digits (two swapped),
+	// metre (one too many or too few, or the first digit), decimal (ten centimetres) or unit. A guess; nothing uses it.
+	WouldFit *float64 `json:"would_fit,omitempty"`
+	Slip     string   `json:"slip,omitempty"`
 }
 
 // Quality says what rooms and storeys are good enough for.

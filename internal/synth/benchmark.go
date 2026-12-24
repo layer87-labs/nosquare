@@ -95,6 +95,7 @@ type Mistake struct {
 	Noticed     bool // there is a contradiction
 	Named       bool // it is among the suspects of a conflict
 	Among       int  // with how many suspects
+	First       bool // it is the one to measure again first
 	Top3        bool
 }
 
@@ -178,7 +179,7 @@ func became(s *solve.Solution, guilty string) Mistake {
 	for _, c := range s.Conflicts {
 		m.Noticed = m.Noticed || c.Strength == solve.Contradiction
 		if !m.Named && slices.ContainsFunc(c.Suspects, isGuilty) {
-			m.Named, m.Among = true, len(c.Suspects)
+			m.Named, m.Among, m.First = true, len(c.Suspects), isGuilty(c.Suspects[c.First()])
 		}
 		ranked := slices.Concat(c.Suspects, c.Others)
 		m.Top3 = m.Top3 || slices.ContainsFunc(ranked[:min(3, len(ranked))], isGuilty)
@@ -241,6 +242,7 @@ type MistakeSummary struct {
 	Count   int      `json:"count"`
 	Noticed *float64 `json:"noticed"`
 	Named   *float64 `json:"named"`
+	First   *float64 `json:"named_first"`
 	Top3    *float64 `json:"top3"`
 	Among   float64  `json:"suspects_named_together"`
 }
@@ -292,7 +294,7 @@ func RMS(errors []float64) float64 {
 // Summarise counts over at least one house.
 func Summarise(houses []*Result) Summary {
 	var rooms, storeys []Quality
-	var drawing, view, within, noticed, named, top3 share
+	var drawing, view, within, noticed, named, top3, first share
 	measured, among := 0, 0
 	alarms := map[string]int{}
 	judge := func(q Quality, limit float64) {
@@ -316,6 +318,7 @@ func Summarise(houses []*Result) Summary {
 		for _, m := range h.Mistakes {
 			noticed.count(m.Noticed)
 			named.count(m.Named)
+			first.count(m.First)
 			top3.count(m.Top3)
 			among += m.Among
 		}
@@ -329,7 +332,7 @@ func Summarise(houses []*Result) Summary {
 	}
 	if named.all > 0 {
 		result.Mistakes = &MistakeSummary{
-			Count: named.all, Noticed: noticed.percent(), Named: named.percent(), Top3: top3.percent(),
+			Count: named.all, Noticed: noticed.percent(), Named: named.percent(), First: first.percent(), Top3: top3.percent(),
 			Among: tenth(float64(among) / float64(max(named.yes, 1))),
 		}
 	}

@@ -617,6 +617,29 @@ type Finding struct {
 	Outside  bool   `json:"outside,omitempty"` // it is about the plot
 }
 
+// length is a value as people read it off.
+func (t Texts) length(item *Item, mm float64) string {
+	if item.Group == groupTape {
+		return metre(mm) + " m"
+	}
+	return cm(mm) + " cm"
+}
+
+// hint says which of several suspects to measure again first, and the slip that would explain it.
+func (t Texts) hint(item *Item, s Suspect) string {
+	text := ""
+	switch {
+	case s.Group > 1 && s.First:
+		text = " " + t.Get("repeat_first", "n", strconv.Itoa(s.Group))
+	case s.Group > 1:
+		text = " " + t["repeat_later"]
+	}
+	if s.WouldFit != 0 {
+		text += " " + t.Get("would_fit", "value", t.length(item, s.WouldFit))
+	}
+	return text
+}
+
 // Findings are the observations that do not fit, and lower bounds that the geometry violates.
 func (c *Catalogue) Findings(locale string) []Finding {
 	t := TextsFor(locale)
@@ -646,14 +669,11 @@ func (c *Catalogue) Findings(locale string) []Finding {
 		}
 		value := "?"
 		if len(o.Value) == 1 {
-			value = cm(o.Value[0]) + " cm"
-			if item.Group == groupTape {
-				value = metre(o.Value[0]) + " m"
-			}
+			value = t.length(item, o.Value[0])
 		}
 		where := d.where(item)
 		out = append(out, Finding{Severity: severity, ID: s.ID, Outside: outside, Where: strings.TrimSpace(where + " " + label(t, item)),
-			Message: t.Get(key, "label", label(t, item), "room", where, "value", value)})
+			Message: t.Get(key, "label", label(t, item), "room", where, "value", value) + t.hint(item, s)})
 	}
 	for _, o := range c.Building.Observations {
 		if o.Kind != observation.Note || o.From == "" || len(o.Value) != 1 {
