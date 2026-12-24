@@ -186,7 +186,7 @@ func (j *job) foundLines(ctx context.Context, now *state, names *objectNames) ([
 			line.CircuitName = names.of(s.Named, s.Type, s.ID)
 		}
 		for _, s := range f.Spots {
-			line.Where = append(line.Where, j.spotText(now, c, names, s))
+			line.Where = append(line.Where, j.spotText(now, c.SpotText, names, s))
 			if s.Room != "" && !slices.Contains(line.Rooms, s.Room) {
 				line.Rooms = append(line.Rooms, s.Room)
 			}
@@ -197,12 +197,13 @@ func (j *job) foundLines(ctx context.Context, now *state, names *objectNames) ([
 	return lines, nil
 }
 
-func (j *job) spotText(now *state, c *survey.Catalogue, names *objectNames, s building.Spot) string {
+// spotText words a place with one of the two ways of the catalogue.
+func (j *job) spotText(now *state, text func(lang, room string, s building.Spot) string, names *objectNames, s building.Spot) string {
 	name := ""
 	if r := now.b.Room(s.Room); r != nil && r.Name != nil {
 		name = *r.Name
 	}
-	return c.SpotText(j.Input.Tool.Language, names.room(s.Room, name), s)
+	return text(j.Input.Tool.Language, names.room(s.Room, name), s)
 }
 
 // nodeName is that of any node, also of one that is no longer there.
@@ -365,7 +366,7 @@ func (j *job) found(ctx context.Context, now *state) (*Result, error) {
 		if err != nil {
 			return nil, err
 		}
-		about := strings.TrimSpace(fmt.Sprintf("%s %s", cmp.Or(f.Look, i18n.T(t.Language, f.Kind)), f.Size)) + ", " + j.spotText(now, catalogue, names, f.Spots[0])
+		about := strings.TrimSpace(fmt.Sprintf("%s %s", cmp.Or(f.Look, i18n.T(t.Language, f.Kind)), f.Size)) + ", " + j.spotText(now, catalogue.LastingSpotText, names, f.Spots[0])
 		written, err := now.b.RecordFound(ctx, memory, f, i18n.T(t.Language, "Where does the line found here lead? (%s)", about), t.day(), cmp.Or(t.Via, "ai"))
 		if err != nil {
 			return nil, err
