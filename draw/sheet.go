@@ -631,6 +631,11 @@ func (m *Model) planDrawing(storey string, scale float64, markers []Marker) *dra
 		m.plot(p.Canvas, m.house(), plotStyle{color: pale})
 		p.under(first)
 	}
+	if low, _ := p.Canvas.bounds(); math.IsInf(low[0], 0) {
+		// nothing has an outline, and a drawing without anything is dropped together with its notes: the sheet says
+		// so instead, and the notes below name the found lines of the storey
+		p.Canvas.write(0, 0, m.t.word["no_outline"], p.textHeight())
+	}
 	d := &drawing{
 		canvas: p.Canvas, title: m.t.word["plan"] + " " + m.name(m.storey[storey].Named), name: "plan-" + shortID(storey, "s-"),
 		storeys: []string{storey}, north: true,
