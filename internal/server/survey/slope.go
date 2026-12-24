@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/fault"
@@ -59,7 +60,7 @@ type SlopeArea struct {
 	State  building.State     `json:"state"`
 	Points []string           `json:"points"`
 	Fall   *geometry.AreaFall `json:"fall,omitempty"`
-	From   string             `json:"from,omitempty"` // labels of the points of a wanted fall
+	From   string             `json:"from,omitempty"` // labels of the points it falls from and to
 	To     string             `json:"to,omitempty"`
 }
 
@@ -70,6 +71,7 @@ type SlopeEdge struct {
 	State  building.State `json:"state"`
 	Top    plane.Ring     `json:"top"`
 	Foot   plane.Ring     `json:"foot"`
+	Open   bool           `json:"open,omitempty"` // its foot was not recorded
 	Height *float64       `json:"height,omitempty"`
 }
 
@@ -144,17 +146,20 @@ func (j *job) slopePage(now *state) (*Result, error) {
 		if e := now.b.Element(a.ID); e != nil && e.Grade != nil {
 			x.From, x.To = harmlessText(places.Label(e.Grade.From)), harmlessText(places.Label(e.Grade.To))
 		}
+		if a.Fall != nil && !a.Fall.Wanted && a.Fall.Direction != nil {
+			x.From, x.To = fallsBetween(g, places, a)
+		}
 		page.Areas = append(page.Areas, x)
 	}
 	edge := func(x geometry.SiteItem, top, foot []geometry.Point3, height *geometry.Quantity) {
-		if e := now.b.Element(x.ID); x.State == building.Removed || e == nil || len(e.Foot) == 0 {
+		if e := now.b.Element(x.ID); x.State == building.Removed || e == nil || len(e.Foot) == 0 && x.Type != geometry.BankType {
 			return
 		}
 		if len(page.Steps) == slopeListed {
 			page.More = true
 			return
 		}
-		e := SlopeEdge{Object: Object{x.ID, names.of(x.Named, x.Type, x.ID)}, Type: x.Type, State: x.State, Top: plane.PlanRing(top), Foot: plane.PlanRing(foot)}
+		e := SlopeEdge{Object: Object{x.ID, names.of(x.Named, x.Type, x.ID)}, Type: x.Type, State: x.State, Top: plane.PlanRing(top), Foot: plane.PlanRing(foot), Open: len(foot) == 0}
 		if height != nil {
 			e.Height = height.Value
 		}
@@ -167,6 +172,32 @@ func (j *job) slopePage(now *state) (*Result, error) {
 		edge(x.SiteItem, x.Top, x.Foot, x.Height)
 	}
 	return answeredWith(page, visibleJSON)
+}
+
+// fallsBetween names the corners of an area at the upper and at the lower end of its fall.
+func fallsBetween(g *geometry.Geometry, places *plot.Places, a *geometry.SiteArea) (from, to string) {
+	type corner struct {
+		label string
+		down  float64
+	}
+	var all []corner
+	low, high := math.Inf(1), math.Inf(-1)
+	for _, p := range g.Points {
+		if p.X != nil && p.Y != nil && slices.Contains(a.Points, p.ID) {
+			down := geometry.Point2{*p.X, *p.Y}.Dot(*a.Fall.Direction)
+			all = append(all, corner{harmlessText(places.Label(p.ID)), down})
+			low, high = min(low, down), max(high, down)
+		}
+	}
+	var upper, lower []string
+	for _, c := range all { // the corners of one end may lie a little apart
+		if c.down <= low+(high-low)/5 {
+			upper = append(upper, c.label)
+		} else if c.down >= high-(high-low)/5 {
+			lower = append(lower, c.label)
+		}
+	}
+	return strings.Join(upper, "/"), strings.Join(lower, "/")
 }
 
 type groundHeight struct {
@@ -221,10 +252,9 @@ func (j *job) slopeWrite(ctx context.Context, now *state) (*Result, error) {
 	if err := j.Input.Tool.arguments(&a); err != nil {
 		return nil, err
 	}
-	if a.Source == "" {
-		a.Source = "survey"
-	}
-	if !slices.Contains([]string{"survey", "plan", "assumption"}, a.Source) {
+	if a.Do != SlopeGround && a.Do != SlopeStep { // nothing else has a measured value
+		a.Source = "statement"
+	} else if !slices.Contains([]string{"survey", "plan", "assumption"}, a.Source) {
 		return nil, fault.New(fault.Usage, "source", "a value is measured, from a plan, or a guess")
 	}
 	origin := furniture.Origin{Source: a.Source, By: j.Input.Tool.By, Date: j.Input.Tool.day()}

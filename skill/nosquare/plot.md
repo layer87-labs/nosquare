@@ -19,7 +19,8 @@ The garden is measured from the house and never changes it. Model: `model/plot.y
 - Height of the ground: `nosquare plot point R1 --below-floor 80cm`, from the finished floor of the ground storey; also at a
   corner of the house (`plot point A --below-floor 45cm`). The house stays level.
 - A wall or bank between two levels has a top and a foot: `plot add garden-wall|bank --points W1,W2 --foot F1,F2`. All four
-  points need a height. Without `foot` the ground is one ramp.
+  points need a height. Without `foot` nobody can tell where the ground steps, and the depth of lines beside it is unknown:
+  ask for it. The same holds wherever the ground between two points of a line is not straight.
 - Steps outside: `plot add steps --points <lower edge, then upper> --steps 8`.
 - Fall of a driveway: follows from the heights of its corners. A wanted one: `plot fall e-driveway --from E4 --to E1
   --percent 2.5`, with the percentage the person names. When it is built: `plot built e-driveway-planned --since <day>`.

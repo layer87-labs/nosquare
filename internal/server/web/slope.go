@@ -6,8 +6,12 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
+	"unicode/utf8"
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
@@ -31,11 +35,13 @@ type slopeData struct {
 	Falls   []slopeFall
 	Steps   []slopeLine // walls and banks
 	Saved   bool
+	Today   string // the last day on which something can have been built
 }
 
 type slopeLine struct {
 	ID, Name, Text, Source string
 	Planned                bool
+	Wrong                  bool // it is said to be there, and can be taken back
 }
 
 type slopeFall struct {
@@ -52,7 +58,7 @@ func (s *Server) slopePage(w http.ResponseWriter, r *http.Request, c *call) erro
 	if err != nil {
 		return err
 	}
-	d := slopeData{Building: b, Saved: r.URL.Query().Get("saved") != ""}
+	d := slopeData{Building: b, Saved: r.URL.Query().Get("saved") != "", Today: time.Now().UTC().Format(time.DateOnly)}
 	if err := json.Unmarshal(result.Answer, &d.SlopePage); err != nil {
 		return err
 	}
@@ -87,14 +93,17 @@ func (s *Server) slopePage(w http.ResponseWriter, r *http.Request, c *call) erro
 			case f.Direction == nil:
 				x.Text, x.Source = t("slope.fall_none"), slopeSource(c.language, observation.Provenance(f.Provenance))
 			default:
-				x.Text, x.Source = t("slope.fall", "n", decimal(c.language, f.Percent)), slopeSource(c.language, observation.Provenance(f.Provenance))
+				x.Text, x.Source = t("slope.fall", "n", decimal(c.language, f.Percent), "from", a.From, "to", a.To), slopeSource(c.language, observation.Provenance(f.Provenance))
 			}
 		}
 		d.Falls = append(d.Falls, x)
 	}
 	for _, e := range d.SlopePage.Steps {
-		x := slopeLine{ID: e.ID, Name: e.Name, Text: t("slope.step_unknown"), Planned: e.State == building.Planned}
-		if x.Planned {
+		x := slopeLine{ID: e.ID, Name: e.Name, Text: t("slope.step_unknown"), Planned: e.State == building.Planned, Wrong: e.State == building.Existing}
+		switch {
+		case e.Open:
+			x.Text = t("slope.step_open")
+		case x.Planned:
 			x.Text = ""
 		}
 		if e.Height != nil {
@@ -165,6 +174,15 @@ func drawGround(p *survey.SlopePage) *solarDrawing {
 		}
 	}
 	add("out", p.Boundary, true)
+	type box [4]float64
+	var taken []box
+	meets := func(b box) bool {
+		return slices.ContainsFunc(taken, func(o box) bool { return b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1] })
+	}
+	for _, x := range p.Points {
+		at, r := turn([]geometry.Point2{x.At})[0], size/250
+		taken = append(taken, box{at[0] - r, at[1] - r, at[0] + r, at[1] + r})
+	}
 	for _, a := range p.Areas {
 		if a.State != building.Planned {
 			add("free", a.Ring, true)
@@ -185,7 +203,19 @@ func drawGround(p *survey.SlopePage) *solarDrawing {
 		}
 		r := size / 250
 		d.Paths = append(d.Paths, solarPath{"north", outline([][2]float64{{at[0] - r, at[1]}, {at[0], at[1] - r}, {at[0] + r, at[1]}, {at[0], at[1] + r}})})
-		d.Labels = append(d.Labels, solarLabel{at[0] + size/45, at[1] - size/45, size / 32, x.Label, class})
+		tall := size / 32
+		wide := tall * 0.65 * float64(utf8.RuneCountInString(x.Label))
+		near := size / 100
+		for _, side := range [][2]float64{{1, -1}, {1, 1}, {-1, -1}, {-1, 1}, {0, -1}, {0, 1}, {1, 0}, {-1, 0}} { // the first free place; without one the name only stands in the list
+			middle := [2]float64{at[0] + side[0]*(near+wide/2), at[1] + side[1]*(near+tall/2)}
+			b := box{middle[0] - wide/2, middle[1] - tall/2, middle[0] + wide/2, middle[1] + tall/2}
+			if meets(b) || b[0] < -size/20 || b[2] > high[0]-low[0]+size/20 {
+				continue
+			}
+			taken = append(taken, b)
+			d.Labels = append(d.Labels, solarLabel{middle[0], middle[1], tall, x.Label, class})
+			break
+		}
 	}
 	return d
 }
@@ -223,21 +253,39 @@ func (s *Server) writeSlope(w http.ResponseWriter, r *http.Request, c *call) err
 	return redirect(w, r, "/buildings/"+b.ID+"/ground?saved=1")
 }
 
-// slopeForm reads one of the forms. Heights and lengths are typed in cm.
+var writtenLength = regexp.MustCompile(`^([+-]?[0-9]{1,9}(?:\.[0-9]{1,6})?)(mm|cm|m)?$`)
+
+// groundLength reads a length outside in mm: 60, 60 cm, 0,6 m or 600 mm. Without a unit it is in cm. A small number with a
+// fraction could be metres, and somebody will dig there: it needs its unit.
+func groundLength(text string) (*float64, error) {
+	plain := strings.NewReplacer(",", ".", "\u2212", "-", "\u00a0", "", "\u202f", "", " ", "").Replace(strings.ToLower(strings.TrimSpace(text)))
+	if plain == "" {
+		return nil, nil
+	}
+	m := writtenLength.FindStringSubmatch(plain)
+	refused := &Problem{Status: http.StatusUnprocessableEntity, Code: "E_GROUND_LENGTH", Args: []string{"value", line(text, 40)}}
+	if m == nil {
+		return nil, refused
+	}
+	v, err := strconv.ParseFloat(m[1], 64)
+	if err != nil || m[2] == "" && v != math.Trunc(v) && math.Abs(v) < 10 {
+		return nil, refused
+	}
+	v = math.Round(v*map[string]float64{"": 10, "mm": 1, "cm": 10, "m": 1000}[m[2]]*100) / 100
+	return &v, nil
+}
+
+// slopeForm reads one of the forms.
 func slopeForm(form url.Values) (args survey.SlopeArgs, message string, err error) {
-	number := func(name string, factor float64) *float64 {
-		v, problem := typed(form.Get(name))
+	read := func(v *float64, problem error) *float64 {
 		if problem != nil && err == nil {
 			err = problem
 		}
-		if v == nil {
-			return nil
-		}
-		*v = math.Round(*v*factor*100) / 100
 		return v
 	}
-	value := func(name string, factor float64) float64 {
-		if v := number(name, factor); v != nil {
+	length := func(name string) *float64 { return read(groundLength(form.Get(name))) }
+	needed := func(v *float64) float64 {
+		if v != nil {
 			return *v
 		}
 		if err == nil {
@@ -248,17 +296,17 @@ func slopeForm(form url.Values) (args survey.SlopeArgs, message string, err erro
 	args = survey.SlopeArgs{Do: form.Get("do"), Source: form.Get("source")}
 	switch args.Do {
 	case survey.SlopeGround:
-		below := value("below", 10)
+		below := needed(length("below"))
 		args.Point, args.Below = form.Get("point"), &below
 		return args, "slope.message_ground", err
 	case survey.SlopeStep:
 		args.Kind, args.Name, args.From, args.To = form.Get("kind"), line(form.Get("name"), 80), form.Get("from"), form.Get("to")
 		args.House, args.Planned = form.Get("side") == "house", form.Get("planned") != ""
-		args.Down, args.DownTo, args.Away = value("down", 10), number("down_to", 10), value("away", 10)
+		args.Down, args.DownTo, args.Away = needed(length("down")), length("down_to"), needed(length("away"))
 		return args, "slope.message_step", err
 	case survey.SlopeFall:
 		args.Area, args.From, args.To = form.Get("area"), form.Get("from"), form.Get("to")
-		args.Percent, args.Below = value("percent", 1), number("below", 10)
+		args.Percent, args.Below = needed(read(typed(strings.TrimSuffix(strings.TrimSpace(form.Get("percent")), "%")))), length("below")
 		return args, "slope.message_fall", err
 	case survey.SlopeBuilt:
 		args.Area, args.Day = form.Get("area"), form.Get("day")

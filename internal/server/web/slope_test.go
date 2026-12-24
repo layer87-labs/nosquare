@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/layer87-labs/nosquare/internal/houses"
 )
@@ -58,11 +59,16 @@ func TestTheGroundInTheBrowser(t *testing.T) {
 		}
 		return a.Body, m[1]
 	}
-	page, head := read("Corner A of the house", "cm lower than the floor", "falls by", "cm from top to foot", "Ask a professional")
+	page, head := read("Corner A of the house", "cm lower than the floor", "% from E3/E4 to E1/E2", "cm from top to foot", "Ask a professional", "building law")
+	for _, empty := range []string{`<select name="point" required><option value=""></option>`, `<select name="source" required><option value=""></option>`} {
+		if !strings.Contains(page, empty) {
+			t.Error("something is chosen before anybody has:", empty)
+		}
+	}
 	if strings.Contains(page, "<b>W2</b>") {
 		t.Error("the name of a point is not escaped")
 	}
-	if a := eve.get(path); a.Status != http.StatusOK || strings.Contains(a.Body, `action="`+path) || !strings.Contains(a.Body, "falls by") {
+	if a := eve.get(path); a.Status != http.StatusOK || strings.Contains(a.Body, `action="`+path) || !strings.Contains(a.Body, "falls by") || !strings.Contains(a.Body, "building law") {
 		t.Errorf("viewer: %d", a.Status)
 	}
 	level := []string{"head", head, "do", "ground", "point", "p-ground-x1", "below", "45,5", "source", "survey"}
@@ -85,21 +91,35 @@ func TestTheGroundInTheBrowser(t *testing.T) {
 		t.Errorf("stale: %d", a.Status)
 	}
 	_, head = read("45.5 cm lower than the floor")
+	for typed, want := range map[string]string{"0,6 m": "60", "61 cm": "61", "62": "62", "−630mm": "63"} {
+		if a := ada.post(path, "head", head, "do", "ground", "point", "p-r1", "below", typed, "source", "plan"); a.Status != http.StatusSeeOther {
+			t.Fatalf("%q: %d %s", typed, a.Status, a.Body)
+		}
+		side := "lower"
+		if strings.HasPrefix(typed, "−") {
+			side = "higher"
+		}
+		_, head = read(want + " cm " + side + " than the floor")
+	}
 	for what, values := range map[string][]string{
+		"metres or cm":     {"do", "ground", "point", "p-e1", "below", "0,6", "source", "survey"},
+		"no source":        {"do", "ground", "point", "p-e1", "below", "60"},
+		"no place":         {"do", "ground", "point", "", "below", "60", "source", "survey"},
+		"an area there":    {"do", "remove", "area", "e-lawn"},
 		"no number":        {"do", "ground", "point", "p-e1", "below", "deep"},
 		"no value":         {"do", "ground", "point", "p-e1", "below", ""},
 		"infinite":         {"do", "ground", "point", "p-e1", "below", "Inf"},
-		"too far":          {"do", "ground", "point", "p-e1", "below", "99999"},
-		"inside the house": {"do", "ground", "point", "r-corridor", "below", "10"},
+		"too far":          {"do", "ground", "point", "p-e1", "below", "99999", "source", "survey"},
+		"inside the house": {"do", "ground", "point", "r-corridor", "below", "10", "source", "survey"},
 		"source":           {"do", "ground", "point", "p-e1", "below", "10", "source", "photo:x"},
 		"not planned":      {"do", "remove", "area", "e-drive"},
 		"a wall inside":    {"do", "remove", "area", "w-living-hall"},
 		"day":              {"do", "built", "area", "e-drive", "day", "soon"},
 		"steep":            {"do", "fall", "area", "e-drive", "from", "p-e4", "to", "p-e1", "percent", "1e9"},
 		"one point":        {"do", "fall", "area", "e-drive", "from", "p-e4", "to", "p-e4", "percent", "2"},
-		"no lower":         {"do", "step", "kind", "wall", "from", "p-e1", "to", "p-e2", "down", "0", "away", "24", "side", "away"},
-		"into the house":   {"do", "step", "kind", "wall", "from", "p-e1", "to", "p-e3", "down", "30", "away", "900", "side", "house"},
-		"kind":             {"do", "step", "kind", "tower", "from", "p-e1", "to", "p-e2", "down", "50", "away", "24", "side", "away"},
+		"no lower":         {"do", "step", "kind", "wall", "from", "p-e1", "to", "p-e2", "down", "0", "away", "24", "side", "away", "source", "survey"},
+		"into the house":   {"do", "step", "kind", "wall", "from", "p-e1", "to", "p-e3", "down", "30", "away", "900", "side", "house", "source", "survey"},
+		"kind":             {"do", "step", "kind", "tower", "from", "p-e1", "to", "p-e2", "down", "50", "away", "24", "side", "away", "source", "survey"},
 	} {
 		if a := ada.post(path, append([]string{"head", head}, values...)...); a.Status != http.StatusUnprocessableEntity {
 			t.Errorf("%s: %d", what, a.Status)
@@ -112,14 +132,17 @@ func TestTheGroundInTheBrowser(t *testing.T) {
 		t.Fatalf("%d %s", a.Status, a.Body)
 	}
 	_, head = read("is to fall by 2.5 % from E4 to E1", `value="e-drive-planned"`)
-	if a := ada.post(path, "head", head, "do", "built", "area", "e-drive-planned", "day", "2027-05-01"); a.Status != http.StatusSeeOther {
+	if a := ada.post(path, "head", head, "do", "built", "area", "e-drive-planned", "day", time.Now().UTC().AddDate(0, 0, 3).Format(time.DateOnly)); a.Status != http.StatusUnprocessableEntity {
+		t.Errorf("built on a day to come: %d", a.Status)
+	}
+	if a := ada.post(path, "head", head, "do", "built", "area", "e-drive-planned", "day", "2026-05-01"); a.Status != http.StatusSeeOther {
 		t.Fatalf("%d %s", a.Status, a.Body)
 	}
 	if page, head = read("is to fall by 2.5 %"); strings.Contains(page, `name="area" value="e-drive-planned"`) {
 		t.Error("what is built can still be thrown away")
 	}
 	// a wall in the free part of the garden, away from the house
-	if a := ada.post(path, "head", head, "do", "step", "kind", "wall", "name", "<i>Low</i> wall", "from", "p-r1", "to", "p-r2", "down", "30", "away", "24", "side", "house", "planned", "1"); a.Status != http.StatusSeeOther {
+	if a := ada.post(path, "head", head, "do", "step", "kind", "wall", "name", "<i>Low</i> wall", "from", "p-r1", "to", "p-r2", "down", "30 cm", "away", "0,24 m", "side", "house", "planned", "1", "source", "survey"); a.Status != http.StatusSeeOther {
 		t.Fatalf("%d %s", a.Status, a.Body)
 	}
 	_, head = read("&lt;i&gt;Low&lt;/i&gt; wall")
@@ -132,6 +155,13 @@ func TestTheGroundInTheBrowser(t *testing.T) {
 	}
 	if page, head = read(); strings.Contains(page, "Low") {
 		t.Error("still there")
+	}
+	// one that is there, but was entered by mistake
+	if a := ada.post(path, "head", head, "do", "remove", "area", "e-bank"); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	if page, head = read(); strings.Contains(page, `name="area" value="e-bank"`) {
+		t.Error("the bank is still there")
 	}
 
 	// the same by an AI client

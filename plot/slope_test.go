@@ -8,6 +8,7 @@ import (
 	"github.com/layer87-labs/nosquare/furniture"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/houses"
+	"github.com/layer87-labs/nosquare/internal/plane"
 	"github.com/layer87-labs/nosquare/plot"
 )
 
@@ -115,5 +116,66 @@ func TestTheHeightFromBeforeStaysKnown(t *testing.T) {
 	}
 	if strings.Count(files.Text(plot.File), "removed") != 1 {
 		t.Error("the old surface is still there")
+	}
+}
+
+func TestNothingIsBuiltOnADayToCome(t *testing.T) {
+	files := houses.Slope(t)
+	var id string
+	change(t, files, "2027-01-10", func(c *plot.Change) (err error) {
+		id, err = c.Fall("e-drive", "E4", "E1", 2, nil)
+		return err
+	})
+	b, r := files.Derive()
+	c, err := plot.Begin(b, r.Geometry, furniture.Origin{Source: "survey", Date: "2027-01-11"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Built(id, "2027-01-12"); err == nil {
+		t.Error("nobody can know that yet")
+	}
+	if err := c.Built(id, "2027-01-11"); err != nil {
+		t.Error(err)
+	}
+}
+
+// A wall that was entered by mistake goes with the heights of its foot: the ground is as it was before.
+func TestAWallEnteredByMistakeIsTakenBack(t *testing.T) {
+	files := houses.Slope(t)
+	level := func(g *geometry.Geometry) float64 {
+		return plane.NewSurface(g.Site.Terrain.Facets).Z(plane.P2{4000, 19500})
+	}
+	before := level(change(t, files, "", nil))
+	var id string
+	g := change(t, files, "2027-01-10", func(c *plot.Change) (err error) {
+		for name, x := range map[string]float64{"U1": 2000, "U2": 6000} {
+			p, _, err := c.Point(name, "", nil)
+			if err != nil {
+				return err
+			}
+			c.Beside(p, "p-ground-x1", "p-ground-x2", &furniture.Measure{Value: x}, furniture.Measure{Value: 20000})
+			if _, err := c.Ground(name, furniture.Measure{Value: -before}); err != nil {
+				return err
+			}
+		}
+		id, err = c.Step(plot.Step{Kind: "wall", From: "U1", To: "U2", Away: furniture.Measure{Value: 500}, Down: [2]furniture.Measure{{Value: 700}, {Value: 700}}})
+		return err
+	})
+	if level(g) > before-300 {
+		t.Fatalf("no step: %g, before %g", level(g), before)
+	}
+	g = change(t, files, "2027-01-11", func(c *plot.Change) error { return c.Drop(id) })
+	if now := level(g); now < before-30 || now > before+30 {
+		t.Errorf("the ground is at %g, it was at %g", now, before)
+	}
+	b, r := files.Derive()
+	c, err := plot.Begin(b, r.Geometry, furniture.Origin{Source: "survey", Date: "2027-01-12"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, wrong := range []string{id, "e-drive", "e-steps", "e-nothing"} {
+		if err := c.Drop(wrong); err == nil {
+			t.Error(wrong, "was taken away")
+		}
 	}
 }

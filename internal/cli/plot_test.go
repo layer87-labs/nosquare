@@ -117,10 +117,11 @@ func TestAPlotOnASlope(t *testing.T) {
 	if text := read(); !strings.Contains(text, "foot:") || !strings.Contains(text, "site.steps: 4") || !strings.Contains(text, "fall: 2.5") {
 		t.Error(text)
 	}
-	plotCall(t, 0, "plot", "built", planned, root, "--since", "2027-05-01")
-	if text := read(); strings.Count(text, "removed") != 1 || !strings.Contains(text, "since: \"2027-05-01\"") {
+	plotCall(t, 0, "plot", "built", planned, root, "--since", "2026-06-01")
+	if text := read(); strings.Count(text, "removed") != 1 || !strings.Contains(text, "since: \"2026-06-01\"") {
 		t.Error(text)
 	}
+	second := plotCall(t, 0, "plot", "fall", planned, root, "--from", "E4", "--to", "E1", "--percent", "3").ID
 	for _, wrong := range [][]string{
 		{"plot", "point", "D", root, "--below-floor", "45cm", "--depth", "60cm"},
 		{"plot", "add", "lawn", root, "--points", "E1,E2,E3", "--steps", "3"},
@@ -128,6 +129,7 @@ func TestAPlotOnASlope(t *testing.T) {
 		{"plot", "fall", drive, root, "--from", "E1", "--to", "E1", "--percent", "2"},
 		{"plot", "fall", "e-nothing", root, "--from", "E1", "--to", "E4", "--percent", "2"},
 		{"plot", "built", drive, root},
+		{"plot", "built", second, root, "--since", "2999-01-01"},
 	} {
 		before := read()
 		if o := plotCall(t, 2, wrong...); len(o.Errors) == 0 || read() != before {

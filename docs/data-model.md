@@ -511,7 +511,7 @@ An element has exactly one of three shapes: `outline` (lawn, bed, meadow, terrac
 
 **Terrain.** `ground` of the building is the height of the terrain where nothing else is known. Measured points shape the terrain; between them it is interpolated, and says so (`determined: false`).
 
-A height can be measured at a corner of the house too (`level_transfer` between the storey and a point of its outside ring): so a house may lie deeper in the ground on one side than on the other. As soon as one corner has a height of its own, the one `ground` of the building is no longer used at the others. The house itself stays level whatever is measured outside.
+A height can be measured at a corner of the house too (`level_transfer` between the storey and a point of its outside ring): so a house may lie deeper in the ground on one side than on the other. A corner without a height of its own keeps the `ground` of the building. Without that either, nobody knows the ground at the walls: elevations then say so, and `check` asks for the missing corners (`ground_missing`). The house itself stays level whatever is measured outside.
 
 **Steps in the ground.** A garden wall between two levels and a bank (`site:bank`) have two edges: `line` is the upper one, `foot` the lower one, two points or more each, side by side. The heights at both ends of both are measured like any other, points in between may have one. The ground then breaks along these lines and is not a ramp from one level to the other.
 
@@ -522,7 +522,16 @@ A height can be measured at a corner of the house too (`level_transfer` between 
 
 The height of such a wall counts from its foot; without a measured one it is drawn up to the ground behind it. An edge that ends within 30 cm of the boundary goes on up to it. A point without a height is no corner of the ground on such a plot, and a height on the other side of a step says nothing about this side. While a height is missing (`step_height_missing`), or the foot is not beside and below the top (`step_impossible`), the ground has no step, and `check` says so. A wall or bank that is only planned does not change the ground.
 
-Where a line passes a wall or bank, its depth is known at its points only. In between it is **unknown**: add a point close to the step on either side if you know more. Nothing is said about whether a bank or wall holds, or how steep it may be. That needs a professional.
+A bank without a `foot`, or a garden wall without one that a line passes, is reported too (`step_foot_missing`): nobody can tell where the ground steps there. A wall or bank with `state: removed` no longer shapes the ground, and neither do the heights of its foot.
+
+**Depth between two points.** Somebody digs by it, so it is told only where the ground runs straight from one point of the line to the next, as the line does. In between it is **unknown** when the line
+
+- crosses a wall or bank, or passes within 1 m of its end (further for one that is higher than that);
+- comes within 1 m of a wall or bank of which the foot, a height or a place is missing. Where such a one has no place as a whole, no depth between two points of that plot is told. A garden wall without a foot does not count when the ground was measured level at both points;
+- passes the edge of a new surface;
+- lies below terrain that leaves the straight way by more than twice the standard deviation of depth and height, at least 3 cm and at most 10 cm, or beside a measured height that could only be reached at more than 45 degrees.
+
+At the points themselves the depth stays as it was measured. Add a point on either side if you know more. Nothing is said about whether a bank or wall holds, or how steep it may be. That needs a professional.
 
 **Fall.** The fall of a driveway, path, terrace or row of parking spaces follows from the measured heights of its corners, three or more in one plane (within 3 cm, or three times their uncertainty). With fewer it is unknown. A wanted fall is written down as `grade`, from the point at the upper end towards another, in percent; `height` is that of the new surface at `from` above the finished floor of the datum storey, without it the ground there stays as high as it was measured:
 
@@ -534,7 +543,7 @@ Where a line passes a wall or bank, its depth is known at its points only. In be
 
 **Steps outside** (`site:steps`) are an outline of four points that begins with the lower edge, and `props: {site.steps: 15}`. How high one is follows from the heights of the four corners.
 
-**An inspection shaft** is a node `plumb:inspection_chamber` on a point of the plot. The height of its cover is known when the ground there was measured (`level_transfer`) and the dimension `height_above_ground` (0: flush) or `depth` of the shaft too. The fall of a waste or rain water pipe is computed between points where both the ground and the depth were measured.
+**An inspection shaft** is a node `plumb:inspection_chamber` on a point of the plot. The height of its cover is known when the ground there was measured (`level_transfer`) and the dimension `height_above_ground` (0: flush) or `depth` of the shaft too. The fall of a waste or rain water pipe is computed between points where both the ground and the depth were measured. One that rises in the direction it was recorded in, by more than the uncertainty and 2 cm, is reported (`line_uphill`).
 
 What water does on a surface, how steep something may be, and whether a wall or bank holds is not computed. That needs a professional.
 

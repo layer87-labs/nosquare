@@ -23,14 +23,15 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 ### Plots on a slope
 
 - The ground can have a step: a garden wall between two levels, or a bank with its top and its foot. It breaks there, in the 3D view, sections, elevations and the site plan, and is no longer a long ramp.
-- The height of the ground can be measured at the corners of the house. An elevation then ends at the ground as it is, and shows dashed what nobody has recorded. The house stays level.
-- How deep a cable or pipe lies between two points with a wall or bank in between is now unknown. Until now the depth at both points was simply carried on, which could be far too deep or too shallow.
+- The height of the ground can be measured at the corners of the house. A corner without one keeps the height known for the whole house. Elevations and sections then end at the ground as it is, and show dashed what nobody has recorded. The house stays level.
+- How deep a cable or pipe lies between two points is now told only where the ground runs straight from one to the other. It is unknown across and close beside a wall or bank, also when its foot was not recorded, and where the measured ground rises or dips in between. Until now the depth at both points was simply carried on, which could be far too deep or too shallow. This changes existing buildings: more depths are shown as unknown.
 - A driveway, path, terrace or row of parking spaces shows its fall in percent, from the measured heights of its corners. A wanted fall can be planned; the site plan shows it dash-dotted with an arrow, and a section shows the planned surface beside the ground as it is.
-- Depths count from the ground as it is now. Under a planned surface the drawing for a trade and the 3D view also say how deep a line will lie then. When the surface is built, lines stay where they were measured, and their depth is unknown until the new ground was measured above them. `nosquare check` names lines that a planned surface would lay open.
+- Depths count from the ground as it is now. Under a planned surface the drawing for a trade and the 3D view also say how deep a line will lie then. When the surface is built, lines stay where they were measured, and their depth is unknown until the new ground was measured above them. `nosquare check` names lines that a planned surface would lay open, pipes that run uphill, and walls and banks whose foot is missing.
 - Steps outside, an inspection shaft with the height of its cover, and the fall of waste and rain water pipes where the ground was measured at both ends.
 - On the command line: `nosquare plot point A --below-floor 45cm` for the ground at a corner of the house, `plot add --foot` and `--steps`, `plot fall` and `plot built`. On the measuring sheet a row with the letter of a corner and a height does the first of these.
-- In the browser, "Ground outside" takes heights at points and house corners, and under "More" walls, banks and a planned fall. AI clients can add and change what stands on the plot with `edit_model`; until now they could not.
+- In the browser, "Ground outside" takes heights at points and house corners (60, 60 cm or 0.6 m), and under "More" walls, banks and a planned fall. A wall or bank entered by mistake can be taken back. AI clients can add and change what stands on the plot with `edit_model`; until now they could not.
 - Where water runs, how steep something may be and whether a wall or bank holds is not calculated, and the drawings say so.
+- A height or depth of more than 1 km is refused when a building is read.
 - Fixed: a height measured on the boundary between two of its corners was ignored.
 
 ## 0.8.0 — 2026-12-24

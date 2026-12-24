@@ -225,6 +225,9 @@ func (c *Change) Built(area, day string) error {
 	if _, err := time.Parse(time.DateOnly, day); err != nil {
 		return fault.New(fault.Usage, day, "a day is written like 2026-01-31")
 	}
+	if day > c.origin.Date { // depths would count from a surface that nobody has laid yet
+		return fault.New(fault.Usage, day, "this day is still to come: say so when the surface is there")
+	}
 	entry.Set("state", canon.NewString(string(building.Existing)))
 	entry.Get("grade").Set("since", canon.NewString(day))
 	points := func(x *canon.Node) []string {
@@ -245,11 +248,27 @@ func (c *Change) Built(area, day string) error {
 	return nil
 }
 
-// Drop takes a planned wall, bank or surface away again.
+// Drop takes a planned surface away again, and a wall or bank also when it was entered as one that is there. A wall or
+// bank stays in the model as removed: so the heights of its foot are not taken for those of the ground.
 func (c *Change) Drop(id string) error {
-	list := c.root.Get("elements")
-	if entry := c.element(id); entry == nil || entry.Get("state") == nil || entry.Get("state").Text != string(building.Planned) {
-		return fault.New(fault.Usage, id, "only what is planned can be taken away here")
+	list, entry := c.root.Get("elements"), c.element(id)
+	if entry == nil {
+		return fault.New(fault.Usage, id, "only walls, banks and what is planned can be taken away here")
+	}
+	state, kind := "", ""
+	if s := entry.Get("state"); s != nil {
+		state = s.Text
+	}
+	if t := entry.Get("type"); t != nil {
+		kind = t.Text
+	}
+	if (entry.Get("foot") != nil || kind == geometry.BankType) && state != string(building.Removed) {
+		entry.Set("state", canon.NewString(string(building.Removed)))
+		c.model = true
+		return nil
+	}
+	if state != string(building.Planned) {
+		return fault.New(fault.Usage, id, "only walls, banks and what is planned can be taken away here")
 	}
 	list.Items = slices.DeleteFunc(list.Items, func(x *canon.Node) bool { return x.Get("id").Text == id })
 	c.model = true
