@@ -469,6 +469,8 @@
   "found.another_room": "Noch an einer anderen Stelle gesehen? Raum",
   "found.to_wall": "Weiter",
   "found.wall": "Welche Wand? {room}",
+  "found.not_measured": "Dieser Raum ist noch nicht gemessen, deshalb gibt es kein Bild. Die Eckennummern sind die vom Messblatt und laufen im Uhrzeigersinn; von innen gesehen ist die erste Ecke einer Wand links.",
+  "found.replace": "Die Stellen oben waren falsch: durch diese ersetzen",
   "found.outside": "Außenwand",
   "found.towards": "zu {room}",
   "found.wall_hint": "Der Raum von oben. Wenn du drinnen stehst und auf die Wand schaust, ist ihre erste Ecke links.",

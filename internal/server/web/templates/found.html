@@ -12,12 +12,13 @@
     <ul class="small">{{range $form.Where}}<li>{{.}}</li>{{end}}</ul>{{end}}
     {{with .Data.Sketch}}<input type="hidden" name="room" value="{{.RoomID}}">
     <fieldset><legend>{{$.T "found.wall" "room" .RoomName}}</legend>
-      <svg class="sketch" viewBox="0 0 {{.Width}} {{.Height}}" role="img" aria-label="{{.RoomName}}"><polygon points="{{.Outline}}"/>{{range .Openings}}<line x1="{{.X1}}" y1="{{.Y1}}" x2="{{.X2}}" y2="{{.Y2}}"/>{{end}}{{range .Corners}}<text x="{{.X}}" y="{{.Y}}">{{.Text}}</text>{{end}}</svg>
-      <div class="options walls">{{range .Walls}}<label><input type="radio" name="wall" value="{{.Wall}}" required> <span><strong>{{.Wall}}</strong> {{$.Metres .Length}}{{if .Outside}} · {{$.T "found.outside"}}{{else}}{{with .To}} · {{$.T "found.towards" "room" .}}{{end}}{{end}}</span></label>{{end}}</div>
-      <p class="hint">{{$.T "found.wall_hint"}}</p></fieldset>
+      {{if .Outline}}<svg class="sketch" viewBox="0 0 {{.Width}} {{.Height}}" role="img" aria-label="{{.RoomName}}"><polygon points="{{.Outline}}"/>{{range .Openings}}<line x1="{{.X1}}" y1="{{.Y1}}" x2="{{.X2}}" y2="{{.Y2}}"/>{{end}}{{range .Corners}}<text x="{{.X}}" y="{{.Y}}">{{.Text}}</text>{{end}}</svg>{{else}}<p class="hint">{{$.T "found.not_measured"}}</p>{{end}}
+      <div class="options walls">{{range .Walls}}<label><input type="radio" name="wall" value="{{.Wall}}" required> <span><strong>{{.Wall}}</strong> {{if .Length}}{{$.Metres .Length}}{{end}}{{if .Outside}} · {{$.T "found.outside"}}{{else}}{{with .To}} · {{$.T "found.towards" "room" .}}{{end}}{{end}}</span></label>{{end}}</div>
+      {{if .Outline}}<p class="hint">{{$.T "found.wall_hint"}}</p>{{end}}</fieldset>
     <div class="filter"><label>{{$.T "found.along"}} <input name="along" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off"></label>
       <label>{{$.T "found.height"}} <input name="height" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off"></label></div>
-    <p class="hint">{{$.T "found.lengths_hint"}}</p>{{end}}
+    <p class="hint">{{$.T "found.lengths_hint"}}</p>
+    {{if $.Data.Editing}}<label class="tick"><input type="checkbox" name="replace" value="on"><span>{{$.T "found.replace"}}</span></label>{{end}}{{end}}
     <fieldset><legend>{{.T "found.kind"}}</legend><div class="options">
       <label><input type="radio" name="kind" value="cable"{{if eq $form.Kind "cable"}} checked{{end}}> <span>{{.T "found.cable"}}</span></label>
       <label><input type="radio" name="kind" value="pipe"{{if eq $form.Kind "pipe"}} checked{{end}}> <span>{{.T "found.pipe"}}</span></label>
@@ -32,9 +33,9 @@
     <label>{{.T "found.look"}} <span class="muted">{{.T "field.optional"}}</span> <input name="look" value="{{$form.Look}}" maxlength="100" autocomplete="off"></label>
     <label>{{.T "found.guess"}} <span class="muted">{{.T "field.optional"}}</span> <input name="guess" value="{{$form.Guess}}" maxlength="100" autocomplete="off"></label>
     {{if .Data.Editing}}<h3>{{.T "found.known"}}</h3>
-    <label>{{.T "found.circuit"}} <select name="circuit"><option value="">{{.T "found.not_known"}}</option>{{range .Data.Circuits}}<option value="{{.ID}}"{{if eq .ID $form.Circuit}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
-    <label>{{.T "found.from"}} <select name="from"><option value="">{{.T "found.not_known"}}</option>{{range .Data.Places}}<optgroup label="{{or .Name ($.T "boards.elsewhere")}}">{{range .Objects}}<option value="{{.ID}}"{{if eq .ID $form.From}} selected{{end}}>{{.Name}}</option>{{end}}</optgroup>{{end}}</select></label>
-    <label>{{.T "found.to"}} <select name="to"><option value="">{{.T "found.not_known"}}</option>{{range .Data.Places}}<optgroup label="{{or .Name ($.T "boards.elsewhere")}}">{{range .Objects}}<option value="{{.ID}}"{{if eq .ID $form.To}} selected{{end}}>{{.Name}}</option>{{end}}</optgroup>{{end}}</select></label>{{end}}
+    <label>{{.T "found.circuit"}} <select name="circuit"><option value="">{{.T "found.not_known"}}</option>{{with $form.Circuit}}<option value="{{.}}" selected>{{or $form.CircuitName .}}</option>{{end}}{{range .Data.Circuits}}{{if ne .ID $form.Circuit}}<option value="{{.ID}}">{{.Name}}</option>{{end}}{{end}}</select></label>
+    <label>{{.T "found.from"}} <select name="from"><option value="">{{.T "found.not_known"}}</option>{{with $form.From}}<option value="{{.}}" selected>{{$form.FromName}}</option>{{end}}{{range .Data.Places}}<optgroup label="{{or .Name ($.T "boards.elsewhere")}}">{{range .Objects}}{{if ne .ID $form.From}}<option value="{{.ID}}">{{.Name}}</option>{{end}}{{end}}</optgroup>{{end}}</select></label>
+    <label>{{.T "found.to"}} <select name="to"><option value="">{{.T "found.not_known"}}</option>{{with $form.To}}<option value="{{.}}" selected>{{$form.ToName}}</option>{{end}}{{range .Data.Places}}<optgroup label="{{or .Name ($.T "boards.elsewhere")}}">{{range .Objects}}{{if ne .ID $form.To}}<option value="{{.ID}}">{{.Name}}</option>{{end}}{{end}}</optgroup>{{end}}</select></label>{{end}}
     <label>{{.T "found.note"}} <span class="muted">{{.T "field.optional"}}</span> <textarea name="note" rows="2" maxlength="1000">
 {{$form.Note}}</textarea></label>
     <div class="pair"><button class="btn primary">{{.T "todo.save"}}</button>{{if .Data.Editing}}<a class="btn" href="{{$address}}#lines">{{.T "upload.cancel"}}</a>

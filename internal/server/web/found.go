@@ -52,8 +52,11 @@ const (
 )
 
 func drawRoom(r *survey.RoomSketch) *sketch {
-	if r == nil || len(r.Ring) == 0 {
+	if r == nil {
 		return nil
+	}
+	if !r.Measured || len(r.Ring) == 0 {
+		return &sketch{RoomID: r.ID, RoomName: r.Name, Walls: r.Walls}
 	}
 	low, high, middle := r.Ring[0], r.Ring[0], plane.P2{}
 	for _, p := range r.Ring {
@@ -245,6 +248,7 @@ func foundForm(form url.Values, args *survey.FoundArgs) (err error) {
 	if live := form.Get("live"); live != "" && live != form.Get("was_live") {
 		args.Live = &live
 	}
+	args.Replace = form.Get("replace") == "on"
 	if wall := form.Get("wall"); wall != "" {
 		spot := survey.SpotArgs{Room: form.Get("room"), Wall: wall}
 		if spot.Along, err = centimetres(form.Get("along")); err != nil {

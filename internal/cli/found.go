@@ -169,7 +169,7 @@ func foundWrite(a *app, flags *flag.FlagSet, needsID bool) func(context.Context,
 			}
 			where := f.ID
 			if len(f.Spots) > 0 {
-				where = foundWhere(b, f.Spots[0], a.lang)
+				where = foundWhere(c, f.Spots[0], a.lang)
 			}
 			question := i18n.T(a.lang, "Where does the line found here lead? (%s)", strings.TrimSpace(cmp.Or(f.Look, i18n.T(a.lang, f.Kind))+" "+f.Size)+", "+where)
 			written, err := b.RecordFound(ctx, store, f, question, today(), "cli")
@@ -196,30 +196,23 @@ func foundSetCommand(a *app, flags *flag.FlagSet) func(context.Context, []string
 }
 
 // foundWhere describes a spot in words.
-func foundWhere(b *building.Building, s building.Spot, lang string) string {
-	if s.Point != "" {
-		return s.Point
+func foundWhere(c *survey.Catalogue, s building.Spot, lang string) string {
+	text := s.Room
+	if room := c.Building.Room(s.Room); room != nil {
+		text = room.Names[lang]
+		if text == "" && room.Name != nil {
+			text = *room.Name
+		}
 	}
-	room := b.Room(s.Room)
-	if room == nil {
-		return s.Room
-	}
-	text := room.Names[lang]
-	if text == "" && room.Name != nil {
-		text = *room.Name
-	}
-	text = cmp.Or(text, s.Room)
-	if s.Along != nil {
-		text += ", " + i18n.T(lang, "%s cm from the corner", strconv.FormatFloat(*s.Along/10, 'f', -1, 64))
-	}
-	if s.Height != nil {
-		text += ", " + i18n.T(lang, "%s cm above the floor", strconv.FormatFloat(*s.Height/10, 'f', -1, 64))
-	}
-	return text
+	return c.SpotText(lang, cmp.Or(text, s.Room), s)
 }
 
 func foundListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string) (result, error) {
 	return a.withResult(0, func(ctx context.Context, d derived, _ []string) (result, error) {
+		c, err := survey.NewCatalogue(ctx, d.b, survey.FactsFrom(d.b, d.r))
+		if err != nil {
+			return result{}, err
+		}
 		type line struct {
 			*building.Found
 			OpenEnds int `json:"open_ends"`
@@ -234,7 +227,7 @@ func foundListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string) (
 			head = slices.DeleteFunc(head, func(s string) bool { return s == "" })
 			out.lines = append(out.lines, fmt.Sprintf("%3d  %s", f.Number(), strings.Join(head, " · ")))
 			for _, s := range f.Spots {
-				out.lines = append(out.lines, "     "+foundWhere(d.b, s, a.lang))
+				out.lines = append(out.lines, "     "+foundWhere(c, s, a.lang))
 			}
 			if f.Guess != "" {
 				out.lines = append(out.lines, "     "+a.t("guess: %s", f.Guess))

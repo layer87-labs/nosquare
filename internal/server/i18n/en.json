@@ -469,6 +469,8 @@
   "found.another_room": "Seen in another place too? Room",
   "found.to_wall": "Next",
   "found.wall": "Which wall? {room}",
+  "found.not_measured": "This room has not been measured yet, so there is no picture. The corner numbers are those of its measuring sheet and run clockwise; seen from inside, the first corner of a wall is on the left.",
+  "found.replace": "The places above were wrong: put this one in their place",
   "found.outside": "outer wall",
   "found.towards": "towards {room}",
   "found.wall_hint": "The room from above. When you stand inside and look at the wall, its first corner is on the left.",

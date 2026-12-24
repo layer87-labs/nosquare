@@ -38,7 +38,7 @@ func TestFoundLinePage(t *testing.T) {
 		t.Fatalf("%d %s %s", a.Status, a.Location, a.Body)
 	}
 	page = ada.get(base)
-	has(page, "Found so far: 3", "Kitchen, 120 cm from the corner<", "&lt;b&gt;grey&lt;/b&gt;", "live, says ada@example.org", "ends not known: 2")
+	has(page, "Found so far: 3", "Kitchen, wall 1-2, 120 cm from corner 1<", "&lt;b&gt;grey&lt;/b&gt;", "live, says ada@example.org", "ends not known: 2")
 	has(ada.get(home+"/todo"), "Where does the line found here lead?")
 
 	// Threat: a length in metres that is taken for centimetres, or the other way round.
@@ -51,6 +51,7 @@ func TestFoundLinePage(t *testing.T) {
 
 	edit := ada.get(base + "?edit=3")
 	has(edit, `name="number" value="3"`, `value="3x1,5"`, `<option value="sys-circuit-kitchen"`)
+	has(ada.get(base+"?edit=2"), `<option value="n-board" selected>`)
 	head := headField.FindStringSubmatch(edit.Body)[1]
 	change := []string{"number", "3", "head", head, "was_live", "live", "live", "live", "kind", "cable", "color", "grey", "size", "3x1,5", "circuit", "sys-circuit-kitchen", "to", "n-so-kitchen-2", "from", ""}
 	if a := ada.post(base, change...); a.Status != http.StatusSeeOther {
