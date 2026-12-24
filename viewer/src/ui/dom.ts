@@ -43,6 +43,7 @@ const PATHS = {
   flip: 'M8 4L4 8l4 4M4 8h12M16 12l4 4-4 4M20 16H8',
   layers: 'M12 4l9 5-9 5-9-5zM3 14l9 5 9-5',
   file: 'M6 3h8l4 4v14H6zM14 3v4h4',
+  earth: 'M3 9h18M6 5l1 4M12 4v5M18 5l-1 4M3 15h7a3 3 0 0 1 3 3v3M3 19h5',
   building: 'M5 21V4h9v17M14 9h5v12M3 21h18M8 8h3M8 12h3M8 16h3',
 };
 export type IconName = keyof typeof PATHS;

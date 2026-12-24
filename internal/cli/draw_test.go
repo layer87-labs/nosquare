@@ -9,8 +9,10 @@ import (
 
 func TestDraw(t *testing.T) {
 	root, out := house(t, "detached-house"), t.TempDir()
-	// without its furniture and properties the house is a plan without a day
-	for _, name := range []string{"model/elements/furniture.yaml", "observations/2026-01-12-objects.jsonl", "observations/2026-01-12-properties.jsonl"} {
+	// without its furniture, properties and garden the house is a plan without a day
+	for _, name := range []string{"model/elements/furniture.yaml", "observations/2026-01-12-objects.jsonl", "observations/2026-01-12-properties.jsonl",
+		"observations/2026-04-18-garden.jsonl", "model/plot.yaml", "model/systems/irrigation.yaml", "model/systems/rain-water.yaml",
+		"model/systems/circuit-outdoors.yaml", "model/systems/gate-control.yaml", "model/boards.yaml"} {
 		if err := os.Remove(filepath.Join(root, name)); err != nil {
 			t.Fatal(err)
 		}

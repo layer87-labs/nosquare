@@ -14,6 +14,7 @@ type Kind string
 
 const (
 	Distance   Kind = "distance"   // (p, q) straight distance
+	Along      Kind = "along"      // (p, a, b) distance of p from a in the direction of b
 	Offset     Kind = "offset"     // (p, a, b) signed distance of p to the left of the line a -> b
 	Coordinate Kind = "coordinate" // (p) both parts of the value are used
 	Same       Kind = "same"       // (p, q) same plan position, for walls above each other

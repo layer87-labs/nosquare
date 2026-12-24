@@ -220,8 +220,8 @@ func rename(name string) []any {
 }
 
 const (
-	readTools  = "building_status check drawing_link list_buildings next_measurements quantities read_model sheet_link todo_list view_link"
-	writeTools = "add_observations building_status check drawing_link edit_model enter_plan import_sheet list_buildings next_measurements quantities read_model sheet_link todo_list view_link write_entry"
+	readTools  = "boards building_status check drawing_link list_buildings next_measurements quantities read_model sheet_link todo_list view_link"
+	writeTools = "add_observations boards building_status check drawing_link edit_model enter_plan import_sheet list_buildings next_measurements quantities read_model sheet_link todo_list view_link write_board write_entry"
 )
 
 func TestAnAIWorksOnABuilding(t *testing.T) {
@@ -239,7 +239,7 @@ func TestAnAIWorksOnABuilding(t *testing.T) {
 		t.Errorf("list: %v", list)
 	}
 	status := ai.must("building_status", map[string]any{"building_id": house})
-	if at(status, "building.id") != house || at(status, "result.progress.measurements") != 845.0 {
+	if at(status, "building.id") != house || at(status, "result.progress.measurements") != 1049.0 {
 		t.Errorf("status: %.500v", status)
 	}
 	if link := ai.must("view_link", map[string]any{"building_id": house}); link["url"] != i.URL+"/buildings/"+house+"/view" {

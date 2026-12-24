@@ -112,6 +112,7 @@ type ImportResult struct {
 	Held      []Held        `json:"held"`
 	Readings  []Reading     `json:"readings"`
 	Remarks   []string      `json:"remarks"`
+	Points    []string      `json:"points,omitempty"` // new ones of the plot
 }
 
 // ImportOptions say where values come from and what has been confirmed.
@@ -156,7 +157,11 @@ type importer struct {
 	o ImportOptions
 }
 
-func (m *importer) sigma(instrument string) float64 {
+func (m *importer) sigma(item *Item) float64 {
+	if sigma, ok := outdoorSigma[item.Group]; ok {
+		return sigma
+	}
+	instrument := item.Instrument
 	if i, ok := m.c.Building.Config.Instruments[instrument]; ok && i.Sigma > 0 {
 		return i.Sigma
 	}
@@ -265,7 +270,11 @@ func (m *importer) history(item *Item) []*observation.Observation {
 	}
 	for _, s := range m.c.Building.Sessions {
 		for _, o := range s.Rows {
-			if item.Template.Kind == observation.Offset {
+			if item.Group == groupLevel {
+				if o.Kind == observation.LevelTransfer && pair(o.From, o.To) == pair(item.Template.From, item.Template.To) {
+					out = append(out, o)
+				}
+			} else if item.Template.Kind == observation.Offset {
 				if o.Kind == observation.Offset && o.At == item.Template.At && samePair(o.Chord, item.Template.Chord) {
 					out = append(out, o)
 				}
@@ -344,6 +353,10 @@ func (c *Catalogue) Import(ctx context.Context, store building.Store, values []N
 	m := &importer{c, o}
 	res := &ImportResult{Unchanged: []string{}, Held: []Held{}, Readings: []Reading{}, Remarks: []string{}}
 	numbers := o.Record.names()
+	values, outdoors, target, err := c.outdoors(ctx, store, values, o, res)
+	if err != nil {
+		return nil, err
+	}
 	var waiting []pending
 	for _, v := range values {
 		text := strings.TrimSpace(v.Value)
@@ -358,7 +371,7 @@ func (c *Catalogue) Import(ctx context.Context, store building.Store, values []N
 			continue
 		}
 		key, replaces, _ := strings.Cut(name, "#")
-		item := c.Items[key]
+		item := cmp.Or(outdoors[key], c.Items[key])
 		if item == nil {
 			res.Held = append(res.Held, Held{Key: name, Text: text, Reason: "unknown_field"})
 			continue
@@ -394,13 +407,13 @@ func (c *Catalogue) Import(ctx context.Context, store building.Store, values []N
 	for _, p := range waiting {
 		if p.item != nil && p.cell.Number != nil && p.item.Expected != nil {
 			all[group(p.item)]++
-			if _, unit := readCell(p.item, p.cell, m.sigma(p.item.Instrument), "cm"); unit == "m" {
+			if _, unit := readCell(p.item, p.cell, m.sigma(p.item), "cm"); unit == "m" {
 				metres[group(p.item)]++
 			}
 		}
 	}
 	active := map[string]bool{}
-	for _, ob := range c.Building.Observations {
+	for _, ob := range c.Building.Rows() {
 		active[ob.ID] = true
 	}
 	var rows []*canon.Node
@@ -419,7 +432,7 @@ func (c *Catalogue) Import(ctx context.Context, store building.Store, values []N
 	if o.DryRun || len(rows) == 0 {
 		return res, nil
 	}
-	added, err := c.Building.Add(ctx, store, o.Date+"-sheet", rows, building.AddOptions{Confirmed: true})
+	added, err := target.Add(ctx, store, o.Date+"-sheet", rows, building.AddOptions{Confirmed: true})
 	if err != nil {
 		return nil, err
 	}
@@ -429,7 +442,7 @@ func (c *Catalogue) Import(ctx context.Context, store building.Store, values []N
 
 func (m *importer) note(p pending, rows *[]*canon.Node) {
 	old := ""
-	for _, o := range m.c.Building.Observations {
+	for _, o := range m.c.Building.Rows() {
 		if o.Label != p.name {
 			continue
 		}
@@ -452,7 +465,7 @@ func (m *importer) value(p pending, rowUnit string, active map[string]bool, res 
 	item, cell := p.item, p.cell
 	history := m.history(item)
 	var open []*observation.Observation // skip and lower-bound notes
-	for _, o := range m.c.Building.Observations {
+	for _, o := range m.c.Building.Rows() {
 		if (o.Kind == observation.Skip || o.Kind == observation.Note) && o.Label == item.Key {
 			open = append(open, o)
 		}
@@ -477,7 +490,7 @@ func (m *importer) value(p pending, rowUnit string, active map[string]bool, res 
 		res.Readings = append(res.Readings, Reading{Key: item.Key, Text: p.Value, Note: note})
 		return
 	}
-	sigma := m.sigma(item.Instrument)
+	sigma := m.sigma(item)
 	mm, unit := readCell(item, cell, sigma, rowUnit)
 	mm = round1(mm)
 	reading := Reading{Key: item.Key, Text: p.Value, Value: &mm}
@@ -487,7 +500,15 @@ func (m *importer) value(p pending, rowUnit string, active map[string]bool, res 
 	case cell.Qualifier == "approx":
 		reading.Note = "approximate"
 	}
-	same := func(o *observation.Observation) bool { return len(o.Value) == 1 && o.Value[0] == mm }
+	same := func(o *observation.Observation) bool {
+		if len(o.Value) != 1 {
+			return false
+		}
+		if o.Kind == observation.LevelTransfer && o.From != item.Template.From { // measured the other way round
+			return o.Value[0] == -mm
+		}
+		return o.Value[0] == mm
+	}
 	if cell.Qualifier == "bound" {
 		if slices.ContainsFunc(open, same) {
 			res.Unchanged = append(res.Unchanged, item.Key)
@@ -528,6 +549,8 @@ func (m *importer) value(p pending, rowUnit string, active map[string]bool, res 
 		check = max(sigma, ApproxSigma)
 	}
 	switch {
+	case metresForCentimetres(item, cell, p.Value, mm):
+		problem = "unit"
 	case replacedBefore:
 		problem = "was_replaced_before"
 	case !fits(item, mm, check, false):
@@ -572,19 +595,29 @@ func (m *importer) value(p pending, rowUnit string, active map[string]bool, res 
 	res.Readings = append(res.Readings, reading)
 }
 
+// metresForCentimetres tells that a height or depth outdoors, asked for in cm, was probably written in metres like the
+// distances beside it. Somebody digs by this number.
+func metresForCentimetres(item *Item, cell Cell, text string, mm float64) bool {
+	if cell.Unit != "" || item.Group != groupDepth && item.Group != groupLevel {
+		return false
+	}
+	return item.Group == groupDepth && mm < shallow || strings.ContainsAny(text, ".,") && math.Abs(*cell.Number) < 3
+}
+
 // Finding is something a person has to look at after an import, in the language of the sheet.
 type Finding struct {
 	Severity string `json:"severity"` // error or warning
 	Where    string `json:"where"`
 	Message  string `json:"message"`
 	ID       string `json:"observation,omitempty"`
+	Outside  bool   `json:"outside,omitempty"` // it is about the plot
 }
 
 // Findings are the observations that do not fit, and lower bounds that the geometry violates.
 func (c *Catalogue) Findings(locale string) []Finding {
 	t := TextsFor(locale)
 	rows := map[string]*observation.Observation{}
-	for _, o := range c.Building.Observations {
+	for _, o := range c.Building.Rows() {
 		rows[o.ID] = o
 	}
 	d := &drawer{c: c, t: t}
@@ -595,6 +628,11 @@ func (c *Catalogue) Findings(locale string) []Finding {
 			continue
 		}
 		item := c.Items[KeyOf(c.Building, o)]
+		outside := c.Building.Plot != nil && slices.Contains(c.Building.Plot.Observations, o)
+		if outside {
+			item = c.outdoorItem(o.Kind, cmp.Or(o.From, o.At), o.To)
+			item.Label = c.outdoorLabel(o)
+		}
 		if item == nil {
 			continue
 		}
@@ -605,9 +643,12 @@ func (c *Catalogue) Findings(locale string) []Finding {
 		value := "?"
 		if len(o.Value) == 1 {
 			value = cm(o.Value[0]) + " cm"
+			if item.Group == groupTape {
+				value = metre(o.Value[0]) + " m"
+			}
 		}
 		where := d.where(item)
-		out = append(out, Finding{Severity: severity, ID: s.ID, Where: strings.TrimSpace(where + " " + label(t, item)),
+		out = append(out, Finding{Severity: severity, ID: s.ID, Outside: outside, Where: strings.TrimSpace(where + " " + label(t, item)),
 			Message: t.Get(key, "label", label(t, item), "room", where, "value", value)})
 	}
 	for _, o := range c.Building.Observations {

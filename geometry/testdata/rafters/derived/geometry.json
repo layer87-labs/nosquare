@@ -365,7 +365,7 @@
   "core:window": {"category": "opening", "color": null, "ifc": "IfcWindow", "layer": "core:opening", "names": {"de": "Fenster", "en": "Window"}, "registered": true, "symbol": "core:window"}
  },
  "units": {"angle": "deg", "area": "m2", "length": "mm", "volume": "m3"},
- "version": "1.3",
+ "version": "1.4",
  "walls": [
   {
    "build_up": "b-bearing",

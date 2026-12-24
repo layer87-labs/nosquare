@@ -23,10 +23,7 @@
       "type": "object",
       "description": "numbers come from a 'position' observation: along the edge, height, depth into the room (on an element: sideways from its axis)",
       "additionalProperties": false,
-      "required": [
-        "host",
-        "anchor"
-      ],
+      "required": ["host"],
       "properties": {
         "host": {
           "oneOf": [
@@ -62,12 +59,20 @@
                   "$ref": "#/$defs/id"
                 }
               }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["point"],
+              "properties": {
+                "point": {"$ref": "#/$defs/id", "description": "a point of the plot; the height by the dimension depth or height_above_ground, turn counts from the x axis"}
+              }
             }
           ]
         },
         "anchor": {
           "$ref": "#/$defs/id",
-          "description": "end of the edge or run from which 'along' counts"
+          "description": "end of the edge or run from which 'along' counts; required on both"
         },
         "from": {
           "enum": [
@@ -116,7 +121,9 @@
             "axis",
             "stair",
             "beam",
-            "structure"
+            "structure",
+            "boundary_stone",
+            "site"
           ]
         },
         "label": {
@@ -671,7 +678,11 @@
             "$ref": "#/$defs/id"
           },
           "minItems": 2,
-          "description": "structural member: ends of its axis with heights (coordinates of three numbers); more points make a bent one"
+          "description": "structural member: ends of its axis with heights (coordinates of three numbers); more points make a bent one; plot: fence, garden wall, hedge, gate, trench"
+        },
+        "at": {
+          "$ref": "#/$defs/id",
+          "description": "plot: the point it stands on, e.g. a tree"
         },
         "closed": {
           "type": "boolean",
@@ -733,7 +744,7 @@
             "$ref": "#/$defs/id"
           },
           "minItems": 3,
-          "description": "slab opening: its corners"
+          "description": "slab opening: its corners; plot: the edge of a lawn, driveway, outbuilding"
         },
         "around": {
           "$ref": "#/$defs/id",
@@ -1287,6 +1298,27 @@
       }
     },
     "boards_file": {"type": "object", "additionalProperties": false, "required": ["boards"], "properties": {"boards": {"type": "array", "maxItems": 50, "items": {"type": "object", "additionalProperties": false, "required": ["node", "rows", "modules", "devices"], "properties": {"node": {"$ref": "#/$defs/id"}, "rows": {"type": "integer", "minimum": 1, "maximum": 20}, "modules": {"type": "integer", "minimum": 1, "maximum": 72}, "fed_by": {"$ref": "#/$defs/id"}, "date": {"type": "string", "maxLength": 10}, "note": {"type": "string", "maxLength": 1000}, "devices": {"type": "array", "maxItems": 500, "items": {"type": "object", "additionalProperties": false, "required": ["id", "kind", "row", "slot", "width", "state"], "properties": {"id": {"type": "string", "maxLength": 200, "pattern": "^dev-[a-z0-9]+(-[a-z0-9]+)*$"}, "kind": {"enum": ["main_switch", "meter", "surge_protection", "rcd", "breaker", "rcbo", "contactor", "relay", "transformer", "power_supply", "actuator", "rail_device", "patch_panel", "terminals", "blank", "free"]}, "label": {"type": "string", "maxLength": 200}, "text": {"type": "string", "maxLength": 200}, "row": {"type": "integer", "minimum": 1, "maximum": 20}, "slot": {"type": "number", "minimum": 1, "maximum": 73}, "width": {"type": "number", "exclusiveMinimum": 0, "maximum": 72}, "poles": {"type": "integer", "minimum": 0, "maximum": 4}, "neutral": {"type": "boolean"}, "rating": {"type": "number", "minimum": 0, "maximum": 10000}, "characteristic": {"enum": ["B", "C", "D", "K", "Z"]}, "residual_ma": {"type": "number", "minimum": 0, "maximum": 10000}, "residual_type": {"enum": ["AC", "A", "F", "B"]}, "phases": {"type": "array", "maxItems": 3, "items": {"enum": ["L1", "L2", "L3"]}}, "fed_by": {"$ref": "#/$defs/id"}, "circuits": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/id"}}, "channels": {"type": "array", "maxItems": 64, "items": {"type": "object", "additionalProperties": false, "required": ["name"], "properties": {"name": {"type": "string", "maxLength": 200}, "text": {"type": "string", "maxLength": 200}, "circuits": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/id"}}, "nodes": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/id"}}}}}, "state": {"enum": ["known", "assumed", "unknown"]}, "note": {"type": "string", "maxLength": 1000}}}}}}}}},
+    "plot_file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["plot"],
+      "description": "model/plot.yaml: what lies around the house",
+      "properties": {
+        "plot": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id"],
+          "properties": {
+            "id": {"$ref": "#/$defs/id"},
+            "name": {"type": "string"},
+            "names": {"$ref": "#/$defs/names"},
+            "boundary": {"type": "array", "items": {"$ref": "#/$defs/id"}, "minItems": 3, "uniqueItems": true, "description": "going round, in either direction"}
+          }
+        },
+        "points": {"type": "array", "items": {"$ref": "#/$defs/point"}},
+        "elements": {"type": "array", "items": {"$ref": "#/$defs/element"}, "description": "later ones lie on top of earlier ones: a path after the lawn it crosses"}
+      }
+    },
     "found_file": {"type": "object", "additionalProperties": false, "required": ["found"], "properties": {"found": {"type": "array", "maxItems": 5000, "items": {"type": "object", "additionalProperties": false, "required": ["id", "kind", "spots", "live"], "properties": {"id": {"type": "string", "maxLength": 40, "pattern": "^found-[0-9]+$"}, "kind": {"enum": ["cable", "pipe", "duct"]}, "spots": {"type": "array", "minItems": 1, "maxItems": 50, "items": {"type": "object", "additionalProperties": false, "required": [], "properties": {"room": {"$ref": "#/$defs/id"}, "edge": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/id"}}, "anchor": {"$ref": "#/$defs/id"}, "along": {"type": "number", "minimum": -100000, "maximum": 1000000}, "height": {"type": "number", "minimum": -100000, "maximum": 1000000}, "point": {"$ref": "#/$defs/id"}}}}, "from": {"$ref": "#/$defs/id"}, "to": {"$ref": "#/$defs/id"}, "look": {"type": "string", "maxLength": 200}, "color": {"type": "string", "maxLength": 200}, "size": {"type": "string", "maxLength": 200}, "live": {"enum": ["live", "dead", "unknown"]}, "guess": {"type": "string", "maxLength": 200}, "by": {"type": "string", "maxLength": 200}, "date": {"type": "string", "maxLength": 10}, "circuit": {"$ref": "#/$defs/id"}, "note": {"type": "string", "maxLength": 1000}}}}}},
     "fittings_file": {
       "type": "object",

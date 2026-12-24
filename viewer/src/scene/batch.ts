@@ -4,7 +4,8 @@ import type { Mesh } from '../geometry/mesh.ts';
 import type { Entity } from '../model.ts';
 
 export type Role =
-  | 'wall' | 'slab' | 'floor' | 'ceiling' | 'roof' | 'stair' | 'element' | 'frame' | 'leaf-open' | 'leaf-closed' | 'glass' | 'node' | 'tube' | 'heated' | 'pattern' | 'void' | 'found';
+  | 'wall' | 'slab' | 'floor' | 'ceiling' | 'roof' | 'stair' | 'element' | 'frame' | 'leaf-open' | 'leaf-closed' | 'glass' | 'node' | 'tube' | 'heated' | 'pattern' | 'void'
+  | 'ground' | 'area' | 'barrier' | 'object' | 'trench' | 'coverage' | 'footprint' | 'found';
 
 /** One drawable piece of an object. All parts share one vertex buffer; colour and visibility change per part. */
 export interface Part {
@@ -22,6 +23,8 @@ export interface Part {
   /** Drawn only when its neighbours are faded or hidden ('apart') a storey stands alone ('storey') or the building is cut ('cut') or only the structure is shown ('bones'). */
   when?: 'apart' | 'storey' | 'cut' | 'bones';
   line?: P3[];
+  /** Lies outside the house. */
+  outside: boolean;
   vStart: number;
   vCount: number;
   eStart: number;
@@ -60,6 +63,7 @@ export interface PartInput {
   solids?: Solid[];
   line?: P3[];
   when?: Part['when'];
+  outside?: boolean;
   dashed?: boolean;
 }
 
@@ -106,7 +110,7 @@ export class Batch {
       const count = mesh.position.length / 3;
       const part: Part = {
         entity: input.entity, role: input.role, color: input.color, layerColor: input.layerColor, levels, state: input.state ?? input.entity.status.state,
-        solids: input.solids ?? [], line: input.line, when: input.when, vStart: vAt, vCount: count, eStart: eAt, eCount: edges.length * 2,
+        solids: input.solids ?? [], line: input.line, when: input.when, outside: input.outside ?? false, vStart: vAt, vCount: count, eStart: eAt, eCount: edges.length * 2,
         box: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], style: HIDDEN,
       };
       for (let i = 0; i < count; i++, vAt++) {

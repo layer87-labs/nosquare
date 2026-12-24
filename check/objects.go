@@ -44,7 +44,7 @@ func (c *checker) networks() {
 			if outside[from] || outside[to] {
 				continue
 			}
-			if slices.ContainsFunc(x.Polyline, func(p geometry.Point3) bool { return !inBuilding(p) }) {
+			if x.Ground == nil && slices.ContainsFunc(x.Polyline, func(p geometry.Point3) bool { return !inBuilding(p) }) {
 				c.add(newFinding("outside_building", []string{x.ID}))
 			}
 		}

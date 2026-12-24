@@ -112,12 +112,19 @@ var rules = map[string]struct {
 	"objects_overlap":            {Anomaly, "is %s mm inside of %s"},
 	"object_impossible":          {Contradiction, "cannot be built with these sizes"},
 	"wall_gap":                   {Anomaly, "part of the storey belongs to no room and no wall"},
+	"opening_above_ceiling":      {Anomaly, "reaches %s mm above the ceiling and is not said to go on in the storey above"},
 	"level_change_between_rooms": {Anomaly, "floor changes by %s mm at this opening"},
 	"surface_not_level":          {Anomaly, "surface slopes by %s mm per m"},
 	"wall_out_of_plumb":          {Anomaly, "wall leans by %s mm per m"},
 	"angle_not_right":            {Anomaly, "corners are up to %s degrees off a right angle"},
 	"undetermined":               {Undetermined, "measurements are missing"},
 	"position_missing":           {Undetermined, "position is not known"},
+	"plot_point_unplaced":        {Undetermined, "has no place yet: measure it from two or more known points"},
+	"plot_point_ambiguous":       {Undetermined, "two places fit the measurements; a third distance tells which"},
+	"plot_height_loose":          {Undetermined, "its height is not connected to the house"},
+	"terrain_too_detailed":       {Undetermined, "has too many points for a surface; the terrain is left out"},
+	"area_impossible":            {Contradiction, "its outline crosses itself: a measurement or the order of the points is wrong"},
+	"boundary_impossible":        {Contradiction, "the boundary crosses itself: a measurement or the order of the points is wrong"},
 	"reference_not_convertible":  {Undetermined, "raw dimension cannot be converted: plaster thickness is unknown"},
 	"plan_deviation":             {PlanDeviation, "plan and survey differ by %s mm"},
 	"chain_not_closed":           {Anomaly, "dimensions add up to %s mm, the drawing says %s mm"},
@@ -216,7 +223,7 @@ func (c *checker) measurements() {
 		}
 		c.add(newFinding(s.Rule, objects))
 	}
-	rows := byID(c.b.Observations)
+	rows := byID(c.b.Rows())
 	unitOf := func(id string) string {
 		if rows[id].Kind == observation.Angle {
 			return "degrees"
@@ -363,6 +370,7 @@ func (c *checker) diagonalBlocked(r *geometry.Room) bool {
 
 func (c *checker) openings() {
 	for _, o := range c.g.Openings {
+		c.aboveCeiling(o)
 		if o.Rooms[0] == nil || o.Rooms[1] == nil || o.Type == "core:window" {
 			continue
 		}
@@ -375,6 +383,35 @@ func (c *checker) openings() {
 		}
 		if step := level(outside, o.QuadOutside) - level(inside, o.QuadInside); math.Abs(step) > 10 {
 			c.measured("level_change_between_rooms", plane.R1(step), "mm", *o.Rooms[0], *o.Rooms[1], o.ID)
+		}
+	}
+}
+
+// aboveCeiling finds a wrong height or sill, or an opening of two storeys that was entered in one only.
+func (c *checker) aboveCeiling(o *geometry.Opening) {
+	if !o.Determined || len(o.Storeys) > 1 || o.State == building.Removed {
+		return
+	}
+	for i, id := range o.Rooms {
+		if id == nil || c.rooms[*id] == nil {
+			continue
+		}
+		r, quad := c.rooms[*id], [][4]geometry.Point3{o.QuadInside, o.QuadOutside}[i]
+		// a room that is open to the storey above has no ceiling to reach above
+		if !r.ClearHeight.Determined || r.Floor == nil || len(r.Floor.Facets) == 0 || r.Ceiling == nil || r.Ceiling.Kind == "none" {
+			continue
+		}
+		floor := plane.NewSurface(r.Floor.Facets).Z(plane.Mid(quad[0].Plan(), quad[1].Plan()))
+		top := max(quad[2][2], quad[3][2]) - floor - r.ClearHeight.Max // the highest place, so a sloping ceiling is no finding
+		var spread float64
+		for _, s := range []*float64{r.ClearHeight.Sigma, o.Height.Sigma, o.SillHeight.Sigma} {
+			if s != nil {
+				spread = math.Hypot(spread, *s)
+			}
+		}
+		if top > max(300, 3*spread) { // glass that ends behind a suspended ceiling is nothing unusual
+			c.measured("opening_above_ceiling", plane.R1(top), "mm", o.ID)
+			return
 		}
 	}
 }

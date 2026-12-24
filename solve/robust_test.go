@@ -336,17 +336,17 @@ func TestALargePlanStopsWithTheContext(t *testing.T) {
 // FuzzSolve builds problems from bytes: whatever they say, there is a finite solution or an error.
 func FuzzSolve(f *testing.F) {
 	f.Add([]byte{0, 0, 1, 2, 3, 40, 3, 0, 1, 2, 3, 30, 3, 1, 0, 2, 1, 50, 3})
-	kinds := []solve.Kind{solve.Distance, solve.Offset, solve.Coordinate, solve.Same, solve.Angle, solve.Parallel, solve.Equal, solve.AtLeast}
+	kinds := []solve.Kind{solve.Distance, solve.Offset, solve.Along, solve.Coordinate, solve.Same, solve.Angle, solve.Parallel, solve.Equal, solve.AtLeast}
 	sources := []solve.Source{solve.Survey, solve.Plan, solve.Assumed, solve.Straight, solve.Default}
-	count := []int{2, 3, 1, 2, 3, 4, 4, 2}
+	count := []int{2, 3, 3, 1, 2, 3, 4, 4, 2}
 	f.Fuzz(func(t *testing.T, data []byte) {
 		p := &solve.Problem{
 			Points: strings.Split("abcdefgh", ""), Origin: "a", XAxis: "b", Rings: [][]string{{"a", "b", "c", "d"}},
 			Sides: [][]string{{"b", "e", "f", "c"}}, Doors: [][4]string{{"e", "f", "g", "h"}},
 		}
 		for i := 0; len(data) >= 8 && i < 40; i++ {
-			e := solve.Equation{ID: fmt.Sprint(i), Kind: kinds[data[0]%8], Source: sources[data[1]%5], Sigma: 0.5 + float64(data[7])}
-			for _, point := range data[2 : 2+count[data[0]%8]] {
+			e := solve.Equation{ID: fmt.Sprint(i), Kind: kinds[data[0]%9], Source: sources[data[1]%5], Sigma: 0.5 + float64(data[7])}
+			for _, point := range data[2 : 2+count[data[0]%9]] {
 				e.Points = append(e.Points, p.Points[point%8])
 			}
 			e.Value = [2]float64{float64(data[6]) * 40, float64(data[5]) * 40}

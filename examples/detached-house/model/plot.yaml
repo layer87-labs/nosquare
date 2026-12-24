@@ -1,0 +1,166 @@
+plot:
+  id: "plot-garden"
+  name: "Garden"
+  names: {de: "Garten"}
+  boundary: ["p-stone-1", "p-stone-2", "p-stone-3", "p-stone-4"]
+points:
+  - {id: "p-stone-1", kind: "boundary_stone", label: "S1"}
+  - {id: "p-stone-2", kind: "boundary_stone", label: "S2"}
+  - {id: "p-stone-3", kind: "boundary_stone", label: "S3"}
+  - {id: "p-stone-4", kind: "boundary_stone", label: "S4"}
+  - {id: "p-wicket-west", kind: "site", on: ["p-stone-1", "p-stone-2"]}
+  - {id: "p-wicket-east", kind: "site", on: ["p-stone-1", "p-stone-2"]}
+  - {id: "p-gate-west", kind: "site", label: "G1", on: ["p-stone-1", "p-stone-2"]}
+  - {id: "p-gate-east", kind: "site", label: "G2", on: ["p-stone-1", "p-stone-2"]}
+  - {id: "p-path-1", kind: "site"}
+  - {id: "p-path-2", kind: "site"}
+  - {id: "p-drive-1", kind: "site"}
+  - {id: "p-drive-2", kind: "site"}
+  - {id: "p-garage-1", kind: "site"}
+  - {id: "p-garage-2", kind: "site"}
+  - {id: "p-garage-3", kind: "site"}
+  - {id: "p-garage-4", kind: "site"}
+  - {id: "p-terrace-1", kind: "site"}
+  - {id: "p-terrace-2", kind: "site"}
+  - {id: "p-terrace-3", kind: "site"}
+  - {id: "p-terrace-4", kind: "site"}
+  - {id: "p-lawn-1", kind: "site", label: "R1"}
+  - {id: "p-lawn-2", kind: "site", label: "R2"}
+  - {id: "p-lawn-3", kind: "site", label: "R3"}
+  - {id: "p-lawn-4", kind: "site", label: "R4"}
+  - {id: "p-bed-1", kind: "site"}
+  - {id: "p-bed-2", kind: "site"}
+  - {id: "p-bed-3", kind: "site"}
+  - {id: "p-bed-4", kind: "site"}
+  - {id: "p-pond-1", kind: "site"}
+  - {id: "p-pond-2", kind: "site"}
+  - {id: "p-pond-3", kind: "site"}
+  - {id: "p-pond-4", kind: "site"}
+  - {id: "p-pond-5", kind: "site"}
+  - {id: "p-apple", kind: "site"}
+  - {id: "p-cherry", kind: "site"}
+  - {id: "p-water-out", kind: "site", label: "W1"}
+  - {id: "p-water-1", kind: "site", label: "W2"}
+  - {id: "p-water-2", kind: "site", label: "W3"}
+  - {id: "p-valve-1", kind: "site"}
+  - {id: "p-valve-2", kind: "site"}
+  - {id: "p-valve-3", kind: "site"}
+  - {id: "p-zone-1", kind: "site"}
+  - {id: "p-zone-2", kind: "site"}
+  - {id: "p-drip-1", kind: "site"}
+  - {id: "p-drip-2", kind: "site"}
+  - {id: "p-power-out", kind: "site", label: "E1"}
+  - {id: "p-power-1", kind: "site", label: "E2"}
+  - {id: "p-power-2", kind: "site", label: "E3"}
+  - {id: "p-gate-drive", kind: "site", label: "E4"}
+  - {id: "p-garage-in", kind: "site"}
+  - {id: "p-downpipe", kind: "site"}
+  - {id: "p-rain-1", kind: "site", label: "D1"}
+  - {id: "p-cistern", kind: "site", label: "D2"}
+  - {id: "p-hydrant", kind: "site"}
+  - {id: "p-hydrant-1", kind: "site"}
+elements:
+  - id: "e-lawn"
+    type: "site:lawn"
+    name: "Lawn"
+    names: {de: "Rasen"}
+    outline: ["p-lawn-1", "p-lawn-2", "p-lawn-3", "p-lawn-4"]
+  - id: "e-bed"
+    type: "site:bed"
+    name: "Shrub bed"
+    names: {de: "Staudenbeet"}
+    outline: ["p-bed-1", "p-bed-2", "p-bed-3", "p-bed-4"]
+  - id: "e-terrace"
+    type: "site:terrace"
+    name: "Terrace"
+    names: {de: "Terrasse"}
+    outline: ["p-terrace-1", "p-terrace-2", "p-terrace-3", "p-terrace-4"]
+    props: {site.surface: "Concrete slabs"}
+  - id: "e-driveway"
+    type: "site:driveway"
+    name: "Driveway"
+    names: {de: "Einfahrt"}
+    outline: ["p-drive-1", "p-drive-2", "p-gate-east", "p-gate-west"]
+    props: {site.surface: "Paving stones"}
+  - id: "e-path"
+    type: "site:path"
+    name: "Front path"
+    names: {de: "Weg zur Haustür"}
+    outline: ["p-path-1", "p-path-2", "p-wicket-east", "p-wicket-west"]
+    props: {site.surface: "Paving stones"}
+  - id: "e-pond"
+    type: "site:water"
+    name: "Pond"
+    names: {de: "Teich"}
+    outline: ["p-pond-1", "p-pond-2", "p-pond-3", "p-pond-4", "p-pond-5"]
+  - id: "e-garage"
+    type: "site:outbuilding"
+    name: "Garage"
+    names: {de: "Garage"}
+    outline: ["p-garage-1", "p-garage-2", "p-garage-3", "p-garage-4"]
+  - id: "e-fence-west"
+    type: "site:fence"
+    name: "Street fence west"
+    names: {de: "Straßenzaun West"}
+    line: ["p-stone-1", "p-wicket-west"]
+  - id: "e-wicket"
+    type: "site:gate"
+    name: "Garden gate"
+    names: {de: "Gartentor"}
+    line: ["p-wicket-west", "p-wicket-east"]
+    props: {site.gate_kind: "swing"}
+  - id: "e-fence-middle"
+    type: "site:fence"
+    name: "Street fence middle"
+    names: {de: "Straßenzaun Mitte"}
+    line: ["p-wicket-east", "p-gate-west"]
+  - id: "e-gate-drive"
+    type: "site:gate"
+    name: "Driveway gate"
+    names: {de: "Hoftor"}
+    line: ["p-gate-west", "p-gate-east"]
+    props: {site.gate_kind: "sliding"}
+  - id: "e-fence-corner"
+    type: "site:fence"
+    name: "Street fence east"
+    names: {de: "Straßenzaun Ost"}
+    line: ["p-gate-east", "p-stone-2"]
+  - id: "e-fence-east"
+    type: "site:fence"
+    name: "Fence east"
+    names: {de: "Zaun Ost"}
+    line: ["p-stone-2", "p-stone-3"]
+  - id: "e-wall-south"
+    type: "site:garden_wall"
+    name: "Garden wall"
+    names: {de: "Gartenmauer"}
+    line: ["p-stone-3", "p-stone-4"]
+  - id: "e-hedge-west"
+    type: "site:hedge"
+    name: "Hedge"
+    names: {de: "Hecke"}
+    line: ["p-stone-4", "p-stone-1"]
+    props: {site.species: "Hornbeam"}
+  - id: "e-apple"
+    type: "site:tree"
+    name: "Apple tree"
+    names: {de: "Apfelbaum"}
+    at: "p-apple"
+    props: {site.species: "Apple"}
+  - id: "e-cherry"
+    type: "site:tree"
+    name: "Cherry tree"
+    names: {de: "Kirschbaum"}
+    at: "p-cherry"
+    props: {site.species: "Cherry"}
+  - id: "e-trench-water"
+    type: "site:trench"
+    name: "Water trench"
+    names: {de: "Wassergraben"}
+    line: ["p-water-out", "p-water-1", "p-water-2"]
+  - id: "e-trench-power"
+    type: "site:trench"
+    name: "Cable trench"
+    names: {de: "Kabelgraben"}
+    line: ["p-power-out", "p-power-1", "p-power-2", "p-gate-drive"]
+    props: {site.warning_tape: true}

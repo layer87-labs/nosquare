@@ -78,11 +78,12 @@ type Placement struct {
 	Turn   float64 `json:"turn"`  // degrees counter-clockwise from above
 }
 
-// Host is the edge of a room or an element with a run.
+// Host is the edge of a room, an element with a run or a point of the plot.
 type Host struct {
 	Room    string   `json:"room"`
 	Edge    []string `json:"edge"`
 	Element string   `json:"element"`
+	Point   string   `json:"point"` // of the plot
 }
 
 // State of construction; empty in the files means existing.
@@ -236,6 +237,8 @@ type Element struct {
 	Slabs   []string `json:"slabs"` // slab opening: storeys whose floor slab it cuts
 	Outline []string `json:"outline"`
 	Around  string   `json:"around"` // slab opening: element or stair it leaves room for
+
+	At string `json:"at"` // plot: the point it stands on
 
 	Object string            `json:"object"` // free object: name of its template
 	Colors map[string]string `json:"colors"`

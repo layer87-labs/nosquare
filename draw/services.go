@@ -12,7 +12,7 @@ import (
 	"github.com/layer87-labs/nosquare/internal/plane"
 )
 
-var disciplineOrder = []string{"water", "heating", "power", "control", "ventilation", "gas", "exhaust"}
+var disciplineOrder = []string{"water", "heating", "power", "control", "ventilation", "gas", "exhaust", "irrigation"}
 
 var disciplineByPrefix = map[string]string{"plumb": "water", "hvac": "heating", "elec": "power", "net": "control"}
 
@@ -149,6 +149,8 @@ func (v *services) draw() {
 		x, y float64
 		key  laneKey
 	}
+	house := v.m.house().Areas()
+	garden := v.m.around && v.m.onGround(v.storey)
 	var lines []serviceRun
 	var marks []riser
 	seen := map[place]bool{}
@@ -163,7 +165,12 @@ func (v *services) draw() {
 			if !shown(g.State) {
 				continue
 			}
-			parts, places := course(g.Polyline, low, high)
+			parts, places := v.m.inside(g, low, high, house)
+			if garden {
+				for _, x := range buried(g, house) {
+					parts = append(parts, x.points)
+				}
+			}
 			back := strings.Contains(g.From+g.To, "return")
 			v.returns = v.returns || back && len(parts) > 0
 			style := Style{layer, "visible", "", color, g.ID}
@@ -198,7 +205,7 @@ func (v *services) draw() {
 	v.riserMarks(marks)
 	for _, s := range v.systems {
 		for _, n := range s.Nodes {
-			if n.Storey == v.id && shown(n.State) && n.Surface == nil {
+			if (n.Storey == v.id || garden && n.Ground != nil) && shown(n.State) && n.Surface == nil {
 				v.node(n, s)
 			}
 		}
@@ -400,6 +407,9 @@ func (v *services) node(n *geometry.Node, s *geometry.System) {
 			mount = "inline"
 		}
 	}
+	if n.Ground != nil {
+		mount = "inline"
+	}
 	if mount == "wall" {
 		if spot := v.free(at, u, n.Type); spot != at {
 			line := style
@@ -519,6 +529,7 @@ func (v *services) blocks() []*Canvas {
 // systemsOn are those of a discipline with something to show on a storey.
 func (m *Model) systemsOn(storey, kind string) []*geometry.System {
 	low, high := m.storeyRange(storey)
+	house := m.house().Areas()
 	var result []*geometry.System
 	for _, s := range m.systems {
 		if m.discipline(s) != kind {
@@ -527,7 +538,7 @@ func (m *Model) systemsOn(storey, kind string) []*geometry.System {
 		here := slices.ContainsFunc(s.Nodes, func(n *geometry.Node) bool { return n.Storey == storey })
 		length := 0.0
 		for _, g := range s.Segments {
-			parts, _ := course(g.Polyline, low, high)
+			parts, _ := m.inside(g, low, high, house)
 			for _, l := range parts {
 				length += l.Length()
 			}
@@ -540,13 +551,13 @@ func (m *Model) systemsOn(storey, kind string) []*geometry.System {
 }
 
 func (m *Model) servicesDrawing(storey, kind string, scale float64) *drawing {
-	v := &services{plan: m.newBase(storey, scale), kind: kind, systems: m.systemsOn(storey, kind), numbers: map[string]int{}}
-	for _, s := range m.systems {
-		if m.discipline(s) == kind {
-			v.numbers[s.ID] = len(v.numbers) + 1
-		}
-	}
+	v := &services{plan: m.newBase(storey, scale), kind: kind, systems: m.systemsOn(storey, kind), numbers: m.numbered(kind)}
 	v.draw()
+	if m.around && m.onGround(v.storey) {
+		first := len(v.Items)
+		m.plot(v.Canvas, m.house(), plotStyle{color: pale})
+		v.under(first)
+	}
 	word := m.t.word
 	return &drawing{
 		canvas: v.Canvas, title: word["systems"] + " " + cmp.Or(m.t.disciplines[kind], kind),

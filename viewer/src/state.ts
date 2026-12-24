@@ -10,6 +10,8 @@ export type ColorBy = 'natural' | 'provenance' | 'uncertainty' | (string & {});
 export const PARTS = ['walls', 'openings', 'slabs', 'roofs', 'stairs', 'elements', 'voids', 'fixtures'] as const;
 export type PartLayer = (typeof PARTS)[number];
 
+/** What of a building with a plot is shown. */
+export type Scope = 'house' | 'all' | 'plot';
 export type Structure = 'all' | 'none' | 'only';
 
 export interface ViewState {
@@ -20,6 +22,9 @@ export interface ViewState {
   /** Ids of objects that stand out together, e.g. those a line of a list counts. */
   mark: string[];
   mode: Mode;
+  scope: Scope;
+  /** The ground is see-through, so that lines below it show. */
+  earth: boolean;
   view: View;
   /** Ceilings and roofs. */
   cover: boolean;
@@ -54,6 +59,8 @@ export const initialState = (): ViewState => ({
   sel: null,
   mark: [],
   mode: 'solid',
+  scope: 'all',
+  earth: false,
   view: 'orbit',
   cover: true,
   hide: [],
@@ -89,6 +96,8 @@ export function encodeState(s: ViewState, model: Model): string {
   const groups = [...disciplineGroups(model)].filter(([, ids]) => ids.every((id) => chosen.has(id)));
   if (groups.length) put('group', groups.map(([d]) => d).join(','));
   if (s.mode !== (groups.length ? 'xray' : 'solid')) put('mode', s.mode);
+  if (s.scope !== 'all') put('scope', s.scope);
+  if (s.earth) put('ground', 'clear');
   if (s.view !== 'orbit') put('view', s.view);
   if (!s.cover) put('cover', '0');
   if (s.hide.length) put('hide', s.hide.join(','));
@@ -131,6 +140,10 @@ export function decodeState(text: string, model: Model): ViewState {
   const sel = q.get('sel');
   if (sel && model.entities.has(sel)) s.sel = sel;
   s.mark = list('mark').filter((id) => model.entities.has(id));
+  if (model.geo.site) {
+    s.scope = pick(q.get('scope'), ['house', 'all', 'plot'], 'all');
+    s.earth = q.get('ground') === 'clear';
+  }
   s.view = pick(q.get('view'), ['orbit', 'top', 'walk'], 'orbit');
   s.cover = q.get('cover') !== '0';
   s.hide = list('hide').filter((x): x is PartLayer => (PARTS as readonly string[]).includes(x));

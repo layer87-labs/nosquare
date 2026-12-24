@@ -1,6 +1,7 @@
 import { foundShape } from './found.ts';
 import { BufferGeometry, Float32BufferAttribute, Group, LineBasicMaterial, LineDashedMaterial, LineSegments, QuadraticBezierCurve3, Vector3 } from 'three';
 import type { P2, P3, Room } from '../contract.ts';
+import { AROUND, terrainAt } from '../ground.ts';
 import type { Lang } from '../i18n.ts';
 import { dict } from '../i18n.ts';
 import { degrees, roomTemperature } from '../live.ts';
@@ -26,6 +27,8 @@ export class Overlay {
   readonly measurements: [Vector3, Vector3][] = [];
   pending: Vector3 | null = null;
   cursor: Vector3 | null = null;
+  /** Place in the garden that was asked about, mm. */
+  spot: P3 | null = null;
   private labels: Label[] = [];
 
   constructor(private readonly engine: Engine) {
@@ -41,7 +44,7 @@ export class Overlay {
     this.clear();
     const t = dict[lang];
 
-    if (state.labels && state.view !== 'walk' && !state.room) {
+    if (state.labels && state.view !== 'walk' && !state.room && state.scope !== 'plot') {
       const alone = engine.level !== null;
       if (alone || state.view === 'top' || state.mode !== 'solid' || state.explode) {
         for (const r of model.geo.rooms) {
@@ -79,6 +82,7 @@ export class Overlay {
     if (state.controls) this.relations(state.sel);
     if (state.view === 'top' && !state.room) this.grid();
 
+    if (this.spot && engine.level === null) this.asked(this.spot);
     for (const [a, b] of this.measurements) this.measured(a, b, format, t);
     if (this.pending && this.cursor) this.measured(this.pending, this.cursor, format, t);
     else if (this.pending ?? this.cursor) this.cross((this.pending ?? this.cursor)!);
@@ -170,6 +174,22 @@ export class Overlay {
       this.label('grid', from, level, name, '', 5e5);
     }
     this.lines(points, engine.theme === 'dark' ? '#71717a' : '#a1a1aa', true);
+  }
+
+  /** The place that was clicked, with the circle in which lines are listed. */
+  private asked(at: P3) {
+    const points: number[] = [];
+    const e = this.engine.state.sel ? this.engine.model.entities.get(this.engine.state.sel) : undefined;
+    if (e?.kind !== 'plot' && e?.kind !== 'area') return this.cross(this.engine.toWorld(at));
+    const spot = (k: number) => {
+      const a = (k / 36) * 2 * Math.PI;
+      const [x, y] = [at[0] + AROUND * Math.cos(a), at[1] + AROUND * Math.sin(a)];
+      const z = this.engine.model.geo.site ? terrainAt(this.engine.model.geo.site, [x, y]) : null;
+      return this.engine.toWorld([x, y, (z ?? at[2]) + 60]).toArray();
+    };
+    for (let k = 0; k < 36; k++) points.push(...spot(k), ...spot(k + 1));
+    this.lines(points, accent(this.engine.theme));
+    this.cross(this.engine.toWorld(at));
   }
 
   private relations(selected: string | null) {

@@ -52,6 +52,7 @@ nosquare plan                       # measuring sheet (PDF) with numbered length
 nosquare obs import filled.pdf      # or type values, or dictate them: nosquare obs parse "Kitchen: 370, 196, 370, 197"
 nosquare derive                     # computes the geometry
 nosquare check                      # tells you what contradicts, and which value is the likely culprit
+nosquare plan --plot                # the same for the garden: points, terrain, depth of lines
 nosquare view                       # 3D in the browser; with --live as your Home Assistant sees it
 nosquare draw --all                 # plans, sections, elevations and pipes to scale: PDF, SVG or DXF
 ```
@@ -67,7 +68,7 @@ This is version 0.1. It works from the first measurement to the drawing, but fil
 | Works | Does not work yet |
 |---|---|
 | survey, contradiction checks, advice what to measure next | an editor with a mouse; rooms are described in text files, by you or an agent |
-| 3D view, also as one file that works offline | IFC export for BIM programs |
+| 3D view, also as one file that works offline | pipes, cables and furniture in the IFC file for BIM programs |
 | drawings to scale with dimensions, sections, elevations, services | curved walls (approximated by straight pieces) and sloping terrain |
 | pipes, cables, valves: what shuts off what | import of laser scans |
 | furniture and other objects from templates, properties such as glazing | languages other than English and German |

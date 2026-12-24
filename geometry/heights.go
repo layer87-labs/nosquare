@@ -282,7 +282,7 @@ func (e *heightEquations) solve(ctx context.Context, limit int) error {
 		}
 	}
 	if len(names) > limit {
-		return fault.New(fault.Limit, "heights", "%d unknown heights, the limit is %d", len(names), limit)
+		return tooManyHeights(len(names), limit)
 	}
 	if err := ctx.Err(); err != nil {
 		return err
@@ -374,4 +374,8 @@ func (w *work) lean(wall *building.Wall, face building.Face) (Quantity, []string
 		ids = append(ids, o.ID)
 	}
 	return combine(assumed), ids
+}
+
+func tooManyHeights(count, limit int) error {
+	return fault.New(fault.Limit, "heights", "%d unknown heights, the limit is %d", count, limit)
 }

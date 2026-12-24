@@ -9,7 +9,8 @@ import (
 	"github.com/layer87-labs/nosquare/internal/plane"
 )
 
-// siteDrawing is the roof seen from above on the outline of the building. It is not an official site plan.
+// siteDrawing is the roof seen from above on the outline of the building, with the plot around it if there is one. It is
+// not an official site plan.
 func (m *Model) siteDrawing(scale float64) *drawing {
 	type slope struct {
 		high float64
@@ -95,6 +96,20 @@ func (m *Model) siteDrawing(scale float64) *drawing {
 	}
 	d := &drawing{
 		canvas: c, title: word["site"], name: "site", storeys: m.storeyIDs(), north: true, notes: []string{word["site_note"]},
+	}
+	if m.around {
+		house, first := m.house(), len(c.Items)
+		m.plot(c, k.Union(covered, house), plotStyle{black, true})
+		c.under(first)
+		m.setbacks(c, house)
+		d.title, d.blocks, d.notes[0] = word["site_plan"], m.areaTable(), word["site_plan_note"]
+		if b := m.g.Site.Boundary; b != nil {
+			d.notes = append(d.notes, m.t.fill("plot_accuracy", "value", general(math.Ceil(settled(2*b.Sigma/10)))))
+		}
+		if !m.g.Site.Terrain.Determined {
+			d.notes = append(d.notes, word["terrain_unknown"])
+		}
+		return d
 	}
 	if ground := m.g.Building.Ground; ground != nil && ground.Value != nil {
 		at := p2{corners[2][0] + u[0]*c.mm(8), corners[2][1] + c.mm(4)}

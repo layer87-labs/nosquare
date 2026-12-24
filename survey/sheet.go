@@ -56,6 +56,9 @@ type Sheet struct {
 	Fields   []SheetField `json:"fields"`
 	Pages    int          `json:"pages"`
 	Locale   string       `json:"locale"`
+	// Places are the names on a sheet for outdoors and the points they meant when it was printed: the letters move on
+	// when the house gets another corner.
+	Places map[string]string `json:"places,omitempty"`
 	// Clashes are texts on top of each other, for tests.
 	Clashes []string `json:"-"`
 }
@@ -562,6 +565,9 @@ func (d *drawer) roomName(id string) string {
 func (d *drawer) where(i *Item) string {
 	if i.Room != "" {
 		return d.roomName(i.Room)
+	}
+	if _, outside := outdoorSigma[i.Group]; outside {
+		return d.t["outdoors"]
 	}
 	for _, s := range d.c.Storeys {
 		for _, o := range s.Openings {

@@ -1,0 +1,28 @@
+system:
+  id: "sys-rain-water"
+  type: "plumb:rain_water"
+  name: "Rain water"
+  names: {de: "Regenwasser"}
+  medium: "water"
+  source: "n-cistern"
+nodes:
+  - id: "n-downpipe"
+    type: "plumb:downpipe"
+    name: "Downpipe south-east"
+    names: {de: "Fallrohr Südost"}
+    placement: {host: {point: "p-downpipe"}}
+    ports: [{id: "out", role: "out"}]
+  - id: "n-cistern"
+    type: "plumb:cistern"
+    name: "Cistern"
+    names: {de: "Zisterne"}
+    placement: {host: {point: "p-cistern"}}
+    ports: [{id: "in", role: "in"}]
+    props: {plumb.volume: 4000}
+segments:
+  - id: "g-rain-1"
+    type: "plumb:pipe"
+    from: "n-downpipe/out"
+    to: "n-cistern/in"
+    route: [{via: "p-rain-1"}]
+    props: {core.size: [110], core.material: "PVC"}

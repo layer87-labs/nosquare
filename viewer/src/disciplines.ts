@@ -1,8 +1,9 @@
-import type { Node, P2, P3, System, Wall } from './contract.ts';
+import type { Node, P2, P3, Segment, System, Wall } from './contract.ts';
+import { outsideLeg } from './ground.ts';
 import { inRing, type Model, nodeOf } from './model.ts';
 
 /** Order of the quick selections. Other names from the type registry follow as groups of their own. */
-export const DISCIPLINES = ['water', 'power', 'control', 'gas', 'ventilation', 'exhaust'];
+export const DISCIPLINES = ['water', 'irrigation', 'power', 'control', 'gas', 'ventilation', 'exhaust'];
 
 /**
  * Discipline of a system. `types[].discipline` decides when the file has it (since 1.1); without it, it
@@ -89,8 +90,9 @@ export function shutOffValves(model: Model, id: string, system: System, passed: 
 }
 
 export interface RoomShare {
+  /** Empty for what lies in the garden. */
   storey: string;
-  /** Null: in a wall away from any room, or outside. */
+  /** Null: in a wall away from any room, or on the outside of one. */
   room: string | null;
   /** mm */
   length: number;
@@ -98,7 +100,7 @@ export interface RoomShare {
 const SHARES = new WeakMap<object, RoomShare[]>();
 
 /** Splits the length of a run over storeys and rooms. What lies in a wall counts for the nearest room within 400 mm. */
-export function sharesOf(model: Model, segment: { polyline: P3[] }): RoomShare[] {
+export function sharesOf(model: Model, segment: Segment): RoomShare[] {
   const known = SHARES.get(segment);
   if (known) return known;
   const sum = new Map<string, RoomShare>();
@@ -106,6 +108,12 @@ export function sharesOf(model: Model, segment: { polyline: P3[] }): RoomShare[]
   for (let i = 0; i + 1 < polyline.length; i++) {
     const [a, b] = [polyline[i], polyline[i + 1]];
     const length = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    if (outsideLeg(segment, i)) {
+      const share = sum.get('') ?? { storey: '', room: null, length: 0 };
+      share.length += length;
+      sum.set('', share);
+      continue;
+    }
     const steps = Math.max(1, Math.ceil(length / 100));
     for (let k = 0; k < steps; k++) {
       const t = (k + 0.5) / steps;

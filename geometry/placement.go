@@ -18,11 +18,15 @@ type position struct {
 	sigma      float64
 	provenance Provenance
 	determined bool
+	ground     *Ground // outside
 }
 
 // place turns a placement and its position observations into coordinates: along the edge, into the room, up. It
 // returns nil, and leaves a finding, when a number is missing.
 func (w *work) place(id string, p *building.Placement) *position {
+	if p.Host.Point != "" {
+		return w.placeOutside(id, p)
+	}
 	rows := w.positions[id]
 	room, ends, from := p.Host.Room, p.Host.Edge, p.From
 	var element *building.Element

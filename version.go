@@ -5,5 +5,5 @@ package nosquare
 const (
 	Version         = "0.2.0"
 	SchemaVersion   = 1
-	GeometryVersion = "1.3"
+	GeometryVersion = "1.4"
 )

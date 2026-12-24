@@ -64,6 +64,8 @@ func drawCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (r
 	flags.Func("format", strings.Join(draw.Formats(), ", ")+"; default: pdf", oneOf(&format, draw.Formats()))
 	flags.StringVar(&request.Storey, "storey", "", "only this storey, e.g. s-ground")
 	flags.BoolVar(&request.Furniture, "furniture", false, "show free objects such as furniture in plans")
+	flags.Func("show", "`house|plot`: the house alone, or with the plot around it; default: the plot in site plans, otherwise the house",
+		oneOf(&request.Show, []string{draw.House, draw.Plot}))
 	flags.StringVar(&request.Room, "room", "", "sheet of this room with its walls unrolled, e.g. r-kitchen")
 	flags.Func("at", "section line `X,Y,X,Y` in mm; write --at=-500,0,9000,0 for negative numbers", func(text string) error {
 		line, err := sectionLine(text)
