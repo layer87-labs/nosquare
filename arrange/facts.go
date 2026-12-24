@@ -23,7 +23,7 @@ const (
 
 // Fact is something that can be measured in an arrangement. It is no opinion.
 type Fact struct {
-	Kind      string   `json:"kind"` // overlap, outside, door, window, behind or passage
+	Kind      string   `json:"kind"` // overlap, outside, front, door, window, behind or passage
 	Objects   []string `json:"objects"`
 	MM        *float64 `json:"mm,omitempty"`
 	Degrees   *float64 `json:"degrees,omitempty"` // how far a leaf opens
@@ -56,6 +56,9 @@ func (r *Room) Facts() (facts []Fact, unknown []string) {
 		if !p.flatKnown() {
 			f.missing("%s: whether it fits cannot be said without its width and depth.", p.Name)
 		}
+	}
+	for i := range r.Pieces {
+		f.bounds(&r.Pieces[i])
 	}
 	f.collisions()
 	for i := range r.Openings {
@@ -135,16 +138,9 @@ func (f *finder) collisions() {
 		if a == nil && b == nil {
 			continue
 		}
-		if x.Rule == "fixture_through_surface" {
-			surface := x.Objects[1]
-			switch {
-			case a == nil:
-			case surface == "walls" && a.flatKnown():
+		if x.Rule == "fixture_through_surface" { // floor and ceiling: see bounds
+			if a != nil && a.flatKnown() && x.Objects[1] == "walls" && f.inside(a) {
 				f.add("outside", *x.Value, x.Objects[:1], "%s reaches %s cm beyond the walls.", a.Name, f.cm(*x.Value))
-			case surface == "ceiling" && a.tallKnown() && f.Height > 0:
-				f.add("outside", *x.Value, x.Objects[:1], "%s is %s cm too high for the room.", a.Name, f.cm(*x.Value))
-			case surface == "floor":
-				f.add("outside", *x.Value, x.Objects[:1], "%s reaches %s cm below the floor.", a.Name, f.cm(*x.Value))
 			}
 			continue
 		}
@@ -164,6 +160,101 @@ func (f *finder) collisions() {
 		}
 		f.add("overlap", *x.Value, x.Objects, "%s and %s overlap by %s cm.", f.nameOf(x.Objects[0]), f.nameOf(x.Objects[1]), f.cm(*x.Value))
 	}
+}
+
+// inside reports whether the middle of a piece is in the room.
+func (r *Room) inside(p *Piece) bool { return r.ring.Contains(r.frame.from(plane.P2{p.X, p.Y})) }
+
+// bounds looks whether a piece is in the room at all, whatever its size, and whether it fits between floor and ceiling.
+func (f *finder) bounds(p *Piece) {
+	if !f.inside(p) {
+		f.add("outside", -1, []string{p.ID}, "%s stands outside of the room.", p.Name)
+		return
+	}
+	if below := f.floor - p.low; below > atLeast {
+		f.add("outside", below, []string{p.ID}, "%s reaches %s cm below the floor.", p.Name, f.cm(below))
+	}
+	if gap, near := f.front(p); near {
+		f.add("front", gap, []string{p.ID}, "The front of %s is %s cm from a wall.", p.Name, f.cm(gap))
+	}
+	if f.ceiling == nil || f.Height == 0 {
+		return
+	}
+	sloping := f.Lowest < f.Height-atLeast
+	switch over := f.over(p); {
+	case p.Above >= f.ceiling.Z(f.frame.from(plane.P2{p.X, p.Y}))-f.floor:
+		f.add("outside", -1, []string{p.ID}, "%s is above the ceiling.", p.Name)
+	case sloping && !(p.tallKnown() && p.flatKnown()):
+		f.missing("Whether %s fits under the slope cannot be said without its width, depth and height.", p.Name)
+	case !p.tallKnown() || over <= atLeast:
+	case sloping:
+		f.add("outside", over, []string{p.ID}, "%s is %s cm too high for its place under the slope.", p.Name, f.cm(over))
+	default:
+		f.add("outside", over, []string{p.ID}, "%s is %s cm too high for the room.", p.Name, f.cm(over))
+	}
+}
+
+// over is how far a piece reaches through the ceiling, wherever above it that is.
+func (r *Room) over(p *Piece) float64 {
+	worst := 0.0
+	try := func(at plane.P2, z float64) {
+		if r.ring.Contains(at) {
+			worst = max(worst, z-r.ceiling.Z(at))
+		}
+	}
+	for _, s := range p.parts {
+		_, top := heights(s)
+		level := !slices.ContainsFunc(s.Top, func(q plane.P3) bool { return top-q[2] > 1 })
+		for _, q := range s.Top {
+			try(q.Plan(), q[2])
+		}
+		if !level || len(s.hull) == 0 {
+			continue
+		}
+		for i, a := range s.hull { // the ceiling can be lowest between two corners
+			b := s.hull[(i+1)%len(s.hull)]
+			steps := min(math.Ceil(plane.Dist(a, b)/100), 40)
+			for k := 0.0; k < steps; k++ {
+				try(a.Add(k/steps, b.Sub(a)), top)
+			}
+		}
+		for _, facet := range r.ceiling.Facets {
+			for _, q := range facet {
+				if s.hull.Contains(q.Plan()) {
+					try(q.Plan(), top)
+				}
+			}
+		}
+	}
+	return worst
+}
+
+// fronted are the templates with doors, drawers or a seat on one side.
+var fronted = []string{"wardrobe", "fridge", "chest-of-drawers", "shelf", "kitchen-base", "stove", "sofa"}
+
+// front is how far the front of a piece is from the wall it looks at, when that is near.
+func (r *Room) front(p *Piece) (gap float64, near bool) {
+	if !slices.Contains(fronted, p.Template) || p.Sizes["depth"] == "unknown" {
+		return 0, false
+	}
+	back, middle := plane.Mid(p.corner[0], p.corner[1]), plane.Mid(p.corner[2], p.corner[3])
+	way := plane.Unit(back, middle)
+	if !r.ring.Contains(back.Add(plane.Dist(back, middle)/2, way)) {
+		return 0, false
+	}
+	gap = math.Inf(1)
+	for i, a := range r.ring { // the first wall ahead
+		wall := r.ring[(i+1)%len(r.ring)].Sub(a)
+		across := way.Cross(wall)
+		if math.Abs(across) < 1e-6 {
+			continue
+		}
+		d := a.Sub(middle)
+		if ahead, along := d.Cross(wall)/across, d.Cross(way)/across; along >= 0 && along <= 1 && ahead > -plane.Dist(back, middle)/2 {
+			gap = min(gap, ahead)
+		}
+	}
+	return max(gap, 0), gap < inFront
 }
 
 // strip is a rectangle in front of a line between two points.
@@ -255,8 +346,12 @@ func (f *finder) opening(o *Opening) {
 		if by == nil {
 			continue
 		}
-		degrees := math.Floor(best/5) * 5
-		x := f.add(map[bool]string{true: "window", false: "door"}[o.Kind == "window"], -1, []string{by.ID, o.ID}, "%s opens only to about %s of %s degrees; %s is in the way.",
+		degrees, kind := math.Floor(best/5)*5, map[bool]string{true: "window", false: "door"}[o.Kind == "window"]
+		if degrees == 0 {
+			f.add(kind, -1, []string{by.ID, o.ID}, "%s does not open; %s is in the way.", o.Name, by.Name).Degrees = &degrees
+			continue
+		}
+		x := f.add(kind, -1, []string{by.ID, o.ID}, "%s opens only to about %s of %s degrees; %s is in the way.",
 			o.Name, strconv.FormatFloat(degrees, 'f', -1, 64), strconv.FormatFloat(math.Round(math.Abs(whole)), 'f', -1, 64), by.Name)
 		x.Degrees = &degrees
 	}
@@ -362,7 +457,7 @@ func (q *queue) Pop() any     { old := *q; x := old[len(old)-1]; *q = old[:len(o
 // ways looks for the widest way from a door to every other opening and every piece, as a round thing would roll there,
 // and names the narrowest place on it.
 func (f *finder) ways() {
-	all := []obstacle{{name: f.t("the wall"), ring: f.ring}}
+	all := []obstacle{{ring: f.ring}}
 	for i := range f.Pieces {
 		p := &f.Pieces[i]
 		if p.flatKnown() && p.low < f.floor+overhead && !(p.tallKnown() && p.high < f.floor+flat) {
@@ -520,7 +615,15 @@ func (f *finder) ways() {
 				objects = append(objects, g.id)
 			}
 		}
-		f.add("passage", p.mm, objects, "%s cm wide between %s and %s, on the widest way from %s to: %s.", f.cm(p.mm), all[p.a].name, all[p.b].name, from.Name, strings.Join(names, ", "))
+		way := strings.Join(names, ", ")
+		switch { // the walls are the first obstacle, and a before b
+		case p.b == 0:
+			f.add("passage", p.mm, objects, "%s cm wide between two walls, on the widest way from %s to: %s.", f.cm(p.mm), from.Name, way)
+		case p.a == 0:
+			f.add("passage", p.mm, objects, "%s cm wide between the wall and %s, on the widest way from %s to: %s.", f.cm(p.mm), all[p.b].name, from.Name, way)
+		default:
+			f.add("passage", p.mm, objects, "%s cm wide between %s and %s, on the widest way from %s to: %s.", f.cm(p.mm), all[p.a].name, all[p.b].name, from.Name, way)
+		}
 	}
 }
 

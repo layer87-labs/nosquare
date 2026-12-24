@@ -16,6 +16,7 @@ type Face struct {
 	Corners  []plane.P3
 	Color    color.RGBA
 	OneSided bool // not drawn when it is seen from behind: walls that would hide the room
+	Surface  int  // faces with the same number, not 0, have no line between them
 }
 
 // Camera looks from one point at another.
@@ -94,6 +95,9 @@ func Draw(faces []Face, camera Camera, width, height int) *image.RGBA {
 		}
 		key := [4]int{int(math.Round(normal[0] * 50)), int(math.Round(normal[1] * 50)), int(math.Round(normal[2] * 50)),
 			int(math.Round(normal.dot(vector(f.Corners[0])) / 4))}
+		if f.Surface != 0 {
+			key = [4]int{math.MaxInt, f.Surface}
+		}
 		if seen[key] == 0 {
 			seen[key] = int32(len(seen) + 1)
 		}

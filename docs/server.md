@@ -309,7 +309,7 @@ A thin wrapper: every tool calls the same store and core functions as the HTTP A
 | `found_lines` | read | cables and pipes that people came across: where, what they look like, which ends are not known |
 | `todo_list` | read | the to-do list: open entries, or by state, kind, room and person, in pages with whole texts; findings that were dropped although the check still reports them are named apart |
 | `sheet_link`, `drawing_link` | read | makes a measuring sheet or a drawing and returns its address, which requires sign-in |
-| `try_arrangement` | read | a room with its furniture moved, added or left out, without storing it: two pictures (3D and plan, PNG, drawn by `internal/picture` in the process for untrusted input, at most 1 MB each), places, what overlaps, blocks a door, a window or a socket, how wide the ways are, and what cannot be said because a size is unknown |
+| `try_arrangement` | read | a room with its furniture moved, added or left out, without storing it: two pictures (3D and plan, PNG, drawn by `internal/picture` in the process for untrusted input, at most 1 MB each), places, what overlaps or stands outside, blocks a door, a window or a socket, how wide the ways are, and what cannot be said because a size is unknown |
 | `read_plan` | read | what is planned: lines with lengths, devices, solar panels with the shade on them, the sides of the roof and of the house, material, what a planned line comes close to, and the note that it is a planning aid |
 | `add_observations` | write | appends observations, returns the read-back and the change in findings |
 | `import_sheet` | write | takes the values of a measuring sheet as the client read them; doubtful ones are held, not entered |

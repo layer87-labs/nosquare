@@ -137,6 +137,7 @@ func (j *job) edit(ctx context.Context, now *state) (*Result, error) {
 	}
 	e := newEditor(now.files)
 	var removed []string
+	c := Change{}
 	for i, s := range args.Operations {
 		var err error
 		switch s.Op {
@@ -145,7 +146,9 @@ func (j *job) edit(ctx context.Context, now *state) (*Result, error) {
 		case "place":
 			err = j.place(ctx, e, s.ID, s.Place)
 		case "arrange":
-			err = j.storeArrangement(ctx, e, s.Arrange)
+			var notes []string
+			notes, err = j.storeArrangement(ctx, e, s.Arrange)
+			c.Remarks = append(c.Remarks, notes...)
 		case "set_properties":
 			err = j.setProperties(ctx, e, s)
 		case "save_template":
@@ -160,7 +163,6 @@ func (j *job) edit(ctx context.Context, now *state) (*Result, error) {
 			removed = append(removed, s.ID)
 		}
 	}
-	c := Change{}
 	if len(removed) > 0 {
 		n, err := e.forget(now.b, removed)
 		if err != nil {

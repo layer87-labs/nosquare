@@ -1,14 +1,21 @@
 package survey
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
+	"image/png"
+	"io/fs"
 	"maps"
 	"math"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/layer87-labs/nosquare/arrange"
+	"github.com/layer87-labs/nosquare/internal/houses"
 )
 
 // rented is a building of one room: 4.2 m by 3.5 m, the door in the wall at the bottom of the plan, 90 cm wide and
@@ -241,5 +248,262 @@ func TestTheRoomHasToBeNamedWhenThereAreSeveral(t *testing.T) {
 	}
 	if _, _, err := try(t, p, r.Files, `{}`, "en"); err == nil || !strings.Contains(err.Error(), "r-zimmer, r-bad") {
 		t.Error(err)
+	}
+}
+
+func pieceIn(t *testing.T, a ArrangeAnswer, id string) arrange.Piece {
+	t.Helper()
+	i := slices.IndexFunc(a.Room.Pieces, func(x arrange.Piece) bool { return x.ID == id })
+	if i < 0 {
+		t.Fatalf("no %s in %+v", id, a.Room.Pieces)
+	}
+	return a.Room.Pieces[i]
+}
+
+func stands(t *testing.T, a ArrangeAnswer, id string, x, y, turn float64) {
+	t.Helper()
+	if p := pieceIn(t, a, id); math.Abs(p.X-x) > 1 || math.Abs(p.Y-y) > 1 || math.Abs(p.Turn-turn) > 0.2 {
+		t.Errorf("%s at %v/%v turned by %v, want %v/%v turned by %v", id, p.X, p.Y, p.Turn, x, y, turn)
+	}
+}
+
+// Somebody measured the place again without saying what that replaces, or a later drawing gave another one. A move
+// replaces all of it.
+func TestAMoveReplacesEveryPlaceThatCounts(t *testing.T) {
+	p := pool(usual())
+	files := edited(t, p, rented(t, p), `{"op":"arrange","arrange":`+pieces(bed)+`}`)
+	for name, rows := range map[string]string{
+		"measured": `[{"kind":"position","target":"e-bed-1","along":1500,"height":0,"depth":200,"sigma":5,"source":"survey"}]`,
+		"drawings": `[{"kind":"position","target":"e-bed-1","along":1500,"height":0,"depth":200,"sigma":5,"source":"plan","drawing":"A1","revision":"a","issued":"2020-01-01"},
+			{"kind":"position","target":"e-bed-1","along":1900,"height":0,"depth":300,"sigma":5,"source":"plan","drawing":"A1","revision":"b","issued":"2021-01-01"}]`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			files := observed(t, p, files, rows)
+			move := `{"pieces":[{"id":"e-bed-1","x":2300,"y":1500}]}`
+			a := tried(t, p, files, move)
+			if stands(t, a, "e-bed-1", 2300, 1500, 180); len(a.Notes) != 0 {
+				t.Error(a.Notes)
+			}
+			stored := edited(t, p, files, `{"op":"arrange","arrange":`+move+`}`)
+			stands(t, tried(t, p, stored, `{}`), "e-bed-1", 2300, 1500, 180)
+			again := edited(t, p, stored, `{"op":"arrange","arrange":{"pieces":[{"id":"e-bed-1","x":1000,"y":2000}]}}`)
+			stands(t, tried(t, p, again, `{}`), "e-bed-1", 1000, 2000, 180)
+			// place at the wall between corners 4 and 3, seen from inside with corner 4 on the left
+			placed := edited(t, p, files, `{"op":"place","id":"e-bed-1","place":{"room":"r-zimmer","wall":["4","3"],"middle":"100cm","out":"0"}}`)
+			q := pieceIn(t, tried(t, p, placed, `{}`), "e-bed-1")
+			if back := q.Y - 1040; q.Turn != 0 || math.Abs(back) > 1 {
+				t.Errorf("placed at %v/%v turned by %v", q.X, q.Y, q.Turn)
+			}
+		})
+	}
+}
+
+func TestAPieceThatStandsElsewhereIsNamed(t *testing.T) {
+	x, y := 2300.0, 1500.0
+	r := &arrange.Room{Pieces: []arrange.Piece{{ID: "e-bed-1", X: 1500, Y: 1980, Turn: 180}}}
+	j := &job{Input: Input{Tool: &Tool{Language: "en"}}}
+	want := "e-bed-1 does not stand where it was asked for, but at x 1500, y 1980, turned by 180 degrees."
+	if got := j.strays(r, []string{"e-bed-1"}, []PieceAt{{X: &x, Y: &y}}); len(got) != 1 || got[0] != want {
+		t.Error(got)
+	}
+	x, y = 1500.4, 1980
+	turn := -180.0
+	if got := j.strays(r, []string{"e-bed-1"}, []PieceAt{{X: &x, Y: &y, Turn: &turn}}); len(got) != 0 {
+		t.Error(got)
+	}
+}
+
+// Another colour or size says nothing about the place, and an estimate does not replace a measure without a word.
+func TestOnlyWhatIsNamedChanges(t *testing.T) {
+	p := pool(usual())
+	files := edited(t, p, rented(t, p), `{"op":"arrange","arrange":`+pieces(bed)+`}`)
+	files = observed(t, p, files, `[{"kind":"position","target":"e-bed-1","along":1500,"height":0,"depth":200,"sigma":5,"source":"survey"}]`)
+	places := func(files map[string][]byte) (n int) {
+		for path, data := range files {
+			if strings.HasPrefix(path, "observations/") {
+				n += strings.Count(string(data), `"position"`)
+			}
+		}
+		return n
+	}
+	before := pieceIn(t, tried(t, p, files, `{}`), "e-bed-1")
+	const change = `{"pieces":[{"id":"e-bed-1","colors":{"frame":"white"},"sizes":{"width":"~120cm"}}]}`
+	want := []string{"e-bed-1: an estimate (width = 120 cm) replaces a measured value (140 cm)."}
+	a := tried(t, p, files, change)
+	if q := pieceIn(t, a, "e-bed-1"); q.X != before.X || q.Y != before.Y || !slices.Equal(a.Notes, want) {
+		t.Errorf("%+v, was %+v: %v", q, before, a.Notes)
+	}
+	r, err := p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolEdit, Args: []byte(`{"operations":[{"op":"arrange","arrange":` + change + `}]}`), By: "Ada", Time: day}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(r.Answer), want[0]) {
+		t.Errorf("the preview does not say it: %s", r.Answer)
+	}
+	if after := edited(t, p, files, `{"op":"arrange","arrange":`+change+`}`); places(after) != places(files) {
+		t.Errorf("%d places, were %d", places(after), places(files))
+	}
+}
+
+func TestWhatNobodyHasYetStaysPlanned(t *testing.T) {
+	p := pool(usual())
+	files := rented(t, p)
+	do := func(arrangement string) { files = edited(t, p, files, `{"op":"arrange","arrange":`+arrangement+`}`) }
+	is := func(want bool) {
+		t.Helper()
+		if q := pieceIn(t, tried(t, p, files, `{}`), "e-bed-1"); q.Planned != want {
+			t.Errorf("planned: %v", q.Planned)
+		}
+	}
+	do(pieces(strings.TrimSuffix(bed, "}") + `,"planned":true}`))
+	is(true)
+	do(`{"without":["e-bed-1"]}`)
+	do(`{"pieces":[{"id":"e-bed-1","x":2300,"y":1500}]}`)
+	is(true)
+	do(`{"pieces":[{"id":"e-bed-1","planned":false}]}`)
+	is(false)
+	do(`{"without":["e-bed-1"]}`)
+	do(`{"pieces":[{"id":"e-bed-1","x":2300,"y":1500}]}`)
+	is(false)
+	do(`{"pieces":[{"id":"e-bed-1","planned":true}]}`)
+	is(true)
+}
+
+// What stands outside is named, even when nobody knows its size.
+func TestAPieceOutsideOfTheRoom(t *testing.T) {
+	p := pool(usual())
+	files := rented(t, p)
+	empty, _ := created(t, p, `{"name": "Flat", "storeys": 1}`)
+	_, r, err := roomBy(t, p, empty, `{"storey":"s-ground","name":"Zimmer","width":4200,"depth":3500,"height":2500,"outer":300,"cut":{"corner":"cd","width":1500,"depth":1500}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const small = `"sizes":{"width":"50cm","depth":"50cm","height":"50cm"}}`
+	for _, x := range []struct {
+		files      map[string][]byte
+		args, want string
+	}{
+		{files, `{"template":"box","x":2100,"y":3810,` + small, "outside: Box stands outside of the room."},
+		{files, `{"template":"box","x":2100,"y":9000,` + small, "outside: Box stands outside of the room."},
+		{files, `{"template":"box","x":999999,"y":1000}`, "outside: Box stands outside of the room."},
+		{files, `{"template":"box","x":2100,"y":1000,"above":"900cm",` + small, "outside: Box is above the ceiling."},
+		{r.Files, `{"template":"box","x":3700,"y":3000,` + small, "outside: Box stands outside of the room."},
+		{r.Files, `{"template":"box","x":1000,"y":3000,` + small, ""},
+	} {
+		got := texts(tried(t, p, x.files, pieces(x.args)))
+		if n := strings.Count(got, "outside:"); x.want == "" && n > 0 || x.want != "" && (n != 1 || !strings.Contains(got, x.want)) {
+			t.Errorf("%s:\n%s", x.args, got)
+		}
+	}
+}
+
+func TestFactsReadWell(t *testing.T) {
+	p := pool(usual())
+	files := rented(t, p)
+	opens := edited(t, p, files, `{"op":"set","kind":"opening","id":"op-zimmer-door","values":{"hinge":"p-zimmer-door-j1","swing":"r-zimmer"}}`)
+	const size = `"sizes":{"width":"80cm","depth":"80cm","height":"75cm"}}`
+	for name, x := range map[string]struct {
+		files map[string][]byte
+		args  string
+		want  string
+	}{
+		"beside a wall":         {files, pieces(`{"template":"box","name":"Bar","x":1850,"y":1750,"sizes":{"width":"370cm","depth":"60cm","height":"150cm"}}`), "passage: 50 cm breit zwischen der Wand und Bar, auf dem breitesten Weg von "},
+		"a door that is shut":   {opens, pieces(`{"template":"box","name":"Kiste","x":2100,"y":410,` + size), " geht nicht auf; Kiste ist im Weg."},
+		"doors against a wall":  {files, pieces(`{"template":"wardrobe","name":"Schrank","x":3890,"y":1750,"turn":270,"sizes":{"width":"150cm","depth":"60cm","height":"210cm"}}`), "front: Die Vorderseite von Schrank ist 1 cm von einer Wand entfernt."},
+		"two of the same name":  {files, pieces(`{"template":"box","name":"Kiste","x":500,"y":1500,`+size, `{"template":"box","name":"Kiste","x":900,"y":1500,`+size), "overlap: Kiste 1 und Kiste 2 "},
+		"a name that is a pair": {files, pieces(`{"template":"box","name":"Kiste","x":500,"y":1500,`+size, `{"template":"box","name":"Kiste 1","x":3500,"y":1500,`+size, `{"template":"box","name":"Kiste","x":900,"y":1500,`+size), "overlap: Kiste 2 und Kiste 3 "},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a, _, err := try(t, p, x.files, x.args, "de")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := texts(a); !strings.Contains(got, x.want) {
+				t.Errorf("no %q in\n%s", x.want, got)
+			}
+		})
+	}
+	if got := texts(tried(t, p, files, pieces(wardrobe))); strings.Contains(got, "front:") {
+		t.Errorf("a wardrobe with its back to the wall:\n%s", got)
+	}
+}
+
+// where is the middle of all that is clearly red, or clearly green, in a picture, and how many pixels that are.
+func where(t *testing.T, data []byte, red bool) (x float64, n int) {
+	t.Helper()
+	img, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for j := range img.Bounds().Dy() {
+		for i := range img.Bounds().Dx() {
+			r, g, b, _ := img.At(i, j).RGBA()
+			if red && r > g*3/2 && r > b*3/2 || !red && g > r*5/4 && g > b*5/4 {
+				x, n = x+float64(i), n+1
+			}
+		}
+	}
+	return x / float64(max(n, 1)), n
+}
+
+// What is left in the plan is left in the 3D picture, wherever it stands and whatever else is there.
+func TestLeftInThePlanIsLeftInThePicture(t *testing.T) {
+	p := pool(usual())
+	files := rented(t, p)
+	box := func(name, color string, x, y int) string {
+		return fmt.Sprintf(`{"template":"box","name":"%s","x":%d,"y":%d,"colors":{"body":"%s"},"sizes":{"width":"60cm","depth":"60cm","height":"150cm"}}`, name, x, y, color)
+	}
+	for _, y := range [][2]int{{400, 3100}, {3100, 400}, {1700, 1700}} {
+		for _, x := range [][2]int{{500, 3700}, {2700, 1500}} {
+			list := box("A", "brick", x[0], y[0]) + "," + box("B", "green", x[1], y[1]) + "," + box("Tall", "white", x[0], 3500-y[0])
+			_, r, err := try(t, p, files, `{"picture":"view","pieces":[`+list+`]}`, "en")
+			if err != nil {
+				t.Fatal(err)
+			}
+			red, some := where(t, r.Pictures[0], true)
+			green, others := where(t, r.Pictures[0], false)
+			if some < 100 || others < 100 || (red < green) != (x[0] < x[1]) {
+				t.Errorf("x %v, y %v: red at %.0f (%d), green at %.0f (%d)", x, y, red, some, green, others)
+			}
+		}
+	}
+}
+
+// Under a slope the whole piece counts, not its middle, and the answer has the lowest and the highest place.
+func TestUnderASlope(t *testing.T) {
+	p := pool(usual())
+	files := map[string][]byte{}
+	root := filepath.Join(houses.Root(), "examples", "terraced-house")
+	if err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		name, _ := filepath.Rel(root, path)
+		files[filepath.ToSlash(name)], err = os.ReadFile(path)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	now := tried(t, p, files, `{"room":"r-studio"}`)
+	if now.Room.Lowest != 536 || now.Room.Height != 2286 {
+		t.Errorf("%v to %v mm", now.Room.Lowest, now.Room.Height)
+	}
+	// the ceiling falls towards the wall behind the trunk
+	for width, want := range map[int]string{20: "", 1000: "outside: Trunk is 46.6 cm too high for its place under the slope."} {
+		got := texts(tried(t, p, files, fmt.Sprintf(`{"room":"r-studio","picture":"none","pieces":[{"template":"box","name":"Trunk","x":2300,"y":1000,"sizes":{"width":"%d","depth":"%d","height":"150cm"}}]}`, width, width)))
+		if want == "" && strings.Contains(got, "outside:") || !strings.Contains(got, want) {
+			t.Errorf("%d mm wide:\n%s", width, got)
+		}
+	}
+}
+
+// The answer says from where the room is seen.
+func TestTheAnswerSaysFromWhereTheRoomIsSeen(t *testing.T) {
+	p := pool(usual())
+	files := rented(t, p)
+	for args, want := range map[string]string{`{}`: "lower side of the plan", `{"from":"2"}`: "corner 2; left and right may differ from the plan", `{"picture":"plan"}`: ""} {
+		if a := tried(t, p, files, args); a.View != want {
+			t.Errorf("%s: %q", args, a.View)
+		}
 	}
 }

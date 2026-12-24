@@ -158,3 +158,38 @@ func TestABuildingOfOneRoom(t *testing.T) {
 		t.Error("a house has lost its choice of rooms or its sheet for outside")
 	}
 }
+
+// A thickness that the form suggests and nobody has changed is assumed. One that somebody has typed is what they say.
+func TestTheThicknessNobodyHasMeasured(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	for outer, want := range map[string]string{"30": "assumption", "36": "statement"} {
+		made := ada.post("/buildings/new/empty", "name", "Flat", "lang", "en")
+		id := strings.TrimPrefix(made.Location, "/buildings/")
+		if r := ada.post("/buildings/"+id+"/rooms/new", "storey", "s-ground", "name", "Zimmer", "width", "420", "depth", "350", "height", "250", "outer", outer); r.Status != 303 {
+			t.Fatalf("%d %s", r.Status, r.Body)
+		}
+		found := map[string]int{}
+		version := field(t, ada.api("GET", "/buildings/"+id, nil), "head")
+		for path, data := range unzip(t, ada.api("GET", "/buildings/"+id+"/versions/"+version+"/archive", nil).Body) {
+			if !strings.Contains(path, "observations/") {
+				continue
+			}
+			for line := range strings.Lines(data) {
+				if strings.Contains(line, `"at":"p-ground-x`) {
+					var o struct{ At, Source string }
+					if err := json.Unmarshal([]byte(line), &o); err != nil {
+						t.Fatal(err)
+					}
+					found[o.Source]++
+				} else if strings.Contains(line, `"at":"p-zimmer-1"`) && !strings.Contains(line, `"statement"`) {
+					t.Errorf("a size that somebody has typed: %s", line)
+				}
+			}
+		}
+		if len(found) != 1 || found[want] != 4 {
+			t.Errorf("%s cm: %v, want 4 times %s", outer, found, want)
+		}
+	}
+}

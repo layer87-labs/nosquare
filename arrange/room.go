@@ -4,7 +4,6 @@ package arrange
 
 import (
 	"cmp"
-	"fmt"
 	"math"
 	"slices"
 	"strconv"
@@ -25,20 +24,22 @@ import (
 type Room struct {
 	ID       string       `json:"id"`
 	Name     string       `json:"name"`
-	Height   float64      `json:"height,omitempty"` // clear; 0: not known
+	Height   float64      `json:"highest_ceiling,omitempty"` // above the floor; 0: not known
+	Lowest   float64      `json:"lowest_ceiling,omitempty"`  // the same without a slope
 	Corners  []Corner     `json:"corners"`
 	Openings []Opening    `json:"openings"`
 	Fixed    []Fixed      `json:"fixed"`
 	Pieces   []Piece      `json:"pieces"`
 	Gone     []TakenPiece `json:"taken_out,omitempty"` // of this room, measured and marked as gone
 
-	frame  frame
-	ring   plane.Ring
-	floor  float64
-	facets [][]plane.P3
-	walls  []plane.Ring
-	lang   string
-	found  []check.Finding
+	frame   frame
+	ring    plane.Ring
+	floor   float64
+	facets  [][]plane.P3
+	ceiling *plane.Surface // nil: not known
+	walls   []plane.Ring
+	lang    string
+	found   []check.Finding
 }
 
 // Corner is numbered as on the measuring sheets.
@@ -103,6 +104,7 @@ type Piece struct {
 	low    float64
 	high   float64
 	corner [4]plane.P2
+	number string // at the end of its name, to tell it from others
 }
 
 type painted struct {
@@ -191,7 +193,16 @@ func Of(b *building.Building, g *geometry.Geometry, id string, marks map[string]
 		}
 	}
 	if source.ClearHeight.Determined {
-		r.Height = math.Round(source.ClearHeight.Max)
+		r.Height, r.Lowest = math.Round(source.ClearHeight.Max), math.Round(source.ClearHeight.Min)
+		if source.Ceiling != nil && len(source.Ceiling.Facets) > 0 {
+			r.ceiling = plane.NewSurface(source.Ceiling.Facets)
+		} else {
+			level := make([]plane.P3, len(r.ring))
+			for i, p := range r.ring {
+				level[i] = p.At(r.floor + source.ClearHeight.Max)
+			}
+			r.ceiling = plane.NewSurface([][]plane.P3{level})
+		}
 	}
 	for _, p := range g.Points {
 		if mark := marks[p.ID]; mark != "" && !strings.ContainsFunc(mark, unicode.IsLetter) && p.X != nil && p.Y != nil {
@@ -208,6 +219,7 @@ func Of(b *building.Building, g *geometry.Geometry, id string, marks map[string]
 	}
 	r.fixtures(b, g)
 	r.furniture(b, g)
+	r.tellApart()
 	return r, nil
 }
 
@@ -223,7 +235,9 @@ func named(names map[string]string, name *string, or, lang string) string {
 
 func (r *Room) t(format string, args ...any) string { return i18n.T(r.lang, format, args...) }
 
-// cm writes a length for people.
+// Centimetres writes a length in mm for people.
+func (r *Room) Centimetres(mm float64) string { return r.cm(mm) }
+
 func (r *Room) cm(mm float64) string {
 	text := strconv.FormatFloat(math.Round(mm)/10, 'f', -1, 64)
 	if i18n.Language(r.lang) == "de" {
@@ -292,17 +306,6 @@ func (r *Room) openings(g *geometry.Geometry) {
 			x.From, x.To = [2]float64{math.Round(from[0]), math.Round(from[1])}, [2]float64{math.Round(to[0]), math.Round(to[1])}
 			x.Sill, x.Top = math.Round(x.low-r.floor), math.Round(x.high-r.floor)
 			r.Openings = append(r.Openings, x)
-		}
-	}
-	same := map[string]int{}
-	for _, o := range r.Openings {
-		same[o.Name]++
-	}
-	number := map[string]int{}
-	for i := range r.Openings {
-		if name := r.Openings[i].Name; same[name] > 1 {
-			number[name]++
-			r.Openings[i].Name = fmt.Sprintf("%s %d", name, number[name])
 		}
 	}
 }
@@ -450,15 +453,38 @@ func (r *Room) furniture(b *building.Building, g *geometry.Geometry) {
 		}
 		r.Pieces = append(r.Pieces, p)
 	}
+}
+
+// tellApart gives the names that several things in the room have a number, one that nothing else is called.
+func (r *Room) tellApart() {
+	var names []*string
+	for i := range r.Openings {
+		names = append(names, &r.Openings[i].Name)
+	}
+	for i := range r.Fixed {
+		names = append(names, &r.Fixed[i].Name)
+	}
+	first := len(names)
+	for i := range r.Pieces {
+		names = append(names, &r.Pieces[i].Name)
+	}
 	same := map[string]int{}
-	for _, p := range r.Pieces {
-		same[p.Name]++
+	for _, name := range names {
+		same[*name]++
 	}
 	number := map[string]int{}
-	for i := range r.Pieces { // two chairs have to be told apart
-		if name := r.Pieces[i].Name; same[name] > 1 {
-			number[name]++
-			r.Pieces[i].Name = fmt.Sprintf("%s %d", name, number[name])
+	for i, name := range names {
+		base := *name
+		for same[base] > 1 {
+			number[base]++
+			if suffix := " " + strconv.Itoa(number[base]); same[base+suffix] == 0 {
+				*name = base + suffix
+				same[*name] = 1
+				if i >= first {
+					r.Pieces[i-first].number = suffix
+				}
+				break
+			}
 		}
 	}
 }

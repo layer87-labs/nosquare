@@ -48,7 +48,11 @@ func encode(img image.Image) ([]byte, error) {
 
 // label is what a piece is called in a picture. A name is a text of a stranger.
 func (p *Piece) label() string {
-	name := cmp.Or(picture.Readable(p.Name, nameLength), p.Template)
+	number := ""
+	if strings.HasSuffix(p.Name, p.number) {
+		number = p.number
+	}
+	name := cmp.Or(picture.Readable(strings.TrimSuffix(p.Name, number), nameLength-len(number)), p.Template) + number
 	if slices.Contains([]string{p.Sizes["width"], p.Sizes["depth"], p.Sizes["height"]}, "unknown") {
 		name += " (?)"
 	}
@@ -59,6 +63,9 @@ func (r *Room) notes(view bool) string {
 	var notes []string
 	if view && r.Height == 0 {
 		notes = append(notes, r.t("Height of the room not known, walls cut off."))
+	}
+	if view && r.Height > 0 && r.Lowest < r.Height-atLeast {
+		notes = append(notes, r.t("The ceiling is %s to %s cm high.", r.cm(r.Lowest), r.cm(r.Height)))
 	}
 	if slices.ContainsFunc(r.Pieces, func(p Piece) bool { return strings.HasSuffix(p.label(), "(?)") }) {
 		notes = append(notes, r.t("(?): a size is not known, drawn with a usual one."))
@@ -92,8 +99,8 @@ func tag(img *image.RGBA, at plane.P2, text string, size float64, taken *[][2]pl
 	picture.Text(img, plane.P2{x + 6, y + h - 4 - size*0.16}, text, size, ink)
 }
 
-// View is the room from above one of its corners as a PNG, without the walls that would hide it. from is the number of
-// that corner; without it the one from which the tall pieces hide least.
+// View is the room from above its lower side in the plan as a PNG, without the walls that would hide it, so that left in
+// the plan is left in the picture, whatever stands in the room. from is the number of a corner to look from instead.
 func (r *Room) View(from string) ([]byte, error) {
 	low, high := plane.P2{math.Inf(1), math.Inf(1)}, plane.P2{math.Inf(-1), math.Inf(-1)}
 	for _, p := range r.ring {
@@ -102,22 +109,7 @@ func (r *Room) View(from string) ([]byte, error) {
 	}
 	middle := plane.Mid(low, high)
 	wall := cmp.Or(r.Height, cutAt)
-	sides := []plane.P2{{1, -1}, {-1, -1}, {-1, 1}, {1, 1}}
-	side, best := sides[0], math.Inf(1)
-	for _, s := range sides {
-		hidden := 0.0
-		for _, p := range r.Pieces {
-			at := plane.P2{p.X, p.Y}.Sub(middle)
-			hidden += plane.R1(p.box[2] * p.box[0] / 1e6 * (at[0]*s[0]/max(high[0]-low[0], 1) + at[1]*s[1]/max(high[1]-low[1], 1)))
-		}
-		for _, o := range r.Openings { // a window that faces away from the eye is not seen
-			at := plane.Mid(o.From, o.To).Sub(middle)
-			hidden += plane.R1(0.3 * (at[0]*s[0]/max(high[0]-low[0], 1) + at[1]*s[1]/max(high[1]-low[1], 1)))
-		}
-		if hidden < best-0.05 {
-			side, best = s, hidden
-		}
-	}
+	side, wide := plane.P2{0, -1}, 28.0 // degrees; from far away, so that what is behind something is not moved sideways
 	if from != "" {
 		i := slices.IndexFunc(r.Corners, func(c Corner) bool { return c.Corner == strings.TrimSpace(from) })
 		if i < 0 {
@@ -127,13 +119,12 @@ func (r *Room) View(from string) ([]byte, error) {
 			}
 			return nil, fault.New(fault.Usage, "from", "the room has no such corner, only %s", strings.Join(known, ", "))
 		}
-		side = plane.P2{r.Corners[i].X, r.Corners[i].Y}.Sub(middle)
+		side, wide = plane.Unit(middle, plane.P2{r.Corners[i].X, r.Corners[i].Y}), 38
+		// a little beside the diagonal, so that the edges do not fall into one line
+		sin, cos := math.Sincos(8 * math.Pi / 180)
+		side = plane.P2{side[0]*cos - side[1]*sin, side[0]*sin + side[1]*cos}
 	}
-	side = plane.Unit(plane.P2{}, side)
-	// a little beside the diagonal, so that the edges do not fall into one line
-	sin, cos := math.Sincos(8 * math.Pi / 180)
-	side = plane.P2{side[0]*cos - side[1]*sin, side[0]*sin + side[1]*cos}
-	camera := picture.Camera{At: r.frame.from(middle).At(r.floor + wall*0.3), Angle: 38}
+	camera := picture.Camera{At: r.frame.from(middle).At(r.floor + wall*0.3), Angle: wide}
 	const steep = 42 * math.Pi / 180
 	direction := plane.P2{}.Add(side[0], r.frame.u).Add(side[1], plane.Left(r.frame.u))
 	aside := plane.Left(direction)
@@ -169,6 +160,18 @@ func (r *Room) View(from string) ([]byte, error) {
 		}
 	}
 	var taken [][2]plane.P2
+	center, _ := camera.Point(camera.At, pictureWidth, pictureHeight)
+	for _, c := range r.Corners { // outside of the room, where no furniture is
+		p := r.frame.from(plane.P2{c.X, c.Y})
+		z := r.floor
+		if r.behind(p, camera.From.Plan()) {
+			z = r.top(p)
+		}
+		at, _ := camera.Point(p.At(z), pictureWidth, pictureHeight)
+		at = at.Add(18, plane.Unit(center, at))
+		number(img, at, c.Corner)
+		taken = append(taken, [2]plane.P2{{at[0] - 11, at[1] - 11}, {at[0] + 11, at[1] + 11}})
+	}
 	order := make([]int, len(r.Pieces))
 	for i := range order {
 		order[i] = i
@@ -182,11 +185,45 @@ func (r *Room) View(from string) ([]byte, error) {
 	for _, i := range order {
 		tag(img, points[i], r.Pieces[i].label(), 16, &taken)
 	}
-	for _, c := range r.Corners {
-		at, _ := camera.Point(r.frame.from(plane.P2{c.X, c.Y}).At(r.floor), pictureWidth, pictureHeight)
-		number(img, at, c.Corner)
-	}
 	return encode(img)
+}
+
+// behind reports whether both walls at a corner of the room are seen from inside.
+func (r *Room) behind(corner, eye plane.P2) bool {
+	n := len(r.ring)
+	for i, p := range r.ring {
+		if plane.Dist(p, corner) < 2 {
+			before, after := r.ring[(i+n-1)%n], r.ring[(i+1)%n]
+			return p.Sub(before).Cross(eye.Sub(p)) > 0 && after.Sub(p).Cross(eye.Sub(p)) > 0
+		}
+	}
+	return false
+}
+
+// top is where the wall ends at a place.
+func (r *Room) top(p plane.P2) float64 {
+	if r.ceiling == nil || r.Height == 0 {
+		return r.floor + cutAt
+	}
+	return max(r.ceiling.Z(p), r.floor)
+}
+
+// wall is a side of the room up to the ceiling, seen from inside.
+func (r *Room) wall(p, q plane.P2) []plane.P3 {
+	face := []plane.P3{q.At(r.floor), p.At(r.floor)}
+	steps := math.Ceil(plane.Dist(p, q) / 50)
+	for k := 0.0; k <= steps; k++ {
+		at := p.Add(k/steps, q.Sub(p))
+		next := at.At(r.top(at))
+		if n := len(face); n > 3 { // straight on: the last one is not needed
+			a, b := face[n-2], face[n-1]
+			if along := plane.Dist(a.Plan(), at); along > 0 && math.Abs(a[2]+(next[2]-a[2])*plane.Dist(a.Plan(), b.Plan())/along-b[2]) < 1 {
+				face = face[:n-1]
+			}
+		}
+		face = append(face, next)
+	}
+	return face
 }
 
 func number(img *image.RGBA, at plane.P2, text string) {
@@ -210,11 +247,11 @@ func (r *Room) faces(wall float64) (faces []picture.Face) {
 		facets = [][]plane.P3{even}
 	}
 	for _, f := range facets {
-		faces = append(faces, picture.Face{Corners: f, Color: boards, OneSided: true})
+		faces = append(faces, picture.Face{Corners: f, Color: boards, OneSided: true, Surface: 1})
 	}
 	for i, p := range r.ring {
 		q := r.ring[(i+1)%len(r.ring)]
-		faces = append(faces, picture.Face{Corners: []plane.P3{q.At(r.floor), p.At(r.floor), p.At(r.floor + wall), q.At(r.floor + wall)}, Color: plaster, OneSided: true})
+		faces = append(faces, picture.Face{Corners: r.wall(p, q), Color: plaster, OneSided: true})
 	}
 	for _, o := range r.Openings {
 		paint := picture.Tones["glass"]
@@ -390,7 +427,13 @@ func (r *Room) Plan() ([]byte, error) {
 	}
 	for _, c := range r.Corners {
 		p := plane.P2{c.X, c.Y}
-		number(img, at(r.frame.from(p.Add(26/scale, plane.Unit(middle, p)))), c.Corner)
+		beside := r.frame.from(p.Add(26/scale, plane.Unit(middle, p)))
+		for _, d := range []plane.P2{{1, 1}, {-1, 1}, {-1, -1}, {1, -1}} { // of an L: into the missing part
+			if r.ring.Contains(beside) {
+				beside = r.frame.from(p.Add(18/scale, d))
+			}
+		}
+		number(img, at(beside), c.Corner)
 	}
 	for _, y := range [][2]float64{{0, 44}, {pictureHeight - 42, pictureHeight}} { // thick walls end here
 		picture.Fill(img, [][]plane.P2{{{0, y[0]}, {pictureWidth, y[0]}, {pictureWidth, y[1]}, {0, y[1]}}}, paper)
