@@ -37,7 +37,7 @@ func TestNextSteps(t *testing.T) {
 	house, first := ada.create("detached-house")
 	home := "/buildings/" + house
 	page = ada.get(home)
-	ways := regexp.MustCompile(`(?s)<nav class="ways".*?</nav>`).FindString(page.Body)
+	ways := strings.Join(regexp.MustCompile(`(?s)<nav class="(?:ways|links)".*?</nav>`).FindAllString(page.Body, -1), "")
 	for _, path := range []string{"/sheets", "/found", "/boards", "/todo", "/quantities", "/dig"} {
 		if !strings.Contains(ways, `href="`+home+path+`"`) {
 			t.Errorf("no way to %s", path)
