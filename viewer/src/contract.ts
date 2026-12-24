@@ -188,7 +188,7 @@ export interface BuildingElement extends Status {
   position: P3;
   direction: P2;
   size: number[];
-  /** The weakest source of its sizes. What was only told counts as assumed. */
+  /** The weakest source of its sizes, without a length that comes from points; see docs/geometry-format.md. What was only told counts as assumed. */
   size_provenance: Provenance;
   axis: P3[] | null;
   spacing: number | null;

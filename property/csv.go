@@ -30,12 +30,17 @@ func WriteCSV(w io.Writer, b *building.Building, g *geometry.Geometry, kinds []s
 			sources[o.ID] = observation.Weakest(o.Width.Provenance, o.Height.Provenance)
 		}
 	}
+	source := geometry.Sources(b)
 	for _, e := range g.Elements {
 		width, height := e.Size[0], e.Size[2]
-		if e.Section != "" || e.Axis != nil { // a member: its size begins with the length
+		switch {
+		case e.Lengthwise():
 			_, width, height = e.Extent()
+		case e.On != nil: // a window in the slope: the third number is how thick such a window usually is
+			height = e.Size[1]
 		}
-		sizes[e.ID], sources[e.ID] = [2]*float64{&width, &height}, e.SizeProvenance
+		// without the depth, which is not in the table
+		sizes[e.ID], sources[e.ID] = [2]*float64{&width, &height}, source(e.ID, "width", "height")
 	}
 	names := map[string]string{}
 	for _, s := range b.Storeys {
@@ -46,7 +51,7 @@ func WriteCSV(w io.Writer, b *building.Building, g *geometry.Geometry, kinds []s
 	}
 	used := Used(r, objects)
 	header := []string{"id"}
-	for _, title := range []i18n.Text{i18n.M("Name"), i18n.M("Type"), i18n.M("Storey"), i18n.M("Room"), i18n.M("Width (mm)"), i18n.M("Height (mm)"), i18n.M("Weakest source of the size")} {
+	for _, title := range []i18n.Text{i18n.M("Name"), i18n.M("Type"), i18n.M("Storey"), i18n.M("Room"), i18n.M("Width (mm)"), i18n.M("Height (mm)"), i18n.M("Weakest source of width and height")} {
 		header = append(header, title.In(lang))
 	}
 	for _, key := range used {

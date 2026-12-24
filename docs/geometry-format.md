@@ -137,7 +137,17 @@ Home Assistant bindings are deliberately **not** in this file. They stay in `mod
 
 ## Elements
 
-`size` is width, depth, height; for beams run length and cross-section. `size_provenance` is the weakest source of these measures, for beams also of the height of the underside; `provenance` is about the place. `position` is the middle of the back side at the bottom, `direction` the unit vector along the width. Beams have an `axis` (middle of the underside), joists a `spacing` and one solid per joist.
+`size` is width, depth, height; for beams run length and cross-section. `provenance` is about the place, `size_provenance` is the weakest source of the measures in `size`, with these exceptions:
+
+| | `size` | what `size_provenance` covers |
+|---|---|---|
+| beams, joists, members | length, width, height | width and height; the length comes from points |
+| roof windows (`on`) | width, length on the slope, usual thickness | width and length |
+| ceiling voids | extent in x and y, height | the height |
+
+Where the height of the underside of a beam comes from is not in this file, nor is the source of the size of devices.
+
+ `position` is the middle of the back side at the bottom, `direction` the unit vector along the width. Beams have an `axis` (middle of the underside), joists a `spacing` and one solid per joist.
 
 Free objects (since 1.3) have an `object`, a key in `objects`, and empty `solids`. The parts of the shape are solids with a colour name (`wood`, `white`, `metal`, ...); x runs along `direction`, y to its left, z up, from `position`. With `u = direction` and `v = (-u.y, u.x)` a point is at `position + x·u + y·v + z`. In Go: `Geometry.ObjectSolids`.
 

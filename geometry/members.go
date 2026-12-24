@@ -20,6 +20,10 @@ func (e *Element) Extent() (length, width, height float64) {
 	return e.Size[0], e.Size[1], e.Size[2]
 }
 
+// Lengthwise reports whether the size begins with the length, which comes from points: that of beams, joists and members.
+// SizeProvenance is then about the cross-section alone.
+func (e *Element) Lengthwise() bool { return e.Axis != nil || e.Section != "" || e.Spacing != nil }
+
 // trapezoid is a part of a cross-section, measured from the middle of the underside.
 type trapezoid struct {
 	left, right       float64 // below

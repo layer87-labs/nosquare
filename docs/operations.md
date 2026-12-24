@@ -330,7 +330,7 @@ Physical backups with write-ahead logs (CloudNativePG, pgBackRest) work as well;
 
 A version that is not named here needs nothing, neither for the upgrade nor for the way back. Patch releases can come at any time: when a part of the image has a known problem and there is a version without it, a release follows by itself. The image is scanned every day.
 
-**From 0.8.0 to 0.9.0:** no setting has to change and there is no migration. Results and drawings are computed again the first time somebody opens a building. The table of `nosquare export csv` has a new column after the height, "Weakest source of the size", so the columns of the properties move one to the right; whoever reads the table by position has to adapt that.
+**From 0.8.0 to 0.9.0:** no setting has to change and there is no migration. Results and drawings are computed again the first time somebody opens a building. The table of `nosquare export csv` has a new column after the height, "Weakest source of width and height", so the columns of the properties move one to the right; whoever reads the table by position has to adapt that.
 
 **From 0.7.0 to 0.8.0:** no setting has to change and there is no migration. Results and drawings are computed again the first time somebody opens a building. Buildings with roof windows look different, because the roof is now open there. After a rollback to 0.7.0, a building with solar panels, with something entered next door, or with a roof window placed on the roof (`from: "slope"`), is refused ("The files do not fit together"); nothing is lost, and it opens again with 0.8.0. All others open as before.
 

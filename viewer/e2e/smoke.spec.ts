@@ -91,8 +91,17 @@ test('the card says when nobody measured a size, and what its first label is abo
   // measured ones stay as short as they were
   await page.evaluate(() => (document.querySelector('nosquare-viewer')!.view = 'sel=e-apple'));
   await expect(detail.locator('.badge').first()).toHaveText('Position: measured on site');
-  await expect(detail).toContainText('4.000 m');
+  await expect(detail.locator('.row', { hasText: 'Crown × Trunk × Height' })).toContainText('4.000 × ');
   await expect(detail).not.toContainText('assumed');
+  // a source stands only beside the numbers that it covers
+  await page.evaluate(() => (document.querySelector('nosquare-viewer')!.view = 'sel=e-window-child-1'));
+  await expect(detail.locator('.row', { hasText: 'Width × Length' })).toContainText('0.660 × 1.180 m');
+  await expect(detail).not.toContainText('0.100');
+  await page.evaluate(() => (document.querySelector('nosquare-viewer')!.view = 'sel=e-rafters-south'));
+  await expect(detail.locator('.row', { hasText: 'Width × Height' }).locator('.dot')).toHaveAttribute('title', 'Read off a plan');
+  await expect(detail.locator('.row', { hasText: /^Length/ }).locator('.dot')).toHaveCount(0);
+  await page.evaluate(() => (document.querySelector('nosquare-viewer')!.view = 'sel=n-wc-shower'));
+  await expect(detail.locator('.badge').first()).toHaveText('Position: read off a plan');
   await open(page, '/?building=detached-house&lang=de#sel=e-bed-1&cover=0');
   await expect(detail.locator('.badge').first()).toHaveText('Lage: aus dem Plan');
   await expect(detail).toContainText('mindestens ein Maß angenommen oder nur gesagt');

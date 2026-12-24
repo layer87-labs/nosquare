@@ -632,6 +632,34 @@ func roomFaces(g *geometry.Geometry, object *geometry.Element, eye plane.P2, hei
 	return faces, low
 }
 
+// sillSource is where the height of an opening above the floor comes from. That a door without one stands on the floor is
+// no guess.
+func sillSource(o *geometry.Opening) observation.Provenance {
+	if q := o.SillHeight; q.Value == nil || *q.Value != 0 {
+		return q.Provenance
+	}
+	return observation.Survey
+}
+
+// heightSource is where the height comes from that the place of an element counts from: the underside of a beam, also of
+// one that it hangs on, or the ceiling. The place itself has a source of its own.
+func heightSource(d derived, source func(string, ...string) observation.Provenance, e *geometry.Element) observation.Provenance {
+	of := d.b.Element(e.ID)
+	switch {
+	case of == nil:
+	case len(of.Run) > 0:
+		return source(e.ID, "underside")
+	case of.Placement == nil:
+	case of.Placement.Host.Element != "" && (of.Placement.From == "" || of.Placement.From == "underside"):
+		return source(of.Placement.Host.Element, "underside")
+	case of.Placement.From == "ceiling":
+		if i := slices.IndexFunc(d.r.Geometry.Rooms, func(r *geometry.Room) bool { return r.ID == of.Placement.Host.Room }); i >= 0 {
+			return d.r.Geometry.Rooms[i].ClearHeight.Provenance
+		}
+	}
+	return observation.Survey
+}
+
 // objectWallsCommand says which wall is which, for those who only have a photo.
 func objectWallsCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (result, error) {
 	name := flags.String("room", "", "room name or id (required)")
@@ -650,7 +678,8 @@ func objectWallsCommand(a *app, flags *flag.FlagSet) func(context.Context, []str
 			To    float64 `json:"to_mm"`
 			Sill  float64 `json:"sill_mm"`
 			Upper float64 `json:"top_mm"`
-			Guess bool    `json:"size_assumed,omitempty"`
+			Size  bool    `json:"size_assumed,omitempty"`  // width or height, the depth is not listed
+			Place bool    `json:"place_assumed,omitempty"` // along the wall or above the floor
 		}
 		type wall struct {
 			Wall   string  `json:"wall"`
@@ -658,6 +687,14 @@ func objectWallsCommand(a *app, flags *flag.FlagSet) func(context.Context, []str
 			Things []thing `json:"things"`
 		}
 		walls := []wall{}
+		source := geometry.Sources(d.b)
+		sizeNote, placeNote := a.t("width or height assumed or only told"), a.t("place on the wall or above the floor assumed or only told")
+		guess := func(note string, sources ...observation.Provenance) string {
+			if observation.Weakest(sources...) == observation.Assumed {
+				return note
+			}
+			return ""
+		}
 		var lines []string
 		rooms := c.Rooms()
 		room := rooms[slices.IndexFunc(rooms, func(r *survey.Room) bool { return r.ID == id })]
@@ -671,7 +708,7 @@ func objectWallsCommand(a *app, flags *flag.FlagSet) func(context.Context, []str
 			u := plane.Unit(from, to)
 			w := wall{Wall: room.Marks[p] + "-" + room.Marks[q], Length: math.Round(length), Things: []thing{}}
 			line := a.t("wall %s, %s long", w.Wall, mm(&w.Length))
-			add := func(id string, points []plane.P2, low, high float64, unsure bool) {
+			add := func(id string, points []plane.P2, low, high float64, size, place string) {
 				start, end := math.Inf(1), math.Inf(-1)
 				for _, x := range points {
 					if v := x.Sub(from); math.Abs(v.Dot(plane.Left(u))) < 30 {
@@ -681,11 +718,11 @@ func objectWallsCommand(a *app, flags *flag.FlagSet) func(context.Context, []str
 				if end-start < 50 || start > length || end < 0 {
 					return
 				}
-				t := thing{id, math.Round(start), math.Round(end), math.Round(low), math.Round(high), unsure}
+				t := thing{id, math.Round(start), math.Round(end), math.Round(low), math.Round(high), size != "", place != ""}
 				w.Things = append(w.Things, t)
 				line += "; " + a.t("%s from %.0f to %.0f, %.0f to %.0f above the floor", id, t.From, t.To, t.Sill, t.Upper)
-				if unsure {
-					line += " (" + a.t("at least one measure is assumed or only told") + ")"
+				if notes := slices.DeleteFunc([]string{size, place}, func(s string) bool { return s == "" }); len(notes) > 0 {
+					line += " (" + strings.Join(notes, "; ") + ")"
 				}
 			}
 			floor := 0.0
@@ -698,7 +735,7 @@ func objectWallsCommand(a *app, flags *flag.FlagSet) func(context.Context, []str
 				for side, quad := range [2][4]geometry.Point3{o.QuadInside, o.QuadOutside} {
 					if o.Rooms[side] != nil && *o.Rooms[side] == id {
 						add(o.ID, []plane.P2{quad[0].Plan(), quad[1].Plan()}, quad[0][2]-floor, quad[3][2]-floor,
-							observation.Weakest(o.Width.Provenance, o.Height.Provenance) == observation.Assumed)
+							guess(sizeNote, o.Width.Provenance, o.Height.Provenance), guess(placeNote, o.Provenance, sillSource(o)))
 					}
 				}
 			}
@@ -706,9 +743,13 @@ func objectWallsCommand(a *app, flags *flag.FlagSet) func(context.Context, []str
 				if e.Room == nil || *e.Room != id || e.State == building.Removed || e.Type == "core:ceiling_void" {
 					continue
 				}
+				size := guess(sizeNote, source(e.ID, "width", "height"))
+				if e.Lengthwise() { // it lies along the wall with its length, which comes from points
+					size = guess(a.t("height assumed or only told"), source(e.ID, "height"))
+				}
 				back := e.Position.Plan()
 				add(e.ID, []plane.P2{back.Add(-e.Size[0]/2, e.Direction), back.Add(e.Size[0]/2, e.Direction)},
-					e.Position[2]-floor, e.Position[2]-floor+e.Size[2], e.SizeProvenance == observation.Assumed)
+					e.Position[2]-floor, e.Position[2]-floor+e.Size[2], size, guess(placeNote, e.Provenance, heightSource(d, source, e)))
 			}
 			walls, lines = append(walls, w), append(lines, line)
 		}
