@@ -137,8 +137,9 @@ func (w *work) roofFacets(ring plane.Ring, limit *float64, cuts []plane.Shape) (
 }
 
 // flatPart is the height at which a ceiling below a roof is level, when a corner was measured where the slope is: at a
-// knee wall the height says nothing about the middle of the room. The other corners count, those with the best source;
-// without any the ceiling reaches the highest corner on the slope. The class is empty when no corner is on the slope.
+// knee wall the height says nothing about the middle of the room. The other corners count, those with the best source, but
+// none that is lower than a corner on the slope: a level part is the highest part of its ceiling. Without any the ceiling
+// reaches the highest corner on the slope. The class is empty when no corner is on the slope.
 func (w *work) flatPart(room *building.Room) (top float64, class Provenance) {
 	const near = 50.0 // old walls are crooked
 	flat := map[Provenance][]float64{}
@@ -170,15 +171,14 @@ func (w *work) flatPart(room *building.Room) (top float64, class Provenance) {
 		return 0, ""
 	}
 	for _, class := range []Provenance{observation.Survey, observation.Plan, observation.Assumed} {
-		if heights := flat[class]; len(heights) > 0 {
-			sum := 0.0
-			for _, h := range heights {
-				sum += h
+		sum, n := 0.0, 0.0
+		for _, h := range flat[class] {
+			if h >= *slope-near {
+				sum, n = sum+h, n+1
 			}
-			if mean := sum / float64(len(heights)); mean >= *slope || observation.Weakest(class, on) == on {
-				return mean, class
-			}
-			break // a corner that is better known is higher
+		}
+		if n > 0 {
+			return sum / n, class
 		}
 	}
 	return *slope, on

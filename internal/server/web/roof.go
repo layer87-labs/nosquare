@@ -360,6 +360,13 @@ func (d *roofData) present(page *survey.RoofPage, language string) {
 	if len(r.Against) > 0 {
 		d.Notices = append(d.Notices, t("roof.against", "rooms", strings.Join(r.Against, ", ")))
 	}
+	if len(r.Lower) > 0 {
+		var rooms []string
+		for _, x := range r.Lower {
+			rooms = append(rooms, x.Name+" ("+v.Area(x.By/10, 0)+" cm)")
+		}
+		d.Notices = append(d.Notices, t("roof.lower", "rooms", strings.Join(rooms, ", ")))
+	}
 	if len(r.Sloping) > 0 {
 		rooms := strings.Join(r.Sloping, ", ")
 		if inside { // as it should be

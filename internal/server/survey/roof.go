@@ -137,8 +137,15 @@ type PresentRoof struct {
 	Carries  bool      `json:"carries,omitempty"`
 	Sloping  []string  `json:"sloping,omitempty"`   // names of the rooms that it cuts into
 	Against  []string  `json:"against,omitempty"`   // names of those whose ceiling was measured higher
+	Lower    []Lower   `json:"lower,omitempty"`     // rooms whose ceiling was measured lower than the slope
 	FromName string    `json:"from_name,omitempty"` // of the storey
 	raised   []string  // walls that the form lets go up to the roof
+}
+
+// Lower is a room whose ceiling should follow the roof and was measured lower than it.
+type Lower struct {
+	Name string  `json:"name"`
+	By   float64 `json:"by"` // mm, at the corner where it is most
 }
 
 // roofPlace is the house as a rectangle: along the eaves and across them.
@@ -682,7 +689,35 @@ func (p *roofPlan) against(r *geometry.Room, known []reading, roof observation.P
 	return worst
 }
 
-func (c *cutRoom) called(lang string) string { return cmp.Or(c.Names[lang], colorOf(c.Name), c.ID) }
+// lower is how far the corners of a ceiling that follows the roof lie below the slope by what was measured, 0 when they
+// agree. A corner counts only where another height of the room reaches the slope: otherwise the ceiling may be level there.
+func (p *roofPlan) lower(r *geometry.Room, said map[string][]reading) (by float64) {
+	if r.Ceiling == nil || r.Ceiling.Kind != "roof" {
+		return 0
+	}
+	highest := math.Inf(-1)
+	for _, id := range r.Points {
+		for _, x := range said[id] {
+			highest = max(highest, x.ceiling)
+		}
+	}
+	for _, id := range r.Points {
+		x := strongest(said[id])
+		if x == nil || x.recorded == observation.Assumed {
+			continue
+		}
+		if under := p.underside(x.at); under-x.ceiling > x.leeway && highest > under+roofTolerance {
+			by = max(by, under-x.ceiling)
+		}
+	}
+	return by
+}
+
+func (c *cutRoom) called(lang string) string { return roomCalled(c.Room, lang) }
+
+func roomCalled(r *geometry.Room, lang string) string {
+	return cmp.Or(r.Names[lang], colorOf(r.Name), r.ID)
+}
 
 func metresIn(mm float64, lang string) string {
 	text := strconv.FormatFloat(max(mm, 0)/1000, 'f', 2, 64)
@@ -881,6 +916,15 @@ func (j *job) roofPage(now *state) (*Result, error) {
 						present.Against = append(present.Against, r.called(lang))
 					} else {
 						present.Sloping = append(present.Sloping, r.called(lang))
+					}
+				}
+				said := readings(now)
+				for _, r := range now.result.Geometry.Rooms {
+					if !slices.Contains(base.under, r.Storey) || r.State == building.Removed {
+						continue
+					}
+					if by := p.lower(r, said); by > 0 {
+						present.Lower = append(present.Lower, Lower{roomCalled(r, lang), by})
 					}
 				}
 			}

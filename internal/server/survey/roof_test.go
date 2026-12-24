@@ -637,7 +637,7 @@ func TestRoofOverAnAtticThatIsSetIn(t *testing.T) {
 	if eaves == 0 {
 		t.Error("no walls at the eaves")
 	}
-	if page := roofPageOf(t, p, x.Files, `{}`); !page.Roof.Simple || page.Roof.Moved || page.Over != "s-ground" {
+	if page := roofPageOf(t, p, x.Files, `{}`); len(page.Roof.Lower) > 0 || !page.Roof.Simple || page.Roof.Moved || page.Over != "s-ground" {
 		t.Errorf("%+v", page.Roof)
 	}
 	// over the attic alone the walls below have nothing to reach any more
@@ -696,6 +696,8 @@ func TestRoofAgreesWithAMeasuredSlope(t *testing.T) {
 		{"knee wall", cornerHeights(files, 5, 1000, 1000, 1000, 1000), knee, 1000, 2500},
 		{"crooked knee wall", cornerHeights(files, 3, 1000, 1015, 1020, 1000), knee, 1000, 2500},
 		{"one corner, the others typed", cornerHeights(files, 5, 1000), knee, 1000, 2500},
+		{"one corner lower", cornerHeights(files, 5, 1000, 1000, 1000, 930), knee, 1000, 2500},
+		{"two corners lower", cornerHeights(files, 5, 1000, 1000, 930, 930), knee, 1000, 2500},
 		{"rough measurements", cornerHeights(files, 60, 1150, 1150, 1150, 1150), knee, 1000, 2500},
 		{"shed", untyped(cornerHeights(files, 5, 2000, 2000, 3500, 3500)), shed, 2000, 3500},
 		{"shed, typed", cornerHeights(files, 5, 2000, 2000, 3500, 3500), shed, 2000, 3500},
@@ -763,6 +765,37 @@ func TestRoofAgreesWithAMeasuredSlope(t *testing.T) {
 			fmt.Sprintf(`{"id": "o-a-%d", "kind": "height_above_line", "at": "p-room-%d", "value": 700, "sigma": 2, "source": "survey"}`, i, i+1))
 	}
 	refused("measured from a line", with(untyped(files), "observations/line.jsonl", line...), knee, "1.60 m", "1.00 m")
+}
+
+// A knee wall that was measured lower than the roof: the model takes it for a level ceiling, so the page has to say it.
+func TestRoofSaysWhatWasMeasuredLower(t *testing.T) {
+	p := pool(usual())
+	files := mustRoof(t, p, hut(t, p), roofOf("gable", "inside", "A", "eaves", 1000, "assumption", "ridge", 4000, "assumption")).Files
+	for _, x := range []struct {
+		name    string
+		sigma   float64
+		heights []float64
+		by      float64
+	}{
+		{"all corners", 5, []float64{920, 920, 920, 920}, 80},
+		{"one corner", 5, []float64{1000, 1000, 1000, 930}, 70},
+		{"only one measured", 5, []float64{900}, 100},
+		{"close enough", 5, []float64{960, 960, 960, 960}, 0},
+		{"rough measurements", 60, []float64{850, 850, 850, 850}, 0},
+		{"as it is", 5, []float64{1000, 1000, 1000, 1000}, 0},
+		{"higher", 5, []float64{1200}, 0}, // the other notice
+	} {
+		page := roofPageOf(t, p, cornerHeights(files, x.sigma, x.heights...), `{}`)
+		if x.by == 0 && len(page.Roof.Lower) > 0 || x.by > 0 && (len(page.Roof.Lower) != 1 || page.Roof.Lower[0].Name != "Room" || !near(page.Roof.Lower[0].By, x.by)) {
+			t.Errorf("%s: %+v", x.name, page.Roof.Lower)
+		}
+	}
+	// below a slope that the room does not reach, a level ceiling is no contradiction
+	high := mustRoof(t, p, cornerHeights(hut(t, p), 5, 2400, 2400, 2400, 2400), roofOf("gable", "inside", "A", "eaves", 2600, "survey", "ridge", 5000, "survey")).Files
+	high = replaced(t, high, "model/storeys/ground.yaml", `ceiling: {surface: "level"}`, `ceiling: {surface: "roof"}`)
+	if page := roofPageOf(t, p, high, `{}`); len(page.Roof.Lower) > 0 {
+		t.Errorf("%+v", page.Roof.Lower)
+	}
 }
 
 // Heights that are the same where the slope is not belong to a level ceiling, and that one is level in the corners too
@@ -916,7 +949,7 @@ func TestRoofOverAStoreyWithoutAHeight(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 	x := mustRoof(t, p, lifted(hall, half), roof)
-	if page := roofPageOf(t, p, x.Files, `{}`); !page.Roof.Simple || page.Roof.Moved || slices.Contains(append(page.Roof.Against, page.Roof.Sloping...), "Hall") {
+	if page := roofPageOf(t, p, x.Files, `{}`); len(page.Roof.Lower) > 0 || !page.Roof.Simple || page.Roof.Moved || slices.Contains(append(page.Roof.Against, page.Roof.Sloping...), "Hall") {
 		t.Errorf("%+v", page.Roof)
 	}
 	if c := roomOf(t, x, "r-hall").ClearHeight; c.Determined || c.Min != c.Max {

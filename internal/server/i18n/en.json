@@ -1287,6 +1287,7 @@
   "roof.sloping": "The slope cuts into these rooms: {rooms}. If they have a level ceiling, one of the heights is wrong.",
   "roof.sloping_inside": "These rooms have a slope now: {rooms}. If they have a level ceiling, the heights lack the part from the floor up to the attic.",
   "roof.against": "The ceiling is known here and lies higher than the slope: {rooms}. Both cannot be true. Check the heights of the roof.",
+  "roof.lower": "By the measurements the ceiling lies lower than the roof here: {rooms}. If it follows the slope there, one of the heights is wrong. Check the heights and change the roof.",
   "roof.note": "The model replaces no planning. Before somebody works on the roof or builds on it, a professional has to check the structure and the measures.",
   "roof.windows": "Roof windows and dormers cannot be entered here yet. Your AI can enter them, or they come with the files of the building.",
   "roof.enter": "Enter the roof"

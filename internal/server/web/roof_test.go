@@ -206,4 +206,21 @@ func TestRoofTakesMillimetresAndNamesMistakes(t *testing.T) {
 	if a := ada.post(path, values("eaves", "45.5", "thickness", "24.53", "thickness_from", "survey", "overhang", "50.5", "overhang_from", "survey")...); a.Status != http.StatusSeeOther {
 		t.Errorf("%d: a value of the roof cannot come back as it was: %s", a.Status, a.Body)
 	}
+	// and the ceiling 8 cm below the slope: the page says so, and leads to the form
+	if page := ada.get(path); strings.Contains(page.Body, "lies lower than the roof") {
+		t.Error("a difference that nobody measured")
+	}
+	var rows []any
+	for n := range 4 {
+		rows = append(rows, map[string]any{"kind": "clear_height", "at": "p-hall-" + itoa(n+1), "value": 375, "sigma": 5, "source": "survey"})
+	}
+	send := map[string]any{"building_id": house, "base_version": hiddenField(t, ada.get(path+"?change=1"), "head"), "session": "ceiling", "observations": rows}
+	added = ai.must("add_observations", send)
+	if added["confirm"] != nil {
+		send["confirm"] = added["confirm"]
+		ai.must("add_observations", send)
+	}
+	if page := ada.get(path); !strings.Contains(page.Body, "lies lower than the roof here: Hall (8 cm)") || !strings.Contains(page.Body, `href="`+path+`?change=1"`) {
+		t.Errorf("%v: the page is silent: %s", added, page.Body)
+	}
 }

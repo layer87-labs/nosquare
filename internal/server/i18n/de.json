@@ -1287,6 +1287,7 @@
   "roof.sloping": "Die Schräge schneidet in diese Räume: {rooms}. Haben sie eine gerade Decke, stimmt eine Höhe nicht.",
   "roof.sloping_inside": "Diese Räume haben jetzt eine Schräge: {rooms}. Haben sie eine gerade Decke, fehlt in den Höhen noch das Stück vom Fußboden bis zum Dachboden.",
   "roof.against": "Die Decke ist hier bekannt und liegt höher als die Schräge: {rooms}. Beides zusammen geht nicht. Prüf die Höhen des Dachs.",
+  "roof.lower": "Nach den Maßen liegt die Decke hier tiefer als das Dach: {rooms}. Folgt sie dort der Schräge, stimmt eine Höhe nicht. Prüf die Höhen und ändere das Dach.",
   "roof.note": "Das Modell ersetzt keine Planung. Bevor jemand auf dem Dach arbeitet oder etwas darauf baut, muss eine Fachkraft Statik und Maße prüfen.",
   "roof.windows": "Dachfenster und Gauben gehen hier noch nicht. Die trägt deine KI ein, oder sie kommen mit den Dateien des Gebäudes.",
   "roof.enter": "Dach eintragen"
