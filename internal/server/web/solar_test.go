@@ -149,8 +149,11 @@ func TestMovePanelsAndChangeWhatStandsNextDoor(t *testing.T) {
 			t.Errorf("the page does not say %q", want)
 		}
 	}
-	if strings.Contains(page, "Lay in straight rows again") {
+	if strings.Contains(page, "Lay this side in straight rows again") {
 		t.Error("they are in straight rows")
+	}
+	if strings.Contains(page, `class="slides"`) != strings.Contains(page, "slide it sideways") {
+		t.Error("only a picture that slides says so")
 	}
 	next := regexp.MustCompile(`(?s)name="id" value="e-next-door">\s*<label>.*?</form>`).FindString(page)
 	typed := func(name string) string {
@@ -206,7 +209,7 @@ func TestMovePanelsAndChangeWhatStandsNextDoor(t *testing.T) {
 	}
 	page = ada.get(path).Body
 	head = version.FindStringSubmatch(page)[1]
-	if !strings.Contains(page, "Lay in straight rows again") || !strings.Contains(page, "25 panels") {
+	if !strings.Contains(page, "Lay this side in straight rows again") || !strings.Contains(page, "25 panels") {
 		t.Error("nothing says that panels were moved")
 	}
 	if a := ada.post(path, at(head, change)...); a.Status != http.StatusSeeOther {
@@ -220,8 +223,29 @@ func TestMovePanelsAndChangeWhatStandsNextDoor(t *testing.T) {
 	if a := ada.post(path, at(head, straight)...); a.Status != http.StatusSeeOther {
 		t.Fatalf("%d %s", a.Status, a.Body)
 	}
-	if page = ada.get(path).Body; strings.Contains(page, "Lay in straight rows again") {
+	if page = ada.get(path).Body; strings.Contains(page, "Lay this side in straight rows again") {
 		t.Error("not in straight rows")
+	}
+	// eaves of 0 are a roof down to the ground, no flat one, also after saving what the page shows
+	eaves := func() string {
+		t.Helper()
+		page = ada.get(path).Body
+		head = version.FindStringSubmatch(page)[1]
+		next = regexp.MustCompile(`(?s)name="id" value="e-next-door">\s*<label>.*?</form>`).FindString(page)
+		return typed("eaves")
+	}
+	_ = eaves()
+	for range 2 {
+		same := []string{"do", "next", "id", "e-next-door", "name", "Flats next door", "side", side[1], "start", typed("start"), "distance", typed("distance"), "width", typed("width"), "depth", typed("depth"), "height", typed("height"), "eaves", "0"}
+		if v := typed("eaves"); v != "" {
+			same[len(same)-1] = v
+		}
+		if a := ada.post(path, at(head, same)...); a.Status != http.StatusSeeOther {
+			t.Fatalf("%d %s", a.Status, a.Body)
+		}
+		if v := eaves(); v != "0" {
+			t.Fatalf("eaves of %q, not 0", v)
+		}
 	}
 	if strings.Contains(eve.get(path).Body, "Move single panels") {
 		t.Error("a viewer is offered to move panels")

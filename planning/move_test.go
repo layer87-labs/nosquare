@@ -133,10 +133,18 @@ func TestWhyAPanelCannotGoThere(t *testing.T) {
 	}
 	both := move(10, 0, [2]int{1, 1})
 	both.Panels.TakeAway = [][2]int{{1, 2}}
-	refused(t, files, both)
+	place := func(want string) {
+		t.Helper()
+		if err := refused(t, files, both); !errors.As(err, &e) || e.Place != want {
+			t.Errorf("%v, not %s", err, want)
+		}
+	}
+	place("move")
 	both = move(10, 0, [2]int{1, 1})
 	both.Panels.Gap = ptr(50)
-	refused(t, files, both)
+	place("move")
+	both = planning.Request{Panels: &planning.Panels{ID: south, PutBack: [][2]int{{1, 1}}, Gap: ptr(50)}}
+	place("put_back")
 }
 
 func TestMoveARowOrOntoAnEmptyPlace(t *testing.T) {
@@ -193,6 +201,100 @@ func TestSomethingComesWhereMovedPanelsAre(t *testing.T) {
 	}
 }
 
+// two lays two fields on the north side: one with its columns above 4 left out, and one that fills their places.
+func two(t *testing.T, gapA, gapB float64) (files map[string][]byte, a, b string) {
+	t.Helper()
+	files, done := apply(t, house(t), planning.Request{Panels: &planning.Panels{Roof: "e-roof", Plane: "north", Width: ptr(1134), Length: ptr(1762), Gap: ptr(gapA), Power: ptr(440)}})
+	a = done.Created[0]
+	var out [][2]int
+	for _, row := range field(t, files, a).Rows {
+		for _, column := range row.Columns {
+			if column > 4 {
+				out = append(out, [2]int{row.Row, column})
+			}
+		}
+	}
+	files, _ = apply(t, files, planning.Request{Panels: &planning.Panels{ID: a, TakeAway: out}})
+	files, done = apply(t, files, planning.Request{Panels: &planning.Panels{Roof: "e-roof", Plane: "north", Width: ptr(990), Length: ptr(1000), Gap: ptr(gapB), Power: ptr(300)}})
+	b = done.Created[0]
+	if field(t, files, a).Count == 0 || field(t, files, b).Count == 0 || len(out) == 0 {
+		t.Fatal("there are no two fields")
+	}
+	return files, a, b
+}
+
+// The fields of a side are laid around each other. Moving a panel of one must not lay the other anew.
+func TestMovingInOneFieldLeavesTheOtherAlone(t *testing.T) {
+	for _, gaps := range [][2]float64{{150, 10}, {10, 150}} {
+		files, a, b := two(t, gaps[0], gaps[1])
+		for _, moved := range []string{a, b} {
+			other := map[string]string{a: b, b: a}[moved]
+			before, was := placesOf(t, files, other), field(t, files, other)
+			own, done := placesOf(t, files, moved), false
+			f := field(t, files, moved)
+			// whichever panel has room for a millimetre
+			for _, row := range f.Rows {
+				for _, column := range row.Columns {
+					for _, by := range [][2]float64{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+						request := planning.Request{Panels: &planning.Panels{ID: moved, Move: &planning.Move{Panels: [][2]int{{row.Row, column}}, Right: by[0], Up: by[1]}}}
+						b, g := derive(t, files)
+						after, _, err := planning.Apply(b, g.Geometry, files, request, "2026-12-24")
+						if err != nil {
+							continue
+						}
+						done = true
+						now := field(t, after, other)
+						if !slices.Equal(placesOf(t, after, other), before) || now.Count != was.Count || *now.Kilowatts != *was.Kilowatts || now.Unmet != was.Unmet || len(now.Without) != len(was.Without) || now.Beyond || len(now.On) != 0 {
+							t.Errorf("gaps %v: moving in %s changed %s from %+v to %+v", gaps, moved, other, was, now)
+						}
+						if x := field(t, after, moved); x.Count != f.Count || x.Beyond || len(x.On) != 0 || !now.Fixed || !x.Fixed {
+							t.Errorf("gaps %v: %+v", gaps, x)
+						}
+						straight, _ := apply(t, after, planning.Request{Panels: &planning.Panels{ID: moved, Straight: true}})
+						if !slices.Equal(placesOf(t, straight, moved), own) || !slices.Equal(placesOf(t, straight, other), before) {
+							t.Errorf("gaps %v: the layout from before does not come back", gaps)
+						}
+						break
+					}
+					if done {
+						break
+					}
+				}
+				if done {
+					break
+				}
+			}
+			if !done {
+				t.Errorf("gaps %v: nothing in %s can be moved", gaps, moved)
+			}
+		}
+	}
+}
+
+// Places left out stay left out when another field lies there, so the earlier layout comes back.
+func TestStraightRowsAfterMovesInTwoFields(t *testing.T) {
+	files, a, b := two(t, 20, 20)
+	placesA, placesB, left := placesOf(t, files, a), placesOf(t, files, b), field(t, files, a).Without
+	now, _ := apply(t, files, planning.Request{Panels: &planning.Panels{ID: b, Move: &planning.Move{Panels: [][2]int{{1, 1}}, Right: 3}}})
+	now, _ = apply(t, now, planning.Request{Panels: &planning.Panels{ID: a, Move: &planning.Move{Panels: [][2]int{{1, 3}}, Up: -5}}})
+	if f := field(t, now, a); f.Unmet != 0 || len(f.Without) != len(left) {
+		t.Errorf("%d places were left out, now %+v", len(left), f)
+	}
+	// the other field lies there, and it does not make room any more
+	if err := refused(t, now, planning.Request{Panels: &planning.Panels{ID: a, PutBack: [][2]int{left[0]}}}); !strings.Contains(err.Error(), "put_back") || !strings.Contains(err.Error(), "other solar panels") {
+		t.Error(err)
+	}
+	for _, id := range []string{a, b} {
+		straight, _ := apply(t, now, planning.Request{Panels: &planning.Panels{ID: id, Straight: true}})
+		if !slices.Equal(placesOf(t, straight, a), placesA) || !slices.Equal(placesOf(t, straight, b), placesB) {
+			t.Errorf("straight for %s: %d and %d panels, before %d and %d", id, field(t, straight, a).Count, field(t, straight, b).Count, len(placesA), len(placesB))
+		}
+		if field(t, straight, a).Fixed || field(t, straight, b).Fixed {
+			t.Error("still fixed")
+		}
+	}
+}
+
 func TestChangeWhatStandsNextDoor(t *testing.T) {
 	files := house(t)
 	b, g := derive(t, files)
@@ -244,6 +346,57 @@ func TestChangeWhatStandsNextDoor(t *testing.T) {
 	refused(t, files, planning.Request{Shade: &planning.Shade{ID: "w-living-hall", Height: 9000}})
 	refused(t, files, planning.Request{Shade: &planning.Shade{ID: "e-nobody", Height: 9000}})
 	refused(t, files, planning.Request{Shade: &planning.Shade{ID: next.ID, Height: 12_000, Crown: 6000}}) // a house is no tree
+}
+
+// Corners are rounded to the millimetre, which matters beside a side that is not parallel to an axis.
+func TestChangeWhatStandsBesideASlantedSide(t *testing.T) {
+	files := house(t)
+	b, g := derive(t, files)
+	slant := func(p [2]float64) [2]float64 {
+		sin, cos := math.Sincos(17 * math.Pi / 180)
+		return [2]float64{math.Round((p[0]*cos-p[1]*sin)*10) / 10, math.Round((p[0]*sin+p[1]*cos)*10) / 10}
+	}
+	turn := func(g *geometry.Geometry) {
+		for i := range g.Storeys {
+			for k, p := range g.Storeys[i].Outline {
+				g.Storeys[i].Outline[k] = slant(p)
+			}
+		}
+	}
+	turn(g.Geometry)
+	if side := planning.Sides(g.Geometry, "en")[0]; side.From[0] == side.To[0] || side.From[1] == side.To[1] {
+		t.Fatalf("%+v is not slanted", side)
+	}
+	for _, side := range planning.Sides(g.Geometry, "en") {
+		for k, request := range []planning.Shade{
+			{Height: 9000, Beside: &planning.Beside{Side: side.Letter, Start: 1237, Distance: 3141, Width: 7003, Depth: 5009}},
+			{Height: 9000, Eaves: ptr(0), Beside: &planning.Beside{Side: side.Letter, Start: -1237, Distance: 0, Width: 7003, Depth: 5009}},
+			{Height: 9000, Crown: 5000, Beside: &planning.Beside{Side: side.Letter, Start: 1237, Distance: 3141}},
+		} {
+			made, done, err := planning.Apply(b, g.Geometry, files, planning.Request{Shade: &request}, "2026-12-24")
+			if err != nil {
+				t.Fatal(err)
+			}
+			c, h := derive(t, made)
+			turn(h.Geometry)
+			around := planning.List(c, h.Geometry, "en").Around
+			next := around[slices.IndexFunc(around, func(n planning.Next) bool { return n.ID == done.Created[0] })]
+			if next.Beside == nil || next.Beside.Side != side.Letter || math.Abs(next.Beside.Start-request.Beside.Start) > 2 || math.Abs(next.Beside.Distance-request.Beside.Distance) > 2 {
+				t.Errorf("side %s, %d: %+v, not %+v", side.Letter, k, next.Beside, request.Beside)
+				continue
+			}
+			old := *c.Element(next.ID).Shade
+			higher, _, err := planning.Apply(c, h.Geometry, made, planning.Request{Shade: &planning.Shade{ID: next.ID, Height: 9500, Eaves: next.Eaves, Crown: next.Crown, Beside: next.Beside}}, "2026-12-24")
+			if err != nil {
+				t.Fatal(err)
+			}
+			d, _ := derive(t, higher)
+			now := *d.Element(next.ID).Shade
+			if !slices.Equal(now.Outline, old.Outline) || (now.At == nil) != (old.At == nil) || now.At != nil && *now.At != *old.At || now.Height != 9500 || (now.Eaves == nil) != (old.Eaves == nil) {
+				t.Errorf("side %s, %d: %+v, before %+v", side.Letter, k, now, old)
+			}
+		}
+	}
 }
 
 func value(x *building.Element) string {

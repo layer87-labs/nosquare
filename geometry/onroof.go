@@ -404,6 +404,8 @@ func (w *work) solar() {
 		ring := gridRing(&s)
 		origin, _ := ring.Bounds()
 		var cells []Panel
+		var beside []blocked // what panels that keep their places are compared with
+		var limit float64
 		if len(p.Places) > 0 || e.State != building.Planned {
 			cells = placed(p.Places, origin, f.Size, p.Gap)
 			budget.panels -= len(cells)
@@ -419,9 +421,13 @@ func (w *work) solar() {
 					around[i].clear = 0
 				}
 			} else {
-				around = append(around, w.laid(f)...)
+				for _, o := range w.laid(f) { // each of two fields was laid with its own gap, so the smaller one holds
+					other := slices.IndexFunc(w.out.Solar, func(x *SolarField) bool { return x.ID == o.id })
+					o.clear = min(o.clear, w.out.Solar[other].Gap)
+					around = append(around, o)
+				}
 			}
-			f.Collides = collisions(cells, ring, edge, around, s.roof.ID)
+			beside, limit = around, edge
 		} else {
 			around = append(around, w.laid(f)...)
 			var ok bool
@@ -455,6 +461,9 @@ func (w *work) solar() {
 			} else {
 				f.Panels = append(f.Panels, c)
 			}
+		}
+		if len(p.Places) > 0 { // a place left empty is in nobody's way
+			f.Collides = collisions(f.Panels, ring, limit, beside, s.roof.ID)
 		}
 		w.out.Solar = append(w.out.Solar, f)
 	}

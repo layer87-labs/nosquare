@@ -1228,4 +1228,4 @@
 "the panel in row %d, column %d has no room there: it would lie beyond the edge of the roof, or nearer to it than %g mm": "das Modul in Reihe %d, Spalte %d hat dort keinen Platz: Es ragte über den Dachrand oder läge näher daran als %g mm"
 "the panel in row %d, column %d has no room there: other solar panels lie there (%s)": "das Modul in Reihe %d, Spalte %d hat dort keinen Platz: Dort liegen andere Solarmodule (%s)"
 "the panel in row %d, column %d has no room there: it would lie on something else on the roof (%s), or nearer to it than %g mm": "das Modul in Reihe %d, Spalte %d hat dort keinen Platz: Es läge auf etwas anderem auf dem Dach (%s) oder näher daran als %g mm"
-"single panels were moved, so all of them keep their places": "einzelne Module sind verschoben, deshalb behalten alle ihren Platz"
+"panels on this side of the roof were moved, so all of them keep their places": "auf dieser Dachseite sind Module verschoben, deshalb behalten alle ihren Platz"

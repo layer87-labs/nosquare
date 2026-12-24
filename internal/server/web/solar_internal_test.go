@@ -43,3 +43,13 @@ func TestNorthArrowIsInThePicture(t *testing.T) {
 		}
 	}
 }
+
+// A long roof is wider than a phone, and the words below its picture say what to do then.
+func TestALongRoofSlides(t *testing.T) {
+	for width, slides := range map[float64]bool{5000: false, 80_000: true} {
+		d := drawSide(&planning.Picture{Size: [2]float64{width, 6000}, Panels: []planning.PanelPlace{{Size: [2]float64{1134, 1762}}}})
+		if d.Slides != slides {
+			t.Errorf("%v mm: %v, %d px", width, d.Slides, d.Width)
+		}
+	}
+}

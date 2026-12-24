@@ -26,7 +26,8 @@ sides. Record roof windows and chimneys first, the panels go around them. Then `
 `panels: {roof: e-roof, plane: south, width: 1134, length: 1762, power: 440}` and say how many fit. 1134 × 1762 is only a
 usual size: say so if you use it. Structure, fixing, wind, snow and the electrical design are for professionals, and no yield is
 calculated: do not guess one. Single panels move with `panels: {id: e-solar-1, move: {panels: [[3, 9]], right: 0, up: 30}}` (row and
-column, mm); say why if a place is refused. After that the whole field keeps its places; `straight: true` lays it in rows again.
+column, mm); say why if a place is refused. After that all planned panels on this side of the roof keep
+their places, those of other fields too; `straight: true` lays the side in rows again.
 
 For the shade ask for the latitude (one decimal) and for a compass reading at one side of the house (sides A, B, … in `nosquare
 planned list`), and what stands next door: `sky: {latitude: 51.2, facing: {side: A, degrees: 180}}`, `shade: {height: 9000,

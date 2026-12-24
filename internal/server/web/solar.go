@@ -615,12 +615,12 @@ func solarRequest(r *http.Request) (request planning.Request, message string, er
 		return request, "solar.message_sky", nil
 	case "next", "tree":
 		x := &planning.Shade{ID: id, Name: line(form.Get("name"), 80), Away: form.Get("away") != ""}
-		eaves, beside := 0.0, planning.Beside{Side: form.Get("side")}
+		beside := planning.Beside{Side: form.Get("side")}
 		if id == "" || form.Has("side") { // a place that cannot be said from a side of the house stays as it is
 			x.Beside = &beside
 		}
 		for name, field := range map[string]*float64{"start": &beside.Start, "distance": &beside.Distance, "width": &beside.Width, "depth": &beside.Depth,
-			"height": &x.Height, "eaves": &eaves, "crown": &x.Crown} {
+			"height": &x.Height, "crown": &x.Crown} {
 			v, err := typed(form.Get(name))
 			if err != nil {
 				return request, "", err
@@ -629,8 +629,10 @@ func solarRequest(r *http.Request) (request planning.Request, message string, er
 				*field = math.Round(*v * 1000) // the page asks for metres
 			}
 		}
-		if eaves != 0 {
-			x.Eaves = &eaves
+		if x.Eaves, err = typed(form.Get("eaves")); err != nil { // empty is a flat roof, 0 one that begins at the ground
+			return request, "", err
+		} else if x.Eaves != nil {
+			*x.Eaves = math.Round(*x.Eaves * 1000)
 		}
 		request.Shade = x
 		return request, "solar.message_next", nil
