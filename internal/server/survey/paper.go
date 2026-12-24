@@ -281,12 +281,18 @@ func outsideLabels(lang string, b *building.Building, record *survey.Sheet, valu
 		}
 	}
 	level := func(point string) string { return point + ", " + i18n.T(lang, "height of the terrain") }
+	outdoors := func(id string) bool { return b.Outside(id) || b.Point(id) == nil && strings.HasPrefix(id, "p-") }
+	label := func(id string) string {
+		if outdoors(id) {
+			return places.Label(id)
+		}
+		return strings.ToUpper(places.Label(id)) // a letter; the sheet keeps names in small ones
+	}
 	return func(key string) string {
 		parts := strings.Split(key, "|")
 		if len(parts) < 3 {
 			return ""
 		}
-		outdoors := func(id string) bool { return b.Outside(id) || b.Point(id) == nil && strings.HasPrefix(id, "p-") }
 		switch kind, one, two := parts[0], parts[1], parts[2]; {
 		case kind == "plot":
 			row := cmp.Or(rows[kind+"|"+one], strings.TrimPrefix(one, "p-"))
@@ -298,14 +304,14 @@ func outsideLabels(lang string, b *building.Building, record *survey.Sheet, valu
 			}
 			return row
 		case kind == "distance" && (outdoors(one) || outdoors(two)):
-			return places.Label(one) + "–" + places.Label(two)
+			return label(one) + "–" + label(two)
 		case kind == "dimension" && two == "depth" && outdoors(one):
-			return places.Label(one) + ", " + i18n.T(lang, "depth")
+			return label(one) + ", " + i18n.T(lang, "depth")
 		case kind == "transfer" && (outdoors(one) || outdoors(two)):
 			if !outdoors(one) {
 				one = two
 			}
-			return level(places.Label(one))
+			return level(label(one))
 		}
 		return ""
 	}
