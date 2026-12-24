@@ -243,7 +243,7 @@ SMTP submission with TLS to a relay the operator chooses. Plain text and HTML th
 
 **Messages of the administration** use the same outbox. Starting one writes a row for each recipient; a background job moves them into the outbox one by one, at most five ahead, with a counter of their own for the day. So the outbox stays short, a stop works at once, and nobody is in the list twice.
 
-- **Order:** the mails of messages are claimed after all others, and one at a time over all replicas, so the other places of the outbox stay free for sign-ins.
+- **Order:** the mails of messages are claimed after all others, and one at a time, so the other places of the outbox stay free for sign-ins.
 - **At most once:** other mails are sent again when the outcome is unknown, because a second sign-in mail does no harm. The mail of a message is marked while the relay has it; when the mark is still there after a restart, or the connection ended after the text and before the answer, it counts as failed.
 - **Asked again before it leaves:** whether the message was stopped, and whether the account is still active and still wants news.
 - **The link that ends news** is random, only its hash is stored, and it can do nothing else. `GET` shows a button. The `POST` reads no cookie and no body, because mail programs send it themselves (RFC 8058), and the answer does not tell whether the link was right.
