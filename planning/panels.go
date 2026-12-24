@@ -47,8 +47,19 @@ type Panels struct {
 	Clearance *float64 `json:"clearance,omitempty" jsonschema:"mm around roof windows, chimneys and dormers, default 200"`
 	TakeAway  [][2]int `json:"take_away,omitempty" jsonschema:"panels to leave out, each as row up the roof and column to the right, as read_plan has them"`
 	PutBack   [][2]int `json:"put_back,omitempty" jsonschema:"places left out before that get their panel again"`
+	Move      *Move    `json:"move,omitempty" jsonschema:"moves single panels. From then on all panels of the field keep their places, also when something else on the roof changes"`
+	Straight  bool     `json:"straight,omitempty" jsonschema:"lay all panels in straight rows again after some were moved. Changing the side, the size or a distance does the same"`
 	Clear     []string `json:"clear,omitempty" jsonschema:"name, power or yield to empty"`
 }
+
+// Move is how far single panels are moved on their side of the roof.
+type Move struct {
+	Panels [][2]int `json:"panels" jsonschema:"the panels to move together, each as row and column, as read_plan has them"`
+	Right  float64  `json:"right,omitempty" jsonschema:"mm to the right for somebody who looks at this side; negative: to the left"`
+	Up     float64  `json:"up,omitempty" jsonschema:"mm up the roof; negative: down"`
+}
+
+const maxMoved = 300 // panels at a time
 
 func (e *editor) findField(id string) (string, *canon.Node, error) {
 	for _, name := range e.names("model/", ".yaml") {
@@ -137,15 +148,24 @@ func (e *editor) panels(p *Panels, done *Done) error {
 	if now.Roof != before.Roof || now.Plane != before.Plane {
 		now.Without = nil // places of another side
 	}
-	if len(p.TakeAway)+len(p.PutBack) > 0 {
+	other := now.Roof != before.Roof || now.Plane != before.Plane || now.Size != before.Size || now.Upright != before.Upright ||
+		now.Gap != before.Gap || now.Edge != before.Edge || now.Clearance != before.Clearance
+	if other || p.Straight {
+		now.Places = nil
+	}
+	if len(p.TakeAway)+len(p.PutBack) > 0 || p.Move != nil {
 		// rows and columns are those the person sees, so the layout has to be the one that is there
-		if now.Roof != before.Roof || now.Plane != before.Plane || now.Size != before.Size || now.Upright != before.Upright ||
-			now.Gap != before.Gap || now.Edge != before.Edge || now.Clearance != before.Clearance {
+		if other || p.Straight || p.Move != nil && len(p.TakeAway)+len(p.PutBack) > 0 {
 			return fault.New(fault.Usage, "take_away", "change the layout first; the panels get new rows and columns with it")
 		}
 		x, f := e.laid(p.ID)
 		if x == nil {
 			return fault.New(fault.Usage, "take_away", "single panels can be left out once the field is there")
+		}
+		if p.Move != nil {
+			if err := e.move(p.Move, x, f, &now); err != nil {
+				return err
+			}
 		}
 		has := func(list []geometry.Panel, at [2]int) int {
 			return slices.IndexFunc(list, func(x geometry.Panel) bool { return x.Row == at[0] && x.Column == at[1] })
@@ -202,6 +222,9 @@ func (e *editor) panels(p *Panels, done *Done) error {
 	if len(now.Without) > 0 {
 		value["without"] = now.Without
 	}
+	if len(now.Places) > 0 {
+		value["places"] = now.Places
+	}
 	if object != nil {
 		node, err := canon.FromValue(value)
 		if err != nil {
@@ -225,6 +248,84 @@ func (e *editor) panels(p *Panels, done *Done) error {
 	}
 	done.Created = []string{id}
 	return e.push(plannedPanels, "elements", field)
+}
+
+// move writes down where all panels of a field are, the moved ones in their new places.
+func (e *editor) move(m *Move, x *geometry.RoofPlane, f *geometry.SolarField, now *building.Panels) error {
+	const farthest = 200_000.0 // mm
+	right, up := math.Round(m.Right), math.Round(m.Up)
+	if !(math.Abs(right) <= farthest && math.Abs(up) <= farthest) || right == 0 && up == 0 {
+		return fault.New(fault.Usage, "move", "say how far the panels move: between 1 mm and 200 m")
+	}
+	if len(m.Panels) == 0 || len(m.Panels) > maxMoved {
+		return fault.New(fault.Usage, "move", "between 1 and %d panels can be moved at a time", maxMoved)
+	}
+	var moving, stay []geometry.Panel
+	for _, at := range m.Panels {
+		if !slices.ContainsFunc(f.Panels, func(p geometry.Panel) bool { return p.Row == at[0] && p.Column == at[1] }) {
+			return fault.New(fault.Ref, "move", "there is no panel in row %d, column %d", at[0], at[1])
+		}
+	}
+	for _, p := range f.Panels {
+		if slices.Contains(m.Panels, [2]int{p.Row, p.Column}) {
+			moving = append(moving, p)
+		} else {
+			stay = append(stay, p)
+		}
+	}
+	now.Places, now.Without = nil, nil
+	for _, p := range stay {
+		now.Places = append(now.Places, x.Place(p))
+	}
+	for _, p := range moving { // together, so they need not be compared with each other
+		at := x.Place(p)
+		at = [2]float64{math.Round((at[0]+right)*10) / 10, math.Round((at[1]+up)*10) / 10}
+		switch o := e.g.Obstructed(f, at, stay); {
+		case o == nil:
+		case o.Panel != nil:
+			return fault.New(fault.Usage, "move", "the panel in row %d, column %d has no room there: it would lie on the one in row %d, column %d, or nearer to it than %g mm",
+				p.Row, p.Column, o.Panel.Row, o.Panel.Column, f.Gap)
+		case o.ID == "":
+			return fault.New(fault.Usage, "move", "the panel in row %d, column %d has no room there: it would lie beyond the edge of the roof, or nearer to it than %g mm", p.Row, p.Column, f.Edge)
+		default:
+			if other := e.b.Element(o.ID); isField(other) {
+				return fault.New(fault.Usage, "move", "the panel in row %d, column %d has no room there: other solar panels lie there (%s)", p.Row, p.Column, called(e.b, o.ID))
+			}
+			return fault.New(fault.Usage, "move", "the panel in row %d, column %d has no room there: it would lie on something else on the roof (%s), or nearer to it than %g mm",
+				p.Row, p.Column, called(e.b, o.ID), f.Clearance)
+		}
+		now.Places = append(now.Places, at)
+	}
+	// a place left out stays empty, unless a panel was moved onto it
+	for _, p := range f.Without {
+		at := x.Place(p)
+		if e.g.Obstructed(f, at, stay) != nil || slices.ContainsFunc(now.Places[len(stay):], func(q [2]float64) bool {
+			return math.Abs(q[0]-at[0]) < f.Size[0]+f.Gap-1 && math.Abs(q[1]-at[1]) < f.Size[1]+f.Gap-1
+		}) {
+			continue
+		}
+		now.Places = append(now.Places, at)
+		now.Without = append(now.Without, [2]float64{math.Round(at[0] + f.Size[0]/2), math.Round(at[1] + f.Size[1]/2)})
+	}
+	byPlace := func(a, b [2]float64) int { return cmp.Or(cmp.Compare(a[1], b[1]), cmp.Compare(a[0], b[0])) }
+	slices.SortFunc(now.Places, byPlace)
+	slices.SortFunc(now.Without, byPlace)
+	return nil
+}
+
+// called is nameOf in every language.
+func called(b *building.Building, id string) i18n.Names {
+	return i18n.Names{"en": nameOf(b, id, "en"), "de": nameOf(b, id, "de")}
+}
+
+// nameOf is what somebody has called an element, or its type in words.
+func nameOf(b *building.Building, id, lang string) string {
+	x := b.Element(id)
+	if x == nil {
+		return id
+	}
+	words := b.Registry.Describe(x.Type, "element").Names
+	return cmp.Or(x.Names[i18n.Language(lang)], value(x.Name), words[i18n.Language(lang)], words["en"], id)
 }
 
 // laid is a field with the plane it lies on.
@@ -317,6 +418,11 @@ type Field struct {
 	KeptFree  []string `json:"kept_free,omitempty"` // what the panels go around
 	Unmet     int      `json:"unmet,omitempty"`     // places left out where there would be no panel anyway
 	Known     bool     `json:"known"`               // false: the roof has no place yet
+	// Fixed is true when single panels were moved: all of them keep their places then.
+	Fixed bool `json:"fixed,omitempty"`
+	// Beyond is true when moved panels no longer keep away from the edge of the roof, On names what else they come too near to.
+	Beyond bool     `json:"beyond,omitempty"`
+	On     []string `json:"on,omitempty"`
 	// Basis says where the measures of the roof come from: survey, plan or assumed. Say it with every number.
 	Basis geometry.Provenance `json:"basis"`
 }
@@ -485,12 +591,15 @@ func fields(b *building.Building, g *geometry.Geometry, lang string, slopes []Sl
 				f.Without = append(f.Without, [2]int{panel.Row, panel.Column})
 			}
 			for _, k := range derived.KeptFree {
-				name := k.ID
-				if e := b.Element(k.ID); e != nil {
-					words := b.Registry.Describe(e.Type, "element").Names
-					name = cmp.Or(e.Names[i18n.Language(lang)], value(e.Name), words[i18n.Language(lang)], words["en"], k.ID)
+				f.KeptFree = append(f.KeptFree, nameOf(b, k.ID, lang))
+			}
+			f.Fixed = len(p.Places) > 0
+			for _, id := range derived.Collides {
+				if id == p.Roof {
+					f.Beyond = true
+				} else {
+					f.On = append(f.On, nameOf(b, id, lang))
 				}
-				f.KeptFree = append(f.KeptFree, name)
 			}
 			if p.Power != nil {
 				all := math.Round(*p.Power*float64(f.Count)) / 1000

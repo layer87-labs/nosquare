@@ -15,6 +15,12 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - A drawing with too many lines for its small picture says so instead of leaving the place empty.
 - Plans of lines and devices name the found lines of their storey, which they do not draw, and say that the floor plan shows them.
 - When nobody measured a size, the card in the 3D view says so below width, depth and height, for example of a piece of furniture that was only placed. "Position: read off a plan" makes clear that the first label is about the place. For devices, such as a socket or a basin, the card does not say yet where their size comes from. `nosquare object view` says it too, `object walls` also when the place on the wall or above the floor is a guess, and the table of `nosquare export csv` has a new column after the height, "Weakest source of width and height". The columns of the properties move one to the right; whoever reads the table by position has to adapt that.
+- Move single solar panels or a whole row on the solar page, on the command line and for AI clients. The distances to the edge, to roof windows, chimneys and other panels hold, and when a place has no room the page says why. After that all panels of the field keep their places; one button lays them in straight rows again.
+- The file format changes for this: planned solar panels may now have `places`. What 0.8.0 does with such a building is under [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback). `geometry.json` keeps its format.
+- A building or a tree next door can be changed. Its place stays when only the height or the name changes.
+- The 3D view marks planned panels that lose a fifth or more of the direct sun with a colour and a cross and says how much, on the server and in `nosquare view`. Without the direction of north it gives no result, and it calls an estimate one.
+- Fixed: on the solar page the N of the north arrow was cut off, the plan under "Sun and shade" left much space empty on a wide screen, and the numbers on long roofs were too small to read.
+- Fixed: the notes about a missing or estimated direction of north began with a small letter.
 
 ## 0.8.0 — 2026-12-24
 

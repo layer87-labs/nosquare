@@ -1,13 +1,13 @@
 package planning
 
 import (
-	"cmp"
 	"fmt"
 	"math"
 	"slices"
 	"strings"
 
 	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/i18n"
@@ -22,7 +22,7 @@ const (
 
 // Shade is a building or a tree next door. It is no part of the building and is counted nowhere.
 type Shade struct {
-	ID      string       `json:"id,omitempty" jsonschema:"one that is there and is replaced by this; empty: a new one"`
+	ID      string       `json:"id,omitempty" jsonschema:"one that is there and is changed: it gets this name and these heights, and keeps its place when none is given; empty: a new one"`
 	Name    string       `json:"name,omitempty" jsonschema:"such as Garage next door; no names of people"`
 	Beside  *Beside      `json:"beside,omitempty" jsonschema:"where it stands, from a side of the house"`
 	Outline [][2]float64 `json:"outline,omitempty" jsonschema:"instead of beside, for a building: its corners, x and y in mm as read_model has them"`
@@ -131,6 +131,23 @@ func (e *editor) shade(s *Shade, done *Done) error {
 	if err := e.checkName(s.Name); err != nil {
 		return err
 	}
+	var object *canon.Node
+	if s.ID != "" {
+		old := e.b.Element(s.ID)
+		if old == nil || old.Shade == nil {
+			return fault.New(fault.Ref, s.ID, "there is no building or tree next door of this id")
+		}
+		var err error
+		if _, object, err = e.findField(s.ID); err != nil {
+			return err
+		}
+		if s.Beside == nil && s.At == nil && len(s.Outline) == 0 || s.Beside != nil && sameBeside(*s.Beside, besideOf(Sides(e.g, ""), old.Shade)) {
+			// the place stays as it is, to the millimetre
+			kept := *s
+			kept.Beside, kept.At, kept.Outline = nil, old.Shade.At, old.Shade.Outline
+			s = &kept
+		}
+	}
 	tree := s.Crown != 0
 	if tree && !(s.Crown > 0 && s.Crown <= 60_000) {
 		return fault.New(fault.Usage, "crown", "a crown is up to 60 m wide")
@@ -201,28 +218,34 @@ func (e *editor) shade(s *Shade, done *Done) error {
 			value["ridge"] = map[bool]string{false: "first", true: "second"}[s.Away]
 		}
 	}
-	id := s.ID
-	if id != "" {
-		if old := e.b.Element(id); old == nil || old.Shade == nil {
-			return fault.New(fault.Ref, id, "there is no building or tree next door of this id")
-		}
-		file, _, err := e.findField(id)
+	if object != nil {
+		node, err := canon.FromValue(value)
 		if err != nil {
 			return err
 		}
-		e.drop(file, "elements", id)
-	} else {
-		all := 0
-		for _, x := range e.b.Elements {
-			if x.Shade != nil {
-				all++
+		object.Set("type", canon.NewString(kind))
+		object.Set("shade", node)
+		old := e.b.Element(s.ID)
+		if _, same := namesOf(old)[s.Name]; !same { // a name that stays keeps its translations
+			object.Delete("names")
+			object.Delete("name")
+			if s.Name != "" {
+				object.Set("name", canon.NewString(s.Name))
 			}
 		}
-		if all >= mostAround {
-			return fault.New(fault.Limit, "shade", "at most %d buildings and trees next door", mostAround)
-		}
-		id = e.next("e-plan-")
+		done.Created = []string{s.ID}
+		return nil
 	}
+	all := 0
+	for _, x := range e.b.Elements {
+		if x.Shade != nil {
+			all++
+		}
+	}
+	if all >= mostAround {
+		return fault.New(fault.Limit, "shade", "at most %d buildings and trees next door", mostAround)
+	}
+	id := e.next("e-plan-")
 	element := map[string]any{"id": id, "type": kind, "shade": value}
 	if s.Name != "" {
 		element["name"] = s.Name
@@ -232,6 +255,65 @@ func (e *editor) shade(s *Shade, done *Done) error {
 		return err
 	}
 	return e.push(aroundFile, "elements", element)
+}
+
+func namesOf(x *building.Element) map[string]bool {
+	result := map[string]bool{}
+	if x.Name != nil {
+		result[*x.Name] = true
+	}
+	for _, name := range x.Names {
+		result[name] = true
+	}
+	return result
+}
+
+// besideOf says where something next door stands in the words in which it is entered, or nil when it is not in line with
+// any side of the house.
+func besideOf(sides []Side, s *building.Shade) *Beside {
+	var best *Beside
+	nearest := math.Inf(1)
+	for _, side := range sides {
+		if side.Length == 0 {
+			continue
+		}
+		along, out := plane.Unit(plane.P2(side.From), plane.P2(side.To)), side.out()
+		in := func(p [2]float64) [2]float64 {
+			d := plane.P2(p).Sub(plane.P2(side.From))
+			return [2]float64{d.Dot(along), d.Dot(out)}
+		}
+		var b Beside
+		var away float64
+		if s.At != nil {
+			at := in(*s.At)
+			b = Beside{Side: side.Letter, Start: math.Round(at[0]), Distance: math.Round(at[1])}
+			away = math.Hypot(at[1], max(0, -at[0], at[0]-side.Length)) // from the wall itself, not from its extension
+			if at[1] < 0 {
+				away += 1e6 // it stands behind this side
+			}
+		} else {
+			if len(s.Outline) != 4 {
+				return nil
+			}
+			p, q, r, o := in(s.Outline[0]), in(s.Outline[1]), in(s.Outline[2]), in(s.Outline[3])
+			const little = 2.0 // mm: corners are rounded
+			level := func(a, b float64) bool { return math.Abs(a-b) <= little }
+			if !(q[0] > p[0] && r[1] > q[1] && level(p[1], q[1]) && level(r[1], o[1]) && level(p[0], o[0]) && level(q[0], r[0])) {
+				continue
+			}
+			b = Beside{Side: side.Letter, Start: math.Round(p[0]), Distance: math.Round(p[1]), Width: math.Round(q[0] - p[0]), Depth: math.Round(o[1] - p[1])}
+			away = math.Abs(p[1])
+		}
+		if best == nil || math.Round(away) < nearest {
+			best, nearest = &b, math.Round(away)
+		}
+	}
+	return best
+}
+
+func sameBeside(a Beside, b *Beside) bool {
+	a.Side = strings.ToUpper(strings.TrimSpace(a.Side))
+	return b != nil && a == *b
 }
 
 func (e *editor) sky(s *Sky) error {
@@ -295,17 +377,23 @@ type Next struct {
 	Name   string  `json:"name"`
 	Tree   bool    `json:"tree,omitempty"`
 	Height float64 `json:"height"` // mm
+	// Unnamed is true when Name is only what it is.
+	Unnamed bool     `json:"unnamed,omitempty"`
+	Crown   float64  `json:"crown,omitempty"` // of a tree
+	Eaves   *float64 `json:"eaves,omitempty"`
+	Away    bool     `json:"away,omitempty"`   // the ridge runs along the second side of the outline
+	Beside  *Beside  `json:"beside,omitempty"` // left out when it is not in line with a side of the house
 }
 
-func around(b *building.Building, lang string) []Next {
+func around(b *building.Building, sides []Side, lang string) []Next {
 	result := []Next{}
 	for _, x := range b.Elements {
 		if x.Shade == nil || x.State == building.Removed {
 			continue
 		}
-		words := b.Registry.Describe(x.Type, "element").Names
-		name := cmp.Or(x.Names[i18n.Language(lang)], value(x.Name), words[i18n.Language(lang)], words["en"])
-		result = append(result, Next{x.ID, name, x.Shade.At != nil, x.Shade.Height})
+		result = append(result, Next{ID: x.ID, Name: nameOf(b, x.ID, lang), Tree: x.Shade.At != nil, Height: x.Shade.Height,
+			Unnamed: x.Names[i18n.Language(lang)] == "" && value(x.Name) == "", Crown: x.Shade.Crown, Eaves: x.Shade.Eaves,
+			Away: x.Shade.Ridge == "second", Beside: besideOf(sides, x.Shade)})
 	}
 	return result
 }
