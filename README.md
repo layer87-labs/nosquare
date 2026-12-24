@@ -49,7 +49,7 @@ cd my-house
 Describe the rooms first: how many corners, which walls have doors and windows. An [AI agent](site/src/content/docs/guide/claude-code.mdx) can do this from a photo of the floor plan, or you do it by hand, as the [guide](site/src/content/docs/guide/first-building.mdx) shows with one kitchen and one door. Then:
 
 ```sh
-nosquare plan                    # a sheet with numbered lengths, to print or to fill in on a tablet
+nosquare plan                    # a sheet with numbered lengths, on paper or as a form
 nosquare obs import filled.pdf   # the values come back in
 nosquare derive                  # computes the building
 nosquare check                   # what contradicts, and which value is the likely culprit
@@ -86,7 +86,7 @@ More under [limits](site/src/content/docs/guide/limits.md).
 
 ## Documentation
 
-| | |
+| Read | About |
 |---|---|
 | [Guide](site/src/content/docs/guide) | how it works, measuring, viewer, drawings, limits |
 | [Why it is the way it is](docs/why.md) | your own AI, no chat, text files |
