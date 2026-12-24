@@ -270,7 +270,7 @@ func (v *standing) surroundings(depth float64, hidden, body shape, cut bool) {
 		}
 		k.At(o.ID)
 		if len(o.Ring) > 0 || o.Type != geometry.TreeType {
-			solids(o.ID, o.Solids)
+			solids(o.ID, m.g.SolidsOf(o))
 			continue
 		}
 		crown, trunk, height := o.Size[0], o.Size[1], o.Size[2]

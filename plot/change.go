@@ -202,7 +202,8 @@ func (c *Change) Name(name string) {
 // Shapes are the ways in which an element of the plot can stand on points.
 var Shapes = map[string]string{
 	"site:lawn": "outline", "site:bed": "outline", "site:terrace": "outline", "site:driveway": "outline", "site:path": "outline",
-	"site:water": "outline", "site:hole": "outline", "site:outbuilding": "outline",
+	"site:water": "outline", "site:hole": "outline", "site:outbuilding": "outline", "site:meadow": "outline",
+	"site:parking": "outline", "site:basin": "outline", "site:raised_bed": "outline", "site:compost": "outline", "site:sandbox": "outline",
 	"site:fence": "line", "site:garden_wall": "line", "site:hedge": "line", "site:gate": "line", "site:trench": "line",
 	"site:tree": "at",
 }
