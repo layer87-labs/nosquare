@@ -274,6 +274,7 @@
   "invitation.role_hand_over": "The building will then be yours. Whoever hands it over can go on making changes.",
   "invitation.accept": "Accept",
   "invitation.decline": "Decline",
+  "invitation.over": "This invitation is no longer valid. If you have already accepted it, just sign in. Otherwise ask the person to invite you again.",
   "invitation.other": "This invitation is for {address}, but you are signed in as {you}. Sign out first.",
   "invitation.sign_in": "Sign in as {address}, and the invitation is accepted. You do not need a password.",
   "log.title": "Activity log",

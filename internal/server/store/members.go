@@ -197,3 +197,9 @@ func (t *Tx) RemoveMember(ctx context.Context, building, account string) error {
 	}
 	return t.one(ctx, `delete from building_members where building_id = $1 and account_id = $2`, building, account)
 }
+
+// WasInvited tells whether a link belongs to an invitation, also to one that is over.
+func (t *Tx) WasInvited(ctx context.Context, tokenHash []byte) (was bool, err error) {
+	err = t.tx.QueryRow(ctx, `select was_invited($1)`, tokenHash).Scan(&was)
+	return was, err
+}

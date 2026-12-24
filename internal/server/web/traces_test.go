@@ -136,8 +136,11 @@ func TestSendAgain(t *testing.T) {
 	for second.To != "grace@example.org" {
 		second = i.nextMail()
 	}
-	if a := i.browser().open(first); a.Status != 404 {
-		t.Errorf("the old link: %d", a.Status)
+	if a := i.browser().open(first); a.Status != 410 || strings.Contains(a.Body, "House") || strings.Contains(a.Body, "admin@") || !strings.Contains(a.Body, "/invitation/stop") {
+		t.Errorf("the old link: %d %s", a.Status, a.Body)
+	}
+	if a := i.browser().get("/invitation?token=" + strings.Repeat("a", 43)); a.Status != 404 {
+		t.Errorf("a made-up link: %d", a.Status)
 	}
 	if a := i.browser().open(second); a.Status != 200 || !strings.Contains(a.Body, "House") {
 		t.Errorf("the new link: %d", a.Status)
@@ -146,9 +149,8 @@ func TestSendAgain(t *testing.T) {
 		t.Errorf("listed %d times", n)
 	}
 	// threat: a button that floods somebody
-	again(owner)
 	if got := again(owner); got != 429 {
-		t.Errorf("the fourth mail of a day: %d", got)
+		t.Errorf("the third mail of a day: %d", got)
 	}
 	// after a no there is no button, and no way around it
 	grace := i.signIn("grace@example.org")
@@ -171,7 +173,7 @@ func TestRefusedMails(t *testing.T) {
 	building, _ := owner.create("House")
 	i.settled()
 	answers := refusing{
-		"none@example.net": &textproto.Error{Code: 550, Msg: "5.1.1 <none@example.net>: Recipient address rejected at mx.internal"},
+		"none@example.net": &textproto.Error{Code: 550, Msg: "5.1.1 <none@example.net>: Recipient address rejected at mx.example.net"},
 		"full@example.net": &textproto.Error{Code: 552, Msg: "5.2.2 mailbox full"},
 		"spam@example.net": &textproto.Error{Code: 554, Msg: "5.7.1 blocked"},
 		"auth@example.net": &textproto.Error{Code: 535, Msg: "5.7.8 authentication failed"},
@@ -196,7 +198,7 @@ func TestRefusedMails(t *testing.T) {
 		}
 	}
 	mails := owner.get("/admin/mails").Body
-	if strings.Contains(page+mails, "mx.internal") {
+	if strings.Contains(page+mails, "mx.example.net") {
 		t.Error("the answer of the server is shown")
 	}
 	if !strings.Contains(mails, "example.net") || strings.Contains(mails, "none@") || !strings.Contains(mails, "Refused by the mail server") {
@@ -242,6 +244,61 @@ func TestNoMoreInvitations(t *testing.T) {
 	i.browser().post("/invitation/stop") // without a link
 	if n := i.count(`select count(*) from no_invitations`); n != 0 {
 		t.Error("somebody without a link has stopped something")
+	}
+}
+
+// Threat: somebody invites, waits for the mail and withdraws, so that nobody can stop it.
+func TestStopAfterWithdrawal(t *testing.T) {
+	i := start(t)
+	owner := i.signIn("admin@example.org")
+	building, _ := owner.create("House")
+	owner.post("/buildings/"+building+"/invitations", "email", "grace@example.org", "role", "viewer")
+	m := i.nextMail()
+	ownerExec(i, `update invitations set revoked_at = now()`)
+	person := i.browser()
+	person.open(m)
+	if a := person.post("/invitation/stop"); a.Location != "/invitation?stopped" || !strings.Contains(person.get(a.Location).Body, "gets no more invitations") {
+		t.Errorf("%d %s", a.Status, a.Location)
+	}
+	if i.count(`select count(*) from no_invitations`) != 1 {
+		t.Error("not stopped")
+	}
+}
+
+// Threat: one account invites an address so often that the invitations of all others are held back.
+func TestOneInviterLeavesRoom(t *testing.T) {
+	i := start(t, open)
+	bad, good := i.signInQuietly("bad@example.org"), i.signInQuietly("good@example.org")
+	hers, _ := bad.create("Hers")
+	house, _ := good.create("House")
+	for day := range 5 {
+		for range 3 {
+			bad.post("/buildings/"+hers+"/invitations", "email", "victim@example.org", "role", "viewer")
+		}
+		if day == 0 || day == 3 {
+			good.post("/buildings/"+house+"/invitations", "email", "victim@example.org", "role", "viewer")
+			i.settled()
+			if got := good.state(house, "victim@example.org"); got != "Handed to the mail server" {
+				t.Errorf("day %d: %s", day+1, got)
+			}
+		}
+		i.settled()
+		ownerExec(i, `update rate_events set at = at - interval '25 hours'`)
+	}
+}
+
+// Threat: the address of somebody who was erased for good stays in the list of mails.
+func TestEraseTakesTheMails(t *testing.T) {
+	i := start(t)
+	boss := i.signIn("admin@example.org")
+	boss.post("/admin/people", "email", "eve@example.org")
+	i.settled()
+	if n := i.count(`select count(*) from mail_outbox where recipient = 'eve@example.org'`); n == 0 {
+		t.Fatal("no mail to begin with")
+	}
+	boss.post("/admin/accounts/"+i.account("eve@example.org")+"/erase", "email", "eve@example.org")
+	if n := i.count(`select count(*) from mail_outbox where recipient = 'eve@example.org'`); n != 0 || strings.Contains(boss.get("/admin/mails").Body, "eve@example.org") {
+		t.Errorf("%d mails are left", n)
 	}
 }
 

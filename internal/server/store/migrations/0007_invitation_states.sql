@@ -43,7 +43,9 @@ begin
   if app_kind() <> 'system' then
     return false;
   end if;
-  update mail_outbox set done_at = now(), result = outcome, reason = why, body = '', html = '' where id = mail returning invitation into about;
+  update mail_outbox set done_at = now(), result = outcome, reason = why, body = '', html = ''
+    where id = mail and not (why = 'late' and done_at is not null) -- another replica may have sent it meanwhile
+    returning invitation into about;
   if not found then
     return false;
   end if;
@@ -63,6 +65,12 @@ $$;
 create function stop_invitations(token bytea) returns void
   language sql security definer set search_path = public, pg_temp as $$
   insert into no_invitations (hash) select address_hash(email) from invitations where token_hash = token on conflict do nothing
+$$;
+
+-- Whether there is an invitation with this link, open or not: whoever holds the link can still say that they want no more.
+create function was_invited(token bytea) returns boolean
+  language sql stable security definer set search_path = public, pg_temp as $$
+  select exists (select from invitations where token_hash = token)
 $$;
 
 -- The same for somebody who is signed in, both ways.
@@ -102,5 +110,42 @@ create function administered_mails(how_many integer, skip integer)
   from mail_outbox o where app_is_admin()
   order by o.created_at desc, o.id desc limit how_many offset skip
 $$;
+
+-- As before, and with them the mails to the address.
+create or replace function erase_account(target uuid) returns boolean
+  language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  one accounts;
+begin
+  if not app_is_admin() then
+    return false;
+  end if;
+  perform close_account_of(target); -- false when that has happened before
+  select * into one from accounts where id = target and closed_at is not null and not is_admin for update;
+  if not found then
+    return false;
+  end if;
+  delete from buildings b where b.deleted_at is not null
+    and exists (select from building_members m where m.building_id = b.id and m.account_id = one.id and m.role = 'owner')
+    and not exists (select from building_members m where m.building_id = b.id and m.account_id <> one.id and m.role = 'owner');
+  delete from access_requests where email = one.email;
+  delete from invitations where email = one.email;
+  delete from mail_outbox where recipient = one.email; -- their states are kept for longer than a day since this version
+  delete from accounts where id = one.id;
+  return true;
+end $$;
+
+create or replace function erase_old() returns void language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if coalesce(app_kind(), '') <> 'system' then
+    raise exception 'only the server itself' using errcode = '42501';
+  end if;
+  delete from buildings where deleted_at < now() - interval '30 days';
+  delete from access_requests where email in (select email from accounts where closed_at < now() - interval '30 days');
+  delete from invitations where email in (select email from accounts where closed_at < now() - interval '30 days');
+  delete from mail_outbox where recipient in (select email from accounts where closed_at < now() - interval '30 days');
+  delete from accounts where closed_at < now() - interval '30 days';
+  delete from audit_log where at < now() - interval '12 months';
+end $$;
 
 revoke execute on all functions in schema public from public;

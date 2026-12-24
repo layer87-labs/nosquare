@@ -9,7 +9,8 @@ Invitations can be followed. The update adds one migration, see [Upgrade and rol
 - Members who may invite see what has become of an invitation: handed to the mail server, refused with a reason, opened, accepted, declined, withdrawn or expired. It can be sent again. The invited person is told on the page that this is seen. There is no tracking pixel.
 - Whoever wants no invitations by mail can say so on the page behind the link or in the account.
 - Administrators see what has become of mails, and whether somebody they have let in has signed in.
-- One address gets at most 3 invitations a day and 7 in 7 days, with or without an account.
+- One address gets at most 3 invitations a day and 7 in 7 days, with or without an account, and at most 2 a day and 3 in 7 days from one inviter.
+- Erasing an account for good also removes its address from the list of mails.
 
 ## 0.5.0 (2026-12-24)
 

@@ -16,7 +16,8 @@ var ErrTooManyInvitations = errors.New("too many invitations")
 // Mails to one address in a day. The second number is for all accounts together: nobody is to be pestered, and still a
 // single account cannot use up the share of the others.
 const (
-	invitationsPerInviter = 3
+	invitationsPerInviter = 2
+	invitationsPerWeek    = 3 // of one inviter to one address; the outbox lets 7 through for all together
 	invitationsPerAddress = 10
 	invitationsPerNetwork = 30 // of everybody in it
 )
@@ -31,10 +32,12 @@ func (s *Service) Invite(ctx context.Context, by store.Actor, origin store.Origi
 		if id, err = tx.Invite(ctx, building, email, role, store.Hash(secret), InvitationValid, s.Config.Limits.Members); err != nil {
 			return err
 		}
+		own := store.Weekly + addressBucket("invited-by-"+account, email)
 		ok, err := tx.Allow(ctx,
 			store.Rate{Bucket: "invite:" + account, Limit: s.Config.Limits.InvitationsPerDay, Window: 24 * time.Hour},
 			store.Rate{Bucket: "invite-network:" + origin.Network, Limit: invitationsPerNetwork, Window: 24 * time.Hour},
-			store.Rate{Bucket: addressBucket("invited-by-"+account, email), Limit: invitationsPerInviter, Window: 24 * time.Hour},
+			store.Rate{Bucket: own, Limit: invitationsPerInviter, Window: 24 * time.Hour},
+			store.Rate{Bucket: own, Limit: invitationsPerWeek, Window: 7 * 24 * time.Hour},
 			store.Rate{Bucket: addressBucket("invited", email), Limit: invitationsPerAddress, Window: 24 * time.Hour})
 		if err != nil {
 			return err

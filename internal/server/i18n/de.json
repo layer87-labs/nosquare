@@ -274,6 +274,7 @@
   "invitation.role_hand_over": "Das Gebäude gehört dann dir. Wer es dir übergibt, kann es weiter ändern.",
   "invitation.accept": "Annehmen",
   "invitation.decline": "Ablehnen",
+  "invitation.over": "Diese Einladung gilt nicht mehr. Hast du sie schon angenommen, melde dich einfach an. Sonst bitte die Person, dich noch einmal einzuladen.",
   "invitation.other": "Diese Einladung gilt für {address}, du bist aber als {you} angemeldet. Melde dich zuerst ab.",
   "invitation.sign_in": "Melde dich als {address} an, damit ist die Einladung angenommen. Ein Passwort brauchst du nicht.",
   "log.title": "Protokoll",

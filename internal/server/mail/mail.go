@@ -184,9 +184,11 @@ func Reason(err error) string {
 	switch {
 	case reply.Code == 530 || reply.Code == 534 || reply.Code == 535 || reply.Code == 538:
 		return ReasonRelay
+	case class == "5.1.7" || class == "5.1.8" || class == "5.7.8" || class == "5.7.60": // about the sender, so our fault
+		return ReasonRelay
 	case strings.HasPrefix(class, "5.1."):
 		return "address"
-	case class == "5.2.2" || reply.Code == 552:
+	case class == "5.2.2" || reply.Code == 552 && !strings.HasPrefix(class, "5."):
 		return "full"
 	case strings.HasPrefix(class, "5.7.") || reply.Code == 554:
 		return "unwanted"

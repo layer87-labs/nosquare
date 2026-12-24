@@ -94,7 +94,7 @@ func TestInvitation(t *testing.T) {
 	if a := grace.post(offer, "action", "accept"); a.Status != 404 {
 		t.Errorf("a second time: %d", a.Status)
 	}
-	if a := i.browser().open(m); a.Status != 404 {
+	if a := i.browser().open(m); a.Status != 410 || strings.Contains(a.Body, "House") {
 		t.Errorf("the used link: %d", a.Status)
 	}
 }
@@ -152,7 +152,7 @@ func TestWithdrawnInvitation(t *testing.T) {
 	if a := owner.api("DELETE", "/buildings/"+building+"/invitations/"+id, nil); a.Status != 204 {
 		t.Fatalf("%d %s", a.Status, a.Body)
 	}
-	if a := i.browser().open(m); a.Status != 404 {
+	if a := i.browser().open(m); a.Status != 410 || strings.Contains(a.Body, "House") {
 		t.Errorf("link: %d", a.Status)
 	}
 	i.browser().post("/sign-in", "email", "grace@example.org")
@@ -273,14 +273,14 @@ func TestInvitationLimits(t *testing.T) {
 	invite := func(email string) answer {
 		return owner.api("POST", "/buildings/"+building+"/invitations", []byte(`{"email": "`+email+`", "role": "viewer"}`), "Content-Type", jsonType)
 	}
-	for n, want := range []int{201, 201, 201, 429} {
+	for n, want := range []int{201, 201, 429} {
 		if a := invite("grace@example.org"); a.Status != want {
 			t.Errorf("invitation %d of one address: %d, want %d", n+1, a.Status, want)
 		}
 	}
-	for n, want := range []int{201, 201, 429} {
+	for n, want := range []int{201, 201, 201, 429} {
 		if a := invite(fmt.Sprintf("p%d@example.org", n)); a.Status != want {
-			t.Errorf("invitation %d of the account: %d, want %d %s", n+4, a.Status, want, a.Body)
+			t.Errorf("invitation %d of the account: %d, want %d %s", n+3, a.Status, want, a.Body)
 		}
 	}
 	if n := i.count(`select count(*) from mail_outbox where kind = 'invitation'`); n != 5 {

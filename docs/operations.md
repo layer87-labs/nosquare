@@ -213,7 +213,7 @@ One network is a /24 for IPv4 and a /48 for IPv6 here, the network around it a /
 | Requests for sign-in mails | ten times the hourly number from one network and five times that from the network around it, after that 429; browsers that have signed in before do not count |
 | Sign-in mails to one address | 3 in 15 minutes and 10 a day from one network, 15 a day from everywhere. After that 10 more, but only for networks somebody has signed in from before. Browsers that have signed in before: 12 a day together |
 | Mails to an address without an account | 5 a day, 10 in 7 days |
-| Invitations to one address, with or without an account | 3 a day, 7 in 7 days, from everybody together; none when the address has asked for that |
+| Invitations to one address, with or without an account | 3 a day, 7 in 7 days, from everybody together, of these 2 a day and 3 in 7 days from one inviter; none when the address has asked for that |
 | New accounts | see `NOSQUARE_LIMIT_NEW_ACCOUNTS_PER_DAY` |
 | Invitations | 20 a day per account, 30 per network |
 | Storage | an account has 10 MB on its first day and 50 MB after 30 days; when four fifths of the instance are full, accounts that young cannot store anything more |
@@ -270,6 +270,8 @@ What remains, and what to do then:
 
 **Handed over is not read.** The states come from the answers of your mail relay. Most relays take every mail and find out later that an address does not exist; the bounce then arrives in the mailbox of `NOSQUARE_MAIL_FROM`, and Nosquare does not know of it. Look there now and then, or use an address that somebody reads. There is no tracking pixel; "invitation opened" is noted when somebody moves a mouse, touches the screen or presses a key on the page of the invitation, or signs in from there. Programs of mail providers that open links do none of this as a rule.
 
+**No more invitations:** whoever has the mail can stop invitations to their address, and take that back in their account. For somebody who has no account and wants them again, the owner of the database runs `delete from no_invitations where hash = address_hash('the address in small letters')`.
+
 ## Backup and restore
 
 Back up the database, nothing else. Restored sessions and sign-in links would work again, so remove them. Backups hold personal data and floor plans: encrypt them, and delete them after a time you can name in the privacy notice.
@@ -298,7 +300,7 @@ Physical backups with write-ahead logs (CloudNativePG, pgBackRest) work as well;
 
 **Rollback:** set the old digest again. One release back always works, because migrations of a release keep what the one before needs. There are no migrations backwards; further back means restoring a backup. Results of the computation belong to a version of the core and are computed again on demand.
 
-**From 0.5.0 to 0.5.1:** no setting has to change. One migration adds columns, a table and functions; nothing is rewritten. What became of mails before the upgrade is only partly known. After a rollback to 0.5.0, invitations go out again to addresses that want none.
+**From 0.5.0 to 0.5.1:** no setting has to change. One migration adds columns, a table and functions; nothing is rewritten. What became of mails before the upgrade is only partly known; an invitation whose mail an old replica sends during the update stays at "waiting". After a rollback to 0.5.0, invitations go out again to addresses that want none.
 
 **From 0.4.1 to 0.5.0:** no setting has to change. Two migrations add columns, a table and functions; nothing is rewritten. New limits hold for every instance: all buildings together may take up 2 GB (`NOSQUARE_LIMIT_TOTAL_BYTES`), so set it before the upgrade if yours holds more, and mails to addresses without an account stop at half of the mails of a day. After a rollback to 0.4.1 the old administration page works again; an administrator still cannot be locked, which it answers with "not found". Go back to `NOSQUARE_REGISTRATION=request` before a rollback: 0.4.1 has none of the limits for an open instance.
 

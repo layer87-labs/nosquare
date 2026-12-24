@@ -244,6 +244,7 @@ func (s *Server) stopInvitations(w http.ResponseWriter, r *http.Request, c *call
 type invitationData struct {
 	Offer   store.Offer
 	Stopped bool
+	Over    bool // no longer open
 	Mine    bool // whether the person who is signed in is the one who was invited
 	Next    string
 }
@@ -312,11 +313,19 @@ func (s *Server) invitationPage(w http.ResponseWriter, r *http.Request, c *call)
 	hash := store.Hash(token)
 	data := invitationData{Stopped: r.URL.Query().Has("stopped"), Next: acceptPath + hex.EncodeToString(hash)}
 	if err := s.Store.As(r.Context(), store.Anonymous, func(tx *store.Tx) (err error) {
-		data.Offer, err = tx.OfferByToken(r.Context(), hash)
+		if data.Offer, err = tx.OfferByToken(r.Context(), hash); errors.Is(err, store.ErrNotFound) {
+			if data.Over, err = tx.WasInvited(r.Context(), hash); err == nil && !data.Over {
+				return store.ErrNotFound
+			}
+		}
 		return err
 	}); err != nil {
 		s.setCookie(w, inviteCookie, "", 0)
 		return err
+	}
+	if data.Over { // neither the building nor who has invited is shown any more, only the way to stop it
+		s.render(w, c, http.StatusGone, "invitation", "invitation.title", data)
+		return nil
 	}
 	if data.Mine = c.person != nil && c.person.Email == data.Offer.Email; data.Mine {
 		if err := s.opened(r.Context(), hash); err != nil { // no scanner is signed in

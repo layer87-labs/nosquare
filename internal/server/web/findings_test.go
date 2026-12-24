@@ -124,7 +124,7 @@ func TestAddressIsNotBlockedForOthers(t *testing.T) {
 	building, _ := owner.create("House")
 	mallory := i.person("mallory@example.org")
 	hers, _ := mallory.create("M")
-	for n, want := range []int{201, 201, 201, 429} {
+	for n, want := range []int{201, 201, 429} {
 		if a := mallory.invite(hers, "grace@example.org", "viewer"); a.Status != want {
 			t.Errorf("invitation %d: %d, want %d", n+1, a.Status, want)
 		}
