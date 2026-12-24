@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/tls"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -108,10 +109,25 @@ func (s SMTP) compose(m Message, now time.Time) []byte {
 	} else {
 		parts := multipart.NewWriter(&body) // its random boundary cannot turn up in quoted-printable text
 		// the last part is the preferred one
-		for _, part := range [][2]string{{"text/plain", m.Body}, {"text/html", m.HTML}} {
-			w, _ := parts.CreatePart(textproto.MIMEHeader{ // a buffer takes everything
-				"Content-Type": {part[0] + "; charset=utf-8"}, "Content-Transfer-Encoding": {"quoted-printable"}})
-			encode(w, part[1])
+		writeText(parts, "text/plain", m.Body)
+		if !strings.Contains(m.HTML, "cid:"+LogoID) {
+			writeText(parts, "text/html", m.HTML)
+		} else {
+			var together bytes.Buffer
+			related := multipart.NewWriter(&together)
+			writeText(related, "text/html", m.HTML)
+			w, _ := related.CreatePart(textproto.MIMEHeader{ // a buffer takes everything
+				"Content-Type": {"image/png"}, "Content-Transfer-Encoding": {"base64"},
+				"Content-Id": {"<" + LogoID + ">"}, "Content-Disposition": {`inline; filename="logo.png"`}})
+			for encoded := base64.StdEncoding.EncodeToString(logo); encoded != ""; {
+				n := min(76, len(encoded))
+				_, _ = io.WriteString(w, encoded[:n]+"\r\n")
+				encoded = encoded[n:]
+			}
+			_ = related.Close()
+			w, _ = parts.CreatePart(textproto.MIMEHeader{"Content-Type": {mime.FormatMediaType("multipart/related",
+				map[string]string{"boundary": related.Boundary(), "type": "text/html"})}})
+			_, _ = w.Write(together.Bytes())
 		}
 		_ = parts.Close()
 		contentType, encoding = mime.FormatMediaType("multipart/alternative", map[string]string{"boundary": parts.Boundary()}), ""
@@ -134,6 +150,12 @@ func (s SMTP) compose(m Message, now time.Time) []byte {
 	out.WriteString("\r\n")
 	out.Write(body.Bytes())
 	return out.Bytes()
+}
+
+func writeText(parts *multipart.Writer, kind, text string) {
+	w, _ := parts.CreatePart(textproto.MIMEHeader{ // a buffer takes everything
+		"Content-Type": {kind + "; charset=utf-8"}, "Content-Transfer-Encoding": {"quoted-printable"}})
+	encode(w, text)
 }
 
 func encode(w io.Writer, text string) {

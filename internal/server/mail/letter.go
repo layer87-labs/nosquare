@@ -4,7 +4,9 @@ import (
 	_ "embed"
 	"html/template"
 	"regexp"
+	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/layer87-labs/nosquare/internal/server/config"
@@ -54,14 +56,30 @@ type block struct {
 
 type view struct {
 	Language, Subject, Preview, Instance, Host, Home string
-	Button, Link, CopyLink                           string
+	Button, Link, CopyLink, Heading                  string
+	Notes                                            []string
 	Imprint, ImprintURL, Privacy, PrivacyURL         string
 	Blocks                                           []block
 }
 
+// LogoID is the Content-ID under which the logo travels with the HTML.
+const LogoID = "logo@nosquare"
+
+//go:embed logo.png
+var logo []byte
+
+var months = [12]string{"mail.month.1", "mail.month.2", "mail.month.3", "mail.month.4", "mail.month.5", "mail.month.6",
+	"mail.month.7", "mail.month.8", "mail.month.9", "mail.month.10", "mail.month.11", "mail.month.12"}
+
+// Day writes a date the way people do: "1 January 2027".
+func Day(language string, t time.Time) string {
+	t = t.UTC()
+	return i18n.T(language, "mail.date", "day", strconv.Itoa(t.Day()), "month", i18n.T(language, months[t.Month()-1]), "year", strconv.Itoa(t.Year()))
+}
+
 // Write makes a mail. The pairs fill the placeholders of the texts, as in i18n.T; "instance" and "host" are filled in
 // here. Both parts come from the same text of the catalogue, so they cannot drift apart, and only that text decides
-// where the button and the code are: a value never does.
+// what is the heading, where the button and the code are and what is small print: a value never does.
 func Write(c *config.Config, language string, kind Kind, pairs ...string) Letter {
 	language = i18n.Known(language)
 	name := clean(c.InstanceName, maxName)
@@ -84,51 +102,77 @@ func Write(c *config.Config, language string, kind Kind, pairs ...string) Letter
 		all = append(all, "{"+pairs[i]+"}", value)
 	}
 	fill := strings.NewReplacer(all...).Replace
-	body, _ := i18n.Lookup(language, kind.body)
-	var lines []string
+
+	// "# " is the heading, "> " small print, a line "{link}" the button, "{code}" the code
+	raw, _ := i18n.Lookup(language, kind.body)
+	var text, lines []string
+	var notes []string
+	small, afterCode := false, ""
 	paragraph := func() {
-		if len(lines) > 0 {
-			v.Blocks = append(v.Blocks, block{Text: fill(strings.Join(lines, " "))})
-			lines = nil
+		if len(lines) == 0 {
+			return
 		}
+		said := fill(strings.Join(lines, " "))
+		if small {
+			notes = append(notes, said)
+		} else {
+			v.Blocks = append(v.Blocks, block{Text: said})
+		}
+		if code != "" && !small && afterCode == "" && len(v.Blocks) > 1 && v.Blocks[len(v.Blocks)-2].Code != "" {
+			afterCode = said
+		}
+		lines, small = nil, false
 	}
-	for line := range strings.SplitSeq(body, "\n") {
-		before, after, isCode := strings.Cut(line, "{code}")
+	for line := range strings.SplitSeq(strings.TrimRight(raw, "\n"), "\n") {
+		if rest, ok := strings.CutPrefix(line, "# "); ok {
+			v.Heading = fill(rest)
+			text = append(text, v.Heading)
+			continue
+		}
+		if rest, ok := strings.CutPrefix(line, "> "); ok {
+			paragraph()
+			line, small = rest, true
+		}
+		before, _, isCode := strings.Cut(line, "{code}")
 		switch {
 		case line == "":
 			paragraph()
+			text = append(text, "")
 		case line == "{link}":
 			paragraph()
 			v.Blocks = append(v.Blocks, block{Button: true})
+			text = append(text, v.Button+": "+fill(line))
 		case isCode:
 			lines = append(lines, strings.TrimSpace(before))
 			paragraph()
 			v.Blocks = append(v.Blocks, block{Code: code})
-			if after = strings.TrimSpace(after); after != "" {
-				lines = append(lines, after)
-			}
+			text = append(text, fill(line))
 		default:
 			lines = append(lines, line)
+			text = append(text, fill(line))
 		}
 	}
 	paragraph()
-	if len(v.Blocks) > 1 {
-		v.Preview = v.Blocks[1].Text // the first is the greeting
+	v.Notes = notes
+	// What an inbox shows beside the subject, also on a locked screen. Never the code: whoever has asked for it in their own
+	// browser and reads it there could sign in as the person it was sent to.
+	v.Preview = afterCode
+	for _, b := range v.Blocks {
+		if v.Preview == "" {
+			v.Preview = b.Text
+		}
 	}
 
-	l := Letter{Language: language, Subject: fill(i18n.T(language, kind.subject)), Body: fill(body)}
+	l := Letter{Language: language, Subject: fill(i18n.T(language, kind.subject)), Body: strings.Join(text, "\n") + "\n"}
 	v.Subject = l.Subject
-	footer := ""
+	l.Body += "\n-- \n" + name + ", " + c.BaseURL.String() + "\n"
 	if c.ImprintURL != "" {
 		v.Imprint, v.ImprintURL = i18n.T(language, "mail.imprint"), c.ImprintURL
-		footer += v.Imprint + ": " + v.ImprintURL + "\n"
+		l.Body += v.Imprint + ": " + v.ImprintURL + "\n"
 	}
 	if c.PrivacyURL != "" {
 		v.Privacy, v.PrivacyURL = i18n.T(language, "mail.privacy"), c.PrivacyURL
-		footer += v.Privacy + ": " + v.PrivacyURL + "\n"
-	}
-	if footer != "" {
-		l.Body += "\n-- \n" + footer
+		l.Body += v.Privacy + ": " + v.PrivacyURL + "\n"
 	}
 	var out strings.Builder
 	if err := page.Execute(&out, v); err == nil { // without it the mail is still complete as text
