@@ -21,3 +21,7 @@ WARNING: there is no network policy. Every pod of the cluster reaches the pages,
 
 WARNING: networkPolicy.ingressFrom is empty. Every pod of the cluster can go around the proxy.
 {{- end }}
+{{- if or .Values.serviceMonitor .Values.networkPolicy.metricsFrom }}
+
+serviceMonitor and networkPolicy.metricsFrom are ignored, there is no /metrics any more. Set telemetry.endpoint instead and remove them.
+{{- end }}

@@ -16,10 +16,6 @@ spec:
       {{- with $p.ingressFrom }}
       from: {{- toYaml . | nindent 8 }}
       {{- end }}
-    {{- with $p.metricsFrom }}
-    - ports: [{port: ops}]
-      from: {{- toYaml . | nindent 8 }}
-    {{- end }}
   egress:
     - ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
       {{- with $p.dns.to }}
@@ -32,6 +28,12 @@ spec:
     {{- if .Values.smtp.host }}
     - ports: [{port: {{ .Values.smtp.port }}}]
       {{- with $p.smtp.to }}
+      to: {{- toYaml . | nindent 8 }}
+      {{- end }}
+    {{- end }}
+    {{- if .Values.telemetry.endpoint }}
+    - ports: [{port: {{ $p.telemetry.port }}}]
+      {{- with $p.telemetry.to }}
       to: {{- toYaml . | nindent 8 }}
       {{- end }}
     {{- end }}

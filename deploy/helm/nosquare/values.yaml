@@ -25,6 +25,16 @@ smtp:
   from: ""      # sender, such as: nosquare <nosquare@example.org>
   secret: ""    # existing Secret with the keys username and password; empty for a relay without a login
 
+# Metrics and traces are pushed by OpenTelemetry to a collector. Without an endpoint nothing is sent.
+telemetry:
+  endpoint: ""    # OTLP endpoint of the collector, such as http://collector.monitoring:4318
+  protocol: http/protobuf # http/protobuf (port 4318) or grpc (port 4317)
+  headersSecret: {name: "", key: headers} # existing Secret with OTEL_EXPORTER_OTLP_HEADERS, such as a token
+  serviceName: "" # default: nosquare
+  resourceAttributes: {} # further attributes of the resource, such as deployment.environment.name
+  sampler: ""     # OTEL_TRACES_SAMPLER, such as parentbased_traceidratio
+  samplerArg: ""  # OTEL_TRACES_SAMPLER_ARG, such as "0.1"
+
 # Classic Ingress. Uploads need a body size of 5 MB and time-outs of 120 s at the proxy, see the README of the chart.
 ingress:
   enabled: false  # create an Ingress for the host of baseURL
@@ -84,18 +94,13 @@ serviceAccount:
 networkPolicy:
   enabled: true # deny everything but what is listed here
   ingressFrom: [] # who may reach the pages: your ingress controller; required with ingress or httpRoute, empty: everybody
-  metricsFrom: []  # who may read /metrics on port 9090; empty: nobody
   database: {to: [], port: 5432} # where the database is, as NetworkPolicy peers; empty: any address on that port
   smtp: {to: []}   # where the mail relay is; empty: any address on smtp.port
   dns: {to: []}    # where DNS is; empty: any address on port 53
+  telemetry: {to: [], port: 4318} # where the collector is, used with telemetry.endpoint; empty: any address on that port
   https: true      # HTTPS to public addresses, for the metadata documents of AI clients
   extraEgress: []  # further egress rules, as in a NetworkPolicy
   migration: false # a policy for the migration job too, for namespaces that deny everything
-
-serviceMonitor:
-  enabled: false # for the Prometheus operator
-  labels: {}     # labels your Prometheus selects by
-  interval: 60s  # how often it reads
 
 annotations: {}     # annotations of the Deployment
 podAnnotations: {}  # annotations of the server pods

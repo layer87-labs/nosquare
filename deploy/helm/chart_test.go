@@ -163,7 +163,7 @@ func TestServerNeverGetsTheOwner(t *testing.T) {
 	}
 }
 
-// Port 9090 has no way in from outside, and the network policy lets nobody in unless named.
+// Port 9090 is for the kubelet alone: no Service, no route, no hole in the network policy.
 func TestOpsPortStaysInside(t *testing.T) {
 	for _, set := range sets {
 		all := objects(t, values(set)...)
@@ -174,15 +174,55 @@ func TestOpsPortStaysInside(t *testing.T) {
 			}
 		}
 		for _, o := range byKind(all, "Service") {
-			ports := list(at(o, "spec", "ports"))
-			if at(o, "metadata", "name") == "test-nosquare" && (len(ports) != 1 || at(ports[0], "targetPort") != "http") {
-				t.Errorf("%s: the Service of the pages has %v", set, ports)
+			if ports := list(at(o, "spec", "ports")); len(ports) != 1 || at(ports[0], "targetPort") != "http" {
+				t.Errorf("%s: the Service %v has %v", set, at(o, "metadata", "name"), ports)
 			}
 		}
 	}
 	policy := byKind(objects(t, values("minimal")...), "NetworkPolicy")[0]
 	if rules := list(at(policy, "spec", "ingress")); len(rules) != 1 || at(list(at(rules[0], "ports"))[0], "port") != "http" {
-		t.Errorf("without metricsFrom only the pages are open, got %v", rules)
+		t.Errorf("only the pages are open, got %v", rules)
+	}
+}
+
+// OpenTelemetry is configured by its standard variables, only when there is somewhere to send to.
+func TestTelemetry(t *testing.T) {
+	variables := func(args []string) map[string]any {
+		found := map[string]any{}
+		for _, e := range list(at(list(at(byKind(objects(t, args...), "Deployment")[0], "spec", "template", "spec", "containers"))[0], "env")) {
+			if name, _ := at(e, "name").(string); strings.HasPrefix(name, "OTEL_") {
+				if found[name] = at(e, "value"); found[name] == nil {
+					found[name] = at(e, "valueFrom", "secretKeyRef", "name")
+				}
+			}
+		}
+		return found
+	}
+	if got := variables(values("minimal")); len(got) != 0 {
+		t.Errorf("without an endpoint: %v", got)
+	}
+	got := variables(values("complete"))
+	for name, want := range map[string]string{
+		"OTEL_EXPORTER_OTLP_ENDPOINT": "http://collector.monitoring:4317",
+		"OTEL_EXPORTER_OTLP_PROTOCOL": "grpc",
+		"OTEL_EXPORTER_OTLP_HEADERS":  "nosquare-telemetry",
+		"OTEL_SERVICE_NAME":           "buildings",
+		"OTEL_RESOURCE_ATTRIBUTES":    "deployment.environment.name=production,service.namespace=web",
+		"OTEL_TRACES_SAMPLER":         "parentbased_traceidratio",
+		"OTEL_TRACES_SAMPLER_ARG":     "0.1",
+	} {
+		if got[name] != want {
+			t.Errorf("%s is %v, want %s", name, got[name], want)
+		}
+	}
+}
+
+// Values of charts before this one still install.
+func TestIgnoredValuesStillInstall(t *testing.T) {
+	all := objects(t, append(values("minimal"), "--set", "serviceMonitor.enabled=true", "--set", "serviceMonitor.interval=30s",
+		"--set", "networkPolicy.metricsFrom[0].namespaceSelector.matchLabels.name=monitoring")...)
+	if len(byKind(all, "ServiceMonitor")) != 0 {
+		t.Error("a ServiceMonitor without /metrics")
 	}
 }
 
@@ -388,8 +428,10 @@ func TestSchemaHasEveryValue(t *testing.T) {
 		t.Fatal(err)
 	}
 	var known []string
-	for name := range at(schema, "properties").(object) {
-		known = append(known, name)
+	for name, property := range at(schema, "properties").(object) {
+		if at(property, "deprecated") != true {
+			known = append(known, name)
+		}
 	}
 	used := []string{"global"}
 	for _, v := range settings(t) {

@@ -100,7 +100,12 @@
       "properties": {
         "enabled": {"type": "boolean"},
         "ingressFrom": {"$ref": "#/$defs/list"},
-        "metricsFrom": {"$ref": "#/$defs/list"},
+        "metricsFrom": {"$ref": "#/$defs/list", "deprecated": true, "description": "ignored: there is no /metrics any more"},
+        "telemetry": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"to": {"$ref": "#/$defs/list"}, "port": {"$ref": "#/$defs/port"}}
+        },
         "database": {
           "type": "object",
           "additionalProperties": false,
@@ -113,10 +118,27 @@
         "migration": {"type": "boolean"}
       }
     },
-    "serviceMonitor": {
+    "serviceMonitor": {"$ref": "#/$defs/object", "deprecated": true, "description": "ignored: metrics are pushed, see telemetry"},
+    "telemetry": {
       "type": "object",
       "additionalProperties": false,
-      "properties": {"enabled": {"type": "boolean"}, "labels": {"$ref": "#/$defs/map"}, "interval": {"type": "string"}}
+      "properties": {
+        "endpoint": {"type": "string", "pattern": "^$|^https?://[^ /]+"},
+        "protocol": {"enum": ["http/protobuf", "grpc"]},
+        "headersSecret": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"name": {"type": "string"}, "key": {"type": "string", "minLength": 1}}
+        },
+        "serviceName": {"type": "string"},
+        "resourceAttributes": {
+          "type": ["object", "null"],
+          "propertyNames": {"pattern": "^[^,= ]+$"},
+          "additionalProperties": {"type": "string", "pattern": "^[^,]*$"}
+        },
+        "sampler": {"type": "string"},
+        "samplerArg": {"type": "string"}
+      }
     },
     "annotations": {"$ref": "#/$defs/map"},
     "podAnnotations": {"$ref": "#/$defs/map"},

@@ -13,21 +13,6 @@ spec:
     app.kubernetes.io/component: server
   ports:
     - {name: http, port: {{ .Values.service.port }}, targetPort: http}
----
-# For the metrics only. No ingress or route may point here.
-apiVersion: v1
-kind: Service
-metadata:
-  name: {{ include "nosquare.name" . }}-ops
-  labels:
-    {{- include "nosquare.labels" . | nindent 4 }}
-    app.kubernetes.io/component: ops
-spec:
-  selector:
-    {{- include "nosquare.selector" . | nindent 4 }}
-    app.kubernetes.io/component: server
-  ports:
-    - {name: ops, port: 9090, targetPort: ops}
 {{- if and .Values.podDisruptionBudget.enabled (gt (int .Values.replicas) 1) }}
 ---
 apiVersion: policy/v1

@@ -87,16 +87,15 @@ ingress:
   annotations: {nginx.ingress.kubernetes.io/proxy-body-size: 5m}   # ingress-nginx accepts 1 MB otherwise
 networkPolicy:
   ingressFrom: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}}]
-  metricsFrom: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}}]
   database: {to: [{podSelector: {matchLabels: {app: database}}}], port: 5432}
 ```
 
 | Object | When |
 |---|---|
-| Deployment, two Services (`<name>`, `<name>-ops`), ServiceAccount | always |
+| Deployment, Service, ServiceAccount | always |
 | Job `<name>-migrate` | before every install and upgrade, as a hook. Argo CD runs it as PreSync. Database and secrets have to exist before that, so with Argo CD they belong into an earlier application or an earlier sync wave of PreSync hooks |
 | NetworkPolicy | unless switched off |
-| Ingress or HTTPRoute, ServiceMonitor | when enabled |
+| Ingress or HTTPRoute | when enabled |
 | PodDisruptionBudget | with more than one replica |
 
 The policy lets out DNS, the database, the mail relay and HTTPS to public addresses. HTTPS is only needed to fetch the metadata documents of AI clients; switch `networkPolicy.https` off when nobody connects one. In a namespace that denies everything, set `networkPolicy.migration: true` so that the migration job reaches DNS and the database.

@@ -9,11 +9,13 @@ The Helm chart is hardened and documented, see [its README](deploy/helm/nosquare
 - The chart now checks the values. A key it does not know, such as a typo, stops the upgrade with a message that names it.
 - `settings.NOSQUARE_DATABASE_URL`, `NOSQUARE_DATABASE_OWNER_URL` and `NOSQUARE_SMTP_PASSWORD` are refused: passwords belong into Secrets.
 - `httpRoute.enabled` without `httpRoute.parentRefs` is refused; such a route belonged to no Gateway.
+- The ServiceMonitor and the Service `<name>-ops` are gone. `serviceMonitor` and `networkPolicy.metricsFrom` are ignored: set `telemetry.endpoint` and `networkPolicy.telemetry` instead.
 
 New:
 
 - The server has a ServiceAccount of its own without rights or token, a startup probe, and on Kubernetes 1.30 or later keeps serving for 5 seconds while it leaves the Service.
 - Released charts name their image by digest.
+- `telemetry` configures OpenTelemetry.
 - New values: `serviceAccount`, `podDisruptionBudget`, `topologySpreadConstraints`, `shutdownDelaySeconds`, `annotations`, `extraEnv`, `extraVolumes`, `extraVolumeMounts`, `httpRoute.annotations`, `networkPolicy.dns`, `networkPolicy.extraEgress`, `networkPolicy.migration`.
 - The migration job runs on the same nodes as the server (`nodeSelector`, `tolerations`, `affinity`, `priorityClassName`).
 - Fixed: a large number in `settings`, such as a limit in bytes, reached the server as `1.073741824e+10`, which it refuses.

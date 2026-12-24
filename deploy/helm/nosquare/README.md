@@ -61,7 +61,6 @@ ingress:
     nginx.ingress.kubernetes.io/proxy-send-timeout: "120"
 networkPolicy:
   ingressFrom: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}}]
-  metricsFrom: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}}]
   database: {to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: database}}}], port: 5432}
 ```
 
@@ -83,6 +82,18 @@ httpRoute:
 
 The Gateway holds the certificate. Both kinds of routing are off unless you switch one on.
 
+### Metrics and traces
+
+The server pushes both by OpenTelemetry (OTLP) to your collector. Without an endpoint nothing is sent.
+
+```yaml
+telemetry:
+  endpoint: http://collector.monitoring:4318
+  headersSecret: {name: nosquare-telemetry, key: headers}   # only if the collector wants a token
+networkPolicy:
+  telemetry: {to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}}], port: 4318}
+```
+
 ### A database with its own certificate authority
 
 ```yaml
@@ -95,8 +106,8 @@ extraVolumeMounts: [{name: ca, mountPath: /etc/ca, readOnly: true}]
 
 - Runs under the Pod Security standard `restricted`: user 65532, read-only root file system, all capabilities dropped, seccomp `RuntimeDefault`, a memory limit.
 - Its own ServiceAccount without rights; no token is mounted. The migration Job runs before that account exists and uses the default one of the namespace, also without a token.
-- A NetworkPolicy lets in the pages only from `networkPolicy.ingressFrom` and lets out DNS, the database, the mail relay and HTTPS to public addresses (for AI clients; `networkPolicy.https: false` otherwise). With `ingressFrom` empty, which is only accepted without Ingress and route, every pod of the cluster reaches the pages. A network plugin that enforces policies is needed.
-- `/metrics` and the health checks are on port 9090 behind a Service of their own, open to `networkPolicy.metricsFrom` only. Never route it to the outside.
+- A NetworkPolicy lets in the pages only from `networkPolicy.ingressFrom` and lets out DNS, the database, the mail relay, the collector and HTTPS to public addresses (for AI clients; `networkPolicy.https: false` otherwise). With `ingressFrom` empty, which is only accepted without Ingress and route, every pod of the cluster reaches the pages. A network plugin that enforces policies is needed.
+- The health checks are on port 9090, which no Service exposes. Only the kubelet asks them.
 - The server role of the database cannot switch off the access rules; only the migration Job gets the owner.
 
 ## Several replicas
@@ -158,6 +169,13 @@ A value the chart does not know stops the installation, so that a typo does not 
 | `smtp.tls` | `starttls` | starttls, tls or none |
 | `smtp.from` | `""` | sender, such as: nosquare <nosquare@example.org> |
 | `smtp.secret` | `""` | existing Secret with the keys username and password; empty for a relay without a login |
+| `telemetry.endpoint` | `""` | OTLP endpoint of the collector, such as http://collector.monitoring:4318 |
+| `telemetry.protocol` | `http/protobuf` | http/protobuf (port 4318) or grpc (port 4317) |
+| `telemetry.headersSecret` | `{name: "", key: headers}` | existing Secret with OTEL_EXPORTER_OTLP_HEADERS, such as a token |
+| `telemetry.serviceName` | `""` | default: nosquare |
+| `telemetry.resourceAttributes` | `{}` | further attributes of the resource, such as deployment.environment.name |
+| `telemetry.sampler` | `""` | OTEL_TRACES_SAMPLER, such as parentbased_traceidratio |
+| `telemetry.samplerArg` | `""` | OTEL_TRACES_SAMPLER_ARG, such as "0.1" |
 | `ingress.enabled` | `false` | create an Ingress for the host of baseURL |
 | `ingress.className` | `""` | ingress class; empty: the default of the cluster |
 | `ingress.annotations` | `{}` | annotations of the Ingress, for body size, time-outs or certificates |
@@ -188,16 +206,13 @@ A value the chart does not know stops the installation, so that a typo does not 
 | `serviceAccount.annotations` | `{}` | annotations of the account |
 | `networkPolicy.enabled` | `true` | deny everything but what is listed here |
 | `networkPolicy.ingressFrom` | `[]` | who may reach the pages: your ingress controller; required with ingress or httpRoute, empty: everybody |
-| `networkPolicy.metricsFrom` | `[]` | who may read /metrics on port 9090; empty: nobody |
 | `networkPolicy.database` | `{to: [], port: 5432}` | where the database is, as NetworkPolicy peers; empty: any address on that port |
 | `networkPolicy.smtp` | `{to: []}` | where the mail relay is; empty: any address on smtp.port |
 | `networkPolicy.dns` | `{to: []}` | where DNS is; empty: any address on port 53 |
+| `networkPolicy.telemetry` | `{to: [], port: 4318}` | where the collector is, used with telemetry.endpoint; empty: any address on that port |
 | `networkPolicy.https` | `true` | HTTPS to public addresses, for the metadata documents of AI clients |
 | `networkPolicy.extraEgress` | `[]` | further egress rules, as in a NetworkPolicy |
 | `networkPolicy.migration` | `false` | a policy for the migration job too, for namespaces that deny everything |
-| `serviceMonitor.enabled` | `false` | for the Prometheus operator |
-| `serviceMonitor.labels` | `{}` | labels your Prometheus selects by |
-| `serviceMonitor.interval` | `60s` | how often it reads |
 | `annotations` | `{}` | annotations of the Deployment |
 | `podAnnotations` | `{}` | annotations of the server pods |
 | `podLabels` | `{}` | labels of the server and migration pods |

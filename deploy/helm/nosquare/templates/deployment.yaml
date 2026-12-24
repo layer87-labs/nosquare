@@ -25,7 +25,7 @@ spec:
     spec:
       {{- include "nosquare.podSecurity" . | nindent 6 }}
       serviceAccountName: {{ include "nosquare.serviceAccountName" . }}
-      # The wait before the stop, 20 s for running requests, and a margin.
+      # The wait before the stop, 20 s for running requests, and at most 5 s for the last telemetry.
       terminationGracePeriodSeconds: {{ add 25 .Values.shutdownDelaySeconds }}
       containers:
         - name: nosquare
@@ -44,6 +44,26 @@ spec:
             {{- if .secret }}
             {{- include "nosquare.secretEnv" (dict "name" "NOSQUARE_SMTP_USERNAME" "ref" (dict "name" .secret "key" "username")) | nindent 12 }}
             {{- include "nosquare.secretEnv" (dict "name" "NOSQUARE_SMTP_PASSWORD" "ref" (dict "name" .secret "key" "password")) | nindent 12 }}
+            {{- end }}{{ end }}{{ end }}
+            {{- with .Values.telemetry }}{{ if .endpoint }}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: {{ .endpoint | quote }}}
+            - {name: OTEL_EXPORTER_OTLP_PROTOCOL, value: {{ .protocol | quote }}}
+            {{- if .headersSecret.name }}
+            {{- include "nosquare.secretEnv" (dict "name" "OTEL_EXPORTER_OTLP_HEADERS" "ref" .headersSecret) | nindent 12 }}
+            {{- end }}
+            {{- with .serviceName }}
+            - {name: OTEL_SERVICE_NAME, value: {{ . | quote }}}
+            {{- end }}
+            {{- with .resourceAttributes }}
+            {{- $pairs := list }}
+            {{- range $name, $value := . }}{{ $pairs = append $pairs (printf "%s=%s" $name $value) }}{{ end }}
+            - {name: OTEL_RESOURCE_ATTRIBUTES, value: {{ join "," $pairs | quote }}}
+            {{- end }}
+            {{- with .sampler }}
+            - {name: OTEL_TRACES_SAMPLER, value: {{ . | quote }}}
+            {{- end }}
+            {{- with .samplerArg }}
+            - {name: OTEL_TRACES_SAMPLER_ARG, value: {{ . | quote }}}
             {{- end }}{{ end }}{{ end }}
             {{- range $name, $value := .Values.settings }}
             {{- /* YAML numbers arrive as floats; 10737418240 must not become 1.073741824e+10 */}}

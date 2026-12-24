@@ -21,16 +21,23 @@ serviceAccount:
   annotations: {example.org/owner: web}
 networkPolicy:
   ingressFrom: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: gateway-system}}}]
-  metricsFrom: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}}]
+  telemetry: {to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}}], port: 4317}
   database: {to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: database}}}], port: 5432}
   smtp: {to: [{ipBlock: {cidr: 192.0.2.10/32}}]}
   dns: {to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}}]}
   https: false
   migration: true
   extraEgress:
-    - ports: [{port: 4318}]
-      to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}}]
-serviceMonitor: {enabled: true, labels: {release: monitoring}}
+    - ports: [{port: 6432}]
+      to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: database}}}]
+telemetry:
+  endpoint: http://collector.monitoring:4317
+  protocol: grpc
+  headersSecret: {name: nosquare-telemetry, key: headers}
+  serviceName: buildings
+  resourceAttributes: {deployment.environment.name: production, service.namespace: web}
+  sampler: parentbased_traceidratio
+  samplerArg: "0.1"
 annotations: {reloader.stakater.com/auto: "true"}
 podAnnotations: {example.org/owner: web}
 podLabels: {example.org/team: web}
