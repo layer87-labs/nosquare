@@ -79,6 +79,9 @@ type Boundary struct {
 type Terrain struct {
 	Facets     [][]Point3 `json:"facets"`
 	Determined bool       `json:"determined"`
+	// AtHouse is true when the ground was measured at a corner of the house and is known at the others too. Without it only
+	// the one height of the building says anything about the ground at the walls.
+	AtHouse bool `json:"at_house,omitempty"`
 }
 
 // Ground says how deep something lies outside. Without a Depth nobody knows.
@@ -89,7 +92,8 @@ type Ground struct {
 	DepthSigma      *float64   `json:"depth_sigma,omitempty"`
 	DepthProvenance Provenance `json:"depth_provenance,omitempty"`
 	Sigma           float64    `json:"sigma"` // of the place in plan
-	// StepAfter is true when a wall or bank follows before the next point: how deep the line lies in between nobody knows.
+	// StepAfter is true when the ground does not run straight to the next point, or nobody can tell, e.g. because of a wall
+	// or bank: how deep the line lies in between nobody knows.
 	StepAfter bool `json:"step_after,omitempty"`
 	// FallAfter is how much a pipe falls up to the next point, in percent; negative when it rises. Absent unless the
 	// height is known at both.
@@ -223,15 +227,29 @@ func (s *Site) items() []*SiteItem {
 	return all
 }
 
-// sloped reports whether something on the plot needs what format 1.8 has added.
+// sloped reports whether something on the plot needs what format 1.8 has added for slopes.
 func (g *Geometry) sloped() bool {
-	s := g.Site
+	added := func(all []*Ground) bool {
+		return slices.ContainsFunc(all, func(x *Ground) bool {
+			return x != nil && (x.StepAfter || x.FallAfter != nil || x.Planned != nil)
+		})
+	}
 	for _, x := range g.Systems {
-		if slices.ContainsFunc(x.Nodes, func(n *Node) bool { return n.Cover != nil }) || slices.ContainsFunc(x.Segments, func(l *Segment) bool {
-			return slices.ContainsFunc(l.Ground, func(a *Ground) bool { return a != nil && (a.FallAfter != nil || a.Planned != nil) })
-		}) {
+		if slices.ContainsFunc(x.Nodes, func(n *Node) bool { return n.Cover != nil || added([]*Ground{n.Ground}) }) ||
+			slices.ContainsFunc(x.Segments, func(l *Segment) bool { return added(l.Ground) }) {
 			return true
 		}
 	}
-	return s != nil && (slices.ContainsFunc(s.Areas, func(a *SiteArea) bool { return a.Fall != nil || a.Type == StepsType }) || len(s.Banks) > 0 || s.Boundary != nil && s.Boundary.Edge != nil || slices.ContainsFunc(s.Barriers, func(b *Barrier) bool { return len(b.Foot) > 0 }))
+	s := g.Site
+	if s == nil {
+		return false
+	}
+	return s.Terrain.AtHouse || len(s.Banks) > 0 || s.Boundary != nil && s.Boundary.Edge != nil ||
+		slices.ContainsFunc(s.Areas, func(a *SiteArea) bool { return a.Fall != nil || a.Type == StepsType }) ||
+		slices.ContainsFunc(s.Barriers, func(b *Barrier) bool { return len(b.Foot) > 0 }) ||
+		slices.ContainsFunc(s.Trenches, func(t *Trench) bool { return added(t.Ground) }) ||
+		slices.ContainsFunc(s.Found, func(f FoundLine) bool { return added(f.Ground) }) ||
+		slices.ContainsFunc(s.Unplaced, func(u Unplaced) bool {
+			return slices.ContainsFunc(u.Runs, func(r KnownRun) bool { return added(r.Ground) })
+		})
 }

@@ -632,24 +632,47 @@ func heightAt(pieces []side, s float64) (float64, bool) {
 // usualRoom is about the least height of a storey, mm.
 const usualRoom = 1800
 
-// beside are the levels with the ground as it was measured on both sides of the house, where one height does not tell it.
-func (v *section) beside(marks []levelName, x0, x1 float64) []levelName {
-	if !v.m.around || !v.m.g.Site.Terrain.Determined {
+// beside are the levels with the ground as it was measured at the walls on both sides of the house, where one height does
+// not tell it. A roof reaches further than the walls, and the ground out there is another one.
+func (v *section) beside(marks []levelName) []levelName {
+	if !v.m.around || !v.m.g.Site.Terrain.AtHouse {
 		return marks
 	}
+	walls := v.interval(v.m.house())
+	if len(walls) == 0 {
+		return marks
+	}
+	from, to := math.Inf(1), math.Inf(-1)
+	for _, w := range walls {
+		from, to = min(from, w[0]), max(to, w[1])
+	}
 	var left, right *float64
-	for _, l := range v.profile(0) {
-		if settled(l[1][0]-x0-1) <= 0 {
-			left = &l[1][1]
+	for _, l := range v.profile(0) { // it ends at the walls and begins again behind them
+		a, b := l[0], l[1]
+		if a[0] < from-1 && b[0] >= from-touching {
+			left = new(float64)
+			*left = heightOn(a, b, min(from, b[0]))
 		}
-		if right == nil && settled(l[0][0]-x1+1) >= 0 {
-			right = &l[0][1]
+		if right == nil && b[0] > to+1 && a[0] <= to+touching {
+			right = new(float64)
+			*right = heightOn(a, b, max(to, a[0]))
 		}
 	}
 	if left == nil || right == nil || v.ground != nil && max(math.Abs(*left-*v.ground), math.Abs(*right-*v.ground)) <= unevenFrom {
 		return marks
 	}
 	return v.groundMarks(marks, *left, *right)
+}
+
+// touching is how far the ground may end before a wall in a section and still count as the ground at it, mm.
+const touching = 5.0
+
+// heightOn is the height of a line in a view at a place along it.
+func heightOn(a, b p2, s float64) float64 {
+	if b[0]-a[0] < 1e-6 {
+		return a[1]
+	}
+	return a[1] + (b[1]-a[1])*(s-a[0])/(b[0]-a[0])
 }
 
 func (v *section) annotate() {
@@ -674,9 +697,9 @@ func (v *section) annotate() {
 	v.slopes()
 	v.flights()
 	// outside: levels on the right, chains on the left
-	v.levelMarks(x1+v.mm(8), v.beside(v.heights(v.Scale <= 50), x0, x1))
+	v.levelMarks(x1+v.mm(8), v.beside(v.heights(v.Scale <= 50)))
 	var marks []float64
-	for _, x := range v.beside(v.heights(false), x0, x1) {
+	for _, x := range v.beside(v.heights(false)) {
 		marks = append(marks, x.z)
 	}
 	marks = levels(marks)

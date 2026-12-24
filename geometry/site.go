@@ -22,6 +22,7 @@ const (
 	ShadeType       = "site:shade"
 	VehicleType     = "site:vehicle"
 	BankType        = "site:bank"
+	WallType        = "site:garden_wall"
 )
 
 // site builds everything around the house on its finished points.
@@ -39,6 +40,7 @@ func (w *work) site() {
 	if w.Err() != nil {
 		return
 	}
+	w.vagueSteps()
 	var above plane.Shape // what lies on top of the areas that are still to come
 	for _, e := range slices.Backward(p.Elements) {
 		w.At(e.ID)
@@ -148,27 +150,39 @@ func (w *work) siteTerrain(out *Site, house plane.Shape) {
 		}
 	}
 	w.newSurface(known)
-	cornerMeasured := false
-	for id := range known {
-		cornerMeasured = cornerMeasured || !w.b.Outside(id)
-	}
-	if given && !cornerMeasured { // one height for the house says less than one at a corner
-		for _, s := range w.b.Storeys {
-			for _, id := range slices.Concat(s.Rings()...) {
-				if xy, ok := w.xy[id]; ok && s.ID == w.b.Info.Datum.Storey {
-					if _, measured := known[id]; !measured {
-						known[id] = xy.At(ground)
-					}
-				}
+	told := true // the height at every corner of the house is
+	for _, s := range w.b.Storeys {
+		if s.ID != w.b.Info.Datum.Storey {
+			continue
+		}
+		for _, id := range slices.Concat(s.Rings()...) {
+			_, measured := known[id]
+			if xy, ok := w.xy[id]; ok && !measured && given { // the height for the house counts where none was measured
+				known[id] = xy.At(ground)
+			} else if ok && !measured {
+				told = false
 			}
 		}
 	}
+	atHouse := slices.ContainsFunc(slices.Collect(maps.Keys(known)), func(id string) bool {
+		_, measured := p.terrain[id]
+		return measured && !w.b.Outside(id)
+	})
 	for _, id := range w.plannedEdges() {
 		delete(known, id)
 	}
+	for _, id := range slices.Sorted(maps.Keys(known)) {
+		p.shown = append(p.shown, known[id])
+	}
 	p.steps = w.steps()
 	stepped := slices.ContainsFunc(p.steps, func(s step) bool { return s.high })
-	z := func(at Point2) float64 { return p.terrainAt(at, known, ground) }
+	z := func(at Point2) float64 {
+		if err := w.ctx.Err(); err != nil {
+			w.Fail(err)
+			return ground
+		}
+		return p.terrainAt(at, known, ground)
+	}
 	var all []Point2
 	heights := map[Point2]bool{} // a corner that is needed for the shape of the terrain
 	for _, x := range p.Points {
@@ -193,6 +207,9 @@ func (w *work) siteTerrain(out *Site, house plane.Shape) {
 			ring = nil
 		} else {
 			out.Boundary = w.boundary(ring)
+			for _, q := range ring {
+				out.Boundary.Ring = append(out.Boundary.Ring, q.At(ground).Round())
+			}
 		}
 	} else if len(p.Boundary) > 0 {
 		w.skip(p.ID, "undetermined", p.ID)
@@ -203,25 +220,38 @@ func (w *work) siteTerrain(out *Site, house plane.Shape) {
 	if len(ring) < 3 {
 		return
 	}
-	var edge rim
-	var inner []Point3
-	for _, q := range ring {
-		edge = append(edge, q.At(z(q)))
-	}
-	corners := len(edge)
+	var places []Point2 // of the corners inside
 	seen := map[Point2]bool{}
 	for _, q := range all {
-		if _, distance := ring.Nearest(q); distance < 10 || !ring.Contains(q) || seen[q] {
+		if _, distance := ring.Nearest(q); distance < onBoundary || !ring.Contains(q) || seen[q] {
 			continue
 		}
 		if seen[q] = true; stepped && !heights[q] { // a guess would only bend the ground
 			continue
 		}
-		inner = append(inner, q.At(z(q)))
+		places = append(places, q)
 	}
-	slices.SortFunc(inner, func(a, b Point3) int { return a.Plan().Compare(b.Plan()) })
-	if corners+len(inner) > plane.MaxCorners { // the points without a height say nothing about the shape
-		inner = slices.DeleteFunc(inner, func(q Point3) bool { return !heights[q.Plan()] })
+	slices.SortFunc(places, Point2.Compare)
+	if len(ring)+len(places) > plane.MaxCorners { // the points without a height say nothing about the shape
+		places = slices.DeleteFunc(places, func(q Point2) bool { return !heights[q] })
+	}
+	tooMany := func(corners int) bool {
+		if corners <= plane.MaxCorners {
+			return false
+		}
+		w.skip(p.ID, "terrain_too_detailed", p.ID)
+		return true
+	}
+	if tooMany(len(ring) + len(places)) { // before any height is computed
+		return
+	}
+	var edge rim
+	var inner []Point3
+	for _, q := range ring {
+		edge = append(edge, q.At(z(q)))
+	}
+	for _, q := range places {
+		inner = append(inner, q.At(z(q)))
 	}
 	var lines [][]Point3
 	var owner []string
@@ -237,20 +267,28 @@ func (w *work) siteTerrain(out *Site, house plane.Shape) {
 			for _, line := range [][]Point3{s.top, s.foot} {
 				for _, piece := range edge.within(line) {
 					if s.high {
-						lines, owner, corners = append(lines, piece), append(owner, s.id), corners+len(piece)
+						lines, owner = append(lines, piece), append(owner, s.id)
 					}
 				}
 			}
 		}
 	}
-	if max(corners, len(edge))+len(inner) > plane.MaxCorners {
-		w.skip(p.ID, "terrain_too_detailed", p.ID)
+	corners := map[Point2]bool{} // each once: the ends of a wall are points of the plot too
+	for _, line := range append([][]Point3{edge, inner}, lines...) {
+		for _, q := range line {
+			corners[q.Plan().Round()] = true
+		}
+	}
+	if tooMany(len(corners)) {
 		return
 	}
 	facets, lost := w.Stepped(edge, inner, lines)
 	for _, i := range lost {
 		if !slices.ContainsFunc(w.skipped, func(s Skipped) bool { return s.Rule == "step_impossible" && s.ID == owner[i] }) {
 			w.skip(owner[i], "step_impossible", owner[i])
+		}
+		for k := range p.steps {
+			p.steps[k].high = p.steps[k].high && p.steps[k].id != owner[i]
 		}
 	}
 	p.surface = plane.NewSurface(facets)
@@ -264,7 +302,10 @@ func (w *work) siteTerrain(out *Site, house plane.Shape) {
 			})
 		}
 	}
-	out.Terrain = Terrain{Facets: w.draped(w.Difference(w.Sound(ring), house)), Determined: p.measured}
+	out.Terrain = Terrain{Facets: w.draped(w.Difference(w.Sound(ring), house)), Determined: p.measured, AtHouse: atHouse && told}
+	if atHouse && !told {
+		w.skip(w.b.Info.ID, "ground_missing", w.b.Info.ID)
+	}
 }
 
 func (w *work) boundary(ring plane.Ring) *Boundary {

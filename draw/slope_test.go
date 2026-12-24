@@ -2,6 +2,7 @@ package draw
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -42,6 +43,35 @@ func TestAnElevationFollowsTheGround(t *testing.T) {
 	}
 	if dashed != 1 || !strings.Contains(onPaper(s), "nobody has recorded") {
 		t.Errorf("%d dashed edges between the wall and the lower ground", dashed)
+	}
+}
+
+// The roof reaches further than the walls; the height beside a section is that of the ground at the wall.
+func TestASectionTellsTheGroundAtTheWalls(t *testing.T) {
+	_, r := houses.Slope(t).Derive()
+	m := modelOf(t, r.Geometry, "en", 0)
+	s := named(t, sheets(t, m, Request{Types: []string{"section"}, Show: "plot", Section: &[2][2]float64{{4000, -2000}, {4000, 12000}}}), "section-a")
+	missing(t, "levels", writtenOn(s.Drawing), "Ground -0.51", "Ground -0.11")
+	for _, x := range writtenOn(s.Drawing) {
+		if strings.Contains(x, "Ground -0.6") || strings.Contains(x, "Ground -0.15") {
+			t.Error("not the ground at the wall:", x)
+		}
+	}
+	labels, halos := 0, 0
+	for _, x := range s.Drawing.Items {
+		switch x := x.(type) {
+		case Text:
+			if strings.HasPrefix(x.Value, "Ground") {
+				labels++
+			}
+		case Path:
+			if x.Fill == white && x.Closed && len(x.Points) == 4 && x.Style.Layer == "A-LEVELS" {
+				halos++
+			}
+		}
+	}
+	if labels != 2 || halos < labels {
+		t.Errorf("%d labels, %d of them free of the hatching", labels, halos)
 	}
 }
 
@@ -94,4 +124,46 @@ func TestDepthsBelowAPlannedSurface(t *testing.T) {
 	if !strings.Contains(onPaper(section), "Dash-dotted: the surface that is planned.") {
 		t.Error("the planned surface is not in the section")
 	}
+}
+
+// Too many walls leave the surface of the ground away, not the plot.
+func TestAPlotWithTooManyWallsIsDrawnWithoutItsSurface(t *testing.T) {
+	h := houses.Slope(t)
+	points, elements := "", ""
+	for i := range 130 {
+		for k, at := range [][3]int{{-1000, 8, 20}, {8000, 8, 20}, {-1000, 0, 0}, {8000, 0, 0}} {
+			id := "p-x" + strconv.Itoa(i) + "-" + strconv.Itoa(k)
+			points += "  - {id: \"" + id + "\", kind: \"site\"}\n"
+			h.Add(houses.Row{"kind": "offset", "at": id, "chord": []string{"p-ground-x1", "p-ground-x2"}, "along": at[0], "value": 12000 + 30*i + at[1]},
+				houses.Row{"kind": "level_transfer", "from": "s-ground", "to": id, "value": at[2]})
+		}
+		n := "p-x" + strconv.Itoa(i)
+		elements += "  - {id: \"e-x" + strconv.Itoa(i) + "\", type: \"site:garden_wall\", line: [" + n + "-0, " + n + "-1], foot: [" + n + "-2, " + n + "-3]}\n"
+	}
+	h.Edit("model/plot.yaml", "elements:\n", points+"elements:\n"+elements)
+	_, r := h.Derive()
+	if len(r.Geometry.Site.Terrain.Facets) > 0 || len(r.Geometry.Site.Boundary.Ring) != 4 {
+		t.Fatalf("%d facets, %d corners", len(r.Geometry.Site.Terrain.Facets), len(r.Geometry.Site.Boundary.Ring))
+	}
+	m := modelOf(t, r.Geometry, "en", 0)
+	named(t, sheets(t, m, Request{Types: []string{"site"}, Show: "plot"}), "site")
+}
+
+func TestAPipeThatRisesIsNamedSo(t *testing.T) {
+	s := slopeOutdoors(t, 1000)
+	missing(t, "texts", writtenOn(s.Drawing), "Rises 2.7 % along the pipe")
+	if slices.Contains(writtenOn(s.Drawing), "Fall 2.7 %") {
+		t.Error("it does not fall")
+	}
+}
+
+// slopeOutdoors is the plan of the pipes with the drain so deep at its upper end.
+func slopeOutdoors(t *testing.T, deep int) *Sheet {
+	return slopeSheet(t, "outdoor", "outdoor-water", func(h *houses.House) {
+		for id, z := range map[string]int{"p-d1": 220, "p-d2": 410, "p-d3": 620} {
+			h.Add(houses.Row{"kind": "level_transfer", "from": id, "to": "s-ground", "value": z, "sigma": 10})
+		}
+		h.DropLines("observations/slope.jsonl", `"target": "g-drain/p-d1"`)
+		h.Add(houses.Row{"kind": "dimension", "target": "g-drain/p-d1", "param": "depth", "value": deep, "sigma": 10})
+	})
 }

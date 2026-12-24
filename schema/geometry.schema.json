@@ -2253,7 +2253,7 @@
         "depth_sigma": {"type": "number"},
         "depth_provenance": {"$ref": "#/$defs/provenance"},
         "sigma": {"type": "number", "description": "how far the place in plan may be off"},
-        "step_after": {"const": true, "description": "since 1.8; a wall, a bank or the edge of a new surface lies between this point and the next, so nobody knows how deep the line lies in between: do not interpolate"},
+        "step_after": {"const": true, "description": "since 1.8; the ground does not run straight to the next point, or nobody can tell: a wall, a bank, the edge of a new surface or measured heights in between. How deep the line lies there is not known: do not interpolate"},
         "fall_after": {"type": "number", "description": "since 1.8; percent a pipe falls up to the next point, negative when it rises; only where the height is known at both"},
         "planned": {
           "type": "object",
@@ -2420,7 +2420,8 @@
         "required": ["facets", "determined"],
         "properties": {
           "facets": {"type": "array", "items": {"$ref": "#/$defs/ring3"}, "description": "the surface without the house"},
-          "determined": {"type": "boolean", "description": "false: no height was measured"}
+          "determined": {"type": "boolean", "description": "false: no height was measured"},
+          "at_house": {"const": true, "description": "since 1.8; the ground was measured at a corner of the house and is known at all of them. Without it only building.ground says anything about the ground at the walls"}
         }
       },
         "areas": {"type": "array", "items": {

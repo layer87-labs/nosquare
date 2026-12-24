@@ -20,6 +20,7 @@ type step struct {
 	id        string
 	top, foot []Point3 // both in the same direction, without heights when high is false
 	high      bool     // the heights are known
+	upright   bool     // a wall: between its top and its foot the ground does not go down evenly
 }
 
 // steps are the walls and banks that are there. One that is only planned does not change the ground.
@@ -29,7 +30,7 @@ func (w *work) steps() []step {
 		if len(e.Foot) == 0 || e.State.Or() != building.Existing || !w.known(slices.Concat(e.Line, e.Foot)...) {
 			continue
 		}
-		s := step{id: e.ID}
+		s := step{id: e.ID, upright: e.Type == WallType}
 		s.top, s.foot, s.high = w.edges(e)
 		if !s.high {
 			w.skip(e.ID, "step_height_missing", e.ID)
@@ -42,14 +43,16 @@ func (w *work) steps() []step {
 	return found
 }
 
-// plannedEdges are the points that only walls and banks stand on that are not there yet. Their heights are those of the
-// ground to come.
+// plannedEdges are the points that only walls and banks stand on that are not there yet, and the feet of those that are
+// not there any more. Their heights are not those of the ground.
 func (w *work) plannedEdges() []string {
 	var planned, there []string
 	for _, e := range w.b.Plot.Elements {
 		points := slices.Concat(e.Line, e.Foot, e.Outline, []string{e.At})
 		if len(e.Foot) > 0 && e.State.Or() == building.Planned {
 			planned = append(planned, points...)
+		} else if e.State.Or() == building.Removed {
+			planned = append(planned, e.Foot...)
 		} else if e.State.Or() == building.Existing {
 			there = append(there, points...)
 		}
@@ -120,8 +123,12 @@ func meet(a, b []Point3) bool {
 
 // crossed reports whether the way from p to q passes a line. One that only begins or ends on it does not.
 func crossed(p, q Point2, line []Point3) bool {
+	low, high := Point2{min(p[0], q[0]) - 1, min(p[1], q[1]) - 1}, Point2{max(p[0], q[0]) + 1, max(p[1], q[1]) + 1}
 	for i := 1; i < len(line); i++ {
 		a, b := line[i-1].Plan(), line[i].Plan()
+		if max(a[0], b[0]) < low[0] || min(a[0], b[0]) > high[0] || max(a[1], b[1]) < low[1] || min(a[1], b[1]) > high[1] {
+			continue
+		}
 		side := func(a, b, c Point2) float64 {
 			if v := b.Sub(a).Cross(c.Sub(a)); math.Abs(v) > plane.Dist(a, b)*0.5 { // half a mm
 				return v
@@ -255,16 +262,6 @@ func (p *plot) broken(a, b Point2) bool {
 	return p.overStep(a, b) || slices.ContainsFunc(p.graded, func(g *graded) bool {
 		return g.built() && (g.covers(a) != g.covers(b) || !g.covers(a) && crossed(a, b, lift(append(slices.Clone(g.ring), g.ring[0]), 0)))
 	})
-}
-
-// breaks marks the points of a line after which a step follows.
-func (w *work) breaks(line []Point3, ground []*Ground) {
-	for i := 1; i < len(ground); i++ {
-		if ground[i-1] == nil || ground[i] == nil || !w.plot.broken(line[i-1].Plan(), line[i].Plan()) {
-			continue
-		}
-		ground[i-1].StepAfter = true
-	}
 }
 
 func (w *work) bank(e *building.Element, item SiteItem) *Bank {

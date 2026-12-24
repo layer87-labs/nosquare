@@ -61397,7 +61397,7 @@
       null,
       {"depth": 900, "depth_provenance": "survey", "depth_sigma": 50, "point": "p-down-west", "sigma": 33.5, "terrain": -50.6},
       {"depth": 900, "depth_provenance": "survey", "depth_sigma": 50, "point": "p-rain-1", "sigma": 33.5, "terrain": -104.9},
-      {"depth": 900, "depth_provenance": "survey", "depth_sigma": 50, "fall_after": 9.7, "point": "p-rain-4", "sigma": 33.5, "terrain": -50},
+      {"depth": 900, "depth_provenance": "survey", "depth_sigma": 50, "fall_after": 9.7, "point": "p-rain-4", "sigma": 33.5, "step_after": true, "terrain": -50},
       {"depth": 900, "depth_provenance": "survey", "depth_sigma": 50, "point": "p-infiltration", "sigma": 33.5, "terrain": -700},
       null
      ],
@@ -61425,7 +61425,7 @@
       {"depth": 1000, "depth_provenance": "survey", "depth_sigma": 50, "point": "p-down-east", "sigma": 33.5, "terrain": -142.4},
       {"depth": 1000, "depth_provenance": "survey", "depth_sigma": 50, "point": "p-rain-2", "sigma": 33.5, "terrain": -143.8},
       {"depth": 1000, "depth_provenance": "survey", "depth_sigma": 50, "fall_after": 0, "point": "p-rain-3", "sigma": 33.5, "terrain": -50},
-      {"depth": 1000, "depth_provenance": "survey", "depth_sigma": 50, "fall_after": 9.7, "point": "p-rain-4", "sigma": 33.5, "terrain": -50},
+      {"depth": 1000, "depth_provenance": "survey", "depth_sigma": 50, "fall_after": 9.7, "point": "p-rain-4", "sigma": 33.5, "step_after": true, "terrain": -50},
       {"depth": 1000, "depth_provenance": "survey", "depth_sigma": 50, "point": "p-infiltration", "sigma": 33.5, "terrain": -700},
       null
      ],

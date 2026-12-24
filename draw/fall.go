@@ -108,7 +108,11 @@ func (v *outdoorView) falls() {
 					side := v.mm(1.6)
 					v.arrow(middle.Add(-v.mm(3), d).Add(side, plane.Left(d)), middle.Add(v.mm(3), d).Add(side, plane.Left(d)), style)
 				}
-				v.around(middle, 1.6, v.m.t.fill("fall", "percent", v.m.numbers.decimal(math.Abs(fall), 1)), lettering{style: style, height: 2, mask: true})
+				key := "fall"
+				if fall < 0 { // against the direction the pipe was recorded in
+					key = "rise"
+				}
+				v.around(middle, 1.6, v.m.t.fill(key, "percent", v.m.numbers.decimal(math.Abs(fall), 1)), lettering{style: style, height: 2, mask: true})
 			}
 		}
 	}

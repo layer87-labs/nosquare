@@ -124,7 +124,7 @@ const unevenFrom = 100
 
 // uneven is the ground in front of the facade from its left to its right end, nil where one height tells enough.
 func (v *standing) uneven(faces []face) []line {
-	if !v.m.around || len(faces) == 0 || !v.m.g.Site.Terrain.Determined {
+	if !v.m.around || len(faces) == 0 || !v.m.g.Site.Terrain.AtHouse {
 		return nil
 	}
 	from, to := math.Inf(1), math.Inf(-1)

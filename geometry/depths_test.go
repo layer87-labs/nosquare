@@ -1,0 +1,205 @@
+package geometry_test
+
+import (
+	"fmt"
+	"math"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/layer87-labs/nosquare/dig"
+	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/houses"
+	"github.com/layer87-labs/nosquare/internal/plane"
+)
+
+// place is a point in the garden behind the invented house: along and away from its front, and the height of the ground
+// there, NaN when nobody has measured it.
+type place struct {
+	id       string
+	x, y, up float64
+}
+
+var unknown = math.NaN()
+
+// stones are the corners of a plot that rises to the back.
+var stones = []place{{"p-s1", -3000, -6000, -700}, {"p-s2", 13000, -6000, -700}, {"p-s3", 13000, 28000, 1300}, {"p-s4", -3000, 28000, 1300}}
+
+// hillside is a plot with a pipe from p-a to p-b, 600 deep at both ends.
+func hillside(t *testing.T, elements string, places []place, rows ...houses.Row) *houses.House {
+	t.Helper()
+	points := ""
+	for _, p := range append(append([]place{}, stones...), places...) {
+		points += fmt.Sprintf("  - {id: %q, kind: \"site\"}\n", p.id)
+		if !math.IsNaN(p.x) {
+			rows = append(rows, houses.Row{"kind": "offset", "at": p.id, "chord": []string{"p-ground-x1", "p-ground-x2"}, "along": p.x, "value": p.y, "sigma": 5})
+		}
+		if !math.IsNaN(p.up) {
+			rows = append(rows, houses.Row{"kind": "level_transfer", "from": "s-ground", "to": p.id, "value": p.up, "sigma": 5})
+		}
+	}
+	h := garden(t, points, elements, rows...)
+	h.Edit(plotFile, `{id: "plot-1"}`, `{id: "plot-1", boundary: [p-s1, p-s2, p-s3, p-s4]}`)
+	return h
+}
+
+func withPipe(t *testing.T, h *houses.House) *houses.House {
+	t.Helper()
+	err := h.Write(t.Context(), "model/systems/hill-drain.yaml", []byte(`system: {id: "sys-hill", type: "plumb:waste_water", name: "Hill drain", source: "n-hill-a"}
+nodes:
+  - {id: "n-hill-a", type: "plumb:drain", placement: {host: {point: "p-a"}}, ports: [{id: "out", role: "out"}]}
+  - {id: "n-hill-b", type: "plumb:soakaway", placement: {host: {point: "p-b"}}, ports: [{id: "in", role: "in"}]}
+segments:
+  - {id: "g-hill", type: "plumb:pipe", from: "n-hill-a/out", to: "n-hill-b/in", route: []}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.Add(houses.Row{"kind": "dimension", "target": "g-hill/p-a", "param": "depth", "value": 600, "sigma": 10},
+		houses.Row{"kind": "dimension", "target": "g-hill/p-b", "param": "depth", "value": 600, "sigma": 10})
+	return h
+}
+
+// inPlan is a place in the garden in the coordinates of the drawing.
+func inPlan(t *testing.T, g *geometry.Geometry, x, y float64) plane.P2 {
+	t.Helper()
+	a, b := point(t, g, "p-ground-x1"), point(t, g, "p-ground-x2")
+	u := plane.Unit(plane.P2{*a.X, *a.Y}, plane.P2{*b.X, *b.Y})
+	return plane.P2{*a.X, *a.Y}.Add(x, u).Add(y, plane.Left(u))
+}
+
+// Somebody digs by these depths. Between two points a depth is told only where the ground is known to run straight.
+func TestBetweenTwoPointsADepthIsToldOnlyOnStraightGround(t *testing.T) {
+	const wall = `  - {id: "e-w", type: "site:garden_wall", line: [p-t1, p-t2], foot: [p-f1, p-f2]}` + "\n"
+	step := func(from, to float64) []place {
+		return []place{{"p-t1", from, 17000, 900}, {"p-t2", to, 17000, 900}, {"p-f1", from, 16700, 50}, {"p-f2", to, 16700, 50}}
+	}
+	across := func(x float64) []place { return []place{{"p-a", x, 14000, 50}, {"p-b", x, 20000, 900}} }
+	for _, c := range []struct {
+		name, elements string
+		places         [][]place
+		at             [2]float64 // where somebody wants to dig
+		known          bool
+	}{
+		{"straight ground", "", [][]place{across(4000)}, [2]float64{4000, 17000}, true},
+		{"at the point itself", wall, [][]place{across(4000), step(0, 11000)}, [2]float64{4000, 14000}, true},
+		{"across a wall", wall, [][]place{across(4000), step(0, 11000)}, [2]float64{4000, 17500}, false},
+		{"past a wall that ends just before the boundary", wall, [][]place{across(12900), step(0, 12800)}, [2]float64{12900, 17200}, false},
+		{"past the end of a wall in the garden", wall, [][]place{across(4000), step(4400, 11000)}, [2]float64{4000, 17200}, false},
+		{"far from the end of a wall", wall, [][]place{across(-2000), {{"p-t1", 6000, 17000, 480}, {"p-t2", 11000, 17000, 480}, {"p-f1", 6000, 16700, 430}, {"p-f2", 11000, 16700, 430}}}, [2]float64{-2000, 17200}, true},
+		{"across a wall whose foot nobody entered", strings.Replace(wall, ", foot: [p-f1, p-f2]", "", 1), [][]place{across(4000), step(0, 11000)[:2]}, [2]float64{4000, 17500}, false},
+		{"across a bank whose foot nobody entered", `  - {id: "e-w", type: "site:bank", line: [p-t1, p-t2]}` + "\n", [][]place{across(4000), step(0, 11000)[:2]}, [2]float64{4000, 17500}, false},
+		{"across a wall with a point of its foot that has no place", wall, [][]place{across(4000), step(0, 11000)[:3], {{"p-f2", unknown, unknown, unknown}}}, [2]float64{4000, 17500}, false},
+		{"where a wall lies somewhere", wall, [][]place{across(4000), {step(0, 11000)[0], {"p-t2", unknown, unknown, unknown}, step(0, 11000)[2], {"p-f2", unknown, unknown, unknown}}}, [2]float64{4000, 17500}, false},
+		{"across a wall without heights", wall, [][]place{across(4000), step(0, 11000)[:3], {{"p-f2", 11000, 16700, unknown}}}, [2]float64{4000, 17500}, false},
+		{"below a mound without a wall", "", [][]place{across(4000), {{"p-m", 4000, 17000, 1900}}}, [2]float64{4000, 17000}, false},
+		{"beside a mound", "", [][]place{across(4000), {{"p-m", 4400, 17000, 1900}}}, [2]float64{4000, 17000}, false},
+		{"within the wall itself", wall, [][]place{step(0, 11000), {{"p-a", 4000, 17000, 900}, {"p-b", 4000, 16700, 50}}}, [2]float64{4000, 16850}, false},
+		{"along the foot of a wall", wall, [][]place{step(0, 11000), {{"p-a", 1000, 16300, 50}, {"p-b", 10000, 16300, 50}}}, [2]float64{5000, 16300}, true},
+		{"below a garden wall on level ground", strings.Replace(wall, ", foot: [p-f1, p-f2]", "", 1), [][]place{
+			{{"p-a", 1000, 14000, 300}, {"p-b", 1000, 15000, 300}, {"p-t1", 0, 14500, 300}, {"p-t2", 9000, 14500, 300}},
+		}, [2]float64{1000, 14500}, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var places []place
+			for _, x := range c.places {
+				places = append(places, x...)
+			}
+			_, r := withPipe(t, hillside(t, c.elements, places)).Derive()
+			g := r.Geometry
+			answer := dig.At(g, dig.Place{At: inPlan(t, g, c.at[0], c.at[1]), Certain: true}, 200, nil)
+			found := false
+			for _, x := range answer.Found {
+				if x.ID != "g-hill" {
+					continue
+				}
+				if found = true; (x.Depth != nil) != c.known {
+					t.Errorf("known %t, want %t", x.Depth != nil, c.known)
+				}
+			}
+			if !found {
+				t.Error("the pipe was not found")
+			}
+			if marked := groundOf(t, g, "g-hill", "p-a").StepAfter; marked && g.Version != "1.8" {
+				t.Error("a file with step_after says", g.Version)
+			}
+		})
+	}
+}
+
+func TestAMissingFootIsSaid(t *testing.T) {
+	top := []place{{"p-t1", 0, 17000, 900}, {"p-t2", 11000, 17000, 900}, {"p-a", 4000, 14000, 50}, {"p-b", 4000, 20000, 900}}
+	_, r := hillside(t, `  - {id: "e-w", type: "site:bank", line: [p-t1, p-t2]}`+"\n", top).Derive()
+	if !skipped(r, "step_foot_missing", "e-w") {
+		t.Error("a bank has a foot")
+	}
+	const wall = `  - {id: "e-w", type: "site:garden_wall", line: [p-t1, p-t2]}` + "\n"
+	if _, r = hillside(t, wall, top).Derive(); skipped(r, "step_foot_missing", "e-w") {
+		t.Error("a garden wall may stand on level ground, and no line passes it")
+	}
+	if _, r = withPipe(t, hillside(t, wall, top)).Derive(); !skipped(r, "step_foot_missing", "e-w") {
+		t.Error("a line passes it, and its depth is not known because of the wall")
+	}
+}
+
+// One corner that was measured says nothing about the others: they keep the height that was known for the house.
+func TestOneMeasuredCornerDoesNotMoveTheOthers(t *testing.T) {
+	h := houses.Example(t, "terraced-house")
+	h.DropLines("observations/plan.jsonl", `"param": "ground"`)
+	h.Add(houses.Row{"kind": "level_transfer", "from": "s-ground", "to": "p-ground-x4", "value": -600, "sigma": 5})
+	points := ""
+	for i, at := range [][2]float64{{-3000, -6000}, {9000, -6000}, {9000, 16000}, {-3000, 16000}} {
+		id := fmt.Sprintf("p-s%d", i+1)
+		points += fmt.Sprintf("  - {id: %q, kind: \"site\"}\n", id)
+		h.Add(houses.Row{"kind": "offset", "at": id, "chord": []string{"p-ground-x1", "p-ground-x2"}, "along": at[0], "value": at[1]})
+	}
+	if err := h.Write(t.Context(), plotFile, []byte("plot: {id: \"plot-1\"}\npoints:\n"+points)); err != nil {
+		t.Fatal(err)
+	}
+	_, r := h.Derive()
+	if r.Geometry.Site.Terrain.AtHouse || !skipped(r, "ground_missing", r.Geometry.Building.ID) {
+		t.Error("nobody has said how high the ground is at the other corners")
+	}
+	h.Add(houses.Row{"kind": "dimension", "target": r.Geometry.Building.ID, "param": "ground", "value": -150, "source": "plan", "sigma": 50})
+	_, r = h.Derive()
+	g := r.Geometry
+	for id, z := range map[string]float64{"p-ground-x1": -150, "p-ground-x2": -150, "p-ground-x3": -150, "p-ground-x4": -600} {
+		p := point(t, g, id)
+		near(t, "at "+id, ground(g, *p.X, *p.Y), z, 5)
+	}
+	if !g.Site.Terrain.AtHouse || g.Building.Ground == nil || g.Building.Ground.Provenance != "plan" || skipped(r, "ground_missing", g.Building.ID) {
+		t.Errorf("%+v", g.Building.Ground)
+	}
+}
+
+// terraces are walls one behind the other.
+func terraces(count int) (elements string, places []place) {
+	for i := range count {
+		y, up := 12500+float64(i)*15000/float64(count), float64(i)*15
+		n := fmt.Sprint(i)
+		places = append(places, place{"p-t" + n, -2000, y + 30, up + 15}, place{"p-u" + n, 12000, y + 30, up + 15}, place{"p-f" + n, -2000, y, up}, place{"p-g" + n, 12000, y, up})
+		elements += fmt.Sprintf("  - {id: \"e-w%[1]d\", type: \"site:garden_wall\", line: [p-t%[1]d, p-u%[1]d], foot: [p-f%[1]d, p-g%[1]d]}\n", i)
+	}
+	return elements, places
+}
+
+func TestManyWallsKeepTheirGroundAndTooManyAreRefusedAtOnce(t *testing.T) {
+	_, r := hillside(t, first(terraces(70)), second(terraces(70))).Derive()
+	if skipped(r, "terrain_too_detailed", "plot-1") || len(r.Geometry.Site.Terrain.Facets) == 0 {
+		t.Error("the ends of a wall count once: 70 walls have 284 corners")
+	}
+	start := time.Now()
+	_, r = hillside(t, first(terraces(200)), second(terraces(200))).Derive()
+	if !skipped(r, "terrain_too_detailed", "plot-1") {
+		t.Error("804 corners are too many")
+	}
+	if took := time.Since(start); took > 8*time.Second { // it was more than 11 s for the terrain alone
+		t.Error("the limit is checked too late:", took)
+	}
+	if b := r.Geometry.Site.Boundary; b == nil || len(b.Ring) != 4 {
+		t.Errorf("the boundary is known all the same: %+v", b)
+	}
+}
+
+func first(elements string, _ []place) string { return elements }
+func second(_ string, places []place) []place { return places }

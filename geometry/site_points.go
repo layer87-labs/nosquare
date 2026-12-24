@@ -34,6 +34,8 @@ type plot struct {
 	sigmas   map[string]float64
 	levels   map[string]Provenance // who tells the height
 	steps    []step
+	vague    []vague
+	shown    []Point3 // the heights that shape the terrain
 	graded   []*graded
 	surface  *plane.Surface
 	house    []plane.Ring // its plan where it stands in the terrain

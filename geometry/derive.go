@@ -497,12 +497,26 @@ func (w *work) storey(s *building.Storey, rooms []*Room) *Storey {
 	return result
 }
 
+// newestFormat are the reasons for the newest version of the format, one for each addition to it. A geometry without any
+// of them is written with the version before.
+var newestFormat = []func(*Geometry) bool{
+	(*Geometry).sloped,
+}
+
+// formatVersion is the oldest version of the format that has everything in it: without anything new the file stays as it
+// was.
+func (g *Geometry) formatVersion() string {
+	for _, has := range newestFormat {
+		if has(g) {
+			return nosquare.GeometryVersion
+		}
+	}
+	return "1.7"
+}
+
 func (w *work) summary() {
 	b, g := w.b, w.out
-	g.Format, g.Version = nosquare.GeometryFormat, nosquare.GeometryVersion
-	if !g.sloped() {
-		g.Version = "1.7" // nothing new in it, and the file stays as it was
-	}
+	g.Format, g.Version = nosquare.GeometryFormat, g.formatVersion()
 	g.Generator = Generator{"nosquare", nosquare.Version, w.options.Solver.Name()}
 	g.InputHash, g.Locale = b.InputHash(), b.Config.Locale
 	g.Units = Units{"mm", "deg", "m2", "m3"}
