@@ -130,6 +130,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	api("PUT /api/v1/buildings/{building}/versions/{version}/pin", formLimit, s.apiPin(true))
 	api("DELETE /api/v1/buildings/{building}/versions/{version}/pin", formLimit, s.apiPin(false))
 	api("GET /api/v1/buildings/{building}/versions/{version}/geometry", formLimit, s.sendGeometry)
+	api("GET /api/v1/buildings/{building}/versions/{version}/sun", formLimit, s.sendSun)
 	api("GET /api/v1/buildings/{building}/versions/{version}/report", formLimit, s.sendReport)
 	api("GET /api/v1/buildings/{building}/versions/{version}/archive", formLimit, s.sendArchive)
 	api("GET /api/v1/buildings/{building}/members", formLimit, s.apiMembers)

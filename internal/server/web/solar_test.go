@@ -227,3 +227,49 @@ func TestMovePanelsAndChangeWhatStandsNextDoor(t *testing.T) {
 		t.Error("a viewer is offered to move panels")
 	}
 }
+
+// The shade is read like the building itself: by whom it is shared with, and by nobody else.
+func TestShadeForTheViewer(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	house, _ := ada.create("detached-house")
+	eve := i.join(ada, house, "viewer@example.org", "viewer")
+	mallory := i.person("mallory@example.org")
+	m := regexp.MustCompile(` sun="([^"]+)"`).FindStringSubmatch(eve.get("/buildings/" + house + "/view").Body)
+	if m == nil {
+		t.Fatal("the viewer is not told where the shade is")
+	}
+	a := eve.get(m[1])
+	var sun struct {
+		Fields []struct {
+			ID     string
+			Shaded []struct{ Row, Column int }
+		}
+	}
+	if err := json.Unmarshal([]byte(a.Body), &sun); err != nil || a.Status != http.StatusOK || len(sun.Fields) != 1 || sun.Fields[0].ID != "e-solar-1" || len(sun.Fields[0].Shaded) == 0 {
+		t.Fatalf("%d %v %s", a.Status, err, a.Body)
+	}
+	if a.Header.Get("ETag") == "" || !strings.Contains(a.Header.Get("Cache-Control"), "private") {
+		t.Errorf("%v", a.Header)
+	}
+	again, _ := http.NewRequest("GET", i.URL+m[1], nil)
+	again.Header.Set("If-None-Match", a.Header.Get("ETag"))
+	if b := eve.do(again); b.Status != http.StatusNotModified || b.Body != "" {
+		t.Errorf("asked again: %d", b.Status)
+	}
+	// Threat: a stranger who has the tag learns that the building is there.
+	theirs, _ := http.NewRequest("GET", i.URL+m[1], nil)
+	theirs.Header.Set("If-None-Match", a.Header.Get("ETag"))
+	if b := mallory.do(theirs); b.Status != http.StatusNotFound {
+		t.Errorf("a stranger with the tag: %d", b.Status)
+	}
+	for name, a := range map[string]answer{"a stranger": mallory.get(m[1]), "a stranger's version": mallory.get(strings.Replace(m[1], "/sun", "/geometry", 1))} {
+		if a.Status != http.StatusNotFound {
+			t.Errorf("%s: %d", name, a.Status)
+		}
+	}
+	if a := i.browser().get(m[1]); a.Status == http.StatusOK {
+		t.Error("anybody reads the shade")
+	}
+}

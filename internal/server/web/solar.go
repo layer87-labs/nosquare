@@ -482,6 +482,37 @@ func solarRows(p *planning.Picture) []solarRow {
 	return result
 }
 
+// sendSun sends the shade on the planned panels of a version, which geometry.json does not have.
+func (s *Server) sendSun(w http.ResponseWriter, r *http.Request, c *call) error {
+	building, version, err := buildingAndVersion(r)
+	if err != nil {
+		return err
+	}
+	var v store.Version
+	if err := s.Store.As(r.Context(), c.actor, func(tx *store.Tx) error {
+		v, err = tx.Version(r.Context(), building, version)
+		return err
+	}); err != nil {
+		return err
+	}
+	// It takes seconds and depends on nothing else, so nobody has to wait for it twice.
+	etag := `"` + fingerprint([]byte(v.InputHash+" "+survey.CoreVersion+" "+c.language)) + `"`
+	w.Header().Set("ETag", etag)
+	w.Header().Set("Cache-Control", "private, no-cache")
+	if strings.Contains(r.Header.Get("If-None-Match"), etag) {
+		w.WriteHeader(http.StatusNotModified)
+		return nil
+	}
+	result, err := s.Pool.DeriveFrom(r.Context(), c.person.ID, s.work(r.Context(), c, building, version, survey.Tool{Name: survey.ToolSun, Args: []byte("{}")}, false))
+	if err != nil {
+		w.Header().Del("ETag")
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(result.Answer) // the client may have gone
+	return nil
+}
+
 func (s *Server) writeSolar(w http.ResponseWriter, r *http.Request, c *call) error {
 	b, err := s.writable(r, c)
 	if err != nil {
