@@ -578,7 +578,7 @@ func (j *job) importSheet(ctx context.Context, now *state) (*Result, error) {
 	if t.Confirmed {
 		c.Import = taken
 	}
-	if len(taken.Added) == 0 { // then neither the record nor the edges of doors are worth a version
+	if len(taken.Added) == 0 && len(taken.Found) == 0 { // then neither the record nor the edges of doors are worth a version
 		return j.changed(ctx, now, files, c)
 	}
 	if files, err = j.readBack(ctx, store); err != nil {

@@ -125,7 +125,7 @@ func makeSheet(t *testing.T, root string, args ...string) (string, []string) {
 	}
 	var names []string
 	for _, f := range record.Fields {
-		if !strings.HasPrefix(f.Name, "notes|") {
+		if !strings.HasPrefix(f.Name, "notes|") && !strings.HasPrefix(f.Name, "found|") { // neither is a measurement
 			names = append(names, f.Name)
 		}
 	}
@@ -413,7 +413,7 @@ func TestPhotoAndFlattenedSheetAreReadByEye(t *testing.T) {
 		var expected []string
 		number := 0
 		for _, f := range out.Expected {
-			if !strings.HasPrefix(f.Name, "notes|") {
+			if !strings.HasPrefix(f.Name, "notes|") && !strings.HasPrefix(f.Name, "found|") { // neither is a measurement
 				expected = append(expected, f.Name)
 			}
 			if f.Name == "distance|p-washroom-1|p-washroom-2" {

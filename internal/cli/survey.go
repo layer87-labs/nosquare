@@ -297,7 +297,7 @@ func importCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) 
 				return result{}, err
 			}
 			after := c
-			if !*dry && len(imported.Added) > 0 {
+			if !*dry && len(imported.Added)+len(imported.Found) > 0 {
 				if after, err = survey.Open(ctx, store); err != nil {
 					return result{}, err
 				}
@@ -322,6 +322,13 @@ func importReport(a *app, r *survey.ImportResult, findings []survey.Finding, dry
 	var lines []string
 	for _, v := range r.Readings {
 		lines = append(lines, strings.TrimRight(a.t("read    %s: %q -> %s %s", v.Key, v.Text, mm(v.Value), a.t(v.Note)), " "))
+	}
+	for _, id := range r.Found {
+		if id == "new" {
+			lines = append(lines, a.t("a found line would be written down"))
+		} else {
+			lines = append(lines, a.t("found line written down: %s", id))
+		}
 	}
 	for _, h := range r.Held {
 		expected := ""

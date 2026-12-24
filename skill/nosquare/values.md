@@ -10,6 +10,8 @@ means what. After a value: `~` approximate, `b` measured only to furniture (the 
 (`4,40`): the CLI notices this from the expected value and marks the line `read as metres`. Say that in the read-back.
 For each held value: state what was written, what was expected, and the reason (`unit`, `swapped_digits`,
 `implausible`, `was_replaced_before`, `unreadable`). Only after a yes: repeat with `--confirm <key>`.
+Each room has an optional row for what was found while the wall was open. `obs import` records a complete row as a
+found line (field names `found|<room>|<what>`, lengths in cm); read it back like every value.
 Read the `remark` lines: a remark may say that a value was taken between other things (see obstacles.md).
 
 ## Photo of the sheet or of a tablet screen, scan, PDF with handwriting

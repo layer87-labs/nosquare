@@ -113,6 +113,7 @@ type ImportResult struct {
 	Readings  []Reading     `json:"readings"`
 	Remarks   []string      `json:"remarks"`
 	Points    []string      `json:"points,omitempty"` // new ones of the plot
+	Found     []string      `json:"found,omitempty"`  // lines written down as found; "new" in a dry run
 }
 
 // ImportOptions say where values come from and what has been confirmed.
@@ -355,6 +356,9 @@ func (c *Catalogue) Import(ctx context.Context, store building.Store, values []N
 	numbers := o.Record.names()
 	values, outdoors, target, err := c.outdoors(ctx, store, values, o, res)
 	if err != nil {
+		return nil, err
+	}
+	if values, err = c.founds(ctx, store, values, o, res); err != nil {
 		return nil, err
 	}
 	var waiting []pending

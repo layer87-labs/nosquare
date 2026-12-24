@@ -394,7 +394,7 @@ func (j *job) returned(ctx context.Context, now *state) (*Result, error) {
 	for _, r := range result.Remarks {
 		out.Remarks = append(out.Remarks, harmlessText(r))
 	}
-	if len(result.Added) > 0 {
+	if len(result.Added) > 0 || len(result.Found) > 0 {
 		files, err := j.readBack(ctx, memory)
 		if err != nil {
 			return nil, err

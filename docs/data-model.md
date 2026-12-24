@@ -464,3 +464,7 @@ two corners of the wall as `edge`, one of them as `anchor`, `along` from it and 
 `point` of the model, e.g. of the plot. `from` and `to` name the nodes at its ends once they are known, `circuit` the
 circuit. `live` is `live`, `dead` or `unknown`: it repeats what somebody says and is never a proof. While an end is not
 known, `check` asks for it and the to-do list holds the question, also for a line that is said to be dead.
+
+The 3D view and the floor plans show found lines; `derived/geometry.json` does not contain them. On the measuring sheet
+each room has an optional row for one: kind, wall (two corner numbers, the distance counts from the first), height and
+distance in cm, colour or size, note. A value that cannot be is held back and asked about.

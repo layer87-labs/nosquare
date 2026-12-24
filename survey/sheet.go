@@ -747,9 +747,9 @@ func (d *drawer) roomBlock(room *Room, order int) {
 		return
 	}
 	legend := d.legend(room)
-	total := float64(12*len(legend)) + 20 + max(planSize, float64(lines)*cellH) + asBuiltH
+	total := float64(12*len(legend)) + 20 + max(planSize, float64(lines)*cellH) + asBuiltH + foundH
 	if total > pageHeight-margin-bottom {
-		total = 20 + planSize + asBuiltH
+		total = 20 + planSize + asBuiltH + foundH
 	}
 	d.need(total)
 	d.y -= 16
@@ -771,6 +771,7 @@ func (d *drawer) roomBlock(room *Room, order int) {
 	d.y -= asBuiltH - 6
 	d.field("notes|"+room.ID, d.t["as_built"], margin, d.y, pageWidth-2*margin, asBuiltH-18, "notes|"+room.ID, "", true)
 	d.y -= 6
+	d.foundBlock(room)
 }
 
 var (

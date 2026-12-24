@@ -1019,3 +1019,5 @@
 "Not on a strip, because it lies outside its row as recorded: %s": "Auf keinem Streifen, weil laut Aufzeichnung außerhalb der Reihe: %s"
 "? = assumed or not known · * = residual current device in another box · ! = also fed from elsewhere, switching off may not be enough": "? = angenommen oder unbekannt · * = FI-Schutzschalter in einem anderen Verteiler · ! = auch anders gespeist, Abschalten reicht vielleicht nicht"
 "belongs to --format strips": "gehört zu --format strips"
+"a found line would be written down": "eine gefundene Leitung würde eingetragen"
+"found line written down: %s": "gefundene Leitung eingetragen: %s"
