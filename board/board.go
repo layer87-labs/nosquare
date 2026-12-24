@@ -360,7 +360,11 @@ func (v *View) served(d *building.Device) []string {
 		}
 		nodes = append(nodes, c.Nodes...)
 	}
-	return nodes
+	// what is only planned is fed by nothing yet
+	return slices.DeleteFunc(nodes, func(id string) bool {
+		n := v.b.Node(id)
+		return n != nil && n.State == building.Planned
+	})
 }
 
 func (v *View) item(d *building.Device, board *building.Board) *Item {

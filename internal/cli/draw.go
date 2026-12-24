@@ -64,6 +64,7 @@ func drawCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (r
 	flags.Func("format", strings.Join(draw.Formats(), ", ")+"; default: pdf", oneOf(&format, draw.Formats()))
 	flags.StringVar(&request.Storey, "storey", "", "only this storey, e.g. s-ground")
 	flags.BoolVar(&request.Furniture, "furniture", false, "show free objects such as furniture in plans")
+	flags.BoolVar(&request.Planned, "planned", false, "also draw planned lines and devices, dash-dotted")
 	flags.Func("show", "`house|plot`: the house alone, or with the plot around it; default: the plot in site plans, otherwise the house",
 		oneOf(&request.Show, []string{draw.House, draw.Plot}))
 	flags.StringVar(&request.Room, "room", "", "sheet of this room with its walls unrolled, e.g. r-kitchen")

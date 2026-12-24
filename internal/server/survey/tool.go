@@ -133,6 +133,10 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 		return j.importSheet(ctx, now)
 	case ToolEdit:
 		return j.edit(ctx, now)
+	case ToolPlanning:
+		return j.planning(ctx, now)
+	case ToolPlanned, ToolDrafting:
+		return j.planned(ctx, now)
 	case ToolPlan:
 		return j.plan(ctx, now)
 	case ToolOutline:

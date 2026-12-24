@@ -1,0 +1,156 @@
+package planning
+
+import (
+	"cmp"
+	"fmt"
+	"math"
+	"slices"
+	"strings"
+
+	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/i18n"
+)
+
+// Note is shown wherever a plan is shown, printed or handed out.
+const Note = "A planning aid, not a design: dimensions are not guaranteed and nothing is sized or checked against any standard. Have electrical, gas and structural work checked by a professional, and look for lines before you drill or dig."
+
+// Run is one planned line.
+type Run struct {
+	ID      string  `json:"id"`
+	Name    string  `json:"name,omitempty"`
+	Type    string  `json:"type"`
+	Kind    string  `json:"kind"` // the type in words
+	Size    string  `json:"size,omitempty"`
+	Conduit string  `json:"conduit,omitempty"`
+	From    string  `json:"from"`
+	To      string  `json:"to"`
+	Metres  float64 `json:"metres"` // as drawn, without any reserve
+	Known   bool    `json:"known"`  // false: an end or a point has no place yet
+}
+
+// Piece is one planned device.
+type Piece struct {
+	ID    string `json:"id"`
+	Name  string `json:"name,omitempty"`
+	Type  string `json:"type"`
+	Kind  string `json:"kind"`
+	Where string `json:"where,omitempty"`
+}
+
+// Sum is one line of the material of a plan.
+type Sum struct {
+	What     string  `json:"what"`
+	Quantity float64 `json:"quantity"`
+	Unit     string  `json:"unit"` // m or pcs
+}
+
+// Plan is everything that is planned in a building.
+type Plan struct {
+	Lines    []Run   `json:"lines"`
+	Devices  []Piece `json:"devices"`
+	Material []Sum   `json:"material"`
+	Note     string  `json:"note"`
+}
+
+// List is the planned part of a building in one language.
+func List(b *building.Building, g *geometry.Geometry, lang string) Plan {
+	p := Plan{Lines: []Run{}, Devices: []Piece{}, Material: []Sum{}, Note: i18n.T(lang, Note)}
+	kind := func(name, category string) string {
+		names := b.Registry.Describe(name, category).Names
+		return cmp.Or(names[i18n.Language(lang)], names["en"], name)
+	}
+	rooms := map[string]string{}
+	for _, r := range g.Rooms {
+		rooms[r.ID] = cmp.Or(r.Names[i18n.Language(lang)], value(r.Name), r.ID)
+	}
+	nodes := map[string]*geometry.Node{}
+	for _, s := range g.Systems {
+		for _, n := range s.Nodes {
+			nodes[n.ID] = n
+		}
+	}
+	called := func(id string) string {
+		n := nodes[id]
+		if n == nil {
+			if m := b.Node(id); m != nil {
+				return cmp.Or(m.Names[i18n.Language(lang)], value(m.Name), kind(m.Type, "node"))
+			}
+			return id
+		}
+		name := cmp.Or(n.Names[i18n.Language(lang)], value(n.Name), kind(n.Type, "node"))
+		if room := rooms[n.Room]; room != "" {
+			name += " (" + room + ")"
+		}
+		return name
+	}
+	lengths := map[string]*geometry.Segment{}
+	for _, s := range g.Systems {
+		for _, x := range s.Segments {
+			lengths[x.ID] = x
+		}
+	}
+	sums := map[[2]string]float64{}
+	for _, system := range b.Systems {
+		for _, x := range system.Segments {
+			if x.State != building.Planned {
+				continue
+			}
+			run := Run{ID: x.ID, Name: cmp.Or(x.Names[i18n.Language(lang)], value(x.Name)), Type: x.Type, Kind: kind(x.Type, "segment"),
+				From: called(node(x.From)), To: called(node(x.To)), Size: size(x.Props["core.size"])}
+			run.Conduit, _ = x.Props["site.conduit"].(string)
+			if derived := lengths[x.ID]; derived != nil {
+				run.Metres, run.Known = math.Round(derived.Length/10)/100, true
+				sums[[2]string{strings.TrimSpace(run.Kind + " " + run.Size), "m"}] += run.Metres
+				if run.Conduit != "" {
+					sums[[2]string{i18n.T(lang, "Empty conduit") + " " + run.Conduit, "m"}] += run.Metres
+				}
+			}
+			p.Lines = append(p.Lines, run)
+		}
+		for _, n := range system.Nodes {
+			// a neutral end of a line is not something to buy
+			if n.State != building.Planned || strings.HasPrefix(n.ID, "n-plan-end-") {
+				continue
+			}
+			piece := Piece{ID: n.ID, Name: cmp.Or(n.Names[i18n.Language(lang)], value(n.Name)), Type: n.Type, Kind: kind(n.Type, "node")}
+			if derived := nodes[n.ID]; derived != nil {
+				piece.Where = rooms[derived.Room]
+			}
+			sums[[2]string{piece.Kind, "pcs"}]++
+			p.Devices = append(p.Devices, piece)
+		}
+	}
+	for key, n := range sums {
+		p.Material = append(p.Material, Sum{key[0], math.Round(n*100) / 100, key[1]})
+	}
+	slices.SortFunc(p.Material, func(a, b Sum) int { return cmp.Or(cmp.Compare(a.Unit, b.Unit), cmp.Compare(a.What, b.What)) })
+	return p
+}
+
+func size(v any) string {
+	switch s := v.(type) {
+	case []any:
+		var parts []string
+		for _, x := range s {
+			parts = append(parts, fmt.Sprint(x))
+		}
+		return strings.Join(parts, " × ")
+	case []float64:
+		var parts []string
+		for _, x := range s {
+			parts = append(parts, fmt.Sprint(x))
+		}
+		return strings.Join(parts, " × ")
+	case nil:
+		return ""
+	}
+	return fmt.Sprint(v)
+}
+
+func value(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
