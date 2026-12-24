@@ -343,5 +343,6 @@ func TestAddressesThatHaveToWaitStepAside(t *testing.T) {
 	p.until(7, `select count(*) from mail_outbox where deferred and done_at is null and not sending
 		and send_after > now() + interval '25 minutes' and drop_after < now() + interval '12 hours'`)
 	p.sql(`update mail_outbox set drop_after = now() where deferred`)
+	p.outbox.Kick()
 	p.until(7, `select count(*) from message_recipients where state = 'failed'`)
 }
