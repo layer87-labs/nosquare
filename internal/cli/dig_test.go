@@ -84,3 +84,27 @@ func TestDigNamesLinesWithoutAPlace(t *testing.T) {
 		}
 	}
 }
+
+// Somebody saw a cable at two spots of the garden, and a pipe at one that was never measured.
+func TestDigNamesFoundLines(t *testing.T) {
+	root := house(t, "detached-house")
+	plotFile := filepath.Join(root, "model/plot.yaml")
+	data, err := os.ReadFile(plotFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.Replace(string(data), "elements:\n", "  - {id: \"p-new\", kind: \"site\"}\nelements:\n", 1)
+	found := `found:
+  - {id: "found-1", kind: "cable", live: "dead", spots: [{point: "p-lawn-1"}, {point: "p-lawn-2"}]}
+  - {id: "found-2", kind: "pipe", live: "unknown", spots: [{point: "p-new"}]}
+`
+	if os.WriteFile(plotFile, []byte(text), 0o644) != nil || os.WriteFile(filepath.Join(root, "model/found.yaml"), []byte(found), 0o644) != nil {
+		t.Fatal("cannot write")
+	}
+	var out, errs strings.Builder
+	// in the middle between both spots, far from both
+	code := Main(t.Context(), []string{"dig", root, "--at", "3.8,-10", "--within", "50cm", "--lang", "de"}, Streams{In: strings.NewReader(""), Out: &out, Err: &errs})
+	if code != 0 || !strings.Contains(out.String(), "Tiefe unbekannt  Fund 1 (found-1), nur stellenweise gesehen") || !strings.Contains(out.String(), "  Fund 2 (found-2)") {
+		t.Errorf("%d\n%s%s", code, out.String(), errs.String())
+	}
+}

@@ -472,3 +472,14 @@ boards:
 - `channels` of an actuator or patch panel name the nodes or circuits each output leads to.
 - `state` is `known`, `assumed` or `unknown`: how sure somebody is about what is written there.
 - Nothing here is proof that a circuit is dead. Work on a box is for electricians.
+
+## Found lines
+
+`model/found.yaml` holds cables, pipes and ducts that somebody came across and of which only a part is known. A line
+whose whole run is known belongs into a system as segments.
+
+A found line has `spots`, the places where it was seen, in the order in which it runs: a place on a wall (`room`, the
+two corners of the wall as `edge`, one of them as `anchor`, `along` from it and `height` above the floor, in mm) or a
+`point` of the model, e.g. of the plot. `from` and `to` name the nodes at its ends once they are known, `circuit` the
+circuit. `live` is `live`, `dead` or `unknown`: it repeats what somebody says and is never a proof. While an end is not
+known, `check` asks for it and the to-do list holds the question, also for a line that is said to be dead.
