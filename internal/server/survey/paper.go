@@ -18,6 +18,7 @@ import (
 	"github.com/layer87-labs/nosquare/draw"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/internal/i18n"
+	"github.com/layer87-labs/nosquare/plot"
 	"github.com/layer87-labs/nosquare/storage"
 	"github.com/layer87-labs/nosquare/survey"
 )
@@ -50,6 +51,7 @@ type SheetArgs struct {
 	Storey     string   `json:"storey,omitempty" jsonschema:"only this storey, e.g. s-ground"`
 	Rooms      []string `json:"rooms,omitempty" jsonschema:"only these rooms, ids or names"`
 	Everything bool     `json:"everything,omitempty" jsonschema:"ask everything again; default: only what is still missing"`
+	Outside    bool     `json:"outside,omitempty" jsonschema:"the sheet for the plot instead: points outside by their distances from corners of the house, heights of the terrain and depths of lines"`
 }
 
 // SheetAnswer describes a new sheet. Record is what a later import needs to know about it.
@@ -61,13 +63,14 @@ type SheetAnswer struct {
 }
 
 // Drawings are the types of drawings a page offers.
-var Drawings = []string{"plan", "section", "elevation"}
+var Drawings = []string{"plan", "section", "elevation", "site", "outdoor"}
 
 // DrawArgs choose a drawing.
 type DrawArgs struct {
-	Type      string `json:"type,omitempty" jsonschema:"plan (default), section or elevation"`
+	Type      string `json:"type,omitempty" jsonschema:"plan (default), section, elevation, site (the house on its plot) or outdoor (the lines outside with their depths and trenches)"`
 	Storey    string `json:"storey,omitempty" jsonschema:"only this storey, for plans"`
 	Furniture bool   `json:"furniture,omitempty" jsonschema:"show furniture and other free objects"`
+	Plot      bool   `json:"plot,omitempty" jsonschema:"floor plans, sections and elevations show the plot around the house too"`
 }
 
 // Known fills in the default, and drops a storey where it has no meaning.
@@ -100,7 +103,13 @@ type PaperValue struct {
 }
 
 // Doubtful tells whether a person can take the value nevertheless.
-func (v PaperValue) Doubtful() bool { return v.Reason != "unknown_field" && v.Reason != "unreadable" }
+func (v PaperValue) Doubtful() bool {
+	switch v.Reason {
+	case "unknown_field", "unreadable", "point_without_name", "unknown_point", "name_of_the_house", "name_twice", "measured_twice":
+		return false
+	}
+	return true
+}
 
 // ReturnedAnswer is the preview of an import. Nothing has been changed.
 type ReturnedAnswer struct {
@@ -201,6 +210,9 @@ func (j *job) sheet(ctx context.Context, now *state) (*Result, error) {
 	if err := t.arguments(&args); err != nil {
 		return nil, err
 	}
+	if args.Outside {
+		return j.sheetOutside(ctx, now, args.Everything)
+	}
 	if args.Storey != "" && len(args.Rooms) == 0 {
 		at := slices.IndexFunc(now.b.Storeys, func(s *building.Storey) bool { return s.ID == args.Storey })
 		if at < 0 {
@@ -236,13 +248,77 @@ func (j *job) sheet(ctx context.Context, now *state) (*Result, error) {
 	if !slices.ContainsFunc(sheet.Fields, func(f survey.SheetField) bool { return !strings.HasPrefix(f.Name, "notes|") }) {
 		return nil, fault.New(fault.Empty, "", "nothing is missing; ask everything to measure again")
 	}
+	return sheetMade(sheet, out)
+}
+
+// sheetOutside is the sheet for the plot.
+func (j *job) sheetOutside(ctx context.Context, now *state, all bool) (*Result, error) {
+	c, err := j.catalogue(ctx, now)
+	if err != nil {
+		return nil, err
+	}
+	var out bytes.Buffer
+	sheet, err := c.PlotSheet(&out, c.Building.Config.Locale, j.Input.Tool.day(), all)
+	if err != nil {
+		return nil, err
+	}
+	return sheetMade(sheet, out.Bytes())
+}
+
+// outsideLabels names the values of a sheet for the plot by what people call its points: "D–S1", "W1, depth".
+func outsideLabels(lang string, b *building.Building, record *survey.Sheet, values []survey.Named) func(key string) string {
+	var printed map[string]string
+	if record != nil {
+		printed = record.Places
+	}
+	places, rows := plot.RecordedPlaces(printed, b), map[string]string{}
+	for _, v := range values {
+		if row, new := strings.CutSuffix(v.Name, "|name"); new && strings.HasPrefix(row, "plot|") {
+			rows[row] = v.Value
+			if id := "p-" + strings.ToLower(v.Value); b.Point(id) == nil {
+				places.Name(v.Value, id)
+			}
+		}
+	}
+	level := func(point string) string { return point + ", " + i18n.T(lang, "height of the terrain") }
+	return func(key string) string {
+		parts := strings.Split(key, "|")
+		if len(parts) < 3 {
+			return ""
+		}
+		outdoors := func(id string) bool { return b.Outside(id) || b.Point(id) == nil && strings.HasPrefix(id, "p-") }
+		switch kind, one, two := parts[0], parts[1], parts[2]; {
+		case kind == "plot":
+			row := cmp.Or(rows[kind+"|"+one], strings.TrimPrefix(one, "p-"))
+			switch two {
+			case "depth":
+				return row + ", " + i18n.T(lang, "depth")
+			case "level":
+				return level(row)
+			}
+			return row
+		case kind == "distance" && (outdoors(one) || outdoors(two)):
+			return places.Label(one) + "–" + places.Label(two)
+		case kind == "dimension" && two == "depth" && outdoors(one):
+			return places.Label(one) + ", " + i18n.T(lang, "depth")
+		case kind == "transfer" && (outdoors(one) || outdoors(two)):
+			if !outdoors(one) {
+				one = two
+			}
+			return level(places.Label(one))
+		}
+		return ""
+	}
+}
+
+func sheetMade(sheet *survey.Sheet, document []byte) (*Result, error) {
 	record, err := json.Marshal(sheet)
 	if err != nil {
 		return nil, err
 	}
 	r, err := plainAnswer(SheetAnswer{sheet.ID, len(sheet.Fields), sheet.Pages, record})
 	if err == nil {
-		r.Document = out
+		r.Document = document
 	}
 	return r, err
 }
@@ -354,7 +430,7 @@ func (j *job) returned(ctx context.Context, now *state) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	name, asked := j.names(now), c.Items
+	name, asked, outside := j.names(now), c.Items, outsideLabels(t.Language, now.b, record, values)
 	value := func(key, text string) PaperValue {
 		f, room := labels[key], ""
 		if item := asked[key]; item != nil {
@@ -362,7 +438,7 @@ func (j *job) returned(ctx context.Context, now *state) (*Result, error) {
 				room = name(r.ID, r.Name)
 			}
 		}
-		return PaperValue{Key: key, Room: room, Number: f.Number, Label: harmlessText(cmp.Or(f.Label, key)), Text: harmlessText(text)}
+		return PaperValue{Key: key, Room: room, Number: f.Number, Label: harmlessText(cmp.Or(outside(key), f.Label, key)), Text: harmlessText(text)}
 	}
 	for _, r := range result.Readings {
 		v := value(r.Key, r.Text)
@@ -438,9 +514,15 @@ func (j *job) drawing(ctx context.Context, now *state) (*Result, error) {
 		return nil, err
 	}
 	request := draw.Request{Types: []string{args.Type}, Storey: args.Storey, Furniture: args.Furniture}
+	if args.Plot {
+		request.Show = draw.Plot
+	}
 	count, err := m.Count(request)
 	if err != nil {
 		return nil, err
+	}
+	if count == 0 {
+		return nil, fault.New(fault.Empty, args.Type, "there is nothing to draw")
 	}
 	if count > maxPages {
 		return nil, fault.New(fault.Limit, "", "%d drawings are too many for one document; choose a storey", count)

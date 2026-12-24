@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -137,24 +138,57 @@ func TestHostilePDF(t *testing.T) {
 	}
 }
 
+func TestSheetForThePlotComesBack(t *testing.T) {
+	p, files := pool(usual()), example(t, "terraced-house") // without a plot so far
+	made, sheet := paper(t, p, files, `{"outside":true}`)
+	filled := program.Fill(t, sheet, map[string]string{"plot|new-1|name": "S1", "plot|new-1|1|from": "D", "plot|new-1|1": "9,06", "plot|new-1|2|from": "C", "plot|new-1|2": "9,93",
+		"plot|new-2|name": "W1", "plot|new-2|1|from": "Q", "plot|new-2|1": "5", "plot|new-2|depth": "60"})
+	args, _ := json.Marshal(ReturnedArgs{Date: "2026-12-22", By: "Bob"})
+	sheets := map[string][]byte{made.ID: packed(made.Record)}
+	_, r := asked(t, p, files, Tool{Name: ToolReturned, Language: "en", Args: args, PDF: filled, Sheets: sheets})
+	var preview ReturnedAnswer
+	if err := json.Unmarshal(r.Answer, &preview); err != nil {
+		t.Fatal(err)
+	}
+	if len(preview.Accepted) != 3 || len(preview.Held) != 1 || preview.Held[0].Reason != "unknown_point" || preview.Held[0].Doubtful() {
+		t.Errorf("%+v", preview)
+	}
+	entries, _ := json.Marshal(ImportArgs{Date: "2026-12-22", By: "Bob", Sheet: preview.Sheet, Entries: preview.Entries})
+	answer, r := asked(t, p, files, Tool{Name: ToolImport, Args: entries, Sheets: sheets, Evidence: preview.Evidence, Chosen: true})
+	expect(t, answer, "difference.observations.added", 3)
+	if text := string(r.Files["model/plot.yaml"]); !strings.Contains(text, "p-s1") || !strings.Contains(text, "p-w1") {
+		t.Errorf("the points: %.300s", text)
+	}
+	var labels []string
+	for _, v := range slices.Concat(preview.Accepted, preview.Held) {
+		labels = append(labels, v.Label+" "+v.Text)
+	}
+	if got := strings.Join(labels, "; "); got != "D–S1 9,06; C–S1 9,93; W1, depth 60; W1 5" {
+		t.Error(got)
+	}
+}
+
 func TestDrawings(t *testing.T) {
 	p := pool(usual())
 	files := example(t, "detached-house")
 	pages := map[string]int{}
-	for _, args := range []string{`{}`, `{"storey":"s-ground"}`, `{"storey":"s-ground","furniture":true}`, `{"type":"section"}`, `{"type":"elevation"}`} {
+	for _, args := range []string{`{}`, `{"storey":"s-ground"}`, `{"storey":"s-ground","furniture":true}`, `{"type":"section"}`, `{"type":"elevation"}`, `{"type":"site"}`, `{"type":"outdoor"}`, `{"type":"elevation","plot":true}`} {
 		_, r := asked(t, p, files, Tool{Name: ToolDraw, Language: "de", Args: []byte(args)})
 		if !bytes.HasPrefix(r.Document, []byte("%PDF-")) {
 			t.Errorf("%s: %d bytes", args, len(r.Document))
 		}
 		pages[args] = bytes.Count(r.Document, []byte("/Type /Page "))
 	}
-	if pages[`{"storey":"s-ground"}`] != 1 || pages[`{}`] <= 1 || pages[`{"type":"elevation"}`] != 4 {
+	if pages[`{"storey":"s-ground"}`] != 1 || pages[`{}`] <= 1 || pages[`{"type":"elevation"}`] != 4 || pages[`{"type":"site"}`] != 1 || pages[`{"type":"outdoor"}`] < 3 {
 		t.Errorf("pages: %v", pages)
 	}
 	for args, code := range map[string]fault.Code{`{"storey":"s-none"}`: fault.Ref, `{"type":"map"}`: fault.Usage} {
 		if _, err := p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolDraw, Args: []byte(args)}}); fault.CodeOf(err) != code {
 			t.Errorf("%s: %v", args, err)
 		}
+	}
+	if _, err := p.Derive(t.Context(), "ada", Input{Files: example(t, "terraced-house"), Tool: &Tool{Name: ToolDraw, Args: []byte(`{"type":"outdoor"}`)}}); fault.CodeOf(err) != fault.Empty {
+		t.Errorf("lines outside of a house without a plot: %v", err)
 	}
 }
 

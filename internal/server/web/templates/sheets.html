@@ -15,6 +15,14 @@
     <div class="pair"><button class="btn primary">{{.T "sheets.download"}}</button></div>
   </form>
 </section>
+<section class="card" id="outside">
+  <h2>{{.T "sheets.outside"}}</h2>
+  <p class="muted">{{.T "sheets.outside_about"}}</p>
+  <form method="get" action="/buildings/{{$b.ID}}/sheets/pdf" class="stack"><input type="hidden" name="outside" value="on">
+    <label class="tick"><input type="checkbox" name="everything" value="on"><span>{{.T "sheets.everything"}} <small>{{.T "sheets.everything_about"}}</small></span></label>
+    <div class="pair"><button class="btn">{{.T "sheets.download"}}</button></div>
+  </form>
+</section>
 {{if $b.CanWrite}}<section class="card" id="upload">
   <h2>{{.T "sheets.return"}}</h2>
   <p class="muted">{{.T "sheets.return_about"}}</p>
@@ -32,6 +40,7 @@
     <label>{{.T "drawings.type"}} <select name="type">{{range .Data.Drawings}}<option value="{{.}}">{{$.T (print "drawing." .)}}</option>{{end}}</select></label>
     <label>{{.T "sheets.storey"}} <span class="muted">{{.T "drawings.storey_about"}}</span> <select name="storey"><option value="">{{.T "sheets.all_storeys"}}</option>{{range .Data.Storeys}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
     <label class="tick"><input type="checkbox" name="furniture" value="on"><span>{{.T "drawings.furniture"}}</span></label>
+    <label class="tick"><input type="checkbox" name="plot" value="on"><span>{{.T "drawings.plot"}}</span></label>
     <div class="pair"><button class="btn">{{.T "drawings.download"}}</button></div>
   </form>
 </section>{{end}}

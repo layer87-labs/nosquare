@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -231,12 +232,19 @@ func (s *Server) sendBoards(w http.ResponseWriter, r *http.Request, c *call) err
 		return err
 	}
 	q := r.URL.Query()
-	args := survey.BoxesArgs{BoardArgs: survey.BoardArgs{Board: line(q.Get("board"), 200)}, Format: "pdf", Landscape: q.Get("landscape") == "yes"}
+	args := survey.BoxesArgs{BoardArgs: survey.BoardArgs{Board: line(q.Get("board"), 200)}, Format: cmp.Or(q.Get("format"), "pdf"), Landscape: q.Get("landscape") == "yes"}
+	extension := args.Format
+	if extension == "strips" {
+		extension = "pdf"
+	}
+	if listTypes[extension] == "" {
+		return store.ErrNotFound
+	}
 	result, err := s.boxes(r.Context(), c, b, args)
 	if err != nil {
 		return onPaper(err)
 	}
-	return s.sendFile(w, r, c, i18n.T(c.language, "boards.title")+"-"+fileName(b.Name)+".pdf", listTypes["pdf"], result.Document)
+	return s.sendFile(w, r, c, i18n.T(c.language, "boards.title")+"-"+fileName(b.Name)+"."+extension, listTypes[extension], result.Document)
 }
 
 func (s *Server) boxes(ctx context.Context, c *call, b store.Building, args survey.BoxesArgs) (*survey.Result, error) {

@@ -117,7 +117,8 @@ func (s *Server) sendSheet(w http.ResponseWriter, r *http.Request, c *call) erro
 		return err
 	}
 	q := r.URL.Query()
-	a, document, err := s.makeSheet(r.Context(), c, b.ID, b.HeadID, survey.SheetArgs{Storey: q.Get("storey"), Rooms: slices.Compact(q["room"]), Everything: q.Get("everything") == "on"})
+	a, document, err := s.makeSheet(r.Context(), c, b.ID, b.HeadID, survey.SheetArgs{Storey: q.Get("storey"), Rooms: slices.Compact(q["room"]), Everything: q.Get("everything") == "on",
+		Outside: q.Get("outside") == "on"})
 	if err != nil {
 		return onPaper(err)
 	}
@@ -146,7 +147,7 @@ func (s *Server) sendDrawing(w http.ResponseWriter, r *http.Request, c *call) er
 		return err
 	}
 	q := r.URL.Query()
-	drawing := survey.DrawArgs{Type: q.Get("type"), Storey: q.Get("storey"), Furniture: q.Get("furniture") == "on"}.Known()
+	drawing := survey.DrawArgs{Type: q.Get("type"), Storey: q.Get("storey"), Furniture: q.Get("furniture") == "on", Plot: q.Get("plot") == "on"}.Known()
 	document, err := s.draw(r.Context(), c, b.ID, b.HeadID, drawing)
 	if err != nil {
 		return onPaper(err)

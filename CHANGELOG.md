@@ -24,6 +24,8 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
   that nobody knows becomes a question on the to-do list.
 - Server: a page to write down a found line on the phone, beside the open wall: choose the room, the wall in a sketch,
   the distance from the corner and the height. AI clients have the tools `found_lines` and `write_found_line`.
+- Server: the measuring sheet for outside to print, fill in and send back; site plan and plans of the lines outside, also
+  with the plot around the house; cover strips and the circuit list of a box as a workbook or CSV.
 - Hints of `check` about the record of the boxes, e.g. a socket circuit with no residual current device recorded.
   A hint is about the record and never says that an installation is safe.
 
