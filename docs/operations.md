@@ -143,7 +143,7 @@ Limits of one instance. All of them are whole numbers above 0; `NOSQUARE_LIMIT_B
 | `NOSQUARE_LIMIT_MEMBERS` | 20 | one building, open invitations included |
 | `NOSQUARE_LIMIT_INVITATIONS_PER_DAY` | 20 | one account |
 | `NOSQUARE_LIMIT_MAILS_PER_DAY` | 500 | the whole instance, in reserves: see "Open to everybody" |
-| `NOSQUARE_LIMIT_MAILS_PER_NETWORK` | 40 | sign-in mails for new addresses that one network (/24 or /56) can ask for in a day; a quarter of it in an hour, five times as many from the /16 or /32 around it |
+| `NOSQUARE_LIMIT_MAILS_PER_NETWORK` | 40 | sign-in mails for new addresses that one network (/24 or /48) can ask for in a day; a quarter of it in an hour, five times as many from the /16 or /32 around it |
 | `NOSQUARE_LIMIT_TOTAL_BYTES` | 2 GB | all buildings of the instance, computed results included; the administration warns from four fifths on |
 | `NOSQUARE_LIMIT_NEW_ACCOUNTS_PER_DAY`, `NOSQUARE_LIMIT_NEW_ACCOUNTS_PER_NETWORK` | 100, 10 | with `open` only: accounts that strangers make in 24 hours, in all and from one network (at most half of all from the /16 or /32 around it) |
 | `NOSQUARE_LIMIT_NEW_ACCOUNT_BYTES` | 50 MB | with `open` only: all buildings of an account in its first 30 days; a fifth of it at the start and more every day |
@@ -205,12 +205,12 @@ With `NOSQUARE_REGISTRATION=open`, signing in is signing up: whoever confirms an
 
 **Closing it again:** set `NOSQUARE_REGISTRATION` to `request` or `closed` and restart (Helm: `settings`, Compose: `.env`). It counts from the next request on, also for sign-in links that are already in a mailbox. Accounts that exist stay. There is no switch in the administration, so that somebody who gets hold of an administrator's mailbox cannot open the instance.
 
-What keeps one stranger from spoiling it for the others:
+One network is a /24 for IPv4 and a /48 for IPv6 here, the network around it a /16 or /32. What keeps one stranger from spoiling it for the others:
 
 | | Limit |
 |---|---|
 | Sign-in mails to new addresses | 10 an hour and 40 a day from one network, 200 a day from the network around it, see `NOSQUARE_LIMIT_MAILS_PER_NETWORK`. Whoever has an account or an invitation gets theirs all the same. The page says that many are signing in |
-| Requests for sign-in mails | ten times the hourly number from one network, after that 429; browsers that have signed in before do not count |
+| Requests for sign-in mails | ten times the hourly number from one network and five times that from the network around it, after that 429; browsers that have signed in before do not count |
 | Sign-in mails to one address | 3 in 15 minutes and 10 a day from one network, 15 a day from everywhere. After that 10 more, but only for networks somebody has signed in from before. Browsers that have signed in before: 12 a day together |
 | Mails to an address without an account | 5 a day, 10 in 7 days |
 | Invitations to one address, with or without an account | 3 a day, 7 in 7 days, from everybody together; none when the address has asked for that |
@@ -226,7 +226,7 @@ The mails of a day have reserves. Each kind stops when this much of `NOSQUARE_LI
 | Mail | Stops at |
 |---|---|
 | to new addresses, invitations, notices | 50 % |
-| sign-in to accounts younger than 30 days | 70 % |
+| sign-in to accounts younger than 30 days | 70 %, and 20 % for this kind alone, 5 % for one network |
 | sign-in to older accounts | 80 % |
 | the same in a browser that has signed in before | 90 % |
 | sign-in of administrators | 100 % |
@@ -248,11 +248,11 @@ The proxy in front logs addresses of pages. The secret of a sign-in link is amon
 What remains, and what to do then:
 
 - Somebody with many networks can use up the mails for new addresses or the new accounts of a day. Nobody new can join until the next day; people with an account are not affected. The administration shows it.
-- Somebody with many new accounts can use up the reserve of all accounts younger than 30 days, so that their owners cannot sign in on another device for the rest of the day. Whoever is signed in stays signed in. Lock the accounts.
+- Somebody with new accounts in four networks or more can use up what accounts younger than 30 days get in a day (20 %), so that their owners cannot sign in on another device until the next day. New addresses still have at least 30 %. Whoever is signed in stays signed in. Lock the accounts.
 - Somebody can fill the storage with many accounts: with the defaults, one network can take up to 100 MB on the first day. New accounts stop at four fifths of `NOSQUARE_LIMIT_TOTAL_BYTES`, older ones at the end; the administration warns before. Erase the accounts for good, or raise the limit if the disk allows it.
 - Somebody who has kept accounts for more than 30 days counts as an old one. Lock them; their buildings then stay but do not grow.
 - Whoever is locked out can come back with another address. The limits above apply to that one too.
-- A new device in a new network gets no mail while somebody attacks exactly this address from many networks. The browser used before works; otherwise `admin login-link`.
+- A new device in a new network gets no mail while somebody attacks exactly this address from two or more networks. The browser used before works; otherwise `admin login-link`.
 - Invited people may see an inviter they do not know. The name of the person, their address and the name of the building are the only things in the mail that a stranger can choose.
 - Nothing protects against so many requests that the network or the proxy gives up. That is up to what stands in front of the server.
 

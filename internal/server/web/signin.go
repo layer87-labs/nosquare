@@ -408,7 +408,8 @@ func (s *Server) revokeSession(w http.ResponseWriter, r *http.Request, c *call) 
 
 func (s *Server) revokeOthers(w http.ResponseWriter, r *http.Request, c *call) error {
 	if err := s.Store.As(r.Context(), c.actor, func(tx *store.Tx) error {
-		if err := tx.RevokeOtherSessions(r.Context(), c.person.ID, c.session.ID); err != nil {
+		// the step is always possible, so it must not fill the log when there is nothing to end
+		if ended, err := tx.RevokeOtherSessions(r.Context(), c.person.ID, c.session.ID); err != nil || !ended {
 			return err
 		}
 		return tx.Audit(r.Context(), c.origin, "", "session.revoke", "others", nil)

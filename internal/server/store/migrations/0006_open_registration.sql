@@ -14,7 +14,9 @@ create policy auth_only on known_browsers using (app_kind() in ('auth', 'system'
 
 alter table mail_outbox
   add column known boolean not null default false, -- asked for in a browser that has signed in before
-  add column only_from text not null default '';   -- a network: goes out only to somebody who has signed in from there
+  add column urgent boolean not null default false, -- goes out before all others
+  add column only_from text not null default '',   -- a network: goes out only to somebody who has signed in from there
+  add column network text not null default '';     -- that somebody has asked from; the row is deleted after a day
 
 -- When an administrator has chosen the limit of an account. Any other limit is from an invitation and falls when everybody
 -- may have buildings.

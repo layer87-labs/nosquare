@@ -193,8 +193,8 @@ func TestProblemsNameNeitherAddressNorToken(t *testing.T) {
 	nonsense := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "<html>") }))
 	defer nonsense.Close()
 	closed := httptest.NewServer(nil)
-	closed.Close()
 	good, _ := fake(t, "°C", "[]")
+	closed.Close() // last, so that none of the others gets its port
 	for name, c := range map[string]struct {
 		*Client
 		want Problem

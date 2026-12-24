@@ -103,16 +103,21 @@ func addressBucket(kind, email string) string {
 	return kind + ":" + hex.EncodeToString(store.Hash(email))
 }
 
-// area is the larger network around the one of an origin, /16 or /32. Whoever has a whole block of addresses has many
-// networks, but one area.
-func area(network string) string {
+// counted is the network for limits of what costs mails or places. One person can have a whole /48 of IPv6.
+func counted(network string) string { return widened(network, 24, 48) }
+
+// area is the network around a network: that of a provider or a part of it. It has limits of its own, because somebody
+// with many addresses usually has them side by side.
+func area(network string) string { return widened(network, 16, 32) }
+
+func widened(network string, v4, v6 int) string {
 	prefix, err := netip.ParsePrefix(network)
 	if err != nil {
 		return network
 	}
-	bits := 16
+	bits := v4
 	if prefix.Addr().Is6() {
-		bits = 32
+		bits = v6
 	}
 	wide, err := prefix.Addr().Prefix(bits)
 	if err != nil {
@@ -130,6 +135,7 @@ func browserHash(email, secret string) []byte { return store.Hash("known\n" + em
 func (s *Service) RequestLink(ctx context.Context, origin store.Origin, email, language, next, secret string) (browser string, crowded bool, err error) {
 	link, code := Secret(), newCode()
 	browser = Secret()
+	network, wide := counted(origin.Network), area(origin.Network)
 	err = s.Store.As(ctx, store.Auth, func(tx *store.Tx) error {
 		// Counted for address and network together: a stranger who asks for links to somebody's address uses up the
 		// stranger's own share, not the one of the person who wants to sign in. A browser that has signed in to this
@@ -139,7 +145,8 @@ func (s *Service) RequestLink(ctx context.Context, origin store.Origin, email, l
 			return err
 		}
 		here := addressBucket("sign-in", email) + "@" + origin.Network
-		first := []store.Rate{{Bucket: "sign-in-asked:" + origin.Network, Limit: s.Rates.AsksPerNetwork, Window: time.Hour}}
+		first := []store.Rate{{Bucket: "sign-in-asked:" + network, Limit: s.Rates.AsksPerNetwork, Window: time.Hour},
+			{Bucket: "sign-in-asked-area:" + wide, Limit: 5 * s.Rates.AsksPerNetwork, Window: time.Hour}}
 		if remembered {
 			// for the address too: every sign-in can make one more browser known, so a share for each would have no end
 			here = addressBucket("sign-in-known", secret)
@@ -158,11 +165,10 @@ func (s *Service) RequestLink(ctx context.Context, origin store.Origin, email, l
 		// the answer would tell whether there is an account. The outbox finds out who gets the mail all the same.
 		onlyFrom := ""
 		if !remembered {
-			network, wide := "sign-in-network:"+origin.Network, "sign-in-area:"+area(origin.Network)
 			if ok, err = tx.Allow(ctx,
-				store.Rate{Bucket: network, Limit: s.Rates.MailsPerNetwork, Window: time.Hour},
-				store.Rate{Bucket: network, Limit: s.Rates.MailsPerNetworkDay, Window: 24 * time.Hour},
-				store.Rate{Bucket: wide, Limit: s.Rates.MailsPerAreaDay, Window: 24 * time.Hour}); err != nil {
+				store.Rate{Bucket: "sign-in-network:" + network, Limit: s.Rates.MailsPerNetwork, Window: time.Hour},
+				store.Rate{Bucket: "sign-in-network:" + network, Limit: s.Rates.MailsPerNetworkDay, Window: 24 * time.Hour},
+				store.Rate{Bucket: "sign-in-area:" + wide, Limit: s.Rates.MailsPerAreaDay, Window: 24 * time.Hour}); err != nil {
 				return err
 			} else if !ok {
 				onlyFrom, crowded = store.OnlyAccounts, true
@@ -186,7 +192,8 @@ func (s *Service) RequestLink(ctx context.Context, origin store.Origin, email, l
 		}
 		letter := mail.Write(&s.Config, language, mail.SignIn, "link", s.linkURL(link), "code", code[:4]+"-"+code[4:])
 		return tx.Queue(ctx, store.Mail{
-			Kind: store.MailSignIn, Recipient: email, TraceID: origin.TraceID, Known: remembered, OnlyFrom: onlyFrom,
+			Kind: store.MailSignIn, Recipient: email, TraceID: origin.TraceID, Known: remembered,
+			Urgent: remembered || slices.Contains(s.Config.AdminEmails, email), OnlyFrom: onlyFrom, Network: network,
 			Subject: letter.Subject, Body: letter.Body, HTML: letter.HTML, Language: letter.Language,
 		}, linkValid)
 	})
@@ -266,7 +273,7 @@ func (s *Service) signIn(ctx context.Context, tx *store.Tx, origin store.Origin,
 	if stranger {
 		if ok, err := tx.Allow(ctx,
 			store.Rate{Bucket: NewAccounts, Limit: s.Config.Limits.NewAccounts, Window: 24 * time.Hour},
-			store.Rate{Bucket: NewAccounts + ":" + origin.Network, Limit: s.Config.Limits.NewAccountsOwn, Window: 24 * time.Hour},
+			store.Rate{Bucket: NewAccounts + ":" + counted(origin.Network), Limit: s.Config.Limits.NewAccountsOwn, Window: 24 * time.Hour},
 			store.Rate{Bucket: NewAccounts + "-area:" + area(origin.Network), Limit: max(s.Config.Limits.NewAccounts/2, s.Config.Limits.NewAccountsOwn), Window: 24 * time.Hour}); err != nil {
 			return SignedIn{}, err
 		} else if !ok {

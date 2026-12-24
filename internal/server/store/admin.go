@@ -52,7 +52,7 @@ func (t *Tx) FarewellOf(ctx context.Context, id string) (Farewell, error) {
 	return single[Farewell](ctx, t, `select * from administered_farewell($1)`, id)
 }
 
-// Administer changes status and limit of an account. Administrators cannot be disabled.
+// SetLimit chooses how many buildings an account may own; nil for the limit of the instance.
 func (t *Tx) SetLimit(ctx context.Context, account string, limit *int) error {
 	return t.done(ctx, `select administer_account($1, null, $2)`, account, limit)
 }
