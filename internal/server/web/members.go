@@ -32,7 +32,7 @@ func (s *Server) invite(r *http.Request, c *call, building, address, role string
 	if err != nil {
 		return "", &Problem{Status: http.StatusBadRequest, Code: "E_EMAIL"}
 	}
-	return s.Auth.Invite(r.Context(), c.actor, c.origin, mail.From(c.person.Name, c.person.Email), c.person.ID, building, email, role, c.language)
+	return s.Auth.Invite(r.Context(), c.actor, c.origin, mail.From(c.language, c.person.Name, c.person.Email), c.person.ID, building, email, role, c.language)
 }
 
 // setRole changes a role at once, except for that of an owner: this is offered to the member, who gets a mail and has to
@@ -66,7 +66,7 @@ func (s *Server) setRole(r *http.Request, c *call, building, account, role strin
 	case email == "":
 		return false, store.ErrNotFound
 	}
-	_, err = s.Auth.Invite(ctx, c.actor, c.origin, mail.From(c.person.Name, c.person.Email), c.person.ID, building, email, role, c.language)
+	_, err = s.Auth.Invite(ctx, c.actor, c.origin, mail.From(c.language, c.person.Name, c.person.Email), c.person.ID, building, email, role, c.language)
 	return err == nil, err
 }
 

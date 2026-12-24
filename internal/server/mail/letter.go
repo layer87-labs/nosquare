@@ -76,6 +76,8 @@ func Write(c *config.Config, language string, kind Kind, pairs ...string) Letter
 			v.Link = value
 		case "code":
 			code = value
+		case "address", "inviter": // proven addresses; the name in "inviter" has been through From
+			value = oneLine(value)
 		default:
 			value = clean(value, maxValue)
 		}
@@ -138,29 +140,33 @@ func Write(c *config.Config, language string, kind Kind, pairs ...string) Letter
 // mail programs make a link of "name.tld" wherever it stands
 var domain = regexp.MustCompile(`([\p{L}\p{N}])\.(\p{L}{2,})`)
 
+// The full stops of other scripts end a domain too, an "@" makes a typed name look like a proven address, and a quote
+// mark would end the quotation that a name stands in.
+var lookalikes = strings.NewReplacer("\u3002", ".", "\uff0e", ".", "\uff61", ".", "@", " ", "\uff20", " ",
+	"\u201c", "'", "\u201d", "'", "\u201e", "'", `"`, "'", "«", "'", "»", "'")
+
 // Name prepares a name that somebody typed, of a person or a building, for a mail to somebody else: short, on one line
 // and nothing in it that a mail program turns into a link.
 func Name(typed string) string {
-	name := clean(typed, maxName)
+	name := clean(lookalikes.Replace(typed), maxName)
 	for domain.MatchString(name) { // a match takes the letters that the next one starts with
 		name = domain.ReplaceAllString(name, "$1 .$2")
 	}
 	return name
 }
 
-// From says who an account is, to somebody who has to decide whether to trust it: the typed name, if there is one, and
-// the address that was proven.
-func From(name, address string) string {
+// From says who an account is, to somebody who has to decide whether to trust it: the address that was proven, and the
+// name only as what the account calls itself.
+func From(language, name, address string) string {
 	if name = Name(name); strings.TrimSpace(name) == "" {
 		return address
 	}
-	return name + " (" + address + ")"
+	return i18n.T(language, "mail.invitation.from", "address", address, "name", name)
 }
 
-// clean makes a value safe for one line of a mail: no line breaks, no invisible or direction changing characters,
-// nothing a mail program turns into a web link, and not longer than limit.
-func clean(value string, limit int) string {
-	value = strings.Map(func(r rune) rune {
+// oneLine takes line breaks and invisible or direction changing characters out.
+func oneLine(value string) string {
+	return strings.Map(func(r rune) rune {
 		switch {
 		case unicode.IsControl(r) || r == '\u2028' || r == '\u2029':
 			return ' '
@@ -169,7 +175,12 @@ func clean(value string, limit int) string {
 		}
 		return r
 	}, value)
-	value = strings.NewReplacer("://", ": //", "www.", "www ").Replace(value)
+}
+
+// clean makes a value safe for one line of a mail: nothing a mail program turns into a web link, and not longer than
+// limit. Not for addresses, which have to stay as they are.
+func clean(value string, limit int) string {
+	value = strings.NewReplacer("://", ": //", "www.", "www ").Replace(oneLine(value))
 	if r := []rune(value); len(r) > limit {
 		value = string(r[:limit-1]) + "…"
 	}

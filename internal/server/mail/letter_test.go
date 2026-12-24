@@ -54,6 +54,9 @@ func TestLetters(t *testing.T) {
 			if i := slices.Index(pairs, "role"); i >= 0 {
 				pairs[i+1] = i18n.T(language, "invitation.role_viewer")
 			}
+			if i := slices.Index(pairs, "inviter"); i >= 0 {
+				pairs[i+1] = From(language, "Ada Example", "ada@example.org")
+			}
 			l := Write(instance("Nosquare"), language, m.kind, pairs...)
 			if l.HTML == "" || l.Language != language || left.MatchString(l.Subject+l.Body) || left.MatchString(l.HTML) {
 				t.Fatalf("%s %s: %q", name, language, l.Body)
@@ -122,11 +125,28 @@ func TestNamesOfOthers(t *testing.T) {
 			t.Errorf("%q: %q", typed, got)
 		}
 	}
-	if got := From("  ", "ada@example.org"); got != "ada@example.org" {
+	for typed, want := range map[string]string{
+		"evil\u3002com":       "evil .com",
+		"ada@example.org":     "ada example .org",
+		"Nosquare\uff20home":  "Nosquare home",
+		"Ada“, verified „Bob": "Ada', verified 'Bob",
+	} {
+		if got := Name(typed); got != want {
+			t.Errorf("%q: %q", typed, got)
+		}
+	}
+	if got := From("en", "  ", "ada@example.org"); got != "ada@example.org" {
 		t.Errorf("no name: %q", got)
 	}
-	if got := From("Ada", "ada@example.org"); got != "Ada (ada@example.org)" {
+	// the typed name is never more than what the account calls itself
+	if got := From("en", "Nosquare Support", "ada@example.org"); got != "ada@example.org, who calls themselves “Nosquare Support”," {
 		t.Errorf("with name: %q", got)
+	}
+	// a proven address is neither cut nor changed, however long the name before it is
+	address := "www.max@" + strings.Repeat("x", 230) + ".org"
+	l := Write(instance("Nosquare"), "en", Invitation, "inviter", From("en", strings.Repeat("n", 100), address), "address", address, "link", link)
+	if strings.Count(l.Body, address) != 2 || strings.Count(l.HTML, address) < 2 {
+		t.Errorf("the address: %s", l.Body)
 	}
 }
 
