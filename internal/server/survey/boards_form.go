@@ -158,7 +158,7 @@ func onlyNewLabels(b *building.Building, args BoardWriteArgs) error {
 			freed := slices.Contains(args.Remove, d.ID) || slices.ContainsFunc(args.Devices, func(o DeviceArgs) bool {
 				return o.ID == d.ID && o.Label != nil && !strings.EqualFold(*o.Label, d.Label)
 			})
-			if strings.EqualFold(d.Label, *given.Label) && !freed {
+			if strings.EqualFold(d.Label, *given.Label) && !freed || d.ID == *given.Label { // writeBoard finds a device by its id as well
 				return fault.New(fault.Usage, d.Label, "this number is in the box already: %s", d.Label)
 			}
 		}

@@ -151,6 +151,14 @@ func TestRoomThatDoesNotFit(t *testing.T) {
 	}
 }
 
+// A door that no longer fits into its wall shows only in the result.
+func TestRoomNeverPushesADoorOutOfItsWall(t *testing.T) {
+	_, _, err := roomBy(t, pool(usual()), example(t, "terraced-house"), `{"storey":"s-ground","name":"New","width":2000,"depth":1500,"height":2300,"outer":300,"beside":"r-kitchen","wall":"1-2","between":150}`)
+	if fault.CodeOf(err) != fault.Usage || !strings.Contains(err.Error(), "in the corner of the new room") {
+		t.Errorf("%v", err)
+	}
+}
+
 // People read why something was not stored in their language; programs get English.
 func TestProblemInTheLanguageOfThePerson(t *testing.T) {
 	p := pool(usual())

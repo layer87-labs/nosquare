@@ -11,6 +11,7 @@ import (
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/canon"
+	"github.com/layer87-labs/nosquare/check"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/internal/plane"
 	"github.com/layer87-labs/nosquare/storage"
@@ -161,7 +162,24 @@ func (j *job) room(ctx context.Context, now *state) (*Result, error) {
 	if files, c.Added, _, err = j.observe(ctx, &state{files: files, b: model, result: now.result}, "rooms", raw); err != nil {
 		return nil, err
 	}
-	return j.changed(ctx, now, files, c)
+	if err := j.Limits.weigh(files); err != nil {
+		return nil, err
+	}
+	after, err := j.open(ctx, files)
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range after.found { // the reveals of what is there turn with the wall, which only the result shows
+		known := func(o check.Finding) bool { return o.Rule == f.Rule && slices.Equal(o.Objects, f.Objects) }
+		if f.Rule == "opening_outside_wall" && !slices.ContainsFunc(now.found, known) {
+			return nil, inTheCorner(f.Objects[0])
+		}
+	}
+	return j.changedTo(now, after, c)
+}
+
+func inTheCorner(opening string) error {
+	return fault.New(fault.Usage, opening, "a door or a window of the room beside would end up in the corner of the new room; move the room along the wall")
 }
 
 func (a *RoomArgs) check() error {
@@ -671,7 +689,7 @@ func (b *roomBuilder) rehost(old *building.Wall, parts []*newWall) error {
 		q, both := b.at[o.Jambs.Inside[1]]
 		i := slices.IndexFunc(parts, func(w *newWall) bool { return known && both && w.holds(p) && w.holds(q) })
 		if i < 0 || parts[i].behind != "" && len(o.Continues) > 0 {
-			return fault.New(fault.Usage, o.ID, "a door or a window of the room beside would end up in the corner of the new room; move the room along the wall")
+			return inTheCorner(o.ID)
 		}
 		n.Set("host", canon.NewString(parts[i].id))
 		n.Get("jambs").Delete("outside") // on the outline as it was
