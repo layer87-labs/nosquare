@@ -1,26 +1,36 @@
-# Pinned versions stay fresh through these pull requests. New versions wait two weeks, security fixes do not.
+# Pinned versions stay fresh through these pull requests. New versions wait two weeks, security fixes do not. The
+# workflow merge merges patch and minor versions when the checks are green; a major version comes alone and waits for a
+# person. "fix" is for what ends up in the program.
 version: 2
 updates:
   - package-ecosystem: gomod
     directory: /
     schedule: {interval: weekly}
     cooldown: {default-days: 14}
-    groups: {go: {patterns: ["*"]}}
+    commit-message: {prefix: fix, include: scope}
+    groups: {go: {patterns: ["*"], update-types: [minor, patch]}}
   - package-ecosystem: npm
     directories: [/viewer, /site]
     schedule: {interval: weekly}
     cooldown: {default-days: 14}
-    groups: {npm: {patterns: ["*"]}}
+    commit-message: {prefix: fix, prefix-development: chore, include: scope}
+    groups: {npm: {patterns: ["*"], update-types: [minor, patch]}}
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly}
     cooldown: {default-days: 14}
-    groups: {actions: {patterns: ["*"]}}
+    groups:
+      # what ci does not run waits for a person, so it comes alone
+      publishing:
+        patterns: ["sigstore/*", "layer87-labs/*", "docker/*", "anchore/*", "github/*", actions/create-github-app-token, actions/attest-build-provenance, actions/download-artifact]
+        update-types: [minor, patch]
+      actions: {patterns: ["*"], update-types: [minor, patch]}
   - package-ecosystem: docker
     directory: /
     schedule: {interval: weekly}
+    commit-message: {prefix: fix, include: scope}
     ignore:
-      - dependency-name: golang # follows go.mod
+      - dependency-name: golang # the workflow upkeep changes it together with go.mod
       - dependency-name: node
         update-types: [version-update:semver-major]
   - package-ecosystem: docker

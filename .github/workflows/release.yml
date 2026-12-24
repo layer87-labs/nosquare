@@ -1,45 +1,55 @@
 name: release
 
-# A tag such as v0.2.0 on main tests everything, publishes the image and the chart, and leaves a draft with the
-# programs; a person reads it and publishes it. There are no caches: what is published is built from the sources alone.
+# Everything on main whose version stands dated on top of the changelog and is not released yet: tests it, publishes the
+# image and the chart, and at last the release with the programs, which creates the tag. The workflow upkeep opens the
+# pull request that dates the changelog; without such a version nothing happens here. There are no caches: what is
+# published is built from the sources alone. After a failure, run it again.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: [CHANGELOG.md]
+  workflow_dispatch: # merge and upkeep start it, because what a workflow merges starts nothing by itself
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
 
 env:
   IMAGE: ghcr.io/${{ github.repository }}
 
 jobs:
-  version:
+  due:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
-      version: ${{ steps.version.outputs.version }}
+      version: ${{ steps.due.outputs.version }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-          fetch-depth: 0
-      - id: version
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      # fails when the version is not the same everywhere
+      - id: due
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(sed -n 's/^\tVersion *= "\(.*\)"$/\1/p' version.go)
-          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::version.go says $version"; exit 1; }
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::the tag is not on main"; exit 1; }
-          grep -q "^## $version" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section for $version"; exit 1; }
+          version=$(go run ./internal/cmd/upkeep due)
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Release: ${version:-nothing to do}" >> "$GITHUB_STEP_SUMMARY"
 
   test:
-    needs: version
+    needs: due
+    if: needs.due.outputs.version != ''
     uses: ./.github/workflows/ci.yml
 
   programs:
-    needs: [version, test]
+    needs: [due, test]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -65,7 +75,8 @@ jobs:
         working-directory: viewer
       - env:
           SYFT: ${{ steps.syft.outputs.cmd }}
-        run: PATH="$(dirname "$SYFT"):$PATH" scripts/release.sh "$GITHUB_REF_NAME"
+          VERSION: ${{ needs.due.outputs.version }}
+        run: PATH="$(dirname "$SYFT"):$PATH" scripts/release.sh "v$VERSION"
       - run: cosign sign-blob --yes --bundle SHA256SUMS.sigstore.json SHA256SUMS
         working-directory: out/release
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -78,9 +89,11 @@ jobs:
           retention-days: 1
 
   image:
-    needs: [version, test]
+    needs: [due, test]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
     permissions:
       contents: read
       packages: write
@@ -98,6 +111,10 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.due.outputs.version }}
+        run: scripts/not-released.sh "$VERSION"
       - id: push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -108,10 +125,10 @@ jobs:
           sbom: true
           provenance: mode=max
           labels: |
-            org.opencontainers.image.version=${{ needs.version.outputs.version }}
+            org.opencontainers.image.version=${{ needs.due.outputs.version }}
             org.opencontainers.image.revision=${{ github.sha }}
           tags: |
-            ${{ env.IMAGE }}:${{ needs.version.outputs.version }}
+            ${{ env.IMAGE }}:${{ needs.due.outputs.version }}
             ${{ env.IMAGE }}:latest
       - env:
           DIGEST: ${{ steps.push.outputs.digest }}
@@ -126,7 +143,7 @@ jobs:
 
   # oci://ghcr.io/<owner>/charts/nosquare
   chart:
-    needs: [version, image]
+    needs: [due, image]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -144,9 +161,15 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
       - env:
-          VERSION: ${{ needs.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.due.outputs.version }}
+        run: scripts/not-released.sh "$VERSION"
+      - env:
+          VERSION: ${{ needs.due.outputs.version }}
           CHARTS: ghcr.io/${{ github.repository_owner }}/charts
+          DIGEST: ${{ needs.image.outputs.digest }}
         run: |
+          echo "$DIGEST" > deploy/helm/nosquare/image.digest
           helm package deploy/helm/nosquare --version "$VERSION" --app-version "$VERSION"
           helm push "nosquare-$VERSION.tgz" "oci://$CHARTS" 2>&1 | tee push.txt
           digest=$(sed -n 's/^Digest: *//p' push.txt)
@@ -154,12 +177,16 @@ jobs:
           cosign sign --yes "$CHARTS/nosquare@$digest"
           echo "Chart $CHARTS/nosquare@$digest" >> "$GITHUB_STEP_SUMMARY"
 
-  draft:
-    needs: [version, programs, image, chart]
+  # The tag comes into being here, on the commit that was tested. relctl takes the notes from the changelog.
+  publish:
+    needs: [due, programs, image, chart]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -168,10 +195,21 @@ jobs:
         with:
           name: programs
           path: out/release
+      - uses: layer87-labs/relctl-action@795e23b8335ef8961417b6973c678c015882f77e # v1.2.3
+        with:
+          relctl-version: "2.12.1"
+          github-token: ${{ github.token }}
+      # a draft of an earlier attempt may belong to another commit and have half of the files
       - env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.version.outputs.version }}
+          VERSION: ${{ needs.due.outputs.version }}
         run: |
+          scripts/not-released.sh "$VERSION"
           (cd out/release && sha256sum --check --quiet SHA256SUMS)
-          awk -v v="$VERSION" '/^## /{on = ($2 == v)} on && !/^## /' CHANGELOG.md > notes.md
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md out/release/*
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.draft and .tag_name == \"v$VERSION\") | .id" |
+            while read -r id; do gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"; done
+      - run: relctl release create --merge-sha "$GITHUB_SHA"
+      - run: |
+          test -n "$RELCTL_RELEASE_ID"
+          assets=()
+          for file in out/release/*; do assets+=(--asset "file=$file"); done
+          relctl release publish --release-id "$RELCTL_RELEASE_ID" "${assets[@]}"

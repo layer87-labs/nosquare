@@ -11,8 +11,10 @@ Every release publishes `ghcr.io/layer87-labs/nosquare` for amd64 and arm64, wit
 ```sh
 cosign verify ghcr.io/layer87-labs/nosquare@sha256:... \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity-regexp '^https://github.com/layer87-labs/nosquare/\.github/workflows/release\.yml@refs/tags/v'
+  --certificate-identity-regexp '^https://github\.com/layer87-labs/nosquare/\.github/workflows/release\.yml@refs/(heads/main|tags/v[0-9.]+)$'
 ```
+
+Releases up to 0.6.1 were signed for their tag, newer ones for `main`, where the release workflow runs since then.
 
 For your own changes, build it: `docker build -t nosquare .` in the root of the repository. The licences of everything inside are in `/licenses` of the image.
 
@@ -326,7 +328,9 @@ Physical backups with write-ahead logs (CloudNativePG, pgBackRest) work as well;
 
 **Rollback:** set the old digest again. One release back always works, because migrations of a release keep what the one before needs. There are no migrations backwards; further back means restoring a backup. Results of the computation belong to a version of the core and are computed again on demand.
 
-**From 0.6.1 to 0.7.0:** `/metrics` is gone. Whoever scraped it sets `OTEL_EXPORTER_OTLP_ENDPOINT` instead, see [Telemetry](#telemetry), and changes dashboards and alerts to the new names under [Figures](#figures). Two migrations only add functions, tables and columns and take a moment; 0.6.1 runs on the new schema too, and after a rollback its old endpoint is back.
+A version that is not named here needs nothing, neither for the upgrade nor for the way back. Patch releases can come at any time: when a part of the image has a known problem and there is a version without it, a release follows by itself. The image is scanned every day.
+
+**From 0.6.1 to 0.7.0:** `/metrics` is gone. Whoever scraped it sets `OTEL_EXPORTER_OTLP_ENDPOINT` instead, see [Telemetry](#telemetry), and changes dashboards and alerts to the new names under [Figures](#figures). Two migrations only add functions, tables and columns and take a moment; 0.6.1 runs on the new schema too, and after a rollback its old endpoint is back. After a rollback, a building with objects from templates on its plot, such as parked cars, is refused ("The files do not fit together"); nothing is lost, and it opens again with 0.7.0. All others open, planned lines included.
 
 Stop a running message before you go back: 0.6.1 sends the mails that are already in the outbox, a few and those that wait for their address, without the check whether they are still wanted, and leaves the rest where it is.
 

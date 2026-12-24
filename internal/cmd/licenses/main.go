@@ -1,5 +1,6 @@
 // Command licenses collects the licence texts of everything that ends up in the program: the Go modules, the Go
-// standard library, the fonts and the libraries inside the viewer.
+// standard library, the fonts and the libraries inside the viewer. It names no versions, so that an update changes the
+// file only when a licence changes or something new comes in. Somebody should look at that.
 //
 //	go run ./internal/cmd/licenses          writes internal/licenses/THIRD_PARTY.txt
 //	go run ./internal/cmd/licenses -check   fails when that file is out of date
@@ -57,7 +58,7 @@ func collect() ([]byte, error) {
 	parts := map[string]part{}
 	for _, system := range []string{"linux", "darwin", "windows"} {
 		command := exec.Command("go", "list", "-deps", "-tags", "viewer", "-e", "-f",
-			"{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}}\t{{.Dir}}{{end}}{{end}}", "./cmd/...")
+			"{{with .Module}}{{if not .Main}}{{.Path}}\t{{.Dir}}{{end}}{{end}}", "./cmd/...")
 		command.Env = append(os.Environ(), "GOOS="+system, "GOARCH=amd64", "CGO_ENABLED=0")
 		command.Stderr = os.Stderr
 		out, err := command.Output()

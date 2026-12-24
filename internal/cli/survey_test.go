@@ -17,6 +17,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/layer87-labs/nosquare"
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/i18n"
@@ -483,7 +484,7 @@ func TestSkillIsInstalledWithItsVersion(t *testing.T) {
 	dir := t.TempDir()
 	code, _ := call(t, "skill", "install", dir)
 	text, err := os.ReadFile(filepath.Join(dir, ".claude/skills/nosquare/SKILL.md"))
-	if code != 0 || err != nil || !strings.Contains(string(text), "version: 0.6.1") {
+	if code != 0 || err != nil || !strings.Contains(string(text), "version: "+nosquare.Version) {
 		t.Errorf("code %d, %v", code, err)
 	}
 }
