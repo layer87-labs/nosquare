@@ -22,6 +22,25 @@ The campus around the example office:
 - `geometry.json` is format 1.6: `object` and `direction` on things on the plot, `marks` on parking spaces.
 - The fall of a gutter is left out when one of its ends was measured from the ground.
 
+### Helm chart
+
+The Helm chart is hardened and documented, see [its README](deploy/helm/nosquare/README.md). Installations upgrade without changes, unless one of these applies:
+
+- The chart now checks the values. A key it does not know, such as a typo, stops the upgrade with a message that names it.
+- `settings.NOSQUARE_DATABASE_URL`, `NOSQUARE_DATABASE_OWNER_URL`, `NOSQUARE_SMTP_PASSWORD` and `OTEL_EXPORTER_OTLP_HEADERS` are refused: passwords and tokens belong into Secrets.
+- `podLabels` with `app.kubernetes.io/name`, `instance` or `component` is refused: the Service and the NetworkPolicy select by them.
+- `httpRoute.enabled` without `httpRoute.parentRefs` is refused; such a route belonged to no Gateway.
+- The ServiceMonitor and the Service `<name>-ops` are gone. `serviceMonitor` and `networkPolicy.metricsFrom` are ignored: set `telemetry.endpoint` and `networkPolicy.telemetry` instead.
+
+New:
+
+- The server has a ServiceAccount of its own without rights or token, a startup probe, and on Kubernetes 1.30 or later keeps serving for 5 seconds while it leaves the Service.
+- Released charts name their image by digest.
+- `telemetry` configures OpenTelemetry.
+- New values: `serviceAccount`, `podDisruptionBudget`, `topologySpreadConstraints`, `shutdownDelaySeconds`, `annotations`, `extraEnv`, `extraVolumes`, `extraVolumeMounts`, `httpRoute.annotations`, `networkPolicy.dns`, `networkPolicy.extraEgress`, `networkPolicy.migration`.
+- The migration job runs on the same nodes as the server (`nodeSelector`, `tolerations`, `affinity`, `priorityClassName`).
+- Fixed: a large number in `settings`, such as a limit in bytes, reached the server as `1.073741824e+10`, which it refuses.
+
 ## 0.6.1 (2026-12-24)
 
 - The page of a building shows a still picture of the 3D view. A click opens the view over the whole window, on a computer in a new tab, with the name of the building as the way back. Tasks and picture stand side by side, and points not determined yet are a line below the name instead of a yellow box.
