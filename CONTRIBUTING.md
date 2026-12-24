@@ -21,6 +21,34 @@ npm --prefix viewer test
 
 [docs/architecture.md](docs/architecture.md) says what lives where, [AGENTS.md](AGENTS.md) is a short map, also for AI agents. The website has its own [instructions](site/README.md).
 
+### An empty Linux machine
+
+Tried on Ubuntu 24.04 on x86-64, as root in a container. Start such a container with `docker run --init`: without it, ended processes stay behind, and the second run of the tests in the browser believes the first is still going.
+
+```sh
+apt-get update && apt-get install -y git curl ca-certificates xz-utils golang-go postgresql-common
+/usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y && apt-get install -y postgresql-18
+node=$(curl -fsSL https://nodejs.org/dist/latest-v24.x/SHASUMS256.txt | grep -o 'node-v24.*linux-x64.tar.xz')
+curl -fsSL "https://nodejs.org/dist/latest-v24.x/$node" | tar -xJ -C /usr/local --strip-components=1
+```
+
+**Tests of the server** need PostgreSQL 18 and are skipped without it. They make and drop databases as a superuser, so take a server just for tests, never one with data:
+
+```sh
+service postgresql start
+su postgres -c "psql -c \"alter role postgres password 'test'\""
+# or, with Docker: docker run --rm -d -e POSTGRES_PASSWORD=test -p 127.0.0.1:5432:5432 postgres:18-alpine
+export NOSQUARE_TEST_DATABASE_URL='postgres://postgres:test@127.0.0.1:5432/postgres?sslmode=disable'
+go test ./internal/server/web -run TestInvitation
+```
+
+**Tests in the browser** need the built viewer and the program from above:
+
+```sh
+(cd viewer && npx playwright install --with-deps --only-shell chromium)
+NOSQUARE=$PWD/nosquare npm --prefix viewer run e2e     # without NOSQUARE the tests of the program are skipped
+```
+
 ## Rules that keep the program trustworthy
 
 - **Never invent a value.** What was not measured is unknown, and shown as unknown.
