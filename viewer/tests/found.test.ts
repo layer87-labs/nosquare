@@ -7,7 +7,7 @@ const found = (points: FoundPoint[], extra: Partial<Found> = {}): Found => ({ id
 
 describe('found lines', () => {
   it('goes on past open ends, in the direction it ran', () => {
-    const s = foundShape(found([point(0, 1100), point(1000, 1100)]));
+    const s = foundShape(found([{ ...point(0, 1100), joined: true }, point(1000, 1100)]));
     expect(s.open).toEqual([[-STUB, 0, 1100], [1000 + STUB, 0, 1100]]);
     expect(s.strokes.filter((x) => !x.broken)).toHaveLength(1);
   });
@@ -19,6 +19,10 @@ describe('found lines', () => {
     const s = foundShape(found([point(0, 300), point(0, 2000)], { live: 'dead' }));
     expect(s.strokes.every((x) => x.broken)).toBe(true);
     expect(s.open).toHaveLength(2);
+  });
+  it('draws the way between two walls as a guess', () => {
+    const s = foundShape(found([point(0, 1100), point(1000, 1100)], { open_start: false, open_end: false }));
+    expect(s.strokes).toEqual([{ line: [[0, 0, 1100], [1000, 0, 1100]], broken: true }]);
   });
   it('cuts a broken line into pieces', () => {
     expect(pieces([[0, 0, 0], [420, 0, 0]])).toEqual([[[0, 0, 0], [120, 0, 0]], [[210, 0, 0], [330, 0, 0]]]);

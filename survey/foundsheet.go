@@ -6,9 +6,7 @@ package survey
 
 import (
 	"context"
-	"math"
 	"slices"
-	"strconv"
 	"strings"
 	"unicode"
 
@@ -30,6 +28,14 @@ var foundFields = []struct {
 // foundBlock prints the optional row of a room.
 func (d *drawer) foundBlock(room *Room) {
 	d.need(foundH)
+	if d.sheet.Corners == nil {
+		d.sheet.Corners = map[string]map[string]string{}
+	}
+	printed := map[string]string{}
+	for _, point := range room.Corners {
+		printed[room.Marks[point]] = point
+	}
+	d.sheet.Corners[room.ID] = printed
 	d.y -= 10
 	d.text(margin, d.y, d.t["found_title"], 8, pdf.Regular, black, pdf.Left, pageWidth-2*margin)
 	d.y -= foundH - 12
@@ -110,7 +116,7 @@ func (c *Catalogue) found(ctx context.Context, store building.Store, row *foundR
 	}
 	written := func(what string) string { return row.values[what].Value }
 	kind := kinds[strings.ToLower(written("kind"))]
-	from, to, length := c.wall(room, written("wall"))
+	from, to, length := c.wall(room, written("wall"), c.corners(room, o.Record))
 	for what, ok := range map[string]bool{"kind": kind != "", "wall": from != "", "distance": written("distance") != ""} {
 		if !ok {
 			hold(what, "unreadable", nil, nil)
@@ -135,14 +141,14 @@ func (c *Catalogue) found(ctx context.Context, store building.Store, row *foundR
 		if what == "height" {
 			limit = c.clearHeight(row.room)
 		}
+		key := foundPrefix + row.room + "|" + what
 		problem := ""
 		switch {
-		case cell.Unit == "" && strings.ContainsAny(written(what), ".,") && math.Abs(*cell.Number) < 3:
-			problem = "unit" // probably metres
+		case cell.Unit == "" && strings.ContainsAny(written(what), ".,"):
+			problem = "unit" // walls are longer than 3 m: any decimal may be metres
 		case mm < 0 || mm > 100_000 || limit > 0 && mm > limit+higher:
 			problem = "implausible"
 		}
-		key := foundPrefix + row.room + "|" + what
 		if problem != "" && !o.Confirmed && !o.Confirm[key] {
 			var expected *float64
 			if limit > 0 {
@@ -171,7 +177,7 @@ func (c *Catalogue) found(ctx context.Context, store building.Store, row *foundR
 	}
 	for _, old := range b.Found {
 		for _, s := range old.Spots {
-			if old.Kind == f.Kind && s.Room == row.room && s.Anchor == from && slices.Contains(s.Edge, to) && same(s.Along, f.Spots[0].Along) && same(s.Height, f.Spots[0].Height) {
+			if old.Kind == f.Kind && old.Look == f.Look && s.Room == row.room && s.Anchor == from && slices.Contains(s.Edge, to) && same(s.Along, f.Spots[0].Along) && same(s.Height, f.Spots[0].Height) {
 				res.Unchanged = append(res.Unchanged, foundPrefix+row.room)
 				return nil
 			}
@@ -195,22 +201,32 @@ func (c *Catalogue) found(ctx context.Context, store building.Store, row *foundR
 	return nil
 }
 
+// corners are the points the corner numbers meant on the paper. A record without them, or none, is only trusted for a
+// completely measured room, whose numbers no longer turn.
+func (c *Catalogue) corners(room *Room, record *Sheet) map[string]string {
+	if record != nil && record.Corners[room.ID] != nil {
+		return record.Corners[room.ID]
+	}
+	printed := map[string]string{}
+	for _, point := range room.Corners {
+		if !c.Facts.Points[point].Determined {
+			return nil
+		}
+		printed[room.Marks[point]] = point
+	}
+	return printed
+}
+
 // wall reads "2-3": the two corners of a wall, the first one is where the distance starts.
-func (c *Catalogue) wall(room *Room, text string) (from, to string, length float64) {
-	marks := strings.FieldsFunc(text, func(r rune) bool { return !unicode.IsDigit(r) && !unicode.IsLetter(r) })
-	if len(marks) != 2 {
+func (c *Catalogue) wall(room *Room, text string, corners map[string]string) (from, to string, length float64) {
+	marks := strings.FieldsFunc(text, func(r rune) bool { return !unicode.IsDigit(r) })
+	record := c.Building.Room(room.ID)
+	if len(marks) != 2 || record == nil {
 		return "", "", 0
 	}
-	points := [2]string{}
-	for i, mark := range marks {
-		for p, m := range room.Marks {
-			if _, err := strconv.Atoi(mark); err == nil && m == mark || strings.EqualFold(m, mark) {
-				points[i] = p
-			}
-		}
-	}
-	record := c.Building.Room(room.ID)
-	if record == nil || points[0] == "" || points[1] == "" {
+	from, to = corners[marks[0]], corners[marks[1]]
+	i, j := slices.Index(record.Boundary, from), slices.Index(record.Boundary, to)
+	if i < 0 || j < 0 || i == j {
 		return "", "", 0
 	}
 	length, straight, known := building.Straight(record.Boundary, func(id string) (float64, float64, bool) {
@@ -219,12 +235,14 @@ func (c *Catalogue) wall(room *Room, text string) (from, to string, length float
 			return 0, 0, false
 		}
 		return *p.X, *p.Y, true
-	}, points[0], points[1])
-	inBoundary := slices.Contains(record.Boundary, points[0]) && slices.Contains(record.Boundary, points[1])
-	if !inBoundary || points[0] == points[1] || known && !straight {
+	}, from, to)
+	// without positions only neighbouring corners are certainly one wall
+	x, y := slices.Index(room.Corners, from), slices.Index(room.Corners, to)
+	neighbours := x >= 0 && y >= 0 && ((x+1)%len(room.Corners) == y || (y+1)%len(room.Corners) == x)
+	if known && !straight || !known && !neighbours {
 		return "", "", 0
 	}
-	return points[0], points[1], length
+	return from, to, length
 }
 
 // clearHeight of a room, 0 while unknown.

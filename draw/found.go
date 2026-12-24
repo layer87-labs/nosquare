@@ -43,7 +43,7 @@ func (p *plan) foundLines() {
 			}
 			if i+1 < len(f.Points) && on(f.Points[i+1]) {
 				line := style
-				if !x.HeightKnown || !f.Points[i+1].HeightKnown {
+				if !x.Joined || !x.HeightKnown || !f.Points[i+1].HeightKnown {
 					line = line.dashed("undetermined")
 				}
 				p.line(line, at, p2{f.Points[i+1].P[0], f.Points[i+1].P[1]})

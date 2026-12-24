@@ -27,10 +27,10 @@ export function foundShape(f: Found): Shape {
   });
   const strokes: Stroke[] = [];
   f.points.forEach((p, i) => {
-    if (!p.height_known) strokes.push({ line: [[p.p[0], p.p[1], p.floor], [p.p[0], p.p[1], p.top]], broken: true });
+    if (!p.height_known && p.top > p.floor) strokes.push({ line: [[p.p[0], p.p[1], p.floor], [p.p[0], p.p[1], p.top]], broken: true });
     const next = f.points[i + 1];
     const length = next ? Math.hypot(at[i + 1][0] - at[i][0], at[i + 1][1] - at[i][1], at[i + 1][2] - at[i][2]) : 0;
-    if (next && length > 1) strokes.push({ line: [at[i], at[i + 1]], broken: dead || !p.height_known || !next.height_known });
+    if (next && length > 1) strokes.push({ line: [at[i], at[i + 1]], broken: dead || !p.joined || !p.height_known || !next.height_known });
   });
   const open: P3[] = [];
   const stub = (end: number, from: number, sign: number) => {

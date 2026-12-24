@@ -44,7 +44,7 @@ func TestFoundBlockOfTheSheet(t *testing.T) {
 		return r
 	}
 	// metres where centimetres are asked for, and higher than the room: nothing is written
-	for height, reason := range map[string]string{"1,10": "unit", "900": "implausible"} {
+	for height, reason := range map[string]string{"1,10": "unit", "3,20": "unit", "900": "implausible"} {
 		r := take(height, nil)
 		if len(r.Held) != 1 || r.Held[0].Reason != reason || len(r.Found) != 0 {
 			t.Fatalf("%s: %+v %v", height, r.Held, r.Found)

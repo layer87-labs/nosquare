@@ -2,9 +2,11 @@ package board
 
 import (
 	"math"
+	"slices"
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/observation"
 )
 
 // Place is where a spot of a found line is in the coordinates of the geometry.
@@ -44,7 +46,7 @@ func locate(b *building.Building, points map[string]*geometry.Point, f *building
 			if x, y, ok := at(s.Point); ok {
 				place := Place{Spot: i, Point: geometry.Point3{x, y, 0}}
 				if z := points[s.Point].Z; z != nil {
-					place.Point[2], place.HeightKnown = *z, true
+					place.Point[2] = *z // the terrain: how deep the line lies is not known
 				}
 				result = append(result, place)
 			}
@@ -132,18 +134,25 @@ func Overlay(b *building.Building, g *geometry.Result) []*geometry.Found {
 				return nil
 			}
 			floor, top := span(n.Room, n.Position)
-			return &geometry.FoundPoint{P: n.Position, HeightKnown: true, Floor: floor, Top: top, Storey: n.Storey, Room: n.Room}
+			return &geometry.FoundPoint{P: n.Position, HeightKnown: n.Determined && n.Provenance != observation.Assumed, Floor: floor, Top: top, Storey: n.Storey, Room: n.Room}
 		}
 		if p := end(f.From); p != nil {
 			out.Points = append(out.Points, p)
 		}
-		for _, place := range locate(f) {
+		places := locate(f)
+		for i, place := range places {
 			room := f.Spots[place.Spot].Room
 			point := &geometry.FoundPoint{P: place.Point, HeightKnown: place.HeightKnown, Room: room}
 			if r := rooms[room]; r != nil {
 				point.Storey = r.Storey
 			}
 			point.Floor, point.Top = span(room, place.Point)
+			if room == "" { // outside there is no floor or ceiling to run between
+				point.Floor, point.Top = place.Point[2], place.Point[2]
+			}
+			if i+1 < len(places) && places[i+1].Spot == place.Spot+1 {
+				point.Joined = sameWall(f.Spots[place.Spot], f.Spots[place.Spot+1])
+			}
 			if !place.HeightKnown {
 				point.P[2] = point.Floor
 			}
@@ -157,4 +166,9 @@ func Overlay(b *building.Building, g *geometry.Result) []*geometry.Found {
 		}
 	}
 	return result
+}
+
+func sameWall(a, b building.Spot) bool {
+	return a.Room != "" && a.Room == b.Room && len(a.Edge) == 2 && len(b.Edge) == 2 &&
+		slices.Contains(b.Edge, a.Edge[0]) && slices.Contains(b.Edge, a.Edge[1])
 }

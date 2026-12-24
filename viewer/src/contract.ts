@@ -434,4 +434,6 @@ export interface FoundPoint {
   top: number;
   storey?: string;
   room?: string;
+  /** This place and the next were seen on the same wall; every other stretch is a guess. */
+  joined?: boolean;
 }

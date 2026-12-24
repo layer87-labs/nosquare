@@ -557,4 +557,6 @@ type FoundPoint struct {
 	Top         float64 `json:"top"`
 	Storey      string  `json:"storey,omitempty"`
 	Room        string  `json:"room,omitempty"`
+	// Joined: this place and the next were seen on the same wall. Every other stretch is a guess and drawn broken.
+	Joined bool `json:"joined,omitempty"`
 }
