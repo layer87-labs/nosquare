@@ -1,0 +1,49 @@
+object:
+  name: "Desk"
+  names: {de: "Schreibtisch"}
+  type: "core:desk"
+  note: "Drawers on the right as seen from the front; mirror puts them on the left, pedestal 0 leaves them out"
+params:
+  - {name: "width", default: 1400, min: 500, max: 5000}
+  - {name: "depth", default: 700, min: 300, max: 3000}
+  - {name: "height", default: 740, min: 400, max: 1400}
+  - {name: "drawers", default: 3, min: 1, max: 8}
+  - {name: "pedestal", default: 400, min: 0, max: 450}
+  - {name: "top", default: 25, min: 5, max: 80}
+colors: {top: "light_wood", body: "white", front: "white", handle: "dark_grey"}
+parts:
+  - {name: "top", shape: "board", at: [0, 0, "height - top"], size: ["width", "depth"], thickness: "top", color: "top"}
+  - name: "side"
+    shape: "board"
+    lies: "side"
+    at: [0, 20, 0]
+    size: ["depth - 40", "height - top"]
+    thickness: 25
+    color: "body"
+    repeat: [{count: 2, step: ["width - 25", 0, 0]}]
+  - name: "back"
+    shape: "board"
+    lies: "front"
+    at: [25, 40, "height * 0.4"]
+    size: ["width - 50", "height * 0.6 - top"]
+    thickness: 18
+    color: "body"
+  - name: "pedestal"
+    shape: "box"
+    at: ["width - 25 - pedestal", 58, 50]
+    size: ["pedestal", "depth - 114", "height - top - 50"]
+    color: "body"
+  - name: "drawer"
+    shape: "board"
+    lies: "front"
+    at: ["width - 25 - pedestal * 0.99", "depth - 56", 52]
+    size: ["pedestal * 0.98", "(height - top - 50) / drawers - 6"]
+    thickness: 18
+    color: "front"
+    repeat: [{count: "drawers", step: [0, 0, "(height - top - 50) / drawers"]}]
+  - name: "handle"
+    shape: "box"
+    at: ["width - 25 - pedestal * 0.7", "depth - 38", "50 + (height - top - 50) / drawers * 0.7"]
+    size: ["pedestal * 0.4", 18, 12]
+    color: "handle"
+    repeat: [{count: "drawers", step: [0, 0, "(height - top - 50) / drawers"]}]

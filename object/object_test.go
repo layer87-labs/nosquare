@@ -11,6 +11,7 @@ import (
 	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/internal/plane"
+	"github.com/layer87-labs/nosquare/registry"
 )
 
 var update = flag.Bool("update", false, "write the library in canonical form")
@@ -182,6 +183,60 @@ func TestLibrary(t *testing.T) {
 						}
 					}
 				}
+			}
+		}
+	}
+}
+
+// Whatever sizes within the limits meet each other, the object can be built, stays in its box and fills it.
+func TestLimitsOfFurniture(t *testing.T) {
+	types, err := registry.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		template string
+		size     [3]float64
+	}{
+		{"desk", [3]float64{1400, 700, 740}},
+	} {
+		tpl := Library()[c.template]
+		if tpl == nil {
+			t.Errorf("there is no template %s", c.template)
+			continue
+		}
+		if shape, err := tpl.Build(nil, nil, false); err != nil || shape.Size != c.size {
+			t.Errorf("%s: %v %v", c.template, shape, err)
+		}
+		if known := types.Size(tpl.Object.Type); known != c.size {
+			t.Errorf("%s: the size of its type %s is %v", c.template, tpl.Object.Type, known)
+		}
+		for mix := range 1 << len(tpl.Params) {
+			given := map[string]float64{}
+			for i, p := range tpl.Params {
+				given[p.Name] = *p.Min
+				if mix>>i&1 == 1 {
+					given[p.Name] = *p.Max
+				}
+			}
+			shape, err := tpl.Build(given, nil, false)
+			if err != nil {
+				t.Errorf("%s %v: %v", c.template, given, err)
+				continue
+			}
+			low, high := plane.P3{math.Inf(1), math.Inf(1), math.Inf(1)}, plane.P3{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+			for _, p := range shape.Parts {
+				for _, s := range p.Solids {
+					for _, q := range slices.Concat(s.Bottom, s.Top) {
+						for i := range q {
+							low[i], high[i] = min(low[i], q[i]), max(high[i], q[i])
+						}
+					}
+				}
+			}
+			want := [2]plane.P3{{-given["width"] / 2, 0, 0}, {given["width"] / 2, given["depth"], given["height"]}}
+			if low != want[0] || high != want[1] {
+				t.Errorf("%s %v reaches from %v to %v", c.template, given, low, high)
 			}
 		}
 	}

@@ -30,6 +30,7 @@ types:
   - {type: "core:shelf", category: "element", names: {en: "Shelf", de: "Regal"}, ifc: "IfcFurniture", size: [800, 300, 1800], group: "furniture"}
   - {type: "core:bench", category: "element", names: {en: "Bench", de: "Bank"}, ifc: "IfcFurniture", size: [1400, 400, 460], group: "furniture"}
   - {type: "core:table", category: "element", names: {en: "Table", de: "Tisch"}, ifc: "IfcFurniture", size: [1600, 900, 750], group: "furniture"}
+  - {type: "core:desk", category: "element", names: {en: "Desk", de: "Schreibtisch"}, ifc: "IfcFurniture", size: [1400, 700, 740], group: "furniture"}
   - {type: "core:chair", category: "element", names: {en: "Chair", de: "Stuhl"}, ifc: "IfcFurniture", size: [450, 500, 850], group: "furniture"}
   - {type: "core:bed", category: "element", names: {en: "Bed", de: "Bett"}, ifc: "IfcFurniture", size: [1600, 2080, 900], group: "furniture"}
   - {type: "core:wardrobe", category: "element", names: {en: "Wardrobe", de: "Schrank"}, ifc: "IfcFurniture", size: [1500, 600, 2100], group: "furniture"}
