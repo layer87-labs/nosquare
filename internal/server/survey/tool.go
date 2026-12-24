@@ -96,6 +96,8 @@ type state struct {
 	b      *building.Building
 	result *geometry.Result
 	found  []check.Finding
+
+	summary *Summary // instead of the result, once that is no longer needed
 }
 
 func (j *job) open(ctx context.Context, files map[string][]byte) (*state, error) {
@@ -107,7 +109,7 @@ func (j *job) open(ctx context.Context, files map[string][]byte) (*state, error)
 	for i := range found {
 		found[i] = found[i].In(j.Input.Tool.Language)
 	}
-	return &state{files, b, result, found}, err
+	return &state{files: files, b: b, result: result, found: found}, err
 }
 
 func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error) {
@@ -448,22 +450,29 @@ func compareFindings(before, after []check.Finding) FindingsChanged {
 	return changed
 }
 
-// changed computes the new state and compares it with the present one.
+// changed computes the new state and compares it with the present one. The geometry of the present one is let go before:
+// both together would need almost twice the memory. So this is the last step of a tool.
 func (j *job) changed(ctx context.Context, now *state, files map[string][]byte, c Change) (*Result, error) {
 	if err := j.Limits.weigh(files); err != nil {
 		return nil, err
 	}
+	before := &state{b: now.b, found: now.found, summary: new(summaryOf(now.b, now.result))}
+	now.result = nil
 	after, err := j.open(ctx, files)
 	if err != nil {
 		return nil, err
 	}
-	return j.changedTo(now, after, c)
+	return j.changedTo(before, after, c)
 }
 
 func (j *job) changedTo(now, after *state, c Change) (*Result, error) {
 	c.Difference = difference(now.b, after.b)
 	c.Findings = compareFindings(now.found, after.found)
-	c.Before, c.After = summaryOf(now.b, now.result), summaryOf(after.b, after.result)
+	if c.After = summaryOf(after.b, after.result); now.summary != nil {
+		c.Before = *now.summary
+	} else {
+		c.Before = summaryOf(now.b, now.result)
+	}
 	clean := harmlessJSON
 	if c.Entry != nil { // whole, because it may come back
 		clean = visibleJSON

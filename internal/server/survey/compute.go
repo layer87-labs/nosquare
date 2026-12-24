@@ -142,6 +142,7 @@ func Compute(ctx context.Context, args []string, in io.Reader, out, errs io.Writ
 	if err := confine(memory, seconds); err != nil {
 		return fail(err)
 	}
+	debug.SetGCPercent(50)                                                      // a large building otherwise comes within a few MB of the limit, for 5 % more time
 	debug.SetMemoryLimit(max(memory-reserved, memory/4) / 10 * 9)               // collect harder before the hard limit is reached
 	time.AfterFunc(time.Duration(seconds+2)*time.Second, func() { os.Exit(1) }) // should the server have died
 	var j job

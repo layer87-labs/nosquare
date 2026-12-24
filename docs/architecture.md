@@ -111,7 +111,7 @@ New packages read `*geometry.Geometry` and nothing else where they can. New comm
 
 ```sh
 npm --prefix viewer ci && npm --prefix viewer run build
-go build -tags viewer ./cmd/nosquare     # without the tag everything but view and export html works
+CGO_ENABLED=0 go build -tags viewer ./cmd/nosquare     # without the tag everything but view and export html works
 go test ./...
 ```
 

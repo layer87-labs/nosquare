@@ -226,9 +226,9 @@ func TestWriteBoard(t *testing.T) {
 		// the same device twice, by its label and by its id
 		`{"board":"n-board","devices":[{"kind":"breaker","label":"F40","rating":16},{"kind":"breaker","label":"F40","rating":10}]}`: fault.Usage,
 		`{"board":"n-board","devices":[{"label":"F2","rating":10},{"id":"dev-f2","text":"x"}]}`:                                     fault.Usage,
-		`{"board":"n-board-upper","devices":[{"label":"F11","fed_by":"Q2"}]}`:                                                       fault.Ref,   // a device of the other box
-		`{"board":"n-so-kitchen-2","rows":1}`:                                                                                       fault.Usage, // a socket
-		`{"board":"n-board","remove":["F99"]}`:                                                                                      fault.Ref,
+		`{"board":"n-board-upper","devices":[{"label":"F11","fed_by":"Q2"}]}`:                                                       fault.Ref, // a device of the other box
+		`{"board":"n-so-kitchen-2","rows":1}`:  fault.Usage, // a socket
+		`{"board":"n-board","remove":["F99"]}`: fault.Ref,
 	} {
 		if _, err := p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolBoard, Args: []byte(args), Time: "2026-12-24T01:00:00+00:00"}}); fault.CodeOf(err) != code {
 			t.Errorf("%s: %v", args, err)

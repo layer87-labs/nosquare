@@ -207,6 +207,19 @@ func TestDeriveExamples(t *testing.T) {
 	}
 }
 
+// The largest example keeps clear of the memory a run may take: a little more in one run must not refuse it. What it takes
+// differs between runs and versions of Go, so it has to do with 190 MB of the 224.
+func TestOfficeHasMemoryToSpare(t *testing.T) {
+	tight := usual()
+	tight.Timeout, tight.Memory = time.Minute, 190<<20
+	archive := zipped(t, "office/", example(t, "office"))
+	for range 3 {
+		if _, err := pool(tight).Derive(t.Context(), "a", Input{Archive: archive}); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func FuzzUpload(f *testing.F) {
 	files := example(f, "detached-house")
 	f.Add(zipped(f, "", files))
