@@ -105,6 +105,9 @@ func (w *work) cheeks() {
 	outline := union(w, plan)
 	var solids []standing
 	for _, x := range w.out.Walls {
+		if !w.levelKnown(x.Storey) {
+			continue
+		}
 		for _, s := range x.Solids {
 			low, high := math.Inf(1), math.Inf(-1)
 			for i := range s.Bottom {

@@ -105,9 +105,10 @@ export function sharesOf(model: Model, segment: Segment): RoomShare[] {
   if (known) return known;
   const sum = new Map<string, RoomShare>();
   const { polyline } = segment;
+  const levels = model.levelsOf(segment);
   for (let i = 0; i + 1 < polyline.length; i++) {
     const [a, b] = [polyline[i], polyline[i + 1]];
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const length = model.legLength(segment, levels, i);
     if (outsideLeg(segment, i)) {
       const share = sum.get('') ?? { storey: '', room: null, length: 0 };
       share.length += length;
@@ -118,8 +119,9 @@ export function sharesOf(model: Model, segment: Segment): RoomShare[] {
     for (let k = 0; k < steps; k++) {
       const t = (k + 0.5) / steps;
       const p: P3 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-      const storey = model.storeyIds[model.levelAt(p[2])];
-      const room = (model.roomAt(p) ?? nearestRoom(model, storey, p))?.id ?? null;
+      const level = model.levelOn(levels, i, t, p[2]);
+      const storey = model.storeyIds[level];
+      const room = (model.roomAt(p, level) ?? nearestRoom(model, storey, p))?.id ?? null;
       const key = `${storey} ${room}`;
       const share = sum.get(key) ?? { storey, room, length: 0 };
       share.length += length / steps;
@@ -160,13 +162,17 @@ export function contentsOfWall(model: Model, wall: Wall, reach = 60): WallConten
   const heights = wall.solids.flatMap((s) => [...s.bottom, ...s.top].map((p) => p[2]));
   const [low, high] = [Math.min(...heights), Math.max(...heights)];
   const touches = (p: P3) => p[2] >= low - 1 && p[2] <= high + 1 && wall.footprint.some((ring) => inRing(ring, p[0], p[1]) || distanceToRing(ring, p[0], p[1]) <= reach);
+  // heights on a storey of unknown height fit only each other
+  const comparable = (storey: string | null) => model.floating(storey) === model.floating(wall.storey);
   const boxes: WallContent[] = [];
   const lines: WallContent[] = [];
   for (const system of model.geo.systems) {
-    for (const n of system.nodes as Node[]) if (!n.surface && touches(n.position)) boxes.push({ id: n.id, length: null });
+    for (const n of system.nodes as Node[]) if (!n.surface && comparable(n.room ? n.storey : null) && touches(n.position)) boxes.push({ id: n.id, length: null });
     for (const s of system.segments) {
       let inside = 0;
+      const levels = model.levelsOf(s);
       for (let i = 0; i + 1 < s.polyline.length; i++) {
+        if (!comparable(model.storeyIds[levels[i]]) || !comparable(model.storeyIds[levels[i + 1]])) continue;
         const [a, b] = [s.polyline[i], s.polyline[i + 1]];
         const length = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
         const steps = Math.max(1, Math.ceil(length / 40));

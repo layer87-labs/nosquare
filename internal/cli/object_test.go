@@ -4,6 +4,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -25,7 +26,11 @@ parts: [{shape: "board", size: ["width", "depth"], thickness: 20, repeat: [{coun
 		{"added e-rack-1", []string{"object", "add", "rack", root, "--room", "Kitchen", "--wall", "4-1", "--from-corner", "1", "--distance", "0", "--set", "height=~1.8m,width=50cm", "--date", "2026-01-13"}},
 		{"changed e-rack-1", []string{"object", "set", "e-rack-1", root, "--set", "height=1810", "--date", "2026-01-14"}},
 		{"500 mm wide, 300 mm deep, 1810 mm high", []string{"object", "view", "e-rack-1", root, "-o", filepath.Join(root, "rack.png"), "--size", "200", "--corner", "2"}},
-		{"e-rack-1 from 3295 to 3795, 0 to 1810 above the floor", []string{"object", "walls", root, "--room", "kitchen"}},
+		{"1810 mm high; at least one measure is assumed or only told", []string{"object", "view", "e-rack-1", root, "-o", filepath.Join(root, "rack.png"), "--size", "200"}},
+		{"e-rack-1 from 3295 to 3795, 0 to 1810 above the floor\n", []string{"object", "walls", root, "--room", "kitchen"}},
+		{"e-kitchen-base-1 from 1195 to 3395, 0 to 900 above the floor (width or height assumed or only told)", []string{"object", "walls", root, "--room", "kitchen"}},
+		{"added e-rack-2", []string{"object", "add", "rack", root, "--room", "Kitchen", "--wall", "4-1", "--from-corner", "1", "--distance", "~600", "--set", "height=1.8m,width=50cm", "--date", "2026-01-15"}},
+		{"0 to 1800 above the floor (place on the wall or above the floor assumed or only told)", []string{"object", "walls", root, "--room", "kitchen"}},
 		{"removed e-rack-1", []string{"object", "remove", "e-rack-1", root}},
 		{"removed e-pipe-shaft", []string{"object", "remove", "e-pipe-shaft", root}},
 	}
@@ -67,6 +72,18 @@ parts: [{shape: "board", size: ["width", "depth"], thickness: 20, repeat: [{coun
 	}
 }
 
+// The titles stand below each other, however long the names are.
+func TestTemplatesInColumns(t *testing.T) {
+	_, out, _ := runMain(t, "", "object", "list", t.TempDir(), "--lang", "en")
+	lines := strings.Split(out, "\n")
+	for name, title := range map[string]string{"chest-of-drawers": "Chest of drawers:", "corner-bench": "Corner bench:", "bed": "Bed:"} {
+		i := slices.IndexFunc(lines, func(l string) bool { return strings.HasPrefix(l, name+" ") })
+		if i < 0 || strings.Index(lines[i], title) != 17 {
+			t.Errorf("%s: %q", name, lines)
+		}
+	}
+}
+
 func TestPropertiesFromASentence(t *testing.T) {
 	root := house(t, "detached-house")
 	code, out, _ := runMain(t, "", "obs", "parse", "alle Fenster in der Küche sind doppelt verglast", root, "--lang", "de")
@@ -96,4 +113,44 @@ func mustRead(t *testing.T, path string) string {
 		t.Fatal(err)
 	}
 	return string(data)
+}
+
+// The hint about the place is about the place, the one about the size about the size.
+func TestWallsSayWhoseNicheWasOnlyTold(t *testing.T) {
+	for _, c := range []struct{ told, want string }{
+		{"", "e-niche-1 from 3000 to 3600, 200 to 700 above the floor\n"},
+		{"offset", "above the floor (place on the wall or above the floor assumed or only told)\n"},
+		{"sill_height", "above the floor (place on the wall or above the floor assumed or only told)\n"},
+		{"depth", "e-niche-1 from 3000 to 3600, 200 to 700 above the floor\n"}, // it is not in the list
+		{"width", "above the floor (width or height assumed or only told)\n"},
+	} {
+		root := house(t, "detached-house")
+		if code, out, err := runMain(t, "", "fixture", "add", root, "--type", "core:niche", "--room", "r-kitchen", "--wall", "2-3", "--from-corner", "2",
+			"--distance", "300", "--edge", "near", "--width", "60", "--height", "50", "--sill", "20", "--depth", "10"); code != 0 {
+			t.Fatal(out, err)
+		}
+		files, err := filepath.Glob(filepath.Join(root, "observations/*.jsonl"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		changed := 0
+		for _, file := range files {
+			lines := strings.Split(mustRead(t, file), "\n")
+			for i, line := range lines {
+				if strings.Contains(line, `"target": "e-niche-1", "param": "`+c.told+`"`) {
+					lines[i] = strings.Replace(line, `"source": "survey"`, `"source": "statement"`, 1)
+					changed++
+				}
+			}
+			if err := os.WriteFile(file, []byte(strings.Join(lines, "\n")), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if (changed == 1) != (c.told != "") {
+			t.Fatalf("%q: %d rows changed", c.told, changed)
+		}
+		if code, out, err := runMain(t, "", "object", "walls", root, "--room", "kitchen"); code != 0 || !strings.Contains(out+"\n", c.want) {
+			t.Errorf("told %q: %d %s%s", c.told, code, out, err)
+		}
+	}
 }

@@ -110,6 +110,9 @@ func (w *work) houseOnGround() plane.Shape {
 	ground := w.dims.number(w.b.Info.ID, "ground", 0)
 	var parts []plane.Ring
 	for _, s := range w.out.Storeys {
+		if !s.Elevation.known() {
+			continue
+		}
 		low := s.Elevation.number()
 		high := low + 2500
 		if s.Height.known() {
@@ -391,9 +394,10 @@ func (w *work) outbuilding(e *building.Element, item SiteItem, ring plane.Ring) 
 	centre, _ := plane.Polygon(ring).Centroid()
 	a, b := ring.Bounds()
 	return &SiteObject{
-		SiteItem: item, Position: centre.At(low).Round(), Ring: base, SizeProvenance: height.Provenance,
-		Size:   [3]float64{r1(b[0] - a[0]), r1(b[1] - a[1]), height.number()},
-		Solids: []Solid{w.flatPrism("body", ring, low, high+height.number())},
+		SiteItem: item, Position: centre.At(low).Round(), Ring: base,
+		SizeProvenance: observation.Weakest(item.Provenance, height.Provenance), // width and depth come from the corners
+		Size:           [3]float64{r1(b[0] - a[0]), r1(b[1] - a[1]), height.number()},
+		Solids:         []Solid{w.flatPrism("body", ring, low, high+height.number())},
 	}
 }
 
@@ -672,7 +676,7 @@ func (w *work) siteBox() {
 }
 
 // lengthOutside is how much of a line lies outside the house, from the wall on, mm.
-func (w *work) lengthOutside(s *Segment) float64 {
+func (w *work) lengthOutside(s *Segment, legs []float64) float64 {
 	length := 0.0
 	for i := 1; i < len(s.Ground); i++ {
 		a, b := s.Polyline[i-1], s.Polyline[i]
@@ -685,7 +689,7 @@ func (w *work) lengthOutside(s *Segment) float64 {
 		case q == nil:
 			share -= w.plot.leaves(b.Plan(), a.Plan())
 		}
-		length += share * plane.Dist3(a, b)
+		length += share * legs[i]
 	}
 	return r1(length)
 }

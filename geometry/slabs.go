@@ -96,7 +96,10 @@ func (w *work) slab(s *building.Storey, r *building.Room, f foundation) *Slab {
 			result.Solids = append(result.Solids, w.prism("body", lift(ring, top-thickness.number()), facet))
 			continue
 		}
-		over, carried := w.ceilingBelow(f, ring)
+		over, carried := 0.0, false
+		if w.floorKnown(r.ID) {
+			over, carried = w.ceilingBelow(f, ring)
+		}
 		over = min(over, low-20)
 		if !carried {
 			over = low - usualSlab
@@ -126,7 +129,7 @@ func (w *work) slab(s *building.Storey, r *building.Room, f foundation) *Slab {
 	return result
 }
 
-// ceilingBelow is the highest ceiling under a part of a floor, with the void above it.
+// ceilingBelow is the highest ceiling of known height under a part of a floor, with the void above it.
 func (w *work) ceilingBelow(f foundation, ring plane.Ring) (highest float64, found bool) {
 	if f.below == nil {
 		return 0, false
@@ -135,7 +138,7 @@ func (w *work) ceilingBelow(f foundation, ring plane.Ring) (highest float64, fou
 	shape := w.Sound(ring)
 	for _, r := range f.below.Rooms {
 		other, ok := w.rings[r.ID]
-		if !ok || w.ceilings[r.ID].Empty() {
+		if !ok || w.ceilings[r.ID].Empty() || !w.ceilingKnown(r.ID) {
 			continue
 		}
 		room := w.Sound(other)
@@ -206,7 +209,8 @@ func (w *work) underWalls(s *building.Storey, f foundation, byRoom map[string]*S
 		shape := union(w, x.Footprint)
 		var carrying []plane.Shape
 		for _, b := range below {
-			if b.top > base-60 && b.shape.Near(shape, 2) {
+			carries := !w.levelKnown(s.ID) || w.levelKnown(f.below.ID) && b.top > base-60
+			if carries && b.shape.Near(shape, 2) {
 				carrying = append(carrying, b.shape)
 			}
 		}

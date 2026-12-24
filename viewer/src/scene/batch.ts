@@ -23,6 +23,8 @@ export interface Part {
   /** Drawn only when its neighbours are faded or hidden ('apart') a storey stands alone ('storey') or the building is cut ('cut') or only the structure is shown ('bones'). */
   when?: 'apart' | 'storey' | 'cut' | 'bones';
   line?: P3[];
+  /** Storey index per point of the line. */
+  lineLevels?: number[];
   /** Lies outside the house. */
   outside: boolean;
   vStart: number;
@@ -62,6 +64,7 @@ export interface PartInput {
   state?: string;
   solids?: Solid[];
   line?: P3[];
+  lineLevels?: number[];
   when?: Part['when'];
   outside?: boolean;
   dashed?: boolean;
@@ -110,7 +113,7 @@ export class Batch {
       const count = mesh.position.length / 3;
       const part: Part = {
         entity: input.entity, role: input.role, color: input.color, layerColor: input.layerColor, levels, state: input.state ?? input.entity.status.state,
-        solids: input.solids ?? [], line: input.line, when: input.when, outside: input.outside ?? false, vStart: vAt, vCount: count, eStart: eAt, eCount: edges.length * 2,
+        solids: input.solids ?? [], line: input.line, lineLevels: input.lineLevels, when: input.when, outside: input.outside ?? false, vStart: vAt, vCount: count, eStart: eAt, eCount: edges.length * 2,
         box: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], style: HIDDEN,
       };
       for (let i = 0; i < count; i++, vAt++) {

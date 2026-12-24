@@ -394,7 +394,7 @@ func (p *plan) elements() {
 		top = p.zero + *h.Value
 	}
 	for _, e := range m.elements {
-		if e.Type == "core:ceiling_void" || len(e.Solids) == 0 || framing[e.Type] {
+		if e.Type == "core:ceiling_void" || len(e.Solids) == 0 || framing[e.Type] || slices.Contains(m.gone, e.Storey) {
 			continue
 		}
 		k.At(e.ID)

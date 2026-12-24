@@ -3,10 +3,13 @@ package property_test
 import (
 	"bytes"
 	"encoding/csv"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/property"
 	"github.com/layer87-labs/nosquare/registry"
@@ -118,7 +121,10 @@ func TestTableForASpreadsheet(t *testing.T) {
 
 func TestTableHasTheCrossSectionOfAMember(t *testing.T) {
 	b, r := houses.Example(t, "detached-house").Derive()
-	sizes := func(kinds ...string) map[string]string {
+	terraced := houses.Example(t, "terraced-house")
+	terraced.DropLines("observations/2026-01-10-a.jsonl", `"target": "e-parlour-beam", "param": "underside"`)
+	b2, r2 := terraced.Derive()
+	sizes := func(b *building.Building, r *geometry.Result, kinds ...string) map[string]string {
 		var out bytes.Buffer
 		if _, err := property.WriteCSV(&out, b, r.Geometry, kinds, "en"); err != nil {
 			t.Fatal(err)
@@ -128,16 +134,22 @@ func TestTableHasTheCrossSectionOfAMember(t *testing.T) {
 			t.Fatal(err)
 		}
 		width, height := slices.Index(rows[0], "Width (mm)"), slices.Index(rows[0], "Height (mm)")
+		source := slices.Index(rows[0], "Weakest source of width and height")
+		if source < 0 {
+			t.Fatal(rows[0])
+		}
 		result := map[string]string{}
 		for _, row := range rows[1:] {
-			result[row[0]] = row[width] + " x " + row[height]
+			result[row[0]] = row[width] + " x " + row[height] + " " + row[source]
 		}
 		return result
 	}
-	got := sizes("core:rafter", "core:post", "core:lintel", "core:bed", "core:stair", "core:window")
+	got := sizes(b, r, "core:rafter", "core:post", "core:lintel", "core:bed", "core:stair", "core:window", "core:roof_window")
+	maps.Copy(got, sizes(b2, r2, "core:joists", "core:boxed_beam"))
 	for id, want := range map[string]string{
-		"e-rafters-south": "80 x 220", "e-ridge-posts": "120 x 120", "e-lintel-front-door": "175 x 240",
-		"e-bed-1": "1600 x 900", "op-kitchen-east": "1010 x 1150", "e-stair": " x ",
+		"e-rafters-south": "80 x 220 plan", "e-ridge-posts": "120 x 120 plan", "e-lintel-front-door": "175 x 240 plan",
+		"e-bed-1": "1600 x 900 assumed or only told", "op-kitchen-east": "1010 x 1150 plan", "e-stair": " x  ",
+		"e-window-child-1": "660 x 1180 measured", "e-kitchen-joists": "140 x 180 measured", "e-parlour-beam": "240 x 220 measured",
 	} {
 		if got[id] != want {
 			t.Errorf("%s: %q, want %q", id, got[id], want)

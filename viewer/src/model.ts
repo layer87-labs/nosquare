@@ -69,6 +69,8 @@ export class Model {
   readonly storeyIds: string[];
   readonly controls: Control[];
   private readonly uncertain: Set<string>;
+  /** Storeys of the devices and points in a room; the height of others does not count from a floor. */
+  private readonly roomed = new Map<string, string | null>();
 
   /** The measurements leave only one place for a point. */
   placed(point: string | undefined): boolean {
@@ -81,6 +83,7 @@ export class Model {
     this.controls = geo.systems.flatMap((s) => s.controls);
 
     this.uncertain = new Set(geo.points.filter((p) => p.determined === false).map((p) => p.id));
+    for (const p of [...geo.points, ...geo.systems.flatMap((s) => s.nodes)]) if (p.room) this.roomed.set(p.id, p.storey);
     const pointSigma = new Map(geo.points.map((p) => [p.id, p.sigma_xy]));
     const max = (values: (number | null | undefined)[]) => {
       const known = values.filter((v): v is number => typeof v === 'number');
@@ -119,7 +122,7 @@ export class Model {
     }
     for (const system of geo.systems) {
       for (const d of system.segments) {
-        put({ kind: 'segment', id: d.id, type: d.type, storey: null, rooms: this.roomsAlong(d.polyline), status: d, sigma: d.sigma, system, data: d });
+        put({ kind: 'segment', id: d.id, type: d.type, storey: null, rooms: this.roomsAlong(d), status: d, sigma: d.sigma, system, data: d });
       }
     }
     for (const d of geo.found ?? []) {
@@ -183,18 +186,81 @@ export class Model {
   /** Storey index of a height; what runs in the floor build-up or the ceiling void belongs to the storey below. */
   levelAt(z: number): number {
     let level = 0;
-    this.storeyIds.forEach((id, i) => {
-      if (z >= (this.storey(id)?.elevation.value ?? 0) - 130) level = i;
+    this.storeyIds.forEach((_, i) => {
+      if (z >= (this.floorOf(i) ?? Infinity) - 130) level = i;
     });
     return level;
+  }
+
+  /** Storey whose height nobody knows, as an index: heights there count from its own floor and fit nothing else. */
+  floating(storey: string | null | undefined): number | null {
+    const level = this.order.get(storey ?? '');
+    return level !== undefined && this.floorOf(level) === null ? level : null;
+  }
+
+  /** Storey index of every point of a line: by its height, or by its room when nobody knows how high that lies. */
+  levelsOf(g: Segment): number[] {
+    const last = g.polyline.length - 1;
+    const storey = (i: number) => {
+      const id = i === 0 ? nodeOf(g.from) : i === last ? nodeOf(g.to) : g.points?.[i];
+      return id ? this.roomed.get(id) : null;
+    };
+    return g.polyline.map((p, i) => this.floating(storey(i)) ?? this.levelAt(p[2]));
+  }
+
+  /** Storey index of a place on a leg of a line, `t` from 0 to 1. */
+  levelOn(levels: number[], leg: number, t: number, z: number): number {
+    const nearest = levels[t < 0.5 ? leg : leg + 1];
+    return this.floorOf(levels[leg]) === null || this.floorOf(levels[leg + 1]) === null ? nearest : this.levelAt(z);
+  }
+
+  /** Storey index of a height on a line whose points have these levels. */
+  levelBeside(line: P3[], levels: number[], z: number): number {
+    if (levels.every((l) => this.floorOf(l) !== null)) return this.levelAt(z);
+    const nearest = line.reduce((best, p, i) => (Math.abs(p[2] - z) < Math.abs(line[best][2] - z) ? i : best), 0);
+    return this.floorOf(levels[nearest]) === null ? levels[nearest] : this.levelAt(z);
+  }
+
+  /** A line in pieces, without the ways up or down that nobody has measured. Such a way goes on from the knobs. */
+  comparable(line: P3[], lineLevels: number[]): { line: P3[]; lineLevels: number[]; knobs: P3[] }[] {
+    const pieces = [{ line: [] as P3[], lineLevels: [] as number[], knobs: [] as P3[] }];
+    line.forEach((p, i) => {
+      if (i > 0 && lineLevels[i] !== lineLevels[i - 1] && (this.floorOf(lineLevels[i]) === null || this.floorOf(lineLevels[i - 1]) === null)) {
+        pieces.at(-1)!.knobs.push(line[i - 1]);
+        pieces.push({ line: [], lineLevels: [], knobs: [p] });
+      }
+      pieces.at(-1)!.line.push(p);
+      pieces.at(-1)!.lineLevels.push(lineLevels[i]);
+    });
+    return pieces;
+  }
+
+  /** How far apart two points of a line are; without the way up or down when nobody knows how high one of them lies. */
+  legLength(g: Segment, levels: number[], leg: number): number {
+    const [a, b, k, l] = [g.polyline[leg], g.polyline[leg + 1], levels[leg], levels[leg + 1]];
+    const known = k === l || (this.floorOf(k) !== null && this.floorOf(l) !== null);
+    return Math.hypot(b[0] - a[0], b[1] - a[1], known ? b[2] - a[2] : 0);
+  }
+
+  /** Height of the floor of a storey, null when nobody knows it. */
+  floorOf(level: number): number | null {
+    return this.storey(this.storeyIds[level] ?? null)?.elevation.value ?? null;
+  }
+
+  /** Height of the next floor above a storey that is known, Infinity when there is none. */
+  floorAbove(level: number): number {
+    for (let i = level + 1; i < this.storeyIds.length; i++) {
+      const floor = this.floorOf(i);
+      if (floor !== null) return floor;
+    }
+    return Infinity;
   }
 
   storey(id: string | null) {
     return this.geo.storeys.find((s) => s.id === id);
   }
 
-  roomAt(p: P3): Room | undefined {
-    const level = this.levelAt(p[2]);
+  roomAt(p: P3, level = this.levelAt(p[2])): Room | undefined {
     return this.geo.rooms.find((r) => this.order.get(r.storey) === level && inRing(r.polygon, p[0], p[1]));
   }
 
@@ -221,14 +287,17 @@ export class Model {
     return this.geo.rooms.find((r) => r.storey === d.storey && inRing(r.polygon, x, y))?.id ?? null;
   }
 
-  private roomsAlong(line: P3[]): string[] {
+  private roomsAlong(g: Segment): string[] {
     const found = new Set<string>();
+    const line = g.polyline;
+    const levels = this.levelsOf(g);
     for (let i = 0; i + 1 < line.length; i++) {
       const [a, b] = [line[i], line[i + 1]];
       const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 700));
       for (let k = 0; k <= steps; k++) {
         const t = k / steps;
-        const room = this.roomAt([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
+        const p: P3 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+        const room = this.roomAt(p, this.levelOn(levels, i, t, p[2]));
         if (room) found.add(room.id);
       }
     }
@@ -298,7 +367,7 @@ export class Model {
       const e = this.entities.get(id);
       if (e?.kind === 'segment') {
         const { ground, polyline } = e.data;
-        const levels = polyline.filter((_, i) => !ground?.[i] && (!ground || (i > 0 && i < polyline.length - 1))).map((p) => this.levelAt(p[2]));
+        const levels = this.levelsOf(e.data).filter((_, i) => !ground?.[i] && (!ground || (i > 0 && i < polyline.length - 1)));
         if (!levels.length) continue;
         for (let i = Math.min(...levels); i <= Math.max(...levels); i++) found.add(i);
       } else if (e?.storey) found.add(this.order.get(e.storey) ?? 0);

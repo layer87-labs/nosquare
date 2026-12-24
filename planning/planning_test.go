@@ -17,10 +17,12 @@ import (
 	"github.com/layer87-labs/nosquare/storage"
 )
 
-func house(t *testing.T) map[string][]byte {
+func house(t *testing.T) map[string][]byte { return example(t, "detached-house") }
+
+func example(t *testing.T, name string) map[string][]byte {
 	t.Helper()
 	files := map[string][]byte{}
-	root := filepath.Join("..", "examples", "detached-house")
+	root := filepath.Join("..", "examples", name)
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err

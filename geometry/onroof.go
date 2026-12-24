@@ -114,6 +114,10 @@ func (w *work) roofWindow(e *building.Element) *Element {
 	} else {
 		return nil
 	}
+	if room := e.Placement.Host.Room; s == nil && room != "" && !w.floorKnown(room) {
+		w.skip(e.ID, "undetermined", e.ID)
+		return nil
+	}
 	if s == nil {
 		w.skip(e.ID, "not_in_roof", e.ID)
 		return nil
@@ -153,16 +157,40 @@ func within(r plane.Ring, p Point2, distance float64) bool {
 	return d <= distance
 }
 
-// roomBelow is the highest room below a place on the roof.
+// roomBelow is the highest room below a place on the roof. A room whose height nobody knows is above those of the storeys
+// below it, so the place is over that room when it is clearly above their ceilings.
 func (w *work) roomBelow(at Point3) *string {
+	var above *string
 	for _, s := range slices.Backward(w.b.Storeys) {
 		for _, r := range s.Rooms {
-			if ring, ok := w.rings[r.ID]; ok && !w.b.Registry.Outdoor(r.Type) && ring.Contains(at.Plan()) && w.floorZ(r.ID, at.Plan()) < at[2] {
+			ring, ok := w.rings[r.ID]
+			if !ok || w.b.Registry.Outdoor(r.Type) || !ring.Contains(at.Plan()) {
+				continue
+			}
+			if !w.floorKnown(r.ID) {
+				above = cmp.Or(above, &r.ID)
+			} else if w.floorZ(r.ID, at.Plan()) < at[2] {
+				if above != nil && at[2] > w.highest(r.ID)+usualSlab {
+					return above
+				}
 				return &r.ID
 			}
 		}
 	}
-	return nil
+	return above
+}
+
+// highest is the highest place of the ceiling of a room, below everything when it has none.
+func (w *work) highest(room string) float64 {
+	z := math.Inf(-1)
+	if s := w.ceilings[room]; !s.Empty() {
+		for _, f := range s.Facets {
+			for _, p := range f {
+				z = max(z, p[2])
+			}
+		}
+	}
+	return z
 }
 
 // windowFromRoom goes from the wall into the room until the slope above has the height of the lower edge, and from there
@@ -194,7 +222,7 @@ func (w *work) windowFromRoom(e *building.Element, width float64, result *Elemen
 	if height != nil {
 		sill = height.number()
 	}
-	if !w.known(ends[:]...) || total == 0 && (offset == nil || height == nil) {
+	if !w.known(ends[:]...) || !w.floorKnown(room) || total == 0 && (offset == nil || height == nil) {
 		return nil, Point2{}
 	}
 	a, c := w.xy[ends[0]], w.xy[ends[1]]
@@ -208,10 +236,8 @@ func (w *work) windowFromRoom(e *building.Element, width float64, result *Elemen
 		sigma = math.Hypot(sigma, 1/math.Sqrt(total))
 	}
 	result.Room, result.Sigma = &room, pointer(r1(sigma))
-	result.Provenance, result.Determined = w.weakest(ends[:]...), w.determined(ends[:]...)
-	if len(rows) > 0 {
-		result.Provenance = observation.Weakest(observation.Dominant(rows), result.Provenance)
-	}
+	result.Provenance = observation.Weakest(placedBy(rows, offset, height), w.weakest(ends[:]...))
+	result.Determined = w.determined(ends[:]...)
 	z := w.floorZ(room, start) + sill
 	all := w.slopes()
 	var facets [][]Point3
@@ -523,14 +549,15 @@ func (w *work) onSlope(s *slope) []blocked {
 		// a chimney goes on through the roof, also when it was recorded only as far as the ceiling
 		goesOn := t.IFC == "IfcChimney" && slices.Contains(e.Storeys, highest)
 		for _, solid := range slices.Concat(e.Solids, w.out.ObjectSolids(e)) {
-			if goesOn || out(solid) {
+			floats := e.Room != nil && e.Section == "" && e.On == nil && !w.floorKnown(*e.Room)
+			if goesOn || !floats && out(solid) {
 				add(e.ID, plane.PlanRing(solid.Top))
 			}
 		}
 	}
 	for _, x := range w.out.Walls {
 		for _, solid := range x.Solids {
-			if x.State != building.Removed && out(solid) {
+			if x.State != building.Removed && w.levelKnown(x.Storey) && out(solid) {
 				add(x.ID, plane.PlanRing(solid.Top))
 			}
 		}

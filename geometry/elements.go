@@ -86,7 +86,9 @@ func (w *work) boxed(e *building.Element) *Element {
 	z := at.position[2]
 	room := &at.room
 	if *room == "" { // on the roof
-		room = w.roomBelow(at.position)
+		if room = w.roomBelow(at.position); room != nil && !w.floorKnown(*room) {
+			room = nil // its height does not count from the floor of that room
+		}
 	}
 	return &Element{
 		Room: room, Position: at.position, Direction: vector4(at.u), Size: size, SizeProvenance: provenance,
@@ -107,12 +109,12 @@ func (w *work) beam(e *building.Element) *Element {
 	v := plane.Left(u)
 	width, byWidth := w.dims.value(e.ID, "width", 120)
 	height, byHeight := w.dims.value(e.ID, "height", 200)
-	under, byUnder := w.dims.value(e.ID, "underside", usualUnderside)
+	under := w.dims.number(e.ID, "underside", usualUnderside)
 	middle, length := plane.Mid(a, c), plane.Dist(a, c)
 	low := w.floorZ(e.Room, middle) + under
 	result := &Element{
 		Room: &e.Room, Position: middle.At(low).Round(), Direction: vector4(u),
-		Size: [3]float64{r1(length), r1(width), r1(height)}, SizeProvenance: observation.Weakest(byWidth, byHeight, byUnder),
+		Size: [3]float64{r1(length), r1(width), r1(height)}, SizeProvenance: observation.Weakest(byWidth, byHeight),
 		Sigma: pointer(r1(w.sigma(e.Run...))), Provenance: w.weakest(e.Run...), Determined: w.determined(e.Run...),
 	}
 	shape, half := w.Sound(ring), [2]float64{-width / 2, width / 2}

@@ -2,8 +2,10 @@ package draw
 
 import (
 	"math"
+	"slices"
 	"strconv"
 
+	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/plane"
 )
 
@@ -31,6 +33,12 @@ func (m *Model) views() []view {
 		result = append(result, x)
 	}
 	return result
+}
+
+// nothingStands reports whether there is nothing yet that could be seen from outside, as long as no room has a place.
+func (m *Model) nothingStands() bool {
+	return len(m.walls)+len(m.slabs)+len(m.roofs) == 0 &&
+		!slices.ContainsFunc(m.elements, func(e *geometry.Element) bool { return len(e.Solids) > 0 })
 }
 
 func (v *standing) drawElevation() {
@@ -67,6 +75,11 @@ func (v *standing) drawElevation() {
 		v.lines(s.visible(x.p, x.q, x.plane, -1), ink("A-GLAZING-SYMBOL", "hatch").dashed("hidden").of(x.id))
 	}
 	low, high := v.bounds()
+	if low[0] > high[0] { // everything lies below the ground, as in a house of which only the cellar is known
+		for _, p := range v.m.extent() {
+			low[0], high[0] = min(low[0], v.frame.s(p)), max(high[0], v.frame.s(p))
+		}
+	}
 	if v.m.around {
 		first := len(v.Items)
 		v.surroundings(-50, v.m.silhouette(faces), shape{}, false)

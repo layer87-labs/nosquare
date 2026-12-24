@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"fmt"
 	"html"
 	"net/http"
 	"net/url"
@@ -216,5 +217,42 @@ func TestPaperProblems(t *testing.T) {
 	a := ada.get(base + "/drawings/pdf?" + url.Values{"type": {"section"}}.Encode())
 	if name := a.Header.Get("Content-Disposition"); name != "attachment; filename*=UTF-8''Section-House.pdf" || a.Header.Get("Content-Type") != "application/pdf" {
 		t.Errorf("%q", name)
+	}
+}
+
+// tangle is a building whose floor plan has too many lines for a small picture.
+func tangle(t testing.TB) []byte {
+	var found strings.Builder
+	found.WriteString("found:\n")
+	for n := 1; n <= 20; n++ {
+		fmt.Fprintf(&found, "  - {id: \"found-%d\", kind: \"cable\", live: \"unknown\", spots: [", n)
+		for i := range 50 {
+			fmt.Fprintf(&found, `{room: "r-living", edge: ["p-living-1", "p-living-2"], anchor: "p-living-1", along: %d, height: %d}, `, 80*i, 100*n)
+		}
+		found.WriteString("]}\n")
+	}
+	return archive(t, "detached-house", map[string]string{"model/found.yaml": found.String()})
+}
+
+// The pictures are kept, and one may hold a sentence: each language gets its own.
+func TestPicturesSpeakTheLanguageOfThePerson(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	made := ada.api("POST", "/buildings?name=House", tangle(t), "Content-Type", "application/zip")
+	if made.Status != http.StatusCreated {
+		t.Fatalf("%d %.500s", made.Status, made.Body)
+	}
+	path := "/buildings/" + field(t, made, "building") + "/drawings/pictures"
+	seen := map[string]bool{}
+	for language, want := range map[string]string{"en": ">Too many lines", "de": ">Zu viele Linien"} {
+		ada.post("/language", "language", language)
+		a := ada.get(path)
+		if a.Status != http.StatusOK || !strings.Contains(a.Body, want) {
+			t.Errorf("%s: %d %.400s", language, a.Status, a.Body)
+		}
+		seen[a.Header.Get("ETag")] = true
+	}
+	if len(seen) != 2 {
+		t.Errorf("a browser keeps the other language: %v", seen)
 	}
 }

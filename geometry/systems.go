@@ -240,6 +240,10 @@ func (w *work) segment(g *building.Segment, ports map[string]Point3, nodes map[s
 		use(nodes[id].Sigma, nodes[id].Provenance, nodes[id].Determined)
 	}
 	outside := false
+	room := func(end string) string {
+		id, _ := cutPort(end)
+		return nodes[id].Room
+	}
 	result.Ground = []*Ground{nil}
 	ends := w.routeOutside(g)
 	if g.Type == RainPipeType { // stands on the ground, whatever is below its foot
@@ -279,27 +283,58 @@ func (w *work) segment(g *building.Segment, ports map[string]Point3, nodes map[s
 		under(len(ends) - 1)
 	}
 	result.Points, result.Polyline = append(result.Points, nil), append(result.Polyline, to)
-	if result.Ground = append(result.Ground, nil); !outside {
+	result.Ground = append(result.Ground, nil)
+	rooms := make([]string, len(result.Polyline)) // from whose floors the heights count, "" for one of its own
+	rooms[0], rooms[len(rooms)-1] = room(g.From), room(g.To)
+	for i, id := range result.Points {
+		if id != nil && result.Ground[i] == nil {
+			rooms[i] = w.placed[*id].room
+		}
+	}
+	legs := make([]float64, len(result.Polyline)) // from the point before
+	for i, p := range result.Polyline[1:] {
+		before := result.Polyline[i]
+		if w.sameLevel(rooms[i], rooms[i+1]) {
+			legs[i+1] = plane.Dist3(before, p)
+		} else { // how far it goes up or down is not known
+			legs[i+1], result.Determined = plane.Dist(before.Plan(), p.Plan()), false
+		}
+	}
+	if !outside {
 		result.Ground = nil
 	} else {
-		result.LengthOutside = w.lengthOutside(result)
+		result.LengthOutside = w.lengthOutside(result, legs)
 	}
 	result.Provenance = observation.Weakest(provenance...)
 	low, high := math.Inf(1), math.Inf(-1) // inside the house
+	first, last := len(w.b.Storeys), -1
 	for i, p := range result.Polyline {
 		if !outside || result.Ground[i] == nil && (i > 0 || ends[0] == "") && (i < len(result.Polyline)-1 || ends[len(ends)-1] == "") {
-			low, high = min(low, p[2]), max(high, p[2])
+			if storey := w.b.Owner(rooms[i]); rooms[i] != "" && !w.levelKnown(storey) {
+				at := w.b.StoreyIndex(storey)
+				first, last = min(first, at), max(last, at)
+			} else {
+				low, high = min(low, p[2]), max(high, p[2])
+			}
 		}
-		if i > 0 {
-			result.Length += plane.Dist3(result.Polyline[i-1], p)
-		}
+		result.Length += legs[i]
 	}
 	result.Length = r1(result.Length)
-	if low > high { // it never enters the house
-		result.Storeys = []string{}
-		return result
+	if low <= high {
+		// pipes in the floor belong to the storey they supply, not to the one below
+		first, last = min(first, w.storeyAt(low, floorBuildUp)), max(last, w.storeyAt(high, floorBuildUp))
 	}
-	// pipes in the floor belong to the storey they supply, not to the one below
-	result.Storeys = w.storeysBetween(low, high, floorBuildUp)
+	if result.Storeys = []string{}; first <= last { // otherwise it never enters the house
+		result.Storeys = w.storeyRange(first, last)
+	}
 	return result
+}
+
+// sameLevel reports whether heights in two rooms can be compared. A room without a name stands for a height of its own.
+func (w *work) sameLevel(a, b string) bool {
+	known := func(room string) bool { return room == "" || w.floorKnown(room) }
+	if known(a) || known(b) {
+		return known(a) && known(b)
+	}
+	return w.b.Owner(a) == w.b.Owner(b)
 }

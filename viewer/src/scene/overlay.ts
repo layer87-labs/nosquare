@@ -73,7 +73,9 @@ export class Overlay {
       const looking = { mode: state.mode, alone: engine.level !== null, cut: state.cutZ !== null || state.cutV !== null, room: state.room, sel: state.sel };
       for (const f of (model.geo.found ?? []).filter((f) => labelled(f, looking))) {
         for (const tip of foundShape(f).open) {
-          const level = model.levelAt(tip[2]);
+          const [first, last] = [f.points[0], f.points.at(-1)!];
+          const end = Math.hypot(first.p[0] - tip[0], first.p[1] - tip[1]) < Math.hypot(last.p[0] - tip[0], last.p[1] - tip[1]) ? first : last;
+          const level = model.floating(end.storey) ?? model.levelAt(tip[2]);
           if (engine.level !== null && level !== engine.level) continue;
           this.label('dim', [tip[0], tip[1], tip[2] + 120], level, `${f.number} · ${t.goesOn}`, '', 2e5);
         }

@@ -201,6 +201,8 @@ export interface BuildingElement extends Status {
   position: P3;
   direction: P2;
   size: number[];
+  /** The weakest source of its sizes, without a length that comes from points; see docs/geometry-format.md. What was only told counts as assumed. */
+  size_provenance: Provenance;
   axis: P3[] | null;
   spacing: number | null;
   solids: Solid[];
@@ -291,6 +293,8 @@ export interface Segment extends Status {
   from: string;
   to: string;
   polyline: P3[];
+  /** Parallel to `polyline`: the point of the building it passes there, null at its ends. */
+  points?: (string | null)[];
   /** Since 1.4: parallel to `polyline`, null inside the house and at the port of a device. */
   ground?: (Ground | null)[];
   length_outside?: number;
@@ -342,6 +346,8 @@ export interface SiteObject extends SiteItem {
   position: P3;
   /** Width, depth and height; of a tree crown, trunk and height. */
   size: P3;
+  /** The weakest source of the three. What was only told counts as assumed. */
+  size_provenance: Provenance;
   ring?: P3[];
   solids: Solid[];
   /** Since 1.6: key into objects, the shape of something made from a template; position is the middle of its back. */
@@ -443,6 +449,8 @@ export interface Geometry {
   found?: Found[];
   /** Places in rooms at which such a line was seen and that nobody can draw yet. */
   found_unplaced?: { id: string; number: number; storey: string; room: string; room_name: string }[];
+  /** Rooms on the other side of the walls these lines may be in; `room_name` is where the line was found. */
+  found_behind?: { room: string; number: number; room_name: string }[];
   types: Record<string, TypeInfo>;
   /** Since 1.1, by the text used as `material`. */
   materials: Record<string, MaterialInfo>;

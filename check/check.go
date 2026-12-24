@@ -468,7 +468,7 @@ func (c *checker) aboveCeiling(o *geometry.Opening) {
 func (c *checker) slabs() {
 	below, given := map[string]string{}, map[string]bool{}
 	for i, s := range c.g.Storeys {
-		if i > 0 {
+		if i > 0 && s.Elevation.Value != nil && c.g.Storeys[i-1].Elevation.Value != nil {
 			below[s.ID] = c.g.Storeys[i-1].ID
 		}
 	}

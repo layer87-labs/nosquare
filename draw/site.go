@@ -11,6 +11,18 @@ import (
 	"github.com/layer87-labs/nosquare/internal/plane"
 )
 
+// hasOutline reports whether something says where the house ends.
+func (m *Model) hasOutline() bool {
+	return len(m.roofs) > 0 || slices.ContainsFunc(m.g.Storeys, func(s *geometry.Storey) bool { return len(m.outlines(s)) > 0 })
+}
+
+// emptyPlot reports whether nothing on the plot has a place that could be drawn.
+func (m *Model) emptyPlot() bool {
+	c := newCanvas(500, m.numbers)
+	m.plot(c, shape{}, plotStyle{color: pale})
+	return len(c.Items) == 0
+}
+
 // siteDrawing is the roof seen from above on the outline of the building, with the plot around it if there is one. It is
 // not an official site plan.
 func (m *Model) siteDrawing(scale float64) *drawing {
@@ -91,6 +103,9 @@ func (m *Model) siteDrawing(scale float64) *drawing {
 	low, high := c.bounds()
 	corners, u := m.extent(), m.mainDirection()
 	for _, e := range []side{{corners[0], corners[1]}, {corners[3], corners[0]}} {
+		if !m.hasOutline() {
+			break // the garden alone has no house to measure
+		}
 		d := plane.Unit(e.p, e.q)
 		n, reach := p2{d[1], -d[0]}, math.Inf(-1)
 		for _, p := range rectangle(low[0], low[1], high[0], high[1]) {
