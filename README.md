@@ -94,6 +94,7 @@ More under [limits](site/src/content/docs/guide/limits.md).
 | [Survey method](docs/survey-workflow.md) | instruments, measurements per room, checks |
 | [Data model](docs/data-model.md), [geometry format](docs/geometry-format.md) | the files of a building, for programs that want to read them |
 | [Architecture](docs/architecture.md) | how the program is built |
+| [Look and language](docs/design.md) | simplicity first: how pages, viewer and texts are made |
 
 ## Taking part
 
