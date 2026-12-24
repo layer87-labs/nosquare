@@ -30,13 +30,16 @@ types:
   - {type: "core:shelf", category: "element", names: {en: "Shelf", de: "Regal"}, ifc: "IfcFurniture", size: [800, 300, 1800], group: "furniture"}
   - {type: "core:bench", category: "element", names: {en: "Bench", de: "Bank"}, ifc: "IfcFurniture", size: [1400, 400, 460], group: "furniture"}
   - {type: "core:table", category: "element", names: {en: "Table", de: "Tisch"}, ifc: "IfcFurniture", size: [1600, 900, 750], group: "furniture"}
+  - {type: "core:desk", category: "element", names: {en: "Desk", de: "Schreibtisch"}, ifc: "IfcFurniture", size: [1400, 700, 740], group: "furniture"}
   - {type: "core:chair", category: "element", names: {en: "Chair", de: "Stuhl"}, ifc: "IfcFurniture", size: [450, 500, 850], group: "furniture"}
   - {type: "core:bed", category: "element", names: {en: "Bed", de: "Bett"}, ifc: "IfcFurniture", size: [1600, 2080, 900], group: "furniture"}
   - {type: "core:wardrobe", category: "element", names: {en: "Wardrobe", de: "Schrank"}, ifc: "IfcFurniture", size: [1500, 600, 2100], group: "furniture"}
+  - {type: "core:chest_of_drawers", category: "element", names: {en: "Chest of drawers", de: "Kommode"}, ifc: "IfcFurniture", size: [800, 450, 900], group: "furniture"}
   - {type: "core:sofa", category: "element", names: {en: "Sofa", de: "Sofa"}, ifc: "IfcFurniture", size: [2100, 900, 800], group: "furniture"}
   - {type: "core:stove", category: "element", names: {en: "Stove", de: "Ofen"}, ifc: "IfcSpaceHeater", size: [500, 450, 1050], group: "furniture"}
   - {type: "core:radiator_cover", category: "element", names: {en: "Radiator cover", de: "Heizkörperverkleidung"}, ifc: "IfcFurniture", size: [1200, 220, 850], group: "furniture"}
   - {type: "core:plant", category: "element", names: {en: "Plant", de: "Pflanze"}, ifc: "IfcFurniture", size: [600, 600, 1200], group: "furniture"}
+  - {type: "core:fridge", category: "element", names: {en: "Fridge", de: "Kühlschrank"}, ifc: "IfcElectricAppliance", size: [600, 650, 1850], group: "furniture"}
   - {type: "core:cooktop", category: "element", names: {en: "Cooktop", de: "Kochfeld"}, ifc: "IfcElectricAppliance", size: [600, 520, 10], group: "equipment"}
   - {type: "core:balustrade", category: "element", names: {en: "Balustrade", de: "Brüstungsgeländer"}, ifc: "IfcRailing", size: [2000, 60, 1100], appearance: "glass", group: "railing"}
   - {type: "core:canopy", category: "element", names: {en: "Canopy", de: "Vordach"}, ifc: "IfcRoof", size: [3000, 1500, 200], group: "outdoor"}

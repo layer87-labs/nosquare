@@ -1,0 +1,44 @@
+object:
+  name: "Chest of drawers"
+  names: {de: "Kommode"}
+  type: "core:chest_of_drawers"
+  note: "drawers one above the other, columns side by side"
+params:
+  - {name: "width", default: 800, min: 200, max: 5000}
+  - {name: "depth", default: 450, min: 150, max: 3000}
+  - {name: "height", default: 900, min: 300, max: 3000}
+  - {name: "drawers", default: 4, min: 1, max: 12}
+  - {name: "columns", default: 1, min: 1, max: 8}
+  - {name: "plinth", default: 60, min: 0, max: 200}
+colors: {body: "light_wood", front: "light_wood", plinth: "dark_wood", handle: "dark_grey"}
+parts:
+  - {name: "plinth", shape: "box", size: ["width", "depth - 80", "plinth"], color: "plinth"}
+  - name: "body"
+    shape: "box"
+    at: [0, 0, "plinth"]
+    size: ["width", "depth - 40", "height - 20 - plinth"]
+    color: "body"
+  - name: "top"
+    shape: "board"
+    at: [0, 0, "height - 20"]
+    size: ["width", "depth - 18"]
+    thickness: 20
+    color: "body"
+  - name: "drawer"
+    shape: "board"
+    lies: "front"
+    at: [3, "depth - 40", "plinth + 2"]
+    size: ["width / columns - 6", "(height - 20 - plinth) / drawers - 6"]
+    thickness: 18
+    color: "front"
+    repeat:
+      - {count: "columns", step: ["width / columns", 0, 0]}
+      - {count: "drawers", step: [0, 0, "(height - 20 - plinth) / drawers"]}
+  - name: "handle"
+    shape: "box"
+    at: ["width / columns * 0.35", "depth - 22", "plinth + (height - 20 - plinth) / drawers * 0.6"]
+    size: ["width / columns * 0.3", 22, 12]
+    color: "handle"
+    repeat:
+      - {count: "columns", step: ["width / columns", 0, 0]}
+      - {count: "drawers", step: [0, 0, "(height - 20 - plinth) / drawers"]}
