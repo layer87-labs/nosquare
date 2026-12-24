@@ -112,6 +112,15 @@ export function fixtureParts(type: string, low: P3, direction: [number, number],
       { color: 'lamp', solids: [prism(disc(0, d / 2, w * 0.4, 12), h * 0.72, h * 0.94)] },
     ];
   }
+  if (kind === 'charging_post') {
+    const middle = d / 2;
+    return [
+      { color: 'dark', solids: [box(0, 0, w, d, 0, 60)] },
+      { color: 'ceramic', solids: [prism(rounded(w * 0.8, d * 0.1, d * 0.9, 30, 40), 60, h)] },
+      { color: 'dark', solids: [box(0, d * 0.88, w * 0.56, d * 0.06, h * 0.74, h * 0.93), upright(-w * 0.2, h * 0.55, w * 0.12, d * 0.85, d), upright(w * 0.2, h * 0.55, w * 0.12, d * 0.85, d)] },
+      { color: 'lamp', solids: [prism(rounded(w * 0.82, middle - d * 0.41, middle + d * 0.41, 30, 40), h * 0.965, h * 0.985)] },
+    ];
+  }
   if (kind === 'wallbox') {
     return [
       { color: 'ceramic', solids: [box(0, 0, w, d * 0.7, 0, h)] },

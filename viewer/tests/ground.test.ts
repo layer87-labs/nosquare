@@ -126,3 +126,20 @@ describe('the plot in the model', () => {
     expect(decodeState('scope=plot&ground=clear', load('terraced-house'))).toMatchObject({ scope: 'all', earth: false });
   });
 });
+
+describe('a campus', () => {
+  const campus = load('office');
+  const parts = buildParts(campus);
+  const of = (id: string) => parts.filter((p) => p.entity.id === id);
+  it('shows what stands on the plot in the shape of its template, at its place', () => {
+    const car = of('e-car-1');
+    expect(car.length).toBe(2); // white, and black for windows and wheels
+    const xs = car.flatMap((p) => p.mesh.position.filter((_, i) => i % 3 === 0));
+    expect(Math.min(...xs)).toBeGreaterThan(71000); // the first charging space reaches from 71 m to 73.5 m
+    expect(Math.max(...xs)).toBeLessThan(73500);
+  });
+  it('paints the lines between parking spaces and the ground of those that are kept for somebody', () => {
+    expect(of('e-parking-a2').map((p) => p.color)).toEqual(expect.arrayContaining(['road_paint', 'road_green']));
+    expect(of('e-parking-b1').map((p) => p.color)).not.toContain('road_green');
+  });
+});

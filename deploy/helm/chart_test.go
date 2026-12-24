@@ -217,6 +217,30 @@ func TestTelemetry(t *testing.T) {
 	}
 }
 
+// The network policy opens the port of the endpoint, unless another one is set.
+func TestCollectorPort(t *testing.T) {
+	for _, c := range []struct {
+		set  []string
+		want int
+	}{
+		{[]string{"telemetry.endpoint=http://collector:4317"}, 4317},
+		{[]string{"telemetry.endpoint=https://collector.example.org"}, 443},
+		{[]string{"telemetry.endpoint=http://collector:80", "networkPolicy.telemetry.port=4318"}, 4318},
+	} {
+		args := values("minimal")
+		for _, s := range c.set {
+			args = append(args, "--set", s)
+		}
+		var ports []any
+		for _, rule := range list(at(byKind(objects(t, args...), "NetworkPolicy")[0], "spec", "egress")) {
+			ports = append(ports, at(list(at(rule, "ports"))[0], "port"))
+		}
+		if !slices.Contains(ports, any(c.want)) {
+			t.Errorf("%v: open ports %v, want %d", c.set, ports, c.want)
+		}
+	}
+}
+
 // Values of charts before this one still install.
 func TestIgnoredValuesStillInstall(t *testing.T) {
 	all := objects(t, append(values("minimal"), "--set", "serviceMonitor.enabled=true", "--set", "serviceMonitor.interval=30s",
@@ -242,6 +266,11 @@ func TestMistakesStopWithAMessage(t *testing.T) {
 		"database in values":    {[]string{base, "settings.NOSQUARE_DATABASE_URL=x"}, "put it into a Secret"},
 		"ingress without proxy": {[]string{base, "ingress.enabled=true"}, "NOSQUARE_TRUSTED_PROXIES"},
 		"ingress open to all":   {[]string{base, "ingress.enabled=true", "settings.NOSQUARE_TRUSTED_PROXIES=10.0.0.0/8"}, "networkPolicy.ingressFrom"},
+		"token in settings":     {[]string{base, "settings.OTEL_EXPORTER_OTLP_HEADERS=a"}, "telemetry.headersSecret"},
+		"login in the endpoint": {[]string{base, "telemetry.endpoint=http://user:password@collector:4318"}, "/telemetry/endpoint"},
+		"owner in extraEnv":     {[]string{base, "extraEnv[0].name=NOSQUARE_DATABASE_OWNER_URL", "extraEnv[0].valueFrom.secretKeyRef.name=x"}, "extraEnv"},
+		"token in extraEnv":     {[]string{base, "extraEnv[0].name=OTEL_EXPORTER_OTLP_HEADERS", "extraEnv[0].value=a"}, "extraEnv"},
+		"component as a label":  {[]string{base, `podLabels.app\.kubernetes\.io/component=other`}, "podLabels"},
 		"route without gateway": {[]string{base, "httpRoute.enabled=true"}, "httpRoute.parentRefs"},
 		"mail without sender":   {[]string{base, "smtp.host=mail"}, "smtp.from"},
 	} {

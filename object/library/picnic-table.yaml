@@ -1,0 +1,40 @@
+object:
+  name: "Table with benches"
+  names: {de: "Tisch mit Bänken"}
+  type: "core:table"
+  note: "For outside: table and two benches in one piece"
+params:
+  - {name: "width", default: 1800, min: 1000, max: 4000}
+  - {name: "depth", default: 1600, min: 1200, max: 3200}
+  - {name: "height", default: 750, min: 500, max: 1100}
+  - {name: "table", default: 750, min: 500, max: 1200}
+  - {name: "seat", default: 280, min: 200, max: 450}
+  - {name: "seat_height", default: 450, min: 300, max: 600}
+colors: {boards: "wood", frame: "dark_grey"}
+parts:
+  - name: "table board"
+    shape: "board"
+    at: [0, "(depth - table) / 2", "height - 40"]
+    size: ["width", "table / 5 - 12"]
+    thickness: 40
+    color: "boards"
+    repeat: [{count: 5, step: [0, "table / 5 + 2.4", 0]}]
+  - name: "seat board"
+    shape: "board"
+    at: [0, 0, "seat_height - 40"]
+    size: ["width", "seat / 2 - 6"]
+    thickness: 40
+    color: "boards"
+    repeat: [{count: 2, step: [0, "seat / 2 + 6", 0]}, {count: 2, step: [0, "depth - seat", 0]}]
+  - name: "leg"
+    shape: "box"
+    at: ["width * 0.14", "depth * 0.3", 0]
+    size: [60, 60, "height - 40"]
+    color: "frame"
+    repeat: [{count: 2, step: ["width * 0.72 - 60", 0, 0]}, {count: 2, step: [0, "depth * 0.4 - 60", 0]}]
+  - name: "bearer"
+    shape: "box"
+    at: ["width * 0.14", 20, "seat_height - 110"]
+    size: [60, "depth - 40", 70]
+    color: "frame"
+    repeat: [{count: 2, step: ["width * 0.72 - 60", 0, 0]}]

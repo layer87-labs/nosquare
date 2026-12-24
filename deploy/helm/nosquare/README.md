@@ -91,7 +91,8 @@ telemetry:
   endpoint: http://collector.monitoring:4318
   headersSecret: {name: nosquare-telemetry, key: headers}   # only if the collector wants a token
 networkPolicy:
-  telemetry: {to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}}], port: 4318}
+  telemetry: {to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}}]}
+  # port: the one of the endpoint; set it if the collector's pods listen on another one than its Service
 ```
 
 ### A database with its own certificate authority
@@ -209,7 +210,7 @@ A value the chart does not know stops the installation, so that a typo does not 
 | `networkPolicy.database` | `{to: [], port: 5432}` | where the database is, as NetworkPolicy peers; empty: any address on that port |
 | `networkPolicy.smtp` | `{to: []}` | where the mail relay is; empty: any address on smtp.port |
 | `networkPolicy.dns` | `{to: []}` | where DNS is; empty: any address on port 53 |
-| `networkPolicy.telemetry` | `{to: [], port: 4318}` | where the collector is, used with telemetry.endpoint; empty: any address on that port |
+| `networkPolicy.telemetry` | `{to: [], port: 0}` | where the collector is, used with telemetry.endpoint; empty: any address; port 0: of the endpoint |
 | `networkPolicy.https` | `true` | HTTPS to public addresses, for the metadata documents of AI clients |
 | `networkPolicy.extraEgress` | `[]` | further egress rules, as in a NetworkPolicy |
 | `networkPolicy.migration` | `false` | a policy for the migration job too, for namespaces that deny everything |

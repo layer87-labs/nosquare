@@ -1,0 +1,55 @@
+system:
+  id: "sys-charging-supply"
+  type: "elec:circuit"
+  name: "Charging board"
+  names: {de: "Ladeverteiler"}
+  source: "n-main-board"
+points:
+  - id: "p-campus-1"
+    kind: "route"
+    placement: {host: {room: "r-inner-4-0", edge: ["p-inner-4-0-3", "p-inner-4-0-4"]}, anchor: "p-inner-4-0-3"}
+  - id: "p-campus-2"
+    kind: "route"
+    placement: {host: {room: "r-inner-4-0", edge: ["p-inner-4-0-1", "p-inner-4-0-2"]}, anchor: "p-inner-4-0-2"}
+  - id: "p-campus-3"
+    kind: "route"
+    placement: {host: {room: "r-south-7-0", edge: ["p-south-7-0-3", "p-south-7-0-4"]}, anchor: "p-south-7-0-3"}
+  - id: "p-campus-4"
+    kind: "route"
+    placement: {host: {room: "r-south-7-0", edge: ["p-south-7-0-1", "p-south-7-0-2"]}, anchor: "p-south-7-0-1"}
+  - id: "p-campus-5"
+    kind: "route"
+    placement: {host: {room: "r-south-7-0", edge: ["p-south-7-0-1", "p-south-7-0-2"]}, anchor: "p-south-7-0-1"}
+  - id: "p-campus-6"
+    kind: "route"
+    placement: {host: {room: "r-south-7-0", edge: ["p-south-7-0-1", "p-south-7-0-2"]}, anchor: "p-south-7-0-1"}
+nodes:
+  - id: "n-charge-board"
+    type: "elec:board"
+    name: "Charging board"
+    names: {de: "Ladeverteiler"}
+    placement: {host: {point: "p-charge-board"}}
+    ports:
+      - {id: "in", role: "in"}
+      - {id: "out", role: "out"}
+      - {id: "out-2", role: "out"}
+      - {id: "out-3", role: "out"}
+      - {id: "out-4", role: "out"}
+      - {id: "out-5", role: "out"}
+      - {id: "out-6", role: "out"}
+      - {id: "out-7", role: "out"}
+segments:
+  - id: "g-charging-supply"
+    type: "elec:cable"
+    from: "n-main-board/out-3"
+    to: "n-charge-board/in"
+    route:
+      - {via: "p-campus-1"}
+      - {via: "p-campus-2"}
+      - {via: "p-campus-3"}
+      - {via: "p-campus-4"}
+      - {via: "p-campus-5"}
+      - {via: "p-campus-6"}
+      - {via: "p-power-out"}
+      - {via: "p-power-1"}
+    props: {elec.cable: "NYCWY 4x70/35", core.size: [46]}

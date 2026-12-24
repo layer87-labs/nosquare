@@ -76,9 +76,28 @@ affinity: {{- toYaml . | nindent 2 }}
 
 {{/* What nobody should overlook before the address is public. Both can be answered with a deliberate value. */}}
 {{- define "nosquare.checkExposure" -}}
-{{- range $name := list "NOSQUARE_DATABASE_URL" "NOSQUARE_DATABASE_OWNER_URL" "NOSQUARE_SMTP_PASSWORD" }}
-{{- if hasKey ($.Values.settings | default dict) $name }}
+{{- /* Passwords and tokens come from Secrets, and the owner of the tables is known to the migration alone. */}}
+{{- $database := list "NOSQUARE_DATABASE_URL" "NOSQUARE_DATABASE_OWNER_URL" "NOSQUARE_SMTP_PASSWORD" }}
+{{- $headers := list "OTEL_EXPORTER_OTLP_HEADERS" "OTEL_EXPORTER_OTLP_TRACES_HEADERS" "OTEL_EXPORTER_OTLP_METRICS_HEADERS" }}
+{{- range $name, $value := .Values.settings }}
+{{- if has $name $database }}
 {{- fail (printf "settings.%s is a password in your values: put it into a Secret and name it in database.serverSecret, database.ownerSecret or smtp.secret" $name) }}
+{{- end }}
+{{- if has $name $headers }}
+{{- fail (printf "settings.%s may hold a token: put it into a Secret and name it in telemetry.headersSecret" $name) }}
+{{- end }}
+{{- end }}
+{{- range .Values.extraEnv }}
+{{- if has .name $database }}
+{{- fail (printf "extraEnv %s: use database.serverSecret, database.ownerSecret or smtp.secret; extraEnv reaches the server, which must not get the owner of the tables" .name) }}
+{{- end }}
+{{- if and (has .name $headers) (not .valueFrom) }}
+{{- fail (printf "extraEnv %s holds a token in your values: use valueFrom or telemetry.headersSecret" .name) }}
+{{- end }}
+{{- end }}
+{{- range $name, $value := .Values.podLabels }}
+{{- if has $name (list "app.kubernetes.io/name" "app.kubernetes.io/instance" "app.kubernetes.io/component") }}
+{{- fail (printf "podLabels.%s is set by the chart: the Service and the NetworkPolicy select by it" $name) }}
 {{- end }}
 {{- end }}
 {{- if and .Values.httpRoute.enabled (not .Values.httpRoute.parentRefs) }}
@@ -91,5 +110,13 @@ affinity: {{- toYaml . | nindent 2 }}
 {{- if and .Values.networkPolicy.enabled (not .Values.networkPolicy.ingressFrom) }}
 {{- fail "networkPolicy.ingressFrom is missing: name the namespace or pods of your ingress controller, or every pod of the cluster can go around it. [{namespaceSelector: {}}] if that is what you want" }}
 {{- end }}
+{{- end }}
+{{- end }}
+
+{{/* The port of the collector: the one set, else the one of the endpoint. */}}
+{{- define "nosquare.telemetryPort" -}}
+{{- $url := urlParse .Values.telemetry.endpoint }}
+{{- if .Values.networkPolicy.telemetry.port }}{{ .Values.networkPolicy.telemetry.port }}
+{{- else }}{{ regexFind ":[0-9]+$" $url.host | trimPrefix ":" | default (ternary "443" "80" (eq $url.scheme "https")) }}
 {{- end }}
 {{- end }}

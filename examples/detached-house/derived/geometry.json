@@ -1668,7 +1668,7 @@
   "core.material": {"choices": {"wood": {"de": "Holz", "en": "Wood"}, "zinc": {"de": "Zink", "en": "Zinc"}}, "for": ["opening", "element", "wall", "node", "segment"], "kind": "text", "names": {"de": "Material", "en": "Material"}},
   "core.socket_kind": {"choices": {"outdoor": {"de": "Außen", "en": "Outdoor"}}, "for": ["elec:socket"], "kind": "choice", "names": {"de": "Steckdosenart", "en": "Socket kind"}},
   "core.u_value": {"for": ["opening", "wall", "core:roof_window", "core:roof", "core:skylight"], "kind": "number", "names": {"de": "U-Wert", "en": "U-value"}, "unit": "W/(m²K)"},
-  "elec.power": {"for": ["elec:socket", "elec:connection", "elec:luminaire", "elec:spotlight", "elec:wallbox", "elec:path_luminaire"], "kind": "number", "names": {"de": "Leistung", "en": "Power"}, "unit": "W"},
+  "elec.power": {"for": ["elec:socket", "elec:connection", "elec:luminaire", "elec:spotlight", "elec:wallbox", "elec:charging_post", "elec:path_luminaire"], "kind": "number", "names": {"de": "Leistung", "en": "Power"}, "unit": "W"},
   "plumb.arc": {"for": ["plumb:sprinkler"], "kind": "number", "names": {"de": "Sektor", "en": "Arc"}, "unit": "°"},
   "plumb.brackets": {"for": ["plumb:gutter", "plumb:rain_pipe"], "kind": "number", "names": {"de": "Halter", "en": "Brackets"}},
   "plumb.flow": {"for": ["plumb:sprinkler", "plumb:drip_line", "plumb:shut_off_valve", "plumb:water_entry", "plumb:pump"], "kind": "number", "names": {"de": "Durchfluss", "en": "Flow"}, "unit": "l/min"},
@@ -1677,7 +1677,7 @@
   "site.conduit": {"for": ["segment"], "kind": "text", "names": {"de": "Im Schutzrohr", "en": "In a conduit"}},
   "site.gate_kind": {"choices": {"sliding": {"de": "Schiebetor", "en": "Sliding gate"}, "swing": {"de": "Drehtor", "en": "Swing gate"}}, "for": ["site:gate"], "kind": "choice", "names": {"de": "Öffnungsart", "en": "Opens"}},
   "site.species": {"for": ["site:tree", "site:hedge"], "kind": "text", "names": {"de": "Art", "en": "Species"}},
-  "site.surface": {"for": ["site:driveway", "site:path", "site:terrace"], "kind": "text", "names": {"de": "Belag", "en": "Surface"}},
+  "site.surface": {"for": ["site:driveway", "site:path", "site:terrace", "site:parking"], "kind": "text", "names": {"de": "Belag", "en": "Surface"}},
   "site.warning_tape": {"for": ["site:trench", "segment"], "kind": "yes_no", "names": {"de": "Warnband", "en": "Warning tape"}}
  },
  "property_sources": {
@@ -11075,7 +11075,7 @@
   "site:water": {"category": "element", "color": "#5b9ecb", "group": "site", "ifc": "IfcGeographicElement", "layer": "core:element", "names": {"de": "Teich oder Pool", "en": "Pond or pool"}, "registered": true, "symbol": "site:water"}
  },
  "units": {"angle": "deg", "area": "m2", "length": "mm", "volume": "m3"},
- "version": "1.5",
+ "version": "1.6",
  "walls": [
   {
    "build_up": "b-outer",

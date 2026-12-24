@@ -97,7 +97,7 @@ networkPolicy:
   database: {to: [], port: 5432} # where the database is, as NetworkPolicy peers; empty: any address on that port
   smtp: {to: []}   # where the mail relay is; empty: any address on smtp.port
   dns: {to: []}    # where DNS is; empty: any address on port 53
-  telemetry: {to: [], port: 4318} # where the collector is, used with telemetry.endpoint; empty: any address on that port
+  telemetry: {to: [], port: 0} # where the collector is, used with telemetry.endpoint; empty: any address; port 0: of the endpoint
   https: true      # HTTPS to public addresses, for the metadata documents of AI clients
   extraEgress: []  # further egress rules, as in a NetworkPolicy
   migration: false # a policy for the migration job too, for namespaces that deny everything

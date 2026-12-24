@@ -51,6 +51,11 @@ const TOKENS: Record<string, [string, string]> = {
   dark_fabric: ['#525668', '#3b3e4c'],
   stone: ['#b2aca2', '#7b766e'],
   green: ['#6e9458', '#55733f'],
+  // painted on the ground of a car park
+  road_paint: ['#f1f1ee', '#c9c9c6'],
+  road_green: ['#5c9a6d', '#3f7450'],
+  road_blue: ['#4f7fb5', '#3a608c'],
+  road_grey: ['#8f949a', '#4d5157'],
   lit: ['#ffc933', '#ffd257'],
   system: ['#71717a', '#a1a1aa'],
 };

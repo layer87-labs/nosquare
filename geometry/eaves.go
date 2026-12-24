@@ -177,6 +177,9 @@ func (w *work) fall(g *building.Segment, from, to Point3) *Fall {
 	if roof == nil || roof != other || !slices.Contains(end.Host.Edge, start.Host.Edge[0]) || !slices.Contains(end.Host.Edge, start.Host.Edge[1]) {
 		return nil
 	}
+	if start.From == "ground" || end.From == "ground" {
+		return nil // the terrain below is not as exact as what was measured at the eaves
+	}
 	variance := 0.0
 	for _, port := range []string{g.From, g.To} {
 		id, _ := cutPort(port)

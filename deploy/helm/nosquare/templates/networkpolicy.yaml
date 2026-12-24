@@ -32,7 +32,7 @@ spec:
       {{- end }}
     {{- end }}
     {{- if .Values.telemetry.endpoint }}
-    - ports: [{port: {{ $p.telemetry.port }}}]
+    - ports: [{port: {{ include "nosquare.telemetryPort" . }}}]
       {{- with $p.telemetry.to }}
       to: {{- toYaml . | nindent 8 }}
       {{- end }}

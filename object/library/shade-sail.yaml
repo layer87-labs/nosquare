@@ -1,0 +1,37 @@
+object:
+  name: "Shade sail"
+  names: {de: "Sonnensegel"}
+  type: "site:shade"
+  note: "Cloth between four posts, the two corners at its front higher; slope is the difference as a share of the height"
+params:
+  - {name: "width", default: 4000, min: 1000, max: 12000}
+  - {name: "depth", default: 4000, min: 1000, max: 12000}
+  - {name: "height", default: 3200, min: 500, max: 6000}
+  - {name: "slope", default: 0.2, min: 0, max: 0.6}
+colors: {cloth: "white", posts: "metal"}
+parts:
+  - name: "cloth"
+    shape: "prism"
+    along: "x"
+    outline:
+      - [80, "height * (1 - slope) - 50"]
+      - ["depth - 80", "height - 60"]
+      - ["depth - 80", "height - 45"]
+      - [80, "height * (1 - slope) - 35"]
+    length: "width - 160"
+    at: [80, 0, 0]
+    color: "cloth"
+  - name: "low post"
+    shape: "cylinder"
+    at: [50, 50, 0]
+    radius: 45
+    length: "height * (1 - slope)"
+    color: "posts"
+    repeat: [{count: 2, step: ["width - 100", 0, 0]}]
+  - name: "high post"
+    shape: "cylinder"
+    at: [50, "depth - 50", 0]
+    radius: 45
+    length: "height"
+    color: "posts"
+    repeat: [{count: 2, step: ["width - 100", 0, 0]}]

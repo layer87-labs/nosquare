@@ -104,7 +104,7 @@
         "telemetry": {
           "type": "object",
           "additionalProperties": false,
-          "properties": {"to": {"$ref": "#/$defs/list"}, "port": {"$ref": "#/$defs/port"}}
+          "properties": {"to": {"$ref": "#/$defs/list"}, "port": {"type": "integer", "minimum": 0, "maximum": 65535}}
         },
         "database": {
           "type": "object",
@@ -123,7 +123,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "endpoint": {"type": "string", "pattern": "^$|^https?://[^ /]+"},
+        "endpoint": {"type": "string", "pattern": "^$|^https?://[^ /@?#]+(/[^ ]*)?$"},
         "protocol": {"enum": ["http/protobuf", "grpc"]},
         "headersSecret": {
           "type": "object",

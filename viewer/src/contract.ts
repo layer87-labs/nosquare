@@ -282,6 +282,8 @@ export interface SiteArea extends SiteItem {
   ring: P3[];
   facets: P3[][];
   area: Quantity;
+  /** Since 1.6: lines on the ground between parking spaces. */
+  marks?: [P3, P3][];
 }
 export interface Barrier extends SiteItem {
   line: P3[];
@@ -297,6 +299,9 @@ export interface SiteObject extends SiteItem {
   size: P3;
   ring?: P3[];
   solids: Solid[];
+  /** Since 1.6: key into objects, the shape of something made from a template; position is the middle of its back. */
+  object?: string;
+  direction?: P2;
 }
 export interface Trench extends SiteItem {
   line: P3[];
