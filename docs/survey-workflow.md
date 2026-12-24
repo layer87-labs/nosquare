@@ -165,6 +165,21 @@ nosquare plot add tree --name "Apple tree" --points Apple --crown 4m
 
 A length needs its unit (`60cm`, `4.20m`); a `~` in front marks an estimate, for example a distance that was paced off. A value that is measured again replaces the one before.
 
+### On a slope
+
+A row of the sheet that is named with the red letter of a house corner and has nothing but a height is the ground at that corner. Where a wall or bank separates two levels, measure points along its top and along its foot, each with its height. On the command line:
+
+```sh
+nosquare plot point A --below-floor 45cm                              # the ground at a corner of the house; the house stays level
+nosquare plot add garden-wall --points W1,W2 --foot F1,F2             # the ground jumps from the top to the foot
+nosquare plot add bank --points T1,T2 --foot B1,B2
+nosquare plot add steps --points B1,B2,T2,T1 --steps 8                # the lower edge first
+nosquare plot fall e-driveway --from E4 --to E1 --percent 2.5         # plans a surface, beside the one that is there
+nosquare plot built e-driveway-planned --since 2027-05-01             # from that day on heights and depths count from it
+```
+
+Before a surface is changed, measure the ground above every line under it. Otherwise nobody can say afterwards how deep the line lies.
+
 ### Before digging
 
 ```sh

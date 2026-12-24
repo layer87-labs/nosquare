@@ -275,6 +275,22 @@ func (d *drawer) plotPlan(points []plot.Survey, height float64) {
 	d.y -= 4
 }
 
+// groundCorner is the corner of the house at which a row tells nothing but the height of the ground. The letter has to
+// mean the same corner as on the day the sheet was printed.
+func (c *Catalogue) groundCorner(then, now *plot.Places, name string, r *outdoorRow) string {
+	a, err := then.Find(name)
+	b, failed := now.Find(name)
+	if err != nil || failed != nil || a != b || !c.Building.GroundCorner(a) {
+		return ""
+	}
+	for what, v := range r.values {
+		if what != "name" && what != "level" && strings.TrimSpace(v.Value) != "" {
+			return ""
+		}
+	}
+	return a
+}
+
 type outdoorRow struct {
 	id     string // of the row on the sheet
 	point  string
@@ -349,6 +365,10 @@ func (c *Catalogue) outdoors(ctx context.Context, store building.Store, values [
 			id, err := p.Find(name)
 			return err == nil && !change.Outside(id)
 		}) {
+			if id := c.groundCorner(change.Places, today, name, r); id != "" && !seen[id] {
+				r.point, seen[id] = id, true
+				continue
+			}
 			r.reason = "name_of_the_house"
 			held(r, "name", r.reason)
 			continue

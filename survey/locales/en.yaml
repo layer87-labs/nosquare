@@ -113,7 +113,7 @@ status_counts: "{measurements} measurements, {assumptions} assumptions, {finding
 status_question: "question: {question}"
 plot_title: "Measuring sheet for outdoors"
 plot_rules: "Red letters: corners of the house, blue: points that are known. Measure each point with tape or laser in metres from three corners or stones, in a straight and level line. Two are enough for a place, the third shows a mistake. Printed letter: keep it, or write another corner or point into the field."
-plot_level_rules: "Below the floor: how many cm the terrain lies below the finished floor of the ground storey (laser level or string and spirit level). Minus: the terrain is higher."
+plot_level_rules: "Below the floor: how many cm the terrain lies below the finished floor of the ground storey (laser level or string and spirit level). Minus: the terrain is higher. If the ground beside the house is not level, measure at its corners too: write the red letter as the name of a new point, and only this height."
 plot_depth_rules: "Depth: from the terrain down to the top of the pipe or cable, in cm, only where you see it, e.g. in the open trench. Never enter a usual depth: leave it empty."
 plot_missing: "Points without a sure or checked place, and lines without a depth"
 plot_all: "Points"
