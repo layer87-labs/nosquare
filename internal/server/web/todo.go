@@ -130,7 +130,7 @@ func (s *Server) todoPage(w http.ResponseWriter, r *http.Request, c *call) error
 	if err := json.Unmarshal(result.Answer, &data.ListAnswer); err != nil {
 		return err
 	}
-	data.Form.Kind, data.Form.Now, data.Form.Place = "question", "open", args.Place
+	data.Form.Kind, data.Form.Now, data.Form.Place = "job", "open", args.Place
 	if data.Edit != nil {
 		data.Form = *data.Edit
 	}
@@ -149,7 +149,7 @@ func (s *Server) todoPage(w http.ResponseWriter, r *http.Request, c *call) error
 	}
 	for _, format := range survey.TodoFormats {
 		q.Set("format", format)
-		data.Files = append(data.Files, struct{ Name, Address string }{strings.ToUpper(format), "/buildings/" + b.ID + "/todo/file?" + q.Encode()})
+		data.Files = append(data.Files, struct{ Name, Address string }{formatName(format), "/buildings/" + b.ID + "/todo/file?" + q.Encode()})
 	}
 	s.render(w, c, http.StatusOK, "todo", "todo.title", data)
 	return nil

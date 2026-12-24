@@ -12,7 +12,7 @@
   <h2>{{.T "returned.held"}}</h2><p class="muted">{{.T "returned.held_about"}}</p>
   <ul class="rows small">{{range .Data.Held}}<li>
     <div class="grow"><strong>{{if .Number}}{{.Number}} · {{end}}{{with .Room}}{{.}}, {{end}}{{.Label}}: {{.Text}}</strong>
-      <p>{{$.T (print "returned.reason_" .Reason)}}{{if .Expected}} {{$.T "returned.read" "read" ($.Length .Value) "expected" ($.Length .Expected)}}{{end}}</p></div>
+      <p>{{$.T (print "returned.reason_" .Reason)}}{{if .Expected}} {{$.T "returned.read" "read" ($.Length .Value) "expected" ($.Length .Expected)}}{{else if .Value}} {{$.T "returned.read_as" "read" ($.Length .Value)}}{{end}}</p></div>
     {{if .Doubtful}}<label class="tick"><input type="checkbox" name="take" value="{{.Key}}"><span>{{$.T "returned.take"}}</span></label>{{end}}</li>{{end}}</ul>
 </section>{{end}}
 <section class="card">

@@ -1,7 +1,7 @@
 {{define "main"}}{{$b := .Data.Building}}<div class="column wide">
 <div class="head"><div><h1>{{.T "sheets.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a></p></div></div>
 {{if .Data.Problem}}{{template "problem" .}}{{end}}
-{{if not .Data.Rooms}}<div class="notice"><p>{{.T "sheets.no_rooms"}}</p></div>{{else}}
+{{if not .Data.Rooms}}<div class="notice"><p>{{.T "sheets.no_rooms"}}</p>{{if $b.CanWrite}}<p><a href="/buildings/{{$b.ID}}#connect">{{.T "found.first_steps"}}</a></p>{{end}}</div>{{else}}
 <section class="card">
   <h2>{{.T "sheets.make"}}</h2>
   <p class="muted">{{.T "sheets.about"}}</p>

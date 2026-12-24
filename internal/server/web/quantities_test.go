@@ -16,7 +16,7 @@ func TestQuantitiesPage(t *testing.T) {
 	for _, want := range []string{
 		`<option value="r-corridor" selected>`, `<option value="electrical" selected>`,
 		`href="` + base + `/file?format=xlsx&amp;kind=electrical&amp;place=r-corridor"`,
-		`data-mark="n-light-corridor" aria-pressed="false"><span><strong>Luminaire`, `<h2 id="type-1">Luminaires: 1</h2>`, "Distribution board",
+		`data-mark="n-light-corridor" aria-pressed="false"><span><strong>Luminaire`, `<ul class="lines" id="type-1">`, "Distribution board",
 	} {
 		if page.Status != http.StatusOK || !strings.Contains(page.Body, want) {
 			t.Errorf("%d: no %s", page.Status, want)

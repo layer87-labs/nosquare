@@ -5,7 +5,7 @@
   <li><a class="card tile" href="/examples/{{.ID}}">
     <span class="drawing">{{.Drawing}}</span>
     <span class="about"><strong>{{.Name}}</strong>
-      <small>{{.Info.Storeys}} {{$.T "buildings.storeys"}} · {{.Info.Rooms}} {{$.T "buildings.rooms"}} · {{printf "%.0f" .Info.NetArea}} m²</small></span>
+      <small>{{.Info.Storeys}} {{if eq .Info.Storeys 1}}{{$.T "buildings.storey"}}{{else}}{{$.T "buildings.storeys"}}{{end}} · {{.Info.Rooms}} {{if eq .Info.Rooms 1}}{{$.T "buildings.room"}}{{else}}{{$.T "buildings.rooms"}}{{end}} · {{printf "%.0f" .Info.NetArea}} m²</small></span>
   </a></li>{{end}}
 </ul>
 </div>{{end}}

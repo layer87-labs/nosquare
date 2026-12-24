@@ -291,6 +291,6 @@ func (b *Building) RecordFound(ctx context.Context, store Store, f Found, questi
 		place = written.Spots[0].Point
 	}
 	_, err = after.SetEntry(ctx, store, Entry{Kind: "question", Text: question, Place: place, Finding: finding,
-		Date: date, Changed: date, ChangedVia: via})
+		Date: date, By: written.By, Changed: date, ChangedBy: written.By, ChangedVia: via})
 	return written, err
 }

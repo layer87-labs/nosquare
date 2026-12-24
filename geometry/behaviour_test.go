@@ -346,6 +346,25 @@ func TestWallsStandOnTheRawSlab(t *testing.T) {
 	}
 }
 
+// A plan of one storey says nothing about the next one; the walls are there all the same, up to the ceiling.
+func TestWallsWithoutTheHeightOfTheNextStorey(t *testing.T) {
+	h := small(t, "posts")
+	h.DropLines(drawing, `"kind": "level_transfer"`)
+	_, r := h.Derive()
+	for _, w := range r.Geometry.Walls {
+		if w.Storey != "s-ground" {
+			continue
+		}
+		highest := math.Inf(-1)
+		for _, s := range w.Solids {
+			for _, p := range s.Top {
+				highest = max(highest, p[2])
+			}
+		}
+		near(t, w.ID, highest, room(t, r.Geometry, "r-living").Ceiling.Facets[0][0][2], 60)
+	}
+}
+
 func TestSlabThicknessOfOneRoom(t *testing.T) {
 	h := small(t, "posts")
 	h.Add(houses.Row{"id": "o-more-1", "kind": "dimension", "target": "r-living", "param": "slab_thickness", "value": 300})

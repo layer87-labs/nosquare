@@ -10,6 +10,7 @@ import (
 	"io"
 	"maps"
 	"net/http"
+	"net/url"
 	"os"
 	"slices"
 	"strconv"
@@ -221,10 +222,11 @@ func (s *Server) restoreVersion(ctx context.Context, c *call, building, version,
 	if err != nil {
 		return v, err
 	}
+	message := i18n.T(c.language, "versions.back", "seq", strconv.Itoa(old.Seq))
 	err = s.Store.As(ctx, c.actor, func(tx *store.Tx) error {
 		created := false
 		v, created, err = tx.AddVersion(ctx, store.NewVersion{Building: building, Expected: expected, Manifest: old.Manifest,
-			InputHash: old.InputHash, CoreVersion: survey.CoreVersion, Summary: old.Summary, Message: old.Message, Via: via}, s.versionLimits())
+			InputHash: old.InputHash, CoreVersion: survey.CoreVersion, Summary: old.Summary, Message: message, Via: via}, s.versionLimits())
 		if err != nil || !created {
 			return err
 		}
@@ -713,7 +715,11 @@ func (s *Server) sendArchive(w http.ResponseWriter, r *http.Request, c *call) er
 	}
 	var files map[string]store.Packed
 	var v store.Version
+	var b store.Building
 	if err := s.Store.As(r.Context(), c.actor, func(tx *store.Tx) error {
+		if b, err = tx.Building(r.Context(), building); err != nil {
+			return err
+		}
 		if v, err = tx.Version(r.Context(), building, version); err != nil {
 			return err
 		}
@@ -723,7 +729,7 @@ func (s *Server) sendArchive(w http.ResponseWriter, r *http.Request, c *call) er
 		return err
 	}
 	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-Disposition", `attachment; filename="building-`+version[len(version)-6:]+`.zip"`)
+	w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''"+url.PathEscape(fileName(b.Name)+"-"+strconv.Itoa(v.Seq)+".zip"))
 	return s.send(w, r, s.transfers, c.person.ID, func(out io.Writer) error {
 		archive := zip.NewWriter(out)
 		for _, name := range slices.Sorted(maps.Keys(v.Manifest)) {

@@ -35,7 +35,7 @@ type DeviceArgs struct {
 	Kind           *string        `json:"kind,omitempty" jsonschema:"main_switch, meter, surge_protection, rcd, breaker, rcbo, contactor, relay, transformer, power_supply, actuator, rail_device, patch_panel, terminals, blank (cover) or free (empty place)"`
 	Label          *string        `json:"label,omitempty" jsonschema:"what is written next to it, e.g. F7"`
 	Text           *string        `json:"text,omitempty" jsonschema:"what it is for, in the words of the person or of the label in the box"`
-	Row            *int           `json:"row,omitempty" jsonschema:"from 1, top; default 1"`
+	Row            *int           `json:"row,omitempty" jsonschema:"from 1, top; default: the row of the device before in this call, else 1; what does not fit goes into the next row"`
 	Slot           *float64       `json:"slot,omitempty" jsonschema:"left edge in modules, from 1; default: after the last one in the row"`
 	Width          *float64       `json:"width,omitempty" jsonschema:"in modules; default: usual for the kind"`
 	Poles          *int           `json:"poles,omitempty" jsonschema:"switched line conductors, without the neutral"`
@@ -89,9 +89,11 @@ func (j *job) board(ctx context.Context, now *state) (*Result, error) {
 		}
 		x.Devices = slices.DeleteFunc(x.Devices, func(o *building.Device) bool { return o == d })
 	}
+	rows := maxRows
+	assign(&rows, args.Rows)
 	written := make([]*building.Device, len(args.Devices))
 	for i, given := range args.Devices {
-		if written[i], err = put(&x, given, written[:i]); err != nil {
+		if written[i], err = put(&x, given, written[:i], rows); err != nil {
 			return nil, err
 		}
 		if args.Rows == nil {
@@ -162,6 +164,9 @@ func (j *job) board(ctx context.Context, now *state) (*Result, error) {
 	return j.changedTo(now, after, c)
 }
 
+// maxRows is what the schema allows.
+const maxRows = 20
+
 // boxTypes are the nodes that can hold devices. A box is found by its name, so a wrong name must not turn a socket
 // into one.
 var boxTypes = []string{"elec:board", "net:rack", "hvac:manifold"}
@@ -180,7 +185,7 @@ func assign[T any](to, given *T) {
 
 // put writes a device into the box without its connections. The one that is there is copied, never changed.
 // written are those of this call before it.
-func put(x *building.Board, given DeviceArgs, written []*building.Device) (*building.Device, error) {
+func put(x *building.Board, given DeviceArgs, written []*building.Device, rows int) (*building.Device, error) {
 	var have *building.Device
 	var err error
 	switch {
@@ -196,6 +201,9 @@ func put(x *building.Board, given DeviceArgs, written []*building.Device) (*buil
 		}
 	}
 	d := &building.Device{Row: 1}
+	if len(written) > 0 {
+		d.Row = max(1, written[len(written)-1].Row)
+	}
 	if have != nil {
 		if slices.Contains(written, have) {
 			return nil, fault.New(fault.Usage, board.Label(have), "this device is there twice in one call")
@@ -222,12 +230,19 @@ func put(x *building.Board, given DeviceArgs, written []*building.Device) (*buil
 	assign(&d.Phases, given.Phases)
 	assign(&d.State, given.State)
 	assign(&d.Note, given.Note)
-	if d.Slot == 0 {
+	width := func(d *building.Device) float64 {
+		return cmp.Or(d.Width, building.DefaultWidth(d.Kind, d.Poles, d.Neutral))
+	}
+	for d.Slot == 0 {
 		d.Slot = 1
 		for _, other := range x.Devices {
 			if other != d && other.Row == d.Row {
-				d.Slot = max(d.Slot, other.Slot+cmp.Or(other.Width, building.DefaultWidth(other.Kind, other.Poles, other.Neutral)))
+				d.Slot = max(d.Slot, other.Slot+width(other))
 			}
+		}
+		// who dictates a box does not count modules: what no longer fits begins the next row
+		if given.Row == nil && d.Slot > 1 && d.Slot+width(d) > float64(x.Modules+1) && d.Row < rows {
+			d.Row, d.Slot = d.Row+1, 0
 		}
 	}
 	return d, nil
@@ -341,7 +356,7 @@ func namedNode(b *building.Building, wanted string) (string, error) {
 			}
 		}
 	}
-	return only(found, wanted, "no such node")
+	return only(found, wanted, "no such node; place the box first with edit_model, as a node of type elec:board in a system")
 }
 
 func circuitsNamed(b *building.Building, wanted []string) ([]string, error) {

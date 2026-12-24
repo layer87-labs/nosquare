@@ -100,7 +100,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     const within = format.meters(AROUND);
     section(`${t.buried}${found.length ? ` (${found.length})` : ''}`,
       found.length ? h('button', { class: 'btn', onclick: () => actions.show(found.filter((x) => !x.found).map((x) => x.id)) }, icon('layers', 14), t.highlight) : null,
-      found.length ? h('ul', { class: 'items buried' }, ...found.map((x) => h('li', {}, h('button', { class: 'item', onclick: () => x.found || actions.select(x.id) },
+      found.length ? h('ul', { class: 'items buried' }, ...found.map((x) => h('li', {}, h('button', { class: 'item', onclick: () => actions.select(x.id) },
         h('span', { class: 'swatch', style: `background:${swatch(model, x.id)}` }), h('span', { class: 'grow' }, called(x.id), h('small', { class: x.depth === null ? 'warn' : null }, deep(x)), h('small', {}, [`${format.number(x.distance / 1000, 2)} m ± ${format.number(x.sigma / 1000, 2)} m ${t.away}`, x.certain ? '' : t.placeUncertain, x.state === 'existing' ? '' : t.states[x.state], x.empty ? t.trenchEmpty : '', x.found ? t.foundPartly : ''].filter(Boolean).join(' · '))))))) : null,
       near.length ? h('p', { class: 'warn' }, t.passing) : null,
       near.length ? h('ul', { class: 'lost' }, ...near.map((x) => h('li', {}, called(x.id), h('small', {}, ` ${format.number(x.distance / 1000, 1)} m ${t.away}`)))) : null,

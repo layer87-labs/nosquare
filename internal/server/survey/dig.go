@@ -212,6 +212,21 @@ func (j *job) digNames(now *state) func(id string) string {
 			}
 		}
 	}
+	for _, s := range now.b.Systems { // a line without a place is not in the geometry
+		for _, x := range s.Segments {
+			if all[x.ID] != "" {
+				continue
+			}
+			to, _, _ := strings.Cut(x.To, "/")
+			end := to
+			if n := now.b.Node(to); n != nil {
+				end = names.of(n.Named, n.Type, n.ID)
+			}
+			if all[x.ID] = names.of(s.Named, s.Type, s.ID) + " → " + end; x.Name != nil {
+				all[x.ID] = names.of(x.Named, x.Type, x.ID)
+			}
+		}
+	}
 	if g.Site != nil {
 		for _, t := range g.Site.Trenches {
 			all[t.ID] = names.of(t.Named, t.Type, t.ID)

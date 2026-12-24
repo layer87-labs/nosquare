@@ -210,3 +210,23 @@ a.line[aria-current=true] { border-color: var(--accent); background: var(--hover
 .options + .hint { margin-top: 8px; }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 legend { padding: 0 0 6px; font-size: 14px; font-weight: 500; }
+
+/* What to do with a building: three ways first, the rest as links. */
+.ways { display: grid; gap: 10px 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ways a.card { gap: 2px; padding: 14px 16px; color: inherit; text-decoration: none; }
+.ways a.card:hover { border-color: var(--border-strong); background: var(--hover); }
+.ways p { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 14px; }
+.next { margin: 0; padding-left: 22px; display: grid; gap: 16px; }
+.next li::marker { font-weight: 600; }
+.next li > * + * { margin-top: 4px; }
+
+/* Fingers need more room than a mouse. */
+@media (max-width: 560px), (pointer: coarse) {
+  .btn, .btn.small, .copy .btn, input:not([type=hidden], [type=checkbox], [type=radio]), select { min-height: 44px; }
+  .bar nav a, .link, .menu a, .menu button, .foot a, .foot button, .ways p a { min-height: 44px; display: inline-flex; align-items: center; }
+  .menu a, .menu button { width: 100%; }
+  .tick { padding: 11px 0; }
+  .whole summary, .choice > summary, details:not(.menu) > summary { padding: 11px 0; }
+  .foot { gap: 0 20px; }
+}
+@media (max-width: 560px) { .ways { grid-template-columns: minmax(0, 1fr); } .ways p { gap: 0 20px; } }

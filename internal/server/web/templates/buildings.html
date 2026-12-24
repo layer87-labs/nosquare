@@ -15,7 +15,7 @@
   <li><a class="card tile" href="/buildings/{{.ID}}">
     <span class="drawing">{{.Drawing}}</span>
     <span class="about"><strong>{{.Name}}</strong>
-      <small>{{.Info.Storeys}} {{$.T "buildings.storeys"}} · {{.Info.Rooms}} {{$.T "buildings.rooms"}} · {{printf "%.0f" .Info.NetArea}} m²</small>
+      <small>{{.Info.Storeys}} {{if eq .Info.Storeys 1}}{{$.T "buildings.storey"}}{{else}}{{$.T "buildings.storeys"}}{{end}} · {{.Info.Rooms}} {{if eq .Info.Rooms 1}}{{$.T "buildings.room"}}{{else}}{{$.T "buildings.rooms"}}{{end}} · {{printf "%.0f" .Info.NetArea}} m²</small>
       <small>{{$.T "buildings.updated"}} <time datetime="{{$.Machine .UpdatedAt}}">{{$.Date .UpdatedAt}}</time></small></span>
     <span class="tags"><span class="badge">{{$.T (print "role." .Role)}}</span>{{if gt .Members 1}}<span class="badge">{{.Members}} {{$.T "buildings.members"}}</span>{{end}}</span>
   </a></li>{{end}}

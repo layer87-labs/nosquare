@@ -90,6 +90,12 @@ func TestPlanOfTheGuide(t *testing.T) {
 	if sheet.Fields < 20 || len(document) == 0 {
 		t.Errorf("%d fields", sheet.Fields)
 	}
+	// the first room measured on site; the one next door still has its area from the plan, whatever the door is known by
+	_, measured := asked(t, p, r.Files, Tool{Name: ToolAdd, Language: "de", Confirmed: true, Args: []byte(`{"observations":[{"kind":"distance","from":"p-living-1","to":"p-living-2","value":3975,"instrument":"laser"}]}`)})
+	counted, _ := asked(t, p, measured.Files, Tool{Name: ToolQuantities, Args: []byte(`{"group":"surfaces"}`), Language: "de"})
+	if text, _ := json.Marshal(counted); strings.Contains(string(text), "Bodenfläche: Fläche nicht erfasst") || !strings.Contains(string(text), "Küche") && !strings.Contains(string(text), "Kitchen") {
+		t.Errorf("%s", text)
+	}
 	// a door that only moves is a change too
 	moved := strings.NewReplacer("revision: a", "revision: b", `"K+500"`, `"K+900"`, `"K+1385"`, `"K+1785"`).Replace(example)
 	third, _ := json.Marshal(PlanArgs{Plan: moved, Replace: true})
@@ -106,6 +112,36 @@ func TestPlanOfTheGuide(t *testing.T) {
 		args, _ := json.Marshal(PlanArgs{Plan: plan})
 		if _, err := p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolPlan, Args: args}}); fault.CodeOf(err) == "" {
 			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+// A building that began empty has no lines. An AI client starts them, puts the box on a wall and says what is in it.
+func TestFirstLinesOfANewBuilding(t *testing.T) {
+	p := pool(usual())
+	files, _ := created(t, p, `{"name": "Haus", "storeys": 2}`)
+	plan, _ := json.Marshal(PlanArgs{Plan: "draft: 1\ndrawing: {number: g, title: g, issued: \"2026-12-24\"}\nchains:\n  - {axis: x, marks: [W, A, B, E], values: [300, 4000, 300]}\n  - {axis: y, marks: [S, K, N, O], values: [300, 3000, 300]}\n" +
+		"walls:\n  - {id: outer, thickness: 300}\nstoreys:\n  - id: ground\n    elevation: 0\n    clear_height: 2500\n    outline: {box: [W, S, E, O]}\n    rooms:\n      - {id: hall, name: Hall, box: [A, K, B, N]}\n"})
+	_, r := asked(t, p, files, Tool{Name: ToolPlan, Args: plan, Language: "en", Confirmed: true})
+	change := edits(`{"op": "add", "kind": "system", "values": {"id": "sys-supply", "type": "elec:supply", "name": "Supply"}},
+		{"op": "add", "kind": "node", "in": "sys-supply", "values": {"id": "n-board", "type": "elec:board", "name": "Box", "ports": [{"id": "out", "role": "out"}], "placement": {"host": {"room": "r-hall", "edge": ["p-hall-1", "p-hall-2"]}, "anchor": "p-hall-1"}}}`)
+	change.Confirmed = true
+	answer, r := asked(t, p, r.Files, change)
+	expect(t, answer, "needs_confirmation", false)
+	board, _ := json.Marshal(map[string]any{"board": "Box", "devices": []any{
+		map[string]any{"kind": "rcd", "label": "Q1", "poles": 3, "neutral": true}, map[string]any{"kind": "rcd", "label": "Q2", "poles": 3, "neutral": true},
+		map[string]any{"kind": "breaker", "label": "F1", "poles": 3}, map[string]any{"kind": "breaker", "label": "F2", "poles": 3}, map[string]any{"kind": "breaker", "label": "F3"}}})
+	answer, r = asked(t, p, r.Files, Tool{Name: ToolBoard, Args: board, Language: "en", Confirmed: true})
+	// twelve modules a row: 4 + 4 + 3, then the next row
+	expect(t, answer, "box.rows", 2, "devices.2.device.row", 1, "devices.2.device.slot", 9, "devices.3.device.row", 2, "devices.3.device.slot", 1, "devices.4.device.row", 2, "devices.4.device.slot", 4)
+	for operation, code := range map[string]fault.Code{
+		`{"op": "add", "kind": "system", "values": {"id": "sys-supply", "type": "elec:supply", "name": "Again"}}`:       fault.Exists,
+		`{"op": "add", "kind": "system", "values": {"id": "sys-../../nosquare", "type": "elec:supply", "name": "Out"}}`: fault.Usage, // Threat: a path
+		`{"op": "remove", "kind": "system", "id": "sys-supply"}`:                                                        fault.Usage,
+	} {
+		tool := edits(operation)
+		if _, err := p.Derive(t.Context(), "ada", Input{Files: r.Files, Tool: &tool}); fault.CodeOf(err) != code {
+			t.Errorf("%s: %v", operation, err)
 		}
 	}
 }

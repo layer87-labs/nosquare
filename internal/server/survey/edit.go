@@ -29,7 +29,10 @@ const (
 	maxOperations = 200
 	addedElements = "model/elements/added.yaml"
 	buildingFile  = "model/building.yaml"
+	systemsDir    = "model/systems/"
 )
+
+var systemName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 // kinds of objects that can be edited: the list that holds them, and the part of the schema that describes them.
 var kinds = map[string]struct{ list, dir, part string }{
@@ -47,7 +50,7 @@ var kinds = map[string]struct{ list, dir, part string }{
 }
 
 // Kinds are the names of all of them, and the building itself.
-func Kinds() []string { return append(slices.Sorted(maps.Keys(kinds)), "building") }
+func Kinds() []string { return append(slices.Sorted(maps.Keys(kinds)), "system", "building") }
 
 // EditArgs are the steps of one change.
 type EditArgs struct {
@@ -59,10 +62,10 @@ type EditArgs struct {
 type Operation struct {
 	Op string `json:"op" jsonschema:"add, set, remove, place, set_properties, save_template or add_fixture"`
 	// Kind is one of Kinds.
-	Kind    string         `json:"kind,omitempty" jsonschema:"building, storey, room, wall, opening, point, element, node, segment, control, build_up or axis"`
+	Kind    string         `json:"kind,omitempty" jsonschema:"building, storey, room, wall, opening, point, element, node, segment, control, system, build_up or axis"`
 	ID      string         `json:"id,omitempty" jsonschema:"object to change, or the name of a template"`
-	In      string         `json:"in,omitempty" jsonschema:"add: id of the storey (room, wall, opening, point) or of the system (node, segment, control) it belongs to"`
-	Values  map[string]any `json:"values,omitempty" jsonschema:"add: the whole object as read_model part=schema describes it, with its id; set: a JSON merge patch, so objects are merged, lists and values replaced, and null removes; set_properties: known or own properties such as glazing or my.paint, null for not known; save_template: the template as guide chapter objects describes it, its name as id"`
+	In      string         `json:"in,omitempty" jsonschema:"add: id of the storey (room, wall, opening, point) or of the system (node, segment, control, point on the way of a line) it belongs to"`
+	Values  map[string]any `json:"values,omitempty" jsonschema:"add: the whole object as read_model part=schema describes it, with its id, and for a system id, type and name, e.g. sys-kitchen, elec:circuit, Kitchen, before the nodes and segments that go into it; set: a JSON merge patch, so objects are merged, lists and values replaced, and null removes; set_properties: known or own properties such as glazing or my.paint, null for not known; save_template: the template as guide chapter objects describes it, its name as id"`
 	Place   *Place         `json:"place,omitempty" jsonschema:"place: a free object such as a shelf, a table or a bench, made from a template; with id: change the object that is there"`
 	Source  string         `json:"source,omitempty" jsonschema:"set_properties: survey (seen or measured), plan, statement (somebody said so; default) or assumption"`
 	Fixture *Fixture       `json:"fixture,omitempty" jsonschema:"add_fixture: a thing that stands against a wall, such as a chimney, a shelf or a kitchen unit"`
@@ -247,7 +250,7 @@ func (e *editor) find(kind, id string) (path string, list *canon.Node, index int
 }
 
 func (e *editor) step(s step) error {
-	if _, ok := kinds[s.Kind]; !ok && s.Kind != "building" {
+	if !slices.Contains(Kinds(), s.Kind) {
 		return fault.New(fault.Usage, "", "kind has to be one of %s", strings.Join(Kinds(), ", "))
 	}
 	var values *canon.Node
@@ -266,6 +269,9 @@ func (e *editor) step(s step) error {
 		if s.Kind == "building" || s.Kind == "storey" {
 			return fault.New(fault.Usage, "", "a %s cannot be removed here", s.Kind)
 		}
+		if s.Kind == "system" {
+			return e.removeSystem(s.ID)
+		}
 		path, list, i, err := e.find(s.Kind, s.ID)
 		if err != nil {
 			return err
@@ -280,7 +286,13 @@ func (e *editor) step(s step) error {
 func (e *editor) set(kind, id string, values *canon.Node) error {
 	var target *canon.Node
 	path := buildingFile
-	if kind == "building" {
+	if kind == "system" {
+		file, root, err := e.fileOf(systemsDir, "system", id)
+		if err != nil {
+			return err
+		}
+		path, target = file, root.Get("system")
+	} else if kind == "building" {
 		root, err := e.root(path)
 		if err != nil {
 			return err
@@ -357,10 +369,16 @@ func (e *editor) add(kind, in string, values *canon.Node) (err error) {
 	switch kind {
 	case "building", "storey":
 		return fault.New(fault.Usage, "", "a %s cannot be added here; upload the files instead", kind)
-	case "room", "wall", "opening", "point":
+	case "system":
+		return e.addSystem(values)
+	case "point":
+		if path, root, err = e.fileOf(systemsDir, "system", in); err != nil {
+			path, root, err = e.storeyFile(in)
+		}
+	case "room", "wall", "opening":
 		path, root, err = e.storeyFile(in)
 	case "node", "segment", "control":
-		path, root, err = e.fileOf("model/systems/", "system", in)
+		path, root, err = e.fileOf(systemsDir, "system", in)
 	case "element":
 		if path = addedElements; e.files[path] == nil && e.roots[path] == nil {
 			root = &canon.Node{Kind: canon.Map}
@@ -381,6 +399,46 @@ func (e *editor) add(kind, in string, values *canon.Node) (err error) {
 	}
 	list.Items = append(list.Items, values)
 	e.dirty[path] = true
+	return nil
+}
+
+// addSystem begins the file of a circuit or a network of pipes.
+func (e *editor) addSystem(values *canon.Node) error {
+	id := text(values, "id")
+	name, ok := strings.CutPrefix(id, "sys-")
+	if !ok || !systemName.MatchString(name) {
+		return fault.New(fault.Usage, id, "the id of a system is sys- and lower-case letters, digits and dashes, e.g. sys-kitchen")
+	}
+	if _, _, err := e.fileOf(systemsDir, "system", id); err == nil {
+		return fault.New(fault.Exists, id, "is there already")
+	}
+	path := systemsDir + name + ".yaml"
+	if e.files[path] != nil || e.roots[path] != nil {
+		return fault.New(fault.Exists, path, "is there already")
+	}
+	root := &canon.Node{Kind: canon.Map}
+	root.Set("system", values)
+	root.Set("nodes", &canon.Node{Kind: canon.List})
+	root.Set("segments", &canon.Node{Kind: canon.List})
+	e.roots[path], e.dirty[path] = root, true
+	return nil
+}
+
+// removeSystem takes a system away that has nothing in it.
+func (e *editor) removeSystem(id string) error {
+	path, root, err := e.fileOf(systemsDir, "system", id)
+	if err != nil {
+		return err
+	}
+	for _, list := range []string{"nodes", "segments", "controls", "points"} {
+		if n := root.Get(list); n != nil && len(n.Items) > 0 {
+			return fault.New(fault.Usage, id, "remove what is in the system first")
+		}
+	}
+	e.files = maps.Clone(e.files)
+	delete(e.files, path)
+	delete(e.roots, path)
+	delete(e.dirty, path)
 	return nil
 }
 

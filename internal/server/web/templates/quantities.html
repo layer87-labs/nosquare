@@ -14,8 +14,8 @@
     <button class="btn">{{.T "quantities.show"}}</button>
   </form>
   {{if gt (len .Data.Groups) 1}}<ul class="rows small">{{range $n, $g := .Data.Groups}}<li><a href="#type-{{$n}}">{{.Heading $lang}}</a>{{with .ByStorey $lang}} <span class="muted">{{.}}</span>{{end}}</li>{{end}}</ul>{{end}}
-  {{range $n, $g := .Data.Groups}}<h2 id="type-{{$n}}">{{.Heading $lang}}</h2>{{if eq (len $.Data.Groups) 1}}{{with .ByStorey $lang}}<p class="muted">{{.}}</p>{{end}}{{end}}
-  <ul class="lines">{{range .Lines}}<li>
+  {{range $n, $g := .Data.Groups}}{{if or (gt (len .Lines) 1) (eq (len $.Data.Groups) 1)}}<h2 id="type-{{$n}}">{{.Heading $lang}}</h2>{{end}}{{if eq (len $.Data.Groups) 1}}{{with .ByStorey $lang}}<p class="muted">{{.}}</p>{{end}}{{end}}
+  <ul class="lines"{{if not (or (gt (len .Lines) 1) (eq (len $.Data.Groups) 1))}} id="type-{{$n}}"{{end}}>{{range .Lines}}<li>
     {{if and $viewer .Marks}}<button type="button" class="line" data-mark="{{.Marks}}" aria-pressed="false">{{template "line" (.In $lang)}}{{if not .Objects}}<small>{{$.T "quantities.rooms_only"}}</small>{{end}}</button>
     {{else}}<div class="line">{{template "line" (.In $lang)}}</div>{{end}}</li>{{end}}</ul>{{else}}<p>{{.T "quantities.none"}}</p>{{end}}
   {{if .Data.List.Gaps}}<h2>{{.T "quantities.gaps"}}</h2>

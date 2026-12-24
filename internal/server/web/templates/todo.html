@@ -4,7 +4,7 @@
 <div class="counted">
 {{if $viewer}}<div class="stage"><nosquare-viewer src="{{.Data.Source}}" lang="{{.Language}}" embed></nosquare-viewer></div>{{end}}
 <div class="pile">
-{{if $b.CanWrite}}<section class="card"><details{{if .Data.Editing}} open{{end}} id="entry"><summary><strong>{{if .Data.Editing}}{{.T "todo.entry" "number" (print $form.Number)}}{{else}}{{.T "todo.new"}}{{end}}</strong></summary>
+{{if $b.CanWrite}}<section class="card"><details{{if or .Data.Editing (and (not .Data.Count) (not .Data.Here))}} open{{end}} id="entry"><summary><strong>{{if .Data.Editing}}{{.T "todo.entry" "number" (print $form.Number)}}{{else}}{{.T "todo.new"}}{{end}}</strong></summary>
   <form method="post" action="{{$address}}" class="stack" data-busy="{{.T "todo.saving"}}">
     <input type="hidden" name="back" value="{{.Data.Here}}">{{if .Data.Editing}}<input type="hidden" name="number" value="{{$form.Number}}"><input type="hidden" name="head" value="{{$b.HeadID}}">{{end}}
     <label>{{.T "todo.text"}} <textarea name="text" rows="3" required maxlength="4000">
@@ -25,7 +25,7 @@
     <div class="pair"><button class="btn primary">{{.T "todo.save"}}</button>{{if .Data.Editing}}<a class="btn" href="{{$address}}?{{.Data.Here}}">{{.T "upload.cancel"}}</a>{{end}}</div>
   </form></details></section>{{end}}
 <section class="card">
-  <form method="get" class="filter">
+  {{if or .Data.Count .Data.Here}}<form method="get" class="filter">
     <label>{{.T "todo.state"}} <select name="state"><option value="">{{.T "todo.open"}}</option>{{range .Data.States}}{{if ne .ID "open"}}<option value="{{.ID}}"{{if eq .ID $.Data.Args.State}} selected{{end}}>{{.Name}}</option>{{end}}{{end}}<option value="all"{{if eq "all" .Data.Args.State}} selected{{end}}>{{.T "quantities.everything"}}</option></select></label>
     <label>{{.T "quantities.where"}} <select name="place"><option value="">{{.T "quantities.everywhere"}}</option>
       {{range .Data.Storeys}}<optgroup label="{{.Name}}"><option value="{{.ID}}"{{if eq .ID $.Data.Args.Place}} selected{{end}}>{{$.T "quantities.storey" "name" .Name}}</option>
@@ -34,7 +34,8 @@
     {{if .Data.People}}<label>{{.T "todo.who"}} <select name="who"><option value="">{{.T "todo.everybody"}}</option>{{range .Data.People}}<option value="{{.}}"{{if eq . $.Data.Args.Who}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
     <button class="btn">{{.T "quantities.show"}}</button>
   </form>
-  <h2>{{.T "todo.count" "count" (print .Data.Count)}}</h2>
+  <h2>{{.T "todo.count" "count" (print .Data.Count)}}</h2>{{else}}<p class="muted">{{.T "todo.none"}}</p>
+  <p class="small"><a href="{{$address}}?state=all">{{.T "todo.show_all"}}</a></p>{{end}}
   {{if .Data.Entries}}<ul class="lines">{{range .Data.Entries}}<li>
     {{if and $viewer .Place}}<button type="button" class="line" data-mark="{{.Place}}" aria-pressed="false">{{template "entry" ($.Entry .)}}</button>{{else}}<div class="line">{{template "entry" ($.Entry .)}}</div>{{end}}
     {{if $b.CanWrite}}<form method="post" action="{{$address}}" class="pair act"><input type="hidden" name="number" value="{{.Number}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="back" value="{{$.Data.Here}}">
@@ -49,7 +50,7 @@
     {{if and $viewer .Place}}<button type="button" class="line" data-mark="{{.Place}}" aria-pressed="false">{{template "entry" ($.Entry .)}}</button>{{else}}<div class="line">{{template "entry" ($.Entry .)}}</div>{{end}}
     {{if $b.CanWrite}}<form method="post" action="{{$address}}" class="act"><input type="hidden" name="number" value="{{.Number}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="back" value="{{$.Data.Here}}"><button class="btn small" name="state" value="open">{{$.T "todo.reopen"}}</button></form>{{end}}</li>{{end}}</ul>
 </section>{{end}}
-{{if and $b.CanWrite .Data.Findings}}<section class="card"><details><summary><strong>{{.T "todo.findings" "count" (print (len .Data.Findings))}}</strong></summary><p class="muted">{{.T "todo.findings_about"}}</p>
+{{if and $b.CanWrite .Data.Findings}}<section class="card"><details><summary><strong>{{.T "todo.findings" "count" (print (len .Data.Findings))}}</strong></summary><p class="muted" id="findings">{{.T "todo.findings_about"}}</p>
   <ul class="lines">{{range .Data.Findings}}<li>
     {{if and $viewer .Place}}<button type="button" class="line" data-mark="{{.Place}}" aria-pressed="false">{{template "finding" .}}</button>{{else}}<div class="line">{{template "finding" .}}</div>{{end}}
     <form method="post" action="{{$address}}" class="act"><input type="hidden" name="finding" value="{{.Finding}}"><input type="hidden" name="back" value="{{$.Data.Here}}"><button class="btn small">{{$.T "todo.take"}}</button></form></li>{{end}}</ul>

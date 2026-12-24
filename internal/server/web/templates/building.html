@@ -2,23 +2,28 @@
 {{define "main"}}{{$b := .Data.Building}}<div class="page">
 <div class="head">
   <div><h1>{{$b.Name}}</h1>
-    <p class="muted small">{{.Data.Shown.Info.Storeys}} {{.T "buildings.storeys"}} · {{.Data.Shown.Info.Rooms}} {{.T "buildings.rooms"}} · {{.Area .Data.Shown.Info.NetArea 1}} {{.T "building.area"}} · {{.Data.Shown.Info.Observations}} {{.T "building.observations"}}</p></div>
-  <div class="pair">{{if .Data.Shown.Info.Rooms}}<a class="btn" href="/buildings/{{$b.ID}}/sheets">{{.T "sheets.title"}}</a>
-    <a class="btn" href="/buildings/{{$b.ID}}/quantities">{{.T "quantities.title"}}</a>
-    <a class="btn" href="/buildings/{{$b.ID}}/boards">{{.T "boards.title"}}</a>
-    <a class="btn" href="/buildings/{{$b.ID}}/dig">{{.T "dig.title"}}</a>
-    <a class="btn" href="/buildings/{{$b.ID}}/found">{{.T "found.title"}}</a>
-    <a class="btn" href="/buildings/{{$b.ID}}/todo">{{.T "todo.title"}}</a>
-    <a class="btn" href="/buildings/{{$b.ID}}/view{{if not .Data.Head}}?version={{.Data.Shown.ID}}{{end}}">{{.T "building.full"}}</a>{{end}}
-    {{if $b.CanWrite}}<a class="btn primary" href="/buildings/{{$b.ID}}/new">{{.T "upload.version"}}</a>{{end}}</div>
+    <p class="muted small">{{with .Data.Shown.Info}}{{.Storeys}} {{if eq .Storeys 1}}{{$.T "buildings.storey"}}{{else}}{{$.T "buildings.storeys"}}{{end}}{{if .Rooms}} · {{.Rooms}} {{if eq .Rooms 1}}{{$.T "buildings.room"}}{{else}}{{$.T "buildings.rooms"}}{{end}} · {{$.Area .NetArea 1}} {{$.T "building.area"}} · {{.Observations}} {{$.T "building.observations"}}{{end}}{{end}}</p></div>
 </div>
+{{if .Data.Shown.Info.Rooms}}<nav class="ways" aria-label="{{.T "ways.label"}}">
+  <a class="card" href="/buildings/{{$b.ID}}/sheets"><strong>{{.T "ways.measure"}}</strong><small>{{.T "ways.measure_about"}}</small></a>
+  <a class="card" href="/buildings/{{$b.ID}}/found"><strong>{{.T "ways.line"}}</strong><small>{{.T "ways.line_about"}}</small></a>
+  <a class="card" href="/buildings/{{$b.ID}}/boards"><strong>{{.T "ways.board"}}</strong><small>{{.T "ways.board_about"}}</small></a>
+  <p><a href="/buildings/{{$b.ID}}/todo">{{.T "todo.title"}}</a>
+    <a href="/buildings/{{$b.ID}}/quantities">{{.T "quantities.title"}}</a>
+    <a href="/buildings/{{$b.ID}}/dig">{{.T "dig.title"}}</a>
+    <a href="/buildings/{{$b.ID}}/sheets#drawings">{{.T "drawings.title"}}</a>
+    <a href="/buildings/{{$b.ID}}/view{{if not .Data.Head}}?version={{.Data.Shown.ID}}{{end}}">{{.T "building.full"}}</a></p>
+</nav>{{end}}
 {{if not .Data.Head}}<div class="notice"><p>{{.T "building.old" "seq" (print .Data.Shown.Seq)}} <a href="/buildings/{{$b.ID}}">{{.T "building.to_head"}}</a></p></div>{{end}}
 {{if and .Data.Shown.Info.Rooms (or .Data.Shown.Info.Undetermined .Data.Shown.Info.Suspects)}}<div class="notice">
-  {{with .Data.Shown.Info.Undetermined}}<p>{{$.T "building.undetermined"}}: {{.}}</p>{{end}}{{with .Data.Shown.Info.Suspects}}<p>{{$.T "building.suspects"}}: {{.}}</p>{{end}}</div>{{end}}
-{{if not .Data.Shown.Info.Rooms}}<section class="card">
+  {{with .Data.Shown.Info.Undetermined}}<p>{{$.T "building.undetermined"}}: {{.}}</p>{{end}}{{with .Data.Shown.Info.Suspects}}<p>{{$.T "building.suspects"}}: {{.}}</p>{{end}}{{if and $b.CanWrite .Data.Head}}<p><a href="/buildings/{{$b.ID}}/todo#findings">{{.T "building.look"}}</a></p>{{end}}</div>{{end}}
+{{if not .Data.Shown.Info.Rooms}}<section class="card" id="connect">
   <h2>{{.T "first.title"}}</h2>
-  {{if and $b.CanWrite .Data.MCP}}<p>{{.T "first.ai"}}</p>{{template "address" .}}<p class="muted">{{.T "first.say"}}</p>{{end}}
-  <p class="muted">{{.T "first.then"}}</p>
+  {{if $b.CanWrite}}{{if .Data.MCP}}<ol class="next">
+    <li><strong>{{.T "first.connect"}}</strong><p>{{.T "first.connect_about"}}</p>{{template "address" .}}</li>
+    <li><strong>{{.T "first.plan"}}</strong><p>{{.T "first.plan_about"}}</p><p class="muted small">{{.T "first.privacy"}}</p></li>
+    <li><strong>{{.T "first.measure"}}</strong><p>{{.T "first.measure_about"}}</p></li></ol>{{end}}
+  <p class="muted small">{{.T "first.files"}} <a href="/buildings/{{$b.ID}}/new">{{.T "upload.version"}}</a></p>{{else}}<p class="muted">{{.T "first.wait"}}</p>{{end}}
 </section>{{else}}<div class="stage">{{if .Asset "viewer.js"}}<nosquare-viewer src="{{.Data.Source}}" lang="{{.Language}}"></nosquare-viewer>{{else}}<p class="muted">{{.T "building.no_viewer"}}</p>{{end}}</div>{{end}}
 <div class="columns">
 <section class="card" id="versions">
@@ -26,7 +31,7 @@
   <ul class="rows">{{range .Data.Versions}}
     <li><div class="grow"><strong>{{$.T "versions.number" "seq" (print .Seq)}}</strong>
         {{if eq .ID $b.HeadID}}<span class="badge">{{$.T "versions.present"}}</span>{{end}}{{if .Pinned}} <span class="badge">{{$.T "versions.pinned"}}</span>{{end}}{{if and (eq .ID $.Data.Shown.ID) (not $.Data.Head)}} <span class="badge">{{$.T "versions.shown"}}</span>{{end}}
-        {{if .Message}}<p>{{.Message}}</p>{{end}}
+        {{if .Message}}<p>{{.Message}}</p>{{else if eq .Seq 1}}<p>{{$.T "versions.first"}}</p>{{end}}
         <small><time datetime="{{$.Machine .CreatedAt}}">{{$.Date .CreatedAt}}</time>{{if .Author}} {{$.T "versions.by"}} {{.Author}}{{end}}{{with .Client}} {{$.T "versions.with"}} {{.}}{{end}}</small></div>
       <details class="menu"><summary class="btn small">{{$.T "versions.more"}}</summary><div class="card">
         {{if ne .ID $.Data.Shown.ID}}<a href="/buildings/{{$b.ID}}?version={{.ID}}">{{$.T "versions.show"}}</a>{{end}}
@@ -59,7 +64,7 @@
     <label>{{.T "members.role"}} <select name="role"><option value="viewer">{{.T "role.viewer"}}</option>{{if eq $b.Role "owner"}}<option value="editor">{{.T "role.editor"}}</option>{{end}}</select></label>
     <button class="btn">{{.T "members.invite"}}</button></form>{{end}}
 </section>
-{{if and .Data.MCP (or .Data.Shown.Info.Rooms (not $b.CanWrite))}}<section class="card">
+{{if and .Data.MCP (or .Data.Shown.Info.Rooms (not $b.CanWrite))}}<section class="card" id="connect">
   <h2>{{.T "connections.title"}}</h2>
   <p class="muted">{{.T "connections.one"}}</p>
   {{template "address" .}}
@@ -70,6 +75,7 @@
   <h2>{{.T "building.settings"}}</h2>
   <form method="post" action="/buildings/{{$b.ID}}/name" class="stack"><label>{{.T "field.name"}} <input name="name" value="{{$b.Name}}" required maxlength="200"></label>
     <div class="pair"><button class="btn">{{.T "building.rename"}}</button></div></form>
+  {{if .Data.Shown.Info.Rooms}}<p><a href="/buildings/{{$b.ID}}/new">{{.T "upload.version"}}</a></p>{{end}}
   {{if eq $b.Role "owner"}}<p><a href="/buildings/{{$b.ID}}/log">{{.T "log.title"}}</a></p>
   <form method="post" action="/buildings/{{$b.ID}}/invitations" class="stack"><input type="hidden" name="role" value="hand_over">
     <label>{{.T "members.hand_over"}} <input type="email" name="email" required maxlength="254" autocomplete="off"></label><p class="muted">{{.T "members.hand_over_about"}}</p>

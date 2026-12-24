@@ -1,7 +1,8 @@
 {{define "main"}}{{$b := .Data.Building}}{{$form := .Data.Form}}{{$address := print "/buildings/" $b.ID "/found"}}<div class="page">
 <div class="head"><div><h1>{{.T "found.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a></p></div></div>
 <div class="pile slim">
-{{if $b.CanWrite}}<section class="card" id="new"><h2>{{if .Data.Editing}}{{.T "found.change" "number" (print $form.Number)}}{{else}}{{.T "found.new"}}{{end}}</h2>
+{{$rooms := false}}{{range .Data.Storeys}}{{if .Rooms}}{{$rooms = true}}{{end}}{{end}}{{if and $b.CanWrite (not $rooms)}}<section class="card"><p>{{.T "found.no_rooms"}}</p>
+  <div class="pair"><a class="btn primary" href="/buildings/{{$b.ID}}#connect">{{.T "found.first_steps"}}</a></div></section>{{else if $b.CanWrite}}<section class="card" id="new"><h2>{{if .Data.Editing}}{{.T "found.change" "number" (print $form.Number)}}{{else}}{{.T "found.new"}}{{end}}</h2>
   <form method="get" action="{{$address}}#new" class="filter">{{if .Data.Editing}}<input type="hidden" name="edit" value="{{$form.Number}}">{{end}}
     <label>{{if .Data.Editing}}{{.T "found.another_room"}}{{else}}{{.T "found.room"}}{{end}} <select name="room" required><option value="">{{.T "boards.choose"}}</option>
       {{range .Data.Storeys}}{{if .Rooms}}<optgroup label="{{.Name}}">{{range .Rooms}}<option value="{{.ID}}"{{if $.Data.Sketch}}{{if eq .ID $.Data.Sketch.RoomID}} selected{{end}}{{end}}>{{.Name}}</option>{{end}}</optgroup>{{end}}{{end}}</select></label>

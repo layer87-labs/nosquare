@@ -99,7 +99,7 @@ func (s *Server) quantitiesPage(w http.ResponseWriter, r *http.Request, c *call)
 		if args.Kind != "" {
 			query.Set("kind", args.Kind)
 		}
-		data.Files = append(data.Files, struct{ Name, Address string }{strings.ToUpper(format), "/buildings/" + b.ID + "/quantities/file?" + query.Encode()})
+		data.Files = append(data.Files, struct{ Name, Address string }{formatName(format), "/buildings/" + b.ID + "/quantities/file?" + query.Encode()})
 	}
 	s.render(w, c, http.StatusOK, "quantities", "quantities.title", data)
 	return nil
@@ -141,4 +141,12 @@ func (m *client) quantities(in quantityArgs) (answerOf, error) {
 		a.Remark = "The person can filter this list, see it in 3D and download it (PDF, XLSX, CSV): " + m.s.page(a.Building.ID, "/quantities", nil)
 	}
 	return a, err
+}
+
+// formatName is what people call a kind of file.
+func formatName(format string) string {
+	if format == "xlsx" {
+		return "Excel"
+	}
+	return strings.ToUpper(format)
 }

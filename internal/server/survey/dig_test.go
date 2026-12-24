@@ -3,6 +3,7 @@ package survey
 import (
 	"encoding/json"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 
@@ -97,5 +98,20 @@ func TestWhatLiesHere(t *testing.T) {
 	}
 	if none := ground(t, p, example(t, "terraced-house"), ToolGround, `{}`); none.Site {
 		t.Error("a house without a plot has one")
+	}
+}
+
+// A line whose way into the house nobody measured has no place. It is still called what the person calls it.
+func TestLineWithoutAPlaceHasAName(t *testing.T) {
+	p, files := pool(usual()), example(t, "detached-house")
+	change := edits(`{"op": "add", "kind": "system", "values": {"id": "sys-lamp", "type": "elec:circuit", "name": "Garden lamp"}},
+		{"op": "add", "kind": "point", "in": "sys-lamp", "values": {"id": "p-lamp-wall", "kind": "route", "placement": {"host": {"room": "r-utility", "edge": ["p-utility-4", "p-utility-1"]}, "anchor": "p-utility-4"}}},
+		{"op": "add", "kind": "node", "in": "sys-lamp", "values": {"id": "n-lamp", "type": "elec:light", "name": "Lamp at the pond", "ports": [{"id": "in", "role": "in"}], "placement": {"host": {"point": "p-gate-drive"}}}},
+		{"op": "add", "kind": "segment", "in": "sys-lamp", "values": {"id": "g-lamp-1", "type": "elec:cable", "from": "n-board/out", "to": "n-lamp/in", "route": [{"via": "p-lamp-wall"}]}}`)
+	change.Confirmed = true
+	_, r := asked(t, p, files, change)
+	here := ground(t, p, r.Files, ToolDig, `{"point":"D1"}`).Here
+	if !slices.ContainsFunc(here.Unplaced, func(o Object) bool { return o.Name == "Garden lamp → Lamp at the pond" }) {
+		t.Errorf("%+v", here.Unplaced)
 	}
 }
