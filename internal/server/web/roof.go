@@ -288,6 +288,9 @@ func (d *roofData) measures(page *survey.RoofPage, language string) {
 	d.Overhang = field(survey.RoofOverhang, "4", t("roof.overhang"), "roof.overhang_about")
 	d.More = []roofField{field(survey.RoofSides, "", t(pick(gable, "roof.sides", "roof.sides_shed")), "roof.sides_about"),
 		field(survey.RoofThickness, "", t("roof.thickness"), pick(inside, "roof.thickness_inside", "roof.thickness_outside"))}
+	if page.Roof != nil && page.Roof.Layered != nil {
+		d.More[1].Hint = t("roof.thickness_layers", "thickness", layeredText(page.Roof.Layered, v))
+	}
 	d.Unfold = in.Values[survey.RoofSides] != "" || in.Values[survey.RoofThickness] != ""
 
 	if len(page.Storeys) == 0 {
@@ -300,6 +303,14 @@ func (d *roofData) measures(page *survey.RoofPage, language string) {
 	for _, x := range page.Storeys {
 		d.Storeys = append(d.Storeys, solarSide{x.ID, x.Name, x.ID == in.From})
 	}
+}
+
+func layeredText(l *survey.Layered, v View) string {
+	text := v.Area(l.Low/10, 1)
+	if l.High > l.Low {
+		text += "–" + v.Area(l.High/10, 1)
+	}
+	return text + " cm"
 }
 
 // present says what is known about the roof, and what is not.
@@ -338,15 +349,11 @@ func (d *roofData) present(page *survey.RoofPage, language string) {
 		}
 		switch {
 		case name == survey.RoofThickness && r.Layered != nil:
-			value := v.Area(r.Layered.Low/10, 1)
-			if r.Layered.High > r.Layered.Low {
-				value += "–" + v.Area(r.Layered.High/10, 1)
-			}
 			key := "roof.layer_unknown"
 			if r.Layered.Known {
 				key = "roof.from_layers"
 			}
-			add(names[name], value+unit, t(key))
+			add(names[name], layeredText(r.Layered, v), t(key))
 		case known:
 			add(names[name], roofNumber(name, x.Value, language)+unit, source(x))
 		case name == survey.RoofPitch && r.Pitch > 0:

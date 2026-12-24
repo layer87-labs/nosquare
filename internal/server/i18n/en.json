@@ -1271,6 +1271,7 @@
   "roof.thickness": "Roof thickness",
   "roof.thickness_inside": "From the inner side to the top of the covering. Empty means: not known. The model then takes 20 cm and says that they are assumed. Drawings then leave out the heights of ridge and eaves.",
   "roof.thickness_outside": "From the top of the covering to the inner side. Empty means: not known. The model then takes 20 cm and says that they are assumed.",
+  "roof.thickness_layers": "The model takes {thickness} from the layers of the roof. Give a thickness only when somebody knows the whole.",
   "roof.save": "Save the roof",
   "roof.change": "Change",
   "roof.not_saved": "Not saved yet: {reason}.",
@@ -1290,7 +1291,7 @@
   "roof.lower": "By the measurements the ceiling lies lower than the roof here: {rooms}. If it follows the slope there, one of the heights is wrong. Check the heights and change the roof.",
   "roof.from_layers": "from its layers",
   "roof.layer_unknown": "assumed, one of its layers is not known",
-  "roof.level": "{room}: the ceiling was measured at about {measured} m, just where the slope is. The model therefore follows the slope up to {top} m, a height that nobody has measured. If the ceiling is level at {measured} m, correct the height of the room.",
+  "roof.level": "{room}: the ceiling was measured at about {measured} m, just where the slope is. The model therefore follows the slope up to {top} m, a height that nobody has measured. If the ceiling is level at {measured} m, correct the height of the room.",
   "roof.note": "The model replaces no planning. Before somebody works on the roof or builds on it, a professional has to check the structure and the measures.",
   "roof.windows": "Roof windows and dormers cannot be entered here yet. Your AI can enter them, or they come with the files of the building.",
   "roof.enter": "Enter the roof"
