@@ -100,6 +100,6 @@ Any observation may carry `drawing`, `revision` and `issued`. `draft` writes the
 | `drawing_difference` | two drawings or revisions give different values |
 | `slab_below_ceiling` | floor build-up and slab need more room than there is between the ceiling below and the floor above |
 | `raw_height_not_convertible` | a raw height is not used because a layer is unknown |
-| `open_question` | a note with `question: true`; answer it with a note that `supersedes` it |
+| `open_question` | a note with `question: true`; a server also puts it onto the to-do list when a sheet is entered, up to 50 at once; answer it with a note that `supersedes` it |
 
 A chain is a check, it does not move anything: positions come from coordinates and distances.

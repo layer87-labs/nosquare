@@ -76,7 +76,7 @@ on the sheet. Ids are lowercase with dashes.
 
 | You see | You do |
 |---|---|
-| a number you cannot read | ask before you enter anything; never fill it in from the rest. If the person does not know, leave it out and put it under `questions` |
+| a number you cannot read | ask before you enter anything; never fill it in from the rest. If the person does not know, leave it out and put it under `questions`; on a server these get onto the to-do list |
 | two drawings that contradict | an entry under `questions`; it stays in `check` until it is answered |
 | `chain_not_closed` | read the chain again; when it is really drawn like that, ask the planner |
 | `drawing_difference` | name both values and both dates; the later one is in use |

@@ -313,7 +313,7 @@ A thin wrapper: every tool calls the same store and core functions as the HTTP A
 | `add_observations` | write | appends observations, returns the read-back and the change in findings |
 | `import_sheet` | write | takes the values of a measuring sheet as the client read them; doubtful ones are held, not entered |
 | `edit_model` | write | up to 200 operations as one version: add, set and remove rooms, walls, openings, elements, installations and points; place free objects from templates, save templates of one's own, record properties with their source |
-| `enter_plan` | write | rooms, walls and openings from the dimensions of a floor plan, in the format of `nosquare draft` |
+| `enter_plan` | write | rooms, walls and openings from the dimensions of a floor plan, in the format of `nosquare draft`; its open questions get onto the to-do list, up to 50 at once |
 | `write_found_line` | write | writes down a line that was found; a new one is stored at once, a change with `confirm` |
 | `change_plan` | write | plan lines, devices and solar panels, enter what casts shade next door and where the house stands, drop them or record them as built; always shown first and stored with `confirm` |
 | `write_board` | write | records what is inside a distribution board; always shown first and stored with `confirm` |
@@ -325,6 +325,7 @@ A thin wrapper: every tool calls the same store and core functions as the HTTP A
 - An answer has at most 200 kB and comes in pages, so that a large building does not fill the context of the model.
 - Files do not travel through tool arguments. Reason: an AI client reads the photo or PDF itself and sends values; binary data as base64 in a tool call is slow, size-limited and passes through the model.
 - **`write_entry` stores new entries at once, a change only after a confirmation** that shows the entry before and after: what somebody wrote down is not changed behind their back. Every entry says when, by whom and which way (browser, AI client, command line) it was last written.
+- **Entering a plan again keeps the entries of its questions**, with their answers. A question that the drawing no longer asks is cleared, and the preview names it.
 - **What is stored without asking has a limit of its own**: 50 versions a day and building, for new entries and measurements together, out of the 200 that a building may get. All versions from AI clients together, confirmed or not, may take up three quarters of them (150), so a person in the browser always has some left. When a building has too many versions, these go first, and they never push out any other.
 - Not in the first version: confirming a finding as a real deviation, MCP over stdio, and `login`, `push` and `pull` of the CLI.
 

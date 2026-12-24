@@ -28,6 +28,8 @@
 "%s is already used in %s": "%s wird schon in %s verwendet"
 "%s is missing": "%s fehlt"
 "%s is said to be stated, but has no value here": "%s soll gesagt worden sein, hat hier aber keinen Wert"
+"the drawing no longer asks this, so it is cleared on the to-do list: %s": "danach fragt die Zeichnung nicht mehr, deshalb ist es auf der To-do-Liste geklärt: %s"
+"the to-do list takes no more questions at once; left with the drawing only: %d": "auf die To-do-Liste passen nicht mehr Fragen auf einmal; nur bei der Zeichnung geblieben: %d"
 "there is no value %d that could be stated": "es gibt keinen Wert %d, der gesagt worden sein könnte"
 "stated by somebody, not read off the drawing: %s": "gesagt, nicht aus der Zeichnung gelesen: %s"
 "%s is no mark of a chain": "%s ist keine Marke einer Maßkette"

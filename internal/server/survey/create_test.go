@@ -9,6 +9,7 @@ import (
 
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/skill"
+	"github.com/layer87-labs/nosquare/todo"
 )
 
 func created(t *testing.T, p *Pool, args string) (map[string][]byte, *Result) {
@@ -70,7 +71,7 @@ func TestPlanOfTheGuide(t *testing.T) {
 		t.Fatal(err)
 	}
 	if p := preview.Plan; p == nil || len(p.Rooms) != 2 || p.Rooms[0].Name != "Living room" || p.Rooms[0].Width != 3970 || p.Rooms[0].Depth == 0 || p.Rooms[0].Height != 2505 ||
-		len(p.Openings) != 2 || *p.Openings[0].Width != 885 || len(p.Openings[0].Rooms) != 2 || len(p.Openings[1].Rooms) != 1 || len(p.Notices) == 0 || p.Questions == "" {
+		len(p.Openings) != 2 || *p.Openings[0].Width != 885 || len(p.Openings[0].Rooms) != 2 || len(p.Openings[1].Rooms) != 1 || len(p.Notices) == 0 || p.Questions == "" || len(preview.Entries) != 1 {
 		t.Errorf("%+v", p)
 	}
 	answer, r := asked(t, p, files, Tool{Name: ToolPlan, Args: args, Language: "de", Confirmed: true})
@@ -151,5 +152,79 @@ func TestFirstLinesOfANewBuilding(t *testing.T) {
 		if _, err := p.Derive(t.Context(), "ada", Input{Files: r.Files, Tool: &tool}); fault.CodeOf(err) != code {
 			t.Errorf("%s: %v", operation, err)
 		}
+	}
+}
+
+func onTheList(t *testing.T, p *Pool, files map[string][]byte) []todo.Item {
+	t.Helper()
+	_, r := asked(t, p, files, Tool{Name: ToolTodo, Args: []byte(`{"state":"all"}`), Language: "en"})
+	var a TodoAnswer
+	if err := json.Unmarshal(r.Answer, &a); err != nil {
+		t.Fatal(err)
+	}
+	return a.Entries
+}
+
+// The questions of a drawing get onto the to-do list together with it, once, however often it is entered.
+func TestQuestionsOfAPlanAreOnTheList(t *testing.T) {
+	p := pool(usual())
+	files, _ := created(t, p, `{"name": "Haus"}`)
+	plan := func(revision, clear string, questions ...string) []byte {
+		quoted, _ := json.Marshal(questions)
+		args, _ := json.Marshal(PlanArgs{Replace: true, Plan: "draft: 1\ndrawing: {number: g, revision: " + revision + ", issued: \"2026-12-24\"}\nchains:\n  - {axis: x, marks: [W, A, B, E], values: [300, 4000, 300]}\n  - {axis: y, marks: [S, K, N, O], values: [300, 3000, 300]}\n" +
+			"walls:\n  - {id: outer, thickness: 300}\nstoreys:\n  - {id: ground, elevation: 0, " + clear + "outline: {box: [W, S, E, O]}, rooms: [{id: hall, name: Hall, box: [A, K, B, N]}]}\nquestions: " + string(quoted) + "\n"})
+		return args
+	}
+	enter := func(files map[string][]byte, args []byte) (map[string]any, map[string][]byte) {
+		t.Helper()
+		answer, r := asked(t, p, files, Tool{Name: ToolPlan, Args: args, Language: "en", Confirmed: true, Via: "ai"})
+		return answer, r.Files
+	}
+	is := func(files map[string][]byte, want ...string) []todo.Item {
+		t.Helper()
+		list, got := onTheList(t, p, files), []string{}
+		for _, x := range list {
+			got = append(got, fmt.Sprintf("%d %s %s", x.Number, x.Now, x.Text))
+		}
+		if strings.Join(got, "\n") != strings.Join(want, "\n") {
+			t.Errorf("the list has %q, want %q", got, want)
+		}
+		return list
+	}
+	answer, files := enter(files, plan("a", "", "Is there a door?", "How high is it?", "How high is it?", " "))
+	expect(t, answer, "entries.0", 1, "entries.1", 2, "entries.2", nil)
+	list := is(files, "1 open Is there a door?", "2 open How high is it?")
+	if e := list[0]; e.Kind != "question" || e.By != "Ada" || e.ChangedVia != "ai" || !strings.HasPrefix(e.Finding, "f-open-question-o-drawing-g-a-") {
+		t.Errorf("%+v", e)
+	}
+	// the rows move down by one, and a question is gone: the other one stays the same entry
+	answer, files = enter(files, plan("a", "clear_height: 2500, ", "How high is it?"))
+	expect(t, answer, "entries.0", nil, "remarks.0", "the drawing no longer asks this, so it is cleared on the to-do list: 1")
+	is(files, "1 cleared Is there a door?", "2 open How high is it?")
+	// a question that takes the row of another one
+	_, files = enter(files, plan("a", "clear_height: 2500, ", "Which floor?"))
+	list = is(files, "1 cleared Is there a door?", "2 cleared How high is it?", "3 open Which floor?")
+	if list[1].Finding != "" {
+		t.Errorf("an entry follows a question it is not about: %+v", list[1])
+	}
+	// a question that comes back is open again, one that somebody has answered stays answered
+	_, r := asked(t, p, files, Tool{Name: ToolEntry, Args: []byte(`{"number": 3, "state": "cleared", "answer": "The upper one."}`), Language: "en", Confirmed: true})
+	_, files = enter(r.Files, plan("a", "", "Is there a door?", "Which floor?"))
+	is(files, "1 cleared Is there a door?", "2 cleared How high is it?", "3 cleared Which floor?", "4 open Is there a door?")
+	// so it is when the next revision asks the same
+	_, files = enter(files, plan("b", "", "Which floor?"))
+	is(files, "1 cleared Is there a door?", "2 cleared How high is it?", "3 cleared Which floor?", "4 open Is there a door?")
+	// Threat: a sheet that fills the list
+	var many []string
+	for n := range 70 {
+		many = append(many, fmt.Sprintf("Question %d?", n))
+	}
+	many[0] = strings.Repeat("ä", 5000)
+	answer, files = enter(files, plan("c", "", many...))
+	if entries, _ := pick(answer, "entries").([]any); len(entries) != 50 || !strings.Contains(fmt.Sprint(answer["remarks"]), "left with the drawing only: 20") {
+		t.Errorf("%d entries, remarks %v", len(entries), answer["remarks"])
+	}
+	if list := onTheList(t, p, files); len(list) != 54 || len([]rune(list[4].Text)) != 4000 {
+		t.Errorf("%d entries", len(list))
 	}
 }

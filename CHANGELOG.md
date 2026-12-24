@@ -24,6 +24,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Mistakes in the sheet of a drawing (`nosquare draft`, `enter_plan`) are named together, no longer one stage after the other: format, marks, rooms, openings and types. What only follows from another mistake is not named.
 - The sheet of a drawing can say that a single value was stated by a person and not read off the plan (`stated`). It and the rooms that depend on it then count as told.
 - Entering the only drawing of a building again no longer drops where its origin lies; the same sheet gives the same building.
+- The questions that a plan leaves open get onto the to-do list by themselves when an AI client enters it, once each, also when the plan is entered again. Whoever clears such a question has answered it.
 
 ## 0.8.0 — 2026-12-24
 
