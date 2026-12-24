@@ -304,3 +304,58 @@ func TestMistakesAreNamedTogether(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+// A value that somebody has said is not passed off as one of the drawing, and neither is what depends on it.
+func TestStatedValues(t *testing.T) {
+	const chain, heights, window = "[300, 4000, 175, 3000, 300], total: 7775}", "clear_height: 2700", "height: 2300, sill: 180}"
+	store := house(t)
+	apply(t, store, sheet(t, chain, "[300, 4000, 175, 3000, 300], total: 7775, stated: [2]}", heights, heights+"\n    stated: [clear_height]",
+		window, "height: 2300, sill: 180, stated: [sill]}", "thickness: 115,", "thickness: 115, stated: [thickness],"), false)
+	b, err := building.Load(ctx, store, building.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := map[string]string{}
+	for _, o := range b.Rows() {
+		key := string(o.Kind) + " " + o.At + o.Target.ID + " " + o.Param
+		source[key] = o.Source
+		if told := o.Source == "statement"; told && (o.Sigma < 20 || o.Instrument != "" || o.Drawing != "A-101") {
+			t.Errorf("%+v", o)
+		}
+		if o.Kind == "chain" && o.Axis == "x" && o.Values[1] == 4000 && o.Note != "stated by somebody, not read off the drawing: 4000 (A – B)" {
+			t.Errorf("note %q", o.Note)
+		}
+	}
+	for key, want := range map[string]string{
+		"coordinate p-living-1 ":                      "statement", // its width is
+		"coordinate p-hall-1 ":                        "plan",      // only its distance to the other end of the house
+		"coordinate p-ground-x1 ":                     "statement",
+		"coordinate p-stair-window-j1 ":               "plan",
+		"clear_height p-living-1 ":                    "statement",
+		"clear_height p-attic-1 ":                     "plan",
+		"dimension op-garden sill_height":             "statement",
+		"dimension op-garden height":                  "plan",
+		"dimension b-partition/structure_2 thickness": "statement",
+		"dimension b-partition/plaster_1 thickness":   "plan",
+		"dimension b-bearing/structure_2 thickness":   "plan",
+	} {
+		if source[key] != want {
+			t.Errorf("%s: %q, want %q", key, source[key], want)
+		}
+	}
+	g := derived(t, store)
+	if a, b := room(t, g, "r-living").Area.Provenance, room(t, g, "r-hall").Area.Provenance; a != "assumed" || b != "plan" {
+		t.Errorf("areas: %s, %s", a, b)
+	}
+
+	got := problems(t, house(t), sheet(t, chain, "[300, 4000, 175, 3000, 300], total: 7775, stated: [6]}", hallDoor, strings.Replace(hallDoor, ", sill: 0}", ", stated: [sill]}", 1)))
+	if want := []string{"plan (chain 1 (x)): there is no value 6 that could be stated", "plan (op-hall-door): sill is said to be stated, but has no value here"}; !slices.Equal(got, want) {
+		t.Errorf("%q", got)
+	}
+	finished := house(t)
+	apply(t, finished, sheet(t, "sizes: raw\nplaster: 15\n", "", "thickness: 115,", "thickness: 115, stated: [thickness],", chain, "[300, 4000, 175, 3000, 300], stated: [1, 2, 3, 4, 5]}"), false)
+	rows := content(t, finished)["observations/drawing-a-101-a.jsonl"]
+	if !strings.Contains(rows, "not read off the drawing: partition 115") || !strings.Contains(rows, `"source": "statement", "kind": "chain", "axis": "x"`) {
+		t.Error(rows)
+	}
+}

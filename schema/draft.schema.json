@@ -139,6 +139,15 @@
           "from": {
             "type": "number",
             "description": "coordinate of the first mark; only for the first chain of an axis, default 0"
+          },
+          "stated": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "which values a person has said, instead of the drawing: 1 is the first"
           }
         }
       }
@@ -229,6 +238,16 @@
                 }
               }
             }
+          },
+          "stated": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "thickness"
+              ]
+            },
+            "description": "which of its values a person has said, instead of the drawing"
           }
         }
       }
@@ -369,6 +388,16 @@
                     "roof",
                     "none"
                   ]
+                },
+                "stated": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "enum": [
+                      "clear_height"
+                    ]
+                  },
+                  "description": "which of its values a person has said, instead of the drawing"
                 }
               },
               "oneOf": [
@@ -454,9 +483,34 @@
                 "hinge": {
                   "$ref": "#/$defs/place",
                   "description": "the one of the two places of the span where the hinges are"
+                },
+                "stated": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "enum": [
+                      "height",
+                      "sill"
+                    ]
+                  },
+                  "description": "which of its values a person has said, instead of the drawing"
                 }
               }
             }
+          },
+          "stated": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "elevation",
+                "clear_height",
+                "floor_build_up",
+                "ceiling_build_up",
+                "slab_thickness"
+              ]
+            },
+            "description": "which of its values a person has said, instead of the drawing"
           }
         }
       }

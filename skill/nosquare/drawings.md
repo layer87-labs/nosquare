@@ -25,8 +25,11 @@ whether the window reaches the floor. Doors, windows and passages in one storey 
 `core:passage` (an opening without a door).
 
 A floor plan without chains, or a photo of one: write down the lengths that are printed and nothing else. Chains need every
-part, so ask the person for what is missing, wall thicknesses first. If a length is only an estimate, say so in the title
-of the drawing and under `questions`. Several storeys go into one sheet if they share their outside walls.
+part, so ask the person for what is missing, wall thicknesses first, and mark what they say: `stated: [2]` on a chain means
+that its second value was said and not read, `stated: [thickness]` on a wall, `[height, sill]` on an opening,
+`[clear_height]` on a storey or room (a storey also takes `elevation`, `floor_build_up`, `ceiling_build_up` and
+`slab_thickness`). Rooms that depend on it then count as told, not as read off the plan. If a length is only an estimate,
+put that under `questions` as well. Several storeys go into one sheet if they share their outside walls.
 
 ## The sheet
 

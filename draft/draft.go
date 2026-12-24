@@ -60,6 +60,8 @@ type ring struct {
 	finished plane.Ring
 	skin     []float64 // per side: from the drawn to the finished surface
 	boundary []string  // with jambs
+	ways     [][2]way  // of the corners as drawn, in x and y
+	told     bool      // a size of it was stated by somebody
 }
 
 func (r *ring) side(i int) (plane.P2, plane.P2) { return r.drawn[i], r.drawn[(i+1)%len(r.drawn)] }
@@ -113,6 +115,7 @@ type drafter struct {
 
 	raw      bool
 	marks    map[string]map[string]float64 // axis -> mark -> coordinate
+	ways     map[[2]string]way             // (axis, mark) -> the stated values between it and the zero
 	atMark   map[[2]string]string          // (axis, mark) -> a point that lies there
 	rows     []*canon.Node
 	remarks  []i18n.Text
@@ -154,15 +157,20 @@ func (d *drafter) chains() {
 			d.vague[c.Axis] = true
 			continue
 		}
-		at := make([]float64, 1, len(c.Marks))
-		for _, v := range c.Values {
-			at = append(at, at[len(at)-1]+v)
+		at, ways := make([]float64, 1, len(c.Marks)), make([]way, 1, len(c.Marks))
+		stated := d.statedIn(place, c)
+		for k, v := range c.Values {
+			at = append(at, at[k]+v)
+			ways = append(ways, ways[k])
+			if stated[k] {
+				ways[k+1] ^= wayOver(n, k)
+			}
 		}
-		shift, shared := c.From, false
+		shift, shared, from := c.From, false, way(0)
 		for k, m := range c.Marks {
 			if m != nil {
 				if v, ok := known[*m]; ok {
-					shift, shared = v-at[k], true
+					shift, shared, from = v-at[k], true, d.ways[[2]string{c.Axis, *m}]^ways[k]
 					break
 				}
 			}
@@ -181,6 +189,7 @@ func (d *drafter) chains() {
 			v := at[k] + shift
 			if before, ok := known[*m]; !ok {
 				known[*m] = v
+				d.ways[[2]string{c.Axis, *m}] = from ^ ways[k]
 			} else if math.Abs(before-v) > 0.5 {
 				d.remark("chain %d: %s lies at %s mm, an earlier chain puts it at %s mm; the earlier one is used",
 					n+1, *m, number(v), number(before))
@@ -261,7 +270,13 @@ func (d *drafter) ring(id, prefix string, o outline, where string) *ring {
 		slices.Reverse(pts)
 		slices.Reverse(corners)
 	}
-	r := &ring{id: id, drawn: pts, points: make([]string, len(pts))}
+	r := &ring{id: id, drawn: pts, points: make([]string, len(pts)), ways: make([][2]way, len(pts))}
+	for n := range pts {
+		for k, axis := range axes {
+			r.ways[n][k] = d.wayTo(axis, corners[n][k])
+			r.told = r.told || r.ways[n][k] != r.ways[0][k]
+		}
+	}
 	for n := range pts {
 		r.points[n] = "p-" + prefix + strconv.Itoa(n+1)
 	}
@@ -283,6 +298,7 @@ func (d *drafter) ring(id, prefix string, o outline, where string) *ring {
 // sheet are named together. Whether there were any is in d.problems.
 func (d *drafter) build() error {
 	d.chains()
+	d.checkStated()
 	outlines := map[string]*ring{}
 	count := 0
 	storeys, openings := map[string]bool{}, map[string]bool{}
@@ -374,8 +390,10 @@ func (d *drafter) build() error {
 		if d.raw {
 			row.Set("reference", canon.NewString("structural"))
 		}
+		d.sayWho(row, c)
 		d.rows = append(d.rows, row)
 	}
+	d.toldThicknesses()
 	for _, question := range d.spec.Questions {
 		d.rows = append(d.rows, object("kind", "note", "note", question, "question", true))
 	}
@@ -604,7 +622,7 @@ func (d *drafter) heights() string {
 func (d *drafter) levels() {
 	for i := 1; i < len(d.order); i++ {
 		low, high := d.order[i-1], d.order[i]
-		d.row(d.sigma(), "kind", "level_transfer", "from", "s-"+low.ID, "to", "s-"+high.ID,
+		d.value(says(low.Stated, "elevation") || says(high.Stated, "elevation"), "kind", "level_transfer", "from", "s-"+low.ID, "to", "s-"+high.ID,
 			"value", high.Elevation-low.Elevation, "datum", d.heights())
 	}
 	for _, s := range d.order {
@@ -613,13 +631,13 @@ func (d *drafter) levels() {
 			value *float64
 		}{{"floor_build_up", s.FloorBuildUp}, {"ceiling_build_up", s.CeilingBuildUp}, {"slab_thickness", s.SlabThickness}} {
 			if p.value != nil {
-				d.row(d.sigma(), "kind", "dimension", "target", "s-"+s.ID, "param", p.name, "value", *p.value)
+				d.value(says(s.Stated, p.name), "kind", "dimension", "target", "s-"+s.ID, "param", p.name, "value", *p.value)
 			}
 		}
 	}
 }
 
-func (d *drafter) point(storey, id, kind string, at plane.P2, on []string) {
+func (d *drafter) point(storey, id, kind string, at plane.P2, on []string, told bool) {
 	node := object("id", id, "kind", kind)
 	if on != nil {
 		node.Set("on", value(on))
@@ -627,7 +645,7 @@ func (d *drafter) point(storey, id, kind string, at plane.P2, on []string) {
 	d.points[storey] = append(d.points[storey], node)
 	at = plane.P2{plane.R1(at[0]) + 0, plane.R1(at[1]) + 0}
 	d.placed[id] = at
-	d.row(d.sigma(), "kind", "coordinate", "at", id, "value", []float64{at[0], at[1]})
+	d.value(told, "kind", "coordinate", "at", id, "value", []float64{at[0], at[1]})
 }
 
 func (d *drafter) assume(relation string, target *canon.Node, pairs ...any) {
@@ -645,14 +663,14 @@ func (d *drafter) storey(s *storey, outline *ring) {
 	d.drafted[id] = out
 	if outline != nil {
 		for i, p := range outline.points {
-			d.point(id, p, "outline", outline.finished[i], nil)
+			d.point(id, p, "outline", outline.finished[i], nil, outline.told)
 			out.outline = append(out.outline, canon.NewString(p))
 		}
 	}
 	for _, spec := range s.Rooms {
 		r := d.rooms["r-"+spec.ID].ring
 		for i, p := range r.points {
-			d.point(id, p, "corner", r.finished[i], nil)
+			d.point(id, p, "corner", r.finished[i], nil, r.told)
 		}
 		ceiling := cmp.Or(spec.Ceiling, "level")
 		props := object(drawnBy, drawing)
@@ -669,7 +687,11 @@ func (d *drafter) storey(s *storey, outline *ring) {
 		d.assume("level", object("room", r.id, "surface", "floor"), "to", id)
 		height := cmp.Or(spec.ClearHeight, s.ClearHeight)
 		if ceiling != "none" && height != nil {
-			d.row(d.sigma(), "kind", "clear_height", "at", r.points[0], "value", *height, "datum", d.heights())
+			stated := s.Stated
+			if spec.ClearHeight != nil {
+				stated = spec.Stated
+			}
+			d.value(says(stated, "clear_height"), "kind", "clear_height", "at", r.points[0], "value", *height, "datum", d.heights())
 		}
 		if ceiling == "level" {
 			d.assume("level", object("room", r.id, "surface", "ceiling"))
@@ -840,9 +862,11 @@ func (d *drafter) opening(storey string, spec *opening) *canon.Node {
 	if (along[0] > along[1]) != (c[h.axis] < a[h.axis]) {
 		along[0], along[1] = along[1], along[0]
 	}
+	from, till := d.wayTo(axes[h.axis], spec.Span[0]), d.wayTo(axes[h.axis], spec.Span[1])
+	told := r.told || from != till || from != r.ways[i][h.axis] // its width, or how far from the corner it lies
 	jambs := make([]string, 2)
 	for n, at := range along {
-		jambs[n] = d.jamb(storey, r, i, h.axis, at, "p-"+spec.ID+"-j"+strconv.Itoa(n+1))
+		jambs[n] = d.jamb(storey, r, i, h.axis, at, "p-"+spec.ID+"-j"+strconv.Itoa(n+1), told)
 	}
 	for n, p := range jambs {
 		for _, s := range spec.Span {
@@ -896,21 +920,21 @@ func (d *drafter) opening(storey string, spec *opening) *canon.Node {
 	if upper != nil {
 		entry.Set("continues_in", value(upper))
 	}
-	d.row(d.sigma(), "kind", "dimension", "target", id, "param", "height", "value", spec.Height, "reference", reference)
+	d.value(says(spec.Stated, "height"), "kind", "dimension", "target", id, "param", "height", "value", spec.Height, "reference", reference)
 	sill := spec.Sill
 	if sill == nil && d.heights() == "raw" && spec.Type != "window" {
 		// a door drawn without a sill stands on the raw floor, not on the finished one
 		sill = new(float64)
 	}
 	if sill != nil {
-		d.row(d.sigma(), "kind", "dimension", "target", id, "param", "sill_height", "value", *sill,
+		d.value(says(spec.Stated, "sill"), "kind", "dimension", "target", id, "param", "sill_height", "value", *sill,
 			"datum", d.heights(), "reference", reference)
 	}
 	return entry
 }
 
 // jamb returns the point at a place on a side; an existing one when a corner or another jamb is already there.
-func (d *drafter) jamb(storey string, r *ring, i, axis int, at float64, id string) string {
+func (d *drafter) jamb(storey string, r *ring, i, axis int, at float64, id string, told bool) string {
 	n := len(r.points)
 	ends := r.edge(i)
 	a, c := r.finished[i], r.finished[(i+1)%n]
@@ -935,7 +959,7 @@ func (d *drafter) jamb(storey string, r *ring, i, axis int, at float64, id strin
 		}
 	}
 	t := (at - a[axis]) / (c[axis] - a[axis])
-	d.point(storey, id, "opening_edge", a.Add(t, c.Sub(a)), ends)
+	d.point(storey, id, "opening_edge", a.Add(t, c.Sub(a)), ends, told)
 	r.boundary = slices.Insert(r.boundary, k, id)
 	return id
 }
@@ -992,7 +1016,7 @@ func Apply(ctx context.Context, store building.Store, data []byte, where string,
 		return nil, err
 	}
 	spec, d := &sheet{}, &drafter{
-		where: where, marks: map[string]map[string]float64{"x": {}, "y": {}}, atMark: map[[2]string]string{},
+		where: where, ways: map[[2]string]way{}, marks: map[string]map[string]float64{"x": {}, "y": {}}, atMark: map[[2]string]string{},
 		rooms: map[string]located{}, walls: map[string][]*wall{}, points: map[string][]*canon.Node{},
 		placed: map[string]plane.P2{}, drafted: map[string]*storeyNodes{}, vague: map[string]bool{}, unread: map[string]bool{},
 	}
@@ -1036,7 +1060,7 @@ func Apply(ctx context.Context, store building.Store, data []byte, where string,
 		for i, k := range row.Keys {
 			line.Set(k, row.Items[i])
 		}
-		if text(line, "source") == "assumption" {
+		if source := text(line, "source"); source == "assumption" || source == "statement" {
 			line.Delete("instrument")
 		}
 		line.Set("drawing", canon.NewString(spec.Drawing.Number))
@@ -1181,7 +1205,12 @@ func (d *drafter) modelFiles(ctx context.Context, store building.Reader) (map[st
 		for n, x := range layers {
 			id := x.Function + "_" + strconv.Itoa(n+1)
 			parts.Items = append(parts.Items, object("id", id, "function", x.Function, "material", x.Material))
-			d.row(2, "kind", "dimension", "target", "b-"+kind.ID+"/"+id, "param", "thickness", "value", x.Thickness)
+			pairs := []any{"kind", "dimension", "target", "b-" + kind.ID + "/" + id, "param", "thickness", "value", x.Thickness}
+			if says(kind.Stated, "thickness") && (kind.Layers != nil || x.Function == "structure") {
+				d.value(true, pairs...)
+			} else {
+				d.row(2, pairs...)
+			}
 		}
 		ups = append(ups, object("id", "b-"+kind.ID, "name", cmp.Or(kind.Name, kind.ID), "layers", parts))
 	}

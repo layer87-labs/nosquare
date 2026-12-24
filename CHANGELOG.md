@@ -22,6 +22,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - **What lies here:** where the ground of a plot cannot be shown, for example because it has more than 500 points, the page says so and opens the lists instead of asking for a tap. A tap from far away is shown with its real uncertainty, no longer with ± 100 m at most.
 - Computing a large building takes about 40 MB less memory on the server. The office example came within a few MB of the limit, and a change of it failed (`E_DERIVE_MEMORY`). Changes of a building of this size still come close to the limit: whoever has one should set `NOSQUARE_DERIVE_MEMORY_BYTES` to 301989888 and give the container 60 MB more for each worker. Whoever builds the program should set `CGO_ENABLED=0`, as the releases do: linked with C it needs more memory, and the server refuses the office example.
 - Mistakes in the sheet of a drawing (`nosquare draft`, `enter_plan`) are named together, no longer one stage after the other: format, marks, rooms, openings and types. What only follows from another mistake is not named.
+- The sheet of a drawing can say that a single value was stated by a person and not read off the plan (`stated`). It and the rooms that depend on it then count as told.
 
 ## 0.8.0 — 2026-12-24
 
