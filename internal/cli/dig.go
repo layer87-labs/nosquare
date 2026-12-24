@@ -5,7 +5,6 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -166,10 +165,13 @@ func (a *app) digLines(x dig.Answer, g *geometry.Geometry) []string {
 func (a *app) digNames(g *geometry.Geometry, x dig.Answer) map[string]string {
 	lang, names, nodes := a.lang, map[string]string{}, map[string]string{}
 	found := func(id string) { names[id] = a.t("found line %s", strings.TrimPrefix(id, "found-")) }
-	for _, b := range slices.Concat(x.Found, x.Passing) {
+	for _, b := range x.Found {
 		if b.Kind == dig.Found {
 			found(b.ID)
 		}
+	}
+	for _, b := range x.Passing {
+		found(b.ID)
 	}
 	for _, u := range x.Unplaced {
 		if u.Kind == dig.Found {

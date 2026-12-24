@@ -117,8 +117,10 @@ export function passing(model: Model, at: ArrayLike<number>, listed: Buried[], r
   const seen = new Map<string, number>();
   for (const f of model.geo.site?.found ?? []) {
     if (listed.some((x) => x.id === f.id)) continue;
+    // Listed by the way it probably takes between the spots, but told by where it was seen.
+    const way = closest(model, { id: f.id, polyline: [f.spots[0], ...f.spots], ground: [f.ground[0], ...f.ground], state: 'existing' }, at)!.distance;
     const distance = Math.min(...f.spots.map((p) => Math.hypot(p[0] - at[0], p[1] - at[1])));
-    if (distance <= reach) seen.set(f.id, Math.min(distance, seen.get(f.id) ?? Infinity));
+    if (way <= reach) seen.set(f.id, Math.min(distance, seen.get(f.id) ?? Infinity));
   }
   return [...seen].map(([id, distance]) => ({ id, distance })).sort((a, b) => a.distance - b.distance);
 }

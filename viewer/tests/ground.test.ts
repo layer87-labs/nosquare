@@ -61,6 +61,9 @@ describe('the ground', () => {
     expect(passing(seen, [5000, -7400], around(seen, [5000, -7400]))).toEqual([]);
     expect(passing(seen, [5000, -10000], [])).toEqual([{ id: 'found-1', distance: 3000 }]);
     expect(passing(seen, [5000, -17500], [])).toEqual([]);
+    const far = { id: 'found-2', kind: 'pipe', spots: [[-15000, 5000, 0], [15000, 5000, 0]], ground: [ground[0], ground[0]] };
+    const two = new Model({ ...model.geo, site: { ...model.geo.site!, found: [far, { ...far, spots: [[0, 20000, 0]], ground }] } } as typeof model.geo);
+    expect(passing(two, [0, 0], []).map((x) => [x.id, Math.round(x.distance)])).toEqual([['found-2', 15811]]);
   });
   it('never lists the part of a line inside the house', () => {
     const inside = line('g-power-gate').polyline[1];
