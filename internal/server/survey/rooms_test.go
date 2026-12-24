@@ -155,6 +155,36 @@ func TestRoomThatDoesNotFit(t *testing.T) {
 	}
 }
 
+// A wall whose thickness was measured keeps it, whatever somebody types for the new room.
+func TestRoomBehindAMeasuredWall(t *testing.T) {
+	p := pool(usual())
+	files := example(t, "terraced-house")
+	storey := ""
+	before, err := p.Derive(t.Context(), "ada", Input{Files: files})
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := derived(t, before)
+	for _, r := range old.Rooms {
+		if r.ID == "r-bath" {
+			storey = r.Storey
+		}
+	}
+	_, after, err := roomBy(t, p, files, `{"storey":"`+storey+`","name":"New","width":1500,"depth":1500,"height":2300,"outer":240,"beside":"r-bath","wall":"1-2","between":150}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := map[string]geometry.Point{}
+	for _, x := range derived(t, after).Points {
+		at[x.ID] = *x
+	}
+	for _, x := range old.Points {
+		if y := at[x.ID]; x.X != nil && y.X != nil && math.Hypot(*x.X-*y.X, *x.Y-*y.Y) > 10 { // corners there are known to 55 mm
+			t.Errorf("%s has moved by %.0f mm", x.ID, math.Hypot(*x.X-*y.X, *x.Y-*y.Y))
+		}
+	}
+}
+
 // A door that no longer fits into its wall shows only in the result.
 func TestRoomNeverPushesADoorOutOfItsWall(t *testing.T) {
 	_, _, err := roomBy(t, pool(usual()), example(t, "terraced-house"), `{"storey":"s-ground","name":"New","width":2000,"depth":1500,"height":2300,"outer":300,"beside":"r-kitchen","wall":"1-2","between":150}`)

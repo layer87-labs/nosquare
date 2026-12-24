@@ -50,7 +50,10 @@ type Geometry struct {
 	Site         *Site          `json:"site,omitempty"`
 	// Found are cables and pipes that somebody came across. They are not derived from measurements: whoever shows or
 	// draws a building attaches them, and derived/geometry.json never holds them.
-	Found     []*Found                                `json:"found,omitempty"`
+	Found []*Found `json:"found,omitempty"`
+	// FoundUnplaced are the places in rooms at which such a line was seen and that nobody can draw yet.
+	FoundUnplaced []FoundUnplaced `json:"found_unplaced,omitempty"`
+
 	Types     map[string]registry.Description         `json:"types"`
 	Materials map[string]registry.MaterialDescription `json:"materials"`
 
@@ -546,6 +549,15 @@ type Found struct {
 	OpenStart bool          `json:"open_start"`
 	OpenEnd   bool          `json:"open_end"`
 	Points    []*FoundPoint `json:"points"`
+}
+
+// FoundUnplaced is a found line in a room whose wall, or the distance along it, is not known.
+type FoundUnplaced struct {
+	ID       string `json:"id"`
+	Number   int    `json:"number"`
+	Storey   string `json:"storey"`
+	Room     string `json:"room"`
+	RoomName string `json:"room_name"`
 }
 
 // FoundPoint is a place where a found line was seen, or the node where it is known to end.

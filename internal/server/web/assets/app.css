@@ -226,6 +226,11 @@ a.line[aria-current=true] { border-color: var(--accent); background: var(--hover
 .options + .hint { margin-top: 8px; }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 legend { padding: 0 0 6px; font-size: 14px; font-weight: 500; }
+.boxed { padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
+.boxed > legend { float: left; width: 100%; font-weight: 600; }
+.boxed > legend + * { clear: both; }
+/* one door or window more at a time; one that was opened stays */
+.more:not([open]) ~ .more:not([open]) { display: none; }
 
 /* What to do with a building: three ways first, the rest as links. */
 .ways { display: grid; gap: 10px 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }

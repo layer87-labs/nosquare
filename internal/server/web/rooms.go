@@ -25,8 +25,7 @@ type roomData struct {
 	Shared   bool // Beside is on the same storey, so they share a wall
 	Between  int  // cm, what the form begins with
 	Outer    int
-	Rows     []int // of doors and windows
-	MoreRows []int
+	More     []int // doors and windows after the first, one at a time
 }
 
 func (s *Server) roomPage(w http.ResponseWriter, r *http.Request, c *call) error {
@@ -47,7 +46,7 @@ func (s *Server) roomPage(w http.ResponseWriter, r *http.Request, c *call) error
 	if err := json.Unmarshal(result.Answer, &page); err != nil {
 		return err
 	}
-	data := roomData{Building: b, Storeys: page.Storeys, First: true, Between: 12, Outer: 30, Rows: []int{1, 2}, MoreRows: []int{3, 4, 5, 6}, Beside: drawRoom(page.Room)}
+	data := roomData{Building: b, Storeys: page.Storeys, First: true, Between: 12, Outer: 30, More: []int{2, 3, 4, 5, 6}, Beside: drawRoom(page.Room)}
 	for _, storey := range page.Storeys {
 		data.First = data.First && len(storey.Rooms) == 0
 		if storey.ID == q.Get("storey") {

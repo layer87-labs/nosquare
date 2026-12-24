@@ -635,6 +635,7 @@ func (m *Model) planDrawing(storey string, scale float64, markers []Marker) *dra
 	if len(p.used) > 0 {
 		d.blocks = []*Canvas{m.materialLegend(p.used)}
 	}
+	d.notes = append(m.lostLines(storey), m.leftOut()...)
 	return d
 }
 

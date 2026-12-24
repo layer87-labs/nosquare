@@ -218,6 +218,8 @@ Physical backups with write-ahead logs (CloudNativePG, pgBackRest) work as well;
 
 **Rollback:** set the old digest again. One release back always works, because migrations of a release keep what the one before needs. There are no migrations backwards; further back means restoring a backup. Results of the computation belong to a version of the core and are computed again on demand.
 
+**From 0.4.0 to 0.4.1:** nothing to do; the same holds for the way back.
+
 **From 0.3.0 to 0.4.0:** no setting has to change and there is no migration. Results and drawings are computed again the first time somebody opens a building, which takes seconds. Where people ask for access (`NOSQUARE_REGISTRATION=request`), the addresses in `NOSQUARE_ADMIN_EMAILS` now get a mail about new requests, once a day at most; it counts towards the mails of the instance per day. A rollback to 0.3.0 loses nothing: rooms and distribution boards entered in the browser are ordinary versions, and 0.3.0 shows them. AI clients see the changed descriptions of the tools after they have connected again.
 
 **From 0.2.0 to 0.3.0:** no setting has to change and there is no migration. Results are computed again the first time somebody opens a building, which takes seconds. After a rollback to 0.2.0, distribution boards, found lines and the plot are not shown but stay in the versions. A building with devices or lines standing outside is refused by 0.2.0 ("The files do not fit together"); nothing is lost, and it opens again with 0.3.0. A building downloaded from 0.3.0 and uploaded to 0.2.0 loses its boards, found lines and plot; the page names the files that were not kept. AI clients see the new tools after they have connected again.

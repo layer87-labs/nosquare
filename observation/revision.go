@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 )
 
@@ -30,7 +31,8 @@ func NotSuperseded(rows []*Observation) []*Observation {
 	return without(rows, replaced)
 }
 
-// Repeated are the ids of rows that replace a survey value and give the same again, within what a tape can tell.
+// Repeated are the ids of rows that replace a survey value and give the same again, within what a tape can tell. A row
+// that brings a new note to the very same value corrects the entry; nobody has measured again.
 func Repeated(rows []*Observation) map[string]bool {
 	byID := map[string]*Observation{}
 	for _, o := range rows {
@@ -39,7 +41,7 @@ func Repeated(rows []*Observation) map[string]bool {
 	result := map[string]bool{}
 	for _, o := range rows {
 		old := byID[o.Supersedes]
-		if old != nil && old.Provenance() == Survey && o.Provenance() == Survey && len(o.Value) == 1 && len(old.Value) == 1 &&
+		if old != nil && !(o.Note != "" && o.Note != old.Note && slices.Equal(o.Value, old.Value)) && old.Provenance() == Survey && o.Provenance() == Survey && len(o.Value) == 1 && len(old.Value) == 1 &&
 			o.subject() == old.subject() && math.Abs(o.Value[0]-old.Value[0]) <= max(5, 2*math.Hypot(o.Sigma, old.Sigma)) {
 			result[o.ID] = true
 		}

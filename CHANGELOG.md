@@ -2,6 +2,15 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## 0.4.1 (2026-12-24)
+
+Corrections only.
+
+- Found lines in a room that is only half measured are in the floor plan where their wall is known. Where it is not, the plan names them and warns that there are more lines. Before, they were missing without a word.
+- A storey whose height nobody knows is named on the drawings that leave it out. A stair to such a storey no longer keeps every drawing from being made.
+- Room by hand: each door and window has its own frame, and the next one appears when it is asked for. Beside a wall whose thickness was measured, the measured one counts and not the one typed.
+- Correcting only the note of a measurement no longer counts as measuring twice, which had put the value last among those to repeat.
+
 ## 0.4.0 (2026-12-24)
 
 The browser is enough: measure rooms, fill distribution boards and look up what lies in the ground without an AI client. The format of a building is the same. What a server has to do stands in [Upgrade and rollback](docs/operations.md#upgrade-and-rollback).

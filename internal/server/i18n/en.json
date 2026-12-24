@@ -717,7 +717,7 @@
   "rooms.opening_height": "Height (cm)",
   "rooms.sill": "Sill height (cm)",
   "rooms.along": "From the left (cm)",
-  "rooms.more_openings": "More doors and windows",
+  "rooms.more_openings": "One more door or window",
   "rooms.l_shape": "L-shaped room",
   "rooms.corner": "Which corner is missing?",
   "rooms.no_corner": "None",

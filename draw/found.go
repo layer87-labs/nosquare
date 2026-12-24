@@ -90,3 +90,17 @@ func (p *plan) foundLines() {
 		p.place(spots, lettering{style: style, mask: true, apart: true})
 	}
 }
+
+// lostLines is the note about the found lines of a storey whose place is not known.
+func (m *Model) lostLines(storey string) []string {
+	var lines []string
+	for _, f := range m.g.FoundUnplaced {
+		if f.Storey == storey {
+			lines = append(lines, m.t.word["found"]+" "+strconv.Itoa(f.Number)+" ("+f.RoomName+")")
+		}
+	}
+	if len(lines) == 0 {
+		return nil
+	}
+	return []string{m.t.fill("found_lost", "lines", strings.Join(lines, ", "))}
+}

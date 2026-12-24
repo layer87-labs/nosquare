@@ -385,6 +385,8 @@ export interface Geometry {
   site?: Site;
   /** Cables and pipes of which only a part is known; only in a geometry made for showing. */
   found?: Found[];
+  /** Places in rooms at which such a line was seen and that nobody can draw yet. */
+  found_unplaced?: { id: string; number: number; storey: string; room: string; room_name: string }[];
   types: Record<string, TypeInfo>;
   /** Since 1.1, by the text used as `material`. */
   materials: Record<string, MaterialInfo>;

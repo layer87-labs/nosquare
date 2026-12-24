@@ -13,7 +13,9 @@ import (
 	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/check"
 	"github.com/layer87-labs/nosquare/fault"
+	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/plane"
+	"github.com/layer87-labs/nosquare/observation"
 	"github.com/layer87-labs/nosquare/storage"
 )
 
@@ -254,6 +256,16 @@ func (j *job) roomOrigin(ctx context.Context, now *state, a *RoomArgs) (origin, 
 	i := slices.IndexFunc(sketch.Walls, func(w RoomWall) bool { return w.Wall == a.Wall })
 	if i < 0 {
 		return origin, u, fault.New(fault.Usage, a.Beside, "choose the wall of %s that the new room is behind", sketch.Name)
+	}
+	ends := sketch.Walls[i].points
+	for _, w := range now.result.Geometry.Walls {
+		mine := func(f geometry.WallFace) bool {
+			return f.Room != nil && *f.Room == a.Beside && slices.Contains(f.Points, ends[0]) && slices.Contains(f.Points, ends[1])
+		}
+		// what was measured on that wall is worth more than what somebody types for the new room
+		if t := w.Thickness; slices.ContainsFunc(w.Faces, mine) && t.Determined && t.Provenance == observation.Survey && t.Max-t.Min < 20 {
+			a.Between = t.Mean
+		}
 	}
 	p, q := sketch.Ring[i], sketch.Ring[(i+1)%len(sketch.Ring)]
 	u = plane.Unit(p, q)

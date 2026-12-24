@@ -35,3 +35,28 @@ func TestLocate(t *testing.T) {
 		t.Errorf("%v: %.0f from the anchor, %.0f from the other end of %.0f", p, a, c, wall)
 	}
 }
+
+// A line in a room that is only half measured is shown where the wall is known, and named where it is not.
+func TestAttachInAHalfMeasuredRoom(t *testing.T) {
+	h := houses.Example(t, "detached-house")
+	h.DropLines("observations/plan.jsonl", `"at": "p-kitchen-2"`)
+	b, r := h.Derive()
+	along := 1200.0
+	seen := func(from, to string) building.Spot {
+		return building.Spot{Room: "r-kitchen", Edge: []string{from, to}, Anchor: from, Along: &along}
+	}
+	b.Found = []*building.Found{{ID: "found-7", Kind: "cable", Live: "unknown", Spots: []building.Spot{seen("p-kitchen-4", "p-kitchen-3"), seen("p-kitchen-2", "p-kitchen-3")}}}
+	for _, room := range r.Geometry.Rooms {
+		if room.ID == "r-kitchen" {
+			t.Fatal("the kitchen is known after all")
+		}
+	}
+	board.Attach(b, r)
+	if got := r.Geometry.Found; len(got) != 1 || len(got[0].Points) != 1 || got[0].Points[0].Storey != "s-ground" {
+		t.Errorf("%+v", got)
+	}
+	want := geometry.FoundUnplaced{ID: "found-7", Number: 7, Storey: "s-ground", Room: "r-kitchen", RoomName: "Kitchen"}
+	if got := r.Geometry.FoundUnplaced; len(got) != 1 || got[0] != want {
+		t.Errorf("%+v", got)
+	}
+}

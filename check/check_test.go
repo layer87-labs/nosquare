@@ -313,9 +313,15 @@ func TestAValueMeasuredTwiceIsNotRepeatedFirst(t *testing.T) {
 	if got := first(); got != "o-test-1" {
 		t.Errorf("%q first, want o-test-1", got)
 	}
-	wrong["value"], wrong["supersedes"] = 6922, "o-test-1"
+	wrong["note"], wrong["supersedes"] = "behind the shelf", "o-test-1"
 	h.Add(wrong)
-	if got := first(); got == "" || got == "o-test-2" {
+	if got := first(); got != "o-test-2" {
+		t.Errorf("%q first: only the note was corrected", got)
+	}
+	delete(wrong, "note")
+	wrong["value"], wrong["supersedes"] = 6922, "o-test-2"
+	h.Add(wrong)
+	if got := first(); got == "" || got == "o-test-3" {
 		t.Errorf("%q first: it was measured twice", got)
 	}
 }

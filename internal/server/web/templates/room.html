@@ -1,4 +1,4 @@
-{{define "opening"}}{{$n := index . 0}}{{$v := index . 1}}<fieldset><legend>{{$v.T "rooms.opening" "number" (print $n)}}</legend>
+{{define "opening"}}{{$n := index . 0}}{{$v := index . 1}}<fieldset class="boxed"><legend>{{$v.T "rooms.opening" "number" (print $n)}}</legend>
   <div class="filter lengths"><label>{{$v.T "rooms.kind"}} <select name="kind{{$n}}"><option value="window">{{$v.T "rooms.window"}}</option><option value="door">{{$v.T "rooms.door"}}</option><option value="passage">{{$v.T "rooms.passage"}}</option></select></label>
     <label>{{$v.T "rooms.in_wall"}} <select name="in{{$n}}"><option value="a">A</option><option value="b">B</option><option value="c">C</option><option value="d">D</option></select></label></div>
   <div class="filter lengths"><label>{{$v.T "rooms.opening_width"}} <input name="width{{$n}}" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off"></label>
@@ -37,8 +37,8 @@
       <p class="hint">{{if .Data.Shared}}{{.T "rooms.letters_shared" "room" .Data.Beside.RoomName}}{{else}}{{.T "rooms.letters"}}{{end}} {{.T "rooms.lengths_hint"}}</p></fieldset>
     <details class="choice"><summary>{{.T "rooms.openings"}}</summary>
       <p class="hint">{{.T "rooms.openings_hint"}}</p>
-      {{range .Data.Rows}}{{template "opening" ($.With .)}}{{end}}
-      <details class="choice"><summary>{{.T "rooms.more_openings"}}</summary>{{range .Data.MoreRows}}{{template "opening" ($.With .)}}{{end}}</details></details>
+      {{template "opening" ($.With 1)}}
+      {{range .Data.More}}<details class="choice more"><summary>{{$.T "rooms.more_openings"}}</summary>{{template "opening" ($.With .)}}</details>{{end}}</details>
     <details class="choice"><summary>{{.T "rooms.l_shape"}}</summary>
       <label>{{.T "rooms.corner"}} <select name="corner"><option value="">{{.T "rooms.no_corner"}}</option><option value="ab">A – B</option><option value="bc">B – C</option><option value="cd">C – D</option><option value="da">D – A</option></select></label>
       <div class="filter lengths"><label>{{.T "rooms.cut_width"}} <input name="cut_width" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off"></label>
