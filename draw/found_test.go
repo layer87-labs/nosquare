@@ -210,3 +210,49 @@ func TestStoreyWithOnlyAHalfMeasuredRoomIsNamed(t *testing.T) {
 		t.Errorf("the notes lack the found line: %s", notes)
 	}
 }
+
+// A storey on which only the corners of a room are named is in the geometry without the room. Its plan says so in letters
+// that can be read, also beside the marks and posts that are drawn there, and the drawings of the whole house name it.
+func TestStoreyWithoutAnOutlineIsNamedOnEveryDrawing(t *testing.T) {
+	g := load(t, "detached-house")
+	loft, room := "Loft", "r-loft"
+	up := &geometry.Storey{ID: "s-loft", Named: building.Named{Name: &loft}, Order: 2, Elevation: geometry.Quantity{Value: new(5600.0)}}
+	g.Storeys = append(g.Storeys, up)
+	g.Points = append(g.Points, &geometry.Point{ID: "p-loft-1", Kind: "corner", Storey: &up.ID, Room: &room})
+	g.FoundUnplaced = []geometry.FoundUnplaced{{ID: "found-3", Number: 3, Storey: up.ID, Room: room, RoomName: loft}}
+	const line, left = "whose place has not been measured yet: Found 3 (Loft).", "Not drawn because the outline is not known yet: Loft."
+	for _, kind := range []string{"plan", "section", "elevation"} {
+		r := Request{Types: []string{kind}, Scale: 50}
+		if kind == "plan" {
+			r.Storey = up.ID
+		}
+		if notes := notesOf(t, g, r); !strings.Contains(notes, line) || !strings.Contains(notes, left) {
+			t.Errorf("%s: %s", kind, notes)
+		}
+	}
+	up.Elevation = geometry.Quantity{} // as when a storey is new: there is no sheet for it, so all others name its lines
+	for _, kind := range []string{"plan", "section", "elevation"} {
+		notes := notesOf(t, g, Request{Types: []string{kind}, Scale: 50})
+		if !strings.Contains(notes, line) || !strings.Contains(notes, "Not drawn because the height is not known: Loft.") {
+			t.Errorf("%s without the height: %s", kind, notes)
+		}
+	}
+	up.Elevation = geometry.Quantity{Value: new(5600.0)}
+	for _, scale := range []float64{50, 100} {
+		sheet := sheets(t, modelOf(t, g, "en", 0), Request{Types: []string{"plan"}, Storey: up.ID, Scale: scale})[0]
+		marks, found := 0, false
+		for _, x := range sheet.Drawing.Flat() {
+			if x.Look().Layer == "A-SECTION-MARK" {
+				marks++
+			}
+			if text, ok := x.(Text); ok && text.Value == "Not drawn: the outline of this storey is not known yet." {
+				if found = true; text.Height < 1.8*scale {
+					t.Errorf("1:%g: letters of %.2f mm on paper", scale, text.Height/scale)
+				}
+			}
+		}
+		if marks == 0 || !found {
+			t.Errorf("1:%g: %d section marks, note %t", scale, marks, found)
+		}
+	}
+}
