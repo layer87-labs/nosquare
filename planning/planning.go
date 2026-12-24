@@ -49,6 +49,7 @@ type Line struct {
 	Name    string   `json:"name,omitempty"`
 	Size    *float64 `json:"size,omitempty" jsonschema:"diameter or cross-section as for this type of line"`
 	Conduit string   `json:"conduit,omitempty" jsonschema:"the empty conduit it goes into"`
+	Clear   []string `json:"clear,omitempty" jsonschema:"when drawing again: name, size or conduit to empty; fields left out are kept"`
 	From    End      `json:"from"`
 	Via     []Place  `json:"via,omitempty" jsonschema:"the points on the way, in order"`
 	To      End      `json:"to"`
@@ -579,22 +580,30 @@ func (e *editor) line(l *Line, done *Done) error {
 	}
 	id := l.ID
 	segment := map[string]any{}
+	file := ""
+	// the system the file belongs to, if a line of this type can be part of it
+	fits := func(name string) bool {
+		kind := text(e.roots[name].Get("system"), "type")
+		return kind == trade.system || l.System == "" && slices.Contains(Systems(l.Type), kind)
+	}
 	if id != "" {
 		old := e.segment(id)
 		if old == nil || old.State != building.Planned {
 			return fault.New(fault.Ref, id, "there is no planned line of this id")
 		}
-		_, object, err := e.find("segments", id)
+		name, object, err := e.find("segments", id)
 		if err != nil || object == nil {
 			return cmp.Or(err, error(fault.New(fault.Ref, id, "there is no planned line of this id")))
 		}
 		segment, _ = object.Any().(map[string]any)
+		if fits(name) { // drawn again, the line stays where it is
+			file, trade.system = name, text(e.roots[name].Get("system"), "type")
+		}
 		if err := e.dropLine(old, []string{l.From.Node, l.To.Node}, map[string]bool{old.ID: true}, true, &Done{}); err != nil {
 			return err
 		}
 	}
 	// the line belongs to the system of the end that is there, so that it is part of it once it is built
-	file := ""
 	for _, end := range []End{l.From, l.To} {
 		if end.Node == "" || file != "" {
 			continue
@@ -603,11 +612,8 @@ func (e *editor) line(l *Line, done *Done) error {
 		if err != nil {
 			return err
 		}
-		if name != "" {
-			root := e.roots[name]
-			if text(root.Get("system"), "type") == trade.system {
-				file = name
-			}
+		if name != "" && fits(name) {
+			file, trade.system = name, text(e.roots[name].Get("system"), "type")
 		}
 	}
 	var err error
@@ -666,6 +672,20 @@ func (e *editor) line(l *Line, done *Done) error {
 	if l.Conduit != "" {
 		props["site.conduit"] = l.Conduit
 	}
+	for _, field := range l.Clear {
+		switch field {
+		case "name":
+			delete(segment, "name")
+			delete(segment, "names")
+		case "size":
+			delete(props, "core.size")
+		case "conduit":
+			delete(props, "site.conduit")
+		default:
+			return fault.New(fault.Usage, "clear", "only name, size and conduit can be emptied")
+		}
+	}
+	delete(segment, "props")
 	if len(props) > 0 {
 		segment["props"] = props
 	}

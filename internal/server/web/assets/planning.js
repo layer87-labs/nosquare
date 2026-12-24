@@ -195,6 +195,7 @@ if (root) {
     const request = d.mode === 'device'
       ? { type: d.type, name: d.name, ...place(d.points[0]) }
       : { id: d.id || undefined, type: d.type, system: d.system || undefined, name: d.name, conduit: d.conduit,
+        clear: d.id ? ['name', 'size', 'conduit'].filter((k) => d[k] === '') : undefined,
         size: d.size === '' ? undefined : Number(d.size.replace(',', '.')),
         from: end(d.points[0], d.startType), via: d.points.slice(1, -1).map(place), to: end(d.points.at(-1), d.endType) };
     form.elements.do.value = d.mode;
@@ -259,7 +260,11 @@ if (root) {
 
   root.append(el('div', { class: 'floors' }), svg, tools);
   try {
-    if (data.saved) sessionStorage.removeItem(kept);
+    if (data.saved) {
+      sessionStorage.removeItem(kept);
+      // once is enough: loaded again from this address, a later draft that was refused must not be thrown away
+      history.replaceState(null, '', location.pathname);
+    }
     const before = write && JSON.parse(sessionStorage.getItem(kept));
     if (before?.draft && floors[before.at]) ({ at, draft } = before);
   } catch { /* storage is off or holds nothing usable */ }

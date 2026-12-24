@@ -304,3 +304,37 @@ func segments(b *building.Building) (all []*building.Segment) {
 	}
 	return all
 }
+
+func TestAPipeStaysInItsSystem(t *testing.T) {
+	files := house(t)
+	system := func(f map[string][]byte, id string) string {
+		b, _ := derive(t, f)
+		for _, s := range b.Systems {
+			if slices.ContainsFunc(s.Segments, func(g *building.Segment) bool { return g.ID == id }) {
+				return s.Type
+			}
+		}
+		return ""
+	}
+	pipe := planning.Line{Type: "plumb:pipe", System: "plumb:hot_water", Name: "to the sink",
+		From: planning.End{Place: planning.Place{X: -3000, Y: 1000}}, To: planning.End{Place: planning.Place{X: -4000, Y: 3000}}}
+	planned, done := apply(t, files, planning.Request{Line: &pipe})
+	from, _ := ends(t, planned, done.Created[0])
+
+	again := pipe
+	again.ID, again.System, again.Name, again.Clear = done.Created[0], "", "", []string{"name"}
+	again.From = planning.End{Node: from}
+	redrawn, _ := apply(t, planned, planning.Request{Line: &again})
+	if got := system(redrawn, again.ID); got != "plumb:hot_water" {
+		t.Errorf("drawn again: %q", got)
+	}
+	if strings.Contains(string(redrawn["model/systems/planned-plumb-hot-water.yaml"]), "to the sink") {
+		t.Error("the name was not emptied")
+	}
+
+	branch := planning.Line{Type: "plumb:pipe", From: planning.End{Node: from}, To: planning.End{Place: planning.Place{X: -5000, Y: 1000}}}
+	joined, second := apply(t, planned, planning.Request{Line: &branch})
+	if got := system(joined, second.Created[0]); got != "plumb:hot_water" {
+		t.Errorf("a branch: %q", got)
+	}
+}
