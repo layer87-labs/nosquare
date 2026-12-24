@@ -7,6 +7,14 @@
     for (const viewer of document.querySelectorAll('nosquare-viewer')) viewer.setAttribute('theme', root.dataset.theme);
   };
   apply();
+  // a board that has been saved needs no draft any more
+  if (location.search.includes('saved=')) {
+    try {
+      const sent = sessionStorage.getItem('nosquare.board.sent');
+      if (sent) localStorage.removeItem(sent);
+      sessionStorage.removeItem('nosquare.board.sent');
+    } catch { /* storage is off */ }
+  }
   dark.addEventListener('change', apply);
 
   document.addEventListener('DOMContentLoaded', () => {

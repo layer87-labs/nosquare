@@ -54,11 +54,14 @@ const (
 	ToolBoards = "boards"
 	ToolBoxes  = "boxes" // the same for a page or as a file
 	ToolBoard  = "board" // writes into one
-	ToolDig    = "dig"
-	ToolGround = "dig_page" // the same, also without a place
-	ToolLines  = "found_lines"
-	ToolSeen   = "found_page" // the same, with all a page needs
-	ToolFound  = "found"      // writes one
+	// see boards_form.go: what the form in the browser needs, and what it sends
+	ToolBoardEdit = "board_edit"
+	ToolBoardForm = "board_form"
+	ToolDig       = "dig"
+	ToolGround    = "dig_page" // the same, also without a place
+	ToolLines     = "found_lines"
+	ToolSeen      = "found_page" // the same, with all a page needs
+	ToolFound     = "found"      // writes one
 )
 
 // Tool is one question or change.
@@ -150,6 +153,10 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 		return j.boards(ctx, now)
 	case ToolBoard:
 		return j.board(ctx, now)
+	case ToolBoardEdit:
+		return j.boardEdit(now)
+	case ToolBoardForm:
+		return j.boardForm(ctx, now)
 	case ToolDig, ToolGround:
 		return j.dig(ctx, now)
 	case ToolLines, ToolSeen:

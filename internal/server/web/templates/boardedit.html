@@ -1,0 +1,12 @@
+{{define "head"}}<script type="module" src="{{.Asset "boardedit.js"}}"></script>{{end}}
+{{define "main"}}{{$b := .Data.Building}}<div class="page pile slim">
+<div class="head"><div><h1>{{.T "boardedit.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a> · <a href="/buildings/{{$b.ID}}/boards">{{.T "boards.title"}}</a></p></div></div>
+{{if .Data.Empty}}<section class="card"><p>{{.T "boardedit.no_room"}}</p></section>{{else}}
+<div id="boardedit" data-board="{{.Data.Data}}"></div>
+<noscript><div class="notice"><p>{{.T "boardedit.script"}}</p></div></noscript>
+<form method="post" action="/buildings/{{$b.ID}}/boards/edit" id="boardsave" data-busy="{{.T "boardedit.saving"}}" hidden>
+  <input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="board"><input type="hidden" name="name">
+  <button class="btn primary">{{.T "boardedit.save"}}</button>
+</form>
+<div class="notice"><p>{{.T "boardedit.notice"}}</p></div>{{end}}
+</div>{{end}}
