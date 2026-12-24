@@ -114,7 +114,7 @@ func newPost(t *testing.T, kind string) *post {
 	base, _ := url.Parse("https://house.example.org") // is one
 	c := &config.Config{BaseURL: base, InstanceName: "Test", Limits: config.DefaultLimits}
 	p.outbox = jobs.NewOutbox(jobs.Outbox{Store: p.db.Store, Sender: p, PerDay: 10, Log: obs.NewLogger(io.Discard),
-		Mails: (&obs.Metrics{}).Counter("mails", "", "kind", "result")})
+		Mails: obs.Meter{}.Counter("mails", "mail", "", "kind", "result")})
 	p.messages = &jobs.Messages{Store: p.db.Store, Config: c, Outbox: p.outbox, Log: obs.NewLogger(io.Discard)}
 	for _, person := range [][2]string{{"ada@example.org", "en"}, {"berta@example.org", "de"}, {"boss@example.org", "en"}} {
 		p.as(store.Auth, func(ctx context.Context, tx *store.Tx) error {

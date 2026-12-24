@@ -6,7 +6,7 @@ package product
 const (
 	Name         = "nosquare"  // name of an instance that has no other one, of its cookies and its database connections
 	EnvPrefix    = "NOSQUARE_" // of the settings
-	MetricPrefix = "nosquare_"
+	MetricPrefix = "nosquare."
 )
 
 // What AI clients store. None of it names the product, so that a new name does not break their connections.

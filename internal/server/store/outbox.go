@@ -18,6 +18,9 @@ const (
 	MailRemoved    = "removed"  // an administrator has deleted the account
 )
 
+// MailKinds are all of them.
+var MailKinds = []string{MailSignIn, MailInvitation, MailApproval, MailClosed, MailAccepted, MailRemoved, MessageService, MessageNews}
+
 // Mail is a message that waits in the outbox.
 type Mail struct {
 	ID, Kind, Recipient, Subject, Body, HTML, Language, TraceID string

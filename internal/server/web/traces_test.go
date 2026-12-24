@@ -185,7 +185,7 @@ func TestRefusedMails(t *testing.T) {
 		}
 	}
 	ctx, stop := context.WithCancel(t.Context())
-	outbox := jobs.NewOutbox(jobs.Outbox{Store: i.Store, Sender: answers, Standing: i.auth.Standing, PerDay: 100, Log: obs.NewLogger(i.Log), Mails: i.seen.Counter("mails_refused", "", "kind", "result")})
+	outbox := jobs.NewOutbox(jobs.Outbox{Store: i.Store, Sender: answers, Standing: i.auth.Standing, PerDay: 100, Log: obs.NewLogger(i.Log), Mails: i.seen.Meter.Counter("mails_refused", "mail", "", "kind", "result")})
 	go outbox.Run(ctx)
 	i.settled()
 	stop()

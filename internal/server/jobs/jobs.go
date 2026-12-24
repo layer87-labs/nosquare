@@ -23,7 +23,7 @@ type Outbox struct {
 	Standing func(ctx context.Context, tx *store.Tx, m store.Mail) (Standing, error)
 	PerDay   int // for the whole instance
 	Log      *slog.Logger
-	Mails    *obs.Family // by kind and result
+	Mails    obs.Counter // by kind and result
 
 	// Whether an address has an account decides whether a mail leaves, and nobody may learn that from the time their own
 	// mail takes. So mails do not wait for each other: each one has a slot of its own, which it holds for Hold whether
@@ -75,6 +75,11 @@ const MailsOfTheDay = "mail-instance"
 func NewOutbox(o Outbox) *Outbox {
 	o.wake = make(chan struct{}, 1)
 	o.slots = make(chan struct{}, max(1, o.Parallel))
+	for _, kind := range store.MailKinds {
+		for _, result := range []string{store.MailSent, store.MailDropped, store.MailRefused} {
+			o.Mails.Zero(kind, result)
+		}
+	}
 	return &o
 }
 
@@ -133,7 +138,7 @@ func (o *Outbox) step(ctx context.Context, running *sync.WaitGroup) bool {
 			result = o.send(ctx, *m)
 		}
 		if result != "" {
-			o.Mails.Inc(m.Kind, result)
+			o.Mails.Inc(ctx, m.Kind, result)
 		}
 		pause(ctx, o.Hold-time.Since(begin))
 	})

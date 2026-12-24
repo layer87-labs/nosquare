@@ -4,6 +4,10 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ## Unreleased
 
+- **Breaking for whoever runs a server:** `/metrics` is gone. The server speaks OpenTelemetry and sends metrics and traces to a collector itself, set up with the standard variables such as `OTEL_EXPORTER_OTLP_ENDPOINT`; without one nothing is sent. The metrics have new names, see [Figures](docs/operations.md#figures).
+- How much an instance is used, as counts: accounts in use within 1, 7 and 30 days, accounts with a connected AI client, buildings changed and shared, open invitations. They stand on top of the administration page and are among the metrics. Nothing new is stored about people.
+- A dashboard for Grafana in `deploy/grafana`.
+- The trace id on an error page is always one of the server; an id in a `traceparent` header is no longer taken over.
 - The example office stands on a campus: a plot with six corners, one of them cut off, a car park with charging posts, charging board, trenches and cables, a break area, paths with lights, a bicycle stand, a barrier, trees, and rain water that runs from the roof into an infiltration basin. Three more charging posts are only planned.
 - Rows of parking spaces with their lines, reserved for charging, disabled persons, visitors or delivery. They are counted in the list of quantities.
 - New kinds of things: charging post, infiltration basin, flower meadow, bicycle stand, shade sail and vehicle. New templates: table with benches, bicycle stand, shade sail, barrier and car.

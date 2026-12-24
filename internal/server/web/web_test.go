@@ -26,6 +26,7 @@ import (
 	"github.com/layer87-labs/nosquare/internal/server/mail"
 	"github.com/layer87-labs/nosquare/internal/server/oauth"
 	"github.com/layer87-labs/nosquare/internal/server/obs"
+	"github.com/layer87-labs/nosquare/internal/server/obs/obstest"
 	"github.com/layer87-labs/nosquare/internal/server/store"
 	"github.com/layer87-labs/nosquare/internal/server/survey"
 	"github.com/layer87-labs/nosquare/internal/server/survey/program"
@@ -41,7 +42,7 @@ type instance struct {
 	Log  *safeBuffer
 	mail chan mail.Message
 	auth *auth.Service
-	seen *obs.Metrics
+	seen *obstest.Collector
 
 	clients  *oauth.Fetcher
 	messages *jobs.Messages // moves on with Step only
@@ -78,18 +79,17 @@ func start(t testing.TB, change ...func(*config.Config)) *instance {
 	for _, f := range change {
 		f(&c)
 	}
-	metrics := &obs.Metrics{}
-	i.seen, i.clients = metrics, oauth.NewFetcher()
+	i.seen, i.clients = obstest.New(t), oauth.NewFetcher()
 	log := obs.NewLogger(i.Log)
 	i.auth = &auth.Service{Store: db.Store, Config: c, Rates: auth.RatesOf(c.Limits)}
 	outbox := jobs.NewOutbox(jobs.Outbox{Store: db.Store, Sender: relay(i.mail), Standing: i.auth.Standing, PerDay: c.Limits.MailsPerDay,
-		Log: log, Mails: metrics.Counter("mails", "", "kind", "result")})
+		Log: log, Mails: i.seen.Meter.Counter("mails", "mail", "", "kind", "result")})
 	i.auth.Kick = outbox.Kick
 	i.messages = &jobs.Messages{Store: db.Store, Config: &i.auth.Config, Outbox: outbox, Log: log}
 	limits := survey.LimitsOf(c.Limits)
 	limits.Program = program.Path
-	pool := survey.NewPool(limits, log, metrics)
-	server.Config.Handler = web.New(web.Server{Config: c, Viewer: []byte("export {}"), Store: db.Store, Auth: i.auth, Pool: pool, Clients: i.clients, Log: log, Metrics: metrics})
+	pool := survey.NewPool(limits, log, i.seen.Meter)
+	server.Config.Handler = web.New(web.Server{Config: c, Viewer: []byte("export {}"), Store: db.Store, Auth: i.auth, Pool: pool, Clients: i.clients, Log: log, Meter: i.seen.Meter, Tracer: i.seen.Tracer})
 	server.Config.ErrorLog = slog.NewLogLogger(slog.DiscardHandler, 0)
 	if c.Limits.Stall < time.Second { // tests with slow clients: the kernel must not take a whole file off the server
 		server.Config.ConnState = func(conn net.Conn, state http.ConnState) {
@@ -107,7 +107,7 @@ func start(t testing.TB, change ...func(*config.Config)) *instance {
 	return i
 }
 
-func (i *instance) metrics() string { var b strings.Builder; i.seen.Write(&b); return b.String() }
+func (i *instance) metrics() string { return i.seen.Metrics() }
 
 func (i *instance) count(sql string, args ...any) (n int) {
 	i.t.Helper()
@@ -680,14 +680,13 @@ func TestLogHoldsNothingPersonal(t *testing.T) {
 
 func TestErrorCarriesTheTraceIDOfTheLog(t *testing.T) {
 	i := start(t)
-	r, _ := http.NewRequest("GET", i.URL+"/api/v1/nothing", nil)
-	r.Header.Set("Traceparent", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
-	a := i.browser().do(r)
-	if a.Status != 404 || !strings.Contains(a.Body, `"trace_id":"4bf92f3577b34da6a3ce929d0e0e4736"`) ||
+	a := i.browser().get("/api/v1/nothing")
+	id := a.Header.Get("X-Trace-Id")
+	if a.Status != 404 || len(id) != 32 || !strings.Contains(a.Body, `"trace_id":"`+id+`"`) ||
 		a.Header.Get("Content-Type") != "application/problem+json" {
 		t.Errorf("%d %s", a.Status, a.Body)
 	}
-	if !strings.Contains(i.Log.String(), "4bf92f3577b34da6a3ce929d0e0e4736") {
+	if !strings.Contains(i.Log.String(), `"trace_id":"`+id+`"`) {
 		t.Error("the trace id is not in the log")
 	}
 }

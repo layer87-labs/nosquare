@@ -23,6 +23,8 @@ import (
 	"github.com/layer87-labs/nosquare/internal/server/store"
 	"github.com/layer87-labs/nosquare/internal/server/survey"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // The tools for AI clients. There is no session: every request brings its token and names its building, and the database
@@ -265,13 +267,14 @@ func tool[In, Out any](m *client, server *mcp.Server, name, title, about string,
 	}
 	t := &mcp.Tool{Name: name, Title: title, Description: about, Annotations: hints, InputSchema: m.s.inputs[inputKey{reflect.TypeFor[In](), m.building != ""}]}
 	mcp.AddTool(server, t, func(_ context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
+		trace.SpanFromContext(m.r.Context()).SetAttributes(attribute.String(product.MetricPrefix+"tool", name))
 		out, err := handler(in)
 		if err != nil {
 			problem := m.explain(err)
-			m.s.toolCalls.Inc(name, problem.code)
+			m.s.toolCalls.Inc(m.r.Context(), name, problem.code)
 			return nil, out, problem
 		}
-		m.s.toolCalls.Inc(name, "ok")
+		m.s.toolCalls.Inc(m.r.Context(), name, "ok")
 		return nil, out, nil
 	})
 }
