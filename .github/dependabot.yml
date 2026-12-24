@@ -30,7 +30,8 @@ updates:
       actions: {patterns: ["*"], update-types: [minor, patch]}
   - package-ecosystem: docker
     directory: /
-    schedule: {interval: weekly}
+    # Dependabot knows no security fixes of images, so it looks every day, before the workflow upkeep does
+    schedule: {interval: cron, cronjob: "7 2 * * *"}
     commit-message: {prefix: fix, include: scope}
     ignore:
       - dependency-name: golang # the workflow upkeep changes it together with go.mod
@@ -41,7 +42,7 @@ updates:
     schedule: {interval: monthly}
   - package-ecosystem: docker-compose
     directory: /deploy/compose
-    schedule: {interval: weekly}
+    schedule: {interval: cron, cronjob: "7 2 * * *"}
     groups: {compose: {patterns: ["*"]}}
     ignore:
       - dependency-name: postgres # a new major version needs a dump and restore

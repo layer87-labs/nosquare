@@ -79,7 +79,7 @@ The contract between the core and every view (viewer, drawings, exports). The au
 
 Every object carries `determined` and `provenance`, every measured value `sigma` (1 σ) as well.
 
-- `provenance`: `survey` (measured on site), `plan` (read off a drawing), `assumed`.
+- `provenance`: `survey` (measured on site), `plan` (read off a drawing), `assumed` (or only told).
 - `determined: false`: a measurement is missing. The values are placeholders (e.g. 2500 mm clear height) and a view must show that, for example dashed.
 - A storey whose `elevation` has no value: nobody has measured how high it lies. Heights (`z`) of what is in its rooms fit each other, and nothing else: where they start is a number without meaning. Do not compare them with the ground, the roof or another storey. What does not count from its floor, such as a rafter, a gutter or a window placed on the slope, has a proper height.
 - `measured` on a room that is not determined says what of it was measured on site: `sides` as pairs of corners, `height` true for the clear height, and `missing`, what it takes to determine the room: `sides`, `diagonal`, `openings` (their places along the walls), `height`. Without the key nothing was measured. The corners in `points` say on their own whether the shape is known.
@@ -138,7 +138,17 @@ Home Assistant bindings are deliberately **not** in this file. They stay in `mod
 
 ## Elements
 
-`size` is width, depth, height; for beams run length and cross-section. `position` is the middle of the back side at the bottom, `direction` the unit vector along the width. Beams have an `axis` (middle of the underside), joists a `spacing` and one solid per joist.
+`size` is width, depth, height; for beams run length and cross-section. `provenance` is about the place, `size_provenance` is the weakest source of the measures in `size`, with these exceptions:
+
+| | `size` | what `size_provenance` covers |
+|---|---|---|
+| beams, joists, members | length, width, height | width and height; the length comes from points |
+| roof windows (`on`) | width, length on the slope, usual thickness | width and length |
+| ceiling voids | extent in x and y, height | the height |
+
+Where the height of the underside of a beam comes from is not in this file, nor is the source of the size of devices.
+
+ `position` is the middle of the back side at the bottom, `direction` the unit vector along the width. Beams have an `axis` (middle of the underside), joists a `spacing` and one solid per joist.
 
 Free objects (since 1.3) have an `object`, a key in `objects`, and empty `solids`. The parts of the shape are solids with a colour name (`wood`, `white`, `metal`, ...); x runs along `direction`, y to its left, z up, from `position`. With `u = direction` and `v = (-u.y, u.x)` a point is at `position + x·u + y·v + z`. In Go: `Geometry.ObjectSolids`.
 
