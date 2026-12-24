@@ -148,6 +148,30 @@ func Permanent(err error) bool {
 	return errors.As(err, &reply) && reply.Code >= 500
 }
 
+// ReasonRelay means that the fault is with this server and its relay and not with the address.
+const ReasonRelay = "relay"
+
+// Reason sorts a permanent refusal into what whoever wrote the mail can do about it: address (there is none such), full,
+// unwanted, relay or other. The text of the answer is not passed on; it can name servers and people.
+func Reason(err error) string {
+	var reply *textproto.Error
+	if !errors.As(err, &reply) {
+		return ReasonRelay
+	}
+	class, _, _ := strings.Cut(reply.Msg, " ") // RFC 3463, for example 5.1.1
+	switch {
+	case reply.Code == 530 || reply.Code == 534 || reply.Code == 535 || reply.Code == 538:
+		return ReasonRelay
+	case strings.HasPrefix(class, "5.1."):
+		return "address"
+	case class == "5.2.2" || reply.Code == 552:
+		return "full"
+	case strings.HasPrefix(class, "5.7.") || reply.Code == 554:
+		return "unwanted"
+	}
+	return "other"
+}
+
 // Describe returns what may be logged about a failure. The text of a relay often repeats the address, so only its
 // code is kept.
 func Describe(err error) string {

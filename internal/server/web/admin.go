@@ -344,6 +344,29 @@ type adminLogData struct {
 	pager
 }
 
+type adminMailsData struct {
+	Mails []store.MailRecord
+	pager
+}
+
+func (s *Server) adminMailsPage(w http.ResponseWriter, r *http.Request, c *call) error {
+	var data adminMailsData
+	page := pageNumber(r)
+	if err := s.Store.As(r.Context(), c.actor, func(tx *store.Tx) (err error) {
+		data.Mails, err = tx.MailRecords(r.Context(), stepsPerPage, (page-1)*stepsPerPage)
+		return err
+	}); err != nil {
+		return err
+	}
+	if n := len(data.Mails); n > 0 {
+		data.From, data.All = (page-1)*stepsPerPage+1, int(data.Mails[0].Found)
+		data.To = data.From + n - 1
+	}
+	data.between("/admin/mails", url.Values{}, page, data.To < data.All)
+	s.render(w, c, http.StatusOK, "adminmails", "admin.mail_list", data)
+	return nil
+}
+
 func (s *Server) adminLogPage(w http.ResponseWriter, r *http.Request, c *call) error {
 	var data adminLogData
 	page, more := pageNumber(r), false

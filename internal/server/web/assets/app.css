@@ -37,6 +37,7 @@ code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap:
 .bar nav { display: flex; align-items: center; gap: 2px; }
 .bar nav a, .link { font: inherit; font-size: 14px; color: var(--muted); background: none; border: 0; text-decoration: none; padding: 7px 10px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
 .bar nav a:hover, .link:hover { background: var(--hover); color: var(--fg); }
+.link.small { padding-inline: 0; font-size: 13px; text-decoration: underline; }
 .bar nav a[aria-current] { color: var(--fg); font-weight: 500; }
 .count { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--active); color: var(--on-active); font-size: 12px; line-height: 18px; text-align: center; }
 
@@ -71,6 +72,7 @@ input::placeholder { color: var(--muted); opacity: .6; }
 .rows li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 12px 0; border-top: 1px solid var(--border); }
 .rows li:first-child { border-top: 0; padding-top: 0; }
 .rows li:last-child { padding-bottom: 0; }
+.rows small.bad { color: var(--bad); }
 .rows small { display: block; overflow-wrap: anywhere; }
 .grow { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
 .quote { white-space: pre-wrap; font-size: 14px; margin-top: 6px; padding-left: 10px; border-left: 2px solid var(--border); }

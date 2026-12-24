@@ -1,5 +1,5 @@
 {{define "main"}}<div class="column wide">
-<div class="head"><h1>{{.T "admin.title"}}</h1><a class="btn" href="/admin/log">{{.T "admin.log"}}</a></div>
+<div class="head"><h1>{{.T "admin.title"}}</h1><div class="pair"><a class="btn" href="/admin/mails">{{.T "admin.mail_list"}}</a><a class="btn" href="/admin/log">{{.T "admin.log"}}</a></div></div>
 {{if .Data.Proxied}}<div class="notice bad"><p><strong>{{.T "admin.proxy"}}</strong></p><p>{{.T "admin.proxy_about"}} <code>W_UNTRUSTED_PROXY</code></p></div>{{end}}
 <section class="card">
   <h2>{{.T "admin.state"}}</h2>

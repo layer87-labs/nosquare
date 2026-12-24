@@ -61,9 +61,15 @@
           {{if ne .Role "viewer"}}<button name="role" value="viewer">{{$.T "members.make_viewer"}}</button>{{end}}{{end}}
           {{if $me}}<button class="danger" name="action" value="remove" data-confirm="{{$.T "members.confirm_leave"}}">{{$.T "members.leave"}}</button>
           {{else}}<button class="danger" name="action" value="remove" data-confirm="{{$.T "members.confirm_remove"}}">{{$.T "members.remove"}}</button>{{end}}</form></div></details>{{end}}</li>{{end}}
-    {{range .Data.Invitations}}<li><div class="grow"><strong>{{.Email}}</strong> <span class="badge">{{$.T "members.invited"}}</span><small>{{$.T (print "role." .Role)}} · {{$.T "members.until"}} <time datetime="{{$.Machine .ExpiresAt}}">{{$.Date .ExpiresAt}}</time></small></div>
-      <form method="post" action="/buildings/{{$b.ID}}/invitations/{{.ID}}/revoke"><button class="btn small">{{$.T "members.revoke"}}</button></form></li>{{end}}
+    {{range .Data.Invitations}}<li><div class="grow"><strong>{{.Email}}</strong> <span class="badge">{{$.T "members.invited"}}</span>
+      <small>{{$.T (print "role." .Role)}}{{if .Open}} · {{$.T "members.until"}} <time datetime="{{$.Machine .ExpiresAt}}">{{$.Date .ExpiresAt}}</time>{{end}}</small>
+      {{template "trace" $.With .}}</div>
+      {{if or .Mine (eq $b.Role "owner")}}<div class="pair"><form method="post" action="/buildings/{{$b.ID}}/invitations/{{.ID}}/again"><button class="btn small">{{$.T "members.again"}}</button></form>
+      {{if .Open}}<form method="post" action="/buildings/{{$b.ID}}/invitations/{{.ID}}/revoke"><button class="btn small">{{$.T "members.revoke"}}</button></form>{{end}}</div>{{end}}</li>{{end}}
   </ul>
+  {{with .Data.Answered}}<details class="whole"><summary>{{$.T "members.answered"}}</summary><ul class="rows">{{range .}}
+    <li><div class="grow"><strong>{{.Email}}</strong>{{template "trace" $.With .}}</div></li>{{end}}</ul></details>{{end}}
+  {{if .Data.Traces}}<p class="small muted">{{.T "members.trace_about"}}</p>{{end}}
   {{if $b.CanWrite}}<form method="post" action="/buildings/{{$b.ID}}/invitations" class="invite">
     <label>{{.T "members.invite_address"}} <input type="email" name="email" required maxlength="254" autocomplete="off"></label>
     <label>{{.T "members.role"}} <select name="role"><option value="viewer">{{.T "role.viewer"}}</option>{{if eq $b.Role "owner"}}<option value="editor">{{.T "role.editor"}}</option>{{end}}</select></label>

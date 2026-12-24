@@ -51,7 +51,7 @@ func (s *Service) Invite(ctx context.Context, by store.Actor, origin store.Origi
 			"day", time.Now().Add(InvitationValid).UTC().Format(time.DateOnly),
 			"link", s.Config.BaseURL.String()+"/invitation#"+secret)
 		if err := tx.Queue(ctx, store.Mail{
-			Kind: store.MailInvitation, Recipient: email, TraceID: origin.TraceID,
+			Kind: store.MailInvitation, Invitation: id, Recipient: email, TraceID: origin.TraceID,
 			Subject: letter.Subject, Body: letter.Body, HTML: letter.HTML, Language: letter.Language,
 		}, 24*time.Hour); err != nil {
 			return err

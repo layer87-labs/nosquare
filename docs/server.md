@@ -79,7 +79,8 @@ PostgreSQL 16 or newer. Ids are UUIDv7 generated in Go. All timestamps `timestam
 | `oauth_clients`, `grants`, `grant_buildings`, `grant_tokens`, `confirmations` | see 5 | codes and tokens stored as hashes |
 | `idempotency_keys` | account_id, key, request_hash, status, response, created_at | 24 hours |
 | `sheets` | building_id, id, account_id, record (bytea, gzip), created_at | what the numbers on a printed sheet stand for; the last 20 of a person per building, 512 kB at most; they count towards `stored_bytes`. The PDF itself is not stored |
-| `mail_outbox` | id, kind, recipient, body, attempts, send_after, sent_at | body emptied after sending, final failure or refusal; never logged |
+| `no_invitations` | hash, since | addresses that want no invitations |
+| `mail_outbox` | id, kind, recipient, body, attempts, send_after, sent_at, result, reason | body emptied after sending, final failure or refusal; never logged |
 | `rate_events` | bucket, at | only for limits of mails, requests and new accounts; 24 hours, 7 days for mails to addresses without an account |
 | `known_browsers` | hash, account_id, last_used_at | hash of the address and a secret in the browser; 400 days, 20 per account |
 | `audit_log` | id, at, actor_kind, actor_id, building_id, action, target, trace_id, ip_prefix, details (jsonb) | append-only: the server role has INSERT and SELECT only |
@@ -196,6 +197,17 @@ Everybody can cause mails, accounts and stored files, so each of these has an or
 - **New accounts** are counted when the address has been confirmed, so the answer may be honest.
 - **Storage** is counted as files plus the kept results of the core. For 30 days an account has less of it, and it stops at four fifths of the instance.
 - **Places for transfers**, see 6.
+
+### What whoever invites can see
+
+Members who may invite see for 30 days what has become of an invitation: waiting, handed to the mail server, refused, not sent, opened, accepted, declined, withdrawn, expired. The page of the invitation says so to the invited person. Decisions:
+
+- **No pixel and no picture per recipient.** The states come from the answer of the relay and from our own page.
+- **Opened** needs a movement, a touch or a key on the page, or the sign-in from there, because mail providers open links to check them. Opening accepts nothing.
+- **Sending again is a new invitation** with a new link that ends the old one, so it falls under the same limits. There is no button after a no.
+- **The link is not shown to whoever invited.** Only its hash is stored, and that only the mail holds it is what makes accepting by signing in safe.
+- **States must not tell who has an account,** so an address gets the same number of invitations with and without one, and "not sent" does not say whether a limit or the wish of the address is behind it.
+- **No more invitations:** one button on the page of the link, without signing in, or in the account. A hash of the address is kept. The invitation still waits in the account, only the mail is not sent.
 
 ### Magic link
 
@@ -365,7 +377,9 @@ A plan tied to an account describes a person's home, so every building is confid
 | Data | Kept |
 |---|---|
 | Used or expired sign-in tokens | 24 hours after expiry |
-| Answered, withdrawn or expired invitations | 30 days |
+| Answered, withdrawn or expired invitations, with their states | 30 days |
+| What has become of a mail (never its text) | 24 hours, approvals 30 days |
+| That an address wants no invitations | as a hash, until it is taken back |
 | Access requests | 30 days after the decision, unanswered ones 90 days |
 | Request logs (shortened addresses) | 14 days |
 | Deleted buildings, closed accounts | 30 days |

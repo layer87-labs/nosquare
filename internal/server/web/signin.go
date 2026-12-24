@@ -3,6 +3,7 @@ package web
 import (
 	"cmp"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"net/http"
 	"slices"
@@ -58,6 +59,13 @@ func (s *Server) requestLink(w http.ResponseWriter, r *http.Request, c *call) er
 	email, err := config.NormalizeEmail(data.Email)
 	if err != nil {
 		return refuse(&Problem{Status: http.StatusBadRequest, Code: "E_EMAIL"})
+	}
+	if proof, ok := strings.CutPrefix(data.Next, acceptPath); ok { // from the page of an invitation, so somebody is there
+		if hash, err := hex.DecodeString(proof); err == nil {
+			if err := s.opened(r.Context(), hash); err != nil {
+				return err
+			}
+		}
 	}
 	browser, err := s.Auth.RequestLink(r.Context(), c.origin, email, c.language, data.Next, s.cookie(r, knownCookie))
 	if errors.Is(err, auth.ErrTooMany) {
@@ -308,6 +316,7 @@ type accountData struct {
 	Sessions []store.Session
 	Current  string
 	Saved    bool
+	Unwanted bool // no invitations by mail
 
 	MCP         string // address for AI clients, empty when they are switched off
 	Connections []connection
@@ -324,9 +333,21 @@ type connection struct {
 // Has tells whether a building is ticked.
 func (c connection) Has(id string) bool { return slices.Contains(c.Grant.Buildings, id) }
 
+func (s *Server) wantInvitations(w http.ResponseWriter, r *http.Request, c *call) error {
+	if err := s.Store.As(r.Context(), c.actor, func(tx *store.Tx) error {
+		return tx.WantInvitations(r.Context(), r.PostFormValue("wanted") == "yes")
+	}); err != nil {
+		return err
+	}
+	return redirect(w, r, "/account?saved")
+}
+
 func (s *Server) accountPage(w http.ResponseWriter, r *http.Request, c *call) error {
 	data := accountData{Current: c.session.ID, Saved: r.URL.Query().Has("saved")}
 	if err := s.Store.As(r.Context(), c.actor, func(tx *store.Tx) (err error) {
+		if data.Unwanted, err = tx.WantsNoInvitations(r.Context(), c.person.Email); err != nil {
+			return err
+		}
 		if data.Sessions, err = tx.Sessions(r.Context(), c.person.ID, auth.SessionIdle); err != nil || !s.Config.MCP {
 			return err
 		}

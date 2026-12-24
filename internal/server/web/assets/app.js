@@ -41,6 +41,17 @@
       history.replaceState(null, '', location.pathname);
       unwrap.submit();
     }
+    // tells that a person has this page before them: whatever fetches pages out of mails moves no hand
+    const seen = document.querySelector('[data-opened]');
+    if (seen) {
+      const signs = ['pointermove', 'pointerdown', 'touchstart', 'keydown', 'wheel'];
+      const tell = (event) => {
+        if (!event.isTrusted) return;
+        for (const sign of signs) removeEventListener(sign, tell);
+        fetch(seen.dataset.opened, { method: 'POST', keepalive: true }).catch(() => {});
+      };
+      for (const sign of signs) addEventListener(sign, tell, { passive: true });
+    }
     for (const input of document.querySelectorAll('[data-here]')) input.value = location.pathname + location.search;
     for (const button of navigator.clipboard ? document.querySelectorAll('[data-copy]') : []) {
       button.hidden = false;

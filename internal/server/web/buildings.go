@@ -559,10 +559,23 @@ type buildingData struct {
 	Head     bool   // whether the shown version is the head
 	Source   string // of the viewer
 
-	Members     []store.Member
-	Invitations []store.Invitation
-	Invited     bool   // whether an invitation has just been sent
-	MCP         string // address for AI clients that work on this building only
+	Members []store.Member
+	Traces  []store.Trace
+	Invited bool   // whether an invitation has just been sent
+	MCP     string // address for AI clients that work on this building only
+}
+
+// Invitations that somebody still has to answer, and Answered the others of the last 30 days.
+func (d buildingData) Invitations() []store.Trace { return traces(d.Traces, true) }
+func (d buildingData) Answered() []store.Trace    { return traces(d.Traces, false) }
+
+func traces(all []store.Trace, waiting bool) (some []store.Trace) {
+	for _, one := range all {
+		if one.Again() == waiting {
+			some = append(some, one)
+		}
+	}
+	return some
 }
 
 func (s *Server) buildingPage(w http.ResponseWriter, r *http.Request, c *call) error {
@@ -628,7 +641,7 @@ func (s *Server) buildingData(r *http.Request, c *call) (data buildingData, err 
 		if data.Members, err = tx.Members(r.Context(), id); err != nil || !data.Building.CanWrite() {
 			return err
 		}
-		data.Invitations, err = tx.Invitations(r.Context(), id)
+		data.Traces, err = tx.Traces(r.Context(), id)
 		return err
 	})
 	data.Invited = r.URL.Query().Has("invited")

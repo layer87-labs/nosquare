@@ -22,6 +22,12 @@ Everybody can sign up, if whoever runs the server wants that. Read [Open to ever
 - Accounts can be locked and unlocked, signed out everywhere and deleted; a page before the deletion says what is lost, and the account can come back for 30 days. Somebody can be let in by address without having asked. Administrators cannot lock or delete themselves or each other.
 - A log shows what administrators have done. The overview warns when mails, new accounts or storage come close to their limit.
 
+### Invitations
+
+- Members who may invite see what has become of an invitation: handed to the mail server, refused with a reason, opened, accepted, declined, withdrawn or expired. It can be sent again. The invited person is told on the page that this is seen. There is no tracking pixel.
+- Whoever wants no invitations by mail can say so on the page behind the link or in the account.
+- Administrators see what has become of mails, and whether somebody they have let in has signed in.
+
 ### Limits
 
 - New limits for the storage of all buildings together (`NOSQUARE_LIMIT_TOTAL_BYTES`, 2 GB), and on an open server for new accounts per day and network and for what an account may store in its first 30 days.

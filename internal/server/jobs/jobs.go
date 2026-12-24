@@ -53,6 +53,13 @@ const (
 	perStrangerWeekly = 10 // in 7 days
 )
 
+// Invitations to one address, whoever sends them. They count alike with and without an account, because whoever invites
+// sees whether the mail has gone out and would learn from a difference which addresses have one.
+const (
+	perInvited       = 3
+	perInvitedWeekly = 7
+)
+
 // MailsOfTheDay is the counter of all mails of the instance.
 const MailsOfTheDay = "mail-instance"
 
@@ -157,12 +164,12 @@ func (o *Outbox) decide(ctx context.Context, m store.Mail) (result string, err e
 				return err
 			} else if standing == Refused {
 				result = store.MailRefused
-				return tx.FinishMail(ctx, m.ID, result)
+				return tx.FinishMail(ctx, m.ID, result, store.ReasonLimit)
 			}
 		}
 		if o.Sender == nil {
 			result = store.MailDropped
-			return tx.FinishMail(ctx, m.ID, result)
+			return tx.FinishMail(ctx, m.ID, result, mail.ReasonRelay)
 		}
 		if m.Attempts > 1 {
 			return nil // counted at the first attempt
@@ -174,15 +181,22 @@ func (o *Outbox) decide(ctx context.Context, m store.Mail) (result string, err e
 			rates[0].Limit = o.PerDay - o.PerDay/5
 		case Stranger:
 			rates[0].Limit = o.PerDay - o.PerDay/2
-			address := store.Weekly + "stranger:" + hex.EncodeToString(store.Hash(m.Recipient))
-			rates = append(rates, store.Rate{Bucket: address, Limit: perStranger, Window: 24 * time.Hour},
-				store.Rate{Bucket: address, Limit: perStrangerWeekly, Window: 7 * 24 * time.Hour})
+		}
+		to := func(name string, day, week int) {
+			address := store.Weekly + name + ":" + hex.EncodeToString(store.Hash(m.Recipient))
+			rates = append(rates, store.Rate{Bucket: address, Limit: day, Window: 24 * time.Hour},
+				store.Rate{Bucket: address, Limit: week, Window: 7 * 24 * time.Hour})
+		}
+		if m.Kind == store.MailInvitation {
+			to("invited", perInvited, perInvitedWeekly)
+		} else if standing == Stranger {
+			to("stranger", perStranger, perStrangerWeekly)
 		}
 		if ok, err := tx.Allow(ctx, rates...); err != nil {
 			return err
 		} else if !ok {
 			result = store.MailRefused
-			return tx.FinishMail(ctx, m.ID, result)
+			return tx.FinishMail(ctx, m.ID, result, store.ReasonLimit)
 		}
 		return nil
 	})
@@ -195,17 +209,17 @@ func (o *Outbox) decide(ctx context.Context, m store.Mail) (result string, err e
 func (o *Outbox) send(ctx context.Context, m store.Mail) string {
 	_, domain, _ := strings.Cut(m.Recipient, "@")
 	log := o.Log.With("kind", m.Kind, "domain", domain, "attempt", m.Attempts)
-	result := store.MailSent
+	result, reason := store.MailSent, ""
 	if err := o.Sender.Send(ctx, mail.Message{To: m.Recipient, Subject: m.Subject, Body: m.Body, HTML: m.HTML, Language: m.Language}); err != nil {
 		log.WarnContext(ctx, "mail not sent", "error", mail.Describe(err))
 		if !mail.Permanent(err) {
 			return "" // stays in the outbox until it is too old
 		}
-		result = store.MailDropped
+		result, reason = store.MailDropped, mail.Reason(err)
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second) // also when the server is stopping
 	defer cancel()
-	if err := o.Store.As(ctx, store.System, func(tx *store.Tx) error { return tx.FinishMail(ctx, m.ID, result) }); err != nil {
+	if err := o.Store.As(ctx, store.System, func(tx *store.Tx) error { return tx.FinishMail(ctx, m.ID, result, reason) }); err != nil {
 		log.ErrorContext(ctx, "outbox failed", "error", err)
 		return ""
 	}

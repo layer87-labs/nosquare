@@ -180,7 +180,7 @@ So request 50m CPU and 192 MB, limit memory to 512 MB and set no CPU limit. For 
 
 Sign-in depends on mail, so test it first. Without a relay the server runs, and `admin login-link` prints links.
 
-- Mails are few: one per sign-in, invitation, accepted invitation, request, approval and closed or deleted account. During an update or after a rollback, a mail sent by a replica of the version before keeps its HTML, with the link, in the database until the row is deleted a day later. Each has a plain text and an HTML part that say the same; the HTML loads nothing (no images, fonts or tracking) and links the imprint and privacy pages you configured.
+- Mails are few: one per sign-in, invitation, accepted invitation, request, approval and closed or deleted account. Each has a plain text and an HTML part that say the same; the HTML loads nothing (no images, fonts or tracking) and links the imprint and privacy pages you configured. During an update or after a rollback, a mail sent by a replica of the version before keeps its HTML, with the link, in the database until the row is deleted a day later.
 - **SPF, DKIM, DMARC:** the relay has to be allowed to send for the domain of `NOSQUARE_MAIL_FROM`, and has to sign with DKIM for it. The server signs nothing itself. A missing record usually shows as sign-in links in the spam folder.
 - Certificates of the relay are checked. Switch link rewriting and click tracking off for these mails; the links are secrets. A scanner that opens links does no harm, because a link only works after a click on the button behind it.
 - `nosquare_mails_total{result}` counts failures. The log names the domain of the recipient, never the address.
@@ -210,7 +210,8 @@ What keeps one stranger from spoiling it for the others:
 |---|---|
 | Sign-in mails somebody can ask for | 10 an hour and 40 a day from one network (/24 or /56), 200 a day from the network around it (/16 or /32) |
 | Sign-in mails to one address | 3 in 15 minutes and 10 a day from one network, 30 a day from everywhere. After that only somebody who has signed in from that network before, or in that browser, still gets them |
-| Mails to an address without an account | 5 a day, 10 in 7 days, of any kind |
+| Mails to an address without an account | 5 a day, 10 in 7 days |
+| Invitations to one address, with or without an account | 3 a day, 7 in 7 days, from everybody together; none when the address has asked for that |
 | Mails of the instance | see `NOSQUARE_LIMIT_MAILS_PER_DAY`: strangers have to stop first, people in a browser they know last |
 | New accounts | see `NOSQUARE_LIMIT_NEW_ACCOUNTS_PER_DAY` |
 | Invitations | 20 a day per account, 30 per network |
@@ -237,7 +238,10 @@ What remains, and what to do then:
 - **Delete:** like deleting one's own account. It can come back for 30 days, buildings with another owner stay, and the page says before what is lost. It does not keep anybody out: the person can sign in again and has the account back. To keep somebody out, lock the account; if you delete a locked one, the address is free again after 30 days.
 - **Sign out everywhere**, **number of buildings**, **let somebody in** by address.
 - Administrators cannot be locked or deleted there, neither by themselves nor by each other. Take the address out of `NOSQUARE_ADMIN_EMAILS` first.
-- "Log" lists all of this for 12 months.
+- **Mails:** what has become of the mails of the last day, and of approvals for 30 days: waiting, handed to the mail server, refused by it with the reason, or not sent. Of other people's mails only the kind and the part of the address behind the "@" are shown.
+- "Log" lists what administrators have done, for 12 months.
+
+**Handed over is not read.** The states come from the answers of your mail relay. Most relays take every mail and find out later that an address does not exist; the bounce then arrives in the mailbox of `NOSQUARE_MAIL_FROM`, and Nosquare does not know of it. Look there now and then, or use an address that somebody reads. There is no tracking pixel; "invitation opened" is noted when somebody moves a mouse, touches the screen or presses a key on the page of the invitation, or signs in from there. Programs of mail providers that open links do none of this as a rule.
 
 ## Backup and restore
 
@@ -267,7 +271,7 @@ Physical backups with write-ahead logs (CloudNativePG, pgBackRest) work as well;
 
 **Rollback:** set the old digest again. One release back always works, because migrations of a release keep what the one before needs. There are no migrations backwards; further back means restoring a backup. Results of the computation belong to a version of the core and are computed again on demand.
 
-**From 0.4.1 to 0.5.0:** no setting has to change. Two migrations add columns, a table and functions; nothing is rewritten. New limits hold for every instance: all buildings together may take up 2 GB (`NOSQUARE_LIMIT_TOTAL_BYTES`), so set it before the upgrade if yours holds more, and mails to addresses without an account stop at half of the mails of a day. After a rollback to 0.4.1 the old administration page works again; an administrator still cannot be locked, which it answers with "not found". Go back to `NOSQUARE_REGISTRATION=request` before a rollback: 0.4.1 has none of the limits for an open instance.
+**From 0.4.1 to 0.5.0:** no setting has to change. Three migrations add columns, two tables and functions; nothing is rewritten. Of invitations from before the update no state of the mail is known. New limits hold for every instance: all buildings together may take up 2 GB (`NOSQUARE_LIMIT_TOTAL_BYTES`), so set it before the upgrade if yours holds more, and mails to addresses without an account stop at half of the mails of a day. After a rollback to 0.4.1 the old administration page works again; an administrator still cannot be locked, which it answers with "not found". Go back to `NOSQUARE_REGISTRATION=request` before a rollback: 0.4.1 has none of the limits for an open instance.
 
 **From 0.4.0 to 0.4.1:** nothing to do; the same holds for the way back.
 

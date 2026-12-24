@@ -326,6 +326,11 @@ func (s *Service) Standing(ctx context.Context, tx *store.Tx, m store.Mail) (job
 	case store.MailClosed, store.MailAccepted: // to accounts, and anybody with two of them can cause many
 		return jobs.Second, nil
 	}
+	if m.Kind == store.MailInvitation {
+		if no, err := tx.WantsNoInvitations(ctx, m.Recipient); err != nil || no {
+			return jobs.Refused, err
+		}
+	}
 	known, may, err := tx.MaySignIn(ctx, m.Recipient)
 	if err != nil {
 		return jobs.Refused, err

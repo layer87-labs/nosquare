@@ -285,7 +285,7 @@ func (t *Tx) Sweep(ctx context.Context) error {
 	for _, sql := range []string{
 		`delete from login_tokens where expires_at < now() - interval '24 hours'`,
 		`delete from sessions where coalesce(revoked_at, expires_at) < now() - interval '24 hours'`,
-		`delete from mail_outbox where done_at < now() - interval '24 hours'`,
+		`delete from mail_outbox where done_at < now() - case kind when 'approval' then interval '30 days' else interval '24 hours' end`,
 		`delete from rate_events where at < now() - case when starts_with(bucket, '` + Weekly + `') then interval '7 days' else interval '24 hours' end`,
 		`delete from known_browsers where last_used_at < now() - interval '400 days'`,
 		`delete from confirmations where expires_at < now()`,

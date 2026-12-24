@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -40,6 +41,58 @@ func (t *Tx) Invitations(ctx context.Context, building string) ([]Invitation, er
 		from invitations i left join accounts a on a.id = i.invited_by
 		where i.building_id = $1 and is_open(i)
 		order by i.created_at desc`, building)
+}
+
+// Trace is the last invitation of an address and what has become of it.
+type Trace struct {
+	ID, Email, Role string
+	Mine            bool // invited by the current account
+	ExpiresAt       time.Time
+	State           string // invited (nothing else is known), waiting, sent, refused, held, opened, accepted, declined, withdrawn, expired
+	Reason          string
+	At              time.Time // since when it is in that state
+}
+
+// Open tells whether it can still be accepted.
+func (i Trace) Open() bool {
+	return !slices.Contains([]string{"accepted", "declined", "withdrawn", "expired"}, i.State)
+}
+
+// Again tells whether whoever invited may ask for another mail. Not after a no.
+func (i Trace) Again() bool { return i.Open() || i.State == "expired" }
+
+// Traces are the invitations to a building of the last 30 days, for those who may invite. Of several to one address the
+// last one counts.
+func (t *Tx) Traces(ctx context.Context, building string) ([]Trace, error) {
+	return collect[Trace](ctx, t, `with last as (
+			select distinct on (i.email) i.*, is_open(i) as open from invitations i where i.building_id = $1 order by i.email, i.created_at desc)
+		select id, email, role, invited_by = $2 as mine, expires_at,
+			case when accepted_at is not null then 'accepted' when declined_at is not null then 'declined' when revoked_at is not null then 'withdrawn'
+				when not open then 'expired' when opened_at is not null then 'opened' else coalesce(mail_state, 'invited') end as state,
+			coalesce(mail_reason, '') as reason,
+			coalesce(accepted_at, declined_at, revoked_at, case when not open then least(expires_at, now()) end, opened_at, mail_at, created_at) as at
+		from last order by created_at desc`, building, t.actor.account)
+}
+
+// InvitationOpened notes that a person has looked at the page of an invitation.
+func (t *Tx) InvitationOpened(ctx context.Context, tokenHash []byte) error {
+	return t.exec(ctx, `select invitation_opened($1)`, tokenHash)
+}
+
+// StopInvitations keeps mails with invitations from the address that a link was sent to.
+func (t *Tx) StopInvitations(ctx context.Context, tokenHash []byte) error {
+	return t.exec(ctx, `select stop_invitations($1)`, tokenHash)
+}
+
+// WantInvitations does the same, or takes it back, for the address of the current account.
+func (t *Tx) WantInvitations(ctx context.Context, wanted bool) error {
+	return t.exec(ctx, `select want_invitations($1)`, wanted)
+}
+
+// WantsNoInvitations answers the outbox for every address and an account for its own.
+func (t *Tx) WantsNoInvitations(ctx context.Context, email string) (no bool, err error) {
+	err = t.tx.QueryRow(ctx, `select wants_no_invitations($1)`, email).Scan(&no)
+	return no, err
 }
 
 // Invite stores an invitation. An open one to the same address is replaced, unless an editor meets one of somebody else.
@@ -80,8 +133,8 @@ func (t *Tx) Invite(ctx context.Context, building, email, role string, tokenHash
 		return "", &QuotaError{Quota: "members", Limit: int64(limit)}
 	}
 	id := NewID()
-	return id, t.exec(ctx, `insert into invitations (id, building_id, email, role, token_hash, invited_by, expires_at)
-		values ($1, $2, $3, $4, $5, $6, now() + $7::interval)`, id, building, email, role, tokenHash, t.actor.account, valid)
+	return id, t.exec(ctx, `insert into invitations (id, building_id, email, role, token_hash, invited_by, expires_at, mail_state, mail_at)
+		values ($1, $2, $3, $4, $5, $6, now() + $7::interval, 'waiting', now())`, id, building, email, role, tokenHash, t.actor.account, valid)
 }
 
 // RevokeInvitation makes an open invitation void.

@@ -40,6 +40,7 @@
 </html>{{end}}
 
 {{define "unwrap"}}<form method="post" action="{{.}}" data-unwrap hidden><input type="hidden" name="token"></form>{{end}}
+{{define "trace"}}{{$one := index . 0}}{{$page := index . 1}}<small{{if or (eq $one.State "refused") (eq $one.State "held")}} class="bad"{{end}}>{{$page.T (print "trace." $one.State)}}, <time datetime="{{$page.Machine $one.At}}">{{$page.Date $one.At}}</time>{{if and $one.Reason (or (eq $one.State "refused") (eq $one.State "held"))}}. {{$page.T (print "reason." $one.Reason)}}{{end}}</small>{{end}}
 {{define "terms"}}{{with .Terms}}<p class="small muted">{{$.T "terms.note"}} <a href="{{.}}" rel="noopener">{{$.T "foot.terms"}}</a></p>{{end}}{{end}}
 {{define "privacy"}}{{with .Privacy}}<p class="small muted">{{$.T "privacy.note"}} <a href="{{.}}" rel="noopener">{{$.T "foot.privacy"}}</a></p>{{end}}{{end}}
 
