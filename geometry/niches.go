@@ -37,6 +37,20 @@ func (n *niche) rect(a, b, spare float64) plane.Ring {
 	return plane.Rectangle(n.centre, n.u, n.into, [2]float64{-n.width/2 - spare, n.width/2 + spare}, [2]float64{a, b})
 }
 
+// placedBy is the weakest source of a place on a wall: of the distance along it and of the height above the floor. A
+// dimension goes before a position observation; without either, the value is assumed.
+func placedBy(rows []*observation.Observation, offset, height *Quantity) Provenance {
+	position := observation.Dominant(rows)
+	along, up := position, position
+	if offset != nil {
+		along = offset.Provenance
+	}
+	if height != nil {
+		up = height.Provenance
+	}
+	return observation.Weakest(along, up)
+}
+
 // niches are the recesses in the faces of one wall. Its width, height, depth, the height of its lower edge
 // (sill_height) and the distance from the anchor to its near side (offset) are dimensions; a position observation
 // stands in for the last two.
@@ -81,12 +95,15 @@ func (w *work) niches(shape *wallShape) []*niche {
 			w.skip(e.ID, "position_missing", e.ID)
 			continue
 		}
-		sill = w.dims.number(e.ID, "sill_height", sill)
+		height := w.dims.get(e.ID, "sill_height")
+		if height != nil {
+			sill = height.number()
+		}
 
 		a, b := w.xy[ends[0]], w.xy[ends[1]]
 		n := &niche{e: e, room: p.Host.Room, size: size, sizes: provenance, width: size[0], height: size[2],
 			u: plane.Unit(a, b), determined: w.determined(ends[:]...), sigma: r1(w.sigma(ends[:]...)),
-			provenance: observation.Weakest(provenance, w.weakest(ends[:]...))}
+			provenance: observation.Weakest(placedBy(rows, offset, height), w.weakest(ends[:]...))}
 		n.centre = a.Add(along, n.u)
 		t := shape.along(n.centre)
 		across := shape.at(1-side, t).Sub(shape.at(side, t))

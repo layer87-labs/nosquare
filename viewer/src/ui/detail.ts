@@ -1,4 +1,4 @@
-import type { Ground, Layer, P3, Provenance, Quantity } from '../contract.ts';
+import type { BuildingElement, Ground, Layer, P3, Provenance, Quantity } from '../contract.ts';
 import { contentsOfWall, disciplineOf, isShutOff, shutOffValves } from '../disciplines.ts';
 import { AROUND, around, type Buried, closest, depthRange, onSite, passing } from '../ground.ts';
 import { dict, type Lang } from '../i18n.ts';
@@ -45,8 +45,19 @@ export interface DetailContext {
 
 /** Devices named on the way of the water, each direction. */
 const WAY = 8;
-const PROP_HIDDEN = new Set(['core.size', 'core.sashes']);
+const PROP_HIDDEN = new Set(['core.size', 'core.sashes', 'core.simple_roof']);
 const SOURCE_COLORS: Record<string, string> = { survey: PROVENANCE_COLORS.survey, lidar: PROVENANCE_COLORS.survey, plan: PROVENANCE_COLORS.plan, photo: PROVENANCE_COLORS.plan, statement: PROVENANCE_COLORS.plan, assumption: PROVENANCE_COLORS.assumed };
+
+/** Beams, joists and members: their size begins with the length, which comes from points and not from what was entered. */
+const lengthwise = (d: BuildingElement) => !!(d.axis || d.section || d.spacing);
+
+/** Whether the source of an object is only about its place, not about its size: about all of it, or about the floor plan. */
+function aboutPlace(e: Entity): 'all' | 'plan' | null {
+  if (e.kind === 'object') return 'all';
+  if (e.kind === 'node') return e.data.surface ? null : 'all';
+  if (e.kind !== 'element' || e.type === 'core:ceiling_void') return null; // there it covers the height too
+  return lengthwise(e.data) && !e.data.section ? 'plan' : 'all'; // the file does not say who measured how high a beam lies
+}
 
 export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
   const { model, format, lang, actions } = c;
@@ -73,7 +84,11 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       h('span', { class: 'grow' }, `${t.functions[l.function] ?? l.function}`, h('small', {}, model.materialName(l.material, lang) + (l.state && l.state !== 'existing' ? ` · ${t.states[l.state] ?? l.state}` : '') + (l.drop?.value ? ` · ${t.dropBy} ${format.length(l.drop.value)}` : ''))),
       h('span', { class: 'num' }, l.thickness.value === null ? '–' : format.length(l.thickness.value), l.remainder ? h('small', {}, t.remainder) : null))));
 
-  const size = (d: number[], labels: string[]) => row(labels.join(' × '), format.lengths(d));
+  /** Sizes with the weakest source among them. Only for numbers that the source covers, all of them. */
+  const size = (d: number[], labels: string[], source?: Provenance) => {
+    row(labels.join(' × '), format.lengths(d), source ? { value: null, sigma: null, provenance: source, determined: true } : null);
+    if (source === 'assumed') rows.at(-1)!.append(h('dd', { class: 'below muted' }, d.length > 1 ? t.sizeAssumed : t.oneAssumed));
+  };
 
   /** A depth that nobody saw on site has a ~. */
   const number = (depth: number, sigma: number | null | undefined, source: Provenance | null | undefined) => `${onSite(source) ? '' : '~ '}${format.number(depth / 1000, 2)} m${sigma ? ` ± ${format.number(sigma / 1000, 2)} m` : ''}`;
@@ -162,11 +177,11 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     case 'around':
     case 'object': {
       const [w, d, height] = e.data.size;
+      // width and depth of an outbuilding come from its corners
+      const source = e.kind === 'object' && (e.status.determined || e.data.object || !e.data.ring) ? e.data.size_provenance : undefined;
       if (e.type === 'site:tree') {
-        row(t.tree.crown, format.length(w));
-        row(t.tree.trunk, format.length(d));
-        row(f.height, format.length(height));
-      } else size([w, d, height], [f.width, f.depth, f.height]);
+        size([w, d, height], [t.tree.crown, t.tree.trunk, f.height], source); // one row, because they have one source together
+      } else size([w, d, height], [f.width, f.depth, f.height], source);
       if (e.kind === 'around') section(t.nextDoor, h('p', { class: 'muted' }, t.nextDoorNote));
       break;
     }
@@ -252,7 +267,17 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       break;
     case 'element': {
       const d = e.data;
-      if (d.size.length === 3) size(d.size, d.axis ? [f.length, f.width, f.height] : [f.width, f.depth, f.height]);
+      if (d.size.length === 3) {
+        const [a, b, height] = d.size;
+        if (lengthwise(d)) {
+          size([a], [f.length]);
+          size([b, height], [f.width, f.height], d.size_provenance);
+        } else if (d.on) size([a, b], [f.width, f.length], d.size_provenance); // how thick it is nobody entered
+        else if (d.type === 'core:ceiling_void') {
+          size([a, b], [f.width, f.depth]);
+          size([height], [f.height], d.size_provenance);
+        } else size(d.size, [f.width, f.depth, f.height], d.size_provenance);
+      }
       if ((d.count ?? 1) > 1) row(f.count, String(d.count));
       if (d.spacing) row(f.spacing, format.length(d.spacing));
       if (d.section && d.section !== 'rectangle') row(f.section, t.sections[d.section] ?? d.section);
@@ -389,9 +414,12 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
   }
 
   const s = e.status;
+  const known = t.prov[s.provenance] ?? s.provenance;
+  const place = aboutPlace(e);
+  const source = place ? `${place === 'plan' ? t.placeInPlan : f.position}: ${known.charAt(0).toLowerCase()}${known.slice(1)}` : known;
   const quality = h('div', { class: 'badges' },
     s.determined
-      ? h('span', { class: 'badge' }, h('span', { class: 'dot', style: `background:${PROVENANCE_COLORS[s.provenance]}` }), t.prov[s.provenance] ?? s.provenance)
+      ? h('span', { class: 'badge' }, h('span', { class: 'dot', style: `background:${PROVENANCE_COLORS[s.provenance]}` }), source)
       : h('span', { class: 'badge warn', title: t.undeterminedHint }, h('span', { class: 'dot', style: `background:${PROVENANCE_COLORS.undetermined}` }), t.undetermined),
     e.sigma !== null && h('span', { class: 'badge', title: f.uncertainty }, format.sigma(e.sigma)),
     h('span', { class: 'badge' }, t.states[s.state] ?? s.state));

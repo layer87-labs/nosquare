@@ -7,7 +7,10 @@
 //	                                          what a release would solve, and what is still open (reports of grype)
 //	upkeep issue text.md                      keeps the one issue about open problems
 //	upkeep waiting                            fails when the changelog has nothing to release
-//	upkeep release -version 1.2.3 [-note f]   proposes a release
+//	upkeep release -version 1.2.3 [-typed] [-note f]
+//	                                          proposes a release; typed: a person has asked for this version
+//	upkeep resume                             starts the release again that is due and did not come out
+//	upkeep failed [-look success] ci.yml …    keeps the one issue about these workflows and Dependabot, when they failed
 //	upkeep due                                prints the version that is ready to be released, or nothing
 package main
 
@@ -40,7 +43,9 @@ func run(args []string) error {
 	released := flags.String("released", "", "reports about the release")
 	main := flags.String("main", "", "reports about main")
 	asked := flags.String("version", "", "version to release")
+	typed := flags.Bool("typed", false, "a person has asked for this version")
 	note := flags.String("note", "", "file with a note about security")
+	look := flags.String("look", "success", "result of the job before, of the same run")
 	if err := flags.Parse(args[1:]); err != nil {
 		return err
 	}
@@ -60,9 +65,17 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
-		return hub.keepIssue(string(text))
+		return hub.keepIssue(problems, string(text))
+	case "failed":
+		changelog, err := os.ReadFile("CHANGELOG.md")
+		if err != nil && !errors.Is(err, os.ErrNotExist) { // the website has none
+			return err
+		}
+		return hub.reportFailures(flags.Args(), *look, string(changelog), time.Now())
+	case "resume":
+		return resume(hub)
 	case "release":
-		return proposeRelease(hub, *asked, *note)
+		return proposeRelease(hub, *asked, *typed, *note)
 	case "waiting":
 		changelog, err := os.ReadFile("CHANGELOG.md")
 		if err != nil {
@@ -105,7 +118,7 @@ func compare(released, main string) error {
 	return os.WriteFile("open.md", []byte(open(now, time.Now())), 0o644)
 }
 
-func proposeRelease(hub github, asked, noteFile string) error {
+func proposeRelease(hub github, asked string, typed bool, noteFile string) error {
 	var note string
 	if noteFile != "" {
 		text, err := os.ReadFile(noteFile)
@@ -118,17 +131,25 @@ func proposeRelease(hub github, asked, noteFile string) error {
 	if err != nil {
 		return err
 	}
-	if top := topRelease(string(changelog)); top != "" {
-		released, err := hub.isReleased(top)
-		if err != nil {
-			return err
-		}
-		if !released {
-			fmt.Println(top, "is not released yet")
-			return nil
-		}
+	stuck, err := hub.stuck(string(changelog))
+	if err != nil {
+		return err
 	}
-	if _, waiting, _ := split(string(changelog)); waiting == "" && note == "" {
+	onItsWay, stoppedVersion, err := hub.releaseStates(stuck)
+	if err != nil {
+		return err
+	}
+	if onItsWay { // also with new lines above it: a version without a tag is not stuck before its release is over
+		fmt.Println("a release is on its way")
+		return nil
+	}
+	// The version on top comes out with everything on main, solved problems too. Only if somebody has stopped it, it will not.
+	if top := topRelease(string(changelog)); top != "" && len(stuck) > 0 && (stoppedVersion != top || note == "") {
+		fmt.Println(top, "is not released yet")
+		return nil
+	}
+	text := fold(string(changelog), stuck)
+	if _, waiting, _ := split(text); waiting == "" && note == "" {
 		fmt.Println("nothing to release")
 		return nil
 	}
@@ -140,14 +161,14 @@ func proposeRelease(hub github, asked, noteFile string) error {
 	if err != nil {
 		return err
 	}
-	if to, err = next(current, to); err != nil {
+	if to, err = next(current, to, len(stuck) > 0 && !typed); err != nil {
 		return err
 	}
 	files, err := setVersion(".", current.String(), to.String())
 	if err != nil {
 		return err
 	}
-	if files["CHANGELOG.md"], err = dateChangelog(string(changelog), to.String(), time.Now().UTC().Format(time.DateOnly), note); err != nil {
+	if files["CHANGELOG.md"], err = dateChangelog(text, to.String(), time.Now().UTC().Format(time.DateOnly), note); err != nil {
 		return err
 	}
 	p := proposal{
@@ -158,41 +179,89 @@ func proposeRelease(hub github, asked, noteFile string) error {
 			"One with new functions waits until somebody merges it.\n",
 		Files: files,
 	}
+	for _, s := range stuck {
+		p.Body += "\n" + s.version + " stood in the changelog but never came out. Its lines are part of this release.\n"
+	}
 	if note != "" {
 		p.Label = "security"
 	}
 	return hub.propose(p)
 }
 
-// due prints the version on top of the changelog if it is dated, stands in the program and is not released.
+// due prints the version that dueVersion finds.
 func due(hub github) error {
+	version, err := dueVersion(hub)
+	if err == nil && version != "" {
+		fmt.Println(version)
+	}
+	return err
+}
+
+// dueVersion is the version on top of the changelog if it is dated, stands in the program and is not released, or "".
+func dueVersion(hub github) (string, error) {
 	changelog, err := os.ReadFile("CHANGELOG.md")
 	if err != nil {
-		return err
+		return "", err
 	}
 	top := topRelease(string(changelog))
 	if top == "" {
-		return nil
+		return "", nil
 	}
 	if released, err := hub.isReleased(top); err != nil {
-		return err
+		return "", err
 	} else if released {
 		if there, err := hub.exists("releases/tags/v" + top); err == nil && !there {
 			fmt.Fprintf(os.Stderr, "::warning::v%s has a tag but no release\n", top)
 		}
-		return nil
+		return "", nil
 	}
 	if _, err := setVersion(".", top, top); err != nil {
+		return "", err
+	}
+	return top, nil
+}
+
+// resume starts the release again when it was decided and has not come out, because it failed or was never started. It
+// tests everything anew and publishes nothing twice, so this decides nothing. When new lines are waiting above the version,
+// main has more than it says; then nothing is due, and the next proposal passes it over.
+func resume(hub github) error {
+	version, err := dueVersion(hub)
+	if err != nil || version == "" {
 		return err
 	}
-	fmt.Println(top)
-	return nil
+	return hub.startRelease(version)
+}
+
+func (hub github) startRelease(version string) error {
+	state, err := hub.releaseState(version)
+	if err != nil {
+		return err
+	}
+	switch state {
+	case running:
+		fmt.Println(version, "is on its way")
+		return nil
+	case stopped:
+		fmt.Println("somebody has stopped the release of", version)
+		return nil
+	}
+	fmt.Println(version, "is due, starting the release")
+	return hub.send("POST", "actions/workflows/release.yml/dispatches", map[string]string{"ref": "main"})
 }
 
 func mergeAll(hub github, needed string) error {
-	pulls, err := hub.pulls()
+	open, err := hub.pulls()
 	if err != nil {
 		return err
+	}
+	var pulls []pull
+	var problems []error // one pull request must not hold up the others
+	for _, p := range open {
+		if err := hub.details(&p); err != nil {
+			problems = append(problems, fmt.Errorf("#%d: %w", p.Number, err))
+			continue
+		}
+		pulls = append(pulls, p)
 	}
 	// A release was judged against main as it is now, so it goes first: what is merged after it is not in it.
 	slices.SortStableFunc(pulls, func(a, b pull) int { return -cmp.Compare(len(a.Release.Version), len(b.Release.Version)) })
@@ -200,6 +269,7 @@ func mergeAll(hub github, needed string) error {
 		p.Needed = needed
 		result, reason := judge(p)
 		fmt.Printf("#%d %s: %s %s\n", p.Number, p.Head, result, reason)
+		var err error
 		switch result {
 		case merge:
 			err = hub.merge(p)
@@ -209,8 +279,8 @@ func mergeAll(hub github, needed string) error {
 			err = hub.askPerson(p, reason)
 		}
 		if err != nil {
-			return err
+			problems = append(problems, fmt.Errorf("#%d: %w", p.Number, err))
 		}
 	}
-	return nil
+	return errors.Join(problems...)
 }

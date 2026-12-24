@@ -10,6 +10,7 @@ import (
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/i18n"
+	"github.com/layer87-labs/nosquare/observation"
 )
 
 // WriteCSV writes a table for a spreadsheet: a line per object, two columns per property, its value and its source.
@@ -22,16 +23,24 @@ func WriteCSV(w io.Writer, b *building.Building, g *geometry.Geometry, kinds []s
 		}
 		return !slices.Contains(kinds, o.Kind) && !slices.Contains(kinds, o.Category)
 	})
-	sizes := map[string][2]*float64{}
+	sizes, sources := map[string][2]*float64{}, map[string]observation.Provenance{}
 	for _, o := range g.Openings {
 		sizes[o.ID] = [2]*float64{o.Width.Value, o.Height.Value}
+		if o.Width.Value != nil && o.Height.Value != nil {
+			sources[o.ID] = observation.Weakest(o.Width.Provenance, o.Height.Provenance)
+		}
 	}
+	source := geometry.Sources(b)
 	for _, e := range g.Elements {
 		width, height := e.Size[0], e.Size[2]
-		if e.Section != "" || e.Axis != nil { // a member: its size begins with the length
+		switch {
+		case e.Lengthwise():
 			_, width, height = e.Extent()
+		case e.On != nil: // a window in the slope: the third number is how thick such a window usually is
+			height = e.Size[1]
 		}
-		sizes[e.ID] = [2]*float64{&width, &height}
+		// without the depth, which is not in the table
+		sizes[e.ID], sources[e.ID] = [2]*float64{&width, &height}, source(e.ID, "width", "height")
 	}
 	names := map[string]string{}
 	for _, s := range b.Storeys {
@@ -42,7 +51,7 @@ func WriteCSV(w io.Writer, b *building.Building, g *geometry.Geometry, kinds []s
 	}
 	used := Used(r, objects)
 	header := []string{"id"}
-	for _, title := range []i18n.Text{i18n.M("Name"), i18n.M("Type"), i18n.M("Storey"), i18n.M("Room"), i18n.M("Width (mm)"), i18n.M("Height (mm)")} {
+	for _, title := range []i18n.Text{i18n.M("Name"), i18n.M("Type"), i18n.M("Storey"), i18n.M("Room"), i18n.M("Width (mm)"), i18n.M("Height (mm)"), i18n.M("Weakest source of width and height")} {
 		header = append(header, title.In(lang))
 	}
 	for _, key := range used {
@@ -74,6 +83,16 @@ func WriteCSV(w io.Writer, b *building.Building, g *geometry.Geometry, kinds []s
 				line = append(line, Text(r, "", *value, lang))
 			}
 		}
+		source := ""
+		switch sources[o.ID] {
+		case observation.Survey:
+			source = SourceName("survey", lang)
+		case observation.Plan:
+			source = SourceName("plan", lang)
+		case observation.Assumed:
+			source = i18n.T(lang, "assumed or only told")
+		}
+		line = append(line, source)
 		for _, key := range used {
 			value, there := o.Props[key]
 			source := ""

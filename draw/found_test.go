@@ -8,8 +8,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/layer87-labs/nosquare/board"
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/internal/plane"
 )
 
@@ -79,6 +81,67 @@ func TestTheSheetOfARoomWarnsOfItsLines(t *testing.T) {
 		if strings.Contains(notes, "WARNING") != want || strings.Contains(notes, "Found 20 (Kitchen), and 3 more.") != want {
 			t.Errorf("%s: %s", room, notes)
 		}
+	}
+}
+
+// A wall has two sides: the sheet of the room behind it warns as well, and says where the line was found.
+func TestTheSheetOfTheRoomBehindWarnsToo(t *testing.T) {
+	h := houses.Example(t, "detached-house")
+	h.DropLines("observations/plan.jsonl", `"at": "p-kitchen-2"`) // half measured: neither the room nor its walls are drawn
+	b, r := h.Derive()
+	b.Found = []*building.Found{
+		{ID: "found-7", Kind: "cable", Live: "unknown", Spots: []building.Spot{{Room: "r-kitchen", Edge: []string{"p-kitchen-3", "p-kitchen-4"}, Anchor: "p-kitchen-3"}}},
+		{ID: "found-8", Kind: "cable", Live: "unknown", Spots: []building.Spot{{Room: "r-kitchen"}}},
+	}
+	board.Attach(b, r)
+	for room, want := range map[string]string{
+		"r-utility": "whose place has not been measured yet: Found 7 (Kitchen), Found 8 (Kitchen).",
+		"r-living":  "whose place has not been measured yet: Found 8 (Kitchen).",
+	} {
+		if notes := notesOf(t, r.Geometry, Request{Types: []string{"room"}, Room: room, Scale: 50}); !strings.Contains(notes, want) {
+			t.Errorf("%s lacks %q: %s", room, want, notes)
+		}
+	}
+	board.AttachIn("de", b, r)
+	if notes := notesOf(t, r.Geometry, Request{Types: []string{"room"}, Room: "r-utility", Scale: 50}); !strings.Contains(notes, "Found 7 (Küche)") {
+		t.Errorf("the kitchen has a German name: %s", notes)
+	}
+	if notes := notesOf(t, r.Geometry, Request{Types: []string{"room"}, Room: "r-study", Scale: 50}); strings.Contains(notes, "WARNING") {
+		t.Errorf("the study has no wall in common with the kitchen: %s", notes)
+	}
+}
+
+// A thin wall that juts into a room has that room on both faces. What was seen on one face is met from the other as well,
+// and stays off the walls that only meet it at a corner.
+func TestFoundLineInAWallThatJutsIntoTheRoom(t *testing.T) {
+	g := load(t, "detached-house")
+	i := slices.IndexFunc(g.Rooms, func(r *geometry.Room) bool { return r.ID == "r-kitchen" })
+	kitchen := *g.Rooms[i]
+	low, high := kitchen.Polygon[0], kitchen.Polygon[0]
+	for _, p := range kitchen.Polygon {
+		low, high = p2{min(low[0], p[0]), min(low[1], p[1])}, p2{max(high[0], p[0]), max(high[1], p[1])}
+	}
+	x := low[0] + 1500
+	kitchen.Polygon = plane.Ring{low, {x, low[1]}, {x, low[1] + 1200}, {x + 100, low[1] + 1200}, {x + 100, low[1]}, {high[0], low[1]}, high, {low[0], high[1]}}
+	g.Rooms[i] = &kitchen
+	at := func(room string, height float64) []*geometry.FoundPoint {
+		return []*geometry.FoundPoint{{P: geometry.Point3{x, low[1] + 700, height}, HeightKnown: true, Storey: "s-ground", Room: room}}
+	}
+	g.Found = []*geometry.Found{{ID: "found-1", Number: 1, Points: at("r-kitchen", 900)}}
+	m := modelOf(t, g, "en", 0)
+	got := map[p2]string{} // by the direction somebody looks in who stands before the wall
+	for _, w := range m.wallsOf(m.room["r-kitchen"]) {
+		c := newCanvas(20, m.numbers)
+		w.foundLines(c)
+		for _, item := range c.Flat() {
+			if text, ok := item.(Text); ok {
+				got[w.frame.look] += text.Value
+			}
+		}
+	}
+	want := map[p2]string{{1, 0}: "Found 1 · h 0.90 m", {-1, 0}: "Found 1 · h 0.90 m · seen from the other side"}
+	if !maps.Equal(got, want) {
+		t.Errorf("%v, want %v", got, want)
 	}
 }
 
@@ -208,6 +271,48 @@ func TestStoreyWithOnlyAHalfMeasuredRoomIsNamed(t *testing.T) {
 	}
 	if notes := notesOf(t, g, r); !strings.Contains(notes, "Found 3 (Annex)") {
 		t.Errorf("the notes lack the found line: %s", notes)
+	}
+}
+
+// The first room of a new building is half measured, and nothing else has a place. There is nothing to be seen from
+// outside, and that stops neither the plan nor the sections, which name the found lines.
+func TestABuildingWithOnlyAHalfMeasuredRoomIsDrawn(t *testing.T) {
+	h := houses.Open(t, "../geometry/testdata/room-without-diagonal")
+	b, r := h.Derive()
+	g := r.Geometry
+	g.Rooms, g.Slabs = nil, nil // as when no side was measured
+	b.Found = []*building.Found{{ID: "found-1", Kind: "cable", Live: "unknown", Spots: []building.Spot{{Room: "r-a"}}}}
+	board.Attach(b, r)
+	var names []string
+	for _, s := range sheets(t, modelOf(t, g, "en", 0), Request{Types: Types()}) {
+		if names = append(names, s.Name); !strings.Contains(onPaper(s), "Found 1 (A).") {
+			t.Errorf("%s: %s", s.Name, onPaper(s))
+		}
+	}
+	if want := []string{"plan-ground", "section-a", "section-b"}; !slices.Equal(names, want) {
+		t.Errorf("%q, want %q", names, want)
+	}
+}
+
+// The plan of the lines and devices of a storey is what people drill by as well.
+func TestServicesPlansNameFoundLines(t *testing.T) {
+	g := load(t, "detached-house")
+	at := func(storey string) []*geometry.FoundPoint {
+		return []*geometry.FoundPoint{{P: geometry.Point3{1000, 1000, 300}, HeightKnown: true, Storey: storey, Room: "r-living"}}
+	}
+	g.Found = []*geometry.Found{{ID: "found-1", Number: 1, Points: at("s-ground")}, {ID: "found-2", Number: 2, Points: at("s-upper")}, {ID: "found-3", Number: 3, Points: at("s-ground")}}
+	g.FoundUnplaced = []geometry.FoundUnplaced{{ID: "found-4", Number: 4, Storey: "s-ground", Room: "r-kitchen", RoomName: "Kitchen"}}
+	count := 0
+	for _, s := range sheets(t, modelOf(t, g, "en", 0), Request{Types: []string{"systems"}, Storey: "s-ground"}) {
+		count++
+		for _, want := range []string{"found lines are not drawn here: Found 1, Found 3. They are on the floor plan.", "has not been measured yet: Found 4 (Kitchen)."} {
+			if !strings.Contains(onPaper(s), want) {
+				t.Errorf("%s lacks %q", s.Name, want)
+			}
+		}
+	}
+	if count == 0 {
+		t.Error("no services plan")
 	}
 }
 

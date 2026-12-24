@@ -462,9 +462,10 @@ func (w *work) outbuilding(e *building.Element, item SiteItem, ring plane.Ring) 
 	centre, _ := plane.Polygon(ring).Centroid()
 	a, b := ring.Bounds()
 	return &SiteObject{
-		SiteItem: item, Position: centre.At(low).Round(), Ring: base, SizeProvenance: height.Provenance,
-		Size:   [3]float64{r1(b[0] - a[0]), r1(b[1] - a[1]), height.number()},
-		Solids: []Solid{w.flatPrism("body", ring, low, high+height.number())},
+		SiteItem: item, Position: centre.At(low).Round(), Ring: base,
+		SizeProvenance: observation.Weakest(item.Provenance, height.Provenance), // width and depth come from the corners
+		Size:           [3]float64{r1(b[0] - a[0]), r1(b[1] - a[1]), height.number()},
+		Solids:         []Solid{w.flatPrism("body", ring, low, high+height.number())},
 	}
 }
 

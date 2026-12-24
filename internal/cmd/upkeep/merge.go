@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"regexp"
@@ -46,6 +47,8 @@ type pull struct {
 type proposed struct {
 	Released, Version string            // the version before, and the one in the pull request
 	Stale             bool              // main has moved on since
+	OnItsWay          bool              // a release runs or waits, so nobody knows yet what this one follows
+	Stopped           string            // a version that is part of it and whose release a person has cancelled
 	Blobs             map[string]string // the files that change, with the hashes that git gives them
 }
 
@@ -100,6 +103,9 @@ func judge(p pull) (verdict, string) {
 	if len(p.Files) == 0 {
 		return person, "it changes no file"
 	}
+	if p.Release.OnItsWay {
+		return wait, "a release is on its way"
+	}
 	var reason string
 	switch {
 	case p.Author == dependabot:
@@ -125,13 +131,14 @@ func checks(all []check, needed string) (verdict, string) {
 	for _, c := range all {
 		latest[fmt.Sprint(c.App, " ", c.Name)] = c
 	}
-	for _, c := range latest {
-		if c.Status == "completed" && !slices.Contains([]string{"success", "skipped", "neutral"}, c.Conclusion) {
+	names := slices.Sorted(maps.Keys(latest)) // the reason is always the same one
+	for _, name := range names {
+		if c := latest[name]; c.Status == "completed" && !slices.Contains([]string{"success", "skipped", "neutral"}, c.Conclusion) {
 			return person, "a check failed: " + c.Name
 		}
 	}
-	for _, c := range latest {
-		if c.Status != "completed" {
+	for _, name := range names {
+		if c := latest[name]; c.Status != "completed" {
 			return wait, "a check is running: " + c.Name
 		}
 	}
@@ -262,6 +269,9 @@ func sameThings(f file, read func(string) (step, bool)) string {
 			continue
 		}
 		s, ok := read(line[1:])
+		if !ok && strings.Contains(line, `"three": `) {
+			return f.Name + ": `three` draws the picture; look at a building in the browser before you merge it"
+		}
 		if !ok {
 			return fmt.Sprintf("%s: `%s`", f.Name, strings.TrimSpace(line[1:]))
 		}
@@ -308,6 +318,9 @@ func release(p pull) string {
 	}
 	if slices.Compare(after[:], before[:]) <= 0 {
 		return fmt.Sprintf("%s does not follow %s", after, before)
+	}
+	if p.Release.Stopped != "" {
+		return "somebody has cancelled the release of " + p.Release.Stopped + ", and this one has everything of it; merge it when that should go out"
 	}
 	if after[0] != before[0] || after[1] != before[1] && !slices.Contains(p.Labels, "security") {
 		return "it has new functions; merge it when they should go out"

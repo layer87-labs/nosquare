@@ -52,6 +52,9 @@ func TestUpdatesThatMergeThemselves(t *testing.T) {
 
 func TestUpdatesThatNeedAPerson(t *testing.T) {
 	uses := "      - uses: actions/checkout@" + sha + " # v6"
+	if _, reason := judge(fromDependabot(one("viewer/package.json", `-    "three": "0.187.0"`, `+    "three": "0.188.0"`))); !strings.Contains(reason, "look at a building in the browser") {
+		t.Errorf("three: %s", reason)
+	}
 	for name, files := range map[string][]file{
 		"major, go":                   one("go.mod", "-\texample.org/a v1.2.0", "+\texample.org/a v2.0.0"),
 		"major, npm":                  one("viewer/package.json", `-    "vite": "7.1.0",`, `+    "vite": "8.0.0",`),
@@ -107,6 +110,8 @@ func TestOnlyOwnPullRequestsAreMerged(t *testing.T) {
 		"signed by a person":    {func(p *pull) { p.Commits[0].Committer = "somebody" }, person},
 		"a newer commit":        {func(p *pull) { p.SHA = "c" }, wait},
 		"no checks":             {func(p *pull) { p.Checks = nil }, wait},
+		"waiting for approval":  {func(p *pull) { p.Checks = []check{{"CodeQL", 2, "completed", "success"}} }, wait},
+		"only a draft was seen": {func(p *pull) { p.Checks[0].Name = "ci ok (draft)" }, wait},
 		"the app of others":     {func(p *pull) { p.Author, p.Commits[0].Author = "other[bot]", "other[bot]" }, ignore},
 		"another one needed":    {func(p *pull) { p.Needed = "check" }, wait},
 		"checks of others":      {func(p *pull) { p.Checks[0].App = 1 }, wait},
@@ -147,6 +152,10 @@ func TestReleasesThatMergeThemselves(t *testing.T) {
 		"one file more":            {func(p *pull) { p.Files = append(p.Files, file{Name: "main.go", Status: "modified"}) }, person},
 		"one file less":            {func(p *pull) { p.Files = p.Files[:1] }, person},
 		"overtaken":                {func(p *pull) { p.Release.Stale, p.Release.Blobs = true, nil }, stale},
+		"release on its way":       {func(p *pull) { p.Release.OnItsWay = true }, wait},
+		"on its way, overtaken":    {func(p *pull) { p.Release.OnItsWay, p.Release.Stale = true, true }, wait},
+		"somebody stopped it":      {func(p *pull) { p.Release.Stopped = "0.6.1" }, person},
+		"stopped, but a solution":  {func(p *pull) { p.Release.Stopped, p.Labels = "0.6.1", []string{"security"} }, person},
 		"overtaken, functions":     {func(p *pull) { p.Release.Stale, p.Release.Version = true, "0.7.0" }, person},
 	} {
 		p := valid()
@@ -264,7 +273,7 @@ func TestNextVersion(t *testing.T) {
 	} {
 		current, _ := parseVersion(c[0])
 		asked, _ := parseVersion(c[1])
-		got, err := next(current, asked)
+		got, err := next(current, asked, false)
 		if c[2] == "" && err == nil || c[2] != "" && got.String() != c[2] {
 			t.Errorf("%s asked for %s: %s, %v", c[0], c[1], got, err)
 		}

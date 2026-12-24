@@ -4,9 +4,21 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ## Unreleased
 
+- Enter a gable roof or a shed roof in the browser, without an AI client: choose its shape, the side with the eaves and how you measure, then give the height at the eaves and the ridge or the pitch. A sketch shows what every number means, also when you can only measure from inside. Every value keeps whether it was measured, read off a plan or estimated, and what you do not know stays unknown. The page for solar panels leads there. A roof that would cut through a measured ceiling is refused, a measured knee wall or slope is not in the way, and a roof that came with files or from an AI is only shown.
+- A room below a roof is no longer drawn with a ceiling at the height of its knee wall when a measured corner of the knee wall agrees with the roof to about 5 cm and the height of the room is known. When the ceiling was measured lower than the roof, the page of the roof says by how much. Where the ceiling follows the roof, its clear height counts as measured only when the roof is measured too.
 - Fixed: a storey whose height nobody has measured stopped every drawing ("has no elevation") as soon as a rafter or anything else belonged to it, and lines and parts of other storeys were counted to it. Everything else is drawn now, and the drawings name the storey and the stairs that lead to it.
 - Fixed: on such a storey, cables and pipes stay on their own floor, also on the planning page and in the 3D view. Drawings say how many lines of a circuit or network are missing and do not count their length. A planned line up to such a storey has no length in the material list, because nobody knows it. The 3D view no longer cuts the storey below away.
 - New furniture: a desk, a fridge and a chest of drawers. `nosquare object list` and AI clients offer them.
+- Fixed: a found line whose place nobody has measured was named only on the sheet of the room it was found in. The sheet of the room on the other side of the wall warns of it too.
+- Fixed: a found line in a thin wall that juts into a room was shown on one side of that wall only.
+- Fixed: `nosquare draw -all` stopped at the elevations ("nothing to draw") as long as no room of the building had a place. They are left out until there is something to see; plans and sections name the found lines.
+- Fixed: `nosquare draw -all` stopped as well when nothing on the plot had a place yet. The site plan is then left out.
+- The warning about found lines names the room in the language of the sheet.
+- A drawing with too many lines for its small picture says so instead of leaving the place empty.
+- Plans of lines and devices name the found lines of their storey, which they do not draw, and say that the floor plan shows them.
+- When nobody measured a size, the card in the 3D view says so below width, depth and height, for example of a piece of furniture that was only placed. "Position: read off a plan" makes clear that the first label is about the place. For devices, such as a socket or a basin, the card does not say yet where their size comes from. `nosquare object view` says it too, `object walls` also when the place on the wall or above the floor is a guess, and the table of `nosquare export csv` has a new column after the height, "Weakest source of width and height". The columns of the properties move one to the right; whoever reads the table by position has to adapt that.
+- Two values in that table are different now: the height of a roof window is its length on the slope, no longer the usual thickness of 100 mm, and the width of joists is that of one joist, no longer their length.
+- Fixed: the source of the place of a niche or a roof window left out who measured the distance to the corner and the height above the floor, and for a niche it counted the size instead. A place that somebody only told no longer counts as measured, in the 3D view, in `nosquare object walls`, in the list of quantities, in the IFC export and as `provenance` in `geometry.json`.
 
 ### Plots on a slope
 
