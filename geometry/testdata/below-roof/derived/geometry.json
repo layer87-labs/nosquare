@@ -2,7 +2,7 @@
  "building": {"bbox": [[0, 0, -250], [6000, 4000, 6500]], "datum": {"point": "p-low-0-0", "storey": "s-low", "x_axis_to": "p-low-6-0"}, "ground": null, "id": "bldg-test", "name": "Test", "north_deg": null},
  "elements": [],
  "format": "nosquare-geometry",
- "generator": {"solver": "robust-3", "tool": "nosquare", "version": "0.6.1"},
+ "generator": {"solver": "robust-3", "tool": "nosquare", "version": "0.7.0"},
  "grid": [],
  "input_hash": "6004d2fa0615748358624d704d22c14b5c553462bf18555366a393294d298b81",
  "locale": "en",
