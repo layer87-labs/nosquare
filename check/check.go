@@ -123,6 +123,7 @@ var rules = map[string]struct {
 	"plot_point_ambiguous":       {Undetermined, "two places fit the measurements; a third distance tells which"},
 	"plot_height_loose":          {Undetermined, "its height is not connected to the house"},
 	"terrain_too_detailed":       {Undetermined, "has too many points for a surface; the terrain is left out"},
+	"spaces_impossible":          {Undetermined, "has no parking spaces: a row needs an outline of four points and a whole number of spaces from 1 to 200"},
 	"area_impossible":            {Contradiction, "its outline crosses itself: a measurement or the order of the points is wrong"},
 	"boundary_impossible":        {Contradiction, "the boundary crosses itself: a measurement or the order of the points is wrong"},
 	"reference_not_convertible":  {Undetermined, "raw dimension cannot be converted: plaster thickness is unknown"},

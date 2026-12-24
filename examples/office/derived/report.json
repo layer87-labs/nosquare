@@ -2,7 +2,7 @@
  "conflicts": [],
  "defaults": [],
  "folded_rooms": [],
- "input_hash": "35957188224f9463243a55898696e01633e93426efbaffa26b00f17966892586",
+ "input_hash": "b578593ce193f279c8f59051fc7f9a505833451149f96e97ec0d623050364a9c",
  "largest_residuals": [
   {"id": "o-2026-12-10-campus-003", "residual": -13.5, "sigma": 20, "standardized": -0.9},
   {"id": "o-2026-12-10-campus-011", "residual": -11.8, "sigma": 20, "standardized": -0.8},

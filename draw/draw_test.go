@@ -475,7 +475,7 @@ func TestEverySheetHasItsNoteAndNothingBesideIt(t *testing.T) {
 	for _, name := range []string{"detached-house", "terraced-house", "office"} {
 		for _, kind := range []string{"plan", "section", "site", "elevation"} {
 			scale := 100.0
-			if kind == "site" {
+			if kind == "site" && name == "office" {
 				scale = 500 // the campus of the office is 140 m wide
 			}
 			for _, s := range drawnOf(t, name, kind, scale, "de") {

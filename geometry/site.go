@@ -81,6 +81,9 @@ func (w *work) site() {
 				x := w.area(item, ring, w.Difference(w.Difference(shape, house), above))
 				if e.Type == ParkingType {
 					x.Marks = w.bays(w.at(e.Outline), Number(e.Props["site.bays"]))
+					if e.Props["site.bays"] != nil && x.Marks == nil {
+						w.skip(e.ID, "spaces_impossible", e.ID)
+					}
 				}
 				out.Areas = append(out.Areas, x)
 			}
@@ -306,14 +309,20 @@ func (w *work) barrier(e *building.Element, item SiteItem) *Barrier {
 	return result
 }
 
+// maxBays is how many spaces a row can have, as in the registry.
+const maxBays = 200
+
+// Bays is the number of parking spaces of an area, 0 when nobody can tell.
+func (a *SiteArea) Bays() int { return max(len(a.Marks)-1, 0) }
+
 // bays are the lines between the spaces of a row. The first side of the outline runs along the row.
 func (w *work) bays(ring plane.Ring, count float64) [][2]Point3 {
-	if len(ring) != 4 || count < 1 {
+	if len(ring) != 4 || count < 1 || count > maxBays || count != math.Floor(count) {
 		return nil
 	}
 	var marks [][2]Point3
 	for i := range int(count) + 1 {
-		share := float64(i) / math.Floor(count)
+		share := float64(i) / count
 		between := func(a, b Point2) Point2 { return a.Add(share, b.Sub(a)) }
 		ends := w.onTerrain(plane.Ring{between(ring[0], ring[1]), between(ring[3], ring[2])})
 		marks = append(marks, [2]Point3(ends))

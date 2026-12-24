@@ -112,6 +112,9 @@ func (r *references) plot() {
 			r.fail(place, "an element of the plot stands on points, it has no placement")
 		}
 		r.need(e.Towards, place, categoryPoint)
+		if e.Towards != "" && e.Towards == e.At {
+			r.fail(place, "the front of an object looks to another point than the one it stands on")
+		}
 		if r.template(e, place); e.Object != "" && e.At == "" {
 			r.fail(place, "an object of the plot stands on one point")
 		}

@@ -81,8 +81,8 @@ func (c *counter) outdoors() {
 		c.add(Line{Group: Outdoors, Type: kind, Name: c.typeName(kind), Unit: unit, Details: details}, outside, n, basis, id)
 	}
 	for _, x := range site.Areas {
-		if n := geometry.Number(x.Props["site.bays"]); x.Type == geometry.ParkingType && n > 0 {
-			line(x.Type, "", n, x.State, x.Provenance, x.Props, x.ID, c.details(x.Props, "site.reserved_for", "site.surface")...)
+		if n := x.Bays(); n > 0 {
+			line(x.Type, "", float64(n), x.State, x.Provenance, x.Props, x.ID, c.details(x.Props, "site.reserved_for", "site.surface")...)
 			continue
 		}
 		line(x.Type, "m2", *x.Area.Value, x.State, x.Provenance, x.Props, x.ID, c.details(x.Props, "site.surface")...)

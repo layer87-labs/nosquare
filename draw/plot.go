@@ -115,8 +115,8 @@ func (m *Model) plot(c *Canvas, mask shape, as plotStyle) {
 			c.lines(seen, line("P-AREA", "thin", a.ID))
 		}
 		rows := []string{m.itemName(a.SiteItem)}
-		if as.detailed && len(a.Marks) > 0 {
-			rows = append(rows, m.t.fill("spaces", "count", strconv.Itoa(len(a.Marks)-1)))
+		if as.detailed && a.Bays() > 0 {
+			rows = append(rows, m.t.fill("spaces", "count", strconv.Itoa(a.Bays())))
 		} else if as.detailed && a.Area.Value != nil {
 			rows = append(rows, m.numbers.decimal(*a.Area.Value, 1)+" m²")
 		}
@@ -414,8 +414,8 @@ func (m *Model) areaTable() []*Canvas {
 		if shown(a.State) {
 			surface, _ := a.Props["site.surface"].(string)
 			kind := m.typeName(a.Type)
-			if len(a.Marks) > 0 {
-				kind = m.t.fill("spaces", "count", strconv.Itoa(len(a.Marks)-1))
+			if a.Bays() > 0 {
+				kind = m.t.fill("spaces", "count", strconv.Itoa(a.Bays()))
 			}
 			rows = append(rows, []string{m.itemName(a.SiteItem), kind, surface, size(a.Area)})
 		}

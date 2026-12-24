@@ -226,37 +226,37 @@ elements:
     name: "Driveway"
     names: {de: "Zufahrt"}
     outline: ["p-drive-1", "p-drive-2", "p-drive-3", "p-drive-4", "p-drive-5", "p-drive-6"]
-    props: {site.surface: "asphalt"}
+    props: {site.surface: "Asphalt"}
   - id: "e-walk"
     type: "site:path"
     name: "Walkway from the street"
     names: {de: "Fußweg von der Straße"}
     outline: ["p-walk-1", "p-walk-2", "p-walk-3", "p-walk-4"]
-    props: {site.surface: "paving"}
+    props: {site.surface: "Paving"}
   - id: "e-car-path"
     type: "site:path"
     name: "Path to the car park"
     names: {de: "Weg zum Parkplatz"}
     outline: ["p-car-path-1", "p-car-path-2", "p-car-path-3", "p-car-path-4"]
-    props: {site.surface: "paving"}
+    props: {site.surface: "Paving"}
   - id: "e-break-path"
     type: "site:path"
     name: "Path to the break area"
     names: {de: "Weg zum Pausenplatz"}
     outline: ["p-break-path-1", "p-break-path-2", "p-break-path-3", "p-break-path-4"]
-    props: {site.surface: "gravel"}
+    props: {site.surface: "Gravel"}
   - id: "e-plaza"
     type: "site:path"
     name: "Forecourt"
     names: {de: "Vorplatz"}
     outline: ["p-plaza-1", "p-plaza-2", "p-plaza-3", "p-plaza-4"]
-    props: {site.surface: "paving"}
+    props: {site.surface: "Paving"}
   - id: "e-terrace-canteen"
     type: "site:terrace"
     name: "Break area"
     names: {de: "Pausenplatz"}
     outline: ["p-break-1", "p-break-2", "p-break-3", "p-break-4", "p-break-5"]
-    props: {site.surface: "timber decking"}
+    props: {site.surface: "Timber decking"}
   - id: "e-planting"
     type: "site:bed"
     name: "Planting"
@@ -302,7 +302,7 @@ elements:
       - "p-round-12"
       - "p-round-13"
       - "p-round-14"
-    props: {site.surface: "gravel"}
+    props: {site.surface: "Gravel"}
   - id: "e-parking-a1"
     type: "site:parking"
     name: "Accessible"

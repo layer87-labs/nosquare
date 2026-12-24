@@ -485,3 +485,18 @@ func TestParkingSpacesAreMarked(t *testing.T) {
 		near(t, "second line", row.Marks[1][0][i], a[i]+(b[i]-a[i])/3, 0.2)
 	}
 }
+
+func TestARowNobodyCanDivideHasNoSpaces(t *testing.T) {
+	const four = `"p-lawn-1", "p-lawn-2", "p-lawn-3", "p-lawn-4"`
+	for name, row := range map[string]string{
+		"too many": "[" + four + "], props: {site.bays: 1000000}", "a half": "[" + four + "], props: {site.bays: 2.5}",
+		"none": "[" + four + "], props: {site.bays: 0}", "three corners": `["p-lawn-1", "p-lawn-2", "p-lawn-3"], props: {site.bays: 3}`,
+	} {
+		h := houses.Example(t, "detached-house")
+		h.Edit(plotFile, "elements:\n", "elements:\n  - {id: \"e-row\", type: \"site:parking\", outline: "+row+"}\n")
+		_, r := h.Derive()
+		if a := houses.By(t, r.Geometry.Site.Areas, func(a *geometry.SiteArea) string { return a.ID }, "e-row"); a.Bays() != 0 || !skipped(r, "spaces_impossible", "e-row") {
+			t.Errorf("%s: %d spaces, %+v", name, a.Bays(), r.Report.Skipped)
+		}
+	}
+}
