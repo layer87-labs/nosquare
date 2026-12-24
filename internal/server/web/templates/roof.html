@@ -1,10 +1,11 @@
 {{define "drawing"}}{{range .Paths}}<path class="{{.Class}}" d="{{.D}}"/>{{end}}{{range .Labels}}<text class="{{.Class}}" x="{{.X}}" y="{{.Y}}" font-size="{{.Size}}">{{.Text}}</text>{{end}}{{end}}
 {{define "source"}}{{$f := index . 0}}{{$v := index . 1}}<label>{{$v.T "roof.source"}} <select name="{{$f.Source}}"{{if $f.Required}} required{{end}}><option value="">{{$v.T "roof.source_choose"}}</option>{{range $f.Sources}}<option value="{{.Value}}"{{if .Chosen}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>{{end}}
-{{define "number"}}<label>{{with .Mark}}<b>{{.}}</b> {{end}}{{.Label}}, {{if .Decimal}}°{{else}}cm{{end}} <input name="{{.Name}}" value="{{.Value}}" {{if .Decimal}}inputmode="decimal"{{else}}inputmode="numeric" pattern="[0-9]*"{{end}} maxlength="5"{{if .Required}} required{{end}} autocomplete="off"></label>{{end}}
+{{define "number"}}<label>{{with .Mark}}<b>{{.}}</b> {{end}}{{.Label}}, {{if .Decimal}}°{{else}}cm{{end}} <input name="{{.Name}}" value="{{.Value}}" {{if .Decimal}}inputmode="decimal"{{else}}inputmode="decimal" pattern="[0-9]+([.,][0-9]+)?"{{end}} maxlength="10"{{if .Required}} required{{end}} autocomplete="off"></label>{{end}}
 {{define "measure"}}{{$f := index . 0}}<div class="measure"><div class="filter lengths">{{template "number" $f}}{{template "source" .}}</div>{{with $f.Hint}}<p class="hint">{{.}}</p>{{end}}</div>{{end}}
 {{define "main"}}{{$b := .Data.Building}}{{$d := .Data}}{{$address := print "/buildings/" $b.ID "/roof"}}<div class="column wide pile">
 <div class="head"><div><h1>{{.T "roof.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a></p></div></div>
 {{if $d.Saved}}<p class="muted">{{.T "planning.saved"}} {{.T "planning.back"}} <a href="/buildings/{{$b.ID}}#versions">{{.T "planning.versions"}}</a></p>{{end}}
+{{if ne $d.Step "measures"}}{{with $d.Problem}}<div class="notice bad" role="alert"><p>{{.}}</p></div>{{end}}{{end}}
 {{if eq $d.Step "none"}}<section class="card empty"><p>{{$d.Obstacle}}</p>
 {{if $b.CanWrite}}{{if or (eq $d.Page.Obstacle "rooms") (eq $d.Page.Obstacle "height")}}<p><a class="btn primary" href="/buildings/{{$b.ID}}/rooms/new">{{.T "rooms.title"}}</a></p>{{else}}<p class="muted small">{{.T "roof.elsewhere"}} <a href="/buildings/{{$b.ID}}/new">{{.T "upload.version"}}</a></p>{{end}}{{end}}</section>
 {{else if eq $d.Step "other"}}<section class="card"><h2>{{$d.Name}}</h2><p>{{.T "roof.other"}}</p>

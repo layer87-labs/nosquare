@@ -51,7 +51,7 @@ main { flex: 1; width: 100%; padding: 28px 16px; }
 label { display: block; font-size: 14px; font-weight: 500; }
 label .muted { font-weight: 400; }
 input:not([type=hidden], [type=checkbox], [type=radio]), select, textarea {
-  display: block; width: 100%; margin-top: 5px; padding: 8px 11px; min-height: 40px; font: inherit; font-size: 16px; font-weight: 400; color: inherit;
+  display: block; width: 100%; margin-top: 5px; padding: 8px 11px; min-height: 42px; font: inherit; font-size: 16px; font-weight: 400; color: inherit;
   background: var(--card); border: 1px solid var(--border-strong); border-radius: 8px;
 }
 textarea { resize: vertical; }

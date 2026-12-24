@@ -72,6 +72,7 @@ type roofFact struct{ Name, Value, Source string }
 type roofInput struct {
 	Shape, Heights, Over, From, Side string
 	Values, Sources                  map[string]string
+	Kept                             map[string]string // the values of the roof that is there, as the form showed them
 }
 
 var roofSourceTexts = [][2]string{{"survey", "roof.source_survey"}, {"plan", "roof.source_plan"}, {"assumption", "roof.source_assumption"}}
@@ -108,7 +109,7 @@ func roofNumber(name string, v float64, language string) string {
 	if name != survey.RoofPitch {
 		v /= 10
 	}
-	text := strconv.FormatFloat(math.Round(v*10)/10, 'f', -1, 64)
+	text := strconv.FormatFloat(math.Round(v*1e4)/1e4, 'f', -1, 64) // nothing that somebody has measured is rounded
 	if language == "de" {
 		text = strings.Replace(text, ".", ",", 1)
 	}
@@ -122,7 +123,7 @@ func (in *roofInput) args() (a survey.RoofArgs, err error) {
 		if name == survey.RoofPitch {
 			v, err = typed(in.Values[name])
 		} else {
-			v, err = centimetres(in.Values[name])
+			v, err = roofLength(name, in.Values[name], in.Kept)
 		}
 		if err != nil {
 			return a, err
@@ -132,6 +133,25 @@ func (in *roofInput) args() (a survey.RoofArgs, err error) {
 		}
 	}
 	return a, nil
+}
+
+// roofLength reads centimetres. A fraction such as 24.5 is taken where it cannot be metres: an overhang has at most 3 m,
+// a height at most 40 m. kept are the texts of the roof that is there; they may come back as they were.
+func roofLength(name, text string, kept map[string]string) (*float64, error) {
+	v, err := centimetres(text)
+	if err == nil {
+		return v, nil
+	}
+	n, wrong := strconv.ParseFloat(strings.Replace(strings.TrimSpace(text), ",", ".", 1), 64)
+	least := 10.0
+	if name == survey.RoofEaves || name == survey.RoofRidge {
+		least = 100
+	}
+	if wrong != nil || !(n > 0 && n <= 10_000) || n < least && text != kept[name] {
+		return nil, err
+	}
+	mm := math.Round(n*1e4) / 1e3
+	return &mm, nil
 }
 
 func (s *Server) roofPage(w http.ResponseWriter, r *http.Request, c *call) error {
@@ -218,7 +238,7 @@ func (d *roofData) choose(page *survey.RoofPage, language string) {
 	}
 	for _, x := range page.Covers {
 		size := View{Language: language}
-		d.Covers = append(d.Covers, solarSide{x.ID, x.Name + " · " + size.Area(x.Width/1000, 1) + " × " + size.Area(x.Depth/1000, 1) + " m", x.ID == in.Over})
+		d.Covers = append(d.Covers, solarSide{x.ID, x.Name + "\u00a0· " + size.Area(x.Width/1000, 1) + " × " + size.Area(x.Depth/1000, 1) + " m", x.ID == in.Over})
 	}
 }
 
@@ -337,6 +357,9 @@ func (d *roofData) present(page *survey.RoofPage, language string) {
 	if r.Moved {
 		d.Notices = append(d.Notices, t("roof.moved"))
 	}
+	if len(r.Against) > 0 {
+		d.Notices = append(d.Notices, t("roof.against", "rooms", strings.Join(r.Against, ", ")))
+	}
 	if len(r.Sloping) > 0 {
 		rooms := strings.Join(r.Sloping, ", ")
 		if inside { // as it should be
@@ -367,6 +390,15 @@ func (s *Server) writeRoof(w http.ResponseWriter, r *http.Request, c *call) erro
 		return store.ErrConflict
 	}
 	in := readRoofInput(r.PostForm)
+	if slices.ContainsFunc(survey.RoofValues, func(name string) bool { return strings.ContainsAny(in.Values[name], ".,") }) {
+		page, err := s.askRoof(r, c, b, in.Over)
+		if err != nil {
+			return err
+		}
+		if page.Roof != nil && page.Roof.Simple {
+			in.Kept = roofInputOf(page.Roof.Args, c.language).Values
+		}
+	}
 	args, err := in.args()
 	if err == nil {
 		var data []byte

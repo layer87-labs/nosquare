@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -337,6 +338,317 @@ func TestRoofOverTwoStoreys(t *testing.T) {
 		}
 		if !near(lowest, want) {
 			t.Errorf("from %s: the eaves lie at %g, not %g", from, lowest, want)
+		}
+	}
+}
+
+// with adds rows of somebody else in a file of their own.
+func with(files map[string][]byte, path string, rows ...string) map[string][]byte {
+	files = maps.Clone(files)
+	files[path] = append(slices.Clone(files[path]), strings.Join(rows, "\n")+"\n"...)
+	return files
+}
+
+func replaced(t *testing.T, files map[string][]byte, path, old, by string) map[string][]byte {
+	t.Helper()
+	if !bytes.Contains(files[path], []byte(old)) {
+		t.Fatalf("no %s in %s", old, files[path])
+	}
+	files = maps.Clone(files)
+	files[path] = bytes.Replace(files[path], []byte(old), []byte(by), 1)
+	return files
+}
+
+func roomOf(t *testing.T, r *Result, id string) *geometry.Room {
+	t.Helper()
+	for _, x := range derived(t, r).Rooms {
+		if x.ID == id {
+			return x
+		}
+	}
+	t.Fatalf("no room %s", id)
+	return nil
+}
+
+// tops are the lowest and the highest top of the outer walls of a storey.
+func tops(t *testing.T, r *Result, storey string) (low, high float64) {
+	t.Helper()
+	low, high = math.Inf(1), math.Inf(-1)
+	for _, w := range derived(t, r).Walls {
+		if w.Storey != storey || !w.External {
+			continue
+		}
+		for _, s := range w.Solids {
+			for _, p := range s.Top {
+				low, high = min(low, p[2]), max(high, p[2])
+			}
+		}
+	}
+	return low, high
+}
+
+const gableOutside = `{"shape":"gable","heights":"outside","eaves":"A","values":{"eaves":{"value":3000,"source":"plan"},"ridge":{"value":6000,"source":"plan"}}}`
+
+// Another shape or other eaves keep everything that others have recorded on the roof.
+func TestRoofKeepsWhatOthersRecorded(t *testing.T) {
+	p := pool(usual())
+	files := mustRoof(t, p, hut(t, p), gableOutside).Files
+	theirs := []string{
+		`{"id": "o-x-1", "kind": "note", "target": "e-roof", "note": "Leaks beside the chimney", "source": "statement"}`,
+		`{"id": "o-x-2", "kind": "dimension", "target": "e-roof", "param": "thickness", "value": 245, "sigma": 3, "source": "survey"}`,
+		`{"id": "o-x-3", "kind": "dimension", "target": "e-roof", "param": "rafter_spacing", "value": 700, "sigma": 5, "source": "survey"}`,
+	}
+	files = with(files, "observations/theirs.jsonl", theirs...)
+	files = replaced(t, files, roofFile, `type: "core:roof"`, `type: "core:roof"`+"\n    state: \"planned\"")
+	files = replaced(t, files, roofFile, `name: "Gable roof"`, `name: "Old roof"`)
+	files = replaced(t, files, roofFile, `props: {`, `props: {"x.covering": "clay", `)
+	shed := `{"shape":"shed","heights":"outside","eaves":"A","values":{"eaves":{"value":3000,"source":"plan"},"ridge":{"value":5000,"source":"plan"},"thickness":{"value":245,"source":"survey"}}}`
+	across := `{"shape":"gable","heights":"outside","eaves":"B","values":{"eaves":{"value":3000,"source":"plan"},"ridge":{"value":6000,"source":"plan"},"thickness":{"value":245,"source":"survey"}}}`
+	for _, args := range []string{shed, across} {
+		r := mustRoof(t, p, files, args)
+		for _, row := range theirs {
+			if !bytes.Contains(r.Files["observations/theirs.jsonl"], []byte(row)) {
+				t.Errorf("lost: %s", row)
+			}
+		}
+		roof := theRoof(t, r)
+		if roof.ID != "e-roof" || roof.State != "planned" || *roof.Name != "Old roof" || roof.Props["x.covering"] != "clay" || roof.Planes[0].Thickness.Provenance != "survey" {
+			t.Errorf("%+v", roof)
+		}
+		if page := roofPageOf(t, p, r.Files, `{}`); !page.Roof.Simple || page.Roof.Moved {
+			t.Errorf("%+v", page.Roof)
+		}
+		// and back again
+		back := mustRoof(t, p, r.Files, strings.Replace(across, `"B"`, `"A"`, 1))
+		if page := roofPageOf(t, p, back.Files, `{}`); !page.Roof.Simple || page.Roof.Moved || len(theRoof(t, back).Planes) != 2 {
+			t.Errorf("%+v", page.Roof)
+		}
+	}
+	// what hangs on a corner or on one side would lose its place
+	for name, x := range map[string]map[string][]byte{
+		"remark at a corner":       with(files, "observations/theirs.jsonl", `{"id": "o-x-9", "kind": "note", "at": "p-roof-5", "note": "Rotten", "source": "statement"}`),
+		"remark at a corner, kept": with(files, "observations/theirs.jsonl", `{"id": "o-x-9", "kind": "note", "at": "p-roof-1", "note": "Rotten", "source": "statement"}`),
+		"material of a side":       replaced(t, files, roofFile, `{id: "2", `, `{id: "2", material: "clay", `),
+		"word on a corner":         replaced(t, files, roofFile, `{id: "p-roof-6", kind: "roof"}`, `{id: "p-roof-6", kind: "roof", on: ["p-roof-1", "p-roof-2"]}`),
+	} {
+		if _, err := roofBy(t, p, x, shed); fault.CodeOf(err) != fault.Usage || !strings.Contains(err.Error(), "at a corner or on one side") {
+			t.Errorf("%s: %v", name, err)
+		}
+		if r, err := roofBy(t, p, x, strings.Replace(across, `"B"`, `"A"`, 1)); err != nil || theRoof(t, r) == nil { // the same corners
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+// measuredCeiling measures the height of the hut in all corners.
+func measuredCeiling(files map[string][]byte, source string) map[string][]byte {
+	var rows []string
+	for i := range 4 {
+		rows = append(rows, fmt.Sprintf(`{"id": "o-h-%d", "kind": "clear_height", "at": "p-room-%d", "value": 2500, "sigma": 5, "source": "%s"}`, i+1, i+1, source))
+	}
+	return with(files, "observations/heights.jsonl", rows...)
+}
+
+// A roof does not overrule a ceiling that somebody has measured.
+func TestRoofLeavesAMeasuredCeiling(t *testing.T) {
+	p := pool(usual())
+	files := hut(t, p)
+	low := func(source string) string {
+		return roofOf("gable", "outside", "A", "eaves", 2300, source, "ridge", 5000, source)
+	}
+	for _, x := range []struct {
+		ceiling, roof string
+		refused       bool
+	}{
+		{"survey", "assumption", true}, {"survey", "plan", true}, {"survey", "survey", true},
+		{"plan", "assumption", true}, {"plan", "plan", true}, {"plan", "survey", false}, {"statement", "assumption", false},
+	} {
+		r, err := roofBy(t, p, measuredCeiling(files, x.ceiling), low(x.roof))
+		if x.refused && (fault.CodeOf(err) != fault.Usage || !strings.Contains(err.Error(), "Room")) || !x.refused && err != nil {
+			t.Errorf("ceiling %s, roof %s: %v", x.ceiling, x.roof, err)
+		}
+		if !x.refused && err == nil && roomOf(t, r, "r-room").ClearHeight.Min > 2490 {
+			t.Errorf("ceiling %s, roof %s: the ceiling does not follow the slope", x.ceiling, x.roof)
+		}
+	}
+	// one corner is enough
+	one := with(files, "observations/heights.jsonl", `{"id": "o-h-1", "kind": "clear_height", "at": "p-room-1", "value": 2500, "sigma": 5, "source": "survey"}`)
+	if _, err := roofBy(t, p, one, low("assumption")); fault.CodeOf(err) != fault.Usage {
+		t.Errorf("one measured corner: %v", err)
+	}
+	// high enough, nothing is in the way
+	r := mustRoof(t, p, measuredCeiling(files, "survey"), roofOf("gable", "outside", "A", "eaves", 3200, "assumption", "ridge", 6000, "assumption"))
+	if x := roomOf(t, r, "r-room"); x.Ceiling.Kind != "level" || x.ClearHeight.Min != 2500 {
+		t.Errorf("%+v", x.ClearHeight)
+	}
+	// measured only after the roof was entered: the page says so
+	later := measuredCeiling(mustRoof(t, p, files, low("assumption")).Files, "survey")
+	if page := roofPageOf(t, p, later, `{}`); !slices.Equal(page.Roof.Against, []string{"Room"}) {
+		t.Errorf("%+v", page.Roof)
+	}
+}
+
+// What the corners rest on decides how well they are known.
+func TestRoofIsAsGoodAsItsWeakestValue(t *testing.T) {
+	p := pool(usual())
+	files := hut(t, p)
+	const s = "survey"
+	var rows []string // length and width measured
+	for _, q := range derivedPoints(t, p, files) {
+		if strings.HasPrefix(q.ID, "p-ground-x") {
+			rows = append(rows, fmt.Sprintf(`{"id": "o-c-%d", "kind": "coordinate", "at": "%s", "value": [%g, %g], "sigma": 1, "source": "survey"}`, len(rows), q.ID, *q.X, *q.Y))
+		}
+	}
+	files = with(files, "observations/corners.jsonl", rows...)
+	if page := roofPageOf(t, p, files, `{}`); page.Basis != "survey" {
+		t.Fatalf("the house is %s", page.Basis)
+	}
+	all := []any{"eaves", 2700, s, "ridge", 6000, s, "overhang", 500, s, "sides", 300, s, "thickness", 240, s}
+	for name, x := range map[string]struct {
+		args string
+		want string
+	}{
+		"all measured inside":            {roofOf("gable", "inside", "A", all...), "survey"},
+		"inside without a thickness":     {roofOf("gable", "inside", "A", all[:12]...), "assumed"},
+		"outside without a thickness":    {roofOf("gable", "outside", "A", append([]any{"eaves", 3200, s}, all[3:12]...)...), "survey"},
+		"without the overhang":           {roofOf("gable", "outside", "A", "eaves", 3200, s, "ridge", 6000, s, "sides", 300, s), "assumed"},
+		"without the other overhangs":    {roofOf("gable", "outside", "A", "eaves", 3200, s, "ridge", 6000, s, "overhang", 300, s), "assumed"},
+		"one value from a plan":          {roofOf("gable", "outside", "A", "eaves", 3200, s, "ridge", 6000, "plan", "overhang", 300, s, "sides", 300, s), "plan"},
+		"one value estimated, no better": {roofOf("gable", "outside", "A", "eaves", 3200, s, "ridge", 6000, s, "overhang", 300, "assumption", "sides", 300, s), "assumed"},
+	} {
+		if roof := theRoof(t, mustRoof(t, p, files, x.args)); string(roof.Provenance) != x.want {
+			t.Errorf("%s: %s, not %s", name, roof.Provenance, x.want)
+		}
+	}
+}
+
+func derivedPoints(t *testing.T, p *Pool, files map[string][]byte) []*geometry.Point {
+	t.Helper()
+	r, err := p.Derive(t.Context(), "ada", Input{Files: files})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return derived(t, r).Points
+}
+
+// A value that somebody else has recorded counts, whatever its file is called, and saving does not replace it unseen.
+func TestRoofShowsWhatOthersMeasured(t *testing.T) {
+	p := pool(usual())
+	files := mustRoof(t, p, hut(t, p), gableOutside).Files
+	row := `{"id": "o-x-1", "kind": "dimension", "target": "e-roof", "param": "eaves_height", "value": 3155, "sigma": 5, "source": "survey"}`
+	for _, path := range []string{"observations/a.jsonl", "observations/z.jsonl"} {
+		x := with(files, path, row)
+		page := roofPageOf(t, p, x, `{}`)
+		if !page.Roof.Simple || page.Roof.Args.Values["eaves"] != (RoofValue{3155, "survey"}) || !page.Roof.Moved {
+			t.Fatalf("%s: %+v", path, page.Roof)
+		}
+		raw, _ := json.Marshal(page.Roof.Args)
+		r := mustRoof(t, p, x, string(raw))
+		if !bytes.Equal(r.Files[path], x[path]) || strings.Contains(string(r.Files["observations/roof.jsonl"]), `"supersedes": "o-x-1"`) {
+			t.Errorf("%s: the measured value was replaced", path)
+		}
+		if page := roofPageOf(t, p, r.Files, `{}`); page.Roof.Moved || page.Roof.Args.Values["eaves"].Value != 3155 {
+			t.Errorf("%s: %+v", path, page.Roof)
+		}
+	}
+	for name, rows := range map[string][]string{
+		"two that differ":     {row, strings.NewReplacer("o-x-1", "o-x-2", "3155", "3300").Replace(row)},
+		"measured inside":     {strings.Replace(row, "eaves_height", "eaves_height_inside", 1)},
+		"a pitch and ridge":   {strings.NewReplacer("eaves_height", "pitch", "3155", "40").Replace(row)},
+		"out of the ordinary": {strings.Replace(row, "3155", "90000", 1)},
+	} {
+		x := with(files, "observations/a.jsonl", rows...)
+		if page := roofPageOf(t, p, x, `{}`); page.Roof.Simple {
+			t.Errorf("%s: %+v", name, page.Roof.Args)
+		}
+		if _, err := roofBy(t, p, x, gableOutside); fault.CodeOf(err) != fault.Usage {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+// What saving does to the storey: outer walls go up to the roof, inner ones and described ones stay, and a level
+// ceiling that the slope cuts follows it.
+func TestRoofReachesWallsAndCeilings(t *testing.T) {
+	p := pool(usual())
+	files := hut(t, p)
+	_, r, err := roomBy(t, p, files, `{"storey":"s-ground","beside":"r-room","wall":"2-3","name":"Hall","width":8000,"depth":3000,"height":2500,"outer":300,"between":120}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	high := mustRoof(t, p, r.Files, gableOutside)
+	storey := string(high.Files["model/storeys/ground.yaml"])
+	outer, external := strings.Count(storey, `outline: "s-ground"`), 0
+	for _, w := range derived(t, high).Walls {
+		if w.External {
+			external++
+		}
+	}
+	if n := strings.Count(storey, `top: "roof"`); n != external || external == 0 || outer < external {
+		t.Errorf("%d of %d outer walls go up to the roof", n, external)
+	}
+	if low, up := tops(t, high, "s-ground"); low < 2700 || up < 5700 {
+		t.Errorf("the walls end at %g to %g", low, up)
+	}
+	if strings.Contains(storey, `ceiling: {surface: "roof"}`) || roomOf(t, high, "r-room").ClearHeight.Min != 2500 {
+		t.Error("a ceiling below the roof was changed")
+	}
+	low := mustRoof(t, p, files, roofOf("gable", "inside", "A", "eaves", 1000, "survey", "ridge", 3500, "survey"))
+	if x := roomOf(t, low, "r-room"); x.Ceiling.Kind != "roof" || !near(x.ClearHeight.Min, 1000) || !near(x.ClearHeight.Max, 2500) {
+		t.Errorf("%s %+v", x.Ceiling.Kind, x.ClearHeight)
+	}
+	described := replaced(t, files, "model/storeys/ground.yaml", `{outline: "s-ground", edge: ["p-ground-x3", "p-ground-x4"]}`, `{outline: "s-ground", edge: ["p-ground-x3", "p-ground-x4"]}`+"\n    top: \"ceiling\"")
+	if n := bytes.Count(mustRoof(t, p, described, gableOutside).Files["model/storeys/ground.yaml"], []byte(`top: "roof"`)); n != 3 {
+		t.Errorf("%d walls go up to the roof, one was described otherwise", n)
+	}
+}
+
+// An attic with set-in knee walls: the roof lies over the storey below, and its outer walls go up to it.
+func TestRoofOverAnAtticThatIsSetIn(t *testing.T) {
+	p := pool(usual())
+	files, _ := created(t, p, `{"name": "House", "storeys": 2}`)
+	_, r, err := roomBy(t, p, files, `{"storey":"s-ground","name":"Room","width":10000,"depth":8000,"height":2500,"outer":300}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, r, err = roomBy(t, p, r.Files, `{"storey":"s-upper","beside":"r-room","name":"Attic","width":10000,"depth":5000,"height":2300,"outer":100}`); err != nil {
+		t.Fatal(err)
+	}
+	args := `{"shape":"gable","heights":"outside","over":"s-ground","from":"s-ground","eaves":"A","values":{"eaves":{"value":3400,"source":"plan"},"pitch":{"value":45,"source":"plan"}}}`
+	x := mustRoof(t, p, r.Files, args)
+	want, eaves := 3400-200*math.Sqrt2, 0
+	for _, w := range derived(t, x).Walls {
+		for _, solid := range w.Solids {
+			for _, q := range solid.Top {
+				if w.Storey == "s-ground" && w.External && (near(q[1], -300) || near(q[1], 8300)) {
+					if eaves++; !near(q[2], want) {
+						t.Errorf("%s ends at %g, the roof begins at %g", w.ID, q[2], want)
+					}
+				}
+			}
+		}
+	}
+	if eaves == 0 {
+		t.Error("no walls at the eaves")
+	}
+	if page := roofPageOf(t, p, x.Files, `{}`); !page.Roof.Simple || page.Roof.Moved || page.Over != "s-ground" {
+		t.Errorf("%+v", page.Roof)
+	}
+	// over the attic alone the walls below have nothing to reach any more
+	alone := mustRoof(t, p, x.Files, strings.NewReplacer(`"over":"s-ground"`, `"over":"s-upper"`, "3400", "6500").Replace(args))
+	if bytes.Contains(alone.Files["model/storeys/ground.yaml"], []byte(`top: "roof"`)) {
+		t.Error("the walls below still look for the roof")
+	}
+	if _, high := tops(t, alone, "s-ground"); high < 2500 {
+		t.Errorf("the walls below end at %g", high)
+	}
+}
+
+func TestRoofSaysTheSameEveryTime(t *testing.T) {
+	a := RoofArgs{Shape: RoofGable, Heights: RoofOutside, Values: map[string]RoofValue{RoofEaves: {-1, "plan"}, RoofPitch: {90, "plan"}, RoofOverhang: {9000, "plan"}, RoofThickness: {1, "plan"}}}
+	for range 50 {
+		if err := a.check(); !strings.Contains(err.Error(), "a height lies between") {
+			t.Fatal(err)
 		}
 	}
 }

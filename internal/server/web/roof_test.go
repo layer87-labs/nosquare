@@ -154,3 +154,56 @@ func TestRoofFromFilesStays(t *testing.T) {
 		t.Error("there is another version")
 	}
 }
+
+// A roof with a thickness that somebody measured to the millimetre can be saved again as it is, and a mistake in the
+// first step is named.
+func TestRoofTakesMillimetresAndNamesMistakes(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	home := ada.post("/buildings/new/empty", "name", "Mill house", "storeys", "1").Location
+	ada.post(home+"/rooms/new", "storey", "s-ground", "name", "Hall", "width", "1000", "depth", "800", "height", "250", "outer", "30")
+	path := home + "/roof"
+	values := func(more ...string) []string {
+		head := hiddenField(t, ada.get(path+"?change=1&shape=gable&heights=inside"), "head")
+		return append([]string{"head", head, "shape", "gable", "heights", "inside", "over", "s-ground", "side", "A", "eaves_from", "survey", "ridge", "390", "ridge_from", "survey"}, more...)
+	}
+	for _, x := range []string{"shape", "heights"} {
+		send := values("eaves", "110", x, "none")
+		if a := ada.post(path, send...); a.Status != http.StatusUnprocessableEntity || !strings.Contains(a.Body, `role="alert"`) || !strings.Contains(a.Body, "Not saved yet") {
+			t.Errorf("%s: %d without a word", x, a.Status)
+		}
+	}
+	// 2.5 could be metres
+	for name, wrong := range map[string]string{"eaves": "2.5", "overhang": "2,5", "thickness": "0.2"} {
+		send := values("overhang_from", "survey", "thickness_from", "survey")
+		if name != "eaves" {
+			send = append(send, "eaves", "110")
+		}
+		if a := ada.post(path, append(send, name, wrong)...); a.Status != http.StatusUnprocessableEntity {
+			t.Errorf("%s %s: %d", name, wrong, a.Status)
+		}
+	}
+	if a := ada.post(path, values("eaves", "110", "thickness", "24.53", "thickness_from", "survey", "overhang", "50,5", "overhang_from", "survey")...); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	page := ada.get(path + "?change=1")
+	if !strings.Contains(page.Body, `name="thickness" value="24.53"`) || !strings.Contains(page.Body, `name="overhang" value="50.5"`) || !strings.Contains(ada.get(path).Body, "24.53 cm") {
+		t.Error("a measured value was rounded")
+	}
+	// somebody else has measured the knee wall to the millimetre
+	house := strings.TrimPrefix(home, "/buildings/")
+	ai := ada.connect(true, house)
+	added, failed := ai.call("add_observations", map[string]any{"building_id": house, "base_version": hiddenField(t, page, "head"), "session": "knee",
+		"observations": []any{map[string]any{"kind": "dimension", "target": "e-roof", "param": "eaves_height_inside", "value": 455, "sigma": 2, "source": "survey"}}})
+	if failed != "" {
+		t.Fatal(failed, added)
+	}
+	page = ada.get(path + "?change=1")
+	if !strings.Contains(page.Body, `name="eaves" value="45.5"`) {
+		t.Fatalf("the measured value is not there: %s", page.Body)
+	}
+	if a := ada.post(path, values("eaves", "45.5", "thickness", "24.53", "thickness_from", "survey", "overhang", "50.5", "overhang_from", "survey")...); a.Status != http.StatusSeeOther {
+		t.Errorf("%d: a value of the roof cannot come back as it was: %s", a.Status, a.Body)
+	}
+}
