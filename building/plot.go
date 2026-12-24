@@ -108,8 +108,12 @@ func (r *references) plot() {
 		if shapes != 1 {
 			r.problems = append(r.problems, fault.New(fault.Ref, place, "an element of the plot has either an outline, a line or one point"))
 		}
-		if e.Placement != nil || e.Object != "" {
+		if e.Placement != nil {
 			r.fail(place, "an element of the plot stands on points, it has no placement")
+		}
+		r.need(e.Towards, place, categoryPoint)
+		if r.template(e, place); e.Object != "" && e.At == "" {
+			r.fail(place, "an object of the plot stands on one point")
 		}
 	}
 }

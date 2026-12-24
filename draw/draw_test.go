@@ -474,7 +474,11 @@ func TestUnmeasuredPartsAreMarked(t *testing.T) {
 func TestEverySheetHasItsNoteAndNothingBesideIt(t *testing.T) {
 	for _, name := range []string{"detached-house", "terraced-house", "office"} {
 		for _, kind := range []string{"plan", "section", "site", "elevation"} {
-			for _, s := range drawnOf(t, name, kind, 100, "de") {
+			scale := 100.0
+			if kind == "site" {
+				scale = 500 // the campus of the office is 140 m wide
+			}
+			for _, s := range drawnOf(t, name, kind, scale, "de") {
 				text := onPaper(s)
 				if !strings.Contains(text, "Bestandsaufnahme, nicht geprüft. Keine Bauvorlage.") || !strings.Contains(text, "±") {
 					t.Errorf("%s %s: no note on the sheet", name, s.Name)

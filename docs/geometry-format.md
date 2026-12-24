@@ -1,4 +1,4 @@
-# geometry.json, format 1.5
+# geometry.json, format 1.6
 
 The contract between the core and every view (viewer, drawings, exports). The authority is the JSON Schema
 [`schema/geometry.schema.json`](../schema/geometry.schema.json); every field has its meaning there. This page explains the ideas behind it. Real files: `examples/*/derived/geometry.json`.
@@ -11,6 +11,8 @@ The contract between the core and every view (viewer, drawings, exports). The au
 - 1.1 added `names`, `building.ground`, `materials`, `node.mount`, `segment.storeys`, `opening.sashes`, `system.fed_by`, the solid roles `under_wall` and `string`, `roof.cheeks` and `discipline`, `shut_off`, `appearance`, `mount` on types.
 
 **1.1** adds `ceiling.void`, `storeys[].outline_parts`, `types[].outdoor` and the ceiling kind `roof`. The first three are present only where they apply.
+
+**1.6** adds on things that stand on the plot `object` and `direction`, for those made from a template: `object` is a key into `objects` as for elements in the house, `solids` is then empty, `position` is the middle of the back, `direction` runs along it and the front lies to the left. Rows of parking spaces have `marks`, the lines between the spaces.
 
 **1.5** adds on gutters `catchment`, the part of the roof plane straight above them, seen from above, and `fall`, how much lower they end than they begin. `catchment` is absent where it cannot be told, for example at an edge that two planes share. What hangs at the edge of a roof (gutter ends and outlets) has an empty `room` and no `ground`.
 

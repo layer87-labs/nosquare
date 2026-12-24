@@ -1,0 +1,21 @@
+system:
+  id: "sys-charging-1"
+  type: "elec:circuit"
+  name: "Charging post 1"
+  names: {de: "Ladesäule 1"}
+  source: "n-charge-board"
+nodes:
+  - id: "n-charging-1"
+    type: "elec:charging_post"
+    name: "Charging post 1"
+    names: {de: "Ladesäule 1"}
+    placement: {host: {point: "p-post-1"}}
+    ports: [{id: "in", role: "in"}]
+    props: {elec.power: 22000}
+segments:
+  - id: "g-charging-1"
+    type: "elec:cable"
+    from: "n-charge-board/out"
+    to: "n-charging-1/in"
+    route: []
+    props: {elec.cable: "NYY-J 5x10", core.size: [24]}

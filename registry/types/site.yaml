@@ -16,3 +16,9 @@ types:
   - {type: "site:raised_bed", category: "element", names: {en: "Raised bed", de: "Hochbeet"}, ifc: "IfcBuildingElementProxy", size: [2000, 1000, 800], color: "#8f6a45", group: "site"}
   - {type: "site:compost", category: "element", names: {en: "Compost", de: "Kompost"}, ifc: "IfcBuildingElementProxy", size: [1000, 1000, 900], color: "#7a5c3c", group: "site"}
   - {type: "site:sandbox", category: "element", names: {en: "Sandpit", de: "Sandkasten"}, ifc: "IfcBuildingElementProxy", size: [1500, 1500, 250], color: "#a9804f", group: "site"}
+  - {type: "site:parking", category: "element", names: {en: "Parking spaces", de: "Stellplätze"}, ifc: "IfcPavement", color: "#7d8288", group: "site"}
+  - {type: "site:meadow", category: "element", names: {en: "Flower meadow", de: "Blumenwiese"}, ifc: "IfcGeographicElement", color: "#b3ae5a", group: "site"}
+  - {type: "site:basin", category: "element", names: {en: "Infiltration basin", de: "Versickerungsmulde"}, ifc: "IfcGeographicElement", color: "#6b9a72", group: "site"}
+  - {type: "site:bicycle_stand", category: "element", names: {en: "Bicycle stand", de: "Fahrradständer"}, ifc: "IfcBuildingElementProxy", size: [3000, 1000, 850], color: "#8b8f94", group: "site"}
+  - {type: "site:shade", category: "element", names: {en: "Shade sail", de: "Sonnensegel"}, ifc: "IfcShadingDevice", size: [4000, 4000, 2800], color: "#cfc6b4", group: "site"}
+  - {type: "site:vehicle", category: "element", names: {en: "Vehicle", de: "Fahrzeug"}, ifc: "IfcBuildingElementProxy", size: [1800, 4500, 1500], color: "#a9b0b8", group: "site"}

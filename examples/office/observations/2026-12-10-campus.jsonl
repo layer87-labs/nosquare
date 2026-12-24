@@ -1,0 +1,425 @@
+{"id": "o-2026-12-10-campus-001", "kind": "distance", "from": "p-level-0-x1", "to": "p-stone-1", "value": 39400, "sigma": 20, "instrument": "laser", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-002", "kind": "distance", "from": "p-level-0-x4", "to": "p-stone-1", "value": 63270, "sigma": 20, "instrument": "laser", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-003", "kind": "distance", "from": "p-level-0-x2", "to": "p-stone-1", "value": 119630, "sigma": 20, "instrument": "laser", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-004", "kind": "distance", "from": "p-stone-1", "to": "p-stone-2", "value": 42390, "sigma": 20, "instrument": "laser", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-005", "kind": "distance", "from": "p-level-0-x1", "to": "p-stone-2", "value": 55460, "sigma": 20, "instrument": "laser", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-006", "kind": "distance", "from": "p-level-0-x4", "to": "p-stone-2", "value": 78950, "sigma": 20, "instrument": "laser", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-007", "kind": "distance", "from": "p-level-0-x2", "to": "p-stone-2", "value": 89380, "sigma": 20, "instrument": "laser", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-008", "kind": "distance", "from": "p-stone-2", "to": "p-stone-3", "value": 75990, "sigma": 20, "instrument": "laser", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-009", "kind": "distance", "from": "p-level-0-x2", "to": "p-stone-3", "value": 50040, "sigma": 20, "instrument": "laser", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-010", "kind": "distance", "from": "p-level-0-x3", "to": "p-stone-3", "value": 75230, "sigma": 20, "instrument": "laser", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-011", "kind": "distance", "from": "p-level-0-x1", "to": "p-stone-3", "value": 111790, "sigma": 20, "instrument": "laser", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-012", "kind": "distance", "from": "p-stone-3", "to": "p-stone-4", "value": 35380, "sigma": 20, "instrument": "laser", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-013", "kind": "distance", "from": "p-level-0-x2", "to": "p-stone-4", "value": 35310, "sigma": 20, "instrument": "laser", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-014", "kind": "distance", "from": "p-level-0-x3", "to": "p-stone-4", "value": 55610, "sigma": 20, "instrument": "laser", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-015", "kind": "distance", "from": "p-level-0-x1", "to": "p-stone-4", "value": 126290, "sigma": 20, "instrument": "laser", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-016", "kind": "distance", "from": "p-stone-4", "to": "p-stone-5", "value": 66200, "sigma": 20, "instrument": "laser", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-017", "kind": "distance", "from": "p-level-0-x3", "to": "p-stone-5", "value": 26820, "sigma": 20, "instrument": "laser", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-018", "kind": "distance", "from": "p-level-0-x2", "to": "p-stone-5", "value": 46920, "sigma": 20, "instrument": "laser", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-019", "kind": "distance", "from": "p-level-0-x4", "to": "p-stone-5", "value": 120170, "sigma": 20, "instrument": "laser", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-020", "kind": "distance", "from": "p-stone-5", "to": "p-stone-6", "value": 131060, "sigma": 20, "instrument": "laser", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-021", "kind": "distance", "from": "p-level-0-x4", "to": "p-stone-6", "value": 24010, "sigma": 20, "instrument": "laser", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-022", "kind": "distance", "from": "p-level-0-x1", "to": "p-stone-6", "value": 47550, "sigma": 20, "instrument": "laser", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-023", "kind": "distance", "from": "p-level-0-x3", "to": "p-stone-6", "value": 112040, "sigma": 20, "instrument": "laser", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-024", "kind": "distance", "from": "p-stone-6", "to": "p-stone-1", "value": 82090, "sigma": 20, "instrument": "laser", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-025", "kind": "distance", "from": "p-stone-1", "to": "p-stone-3", "value": 116850, "sigma": 30, "instrument": "laser", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-026", "kind": "distance", "from": "p-stone-2", "to": "p-stone-5", "value": 132230, "sigma": 30, "instrument": "laser", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-027", "kind": "distance", "from": "p-stone-4", "to": "p-stone-6", "value": 152970, "sigma": 30, "instrument": "laser", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-028", "kind": "distance", "from": "p-stone-1", "to": "p-stone-4", "value": 140510, "sigma": 30, "instrument": "laser", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-029", "kind": "level_transfer", "from": "s-level-0", "to": "p-stone-1", "value": -250, "sigma": 10, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-030", "kind": "level_transfer", "from": "s-level-0", "to": "p-stone-2", "value": -450, "sigma": 10, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-031", "kind": "level_transfer", "from": "s-level-0", "to": "p-stone-3", "value": -600, "sigma": 10, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-032", "kind": "level_transfer", "from": "s-level-0", "to": "p-stone-4", "value": -400, "sigma": 10, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-033", "kind": "level_transfer", "from": "s-level-0", "to": "p-stone-5", "value": 50, "sigma": 10, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-034", "kind": "level_transfer", "from": "s-level-0", "to": "p-stone-6", "value": -50, "sigma": 10, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-035", "kind": "coordinate", "at": "p-meadow-1", "value": [62000, 31000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-036", "kind": "coordinate", "at": "p-meadow-2", "value": [112000, 29500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-037", "kind": "coordinate", "at": "p-meadow-3", "value": [115500, 38500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-038", "kind": "coordinate", "at": "p-meadow-4", "value": [60000, 41000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-039", "kind": "coordinate", "at": "p-drive-1", "value": [56000, -50000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-040", "kind": "coordinate", "at": "p-drive-2", "value": [62000, -50000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-041", "kind": "coordinate", "at": "p-drive-3", "value": [62000, -25000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-042", "kind": "coordinate", "at": "p-drive-4", "value": [104000, -25000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-043", "kind": "coordinate", "at": "p-drive-5", "value": [104000, -19000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-044", "kind": "coordinate", "at": "p-drive-6", "value": [56000, -19000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-045", "kind": "coordinate", "at": "p-walk-1", "value": [47500, -50000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-046", "kind": "coordinate", "at": "p-walk-2", "value": [50500, -50000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-047", "kind": "coordinate", "at": "p-walk-3", "value": [50500, -11000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-048", "kind": "coordinate", "at": "p-walk-4", "value": [47500, -11000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-049", "kind": "coordinate", "at": "p-car-path-1", "value": [57000, -12600], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-050", "kind": "coordinate", "at": "p-car-path-2", "value": [104000, -12600], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-051", "kind": "coordinate", "at": "p-car-path-3", "value": [104000, -10600], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-052", "kind": "coordinate", "at": "p-car-path-4", "value": [57000, -10600], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-053", "kind": "coordinate", "at": "p-break-path-1", "value": [20000, -6500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-054", "kind": "coordinate", "at": "p-break-path-2", "value": [32000, -6500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-055", "kind": "coordinate", "at": "p-break-path-3", "value": [32000, -4500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-056", "kind": "coordinate", "at": "p-break-path-4", "value": [20000, -4500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-057", "kind": "coordinate", "at": "p-plaza-1", "value": [32000, -12600], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-058", "kind": "coordinate", "at": "p-plaza-2", "value": [57000, -12600], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-059", "kind": "coordinate", "at": "p-plaza-3", "value": [57000, 0], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-060", "kind": "coordinate", "at": "p-plaza-4", "value": [32000, 0], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-061", "kind": "coordinate", "at": "p-break-1", "value": [-3000, 0], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-062", "kind": "coordinate", "at": "p-break-2", "value": [-3000, -8000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-063", "kind": "coordinate", "at": "p-break-3", "value": [3000, -14000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-064", "kind": "coordinate", "at": "p-break-4", "value": [20000, -14000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-065", "kind": "coordinate", "at": "p-break-5", "value": [20000, 0], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-066", "kind": "coordinate", "at": "p-planting-1", "value": [-5500, -8500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-067", "kind": "coordinate", "at": "p-planting-2", "value": [-3400, -8500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-068", "kind": "coordinate", "at": "p-planting-3", "value": [2300, -14300], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-069", "kind": "coordinate", "at": "p-planting-4", "value": [2300, -16500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-070", "kind": "coordinate", "at": "p-planting-5", "value": [500, -16500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-071", "kind": "coordinate", "at": "p-planting-6", "value": [-5500, -10500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-072", "kind": "coordinate", "at": "p-basin-1", "value": [8000, 34000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-073", "kind": "coordinate", "at": "p-basin-2", "value": [11000, 31200], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-074", "kind": "coordinate", "at": "p-basin-3", "value": [17000, 30400], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-075", "kind": "coordinate", "at": "p-basin-4", "value": [23000, 30800], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-076", "kind": "coordinate", "at": "p-basin-5", "value": [29500, 30200], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-077", "kind": "coordinate", "at": "p-basin-6", "value": [34500, 32200], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-078", "kind": "coordinate", "at": "p-basin-7", "value": [36000, 35500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-079", "kind": "coordinate", "at": "p-basin-8", "value": [32500, 39300], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-080", "kind": "coordinate", "at": "p-basin-9", "value": [26000, 38700], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-081", "kind": "coordinate", "at": "p-basin-10", "value": [19000, 40200], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-082", "kind": "coordinate", "at": "p-basin-11", "value": [12000, 39300], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-083", "kind": "coordinate", "at": "p-basin-low-1", "value": [14500, 33500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-084", "kind": "level_transfer", "from": "s-level-0", "to": "p-basin-low-1", "value": -700, "sigma": 10, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-085", "kind": "coordinate", "at": "p-basin-low-2", "value": [28500, 33500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-086", "kind": "level_transfer", "from": "s-level-0", "to": "p-basin-low-2", "value": -700, "sigma": 10, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-087", "kind": "coordinate", "at": "p-basin-low-3", "value": [28000, 36500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-088", "kind": "level_transfer", "from": "s-level-0", "to": "p-basin-low-3", "value": -700, "sigma": 10, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-089", "kind": "coordinate", "at": "p-basin-low-4", "value": [15500, 37000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-090", "kind": "level_transfer", "from": "s-level-0", "to": "p-basin-low-4", "value": -700, "sigma": 10, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-091", "kind": "level_transfer", "from": "s-level-0", "to": "p-basin-1", "value": -50, "sigma": 10, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-092", "kind": "level_transfer", "from": "s-level-0", "to": "p-basin-2", "value": -50, "sigma": 10, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-093", "kind": "level_transfer", "from": "s-level-0", "to": "p-basin-3", "value": -50, "sigma": 10, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-094", "kind": "level_transfer", "from": "s-level-0", "to": "p-basin-4", "value": -50, "sigma": 10, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-095", "kind": "level_transfer", "from": "s-level-0", "to": "p-basin-5", "value": -50, "sigma": 10, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-096", "kind": "level_transfer", "from": "s-level-0", "to": "p-basin-6", "value": -50, "sigma": 10, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-097", "kind": "level_transfer", "from": "s-level-0", "to": "p-basin-7", "value": -50, "sigma": 10, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-098", "kind": "level_transfer", "from": "s-level-0", "to": "p-basin-8", "value": -50, "sigma": 10, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-099", "kind": "level_transfer", "from": "s-level-0", "to": "p-basin-9", "value": -50, "sigma": 10, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-100", "kind": "level_transfer", "from": "s-level-0", "to": "p-basin-10", "value": -50, "sigma": 10, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-101", "kind": "level_transfer", "from": "s-level-0", "to": "p-basin-11", "value": -50, "sigma": 10, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-102", "kind": "coordinate", "at": "p-meadow-south-1", "value": [-10500, -33500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-103", "kind": "coordinate", "at": "p-meadow-south-2", "value": [20000, -44200], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-104", "kind": "coordinate", "at": "p-meadow-south-3", "value": [27000, -38000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-105", "kind": "coordinate", "at": "p-meadow-south-4", "value": [8000, -31000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-106", "kind": "coordinate", "at": "p-round-1", "value": [8100.0, -13810.0], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-107", "kind": "coordinate", "at": "p-round-2", "value": [7570.0, -19240.0], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-108", "kind": "coordinate", "at": "p-round-3", "value": [12410.0, -26240.0], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-109", "kind": "coordinate", "at": "p-round-4", "value": [22870.0, -30420.0], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-110", "kind": "coordinate", "at": "p-round-5", "value": [34250.0, -29380.0], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-111", "kind": "coordinate", "at": "p-round-6", "value": [41210.0, -25900.0], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-112", "kind": "coordinate", "at": "p-round-7", "value": [47500.0, -25900.0], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-113", "kind": "coordinate", "at": "p-round-8", "value": [47500.0, -24100.0], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-114", "kind": "coordinate", "at": "p-round-9", "value": [40790.0, -24100.0], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-115", "kind": "coordinate", "at": "p-round-10", "value": [33750.0, -27620.0], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-116", "kind": "coordinate", "at": "p-round-11", "value": [23130.0, -28580.0], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-117", "kind": "coordinate", "at": "p-round-12", "value": [13590.0, -24760.0], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-118", "kind": "coordinate", "at": "p-round-13", "value": [9430.0, -18760.0], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-119", "kind": "coordinate", "at": "p-round-14", "value": [9900.0, -13990.0], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-120", "kind": "coordinate", "at": "p-parking-a1-1", "value": [64000, -19000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-121", "kind": "coordinate", "at": "p-parking-a1-2", "value": [71000, -19000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-122", "kind": "coordinate", "at": "p-parking-a1-3", "value": [71000, -14000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-123", "kind": "coordinate", "at": "p-parking-a1-4", "value": [64000, -14000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-124", "kind": "coordinate", "at": "p-parking-a2-1", "value": [71000, -19000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-125", "kind": "coordinate", "at": "p-parking-a2-2", "value": [91000, -19000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-126", "kind": "coordinate", "at": "p-parking-a2-3", "value": [91000, -14000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-127", "kind": "coordinate", "at": "p-parking-a2-4", "value": [71000, -14000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-128", "kind": "coordinate", "at": "p-parking-a3-1", "value": [91000, -19000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-129", "kind": "coordinate", "at": "p-parking-a3-2", "value": [101000, -19000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-130", "kind": "coordinate", "at": "p-parking-a3-3", "value": [101000, -14000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-131", "kind": "coordinate", "at": "p-parking-a3-4", "value": [91000, -14000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-132", "kind": "coordinate", "at": "p-parking-b1-1", "value": [64000, -25000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-133", "kind": "coordinate", "at": "p-parking-b1-2", "value": [79000, -25000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-134", "kind": "coordinate", "at": "p-parking-b1-3", "value": [79000, -30000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-135", "kind": "coordinate", "at": "p-parking-b1-4", "value": [64000, -30000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-136", "kind": "coordinate", "at": "p-parking-b2-1", "value": [79000, -25000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-137", "kind": "coordinate", "at": "p-parking-b2-2", "value": [94000, -25000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-138", "kind": "coordinate", "at": "p-parking-b2-3", "value": [94000, -30000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-139", "kind": "coordinate", "at": "p-parking-b2-4", "value": [79000, -30000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-140", "kind": "coordinate", "at": "p-parking-b3-1", "value": [94000, -25000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-141", "kind": "coordinate", "at": "p-parking-b3-2", "value": [101500, -25000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-142", "kind": "coordinate", "at": "p-parking-b3-3", "value": [101500, -30000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-143", "kind": "coordinate", "at": "p-parking-b3-4", "value": [94000, -30000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-144", "kind": "coordinate", "at": "p-waste-1", "value": [106500, -20500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-145", "kind": "coordinate", "at": "p-waste-2", "value": [112500, -20500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-146", "kind": "coordinate", "at": "p-waste-3", "value": [112500, -17000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-147", "kind": "coordinate", "at": "p-waste-4", "value": [106500, -17000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-148", "kind": "dimension", "target": "e-waste", "param": "height", "value": 2200, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-149", "kind": "coordinate", "at": "p-fence-walk-1", "value": [46500, -50000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-150", "kind": "coordinate", "at": "p-fence-drive-2", "value": [62500, -50000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-151", "kind": "dimension", "target": "e-hedge-street-w", "param": "height", "value": 1200, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-152", "kind": "dimension", "target": "e-hedge-street-e", "param": "height", "value": 1200, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-153", "kind": "dimension", "target": "e-hedge-corner", "param": "height", "value": 1200, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-154", "kind": "dimension", "target": "e-fence-east", "param": "height", "value": 1400, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-155", "kind": "dimension", "target": "e-fence-north", "param": "height", "value": 1400, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-156", "kind": "dimension", "target": "e-fence-west", "param": "height", "value": 1400, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-157", "kind": "dimension", "target": "e-fence-south-west", "param": "height", "value": 1400, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-158", "kind": "coordinate", "at": "p-shrubs-1-1", "value": [59500, -1900], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-159", "kind": "coordinate", "at": "p-shrubs-1-2", "value": [66200, -1900], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-160", "kind": "dimension", "target": "e-shrubs-1", "param": "height", "value": 700, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-161", "kind": "dimension", "target": "e-shrubs-1", "param": "width", "value": 1300, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-162", "kind": "coordinate", "at": "p-shrubs-2-1", "value": [69700, -1900], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-163", "kind": "coordinate", "at": "p-shrubs-2-2", "value": [97500, -1900], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-164", "kind": "dimension", "target": "e-shrubs-2", "param": "height", "value": 700, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-165", "kind": "dimension", "target": "e-shrubs-2", "param": "width", "value": 1300, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-166", "kind": "coordinate", "at": "p-barrier", "value": [59000, -41000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-167", "kind": "dimension", "target": "e-barrier", "param": "width", "value": 5600, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-168", "kind": "dimension", "target": "e-barrier", "param": "depth", "value": 350, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-169", "kind": "coordinate", "at": "p-bicycles", "value": [37500, -7500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-170", "kind": "dimension", "target": "e-bicycles", "param": "width", "value": 9000, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-171", "kind": "dimension", "target": "e-bicycles", "param": "depth", "value": 2200, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-172", "kind": "dimension", "target": "e-bicycles", "param": "height", "value": 2500, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-173", "kind": "dimension", "target": "e-bicycles", "param": "hoops", "value": 10, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-174", "kind": "dimension", "target": "e-bicycles", "param": "roof", "value": 1, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-175", "kind": "coordinate", "at": "p-sail", "value": [4500, -6000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-176", "kind": "dimension", "target": "e-sail", "param": "width", "value": 9500, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-177", "kind": "dimension", "target": "e-sail", "param": "depth", "value": 6500, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-178", "kind": "dimension", "target": "e-sail", "param": "height", "value": 3600, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-179", "kind": "coordinate", "at": "p-table-1", "value": [2300, -6000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-180", "kind": "coordinate", "at": "p-table-2", "value": [6800, -6000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-181", "kind": "coordinate", "at": "p-table-3", "value": [12500, -4500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-182", "kind": "coordinate", "at": "p-table-4", "value": [16500, -4500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-183", "kind": "coordinate", "at": "p-table-5", "value": [12500, -9500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-184", "kind": "coordinate", "at": "p-bench-1", "value": [17500, -12800], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-185", "kind": "coordinate", "at": "p-bench-1-front", "value": [17500, -5000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-186", "kind": "dimension", "target": "e-bench-1", "param": "width", "value": 1800, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-187", "kind": "dimension", "target": "e-bench-1", "param": "depth", "value": 450, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-188", "kind": "dimension", "target": "e-bench-1", "param": "height", "value": 800, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-189", "kind": "coordinate", "at": "p-bench-2", "value": [14500, -12800], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-190", "kind": "coordinate", "at": "p-bench-2-front", "value": [14500, -5000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-191", "kind": "dimension", "target": "e-bench-2", "param": "width", "value": 1800, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-192", "kind": "dimension", "target": "e-bench-2", "param": "depth", "value": 450, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-193", "kind": "dimension", "target": "e-bench-2", "param": "height", "value": 800, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-194", "kind": "coordinate", "at": "p-bench-3", "value": [45500, -11500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-195", "kind": "coordinate", "at": "p-bench-3-front", "value": [45500, -2000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-196", "kind": "dimension", "target": "e-bench-3", "param": "width", "value": 1800, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-197", "kind": "dimension", "target": "e-bench-3", "param": "depth", "value": 450, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-198", "kind": "dimension", "target": "e-bench-3", "param": "height", "value": 800, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-199", "kind": "coordinate", "at": "p-bench-4", "value": [53000, -11500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-200", "kind": "coordinate", "at": "p-bench-4-front", "value": [53000, -2000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-201", "kind": "dimension", "target": "e-bench-4", "param": "width", "value": 1800, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-202", "kind": "dimension", "target": "e-bench-4", "param": "depth", "value": 450, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-203", "kind": "dimension", "target": "e-bench-4", "param": "height", "value": 800, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-204", "kind": "coordinate", "at": "p-bench-5", "value": [21000, -26700], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-205", "kind": "coordinate", "at": "p-bench-5-front", "value": [25000, -15000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-206", "kind": "dimension", "target": "e-bench-5", "param": "width", "value": 1800, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-207", "kind": "dimension", "target": "e-bench-5", "param": "depth", "value": 450, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-208", "kind": "dimension", "target": "e-bench-5", "param": "height", "value": 800, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-209", "kind": "coordinate", "at": "p-car-1", "value": [72250, -16600], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-210", "kind": "coordinate", "at": "p-car-1-front", "value": [72250, -10000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-211", "kind": "coordinate", "at": "p-car-2", "value": [77250, -16600], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-212", "kind": "coordinate", "at": "p-car-2-front", "value": [77250, -10000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-213", "kind": "coordinate", "at": "p-car-3", "value": [84750, -16600], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-214", "kind": "coordinate", "at": "p-car-3-front", "value": [84750, -10000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-215", "kind": "coordinate", "at": "p-car-4", "value": [92250, -16600], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-216", "kind": "coordinate", "at": "p-car-4-front", "value": [92250, -10000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-217", "kind": "coordinate", "at": "p-car-5", "value": [97250, -16600], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-218", "kind": "coordinate", "at": "p-car-5-front", "value": [97250, -10000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-219", "kind": "coordinate", "at": "p-car-6", "value": [65750, -16600], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-220", "kind": "coordinate", "at": "p-car-6-front", "value": [65750, -10000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-221", "kind": "coordinate", "at": "p-car-7", "value": [65250, -27400], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-222", "kind": "coordinate", "at": "p-car-8", "value": [70250, -27400], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-223", "kind": "coordinate", "at": "p-car-9", "value": [72750, -27400], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-224", "kind": "coordinate", "at": "p-car-10", "value": [95250, -27400], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-225", "kind": "coordinate", "at": "p-car-11", "value": [85250, -27400], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-226", "kind": "coordinate", "at": "p-tree-1", "value": [-9000, -6000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-227", "kind": "dimension", "target": "e-tree-1", "param": "crown", "value": 7000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-228", "kind": "dimension", "target": "e-tree-1", "param": "height", "value": 6500, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-229", "kind": "dimension", "target": "e-tree-1", "param": "trunk", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-230", "kind": "coordinate", "at": "p-tree-2", "value": [-9500, -18000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-231", "kind": "dimension", "target": "e-tree-2", "param": "crown", "value": 7000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-232", "kind": "dimension", "target": "e-tree-2", "param": "height", "value": 6500, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-233", "kind": "dimension", "target": "e-tree-2", "param": "trunk", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-234", "kind": "coordinate", "at": "p-tree-3", "value": [108500, -36500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-235", "kind": "dimension", "target": "e-tree-3", "param": "crown", "value": 7000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-236", "kind": "dimension", "target": "e-tree-3", "param": "height", "value": 6500, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-237", "kind": "dimension", "target": "e-tree-3", "param": "trunk", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-238", "kind": "coordinate", "at": "p-tree-4", "value": [114500, -27500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-239", "kind": "dimension", "target": "e-tree-4", "param": "crown", "value": 7000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-240", "kind": "dimension", "target": "e-tree-4", "param": "height", "value": 6500, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-241", "kind": "dimension", "target": "e-tree-4", "param": "trunk", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-242", "kind": "coordinate", "at": "p-tree-5", "value": [103000, -42500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-243", "kind": "dimension", "target": "e-tree-5", "param": "crown", "value": 7000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-244", "kind": "dimension", "target": "e-tree-5", "param": "height", "value": 6500, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-245", "kind": "dimension", "target": "e-tree-5", "param": "trunk", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-246", "kind": "coordinate", "at": "p-tree-6", "value": [41500, -16500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-247", "kind": "dimension", "target": "e-tree-6", "param": "crown", "value": 6000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-248", "kind": "dimension", "target": "e-tree-6", "param": "height", "value": 7500, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-249", "kind": "dimension", "target": "e-tree-6", "param": "trunk", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-250", "kind": "coordinate", "at": "p-tree-7", "value": [41500, -21500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-251", "kind": "dimension", "target": "e-tree-7", "param": "crown", "value": 6000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-252", "kind": "dimension", "target": "e-tree-7", "param": "height", "value": 7500, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-253", "kind": "dimension", "target": "e-tree-7", "param": "trunk", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-254", "kind": "coordinate", "at": "p-tree-8", "value": [41500, -31500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-255", "kind": "dimension", "target": "e-tree-8", "param": "crown", "value": 6000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-256", "kind": "dimension", "target": "e-tree-8", "param": "height", "value": 7500, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-257", "kind": "dimension", "target": "e-tree-8", "param": "trunk", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-258", "kind": "coordinate", "at": "p-tree-9", "value": [41500, -40500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-259", "kind": "dimension", "target": "e-tree-9", "param": "crown", "value": 6000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-260", "kind": "dimension", "target": "e-tree-9", "param": "height", "value": 7500, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-261", "kind": "dimension", "target": "e-tree-9", "param": "trunk", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-262", "kind": "coordinate", "at": "p-tree-10", "value": [23500, -12600], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-263", "kind": "dimension", "target": "e-tree-10", "param": "crown", "value": 4000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-264", "kind": "dimension", "target": "e-tree-10", "param": "height", "value": 4000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-265", "kind": "dimension", "target": "e-tree-10", "param": "trunk", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-266", "kind": "coordinate", "at": "p-tree-11", "value": [28000, -12600], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-267", "kind": "dimension", "target": "e-tree-11", "param": "crown", "value": 4000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-268", "kind": "dimension", "target": "e-tree-11", "param": "height", "value": 4000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-269", "kind": "dimension", "target": "e-tree-11", "param": "trunk", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-270", "kind": "coordinate", "at": "p-tree-12", "value": [26500, -1800], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-271", "kind": "dimension", "target": "e-tree-12", "param": "crown", "value": 4000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-272", "kind": "dimension", "target": "e-tree-12", "param": "height", "value": 4000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-273", "kind": "dimension", "target": "e-tree-12", "param": "trunk", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-274", "kind": "coordinate", "at": "p-tree-13", "value": [34000, -17500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-275", "kind": "dimension", "target": "e-tree-13", "param": "crown", "value": 4000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-276", "kind": "dimension", "target": "e-tree-13", "param": "height", "value": 4000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-277", "kind": "dimension", "target": "e-tree-13", "param": "trunk", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-278", "kind": "coordinate", "at": "p-tree-14", "value": [18500, -21500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-279", "kind": "dimension", "target": "e-tree-14", "param": "crown", "value": 4000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-280", "kind": "dimension", "target": "e-tree-14", "param": "height", "value": 4000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-281", "kind": "dimension", "target": "e-tree-14", "param": "trunk", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-282", "kind": "coordinate", "at": "p-tree-15", "value": [27000, -23000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-283", "kind": "dimension", "target": "e-tree-15", "param": "crown", "value": 4000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-284", "kind": "dimension", "target": "e-tree-15", "param": "height", "value": 4000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-285", "kind": "dimension", "target": "e-tree-15", "param": "trunk", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-286", "kind": "coordinate", "at": "p-tree-16", "value": [68000, -34500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-287", "kind": "dimension", "target": "e-tree-16", "param": "crown", "value": 5000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-288", "kind": "dimension", "target": "e-tree-16", "param": "height", "value": 6500, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-289", "kind": "dimension", "target": "e-tree-16", "param": "trunk", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-290", "kind": "coordinate", "at": "p-tree-17", "value": [76000, -35500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-291", "kind": "dimension", "target": "e-tree-17", "param": "crown", "value": 5000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-292", "kind": "dimension", "target": "e-tree-17", "param": "height", "value": 6500, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-293", "kind": "dimension", "target": "e-tree-17", "param": "trunk", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-294", "kind": "coordinate", "at": "p-tree-18", "value": [97500, -35500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-295", "kind": "dimension", "target": "e-tree-18", "param": "crown", "value": 5000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-296", "kind": "dimension", "target": "e-tree-18", "param": "height", "value": 6500, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-297", "kind": "dimension", "target": "e-tree-18", "param": "trunk", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-298", "kind": "coordinate", "at": "p-tree-19", "value": [104500, -29500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-299", "kind": "dimension", "target": "e-tree-19", "param": "crown", "value": 5000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-300", "kind": "dimension", "target": "e-tree-19", "param": "height", "value": 6500, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-301", "kind": "dimension", "target": "e-tree-19", "param": "trunk", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-302", "kind": "coordinate", "at": "p-tree-20", "value": [3000, 38500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-303", "kind": "dimension", "target": "e-tree-20", "param": "crown", "value": 7500, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-304", "kind": "dimension", "target": "e-tree-20", "param": "height", "value": 8000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-305", "kind": "dimension", "target": "e-tree-20", "param": "trunk", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-306", "kind": "coordinate", "at": "p-tree-21", "value": [40500, 38500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-307", "kind": "dimension", "target": "e-tree-21", "param": "crown", "value": 7500, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-308", "kind": "dimension", "target": "e-tree-21", "param": "height", "value": 8000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-309", "kind": "dimension", "target": "e-tree-21", "param": "trunk", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-310", "kind": "coordinate", "at": "p-tree-22", "value": [-6500, 14000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-311", "kind": "dimension", "target": "e-tree-22", "param": "crown", "value": 9000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-312", "kind": "dimension", "target": "e-tree-22", "param": "height", "value": 9500, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-313", "kind": "dimension", "target": "e-tree-22", "param": "trunk", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-314", "kind": "coordinate", "at": "p-tree-23", "value": [108000, 8000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-315", "kind": "dimension", "target": "e-tree-23", "param": "crown", "value": 9000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-316", "kind": "dimension", "target": "e-tree-23", "param": "height", "value": 9500, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-317", "kind": "dimension", "target": "e-tree-23", "param": "trunk", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-318", "kind": "coordinate", "at": "p-tree-24", "value": [3500, -25500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-319", "kind": "dimension", "target": "e-tree-24", "param": "crown", "value": 9000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-320", "kind": "dimension", "target": "e-tree-24", "param": "height", "value": 9500, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-321", "kind": "dimension", "target": "e-tree-24", "param": "trunk", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-322", "kind": "coordinate", "at": "p-tree-25", "value": [30000, -35500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-323", "kind": "dimension", "target": "e-tree-25", "param": "crown", "value": 9000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-324", "kind": "dimension", "target": "e-tree-25", "param": "height", "value": 9500, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-325", "kind": "dimension", "target": "e-tree-25", "param": "trunk", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-326", "kind": "coordinate", "at": "p-tree-26", "value": [89000, 35500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-327", "kind": "dimension", "target": "e-tree-26", "param": "crown", "value": 9000, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-328", "kind": "dimension", "target": "e-tree-26", "param": "height", "value": 9500, "sigma": 300, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-329", "kind": "dimension", "target": "e-tree-26", "param": "trunk", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-330", "kind": "position", "target": "p-campus-1", "along": 2025, "height": 3360, "depth": 60, "sigma": 20, "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-331", "kind": "position", "target": "p-campus-2", "along": 2025, "height": 3360, "depth": 60, "sigma": 20, "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-332", "kind": "position", "target": "p-campus-3", "along": 2150, "height": 3360, "depth": 60, "sigma": 20, "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-333", "kind": "position", "target": "p-campus-4", "along": 5850, "height": 3360, "depth": 60, "sigma": 20, "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-334", "kind": "position", "target": "p-campus-5", "along": 2650, "height": 3360, "depth": 60, "sigma": 20, "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-335", "kind": "position", "target": "p-campus-6", "along": 2650, "height": 150, "depth": 60, "sigma": 20, "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-336", "kind": "coordinate", "at": "p-power-out", "value": [67950, -150], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-337", "kind": "coordinate", "at": "p-power-1", "value": [67950, -9800], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-338", "kind": "coordinate", "at": "p-charge-board", "value": [67950, -13450], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-339", "kind": "coordinate", "at": "p-post-1", "value": [73500, -13500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-340", "kind": "coordinate", "at": "p-post-2", "value": [78500, -13500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-341", "kind": "coordinate", "at": "p-post-3", "value": [83500, -13500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-342", "kind": "coordinate", "at": "p-post-4", "value": [88500, -13500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-343", "kind": "coordinate", "at": "p-light-turn", "value": [46600, -9800], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-344", "kind": "coordinate", "at": "p-light-1", "value": [46600, -15000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-345", "kind": "coordinate", "at": "p-light-2", "value": [46600, -22000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-346", "kind": "coordinate", "at": "p-light-3", "value": [46600, -29000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-347", "kind": "coordinate", "at": "p-light-4", "value": [46600, -36000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-348", "kind": "coordinate", "at": "p-light-5", "value": [46600, -43000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-349", "kind": "coordinate", "at": "p-light-6", "value": [76000, -9800], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-350", "kind": "coordinate", "at": "p-light-7", "value": [84000, -9800], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-351", "kind": "coordinate", "at": "p-light-8", "value": [92000, -9800], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-352", "kind": "coordinate", "at": "p-light-9", "value": [100000, -9800], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-353", "kind": "coordinate", "at": "p-light-10", "value": [60000, -9800], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-354", "kind": "coordinate", "at": "p-light-11", "value": [20600, -9800], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-355", "kind": "coordinate", "at": "p-light-12", "value": [20600, -3500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-356", "kind": "coordinate", "at": "p-barrier-turn", "value": [46600, -41000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-357", "kind": "coordinate", "at": "p-barrier-drive", "value": [55500, -41000], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-358", "kind": "dimension", "target": "e-trench-power", "param": "depth", "value": 800, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-359", "kind": "dimension", "target": "e-trench-power", "param": "width", "value": 500, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-360", "kind": "dimension", "target": "e-trench-charging", "param": "depth", "value": 700, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-361", "kind": "dimension", "target": "e-trench-charging", "param": "width", "value": 400, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-362", "kind": "dimension", "target": "e-trench-walk", "param": "depth", "value": 600, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-363", "kind": "dimension", "target": "e-trench-walk", "param": "width", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-364", "kind": "dimension", "target": "e-trench-barrier", "param": "depth", "value": 600, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-365", "kind": "dimension", "target": "e-trench-barrier", "param": "width", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-366", "kind": "dimension", "target": "e-trench-car-path", "param": "depth", "value": 600, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-367", "kind": "dimension", "target": "e-trench-car-path", "param": "width", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-368", "kind": "dimension", "target": "e-trench-break", "param": "depth", "value": 600, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-369", "kind": "dimension", "target": "e-trench-break", "param": "width", "value": 300, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-370", "kind": "dimension", "target": "n-charge-board", "param": "height_above_ground", "value": 0, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-371", "kind": "dimension", "target": "n-charge-board", "param": "width", "value": 1000, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-372", "kind": "dimension", "target": "n-charge-board", "param": "depth", "value": 320, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-373", "kind": "dimension", "target": "n-charge-board", "param": "height", "value": 1500, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-374", "kind": "dimension", "target": "n-charging-1", "param": "height_above_ground", "value": 0, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-375", "kind": "dimension", "target": "n-charging-2", "param": "height_above_ground", "value": 0, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-376", "kind": "dimension", "target": "n-charging-3", "param": "height_above_ground", "value": 0, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-377", "kind": "dimension", "target": "n-charging-4", "param": "height_above_ground", "value": 0, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-378", "kind": "dimension", "target": "n-path-light-1", "param": "height", "value": 1000, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-379", "kind": "dimension", "target": "n-path-light-2", "param": "height", "value": 1000, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-380", "kind": "dimension", "target": "n-path-light-3", "param": "height", "value": 1000, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-381", "kind": "dimension", "target": "n-path-light-4", "param": "height", "value": 1000, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-382", "kind": "dimension", "target": "n-path-light-5", "param": "height", "value": 1000, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-383", "kind": "dimension", "target": "n-path-light-6", "param": "height", "value": 1000, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-384", "kind": "dimension", "target": "n-path-light-7", "param": "height", "value": 1000, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-385", "kind": "dimension", "target": "n-path-light-8", "param": "height", "value": 1000, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-386", "kind": "dimension", "target": "n-path-light-9", "param": "height", "value": 1000, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-387", "kind": "dimension", "target": "n-path-light-10", "param": "height", "value": 1000, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-388", "kind": "dimension", "target": "n-path-light-11", "param": "height", "value": 1000, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-389", "kind": "dimension", "target": "n-path-light-12", "param": "height", "value": 1000, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-390", "kind": "dimension", "target": "n-path-light-10", "param": "height_above_ground", "value": 0, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-391", "kind": "dimension", "target": "n-path-light-1", "param": "height_above_ground", "value": 0, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-392", "kind": "dimension", "target": "n-path-light-2", "param": "height_above_ground", "value": 0, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-393", "kind": "dimension", "target": "n-path-light-3", "param": "height_above_ground", "value": 0, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-394", "kind": "dimension", "target": "n-path-light-4", "param": "height_above_ground", "value": 0, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-395", "kind": "dimension", "target": "n-path-light-5", "param": "height_above_ground", "value": 0, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-396", "kind": "dimension", "target": "n-path-light-11", "param": "height_above_ground", "value": 0, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-397", "kind": "dimension", "target": "n-path-light-12", "param": "height_above_ground", "value": 0, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-398", "kind": "dimension", "target": "n-path-light-6", "param": "height_above_ground", "value": 0, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-399", "kind": "dimension", "target": "n-path-light-7", "param": "height_above_ground", "value": 0, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-400", "kind": "dimension", "target": "n-path-light-8", "param": "height_above_ground", "value": 0, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-401", "kind": "dimension", "target": "n-path-light-9", "param": "height_above_ground", "value": 0, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-402", "kind": "dimension", "target": "g-path-light-10/p-power-1", "param": "depth", "value": 800, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-403", "kind": "dimension", "target": "g-path-light-6/p-power-1", "param": "depth", "value": 800, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-404", "kind": "dimension", "target": "g-barrier/p-power-1", "param": "depth", "value": 800, "sigma": 30, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-405", "kind": "dimension", "target": "n-barrier", "param": "height_above_ground", "value": 0, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-406", "kind": "coordinate", "at": "p-down-west", "value": [250, 25330], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-407", "kind": "coordinate", "at": "p-down-east", "value": [81300, 25330], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-408", "kind": "coordinate", "at": "p-rain-1", "value": [250, 28500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-409", "kind": "coordinate", "at": "p-rain-2", "value": [81300, 28500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-410", "kind": "coordinate", "at": "p-rain-3", "value": [38500, 28500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-411", "kind": "coordinate", "at": "p-infiltration", "value": [21500, 35200], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-412", "kind": "coordinate", "at": "p-rain-4", "value": [21500, 28500], "sigma": 15, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-413", "kind": "level_transfer", "from": "s-level-0", "to": "p-infiltration", "value": -700, "sigma": 10, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-414", "kind": "level_transfer", "from": "s-level-0", "to": "p-rain-4", "value": -50, "sigma": 10, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-415", "kind": "level_transfer", "from": "s-level-0", "to": "p-rain-3", "value": -50, "sigma": 10, "instrument": "total_station", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-416", "kind": "position", "target": "n-gutter-west-end", "along": 40700, "height": -60, "depth": -110, "sigma": 10, "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-417", "kind": "position", "target": "n-gutter-west-outlet", "along": 250, "height": -160, "depth": -110, "sigma": 10, "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-418", "kind": "position", "target": "n-gutter-east-end", "along": 40700, "height": -60, "depth": -110, "sigma": 10, "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-419", "kind": "position", "target": "n-gutter-east-outlet", "along": 275, "height": -160, "depth": -110, "sigma": 10, "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-420", "kind": "dimension", "target": "n-down-west", "param": "height_above_ground", "value": 0, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-421", "kind": "dimension", "target": "n-down-east", "param": "height_above_ground", "value": 0, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-422", "kind": "dimension", "target": "n-infiltration", "param": "depth", "value": 500, "sigma": 50, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-423", "kind": "dimension", "target": "n-infiltration", "param": "width", "value": 9000, "sigma": 20, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-424", "kind": "dimension", "target": "g-rain-west", "param": "depth", "value": 900, "sigma": 50, "instrument": "tape", "source": "survey", "time": "2026-12-10"}
+{"id": "o-2026-12-10-campus-425", "kind": "dimension", "target": "g-rain-east", "param": "depth", "value": 1000, "sigma": 50, "instrument": "tape", "source": "survey", "time": "2026-12-10"}

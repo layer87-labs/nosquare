@@ -88,7 +88,7 @@
   "core:wall": {"category": "wall", "color": null, "ifc": "IfcWall", "layer": "core:wall", "names": {"de": "Wand", "en": "Wall"}, "registered": true, "symbol": "core:wall"}
  },
  "units": {"angle": "deg", "area": "m2", "length": "mm", "volume": "m3"},
- "version": "1.5",
+ "version": "1.6",
  "walls": [
   {
    "build_up": null,

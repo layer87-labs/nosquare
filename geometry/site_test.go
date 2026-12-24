@@ -418,3 +418,70 @@ func TestTheKnownPartOfALineIsKept(t *testing.T) {
 		t.Errorf("%+v", u.Missing)
 	}
 }
+
+// The front of an object looks to its point, whatever the plan of the house does.
+func TestObjectsStandOnThePlot(t *testing.T) {
+	h := houses.Example(t, "detached-house")
+	h.Edit(plotFile, "elements:\n", `  - {id: "p-bench", kind: "site"}
+  - {id: "p-view", kind: "site"}
+elements:
+  - {id: "e-bench-east", type: "core:bench", object: "bench", at: "p-bench", towards: "p-view"}
+  - {id: "e-bench-south", type: "core:bench", object: "bench", at: "p-bench"}
+`)
+	h.Add(houses.Row{"kind": "coordinate", "at": "p-bench", "value": []float64{14000, 3000}},
+		houses.Row{"kind": "coordinate", "at": "p-view", "value": []float64{16000, 3000}})
+	for _, id := range []string{"e-bench-east", "e-bench-south"} {
+		h.Add(houses.Row{"kind": "dimension", "target": id, "param": "height", "value": 800})
+	}
+	_, r := h.Derive()
+	g := r.Geometry
+	for _, c := range []struct {
+		id                     string
+		x0, x1, y0, y1         float64
+		backX0, backX1, backY0 float64
+	}{
+		{"e-bench-east", 13800, 14200, 2300, 3700, 13800, 13830, 2300}, // the back is in the west
+		{"e-bench-south", 13300, 14700, 2800, 3200, 13300, 14700, 3170},
+	} {
+		o := houses.By(t, g.Site.Objects, func(o *geometry.SiteObject) string { return o.ID }, c.id)
+		if len(o.Solids) != 0 || o.Object == "" {
+			t.Fatalf("%s: %+v", c.id, o)
+		}
+		low, high := bounds(g.SolidsOf(o))
+		near(t, c.id+" x", low[0], c.x0, 1)
+		near(t, c.id+" x", high[0], c.x1, 1)
+		near(t, c.id+" y", low[1], c.y0, 1)
+		near(t, c.id+" y", high[1], c.y1, 1)
+		near(t, c.id+" height", high[2]-o.Position[2], 800, 0.2)
+		var back []geometry.Solid
+		for _, s := range g.SolidsOf(o) {
+			if s.Top[0][2]-o.Position[2] > 700 {
+				back = append(back, s)
+			}
+		}
+		low, high = bounds(back)
+		near(t, c.id+" back", low[0], c.backX0, 1)
+		near(t, c.id+" back", high[0], c.backX1, 1)
+		near(t, c.id+" back", low[1], c.backY0, 1)
+	}
+}
+
+func TestParkingSpacesAreMarked(t *testing.T) {
+	g := edited(t, plotFile, "elements:\n", `elements:
+  - {id: "e-row", type: "site:parking", outline: ["p-lawn-1", "p-lawn-2", "p-lawn-3", "p-lawn-4"], props: {site.bays: 3}}
+`)
+	row := houses.By(t, g.Site.Areas, func(a *geometry.SiteArea) string { return a.ID }, "e-row")
+	if len(row.Marks) != 4 {
+		t.Fatalf("%d lines for 3 spaces", len(row.Marks))
+	}
+	place := func(id string) [2]float64 {
+		p := houses.By(t, g.Points, func(p *geometry.Point) string { return p.ID }, id)
+		return [2]float64{*p.X, *p.Y}
+	}
+	a, b, d := place("p-lawn-1"), place("p-lawn-2"), place("p-lawn-4")
+	for i := range 2 {
+		near(t, "first line", row.Marks[0][0][i], a[i], 0.2)
+		near(t, "first line, other end", row.Marks[0][1][i], d[i], 0.2)
+		near(t, "second line", row.Marks[1][0][i], a[i]+(b[i]-a[i])/3, 0.2)
+	}
+}

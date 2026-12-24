@@ -77,10 +77,24 @@ func (m *Model) plot(c *Canvas, mask shape, as plotStyle) {
 	line := func(layer, pen, id string) Style { return ink(layer, pen).in(as.color).of(id) }
 	k.At(s.ID)
 	for _, o := range s.Objects {
-		if len(o.Ring) < 3 || !shown(o.State) {
+		if len(o.Ring) < 3 || !shown(o.State) || o.Type == geometry.VehicleType { // a vehicle does not stay
 			continue
 		}
 		whole := m.inner(o.Ring)
+		if o.Type == geometry.ShadeType {
+			continue // above everything else, so it hides nothing
+		}
+		if o.Object != "" {
+			free := k.Difference(whole, mask).Simplify(0.5)
+			c.fill(free, white, "P-OUTBUILDING")
+			c.outline(free, line("P-OUTBUILDING", "thin", o.ID))
+			c.take(free, 1, 0.3)
+			if name := m.name(o.Named); name != "" { // furniture without a name of its own explains itself
+				captions = append(captions, caption{free, []string{name}, line("P-TEXT", "thin", o.ID)})
+			}
+			above = k.Union(above, whole)
+			continue
+		}
 		free := k.Difference(whole, mask)
 		c.fill(free, "#e6e6e6", "P-OUTBUILDING")
 		c.outline(free.Simplify(0.5), line("P-OUTBUILDING", "visible", o.ID))
@@ -96,11 +110,24 @@ func (m *Model) plot(c *Canvas, mask shape, as plotStyle) {
 		above = k.Union(above, whole)
 		c.fill(free, tint(m.colorOf(a.Type), 0.22), "P-AREA")
 		c.outline(free, line("P-AREA", "dim", a.ID))
+		for _, x := range a.Marks {
+			seen, _ := (plane.Line{x[0].Plan(), x[1].Plan()}).Split(free.Areas())
+			c.lines(seen, line("P-AREA", "thin", a.ID))
+		}
 		rows := []string{m.itemName(a.SiteItem)}
-		if as.detailed && a.Area.Value != nil {
+		if as.detailed && len(a.Marks) > 0 {
+			rows = append(rows, m.t.fill("spaces", "count", strconv.Itoa(len(a.Marks)-1)))
+		} else if as.detailed && a.Area.Value != nil {
 			rows = append(rows, m.numbers.decimal(*a.Area.Value, 1)+" m²")
 		}
 		captions = append(captions, caption{free, rows, line("P-TEXT", "thin", a.ID)})
+	}
+	for _, o := range s.Objects {
+		if o.Type == geometry.ShadeType && len(o.Ring) > 2 && shown(o.State) {
+			free := k.Difference(m.inner(o.Ring), mask).Simplify(0.5)
+			c.outline(free, line("P-OUTBUILDING", "thin", o.ID).dashed("above"))
+			captions = append(captions, caption{free, []string{m.itemName(o.SiteItem)}, line("P-TEXT", "thin", o.ID)})
+		}
 	}
 	for _, b := range s.Barriers {
 		if shown(b.State) {
@@ -386,7 +413,11 @@ func (m *Model) areaTable() []*Canvas {
 	for _, a := range s.Areas {
 		if shown(a.State) {
 			surface, _ := a.Props["site.surface"].(string)
-			rows = append(rows, []string{m.itemName(a.SiteItem), m.typeName(a.Type), surface, size(a.Area)})
+			kind := m.typeName(a.Type)
+			if len(a.Marks) > 0 {
+				kind = m.t.fill("spaces", "count", strconv.Itoa(len(a.Marks)-1))
+			}
+			rows = append(rows, []string{m.itemName(a.SiteItem), kind, surface, size(a.Area)})
 		}
 	}
 	if s.Boundary != nil {

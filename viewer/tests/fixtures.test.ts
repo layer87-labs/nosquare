@@ -4,7 +4,7 @@ import { fixtureParts } from '../src/scene/fixtures.ts';
 
 const SIZES: Record<string, number[]> = {
   'plumb:wc': [370, 540, 400], 'plumb:basin': [600, 480, 200], 'plumb:kitchen_sink': [600, 500, 200], 'plumb:bathtub': [1800, 800, 580],
-  'plumb:shower': [900, 900, 40], 'plumb:washing_machine': [600, 600, 1700], 'hvac:boiler': [450, 350, 750], 'hvac:radiator': [1000, 100, 600], 'core:cooktop': [600, 520, 10],
+  'plumb:shower': [900, 900, 40], 'plumb:washing_machine': [600, 600, 1700], 'hvac:boiler': [450, 350, 750], 'hvac:radiator': [1000, 100, 600], 'core:cooktop': [600, 520, 10], 'elec:charging_post': [400, 260, 1450],
 };
 
 test.each(Object.entries(SIZES))('%s stays in its box and is closed', (type, size) => {
