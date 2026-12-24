@@ -3,6 +3,7 @@ package web_test
 import (
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"testing"
@@ -49,7 +50,7 @@ func TestSolarPanelsInTheBrowserAndByAnAI(t *testing.T) {
 	if strings.Count(page, `class="big"`) != 2 || !strings.Contains(page, "faces north-west") {
 		t.Fatalf("no second field: %s", page)
 	}
-	if a := ada.post(path, "head", head, "do", "single", "id", "e-solar-1", "take", "1,1", "take", "1,2"); a.Status != http.StatusSeeOther {
+	if a := ada.postForm(path, url.Values{"head": {head}, "do": {"single"}, "id": {"e-solar-1"}, "take": {"1,1", "1,2"}}); a.Status != http.StatusSeeOther {
 		t.Fatalf("%d %s", a.Status, a.Body)
 	}
 	page, head = read()

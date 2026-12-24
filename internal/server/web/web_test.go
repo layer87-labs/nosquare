@@ -193,8 +193,13 @@ func (b *browser) get(path string) answer {
 func (b *browser) post(path string, form ...string) answer {
 	values := url.Values{}
 	for n := 0; n+1 < len(form); n += 2 {
-		values.Add(form[n], form[n+1])
+		values.Set(form[n], form[n+1])
 	}
+	return b.postForm(path, values)
+}
+
+// postForm sends fields of which some come more than once.
+func (b *browser) postForm(path string, values url.Values) answer {
 	r, _ := http.NewRequest("POST", b.i.URL+path, strings.NewReader(values.Encode()))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	r.Header.Set("Origin", b.i.URL)
