@@ -27,6 +27,7 @@
   ],
   "properties": {
     "site": {"$ref": "#/$defs/site"},
+    "solar": {"type": "array", "items": {"$ref": "#/$defs/solar"}, "description": "since 1.7: solar panels on the roof, planned or there; absent without any"},
     "found_unplaced": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "number", "storey", "room", "room_name"], "properties": {"id": {"type": "string"}, "number": {"type": "integer"}, "storey": {"type": "string"}, "room": {"type": "string"}, "room_name": {"type": "string"}}}},
     "found": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "number", "kind", "live", "open_start", "open_end", "points"], "properties": {"id": {"type": "string"}, "kind": {"type": "string"}, "look": {"type": "string"}, "color": {"type": "string"}, "size": {"type": "string"}, "by": {"type": "string"}, "date": {"type": "string"}, "guess": {"type": "string"}, "note": {"type": "string"}, "circuit": {"type": "string"}, "number": {"type": "integer"}, "live": {"enum": ["live", "dead", "unknown"]}, "open_start": {"type": "boolean"}, "open_end": {"type": "boolean"}, "points": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["p", "height_known", "floor", "top"], "properties": {"p": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}}, "height_known": {"type": "boolean"}, "floor": {"type": "number"}, "top": {"type": "number"}, "storey": {"type": "string"}, "room": {"type": "string"}, "joined": {"type": "boolean"}}}}}}},
     "format": {
@@ -1531,6 +1532,7 @@
                 "$ref": "#/$defs/ring3",
                 "description": "top surface"
               },
+              "holes": {"type": "array", "items": {"$ref": "#/$defs/ring3"}, "description": "since 1.7: roof windows in the plane, on its top surface; absent without any"},
               "underside": {
                 "$ref": "#/$defs/ring3"
               },
@@ -1858,6 +1860,10 @@
         "object": {
           "type": "string",
           "description": "since 1.3; free object: key in objects; solids is empty then and size is the box around it"
+        },
+        "on": {
+          "$ref": "#/$defs/on_roof",
+          "description": "since 1.7; a roof window: the plane it lies in. Its size is width, length up the slope and thickness"
         }
       }
     },
@@ -2242,6 +2248,51 @@
         "depth_sigma": {"type": "number"},
         "depth_provenance": {"$ref": "#/$defs/provenance"},
         "sigma": {"type": "number", "description": "how far the place in plan may be off"}
+      }
+    },
+    "on_roof": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["roof", "plane"],
+      "properties": {"roof": {"$ref": "#/$defs/id"}, "plane": {"type": "string"}}
+    },
+    "solar_panel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["row", "column", "solid"],
+      "properties": {
+        "row": {"type": "integer", "description": "from 1, up the roof"},
+        "column": {"type": "integer", "description": "from 1, to the right for somebody who looks at the roof from below"},
+        "solid": {"$ref": "#/$defs/solid"}
+      }
+    },
+    "solar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "type", "roof", "plane", "size", "gap", "edge", "clearance", "pitch_deg", "azimuth_deg", "panels", "without", "kept_free", "props", "state", "determined", "provenance"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "name": {"type": ["string", "null"]},
+        "names": {"$ref": "#/$defs/names"},
+        "type": {"type": "string"},
+        "roof": {"$ref": "#/$defs/id"},
+        "plane": {"type": "string"},
+        "size": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2, "description": "of a panel as it lies: along the roof and up the slope, mm"},
+        "power": {"type": "number", "description": "W of one panel; absent when nobody has said it"},
+        "gap": {"type": "number"},
+        "edge": {"type": "number"},
+        "clearance": {"type": "number"},
+        "pitch_deg": {"type": "number"},
+        "azimuth_deg": {"type": ["number", "null"], "description": "downhill direction, counter-clockwise from +x"},
+        "panels": {"type": "array", "items": {"$ref": "#/$defs/solar_panel"}},
+        "without": {"type": "array", "items": {"$ref": "#/$defs/solar_panel"}, "description": "places that somebody has left empty"},
+        "unmet": {"type": "integer", "description": "places somebody wanted empty where there would be no panel anyway; absent: none"},
+        "collides": {"type": "array", "items": {"$ref": "#/$defs/id"}, "description": "of panels that are there: what lies in the same place, or the roof itself when they reach beyond it; absent: nothing"},
+        "kept_free": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "ring"], "properties": {"id": {"$ref": "#/$defs/id"}, "ring": {"$ref": "#/$defs/ring3"}}}, "description": "what the panels go around, on the top surface of the roof"},
+        "props": {"$ref": "#/$defs/props"},
+        "state": {"$ref": "#/$defs/state"},
+        "provenance": {"$ref": "#/$defs/provenance"},
+        "determined": {"type": "boolean"}
       }
     },
     "site": {

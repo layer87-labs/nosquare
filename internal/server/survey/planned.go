@@ -26,6 +26,42 @@ const (
 	ToolDrafting = "drafting_page" // the same, with what a page needs to draw on
 )
 
+// ToolRoof answers with the planned solar panels and pictures of them.
+const ToolRoof = "solar_page"
+
+// RoofAnswer is what ToolRoof answers.
+type RoofAnswer struct {
+	planning.Plan
+	Above    []RoofSide                   `json:"above"`
+	Pictures map[string]*planning.Picture `json:"pictures"` // by the id of the field
+}
+
+// RoofSide is a plane of a roof seen from above.
+type RoofSide struct {
+	Number int         `json:"number"`
+	Ring   [][]float64 `json:"ring"`
+}
+
+func (j *job) roof(now *state) (*Result, error) {
+	g := now.result.Geometry
+	a := RoofAnswer{Plan: planning.List(now.b, g, j.Input.Tool.Language), Above: []RoofSide{}, Pictures: map[string]*planning.Picture{}}
+	for _, s := range a.Roofs {
+		for _, r := range g.Roofs {
+			for _, x := range r.Planes {
+				if r.ID == s.Roof && x.ID == s.Plane {
+					a.Above = append(a.Above, RoofSide{s.Number, xy(x.Ring)})
+				}
+			}
+		}
+	}
+	for _, f := range a.Panels {
+		if p := planning.PictureOf(g, f.ID); p != nil {
+			a.Pictures[f.ID] = p
+		}
+	}
+	return answeredWithin(a, visibleJSON, planBytes)
+}
+
 // PlannedAnswer is what ToolPlanned answers.
 type PlannedAnswer struct {
 	planning.Plan

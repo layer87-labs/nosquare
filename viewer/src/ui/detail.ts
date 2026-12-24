@@ -206,6 +206,19 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       for (const p of e.data.planes) row(`${f.pitch} · ${p.id}`, `${format.number(p.pitch_deg, 1)}° · ${format.number(p.area, 1)} m²`);
       len(f.thickness, e.data.planes[0]?.thickness ?? null);
       break;
+    case 'solar': {
+      const d = e.data;
+      row(t.solar.panels, String(d.panels.length));
+      row(t.solar.size, `${d.size.map((v) => format.number(v, 0)).join(' × ')} mm`);
+      if (d.power) {
+        row(t.solar.power, `${format.number(d.power, 0)} W`);
+        row(t.solar.total, `${format.number((d.power * d.panels.length) / 1000, 2)} kWp`);
+      }
+      row(f.pitch, `${format.number(d.pitch_deg, 1)}°`);
+      row(t.parts.roofs, link(d.roof));
+      section(t.solar.about, h('p', { class: 'muted' }, t.solar.note));
+      break;
+    }
     case 'stair':
       row(f.risers, String(e.data.risers));
       len(f.rise, e.data.rise);

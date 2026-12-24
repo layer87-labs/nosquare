@@ -310,13 +310,20 @@ func (v *section) cutOthers(c *cutParts, walls shape) {
 				pattern = "glass"
 			}
 			parts := free(roofSolid(x))
+			for _, h := range x.Holes {
+				for _, hole := range v.cut(roofHole(x, h)) {
+					for i := range parts {
+						parts[i] = k.Difference(parts[i], hole)
+					}
+				}
+			}
 			c.add(pattern, "", parts...)
 			c.others = append(c.others, parts...)
 		}
 	}
 	for _, e := range m.elements {
 		k.At(e.ID)
-		if e.Type == "core:ceiling_void" {
+		if e.Type == "core:ceiling_void" || e.On != nil {
 			continue
 		}
 		stuff, parts := material(e.Props), free(e.Solids...)
@@ -428,6 +435,15 @@ func (v *section) beyond() {
 
 // cutOpenings draws the frame of a window or door the section runs through.
 func (v *section) cutOpenings() {
+	for _, e := range v.m.elements {
+		if e.On == nil {
+			continue
+		}
+		v.m.kit.At(e.ID)
+		for _, pane := range v.cut(e.Solids...) {
+			v.outline(pane, ink("A-OPENING", "thin").of(e.ID))
+		}
+	}
 	for _, o := range v.m.openings {
 		kind := v.m.symbol(o.Type)
 		if kind != "core:window" && kind != "core:door" {

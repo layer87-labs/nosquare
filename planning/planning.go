@@ -69,14 +69,15 @@ type Measure struct {
 	Depth  *float64 `json:"depth,omitempty" jsonschema:"outside: mm below the terrain"`
 }
 
-// Request is one change of the plan. Exactly one of line, device, remove, built and discard is given.
+// Request is one change of the plan. Exactly one of line, device, panels, remove, built and discard is given.
 type Request struct {
 	Line     *Line     `json:"line,omitempty" jsonschema:"draw a planned line, or draw one again"`
 	Device   *Device   `json:"device,omitempty" jsonschema:"place a planned device"`
-	Remove   []string  `json:"remove,omitempty" jsonschema:"planned lines and devices to drop"`
-	Built    []string  `json:"built,omitempty" jsonschema:"planned lines and devices that are built now; they become existing"`
+	Panels   *Panels   `json:"panels,omitempty" jsonschema:"solar panels on a plane of a roof, new or changed"`
+	Remove   []string  `json:"remove,omitempty" jsonschema:"planned lines, devices and fields of panels to drop"`
+	Built    []string  `json:"built,omitempty" jsonschema:"planned lines, devices and fields of panels that are built now; they become existing"`
 	Measured []Measure `json:"measured,omitempty" jsonschema:"with built: heights and depths found on site"`
-	Discard  bool      `json:"discard,omitempty" jsonschema:"drop every planned line and device"`
+	Discard  bool      `json:"discard,omitempty" jsonschema:"drop everything that is planned"`
 }
 
 // Done says what a change did.
@@ -138,7 +139,7 @@ type editor struct {
 	day    string
 }
 
-var numbered = regexp.MustCompile(`\b(?:n|g|p|o|sys)-plan(?:ning)?(?:-end)?-(\d+)\b`)
+var numbered = regexp.MustCompile(`\b(?:n|g|p|o|e|sys)-plan(?:ning)?(?:-end)?-(\d+)\b`)
 
 // OpenEnd begins the id of the neutral end of a planned line: a place, not a device somebody chose.
 const OpenEnd = "n-plan-end-"
@@ -160,13 +161,13 @@ func Apply(b *building.Building, g *geometry.Geometry, files map[string][]byte, 
 		}
 	}
 	given := 0
-	for _, is := range []bool{r.Line != nil, r.Device != nil, len(r.Remove) > 0, len(r.Built) > 0, r.Discard} {
+	for _, is := range []bool{r.Line != nil, r.Device != nil, r.Panels != nil, len(r.Remove) > 0, len(r.Built) > 0, r.Discard} {
 		if is {
 			given++
 		}
 	}
 	if given != 1 || len(r.Measured) > 0 && len(r.Built) == 0 {
-		return nil, Done{}, fault.New(fault.Usage, "", "give one of line, device, remove, built or discard")
+		return nil, Done{}, fault.New(fault.Usage, "", "give one of line, device, panels, remove, built or discard")
 	}
 	var done Done
 	var err error
@@ -178,6 +179,8 @@ func Apply(b *building.Building, g *geometry.Geometry, files map[string][]byte, 
 		if id, err = e.device("", r.Device.Type, r.Device.Name, r.Device.Place, ""); err == nil {
 			done.Created = []string{id}
 		}
+	case r.Panels != nil:
+		err = e.panels(r.Panels, &done)
 	case len(r.Remove) > 0:
 		err = e.remove(r.Remove, &done)
 	case len(r.Built) > 0:
@@ -203,7 +206,7 @@ func Apply(b *building.Building, g *geometry.Geometry, files map[string][]byte, 
 	return e.files, done, nil
 }
 
-// Planned lists the ids of all planned lines, devices and trenches.
+// Planned lists the ids of all planned lines, devices, trenches and fields of solar panels.
 func Planned(b *building.Building) []string {
 	var result []string
 	for _, s := range b.Systems {
@@ -216,6 +219,11 @@ func Planned(b *building.Building) []string {
 			if n.State == building.Planned {
 				result = append(result, n.ID)
 			}
+		}
+	}
+	for _, x := range b.Elements {
+		if isField(x) && x.State == building.Planned {
+			result = append(result, x.ID)
 		}
 	}
 	if b.Plot != nil {
@@ -849,6 +857,10 @@ func (e *editor) remove(ids []string, done *Done) error {
 				return fault.New(fault.Usage, id, "only planned things can be dropped here")
 			}
 			nodes = append(nodes, id)
+		} else if x := e.b.Element(id); isField(x) && x.State == building.Planned {
+			if err := e.dropField(id, done); err != nil {
+				return err
+			}
 		} else if x := e.b.Element(id); x == nil || x.State != building.Planned || x.Type != geometry.TrenchType {
 			return fault.New(fault.Ref, id, "there is no planned line or device of this id")
 		} else if name, _, err := e.find("elements", id); err != nil {
@@ -900,6 +912,10 @@ func (e *editor) remove(ids []string, done *Done) error {
 
 // sweep drops planned systems that hold nothing any more.
 func (e *editor) sweep() error {
+	if root := e.roots[plannedPanels]; root != nil && len(items(root, "elements")) == 0 {
+		delete(e.files, plannedPanels)
+		delete(e.roots, plannedPanels)
+	}
 	for _, name := range e.names("model/systems/planned-", ".yaml") {
 		root, err := e.root(name)
 		if err != nil {
@@ -933,6 +949,13 @@ func (e *editor) build(ids []string, measured []Measure, done *Done) error {
 	}
 	points := map[string]bool{}
 	for id := range all {
+		if x := e.b.Element(id); isField(x) && x.State == building.Planned {
+			if err := e.buildField(id); err != nil {
+				return err
+			}
+			done.Built = append(done.Built, id)
+			continue
+		}
 		list := "segments"
 		if e.b.Node(id) != nil {
 			list, points[id] = "nodes", true

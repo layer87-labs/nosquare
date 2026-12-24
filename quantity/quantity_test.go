@@ -465,6 +465,28 @@ func TestGuttersAndDownpipes(t *testing.T) {
 	}
 }
 
+func TestRoofWindowsAndSolarPanels(t *testing.T) {
+	b, g := load(t, example(t, "detached-house"))
+	count := func(kind string) (n float64, lines []quantity.Line) {
+		list, err := quantity.Of(b, g, quantity.Selection{Types: []string{kind}}, "en")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, x := range list.Lines {
+			n += x.Count
+		}
+		return n, list.Lines
+	}
+	n, lines := count("core:roof_window")
+	if n != 3 || len(lines) != 2 { // 66 × 118 twice, 55 × 78 once
+		t.Errorf("%v roof windows in %+v", n, lines)
+	}
+	n, lines = count("core:solar_panels")
+	if n != 25 || len(lines) != 1 || !slices.Contains(lines[0].Details, "1134 × 1762 mm") || !slices.Contains(lines[0].Details, "planned") {
+		t.Errorf("%v panels in %+v", n, lines)
+	}
+}
+
 func TestCampus(t *testing.T) {
 	b, g := load(t, example(t, "office"))
 	list, err := quantity.Of(b, g, quantity.Selection{}, "en")

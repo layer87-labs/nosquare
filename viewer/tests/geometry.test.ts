@@ -228,3 +228,30 @@ describe('floors under walls', () => {
     expect(model.entities.get('e-void')!.rooms).toEqual(['r-living']);
   });
 });
+
+describe('roof windows', () => {
+  const parts = buildParts(new Model(house));
+  it('are holes in the roof, closed all round', () => {
+    const plane = house.roofs[0].planes.find((p) => p.id === 'south')!;
+    expect(plane.holes).toHaveLength(1);
+    const mesh = emptyMesh();
+    for (const p of parts.filter((x) => x.entity.kind === 'roof')) for (const k of ['position', 'normal', 'shade'] as const) mesh[k].push(...p.mesh[k]);
+    const whole = house.roofs[0].planes.reduce((n, p) => n + solidVolume({ role: 'body', bottom: p.underside, top: p.ring }), 0);
+    // 0.66 × 1.18 m twice and 0.55 × 0.78 m, all 0.30 m deep
+    expect((whole - meshVolume(mesh)) / 1e9).toBeCloseTo((2 * 0.66 * 1.18 + 0.55 * 0.78) * 0.3, 2);
+  });
+  it('are holes in the ceiling of the room as well', () => {
+    const area = (id: string) => {
+      const { position: p } = parts.find((x) => x.entity.id === id && x.role === 'ceiling')!.mesh;
+      let sum = 0;
+      for (let i = 0; i < p.length; i += 9) sum += Math.abs((p[i + 3] - p[i]) * (p[i + 7] - p[i + 1]) - (p[i + 6] - p[i]) * (p[i + 4] - p[i + 1])) / 2e6;
+      return sum;
+    };
+    // the window has its size along the slope, which is 1.2806 times as long as its plan
+    expect(area('r-bedroom')).toBeCloseTo(4.9 * 3.795, 1);
+    expect(area('r-child-1')).toBeCloseTo(4.955 * 3.795 - (0.66 * 1.18) / 1.280625, 1);
+  });
+  it('leave when the roof does, and so do the panels', () => {
+    expect(parts.filter((x) => x.entity.id === 'e-solar-1').map((x) => [x.role, x.color, x.entity.status.state])).toEqual([['element', 'solar', 'planned']]);
+  });
+});

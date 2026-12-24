@@ -155,6 +155,8 @@ export interface Roof extends Status {
     pitch_deg: number;
     area: number;
     material: string | null;
+    /** Since 1.7: roof windows in it, on the top surface. */
+    holes?: P3[][];
   }[];
   /** Since 1.1: upright faces between a plane and a lower one beside it. */
   cheeks?: Solid[];
@@ -197,8 +199,25 @@ export interface BuildingElement extends Status {
   opening?: string;
   sigma: number | null;
   props: Props;
+  /** Since 1.7: a roof window, and the plane it lies in. */
+  on?: { roof: string; plane: string };
   /** Since 1.3: a free object; key in `objects` of the file, `solids` is empty. */
   object?: string;
+}
+/** Since 1.7: equal solar panels on one plane of a roof. */
+export interface SolarField extends Status {
+  id: string;
+  name: string | null;
+  names?: Record<string, string>;
+  type: string;
+  roof: string;
+  plane: string;
+  /** Of a panel as it lies: along the roof and up the slope. */
+  size: P2;
+  power?: number;
+  pitch_deg: number;
+  panels: { row: number; column: number; solid: Solid }[];
+  props: Props;
 }
 /** Since 1.3. x along `direction` of the element, y to its left, z up, from its `position`. */
 export interface ObjectShape {
@@ -391,6 +410,7 @@ export interface Geometry {
   stairs: Stair[];
   elements: BuildingElement[];
   systems: System[];
+  solar?: SolarField[];
   site?: Site;
   /** Cables and pipes of which only a part is known; only in a geometry made for showing. */
   found?: Found[];

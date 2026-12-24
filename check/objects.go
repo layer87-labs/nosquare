@@ -126,6 +126,9 @@ func (c *checker) furniture() []box {
 			continue // structure stands in walls and runs through ceilings on purpose
 		}
 		source := c.b.Element(e.ID)
+		if e.On != nil || source != nil && source.Placement != nil && len(source.Placement.Host.Edge) == 2 && source.Placement.Host.Element != "" {
+			continue // stands in or on the roof
+		}
 		solids := slices.Concat(e.Solids, c.g.ObjectSolids(e))
 		if source == nil || source.Placement == nil || e.Room == nil || len(solids) == 0 || len(e.Storeys) > 1 ||
 			c.b.Registry.Outdoor(e.Type) || e.State == building.Removed {

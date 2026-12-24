@@ -43,7 +43,7 @@ func apart(a0, a1, b0, b1 plane.P2) bool {
 func (c *checker) freeObjects() {
 	rooms := map[string][]standing{}
 	for _, e := range c.g.Elements {
-		if e.Room == nil || e.State == building.Removed || e.Type == "core:ceiling_void" || e.Type == geometry.NicheType {
+		if e.Room == nil || e.On != nil || e.State == building.Removed || e.Type == "core:ceiling_void" || e.Type == geometry.NicheType {
 			continue
 		}
 		x := standing{id: e.ID, free: e.Object != "", from: plane.P2{math.Inf(1), math.Inf(1)}, to: plane.P2{math.Inf(-1), math.Inf(-1)}}

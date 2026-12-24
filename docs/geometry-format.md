@@ -1,4 +1,4 @@
-# geometry.json, format 1.6
+# geometry.json, format 1.7
 
 The contract between the core and every view (viewer, drawings, exports). The authority is the JSON Schema
 [`schema/geometry.schema.json`](../schema/geometry.schema.json); every field has its meaning there. This page explains the ideas behind it. Real files: `examples/*/derived/geometry.json`.
@@ -11,6 +11,8 @@ The contract between the core and every view (viewer, drawings, exports). The au
 - 1.1 added `names`, `building.ground`, `materials`, `node.mount`, `segment.storeys`, `opening.sashes`, `system.fed_by`, the solid roles `under_wall` and `string`, `roof.cheeks` and `discipline`, `shut_off`, `appearance`, `mount` on types.
 
 **1.1** adds `ceiling.void`, `storeys[].outline_parts`, `types[].outdoor` and the ceiling kind `roof`. The first three are present only where they apply.
+
+**1.7** adds what lies on a roof. `roofs[].planes[].holes` are the roof windows cut into a plane, on its top surface; `ring` and `underside` stay uncut. Elements in or on a slope have `on` with `roof` and `plane`. `solar` lists fields of equal solar panels: `size` as they lie (along the roof, up the slope), `pitch_deg`, `azimuth_deg` as for the plane, `panels` with `row`, `column` and `solid`, `without` for the places left out, `unmet` for the number of places left out by hand on which no panel would lie, `collides` with what lies where panels are that are there already, and `kept_free` with the outline of what they go around.
 
 **1.6** adds on things that stand on the plot `object` and `direction`, for those made from a template: `object` is a key into `objects` as for elements in the house, `solids` is then empty, `position` is the middle of the back, `direction` runs along it and the front lies to the left. Rows of parking spaces have `marks`, the lines between the spaces.
 
@@ -96,7 +98,8 @@ An object that cannot be placed at all is left out; `derived/report.json` and `n
 | `walls` | `solids` (openings already cut), `footprint` (uncut plan shape with junctions), two `faces`, `thickness` as min/max/mean, `layers` |
 | `openings` | quads on both wall faces, width, height, sill, clear passage, hinge and swing |
 | `slabs` | construction below each room's floor, continued under the walls (role `under_wall`). A storey that lies on the ground, also one over a small cellar, has one flat underside 250 mm below its lowest floor; nobody measured that thickness, so these slabs are `assumed`. With a `slab_thickness` of the storey or room the slab has exactly that; walls then reach down to the raw slab |
-| `roofs` | planes with top surface and underside |
+| `roofs` | planes with top surface and underside, and `holes` for roof windows |
+| `solar` | since 1.7: solar panels on the planes |
 | `stairs` | risers, rise, going, walking line, one solid per step and landing |
 | `elements` | columns, beams, joists, chimneys, lifts, fixtures: a box or a set of solids |
 | `slab_openings` | holes in slabs that belong to no stair; everything is already cut, the outline is for plans |

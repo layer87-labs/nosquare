@@ -723,3 +723,49 @@ func TestSheetAsksPerRoomWhatIsDifferent(t *testing.T) {
 		t.Error(code, out)
 	}
 }
+
+// A roof window measured from the room: it lies in the roof, and the sheet asks for it again.
+func TestRoofWindowFromAddingToTheRoof(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "house")
+	if err := os.CopyFS(root, os.DirFS("../../examples/detached-house")); err != nil {
+		t.Fatal(err)
+	}
+	add := func(args ...string) (int, string) {
+		return say(t, append([]string{"fixture", "add", root, "--type", "core:roof_window", "--room", "r-bedroom", "--wall", "4-5",
+			"--from-corner", "5", "--distance", "82", "--edge", "near", "--width", "66", "--sill", "140"}, args...)...)
+	}
+	if code, text := add(); code == 0 {
+		t.Error("a window without its length was taken:", text)
+	}
+	if code, text := add("--height", "118"); code != 0 {
+		t.Fatal(code, text)
+	}
+	if code, text := say(t, "derive", root); code != 0 {
+		t.Fatal(code, text)
+	}
+	data, err := os.ReadFile(filepath.Join(root, "derived/geometry.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var g geometry.Geometry
+	if err := json.Unmarshal(data, &g); err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(g.Elements, func(e *geometry.Element) bool { return e.ID == "e-roof-window-1" })
+	if i < 0 || g.Elements[i].On == nil || g.Elements[i].On.Plane != "south" {
+		t.Fatal("the window is not in the roof")
+	}
+	// from the corner at 360: 820 to its near side, 660 wide
+	if x := g.Elements[i].Position[0]; math.Abs(x-(360+820+330)) > 0.2 {
+		t.Error("its middle is at", x)
+	}
+	_, names := makeSheet(t, root, "--missing-only=false")
+	for param, asked := range map[string]bool{"offset": true, "width": true, "height": true, "sill_height": true, "depth": false} {
+		if slices.Contains(names, "dimension|e-roof-window-1|"+param) != asked {
+			t.Error(param, "asked:", !asked)
+		}
+	}
+	if _, text := say(t, "check", root); strings.Contains(text, "e-roof-window-1") {
+		t.Error(text)
+	}
+}

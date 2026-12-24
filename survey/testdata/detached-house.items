@@ -442,3 +442,11 @@ dimension|e-stair|opening_to_wall_b stair
 dimension|e-stair|opening_width stair
 dimension|e-stair|width stair
 dimension|s-upper|slab_thickness slab
+dimension|e-window-bath|height roof_window
+dimension|e-window-bath|offset roof_window
+dimension|e-window-bath|sill_height roof_window
+dimension|e-window-bath|width roof_window
+dimension|e-window-child-1|height roof_window
+dimension|e-window-child-1|offset roof_window
+dimension|e-window-child-1|sill_height roof_window
+dimension|e-window-child-1|width roof_window

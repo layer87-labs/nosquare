@@ -1,6 +1,6 @@
-import type { Layer, Node, P3, Room, Solid, Surface } from '../contract.ts';
+import type { Layer, Node, P3, Roof, Room, Solid, Surface } from '../contract.ts';
 import { featureEdges, objectEdges } from '../geometry/edges.ts';
-import { boxSolid, clampSolid, cylinderSolid, emptyMesh, type Mesh, placeSolids, pushPrism, pushRing, pushTriangle, uncoveredSides } from '../geometry/mesh.ts';
+import { add, boxSolid, clampSolid, cylinderSolid, dot, emptyMesh, type Mesh, piecesOf, placeSolids, pushPrism, pushRing, pushShaft, pushTriangle, ringNormal, scale, type Shaft, shaft, sub, uncoveredSides, unit } from '../geometry/mesh.ts';
 import { openingParts } from '../geometry/opening.ts';
 import { dashes, pushGutter, pushTube } from '../geometry/tube.ts';
 import { foundShape, pieces } from './found.ts';
@@ -143,6 +143,20 @@ function filling(solids: Solid[], below: number): Solid[] {
   });
 }
 
+const shaftsOf = (p: Roof['planes'][number]): Shaft[] => (p.holes ?? []).map((h) => shaft(p.ring, h, p.thickness.value ?? 0));
+
+/** A roof window seen through a slope below the roof: from the lower side of the roof on to the slope. */
+function through(window: Shaft, facet: P3[]): Shaft[] {
+  const n = unit(ringNormal(facet));
+  const along = sub(window.bottom[0], window.top[0]);
+  const steep = dot(n, unit(along));
+  if (Math.abs(steep) < 0.9) return []; // another slope, or a level ceiling
+  const bottom = window.bottom.map((p) => add(p, scale(unit(along), dot(sub(facet[0], p), n) / steep)));
+  const gap = dot(sub(bottom[0], window.bottom[0]), unit(along));
+  if (gap < -20 || gap > 1000 || !bottom.every((p) => inRing(facet, p[0], p[1]))) return [];
+  return [{ top: window.bottom, bottom }];
+}
+
 /** Turns the building into drawable parts. Pure: no renderer, so tests can look at the result. */
 export function buildParts(model: Model): PartInput[] {
   const { geo } = model;
@@ -152,15 +166,22 @@ export function buildParts(model: Model): PartInput[] {
   const entity = (id: string) => model.entities.get(id)!;
   const covered = new Covered(geo);
 
-  const solidsPart = (e: Entity, role: Role, color: string, solids: Solid[], levels: number[], extra: Partial<PartInput> = {}, underside?: string) => {
+  const solidsPart = (e: Entity, role: Role, color: string, solids: (Solid & { shafts?: Shaft[] })[], levels: number[], extra: Partial<PartInput> = {}, underside?: string) => {
     const mesh = emptyMesh();
     const side = solids.length > 1 ? uncoveredSides(solids) : undefined;
-    for (const s of solids) pushPrism(mesh, s, { side, noBottom: !!underside });
-    const edges = objectEdges(solids);
-    parts.push({ entity: e, role, color, mesh, edges, levels, solids, dashed: dashedOf(e), ...extra });
+    const holes = (s: { shafts?: Shaft[] }, end: 'top' | 'bottom') => (s.shafts ?? []).map((x) => x[end]);
+    for (const s of solids) {
+      pushPrism(mesh, s, { side, noBottom: !!underside, noTop: !!s.shafts });
+      if (s.shafts) pushRing(mesh, s.top, 1, false, holes(s, 'top'));
+    }
+    const edges = [...objectEdges(solids), ...solids.flatMap((s) => holes(s, 'top').flatMap(ringEdges))];
+    parts.push({ entity: e, role, color, mesh, edges, levels, solids: solids.flatMap((s) => (s.shafts ? piecesOf(s, s.shafts) : [s])), dashed: dashedOf(e), ...extra });
     if (!underside) return;
     const below = emptyMesh();
-    for (const s of solids) pushRing(below, s.bottom, 1, true);
+    for (const s of solids) {
+      pushRing(below, s.bottom, 1, true, holes(s, 'bottom'));
+      for (const x of s.shafts ?? []) pushShaft(below, x);
+    }
     parts.push({ entity: e, role, color: underside, mesh: below, edges: [], levels, dashed: false, ...extra });
   };
 
@@ -259,9 +280,16 @@ export function buildParts(model: Model): PartInput[] {
       parts.push({ entity: e, role: 'floor', color: finishColor(model, r.floor, 'floor'), mesh, levels: at, state: r.floor.state });
     }
     if (!r.ceiling.facets.length) return;
+    // The room looks out through its roof windows; the shaft is drawn with the roof, as far as that is thick.
+    const windows = geo.roofs.flatMap((x) => x.planes).flatMap((p) => (p.holes?.length ? shaftsOf(p) : []));
+    const seen = (facet: P3[]): Shaft[] => (windows.length ? windows.flatMap((x) => through(x, facet)) : []);
     const ceiling = (dz: number, state: string, color: string) => {
       const mesh = emptyMesh();
-      for (const f of r.ceiling.facets) pushRing(mesh, shift(f, dz - 3), 1, true); // clear of the slab above
+      for (const f of r.ceiling.facets) {
+        const open = seen(shift(f, dz - 3)); // clear of the slab above
+        pushRing(mesh, shift(f, dz - 3), 1, true, open.map((x) => x.bottom));
+        for (const x of open) pushShaft(mesh, x);
+      }
       parts.push({ entity: e, role: 'ceiling', color, mesh, edges: state === 'planned' ? r.ceiling.facets.flatMap((f) => ringEdges(shift(f, dz))) : [], levels: at, state, dashed: state === 'planned' });
     };
     ceiling(0, r.ceiling.state, finishColor(model, r.ceiling, 'ceiling'));
@@ -318,16 +346,23 @@ export function buildParts(model: Model): PartInput[] {
 
   for (const r of geo.roofs) {
     const e = entity(r.id);
-    const glass = /skylight|glass/.test(r.type);
+    const glass = /skylight|glass|roof_window/.test(r.type);
     const flat = r.planes.every((p) => p.pitch_deg < 8);
     const fallback = glass ? 'glass' : flat || /metal|zinc|steel|alumin|slate|bitumen|membrane/.test((r.planes[0]?.material ?? '').toLowerCase()) ? 'metal' : 'roof';
-    const byColor = new Map<string, Solid[]>();
+    const byColor = new Map<string, (Solid & { shafts?: Shaft[] })[]>();
     for (const p of r.planes.filter((p) => p.ring.length === p.underside.length)) {
       const color = p.material && geo.materials[p.material]?.registered ? materialColor(model, p.material, fallback) : fallback;
-      byColor.set(color, [...(byColor.get(color) ?? []), { role: 'body', bottom: p.underside, top: p.ring }]);
+      byColor.set(color, [...(byColor.get(color) ?? []), { role: 'body', bottom: p.underside, top: p.ring, ...(p.holes?.length && !glass ? { shafts: shaftsOf(p) } : {}) }]);
     }
     for (const [color, solids] of byColor) solidsPart(e, 'roof', color, solids, [level(e.storey)], {}, glass ? undefined : 'ceiling'); // plaster seen from below
     if (r.cheeks?.length) solidsPart(e, 'roof', 'facade', r.cheeks, [level(e.storey)]);
+  }
+
+  for (const f of geo.solar ?? []) {
+    const e = entity(f.id);
+    const mesh = emptyMesh();
+    for (const p of f.panels) pushPrism(mesh, p.solid);
+    parts.push({ entity: e, role: 'element', color: 'solar', mesh, edges: f.panels.flatMap((p) => ringEdges(p.solid.top)), levels: [level(e.storey)], solids: f.panels.map((p) => p.solid), dashed: dashedOf(e) });
   }
 
   for (const s of geo.stairs) solidsPart(entity(s.id), 'stair', 'stair', s.solids, [level(s.from)]);

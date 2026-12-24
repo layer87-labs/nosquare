@@ -761,10 +761,12 @@ func (w *builder) stairwells(index int, storey *Storey, add func(*Item)) {
 	}
 }
 
-// niches asks every number of a recess: where it starts, how wide, high and deep it is and where its lower edge is.
+// niches asks every number of a recess or a roof window: where it starts, how wide, high and deep it is and where its
+// lower edge is.
 func (w *builder) niches(room *Room, own func(*Item)) {
 	for _, e := range w.b.Elements {
-		if e.Type != geometry.NicheType || e.Placement == nil || e.Placement.Host.Room != room.ID {
+		group := map[string]string{geometry.NicheType: "niche", geometry.RoofWindowType: "roof_window"}[e.Type]
+		if group == "" || e.Placement == nil || e.Placement.Host.Room != room.ID {
 			continue
 		}
 		wall := make([]string, len(e.Placement.Host.Edge))
@@ -776,11 +778,14 @@ func (w *builder) niches(room *Room, own func(*Item)) {
 			name = *e.Name + " " + name
 		}
 		for _, p := range []string{"offset", "width", "height", "depth", "sill_height"} {
+			if group == "roof_window" && p == "depth" {
+				continue
+			}
 			label := name
 			if p == "offset" {
 				label = room.Marks[e.Placement.Anchor] + " (" + name + ")"
 			}
-			own(w.dimension(e.ID, p, Item{Group: "niche", Priority: 1, Storey: room.Storey, Label: label, Room: room.ID}))
+			own(w.dimension(e.ID, p, Item{Group: group, Priority: 1, Storey: room.Storey, Label: label, Room: room.ID}))
 		}
 	}
 }

@@ -30,17 +30,20 @@ export function ringNormal(ring: P3[]): P3 {
   return n;
 }
 
-/** Triangles of a ring as index triples, oriented like the ring. Handles concave rings and vertical faces. */
-export function triangulate(ring: P3[]): [number, number, number][] {
+/**
+ * Triangles of a ring as index triples, oriented like the ring. Handles concave rings and vertical faces. The corners
+ * of holes count on after those of the ring.
+ */
+export function triangulate(ring: P3[], holes: P3[][] = []): [number, number, number][] {
   const n = ringNormal(ring);
   const [ax, ay, az] = n.map(Math.abs);
   // Project along the dominant axis, keeping the orientation counter-clockwise.
-  const flat = ring.map((p) => {
+  const flat = (p: P3) => {
     if (az >= ax && az >= ay) return new Vector2(n[2] >= 0 ? p[0] : -p[0], p[1]);
     if (ax >= ay) return new Vector2(n[0] >= 0 ? p[1] : -p[1], p[2]);
     return new Vector2(n[1] >= 0 ? p[2] : -p[2], p[0]);
-  });
-  return ShapeUtils.triangulateShape(flat, []) as [number, number, number][];
+  };
+  return ShapeUtils.triangulateShape(ring.map(flat), holes.map((h) => h.map(flat))) as [number, number, number][];
 }
 
 export function pushTriangle(mesh: Mesh, a: P3, b: P3, c: P3, shade = 1) {
@@ -54,11 +57,41 @@ export function pushTriangle(mesh: Mesh, a: P3, b: P3, c: P3, shade = 1) {
   }
 }
 
-export function pushRing(mesh: Mesh, ring: P3[], shade = 1, flip = false) {
-  for (const [a, b, c] of triangulate(ring)) {
-    if (flip) pushTriangle(mesh, ring[a], ring[c], ring[b], shade);
-    else pushTriangle(mesh, ring[a], ring[b], ring[c], shade);
+export function pushRing(mesh: Mesh, ring: P3[], shade = 1, flip = false, holes: P3[][] = []) {
+  const at = [...ring, ...holes.flat()];
+  for (const [a, b, c] of triangulate(ring, holes)) {
+    if (flip) pushTriangle(mesh, at[a], at[c], at[b], shade);
+    else pushTriangle(mesh, at[a], at[b], at[c], shade);
   }
+}
+
+/** A hole through a sloping body, from its upper side to its lower one. Both rings run counter-clockwise from above. */
+export interface Shaft {
+  top: P3[];
+  bottom: P3[];
+}
+
+/** The hole of a window through a body with the given upper ring, at right angles to it. */
+export function shaft(ring: P3[], hole: P3[], thickness: number): Shaft {
+  const n = unit(ringNormal(ring));
+  const down = scale(n, n[2] < 0 ? thickness : -thickness);
+  return { top: hole, bottom: hole.map((p) => add(p, down)) };
+}
+
+/** The sides of a hole, seen from inside of it. */
+export function pushShaft(mesh: Mesh, { top, bottom }: Shaft) {
+  top.forEach((a, i) => {
+    const j = (i + 1) % top.length;
+    pushTriangle(mesh, bottom[j], bottom[i], a);
+    pushTriangle(mesh, bottom[j], a, top[j]);
+  });
+}
+
+/** A body with holes as pieces without any, for sections. */
+export function piecesOf(solid: Solid, shafts: Shaft[]): Solid[] {
+  const top = [...solid.top, ...shafts.flatMap((s) => s.top)];
+  const bottom = [...solid.bottom, ...shafts.flatMap((s) => s.bottom)];
+  return triangulate(solid.top, shafts.map((s) => s.top)).map((t) => ({ role: solid.role, bottom: t.map((i) => bottom[i]), top: t.map((i) => top[i]) }));
 }
 
 export interface PrismOptions {

@@ -2,7 +2,7 @@
  "conflicts": [],
  "defaults": [],
  "folded_rooms": [],
- "input_hash": "9a8eb25c28c54a60f832152e30bccef6c10c818eb2d392670c0f7e6508a8dc6e",
+ "input_hash": "bddf04a89e455916afbebdd4a397c007ccd358e76dc6df7a688f445c249b9430",
  "largest_residuals": [
   {"id": "o-2026-04-18-garden-011", "residual": -36.4, "sigma": 30, "standardized": -1.6},
   {"id": "o-2026-04-18-garden-077", "residual": -23.7, "sigma": 20, "standardized": -1.8},

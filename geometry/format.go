@@ -48,6 +48,7 @@ type Geometry struct {
 	SlabOpenings []*SlabOpening `json:"slab_openings,omitempty"`
 	Systems      []*System      `json:"systems"`
 	Site         *Site          `json:"site,omitempty"`
+	Solar        []*SolarField  `json:"solar,omitempty"`
 	// Found are cables and pipes that somebody came across. They are not derived from measurements: whoever shows or
 	// draws a building attaches them, and derived/geometry.json never holds them.
 	Found []*Found `json:"found,omitempty"`
@@ -318,6 +319,8 @@ type RoofPlane struct {
 	Azimuth   *float64 `json:"azimuth_deg"`
 	Area      float64  `json:"area"`
 	Material  *string  `json:"material"`
+	// Holes are the roof windows in it, on the upper side.
+	Holes [][]Point3 `json:"holes,omitempty"`
 }
 
 // Roof is a set of slopes; cheeks close upright gaps between them.
@@ -376,6 +379,7 @@ type Element struct {
 	Pitch          *float64       `json:"pitch_deg,omitempty"`
 	Opening        string         `json:"opening,omitempty"`
 	Object         string         `json:"object,omitempty"` // key in objects; solids is empty then
+	On             *OnRoof        `json:"on,omitempty"`     // a roof window: the plane it lies in
 	Props          map[string]any `json:"props"`
 	State          building.State `json:"state"`
 	Provenance     Provenance     `json:"provenance"`

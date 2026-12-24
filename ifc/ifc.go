@@ -550,6 +550,19 @@ func (w *writer) stairsAndElements() {
 			w.survey(p.entity, e.ID, e.Provenance, e.Determined)
 		}
 	}
+	for _, f := range w.g.Solar { // one part for a field, as one takes it down
+		if !existing(f.State) || len(f.Panels) == 0 {
+			continue
+		}
+		solids := make([]geometry.Solid, len(f.Panels))
+		for i, p := range f.Panels {
+			solids[i] = p.Solid
+		}
+		if p, ok := w.element("IfcBuildingElementProxy", f.ID, "", w.label(f.Named, f.Type), solids, nil); ok {
+			w.count.Elements++
+			w.survey(p.entity, f.ID, f.Provenance, f.Determined)
+		}
+	}
 }
 
 func positive(value *float64) any {

@@ -21,6 +21,7 @@ type planningData struct {
 	Data     string // for the script: what there is to draw on, and the words
 	Lines    []planningLine
 	Devices  []planning.Piece
+	Panels   []planning.Field
 	Material []planningSum
 	Findings []planningFinding
 	Note     string
@@ -130,7 +131,7 @@ func (s *Server) planningPage(w http.ResponseWriter, r *http.Request, c *call) e
 	if err != nil {
 		return err
 	}
-	d := planningData{Building: b, Data: string(data), Devices: answer.Devices, Note: answer.Note, Changed: r.URL.Query().Get("saved") != ""}
+	d := planningData{Building: b, Data: string(data), Devices: answer.Devices, Panels: answer.Panels, Note: answer.Note, Changed: r.URL.Query().Get("saved") != ""}
 	number := func(v float64) string {
 		text := strconv.FormatFloat(v, 'f', -1, 64)
 		if c.language == "de" {
