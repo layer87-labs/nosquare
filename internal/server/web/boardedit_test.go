@@ -19,7 +19,10 @@ func TestBoardEnteredInTheBrowser(t *testing.T) {
 	type form struct {
 		Head  string
 		There struct {
-			Boxes []struct{ Node, Name string }
+			Boxes []struct {
+				Node, Name string
+				Devices    []struct{ ID, Label string }
+			}
 			Rooms []struct {
 				ID    string
 				Walls []struct{ Edge []string }
@@ -80,10 +83,10 @@ func TestBoardEnteredInTheBrowser(t *testing.T) {
 	// Threat: a draft from before brings a new device with a number that somebody else has used meanwhile. It must not
 	// take over that device.
 	f2 := read()
-	node := ""
+	node, first := "", ""
 	for _, x := range f2.There.Boxes {
 		if x.Name == "Garage box" {
-			node = x.Node
+			node, first = x.Node, x.Devices[0].ID
 		}
 	}
 	send := func(board map[string]any) int {
@@ -94,7 +97,7 @@ func TestBoardEnteredInTheBrowser(t *testing.T) {
 		}
 		return ada.post(path, "head", read().Head, "board", string(data), "name", "Garage box").Status
 	}
-	for _, label := range []string{"f1", "dev-f1"} { // the id finds the device as well
+	for _, label := range []string{"f1", first} { // the id finds the device as well
 		if code := send(map[string]any{"board": node, "devices": []map[string]any{{"kind": "breaker", "label": label, "text": "garden", "row": 1, "slot": 1, "width": 1}}}); code != http.StatusUnprocessableEntity {
 			t.Errorf("%s twice: %d", label, code)
 		}
