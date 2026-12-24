@@ -10,6 +10,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -290,9 +291,72 @@ func TestNewcomersLeaveAWorker(t *testing.T) {
 	}
 	first()
 	old()
-	if len(p.account) != 0 || p.waiting != 0 || p.queued != 0 || len(p.young) != 0 || len(p.slots) != 0 {
+	if len(p.account) != 0 || p.waiting != 0 || p.fresh != 0 || len(p.young) != 0 || len(p.slots) != 0 {
 		t.Error("something is left behind")
 	}
+}
+
+// An AI asks several things at once. All of it is answered in turn, and what waits for one account does not hold up others.
+func TestManyCallsOfOneAccount(t *testing.T) {
+	l := usual()
+	l.Workers, l.Queue, l.Wait = 1, 1, 10*time.Second
+	p := pool(l)
+	release, err := p.enter(t.Context(), "a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	waiting := func(n int) {
+		t.Helper()
+		for range 5000 {
+			p.mu.Lock()
+			got := p.waiting
+			p.mu.Unlock()
+			if got == n {
+				return
+			}
+			time.Sleep(time.Millisecond)
+		}
+		t.Fatalf("there are not %d calls waiting", n)
+	}
+	order := make(chan string, 9)
+	call := func(ctx context.Context, account string) {
+		release, err := p.enter(ctx, account)
+		if err != nil {
+			order <- account + ": " + err.Error()
+			return
+		}
+		order <- account
+		release()
+	}
+	impatient, giveUp := context.WithCancel(t.Context())
+	go call(impatient, "a")
+	waiting(1)
+	for range 7 {
+		go call(t.Context(), "a")
+	}
+	waiting(8)
+	if _, err := p.enter(t.Context(), "a"); !errors.Is(err, ErrBusy) {
+		t.Errorf("a tenth call: %v", err)
+	}
+	go call(t.Context(), "b")
+	waiting(9)
+	if _, err := p.enter(t.Context(), "c"); !errors.Is(err, ErrBusy) {
+		t.Errorf("a third account: %v", err)
+	}
+	giveUp()
+	if got := <-order; got != "a: context canceled" {
+		t.Errorf("a call that was given up: %q", got)
+	}
+	waiting(8)
+	release()
+	var got []string
+	for range 8 {
+		got = append(got, <-order)
+	}
+	if want := []string{"b", "a", "a", "a", "a", "a", "a", "a"}; !slices.Equal(got, want) {
+		t.Errorf("order %q, want %q", got, want)
+	}
+	waiting(0)
 }
 
 func TestCallerGoesAway(t *testing.T) {

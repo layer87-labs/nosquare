@@ -161,8 +161,8 @@ Limits of one instance. All of them are whole numbers above 0; `NOSQUARE_LIMIT_B
 | `NOSQUARE_LIMIT_BYTES_PER_SECOND`, `NOSQUARE_LIMIT_STALL_SECONDS` | 16384, 10 | the least a transfer has to reach |
 | `NOSQUARE_LIMIT_ANSWERS`, `NOSQUARE_LIMIT_ANSWER_BYTES` | 200, 1 MB | answers kept for repeated requests, one account |
 | `NOSQUARE_LIMIT_OBJECTS`, `NOSQUARE_LIMIT_OBSERVATIONS`, `NOSQUARE_LIMIT_VALUES`, `NOSQUARE_LIMIT_ROOMS`, `NOSQUARE_LIMIT_CORNERS`, `NOSQUARE_LIMIT_KEYS`, `NOSQUARE_LIMIT_NUMBER`, `NOSQUARE_LIMIT_PROBLEMS` | 60000, 200000, 1000000, 500, 1000, 1000, 10^15, 100 | the content of one building |
-| `NOSQUARE_DERIVE_WORKERS`, `NOSQUARE_DERIVE_QUEUE` | 2, 16 | computations at a time and waiting |
-| `NOSQUARE_DERIVE_TIMEOUT_SECONDS`, `NOSQUARE_DERIVE_WAIT_SECONDS` | 20, 15 | one computation, and the wait before it |
+| `NOSQUARE_DERIVE_WORKERS`, `NOSQUARE_DERIVE_QUEUE` | 2, 16 | computations at a time, and accounts that wait for one |
+| `NOSQUARE_DERIVE_TIMEOUT_SECONDS`, `NOSQUARE_DERIVE_WAIT_SECONDS` | 20, 30 | one computation, and the wait before it |
 | `NOSQUARE_DERIVE_MEMORY_BYTES`, `NOSQUARE_DERIVE_RESULT_BYTES` | 224 MB, 32 MB | one computation; about 60 MB of the memory are reserved and never used |
 
 ## Probes and resources

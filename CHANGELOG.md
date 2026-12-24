@@ -5,6 +5,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 ## Unreleased
 
 - Fixed: `nosquare draw -all` stopped at the site plan ("does not fit on a sheet") as long as no storey had an outline. The site plan is left out until there is one.
+- Fixed: an AI that asked several things at once was told that the server is busy. Up to eight calls of one account now wait for their turn, for 30 seconds instead of 15, and take one place in the queue however many they are. For operators: `NOSQUARE_DERIVE_QUEUE` counts accounts now, no longer calls.
 
 ## 0.7.0 — 2026-12-24
 
