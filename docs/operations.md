@@ -101,7 +101,7 @@ networkPolicy:
 
 The policy lets out DNS, the database, the mail relay and HTTPS to public addresses. HTTPS is only needed to fetch the metadata documents of AI clients; switch `networkPolicy.https` off when nobody connects one. In a namespace that denies everything, set `networkPolicy.migration: true` so that the migration job reaches DNS and the database.
 
-**Proxy in front:** it has to end TLS, pass on `Host` or not (both work), set `X-Forwarded-For` and accept bodies of 2.1 MB. The server needs `Content-Length`; a proxy that turns uploads into chunked requests gets `411`. Set `NOSQUARE_TRUSTED_PROXIES`, otherwise all visitors share one rate limit; the log then says `W_UNTRUSTED_PROXY`. Time-outs of the proxy should be at least 120 seconds.
+**Proxy in front:** it has to end TLS, pass on `Host` or not (both work), set `X-Forwarded-For` and accept bodies of 5 MB (a filled measuring sheet may have 4 MB). The server needs `Content-Length`; a proxy that turns uploads into chunked requests gets `411`. Set `NOSQUARE_TRUSTED_PROXIES`, otherwise all visitors share one rate limit; the log then says `W_UNTRUSTED_PROXY`. Time-outs of the proxy should be at least 120 seconds.
 
 **Subdomain of a larger domain:** works without precautions elsewhere. Cookies have the `__Host-` prefix and no domain, every request that changes something needs the exact origin of `baseURL`, and `Strict-Transport-Security` is sent without `includeSubDomains`.
 
