@@ -9,6 +9,7 @@ two pictures. Never write coordinates of solids yourself; the CLI computes them.
 2. **Ask once** for the 2 to 4 lengths that matter: overall width, depth and height, and where it stands (corner or
    distance to the next door or window). Known sizes in the picture help to estimate: door leaf 1985, seat 450, table 750,
    worktop 900, brick course 83, A4 297 mm. No answer: estimate, write it with `~` and say so.
+   A real device: `nosquare devices WLAN access point` looks up figures of the maker's data sheet. What an entry does not say is unknown; never add figures from memory.
 3. **Template.** `nosquare object list` shows the library with its parameters. Prefer a library template with `--set`.
    Only if the shape differs: `nosquare object show <nearest> > <name>.yaml` in a temporary directory, change it,
    `nosquare object save <name> <name>.yaml <dir>`. 5 to 15 parts are enough; use `repeat` for boards and slats, leave out handles, screws, contents.

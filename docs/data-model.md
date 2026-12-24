@@ -234,7 +234,7 @@ Width at three heights and height at two sides lets a skewed opening be stored a
 
 ### Properties
 
-Every object with an id can carry properties. `registry/types/properties.yaml` lists the known ones with labels in both languages, kind (`choice`, `number` with unit and range, `text`, `date`, `yes_no`), choices, further words for dictation and the types they belong to: glazing, frame, U-value, opening kind, shutter, fire and smoke protection, lock, risers, stringers, material, year, manufacturer, colour, date of installation. Unknown keys are kept and shown as somebody's own.
+Every object with an id can carry properties. `registry/types/properties.yaml` lists the known ones with labels in both languages, kind (`choice`, `number` with unit and range, `text`, `date`, `yes_no`), choices, further words for dictation and the types they belong to: glazing, frame, U-value, opening kind, shutter, fire and smoke protection, lock, risers, stringers, material, year, manufacturer, model, data sheet and the day it was read, colour, date of installation. Unknown keys are kept and shown as somebody's own.
 
 A property is written in `props` of the model or, better, as an observation: that has a source, a date and a history. The observation wins, a later one replaces an earlier one, and `null` says that nobody knows (it also takes back a value of the model or type). `nosquare prop set --type window --room Kitchen glazing=double` writes observations, `nosquare obs parse "all windows in the kitchen are double glazed"` proposes that command, `nosquare export csv` writes a table. `core.risers` and `core.stringers` change the solids of a stair.
 

@@ -8,6 +8,46 @@ Thank you for helping. You do not have to write code: saying [what is missing](h
 
 Never put data of a real building into this repository, an issue or a pull request: no measurements, plans, photos, addresses or names. To show a problem, change one of the invented buildings in [examples](examples) until it has the same problem, or write the smallest building that has it (`geometry/testdata` is full of them).
 
+## Your device is missing?
+
+Nosquare comes with a [list of real devices](devices/README.md): figures out of the maker's data sheet, with a link to it. The maintainer looks after the UniFi access points. Every other device is there because somebody needed it and added it. You do not write files? [Tell us the device](https://github.com/layer87-labs/nosquare/issues/new?template=device.yml), and somebody may add it.
+
+One file for one device or a small family, for example `devices/catalogue/example-works/sample-two.yaml`. This one is invented:
+
+```yaml
+maker: "Example Works"
+kind: "net:access_point"
+devices:
+  - id: "example-works-sample-two"
+    model: "Sample Two"
+    order: "EW-S2"
+    outdoor: false
+    size: [180, 180, 40]
+    weight: 0.5
+    supply: {poe: "PoE+", watts: 15}
+    figures:
+      wifi: 6
+      power_is: "conducted"
+      bands:
+        - {band: "wlan_24", power: 20, gain: 3}
+        - {band: "wlan_5", region: "eu", power: 23, gain: 5}
+        - {band: "wlan_5", region: "us", power: 26, gain: 5}
+    sheet: "https://example.org/sheets/sample-two.pdf"
+    read: "2026-12-24"
+```
+
+- Take figures only from the maker's own sheet, not from a shop, a forum, your memory or an AI. **What the sheet does not say, you leave out.**
+- Look at the terms of the maker's website first. Some do not allow copying from it, or not by a program.
+- No prices, pictures or texts of the maker.
+- `go test ./devices` names every mistake with its place, `go test ./devices -update` puts the file into the right form. CI does the same test when you have no Go.
+- Is the device no longer sold? Add `retired: true`; entries are not deleted.
+
+Whoever reviews it checks three things: the link opens the maker's own sheet, every figure is in it, and the pull request contains nothing else.
+
+Another kind of device, such as a heat pump, needs [a few lines more](devices/README.md#a-new-kind) and a function that uses it. Ask first.
+
+The names belong to their makers. Being in the list is no recommendation, and Nosquare has no connection with any maker.
+
 ## Set up
 
 You need Go (the version in `go.mod` is fetched by itself) and Node.js 24 for the viewer.

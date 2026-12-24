@@ -34,6 +34,7 @@ const (
 	Types       Name = "types"
 	Geometry    Name = "geometry"
 	Draft       Name = "draft"
+	Device      Name = "device"
 )
 
 // Source returns the text of a schema.

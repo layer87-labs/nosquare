@@ -125,6 +125,7 @@ func commands() []command {
 		{"quantities", "[directory]", "bill of quantities: windows, doors, fittings, frames and surfaces", quantitiesCommand},
 		{"planned list", "[directory]", "what is planned but not built: lines, devices, material and hints", plannedListCommand},
 		{"planned apply", "<file or -> [directory]", "plan a line, a device or solar panels, drop them, or record that they are built (YAML or JSON)", plannedApplyCommand},
+		{"devices", "[words]", "look up real devices with the figures of the maker's data sheet, e.g. WLAN access point", devicesCommand},
 		{"board add", "<node> [directory]", "record a device in a distribution board, or only the box", boardAddCommand},
 		{"board set", "<label> [directory]", "change a device", boardSetCommand},
 		{"board remove", "<label> [directory]", "take a device out of the record", boardRemoveCommand},

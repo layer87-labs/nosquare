@@ -249,6 +249,9 @@ func TestAnAIWorksOnABuilding(t *testing.T) {
 		t.Error("no guide")
 	}
 	// the guide is read before there is a building; everything else needs one
+	if remark, _ := at(ai.must("read_model", map[string]any{"part": "devices", "id": "WLAN access point"}), "result.remark").(string); !strings.Contains(remark, "no recommendation") {
+		t.Errorf("the list of devices without a building says %q", remark)
+	}
 	guide, _ := at(ai.must("read_model", map[string]any{"part": "guide"}), "result.text").(string)
 	if !strings.Contains(guide, "What stays out of the model") {
 		t.Error("the guide does not say what to leave out")

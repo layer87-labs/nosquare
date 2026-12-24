@@ -1,0 +1,3 @@
+# The kinds of devices in this list. A kind is a type of registry/types; words are what people also search for.
+kinds:
+  - {kind: "net:access_point", words: ["WLAN", "Wi-Fi", "WiFi", "wireless", "Accesspoint", "Zugangspunkt"]}

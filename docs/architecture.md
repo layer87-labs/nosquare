@@ -33,6 +33,7 @@ flowchart LR
 | `advice` | which measurements help most next, from the catalogue of the measuring sheet |
 | `object` | templates of free objects: library, arithmetic, solids |
 | `furniture`, `property` | put objects into rooms; record, dictate and list properties, CSV |
+| `devices` | real devices with the figures of the makers' sheets, packed into the program, see [the list](../devices/README.md) |
 | `network`, `check` | valves and ways; findings, progress, next step |
 | `viewer` | the built 3D viewer: `http.Handler` and single HTML file |
 | `survey` | what can be measured, sheets, import, dictation, fixtures |

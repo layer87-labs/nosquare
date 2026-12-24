@@ -301,7 +301,7 @@ A thin wrapper: every tool calls the same store and core functions as the HTTP A
 | `building_status` | read | what is determined, quality of the rooms, open findings in short, storage use |
 | `check` | read | findings of the head version with the core's question keys, in pages |
 | `next_measurements` | read | the ranked list of measurements that bring the most |
-| `read_model` | read | one part: overview, a storey, an object with its geometry and observations, the schemas, types, known properties, object templates and the guide of the skill |
+| `read_model` | read | one part: overview, a storey, an object with its geometry and observations, the schemas, types, known properties, object templates, the guide of the skill, and the [real devices](../devices/README.md) that come with the program |
 | `view_link` | read | a link to the viewer of this instance that requires sign-in |
 | `quantities` | read | counts windows, doors, fittings and surfaces, by storey, room and kind, with what is not recorded |
 | `boards` | read | what is inside the distribution boards; which breaker a socket, a light, a cable or a room is on; what goes off with a device |

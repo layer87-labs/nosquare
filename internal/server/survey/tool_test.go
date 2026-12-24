@@ -3,11 +3,14 @@ package survey
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/layer87-labs/nosquare/devices"
 	"github.com/layer87-labs/nosquare/fault"
+	"github.com/layer87-labs/nosquare/registry"
 )
 
 func asked(t *testing.T, p *Pool, files map[string][]byte, tool Tool) (map[string]any, *Result) {
@@ -216,6 +219,36 @@ func TestReference(t *testing.T) {
 	}
 	if answer, _, err := Reference(ReadArgs{Part: "guide"}); err != nil || !strings.Contains(pick(answer, "text").(string), "Never invent") {
 		t.Errorf("guide: %v", err)
+	}
+}
+
+func TestRealDevices(t *testing.T) {
+	list, err := devices.Read(os.DirFS("../../../devices/testdata/catalogue"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer, err := devicesOf(list, "WLAN access point", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(answer)
+	want := `{"total":2,"devices":[{"id":"example-works-sample-one-garden","maker":"Example Works","model":"Sample One Garden","kind":"net:access_point","retired":true,"outdoor":true,` +
+		`"figures":{"bands":[{"band":"wlan_5","power":30,"gain":9,"directional":true}]},"sheet":"https://example.org/sheets/sample-one-garden.pdf","read":"2026-12-24"}],"remark":`
+	if err != nil || !strings.HasPrefix(string(data), want) {
+		t.Errorf("%v %s", err, data)
+	}
+	if _, known, err := Reference(ReadArgs{Part: "devices", ID: strings.Repeat("x", 201)}); !known || fault.CodeOf(err) != fault.Limit {
+		t.Errorf("a long search: %v", err)
+	}
+	// what the remark tells a client to record is known for an access point
+	known, err := registry.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"core.manufacturer", "core.model", "core.data_sheet", "core.data_sheet_date"} {
+		if p, ok := known.Property(key); !ok || !p.Fits("net:access_point", "node") || !strings.Contains(deviceRemark, key) {
+			t.Errorf("%s is not ready for a device", key)
+		}
 	}
 }
 

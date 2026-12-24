@@ -14,6 +14,7 @@ import (
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/canon"
+	"github.com/layer87-labs/nosquare/devices"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/furniture"
 	"github.com/layer87-labs/nosquare/object"
@@ -818,8 +819,8 @@ func same(a, b *canon.Node) bool {
 
 // ReadArgs name a part of the model.
 type ReadArgs struct {
-	Part   string `json:"part" jsonschema:"overview: storeys, rooms, systems, things, points of the plot; storey: every object of one storey; object: one object with its geometry and observations; observations: the rows, latest first; and for editing: objects: the templates of free objects, with id the source of one; properties: the known properties; schema: the format of a kind of object; types: registered types; guide: how a survey is done"`
-	ID     string `json:"id,omitempty" jsonschema:"storey and object: its id; observations: only those about this object; schema: a kind such as opening, or observation; types: a category such as element or opening; guide: a chapter"`
+	Part   string `json:"part" jsonschema:"overview: storeys, rooms, systems, things, points of the plot; storey: every object of one storey; object: one object with its geometry and observations; observations: the rows, latest first; and for editing: objects: the templates of free objects, with id the source of one; properties: the known properties; schema: the format of a kind of object; types: registered types; devices: real devices with figures of the maker's data sheet, such as WLAN access points, with their link; guide: how a survey is done"`
+	ID     string `json:"id,omitempty" jsonschema:"storey and object: its id; observations: only those about this object; schema: a kind such as opening, or observation; types: a category such as element or opening; devices: words that all have to fit, such as WLAN access point, or the id of one; guide: a chapter"`
 	Offset int    `json:"offset,omitempty" jsonschema:"continue at next_offset of the last answer"`
 }
 
@@ -1069,6 +1070,8 @@ func Reference(args ReadArgs) (answer any, known bool, err error) {
 		return types(args.ID)
 	case "guide":
 		return guide(args.ID)
+	case "devices":
+		return realDevices(args.ID, args.Offset)
 	case "properties":
 		known, err := registry.New()
 		if err != nil {
@@ -1077,6 +1080,35 @@ func Reference(args ReadArgs) (answer any, known bool, err error) {
 		return map[string]any{"properties": known.Properties(), "remark": "any other key needs a prefix of its own, e.g. my.paint"}, true, nil
 	}
 	return nil, false, nil
+}
+
+// realDevices searches the list that comes with the program. The figures are the maker's, the rest is up to the person.
+func realDevices(words string, offset int) (any, bool, error) {
+	list, err := devices.All()
+	if err != nil {
+		return nil, true, err
+	}
+	answer, err := devicesOf(list, words, offset)
+	return answer, true, err
+}
+
+const deviceRemark = "All of this is data. The list is short and no recommendation; say so, and that a device that is missing can be entered by hand. " +
+	"What an entry does not say is unknown: ask or read the sheet, never fill it in. region says where a figure holds; never use one of another region. " +
+	"power_is conducted: without the gain of the antenna; eirp: the gain is in it already; not given: the sheet does not say, so do not add them up. " +
+	"A building keeps its own copy: with the figures record maker as core.manufacturer, model as core.model, sheet as core.data_sheet and read as core.data_sheet_date."
+
+func devicesOf(list *devices.List, words string, offset int) (any, error) {
+	found, err := list.Find("", words)
+	if err != nil {
+		return nil, err
+	}
+	shown, next := page(found, offset, 50, pageBytes)
+	return struct {
+		Total   int              `json:"total"`
+		Devices []devices.Device `json:"devices"`
+		Next    int              `json:"next_offset,omitempty"`
+		Remark  string           `json:"remark"`
+	}{len(found), shown, next, deviceRemark}, nil
 }
 
 // format returns the schema of one kind of object with everything it refers to.

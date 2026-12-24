@@ -1,0 +1,28 @@
+# An invented device: it shows the format and exists nowhere.
+maker: "Example Works"
+kind: "net:access_point"
+devices:
+  - id: "example-works-sample-one"
+    model: "Sample One"
+    order: "EW-S1"
+    outdoor: false
+    size: [210, 210, 45]
+    weight: 0.7
+    supply: {poe: "PoE+", watts: 20}
+    figures:
+      wifi: 7
+      power_is: "conducted"
+      bands:
+        - {band: "wlan_24", power: 20, gain: 3}
+        - {band: "wlan_5", region: "eu", power: 23, gain: 5}
+        - {band: "wlan_5", region: "us", power: 26, gain: 5}
+        - {band: "wlan_6", region: "us", power: 24}
+    sheet: "https://example.org/sheets/sample-one.pdf"
+    read: "2026-12-24"
+  - id: "example-works-sample-one-garden"
+    model: "Sample One Garden"
+    retired: true
+    outdoor: true
+    figures: {bands: [{band: "wlan_5", power: 30, gain: 9, directional: true}]}
+    sheet: "https://example.org/sheets/sample-one-garden.pdf"
+    read: "2026-12-24"
