@@ -222,7 +222,7 @@ Later, as a second way to sign in after a first magic link, with WebAuthn. Nothi
 
 ### Mail
 
-SMTP submission with TLS to a relay the operator chooses. Plain text and HTML that say the same, no tracking, no images, nothing loaded from anywhere, the instance name in the subject. The operator is responsible for SPF, DKIM and DMARC of the sender domain; the deployment notes say how to test them. Failed sends are retried with back-off for one hour and then dropped; the sign-in page tells the person to try again.
+SMTP submission with TLS to a relay the operator chooses. Plain text and HTML that say the same, no tracking, one picture (the logo, which travels with the mail), nothing loaded from anywhere, the instance name in the subject. The operator is responsible for SPF, DKIM and DMARC of the sender domain; the deployment notes say how to test them. Failed sends are retried with back-off for one hour and then dropped; the sign-in page tells the person to try again.
 
 ## 5. MCP
 
