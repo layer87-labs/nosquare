@@ -161,7 +161,6 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     const member = traced.has(e.id);
     const isSelected = role !== 'footprint' && (selected === e.id || marked.has(e.id));
     if (hidden.has(e.id) && !isSelected) return HIDDEN;
-    if (!states.has(part.state) && !isSelected) return HIDDEN;
     if (level !== null && !part.levels.includes(level)) return HIDDEN;
     if (e.kind === 'element' && !isSelected) {
       if (off.has(model.groupOf(e)) || (state.structure === 'none' && model.isStructure(e))) return HIDDEN;
@@ -177,10 +176,14 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     const drawn = role === 'gutter' && (member || isSelected || model.isPartOf(e, systems));
     const inSystem = drawn || role === 'node' || role === 'tube' || role === 'pattern' || role === 'heated' || role === 'coverage';
     const garden = part.outside && !inSystem && role !== 'found';
+    // With the plan alone, the house stays as the place it is planned in; only its recorded lines and devices go.
+    const context = states.has('planned') && !states.has('existing') && !inSystem && part.state !== 'removed';
+    if (!states.has(part.state) && !context && !isSelected) return HIDDEN;
     if (role === 'trench' && !dug && selected !== e.id) return HIDDEN;
     if (bones && !inSystem && !isSelected && !model.isStructure(e)) return HIDDEN;
     if (inSystem) {
-      const on = model.isPartOf(e, systems) || member || isSelected || (everyLine && part.outside);
+      // Who asks for the plan wants to see it, whether or not its system is switched on.
+      const on = model.isPartOf(e, systems) || member || isSelected || (everyLine && part.outside) || part.state === 'planned';
       const visibleDevice = role === 'node' && !bones && !buried(e, lowest) && !hide.has('fixtures');
       if (!on && !visibleDevice) return HIDDEN;
     } else {
@@ -224,7 +227,8 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     if (lit.has(e.id)) color = linear(TOKENS.lit[t]);
     else if (e.kind === 'room' && litRooms.has(e.id) && state.color === 'natural') color = mix(color, linear('#ffd98a'), 0.55);
 
-    if (part.state === 'planned') alpha = Math.min(alpha, 0.45);
+    // A planned line is told by its dashes; faint as well it would be lost.
+    if (part.state === 'planned') alpha = Math.min(alpha, role === 'tube' ? 0.95 : 0.45);
     if (part.state === 'removed') {
       alpha = Math.min(alpha, 0.2);
       edge = linear('#dc2626');

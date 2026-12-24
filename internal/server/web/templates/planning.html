@@ -1,0 +1,33 @@
+{{define "head"}}<script type="module" src="{{.Asset "planning.js"}}"></script>{{end}}
+{{define "main"}}{{$b := .Data.Building}}{{$address := print "/buildings/" $b.ID "/planning"}}<div class="page pile slim">
+<div class="head"><div><h1>{{.T "planning.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a></p></div></div>
+<p>{{.T "planning.about"}}</p>
+<div class="notice"><p>{{.Data.Note}}</p></div>
+{{if .Data.Changed}}<p class="muted">{{.T "planning.saved"}} {{.T "planning.back"}} <a href="/buildings/{{$b.ID}}#versions">{{.T "planning.versions"}}</a></p>{{end}}
+<div id="planning" data-plan="{{.Data.Data}}"></div>
+<noscript><div class="notice"><p>{{.T "planning.script"}}</p></div></noscript>
+<ul class="legend"><li><svg viewBox="0 0 40 8" width="40" height="8" aria-hidden="true"><path d="M0 4h40" stroke="currentColor" stroke-width="2"/></svg> {{.T "planning.legend_existing"}}</li>
+<li><svg viewBox="0 0 40 8" width="40" height="8" aria-hidden="true"><path d="M0 4h40" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="7 4"/><rect x="17" y="1" width="6" height="6" fill="var(--accent)"/></svg> {{.T "planning.legend_planned"}}</li></ul>
+{{if $b.CanWrite}}<form method="post" action="{{$address}}" id="plansave" hidden><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do"><input type="hidden" name="request"></form>{{end}}
+{{if .Data.Findings}}<section class="card"><h2>{{.T "planning.findings"}}</h2><ul>{{range .Data.Findings}}<li>{{.Message}} <span class="muted small">{{.Objects}}</span></li>{{end}}</ul></section>{{end}}
+{{if or .Data.Lines .Data.Devices}}<p><a class="btn" href="/buildings/{{$b.ID}}/view#states=existing,planned&amp;mode=xray" data-tab>{{.T "planning.show_3d"}}</a></p>{{end}}
+<section class="card"><h2>{{.T "planning.lines"}}</h2>
+{{if not .Data.Lines}}<p class="muted">{{.T "planning.lines_none"}}</p>{{end}}
+{{range .Data.Lines}}<div class="planned"><p><strong>{{if .Name}}{{.Name}}{{else}}{{.Kind}}{{end}}</strong> · {{.Kind}} {{.Size}}{{with .Conduit}} · {{.}}{{end}}{{if .Known}} · {{.Length}} {{$.T "planning.unit_m"}}{{end}}<br><span class="muted small">{{.From}} → {{.To}}</span></p>
+{{if $b.CanWrite}}<div class="row"><button type="button" class="btn" data-change="{{.ID}}" hidden>{{$.T "planning.change"}}</button>
+<form method="post" action="{{$address}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="remove"><input type="hidden" name="id" value="{{.ID}}"><button class="btn">{{$.T "planning.remove"}}</button></form></div>
+<details><summary>{{$.T "planning.built"}}</summary><form method="post" action="{{$address}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="built"><input type="hidden" name="id" value="{{.ID}}">
+<p class="muted small">{{$.T "planning.built_about"}}</p><div class="measures">{{range .Measures}}<label>{{.Label}}<input name="{{.Field}}" inputmode="numeric" placeholder="{{.Value}}"></label>{{end}}</div><button class="btn primary">{{$.T "planning.built_confirm"}}</button></form></details>{{end}}</div>{{end}}
+</section>
+{{if .Data.Devices}}<section class="card"><h2>{{.T "planning.devices"}}</h2>
+{{range .Data.Devices}}<div class="planned"><p><strong>{{if .Name}}{{.Name}}{{else}}{{.Kind}}{{end}}</strong>{{if .Name}} · {{.Kind}}{{end}}{{with .Where}} · {{.}}{{end}}</p>
+{{if $b.CanWrite}}<div class="row"><form method="post" action="{{$address}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="built"><input type="hidden" name="id" value="{{.ID}}"><button class="btn">{{$.T "planning.built"}}</button></form>
+<form method="post" action="{{$address}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="remove"><input type="hidden" name="id" value="{{.ID}}"><button class="btn">{{$.T "planning.remove"}}</button></form></div>{{end}}</div>{{end}}
+</section>{{end}}
+{{if .Data.Material}}<section class="card"><h2>{{.T "planning.material"}}</h2><p class="muted small">{{.T "planning.material_about"}}</p>
+<table><tbody>{{range .Data.Material}}<tr><td>{{.What}}</td><td class="num">{{.Quantity}}</td></tr>{{end}}</tbody></table></section>{{end}}
+{{if and $b.CanWrite (or .Data.Lines .Data.Devices)}}<details class="card"><summary>{{.T "planning.all_built"}}</summary><form method="post" action="{{$address}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="built">{{range .Data.Lines}}<input type="hidden" name="id" value="{{.ID}}">{{end}}{{range .Data.Devices}}<input type="hidden" name="id" value="{{.ID}}">{{end}}
+<p class="muted small">{{.T "planning.all_built_about"}}</p><button class="btn">{{.T "planning.built_confirm"}}</button></form></details>
+<details class="card"><summary>{{.T "planning.discard"}}</summary><form method="post" action="{{$address}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="discard">
+<label class="inline"><input type="checkbox" name="sure" value="1" required> {{.T "planning.discard_sure"}}</label> <button class="btn">{{.T "planning.discard"}}</button></form></details>{{end}}
+</div>{{end}}

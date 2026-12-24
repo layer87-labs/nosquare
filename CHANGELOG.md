@@ -4,10 +4,23 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ## Unreleased
 
+Planning: lay out lines and devices in the measured building before anything is built. There is no migration.
+
+- A page **Planning** per building: a floor plan per storey and of the plot to draw planned cables, pipes and ducts on, point by point, with the height or depth of each, and to place planned devices. Points can be moved, inserted and removed, with undo, on a computer and on a phone.
+- The lengths and the material of the planned part, hints where a planned line crosses or comes close to a recorded line, an opening, a structural member or a tree, and buttons to drop something or to record that it is built, with what was measured. Every step is a version.
+- The 3D view switches between existing, with plan and plan only; planned lines are dashed. Drawings draw the plan when asked (`--planned`, or the tick on the sheets page), dash-dotted with a note.
+- The same by command line (`nosquare planned list`, `nosquare planned apply`) and for AI clients (`read_plan`, `change_plan`).
+- It is a planning aid: nothing is sized or checked against a standard.
+
+The server speaks OpenTelemetry and says how much it is used. The update adds one migration, see [Upgrade and rollback](docs/operations.md#upgrade-and-rollback).
+
 - **Breaking for whoever runs a server:** `/metrics` is gone. The server speaks OpenTelemetry and sends metrics and traces to a collector itself, set up with the standard variables such as `OTEL_EXPORTER_OTLP_ENDPOINT`; without one nothing is sent. The metrics have new names, see [Figures](docs/operations.md#figures).
 - How much an instance is used, as counts: accounts in use within 1, 7 and 30 days, accounts with a connected AI client, buildings changed and shared, open invitations. They stand on top of the administration page and are among the metrics. Nothing new is stored about people.
 - A dashboard for Grafana in `deploy/grafana`.
 - The trace id on an error page is always one of the server; an id in a `traceparent` header is no longer taken over.
+
+The campus around the example office:
+
 - The example office stands on a campus: a plot with six corners, one of them cut off, a car park with charging posts, charging board, trenches and cables, a break area, paths with lights, a bicycle stand, a barrier, trees, and rain water that runs from the roof into an infiltration basin. Three more charging posts are only planned.
 - Rows of parking spaces with their lines, reserved for charging, disabled persons, visitors or delivery. They are counted in the list of quantities.
 - New kinds of things: charging post, infiltration basin, flower meadow, bicycle stand, shade sail and vehicle. New templates: table with benches, bicycle stand, shade sail, barrier and car.

@@ -180,6 +180,7 @@ export function layersPanel(model: Model, lang: Lang, format: Format, actions: S
       return b;
     })));
 
+  type PlanShown = 'existing' | 'both' | 'planned';
   const present = new Set<string>();
   for (const e of model.entities.values()) {
     present.add(e.status.state);
@@ -205,6 +206,12 @@ export function layersPanel(model: Model, lang: Lang, format: Format, actions: S
     h('section', {}, h('h3', {}, t.building), ...parts),
     model.hasStructure && choice<Structure>(t.loadBearing, [['all', t.structureModes.all], ['none', t.structureModes.none], ['only', t.structureModes.only]], (s) => s.structure, (v) => actions.patch({ structure: v })),
     model.geo.rooms.some((r) => r.raw && Math.abs(r.raw.area - (r.area.value ?? 0)) > 0.005) && choice<'finished' | 'raw'>(t.roomSizes, [['finished', t.sizesFinished], ['raw', t.sizesRaw]], (s) => (s.raw ? 'raw' : 'finished'), (v) => actions.patch({ raw: v === 'raw' })),
+    present.has('planned') && choice<PlanShown>(t.plan, [['existing', t.planModes.existing], ['both', t.planModes.both], ['planned', t.planModes.planned]],
+      (s) => (!s.states.includes('planned') ? 'existing' : s.states.includes('existing') ? 'both' : 'planned'),
+      (v) => actions.patch({ states: v === 'planned' ? ['planned'] : v === 'both' ? ['existing', 'under_construction', 'planned'] : ['existing', 'under_construction'],
+        // a planned line lies in walls and in the ground: look through them
+        ...(v !== 'existing' && current.mode === 'solid' ? { mode: 'xray' as const } : {}) })),
+    present.has('planned') && h('p', { class: 'hint' }, t.planHint),
     states.length > 1 && h('section', {}, h('h3', {}, t.construction), ...states.map((x) => check(t.states[x], (s) => s.states.includes(x), (v) => actions.patch({ states: v ? [...current.states, x] : current.states.filter((y) => y !== x) })))),
     h('section', {}, h('h3', {}, t.colorBy), h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': t.colorBy }, radio('natural', t.natural), radio('provenance', t.provenance), radio('uncertainty', t.uncertainty)), properties.length > 0 && select));
   return {

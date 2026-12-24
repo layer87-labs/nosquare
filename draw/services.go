@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/plane"
 )
@@ -142,6 +143,7 @@ type services struct {
 	types           []deviceType
 	placed          []p2
 	risers, returns bool
+	planning        bool
 }
 
 func (v *services) known(kind, color string) {
@@ -165,12 +167,12 @@ func (v *services) draw() {
 	for _, s := range v.systems {
 		color, layer := v.m.colorOf(s.Type), layerOf(s)
 		for _, n := range s.Nodes {
-			if n.Surface != nil && n.Storey == v.id && shown(n.State) {
+			if n.Surface != nil && n.Storey == v.id && v.m.shows(n.State) {
 				v.heatedArea(n, color, layer)
 			}
 		}
 		for _, g := range s.Segments {
-			if !shown(g.State) {
+			if !v.m.shows(g.State) {
 				continue
 			}
 			parts, places := v.m.inside(g, low, high, house)
@@ -187,6 +189,9 @@ func (v *services) draw() {
 			}
 			if !g.Determined {
 				style.Dash = "undetermined"
+			}
+			if g.State == building.Planned {
+				style.Dash, v.planning = plannedDash, true
 			}
 			key := laneKey{v.numbers[s.ID], back}
 			for _, l := range parts {
@@ -213,7 +218,7 @@ func (v *services) draw() {
 	v.riserMarks(marks)
 	for _, s := range v.systems {
 		for _, n := range s.Nodes {
-			if (n.Storey == v.id || garden && n.Ground != nil) && shown(n.State) && n.Surface == nil {
+			if (n.Storey == v.id || garden && n.Ground != nil) && v.m.shows(n.State) && n.Surface == nil {
 				v.node(n, s)
 			}
 		}
@@ -236,7 +241,7 @@ func (v *services) consumers(lines []serviceRun) {
 		for _, n := range s.Nodes {
 			if here {
 				drawn[n.ID] = true
-			} else if n.Storey == v.id && shown(n.State) && !sanitary[n.Type] {
+			} else if n.Storey == v.id && v.m.shows(n.State) && !sanitary[n.Type] {
 				others[n.ID] = n
 			}
 		}
@@ -404,6 +409,9 @@ func (v *services) node(n *geometry.Node, s *geometry.System) {
 	color, layer := v.m.colorOf(s.Type), layerOf(s)
 	v.known(n.Type, color)
 	style := Style{Layer: layer, Pen: "thin", Color: color, ID: n.ID}
+	if n.State == building.Planned {
+		style.Dash, v.planning = "hidden", true
+	}
 	if sanitary[n.Type] {
 		return // the floor plan shows it to scale
 	}
@@ -480,6 +488,9 @@ func (v *services) blocks() []*Canvas {
 	}
 	if v.returns {
 		rows = append(rows, legendRow{stroke("visible", "hidden", m.colorOf(v.systems[0].Type)), word["return"]})
+	}
+	if v.planning {
+		rows = append(rows, legendRow{stroke("visible", plannedDash, m.colorOf(v.systems[0].Type)), word["legend_planned"]})
 	}
 	if v.risers {
 		rows = append(rows, legendRow{func(c *Canvas, at p2) {
