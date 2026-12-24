@@ -14,7 +14,7 @@ interface Label {
   /** Places in order of preference; the first free one is taken. */
   at: (() => Vector3)[];
   el: HTMLElement;
-  kind: 'room' | 'dim' | 'measure' | 'storey' | 'grid';
+  kind: 'room' | 'dim' | 'measure' | 'storey' | 'grid' | 'place';
   priority: number;
   width: number;
   height: number;
@@ -29,6 +29,8 @@ export class Overlay {
   cursor: Vector3 | null = null;
   /** Place in the garden that was asked about, mm. */
   spot: P3 | null = null;
+  /** Place that a page asks about, with the radius around it, mm. */
+  asking: { at: P2; radius: number } | null = null;
   private labels: Label[] = [];
 
   constructor(private readonly engine: Engine) {
@@ -83,6 +85,12 @@ export class Overlay {
     if (state.controls) this.relations(state.sel);
     if (state.view === 'top' && !state.room) this.grid();
 
+    if (this.asking && engine.level === null) {
+      const { at, radius } = this.asking;
+      const p: P3 = [...at, (model.geo.site ? terrainAt(model.geo.site, at) : null) ?? 0];
+      if (radius) this.circle(p, radius);
+      this.label('place', p, 0, '', '', 1e9);
+    }
     if (this.spot && engine.level === null) this.asked(this.spot);
     for (const [a, b] of this.measurements) this.measured(a, b, format, t);
     if (this.pending && this.cursor) this.measured(this.pending, this.cursor, format, t);
@@ -179,18 +187,21 @@ export class Overlay {
 
   /** The place that was clicked, with the circle in which lines are listed. */
   private asked(at: P3) {
-    const points: number[] = [];
     const e = this.engine.state.sel ? this.engine.model.entities.get(this.engine.state.sel) : undefined;
     if (e?.kind !== 'plot' && e?.kind !== 'area') return this.cross(this.engine.toWorld(at));
+    this.circle(at, AROUND);
+    this.cross(this.engine.toWorld(at));
+  }
+  private circle(at: P3, radius: number) {
+    const points: number[] = [];
     const spot = (k: number) => {
       const a = (k / 36) * 2 * Math.PI;
-      const [x, y] = [at[0] + AROUND * Math.cos(a), at[1] + AROUND * Math.sin(a)];
+      const [x, y] = [at[0] + radius * Math.cos(a), at[1] + radius * Math.sin(a)];
       const z = this.engine.model.geo.site ? terrainAt(this.engine.model.geo.site, [x, y]) : null;
       return this.engine.toWorld([x, y, (z ?? at[2]) + 60]).toArray();
     };
     for (let k = 0; k < 36; k++) points.push(...spot(k), ...spot(k + 1));
     this.lines(points, accent(this.engine.theme));
-    this.cross(this.engine.toWorld(at));
   }
 
   private relations(selected: string | null) {

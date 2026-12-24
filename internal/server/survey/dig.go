@@ -25,6 +25,16 @@ type DigArgs struct {
 	Within float64   `json:"within_mm,omitempty" jsonschema:"how far around, default 1000"`
 }
 
+// DigPageArgs also take a place that somebody has tapped in the 3D view.
+type DigPageArgs struct {
+	DigArgs
+	At    *geometry.Point2 `json:"at,omitempty"`       // mm
+	Sigma float64          `json:"sigma_mm,omitempty"` // how exactly it can be tapped
+}
+
+// tapped is the best a finger or a mouse on a screen can do, in mm.
+const tapped = 30.0
+
 // DigFrom is one distance.
 type DigFrom struct {
 	Point    string  `json:"point" jsonschema:"letter of a corner of the house, e.g. A, or a point of the plot"`
@@ -83,9 +93,12 @@ type DigPoint struct {
 const maxFrom = 8
 
 func (j *job) dig(ctx context.Context, now *state) (*Result, error) {
-	var args DigArgs
+	var args DigPageArgs
 	if err := j.Input.Tool.arguments(&args); err != nil {
 		return nil, err
+	}
+	if j.Input.Tool.Name == ToolDig {
+		args.At = nil
 	}
 	g := now.result.Geometry
 	house, corners := plot.House(g)
@@ -104,7 +117,7 @@ func (j *job) dig(ctx context.Context, now *state) (*Result, error) {
 			}
 		}
 	}
-	if args.Point == "" && len(args.From) == 0 {
+	if args.Point == "" && len(args.From) == 0 && args.At == nil {
 		if j.Input.Tool.Name == ToolDig {
 			return nil, fault.New(fault.Usage, "point", "say where: a point, or distances from two or better three points")
 		}
@@ -116,7 +129,13 @@ func (j *job) dig(ctx context.Context, now *state) (*Result, error) {
 	if !(args.Within > 0 && args.Within <= dig.MaxWithin) {
 		return nil, fault.New(fault.Usage, "within_mm", "is between 0 and %v m", dig.MaxWithin/1000)
 	}
-	place, err := j.digPlace(ctx, now, args)
+	place, err := j.digPlace(ctx, now, args.DigArgs)
+	if at := args.At; at != nil {
+		if g.Site == nil {
+			return nil, fault.New(fault.Ref, "place", "nothing is recorded about the plot")
+		}
+		place, err = dig.Place{At: *at, Sigma: min(max(args.Sigma, tapped), dig.MaxWithin), Certain: true}, nil
+	}
 	if err != nil {
 		return nil, err
 	}

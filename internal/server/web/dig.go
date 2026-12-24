@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"net/http"
 	"net/url"
@@ -11,6 +12,7 @@ import (
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/dig"
 	"github.com/layer87-labs/nosquare/fault"
+	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/server/i18n"
 	"github.com/layer87-labs/nosquare/internal/server/store"
 	"github.com/layer87-labs/nosquare/internal/server/survey"
@@ -24,10 +26,15 @@ type digData struct {
 	Source   string // of the 3D view
 	View     string
 	Point    string
+	At       string // tapped in the 3D view: x,y,sigma in mm
+	Marked   string // the place for the 3D view: x,y,radius in mm
 	From     []digFrom
 	measured []survey.DigFrom
 	Within   string
 }
+
+// Listed reports whether the place was chosen in the lists.
+func (d digData) Listed() bool { return d.Point != "" || len(d.measured) > 0 }
 
 // Around says which place the answer is about, by the names that people read.
 func (d digData) Around(v View) string {
@@ -38,6 +45,9 @@ func (d digData) Around(v View) string {
 			}
 		}
 		return id
+	}
+	if d.At != "" {
+		return i18n.T(v.Language, "dig.tapped")
 	}
 	if d.Point != "" {
 		return i18n.T(v.Language, "dig.around", "point", name(d.Point))
@@ -100,6 +110,21 @@ func metres(text string) (float64, error) {
 	return math.Round(v * 1000), nil
 }
 
+// tappedPlace reads x,y,sigma in mm, as app.js writes them.
+func tappedPlace(text string) (at *geometry.Point2, sigma float64, err error) {
+	parts := strings.Split(text, ",")
+	if len(parts) != 3 {
+		return nil, 0, digPlace()
+	}
+	var n [3]float64
+	for i, part := range parts {
+		if n[i], err = strconv.ParseFloat(part, 64); err != nil || !(math.Abs(n[i]) <= 1e7) { // 10 km
+			return nil, 0, digPlace()
+		}
+	}
+	return &geometry.Point2{n[0], n[1]}, n[2], nil
+}
+
 func digPlace() error {
 	return &Problem{Status: http.StatusUnprocessableEntity, Code: "E_DIG_PLACE"}
 }
@@ -110,8 +135,16 @@ func (s *Server) digPage(w http.ResponseWriter, r *http.Request, c *call) error 
 		return err
 	}
 	q := r.URL.Query()
-	data := digData{Building: b, Source: "/api/v1/buildings/" + b.ID + "/versions/" + b.HeadID + "/geometry", Point: line(q.Get("point"), 200), Within: "1"}
-	args := survey.DigArgs{Point: data.Point}
+	data := digData{Building: b, Source: "/api/v1/buildings/" + b.ID + "/versions/" + b.HeadID + "/geometry", Point: line(q.Get("point"), 200), At: line(q.Get("at"), 60), Within: "1"}
+	args := survey.DigPageArgs{DigArgs: survey.DigArgs{Point: data.Point}}
+	if data.At != "" {
+		if args.At, args.Sigma, err = tappedPlace(data.At); err != nil {
+			return err
+		}
+		if data.Point != "" {
+			return digPlace()
+		}
+	}
 	points, distances := q["from"], q["distance"]
 	for i := range 3 {
 		var f digFrom
@@ -122,7 +155,7 @@ func (s *Server) digPage(w http.ResponseWriter, r *http.Request, c *call) error 
 		if f == (digFrom{}) {
 			continue
 		}
-		if data.Point != "" || f.Point == "" || f.Distance == "" {
+		if data.Point != "" || data.At != "" || f.Point == "" || f.Distance == "" {
 			return digPlace() // an answer for one of two places would be taken for the other
 		}
 		mm, err := metres(f.Distance)
@@ -155,8 +188,9 @@ func (s *Server) digPage(w http.ResponseWriter, r *http.Request, c *call) error 
 	if err := json.Unmarshal(result.Answer, &data.DigAnswer); err != nil {
 		return err
 	}
-	data.View = "scope=plot&ground=clear"
+	data.View = "scope=plot&ground=clear&view=top"
 	if data.Here != nil {
+		data.Marked = fmt.Sprintf("%.0f,%.0f,%.0f", data.Here.At[0], data.Here.At[1], data.Here.Within)
 		mark := "&mark="
 		for _, f := range data.Here.Found {
 			if !f.Partly { // it is not in the 3D view

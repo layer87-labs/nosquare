@@ -671,5 +671,10 @@
   "versions.count_template_one": "1 Vorlage",
   "versions.count_template": "{count} Vorlagen",
   "versions.count_observation_one": "1 Messung",
-  "versions.count_observation": "{count} Messungen"
+  "versions.count_observation": "{count} Messungen",
+  "dig.tap": "Tippe im Bild auf die Stelle. Zoome vorher heran, dann triffst du sie genauer.",
+  "dig.here": "Was liegt hier?",
+  "dig.looking": "Wird nachgesehen …",
+  "dig.otherwise": "Punkt aus einer Liste wählen oder mit dem Maßband messen",
+  "dig.tapped": "Um die angetippte Stelle"
 }

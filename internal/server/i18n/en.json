@@ -671,5 +671,10 @@
   "versions.count_template_one": "1 template",
   "versions.count_template": "{count} templates",
   "versions.count_observation_one": "1 measurement",
-  "versions.count_observation": "{count} measurements"
+  "versions.count_observation": "{count} measurements",
+  "dig.tap": "Tap the place in the picture. Zoom in first, then you hit it more exactly.",
+  "dig.here": "What lies here?",
+  "dig.looking": "Looking …",
+  "dig.otherwise": "Choose a point from a list or measure with a tape",
+  "dig.tapped": "Around the place you tapped"
 }

@@ -113,7 +113,7 @@ canvas { touch-action: none; display: block; }
 .section-row output { width: 62px; text-align: end; color: var(--muted); flex: none; }
 input[type=range] { flex: 1; min-width: 60px; accent-color: var(--active); height: 20px; }
 input[type=checkbox] { accent-color: var(--active); width: 15px; height: 15px; margin: 0; flex: none; }
-.toast { position: absolute; bottom: 90px; left: 50%; transform: translateX(-50%); padding: 8px 14px; background: var(--active); color: var(--on-active); max-width: 90%; overflow-wrap: anywhere; }
+.toast { position: absolute; bottom: 90px; left: 50%; transform: translateX(-50%); padding: 8px 14px; background: var(--active); color: var(--on-active); max-width: 90%; overflow-wrap: anywhere; pointer-events: none; }
 .north { position: absolute; right: 16px; bottom: 16px; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--border-strong); display: grid; place-items: center; font-weight: 600; font-size: 11px; color: var(--muted); }
 .detail:not([hidden]) ~ .north { display: none; }
 .north::before { content: ''; position: absolute; top: -7px; border: 4px solid transparent; border-bottom: 7px solid var(--muted); border-top: 0; }
@@ -205,6 +205,7 @@ input[type=checkbox] { accent-color: var(--active); width: 15px; height: 15px; m
 .label-room span { font-weight: 400; }
 .label-storey { font-weight: 600; padding: 3px 9px; border-radius: 99px; background: var(--active); color: var(--on-active); }
 .label-grid { min-width: 20px; height: 20px; line-height: 18px; padding: 0 4px; border: 1px solid var(--border-strong); border-radius: 99px; background: var(--solid); color: var(--muted); font-size: 11px; }
+.label-place { width: 16px; height: 16px; border-radius: 99px; background: var(--accent); border: 3px solid var(--solid); box-shadow: 0 0 0 2px var(--accent); }
 .label-dim, .label-measure { padding: 1px 6px; border-radius: 5px; background: var(--solid); border: 1px solid var(--accent); font-weight: 600; font-size: 11.5px; }
 .label-dim.minor { border-color: var(--border); font-weight: 500; color: var(--muted); }
 .label-measure { background: var(--accent); color: #fff; font-size: 13px; padding: 3px 9px; }
@@ -234,3 +235,7 @@ input[type=checkbox] { accent-color: var(--active); width: 15px; height: 15px; m
   .hint { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* While somebody chooses a place, the plan matters: only the ways to look at it stay. */
+.choosing .shown, .choosing .extra { display: none; }
+.choosing .toast { bottom: auto; top: 10px; }

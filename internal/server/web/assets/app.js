@@ -74,6 +74,15 @@
       place.prepend(new Option(name, id, true, true));
     }
   });
+  // Before digging, a tap on the plot in the 3D view chooses the place.
+  addEventListener('nosquare-place', (event) => {
+    const form = document.querySelector('[data-tapped]');
+    if (!form) return;
+    const { x, y, sigma } = event.detail;
+    form.elements.at.value = [x, y, sigma].join(',');
+    form.querySelector('button').disabled = false;
+    document.querySelector('#answer')?.setAttribute('hidden', ''); // it is about another place
+  });
   // coming back with the back button must not show a disabled button
   addEventListener('pageshow', (event) => { if (event.persisted) location.reload(); });
 })();

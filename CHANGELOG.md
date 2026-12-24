@@ -5,6 +5,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 ## Unreleased
 
 - The list of versions shows the latest three, the older ones on demand. A version without a message says what it has changed, e.g. "New: 2 rooms, 3 openings".
+- What lies here: tap the place in a plan of the plot that shows the lines, instead of looking for it in a list of points. The answer counts in how exactly the place can be hit at that zoom, and the plan marks it, also when it was measured with a tape. The lists are still there, one tap away.
 - The page of a building begins with the three things most people come for: measure rooms, record a line, look up a fuse. An empty building shows the first three steps instead. Uploading files moved to the settings.
 - An AI client can begin a circuit or a network of pipes with `edit_model` (`kind: system`). Before, a building that was created on the server could get neither a distribution board nor a cable. Devices that are dictated without their place go on in the next row when one is full.
 - Walls of the lowest storeys are drawn when the height of the next storey is not known yet, as after entering a floor plan.

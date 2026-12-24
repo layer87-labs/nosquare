@@ -5,6 +5,7 @@ import {
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { P2, P3 } from '../contract.ts';
+import { seenOnTerrain, terrainAt } from '../ground.ts';
 import { triangulate } from '../geometry/mesh.ts';
 import { mergedOutline, type Plane, sliceSolid } from '../geometry/slice.ts';
 import { type Entity, inRing, Model } from '../model.ts';
@@ -811,6 +812,26 @@ export class Engine {
     if (!found) return null;
     const world = origin.clone().addScaledVector(direction, found.t);
     return { entity: found.part.entity, part: found.part, world, point: this.toModel(world, found.part.levels[0]) };
+  }
+
+  /** Place on the ground under a canvas position, mm, and how much of the ground one pixel covers there. */
+  groundAt(x: number, y: number): { at: P3; pixel: number } | null {
+    this.camera.updateMatrixWorld();
+    const seen = (px: number, py: number): P3 | null => {
+      this.raycaster.setFromCamera(new Vector2((px / this.size.x) * 2 - 1, 1 - (py / this.size.y) * 2), this.camera);
+      const { origin, direction } = this.raycaster.ray;
+      return seenOnTerrain(this.model.geo.site?.terrain.facets ?? [], this.toModel(origin), direction.toArray());
+    };
+    const at = seen(x, y);
+    if (!at) return null;
+    const beside = [seen(x + 1, y), seen(x - 1, y), seen(x, y + 1), seen(x, y - 1)].flatMap((p) => (p ? [Math.hypot(p[0] - at[0], p[1] - at[1])] : []));
+    return { at, pixel: Math.max(1, ...beside) };
+  }
+  /** Shows the surroundings of a place, `radius` mm to each side. */
+  showPlace(at: P2, radius: number, animate = true) {
+    const z = (this.model.geo.site ? terrainAt(this.model.geo.site, at) : null) ?? 0;
+    const [low, high] = [this.toWorld([at[0] - radius, at[1] - radius, z]), this.toWorld([at[0] + radius, at[1] + radius, z])];
+    this.frameBox([...low.toArray(), ...high.toArray()], null, animate, 1.05);
   }
 
   private hitTriangles(part: Part, o: Vector3, d: Vector3, limit: number, visibleAt: (t: number) => boolean): number {
