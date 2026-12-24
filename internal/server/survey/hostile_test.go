@@ -299,7 +299,7 @@ func TestNewcomersLeaveAWorker(t *testing.T) {
 // An AI asks several things at once. All of it is answered in turn, and what waits for one account does not hold up others.
 func TestManyCallsOfOneAccount(t *testing.T) {
 	l := usual()
-	l.Workers, l.Queue, l.Wait = 1, 1, 10*time.Second
+	l.Workers, l.Queue, l.Wait = 1, 4, 10*time.Second
 	p := pool(l)
 	release, err := p.enter(t.Context(), "a")
 	if err != nil {
@@ -340,8 +340,8 @@ func TestManyCallsOfOneAccount(t *testing.T) {
 	}
 	go call(t.Context(), "b")
 	waiting(9)
-	if _, err := p.enter(t.Context(), "c"); !errors.Is(err, ErrBusy) {
-		t.Errorf("a third account: %v", err)
+	if _, err := p.enter(t.Context(), "b"); !errors.Is(err, ErrBusy) {
+		t.Errorf("a second call of another account, with twice the queue waiting: %v", err)
 	}
 	giveUp()
 	if got := <-order; got != "a: context canceled" {

@@ -244,6 +244,7 @@ func AsNewcomer(ctx context.Context) context.Context { return context.WithValue(
 
 // enter waits for a slot. An account has one place in the queue, however many calls it has there: they take turns behind
 // it, so many calls of one account neither fill the queue nor delay another one by more than a run.
+// All second calls together are limited as well, because a call that waits keeps its request in memory.
 func (p *Pool) enter(ctx context.Context, account string) (release func(), err error) {
 	young := ctx.Value(newcomer{}) != nil
 	p.mu.Lock()
@@ -259,7 +260,7 @@ func (p *Pool) enter(ctx context.Context, account string) (release func(), err e
 			p.fresh++
 		}
 	}
-	if own.users >= perAccount {
+	if own.users >= perAccount || own.users > 0 && p.waiting >= 2*p.limits.Queue {
 		p.mu.Unlock()
 		return nil, ErrBusy
 	}
