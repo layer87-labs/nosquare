@@ -346,6 +346,10 @@ segments:
 
 **IFC4 mapping** [assumed: class names from memory, to be verified against buildingSMART when the export is built]: storey `IfcBuildingStorey`, room `IfcSpace`, wall `IfcWall`, floor/ceiling `IfcSlab`, roof `IfcRoof`, window `IfcWindow`, door `IfcDoor`, stairs `IfcStair`, chimney `IfcChimney`, system `IfcDistributionSystem`, port `IfcDistributionPort`, pipe `IfcPipeSegment`, fitting `IfcPipeFitting`, cable `IfcCableSegment`, duct `IfcDuctSegment`, socket `IfcOutlet`, switch `IfcSwitchingDevice`, luminaire `IfcLightFixture`, sanitary `IfcSanitaryTerminal`, radiator `IfcSpaceHeater`, valve `IfcValve`, boiler `IfcBoiler`, board `IfcElectricDistributionBoard`, meter `IfcFlowMeter`, sensor `IfcSensor`, unknown `IfcBuildingElementProxy`. Surface heating has no single obvious class; planned as pipe segments with a property set.
 
+### Planning
+
+What is planned is not a second model: a node, segment or element with `state: planned`, and route points like any other. Observations of planned places carry the source `plan`. The package `planning` turns a wanted place (x and y on a storey, or a wall of a room and the way along it, or a place on the plot) into such points, lists what is planned with lengths as drawn, and removes the state when something is built. A line starts in the system of the device it starts at if that is of the same trade, else in `model/systems/planned-*.yaml`. The distances at which `check` points out that a planned line comes close to something are not taken from any standard.
+
 ## 10. Findings and confirmed deviations
 
 `check` produces findings with a stable id (rule plus involved objects). A finding is `open`, `confirmed` or `resolved`. A confirmation records who, when, what magnitude and the evidence. It is not an exemption from measuring: it applies while the derived value stays within its band and reopens otherwise.

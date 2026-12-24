@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/plane"
 	"github.com/layer87-labs/nosquare/observation"
@@ -72,8 +73,8 @@ func (m *Model) outdoors(kind string) []*geometry.System {
 	house := m.house().Areas()
 	return slices.DeleteFunc(slices.Clone(m.systems), func(s *geometry.System) bool {
 		return m.discipline(s) != kind ||
-			!slices.ContainsFunc(s.Nodes, func(n *geometry.Node) bool { return n.Ground != nil && shown(n.State) }) &&
-				!slices.ContainsFunc(s.Segments, func(g *geometry.Segment) bool { return shown(g.State) && len(buried(g, house)) > 0 })
+			!slices.ContainsFunc(s.Nodes, func(n *geometry.Node) bool { return n.Ground != nil && m.shows(n.State) }) &&
+				!slices.ContainsFunc(s.Segments, func(g *geometry.Segment) bool { return m.shows(g.State) && len(buried(g, house)) > 0 })
 	})
 }
 
@@ -276,10 +277,11 @@ func (m *Model) lineName(s *geometry.System, g *geometry.Segment) string {
 
 type outdoorView struct {
 	*services
-	house   shape
-	marks   map[string]string
-	unknown bool // a depth is not known
-	covered bool // something is watered
+	house    shape
+	marks    map[string]string
+	unknown  bool // a depth is not known
+	planning bool
+	covered  bool // something is watered
 }
 
 func (m *Model) outdoorDrawing(kind string, scale float64) *drawing {
@@ -357,7 +359,7 @@ func (v *outdoorView) lines() {
 	for _, s := range v.systems {
 		color, layer := v.m.colorOf(s.Type), layerOf(s)
 		for _, g := range s.Segments {
-			if !shown(g.State) {
+			if !v.m.shows(g.State) {
 				continue
 			}
 			parts := buried(g, house)
@@ -367,11 +369,14 @@ func (v *outdoorView) lines() {
 				if !x.known || !certain {
 					style.Dash, v.unknown = "undetermined", true
 				}
+				if g.State == building.Planned {
+					style.Dash, v.planning = plannedDash, true
+				}
 				lines = append(lines, serviceRun{run{laneKey{v.numbers[s.ID]*1000 + len(lines), false}, x.points}, g, style})
 			}
 		}
 		for _, n := range s.Nodes {
-			if shown(n.State) && len(n.Coverage) > 2 {
+			if v.m.shows(n.State) && len(n.Coverage) > 2 {
 				watered = append(watered, Path{Points: n.Coverage, Style: Style{layer, "dim", "hidden", color, n.ID}, Closed: true, Stroke: true})
 			}
 		}
@@ -389,7 +394,7 @@ func (v *outdoorView) lines() {
 	}
 	for _, s := range v.systems {
 		for _, n := range s.Nodes {
-			if n.Ground != nil && shown(n.State) {
+			if n.Ground != nil && v.m.shows(n.State) {
 				v.node(n, s)
 			}
 		}
@@ -409,7 +414,7 @@ func (v *outdoorView) at() (order []string, there map[string][]lying, places map
 	there, places = map[string][]lying{}, map[string]p2{}
 	for _, s := range v.systems {
 		for _, g := range s.Segments {
-			if !shown(g.State) {
+			if !v.m.shows(g.State) {
 				continue
 			}
 			for i, x := range g.Ground {
@@ -435,7 +440,7 @@ func (v *outdoorView) depths() {
 	devices := map[string]bool{}
 	for _, s := range v.systems {
 		for _, n := range s.Nodes {
-			if n.Ground != nil && shown(n.State) && !plainSymbol[n.Type] {
+			if n.Ground != nil && v.m.shows(n.State) && !plainSymbol[n.Type] {
 				devices[n.Ground.Point] = true
 			}
 		}
@@ -594,6 +599,9 @@ func (v *outdoorView) legend() *Canvas {
 		rows = append(rows, legendRow{func(c *Canvas, at p2) {
 			c.device(t.kind, p2{at[0], at[1] - 1.4}, p2{1, 0}, sheetInk.in(t.color), "wall")
 		}, m.typeName(t.kind)})
+	}
+	if v.planning {
+		rows = append(rows, legendRow{stroke("visible", plannedDash, black), word["legend_planned"]})
 	}
 	return legend(word["legend"], rows, 3)
 }

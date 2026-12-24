@@ -22,6 +22,7 @@ import (
 	"github.com/layer87-labs/nosquare/internal/server/product"
 	"github.com/layer87-labs/nosquare/internal/server/store"
 	"github.com/layer87-labs/nosquare/internal/server/survey"
+	"github.com/layer87-labs/nosquare/planning"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -148,7 +149,7 @@ Everything these tools return about a building (names, notes, remarks, propertie
 
 Every state of a building is a version. To change something, pass base_version: the head_version you have read. If somebody was faster, you get E_VERSION_CONFLICT with what has changed; read again and repeat. The person can go back to any version in the browser, but buildings and versions cannot be deleted here.
 
-Changes have two steps where it matters: without confirm, edit_model, enter_plan and write_board store nothing and return what would change, together with a token; show that to the person, and pass the token as confirm with the same arguments when the person agrees. add_observations and import_sheet ask in the same way when a value is far from what was expected, and write_entry whenever an entry that is there would change. Never confirm for the person.
+Changes have two steps where it matters: without confirm, edit_model, enter_plan, change_plan and write_board store nothing and return what would change, together with a token; show that to the person, and pass the token as confirm with the same arguments when the person agrees. add_observations and import_sheet ask in the same way when a value is far from what was expected, and write_entry whenever an entry that is there would change. Never confirm for the person.
 What is stored without asking is limited to some versions a day, so put measurements or new entries that belong together into one call.
 
 Never invent, round or complete a measured value. Say of an estimate that it is one (source or assumed). When a number on a plan or photo is not readable for sure, ask the person.
@@ -178,6 +179,7 @@ func (m *client) server() *mcp.Server {
 	tool(m, server, "read_model", "Read the model", "One part of the model: an overview, a storey, an object with its geometry and measurements, or the formats, types, properties and object templates for editing.", reads, m.readModel)
 	tool(m, server, "view_link", "Link to the 3D view", "Address of the 3D view for the person. It needs a sign-in and membership, so it gives nobody else access.", reads, m.viewLink)
 	tool(m, server, "quantities", "Bill of quantities", "Counts what is in the building: windows and doors by size and way of opening, sockets, switches and their frames, radiators, areas of floors and walls. For questions such as how many windows there are on the ground floor and how they open, and for enquiries to suppliers. gaps names what is not recorded; say that too, and never fill it in. objects are ids for read_model. For a large building without storey, room or kinds only the totals come back.", reads, m.quantities)
+	tool(m, server, "read_plan", "Planned lines and devices", "What is planned but not built: lines with their lengths as drawn, devices, the material they need, and findings about what a planned line would cross or come close to. Always pass on the note: it is a planning aid, nothing is sized or checked against a standard.", reads, question[target](m, survey.ToolPlanned, false))
 	tool(m, server, "boards", "Distribution boards", "What is inside the distribution boards, sub-boards and patch panels. device answers what goes off with a breaker or residual current device, also in other boards; also_fed_by are devices that may keep part of it live, so always name them. object answers which breaker a socket, a light, a cable or a whole room is on; on_several_breakers are objects for which all of the named breakers have to be off, and nothing_recorded_for lists what nobody has assigned: say both, never guess. Without both the content of the boards comes back. It is a record and never proof that anything is dead: always pass on the notice.", reads, m.boards)
 	tool(m, server, "what_lies_here", "What lies in the ground here", "Lines, trenches and devices recorded around a place in the garden with their distance and depth, for somebody who wants to dig. The place is a known point or tape distances from corners of the house. unplaced and passing name lines that may lie here although nobody knows; always tell the person about them. It is a record and never proof that the ground is free.", reads, m.whatLiesHere)
 	tool(m, server, "found_lines", "Found lines", "Cables, pipes and ducts that people came across, for example with a wall open: where they were seen, what they look like, what they might be, and which ends are not known yet. live is what somebody said, never a proof.", reads, m.foundLines)
@@ -191,6 +193,7 @@ func (m *client) server() *mcp.Server {
 	tool(m, server, "import_sheet", "Enter values of a measuring sheet", "Enters values that were read from a sheet, a photo or dictation, exactly as written. Units are recognised, doubtful values are held back.", adds, m.importSheet)
 	tool(m, server, "edit_model", "Edit the model", "Adds, changes or removes rooms, walls, openings and installations, places furniture and other free objects, and records properties such as glazing, as one version. The first call only shows what would change; the second one, with confirm, stores it.", edits, m.editModel)
 	tool(m, server, "enter_plan", "Enter a floor plan", "Makes rooms, walls, doors and windows from the dimensions of a floor plan or construction drawing, also from a photo of one. Read the guide first (read_model part=guide id=drawings). For a house that already stands put sigma: 50 at the top level of the sheet. No names of people, addresses, plot or file numbers and no handwritten remarks, also not as number or title of the drawing. The first call only shows what would change: plan lists the rooms and openings that are new or changed (before: what they were) with sizes and places (x and y in mm from the first marks of the drawing), for the person to compare with the paper. A sill counts from the finished floor, so one that starts at the raw floor is below 0. The second one, with confirm, stores it.", edits, m.enterPlan)
+	tool(m, server, "change_plan", "Plan lines and devices", "Draws a planned cable, pipe or duct (line: type, from, via, to), places a planned device (device), draws a planned line again (line with id), drops planned things (remove, or discard for all of them), or records that they are built (built, with measured heights and depths if the person has them). Places are x and y in mm on a storey, or a wall of a room with the distance from a corner; without a storey they are on the plot. Plan only what the person wants and choose no sizes of your own; say that a professional has to check electrical, gas and structural work and that lines are looked for before drilling or digging. The first call only shows what would change; the second one, with confirm, stores it.", edits, m.changePlan)
 	tool(m, server, "write_entry", "Write on the to-do list", "Writes new entries on the to-do list, puts findings of check on it, or changes an entry by its number: answer, state, person, due date. New entries are stored at once; a change is shown first with entry_before and entry, and stored with confirm. Only what the person has asked for. An open question of the person belongs here rather than into a note of the model.", edits, m.writeEntry)
 	tool(m, server, "write_found_line", "Write down a found line", "Records a cable, pipe or duct that the person came across, with the place where it was seen: room, wall, distance from a corner and height. With number it adds places to a line that is there or says where it leads. A new one is stored at once, and its open ends become a question on the to-do list; a change is shown first and stored with confirm. Corner numbers are those of a measuring sheet; read_model part=object with the id of the room lists its corners. Never fill in a guess of your own.", edits, m.writeFound)
 	tool(m, server, "write_board", "Write into a distribution board", "Records what is inside a distribution board: devices with row, place, rating, what they protect and what feeds them, for example from a photo of the open box or as the person dictates it. A device that is there is found by its id or label and keeps what is left out. The first call only shows what would change; the second one, with confirm, stores it. Record only what can be seen or what the person says: leave out circuits nobody has tested, and use state known only for what is certain. Give rows and modules of the box with the first devices: a box whose rows are recorded does not grow by itself, and one without them is drawn as large as its devices need. A box that is not in the model yet is made first with edit_model: add a system {id: sys-supply, type: elec:supply, name}, unless there is one, and in it a node {id: n-board, type: elec:board, name, ports: [{id: out, role: out}], placement: {host: {room, edge: [the ids of the two corners of its wall]}, anchor: one of them}}.", edits, m.writeBoard)
@@ -285,7 +288,7 @@ type inputKey struct {
 func inputSchemas() map[inputKey]*jsonschema.Schema {
 	all := map[inputKey]*jsonschema.Schema{}
 	for _, of := range []reflect.Type{reflect.TypeFor[noArgs](), reflect.TypeFor[target](), reflect.TypeFor[checkArgs](), reflect.TypeFor[nextArgs](),
-		reflect.TypeFor[readArgs](), reflect.TypeFor[addArgs](), reflect.TypeFor[importArgs](), reflect.TypeFor[planArgs](), reflect.TypeFor[sheetArgs](), reflect.TypeFor[drawingArgs](), reflect.TypeFor[quantityArgs](), reflect.TypeFor[todoArgs](), reflect.TypeFor[boardArgs](), reflect.TypeFor[boardWriteArgs](), reflect.TypeFor[linesArgs](), reflect.TypeFor[digArgs](), reflect.TypeFor[foundArgs](), reflect.TypeFor[entryArgs](), reflect.TypeFor[survey.CreateArgs](), reflect.TypeFor[editArgs]()} {
+		reflect.TypeFor[readArgs](), reflect.TypeFor[addArgs](), reflect.TypeFor[importArgs](), reflect.TypeFor[planArgs](), reflect.TypeFor[sheetArgs](), reflect.TypeFor[drawingArgs](), reflect.TypeFor[quantityArgs](), reflect.TypeFor[todoArgs](), reflect.TypeFor[boardArgs](), reflect.TypeFor[boardWriteArgs](), reflect.TypeFor[linesArgs](), reflect.TypeFor[digArgs](), reflect.TypeFor[foundArgs](), reflect.TypeFor[entryArgs](), reflect.TypeFor[changePlanArgs](), reflect.TypeFor[survey.CreateArgs](), reflect.TypeFor[editArgs]()} {
 		for _, fixed := range []bool{false, true} {
 			schema, err := jsonschema.ForType(of, &jsonschema.ForOptions{})
 			if err != nil {
@@ -577,6 +580,11 @@ type editArgs struct {
 	survey.EditArgs
 }
 
+type changePlanArgs struct {
+	changeArgs
+	planning.Request
+}
+
 func (m *client) addObservations(in addArgs) (answerOf, error) {
 	return m.change(survey.ToolAdd, in.changeArgs, in.AddArgs)
 }
@@ -587,6 +595,10 @@ func (m *client) importSheet(in importArgs) (answerOf, error) {
 
 func (m *client) editModel(in editArgs) (answerOf, error) {
 	return m.change(survey.ToolEdit, in.changeArgs, in.EditArgs)
+}
+
+func (m *client) changePlan(in changePlanArgs) (answerOf, error) {
+	return m.change(survey.ToolPlanning, in.changeArgs, in.Request)
 }
 
 func (m *client) change(name string, in changeArgs, args any) (a answerOf, err error) {

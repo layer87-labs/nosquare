@@ -80,11 +80,12 @@
     for (const time of document.querySelectorAll('time[datetime]')) time.textContent = ('day' in time.dataset ? day : format).format(new Date(time.dateTime));
   });
 
-  // signing out takes the drafts of boards with it: the next person at this computer must not read them
+  // signing out takes the drafts of boards and plans with it: the next person at this computer must not read them
   document.addEventListener('submit', (event) => {
     if (event.target.getAttribute('action') !== '/sign-out') return;
     try {
       for (const k of Object.keys(localStorage)) if (k.startsWith('nosquare.board.')) localStorage.removeItem(k);
+      for (const k of Object.keys(sessionStorage)) if (k.startsWith('nosquare.plan.')) sessionStorage.removeItem(k);
     } catch { /* storage is off */ }
   });
   document.addEventListener('submit', (event) => {

@@ -153,7 +153,7 @@ func (s *Server) sendDrawing(w http.ResponseWriter, r *http.Request, c *call) er
 		return err
 	}
 	q := r.URL.Query()
-	drawing := survey.DrawArgs{Type: q.Get("type"), Storey: q.Get("storey"), Furniture: q.Get("furniture") == "on", Plot: q.Get("plot") == "on"}.Known()
+	drawing := survey.DrawArgs{Type: q.Get("type"), Storey: q.Get("storey"), Furniture: q.Get("furniture") == "on", Plot: q.Get("plot") == "on", Planned: q.Get("planned") == "on"}.Known()
 	document, err := s.draw(r.Context(), c, b.ID, b.HeadID, drawing)
 	if err != nil {
 		return onPaper(err)
@@ -243,6 +243,9 @@ func (m *client) drawingLink(in drawingArgs) (a paperAnswer, err error) {
 	}
 	if in.Furniture {
 		q.Set("furniture", "on")
+	}
+	if in.Planned {
+		q.Set("planned", "on")
 	}
 	return paperAnswer{Building: buildingRef{b.ID, b.Name}, Link: m.s.page(b.ID, "/drawings/pdf", q), Remark: "Drawn from the present state whenever it is opened. Print at 100 %."}, nil
 }

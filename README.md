@@ -73,6 +73,7 @@ Nosquare works from the first measurement to the drawing, but it is young: befor
 | drawings to scale with dimensions, sections, elevations, services | curved walls (approximated by straight pieces) and sloping terrain |
 | pipes, cables, valves: what shuts off what | import of laser scans |
 | furniture and other objects from templates, properties such as glazing | languages other than English and German |
+| planning lines and devices before they are built, with lengths and material | sizing of anything; several variants of a plan side by side |
 
 **Accuracy** has been [tested on computed houses with known dimensions](docs/reports/phase-0.md): corners within a room are typically right to a few millimetres with a laser that is good to 3 mm. No real house has been compared with an independent survey yet.
 

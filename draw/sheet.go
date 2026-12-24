@@ -360,6 +360,9 @@ func (m *Model) titleBlock(d *drawing, number, total int, meta Meta, size string
 	notes := append([]string{
 		units + " " + rounding, quality[0], strings.Join(append(quality[1:], word["convention"]), " "),
 	}, d.notes...)
+	if m.planned && m.hasPlanned() {
+		notes = append(notes, word["planned_note"])
+	}
 	y := -4.5
 	c.write(3, y, word["status"], 2.5, bold)
 	y -= 1.2
