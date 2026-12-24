@@ -40,7 +40,7 @@ func TestDigPage(t *testing.T) {
 	}
 	// where nothing else is recorded, a line that was seen a few metres on is named, and nobody reads "nothing"
 	made = ada.api("POST", "/buildings?name=near", archive(t, "detached-house", map[string]string{"model/found.yaml": "found:\n  - {id: found-1, kind: pipe, live: unknown, spots: [{point: p-path-1}]}\n"}), "Content-Type", "application/zip")
-	near, empty := field(t, made, "building"), "/dig?from=A&distance=8.5&from=B&distance=9&within=1"
+	near, empty := field(t, made, "building"), "/dig?from=A&distance=10.3&from=B&distance=6.2&within=1"
 	if a := ada.get("/buildings/" + house + empty); !strings.Contains(a.Body, "Nothing is recorded here") {
 		t.Fatal("the place is not empty")
 	}
