@@ -161,7 +161,7 @@ func Arrange(ctx context.Context, store building.Store, b *building.Building, pi
 			template, node = e.Object, found
 			if e.State == building.Removed {
 				node.Delete("state")
-				if planned, _ := e.Props[wasPlanned].(bool); planned {
+				if planned, _ := e.Props[building.WasPlanned].(bool); planned {
 					setPlanned(node, true)
 				}
 			}
@@ -220,9 +220,6 @@ func Arrange(ctx context.Context, store building.Store, b *building.Building, pi
 	return ids, commit(ctx, store, b, roots, measured, date)
 }
 
-// wasPlanned is the property of a piece that was taken out before anybody had it.
-const wasPlanned = "object.was_planned"
-
 func setPlanned(node *canon.Node, planned bool) {
 	if node.Delete("state"); planned {
 		node.Set("state", canon.NewString(string(building.Planned)))
@@ -231,13 +228,16 @@ func setPlanned(node *canon.Node, planned bool) {
 
 // takeOut marks an object as gone, and remembers when nobody had it.
 func takeOut(e *building.Element, node *canon.Node) {
+	if e.State != building.Removed { // it may have been planned an earlier time
+		forget(node)
+	}
 	if e.State == building.Planned && e.Object != "" {
 		props := node.Get("props")
 		if props == nil {
 			props = &canon.Node{Kind: canon.Map}
 			node.Set("props", props)
 		}
-		props.Set(wasPlanned, &canon.Node{Kind: canon.Bool, Text: "true"})
+		props.Set(building.WasPlanned, &canon.Node{Kind: canon.Bool, Text: "true"})
 	}
 	node.Set("state", canon.NewString(string(building.Removed)))
 }
@@ -245,7 +245,7 @@ func takeOut(e *building.Element, node *canon.Node) {
 // forget removes the mark of a piece that is back.
 func forget(node *canon.Node) {
 	if props := node.Get("props"); props != nil {
-		if props.Delete(wasPlanned); len(props.Keys) == 0 {
+		if props.Delete(building.WasPlanned); len(props.Keys) == 0 {
 			node.Delete("props")
 		}
 	}
@@ -267,6 +267,16 @@ func Weaker(b *building.Building, id string, sizes map[string]Measure) (result [
 		}
 	}
 	return result
+}
+
+// Measured is the place of an object that somebody has measured or read off a plan; nil when there is none.
+func Measured(b *building.Building, id string) *observation.Observation {
+	for _, o := range slices.Backward(b.Observations) {
+		if o.Target.ID == id && o.Kind == observation.Position && slices.Contains([]string{"survey", "lidar", "plan"}, o.Source) {
+			return o
+		}
+	}
+	return nil
 }
 
 // Set changes an object that is there.

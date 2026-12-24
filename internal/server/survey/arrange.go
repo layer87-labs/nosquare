@@ -251,6 +251,9 @@ func (j *job) arrange(ctx context.Context, catalogue *survey.Catalogue, store bu
 		if p.ID == "" {
 			continue
 		}
+		if p.Along == nil && p.Above != nil && furniture.Measured(b, p.ID) != nil { // a place is one observation
+			say("%s: its place was measured or read off a plan; with the new height all of it counts as stated.", p.ID)
+		}
 		for _, o := range furniture.Weaker(b, p.ID, p.Params) {
 			name := map[string]string{"width": i18n.T(j.Input.Tool.Language, "width"), "depth": i18n.T(j.Input.Tool.Language, "depth"), "height": i18n.T(j.Input.Tool.Language, "height")}[o.Param]
 			now, before := r.Centimetres(p.Params[o.Param].Value), r.Centimetres(o.Value[0])

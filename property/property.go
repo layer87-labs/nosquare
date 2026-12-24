@@ -226,7 +226,7 @@ func objects(b *building.Building, lang string) []Object {
 func Used(r *registry.Registry, objects []Object) []string {
 	found := map[string]bool{}
 	for _, o := range objects {
-		for key := range o.Props {
+		for key := range building.ShownProps(o.Props) {
 			found[key] = true
 		}
 	}

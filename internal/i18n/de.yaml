@@ -1263,6 +1263,7 @@
 "%s stands outside of the room.": "%s steht außerhalb des Raums."
 "%s: an estimate (%s = %s cm) replaces a measured value (%s cm).": "%s: Ein geschätztes Maß (%s = %s cm) ersetzt ein gemessenes (%s cm)."
 "%s: an estimate (%s = %s cm) replaces a value from a plan (%s cm).": "%s: Ein geschätztes Maß (%s = %s cm) ersetzt eines aus einem Plan (%s cm)."
+"%s: its place was measured or read off a plan; with the new height all of it counts as stated.": "%s: Der Platz war gemessen oder aus einem Plan; mit der neuen Höhe gilt er ganz als genannt."
 "The ceiling is %s to %s cm high.": "Die Decke ist %s bis %s cm hoch."
 "The front of %s is %s cm from a wall.": "Die Vorderseite von %s ist %s cm von einer Wand entfernt."
 "Whether %s fits under the slope cannot be said without its width, depth and height.": "Ob %s unter die Schräge passt, lässt sich ohne Breite, Tiefe und Höhe nicht sagen."

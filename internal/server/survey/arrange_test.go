@@ -369,6 +369,54 @@ func TestWhatNobodyHasYetStaysPlanned(t *testing.T) {
 	is(true)
 }
 
+// Somebody bought it in the meantime. What was planned once does not count when it is taken out again, and the mark for
+// it is nothing that people see.
+func TestWhatWasBoughtDoesNotBecomePlannedAgain(t *testing.T) {
+	p := pool(usual())
+	const (
+		out  = `{"op":"arrange","arrange":{"without":["e-bed-1"]}}`
+		back = `{"op":"arrange","arrange":{"pieces":[{"id":"e-bed-1","x":2300,"y":1500}]}}`
+	)
+	planned := edited(t, p, rented(t, p), `{"op":"arrange","arrange":`+pieces(strings.TrimSuffix(bed, "}")+`,"planned":true}`)+`}`)
+	planned = edited(t, p, planned, out)
+	r, err := p.Derive(t.Context(), "ada", Input{Files: planned})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range derived(t, r).Elements {
+		if e.ID == "e-bed-1" && len(e.Props) > 0 {
+			t.Errorf("people see %v", e.Props)
+		}
+	}
+	for _, state := range []string{`"existing"`, "null"} {
+		files := edited(t, p, planned, `{"op":"set","kind":"element","id":"e-bed-1","values":{"state":`+state+`}}`)
+		files = edited(t, p, edited(t, p, files, out), back)
+		if pieceIn(t, tried(t, p, files, `{"picture":"none"}`), "e-bed-1").Planned {
+			t.Errorf("state %s: planned again", state)
+		}
+	}
+}
+
+// The place is one observation, so a new height takes the measured rest with it. That is said.
+func TestANewHeightOfAMeasuredPlace(t *testing.T) {
+	p := pool(usual())
+	told := edited(t, p, rented(t, p), `{"op":"arrange","arrange":`+pieces(bed)+`}`)
+	measured := observed(t, p, told, `[{"kind":"position","target":"e-bed-1","along":1500,"height":0,"depth":200,"sigma":5,"source":"survey"}]`)
+	for name, x := range map[string]struct {
+		files map[string][]byte
+		want  int
+	}{"told": {told, 0}, "measured": {measured, 1}} {
+		before := pieceIn(t, tried(t, p, x.files, `{"picture":"none"}`), "e-bed-1")
+		a := tried(t, p, x.files, `{"picture":"none","pieces":[{"id":"e-bed-1","above":"10cm"}]}`)
+		if q := pieceIn(t, a, "e-bed-1"); q.X != before.X || q.Y != before.Y || q.Above != 100 {
+			t.Errorf("%s: %+v, was %+v", name, q, before)
+		}
+		if len(a.Notes) != x.want || x.want > 0 && !strings.Contains(a.Notes[0], "all of it counts as stated") {
+			t.Errorf("%s: %v", name, a.Notes)
+		}
+	}
+}
+
 // What stands outside is named, even when nobody knows its size.
 func TestAPieceOutsideOfTheRoom(t *testing.T) {
 	p := pool(usual())
