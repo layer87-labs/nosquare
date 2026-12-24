@@ -191,3 +191,28 @@ func TestStopAMessage(t *testing.T) {
 		t.Errorf("page: %s", page)
 	}
 }
+
+// People may also write to the operator that they want no more news.
+func TestAdministratorsCanOnlyEndNews(t *testing.T) {
+	i := start(t, withNews)
+	here, bob := "/admin/accounts/"+i.account("ada@example.org"), "/admin/accounts/"+i.account("bob@example.org")
+	ada, boss := i.signIn("ada@example.org"), i.signIn("admin@example.org")
+	ada.post("/account/news", "wanted", "yes")
+	if a := ada.post(here, "step", "news"); a.Status != http.StatusNotFound || agreed(i) != 1 {
+		t.Fatalf("by an ordinary account: %d", a.Status)
+	}
+	if !strings.Contains(boss.get(here).Body, `value="news"`) || strings.Contains(boss.get(bob).Body, `value="news"`) {
+		t.Error("the button is on the wrong page")
+	}
+	if a := boss.post(here, "step", "news"); a.Location != here+"?done=news" || i.count(`select count(*) from news_consents where withdrawn_by = 'request'`) != 1 {
+		t.Fatalf("%d %s", a.Status, a.Location)
+	}
+	for _, page := range []string{here, bob} { // nothing to end, and nothing begins
+		if a := boss.post(page, "step", "news", "wanted", "yes"); a.Status != http.StatusNotFound || agreed(i) != 0 {
+			t.Errorf("%s: %d, %d agreed", page, a.Status, agreed(i))
+		}
+	}
+	if !strings.Contains(boss.get("/admin/log").Body, "News ended on request") {
+		t.Error("not in the log")
+	}
+}

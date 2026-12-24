@@ -153,7 +153,7 @@ type Consent struct {
 	Wording     string
 	AgreedAt    time.Time
 	WithdrawnAt *time.Time
-	WithdrawnBy string // account or link
+	WithdrawnBy string // account, link, or request: the person wrote to the operator
 }
 
 // Consents are those of the current account, the latest first. Only the first one can be in force.
@@ -188,4 +188,15 @@ type OwnMessage struct {
 // OwnMessages are for the export of one's own data.
 func (t *Tx) OwnMessages(ctx context.Context) ([]OwnMessage, error) {
 	return collect[OwnMessage](ctx, t, `select * from own_messages()`)
+}
+
+// NewsSince tells an administrator since when an account has agreed to news; nil: it has not.
+func (t *Tx) NewsSince(ctx context.Context, account string) (since *time.Time, err error) {
+	err = t.tx.QueryRow(ctx, `select news_since($1)`, account).Scan(&since)
+	return since, err
+}
+
+// EndNews ends the consent of somebody who has written to the operator.
+func (t *Tx) EndNews(ctx context.Context, account string) error {
+	return t.done(ctx, `select end_news($1)`, account)
 }

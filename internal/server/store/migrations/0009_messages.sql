@@ -8,7 +8,7 @@ create table news_consents (
   wording      text not null,
   agreed_at    timestamptz not null default now(),
   withdrawn_at timestamptz,
-  withdrawn_by text check (withdrawn_by in ('account', 'link')),
+  withdrawn_by text check (withdrawn_by in ('account', 'link', 'request')), -- request: the person wrote to the operator
   check ((withdrawn_at is null) = (withdrawn_by is null))
 );
 create unique index news_consents_open on news_consents (account_id) where withdrawn_at is null;
@@ -90,6 +90,22 @@ create function unsubscribe(token bytea) returns void
   update news_consents set withdrawn_at = now(), withdrawn_by = 'link'
     where withdrawn_at is null and account_id = (select account_id from message_recipients where token_hash = token)
 $$;
+
+-- People may also write to the operator to end it. An administrator can only end news, never agree for somebody.
+create function news_since(target uuid) returns timestamptz
+  language sql stable security definer set search_path = public, pg_temp as $$
+  select agreed_at from news_consents where app_is_admin() and account_id = target and withdrawn_at is null
+$$;
+
+create function end_news(target uuid) returns boolean
+  language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if not app_is_admin() then
+    return false;
+  end if;
+  update news_consents set withdrawn_at = now(), withdrawn_by = 'request' where account_id = target and withdrawn_at is null;
+  return found;
+end $$;
 
 -- Who a message of this kind goes to; nobody for whoever is neither an administrator nor the server itself.
 create function message_audience(which text) returns setof uuid

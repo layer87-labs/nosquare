@@ -1028,5 +1028,9 @@
   "error.E_MESSAGE": "Subject and text are needed in both languages, at most 150 and 5000 characters long",
   "error.E_RECIPIENTS": "That is not the number of people. Nothing was sent",
   "next.E_RECIPIENTS": "It may have changed just now. Look at it again and type it in.",
-  "error.E_NO_MAIL": "This instance cannot send mail"
+  "error.E_NO_MAIL": "This instance cannot send mail",
+  "admin.news_about": "If somebody writes to you that they want no more news, end them here. Only the person can switch them on again.",
+  "admin.news_end": "End news",
+  "admin.done_news": "This account gets no more news.",
+  "log.administer.news": "News ended on request"
 }

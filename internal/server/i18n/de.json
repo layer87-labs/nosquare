@@ -1028,5 +1028,9 @@
   "error.E_MESSAGE": "Betreff und Text werden in beiden Sprachen gebraucht, höchstens 150 und 5000 Zeichen lang",
   "error.E_RECIPIENTS": "Das ist nicht die Zahl der Personen. Es wurde nichts verschickt",
   "next.E_RECIPIENTS": "Vielleicht hat sie sich gerade geändert. Sieh noch einmal nach und tippe sie ein.",
-  "error.E_NO_MAIL": "Diese Instanz kann keine Mails verschicken"
+  "error.E_NO_MAIL": "Diese Instanz kann keine Mails verschicken",
+  "admin.news_about": "Wenn dir jemand schreibt, dass keine Neuigkeiten mehr kommen sollen, beende sie hier. Wieder einschalten kann sie nur die Person selbst.",
+  "admin.news_end": "Neuigkeiten beenden",
+  "admin.done_news": "Dieses Konto bekommt keine Neuigkeiten mehr.",
+  "log.administer.news": "Neuigkeiten auf Wunsch beendet"
 }
