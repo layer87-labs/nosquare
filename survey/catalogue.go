@@ -888,6 +888,25 @@ const (
 	groupShutterBox     = "shutter_box"
 )
 
+func shutterGroup(param string) string {
+	switch {
+	case strings.HasPrefix(param, "outside_"):
+		return groupShutterOpening
+	case strings.HasPrefix(param, "shutter_box_"):
+		return groupShutterBox
+	}
+	return groupShutterSpace
+}
+
+// ShutterBounds are the smallest and the largest value in mm that one of geometry.ShutterMeasures can sensibly have.
+func ShutterBounds(param string) (low, high float64) {
+	if param == "shutter_box_width" { // as wide as the opening, not as high as a box
+		param = "outside_"
+	}
+	bounds := ranges[shutterGroup(param)]
+	return bounds[0], bounds[1]
+}
+
 // ForShutter reports whether a value is only for a shutter outside a window.
 func (i *Item) ForShutter() bool {
 	return i.Group == groupShutterOpening || i.Group == groupShutterSpace || i.Group == groupShutterBox
@@ -900,13 +919,7 @@ func (w *builder) shutter(storey *Storey, o *Opening) {
 		return
 	}
 	for _, param := range s.Wanted() {
-		group := groupShutterSpace
-		if strings.HasPrefix(param, "outside_") {
-			group = groupShutterOpening
-		} else if strings.HasPrefix(param, "shutter_box_") {
-			group = groupShutterBox
-		}
-		o.Outside = append(o.Outside, w.dimension(o.ID, param, Item{Group: group, Priority: 2, Storey: storey.ID, Label: strconv.Itoa(o.Number), Opening: o.ID}))
+		o.Outside = append(o.Outside, w.dimension(o.ID, param, Item{Group: shutterGroup(param), Priority: 2, Storey: storey.ID, Label: strconv.Itoa(o.Number), Opening: o.ID}))
 	}
 }
 

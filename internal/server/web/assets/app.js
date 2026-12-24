@@ -75,6 +75,10 @@
         button.textContent = button.dataset.copy;
       });
     }
+    for (const button of document.querySelectorAll('[data-print]')) {
+      button.hidden = false;
+      button.addEventListener('click', () => print());
+    }
     const format = new Intl.DateTimeFormat(root.lang, { dateStyle: 'medium', timeStyle: 'short' });
     const day = new Intl.DateTimeFormat(root.lang, { dateStyle: 'medium' });
     for (const time of document.querySelectorAll('time[datetime]')) time.textContent = ('day' in time.dataset ? day : format).format(new Date(time.dateTime));

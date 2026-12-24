@@ -413,3 +413,21 @@ table.shade { width: 100%; max-width: 480px; }
 .roof-facts > div:first-child { border-top: 0; }
 .roof-facts dd { margin: 0 0 0 auto; text-align: right; }
 .roof-facts dd small { display: block; }
+.options.drawn { grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); }
+.options.drawn label { flex-wrap: wrap; align-content: center; }
+.options.drawn svg + span { flex: 1 0 100%; }
+.sketch.small { flex: none; width: 68px; height: 60px; margin: 0; fill: none; stroke: currentColor; stroke-width: 1.4; }
+.sketch.small .part { fill: var(--accent); fill-opacity: .35; }
+.sketch.small .wall { fill: var(--muted); fill-opacity: .3; stroke: none; }
+.shutter fieldset .hint { margin: 0 0 8px; }
+.shutter:has([name=kind][value=none]:checked) .some, .shutter:has([name=kind]:is([value=hinged], [value=sliding]):checked) .withbox { display: none; }
+.shutterlist li { align-items: flex-start; scroll-margin-top: 80px; }
+.sizes { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 4px 14px; margin: 6px 0; font-size: 14px; }
+.sizes dt { color: var(--muted); font-size: 12px; }
+.sizes dd { margin: 0; }
+.sizes small { display: inline; color: var(--muted); }
+@media print {
+  .page-shutters header, .page-shutters footer, .page-shutters .btn, .page-shutters form, .page-shutters #edit, .page-shutters #motor { display: none; }
+  .page-shutters .card { border: 0; padding: 0; box-shadow: none; }
+  .shutterlist li { break-inside: avoid; }
+}
