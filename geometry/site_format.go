@@ -40,6 +40,24 @@ type Unplaced struct {
 	Type   string         `json:"type"`
 	System string         `json:"system,omitempty"`
 	State  building.State `json:"state"`
+	// Runs are the parts whose place is known, each without a gap. What lies between and beyond them nobody knows.
+	Runs []KnownRun `json:"runs,omitempty"`
+	// Missing are the points and devices without a place, in the order of the line.
+	Missing []MissingPlace `json:"missing,omitempty"`
+}
+
+// KnownRun is a part of a line or trench, a single point at least.
+type KnownRun struct {
+	Line   []Point3  `json:"line"`
+	Ground []*Ground `json:"ground"` // one per point, nil inside the house and at a device
+}
+
+// MissingPlace is what has to be measured before a line can be drawn.
+type MissingPlace struct {
+	ID string `json:"id"`
+	building.Named
+	Kind string `json:"kind"`           // point or device
+	Room string `json:"room,omitempty"` // in which it is
 }
 
 // Boundary is the edge of the plot.

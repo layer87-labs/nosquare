@@ -663,11 +663,17 @@ func (w *work) unplaced() {
 	}
 	add := func(id string, named building.Named, kind, of, system string, state building.State) {
 		if !there[id] && state != building.Removed {
-			w.out.Site.Unplaced = append(w.out.Site.Unplaced, Unplaced{id, named, kind, of, system, state.Or()})
+			part := w.partly[id]
+			w.out.Site.Unplaced = append(w.out.Site.Unplaced, Unplaced{id, named, kind, of, system, state.Or(), part.runs, part.missing})
 		}
 	}
 	for _, e := range w.b.Plot.Elements {
 		if e.Type == "site:trench" {
+			var part partly
+			for _, q := range e.Line {
+				part.point(w, q, w.known(q), func() *Ground { return w.groundAt(q, e.ID) })
+			}
+			w.partly[e.ID] = part.done()
 			add(e.ID, e.Named, "trench", e.Type, "", e.State)
 		}
 	}
@@ -676,6 +682,9 @@ func (w *work) unplaced() {
 		for _, n := range s.Nodes {
 			if n.Placement != nil && n.Placement.Host.Point != "" {
 				garden[n.ID] = true
+				if point := n.Placement.Host.Point; !w.known(point) {
+					w.partly[n.ID] = partly{missing: []MissingPlace{w.missing(point)}}
+				}
 				add(n.ID, n.Named, "device", n.Type, s.ID, n.State)
 			}
 		}
@@ -689,6 +698,101 @@ func (w *work) unplaced() {
 	}
 }
 
+// partly is what is known of a line that cannot be drawn as a whole.
+type partly struct {
+	runs    []KnownRun
+	missing []MissingPlace
+	run     KnownRun
+	outside bool // the run has a point in the garden
+}
+
+// missing names a point or device without a place.
+func (w *work) missing(id string) MissingPlace {
+	m, placement := MissingPlace{ID: id, Kind: "point"}, (*building.Placement)(nil)
+	if n := w.b.Node(id); n != nil {
+		m.Named, m.Kind, placement = n.Named, "device", n.Placement
+	} else if p := w.b.Point(id); p != nil {
+		m.Name, placement = p.Label, p.Placement
+	}
+	if placement != nil {
+		m.Room = placement.Host.Room
+	}
+	return m
+}
+
+// point goes on with a point of the plot, or ends the run there.
+func (p *partly) point(w *work, id string, known bool, ground func() *Ground) {
+	if !known {
+		p.gap(w.missing(id))
+		return
+	}
+	g := ground()
+	p.outside = true
+	p.run.Line, p.run.Ground = append(p.run.Line, g.at(w.xy[id])), append(p.run.Ground, g)
+}
+
+// inside goes on with a point in the house or at a device.
+func (p *partly) inside(at Point3) {
+	p.run.Line, p.run.Ground = append(p.run.Line, at), append(p.run.Ground, nil)
+}
+
+func (p *partly) gap(m MissingPlace) {
+	p.end()
+	if !slices.ContainsFunc(p.missing, func(x MissingPlace) bool { return x.ID == m.ID }) {
+		p.missing = append(p.missing, m)
+	}
+}
+
+func (p *partly) end() {
+	if p.outside {
+		p.runs = append(p.runs, p.run)
+	}
+	p.run, p.outside = KnownRun{}, false
+}
+
+func (p *partly) done() partly {
+	p.end()
+	return *p
+}
+
+// knownPart keeps what is known of a line of which a point or an end has no place.
+func (w *work) knownPart(g *building.Segment, ports map[string]Point3) {
+	route := w.routeOutside(g)
+	var part partly
+	outside := func(i int) {
+		part.point(w, route[i], w.known(route[i]), func() *Ground { return w.lineGround(g, route, i) })
+	}
+	end := func(port, point string) {
+		at, ok := ports[port]
+		id, _, _ := strings.Cut(port, "/")
+		switch {
+		case ok:
+			part.inside(at)
+		case point == "" || w.known(point): // else its point is named
+			part.gap(w.missing(id))
+		}
+	}
+	last := len(route) - 1
+	if end(g.From, route[0]); route[0] != "" {
+		outside(0)
+	}
+	for i, v := range g.Route {
+		switch at := w.placed[v.Via]; {
+		case route[i+1] != "":
+			outside(i + 1)
+		case at != nil:
+			part.inside(at.position)
+		default:
+			part.gap(w.missing(v.Via))
+		}
+	}
+	if route[last] != "" {
+		outside(last)
+	}
+	end(g.To, route[last])
+	w.partly[g.ID] = part.done()
+}
+
 // foundLines puts lines that somebody came across on the plot, as far as their spots have a place.
 func (w *work) foundLines() {
 	site := w.out.Site
@@ -696,7 +800,7 @@ func (w *work) foundLines() {
 		return
 	}
 	for _, f := range w.b.Found {
-		run, lost := FoundLine{ID: f.ID, Kind: f.Kind}, false
+		run, lost := FoundLine{ID: f.ID, Kind: f.Kind}, []MissingPlace(nil)
 		finish := func() {
 			if len(run.Spots) > 0 {
 				site.Found = append(site.Found, run)
@@ -709,14 +813,14 @@ func (w *work) foundLines() {
 				finish()
 			case !w.known(spot.Point):
 				finish()
-				lost = true
+				lost = append(lost, w.missing(spot.Point))
 			default:
 				g := w.groundAt(spot.Point, spot.Point)
 				run.Spots, run.Ground = append(run.Spots, g.at(w.xy[spot.Point])), append(run.Ground, g)
 			}
 		}
-		if finish(); lost {
-			site.Unplaced = append(site.Unplaced, Unplaced{ID: f.ID, Kind: "found", Type: f.Kind, State: building.Existing})
+		if finish(); lost != nil {
+			site.Unplaced = append(site.Unplaced, Unplaced{ID: f.ID, Kind: "found", Type: f.Kind, State: building.Existing, Missing: lost})
 		}
 	}
 }

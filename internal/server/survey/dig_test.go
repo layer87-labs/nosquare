@@ -111,7 +111,9 @@ func TestLineWithoutAPlaceHasAName(t *testing.T) {
 	change.Confirmed = true
 	_, r := asked(t, p, files, change)
 	here := ground(t, p, r.Files, ToolDig, `{"point":"D1"}`).Here
-	if !slices.ContainsFunc(here.Unplaced, func(o Object) bool { return o.Name == "Garden lamp → Lamp at the pond" }) {
+	if !slices.ContainsFunc(here.Unplaced, func(o Lost) bool {
+		return o.Name == "Garden lamp → Lamp at the pond" && slices.Equal(o.Missing, []string{"p-lamp-wall (Utility room)"})
+	}) {
 		t.Errorf("%+v", here.Unplaced)
 	}
 }

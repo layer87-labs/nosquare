@@ -132,6 +132,9 @@ func (a *app) digLines(x dig.Answer, g *geometry.Geometry) []string {
 		if b.Kind == dig.Found {
 			line += ", " + a.t("seen only in places; nobody knows where it leads")
 		}
+		if b.Partly {
+			line += ", " + a.t("only this part is known; nobody has measured where the rest runs")
+		}
 		if !b.Certain {
 			line += ", " + a.t("place not certain")
 		}
@@ -144,9 +147,13 @@ func (a *app) digLines(x dig.Answer, g *geometry.Geometry) []string {
 		lines = append(lines, "  "+a.t("nothing; a line that nobody recorded may still be there"))
 	}
 	if len(x.Unplaced) > 0 {
-		lines = append(lines, a.t("WARNING recorded in the garden, but nobody has measured where; it may lie here as well:"))
+		lines = append(lines, a.t("WARNING recorded in the garden, but nobody has measured where, or only for a part; it may lie here as well:"))
 		for _, u := range x.Unplaced {
-			lines = append(lines, fmt.Sprintf("  %s (%s)", nameIn(u.Named, a.lang, cmp.Or(names[u.ID], names[u.System], u.Type)), u.ID))
+			line := fmt.Sprintf("  %s (%s)", names[u.ID], u.ID)
+			if len(u.Missing) > 0 {
+				line += ", " + a.t("no place yet: %s", strings.Join(a.missing(g, u.Missing), ", "))
+			}
+			lines = append(lines, line)
 		}
 	}
 	if len(x.Passing) > 0 {
@@ -192,10 +199,28 @@ func (a *app) digNames(g *geometry.Geometry, x dig.Answer) map[string]string {
 			names[x.ID] = nameIn(x.Named, lang, nameIn(s.Named, lang, kind(s.Type))+" → "+cmp.Or(nodes[to], to))
 		}
 	}
+	for _, u := range x.Unplaced {
+		names[u.ID] = nameIn(u.Named, lang, cmp.Or(names[u.ID], names[u.System], kind(u.Type)))
+	}
 	if g.Site != nil {
 		for _, t := range g.Site.Trenches {
 			names[t.ID] = nameIn(t.Named, lang, kind(t.Type))
 		}
 	}
 	return names
+}
+
+// missing says which points and devices have to be measured, and in which room.
+func (a *app) missing(g *geometry.Geometry, places []geometry.MissingPlace) []string {
+	var out []string
+	for _, m := range places {
+		text := nameIn(m.Named, a.lang, m.ID)
+		for _, r := range g.Rooms {
+			if r.ID == m.Room {
+				text += " (" + nameIn(r.Named, a.lang, r.ID) + ")"
+			}
+		}
+		out = append(out, text)
+	}
+	return out
 }

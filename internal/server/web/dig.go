@@ -72,6 +72,9 @@ func (v View) Buried(b survey.Buried) digText {
 	if b.Kind == dig.Found {
 		hints = append(hints, t("dig.only_seen"))
 	}
+	if b.Partly {
+		hints = append(hints, t("dig.partly"))
+	}
 	if b.Depth != nil && !b.Measured {
 		hints = append(hints, t("dig.not_measured"))
 	}
@@ -84,6 +87,9 @@ func (v View) Buried(b survey.Buried) digText {
 	text.Hint = strings.Join(hints, " · ")
 	return text
 }
+
+// Listed joins names.
+func (v View) Listed(names []string) string { return strings.Join(names, ", ") }
 
 // metres reads a tape distance of the form in mm.
 func metres(text string) (float64, error) {
@@ -151,8 +157,11 @@ func (s *Server) digPage(w http.ResponseWriter, r *http.Request, c *call) error 
 	}
 	data.View = "scope=plot&ground=clear"
 	if data.Here != nil {
-		for i, f := range data.Here.Found {
-			data.View += map[bool]string{true: "&mark=", false: ","}[i == 0] + f.ID
+		mark := "&mark="
+		for _, f := range data.Here.Found {
+			if !f.Partly { // it is not in the 3D view
+				data.View, mark = data.View+mark+f.ID, ","
+			}
 		}
 	}
 	s.render(w, c, http.StatusOK, "dig", "dig.title", data)
@@ -175,7 +184,7 @@ func (m *client) whatLiesHere(in digArgs) (answerOf, error) {
 			q.Add("from", f.Point)
 			q.Add("distance", strconv.FormatFloat(f.Distance/1000, 'f', -1, 64))
 		}
-		a.Remark = "Tell the person the notice, every line whose place is not certain, that a line of the kind \"found\" was seen only in places and its way between them is a guess, every depth that is unknown or not measured on site, and what is in unplaced and in passing. An empty list does not mean that the ground is free. Never say that it is safe to dig. The person sees it at " + m.s.page(a.Building.ID, "/dig", q)
+		a.Remark = "Tell the person the notice, every line whose place is not certain, that a line of the kind \"found\" was seen only in places and its way between them is a guess, that of a line with \"partly\" only that part is known, every depth that is unknown or not measured on site, and what is in unplaced, with the points that are missing, and in passing. An empty list does not mean that the ground is free. Never say that it is safe to dig. The person sees it at " + m.s.page(a.Building.ID, "/dig", q)
 	}
 	return a, err
 }

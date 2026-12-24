@@ -210,6 +210,7 @@ func (w *work) segment(g *building.Segment, ports map[string]Point3, nodes map[s
 		return w.placed[v.Via] == nil
 	}
 	if !okFrom || !okTo || slices.ContainsFunc(g.Route, missing) {
+		w.knownPart(g, ports)
 		w.skip(g.ID, "position_missing", g.ID)
 		return nil
 	}

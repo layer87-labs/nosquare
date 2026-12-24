@@ -20,6 +20,8 @@ export interface Buried {
   state: Status['state'];
   /** Somebody came across it: only spots of it are known. */
   found?: boolean;
+  /** Only a part of it has a place: this one. The rest may lie anywhere. */
+  partly?: boolean;
   /** A trench in which no line is recorded. */
   empty?: boolean;
 }
@@ -82,6 +84,9 @@ export function closest(model: Model, s: Line, at: ArrayLike<number>, within = I
   return best;
 }
 
+/** A single point as a line. */
+const twice = <T>(line: T[]): T[] => (line.length === 1 ? [line[0], line[0]] : line);
+
 /** Lines and devices in the ground around a place, the nearest first. What is only roughly placed is listed from further away. */
 export function around(model: Model, at: ArrayLike<number>, within = AROUND): Buried[] {
   const found: Buried[] = [];
@@ -99,9 +104,14 @@ export function around(model: Model, at: ArrayLike<number>, within = AROUND): Bu
     }
   }
   for (const f of model.geo.site?.found ?? []) {
-    const [polyline, ground] = f.spots.length === 1 ? [[f.spots[0], f.spots[0]], [f.ground[0], f.ground[0]]] : [f.spots, f.ground];
-    const hit = closest(model, { id: f.id, polyline, ground, state: 'existing' }, at, within);
+    const hit = closest(model, { id: f.id, polyline: twice(f.spots), ground: twice(f.ground), state: 'existing' }, at, within);
     if (hit) found.push({ ...hit, found: true });
+  }
+  const parts: Buried[] = []; // they do not silence their trench, which may be known where the line is not
+  for (const x of model.geo.site?.unplaced ?? []) {
+    if (x.state === 'removed') continue;
+    const hits = (x.runs ?? []).map((r) => closest(model, { id: x.id, polyline: twice(r.line), ground: twice(r.ground), state: x.state }, at, within)).filter((hit) => hit !== null);
+    if (hits.length) parts.push({ ...hits.reduce((a, b) => (b.distance < a.distance ? b : a)), partly: true });
   }
   for (const x of model.geo.site?.trenches ?? []) {
     const hit = closest(model, { id: x.id, polyline: x.line, ground: x.ground, state: x.state }, at, within);
@@ -109,7 +119,7 @@ export function around(model: Model, at: ArrayLike<number>, within = AROUND): Bu
     const told = hit && x.segments.some((id) => found.some((f) => f.id === id && (f.depth !== null || hit.depth === null)));
     if (hit && !told && x.state !== 'removed') found.push({ ...hit, empty: x.segments.length === 0 });
   }
-  return found.sort((a, b) => a.distance - b.distance);
+  return [...found, ...parts].sort((a, b) => a.distance - b.distance);
 }
 
 /** Found lines seen within 10 m but not around the place: nobody knows where they lead, maybe through here. */

@@ -65,6 +65,15 @@ describe('the ground', () => {
     const two = new Model({ ...model.geo, site: { ...model.geo.site!, found: [far, { ...far, spots: [[0, 20000, 0]], ground }] } } as typeof model.geo);
     expect(passing(two, [0, 0], []).map((x) => [x.id, Math.round(x.distance)])).toEqual([['found-2', 15811]]);
   });
+  it('lists the known part of a line, and nothing in its gap', () => {
+    const g = (point: string) => ({ point, terrain: 0, depth: 600, sigma: 30, depth_provenance: 'survey' });
+    const x = { id: 'g-lost', name: null, kind: 'line', type: 'elec:cable', state: 'existing', missing: [{ id: 'p-wall', name: null, kind: 'point' }],
+      runs: [{ line: [[0, -20000, -600], [2000, -20000, -600]], ground: [g('a'), g('b')] }, { line: [[8000, -20000, -600]], ground: [g('c')] }] };
+    const seen = new Model({ ...model.geo, site: { ...model.geo.site!, unplaced: [x] } } as unknown as typeof model.geo);
+    expect(around(seen, [1000, -20500])).toMatchObject([{ id: 'g-lost', partly: true, distance: 500, depth: 600 }]);
+    expect(around(seen, [8000, -20700])).toMatchObject([{ id: 'g-lost', partly: true, distance: 700, depth: 600 }]);
+    expect(around(seen, [5000, -20000])).toEqual([]);
+  });
   it('never lists the part of a line inside the house', () => {
     const inside = line('g-power-gate').polyline[1];
     expect(closest(model, line('g-power-gate'), inside)!.distance).toBeGreaterThan(500);

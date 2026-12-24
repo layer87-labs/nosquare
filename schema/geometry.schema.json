@@ -2255,7 +2255,36 @@
               "kind": {"enum": ["line", "device", "trench", "found"]},
               "type": {"type": "string"},
               "system": {"$ref": "#/$defs/id"},
-              "state": {"$ref": "#/$defs/state"}
+              "state": {"$ref": "#/$defs/state"},
+              "runs": {
+                "type": "array",
+                "description": "parts of the line or trench whose place is known, each without a gap; the way between and beyond them is not known and must not be drawn. Absent when there is none",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["line", "ground"],
+                  "properties": {
+                    "line": {"type": "array", "items": {"$ref": "#/$defs/point3"}, "minItems": 1},
+                    "ground": {"type": "array", "items": {"anyOf": [{"$ref": "#/$defs/ground"}, {"type": "null"}]}, "minItems": 1, "description": "parallel to line, null inside the house and at the port of a device"}
+                  }
+                }
+              },
+              "missing": {
+                "type": "array",
+                "description": "points and devices without a place: what has to be measured",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["id", "name", "kind"],
+                  "properties": {
+                    "id": {"$ref": "#/$defs/id"},
+                    "name": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+                    "names": {"$ref": "#/$defs/names"},
+                    "kind": {"enum": ["point", "device"]},
+                    "room": {"$ref": "#/$defs/id"}
+                  }
+                }
+              }
             }
           }
         },

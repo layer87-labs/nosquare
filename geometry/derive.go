@@ -71,6 +71,7 @@ type work struct {
 	positions       map[string][]*observation.Observation
 	pointProvenance map[string]Provenance
 	skipped         []Skipped
+	partly          map[string]partly // of lines and trenches in the garden without a place
 
 	rings      map[string]plane.Ring // of rooms
 	floors     map[string]*plane.Surface
@@ -107,7 +108,8 @@ func Derive(ctx context.Context, b *building.Building, options Options) (result 
 		return nil, err
 	}
 	w := &work{
-		model: m, Kit: plane.NewKit(ctx), ctx: ctx, options: options, plan: plan, heights: h,
+		partly: map[string]partly{},
+		model:  m, Kit: plane.NewKit(ctx), ctx: ctx, options: options, plan: plan, heights: h,
 		skipped: append(skipped, h.skipped...),
 		xy:      make(map[string]Point2, len(plan.XY)), freeZ: map[string]float64{},
 		positions: map[string][]*observation.Observation{}, pointProvenance: map[string]Provenance{},

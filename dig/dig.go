@@ -54,6 +54,8 @@ type Buried struct {
 	Sigma    float64 `json:"sigma"`
 	// Certain is false when the measurements of the line allow another place too.
 	Certain bool `json:"certain"`
+	// Partly is true when only a part of the line has a place: this is about that part, the rest may lie anywhere.
+	Partly bool `json:"partly,omitempty"`
 	// Depth of the top below the terrain, nil when nobody recorded it.
 	Depth      *float64 `json:"depth"`
 	DepthSigma *float64 `json:"depth_sigma,omitempty"`
@@ -139,13 +141,24 @@ func At(g *geometry.Geometry, place Place, within float64, house []plane.Ring) A
 	}
 	if g.Site != nil {
 		for _, f := range g.Site.Found {
-			spots, ground := f.Spots, f.Ground
-			if len(spots) == 1 {
-				spots, ground = append(spots[:1:1], spots[0]), append(ground[:1:1], ground[0])
-			}
-			if b, ok := closest(spots, ground, place.At, uncertain, near); ok {
+			if b, ok := closest(twice(f.Spots), twice(f.Ground), place.At, uncertain, near); ok {
 				b.ID, b.Kind, b.Type, b.State = f.ID, Found, f.Kind, building.Existing
 				add(b)
+			}
+		}
+		for _, u := range g.Site.Unplaced {
+			if u.State == building.Removed {
+				continue
+			}
+			var best *Buried
+			for _, run := range u.Runs {
+				if b, ok := closest(twice(run.Line), twice(run.Ground), place.At, uncertain, near); ok && (best == nil || b.Distance < best.Distance) {
+					best = &b
+				}
+			}
+			if best != nil { // it does not silence its trench, which may be known where the line is not
+				best.ID, best.Kind, best.Type, best.System, best.State, best.Partly = u.ID, u.Kind, u.Type, u.System, u.State, true
+				add(*best)
 			}
 		}
 		for _, t := range g.Site.Trenches {
@@ -202,6 +215,14 @@ func underground(n *geometry.Node) bool {
 		return true
 	}
 	return n.Position[2]-n.Size[2]/2 < n.Ground.Terrain-covered
+}
+
+// twice makes a line of a single point.
+func twice[T any](line []T) []T {
+	if len(line) == 1 {
+		return []T{line[0], line[0]}
+	}
+	return line
 }
 
 // closest is where a line passes a place outside and how deep it lies there: the nearest of the legs that count as near.

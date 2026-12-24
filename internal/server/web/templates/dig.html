@@ -21,7 +21,7 @@
   {{if not .Certain}}<div class="notice"><p>{{$.T "dig.two_places"}}</p></div>{{end}}
   {{if .House}}<div class="notice"><p>{{$.T "dig.in_house"}}</p></div>{{end}}
   {{if .Found}}<ul class="lines finds">{{range .Found}}{{$text := $.Buried .}}<li><div class="line"><span><strong>{{$text.Title}}</strong></span><span class="text">{{$text.Depth}}</span><small>{{$text.Away}}</small>{{with $text.Hint}}<small>{{.}}</small>{{end}}</div></li>{{end}}</ul>{{else}}{{if not (or .Unplaced .Passing)}}<p>{{$.T "dig.nothing"}}</p>{{end}}{{end}}
-  {{with .Unplaced}}<div class="notice"><p>{{$.T "dig.unplaced" "objects" ($.ObjectList .)}}</p></div>{{end}}
+  {{with .Unplaced}}<div class="notice"><p>{{$.T "dig.unplaced"}}</p><ul>{{range .}}<li>{{.Name}}{{with .Missing}}, {{$.T "dig.missing" "points" ($.Listed .)}}{{end}}</li>{{end}}</ul></div>{{end}}
   {{if .Passing}}<div class="notice"><p>{{$.T "dig.passing"}}</p><ul>{{range .Passing}}<li>{{.Name}}, {{$.T "dig.seen" "distance" ($.Metres .Distance)}}</li>{{end}}</ul></div>{{end}}
   <div class="notice"><p>{{.Notice}}</p></div>
 </section>{{end}}

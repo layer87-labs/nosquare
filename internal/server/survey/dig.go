@@ -46,9 +46,15 @@ type Here struct {
 	Within   float64         `json:"within"`
 	House    bool            `json:"house"` // inside the house, where lines are not looked at
 	Found    []Buried        `json:"found"`
-	Unplaced []Object        `json:"unplaced"` // recorded somewhere in the garden; may lie here too
+	Unplaced []Lost          `json:"unplaced"` // recorded somewhere in the garden; may lie here too
 	Passing  []Seen          `json:"passing"`  // found lines seen a little further away; where they lead is not known, maybe here
 	Notice   string          `json:"notice"`
+}
+
+// Lost is something of which nobody measured where it lies, or only for a part.
+type Lost struct {
+	Object
+	Missing []string `json:"missing"` // the points and devices that need a place
 }
 
 // Buried is one of the things, in words.
@@ -116,7 +122,7 @@ func (j *job) dig(ctx context.Context, now *state) (*Result, error) {
 	}
 	answer := dig.At(g, place, args.Within, house)
 	here := &Here{At: answer.At, Sigma: answer.Sigma, Certain: answer.Certain, Within: answer.Within, House: answer.House,
-		Found: []Buried{}, Unplaced: []Object{}, Passing: []Seen{}, Notice: i18n.T(j.Input.Tool.Language, dig.Notice)}
+		Found: []Buried{}, Unplaced: []Lost{}, Passing: []Seen{}, Notice: i18n.T(j.Input.Tool.Language, dig.Notice)}
 	a.Here = here
 	names := j.digNames(now)
 	for _, b := range answer.Found {
@@ -127,7 +133,15 @@ func (j *job) dig(ctx context.Context, now *state) (*Result, error) {
 		here.Passing = append(here.Passing, Seen{Seen: b, Name: names(b.ID), KindName: i18n.T(j.Input.Tool.Language, names(b.Type))})
 	}
 	for _, u := range answer.Unplaced {
-		here.Unplaced = append(here.Unplaced, Object{u.ID, names(u.ID)})
+		lost := Lost{Object: Object{u.ID, names(u.ID)}, Missing: []string{}}
+		for _, m := range u.Missing {
+			text := (&objectNames{now: now, lang: j.Input.Tool.Language}).of(m.Named, "", m.ID)
+			if m.Room != "" {
+				text += " (" + names(m.Room) + ")"
+			}
+			lost.Missing = append(lost.Missing, text)
+		}
+		here.Unplaced = append(here.Unplaced, lost)
 	}
 	return answeredWith(a, visibleJSON)
 }
@@ -236,6 +250,9 @@ func (j *job) digNames(now *state) func(id string) string {
 				all[u.ID] = names.of(u.Named, u.Type, u.ID)
 			}
 		}
+	}
+	for _, r := range g.Rooms {
+		all[r.ID] = names.of(r.Named, "", r.ID)
 	}
 	for _, f := range now.b.Found {
 		all[f.ID] = i18n.T(names.lang, "found line %d (%s)", f.Number(), i18n.T(names.lang, f.Kind))

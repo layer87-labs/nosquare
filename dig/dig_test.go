@@ -152,6 +152,36 @@ func TestWhatHasNoPlaceIsAlwaysNamed(t *testing.T) {
 	}
 }
 
+// Two points of it were measured, the way into the house was not.
+func TestTheKnownPartOfALineIsListed(t *testing.T) {
+	g := garden(nil)
+	whole := g.Systems[0].Segments[0]
+	g.Systems = nil
+	missing := []geometry.MissingPlace{{ID: "p-wall", Kind: "point"}}
+	g.Site = &geometry.Site{Unplaced: []geometry.Unplaced{{
+		ID: "g-1", Kind: dig.Line, Type: "elec:cable", State: building.Existing, Missing: missing,
+		Runs: []geometry.KnownRun{{Line: []geometry.Point3{{9000, 0, 0}}, Ground: whole.Ground[1:]}, {Line: whole.Polyline, Ground: whole.Ground}},
+	}}}
+	a := dig.At(g, place(1000, 500), 1000, nil)
+	if b := only(t, a); !b.Partly || b.ID != "g-1" || b.Kind != dig.Line || b.Distance != 500 || *b.Depth != 650 {
+		t.Errorf("%+v", b)
+	}
+	if len(a.Unplaced) != 1 || len(a.Unplaced[0].Missing) != 1 {
+		t.Errorf("the rest of it may lie anywhere: %+v", a.Unplaced)
+	}
+	if b := only(t, dig.At(g, place(9000, 700), 1000, nil)); b.Distance != 700 || *b.Depth != 450 { // a single point
+		t.Errorf("%+v", b)
+	}
+	if a := dig.At(g, place(6000, 0), 1000, nil); len(a.Found) != 0 || len(a.Unplaced) != 1 { // in the gap
+		t.Errorf("%+v", a)
+	}
+	// the trench tells about the place where the line is not known
+	g.Site.Trenches = []*geometry.Trench{{SiteItem: geometry.SiteItem{ID: "e-trench", State: building.Existing}, Line: whole.Polyline, Ground: whole.Ground, Segments: []string{"g-1"}}}
+	if a := dig.At(g, place(1000, 500), 1000, nil); len(a.Found) != 2 {
+		t.Errorf("%+v", a.Found)
+	}
+}
+
 // A cable was seen 3 m away. Where it goes from there nobody knows.
 func TestAFoundLineNearbyMayPassHere(t *testing.T) {
 	g := garden(nil)

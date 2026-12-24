@@ -355,3 +355,56 @@ func TestATerrainWithTooManyCornersLeavesTheHouse(t *testing.T) {
 		t.Error("no terrain")
 	}
 }
+
+// Somebody measured the cable to the gate outside, but not where it goes through the wall of the house.
+func TestTheKnownPartOfALineIsKept(t *testing.T) {
+	const system = "model/systems/circuit-outdoors.yaml"
+	_, plain := houses.Example(t, "detached-house").Derive()
+	whole := segment(t, plain.Geometry, "g-power-gate")
+	lost := func(g *geometry.Geometry) geometry.Unplaced {
+		t.Helper()
+		for _, u := range g.Site.Unplaced {
+			if u.ID == "g-power-gate" {
+				return u
+			}
+		}
+		t.Fatal("the line is not named")
+		return geometry.Unplaced{}
+	}
+	points := func(run geometry.KnownRun) (ids []string) {
+		for i, g := range run.Ground {
+			if g == nil {
+				ids = append(ids, "")
+				continue
+			}
+			ids = append(ids, g.Point)
+			if j := slices.IndexFunc(whole.Ground, func(x *geometry.Ground) bool { return x != nil && x.Point == g.Point }); !reflect.DeepEqual(whole.Ground[j], g) || whole.Polyline[j] != run.Line[i] {
+				t.Errorf("%s: %+v at %v, want %+v at %v", g.Point, g, run.Line[i], whole.Ground[j], whole.Polyline[j])
+			}
+		}
+		return ids
+	}
+	hole := "  - {id: \"p-hole\", kind: \"route\", label: \"Hole\", placement: {host: {room: \"r-utility\", edge: [\"p-utility-2\", \"p-utility-3\"]}, anchor: \"p-utility-3\"}}\nnodes:"
+	h := houses.Example(t, "detached-house")
+	h.Edit(system, "nodes:", hole)
+	h.Edit(system, "      - {via: \"p-power-out\"}\n      - {via: \"p-power-1\"}\n      - {via: \"p-power-2\"}", "      - {via: \"p-hole\"}\n      - {via: \"p-power-out\"}\n      - {via: \"p-power-1\"}\n      - {via: \"p-power-2\"}")
+	_, r := h.Derive()
+	u := lost(r.Geometry)
+	if len(u.Runs) != 1 || !slices.Equal(points(u.Runs[0]), []string{"p-power-out", "p-power-1", "p-power-2", "p-gate-drive", ""}) {
+		t.Errorf("%+v", u.Runs)
+	}
+	if len(u.Missing) != 1 || u.Missing[0].ID != "p-hole" || *u.Missing[0].Name != "Hole" || u.Missing[0].Kind != "point" || u.Missing[0].Room != "r-utility" {
+		t.Errorf("%+v", u.Missing)
+	}
+	// a gap in the garden: nothing is drawn across it
+	h.Edit(plotFile, "points:\n", "points:\n  - {id: \"p-bend\", kind: \"site\"}\n")
+	h.Edit(system, "      - {via: \"p-hole\"}\n      - {via: \"p-power-out\"}\n      - {via: \"p-power-1\"}\n", "      - {via: \"p-power-out\"}\n      - {via: \"p-power-1\"}\n      - {via: \"p-bend\"}\n")
+	_, r = h.Derive()
+	u = lost(r.Geometry)
+	if len(u.Runs) != 2 || !slices.Contains(points(u.Runs[0]), "p-power-1") || !slices.Equal(points(u.Runs[1]), []string{"p-power-2", "p-gate-drive", ""}) {
+		t.Errorf("%+v", u.Runs)
+	}
+	if len(u.Missing) != 1 || u.Missing[0].ID != "p-bend" {
+		t.Errorf("%+v", u.Missing)
+	}
+}
