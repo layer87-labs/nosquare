@@ -265,6 +265,43 @@ test('house, plot or both, and what lies in the ground where somebody clicks', a
   expect(problems).toEqual([]);
 });
 
+test('a click on a found line in the list of the ground selects it', async ({ page }) => {
+  // a cable somebody saw at two places of the lawn, and one a few metres on
+  await page.route('**/buildings/detached-house.json', async (route) => {
+    const response = await route.fetch();
+    const geo = (await response.json()) as Geometry;
+    const seen = (n: number, x: number) => {
+      const spots = [[x, -5000, -200], [x + 1500, -5000, -200]] as [number, number, number][];
+      const ground = spots.map(() => ({ point: 'p-lawn-1', terrain: -200, depth: null, sigma: 30 }));
+      geo.site!.found = [...(geo.site!.found ?? []), { id: `found-${n}`, kind: 'cable', spots, ground }];
+      geo.found = [...(geo.found ?? []), { id: `found-${n}`, number: n, kind: 'cable', live: 'unknown', open_start: true, open_end: true, points: spots.map((p) => ({ p, height_known: false, floor: p[2], top: p[2] })) }];
+    };
+    seen(8, 5000);
+    seen(9, 9500);
+    await route.fulfill({ response, json: geo });
+  });
+  const problems = await open(page, '/?building=detached-house&lang=en&theme=light');
+  const detail = page.getByRole('complementary', { name: 'Details' });
+  const ask = async () => {
+    await page.evaluate(() => (document.querySelector('nosquare-viewer')!.view = 'scope=plot&view=top'));
+    await page.waitForTimeout(300);
+    await page.mouse.click(700, 560);
+    await expect(detail).toContainText('In the ground around this spot');
+  };
+  await ask();
+  await detail.getByRole('button', { name: 'Found line 8' }).click();
+  expect(await view(page)).toContain('sel=found-8');
+  expect(await view(page)).toContain('scope=plot');
+  expect(await view(page)).toContain('ground=clear');
+  await expect(detail).toContainText('goes on, nobody knows where');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: shot('found-in-ground') });
+  await ask();
+  await detail.getByRole('button', { name: 'Found line 9' }).click();
+  expect(await view(page)).toContain('sel=found-9');
+  expect(problems).toEqual([]);
+});
+
 test('a building without a plot offers no choice of it', async ({ page }) => {
   await open(page, '/?building=terraced-house&lang=en');
   await expect(page.getByRole('radio', { name: 'Plot only' })).toHaveCount(0);

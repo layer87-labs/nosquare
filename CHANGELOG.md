@@ -10,6 +10,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Walls of the lowest storeys are drawn when the height of the next storey is not known yet, as after entering a floor plan.
 - A room keeps its area from the plan when the room next door is measured; until now the bill of quantities left it out.
 - What lies here: of a line with a point nobody measured, the part that is known is shown with its distance and depth, and the missing point is named. Before, one unmeasured point in the house took the place from the whole cable. The same in `nosquare dig` and in the 3D view; `geometry.json` has it under `site.unplaced`.
+- A click on a found line in the list of what lies in the ground selects it in the 3D view, also those a few metres on. Found lines in the garden are shown when the plot is shown alone.
 - What lies here: a line without a place is called by its circuit and where it leads, not just "cable".
 - The page that shows the values of a filled sheet says how a held value was read, also when nothing is known to compare it with.
 - Empty pages say what to do next, buttons and links are large enough for a finger, downloads are named after the building, and going back to a version says so in the list of versions.
