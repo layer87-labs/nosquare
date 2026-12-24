@@ -123,6 +123,8 @@ func commands() []command {
 		{"count set", "[key=value ...] [directory]", "record how many of a thing a room has without placing them", countSetCommand},
 		{"count list", "[directory]", "the recorded counts", countListCommand},
 		{"quantities", "[directory]", "bill of quantities: windows, doors, fittings, frames and surfaces", quantitiesCommand},
+		{"planned list", "[directory]", "what is planned but not built: lines, devices, material and hints", plannedListCommand},
+		{"planned apply", "<file or -> [directory]", "plan a line or device, drop it, or record that it is built (YAML or JSON)", plannedApplyCommand},
 		{"board add", "<node> [directory]", "record a device in a distribution board, or only the box", boardAddCommand},
 		{"board set", "<label> [directory]", "change a device", boardSetCommand},
 		{"board remove", "<label> [directory]", "take a device out of the record", boardRemoveCommand},

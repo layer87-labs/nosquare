@@ -313,3 +313,37 @@ a.preview:hover > .btn { background: var(--hover); }
 .pages:empty { display: none; }
 .ask { display: grid; gap: 10px; justify-items: start; padding-top: 14px; border-top: 1px solid var(--border); }
 @media (max-width: 560px) { .people li { flex-wrap: nowrap; align-items: start; } .people .grow { flex-basis: 0; } }
+
+/* planning */
+#planning { display: grid; gap: 10px; }
+#planning .row, .planned .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#planning button[aria-pressed=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+#planning .plan { width: 100%; height: min(70vh, 640px); background: var(--card); border: 1px solid var(--border); border-radius: 12px; touch-action: none; user-select: none; }
+#planning .plan path, #planning .plan rect, #planning .plan circle { vector-effect: non-scaling-stroke; }
+#planning .room { fill: var(--hover); stroke: var(--border-strong); stroke-width: 1.5; }
+#planning .outline { fill: none; stroke: var(--border-strong); stroke-width: 1; }
+#planning .opening { fill: var(--card); stroke: var(--muted); stroke-width: 1; }
+#planning .tree { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2 3; }
+#planning .label, #planning .number { text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+#planning .label { fill: var(--muted); }
+#planning .number { fill: var(--card); font-weight: 600; }
+#planning .run { fill: none; stroke: var(--fg); stroke-width: 1.5; stroke-linejoin: round; opacity: .7; pointer-events: none; }
+#planning .run.planned { stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 8 5; opacity: 1; }
+#planning .run.chosen { stroke: var(--accent); stroke-width: 3.5; stroke-dasharray: 8 5; opacity: 1; }
+#planning .knot { fill: var(--accent); }
+#planning .device { fill: var(--fg); }
+#planning .device.planned { fill: var(--card); stroke: var(--accent); stroke-width: 2; stroke-dasharray: 3 2; }
+#planning .handle { fill: var(--accent); cursor: move; }
+#planning .middle { fill: var(--card); stroke: var(--accent); stroke-width: 1.5; cursor: copy; }
+#planning .tools, #planning .points { display: grid; gap: 10px; }
+#planning .fields, .measures { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+#planning .fields label { display: block; }
+#planning .fields input, #planning .fields select { display: block; width: 100%; }
+#planning .points { padding-left: 1.4em; margin: 0; }
+#planning .points li > * { display: inline-flex; vertical-align: middle; margin: 0 8px 0 0; }
+#planning .run.faint, #planning .device.faint { opacity: .16; }
+#planning .points input { width: 6em; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0; margin: 0; list-style: none; font-size: 13px; color: var(--muted); }
+.planned { border-top: 1px solid var(--border); padding: 8px 0; }
+.planned form { margin: 0; }
+td.num { text-align: right; white-space: nowrap; }

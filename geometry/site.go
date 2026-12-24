@@ -17,6 +17,9 @@ const (
 	GateType        = "site:gate"
 	OutbuildingType = "site:outbuilding"
 	TreeType        = "site:tree"
+	ParkingType     = "site:parking"
+	ShadeType       = "site:shade"
+	VehicleType     = "site:vehicle"
 )
 
 // site builds everything around the house on its finished points.
@@ -44,6 +47,9 @@ func (w *work) site() {
 		if e.At != "" {
 			points = []string{e.At}
 		}
+		if e.Towards != "" && e.Object != "" {
+			points = append(points, e.Towards)
+		}
 		if !w.known(points...) {
 			w.skip(e.ID, "undetermined", e.ID)
 			continue
@@ -58,7 +64,9 @@ func (w *work) site() {
 		case len(e.Line) > 0:
 			out.Barriers = append(out.Barriers, w.barrier(e, item))
 		case e.At != "":
-			out.Objects = append(out.Objects, w.standing(e, item))
+			if o := w.standing(e, item); o != nil {
+				out.Objects = append(out.Objects, o)
+			}
 		default:
 			ring := counterClockwise(w.at(e.Outline))
 			if ring.Crossing() {
@@ -70,7 +78,14 @@ func (w *work) site() {
 
 				out.Objects = append(out.Objects, w.outbuilding(e, item, ring))
 			} else {
-				out.Areas = append(out.Areas, w.area(item, ring, w.Difference(w.Difference(shape, house), above)))
+				x := w.area(item, ring, w.Difference(w.Difference(shape, house), above))
+				if e.Type == ParkingType {
+					x.Marks = w.bays(w.at(e.Outline), Number(e.Props["site.bays"]))
+					if e.Props["site.bays"] != nil && x.Marks == nil {
+						w.skip(e.ID, "spaces_impossible", e.ID)
+					}
+				}
+				out.Areas = append(out.Areas, x)
 			}
 			above = w.Union(above, shape)
 		}
@@ -294,7 +309,56 @@ func (w *work) barrier(e *building.Element, item SiteItem) *Barrier {
 	return result
 }
 
+// maxBays is how many spaces a row can have, as in the registry.
+const maxBays = 200
+
+// Bays is the number of parking spaces of an area, 0 when nobody can tell.
+func (a *SiteArea) Bays() int { return max(len(a.Marks)-1, 0) }
+
+// bays are the lines between the spaces of a row. The first side of the outline runs along the row.
+func (w *work) bays(ring plane.Ring, count float64) [][2]Point3 {
+	if len(ring) != 4 || count < 1 || count > maxBays || count != math.Floor(count) {
+		return nil
+	}
+	var marks [][2]Point3
+	for i := range int(count) + 1 {
+		share := float64(i) / count
+		between := func(a, b Point2) Point2 { return a.Add(share, b.Sub(a)) }
+		ends := w.onTerrain(plane.Ring{between(ring[0], ring[1]), between(ring[3], ring[2])})
+		marks = append(marks, [2]Point3(ends))
+	}
+	return marks
+}
+
+// fromTemplate stands with its middle on its point. Its front looks towards the other point, without one to the side
+// from which the building is drawn at the bottom of a plan.
+func (w *work) fromTemplate(e *building.Element, item SiteItem) *SiteObject {
+	size, sizes, key := w.templated(e)
+	if key == "" {
+		return nil
+	}
+	at, front := w.xy[e.At], Point2{0, -1}
+	if e.Towards != "" && plane.Dist(at, w.xy[e.Towards]) >= 1 {
+		front = plane.Unit(at, w.xy[e.Towards])
+	}
+	u := vector4(Point2{front[1], -front[0]})
+	half := Point2{size[0] / 2, size[1] / 2}
+	ring := counterClockwise(plane.Rectangle(at, u, front, [2]float64{-half[0], half[0]}, [2]float64{-half[1], half[1]}))
+	z := w.terrainZ(at)
+	result := &SiteObject{
+		SiteItem: item, Position: at.Add(-half[1], front).At(z).Round(), Size: size, SizeProvenance: sizes, Solids: []Solid{},
+		Object: key, Direction: &u,
+	}
+	for _, p := range ring {
+		result.Ring = append(result.Ring, p.At(z).Round())
+	}
+	return result
+}
+
 func (w *work) standing(e *building.Element, item SiteItem) *SiteObject {
+	if e.Object != "" {
+		return w.fromTemplate(e, item)
+	}
 	at := w.xy[e.At]
 	usual := w.b.Registry.Size(e.Type)
 	params := [3]string{"width", "depth", "height"}
@@ -589,7 +653,7 @@ func (w *work) siteBox() {
 		b.addSolids(x.Solids)
 	}
 	for _, x := range s.Objects {
-		b.addSolids(x.Solids)
+		b.addSolids(w.out.SolidsOf(x))
 		if x.Type == TreeType {
 			p, half := x.Position, x.Size[0]/2
 			b.add([]Point3{{p[0] - half, p[1] - half, p[2]}, {p[0] + half, p[1] + half, p[2] + x.Size[2]}})

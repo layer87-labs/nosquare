@@ -31,6 +31,7 @@ nosquare view nosquare/examples/detached-house        # opens your browser
 - **It computes the shape from what you measured.** Nobody draws walls. Every dimension carries its margin of error.
 - **It notices mistakes while you still hold the laser.** Swap two digits, and it names the value it suspects.
 - **It knows where the lines run.** Click a washbasin and see which valves shut it off. Before you dig, ask what is recorded there and how deep.
+- **It lets you plan.** Draw new cables, pipes and devices into the measured house, and get the lengths and the material before anything is built.
 - **It prints.** Floor plans, sections and pipe plans to scale, a list of quantities, and the sheet for the door of your fuse box.
 
 | Floor plan with dimensions | Sheet for the fuse box |
@@ -80,7 +81,7 @@ What the AI reads goes to whoever runs that AI. Nosquare itself contains none, a
 - **Accuracy is tested on computed houses only.** Corners within a room are typically right to a few millimetres with a laser that is good to 3 mm ([study](docs/reports/phase-0.md)). No real house has been compared with an independent survey yet.
 - **It does not replace people who are liable.** The drawings are no permit documents, and the program does not know which wall carries the house.
 - **An empty wall can mean that nobody looked.** Use a detector before you drill, and dig by hand near lines.
-- **Missing:** drawing walls with a mouse, import of laser scans, pipes and cables in the IFC file, languages other than English and German.
+- **Missing:** drawing walls with a mouse, import of laser scans, sizing of planned lines, pipes and cables in the IFC file, languages other than English and German.
 
 More under [limits](site/src/content/docs/guide/limits.md).
 

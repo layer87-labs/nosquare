@@ -38,6 +38,7 @@ type Request struct {
 	Section   *[2][2]float64 // where section A runs instead of the places chosen for the building
 	Furniture bool           // plans of storeys and rooms show free objects
 	Show      string         // House or Plot; empty: a site plan shows the plot, everything else the house alone
+	Planned   bool           // planned lines and devices are drawn too, dash-dotted
 }
 
 type job func(*Model) (*drawing, error)
@@ -97,7 +98,7 @@ func (m *Model) jobs(r Request) ([]job, error) {
 	var result []job
 	add := func(draw func(*Model) *drawing) {
 		result = append(result, func(m *Model) (*drawing, error) {
-			m.around = r.Show == Plot
+			m.around, m.planned = r.Show == Plot, r.Planned
 			return draw(m), nil
 		})
 	}

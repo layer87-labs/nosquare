@@ -1,0 +1,30 @@
+system: {id: "sys-barrier", type: "elec:circuit", name: "Barrier", names: {de: "Schranke"}, source: "n-main-board"}
+nodes:
+  - id: "n-barrier"
+    type: "elec:gate_drive"
+    name: "Barrier drive"
+    names: {de: "Schrankenantrieb"}
+    placement: {host: {point: "p-barrier-drive"}}
+    ports: [{id: "in", role: "in"}]
+segments:
+  - id: "g-barrier"
+    type: "elec:cable"
+    from: "n-main-board/out-6"
+    to: "n-barrier/in"
+    route:
+      - {via: "p-campus-1"}
+      - {via: "p-campus-2"}
+      - {via: "p-campus-3"}
+      - {via: "p-campus-4"}
+      - {via: "p-campus-5"}
+      - {via: "p-campus-6"}
+      - {via: "p-power-out"}
+      - {via: "p-power-1"}
+      - {via: "p-light-10"}
+      - {via: "p-light-turn"}
+      - {via: "p-light-1"}
+      - {via: "p-light-2"}
+      - {via: "p-light-3"}
+      - {via: "p-light-4"}
+      - {via: "p-barrier-turn"}
+    props: {elec.cable: "NYY-J 3x2.5", core.size: [14]}

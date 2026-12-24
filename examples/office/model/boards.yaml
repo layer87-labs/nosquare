@@ -1,0 +1,880 @@
+boards:
+  - node: "n-main-board"
+    rows: 2
+    modules: 24
+    date: "2026-12-10"
+    note: "Invented example."
+    devices:
+      - id: "dev-main-q1"
+        kind: "main_switch"
+        label: "Q1"
+        row: 1
+        slot: 1
+        width: 9
+        poles: 3
+        rating: 400
+        phases: ["L1", "L2", "L3"]
+        state: "known"
+      - id: "dev-main-f1"
+        kind: "breaker"
+        label: "F1"
+        text: "Charging board"
+        row: 1
+        slot: 10
+        width: 6
+        poles: 3
+        rating: 125
+        characteristic: "C"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-main-q1"
+        circuits: ["sys-charging-supply"]
+        state: "known"
+      - id: "dev-main-q2"
+        kind: "rcd"
+        label: "Q2"
+        text: "Outside"
+        row: 2
+        slot: 1
+        width: 4
+        poles: 3
+        neutral: true
+        rating: 40
+        residual_ma: 30
+        residual_type: "A"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-main-q1"
+        state: "known"
+      - id: "dev-main-f2"
+        kind: "breaker"
+        label: "F2"
+        text: "Path lights"
+        row: 2
+        slot: 5
+        width: 3
+        poles: 3
+        rating: 10
+        characteristic: "C"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-main-q2"
+        circuits: ["sys-campus-lights"]
+        state: "known"
+      - id: "dev-main-f3"
+        kind: "breaker"
+        label: "F3"
+        text: "Barrier"
+        row: 2
+        slot: 8
+        width: 1
+        poles: 1
+        rating: 16
+        characteristic: "C"
+        phases: ["L1"]
+        fed_by: "dev-main-q2"
+        circuits: ["sys-barrier"]
+        state: "known"
+      - id: "dev-main-f4"
+        kind: "breaker"
+        label: "F4"
+        text: "Floors W"
+        row: 2
+        slot: 9
+        width: 6
+        poles: 3
+        rating: 160
+        characteristic: "C"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-main-q1"
+        state: "known"
+      - id: "dev-main-f5"
+        kind: "breaker"
+        label: "F5"
+        text: "Floors E"
+        row: 2
+        slot: 15
+        width: 6
+        poles: 3
+        rating: 160
+        characteristic: "C"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-main-q1"
+        state: "known"
+  - node: "n-board-e-0"
+    rows: 2
+    modules: 12
+    fed_by: "dev-main-f5"
+    date: "2026-12-10"
+    devices:
+      - id: "dev-e-0-q1"
+        kind: "main_switch"
+        label: "Q1"
+        row: 1
+        slot: 1
+        width: 3
+        poles: 3
+        rating: 63
+        phases: ["L1", "L2", "L3"]
+        state: "known"
+      - id: "dev-e-0-q2"
+        kind: "rcd"
+        label: "Q2"
+        row: 1
+        slot: 4
+        width: 4
+        poles: 3
+        neutral: true
+        rating: 63
+        residual_ma: 30
+        residual_type: "A"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-e-0-q1"
+        state: "known"
+      - id: "dev-e-0-f1"
+        kind: "breaker"
+        label: "F1"
+        row: 2
+        slot: 1
+        width: 3
+        poles: 3
+        rating: 16
+        characteristic: "B"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-e-0-q2"
+        circuits: ["sys-floor-boxes-e-0"]
+        state: "known"
+      - id: "dev-e-0-f2"
+        kind: "breaker"
+        label: "F2"
+        row: 2
+        slot: 4
+        width: 1
+        poles: 1
+        rating: 10
+        characteristic: "B"
+        phases: ["L3"]
+        fed_by: "dev-e-0-q2"
+        circuits: ["sys-lights-north-e-0"]
+        state: "known"
+      - id: "dev-e-0-f3"
+        kind: "breaker"
+        label: "F3"
+        row: 2
+        slot: 5
+        width: 1
+        poles: 1
+        rating: 10
+        characteristic: "B"
+        phases: ["L1"]
+        fed_by: "dev-e-0-q2"
+        circuits: ["sys-lights-open-e-0"]
+        state: "known"
+      - id: "dev-e-0-f4"
+        kind: "breaker"
+        label: "F4"
+        row: 2
+        slot: 6
+        width: 1
+        poles: 1
+        rating: 10
+        characteristic: "B"
+        phases: ["L2"]
+        fed_by: "dev-e-0-q2"
+        circuits: ["sys-lights-south-e-0"]
+        state: "known"
+      - id: "dev-e-0-f5"
+        kind: "breaker"
+        label: "F5"
+        row: 2
+        slot: 7
+        width: 3
+        poles: 3
+        rating: 16
+        characteristic: "B"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-e-0-q2"
+        circuits: ["sys-sockets-north-e-0"]
+        state: "known"
+      - id: "dev-e-0-f6"
+        kind: "breaker"
+        label: "F6"
+        row: 2
+        slot: 10
+        width: 3
+        poles: 3
+        rating: 16
+        characteristic: "B"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-e-0-q2"
+        circuits: ["sys-sockets-south-e-0"]
+        state: "known"
+  - node: "n-board-e-1"
+    rows: 2
+    modules: 12
+    fed_by: "dev-main-f5"
+    date: "2026-12-10"
+    devices:
+      - id: "dev-e-1-q1"
+        kind: "main_switch"
+        label: "Q1"
+        row: 1
+        slot: 1
+        width: 3
+        poles: 3
+        rating: 63
+        phases: ["L1", "L2", "L3"]
+        state: "known"
+      - id: "dev-e-1-q2"
+        kind: "rcd"
+        label: "Q2"
+        row: 1
+        slot: 4
+        width: 4
+        poles: 3
+        neutral: true
+        rating: 63
+        residual_ma: 30
+        residual_type: "A"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-e-1-q1"
+        state: "known"
+      - id: "dev-e-1-f1"
+        kind: "breaker"
+        label: "F1"
+        row: 2
+        slot: 1
+        width: 3
+        poles: 3
+        rating: 16
+        characteristic: "B"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-e-1-q2"
+        circuits: ["sys-floor-boxes-e-1"]
+        state: "known"
+      - id: "dev-e-1-f2"
+        kind: "breaker"
+        label: "F2"
+        row: 2
+        slot: 4
+        width: 1
+        poles: 1
+        rating: 10
+        characteristic: "B"
+        phases: ["L3"]
+        fed_by: "dev-e-1-q2"
+        circuits: ["sys-lights-north-e-1"]
+        state: "known"
+      - id: "dev-e-1-f3"
+        kind: "breaker"
+        label: "F3"
+        row: 2
+        slot: 5
+        width: 1
+        poles: 1
+        rating: 10
+        characteristic: "B"
+        phases: ["L1"]
+        fed_by: "dev-e-1-q2"
+        circuits: ["sys-lights-open-e-1"]
+        state: "known"
+      - id: "dev-e-1-f4"
+        kind: "breaker"
+        label: "F4"
+        row: 2
+        slot: 6
+        width: 1
+        poles: 1
+        rating: 10
+        characteristic: "B"
+        phases: ["L2"]
+        fed_by: "dev-e-1-q2"
+        circuits: ["sys-lights-south-e-1"]
+        state: "known"
+      - id: "dev-e-1-f5"
+        kind: "breaker"
+        label: "F5"
+        row: 2
+        slot: 7
+        width: 3
+        poles: 3
+        rating: 16
+        characteristic: "B"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-e-1-q2"
+        circuits: ["sys-sockets-north-e-1"]
+        state: "known"
+      - id: "dev-e-1-f6"
+        kind: "breaker"
+        label: "F6"
+        row: 2
+        slot: 10
+        width: 3
+        poles: 3
+        rating: 16
+        characteristic: "B"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-e-1-q2"
+        circuits: ["sys-sockets-south-e-1"]
+        state: "known"
+  - node: "n-board-e-2"
+    rows: 2
+    modules: 12
+    fed_by: "dev-main-f5"
+    date: "2026-12-10"
+    devices:
+      - id: "dev-e-2-q1"
+        kind: "main_switch"
+        label: "Q1"
+        row: 1
+        slot: 1
+        width: 3
+        poles: 3
+        rating: 63
+        phases: ["L1", "L2", "L3"]
+        state: "known"
+      - id: "dev-e-2-q2"
+        kind: "rcd"
+        label: "Q2"
+        row: 1
+        slot: 4
+        width: 4
+        poles: 3
+        neutral: true
+        rating: 63
+        residual_ma: 30
+        residual_type: "A"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-e-2-q1"
+        state: "known"
+      - id: "dev-e-2-f1"
+        kind: "breaker"
+        label: "F1"
+        row: 2
+        slot: 1
+        width: 1
+        poles: 1
+        rating: 10
+        characteristic: "B"
+        phases: ["L2"]
+        fed_by: "dev-e-2-q2"
+        circuits: ["sys-lights-north-e-2"]
+        state: "known"
+      - id: "dev-e-2-f2"
+        kind: "breaker"
+        label: "F2"
+        row: 2
+        slot: 2
+        width: 1
+        poles: 1
+        rating: 10
+        characteristic: "B"
+        phases: ["L3"]
+        fed_by: "dev-e-2-q2"
+        circuits: ["sys-lights-south-e-2"]
+        state: "known"
+      - id: "dev-e-2-f3"
+        kind: "breaker"
+        label: "F3"
+        row: 2
+        slot: 3
+        width: 3
+        poles: 3
+        rating: 16
+        characteristic: "B"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-e-2-q2"
+        circuits: ["sys-sockets-north-e-2"]
+        state: "known"
+      - id: "dev-e-2-f4"
+        kind: "breaker"
+        label: "F4"
+        row: 2
+        slot: 6
+        width: 3
+        poles: 3
+        rating: 16
+        characteristic: "B"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-e-2-q2"
+        circuits: ["sys-sockets-south-e-2"]
+        state: "known"
+  - node: "n-board-w-0"
+    rows: 2
+    modules: 12
+    fed_by: "dev-main-f4"
+    date: "2026-12-10"
+    devices:
+      - id: "dev-w-0-q1"
+        kind: "main_switch"
+        label: "Q1"
+        row: 1
+        slot: 1
+        width: 3
+        poles: 3
+        rating: 63
+        phases: ["L1", "L2", "L3"]
+        state: "known"
+      - id: "dev-w-0-q2"
+        kind: "rcd"
+        label: "Q2"
+        row: 1
+        slot: 4
+        width: 4
+        poles: 3
+        neutral: true
+        rating: 63
+        residual_ma: 30
+        residual_type: "A"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-w-0-q1"
+        state: "known"
+      - id: "dev-w-0-f1"
+        kind: "breaker"
+        label: "F1"
+        row: 2
+        slot: 1
+        width: 3
+        poles: 3
+        rating: 16
+        characteristic: "B"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-w-0-q2"
+        circuits: ["sys-floor-boxes-w-0"]
+        state: "known"
+      - id: "dev-w-0-f2"
+        kind: "breaker"
+        label: "F2"
+        row: 2
+        slot: 4
+        width: 1
+        poles: 1
+        rating: 10
+        characteristic: "B"
+        phases: ["L3"]
+        fed_by: "dev-w-0-q2"
+        circuits: ["sys-lights-north-w-0"]
+        state: "known"
+      - id: "dev-w-0-f3"
+        kind: "breaker"
+        label: "F3"
+        row: 2
+        slot: 5
+        width: 1
+        poles: 1
+        rating: 10
+        characteristic: "B"
+        phases: ["L1"]
+        fed_by: "dev-w-0-q2"
+        circuits: ["sys-lights-open-w-0"]
+        state: "known"
+      - id: "dev-w-0-f4"
+        kind: "breaker"
+        label: "F4"
+        row: 2
+        slot: 6
+        width: 1
+        poles: 1
+        rating: 10
+        characteristic: "B"
+        phases: ["L2"]
+        fed_by: "dev-w-0-q2"
+        circuits: ["sys-lights-south-w-0"]
+        state: "known"
+      - id: "dev-w-0-f5"
+        kind: "breaker"
+        label: "F5"
+        row: 2
+        slot: 7
+        width: 3
+        poles: 3
+        rating: 16
+        characteristic: "B"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-w-0-q2"
+        circuits: ["sys-sockets-north-w-0"]
+        state: "known"
+      - id: "dev-w-0-f6"
+        kind: "breaker"
+        label: "F6"
+        row: 2
+        slot: 10
+        width: 3
+        poles: 3
+        rating: 16
+        characteristic: "B"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-w-0-q2"
+        circuits: ["sys-sockets-south-w-0"]
+        state: "known"
+  - node: "n-board-w-1"
+    rows: 2
+    modules: 12
+    fed_by: "dev-main-f4"
+    date: "2026-12-10"
+    devices:
+      - id: "dev-w-1-q1"
+        kind: "main_switch"
+        label: "Q1"
+        row: 1
+        slot: 1
+        width: 3
+        poles: 3
+        rating: 63
+        phases: ["L1", "L2", "L3"]
+        state: "known"
+      - id: "dev-w-1-q2"
+        kind: "rcd"
+        label: "Q2"
+        row: 1
+        slot: 4
+        width: 4
+        poles: 3
+        neutral: true
+        rating: 63
+        residual_ma: 30
+        residual_type: "A"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-w-1-q1"
+        state: "known"
+      - id: "dev-w-1-f1"
+        kind: "breaker"
+        label: "F1"
+        row: 2
+        slot: 1
+        width: 3
+        poles: 3
+        rating: 16
+        characteristic: "B"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-w-1-q2"
+        circuits: ["sys-floor-boxes-w-1"]
+        state: "known"
+      - id: "dev-w-1-f2"
+        kind: "breaker"
+        label: "F2"
+        row: 2
+        slot: 4
+        width: 1
+        poles: 1
+        rating: 10
+        characteristic: "B"
+        phases: ["L3"]
+        fed_by: "dev-w-1-q2"
+        circuits: ["sys-lights-north-w-1"]
+        state: "known"
+      - id: "dev-w-1-f3"
+        kind: "breaker"
+        label: "F3"
+        row: 2
+        slot: 5
+        width: 1
+        poles: 1
+        rating: 10
+        characteristic: "B"
+        phases: ["L1"]
+        fed_by: "dev-w-1-q2"
+        circuits: ["sys-lights-open-w-1"]
+        state: "known"
+      - id: "dev-w-1-f4"
+        kind: "breaker"
+        label: "F4"
+        row: 2
+        slot: 6
+        width: 1
+        poles: 1
+        rating: 10
+        characteristic: "B"
+        phases: ["L2"]
+        fed_by: "dev-w-1-q2"
+        circuits: ["sys-lights-south-w-1"]
+        state: "known"
+      - id: "dev-w-1-f5"
+        kind: "breaker"
+        label: "F5"
+        row: 2
+        slot: 7
+        width: 3
+        poles: 3
+        rating: 16
+        characteristic: "B"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-w-1-q2"
+        circuits: ["sys-sockets-north-w-1"]
+        state: "known"
+      - id: "dev-w-1-f6"
+        kind: "breaker"
+        label: "F6"
+        row: 2
+        slot: 10
+        width: 3
+        poles: 3
+        rating: 16
+        characteristic: "B"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-w-1-q2"
+        circuits: ["sys-sockets-south-w-1"]
+        state: "known"
+  - node: "n-board-w-2"
+    rows: 2
+    modules: 12
+    fed_by: "dev-main-f4"
+    date: "2026-12-10"
+    devices:
+      - id: "dev-w-2-q1"
+        kind: "main_switch"
+        label: "Q1"
+        row: 1
+        slot: 1
+        width: 3
+        poles: 3
+        rating: 63
+        phases: ["L1", "L2", "L3"]
+        state: "known"
+      - id: "dev-w-2-q2"
+        kind: "rcd"
+        label: "Q2"
+        row: 1
+        slot: 4
+        width: 4
+        poles: 3
+        neutral: true
+        rating: 63
+        residual_ma: 30
+        residual_type: "A"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-w-2-q1"
+        state: "known"
+      - id: "dev-w-2-f1"
+        kind: "breaker"
+        label: "F1"
+        row: 2
+        slot: 1
+        width: 3
+        poles: 3
+        rating: 16
+        characteristic: "B"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-w-2-q2"
+        circuits: ["sys-floor-boxes-w-2"]
+        state: "known"
+      - id: "dev-w-2-f2"
+        kind: "breaker"
+        label: "F2"
+        row: 2
+        slot: 4
+        width: 1
+        poles: 1
+        rating: 10
+        characteristic: "B"
+        phases: ["L3"]
+        fed_by: "dev-w-2-q2"
+        circuits: ["sys-lights-north-w-2"]
+        state: "known"
+      - id: "dev-w-2-f3"
+        kind: "breaker"
+        label: "F3"
+        row: 2
+        slot: 5
+        width: 1
+        poles: 1
+        rating: 10
+        characteristic: "B"
+        phases: ["L1"]
+        fed_by: "dev-w-2-q2"
+        circuits: ["sys-lights-open-w-2"]
+        state: "known"
+      - id: "dev-w-2-f4"
+        kind: "breaker"
+        label: "F4"
+        row: 2
+        slot: 6
+        width: 1
+        poles: 1
+        rating: 10
+        characteristic: "B"
+        phases: ["L2"]
+        fed_by: "dev-w-2-q2"
+        circuits: ["sys-lights-south-w-2"]
+        state: "known"
+      - id: "dev-w-2-f5"
+        kind: "breaker"
+        label: "F5"
+        row: 2
+        slot: 7
+        width: 3
+        poles: 3
+        rating: 16
+        characteristic: "B"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-w-2-q2"
+        circuits: ["sys-sockets-north-w-2"]
+        state: "known"
+      - id: "dev-w-2-f6"
+        kind: "breaker"
+        label: "F6"
+        row: 2
+        slot: 10
+        width: 3
+        poles: 3
+        rating: 16
+        characteristic: "B"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-w-2-q2"
+        circuits: ["sys-sockets-south-w-2"]
+        state: "known"
+  - node: "n-charge-board"
+    rows: 5
+    modules: 24
+    fed_by: "dev-main-f1"
+    date: "2026-12-10"
+    note: "Load management keeps all posts together at 125 A. Rows 4 and 5 have room for the planned posts 5 to 7."
+    devices:
+      - id: "dev-charge-q0"
+        kind: "main_switch"
+        label: "Q0"
+        row: 1
+        slot: 1
+        width: 6
+        poles: 3
+        rating: 160
+        phases: ["L1", "L2", "L3"]
+        state: "known"
+      - id: "dev-charge-f0"
+        kind: "surge_protection"
+        label: "F0"
+        row: 1
+        slot: 7
+        width: 4
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-charge-q0"
+        state: "known"
+      - id: "dev-charge-p1"
+        kind: "meter"
+        label: "P1"
+        text: "All charging posts"
+        row: 1
+        slot: 11
+        width: 4
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-charge-q0"
+        state: "known"
+      - id: "dev-charge-a1"
+        kind: "rail_device"
+        label: "A1"
+        text: "Load management"
+        row: 1
+        slot: 15
+        width: 6
+        state: "known"
+      - id: "dev-charge-q1"
+        kind: "rcd"
+        label: "Q1"
+        row: 2
+        slot: 1
+        width: 4
+        poles: 3
+        neutral: true
+        rating: 40
+        residual_ma: 30
+        residual_type: "B"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-charge-q0"
+        state: "known"
+      - id: "dev-charge-f1"
+        kind: "breaker"
+        label: "F1"
+        text: "Charging post 1"
+        row: 2
+        slot: 5
+        width: 3
+        poles: 3
+        rating: 32
+        characteristic: "C"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-charge-q1"
+        circuits: ["sys-charging-1"]
+        state: "known"
+      - id: "dev-charge-q2"
+        kind: "rcd"
+        label: "Q2"
+        row: 2
+        slot: 13
+        width: 4
+        poles: 3
+        neutral: true
+        rating: 40
+        residual_ma: 30
+        residual_type: "B"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-charge-q0"
+        state: "known"
+      - id: "dev-charge-f2"
+        kind: "breaker"
+        label: "F2"
+        text: "Charging post 2"
+        row: 2
+        slot: 17
+        width: 3
+        poles: 3
+        rating: 32
+        characteristic: "C"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-charge-q2"
+        circuits: ["sys-charging-2"]
+        state: "known"
+      - id: "dev-charge-q3"
+        kind: "rcd"
+        label: "Q3"
+        row: 3
+        slot: 1
+        width: 4
+        poles: 3
+        neutral: true
+        rating: 40
+        residual_ma: 30
+        residual_type: "B"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-charge-q0"
+        state: "known"
+      - id: "dev-charge-f3"
+        kind: "breaker"
+        label: "F3"
+        text: "Charging post 3"
+        row: 3
+        slot: 5
+        width: 3
+        poles: 3
+        rating: 32
+        characteristic: "C"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-charge-q3"
+        circuits: ["sys-charging-3"]
+        state: "known"
+      - id: "dev-charge-q4"
+        kind: "rcd"
+        label: "Q4"
+        row: 3
+        slot: 13
+        width: 4
+        poles: 3
+        neutral: true
+        rating: 40
+        residual_ma: 30
+        residual_type: "B"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-charge-q0"
+        state: "known"
+      - id: "dev-charge-f4"
+        kind: "breaker"
+        label: "F4"
+        text: "Charging post 4"
+        row: 3
+        slot: 17
+        width: 3
+        poles: 3
+        rating: 32
+        characteristic: "C"
+        phases: ["L1", "L2", "L3"]
+        fed_by: "dev-charge-q4"
+        circuits: ["sys-charging-4"]
+        state: "known"
+      - {id: "dev-charge-free-1", kind: "free", row: 4, slot: 1, width: 24, state: "known"}
+      - {id: "dev-charge-free-2", kind: "free", row: 5, slot: 1, width: 24, state: "known"}

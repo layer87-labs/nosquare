@@ -1,0 +1,40 @@
+object:
+  name: "Bicycle stand"
+  names: {de: "Fahrradständer"}
+  type: "site:bicycle_stand"
+  note: "A row of hoops to lean bicycles on; with a roof when roof is more than 0"
+params:
+  - {name: "width", default: 4000, min: 100, max: 30000}
+  - {name: "depth", default: 2000, min: 500, max: 5000}
+  - {name: "height", default: 850, min: 400, max: 4000}
+  - {name: "hoops", default: 5, min: 1, max: 40}
+  - {name: "hoop", default: 850, min: 400, max: 1200}
+  - {name: "roof", default: 0, min: 0, max: 1}
+colors: {hoops: "metal", posts: "dark_grey", roof: "light_grey"}
+parts:
+  - name: "upright"
+    shape: "cylinder"
+    at: ["width / hoops / 2", "depth / 2 - 350", 0]
+    radius: 24
+    length: "hoop - 24"
+    color: "hoops"
+    repeat: [{count: 2, step: [0, 700, 0]}, {count: "hoops", step: ["width / hoops", 0, 0]}]
+  - name: "top"
+    shape: "tube"
+    at: ["width / hoops / 2", "depth / 2 - 374", "hoop - 24"]
+    to: ["width / hoops / 2", "depth / 2 + 374", "hoop - 24"]
+    radius: 24
+    color: "hoops"
+    repeat: [{count: "hoops", step: ["width / hoops", 0, 0]}]
+  - name: "post"
+    shape: "box"
+    at: [60, 60, 0]
+    size: ["80 * roof", 80, "height - 120"]
+    color: "posts"
+    repeat: [{count: 2, step: ["width - 200", 0, 0]}, {count: 2, step: [0, "depth - 200", 0]}]
+  - name: "roof"
+    shape: "board"
+    at: [0, 0, "height - 120"]
+    size: ["width * roof", "depth"]
+    thickness: 120
+    color: "roof"

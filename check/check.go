@@ -123,6 +123,7 @@ var rules = map[string]struct {
 	"plot_point_ambiguous":       {Undetermined, "two places fit the measurements; a third distance tells which"},
 	"plot_height_loose":          {Undetermined, "its height is not connected to the house"},
 	"terrain_too_detailed":       {Undetermined, "has too many points for a surface; the terrain is left out"},
+	"spaces_impossible":          {Undetermined, "has no parking spaces: a row needs an outline of four points and a whole number of spaces from 1 to 200"},
 	"area_impossible":            {Contradiction, "its outline crosses itself: a measurement or the order of the points is wrong"},
 	"boundary_impossible":        {Contradiction, "the boundary crosses itself: a measurement or the order of the points is wrong"},
 	"reference_not_convertible":  {Undetermined, "raw dimension cannot be converted: plaster thickness is unknown"},
@@ -135,6 +136,11 @@ var rules = map[string]struct {
 	"line_shallow":               {Anomaly, "lies %s mm deep at its shallowest known point; the model of the plot asks for %s mm"},
 	"line_near_tree":             {Anomaly, "passes the tree at %s mm; the model of the plot asks for %s mm"},
 	"line_under_planned":         {Anomaly, "something is planned where this line lies: look before digging"},
+	"planned_crosses_line":       {Anomaly, "the planned line crosses a line that is there: look before drilling or digging"},
+	"planned_near_line":          {Anomaly, "the planned line comes within %s mm of a line that is there"},
+	"planned_at_opening":         {Anomaly, "the planned line runs through a window, door or passage"},
+	"planned_at_member":          {Anomaly, "the planned line runs through a structural member"},
+	"planned_under_tree":         {Anomaly, "the planned line passes %s mm from a tree, under its crown"},
 	"lawn_dry":                   {Anomaly, "%s of %s m² are reached by no sprinkler"},
 	"zone_flow":                  {Anomaly, "the devices behind this valve use %s l/min together, %s l/min arrive"},
 	"open_question":              {Question, "%s"},
@@ -205,6 +211,7 @@ func Run(ctx context.Context, b *building.Building, r *geometry.Result, stored s
 	c.slabs()
 	c.ground()
 	c.boards()
+	c.planned()
 	for name, t := range c.g.Types {
 		if !t.Registered {
 			c.add(newFinding("unregistered_type", []string{name}))

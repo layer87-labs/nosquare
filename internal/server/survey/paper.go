@@ -72,6 +72,7 @@ type DrawArgs struct {
 	Storey    string `json:"storey,omitempty" jsonschema:"only this storey, for plans"`
 	Furniture bool   `json:"furniture,omitempty" jsonschema:"show furniture and other free objects"`
 	Plot      bool   `json:"plot,omitempty" jsonschema:"floor plans, sections and elevations show the plot around the house too"`
+	Planned   bool   `json:"planned,omitempty" jsonschema:"also draw planned lines and devices"`
 }
 
 // Known fills in the default, and drops a storey where it has no meaning.
@@ -545,7 +546,7 @@ func (j *job) drawing(ctx context.Context, now *state) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	request := draw.Request{Types: []string{args.Type}, Storey: args.Storey, Furniture: args.Furniture}
+	request := draw.Request{Types: []string{args.Type}, Storey: args.Storey, Furniture: args.Furniture, Planned: args.Planned}
 	if args.Plot {
 		request.Show = draw.Plot
 	}

@@ -45,6 +45,6 @@
  "systems": [],
  "types": {"core:room": {"category": "room", "color": null, "ifc": "IfcSpace", "layer": "core:room", "names": {"de": "Raum", "en": "Room"}, "registered": true, "symbol": "core:room"}},
  "units": {"angle": "deg", "area": "m2", "length": "mm", "volume": "m3"},
- "version": "1.5",
+ "version": "1.6",
  "walls": []
 }
