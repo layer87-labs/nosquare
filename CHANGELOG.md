@@ -4,6 +4,8 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ## Unreleased
 
+- Try where furniture could stand: tell your AI client to put the bed on the left and the wardrobe on the right, and it tries that without storing anything (`try_arrangement`). It learns what overlaps, how far a door still opens, which socket or radiator lies behind something and how wide the ways are, with measures. What cannot be said because nobody knows a size is named. The one you like is stored after your yes and can be undone. A building of one room is enough.
+- A new template `box` stands for any piece of furniture of which only width, depth and height are known.
 - Fixed: a storey whose height nobody has measured stopped every drawing ("has no elevation") as soon as a rafter or anything else belonged to it, and lines and parts of other storeys were counted to it. Everything else is drawn now, and the drawings name the storey and the stairs that lead to it.
 - Fixed: on such a storey, cables and pipes stay on their own floor, also on the planning page and in the 3D view. Drawings say how many lines of a circuit or network are missing and do not count their length. A planned line up to such a storey has no length in the material list, because nobody knows it. The 3D view no longer cuts the storey below away.
 - New furniture: a desk, a fridge and a chest of drawers. `nosquare object list` and AI clients offer them.

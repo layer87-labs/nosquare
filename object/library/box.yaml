@@ -1,0 +1,8 @@
+object: {name: "Box", names: {de: "Kasten"}, type: "core:object", note: "Anything of which only the outside is known"}
+params:
+  - {name: "width", default: 800, min: 20, max: 8000}
+  - {name: "depth", default: 500, min: 20, max: 5000}
+  - {name: "height", default: 800, min: 20, max: 4000}
+colors: {body: "light_wood"}
+parts:
+  - {name: "body", shape: "box", size: ["width", "depth", "height"], color: "body"}

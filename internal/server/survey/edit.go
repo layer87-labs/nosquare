@@ -60,7 +60,7 @@ type EditArgs struct {
 
 // Operation is one step.
 type Operation struct {
-	Op string `json:"op" jsonschema:"add, set, remove, place, set_properties, save_template or add_fixture"`
+	Op string `json:"op" jsonschema:"add, set, remove, place, arrange, set_properties, save_template or add_fixture"`
 	// Kind is one of Kinds.
 	Kind    string         `json:"kind,omitempty" jsonschema:"building, storey, room, wall, opening, point, element, node, segment, control, system, build_up or axis"`
 	ID      string         `json:"id,omitempty" jsonschema:"object to change, or the name of a template"`
@@ -68,6 +68,7 @@ type Operation struct {
 	Values  map[string]any `json:"values,omitempty" jsonschema:"add: the whole object as read_model part=schema describes it, with its id, and for a system id, type and name, e.g. sys-kitchen, elec:circuit, Kitchen, before the nodes and segments that go into it; set: a JSON merge patch, so objects are merged, lists and values replaced, and null removes; set_properties: known or own properties such as glazing or my.paint, null for not known; save_template: the template as guide chapter objects describes it, its name as id"`
 	Place   *Place         `json:"place,omitempty" jsonschema:"place: a free object such as a shelf, a table or a bench, made from a template; with id: change the object that is there"`
 	Source  string         `json:"source,omitempty" jsonschema:"set_properties: survey (seen or measured), plan, statement (somebody said so; default) or assumption"`
+	Arrange *Arrangement   `json:"arrange,omitempty" jsonschema:"arrange: stores what try_arrangement has shown, with the same room, pieces and without"`
 	Fixture *Fixture       `json:"fixture,omitempty" jsonschema:"add_fixture: a thing that stands against a wall, such as a chimney, a shelf or a kitchen unit"`
 }
 
@@ -94,6 +95,7 @@ type step struct {
 	Place            *Place
 	Source           string
 	Fixture          *Fixture
+	Arrange          *Arrangement
 }
 
 // Place puts a free object into a room. Lengths are texts as people give them: 2400, 240cm, 2.4m, with ~ in front when
@@ -142,6 +144,8 @@ func (j *job) edit(ctx context.Context, now *state) (*Result, error) {
 			err = j.addFixture(ctx, e, s.Fixture)
 		case "place":
 			err = j.place(ctx, e, s.ID, s.Place)
+		case "arrange":
+			err = j.storeArrangement(ctx, e, s.Arrange)
 		case "set_properties":
 			err = j.setProperties(ctx, e, s)
 		case "save_template":
@@ -280,7 +284,7 @@ func (e *editor) step(s step) error {
 		e.dirty[path] = true
 		return nil
 	}
-	return fault.New(fault.Usage, "", "op has to be add, set, remove, place, set_properties, save_template or add_fixture")
+	return fault.New(fault.Usage, "", "op has to be add, set, remove, place, arrange, set_properties, save_template or add_fixture")
 }
 
 func (e *editor) set(kind, id string, values *canon.Node) error {
@@ -500,6 +504,7 @@ func (j *job) placing(ctx context.Context, e *editor, change func(*survey.Catalo
 	if err != nil {
 		return err
 	}
+	catalogue.Derived = derived
 	if err := change(catalogue, store); err != nil {
 		return err
 	}
@@ -1161,7 +1166,7 @@ var commandTools = map[string]string{
 func guide(chapter string) (any, bool, error) {
 	data, err := fs.ReadFile(skill.Files, "nosquare/"+cmp.Or(chapter, "SKILL")+".md")
 	if err != nil {
-		return nil, true, fault.New(fault.Usage, "id", "the chapters are SKILL, topology, values, findings, heights, obstacles, objects, plot, drawings")
+		return nil, true, fault.New(fault.Usage, "id", "the chapters are SKILL, topology, values, findings, heights, obstacles, objects, arranging, plot, drawings")
 	}
 	return map[string]any{"text": string(data), "tools": commandTools, "remark": "It is written for the command line; tools says what does the same here. " +
 		"There is no directory and no derive: every change is computed at once and becomes a version by itself."}, true, nil
