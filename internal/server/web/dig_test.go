@@ -15,7 +15,7 @@ func TestDigPage(t *testing.T) {
 	for query, wants := range map[string][]string{
 		"":                {"Corner A of the house", `view="scope=plot&amp;ground=clear"`},
 		"?point=p-rain-1": {"Recorded within 1.00 m", "not proof that the ground is free", `view="scope=plot&amp;ground=clear&amp;mark=`, " deep"},
-		"?from=A&distance=8%2C5&from=B&distance=9&from=&distance=": {"Another place fits these measurements as well"},
+		"?from=A&distance=14%2C2&from=B&distance=5&from=&distance=": {"Another place fits these measurements as well"},
 	} {
 		page := ada.get(base + query)
 		for _, want := range wants {

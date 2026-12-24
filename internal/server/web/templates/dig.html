@@ -6,9 +6,9 @@
 <div class="pile">
 <section class="card" id="where"><h2>{{.T "dig.where"}}</h2>
   <form method="get" action="/buildings/{{$b.ID}}/dig#answer" class="stack">
-    <label>{{.T "dig.point"}} <select name="point"><option value="">{{.T "dig.by_distances"}}</option>{{range .Data.Points}}<option value="{{.ID}}"{{if eq .ID $.Data.Point}} selected{{end}}>{{if .Corner}}{{$.T "dig.corner" "name" .Label}}{{else}}{{.Label}}{{end}}</option>{{end}}</select></label>
+    <label>{{.T "dig.point"}} <select name="point"><option value="">{{.T "dig.by_distances"}}</option>{{range .Data.Points}}<option value="{{.ID}}"{{if $.Data.Point}}{{if or (eq .ID $.Data.Point) (eq .Label $.Data.Point)}} selected{{end}}{{end}}>{{if .Corner}}{{$.T "dig.corner" "name" .Label}}{{else}}{{.Label}}{{end}}</option>{{end}}</select></label>
     <fieldset><legend>{{.T "dig.distances"}}</legend>{{range .Data.From}}{{$from := .Point}}<div class="tape">
-      <select name="from" aria-label="{{$.T "dig.from"}}"><option value=""></option>{{range $.Data.Points}}<option value="{{.ID}}"{{if eq .ID $from}} selected{{end}}>{{if .Corner}}{{$.T "dig.corner" "name" .Label}}{{else}}{{.Label}}{{end}}</option>{{end}}</select>
+      <select name="from" aria-label="{{$.T "dig.from"}}"><option value=""></option>{{range $.Data.Points}}<option value="{{.ID}}"{{if $from}}{{if or (eq .ID $from) (eq .Label $from)}} selected{{end}}{{end}}>{{if .Corner}}{{$.T "dig.corner" "name" .Label}}{{else}}{{.Label}}{{end}}</option>{{end}}</select>
       <input name="distance" value="{{.Distance}}" inputmode="decimal" maxlength="12" aria-label="{{$.T "dig.distance"}}" autocomplete="off"><span>m</span></div>{{end}}</fieldset>
     <p class="hint">{{.T "dig.distances_hint"}}</p>
     <label>{{.T "dig.within"}} <input name="within" value="{{.Data.Within}}" inputmode="decimal" maxlength="12" autocomplete="off"></label>
