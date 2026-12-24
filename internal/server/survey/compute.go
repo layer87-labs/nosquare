@@ -158,6 +158,9 @@ func (j *job) run(ctx context.Context) answer {
 		if j.Limits.Problems > 0 && len(a.Problems) == j.Limits.Problems {
 			break
 		}
+		if t := j.Input.Tool; t != nil && t.Via == "browser" { // a person reads it, not a program
+			p = p.In(t.Language)
+		}
 		a.Problems = append(a.Problems, fault.Error{Code: p.Code, Message: cut(p.Message), Place: cut(p.Place)})
 	}
 	return a

@@ -162,6 +162,8 @@ input[type=file]::file-selector-button { font: inherit; font-weight: 500; color:
 @media (min-width: 1000px) { .counted { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } .counted .stage { top: 16px; height: calc(100dvh - 32px); max-height: 860px; } }
 .filter { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
 .filter label { flex: 1 1 200px; }
+.filter.lengths label { flex: 1 1 130px; }
+.filter.lengths + .hint, label + .filter.lengths, .filter + .filter.lengths, .choice fieldset, .choice .choice { margin-top: 10px; }
 .lines { list-style: none; display: grid; gap: 2px; margin: 0 -10px; }
 .line { font: inherit; color: inherit; text-align: left; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; padding: 9px 10px; background: none; border: 1px solid transparent; border-radius: 8px; overflow-wrap: anywhere; }
 button.line { cursor: pointer; }

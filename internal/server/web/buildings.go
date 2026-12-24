@@ -161,7 +161,7 @@ func (s *Server) addVersion(ctx context.Context, c *call, n store.NewVersion, lo
 	if err != nil {
 		return store.Version{}, false, err
 	}
-	n.Files, c.leftOut = result.Files, result.LeftOut
+	n.Files, c.leftOut, c.answer = result.Files, result.LeftOut, result.Answer
 	err = s.Store.As(ctx, c.actor, func(tx *store.Tx) error {
 		v, created, err = s.store(ctx, tx, c, n, result)
 		return err

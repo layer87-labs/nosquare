@@ -344,26 +344,6 @@ func (d *drafter) overlaps(rings []*ring) {
 	}
 }
 
-// look says whether two sides face each other: the gap between them, the overlap as shares of side a and the strip
-// in between. direction is -1 for two rooms, +1 for a room and the outline around it.
-func look(p, q, a, b plane.P2, direction float64) (gap float64, span [2]float64, strip plane.Ring, ok bool) {
-	length := plane.Dist(p, q)
-	u := plane.Unit(p, q)
-	if b.Sub(a).Dot(u)/plane.Dist(a, b)*direction < 0.999 {
-		return 0, span, nil, false
-	}
-	t0, t1 := a.Sub(p).Dot(u), b.Sub(p).Dot(u)
-	t0, t1 = max(min(t0, t1), 0), min(max(t0, t1), length)
-	gap = (a[0]-p[0])*u[1] - (a[1]-p[1])*u[0]
-	if t1-t0 < 50 || gap < 1 {
-		return 0, span, nil, false
-	}
-	n := plane.P2{u[1], -u[0]}
-	near0, near1 := p.Add(t0, u), p.Add(t1, u)
-	strip = plane.Ring{near0, near1, near1.Add(gap, n), near0.Add(gap, n)}
-	return gap, [2]float64{t0 / length, t1 / length}, strip, true
-}
-
 func (d *drafter) findWalls(rings []*ring, outline *ring) []*wall {
 	tolerance := 5.0
 	if d.spec.Tolerance != nil {
@@ -411,7 +391,7 @@ func (d *drafter) findWalls(rings []*ring, outline *ring) []*wall {
 			for j := range p.b.points {
 				a0, a1 := p.a.side(i)
 				b0, b1 := p.b.side(j)
-				gap, span, strip, ok := look(a0, a1, b0, b1, direction)
+				gap, span, strip, ok := plane.Facing(a0, a1, b0, b1, direction)
 				if !ok || gap > facing {
 					continue
 				}

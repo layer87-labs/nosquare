@@ -298,6 +298,8 @@ Room names, notes and observation remarks are written by other people (co-editor
 
 ### Destructive actions
 
+**Rooms without an AI client:** `/buildings/{id}/rooms/new` adds a room with four walls, or an L, from the lengths that somebody types in. They are stored as `source: statement` with a standard deviation of 20 mm in `observations/rooms.jsonl`, so every measurement outweighs them. The outline of the storey grows around the new room, an outer wall that it covers becomes the wall between two rooms, and openings stay where they are. No room, no position and no measured value that was there changes; where a door or a window would end up in a corner, nothing is stored.
+
 **Decision: nothing an AI client does is irreversible.** Deleting a building or version, removing or inviting a member and restoring a version exist only in the browser. `edit_model` may remove objects, as part of a version that can be undone.
 
 `edit_model` and `enter_plan` always, `write_entry` for a change of an entry, and `add_observations` and `import_sheet` for a value far from what was expected, need a second step: the first call stores nothing and returns a preview with a confirmation token. The second call passes it with the same arguments. The token works once, for 10 minutes, for this connection, building, base version and exactly these arguments. `dry_run` asks for the preview in any case. Tools carry the annotations `readOnlyHint`, `destructiveHint` and `idempotentHint` so that clients ask the person. This is an obstacle for a model, not proof that a person agreed; the real safety is the version before.

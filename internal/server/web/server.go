@@ -71,6 +71,7 @@ type call struct {
 	language     string
 	api          bool
 	openRequests int             // for the menu of an administrator
+	answer       []byte          // of the tool that has made the new version
 	leftOut      *survey.LeftOut // files of the uploaded archive that are not kept
 }
 
