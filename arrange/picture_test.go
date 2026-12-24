@@ -2,9 +2,11 @@ package arrange
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/internal/plane"
 )
@@ -54,5 +56,35 @@ func TestCornersAtTheBack(t *testing.T) {
 		if got := r.behind(r.ring[i], eye); got != want {
 			t.Errorf("corner %d: %v", i+1, got)
 		}
+	}
+}
+
+// Below a lining the room is as high as its clear height, and one that is open to the storey above has no height that
+// anybody knows.
+func TestCeilingsThatAreNotTheSurface(t *testing.T) {
+	b, d := houses.Example(t, "detached-house").Derive()
+	of := func() *Room {
+		t.Helper()
+		r, err := Of(b, d.Geometry, "r-kitchen", nil, nil, "en")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	i := slices.IndexFunc(d.Geometry.Rooms, func(r *geometry.Room) bool { return r.ID == "r-kitchen" })
+	before := of()
+	room := *d.Geometry.Rooms[i]
+	d.Geometry.Rooms = slices.Clone(d.Geometry.Rooms)
+	d.Geometry.Rooms[i] = &room
+	room.ClearHeight.Min, room.ClearHeight.Max = room.ClearHeight.Min-200, room.ClearHeight.Max-200
+	r, at := of(), before.ring[0]
+	if lower := before.top(at) - r.top(at); math.Abs(lower-200) > 1 || r.Height != before.Height-200 {
+		t.Errorf("the ceiling is %.0f mm lower, the room %v instead of %v high", lower, r.Height, before.Height)
+	}
+	ceiling := *room.Ceiling
+	ceiling.Facets = nil
+	room.Ceiling = &ceiling
+	if r := of(); r.Height != 0 || r.ceiling != nil {
+		t.Errorf("a height that nobody knows: %v", r.Height)
 	}
 }

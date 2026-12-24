@@ -192,17 +192,10 @@ func Of(b *building.Building, g *geometry.Geometry, id string, marks map[string]
 			}
 		}
 	}
-	if source.ClearHeight.Determined {
+	// A room that is open to the storey above has only a usual height there.
+	if source.ClearHeight.Determined && source.Ceiling != nil && len(source.Ceiling.Facets) > 0 && len(r.facets) > 0 {
 		r.Height, r.Lowest = math.Round(source.ClearHeight.Max), math.Round(source.ClearHeight.Min)
-		if source.Ceiling != nil && len(source.Ceiling.Facets) > 0 {
-			r.ceiling = plane.NewSurface(source.Ceiling.Facets)
-		} else {
-			level := make([]plane.P3, len(r.ring))
-			for i, p := range r.ring {
-				level[i] = p.At(r.floor + source.ClearHeight.Max)
-			}
-			r.ceiling = plane.NewSurface([][]plane.P3{level})
-		}
+		r.ceiling = underLining(source, plane.NewSurface(r.facets))
 	}
 	for _, p := range g.Points {
 		if mark := marks[p.ID]; mark != "" && !strings.ContainsFunc(mark, unicode.IsLetter) && p.X != nil && p.Y != nil {
@@ -221,6 +214,27 @@ func Of(b *building.Building, g *geometry.Geometry, id string, marks map[string]
 	r.furniture(b, g)
 	r.tellApart()
 	return r, nil
+}
+
+// underLining is the ceiling that a person sees: the clear height ends below what hangs from it, the surface does not.
+func underLining(room *geometry.Room, floor *plane.Surface) *plane.Surface {
+	highest := math.Inf(-1)
+	for _, f := range room.Ceiling.Facets {
+		for _, p := range f {
+			highest = max(highest, p[2]-floor.Z(p.Plan()))
+		}
+	}
+	drop := highest - room.ClearHeight.Max
+	if drop < 1 {
+		return plane.NewSurface(room.Ceiling.Facets)
+	}
+	facets := make([][]plane.P3, len(room.Ceiling.Facets))
+	for i, f := range room.Ceiling.Facets {
+		for _, p := range f {
+			facets[i] = append(facets[i], p.Plan().At(p[2]-drop))
+		}
+	}
+	return plane.NewSurface(facets)
 }
 
 func named(names map[string]string, name *string, or, lang string) string {

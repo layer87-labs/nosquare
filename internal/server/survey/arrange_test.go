@@ -428,6 +428,24 @@ func TestFactsReadWell(t *testing.T) {
 	}
 }
 
+// A roof from the browser cuts the room at a knee wall, and the ceiling is level where it was given.
+func TestUnderARoofWithAKneeWall(t *testing.T) {
+	p := pool(usual())
+	files := mustRoof(t, p, cornerHeights(hut(t, p), 5, 1000, 1000, 1000, 1000), roofOf("gable", "inside", "A", "eaves", 1000, "survey", "ridge", 4000, "survey")).Files
+	if now := tried(t, p, files, `{"picture":"none"}`); now.Room.Lowest != 1000 || now.Room.Height != 2500 {
+		t.Errorf("%v to %v mm", now.Room.Lowest, now.Room.Height)
+	}
+	for _, x := range []struct {
+		y, height int
+		want      string
+	}{{400, 1500, "38.8 cm too high for its place under the slope."}, {4000, 2400, ""}, {4000, 2600, "10 cm too high for its place under the slope."}} {
+		got := texts(tried(t, p, files, fmt.Sprintf(`{"picture":"none","pieces":[{"template":"box","x":5000,"y":%d,"sizes":{"width":"50cm","depth":"50cm","height":"%d"}}]}`, x.y, x.height)))
+		if x.want == "" && strings.Contains(got, "outside:") || !strings.Contains(got, x.want) {
+			t.Errorf("%d mm high at %d:\n%s", x.height, x.y, got)
+		}
+	}
+}
+
 // where is the middle of all that is clearly red, or clearly green, in a picture, and how many pixels that are.
 func where(t *testing.T, data []byte, red bool) (x float64, n int) {
 	t.Helper()
