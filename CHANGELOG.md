@@ -13,6 +13,10 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Roof windows lie in the slope and open the roof, in 3D and in sections. They can be entered from the room or on the roof, measuring sheets ask for them, and they are counted.
 - The format of `geometry.json` is 1.7, see [geometry-format.md](https://github.com/layer87-labs/nosquare/blob/main/docs/geometry-format.md). What an older version does with such buildings is under [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback).
 
+### Fixes
+
+- Fixed: `nosquare draw -all` stopped at the site plan ("does not fit on a sheet") as long as no storey had an outline. The site plan is left out until there is one.
+
 ## 0.7.0 — 2026-12-24
 
 Two migrations, see [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback).

@@ -22,7 +22,7 @@ updates:
     groups:
       # what ci does not run waits for a person, so it comes alone
       publishing:
-        patterns: ["sigstore/*", "layer87-labs/*", "docker/*", "anchore/*", "github/*", actions/create-github-app-token, actions/attest-build-provenance, actions/download-artifact]
+        patterns: ["sigstore/*", "layer87-labs/*", "docker/*", "anchore/*", "github/*", actions/configure-pages, actions/upload-pages-artifact, actions/deploy-pages, actions/create-github-app-token, actions/attest-build-provenance, actions/download-artifact]
         update-types: [minor, patch]
       actions: {patterns: ["*"], update-types: [minor, patch]}
   - package-ecosystem: docker
