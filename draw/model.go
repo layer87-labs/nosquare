@@ -25,6 +25,19 @@ func shown(s building.State) bool {
 	return s == building.Existing || s == building.UnderConstruction
 }
 
+// shows tells whether a line or device is drawn: what is planned only when the plan is asked for.
+func (m *Model) shows(s building.State) bool { return shown(s) || m.planned && s == building.Planned }
+
+// plannedDash is how a planned line looks, so that it is told apart without its colour.
+const plannedDash = "section"
+
+func (m *Model) hasPlanned() bool {
+	return slices.ContainsFunc(m.systems, func(s *geometry.System) bool {
+		return slices.ContainsFunc(s.Segments, func(g *geometry.Segment) bool { return g.State == building.Planned }) ||
+			slices.ContainsFunc(s.Nodes, func(n *geometry.Node) bool { return n.State == building.Planned })
+	})
+}
+
 // patternByFunction is what layers of a build-up usually are, for materials nobody registered.
 var patternByFunction = map[string]string{
 	"structure": "unknown", "infill": "unknown", "insulation": "insulation", "plaster": "plaster", "screed": "screed",
@@ -51,6 +64,7 @@ type Model struct {
 
 	furniture bool // plans show free objects
 	around    bool // the plot is drawn around the house
+	planned   bool // planned lines and devices are drawn as well, dash-dotted
 
 	rooms    []*geometry.Room
 	walls    []*geometry.Wall

@@ -160,7 +160,7 @@ func (w *roomWall) devices() []wallDevice {
 	var result []wallDevice
 	for _, s := range w.m.systems {
 		for _, n := range s.Nodes {
-			if n.Room != w.room.ID || !shown(n.State) || n.Surface != nil || n.Mount == "ceiling" || n.Mount == "floor" ||
+			if n.Room != w.room.ID || !w.m.shows(n.State) || n.Surface != nil || n.Mount == "ceiling" || n.Mount == "floor" ||
 				strings.HasSuffix(n.Type, ":junction") {
 				continue
 			}
@@ -182,6 +182,7 @@ func (w *roomWall) devices() []wallDevice {
 }
 
 type wallLine struct {
+	planned          bool
 	id, layer, color string
 	lines            []line
 }
@@ -191,10 +192,10 @@ func (w *roomWall) lines(body []area) []*wallLine {
 	var result []*wallLine
 	for _, s := range w.m.systems {
 		for _, g := range s.Segments {
-			if !shown(g.State) {
+			if !w.m.shows(g.State) {
 				continue
 			}
-			x := &wallLine{id: g.ID, layer: layerOf(s), color: w.m.colorOf(s.Type)}
+			x := &wallLine{id: g.ID, layer: layerOf(s), color: w.m.colorOf(s.Type), planned: g.State == building.Planned}
 			for i := 1; i < len(g.Polyline); i++ {
 				var ends line
 				for _, p := range g.Polyline[i-1 : i+1] {
@@ -224,17 +225,21 @@ func (w *roomWall) lines(body []area) []*wallLine {
 func (w *roomWall) drawServices(c *Canvas, body []area) {
 	drawn := map[string][]area{}
 	for _, x := range w.lines(body) {
+		dash, key := "hidden", x.layer
+		if x.planned { // never merged away behind a line that is there
+			dash, key = plannedDash, x.layer+" planned"
+		}
 		var rest []line
 		for _, l := range plane.Merge(x.lines) {
-			_, outside := l.Split(drawn[x.layer])
+			_, outside := l.Split(drawn[key])
 			rest = append(rest, outside...)
 		}
 		for _, l := range x.lines {
-			drawn[x.layer] = append(drawn[x.layer], w.m.kit.Around(l, 3, false).Areas()...)
+			drawn[key] = append(drawn[key], w.m.kit.Around(l, 3, false).Areas()...)
 		}
 		for _, l := range plane.Merge(rest) {
 			if l.Length() > 1 {
-				c.lines([]line{l}, Style{x.layer, "visible", "hidden", x.color, x.id})
+				c.lines([]line{l}, Style{x.layer, "visible", dash, x.color, x.id})
 				c.takeLines(c.mm(0.3), 0.2, l)
 			}
 		}
