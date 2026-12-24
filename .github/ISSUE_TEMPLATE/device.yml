@@ -1,0 +1,28 @@
+name: My device is missing
+description: A device that should be in the list that comes with the program
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! If you can write a small file, a pull request is faster: [Your device is missing?](https://github.com/layer87-labs/nosquare/blob/main/CONTRIBUTING.md#your-device-is-missing) shows one. Otherwise tell us here, and somebody may add it.
+
+        Please no prices, no pictures and no data of a real building.
+  - type: input
+    id: device
+    attributes:
+      label: Maker and model
+      description: As they stand on the device or in its data sheet.
+    validations: {required: true}
+  - type: input
+    id: sheet
+    attributes:
+      label: Link to the maker's data sheet
+      description: On the maker's own website, not in a shop. Figures come only from there.
+      placeholder: https://
+    validations: {required: true}
+  - type: textarea
+    id: use
+    attributes:
+      label: What do you want to plan with it?
+      description: "For example: see how far WLAN reaches from the hall."
