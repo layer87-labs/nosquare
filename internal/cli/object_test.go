@@ -25,7 +25,8 @@ parts: [{shape: "board", size: ["width", "depth"], thickness: 20, repeat: [{coun
 		{"added e-rack-1", []string{"object", "add", "rack", root, "--room", "Kitchen", "--wall", "4-1", "--from-corner", "1", "--distance", "0", "--set", "height=~1.8m,width=50cm", "--date", "2026-01-13"}},
 		{"changed e-rack-1", []string{"object", "set", "e-rack-1", root, "--set", "height=1810", "--date", "2026-01-14"}},
 		{"500 mm wide, 300 mm deep, 1810 mm high", []string{"object", "view", "e-rack-1", root, "-o", filepath.Join(root, "rack.png"), "--size", "200", "--corner", "2"}},
-		{"e-rack-1 from 3295 to 3795, 0 to 1810 above the floor", []string{"object", "walls", root, "--room", "kitchen"}},
+		{"1810 mm high; at least one measure is assumed or only told", []string{"object", "view", "e-rack-1", root, "-o", filepath.Join(root, "rack.png"), "--size", "200"}},
+		{"e-rack-1 from 3295 to 3795, 0 to 1810 above the floor (at least one measure is assumed or only told)", []string{"object", "walls", root, "--room", "kitchen"}},
 		{"removed e-rack-1", []string{"object", "remove", "e-rack-1", root}},
 		{"removed e-pipe-shaft", []string{"object", "remove", "e-pipe-shaft", root}},
 	}

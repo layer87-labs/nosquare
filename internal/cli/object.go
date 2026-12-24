@@ -23,6 +23,7 @@ import (
 	"github.com/layer87-labs/nosquare/internal/picture"
 	"github.com/layer87-labs/nosquare/internal/plane"
 	"github.com/layer87-labs/nosquare/object"
+	"github.com/layer87-labs/nosquare/observation"
 	"github.com/layer87-labs/nosquare/storage"
 	"github.com/layer87-labs/nosquare/survey"
 )
@@ -409,7 +410,7 @@ func objectViewCommand(a *app, flags *flag.FlagSet) func(context.Context, []stri
 		var from *plane.P2
 		var box [3]float64
 		at, u, floor := plane.P3{}, plane.P2{1, 0}, 0.0
-		inRoom := strings.HasPrefix(args[0], "e-")
+		inRoom, unsure := strings.HasPrefix(args[0], "e-"), false
 		if inRoom {
 			_, err := a.withResult(1, func(ctx context.Context, d derived, _ []string) (result, error) {
 				g := d.r.Geometry
@@ -418,7 +419,7 @@ func objectViewCommand(a *app, flags *flag.FlagSet) func(context.Context, []stri
 					return result{}, fault.New(fault.Ref, args[0], "there is no object with this id")
 				}
 				e := g.Elements[i]
-				at, u, box = e.Position, e.Direction, e.Size
+				at, u, box, unsure = e.Position, e.Direction, e.Size, e.SizeProvenance == observation.Assumed
 				n := plane.Left(u)
 				middle := at.Plan().Add(box[1]/2, n)
 				eyeAt := beside(middle, u, *turn, distanceTo(*away, box))
@@ -495,10 +496,15 @@ func objectViewCommand(a *app, flags *flag.FlagSet) func(context.Context, []stri
 		if err := errors.Join(png.Encode(out, img), out.Close()); err != nil {
 			return result{}, fault.Wrap(fault.IO, file, err)
 		}
+		sizes := a.t("%s wide, %s deep, %s high", mm(&box[0]), mm(&box[1]), mm(&box[2]))
+		if unsure {
+			sizes += "; " + a.t("at least one measure is assumed or only told")
+		}
 		return result{data: struct {
-			File string     `json:"file"`
-			Box  [3]float64 `json:"box_mm"`
-		}{file, box}, lines: []string{a.t("wrote %s", file), a.t("%s wide, %s deep, %s high", mm(&box[0]), mm(&box[1]), mm(&box[2]))},
+			File    string     `json:"file"`
+			Box     [3]float64 `json:"box_mm"`
+			Assumed bool       `json:"size_assumed,omitempty"`
+		}{file, box, unsure}, lines: []string{a.t("wrote %s", file), sizes},
 			next: "compare it with the photo; from the side with --turn 40"}, nil
 	}
 }
@@ -644,6 +650,7 @@ func objectWallsCommand(a *app, flags *flag.FlagSet) func(context.Context, []str
 			To    float64 `json:"to_mm"`
 			Sill  float64 `json:"sill_mm"`
 			Upper float64 `json:"top_mm"`
+			Guess bool    `json:"size_assumed,omitempty"`
 		}
 		type wall struct {
 			Wall   string  `json:"wall"`
@@ -664,7 +671,7 @@ func objectWallsCommand(a *app, flags *flag.FlagSet) func(context.Context, []str
 			u := plane.Unit(from, to)
 			w := wall{Wall: room.Marks[p] + "-" + room.Marks[q], Length: math.Round(length), Things: []thing{}}
 			line := a.t("wall %s, %s long", w.Wall, mm(&w.Length))
-			add := func(id string, points []plane.P2, low, high float64) {
+			add := func(id string, points []plane.P2, low, high float64, unsure bool) {
 				start, end := math.Inf(1), math.Inf(-1)
 				for _, x := range points {
 					if v := x.Sub(from); math.Abs(v.Dot(plane.Left(u))) < 30 {
@@ -674,9 +681,12 @@ func objectWallsCommand(a *app, flags *flag.FlagSet) func(context.Context, []str
 				if end-start < 50 || start > length || end < 0 {
 					return
 				}
-				t := thing{id, math.Round(start), math.Round(end), math.Round(low), math.Round(high)}
+				t := thing{id, math.Round(start), math.Round(end), math.Round(low), math.Round(high), unsure}
 				w.Things = append(w.Things, t)
 				line += "; " + a.t("%s from %.0f to %.0f, %.0f to %.0f above the floor", id, t.From, t.To, t.Sill, t.Upper)
+				if unsure {
+					line += " (" + a.t("at least one measure is assumed or only told") + ")"
+				}
 			}
 			floor := 0.0
 			for _, r := range d.r.Geometry.Rooms {
@@ -687,7 +697,8 @@ func objectWallsCommand(a *app, flags *flag.FlagSet) func(context.Context, []str
 			for _, o := range d.r.Geometry.Openings {
 				for side, quad := range [2][4]geometry.Point3{o.QuadInside, o.QuadOutside} {
 					if o.Rooms[side] != nil && *o.Rooms[side] == id {
-						add(o.ID, []plane.P2{quad[0].Plan(), quad[1].Plan()}, quad[0][2]-floor, quad[3][2]-floor)
+						add(o.ID, []plane.P2{quad[0].Plan(), quad[1].Plan()}, quad[0][2]-floor, quad[3][2]-floor,
+							observation.Weakest(o.Width.Provenance, o.Height.Provenance) == observation.Assumed)
 					}
 				}
 			}
@@ -697,7 +708,7 @@ func objectWallsCommand(a *app, flags *flag.FlagSet) func(context.Context, []str
 				}
 				back := e.Position.Plan()
 				add(e.ID, []plane.P2{back.Add(-e.Size[0]/2, e.Direction), back.Add(e.Size[0]/2, e.Direction)},
-					e.Position[2]-floor, e.Position[2]-floor+e.Size[2])
+					e.Position[2]-floor, e.Position[2]-floor+e.Size[2], e.SizeProvenance == observation.Assumed)
 			}
 			walls, lines = append(walls, w), append(lines, line)
 		}

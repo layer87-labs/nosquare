@@ -128,16 +128,20 @@ func TestTableHasTheCrossSectionOfAMember(t *testing.T) {
 			t.Fatal(err)
 		}
 		width, height := slices.Index(rows[0], "Width (mm)"), slices.Index(rows[0], "Height (mm)")
+		source := slices.Index(rows[0], "Weakest source of the size")
+		if source < 0 {
+			t.Fatal(rows[0])
+		}
 		result := map[string]string{}
 		for _, row := range rows[1:] {
-			result[row[0]] = row[width] + " x " + row[height]
+			result[row[0]] = row[width] + " x " + row[height] + " " + row[source]
 		}
 		return result
 	}
 	got := sizes("core:rafter", "core:post", "core:lintel", "core:bed", "core:stair", "core:window")
 	for id, want := range map[string]string{
-		"e-rafters-south": "80 x 220", "e-ridge-posts": "120 x 120", "e-lintel-front-door": "175 x 240",
-		"e-bed-1": "1600 x 900", "op-kitchen-east": "1010 x 1150", "e-stair": " x ",
+		"e-rafters-south": "80 x 220 plan", "e-ridge-posts": "120 x 120 plan", "e-lintel-front-door": "175 x 240 plan",
+		"e-bed-1": "1600 x 900 assumed or only told", "op-kitchen-east": "1010 x 1150 plan", "e-stair": " x  ",
 	} {
 		if got[id] != want {
 			t.Errorf("%s: %q, want %q", id, got[id], want)
