@@ -99,10 +99,10 @@ func (c *Canvas) preview(top float64) string {
 		}
 		fmt.Fprintf(&out, `<path d="%s"`, path.String())
 		if fill != "" {
-			fmt.Fprintf(&out, ` fill="%s"`, fill)
+			fmt.Fprintf(&out, ` fill="%s"`, escaped(fill))
 		}
 		if stroke {
-			fmt.Fprintf(&out, ` stroke="%s" stroke-width="%.1f"`, style.Color, 0.4+2*penWidth(style, c.Scale))
+			fmt.Fprintf(&out, ` stroke="%s" stroke-width="%.1f"`, escaped(style.Color), 0.4+2*penWidth(style, c.Scale))
 		}
 		if style.Dash != "" {
 			out.WriteString(` stroke-dasharray="4 3"`)

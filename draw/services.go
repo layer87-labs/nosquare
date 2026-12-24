@@ -3,6 +3,7 @@ package draw
 import (
 	"cmp"
 	"math"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -56,11 +57,18 @@ func layerOf(s *geometry.System) string {
 	}, strings.ToUpper(s.Type))
 }
 
+var hexColor = regexp.MustCompile(`^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$`)
+
+// colorOf returns #rrggbb. A building can bring types of its own, with anything as the colour, and it ends up in files.
 func (m *Model) colorOf(kind string) string {
-	if c := m.g.Types[kind].Color; c != nil && *c != "" {
-		return *c
+	c := m.g.Types[kind].Color
+	if c == nil || !hexColor.MatchString(*c) {
+		return "#404040"
 	}
-	return "#404040"
+	if s := *c; len(s) == 4 {
+		return string([]byte{'#', s[1], s[1], s[2], s[2], s[3], s[3]})
+	}
+	return *c
 }
 
 // storeyRange is the range of heights of what belongs to a storey.
