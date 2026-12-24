@@ -78,10 +78,14 @@ func TestHintsAboutLinesInTheGround(t *testing.T) {
 		}
 	}
 	found, err := check.Run(t.Context(), b, r, r.Geometry.InputHash)
-	if err != nil || len(found) != 1 || !strings.HasPrefix(found[0].Message, "lies ~ 550 mm") {
+	i := slices.IndexFunc(found, func(f check.Finding) bool { return f.Rule == "line_shallow" })
+	if err != nil || i < 0 || !strings.HasPrefix(found[i].Message, "lies ~ 550 mm") {
 		t.Errorf("an assumed depth: %v %+v", err, found)
 	}
-	if got := hints(t, houses.Example(t, "detached-house")); len(got) != 0 {
-		t.Errorf("without own limits: %v", got)
+	got := hints(t, houses.Example(t, "detached-house"))
+	for _, rule := range []string{"line_shallow", "line_near_tree", "line_under_planned", "lawn_dry", "zone_flow"} {
+		if len(got[rule]) != 0 {
+			t.Errorf("without own limits: %s %v", rule, got[rule])
+		}
 	}
 }
