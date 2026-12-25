@@ -125,6 +125,15 @@ func TestTheGroundInTheBrowser(t *testing.T) {
 			t.Errorf("%s: %d", what, a.Status)
 		}
 	}
+	for want, ends := range map[string][2]string{ // without its heights, or across the bank, it would stand there without a step in the ground
+		"enter the height of the ground at both ends of the upper edge first": {"p-w1", "p-w2"},
+		"this wall or bank would cross another one":                           {"p-m4", "p-s3"},
+	} {
+		a := ada.post(path, "head", head, "do", "step", "kind", "wall", "from", ends[0], "to", ends[1], "down", "50", "away", "24", "side", "house", "source", "survey")
+		if a.Status != http.StatusUnprocessableEntity || !strings.Contains(a.Body, want) {
+			t.Errorf("%v: %d, not refused with %q", ends, a.Status, want)
+		}
+	}
 	if a := ada.post(path, "head", head, "do", "everything"); a.Status != http.StatusBadRequest {
 		t.Errorf("unknown: %d", a.Status)
 	}
