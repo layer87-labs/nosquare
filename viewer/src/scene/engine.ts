@@ -8,10 +8,11 @@ import type { P2, P3 } from '../contract.ts';
 import { seenOnTerrain, terrainAt } from '../ground.ts';
 import { triangulate } from '../geometry/mesh.ts';
 import { mergedOutline, type Plane, sliceSolid } from '../geometry/slice.ts';
-import { type Entity, inRing, Model } from '../model.ts';
+import { type Entity, Model } from '../model.ts';
 import type { ViewState } from '../state.ts';
 import { initialState } from '../state.ts';
 import { Batch, type Part } from './batch.ts';
+import { partOfWalls, wallsInFront } from './front.ts';
 import { Overlay } from './overlay.ts';
 import { buildParts } from './parts.ts';
 import { accent, linear, makeStyler, type StyleInput, type Theme } from './styles.ts';
@@ -86,6 +87,7 @@ export class Engine {
   private frame = 0;
   private flight: Flight | null = null;
   private cutaway = new Set<string>();
+  private readonly fixed: Map<string, string>;
   private styleDirty = true;
   private readonly heldKeys = new Set<string>();
   private lastTick = 0;
@@ -100,6 +102,7 @@ export class Engine {
     const origin: P3 = [(box[0][0] + box[1][0]) / 2, (box[0][1] + box[1][1]) / 2, 0];
     this.batch = new Batch(buildParts(model), origin);
     this.walker = new Walker(model);
+    this.fixed = partOfWalls(model);
 
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = NoToneMapping;
@@ -282,7 +285,7 @@ export class Engine {
   private applyStyles() {
     this.styleDirty = false;
     const styler = makeStyler({
-      state: this.state, model: this.model, theme: this.theme, level: this.level, traced: this.traced, hover: this.hover, cutaway: this.cutaway,
+      state: this.state, model: this.model, theme: this.theme, level: this.level, traced: this.traced, hover: this.hover, cutaway: this.cutaway, fixed: this.fixed,
       hidden: this.hidden, lit: this.lit, shut: this.shut, overrides: this.overrides, live: this.live, shaded: this.shaded,
     });
     this.batch.apply(styler);
@@ -471,21 +474,9 @@ export class Engine {
   // Focus: walls in the way ------------------------------------------------------------------------------------------
 
   private updateCutaway() {
-    const next = new Set<string>();
-    const room = this.state.room ? this.model.entities.get(this.state.room) : undefined;
-    if (room?.kind === 'room' && this.state.view === 'orbit') {
-      const dir = this.camera.position.clone().sub(this.controls.target).normalize();
-      for (const w of this.model.geo.walls) {
-        const face = w.faces.find((f) => f.room === room.id);
-        if (!face || face.line.length < 2) continue;
-        const [a, b] = [face.line[0], face.line[face.line.length - 1]];
-        const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-        let n: P2 = [(b[1] - a[1]) / len, -(b[0] - a[0]) / len];
-        const mid: P2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-        if (inRing(room.data.polygon, mid[0] + n[0] * 60, mid[1] + n[1] * 60)) n = [-n[0], -n[1]];
-        if (n[0] * dir.x + n[1] * dir.y > 0.12) next.add(w.id);
-      }
-    }
+    const { room, view, front, mode } = this.state;
+    const open = room !== null && view === 'orbit' && !(front && mode === 'solid');
+    const next = open ? wallsInFront(this.model, room, this.camera.position.clone().sub(this.controls.target).normalize().toArray(), this.cutaway) : new Set<string>();
     if (next.size !== this.cutaway.size || [...next].some((id) => !this.cutaway.has(id))) {
       this.cutaway = next;
       this.styleDirty = true;
@@ -598,6 +589,7 @@ export class Engine {
     if (room) {
       const box = this.visibleBox((p) => p.entity.id === room && p.role === 'floor');
       const e = this.model.entities.get(room);
+      for (const k of [0, 1]) [box[k], box[k + 3]] = [box[k] - 0.25, box[k + 3] + 0.25]; // its walls stand around the floor
       if (e?.kind === 'room') box[5] = box[2] + (e.data.clear_height.max / 1000) * 0.9;
       this.frameBox(box, new Vector3(-0.42, -0.72, 1.0), animate, 1.12);
       return;

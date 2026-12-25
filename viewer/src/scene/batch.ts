@@ -20,8 +20,8 @@ export interface Part {
   /** Construction state of this part; a planned ceiling layer differs from its room. */
   state: string;
   solids: Solid[];
-  /** Drawn only when its neighbours are faded or hidden ('apart') a storey stands alone ('storey') or the building is cut ('cut') or only the structure is shown ('bones'), or as long as nothing is cut ('whole'). */
-  when?: 'apart' | 'storey' | 'cut' | 'bones' | 'whole';
+  /** Drawn only when its neighbours are faded or hidden ('apart') a storey stands alone ('storey') or the building is cut ('cut') or only the structure is shown ('bones'), or as long as nothing is cut ('whole'), or while the wall has stepped back in front of the focused room ('front'). */
+  when?: 'apart' | 'storey' | 'cut' | 'bones' | 'whole' | 'front';
   /** Row and column of one planned solar panel. */
   panel?: string;
   /** The cross on a panel that loses much sun. */

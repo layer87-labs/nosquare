@@ -26,6 +26,7 @@ const PATHS = {
   xray: 'M5 8l7-4 7 4v8l-7 4-7-4zM5 8l7 4 7-4M12 12v8M12 4v5M5 16l5-3M19 16l-5-3',
   wire: 'M4 4h16v16H4zM4 12h16M12 4v16',
   cover: 'M3 12l9-7 9 7M6 10v9h12v-9',
+  front: 'M4 4l6 3h10v10H10M10 7v10L4 20V4M4 20h10v-3',
   section: 'M4 12h16M7 8V4h10v4M7 16v4h10v-4M2 12h.01M22 12h.01',
   ruler: 'M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2',
   dims: 'M3 7v10M21 7v10M3 12h18M6 9l-3 3 3 3M18 9l3 3-3 3',

@@ -26,6 +26,8 @@ export interface ViewState {
   /** The ground is see-through, so that lines below it show. */
   earth: boolean;
   view: View;
+  /** The walls between the camera and the focused room stay solid. */
+  front: boolean;
   /** Ceilings and roofs. */
   cover: boolean;
   hide: PartLayer[];
@@ -62,6 +64,7 @@ export const initialState = (): ViewState => ({
   scope: 'all',
   earth: false,
   view: 'orbit',
+  front: false,
   cover: true,
   hide: [],
   off: [],
@@ -99,6 +102,7 @@ export function encodeState(s: ViewState, model: Model): string {
   if (s.scope !== 'all') put('scope', s.scope);
   if (s.earth) put('ground', 'clear');
   if (s.view !== 'orbit') put('view', s.view);
+  if (s.front) put('front', 'solid');
   if (!s.cover) put('cover', '0');
   if (s.hide.length) put('hide', s.hide.join(','));
   if (s.off.length) put('off', s.off.join(','));
@@ -124,13 +128,21 @@ export function encodeState(s: ViewState, model: Model): string {
   if (s.controls) put('controls', '1');
   if (s.states.join() !== initialState().states.join()) put('states', s.states.join(','));
   if (s.cam) put('cam', s.cam.map((v) => Math.round(v)).join(','));
-  return q.join('&');
+  const only = model.onlyRoom;
+  if (!only) return q.join('&');
+  // Without a view the only room opens; who has left it says so.
+  if (!q.length) put('room', 'none');
+  return s.room === only.id && q.length === (s.storey ? 2 : 1) ? '' : q.join('&');
 }
 
-/** Reads a view from URL parameters. Ids that do not exist in the building are dropped, not reported. */
+/**
+ * Reads a view from URL parameters. Ids that do not exist in the building are dropped, not reported. Without any, a
+ * building with a single room opens with a look into it.
+ */
 export function decodeState(text: string, model: Model): ViewState {
   const q = new URLSearchParams(text.replace(/^[#?]/, ''));
   const s = initialState();
+  if (![...q].length && model.onlyRoom) return { ...s, room: model.onlyRoom.id, storey: model.onlyRoom.storey };
   const list = (key: string) => (q.get(key) ?? '').split(',').filter(Boolean);
   const storey = q.get('storey');
   if (storey && model.order.has(storey)) s.storey = storey;
@@ -145,6 +157,7 @@ export function decodeState(text: string, model: Model): ViewState {
     s.earth = q.get('ground') === 'clear';
   }
   s.view = pick(q.get('view'), ['orbit', 'top', 'walk'], 'orbit');
+  s.front = q.get('front') === 'solid';
   s.cover = q.get('cover') !== '0';
   s.hide = list('hide').filter((x): x is PartLayer => (PARTS as readonly string[]).includes(x));
   s.off = list('off').filter((g) => model.groups.includes(g));

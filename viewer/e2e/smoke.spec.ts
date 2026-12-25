@@ -271,6 +271,38 @@ test('phone', async ({ browser }) => {
   await context.close();
 });
 
+test('a building with one room opens with a look into it, one tap makes the walls in front solid', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+  const page = await context.newPage();
+  await page.route('**/buildings/detached-house.json', async (route) => {
+    const geo = (await (await route.fetch()).json()) as Geometry;
+    geo.rooms = geo.rooms.filter((r) => r.id === 'r-kitchen');
+    geo.storeys = geo.storeys.filter((x) => x.id === 's-ground');
+    delete geo.site;
+    await route.fulfill({ json: geo });
+  });
+  const problems = await open(page, '/?building=detached-house&lang=en&theme=light');
+  const front = page.getByRole('button', { name: 'Walls in front' });
+  await expect(front).toBeInViewport({ ratio: 1 });
+  await expect(front).toHaveAttribute('aria-pressed', 'false');
+  expect(await view(page)).toBe('');
+  await front.tap();
+  await expect(front).toHaveAttribute('aria-pressed', 'true');
+  expect(await view(page)).toContain('front=solid');
+  await front.tap();
+  expect(await view(page)).toBe('');
+
+  // The see-through view has no walls to bring back.
+  await page.getByRole('radio', { name: 'Transparent' }).tap();
+  await expect(front).toBeHidden();
+  await page.getByRole('radio', { name: 'Solid', exact: true }).tap();
+  await page.getByRole('button', { name: /Kitchen/ }).first().tap();
+  await expect(front).toBeHidden();
+  expect(await view(page)).toBe('room=none');
+  expect(problems).toEqual([]);
+  await context.close();
+});
+
 test('the ring around the 3D view comes with the keyboard, not with a tap', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
   const page = await context.newPage();
