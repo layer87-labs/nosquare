@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"math"
 	"slices"
@@ -325,6 +326,288 @@ func TestLayersKnowAirByAllItsNames(t *testing.T) {
 			if !slices.Contains(page.Airs, name) {
 				t.Errorf("%s: %q is missing in %q", language, name, page.Airs)
 			}
+		}
+	}
+}
+
+// An AI client enters layers in the way of the form, and has to say what the form asks.
+func TestLayersByAnAI(t *testing.T) {
+	p := pool(usual())
+	files := mustRoof(t, p, hut(t, p), roofOf("gable", "inside", "A", "eaves", 1500, "survey", "ridge", 5500, "survey")).Files
+	edit := func(files map[string][]byte, layers any, more ...any) (*Result, error) {
+		op := map[string]any{"roof": "e-roof", "work": "none", "layers": layers}
+		for i := 0; i < len(more); i += 2 {
+			if op[more[i].(string)] = more[i+1]; more[i+1] == nil {
+				delete(op, more[i].(string))
+			}
+		}
+		raw, _ := json.Marshal(map[string]any{"operations": []any{map[string]any{"op": "roof_layers", "roof_layers": op}}})
+		return p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolEdit, Language: "en", Args: raw, Time: "2026-12-24T12:00:00Z", Confirmed: true, Via: "ai"}})
+	}
+	read := func(files map[string][]byte) map[string]any {
+		answer, _ := asked(t, p, files, Tool{Name: ToolRead, Language: "en", Args: []byte(`{"part":"roof_layers","id":"e-roof"}`)})
+		return answer
+	}
+	r, err := edit(files, rafterRoof())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if same := mustLayers(t, p, files, LayersArgs{Layers: rafterRoof()}); !maps.EqualFunc(same.Files, r.Files, bytes.Equal) {
+		t.Error("the form writes something else")
+	}
+	answer := read(r.Files)
+	expect(t, answer, "roof", "e-roof", "layers.0.id", "rafters", "layers.0.material", "Spruce", "layers.1.thickness.source", "assumption", "thick.low", 240, "order", "from inside to outside")
+	if text := must(answer); strings.Contains(text, `"airs"`) || strings.Contains(text, `"between"`) || !strings.Contains(text, "professional") {
+		t.Errorf("%s", text)
+	}
+
+	// Insulation below the rafters: the same as "Work inside" in the form.
+	draft := draftOf(t, p, r.Files)
+	inside := append([]RoofLayer{{Function: "insulation", Thickness: gave(60, "assumption")}}, draft...)
+	work, err := edit(r.Files, inside, "work", "inside")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if same := mustLayers(t, p, r.Files, LayersArgs{Layers: inside, Stays: RoofOutside}); !maps.EqualFunc(same.Files, work.Files, bytes.Equal) {
+		t.Error("the form writes something else for the work")
+	}
+	var said map[string]any
+	if err := json.Unmarshal(work.Answer, &said); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, said, "roof_layers.before.low", 240, "roof_layers.after.low", 300, "roof_layers.outside", 0)
+
+	// Threat: something is lost by mistake and nobody notices.
+	less := slices.Clone(draft[:1])
+	less[0].Width = nil
+	if r, err := edit(r.Files, less); err != nil || !strings.Contains(string(r.Answer), "the layer covering is removed") || !strings.Contains(string(r.Answer), "the width of rafters, 80 mm, is no longer given") {
+		t.Errorf("%v %s", err, r.Answer)
+	}
+	unknown := slices.Clone(draft)
+	unknown[1].Thickness = nil
+	if r, err := edit(r.Files, unknown); err != nil || !strings.Contains(string(r.Answer), "a layer without a thickness is not known") {
+		t.Errorf("%v %s", err, r.Answer)
+	}
+
+	// Threat: something is assumed without a word.
+	for what, x := range map[string]struct {
+		layers any
+		more   []any
+		want   string
+	}{
+		"no work":     {draft, []any{"work", nil}, "ask the person"},
+		"other work":  {draft, []any{"work", "both"}, "ask the person"},
+		"no layers":   {nil, []any{"layers", nil}, "give all layers"},
+		"no source":   {[]RoofLayer{{Function: "covering", Thickness: &RoofValue{Value: 60}}}, nil, "measured, told, read off"},
+		"no kind":     {[]RoofLayer{{Material: "Slate"}}, nil, "what it is"},
+		"no roof":     {draft, []any{"roof", "e-other"}, "there is no roof"},
+		"other layer": {[]RoofLayer{{ID: "x", Function: "covering"}}, nil, "changed in the meantime"},
+	} {
+		if _, err := edit(r.Files, x.layers, x.more...); err == nil || !strings.Contains(err.Error(), x.want) {
+			t.Errorf("%s: %v", what, err)
+		}
+	}
+	for _, raw := range []string{`{"operations":[{"op":"roof_layers"}]}`,
+		`{"operations":[{"op":"remove","kind":"element","id":"e-roof"},{"op":"roof_layers","roof_layers":{"roof":"e-roof","work":"none","layers":[]}}]}`} {
+		if _, err := p.Derive(t.Context(), "ada", Input{Files: r.Files, Tool: &Tool{Name: ToolEdit, Language: "en", Args: []byte(raw)}}); err == nil {
+			t.Errorf("taken: %s", raw)
+		}
+	}
+}
+
+// One side of a roof is built differently, for example a dormer. The rest of the roof stays as it was.
+func TestLayersOfOneSide(t *testing.T) {
+	p := pool(usual())
+	files := mustRoof(t, p, hut(t, p), roofOf("gable", "inside", "A", "eaves", 1500, "survey", "ridge", 5500, "survey")).Files
+	files = mustLayers(t, p, files, LayersArgs{Layers: rafterRoof()}).Files
+	whole := layersPageOf(t, p, files, LayersPageArgs{})
+	if len(whole.Sides) != 2 || whole.Side != "" || whole.Others || whole.Sides[0].Own || whole.Sides[1].Own {
+		t.Fatalf("%+v", whole)
+	}
+	side := whole.Sides[1].ID
+	page := layersPageOf(t, p, files, LayersPageArgs{Side: side})
+	if !page.Like || page.Side != side || must(page.Layers) != must(whole.Layers) {
+		t.Fatalf("a side starts with the layers of the roof: %+v", page)
+	}
+
+	draft := append([]RoofLayer{{Function: "insulation", Material: "Hanf", Thickness: gave(40, "assumption")}}, page.Layers...)
+	if tried := layersPageOf(t, p, files, LayersPageArgs{Draft: &LayersArgs{Roof: "e-roof", Side: side, Layers: draft}}); tried.Effect.Before.Low != 240 || tried.Effect.After.Low != 280 {
+		t.Errorf("%+v", tried.Effect)
+	}
+	own := mustLayers(t, p, files, LayersArgs{Side: side, Layers: draft})
+	for _, x := range theRoof(t, own).Planes {
+		if want := map[bool]float64{true: 280, false: 240}[x.ID == side]; x.Thickness.Value == nil || *x.Thickness.Value != want {
+			t.Errorf("%s is %v thick, not %g", x.ID, x.Thickness.Value, want)
+		}
+	}
+	page = layersPageOf(t, p, own.Files, LayersPageArgs{Side: side})
+	if page.Like || len(page.Layers) != 3 || page.Layers[1].Material != "Fichte" || *page.Layers[1].Thickness != *gave(180, "survey") || *page.Layers[1].Spacing != *gave(700, "statement") || must(page.Base) != must(whole.Layers) {
+		t.Errorf("the side has not kept what was known: %s", must(page))
+	}
+	if rest := layersPageOf(t, p, own.Files, LayersPageArgs{}); must(rest.Layers) != must(whole.Layers) || !rest.Others || rest.Thick.High != 240 {
+		t.Errorf("the rest of the roof has changed: %s", must(rest))
+	}
+
+	// Threat: a change of the side touches the roof, or one of the roof the side.
+	again := mustLayers(t, p, own.Files, LayersArgs{Side: side, Layers: page.Layers})
+	if !maps.EqualFunc(again.Files, own.Files, bytes.Equal) {
+		t.Error("saving again without a change has changed the files")
+	}
+	roof := slices.Clone(whole.Layers)
+	roof[0].Thickness = gave(200, "survey")
+	if next := layersPageOf(t, p, mustLayers(t, p, own.Files, LayersArgs{Layers: roof}).Files, LayersPageArgs{Side: side}); must(next.Layers) != must(page.Layers) {
+		t.Errorf("%s", must(next.Layers))
+	}
+
+	// Without layers it is like the roof again, and nothing speaks of its own any more.
+	back := mustLayers(t, p, own.Files, LayersArgs{Side: side, Layers: []RoofLayer{}})
+	if got := layersPageOf(t, p, back.Files, LayersPageArgs{Side: side}); !got.Like || must(got.Layers) != must(whole.Layers) || got.Thick.High != 240 {
+		t.Errorf("%s", must(got))
+	}
+	if !bytes.Equal(back.Files["model/building.yaml"], files["model/building.yaml"]) || bytes.Contains(back.Files["observations/roof.jsonl"], []byte("b-roof-")) {
+		t.Errorf("something of the side is left: %s", back.Files["model/building.yaml"])
+	}
+
+	// The heights inside are those of the whole roof: work outside keeps them, work inside on one side would move them.
+	if r := mustLayers(t, p, files, LayersArgs{Side: side, Layers: append(slices.Clone(whole.Layers), RoofLayer{Function: "sarking", Thickness: gave(60, "plan")}), Stays: RoofInside}); r == nil {
+		t.Error("work outside")
+	}
+	for what, x := range map[string]struct {
+		args LayersArgs
+		want string
+	}{
+		"work inside":  {LayersArgs{Side: side, Layers: draft, Stays: RoofOutside}, "for the whole roof"},
+		"no such side": {LayersArgs{Side: "elsewhere", Layers: draft}, "no side"},
+		"nothing own":  {LayersArgs{Side: side, Layers: []RoofLayer{}}, "no layers of its own"},
+	} {
+		if _, err := layersBy(t, p, files, x.args); err == nil || !strings.Contains(err.Error(), x.want) {
+			t.Errorf("%s: %v", what, err)
+		}
+	}
+}
+
+// Threat: work on one side moves a corner at the ridge a little, and the other side tilts without a word.
+func TestWorkOnOneSideLeavesTheOthersAlone(t *testing.T) {
+	p := pool(usual())
+	for _, x := range []struct{ example, roof, side string }{{"terraced-house", "e-roof", "yard"}, {"detached-house", "e-roof", "south"}, {"hip", "e-roof", "west"}} {
+		var files map[string][]byte
+		if x.example == "hip" {
+			files = hipRoof(t, p)
+		} else {
+			files = example(t, x.example)
+		}
+		start := []RoofLayer{{Function: "rafters", Thickness: gave(180, "survey")}, {Function: "covering", Thickness: gave(60, "survey")}}
+		if x.example != "terraced-house" { // the only one whose roof has layers already
+			if page := layersPageOf(t, p, files, LayersPageArgs{Roof: x.roof, Side: x.side}); page.Layered {
+				t.Errorf("%s: the roof has no layers", x.example)
+			}
+			files = mustLayers(t, p, files, LayersArgs{Roof: x.roof, Layers: start}).Files
+		}
+		if page := layersPageOf(t, p, files, LayersPageArgs{Roof: x.roof, Side: x.side}); !page.Layered {
+			t.Errorf("%s: the roof has layers", x.example)
+		}
+		r := mustLayers(t, p, files, LayersArgs{Roof: x.roof, Side: x.side, Layers: start}) // what it is made of moves nothing
+		page := layersPageOf(t, p, r.Files, LayersPageArgs{Roof: x.roof, Side: x.side})
+		more := append(slices.Clone(page.Layers), RoofLayer{Function: "sarking", Thickness: gave(3, "survey")}) // as little as a few mm
+		if _, err := layersBy(t, p, r.Files, LayersArgs{Roof: x.roof, Side: x.side, Layers: more, Stays: RoofInside}); err == nil || !strings.Contains(err.Error(), "enter the work for the whole roof") {
+			t.Errorf("%s: %v", x.example, err)
+		}
+		before := theRoof(t, r)
+		done := theRoof(t, mustLayers(t, p, r.Files, LayersArgs{Roof: x.roof, Side: x.side, Layers: more, Stays: RoofOutside})) // the covering was measured and stays
+		for i := range before.Planes {
+			if must(before.Planes[i].Ring) != must(done.Planes[i].Ring) || before.Planes[i].ID != x.side && must(before.Planes[i].Underside) != must(done.Planes[i].Underside) {
+				t.Errorf("%s: %s has moved", x.example, before.Planes[i].ID)
+			}
+		}
+	}
+	// A dormer has corners of its own and may move.
+	files := mustLayers(t, p, hipRoof(t, p), LayersArgs{Layers: rafterRoof()}).Files
+	files = mustLayers(t, p, files, LayersArgs{Side: "dormer", Layers: []RoofLayer{{Function: "boards", Thickness: gave(200, "survey")}}}).Files
+	page := layersPageOf(t, p, files, LayersPageArgs{Side: "dormer"})
+	args := LayersArgs{Roof: "e-roof", Side: "dormer", Stays: RoofInside, Layers: append(page.Layers, RoofLayer{Function: "covering", Thickness: gave(20, "survey")})}
+	if tried := layersPageOf(t, p, files, LayersPageArgs{Draft: &args}); tried.Effect.Outside == nil || *tried.Effect.Outside != 20 || tried.Effect.Inside == nil || *tried.Effect.Inside != 0 {
+		t.Errorf("%s", must(tried.Effect))
+	}
+	before, after := theRoof(t, derivedFrom(t, p, files)), theRoof(t, mustLayers(t, p, files, args))
+	for i := range before.Planes {
+		if same := must(before.Planes[i].Ring) == must(after.Planes[i].Ring); same == (before.Planes[i].ID == "dormer") {
+			t.Errorf("%s: moved is %t", before.Planes[i].ID, !same)
+		}
+	}
+}
+
+// hipRoof is a hut with four sides that meet at the ridge, and a flat dormer that touches none of their corners. The
+// heights are those of the covering.
+func hipRoof(t *testing.T, p *Pool) map[string][]byte {
+	t.Helper()
+	files := hut(t, p)
+	corners := [][3]int{{0, 0, 3000}, {10000, 0, 3000}, {10000, 8000, 3000}, {0, 8000, 3000}, {4000, 4000, 7000}, {6000, 4000, 7000},
+		{4000, 1000, 6000}, {6000, 1000, 6000}, {6000, 2900, 6000}, {4000, 2900, 6000}}
+	var points, rows strings.Builder
+	for i, c := range corners {
+		fmt.Fprintf(&points, "  - {id: \"p-hip-%d\", kind: \"roof\"}\n", i+1)
+		fmt.Fprintf(&rows, `{"id":"o-hip-%03d","time":"2026-12-24T10:00:00Z","by":"test","kind":"coordinate","at":"p-hip-%d","value":[%d,%d,%d],"sigma":5,"source":"survey"}`+"\n", i+1, i+1, c[0], c[1], c[2])
+	}
+	files["model/elements/hip.yaml"] = []byte("points:\n" + points.String() + `elements:
+  - id: "e-roof"
+    name: "Hip roof"
+    type: "core:roof"
+    planes:
+      - {id: "south", points: ["p-hip-1", "p-hip-2", "p-hip-6", "p-hip-5"]}
+      - {id: "east", points: ["p-hip-2", "p-hip-3", "p-hip-6"]}
+      - {id: "north", points: ["p-hip-3", "p-hip-4", "p-hip-5", "p-hip-6"]}
+      - {id: "west", points: ["p-hip-4", "p-hip-1", "p-hip-5"]}
+      - {id: "dormer", points: ["p-hip-7", "p-hip-8", "p-hip-9", "p-hip-10"]}
+`)
+	files["observations/hip.jsonl"] = []byte(rows.String())
+	return files
+}
+
+// Threat: layers make a building so large that nobody can open it any more.
+func TestLayersStayWithinTheLimits(t *testing.T) {
+	limits := usual()
+	files := example(t, "detached-house")
+	limits.Weight = weight(files)
+	if r, err := layersBy(t, pool(limits), files, LayersArgs{Layers: rafterRoof()}); err == nil || !strings.Contains(err.Error(), "E_LIMIT") {
+		t.Errorf("%v %v", err, r != nil)
+	}
+}
+
+// A side that is like the roof again keeps no thickness of its own, and the answer says what goes.
+func TestASideGivesUpItsThickness(t *testing.T) {
+	p := pool(usual())
+	files := mustLayers(t, p, example(t, "terraced-house"), LayersArgs{Side: "yard", Layers: []RoofLayer{{Function: "covering", Thickness: gave(50, "survey")}}, Total: gave(50, "plan")}).Files
+	edit := func(op map[string]any) (*Result, error) {
+		op["roof"], op["side"], op["work"] = "e-roof", "yard", "none"
+		raw, _ := json.Marshal(map[string]any{"operations": []any{map[string]any{"op": "roof_layers", "roof_layers": op}}})
+		return p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolEdit, Language: "en", Args: raw, Time: "2026-12-24T12:00:00Z", Confirmed: true, Via: "ai"}})
+	}
+	if _, err := edit(map[string]any{"layers": []any{}, "total": gave(50, "plan")}); err == nil || !strings.Contains(err.Error(), "no thickness of its own") {
+		t.Errorf("%v", err)
+	}
+	r, err := edit(map[string]any{"layers": []any{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"the side yard has the layers of the roof again", "the thickness of the whole side, 50 mm, is no longer given"} {
+		if !strings.Contains(string(r.Answer), want) {
+			t.Errorf("does not say %q: %s", want, r.Answer)
+		}
+	}
+	if page := layersPageOf(t, p, r.Files, LayersPageArgs{Side: "yard"}); !page.Like || page.Total != nil || page.Thick.High != 250 {
+		t.Errorf("%s", must(page))
+	}
+
+	// Threat: something is dropped without a word, or a name has no end.
+	long := strings.Repeat("ä", 101)
+	for want, l := range map[string]map[string]any{
+		"only rafters and battens":  {"function": "covering", "width": gave(80, "survey")},
+		"only rafters and battens ": {"function": "insulation", "between": "air"},
+		"at most 100 characters":    {"function": "covering", "material": long},
+		"at most 100 characters ":   {"function": "rafters", "between": long},
+	} {
+		if _, err := edit(map[string]any{"layers": []any{l}}); err == nil || !strings.Contains(err.Error(), strings.TrimSpace(want)) {
+			t.Errorf("%v: %v", l, err)
 		}
 	}
 }
