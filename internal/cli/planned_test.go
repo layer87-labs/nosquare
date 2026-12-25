@@ -146,7 +146,7 @@ func TestPlanSaysWhatNobodyKnowsWithoutTheHeightOfAStorey(t *testing.T) {
 	if code != 0 || strings.Contains(stdout, " 0.00 m") {
 		t.Errorf("%d %s %s", code, stdout, stderr)
 	}
-	for _, want := range []string{"length not known", "panels may lie on it: Window bath", "was compared with nothing"} {
+	for _, want := range []string{"length not known", "1.00 pcs Cable, length not known", "panels may lie on it: Window bath", "was compared with nothing"} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("does not say %q: %s", want, stdout)
 		}

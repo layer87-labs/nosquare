@@ -82,6 +82,23 @@ test('a click in the 3D view focuses a room, a click on a run traces it', async 
   await expect(detail).toContainText('11,495 m');
 });
 
+test('the card gives no length of a line that leads to where nobody knows the height', async ({ page }) => {
+  await page.route('**/buildings/detached-house.json', async (route) => {
+    const response = await route.fetch();
+    const g = await response.json();
+    const upper = g.storeys.find((s: { id: string }) => s.id === 's-upper');
+    upper.elevation = { value: null, sigma: null, provenance: 'assumed', determined: false };
+    await route.fulfill({ response, json: g });
+  });
+  const detail = page.getByRole('complementary', { name: 'Details' });
+  for (const [lang, name, length, total] of [['en', 'Length', 'not known', 'at least'], ['de', 'Länge', 'nicht bekannt', 'mindestens']]) {
+    await page.goto('about:blank');
+    await open(page, `/?building=detached-house&lang=${lang}#sel=g-cold-water-6`);
+    await expect(detail.locator('.row', { hasText: name })).toHaveText(`${name}${length}`);
+    await expect(detail).toContainText(`· ${total} `);
+  }
+});
+
 test('the card says that the box of a shutter is an estimate', async ({ page }) => {
   await page.route('**/buildings/detached-house.json', async (route) => {
     const response = await route.fetch();

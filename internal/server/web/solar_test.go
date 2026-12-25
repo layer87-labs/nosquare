@@ -428,7 +428,8 @@ func TestPagesNameWhatNobodyKnowsWithoutTheHeightOfAStorey(t *testing.T) {
 	if a := ada.post(house+"/planning", "head", head, "do", "line", "request", request); a.Status != http.StatusSeeOther {
 		t.Fatalf("%d %s", a.Status, a.Body)
 	}
-	if a := ada.get(house + "/planning"); strings.Count(a.Body, "the planned line was compared with nothing") != 1 || strings.Contains(a.Body, "0 m<") {
+	if a := ada.get(house + "/planning"); strings.Count(a.Body, "the planned line was compared with nothing") != 1 || strings.Contains(a.Body, "0 m<") ||
+		!strings.Contains(a.Body, " · length not known<br>") || !strings.Contains(a.Body, `, length not known</td><td class="num">1 pcs</td>`) {
 		t.Errorf("%s", a.Body)
 	}
 	other := "/buildings/" + field(t, ada.api("POST", "/buildings?name=Whole", archive(t, "detached-house", nil), "Content-Type", "application/zip"), "building")

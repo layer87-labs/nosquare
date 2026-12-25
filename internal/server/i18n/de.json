@@ -1307,6 +1307,7 @@
   "planning.saved": "Als neue Version gespeichert.",
   "planning.back": "Jeder Schritt ist eine Version; unter Versionen lässt er sich zurücknehmen.",
   "planning.versions": "Versionen",
+  "planning.length_unknown": "Länge nicht bekannt",
   "planning.lines": "Geplante Leitungen",
   "planning.lines_none": "Noch ist nichts geplant.",
   "planning.devices": "Geplante Geräte",
