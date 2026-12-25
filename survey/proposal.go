@@ -213,7 +213,7 @@ func resolve(item *Item, v Value) (*float64, string) {
 }
 
 func (c *Catalogue) describe(i *Item) string {
-	text := label(TextsFor(c.Building.Config.Locale), i)
+	text := named(TextsFor(c.Building.Config.Locale), i)
 	for _, r := range c.Rooms() {
 		if r.ID == i.Room {
 			return r.Name + " " + text

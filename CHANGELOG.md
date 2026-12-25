@@ -24,6 +24,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - An entry on the to-do list made from a contradiction between measurements no longer counts as cleared because the check names the same values in another order, or because one of them was measured again with the same result. When a value was corrected and still does not fit, the check reports a new contradiction, as before.
 - A value that the measuring sheet asks for again is now recorded when the result is the same as before. Until now nothing was written down, and the next sheet asked in the same way.
 - When the measuring sheet asks for a whole wall again, there is a field for every part of it, also when it asks for many other values.
+- When the measuring sheet asks for the size of a door or window again, the field says which one, such as "width 4". Until now it only said "width". Findings after an import and the read-back of dictated values say it too.
 - Insulation between rafters or beams is no longer computed where something lies between them already, or where it is thicker than they are high. The page says which of the two it is, and `write_heat` says it in its answer.
 - Rafters, beams and battens that are wider than the distance from one to the next are refused. Where files have them, the heat loss names this as the reason why there is no U-value.
 - Insulating the top ceiling names doors and the last step to the loft, and says when a height is that of the lowest place below a slope.

@@ -704,8 +704,8 @@ func (c *Catalogue) Findings(locale string) []Finding {
 			value = t.length(item, o.Value[0])
 		}
 		where := d.where(item)
-		out = append(out, Finding{Severity: severity, ID: s.ID, Outside: outside, Where: strings.TrimSpace(where + " " + label(t, item)),
-			Message: t.Get(key, "label", label(t, item), "room", where, "value", value) + c.hint(t, item, s)})
+		out = append(out, Finding{Severity: severity, ID: s.ID, Outside: outside, Where: strings.TrimSpace(where + " " + named(t, item)),
+			Message: t.Get(key, "label", named(t, item), "room", where, "value", value) + c.hint(t, item, s)})
 	}
 	for _, o := range c.Building.Observations {
 		if o.Kind != observation.Note || o.From == "" || len(o.Value) != 1 {

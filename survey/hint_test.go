@@ -1,6 +1,10 @@
 package survey
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/layer87-labs/nosquare/observation"
+)
 
 func TestOneOfSeveralIsToBeRepeatedFirst(t *testing.T) {
 	first, later := Suspect{Group: 6, First: true, Likely: true, WouldFit: 6030}, Suspect{Group: 6}
@@ -26,5 +30,24 @@ func TestOneOfSeveralIsToBeRepeatedFirst(t *testing.T) {
 		if got := catalogue.hint(TextsFor(c.locale), &Item{Group: c.group}, c.s); got != c.want {
 			t.Errorf("%q, want %q", got, c.want)
 		}
+	}
+}
+
+// Outside of the table of the openings, everything that is measured at one says which one.
+func TestMeasuresOfAnOpeningNameIt(t *testing.T) {
+	de := TextsFor("de")
+	for want, i := range map[string]Item{
+		"Breite 4":        {Group: "width"},
+		"Höhe 4":          {Group: "opening_height"},
+		"Brüstung 4":      {Group: "sill"},
+		"Kasten Breite 4": {Group: groupShutterBox, Template: observation.Observation{Param: "shutter_box_width"}},
+	} {
+		i.Opening, i.Label = "op-window", "4"
+		if got := named(de, &i); got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
+	}
+	if got := named(de, &Item{Group: "thickness", Opening: "op-window", Label: "4a"}); got != "Wanddicke 4a" {
+		t.Errorf("%q", got)
 	}
 }

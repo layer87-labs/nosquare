@@ -1,8 +1,10 @@
 package survey_test
 
 import (
+	"io"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/layer87-labs/nosquare/internal/houses"
@@ -92,6 +94,40 @@ func TestAWallMeasuredAgainWithTheSameResultIsRecorded(t *testing.T) {
 	for _, s := range catalogued(t, h).Facts.Suspects {
 		if s.Wall != nil {
 			t.Errorf("%s: the wall is asked for once more", s.ID)
+		}
+	}
+}
+
+// Two windows are in the wall that is measured again. "Width" alone would not say which of them a field is for.
+func TestAFieldThatIsAskedAgainNamesItsOpening(t *testing.T) {
+	h := crooked(t)
+	for lang, want := range map[string][]string{"de": {"Breite 4", "Breite 5", "Teil 5b–4a", "Teil 4b–4", "Teil 3–5a"}, "en": {"width 4", "width 5", "part 5b–4a", "part 4b–4", "part 3–5a"}} {
+		c := catalogued(t, h)
+		selection, err := c.Select(survey.Options{Rooms: []string{"r-parlour"}, MissingOnly: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		sheet, err := c.WriteSheet(io.Discard, selection, lang, "2026-12-20")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, f := range sheet.Fields {
+			if strings.Contains(f.Name, "#") {
+				got = append(got, f.Label)
+			}
+		}
+		slices.Sort(got)
+		slices.Sort(want)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: %v, want %v", lang, got, want)
+		}
+		for _, f := range c.Findings(lang) {
+			for _, name := range []string{"Breite (", "width ("} {
+				if strings.Contains(f.Message, name) {
+					t.Error(f.Message)
+				}
+			}
 		}
 	}
 }
