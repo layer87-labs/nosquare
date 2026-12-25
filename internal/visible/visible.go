@@ -21,16 +21,17 @@ const (
 var flags = []string{"gbeng", "gbsct", "gbwls"}
 
 // Text returns a text without such characters, except for those in keep. A joiner stays between two characters that are
-// seen, and tag characters stay in a flag.
+// seen, and tag characters stay in a flag. Bytes that are no UTF-8 become U+FFFD: a terminal can read them as controls.
 func Text(text, keep string) string {
-	if !strings.ContainsFunc(text, hidden) {
+	text = strings.ToValidUTF8(text, "\uFFFD")
+	if !strings.ContainsFunc(text, Hidden) {
 		return text
 	}
 	in, out := []rune(text), strings.Builder{}
 	for i := 0; i < len(in); i++ {
 		r := in[i]
 		switch {
-		case !hidden(r) || strings.ContainsRune(keep, r):
+		case !Hidden(r) || strings.ContainsRune(keep, r):
 			out.WriteRune(r)
 			if n := flag(in[i:]); n > 0 {
 				out.WriteString(string(in[i+1 : i+n]))
@@ -43,9 +44,11 @@ func Text(text, keep string) string {
 	return out.String()
 }
 
-func hidden(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Cf, r) }
+// Hidden says whether nobody sees a character by itself: control characters, joiners, marks for the direction of writing
+// and tag characters.
+func Hidden(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Cf, r) }
 
-func joins(r rune) bool { return !hidden(r) && !unicode.IsSpace(r) }
+func joins(r rune) bool { return !Hidden(r) && !unicode.IsSpace(r) }
 
 // flag counts the characters of the flag that a text begins with, 0 if there is none.
 func flag(text []rune) int {

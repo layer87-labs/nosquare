@@ -13,7 +13,7 @@ func tags(letters string) string {
 func TestText(t *testing.T) {
 	const persian, family = "می\u200cخواهم", "👨\u200d👩\u200d👧"
 	england := "🏴" + tags("gbeng") + string(tagLast)
-	for _, same := range []string{"", "Living room", "Küche 1 ½", persian, family, england + " " + england, "👩🏽\u200d🚒", "❤️\u200d🔥", "\xff"} {
+	for _, same := range []string{"", "Living room", "Küche 1 ½", persian, family, england + " " + england, "👩🏽\u200d🚒", "❤️\u200d🔥"} {
 		if got := Text(same, ""); got != same {
 			t.Errorf("%q became %q", same, got)
 		}
@@ -35,6 +35,8 @@ func TestText(t *testing.T) {
 		"🏴" + tags("drop it") + string(tagLast):  "🏴",
 		"🏴" + tags("hello") + string(tagLast):    "🏴",
 		england + tags("more") + string(tagLast): england,
+		"\xff":                                   "\uFFFD",
+		"\x9b31mX":                               "\uFFFD31mX",
 		"soft\u00adhyphen\ufeff\u2060":           "softhyphen",
 	} {
 		if got := Text(text, ""); got != want {

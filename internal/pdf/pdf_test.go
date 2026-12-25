@@ -8,6 +8,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"golang.org/x/image/font/gofont/goregular"
 )
 
 // The fixtures are a sheet of this writer, filled and saved by other programs (font files removed):
@@ -117,4 +119,44 @@ func FuzzRead(f *testing.F) {
 	f.Fuzz(func(t *testing.T, data []byte) {
 		_, _ = Read(data)
 	})
+}
+
+// Names may hold characters that nobody sees, such as the joiner in a Persian word. No font shows them, so they must not
+// become a sign for a missing character, and must not take room.
+func TestInvisibleCharactersAreNotPrinted(t *testing.T) {
+	const hidden, plain = "Bad\u200c\u200d\u00ad\u202e\x1b\U000e0067 1\t2", "Bad 1 2"
+	d, err := New(595, 842)
+	if err != nil {
+		t.Fatal(err)
+	}
+	face, err := LoadFace("Go", goregular.TTF)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := d.TextWidth(hidden, Bold, 10), d.TextWidth(plain, Bold, 10); got != want {
+		t.Errorf("width %v, not %v", got, want)
+	}
+	if got, want := face.Width("Bad\u200c\u202e\u00ad"), face.Width("Bad"); got != want {
+		t.Errorf("width in a plot %v, not %v", got, want)
+	}
+	written := func(text, plotted string) (string, string) {
+		p := &Page{}
+		p.Text(d, 10, 800, text, Regular, 10, Color{}, Right, 0)
+		p.TextUp(d, 10, 700, text, Regular, 10, Color{})
+		plot := NewPlot(face)
+		s := plot.AddSheet(100, 100)
+		plot.Text(s, Point{}, 0, plotted, 0, 10, Color{})
+		return p.ops.String(), s.ops.String()
+	}
+	page, sheet := written(hidden, "Bad\u200c\u202e\u00ad")
+	wantPage, wantSheet := written(plain, "Bad")
+	if page != wantPage || strings.Contains(page, "?") {
+		t.Errorf("page: %s", page)
+	}
+	if sheet != wantSheet {
+		t.Errorf("plot: %s", sheet)
+	}
+	if got := string(encode("a\nb 木")); got != "a\nb ?" {
+		t.Errorf("%q", got)
+	}
 }
