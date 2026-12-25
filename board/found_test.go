@@ -64,6 +64,18 @@ func TestLocateFromTheEdgeOfAWindow(t *testing.T) {
 	}
 }
 
+// A room that is open to what is below has no floor, but its corners have a height: it counts at a window there too.
+func TestLocateFromTheEdgeOfAWindowInAVoid(t *testing.T) {
+	b, r := houses.Example(t, "office").Derive()
+	along, height := 300.0, 1000.0
+	for _, edge := range [][]string{{"p-glazing-1-33-j1", "p-glazing-1-33-j2"}, {"p-void-hall-1-1", "p-void-hall-1-2"}} {
+		got := board.Locate(b, r, &building.Found{Spots: []building.Spot{{Room: "r-void-hall-1", Edge: edge, Anchor: edge[0], Along: &along, Height: &height}}})
+		if len(got) != 1 || !got[0].HeightKnown || got[0].Point[2] != 4800 {
+			t.Errorf("%s: %+v", edge[0], got)
+		}
+	}
+}
+
 // A line in a room that is only half measured is shown where the wall is known, and named where it is not.
 func TestAttachInAHalfMeasuredRoom(t *testing.T) {
 	h := houses.Example(t, "detached-house")

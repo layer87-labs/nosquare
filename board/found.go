@@ -33,26 +33,42 @@ func NewLocator(b *building.Building, g *geometry.Result) func(*building.Found) 
 	for _, p := range g.Geometry.Points {
 		points[p.ID] = p
 	}
-	floors := map[string]*geometry.Surface{}
+	floors := map[string]*plane.Surface{}
 	for _, r := range g.Geometry.Rooms {
-		floors[r.ID] = r.Floor
+		if r.Floor == nil || !r.Floor.Determined {
+			continue
+		}
+		facets := r.Floor.Facets
+		if len(facets) == 0 { // open to what is below, but its corners have a height
+			var corners []geometry.Point3
+			for _, id := range r.Points {
+				if p := points[id]; p != nil && p.X != nil && p.Y != nil && p.ZFloor != nil {
+					corners = append(corners, geometry.Point3{*p.X, *p.Y, *p.ZFloor})
+				}
+			}
+			if len(corners) < 3 {
+				continue
+			}
+			facets = [][]geometry.Point3{corners}
+		}
+		floors[r.ID] = plane.NewSurface(facets)
 	}
 	return func(f *building.Found) []Place { return locate(b, points, floors, f) }
 }
 
 // floorAt is the floor at a corner. The edge of a door or window mostly has no height of its own; there it is the floor
 // of the room, if that is known.
-func floorAt(p *geometry.Point, floor *geometry.Surface) (float64, bool) {
+func floorAt(p *geometry.Point, floor *plane.Surface) (float64, bool) {
 	if p.ZFloor != nil {
 		return *p.ZFloor, true
 	}
-	if floor == nil || !floor.Determined || len(floor.Facets) == 0 {
+	if floor.Empty() {
 		return 0, false
 	}
-	return plane.NewSurface(floor.Facets).Z(plane.P2{*p.X, *p.Y}), true
+	return floor.Z(plane.P2{*p.X, *p.Y}), true
 }
 
-func locate(b *building.Building, points map[string]*geometry.Point, floors map[string]*geometry.Surface, f *building.Found) []Place {
+func locate(b *building.Building, points map[string]*geometry.Point, floors map[string]*plane.Surface, f *building.Found) []Place {
 	at := func(id string) (float64, float64, bool) {
 		if p := points[id]; p != nil && p.X != nil && p.Y != nil {
 			return *p.X, *p.Y, true
