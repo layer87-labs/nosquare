@@ -14,6 +14,7 @@ func lay(side string, width, length, gap float64) planning.Request {
 
 // The file of e-solar-1 comes after the usual file for planned panels, and fields are laid in the order of the files.
 func TestANewFieldTakesNoRoomFromAnOlderOne(t *testing.T) {
+	t.Parallel()
 	files := house(t)
 	files, _ = apply(t, files, planning.Request{Panels: &planning.Panels{ID: south, TakeAway: [][2]int{{1, 1}, {2, 1}, {3, 1}, {3, 2}, {3, 3}}}})
 	before := placesOf(t, files, south)
@@ -31,6 +32,7 @@ func TestANewFieldTakesNoRoomFromAnOlderOne(t *testing.T) {
 
 // A field that goes to another side is the newcomer there.
 func TestAFieldThatChangesTheSideComesLast(t *testing.T) {
+	t.Parallel()
 	files, done := apply(t, house(t), lay("north", 1000, 1700, 20))
 	id, before := done.Created[0], placesOf(t, files, south)
 	files, _ = apply(t, files, planning.Request{Panels: &planning.Panels{ID: id, Name: "Second row", Plane: "south"}})
@@ -54,6 +56,7 @@ func TestAFieldThatChangesTheSideComesLast(t *testing.T) {
 
 // A field without room must not fill up because a panel of another one was moved, but can be laid again.
 func TestAFieldWithoutRoomStaysEmptyAfterAMove(t *testing.T) {
+	t.Parallel()
 	files, done := apply(t, house(t), lay("south", 300, 400, 20))
 	id := done.Created[0]
 	files, _ = apply(t, files, planning.Request{Panels: &planning.Panels{ID: id, Edge: ptr(5000)}})
@@ -77,6 +80,7 @@ func TestAFieldWithoutRoomStaysEmptyAfterAMove(t *testing.T) {
 
 // Changing an older field can take room from a newer one. That is said.
 func TestAChangeSaysWhichFieldLosesPanels(t *testing.T) {
+	t.Parallel()
 	files, a, other := two(t, 20, 20)
 	b, g := derive(t, files)
 	after, done, err := planning.Apply(b, g.Geometry, files, planning.Request{Panels: &planning.Panels{ID: a, PutBack: [][2]int{{3, 9}, {2, 9}, {1, 9}}}}, "2026-12-24")
@@ -95,6 +99,7 @@ func TestAChangeSaysWhichFieldLosesPanels(t *testing.T) {
 
 // The program lays only so many panels. A field that is not laid because of that is named, also the one that was changed.
 func TestTheLimitOfPanelsIsNamed(t *testing.T) {
+	t.Parallel()
 	small := func(request planning.Request) planning.Request {
 		p := request.Panels
 		p.Width, p.Length, p.Gap, p.Edge, p.Clearance = ptr(200), ptr(200), ptr(0), ptr(0), ptr(0)
@@ -136,6 +141,7 @@ func TestTheLimitOfPanelsIsNamed(t *testing.T) {
 
 // Fields that are called the same get a number, in the order of the files.
 func TestFieldsOfOneSideAreToldApart(t *testing.T) {
+	t.Parallel()
 	files, a, b := two(t, 20, 20)
 	if x, y, z := field(t, files, a), field(t, files, b), field(t, files, south); x.Title("en") != "faces north-west, field 1" || y.Title("de") != "faces north-west, Feld 2" || z.Number != 0 {
 		t.Errorf("%q %q %d", x.Title("en"), y.Title("de"), z.Number)

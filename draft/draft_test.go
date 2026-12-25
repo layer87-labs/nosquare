@@ -17,6 +17,7 @@ import (
 	"github.com/layer87-labs/nosquare/draft"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/storage"
 )
 
@@ -59,14 +60,7 @@ func apply(t *testing.T, store *storage.Memory, data []byte, replace bool) *draf
 
 func derived(t *testing.T, store *storage.Memory) *geometry.Geometry {
 	t.Helper()
-	b, err := building.Load(ctx, store, building.Limits{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	r, err := geometry.Derive(ctx, b, geometry.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	_, r := houses.Derive(t, store)
 	return r.Geometry
 }
 

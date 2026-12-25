@@ -54,6 +54,7 @@ func move(right, up float64, panels ...[2]int) planning.Request {
 }
 
 func TestMoveAPanelAndTheOthersStay(t *testing.T) {
+	t.Parallel()
 	files := house(t)
 	before := placesOf(t, files, south)
 	f := field(t, files, south)
@@ -104,6 +105,7 @@ func TestMoveAPanelAndTheOthersStay(t *testing.T) {
 }
 
 func TestWhyAPanelCannotGoThere(t *testing.T) {
+	t.Parallel()
 	files := house(t)
 	f := field(t, files, south)
 	if len(f.Rows) != 3 || !slices.Contains(f.Rows[0].Columns, 6) || slices.Contains(f.Rows[0].Columns, 7) {
@@ -225,6 +227,7 @@ func two(t *testing.T, gapA, gapB float64) (files map[string][]byte, a, b string
 
 // The fields of a side are laid around each other. Moving a panel of one must not lay the other anew.
 func TestMovingInOneFieldLeavesTheOtherAlone(t *testing.T) {
+	t.Parallel()
 	for _, gaps := range [][2]float64{{150, 10}, {10, 150}} {
 		files, a, b := two(t, gaps[0], gaps[1])
 		for _, moved := range []string{a, b} {
@@ -273,6 +276,7 @@ func TestMovingInOneFieldLeavesTheOtherAlone(t *testing.T) {
 
 // Places left out stay left out when another field lies there, so the earlier layout comes back.
 func TestStraightRowsAfterMovesInTwoFields(t *testing.T) {
+	t.Parallel()
 	files, a, b := two(t, 20, 20)
 	placesA, placesB, left := placesOf(t, files, a), placesOf(t, files, b), field(t, files, a).Without
 	now, _ := apply(t, files, planning.Request{Panels: &planning.Panels{ID: b, Move: &planning.Move{Panels: [][2]int{{1, 1}}, Right: 3}}})
@@ -296,6 +300,7 @@ func TestStraightRowsAfterMovesInTwoFields(t *testing.T) {
 }
 
 func TestChangeWhatStandsNextDoor(t *testing.T) {
+	t.Parallel()
 	files := house(t)
 	b, g := derive(t, files)
 	list := planning.List(b, g.Geometry, "en")
@@ -350,8 +355,9 @@ func TestChangeWhatStandsNextDoor(t *testing.T) {
 
 // Corners are rounded to the millimetre, which matters beside a side that is not parallel to an axis.
 func TestChangeWhatStandsBesideASlantedSide(t *testing.T) {
+	t.Parallel()
 	files := house(t)
-	b, g := derive(t, files)
+	b, g := fresh(t, files)
 	slant := func(p [2]float64) [2]float64 {
 		sin, cos := math.Sincos(17 * math.Pi / 180)
 		return [2]float64{math.Round((p[0]*cos-p[1]*sin)*10) / 10, math.Round((p[0]*sin+p[1]*cos)*10) / 10}
@@ -377,7 +383,7 @@ func TestChangeWhatStandsBesideASlantedSide(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			c, h := derive(t, made)
+			c, h := fresh(t, made)
 			turn(h.Geometry)
 			around := planning.List(c, h.Geometry, "en").Around
 			next := around[slices.IndexFunc(around, func(n planning.Next) bool { return n.ID == done.Created[0] })]

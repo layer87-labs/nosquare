@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/check"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/storage"
 )
 
@@ -246,14 +246,7 @@ func TestALaterPlanContradictsAMeasuredThickness(t *testing.T) {
 
 func thickness(t *testing.T, store *storage.Memory, id string) (*geometry.Wall, string) {
 	t.Helper()
-	b, err := building.Load(ctx, store, building.Limits{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	r, err := geometry.Derive(ctx, b, geometry.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	b, r := houses.Derive(t, store)
 	findings, err := check.Run(ctx, b, r, r.Geometry.InputHash)
 	if err != nil {
 		t.Fatal(err)

@@ -16,6 +16,7 @@ import (
 // Threat: somebody drills into a line that is there, because it leads up at a slant to a storey whose height nobody knows
 // and was compared with nothing.
 func TestALineThereOnItsWayToAStoreyWithoutAHeightIsNamed(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name, from string // the device on the lower floor
 		files      map[string][]byte
@@ -65,7 +66,7 @@ func TestALineThereOnItsWayToAStoreyWithoutAHeightIsNamed(t *testing.T) {
 				}
 			}
 		}
-		b, r := derive(t, files)
+		b, r := fresh(t, files)
 		lose(r.Geometry, c.lost)
 		found, err := check.Run(t.Context(), b, r, r.Geometry.InputHash)
 		if err != nil {
@@ -144,6 +145,7 @@ func lose(g *geometry.Geometry, storeys []string) {
 // Threat: a line goes a little to the side on its way up, or past a storey without a height, and is looked at only where
 // it ends.
 func TestAWayPastAStoreyWithoutAHeightIsNamed(t *testing.T) {
+	t.Parallel()
 	type way struct {
 		aside float64 // how far it goes sideways
 		to    string
@@ -209,6 +211,7 @@ func TestAWayPastAStoreyWithoutAHeightIsNamed(t *testing.T) {
 
 // Threat: somebody drills into the side of a duct, because the list knows only where its middle runs.
 func TestTheSizeOfALineThatIsThereCounts(t *testing.T) {
+	t.Parallel()
 	place := func(x, y, height float64) planning.End {
 		return planning.End{Place: planning.Place{Storey: "s-ground", X: ptr(x), Y: ptr(y), Height: ptr(height)}}
 	}

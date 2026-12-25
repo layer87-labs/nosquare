@@ -89,6 +89,7 @@ func above(ring []geometry.Point3, a, b geometry.Point3, low, high float64) floa
 // The roof counts as seen from above, and only the part straight above the gutter: half of the eaves of a triangle, as
 // at a hip, is not half of its area.
 func TestCatchment(t *testing.T) {
+	t.Parallel()
 	triangle := func(h *houses.House) {
 		h.Edit("model/elements/roof.yaml", `["p-roof-4", "p-roof-3", "p-roof-5", "p-roof-6"]`, `["p-roof-4", "p-roof-5", "p-roof-6"]`)
 	}

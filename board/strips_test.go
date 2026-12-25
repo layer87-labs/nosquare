@@ -50,7 +50,7 @@ func TestTable(t *testing.T) {
 
 // Narrow fields with long words, labels too long for a module, a second supply and a device outside its row.
 func TestStripsOfAHardBox(t *testing.T) {
-	v := detached(t, "de")
+	v := ownDetached(t, "de")
 	x := v.b.Boards[0]
 	x.Rows, x.Modules, x.Devices = 1, 12, nil
 	for _, other := range v.b.Boards[1:] {

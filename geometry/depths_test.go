@@ -73,6 +73,7 @@ func inPlan(t *testing.T, g *geometry.Geometry, x, y float64) plane.P2 {
 
 // Somebody digs by these depths. Between two points a depth is told only where the ground is known to run straight.
 func TestBetweenTwoPointsADepthIsToldOnlyOnStraightGround(t *testing.T) {
+	t.Parallel()
 	const wall = `  - {id: "e-w", type: "site:garden_wall", line: [p-t1, p-t2], foot: [p-f1, p-f2]}` + "\n"
 	step := func(from, to float64) []place {
 		return []place{{"p-t1", from, 17000, 900}, {"p-t2", to, 17000, 900}, {"p-f1", from, 16700, 50}, {"p-f2", to, 16700, 50}}
@@ -146,6 +147,7 @@ func TestBetweenTwoPointsADepthIsToldOnlyOnStraightGround(t *testing.T) {
 }
 
 func TestAMissingFootIsSaid(t *testing.T) {
+	t.Parallel()
 	top := []place{{"p-t1", 0, 17000, 900}, {"p-t2", 11000, 17000, 900}, {"p-a", 4000, 14000, 50}, {"p-b", 4000, 20000, 900}}
 	_, r := hillside(t, `  - {id: "e-w", type: "site:bank", line: [p-t1, p-t2]}`+"\n", top).Derive()
 	if !skipped(r, "step_foot_missing", "e-w") {
@@ -315,6 +317,7 @@ func TestHowFarTheGroundMayLeaveTheStraightWay(t *testing.T) {
 // Somebody says that the ground is as high on both sides of a wall. That is taken from a click, and garden walls are
 // built or filled up later: measured heights count more.
 func TestLevelGroundIsOnlyBelievedWhereNoHeightSpeaksAgainstIt(t *testing.T) {
+	t.Parallel()
 	const wall = `  - {id: "e-w", type: "site:garden_wall", line: [p-t1, p-t2], props: {site.level: true}}` + "\n"
 	line := func(a, b float64) []place { return []place{{"p-a", 4000, 14000, a}, {"p-b", 4000, 20000, b}} }
 	top := func(a, b float64) []place { return []place{{"p-t1", 0, 17000, a}, {"p-t2", 11000, 17000, b}} }

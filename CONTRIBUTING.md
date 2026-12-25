@@ -65,6 +65,8 @@ Nosquare is meant to be simple. [docs/design.md](docs/design.md) says how it loo
 
 A test is there because it fails for a real defect. Use literal expected values, not the code's own formula.
 
+Deriving a building is what most tests spend their time on. `internal/houses` gives them the examples and derives the same files only once for a whole package. A test that changes more than the top fields of what it gets takes `houses.Fresh`; otherwise it fails and says so.
+
 Some tests compare files byte by byte. After an intended change, write them again and read the difference:
 
 ```sh

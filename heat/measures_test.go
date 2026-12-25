@@ -352,7 +352,11 @@ func TestRoomBetweenTheRafters(t *testing.T) {
 		"empty, too high": {text("air"), 200, "Between the rafters there is room for 14 cm. The insulation is thicker.", ""},
 	} {
 		e, _ := planned(t, "terraced-house", func(g *geometry.Geometry, _ *Envelope, h *building.Heat) {
-			for _, roof := range g.Roofs {
+			g.Roofs = slices.Clone(g.Roofs) // the other tests see them too
+			for r := range g.Roofs {
+				roof := *g.Roofs[r]
+				g.Roofs[r] = &roof
+				roof.Planes = slices.Clone(roof.Planes)
 				for i := range roof.Planes {
 					layers := slices.Clone(roof.Planes[i].Layers)
 					for k := range layers {

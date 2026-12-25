@@ -161,6 +161,7 @@ func TestPlanSaysWhatNobodyKnowsWithoutTheHeightOfAStorey(t *testing.T) {
 
 // What somebody read off the cable of a shutter motor stands in the list; a text that nobody can read counts as none.
 func TestTheListRepeatsWhatIsKnownOfACable(t *testing.T) {
+	t.Parallel()
 	root := house(t, "detached-house")
 	run := func(stdin string, args ...string) string {
 		t.Helper()

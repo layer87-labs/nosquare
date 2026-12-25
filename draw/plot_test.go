@@ -274,6 +274,7 @@ func TestSectionBesideTheWallShowsLines(t *testing.T) {
 // A gutter is a part of the house: the elevation along the eaves shows it, the site plan even without the plot, and a
 // floor plan the downpipe it cuts.
 func TestGuttersInTheDrawings(t *testing.T) {
+	t.Parallel()
 	has := func(kind, name, layer, id string) bool {
 		return slices.ContainsFunc(gardenSheet(t, kind, House, name, nil).Drawing.Flat(), func(x Item) bool {
 			return x.Look().ID == id && x.Look().Layer == layer

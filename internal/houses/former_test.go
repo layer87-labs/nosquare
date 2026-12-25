@@ -35,7 +35,7 @@ func TestBuildingOfTheFirstNameStaysReadable(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, firstFile), []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	old, r := houses.Open(t, dir).Derive()
+	old, r := houses.Fresh(t, houses.Open(t, dir))
 	if len(old.Observations) != len(today.Observations) || old.Config.Locale != "en" || len(r.Geometry.Rooms) == 0 {
 		t.Error("the building is not read as it was")
 	}

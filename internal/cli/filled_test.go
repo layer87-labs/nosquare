@@ -102,6 +102,7 @@ func unfinished(t *testing.T, root string, rooms ...string) []string {
 }
 
 func TestAFilledSheetLeavesNoRoomPartlyMeasured(t *testing.T) {
+	t.Parallel()
 	root := unmeasured(t)
 	_, out := call(t, "obs", "parse", "Washroom: 143, 288", root)
 	walls := map[string]string{}
