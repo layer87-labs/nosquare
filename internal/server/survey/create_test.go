@@ -163,7 +163,7 @@ func TestPlanOfTheUpperFloorFirst(t *testing.T) {
 			"walls:\n  - {id: outer, thickness: 300}\nstoreys:\n  - {id: " + id + ", elevation: 2800, rooms: [{id: hall, name: Hall, box: [A, K, B, N]}]}\n"})
 		return p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolPlan, Args: args, Language: "en", Confirmed: true}})
 	}
-	if _, err := enter("og"); fault.CodeOf(err) != fault.Ref || !strings.Contains(err.Error(), "storeys without rooms: basement, ground, upper.") {
+	if _, err := enter("og"); fault.CodeOf(err) != fault.Ref || !strings.Contains(err.Error(), "Without rooms so far: basement, ground, upper.") {
 		t.Errorf("an unknown storey: %v", err)
 	}
 	r, err := enter("upper")

@@ -906,6 +906,9 @@ func slug(s string) string {
 	return strings.Trim(notSlug.ReplaceAllString(strings.ToLower(s), "-"), "-")
 }
 
+// sameStorey is how close two storeys lie when they are most likely one, in mm. Split levels differ by more.
+const sameStorey = 300
+
 // Apply writes the storeys of a drawing into a building, all or nothing. where names the sheet in messages; replace
 // writes a revision again that is already there.
 func Apply(ctx context.Context, store building.Store, data []byte, where string, replace bool) (*Result, error) {
@@ -1028,32 +1031,52 @@ func emptyStorey(id string) *canon.Node {
 }
 
 // namesStoreys refuses a storey that the building does not know while the one its heights count from is still empty and
-// not in the sheet: it is most likely the same storey under another id, and the building would have it twice.
+// not in the sheet: it is most likely the same storey under another id, and the building would have it twice. Where it
+// may well be a new one, it only says what looks like the same.
 func (d *drafter) namesStoreys() error {
-	in := func(id string) bool {
-		return slices.ContainsFunc(d.order, func(s *storey) bool { return "s-"+s.ID == id })
+	listed := map[string]bool{}
+	for _, s := range d.order {
+		listed["s-"+s.ID] = true
 	}
 	empty := func(s *building.Storey) bool {
 		return len(s.Rooms) == 0 && len(s.Walls) == 0 && len(s.Openings) == 0 && len(s.Rings()) == 0
 	}
-	first := d.b.Storey(d.b.Info.Datum.Storey)
-	if first == nil || !empty(first) || in(first.ID) {
-		return nil
+	short := func(id string) string {
+		if id = strings.TrimPrefix(id, "s-"); len(id) > 40 { // ids are ASCII
+			id = id[:40] + "…"
+		}
+		return id
 	}
-	for _, s := range d.order {
+	var free []string
+	for _, have := range d.b.Storeys {
+		if empty(have) && !listed[have.ID] {
+			free = append(free, short(have.ID))
+		}
+	}
+	first := d.b.Storey(d.b.Info.Datum.Storey)
+	for n, s := range d.order {
+		id := short(s.ID)
+		for _, below := range d.order[:n] {
+			if math.Abs(below.Elevation-s.Elevation) < sameStorey {
+				d.remark("the storeys %s and %s lie at the same height", short(below.ID), id)
+			}
+		}
 		if d.b.Storey("s-"+s.ID) != nil {
 			continue
 		}
-		var free []string
-		for _, have := range d.b.Storeys {
-			if empty(have) && !in(have.ID) {
-				free = append(free, strings.TrimPrefix(have.ID, "s-"))
+		if first != nil && !listed[first.ID] {
+			if empty(first) {
+				return fault.New(fault.Ref, d.where+" (s-"+id+")", "there is no storey %s. Without rooms so far: %s. "+
+					"If one of these is meant, use its id instead of %s. If %s is another storey, also list {id: %s, elevation: 0} in the sheet",
+					id, strings.Join(free, ", "), id, id, short(first.ID))
+			}
+			if math.Abs(s.Elevation) < sameStorey {
+				d.remark("the storeys %s and %s lie at the same height", short(first.ID), id)
 			}
 		}
-		own := strings.TrimPrefix(first.ID, "s-")
-		return fault.New(fault.Ref, d.where+" (s-"+s.ID+")", "the building has no storey %s, but it has storeys without rooms: %s. "+
-			"For one of them use its id instead of %s. If %s is another storey, also list {id: %s, elevation: 0} in the sheet",
-			s.ID, strings.Join(free, ", "), s.ID, s.ID, own)
+		if len(free) > 0 {
+			d.remark("storey %s is new; still without rooms: %s", id, strings.Join(free, ", "))
+		}
 	}
 	return nil
 }

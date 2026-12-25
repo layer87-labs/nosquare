@@ -4,6 +4,7 @@ package draft_test
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"maps"
 	"os"
@@ -146,7 +147,7 @@ func TestStoreyUnderAnotherID(t *testing.T) {
 	store := house(t)
 	before := content(t, store)
 	_, err := draft.Apply(ctx, store, sheet(t, ground, first), "sheet.yaml", false)
-	if fault.CodeOf(err) != fault.Ref || !strings.Contains(err.Error(), "the building has no storey eg, but it has storeys without rooms: ground.") ||
+	if fault.CodeOf(err) != fault.Ref || !strings.Contains(err.Error(), "there is no storey eg. Without rooms so far: ground.") ||
 		!strings.Contains(err.Error(), "also list {id: ground, elevation: 0}") {
 		t.Fatal(err)
 	}
@@ -166,11 +167,51 @@ func TestStoreyUnderAnotherID(t *testing.T) {
 	if !slices.Equal(ids, []string{"s-ground", "s-eg", "s-upper"}) || b.Info.Datum.Storey != "s-ground" {
 		t.Errorf("storeys %q, heights from %s", ids, b.Info.Datum.Storey)
 	}
-	// the ground floor counts as drawn once it has rooms: then a new storey is just new
-	drawn := house(t)
-	apply(t, drawn, sheet(t), false)
-	apply(t, drawn, []byte("draft: 1\ndrawing: {number: B, issued: \"2026-03-02\"}\nchains:\n  - {axis: x, marks: [A, B], values: [3000]}\n  - {axis: y, marks: [K, N], values: [3000]}\n"+
-		"walls:\n  - {id: outer, thickness: 300}\nstoreys:\n  - {id: attic-2, elevation: 6000, rooms: [{id: box, name: Box, box: [A, K, B, N]}]}\n"), false)
+	if _, err := draft.Apply(ctx, house(t), sheet(t, ground, strings.Replace(first, "eg", strings.Repeat("eg", 200), 1)), "sheet.yaml", false); err == nil || len(err.Error()) > 500 {
+		t.Errorf("a long id: %v", err)
+	}
+}
+
+// A new storey that may be one the building has already is taken, but said.
+func TestStoreyThatMayBeThereTwice(t *testing.T) {
+	plan := func(number string, storeys ...string) []byte {
+		text := "draft: 1\ndrawing: {number: " + number + ", issued: \"2026-03-02\"}\nchains:\n  - {axis: x, marks: [A, B], values: [3000]}\n  - {axis: y, marks: [K, N], values: [3000]}\nwalls:\n  - {id: outer, thickness: 300}\nstoreys:\n"
+		for n, s := range storeys {
+			text += fmt.Sprintf("  - {%s, rooms: [{id: box-%s-%d, name: Box, box: [A, K, B, N]}]}\n", s, strings.ToLower(number), n)
+		}
+		return []byte(text)
+	}
+	const ground, attic = "id: ground, elevation: 0", "id: attic, elevation: 5600"
+	for name, test := range map[string]struct {
+		before, then []byte
+		want         []string
+	}{
+		"an empty one is left":       {plan("A", ground), plan("B", "id: og, elevation: 2800"), []string{"storey og is new; still without rooms: attic"}},
+		"in the same sheet":          {nil, plan("B", ground, "id: og, elevation: 2800"), []string{"storey og is new; still without rooms: attic"}},
+		"at the height of the first": {plan("A", ground, attic), plan("B", "id: eg, elevation: 0"), []string{"the storeys ground and eg lie at the same height"}},
+		"two at one height":          {nil, plan("B", ground, "id: eg, elevation: 0", attic), []string{"the storeys ground and eg lie at the same height"}},
+		"one that is only new":       {plan("A", ground, attic), plan("B", "id: og, elevation: 2800"), nil},
+		"one that is there":          {plan("A", ground), plan("B", attic), nil},
+	} {
+		files := map[string][]byte{}
+		for file, text := range content(t, house(t)) {
+			files[file] = []byte(strings.Replace(text, "\npoints:\n", "\n  - {id: \"s-attic\", name: \"Attic\"}\npoints:\n", 1))
+		}
+		files["model/storeys/attic.yaml"] = []byte("storey: {id: \"s-attic\", outline: []}\npoints: []\nrooms: []\nwalls: []\nopenings: []\n")
+		store := storage.NewMemory(files)
+		if test.before != nil {
+			apply(t, store, test.before, false)
+		}
+		var said []string
+		for _, r := range apply(t, store, test.then, false).Remarks {
+			if text := r.In("en"); strings.Contains(text, "storey") {
+				said = append(said, text)
+			}
+		}
+		if !slices.Equal(said, test.want) {
+			t.Errorf("%s: %q, want %q", name, said, test.want)
+		}
+	}
 }
 
 func TestGapThatIsNoWallIsReported(t *testing.T) {
