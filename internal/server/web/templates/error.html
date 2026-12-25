@@ -1,6 +1,8 @@
 {{define "main"}}<section class="narrow card">
-  <h1>{{.ProblemText .Data}}</h1>
-  {{with .ProblemNext .Data}}<p>{{.}}</p>{{end}}
+  <h1>{{.ProblemText .Data.Problem}}</h1>
+  {{with .ProblemNext .Data.Problem}}<p>{{.}}</p>{{end}}
+  {{with .Data.Building}}{{if .ID}}<p>{{if .CanWrite}}{{$.T "error.back"}}{{else}}{{$.T "error.back_reader"}}{{end}}</p>
+  <p><a class="btn" href="/buildings/{{.ID}}#versions">{{$.T "error.versions"}}</a></p>{{end}}{{end}}
   <p><a class="btn" href="{{.Home}}">{{.T "error.home"}}</a></p>
   <p class="muted small">{{.T "error.trace"}} <code>{{.TraceID}}</code></p>
 </section>{{end}}

@@ -87,7 +87,7 @@ func Attach(b *building.Building, r *geometry.Result) { AttachIn(b.Config.Locale
 // AttachIn is Attach with the names of rooms in one language, as far as they have one.
 func AttachIn(language string, b *building.Building, r *geometry.Result) {
 	r.Geometry.Found, r.Geometry.FoundUnplaced, r.Geometry.FoundBehind = overlay(language, b, r)
-	r.Geometry.FoundOver = overCeilings(language, b, r)
+	r.Geometry.FoundOver = beyondStorey(language, b, r)
 }
 
 // overlay are the found lines with their places, the places that cannot be worked out, and the rooms behind their walls.
@@ -218,10 +218,10 @@ const (
 	lineSteps = 250.0  // mm between the places at which a piece of a line is looked at
 )
 
-// overCeilings are the rooms of other storeys at a line that was seen high up, above the ceiling of its room or in a hall
-// or stairwell through several storeys, when the height of one of the two storeys is missing. With both heights a drawing
-// knows whether the line is in the walls there.
-func overCeilings(language string, b *building.Building, g *geometry.Result) []geometry.FoundBehind {
+// beyondStorey are the rooms of other storeys at a line that was seen high up, above the ceiling of its room or in a hall
+// or stairwell through several storeys, or below the floor, when the height of one of the two storeys is missing. With
+// both heights a drawing knows whether the line is in the walls there. What lies below the floor reaches no storey above.
+func beyondStorey(language string, b *building.Building, g *geometry.Result) []geometry.FoundBehind {
 	level := map[string]bool{}
 	for _, s := range g.Geometry.Storeys {
 		level[s.ID] = s.Elevation.Value != nil
@@ -238,7 +238,8 @@ func overCeilings(language string, b *building.Building, g *geometry.Result) []g
 			storeyOf[r.ID] = s.ID
 		}
 	}
-	over := func(s building.Spot) bool {
+	below := func(s building.Spot) bool { return s.Room != "" && s.Height != nil && *s.Height < 0 }
+	high := func(s building.Spot) bool {
 		clear := 0.0
 		if r := rooms[s.Room]; r != nil {
 			clear = r.ClearHeight.Max
@@ -255,33 +256,52 @@ func overCeilings(language string, b *building.Building, g *geometry.Result) []g
 	locate := NewLocator(b, g)
 	for _, f := range b.Found {
 		places := map[string][]plane.P2{} // in plan, by the room from which they were seen
+		under := map[string][]plane.P2{}  // the same for those below its floor
 		found := locate(f)
 		for i, place := range found {
 			spot, at := f.Spots[place.Spot], place.Point.Plan()
-			if over(spot) {
-				places[spot.Room] = append(places[spot.Room], at)
+			next, to := spot, at
+			if i+1 < len(found) && found[i+1].Spot == place.Spot+1 && sameWall(spot, f.Spots[place.Spot+1]) {
+				next, to = f.Spots[place.Spot+1], found[i+1].Point.Plan()
 			}
-			if i+1 == len(found) || found[i+1].Spot != place.Spot+1 {
-				continue
-			}
-			if next := f.Spots[place.Spot+1]; sameWall(spot, next) && (over(spot) || over(next)) {
-				to := found[i+1].Point.Plan()
-				for d := lineSteps; d < plane.Dist(at, to); d += lineSteps {
-					places[spot.Room] = append(places[spot.Room], at.Add(d, plane.Unit(at, to)))
+			collect := func(list map[string][]plane.P2, counts func(building.Spot) bool) {
+				if counts(spot) {
+					list[spot.Room] = append(list[spot.Room], at)
+				}
+				if counts(spot) || counts(next) {
+					for d := lineSteps; d < plane.Dist(at, to); d += lineSteps {
+						list[spot.Room] = append(list[spot.Room], at.Add(d, plane.Unit(at, to)))
+					}
 				}
 			}
+			collect(places, high)
+			collect(under, below)
 		}
+		seenFrom := slices.Collect(maps.Keys(places))
+		for room := range under {
+			if places[room] == nil {
+				seenFrom = append(seenFrom, room)
+			}
+		}
+		slices.Sort(seenFrom)
 		for _, s := range b.Storeys {
 			for _, r := range s.Rooms {
-				for _, from := range slices.Sorted(maps.Keys(places)) {
+				for _, from := range seenFrom {
 					if storeyOf[from] == s.ID || level[storeyOf[from]] && level[s.ID] {
+						continue
+					}
+					near := places[from]
+					if b.StoreyIndex(s.ID) < b.StoreyIndex(storeyOf[from]) {
+						near = slices.Concat(near, under[from])
+					}
+					if len(near) == 0 {
 						continue
 					}
 					ring := plane.Ring(nil)
 					if there := rooms[r.ID]; there != nil {
 						ring = there.Polygon
 					}
-					if len(ring) < 3 || slices.ContainsFunc(places[from], func(p plane.P2) bool { // of a room without a place nobody can tell
+					if len(ring) < 3 || slices.ContainsFunc(near, func(p plane.P2) bool { // of a room without a place nobody can tell
 						_, off := ring.Nearest(p)
 						return off <= nearRoom || ring.Contains(p)
 					}) {

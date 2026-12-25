@@ -2,6 +2,21 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## Unreleased
+
+### Fixes
+
+- A line found below the floor of its room was not mentioned in the rooms of the storey below. The drawing of their walls shows it now, or names it with its height when it lies over the ceiling, and their measuring sheets say so. When the height of one of the two storeys is missing, they say that nobody can tell.
+- The height of a storey was lost without a word when its floor plan did not show the ground floor too. It is recorded now when the storey has no height yet. One that has a height stays where it is, and the program names both values. It also says when a floor plan moves a storey that it does not show, and when a height cannot be used. Buildings that are there change only when you enter a floor plan. When you enter a floor plan again, the program says which storeys moved by it.
+- New measurements sent through the API could make a building so large that nobody could open it any more. They are refused now, and nothing is stored.
+- When a page cannot show a building because it is too large or takes too long, it leads to the earlier versions, if there are any. Who may not change the building reads that somebody else can go back.
+- The list of planned lines says when a line leads to a storey whose height nobody knows and could not be compared with other lines, openings and beams on that way. Look there yourself before you drill.
+- `nosquare planned list` says "length not known" instead of 0.00 m.
+- The page and the list of solar panels name the roof windows whose place in the roof nobody knows, because panels may lie on them.
+- The 3D view of the whole building leaves out a storey whose height nobody knows and says so. Shown alone, it is there as before.
+- Drawings of the installations no longer count planned or removed lines in the lengths of what is there. With `--planned` the planned ones count and are drawn, as before.
+- They say when a length has a line in it that is only a straight one, because nobody has drawn its way yet, for example the cable to a planned shutter motor.
+
 ## 0.10.0 — 2026-12-25
 
 - E-mail addresses with characters that are not shown are not accepted for new accounts, requests and invitations, nor in the setting `NOSQUARE_ADMIN_EMAILS`. Accounts that have one already sign in as before. A server with such an address in that setting does not start, see [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback).

@@ -516,3 +516,31 @@ parts: [{name: "tooth", shape: "cylinder", radius: 1, length: "height", repeat: 
 		}
 	}
 }
+
+// Threat: rows that are few enough for themselves make a building that nobody can open any more.
+func TestAdditionIsWeighedWithTheBuilding(t *testing.T) {
+	files := maps.Clone(example(t, "detached-house"))
+	before, err := pool(usual()).Derive(t.Context(), "a", Input{Files: files})
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := `{"kind":"note","note":"look at the corner"}`
+	add := func(limits Limits) (*Result, error) {
+		return pool(limits).Derive(t.Context(), "a", Input{Files: files, Add: &Addition{Session: "2026-02-01-x", Rows: []byte("[" + row + "," + row + "]"), By: "Ada", Time: "2026-02-01T10:00:00+00:00", Geometry: gzipped(before.Geometry)}})
+	}
+	r, err := add(usual())
+	if err != nil {
+		t.Fatal(err)
+	}
+	limits := usual()
+	limits.Weight = weight(r.Files)
+	if _, err := add(limits); err != nil {
+		t.Errorf("the building is just small enough: %v", err)
+	}
+	if limits.Weight--; limits.Weight < weight(files) {
+		t.Fatal("the building is too large without the rows")
+	}
+	if _, err := add(limits); fault.CodeOf(err) != fault.Limit {
+		t.Errorf("a building that nobody can open: %v", err)
+	}
+}

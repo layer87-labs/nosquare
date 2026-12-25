@@ -221,6 +221,9 @@ func (j *job) compute(ctx context.Context) (*Result, error) {
 		if files, err = j.add(ctx, files); err != nil {
 			return nil, err
 		}
+		if err := limits.weigh(files); err != nil { // nobody could open such a building again
+			return nil, err
+		}
 	}
 	if j.Input.Tool != nil {
 		result, err := j.tool(ctx, files)

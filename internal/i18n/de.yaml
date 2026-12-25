@@ -958,7 +958,7 @@
 "has to be cable, pipe or duct": "muss cable, pipe oder duct sein"
 "has to be live, dead or unknown": "muss live, dead oder unknown sein"
 "a found line needs a place where it was seen": "eine gefundene Leitung braucht eine Stelle, an der sie zu sehen war"
-"found high up or in a high room; whether it also runs through another storey nobody can tell, because the height of a storey is missing": "weit oben oder in einem hohen Raum gefunden; ob sie auch durch ein anderes Geschoss läuft, lässt sich nicht sagen, weil die Höhe eines Geschosses fehlt"
+"found high up, in a high room or below the floor; whether it also runs through another storey nobody can tell, because the height of a storey is missing": "weit oben, in einem hohen Raum oder unter dem Fußboden gefunden; ob sie auch durch ein anderes Geschoss läuft, lässt sich nicht sagen, weil die Höhe eines Geschosses fehlt"
 "a length is out of range": "eine Länge liegt außerhalb des Bereichs"
 "a spot needs two corners of %s and one of them as anchor": "eine Stelle braucht zwei Ecken von %s und eine davon als Bezug"
 "%s and %s belong together": "%s und %s gehören zusammen"
