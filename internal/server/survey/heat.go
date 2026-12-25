@@ -32,12 +32,12 @@ type HeatPageArgs struct {
 // MeasureArgs is a measure as a person or a client names it.
 type MeasureArgs struct {
 	ID           string   `json:"id,omitempty" jsonschema:"of a planned measure to change it; empty: a new one"`
-	Kind         string   `json:"kind" jsonschema:"outside_wall, inside_wall, roof, top_ceiling, cellar_ceiling or windows"`
+	Kind         string   `json:"kind" jsonschema:"outside_wall, inside_wall, roof, top_ceiling (a ceiling from above), ceiling_below (in the heated room, under its ceiling), floor_on_top (in the heated room, on its floor), cellar_ceiling (a floor from below) or windows"`
 	Objects      []string `json:"objects" jsonschema:"ids of groups or objects, as heat_loss has them"`
 	Thickness    float64  `json:"thickness,omitempty" jsonschema:"of the insulation, in mm"`
 	Conductivity float64  `json:"conductivity,omitempty" jsonschema:"of the insulation, in W/(m K)"`
 	U            float64  `json:"u,omitempty" jsonschema:"of new windows or doors, in W/(m² K)"`
-	Share        float64  `json:"rafter_share,omitempty" jsonschema:"insulation between the rafters: their share of the area, 0 to 1; the method for this is only known from an excerpt and was not checked in the original, say so with the result"`
+	Share        float64  `json:"rafter_share,omitempty" jsonschema:"insulation between the rafters of a roof or the beams of a floor or ceiling: their share of the area, 0 to 1; the method for this is only known from an excerpt and was not checked in the original, say so with the result"`
 	Wood         float64  `json:"rafter_conductivity,omitempty" jsonschema:"and the conductivity of their wood, in W/(m K)"`
 }
 
@@ -355,7 +355,7 @@ func known(material string, layered []string) error {
 	case slices.Contains(layered, material):
 		return nil
 	case len(layered) == 0:
-		return fault.New(fault.Ref, material, "no layer has this material, because no layers of walls or roofs are recorded")
+		return fault.New(fault.Ref, material, "no layer has this material, because no layers are recorded")
 	}
 	return fault.New(fault.Ref, material, "no layer has this material; recorded are %s", strings.Join(layered[:min(len(layered), most)], ", "))
 }

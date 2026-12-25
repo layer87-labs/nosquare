@@ -40,16 +40,18 @@ var LayerKinds = []string{"covering", "battens", "counter_battens", "membrane", 
 type RoofLayer struct {
 	// ID is empty for a new one.
 	ID       string `json:"id,omitempty" jsonschema:"of a layer that is there, so that its measurements stay with it; leave it out for a new one"`
-	Function string `json:"function" jsonschema:"covering, battens, counter_battens, membrane, sarking (a layer on the rafters), rafters, insulation, air, boards, cladding or plaster"`
+	Function string `json:"function" jsonschema:"of a roof: covering, battens, counter_battens, membrane, sarking (a layer on the rafters), rafters, insulation, air, boards, cladding or plaster"`
 	Material string `json:"material,omitempty" jsonschema:"as people call it; leave it out when nobody knows"`
 	// Between is for rafters and battens alone, as Width and Spacing.
-	Between   string     `json:"between,omitempty" jsonschema:"rafters and battens: what fills the spaces, air when they are empty; leave it out when nobody knows"`
+	Between   string     `json:"between,omitempty" jsonschema:"rafters, battens and joists: what fills the spaces, air when they are empty; leave it out when nobody knows"`
 	Thickness *RoofValue `json:"thickness,omitempty" jsonschema:"mm; leave it out when nobody knows"`
-	Width     *RoofValue `json:"width,omitempty" jsonschema:"rafters and battens: width of one, mm"`
-	Spacing   *RoofValue `json:"spacing,omitempty" jsonschema:"rafters and battens: from the middle of one to the next, mm"`
+	Width     *RoofValue `json:"width,omitempty" jsonschema:"rafters, battens and joists: width of one, mm"`
+	Spacing   *RoofValue `json:"spacing,omitempty" jsonschema:"rafters, battens and joists: from the middle of one to the next, mm"`
 }
 
-func (l *RoofLayer) ribs() bool { return (&geometry.WallLayer{Function: l.Function}).Ribs() }
+func (l *RoofLayer) ribs() bool {
+	return l.Function == "joists" || (&geometry.WallLayer{Function: l.Function}).Ribs()
+}
 
 func (l *RoofLayer) values() map[string]*RoofValue {
 	if !l.ribs() {
@@ -176,9 +178,9 @@ func (a *LayersArgs) check() error {
 		if low, high := limits[name][0], limits[name][1]; !(v.Value >= low && v.Value <= high) {
 			switch name {
 			case "width":
-				return fault.New(fault.Usage, name, "rafters and battens are between %g and %g mm wide", low, high)
+				return fault.New(fault.Usage, name, "rafters, beams and battens are between %g and %g mm wide", low, high)
 			case "spacing":
-				return fault.New(fault.Usage, name, "from the middle of one rafter or batten to the next it is between %g and %g mm", low, high)
+				return fault.New(fault.Usage, name, "from the middle of one rafter, beam or batten to the next it is between %g and %g mm", low, high)
 			}
 			return fault.New(fault.Usage, name, "a layer is between %g and %g mm thick", low, high)
 		}
@@ -192,7 +194,7 @@ func (a *LayersArgs) check() error {
 		}
 		seen[l.ID] = true
 		if !l.ribs() && (l.Between != "" || l.Width != nil || l.Spacing != nil) {
-			return fault.New(fault.Usage, "layers", "only rafters and battens have a width, a spacing and something between them")
+			return fault.New(fault.Usage, "layers", "only rafters, beams and battens have a width, a spacing and something between them")
 		}
 		for _, name := range []string{"thickness", "width", "spacing"} { // in this order, so that the answer is always the same
 			if err := right(l.values()[name], name); err != nil {

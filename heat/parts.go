@@ -41,7 +41,7 @@ type Part struct {
 	// everything together, in mm; nil when nobody knows.
 	solid, filled bool
 	thick         *float64
-	Why          string   `json:"-"` // there is none from the layers, NoFilling or NoAir
+	Why           string `json:"-"` // there is none from the layers, NoFilling or NoAir
 	Loss
 	// Missing says what it takes to compute the loss: other, u_value, or the name of a temperature.
 	Missing []string `json:"missing,omitempty"`

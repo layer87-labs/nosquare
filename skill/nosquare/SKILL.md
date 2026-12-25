@@ -58,6 +58,7 @@ The garden, the driveway, lines outside: [plot.md](plot.md).
 Furniture from a photo, kinds of windows, open or closed stairs: [objects.md](objects.md).
 Shutters and blinds outside, making one electric: [shutters.md](shutters.md).
 What a roof is made of, and what insulating it would change: [roof.md](roof.md).
+What a floor or ceiling is made of: [floors.md](floors.md).
 
 ## Distribution boards
 
