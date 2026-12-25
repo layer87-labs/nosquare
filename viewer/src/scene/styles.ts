@@ -4,7 +4,7 @@ import { covered } from '../ground.ts';
 import { isShutOff } from '../disciplines.ts';
 import { LIVE_FLOWS, LIVE_OPEN, type LiveState } from '../live.ts';
 import { PropertyColors } from '../properties.ts';
-import type { ViewState } from '../state.ts';
+import { initialState, type ViewState } from '../state.ts';
 import { GUTTER } from '../water.ts';
 import { HIDDEN, type Part, type Style } from './batch.ts';
 
@@ -148,6 +148,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
   const t = theme === 'dark' ? 1 : 0;
   const systems = new Set(state.systems);
   const states = new Set<string>(state.states);
+  const usual = new Set<string>(initialState().states);
   const hide = new Set<string>(state.hide);
   const off = new Set(state.off);
   const bones = state.structure === 'only';
@@ -301,7 +302,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
         seeThrough = true;
       } else if (e.kind === 'opening' && cutaway.has(e.data.wall) && !isSelected) {
         return HIDDEN; // frames in front of the room would read as furniture
-      } else if (state.mode === 'solid' && cutaway.has(fixed?.get(e.id) ?? '') && !isSelected && !member && !marked.size && !lit.has(e.id) && !state.controls && !model.isPartOf(e, systems)) {
+      } else if (state.mode === 'solid' && cutaway.has(fixed?.get(e.id) ?? '') && !isSelected && !member && !marked.size && usual.has(part.state) && !lit.has(e.id) && !state.controls && !model.isPartOf(e, systems)) {
         return HIDDEN; // it would float; who asks for it gets it
       } else if (inFront && !isSelected) {
         alpha = Math.min(alpha, 0.04);

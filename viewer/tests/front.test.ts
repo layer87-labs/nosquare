@@ -104,6 +104,24 @@ describe('a wall in front', () => {
       expect(drawn(look(), e).length, e).toBeGreaterThan(0);
     }
   });
+  it('keeps what is planned on it, for whoever asks for the plan', () => {
+    const flat = [...fixed].filter(([id, w]) => front.has(w) && house.entities.get(id)!.rooms.includes('r-kitchen')).map(([id]) => id);
+    expect(flat.length).toBeGreaterThan(0);
+    const shown = (view: string, state: Part['state'], id: string) => {
+      const mine = parts.filter((p) => p.entity.id === id);
+      const before = mine.map((p) => p.state);
+      for (const p of mine) p.state = state;
+      const seen = drawn(look(view), id).length > 0;
+      mine.forEach((p, i) => (p.state = before[i]));
+      return seen;
+    };
+    for (const id of flat) {
+      for (const states of ['planned', 'existing,under_construction,planned']) expect(shown('states=' + states, 'planned', id), id).toBe(true);
+      expect(shown('states=existing,removed', 'removed', id), id).toBe(true);
+      expect(shown('', 'planned', id), id).toBe(false);
+      expect(shown('states=existing,planned', 'existing', id), id).toBe(false); // the others still go with the wall
+    }
+  });
   it('can still be looked through when it is selected', () => {
     const chosen = drawn(look('sel=' + wall), wall);
     expect(Math.max(...chosen.map((x) => x.style.alpha))).toBeLessThan(0.3);
