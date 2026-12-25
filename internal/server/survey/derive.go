@@ -80,6 +80,11 @@ type turn struct {
 	slot  chan struct{} // one run at a time
 	users int
 	young bool
+	// see ask.go
+	held    int     // processes that hold the turn, also when the call that began one is gone
+	calls   []*call // questions that no process has taken yet
+	current *call   // what a process works on
+	stop    func()  // ends that process
 }
 
 // NewPool prepares the workers.
@@ -109,14 +114,9 @@ func (p *Pool) Derive(ctx context.Context, account string, in Input) (*Result, e
 
 // DeriveFrom loads the input only when it is its turn, so that nothing large waits in the queue.
 func (p *Pool) DeriveFrom(ctx context.Context, account string, load func() (Input, error)) (*Result, error) {
-	_, entered := obs.Step(ctx, "wait for a worker")
 	release, err := p.enter(ctx, account)
-	entered()
 	if err != nil {
-		if errors.Is(err, ErrBusy) {
-			p.results.Inc(ctx, "busy")
-		}
-		return nil, err
+		return nil, p.busy(ctx, err)
 	}
 	defer release()
 	in, err := load()
@@ -125,89 +125,152 @@ func (p *Pool) DeriveFrom(ctx context.Context, account string, load func() (Inpu
 	}
 	begin := time.Now()
 	_, computed := obs.Step(ctx, "compute")
-	a, err := p.run(ctx, job{p.limits, in})
+	a, err := p.run(ctx, job{Limits: p.limits, Input: in})
 	computed()
 	p.seconds.Observe(ctx, time.Since(begin))
+	return p.outcome(ctx, a, err, in.Tool != nil)
+}
+
+func (p *Pool) count(ctx context.Context, result string, err error) error {
+	p.results.Inc(ctx, result)
+	return err
+}
+
+func (p *Pool) busy(ctx context.Context, err error) error {
+	if errors.Is(err, ErrBusy) {
+		return p.count(ctx, "busy", err)
+	}
+	return err
+}
+
+// outcome is what the caller gets of the answer of a process.
+func (p *Pool) outcome(ctx context.Context, a answer, err error, tool bool) (*Result, error) {
 	switch {
 	case errors.Is(err, ErrTimeout):
-		p.results.Inc(ctx, "timeout")
+		return nil, p.count(ctx, "timeout", err)
 	case errors.Is(err, ErrMemory):
-		p.results.Inc(ctx, "memory")
+		return nil, p.count(ctx, "memory", err)
 	case err != nil:
-		p.results.Inc(ctx, "failed")
+		return nil, p.count(ctx, "failed", err)
 	case len(a.Problems) > 0:
-		p.results.Inc(ctx, "refused")
 		var list fault.List
 		for i := range a.Problems {
 			list = append(list, &a.Problems[i])
 		}
-		return nil, list
+		return nil, p.count(ctx, "refused", list)
 	case a.Result == nil:
-		p.results.Inc(ctx, "failed")
-		return nil, fmt.Errorf("the core failed: %s", a.Failure)
-	default:
-		if in.Tool != nil { // the process has checked it, but it is the one that reads foreign files
-			if err := a.Result.fits(); err != nil {
-				p.results.Inc(ctx, "refused")
-				return nil, err
-			}
-		}
-		p.results.Inc(ctx, "ok")
+		return nil, p.count(ctx, "failed", fmt.Errorf("the core failed: %s", a.Failure))
 	}
-	return a.Result, err
+	if tool { // the process has checked it, but it is the one that reads foreign files
+		if err := a.Result.fits(); err != nil {
+			return nil, p.count(ctx, "refused", err)
+		}
+	}
+	p.results.Inc(ctx, "ok")
+	return a.Result, nil
 }
 
-func (p *Pool) run(ctx context.Context, j job) (a answer, err error) {
-	running, cancel := context.WithTimeout(ctx, p.limits.Timeout)
-	defer cancel()
+func (p *Pool) run(ctx context.Context, j job) (answer, error) {
+	run, err := p.start(ctx)
+	if err != nil {
+		return answer{}, err
+	}
+	defer run.kill()
+	run.send(j)
+	run.end()
+	// what the job itself allows, and some room for names, problems and the format
+	a, err := run.receive(p.limits.Result + p.limits.Bytes + (4 << 20))
+	if err != nil {
+		return a, p.reason(ctx, run, err)
+	}
+	return a, nil
+}
+
+// running is a process that computes.
+type running struct {
+	ctx      context.Context // ends with the time of a run
+	kill     func()          // and waits until it is gone
+	send     func(any)
+	end      func() // of what is sent
+	out      io.LimitedReader
+	answers  *gob.Decoder
+	exit     error
+	state    func() *os.ProcessState
+	messages tail
+}
+
+func (p *Pool) start(ctx context.Context) (*running, error) {
+	r := &running{}
+	var cancel func()
+	r.ctx, cancel = context.WithTimeout(ctx, p.limits.Timeout)
 	name := p.limits.Program
 	if name == "" {
 		name = itself
 	}
 	seconds := int(p.limits.Timeout/time.Second) + 1
-	cmd := exec.CommandContext(running, name, Command, strconv.FormatInt(p.limits.Memory, 10), strconv.Itoa(seconds))
+	cmd := exec.CommandContext(r.ctx, name, Command, strconv.FormatInt(p.limits.Memory, 10), strconv.Itoa(seconds))
 	cmd.Env = []string{"GOMAXPROCS=2"} // and nothing else, above all not the password of the database
 	cmd.Dir = "/"
 	cmd.WaitDelay = time.Second
+	cmd.Stderr = &r.messages
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
-		return a, err
+		cancel()
+		return nil, err
 	}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
-		return a, err
+		cancel()
+		return nil, err
 	}
-	var messages tail
-	cmd.Stderr = &messages
 	if err := cmd.Start(); err != nil {
-		return a, fmt.Errorf("start a computation: %w", err)
+		cancel()
+		return nil, fmt.Errorf("start a computation: %w", err)
 	}
-	go func() { // the process may end before it has read everything; its exit tells more than this error
-		_ = gob.NewEncoder(stdin).Encode(j)
+	r.out.R = stdout
+	r.answers = gob.NewDecoder(&r.out)
+	parts := make(chan any, perAccount+1) // as many as are ever sent, so that sending never waits
+	go func() {                           // the process may end before it has read everything; its exit tells more than this error
+		to := gob.NewEncoder(stdin)
+		for part := range parts {
+			_ = to.Encode(part)
+		}
 		_ = stdin.Close()
 	}()
-	// what the job itself allows, and some room for names, problems and the format
-	broken := gob.NewDecoder(io.LimitReader(stdout, p.limits.Result+p.limits.Bytes+(4<<20))).Decode(&a)
-	if broken != nil {
-		cancel() // nothing more to expect; also ends a process that writes without end
-	}
-	exit := cmd.Wait()
+	r.send = func(part any) { parts <- part }
+	r.end = sync.OnceFunc(func() { close(parts) })
+	r.state = func() *os.ProcessState { return cmd.ProcessState }
+	r.kill = sync.OnceFunc(func() {
+		cancel()
+		r.end()
+		r.exit = cmd.Wait()
+	})
+	return r, nil
+}
+
+// receive waits for the next answer.
+func (r *running) receive(limit int64) (a answer, err error) {
+	r.out.N = limit
+	return a, r.answers.Decode(&a)
+}
+
+// reason ends a process that gave no answer and says why.
+func (p *Pool) reason(ctx context.Context, r *running, broken error) error {
+	r.kill() // nothing more to expect; also ends a process that writes without end
 	early := errors.Is(broken, io.EOF) || errors.Is(broken, io.ErrUnexpectedEOF)
 	switch {
 	case ctx.Err() != nil:
-		return a, ctx.Err()
-	case broken == nil:
-		return a, nil
-	case errors.Is(running.Err(), context.DeadlineExceeded), early && endedBy(cmd.ProcessState, "CPU time limit exceeded"):
-		return a, ErrTimeout
-	case early && endedBy(cmd.ProcessState, "killed"): // by the kernel, because the container is out of memory
-		return a, ErrMemory
-	case messages.about("out of memory", "cannot allocate memory", "failed to create new OS thread", "SIGSEGV: segmentation violation\nPC="):
+		return ctx.Err()
+	case errors.Is(r.ctx.Err(), context.DeadlineExceeded), early && endedBy(r.state(), "CPU time limit exceeded"):
+		return ErrTimeout
+	case early && endedBy(r.state(), "killed"): // by the kernel, because the container is out of memory
+		return ErrMemory
+	case r.messages.about("out of memory", "cannot allocate memory", "failed to create new OS thread", "SIGSEGV: segmentation violation\nPC="):
 		// the last one is the runtime itself, when it finds no memory at a place where it does not check
-		return a, ErrMemory
+		return ErrMemory
 	}
-	p.log.ErrorContext(ctx, "a computation ended without a result", "result", fmt.Sprint(exit), "stack", messages.trace())
-	return a, errors.New("a computation ended without a result")
+	p.log.ErrorContext(ctx, "a computation ended without a result", "result", fmt.Sprint(r.exit), "stack", r.messages.trace())
+	return errors.New("a computation ended without a result")
 }
 
 func endedBy(state *os.ProcessState, signal string) bool {
@@ -248,13 +311,27 @@ func AsNewcomer(ctx context.Context) context.Context { return context.WithValue(
 // All second calls together are limited as well, because a call that waits keeps its request in memory; those of newcomers
 // get half of that.
 func (p *Pool) enter(ctx context.Context, account string) (release func(), err error) {
+	own, leave, err := p.admit(ctx, account)
+	if err != nil {
+		return nil, err
+	}
+	free, err := p.wait(ctx, own, nil)
+	if err != nil {
+		leave()
+		return nil, err
+	}
+	return func() { free(); leave() }, nil
+}
+
+// admit gives a call its place in the queue, until it leaves.
+func (p *Pool) admit(ctx context.Context, account string) (own *turn, leave func(), err error) {
 	young := ctx.Value(newcomer{}) != nil
 	p.mu.Lock()
+	defer p.mu.Unlock()
 	own, ok := p.account[account]
 	if !ok {
 		if len(p.account) >= p.limits.Workers+p.limits.Queue || young && p.fresh >= cap(p.young)+(p.limits.Queue+1)/2 {
-			p.mu.Unlock()
-			return nil, ErrBusy
+			return nil, nil, ErrBusy
 		}
 		own = &turn{slot: make(chan struct{}, 1), young: young}
 		p.account[account] = own
@@ -263,26 +340,37 @@ func (p *Pool) enter(ctx context.Context, account string) (release func(), err e
 		}
 	}
 	if own.users >= perAccount || own.users > 0 && (p.waiting >= 2*p.limits.Queue || own.young && p.queued >= p.limits.Queue) {
-		p.mu.Unlock()
-		return nil, ErrBusy
+		return nil, nil, ErrBusy
 	}
 	p.waiting++
 	if own.young {
 		p.queued++
 	}
 	own.users++
-	p.mu.Unlock()
-
-	leave := func() {
+	return own, func() {
 		p.mu.Lock()
 		defer p.mu.Unlock()
-		if own.users--; own.users == 0 {
-			delete(p.account, account)
-			if own.young {
-				p.fresh--
-			}
-		}
+		own.users--
+		p.forget(account, own)
+	}, nil
+}
+
+// forget removes the turn of an account that needs none any more. The caller holds the mutex.
+func (p *Pool) forget(account string, own *turn) {
+	if own.users > 0 || own.held > 0 {
+		return
 	}
+	delete(p.account, account)
+	if own.young {
+		p.fresh--
+	}
+}
+
+// wait returns when it is the turn of a call that was admitted, and how to end the turn. A question can be answered while
+// it waits; then there is nothing to end.
+func (p *Pool) wait(ctx context.Context, own *turn, c *call) (free func(), err error) {
+	_, waited := obs.Step(ctx, "wait for a worker")
+	defer waited()
 	defer func() {
 		p.mu.Lock()
 		p.waiting--
@@ -291,25 +379,39 @@ func (p *Pool) enter(ctx context.Context, account string) (release func(), err e
 		}
 		p.mu.Unlock()
 	}()
+	var answered, again chan struct{}
+	if c != nil {
+		answered, again = c.done, c.again
+	}
 	patience := time.NewTimer(p.limits.Wait)
 	defer patience.Stop()
 	// first the turn of the account, then that of the newcomers, so that nobody holds a worker while waiting
 	places := []chan struct{}{own.slot, p.slots}
-	if young {
+	if ctx.Value(newcomer{}) != nil {
 		places = []chan struct{}{own.slot, p.young, p.slots}
 	}
 	taken := 0
-	free := func() {
+	free = func() {
 		for _, place := range slices.Backward(places[:taken]) {
 			<-place
 		}
-		leave()
 	}
-	for _, place := range places {
+	for taken < len(places) {
 		select {
-		case place <- struct{}{}:
+		case places[taken] <- struct{}{}:
 			taken++
+		case <-answered:
+			free()
+			return nil, nil
+		case <-again: // a turn of its own, with all the time a call has for it
+			p.mu.Lock()
+			c.taken = false
+			p.mu.Unlock()
+			patience.Reset(p.limits.Wait)
 		case <-patience.C:
+			if c != nil && p.isTaken(c) {
+				continue // the time of the process limits it now
+			}
 			free()
 			return nil, ErrBusy
 		case <-ctx.Done():
@@ -317,5 +419,11 @@ func (p *Pool) enter(ctx context.Context, account string) (release func(), err e
 			return nil, ctx.Err()
 		}
 	}
-	return free, nil
+	select {
+	case <-answered: // before the turn was free
+		free()
+		return nil, nil
+	default:
+		return free, nil
+	}
 }

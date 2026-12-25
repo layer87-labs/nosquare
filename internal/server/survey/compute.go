@@ -123,6 +123,8 @@ func (r *Result) fits() error {
 type job struct {
 	Limits Limits
 	Input  Input
+	// Several: the input has files and no tool; the tools follow one by one, and each gets an answer. See ask.go.
+	Several bool
 }
 
 type answer struct {
@@ -152,17 +154,25 @@ func Compute(ctx context.Context, args []string, in io.Reader, out, errs io.Writ
 	debug.SetMemoryLimit(max(memory-reserved, memory/4) / 10 * 9)               // collect harder before the hard limit is reached
 	time.AfterFunc(time.Duration(seconds+2)*time.Second, func() { os.Exit(1) }) // should the server have died
 	var j job
-	if err := gob.NewDecoder(in).Decode(&j); err != nil {
+	reader, writer := gob.NewDecoder(in), gob.NewEncoder(out)
+	if err := reader.Decode(&j); err != nil {
 		return fail(err)
 	}
-	if err := gob.NewEncoder(out).Encode(j.run(ctx)); err != nil {
+	if j.Several {
+		if err := j.answerAll(ctx, reader, writer); err != nil {
+			return fail(err)
+		}
+		return 0
+	}
+	if err := writer.Encode(j.run(ctx)); err != nil {
 		return fail(err)
 	}
 	return 0
 }
 
-func (j *job) run(ctx context.Context) answer {
-	result, err := j.compute(ctx)
+func (j *job) run(ctx context.Context) answer { return j.answer(j.compute(ctx)) }
+
+func (j *job) answer(result *Result, err error) answer {
 	if err == nil {
 		return answer{Result: result}
 	}
@@ -205,15 +215,9 @@ func (j *job) compute(ctx context.Context) (*Result, error) {
 		}
 		return result, err
 	}
-	files, limits := j.Input.Files, j.Limits
-	var left *LeftOut
-	if len(files) == 0 {
-		var err error
-		if files, left, err = Unpack(j.Input.Archive, ArchiveLimits{Bytes: limits.Bytes, Files: limits.Files}); err != nil {
-			return nil, err
-		}
-	}
-	if err := limits.weigh(files); err != nil {
+	limits := j.Limits
+	files, left, err := j.files()
+	if err != nil {
 		return nil, err
 	}
 	if j.Input.Add != nil {
@@ -241,6 +245,16 @@ func (j *job) compute(ctx context.Context) (*Result, error) {
 		result.Files, result.LeftOut = files, left
 	}
 	return result, err
+}
+
+// files returns those of the input, which are not too much to compute with.
+func (j *job) files() (files map[string][]byte, left *LeftOut, err error) {
+	if files = j.Input.Files; len(files) == 0 {
+		if files, left, err = Unpack(j.Input.Archive, ArchiveLimits{Bytes: j.Limits.Bytes, Files: j.Limits.Files}); err != nil {
+			return nil, nil, err
+		}
+	}
+	return files, left, j.Limits.weigh(files)
 }
 
 func (j *job) derive(ctx context.Context, files map[string][]byte) (*building.Building, *geometry.Result, error) {
