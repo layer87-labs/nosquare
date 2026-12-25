@@ -41,12 +41,13 @@ describe('the ground', () => {
     const s = { ...line('g-power-garage'), polyline: [[0, 0, -400], [1000, 0, -800], [2000, 0, 0]], ground: [a, b, c] } as Segment;
     expect(closest(model, s, [500, 300])).toMatchObject({ distance: 300, depth: 600, sigma: 50 });
     expect(closest(model, s, [1500, 0])).toMatchObject({ distance: 0, depth: null });
+    expect(closest(model, s, [1500, 0])!.step).toBeUndefined();
     expect(depthRange(s.ground!)).toEqual({ min: 400, max: 800, gaps: true, onSite: false });
   });
   it('tells no depth between two points with a wall or bank in between', () => {
     const [a, b] = [{ point: 'a', terrain: 0, depth: 600, sigma: 30, step_after: true }, { point: 'b', terrain: 900, depth: 600, sigma: 30 }];
     const s = { ...line('g-power-garage'), polyline: [[0, 0, -600], [1000, 0, 300]], ground: [a, b] } as Segment;
-    expect(closest(model, s, [500, 0])!.depth).toBeNull();
+    expect(closest(model, s, [500, 0])).toMatchObject({ depth: null, step: true });
     expect(closest(model, s, [-100, 0])!.depth).toBe(600);
     expect(closest(model, s, [1100, 0])!.depth).toBe(600);
     expect(depthRange(s.ground!)).toMatchObject({ min: 600, max: 600, gaps: true });

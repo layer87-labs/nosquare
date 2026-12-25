@@ -346,7 +346,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
         const here = c.spot && closest(model, d, c.spot);
         if (here && here.distance < 500) {
           section(t.depthHere, h('p', { class: here.depth === null ? 'spot warn' : 'spot' }, here.depth === null ? t.deepUnknown : `${number(here.depth, here.depthSigma, here.source)} ${t.deep}`), guessed(here.source),
-            here.depth === null ? h('p', { class: 'muted' }, moved(d) ? t.depthMoved : t.depthNote) : null, h('p', { class: 'muted' }, `${f.position} ${format.sigma(here.sigma)}${here.certain ? '' : `, ${t.placeUncertain}`}`));
+            here.depth === null ? h('p', { class: 'muted' }, here.step ? t.depthStep : moved(d) ? t.depthMoved : t.depthNote) : null, h('p', { class: 'muted' }, `${f.position} ${format.sigma(here.sigma)}${here.certain ? '' : `, ${t.placeUncertain}`}`));
         }
         depths(d.ground);
         planned(d.ground);

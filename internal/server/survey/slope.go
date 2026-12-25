@@ -73,8 +73,9 @@ type SlopeEdge struct {
 	State  building.State `json:"state"`
 	Top    plane.Ring     `json:"top"`
 	Foot   plane.Ring     `json:"foot"`
-	Open   bool           `json:"open,omitempty"`  // its foot was not recorded
-	Level  bool           `json:"level,omitempty"` // a garden wall with the same ground on both sides
+	Open   bool           `json:"open,omitempty"`   // its foot was not recorded
+	Level  bool           `json:"level,omitempty"`  // a garden wall with the same ground on both sides
+	Denied bool           `json:"denied,omitempty"` // that is said, but measured heights differ
 	Height *float64       `json:"height,omitempty"`
 }
 
@@ -164,7 +165,9 @@ func (j *job) slopePage(now *state) (*Result, error) {
 			return
 		}
 		e := SlopeEdge{Object: Object{x.ID, names.of(x.Named, x.Type, x.ID)}, Type: x.Type, State: x.State, Top: plane.PlanRing(top), Foot: plane.PlanRing(foot), Open: len(entry.Foot) == 0}
-		e.Level, _ = x.Props["site.level"].(bool)
+		e.Level, _ = entry.Props["site.level"].(bool)
+		counts, _ := x.Props["site.level"].(bool)
+		e.Denied = e.Level && !counts
 		if height != nil {
 			e.Height = height.Value
 		}
@@ -328,6 +331,11 @@ func (j *job) slopeWrite(ctx context.Context, now *state) (*Result, error) {
 			if slices.Contains(foot, p.ID) && p.X != nil && p.Y != nil && slices.ContainsFunc(house, func(r plane.Ring) bool { return r.Contains(plane.P2{*p.X, *p.Y}) }) {
 				return nil, fault.New(fault.Usage, a.From, "the foot would lie in the house: check the distance and which side is lower")
 			}
+		}
+	}
+	for _, f := range after.found {
+		if a.Do == SlopeLevel && f.Rule == "level_contradicted" && slices.Contains(f.Objects, a.Area) {
+			return nil, fault.New(fault.Usage, a.Area, "the measured heights on the two sides of this wall differ, so the ground is not as high on both sides")
 		}
 	}
 	for _, f := range after.found { // it would stand there without a step in the ground

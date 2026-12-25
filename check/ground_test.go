@@ -141,3 +141,11 @@ func TestAMissingFootAndAMissingCornerAreSaid(t *testing.T) {
 		t.Error("one corner is missing:", got)
 	}
 }
+
+func TestAWallSaidToStandOnLevelGroundWhereHeightsDiffer(t *testing.T) {
+	h := houses.Slope(t)
+	h.Edit(plotFile, `name: "Garden wall", foot: [p-m1, p-m2]`, `name: "Garden wall", props: {site.level: true}`)
+	if got := hints(t, h)["level_contradicted"]; !slices.Equal(got, []string{"e-wall"}) {
+		t.Error(got)
+	}
+}

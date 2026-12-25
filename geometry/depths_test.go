@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -78,6 +79,9 @@ func TestBetweenTwoPointsADepthIsToldOnlyOnStraightGround(t *testing.T) {
 	}
 	const low = wall // a step of 5 cm in ground that is level otherwise
 	lowStep := []place{{"p-t1", 6000, 17000, 480}, {"p-t2", 11000, 17000, 480}, {"p-f1", 6000, 16700, 430}, {"p-f2", 11000, 16700, 430}}
+	said := strings.Replace(wall, "foot: [p-f1, p-f2]", "props: {site.level: true}", 1)
+	top := func(a, b float64) []place { return []place{{"p-t1", 0, 17000, a}, {"p-t2", 11000, 17000, b}} }
+	level := func(x float64) []place { return []place{{"p-a", x, 14000, 300}, {"p-b", x, 20000, 300}} }
 	across := func(x float64) []place { return []place{{"p-a", x, 14000, 50}, {"p-b", x, 20000, 900}} }
 	for _, c := range []struct {
 		name, elements string
@@ -107,7 +111,7 @@ func TestBetweenTwoPointsADepthIsToldOnlyOnStraightGround(t *testing.T) {
 		{"a planned wall changes nothing", strings.Replace(wall, "foot:", `state: "planned", foot:`, 1), [][]place{across(4000), step(0, 11000)}, [2]float64{4000, 17500}, true},
 		{"just within reach of the end of a wall", low, [][]place{across(5060), lowStep}, [2]float64{5060, 16850}, false},
 		{"just out of reach of the end of a wall", low, [][]place{across(4940), lowStep}, [2]float64{4940, 16850}, true},
-		{"below a garden wall that is said to stand on level ground", strings.Replace(wall, "foot: [p-f1, p-f2]", "props: {site.level: true}", 1), [][]place{across(4000), {{"p-t1", 0, 17000, unknown}, {"p-t2", 11000, 17000, unknown}}}, [2]float64{4000, 17500}, true},
+		{"below a garden wall that is said to stand on level ground", said, [][]place{level(4000), top(unknown, unknown)}, [2]float64{4000, 17500}, true},
 		{"below a garden wall of which nobody said anything", strings.Replace(wall, ", foot: [p-f1, p-f2]", "", 1), [][]place{across(4000), {{"p-t1", 0, 17000, unknown}, {"p-t2", 11000, 17000, unknown}}}, [2]float64{4000, 17500}, false},
 		{"along the foot of a wall", wall, [][]place{step(0, 11000), {{"p-a", 1000, 16300, 50}, {"p-b", 10000, 16300, 50}}}, [2]float64{5000, 16300}, true},
 		{"below a garden wall on level ground", strings.Replace(wall, ", foot: [p-f1, p-f2]", "", 1), [][]place{
@@ -304,6 +308,57 @@ func TestHowFarTheGroundMayLeaveTheStraightWay(t *testing.T) {
 		_, r := h.Derive()
 		if g := groundOf(t, r.Geometry, "g-hill", "p-a"); g.Depth == nil || g.StepAfter != c.doubted {
 			t.Errorf("%s: %+v", c.name, g)
+		}
+	}
+}
+
+// Somebody says that the ground is as high on both sides of a wall. That is taken from a click, and garden walls are
+// built or filled up later: measured heights count more.
+func TestLevelGroundIsOnlyBelievedWhereNoHeightSpeaksAgainstIt(t *testing.T) {
+	const wall = `  - {id: "e-w", type: "site:garden_wall", line: [p-t1, p-t2], props: {site.level: true}}` + "\n"
+	line := func(a, b float64) []place { return []place{{"p-a", 4000, 14000, a}, {"p-b", 4000, 20000, b}} }
+	top := func(a, b float64) []place { return []place{{"p-t1", 0, 17000, a}, {"p-t2", 11000, 17000, b}} }
+	for name, c := range map[string]struct {
+		places [][]place
+		known  bool
+	}{
+		"no height near it":                        {[][]place{line(300, 300), top(unknown, unknown)}, true},
+		"the ends of the line differ":              {[][]place{line(50, 900), top(unknown, unknown)}, false},
+		"its own ends are higher than one side":    {[][]place{line(300, 300), top(900, 900), {{"p-c", 9000, 16700, 300}}}, false},
+		"the two sides differ far from the line":   {[][]place{line(300, 300), top(unknown, unknown), {{"p-c", 9500, 16700, 300}, {"p-d", 9500, 17300, 700}}}, false},
+		"its ground runs down with it, both sides": {[][]place{line(700, 700), top(300, 1400), {{"p-c", 10000, 16700, 1300}, {"p-d", 10000, 17300, 1300}}}, true},
+		"heights across, but not at one place":     {[][]place{line(300, 300), top(unknown, unknown), {{"p-c", 8000, 16700, 300}, {"p-d", 9500, 17300, 700}}}, false},
+		"heights further away say nothing of it":   {[][]place{line(300, 300), top(300, 300), {{"p-c", 9500, 15000, 100}}}, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, r := withPipe(t, hillside(t, wall, slices.Concat(c.places...))).Derive()
+			g := r.Geometry
+			if unknown := groundOf(t, g, "g-hill", "p-a").StepAfter; unknown == c.known {
+				t.Errorf("unknown %t", unknown)
+			}
+			if skipped(r, "level_contradicted", "e-w") == c.known {
+				t.Error("the contradiction is said:", !c.known)
+			}
+			if level, _ := g.Site.Barriers[0].Props["site.level"].(bool); level != c.known {
+				t.Error("the file still says that the ground is level:", level)
+			}
+		})
+	}
+}
+
+// The wall of the slope house without its foot: the heights of the points that were its foot are still there.
+func TestAStepIsNotTalkedAway(t *testing.T) {
+	h := houses.Slope(t)
+	h.Edit(plotFile, `name: "Garden wall", foot: [p-m1, p-m2]`, `name: "Garden wall", props: {site.level: true}`)
+	_, r := h.Derive()
+	if !skipped(r, "level_contradicted", "e-wall") {
+		t.Error("nobody says that the heights differ")
+	}
+	for _, y := range []float64{17400, 17800} {
+		for _, x := range dig.At(r.Geometry, dig.Place{At: inPlan(t, r.Geometry, 7000, y), Certain: true}, 300, nil).Found {
+			if x.ID == "g-garden" && x.Depth != nil {
+				t.Errorf("at %g: %g mm", y, *x.Depth)
+			}
 		}
 	}
 }

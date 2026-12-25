@@ -22,7 +22,8 @@ The garden is measured from the house and never changes it. Model: `model/plot.y
   points need a height. Without `foot` nobody can tell where the ground steps, and the depth of lines beside it is unknown:
   ask for it. The same holds wherever the ground between two points of a line is not straight.
 - A garden wall on level ground: ask whether the ground is as high on both sides. If the person says yes,
-  `prop set e-wall site.level=true`; otherwise the depth of a line below it stays unknown.
+  `prop set e-wall site.level=true`; otherwise the depth of a line below it stays unknown. Measured heights that
+  differ from one side to the other count more, and `check` says so (`level_contradicted`).
 - A wall that was torn down gets `state: removed`: depths beside it are unknown until the entry is taken out. Only one
   that was never there also gets `props: {site.mistake: true}`.
 - Steps outside: `plot add steps --points <lower edge, then upper> --steps 8`.

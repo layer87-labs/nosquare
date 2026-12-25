@@ -195,11 +195,25 @@ func TestTheGroundInTheBrowser(t *testing.T) {
 	if a := ada.post(path, "head", head, "do", "level", "area", "e-drive"); a.Status != http.StatusUnprocessableEntity {
 		t.Errorf("a driveway has no two sides: %d", a.Status)
 	}
-	if a := ada.post(path, "head", head, "do", "level", "area", "e-wall"); a.Status != http.StatusSeeOther {
+	// Threat: a wrong click hides that the ground steps there, and somebody digs into the cable.
+	if a := ada.post(path, "head", head, "do", "level", "area", "e-wall"); a.Status != http.StatusUnprocessableEntity || !strings.Contains(a.Body, "the measured heights on the two sides of this wall differ") {
+		t.Errorf("heights that differ: %d", a.Status)
+	}
+	change = map[string]any{"building_id": house, "base_version": head, "operations": []any{
+		map[string]any{"op": "set", "kind": "element", "id": "e-wall", "values": map[string]any{"props": map[string]any{"site.level": true}}},
+		map[string]any{"op": "add", "kind": "element", "values": map[string]any{"id": "e-low", "type": "site:garden_wall", "line": []any{"p-c1", "p-c2"}}}}}
+	change["confirm"] = ai.must("edit_model", change)["confirm"]
+	ai.must("edit_model", change)
+	_, head = read("but measured heights differ", `name="do" value="uneven"`)
+	if a := ada.post(path, "head", head, "do", "uneven", "area", "e-wall"); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	_, head = read()
+	if a := ada.post(path, "head", head, "do", "level", "area", "e-low"); a.Status != http.StatusSeeOther {
 		t.Fatalf("%d %s", a.Status, a.Body)
 	}
 	_, head = read("The ground is as high on both sides.", `name="do" value="uneven"`)
-	if a := ada.post(path, "head", head, "do", "uneven", "area", "e-wall"); a.Status != http.StatusSeeOther {
+	if a := ada.post(path, "head", head, "do", "uneven", "area", "e-low"); a.Status != http.StatusSeeOther {
 		t.Fatalf("%d %s", a.Status, a.Body)
 	}
 	read("Is the ground as high on both sides?")

@@ -1205,6 +1205,7 @@
   "slope.message_level": "Ground on both sides of a garden wall",
   "slope.say_level": "Yes, as high on both sides",
   "slope.wall_unknown": "Is the ground as high on both sides? Until somebody says so or measures it, the depth of lines beside this wall is unknown.",
+  "slope.wall_denied": "It is said that the ground is as high on both sides, but measured heights differ. The depth of lines beside this wall is unknown.",
   "slope.wall_level": "The ground is as high on both sides.",
   "slope.take_back": "Take it back",
   "slope.wrong_about": "The wall or bank then no longer counts. The heights at its upper edge stay.",

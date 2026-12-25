@@ -1205,6 +1205,7 @@
   "slope.message_level": "Boden auf beiden Seiten einer Gartenmauer",
   "slope.say_level": "Ja, auf beiden Seiten gleich",
   "slope.wall_unknown": "Ist der Boden auf beiden Seiten gleich hoch? Solange das niemand sagt oder misst, ist die Tiefe von Leitungen neben dieser Mauer unbekannt.",
+  "slope.wall_denied": "Eingetragen ist, dass der Boden auf beiden Seiten gleich hoch ist. Die gemessenen Höhen sind aber verschieden. Die Tiefe von Leitungen neben dieser Mauer ist unbekannt.",
   "slope.wall_level": "Der Boden ist auf beiden Seiten gleich hoch.",
   "slope.take_back": "Zurücknehmen",
   "slope.wrong_about": "Die Mauer oder Böschung zählt dann nicht mehr. Die Höhen an ihrer Oberkante bleiben.",

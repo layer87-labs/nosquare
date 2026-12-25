@@ -1,6 +1,8 @@
 package geometry
 
 import (
+	"cmp"
+	"maps"
 	"math"
 	"slices"
 
@@ -22,6 +24,7 @@ type vague struct {
 	lines     [][]Point3 // what is known of its top and its foot, without heights
 	somewhere bool       // no line of it has a place as a whole: it may be anywhere
 	plain     bool       // a garden wall without a foot: it may as well stand on level ground
+	said      bool       // somebody said that the ground is as high on both sides, and no height speaks against it
 	hint      string     // what to say when a line passes it; empty when it is said anyway
 }
 
@@ -31,7 +34,8 @@ func neverThere(e *building.Element) bool {
 	return mistake && e.State.Or() == building.Removed
 }
 
-// levelBoth reports whether somebody said that the ground is as high on both sides of a garden wall.
+// levelBoth reports whether somebody said that the ground is as high on both sides of a garden wall. Measured heights
+// count more than that.
 func levelBoth(e *building.Element) bool {
 	level, _ := e.Props["site.level"].(bool)
 	return level && e.Type == WallType && len(e.Foot) == 0
@@ -43,7 +47,7 @@ func (w *work) vagueSteps() {
 	p := w.plot
 	for _, e := range w.b.Plot.Elements {
 		state := e.State.Or()
-		if state == building.Planned || neverThere(e) || levelBoth(e) || e.Type != BankType && e.Type != WallType && len(e.Foot) == 0 ||
+		if state == building.Planned || neverThere(e) || e.Type != BankType && e.Type != WallType && len(e.Foot) == 0 ||
 			slices.ContainsFunc(p.steps, func(s step) bool { return s.id == e.ID && s.high }) {
 			continue
 		}
@@ -65,7 +69,15 @@ func (w *work) vagueSteps() {
 			}
 		}
 		v.somewhere = !whole
+		if v.said = levelBoth(e); v.said && whole && w.stepsAt(v.lines[0]) {
+			v.said, v.plain = false, false
+			w.skip(e.ID, contradicted, e.ID)
+			p.vague = append(p.vague, v)
+			continue
+		}
 		switch {
+		case v.said:
+			v.hint = contradicted
 		case state != building.Existing:
 			v.hint = "step_unsettled"
 		case v.plain:
@@ -74,6 +86,114 @@ func (w *work) vagueSteps() {
 			w.skip(e.ID, "step_foot_missing", e.ID)
 		}
 		p.vague = append(p.vague, v)
+	}
+}
+
+// contradicted is the rule for a garden wall that is said to have the same ground on both sides although measured
+// heights differ.
+const contradicted = "level_contradicted"
+
+// measuredBeside is a height that was measured close to a wall: how far along the wall, and how sure it is.
+type measuredBeside struct{ along, z, sigma float64 }
+
+// stepsAt reports whether heights measured close to a wall differ from one side to the other. Those on the wall itself
+// belong to both. A wall may run downhill, so a height is compared with the ones across at the same place along it.
+func (w *work) stepsAt(line []Point3) bool {
+	p, planned := w.plot, w.plannedEdges()
+	var groups [3][]measuredBeside // to the right of the wall, on it, to the left
+	for _, id := range slices.Sorted(maps.Keys(p.terrain)) {
+		xy, ok := w.xy[id]
+		if !ok || slices.Contains(planned, id) {
+			continue
+		}
+		if side, along, away := beside(line, xy); away < nearStep {
+			groups[side+1] = append(groups[side+1], measuredBeside{along, p.terrain[id], p.sigmas[id]})
+		}
+	}
+	for _, g := range groups {
+		slices.SortStableFunc(g, func(a, b measuredBeside) int { return cmp.Compare(a.along, b.along) })
+	}
+	// compared tells whether a height has others across at its place along the wall, and whether one differs from them.
+	compared := func(some, others []measuredBeside, anywhere bool) (at, differs bool) {
+		for _, x := range some {
+			i, _ := slices.BinarySearchFunc(others, x.along, func(o measuredBeside, at float64) int { return cmp.Compare(o.along, at) })
+			low, high := others[max(i-1, 0)], others[min(i, len(others)-1)]
+			if !anywhere && (x.along < low.along-1 || x.along > high.along+1) {
+				continue
+			}
+			z := low.z
+			if length := high.along - low.along; length > 0 {
+				z += min(max((x.along-low.along)/length, 0), 1) * (high.z - low.z)
+			}
+			at = true
+			differs = differs || math.Abs(x.z-z) > spreadOf(math.Hypot(x.sigma, max(low.sigma, high.sigma)))
+		}
+		return at, differs
+	}
+	for _, pair := range [][2]int{{0, 1}, {0, 2}, {1, 2}} {
+		a, b := groups[pair[0]], groups[pair[1]]
+		if len(a) == 0 || len(b) == 0 {
+			continue
+		}
+		one, differs := compared(a, b, false)
+		two, differ := compared(b, a, false)
+		if !one && !two { // none lies across from another: the next one has to do
+			_, differ = compared(a, b, true)
+		}
+		if differs || differ {
+			return true
+		}
+	}
+	return false
+}
+
+// beside tells on which side of a line a place lies, 1 for the left, -1 for the right and 0 for on it, how far along the
+// line that is and how far away from it.
+func beside(line []Point3, at Point2) (side int, along, away float64) {
+	run, off := 0.0, 0.0
+	away = math.Inf(1)
+	for i := 1; i < len(line); i++ {
+		a, b := line[i-1].Plan(), line[i].Plan()
+		length := plane.Dist(a, b)
+		if length == 0 {
+			continue
+		}
+		u := plane.Unit(a, b)
+		t := min(max(at.Sub(a).Dot(u), 0), length)
+		// At a corner two pieces are as close: the one that the place lies further off from knows the side.
+		if gap, turn := plane.Dist(a.Add(t, u), at), u.Cross(at.Sub(a)); gap < away-1e-6 || gap < away+1e-6 && math.Abs(turn) > math.Abs(off) {
+			away, off, along = gap, turn, run+t
+		}
+		run += length
+	}
+	switch {
+	case off > 1:
+		side = 1
+	case off < -1:
+		side = -1
+	}
+	return side, along, away
+}
+
+// otherSide reports whether a way leads from one side of a line to the other, also past its end. One that runs along
+// the line does not.
+func otherSide(line []Point3, a, b Point2) bool {
+	from, _, _ := beside(line, a)
+	to, _, _ := beside(line, b)
+	return from != to || crossed(a, b, line)
+}
+
+// withoutWrongLevels takes the statement off the walls whose measured heights speak against it, so that no reader of
+// the file relies on it.
+func (w *work) withoutWrongLevels() {
+	if w.out.Site == nil {
+		return
+	}
+	for _, b := range w.out.Site.Barriers {
+		if slices.ContainsFunc(w.skipped, func(s Skipped) bool { return s.ID == b.ID && s.Rule == contradicted }) {
+			b.Props = maps.Clone(b.Props)
+			delete(b.Props, "site.level")
+		}
 	}
 }
 
@@ -98,6 +218,9 @@ func (w *work) doubtful(p, q *Ground, a, b Point2) bool {
 		if v.plain && level || !v.somewhere && !slices.ContainsFunc(v.lines, func(l []Point3) bool { return wayTo(a, b, l) < nearStep }) {
 			continue
 		}
+		if v.said && (math.Abs(p.Terrain-q.Terrain) <= spread || !v.somewhere && !otherSide(v.lines[0], a, b)) {
+			continue
+		}
 		if v.hint != "" && !slices.ContainsFunc(w.skipped, func(x Skipped) bool { return x.ID == v.id && x.Rule == v.hint }) {
 			w.skip(v.id, v.hint, v.id)
 		}
@@ -118,8 +241,10 @@ func (w *work) spread(p, q *Ground) float64 {
 			sigma = max(sigma, math.Hypot(*g.DepthSigma, w.plot.sigmas[g.Point]))
 		}
 	}
-	return min(max(2*sigma, leastSpread), mostSpread)
+	return spreadOf(sigma)
 }
+
+func spreadOf(sigma float64) float64 { return min(max(2*sigma, leastSpread), mostSpread) }
 
 // uneven reports whether the terrain leaves the straight way from a to b: at an edge between two of its pieces, or at a
 // height that was measured close by.

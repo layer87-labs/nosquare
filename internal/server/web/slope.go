@@ -104,6 +104,8 @@ func (s *Server) slopePage(w http.ResponseWriter, r *http.Request, c *call) erro
 		switch {
 		case x.Plain && x.Planned:
 			continue
+		case x.Plain && e.Denied:
+			x.Text = t("slope.wall_denied")
 		case x.Plain && x.Level:
 			x.Text = t("slope.wall_level")
 		case x.Plain:

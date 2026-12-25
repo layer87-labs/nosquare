@@ -24,6 +24,8 @@ export interface Buried {
   partly?: boolean;
   /** A wall or bank lies between the place and it: its depth counts from the ground above it. */
   behindStep?: boolean;
+  /** Its depth is unknown because the ground does not run straight there, or nobody can tell. */
+  step?: boolean;
   /** A trench in which no line is recorded. */
   empty?: boolean;
 }
@@ -84,6 +86,7 @@ export function closest(model: Model, s: Line, at: ArrayLike<number>, within = I
       depth: !known ? null : p && q ? between(p.depth!, q.depth!) : one.depth,
       depthSigma: !known ? null : Math.max(p?.depth_sigma ?? 0, q?.depth_sigma ?? 0) || null,
       source: known ? (weaker(p?.depth_provenance, q?.depth_provenance) ?? 'assumed') : null,
+      ...(step && p.depth !== null && q?.depth != null ? { step } : {}),
       certain: model.placed(p?.point) && model.placed(q?.point), state: s.state,
     };
   }
