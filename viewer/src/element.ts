@@ -42,6 +42,8 @@ const remember = (key: string, value: string) => {
   }
 };
 type Tool = 'measure' | 'demo' | null;
+/** Tells a hand on the keyboard from one on the screen; after Tab into an iframe only the release arrives. */
+const INPUT = ['keydown', 'keyup', 'pointerdown'] as const;
 
 /** A constructed style sheet works under a content policy without 'unsafe-inline'; a <style> element does not. */
 let sheet: CSSStyleSheet | null = null;
@@ -93,17 +95,25 @@ export class NosquareViewer extends HTMLElement {
   private readonly dark = matchMedia('(prefers-color-scheme: dark)');
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   private readonly onScheme = () => this.applyTheme();
+  /** The ring around the 3D view is for the keyboard. A browser also draws it when a script moves the focus after a tap. */
+  private keys = false;
+  private readonly onInput = (e: Event) => {
+    this.keys = e.type !== 'pointerdown';
+    this.root.querySelector('.root')?.classList.toggle('keys', this.keys);
+  };
   private readonly onCalm = () => this.engine && (this.engine.reducedMotion = this.calm.matches);
 
   connectedCallback() {
     this.dark.addEventListener('change', this.onScheme);
     this.calm.addEventListener('change', this.onCalm);
+    for (const type of INPUT) addEventListener(type, this.onInput, true);
     if (this.model && !this.engine) this.build();
     else if (!this.model) this.fetchSource();
   }
   disconnectedCallback() {
     this.dark.removeEventListener('change', this.onScheme);
     this.calm.removeEventListener('change', this.onCalm);
+    for (const type of INPUT) removeEventListener(type, this.onInput, true);
     this.teardown();
   }
   attributeChangedCallback(name: string, before: string | null, now: string | null) {
@@ -144,7 +154,7 @@ export class NosquareViewer extends HTMLElement {
     const { model } = this;
     if (!model) return 0;
     const mark = [...new Set(ids)].filter((id) => model.entities.has(id));
-    const { storey } = this.state;
+    const storey = this.around;
     const stays = mark.every((id) => (model.entities.get(id)!.storey ?? storey) === storey);
     const view = this.state.view === 'walk' ? 'orbit' : this.state.view;
     this.patch({ mark, sel: null, room: null, view, storey: stays ? storey : null });
@@ -227,7 +237,9 @@ export class NosquareViewer extends HTMLElement {
   }
   private show(geo: Geometry) {
     this.model = new Model(geo);
-    this.state = decodeState(this.getAttribute('view') ?? '', this.model);
+    const view = this.getAttribute('view') ?? '';
+    // A picture without a view shows the building, and a place is chosen on the plot.
+    this.state = view || !(this.hasAttribute('still') || this.hasAttribute('place')) ? decodeState(view, this.model) : initialState();
     this.tool = null;
     this.trace = null;
     this.sunshine = null;
@@ -395,7 +407,9 @@ export class NosquareViewer extends HTMLElement {
     const scopes = new Map((['house', 'all', 'plot'] as const).map((x) => [x, h('button', { role: 'radio', onclick: () => this.setScope(x) }, t.scopes[x])]));
     const earth = button('earth', t.earthHint, () => this.toggleEarth(), 'G');
     const plot = model.geo.site ? h('div', { class: 'group card plot' }, h('div', { class: 'segmented storeys', role: 'radiogroup', 'aria-label': t.scope }, ...scopes.values()), earth) : null;
-    const crumb = h('button', { class: 'crumb', hidden: true, onclick: () => this.leaveRoom() });
+    const crumb = h('button', { class: 'crumb', onclick: () => this.leaveRoom() });
+    const front = h('button', { class: 'chip', 'data-tip': t.frontHint, 'data-keys': 'F', 'aria-keyshortcuts': 'F', onclick: () => this.toggleFront() }, icon('front', 14), t.front);
+    const focus = h('div', { class: 'focus', hidden: true }, crumb, front);
 
     const menu = button('menu', t.menu, () => this.toggleSide(), 'B');
     const search = h('button', { class: 'search-btn', onclick: () => this.openPalette(), 'aria-label': t.search, 'data-tip': t.search, 'data-keys': 'Ctrl K' }, icon('search'), h('span', {}, t.search), h('kbd', {}, 'Ctrl K'));
@@ -464,9 +478,9 @@ export class NosquareViewer extends HTMLElement {
       h('button', { class: 'reset', onclick: () => this.patch({ color: 'natural' }) }, t.naturalAgain, h('kbd', {}, 'Esc')));
     const live = h('button', { class: 'chip live', hidden: true, 'data-tip': t.live.show, onclick: () => this.showBusy() });
     const centre = h('div', { class: 'centre' }, h('div', { class: 'shown' }, model.storeyIds.length > 1 ? h('div', { class: 'group card' }, storeys, explode) : null, plot),
-      chips.size && !embed ? h('div', { class: 'chips', role: 'group', 'aria-label': t.disciplinesTitle }, ...chips.values()) : null, live, crumb, colors);
+      chips.size && !embed ? h('div', { class: 'chips', role: 'group', 'aria-label': t.disciplinesTitle }, ...chips.values()) : null, live, focus, colors);
     const tip = h('div', { class: 'tip', hidden: true, 'aria-hidden': 'true' });
-    const root = h('div', { class: `root ${this.themeName}${embed ? ' embed' : ''}${this.hasAttribute('place') ? ' choosing' : ''}${Number(remembered('tools')) < 3 ? ' new' : ''}`, onkeydown: (e: KeyboardEvent) => this.shortcut(e) },
+    const root = h('div', { class: `root ${this.themeName}${embed ? ' embed' : ''}${this.keys ? ' keys' : ''}${this.hasAttribute('place') ? ' choosing' : ''}${Number(remembered('tools')) < 3 ? ' new' : ''}`, onkeydown: (e: KeyboardEvent) => this.shortcut(e) },
       stage,
       h('div', { class: 'top' },
         embed ? h('span') : h('div', { class: 'group start' }, h('div', { class: 'group card' }, menu), search, slot),
@@ -474,7 +488,7 @@ export class NosquareViewer extends HTMLElement {
         embed ? (full ? h('a', { class: 'card open-full', href: full, target: window === window.top && matchMedia('(max-width: 760px)').matches ? null : '_blank', rel: 'noopener', 'data-tip': t.openFull, 'aria-label': t.openFull }, icon('full', 18)) : h('span')) : settings),
       side, detail, h('div', { class: 'bottom' }, hint, section.el, dock), toast, north, palette.dialog, tip);
     this.bindTips(root, tip);
-    return { root, stage, canvas, storeyButtons, explode, scopes, earth, crumb, menu, views, modes, toggles, tree, layers, lines, chips, groups, tabs, side, detail, section, hint, toast, palette, slot, dock, centre, colors, live, north, format };
+    return { root, stage, canvas, storeyButtons, explode, scopes, earth, focus, crumb, front, menu, views, modes, toggles, tree, layers, lines, chips, groups, tabs, side, detail, section, hint, toast, palette, slot, dock, centre, colors, live, north, format };
   }
 
   /** After three uses the words below the icons go where space is short. */
@@ -630,9 +644,14 @@ export class NosquareViewer extends HTMLElement {
     if (earth && hidden) this.patch({ earth, scope: 'all', storey: null, room: null, explode: false, cam: null }, true);
     else this.patch({ earth });
   }
+  /** The storey that stays when the room is left. The only one would stand there without roof and plot, with nothing on the screen that leads back out. */
+  private get around(): string | null {
+    const { room, storey } = this.state;
+    return room && (this.model!.onlyRoom || this.model!.storeyIds.length < 2) ? null : storey;
+  }
   private leaveRoom() {
     const { room, sel } = this.state;
-    this.patch({ room: null, sel: sel === room ? null : sel, cam: null }, true);
+    this.patch({ room: null, storey: this.around, sel: sel === room ? null : sel, cam: null }, true);
   }
   private setView(view: View) {
     this.patch({ view, cam: null, explode: view === 'orbit' && this.state.explode });
@@ -658,7 +677,7 @@ export class NosquareViewer extends HTMLElement {
     this.patch({ systems: this.model!.geo.systems.map((s) => s.id).filter((id) => ids.includes(id)), mode: next, view: view === 'walk' ? 'orbit' : view, sel: null }, this.state.cam === null);
   }
   private onlySystems(ids: string[]) {
-    this.patch({ systems: ids, mode: 'xray', room: null, sel: null, view: this.state.view === 'walk' ? 'orbit' : this.state.view });
+    this.patch({ systems: ids, mode: 'xray', room: null, storey: this.around, sel: null, view: this.state.view === 'walk' ? 'orbit' : this.state.view });
   }
   /** Selects an object from a list and makes sure it can be seen. */
   private reveal(id: string) {
@@ -684,6 +703,14 @@ export class NosquareViewer extends HTMLElement {
     if (!storey && e.storey && this.state.mode === 'solid' && e.kind !== 'roof' && !this.state.explode) p.storey = e.storey;
     this.patch(p);
     this.engine?.zoomTo(id);
+  }
+  /** Walls step back in front of a room now, or would. */
+  private get fronts(): boolean {
+    const { room, view, mode } = this.state;
+    return room !== null && view === 'orbit' && mode === 'solid';
+  }
+  private toggleFront() {
+    this.patch({ front: !this.state.front });
   }
   private toggleDims() {
     const on = !this.state.dims;
@@ -793,7 +820,9 @@ export class NosquareViewer extends HTMLElement {
     for (const [k, b] of Object.entries(ui.modes)) b.setAttribute('aria-checked', String(k === state.mode));
     const pressed = { cover: state.cover, section: this.sectionOpen, dims: state.dims, labels: state.labels, measure: this.tool === 'measure', controls: state.controls, demo: this.tool === 'demo', shutters: this.engine!.shut.size > 0 };
     for (const [k, b] of Object.entries(ui.toggles)) b.setAttribute('aria-pressed', String(pressed[k as keyof typeof pressed]));
-    ui.crumb.hidden = !state.room;
+    ui.focus.hidden = !state.room;
+    ui.front.hidden = !this.fronts;
+    ui.front.setAttribute('aria-pressed', String(state.front));
     if (state.room) ui.crumb.replaceChildren(h('span', {}, model.roomName(state.room, this.language)), icon('close', 14));
     ui.crumb.setAttribute('aria-label', `${t.unfocus}: ${state.room ? model.roomName(state.room, this.language) : ''}`);
     ui.section.update(state);
@@ -1060,6 +1089,7 @@ export class NosquareViewer extends HTMLElement {
       4: () => this.patch({ mode: 'solid' }), 5: () => this.patch({ mode: 'xray' }), 6: () => this.patch({ mode: 'wire' }), c: () => this.patch({ cover: !this.state.cover }),
       v: () => this.toggleSection(), m: () => this.toggleDims(), n: () => this.patch({ labels: !this.state.labels }), l: () => this.setTool('measure'), r: () => this.patch({ controls: !this.state.controls }),
       ...(this.model?.shutters.length ? { j: () => this.toggleAllShutters() } : {}),
+      ...(this.fronts ? { f: () => this.toggleFront() } : {}),
       o: () => this.setTool('demo'), h: () => this.goHome(), x: () => this.patch({ explode: !this.state.explode, storey: null, room: null, cam: null, view: 'orbit' }, true),
     };
     if (this.hasAttribute('embed') || !run[key] || (walk && 'wasdqe'.includes(key))) return;
@@ -1101,6 +1131,7 @@ export class NosquareViewer extends HTMLElement {
       { label: t.solid, icon: 'solid', keys: '4', run: () => this.patch({ mode: 'solid' }) },
       { label: t.xray, icon: 'xray', keys: '5', run: () => this.patch({ mode: 'xray' }) },
       { label: t.wire, icon: 'wire', keys: '6', run: () => this.patch({ mode: 'wire' }) },
+      ...(this.fronts ? [{ label: t.front, icon: 'front', keys: 'F', run: () => this.toggleFront() } as Command] : []),
       { label: t.section, icon: 'section', keys: 'V', run: () => this.toggleSection() },
       { label: t.dims, icon: 'dims', keys: 'M', run: () => this.toggleDims() },
       { label: t.measure, icon: 'ruler', keys: 'L', run: () => this.setTool('measure') },
@@ -1131,7 +1162,10 @@ interface Ui {
   explode: HTMLButtonElement;
   scopes: Map<Scope, HTMLButtonElement>;
   earth: HTMLButtonElement;
+  /** The focused room with its way back, and its walls in front. */
+  focus: HTMLElement;
   crumb: HTMLButtonElement;
+  front: HTMLButtonElement;
   menu: HTMLButtonElement;
   views: Record<View, HTMLButtonElement>;
   modes: Record<Mode, HTMLButtonElement>;

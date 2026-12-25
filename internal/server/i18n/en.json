@@ -350,6 +350,7 @@
   "next.E_QUOTA_GRANTS": "End one of them in your account.",
   "error.E_READ_ONLY": "This connection may only read this building.",
   "error.E_CONFIRM": "The confirmation does not belong to this change or is too old.",
+  "error.E_WHO": "That stands for an account without a name and is nobody in particular.",
   "connections.copy": "Copy",
   "connections.copied": "Copied",
   "delete.title": "Delete “{name}”?",

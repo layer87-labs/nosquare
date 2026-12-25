@@ -60,10 +60,11 @@ The app keeps the view in the URL after `#`, so every view is a link. Only what 
 
 | Parameter | Meaning |
 |---|---|
-| `storey`, `room`, `sel` | ids: storey alone, focused room, selected object |
+| `storey`, `room`, `sel` | ids: storey alone, focused room, selected object. A building with a single room opens with a look into it; `room=none` shows the whole building, with its plot if it has one |
 | `mark` | ids of objects that stand out together |
 | `mode` | `solid` `xray` `wire` |
 | `view` | `orbit` `top` `walk` |
+| `front` | `solid`: with a `room`, the walls in front of it stay solid instead of stepping back |
 | `group` | quick selections: `water` `power` `control` `gas` `ventilation`, several with a comma; opens see-through |
 | `layers` | systems whose runs are shown: type (`plumb:cold_water`), whole trade (`plumb`) or system id |
 | `hide` | `walls` `openings` `slabs` `roofs` `stairs` `elements` `voids` `fixtures` |
@@ -79,7 +80,7 @@ The app keeps the view in the URL after `#`, so every view is a link. Only what 
 
 ## Keys
 
-`Ctrl K` or `/` search · `1` `2` `3` orbit, top, walk · `4` `5` `6` solid, transparent, wireframe · `X` explode · `C` ceilings and roof · `V` section · `M` dimensions · `L` measure · `N` names · `R` control relations · `O` switch lamps · `B` building and layers · `H` reset · `Esc` one step back (a colour mode first) · arrows, `+`, `-` move the camera.
+`Ctrl K` or `/` search · `1` `2` `3` orbit, top, walk · `4` `5` `6` solid, transparent, wireframe · `X` explode · `C` ceilings and roof · `F` walls in front of the room · `V` section · `M` dimensions · `L` measure · `N` names · `R` control relations · `O` switch lamps · `B` building and layers · `H` reset · `Esc` one step back (a colour mode first) · arrows, `+`, `-` move the camera.
 
 ## How it is built
 

@@ -302,5 +302,8 @@ func (m *client) writeFound(in foundArgs) (answerOf, error) {
 			in.Message = i18n.T(m.c.language, "found.message_change", "number", strconv.Itoa(in.Number))
 		}
 	}
+	if err := m.whoSays(in.By); err != nil {
+		return answerOf{}, err
+	}
 	return m.change(survey.ToolFound, in.changeArgs, in.FoundArgs)
 }

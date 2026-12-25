@@ -155,6 +155,12 @@ export class Model {
     for (const d of site.banks ?? []) put({ kind: 'bank', ...base(d), data: d });
   }
 
+  /** The room of a building that has just one. */
+  get onlyRoom(): Room | null {
+    const { rooms } = this.geo;
+    return rooms.length === 1 && rooms[0].polygon.length > 2 ? rooms[0] : null;
+  }
+
   /** Group an element is switched with; up to version 1.1 there is only one. */
   groupOf(e: Entity): string {
     return this.geo.types[e.type]?.group ?? 'other';

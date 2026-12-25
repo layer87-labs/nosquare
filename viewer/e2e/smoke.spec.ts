@@ -271,6 +271,94 @@ test('phone', async ({ browser }) => {
   await context.close();
 });
 
+test('a building with one room opens with a look into it, one tap makes the walls in front solid', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+  const page = await context.newPage();
+  await page.route('**/buildings/detached-house.json', async (route) => {
+    const geo = (await (await route.fetch()).json()) as Geometry;
+    geo.rooms = geo.rooms.filter((r) => r.id === 'r-kitchen');
+    geo.storeys = geo.storeys.filter((x) => x.id === 's-ground');
+    await route.fulfill({ json: geo });
+  });
+  const problems = await open(page, '/?building=detached-house&lang=en&theme=light');
+  const front = page.getByRole('button', { name: 'Walls in front' });
+  await expect(front).toBeInViewport({ ratio: 1 });
+  await expect(front).toHaveAttribute('aria-pressed', 'false');
+  expect(await view(page)).toBe('');
+  await front.tap();
+  await expect(front).toHaveAttribute('aria-pressed', 'true');
+  expect(await view(page)).toContain('front=solid');
+  await front.tap();
+  expect(await view(page)).toBe('');
+
+  // The see-through view has no walls to bring back.
+  await page.getByRole('radio', { name: 'Transparent' }).tap();
+  await expect(front).toBeHidden();
+  await page.getByRole('radio', { name: 'Solid', exact: true }).tap();
+
+  // Closing the room leads out to the plot, and so does the choice of what to see.
+  const crumb = page.getByRole('button', { name: /Kitchen/ }).first();
+  const scope = (name: string) => page.getByRole('radio', { name, exact: true });
+  await crumb.tap();
+  await expect(front).toBeHidden();
+  await expect(scope('With plot')).toBeChecked();
+  expect(await view(page)).toBe('room=none');
+  for (const [name, hash] of [['House', 'scope=house'], ['With plot', 'room=none'], ['Plot only', 'scope=plot']]) {
+    await page.evaluate(() => (document.querySelector('nosquare-viewer')!.view = ''));
+    await expect(crumb).toBeVisible();
+    await scope(name).tap();
+    await expect(crumb).toBeHidden();
+    await expect(scope(name)).toBeChecked();
+    expect(await view(page)).toBe(hash);
+  }
+  // Lines and marks lead out of the room too, not to a storey without roof and plot.
+  await page.evaluate(() => {
+    const viewer = document.querySelector('nosquare-viewer')!;
+    viewer.view = '';
+    viewer.mark([]);
+  });
+  expect(await view(page)).toBe('room=none');
+  expect(problems).toEqual([]);
+  await context.close();
+});
+
+test('on an upright tablet the card leaves the buttons of the room free, and a long name its cross', async ({ page }) => {
+  await page.route('**/buildings/detached-house.json', async (route) => {
+    const geo = (await (await route.fetch()).json()) as Geometry;
+    const room = geo.rooms.find((r) => r.id === 'r-kitchen')!;
+    room.name = 'Large combined kitchen, dining and living room with a view of the garden';
+    delete room.names;
+    await route.fulfill({ json: geo });
+  });
+  for (const width of [390, 768, 1000]) {
+    await page.setViewportSize({ width, height: 1024 });
+    await open(page, `/?building=detached-house&lang=en#room=r-kitchen${width > 390 ? '&sel=e-table-1' : ''}`);
+    await page.getByRole('button', { name: 'Walls in front' }).click({ trial: true, timeout: 5000 }); // fails when something covers it
+    const crumb = page.getByRole('button', { name: /Large combined kitchen/ }).first();
+    expect((await crumb.locator('svg').boundingBox())!.width).toBe(14);
+  }
+});
+
+test('the ring around the 3D view comes with the keyboard, not with a tap', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+  const page = await context.newPage();
+  await open(page, '/?building=detached-house&lang=en');
+  const ring = () => page.evaluate(() => {
+    const canvas = document.querySelector('nosquare-viewer')!.shadowRoot!.querySelector('canvas')!;
+    return { focused: canvas.matches(':focus'), style: getComputedStyle(canvas).outlineStyle };
+  });
+  await page.evaluate(() => document.querySelector('nosquare-viewer')!.focus()); // as after closing a card
+  expect(await ring()).toEqual({ focused: true, style: 'none' });
+  await page.touchscreen.tap(195, 420);
+  expect((await ring()).style).toBe('none');
+  await page.evaluate(() => document.querySelector('nosquare-viewer')!.focus());
+  await page.keyboard.press('ArrowLeft');
+  expect(await ring()).toEqual({ focused: true, style: 'solid' });
+  await page.touchscreen.tap(195, 420);
+  expect((await ring()).style).toBe('none');
+  await context.close();
+});
+
 test('a colour mode shows its key and is easy to leave', async ({ page }) => {
   const problems = await open(page, `/?building=${examples[0]}&lang=en#color=provenance`);
   const key = page.locator('.colors');

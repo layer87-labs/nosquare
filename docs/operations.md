@@ -330,6 +330,8 @@ Physical backups with write-ahead logs (CloudNativePG, pgBackRest) work as well;
 
 A version that is not named here needs nothing, neither for the upgrade nor for the way back. Patch releases can come at any time: when a part of the image has a known problem and there is a version without it, a release follows by itself. The image is scanned every day.
 
+**From 0.13 to 0.14:** there is no migration and no setting to change. AI clients that are connected read the new descriptions of the tools the next time they connect. After a rollback to 0.13.0 all buildings open and can be changed. A link with `front=solid` or `room=none` opens there as if these were not in it.
+
 **From 0.12 to 0.13:** there is no migration and no setting to change. Results are computed again the first time somebody opens a building.
 
 After a rollback to 0.12.0, most buildings open and can be changed as before, also those with newly entered layers of floors and ceilings, and those whose plot got a name, a boundary, a guessed boundary or a bank entered with its pitch. These are the exceptions:

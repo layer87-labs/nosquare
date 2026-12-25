@@ -4,7 +4,7 @@ import { covered } from '../ground.ts';
 import { isShutOff } from '../disciplines.ts';
 import { LIVE_FLOWS, LIVE_OPEN, type LiveState } from '../live.ts';
 import { PropertyColors } from '../properties.ts';
-import type { ViewState } from '../state.ts';
+import { initialState, type ViewState } from '../state.ts';
 import { GUTTER } from '../water.ts';
 import { HIDDEN, type Part, type Style } from './batch.ts';
 
@@ -116,6 +116,8 @@ export interface StyleInput {
   hover: string | null;
   /** Walls between the camera and the focused room. */
   cutaway: Set<string>;
+  /** What is in a wall or flat on it, by the wall. */
+  fixed?: ReadonlyMap<string, string>;
   /** Objects hidden one by one. */
   hidden: Set<string>;
   lit: Set<string>;
@@ -136,14 +138,17 @@ const LAYER: Partial<Record<Part['role'], ViewState['hide'][number]>> = {
   wall: 'walls', slab: 'slabs', floor: 'slabs', roof: 'roofs', gutter: 'roofs', stair: 'stairs', element: 'elements', void: 'voids', frame: 'openings', 'leaf-open': 'openings', 'leaf-closed': 'openings', shutter: 'openings', curtain: 'openings',
 };
 const XRAY: Partial<Record<Part['role'], number>> = { wall: 0.1, slab: 0.05, floor: 0.16, ceiling: 0.03, roof: 0.07, gutter: 0.3, stair: 0.22, element: 0.4, void: 0.14, frame: 0.18, 'leaf-open': 0.16, 'leaf-closed': 0.16, shutter: 0.3, curtain: 0.2, glass: 0.08, ground: 0.16, beyond: 0.06, area: 0.18, barrier: 0.2, object: 0.12, trench: 0.3, footprint: 0.3 };
+/** Edges of a wall in front of the focused room. */
+const OUTLINE = 0.4;
 /** With the ground see-through and the house solid. */
 const CLEAR: Partial<Record<Part['role'], number>> = { ground: 0.22, beyond: 0.08, area: 0.26, barrier: 0.5, object: 0.4, trench: 0.3, footprint: 0.6 };
 
 export function makeStyler(input: StyleInput): (part: Part) => Style {
-  const { state, model, theme, level, traced, hover, cutaway, hidden, lit, shut, overrides, live, shaded } = input;
+  const { state, model, theme, level, traced, hover, cutaway, fixed, hidden, lit, shut, overrides, live, shaded } = input;
   const t = theme === 'dark' ? 1 : 0;
   const systems = new Set(state.systems);
   const states = new Set<string>(state.states);
+  const usual = new Set<string>(initialState().states);
   const hide = new Set<string>(state.hide);
   const off = new Set(state.off);
   const bones = state.structure === 'only';
@@ -189,6 +194,8 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     // Slabs without their floor build-up have a body of their own.
     if (e.kind === 'slab' && bones !== (part.when === 'bones')) return HIDDEN;
     if (part.when === 'apart' && !apart) return HIDDEN;
+    const inFront = e.kind === 'wall' && state.room !== null && !walk && e.rooms.includes(state.room) && cutaway.has(e.id);
+    if (part.when === 'front' && !(inFront && state.mode === 'solid')) return HIDDEN;
     if (part.when === 'cut' && !cut) return HIDDEN;
     if (part.when === 'whole' && cut) return HIDDEN;
     if (role === 'void' && !cut && state.mode === 'solid' && !isSelected) return HIDDEN;
@@ -295,9 +302,12 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
         seeThrough = true;
       } else if (e.kind === 'opening' && cutaway.has(e.data.wall) && !isSelected) {
         return HIDDEN; // frames in front of the room would read as furniture
-      } else if (cutaway.has(e.id) && !isSelected) {
+      } else if (state.mode === 'solid' && cutaway.has(fixed?.get(e.id) ?? '') && !isSelected && !member && !marked.size && usual.has(part.state) && !lit.has(e.id) && !state.controls && !model.isPartOf(e, systems)) {
+        return HIDDEN; // it would float; who asks for it gets it
+      } else if (inFront && !isSelected) {
         alpha = Math.min(alpha, 0.04);
-        edgeAlpha = 0; // for the same reason: the outline of a window around the sink looks like a cupboard
+        edgeAlpha = part.when === 'front' ? OUTLINE : 0; // of the wall alone: the outline of a window around the sink looks like a cupboard
+        edge = linear(EDGE_CLEAR[t]);
         seeThrough = true;
       }
     }
@@ -327,8 +337,14 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
       alpha = 1;
     }
 
-    const highlight = isSelected || member || valve;
-    if (isSelected) {
+    const highlight = (isSelected && !(inFront && state.mode === 'solid')) || member || valve;
+    if (isSelected && inFront && state.mode === 'solid') { // a wall in front stays one that can be looked through
+      color = acc;
+      alpha = 0.14;
+      edge = acc;
+      edgeAlpha = part.when === 'front' ? 0.95 : 0;
+      seeThrough = true;
+    } else if (isSelected) {
       const strong = role === 'ground' ? 0.12 : role === 'floor' || role === 'area' || role === 'ceiling' ? 0.35 : role === 'glass' ? 0.5 : 0.62;
       if (state.room !== e.id) color = mix(color, acc, strong);
       edge = acc;

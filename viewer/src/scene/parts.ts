@@ -1,4 +1,4 @@
-import type { Layer, Node, P3, Roof, Room, Solid, Surface } from '../contract.ts';
+import type { Layer, Node, Opening, P3, Roof, Room, Solid, Surface } from '../contract.ts';
 import { featureEdges, objectEdges } from '../geometry/edges.ts';
 import { add, boxSolid, clampSolid, cylinderSolid, dot, emptyMesh, type Mesh, piecesOf, placeSolids, pushPrism, pushRing, pushShaft, pushTriangle, ringNormal, scale, type Shaft, shaft, sub, uncoveredSides, unit } from '../geometry/mesh.ts';
 import { openingParts } from '../geometry/opening.ts';
@@ -10,6 +10,7 @@ import { GUTTER, RAIN_PIPE } from '../water.ts';
 import type { PartInput, Role } from './batch.ts';
 import { BELOW_FLOOR, Covered } from './covered.ts';
 import { type FixturePart, fixtureParts } from './fixtures.ts';
+import { wallOutline } from './front.ts';
 import { bars, tree } from './garden.ts';
 
 /** Tops of cut walls are drawn darker, which makes a storey seen from above read like a plan. */
@@ -241,6 +242,8 @@ export function buildParts(model: Model): PartInput[] {
 
   // Edges of all walls are found together, so corners, junctions and storeys show no seams.
   const wallEdges = featureEdges(geo.walls.flatMap((w, owner) => w.solids.map((solid) => ({ owner, group: level(w.storey), solid }))));
+  const openingsOf = new Map<string, Opening[]>();
+  for (const o of geo.openings) for (const w of o.walls ?? [o.wall]) openingsOf.set(w, [...(openingsOf.get(w) ?? []), o]);
   for (const storey of geo.storeys) {
     const open = uncoveredSides(geo.walls.filter((w) => w.storey === storey.id).flatMap((w) => w.solids));
     const under = ([a, b, c, d]: [P3, P3, P3, P3]): [P3, P3, P3, P3] => [a, b, covered.lowered(storey.id, c), covered.lowered(storey.id, d)];
@@ -277,6 +280,7 @@ export function buildParts(model: Model): PartInput[] {
       if (inner.position.length) parts.push({ ...base, mesh: inner, when: 'apart' });
       const joint = wallEdges.get(i)?.joint;
       if (joint) parts.push({ ...base, mesh: emptyMesh(), edges: joint, when: 'storey' });
+      if (w.faces.some((f) => f.room)) parts.push({ ...base, mesh: emptyMesh(), edges: wallOutline(w.solids, openingsOf.get(w.id) ?? []), when: 'front' });
     });
   }
 

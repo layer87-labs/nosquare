@@ -17,7 +17,8 @@ button, input { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; padding: 0; text-align: start; }
 button:disabled { opacity: .4; cursor: default; }
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-canvas:focus-visible { outline-offset: -3px; }
+canvas:focus-visible { outline: none; }
+.keys canvas:focus-visible { outline: 2px solid var(--ring); outline-offset: -3px; }
 h2, h3, p, dl, dd, ol, ul { margin: 0; padding: 0; list-style: none; }
 h2 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; line-height: 1.3; overflow-wrap: anywhere; }
 h3 { font-size: 12px; font-weight: 600; margin-bottom: 6px; }
@@ -90,6 +91,10 @@ a.btn { color: inherit; text-decoration: none; }
 .live.problem .dot { background: #dc2626; }
 .crumb { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px 4px 12px; border-radius: 99px; background: var(--accent); color: #fff; font-weight: 500; box-shadow: 0 2px 8px #0000002e; }
 .dark .crumb { color: #0b1220; }
+.focus { display: flex; align-items: center; gap: 8px; max-width: 100%; }
+.focus .crumb { min-width: 0; }
+.crumb svg { flex: none; }
+.focus .chip { padding-left: 8px; }
 .open-full { display: grid; place-items: center; width: 38px; height: 38px; color: var(--muted); }
 
 .bottom { position: absolute; inset: auto 12px 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
@@ -226,6 +231,13 @@ input[type=checkbox] { accent-color: var(--active); width: 15px; height: 15px; m
   .search-btn span, .search-btn kbd { display: none; }
 }
 @container (max-width: 1000px) { .north { bottom: 84px; } }
+/* On an upright tablet the card starts below what stands above the view, or it would cover the buttons of the room. */
+@media (min-height: 700px) {
+  @container (min-width: 761px) and (max-width: 1000px) {
+    .root:not(.embed):has(.focus:not([hidden])) .detail { top: 184px; max-height: calc(100% - 196px); }
+    .focus .crumb span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
+}
 @container (max-width: 760px) {
   .top { inset: 8px 8px auto; grid-template-columns: minmax(0, 1fr) auto; row-gap: 8px; }
   .embed .top { grid-template-columns: auto 1fr; }

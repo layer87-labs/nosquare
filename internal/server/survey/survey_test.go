@@ -279,6 +279,22 @@ func TestChangesKeepOneGeometry(t *testing.T) {
 	}
 }
 
+// Drafting loads the building two more times. In the office that is the most memory of all, so the geometry goes before;
+// a plan that cannot be read shows it, because nothing is computed after it.
+func TestPlanLetsTheGeometryGoBeforeDrafting(t *testing.T) {
+	j := &job{Limits: usual(), Input: Input{Tool: &Tool{Name: ToolPlan, Args: []byte(`{"plan":"draft: 1"}`), Language: "en", Confirmed: true, By: "Ada", Time: "2026-12-24T03:00:00Z"}}}
+	now, err := j.open(t.Context(), example(t, "detached-house"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := j.plan(t.Context(), now); err == nil {
+		t.Fatal("the plan was read")
+	}
+	if now.result != nil || now.summary == nil || now.forms == nil {
+		t.Error("the geometry is still there while the plan is drafted")
+	}
+}
+
 func FuzzUpload(f *testing.F) {
 	files := example(f, "detached-house")
 	f.Add(zipped(f, "", files))

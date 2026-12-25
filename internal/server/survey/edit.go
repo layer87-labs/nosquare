@@ -72,13 +72,13 @@ type Operation struct {
 	Source    string         `json:"source,omitempty" jsonschema:"set_properties: survey (seen or measured), plan, statement (somebody said so; default) or assumption"`
 	Arrange   *Arrangement   `json:"arrange,omitempty" jsonschema:"arrange: stores what try_arrangement has shown, with the same room, pieces and without"`
 	Fixture   *Fixture       `json:"fixture,omitempty" jsonschema:"add_fixture: a thing that stands against a wall, such as a chimney, a shelf or a kitchen unit"`
-	RoughPlot *RoughPlot     `json:"rough_plot,omitempty" jsonschema:"rough_plot: a guessed boundary for a plot of which only area, width and distance to the street are known; the answer says under remarks how it was computed, show all of that to the person"`
-	Bank      *Bank          `json:"bank,omitempty" jsonschema:"bank: a slope of the ground of which the pitch is known and one edge, with the level distance, the height or the points of the other edge; the rest is computed and named under remarks, show that to the person"`
+	RoughPlot *RoughPlot     `json:"rough_plot,omitempty" jsonschema:"rough_plot: a guessed boundary for a plot of which only area, width and distance to the street are known; remarks in the answer say how it was computed"`
+	Bank      *Bank          `json:"bank,omitempty" jsonschema:"bank: a slope of the ground of which the pitch is known and one edge, with the level distance, the height or the points of the other edge; the rest is computed and named under remarks"`
 	// Roof and RoofLayers stand alone, because each computes the whole building twice.
-	Roof       *RoofEdit   `json:"roof,omitempty" jsonschema:"roof: a gable, hipped, shed or flat roof over a house with four sides, made or changed as a whole from the measures that people know. Read read_model part=roof first; the only operation, without observations"`
-	RoofLayers *LayersEdit `json:"roof_layers,omitempty" jsonschema:"roof_layers: the layers of a roof, as the only operation and without observations; read_model part=roof_layers shows what is there, guide chapter roof how to ask"`
+	Roof       *RoofEdit   `json:"roof,omitempty" jsonschema:"roof: a gable, hipped, shed or flat roof over a house with four sides, made or changed as a whole from the measures that people know. read_model part=roof lists what it needs; the only operation, without observations"`
+	RoofLayers *LayersEdit `json:"roof_layers,omitempty" jsonschema:"roof_layers: the layers of a roof, as the only operation and without observations; read_model part=roof_layers shows what is there, guide chapter roof explains the questions"`
 	// FloorLayers stands alone as well.
-	FloorLayers *FloorLayersArgs `json:"floor_layers,omitempty" jsonschema:"floor_layers: the layers of a floor or ceiling as it is, as the only operation and without observations; read_model part=floor_layers shows what is there, guide chapter floors how to ask"`
+	FloorLayers *FloorLayersArgs `json:"floor_layers,omitempty" jsonschema:"floor_layers: the layers of a floor or ceiling as it is, as the only operation and without observations; read_model part=floor_layers shows what is there, guide chapter floors explains the questions"`
 }
 
 // Fixture is placed by the core, with its measurements. Lengths are mm.
@@ -119,7 +119,7 @@ type Place struct {
 	Room     string            `json:"room,omitempty"`
 	Wall     *[2]string        `json:"wall,omitempty" jsonschema:"the two corner numbers of the wall behind it, as in marks of the room"`
 	Corner   string            `json:"corner,omitempty" jsonschema:"corner number the distance is measured from; default: the first"`
-	Distance string            `json:"distance,omitempty" jsonschema:"from the corner to the near side, 0: in the corner. Lengths: 2400 (mm), 240cm or 2.4m; ~2400 when estimated, never without ~ unless the person has said it"`
+	Distance string            `json:"distance,omitempty" jsonschema:"from the corner to the near side, 0: in the corner. Lengths: 2400 (mm), 240cm or 2.4m; ~2400 when estimated, without ~ it is not marked as an estimate"`
 	Middle   string            `json:"middle,omitempty" jsonschema:"instead of distance: from the corner to the middle of its back"`
 	Out      string            `json:"out,omitempty" jsonschema:"gap between the wall and its back"`
 	Above    string            `json:"above,omitempty" jsonschema:"height of its bottom above the floor"`
@@ -991,7 +991,7 @@ func (j *job) read(ctx context.Context, now *state) (*Result, error) {
 			Next         int           `json:"next_offset,omitempty"`
 		}{len(rows), shown, next})
 	}
-	return nil, fault.New(fault.Usage, "part", "there is no part %q", args.Part)
+	return nil, noPart(args.Part)
 }
 
 func (j *job) overview(now *state, args ReadArgs) (*Result, error) {
@@ -1256,8 +1256,19 @@ func Reference(args ReadArgs) (answer any, known bool, err error) {
 			return nil, true, err
 		}
 		return map[string]any{"properties": known.Properties(), "remark": "any other key needs a prefix of its own, e.g. my.paint"}, true, nil
+	default:
+		if !slices.Contains(partsOfBuilding, args.Part) {
+			return nil, true, noPart(args.Part)
+		}
 	}
 	return nil, false, nil
+}
+
+// partsOfBuilding are the parts that read answers.
+var partsOfBuilding = []string{"overview", "storey", "object", "observations", "shutters", "roof", "roof_layers", "floor_layers", "objects"}
+
+func noPart(name string) error {
+	return fault.New(fault.Usage, "part", "there is no part %q; the parts are %s", name, strings.Join(slices.Concat(partsOfBuilding, []string{"properties", "schema", "types", "guide"}), ", "))
 }
 
 // format returns the schema of one kind of object with everything it refers to.
@@ -1343,7 +1354,7 @@ var commandTools = map[string]string{
 func guide(chapter string) (any, bool, error) {
 	data, err := fs.ReadFile(skill.Files, "nosquare/"+cmp.Or(chapter, "SKILL")+".md")
 	if err != nil {
-		return nil, true, fault.New(fault.Usage, "id", "the chapters are SKILL, topology, values, findings, heights, obstacles, objects, arranging, plot, drawings, shutters, roof, floors")
+		return nil, true, fault.New(fault.Usage, "id", "the chapters are SKILL, topology, values, findings, heights, obstacles, objects, arranging, plot, drawings, shutters, roof, floors, estimates")
 	}
 	return map[string]any{"text": string(data), "tools": commandTools, "remark": "It is written for the command line; tools says what does the same here. " +
 		"There is no directory and no derive: every change is computed at once and becomes a version by itself."}, true, nil
