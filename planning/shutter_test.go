@@ -207,8 +207,14 @@ func TestTheMaterialSaysWhatIsKnownOfAMotor(t *testing.T) {
 {"id": "o-motor-5", "kind": "property", "target": "op-kitchen-east", "param": "core.shutter_motor_from", "value": "label", "source": "statement"}
 `)
 	b, r := derive(t, files)
+	plan := planning.List(b, r.Geometry, "de")
+	for _, l := range plan.Lines { // the page fills the form of a line with its size, which is a number
+		if l.Size != "" {
+			t.Errorf("the size of %s is %q", l.ID, l.Size)
+		}
+	}
 	var got []string
-	for _, s := range planning.List(b, r.Geometry, "de").Material {
+	for _, s := range plan.Material {
 		got = append(got, s.What)
 	}
 	const way = ", nur gerade Linie, Weg noch nicht gezeichnet"

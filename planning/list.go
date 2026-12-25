@@ -28,6 +28,7 @@ type Run struct {
 	Type    string  `json:"type"`
 	Kind    string  `json:"kind"` // the type in words
 	Size    string  `json:"size,omitempty"`
+	Given   string  `json:"given,omitempty"` // what somebody knows about the cable of a shutter motor, as it was entered
 	Conduit string  `json:"conduit,omitempty"`
 	From    string  `json:"from"`
 	To      string  `json:"to"`
@@ -169,14 +170,14 @@ func List(b *building.Building, g *geometry.Geometry, lang string) Plan {
 			}
 			run := Run{ID: x.ID, Name: cmp.Or(x.Names[i18n.Language(lang)], value(x.Name)), Type: x.Type, Kind: kind(x.Type, "segment"),
 				From: called(node(x.From)), To: called(node(x.To)), Size: size(x.Props["core.size"])}
-			run.Size = cmp.Or(run.Size, given(b.Node(node(x.From)), geometry.ShutterCableKey), given(b.Node(node(x.To)), geometry.ShutterCableKey))
+			run.Given = cmp.Or(given(b.Node(node(x.From)), geometry.ShutterCableKey), given(b.Node(node(x.To)), geometry.ShutterCableKey))
 			run.Conduit, _ = x.Props["site.conduit"].(string)
 			if run.Straight, _ = x.Props[WayNotDrawn].(bool); run.Straight {
 				run.Remark = i18n.T(lang, straight)
 			}
 			if derived := lengths[x.ID]; derived != nil && !rises(floating.Along(derived)) {
 				run.Metres, run.Known = math.Round(derived.Length/10)/100, true
-				sums[item{strings.TrimSpace(run.Kind + " " + run.Size), "m", run.Straight}] += run.Metres
+				sums[item{strings.TrimSpace(run.Kind + " " + cmp.Or(run.Size, run.Given)), "m", run.Straight}] += run.Metres
 				if run.Conduit != "" {
 					sums[item{i18n.T(lang, "Empty conduit") + " " + run.Conduit, "m", run.Straight}] += run.Metres
 				}
