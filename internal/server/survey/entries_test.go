@@ -81,7 +81,7 @@ func TestAContradictionStaysTheSameWhateverIsRepeatedFirst(t *testing.T) {
 	before := slices.Clone(found)
 	before[i].ID, before[i].Objects = other, slices.Clone(found[i].Objects)
 	slices.Reverse(before[i].Objects)
-	if c := compareFindings(before, found); other == found[i].ID || len(c.Opened) > 0 || len(c.Closed) > 0 {
+	if c := compareFindings(b, before, found); other == found[i].ID || len(c.Opened) > 0 || len(c.Closed) > 0 {
 		t.Errorf("%s and %s: %+v", other, found[i].ID, c)
 	}
 	files := example(t, "terraced-house")
@@ -97,4 +97,25 @@ func TestAContradictionStaysTheSameWhateverIsRepeatedFirst(t *testing.T) {
 	if fault.CodeOf(err) != fault.Exists {
 		t.Errorf("the same finding twice: %v", err)
 	}
+}
+
+// Nothing was opened and nothing closed for an AI client either when one of the values is measured again with the same
+// result, which gives the contradiction another id.
+func TestARepeatedValueNeitherOpensNorClosesAContradiction(t *testing.T) {
+	_, r := asked(t, pool(usual()), contradictory(t), Tool{Name: ToolAdd, Language: "en",
+		Args: []byte(`{"observations":[{"kind":"distance","from":"p-parlour-1-j2","to":"p-parlour-2-j1","value":559,"instrument":"laser","source":"survey","supersedes":"o-2026-01-10-a-0433"}]}`)})
+	var a Change
+	if err := json.Unmarshal(r.Answer, &a); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Files) == 0 || len(a.Findings.Opened) > 0 || len(a.Findings.Closed) > 0 || a.Findings.Counts.Contradictions != 1 {
+		t.Errorf("%.2000s", r.Answer)
+	}
+}
+
+func contradictory(t *testing.T) map[string][]byte {
+	t.Helper()
+	files := example(t, "terraced-house")
+	files["observations/test.jsonl"] = []byte(`{"id":"o-test-1","kind":"distance","from":"p-parlour-1-j1","to":"p-parlour-1-j2","value":1007,"sigma":3,"instrument":"laser","source":"survey","supersedes":"o-2026-01-10-a-0432"}` + "\n")
+	return files
 }

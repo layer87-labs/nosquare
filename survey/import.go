@@ -547,6 +547,9 @@ func (m *importer) value(p pending, rowUnit string, active map[string]bool, res 
 			replacedBefore = true
 		}
 	}
+	if slices.ContainsFunc(live, same) { // it is what counts now as well
+		replacedBefore = false
+	}
 	problem := ""
 	check := sigma
 	if cell.Qualifier == "approx" {

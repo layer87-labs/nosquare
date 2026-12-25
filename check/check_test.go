@@ -432,7 +432,7 @@ func TestAnEntryStaysOpenWhenAnotherRoomIsCorrected(t *testing.T) {
 	again(h, "o-test-2", -1000)
 	b, found, items := state(t, h, entries)
 	after := conflict(found)
-	if after.ID == before.ID || !after.Same(before) {
+	if after.ID == before.ID || !slices.Equal(slices.Sorted(slices.Values(after.Objects)), slices.Sorted(slices.Values(before.Objects))) {
 		t.Fatalf("this is no example of it: %s and %s", before.ID, after.ID)
 	}
 	if items[0].Now != "open" {
@@ -488,11 +488,13 @@ func TestTies(t *testing.T) {
 		{"f-measurement-conflict-o-a-o-b-o-d", []check.Finding{one}, -1},    // neither holds the other
 		{"f-measurement-conflict-o-a-1-o-b-o-c", []check.Finding{one}, -1},  // o-a-1 is not o-a
 		{"f-measurement-conflict-o-a-o-b-o-gone", []check.Finding{one}, -1}, // there is no such value
-		{"f-measurement-doubtful-o-c-o-a-o-b", []check.Finding{one}, -1},    // another rule
+		{"f-measurement-doubtful-o-c-o-a-o-b", []check.Finding{one}, 0},     // chance can no longer explain it
+		{"f-measurement-doubtful-o-c-o-a", []check.Finding{one}, -1},        // another rule and another set
 		{"f-angle-not-right-o-c-o-a-o-b", []check.Finding{one}, -1},
 		{"f-measurement-doubtful-o-c-o-b", []check.Finding{one, finding(doubtful, check.Open, "o-b", "o-c")}, 1},
 		{"f-measurement-conflict-o-a-o-b", []check.Finding{one, finding(conflict, check.Open, "o-b", "o-a", "o-d")}, -1}, // two could be meant
-		{"f-measurement-conflict-o-b-o-a", []check.Finding{one, finding(conflict, check.Open, "o-a", "o-b")}, 1},         // the very same set comes first
+		{"f-measurement-conflict-o-b-o-a", []check.Finding{finding(doubtful, check.Open, "o-a", "o-b"), finding(conflict, check.Open, "o-a", "o-b")}, 1},
+		{"f-measurement-conflict-o-b-o-a", []check.Finding{one, finding(conflict, check.Open, "o-a", "o-b")}, 1}, // the very same set comes first
 	} {
 		if got := check.Ties(b, c.found)(c.id); got != c.want {
 			t.Errorf("%s: %d, want %d", c.id, got, c.want)

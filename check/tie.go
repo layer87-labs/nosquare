@@ -1,6 +1,7 @@
 package check
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -13,16 +14,14 @@ func about(rule string, objects []string) string {
 	return rule + " " + strings.Join(slices.Compact(slices.Sorted(slices.Values(objects))), " ")
 }
 
-// Same tells whether two findings, of two states of a building, have the same rule and the same objects.
-func (f *Finding) Same(g *Finding) bool { return about(f.Rule, f.Objects) == about(g.Rule, g.Objects) }
-
 // Ties finds the finding that an id names, also an id from another state of the building; -1 when there is none.
 //
 // The id of a contradiction between measurements holds their ids, in an order that any new measurement can change. So the
 // rule and the set of measurements count. A value that was measured again with the same result counts as the one it replaces.
 // When a value is added to the set or leaves it, the id still names the open contradiction with at least two values in
 // common, as long as one set holds the other and there is only one such contradiction. A corrected value is another
-// measurement: when it is still part of a contradiction, an id with the old one does not name that.
+// measurement: when it is still part of a contradiction, an id with the old one does not name that. With the same set it does
+// not matter whether chance can explain the contradiction by now or no longer can.
 func Ties(b *building.Building, found []Finding) func(id string) int {
 	ids := map[string]int{}
 	for i := range found {
@@ -48,7 +47,7 @@ func Ties(b *building.Building, found []Finding) func(id string) int {
 			for _, s := range b.Sessions {
 				all = append(all, s.Rows...)
 			}
-			rows = firsts(all)
+			rows, _ = firsts(all)
 			for i := range found {
 				if f := &found[i]; f.Rule == "measurement_conflict" || f.Rule == "measurement_doubtful" {
 					objects[i] = distinct(f.Objects, rows)
@@ -58,13 +57,14 @@ func Ties(b *building.Building, found []Finding) func(id string) int {
 		named := distinct(split(rest, rows), rows)
 		tied := -1
 		for i := range found {
-			f := &found[i]
-			if f.Rule != rule || f.Status != Open {
-				continue
+			if objects[i] != nil && found[i].Status == Open && slices.Equal(objects[i], named) {
+				if tied = i; found[i].Rule == rule {
+					break
+				}
 			}
-			if slices.Equal(objects[i], named) {
-				return i
-			}
+		}
+		if tied >= 0 {
+			return tied
 		}
 		for i := range found {
 			f := &found[i]
@@ -89,33 +89,41 @@ func Ties(b *building.Building, found []Finding) func(id string) int {
 	}
 }
 
-// firsts leads from every row to the one it repeats with the same result, or to itself.
-func firsts(rows []*observation.Observation) map[string]string {
-	first, repeated := map[string]string{}, observation.Repeated(rows)
-	before := map[string]string{}
+// firsts leads from every row to the one it repeats with the same result, or to itself. It looks at every row once, however
+// long the chain of repetitions is and even if it leads back to itself; steps says how often it went from one to the next.
+func firsts(rows []*observation.Observation) (first map[string]string, steps int) {
+	repeated, before := observation.Repeated(rows), map[string]string{}
 	for _, o := range rows {
-		if before[o.ID] = o.ID; repeated[o.ID] {
+		if repeated[o.ID] {
 			before[o.ID] = o.Supersedes
 		}
 	}
+	first = map[string]string{}
 	for _, o := range rows {
 		id := o.ID
-		for range rows { // no more steps than there are rows, whatever a file says
-			if before[id] == id {
+		var way []string
+		for first[id] == "" {
+			first[id] = id // for now: a chain that comes back here ends
+			way = append(way, id)
+			old, ok := before[id]
+			if !ok {
 				break
 			}
-			id = before[id]
+			id = old
+			steps++
 		}
-		first[o.ID] = id
+		for _, x := range way {
+			first[x] = first[id]
+		}
 	}
-	return first
+	return first, steps
 }
 
 // distinct are the first rows of measurements, in order.
 func distinct(ids []string, first map[string]string) []string {
 	result := make([]string, 0, len(ids))
 	for _, id := range ids {
-		result = append(result, first[id])
+		result = append(result, cmp.Or(first[id], id))
 	}
 	slices.Sort(result)
 	return slices.Compact(result)
