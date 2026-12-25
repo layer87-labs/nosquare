@@ -364,6 +364,7 @@ func (l *loader) sessions(ctx context.Context) error {
 				}
 			}
 			session.Rows = append(session.Rows, row)
+			nodes[i] = nil // read; together the trees of a long session take more than its rows
 		}
 		l.b.Sessions = append(l.b.Sessions, session)
 	}

@@ -517,13 +517,18 @@ func (j *job) changed(ctx context.Context, now *state, files map[string][]byte, 
 	return j.changedTo(ctx, now, after, c)
 }
 
-// replace computes the new state in place of the present one. The geometry of that one is let go before, because both
-// together would need almost twice the memory; what a comparison needs of it stays. Nothing may look at now.result after.
-func (j *job) replace(ctx context.Context, now *state, files map[string][]byte) (*state, error) {
-	if now.result != nil {
-		now.insulated = heat.Insulated(now.b, now.result.Geometry)
-		now.summary, now.forms, now.result = new(summaryOf(now.b, now.result)), formsOf(now.result.Geometry), nil
+// letGo gives up the geometry of a state before a new one is made, because both together would need almost twice the
+// memory; what a comparison needs of it stays. Nothing may look at s.result after.
+func (s *state) letGo() {
+	if s.result != nil {
+		s.insulated = heat.Insulated(s.b, s.result.Geometry)
+		s.summary, s.forms, s.result = new(summaryOf(s.b, s.result)), formsOf(s.result.Geometry), nil
 	}
+}
+
+// replace computes the new state in place of the present one, which it lets go.
+func (j *job) replace(ctx context.Context, now *state, files map[string][]byte) (*state, error) {
+	now.letGo()
 	runtime.GC() // so that the new geometry takes the place of the old one, not memory of its own
 	return j.open(ctx, files)
 }

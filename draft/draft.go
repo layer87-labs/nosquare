@@ -1034,6 +1034,7 @@ func apply(ctx context.Context, store building.Store, data []byte, where string,
 	if err != nil {
 		return nil, false, err
 	}
+	b.Files = nil // nothing here looks at the files as they were written, and the building is about to be loaded again
 	session := "drawing-" + slug(spec.Drawing.Number)
 	if spec.Drawing.Revision != "" {
 		session += "-" + slug(spec.Drawing.Revision)

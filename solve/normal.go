@@ -38,18 +38,31 @@ func (n *Normal) Add(terms []Term, value float64) {
 
 var errNotFinite = errors.New("the equations have no finite solution")
 
+// cholesky factorizes the matrix; nil when an eigenvalue is not above threshold.
+func (n *Normal) cholesky(threshold float64) *mat.Cholesky {
+	diagonal := make([]float64, n.size)
+	for i := range diagonal {
+		diagonal[i] = n.matrix.At(i, i)
+		n.matrix.SetSym(i, i, diagonal[i]-threshold)
+	}
+	var cholesky mat.Cholesky
+	above := cholesky.Factorize(n.matrix)
+	for i, d := range diagonal {
+		n.matrix.SetSym(i, i, d)
+	}
+	if !above || !cholesky.Factorize(n.matrix) {
+		return nil
+	}
+	return &cholesky
+}
+
 // Covariance inverts the matrix without its undetermined directions, the eigenvalues up to threshold. loose says
 // how much of each unknown is undetermined.
 func (n *Normal) Covariance(threshold float64) (covariance *mat.SymDense, loose []float64, err error) {
+	// Every matrix here takes the square of the size in one piece, so none is made before it is needed.
 	loose = make([]float64, n.size)
-	covariance = mat.NewSymDense(n.size, nil)
-	shifted := mat.NewSymDense(n.size, nil)
-	shifted.CopySym(n.matrix)
-	for i := range n.size {
-		shifted.SetSym(i, i, shifted.At(i, i)-threshold)
-	}
-	var cholesky mat.Cholesky
-	if cholesky.Factorize(shifted) && cholesky.Factorize(n.matrix) {
+	if cholesky := n.cholesky(threshold); cholesky != nil {
+		covariance = mat.NewSymDense(n.size, nil)
 		_ = cholesky.InverseTo(covariance) // the error only says that the matrix is badly conditioned
 		return covariance, loose, nil
 	}
@@ -57,12 +70,12 @@ func (n *Normal) Covariance(threshold float64) (covariance *mat.SymDense, loose 
 	if !eigen.Factorize(n.matrix, true) {
 		return nil, nil, errNotFinite
 	}
-	var vectors mat.Dense
-	eigen.VectorsTo(&vectors)
+	vectors := eigen.RawQ()
 	values := eigen.Values(nil)
+	covariance = mat.NewSymDense(n.size, nil)
 	column := make([]float64, n.size)
 	for k, value := range values {
-		mat.Col(column, k, &vectors)
+		mat.Col(column, k, vectors)
 		if value > threshold {
 			covariance.SymRankOne(covariance, 1/value, mat.NewVecDense(n.size, column))
 			continue
