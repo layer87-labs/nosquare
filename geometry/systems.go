@@ -35,6 +35,9 @@ func (w *work) systems() {
 	for i, s := range w.b.Systems {
 		for _, n := range s.Nodes {
 			w.At(n.ID)
+			if mistaken(n.State, n.Props) && !w.ended(n.ID) {
+				continue
+			}
 			if node := w.node(n, gangs); node != nil {
 				nodes[n.ID] = node
 				owned[i] = append(owned[i], node)
@@ -71,6 +74,15 @@ func (w *work) systems() {
 		result.ForeignNodes = slices.Compact(result.ForeignNodes)
 		w.out.Systems = append(w.out.Systems, result)
 	}
+}
+
+// ended reports whether a line ends at a device.
+func (w *work) ended(id string) bool {
+	return slices.ContainsFunc(w.b.Systems, func(s *building.System) bool {
+		return slices.ContainsFunc(s.Segments, func(g *building.Segment) bool {
+			return strings.HasPrefix(g.From, id+"/") || strings.HasPrefix(g.To, id+"/")
+		})
+	})
 }
 
 func (w *work) node(n *building.Node, gangs map[string]int) *Node {
@@ -305,7 +317,7 @@ func (w *work) segment(g *building.Segment, ports map[string]Point3, nodes map[s
 		result.Ground = nil
 	} else {
 		w.breaks(result.Polyline, result.Ground)
-		if t := w.b.System(w.b.Owner(g.ID)).Type; t == "plumb:waste_water" || t == "plumb:rain_water" { // others need none
+		if t := w.b.System(w.b.Owner(g.ID)).Type; t == "plumb:waste_water" || t == "plumb:rain_water" || t == "plumb:drainage" { // others need none
 			falls(result.Polyline, result.Ground)
 		}
 		result.LengthOutside = w.lengthOutside(result, legs)

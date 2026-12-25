@@ -37,7 +37,8 @@ type Change struct {
 	b      *building.Building
 	g      *geometry.Geometry
 	root   *canon.Node
-	model  bool // the file changes
+	model  bool     // the file changes
+	others []*other // files of systems that change
 	rows   []*canon.Node
 	origin furniture.Origin
 	added  map[string]bool // points
@@ -105,6 +106,13 @@ func (c *Change) free(prefix, name string) string {
 		stem = "1"
 	}
 	taken := func(id string) bool {
+		for _, o := range c.others {
+			for _, x := range append([]*canon.Node{o.root.Get("system")}, itemsOf(o.root, "nodes")...) {
+				if x != nil && x.Get("id") != nil && x.Get("id").Text == id {
+					return true
+				}
+			}
+		}
 		if _, category := c.b.Kind(id); category != "" {
 			return true
 		}
@@ -126,6 +134,13 @@ func (c *Change) free(prefix, name string) string {
 	}
 	c.next[stem] = max(c.next[stem], 2)
 	return id
+}
+
+func itemsOf(n *canon.Node, key string) []*canon.Node {
+	if list := n.Get(key); list != nil && list.Kind == canon.List {
+		return list.Items
+	}
+	return nil
 }
 
 // Point returns the point with a name and adds it when there is none. on is empty or names the two ends of a line, such
@@ -277,6 +292,11 @@ func (c *Change) row(kind observation.Kind, m furniture.Measure, sigma float64, 
 	}
 	row.Set("value", canon.NewNumber(m.Value))
 	row.Set("sigma", canon.NewNumber(sigma))
+	c.signed(row, source, func(o *observation.Observation) bool { return o.Kind == kind && same(o) })
+}
+
+// signed adds a row with where it comes from.
+func (c *Change) signed(row *canon.Node, source string, same func(*observation.Observation) bool) {
 	row.Set("source", canon.NewString(source))
 	for _, f := range []struct{ key, text string }{{"evidence", c.origin.Evidence}, {"by", c.origin.By}, {"time", c.origin.Date}} {
 		if f.text != "" {
@@ -284,7 +304,7 @@ func (c *Change) row(kind observation.Kind, m furniture.Measure, sigma float64, 
 		}
 	}
 	for _, o := range slices.Backward(c.b.Rows()) { // a value measured again replaces the one before
-		if o.Kind == kind && same(o) {
+		if same(o) {
 			row.Set("supersedes", canon.NewString(o.ID))
 			break
 		}
@@ -358,11 +378,11 @@ func (c *Change) dimension(target, param string, m furniture.Measure, sigma floa
 // Rows are the measurements collected so far.
 func (c *Change) Rows() []*canon.Node { return c.rows }
 
-// Write saves the points and adds the measurements to a session. When the building no longer loads or refuses them,
-// the file is put back.
+// Write saves the points and devices and adds the measurements to a session. When the building no longer loads or
+// refuses them, the files are put back.
 func (c *Change) Write(ctx context.Context, store building.Store, session string) ([]*canon.Node, error) {
 	b := c.b
-	restore := func() error { return nil }
+	changed := slices.Clone(c.others)
 	if c.model {
 		empty := &canon.Node{Kind: canon.Map}
 		plot := &canon.Node{Kind: canon.Map}
@@ -376,14 +396,26 @@ func (c *Change) Write(ctx context.Context, store building.Store, session string
 			}
 			before = data
 		}
-		if err := store.Write(ctx, File, c.root.YAML()); err != nil {
-			return nil, fault.Wrap(fault.IO, File, err)
-		}
-		restore = func() error {
-			if err := store.Write(ctx, File, before); err != nil {
-				return fault.Wrap(fault.IO, File, err)
+		changed = append(changed, &other{File, c.root, before})
+	}
+	written := 0
+	restore := func() error {
+		for _, f := range changed[:written] {
+			if err := store.Write(ctx, f.path, f.before); err != nil {
+				return fault.Wrap(fault.IO, f.path, err)
 			}
-			return nil
+		}
+		return nil
+	}
+	if len(changed) > 0 {
+		for _, f := range changed {
+			if err := store.Write(ctx, f.path, f.root.YAML()); err != nil {
+				if failed := restore(); failed != nil {
+					return nil, failed
+				}
+				return nil, fault.Wrap(fault.IO, f.path, err)
+			}
+			written++
 		}
 		after, err := building.Load(ctx, store, building.Limits{})
 		if err != nil {

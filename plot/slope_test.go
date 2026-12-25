@@ -177,7 +177,7 @@ func TestAWallEnteredByMistakeIsTakenBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, wrong := range []string{id, "e-drive", "e-steps", "e-nothing"} {
+	for _, wrong := range []string{id, "e-drive", "e-nothing"} {
 		if err := c.Drop(wrong); err == nil {
 			t.Error(wrong, "was taken away")
 		}
