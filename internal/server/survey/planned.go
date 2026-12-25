@@ -412,11 +412,12 @@ func (j *job) planning(ctx context.Context, now *state) (*Result, error) {
 	if err := j.Limits.weigh(files); err != nil {
 		return nil, err
 	}
-	after, err := j.open(ctx, files)
+	before := &geometry.Geometry{Solar: now.result.Geometry.Solar}
+	after, err := j.replace(ctx, now, files)
 	if err != nil {
 		return nil, err
 	}
-	c.Remarks = append(c.Remarks, planning.Fewer(now.b, now.result.Geometry, after.result.Geometry, done.Created, j.Input.Tool.Language)...)
+	c.Remarks = append(c.Remarks, planning.Fewer(now.b, before, after.result.Geometry, done.Created, j.Input.Tool.Language)...)
 	return j.changedTo(now, after, c)
 }
 
