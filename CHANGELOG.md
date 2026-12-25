@@ -9,6 +9,8 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 ### Fixes
 
 - Entering a plan into a building as large as the office example (118 rooms) no longer fails for lack of memory (`E_DERIVE_MEMORY`) with the default settings. It failed every time, and other changes now and then. One computation may take 288 MB now instead of 224 MB. On a slow server such a change can still reach the time limit.
+- When a line leads at a slant to a storey whose height nobody knows, or past one, nobody can say how close a planned line comes to it, and until now nothing said so. The planning page, `nosquare planned list` and `check` now name such a pair of lines wherever they pass each other as seen from above, and the storeys on which a planned line was compared with nothing. That nothing is named does not mean that the way is free: look for lines before you drill.
+- How close a planned line comes to another one counts from their surfaces now, as far as their sizes are recorded. A pipe through the side of a wide duct was not named before. Buildings with planned lines can get more hints, and smaller distances in them.
 - The planning page says when the length of a line is not known, because it leads to a storey whose height nobody knows. Until now it showed the line without a word about it.
 - The list of material names such lines, "Cable, length not known: 1 pcs", so that nobody buys too little without noticing. Until now they were left out.
 - The card of such a line in the 3D view says that its length is not known, instead of showing the known part as the whole. Sums with such a line in them say "at least".
