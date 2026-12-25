@@ -2,6 +2,20 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## Unreleased
+
+- The server needs a memory limit of 640 MB instead of 512 MB. **With the Compose file, changing the version is not enough:** take the new `compose.yaml`, or set `mem_limit` and `memswap_limit` to `640m` in yours, or set `NOSQUARE_DERIVE_MEMORY_BYTES=234881024` to keep things as they were. The chart sets the new limit by itself, unless your values have `resources` of their own; then raise it there. See [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback).
+
+### Fixes
+
+- Entering a plan into a building as large as the office example (118 rooms) no longer fails for lack of memory (`E_DERIVE_MEMORY`) with the default settings. It failed every time, and other changes now and then. One computation may take 288 MB now instead of 224 MB. On a slow server such a change can still reach the time limit.
+- The planning page says when the length of a line is not known, because it leads to a storey whose height nobody knows. Until now it showed the line without a word about it.
+- The list of material names such lines, "Cable, length not known: 1 pcs", so that nobody buys too little without noticing. Until now they were left out.
+- The card of such a line in the 3D view says that its length is not known, instead of showing the known part as the whole. Sums with such a line in them say "at least".
+- When nobody has measured how high one of two storeys lies, the window of a stair no longer cuts a hole of any size into the wall above. That wall stays closed, and `check` says that the window goes on there and nobody knows how far.
+- On the page **Heat loss**, a side of the house can have walls with a U-value and walls without one. The page of that side now says for how many square metres the U-value is missing and why, for example because the layers of a wall do not add up to its thickness. Until now only the overview said so.
+- `nosquare plot add steps` refuses a second flight of steps on points that have steps already, as "Ground outside" does. Until now both were counted.
+
 ## 0.11.0 — 2026-12-25
 
 ### Features

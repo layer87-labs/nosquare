@@ -330,7 +330,7 @@ Physical backups with write-ahead logs (CloudNativePG, pgBackRest) work as well;
 
 A version that is not named here needs nothing, neither for the upgrade nor for the way back. Patch releases can come at any time: when a part of the image has a known problem and there is a version without it, a release follows by itself. The image is scanned every day.
 
-**From 0.11 to the next version:** there is no migration. One computation may now take 288 MB instead of 224 MB, so that entering a plan into a building as large as the office example (118 rooms) no longer fails for lack of memory. The server therefore needs a limit of 640 MB instead of 512 MB. What you have to do depends on how you run it:
+**From 0.11 to 0.12:** there is no migration. One computation may now take 288 MB instead of 224 MB, so that entering a plan into a building as large as the office example (118 rooms) no longer fails for lack of memory. The server therefore needs a limit of 640 MB instead of 512 MB. What you have to do depends on how you run it:
 
 - **Compose file:** changing the version in `NOSQUARE_IMAGE` is not enough, because your own `compose.yaml` still has the old limit. Take the new file, or set `mem_limit` and `memswap_limit` of the service `nosquare` to `640m`, or set `NOSQUARE_DERIVE_MEMORY_BYTES=234881024` in `.env` to keep things as they were.
 - **Chart without `resources` in your values:** nothing to do. The new chart sets the limit; the node needs room for it, and the request stays at 192 MB.
@@ -340,7 +340,7 @@ A version that is not named here needs nothing, neither for the upgrade nor for 
 
 If the limit stays at 512 MB and the setting does not, two very large buildings at the same time can fill the container. Then the system ends processes in it: only the computation, which is answered with `E_DERIVE_MEMORY`, or, as Kubernetes 1.28 and later do with cgroup v2, all of them together, so that the server restarts and everybody has to try again.
 
-A rollback to 0.11 needs nothing; the higher limit of the container does no harm there.
+A rollback to 0.11.0 needs nothing; the higher limit of the container does no harm there.
 
 **From 0.10 to 0.11:** there is no migration. After a rollback to 0.10.0 or 0.10.1, a building in which something was entered under **Heat loss** (`model/heat.yaml`) opens, but cannot be changed there: saving ends with an error. Go back to the newer version, or restore a version of the building from before the first entry about heat. Nothing is lost that way. A building downloaded and uploaded to an older version loses its entries about heat, and the page names the file that was not kept.
 
