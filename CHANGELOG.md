@@ -6,6 +6,11 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 - The server needs a memory limit of 640 MB instead of 512 MB. **With the Compose file, changing the version is not enough:** take the new `compose.yaml`, or set `mem_limit` and `memswap_limit` to `640m` in yours, or set `NOSQUARE_DERIVE_MEMORY_BYTES=234881024` to keep things as they were. The chart sets the new limit by itself, unless your values have `resources` of their own; then raise it there. See [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback).
 
+### Features
+
+- The page **Roof** makes flat roofs too. The height is enough. If you do not know the fall, leave it empty: the model shows the roof level and says that the fall is not known. You can add it later. Drawings, the 3D view, the page for solar panels and the plan for your AI say so too.
+- Whoever knows the motor of a shutter and its cable can write down what stands on them or in the data sheet, under "More" at the window, and where it comes from. The list of windows and the material list repeat it as it was entered. Nothing is computed from it or checked. AI clients enter it with `edit_model`.
+
 ### Fixes
 
 - Entering a plan into a building as large as the office example (118 rooms) no longer fails for lack of memory (`E_DERIVE_MEMORY`) with the default settings. It failed every time, and other changes now and then. One computation may take 288 MB now instead of 224 MB. On a slow server such a change can still reach the time limit.
@@ -15,6 +20,8 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - The list of material names such lines, "Cable, length not known: 1 pcs", so that nobody buys too little without noticing. Until now they were left out.
 - The card of such a line in the 3D view says that its length is not known, instead of showing the known part as the whole. Sums with such a line in them say "at least".
 - When nobody has measured how high one of two storeys lies, the window of a stair no longer cuts a hole of any size into the wall above. That wall stays closed, and `check` says that the window goes on there and nobody knows how far.
+- A wall that was measured at one end only was called measured when somebody had also stated the thickness from the drawing. The warning to measure at the other end stays now, and so does the larger uncertainty.
+- When a found line was recorded from the edge of a door or window, its height was lost. It counts now from the floor of the room, as it does from a corner. That also holds in a room that is open to the storey below, where the height of its corners counts. When neither is known, the height stays unknown.
 - On the page **Heat loss**, a side of the house can have walls with a U-value and walls without one. The page of that side now says for how many square metres the U-value is missing and why, for example because the layers of a wall do not add up to its thickness. Until now only the overview said so.
 - When you cut the house open in the 3D view, the cut through a roof with a roof window no longer has narrow slots that show what lies behind it.
 - `nosquare plot add steps` refuses a second flight of steps on points that have steps already, as "Ground outside" does. Until now both were counted.

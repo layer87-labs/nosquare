@@ -340,7 +340,11 @@ A version that is not named here needs nothing, neither for the upgrade nor for 
 
 If the limit stays at 512 MB and the setting does not, two very large buildings at the same time can fill the container. Then the system ends processes in it: only the computation, which is answered with `E_DERIVE_MEMORY`, or, as Kubernetes 1.28 and later do with cgroup v2, all of them together, so that the server restarts and everybody has to try again.
 
-A rollback to 0.11.0 needs nothing; the higher limit of the container does no harm there.
+After a rollback to 0.11.0, the higher limit of the container does no harm, and all buildings open. Nothing entered with 0.12.0 is lost:
+
+- **A flat roof made on the page Roof** is there, but that page cannot change it. When nobody knows its fall, 0.11.0 does not say so and shows a slope of 0°.
+- **What was entered about the motor of a shutter and its cable** stays, also when the shutter is changed there. The page of the windows, the plan and the material list do not show it.
+- 0.11.0 names fewer lines that a planned line may meet, and no line of unknown length on the planning page and in the material list. Do not drill by its list.
 
 **From 0.10 to 0.11:** there is no migration. After a rollback to 0.10.0 or 0.10.1, a building in which something was entered under **Heat loss** (`model/heat.yaml`) opens, but cannot be changed there: saving ends with an error. Go back to the newer version, or restore a version of the building from before the first entry about heat. Nothing is lost that way. A building downloaded and uploaded to an older version loses its entries about heat, and the page names the file that was not kept.
 
