@@ -104,24 +104,7 @@ func (w *roomWall) foundLines(c *Canvas) {
 	if len(w.m.g.Found) == 0 {
 		return
 	}
-	all := w.m.wallsOf(w.room)
-	on := func(o *roomWall, at p2) bool {
-		own := plane.SegmentDistance(at, o.p, o.q)
-		return own < onWall && !slices.ContainsFunc(all, func(x *roomWall) bool { return plane.SegmentDistance(at, x.p, x.q) < own-1 })
-	}
-	// behind: seen from the other side, and whoever drills deep enough from here meets it as well. A thin wall that juts
-	// into a room has the same room on both sides.
-	behind := func(x *geometry.FoundPoint) bool {
-		at := x.P.Plan()
-		s, depth := w.frame.s(at), w.frame.depth(at)
-		if x.Room == "" || x.Storey != w.room.Storey || s < 0 || s > w.length() || depth <= 0 || depth > inWall {
-			return false
-		}
-		return x.Room != w.room.ID || !on(w, at) && slices.ContainsFunc(all, func(o *roomWall) bool { return o.u.Dot(w.u) < -0.7 && on(o, at) })
-	}
-	here := func(x *geometry.FoundPoint) bool {
-		return x.Room == w.room.ID && on(w, x.P.Plan()) || behind(x)
-	}
+	here, behind := w.sees(w.m.wallsOf(w.room))
 	top := cmp.Or(w.room.ClearHeight.Max, 2500)
 	for _, f := range w.m.g.Found {
 		style := foundStyle(f)
@@ -245,4 +228,60 @@ func (m *Model) warning(note string, lines []string) []string {
 		lines = append(lines[:most], m.t.fill("found_more", "count", strconv.Itoa(more)))
 	}
 	return []string{m.t.fill(note, "lines", strings.Join(lines, ", "))}
+}
+
+// sees tells which places of found lines belong on this wall, one of all walls of its room: those seen here, and those
+// seen from the room behind.
+func (w *roomWall) sees(all []*roomWall) (here, behind func(x *geometry.FoundPoint) bool) {
+	on := func(o *roomWall, at p2) bool {
+		own := plane.SegmentDistance(at, o.p, o.q)
+		return own < onWall && !slices.ContainsFunc(all, func(x *roomWall) bool { return plane.SegmentDistance(at, x.p, x.q) < own-1 })
+	}
+	// behind: seen from the other side, and whoever drills deep enough from here meets it as well. A thin wall that juts
+	// into a room has the same room on both sides.
+	behind = func(x *geometry.FoundPoint) bool {
+		at := x.P.Plan()
+		s, depth := w.frame.s(at), w.frame.depth(at)
+		if x.Room == "" || x.Storey != w.room.Storey || s < 0 || s > w.length() || depth <= 0 || depth > inWall {
+			return false
+		}
+		return x.Room != w.room.ID || !on(w, at) && slices.ContainsFunc(all, func(o *roomWall) bool { return o.u.Dot(w.u) < -0.7 && on(o, at) })
+	}
+	here = func(x *geometry.FoundPoint) bool {
+		return x.Room == w.room.ID && on(w, x.P.Plan()) || behind(x)
+	}
+	return here, behind
+}
+
+// FoundIn are the numbers of the found lines that the sheet of a room shows on its walls or names as not measured.
+func (m *Model) FoundIn(room string) []int {
+	var numbers []int
+	for _, f := range m.g.FoundUnplaced {
+		if f.Room == room {
+			numbers = append(numbers, f.Number)
+		}
+	}
+	for _, f := range m.g.FoundBehind {
+		if f.Room == room {
+			numbers = append(numbers, f.Number)
+		}
+	}
+	if r := m.room[room]; r != nil && len(m.g.Found) > 0 {
+		walls := m.wallsOf(r)
+		for _, w := range walls {
+			here, _ := w.sees(walls)
+			for _, f := range m.g.Found {
+				if slices.ContainsFunc(f.Points, here) {
+					numbers = append(numbers, f.Number)
+				}
+			}
+		}
+	}
+	slices.Sort(numbers)
+	return slices.Compact(numbers)
+}
+
+// Unrolls reports whether there is a sheet of a room with its walls: somebody has measured it or read it off a plan.
+func (m *Model) Unrolls(room string) bool {
+	return slices.ContainsFunc(m.rooms, func(r *geometry.Room) bool { return r.ID == room && m.knows(r) != unmeasured })
 }

@@ -208,6 +208,21 @@ func overlay(language string, b *building.Building, g *geometry.Result) (result 
 	return result, unplaced, across
 }
 
+// RoomsAround are the rooms a line was found in and those behind the walls it was seen on, by what the model alone says.
+// It names a room too many rather than one too few: along a wall with two rooms behind it, both.
+func RoomsAround(b *building.Building, f *building.Found) []string {
+	var rooms []string
+	for _, spot := range f.Spots {
+		for _, s := range b.Storeys {
+			if slices.ContainsFunc(s.Rooms, func(r *building.Room) bool { return r.ID == spot.Room }) {
+				rooms = append(append(rooms, spot.Room), behind(b, s.ID, spot)...)
+			}
+		}
+	}
+	slices.Sort(rooms)
+	return slices.Compact(rooms)
+}
+
 // behind are the rooms on the other side of the wall on which a line was seen, or of all walls of the room when the model
 // has none there. It reads the model, because a wall of a room that is only half measured is not in the geometry.
 func behind(b *building.Building, storey string, spot building.Spot) []string {

@@ -361,3 +361,57 @@ func TestStoreyWithoutAnOutlineIsNamedOnEveryDrawing(t *testing.T) {
 		}
 	}
 }
+
+// What a page or a measuring sheet says about the lines in a room is what the drawing of its walls shows.
+func TestFoundInIsWhatTheSheetOfTheRoomShows(t *testing.T) {
+	b, r := houses.Example(t, "detached-house").Derive()
+	board.Attach(b, r)
+	m := modelOf(t, r.Geometry, "en", 0)
+	for _, room := range r.Geometry.Rooms {
+		if !m.Unrolls(room.ID) {
+			t.Errorf("%s has no drawing", room.ID)
+			continue
+		}
+		var shown []int
+		for _, w := range m.wallsOf(m.room[room.ID]) {
+			c := newCanvas(20, m.numbers)
+			w.foundLines(c)
+			for _, x := range c.Flat() {
+				if text, ok := x.(Text); ok && strings.HasPrefix(text.Value, "Found ") {
+					n, _ := strconv.Atoi(strings.Fields(text.Value)[1])
+					shown = append(shown, n)
+				}
+			}
+		}
+		slices.Sort(shown)
+		shown = slices.Compact(shown)
+		if got := m.FoundIn(room.ID); !slices.Equal(got, shown) {
+			t.Errorf("%s: %v, the drawing has %v", room.ID, got, shown)
+		}
+	}
+	if m.Unrolls("r-none") || len(m.FoundIn("r-none")) > 0 {
+		t.Error("a room that is not there")
+	}
+}
+
+// Somebody who plans a line wants to see it on the walls when asking for what is planned, and only then.
+func TestPlannedLinesOnTheWallsOfARoom(t *testing.T) {
+	g := load(t, "detached-house")
+	for _, s := range g.Systems {
+		for _, x := range s.Segments {
+			x.State = building.Planned
+		}
+	}
+	for _, planned := range []bool{false, true} {
+		s := sheets(t, modelOf(t, g, "en", 0), Request{Types: []string{"room"}, Room: "r-kitchen", Scale: 50, Planned: planned})[0]
+		n := 0
+		for _, x := range s.Drawing.Flat() {
+			if p, ok := x.(Path); ok && p.Style.Dash == plannedDash {
+				n++
+			}
+		}
+		if n > 0 != planned {
+			t.Errorf("planned %v: %d lines", planned, n)
+		}
+	}
+}
