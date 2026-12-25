@@ -2,7 +2,7 @@
 
 Nosquare turns simple measurements into a 3D model and drawings of a building. If you connect the AI you already use, you can ask it about your building and let it do the typing: "Which breaker is the kitchen on?", "Enter these three measurements". Nosquare computes, the AI reads and writes. Nosquare itself contains no AI.
 
-This page is about the server at [nosquare.layer87.de](https://nosquare.layer87.de). With a [server of your own](self-hosting.md) it works the same way: use its address instead.
+This page is about the server at [nosquare.layer87.de](https://nosquare.layer87.de). With a [server of your own](self-hosting.md) use its address instead. An AI on the web can only connect if the server can be reached from the internet, and some programs need the setting `NOSQUARE_MCP_REGISTRATION` ([running the server](operations.md)).
 
 ## What you need
 
@@ -18,7 +18,7 @@ The address is
 https://nosquare.layer87.de/mcp
 ```
 
-**Claude on the web, on the desktop or on the phone:** open [Connectors](https://claude.ai/customize/connectors), choose **Add**, then **Add custom connector**, and enter the address. Keep the sign-in that Claude detects. Then choose **Connect**. On Team and Enterprise plans an owner of the organization adds the connector first.
+**Claude on the web, on the desktop or on the phone:** open [Connectors](https://claude.ai/customize/connectors), choose **Add**, then **Add custom connector**, and enter the address. Keep the sign-in that Claude detects. Then choose **Connect**. On Team and Enterprise plans an owner adds it in the settings of the organization; the members then only choose **Connect**.
 
 **Claude Code:**
 
@@ -44,17 +44,17 @@ Nosquare then asks you to sign in, and shows a page on which you choose:
 | "What should I measure next? I have ten minutes." | names the measurements that improve the model most |
 | "The wall from corner 1 to corner 2 in the study is 3.70 m. Enter that." | stores the value. If it is far from what was expected, you are asked first |
 | "How many windows are on the ground floor, and how large are they?" | counts what is recorded, and says what is not |
-| "Create a building and enter this floor plan." with a photo | the AI reads the photo, Nosquare makes the rooms. You see them before they are stored |
+| "Create a building and enter this floor plan." with a photo | the AI reads the photo, Nosquare makes the rooms. The AI shows them to you before they are stored |
 | "What would the bedroom look like with the bed on the other side?" | shows a picture and stores nothing |
 | "Make me a floor plan to print." | gives you a link to a PDF |
 
 ## What the AI reads and writes
 
-**It reads** what is recorded about the buildings you ticked: rooms, measurements, windows and doors, pipes and cables, distribution boards, the plot, plans, notes and the to-do list, and your role in it. It does not see other buildings.
+**It reads** what is recorded about the buildings you ticked: rooms, measurements, windows and doors, pipes and cables, distribution boards, the plot, plans, notes and the to-do list, and your role in it. That includes names of people somebody has typed in there. It does not see other buildings.
 
-**It writes**, if you allow it: measurements, rooms, walls, openings, furniture, installations, plans, what is known about heat, distribution boards, lines that were found, and the to-do list. Changing or removing something that is there is shown to you first and stored only after a second step. New measurements and new entries are stored at once.
+**It writes**, if you allow it: measurements, rooms, walls, openings, furniture, installations, plans, what is known about heat, distribution boards, lines that were found, and the to-do list. New measurements and new entries are stored at once, also a measurement that replaces an earlier one. If a value is far from what was expected, the AI has to ask first. For every other change of something that is there, it first gets a preview to show to you, and it is stored in a second step.
 
-**It cannot** delete a building or a version, invite or remove people, or share a building. Every change is a version of its own, with the name of the program, and you can go back to any version in the browser.
+**It cannot** delete a building or a version, invite or remove people, or share a building. Every change is a version of its own, with the name of the program, and in the browser you can go back to every version that is still kept. Up to 500 are.
 
 **Photos and plans** go to your AI, never to Nosquare. Only the rooms and dimensions that the AI reads from them get into the building. Leave out names and addresses.
 
@@ -72,7 +72,7 @@ What the AI reads goes to the company that runs it, and is processed under its t
 | What you see | What to do |
 |---|---|
 | The AI finds no building | On your [account page](https://nosquare.layer87.de/account), under "AI connections", choose the buildings |
-| It says that it may only read | End the connection on the account page, connect again and tick "Change" |
+| It says that it may only read | You have to be owner or editor of the building. If you are: End the connection on the account page, connect again and tick "Change" |
 | It cannot create a building | The same, and tick "Create new buildings" as well |
 | It says that somebody was faster | The building has changed in the meantime. Ask it to read again and repeat |
 | It says that the access token is not valid any more | Connect again. A connection that nobody uses for 60 days ends by itself |
