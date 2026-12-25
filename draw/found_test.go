@@ -415,3 +415,90 @@ func TestPlannedLinesOnTheWallsOfARoom(t *testing.T) {
 		}
 	}
 }
+
+// wallsWith draws the found lines on the walls of a room: the solid, the broken stretches and the labels.
+func wallsWith(m *Model, room string) (solid, broken []float64, labels []string) {
+	for _, w := range m.wallsOf(m.room[room]) {
+		c := newCanvas(20, m.numbers)
+		w.foundLines(c)
+		for _, x := range c.Flat() {
+			if p, ok := x.(Path); ok && p.Stroke && p.Fill == "" && len(p.Points) == 2 {
+				length := math.Round(plane.Dist(p.Points[0], p.Points[1]))
+				if p.Style.Dash == "" {
+					solid = append(solid, length)
+				} else {
+					broken = append(broken, length)
+				}
+			}
+			if text, ok := x.(Text); ok && strings.HasPrefix(text.Value, "Found ") {
+				labels = append(labels, text.Value)
+			}
+		}
+	}
+	return solid, broken, labels
+}
+
+func seenAt(t *testing.T, house, room string, edge [2]string, height float64, along ...float64) *Model {
+	t.Helper()
+	b, r := houses.Example(t, house).Derive()
+	line := &building.Found{ID: "found-1", Kind: "cable", Live: "unknown"}
+	for _, a := range along {
+		line.Spots = append(line.Spots, building.Spot{Room: room, Edge: edge[:], Anchor: edge[0], Along: &a, Height: &height})
+	}
+	b.Found = []*building.Found{line}
+	board.Attach(b, r)
+	return modelOf(t, r.Geometry, "en", 0)
+}
+
+// Threat: somebody drills in a room behind the middle of a line that was seen at two places, neither of them in reach.
+func TestALineBetweenTwoPlacesIsInEveryRoomBehind(t *testing.T) {
+	m := seenAt(t, "office", "r-corridor-s-0", [2]string{"p-corridor-s-0-1", "p-corridor-s-0-2"}, 300, 1000, 19000)
+	for _, room := range []string{"r-south-1-0", "r-south-2-0", "r-south-3-0"} {
+		solid, broken, labels := wallsWith(m, room)
+		if !slices.Equal(m.FoundIn(room), []int{1}) || len(solid) != 1 || solid[0] < 1000 || len(labels) != 1 || !strings.Contains(labels[0], "h 0.30 / 0.30 m") {
+			t.Errorf("%s: %v %v %v %q", room, m.FoundIn(room), solid, broken, labels)
+		}
+	}
+	if solid, broken, _ := wallsWith(m, "r-south-2-0"); len(broken) > 0 {
+		t.Errorf("the line is known along the whole room: %v %v", solid, broken)
+	}
+	if got := m.FoundIn("r-south-8-0"); len(got) > 0 {
+		t.Errorf("far from the line: %v", got)
+	}
+
+	// known behind a part of the study only
+	m = seenAt(t, "detached-house", "r-living", [2]string{"p-living-4", "p-living-3"}, 300, 500, 6000)
+	solid, broken, labels := wallsWith(m, "r-study")
+	if len(solid) != 1 || solid[0] < 2000 {
+		t.Errorf("study: %v %v %q", solid, broken, labels)
+	}
+}
+
+// Behind the end of a partition no room begins; people on both sides of it can drill there.
+func TestALineBehindTheEndOfAPartition(t *testing.T) {
+	m := seenAt(t, "detached-house", "r-living", [2]string{"p-living-4", "p-living-3"}, 1100, 3000)
+	place := m.g.Found[0].Points[0]
+	start := place.P[0] - 3000
+	for along := 0.0; along <= 6400; along += 10 {
+		place.P[0] = start + along
+		study, hall := len(m.FoundIn("r-study")) > 0, len(m.FoundIn("r-hall")) > 0
+		if !study && !hall {
+			t.Errorf("%v mm: in no room behind", along)
+		}
+		if (along == 3070 || along == 3080) && !(study && hall) {
+			t.Errorf("%v mm, behind the partition: study %v, hall %v", along, study, hall)
+		}
+	}
+}
+
+// What was seen high up beside the stairs is in the wall of the storey above, and what was seen low is not.
+func TestALineBesideTheStairsIsInTheStoreyAbove(t *testing.T) {
+	for height, want := range map[float64]bool{1100: false, 3200: true} {
+		m := seenAt(t, "detached-house", "r-hall", [2]string{"p-hall-2", "p-hall-3"}, height, 1500)
+		for _, room := range []string{"r-landing", "r-bath"} {
+			if got := len(m.FoundIn(room)) > 0; got != want {
+				t.Errorf("%v mm, %s: %v", height, room, got)
+			}
+		}
+	}
+}
