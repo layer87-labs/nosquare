@@ -34,6 +34,9 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - The 3D view marks planned panels that lose a fifth or more of the direct sun with a colour and a cross and says how much, on the server and in `nosquare view`. Without the direction of north it gives no result, and it calls an estimate one.
 - Fixed: on the solar page the N of the north arrow was cut off, the plan under "Sun and shade" left much space empty on a wide screen, and the numbers on long roofs were too small to read.
 - Fixed: the notes about a missing or estimated direction of north began with a small letter.
+- The walls of a room can be printed in the browser, with every line that was found in them, also from the room behind: under "Measuring sheet and drawings", at each found line and in the card of a room in the 3D view. AI clients give the link with `drawing_link`. Only what somebody has seen is on it, so check with a detector before drilling.
+- The measuring sheet says when lines were found in the walls of a room, from either side, and where to see them.
+- Fixed: `nosquare draw -room … -planned` left the planned lines out.
 
 ## 0.8.0 — 2026-12-24
 
