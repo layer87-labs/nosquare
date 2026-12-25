@@ -577,11 +577,13 @@ An element has exactly one of three shapes: `outline` (lawn, bed, meadow, terrac
 
 `examples/office` has a campus with all of this, a charging board with its circuits, and charging posts that are only planned.
 
+**The boundary** lists points of the plot, or corners of the house where a wall stands on it, one after the other in either direction. Without a survey the page for the ground and `edit_model` can guess one from area, width and distance to the street; its corners then have the source `assumption`.
+
 **Places.** Points of the plot are measured from the house: they are adjusted after it and never move it. Points of the house may be used in every observation. A mistake in the garden is reported like one inside, with the measurements that could be wrong.
 
 | Observation | Measured outside |
 |---|---|
-| `distance` | tape or laser from two or more house corners, stones or other points. Two distances leave two places, one on either side; the one outside the house is taken, and `check` asks for a third distance where both are possible; until then the point, and what is measured from it, counts as not determined |
+| `distance` | tape or laser from two or more house corners, stones or other points. Two distances leave two places, one on either side; the one outside the house is taken, and `check` asks for a third distance where both are possible; until then the point, and what is measured from it, counts as not determined. When somebody has estimated the point as well, the place that fits the estimate is shown, and `nosquare plot list` says that a second one may fit until there is a third distance |
 | `offset` with `along` | along the line of a wall and square to it: `chord: [a, b]`, `along` from `a` towards `b`, `value` to the left of it. Seen from outside, with the outside ring running counter-clockwise, the garden is to the right: negative |
 | `level_transfer` | height difference of the terrain between two points, or from a storey (its finished floor) to a point |
 | `coordinate`, `angle`, `constraint` | as inside |
@@ -622,6 +624,8 @@ At the points themselves the depth stays as it was measured. Add a point on eith
 ```yaml
   - {id: "e-drive-new", type: "site:driveway", state: "planned", outline: ["p-e1", "p-e2", "p-e3", "p-e4"], grade: {from: "p-e4", to: "p-e1", fall: 2.5}}
 ```
+
+**A bank from its pitch.** Who knows one edge of a bank and its pitch enters it with the level distance to the other edge, with the height, or with two points that are there for the other edge. The rest is computed as for an even slope. What was computed is stored with `source: assumption` and a `note` that says from what. Its `sigma` follows from the values given and from 2° for the pitch, which is an assumption of the program. A height that is there already is not replaced by a computed one.
 
 **Which surface a depth counts from.** Always the ground as it is. While a surface is only planned, a line that is there keeps its depth, and beside it stands how deep it will lie below the planned surface, where the ground above it was measured at that very point. A planned line under a planned surface is recorded with its depth below that surface. When the work is done, the area gets `state: existing` and `since: "2027-05-01"` in its `grade`: heights and depths measured before that day count from the ground before, those from that day on from the new one. **The line stays where it was measured, only its depth changes**, and it is unknown until the new ground was measured above it. Without `since` every measurement counts as one from before. A place that was changed twice had three grounds: every height and depth belongs to the one that was there on its day. How far a cover or another device stands above the ground counts in the same way. Between a point under a new surface and one beside it the depth is unknown, as at a wall. `check` reports a line that a planned surface would lay open (`line_bared`).
 

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { type P3, parseGeometry, type Segment } from '../src/contract.ts';
 import { sharesOf } from '../src/disciplines.ts';
-import { around, closest, depthRange, enteredSizes, passing, runsOf, seenOnTerrain, terrainAt, USUAL_SHAFT } from '../src/ground.ts';
+import { around, bankHeights, closest, depthRange, enteredSizes, passing, runsOf, seenOnTerrain, terrainAt, USUAL_SHAFT } from '../src/ground.ts';
 import { Model } from '../src/model.ts';
 import { buildParts } from '../src/scene/parts.ts';
 import { decodeState, encodeState } from '../src/state.ts';
@@ -177,4 +177,9 @@ describe('a campus', () => {
     expect(of('e-parking-a2').map((p) => p.color)).toEqual(expect.arrayContaining(['road_paint', 'road_green']));
     expect(of('e-parking-b1').map((p) => p.color)).not.toContain('road_green');
   });
+});
+
+it('gives both heights of a bank that is higher at one end', () => {
+  const foot: P3[] = [[0, 0, -200], [9000, 0, -200]];
+  expect(bankHeights({ top: [[0, 3000, 1800], [9000, 3000, 1100]], foot })).toEqual([1300, 2000]);
 });

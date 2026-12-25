@@ -622,7 +622,7 @@ func (b *roofBase) computed(now *state, a *RoofArgs, corners string, thick thick
 		// With another pitch, the covering or the underside of the sides would not meet along the hips: a side lies its
 		// thickness straight below its corners, and that depends on the pitch.
 		if v, ok := a.Values[RoofHipPitch]; ok && math.Abs(v.Value-math.Atan(p.slope)*180/math.Pi) > samePitch {
-			return nil, fault.New(fault.Usage, RoofHipPitch, "the short sides have %g degrees and the long ones %g. A hipped roof can only be entered here when all sides are as steep; one with other short sides comes with the files of the building", v.Value, p.pitch())
+			return nil, fault.New(fault.Usage, RoofHipPitch, "the short sides have %g degrees and the long ones %g. A hipped roof can only be entered here when all sides are as steep; one with other short sides can be entered by an AI client as points and planes, or comes with the files of the building", v.Value, p.pitch())
 		}
 		p.hip, reach = true, p.place.width/2
 	}

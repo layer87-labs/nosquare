@@ -10,9 +10,11 @@ import (
 )
 
 const (
-	onBoundary   = 10.0  // mm: a point this close to the edge of the plot lies on it
-	reachesUntil = 300.0 // a wall or bank that ends this close to the edge of the plot goes on up to it
-	leastStep    = 10.0  // in plan between the top and the foot, less has no slope
+	onBoundary   = 10.0   // mm: a point this close to the edge of the plot lies on it
+	reachesUntil = 300.0  // a wall or bank that ends this close to the edge of the plot goes on up to it
+	beyond       = 1000.0 // the ground goes on this far around what has a place, while the boundary is not known
+	faceRun      = 1.0    // in plan of the face of a wall in the strip: a surface has one height at every place
+	leastStep    = 10.0   // in plan between the top and the foot, less has no slope
 )
 
 // step is where the ground changes its height at once: a garden wall or a bank with its top and its foot.
@@ -189,11 +191,74 @@ func (r *rim) put(p Point3) Point3 {
 	return q
 }
 
+// strip is the ground beyond the edge. Beside every side it is as high as the side itself, all the way out, and around a
+// corner as high as the corner. The edge turns to the left at every corner. Where a side is the end of a garden wall, the
+// strip is as high as the top of the wall and drops at its face, like the wall itself.
+func (r rim) strip(width float64, wallEnd func(a, b Point2) bool) [][]Point3 {
+	var facets [][]Point3
+	add := func(facet ...Point3) {
+		for i := range facet {
+			facet[i] = facet[i].Round()
+		}
+		if plane.PlanRing(facet).DoubleArea() > 1 { // mm²; a place on a side has no corner
+			facets = append(facets, facet)
+		}
+	}
+	out := func(i int) Point2 {
+		u := plane.Unit(r[i].Plan(), r[(i+1)%len(r)].Plan())
+		return Point2{u[1], -u[0]}
+	}
+	for i, a := range r {
+		b, n, before := r[(i+1)%len(r)], out(i), out((i+len(r)-1)%len(r))
+		at := func(p Point3, by float64, along Point2) Point3 { return p.Plan().Add(by, along).At(p[2]) }
+		beside := func(a, b Point3) { add(at(a, width, n), at(b, width, n), b, a) }
+		if along := plane.Unit(a.Plan(), b.Plan()); !wallEnd(a.Plan(), b.Plan()) {
+			beside(a, b)
+		} else if a[2] > b[2] {
+			face := b.Plan().Add(-faceRun, along).At(a[2])
+			beside(a, face)
+			beside(face, b)
+		} else {
+			face := a.Plan().Add(faceRun, along).At(b[2])
+			beside(a, face)
+			beside(face, b)
+		}
+		if both := before.Add(1, n); both.Dot(both) > 1e-6 {
+			// The sides meet at a sharp corner; at a very pointed one it is cut off.
+			far := min(2*width/math.Sqrt(both.Dot(both)), 2*width)
+			add(a, at(a, width, before), at(a, far, plane.Unit(Point2{}, both)), at(a, width, n))
+		}
+	}
+	return facets
+}
+
+// apartBy leaves out corners that are as good as in the same place as the one before. One that is needed stays.
+func apartBy(ring plane.Ring, distance float64, needed func(Point2) bool) plane.Ring {
+	var result plane.Ring
+	for _, q := range ring {
+		q = q.Round()
+		if n := len(result); n > 0 && plane.Dist(result[n-1], q) < distance {
+			if needed(q) && !needed(result[n-1]) {
+				result[n-1] = q
+			}
+			continue
+		}
+		result = append(result, q)
+	}
+	if n := len(result); n > 1 && plane.Dist(result[n-1], result[0]) < distance {
+		if needed(result[n-1]) && !needed(result[0]) {
+			result[0] = result[n-1]
+		}
+		result = result[:n-1]
+	}
+	return result
+}
+
 // within cuts a line to the plot. Ends close to the edge reach it, and every place on the edge becomes a part of it.
 func (r *rim) within(line []Point3) [][]Point3 {
 	ring := plane.PlanRing(*r)
 	line = slices.Clone(line)
-	for _, end := range []int{0, len(line) - 1} {
+	for _, end := range []int{len(line) - 1, 0} { // the first end last: what is put in front of it moves the other
 		if on, away := ring.Nearest(line[end].Plan()); away >= onBoundary && away < reachesUntil && ring.Contains(line[end].Plan()) {
 			if q := on.At(line[end][2]); end == 0 {
 				line = slices.Insert(line, 0, q)
@@ -310,6 +375,36 @@ func (w *work) bank(e *building.Element, item SiteItem) *Bank {
 	b.Height = pointer(quantity(p[2]-q[2], sigma, who))
 	b.Pitch = pointer(r1(math.Atan2(p[2]-q[2], run) * 180 / math.Pi))
 	return b
+}
+
+// Area is that of the bank in plan, between its top and its foot and without the house; nil when it has no foot.
+func (b *Bank) Area() *Quantity {
+	if len(b.Foot) == 0 || len(b.Facets) == 0 {
+		return nil
+	}
+	sum := 0.0
+	for _, f := range b.Facets {
+		sum += plane.PlanRing(f).SquareMetres()
+	}
+	outline := between(b.Top, b.Foot)
+	if outline == nil {
+		return nil
+	}
+	return pointer(rounded(sum, areaSigma(outline, b.Sigma), b.Provenance, b.Determined, 2))
+}
+
+// Drop is how a slope or wall falls at one end of its top, down to the closest place of its foot.
+type Drop struct {
+	Height, Run float64 // Run is level
+}
+
+// Drops are those at both ends. Top and foot need their heights.
+func Drops(top, foot []Point3) (ends [2]Drop) {
+	for i, p := range []Point3{top[0], top[len(top)-1]} {
+		q := alongLine(foot, p.Plan())
+		ends[i] = Drop{p[2] - q[2], plane.Dist(p.Plan(), q.Plan())}
+	}
+	return ends
 }
 
 // between is the ground from the top down to the foot, nil when the two cross.

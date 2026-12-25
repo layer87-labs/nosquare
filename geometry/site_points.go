@@ -31,6 +31,7 @@ type plot struct {
 	base     float64            // uncertainty of the points of the house that were used
 	terrain  map[string]float64 // measured heights of the surface, also at points of the house
 	sigmas   map[string]float64
+	rough    map[string]float64    // uncertainty of points of which only estimates are known, as it was given
 	levels   map[string]Provenance // who tells the height
 	steps    []step
 	vague    []vague
@@ -193,6 +194,35 @@ func (w *work) guess(on []string, loci []locus, placed map[string]Point2) (at Po
 	return first.at, false, true
 }
 
+// onlyGuessTells reports whether two places fit what was measured of a point, and nothing but an estimate picks one of them.
+// Two places that a measurement cannot tell apart are one.
+func (w *work) onlyGuessTells(x *building.Point, rows []*observation.Observation, placed map[string]Point2) bool {
+	measured := slices.DeleteFunc(slices.Clone(rows), func(o *observation.Observation) bool { return o.Source == "assumption" })
+	if len(measured) == len(rows) {
+		return false
+	}
+	found := loci(x.ID, x.On, measured, placed)
+	one, ambiguous, _ := w.guess(x.On, found, placed)
+	if !ambiguous {
+		return false
+	}
+	var other Point2
+	for i, l := range found {
+		for _, o := range found[:i] {
+			for _, p := range o.meet(l) {
+				if plane.Dist(p, one) > plane.Dist(other, one) || other == (Point2{}) {
+					other = p
+				}
+			}
+		}
+	}
+	between, here := one.Add(plane.Dist(one, other)/2, plane.Unit(one, other)), 0.0
+	for _, l := range found {
+		here += l.misfit(between) - l.misfit(one)
+	}
+	return here > 1
+}
+
 func btoi(v bool) int {
 	if v {
 		return 1
@@ -235,6 +265,9 @@ func (w *work) sitePoints() error {
 					return false
 				}
 				at, ambiguous, ok := w.guess(x.On, loci(x.ID, x.On, about[x.ID], placed), placed)
+				if ok && !ambiguous {
+					ambiguous = w.onlyGuessTells(x, about[x.ID], placed)
+				}
 				if !ok || ambiguous && !allowTwo {
 					return false
 				}
@@ -327,7 +360,38 @@ func (w *work) sitePoints() error {
 		}
 	}
 	w.plot = p
+	p.rough = estimated(p.plan, equations, w.b.Outside)
 	return w.siteHeights()
+}
+
+// estimated is the uncertainty of points of which only rough places are known, from the origin or from a wall of the house.
+// The solver holds every point a little so that its equations stay solvable, which would make such an estimate look more
+// certain than it is.
+func estimated(plan *solve.Solution, equations []solve.Equation, outside func(point string) bool) map[string]float64 {
+	along := map[string]bool{} // rows that give a place beside a wall, not only a distance from it
+	for _, e := range equations {
+		along[e.ID] = along[e.ID] || e.Kind == solve.Along && !outside(e.Points[1]) && !outside(e.Points[2])
+	}
+	weights, tied := map[string]float64{}, map[string]bool{}
+	for _, e := range equations {
+		switch {
+		case e.Source == solve.Default:
+		case e.Kind == solve.Coordinate, e.Kind == solve.Offset && along[e.ID]:
+			weights[e.Points[0]] += 1 / (e.Sigma * e.Sigma)
+		case e.Kind == solve.Along && along[e.ID]: // the other half of the offset
+		default:
+			for _, q := range e.Points {
+				tied[q] = true
+			}
+		}
+	}
+	rough := map[string]float64{}
+	for id, weight := range weights {
+		if !tied[id] && !plan.Determined[id] {
+			rough[id] = 1 / math.Sqrt(weight)
+		}
+	}
+	return rough
 }
 
 // siteHeights computes the height of the terrain at the points where it was measured.

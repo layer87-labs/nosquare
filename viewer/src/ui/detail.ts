@@ -1,6 +1,6 @@
 import type { BuildingElement, Ground, Layer, P3, Provenance, Quantity, Roof, Segment, Shutter, Sunshine } from '../contract.ts';
 import { contentsOfWall, disciplineOf, isShutOff, shutOffValves } from '../disciplines.ts';
-import { AROUND, around, type Buried, closest, depthRange, enteredSizes, onSite, passing } from '../ground.ts';
+import { AROUND, around, type Buried, bankHeights, closest, depthRange, enteredSizes, onSite, passing } from '../ground.ts';
 import { dict, type Lang } from '../i18n.ts';
 import { type LiveState, liveRows } from '../live.ts';
 import { type Entity, isOutside, type Model, nodeOf, type Trace } from '../model.ts';
@@ -231,13 +231,20 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       len(f.height, e.data.height);
       len(f.thickness, e.data.width);
       break;
-    case 'bank':
+    case 'bank': {
+      let uneven = false;
       row(f.length, format.length(e.data.length));
-      if (e.data.height) len(f.height, e.data.height);
-      if (e.data.pitch_deg !== undefined) row(f.slope, `${format.number(e.data.pitch_deg, 0)}° (${format.number(Math.tan((e.data.pitch_deg * Math.PI) / 180) * 100, 0)} %)`);
+      if (e.data.height) {
+        const [low, high] = bankHeights(e.data);
+        uneven = high - low >= 10;
+        if (!uneven) len(f.height, e.data.height);
+        else row(f.height, `${format.length(low)} – ${format.length(high)}`, e.data.height);
+      }
+      if (e.data.pitch_deg !== undefined) row(f.slope, `${format.number(e.data.pitch_deg, 0)}° (${format.number(Math.tan((e.data.pitch_deg * Math.PI) / 180) * 100, 0)} %)${uneven ? `, ${t.halfway}` : ''}`);
       below();
       section(f.slope, h('p', { class: 'muted' }, t.slopeNote));
       break;
+    }
     case 'around':
     case 'object': {
       const [w, d, height] = e.data.size;

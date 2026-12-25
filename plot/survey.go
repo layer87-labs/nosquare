@@ -17,12 +17,16 @@ type Survey struct {
 	At         *geometry.Point2 `json:"at"`
 	Sigma      float64          `json:"sigma"`
 	Determined bool             `json:"determined"`
-	Checked    bool             `json:"checked"` // there is more than its place needs, so a mistake would show
-	Level      bool             `json:"level"`   // the height of the terrain was measured here
-	Line       bool             `json:"line"`    // a line in the ground passes here
-	Depth      bool             `json:"depth"`   // and its depth is known
-	From       []string         `json:"from"`    // the corners and points from which it is measured well
-	Refs       []From           `json:"-"`       // the same as points
+	Two        bool             `json:"two"`       // two places fit, here or at a point from which this one was measured
+	Other      *geometry.Point2 `json:"other"`     // the other place, where two distances leave two and an estimate has picked one
+	Perhaps    bool             `json:"perhaps"`   // a second place may fit and only an estimate has picked this one
+	Estimated  bool             `json:"estimated"` // without what was estimated it has no place
+	Checked    bool             `json:"checked"`   // there is more than its place needs, so a mistake would show
+	Level      bool             `json:"level"`     // the height of the terrain was measured here
+	Line       bool             `json:"line"`      // a line in the ground passes here
+	Depth      bool             `json:"depth"`     // and its depth is known
+	From       []string         `json:"from"`      // the corners and points from which it is measured well
+	Refs       []From           `json:"-"`         // the same as points
 }
 
 // Points tells about every point of the plot, in the order of the model.
@@ -58,12 +62,19 @@ func Points(b *building.Building, r *geometry.Result) []Survey {
 			}
 		}
 	}
+	two, held := twoPlaces(b.Plot, r.Report.Skipped), standing(b.Plot)
 	var out []Survey
 	for _, p := range b.Plot.Points {
 		s := Survey{ID: p.ID, Name: places.Label(p.ID), Level: levels[p.ID], Line: lines[p.ID], Depth: depths[p.ID], From: []string{}}
 		if x := at[p.ID]; x != nil && x.X != nil && x.Y != nil {
 			here := geometry.Point2{*x.X, *x.Y}
 			s.At, s.Determined = &here, x.Determined
+			s.Two = !s.Determined && two[p.ID]
+			s.Estimated = !s.Two && !held[p.ID]
+			s.Perhaps = !s.Two && !s.Estimated && PerhapsTwo(b.Plot, p.ID)
+			if s.Two {
+				s.Other = mirrored(b.Plot, p.ID, here, at)
+			}
 			if x.SigmaXY != nil {
 				s.Sigma = *x.SigmaXY
 			}
@@ -76,6 +87,141 @@ func Points(b *building.Building, r *geometry.Result) []Survey {
 		out = append(out, s)
 	}
 	return out
+}
+
+// PerhapsTwo reports whether a second place may fit the measurements of a point that somebody has estimated as well: it is
+// held by at most two of them, and one is a distance. That holds in whatever order points and measurements were entered.
+func PerhapsTwo(p *building.Plot, id string) bool {
+	estimate, distance := false, false
+	held := map[string]int{}
+	for _, x := range p.Points {
+		if x.ID == id && len(x.On) == 2 {
+			held["on"] = 1
+		}
+	}
+	for _, o := range p.Observations {
+		places, conditions := o.Mentioned(), conditionsOf(o)
+		if conditions == 0 || !slices.Contains(places, id) {
+			continue
+		}
+		if guessedAt(o) {
+			estimate = estimate || o.Kind == observation.Distance || o.At == id
+			continue
+		}
+		if o.Kind != observation.Distance && o.At != id { // tells where the other one is
+			continue
+		}
+		distance = distance || o.Kind == observation.Distance
+		key := string(o.Kind) + "|" + strings.Join(slices.Sorted(slices.Values(places)), "|") // twice the same counts once
+		held[key] = max(held[key], conditions)
+	}
+	sum := 0
+	for _, n := range held {
+		sum += n
+	}
+	return estimate && distance && sum <= 2
+}
+
+// mirrored is the other place of a point that two measured distances and an estimate hold.
+func mirrored(p *building.Plot, id string, here geometry.Point2, at map[string]*geometry.Point) *geometry.Point2 {
+	var from []geometry.Point2
+	guess := false
+	for _, o := range p.Observations {
+		if !slices.Contains(o.Mentioned(), id) || o.Kind == observation.LevelTransfer {
+			continue
+		}
+		if guessedAt(o) {
+			guess = guess || conditionsOf(o) > 0
+			continue
+		}
+		if o.Kind != observation.Distance {
+			if conditionsOf(o) > 0 && o.At == id {
+				return nil
+			}
+			continue
+		}
+		q := at[o.From]
+		if o.From == id {
+			q = at[o.To]
+		}
+		if q != nil && q.X != nil && q.Y != nil && !slices.Contains(from, geometry.Point2{*q.X, *q.Y}) {
+			from = append(from, geometry.Point2{*q.X, *q.Y})
+		}
+	}
+	if !guess || len(from) != 2 {
+		return nil
+	}
+	u := plane.Unit(from[0], from[1])
+	other := here.Add(-2*u.Cross(here.Sub(from[0])), plane.Left(u)).Round()
+	return &other
+}
+
+// guessedAt reports whether somebody only estimated a value.
+func guessedAt(o *observation.Observation) bool { return o.Source == "assumption" }
+
+// conditionsOf is how much of a place in the plan an observation tells: a place needs two.
+func conditionsOf(o *observation.Observation) int {
+	switch {
+	case o.Kind == observation.Coordinate, o.Kind == observation.Offset && o.AlongKnown:
+		return 2
+	case o.Kind == observation.Distance, o.Kind == observation.Offset:
+		return 1
+	}
+	return 0
+}
+
+// twoPlaces are the points for which two places fit, and those that have no place without such a point.
+func twoPlaces(p *building.Plot, skipped []geometry.Skipped) map[string]bool {
+	two := map[string]bool{}
+	for _, s := range skipped {
+		if s.Rule == "plot_point_ambiguous" {
+			two[s.ID] = true
+		}
+	}
+	if len(two) == 0 {
+		return two
+	}
+	sure := reached(p, func(id string) bool { return !two[id] }, func(*observation.Observation) bool { return true })
+	for _, x := range p.Points {
+		two[x.ID] = !sure[x.ID]
+	}
+	return two
+}
+
+// standing are the points that have a place without anything that was estimated.
+func standing(p *building.Plot) map[string]bool {
+	return reached(p, func(string) bool { return true }, func(o *observation.Observation) bool { return !guessedAt(o) })
+}
+
+// reached are the points that can be placed one after the other, beginning at the house.
+func reached(p *building.Plot, may func(id string) bool, counts func(*observation.Observation) bool) map[string]bool {
+	open := map[string]bool{}
+	for _, x := range p.Points {
+		open[x.ID] = true
+	}
+	found := map[string]bool{}
+	for progress := true; progress; {
+		progress = false
+		for _, x := range p.Points {
+			if found[x.ID] || !may(x.ID) {
+				continue
+			}
+			conditions := 0
+			ready := func(id string) bool { return id == x.ID || !open[id] || found[id] }
+			if len(x.On) == 2 && ready(x.On[0]) && ready(x.On[1]) {
+				conditions++
+			}
+			for _, o := range p.Observations {
+				if counts(o) && slices.Contains(o.Mentioned(), x.ID) && !slices.ContainsFunc(o.Mentioned(), func(id string) bool { return !ready(id) }) {
+					conditions += conditionsOf(o)
+				}
+			}
+			if conditions >= 2 {
+				found[x.ID], progress = true, true
+			}
+		}
+	}
+	return found
 }
 
 // checkedPoints are the points with more measurements than their place needs. A measurement to a point that itself has
@@ -93,6 +239,9 @@ func checkedPoints(p *building.Plot) map[string]bool {
 		}
 		counted := map[string]bool{} // the same length measured twice checks no other
 		for _, o := range p.Observations {
+			if guessedAt(o) { // checks nothing
+				continue
+			}
 			places := o.Mentioned()
 			if slices.ContainsFunc(places, func(id string) bool { known, ours := left[id]; return ours && !known }) {
 				continue
@@ -102,12 +251,8 @@ func checkedPoints(p *building.Plot) map[string]bool {
 				continue
 			}
 			counted[key] = true
-			conditionsOf := map[observation.Kind]int{observation.Distance: 1, observation.Offset: 1, observation.Coordinate: 2}[o.Kind]
-			if o.Kind == observation.Offset && o.AlongKnown {
-				conditionsOf = 2
-			}
 			for _, id := range places {
-				conditions[id] += conditionsOf
+				conditions[id] += conditionsOf(o)
 			}
 		}
 		for id, still := range left {

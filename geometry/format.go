@@ -139,6 +139,9 @@ type Point struct {
 	SigmaCeiling *float64   `json:"sigma_ceiling"`
 	Provenance   Provenance `json:"provenance"`
 	Determined   bool       `json:"determined"`
+
+	// Ground is the height of the terrain here as it was measured, nil when nobody has; not in the file.
+	Ground *Quantity `json:"-"`
 }
 
 // Solid has vertical edges between a lower and an upper ring with the same number of points.

@@ -200,21 +200,38 @@ func (c *Change) find(names []string) ([]string, error) {
 	return ids, nil
 }
 
-// Boundary says which points the plot goes around.
+// Boundary says which points the plot goes around, one after the other.
 func (c *Change) Boundary(points []string) error {
 	ids, err := c.find(points)
 	if err != nil {
 		return err
+	}
+	for i, id := range ids {
+		if slices.Contains(ids[:i], id) {
+			return fault.New(fault.Usage, points[i], "a boundary names each point once; the last one joins the first by itself")
+		}
+	}
+	if len(ids) < 3 {
+		return fault.New(fault.Usage, strings.Join(points, ", "), "a boundary needs at least three points")
 	}
 	c.root.Get("plot").Set("boundary", texts(ids))
 	c.model = true
 	return nil
 }
 
-// Name sets the name of the plot.
-func (c *Change) Name(name string) {
-	c.root.Get("plot").Set("name", canon.NewString(name))
+// Name sets the name of the plot; an empty one takes it away.
+func (c *Change) Name(name string) error {
+	name = strings.TrimSpace(name)
+	if len([]rune(name)) > maxName {
+		return fault.New(fault.Usage, name, "a name has up to %d characters", maxName)
+	}
+	if about := c.root.Get("plot"); name == "" {
+		about.Delete("name")
+	} else {
+		about.Set("name", canon.NewString(name))
+	}
 	c.model = true
+	return nil
 }
 
 // Shapes are the ways in which an element of the plot can stand on points.

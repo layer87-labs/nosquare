@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/server/i18n"
 	"github.com/layer87-labs/nosquare/internal/server/store"
@@ -39,6 +40,10 @@ type slopeData struct {
 	Shafts  []slopeLine
 	Saved   bool
 	Today   string // the last day on which something can have been built
+	Try     *roughView
+	// PlotArea is the area inside the boundary, and Walls are the sides that can face the street.
+	PlotArea *slopeLine
+	Walls    []slopeLine
 }
 
 type slopeLine struct {
@@ -63,9 +68,26 @@ func (s *Server) slopePage(w http.ResponseWriter, r *http.Request, c *call) erro
 	if err != nil {
 		return err
 	}
-	result, err := s.Pool.DeriveFrom(r.Context(), c.person.ID, s.work(r.Context(), c, b.ID, b.HeadID, survey.Tool{Name: survey.ToolSlope, Args: []byte("{}")}, false))
+	return s.showSlope(w, r, c, b, survey.SlopeTry{})
+}
+
+// refusalOfGround leaves a building that is too large to the page of errors, which names the way back.
+func refusalOfGround(err error) error {
+	if fault.CodeOf(err) == fault.Limit {
+		return err
+	}
+	return refusal(err)
+}
+
+// showSlope shows the page, or in its place what somebody wants to see before it is stored.
+func (s *Server) showSlope(w http.ResponseWriter, r *http.Request, c *call, b store.Building, try survey.SlopeTry) error {
+	args, err := json.Marshal(try)
 	if err != nil {
 		return err
+	}
+	result, err := s.Pool.DeriveFrom(r.Context(), c.person.ID, s.work(r.Context(), c, b.ID, b.HeadID, survey.Tool{Name: survey.ToolSlope, Args: args, Via: "browser"}, false))
+	if err != nil {
+		return refusalOfGround(err)
 	}
 	d := slopeData{Building: b, Saved: r.URL.Query().Get("saved") != "", Today: time.Now().UTC().Format(time.DateOnly)}
 	if err := json.Unmarshal(result.Answer, &d.SlopePage); err != nil {
@@ -119,6 +141,9 @@ func (s *Server) slopePage(w http.ResponseWriter, r *http.Request, c *call) erro
 		}
 		if e.Height != nil {
 			x.Text = t("slope.step_height", "n", decimal(c.language, *e.Height/10))
+			if a, b := e.Ends[0], e.Ends[1]; math.Abs(a.Height-b.Height) >= 10 { // 1 cm
+				x.Text = t("slope.step_heights", "n", decimal(c.language, a.Height/10), "at", a.Point, "other", decimal(c.language, b.Height/10), "end", b.Point)
+			}
 		}
 		d.Steps = append(d.Steps, x)
 	}
@@ -160,7 +185,19 @@ func (s *Server) slopePage(w http.ResponseWriter, r *http.Request, c *call) erro
 		}
 		d.Shafts = append(d.Shafts, line)
 	}
+	if a := d.Plot.Area; a != nil {
+		d.PlotArea = &slopeLine{Text: t("slope.area_inside", "n", decimal(c.language, math.Round(*a))), Source: slopeSource(c.language, d.Plot.Source)}
+	}
+	for _, x := range d.Plot.Walls {
+		d.Walls = append(d.Walls, slopeLine{ID: x.From + "," + x.To, Name: x.From + "–" + x.To + ", " + decimal(c.language, x.Length/1000) + " m"})
+	}
 	d.Picture = drawGround(&d.SlopePage)
+	if d.Plot.Proposal != nil {
+		d.Try, d.Picture = roughShown(c.language, r.PostForm, d.Plot.Proposal), drawGround(d.Around())
+	}
+	if d.Plot.Bank != nil {
+		d.Try, d.Picture = bankShown(c.language, r.PostForm, d.Plot.Bank), drawGround(d.BankTry())
+	}
 	s.render(w, c, http.StatusOK, "slope", "slope.title", d)
 	return nil
 }
@@ -321,6 +358,12 @@ func (s *Server) writeSlope(w http.ResponseWriter, r *http.Request, c *call) err
 	if err != nil {
 		return err
 	}
+	if args.Do == survey.SlopeRough && r.PostForm.Get("sure") == "" {
+		return s.showSlope(w, r, c, b, survey.SlopeTry{Rough: args.Rough})
+	}
+	if args.Do == survey.SlopeStep && args.Pitch != "" && r.PostForm.Get("sure") == "" {
+		return s.showSlope(w, r, c, b, survey.SlopeTry{Bank: &args})
+	}
 	if args.Do == survey.SlopeBuilt && args.Day != "" && args.Measured != plot.BothTimes {
 		if asked, err := s.askDay(w, r, c, b, args); asked || err != nil {
 			return err
@@ -378,6 +421,13 @@ func slopeForm(form url.Values) (args survey.SlopeArgs, message string, err erro
 	}
 	args = survey.SlopeArgs{Do: form.Get("do"), Source: form.Get("source")}
 	switch args.Do {
+	case survey.SlopePlot:
+		args.Name = strings.TrimSpace(form.Get("name"))
+		args.Points = pointNames(form.Get("points"))
+		return args, "slope.message_plot", nil
+	case survey.SlopeRough:
+		args.Rough, err = roughForm(form)
+		return args, "slope.message_rough", err
 	case survey.SlopeGround:
 		below := needed(length("below"))
 		args.Point, args.Below = form.Get("point"), &below
@@ -385,7 +435,13 @@ func slopeForm(form url.Values) (args survey.SlopeArgs, message string, err erro
 	case survey.SlopeStep:
 		args.Kind, args.Name, args.From, args.To = form.Get("kind"), line(form.Get("name"), 80), form.Get("from"), form.Get("to")
 		args.House, args.Planned = form.Get("side") == "house", form.Get("planned") != ""
-		args.Down, args.DownTo, args.Away = needed(length("down")), length("down_to"), needed(length("away"))
+		args.Lower, args.Pitch, args.DownTo = form.Get("edge") == "lower", line(form.Get("pitch"), 20), length("down_to")
+		down, away := length("down"), length("away")
+		if args.Pitch != "" { // one of the two is computed
+			args.Down, args.Away = value(down), value(away)
+			return args, "slope.message_step", err
+		}
+		args.Down, args.Away = needed(down), needed(away)
 		return args, "slope.message_step", err
 	case survey.SlopeStairs:
 		args.Name, args.From, args.To, args.High, args.HighTo = line(form.Get("name"), 80), form.Get("from"), form.Get("to"), form.Get("high"), form.Get("high_to")

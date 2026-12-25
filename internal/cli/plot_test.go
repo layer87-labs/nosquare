@@ -106,6 +106,15 @@ func TestSurveyAPlotFromNothing(t *testing.T) {
 	}
 }
 
+// Threat: a corner that was only estimated is said to fit two places.
+func TestAnEstimatedPointIsNotAmbiguous(t *testing.T) {
+	root := house(t, "terraced-house")
+	said := plotText(t, "plot", "point", "S1", root, "--line", "D,C", "--along", "~4m", "--right", "~9m", "--source", "assumption")
+	if !strings.Contains(said, "S1: the place is estimated, about ±") || strings.Contains(said, "two places") {
+		t.Error(said)
+	}
+}
+
 func TestAPlotOnASlope(t *testing.T) {
 	t.Parallel()
 	root := house(t, "terraced-house")

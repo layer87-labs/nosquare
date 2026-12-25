@@ -194,6 +194,14 @@ func (p *Places) Label(id string) string {
 	return cmp.Or(p.labels[id], strings.TrimPrefix(id, "p-"))
 }
 
+// Has reports whether a point is called this, or two are.
+func (p *Places) Has(name string) bool {
+	key := strings.ToLower(strings.TrimSpace(name))
+	_, known := p.names[key]
+	_, short := p.names["p-"+key]
+	return known || short
+}
+
 // Find returns the id of a point.
 func (p *Places) Find(name string) (string, error) {
 	key := strings.ToLower(strings.TrimSpace(name))
@@ -205,7 +213,7 @@ func (p *Places) Find(name string) (string, error) {
 			return id, nil
 		}
 	}
-	return "", fault.New(fault.Ref, name, "there is no such point; nosquare plot list shows corners and points")
+	return "", fault.New(fault.Ref, name, "there is no such point or corner on the plot")
 }
 
 // From is a point to measure from.

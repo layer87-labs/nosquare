@@ -216,10 +216,17 @@ func (w *work) siteTerrain(out *Site, house plane.Shape) {
 	} else if len(p.Boundary) > 0 {
 		w.skip(p.ID, "undetermined", p.ID)
 	}
-	if ring == nil { // everything that is there and a little around it
-		ring = w.Offset(plane.Hull(all...), 1000).Outline()
+	unbounded := ring == nil
+	if unbounded { // everything that is there; around it comes a strip that belongs to nothing
+		ring = apartBy(counterClockwise(plane.Hull(all...).Outline()), onBoundary, func(q Point2) bool { return heights[q] })
+	}
+	if len(ring) < 3 { // a place or a line only
+		unbounded, ring = false, w.Offset(plane.Hull(all...), beyond).Outline()
 	}
 	if len(ring) < 3 {
+		return
+	}
+	if unbounded && w.Sound(ring).Empty() { // too far away, which is said by now
 		return
 	}
 	var places []Point2 // of the corners inside
@@ -260,14 +267,28 @@ func (w *work) siteTerrain(out *Site, house plane.Shape) {
 	for _, id := range slices.Sorted(maps.Keys(known)) { // a height on a side that its corners do not tell already
 		q := known[id]
 		sigma, measured := p.sigmas[id]
-		if on, away := ring.Nearest(q.Plan()); measured && away < onBoundary && (stepped || math.Abs(alongRing(edge, on)-q[2]) > sigma) {
+		if on, away := ring.Nearest(q.Plan()); (measured || unbounded) && away < onBoundary && (stepped || math.Abs(alongRing(edge, on)-q[2]) > sigma) {
 			edge.put(q)
 		}
 	}
+	type end struct {
+		wall string
+		foot bool
+		at   Point2
+	}
+	ends := map[end]bool{} // of the tops and feet of garden walls, at the edge
 	if stepped {
 		for _, s := range p.steps {
-			for _, line := range [][]Point3{s.top, s.foot} {
-				for _, piece := range edge.within(line) {
+			for k, line := range [][]Point3{s.top, s.foot} {
+				pieces := edge.within(line)
+				for _, piece := range append(slices.Clone(pieces), line) { // one along the edge has no pieces
+					for _, q := range []Point3{piece[0], piece[len(piece)-1]} {
+						if on, away := ring.Nearest(q.Plan()); s.high && s.upright && away < onBoundary {
+							ends[end{s.id, k == 1, edge.put(on.At(q[2])).Plan().Round()}] = true
+						}
+					}
+				}
+				for _, piece := range pieces {
 					if s.high {
 						lines, owner = append(lines, piece), append(owner, s.id)
 					}
@@ -294,10 +315,10 @@ func (w *work) siteTerrain(out *Site, house plane.Shape) {
 		}
 	}
 	p.surface = plane.NewSurface(facets)
+	for i := range edge {
+		edge[i] = edge[i].Round()
+	}
 	if out.Boundary != nil {
-		for i := range edge {
-			edge[i] = edge[i].Round()
-		}
 		if out.Boundary.Ring = edge; len(edge) > len(ring) {
 			out.Boundary.Edge, out.Boundary.Ring = edge, slices.DeleteFunc(slices.Clone(edge), func(q Point3) bool {
 				return !slices.Contains(ring, q.Plan())
@@ -305,6 +326,13 @@ func (w *work) siteTerrain(out *Site, house plane.Shape) {
 		}
 	}
 	out.Terrain = Terrain{Facets: w.draped(w.Difference(w.Sound(ring), house)), Determined: p.measured, AtHouse: atHouse && told}
+	if unbounded {
+		out.Terrain.Outline, out.Terrain.Facets = edge, append(out.Terrain.Facets, edge.strip(beyond, func(a, b Point2) bool {
+			return slices.ContainsFunc(p.steps, func(s step) bool {
+				return s.high && (ends[end{s.id, false, a}] && ends[end{s.id, true, b}] || ends[end{s.id, true, a}] && ends[end{s.id, false, b}])
+			})
+		})...)
+	}
 	if atHouse && !told {
 		w.skip(w.b.Info.ID, "ground_missing", w.b.Info.ID)
 	}

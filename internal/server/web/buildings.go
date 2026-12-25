@@ -519,7 +519,7 @@ type versionView struct {
 }
 
 // kindsShown are the kinds of objects a person knows, the most telling first. Measurements are named besides.
-var kindsShown = []string{"room", "opening", "element", "board", "device", "segment", "node", "found line", "wall", "storey", "system", "control", "template"}
+var kindsShown = []string{"room", "opening", "element", "board", "device", "segment", "node", "found line", "wall", "storey", "system", "control", "template", "plot"}
 
 // kindsBehind belong to other objects, which tell more; they are named when a version has changed nothing else.
 var kindsBehind = []string{"building", "axis", "build_up", "point"}

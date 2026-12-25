@@ -12,7 +12,7 @@ The contract between the core and every view (viewer, drawings, exports). The au
 
 **1.1** adds `ceiling.void`, `storeys[].outline_parts`, `types[].outdoor` and the ceiling kind `roof`. The first three are present only where they apply.
 
-**1.9** adds to the layers of a floor or ceiling what lies between joists: `between`, the material, absent when nobody knows, and `width` and `spacing` of the joists, absent when unknown. Only a file with one of them is written as 1.9; any other is written as before.
+**1.9** adds to the layers of a floor or ceiling what lies between joists: `between`, the material, absent when nobody knows, and `width` and `spacing` of the joists, absent when unknown. It also adds `terrain.outline`, for a plot whose boundary is not known. Only a file with one of them is written as 1.9; any other is written as before.
 
 **1.8** adds what a plot on a slope needs, the layers of a roof, and shutters and blinds outside. A file is written as 1.8 when it has at least one of these:
 
@@ -76,7 +76,7 @@ Shutters and blinds: `openings[].shutter` (and `elements[].shutter` of a roof wi
 |---|---|
 | `id`, `name`, `names`, `bbox` | the plot, and the box around everything on it including lines |
 | `boundary` | `points` (ids), `ring` (with the terrain height), `area` (quantity, m²), `perimeter`; absent when the boundary is not known |
-| `terrain` | `facets` of the surface without the house, `determined: false` when no height was measured, `at_house` when it was at the corners of the house |
+| `terrain` | `facets` of the surface without the house, `determined: false` when no height was measured, `at_house` when it was at the corners of the house. `outline`, since 1.9, is there only while the boundary is not known: the ring around everything that has a place, with the places on its sides where the ground bends. What `facets` hold outside it is a strip of about 1 m that belongs to nothing and that nobody measured: it is as high as the edge beside it, and beyond the end of a garden wall with a `foot` as high as the wall's top up to its face, where it drops within 1 mm. A view has to set it apart from the plot |
 | `areas` | lawn, bed, terrace, driveway, path, water: `ring`, `facets` (on the terrain), `area` |
 | `areas`, since 1.8 | `fall`: `percent`, `sigma`, `direction` (downhill, absent on level ground), `provenance`; with `wanted` it is what somebody wants, not what was measured. `planned`: the outline at the height of the surface to come, while `ring` lies on the ground as it is. Steps outside: `marks` are the edges from the bottom up, `rise` the height of one, `solids` their bodies; the last two only when all four corners have a height |
 | `barriers` | fence, garden wall, hedge, gate: `line` on the terrain, `closed`, `length` (of a gate its opening), `height`, `width`, `solids` |

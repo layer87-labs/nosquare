@@ -1,5 +1,11 @@
 import type { Ground, Node, P2, P3, Provenance, Segment, Site, Status } from './contract.ts';
-import type { Model } from './model.ts';
+import { inRing, type Model } from './model.ts';
+
+/** The heights of a bank at its two ends, the lower one first: it can be higher at one end. */
+export function bankHeights({ top, foot }: { top: P3[]; foot: P3[] }): [number, number] {
+  const [a, b] = [top[0][2] - foot[0][2], top.at(-1)![2] - foot.at(-1)![2]];
+  return [Math.min(a, b), Math.max(a, b)];
+}
 
 /** How far around a place lines are listed, mm. */
 export const AROUND = 1000;
@@ -209,6 +215,102 @@ export function terrainAt(site: Site, at: P2): number | null {
     }
   }
   return null;
+}
+
+/** The ground of the plot, and the strip around it that is drawn while nobody has entered the boundary. */
+export function groundAndStrip(site: Site): { own: P3[][]; strip: P3[][] } {
+  const { facets, outline } = site.terrain;
+  if (!outline) return { own: facets, strip: [] };
+  const own: P3[][] = [];
+  const strip: P3[][] = [];
+  for (const f of facets) {
+    const [x, y] = [0, 1].map((k) => f.reduce((sum, p) => sum + p[k], 0) / f.length);
+    (inRing(outline, x, y) ? own : strip).push(f);
+  }
+  return { own, strip };
+}
+
+/** Where the drawn ground ends, with its height, counter-clockwise: at the boundary, or on the far side of the strip. */
+export function groundEnds(site: Site): [P3, P3][] {
+  const { outline } = site.terrain;
+  const ring = site.boundary ? site.boundary.edge ?? site.boundary.ring : [];
+  if (!outline) return ring.map((p, i) => [p, ring[(i + 1) % ring.length]]);
+  const onEdge = (p: P3) => outline.some((a, i) => toSegment(p, a, outline[(i + 1) % outline.length]) < 1);
+  return groundAndStrip(site).strip.flatMap((f) => f.map((p, i): [P3, P3] => [p, f[(i + 1) % f.length]])).filter(([p, q]) => !onEdge(p) && !onEdge(q));
+}
+
+const LEAST_BEND = 100; // mm
+
+/** The outline of an area with the places where the ground below it bends, so that it does not cut across a bank. */
+export function bentRing(ring: P3[], facets: P3[][]): P3[] {
+  const corners = facets.flat();
+  return ring.flatMap((a, i) => {
+    const b = ring[(i + 1) % ring.length];
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const along = (p: P3) => ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1);
+    const on = corners.map((p) => ({ p, t: along(p) })).filter(({ p, t }) => t > 0.001 && t < 0.999 && toSegment(p, a, b) < 1).sort((p, q) => p.t - q.t);
+    const line: P3[] = [a, ...on.map(({ p }) => p), b];
+    // Only bends that show; a line cut into pieces would begin its dashes anew.
+    const kept = [a];
+    for (let k = 1; k + 1 < line.length; k++) {
+      const [from, to] = [kept[kept.length - 1], line[k + 1]];
+      const [whole, part] = [Math.hypot(to[0] - from[0], to[1] - from[1]), Math.hypot(line[k][0] - from[0], line[k][1] - from[1])];
+      if (part > 1 && Math.abs(line[k][2] - from[2] - ((to[2] - from[2]) * part) / (whole || 1)) > LEAST_BEND) kept.push(line[k]);
+    }
+    return kept;
+  });
+}
+
+/** A corner of a ring that runs counter-clockwise, moved out by a distance from both of its sides. */
+export function outwards(before: P3, at: P3, after: P3, distance: number): P3 {
+  const normal = (a: P3, b: P3) => {
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [(b[1] - a[1]) / length, (a[0] - b[0]) / length];
+  };
+  const [m, n] = [normal(before, at), normal(at, after)];
+  const far = distance / Math.max(1 + m[0] * n[0] + m[1] * n[1], 0.2);
+  return [at[0] + (m[0] + n[0]) * far, at[1] + (m[1] + n[1]) * far, at[2]];
+}
+
+function toSegment(p: P3, a: P3, b: P3): number {
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const t = Math.min(Math.max(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1), 0), 1);
+  return Math.hypot(a[0] + dx * t - p[0], a[1] + dy * t - p[1]);
+}
+
+const LEAST_DEPTH = 500; // mm; a slab on the ground is no cellar
+/** The first view looks down at 24 degrees: past an edge it shows what lies within this many times its depth behind it. */
+const SEEN = 2.3;
+const CLEAR = 60; // mm between a wall and the closed side in front of it
+const FURTHEST_OUT = 1000; // mm; a house further across the boundary stands through it, for everybody to see
+
+/**
+ * How deep the ground has to be closed at its sides so that no cellar is seen hanging below it, null where none would be.
+ * apart is how far outside the boundary the sides stand: in front of the wall that reaches furthest across it.
+ */
+export function closedSides(model: Model, ends: [P3, P3][]): { down: number; apart: number } | null {
+  const unknown = new Set(model.geo.storeys.filter((s) => s.elevation.value === null).map((s) => s.id));
+  const top = Math.max(...ends.map(([p]) => p[2]));
+  const ring = ends.map(([p]) => p);
+  let lowest = Infinity;
+  let near = false;
+  let across = 0;
+  for (const x of [...model.geo.walls, ...model.geo.slabs]) {
+    if (unknown.has(x.storey)) continue;
+    for (const p of x.solids.flatMap((s) => s.bottom)) {
+      if (p[2] >= top) continue;
+      let distance = Infinity;
+      for (const [a, b] of ends) {
+        const away = toSegment(p, a, b);
+        distance = Math.min(distance, away);
+        const depth = Math.min(a[2], b[2]) - p[2];
+        near ||= depth > LEAST_DEPTH && away < depth * SEEN;
+      }
+      if (p[2] <= top - LEAST_DEPTH) lowest = Math.min(lowest, p[2]);
+      if (distance <= FURTHEST_OUT && distance > across && !inRing(ring, p[0], p[1])) across = distance;
+    }
+  }
+  return near ? { down: Math.min(lowest, ...ends.map(([p]) => p[2])), apart: across + CLEAR } : null;
 }
 
 /** Height of the ground at a corner of the house: that of the closest corner of the terrain, null when none is near. */

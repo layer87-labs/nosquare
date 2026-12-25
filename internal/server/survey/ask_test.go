@@ -21,10 +21,11 @@ import (
 
 // cases are questions with every shared tool, for buildings like the examples.
 var cases = map[string][]string{
-	ToolStatus:     {`{}`},
-	ToolCheck:      {`{}`, `{"all":true}`},
-	ToolNext:       {`{"count":20}`},
-	ToolRead:       {`{"part":"overview"}`, `{"part":"storey","id":"s-ground"}`, `{"part":"observations"}`, `{"part":"shutters"}`, `{"part":"roof_layers"}`, `{"part":"floor_layers"}`, `{"part":"floor_layers","id":"r-living/floor"}`, `{"part":"floor_layers","id":"r-kitchen/ceiling"}`, `{"part":"objects"}`, `{"part":"object","id":"r-kitchen"}`, `{"part":"object","id":"nothing"}`, `{"part":"roof"}`},
+	ToolStatus: {`{}`},
+	ToolCheck:  {`{}`, `{"all":true}`},
+	ToolNext:   {`{"count":20}`},
+	ToolRead: {`{"part":"overview"}`, `{"part":"storey","id":"s-ground"}`, `{"part":"observations"}`, `{"part":"shutters"}`, `{"part":"roof_layers"}`, `{"part":"floor_layers"}`, `{"part":"floor_layers","id":"r-living/floor"}`, `{"part":"floor_layers","id":"r-kitchen/ceiling"}`, `{"part":"objects"}`, `{"part":"object","id":"r-kitchen"}`, `{"part":"object","id":"nothing"}`, `{"part":"roof"}`,
+		`{"part":"overview","id":"plot"}`, `{"part":"object","id":"e-lawn"}`, `{"part":"object","id":"e-hill-bank"}`, `{"part":"object","id":"e-hill-hold"}`, `{"part":"object","id":"p-hill-rough"}`, `{"part":"observations","id":"p-hill-rough"}`},
 	ToolQuantities: {`{}`, `{"kinds":["surfaces"]}`, `{"storey":"s-ground"}`},
 	ToolTodo:       {`{"state":"all"}`},
 	ToolBoards:     {`{}`, `{"object":"r-kitchen"}`, `{"board":"n-board"}`},
@@ -168,7 +169,7 @@ func TestSharedToolsLeaveTheState(t *testing.T) {
 			t.Errorf("no case for %s", name)
 		}
 	}
-	houses := map[string]map[string][]byte{"detached-house": furnished(t), "terraced-house": contradicting(t), "hut": replanned(t)}
+	houses := map[string]map[string][]byte{"detached-house": furnished(t), "terraced-house": contradicting(t), "hut": replanned(t), "hillside": hillside(t)}
 	for house, files := range houses {
 		j := &job{Limits: usual(), Input: Input{Tool: &Tool{}}}
 		used, err := j.open(t.Context(), files)
@@ -186,7 +187,7 @@ func TestSharedToolsLeaveTheState(t *testing.T) {
 			for _, args := range cases[name] {
 				q := question("", files, name, args, "de")
 				one := &job{Limits: usual(), Input: Input{Files: files, Tool: &q.Tool}}
-				if _, err := one.use(t.Context(), used.in("de")); house == "detached-house" && (err != nil) != strings.Contains(args, `"no`) {
+				if _, err := one.use(t.Context(), used.in("de")); house == "detached-house" && (err != nil) != (strings.Contains(args, `"no`) || strings.Contains(args, `"part":"object","id":"e-hill`) || strings.Contains(args, `"part":"object","id":"p-hill`)) {
 					t.Errorf("%s: %s %s: %v", house, name, args, err)
 				}
 				if !reflect.DeepEqual(used, fresh) {
@@ -199,7 +200,7 @@ func TestSharedToolsLeaveTheState(t *testing.T) {
 
 // Every answer is the one the call would have had by itself, in one process for all of them.
 func TestAnswersTogetherAreTheSame(t *testing.T) {
-	for house, files := range map[string]map[string][]byte{"detached-house": furnished(t), "terraced-house": contradicting(t), "hut": replanned(t)} {
+	for house, files := range map[string]map[string][]byte{"detached-house": furnished(t), "terraced-house": contradicting(t), "hut": replanned(t), "hillside": hillside(t)} {
 		t.Run(house, func(t *testing.T) { sameTogether(t, files) })
 	}
 }
@@ -242,6 +243,7 @@ func TestTheHousesHaveSomethingToSay(t *testing.T) {
 	}{
 		{contradicting(t), ToolCheck, `{}`, []string{"diese Wand neu messen, alle Teilstücke: Parlour, von Ecke 3 bis Ecke 4"}},
 		{furnished(t), ToolRead, cases[ToolRead][7], []string{`"joists"`, "Fichte"}},
+		{hillside(t), ToolRead, `{"part":"object","id":"e-hill-bank"}`, []string{`"percent":50`}},
 		{replanned(t), ToolRead, `{"part":"roof_layers"}`, []string{`"plan":{"effect":{`, `"work":"inside"`, `"material":"Holzfaser"`, `"recorded_material":"wood fibre"`}},
 		{replanned(t), ToolRead, `{"part":"roof"}`, []string{`"planned":true`, `"simple":true`}},
 		{furnished(t), ToolHeat, cases[ToolHeat][3], []string{"r-living/floor", "Alle Schichten zusammen wachsen"}},

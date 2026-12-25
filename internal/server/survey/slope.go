@@ -43,6 +43,7 @@ type SlopePage struct {
 	Floor    string        `json:"floor"` // the storey whose floor the heights count from
 	House    []plane.Ring  `json:"house"`
 	Boundary plane.Ring    `json:"boundary,omitempty"`
+	Plot     SlopeAbout    `json:"plot"`
 	Points   []SlopePoint  `json:"points"`
 	Areas    []SlopeArea   `json:"areas"`
 	Steps    []SlopeEdge   `json:"steps"`
@@ -82,7 +83,14 @@ type SlopeEdge struct {
 	Open   bool           `json:"open,omitempty"`   // its foot was not recorded
 	Level  bool           `json:"level,omitempty"`  // a garden wall with the same ground on both sides
 	Denied bool           `json:"denied,omitempty"` // that is said, but measured heights differ
-	Height *float64       `json:"height,omitempty"`
+	Height *float64       `json:"height,omitempty"` // halfway along
+	Ends   []SlopeEnd     `json:"ends,omitempty"`   // both ends of the top
+}
+
+// SlopeEnd is the height of a bank or wall at one end of its top.
+type SlopeEnd struct {
+	Point  string  `json:"point"` // its label
+	Height float64 `json:"height"`
 }
 
 // SlopeFlight is a flight of steps outside.
@@ -126,6 +134,8 @@ type SlopeArgs struct {
 	Away    float64  `json:"away,omitempty"`
 	Down    float64  `json:"down,omitempty"`
 	DownTo  *float64 `json:"down_to,omitempty"` // at To, when it differs
+	Lower   bool     `json:"lower,omitempty"`   // From and To are the lower edge
+	Pitch   string   `json:"pitch,omitempty"`   // 35 % or 20°, of a bank: Away or Down is missing then and gets computed
 	Planned bool     `json:"planned,omitempty"`
 	Area    string   `json:"area,omitempty"`
 	Percent float64  `json:"percent,omitempty"`
@@ -138,6 +148,9 @@ type SlopeArgs struct {
 	Count    *float64 `json:"count,omitempty"`
 	Water    string   `json:"water,omitempty"` // SlopeShaft: waste, rain or any
 	Above    *float64 `json:"above,omitempty"` // of a cover above the ground
+	// Points are the names of the corners for SlopePlot, one after the other.
+	Points []string    `json:"points,omitempty"`
+	Rough  *SlopeGuess `json:"rough,omitempty"`
 }
 
 var slopedAreas = []string{"site:driveway", "site:path", "site:terrace", geometry.ParkingType}
@@ -172,6 +185,9 @@ func (j *job) slopePage(now *state) (*Result, error) {
 		if now.b.Outside(p.ID) && p.X != nil && p.Y != nil {
 			add(p.ID, places.Label(p.ID), geometry.Point2{*p.X, *p.Y}, false)
 		}
+	}
+	if err := j.slopeAbout(now, &page, places); err != nil {
+		return nil, err
 	}
 	j.slopeShafts(now, &page, names, places, heights)
 	if g.Site == nil {
@@ -231,6 +247,10 @@ func (j *job) slopePage(now *state) (*Result, error) {
 		e.Denied = e.Level && !counts
 		if height != nil {
 			e.Height = height.Value
+			drops := geometry.Drops(top, foot)
+			for i, id := range []string{entry.Line[0], entry.Line[len(entry.Line)-1]} {
+				e.Ends = append(e.Ends, SlopeEnd{harmlessText(places.Label(id)), math.Round(drops[i].Height)})
+			}
 		}
 		page.Steps = append(page.Steps, e)
 	}
@@ -397,9 +417,7 @@ func (j *job) slopeWrite(ctx context.Context, now *state) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	measure := func(mm float64) furniture.Measure {
-		return furniture.Measure{Value: mm, Estimated: a.Source == "assumption"}
-	}
+	measure := a.measure
 	id := ""
 	switch a.Do {
 	case SlopeGround:
@@ -408,15 +426,7 @@ func (j *job) slopeWrite(ctx context.Context, now *state) (*Result, error) {
 		}
 		_, err = change.Ground(a.Point, measure(*a.Below))
 	case SlopeStep:
-		s := plot.Step{Kind: a.Kind, Name: a.Name, From: a.From, To: a.To, Away: measure(a.Away), Down: [2]furniture.Measure{measure(a.Down), measure(a.Down)}, Planned: a.Planned}
-		if a.DownTo != nil {
-			s.Down[1] = measure(*a.DownTo)
-		}
-		if s.Left, err = houseIsLeft(now.result.Geometry, change.Places, a.From, a.To); err != nil {
-			return nil, err
-		}
-		s.Left = s.Left == a.House
-		id, err = change.Step(s)
+		id, _, err = addStep(change, now, &a)
 	case SlopeFall:
 		var height *float64
 		if a.Below != nil {
@@ -449,6 +459,10 @@ func (j *job) slopeWrite(ctx context.Context, now *state) (*Result, error) {
 			return nil, fault.New(fault.Usage, "above", "the height is missing")
 		}
 		err = change.Cover(a.Area, measure(*a.Above))
+	case SlopePlot:
+		err = writePlot(change, now, &a)
+	case SlopeRough:
+		err = writeRough(change, &a)
 	default:
 		return nil, fault.New(fault.Usage, "do", "unknown action")
 	}
@@ -470,6 +484,11 @@ func (j *job) slopeWrite(ctx context.Context, now *state) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	if a.Do == SlopePlot {
+		if err := crossed(after); err != nil {
+			return nil, err
+		}
+	}
 	if a.Do == SlopeStairs {
 		if err := stairsRise(after.b, after.result.Geometry, id); err != nil {
 			return nil, err
@@ -477,10 +496,10 @@ func (j *job) slopeWrite(ctx context.Context, now *state) (*Result, error) {
 	}
 	if id != "" && a.Do == SlopeStep {
 		house, _ := plot.House(after.result.Geometry)
-		foot := after.b.Element(id).Foot
+		foot := append(slices.Clone(after.b.Element(id).Foot), after.b.Element(id).Line...)
 		for _, p := range after.result.Geometry.Points {
 			if slices.Contains(foot, p.ID) && p.X != nil && p.Y != nil && slices.ContainsFunc(house, func(r plane.Ring) bool { return r.Contains(plane.P2{*p.X, *p.Y}) }) {
-				return nil, fault.New(fault.Usage, a.From, "the foot would lie in the house: check the distance and which side is lower")
+				return nil, fault.New(fault.Usage, a.From, "the other edge would lie in the house: check the distance and which side is lower")
 			}
 		}
 	}
@@ -493,7 +512,7 @@ func (j *job) slopeWrite(ctx context.Context, now *state) (*Result, error) {
 		if id != "" && slices.Contains(f.Objects, id) {
 			switch f.Rule {
 			case "step_height_missing":
-				return nil, fault.New(fault.Usage, a.From, "enter the height of the ground at both ends of the upper edge first")
+				return nil, fault.New(fault.Usage, a.From, "enter the height of the ground at both ends of this edge first")
 			case "step_impossible":
 				return nil, fault.New(fault.Usage, a.From, "this wall or bank would cross another one, or its foot would not lie below it")
 			}

@@ -5,7 +5,7 @@ import { openingParts } from '../geometry/opening.ts';
 import { dashes, pushGutter, pushTube } from '../geometry/tube.ts';
 import { foundShape, pieces } from './found.ts';
 import { type Entity, inGarden, inRing, type Model } from '../model.ts';
-import { groundBeside, runsOf, terrainAt } from '../ground.ts';
+import { bentRing, closedSides, groundAndStrip, groundBeside, groundEnds, outwards, runsOf, terrainAt } from '../ground.ts';
 import { GUTTER, RAIN_PIPE } from '../water.ts';
 import type { PartInput, Role } from './batch.ts';
 import { BELOW_FLOOR, Covered } from './covered.ts';
@@ -520,8 +520,29 @@ export function buildParts(model: Model): PartInput[] {
     const typeColor = (type: string) => geo.types[type]?.color ?? 'element';
     const whole = entity(site.id);
     const terrain = emptyMesh();
-    for (const f of site.terrain.facets) pushRing(terrain, f);
+    const { own, strip } = groundAndStrip(site);
+    for (const f of own) pushRing(terrain, f);
     parts.push({ entity: whole, role: 'ground', color: 'terrain', mesh: terrain, edges: site.boundary ? ringEdges(shift(site.boundary.edge ?? site.boundary.ring, 25)) : [], dashed: !!site.boundary && !site.boundary.determined, ...outside });
+
+    if (strip.length) {
+      const around = emptyMesh();
+      for (const f of strip) pushRing(around, f);
+      parts.push({ entity: whole, role: 'beyond', color: 'beyond', mesh: around, ...outside });
+    }
+    // A cellar next to where the ground ends would hang in the air below it: the ground is closed at its sides.
+    const ends = groundEnds(site);
+    const closed = closedSides(model, ends);
+    if (closed) {
+      const { down } = closed;
+      const sides = emptyMesh();
+      const apart = strip.length ? 0 : closed.apart; // the strip itself is far enough out
+      ends.forEach(([p, q], i) => {
+        const [a, b] = [outwards(ends[(i + ends.length - 1) % ends.length][0], p, q, apart), outwards(p, q, ends[(i + 1) % ends.length][1], apart)];
+        pushRing(sides, [[a[0], a[1], down], [b[0], b[1], down], b, a], 0.88); // darker, so that the strip above stays to be seen in a shadow
+        if (apart) pushRing(sides, [a, b, q, p]);
+      });
+      parts.push({ entity: whole, role: 'beyond', color: 'beyond', mesh: sides, when: 'whole', ...outside });
+    }
 
     // Where the house stands, for the plot shown alone.
     const ground = geo.building.ground?.value ?? 0;
@@ -552,7 +573,7 @@ export function buildParts(model: Model): PartInput[] {
       const e = entity(a.id);
       const mesh = emptyMesh();
       for (const f of a.facets) pushRing(mesh, shift(f, 15)); // clear of the terrain
-      parts.push({ entity: e, role: 'area', color: typeColor(a.type), mesh, edges: ringEdges(shift(a.ring, 20)), dashed: dashedOf(e), ...outside });
+      parts.push({ entity: e, role: 'area', color: typeColor(a.type), mesh, edges: ringEdges(shift(bentRing(a.ring, a.facets), 20)), dashed: dashedOf(e), ...outside });
       if (a.solids?.length) solidsPart(e, 'object', typeColor(a.type), a.solids, a.solids.map(() => 0), outside);
       if (!a.marks || a.solids?.length) continue;
       const paint = emptyMesh();

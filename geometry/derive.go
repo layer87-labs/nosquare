@@ -202,7 +202,7 @@ func (w *work) sigma(points ...string) float64 {
 		if s == w.plan {
 			worst = max(worst, s.Sigma(p))
 		} else {
-			worst = max(worst, math.Hypot(s.Sigma(p), w.plot.base))
+			worst = max(worst, math.Hypot(s.Sigma(p), w.plot.base), w.plot.rough[p])
 		}
 	}
 	return worst
@@ -524,7 +524,7 @@ func (w *work) summary() {
 	b, g := w.b, w.out
 	g.Format, g.Version = nosquare.GeometryFormat, nosquare.GeometryVersion
 	switch { // without anything new in it the file stays as it was
-	case g.joists():
+	case g.joists(), g.Site != nil && g.Site.Terrain.Outline != nil:
 	case g.news():
 		g.Version = "1.8"
 	default:
@@ -633,6 +633,11 @@ func (w *work) point(p *building.Point) *Point {
 		}
 		if w.plot != nil && result.X != nil && w.b.Outside(p.ID) {
 			result.Z = pointer(w.terrainZ(w.xy[p.ID]))
+		}
+	}
+	if w.plot != nil {
+		if z, ok := w.plot.terrain[p.ID]; ok {
+			result.Ground = pointer(quantity(z, w.plot.sigmas[p.ID], w.plot.levels[p.ID]))
 		}
 	}
 	if room != "" {

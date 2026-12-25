@@ -213,7 +213,7 @@ details[open] > summary + * { margin-top: 14px; }
 a.line { text-decoration: none; }
 a.line:hover { background: var(--hover); }
 a.line[aria-current=true] { border-color: var(--accent); background: var(--hover); }
-.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; overflow-wrap: anywhere; }
+.facts { display: grid; grid-template-columns: fit-content(50%) minmax(0, 1fr); gap: 6px 14px; margin: 0; overflow-wrap: anywhere; }
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; }
 

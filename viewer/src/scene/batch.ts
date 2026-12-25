@@ -5,7 +5,7 @@ import type { Entity } from '../model.ts';
 
 export type Role =
   | 'wall' | 'slab' | 'floor' | 'ceiling' | 'roof' | 'stair' | 'element' | 'frame' | 'leaf-open' | 'leaf-closed' | 'glass' | 'node' | 'tube' | 'heated' | 'pattern' | 'void' | 'gutter' | 'shutter' | 'curtain'
-  | 'ground' | 'area' | 'barrier' | 'object' | 'trench' | 'coverage' | 'footprint' | 'found';
+  | 'ground' | 'beyond' | 'area' | 'barrier' | 'object' | 'trench' | 'coverage' | 'footprint' | 'found';
 
 /** One drawable piece of an object. All parts share one vertex buffer; colour and visibility change per part. */
 export interface Part {
@@ -20,8 +20,8 @@ export interface Part {
   /** Construction state of this part; a planned ceiling layer differs from its room. */
   state: string;
   solids: Solid[];
-  /** Drawn only when its neighbours are faded or hidden ('apart') a storey stands alone ('storey') or the building is cut ('cut') or only the structure is shown ('bones'). */
-  when?: 'apart' | 'storey' | 'cut' | 'bones';
+  /** Drawn only when its neighbours are faded or hidden ('apart') a storey stands alone ('storey') or the building is cut ('cut') or only the structure is shown ('bones'), or as long as nothing is cut ('whole'). */
+  when?: 'apart' | 'storey' | 'cut' | 'bones' | 'whole';
   /** Row and column of one planned solar panel. */
   panel?: string;
   /** The cross on a panel that loses much sun. */

@@ -82,6 +82,9 @@ type Terrain struct {
 	// AtHouse is true when the ground was measured at a corner of the house and is known at the others too. Without it only
 	// the one height of the building says anything about the ground at the walls.
 	AtHouse bool `json:"at_house,omitempty"`
+	// Outline goes around everything that has a place, when the boundary is not known. The facets outside it are a strip
+	// that belongs to nothing: it only carries on the heights of the edge beside it.
+	Outline []Point3 `json:"outline,omitempty"`
 }
 
 // Ground says how deep something lies outside. Without a Depth nobody knows.
