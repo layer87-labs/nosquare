@@ -833,7 +833,7 @@ func (d *drawer) openings(storey *Storey) {
 	}
 }
 
-// shutters asks for the measures outside, only at the windows that have a shutter or are to get one.
+// shutters asks for the measures outside, only at the windows that are to get a shutter.
 func (d *drawer) shutters(storey *Storey) {
 	const columns = 5
 	left, first := pageWidth-2*margin-columns*cellW, true
