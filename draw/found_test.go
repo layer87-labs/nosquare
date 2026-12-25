@@ -562,7 +562,7 @@ func TestALineOverTheCeilingOfTheRoomBehind(t *testing.T) {
 // Threat: a cable above the ceiling is not mentioned upstairs, because nobody has measured how high its storey lies.
 func TestALineAboveTheCeilingWhenAHeightIsMissing(t *testing.T) {
 	for _, missing := range []bool{false, true} {
-		for height, above := range map[float64]bool{300: false, 4100: true, -300: true, -1500: true} {
+		for height, above := range map[float64]bool{300: false, 4100: true, -300: false, -1500: false} {
 			h := houses.Example(t, "office")
 			if missing { // of the storey in the middle; the one above it is known from the ground floor
 				h = houses.WithoutHeight(t, "office", "s-level-1")
@@ -580,6 +580,9 @@ func TestALineAboveTheCeilingWhenAHeightIsMissing(t *testing.T) {
 			}
 			want := missing && above
 			if slices.Contains(named, "r-lift-w-2") != want || slices.Contains(named, "r-lift-w-1") || slices.Contains(named, "r-north-1-2") {
+				t.Errorf("height missing %v, %v mm: %q", missing, height, named)
+			}
+			if height < 0 && slices.Contains(named, "r-lift-w-0") != missing { // below the floor: nothing above, but the storey below
 				t.Errorf("height missing %v, %v mm: %q", missing, height, named)
 			}
 			m := modelOf(t, r.Geometry, "en", 0)
@@ -693,6 +696,14 @@ func TestALineBelowTheFloorIsInTheStoreyBelow(t *testing.T) {
 				t.Errorf("%s: %s names %v", name, room, got)
 			}
 		}
+	}
+	// Threat: the floor of a room lies a little below that of its storey, and that is taken for the next storey.
+	low := seenAt(t, "terraced-house", "r-studio", [2]string{"p-studio-1", "p-studio-2"}, -150, 300)
+	if room := low.room["r-bedroom"]; low.wallsOf(room)[0].zero >= *low.storey[room.Storey].Elevation.Value {
+		t.Fatal("the floor of the bedroom is not below that of its storey any more")
+	}
+	if got := low.FoundIn("r-bedroom"); !slices.Equal(got, []int{1}) {
+		t.Errorf("between the ceiling and the floor above: %v", got)
 	}
 	// the example of the issue
 	for _, height := range []float64{-300, -800, -1500, -2000} {

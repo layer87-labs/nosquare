@@ -399,9 +399,13 @@ func (w *roomWall) top(x, y *geometry.FoundPoint) float64 {
 	if !underFloor(x, y) || own == nil || own.Elevation.Value == nil || *own.Elevation.Value <= w.zero {
 		return top
 	}
+	floor := w.zero // of the room; it can lie below that of its storey
+	if s := w.m.storey[w.room.Storey]; s != nil && s.Elevation.Value != nil {
+		floor = max(floor, *s.Elevation.Value)
+	}
 	next := *own.Elevation.Value
 	for _, s := range w.m.storey {
-		if s.Elevation.Value != nil && *s.Elevation.Value > w.zero {
+		if s.Elevation.Value != nil && *s.Elevation.Value > floor {
 			next = min(next, *s.Elevation.Value)
 		}
 	}
