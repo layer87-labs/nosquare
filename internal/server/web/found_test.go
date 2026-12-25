@@ -5,6 +5,10 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/internal/server/survey"
+	"github.com/layer87-labs/nosquare/internal/server/web"
 )
 
 func TestFoundLinePage(t *testing.T) {
@@ -106,5 +110,16 @@ func TestAnAIRecordsAFoundLine(t *testing.T) {
 	a = ai.must("write_found_line", remove)
 	if at(a, "result.applied") != true || strings.Contains(fmt.Sprint(ai.must("found_lines", map[string]any{"building_id": house})), "brass") {
 		t.Error(a)
+	}
+}
+
+func TestFoundLineSaysWhenAHeightIsMissing(t *testing.T) {
+	for language, words := range map[string]string{"en": "the height of a storey is missing", "de": "die Höhe eines Geschosses fehlt"} {
+		for _, unknown := range []bool{false, true} {
+			text := web.View{Language: language}.FoundLine(survey.FoundLine{Found: &building.Found{Kind: "cable", Live: "unknown"}, OtherStoreys: unknown})
+			if strings.Contains(text.Details, words) != unknown {
+				t.Errorf("%s, %v: %q", language, unknown, text.Details)
+			}
+		}
 	}
 }

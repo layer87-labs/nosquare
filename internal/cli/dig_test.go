@@ -108,3 +108,41 @@ func TestDigNamesFoundLines(t *testing.T) {
 		t.Errorf("%d\n%s%s", code, out.String(), errs.String())
 	}
 }
+
+// The list of found lines says so when nobody can tell whether a line above the ceiling runs through another storey.
+func TestFoundListWhenAHeightIsMissing(t *testing.T) {
+	root := house(t, "detached-house")
+	found := `found:
+  - {id: "found-1", kind: "cable", live: "unknown", spots: [{room: "r-hall", edge: ["p-hall-2", "p-hall-3"], anchor: "p-hall-2", along: 1500, height: 3200}]}
+`
+	if err := os.WriteFile(filepath.Join(root, "model/found.yaml"), []byte(found), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, missing := range []bool{false, true} {
+		if missing {
+			files, _ := filepath.Glob(filepath.Join(root, "observations/*.jsonl"))
+			for _, name := range files {
+				data, err := os.ReadFile(name)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var kept []string
+				for _, row := range strings.SplitAfter(string(data), "\n") {
+					if !strings.Contains(row, `"to": "s-upper"`) {
+						kept = append(kept, row)
+					}
+				}
+				if err := os.WriteFile(name, []byte(strings.Join(kept, "")), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		for lang, words := range map[string]string{"en": "the height of a storey is missing", "de": "die Höhe eines Geschosses fehlt"} {
+			var out, errs strings.Builder
+			code := Main(t.Context(), []string{"found", "list", root, "--lang", lang}, Streams{In: strings.NewReader(""), Out: &out, Err: &errs})
+			if code != 0 || strings.Contains(out.String(), words) != missing {
+				t.Errorf("height missing %v: %d\n%s%s", missing, code, out.String(), errs.String())
+			}
+		}
+	}
+}

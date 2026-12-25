@@ -136,6 +136,9 @@ func (v View) FoundLine(l survey.FoundLine) foundText {
 	if l.ToName != "" {
 		leads = append(leads, i18n.T(v.Language, "found.leads_to", "name", l.ToName))
 	}
+	if l.OtherStoreys {
+		details = append(details, i18n.T(v.Language, "found.other_storeys"))
+	}
 	if l.OpenEnds > 0 {
 		leads = append(leads, i18n.T(v.Language, "found.open_ends", "count", strconv.Itoa(l.OpenEnds)))
 	}

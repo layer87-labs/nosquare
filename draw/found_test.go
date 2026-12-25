@@ -557,3 +557,37 @@ func TestALineOverTheCeilingOfTheRoomBehind(t *testing.T) {
 		t.Errorf("%d labels, %v", drawn, m.FoundIn("r-utility"))
 	}
 }
+
+// Threat: a cable above the ceiling is not mentioned upstairs, because nobody has measured how high its storey lies.
+func TestALineAboveTheCeilingWhenAHeightIsMissing(t *testing.T) {
+	for _, missing := range []bool{false, true} {
+		for height, above := range map[float64]bool{300: false, 4100: true} {
+			h := houses.Example(t, "office")
+			if missing { // of the storey in the middle; the one above it is known from the ground floor
+				h = houses.WithoutHeight(t, "office", "s-level-1")
+				h.DropLines("observations/plan.jsonl", `"to": "s-level-2"`)
+				h.Add(houses.Row{"kind": "level_transfer", "from": "s-level-0", "to": "s-level-2", "value": 7600})
+			}
+			b, r := h.Derive()
+			along := 4000.0
+			b.Found = []*building.Found{{ID: "found-1", Kind: "cable", Live: "unknown", Spots: []building.Spot{{Room: "r-corridor-s-1",
+				Edge: []string{"p-corridor-s-1-4", "p-corridor-s-1-3"}, Anchor: "p-corridor-s-1-4", Along: &along, Height: &height}}}}
+			board.Attach(b, r)
+			var named []string
+			for _, f := range r.Geometry.FoundOver {
+				named = append(named, f.Room)
+			}
+			want := missing && above
+			if slices.Contains(named, "r-lift-w-2") != want || slices.Contains(named, "r-lift-w-1") || slices.Contains(named, "r-north-1-2") {
+				t.Errorf("height missing %v, %v mm: %q", missing, height, named)
+			}
+			m := modelOf(t, r.Geometry, "en", 0)
+			for _, room := range []string{"r-lift-w-2", ""} { // the sheet of the room and the floor plan
+				notes := strings.Join(m.lostLines("s-level-2", room), " ")
+				if strings.Contains(notes, "the height of a storey is missing") != want {
+					t.Errorf("height missing %v, %v mm: %q", missing, height, notes)
+				}
+			}
+		}
+	}
+}

@@ -564,6 +564,7 @@
   "found.on_circuit": "gehört zu {name}",
   "found.comes_from": "kommt von {name}",
   "found.leads_to": "führt zu {name}",
+  "found.other_storeys": "Sie liegt über der Decke. Ob sie auch durch ein anderes Geschoss läuft, lässt sich nicht sagen, weil die Höhe eines Geschosses fehlt.",
   "found.open_ends": "unbekannte Enden: {count}",
   "found.note": "Notiz",
   "found.remove": "Entfernen",

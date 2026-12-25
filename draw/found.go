@@ -237,7 +237,22 @@ func (m *Model) lostLines(storey, room string) []string {
 			add(f.Number, f.RoomName)
 		}
 	}
-	return m.warning("found_lost", lines)
+	return append(m.warning("found_lost", lines), m.overCeilings(storey, room)...)
+}
+
+// overCeilings is the note about lines above the ceiling of another storey that may reach this one, or one of its rooms:
+// the height of a storey is missing, so nobody can tell.
+func (m *Model) overCeilings(storey, room string) []string {
+	var lines []string
+	for _, f := range m.g.FoundOver {
+		if r := m.room[f.Room]; r == nil || r.Storey != storey || room != "" && r.ID != room {
+			continue
+		}
+		if line := m.t.word["found"] + " " + strconv.Itoa(f.Number) + " (" + f.RoomName + ")"; !slices.Contains(lines, line) {
+			lines = append(lines, line)
+		}
+	}
+	return m.warning("found_over", lines)
 }
 
 // foundElsewhere is the note on a drawing that does not show the found lines of its storey.

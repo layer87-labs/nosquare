@@ -57,6 +57,9 @@ type Geometry struct {
 	FoundUnplaced []FoundUnplaced `json:"found_unplaced,omitempty"`
 	// FoundBehind are the rooms on the other side of the walls these lines may be in: people drill there as well.
 	FoundBehind []FoundBehind `json:"found_behind,omitempty"`
+	// FoundOver are rooms of other storeys that a line seen above a ceiling may reach. Nobody can tell, because the height
+	// of one of the two storeys is not known.
+	FoundOver []FoundBehind `json:"found_over,omitempty"`
 
 	Types     map[string]registry.Description         `json:"types"`
 	Materials map[string]registry.MaterialDescription `json:"materials"`
@@ -596,7 +599,7 @@ type FoundUnplaced struct {
 	RoomName string `json:"room_name"`
 }
 
-// FoundBehind says that a line of FoundUnplaced may lie in a wall of another room, seen from its other side.
+// FoundBehind says that a line may lie in a wall of another room than the one it was found in.
 type FoundBehind struct {
 	Room     string `json:"room"`
 	Number   int    `json:"number"`

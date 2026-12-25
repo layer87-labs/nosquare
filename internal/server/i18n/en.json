@@ -564,6 +564,7 @@
   "found.on_circuit": "belongs to {name}",
   "found.comes_from": "comes from {name}",
   "found.leads_to": "leads to {name}",
+  "found.other_storeys": "It lies above the ceiling. Whether it also runs through another storey nobody can tell, because the height of a storey is missing.",
   "found.open_ends": "ends not known: {count}",
   "found.note": "Note",
   "found.remove": "Take it out",

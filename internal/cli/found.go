@@ -12,6 +12,7 @@ import (
 	"github.com/layer87-labs/nosquare/board"
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/fault"
+	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/i18n"
 	"github.com/layer87-labs/nosquare/survey"
 )
@@ -221,6 +222,7 @@ func foundListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string) (
 		lines := []line{}
 		out := result{next: "nosquare found set <number> --circuit <name>"}
 		locate := board.NewLocator(d.b, d.r)
+		board.Attach(d.b, d.r)
 		for _, f := range d.b.Found {
 			lines = append(lines, line{f, f.OpenEnds(), locate(f)})
 			head := []string{i18n.T(a.lang, f.Kind), f.Look, f.Color, f.Size, said(f, a.lang)}
@@ -231,6 +233,9 @@ func foundListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string) (
 			}
 			if f.Guess != "" {
 				out.lines = append(out.lines, "     "+a.t("guess: %s", f.Guess))
+			}
+			if slices.ContainsFunc(d.r.Geometry.FoundOver, func(x geometry.FoundBehind) bool { return x.Number == f.Number() }) {
+				out.lines = append(out.lines, "     "+a.t("above the ceiling; whether it also runs through another storey nobody can tell, because the height of a storey is missing"))
 			}
 			if n := f.OpenEnds(); n > 0 {
 				out.lines = append(out.lines, "     "+a.t("%d end(s) not known", n))

@@ -1,12 +1,14 @@
 package board
 
 import (
+	"maps"
 	"math"
 	"slices"
 	"strings"
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/plane"
 	"github.com/layer87-labs/nosquare/observation"
 )
 
@@ -85,6 +87,7 @@ func Attach(b *building.Building, r *geometry.Result) { AttachIn(b.Config.Locale
 // AttachIn is Attach with the names of rooms in one language, as far as they have one.
 func AttachIn(language string, b *building.Building, r *geometry.Result) {
 	r.Geometry.Found, r.Geometry.FoundUnplaced, r.Geometry.FoundBehind = overlay(language, b, r)
+	r.Geometry.FoundOver = overCeilings(language, b, r)
 }
 
 // overlay are the found lines with their places, the places that cannot be worked out, and the rooms behind their walls.
@@ -206,6 +209,80 @@ func overlay(language string, b *building.Building, g *geometry.Result) (result 
 		}
 	}
 	return result, unplaced, across
+}
+
+const (
+	nearRoom  = 500.0 // mm in plan from a room: what lies there may be in its walls
+	lineSteps = 250.0 // mm between the places at which a piece of a line is looked at
+)
+
+// overCeilings are the rooms of other storeys at a line that was seen above the ceiling of its own, when the height of one
+// of the two storeys is missing. With both heights a drawing knows whether the line is in the walls there.
+func overCeilings(language string, b *building.Building, g *geometry.Result) []geometry.FoundBehind {
+	level := map[string]bool{}
+	for _, s := range g.Geometry.Storeys {
+		level[s.ID] = s.Elevation.Value != nil
+	}
+	if len(b.Found) == 0 || !slices.ContainsFunc(b.Storeys, func(s *building.Storey) bool { return !level[s.ID] }) {
+		return nil
+	}
+	rooms, storeyOf := map[string]*geometry.Room{}, map[string]string{}
+	for _, r := range g.Geometry.Rooms {
+		rooms[r.ID] = r
+	}
+	for _, s := range b.Storeys {
+		for _, r := range s.Rooms {
+			storeyOf[r.ID] = s.ID
+		}
+	}
+	over := func(s building.Spot) bool {
+		top := 2500.0
+		if r := rooms[s.Room]; r != nil && r.ClearHeight.Max > 0 {
+			top = r.ClearHeight.Max
+		}
+		return s.Room != "" && s.Height != nil && *s.Height > top
+	}
+	var result []geometry.FoundBehind
+	locate := NewLocator(b, g)
+	for _, f := range b.Found {
+		places := map[string][]plane.P2{} // in plan, by the room from which they were seen
+		found := locate(f)
+		for i, place := range found {
+			spot, at := f.Spots[place.Spot], place.Point.Plan()
+			if over(spot) {
+				places[spot.Room] = append(places[spot.Room], at)
+			}
+			if i+1 == len(found) || found[i+1].Spot != place.Spot+1 {
+				continue
+			}
+			if next := f.Spots[place.Spot+1]; sameWall(spot, next) && (over(spot) || over(next)) {
+				to := found[i+1].Point.Plan()
+				for d := lineSteps; d < plane.Dist(at, to); d += lineSteps {
+					places[spot.Room] = append(places[spot.Room], at.Add(d, plane.Unit(at, to)))
+				}
+			}
+		}
+		for _, s := range b.Storeys {
+			for _, r := range s.Rooms {
+				for _, from := range slices.Sorted(maps.Keys(places)) {
+					if storeyOf[from] == s.ID || level[storeyOf[from]] && level[s.ID] {
+						continue
+					}
+					ring := plane.Ring(nil)
+					if there := rooms[r.ID]; there != nil {
+						ring = there.Polygon
+					}
+					if len(ring) < 3 || slices.ContainsFunc(places[from], func(p plane.P2) bool { // of a room without a place nobody can tell
+						_, off := ring.Nearest(p)
+						return off <= nearRoom || ring.Contains(p)
+					}) {
+						result = append(result, geometry.FoundBehind{Room: r.ID, Number: f.Number(), RoomName: name(b.Room(from).Named, language, from)})
+					}
+				}
+			}
+		}
+	}
+	return result
 }
 
 // RoomsAround are the rooms a line was found in and those behind the walls it was seen on, by what the model alone says.

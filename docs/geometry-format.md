@@ -120,7 +120,7 @@ An object that cannot be placed at all is left out; `derived/report.json` and `n
 | `systems` | one entry per network: `nodes`, `segments`, `controls` |
 | `site` | since 1.4: the plot around the house, see below; absent without one |
 | `grid` | named axes |
-| `found`, `found_unplaced`, `found_behind` | only in a geometry made for showing, never in `derived/geometry.json`: lines somebody came across with the places where they were seen, the ones whose place nobody has measured, and the rooms on the other side of their walls |
+| `found`, `found_unplaced`, `found_behind`, `found_over` | only in a geometry made for showing, never in `derived/geometry.json`: lines somebody came across with the places where they were seen, the ones whose place nobody has measured, the rooms on the other side of their walls, and the rooms of other storeys that a line above a ceiling may reach, which nobody can tell while the height of a storey is missing |
 | `objects` | since 1.3: shapes of free objects by key, shared by all elements that look the same |
 | `properties` | since 1.3: the registered properties that occur in `props`: names, kind, unit, the types they belong to (`for`), names of the values that occur |
 | `property_sources` | since 1.3: id -> key -> where a recorded property comes from |
