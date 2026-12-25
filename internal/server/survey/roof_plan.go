@@ -283,7 +283,7 @@ func (j *job) readPlan(ctx context.Context, now *state, e *building.Element, pag
 		Work:    map[string]string{RoofOutside: "inside", RoofInside: "outside"}[args.Stays]}
 	named := func(layers []RoofLayer) (list []RoofLayer) {
 		for _, l := range layers {
-			l.Material, l.Between = now.materialName(l.Material, lang), now.materialName(l.Between, lang)
+			now.name(&l, lang)
 			list = append(list, l)
 		}
 		return list
@@ -372,6 +372,7 @@ func (j *job) editPlan(ctx context.Context, now *state, args *LayersArgs) (*Resu
 		if l.Material == unknownLayers {
 			l.Material = ""
 		}
+		l.Recorded, l.RecordedBetween = "", "" // only for whoever reads them
 	}
 	if err := b.setPlan(e.ID, &kept); err != nil {
 		return nil, err
