@@ -18,13 +18,13 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"unicode"
 
 	"github.com/layer87-labs/nosquare"
 	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/internal/i18n"
 	"github.com/layer87-labs/nosquare/internal/server/survey"
+	"github.com/layer87-labs/nosquare/internal/visible"
 	"github.com/layer87-labs/nosquare/storage"
 )
 
@@ -289,15 +289,7 @@ func run(ctx context.Context, c command, args []string, streams Streams) int {
 func printable(lines []string) string {
 	clean := make([]string, len(lines))
 	for i, x := range lines {
-		clean[i] = strings.Map(func(r rune) rune {
-			switch {
-			case r == '\n' || r == '\u2028' || r == '\u2029':
-				return ' '
-			case r != '\t' && unicode.IsControl(r) || unicode.Is(unicode.Cf, r):
-				return -1
-			}
-			return r
-		}, x)
+		clean[i] = visible.Text(strings.NewReplacer("\n", " ", "\u2028", " ", "\u2029", " ").Replace(x), "\t")
 	}
 	return strings.Join(clean, "\n")
 }
