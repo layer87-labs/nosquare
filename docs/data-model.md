@@ -282,6 +282,8 @@ Every object with an id can carry properties. `registry/types/properties.yaml` l
 | `core.shutter_access` | the side the box opens to: `inside`, `outside` |
 | `core.shutter_drive`, `core.shutter_side` | `belt`, `crank`, `motor`; `left`, `right`, always seen from inside |
 | `core.shutter_state` | `existing` (also when nothing is said) or `planned` |
+| `core.shutter_motor`, `core.shutter_cable` | what somebody knows of the motor (torque, power) and its cable (type, cross-section), as it stands on the label, the cable or the data sheet. Nothing is computed from it, checked or completed. The list of what is planned repeats it as `given`, apart from `size` |
+| `core.shutter_motor_from` | where both come from: `label`, `data_sheet`, `told` |
 | `core.shutter_box_u_value` | from a data sheet; nothing uses it yet |
 
 A missing key means that nobody recorded it, which is something else than `none`. The measures are `dimension` observations of the window with their own parameters, so that they never change its size: `outside_width_top/mid/bottom`, `outside_height_left/right` (outside, from wall to wall, left and right as seen from outside), `reveal_depth_outside`, `room_above/left/right`, `shutter_box_height/depth/width`. They are what somebody measured and no order sizes: the program takes nothing off, and of several values it never takes the mean: a measured one counts before one from a plan, that before a guess, and of equals the last. A motor is a device `elec:shutter_motor`; its property `elec.shutter` names the window. A cable whose ends are known and whose way is not has `core.way_not_drawn`.

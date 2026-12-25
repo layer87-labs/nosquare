@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"flag"
 	"fmt"
@@ -37,7 +38,7 @@ func plannedListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string)
 			if r.Known {
 				length = fmt.Sprintf("%.2f m", r.Metres)
 			}
-			text := fmt.Sprintf("%s  %s %s  %s → %s  %s", r.ID, r.Kind, r.Size, r.From, r.To, length)
+			text := fmt.Sprintf("%s  %s %s  %s → %s  %s", r.ID, r.Kind, cmp.Or(r.Size, r.Given), r.From, r.To, length)
 			if r.Remark != "" {
 				text += " (" + r.Remark + ")"
 			}

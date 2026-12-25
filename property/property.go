@@ -14,6 +14,7 @@ import (
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/fault"
+	"github.com/layer87-labs/nosquare/internal/visible"
 	"github.com/layer87-labs/nosquare/observation"
 	"github.com/layer87-labs/nosquare/registry"
 )
@@ -40,7 +41,7 @@ func Key(r *registry.Registry, name string) (string, error) {
 // Read turns text into the value of a property. Empty text gives nil: not recorded.
 func Read(r *registry.Registry, key, text string) (any, error) {
 	text = strings.TrimSpace(text)
-	if text == "" {
+	if blank(text) {
 		return nil, nil
 	}
 	p, known := r.Property(key)
@@ -85,6 +86,19 @@ func Read(r *registry.Registry, key, text string) (any, error) {
 		return nil, fault.New(fault.Usage, key, "%q is neither yes nor no", text)
 	}
 	return text, nil
+}
+
+// Said is a value that is a text, and nothing when there is none or nobody could read anything in it.
+func Said(value any) string {
+	text, _ := value.(string)
+	if blank(text) {
+		return ""
+	}
+	return text
+}
+
+func blank(text string) bool {
+	return !strings.ContainsFunc(text, func(r rune) bool { return !visible.Blank(r) })
 }
 
 func is(c registry.Choice, text string) bool {

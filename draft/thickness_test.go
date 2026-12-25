@@ -133,8 +133,8 @@ func TestAWallMeasuredAtOneEndOnlyIsNotCalledMeasured(t *testing.T) {
 // Where a third wall joins, the face of the living room goes on behind it and is longer than the wall.
 func TestAWallMeasuredAtOneEndOnlyWithAJoint(t *testing.T) {
 	const bathWall, drawn115 = "w-living-bath", "at the other only the drawing says something: 115 mm"
-	joint := func(wall int) []byte {
-		s := string(twoRooms("a", "2026-03-02", wall, 300, 10))
+	joint := func(wall, sigma int) []byte {
+		s := string(twoRooms("a", "2026-03-02", wall, 300, sigma))
 		for _, x := range [][2]string{
 			{"marks: [S, K, N, O], values: [300, 4000, 300]", "marks: [S, K, P, Q, N, O], values: [300, 1900, 116, 1984, 300]"},
 			{"box: [C, K, D, N]}", "box: [C, K, D, P]}\n      - {id: bath, name: \"Bath\", box: [C, Q, D, N]}"},
@@ -149,6 +149,8 @@ func TestAWallMeasuredAtOneEndOnlyWithAJoint(t *testing.T) {
 		return []byte(s)
 	}
 	bath := func(value float64) string { return across(bathWall, "p-living-3", value, 3, "survey") }
+	stated := func(value, sigma float64) string { return across(innerWall, "p-living-3", value, sigma, "statement") }
+	const drawn205 = "205 mm"
 	const drawn365 = "at the other only the drawing says something: 365 mm"
 	for name, c := range map[string]struct {
 		drawn         int
@@ -156,21 +158,30 @@ func TestAWallMeasuredAtOneEndOnlyWithAJoint(t *testing.T) {
 		kitchen, bath string // what is found at the wall to that room
 		source        string // of the wall to the kitchen
 		atLeast, most float64
+		sigma         int // of the drawing, 10 when it is 0
 	}{
-		"at the corner":           {115, []string{tape("p-living-2", 235)}, drawn115, "", "plan", 50, 70},
-		"from the kitchen":        {115, []string{tape("p-kitchen-1", 235)}, drawn115, "", "plan", 50, 70},
-		"in the door":             {115, []string{tape("p-door-j1", 235)}, drawn115, "", "plan", 30, 45},
-		"at the joint":            {115, []string{tape("p-kitchen-4", 235)}, drawn115, "", "plan", 50, 70},
-		"at the joint, drawn 365": {365, []string{tape("p-kitchen-4", 235)}, "says something: 365 mm", "", "plan", 55, 75},
-		"corner and joint":        {115, []string{tape("p-kitchen-1", 235), tape("p-kitchen-4", 235)}, "", "", "survey", 1, 5},
-		"both walls, outside":     {115, []string{tape("p-living-2", 235), bath(235)}, drawn115, drawn115, "plan", 50, 70},
-		"both walls, drawn 365":   {365, []string{tape("p-living-2", 175), bath(175)}, drawn365, drawn365, "plan", 90, 100},
-		"only one is as drawn":    {365, []string{tape("p-living-2", 365), bath(115)}, "", drawn365, "survey", 1, 10},
-		"the drawing agrees":      {240, []string{tape("p-living-2", 235)}, "", "", "survey", 1, 10},
+		"at the corner":            {115, []string{tape("p-living-2", 235)}, drawn115, "", "plan", 50, 70, 0},
+		"from the kitchen":         {115, []string{tape("p-kitchen-1", 235)}, drawn115, "", "plan", 50, 70, 0},
+		"in the door":              {115, []string{tape("p-door-j1", 235)}, drawn115, "", "plan", 30, 45, 0},
+		"at the joint":             {115, []string{tape("p-kitchen-4", 235)}, drawn115, "", "plan", 50, 70, 0},
+		"at the joint, drawn 365":  {365, []string{tape("p-kitchen-4", 235)}, "says something: 365 mm", "", "plan", 55, 75, 0},
+		"corner and joint":         {115, []string{tape("p-kitchen-1", 235), tape("p-kitchen-4", 235)}, "", "", "survey", 1, 5, 0},
+		"both walls, outside":      {115, []string{tape("p-living-2", 235), bath(235)}, drawn115, drawn115, "plan", 50, 70, 0},
+		"both walls, drawn 365":    {365, []string{tape("p-living-2", 175), bath(175)}, drawn365, drawn365, "plan", 90, 100, 0},
+		"only one is as drawn":     {365, []string{tape("p-living-2", 365), bath(115)}, "", drawn365, "survey", 1, 10, 0},
+		"as stated":                {205, []string{tape("p-living-2", 240), stated(205, 10)}, drawn205, "", "assumed", 17, 30, 10},
+		"as stated, roughly":       {205, []string{tape("p-living-2", 240), stated(205, 20)}, drawn205, "", "assumed", 17, 30, 10},
+		"as stated, rough sheet":   {205, []string{tape("p-living-2", 240), stated(205, 20)}, drawn205, "", "assumed", 17, 30, 30},
+		"stated as measured":       {205, []string{tape("p-living-2", 240), stated(240, 20)}, "", "", "survey", 1, 10, 10},
+		"stated nearly so":         {205, []string{tape("p-living-2", 240), stated(235, 5)}, "", "", "survey", 1, 10, 30},
+		"stated, from the kitchen": {205, []string{tape("p-kitchen-1", 240), stated(205, 10)}, drawn205, "", "assumed", 17, 30, 10},
+		"stated, but measured":     {205, []string{tape("p-living-2", 240), tape("p-kitchen-4", 240), stated(205, 10)}, "", "", "survey", 1, 10, 10},
+		"stated, but diagonals":    {205, append(measuredRooms(0)[:5:5], tape("p-living-2", 240), length("p-living-1", "p-kitchen-4", math.Hypot(4240, 1900)), length("p-living-2", "p-kitchen-4", math.Hypot(240, 1900)), stated(205, 10)), "", "", "survey", 1, 10, 10},
+		"the drawing agrees":       {240, []string{tape("p-living-2", 235)}, "", "", "survey", 1, 10, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			store := house(t)
-			apply(t, store, joint(c.drawn), false)
+			apply(t, store, joint(c.drawn, cmp.Or(c.sigma, 10)), false)
 			var rows strings.Builder
 			for i, r := range c.rows {
 				fmt.Fprintf(&rows, "{\"id\": \"o-tape-%d\", %s}\n", i+1, r)
