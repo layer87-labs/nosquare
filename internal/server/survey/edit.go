@@ -62,7 +62,7 @@ type EditArgs struct {
 
 // Operation is one step.
 type Operation struct {
-	Op string `json:"op" jsonschema:"add, set, remove, place, arrange, set_properties, save_template, add_fixture or roof_layers"`
+	Op string `json:"op" jsonschema:"add, set, remove, place, arrange, set_properties, save_template, add_fixture, roof or roof_layers"`
 	// Kind is one of Kinds.
 	Kind    string         `json:"kind,omitempty" jsonschema:"building, storey, room, wall, opening, point, element, node, segment, control, system, build_up or axis"`
 	ID      string         `json:"id,omitempty" jsonschema:"object to change, or the name of a template"`
@@ -72,7 +72,8 @@ type Operation struct {
 	Source  string         `json:"source,omitempty" jsonschema:"set_properties: survey (seen or measured), plan, statement (somebody said so; default) or assumption"`
 	Arrange *Arrangement   `json:"arrange,omitempty" jsonschema:"arrange: stores what try_arrangement has shown, with the same room, pieces and without"`
 	Fixture *Fixture       `json:"fixture,omitempty" jsonschema:"add_fixture: a thing that stands against a wall, such as a chimney, a shelf or a kitchen unit"`
-	// RoofLayers stands alone, because it computes the whole building twice.
+	// Roof and RoofLayers stand alone, because each computes the whole building twice.
+	Roof       *RoofEdit   `json:"roof,omitempty" jsonschema:"roof: a gable, hipped, shed or flat roof over a house with four sides, made or changed as a whole from the measures that people know. Read read_model part=roof first; the only operation, without observations"`
 	RoofLayers *LayersEdit `json:"roof_layers,omitempty" jsonschema:"roof_layers: the layers of a roof, as the only operation and without observations; read_model part=roof_layers shows what is there, guide chapter roof how to ask"`
 }
 
@@ -100,6 +101,7 @@ type step struct {
 	Source           string
 	Fixture          *Fixture
 	Arrange          *Arrangement
+	Roof             *RoofEdit
 	RoofLayers       *LayersEdit `json:"roof_layers"`
 }
 
@@ -140,9 +142,12 @@ func (j *job) edit(ctx context.Context, now *state) (*Result, error) {
 	if len(args.Operations) == 0 && len(args.Observations) == 0 || len(args.Operations) > maxOperations {
 		return nil, fault.New(fault.Usage, "operations", "give 1 to %d operations", maxOperations)
 	}
-	if slices.ContainsFunc(args.Operations, func(s step) bool { return s.Op == "roof_layers" }) {
+	if i := slices.IndexFunc(args.Operations, func(s step) bool { return s.Op == "roof_layers" || s.Op == "roof" }); i >= 0 {
 		if len(args.Operations) > 1 || len(args.Observations) > 0 {
-			return nil, fault.New(fault.Usage, "operations", "roof_layers stands alone: no other operation and no observations in the same call")
+			return nil, fault.New(fault.Usage, "operations", "%s stands alone: no other operation and no observations in the same call", args.Operations[i].Op)
+		}
+		if args.Operations[0].Op == "roof" {
+			return j.editRoof(ctx, now, args.Operations[0].Roof)
 		}
 		return j.editLayers(ctx, now, args.Operations[0].RoofLayers)
 	}
@@ -304,7 +309,7 @@ func (e *editor) step(s step) error {
 		e.dirty[path] = true
 		return nil
 	}
-	return fault.New(fault.Usage, "", "op has to be add, set, remove, place, arrange, set_properties, save_template, add_fixture or roof_layers")
+	return fault.New(fault.Usage, "", "op has to be add, set, remove, place, arrange, set_properties, save_template, add_fixture, roof or roof_layers")
 }
 
 func (e *editor) set(kind, id string, values *canon.Node) error {
@@ -886,7 +891,7 @@ func same(a, b *canon.Node) bool {
 
 // ReadArgs name a part of the model.
 type ReadArgs struct {
-	Part   string `json:"part" jsonschema:"overview: storeys, rooms, systems, things, points of the plot; storey: every object of one storey; object: one object with its geometry and observations; observations: the rows, latest first; shutters: all windows with their shutters, measures and what is missing; roof_layers: what a roof is made of, with id one of several roofs, or roof/side for a side that is built differently; and for editing: objects: the templates of free objects, with id the source of one; properties: the known properties; schema: the format of a kind of object; types: registered types; guide: how a survey is done"`
+	Part   string `json:"part" jsonschema:"overview: storeys, rooms, systems, things, points of the plot; storey: every object of one storey; object: one object with its geometry and observations; observations: the rows, latest first; shutters: all windows with their shutters, measures and what is missing; roof: what a simple roof needs, and the one that is there, with id the storey whose outline it covers when covers asks for it; roof_layers: what a roof is made of, with id one of several roofs, or roof/side for a side that is built differently; and for editing: objects: the templates of free objects, with id the source of one; properties: the known properties; schema: the format of a kind of object; types: registered types; guide: how a survey is done"`
 	ID     string `json:"id,omitempty" jsonschema:"storey and object: its id; observations: only those about this object; schema: a kind such as opening, or observation; types: a category such as element or opening; guide: a chapter"`
 	Offset int    `json:"offset,omitempty" jsonschema:"continue at next_offset of the last answer"`
 }
@@ -919,6 +924,8 @@ func (j *job) read(ctx context.Context, now *state) (*Result, error) {
 		return j.object(ctx, now, args)
 	case "shutters":
 		return j.shutterPage(now, args.Offset)
+	case "roof":
+		return j.roofPart(now, args.ID)
 	case "roof_layers":
 		return j.layersPart(ctx, now, args.ID)
 	case "objects":

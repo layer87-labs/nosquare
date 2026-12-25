@@ -44,6 +44,10 @@ type layersData struct {
 	Sides    []layersSide
 	Address  string        // of the page, for its links
 	Figure   *layersFigure // the layers that are there, or before and after
+	Plan     *layersData   // the plan of the roof: its name, picture, facts and remarks
+	Clashes  []string      // what was recorded after the plan and what it would replace
+	Planning bool          // the form holds the plan, not what is built
+	CanPlan  bool          // what is shown could be kept as a plan
 }
 
 // layersSide is a side of the roof, or all that have the same layers.
@@ -56,6 +60,7 @@ type layersSide struct {
 type layersInput struct {
 	Roof, Side, Stays, Total, TotalFrom string
 	Layers                              []layerInput // from outside to inside
+	Plan                                bool         // it began with the plan of the roof
 }
 
 type layerInput struct{ ID, Kind, Material, Thickness, From, Between, Width, Spacing, RibsFrom string }
@@ -81,7 +86,7 @@ type layerRow struct {
 var layerSourceTexts = [][2]string{{"survey", "roof.source_survey"}, {"plan", "roof.source_plan"}, {"statement", "layers.source_statement"}, {"assumption", "roof.source_assumption"}}
 
 func readLayersInput(form url.Values) layersInput {
-	in := layersInput{Roof: line(form.Get("roof"), 100), Side: line(form.Get("side"), 100), Stays: line(form.Get("stays"), 20), Total: line(form.Get("total"), 20), TotalFrom: line(form.Get("total_from"), 20)}
+	in := layersInput{Roof: line(form.Get("roof"), 100), Side: line(form.Get("side"), 100), Stays: line(form.Get("stays"), 20), Total: line(form.Get("total"), 20), TotalFrom: line(form.Get("total_from"), 20), Plan: form.Get("plan") != ""}
 	at := func(name string, i int) string {
 		if values := form[name]; i < len(values) {
 			return clean(values[i], 1000) // long enough for what came with the files
@@ -126,6 +131,13 @@ func layersInputOf(page *survey.LayersPage, language string) layersInput {
 	return in
 }
 
+// planned is the page with the layers of the plan in place of those that are built, for the form.
+func planned(page *survey.LayersPage) *survey.LayersPage {
+	x := *page
+	x.Side, x.Layers, x.Total = page.Plan.Side, page.Plan.Layers, page.Plan.Total
+	return &x
+}
+
 func (l *layerInput) ribs() bool {
 	return slices.Contains([]string{"rafters", "battens", "counter_battens"}, l.Kind)
 }
@@ -144,6 +156,9 @@ func (in *layersInput) args(page *survey.LayersPage, language string) (a survey.
 		return &survey.RoofValue{Value: *v, Source: source}
 	}
 	a.Total = value(in.Total, in.TotalFrom)
+	if in.Plan && page.Plan != nil {
+		page = planned(page)
+	}
 	shown := layersInputOf(page, language)
 	for _, l := range slices.Backward(in.Layers) {
 		if l == (layerInput{}) {
@@ -211,7 +226,17 @@ func (s *Server) layersPage(w http.ResponseWriter, r *http.Request, c *call) err
 	if page.Roof == "" {
 		return redirect(w, r, "/buildings/"+b.ID+"/roof")
 	}
-	return s.showLayers(w, c, http.StatusOK, layersData{Building: b, Page: page, Input: layersInputOf(page, c.language), Saved: r.URL.Query().Get("saved") != ""}, nil)
+	in := layersInputOf(page, c.language)
+	if x := page.Plan; r.URL.Query().Get("plan") != "" && x != nil && len(x.Layers) > 0 && b.CanWrite() {
+		if x.Side != page.Side { // the form is about the side that the plan is about
+			if page, err = s.askLayers(r, c, b, survey.LayersPageArgs{Roof: page.Roof, Side: x.Side}); err != nil {
+				return err
+			}
+		}
+		in = layersInputOf(planned(page), c.language)
+		in.Stays, in.Plan = x.Stays, true
+	}
+	return s.showLayers(w, c, http.StatusOK, layersData{Building: b, Page: page, Input: in, Saved: r.URL.Query().Get("saved") != ""}, nil)
 }
 
 func (s *Server) askLayers(r *http.Request, c *call, b store.Building, args survey.LayersPageArgs) (*survey.LayersPage, error) {
@@ -261,12 +286,23 @@ func (s *Server) writeLayers(w http.ResponseWriter, r *http.Request, c *call) er
 		return s.showLayers(w, c, http.StatusOK, layersData{Building: b, Page: page, Input: in}, nil)
 	}
 	args, err := in.args(page, c.language)
-	if err == nil && do == "save" {
+	message := "layers.message"
+	switch do {
+	case "keep":
+		args.Plan, message = survey.PlanKeep, "layers.plan_message"
+	case "drop":
+		args, err, message = survey.LayersArgs{Roof: in.Roof, Plan: survey.PlanDrop}, nil, "layers.plan_dropped"
+	case "save":
+		if in.Plan {
+			args.Plan, message = survey.PlanDone, "layers.plan_done"
+		}
+	}
+	if err == nil && slices.Contains([]string{"save", "keep", "drop"}, do) {
 		var data []byte
 		if data, err = json.Marshal(args); err != nil {
 			return err
 		}
-		err = s.storeWritten(r, c, b, i18n.T(c.language, "layers.message"), survey.Tool{Name: survey.ToolLayersForm, Args: data, Confirmed: true, Via: "browser"}, false)
+		err = s.storeWritten(r, c, b, i18n.T(c.language, message), survey.Tool{Name: survey.ToolLayersForm, Args: data, Confirmed: true, Via: "browser"}, false)
 		if err == nil {
 			q := url.Values{"roof": {in.Roof}, "saved": {"1"}}
 			if in.Side != "" {
@@ -275,7 +311,10 @@ func (s *Server) writeLayers(w http.ResponseWriter, r *http.Request, c *call) er
 			return redirect(w, r, "/buildings/"+b.ID+"/roof/layers?"+q.Encode())
 		}
 	}
-	if err == nil {
+	if err == nil && do != "drop" {
+		if in.Plan {
+			args.Plan = survey.PlanDone // so that the page can say what the plan replaces
+		}
 		var tried *survey.LayersPage
 		if tried, err = s.askLayers(r, c, b, survey.LayersPageArgs{Draft: &args}); err == nil {
 			page = tried
@@ -319,6 +358,18 @@ func (d *layersData) present(language string) {
 	d.Form = d.Building.CanWrite() && !page.Shared
 	d.Today = thicknessText(page.Thick, v, t)
 	d.sides(t)
+	d.Planning = in.Plan
+	if page.Plan != nil && page.Effect == nil && !d.Planning {
+		d.Plan = d.plan(v, t)
+	}
+	if d.Planning && page.Plan != nil {
+		if page.Plan.Changed {
+			d.Notices = append(d.Notices, t("layers.plan_changed"))
+		}
+		if d.Clashes = d.clashes(page.Plan.Clashes, language, t); page.Effect != nil {
+			d.Clashes = d.clashes(page.Effect.Clashes, language, t)
+		}
+	}
 	if page.Like {
 		d.Notices = append(d.Notices, t("layers.like"))
 	}
@@ -385,6 +436,7 @@ func (d *layersData) present(language string) {
 					d.Remarks = append(d.Remarks, t("layers.like_total", "total", value))
 				}
 			}
+			d.CanPlan = in.Stays != "" && len(page.Layers) > 0 && len(after.Layers) > 0
 			f := drawLayers([]string{t("layers.before"), t("layers.after")}, [][]survey.RoofLayer{page.Layers, after.Layers}, page, language)
 			d.Figure = &f
 		}
@@ -392,6 +444,86 @@ func (d *layersData) present(language string) {
 		f := drawLayers([]string{""}, [][]survey.RoofLayer{page.Layers}, page, language)
 		d.Figure = &f
 	}
+}
+
+// plan is what the page says about the plan of the roof.
+func (d *layersData) plan(v View, t func(string, ...string) string) *layersData {
+	x := d.Page.Plan
+	page := *d.Page
+	if page.Side, page.Effect = x.Side, x.Effect; x.Side != d.Page.Side {
+		page.Layers = x.Today
+	}
+	p := &layersData{Building: d.Building, Page: &page, Problem: x.Problem}
+	p.Form = len(x.Layers) > 0 && d.Building.CanWrite()
+	name := map[string]string{survey.RoofOutside: "layers.inside", survey.RoofInside: "layers.outside"}[x.Stays]
+	if name != "" {
+		p.Kept = t(name)
+	}
+	if x.Side != "" {
+		p.Kept += " · " + t("layers.side", "side", x.Side)
+	}
+	p.Clashes = p.clashes(x.Clashes, v.Language, t)
+	if x.Changed {
+		p.Notices = append(p.Notices, t("layers.plan_changed"))
+	}
+	if x.Effect != nil {
+		p.effect(v, t)
+		f := drawLayers([]string{t("layers.before"), t("layers.after")}, [][]survey.RoofLayer{page.Layers, x.Layers}, &page, v.Language)
+		p.Figure = &f
+	}
+	return p
+}
+
+// clashes says what was recorded after the plan and is not what the plan has.
+func (d *layersData) clashes(list []survey.PlanClash, language string, t func(string, ...string) string) (lines []string) {
+	kind := func(id string) string {
+		for _, k := range d.Page.Kinds {
+			if k.ID == id {
+				return k.Name
+			}
+		}
+		return id
+	}
+	said := func(v *survey.RoofValue, text string) string {
+		var parts []string
+		if text != "" {
+			parts = append(parts, text)
+		}
+		if v != nil {
+			number, source := layerNumber(v, language)
+			for _, x := range layerSourceTexts {
+				if x[0] == source {
+					source = t(x[1])
+				}
+			}
+			parts = append(parts, number+"\u00a0mm ("+source+")")
+		}
+		if len(parts) == 0 {
+			return t("roof.unknown")
+		}
+		return strings.Join(parts, ", ")
+	}
+	what := map[string]string{"thickness": "layers.clash_thickness", "width": "layers.clash_width", "spacing": "layers.clash_spacing", "material": "layers.material", "between": "layers.between", "function": "layers.what"}
+	for _, c := range list {
+		if c.What == "function" {
+			c.Is, c.Then = kind(c.Is), kind(c.Then)
+		}
+		name := kind(c.Function)
+		if c.Layer == "" {
+			name = t(d.either("layers.clash_roof", "layers.clash_side"))
+		}
+		switch c.What {
+		case "new":
+			lines = append(lines, t("layers.clash_new", "layer", name, "today", said(c.Today, c.Is)))
+		case "gone":
+			lines = append(lines, t("layers.clash_gone", "layer", name, "planned", said(c.Planned, c.Then)))
+		case "order":
+			lines = append(lines, t("layers.clash_order"))
+		default:
+			lines = append(lines, t("layers.clash", "layer", name, "what", t(what[c.What]), "today", said(c.Today, c.Is), "planned", said(c.Planned, c.Then)))
+		}
+	}
+	return lines
 }
 
 // sides are the choices for a roof of which not everything is built in the same way.

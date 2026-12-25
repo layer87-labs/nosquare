@@ -1,0 +1,23 @@
+{{define "drawing"}}{{range .Paths}}<path class="{{.Class}}" d="{{.D}}"/>{{end}}{{range .Labels}}<text class="{{.Class}}" x="{{.X}}" y="{{.Y}}" font-size="{{.Size}}">{{.Text}}</text>{{end}}{{end}}
+{{define "remove"}}{{$d := .Data}}<form method="post" action="/buildings/{{$d.Building.ID}}/roof/window" data-busy="{{.T "todo.saving"}}"><input type="hidden" name="head" value="{{$d.Building.HeadID}}"><input type="hidden" name="window" value="{{$d.Window}}"><button class="btn danger" name="do" value="remove">{{.T "roofwindow.remove"}}</button></form>{{end}}
+{{define "main"}}{{$b := .Data.Building}}{{$d := .Data}}{{$roof := print "/buildings/" $b.ID "/roof"}}{{$address := print $roof "/window"}}<div class="column wide pile">
+<div class="head"><div><h1>{{$d.Title}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a> · <a href="{{$roof}}">{{.T "roof.title"}}</a></p></div></div>
+{{with $d.Problem}}<div class="notice bad" role="alert"><p>{{.}}</p></div>{{end}}
+{{if eq $d.Step "none"}}<section class="card empty"><p>{{.T "roofwindow.no_roof"}}</p><p><a class="btn primary" href="{{$roof}}">{{.T "roof.title"}}</a></p></section>
+{{else if eq $d.Step "fixed"}}<section class="card"><p>{{.T "roofwindow.fixed"}}</p><div class="pair">{{template "remove" .}}<a class="btn" href="{{$roof}}#windows">{{.T "upload.cancel"}}</a></div></section>
+{{else if eq $d.Step "place"}}<section class="card"><form method="get" action="{{$address}}" class="stack">
+<div><h2>{{.T "roofwindow.where"}}</h2>{{with $d.Above}}<div class="above"><svg class="roofside" viewBox="{{.Box}}" role="img" aria-label="{{$.T "roofwindow.above"}}">{{template "drawing" .}}</svg></div>{{end}}</div>
+{{with $d.Inside}}<fieldset><legend>{{$.T "roofwindow.inside"}}</legend><p class="hint">{{$.T "roofwindow.inside_about"}}</p><div class="options">{{range .}}<label><input type="radio" name="place" value="{{.Value}}" required> <span>{{.Name}}</span></label>{{end}}</div></fieldset>{{end}}
+{{with $d.Outside}}<fieldset><legend>{{$.T "roof.outside"}}</legend><p class="hint">{{$.T "roofwindow.outside_about"}}</p><div class="options">{{range .}}<label><input type="radio" name="place" value="{{.Value}}" required> <span>{{.Name}}</span></label>{{end}}</div></fieldset>{{end}}
+<div class="pair"><button class="btn primary">{{.T "rooms.next"}}</button><a class="btn" href="{{$roof}}">{{.T "upload.cancel"}}</a></div></form></section>
+{{else}}<section class="card"><h2>{{$d.Where}}</h2>{{if not $d.Window}}<p><a href="{{$address}}">{{.T "roofwindow.elsewhere"}}</a></p>{{end}}
+<form method="post" action="{{$address}}" class="stack" data-busy="{{.T "todo.saving"}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="window" value="{{$d.Window}}"><input type="hidden" name="place" value="{{$d.Place}}">
+<div><p>{{$d.About}}</p>{{with $d.Above}}<div class="above"><svg class="roofside" viewBox="{{.Box}}" role="img" aria-label="{{$.T "roofwindow.above"}}">{{template "drawing" .}}</svg></div>{{end}}</div>
+{{if $d.Short}}<div class="notice"><p>{{.T "roofwindow.short"}} <a href="{{$roof}}?change=1">{{.T "roofwindow.short_enter"}}</a></p></div>{{end}}
+<fieldset class="stack"><legend>{{.T "roof.measures"}}</legend>
+<svg class="section" viewBox="{{$d.Section.Box}}" role="img" aria-label="{{.T "roofwindow.sketch"}}">{{template "drawing" $d.Section}}</svg>
+{{range $d.Fields}}<div class="measure"><label><b>{{.Mark}}</b> {{.Label}}, cm <input name="{{.Name}}" value="{{.Value}}" inputmode="decimal" pattern="[0-9]+([.,][0-9]+)?" maxlength="10" required autocomplete="off"></label>{{with .Hint}}<p class="hint">{{.}}</p>{{end}}</div>{{end}}
+<label>{{.T "roofwindow.source"}} <select name="source" required><option value="">{{.T "roof.source_choose"}}</option>{{range $d.Sources}}<option value="{{.Value}}"{{if .Chosen}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>{{if $d.Mixed}}<p class="hint">{{.T "roofwindow.mixed"}}</p>{{end}}</fieldset>
+<div class="pair"><button class="btn primary">{{.T "todo.save"}}</button><a class="btn" href="{{$roof}}">{{.T "upload.cancel"}}</a></div></form></section>
+{{if $d.Window}}<section class="card"><p>{{.T "roofwindow.remove_about"}}</p>{{template "remove" .}}</section>{{end}}{{end}}
+</div>{{end}}

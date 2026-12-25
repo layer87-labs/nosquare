@@ -197,6 +197,7 @@ elements:
 - **Which side the points lie on.** `corners: "outside"` (default) means the top of the covering, `corners: "inside"` the visible underside. The roof grows away from the side that was given. A roof given from inside whose thickness nobody knows is not determined: its outer side is only drawn, drawings give no level for ridge and eaves, and `check` says so (`roof_thickness_missing`).
 - **When a layer is added** and the *other* side is the one that stays, the heights of the points have to change: `geometry.ChangeRoof` says by how much and gives the measures before and after. A thickness recorded for the whole describes the roof before the work: measure it again, or withdraw it with a note that supersedes it, else the change is refused. It is refused too when the thickness is unknown, or when planes that share a corner would move it by heights that differ by more than that height is uncertain (three sigma, at least 5 and at most 20 mm).
 - **Boards on the inside** belong to the roof once. When the ceiling of a room follows the roof (`surface: "roof"`), it is the underside of the roof, boards and plaster included: list them in the build-up of the roof and not among the `layers` of the ceiling as well.
+- **A planned rebuilding** is the property `core.planned_layers` of the roof: `side` (one plane, or none for the roof), `stays` (`outside` for work from inside, `inside` for work from outside), `layers` with their values and sources, `total`, and `was`, the layers and the total as they were when the plan was made: what the plan left as it was takes the value of today. It is one plan for each roof and no input of anything: the geometry does not carry it, and heat, quantities and drawings do not know it.
 - Nothing here says anything about damp or structure. What the layers mean for heat is under [Heat](#heat).
 
 ### Ceilings, beams and construction state
@@ -399,15 +400,16 @@ segments:
 
 ### Roofs entered in the browser
 
-The form of the server writes an ordinary roof: an element `core:roof` with one or two planes over its own points. What somebody typed in is kept beside it, as `dimension` observations of the roof with their own source:
+The form of the server writes an ordinary roof: an element `core:roof` with one, two or four planes over its own points. What somebody typed in is kept beside it, as `dimension` observations of the roof with their own source:
 
 | `param` | what it is |
 |---|---|
 | `eaves_height_inside`, `ridge_height_inside` | from the floor to the slope, at the inner side of the wall and at the ridge, or at the high wall of a shed roof |
 | `eaves_height`, `ridge_height` | from the floor to the top of the covering, at the outer side of the wall and at the ridge or the high wall |
 | `pitch` | in degrees, in place of the ridge height |
+| `hip_pitch` | of the short sides of a hipped roof, in degrees; within 0.5° that of the long sides, because the page takes no other; without it the model takes that of the long sides, and the points are `statement` |
 | `fall` | of a flat roof, in percent; its height is `eaves_height` or `eaves_height_inside` at the low side |
-| `overhang`, `overhang_sides` | level, at the eaves and on the other sides; a flat roof has only `overhang`, for all sides |
+| `overhang`, `overhang_sides` | level, at the eaves and on the other sides; a flat and a hipped roof have only `overhang` |
 | `thickness` | of the roof, as for every roof |
 
 These rows have `instrument: "form"`; one without it is from somebody else and goes before them. The mark belongs to the form: rows from an AI client that carry it are refused. In a file nobody can tell who set it. Two marked rows with different values for one measure make the roof one that is only shown; a single one is taken for the form's own, so leave the mark out of files you write. A value that nobody gave has no row. Without an overhang the roof ends at the wall. Without a `fall` a flat roof is level, and its points are `statement`. The points get `coordinate` observations with the same `instrument`, computed from these values and the outline; their source is that of the weakest value behind them, and `statement` when one is estimated or an overhang is missing. When the heights were measured inside, the roof has `corners: "inside"` and its points lie on the slope that was measured, so its thickness is not in them. The property `core.simple_roof` holds what was chosen: `shape`, `heights` (`inside` or `outside`), `from` (the storey whose floor the heights count from), `over` (the storey whose outline the roof covers) and `walls` (those that the form has given `top: "roof"`; only these end at their storey again when the roof moves to another one). The model never reads these rows and this property to place the roof, except `thickness`. A flat roof without a `fall` gets `fall_unknown` in the [geometry](geometry-format.md), and the drawings say so. A change of the points by other means is allowed; the form then leaves the roof alone.

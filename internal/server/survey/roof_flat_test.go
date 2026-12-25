@@ -178,3 +178,34 @@ func TestUnknownFallIsNoLevelRoof(t *testing.T) {
 		}
 	}
 }
+
+// A fall that no corner can show would come back from another side than the chosen one.
+func TestFlatRoofFallsByAsMuchAsCornersCanShow(t *testing.T) {
+	p := pool(usual())
+	files := hut(t, p)
+	falls := func(side, fall string) string {
+		return `{"shape":"flat","heights":"outside","eaves":"` + side + `","values":{"eaves":{"value":3000,"source":"plan"},"fall":{"value":` + fall + `,"source":"plan"}}}`
+	}
+	for _, side := range []string{"A", "B", "C", "D"} {
+		r := mustRoof(t, p, files, falls(side, "0.01"))
+		if a := roofPageOf(t, p, r.Files, `{}`).Roof.Args; a.Eaves != side || a.Values[RoofFall].Value != 0.01 {
+			t.Errorf("%s: %+v", side, a)
+		}
+		if _, err := roofBy(t, p, files, falls(side, "0.0001")); fault.CodeOf(err) != fault.Usage || !strings.Contains(err.Error(), "as good as level") {
+			t.Errorf("%s: %v", side, err)
+		}
+	}
+}
+
+// What somebody else has recorded is named, so that the page can say what another shape would drop.
+func TestRoofNamesWhatOthersRecorded(t *testing.T) {
+	p := pool(usual())
+	files := mustRoof(t, p, hut(t, p), roofOf("gable", "outside", "A", "eaves", 3000, "plan", "pitch", 38, "plan", "overhang", 500, "plan")).Files
+	if others := roofPageOf(t, p, files, `{}`).Roof.Others; len(others) != 0 {
+		t.Errorf("%v", others)
+	}
+	files = with(files, "observations/theirs.jsonl", `{"id": "o-x-1", "kind": "dimension", "target": "e-roof", "param": "pitch", "value": 38.4, "sigma": 1, "source": "survey"}`)
+	if others := roofPageOf(t, p, files, `{}`).Roof.Others; !slices.Equal(others, []string{RoofPitch}) {
+		t.Errorf("%v", others)
+	}
+}

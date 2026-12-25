@@ -213,6 +213,10 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 		return j.layersPage(ctx, now)
 	case ToolLayersForm:
 		return j.layersWrite(ctx, now)
+	case ToolRoofWindows:
+		return answeredWithin(j.windowsNow(now), visibleJSON, planBytes)
+	case ToolRoofWindow:
+		return j.windowWrite(ctx, now)
 	}
 	return nil, fault.New(fault.Usage, "", "unknown tool")
 }
@@ -438,6 +442,7 @@ type Change struct {
 	Line         *FoundLine      `json:"found_line,omitempty"`   // as it is afterwards
 	Room         *Object         `json:"room,omitempty"`         // the new one of ToolRoom
 	RoofLayers   *LayersEffect   `json:"roof_layers,omitempty"`  // what other layers do to a roof and the rooms below it
+	Roof         *PresentRoof    `json:"roof,omitempty"`         // as it is afterwards
 	Plan         *PlanRead       `json:"plan,omitempty"`         // what a floor plan was read as, to compare with it
 	Added        []*canon.Node   `json:"observations,omitempty"` // as they were understood
 	Heat         *HeatChange     `json:"heat,omitempty"`

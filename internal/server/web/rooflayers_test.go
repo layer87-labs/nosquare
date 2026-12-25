@@ -1,9 +1,12 @@
 package web_test
 
 import (
+	"fmt"
+	"html"
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -190,6 +193,11 @@ func TestRoofLayersByAnAI(t *testing.T) {
 			t.Error("cannot read the layers")
 		}
 	}
+	op["plan"] = "keep"
+	if kept := client.must("edit_model", change()); at(kept, "result.applied") != false || !strings.Contains(fmt.Sprint(at(kept, "result.remarks")), "this is kept as a plan") {
+		t.Errorf("%v", kept)
+	}
+	delete(op, "plan")
 	if done := client.must("edit_model", change("confirm", preview["confirm"])); at(done, "result.applied") != true {
 		t.Fatalf("%v", done)
 	}
@@ -299,5 +307,122 @@ func TestLayersOfOneSideAgainstTheRoof(t *testing.T) {
 	}
 	if a := ada.get(path); strings.Contains(a.Body, "add up to") {
 		t.Errorf("the roof itself has no layers: %s", a.Body)
+	}
+}
+
+// Somebody keeps insulation as a plan, changes it, and enters it as built when the work is done.
+func TestAPlannedRoofByHand(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	made := ada.api("POST", "/buildings?name=Terrace", archive(t, "terraced-house", nil), "Content-Type", "application/zip")
+	house := field(t, made, "building")
+	path := "/buildings/" + house + "/roof/layers"
+	page := ada.get(path)
+	if strings.Contains(page.Body, `id="plan"`) {
+		t.Fatal("a plan that nobody has made")
+	}
+	today := regexp.MustCompile(`Thickness now: [^<]*`).FindString(page.Body)
+	// send gives back the form of a page with more fields, as a browser does.
+	send := func(page answer, do string, more ...string) answer {
+		t.Helper()
+		v := url.Values{}
+		form := page.Body[strings.LastIndex(page.Body, `<form method="post" action="`+path):]
+		for _, x := range regexp.MustCompile(`<input[^>]*name="([a-z_]*)"[^>]*>|<select name="([a-z_]*)">(?s:(.*?))</select>`).FindAllStringSubmatch(form, -1) {
+			value := regexp.MustCompile(`value="([^"]*)"`).FindStringSubmatch(x[0])
+			if x[2] != "" {
+				if value = regexp.MustCompile(`value="([^"]*)" selected`).FindStringSubmatch(x[3]); value == nil {
+					value = []string{"", ""}
+				}
+				v.Add(x[2], html.UnescapeString(value[1]))
+			} else if !strings.Contains(x[0], `type="radio"`) || strings.Contains(x[0], " checked") {
+				v.Add(x[1], html.UnescapeString(value[1]))
+			}
+		}
+		v.Set("do", do)
+		for i := 0; i < len(more); i += 2 {
+			if name, before := strings.CutPrefix(more[i], "-"); before { // of the layer before the last one
+				v[name][len(v[name])-2] = more[i+1]
+			} else if values := v[more[i]]; len(values) > 1 {
+				values[len(values)-1] = more[i+1]
+			} else {
+				v.Set(more[i], more[i+1])
+			}
+		}
+		return ada.postForm(path, v)
+	}
+	last := strings.Count(page.Body, `<li id="layer-`) - 1
+	page = send(page, "below:"+strconv.Itoa(last))
+	page = send(page, "look", "kind", "insulation", "material", "Hemp", "thickness", "40", "from", "assumption", "stays", "outside")
+	if page.Status != http.StatusOK || !strings.Contains(page.Body, `name="do" value="keep"`) || !strings.Contains(page.Body, "Keep as a plan") {
+		t.Fatalf("%d %s", page.Status, page.Body)
+	}
+	if a := send(page, "keep", "stays", ""); a.Status != http.StatusUnprocessableEntity {
+		t.Errorf("a plan without work: %d", a.Status)
+	}
+	if a := send(page, "keep"); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	page = ada.get(path)
+	for _, want := range []string{`id="plan"`, today, "This is a plan.", "Insulation, 40\u00a0mm, estimated, Hemp", "Work inside", "<dt>Slope in the room, vertically</dt>"} {
+		if !strings.Contains(page.Body, want) {
+			t.Errorf("the page does not say %q: %s", want, page.Body)
+		}
+	}
+	if strings.Contains(page.Body, `value="Hemp"`) {
+		t.Error("the plan is among the layers that are built")
+	}
+	if a := ada.get("/buildings/" + house + "/roof"); !strings.Contains(a.Body, "A rebuilding of this roof is planned") {
+		t.Error("the page of the roof does not lead to the plan")
+	}
+	// Threat: somebody who may only read gives the plan up.
+	vic := i.join(ada, house, "viewer@example.org", "viewer")
+	drop := url.Values{"head": {hiddenField(t, page, "head")}, "roof": {"e-roof"}, "do": {"drop"}}
+	if a := vic.get(path); !strings.Contains(a.Body, `id="plan"`) || strings.Contains(a.Body, `value="drop"`) || strings.Contains(vic.get(path+"?plan=1").Body, `name="plan"`) {
+		t.Errorf("viewer: %s", a.Body)
+	}
+	if a := vic.postForm(path, drop); a.Status != http.StatusForbidden && a.Status != http.StatusNotFound {
+		t.Errorf("viewer discards: %d", a.Status)
+	}
+	// Threat: a plan that is done replaces what was measured since, and nobody is told. The boards are measured again.
+	if a := send(page, "save", "thickness", "24"); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	const changed = "The layers of the roof have changed since this plan was made."
+	page = ada.get(path + "?roof=e-roof&plan=1")
+	if !strings.Contains(page.Body, changed) || !strings.Contains(page.Body, `name="thickness" value="24"`) || strings.Contains(page.Body, "different in the plan") {
+		t.Errorf("the plan does not have the boards of today: %s", page.Body)
+	}
+	if a := send(page, "look", "-thickness", "30"); !strings.Contains(a.Body, "different in the plan") || !strings.Contains(a.Body, "Boards, thickness: today 24\u00a0mm (measured), in the plan 30\u00a0mm (measured)") {
+		t.Errorf("%s", a.Body)
+	}
+	if a := ada.get(path); !strings.Contains(a.Body, changed) {
+		t.Errorf("%s", a.Body)
+	}
+	// Changed, it is still the plan.
+	if !strings.Contains(page.Body, "Here you change the plan.") || !strings.Contains(page.Body, `value="Hemp"`) {
+		t.Fatalf("%s", page.Body)
+	}
+	if page = send(page, "look", "thickness", "60"); page.Status != http.StatusOK || !strings.Contains(page.Body, "Insulation, 60") {
+		t.Fatalf("%d %s", page.Status, page.Body)
+	}
+	if a := send(page, "keep"); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	page = ada.get(path)
+	today = regexp.MustCompile(`Thickness now: [^<]*`).FindString(page.Body)
+	if !strings.Contains(page.Body, "Insulation, 60") || strings.Contains(page.Body, changed) {
+		t.Errorf("%s", page.Body)
+	}
+	// Done, it is what is built, and no plan is left.
+	page = send(ada.get(path+"?roof=e-roof&plan=1"), "look")
+	if a := send(page, "save"); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	if page = ada.get(path); strings.Contains(page.Body, `id="plan"`) || !strings.Contains(page.Body, `value="Hemp"`) || strings.Contains(page.Body, today) {
+		t.Errorf("%s", page.Body)
+	}
+	drop.Set("head", hiddenField(t, page, "head"))
+	if a := ada.postForm(path, drop); a.Status != http.StatusUnprocessableEntity {
+		t.Errorf("no plan to discard: %d", a.Status)
 	}
 }

@@ -266,7 +266,7 @@ func TestRoofRefuses(t *testing.T) {
 	files := hut(t, p)
 	good := []any{"eaves", 3000, "plan", "ridge", 6000, "plan"}
 	for name, args := range map[string]string{
-		"shape":            roofOf("hip", "outside", "A", good...),
+		"shape":            roofOf("mansard", "outside", "A", good...),
 		"heights":          roofOf("gable", "", "A", good...),
 		"no side":          roofOf("gable", "outside", "", good...),
 		"a fifth side":     roofOf("gable", "outside", "E", good...),
