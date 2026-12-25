@@ -33,7 +33,7 @@ func TestReadValues(t *testing.T) {
 		{"core.glazing", "Dreifach", "triple"}, {"core.glazing", "triple", "triple"}, {"core.frame", "Holz-Alu", "wood_aluminium"},
 		{"core.u_value", "1,1", 1.1}, {"core.smoke_protection", "ja", true}, {"core.year", "1978", 1978.0},
 		{"core.material", "Lärche", "Lärche"}, {"core.material", "Eiche", "oak"}, {"core.glazing", "", nil},
-		{"core.installed_on", "1998-05", "1998-05"}, {"my.paint", "3", 3.0}, {"my.paint", "blue", "blue"},
+		{"core.installed_on", "1998-05", "1998-05"}, {"core.size", "12.5", 12.5}, {"core.size", "", nil}, {"my.paint", "3", 3.0}, {"my.paint", "blue", "blue"},
 	} {
 		if got, err := property.Read(r, c.key, c.text); err != nil || got != c.want {
 			t.Errorf("%s=%s: %v %v, want %v", c.key, c.text, got, err, c.want)
@@ -44,6 +44,12 @@ func TestReadValues(t *testing.T) {
 	} {
 		if got, err := property.Read(r, key, text); err == nil {
 			t.Errorf("%s=%s gives %v", key, text, got)
+		}
+	}
+	// 400,300 may be a width and a height, or a number with a fraction
+	for _, text := range []string{"400,300", "12,5", "[200, 100]", "[100]", "200 x 100", "DN 100", "0", "-100", "wide"} {
+		if got, err := property.Read(r, "core.size", text); err == nil {
+			t.Errorf("a size of %s gives %v", text, got)
 		}
 	}
 }

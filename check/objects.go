@@ -15,7 +15,7 @@ import (
 func (c *checker) networks() {
 	for _, system := range c.b.Systems {
 		for _, s := range system.Segments {
-			if s.State != building.Removed && s.Props["core.size"] != nil && geometry.Sizes(s.Props["core.size"]) == nil {
+			if _, whole := geometry.Sizes(s.Props["core.size"]); !whole && s.State != building.Removed {
 				c.add(newFinding("line_size_unreadable", []string{s.ID}))
 			}
 		}

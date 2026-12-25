@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -100,6 +99,7 @@ type PlannedAnswer struct {
 	planning.Plan
 	Findings    []check.Finding  `json:"findings"`
 	Things      map[string]Thing `json:"things,omitempty"` // what the findings are about, for a page
+	Places      []*check.Place   `json:"places,omitempty"` // of the findings, in their order; nil when two lines do not meet there
 	LineTypes   []Choice         `json:"line_types,omitempty"`
 	DeviceTypes []Choice         `json:"device_types,omitempty"`
 	Floors      []Floor          `json:"floors,omitempty"`
@@ -227,6 +227,9 @@ func (j *job) planned(ctx context.Context, now *state) (*Result, error) {
 		slices.SortFunc(a.DeviceTypes, func(x, y Choice) int { return strings.Compare(x.Name, y.Name) })
 		a.Floors = floors(now.b, now.result.Geometry, lang, name)
 		a.Things = things(now.b, now.result.Geometry, lang, name, a.Findings)
+		for _, f := range a.Findings {
+			a.Places = append(a.Places, f.Place)
+		}
 		return answeredWithin(a, visibleJSON, planBytes)
 	}
 	if len(a.Panels) > 0 {
@@ -564,51 +567,10 @@ func things(b *building.Building, g *geometry.Geometry, lang string, name func(s
 	return result
 }
 
-// Meeting is where to look for a finding about two things: the middle of the second, or for a line the place of it that
-// comes nearest to the first.
-func Meeting(a, b Thing) (at [2]float64, known bool) {
-	if len(b.At) == 0 {
-		return at, false
+// Middle is where to look for a thing that is no line.
+func (t Thing) Middle() (at [2]float64, known bool) {
+	for _, p := range t.At {
+		at[0], at[1] = at[0]+p[0]/float64(len(t.At)), at[1]+p[1]/float64(len(t.At))
 	}
-	if b.Kind != "line" && b.Kind != "found" || len(a.At) == 0 {
-		for _, p := range b.At {
-			at[0], at[1] = at[0]+p[0]/float64(len(b.At)), at[1]+p[1]/float64(len(b.At))
-		}
-		return at, true
-	}
-	best := math.Inf(1)
-	nearest := func(from, line [][2]float64) {
-		for _, p := range from {
-			for i := range max(1, len(line)-1) {
-				q, r := line[i], line[min(i+1, len(line)-1)]
-				dx, dy := r[0]-q[0], r[1]-q[1]
-				t := 0.0
-				if l := dx*dx + dy*dy; l > 0 {
-					t = max(0, min(1, ((p[0]-q[0])*dx+(p[1]-q[1])*dy)/l))
-				}
-				x, y := q[0]+t*dx, q[1]+t*dy
-				if d := math.Hypot(p[0]-x, p[1]-y); d < best {
-					best, at = d, [2]float64{(p[0] + x) / 2, (p[1] + y) / 2}
-				}
-			}
-		}
-	}
-	nearest(a.At, b.At)
-	nearest(b.At, a.At)
-	// two lines that cross meet where neither has a point
-	for i := range len(a.At) - 1 {
-		for j := range len(b.At) - 1 {
-			p, q, r, s := a.At[i], a.At[i+1], b.At[j], b.At[j+1]
-			det := (q[0]-p[0])*(s[1]-r[1]) - (q[1]-p[1])*(s[0]-r[0])
-			if det == 0 {
-				continue
-			}
-			t := ((r[0]-p[0])*(s[1]-r[1]) - (r[1]-p[1])*(s[0]-r[0])) / det
-			u := ((r[0]-p[0])*(q[1]-p[1]) - (r[1]-p[1])*(q[0]-p[0])) / det
-			if t >= 0 && t <= 1 && u >= 0 && u <= 1 {
-				return [2]float64{p[0] + t*(q[0]-p[0]), p[1] + t*(q[1]-p[1])}, true
-			}
-		}
-	}
-	return at, true
+	return at, len(t.At) > 0
 }

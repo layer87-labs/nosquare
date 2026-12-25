@@ -1090,7 +1090,7 @@
   "planning.says_several": "{line}: {n} Leitungen an einer Stelle. Vor dem Bohren oder Graben danach suchen.",
   "planning.one_planned_crosses_line": "berührt oder kreuzt {other}",
   "planning.one_planned_near_line": "kommt an {other} heran: {mm} mm",
-  "planning.one_planned_may_meet": "kann {other} treffen: wie hoch eines der Geschosse liegt, weiß niemand",
+  "planning.one_planned_may_meet": "kann {other} treffen: wie hoch eines der Geschosse liegt, weiß niemand. Vor dem Bohren danach suchen oder messen, wie hoch das Geschoss liegt",
   "planning.says_planned_may_meet": "{line} kann {other} treffen. Eine der beiden führt zu einem Geschoss oder an einem vorbei, dessen Höhe niemand kennt. Vor dem Bohren danach suchen oder messen, wie hoch das Geschoss liegt.",
   "planning.says_planned_at_opening": "{line} läuft durch {other}.",
   "planning.says_planned_at_member": "{line} läuft durch {other}.",

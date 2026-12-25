@@ -1090,7 +1090,7 @@
   "planning.says_several": "{line}: {n} lines at one place. Look for them before you drill or dig.",
   "planning.one_planned_crosses_line": "touches or crosses {other}",
   "planning.one_planned_near_line": "comes close to {other}: {mm} mm",
-  "planning.one_planned_may_meet": "may meet {other}: nobody knows how high one of their storeys lies",
+  "planning.one_planned_may_meet": "may meet {other}: nobody knows how high one of their storeys lies. Look for it before you drill, or measure how high that storey lies",
   "planning.says_planned_may_meet": "{line} may meet {other}. One of the two leads to or past a storey whose height nobody knows. Look for it before you drill, or measure how high that storey lies.",
   "planning.says_planned_at_opening": "{line} runs through {other}.",
   "planning.says_planned_at_member": "{line} runs through {other}.",

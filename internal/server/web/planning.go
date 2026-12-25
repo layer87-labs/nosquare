@@ -47,36 +47,41 @@ type planningMeasure struct {
 type planningFinding struct {
 	Message        string
 	Several        []string // what it meets, when it meets several lines at one place
+	Show           string   // floor|x|y of the place, "" when nobody can say
 	subject, other string
-	Show           string // floor|x|y of the place, "" when nobody can say
+	at             *check.Place // where two lines meet
+	floor          string       // of that place
+	otherFloor     string       // where the line that it meets begins
 }
 
-// near is how far apart two places are, in mm, that count as one for somebody who goes there to look.
-const near = 1000
+// near is how far apart two places are at most, in mm, that count as one for somebody who goes there to look.
+const near = 300
 
 // findings says in words what planned lines meet. Several lines that one of them meets at one place are one entry,
-// which names each of them.
-func findings(language string, list []check.Finding, things map[string]survey.Thing, number func(float64) string) (result []planningFinding) {
+// which names each of them. Places say where two lines meet, for each finding; nil when it is about something else.
+func findings(language string, list []check.Finding, things map[string]survey.Thing, places []*check.Place, number func(float64) string) (result []planningFinding) {
 	type group struct {
 		line  string
-		first place
 		all   []planningFinding
 		meets []check.Finding
 	}
 	var groups []*group
-	for _, f := range list {
-		one, at := finding(language, f, things, number)
+	for n, f := range list {
+		var at *check.Place
+		if n < len(places) {
+			at = places[n]
+		}
+		one := finding(language, f, things, at, number)
 		_, several := i18n.Lookup(language, "planning.one_"+f.Rule)
-		several = several && at.known && len(f.Objects) > 1
 		i := -1
-		if several {
+		if several = several && at != nil && len(f.Objects) > 1; several {
 			i = slices.IndexFunc(groups, func(x *group) bool {
-				return x.line == f.Objects[0] && x.first.floor == at.floor && math.Hypot(x.first.x-at.x, x.first.y-at.y) <= near
+				return x.line == f.Objects[0] && !slices.ContainsFunc(x.all, func(o planningFinding) bool { return !one.beside(o) })
 			})
 		}
 		if i < 0 {
 			i = len(groups)
-			groups = append(groups, &group{first: at})
+			groups = append(groups, &group{})
 			if several {
 				groups[i].line = f.Objects[0]
 			}
@@ -92,6 +97,19 @@ func findings(language string, list []check.Finding, things map[string]survey.Th
 		result = append(result, x)
 	}
 	return result
+}
+
+// beside reports whether two places are one: on the same storey, in the plan and in height. Where nobody knows the height
+// of one, both must be such, with lines of the same storey.
+func (f planningFinding) beside(o planningFinding) bool {
+	if f.at.High != o.at.High || f.floor != o.floor || !f.at.High && f.otherFloor != o.otherFloor {
+		return false
+	}
+	away := math.Hypot(f.at.At[0]-o.at.At[0], f.at.At[1]-o.at.At[1])
+	if f.at.High {
+		away = math.Hypot(away, f.at.At[2]-o.at.At[2])
+	}
+	return away <= near
 }
 
 // together names what one line meets at one place: alike lines in one row, with every distance, the nearest first.
@@ -131,15 +149,8 @@ func together(language string, all []planningFinding, meets []check.Finding, num
 	return rows
 }
 
-// place is where a finding is shown.
-type place struct {
-	floor string
-	x, y  float64
-	known bool
-}
-
 // finding says in words what a planned line meets, and where that is.
-func finding(language string, f check.Finding, things map[string]survey.Thing, number func(float64) string) (result planningFinding, where place) {
+func finding(language string, f check.Finding, things map[string]survey.Thing, place *check.Place, number func(float64) string) planningFinding {
 	words := func(key string, pairs ...string) string { return i18n.T(language, "planning."+key, pairs...) }
 	var a, b survey.Thing
 	if len(f.Objects) > 0 {
@@ -172,7 +183,7 @@ func finding(language string, f check.Finding, things map[string]survey.Thing, n
 			other += " (" + b.Name + ")"
 		}
 	}
-	result = planningFinding{subject: subject, other: other, Message: subject + ": " + f.Message}
+	result := planningFinding{subject: subject, other: other, at: place, otherFloor: b.Floor, Message: subject + ": " + f.Message}
 	value := ""
 	if f.Value != nil {
 		value = number(*f.Value)
@@ -180,19 +191,19 @@ func finding(language string, f check.Finding, things map[string]survey.Thing, n
 	if _, ok := i18n.Lookup(language, "planning.says_"+f.Rule); ok && other != "" {
 		result.Message = words("says_"+f.Rule, "line", subject, "other", other, "mm", value)
 	}
-	at, known := survey.Meeting(a, b)
+	at, known := b.Middle()
 	floor := b.Floor
-	if b.Kind == "line" || b.Kind == "found" {
-		floor = cmp.Or(a.Floor, b.Floor)
+	if place != nil {
+		at, floor, known = [2]float64{place.At[0], place.At[1]}, cmp.Or(place.Storey, a.Floor, b.Floor), true
 	}
-	where = place{floor, at[0], at[1], known}
 	if !known && len(a.At) > 0 {
 		at, floor, known = a.At[len(a.At)/2], a.Floor, true
 	}
 	if known {
 		result.Show = fmt.Sprintf("%s|%.0f|%.0f", floor, at[0], at[1])
 	}
-	return result, where
+	result.floor = floor
+	return result
 }
 
 // the words of the script
@@ -260,7 +271,7 @@ func (s *Server) planningPage(w http.ResponseWriter, r *http.Request, c *call) e
 		}
 		d.Lines = append(d.Lines, line)
 	}
-	d.Findings = findings(c.language, answer.Findings, answer.Things, number)
+	d.Findings = findings(c.language, answer.Findings, answer.Things, answer.Places, number)
 	s.render(w, c, http.StatusOK, "planning", "planning.title", d)
 	return nil
 }
