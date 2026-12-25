@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/layer87-labs/nosquare"
@@ -22,6 +21,7 @@ import (
 	"github.com/layer87-labs/nosquare/internal/server/product"
 	"github.com/layer87-labs/nosquare/internal/server/store"
 	"github.com/layer87-labs/nosquare/internal/server/survey"
+	"github.com/layer87-labs/nosquare/internal/visible"
 	"github.com/layer87-labs/nosquare/planning"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.opentelemetry.io/otel/attribute"
@@ -196,7 +196,7 @@ func (m *client) server() *mcp.Server {
 	}
 	tool(m, server, "add_observations", "Add measurements", "Adds measurements in the format of the model (read_model part=schema id=observation). For values of a printed sheet import_sheet is easier.", adds, m.addObservations)
 	tool(m, server, "import_sheet", "Enter values of a measuring sheet", "Enters values that were read from a sheet, a photo or dictation, exactly as written. Units are recognised, doubtful values are held back.", adds, m.importSheet)
-	tool(m, server, "edit_model", "Edit the model", "Adds, changes or removes rooms, walls, openings and installations, places furniture and other free objects (one with place, a whole arrangement that try_arrangement has shown with arrange), and records properties such as glazing, as one version. The first call only shows what would change; the second one, with confirm, stores it.", edits, m.editModel)
+	tool(m, server, "edit_model", "Edit the model", "Adds, changes or removes rooms, walls, openings and installations, places furniture and other free objects (one with place, a whole arrangement that try_arrangement has shown with arrange), records properties such as glazing, and enters or changes the layers of a roof (roof_layers), as one version. The first call only shows what would change; the second one, with confirm, stores it.", edits, m.editModel)
 	tool(m, server, "enter_plan", "Enter a floor plan", "Makes rooms, walls, doors and windows from the dimensions of a floor plan or construction drawing, also from a photo of one. Read the guide first (read_model part=guide id=drawings). For a house that already stands put sigma: 50 at the top level of the sheet. No names of people, addresses, plot or file numbers and no handwritten remarks, also not as number or title of the drawing. The first call only shows what would change: plan lists the rooms and openings that are new or changed (before: what they were) with sizes and places (x and y in mm from the first marks of the drawing), for the person to compare with the paper. A sill counts from the finished floor, so one that starts at the raw floor is below 0. The second one, with confirm, stores it.", edits, m.enterPlan)
 	tool(m, server, "change_plan", "Plan lines, devices and solar panels", "Draws a planned cable, pipe or duct (line: type, from, via, to), places a planned device (device), or a router, access point or repeater that is there already (device with exists), draws a planned line again (line with id), fills a side of the roof with solar panels (panels: a side out of roofs of read_plan and the size of a panel; the program finds how many fit and goes around roof windows, chimneys and dormers; whenever you name a number of panels, say where the measures of the roof come from, which is basis in read_plan: survey measured, plan read off a plan, assumed estimated) or changes them, moves single ones (panels with id and move; a place without room is refused with the reason, and from then on all planned panels on that side of the roof keep their places, those of other fields too, until straight lays that side in rows again), enters or, with id, changes what casts shade next door (shade: a building or a tree beside a side of the house, sides of read_plan) and where the house stands (sky: latitude and the compass direction of a side, only as the person says them; ask, never look them up or guess), records what the radio map of radio_coverage needs (radio: figures of a device that is there, losses of kinds of walls, signals the person has measured; a planned device takes bands with power, gain, power_is and radio_source right away, or same_as), drops planned things (remove, or discard for all of them), or records that they are built (built, with measured heights and depths if the person has them). Places are x and y in mm on a storey, or a wall of a room with the distance from a corner; without a storey they are on the plot. Plan only what the person wants and choose no sizes of your own; say that a professional has to check electrical, gas and structural work and that lines are looked for before drilling or digging. The first call only shows what would change; the second one, with confirm, stores it.", edits, m.changePlan)
 	tool(m, server, "write_entry", "Write on the to-do list", "Writes new entries on the to-do list, puts findings of check on it, or changes an entry by its number: answer, state, person, due date. New entries are stored at once; a change is shown first with entry_before and entry, and stored with confirm. Only what the person has asked for. An open question of the person belongs here rather than into a note of the model.", edits, m.writeEntry)
@@ -221,17 +221,18 @@ func (m *client) around(next mcp.MethodHandler) mcp.MethodHandler {
 		}()
 		result, err = next(ctx, method, request)
 		if answer, ok := result.(*mcp.CallToolResult); ok && answer != nil {
-			visible(answer)
+			dropHidden(answer)
 		}
 		return result, err
 	}
 }
 
-// visible removes characters that nobody sees from all that a model reads: names, messages and errors can hold text
-// that is hidden from the person. JSON carries these characters as they are, so this is safe for it too.
-func visible(answer *mcp.CallToolResult) {
+// dropHidden removes all characters that nobody sees, also those that belong to a visible one, from all that a model
+// reads: names, messages and errors can hold text that is hidden from the person. JSON carries these characters as they
+// are, so this is safe for it too.
+func dropHidden(answer *mcp.CallToolResult) {
 	seen := func(r rune) rune {
-		if unicode.Is(unicode.Cf, r) {
+		if visible.Ignorable(r) {
 			return -1
 		}
 		return r

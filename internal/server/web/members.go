@@ -152,6 +152,9 @@ func (s *Server) inviteAgain(r *http.Request, c *call, building, id string) erro
 	if before == nil {
 		return store.ErrNotFound
 	}
+	if config.Unseen(before.Email) { // older than that rule
+		return &Problem{Status: http.StatusBadRequest, Code: "E_EMAIL"}
+	}
 	_, err := s.Auth.Invite(ctx, c.actor, c.origin, mail.From(c.language, c.person.Name, c.person.Email), c.person.ID, building, before.Email, before.Role, c.language)
 	return err
 }

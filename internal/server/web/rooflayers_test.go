@@ -144,3 +144,160 @@ func TestRoofLayersByHand(t *testing.T) {
 		t.Errorf("the height at the eaves has not moved along, or an estimate has become a measurement: %s", a.Body)
 	}
 }
+
+// An AI client enters layers as the page does: it shows them first, stores them with the token, and only where it may.
+func TestRoofLayersByAnAI(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	made := ada.api("POST", "/buildings?name=Terrace", archive(t, "terraced-house", nil), "Content-Type", "application/zip")
+	house, head := field(t, made, "building"), field(t, made, "id")
+	client := ada.connect(true, house)
+	asked := client.must("read_model", map[string]any{"building_id": house, "part": "roof_layers"})
+	layers := at(asked, "result.layers").([]any)
+	if len(layers) != 7 || at(asked, "result.roof") != "e-roof" || at(asked, "result.layers.2.between") != "Wood fibre" {
+		t.Fatalf("%v", asked)
+	}
+	op := map[string]any{"roof": "e-roof", "work": "inside", "total": at(asked, "result.total"),
+		"layers": append([]any{map[string]any{"function": "insulation", "material": "Hemp", "thickness": map[string]any{"value": 40, "source": "assumption"}}}, layers...)}
+	change := func(more ...any) map[string]any {
+		a := map[string]any{"building_id": house, "base_version": head, "operations": []any{map[string]any{"op": "roof_layers", "roof_layers": op}}}
+		for i := 0; i < len(more); i += 2 {
+			a[more[i].(string)] = more[i+1]
+		}
+		return a
+	}
+	preview := client.must("edit_model", change())
+	if at(preview, "result.applied") != false || at(preview, "result.roof_layers.withdrawn.value") != 250.0 || at(preview, "result.roof_layers.after.known") != true {
+		t.Fatalf("%v", preview)
+	}
+	if n := i.count(`select count(*) from versions`); n != 1 {
+		t.Fatalf("stored without asking: %d versions", n)
+	}
+	// Threat: a token for one change stores another one.
+	op["work"] = "outside"
+	if _, problem := client.call("edit_model", change("confirm", preview["confirm"])); !strings.HasPrefix(problem, "E_CONFIRM") {
+		t.Errorf("%q", problem)
+	}
+	op["work"] = "inside"
+	// Threat: a connection that may only read, or one of somebody who may only read, changes the roof.
+	vic := i.join(ada, house, "viewer@example.org", "viewer")
+	for _, only := range []*ai{ada.connect(false, house), vic.connect(true, house)} {
+		if _, problem := only.call("edit_model", change()); problem == "" {
+			t.Error("changed by somebody who may only read")
+		}
+		if a := only.must("read_model", map[string]any{"building_id": house, "part": "roof_layers"}); len(at(a, "result.layers").([]any)) != 7 {
+			t.Error("cannot read the layers")
+		}
+	}
+	if done := client.must("edit_model", change("confirm", preview["confirm"])); at(done, "result.applied") != true {
+		t.Fatalf("%v", done)
+	}
+	if page := ada.get("/buildings/" + house + "/roof/layers"); !strings.Contains(page.Body, "Insulation, 40\u00a0mm, estimated, Hemp; Boards") {
+		t.Errorf("the page does not show the new layer: %s", page.Body)
+	}
+	// What was read before is no longer the present state.
+	if _, problem := client.call("edit_model", change()); !strings.Contains(problem, "E_VERSION_CONFLICT") {
+		t.Errorf("%q", problem)
+	}
+}
+
+// One side of a roof gets layers of its own in the browser, and gives them up again.
+func TestLayersOfOneSideByHand(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	made := ada.api("POST", "/buildings?name=Terrace", archive(t, "terraced-house", nil), "Content-Type", "application/zip")
+	house := field(t, made, "building")
+	path := "/buildings/" + house + "/roof/layers"
+	link := `href="` + path + `?roof=e-roof&amp;side=yard"`
+	page := ada.get(path)
+	if !strings.Contains(page.Body, link) || strings.Count(page.Body, "like the roof</small>") != 2 || strings.Contains(page.Body, `name="side"`) || strings.Contains(page.Body, `value="like"`) {
+		t.Fatalf("the usual case: %s", page.Body)
+	}
+	if a := ada.get(path + "?side=<b>"); a.Status == http.StatusOK || strings.Contains(a.Body, "<b>") {
+		t.Errorf("a side that is not there: %d", a.Status)
+	}
+	side := ada.get(path + "?roof=e-roof&side=yard")
+	if side.Status != http.StatusOK || !strings.Contains(side.Body, "This side has the layers of the roof so far") || hiddenField(t, side, "side") != "yard" || strings.Contains(side.Body, `value="like"`) {
+		t.Fatalf("%d %s", side.Status, side.Body)
+	}
+	head := hiddenField(t, side, "head")
+	form := func(do string, rows ...[9]string) url.Values {
+		return layersForm(head, do, rows, "side", "yard")
+	}
+	if !strings.Contains(side.Body, "This whole side, mm") || strings.Contains(side.Body, "Whole roof, mm") || !strings.Contains(side.Body, "does not count for a side with layers of its own") {
+		t.Error("the thickness is asked for as that of the roof")
+	}
+	rows := [][9]string{{"", "covering", "Zinc", "5", "plan"}, {"", "boards", "Spruce", "24", "survey"}}
+	total := []string{"total", "29", "total_from", "plan"}
+	look := ada.postForm(path, layersForm(head, "look", rows, append(total, "side", "yard")...))
+	if n := strings.Count(look.Body, "Nothing is said here about heat, damp or load"); n != 1 || strings.Index(look.Body, "about heat, damp or load") > strings.Index(look.Body, `value="look"`) {
+		t.Errorf("the sentence about heat, damp and load is there %d times, or not beside the button that saves", n)
+	}
+	for _, want := range []string{"Side yard", "25.0\u00a0cm → 2.9\u00a0cm", "Nothing is stored yet", `<input type="hidden" name="side" value="yard">`} {
+		if !strings.Contains(look.Body, want) {
+			t.Errorf("the page does not say %q: %s", want, look.Body)
+		}
+	}
+	if a := ada.postForm(path, layersForm(head, "save", rows, append(total, "side", "yard")...)); a.Status != http.StatusSeeOther || a.Location != path+"?roof=e-roof&saved=1&side=yard" {
+		t.Fatalf("%d %s %s", a.Status, a.Location, a.Body)
+	}
+	if a := ada.get(path); !strings.Contains(a.Body, "layers of its own</small>") || !strings.Contains(a.Body, `value="Clay tiles"`) || strings.Contains(a.Body, `value="Zinc"`) {
+		t.Errorf("the roof: %s", a.Body)
+	}
+	side = ada.get(path + "?roof=e-roof&side=yard")
+	head = hiddenField(t, side, "head")
+	if !strings.Contains(side.Body, `value="Zinc"`) || !strings.Contains(side.Body, `value="like"`) {
+		t.Errorf("the side: %s", side.Body)
+	}
+	like := ada.postForm(path, layersForm(head, "like", rows, append(total, "side", "yard")...))
+	if !strings.Contains(like.Body, "The 29 mm that were given for this side") || !strings.Contains(like.Body, `name="total" value=""`) || !strings.Contains(like.Body, "layers of the roof again") || !strings.Contains(like.Body, "2.9\u00a0cm → 25.0\u00a0cm") || strings.Count(like.Body, `<svg class="section layered"`) != 2 {
+		t.Errorf("%s", like.Body)
+	}
+	if a := ada.postForm(path, form("save")); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	if a := ada.get(path); strings.Count(a.Body, "like the roof</small>") != 2 {
+		t.Errorf("not like the roof again: %s", a.Body)
+	}
+}
+
+// Threat: the preview refuses in another language than the page, or keeps quiet about layers of a side that do not add up
+// to the thickness that was given for the whole roof and still counts for it.
+func TestLayersOfOneSideAgainstTheRoof(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	house, _ := ada.create("House")
+	path := "/buildings/" + house + "/roof/layers"
+	address := path + "?roof=e-roof&side=north"
+	head := hiddenField(t, ada.get(path), "head")
+	if a := ada.postForm(path, layersForm(head, "save", nil, "total", "300", "total_from", "plan")); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	side := ada.get(address)
+	if head = hiddenField(t, side, "head"); !strings.Contains(side.Body, "if it is better known than the layers") {
+		t.Errorf("the hint: %s", side.Body)
+	}
+	const warning = "add up to 400 mm, but 300 mm were given for the whole roof"
+	rows := [][9]string{{"", "rafters", "Spruce", "400", "assumption"}}
+	if a := ada.postForm(path, layersForm(head, "look", rows, "side", "north")); a.Status != http.StatusOK || strings.Count(a.Body, warning) != 1 {
+		t.Errorf("before it is saved: %d %s", a.Status, a.Body)
+	}
+	ada.post("/language", "language", "de")
+	for _, do := range []string{"look", "save"} {
+		a := ada.postForm(path, layersForm(head, do, [][9]string{{"", "rafters", "Spruce", "4000", "survey"}}, "side", "north"))
+		if a.Status != http.StatusUnprocessableEntity || !strings.Contains(a.Body, "eine Schicht ist zwischen 0.1 und 1000 mm dick") {
+			t.Errorf("%s: %d %s", do, a.Status, a.Body)
+		}
+	}
+	ada.post("/language", "language", "en")
+	if a := ada.postForm(path, layersForm(head, "save", rows, "side", "north")); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	if a := ada.get(address); strings.Count(a.Body, warning) != 1 {
+		t.Errorf("once it is saved: %s", a.Body)
+	}
+	if a := ada.get(path); strings.Contains(a.Body, "add up to") {
+		t.Errorf("the roof itself has no layers: %s", a.Body)
+	}
+}

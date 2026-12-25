@@ -11,6 +11,7 @@ import (
 
 	"github.com/layer87-labs/nosquare/internal/server/config"
 	"github.com/layer87-labs/nosquare/internal/server/i18n"
+	"github.com/layer87-labs/nosquare/internal/visible"
 )
 
 // Kind names the catalogue texts of one sort of mail.
@@ -234,7 +235,7 @@ func oneLine(value string) string {
 		switch {
 		case unicode.IsControl(r) || r == '\u2028' || r == '\u2029':
 			return ' '
-		case unicode.Is(unicode.Cf, r):
+		case visible.Ignorable(r):
 			return -1
 		}
 		return r

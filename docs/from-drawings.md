@@ -88,6 +88,9 @@ older revision has written and keeps what people added: layers, names, extra obj
 The later value counts, `check` reports every difference as `drawing_difference`. Two *different* drawings are handled the
 same way: the one issued later wins. Issued on the same day both count until somebody decides.
 
+A thickness measured on site stays at its place when a later drawing shows another one. The other end of the wall stays as
+it is drawn until somebody measures there; `check` asks for it, and the wall is not called measured before.
+
 `--replace` writes the same revision again, for typing errors.
 
 ## Observations for drawings
@@ -105,6 +108,8 @@ Any observation may carry `drawing`, `revision` and `issued`. `draft` writes the
 | `chain_not_closed` | the single dimensions miss the written total by 5 mm or more |
 | `chain_geometry_difference` | the model has another distance between two points of the chain (more than 10 mm); not for raw chains, their points lie behind the plaster |
 | `plan_deviation` | the same, but the building was measured and is more than 30 mm away |
+| `wall_thickness_deviation` | a wall was measured at one place, and only the drawing, which contradicts it, says how thick the other end is. Measure there too |
+| `wall_thickness_not_as_told` | the same, where somebody has only stated the other thickness |
 | `drawing_difference` | two drawings or revisions give different values |
 | `slab_below_ceiling` | floor build-up and slab need more room than there is between the ceiling below and the floor above |
 | `raw_height_not_convertible` | a raw height is not used because a layer is unknown |

@@ -116,9 +116,9 @@ func TestLetters(t *testing.T) {
 
 // Threat: a name chosen by somebody brings markup, a link, a new line or a placeholder into a mail that people trust.
 func TestNothingFromNamesBecomesMarkup(t *testing.T) {
-	name := "<a href=https://evil.example>x</a>\r\nBcc: x@evil.example\u202e www.evil.example {link}" + strings.Repeat("n", 500)
+	name := "<a href=https://evil.example>x</a>\r\nBcc: x@evil.example\u202e\u3164\ufe01 w\u2065ww.evil.example {link}" + strings.Repeat("n", 500)
 	l := Write(instance(name), "en", Invitation, "inviter", "{link}\n\n<b>me</b>", "address", "grace@example.org", "link", link)
-	if strings.ContainsAny(l.Subject, "\r\n\u202e") || len([]rune(l.Subject)) > 120 {
+	if strings.ContainsAny(l.Subject, "\r\n\u202e\u3164\ufe01\u2065") || len([]rune(l.Subject)) > 120 {
 		t.Errorf("subject %q", l.Subject)
 	}
 	for _, bad := range []string{"<a href=https://evil", "https://evil", "www.evil", "\u202e", "<b>me", strings.Repeat("n", 61)} {

@@ -93,10 +93,10 @@ func TestNamesOfFurnitureAreHarmless(t *testing.T) {
 	i.publish()
 	ada := i.person("ada@example.org")
 	house := ada.flat(t)
-	name := "Bed\u202e\u200b\U000e0041 <script>alert(1)</script>\n" + strings.Repeat("x", 5000)
+	name := "Bed\u202e\u200b\U000e0041\u3164\ufe01\U000e0101 ❤\ufe0f <script>alert(1)</script>\n" + strings.Repeat("x", 5000)
 	a, problem := ada.connect(false, house).call("try_arrangement", map[string]any{"building_id": house, "pieces": []any{bedAt(700, "name", name), bedAt(700, "name", name)}})
 	data, _ := json.Marshal(a)
-	if strings.ContainsAny(string(data)+problem, "\u202e\u200b\U000e0041") || len(data)+len(problem) > 40000 {
+	if strings.ContainsAny(string(data)+problem, "\u202e\u200b\U000e0041\u3164\ufe01\ufe0f\U000e0101") || len(data)+len(problem) > 40000 {
 		t.Errorf("%d bytes: %.300s %.300s", len(data), data, problem)
 	}
 }

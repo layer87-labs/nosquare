@@ -58,9 +58,9 @@ func TestRoofPageOnLayersAndLevelCeilings(t *testing.T) {
 
 // What the page of the layers says about a change, before anything is stored.
 func TestLayersPageSaysWhatChanges(t *testing.T) {
-	down, sum := -94.0, 312.5
+	down, sum, whole := -94.0, 312.5, 240.0
 	effect := survey.LayersEffect{
-		Before: survey.LayersThick{Low: 240, High: 240, Known: true, Basis: "survey"}, After: survey.LayersThick{Low: 240, High: 300, Sum: &sum},
+		Before: survey.LayersThick{Low: 240, High: 240, Known: true, Basis: "survey"}, After: survey.LayersThick{Low: 240, High: 300, Sum: &sum, Whole: &whole, OfRoof: true},
 		Inside: &down, Withdrawn: &survey.RoofValue{Value: 240.5, Source: "survey"},
 		Rooms: []survey.LayersRoom{{Name: "Studio", Before: [2]float64{1500, 2500}, After: [2]float64{1406, 2500}, Fixed: true}, {Name: "Bath", Before: [2]float64{2300, 2300}, After: [2]float64{2206, 2206}}},
 	}
