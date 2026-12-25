@@ -6,12 +6,16 @@ import (
 	"math"
 	"reflect"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/check"
 	"github.com/layer87-labs/nosquare/draft"
 	"github.com/layer87-labs/nosquare/fault"
+	"github.com/layer87-labs/nosquare/internal/i18n"
+	"github.com/layer87-labs/nosquare/observation"
 	"github.com/layer87-labs/nosquare/storage"
 )
 
@@ -51,6 +55,48 @@ func storeyNames(language string, upper int) (basement, ground string, above []s
 		}
 	}
 	return basement, ground, above
+}
+
+// CheckPlanArgs bring a floor plan that is only looked at.
+type CheckPlanArgs struct {
+	Plan string `json:"plan" jsonschema:"the sheet as YAML, as for enter_plan; without names of people, addresses, plot or file numbers"`
+}
+
+// PlanChecked is what a plan would give in an empty building.
+type PlanChecked struct {
+	Plan    *PlanRead `json:"plan"`
+	Remarks []string  `json:"remarks,omitempty"`
+}
+
+// checkPlan reads a plan into a building that exists only for this answer.
+func (j *job) checkPlan(ctx context.Context) (*Result, error) {
+	var args CheckPlanArgs
+	if err := j.Input.Tool.arguments(&args); err != nil {
+		return nil, err
+	}
+	if err := j.Limits.weigh(map[string][]byte{"plan": []byte(args.Plan)}); err != nil {
+		return nil, err
+	}
+	memory := storage.NewMemory(nil)
+	if _, err := building.Create(ctx, memory, "Plan", j.Input.Tool.Language); err != nil {
+		return nil, err
+	}
+	files, err := j.readBack(ctx, memory)
+	if err != nil {
+		return nil, err
+	}
+	now, err := j.open(ctx, files)
+	if err != nil {
+		return nil, err
+	}
+	_, c, err := j.drafted(ctx, now, PlanArgs{Plan: args.Plan})
+	if err != nil {
+		return nil, err
+	}
+	if c.Plan.Questions != "" {
+		c.Plan.Questions = "The open questions get onto the to-do list of the person once the plan is entered."
+	}
+	return answered(PlanChecked{c.Plan, c.Remarks})
 }
 
 // create makes a building with empty storeys.
@@ -144,28 +190,154 @@ func (j *job) plan(ctx context.Context, now *state) (*Result, error) {
 	if err := j.Input.Tool.arguments(&args); err != nil {
 		return nil, err
 	}
+	after, c, err := j.drafted(ctx, now, args)
+	if err != nil {
+		return nil, err
+	}
+	return j.changedTo(now, after, c)
+}
+
+// drafted returns the state with the plan in it.
+func (j *job) drafted(ctx context.Context, now *state, args PlanArgs) (*state, Change, error) {
+	c := Change{NeedsConfirm: !j.Input.Tool.Confirmed}
 	memory := storage.NewMemory(now.files)
 	made, err := draft.Apply(ctx, memory, []byte(args.Plan), "plan", args.Replace)
 	if err != nil {
-		return nil, err
+		return nil, c, err
 	}
 	files, err := j.readBack(ctx, memory)
 	if err != nil {
-		return nil, err
+		return nil, c, err
 	}
-	c := Change{NeedsConfirm: !j.Input.Tool.Confirmed}
 	for _, remark := range made.Remarks {
 		c.Remarks = append(c.Remarks, remark.In(j.Input.Tool.Language))
 	}
-	if err := j.Limits.weigh(files); err != nil {
-		return nil, err
-	}
-	after, err := j.open(ctx, files)
+	questions, err := j.ask(ctx, now, files, made.Questions)
 	if err != nil {
-		return nil, err
+		return nil, c, err
 	}
-	c.Plan = j.planRead(now, after)
-	return j.changedTo(now, after, c)
+	files, c.Entries = questions.files, questions.numbers
+	if questions.left > 0 {
+		c.Remarks = append(c.Remarks, i18n.T(j.Input.Tool.Language, "the to-do list takes no more questions at once; left with the drawing only: %d", questions.left))
+	}
+	if len(questions.gone) > 0 {
+		c.Remarks = append(c.Remarks, i18n.T(j.Input.Tool.Language, "the drawing no longer asks this, so it is cleared on the to-do list: %s", strings.Join(questions.gone, ", ")))
+	}
+	if err := j.Limits.weigh(files); err != nil {
+		return nil, c, err
+	}
+	rooms, openings := j.sizes(now)
+	after, err := j.replace(ctx, now, files)
+	if err != nil {
+		return nil, c, err
+	}
+	c.Plan = j.planRead(rooms, openings, now.found, after)
+	if len(c.Entries) > 0 {
+		c.Plan.Questions = "The open questions get onto the to-do list of the person together with the plan; entries has their numbers."
+	}
+	return after, c, nil
+}
+
+// drawingSilent is the answer of an entry that no person has settled: its question went from the drawing.
+const drawingSilent = "the drawing no longer asks this"
+
+// silent reports whether an entry was cleared that way. When the drawing asks again, the question is a new entry.
+func silent(e building.Entry) bool {
+	return e.State == "cleared" && (e.Answer == i18n.T("en", drawingSilent) || e.Answer == i18n.T("de", drawingSilent))
+}
+
+// noted is what became of the questions of a drawing.
+type noted struct {
+	files   map[string][]byte
+	numbers []int    // of new entries on the to-do list
+	left    int      // questions for which it has no room
+	gone    []string // numbers of the entries that are cleared because the drawing no longer asks
+}
+
+// ask puts the open questions of a drawing, given by the ids of their rows, onto the to-do list. files are the state with
+// the drawing in it. A question that is on the list already is not repeated: a drawing that is entered again numbers its
+// rows anew, so the entry then follows the row that has its words.
+func (j *job) ask(ctx context.Context, now *state, files map[string][]byte, rows []string) (noted, error) {
+	a := noted{files: files}
+	memory := storage.NewMemory(files)
+	b, err := building.Load(ctx, memory, j.Limits.building())
+	if err != nil {
+		return a, err
+	}
+	before, after := map[string]*observation.Observation{}, map[string]*observation.Observation{} // by finding
+	for _, o := range check.OpenQuestions(now.b) {
+		before[check.OpenQuestion(o).ID] = o
+	}
+	for _, o := range check.OpenQuestions(b) {
+		after[check.OpenQuestion(o).ID] = o
+	}
+	var set []building.Entry
+	kept, seen := map[string]bool{}, map[string]bool{}
+	t, fresh := j.Input.Tool, 0
+	for _, o := range check.OpenQuestions(b) {
+		text := firstRunes(o.Note, building.MaxEntryText)
+		if !slices.Contains(rows, o.ID) || strings.TrimSpace(text) == "" || seen[text] {
+			continue
+		}
+		seen[text] = true
+		id := check.OpenQuestion(o).ID
+		about := func(e building.Entry) bool { // the same question of this drawing, or somebody wrote it down
+			if old := before[e.Finding]; old != nil {
+				return old.Note == o.Note && old.Drawing == o.Drawing
+			}
+			return e.Text == text && (e.Finding == id || e.Finding == "" && !silent(e))
+		}
+		// the one that is tied to this very row comes first
+		i := slices.IndexFunc(b.Entries, func(e building.Entry) bool { return e.Finding == id && about(e) })
+		if i < 0 {
+			i = slices.IndexFunc(b.Entries, func(e building.Entry) bool { return !kept[e.ID] && about(e) })
+		}
+		if i >= 0 {
+			e := b.Entries[i]
+			if kept[e.ID] = true; e.Finding != "" && e.Finding != id {
+				e.Finding = id
+				set = append(set, e)
+			}
+			continue
+		}
+		if fresh == entriesAtOnce || len(b.Entries)+fresh == building.MaxEntries {
+			a.left++
+			continue
+		}
+		fresh++
+		by := firstRunes(t.By, building.MaxEntryName)
+		set = append(set, building.Entry{Kind: "question", State: "open", Text: text, Finding: id,
+			Date: t.day(), By: by, Changed: t.day(), ChangedBy: by, ChangedVia: t.Via})
+	}
+	for _, e := range b.Entries {
+		old, is := before[e.Finding], after[e.Finding]
+		if kept[e.ID] || old == nil && is == nil || old != nil && is != nil && old.Note == is.Note {
+			continue
+		}
+		// Its question is gone from the drawing. The number of the row may stand for another one now or later.
+		if e.Finding = ""; e.State == "open" {
+			e.SetState("cleared", t.day())
+			if e.Answer == "" {
+				e.Answer = i18n.T(t.Language, drawingSilent)
+			}
+			e.Changed, e.ChangedBy, e.ChangedVia = t.day(), firstRunes(t.By, building.MaxEntryName), t.Via
+			a.gone = append(a.gone, strconv.Itoa(e.Number()))
+		}
+		set = append(set, e)
+	}
+	if len(set) == 0 {
+		return a, nil
+	}
+	if set, err = b.SetEntries(ctx, memory, set); err != nil {
+		return a, err
+	}
+	for _, e := range set {
+		if !slices.ContainsFunc(b.Entries, func(o building.Entry) bool { return o.ID == e.ID }) {
+			a.numbers = append(a.numbers, e.Number())
+		}
+	}
+	a.files, err = j.readBack(ctx, memory)
+	return a, err
 }
 
 // PlanRead is what somebody holds against the paper: rooms and openings with their sizes, and what was left open.
@@ -214,9 +386,8 @@ type NoticeRead struct {
 	Text    string `json:"text"`
 }
 
-func (j *job) planRead(now, after *state) *PlanRead {
+func (j *job) planRead(oldRooms []RoomRead, oldOpenings []OpeningRead, known []check.Finding, after *state) *PlanRead {
 	p := &PlanRead{Rooms: []RoomRead{}, Openings: []OpeningRead{}}
-	oldRooms, oldOpenings := j.sizes(now)
 	rooms, openings := j.sizes(after)
 	for _, r := range rooms {
 		i := slices.IndexFunc(oldRooms, func(o RoomRead) bool { return o.ID == r.ID })
@@ -250,14 +421,10 @@ func (j *job) planRead(now, after *state) *PlanRead {
 	}
 	for _, f := range after.found {
 		if f.Severity != check.Notice || len(p.Notices) == shownFindings ||
-			slices.ContainsFunc(now.found, func(o check.Finding) bool { return o.ID == f.ID }) {
+			slices.ContainsFunc(known, func(o check.Finding) bool { return o.ID == f.ID }) {
 			continue
 		}
 		p.Notices = append(p.Notices, NoticeRead{f.ID, f.Message})
-		if f.Class == check.Question {
-			p.Questions = "The open questions are kept with the drawing. To get them onto the to-do list of the person, " +
-				"store the plan, then call write_entry with their finding ids."
-		}
 	}
 	return p
 }

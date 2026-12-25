@@ -14,7 +14,7 @@ You need Go (the version in `go.mod` is fetched by itself) and Node.js 24 for th
 
 ```sh
 npm --prefix viewer ci && npm --prefix viewer run build
-go build -tags viewer ./cmd/nosquare     # without the tag everything but the 3D view works
+CGO_ENABLED=0 go build -tags viewer ./cmd/nosquare     # without the tag everything but the 3D view works; with C the server needs more memory
 go test ./...
 npm --prefix viewer test
 ```

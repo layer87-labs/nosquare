@@ -413,13 +413,20 @@ func (j *job) planning(ctx context.Context, now *state) (*Result, error) {
 	if err := j.Limits.weigh(files); err != nil {
 		return nil, err
 	}
-	after, err := j.open(ctx, files)
+	// all that is needed of the old geometry, which goes before the new one is computed
+	before := &geometry.Result{Geometry: &geometry.Geometry{Solar: now.result.Geometry.Solar}}
+	asks := j.Input.Tool.Via == "browser" && !j.Input.Tool.Confirmed
+	var fields []planning.Field
+	if asks && len(before.Geometry.Solar) > 0 {
+		fields = planning.List(now.b, now.result.Geometry, j.Input.Tool.Language).Panels
+	}
+	after, err := j.replace(ctx, now, files)
 	if err != nil {
 		return nil, err
 	}
-	losses := planning.Losses(now.b, now.result, after.result, done.Created, j.Input.Tool.Language)
-	if j.Input.Tool.Via == "browser" && !j.Input.Tool.Confirmed && len(losses) > 0 {
-		return nil, costs(losses, planning.List(now.b, now.result.Geometry, j.Input.Tool.Language).Panels, j.Input.Tool.Language)
+	losses := planning.Losses(now.b, before, after.result, done.Created, j.Input.Tool.Language)
+	if asks && len(losses) > 0 {
+		return nil, costs(losses, fields, j.Input.Tool.Language)
 	}
 	for _, x := range losses {
 		c.Remarks = append(c.Remarks, x.String(j.Input.Tool.Language))

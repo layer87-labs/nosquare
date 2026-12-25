@@ -518,30 +518,52 @@ type versionView struct {
 	before *survey.Summary // nil when that version is gone
 }
 
-// kindsShown are the kinds of objects a person knows, the most telling first.
-var kindsShown = []string{"room", "opening", "element", "board", "device", "segment", "node", "found line", "wall", "storey", "system", "control", "template", "observation"}
+// kindsShown are the kinds of objects a person knows, the most telling first. Measurements are named besides.
+var kindsShown = []string{"room", "opening", "element", "board", "device", "segment", "node", "found line", "wall", "storey", "system", "control", "template"}
+
+// kindsBehind belong to other objects, which tell more; they are named when a version has changed nothing else.
+var kindsBehind = []string{"building", "axis", "build_up", "point"}
 
 // Changes says what a version without a message has changed, e.g. "New: 2 rooms, 3 openings".
 func (v View) Changes(version versionView) string {
-	changes := version.Info.Changes
+	changes, words := version.Info.Changes, [3]string{"versions.new", "versions.changed", "versions.removed"}
 	if changes == nil && version.before != nil { // stored by an older server, or as files: only the totals are known
 		now, was := version.Info, version.before
 		changes = map[string]survey.Tally{"room": grown(now.Rooms - was.Rooms), "storey": grown(now.Storeys - was.Storeys), "observation": grown(now.Observations - was.Observations)}
+		words[0], words[2] = "versions.more_than_before", "versions.fewer_than_before"
 	}
+	if text := v.changes(changes, words, kindsShown); text != "" {
+		return text
+	}
+	return v.changes(changes, words, kindsBehind)
+}
+
+func (v View) changes(changes map[string]survey.Tally, words [3]string, kinds []string) string {
 	var parts []string
 	for _, step := range []struct {
 		key   string
 		count func(survey.Tally) int
 	}{
-		{"versions.new", func(t survey.Tally) int { return t.Added }},
-		{"versions.changed", func(t survey.Tally) int { return t.Changed }},
-		{"versions.removed", func(t survey.Tally) int { return t.Removed }},
+		{words[0], func(t survey.Tally) int { return t.Added }},
+		{words[1], func(t survey.Tally) int { return t.Changed }},
+		{words[2], func(t survey.Tally) int { return t.Removed }},
 	} {
 		var list []string
-		for _, kind := range kindsShown {
-			if n := step.count(changes[kind]); n > 0 && len(list) < 3 {
+		rest := 0
+		for _, kind := range kinds {
+			switch n := step.count(changes[kind]); {
+			case n == 0:
+			case len(list) == 3:
+				rest += n
+			default:
 				list = append(list, counted(v.Language, kind, n))
 			}
+		}
+		if rest > 0 {
+			list = append(list, counted(v.Language, "other", rest))
+		}
+		if n := step.count(changes["observation"]); n > 0 { // measurements are no objects
+			list = append(list, counted(v.Language, "observation", n))
 		}
 		if len(list) > 0 {
 			parts = append(parts, v.T(step.key, "list", strings.Join(list, ", ")))

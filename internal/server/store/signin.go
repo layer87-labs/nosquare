@@ -57,8 +57,7 @@ const Weekly = "week-"
 
 // Allow counts an event against all limits and tells whether every one had room. When one is full, nothing is counted.
 func (t *Tx) Allow(ctx context.Context, rates ...Rate) (bool, error) {
-	// one lock for all counters: these events are rare, and a fixed order avoids deadlocks
-	if err := t.exec(ctx, `select pg_advisory_xact_lock(hashtext('nosquare rate'))`); err != nil {
+	if err := t.lockRates(ctx); err != nil {
 		return false, err
 	}
 	for _, r := range rates {
@@ -75,12 +74,18 @@ func (t *Tx) Allow(ctx context.Context, rates ...Rate) (bool, error) {
 	for _, r := range rates {
 		if !seen[r.Bucket] {
 			seen[r.Bucket] = true
-			if err := t.exec(ctx, `insert into rate_events (bucket) values ($1)`, r.Bucket); err != nil {
+			if err := t.exec(ctx, `insert into rate_events (bucket, at) values ($1, clock_timestamp())`, r.Bucket); err != nil {
 				return false, err
 			}
 		}
 	}
 	return true, nil
+}
+
+// lockRates is one lock for all counters, until the end of the transaction: these events are rare, and a fixed order
+// avoids deadlocks.
+func (t *Tx) lockRates(ctx context.Context) error {
+	return t.exec(ctx, `select pg_advisory_xact_lock(hashtext('nosquare rate'))`)
 }
 
 // Counted tells how many events a counter has seen.
