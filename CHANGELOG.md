@@ -2,6 +2,28 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## Unreleased
+
+### Features
+
+- 3D view: a look into a single room. The walls in front of it step back as before and now keep a thin outline, without windows and doors, so the size of the room stays readable. Sockets, switches and pictures on such a wall go with it, unless they are planned and the plan is shown; furniture and radiators stay. (#208)
+- "Walls in front" beside the name of the room makes all its walls solid with one tap (key `F`). The link remembers it (`front=solid`). (#208)
+- A building with a single room opens with this look into the room. Closing the room, or "House", "With plot" and "Plot only", leads back out. (#208)
+- `check_plan` also names what does not fit in a floor plan, such as a chain that does not add up to its total, before anything is entered. Before, only `enter_plan` said so. (#210)
+
+### Fixes
+
+- AI clients no longer get e-mail addresses of members. Whoever had no name in the account was in the measurements and to-do entries with the address, and an AI client could read it. It now reads "the person of this connection", "another member" or "somebody else". The pages in the browser and the stored files stay as they are. (#210)
+- The descriptions of the tools for AI clients say what each tool does and give no more orders. The advice is in the answers and in a new chapter of the guide, `estimates`. (#210)
+- The notes on heat loss and radio reach say more clearly that this is a rough estimate, the way Nosquare computes it at present, that nobody can rely on it, and that a professional has to check it. (#210)
+- AI clients are told correctly which tools can replace something: `add_observations` and `import_sheet` can replace an earlier value, and `sheet_link` keeps a record of the sheet in place of the oldest one. Clients may ask you before they use these tools. Connections that may only read still get measuring sheets. (#210)
+- `read_model` with an unknown part names the part and lists those there are, also without a building. (#210)
+- A selected wall in front of a room can be looked through and no longer hides the room. (#208)
+- When the view is turned slowly, a wall no longer flickers between solid and see-through. (#208)
+- In a building with one storey, closing the room shows the whole building again, with its roof and plot. (#208)
+- On a phone, the blue frame around the 3D view no longer appears after a tap. It comes with the keyboard only. (#208)
+- On an upright tablet, the card of an object no longer covers the buttons above the view while a room is open. (#208)
+
 ## 0.13.0 — 2026-12-25
 
 - There is no migration. When something is recorded between the beams of a floor or ceiling, or insulation is planned below a ceiling or on top of a floor, 0.12 cannot show or change that building any more. See [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback) before you go back.
