@@ -33,10 +33,26 @@ func NewLocator(b *building.Building, g *geometry.Result) func(*building.Found) 
 	for _, p := range g.Geometry.Points {
 		points[p.ID] = p
 	}
-	return func(f *building.Found) []Place { return locate(b, points, f) }
+	floors := map[string]*geometry.Surface{}
+	for _, r := range g.Geometry.Rooms {
+		floors[r.ID] = r.Floor
+	}
+	return func(f *building.Found) []Place { return locate(b, points, floors, f) }
 }
 
-func locate(b *building.Building, points map[string]*geometry.Point, f *building.Found) []Place {
+// floorAt is the floor at a corner. The edge of a door or window mostly has no height of its own; there it is the floor
+// of the room, if that is known.
+func floorAt(p *geometry.Point, floor *geometry.Surface) (float64, bool) {
+	if p.ZFloor != nil {
+		return *p.ZFloor, true
+	}
+	if floor == nil || !floor.Determined || len(floor.Facets) == 0 {
+		return 0, false
+	}
+	return plane.NewSurface(floor.Facets).Z(plane.P2{*p.X, *p.Y}), true
+}
+
+func locate(b *building.Building, points map[string]*geometry.Point, floors map[string]*geometry.Surface, f *building.Found) []Place {
 	at := func(id string) (float64, float64, bool) {
 		if p := points[id]; p != nil && p.X != nil && p.Y != nil {
 			return *p.X, *p.Y, true
@@ -70,8 +86,8 @@ func locate(b *building.Building, points map[string]*geometry.Point, f *building
 		ax, ay, _ := at(from)
 		bx, by, _ := at(to)
 		place := Place{Spot: i, Point: geometry.Point3{math.Round(ax + (bx-ax)/length**s.Along), math.Round(ay + (by-ay)/length**s.Along), 0}}
-		if floor := points[from].ZFloor; floor != nil && s.Height != nil {
-			place.Point[2], place.HeightKnown = math.Round(*floor+*s.Height), true
+		if floor, ok := floorAt(points[from], floors[s.Room]); ok && s.Height != nil {
+			place.Point[2], place.HeightKnown = math.Round(floor+*s.Height), true
 		}
 		result = append(result, place)
 	}

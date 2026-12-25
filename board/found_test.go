@@ -37,6 +37,33 @@ func TestLocate(t *testing.T) {
 	}
 }
 
+// The edge of a window has no height of its own: the floor of the room counts there, and nothing where that is unknown.
+func TestLocateFromTheEdgeOfAWindow(t *testing.T) {
+	along := 300.0
+	for name, c := range map[string]struct {
+		house *houses.House
+		known bool
+	}{
+		"known":      {houses.Example(t, "terraced-house"), true},
+		"no heights": {houses.WithoutHeight(t, "terraced-house", "s-upper"), false},
+	} {
+		b, r := c.house.Derive()
+		at := func(from, to string, height float64) board.Place {
+			got := board.Locate(b, r, &building.Found{Spots: []building.Spot{{Room: "r-bedroom", Edge: []string{from, to}, Anchor: from, Along: &along, Height: &height}}})
+			if len(got) != 1 {
+				t.Fatalf("%s: %v", name, got)
+			}
+			return got[0]
+		}
+		for _, height := range []float64{-1500, 1000, 3500} {
+			edge, corner := at("p-bedroom-1-j1", "p-bedroom-1-j2", height), at("p-bedroom-1", "p-bedroom-2", height)
+			if edge.HeightKnown != c.known || corner.HeightKnown != c.known || math.Abs(edge.Point[2]-corner.Point[2]) > 5 || c.known == (edge.Point[2] == 0) {
+				t.Errorf("%s, %v: %+v, from the corner %+v", name, height, edge, corner)
+			}
+		}
+	}
+}
+
 // A line in a room that is only half measured is shown where the wall is known, and named where it is not.
 func TestAttachInAHalfMeasuredRoom(t *testing.T) {
 	h := houses.Example(t, "detached-house")

@@ -749,3 +749,17 @@ func TestLengthsOfWhatIsThereAndOfWaysNobodyHasDrawn(t *testing.T) {
 		}
 	}
 }
+
+// The height of a line counts from the edge of a window as from a corner, so also in the storeys above and below.
+func TestALineFromTheEdgeOfAWindowIsNamedAboveAndBelow(t *testing.T) {
+	for height, room := range map[float64]string{-1500: "r-parlour", 3500: "r-studio", 1000: ""} {
+		for _, edge := range [][2]string{{"p-bedroom-1-j1", "p-bedroom-1-j2"}, {"p-bedroom-1", "p-bedroom-2"}} {
+			m := seenAt(t, "terraced-house", "r-bedroom", edge, height, 300)
+			for _, other := range []string{"r-parlour", "r-studio"} {
+				if got := slices.Equal(m.FoundIn(other), []int{1}); got != (other == room) {
+					t.Errorf("%v from %s, %s: %v", height, edge[0], other, m.FoundIn(other))
+				}
+			}
+		}
+	}
+}
