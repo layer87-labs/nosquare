@@ -22,10 +22,12 @@ const (
 // Resistances between air and surface in m² K/W, by the direction of the heat. They are ascribed to the French rules for the
 // thermal computation of existing buildings, "Méthodes Parois opaques". Seen only as an excerpt, not checked in the original:
 // https://rt-re-batiment.developpement-durable.gouv.fr/IMG/pdf/4-fascicule_parois_opaques_methodes.pdf
+// The figure for heat that goes down was only seen in an excerpt of an older edition.
 const (
-	insideWall    = 0.13
-	insideUpward  = 0.10
-	outsideAlways = 0.04
+	insideWall     = 0.13
+	insideUpward   = 0.10
+	insideDownward = 0.17
+	outsideAlways  = 0.04
 )
 
 // U is what a square metre lets through, in W/(m² K).
@@ -40,11 +42,14 @@ type U struct {
 
 // surfaces are the resistances between air and the surfaces of a part, both sides together, from the least to the most they can
 // be. That the other side holds back at most as much as the one in the room where no wind blows is an assumption of this
-// program, from no publication. Ground lies against it without any air.
+// program, from no publication. Ground lies against it without any air, and what the ground itself holds back is not counted.
 func surfaces(p *Part, sheltered bool) (least, most float64) {
 	in := insideWall
-	if p.Kind == RoofPart {
+	switch p.Kind {
+	case RoofPart, Ceiling:
 		in = insideUpward
+	case Floor:
+		in = insideDownward
 	}
 	switch p.Other {
 	case Ground:
@@ -133,15 +138,23 @@ func (v *valuer) known(p *Part) (result *U, unknown []string, why string) {
 	if len(layers) == 0 {
 		return nil, nil, ""
 	}
-	if v.contradict(p) {
+	var between deck
+	if p.Kind == Ceiling || p.Kind == Floor {
+		if between = v.deck(p); between.why != "" {
+			return nil, nil, between.why
+		}
+	} else if v.contradict(p) {
 		return nil, nil, NoSum
 	}
 	low, high, unknown, why := v.through(layers, p)
 	if len(unknown) > 0 || why != "" {
 		return nil, unknown, why
 	}
+	mixed := slices.ContainsFunc(layers, func(l geometry.WallLayer) bool { return l.Ribs() && !hollow(&l) })
 	text := i18n.T(v.lang, "computed from the layers. The figures for the air at the surfaces come from an excerpt and were not checked in the original.")
-	if slices.ContainsFunc(layers, func(l geometry.WallLayer) bool { return l.Ribs() && !hollow(&l) }) {
+	if p.Kind == Ceiling || p.Kind == Floor {
+		text = between.text(p, mixed, text, v.lang)
+	} else if mixed {
 		text = i18n.T(v.lang, "computed from the layers. The figures for the air at the surfaces and the method for rafters come from excerpts and were not checked in the original.")
 	}
 	return (&U{Low: low, High: high, Source: Layers, Estimated: true, Text: text}).rounded(), nil, ""
@@ -199,7 +212,7 @@ func (v *valuer) slope(object string) (*geometry.Roof, *geometry.RoofPlane) {
 	return nil, nil
 }
 
-// layers are those of a wall or a slope, from inside to outside.
+// layers are those of a part, from inside to outside.
 func (v *valuer) layers(p *Part) []geometry.WallLayer {
 	switch p.Kind {
 	case RoofPart:
@@ -214,6 +227,8 @@ func (v *valuer) layers(p *Part) []geometry.WallLayer {
 			}
 			return layers
 		}
+	case Ceiling, Floor:
+		return v.deck(p).layers
 	}
 	return nil
 }
@@ -244,7 +259,7 @@ func (v *valuer) air(p *Part) bool {
 // unnamed is what people write for a material they do not know.
 const unnamed = "unknown"
 
-// Materials are those of all layers of walls and roofs, by name.
+// Materials are those of all layers of walls, roofs, floors and ceilings, by name.
 func Materials(g *geometry.Geometry) (names []string) {
 	add := func(layers []geometry.WallLayer) {
 		for i := range layers {
@@ -262,6 +277,12 @@ func Materials(g *geometry.Geometry) (names []string) {
 	for _, r := range g.Roofs {
 		for i := range r.Planes {
 			add(r.Planes[i].Layers)
+		}
+	}
+	for _, r := range g.Rooms {
+		for _, s := range []*geometry.Surface{r.Floor, r.Ceiling} {
+			layers, _ := existing(s)
+			add(layers)
 		}
 	}
 	slices.Sort(names)
@@ -283,6 +304,9 @@ const (
 	NoFilling = "filling" // nobody has said what lies between the ribs
 	NoSum     = "sum"     // they do not add up to the thickness recorded for the whole
 	NoAir     = "air"     // there is air between, and how much that holds back is not known here
+	NoSpace   = "spacing" // rafters or beams are wider than it is from the middle of one to the next
+	NoCarrier = "carrier" // of a floor or ceiling: what carries it is not among them
+	TwoSided  = "twice"   // what carries it is among those of the floor and among those of the ceiling below
 )
 
 // through computes the U-value of layers. Tiles and what is below them count as nothing, but the wind does not blow on what
@@ -318,10 +342,12 @@ func (v *valuer) through(layers []geometry.WallLayer, p *Part) (low, high float6
 			continue
 		case !l.Counts():
 			continue
+		case l.Ribs() && l.Width != nil && l.Width.Value != nil && l.Spacing != nil && l.Spacing.Value != nil && *l.Spacing.Value < *l.Width.Value:
+			return 0, 0, nil, NoSpace
 		case l.Material == unnamed || l.Ribs() && *l.Between == unnamed:
 			return 0, 0, nil, NoU
 		case l.Thickness.Value == nil || *l.Thickness.Value <= 0,
-			l.Ribs() && (l.Width == nil || l.Width.Value == nil || l.Spacing == nil || l.Spacing.Value == nil || *l.Spacing.Value < *l.Width.Value || *l.Width.Value <= 0):
+			l.Ribs() && (l.Width == nil || l.Width.Value == nil || l.Spacing == nil || l.Spacing.Value == nil || *l.Width.Value <= 0):
 			return 0, 0, nil, NoU
 		}
 		need(l.Material)

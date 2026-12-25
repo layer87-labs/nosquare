@@ -115,10 +115,21 @@ func (j *job) open(ctx context.Context, files map[string][]byte) (*state, error)
 		return nil, err
 	}
 	found, err := check.Run(ctx, b, result, result.Geometry.InputHash)
-	for i := range found {
-		found[i] = found[i].In(j.Input.Tool.Language)
+	now := &state{files: files, b: b, result: result, found: found}
+	return now.in(j.Input.Tool.Language), err
+}
+
+// in returns the state for one tool, with its findings in a language. Some tools set the language of the building or
+// attach the found lines to the geometry; both stay in the copy, so that the state can serve the next tool.
+func (s state) in(language string) *state {
+	b, result, g := *s.b, *s.result, *s.result.Geometry
+	result.Geometry = &g
+	s.b, s.result = &b, &result
+	s.found = slices.Clone(s.found)
+	for i := range s.found {
+		s.found[i] = s.found[i].In(language)
 	}
-	return &state{files: files, b: b, result: result, found: found}, err
+	return &s
 }
 
 func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error) {
@@ -130,7 +141,12 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 	if err != nil {
 		return nil, err
 	}
-	switch t.Name {
+	return j.use(ctx, now)
+}
+
+// use runs the tool on a state that is open.
+func (j *job) use(ctx context.Context, now *state) (*Result, error) {
+	switch j.Input.Tool.Name {
 	case ToolStatus:
 		return j.status(ctx, now)
 	case ToolCheck:
@@ -217,6 +233,10 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 		return answeredWithin(j.windowsNow(now), visibleJSON, planBytes)
 	case ToolRoofWindow:
 		return j.windowWrite(ctx, now)
+	case ToolFloorLayersPage:
+		return j.floorLayersPage(ctx, now)
+	case ToolFloorLayersForm:
+		return j.floorLayersWrite(ctx, now)
 	}
 	return nil, fault.New(fault.Usage, "", "unknown tool")
 }
@@ -460,25 +480,18 @@ type FindingsChanged struct {
 	Counts findingCounts   `json:"counts"`
 }
 
-func compareFindings(before, after []check.Finding) FindingsChanged {
-	open := func(found []check.Finding) map[string]bool {
-		ids := map[string]bool{}
-		for _, f := range found {
-			if isOpen(f) {
-				ids[f.ID] = true
-			}
-		}
-		return ids
-	}
-	was, is := open(before), open(after)
+// compareFindings takes a contradiction for the same as the to-do list does. b is the building after the change.
+func compareFindings(b *building.Building, before, after []check.Finding) FindingsChanged {
+	was, is := check.Ties(b, before), check.Ties(b, after)
+	open := func(found []check.Finding, i int) bool { return i >= 0 && isOpen(found[i]) }
 	changed := FindingsChanged{Opened: []check.Finding{}, Closed: []string{}, Counts: count(after)}
 	for _, f := range after {
-		if isOpen(f) && !was[f.ID] && len(changed.Opened) < shownFindings {
+		if isOpen(f) && !open(before, was(f.ID)) && len(changed.Opened) < shownFindings {
 			changed.Opened = append(changed.Opened, f)
 		}
 	}
 	for _, f := range before {
-		if was[f.ID] && !is[f.ID] && len(changed.Closed) < shownFindings {
+		if isOpen(f) && !open(after, is(f.ID)) && len(changed.Closed) < shownFindings {
 			changed.Closed = append(changed.Closed, f.ID)
 		}
 	}
@@ -509,7 +522,7 @@ func (j *job) replace(ctx context.Context, now *state, files map[string][]byte) 
 
 func (j *job) changedTo(now, after *state, c Change) (*Result, error) {
 	c.Difference = difference(now.b, after.b)
-	c.Findings = compareFindings(now.found, after.found)
+	c.Findings = compareFindings(after.b, now.found, after.found)
 	if c.After = summaryOf(after.b, after.result); now.summary != nil {
 		c.Before = *now.summary
 	} else {

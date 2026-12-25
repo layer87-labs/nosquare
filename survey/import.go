@@ -537,7 +537,7 @@ func (m *importer) value(p pending, rowUnit string, active map[string]bool, res 
 		if o.Kind == observation.Skip || o.Kind == observation.Note {
 			continue
 		}
-		if same(o) && (o.Evidence == m.o.Evidence || active[o.ID] && (!item.ForShutter() || slices.Contains(item.Measured, o))) {
+		if same(o) && (o.Evidence == m.o.Evidence || active[o.ID] && p.Replaces != o.ID && (!item.ForShutter() || slices.Contains(item.Measured, o))) {
 			res.Unchanged = append(res.Unchanged, item.Key)
 			return
 		}
@@ -546,6 +546,9 @@ func (m *importer) value(p pending, rowUnit string, active map[string]bool, res 
 		} else if same(o) {
 			replacedBefore = true
 		}
+	}
+	if slices.ContainsFunc(live, same) { // it is what counts now as well
+		replacedBefore = false
 	}
 	problem := ""
 	check := sigma
@@ -629,17 +632,45 @@ func (t Texts) length(item *Item, mm float64) string {
 	return cm(mm) + " cm"
 }
 
+// WallNumbers are the room of a wall between two corners and their numbers on the sheet, empty when they have none.
+func (c *Catalogue) WallNumbers(wall []string) (room, from, to string) {
+	for _, r := range c.Rooms() {
+		a, b := slices.Index(r.Corners, wall[0]), slices.Index(r.Corners, wall[1])
+		if a >= 0 && b >= 0 {
+			if (b+1)%len(r.Corners) == a { // the sheet counts clockwise
+				a, b = b, a
+			}
+			return r.Name, r.Marks[r.Corners[a]], r.Marks[r.Corners[b]]
+		}
+	}
+	return "", "", ""
+}
+
 // hint says which of several suspects to measure again first, and the slip that would explain it.
-func (t Texts) hint(item *Item, s Suspect) string {
+func (c *Catalogue) hint(t Texts, item *Item, s Suspect) string {
 	text := ""
 	switch {
+	case len(s.Wall) == 2 && s.First:
+		text = " " + t.Get("repeat_wall", "n", strconv.Itoa(s.WallParts))
+		if _, from, to := c.WallNumbers(s.Wall); from != "" {
+			text += " " + t.Get("repeat_wall_corners", "from", from, "to", to)
+		}
+	case len(s.Wall) == 2:
+		text = " " + t["repeat_part"]
+	case s.Group > 1 && s.First && !s.Likely:
+		text = " " + t.Get("repeat_start", "n", strconv.Itoa(s.Group))
 	case s.Group > 1 && s.First:
 		text = " " + t.Get("repeat_first", "n", strconv.Itoa(s.Group))
+	case s.AfterWall:
+		text = " " + t["repeat_after_wall"]
 	case s.Group > 1:
 		text = " " + t["repeat_later"]
 	}
 	if s.WouldFit != 0 {
 		text += " " + t.Get("would_fit", "value", t.length(item, s.WouldFit))
+	}
+	if s.Point {
+		text += " " + t["would_fit_point"]
 	}
 	return text
 }
@@ -676,8 +707,8 @@ func (c *Catalogue) Findings(locale string) []Finding {
 			value = t.length(item, o.Value[0])
 		}
 		where := d.where(item)
-		out = append(out, Finding{Severity: severity, ID: s.ID, Outside: outside, Where: strings.TrimSpace(where + " " + label(t, item)),
-			Message: t.Get(key, "label", label(t, item), "room", where, "value", value) + t.hint(item, s)})
+		out = append(out, Finding{Severity: severity, ID: s.ID, Outside: outside, Where: strings.TrimSpace(where + " " + named(t, item)),
+			Message: t.Get(key, "label", named(t, item), "room", where, "value", value) + c.hint(t, item, s)})
 	}
 	for _, o := range c.Building.Observations {
 		if o.Kind != observation.Note || o.From == "" || len(o.Value) != 1 {

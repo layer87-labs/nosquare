@@ -139,7 +139,7 @@ func planned(page *survey.LayersPage) *survey.LayersPage {
 }
 
 func (l *layerInput) ribs() bool {
-	return slices.Contains([]string{"rafters", "battens", "counter_battens"}, l.Kind)
+	return slices.Contains([]string{"rafters", "battens", "counter_battens", "joists"}, l.Kind)
 }
 
 // args are what was typed. A value that is as it was keeps its source, also where one field asks for that of two values.

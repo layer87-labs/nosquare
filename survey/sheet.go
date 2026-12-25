@@ -269,12 +269,24 @@ func label(t Texts, i *Item) string {
 	return t.Get(group, "label", i.Label)
 }
 
+// named is the label where nothing around it says which opening is meant: on its own "width" could be any of them.
+func named(t Texts, i *Item) string {
+	text := label(t, i)
+	if i.Opening != "" && (i.Group == "width" || i.Group == "opening_height" || i.Group == "sill" || i.ForShutter()) {
+		text += " " + i.Label
+	}
+	return text
+}
+
 func (d *drawer) cell(i *Item, x, y, width float64, again string) {
 	name := i.Key
 	if again != "" {
 		name += "#" + again
 	}
 	title := label(d.t, i)
+	if again != "" {
+		title = named(d.t, i)
+	}
 	if short := d.short[i.Key]; short != "" {
 		title = short
 	}
@@ -699,13 +711,13 @@ func (d *drawer) remeasure() {
 		if !r.Suspect.Certain {
 			key = "doubtful"
 		}
-		d.paragraph(d.t.Get(key, "label", label(d.t, r.Item), "room", d.where(r.Item), "value", value)+d.t.hint(r.Item, r.Suspect), 9, black, 0)
+		d.paragraph(d.t.Get(key, "label", named(d.t, r.Item), "room", d.where(r.Item), "value", value)+d.c.hint(d.t, r.Item, r.Suspect), 9, black, 0)
 		d.need(cellH)
 		d.y -= cellH
 		d.cell(r.Item, margin, d.y, cellW*2, r.Observation.ID)
 	}
 	for _, i := range d.sel.Blocked {
-		d.paragraph(d.t.Get("blocked", "label", label(d.t, i), "room", d.where(i)), 9, black, 0)
+		d.paragraph(d.t.Get("blocked", "label", named(d.t, i), "room", d.where(i)), 9, black, 0)
 		if i.Group != "diagonal" || i.Room == "" {
 			continue
 		}

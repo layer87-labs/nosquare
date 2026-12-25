@@ -63,7 +63,7 @@ type EditArgs struct {
 
 // Operation is one step.
 type Operation struct {
-	Op string `json:"op" jsonschema:"add, set, remove, place, arrange, set_properties, save_template, add_fixture, roof or roof_layers"`
+	Op string `json:"op" jsonschema:"add, set, remove, place, arrange, set_properties, save_template, add_fixture, roof, roof_layers or floor_layers"`
 	// Kind is one of Kinds.
 	Kind    string         `json:"kind,omitempty" jsonschema:"building, storey, room, wall, opening, point, element, node, segment, control, system, build_up or axis"`
 	ID      string         `json:"id,omitempty" jsonschema:"object to change, or the name of a template"`
@@ -76,6 +76,8 @@ type Operation struct {
 	// Roof and RoofLayers stand alone, because each computes the whole building twice.
 	Roof       *RoofEdit   `json:"roof,omitempty" jsonschema:"roof: a gable, hipped, shed or flat roof over a house with four sides, made or changed as a whole from the measures that people know. Read read_model part=roof first; the only operation, without observations"`
 	RoofLayers *LayersEdit `json:"roof_layers,omitempty" jsonschema:"roof_layers: the layers of a roof, as the only operation and without observations; read_model part=roof_layers shows what is there, guide chapter roof how to ask"`
+	// FloorLayers stands alone as well.
+	FloorLayers *FloorLayersArgs `json:"floor_layers,omitempty" jsonschema:"floor_layers: the layers of a floor or ceiling as it is, as the only operation and without observations; read_model part=floor_layers shows what is there, guide chapter floors how to ask"`
 }
 
 // Fixture is placed by the core, with its measurements. Lengths are mm.
@@ -103,7 +105,8 @@ type step struct {
 	Fixture          *Fixture
 	Arrange          *Arrangement
 	Roof             *RoofEdit
-	RoofLayers       *LayersEdit `json:"roof_layers"`
+	RoofLayers       *LayersEdit      `json:"roof_layers"`
+	FloorLayers      *FloorLayersArgs `json:"floor_layers"`
 }
 
 // Place puts a free object into a room. Lengths are texts as people give them: 2400, 240cm, 2.4m, with ~ in front when
@@ -151,6 +154,12 @@ func (j *job) edit(ctx context.Context, now *state) (*Result, error) {
 			return j.editRoof(ctx, now, args.Operations[0].Roof)
 		}
 		return j.editLayers(ctx, now, args.Operations[0].RoofLayers)
+	}
+	if slices.ContainsFunc(args.Operations, func(s step) bool { return s.Op == "floor_layers" }) {
+		if len(args.Operations) > 1 || len(args.Observations) > 0 {
+			return nil, fault.New(fault.Usage, "operations", "floor_layers stands alone: no other operation and no observations in the same call")
+		}
+		return j.editFloorLayers(ctx, now, args.Operations[0].FloorLayers)
 	}
 	e := newEditor(now.files)
 	var removed []string
@@ -310,7 +319,7 @@ func (e *editor) step(s step) error {
 		e.dirty[path] = true
 		return nil
 	}
-	return fault.New(fault.Usage, "", "op has to be add, set, remove, place, arrange, set_properties, save_template, add_fixture, roof or roof_layers")
+	return fault.New(fault.Usage, "", "op has to be add, set, remove, place, arrange, set_properties, save_template, add_fixture, roof, roof_layers or floor_layers")
 }
 
 func (e *editor) set(kind, id string, values *canon.Node) error {
@@ -901,7 +910,7 @@ func same(a, b *canon.Node) bool {
 
 // ReadArgs name a part of the model.
 type ReadArgs struct {
-	Part   string `json:"part" jsonschema:"overview: storeys, rooms, systems, things, points of the plot; storey: every object of one storey; object: one object with its geometry and observations; observations: the rows, latest first; shutters: all windows with their shutters, measures and what is missing; roof: what a simple roof needs, and the one that is there, with id the storey whose outline it covers when covers asks for it; roof_layers: what a roof is made of, with id one of several roofs, or roof/side for a side that is built differently; and for editing: objects: the templates of free objects, with id the source of one; properties: the known properties; schema: the format of a kind of object; types: registered types; guide: how a survey is done"`
+	Part   string `json:"part" jsonschema:"overview: storeys, rooms, systems, things, points of the plot; storey: every object of one storey; object: one object with its geometry and observations; observations: the rows, latest first; shutters: all windows with their shutters, measures and what is missing; roof: what a simple roof needs, and the one that is there, with id the storey whose outline it covers when covers asks for it; roof_layers: what a roof is made of, with id one of several roofs, or roof/side for a side that is built differently; floor_layers: what a floor or ceiling is made of, with id <room>/floor or <room>/ceiling, without id a list; and for editing: objects: the templates of free objects, with id the source of one; properties: the known properties; schema: the format of a kind of object; types: registered types; guide: how a survey is done"`
 	ID     string `json:"id,omitempty" jsonschema:"storey and object: its id; observations: only those about this object; schema: a kind such as opening, or observation; types: a category such as element or opening; guide: a chapter"`
 	Offset int    `json:"offset,omitempty" jsonschema:"continue at next_offset of the last answer"`
 }
@@ -938,6 +947,8 @@ func (j *job) read(ctx context.Context, now *state) (*Result, error) {
 		return j.roofPart(now, args.ID)
 	case "roof_layers":
 		return j.layersPart(ctx, now, args.ID)
+	case "floor_layers":
+		return j.floorLayersPart(ctx, now, args.ID)
 	case "objects":
 		return j.templates(now, args.ID)
 	case "observations":
@@ -1251,7 +1262,7 @@ var commandTools = map[string]string{
 func guide(chapter string) (any, bool, error) {
 	data, err := fs.ReadFile(skill.Files, "nosquare/"+cmp.Or(chapter, "SKILL")+".md")
 	if err != nil {
-		return nil, true, fault.New(fault.Usage, "id", "the chapters are SKILL, topology, values, findings, heights, obstacles, objects, arranging, plot, drawings, shutters, roof")
+		return nil, true, fault.New(fault.Usage, "id", "the chapters are SKILL, topology, values, findings, heights, obstacles, objects, arranging, plot, drawings, shutters, roof, floors")
 	}
 	return map[string]any{"text": string(data), "tools": commandTools, "remark": "It is written for the command line; tools says what does the same here. " +
 		"There is no directory and no derive: every change is computed at once and becomes a version by itself."}, true, nil

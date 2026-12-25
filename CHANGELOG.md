@@ -4,10 +4,17 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ## Unreleased
 
-- There is no migration. **After steps outside were said to be built, 0.12 shows the depths of the lines below them as before, and they are wrong.** See [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback) before you go back.
+- There is no migration. When something is recorded between the beams of a floor or ceiling, or insulation is planned below a ceiling or on top of a floor, 0.12 cannot show or change that building any more. See [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback) before you go back.
+- **After steps outside were said to be built, 0.12 shows the depths of the lines below them as before, and they are wrong.** See [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback) before you go back.
 
 ### Features
 
+- The page "Floors and ceilings" lists the rooms. For each floor and ceiling you enter what it is made of: kind of layer, material, thickness and where the value comes from, for beams also what lies between them. The same layers can be entered for other rooms of the storey in one step; a value measured in one room counts as told in the others. Planned layers are not shown there and stay as they are.
+- The heat loss computes the U-value of a floor or ceiling from its layers, as for walls and roofs. The ceiling of the room below and the floor of the room above count together. There is no U-value, and the page says why, when the slab or the beams are missing or entered on both sides, when there is air between, when nobody has said how well a material insulates, or when the layers do not add up to the known thickness. The value is an estimate; have it checked by a professional before you act on it.
+- Insulation can be tried in the heat loss below a ceiling, on top of a floor and between the beams, besides the ways there were before. The answer shows before and after, what gets thicker, which rooms get lower and what a professional has to check. Nosquare looks at neither damp nor sound nor load.
+- AI clients read the layers with `read_model part=floor_layers` and enter them with the operation `floor_layers` of `edit_model`. The guide has a chapter about it, `floors`.
+- AI clients get the names of materials in the layers of roofs, floors and ceilings twice: in the language of the person and as the model has them. Both are accepted, also when `write_heat` records how well a material insulates. `heat_loss` names the materials for which that is missing.
+- In the building format, `joists` in a floor or ceiling can say what lies between them (`between`), with `width` and `spacing`. `geometry.json` has version 1.9 when one of the three is there, otherwise it stays as it was.
 - The page **Roof** makes hipped roofs too. The height at the eaves and the ridge or the pitch are enough. All sides have to be as steep; a roof with steeper or flatter short sides comes with the files of the building. If you do not know the pitch of the short sides, leave it empty: the model takes that of the long sides and says that nobody has given it.
 - The page **Roof** lists the roof windows, and you can add, change and remove them there. Measure in the room or on the roof, or read the measures off a plan. A window that would not lie in the roof with these measures is not stored, and the page says why.
 - Plan the rebuilding of a roof without changing the roof as it is. On the page **Layers of the roof**, "Keep as a plan" stores the new layers beside those of today: one plan for each roof, with the thickness, both pictures and the heights of the rooms before and after. Drawings, quantities and heat loss go on with the roof as it is. When the work is done, enter the plan as built, or discard it. AI clients can do the same.
@@ -17,6 +24,18 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ### Fixes
 
+- An AI client that asks several things about a large building at once gets its answers much faster. Until now the server opened the building again for every question, and some calls were refused as busy. Questions that wait for the same version are now answered together. The answers are the same as before.
+- When one of several measurements is wrong, nosquare says "most likely this one" only when it is sure enough. In random test houses that is now right in 9 of 10 cases. Before, it said so every time and was right in little more than half of them.
+- When the parts of a wall (corner, edge of the door, other edge, corner) cannot be told apart, the check, the measuring sheet and the AI ask for the whole wall: "measure this wall again, all parts", with the room and the two corner numbers.
+- "One end was held at the next point, such as the other edge of a door" is now one of the usual mistakes the program looks for.
+- An entry on the to-do list made from a contradiction between measurements no longer counts as cleared because the check names the same values in another order, or because one of them was measured again with the same result. When a value was corrected and still does not fit, the check reports a new contradiction, as before.
+- A value that the measuring sheet asks for again is now recorded when the result is the same as before, and counts as confirmed. Until now nothing was written down. When all values of a contradiction are confirmed like that, the next sheet still asks for them.
+- When the measuring sheet asks for a whole wall again, there is a field for every part of it, also when it asks for many other values.
+- When the measuring sheet asks for the size of a door or window again, the field says which one, such as "width 4". Until now it only said "width". Findings after an import and the read-back of dictated values say it too.
+- Insulation between rafters or beams is no longer computed where something lies between them already, or where it is thicker than they are high. The page says which of the two it is, and `write_heat` says it in its answer.
+- Rafters, beams and battens that are wider than the distance from one to the next are refused. Where files have them, the heat loss names this as the reason why there is no U-value.
+- Insulating the top ceiling names doors and the last step to the loft, and says when a height is that of the lowest place below a slope.
+- Trying insulation at a room of which nobody has said that it is heated says so, instead of "nothing here that it fits".
 - The size of a line may stand without brackets (`core.size: 100`). It was ignored without a word before, so a planned line was compared with the middle of that line only, and one that was too close could be missing in the list. `check` and the planning page name a size that cannot be read, or only in part (`line_size_unreadable`). Look at your planned lines again if you write model files by hand.
 - `nosquare prop set <line> core.size=…` and AI clients take one number for the size of a line, its outer diameter in mm, and refuse everything else. `400,300` was stored as 400.3. The page for planned lines says now that the outer diameter is meant: whoever entered 95 for a cable of 95 mm² got a cable 95 mm thick.
 - Lines that a planned line meets at one place are one hint with every distance in it, and "Show" leads to the storey where they meet. The hint for less than 20 mm says "touches or crosses".

@@ -77,8 +77,8 @@ func TestLayersByHand(t *testing.T) {
 		t.Errorf("%+v", page.Thick)
 	}
 	raw, _ := json.Marshal(page.Layers)
-	if want := `[{"id":"rafters","function":"rafters","material":"Fichte","thickness":{"value":180,"source":"survey"},"width":{"value":80,"source":"survey"},"spacing":{"value":700,"source":"statement"}},` +
-		`{"id":"covering","function":"covering","material":"Tonziegel","thickness":{"value":60,"source":"assumption"}}]`; string(raw) != want {
+	if want := `[{"id":"rafters","function":"rafters","material":"Fichte","thickness":{"value":180,"source":"survey"},"width":{"value":80,"source":"survey"},"spacing":{"value":700,"source":"statement"},"recorded_material":"spruce"},` +
+		`{"id":"covering","function":"covering","material":"Tonziegel","thickness":{"value":60,"source":"assumption"},"recorded_material":"clay tiles"}]`; string(raw) != want {
 		t.Errorf("%s", raw)
 	}
 	if text := string(r.Files["model/building.yaml"]); !strings.Contains(text, `material: "spruce"`) || !strings.Contains(text, `material: "clay tiles"`) {
@@ -601,10 +601,10 @@ func TestASideGivesUpItsThickness(t *testing.T) {
 	// Threat: something is dropped without a word, or a name has no end.
 	long := strings.Repeat("ä", 101)
 	for want, l := range map[string]map[string]any{
-		"only rafters and battens":  {"function": "covering", "width": gave(80, "survey")},
-		"only rafters and battens ": {"function": "insulation", "between": "air"},
-		"at most 100 characters":    {"function": "covering", "material": long},
-		"at most 100 characters ":   {"function": "rafters", "between": long},
+		"only rafters, beams and battens":  {"function": "covering", "width": gave(80, "survey")},
+		"only rafters, beams and battens ": {"function": "insulation", "between": "air"},
+		"at most 100 characters":           {"function": "covering", "material": long},
+		"at most 100 characters ":          {"function": "rafters", "between": long},
 	} {
 		if _, err := edit(map[string]any{"layers": []any{l}}); err == nil || !strings.Contains(err.Error(), strings.TrimSpace(want)) {
 			t.Errorf("%v: %v", l, err)

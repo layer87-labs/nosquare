@@ -7,7 +7,7 @@ import (
 	"github.com/layer87-labs/nosquare/registry"
 )
 
-// The types below are geometry.json, format 1.8. schema/geometry.schema.json describes every field.
+// The types below are geometry.json, format 1.9. schema/geometry.schema.json describes every field.
 
 // Point2 is a place in the plan, Point3 one with a height; both in mm.
 type (
@@ -156,6 +156,10 @@ type SurfaceLayer struct {
 	State     building.State `json:"state"`
 	Thickness Quantity       `json:"thickness"`
 	Drop      *Quantity      `json:"drop"`
+	// Between is what lies between joists; nil when nobody knows. Width and Spacing are theirs, nil when unknown.
+	Between *string   `json:"between,omitempty"`
+	Width   *Quantity `json:"width,omitempty"`
+	Spacing *Quantity `json:"spacing,omitempty"`
 }
 
 // Slope is direction and steepness of a surface that is not level.

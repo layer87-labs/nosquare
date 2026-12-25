@@ -176,7 +176,7 @@ func (m *client) server() *mcp.Server {
 
 	tool(m, server, "list_buildings", "List buildings", "The buildings of this connection with id, name, size, role and head version. Start here.", reads, m.listBuildings)
 	tool(m, server, "building_status", "Status of a survey", "What is determined, how good each room is, what is missing and what to do next.", reads, m.ask(survey.ToolStatus, true))
-	tool(m, server, "check", "Check", "Contradictions between measurements and other findings that are still open.", reads, checkTool(m))
+	tool(m, server, "check", "Check", "Contradictions between measurements and other findings that are still open. When several values explain a contradiction equally well, the message says whether to start with one of them or to measure a whole wall again; pass that on as it is and do not pick a value yourself.", reads, checkTool(m))
 	tool(m, server, "next_measurements", "Next measurements", "The measurements that improve the model most, best first. Their key is the field for import_sheet.", reads, nextTool(m))
 	tool(m, server, "read_model", "Read the model", "One part of the model: an overview, a storey, an object with its geometry and measurements, or the formats, types, properties and object templates for editing.", reads, m.readModel)
 	tool(m, server, "view_link", "Link to the 3D view", "Address of the 3D view for the person. It needs a sign-in and membership, so it gives nobody else access.", reads, m.viewLink)
@@ -197,7 +197,7 @@ func (m *client) server() *mcp.Server {
 	}
 	tool(m, server, "add_observations", "Add measurements", "Adds measurements in the format of the model (read_model part=schema id=observation). For values of a printed sheet import_sheet is easier.", adds, m.addObservations)
 	tool(m, server, "import_sheet", "Enter values of a measuring sheet", "Enters values that were read from a sheet, a photo or dictation, exactly as written. Units are recognised, doubtful values are held back.", adds, m.importSheet)
-	tool(m, server, "edit_model", "Edit the model", "Adds, changes or removes rooms, walls, openings and installations, places furniture and other free objects (one with place, a whole arrangement that try_arrangement has shown with arrange), records properties such as glazing, makes or changes a simple roof from the measures people know (roof), and enters or changes the layers of a roof (roof_layers), as one version. The first call only shows what would change; the second one, with confirm, stores it.", edits, m.editModel)
+	tool(m, server, "edit_model", "Edit the model", "Adds, changes or removes rooms, walls, openings and installations, places furniture and other free objects (one with place, a whole arrangement that try_arrangement has shown with arrange), records properties such as glazing, makes or changes a simple roof from the measures people know (roof), and enters or changes the layers of a roof (roof_layers) or of a floor or ceiling (floor_layers), as one version. The first call only shows what would change; the second one, with confirm, stores it.", edits, m.editModel)
 	tool(m, server, "enter_plan", "Enter a floor plan", "Makes rooms, walls, doors and windows from the dimensions of a floor plan or construction drawing, also from a photo of one. Read the guide first (read_model part=guide id=drawings). For a house that already stands put sigma: 50 at the top level of the sheet. No names of people, addresses, plot or file numbers and no handwritten remarks, also not as number or title of the drawing. The first call only shows what would change: plan lists the rooms and openings that are new or changed (before: what they were) with sizes and places (x and y in mm from the first marks of the drawing), for the person to compare with the paper. A sill counts from the finished floor, so one that starts at the raw floor is below 0. The second one, with confirm, stores it.", edits, m.enterPlan)
 	tool(m, server, "change_plan", "Plan lines, devices and solar panels", "Draws a planned cable, pipe or duct (line: type, from, via, to), places a planned device (device), or a router, access point or repeater that is there already (device with exists), draws a planned line again (line with id), fills a side of the roof with solar panels (panels: a side out of roofs of read_plan and the size of a panel; the program finds how many fit and goes around roof windows, chimneys and dormers; whenever you name a number of panels, say where the measures of the roof come from, which is basis in read_plan: survey measured, plan read off a plan, assumed estimated) or changes them, moves single ones (panels with id and move; a place without room is refused with the reason, and from then on all planned panels on that side of the roof keep their places, those of other fields too, until straight lays that side in rows again), enters or, with id, changes what casts shade next door (shade: a building or a tree beside a side of the house, sides of read_plan) and where the house stands (sky: latitude and the compass direction of a side, only as the person says them; ask, never look them up or guess), records what the radio map of radio_coverage needs (radio: figures of a device that is there, losses of kinds of walls, signals the person has measured; a planned device takes bands with power, gain, power_is and radio_source right away, or same_as), drops planned things (remove, or discard for all of them), or records that they are built (built, with measured heights and depths if the person has them). Places are x and y in mm on a storey, or a wall of a room with the distance from a corner; without a storey they are on the plot. Plan only what the person wants and choose no sizes of your own; say that a professional has to check electrical, gas and structural work and that lines are looked for before drilling or digging. The first call only shows what would change; the second one, with confirm, stores it.", edits, m.changePlan)
 	tool(m, server, "write_heat", "Say what is known about heat", "Records what the person says for heat_loss: which rooms are heated, the temperatures to compute with, what is on the other side of a wall, ceiling or floor (unknown is an answer too), U-values (entered, or a typical one the person has chosen), conductivities of layers, and insulation or new windows that are planned. Only what the person has said; never a guess of your own. The first call only shows what would change; the second one, with confirm, stores it.", edits, m.writeHeat)
@@ -475,6 +475,8 @@ func (m *client) listBuildings(noArgs) (a listAnswer, err error) {
 	return a, err
 }
 
+var errNoBuilding = failed("E_NOT_FOUND", "there is no such building in this connection; list_buildings shows those there are")
+
 // find returns a building the person has ticked, with its head version.
 func (m *client) find(t targeted) (b store.Building, head store.Version, err error) {
 	id := t.id()
@@ -482,7 +484,7 @@ func (m *client) find(t targeted) (b store.Building, head store.Version, err err
 		id = m.building
 	}
 	if !store.IsID(id) {
-		return b, head, failed("E_NOT_FOUND", "there is no such building in this connection; list_buildings shows those there are")
+		return b, head, errNoBuilding
 	}
 	note(m.r, func(i *info) { i.building = id })
 	err = m.s.Store.As(m.r.Context(), m.c.actor, func(tx *store.Tx) error {
@@ -493,7 +495,7 @@ func (m *client) find(t targeted) (b store.Building, head store.Version, err err
 		return err
 	})
 	if errors.Is(err, store.ErrNotFound) {
-		err = failed("E_NOT_FOUND", "there is no such building in this connection; list_buildings shows those there are")
+		err = errNoBuilding
 	}
 	return b, head, err
 }
@@ -505,8 +507,8 @@ func answerAbout(b store.Building, v store.Version) answerOf {
 // input loads the files of a version when it is their turn.
 func (m *client) input(v store.Version, tool survey.Tool, newer *store.Version) func() (survey.Input, error) {
 	return func() (in survey.Input, err error) {
-		tool.Language, tool.By = m.c.language, m.c.person.Label()
-		tool.Time = time.Now().UTC().Format("2006-01-02T15:04:05-07:00")
+		who := m.tool(tool.Name, nil)
+		tool.Language, tool.By, tool.Time = who.Language, who.By, who.Time
 		err = m.s.Store.As(m.r.Context(), m.c.actor, func(tx *store.Tx) error {
 			if in.Files, err = tx.Files(m.r.Context(), v); err == nil && newer != nil {
 				tool.Newer, err = tx.Files(m.r.Context(), *newer)
@@ -517,6 +519,39 @@ func (m *client) input(v store.Version, tool survey.Tool, newer *store.Version) 
 		})
 		in.Tool = &tool
 		return in, err
+	}
+}
+
+// tool is a tool as the person of this connection calls it now.
+func (m *client) tool(name string, args []byte) survey.Tool {
+	return survey.Tool{Name: name, Args: args, Language: m.c.language, By: m.c.person.Label(), Time: time.Now().UTC().Format("2006-01-02T15:04:05-07:00")}
+}
+
+// about is a question about a version. Calls of the same connection may be answered together, so each asks the database
+// again, when its answer is there, whether it may read the version.
+func (m *client) about(v store.Version, tool survey.Tool) survey.Question {
+	ctx := m.r.Context()
+	return survey.Question{
+		About: strings.Join([]string{m.grant.ID, v.BuildingID, v.ID}, "/"),
+		Tool:  tool,
+		Files: func() (files map[string][]byte, err error) {
+			err = m.s.Store.As(ctx, m.c.actor, func(tx *store.Tx) error {
+				files, err = tx.Files(ctx, v)
+				return err
+			})
+			return files, err
+		},
+		Allowed: func() error {
+			return m.s.Store.As(ctx, m.c.actor, func(tx *store.Tx) error {
+				if _, err := tx.Building(ctx, v.BuildingID); errors.Is(err, store.ErrNotFound) {
+					return errNoBuilding
+				} else if err != nil {
+					return err
+				}
+				_, err := tx.Version(ctx, v.BuildingID, v.ID) // it can be gone too
+				return err
+			})
+		},
 	}
 }
 
@@ -539,7 +574,7 @@ func questionWithPictures[In targeted](m *client, name string, storage bool) fun
 		if err != nil {
 			return a, nil, err
 		}
-		result, err := m.s.Pool.DeriveFrom(m.r.Context(), m.c.person.ID, m.input(head, survey.Tool{Name: name, Args: args}, nil))
+		result, err := m.s.Pool.Ask(m.r.Context(), m.c.person.ID, m.about(head, m.tool(name, args)))
 		if err != nil {
 			return a, nil, err
 		}

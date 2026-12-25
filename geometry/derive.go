@@ -502,8 +502,17 @@ func (w *work) storey(s *building.Storey, rooms []*Room) *Storey {
 	return result
 }
 
-// news reports whether the file holds something that the format has only had since its newest version. Every such thing
-// has a line of its own.
+// joists reports whether the file needs the format 1.9: joists of a floor or ceiling with what lies between them.
+func (g *Geometry) joists() bool {
+	return slices.ContainsFunc(g.Rooms, func(r *Room) bool {
+		return slices.ContainsFunc([]*Surface{r.Floor, r.Ceiling}, func(s *Surface) bool {
+			return s != nil && slices.ContainsFunc(s.Layers, func(l SurfaceLayer) bool { return l.Between != nil || l.Width != nil || l.Spacing != nil })
+		})
+	})
+}
+
+// news reports whether the file holds something that the format has only had since 1.8. Every such thing has a line of its
+// own.
 func (g *Geometry) news() bool {
 	return g.hasShutters() ||
 		g.roofLayers() ||
@@ -514,8 +523,12 @@ func (g *Geometry) news() bool {
 func (w *work) summary() {
 	b, g := w.b, w.out
 	g.Format, g.Version = nosquare.GeometryFormat, nosquare.GeometryVersion
-	if !g.news() {
-		g.Version = "1.7" // nothing new in it, and the file stays as it was
+	switch { // without anything new in it the file stays as it was
+	case g.joists():
+	case g.news():
+		g.Version = "1.8"
+	default:
+		g.Version = "1.7"
 	}
 	g.Generator = Generator{"nosquare", nosquare.Version, w.options.Solver.Name()}
 	g.InputHash, g.Locale = b.InputHash(), b.Config.Locale
@@ -722,6 +735,9 @@ func (w *work) describe() {
 		props(x.Props)
 		for _, l := range slices.Concat(x.Floor.Layers, x.Ceiling.Layers) {
 			material(l.Material)
+			if l.Between != nil {
+				material(*l.Between)
+			}
 		}
 	}
 	for _, s := range g.Systems {
@@ -797,7 +813,9 @@ func (w *work) report() *Report {
 		for _, s := range c.Suspects {
 			suspect := Suspect{ID: s.ID, OffBy: r1(s.Residual)}
 			if s.Slip != nil {
-				suspect.WouldFit, suspect.Slip = pointer(r1(s.Slip.Value)), s.Slip.Kind
+				if suspect.Slip = s.Slip.Kind; s.Slip.Kind != solve.Point {
+					suspect.WouldFit = pointer(r1(s.Slip.Value))
+				}
 			}
 			conflict.Suspects = append(conflict.Suspects, suspect)
 			if !blamed[s.ID] {
@@ -809,7 +827,11 @@ func (w *work) report() *Report {
 			conflict.LessLikely = append(conflict.LessLikely, s.ID)
 		}
 		if len(c.Suspects) > 1 {
-			conflict.RepeatFirst = c.Suspects[c.First()].ID
+			first := c.Suspects[c.First()]
+			conflict.RepeatFirst, conflict.Likely = first.ID, first.Chance >= solve.Likely
+			for _, i := range c.Parts {
+				conflict.RepeatWall, conflict.RepeatParts = c.Wall[:], append(conflict.RepeatParts, c.Suspects[i].ID)
+			}
 		}
 		r.Conflicts = append(r.Conflicts, conflict)
 	}

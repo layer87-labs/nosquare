@@ -332,8 +332,11 @@ A version that is not named here needs nothing, neither for the upgrade nor for 
 
 **From 0.12 to 0.13:** there is no migration and no setting to change. Results are computed again the first time somebody opens a building.
 
-After a rollback to 0.12.0, most buildings open and can be changed as before. These are the exceptions:
+After a rollback to 0.12.0, most buildings open and can be changed as before, also those with newly entered layers of floors and ceilings. These are the exceptions:
 
+- **Something recorded between the beams of a floor or ceiling, or insulation planned below a ceiling or on top of a floor:** the building still has its page, its list of versions and its download. The 3D view, the drawings, the list of quantities and the page of the heat loss do not open, and it cannot be changed; the server answers `E_SCHEMA`. Go back to the newer version, or restore a version from before on the page of the building. After that it opens and can be changed again, and nothing is lost. 0.12.0 also refuses the upload of such a building.
+- **Insulation planned between the beams of a floor or ceiling from the other side** (on top of the top ceiling, or below the cellar ceiling): the building opens and can be changed, except for what is entered under **Heat loss**. The way out is the same.
+- **An entry on the to-do list made from a contradiction between measurements** can count as cleared, although the measurements still contradict each other. 0.13 often names another value to repeat first, and 0.12.0 does not recognise the entry then. With 0.13 it is open again.
 - **Steps outside that were said to be built with 0.13:** 0.12.0 does not know since when they are there. It counts the ground from before as that of today and shows the old depth of every line below them, where 0.13 says that the depth is unknown. **Do not dig by it.** Measure the ground and the depths there again, or go back to the newer version. It also does not say which lines still end at an inspection shaft that was replaced.
 - **A hipped roof** is there with all its values, but the page Roof only shows it and cannot change it.
 - **Roof windows** stay and are drawn. The page Roof does not list them; an AI client can change them.
@@ -444,7 +447,7 @@ Names as Prometheus and Mimir have them after the usual translation; in OTLP the
 | `nosquare_mails_total` | `kind`, `result`: `sent`, `refused`, `dropped` | `sum` |
 | `nosquare_sign_ins_total` | `way`, `result` | `sum` |
 | `nosquare_tool_calls_total` | `tool`, `result` | `sum` |
-| `nosquare_derive_runs_total`, `nosquare_derive_duration_seconds` | `result` on the first | `sum` |
+| `nosquare_derive_runs_total`, `nosquare_derive_duration_seconds` | `result` on the first; questions of an AI that were answered by one process count one by one | `sum` |
 | `nosquare_derive_running`, `nosquare_derive_waiting`, `nosquare_derive_workers`, `nosquare_transfers` | | `sum` |
 | `db_client_connection_count` | `db_client_connection_state`: `used`, `idle` | `sum` |
 | `go_*` | | by `instance` |
