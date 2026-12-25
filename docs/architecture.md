@@ -131,6 +131,10 @@ go test ./...
 | `release` | a dated version on top of the changelog on `main` | `ci`, then programs, image and chart with signatures, at last the release with its tag |
 | `benchmark` | by hand | the numbers of the accuracy study |
 
+The tests with the race detector take longest, so `ci` divides them: `race` by packages, `server` by the first letter of a test, each part with a database of its own. What nobody has assigned belongs to the last part. When one part takes much longer than the others, move packages or letters in `ci.yml`; `workflow_test.go` fails when a test of the server would run in no part or in two.
+
+**Caches** hold downloads and compiled packages, never a result: tests run with `-count=1`. `main` saves what is compiled for the race detector once a day, and pull requests read it. GitHub gives a cache that a pull request has saved only to that pull request, so nothing from outside reaches `main`. Programs, image and chart of a release are built without any cache.
+
 ### What happens without a person
 
 The decisions are in `internal/cmd/upkeep`, a program without dependencies that always runs from `main`. No workflow with the right to write ever checks out or runs a pull request.
