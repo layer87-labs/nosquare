@@ -93,6 +93,7 @@ type SlopeFlight struct {
 	Count  *float64       `json:"count,omitempty"`
 	Source string         `json:"source,omitempty"` // of the count; empty: nobody has said
 	Rise   *float64       `json:"rise,omitempty"`   // mm, of one step
+	Wrong  bool           `json:"wrong,omitempty"`  // upside down, or a number that cannot be
 }
 
 // SlopeShafts is one inspection shaft.
@@ -202,6 +203,8 @@ func (j *job) slopePage(now *state) (*Result, error) {
 		if n := geometry.Number(a.Props[plot.StepsCount]); n > 0 {
 			x.Count, x.Source = &n, now.b.PropertySources[a.ID][plot.StepsCount]
 		}
+		x.Wrong = stairsRise(now.b, a.ID) != nil ||
+			slices.ContainsFunc(now.result.Report.Skipped, func(s geometry.Skipped) bool { return s.ID == a.ID && s.Rule == "steps_impossible" })
 		page.Stairs = append(page.Stairs, x)
 	}
 	edge := func(x geometry.SiteItem, top, foot []geometry.Point3, height *geometry.Quantity) {

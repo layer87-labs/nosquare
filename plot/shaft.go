@@ -51,6 +51,12 @@ func (c *Change) Stairs(s Stairs) (string, error) {
 	if ring.Crossing() || math.Abs(ring.DoubleArea()) < 2*100*100 {
 		return "", fault.New(fault.Usage, s.Low[0], "these four points give no steps: the edges cross, or all lie in one line")
 	}
+	for _, e := range c.b.Plot.Elements {
+		if e.Type == geometry.StepsType && e.State != building.Removed && len(e.Outline) == len(ids) &&
+			!slices.ContainsFunc(e.Outline, func(p string) bool { return !slices.Contains(ids, p) }) {
+			return "", alreadyThere(e.Named, e.ID)
+		}
+	}
 	state := building.State("")
 	if s.Planned {
 		state = building.Planned
@@ -60,6 +66,14 @@ func (c *Change) Stairs(s Stairs) (string, error) {
 		return id, err
 	}
 	return id, c.count(id, *s.Count)
+}
+
+// alreadyThere refuses what would be counted twice.
+func alreadyThere(n building.Named, id string) error {
+	if n.Name != nil && *n.Name != "" {
+		id = *n.Name
+	}
+	return fault.New(fault.Usage, id, "this one is there already, at the same place: change it, or take it back first")
 }
 
 // Count records how many steps there are.
@@ -127,6 +141,13 @@ func (c *Change) Shaft(s Shaft) (string, error) {
 	if _, err := c.placeOf(at); err != nil {
 		return "", err
 	}
+	for _, x := range c.b.Systems {
+		for _, n := range x.Nodes {
+			if n.Type == geometry.ChamberType && n.State != building.Removed && n.Placement != nil && n.Placement.Host.Point == at {
+				return "", alreadyThere(n.Named, n.ID)
+			}
+		}
+	}
 	nodes, err := c.shafts("shafts-"+s.Water, system.kind, system.name, system.german)
 	if err != nil {
 		return "", err
@@ -174,7 +195,7 @@ func (c *Change) shafts(stem, kind, name, german string) (*canon.Node, error) {
 			if err != nil {
 				return nil, err
 			}
-			found = &other{file, root, root.YAML()}
+			found = &other{file, root, nil}
 		}
 		system, nodes := found.root.Get("system"), found.root.Get("nodes")
 		if system == nil || system.Get("type") == nil || system.Get("type").Text != kind || system.Get("source") != nil || nodes == nil || nodes.Kind != canon.List {
@@ -189,7 +210,7 @@ func (c *Change) shafts(stem, kind, name, german string) (*canon.Node, error) {
 type other struct {
 	path   string
 	root   *canon.Node
-	before []byte // what is written when the building refuses the change
+	before []byte // what is written when the building refuses the change; nil: there was no such file
 }
 
 // file reads another file of the model; what use does not get stays untouched. It is nil when there is none.
@@ -267,29 +288,44 @@ func (c *Change) dropShaft(n *building.Node) error {
 	if Connected(c.b, n.ID) {
 		return fault.New(fault.Usage, n.ID, "lines end at this shaft; take them away first")
 	}
+	x, err := c.node(n.ID)
+	if err != nil {
+		return err
+	}
+	x.Set("state", canon.NewString(string(building.Removed)))
+	if x.Get("props") == nil {
+		x.Set("props", &canon.Node{Kind: canon.Map})
+	}
+	x.Get("props").Set("site.mistake", yesNo(true))
+	return nil
+}
+
+// builtShaft says that a planned shaft is there.
+func (c *Change) builtShaft(n *building.Node) error {
+	if n.State != building.Planned {
+		return fault.New(fault.Usage, n.ID, "this is not planned")
+	}
+	x, err := c.node(n.ID)
+	if err == nil {
+		x.Delete("state")
+	}
+	return err
+}
+
+// node is the entry of a device in the file of its system, to change it.
+func (c *Change) node(id string) (*canon.Node, error) {
+	is := func(x *canon.Node) bool { return x.Get("id") != nil && x.Get("id").Text == id }
 	for _, f := range c.b.Files {
-		if !strings.HasPrefix(f.Path, "model/systems/") {
-			continue
-		}
-		list := f.Root.Get("nodes")
-		if list == nil || !slices.ContainsFunc(list.Items, func(x *canon.Node) bool { return x.Get("id") != nil && x.Get("id").Text == n.ID }) {
+		if !strings.HasPrefix(f.Path, "model/systems/") || !slices.ContainsFunc(itemsOf(f.Root, "nodes"), is) {
 			continue
 		}
 		found, err := c.file(f.Path)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		c.use(found)
-		for _, x := range found.root.Get("nodes").Items {
-			if x.Get("id") != nil && x.Get("id").Text == n.ID {
-				x.Set("state", canon.NewString(string(building.Removed)))
-				if x.Get("props") == nil {
-					x.Set("props", &canon.Node{Kind: canon.Map})
-				}
-				x.Get("props").Set("site.mistake", yesNo(true))
-				return nil
-			}
-		}
+		nodes := itemsOf(found.root, "nodes")
+		return nodes[slices.IndexFunc(nodes, is)], nil
 	}
-	return fault.New(fault.Usage, n.ID, "there is no such inspection shaft")
+	return nil, fault.New(fault.Usage, id, "there is no such inspection shaft")
 }

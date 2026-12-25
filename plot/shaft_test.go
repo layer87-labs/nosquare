@@ -13,6 +13,7 @@ import (
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/plot"
+	"github.com/layer87-labs/nosquare/storage"
 )
 
 func shaftOf(g *geometry.Geometry, id string) (*geometry.Node, string) {
@@ -165,6 +166,10 @@ type full struct {
 	after int
 }
 
+func (f *full) Remove(ctx context.Context, path string) error {
+	return f.Store.(building.Remover).Remove(ctx, path)
+}
+
 func (f *full) Write(ctx context.Context, path string, data []byte) error {
 	if f.after--; f.after == -1 {
 		return errors.New("the disk is full")
@@ -193,5 +198,88 @@ func TestAChangeThatFailsHalfwayLeavesTheFilesAlone(t *testing.T) {
 	}
 	if text := []byte(files.Text(shafts)); bytes.Contains(text, []byte("site.mistake")) {
 		t.Errorf("%s", text)
+	}
+}
+
+// With real files too, a change that fails leaves no new file behind, wherever it stops.
+func TestAChangeThatFailsLeavesNoNewFile(t *testing.T) {
+	for after := range 2 {
+		files := houses.Slope(t)
+		dir, err := storage.OpenDir(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = dir.Close() })
+		names, err := files.List(t.Context(), ".")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range names {
+			if err := dir.Write(t.Context(), name, []byte(files.Text(name))); err != nil {
+				t.Fatal(err)
+			}
+		}
+		before, _ := dir.List(t.Context(), ".")
+		b, r := files.Derive()
+		c, err := plot.Begin(b, r.Geometry, furniture.Origin{Source: "survey", Date: "2027-01-10"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.Shaft(plot.Shaft{Water: "any", At: "M1"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := c.Drop("e-steps"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.Write(t.Context(), &full{dir, after}, "x"); err == nil {
+			t.Fatal("no error")
+		}
+		if now, _ := dir.List(t.Context(), "."); !slices.Equal(now, before) {
+			t.Errorf("stopped after %d: %v, before %v", after, now, before)
+		}
+	}
+}
+
+func TestNothingIsEnteredTwiceAtOnePlace(t *testing.T) {
+	files := houses.Slope(t)
+	b, r := files.Derive()
+	c, err := plot.Begin(b, r.Geometry, furniture.Origin{Source: "survey", Date: "2027-01-10"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, steps := c.Stairs(plot.Stairs{Low: [2]string{"T2", "T1"}, High: [2]string{"T3", "T4"}, Planned: true})
+	_, shaft := c.Shaft(plot.Shaft{Water: "waste", At: "D2"})
+	for _, err := range []error{steps, shaft} {
+		if err == nil || !strings.Contains(err.Error(), "there already") {
+			t.Errorf("%v", err)
+		}
+	}
+	change(t, files, "2027-01-10", func(c *plot.Change) error { return c.Drop("e-steps") })
+	change(t, files, "2027-01-11", func(c *plot.Change) error { // what was taken back is no hindrance
+		_, err := c.Stairs(plot.Stairs{Low: [2]string{"T1", "T2"}, High: [2]string{"T3", "T4"}})
+		return err
+	})
+}
+
+func TestAPlannedShaftIsBuilt(t *testing.T) {
+	files, id := houses.Slope(t), ""
+	g := change(t, files, "2027-01-10", func(c *plot.Change) (err error) {
+		id, err = c.Shaft(plot.Shaft{Water: "rain", At: "M1", Planned: true})
+		return err
+	})
+	if n, _ := shaftOf(g, id); n.State != building.Planned {
+		t.Fatal(n.State)
+	}
+	g = change(t, files, "2027-01-11", func(c *plot.Change) error { return c.Built(id, "") })
+	if n, _ := shaftOf(g, id); n.State != building.Existing {
+		t.Error(n.State)
+	}
+	b, r := files.Derive()
+	c, err := plot.Begin(b, r.Geometry, furniture.Origin{Source: "survey", Date: "2027-01-12"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Built(id, "") == nil {
+		t.Error("built twice")
 	}
 }
