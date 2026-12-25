@@ -65,6 +65,8 @@ const (
 	ToolLines     = "found_lines"
 	ToolSeen      = "found_page" // the same, with all a page needs
 	ToolFound     = "found"      // writes one
+	ToolShutters  = "shutters"   // of all windows, for the page
+	ToolShutter   = "shutter"    // writes that of a window
 	ToolRoom      = "room"       // makes one, see rooms.go
 	ToolArrange   = "arrange"    // tries furniture and stores nothing, see arrange.go
 )
@@ -183,6 +185,10 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 		return j.lines(ctx, now)
 	case ToolFound:
 		return j.found(ctx, now)
+	case ToolShutters:
+		return j.shutters(now)
+	case ToolShutter:
+		return j.shutter(ctx, now)
 	case ToolRoom:
 		return j.room(ctx, now)
 	case ToolRoofPage:

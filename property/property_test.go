@@ -62,6 +62,10 @@ func TestDictation(t *testing.T) {
 			map[string]any{"core.shutter": "blind", "core.frame": "plastic"}, []string{"op-kitchen-south", "op-kitchen-east"}, false},
 		{"the window in the kitchen is triple glazed", map[string]any{"core.glazing": "triple"}, []string{"op-kitchen-south", "op-kitchen-east"}, true},
 		{"Die Treppe ist offen und aus Holz", map[string]any{"core.risers": "open", "core.material": "wood"}, []string{"e-stair"}, false},
+		{"Das Fenster im Arbeitszimmer hat Rollladen mit Motor", map[string]any{"core.shutter": "roller_electric"}, []string{"op-study-north"}, false},
+		{"Das Fenster im Arbeitszimmer hat Schiebeläden", map[string]any{"core.shutter": "sliding"}, []string{"op-study-north"}, false},
+		{"Fenster im Arbeitszimmer: Rollladen, Rollladenkasten in der Wand über dem Fenster, Rollladenantrieb Gurt",
+			map[string]any{"core.shutter": "roller", "core.shutter_box": "in_wall", "core.shutter_drive": "belt"}, []string{"op-study-north"}, false},
 		{"Fenster ohne Rollladen im Arbeitszimmer", map[string]any{"core.shutter": "none"}, []string{"op-study-north"}, false},
 	} {
 		p := property.Parse(c.said, b.Registry, b)

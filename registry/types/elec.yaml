@@ -14,6 +14,7 @@ types:
   - {type: "elec:connection", category: "node", names: {en: "Fixed connection", de: "Festanschluss"}, ifc: "IfcOutlet", size: [80, 30, 80]}
   - {type: "elec:conduit", category: "segment", names: {en: "Conduit", de: "Leerrohr"}, ifc: "IfcCableCarrierSegment"}
   - {type: "elec:gate_drive", category: "node", names: {en: "Gate drive", de: "Torantrieb"}, ifc: "IfcMotorConnection", size: [300, 200, 350], outdoor: true}
+  - {type: "elec:shutter_motor", category: "node", names: {en: "Shutter motor", de: "Rollladenmotor"}, ifc: "IfcMotorConnection", symbol: "elec:connection"}
   - {type: "elec:wallbox", category: "node", names: {en: "Wallbox", de: "Wallbox"}, ifc: "IfcOutlet", size: [250, 150, 400], outdoor: true}
   - {type: "elec:charging_post", category: "node", names: {en: "Charging post", de: "Ladesäule"}, ifc: "IfcOutlet", size: [400, 260, 1450], outdoor: true}
   - {type: "elec:path_luminaire", category: "node", names: {en: "Path light", de: "Wegeleuchte"}, ifc: "IfcLightFixture", symbol: "elec:luminaire", size: [140, 140, 700], outdoor: true}
