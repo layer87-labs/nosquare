@@ -304,6 +304,7 @@ const (
 	NoFilling = "filling" // nobody has said what lies between the ribs
 	NoSum     = "sum"     // they do not add up to the thickness recorded for the whole
 	NoAir     = "air"     // there is air between, and how much that holds back is not known here
+	NoSpace   = "spacing" // rafters or beams are wider than it is from the middle of one to the next
 	NoCarrier = "carrier" // of a floor or ceiling: what carries it is not among them
 	TwoSided  = "twice"   // what carries it is among those of the floor and among those of the ceiling below
 )
@@ -341,10 +342,12 @@ func (v *valuer) through(layers []geometry.WallLayer, p *Part) (low, high float6
 			continue
 		case !l.Counts():
 			continue
+		case l.Ribs() && l.Width != nil && l.Width.Value != nil && l.Spacing != nil && l.Spacing.Value != nil && *l.Spacing.Value < *l.Width.Value:
+			return 0, 0, nil, NoSpace
 		case l.Material == unnamed || l.Ribs() && *l.Between == unnamed:
 			return 0, 0, nil, NoU
 		case l.Thickness.Value == nil || *l.Thickness.Value <= 0,
-			l.Ribs() && (l.Width == nil || l.Width.Value == nil || l.Spacing == nil || l.Spacing.Value == nil || *l.Spacing.Value < *l.Width.Value || *l.Width.Value <= 0):
+			l.Ribs() && (l.Width == nil || l.Width.Value == nil || l.Spacing == nil || l.Spacing.Value == nil || *l.Width.Value <= 0):
 			return 0, 0, nil, NoU
 		}
 		need(l.Material)

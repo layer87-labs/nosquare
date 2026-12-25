@@ -352,6 +352,11 @@ func (j *job) written(now *state, was todo.Item, args EntryArgs) (building.Entry
 	set(&e.Who, args.Who)
 	set(&e.Due, args.Due)
 	if set(&e.Place, args.Place) && e.Place != "" {
+		if room, part, _ := strings.Cut(e.Place, "/"); part != "" { // the floor or ceiling as heat_loss names it lies in the room
+			if _, _, surface := now.surfaceOf(room, part); surface != nil {
+				e.Place = room
+			}
+		}
 		if _, category := now.b.Kind(e.Place); category == "" {
 			if _, room, err := placeOf(now.b, "", e.Place); err == nil {
 				e.Place = room

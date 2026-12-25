@@ -353,7 +353,7 @@ func (j *job) writeHeat(ctx context.Context, now *state) (*Result, error) {
 		after := surface.Skin(next.b, next.result.Geometry, t.Language)
 		c.Heat.Before, c.Heat.After, c.Heat.Plan = &before.Total, &after.Total, after.Plan
 		if after.Plan != nil {
-			c.Remarks = append(c.Remarks, heat.Unchecked(t.Language))
+			c.Remarks = append(slices.Clone(after.Plan.Open), heat.Unchecked(t.Language))
 		}
 	}
 	surface, before = nil, nil

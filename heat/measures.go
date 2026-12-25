@@ -125,7 +125,7 @@ func fits(m *building.Measure, p *Part, lang string) (ok bool, why string) {
 		case p.filled:
 			return false, i18n.T(lang, "Something lies between the rafters already. Nothing more goes in there.")
 		case tight:
-			return false, i18n.T(lang, "Between the rafters there is room for %s cm. The insulation is thicker.", Decimal(*p.free/10, 0, lang))
+			return false, i18n.T(lang, "Between the rafters there is room for %s cm. The insulation is thicker.", decimal(strconv.FormatFloat(plane.Round(*p.free/10, 1), 'f', -1, 64), lang))
 		}
 	}
 	if m.Rafters != nil && (p.Kind == Ceiling || p.Kind == Floor) {
@@ -135,7 +135,7 @@ func fits(m *building.Measure, p *Part, lang string) (ok bool, why string) {
 		case p.filled:
 			return false, i18n.T(lang, "Something lies between the beams already. Nothing more goes in there.")
 		case tight:
-			return false, i18n.T(lang, "Between the beams there is room for %s cm. The insulation is thicker.", Decimal(*p.free/10, 0, lang))
+			return false, i18n.T(lang, "Between the beams there is room for %s cm. The insulation is thicker.", decimal(strconv.FormatFloat(plane.Round(*p.free/10, 1), 'f', -1, 64), lang))
 		}
 	}
 	switch m.Kind {
@@ -425,6 +425,9 @@ func (o *Outcome) changes(g *geometry.Geometry, on []*Part, lang string) {
 		return
 	}
 	cm := func(mm float64) string { return Decimal(mm/10, 0, lang) }
+	exact := func(mm float64) string { // with a millimetre where there is one
+		return decimal(strconv.FormatFloat(plane.Round(mm/10, 1), 'f', -1, 64), lang)
+	}
 	grown := cm(o.Thickness)
 	walls := map[string]*geometry.Wall{}
 	low, high := math.Inf(1), 0.0
@@ -482,11 +485,25 @@ func (o *Outcome) changes(g *geometry.Geometry, on []*Part, lang string) {
 		if o.Rafters == nil {
 			add(i18n.T(lang, "On top of the rafters the roof grows by %s cm, and with it the edges, dormers and connections to chimneys.", grown))
 		} else {
-			add(i18n.T(lang, "Between the rafters nothing grows, as long as they are at least %s cm high.", grown))
+			switch room, known := spaces(on); {
+			case !known:
+				add(i18n.T(lang, "Between the rafters nothing grows, as long as they are at least %s cm high.", exact(o.Thickness)))
+			case o.Thickness > room:
+				add(i18n.T(lang, "Between the rafters there is room for %s cm, and the insulation is %s cm thick. Measure again whether it fits.", exact(room), exact(o.Thickness)))
+			default:
+				add(i18n.T(lang, "Between the rafters there is room for %s cm. Nothing grows.", exact(room)))
+			}
 		}
 	case TopCeiling, CeilingBelow, FloorOnTop, CellarCeiling:
 		if o.Rafters != nil {
-			add(i18n.T(lang, "Between the beams nothing grows, as long as they are at least %s cm high.", grown))
+			switch room, known := spaces(on); {
+			case !known:
+				add(i18n.T(lang, "Between the beams nothing grows, as long as they are at least %s cm high.", exact(o.Thickness)))
+			case o.Thickness > room:
+				add(i18n.T(lang, "Between the beams there is room for %s cm, and the insulation is %s cm thick. Measure again whether it fits.", exact(room), exact(o.Thickness)))
+			default:
+				add(i18n.T(lang, "Between the beams there is room for %s cm. Nothing grows.", exact(room)))
+			}
 			return
 		}
 		o.thicker(on, lang)
@@ -494,6 +511,7 @@ func (o *Outcome) changes(g *geometry.Geometry, on []*Part, lang string) {
 		switch o.Kind {
 		case TopCeiling:
 			add(i18n.T(lang, "Above the ceiling the floor of the loft lies %s cm higher.", grown))
+			add(i18n.T(lang, "Doors and stairs up there stay where they are. Below a door %s cm are missing then, and the last step to the loft gets that much higher.", grown))
 		case CeilingBelow:
 			add(i18n.T(lang, "The heated rooms get %s cm lower.", grown))
 		case FloorOnTop:
@@ -504,10 +522,27 @@ func (o *Outcome) changes(g *geometry.Geometry, on []*Part, lang string) {
 		}
 		for _, r := range g.Rooms {
 			if r.ClearHeight.Min > 0 && slices.ContainsFunc(on, func(p *Part) bool { return inside && p.Room == r.ID || !inside && p.Beside == r.ID }) {
-				add(i18n.T(lang, "%s: from %s to %s m", named(r.Named, r.ID, lang), Decimal(r.ClearHeight.Min/1000, 2, lang), Decimal((r.ClearHeight.Min-o.Thickness)/1000, 2, lang)))
+				name, now, then := named(r.Named, r.ID, lang), Decimal(r.ClearHeight.Min/1000, 2, lang), Decimal(max(0, r.ClearHeight.Min-o.Thickness)/1000, 2, lang)
+				if r.ClearHeight.Max > r.ClearHeight.Min+10 { // below a slope
+					add(i18n.T(lang, "%s, at its lowest place: from %s to %s m", name, now, then))
+				} else {
+					add(i18n.T(lang, "%s: from %s to %s m", name, now, then))
+				}
 			}
 		}
 	}
+}
+
+// spaces is how much room there is between the rafters or beams of all these parts, in mm.
+func spaces(on []*Part) (least float64, known bool) {
+	least = math.Inf(1)
+	for _, p := range on {
+		if p.free == nil {
+			return 0, false
+		}
+		least = min(least, *p.free)
+	}
+	return least, len(on) > 0
 }
 
 // thicker says how floors and ceilings grow, as far as it is known how thick they are.

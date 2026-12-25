@@ -310,6 +310,8 @@ func MissingText(why, lang string) string {
 		return i18n.T(lang, "no U-value from the layers, because they do not add up to the thickness that is known otherwise; one of the two is wrong")
 	case NoAir:
 		return i18n.T(lang, "no U-value from the layers, because there is air between them and Nosquare has no figures for that")
+	case NoSpace:
+		return i18n.T(lang, "no U-value from the layers, because rafters, beams or battens are entered as wider than it is from the middle of one to the next; one of the two is wrong")
 	case NoCarrier:
 		return i18n.T(lang, "no U-value from the layers, because the one that carries the floor or ceiling is not among them, such as concrete or beams")
 	case TwoSided:
