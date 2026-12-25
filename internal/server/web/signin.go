@@ -15,6 +15,7 @@ import (
 	"github.com/layer87-labs/nosquare/internal/server/config"
 	"github.com/layer87-labs/nosquare/internal/server/i18n"
 	"github.com/layer87-labs/nosquare/internal/server/store"
+	"github.com/layer87-labs/nosquare/internal/visible"
 )
 
 func redirect(w http.ResponseWriter, r *http.Request, path string) error {
@@ -56,7 +57,7 @@ func (s *Server) requestLink(w http.ResponseWriter, r *http.Request, c *call) er
 		s.render(w, c, p.Status, "signin", "signin.title", data)
 		return nil
 	}
-	email, err := config.NormalizeEmail(data.Email)
+	email, err := config.SignInEmail(data.Email)
 	if err != nil {
 		return refuse(&Problem{Status: http.StatusBadRequest, Code: "E_EMAIL"})
 	}
@@ -83,6 +84,7 @@ func (s *Server) requestLink(w http.ResponseWriter, r *http.Request, c *call) er
 
 type codeData struct {
 	Address string // that was typed in
+	Unseen  bool   // it holds characters that nobody sees; said for every such address, with an account or without
 	Crowded bool   // the mails for new addresses are used up, for all or for the network
 	Problem *Problem
 }
@@ -93,7 +95,7 @@ func (s *Server) typed(r *http.Request) string {
 	if err != nil {
 		return ""
 	}
-	email, err := config.NormalizeEmail(string(text))
+	email, err := config.SignInEmail(string(text))
 	if err != nil {
 		return ""
 	}
@@ -104,7 +106,8 @@ func (s *Server) codePage(w http.ResponseWriter, r *http.Request, c *call) error
 	if s.cookie(r, browserCookie) == "" {
 		return redirect(w, r, "/sign-in")
 	}
-	s.render(w, c, http.StatusOK, "code", "code.title", codeData{Address: s.typed(r), Crowded: r.URL.Query().Get("crowded") != ""})
+	address := s.typed(r)
+	s.render(w, c, http.StatusOK, "code", "code.title", codeData{Address: address, Unseen: config.Unseen(address), Crowded: r.URL.Query().Get("crowded") != ""})
 	return nil
 }
 
@@ -114,7 +117,8 @@ func (s *Server) confirmCode(w http.ResponseWriter, r *http.Request, c *call) er
 		s.signIns.Inc(r.Context(), "code", "refused")
 		p := &Problem{Status: http.StatusForbidden, Code: "E_CODE"}
 		note(r, func(i *info) { i.code = p.Code })
-		s.render(w, c, p.Status, "code", "code.title", codeData{Address: s.typed(r), Problem: p})
+		address := s.typed(r)
+		s.render(w, c, p.Status, "code", "code.title", codeData{Address: address, Unseen: config.Unseen(address), Problem: p})
 		return nil
 	} else if err != nil {
 		return err
@@ -281,23 +285,21 @@ func (s *Server) setLanguage(w http.ResponseWriter, r *http.Request, c *call) er
 	return redirect(w, r, target)
 }
 
-// clean removes control characters except line breaks and cuts at a number of characters.
+// clean removes characters that nobody sees, except line breaks and tabs, and cuts at a number of characters. A text of
+// nothing else is empty.
 func clean(text string, limit int) string {
-	text = strings.Map(func(c rune) rune {
-		if c == '\n' || c == '\t' || !unicode.IsControl(c) && !unicode.Is(unicode.Bidi_Control, c) && c != unicode.ReplacementChar {
-			return c
-		}
-		return -1
-	}, text)
+	const keep = "\n\t"
+	text = visible.Text(strings.ReplaceAll(strings.ToValidUTF8(text, ""), string(unicode.ReplacementChar), ""), keep)
 	if runes := []rune(text); len(runes) > limit {
-		text = string(runes[:limit])
+		text = visible.Text(string(runes[:limit]), keep) // the cut may leave a joiner at the end
 	}
 	return strings.TrimSpace(text)
 }
 
 // line is a text without line breaks.
 func line(text string, limit int) string {
-	return clean(strings.Join(strings.Fields(text), " "), limit)
+	text = clean(strings.Join(strings.Fields(text), " "), len(text))
+	return clean(strings.Join(strings.Fields(text), " "), limit) // again: there may have been something between two spaces
 }
 
 // clientHint names browser and system roughly, so that people recognise their own sessions. Nothing else of the

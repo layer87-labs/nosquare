@@ -97,7 +97,7 @@ func loginLinkCommand(*app, *flag.FlagSet) func(context.Context, []string) (resu
 		if len(args) != 1 {
 			return result{}, fault.New(fault.Usage, "", "one e-mail address is required")
 		}
-		email, err := config.NormalizeEmail(args[0])
+		email, err := config.SignInEmail(args[0])
 		if err != nil {
 			return result{}, fault.Wrap(fault.Usage, "", err)
 		}
@@ -111,6 +111,9 @@ func loginLinkCommand(*app, *flag.FlagSet) func(context.Context, []string) (resu
 		}
 		defer db.Close()
 		link, err := (&auth.Service{Store: db, Config: c}).ConsoleLink(ctx, email)
+		if errors.Is(err, auth.ErrAddress) {
+			return result{}, fault.Wrap(fault.Usage, "", err)
+		}
 		if err != nil {
 			return result{}, err
 		}

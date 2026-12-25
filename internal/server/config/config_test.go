@@ -56,10 +56,32 @@ func TestNormalizeEmail(t *testing.T) {
 	for in, want := range map[string]string{
 		" Ada@Example.ORG ": "ada@example.org", "Ada <ada@example.org>": "", "ada@example.org\r\nBcc: x@y.z": "", "ada": "",
 		"a@b": "", "\"a b\"@example.org": "",
+		"a\u200bda@example.org": "", "\u202eada@example.org": "", "ada\u3164@example.org": "", "ada@exam\u00adple.org": "", "a\u00a0da@example.org": "",
+		"❤\ufe0f@example.org": "", "jürgen@example.org": "jürgen@example.org", "مریم@example.org": "مریم@example.org",
 	} {
 		if got, _ := NormalizeEmail(in); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)
 		}
+	}
+}
+
+// An account may be older than the rule about characters that nobody sees.
+func TestSignInEmail(t *testing.T) {
+	const old = "a\u200bda@example.org"
+	if got, err := SignInEmail(" A\u200bda@example.org "); got != old || err != nil || !Unseen(old) || Unseen("ada@example.org") {
+		t.Errorf("%q %v", got, err)
+	}
+	if _, err := SignInEmail("Ada <a\u200bda@example.org>"); err == nil {
+		t.Error("accepted")
+	}
+}
+
+func TestAdministratorsNeedReadableAddresses(t *testing.T) {
+	_, err := Load(func(name string) string {
+		return map[string]string{"NOSQUARE_ADMIN_EMAILS": "ada@example.org,a\u3164da@example.org"}[name]
+	})
+	if err == nil || !strings.Contains(err.Error(), `"a\u3164da@example.org" is not an e-mail address`) {
+		t.Errorf("%v", err)
 	}
 }
 

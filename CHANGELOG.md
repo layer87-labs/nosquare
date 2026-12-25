@@ -43,6 +43,8 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Solar panels: several fields without a name on one side of the roof are told apart by a number. A field that is not laid because the building has more panels than the program can lay says so, no longer that the corners of the roof are not known.
 - The command line does not print control characters in names. Programs still get them with `-json`.
 - Fixed: names in Persian, emoji of several parts and the flags of England, Scotland and Wales lost invisible characters on the server that belong to them, and were shown damaged. AI clients still get them without. PDFs leave out what no font shows, instead of printing "?" for it.
+- Fixed: more characters without a shape are left out of names, PDFs and mails, and out of all that AI clients read. An emoji keeps its colour for people. A name of nothing else counts as no name.
+- E-mail addresses with characters that are not shown are not accepted for new accounts, requests and invitations, nor in `NOSQUARE_ADMIN_EMAILS`. Accounts that have one already sign in as before.
 - A building or a tree next door can be changed. Its place stays when only the height or the name changes.
 - The 3D view marks planned panels that lose a fifth or more of the direct sun with a colour and a cross and says how much, on the server and in `nosquare view`. Without the direction of north it gives no result, and it calls an estimate one.
 - Fixed: on the solar page the N of the north arrow was cut off, the plan under "Sun and shade" left much space empty on a wide screen, and the numbers on long roofs were too small to read.

@@ -217,7 +217,7 @@ Members who may invite see for 30 days what has become of an invitation: waiting
 
 ### Magic link
 
-1. The person enters an e-mail address. The answer is always the same page ("if this address may sign in, a mail is on its way") after the same time; the mail is queued in `mail_outbox` and sent by a background job. Unknown addresses get no mail in `closed` and `request` mode, so the server cannot be used to send mail to strangers.
+1. The person enters an e-mail address. The answer is always the same page ("if this address may sign in, a mail is on its way") after the same time; the mail is queued in `mail_outbox` and sent by a background job. Unknown addresses get no mail in `closed` and `request` mode, so the server cannot be used to send mail to strangers. No new account, invitation or request takes an address with characters that are not shown; it gets the answer of any malformed address. Only the sign-in page takes such an address, because an account may be older than this rule. It then says that no new account is made, whether there is one or not.
 2. The server creates 32 random bytes as link token and a separate 8-character code, stores only their SHA-256 hashes, valid 15 minutes, one use. At the same time it sets a short-lived `__Host-` cookie with a random value in the requesting browser and stores its hash with the token.
 3. The mail has the link and the code, as plain text and as HTML.
 4. Opening the link (`GET`) changes nothing; it shows a page with one button. Only the `POST` from that page consumes the token, in one atomic `UPDATE ... WHERE used_at IS NULL`. Reason: mail scanners and link previews fetch links; they do not press buttons and they do not have the cookie.

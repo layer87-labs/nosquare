@@ -13,7 +13,8 @@ func tags(letters string) string {
 func TestText(t *testing.T) {
 	const persian, family = "می\u200cخواهم", "👨\u200d👩\u200d👧"
 	england := "🏴" + tags("gbeng") + string(tagLast)
-	for _, same := range []string{"", "Living room", "Küche 1 ½", persian, family, england + " " + england, "👩🏽\u200d🚒", "❤️\u200d🔥"} {
+	for _, same := range []string{"", "Living room", "Küche 1 ½", persian, family, england + " " + england, "👩🏽\u200d🚒", "❤️\u200d🔥",
+		"❤\ufe0f", "☎\ufe0e", "1\ufe0f\u20e3", "ℹ\ufe0f", "〽\ufe0f", "👁\ufe0f\u200d🗨\ufe0f", "葛\U000e0100", "海\ufe00", "≨\ufe00", "ᠠ\u180b"} {
 		if got := Text(same, ""); got != same {
 			t.Errorf("%q became %q", same, got)
 		}
@@ -35,6 +36,14 @@ func TestText(t *testing.T) {
 		"🏴" + tags("drop it") + string(tagLast):  "🏴",
 		"🏴" + tags("hello") + string(tagLast):    "🏴",
 		england + tags("more") + string(tagLast): england,
+		"Kitchen\ufe0f":                          "Kitchen",
+		"\ufe0f❤\ufe0f\ufe0f\ufe01":              "❤\ufe0f",
+		"a\U000e0100\U000e01ef\ufe00\u180b":      "a",
+		"葛\U000e0100\U000e0101":                  "葛\U000e0100",
+		"❤ \ufe0f\u200d🔥":                        "❤ 🔥",
+		"\u3164\uffa0\u115f\u1160":               "",
+		"a\u034f\u17b4\u17b5\u2065\ufff0b":       "ab",
+		"a\U000e0000\U000e0fff":                  "a",
 		"\xff":                                   "\uFFFD",
 		"\x9b31mX":                               "\uFFFD31mX",
 		"soft\u00adhyphen\ufeff\u2060":           "softhyphen",
@@ -45,5 +54,19 @@ func TestText(t *testing.T) {
 	}
 	if got := Text("a\n\tb\r\u200d", "\n\t"); got != "a\n\tb" {
 		t.Errorf("%q", got)
+	}
+}
+
+func TestIgnorable(t *testing.T) {
+	for _, r := range "\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b\u180e\u180f\u200b\u200d\u202e\u2060\u2065\u206f\u3164\ufe00\ufe0f\ufeff\uffa0\ufff0\ufff8" +
+		"\U0001d173\U000e0000\U000e0020\U000e0100\U000e01ef\U000e0fff" {
+		if !Ignorable(r) {
+			t.Errorf("%U is seen", r)
+		}
+	}
+	for _, r := range "a1 \n\tü葛한ᄀ🔥\u0301\u20e3\ufffd" {
+		if Ignorable(r) {
+			t.Errorf("%U is not seen", r)
+		}
 	}
 }
