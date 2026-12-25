@@ -40,7 +40,10 @@ func (m *Model) wallsOf(r *geometry.Room) []*roomWall {
 			start = i
 		}
 	}
-	zero, _ := m.floorLevel(r)
+	zero, ok := m.floorLevel(r)
+	if s := m.storey[r.Storey]; !ok && s != nil { // a shaft or a void has no floor of its own
+		zero = known(s.Elevation.Value)
+	}
 	var result []*roomWall
 	for _, s := range slices.Concat(all[start:], all[:start]) {
 		if s.length() <= 50 {

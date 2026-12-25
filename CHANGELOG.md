@@ -37,6 +37,8 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Fixed: the notes about a missing or estimated direction of north began with a small letter.
 - The walls of a room can be printed in the browser, with the lines that somebody found and recorded in them, also from the room behind: under "Measuring sheet and drawings", at each found line and in the card of a room in the 3D view. AI clients give the link with `drawing_link`. Only what somebody has seen is on it, so check with a detector before drilling.
 - A line seen at two places of a wall is now also drawn in the rooms behind the stretch between them, a line behind the end of a partition on both sides of it, and one high up beside a staircase in the rooms of the storey above.
+- Fixed: the walls of a room without a floor of its own, such as a lift shaft on an upper storey, were drawn from zero up instead of from the height of their storey.
+- A found line over the ceiling of the room behind is named with its height on the drawing of that room, but no longer drawn over the dimensions.
 - Ask an AI client for the found lines of a room, and lines found from the room behind are named too.
 - The measuring sheet says when lines were found in the walls of a room, from either side, and where to see them.
 - Fixed: `nosquare draw -room … -planned` left the planned lines out.
