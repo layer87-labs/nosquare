@@ -288,6 +288,10 @@ func (d *roofData) measures(page *survey.RoofPage, language string) {
 	d.Overhang = field(survey.RoofOverhang, "4", t("roof.overhang"), "roof.overhang_about")
 	d.More = []roofField{field(survey.RoofSides, "", t(pick(gable, "roof.sides", "roof.sides_shed")), "roof.sides_about"),
 		field(survey.RoofThickness, "", t("roof.thickness"), pick(inside, "roof.thickness_inside", "roof.thickness_outside"))}
+	if page.Roof != nil && page.Roof.Layered != nil {
+		text, from := layeredText(page.Roof.Layered, v, t)
+		d.More[1].Hint = t("roof.thickness_taken", "thickness", text, "from", from)
+	}
 	d.Unfold = in.Values[survey.RoofSides] != "" || in.Values[survey.RoofThickness] != ""
 
 	if len(page.Storeys) == 0 {
@@ -300,6 +304,24 @@ func (d *roofData) measures(page *survey.RoofPage, language string) {
 	for _, x := range page.Storeys {
 		d.Storeys = append(d.Storeys, solarSide{x.ID, x.Name, x.ID == in.From})
 	}
+}
+
+// layeredText is the thickness that the model takes and where it has it from.
+func layeredText(l *survey.Layered, v View, t func(string, ...string) string) (thickness, from string) {
+	thickness = v.Area(l.Low/10, 1)
+	if l.High > l.Low {
+		thickness += "–" + v.Area(l.High/10, 1)
+	}
+	key := "roof.from_layers"
+	switch {
+	case l.Layers && !l.Known:
+		key = "roof.layer_unknown"
+	case !l.Layers && l.Known:
+		key = "roof.from_sides"
+	case !l.Layers:
+		key = "roof.side_unknown"
+	}
+	return thickness + " cm", t(key)
 }
 
 // present says what is known about the roof, and what is not.
@@ -337,6 +359,12 @@ func (d *roofData) present(page *survey.RoofPage, language string) {
 			unit = "°"
 		}
 		switch {
+		case name == survey.RoofThickness && r.Layered != nil:
+			text, from := layeredText(r.Layered, v, t)
+			if known && !r.Layered.Whole { // it is stored, and something else counts
+				from += "; " + t("roof.whole_given", "thickness", roofNumber(name, x.Value, language)+" cm", "source", source(x))
+			}
+			add(names[name], text, from)
 		case known:
 			add(names[name], roofNumber(name, x.Value, language)+unit, source(x))
 		case name == survey.RoofPitch && r.Pitch > 0:
@@ -366,6 +394,9 @@ func (d *roofData) present(page *survey.RoofPage, language string) {
 			rooms = append(rooms, x.Name+" ("+v.Area(x.By/10, 0)+" cm)")
 		}
 		d.Notices = append(d.Notices, t("roof.lower", "rooms", strings.Join(rooms, ", ")))
+	}
+	for _, x := range r.Level {
+		d.Notices = append(d.Notices, t("roof.level", "room", x.Name, "measured", v.Area(x.Measured/1000, 2), "top", v.Area(x.Top/1000, 2)))
 	}
 	if len(r.Sloping) > 0 {
 		rooms := strings.Join(r.Sloping, ", ")

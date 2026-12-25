@@ -31,6 +31,12 @@ export interface Layer {
   remainder?: boolean;
   state?: BuildState;
   drop?: Quantity | null;
+  /** Since 1.8, in roofs: where the thickness comes from, absent when it is not known or the remainder. */
+  source?: string;
+  /** Since 1.8: the material between rafters or battens, absent when nobody knows. Width and spacing are there for them alone. */
+  between?: string;
+  width?: Quantity;
+  spacing?: Quantity;
 }
 export interface Surface extends Status {
   kind: string;
@@ -147,6 +153,8 @@ export interface Roof extends Status {
   name: string | null;
   names?: Record<string, string>;
   type: string;
+  /** Since 1.8: the heights were given on the underside, so the top depends on the thickness. */
+  corners?: 'inside';
   planes: {
     id: string;
     ring: P3[];
@@ -157,6 +165,11 @@ export interface Roof extends Status {
     material: string | null;
     /** Since 1.7: roof windows in it, on the top surface. */
     holes?: P3[][];
+    /** Since 1.8: from inside to outside, and the thickness recorded for the whole. */
+    build_up?: string;
+    layers?: Layer[];
+    total?: Quantity;
+    total_source?: string;
   }[];
   /** Since 1.1: upright faces between a plane and a lower one beside it. */
   cheeks?: Solid[];

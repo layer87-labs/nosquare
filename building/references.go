@@ -146,7 +146,7 @@ func (l *loader) references(ctx context.Context) error {
 	r.need(datum.XAxisTo, place, categoryPoint)
 	r.need(datum.Storey, place, categoryStorey)
 	for _, check := range []func(){
-		r.allPoints, r.allStoreys, r.allRooms, r.allElements, r.allSystems, r.allBindings, r.allFittings, r.allBoards, r.allFound, r.plot,
+		r.allPoints, r.allStoreys, r.allRooms, r.allBuildUps, r.allElements, r.allSystems, r.allBindings, r.allFittings, r.allBoards, r.allFound, r.plot,
 		func() { l.b.withdrawn = r.observations(l.b.Sessions) },
 	} {
 		if err := ctx.Err(); err != nil {
@@ -203,8 +203,9 @@ func (r *references) allRooms() {
 			for _, f := range w.Faces {
 				r.edge(f, r.place(w.ID))
 			}
-			if w.BuildUp != nil {
-				r.need(*w.BuildUp, r.place(w.ID), categoryBuildUp)
+			if w.BuildUp != nil && r.need(*w.BuildUp, r.place(w.ID), categoryBuildUp) &&
+				slices.ContainsFunc(r.b.BuildUp(w).Layers, func(l Layer) bool { return l.Between != nil }) {
+				r.fail(r.place(w.ID), "%s has a layer of two materials; that is only for roofs", *w.BuildUp)
 			}
 		}
 		for _, o := range s.Openings {
@@ -232,6 +233,19 @@ func (r *references) opening(o *Opening) {
 		if r.need(w, place, categoryWall) && r.need(o.Host, place, categoryWall) &&
 			r.b.StoreyIndex(r.b.Owner(o.Host)) >= r.b.StoreyIndex(r.b.Owner(w)) {
 			r.fail(place, "%s is not above %s", w, o.Host)
+		}
+	}
+}
+
+// twoMaterials are the kinds of layers with something between them.
+var twoMaterials = []string{"rafters", "battens", "counter_battens"}
+
+func (r *references) allBuildUps() {
+	for _, u := range r.b.BuildUps {
+		for _, l := range u.Layers {
+			if l.Between != nil && !slices.Contains(twoMaterials, l.Function) {
+				r.fail(r.place(u.ID), "only rafters, battens and counter battens have something between them, %s has not", l.ID)
+			}
 		}
 	}
 }
@@ -289,11 +303,39 @@ func (r *references) allElements() {
 		for _, p := range e.Planes {
 			r.points(p.Points, place)
 		}
+		r.roofBuildUps(e, place)
 		switch {
 		case len(e.Flights) > 0 && (e.From == "" || e.To == ""):
 			r.fail(place, "a stair needs the storeys it leads from and to")
 		case len(e.Run) > 0 && e.Room == "":
 			r.fail(place, "an element with a run needs its room")
+		}
+	}
+}
+
+// maxRoofLayers is far more than any roof has: every layer is drawn, and listed on the sheet.
+const maxRoofLayers = 50
+
+func (r *references) roofBuildUps(e *Element, place string) {
+	if len(e.Planes) == 0 && (e.BuildUp != nil || e.Corners != "") {
+		r.fail(place, "only a roof with planes has layers and corners")
+	}
+	layersOf := func(id *string) []Layer {
+		if id == nil || !r.need(*id, place, categoryBuildUp) {
+			return nil
+		}
+		layers := lookup[BuildUp](r.b, *id).Layers
+		if len(layers) > maxRoofLayers {
+			r.fail(place, "%s has %d layers, a roof has at most %d", *id, len(layers), maxRoofLayers)
+		}
+		return layers
+	}
+	layers := layersOf(e.BuildUp)
+	for _, p := range e.Planes {
+		layersOf(p.BuildUp)
+		// <roof>/<name> is the address of a layer and of a plane
+		if slices.ContainsFunc(layers, func(l Layer) bool { return l.ID == p.ID }) {
+			r.fail(place, "a layer of %s has the same id as the plane %s", *e.BuildUp, p.ID)
 		}
 	}
 }
@@ -369,13 +411,16 @@ func (r *references) allBindings() {
 // observations checks all rows and returns those that were withdrawn with an older revision of a drawing.
 func (r *references) observations(sessions []Session) map[string]bool {
 	withdrawn := r.b.withdrawnRows(sessions)
-	seen := map[string]bool{}
+	seen, superseded := map[string]bool{}, map[string]bool{}
 	for _, s := range sessions {
 		for _, o := range s.Rows {
 			if seen[o.ID] {
 				r.problems = append(r.problems, fault.New(fault.DuplicateID, s.Path, "%s is used twice", o.ID))
 			}
 			seen[o.ID] = true
+			if o.Supersedes != "" && !withdrawn[o.ID] {
+				superseded[o.Supersedes] = true
+			}
 		}
 	}
 	for _, s := range sessions {
@@ -389,6 +434,9 @@ func (r *references) observations(sessions []Session) map[string]bool {
 			default:
 				if !withdrawn[o.ID] {
 					r.observation(o, place)
+					if t := o.Target.ID; o.Param == "thickness" && o.Value.Number() < 0 && !superseded[o.ID] && r.ofRoof(t) {
+						r.fail(place, "%s cannot be thinner than nothing", t)
+					}
 				}
 			}
 		}
@@ -446,6 +494,19 @@ func (r *references) observation(o *observation.Observation, place string) {
 	}
 }
 
+// ofRoof says whether a thickness is that of a roof, of one of its planes, or of a layer that a roof has.
+func (r *references) ofRoof(target string) bool {
+	owner, _, _ := strings.Cut(target, "/")
+	if e, ok := r.b.index[owner].object.(*Element); ok {
+		return e.BuildUp != nil || e.Corners != "" || strings.Contains(target, "/") ||
+			slices.ContainsFunc(e.Planes, func(p RoofPlane) bool { return p.BuildUp != nil })
+	}
+	return slices.ContainsFunc(r.b.Elements, func(e *Element) bool {
+		return e.BuildUp != nil && *e.BuildUp == owner ||
+			slices.ContainsFunc(e.Planes, func(p RoofPlane) bool { return p.BuildUp != nil && *p.BuildUp == owner })
+	})
+}
+
 func (r *references) dimensionTarget(target, place string) {
 	owner, rest, layered := strings.Cut(target, "/")
 	if layered && r.b.index[owner].category == categorySegment {
@@ -474,6 +535,15 @@ func (r *references) dimensionTarget(target, place string) {
 	case *Wall:
 		if buildUp := r.b.BuildUp(object); buildUp != nil {
 			layers = buildUp.Layers
+		}
+	case *Element:
+		if slices.ContainsFunc(object.Planes, func(p RoofPlane) bool { return p.ID == name }) {
+			return
+		}
+		if object.BuildUp != nil {
+			if buildUp := lookup[BuildUp](r.b, *object.BuildUp); buildUp != nil {
+				layers = buildUp.Layers
+			}
 		}
 	}
 	if !slices.ContainsFunc(layers, func(l Layer) bool { return l.ID == name }) {

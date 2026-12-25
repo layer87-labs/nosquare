@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -115,6 +116,16 @@ func TestRefused(t *testing.T) {
 			"(e-next-door): a building next door has an outline and nothing of a tree"},
 		{"a tree next door with an outline", "model/elements/around.yaml", `"core:neighbour"`, `"site:tree"`,
 			"(e-next-door): a tree next door is a site:tree with at and crown"},
+		{"a wall with rafters", "model/building.yaml", `function: "structure"`, `between: "air", function: "structure"`,
+			"has a layer of two materials; that is only for roofs"},
+		{"something between that is not between anything", "model/building.yaml", `function: "insulation"`, `between: "air", function: "insulation"`,
+			"only rafters, battens and counter battens have something between them"},
+		{"a roof of unknown layers", "model/elements/roof.yaml", `type: "core:roof"`, "type: \"core:roof\"\n    build_up: \"b-none\"",
+			"b-none does not exist"},
+		{"a thickness of a roof layer that is not there", row, "", `{"id":"o-test-1","kind":"dimension","target":"e-roof/tiles","param":"thickness","value":50,"source":"survey","sigma":3}`,
+			"e-roof has no layer tiles"},
+		{"layers of something without planes", "model/elements/furniture.yaml", "elements:\n", "elements:\n  - {id: \"e-bench\", type: \"core:bench\", corners: \"inside\"}\n",
+			"(e-bench): only a roof with planes has layers and corners"},
 		{"thickness without reference surface", row, "", `{"id":"o-test-1","kind":"thickness","wall":"w-study-hall","at":"op-study-door","value":145,"source":"survey","sigma":3}`,
 			"E_SCHEMA observations/test.jsonl:1: / (o-test-1)"},
 	} {
@@ -373,6 +384,58 @@ func TestAnAbsurdHeightIsRefused(t *testing.T) {
 		}
 		if _, err := building.Load(t.Context(), house, building.Limits{}); (err == nil) != c.ok || err != nil && !strings.Contains(err.Error(), "at most 1 km") {
 			t.Errorf("%s: %v", c.row, err)
+		}
+	}
+}
+
+func TestLayersOfARoofThatCannotBe(t *testing.T) {
+	for _, test := range []struct{ name, layer, target, want string }{
+		{"a layer named like a plane", "yard", "", "a layer of b-roof has the same id as the plane yard"},
+		{"a layer thinner than nothing", "tiles", "b-roof/tiles", "b-roof/tiles cannot be thinner than nothing"},
+		{"thinner than nothing in this roof", "tiles", "e-roof/tiles", "e-roof/tiles cannot be thinner than nothing"},
+		{"a whole side thinner than nothing", "tiles", "e-roof/yard", "e-roof/yard cannot be thinner than nothing"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			store := example(t, "terraced-house")
+			edit(t, store, "model/building.yaml", `{id: "tiles"`, `{id: "`+test.layer+`"`)
+			if test.target != "" {
+				row := `{"id":"o-test-1","kind":"dimension","target":"` + test.target + `","param":"thickness","value":-5,"source":"survey","sigma":3}`
+				if err := store.Write(t.Context(), "observations/test.jsonl", []byte(row+"\n")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := building.Load(t.Context(), store, building.Limits{}); err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Errorf("got  %v\nwant %s", err, test.want)
+			}
+		})
+	}
+}
+
+func TestRoofWithTooManyLayers(t *testing.T) {
+	store := example(t, "terraced-house")
+	more := ""
+	for i := range 44 { // seven are there
+		more += "      - {id: \"more_" + strconv.Itoa(i) + "\", function: \"insulation\", material: \"wood fibre\"}\n"
+	}
+	edit(t, store, "model/building.yaml", `      - {id: "tiles"`, more+`      - {id: "tiles"`)
+	if _, err := building.Load(t.Context(), store, building.Limits{}); err == nil || !strings.Contains(err.Error(), "b-roof has 51 layers, a roof has at most 50") {
+		t.Error(err)
+	}
+}
+
+func TestNegativeThicknessOfARoof(t *testing.T) {
+	const wrong = `{"id":"o-test-1","kind":"dimension","target":"e-roof","param":"thickness","value":-250,"source":"survey","sigma":3}` + "\n"
+	const right = `{"id":"o-test-2","kind":"dimension","target":"e-roof","param":"thickness","value":250,"source":"survey","sigma":3,"supersedes":"o-test-1"}` + "\n"
+	store := example(t, "terraced-house")
+	edit(t, store, "model/elements/roof.yaml", "    build_up: \"b-roof\"\n", "")
+	edit(t, store, "model/elements/roof.yaml", `{id: "yard", `, `{id: "yard", build_up: "b-roof", `) // only one plane has layers
+	for rows, want := range map[string]string{wrong: "e-roof cannot be thinner than nothing", wrong + right: ""} {
+		if err := store.Write(t.Context(), "observations/test.jsonl", []byte(rows)); err != nil {
+			t.Fatal(err)
+		}
+		_, err := building.Load(t.Context(), store, building.Limits{})
+		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+			t.Errorf("got %v, want %q", err, want)
 		}
 	}
 }

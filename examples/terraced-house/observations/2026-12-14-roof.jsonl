@@ -1,0 +1,7 @@
+{"id": "o-roof-01", "kind": "dimension", "target": "b-roof/boards", "param": "thickness", "value": 22, "sigma": 1, "instrument": "tape", "source": "survey", "time": "2026-12-14"}
+{"id": "o-roof-02", "kind": "dimension", "target": "b-roof/rafters", "param": "thickness", "value": 140, "sigma": 2, "instrument": "tape", "source": "survey", "time": "2026-12-14"}
+{"id": "o-roof-03", "kind": "dimension", "target": "b-roof/rafters", "param": "width", "value": 90, "sigma": 2, "instrument": "tape", "source": "survey", "time": "2026-12-14"}
+{"id": "o-roof-04", "kind": "dimension", "target": "b-roof/rafters", "param": "spacing", "value": 720, "sigma": 10, "instrument": "tape", "source": "survey", "time": "2026-12-14"}
+{"id": "o-roof-05", "kind": "dimension", "target": "b-roof/counter_battens", "param": "thickness", "value": 24, "sigma": 5, "instrument": "estimate", "source": "statement", "time": "2026-12-14"}
+{"id": "o-roof-06", "kind": "dimension", "target": "b-roof/battens", "param": "thickness", "value": 24, "sigma": 5, "instrument": "estimate", "source": "statement", "time": "2026-12-14"}
+{"id": "o-roof-07", "kind": "dimension", "target": "b-roof/tiles", "param": "thickness", "value": 40, "sigma": 10, "instrument": "estimate", "source": "statement", "time": "2026-12-14"}

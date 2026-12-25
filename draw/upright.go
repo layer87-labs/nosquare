@@ -58,10 +58,12 @@ func (m *Model) extent() [4]p2 {
 }
 
 // ridge is the highest level edge of a sloping roof.
-func (m *Model) ridge() (side, bool) {
+func (m *Model) ridge() (side, bool) { return m.ridgeOf(m.roofs) }
+
+func (m *Model) ridgeOf(roofs []*geometry.Roof) (side, bool) {
 	var best side
 	highest := math.Inf(-1)
-	for _, r := range m.roofs {
+	for _, r := range roofs {
 		if m.glass(r.Type) {
 			continue
 		}
@@ -170,6 +172,100 @@ func between(p, q p3, f float64) p3 {
 
 func roofSolid(x geometry.RoofPlane) geometry.Solid {
 	return geometry.Solid{Bottom: x.Underside, Top: x.Ring}
+}
+
+// roofGuessed says whether the outer side of a roof is only drawn: it was given from inside, and nobody knows how thick it
+// is. A level is a number that people build by, so there is none then for its ridge and eaves.
+func roofGuessed(r *geometry.Roof) bool {
+	return slices.ContainsFunc(r.Planes, func(p geometry.RoofPlane) bool { return !r.OutsideKnown(&p) })
+}
+
+func (m *Model) roofName(r *geometry.Roof) string { return cmp.Or(m.name(r.Named), m.typeName(r.Type)) }
+
+// roofNotes say why levels are missing.
+func (m *Model) roofNotes() []string {
+	var notes []string
+	for _, r := range m.roofs {
+		if roofGuessed(r) {
+			notes = append(notes, m.t.fill("roof_guessed", "name", m.roofName(r)))
+		}
+	}
+	slices.Sort(notes)
+	return slices.Compact(notes)
+}
+
+// roofBand is one layer of a roof as a solid.
+type roofBand struct {
+	layer *geometry.WallLayer
+	solid geometry.Solid
+}
+
+// roofBands divides a plane into its layers, from inside to outside: none when a thickness that counts is not known,
+// or when they do not fit into the thickness that was recorded for the whole.
+func roofBands(x geometry.RoofPlane) []roofBand {
+	if _, contradicts := x.Contradicts(); contradicts {
+		return nil
+	}
+	var result []roofBand
+	sum := 0.0
+	for i := range x.Layers {
+		l := &x.Layers[i]
+		if !l.Counts() {
+			continue
+		}
+		if l.Thickness.Value == nil {
+			return nil
+		}
+		if *l.Thickness.Value > 0 {
+			sum += *l.Thickness.Value
+			result = append(result, roofBand{layer: l})
+		}
+	}
+	at := 0.0
+	between := func(part float64) []p3 {
+		var ring []p3
+		for i, q := range x.Ring {
+			low := x.Underside[i]
+			ring = append(ring, p3{q[0], q[1], low[2] + (q[2]-low[2])*part})
+		}
+		return ring
+	}
+	for i := range result {
+		end := at + *result[i].layer.Thickness.Value
+		result[i].solid = geometry.Solid{Bottom: between(at / sum), Top: between(end / sum)}
+		at = end
+	}
+	return result
+}
+
+// mainRoofLayer stands for a roof when its layers are too thin to draw.
+func mainRoofLayer(layers []roofBand) *geometry.WallLayer {
+	return slices.MaxFunc(layers, func(a, b roofBand) int {
+		return compare(*a.layer.Thickness.Value, *b.layer.Thickness.Value)
+	}).layer
+}
+
+// roofMaterial is what fills most of a layer: between rafters and battens, whose places are not recorded, the material
+// there; empty when nobody knows it.
+func roofMaterial(l *geometry.WallLayer) string {
+	switch {
+	case !l.Ribs():
+		return l.Material
+	case l.Between != nil:
+		return *l.Between
+	}
+	return ""
+}
+
+func (m *Model) roofPattern(l *geometry.WallLayer) string {
+	material := roofMaterial(l)
+	switch {
+	case material == "":
+		return "unknown"
+	case m.g.Materials[material].Category == "air":
+		return "air"
+	}
+	return m.pattern(material, l.Function)
 }
 
 // roofHole is what a roof window takes out of a roof, at right angles to it.
@@ -341,7 +437,8 @@ func (v *standing) heights(raw bool) []levelName {
 		marks = append(marks, levelName{*v.ground, word["terrain"]})
 	}
 	top, eaves := math.Inf(-1), math.Inf(1)
-	for _, r := range m.roofs {
+	roofs := slices.DeleteFunc(slices.Clone(m.roofs), roofGuessed)
+	for _, r := range roofs {
 		if m.glass(r.Type) {
 			continue
 		}
@@ -356,7 +453,7 @@ func (v *standing) heights(raw bool) []levelName {
 	}
 	if !math.IsInf(top, -1) {
 		name := word["roof_edge"]
-		if _, ok := m.ridge(); ok {
+		if _, ok := m.ridgeOf(roofs); ok {
 			name = word["ridge"]
 		}
 		marks = append(marks, levelName{top, name})

@@ -39,10 +39,11 @@ const (
 	Plumbing   Group = "plumbing"
 	Other      Group = "other"
 	Surfaces   Group = "surfaces"
+	Roofs      Group = "roofs"
 	Outdoors   Group = "outdoors"
 )
 
-var groups = []Group{Windows, Doors, Electrical, Frames, Heating, Plumbing, Other, Surfaces, Outdoors}
+var groups = []Group{Windows, Doors, Electrical, Frames, Heating, Plumbing, Other, Surfaces, Roofs, Outdoors}
 
 // GroupName is the heading of a group.
 func GroupName(g Group, lang string) string {
@@ -61,6 +62,8 @@ func GroupName(g Group, lang string) string {
 		return i18n.T(lang, "Water")
 	case Surfaces:
 		return i18n.T(lang, "Surfaces")
+	case Roofs:
+		return i18n.T(lang, "Roof")
 	case Outdoors:
 		return i18n.T(lang, "Outdoors")
 	}
@@ -180,6 +183,8 @@ type counter struct {
 	lines map[string]*Line
 	gaps  map[[2]string]*Gap
 	rooms map[string]*geometry.Room
+
+	slopes map[string]float64 // m² of the roofs that have layers, by type
 }
 
 // Of counts a derived building.
@@ -204,6 +209,7 @@ func Of(b *building.Building, g *geometry.Result, sel Selection, lang string) (*
 	c.solar()
 	c.drainage()
 	c.surfaces()
+	layered := c.roofLayers()
 	c.outdoors()
 
 	list := &List{Building: cmp.Or(deref(g.Geometry.Building.Name), g.Geometry.Building.ID), Lang: lang, Lines: []Line{}, Gaps: []Gap{}}
@@ -230,6 +236,11 @@ func Of(b *building.Building, g *geometry.Result, sel Selection, lang string) (*
 		}
 	}
 	list.Totals = c.totals(list.Lines)
+	for i := range list.Totals {
+		if t := &list.Totals[i]; t.Group == Roofs { // the layers lie on each other: together they are one roof
+			t.Count = round2(c.slopes[t.Type])
+		}
+	}
 	for _, gap := range c.gaps {
 		if gap.Missing == 0 {
 			continue
@@ -238,7 +249,7 @@ func Of(b *building.Building, g *geometry.Result, sel Selection, lang string) (*
 		list.Gaps = append(list.Gaps, *gap)
 	}
 	slices.SortFunc(list.Gaps, func(a, b Gap) int { return cmp.Or(cmp.Compare(a.Type, b.Type), cmp.Compare(a.What, b.What)) })
-	list.Notes = doubled
+	list.Notes = append(doubled, layered...)
 	if slices.ContainsFunc(list.Lines, func(l Line) bool { return l.Size != nil }) {
 		list.sizes = i18n.T(lang, "Sizes to be checked by the supplier on site before ordering.")
 		list.Notes = append(list.Notes, list.sizes)

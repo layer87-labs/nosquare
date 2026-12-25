@@ -251,7 +251,7 @@ func (m *Model) elevationDrawing(x view, scale float64) *drawing {
 	if v.hung {
 		d.notes = append(d.notes, m.t.word["plinth_note"])
 	}
-	d.notes = append(d.notes, m.notShown()...)
+	d.notes = append(append(d.notes, m.roofNotes()...), m.notShown()...)
 	return d
 }
 

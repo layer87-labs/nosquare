@@ -7,6 +7,7 @@ import (
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/internal/plane"
+	"github.com/layer87-labs/nosquare/observation"
 )
 
 func (w *work) roof(e *building.Element) *Roof {
@@ -18,18 +19,22 @@ func (w *work) roof(e *building.Element) *Roof {
 		w.skip(e.ID, "undetermined", e.ID)
 		return nil
 	}
+	given := w.weakest(ids...) // what lies below a roof that was given from inside does not depend on its thickness
 	result := &Roof{
-		ID: e.ID, Named: e.Named, Type: e.Type, Props: e.Props, State: e.State.Or(), Provenance: w.weakest(ids...),
-		Determined: w.determined(ids...),
+		ID: e.ID, Named: e.Named, Type: e.Type, Props: e.Props, State: e.State.Or(), Provenance: given,
+		Determined: w.determined(ids...), sigmas: map[string]float64{},
 	}
-	thickness := assume(200)
-	if q := w.dims.get(e.ID, "thickness"); q != nil {
-		thickness = *q
+	if e.Corners == RoofInside {
+		result.Corners = RoofInside
 	}
-	for _, p := range e.Planes {
-		height := map[Point2]float64{}
+	for _, id := range ids {
+		result.sigmas[id] = w.freeSigma[id]
+	}
+	for i := range e.Planes {
+		p := &e.Planes[i]
+		named := map[Point2]string{}
 		for _, id := range p.Points {
-			height[w.xy[id]] = w.freeZ[id]
+			named[w.xy[id]] = id
 		}
 		ring := w.at(p.Points)
 		if ring.DoubleArea() < 0 {
@@ -40,23 +45,26 @@ func (w *work) roof(e *building.Element) *Roof {
 			w.skip(e.ID, "undetermined", e.ID)
 			continue
 		}
-		top := liftTo(ring, func(at Point2) float64 { return height[at] })
-		fit := plane.Fit(top)
+		corners := liftTo(ring, func(at Point2) float64 { return w.freeZ[named[at]] })
+		of := w.roofThickness(e, p)
+		outside, inside, fit := roofSides(corners, e.Corners, of.thickness.number())
 		slant := math.Hypot(1, fit.Gradient())
-		drop := thickness.number() * slant
+		if e.Corners == RoofInside {
+			result.Determined = result.Determined && of.thickness.Determined
+			result.Provenance = observation.Weakest(result.Provenance, of.thickness.Provenance)
+		}
 		one := RoofPlane{
-			ID: p.ID, Thickness: thickness, Material: p.Material, Pitch: r1(math.Atan(fit.Gradient()) * 180 / math.Pi),
+			ID: p.ID, Ring: outside, Underside: inside, Thickness: of.thickness, BuildUp: of.buildUp, Layers: of.layers, Total: of.total, TotalSource: of.source, Material: of.material, Pitch: r1(math.Atan(fit.Gradient()) * 180 / math.Pi),
 			Area: plane.Round(ring.SquareMetres()*slant, 2),
 		}
-		for _, q := range top {
-			one.Ring = append(one.Ring, q.Round())
-			one.Underside = append(one.Underside, Point3{q[0], q[1], q[2] - drop}.Round())
+		for i, q := range corners {
+			one.points = append(one.points, roofPoint{named[ring[i]], q})
 		}
 		if fit.Gradient() >= 1e-3 {
 			one.Azimuth = pointer(direction(-fit.A, -fit.B))
 		}
 		result.Planes = append(result.Planes, one)
-		w.undersides = append(w.undersides, underside{plane.Polygon(ring), plane.Fit(one.Underside), result.Provenance})
+		w.undersides = append(w.undersides, underside{plane.Polygon(ring), plane.Fit(one.Underside), given})
 	}
 	return result
 }

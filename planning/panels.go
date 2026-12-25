@@ -84,13 +84,14 @@ func (e *editor) panels(p *Panels, done *Done) error {
 	}
 	now := building.Panels{Upright: true, Gap: UsualGap, Edge: UsualEdge, Clearance: UsualClearance}
 	var object *canon.Node
+	var file string
 	if p.ID != "" {
 		old := e.b.Element(p.ID)
 		if old == nil || old.Panels == nil || old.State != building.Planned {
 			return fault.New(fault.Ref, p.ID, "there are no planned solar panels of this id")
 		}
 		var err error
-		if _, object, err = e.findField(p.ID); err != nil {
+		if file, object, err = e.findField(p.ID); err != nil {
 			return err
 		}
 		now = *old.Panels
@@ -200,7 +201,7 @@ func (e *editor) panels(p *Panels, done *Done) error {
 				return fault.New(fault.Ref, "put_back", "no panel was left out in row %d, column %d", at[0], at[1])
 			}
 			corner := x.Place(f.Without[k])
-			if len(now.Places) > 0 { // nothing makes room for it any more
+			if now.Places != nil { // nothing makes room for it any more
 				if err := e.obstructed(f, f.Without[k], corner, f.Panels, "put_back"); err != nil {
 					return err
 				}
@@ -240,9 +241,21 @@ func (e *editor) panels(p *Panels, done *Done) error {
 			object.Set("name", canon.NewString(name))
 		}
 		done.Created = []string{p.ID}
-		return nil
+		if now.Roof == before.Roof && now.Plane == before.Plane {
+			return nil
+		}
+		last, err := e.lastOn(now.Roof, now.Plane, file) // it is new on that side
+		if err != nil {
+			return err
+		}
+		e.drop(file, "elements", p.ID)
+		return e.pushNode(last, "elements", object)
 	}
-	if err := e.begin(plannedPanels); err != nil {
+	file, err := e.lastOn(now.Roof, now.Plane, plannedPanels)
+	if err != nil {
+		return err
+	}
+	if err := e.begin(file); err != nil {
 		return err
 	}
 	id := e.next("e-plan-")
@@ -251,7 +264,22 @@ func (e *editor) panels(p *Panels, done *Done) error {
 		field["name"] = name
 	}
 	done.Created = []string{id}
-	return e.push(plannedPanels, "elements", field)
+	return e.push(file, "elements", field)
+}
+
+// lastOn is the file at whose end a field comes after all planned ones on a side of the roof. Fields are laid in the order
+// of the files, so the new one fills what the others leave free. It is the usual file, if none of them stands in a later one.
+func (e *editor) lastOn(roof, side, usual string) (string, error) {
+	for _, x := range e.b.Elements {
+		if x.Panels != nil && x.State == building.Planned && x.Panels.Roof == roof && x.Panels.Plane == side {
+			file, _, err := e.findField(x.ID)
+			if err != nil {
+				return "", err
+			}
+			usual = max(usual, file)
+		}
+	}
+	return usual, nil
 }
 
 func panelsValue(p building.Panels) map[string]any {
@@ -266,7 +294,7 @@ func panelsValue(p building.Panels) map[string]any {
 	if len(p.Without) > 0 {
 		value["without"] = p.Without
 	}
-	if len(p.Places) > 0 {
+	if p.Places != nil {
 		value["places"] = p.Places
 	}
 	return value
@@ -374,9 +402,10 @@ func (e *editor) move(m *Move, x *geometry.RoofPlane, f *geometry.SolarField, no
 	slices.SortFunc(now.Places, byPlace)
 	// other fields were laid around this one and would find new places
 	return e.beside(f.ID, f.Roof, f.Plane, func(other *building.Panels, laid *geometry.SolarField) {
-		if len(other.Places) > 0 {
+		if other.Places != nil {
 			return
 		}
+		other.Places = [][2]float64{} // one without room stays empty
 		for _, p := range slices.Concat(laid.Panels, laid.Without) {
 			other.Places = append(other.Places, x.Place(p))
 		}
@@ -464,6 +493,18 @@ func (e *editor) dropField(id string, done *Done) error {
 	e.drop(name, "elements", id)
 	done.Removed = append(done.Removed, id)
 	return e.forget(map[string]bool{id: true})
+}
+
+// Fewer says which planned fields lost panels by a change that was made to something else.
+func Fewer(b *building.Building, before, after *geometry.Geometry, changed []string, lang string) (lines []string) {
+	for _, was := range before.Solar {
+		i := slices.IndexFunc(after.Solar, func(f *geometry.SolarField) bool { return f.ID == was.ID })
+		if i < 0 || was.State != building.Planned || after.Solar[i].State != building.Planned || slices.Contains(changed, was.ID) || len(after.Solar[i].Panels) >= len(was.Panels) {
+			continue
+		}
+		lines = append(lines, i18n.T(lang, "%s (%s): %d panels instead of %d, because this change takes their room", nameOf(b, was.ID, lang), was.ID, len(after.Solar[i].Panels), len(was.Panels)))
+	}
+	return lines
 }
 
 // Field is one planned field of solar panels.
@@ -664,7 +705,7 @@ func fields(b *building.Building, g *geometry.Geometry, lang string, slopes []Sl
 			for _, k := range derived.KeptFree {
 				f.KeptFree = append(f.KeptFree, nameOf(b, k.ID, lang))
 			}
-			f.Fixed = len(p.Places) > 0
+			f.Fixed = p.Places != nil
 			for _, id := range derived.Collides {
 				if id == p.Roof {
 					f.Beyond = true
