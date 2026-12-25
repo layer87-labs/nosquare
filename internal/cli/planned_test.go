@@ -4,8 +4,14 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/check"
+	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/storage"
 )
 
 // A place one level too deep was left out without a word, and the line ended up in the corner of the plot.
@@ -164,9 +170,9 @@ func TestTheListRepeatsWhatIsKnownOfACable(t *testing.T) {
 		}
 		return stdout
 	}
-	run("", "prop", "set", "op-kitchen-south", "core.shutter=roller", "core.shutter_cable=black 4 x 1.5", root)
+	run("", "prop", "set", "op-kitchen-south", "core.shutter=roller", "core.shutter_cable=black 4 x 1.5", "core.shutter_motor=10 Nm", root)
 	run(`{line: {type: "elec:cable", from: {type: "elec:socket", storey: s-ground, x: 1000, y: 1000, height: 300}, to: {type: "elec:shutter_motor", opening: op-kitchen-south}}}`, "planned", "apply", "-", root)
-	if out := run("", "planned", "list", root); !strings.Contains(out, " black 4 x 1.5  ") {
+	if out := run("", "planned", "list", root); !strings.Contains(out, " black 4 x 1.5  ") || !regexp.MustCompile(`(?m)^n-\S+  Shutter motor .*  10 Nm$`).MatchString(out) {
 		t.Error(out)
 	}
 	files, err := filepath.Glob(filepath.Join(root, "observations", "*.jsonl"))
@@ -180,5 +186,56 @@ func TestTheListRepeatsWhatIsKnownOfACable(t *testing.T) {
 	}
 	if out := run("", "prop", "list", "op-kitchen-south", "--lang", "en", root); !strings.Contains(out, "Cable of the shutter motor as given: not recorded\n") {
 		t.Error(out)
+	}
+}
+
+// Threat: a line that is there is lost in the one row for all that a planned line meets.
+func TestWhatAPlannedLineMeetsIsOneRowThatNamesAll(t *testing.T) {
+	root := house(t, "terraced-house")
+	code, stdout, stderr := runMain(t, "", "planned", "list", root)
+	if code != 0 {
+		t.Fatalf("%d %s", code, stderr)
+	}
+	store, err := storage.OpenDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = store.Close() }()
+	b, err := building.Load(t.Context(), store, building.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := geometry.Derive(t.Context(), b, geometry.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	found, err := check.Run(t.Context(), b, r, r.Geometry.InputHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, meets := map[string]string{}, 0
+	for l := range strings.Lines(stdout) {
+		if text, ids, ok := strings.Cut(strings.TrimSuffix(l, ")\n"), " ("); ok && strings.HasPrefix(l, "the planned line ") {
+			line, others, _ := strings.Cut(ids, ", ")
+			kind := strings.Fields(text)[3]
+			if rows[kind+" "+line] != "" {
+				t.Errorf("two rows for %s %s", kind, line)
+			}
+			rows[kind+" "+line] = ", " + others + ","
+		}
+	}
+	for _, f := range found {
+		kind := map[string]string{"planned_crosses_line": "touches", "planned_near_line": "comes"}[f.Rule]
+		if kind == "" {
+			continue
+		}
+		meets++
+		row := rows[kind+" "+f.Objects[0]]
+		if !strings.Contains(row, ", "+f.Objects[1]+",") && !strings.Contains(row, ", "+f.Objects[1]+" ") {
+			t.Errorf("%v is missing: %q", f.Objects, row)
+		}
+	}
+	if meets < 20 {
+		t.Errorf("only %d hints: the example shows nothing", meets)
 	}
 }

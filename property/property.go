@@ -44,6 +44,12 @@ func Read(r *registry.Registry, key, text string) (any, error) {
 	if blank(text) {
 		return nil, nil
 	}
+	if key == "core.size" { // planned lines are compared with others by it: what nobody can read is not taken
+		if value := number(text); numeric.MatchString(text) && !strings.Contains(text, ",") && value > 0 {
+			return value, nil
+		}
+		return nil, fault.New(fault.Usage, key, "%q is no size: enter the outer diameter in mm as one number, with a point like 12.5. Width and height go into the model, as in core.size: [200, 100]", text)
+	}
 	p, known := r.Property(key)
 	if !known {
 		if numeric.MatchString(text) {

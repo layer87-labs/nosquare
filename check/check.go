@@ -69,8 +69,17 @@ type Finding struct {
 	Value    *float64 `json:"value"`
 	Unit     string   `json:"unit"`
 	Message  string   `json:"message"`
+	Place    *Place   `json:"-"` // where a planned line meets another one
 
 	text i18n.Text
+}
+
+// Place is where two lines come closest. When nobody knows how high that is, only the plan of it counts. Storey is "" when
+// that is not known, or outside.
+type Place struct {
+	Storey string          `json:"storey"`
+	At     geometry.Point3 `json:"at"`
+	High   bool            `json:"high"` // the height is known
 }
 
 // In returns the finding with its message in a language.
@@ -160,8 +169,9 @@ var rules = map[string]struct {
 	"line_near_tree":             {Anomaly, "passes the tree at %s mm; the model of the plot asks for %s mm"},
 	"line_under_planned":         {Anomaly, "something is planned where this line lies: look before digging"},
 	"line_bared":                 {Anomaly, "will lie %s mm above the surface that is planned there"},
-	"planned_crosses_line":       {Anomaly, "the planned line crosses a line that is there: look before drilling or digging"},
+	"planned_crosses_line":       {Anomaly, "the planned line touches or crosses a line that is there: look before drilling or digging"},
 	"planned_near_line":          {Anomaly, "the planned line comes within %s mm of a line that is there"},
+	"line_size_unreadable":       {Undetermined, "its size cannot be read, or not all of it, so a planned line is compared with less than may be there: set core.size to its outer diameter in mm, a number like 100. Width and height go into the model, as in core.size: [200, 100]"},
 	"planned_at_opening":         {Anomaly, "the planned line runs through a window, door or passage"},
 	"planned_at_member":          {Anomaly, "the planned line runs through a structural member"},
 	"planned_not_checked":        {Undetermined, "on its way to or past a storey whose height nobody knows, the planned line was compared with nothing there: look for lines, openings and beams yourself before you drill, or measure how high that storey lies"},

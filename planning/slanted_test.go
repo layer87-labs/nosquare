@@ -240,3 +240,95 @@ func TestTheSizeOfALineThatIsThereCounts(t *testing.T) {
 		}
 	}
 }
+
+// Threat: somebody drills into a duct whose size was entered as a bare number or as a text, and nothing says that only
+// its middle was looked at.
+func TestASizeEnteredInAnotherWay(t *testing.T) {
+	place := func(height float64) (from, to planning.End) {
+		at := func(x float64) planning.End {
+			return planning.End{Place: planning.Place{Storey: "s-ground", X: ptr(x), Y: ptr(9000), Height: ptr(height)}}
+		}
+		return at(1500), at(2500)
+	}
+	for size, want := range map[string]string{
+		"[400]": "planned_crosses_line", "400": "planned_crosses_line", "[400, 300]": "planned_crosses_line", "null": "",
+		`"400"`: "line_size_unreadable", "DN 400": "line_size_unreadable", "-400": "line_size_unreadable", "0": "line_size_unreadable", "[]": "line_size_unreadable",
+		// what can be read of it counts, and check says that it is not all
+		"[400, wide]": "line_size_unreadable planned_crosses_line", "[wide, 400]": "line_size_unreadable planned_crosses_line", "[400, 0]": "line_size_unreadable planned_crosses_line",
+	} {
+		from, to := place(1500)
+		files, done := apply(t, example(t, "terraced-house"), planning.Request{Line: &planning.Line{Type: "hvac:duct", Size: ptr(400), From: from, To: to}})
+		there := done.Created[0]
+		files, _ = apply(t, files, planning.Request{Built: done.Created})
+		changed := 0
+		for name, data := range files {
+			lines := strings.SplitAfter(string(data), "\n")
+			if i := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, there) }); i >= 0 && strings.HasPrefix(name, "model/systems/") {
+				text := strings.Replace(string(data), "core.size: [400]", "core.size: "+size, 1)
+				if text != string(data) || size == "[400]" {
+					files[name] = []byte(text)
+					changed++
+				}
+			}
+		}
+		if changed != 1 {
+			t.Fatalf("%s: the size was not found", size)
+		}
+		from, to = place(1650)
+		files, done = apply(t, files, planning.Request{Line: &planning.Line{Type: "plumb:pipe", From: from, To: to}})
+		b, r := derive(t, files)
+		found, err := check.Run(t.Context(), b, r, r.Geometry.InputHash)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var rules []string
+		for _, f := range found {
+			if slices.Contains(f.Objects, there) && (f.Rule == "line_size_unreadable" || f.Objects[0] == done.Created[0]) {
+				rules = append(rules, f.Rule)
+			}
+		}
+		slices.Sort(rules)
+		if got := strings.Join(rules, " "); got != want {
+			t.Errorf("%s: %q, want %q", size, got, want)
+		}
+	}
+}
+
+// Threat: a line that goes up meets one near the floor below and one far up on the next storey, and both are shown at the
+// first of them.
+func TestALineThatGoesUpMeetsEachLineWhereItIs(t *testing.T) {
+	end := func(storey string, x, height float64) planning.End {
+		return planning.End{Place: planning.Place{Storey: storey, X: ptr(x), Y: ptr(9000), Height: ptr(height)}}
+	}
+	files := example(t, "terraced-house")
+	var there []string
+	for _, l := range []planning.Line{
+		{Type: "plumb:pipe", From: end("s-ground", 1500, 200), To: end("s-ground", 2500, 200)},
+		{Type: "plumb:pipe", From: end("s-upper", 1500, 2200), To: end("s-upper", 2500, 2200)},
+	} {
+		var done planning.Done
+		files, done = apply(t, files, planning.Request{Line: &l})
+		there = append(there, done.Created[0])
+		files, _ = apply(t, files, planning.Request{Built: done.Created})
+	}
+	files, done := apply(t, files, planning.Request{Line: &planning.Line{Type: "elec:cable", From: end("s-ground", 2000, 100), To: end("s-upper", 2000, 2300)}})
+	b, r := derive(t, files)
+	found, err := check.Run(t.Context(), b, r, r.Geometry.InputHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	level := map[string]float64{}
+	for _, s := range r.Geometry.Storeys {
+		level[s.ID] = *s.Elevation.Value
+	}
+	got := map[string]string{}
+	for _, f := range found {
+		if f.Rule == "planned_crosses_line" && f.Objects[0] == done.Created[0] && f.Place != nil {
+			got[f.Objects[1]] = fmt.Sprintf("%s %.0f %.0f %t", f.Place.Storey, f.Place.At[0], f.Place.At[2]-level[f.Place.Storey], f.Place.High)
+		}
+	}
+	// the kitchen lies a step of 99 mm above the floor of its storey
+	if got[there[0]] != "s-ground 2000 299 true" || got[there[1]] != "s-upper 2000 2200 true" {
+		t.Errorf("%v", got)
+	}
+}
