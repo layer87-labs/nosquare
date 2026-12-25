@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 
@@ -227,6 +228,49 @@ func TestQuestionsOfAPlanAreOnTheList(t *testing.T) {
 	if list := onTheList(t, p, files); len(list) != 54 || len([]rune(list[4].Text)) != 4000 {
 		t.Errorf("%d entries", len(list))
 	}
+}
+
+// A question that a person has settled does not come back when a drawing drops it and asks again, and one that a person
+// wrote down is not asked twice.
+func TestSettledQuestionsStaySettled(t *testing.T) {
+	p := pool(usual())
+	files, _ := created(t, p, `{"name": "Haus"}`)
+	do := func(tool, args string) {
+		t.Helper()
+		_, r := asked(t, p, files, Tool{Name: tool, Args: []byte(args), Language: "de", Confirmed: true, Via: "ai"})
+		files = r.Files
+	}
+	enter := func(drawing, storey string, questions ...string) {
+		t.Helper()
+		quoted, _ := json.Marshal(questions)
+		args, _ := json.Marshal(PlanArgs{Replace: true, Plan: "draft: 1\ndrawing: {number: " + drawing + ", issued: \"2026-12-24\"}\nchains:\n  - {axis: x, marks: [W, A, B, E], values: [300, 4000, 300]}\n  - {axis: y, marks: [S, K, N, O], values: [300, 3000, 300]}\n" +
+			"walls:\n  - {id: outer, thickness: 300}\nstoreys:\n  - {id: " + storey + ", outline: {box: [W, S, E, O]}, rooms: [{id: hall-" + drawing + ", name: Hall, box: [A, K, B, N]}]}\nquestions: " + string(quoted) + "\n"})
+		do(ToolPlan, string(args))
+	}
+	is := func(when string, want ...string) {
+		t.Helper()
+		var got []string
+		for _, x := range onTheList(t, p, files) {
+			got = append(got, fmt.Sprintf("%d %s %s", x.Number, x.Now, x.Text))
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: the list has %q, want %q", when, got, want)
+		}
+	}
+	do(ToolEntry, `{"new": [{"kind": "question", "text": "Own?"}]}`)
+	enter("g", "ground, elevation: 0", "Drop?", "Clear?", "Own?", "Open?")
+	is("entered", "1 open Own?", "2 open Drop?", "3 open Clear?", "4 open Open?")
+	enter("g", "ground, elevation: 0", "Open?", "Own?", "Clear?", "Drop?")
+	is("in another order", "1 open Own?", "2 open Drop?", "3 open Clear?", "4 open Open?")
+	do(ToolEntry, `{"number": 2, "state": "dropped"}`)
+	do(ToolEntry, `{"number": 3, "state": "cleared"}`)
+	enter("g", "ground, elevation: 0", "Own?")
+	enter("g", "ground, elevation: 0", "Drop?", "Clear?", "Own?", "Open?")
+	is("asked again", "1 open Own?", "2 dropped Drop?", "3 cleared Clear?", "4 cleared Open?", "5 open Open?")
+	enter("h", "upper, elevation: 3000", "Open?")
+	is("asked by another drawing", "1 open Own?", "2 dropped Drop?", "3 cleared Clear?", "4 cleared Open?", "5 open Open?", "6 open Open?")
+	enter("h", "upper, elevation: 3000", "Other?")
+	is("only the other drawing asks", "1 open Own?", "2 dropped Drop?", "3 cleared Clear?", "4 cleared Open?", "5 open Open?", "6 cleared Open?", "7 open Other?")
 }
 
 // A plan is checked without a building, within the limits of an upload, and nothing comes back that could be stored.

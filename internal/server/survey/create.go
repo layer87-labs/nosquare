@@ -237,6 +237,14 @@ func (j *job) drafted(ctx context.Context, now *state, args PlanArgs) (*state, C
 	return after, c, nil
 }
 
+// drawingSilent is the answer of an entry that no person has settled: its question went from the drawing.
+const drawingSilent = "the drawing no longer asks this"
+
+// silent reports whether an entry was cleared that way. When the drawing asks again, the question is a new entry.
+func silent(e building.Entry) bool {
+	return e.State == "cleared" && (e.Answer == i18n.T("en", drawingSilent) || e.Answer == i18n.T("de", drawingSilent))
+}
+
 // noted is what became of the questions of a drawing.
 type noted struct {
 	files   map[string][]byte
@@ -276,7 +284,7 @@ func (j *job) ask(ctx context.Context, now *state, files map[string][]byte, rows
 			if old := before[e.Finding]; old != nil {
 				return old.Note == o.Note && old.Drawing == o.Drawing
 			}
-			return e.Text == text && (e.Finding == id || e.Finding == "" && (e.State == "open" || e.Answer != ""))
+			return e.Text == text && (e.Finding == id || e.Finding == "" && !silent(e))
 		}
 		// the one that is tied to this very row comes first
 		i := slices.IndexFunc(b.Entries, func(e building.Entry) bool { return e.Finding == id && about(e) })
@@ -308,6 +316,9 @@ func (j *job) ask(ctx context.Context, now *state, files map[string][]byte, rows
 		// Its question is gone from the drawing. The number of the row may stand for another one now or later.
 		if e.Finding = ""; e.State == "open" {
 			e.SetState("cleared", t.day())
+			if e.Answer == "" {
+				e.Answer = i18n.T(t.Language, drawingSilent)
+			}
 			e.Changed, e.ChangedBy, e.ChangedVia = t.day(), firstRunes(t.By, building.MaxEntryName), t.Via
 			a.gone = append(a.gone, strconv.Itoa(e.Number()))
 		}
