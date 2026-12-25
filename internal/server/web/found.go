@@ -136,6 +136,17 @@ func (v View) FoundLine(l survey.FoundLine) foundText {
 	if l.ToName != "" {
 		leads = append(leads, i18n.T(v.Language, "found.leads_to", "name", l.ToName))
 	}
+	if len(l.Perhaps) > 0 {
+		const most = 12
+		var rooms []string
+		for _, r := range l.Perhaps[:min(len(l.Perhaps), most)] {
+			rooms = append(rooms, r.Name)
+		}
+		if more := len(l.Perhaps) - most; more > 0 {
+			rooms = append(rooms, i18n.T(v.Language, "found.other_more", "count", strconv.Itoa(more)))
+		}
+		details = append(details, i18n.T(v.Language, "found.other_storeys", "rooms", strings.Join(rooms, ", ")))
+	}
 	if l.OpenEnds > 0 {
 		leads = append(leads, i18n.T(v.Language, "found.open_ends", "count", strconv.Itoa(l.OpenEnds)))
 	}

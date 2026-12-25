@@ -56,6 +56,10 @@ type FoundLine struct {
 	// Walls are the rooms in whose walls it is, seen from either side, that have a drawing of their walls.
 	Walls []Object `json:"walls,omitempty"`
 
+	// Perhaps are the rooms of other storeys that a line high up may reach. Nobody can tell, because the height of a storey
+	// is missing.
+	Perhaps []Object `json:"perhaps_also_in,omitempty"`
+
 	around []string // the rooms it concerns, also those that cannot be drawn yet
 }
 
@@ -230,6 +234,17 @@ func (j *job) onWalls(ctx context.Context, now *state, lines []FoundLine) error 
 	}
 	for i, l := range lines {
 		lines[i].Walls = of[l.Number]
+		for _, f := range now.result.Geometry.FoundOver {
+			if f.Number != l.Number || slices.ContainsFunc(lines[i].Perhaps, func(o Object) bool { return o.ID == f.Room }) {
+				continue
+			}
+			said := ""
+			if r := now.b.Room(f.Room); r != nil && r.Name != nil {
+				said = *r.Name
+			}
+			lines[i].Perhaps = append(lines[i].Perhaps, Object{f.Room, name(f.Room, said)})
+			lines[i].around = append(lines[i].around, f.Room)
+		}
 		for _, room := range lines[i].Walls {
 			lines[i].around = append(lines[i].around, room.ID)
 		}

@@ -112,12 +112,12 @@ func spellMark(m *string) string {
 // The corners of the rooms stay what they are: read off the drawing, when only the wall between them was said.
 func (d *drafter) toldWalls(storey string) {
 	for _, w := range d.walls[storey] {
-		before := d.thicknessBefore(w)
+		before, recorded := d.thicknessBefore(w)
 		said, told := w.gap, w.crossesStated()
 		if !told && says(w.kind.Stated, "thickness") {
 			said, told = w.kind.Thickness, true
 		}
-		if !told && before == "" {
+		if !told && !recorded {
 			continue
 		}
 		row := []any{"kind", "thickness", "wall", w.id, "at", cmp.Or(before, w.a.points[w.i]), "reference", "finished"}
@@ -129,17 +129,20 @@ func (d *drafter) toldWalls(storey string) {
 	}
 }
 
-// thicknessBefore is where on the wall a drawing that is there already records its thickness. Empty: none does.
-func (d *drafter) thicknessBefore(w *wall) string {
+// thicknessBefore tells whether a drawing that is there already records the thickness of a wall, and where. The place is
+// empty when it is no corner of the wall any more, because this sheet names the corners otherwise.
+func (d *drafter) thicknessBefore(w *wall) (at string, recorded bool) {
 	ends := append(w.a.edge(w.i), w.b.edge(w.j)...)
 	for _, s := range d.b.Sessions {
 		for _, o := range s.Rows {
-			if o.Kind == observation.Thickness && o.Drawing != "" && o.Wall == w.id && slices.Contains(ends, o.At) {
-				return o.At
+			if o.Kind == observation.Thickness && o.Drawing != "" && o.Wall == w.id {
+				if recorded = true; slices.Contains(ends, o.At) {
+					return o.At, true
+				}
 			}
 		}
 	}
-	return ""
+	return "", recorded
 }
 
 // crossesStated reports whether a stated value lies between the two sides of a wall.

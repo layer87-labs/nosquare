@@ -55,21 +55,25 @@ func (d *drawer) foundBlock(room *Room) {
 
 // foundHere says that lines were found in the walls of a room, and where to see them. People drill by this sheet too.
 func (d *drawer) foundHere(room *Room) []string {
+	found, key := d.c.FoundIn[room.ID], "found_here"
+	if !found.Drawn {
+		key = "found_here_list"
+	}
+	return append(d.warnOf(key, found.Numbers), d.warnOf("found_over", found.Over)...)
+}
+
+func (d *drawer) warnOf(key string, found []int) []string {
 	const most = 12
-	found := d.c.FoundIn[room.ID]
-	if len(found.Numbers) == 0 {
+	if len(found) == 0 {
 		return nil
 	}
 	var numbers []string
-	for _, n := range found.Numbers[:min(len(found.Numbers), most)] {
+	for _, n := range found[:min(len(found), most)] {
 		numbers = append(numbers, strconv.Itoa(n))
 	}
-	lines, key := strings.Join(numbers, ", "), "found_here"
-	if more := len(found.Numbers) - most; more > 0 {
+	lines := strings.Join(numbers, ", ")
+	if more := len(found) - most; more > 0 {
 		lines = d.t.Get("found_more", "lines", lines, "count", strconv.Itoa(more))
-	}
-	if !found.Drawn {
-		key = "found_here_list"
 	}
 	return []string{d.t.Get(key, "lines", lines)}
 }

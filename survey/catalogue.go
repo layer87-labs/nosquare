@@ -72,6 +72,7 @@ type Catalogue struct {
 type FoundInRoom struct {
 	Numbers []int
 	Drawn   bool
+	Over    []int // seen high up in another storey; whether they reach this room nobody can tell
 }
 
 // Rooms returns all rooms in walking order.

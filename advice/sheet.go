@@ -107,6 +107,12 @@ func foundIn(ctx context.Context, c *survey.Catalogue) (map[string]survey.FoundI
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
+	over := map[string][]int{}
+	for _, f := range c.Derived.Geometry.FoundOver {
+		if !slices.Contains(over[f.Room], f.Number) {
+			over[f.Room] = append(over[f.Room], f.Number)
+		}
+	}
 	found := map[string]survey.FoundInRoom{}
 	for _, r := range c.Rooms() {
 		in := survey.FoundInRoom{Numbers: around[r.ID]}
@@ -114,6 +120,8 @@ func foundIn(ctx context.Context, c *survey.Catalogue) (map[string]survey.FoundI
 			in = survey.FoundInRoom{Numbers: m.FoundIn(r.ID), Drawn: true}
 		}
 		slices.Sort(in.Numbers)
+		in.Over = slices.DeleteFunc(over[r.ID], func(n int) bool { return slices.Contains(in.Numbers, n) })
+		slices.Sort(in.Over)
 		found[r.ID] = in
 	}
 	return found, nil

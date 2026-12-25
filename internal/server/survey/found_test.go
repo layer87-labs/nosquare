@@ -150,3 +150,28 @@ func TestReadFoundLines(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+// A line high up in the hall is listed for the room above as well when nobody can tell whether it runs there.
+func TestFoundLineAboveTheCeilingWhenAHeightIsMissing(t *testing.T) {
+	for _, missing := range []bool{false, true} {
+		p, files := pool(usual()), example(t, "detached-house")
+		for name, content := range files {
+			if missing && strings.HasPrefix(name, "observations/") {
+				files[name] = []byte(strings.Join(slices.DeleteFunc(strings.SplitAfter(string(content), "\n"), func(row string) bool {
+					return strings.Contains(row, `"level_transfer"`) && strings.Contains(row, `"to": "s-upper"`)
+				}), ""))
+			}
+		}
+		files["model/found.yaml"] = []byte(`found:
+  - {id: "found-1", kind: "cable", live: "unknown", spots: [{room: "r-hall", edge: ["p-hall-2", "p-hall-3"], anchor: "p-hall-2", along: 1500, height: 3200}]}
+`)
+		_, r := asked(t, p, files, Tool{Name: ToolLines, Language: "en", Args: []byte(`{"room":"r-landing"}`)})
+		var a LinesPage
+		if err := json.Unmarshal(r.Answer, &a); err != nil {
+			t.Fatal(err)
+		}
+		if len(a.Lines) != 1 || slices.ContainsFunc(a.Lines[0].Perhaps, func(o Object) bool { return o.ID == "r-landing" && o.Name == "Landing" }) != missing {
+			t.Errorf("height missing %v: %+v", missing, a.Lines)
+		}
+	}
+}

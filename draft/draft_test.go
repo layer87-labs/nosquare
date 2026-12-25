@@ -190,6 +190,11 @@ func TestStoreyThatMayBeThereTwice(t *testing.T) {
 		"in the same sheet":          {nil, plan("B", ground, "id: og, elevation: 2800"), []string{"storey og is new; still without rooms: attic"}},
 		"at the height of the first": {plan("A", ground, attic), plan("B", "id: eg, elevation: 0"), []string{"the storeys ground and eg lie at the same height"}},
 		"two at one height":          {nil, plan("B", ground, "id: eg, elevation: 0", attic), []string{"the storeys ground and eg lie at the same height"}},
+		"one of an earlier sheet":    {plan("A", ground, "id: upper, elevation: 2800"), plan("B", "id: og, elevation: 2800"), []string{"the storeys upper and og lie at the same height", "storey og is new; still without rooms: attic"}},
+		"below the first":            {plan("A", "id: cellar, elevation: -2600", ground, attic), plan("B", "id: kg, elevation: -2500"), []string{"the storeys cellar and kg lie at the same height"}},
+		"two sheets later":           {plan("A", ground, "id: upper, elevation: 2800", attic), plan("B", "id: top, elevation: 5500"), []string{"the storeys attic and top lie at the same height"}},
+		"at a height nobody knows":   {plan("A", ground), plan("B", "id: eg, elevation: 0"), []string{"the storeys ground and eg lie at the same height", "storey eg is new; still without rooms: attic"}},
+		"a split level":              {plan("A", ground, attic), plan("B", "id: half, elevation: 4200"), nil},
 		"one that is only new":       {plan("A", ground, attic), plan("B", "id: og, elevation: 2800"), nil},
 		"one that is there":          {plan("A", ground), plan("B", attic), nil},
 	} {
@@ -539,6 +544,41 @@ func TestStatedWallThicknessInTheNextRevision(t *testing.T) {
 	i := slices.IndexFunc(g.Walls, func(w *geometry.Wall) bool { return w.ID == "w-a-b" })
 	if w := g.Walls[i].Thickness; w.Sigma >= 10 {
 		t.Errorf("between measured corners: ± %v", w.Sigma)
+	}
+}
+
+// What an older revision says about a wall no longer counts either when the next one names the corners otherwise.
+func TestStatedWallThicknessWhenTheCornersAreNamedOtherwise(t *testing.T) {
+	const box = "box: [A, K, B, N]"
+	revision := func(name string, wall int, stated, first string) []byte {
+		return []byte(strings.Replace(fmt.Sprintf("draft: 1\ndrawing: {number: g, revision: %s, issued: \"2026-12-24\"}\nchains:\n  - {axis: x, marks: [W, A, B, C, D, E], values: [300, 4000, %d, 3000, 300]%s}\n"+
+			"  - {axis: y, marks: [S, K, N, O], values: [300, 3000, 300]}\nwalls:\n  - {id: outer, thickness: 300}\n  - {id: inner, thickness: %d}\n"+
+			"storeys:\n  - {id: ground, elevation: 0, clear_height: 2500, outline: {box: [W, S, E, O]}, rooms: [{id: a, name: A, "+box+"}, {id: b, name: B, box: [C, K, D, N]}]}\n", name, wall, stated, wall), box, first, 1))
+	}
+	for name, corners := range map[string]string{
+		"another order":   "corners: [[A, N], [A, K], [B, K], [B, N]]",
+		"one corner more": "corners: [[A, K], [A+2000, K], [A+2000, K+500], [B, K+500], [B, N], [A, N]]",
+	} {
+		store := house(t)
+		apply(t, store, revision("a", 240, ", stated: [3]", box), false)
+		for _, next := range []string{"b", "c"} {
+			apply(t, store, revision(next, 115, "", corners), false)
+			b, err := building.Load(ctx, store, building.Limits{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			g, err := geometry.Derive(ctx, b, geometry.Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			i := slices.IndexFunc(g.Geometry.Walls, func(w *geometry.Wall) bool { return w.ID == "w-a-b" })
+			if w := g.Geometry.Walls[i].Thickness; w.Mean != 115 || w.Sigma != 10 || w.Provenance != "plan" {
+				t.Errorf("%s, revision %s: %+v", name, next, w)
+			}
+			for _, s := range g.Report.Skipped {
+				t.Errorf("%s, revision %s: %s %v", name, next, s.Rule, s.Objects)
+			}
+		}
 	}
 }
 
