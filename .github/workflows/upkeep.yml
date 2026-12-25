@@ -130,7 +130,7 @@ jobs:
       - run: go build -o "$RUNNER_TEMP/upkeep" ./internal/cmd/upkeep
       - env:
           LOOK: ${{ needs.look.result }}
-        run: '"$RUNNER_TEMP/upkeep" failed -look "$LOOK" ci.yml merge.yml release.yml upkeep.yml'
+        run: '"$RUNNER_TEMP/upkeep" failed -look "$LOOK" ci.yml mcp-registry.yml merge.yml release.yml upkeep.yml'
       - if: "!cancelled()"
         run: '"$RUNNER_TEMP/upkeep" resume'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8

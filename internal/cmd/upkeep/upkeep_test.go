@@ -83,6 +83,7 @@ func TestUpdatesThatNeedAPerson(t *testing.T) {
 		"too long to read":            {{Name: ".github/workflows/ci.yml", Status: "modified", Patch: ""}},
 		"nothing":                     {},
 		"action that ci does not run": one(".github/workflows/release.yml", "-      - uses: sigstore/cosign-installer@"+sha+" # v4.1.4", "+      - uses: sigstore/cosign-installer@"+sha+" # v4.1.5"),
+		"action for the MCP Registry": one(".github/workflows/mcp-registry.yml", "-      - uses: sigstore/cosign-installer@"+sha+" # v4.1.4", "+      - uses: sigstore/cosign-installer@"+sha+" # v4.1.5"),
 		"action of the site":          one(".github/workflows/pages.yml", "-      - uses: actions/deploy-pages@"+sha+" # v4.1.4", "+      - uses: actions/deploy-pages@"+sha+" # v4.1.5"),
 		"action that only publishes":  one(".github/workflows/website.yml", "-      - uses: docker/login-action@"+sha+" # v4.1.4", "+      - uses: docker/login-action@"+sha+" # v4.1.5"),
 	} {

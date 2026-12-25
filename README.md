@@ -70,7 +70,7 @@ Reading twenty numbers aloud is easier than typing them in with dusty hands. So 
   claude mcp add --transport http nosquare https://nosquare.layer87.de/mcp
   ```
 
-  Then type `/mcp` there to sign in. For your own server, use its address.
+  Then type `/mcp` there to sign in. For your own server, use its address. [How to connect other AIs, what they can do and what they cannot](docs/connect-ai.md).
 - **On your own computer** an agent uses the program directly. `nosquare skill install .` teaches it how.
 
 What the AI reads goes to whoever runs that AI. Nosquare itself contains none, and works without. [Why it is the way it is](docs/why.md) has the reasons.
@@ -91,6 +91,7 @@ More under [limits](site/src/content/docs/guide/limits.md).
 |---|---|
 | [Guide](site/src/content/docs/guide) | how it works, measuring, viewer, drawings, limits |
 | [Why it is the way it is](docs/why.md) | your own AI, no chat, text files |
+| [Connect your AI](docs/connect-ai.md) | Claude and others: how to connect, what they read and write, help |
 | [Self-hosting](docs/self-hosting.md) | which way suits you, and a checklist; in full: [running the server](docs/operations.md) |
 | [Survey method](docs/survey-workflow.md) | instruments, measurements per room, checks |
 | [Data model](docs/data-model.md), [geometry format](docs/geometry-format.md) | the files of a building, for programs that want to read them |
