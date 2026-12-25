@@ -3,6 +3,7 @@ package survey
 import (
 	"cmp"
 	"context"
+	"maps"
 	"math"
 	"slices"
 	"strconv"
@@ -80,7 +81,7 @@ type LayersPage struct {
 	Thick     LayersThick   `json:"thick"`
 	Kinds     []Object      `json:"kinds"`
 	Materials []string      `json:"materials"`
-	Airs      []string      `json:"airs"`             // names of what is only air, for a drawing
+	Airs      []string      `json:"airs"`             // what is only air, under all of its names, for a drawing
 	Effect    *LayersEffect `json:"effect,omitempty"` // of the draft
 }
 
@@ -348,7 +349,11 @@ func (j *job) layersPage(ctx context.Context, now *state) (*Result, error) {
 			page.Materials = append(page.Materials, cmp.Or(m.Names[lang], m.Material))
 		}
 		if m.Category == "air" {
-			page.Airs = append(page.Airs, cmp.Or(m.Names[lang], m.Material))
+			for _, name := range append([]string{m.Material}, slices.Sorted(maps.Values(m.Names))...) { // a draft may have any of them
+				if !slices.Contains(page.Airs, name) {
+					page.Airs = append(page.Airs, name)
+				}
+			}
 		}
 	}
 	slices.Sort(page.Materials)
