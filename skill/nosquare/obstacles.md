@@ -25,12 +25,14 @@ Ask which side of the roof and which panel (width, length, power from its data s
 sides. Record roof windows and chimneys first, the panels go around them. Then `nosquare planned apply` with
 `panels: {roof: e-roof, plane: south, width: 1134, length: 1762, power: 440}` and say how many fit. 1134 × 1762 is only a
 usual size: say so if you use it. Structure, fixing, wind, snow and the electrical design are for professionals, and no yield is
-calculated: do not guess one.
+calculated: do not guess one. Single panels move with `panels: {id: e-solar-1, move: {panels: [[3, 9]], right: 0, up: 30}}` (row and
+column, mm); say why if a place is refused. After that all planned panels on this side of the roof keep
+their places, those of other fields too; `straight: true` lays the side in rows again.
 
 For the shade ask for the latitude (one decimal) and for a compass reading at one side of the house (sides A, B, … in `nosquare
 planned list`), and what stands next door: `sky: {latitude: 51.2, facing: {side: A, degrees: 180}}`, `shade: {height: 9000,
 eaves: 6000, beside: {side: B, start: -1500, distance: 0, width: 8000, depth: 10000}}`, a tree with `crown` instead of width and
-depth. Look up no address. If the direction is only estimated, set `estimated: true` and say so with the result.
+depth. The same with `id` changes one that is there; without a place it stays where it is. Look up no address. If the direction is only estimated, set `estimated: true` and say so with the result.
 
 ## A thing on no plan (chimney, column, kitchen unit)
 `nosquare obs parse "chimney 34 deep, 59 wide, 3.10 from the back wall to its outer side"` returns what was understood

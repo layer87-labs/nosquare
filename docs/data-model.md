@@ -60,13 +60,15 @@ plans/<date>/                released drawing sets
 
 ## 4. Identifiers and versioning
 
-- Ids are permanent, lowercase ASCII, `<prefix>-<slug>`: `s-` storey, `r-` room, `p-` point, `w-` wall, `op-` opening, `e-` element, `n-` network node, `g-` segment, `sys-` system, `c-` control, `b-` wall build-up, `ax-` grid axis, `bldg-` building, `o-` observation, `f-` finding. Unique per building.
+- Ids are permanent, lowercase ASCII, `<prefix>-<slug>`: `s-` storey, `r-` room, `p-` point, `w-` wall, `op-` opening, `e-` element, `n-` network node, `g-` segment, `sys-` system, `c-` control, `b-` build-up of a wall or roof, `ax-` grid axis, `bldg-` building, `o-` observation, `f-` finding. Unique per building.
 - An id never encodes position, compass direction or order and is never reused. Renaming changes `name`, not the id. Sheet labels (`A1`, `M17`) are aliases stored next to the id.
 - Observation ids are `o-<session>-<running number>`; one session file has one writer, so parallel sessions merge without conflict.
 - `nosquare.yaml`: `schema: 1`, `nosquare: ">=0.1"` (the releases it is meant for, as a note for people; the program goes by `schema`). Schema changes come with a numbered migration.
 - History is git. No backup files, no status fields per value.
 
 ## 5. Observations
+
+A row supersedes one other row. When a new value takes the place of several, a `note` with `supersedes` takes out each of the others; the same way takes a wrong value back without a new one.
 
 One JSON object per line. Common fields: `id`, `kind`, `value`, `sigma` (1 σ, default from the instrument), `instrument`, `source` (`survey` | `plan` | `photo` | `lidar` | `statement` | `assumption`), `by`, `time` (`at` is the place), `reference` (which surface was touched, see below), optional `label`, `evidence`, `note`, `supersedes`.
 
@@ -163,13 +165,47 @@ build_ups:
 
 Thickness is a `dimension` observation on `b-outer/masonry`, or on `w-street/masonry` for one wall that differs. Unknown layers simply have none. One unknown layer is computed as the remainder of the derived wall thickness; known layers that do not fit into the derived range (min to max along the wall) raise `layers_thickness_mismatch`.
 
+### Layers of a roof
+
+A roof refers to a build-up in the same way, ordered from inside to outside. One build-up can serve several roofs, and a plane that is built differently, such as a dormer, names its own:
+
+```yaml
+# building.yaml
+build_ups:
+  - id: "b-roof"
+    layers:
+      - {id: "boards", function: "boards", material: "spruce"}
+      - {id: "vapour", function: "membrane", material: "vapour control layer"}
+      - {id: "rafters", function: "rafters", material: "spruce", between: "wood fibre"}
+      - {id: "counter", function: "counter_battens", material: "spruce", between: "air"}
+      - {id: "battens", function: "battens", material: "spruce", between: "air"}
+      - {id: "tiles", function: "covering", material: "clay tiles"}
+# elements/roof.yaml
+elements:
+  - id: "e-roof"
+    type: "core:roof"
+    build_up: "b-roof"
+    planes:
+      - {id: "street", points: ["p-roof-1", "p-roof-2", "p-roof-5", "p-roof-4"]}
+      - {id: "dormer", points: ["p-roof-7", "p-roof-8", "p-roof-9", "p-roof-10"], build_up: "b-dormer"}
+```
+
+- **Rafters and what lies between them are one layer.** `material` is the wood, `between` the material of the spaces: `"air"` when they are empty, left out when nobody knows. So are battens and counter battens; other layers have no `between`. Their `width` and `spacing` (from middle to middle) are dimensions like the thickness. Rafters that are filled only in part are two layers, one with insulation and one with air. Sheathing is `boards`, a board on the rafters `sarking`.
+- **Numbers** are `dimension` observations on `b-roof/rafters` (`thickness`, `width`, `spacing`), or on `e-roof/rafters` for one roof that differs. A thickness of the whole is recorded on `e-roof`, that of one plane on `e-roof/dormer`. A plane with a build-up of its own takes nothing that was said of the rest of the roof. A layer must not have the id of a plane, and a roof has at most 50 layers.
+- **Thickness.** The sum of the layers and a thickness recorded for the whole are two ways to know the same. When both are there, the better known one places the surfaces: measured before read off a plan before told or assumed, and the more exact of two alike. Sections and the list of quantities show both, and `check` raises `roof_layers_mismatch` when they do not fit; the section then shows the roof without its layers and says why. If one layer is unknown, the recorded thickness of the whole gives it as the remainder. Without either the roof is not determined and only drawn: at least 200 mm, or what is known.
+- **A membrane** without a thickness does not count and is no gap; its thickness stays unknown. If one is recorded, it counts.
+- **Which side the points lie on.** `corners: "outside"` (default) means the top of the covering, `corners: "inside"` the visible underside. The roof grows away from the side that was given. A roof given from inside whose thickness nobody knows is not determined: its outer side is only drawn, drawings give no level for ridge and eaves, and `check` says so (`roof_thickness_missing`).
+- **When a layer is added** and the *other* side is the one that stays, the heights of the points have to change: `geometry.ChangeRoof` says by how much and gives the measures before and after. A thickness recorded for the whole describes the roof before the work: measure it again, or withdraw it with a note that supersedes it, else the change is refused. It is refused too when the thickness is unknown, or when planes that share a corner would move it by heights that differ by more than that height is uncertain (three sigma, at least 5 and at most 20 mm).
+- **Boards on the inside** belong to the roof once. When the ceiling of a room follows the roof (`surface: "roof"`), it is the underside of the roof, boards and plaster included: list them in the build-up of the roof and not among the `layers` of the ceiling as well.
+- Nothing here says anything about insulation values, damp or structure.
+
 ### Ceilings, beams and construction state
 
 - `floor` and `ceiling` may carry `layers` from the room into the structure. A layer with a `drop` dimension hangs below the measured surface (suspended ceiling).
 - Every object, surface and layer may have a `state`: `existing` (default), `planned`, `under_construction`, `removed`. "Raw joists now, suspended ceiling later" is a ceiling `under_construction` with a layer `planned`.
 - `core:boxed_beam` and `core:beam` have a `run` between two points on the sides of the room and the dimensions `width`, `height`, `underside`. `core:joists` additionally have `spacing`; the run gives direction and position of one joist.
 - **Void above a ceiling.** An older part with lower rooms under a level upper floor leaves empty space. It is a ceiling layer with `function: "air"` and a `thickness`, after the layers in front of it: `[{id: "boards", function: "suspended", …}, {id: "space", function: "air", …}]`. The measured clear height stays the visible ceiling; the floor above starts behind the void. Without a thickness no void is drawn.
-- **Below a roof** a ceiling can be `surface: "roof"`: it follows the underside of the roof planes up to the measured clear height, or to the ridge when there is none. One height is enough for an attic. When a corner was measured where the slope is, such as a knee wall, that height does not limit the ceiling: the other heights do, unless they are lower than that corner, and without any the highest corner on the slope. A corner is on the slope when it agrees with the roof to 5 cm or three times its uncertainty. When no corner does, the measured heights limit the ceiling as if it were level. Where the ceiling follows the roof, its clear height is no better known than the roof. Measured slopes (`points` with break lines) are the better choice as soon as they exist.
+- **Below a roof** a ceiling can be `surface: "roof"`: it follows the underside of the roof planes up to the measured clear height, or to the ridge when there is none. One height is enough for an attic. When a corner was measured where the slope is, such as a knee wall, that height does not limit the ceiling: the other heights do, unless they are lower than that corner, and without any the highest corner on the slope. A corner is on the slope when it agrees with the roof to 5 cm or three times its uncertainty. When no corner does, the measured heights limit the ceiling as if it were level. Where the ceiling follows the roof, its clear height is no better known than the corners of the roof; with `corners: "inside"` the thickness does not matter for it. Measured slopes (`points` with break lines) are the better choice as soon as they exist.
 - A wall with `top: "roof"` ends at the roof or at the storey above, whichever is lower. That covers eaves below the upper floor. An outer wall beside a smaller upper storey goes on up to the roof.
 - **Structural members** (`core:rafter`, `purlin`, `collar_tie`, `wall_plate`, `trimmer`, `ring_beam`, `lintel`, `upstand_beam`, `post`, `brace`, `beam`) have a `line` of points with heights, so any inclination, and need no room. `level` says which height of the cross-section the line gives (`underside`, `axis`, `top`), `section` its shape (`rectangle`, `round`, `i`, `u`, `l`, `t`), `ends: "plumb"` cuts rafters upright. Sizes are dimensions: `width`, `height`, `web`, `flange`. More than two points, or `closed: true`, make a ring beam. A lintel names its opening with `over` and a `bearing`.
 - **Arrays.** `towards: <point>` repeats a member up to that point, by the dimensions `spacing`, `start` and `count`; a `count` without `spacing` is spread evenly. `last: true` adds one at the end, `omit: [3]` leaves the third out. When that point has a height, the members rise or fall evenly towards it.
@@ -236,6 +272,19 @@ Width at three heights and height at two sides lets a skewed opening be stored a
 ### Properties
 
 Every object with an id can carry properties. `registry/types/properties.yaml` lists the known ones with labels in both languages, kind (`choice`, `number` with unit and range, `text`, `date`, `yes_no`), choices, further words for dictation and the types they belong to: glazing, frame, U-value, opening kind, shutter, fire and smoke protection, lock, risers, stringers, material, year, manufacturer, colour, date of installation. Unknown keys are kept and shown as somebody's own.
+
+**Shutters** are properties of the window, door or roof window they belong to, because there is at most one per opening and it goes when the window goes:
+
+| Key | Values |
+|---|---|
+| `core.shutter` | `none`, `roller`, `blind` (outside venetian blind), `screen` (textile), `hinged`, `sliding`; `roller_electric` from before there was a drive stays valid and reads as `roller` with a motor |
+| `core.shutter_box` | `on_wall` and `in_reveal` (built on outside), `in_insulation`, `in_wall` (above the window), `on_frame`, `in_room` |
+| `core.shutter_access` | the side the box opens to: `inside`, `outside` |
+| `core.shutter_drive`, `core.shutter_side` | `belt`, `crank`, `motor`; `left`, `right`, always seen from inside |
+| `core.shutter_state` | `existing` (also when nothing is said) or `planned` |
+| `core.shutter_box_u_value` | from a data sheet; nothing uses it yet |
+
+A missing key means that nobody recorded it, which is something else than `none`. The measures are `dimension` observations of the window with their own parameters, so that they never change its size: `outside_width_top/mid/bottom`, `outside_height_left/right` (outside, from wall to wall, left and right as seen from outside), `reveal_depth_outside`, `room_above/left/right`, `shutter_box_height/depth/width`. They are what somebody measured and no order sizes: the program takes nothing off, and of several values it never takes the mean: a measured one counts before one from a plan, that before a guess, and of equals the last. A motor is a device `elec:shutter_motor`; its property `elec.shutter` names the window. A cable whose ends are known and whose way is not has `core.way_not_drawn`.
 
 A property is written in `props` of the model or, better, as an observation: that has a source, a date and a history. The observation wins, a later one replaces an earlier one, and `null` says that nobody knows (it also takes back a value of the model or type). `nosquare prop set --type window --room Kitchen glazing=double` writes observations, `nosquare obs parse "all windows in the kitchen are double glazed"` proposes that command, `nosquare export csv` writes a table. `core.risers` and `core.stringers` change the solids of a stair.
 
@@ -357,7 +406,7 @@ The form of the server writes an ordinary roof: an element `core:roof` with one 
 | `overhang`, `overhang_sides` | level, at the eaves and on the other sides |
 | `thickness` | of the roof, as for every roof |
 
-These rows have `instrument: "form"`; one without it is from somebody else and goes before them. The mark belongs to the form: rows from an AI client that carry it are refused. In a file nobody can tell who set it. Two marked rows with different values for one measure make the roof one that is only shown; a single one is taken for the form's own, so leave the mark out of files you write. A value that nobody gave has no row. Without an overhang the roof ends at the wall. The points get `coordinate` observations with the same `instrument`, computed from these values and the outline; their source is that of the weakest value behind them, and `statement` when one is estimated, an overhang is missing, or heights were measured inside and the thickness is missing. The property `core.simple_roof` holds what was chosen: `shape`, `heights` (`inside` or `outside`), `from` (the storey whose floor the heights count from), `over` (the storey whose outline the roof covers) and `walls` (those that the form has given `top: "roof"`; only these end at their storey again when the roof moves to another one). The model never reads these rows and this property to place the roof, except `thickness`. A change of the points by other means is allowed; the form then leaves the roof alone.
+These rows have `instrument: "form"`; one without it is from somebody else and goes before them. The mark belongs to the form: rows from an AI client that carry it are refused. In a file nobody can tell who set it. Two marked rows with different values for one measure make the roof one that is only shown; a single one is taken for the form's own, so leave the mark out of files you write. A value that nobody gave has no row. Without an overhang the roof ends at the wall. The points get `coordinate` observations with the same `instrument`, computed from these values and the outline; their source is that of the weakest value behind them, and `statement` when one is estimated or an overhang is missing. When the heights were measured inside, the roof has `corners: "inside"` and its points lie on the slope that was measured, so its thickness is not in them. The property `core.simple_roof` holds what was chosen: `shape`, `heights` (`inside` or `outside`), `from` (the storey whose floor the heights count from), `over` (the storey whose outline the roof covers) and `walls` (those that the form has given `top: "roof"`; only these end at their storey again when the roof moves to another one). The model never reads these rows and this property to place the roof, except `thickness`. A change of the points by other means is allowed; the form then leaves the roof alone.
 
 ### Roof windows and solar panels
 
@@ -380,9 +429,10 @@ Solar panels are one element per field of equal panels:
 ```
 
 - `size` is the short and the long side in mm, `power` that of one panel in W, if somebody knows it. `upright` puts the long side up the slope.
-- Nobody enters places. The panels stand in rows and columns, `edge` away from the edges of the plane and `clearance` away from what is recorded on it: roof windows, chimneys, dormers, walls that stick out. Another field on the same plane keeps its places too. Of the possible starts of the grid the one with the most panels is taken.
+- The program finds the places. The panels stand in rows and columns, `edge` away from the edges of the plane and `clearance` away from what is recorded on it: roof windows, chimneys, dormers, walls that stick out. Several planned fields on the same plane are laid one after the other, in the order of the files and within a file from top to bottom; each fills what the earlier ones leave free. Whoever plans a field with the program gets it after those that are there. Of the possible starts of the grid the one with the most panels is taken.
 - `without` are places over which no panel is planned, in mm along the roof (from the left, looking at it) and up the slope, from the lower left corner around the plane. A place belongs to the roof, not to a number in a row: when a window recorded later moves the panels, the place stays empty. `check` says when no panel would lie on it any more (`panels_left_out_unmet`).
-- Only planned panels find their places anew. Panels that are built are a fact: recording them as built writes their lower left corners into `places`, counted in the same way, and nothing moves them after that. If something recorded later lies in the same place, `check` points it out (`panels_collide`, `panels_beyond_roof`).
+- Single panels can be moved, with the same distances to the edge, to things on the roof and to other panels; a place without room is refused with the reason. To other fields the moved panel keeps the `gap` of its own field. All planned fields on that side then have `places` too, because they were laid around each other: the lower left corners of all their panels and of the places left out, in mm along the roof and up the slope. A field in which no panel has room and none was left out gets an empty list and stays empty. Nothing moves them after that, not even something recorded on the roof later. `check` says when they no longer have the room they need (`planned_panels_no_room`). Laying that side in straight rows again removes `places` from all its planned fields and brings back the layout from before, except where a panel was moved onto a place left out. Another side, size or distance removes them from the field that is changed.
+- Panels that are built are a fact: recording them as built writes their lower left corners into `places`, and nothing moves them after that. If something recorded later lies in the same place, `check` points it out (`panels_collide`, `panels_beyond_roof`).
 - At most 60 fields and 3000 panels in a building, and a limit for the computing; what goes beyond is reported (`solar_too_many`) and not laid.
 - `yield` is the number of kWh a year per kWp that somebody knows for the area. The program never fills it in.
 - Antennas, vents and everything else nobody recorded is not known to the program. It says what fits, nothing about structure, fixing, wind, snow or the electrical design.
@@ -395,16 +445,17 @@ What stands next door and casts shade is an element with `shade`. It belongs to 
   - {id: "e-lime", type: "site:tree", shade: {at: [4000, -14000], crown: 8000, height: 15000}}
 ```
 
+- It can be changed later. The outline and the names stay as they are unless a new place or another name is given.
 - Heights are from the ground at the house. Without `eaves` the roof is flat; with it, the outline has four corners and the ridge runs along the first or the second side.
 - Where the house stands is one number, the `latitude` in degrees, a `dimension` of the building like `north`. One decimal is kept, which is about 11 km. There is no longitude, because hours are given by the sun's own time: at 12 it is highest.
 
-The package `solar` computes the position of the sun and follows its rays over twelve days of a year. The tests compare the position with published values and shadows with a calculation by hand. What it says is the share of the *direct* sun under a clear sky that shade takes: clouds, light from the whole sky, leaves in winter and what a shaded panel does to others in its string are not in it. Panels are looked at in up to nine places each; roofs, dormers, chimneys, walls, trees and buildings on the plot cast shade too. The result is computed when somebody asks (`nosquare planned list`, the page, `read_plan`) and is not in `geometry.json`. When there is too much on and around a roof, there is a message instead of numbers.
+The package `solar` computes the position of the sun and follows its rays over twelve days of a year. The tests compare the position with published values and shadows with a calculation by hand. What it says is the share of the *direct* sun under a clear sky that shade takes: clouds, light from the whole sky, leaves in winter and what a shaded panel does to others in its string are not in it. Panels are looked at in up to nine places each; roofs, dormers, chimneys, walls, trees and buildings on the plot cast shade too. The result is computed when somebody asks (`nosquare planned list`, the page, `read_plan`) and is not in `geometry.json`. The 3D view asks for it separately and marks panels that lose a fifth or more with a colour and a cross; exported files and the public examples have no program behind them and say that the shade is not worked out there. When there is too much on and around a roof, there is a message instead of numbers.
 
 **IFC4 mapping** [assumed: class names from memory, to be verified against buildingSMART when the export is built]: storey `IfcBuildingStorey`, room `IfcSpace`, wall `IfcWall`, floor/ceiling `IfcSlab`, roof `IfcRoof`, window `IfcWindow`, door `IfcDoor`, stairs `IfcStair`, chimney `IfcChimney`, system `IfcDistributionSystem`, port `IfcDistributionPort`, pipe `IfcPipeSegment`, fitting `IfcPipeFitting`, cable `IfcCableSegment`, duct `IfcDuctSegment`, socket `IfcOutlet`, switch `IfcSwitchingDevice`, luminaire `IfcLightFixture`, sanitary `IfcSanitaryTerminal`, radiator `IfcSpaceHeater`, valve `IfcValve`, boiler `IfcBoiler`, board `IfcElectricDistributionBoard`, meter `IfcFlowMeter`, sensor `IfcSensor`, unknown `IfcBuildingElementProxy`. Surface heating has no single obvious class; planned as pipe segments with a property set.
 
 ### Planning
 
-What is planned is not a second model: a node, segment or element with `state: planned`, and route points like any other. Observations of planned places carry the source `plan`. The package `planning` turns a wanted place (x and y on a storey, or a wall of a room and the way along it, or a place on the plot) into such points, lists what is planned with lengths as drawn, and removes the state when something is built. Solar panels are planned with the side of the roof and the size of a panel and stand in `model/elements/planned-panels.yaml`; another size or distance lays them anew, places left out stay empty. Built, they keep the places they have. A line starts in the system of the device it starts at if that is of the same trade, else in `model/systems/planned-*.yaml`. The distances at which `check` points out that a planned line comes close to something are not taken from any standard.
+What is planned is not a second model: a node, segment or element with `state: planned`, and route points like any other. Observations of planned places carry the source `plan`. The package `planning` turns a wanted place (x and y on a storey, or a wall of a room and the way along it, or a place on the plot) into such points, lists what is planned with lengths as drawn, and removes the state when something is built. Solar panels are planned with the side of the roof and the size of a panel and stand in `model/elements/planned-panels.yaml`, or at the end of a later file when a field on the same side stands there, so that a new field takes no room from an older one; another size or distance lays them anew, places left out stay empty. Moved ones are pinned with `places`. Built, they keep the places they have. A line starts in the system of the device it starts at if that is of the same trade, else in `model/systems/planned-*.yaml`. The distances at which `check` points out that a planned line comes close to something are not taken from any standard.
 
 ### Radio
 

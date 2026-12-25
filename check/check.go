@@ -99,6 +99,8 @@ var rules = map[string]struct {
 	"outline_impossible":         {Contradiction, "the outside walls cross each other: a measurement is far off"},
 	"wall_impossible":            {Contradiction, "the two faces of the wall do not lie opposite each other"},
 	"layers_thickness_mismatch":  {Contradiction, "layers add up to %s mm, the wall is %s to %s mm thick"},
+	"roof_thickness_missing":     {Undetermined, "was given from inside and nobody knows how thick it is, so the heights of ridge and eaves are not known either"},
+	"roof_layers_mismatch":       {Contradiction, "layers add up to %s mm, the roof is recorded as %s mm thick"},
 	"network_disconnected":       {Contradiction, "%s node(s) are not connected to the source"},
 	"niche_too_deep":             {Recheck, "the niche is as deep as the wall or deeper"},
 	"niche_overlaps":             {Recheck, "the niche shares its place with an opening or another niche"},
@@ -114,6 +116,7 @@ var rules = map[string]struct {
 	"not_in_roof":                {Undetermined, "does not lie in a slope of the roof with these measurements"},
 	"panels_collide":             {Anomaly, "solar panels that are there lie on something else that is recorded on the roof; one of the two is not where it is said to be"},
 	"panels_beyond_roof":         {Anomaly, "solar panels that are there reach beyond their side of the roof as it is recorded"},
+	"planned_panels_no_room":     {Anomaly, "moved solar panels lie on something else on the roof or beyond its edge, or nearer than they may; move them again or lay them in rows"},
 	"panels_left_out_unmet":      {Anomaly, "%s place(s) left out by hand meet no panel any more"},
 	"roof_windows_overlap":       {Contradiction, "lies in the same place of the roof as another window"},
 	"solar_too_many":             {Undetermined, "these are more solar panels than can be shown; take larger ones or a smaller roof"},
@@ -219,6 +222,7 @@ func Run(ctx context.Context, b *building.Building, r *geometry.Result, stored s
 	c.boards()
 	c.planned()
 	c.onRoofs()
+	c.roofLayers()
 	for name, t := range c.g.Types {
 		if !t.Registered {
 			c.add(newFinding("unregistered_type", []string{name}))

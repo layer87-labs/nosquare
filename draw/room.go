@@ -512,7 +512,7 @@ func (m *Model) roomSheet(room *geometry.Room, scale, largest float64) *drawing 
 	}
 	var blocks []*Canvas
 	if len(p.used) > 0 {
-		blocks = append(blocks, m.materialLegend(p.used))
+		blocks = append(blocks, m.materialLegend(p.used, p.Scale <= 50))
 	}
 	head := []string{
 		word["number"], word["device"], word["wall"], word["from_left"], word["above_floor"], word["circuits"],

@@ -39,3 +39,13 @@ build_ups:
       - {id: "plaster_a", function: "plaster", material: "clay plaster"}
       - {id: "frame", function: "structure", material: "oak frame with clay"}
       - {id: "plaster_b", function: "plaster", material: "clay plaster"}
+  - id: "b-roof"
+    name: "Tiled roof, insulated between the rafters"
+    layers:
+      - {id: "boards", function: "boards", material: "spruce"}
+      - {id: "vapour_control", function: "membrane", material: "vapour control layer"}
+      - {id: "rafters", function: "rafters", material: "spruce", between: "wood fibre"}
+      - {id: "underlay", function: "membrane", material: "roofing underlay"}
+      - {id: "counter_battens", function: "counter_battens", material: "spruce", between: "air"}
+      - {id: "battens", function: "battens", material: "spruce", between: "air"}
+      - {id: "tiles", function: "covering", material: "clay tiles"}

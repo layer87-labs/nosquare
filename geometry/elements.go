@@ -51,6 +51,9 @@ func (w *work) elements() {
 				result.LoadBearing = t.LoadBearing
 			}
 		}
+		if e.Type == RoofWindowType {
+			result.Shutter = w.shutter(e.ID, e.Props, result.State)
+		}
 		w.out.Elements = append(w.out.Elements, result)
 	}
 	for _, r := range w.out.Rooms {

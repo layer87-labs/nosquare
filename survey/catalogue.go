@@ -43,6 +43,8 @@ type Opening struct {
 	Rooms                  []string
 	// width, height, sill, thickness, thickness_b; doors between two rooms also cross_a, cross_b
 	Items map[string]*Item
+	// Outside are the measures for the shutter, where one is there or planned.
+	Outside []*Item
 }
 
 // Storey is one storey with its rooms in walking order.
@@ -150,6 +152,7 @@ type builder struct {
 	blocked     map[string][]*observation.Observation
 	dimensions  map[string]*observation.Observation // target|param
 	lineHeights map[string]bool
+	shutters    map[string]*geometry.Shutter
 	invented    map[string]bool // points drawn somewhere so that the sketch can show them
 }
 
@@ -159,6 +162,7 @@ func NewCatalogue(ctx context.Context, b *building.Building, facts Facts) (*Cata
 		ctx: ctx, b: b, f: facts, c: &Catalogue{Building: b, Facts: facts, Items: map[string]*Item{}},
 		measured: map[string][]*observation.Observation{}, blocked: map[string][]*observation.Observation{},
 		dimensions: map[string]*observation.Observation{}, lineHeights: map[string]bool{}, invented: map[string]bool{},
+		shutters: geometry.Shutters(b),
 	}
 	halves := map[string]int{}
 	for _, o := range b.Observations {
@@ -206,6 +210,9 @@ func (w *builder) storey(index int, spec *building.Storey) error {
 	}
 	for _, o := range storey.Openings {
 		w.opening(storey, o)
+	}
+	for _, o := range storey.Openings {
+		w.shutter(storey, o)
 	}
 	for _, room := range storey.Rooms {
 		if err := w.roomItems(spec, room); err != nil {
@@ -264,6 +271,17 @@ func walkingOrder(b *building.Building, storey *building.Storey) []*building.Roo
 		}
 	}
 	return out
+}
+
+// OpeningNumbers are the numbers of windows and doors as a measuring sheet has them, on each storey from 1.
+func OpeningNumbers(b *building.Building) map[string]int {
+	numbers := map[string]int{}
+	for _, s := range b.Storeys {
+		for _, o := range numberOpenings(b, s, walkingOrder(b, s)) {
+			numbers[o.ID] = o.Number
+		}
+	}
+	return numbers
 }
 
 func numberOpenings(b *building.Building, storey *building.Storey, order []*building.Room) []*Opening {
@@ -860,6 +878,57 @@ func (w *builder) opening(storey *Storey, o *Opening) {
 			o.Items[c.name] = w.distance(c.from, c.to, Item{Group: "cross", Priority: 1, Storey: sid,
 				Label: c.mark + "–" + c.mark, Instrument: "folding_rule", Opening: o.ID})
 		}
+	}
+}
+
+// The measures for a shutter are asked by themselves: nothing about the shape of the rooms depends on them.
+const (
+	groupShutterOpening = "shutter_opening"
+	groupShutterSpace   = "shutter_space"
+	groupShutterBox     = "shutter_box"
+)
+
+func shutterGroup(param string) string {
+	switch {
+	case strings.HasPrefix(param, "outside_"):
+		return groupShutterOpening
+	case strings.HasPrefix(param, "shutter_box_"):
+		return groupShutterBox
+	}
+	return groupShutterSpace
+}
+
+// ShutterBounds are the smallest and the largest value in mm that one of geometry.ShutterMeasures can sensibly have.
+func ShutterBounds(param string) (low, high float64) {
+	if param == "shutter_box_width" { // as wide as the opening, not as high as a box
+		param = "outside_"
+	}
+	bounds := ranges[shutterGroup(param)]
+	return bounds[0], bounds[1]
+}
+
+// ForShutter reports whether a value is only for a shutter outside a window.
+func (i *Item) ForShutter() bool {
+	return i.Group == groupShutterOpening || i.Group == groupShutterSpace || i.Group == groupShutterBox
+}
+
+// shutter asks for what is needed at a window that is to get a shutter, and for nothing at the others: whoever lives with
+// one keeps the sheet they know, and measures its box on the page of the shutters if they want to.
+func (w *builder) shutter(storey *Storey, o *Opening) {
+	s := w.shutters[o.ID]
+	if s == nil || s.State != building.Planned {
+		return
+	}
+	for _, param := range s.Wanted() {
+		i := w.dimension(o.ID, param, Item{Group: shutterGroup(param), Priority: 2, Storey: storey.ID, Label: strconv.Itoa(o.Number), Opening: o.ID})
+		if known := s.Rows[param]; known != nil { // the same number as everywhere else
+			value := known.Value.Number()
+			i.Expected, i.ExpectedSigma = &value, known.Sigma
+			if i.Measured = nil; known.Provenance() == observation.Survey {
+				i.Measured = []*observation.Observation{known}
+			}
+		}
+		o.Outside = append(o.Outside, i)
 	}
 }
 

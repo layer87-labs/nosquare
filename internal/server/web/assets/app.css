@@ -366,7 +366,8 @@ a.preview:hover > .btn { background: var(--hover); }
 td.num { text-align: right; white-space: nowrap; }
 
 /* solar panels: a side of the roof seen at right angles */
-.roofside { display: block; width: 100%; max-height: 60dvh; margin: 8px 0; }
+.roofside { display: block; height: auto; min-width: 100%; max-height: 60dvh; margin: 8px 0; }
+.slides { overflow-x: auto; }
 .roofside path { vector-effect: non-scaling-stroke; stroke-width: 1; }
 .roofside .side { fill: var(--hover); stroke: var(--border-strong); }
 .roofside .free { fill: var(--card); stroke: var(--muted); }
@@ -378,10 +379,18 @@ td.num { text-align: right; white-space: nowrap; }
 .roofside path.north { fill: var(--fg); stroke: none; }
 .roofside text.letter { fill: var(--fg); font-weight: 600; }
 table.shade { width: 100%; max-width: 480px; }
+.shade th { text-align: right; }
+.shade th:first-child { text-align: left; }
 .roofside path.out { fill: none; stroke: var(--muted); stroke-dasharray: 4 3; }
 .roofside text { text-anchor: middle; dominant-baseline: central; fill: var(--muted); }
 .roofside text.panel { fill: #fff; }
-.above .roofside { max-width: 420px; max-height: 260px; margin: 0; }
+.above .roofside { width: 100%; max-height: 260px; margin: 0; }
+.beside .planned:first-child { padding-top: 0; border-top: 0; }
+.beside { display: grid; gap: 12px 28px; align-items: start; margin: 12px 0; }
+@media (min-width: 861px) {
+  .beside { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .beside .roofside { max-height: 400px; }
+}
 .big { font-size: 22px; font-weight: 600; }
 .more { margin-top: 12px; }
 .panels { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; }
@@ -450,3 +459,41 @@ table.shade { width: 100%; max-width: 480px; }
 .roof-facts > div:first-child { border-top: 0; }
 .roof-facts dd { margin: 0 0 0 auto; text-align: right; }
 .roof-facts dd small { display: block; }
+.options.drawn { grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); }
+.options.drawn label { flex-wrap: wrap; align-content: center; }
+.options.drawn svg + span { flex: 1 0 100%; }
+.sketch.small { flex: none; width: 68px; height: 60px; margin: 0; fill: none; stroke: currentColor; stroke-width: 1.4; }
+.sketch.small .part { fill: var(--accent); fill-opacity: .35; }
+.sketch.small .cloth { fill-opacity: .15; stroke-dasharray: 1.5 2; }
+.sketch.small .bar { stroke-width: 3; }
+.sketch.small .wall { fill: var(--muted); fill-opacity: .3; stroke: none; }
+.shutter fieldset .hint { margin: 0 0 8px; }
+.shutter:has([name=kind][value=none]:checked) .some, .shutter:has([name=kind]:is([value=hinged], [value=sliding]):checked) .withbox { display: none; }
+.shutter .all { margin: 4px 0 12px; }
+.shutter .m { margin-bottom: 12px; }
+.shutter p.m { margin-bottom: 8px; }
+.shutter .m .inline { margin-top: 6px; }
+.shutter .m small { display: block; font-weight: 400; }
+.options.drawn small { display: block; }
+/* only the measures that the choices above ask for, the same as Shutter.Wanted in the program */
+@supports selector(:has(a)) {
+  .shutter .m:not(.known) { display: none; }
+  .shutter:has([name=all]:checked) .m,
+  .shutter:has([name=state][value=planned]:checked) .m.opening,
+  .shutter:has([name=state][value=planned]:checked):has([name=box]:is([value=in_reveal], [value=in_insulation], [value=""]):checked) .m.reveal,
+  .shutter:has([name=state][value=planned]:checked):has([name=box]:is([value=on_wall], [value=in_insulation], [value=""]):checked) .m.above,
+  .shutter:has([name=state][value=planned]:checked):has([name=kind]:is([value=hinged], [value=sliding]):checked) .m:is(.reveal, .above, .beside),
+  .shutter:has([name=state][value=existing]:checked):has([name=kind]:is([value=roller], [value=blind], [value=screen]):checked) .m.boxsize,
+  .shutter:has([name=state][value=planned]:checked):has([name=box]:is([value=in_wall], [value=in_room]):checked):not(:has([name=kind]:is([value=hinged], [value=sliding]):checked)) .m.boxsize { display: block; }
+  .shutter:has([name=kind]:is([value=hinged], [value=sliding]):checked) .m:is(.boxsize, .rare) { display: none; }
+}
+.shutterlist li { align-items: flex-start; scroll-margin-top: 80px; }
+.sizes { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 4px 14px; margin: 6px 0; font-size: 14px; }
+.sizes dt { color: var(--muted); font-size: 12px; }
+.sizes dd { margin: 0; }
+.sizes small { display: inline; color: var(--muted); }
+@media print {
+  .page-shutters header, .page-shutters footer, .page-shutters .btn, .page-shutters form, .page-shutters #edit, .page-shutters #motor { display: none; }
+  .page-shutters .card { border: 0; padding: 0; box-shadow: none; }
+  .shutterlist li { break-inside: avoid; }
+}

@@ -157,6 +157,47 @@ function through(window: Shaft, facet: P3[]): Shaft[] {
   return [{ top: window.bottom, bottom }];
 }
 
+/** A thin body between the jambs, just behind the outer face of the wall. */
+function curtainSolid(curtain: P3[], inside: P3[], outside: P3[]): Solid {
+  const [a, b, c, d] = curtain;
+  const other = Math.hypot(a[0] - inside[0][0], a[1] - inside[0][1]) < Math.hypot(a[0] - outside[0][0], a[1] - outside[0][1]) ? outside[0] : inside[0];
+  const deep = Math.hypot(other[0] - a[0], other[1] - a[1]) || 1;
+  const back = (p: P3, by: number): P3 => [p[0] + ((other[0] - a[0]) / deep) * by, p[1] + ((other[1] - a[1]) / deep) * by, p[2]];
+  const slab = (p: P3, q: P3) => [back(p, 10), back(q, 10), back(q, 30), back(p, 30)];
+  const bottom = slab(a, b);
+  const top = slab(d, c);
+  const area = bottom.reduce((sum, p, i) => sum + p[0] * bottom[(i + 1) % 4][1] - bottom[(i + 1) % 4][0] * p[1], 0);
+  return area < 0 ? { role: 'body', bottom: bottom.reverse(), top: top.reverse() } : { role: 'body', bottom, top };
+}
+
+/** Its outline and a few lines that tell slats from leaves; their number means nothing. */
+function curtainLines([a, b, c, d]: P3[], kind: string): [P3, P3][] {
+  const at = (p: P3, q: P3, t: number): P3 => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+  const lines = ringEdges([a, b, c, d]);
+  if (kind === 'roller' || kind === 'blind') for (let i = 1; i < 10; i++) lines.push([at(a, d, i / 10), at(b, c, i / 10)]);
+  if (kind === 'hinged' || kind === 'sliding') lines.push([at(a, b, 0.5), at(d, c, 0.5)]);
+  return lines;
+}
+
+/** Two thin strips from corner to corner on the upper side of a panel. */
+export function crossOn(panel: Solid): Solid[] {
+  const [wide, high] = [70, 12]; // mm
+  const [a, b, c, d] = panel.top;
+  return [[a, c, b], [b, d, c]].map(([from, to, beside]) => {
+    const along = [0, 1, 2].map((k) => to[k] - from[k]);
+    const length = Math.hypot(...along) || 1;
+    // at right angles to the diagonal, within the panel
+    const side = [0, 1, 2].map((k) => beside[k] - from[k]);
+    const share = (side[0] * along[0] + side[1] * along[1] + side[2] * along[2]) / length ** 2;
+    const out = side.map((v, k) => v - along[k] * share);
+    const n = Math.hypot(...out) || 1;
+    const inset = (wide * 1.2) / length;
+    const at = (t: number, s: number, up: number): P3 => [0, 1, 2].map((k) => from[k] + along[k] * t + (out[k] / n) * s * (wide / 2) + (k === 2 ? up : 0)) as P3;
+    const ring = (up: number) => [at(inset, -1, up), at(1 - inset, -1, up), at(1 - inset, 1, up), at(inset, 1, up)];
+    return { role: 'body', bottom: ring(1), top: ring(high) };
+  });
+}
+
 /** Turns the building into drawable parts. Pure: no renderer, so tests can look at the result. */
 export function buildParts(model: Model): PartInput[] {
   const { geo } = model;
@@ -251,6 +292,15 @@ export function buildParts(model: Model): PartInput[] {
     perStorey('leaf-open', 'leaf', p.leafOpen);
     perStorey('leaf-closed', 'leaf', p.leafClosed);
     perStorey('glass', 'glass', p.glass, { edges: [] });
+    if (o.shutter) {
+      const { curtain, box_solid, kind, state } = o.shutter;
+      const extra = { state, dashed: state === 'planned' };
+      if (box_solid) perStorey('shutter', 'shutter', [box_solid], extra);
+      if (curtain) {
+        const solid = curtainSolid(curtain, o.quad_inside, o.quad_outside);
+        perStorey('curtain', 'shutter', [solid], { ...extra, edges: curtainLines(curtain, kind) });
+      }
+    }
     if (!p.frame.length && !door) {
       // A passage has no body: a thin threshold makes it selectable.
       const mesh = emptyMesh();
@@ -360,6 +410,19 @@ export function buildParts(model: Model): PartInput[] {
 
   for (const f of geo.solar ?? []) {
     const e = entity(f.id);
+    if (f.state === 'planned') { // one by one, so that those in the shade can be told apart
+      const common = { entity: e, role: 'element' as const, levels: [level(e.storey)] };
+      for (const p of f.panels) {
+        const mesh = emptyMesh();
+        pushPrism(mesh, p.solid);
+        const panel = `${p.row},${p.column}`;
+        parts.push({ ...common, color: 'solar', mesh, edges: ringEdges(p.solid.top), solids: [p.solid], dashed: dashedOf(e), panel });
+        const cross = emptyMesh();
+        for (const s of crossOn(p.solid)) pushPrism(cross, s);
+        parts.push({ ...common, color: 'solar', mesh: cross, solids: [], panel, cross: true });
+      }
+      continue;
+    }
     const mesh = emptyMesh();
     for (const p of f.panels) pushPrism(mesh, p.solid);
     parts.push({ entity: e, role: 'element', color: 'solar', mesh, edges: f.panels.flatMap((p) => ringEdges(p.solid.top)), levels: [level(e.storey)], solids: f.panels.map((p) => p.solid), dashed: dashedOf(e) });

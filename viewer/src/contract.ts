@@ -31,6 +31,12 @@ export interface Layer {
   remainder?: boolean;
   state?: BuildState;
   drop?: Quantity | null;
+  /** Since 1.8, in roofs: where the thickness comes from, absent when it is not known or the remainder. */
+  source?: string;
+  /** Since 1.8: the material between rafters or battens, absent when nobody knows. Width and spacing are there for them alone. */
+  between?: string;
+  width?: Quantity;
+  spacing?: Quantity;
 }
 export interface Surface extends Status {
   kind: string;
@@ -134,7 +140,23 @@ export interface Opening extends Status {
   storeys?: string[];
   /** Since 1.1; from jamb 0 to jamb 1, positions as parts of the width. */
   sashes?: { from: number; to: number; kind: string; hinge?: number }[];
+  shutter?: Shutter;
   props: Props;
+}
+/** Since 1.8: a shutter or blind outside. What is absent was not recorded. */
+export interface Shutter {
+  kind: string;
+  box?: string;
+  access?: string;
+  drive?: string;
+  /** Seen from inside. */
+  side?: string;
+  state: string;
+  measures: Record<string, Quantity>;
+  /** What it covers when it is closed, on the outer face. */
+  curtain?: P3[];
+  box_solid?: Solid;
+  assumed?: string[];
 }
 export interface Slab extends Status {
   id: string;
@@ -147,6 +169,8 @@ export interface Roof extends Status {
   name: string | null;
   names?: Record<string, string>;
   type: string;
+  /** Since 1.8: the heights were given on the underside, so the top depends on the thickness. */
+  corners?: 'inside';
   planes: {
     id: string;
     ring: P3[];
@@ -157,6 +181,11 @@ export interface Roof extends Status {
     material: string | null;
     /** Since 1.7: roof windows in it, on the top surface. */
     holes?: P3[][];
+    /** Since 1.8: from inside to outside, and the thickness recorded for the whole. */
+    build_up?: string;
+    layers?: Layer[];
+    total?: Quantity;
+    total_source?: string;
   }[];
   /** Since 1.1: upright faces between a plane and a lower one beside it. */
   cheeks?: Solid[];
@@ -203,6 +232,8 @@ export interface BuildingElement extends Status {
   props: Props;
   /** Since 1.7: a roof window, and the plane it lies in. */
   on?: { roof: string; plane: string };
+  /** Since 1.8, of a roof window; without a drawing. */
+  shutter?: Shutter;
   /** Since 1.3: a free object; key in `objects` of the file, `solids` is empty. */
   object?: string;
 }
@@ -220,6 +251,14 @@ export interface SolarField extends Status {
   pitch_deg: number;
   panels: { row: number; column: number; solid: Solid }[];
   props: Props;
+}
+/** What shade takes from planned solar panels, as the program answers it beside geometry.json. */
+export interface Sunshine {
+  /** latitude, north: without them there is no result. */
+  missing?: string[];
+  north_assumed?: boolean;
+  uncounted?: string[];
+  fields?: { id: string; too_large?: boolean; lost: number; good: number; shaded: { row: number; column: number; lost: number }[] }[];
 }
 /** Since 1.7: a building or a tree next door. It is no part of the house and only casts shade. */
 export interface Around {

@@ -15,6 +15,7 @@ import (
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/property"
 	"github.com/layer87-labs/nosquare/quantity"
 	"github.com/layer87-labs/nosquare/storage"
@@ -511,5 +512,137 @@ func TestCampus(t *testing.T) {
 		if strings.HasPrefix(what, geometry.VehicleType) {
 			t.Error("a parked car is on the list")
 		}
+	}
+}
+
+func TestAPlannedShutterIsNotCountedAsOneThatIsThere(t *testing.T) {
+	h := houses.Example(t, "detached-house")
+	for param, value := range map[string]string{"core.shutter": "roller", "core.shutter_state": "planned"} {
+		h.Add(houses.Row{"kind": "property", "target": "op-kitchen-south", "param": param, "value": value})
+	}
+	h.Add(houses.Row{"kind": "property", "target": "op-kitchen-east", "param": "core.shutter", "value": "roller"})
+	b, g := load(t, h)
+	list, err := quantity.Of(b, g, quantity.Selection{}, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := map[string]string{}
+	for _, l := range list.Lines {
+		if len(l.Objects) == 1 && strings.HasPrefix(l.Objects[0], "op-kitchen-") {
+			found[l.Objects[0]] = strings.Join(l.Details, "; ")
+		}
+	}
+	if south, east := found["op-kitchen-south"], found["op-kitchen-east"]; !strings.Contains(south, "Roller shutter (planned)") ||
+		!strings.Contains(east, "Roller shutter") || strings.Contains(east, "planned") {
+		t.Errorf("%q", found)
+	}
+}
+
+// Threat: somebody buys as much cable as the straight line is long, once it is recorded as built.
+func TestAStraightCableIsNamed(t *testing.T) {
+	store := example(t, "detached-house")
+	const file, size, path = "model/systems/circuit-shed.yaml", `props: {elec.cable: "NYM-J 3x2.5", `, "straight line only, way not drawn yet"
+	in, err := store.Open(t.Context(), file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := io.ReadAll(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cables := func() *quantity.List {
+		b, g := load(t, store)
+		list, err := quantity.Of(b, g, quantity.Selection{Types: []string{"elec:cable"}}, "en")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return list
+	}
+	if list := cables(); len(list.Notes) != 0 {
+		t.Errorf("%q", list.Notes)
+	}
+	if err := store.Write(t.Context(), file, bytes.Replace(text, []byte(size), []byte(size+"core.way_not_drawn: true, "), 1)); err != nil {
+		t.Fatal(err)
+	}
+	list, marked := cables(), 0
+	for _, l := range list.Lines {
+		if slices.Contains(l.Details, path) {
+			marked++
+		}
+	}
+	if marked != 1 || !slices.Equal(list.Notes, []string{"Cable: 3.82 m of the sum are a straight line only. Nobody has drawn the way yet, so more is needed."}) {
+		t.Errorf("%d lines, %q", marked, list.Notes)
+	}
+}
+
+func TestLayersOfARoof(t *testing.T) {
+	b, g := load(t, house(t))
+	list, err := quantity.Of(b, g, quantity.Selection{Types: []string{"roof"}}, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	details := map[string][]string{}
+	for _, l := range list.Lines {
+		details[l.Name] = l.Details
+		if l.Group == quantity.Roofs && l.Count != 82.41 {
+			t.Errorf("%s: %v m²", l.Name, l.Count)
+		}
+	}
+	for name, want := range map[string][]string{
+		"Rafters: Spruce":                {"140 mm thick (measured)", "90 mm wide, every 720 mm", "between them: Wood fibre"},
+		"Battens: Spruce":                {"24 mm thick (stated)", "not known: width, spacing", "between them: Air"},
+		"Membrane: Vapour control layer": {"thickness not known"},
+	} {
+		if !slices.Equal(details[name], want) {
+			t.Errorf("%s: %q, want %q", name, details[name], want)
+		}
+	}
+	for _, total := range list.Totals {
+		if total.Group == quantity.Roofs && total.Count != 82.41 {
+			t.Errorf("seven layers of one roof are not %v m² of roof", total.Count)
+		}
+	}
+	if want := "Pitched roof: the layers add up to 250 mm, recorded for the whole are 250 mm (plan)."; !slices.Contains(list.Notes, want) {
+		t.Errorf("no %q in %q", want, list.Notes)
+	}
+	if len(list.Gaps) != 0 {
+		t.Errorf("a membrane without a thickness is no gap: %v", gaps(list))
+	}
+}
+
+// The roof of the detached house without its three windows.
+func TestLayersOfARoofEndAtItsWindows(t *testing.T) {
+	store := example(t, "detached-house")
+	add := func(name, old, new string) {
+		file, err := store.Open(t.Context(), name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := io.ReadAll(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.Write(t.Context(), name, bytes.Replace(data, []byte(old), []byte(new), 1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("model/building.yaml", "build_ups:\n", "build_ups:\n  - {id: \"b-roof\", name: \"Roof\", layers: [{id: \"tiles\", function: \"covering\", material: \"clay tiles\"}]}\n")
+	add("model/elements/roof.yaml", `type: "core:roof"`, "type: \"core:roof\"\n    build_up: \"b-roof\"")
+	b, g := load(t, store)
+	whole, windows := 0.0, 0.0
+	for _, p := range g.Geometry.Roofs[0].Planes {
+		whole += p.Area
+	}
+	for _, e := range g.Geometry.Elements {
+		if e.Type == geometry.RoofWindowType {
+			windows += e.Size[0] * e.Size[1] / 1e6
+		}
+	}
+	list, err := quantity.Of(b, g, quantity.Selection{Types: []string{"roof"}}, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Lines) != 1 || windows < 1 || math.Abs(list.Lines[0].Count-(whole-windows)) > 0.03 {
+		t.Errorf("%+v, want %v without %v m²", list.Lines, whole, windows)
 	}
 }
