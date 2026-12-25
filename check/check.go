@@ -441,6 +441,9 @@ func (c *checker) aboveCeiling(o *geometry.Opening) {
 	if !o.Determined || len(o.Storeys) > 1 || o.State == building.Removed {
 		return
 	}
+	if entered := c.b.Opening(o.ID); entered != nil && len(entered.Continues) > 0 { // it goes on, see opening_goes_on
+		return
+	}
 	for i, id := range o.Rooms {
 		if id == nil || c.rooms[*id] == nil {
 			continue

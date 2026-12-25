@@ -227,5 +227,8 @@ func TestAWindowOverTwoStoreysLeavesTheWallAboveClosed(t *testing.T) {
 		}) {
 			t.Errorf("check does not say it: %v", err)
 		}
+		if slices.ContainsFunc(findings, func(f check.Finding) bool { return f.Rule == "opening_above_ceiling" && slices.Contains(f.Objects, window) }) {
+			t.Error("check says that nobody has said where it goes on")
+		}
 	}
 }
