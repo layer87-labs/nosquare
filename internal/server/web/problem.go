@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -127,7 +128,7 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, c *call, err error
 		w.Header().Set("Retry-After", "10")
 	}
 	if !c.api {
-		s.render(w, c, p.Status, "error", "error.page", p)
+		s.render(w, c, p.Status, "error", "error.page", s.wayBack(r, c, p))
 		return
 	}
 	body := map[string]any{
@@ -144,6 +145,33 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, c *call, err error
 		body[key] = value
 	}
 	writeJSON(w, p.Status, "application/problem+json", body)
+}
+
+type errorData struct {
+	Problem  *Problem
+	Building store.Building // set when an earlier version of it may help
+}
+
+// wayBack looks whether a page that cannot be computed belongs to a building with earlier versions. The page may have
+// asked for too much itself, so the words for it are careful.
+func (s *Server) wayBack(r *http.Request, c *call, p *Problem) errorData {
+	data := errorData{Problem: p}
+	id := r.PathValue("building")
+	if r.Method != http.MethodGet || !store.IsID(id) || !slices.Contains([]string{string(fault.Limit), "E_DERIVE_MEMORY", "E_DERIVE_TIMEOUT"}, p.Code) {
+		return data
+	}
+	_ = s.Store.As(r.Context(), c.actor, func(tx *store.Tx) error { // without an answer the page only says less
+		b, err := tx.Building(r.Context(), id)
+		if err != nil {
+			return err
+		}
+		versions, err := tx.Versions(r.Context(), id)
+		if err == nil && len(versions) > 1 {
+			data.Building = b
+		}
+		return err
+	})
+	return data
 }
 
 // note adds something to the log line of a request.
