@@ -30,6 +30,9 @@ that its second value was said and not read, `stated: [thickness]` on a wall, `[
 `[clear_height]` on a storey or room (a storey also takes `elevation`, `floor_build_up`, `ceiling_build_up` and
 `slab_thickness`). Rooms that depend on it then count as told, not as read off the plan. If a length is only an estimate,
 put that under `questions` as well. Several storeys go into one sheet if they share their outside walls.
+Take the ids of the storeys that the building has, without `s-` (`read_model part=overview`): a new one has `ground`, one made
+with more storeys also `basement`, `upper`, `upper-2`. A storey that is not there yet gets an id of its own; as long as the
+ground floor has no rooms, list it beside it: `{id: ground, elevation: 0}`.
 
 ## The sheet
 

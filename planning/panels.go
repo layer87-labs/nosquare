@@ -702,7 +702,6 @@ func BasisText(basis geometry.Provenance) string {
 	return "roof estimated"
 }
 
-// fields are the planned fields of panels.
 // Title is what a page calls a field.
 func (f Field) Title(lang string) string {
 	title := f.Where
@@ -715,6 +714,7 @@ func (f Field) Title(lang string) string {
 	return title
 }
 
+// fields are the planned fields of panels.
 func fields(b *building.Building, g *geometry.Geometry, lang string, slopes []Slope) []Field {
 	result := []Field{}
 	for _, x := range b.Elements {

@@ -108,3 +108,11 @@ func TestIndentedKeepsLines(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+// Names in Persian and emoji of several parts need characters that nobody sees.
+func TestNamesKeepWhatTheirWritingNeeds(t *testing.T) {
+	const name = "می\u200cخواهم 👩\u200d🚒"
+	if got := printable([]string{name + "\u202e", "\u200d"}); got != name+"\n" {
+		t.Errorf("%q", got)
+	}
+}

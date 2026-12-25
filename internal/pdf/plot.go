@@ -12,6 +12,8 @@ import (
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/sfnt"
 	"golang.org/x/image/math/fixed"
+
+	"github.com/layer87-labs/nosquare/internal/visible"
 )
 
 // Face is a TrueType font for plots. Unlike the two faces of a Document it writes every character it has a glyph
@@ -51,10 +53,13 @@ func LoadFace(name string, data []byte) (*Face, error) {
 	return f, nil
 }
 
-// Width of a text for a font size of 1.
+// Width of a text for a font size of 1. Characters that nobody sees are not written and take no room.
 func (f *Face) Width(text string) float64 {
 	total := 0.0
 	for _, r := range text {
+		if visible.Hidden(r) {
+			continue
+		}
 		total += f.widths[f.glyphs[r]]
 	}
 	return total
@@ -153,6 +158,9 @@ func (p *Plot) Text(s *Sheet, at Point, angle float64, text string, face int, si
 	f := p.faces[face]
 	var glyphs strings.Builder
 	for _, r := range text {
+		if visible.Hidden(r) {
+			continue
+		}
 		fmt.Fprintf(&glyphs, "%04X", int(f.glyphs[r]))
 	}
 	sin, cos := math.Sincos(angle * math.Pi / 180)
