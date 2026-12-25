@@ -356,13 +356,15 @@ type Roof struct {
 	building.Named
 	Type string `json:"type"`
 	// Corners is RoofInside when the heights were given there, and empty when they were given on the covering.
-	Corners    string         `json:"corners,omitempty"`
-	Planes     []RoofPlane    `json:"planes"`
-	Cheeks     []Solid        `json:"cheeks,omitempty"`
-	Props      map[string]any `json:"props"`
-	State      building.State `json:"state"`
-	Provenance Provenance     `json:"provenance"`
-	Determined bool           `json:"determined"`
+	Corners string `json:"corners,omitempty"`
+	// FallUnknown says of a flat roof that nobody knows its fall: it is level here, and is hardly so in truth.
+	FallUnknown bool           `json:"fall_unknown,omitempty"`
+	Planes      []RoofPlane    `json:"planes"`
+	Cheeks      []Solid        `json:"cheeks,omitempty"`
+	Props       map[string]any `json:"props"`
+	State       building.State `json:"state"`
+	Provenance  Provenance     `json:"provenance"`
+	Determined  bool           `json:"determined"`
 
 	sigmas map[string]float64 // of the heights recorded for its points, for ChangeRoof
 }

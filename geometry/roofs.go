@@ -10,6 +10,14 @@ import (
 	"github.com/layer87-labs/nosquare/observation"
 )
 
+// fallUnknown reports whether a roof was entered as a flat one, and no fall with it. Its corners were made level then.
+func (w *work) fallUnknown(e *building.Element) bool {
+	choice, _ := e.Props["core.simple_roof"].(map[string]any)
+	return choice["shape"] == "flat" && w.dims.get(e.ID, "fall") == nil && !slices.ContainsFunc(e.Planes, func(p building.RoofPlane) bool {
+		return slices.ContainsFunc(p.Points, func(id string) bool { return math.Abs(w.freeZ[id]-w.freeZ[p.Points[0]]) > 1 })
+	})
+}
+
 func (w *work) roof(e *building.Element) *Roof {
 	var ids []string
 	for _, p := range e.Planes {
@@ -24,6 +32,7 @@ func (w *work) roof(e *building.Element) *Roof {
 		ID: e.ID, Named: e.Named, Type: e.Type, Props: e.Props, State: e.State.Or(), Provenance: given,
 		Determined: w.determined(ids...), sigmas: map[string]float64{},
 	}
+	result.FallUnknown = w.fallUnknown(e)
 	if e.Corners == RoofInside {
 		result.Corners = RoofInside
 	}

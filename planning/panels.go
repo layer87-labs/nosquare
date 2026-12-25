@@ -581,7 +581,9 @@ type Slope struct {
 	Number int     `json:"number"` // from 1 on, over all roofs
 	Name   string  `json:"name"`   // which way it faces, if north is recorded
 	Pitch  float64 `json:"pitch_deg"`
-	Area   float64 `json:"area"` // m²
+	// FallUnknown says that Pitch is no knowledge: nobody knows the fall of this flat roof, and the model shows it level.
+	FallUnknown bool    `json:"fall_unknown,omitempty"`
+	Area        float64 `json:"area"` // m²
 }
 
 var compass = []string{"north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"}
@@ -604,7 +606,7 @@ func Slopes(b *building.Building, g *geometry.Geometry, lang string) []Slope {
 				name = i18n.T(lang, "faces "+compass[int(turn/45)])
 			}
 			names[name]++
-			result = append(result, Slope{r.ID, x.ID, len(result) + 1, name, x.Pitch, x.Area})
+			result = append(result, Slope{r.ID, x.ID, len(result) + 1, name, x.Pitch, r.FallUnknown, x.Area})
 		}
 	}
 	for i := range result { // those with the same name are told apart by their number

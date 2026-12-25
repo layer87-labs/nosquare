@@ -127,6 +127,7 @@ not_counted: "not counted"
 layers_sum: "Sum of the layers"
 roof_total: "Recorded for the whole"
 roof_guessed: "{name}: given from inside, thickness not known. The outer side is only drawn roughly, without the levels of ridge and eaves."
+roof_fall_unknown: "{name}: the fall is not known, so the roof is drawn level."
 roof_contradicts: "{name}: the layers add up to {sum} mm, {total} mm are recorded for the whole. That does not fit, so the layers are not drawn."
 rooms: "Rooms"
 facing: ["North elevation", "North-east elevation", "East elevation", "South-east elevation", "South elevation", "South-west elevation", "West elevation", "North-west elevation"]

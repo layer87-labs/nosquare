@@ -127,6 +127,7 @@ not_counted: "nicht mitgezählt"
 layers_sum: "Summe der Schichten"
 roof_total: "Für das Ganze erfasst"
 roof_guessed: "{name}: von innen angegeben, Dicke unbekannt. Die Außenseite ist nur ungefähr gezeichnet, ohne Höhen von First und Traufe."
+roof_fall_unknown: "{name}: Das Gefälle ist nicht bekannt, deshalb ist das Dach waagerecht gezeichnet."
 roof_contradicts: "{name}: Die Schichten ergeben {sum} mm, für das Ganze sind {total} mm erfasst. Das passt nicht zusammen, deshalb sind die Schichten nicht gezeichnet."
 rooms: "Räume"
 facing: ["Ansicht Nord", "Ansicht Nordost", "Ansicht Ost", "Ansicht Südost", "Ansicht Süd", "Ansicht Südwest", "Ansicht West", "Ansicht Nordwest"]

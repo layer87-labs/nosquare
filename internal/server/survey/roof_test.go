@@ -499,13 +499,7 @@ func TestRoofIsAsGoodAsItsWeakestValue(t *testing.T) {
 	p := pool(usual())
 	files := hut(t, p)
 	const s = "survey"
-	var rows []string // length and width measured
-	for _, q := range derivedPoints(t, p, files) {
-		if strings.HasPrefix(q.ID, "p-ground-x") {
-			rows = append(rows, fmt.Sprintf(`{"id": "o-c-%d", "kind": "coordinate", "at": "%s", "value": [%g, %g], "sigma": 1, "source": "survey"}`, len(rows), q.ID, *q.X, *q.Y))
-		}
-	}
-	files = with(files, "observations/corners.jsonl", rows...)
+	files = measuredOutline(t, p, files)
 	if page := roofPageOf(t, p, files, `{}`); page.Basis != "survey" {
 		t.Fatalf("the house is %s", page.Basis)
 	}
@@ -526,6 +520,18 @@ func TestRoofIsAsGoodAsItsWeakestValue(t *testing.T) {
 			t.Errorf("%s: %s, not %s", name, roof.Provenance, x.want)
 		}
 	}
+}
+
+// measuredOutline is a building whose length and width were measured.
+func measuredOutline(t *testing.T, p *Pool, files map[string][]byte) map[string][]byte {
+	t.Helper()
+	var rows []string
+	for _, q := range derivedPoints(t, p, files) {
+		if strings.HasPrefix(q.ID, "p-ground-x") {
+			rows = append(rows, fmt.Sprintf(`{"id": "o-c-%d", "kind": "coordinate", "at": "%s", "value": [%g, %g], "sigma": 1, "source": "survey"}`, len(rows), q.ID, *q.X, *q.Y))
+		}
+	}
+	return with(files, "observations/corners.jsonl", rows...)
 }
 
 func derivedPoints(t *testing.T, p *Pool, files map[string][]byte) []*geometry.Point {
