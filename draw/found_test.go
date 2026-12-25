@@ -502,3 +502,58 @@ func TestALineBesideTheStairsIsInTheStoreyAbove(t *testing.T) {
 		}
 	}
 }
+
+// A lift shaft has no floor on the upper storeys. Its walls there begin at the height of the storey, not at zero.
+func TestALineBesideAShaftIsOnItsOwnStorey(t *testing.T) {
+	for height, want := range map[float64][]string{
+		300:  {"r-lift-w-0"},
+		4100: {"r-lift-w-0", "r-lift-w-1"}, // seen from the ground floor, above the floor of the next storey
+	} {
+		m := seenAt(t, "office", "r-corridor-s-0", [2]string{"p-corridor-s-0-4", "p-corridor-s-0-3"}, height, 4000)
+		var got []string
+		for _, room := range []string{"r-lift-w-0", "r-lift-w-1", "r-lift-w-2"} {
+			if len(m.FoundIn(room)) > 0 {
+				got = append(got, room)
+			}
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%v mm: %q, want %q", height, got, want)
+		}
+		if height > 4000 {
+			if _, _, labels := wallsWith(m, "r-lift-w-1"); len(labels) != 1 || !strings.Contains(labels[0], "h 0.30 m") {
+				t.Errorf("above the floor of the storey: %q", labels)
+			}
+		}
+	}
+	m := seenAt(t, "office", "r-corridor-s-1", [2]string{"p-corridor-s-1-4", "p-corridor-s-1-3"}, 300, 4000)
+	if len(m.FoundIn("r-lift-w-1")) == 0 || len(m.FoundIn("r-lift-w-0")) > 0 || len(m.FoundIn("r-lift-w-2")) > 0 {
+		t.Errorf("found on the upper storey: %v %v %v", m.FoundIn("r-lift-w-0"), m.FoundIn("r-lift-w-1"), m.FoundIn("r-lift-w-2"))
+	}
+}
+
+// Over the ceiling of the room behind there is no wall to draw on: the label stays, on the wall, and says how high.
+func TestALineOverTheCeilingOfTheRoomBehind(t *testing.T) {
+	m := seenAt(t, "detached-house", "r-hall", [2]string{"p-hall-2", "p-hall-3"}, 3200, 500, 1500)
+	drawn := 0
+	for _, w := range m.wallsOf(m.room["r-utility"]) {
+		c := newCanvas(20, m.numbers)
+		w.foundLines(c)
+		for _, x := range c.Flat() {
+			switch x := x.(type) {
+			case Path:
+				for _, p := range x.Points {
+					if x.Fill == "" && p[1] > 2501 {
+						t.Errorf("drawn at %v", p)
+					}
+				}
+			case Text:
+				if drawn++; !strings.Contains(x.Value, "h 3.20 / 3.20 m") || x.At[1] > 2500 {
+					t.Errorf("%q at %v", x.Value, x.At)
+				}
+			}
+		}
+	}
+	if drawn != 1 || !slices.Equal(m.FoundIn("r-utility"), []int{1}) {
+		t.Errorf("%d labels, %v", drawn, m.FoundIn("r-utility"))
+	}
+}
