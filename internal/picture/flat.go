@@ -10,6 +10,7 @@ import (
 	"unicode"
 
 	"github.com/layer87-labs/nosquare/internal/plane"
+	"github.com/layer87-labs/nosquare/internal/visible"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/gofont/gomedium"
 	"golang.org/x/image/font/sfnt"
@@ -167,7 +168,7 @@ func Readable(text string, most int) string {
 	defer f.mu.Unlock()
 	var out []rune
 	for _, r := range strings.Join(strings.Fields(text), " ") {
-		if unicode.Is(unicode.Cf, r) || unicode.IsControl(r) || unicode.Is(unicode.M, r) {
+		if visible.Hidden(r) || unicode.Is(unicode.M, r) {
 			continue
 		}
 		if i, err := f.font.GlyphIndex(&f.buffer, r); err != nil || i == 0 {

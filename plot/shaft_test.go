@@ -9,10 +9,12 @@ import (
 	"testing"
 
 	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/furniture"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/plot"
+	"github.com/layer87-labs/nosquare/storage"
 )
 
 func shaftOf(g *geometry.Geometry, id string) (*geometry.Node, string) {
@@ -165,6 +167,10 @@ type full struct {
 	after int
 }
 
+func (f *full) Remove(ctx context.Context, path string) error {
+	return f.Store.(building.Remover).Remove(ctx, path)
+}
+
 func (f *full) Write(ctx context.Context, path string, data []byte) error {
 	if f.after--; f.after == -1 {
 		return errors.New("the disk is full")
@@ -193,5 +199,171 @@ func TestAChangeThatFailsHalfwayLeavesTheFilesAlone(t *testing.T) {
 	}
 	if text := []byte(files.Text(shafts)); bytes.Contains(text, []byte("site.mistake")) {
 		t.Errorf("%s", text)
+	}
+}
+
+// With real files too, a change that fails leaves no new file behind, wherever it stops.
+func TestAChangeThatFailsLeavesNoNewFile(t *testing.T) {
+	for after := range 2 {
+		files := houses.Slope(t)
+		dir, err := storage.OpenDir(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = dir.Close() })
+		names, err := files.List(t.Context(), ".")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range names {
+			if err := dir.Write(t.Context(), name, []byte(files.Text(name))); err != nil {
+				t.Fatal(err)
+			}
+		}
+		before, _ := dir.List(t.Context(), ".")
+		b, r := files.Derive()
+		c, err := plot.Begin(b, r.Geometry, furniture.Origin{Source: "survey", Date: "2027-01-10"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.Shaft(plot.Shaft{Water: "any", At: "M1"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := c.Drop("e-steps"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.Write(t.Context(), &full{dir, after}, "x"); err == nil {
+			t.Fatal("no error")
+		}
+		if now, _ := dir.List(t.Context(), "."); !slices.Equal(now, before) {
+			t.Errorf("stopped after %d: %v, before %v", after, now, before)
+		}
+	}
+}
+
+func TestNothingIsEnteredTwiceAtOnePlace(t *testing.T) {
+	files := houses.Slope(t)
+	b, r := files.Derive()
+	c, err := plot.Begin(b, r.Geometry, furniture.Origin{Source: "survey", Date: "2027-01-10"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, steps := c.Stairs(plot.Stairs{Low: [2]string{"T2", "T1"}, High: [2]string{"T3", "T4"}, Planned: true})
+	_, shaft := c.Shaft(plot.Shaft{Water: "waste", At: "D2"})
+	for _, err := range []error{steps, shaft} {
+		if err == nil || !strings.Contains(err.Error(), "there is \"") {
+			t.Errorf("%v", err)
+		}
+	}
+	change(t, files, "2027-01-10", func(c *plot.Change) error { return c.Drop("e-steps") })
+	change(t, files, "2027-01-11", func(c *plot.Change) error { // what was taken back is no hindrance
+		_, err := c.Stairs(plot.Stairs{Low: [2]string{"T1", "T2"}, High: [2]string{"T3", "T4"}})
+		return err
+	})
+}
+
+func TestAPlannedShaftIsBuilt(t *testing.T) {
+	files, id := houses.Slope(t), ""
+	g := change(t, files, "2027-01-10", func(c *plot.Change) (err error) {
+		id, err = c.Shaft(plot.Shaft{Water: "rain", At: "M1", Planned: true})
+		return err
+	})
+	if n, _ := shaftOf(g, id); n.State != building.Planned {
+		t.Fatal(n.State)
+	}
+	g = change(t, files, "2027-01-11", func(c *plot.Change) error { return c.Built(id, "") })
+	if n, _ := shaftOf(g, id); n.State != building.Existing {
+		t.Error(n.State)
+	}
+	b, r := files.Derive()
+	c, err := plot.Begin(b, r.Geometry, furniture.Origin{Source: "survey", Date: "2027-01-12"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Built(id, "") == nil {
+		t.Error("built twice")
+	}
+}
+
+// broken refuses every write after the first ones, also those that would put a file back.
+type broken struct {
+	building.Store
+	after int
+}
+
+func (f *broken) Write(ctx context.Context, path string, data []byte) error {
+	if f.after--; f.after < 0 {
+		return errors.New("no " + path)
+	}
+	return f.Store.Write(ctx, path, data)
+}
+
+func (f *broken) Remove(ctx context.Context, path string) error {
+	return f.Store.(building.Remover).Remove(ctx, path)
+}
+
+func TestAFileThatCannotBePutBackDoesNotStopTheOthers(t *testing.T) {
+	files := houses.Slope(t)
+	files.DropLines("observations/slope.jsonl", "g-drain")
+	files.Edit("model/systems/drain.yaml", "from: \"n-shaft/out\", to: \"n-street/in\"", "from: \"n-gully/out\", to: \"n-street/in\"")
+	files.Edit("model/systems/drain.yaml", "to: \"n-shaft/in\"", "to: \"n-street/in\"")
+	b, r := files.Derive()
+	c, err := plot.Begin(b, r.Geometry, furniture.Origin{Source: "survey", Date: "2027-01-10"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, entered := c.Shaft(plot.Shaft{Water: "any", At: "M1"})
+	if err := errors.Join(c.Drop("n-shaft"), entered, c.Drop("e-steps")); err != nil {
+		t.Fatal(err)
+	}
+	_, err = c.Write(t.Context(), &broken{files, 2}, "x") // the plot fails, then putting back the first file
+	if all := fault.All(err); len(all) != 2 || all[0].Place != "model/plot.yaml" || all[1].Place != "model/systems/drain.yaml" {
+		t.Errorf("%v", all)
+	}
+	if names, _ := files.List(t.Context(), "model/systems"); slices.Contains(names, "model/systems/shafts-any.yaml") {
+		t.Error("the new file was left behind")
+	}
+}
+
+func TestAFileThatCameInTheMeantimeIsLeftAlone(t *testing.T) {
+	const name, other = "model/systems/shafts-any.yaml", "somebody else's"
+	files := houses.Slope(t)
+	b, r := files.Derive()
+	c, err := plot.Begin(b, r.Geometry, furniture.Origin{Source: "survey", Date: "2027-01-10"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Shaft(plot.Shaft{Water: "any", At: "M1"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := files.Write(t.Context(), name, []byte(other)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Write(t.Context(), files, "x"); err == nil {
+		t.Error("no error")
+	}
+	if got := files.Text(name); got != other {
+		t.Errorf("%s", got)
+	}
+}
+
+// A name in Persian needs a character that nobody sees. The refusal shows the name as it is, without control characters.
+func TestTheNameOfTheOneThatIsThereIsReadable(t *testing.T) {
+	const name = "\u0645\u06cc\u200c\u0631\u0648\u062f"
+	files := houses.Slope(t)
+	change(t, files, "2027-01-10", func(c *plot.Change) error {
+		_, err := c.Shaft(plot.Shaft{Water: "any", Name: name, At: "M1"})
+		return err
+	})
+	b, r := files.Derive()
+	c, err := plot.Begin(b, r.Geometry, furniture.Origin{Source: "survey", Date: "2027-01-11"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = c.Shaft(plot.Shaft{Water: "any", At: "M1"})
+	for _, lang := range []string{"en", "de"} {
+		if all := fault.All(err); len(all) != 1 || !strings.Contains(all[0].In(lang).Message, `"`+name+`"`) {
+			t.Errorf("%s: %v", lang, all)
+		}
 	}
 }

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { type P3, parseGeometry, type Segment } from '../src/contract.ts';
 import { sharesOf } from '../src/disciplines.ts';
-import { around, closest, depthRange, passing, runsOf, seenOnTerrain, terrainAt } from '../src/ground.ts';
+import { around, closest, depthRange, enteredSizes, passing, runsOf, seenOnTerrain, terrainAt, USUAL_SHAFT } from '../src/ground.ts';
 import { Model } from '../src/model.ts';
 import { buildParts } from '../src/scene/parts.ts';
 import { decodeState, encodeState } from '../src/state.ts';
@@ -22,6 +22,12 @@ describe('the ground', () => {
     const parts = buildParts(new Model(parseGeometry(geo)));
     expect(parts.filter(own).length).toBe(before + 1);
     expect(parts.some((p) => p.entity.id === 'e-bank' && p.role === 'area')).toBe(true);
+  });
+  it('tells the size of a shaft only where somebody entered one', () => {
+    const plumbing = readFileSync(new URL('../../registry/types/plumb.yaml', import.meta.url), 'utf8');
+    expect(plumbing.split('\n').find((x) => x.includes('"plumb:inspection_chamber"'))).toContain(`size: [${USUAL_SHAFT.join(', ')}]`);
+    expect(enteredSizes([600, 600, 1000])).toEqual([false, false, false]);
+    expect(enteredSizes([800, 600, 1000])).toEqual([true, false, false]);
   });
   it('finds the place somebody looks at on a slope, and none beside the plot', () => {
     // rises by 100 mm per metre in x

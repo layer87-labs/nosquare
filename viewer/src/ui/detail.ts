@@ -1,6 +1,6 @@
 import type { BuildingElement, Ground, Layer, P3, Provenance, Quantity, Roof, Shutter, Sunshine } from '../contract.ts';
 import { contentsOfWall, disciplineOf, isShutOff, shutOffValves } from '../disciplines.ts';
-import { AROUND, around, type Buried, closest, depthRange, onSite, passing } from '../ground.ts';
+import { AROUND, around, type Buried, closest, depthRange, enteredSizes, onSite, passing } from '../ground.ts';
 import { dict, type Lang } from '../i18n.ts';
 import { type LiveState, liveRows } from '../live.ts';
 import { type Entity, isOutside, type Model, nodeOf, type Trace } from '../model.ts';
@@ -363,7 +363,13 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
         else row(t.depth, d.ground.depth === null ? t.depthUnknown : number(d.ground.depth, d.ground.depth_sigma, d.ground.depth_provenance));
         if (d.cover) row(t.shaftCover, d.cover.value === null ? t.depthUnknown : format.quantity(d.cover), d.cover);
         if (d.ground) planned([d.ground]);
-        size(d.size, [f.width, f.depth, f.height]);
+        if (d.type === 'plumb:inspection_chamber') {
+          // the file does not say whether a size was entered, so only one that differs is told as a size
+          const labels = [f.width, f.depth, f.height];
+          const entered = enteredSizes(d.size);
+          labels.forEach((label, i) => { if (entered[i]) row(label, format.length(d.size[i])); });
+          row(labels.filter((_, i) => !entered[i]).join(' × '), entered.every(Boolean) ? null : t.usualSize);
+        } else size(d.size, [f.width, f.depth, f.height]);
       }
       if (d.gang) row(f.gang, `${d.gang.index + 1} / ${d.gang.count}`);
       if (d.hidden) row(f.concealed, t.yes);

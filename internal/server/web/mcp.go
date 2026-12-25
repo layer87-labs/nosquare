@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/layer87-labs/nosquare"
@@ -22,6 +21,7 @@ import (
 	"github.com/layer87-labs/nosquare/internal/server/product"
 	"github.com/layer87-labs/nosquare/internal/server/store"
 	"github.com/layer87-labs/nosquare/internal/server/survey"
+	"github.com/layer87-labs/nosquare/internal/visible"
 	"github.com/layer87-labs/nosquare/planning"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.opentelemetry.io/otel/attribute"
@@ -221,17 +221,18 @@ func (m *client) around(next mcp.MethodHandler) mcp.MethodHandler {
 		}()
 		result, err = next(ctx, method, request)
 		if answer, ok := result.(*mcp.CallToolResult); ok && answer != nil {
-			visible(answer)
+			dropHidden(answer)
 		}
 		return result, err
 	}
 }
 
-// visible removes characters that nobody sees from all that a model reads: names, messages and errors can hold text
-// that is hidden from the person. JSON carries these characters as they are, so this is safe for it too.
-func visible(answer *mcp.CallToolResult) {
+// dropHidden removes all characters that nobody sees, also those that belong to a visible one, from all that a model
+// reads: names, messages and errors can hold text that is hidden from the person. JSON carries these characters as they
+// are, so this is safe for it too.
+func dropHidden(answer *mcp.CallToolResult) {
 	seen := func(r rune) rune {
-		if unicode.Is(unicode.Cf, r) {
+		if visible.Ignorable(r) {
 			return -1
 		}
 		return r

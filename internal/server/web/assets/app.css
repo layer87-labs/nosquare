@@ -363,7 +363,7 @@ a.preview:hover > .btn { background: var(--hover); }
   #planning .aside { max-height: none; overflow: visible; }
 }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0; margin: 0; list-style: none; font-size: 13px; color: var(--muted); }
-.planned { border-top: 1px solid var(--border); padding: 8px 0; }
+.planned { border-top: 1px solid var(--border); padding: 8px 0; overflow-wrap: anywhere; }
 .planned form { margin: 0; }
 td.num { text-align: right; white-space: nowrap; }
 
