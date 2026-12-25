@@ -45,6 +45,7 @@ type layersData struct {
 	Address  string        // of the page, for its links
 	Figure   *layersFigure // the layers that are there, or before and after
 	Plan     *layersData   // the plan of the roof: its name, picture, facts and remarks
+	Clashes  []string      // what was recorded after the plan and what it would replace
 	Planning bool          // the form holds the plan, not what is built
 	CanPlan  bool          // what is shown could be kept as a plan
 }
@@ -311,6 +312,9 @@ func (s *Server) writeLayers(w http.ResponseWriter, r *http.Request, c *call) er
 		}
 	}
 	if err == nil && do != "drop" {
+		if in.Plan {
+			args.Plan = survey.PlanDone // so that the page can say what the plan replaces
+		}
 		var tried *survey.LayersPage
 		if tried, err = s.askLayers(r, c, b, survey.LayersPageArgs{Draft: &args}); err == nil {
 			page = tried
@@ -357,6 +361,14 @@ func (d *layersData) present(language string) {
 	d.Planning = in.Plan
 	if page.Plan != nil && page.Effect == nil && !d.Planning {
 		d.Plan = d.plan(v, t)
+	}
+	if d.Planning && page.Plan != nil {
+		if page.Plan.Changed {
+			d.Notices = append(d.Notices, t("layers.plan_changed"))
+		}
+		if d.Clashes = d.clashes(page.Plan.Clashes, language, t); page.Effect != nil {
+			d.Clashes = d.clashes(page.Effect.Clashes, language, t)
+		}
 	}
 	if page.Like {
 		d.Notices = append(d.Notices, t("layers.like"))
@@ -450,6 +462,7 @@ func (d *layersData) plan(v View, t func(string, ...string) string) *layersData 
 	if x.Side != "" {
 		p.Kept += " · " + t("layers.side", "side", x.Side)
 	}
+	p.Clashes = p.clashes(x.Clashes, v.Language, t)
 	if x.Changed {
 		p.Notices = append(p.Notices, t("layers.plan_changed"))
 	}
@@ -459,6 +472,58 @@ func (d *layersData) plan(v View, t func(string, ...string) string) *layersData 
 		p.Figure = &f
 	}
 	return p
+}
+
+// clashes says what was recorded after the plan and is not what the plan has.
+func (d *layersData) clashes(list []survey.PlanClash, language string, t func(string, ...string) string) (lines []string) {
+	kind := func(id string) string {
+		for _, k := range d.Page.Kinds {
+			if k.ID == id {
+				return k.Name
+			}
+		}
+		return id
+	}
+	said := func(v *survey.RoofValue, text string) string {
+		var parts []string
+		if text != "" {
+			parts = append(parts, text)
+		}
+		if v != nil {
+			number, source := layerNumber(v, language)
+			for _, x := range layerSourceTexts {
+				if x[0] == source {
+					source = t(x[1])
+				}
+			}
+			parts = append(parts, number+"\u00a0mm ("+source+")")
+		}
+		if len(parts) == 0 {
+			return t("roof.unknown")
+		}
+		return strings.Join(parts, ", ")
+	}
+	what := map[string]string{"thickness": "layers.clash_thickness", "width": "layers.clash_width", "spacing": "layers.clash_spacing", "material": "layers.material", "between": "layers.between", "function": "layers.what"}
+	for _, c := range list {
+		if c.What == "function" {
+			c.Is, c.Then = kind(c.Is), kind(c.Then)
+		}
+		name := kind(c.Function)
+		if c.Layer == "" {
+			name = t(d.either("layers.clash_roof", "layers.clash_side"))
+		}
+		switch c.What {
+		case "new":
+			lines = append(lines, t("layers.clash_new", "layer", name, "today", said(c.Today, c.Is)))
+		case "gone":
+			lines = append(lines, t("layers.clash_gone", "layer", name, "planned", said(c.Planned, c.Then)))
+		case "order":
+			lines = append(lines, t("layers.clash_order"))
+		default:
+			lines = append(lines, t("layers.clash", "layer", name, "what", t(what[c.What]), "today", said(c.Today, c.Is), "planned", said(c.Planned, c.Then)))
+		}
+	}
+	return lines
 }
 
 // sides are the choices for a roof of which not everything is built in the same way.

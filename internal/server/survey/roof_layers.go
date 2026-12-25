@@ -88,6 +88,10 @@ func (e *LayersEdit) args() (*LayersArgs, error) {
 	switch {
 	case !slices.Contains([]string{"", PlanKeep, PlanDrop, PlanDone}, e.Plan):
 		return nil, fault.New(fault.Usage, "plan", "plan is keep, drop or done")
+	case e.Plan == PlanDrop && (e.Layers != nil || e.Total != nil || e.Side != "" || e.Work != ""):
+		return nil, fault.New(fault.Usage, "plan", "to give the plan up, send only the roof and plan; layers, total, side and work do not count then")
+	case e.Plan == PlanDone && e.Layers == nil && (e.Total != nil || e.Side != "" || e.Work != ""):
+		return nil, fault.New(fault.Usage, "plan", "to enter the work as it was planned, send only the roof and plan; when something was built differently, send work and all layers too, and total and side if they are needed")
 	case e.Plan == PlanDrop, e.Plan == PlanDone && e.Layers == nil:
 		return &LayersArgs{Roof: e.Roof, Plan: e.Plan}, nil
 	case !ok:
@@ -157,6 +161,7 @@ type LayersEffect struct {
 	Outside   *float64     `json:"outside,omitempty"`
 	Rooms     []LayersRoom `json:"rooms,omitempty"`     // whose height changes
 	Withdrawn *RoofValue   `json:"withdrawn,omitempty"` // the thickness of the whole from before the work
+	Clashes   []PlanClash  `json:"clashes,omitempty"`   // of a draft of the plan
 }
 
 // LayersRoom is a room below the roof: its lowest and its highest place, before and after.
@@ -482,6 +487,9 @@ func (j *job) layersRead(ctx context.Context, now *state, args LayersPageArgs) (
 		}
 		page.Effect = j.effect(now, after, e.ID, args.Draft.Side, args.Draft.Stays)
 		page.Effect.Withdrawn = withdrawn
+		if kept, err := plannedFor(e); args.Draft.Plan == PlanDone && err == nil && kept != nil && kept.Side == args.Draft.Side {
+			page.Effect.Clashes = now.named(kept.clashes(now, now.builtNow(e, kept.Side), args.Draft.Layers, args.Draft.Total), lang)
+		}
 	}
 	var err error
 	page.Plan, err = j.readPlan(ctx, now, e, page, args.Draft == nil)
@@ -520,7 +528,8 @@ func (j *job) editLayers(ctx context.Context, now *state, edit *LayersEdit) (*Re
 	if args.Plan == PlanKeep || args.Plan == PlanDrop {
 		return j.editPlan(ctx, now, args)
 	}
-	if args, err = j.done(now, args); err != nil {
+	args, clashes, err := j.done(now, args)
+	if err != nil {
 		return nil, err
 	}
 	after, withdrawn, added, err := j.relayered(ctx, now, args)
@@ -531,6 +540,9 @@ func (j *job) editLayers(ctx context.Context, now *state, edit *LayersEdit) (*Re
 	c.RoofLayers.Withdrawn = withdrawn
 	c.Remarks = append(j.layersLost(now, args, withdrawn), c.RoofLayers.remarks()...)
 	if args.Plan == PlanDone {
+		for i := range clashes {
+			c.Remarks = append(c.Remarks, clashes[i].remark())
+		}
 		c.Remarks = append(c.Remarks, "the plan goes, and its layers count as built. What was only planned or estimated keeps that source: ask what was really built, and have it measured")
 	} else if slices.ContainsFunc(j.roofs(now.b), func(e *building.Element) bool { return e.ID == args.Roof && e.Props[building.PlannedLayers] != nil }) {
 		c.Remarks = append(c.Remarks, "there is a plan for this roof, and it stays; when this is that work, use plan done")
@@ -607,7 +619,7 @@ func (j *job) layersWrite(ctx context.Context, now *state) (*Result, error) {
 	if args.Plan == PlanKeep || args.Plan == PlanDrop {
 		return j.editPlan(ctx, now, &args)
 	}
-	done, err := j.done(now, &args)
+	done, _, err := j.done(now, &args)
 	if err != nil {
 		return nil, err
 	}

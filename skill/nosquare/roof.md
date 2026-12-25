@@ -41,7 +41,8 @@ be there already.
 - Work that is still to come can be kept with `plan: keep` and `work` as `inside` or `outside`: one plan for each roof, a new
   one replaces it. The roof as built, its drawings, quantities and heat loss stay as they are; say so. `read_model
   part=roof_layers` shows it under `plan`, with the thickness and the heights of the rooms before and after; `changed` says
-  that the roof is another one since. `plan: drop` gives it up. `plan: done` enters it as built; before that, ask what was
+  that the roof is another one since, and `clashes` what was entered in the meantime and the plan would replace: ask which
+  value is right, before anything counts as built. `plan: drop` gives it up. `plan: done` enters it as built; before that, ask what was
   really built, and send `work` and those layers along when it differs.
 - Send all layers with their `id`, also those that stay as they are. A layer that is missing is removed and a value that is
   missing is withdrawn; `remarks` names both. Look at them before you ask the person.

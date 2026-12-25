@@ -216,3 +216,130 @@ func TestPlansThatAreRefused(t *testing.T) {
 		}
 	}
 }
+
+// Threat: a plan that is done puts an older measurement in the place of a newer one, and nobody is told.
+func TestAPlanAndWhatWasMeasuredSince(t *testing.T) {
+	p := pool(usual())
+	files := layeredHut(t, p)
+	built := layersNow(t, p, files, `{}`)
+	rafters, covering := built.Layers[0], built.Layers[1]
+	again := func(files map[string][]byte, layers ...RoofLayer) map[string][]byte { // measured again, no work
+		t.Helper()
+		return mustLayers(t, p, files, LayersArgs{Layers: layers}).Files
+	}
+	thicker := rafters
+	thicker.Thickness, thicker.Between = gave(200, "survey"), "Mineral wool"
+
+	// The plan only adds a layer: the rafters are those of today.
+	kept := mustLayers(t, p, files, LayersArgs{Layers: insulated(built), Stays: RoofOutside, Plan: PlanKeep}).Files
+	later := again(kept, thicker, covering)
+	plan := layersNow(t, p, later, `{}`).Plan
+	if plan == nil || !plan.Changed || len(plan.Clashes) != 0 || *plan.Layers[1].Thickness != *gave(200, "survey") || plan.Layers[1].Between != "Mineral wool" || plan.Effect.After.High != 360 {
+		t.Fatalf("%+v", plan)
+	}
+	done, change, err := editLayersBy(t, p, later, `{"roof":"e-roof","plan":"done"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(strings.Join(change.Remarks, "\n"), "replaces it by") {
+		t.Errorf("%v", change.Remarks)
+	}
+	if page := layersNow(t, p, done.Files, `{}`); *page.Layers[1].Thickness != *gave(200, "survey") || page.Thick.High != 360 {
+		t.Errorf("%+v", page.Layers)
+	}
+
+	// The plan changes the rafters too: both values are named, and that of the plan counts.
+	planned := rafters
+	planned.Thickness = gave(240, "plan")
+	kept = mustLayers(t, p, files, LayersArgs{Layers: []RoofLayer{planned, covering}, Stays: RoofOutside, Plan: PlanKeep}).Files
+	later = again(kept, thicker, covering)
+	plan = layersNow(t, p, later, `{}`).Plan
+	if len(plan.Clashes) != 1 || plan.Clashes[0].What != "thickness" || *plan.Clashes[0].Today != *gave(200, "survey") || *plan.Clashes[0].Planned != *gave(240, "plan") || plan.Layers[0].Between != "Mineral wool" {
+		t.Errorf("%+v", plan)
+	}
+	done, change, err = editLayersBy(t, p, later, `{"roof":"e-roof","plan":"done"}`)
+	if err != nil || !strings.Contains(strings.Join(change.Remarks, "\n"), "the thickness of the layer rafters was recorded as 200 mm (survey) after the plan was made: the plan replaces it by 240 mm (plan)") {
+		t.Errorf("%v %+v", err, change)
+	}
+	if page := layersNow(t, p, done.Files, `{}`); *page.Layers[0].Thickness != *gave(240, "plan") {
+		t.Errorf("%+v", page.Layers)
+	}
+	// The same when somebody sends the layers along, as the form does, and on the card before it is stored.
+	rafters.Between = "Mineral wool"
+	draft := `{"draft":{"roof":"e-roof","plan":"done","stays":"outside","layers":` + asJSON(t, []RoofLayer{rafters, covering}) + `}}`
+	if e := layersNow(t, p, later, draft).Effect; len(e.Clashes) != 1 || e.Clashes[0].Today.Value != 200 || e.Clashes[0].Planned.Value != 180 {
+		t.Errorf("%+v", e.Clashes)
+	}
+	if _, change, err = editLayersBy(t, p, later, `{"roof":"e-roof","plan":"done","work":"inside","layers":`+asJSON(t, []RoofLayer{rafters, covering})+`}`); err != nil || !strings.Contains(strings.Join(change.Remarks, "\n"), "replaces it by 180 mm (survey)") {
+		t.Errorf("%v %+v", err, change)
+	}
+}
+
+func TestAPlanAndLayersThatWereMovedOrRemoved(t *testing.T) {
+	p := pool(usual())
+	files := layeredHut(t, p)
+	built := layersNow(t, p, files, `{}`)
+	files = mustLayers(t, p, files, LayersArgs{Layers: append(append([]RoofLayer{}, built.Layers...), RoofLayer{Function: "membrane", Material: "Foil"})}).Files
+	built = layersNow(t, p, files, `{}`)
+	rafters, covering, foil := built.Layers[0], built.Layers[1], built.Layers[2]
+	kept := mustLayers(t, p, files, LayersArgs{Layers: insulated(built), Stays: RoofOutside, Plan: PlanKeep}).Files
+	for name, x := range map[string]struct {
+		today []RoofLayer
+		want  string
+	}{
+		"moved":   {[]RoofLayer{rafters, foil, covering}, "another order after the plan was made"},
+		"removed": {[]RoofLayer{covering, foil}, "the layer rafters, spruce 180 mm (survey), is no longer there, and the plan still has it"},
+		"new":     {[]RoofLayer{{Function: "boards", Material: "Oak", Thickness: gave(22, "survey")}, rafters, covering, foil}, "the layer boards, oak 22 mm (survey), was entered after the plan was made, and the plan does not have it"},
+	} {
+		later := mustLayers(t, p, kept, LayersArgs{Layers: x.today}).Files
+		if plan := layersNow(t, p, later, `{}`).Plan; !plan.Changed || len(plan.Clashes) != 1 {
+			t.Errorf("%s: %+v", name, plan)
+		}
+		_, change, err := editLayersBy(t, p, later, `{"roof":"e-roof","plan":"done"}`)
+		if err != nil || !strings.Contains(strings.Join(change.Remarks, "\n"), x.want) {
+			t.Errorf("%s: %v %+v", name, err, change)
+		}
+	}
+}
+
+// The thickness of the whole, and the layers of one side, are treated like every other value.
+func TestAPlanAndATotalMeasuredSince(t *testing.T) {
+	p := pool(usual())
+	files := layeredHut(t, p)
+	built := layersNow(t, p, files, `{}`)
+	side := built.Sides[0].ID
+	for _, of := range []string{"", side} {
+		start := mustLayers(t, p, files, LayersArgs{Side: of, Layers: built.Layers, Total: gave(240, "plan")}).Files
+		own := layersNow(t, p, start, `{"side":"`+of+`"}`)
+		membrane := append(append([]RoofLayer{}, own.Layers...), RoofLayer{Function: "membrane", Material: "Foil"})
+		later := func(total *RoofValue) map[string][]byte {
+			kept := mustLayers(t, p, start, LayersArgs{Side: of, Layers: membrane, Total: total, Stays: RoofOutside, Plan: PlanKeep}).Files
+			return mustLayers(t, p, kept, LayersArgs{Side: of, Layers: own.Layers, Total: gave(250, "survey")}).Files
+		}
+		// left as it was in the plan: that of today, which is from before the work then
+		if plan := layersNow(t, p, later(gave(240, "plan")), `{}`).Plan; len(plan.Clashes) != 0 || plan.Side != of || *plan.Total != *gave(250, "survey") || plan.Effect == nil || plan.Effect.Withdrawn == nil {
+			t.Errorf("%q: %+v", of, plan)
+		}
+		x := later(gave(260, "plan"))
+		if plan := layersNow(t, p, x, `{}`).Plan; len(plan.Clashes) != 1 || plan.Clashes[0].Layer != "" || plan.Clashes[0].Today.Value != 250 || plan.Clashes[0].Planned.Value != 260 {
+			t.Errorf("%q: %+v", of, plan)
+		}
+		_, change, err := editLayersBy(t, p, x, `{"roof":"e-roof","plan":"done"}`)
+		if err != nil || !strings.Contains(strings.Join(change.Remarks, "\n"), "the thickness of the whole was recorded as 250 mm (survey) after the plan was made: the plan replaces it by 260 mm (plan)") {
+			t.Errorf("%q: %v %+v", of, err, change)
+		}
+	}
+	// Threat: what somebody sends along and does not count is dropped without a word.
+	kept := mustLayers(t, p, files, LayersArgs{Layers: insulated(built), Stays: RoofOutside, Plan: PlanKeep}).Files
+	for edit, want := range map[string]string{
+		`{"roof":"e-roof","plan":"done","total":{"value":300,"source":"survey"}}`:                             "as it was planned",
+		`{"roof":"e-roof","plan":"done","work":"inside"}`:                                                     "as it was planned",
+		`{"roof":"e-roof","plan":"done","side":"1"}`:                                                          "as it was planned",
+		`{"roof":"e-roof","plan":"drop","total":{"value":300,"source":"survey"}}`:                             "give the plan up",
+		`{"roof":"e-roof","plan":"done","side":"1","work":"inside","layers":` + asJSON(t, built.Layers) + `}`: "another part of the roof",
+	} {
+		if _, _, err := editLayersBy(t, p, kept, edit); fault.CodeOf(err) != fault.Usage || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", edit, err)
+		}
+	}
+}

@@ -5,22 +5,24 @@
 <p class="muted small">{{$.T "layers.scale"}}{{if .Ribs}} {{$.T "layers.scale_ribs"}}{{end}}{{if .Unknown}} {{$.T "layers.scale_unknown"}}{{end}}{{if .Thin}} {{$.T "layers.scale_thin"}}{{end}}</p>{{end}}{{end}}
 {{define "drawing"}}{{range .Paths}}<path class="{{.Class}}" d="{{.D}}"/>{{end}}{{range .Labels}}<text class="{{.Class}}" x="{{.X}}" y="{{.Y}}" font-size="{{.Size}}">{{.Text}}</text>{{end}}{{end}}
 {{define "planned"}}<div class="sections">{{range .Pictures}}<figure>{{with .Name}}<figcaption>{{.}}</figcaption>{{end}}{{if .Drawing}}<svg class="section layered" viewBox="{{.Drawing.Box}}" role="img" aria-label="{{.Text}}">{{template "drawing" .Drawing}}</svg>{{end}}</figure>{{end}}</div>{{end}}
+{{define "clashes"}}{{$v := index . 1}}{{with index . 0}}<div class="notice"><p>{{$v.T "layers.clashes"}}</p>{{range .}}<p>{{.}}</p>{{end}}</div>{{end}}{{end}}
 {{define "from"}}<option value="">{{.T "roof.source_choose"}}</option>{{end}}
 {{define "main"}}{{$b := .Data.Building}}{{$d := .Data}}{{$address := print "/buildings/" $b.ID "/roof/layers"}}<div class="column wide pile">
 <div class="head"><div><h1>{{.T "layers.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a> · <a href="/buildings/{{$b.ID}}/roof">{{.T "roof.title"}}</a>{{if gt (len $d.Page.Roofs) 1}} · {{$d.Page.Name}}{{end}}{{with $d.Page.Side}} · {{$.T "layers.side" "side" .}}{{end}}</p></div></div>
 {{if gt (len $d.Page.Roofs) 1}}<p class="muted small">{{.T "layers.roofs"}} {{range $d.Page.Roofs}}{{if ne .ID $d.Page.Roof}}<a href="{{$address}}?roof={{.ID}}">{{.Name}}</a> {{end}}{{end}}</p>{{end}}
 {{if $d.Saved}}<p class="muted">{{.T "planning.saved"}} {{.T "planning.back"}} <a href="/buildings/{{$b.ID}}#versions">{{.T "planning.versions"}}</a></p>{{end}}
 {{range $d.Notices}}<p class="notice">{{.}}</p>{{end}}
+{{if and $d.Planning (not $d.Effect)}}{{template "clashes" ($.With $d.Clashes)}}{{end}}
 {{with $d.Plan}}<section class="card" id="plan"><h2>{{$.T "layers.plan"}}</h2>{{with .Kept}}<p class="muted">{{.}}</p>{{end}}
 <p>{{$.T "layers.plan_about"}}</p>
-{{range .Notices}}<p class="notice">{{.}}</p>{{end}}{{with .Problem}}<p class="notice">{{$.T "layers.plan_problem" "reason" .}}</p>{{end}}
+{{range .Notices}}<p class="notice">{{.}}</p>{{end}}{{template "clashes" ($.With .Clashes)}}{{with .Problem}}<p class="notice">{{$.T "layers.plan_problem" "reason" .}}</p>{{end}}
 {{if .Effect}}{{template "planned" .Figure}}<dl class="roof-facts">{{range .Effect}}<div><dt>{{.Name}}</dt><dd>{{.Value}}{{with .Source}} <small>{{.}}</small>{{end}}</dd></div>{{end}}</dl>{{end}}
 {{range .Remarks}}<p class="notice">{{.}}</p>{{end}}
 {{if $b.CanWrite}}<form method="post" action="{{$address}}" data-busy="{{$.T "todo.saving"}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="roof" value="{{$d.Page.Roof}}"><div class="pair">{{if .Form}}<a class="btn primary" href="{{$address}}?roof={{$d.Page.Roof}}&amp;plan=1">{{$.T "layers.plan_open"}}</a>{{end}}<button class="btn" name="do" value="drop">{{$.T "layers.plan_drop"}}</button></div></form>{{end}}</section>{{end}}
 {{if $d.Effect}}<section class="card" id="effect"><h2>{{.T "layers.effect"}}</h2>{{with $d.Kept}}<p class="muted">{{.}}</p>{{end}}
 {{template "sections" .}}
 <dl class="roof-facts">{{range $d.Effect}}<div><dt>{{.Name}}</dt><dd>{{.Value}}{{with .Source}} <small>{{.}}</small>{{end}}</dd></div>{{end}}</dl>
-{{range $d.Remarks}}<p class="notice">{{.}}</p>{{end}}
+{{range $d.Remarks}}<p class="notice">{{.}}</p>{{end}}{{template "clashes" ($.With $d.Clashes)}}
 <p class="muted small">{{if $d.CanPlan}}{{.T "layers.nothing_planned"}}{{else}}{{.T "layers.nothing_stored"}}{{end}}</p>
 <form method="post" action="{{$address}}" data-busy="{{.T "todo.saving"}}"><input type="hidden" name="head" value="{{$b.HeadID}}">{{if $d.Planning}}<input type="hidden" name="plan" value="1">{{end}}<input type="hidden" name="roof" value="{{$d.Input.Roof}}">{{with $d.Input.Side}}<input type="hidden" name="side" value="{{.}}">{{end}}<input type="hidden" name="stays" value="{{$d.Input.Stays}}"><input type="hidden" name="total" value="{{$d.Input.Total}}"><input type="hidden" name="total_from" value="{{$d.Input.TotalFrom}}">
 {{range $d.Input.Layers}}<input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="kind" value="{{.Kind}}"><input type="hidden" name="material" value="{{.Material}}"><input type="hidden" name="thickness" value="{{.Thickness}}"><input type="hidden" name="from" value="{{.From}}"><input type="hidden" name="between" value="{{.Between}}"><input type="hidden" name="width" value="{{.Width}}"><input type="hidden" name="spacing" value="{{.Spacing}}"><input type="hidden" name="ribs_from" value="{{.RibsFrom}}">

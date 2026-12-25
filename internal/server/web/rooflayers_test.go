@@ -340,7 +340,9 @@ func TestAPlannedRoofByHand(t *testing.T) {
 		}
 		v.Set("do", do)
 		for i := 0; i < len(more); i += 2 {
-			if values := v[more[i]]; len(values) > 1 {
+			if name, before := strings.CutPrefix(more[i], "-"); before { // of the layer before the last one
+				v[name][len(v[name])-2] = more[i+1]
+			} else if values := v[more[i]]; len(values) > 1 {
 				values[len(values)-1] = more[i+1]
 			} else {
 				v.Set(more[i], more[i+1])
@@ -381,8 +383,22 @@ func TestAPlannedRoofByHand(t *testing.T) {
 	if a := vic.postForm(path, drop); a.Status != http.StatusForbidden && a.Status != http.StatusNotFound {
 		t.Errorf("viewer discards: %d", a.Status)
 	}
-	// Changed, it is still the plan.
+	// Threat: a plan that is done replaces what was measured since, and nobody is told. The boards are measured again.
+	if a := send(page, "save", "thickness", "24"); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	const changed = "The layers of the roof have changed since this plan was made."
 	page = ada.get(path + "?roof=e-roof&plan=1")
+	if !strings.Contains(page.Body, changed) || !strings.Contains(page.Body, `name="thickness" value="24"`) || strings.Contains(page.Body, "different in the plan") {
+		t.Errorf("the plan does not have the boards of today: %s", page.Body)
+	}
+	if a := send(page, "look", "-thickness", "30"); !strings.Contains(a.Body, "different in the plan") || !strings.Contains(a.Body, "Boards, thickness: today 24\u00a0mm (measured), in the plan 30\u00a0mm (measured)") {
+		t.Errorf("%s", a.Body)
+	}
+	if a := ada.get(path); !strings.Contains(a.Body, changed) {
+		t.Errorf("%s", a.Body)
+	}
+	// Changed, it is still the plan.
 	if !strings.Contains(page.Body, "Here you change the plan.") || !strings.Contains(page.Body, `value="Hemp"`) {
 		t.Fatalf("%s", page.Body)
 	}
@@ -393,7 +409,8 @@ func TestAPlannedRoofByHand(t *testing.T) {
 		t.Fatalf("%d %s", a.Status, a.Body)
 	}
 	page = ada.get(path)
-	if !strings.Contains(page.Body, "Insulation, 60") || !strings.Contains(page.Body, today) {
+	today = regexp.MustCompile(`Thickness now: [^<]*`).FindString(page.Body)
+	if !strings.Contains(page.Body, "Insulation, 60") || strings.Contains(page.Body, changed) {
 		t.Errorf("%s", page.Body)
 	}
 	// Done, it is what is built, and no plan is left.
