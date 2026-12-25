@@ -45,6 +45,8 @@ export interface DetailContext {
   live: { now: LiveState | undefined } | null;
   /** Shade on planned solar panels: the answer, or why there is none. */
   sun: Sunshine | 'waiting' | 'failed' | null;
+  /** Where the drawing of the walls of a room is; its id is added. */
+  walls: string | null;
   actions: DetailActions;
 }
 
@@ -444,6 +446,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     !s.determined && h('p', { class: 'note' }, t.undeterminedHint),
     h('div', { class: 'actions' },
       e.kind === 'room' && h('button', { class: 'btn', onclick: () => actions.focus(c.room === e.id ? null : e.id) }, icon('target'), c.room === e.id ? t.unfocus : t.focus),
+      e.kind === 'room' && c.walls && h('a', { class: 'btn', href: c.walls + encodeURIComponent(e.id), title: t.wallsHint }, icon('ruler'), t.walls),
       e.kind !== 'room' && h('button', { class: 'btn', onclick: () => actions.zoom(e.id) }, icon('target'), t.zoomTo),
       e.kind !== 'room' && h('button', { class: 'btn', onclick: () => actions.hide(e.id) }, icon('hide'), t.hideThis),
       e.kind === 'opening' && e.data.shutter?.curtain && h('button', { class: 'btn', onclick: () => actions.shutter(e.id) }, icon('shutter'), c.shut.has(e.id) ? t.shutter.open : t.shutter.close),
