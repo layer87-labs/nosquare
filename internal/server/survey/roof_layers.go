@@ -109,8 +109,8 @@ type LayersRoom struct {
 	Name   string     `json:"name"`
 	Before [2]float64 `json:"before"`
 	After  [2]float64 `json:"after"`
-	// Measured says that somebody has measured this ceiling, so its heights are those of before.
-	Measured bool `json:"measured,omitempty"`
+	// Fixed says that the ceiling does not follow the slope once the layers are stored: its height was recorded for itself.
+	Fixed bool `json:"fixed,omitempty"`
 }
 
 func (a *LayersArgs) check() error {
@@ -356,11 +356,8 @@ func (j *job) layersPage(ctx context.Context, now *state) (*Result, error) {
 		if err != nil {
 			return nil, err
 		}
-		page.Effect = j.effect(now, after, e.ID)
+		page.Effect = j.effect(now, after, e.ID, args.Draft.Stays)
 		page.Effect.Withdrawn = withdrawn
-		if args.Draft.Stays == "" { // nothing is built, so a ceiling that was measured is where it was
-			page.Effect.Rooms = slices.DeleteFunc(page.Effect.Rooms, func(r LayersRoom) bool { return r.Measured })
-		}
 	}
 	return answeredWithin(page, visibleJSON, planBytes)
 }
@@ -430,8 +427,28 @@ func rebuilt(before, after []RoofLayer) bool {
 	return len(old) > 0
 }
 
-// relayered is the building with other layers in a roof. withdrawn is a thickness of the whole from before the work.
+// relayered is the building with other layers in a roof. withdrawn is a thickness of the whole from before the work. A
+// roof that leaves a room no height is refused.
 func (j *job) relayered(ctx context.Context, now *state, args *LayersArgs) (after *state, withdrawn *RoofValue, added []*canon.Node, err error) {
+	if after, withdrawn, added, err = j.withLayers(ctx, now, args); err != nil {
+		return nil, nil, nil, err
+	}
+	const least = 100.0 // mm
+	for _, e := range j.roofs(now.b) {
+		if e.ID != args.Roof {
+			continue
+		}
+		for _, m := range now.ceilings(e, after) {
+			if m.moves && m.after[1] < least && m.before[1] >= least {
+				return nil, nil, nil, fault.New(fault.Usage, e.ID, "these layers would leave the room %s no height; check how thick they are", roomCalled(m.room, i18n.Language(j.Input.Tool.Language)))
+			}
+		}
+	}
+	return after, withdrawn, added, nil
+}
+
+// withLayers is relayered without a look at the rooms.
+func (j *job) withLayers(ctx context.Context, now *state, args *LayersArgs) (after *state, withdrawn *RoofValue, added []*canon.Node, err error) {
 	if err := args.check(); err != nil {
 		return nil, nil, nil, err
 	}
@@ -695,7 +712,7 @@ func (j *job) moved(now, after *state, e *building.Element, change *geometry.Roo
 	if form == nil || form.ID != e.ID || !form.Simple || form.Args.Heights == stays {
 		return b.rows, nil
 	}
-	shift := j.effect(now, after, e.ID)
+	shift := j.effect(now, after, e.ID, stays)
 	up := shift.Outside
 	if form.Args.Heights == RoofInside {
 		up = shift.Inside
@@ -724,7 +741,7 @@ func (j *job) moved(now, after *state, e *building.Element, change *geometry.Roo
 }
 
 // effect compares a roof and the rooms below it.
-func (j *job) effect(now, after *state, id string) *LayersEffect {
+func (j *job) effect(now, after *state, id, stays string) *LayersEffect {
 	find := func(s *state) *building.Element {
 		for _, e := range s.b.Elements {
 			if e.ID == id {
@@ -738,11 +755,6 @@ func (j *job) effect(now, after *state, id string) *LayersEffect {
 	old, _ := now.plainPlanes(e)
 	fresh, _ := after.plainPlanes(then)
 	was, is := now.roof(id), after.roof(id)
-	type side struct {
-		shape         plane.Shape
-		before, after plane.Plane
-	}
-	var sides []side
 	if was == nil || is == nil {
 		return r
 	}
@@ -766,7 +778,6 @@ func (j *job) effect(now, after *state, id string) *LayersEffect {
 			r.Outside = most(r.Outside, q.Ring[i][2]-p.Ring[i][2])
 			r.Inside = most(r.Inside, q.Underside[i][2]-p.Underside[i][2])
 		}
-		sides = append(sides, side{plane.Polygon(plane.PlanRing(p.Ring)), plane.Fit(p.Underside), plane.Fit(q.Underside)})
 	}
 	if !knownOutside {
 		r.Outside = nil
@@ -775,55 +786,132 @@ func (j *job) effect(now, after *state, id string) *LayersEffect {
 		r.Inside = nil
 		return r
 	}
-	said := readings(now)
 	lang := i18n.Language(j.Input.Tool.Language)
-	const near = 100.0 // measured slopes and the roof differ a little
-	for _, room := range now.result.Geometry.Rooms {
-		if room.State == building.Removed || room.Ceiling == nil || room.ClearHeight.Max == 0 {
-			continue
-		}
-		top, low, high := math.Inf(-1), math.Inf(1), math.Inf(-1)
-		look := func(at geometry.Point3) {
-			top = max(top, at[2])
-			z := at[2]
-			under := math.Inf(1)
-			for _, s := range sides {
-				if q := (plane.P2{at[0], at[1]}); s.shape.Distance(q) < 1 {
-					if b, a := s.before.Z(q), s.after.Z(q); b < under {
-						if under = b; at[2] >= b-near {
-							z = at[2] + a - b
-						} else {
-							z = min(at[2], a)
-						}
-					}
-				}
+	for _, m := range now.ceilings(e, after) {
+		x := LayersRoom{Name: roomCalled(m.room, lang), Before: m.before, After: m.after}
+		if stays == "" { // nothing is built, so the rooms are what the model makes of the description
+			if m.then == nil || !m.differs(m.before) {
+				continue
 			}
-			low, high = min(low, z), max(high, z)
-		}
-		for _, facet := range room.Ceiling.Facets {
-			var middle geometry.Point3
-			for i, p := range facet {
-				q := facet[(i+1)%len(facet)]
-				look(p)
-				look(geometry.Point3{(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2})
-				for k := range middle {
-					middle[k] += p[k] / float64(len(facet))
-				}
-			}
-			look(middle)
-		}
-		if math.IsInf(top, -1) {
+			x.After = [2]float64{m.then.Min, m.then.Max}
+		} else if !m.moves {
 			continue
+		} else {
+			x.Fixed = m.then == nil || m.differs(m.after)
 		}
-		floor := top - room.ClearHeight.Max
-		x := LayersRoom{Name: roomCalled(room, lang), Before: [2]float64{room.ClearHeight.Min, room.ClearHeight.Max}, After: [2]float64{plane.R1(low - floor), plane.R1(high - floor)}}
-		if math.Abs(x.After[0]-x.Before[0]) < 1 && math.Abs(x.After[1]-x.Before[1]) < 1 {
-			continue
-		}
-		for _, p := range room.Points {
-			x.Measured = x.Measured || slices.ContainsFunc(said[p], func(r reading) bool { return r.recorded == observation.Survey })
+		for _, h := range []*[2]float64{&x.Before, &x.After} { // where the slope meets the floor the room ends
+			h[0], h[1] = max(h[0], 0), max(h[1], 0)
 		}
 		r.Rooms = append(r.Rooms, x)
 	}
 	return r
+}
+
+// movedCeiling is a ceiling when the slope above it moves: the lowest and the highest place over the floor right below.
+type movedCeiling struct {
+	room          *geometry.Room
+	before, after [2]float64
+	moves         bool
+	then          *geometry.ClearHeight // what the model says once the layers are stored
+}
+
+// differs says whether the model has other heights than these, by more than rounding.
+func (m *movedCeiling) differs(from [2]float64) bool {
+	const same = 5.0
+	return math.Abs(m.then.Min-from[0]) > same || math.Abs(m.then.Max-from[1]) > same
+}
+
+// ceilings are those of all rooms. A ceiling on the slope moves with it, a level one below it is cut when the slope comes
+// down as far.
+func (s *state) ceilings(e *building.Element, after *state) (list []movedCeiling) {
+	type side struct {
+		shape         plane.Shape
+		before, after plane.Plane
+	}
+	var sides []side
+	old, _ := s.plainPlanes(e)
+	for _, p := range old {
+		for _, r := range after.result.Geometry.Roofs {
+			for k := range r.Planes {
+				if q := &r.Planes[k]; r.ID == e.ID && q.ID == p.ID {
+					sides = append(sides, side{plane.Polygon(plane.PlanRing(p.Ring)), plane.Fit(p.Underside), plane.Fit(q.Underside)})
+				}
+			}
+		}
+	}
+	slopes := func(q plane.P2) (before, after float64, found bool) {
+		before, after = math.Inf(1), math.Inf(1)
+		for _, x := range sides {
+			if x.shape.Distance(q) < 1 {
+				before, after, found = min(before, x.before.Z(q)), min(after, x.after.Z(q)), true
+			}
+		}
+		return before, after, found
+	}
+	then := map[string]*geometry.ClearHeight{}
+	for _, r := range after.result.Geometry.Rooms {
+		then[r.ID] = &r.ClearHeight
+	}
+	const near = 100.0 // measured slopes and the roof differ a little
+	for _, room := range s.result.Geometry.Rooms {
+		if room.State == building.Removed || room.Ceiling == nil || room.Floor == nil || len(room.Floor.Facets) == 0 || len(room.Ceiling.Facets) == 0 {
+			continue
+		}
+		drop := 0.0 // of a suspended ceiling
+		for _, l := range room.Ceiling.Layers {
+			if l.Drop != nil && l.Drop.Value != nil && l.State == building.Existing {
+				drop = max(drop, *l.Drop.Value)
+			}
+		}
+		floor := func(q plane.P2) float64 {
+			best, distance := 0.0, math.Inf(1)
+			for _, f := range room.Floor.Facets {
+				if d := plane.Polygon(plane.PlanRing(f)).Distance(q); d < distance {
+					best, distance = plane.Fit(f).Z(q), d
+				}
+			}
+			return best
+		}
+		var places []geometry.Point3
+		for _, facet := range room.Ceiling.Facets {
+			var middle geometry.Point3
+			for i, p := range facet {
+				q := facet[(i+1)%len(facet)]
+				places = append(places, p, geometry.Point3{(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2})
+				for k := range middle {
+					middle[k] += p[k] / float64(len(facet))
+				}
+			}
+			places = append(places, middle)
+		}
+		level := math.Inf(1) // of the part that does not follow the slope
+		for _, p := range places {
+			if b, _, found := slopes(plane.P2{p[0], p[1]}); found && room.Ceiling.Kind == "roof" && p[2] < b-1 {
+				level = p[2]
+			}
+		}
+		m := movedCeiling{room: room, before: [2]float64{math.Inf(1), math.Inf(-1)}, after: [2]float64{math.Inf(1), math.Inf(-1)}, then: then[room.ID]}
+		for _, p := range places {
+			q, z := plane.P2{p[0], p[1]}, p[2]
+			if b, a, found := slopes(q); found && math.Abs(a-b) >= 0.5 {
+				switch {
+				case room.Ceiling.Kind == "roof" && z >= b-1:
+					z = min(a, level)
+				case room.Ceiling.Kind == "roof" || room.Ceiling.Kind == "level" || z < b-near:
+					z = min(z, a)
+				default:
+					z += a - b
+				}
+			}
+			m.moves = m.moves || math.Abs(z-p[2]) >= 1
+			under := floor(q) + drop
+			m.before = [2]float64{min(m.before[0], p[2]-under), max(m.before[1], p[2]-under)}
+			m.after = [2]float64{min(m.after[0], z-under), max(m.after[1], z-under)}
+		}
+		for i := range 2 {
+			m.before[i], m.after[i] = plane.R1(m.before[i]), plane.R1(m.after[i])
+		}
+		list = append(list, m)
+	}
+	return list
 }

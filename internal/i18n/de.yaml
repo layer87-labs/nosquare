@@ -1380,3 +1380,4 @@
 "the layers have changed in the meantime": "die Schichten haben sich inzwischen geändert"
 "there is no roof %q": "es gibt kein Dach %q"
 "this form takes at most %d layers": "dieses Formular nimmt höchstens %d Schichten"
+"these layers would leave the room %s no height; check how thick they are": "diese Schichten ließen dem Raum %s keine Höhe; prüf, wie dick sie sind"

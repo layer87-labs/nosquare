@@ -2,6 +2,7 @@ package survey
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"maps"
 	"math"
@@ -23,7 +24,7 @@ func layersPageOf(t *testing.T, p *Pool, files map[string][]byte, args LayersPag
 
 func layersBy(t *testing.T, p *Pool, files map[string][]byte, args LayersArgs) (*Result, error) {
 	t.Helper()
-	args.Roof = "e-roof"
+	args.Roof = cmp.Or(args.Roof, "e-roof")
 	raw, _ := json.Marshal(args)
 	return p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolLayersForm, Language: "en", Args: raw, Time: "2026-12-24T12:00:00Z", Confirmed: true, Via: "browser"}})
 }
@@ -149,6 +150,13 @@ func TestLayersAddedByWork(t *testing.T) {
 		}, Total: gave(240, "survey")})
 		oldIn, oldOut := ridgeOf(t, old)
 		room := roomOf(t, old, "r-room").ClearHeight
+		// Only described better: from inside the slope stays, from outside it lies lower than the model had it.
+		draft := LayersArgs{Roof: "e-roof", Layers: draftOf(t, p, old.Files)}
+		draft.Layers[0].Thickness = gave(220, "survey")
+		rooms, now := layersPageOf(t, p, old.Files, LayersPageArgs{Draft: &draft}).Effect.Rooms, roomOf(t, mustLayers(t, p, old.Files, draft), "r-room").ClearHeight
+		if heights == "inside" && len(rooms) != 0 || heights == "outside" && (len(rooms) != 1 || rooms[0].Fixed || rooms[0].After != [2]float64{now.Min, now.Max} || !(now.Min < room.Min-40)) {
+			t.Errorf("%s: %s, but the model says %g to %g", heights, must(rooms), now.Min, now.Max)
+		}
 		run := map[string]float64{"inside": 4000, "outside": 4300}[heights] // from the wall to the ridge
 		steep := math.Hypot(1, 3300/run)
 		for _, x := range []struct {
@@ -238,14 +246,9 @@ func TestLayersBelowAMeasuredCeiling(t *testing.T) {
 	old := mustLayers(t, p, files, LayersArgs{Layers: rafterRoof()})
 	draft := LayersArgs{Roof: "e-roof", Stays: RoofOutside, Layers: slices.Concat([]RoofLayer{{Function: "insulation", Thickness: gave(100, "assumption")}}, draftOf(t, p, old.Files))}
 	effect := layersPageOf(t, p, old.Files, LayersPageArgs{Draft: &draft}).Effect
-	if len(effect.Rooms) != 1 || !effect.Rooms[0].Measured || effect.Rooms[0].Before != [2]float64{1500, 2500} || effect.Rooms[0].After != [2]float64{1358.6, 2500} {
+	if len(effect.Rooms) != 1 || !effect.Rooms[0].Fixed || effect.Rooms[0].Before != [2]float64{1500, 2500} || effect.Rooms[0].After != [2]float64{1358.6, 2500} {
 		t.Errorf("%s", must(effect))
 	}
-	draft.Stays = ""
-	if effect = layersPageOf(t, p, old.Files, LayersPageArgs{Draft: &draft}).Effect; len(effect.Rooms) != 0 {
-		t.Errorf("a description has moved a measured ceiling: %s", must(effect))
-	}
-	draft.Stays = RoofOutside
 	// The measurements stay until somebody measures again, and the page of the roof says that both cannot be true.
 	r := mustLayers(t, p, old.Files, draft)
 	if roof := roofPageOf(t, p, r.Files, `{}`).Roof; !slices.Equal(roof.Against, []string{"Room"}) {
@@ -253,5 +256,58 @@ func TestLayersBelowAMeasuredCeiling(t *testing.T) {
 	}
 	if !bytes.Equal(r.Files["observations/measured.jsonl"], old.Files["observations/measured.jsonl"]) {
 		t.Error("measurements are gone")
+	}
+}
+
+// The page names a room when its ceiling moves, and says of which the model will not follow.
+func TestLayersMoveTheCeilingsOfTheExamples(t *testing.T) {
+	p := pool(usual())
+	inside := RoofLayer{Function: "insulation", Thickness: gave(60, "assumption")}
+	heights := func(r *Result) map[string][2]float64 {
+		m := map[string][2]float64{}
+		for _, x := range derived(t, r).Rooms {
+			m[roomCalled(x, "de")] = [2]float64{x.ClearHeight.Min, x.ClearHeight.Max}
+		}
+		return m
+	}
+	for name, first := range map[string]*LayersArgs{
+		"terraced-house": nil,
+		"detached-house": {Layers: []RoofLayer{{Function: "rafters", Thickness: gave(200, "survey")}, {Function: "covering", Thickness: gave(100, "plan")}}, Total: gave(300, "plan")},
+	} {
+		files := example(t, name)
+		if first != nil {
+			files = mustLayers(t, p, files, *first).Files
+		}
+		before := heights(derivedFrom(t, p, files))
+		page := layersPageOf(t, p, files, LayersPageArgs{})
+		draft := LayersArgs{Roof: page.Roof, Layers: slices.Concat([]RoofLayer{inside}, page.Layers), Total: page.Total, Stays: RoofInside}
+		if effect := layersPageOf(t, p, files, LayersPageArgs{Draft: &draft}).Effect; len(effect.Rooms) != 0 || effect.Inside == nil || math.Abs(*effect.Inside) >= 0.5 {
+			t.Errorf("%s: work outside moves a ceiling: %s", name, must(effect))
+		}
+		draft.Stays = RoofOutside
+		effect := layersPageOf(t, p, files, LayersPageArgs{Draft: &draft}).Effect
+		after := heights(mustLayers(t, p, files, draft))
+		if len(effect.Rooms) == 0 || effect.Inside == nil {
+			t.Fatalf("%s: %s", name, must(effect))
+		}
+		apart := func(a, b [2]float64) float64 { return max(math.Abs(a[0]-b[0]), math.Abs(a[1]-b[1])) }
+		for _, x := range effect.Rooms {
+			if apart(x.Before, before[x.Name]) > 1 {
+				t.Errorf("%s: %s, but the room is %g high", name, must(x), before[x.Name])
+			}
+			if x.After[0] > x.Before[0]+1 || x.After[1] > x.Before[1]+1 || x.After[0] < x.Before[0]+*effect.Inside-1 || x.After[1] < x.Before[1]+*effect.Inside-1 {
+				t.Errorf("%s: %s, but the slope comes down by %g", name, must(x), *effect.Inside)
+			}
+			if x.Fixed != (apart(x.After, after[x.Name]) > 5) {
+				t.Errorf("%s: %s, but the model says %g", name, must(x), after[x.Name])
+			}
+		}
+		if name == "detached-house" && slices.ContainsFunc(effect.Rooms, func(x LayersRoom) bool { return !x.Fixed }) {
+			t.Errorf("heights from a plan stay as well: %s", must(effect))
+		}
+		draft.Layers = slices.Concat(slices.Repeat([]RoofLayer{{Function: "insulation", Thickness: gave(1000, "assumption")}}, 5), page.Layers)
+		if _, err := layersBy(t, p, files, draft); err == nil || !strings.Contains(err.Error(), "no height") {
+			t.Errorf("%s: 5 m of insulation: %v", name, err)
+		}
 	}
 }

@@ -62,11 +62,11 @@ func TestLayersPageSaysWhatChanges(t *testing.T) {
 	effect := survey.LayersEffect{
 		Before: survey.LayersThick{Low: 240, High: 240, Known: true, Basis: "survey"}, After: survey.LayersThick{Low: 240, High: 300, Sum: &sum},
 		Inside: &down, Withdrawn: &survey.RoofValue{Value: 240.5, Source: "survey"},
-		Rooms: []survey.LayersRoom{{Name: "Studio", Before: [2]float64{1500, 2500}, After: [2]float64{1406, 2500}, Measured: true}, {Name: "Bath", Before: [2]float64{2300, 2300}, After: [2]float64{2206, 2206}}},
+		Rooms: []survey.LayersRoom{{Name: "Studio", Before: [2]float64{1500, 2500}, After: [2]float64{1406, 2500}, Fixed: true}, {Name: "Bath", Before: [2]float64{2300, 2300}, After: [2]float64{2206, 2206}}},
 	}
 	for language, want := range map[string][]string{
-		"en": {"24.0\u00a0cm → not known", "not known", "9.4 cm lower", "1.50–2.50\u00a0m → 1.41–2.50\u00a0m", "2.30\u00a0m → 2.21\u00a0m", "before the work: Studio.", "The 240.5 mm", "312.5 mm, but 240 mm", "without a thickness"},
-		"de": {"24,0\u00a0cm → nicht bekannt", "nicht bekannt", "9,4 cm tiefer", "1,50–2,50\u00a0m → 1,41–2,50\u00a0m", "2,30\u00a0m → 2,21\u00a0m", "vor dem Umbau gemessen worden: Studio.", "Die 240,5 mm", "312,5 mm, für das ganze Dach sind aber 240 mm", "ohne Dicke"},
+		"en": {"24.0\u00a0cm → not known", "not known", "9.4 cm lower", "1.50–2.50\u00a0m → 1.41–2.50\u00a0m", "2.30\u00a0m → 2.21\u00a0m", "on its own here: Studio.", "The 240.5 mm", "312.5 mm, but 240 mm", "without a thickness"},
+		"de": {"24,0\u00a0cm → nicht bekannt", "nicht bekannt", "9,4 cm tiefer", "1,50–2,50\u00a0m → 1,41–2,50\u00a0m", "2,30\u00a0m → 2,21\u00a0m", "eigens eingetragen: Studio.", "Die 240,5 mm", "312,5 mm, für das ganze Dach sind aber 240 mm", "ohne Dicke"},
 	} {
 		d := layersData{Page: &survey.LayersPage{Effect: &effect}, Input: layersInput{Total: "240"}}
 		d.present(language)

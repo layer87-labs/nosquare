@@ -429,16 +429,16 @@ func (d *layersData) effect(v View, t func(string, ...string) string) {
 		}
 		return text + "\u00a0m"
 	}
-	var measured []string
+	var fixed []string
 	for _, r := range e.Rooms {
 		note := ""
-		if r.Measured {
-			note, measured = t("layers.room_computed"), append(measured, r.Name)
+		if r.Fixed {
+			note, fixed = t("layers.room_computed"), append(fixed, r.Name)
 		}
 		d.Effect = append(d.Effect, roofFact{t("layers.room", "room", r.Name), change(heights(r.Before), heights(r.After)), note})
 	}
-	if len(measured) > 0 {
-		d.Remarks = append(d.Remarks, t("layers.room_measured", "rooms", strings.Join(measured, ", ")))
+	if len(fixed) > 0 {
+		d.Remarks = append(d.Remarks, t("layers.room_fixed", "rooms", strings.Join(fixed, ", ")))
 	}
 	if e.Withdrawn != nil {
 		value, _ := layerNumber(e.Withdrawn, v.Language)
