@@ -72,3 +72,30 @@ func TestTheNextMeasurementIsDescribedInTheLanguageOfTheBuilding(t *testing.T) {
 		t.Errorf("%+v", found)
 	}
 }
+
+// The size of a shutter says nothing about the shape of the rooms, so nobody is sent to measure it for that.
+func TestShuttersAreNoNextMeasurement(t *testing.T) {
+	h := houses.Example(t, "terraced-house")
+	b, _ := h.Derive()
+	for _, s := range b.Storeys {
+		for _, o := range s.Openings {
+			for param, value := range map[string]string{"core.shutter": "roller", "core.shutter_state": "planned"} {
+				h.Add(houses.Row{"kind": "property", "target": o.ID, "param": param, "value": value})
+			}
+		}
+	}
+	// one after the other nothing else can be measured, until only the shutters are left
+	for range 20 {
+		found := next(t, h, 10000)
+		if len(found) == 0 {
+			return
+		}
+		for _, m := range found {
+			if strings.Contains(m.Key, "|outside_") {
+				t.Fatal(m.Key)
+			}
+			h.Add(houses.Row{"kind": "skip", "label": m.Key, "note": "blocked"})
+		}
+	}
+	t.Error("there is always something left to measure")
+}

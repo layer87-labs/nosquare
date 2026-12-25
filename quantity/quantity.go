@@ -175,6 +175,9 @@ type List struct {
 	sizes string // the note about sizes, which a printed enquiry shows first
 }
 
+// notDrawn is said of a line whose length is only the straight way.
+const notDrawn = "straight line only, way not drawn yet"
+
 type counter struct {
 	b     *building.Building
 	g     *geometry.Result
@@ -250,6 +253,11 @@ func Of(b *building.Building, g *geometry.Result, sel Selection, lang string) (*
 	}
 	slices.SortFunc(list.Gaps, func(a, b Gap) int { return cmp.Or(cmp.Compare(a.Type, b.Type), cmp.Compare(a.What, b.What)) })
 	list.Notes = append(doubled, layered...)
+	for _, l := range list.Lines {
+		if text := i18n.T(lang, notDrawn); slices.Contains(l.Details, text) {
+			list.Notes = append(list.Notes, i18n.T(lang, "%s: %s m of the sum are a straight line only. Nobody has drawn the way yet, so more is needed.", c.plural(l.Type), property.Text(c.b.Registry, "", l.Count, lang)))
+		}
+	}
 	if slices.ContainsFunc(list.Lines, func(l Line) bool { return l.Size != nil }) {
 		list.sizes = i18n.T(lang, "Sizes to be checked by the supplier on site before ordering.")
 		list.Notes = append(list.Notes, list.sizes)
@@ -467,6 +475,9 @@ func (c *counter) detail(props map[string]any, key string) string {
 		return ""
 	}
 	text := property.Text(c.b.Registry, key, value, c.lang)
+	if key == geometry.ShutterKey && value != "none" && props[geometry.ShutterStateKey] == string(building.Planned) {
+		text += " (" + c.state(building.Planned) + ")" // nobody shall count it as being there
+	}
 	if p, _ := c.b.Registry.Property(key); p.Unit != "" {
 		text += " " + p.Unit
 	}
@@ -612,7 +623,7 @@ func (c *counter) openings() {
 		if way != "" {
 			details = append(details, way)
 		}
-		keys := []string{"core.glazing", "core.frame", "core.u_value", "core.shutter", "core.material", "core.fire_rating", "core.lock", "core.color", "core.manufacturer", "core.year"}
+		keys := []string{"core.glazing", "core.frame", "core.u_value", "core.shutter", "core.shutter_box", "core.shutter_drive", "core.material", "core.fire_rating", "core.lock", "core.color", "core.manufacturer", "core.year"}
 		if group == Windows {
 			c.expect(o.Type, property.Label(c.b.Registry, "core.glazing", c.lang), 1, o.Props["core.glazing"] == nil)
 			c.expect(o.Type, property.Label(c.b.Registry, "core.frame", c.lang), 1, o.Props["core.frame"] == nil)
@@ -642,7 +653,7 @@ func (c *counter) roofWindows() []pending {
 		if value, _ := props["core.opening_kind"].(string); value != "" {
 			details = append(details, property.Text(c.b.Registry, "core.opening_kind", value, c.lang))
 		}
-		details = append(details, c.details(props, "core.glazing", "core.frame", "core.u_value", "core.shutter", "core.color", "core.manufacturer", "core.year")...)
+		details = append(details, c.details(props, "core.glazing", "core.frame", "core.u_value", "core.shutter", "core.shutter_box", "core.shutter_drive", "core.color", "core.manufacturer", "core.year")...)
 		if state != "" && state != building.Existing {
 			details = append(details, c.state(state))
 		}

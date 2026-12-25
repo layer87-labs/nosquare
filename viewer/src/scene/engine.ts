@@ -53,6 +53,7 @@ export class Engine {
   traced = new Set<string>();
   hidden = new Set<string>();
   lit = new Set<string>();
+  shut = new Set<string>();
   overrides: StyleInput['overrides'] = new Map();
   live: NonNullable<StyleInput['live']> = new Map();
   shaded: NonNullable<StyleInput['shaded']> = new Set();
@@ -282,7 +283,7 @@ export class Engine {
     this.styleDirty = false;
     const styler = makeStyler({
       state: this.state, model: this.model, theme: this.theme, level: this.level, traced: this.traced, hover: this.hover, cutaway: this.cutaway,
-      hidden: this.hidden, lit: this.lit, overrides: this.overrides, live: this.live, shaded: this.shaded,
+      hidden: this.hidden, lit: this.lit, shut: this.shut, overrides: this.overrides, live: this.live, shaded: this.shaded,
     });
     this.batch.apply(styler);
     const solid = this.state.mode === 'solid';

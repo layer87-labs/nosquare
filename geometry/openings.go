@@ -81,6 +81,10 @@ func (w *work) opening(s *building.Storey, shape *wallShape, o *building.Opening
 	result.Width = quantity(plane.Dist(inside[0], inside[1]), sigma, result.Provenance)
 	result.QuadInside, result.QuadOutside = w.quad(o, inside, bottom, head), w.quad(o, outside, bottom, head)
 
+	if result.Shutter = w.shutter(o.ID, o.Props, o.State.Or()); result.Shutter != nil {
+		result.Shutter.hang(w, result)
+	}
+
 	if o.Hinge != "" {
 		i := slices.Index(pair, o.Hinge)
 		if i < 0 {

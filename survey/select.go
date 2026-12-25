@@ -49,7 +49,7 @@ func (s *Selection) Wants(i *Item) bool {
 		return false
 	}
 	// with a plan of what is needed, the rest is only asked on request (priority 3)
-	return s.Needed == nil || s.Priority > 2 || s.Needed[i.Key]
+	return s.Needed == nil || s.Priority > 2 || s.Needed[i.Key] || i.ForShutter()
 }
 
 // Known reports whether an item is printed as a number instead of being asked.

@@ -56,6 +56,7 @@ Blocked corners, furniture, a chimney that is on no plan, stairs in the way: [ob
 No line laser, sloped floors, ceilings with beams or open joists: [heights.md](heights.md).
 The garden, the driveway, lines outside: [plot.md](plot.md).
 Furniture from a photo, kinds of windows, open or closed stairs: [objects.md](objects.md).
+Shutters and blinds outside, making one electric: [shutters.md](shutters.md).
 
 ## Distribution boards
 

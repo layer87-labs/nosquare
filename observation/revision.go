@@ -153,3 +153,15 @@ func (o *Observation) Mentioned() []string {
 	}
 	return result
 }
+
+// Counts is the one of several values that stands for all where a mean would be a number nobody has measured: a measured
+// one before one from a plan, that before a guess, and of equals the last.
+func Counts(rows []*Observation) *Observation {
+	var best *Observation
+	for _, o := range rows {
+		if best == nil || slices.Index(provenances[:], o.Provenance()) <= slices.Index(provenances[:], best.Provenance()) {
+			best = o
+		}
+	}
+	return best
+}
