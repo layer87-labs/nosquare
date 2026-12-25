@@ -292,6 +292,14 @@ func compare(a, b float64) int {
 	return 0
 }
 
+// countsTwice reports whether a change that was just stored may have built what is still planned in the heat loss.
+func (c *call) countsTwice() bool {
+	var change struct {
+		Twice []heat.Twice `json:"counts_twice"`
+	}
+	return json.Unmarshal(c.answer, &change) == nil && len(change.Twice) > 0
+}
+
 func measureText(x heat.Outcome, lang string) heatMeasure {
 	m := heatMeasure{Outcome: x}
 	switch {

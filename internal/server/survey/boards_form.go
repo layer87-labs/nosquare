@@ -134,7 +134,7 @@ func (j *job) boardForm(ctx context.Context, now *state) (*Result, error) {
 	if after, err = j.askPurpose(ctx, after, c); err != nil {
 		return nil, err
 	}
-	return j.changedTo(now, after, c)
+	return j.changedTo(ctx, now, after, c)
 }
 
 // onlyNewLabels refuses a new device of the form whose number is in the box already. writeBoard would take the label

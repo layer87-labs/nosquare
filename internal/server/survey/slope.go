@@ -499,7 +499,7 @@ func (j *job) slopeWrite(ctx context.Context, now *state) (*Result, error) {
 			}
 		}
 	}
-	return j.changedTo(now, after, Change{NeedsConfirm: !j.Input.Tool.Confirmed})
+	return j.changedTo(ctx, now, after, Change{NeedsConfirm: !j.Input.Tool.Confirmed})
 }
 
 // stairsRise refuses steps whose lower edge does not lie below the upper one, as far as the heights are known.

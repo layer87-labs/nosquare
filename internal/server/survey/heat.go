@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"math"
 	"runtime"
 	"runtime/debug"
 	"slices"
@@ -86,6 +87,8 @@ type HeatAnswer struct {
 	Parts     bool     `json:"parts,omitempty"` // hides the parts: the groups say enough
 	Unchecked string   `json:"unchecked,omitempty"`
 	Typical   *Typical `json:"typical,omitempty"`
+	// Planned are layers that are only planned, so they are in no figure here.
+	Planned []PlannedLayers `json:"planned_not_counted,omitempty"`
 
 	// for a page
 	Floors   map[string]string   `json:"floors,omitempty"` // names of the storeys
@@ -191,8 +194,11 @@ func (j *job) heat(ctx context.Context, now *state) (*Result, error) {
 		now.b.Heat = &h
 		e = surface.Skin(now.b, now.result.Geometry, lang)
 		now.b.Heat = stored
+		if e.Plan != nil {
+			e.Plan.New(func(string) bool { return false })
+		}
 	}
-	a := HeatAnswer{Envelope: e}
+	a := HeatAnswer{Envelope: e, Planned: j.notCounted(now)}
 	if e.Plan != nil {
 		a.Unchecked = heat.Unchecked(lang)
 	}
@@ -353,12 +359,80 @@ func (j *job) writeHeat(ctx context.Context, now *state) (*Result, error) {
 		after := surface.Skin(next.b, next.result.Geometry, t.Language)
 		c.Heat.Before, c.Heat.After, c.Heat.Plan = &before.Total, &after.Total, after.Plan
 		if after.Plan != nil {
+			after.Plan.New(func(id string) bool {
+				return now.b.Heat != nil && slices.ContainsFunc(now.b.Heat.Measures, func(m building.Measure) bool { return m.ID == id })
+			})
 			c.Remarks = append(slices.Clone(after.Plan.Open), heat.Unchecked(t.Language))
 		}
 	}
 	surface, before = nil, nil
 	runtime.GC() // what follows needs room for the whole geometry as text
-	return j.changedTo(now, next, c)
+	return j.changedTo(ctx, now, next, c)
+}
+
+// countsTwice names the measures of the heat loss whose insulation may be what this change says is built.
+func (j *job) countsTwice(ctx context.Context, c *Change, now, after *state) error {
+	if after.b.Heat == nil || now == after {
+		return nil
+	}
+	least := math.Inf(1)
+	for _, m := range after.b.Heat.Measures {
+		if m.Insulation != nil {
+			least = min(least, m.Thickness)
+		}
+	}
+	if math.IsInf(least, 1) {
+		return nil
+	}
+	before := now.insulated
+	if now.result != nil {
+		before = heat.Insulated(now.b, now.result.Geometry)
+	}
+	if !slices.ContainsFunc(heat.Insulated(after.b, after.result.Geometry), func(x heat.Built) bool {
+		return x.Thickness > least-1 && !slices.Contains(before, x)
+	}) {
+		return nil // the surface takes most of the time, and most changes have nothing to do with it
+	}
+	surface, err := cutSurface(ctx, after)
+	if err != nil {
+		return err
+	}
+	c.Twice = surface.Skin(after.b, after.result.Geometry, j.Input.Tool.Language).Again(before)
+	for _, x := range c.Twice {
+		c.Remarks = append(c.Remarks, fmt.Sprintf("%s (write_heat, drop: %s)", x.Text, x.Measure))
+	}
+	surface = nil
+	runtime.GC()
+	return nil
+}
+
+// PlannedLayers says that layers are planned which the heat loss leaves out.
+type PlannedLayers struct {
+	Roof string `json:"roof,omitempty"` // or a floor or ceiling:
+	Room string `json:"room,omitempty"`
+	Part string `json:"part,omitempty"`
+	Text string `json:"text"`
+}
+
+// notCounted names the first roof with a plan, and the first floor or ceiling with planned layers.
+func (j *job) notCounted(now *state) (list []PlannedLayers) {
+	lang := j.Input.Tool.Language
+	for _, e := range j.roofs(now.b) {
+		if e.Props[building.PlannedLayers] != nil {
+			list = append(list, PlannedLayers{Roof: e.ID, Text: i18n.T(lang, "The planned layers of the roof are not counted here.")})
+			break
+		}
+	}
+	for _, storey := range now.b.Storeys {
+		for _, r := range storey.Rooms {
+			for _, part := range []string{"floor", "ceiling"} {
+				if _, _, s := now.surfaceOf(r.ID, part); s != nil && slices.ContainsFunc(s.Layers, func(l building.Layer) bool { return l.State == building.Planned }) {
+					return append(list, PlannedLayers{Room: r.ID, Part: part, Text: i18n.T(lang, "Planned layers of floors and ceilings are not counted here.")})
+				}
+			}
+		}
+	}
+	return list
 }
 
 // recordedAs finds a recorded material by what people call it. The recorded name itself always counts.

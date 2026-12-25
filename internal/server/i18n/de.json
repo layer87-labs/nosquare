@@ -1245,6 +1245,7 @@
   "heat.temperature_neighbour": "Nachbarhaus ohne Heizung",
   "heat.temperature_neighbour_about": "Wenn du es nicht weißt, lass das Feld leer.",
   "heat.total": "Das ganze Haus",
+  "heat.twice": "Im Wärmeverlust ist noch eine Maßnahme gemerkt, deren Dämmung zusätzlich zu dem zählt, was jetzt eingebaut ist. Ist es dieselbe Arbeit, nimm die Maßnahme dort weg.",
   "heat.without": "{n} von {all} m² sind nicht dabei, weil etwas fehlt.",
   "heat.unsaid": "Räume, bei denen niemand gesagt hat, ob sie beheizt sind: {n}",
   "heat.unrecorded": "{n} m² liegen an Stellen, für die kein Raum erfasst ist.",

@@ -556,7 +556,7 @@ func (j *job) editLayers(ctx context.Context, now *state, edit *LayersEdit) (*Re
 		c.Remarks = append(c.Remarks, "there is a plan for this roof, and it stays; when this is that work, use plan done")
 	}
 	c.Remarks = append(c.Remarks, layersRemark)
-	return j.changedTo(now, after, c)
+	return j.changedTo(ctx, now, after, c)
 }
 
 // layersLost names what the roof no longer has, because it is easily left out by mistake.
@@ -635,7 +635,7 @@ func (j *job) layersWrite(ctx context.Context, now *state) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	return j.changedTo(now, after, Change{NeedsConfirm: !j.Input.Tool.Confirmed, Added: added})
+	return j.changedTo(ctx, now, after, Change{NeedsConfirm: !j.Input.Tool.Confirmed, Added: added})
 }
 
 // materialName is what people call a material; empty when nobody has named it.

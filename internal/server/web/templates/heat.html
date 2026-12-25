@@ -11,6 +11,7 @@
 {{if $m.Quantities}}<h3>{{$v.T "heat.quantities"}}</h3><ul class="plain">{{range $m.Quantities}}<li>{{.}}</li>{{end}}</ul>{{end}}
 {{if $m.Changes}}<h3>{{$v.T "heat.changes"}}</h3><ul class="plain">{{range $m.Changes}}<li>{{.}}</li>{{end}}</ul>{{end}}
 {{if $m.Dangers}}<h3>{{$v.T "heat.dangers"}}</h3><ul class="plain">{{range $m.Dangers}}<li>{{.}}</li>{{end}}</ul>{{end}}{{end}}
+{{define "dropmeasure"}}{{$m := index . 0}}{{$v := index . 1}}{{with $v.Data.Building}}{{if .CanWrite}}<form method="post" action="/buildings/{{.ID}}/heat">{{template "heathead" .}}<input type="hidden" name="do" value="drop"><input type="hidden" name="id" value="{{$m.ID}}"><button class="btn">{{$v.T "planning.remove"}}</button></form>{{end}}{{end}}{{end}}
 {{define "main"}}{{$b := .Data.Building}}{{$address := print "/buildings/" $b.ID "/heat"}}{{$write := $b.CanWrite}}<div class="column wide pile">
 <div class="head"><div><h1>{{.T "heat.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a>{{if eq .Data.Step "part"}} · <a href="{{$address}}?step=result">{{.T "heat.all"}}</a>{{end}}</p></div></div>
 {{if and .Data.Changed (eq .Data.Step "result")}}<p class="muted">{{.T "planning.saved"}} {{.T "planning.back"}} <a href="/buildings/{{$b.ID}}#versions">{{.T "planning.versions"}}</a></p>{{end}}
@@ -63,17 +64,18 @@
 {{if .Data.Unrecorded}}<p>{{.T "heat.unrecorded" "n" (.Area .Data.Unrecorded 0)}}</p>{{end}}
 {{if .Data.Gaps}}<ul class="plain">{{range .Data.Gaps}}<li>{{.Text}}</li>{{end}}</ul>{{end}}
 {{if .Data.Gone}}<p class="muted small">{{.T "heat.gone" "n" (print (len .Data.Gone))}}</p>{{end}}
+{{range .Data.HeatAnswer.Planned}}<p>{{.Text}} <a href="/buildings/{{$b.ID}}{{if .Roof}}/roof/layers?roof={{.Roof}}{{else}}/floors?room={{.Room}}&amp;part={{.Part}}{{end}}">{{if .Roof}}{{$.T "layers.title"}}{{else}}{{$.T "floors.title"}}{{end}}</a></p>{{end}}
 <p class="muted small">{{.Data.Note}}</p>
 {{if $write}}<div class="pair">{{if .Data.Colder}}<a class="btn primary" href="{{$address}}?step=temperatures">{{.T "heat.next_temperatures"}}</a>{{else}}{{with .Data.Next}}<a class="btn primary" href="{{$address}}?part={{.ID}}">{{$.T "heat.next_value"}}</a>{{else}}{{if $.Data.Behind}}<a class="btn primary" href="{{$address}}?step=beyond">{{$.T "heat.next_beyond"}}</a>{{end}}{{end}}{{end}}<details class="menu"><summary class="btn">{{.T "heat.more"}}</summary><div class="card"><a href="{{$address}}?step=rooms">{{.T "heat.rooms_change"}}</a><a href="{{$address}}?step=beyond">{{.T "heat.beyond_change"}}</a><a href="{{$address}}?step=temperatures">{{.T "heat.temperatures_change"}}</a></div></details></div>{{end}}</section>
 {{if .Data.Lines}}<section class="card"><h2>{{.T "heat.where"}}</h2><p class="muted">{{if and .Data.Total.Without (gt (index .Data.Lines 0).Watts.High 0.0)}}{{.T "heat.where_known" "name" (index .Data.Lines 0).Name}} {{end}}{{.T "heat.where_about"}}</p>
 <ul class="lines">{{range .Data.Lines}}<li><a class="line" href="{{$address}}?part={{.ID}}">{{template "heatline" .}}<small>{{.Size}} · {{.Beyond}}{{if and .U (ne .Other "neighbour_heated")}} · {{$.T "heat.u_short" "n" .Value}}{{if eq .U.Source "typical"}} ({{$.T "heat.typical_short"}}){{else if .U.Estimated}} ({{$.T "heat.estimated"}}){{end}}{{end}}{{with .Without}} · {{$.T "heat.partly" "what" .}}{{end}}</small></a></li>{{end}}</ul></section>{{end}}
 {{if .Data.Open}}<section class="card"><h2>{{.T "heat.open"}}</h2>
 <ul class="lines">{{range .Data.Open}}<li><a class="line" href="{{$address}}?part={{.ID}}">{{template "heatline" .}}<small>{{.Size}}{{if ne .Other "unknown"}} · {{.Beyond}}{{end}}{{with .Without}} · {{.}}{{end}}</small></a></li>{{end}}</ul></section>{{end}}
-{{if .Data.Kept}}<section class="card"><h2>{{.T "heat.plan"}}</h2>{{if .Data.Plan.Before.Known}}{{template "compared" (.With .Data.Plan.Compared)}}{{else}}<p>{{.T "heat.plan_open"}}</p>{{end}}{{if .Data.Plan.Open}}<ul class="plain">{{range .Data.Plan.Open}}<li>{{.}}</li>{{end}}</ul>{{end}}
+{{if .Data.Kept}}<section class="card" id="kept"><h2>{{.T "heat.plan"}}</h2>{{if .Data.Plan.Before.Known}}{{template "compared" (.With .Data.Plan.Compared)}}{{else}}<p>{{.T "heat.plan_open"}}</p>{{end}}{{if .Data.Plan.Open}}<ul class="plain">{{range .Data.Plan.Open}}<li>{{.}}</li>{{end}}</ul>{{end}}
 {{with .Data.Plan.Before}}{{if and .Known .Without}}<p>{{$.T "heat.plan_without" "n" ($.Area .Without 0) "all" ($.Area .Area 0)}}</p>{{end}}{{end}}
 {{if .Data.Compared}}<table class="compare"><thead><tr><th>{{.T "heat.part"}}</th><th>{{.T "heat.before"}}</th><th>{{.T "heat.after"}}</th></tr></thead><tbody>{{range .Data.Compared}}<tr><td>{{.Name}}</td>{{if .Saved}}<td class="num" colspan="2">{{.Saved}}</td>{{else}}<td class="num">{{.Before}}</td><td class="num">{{.After}}</td>{{end}}</tr>{{end}}</tbody></table>{{end}}
-{{range .Data.Kept}}<details class="choice"><summary>{{.Name}} · {{.Size}}</summary><div class="more stack">{{template "measured" ($.With .)}}
-{{if $write}}<form method="post" action="{{$address}}">{{template "heathead" $b}}<input type="hidden" name="do" value="drop"><input type="hidden" name="id" value="{{.ID}}"><button class="btn">{{$.T "planning.remove"}}</button></form>{{end}}</div></details>{{end}}
+{{range .Data.Kept}}<details class="choice"{{if .Twice}} open{{end}}><summary>{{.Name}} · {{.Size}}</summary><div class="more stack">{{if .Twice}}<div class="notice stack">{{range .Twice}}<p>{{.Text}}</p>{{end}}{{template "dropmeasure" ($.With .)}}</div>{{end}}{{template "measured" ($.With .)}}
+{{if not .Twice}}{{template "dropmeasure" ($.With .)}}{{end}}</div></details>{{end}}
 <p class="muted small">{{.T "heat.alone"}} {{.Data.Unchecked}}</p><p class="muted small">{{.Data.Note}}</p></section>
 {{else if .Data.Counted}}<p class="muted">{{.T "heat.plan_about"}}</p>{{end}}{{end}}
 </div>{{end}}

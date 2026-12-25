@@ -11,6 +11,7 @@
 <div class="head"><div><h1>{{.T "layers.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a> · <a href="/buildings/{{$b.ID}}/roof">{{.T "roof.title"}}</a>{{if gt (len $d.Page.Roofs) 1}} · {{$d.Page.Name}}{{end}}{{with $d.Page.Side}} · {{$.T "layers.side" "side" .}}{{end}}</p></div></div>
 {{if gt (len $d.Page.Roofs) 1}}<p class="muted small">{{.T "layers.roofs"}} {{range $d.Page.Roofs}}{{if ne .ID $d.Page.Roof}}<a href="{{$address}}?roof={{.ID}}">{{.Name}}</a> {{end}}{{end}}</p>{{end}}
 {{if $d.Saved}}<p class="muted">{{.T "planning.saved"}} {{.T "planning.back"}} <a href="/buildings/{{$b.ID}}#versions">{{.T "planning.versions"}}</a></p>{{end}}
+{{if $d.Twice}}<p class="notice">{{.T "heat.twice"}} <a href="/buildings/{{$b.ID}}/heat?step=result#kept">{{.T "heat.title"}}</a></p>{{end}}
 {{range $d.Notices}}<p class="notice">{{.}}</p>{{end}}
 {{if and $d.Planning (not $d.Effect)}}{{template "clashes" ($.With $d.Clashes)}}{{end}}
 {{with $d.Plan}}<section class="card" id="plan"><h2>{{$.T "layers.plan"}}</h2>{{with .Kept}}<p class="muted">{{.}}</p>{{end}}

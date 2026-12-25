@@ -2,6 +2,7 @@
 {{define "main"}}{{$b := .Data.Building}}{{$d := .Data}}{{$p := .Data.Page}}{{$address := print "/buildings/" $b.ID "/floors"}}<div class="column wide pile">
 <div class="head"><div><h1>{{if not $p.Room}}{{.T "floors.title"}}{{else if eq $p.Part "floor"}}{{.T "floors.floor_of" "room" $p.Name}}{{else}}{{.T "floors.ceiling_of" "room" $p.Name}}{{end}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a>{{if $p.Room}} · <a href="{{$address}}">{{.T "floors.title"}}</a>{{end}}</p></div></div>
 {{if $d.Saved}}<p class="muted">{{.T "planning.saved"}} {{.T "planning.back"}} <a href="/buildings/{{$b.ID}}#versions">{{.T "planning.versions"}}</a></p>{{end}}
+{{if $d.Twice}}<p class="notice">{{.T "heat.twice"}} <a href="/buildings/{{$b.ID}}/heat?step=result#kept">{{.T "heat.title"}}</a></p>{{end}}
 {{if not $p.Room}}<p class="muted">{{.T "floors.choose"}}</p>
 {{range $p.Storeys}}<section class="card"><h2>{{.Name}}</h2><ul class="rows">{{range .Rooms}}<li><div class="grow"><strong>{{.Name}}</strong><small><a href="{{$address}}?room={{.ID}}&amp;part=floor">{{$.T "floors.floor"}}</a> · {{if .Floor}}{{$.T "floors.count" "n" (print .Floor)}}{{else}}{{$.T "floors.nothing"}}{{end}}</small>
 <small>{{if .Roof}}{{$.T "floors.ceiling"}} · <a href="/buildings/{{$b.ID}}/roof/layers">{{$.T "floors.is_roof"}}</a>{{else}}<a href="{{$address}}?room={{.ID}}&amp;part=ceiling">{{$.T "floors.ceiling"}}</a> · {{if .Ceiling}}{{$.T "floors.count" "n" (print .Ceiling)}}{{else}}{{$.T "floors.nothing"}}{{end}}{{end}}</small></div></li>{{end}}</ul></section>

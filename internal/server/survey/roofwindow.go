@@ -451,7 +451,7 @@ func (j *job) windowWrite(ctx context.Context, now *state) (*Result, error) {
 	if err := fits(after, id, &place, short); err != nil {
 		return nil, err
 	}
-	return j.changedTo(now, after, Change{Added: added})
+	return j.changedTo(ctx, now, after, Change{Added: added})
 }
 
 // fits refuses a window that would lie nowhere, or where another one is.

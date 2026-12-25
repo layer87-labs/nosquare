@@ -1245,6 +1245,7 @@
   "heat.temperature_neighbour": "Neighbour's house without heating",
   "heat.temperature_neighbour_about": "If you do not know it, leave the field empty.",
   "heat.total": "The whole house",
+  "heat.twice": "The heat loss still has a measure whose insulation counts in addition to what is built now. If it is the same work, remove the measure there.",
   "heat.without": "{n} of {all} m² are not in it, because something is missing.",
   "heat.unsaid": "Rooms of which nobody has said whether they are heated: {n}",
   "heat.unrecorded": "{n} m² belong to places without a recorded room.",

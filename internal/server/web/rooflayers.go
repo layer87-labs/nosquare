@@ -31,6 +31,7 @@ type layersData struct {
 	Input    layersInput
 	Rows     []layerRow
 	Saved    bool
+	Twice    bool // a measure of the heat loss may be what was just entered
 	Problem  string
 	Today    string
 	Notices  []string
@@ -236,7 +237,7 @@ func (s *Server) layersPage(w http.ResponseWriter, r *http.Request, c *call) err
 		in = layersInputOf(planned(page), c.language)
 		in.Stays, in.Plan = x.Stays, true
 	}
-	return s.showLayers(w, c, http.StatusOK, layersData{Building: b, Page: page, Input: in, Saved: r.URL.Query().Get("saved") != ""}, nil)
+	return s.showLayers(w, c, http.StatusOK, layersData{Building: b, Page: page, Input: in, Saved: r.URL.Query().Get("saved") != "", Twice: r.URL.Query().Get("twice") != ""}, nil)
 }
 
 func (s *Server) askLayers(r *http.Request, c *call, b store.Building, args survey.LayersPageArgs) (*survey.LayersPage, error) {
@@ -307,6 +308,9 @@ func (s *Server) writeLayers(w http.ResponseWriter, r *http.Request, c *call) er
 			q := url.Values{"roof": {in.Roof}, "saved": {"1"}}
 			if in.Side != "" {
 				q.Set("side", in.Side)
+			}
+			if c.countsTwice() {
+				q.Set("twice", "1")
 			}
 			return redirect(w, r, "/buildings/"+b.ID+"/roof/layers?"+q.Encode())
 		}

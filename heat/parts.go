@@ -262,7 +262,7 @@ func (c *Surface) Skin(b *building.Building, g *geometry.Geometry, lang string) 
 	e.nameGaps(g, lang)
 	e.lose(said.Temperatures, own)
 	e.group(g, lang)
-	e.plan(g, said.Measures, lang)
+	e.plan(values, g, said.Measures, lang)
 	e.sum(lang)
 	for _, r := range said.Rooms {
 		if !rooms[r.Room] {

@@ -453,7 +453,7 @@ func (j *job) found(ctx context.Context, now *state) (*Result, error) {
 		c.Line = lineOf(lines, number)
 	}
 	c.NeedsConfirm = args.Number != 0 && !t.Confirmed
-	return j.changedTo(now, after, c)
+	return j.changedTo(ctx, now, after, c)
 }
 
 // describe puts what was given into the line.

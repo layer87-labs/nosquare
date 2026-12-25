@@ -75,7 +75,7 @@ func (j *job) editRoof(ctx context.Context, now *state, edit *RoofEdit) (*Result
 		c.Remarks = append(c.Remarks, c.Roof.doubts()...)
 	}
 	c.Remarks = append(c.Remarks, roofRemark)
-	return j.changedTo(now, after, c)
+	return j.changedTo(ctx, now, after, c)
 }
 
 // roofLost names the values that the roof no longer has, because they are easily left out by mistake.

@@ -21,6 +21,7 @@ type floorLayersData struct {
 	Rows     []layerRow
 	Also     []floorLayersRoom // rooms that may be built in the same way
 	Saved    bool
+	Twice    bool // a measure of the heat loss may be what was just entered
 	Problem  string
 	Form     bool
 	Slab     string // mm
@@ -42,7 +43,7 @@ func (s *Server) floorLayersPage(w http.ResponseWriter, r *http.Request, c *call
 	if err != nil {
 		return err
 	}
-	return s.showFloorLayers(w, c, http.StatusOK, floorLayersData{Building: b, Page: page, Saved: q.Get("saved") != ""}, floorLayersInput(page, c.language), nil, nil)
+	return s.showFloorLayers(w, c, http.StatusOK, floorLayersData{Building: b, Page: page, Saved: q.Get("saved") != "", Twice: q.Get("twice") != ""}, floorLayersInput(page, c.language), nil, nil)
 }
 
 func (s *Server) askFloorLayers(r *http.Request, c *call, b store.Building, room, part string) (*survey.FloorLayersPage, error) {
@@ -109,7 +110,11 @@ func (s *Server) writeFloorLayers(w http.ResponseWriter, r *http.Request, c *cal
 			}
 			err = s.storeWritten(r, c, b, i18n.T(c.language, "floors.message"), survey.Tool{Name: survey.ToolFloorLayersForm, Args: data, Confirmed: true, Via: "browser"}, false)
 			if err == nil {
-				return redirect(w, r, "/buildings/"+b.ID+"/floors?"+url.Values{"room": {room}, "part": {part}, "saved": {"1"}}.Encode())
+				q := url.Values{"room": {room}, "part": {part}, "saved": {"1"}}
+				if c.countsTwice() {
+					q.Set("twice", "1")
+				}
+				return redirect(w, r, "/buildings/"+b.ID+"/floors?"+q.Encode())
 			}
 		}
 	}

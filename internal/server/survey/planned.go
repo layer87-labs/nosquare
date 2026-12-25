@@ -436,7 +436,7 @@ func (j *job) planning(ctx context.Context, now *state) (*Result, error) {
 	for _, x := range losses {
 		c.Remarks = append(c.Remarks, x.String(j.Input.Tool.Language))
 	}
-	return j.changedTo(now, after, c)
+	return j.changedTo(ctx, now, after, c)
 }
 
 // costs are the lines a person reads before a change takes panels from a field. The page names it as its card does.
