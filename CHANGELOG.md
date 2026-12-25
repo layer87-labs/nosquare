@@ -23,6 +23,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - In a building with one storey, closing the room shows the whole building again, with its roof and plot. (#208)
 - On a phone, the blue frame around the 3D view no longer appears after a tap. It comes with the keyboard only. (#208)
 - On an upright tablet, the card of an object no longer covers the buttons above the view while a room is open. (#208)
+- Entering a plan into a very large building needs less memory, so it is no longer refused now and then with "the computation takes too much memory" (#207).
 
 ## 0.13.0 — 2026-12-25
 
