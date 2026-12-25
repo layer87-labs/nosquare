@@ -16,7 +16,6 @@ import (
 	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/furniture"
-	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/object"
 	"github.com/layer87-labs/nosquare/observation"
 	"github.com/layer87-labs/nosquare/plot"
@@ -672,15 +671,6 @@ func (j *job) setProperties(ctx context.Context, e *editor, s step) error {
 		value, err := property.Read(b.Registry, key, text)
 		if err != nil {
 			return err
-		}
-		if day, _ := value.(string); key == geometry.StepsSince && day != "" {
-			_, derived, err := j.derive(ctx, files)
-			if err == nil {
-				err = plot.CheckSince(b, derived.Geometry, s.ID, day, j.Input.Tool.day())
-			}
-			if err != nil {
-				return err
-			}
 		}
 		settings = append(settings, property.Setting{Target: s.ID, Key: key, Value: value})
 	}

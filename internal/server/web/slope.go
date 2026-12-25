@@ -19,6 +19,7 @@ import (
 	"github.com/layer87-labs/nosquare/internal/server/store"
 	"github.com/layer87-labs/nosquare/internal/server/survey"
 	"github.com/layer87-labs/nosquare/observation"
+	"github.com/layer87-labs/nosquare/plot"
 )
 
 // The ground around the house: its height at the corners and points, and under "more" walls, banks and falls. It works
@@ -320,6 +321,11 @@ func (s *Server) writeSlope(w http.ResponseWriter, r *http.Request, c *call) err
 	if err != nil {
 		return err
 	}
+	if args.Do == survey.SlopeBuilt && args.Day != "" && args.Measured != plot.BothTimes {
+		if asked, err := s.askDay(w, r, c, b, args); asked || err != nil {
+			return err
+		}
+	}
 	data, err := json.Marshal(args)
 	if err != nil {
 		return err
@@ -403,6 +409,9 @@ func slopeForm(form url.Values) (args survey.SlopeArgs, message string, err erro
 		return args, "slope.message_fall", err
 	case survey.SlopeBuilt:
 		args.Area, args.Day, args.Measured = form.Get("area"), form.Get("day"), form.Get("measured")
+		if mark := form.Get("mark"); mark != "" && args.Measured != plot.BothTimes {
+			args.Measured += ":" + line(mark, 20)
+		}
 		if args.Day == "" { // only a shaft has none; a surface without it is refused
 			return args, "slope.message_shaft_built", nil
 		}

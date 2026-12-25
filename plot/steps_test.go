@@ -288,7 +288,7 @@ func TestADayThatNobodyCanRead(t *testing.T) {
 		}
 	}
 	// the time of a measurement, for steps and for a driveway
-	for _, when := range []string{"31.03.2026", "31.03.2027", "", "spring", "2027-05-20"} {
+	for _, when := range []string{"31.03.2026", "31.03.2027", "", "spring", "2027", "2027-05", "2027-05-20"} {
 		for _, steps := range []bool{true, false} {
 			files := houses.Slope(t)
 			change(t, files, "2027-01-10", ground("D2", 410))
@@ -331,24 +331,31 @@ func named(t *testing.T, files *houses.House, rule, id string) bool {
 	return slices.ContainsFunc(found, func(f check.Finding) bool { return f.Rule == rule && slices.Contains(f.Objects, id) })
 }
 
+// builtWith says that something is built, with an answer for what was measured on that day; "before" and "after" get the
+// mark of the values that are there.
+func builtWith(t *testing.T, files *houses.House, id, today, day, answer string) error {
+	t.Helper()
+	b, r := files.Derive()
+	c, err := plot.Begin(b, r.Geometry, furniture.Origin{Source: "survey", Date: today})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if answer == plot.BeforeWork || answer == plot.AfterWork {
+		answer += ":" + c.DayValues(id, day).Mark
+	}
+	if err := c.Built(id, day, answer); err != nil {
+		return err
+	}
+	_, err = c.Write(t.Context(), files, today+"-plot")
+	return err
+}
+
 // Threat: the advice for a day on which something was measured leads to a wrong depth.
 func TestMeasuredOnTheDayOfTheWork(t *testing.T) {
 	prepare := func() (files *houses.House, id string) {
 		files = houses.Slope(t)
 		change(t, files, "2027-01-10", ground("D2", 410))
-		id = drainUnderSteps(t, files, "2027-01-11")
-		return files, id
-	}
-	built := func(files *houses.House, id, today, day, measured string) error {
-		b, r := files.Derive()
-		c, err := plot.Begin(b, r.Geometry, furniture.Origin{Source: "survey", Date: today})
-		if err == nil {
-			err = c.Built(id, day, measured)
-		}
-		if err == nil {
-			_, err = c.Write(t.Context(), files, today+"-plot")
-		}
-		return err
+		return files, drainUnderSteps(t, files, "2027-01-11")
 	}
 	depth := func(files *houses.House, want float64) {
 		t.Helper()
@@ -356,13 +363,19 @@ func TestMeasuredOnTheDayOfTheWork(t *testing.T) {
 			t.Errorf("not %v: %+v", want, is)
 		}
 	}
+	refused := func(err error, want string) {
+		t.Helper()
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("%q: %v", want, err)
+		}
+	}
 	// the new ground was measured in the evening
 	files, id := prepare()
 	change(t, files, "2027-05-01", ground("D2", 110))
-	if err := built(files, id, "2027-05-02", "2027-05-01", ""); err == nil || !strings.Contains(err.Error(), "before or after the work") {
-		t.Fatal(err)
-	}
-	if err := built(files, id, "2027-05-02", "2027-05-01", "after"); err != nil {
+	refused(builtWith(t, files, id, "2027-05-02", "2027-05-01", ""), "before the work, after it, or both")
+	refused(builtWith(t, files, id, "2027-05-02", "2027-05-01", ""), "110 mm lower, 2027-05-01")
+	refused(builtWith(t, files, id, "2027-05-02", "2027-05-01", "after:"), "for exactly these values")
+	if err := builtWith(t, files, id, "2027-05-02", "2027-05-01", "after"); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := files.Derive()
@@ -376,15 +389,55 @@ func TestMeasuredOnTheDayOfTheWork(t *testing.T) {
 	// the old ground was measured in the morning
 	files, id = prepare()
 	change(t, files, "2027-05-01", ground("D2", 400))
-	if err := built(files, id, "2027-05-01", "2027-05-01", "before"); err == nil || !strings.Contains(err.Error(), "from tomorrow on") {
-		t.Fatal(err)
-	}
-	if err := built(files, id, "2027-05-02", "2027-05-01", "before"); err != nil {
+	refused(builtWith(t, files, id, "2027-05-01", "2027-05-01", "before"), "from tomorrow on")
+	if err := builtWith(t, files, id, "2027-05-02", "2027-05-01", "before"); err != nil {
 		t.Fatal(err)
 	}
 	depth(files, 0)
 	change(t, files, "2027-05-02", ground("D2", 110))
 	depth(files, 980) // 690 below the ground of the morning
+
+	// both, at one place: replaced, or as two rows
+	for _, replaced := range []bool{true, false} {
+		files, id = prepare()
+		change(t, files, "2027-05-01", ground("D2", 410))
+		if replaced {
+			change(t, files, "2027-05-01", ground("D2", 110))
+		} else {
+			files.Add(houses.Row{"kind": "level_transfer", "from": "p-d2", "to": "s-ground", "value": 110, "time": "2027-05-01T18:00:00Z"})
+		}
+		for _, answer := range []string{"", "before", "after", "both"} {
+			refused(builtWith(t, files, id, "2027-05-03", "2027-05-01", answer), "with the day of today")
+		}
+	}
+	// both, at two places: only somebody who was there knows
+	files, id = prepare()
+	change(t, files, "2027-05-01", ground("D2", 410))
+	b, r := files.Derive()
+	c, err := plot.Begin(b, r.Geometry, furniture.Origin{Source: "survey", Date: "2027-05-02"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := "before:" + c.DayValues(id, "2027-05-01").Mark
+	change(t, files, "2027-05-01", ground(corner(t, files, id), 100))
+	refused(builtWith(t, files, id, "2027-05-02", "2027-05-01", seen), "for exactly these values") // one more since then
+	refused(builtWith(t, files, id, "2027-05-02", "2027-05-01", "both"), "with the day of today")
+
+	// the way out: the morning, built, and the evening entered again with the day of today
+	files, id = prepare()
+	change(t, files, "2027-05-01", ground("D2", 410))
+	if err := builtWith(t, files, id, "2027-05-02", "2027-05-01", "before"); err != nil {
+		t.Fatal(err)
+	}
+	change(t, files, "2027-05-02", ground("D2", 110))
+	depth(files, 990)
+}
+
+// corner is the name of the first corner of an element.
+func corner(t *testing.T, files *houses.House, id string) string {
+	t.Helper()
+	b, _ := files.Derive()
+	return b.Element(id).Outline[0]
 }
 
 // Threat: a depth that was given for a whole line is not seen, because the line only ends in the steps.
@@ -441,5 +494,19 @@ func TestStepsBesideOthers(t *testing.T) {
 	})
 	if !named(t, files, "steps_twice", other) {
 		t.Error("nobody says that the old steps stay")
+	}
+}
+
+// A month that was over before the change is clear enough.
+func TestAMonthBeforeTheChange(t *testing.T) {
+	for when, known := range map[string]bool{"2026": true, "2027-01": true, "2027-05": false, "2027-06": false} {
+		files := houses.Slope(t)
+		id := drainUnderSteps(t, files, "2027-01-11")
+		files.Add(houses.Row{"kind": "level_transfer", "from": "p-d2", "to": "s-ground", "value": 410, "time": when})
+		change(t, files, "2027-05-01", func(c *plot.Change) error { return c.Built(id, "2027-05-01", "") })
+		_, is, _ := drain(t, change(t, files, "2027-06-02", ground("D2", 110)))
+		if known != (is.Depth != nil) || known && math.Abs(*is.Depth-990) > 0.5 {
+			t.Errorf("%s: %+v", when, is)
+		}
 	}
 }

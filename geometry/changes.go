@@ -90,6 +90,12 @@ func (w *work) dated(id string, at Point2, rows []*observation.Observation) []*o
 	}
 	kept := slices.DeleteFunc(slices.Clone(rows), func(o *observation.Observation) bool {
 		on := dayOf(o.Time)
+		if on == "" && readableDay.MatchString(o.Time) { // only its month or year, which may be over before the change
+			on = o.Time + someDay
+			if slices.ContainsFunc(w.plot.changes, func(c *change) bool { return c.day <= on && c.covers(at) }) {
+				return true
+			}
+		}
 		return on == "" || slices.ContainsFunc(w.plot.changes, func(c *change) bool { // only the month or the year of the change is known
 			part, some := strings.CutSuffix(c.day, someDay)
 			return some && strings.HasPrefix(on, part) && c.covers(at)
