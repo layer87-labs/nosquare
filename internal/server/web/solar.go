@@ -320,7 +320,11 @@ func (s *Server) showSolar(w http.ResponseWriter, r *http.Request, c *call, stat
 	sides := func(roof, plane string) []solarSide {
 		var result []solarSide
 		for _, x := range answer.Roofs {
-			name := fmt.Sprintf("%d · %s · %s m² · %s°", x.Number, strings.TrimSuffix(x.Name, fmt.Sprintf(" (%d)", x.Number)), local(x.Area, 0), local(x.Pitch, 0))
+			pitch := local(x.Pitch, 0) + "°"
+			if x.FallUnknown {
+				pitch = i18n.T(c.language, "solar.fall_unknown")
+			}
+			name := fmt.Sprintf("%d · %s · %s m² · %s", x.Number, strings.TrimSuffix(x.Name, fmt.Sprintf(" (%d)", x.Number)), local(x.Area, 0), pitch)
 			result = append(result, solarSide{x.Roof + " " + x.Plane, name, x.Roof == roof && x.Plane == plane})
 		}
 		return result

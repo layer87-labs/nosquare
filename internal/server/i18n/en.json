@@ -1090,6 +1090,7 @@
   "solar.open": "Plan panels",
   "solar.title": "Solar panels",
   "solar.no_roof": "There is no roof yet. Record its corners first, then you can see how many panels fit.",
+  "solar.fall_unknown": "fall not known",
   "solar.side": "Side of the roof",
   "solar.width": "Width of a panel, mm",
   "solar.length": "Length of a panel, mm",

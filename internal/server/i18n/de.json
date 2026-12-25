@@ -1090,6 +1090,7 @@
   "solar.open": "Module planen",
   "solar.title": "Solarmodule",
   "solar.no_roof": "Es gibt noch kein Dach. Trag es ein, dann siehst du, wie viele Module passen.",
+  "solar.fall_unknown": "Gefälle nicht bekannt",
   "solar.side": "Dachseite",
   "solar.width": "Breite eines Moduls, mm",
   "solar.length": "Länge eines Moduls, mm",

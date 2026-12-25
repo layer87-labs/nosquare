@@ -507,6 +507,7 @@ func (w *work) storey(s *building.Storey, rooms []*Room) *Storey {
 func (g *Geometry) news() bool {
 	return g.hasShutters() ||
 		g.roofLayers() ||
+		slices.ContainsFunc(g.Roofs, func(r *Roof) bool { return r.FallUnknown }) ||
 		g.sloped()
 }
 

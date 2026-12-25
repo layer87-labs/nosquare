@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/layer87-labs/nosquare"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
 )
@@ -149,6 +150,31 @@ func TestFlatRoofAndCeilings(t *testing.T) {
 	for _, args := range []string{roofOf("flat", "inside", "", "eaves", 2500, "survey"), roofOf("flat", "outside", "A", "eaves", 2900, "plan", "fall", 2, "plan")} {
 		if page := roofPageOf(t, p, mustRoof(t, p, measuredCeiling(files, "survey"), args).Files, `{}`); len(page.Roof.Sloping)+len(page.Roof.Against)+len(page.Roof.Lower)+len(page.Roof.Level) != 0 {
 			t.Errorf("%s: %+v", args, page.Roof)
+		}
+	}
+}
+
+// What nobody knows is not a slope of 0°: neither in the geometry nor in the plan that an AI client reads.
+func TestUnknownFallIsNoLevelRoof(t *testing.T) {
+	p := pool(usual())
+	files := hut(t, p)
+	for args, want := range map[string]bool{
+		roofOf("flat", "outside", "", "eaves", 3000, "plan"):                       true,
+		roofOf("flat", "outside", "B", "eaves", 3000, "plan"):                      true,
+		roofOf("flat", "outside", "", "eaves", 3000, "plan", "fall", 0, "survey"):  false,
+		roofOf("flat", "outside", "B", "eaves", 3000, "plan", "fall", 2, "survey"): false,
+		roofOf("shed", "outside", "B", "eaves", 3000, "plan", "pitch", 5, "plan"):  false,
+	} {
+		r := mustRoof(t, p, files, args)
+		if roof := theRoof(t, r); roof.FallUnknown != want {
+			t.Errorf("%s: %v", args, roof.FallUnknown)
+		}
+		if version := derived(t, r).Version; want && version != nosquare.GeometryVersion {
+			t.Errorf("%s: format %s", args, version)
+		}
+		_, plan := asked(t, p, r.Files, Tool{Name: ToolPlanned, Language: "en"})
+		if strings.Contains(string(plan.Answer), `"fall_unknown":true`) != want {
+			t.Errorf("%s: %s", args, plan.Answer)
 		}
 	}
 }

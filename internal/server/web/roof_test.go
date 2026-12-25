@@ -216,6 +216,9 @@ func TestFlatRoofByHand(t *testing.T) {
 	if strings.Contains(page.Body, "Falls to") || strings.Contains(page.Body, "Pitch") || strings.Contains(page.Body, `class="notice"`) {
 		t.Errorf("the page says too much: %s", page.Body)
 	}
+	if solar := ada.get(home + "/solar"); !strings.Contains(solar.Body, "m² · fall not known") || strings.Contains(solar.Body, "0°") {
+		t.Errorf("the page for panels gives the roof a pitch that nobody knows: %s", solar.Body)
+	}
 	if a := send("fall", "1.5", "fall_from", "survey", "side", "B"); a.Status != http.StatusSeeOther {
 		t.Fatalf("%d %s", a.Status, a.Body)
 	}
