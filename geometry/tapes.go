@@ -255,7 +255,8 @@ func (w *work) carriedOn(shape *wallShape, measured []taped, at float64) (float6
 }
 
 // beyond tells for a point on which side of a wall it lies: true for that of the second face. What belongs to one of
-// the two faces or their rooms lies on its side, however crooked the wall is; for the rest its place decides.
+// the two faces or their rooms lies on its side, however crooked the wall is; for the rest its place decides, the drawn
+// one where there is one: a measurement may have moved the end of a wall that joins here through this one.
 func (w *work) beyond(wall *building.Wall, sides wallSides) func(point string) bool {
 	belongs := [2]map[string]bool{}
 	for i, f := range wall.Faces {
@@ -269,6 +270,12 @@ func (w *work) beyond(wall *building.Wall, sides wallSides) func(point string) b
 			}
 		}
 	}
+	drawn := map[string]Point2{}
+	for _, o := range w.b.Observations {
+		if o.Kind == observation.Coordinate {
+			drawn[o.At] = Point2{o.Value[0], o.Value[1]}
+		}
+	}
 	at := func(p string) Point2 { return w.plan.XY[p] }
 	a, b := plane.Mid(at(sides.near[0]), at(sides.far[0])), plane.Mid(at(sides.near[1]), at(sides.far[1]))
 	n := plane.Left(plane.Unit(a, b))
@@ -277,7 +284,11 @@ func (w *work) beyond(wall *building.Wall, sides wallSides) func(point string) b
 		if belongs[0][p] != belongs[1][p] {
 			return belongs[1][p]
 		}
-		return at(p).Sub(a).Dot(n)*middle.Sub(a).Dot(n) > 0
+		place, known := drawn[p]
+		if !known {
+			place = at(p)
+		}
+		return place.Sub(a).Dot(n)*middle.Sub(a).Dot(n) > 0
 	}
 }
 
@@ -357,7 +368,7 @@ func (w *work) measuredAt(wall *building.Wall, sides wallSides, end string, thic
 	}
 	says, sigma := sides.apart(at, at(end)), after.Propagate(sides.all(), gradient)
 	return math.Abs(says-elsewhere.value) > contradict*math.Hypot(sigma, elsewhere.sigma) &&
-		math.Abs(says-thickness) < math.Abs(says-elsewhere.value)
+		math.Abs(says-thickness) < math.Abs(says-elsewhere.value) && math.Abs(says-thickness) <= max(muchOff, contradict*sigma)
 }
 
 // withoutTape is how thick the wall would be at a place where it was measured, by everything else that is known of the

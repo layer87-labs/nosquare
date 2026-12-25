@@ -148,7 +148,8 @@ func TestAWallMeasuredAtOneEndOnlyWithAJoint(t *testing.T) {
 		}
 		return []byte(s)
 	}
-	bath := across(bathWall, "p-living-3", 235, 3, "survey")
+	bath := func(value float64) string { return across(bathWall, "p-living-3", value, 3, "survey") }
+	const drawn365 = "at the other only the drawing says something: 365 mm"
 	for name, c := range map[string]struct {
 		drawn         int
 		rows          []string
@@ -162,7 +163,9 @@ func TestAWallMeasuredAtOneEndOnlyWithAJoint(t *testing.T) {
 		"at the joint":            {115, []string{tape("p-kitchen-4", 235)}, drawn115, "", "plan", 50, 70},
 		"at the joint, drawn 365": {365, []string{tape("p-kitchen-4", 235)}, "says something: 365 mm", "", "plan", 55, 75},
 		"corner and joint":        {115, []string{tape("p-kitchen-1", 235), tape("p-kitchen-4", 235)}, "", "", "survey", 1, 5},
-		"both walls, outside":     {115, []string{tape("p-living-2", 235), bath}, drawn115, drawn115, "plan", 50, 70},
+		"both walls, outside":     {115, []string{tape("p-living-2", 235), bath(235)}, drawn115, drawn115, "plan", 50, 70},
+		"both walls, drawn 365":   {365, []string{tape("p-living-2", 175), bath(175)}, drawn365, drawn365, "plan", 90, 100},
+		"only one is as drawn":    {365, []string{tape("p-living-2", 365), bath(115)}, "", drawn365, "survey", 1, 10},
 		"the drawing agrees":      {240, []string{tape("p-living-2", 235)}, "", "", "survey", 1, 10},
 	} {
 		t.Run(name, func(t *testing.T) {
