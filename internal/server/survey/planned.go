@@ -191,7 +191,9 @@ func (j *job) planned(ctx context.Context, now *state) (*Result, error) {
 		planned[id] = true
 	}
 	for _, f := range now.found {
-		if slices.ContainsFunc(f.Objects, func(id string) bool { return planned[id] }) &&
+		if f.Rule == "line_size_unreadable" && len(a.Plan.Lines) > 0 {
+			a.Findings = append(a.Findings, f)
+		} else if slices.ContainsFunc(f.Objects, func(id string) bool { return planned[id] }) &&
 			(strings.HasPrefix(f.Rule, "planned_") || f.Rule == "line_shallow" || f.Rule == "line_near_tree" || f.Rule == "position_missing") {
 			a.Findings = append(a.Findings, f)
 		}
@@ -349,7 +351,7 @@ func floors(b *building.Building, g *geometry.Geometry, lang string, name func(s
 			line := func(floor *float64) FloorLine {
 				l := FloorLine{ID: x.ID, Type: x.Type, Name: said(x.Names, x.Name, ""), Planned: x.State == building.Planned, System: s.Type, Color: color(s.Type), From: from, To: to}
 				l.Conduit, _ = x.Props["site.conduit"].(string)
-				if sizes, ok := x.Props["core.size"].([]any); ok && len(sizes) == 1 {
+				if sizes, ok := x.Size.([]any); ok && len(sizes) == 1 {
 					l.Size = harmlessText(fmt.Sprint(sizes[0]))
 				}
 				for i, at := range x.Polyline {

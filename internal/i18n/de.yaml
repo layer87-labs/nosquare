@@ -1153,7 +1153,7 @@
 "no such wall": "diese Wand gibt es nicht"
 "this number is in the box already: %s": "diese Nummer gibt es im Kasten schon: %s"
 "the name of the box is too long": "der Name des Kastens ist zu lang"
-"the planned line crosses a line that is there: look before drilling or digging": "die geplante Leitung kreuzt eine vorhandene: vor dem Bohren oder Graben nachsehen"
+"the planned line touches or crosses a line that is there: look before drilling or digging": "die geplante Leitung berührt oder kreuzt eine vorhandene: vor dem Bohren oder Graben nachsehen"
 "the planned line comes within %s mm of a line that is there": "die geplante Leitung kommt einer vorhandenen auf %s mm nahe"
 "the planned line runs through a window, door or passage": "die geplante Leitung läuft durch ein Fenster, eine Tür oder einen Durchgang"
 "the planned line runs through a structural member": "die geplante Leitung läuft durch ein tragendes Bauteil"
@@ -1723,3 +1723,4 @@
 "this file was not there when the change began; repeat it": "diese Datei gab es noch nicht, als die Änderung begann; wiederhole sie"
 "I do not know which one": "Ich weiß nicht, welche"
 "fall not known": "Gefälle nicht bekannt"
+"its size cannot be read, so a planned line is compared with its middle only: enter its outer diameter in mm, or width and height as in [200, 100]": "ihre Größe ist nicht lesbar, deshalb wird eine geplante Leitung nur mit ihrer Mitte verglichen: trag den Außendurchmesser in mm ein, oder Breite und Höhe wie in [200, 100]"

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"slices"
 	"strconv"
@@ -44,12 +45,101 @@ type planningMeasure struct {
 }
 
 type planningFinding struct {
-	Message string
-	Show    string // floor|x|y of the place, "" when nobody can say
+	Message        string
+	Several        []string // what it meets, when it meets several lines at one place
+	subject, other string
+	Show           string // floor|x|y of the place, "" when nobody can say
+}
+
+// near is how far apart two places are, in mm, that count as one for somebody who goes there to look.
+const near = 1000
+
+// findings says in words what planned lines meet. Several lines that one of them meets at one place are one entry,
+// which names each of them.
+func findings(language string, list []check.Finding, things map[string]survey.Thing, number func(float64) string) (result []planningFinding) {
+	type group struct {
+		line  string
+		first place
+		all   []planningFinding
+		meets []check.Finding
+	}
+	var groups []*group
+	for _, f := range list {
+		one, at := finding(language, f, things, number)
+		_, several := i18n.Lookup(language, "planning.one_"+f.Rule)
+		several = several && at.known && len(f.Objects) > 1
+		i := -1
+		if several {
+			i = slices.IndexFunc(groups, func(x *group) bool {
+				return x.line == f.Objects[0] && x.first.floor == at.floor && math.Hypot(x.first.x-at.x, x.first.y-at.y) <= near
+			})
+		}
+		if i < 0 {
+			i = len(groups)
+			groups = append(groups, &group{first: at})
+			if several {
+				groups[i].line = f.Objects[0]
+			}
+		}
+		groups[i].all, groups[i].meets = append(groups[i].all, one), append(groups[i].meets, f)
+	}
+	for _, g := range groups {
+		x := g.all[0]
+		if len(g.all) > 1 {
+			x.Message = i18n.T(language, "planning.says_several", "line", x.subject, "n", strconv.Itoa(len(g.all)))
+			x.Several = together(language, g.all, g.meets, number)
+		}
+		result = append(result, x)
+	}
+	return result
+}
+
+// together names what one line meets at one place: alike lines in one row, with every distance, the nearest first.
+func together(language string, all []planningFinding, meets []check.Finding, number func(float64) string) (rows []string) {
+	type row struct {
+		rule, other string
+		n           int
+		mm          []float64
+	}
+	var list []*row
+	for i, f := range meets {
+		k := slices.IndexFunc(list, func(r *row) bool { return r.rule == f.Rule && r.other == all[i].other })
+		if k < 0 {
+			k = len(list)
+			list = append(list, &row{rule: f.Rule, other: all[i].other})
+		}
+		if list[k].n++; f.Value != nil {
+			list[k].mm = append(list[k].mm, *f.Value)
+		}
+	}
+	for _, r := range list {
+		slices.Sort(r.mm)
+		var mm []string
+		for _, v := range r.mm {
+			mm = append(mm, number(v))
+		}
+		separator := ", "
+		if language == "de" { // a comma stands in the numbers
+			separator = "; "
+		}
+		text := i18n.T(language, "planning.one_"+r.rule, "other", r.other, "mm", strings.Join(mm, separator))
+		if r.n > 1 {
+			text = strconv.Itoa(r.n) + " × " + text
+		}
+		rows = append(rows, text)
+	}
+	return rows
+}
+
+// place is where a finding is shown.
+type place struct {
+	floor string
+	x, y  float64
+	known bool
 }
 
 // finding says in words what a planned line meets, and where that is.
-func finding(language string, f check.Finding, things map[string]survey.Thing, number func(float64) string) planningFinding {
+func finding(language string, f check.Finding, things map[string]survey.Thing, number func(float64) string) (result planningFinding, where place) {
 	words := func(key string, pairs ...string) string { return i18n.T(language, "planning."+key, pairs...) }
 	var a, b survey.Thing
 	if len(f.Objects) > 0 {
@@ -82,7 +172,7 @@ func finding(language string, f check.Finding, things map[string]survey.Thing, n
 			other += " (" + b.Name + ")"
 		}
 	}
-	result := planningFinding{Message: subject + ": " + f.Message}
+	result = planningFinding{subject: subject, other: other, Message: subject + ": " + f.Message}
 	value := ""
 	if f.Value != nil {
 		value = number(*f.Value)
@@ -95,13 +185,14 @@ func finding(language string, f check.Finding, things map[string]survey.Thing, n
 	if b.Kind == "line" || b.Kind == "found" {
 		floor = cmp.Or(a.Floor, b.Floor)
 	}
+	where = place{floor, at[0], at[1], known}
 	if !known && len(a.At) > 0 {
 		at, floor, known = a.At[len(a.At)/2], a.Floor, true
 	}
 	if known {
 		result.Show = fmt.Sprintf("%s|%.0f|%.0f", floor, at[0], at[1])
 	}
-	return result
+	return result, where
 }
 
 // the words of the script
@@ -169,9 +260,7 @@ func (s *Server) planningPage(w http.ResponseWriter, r *http.Request, c *call) e
 		}
 		d.Lines = append(d.Lines, line)
 	}
-	for _, f := range answer.Findings {
-		d.Findings = append(d.Findings, finding(c.language, f, answer.Things, number))
-	}
+	d.Findings = findings(c.language, answer.Findings, answer.Things, number)
 	s.render(w, c, http.StatusOK, "planning", "planning.title", d)
 	return nil
 }

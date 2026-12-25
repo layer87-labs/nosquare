@@ -160,6 +160,27 @@ func (w *work) heatedSurface(n *building.Node) *HeatedSurface {
 // Number is the value of a property that is a number, 0 for everything else.
 func Number(value any) float64 { return numeric(value, 0) }
 
+// Sizes reads how thick a line was entered to be: its outer diameter, or width and height, in mm. One number may stand
+// without brackets. nil is not known, or nothing that can be read as a size.
+func Sizes(value any) any {
+	list, ok := value.([]any)
+	if !ok {
+		list = []any{value}
+	}
+	sizes := make([]any, len(list))
+	for i, x := range list {
+		v := numeric(x, 0)
+		if !(v > 0) || math.IsInf(v, 0) {
+			return nil
+		}
+		sizes[i] = v
+	}
+	if len(sizes) == 0 {
+		return nil
+	}
+	return sizes
+}
+
 func numeric(value any, standard float64) float64 {
 	switch v := value.(type) {
 	case float64:
@@ -241,7 +262,7 @@ func (w *work) segment(g *building.Segment, ports map[string]Point3, nodes map[s
 	}
 	result := &Segment{
 		ID: g.ID, Named: g.Named, Type: g.Type, From: g.From, To: g.To, Points: []*string{nil}, Polyline: []Point3{from},
-		Size: g.Props["core.size"], Props: g.Props, State: g.State.Or(), Determined: true,
+		Size: Sizes(g.Props["core.size"]), Props: g.Props, State: g.State.Or(), Determined: true,
 	}
 	var provenance []Provenance
 	use := func(sigma float64, p Provenance, determined bool) {

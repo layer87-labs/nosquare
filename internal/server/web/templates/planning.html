@@ -12,7 +12,7 @@
 </div>
 {{if $b.CanWrite}}<form method="post" action="{{$address}}" id="plansave" hidden><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do"><input type="hidden" name="request"></form>{{end}}
 <div class="pile below">
-{{if .Data.Findings}}<section class="card"><h2>{{.T "planning.findings"}}</h2><ul class="rows">{{range .Data.Findings}}<li><span class="grow">{{.Message}}</span>{{if .Show}} <button type="button" class="btn small" data-show="{{.Show}}" hidden>{{$.T "planning.show"}}</button>{{end}}</li>{{end}}</ul></section>{{end}}
+{{if .Data.Findings}}<section class="card"><h2>{{.T "planning.findings"}}</h2><ul class="rows">{{range .Data.Findings}}<li><div class="grow">{{.Message}}{{with .Several}}<ul class="several small">{{range .}}<li>{{.}}</li>{{end}}</ul>{{end}}</div>{{if .Show}} <button type="button" class="btn small" data-show="{{.Show}}" hidden>{{$.T "planning.show"}}</button>{{end}}</li>{{end}}</ul></section>{{end}}
 <section class="card"><h2>{{.T "planning.lines"}}</h2>
 {{if not .Data.Lines}}<p class="muted">{{.T "planning.lines_none"}}</p>{{end}}
 {{range .Data.Lines}}<div class="planned"><p><strong>{{if .Name}}{{.Name}}{{else}}{{.Kind}}{{end}}</strong> · {{.Kind}} {{or .Size .Given}}{{with .Conduit}} · {{.}}{{end}}{{if .Known}} · {{.Length}} {{$.T "planning.unit_m"}}{{else}} · {{$.T "planning.length_unknown"}}{{end}}{{with .Remark}} · {{.}}{{end}}<br><span class="muted small">{{.From}} → {{.To}}</span></p>
@@ -22,7 +22,7 @@
 <p class="muted small">{{$.T "planning.built_about"}}</p><div class="measures">{{range .Measures}}<label>{{.Label}}<input name="{{.Field}}" inputmode="numeric" placeholder="{{.Value}}"></label>{{end}}</div><button class="btn primary">{{$.T "planning.built_confirm"}}</button></form></details>{{end}}</div>{{end}}
 </section>
 {{if .Data.Devices}}<section class="card"><h2>{{.T "planning.devices"}}</h2>
-{{range .Data.Devices}}<div class="planned"><p><strong>{{if .Name}}{{.Name}}{{else}}{{.Kind}}{{end}}</strong>{{if .Name}} · {{.Kind}}{{end}}{{with .Where}} · {{.}}{{end}}</p>
+{{range .Data.Devices}}<div class="planned"><p><strong>{{if .Name}}{{.Name}}{{else}}{{.Kind}}{{end}}</strong>{{if .Name}} · {{.Kind}}{{end}}{{with .Given}} · {{.}}{{end}}{{with .Where}} · {{.}}{{end}}</p>
 {{if $b.CanWrite}}<div class="row"><form method="post" action="{{$address}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="built"><input type="hidden" name="id" value="{{.ID}}"><button class="btn">{{$.T "planning.built"}}</button></form>
 <form method="post" action="{{$address}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="remove"><input type="hidden" name="id" value="{{.ID}}"><button class="btn">{{$.T "planning.remove"}}</button></form></div>{{end}}</div>{{end}}
 </section>{{end}}

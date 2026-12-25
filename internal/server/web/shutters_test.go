@@ -275,6 +275,18 @@ func TestWhatIsKnownOfAMotorAndItsCable(t *testing.T) {
 	if form := page(other); !strings.Contains(form, `name="motor" value=""`) || !strings.Contains(form, `value="motor" checked`) {
 		t.Error("the other window has the motor of this one, or no motor")
 	}
+	// a planned one is a planned device, with what was entered about it
+	shutter[3] = "planned"
+	if status := send(append(shutter, "motor", "10 Nm, <b>140 W</b>", "from", "label")...); status != http.StatusSeeOther {
+		t.Fatal(status)
+	}
+	if status := send("do", "motor", "from", "n-board"); status != http.StatusSeeOther {
+		t.Fatal(status)
+	}
+	_, devices, _ := strings.Cut(ada.get("/buildings/"+house+"/planning").Body, "<h2>Planned devices</h2>")
+	if devices, _, _ = strings.Cut(devices, "</section>"); strings.Count(devices, "10 Nm, &lt;b&gt;140 W&lt;/b&gt; (Rating plate or print)") != 1 {
+		t.Errorf("the planned devices do not say what is known of the motor: %s", words(devices))
+	}
 	if status := send("kind", "none"); status != http.StatusSeeOther || strings.Contains(ada.get(base).Body, "NYM-J") {
 		t.Error("the shutter is gone and its cable is not")
 	}

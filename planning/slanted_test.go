@@ -240,3 +240,53 @@ func TestTheSizeOfALineThatIsThereCounts(t *testing.T) {
 		}
 	}
 }
+
+// Threat: somebody drills into a duct whose size was entered as a bare number or as a text, and nothing says that only
+// its middle was looked at.
+func TestASizeEnteredInAnotherWay(t *testing.T) {
+	place := func(height float64) (from, to planning.End) {
+		at := func(x float64) planning.End {
+			return planning.End{Place: planning.Place{Storey: "s-ground", X: ptr(x), Y: ptr(9000), Height: ptr(height)}}
+		}
+		return at(1500), at(2500)
+	}
+	for size, want := range map[string]string{
+		"[400]": "planned_crosses_line", "400": "planned_crosses_line", "[400, 300]": "planned_crosses_line", "null": "",
+		`"400"`: "line_size_unreadable", "DN 400": "line_size_unreadable", "-400": "line_size_unreadable", "0": "line_size_unreadable", "[]": "line_size_unreadable", "[400, wide]": "line_size_unreadable",
+	} {
+		from, to := place(1500)
+		files, done := apply(t, example(t, "terraced-house"), planning.Request{Line: &planning.Line{Type: "hvac:duct", Size: ptr(400), From: from, To: to}})
+		there := done.Created[0]
+		files, _ = apply(t, files, planning.Request{Built: done.Created})
+		changed := 0
+		for name, data := range files {
+			lines := strings.SplitAfter(string(data), "\n")
+			if i := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, there) }); i >= 0 && strings.HasPrefix(name, "model/systems/") {
+				text := strings.Replace(string(data), "core.size: [400]", "core.size: "+size, 1)
+				if text != string(data) || size == "[400]" {
+					files[name] = []byte(text)
+					changed++
+				}
+			}
+		}
+		if changed != 1 {
+			t.Fatalf("%s: the size was not found", size)
+		}
+		from, to = place(1650)
+		files, done = apply(t, files, planning.Request{Line: &planning.Line{Type: "plumb:pipe", From: from, To: to}})
+		b, r := derive(t, files)
+		found, err := check.Run(t.Context(), b, r, r.Geometry.InputHash)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := ""
+		for _, f := range found {
+			if slices.Contains(f.Objects, there) && (f.Rule == "line_size_unreadable" || f.Objects[0] == done.Created[0]) {
+				got += f.Rule
+			}
+		}
+		if got != want {
+			t.Errorf("%s: %q, want %q", size, got, want)
+		}
+	}
+}
