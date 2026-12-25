@@ -48,6 +48,8 @@ type Result struct {
 	Geometry *Geometry
 	Report   *Report
 	Plan     *solve.Solution // for advice on the next measurement
+	// Thickness lists the walls that were measured at one place and are only drawn or stated otherwise at another.
+	Thickness []ThicknessConflict
 }
 
 // Paths of the derived files in a building.
@@ -64,7 +66,9 @@ type work struct {
 	options Options
 	solids  int
 
+	problem         *solve.Problem
 	plan            *solve.Solution
+	thickness       []ThicknessConflict
 	heights         *heights
 	xy              map[string]Point2
 	freeZ           map[string]float64 // heights given with coordinates
@@ -110,7 +114,7 @@ func Derive(ctx context.Context, b *building.Building, options Options) (result 
 	}
 	w := &work{
 		partly: map[string]partly{},
-		model:  m, Kit: plane.NewKit(ctx), ctx: ctx, options: options, plan: plan, heights: h,
+		model:  m, Kit: plane.NewKit(ctx), ctx: ctx, options: options, problem: problem, plan: plan, heights: h,
 		skipped: append(skipped, h.skipped...),
 		xy:      make(map[string]Point2, len(plan.XY)), freeZ: map[string]float64{}, freeSigma: map[string]float64{},
 		positions: map[string][]*observation.Observation{}, pointProvenance: map[string]Provenance{},
@@ -130,7 +134,7 @@ func Derive(ctx context.Context, b *building.Building, options Options) (result 
 	if err := w.assemble(); err != nil {
 		return nil, err
 	}
-	return &Result{w.out, w.report(), plan}, nil
+	return &Result{w.out, w.report(), plan, w.thickness}, nil
 }
 
 // Write stores a result in the building it was derived from.

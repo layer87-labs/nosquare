@@ -551,6 +551,14 @@ func (w *work) wallThickness(shape *wallShape) WallThickness {
 			told = slices.MinFunc(measured, func(a, b *observation.Observation) int { return cmp.Compare(a.Sigma, b.Sigma) }).Sigma
 		}
 	}
+	off := 0.0
+	if c := w.thicknessConflict(shape, mean); c != nil {
+		// measured at one end, and only drawn or stated otherwise at the other: as a whole it is not a measured wall
+		provenance, off = c.provenance, c.off
+		if c.explained {
+			w.thickness = append(w.thickness, *c)
+		}
+	}
 	// propagated from the four ends of the faces to the middle of the wall
 	normal := plane.Left(shape.u)
 	middle := (shape.from + shape.to) / 2
@@ -566,7 +574,7 @@ func (w *work) wallThickness(shape *wallShape) WallThickness {
 	}
 	return WallThickness{
 		Min: r1(slices.Min(values)), Max: r1(slices.Max(values)), Mean: r1(mean),
-		Sigma: r1(max(told, w.plan.Propagate(ends, gradient))), Provenance: provenance, Determined: w.determined(ends...),
+		Sigma: r1(max(told, math.Hypot(w.plan.Propagate(ends, gradient), off))), Provenance: provenance, Determined: w.determined(ends...),
 	}
 }
 

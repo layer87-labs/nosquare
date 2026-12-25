@@ -1,6 +1,7 @@
 package solve
 
 import (
+	"maps"
 	"math"
 	"slices"
 
@@ -177,6 +178,53 @@ func (s *Solution) With(candidates []Equation, ids []string) *Solution {
 	return then
 }
 
+// Taking is the solution moved by one value after the other, each with the weight it has against what is known before.
+// Unlike With it moves the points as well. It does not look for mistakes, and leaves out what it cannot place.
+func (s *Solution) Taking(equations []Equation) *Solution {
+	then := s.clone()
+	then.XY = maps.Clone(s.XY)
+	for i := range equations {
+		e := &equations[i]
+		names, terms, residual := then.linear(e)
+		if names == nil || !(e.Sigma > 0) || e.Kind == Coordinate || e.Kind == Same {
+			continue // the last two have two rows
+		}
+		columns := then.moves(terms)
+		total := e.Sigma * e.Sigma
+		for _, t := range terms {
+			total += t.gradient[0]*columns[t.block][t.row] + t.gradient[1]*columns[t.block][t.row+1]
+		}
+		for p, at := range then.places {
+			if column := columns[at.block]; column != nil {
+				xy := then.XY[p]
+				then.XY[p] = [2]float64{xy[0] + column[at.row]*residual/total, xy[1] + column[at.row+1]*residual/total}
+			}
+		}
+		for b, column := range columns {
+			own := then.blocks[b].(*mat.SymDense)
+			own.SymRankOne(own, -1/total, mat.NewVecDense(len(column), column))
+		}
+	}
+	return then
+}
+
+// moves is how strongly a value with these terms moves every point.
+func (s *Solution) moves(terms []term) influence {
+	columns := influence{}
+	for _, t := range terms {
+		b := s.blocks[t.block]
+		column := columns[t.block]
+		if column == nil {
+			column = make([]float64, b.SymmetricDim())
+			columns[t.block] = column
+		}
+		for k := range column {
+			column[k] += b.At(k, t.row)*t.gradient[0] + b.At(k, t.row+1)*t.gradient[1]
+		}
+	}
+	return columns
+}
+
 func (s *Solution) clone() *Solution {
 	then := *s
 	then.blocks = make([]mat.Symmetric, len(s.blocks))
@@ -273,18 +321,7 @@ func (r *ranking) collect(s *Solution, candidates []Equation, openings map[strin
 			continue
 		}
 		seen[e.ID] = true
-		c := &candidate{e.ID, e.Sigma * e.Sigma, terms, influence{}}
-		for _, t := range terms {
-			b := s.blocks[t.block]
-			column := c.columns[t.block]
-			if column == nil {
-				column = make([]float64, b.SymmetricDim())
-				c.columns[t.block] = column
-			}
-			for k := range column {
-				column[k] += b.At(k, t.row)*t.gradient[0] + b.At(k, t.row+1)*t.gradient[1]
-			}
-		}
+		c := &candidate{e.ID, e.Sigma * e.Sigma, terms, s.moves(terms)}
 		r.left = append(r.left, c)
 		add("value "+e.ID, c)
 		at := map[string]bool{}
@@ -299,15 +336,21 @@ func (r *ranking) collect(s *Solution, candidates []Equation, openings map[strin
 
 // gradient is the first row of an equation at the solution; nil when a point is not placed.
 func (s *Solution) gradient(e *Equation) ([]string, []term) {
+	names, terms, _ := s.linear(e)
+	return names, terms
+}
+
+// linear is that row with measured minus computed.
+func (s *Solution) linear(e *Equation) ([]string, []term, float64) {
 	if len(e.Points) != arity[e.Kind] || len(e.Points) == 0 {
-		return nil, nil
+		return nil, nil, 0
 	}
 	var names []string
 	var x []float64
 	number := indexed{Equation: e}
 	for k, p := range e.Points {
 		if _, placed := s.places[p]; !placed {
-			return nil, nil
+			return nil, nil, 0
 		}
 		slot := 0
 		for slot < len(names) && names[slot] != p {
@@ -326,7 +369,7 @@ func (s *Solution) gradient(e *Equation) ([]string, []term) {
 	for i, p := range names {
 		terms[i] = term{s.places[p].block, s.places[p].row, rows[0].gradient[i]}
 	}
-	return names, terms
+	return names, terms, rows[0].residual
 }
 
 // against is the covariance between a value and the points moved by another.

@@ -11,6 +11,7 @@ Say each finding in the user's language.
 | `undetermined` | something is missing | ask for the one value that helps most (`nosquare status`) |
 | anomaly (angle, step, slope, lean) | possible in an old house | ask "is it really like that?"; only after a yes: `nosquare confirm <finding-id> --by <name> --statement "<their words>"` |
 | `plan_deviation` | plan and house differ | mention it, no action |
+| `wall_thickness_deviation`, `wall_thickness_not_as_told` | a wall was measured at one end only, the other is drawn or stated differently | ask for the thickness at the other end |
 
 A finding that lists several values means: one of them is wrong and nothing tells which. Say it like that, do not pick one.
 
