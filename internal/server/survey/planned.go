@@ -409,7 +409,15 @@ func (j *job) planning(ctx context.Context, now *state) (*Result, error) {
 			c.Remarks = append(c.Remarks, fmt.Sprintf("%s: %s", part.what, strings.Join(part.ids, ", ")))
 		}
 	}
-	return j.changed(ctx, now, files, c)
+	if err := j.Limits.weigh(files); err != nil {
+		return nil, err
+	}
+	after, err := j.open(ctx, files)
+	if err != nil {
+		return nil, err
+	}
+	c.Remarks = append(c.Remarks, planning.Fewer(now.b, now.result.Geometry, after.result.Geometry, done.Created, j.Input.Tool.Language)...)
+	return j.changedTo(now, after, c)
 }
 
 func colorOf(s *string) string {
