@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/server/i18n"
 	"github.com/layer87-labs/nosquare/internal/server/store"
@@ -70,6 +71,14 @@ func (s *Server) slopePage(w http.ResponseWriter, r *http.Request, c *call) erro
 	return s.showSlope(w, r, c, b, survey.SlopeTry{})
 }
 
+// refusalOfGround leaves a building that is too large to the page of errors, which names the way back.
+func refusalOfGround(err error) error {
+	if fault.CodeOf(err) == fault.Limit {
+		return err
+	}
+	return refusal(err)
+}
+
 // showSlope shows the page, or in its place what somebody wants to see before it is stored.
 func (s *Server) showSlope(w http.ResponseWriter, r *http.Request, c *call, b store.Building, try survey.SlopeTry) error {
 	args, err := json.Marshal(try)
@@ -78,7 +87,7 @@ func (s *Server) showSlope(w http.ResponseWriter, r *http.Request, c *call, b st
 	}
 	result, err := s.Pool.DeriveFrom(r.Context(), c.person.ID, s.work(r.Context(), c, b.ID, b.HeadID, survey.Tool{Name: survey.ToolSlope, Args: args, Via: "browser"}, false))
 	if err != nil {
-		return refusal(err)
+		return refusalOfGround(err)
 	}
 	d := slopeData{Building: b, Saved: r.URL.Query().Get("saved") != "", Today: time.Now().UTC().Format(time.DateOnly)}
 	if err := json.Unmarshal(result.Answer, &d.SlopePage); err != nil {
@@ -132,8 +141,8 @@ func (s *Server) showSlope(w http.ResponseWriter, r *http.Request, c *call, b st
 		}
 		if e.Height != nil {
 			x.Text = t("slope.step_height", "n", decimal(c.language, *e.Height/10))
-			if low, high := slices.Min(e.Ends), slices.Max(e.Ends); high-low >= 10 { // 1 cm
-				x.Text = t("slope.step_heights", "from", decimal(c.language, low/10), "to", decimal(c.language, high/10))
+			if a, b := e.Ends[0], e.Ends[1]; math.Abs(a.Height-b.Height) >= 10 { // 1 cm
+				x.Text = t("slope.step_heights", "n", decimal(c.language, a.Height/10), "at", a.Point, "other", decimal(c.language, b.Height/10), "end", b.Point)
 			}
 		}
 		d.Steps = append(d.Steps, x)

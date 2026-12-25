@@ -2,6 +2,7 @@ package plot_test
 
 import (
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/layer87-labs/nosquare/geometry"
@@ -114,5 +115,69 @@ elements:
 	measure("p-side", -8000, 1500, "p-ground-x4")
 	if p := points()["p-side"]; p.Two || !p.Determined || plane.Dist(*p.At, right) > 100 {
 		t.Errorf("a third distance settles it: %+v", p)
+	}
+}
+
+// Threat: a point that a guess has put on one of two sides is said to have only one place, because what it was measured from
+// comes later in the file.
+func TestAGuessedPointWithTwoMeasurementsMayLieElsewhere(t *testing.T) {
+	type p2 = geometry.Point2
+	at := map[string]p2{"p-f1": {-6000, -9000}, "p-f2": {16000, -9000}, "p-s2": {14500, -6500}}
+	_, r := houses.Example(t, "detached-house").Derive()
+	for _, p := range r.Geometry.Points {
+		if strings.HasPrefix(p.ID, "p-ground-x") {
+			at[strings.TrimPrefix(p.ID, "p-ground-x")] = p2{*p.X, *p.Y}
+		}
+	}
+	for name, x := range map[string]struct {
+		truth, guess p2
+		from         []string
+		third, on    string
+	}{
+		"a guessed corner of the plot": {p2{-6000, 3500}, p2{-6000, -6000}, []string{"1", "p-s2"}, "4", ""},
+		"a post in a fence":            {p2{3000, -9000}, p2{-2500, -9000}, []string{"1"}, "2", `, on: ["p-f1", "p-f2"]`},
+		"from two points on the plot":  {p2{3000, -14000}, p2{3000, -6000}, []string{"p-f1", "p-f2"}, "1", ""},
+	} {
+		for _, last := range []bool{false, true} {
+			for _, settled := range []bool{false, true} {
+				h := houses.Example(t, "detached-house")
+				ours, others := `  - {id: "p-q", kind: "site"`+x.on+"}\n", ""
+				distance := func(from, to string, truth p2) {
+					id := from
+					if len(id) == 1 {
+						id = "p-ground-x" + id
+					}
+					h.Add(houses.Row{"kind": "distance", "from": id, "to": to, "value": math.Round(plane.Dist(at[from], truth)), "sigma": 20, "source": "survey"})
+				}
+				for _, id := range []string{"p-f1", "p-f2", "p-s2"} {
+					others += `  - {id: "` + id + "\", kind: \"site\"}\n"
+					for _, corner := range []string{"1", "2", "3"} {
+						distance(corner, id, at[id])
+					}
+				}
+				if last {
+					h.Edit("model/plot.yaml", "elements:\n", others+ours+"elements:\n")
+				} else {
+					h.Edit("model/plot.yaml", "elements:\n", ours+others+"elements:\n")
+				}
+				for _, from := range x.from {
+					distance(from, "p-q", x.truth)
+				}
+				distance(x.from[0], "p-q", x.truth) // the same once more settles nothing
+				if settled {
+					distance(x.third, "p-q", x.truth)
+				}
+				h.Add(houses.Row{"kind": "offset", "at": "p-q", "chord": []string{"p-ground-x1", "p-ground-x2"}, "along": x.guess[0], "value": x.guess[1], "sigma": 1000, "source": "assumption"})
+				b, r := h.Derive()
+				for _, p := range plot.Points(b, r) {
+					if p.ID == "p-q" && (p.At == nil || (p.Two || p.Perhaps) == settled || p.Two && p.Perhaps) {
+						t.Errorf("%s, listed last %v, third distance %v: %+v", name, last, settled, p)
+					}
+					if p.ID != "p-q" && p.Perhaps {
+						t.Errorf("nobody has estimated %s", p.ID)
+					}
+				}
+			}
+		}
 	}
 }

@@ -28,7 +28,7 @@ func (s *Server) askDay(w http.ResponseWriter, r *http.Request, c *call, b store
 	}
 	result, err := s.Pool.DeriveFrom(r.Context(), c.person.ID, s.work(r.Context(), c, b.ID, b.HeadID, survey.Tool{Name: survey.ToolSlopeDay, Args: args, Language: c.language}, false))
 	if err != nil {
-		return false, refusal(err)
+		return false, refusalOfGround(err)
 	}
 	var values plot.DayValues
 	if err := json.Unmarshal(result.Answer, &values); err != nil {

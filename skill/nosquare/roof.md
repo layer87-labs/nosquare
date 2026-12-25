@@ -33,7 +33,9 @@ For a hipped roof with steeper or flatter short sides, a dormer, a half-hipped r
    their pitch or how long the ridge is. If one of them is missing, ask; do not take a usual one.
 3. Work out each corner. With the pitch of a short side the ridge begins at its eaves plus the rise divided by the tangent of
    that pitch, measured level. With an overhang the corners lie outside the wall, and lower than the height at
-   the wall: by the overhang times the tangent of the pitch. Tell the person which corners you computed and from what.
+   the wall: by the overhang times the tangent of the pitch. With different pitches, the same overhang and level eaves
+   do not fit together: ask for the overhang of the short sides, or for the height of the eaves at the edge of the roof. Tell
+   the person which corners you computed and from what.
 4. `operations`: `add` a `point` for each corner (`in`: the storey below the roof, `kind: "roof"`). Then `add` one `element`
    of type `core:roof` with `planes`: a side each, with an `id` and its `points` in order around it. Sides that meet name the
    same points: a hipped roof has six, two sides with four points and two with three. A dormer is more planes with points of

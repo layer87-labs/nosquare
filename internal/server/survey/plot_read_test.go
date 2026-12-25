@@ -330,6 +330,15 @@ func TestABoundaryIsSetSeenAndRead(t *testing.T) {
 		t.Errorf("a boundary that crosses itself: %v", err)
 	}
 
+	stranger := edits(`{"op":"set","kind":"plot","values":{"boundary":["p-s1","G9","p-s3"]}}`)
+	if _, err := p.Derive(t.Context(), "ada", Input{Files: files, Tool: &stranger}); err == nil || !strings.Contains(err.Error(), "there is no point G9. Take the letter") {
+		t.Errorf("a letter that nobody has given: %v", err)
+	}
+	fresh := edits(`{"op":"add","kind":"point","in":"plot","values":{"id":"p-new","kind":"site","label":"G9"}},{"op":"set","kind":"plot","values":{"boundary":["p-s1","G9","S3"]}}`)
+	if answer, _ := asked(t, p, files, fresh); !strings.Contains(fmt.Sprint(answer["remarks"]), "along p-s1, p-new, p-s3 and back") {
+		t.Errorf("the letter of a point of the same call: %v", answer["remarks"])
+	}
+
 	set := edits(`{"op":"set","kind":"plot","values":{"name":"Slope","boundary":["p-s1","S2","s3","p-s4"]}}`)
 	set.Confirmed = true
 	preview, r := asked(t, p, files, set)
@@ -477,6 +486,17 @@ points:
 			t.Errorf("it hangs on a point with two places: %v", o)
 		}
 	}
+	// so does one where the second place went unnoticed, as in a fence whose points come later in the file
+	hidden := maps.Clone(files)
+	hidden["model/plot.yaml"] = []byte("plot: {id: \"plot-front\"}\npoints:\n  - {id: \"p-q\", kind: \"site\", on: [\"p-w1\", \"p-w2\"]}\n  - {id: \"p-w1\", kind: \"site\"}\n  - {id: \"p-w2\", kind: \"site\"}\n")
+	hidden["observations/front.jsonl"] = []byte(`{"id":"o-w-1","kind":"coordinate","at":"p-w1","value":[-6000,-9000],"sigma":20,"source":"survey"}
+{"id":"o-w-2","kind":"coordinate","at":"p-w2","value":[16000,-9000],"sigma":20,"source":"survey"}
+{"id":"o-w-3","kind":"distance","from":"p-ground-x1","to":"p-q","value":9487,"sigma":20,"source":"survey"}
+{"id":"o-w-4","kind":"offset","at":"p-q","chord":["p-ground-x1","p-ground-x2"],"along":-2500,"value":-9000,"sigma":1000,"source":"assumption"}
+`)
+	expect(t, read(t, p, hidden, `{"part":"object","id":"p-q"}`), "plot.points.0.id", "p-q", "plot.points.0.place_not_determined", true)
+	hidden["observations/front.jsonl"] = append(hidden["observations/front.jsonl"], `{"id":"o-w-5","kind":"distance","from":"p-ground-x2","to":"p-q","value":9274,"sigma":20,"source":"survey"}`+"\n"...)
+	expect(t, read(t, p, hidden, `{"part":"object","id":"p-q"}`), "plot.points.0.place_not_determined", nil)
 	// an estimate that picks one of two places settles nothing, and both ways of reading say so
 	picked := slices.IndexFunc(answer["objects"].([]any), func(o any) bool { return pick(o, "id") == "p-picked" })
 	expect(t, answer["objects"].([]any)[picked].(map[string]any), "two_places_possible", true, "place_not_determined", true)

@@ -192,9 +192,12 @@ func (j *job) edit(ctx context.Context, now *state) (*Result, error) {
 			err = e.saveTemplate(s.ID, s.Values)
 		default:
 			if s.Op == "set" && s.Kind == "plot" {
-				s.Values = byName(now, s.Values)
+				s.Values, err = e.byName(now, s.Values)
 			}
-			if err = e.step(s); err == nil && s.Op == "set" && s.Kind == "plot" {
+			if err == nil {
+				err = e.step(s)
+			}
+			if err == nil && s.Op == "set" && s.Kind == "plot" {
 				c.Remarks = append(c.Remarks, e.around(boundaryOf(now.b))...)
 			}
 		}
@@ -1038,7 +1041,7 @@ func (j *job) overview(now *state, args ReadArgs) (*Result, error) {
 		for _, e := range now.b.Plot.Elements {
 			all = append(all, listed{Kind: "element", brief: brief{ID: e.ID, Name: name(e.Named), Type: e.Type, Area: area[e.ID]}})
 		}
-		places := spotsOf(now.result)
+		places := spotsOf(now)
 		for _, p := range now.b.Plot.Points { // where a line outside may run
 			label := ""
 			if p.Label != nil {

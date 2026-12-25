@@ -3,6 +3,7 @@ package web_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -52,6 +53,24 @@ func TestPagesOfABuildingThatIsTooLargeNameTheWayBack(t *testing.T) {
 	for _, path := range []string{todo, "/buildings/" + house + "/sheets", "/buildings/" + house + "/ground", "/buildings/" + house + "/quantities"} {
 		if a := page(ada, path); a.Status != http.StatusUnprocessableEntity || !strings.Contains(a.Body, own) || !strings.Contains(a.Body, link) {
 			t.Errorf("%s: %d %s", path, a.Status, a.Body)
+		}
+	}
+	// what the page for the ground shows before it is stored
+	head := field(t, ada.api("GET", "/buildings/"+house, nil), "head")
+	for name, values := range map[string][]string{
+		"a guessed boundary":  {"do", "rough", "area_m2", "400", "width", "16", "street", "5", "wall", "A,B"},
+		"a bank":              {"do", "step", "kind", "bank", "from", "p-ground-x1", "to", "p-ground-x2", "side", "house", "edge", "lower", "source", "survey", "pitch", "50 %", "away", "4m"},
+		"the day of the work": {"do", "built", "area", "e-path", "day", "2026-12-01"},
+	} {
+		form := url.Values{"head": {head}}
+		for k := 0; k < len(values); k += 2 {
+			form.Set(values[k], values[k+1])
+		}
+		r, _ := http.NewRequest("POST", small.URL+"/buildings/"+house+"/ground", strings.NewReader(form.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.Header.Set("Origin", small.URL)
+		if a := ada.do(r); a.Status != http.StatusUnprocessableEntity || !strings.Contains(a.Body, own) || !strings.Contains(a.Body, link) {
+			t.Errorf("%s: %d %s", name, a.Status, words(a.Body))
 		}
 	}
 	ada.post("/language", "language", "de")

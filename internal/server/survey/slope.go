@@ -84,7 +84,13 @@ type SlopeEdge struct {
 	Level  bool           `json:"level,omitempty"`  // a garden wall with the same ground on both sides
 	Denied bool           `json:"denied,omitempty"` // that is said, but measured heights differ
 	Height *float64       `json:"height,omitempty"` // halfway along
-	Ends   []float64      `json:"ends,omitempty"`   // the height at both ends of the top
+	Ends   []SlopeEnd     `json:"ends,omitempty"`   // both ends of the top
+}
+
+// SlopeEnd is the height of a bank or wall at one end of its top.
+type SlopeEnd struct {
+	Point  string  `json:"point"` // its label
+	Height float64 `json:"height"`
 }
 
 // SlopeFlight is a flight of steps outside.
@@ -241,8 +247,9 @@ func (j *job) slopePage(now *state) (*Result, error) {
 		e.Denied = e.Level && !counts
 		if height != nil {
 			e.Height = height.Value
-			for _, end := range geometry.Drops(top, foot) {
-				e.Ends = append(e.Ends, math.Round(end.Height))
+			drops := geometry.Drops(top, foot)
+			for i, id := range []string{entry.Line[0], entry.Line[len(entry.Line)-1]} {
+				e.Ends = append(e.Ends, SlopeEnd{harmlessText(places.Label(id)), math.Round(drops[i].Height)})
 			}
 		}
 		page.Steps = append(page.Steps, e)

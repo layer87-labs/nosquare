@@ -19,6 +19,7 @@ type Survey struct {
 	Determined bool             `json:"determined"`
 	Two        bool             `json:"two"`       // two places fit, here or at a point from which this one was measured
 	Other      *geometry.Point2 `json:"other"`     // the other place, where two distances leave two and an estimate has picked one
+	Perhaps    bool             `json:"perhaps"`   // a second place may fit and only an estimate has picked this one
 	Estimated  bool             `json:"estimated"` // without what was estimated it has no place
 	Checked    bool             `json:"checked"`   // there is more than its place needs, so a mistake would show
 	Level      bool             `json:"level"`     // the height of the terrain was measured here
@@ -70,6 +71,7 @@ func Points(b *building.Building, r *geometry.Result) []Survey {
 			s.At, s.Determined = &here, x.Determined
 			s.Two = !s.Determined && two[p.ID]
 			s.Estimated = !s.Two && !held[p.ID]
+			s.Perhaps = !s.Two && !s.Estimated && PerhapsTwo(b.Plot, p.ID)
 			if s.Two {
 				s.Other = mirrored(b.Plot, p.ID, here, at)
 			}
@@ -85,6 +87,39 @@ func Points(b *building.Building, r *geometry.Result) []Survey {
 		out = append(out, s)
 	}
 	return out
+}
+
+// PerhapsTwo reports whether a second place may fit the measurements of a point that somebody has estimated as well: it is
+// held by at most two of them, and one is a distance. That holds in whatever order points and measurements were entered.
+func PerhapsTwo(p *building.Plot, id string) bool {
+	estimate, distance := false, false
+	held := map[string]int{}
+	for _, x := range p.Points {
+		if x.ID == id && len(x.On) == 2 {
+			held["on"] = 1
+		}
+	}
+	for _, o := range p.Observations {
+		places, conditions := o.Mentioned(), conditionsOf(o)
+		if conditions == 0 || !slices.Contains(places, id) {
+			continue
+		}
+		if guessedAt(o) {
+			estimate = estimate || o.Kind == observation.Distance || o.At == id
+			continue
+		}
+		if o.Kind != observation.Distance && o.At != id { // tells where the other one is
+			continue
+		}
+		distance = distance || o.Kind == observation.Distance
+		key := string(o.Kind) + "|" + strings.Join(slices.Sorted(slices.Values(places)), "|") // twice the same counts once
+		held[key] = max(held[key], conditions)
+	}
+	sum := 0
+	for _, n := range held {
+		sum += n
+	}
+	return estimate && distance && sum <= 2
 }
 
 // mirrored is the other place of a point that two measured distances and an estimate hold.

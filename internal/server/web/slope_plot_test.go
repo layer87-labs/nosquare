@@ -246,7 +246,7 @@ func TestAnUnevenBankBeforeTheBoundary(t *testing.T) {
 	}
 	path := "/buildings/" + field(t, a, "building") + "/ground"
 	page := ada.get(path).Body
-	if !strings.Contains(page, "130 cm at one end and 200 cm at the other") {
+	if !strings.Contains(page, "200 cm at P6, 130 cm at P5") {
 		t.Error("one height is given for a bank that has two")
 	}
 	head := regexp.MustCompile(`name="head" value="([^"]+)"`).FindStringSubmatch(page)[1]

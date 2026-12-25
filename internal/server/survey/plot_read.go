@@ -18,7 +18,7 @@ const (
 	spotRemark = "x and y in mm from the origin of the plan. place_sigma_mm is the standard deviation of x and of y, each by itself, " +
 		"computed from all measurements and the points they start from: the point probably lies within that in two of three cases. " +
 		"It is not the sigma that was entered with one value; several values together make it smaller. Once something was measured to a point, it can mean 1000 or much more from about 600 on. " +
-		"two_places_possible: two places fit the measurements, and one of them is shown, the one nearer to an estimate if there is one; or it hangs on such a point. One more distance tells which. place_not_determined: the measurements do not settle the place, for that or another reason; do not call it certain, however small place_sigma_mm is. " +
+		"two_places_possible: two places fit the measurements, and one of them is shown, the one nearer to an estimate if there is one; or it hangs on such a point. One more distance tells which. place_not_determined: the measurements do not settle the place, for that or another reason. If somebody has estimated the point and at most two measurements hold it, perhaps a second place fits them as well: the one that fits the estimate is shown, and a third distance tells which; do not call it certain, however small place_sigma_mm is. " +
 		"ground_mm is the height of the ground above the floor from which heights count, only where it was measured. Everything here is an estimate."
 	areaWithoutHouse = "seen from above, without the house and without what lies on top of it, as in geometry.json; outline_m2 is the whole outline"
 	areaCovered      = "nothing of it is left: the house and what lies on top cover it, and something removed or planned counts there too; outline_m2 is the whole outline"
@@ -44,10 +44,12 @@ type Spot struct {
 type spots struct {
 	points    map[string]*geometry.Point
 	ambiguous map[string]bool
+	plot      *building.Plot
 }
 
-func spotsOf(r *geometry.Result) spots {
-	s := spots{map[string]*geometry.Point{}, map[string]bool{}}
+func spotsOf(now *state) spots {
+	r := now.result
+	s := spots{map[string]*geometry.Point{}, map[string]bool{}, now.b.Plot}
 	for _, p := range r.Geometry.Points {
 		s.points[p.ID] = p
 	}
@@ -64,7 +66,7 @@ func (s spots) of(id string) Spot {
 	if p == nil || p.X == nil || p.Y == nil {
 		return Spot{Unplaced: true}
 	}
-	spot := Spot{At: &geometry.Point2{*p.X, *p.Y}, Sigma: p.SigmaXY, Source: p.Provenance, Ambiguous: s.ambiguous[id], Loose: !p.Determined}
+	spot := Spot{At: &geometry.Point2{*p.X, *p.Y}, Sigma: p.SigmaXY, Source: p.Provenance, Ambiguous: s.ambiguous[id], Loose: !p.Determined || s.plot != nil && plot.PerhapsTwo(s.plot, id)}
 	if h := p.Ground; h != nil {
 		spot.Ground, spot.GroundSigma, spot.GroundSource = h.Value, h.Sigma, h.Provenance
 	}
@@ -143,7 +145,7 @@ func plotShape(now *state, id string) *PlotShape {
 	if b.Plot == nil {
 		return nil
 	}
-	r := &plotReader{now: now, spots: spotsOf(now.result), names: plot.NewPlaces(now.result.Geometry),
+	r := &plotReader{now: now, spots: spotsOf(now), names: plot.NewPlaces(now.result.Geometry),
 		out: &PlotShape{Points: []EdgeSpot{}, Unknown: map[string]string{}, Remark: spotRemark}}
 	if slices.ContainsFunc(b.Plot.Points, func(p *building.Point) bool { return p.ID == id }) {
 		r.edge("", id)
@@ -426,7 +428,7 @@ type PlotEdge struct {
 
 // unplaced are the points of the boundary without a place.
 func unplaced(now *state) (ids []string) {
-	places := spotsOf(now.result)
+	places := spotsOf(now)
 	for _, id := range boundaryOf(now.b) {
 		if places.of(id).Unplaced {
 			ids = append(ids, id)

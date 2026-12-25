@@ -1076,6 +1076,7 @@
 "a distance is between two points": "ein Abstand liegt zwischen zwei Punkten"
 "a distance is longer than 0": "ein Abstand ist größer als 0"
 "two points are called this; give the id": "zwei Punkte heißen so; gib die id an"
+"there is no point %s. Take the letter from the sheet of the plot, or the id. A new point has to be added before the boundary": "es gibt keinen Punkt %s. Nimm den Buchstaben vom Messblatt des Grundstücks oder die Kennung. Ein neuer Punkt muss vor der Grenze angelegt werden"
 "there is no such point or corner on the plot": "diesen Punkt oder diese Ecke gibt es auf dem Grundstück nicht"
 "is a point and a length, e.g. A=7.26m": "ist ein Punkt und eine Länge, z. B. A=7.26m"
 "the name of the point is missing, e.g. S1": "der Name des Punkts fehlt, z. B. S1"
@@ -1857,3 +1858,4 @@
 "%s, replaced since": "%s, inzwischen ersetzt"
 "%s: two places fit the measurements, %s and %s (in m). The first one is shown, because it is nearer to the estimate. A third distance tells which": "%s: zwei Orte passen zu den Maßen, %s und %s (in m). Gezeigt wird der erste, weil er näher an der Schätzung liegt. Ein dritter Abstand klärt es"
 "a name is one line and not blank": "ein Name ist eine Zeile und nicht leer"
+"%s: perhaps a second place fits the measurements as well. The one that fits your estimate is shown. A third distance tells which": "%s: vielleicht passt noch ein zweiter Ort zu den Maßen. Gezeigt wird der, der zu deiner Schätzung passt. Ein dritter Abstand klärt es"

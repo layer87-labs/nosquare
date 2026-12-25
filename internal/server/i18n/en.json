@@ -1362,7 +1362,7 @@
   "slope.fall_wanted": "is to fall by {n} % from {from} to {to}",
   "slope.fall_unknown": "Fall unknown. It needs the height of at least three corners that lie in one plane.",
   "slope.step_height": "{n} cm from top to foot",
-  "slope.step_heights": "{from} cm at one end and {to} cm at the other, from top to foot",
+  "slope.step_heights": "{n} cm at {at}, {other} cm at {end}, from top to foot",
   "slope.step_unknown": "The heights are missing.",
   "slope.message_level": "Ground on both sides of a garden wall",
   "slope.say_level": "Yes, as high on both sides",

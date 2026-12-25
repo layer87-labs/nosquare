@@ -120,29 +120,44 @@ func roughRemarks(p *plot.Proposal) []string {
 	return remarks
 }
 
-// byName takes the letters of the sheet of the plot for the points of a boundary too, as rough_plot does. A name that is not
-// there yet can be the id of a point of the same call.
-func byName(now *state, values json.RawMessage) json.RawMessage {
+// byName takes the letters of the sheet of the plot for the points of a boundary too, as rough_plot does, also those of
+// points that an earlier step has added.
+func (e *editor) byName(now *state, values json.RawMessage) (json.RawMessage, error) {
 	var all map[string]json.RawMessage
 	var boundary []string
 	if json.Unmarshal(values, &all) != nil || json.Unmarshal(all["boundary"], &boundary) != nil || boundary == nil {
-		return values
+		return values, nil
+	}
+	_, root, err := e.plotFile("plot")
+	if err != nil {
+		return nil, err
 	}
 	places := plot.NewPlaces(now.result.Geometry)
-	for i, name := range boundary {
-		if id, err := places.Find(name); err == nil {
-			boundary[i] = id
+	if points := root.Get("points"); points != nil {
+		for _, x := range points.Items {
+			id := text(x, "id")
+			places.Name(id, id)
+			if label := text(x, "label"); label != "" {
+				places.Name(label, id)
+			}
 		}
+	}
+	for i, name := range boundary {
+		if !places.Has(name) {
+			return nil, fault.New(fault.Ref, "boundary", "there is no point %s. Take the letter from the sheet of the plot, or the id. A new point has to be added before the boundary", name)
+		}
+		id, err := places.Find(name)
+		if err != nil {
+			return nil, err
+		}
+		boundary[i] = id
 	}
 	points, err := json.Marshal(boundary)
 	if err != nil {
-		return values
+		return nil, err
 	}
 	all["boundary"] = points
-	if changed, err := json.Marshal(all); err == nil {
-		return changed
-	}
-	return values
+	return json.Marshal(all)
 }
 
 // setPlot changes what describes the plot as a whole. A merge patch takes nothing else into the file.

@@ -157,7 +157,8 @@ type errorData struct {
 func (s *Server) wayBack(r *http.Request, c *call, p *Problem) errorData {
 	data := errorData{Problem: p}
 	id := r.PathValue("building")
-	if r.Method != http.MethodGet || !store.IsID(id) || !slices.Contains([]string{string(fault.Limit), "E_DERIVE_MEMORY", "E_DERIVE_TIMEOUT"}, p.Code) {
+	looks := r.Method == http.MethodGet || r.Pattern == "POST /buildings/{building}/ground" // its previews store nothing
+	if !looks || !store.IsID(id) || !slices.Contains([]string{string(fault.Limit), "E_DERIVE_MEMORY", "E_DERIVE_TIMEOUT"}, p.Code) {
 		return data
 	}
 	_ = s.Store.As(r.Context(), c.actor, func(tx *store.Tx) error { // without an answer the page only says less

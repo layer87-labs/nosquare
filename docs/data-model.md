@@ -583,7 +583,7 @@ An element has exactly one of three shapes: `outline` (lawn, bed, meadow, terrac
 
 | Observation | Measured outside |
 |---|---|
-| `distance` | tape or laser from two or more house corners, stones or other points. Two distances leave two places, one on either side; the one outside the house is taken, and `check` asks for a third distance where both are possible; until then the point, and what is measured from it, counts as not determined |
+| `distance` | tape or laser from two or more house corners, stones or other points. Two distances leave two places, one on either side; the one outside the house is taken, and `check` asks for a third distance where both are possible; until then the point, and what is measured from it, counts as not determined. When somebody has estimated the point as well, the place that fits the estimate is shown, and `nosquare plot list` says that a second one may fit until there is a third distance |
 | `offset` with `along` | along the line of a wall and square to it: `chord: [a, b]`, `along` from `a` towards `b`, `value` to the left of it. Seen from outside, with the outside ring running counter-clockwise, the garden is to the right: negative |
 | `level_transfer` | height difference of the terrain between two points, or from a storey (its finished floor) to a point |
 | `coordinate`, `angle`, `constraint` | as inside |

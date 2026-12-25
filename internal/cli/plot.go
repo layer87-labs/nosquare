@@ -97,6 +97,8 @@ func (a *app) plotPoint(p plot.Survey) string {
 		return a.t("%s: no place yet, measure from two or better three points", p.Name)
 	case p.Estimated:
 		return a.t("%s: the place is estimated, about ± %s; distances measured from two or better three corners of the house make it exact", p.Name, metres(p.Sigma))
+	case p.Perhaps:
+		return a.t("%s: perhaps a second place fits the measurements as well. The one that fits your estimate is shown. A third distance tells which", p.Name)
 	case !p.Determined && !p.Two:
 		return a.t("%s: there is only one place, but it is not exact, about ± %s; one more distance from a corner of the house helps", p.Name, metres(p.Sigma))
 	case p.Two && p.Other != nil:

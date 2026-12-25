@@ -1362,7 +1362,7 @@
   "slope.fall_wanted": "soll um {n} % fallen, von {from} nach {to}",
   "slope.fall_unknown": "Gefälle unbekannt. Dafür braucht es die Höhe von mindestens drei Ecken, die in einer Ebene liegen.",
   "slope.step_height": "{n} cm von oben bis zum Fuß",
-  "slope.step_heights": "{from} cm am einen und {to} cm am anderen Ende, von oben bis zum Fuß",
+  "slope.step_heights": "{n} cm bei {at}, {other} cm bei {end}, von oben bis zum Fuß",
   "slope.step_unknown": "Die Höhen fehlen.",
   "slope.message_level": "Boden auf beiden Seiten einer Gartenmauer",
   "slope.say_level": "Ja, auf beiden Seiten gleich",
