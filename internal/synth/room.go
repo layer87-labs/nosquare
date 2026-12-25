@@ -19,7 +19,9 @@ type Blame struct {
 	Among   int
 	First   bool // it is the one to measure again first
 	Second  bool // it is the one after that
-	Guessed bool // a slip was named for the first one
+	Guess   Guess
+	Guessed bool // a slip was named for the first one, and with it the value that was meant
+	Point   bool // it was said that one end was held at the neighbouring point
 	Right   bool // and it leads to the right value
 }
 
@@ -72,7 +74,9 @@ func Room(ctx context.Context, seed uint64, askew float64) (*Blame, error) {
 			}
 			first := c.Suspects[c.First()]
 			b.Noticed, b.Among, b.First, b.Second = true, len(c.Suspects), i == c.First(), likelier == 1
-			b.Guessed = first.Slip != nil
+			b.Guess = guessed(s, p.Equations[wrong].ID)
+			b.Point = first.Slip != nil && first.Slip.Kind == solve.Point
+			b.Guessed = first.Slip != nil && !b.Point
 			b.Right = b.Guessed && b.First && math.Abs(first.Slip.Value-right) < 5
 			return b, nil
 		}
