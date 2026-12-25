@@ -642,6 +642,14 @@ func (d buildingData) Full() string {
 	return address
 }
 
+// Walls is the address of the drawing with the walls of a room, but for its id. Drawings are of the present state only.
+func (d buildingData) Walls() string {
+	if !d.Head {
+		return ""
+	}
+	return "/buildings/" + d.Building.ID + "/drawings/pdf?type=" + survey.WallsOfRoom + "&room="
+}
+
 // viewPage is the viewer alone, over the whole window.
 func (s *Server) viewPage(w http.ResponseWriter, r *http.Request, c *call) error {
 	data, err := s.buildingData(r, c)

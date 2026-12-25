@@ -53,6 +53,9 @@ func plannedListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string)
 			if len(f.KeptFree) > 0 {
 				text += ", " + a.t("around %s", strings.Join(f.KeptFree, ", "))
 			}
+			if f.TooMany {
+				text = fmt.Sprintf("%s  %s: ", f.ID, f.Where) + a.t("no panels, because the building has more than the program can lay")
+			}
 			lines = append(lines, text)
 			for _, row := range slices.Backward(f.Rows) {
 				lines = append(lines, "    "+a.t("row %d: columns %s", row.Row, strings.Trim(fmt.Sprint(row.Columns), "[]")))

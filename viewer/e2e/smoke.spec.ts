@@ -399,6 +399,21 @@ test('a tap chooses a place on the plot, not in the house', async ({ page }) => 
   expect(problems).toEqual([]);
 });
 
+test('the card of a room leads to the drawing of its walls', async ({ page }) => {
+  await open(page, '/?building=detached-house&lang=en#sel=r-kitchen');
+  const link = page.getByRole('complementary', { name: 'Details' }).getByRole('link', { name: 'Walls as a drawing (PDF)' });
+  await expect(page.getByRole('complementary', { name: 'Details' })).toContainText('Kitchen');
+  await expect(link).toHaveCount(0); // only where there is something that draws it
+  await page.evaluate(() => {
+    const v = document.querySelector('nosquare-viewer')!;
+    v.setAttribute('walls-href', '/drawing?type=room&room=');
+    v.view = 'sel=r-utility';
+  });
+  await expect(link).toHaveAttribute('href', '/drawing?type=room&room=r-utility');
+  await page.evaluate(() => { document.querySelector('nosquare-viewer')!.view = 'sel=op-kitchen-south'; });
+  await expect(link).toHaveCount(0);
+});
+
 test('planned solar panels say what shade takes', async ({ page }) => {
   const answers: Record<string, object> = {
     found: { fields: [{ id: 'e-solar-1', lost: 0.12, good: 24, shaded: [{ row: 2, column: 1, lost: 0.26 }] }], note: '' },

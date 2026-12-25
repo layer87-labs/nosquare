@@ -47,5 +47,14 @@
     <label class="tick"><input type="checkbox" name="planned" value="on"><span>{{.T "drawings.planned"}}</span></label>
     <div class="pair"><button class="btn">{{.T "drawings.download"}}</button></div>
   </form>
+</section>
+<section class="card" id="walls">
+  <h2>{{.T "drawing.room"}}</h2>
+  <p class="muted">{{.T "walls.about"}}</p>
+  <form method="get" action="/buildings/{{$b.ID}}/drawings/pdf" class="stack"><input type="hidden" name="type" value="room">
+    <label>{{.T "walls.room"}} <select name="room" required><option value="">{{.T "boards.choose"}}</option>{{range .Data.Storeys}}{{if .Rooms}}<optgroup label="{{.Name}}">{{range .Rooms}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</optgroup>{{end}}{{end}}</select></label>
+    <div class="notice"><p>{{.T "walls.detector"}}</p></div>
+    <div class="pair"><button class="btn">{{.T "drawings.download"}}</button></div>
+  </form>
 </section>{{end}}
 </div>{{end}}

@@ -3,6 +3,7 @@ package survey
 import (
 	"math"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/layer87-labs/nosquare/building"
@@ -99,5 +100,14 @@ func TestAPlannedLineOnAStoreyWithoutAHeight(t *testing.T) {
 	}
 	if !slices.Equal(on, []string{"s-attic"}) {
 		t.Errorf("the planned cable runs on %v", on)
+	}
+}
+
+// A mark for the direction of writing in a name would show "4 panels instead of 12" the other way round.
+func TestCostsKeepTheirDirection(t *testing.T) {
+	losses := []planning.Loss{{ID: "e-a", Name: "\u202ea", Before: 12, After: 4}, {ID: "e-b", Name: "b\u2067", Before: 3, TooMany: true}}
+	err := costs(losses, []planning.Field{{ID: "e-a", Name: "\u202eRow\u2066", Where: "faces south"}}, "en")
+	if got := err.Error(); strings.ContainsAny(got, "\u202e\u2066\u2067") || !strings.Contains(got, "Row · faces south: 4 panels instead of 12") || !strings.Contains(got, "b: no panels any more, 3 before") {
+		t.Errorf("%q", got)
 	}
 }

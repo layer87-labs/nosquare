@@ -153,24 +153,36 @@ func (s *Server) sendDrawing(w http.ResponseWriter, r *http.Request, c *call) er
 		return err
 	}
 	q := r.URL.Query()
-	drawing := survey.DrawArgs{Type: q.Get("type"), Storey: q.Get("storey"), Furniture: q.Get("furniture") == "on", Plot: q.Get("plot") == "on", Planned: q.Get("planned") == "on"}.Known()
-	document, err := s.draw(r.Context(), c, b.ID, b.HeadID, drawing)
+	drawing := survey.DrawArgs{Type: q.Get("type"), Room: q.Get("room"), Storey: q.Get("storey"), Furniture: q.Get("furniture") == "on", Plot: q.Get("plot") == "on", Planned: q.Get("planned") == "on"}.Known()
+	a, document, err := s.draw(r.Context(), c, b.ID, b.HeadID, drawing)
+	if drawing.Type == survey.WallsOfRoom {
+		switch fault.CodeOf(err) {
+		case fault.Empty:
+			return &Problem{Status: http.StatusUnprocessableEntity, Code: "E_ROOM_UNMEASURED"}
+		case fault.Ref, fault.Usage:
+			return &Problem{Status: http.StatusUnprocessableEntity, Code: "E_ROOM_UNKNOWN"}
+		}
+	}
 	if err != nil {
 		return onPaper(err)
 	}
-	return s.sendPDF(w, r, c, i18n.T(c.language, "drawing."+drawing.Type)+"-"+fileName(b.Name), document)
+	name := i18n.T(c.language, "drawing."+drawing.Type) + "-"
+	if a.Room != "" {
+		name += fileName(a.Room) + "-"
+	}
+	return s.sendPDF(w, r, c, name+fileName(b.Name), document)
 }
 
-func (s *Server) draw(ctx context.Context, c *call, building, version string, args survey.DrawArgs) ([]byte, error) {
+func (s *Server) draw(ctx context.Context, c *call, building, version string, args survey.DrawArgs) (a survey.DrawingAnswer, document []byte, err error) {
 	data, err := json.Marshal(args)
 	if err != nil {
-		return nil, err
+		return a, nil, err
 	}
 	result, err := s.Pool.DeriveFrom(ctx, c.person.ID, s.work(ctx, c, building, version, survey.Tool{Name: survey.ToolDraw, Args: data}, false))
 	if err != nil {
-		return nil, err
+		return a, nil, err
 	}
-	return result.Document, nil
+	return a, result.Document, json.Unmarshal(result.Answer, &a)
 }
 
 func (s *Server) sendPDF(w http.ResponseWriter, r *http.Request, c *call, name string, document []byte) error {
@@ -234,7 +246,7 @@ func (m *client) drawingLink(in drawingArgs) (a paperAnswer, err error) {
 		return a, err
 	}
 	in.DrawArgs = in.Known()
-	if _, err := m.s.draw(m.r.Context(), m.c, b.ID, head.ID, in.DrawArgs); err != nil {
+	if _, _, err := m.s.draw(m.r.Context(), m.c, b.ID, head.ID, in.DrawArgs); err != nil {
 		return a, err
 	}
 	q := url.Values{"type": {in.Type}}
@@ -244,10 +256,18 @@ func (m *client) drawingLink(in drawingArgs) (a paperAnswer, err error) {
 	if in.Furniture {
 		q.Set("furniture", "on")
 	}
+	if in.Plot {
+		q.Set("plot", "on")
+	}
 	if in.Planned {
 		q.Set("planned", "on")
 	}
-	return paperAnswer{Building: buildingRef{b.ID, b.Name}, Link: m.s.page(b.ID, "/drawings/pdf", q), Remark: "Drawn from the present state whenever it is opened. Print at 100 %."}, nil
+	remark := "Drawn from the present state whenever it is opened. Print at 100 %."
+	if in.Type == survey.WallsOfRoom {
+		q.Set("room", in.Room)
+		remark += " It has only the lines that somebody has seen and recorded. Tell the person to check with a detector before drilling, also where nothing is drawn."
+	}
+	return paperAnswer{Building: buildingRef{b.ID, b.Name}, Link: m.s.page(b.ID, "/drawings/pdf", q), Remark: remark}, nil
 }
 
 func (s *Server) page(building, path string, q url.Values) string {

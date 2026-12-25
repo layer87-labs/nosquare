@@ -62,3 +62,49 @@ func TestPlanSaysInJSONWhichFieldLosesPanels(t *testing.T) {
 		t.Errorf("%s", stdout)
 	}
 }
+
+// What somebody named a thing must neither move the cursor nor look like a line of the program.
+func TestControlCharactersInNamesAreNotPrinted(t *testing.T) {
+	house := filepath.Join(t.TempDir(), "house")
+	if err := os.CopyFS(house, os.DirFS("../../examples/detached-house")); err != nil {
+		t.Fatal(err)
+	}
+	const odd = `\e[2J\u202Eevil\u009b1m\nstored\u2028x`
+	for file, name := range map[string]string{"solar.yaml": `name: "Solar panels south"`, "roof.yaml": `name: "Window south"`} {
+		path := filepath.Join(house, "model", "elements", file)
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(data), name) {
+			t.Fatalf("no %s in %s", name, file)
+		}
+		if err := os.WriteFile(path, []byte(strings.Replace(string(data), name, `name: "`+odd+`"`, 1)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	clean := func(what, text string) {
+		t.Helper()
+		if strings.ContainsAny(text, "\x1b\u202e\u009b\u2028") || strings.Contains(text, "\nstored x") {
+			t.Errorf("%s: %q", what, text)
+		}
+	}
+	code, stdout, stderr := runMain(t, "", "planned", "list", "-lang", "en", house)
+	if code != 0 || !strings.Contains(stdout, "[2Jevil1m stored x") {
+		t.Errorf("%d %q %s", code, stdout, stderr)
+	}
+	clean("list", stdout)
+	// a refusal names the window
+	code, _, stderr = runMain(t, `{panels: {id: e-solar-1, move: {panels: [[1, 6]], right: 400}}}`, "planned", "apply", "-lang", "en", "-", house)
+	if code == 0 || !strings.Contains(stderr, "evil1m stored x") {
+		t.Errorf("%d %q", code, stderr)
+	}
+	clean("refusal", stderr)
+}
+
+// A text of several lines keeps them.
+func TestIndentedKeepsLines(t *testing.T) {
+	if got := printable(indented("one\ntwo\tx\x07")); got != "     one\n     two\tx" {
+		t.Errorf("%q", got)
+	}
+}

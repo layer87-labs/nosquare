@@ -177,7 +177,8 @@ func (j *job) run(ctx context.Context) answer {
 		if t := j.Input.Tool; t != nil && t.Via == "browser" { // a person reads it, not a program
 			p = p.In(t.Language)
 		}
-		a.Problems = append(a.Problems, fault.Error{Code: p.Code, Message: cut(p.Message), Place: cut(p.Place)})
+		// names in it must not turn the rest of the sentence around
+		a.Problems = append(a.Problems, fault.Error{Code: p.Code, Message: cut(visibleText(p.Message)), Place: cut(visibleText(p.Place))})
 	}
 	return a
 }

@@ -143,7 +143,10 @@ func (m *Model) jobs(r Request) ([]job, error) {
 			for _, x := range m.rooms {
 				wanted := x.ID == r.Room || r.Room == "" && slices.Contains(storeys, x.Storey) && x.Floor.Kind != "none"
 				if wanted && m.knows(x) != unmeasured {
-					result = append(result, func(m *Model) (*drawing, error) { return m.roomDrawing(x.ID, r.Scale) })
+					result = append(result, func(m *Model) (*drawing, error) {
+						m.planned = r.Planned
+						return m.roomDrawing(x.ID, r.Scale)
+					})
 				}
 			}
 		case "systems":
