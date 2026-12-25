@@ -5,11 +5,13 @@
   --bad: #b91c1c; --bad-bg: #fee2e2; --good: #166534; --good-bg: #dcfce7;
   color-scheme: light;
 }
+@media screen { /* on paper it is always the light one */
 :root[data-theme=dark] {
   --bg: #1d1d21; --bg-end: #111113; --card: #18181b; --fg: #f4f4f5; --muted: #a1a1aa; --border: #2e2e33; --border-strong: #52525b;
   --hover: #27272b; --active: #f4f4f5; --on-active: #18181b; --ring: #60a5fa; --accent: #60a5fa; --warn: #fcd34d; --warn-bg: #42300a;
   --bad: #fca5a5; --bad-bg: #450a0a; --good: #86efac; --good-bg: #052e16;
   color-scheme: dark;
+}
 }
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -412,11 +414,13 @@ table.shade { width: 100%; max-width: 480px; }
 .weak-line { fill: #b3700f; }
 .none-line { fill: #55504c; }
 .unknown-line { fill: var(--muted); }
+@media screen {
 :root[data-theme=dark] .area.good { fill: #2a62a8; }
 :root[data-theme=dark] .area.weak { fill: #4a3510; }
 :root[data-theme=dark] .area.none { fill: #262321; }
 :root[data-theme=dark] .weak-line { fill: #dda03c; }
 :root[data-theme=dark] .none-line { fill: #a39c96; }
+}
 .radiomap .sender { fill: var(--fg); stroke: var(--card); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .radiomap .sender.planned { fill: var(--card); stroke: var(--fg); stroke-dasharray: 3 2; }
 .radiomap text { text-anchor: middle; dominant-baseline: central; font-weight: 600; pointer-events: none; }
@@ -505,3 +509,14 @@ table.shade { width: 100%; max-width: 480px; }
   .page-shutters .card { border: 0; padding: 0; box-shadow: none; }
   .shutterlist li { break-inside: avoid; }
 }
+.sections { display: flex; flex-wrap: wrap; gap: 16px 32px; margin: 12px 0; }
+.sections figure { flex: 1 1 290px; max-width: 400px; margin: 0; }
+.sections figcaption { margin-bottom: 4px; font-weight: 600; }
+.layered { margin: 0; }
+.layered .solid { fill: var(--border); stroke: var(--muted); }
+.layered .soft { fill: var(--hover); stroke: var(--muted); }
+.layered .open { fill: none; stroke: var(--border-strong); }
+.layered .unknown, .layered .gap { fill: none; stroke: var(--muted); stroke-dasharray: 4 3; }
+.layered .grain, .layered .lead { fill: none; stroke: var(--border-strong); }
+.layered .membrane { stroke: var(--fg); stroke-width: 2.5; }
+.layered text { text-anchor: start; }

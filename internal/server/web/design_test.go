@@ -47,3 +47,22 @@ func TestStyleGuideHasTheColours(t *testing.T) {
 		t.Errorf("%d rows of colours, want 7", rows)
 	}
 }
+
+// On paper light letters on a dark page are light letters on nothing.
+func TestPrintsInLightColours(t *testing.T) {
+	styles, err := os.ReadFile("assets/app.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	media := ""
+	for n, line := range strings.Split(string(styles), "\n") {
+		if strings.HasPrefix(line, "@media") {
+			media = line
+		} else if line == "}" { // also the end of the block of colours, which is the last thing in its media rule
+			media = ""
+		}
+		if strings.HasPrefix(line, ":root[data-theme=dark]") && !strings.HasPrefix(media, "@media screen") {
+			t.Errorf("line %d: dark colours for paper", n+1)
+		}
+	}
+}

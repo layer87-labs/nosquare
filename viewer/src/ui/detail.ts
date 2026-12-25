@@ -1,4 +1,4 @@
-import type { BuildingElement, Ground, Layer, P3, Provenance, Quantity, Shutter, Sunshine } from '../contract.ts';
+import type { BuildingElement, Ground, Layer, P3, Provenance, Quantity, Roof, Shutter, Sunshine } from '../contract.ts';
 import { contentsOfWall, disciplineOf, isShutOff, shutOffValves } from '../disciplines.ts';
 import { AROUND, around, type Buried, closest, depthRange, enteredSizes, onSite, passing } from '../ground.ts';
 import { dict, type Lang } from '../i18n.ts';
@@ -47,6 +47,8 @@ export interface DetailContext {
   sun: Sunshine | 'waiting' | 'failed' | null;
   /** Where the drawing of the walls of a room is; its id is added. */
   walls: string | null;
+  /** Where the page with the layers of a roof is; the id of the roof is added. */
+  roof: string | null;
   actions: DetailActions;
 }
 
@@ -90,6 +92,30 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     h('ol', { class: 'strata' }, ...items.map((l) => h('li', { class: l.state === 'planned' ? 'planned' : '' },
       h('span', { class: 'grow' }, `${t.functions[l.function] ?? l.function}`, h('small', {}, model.materialName(l.material, lang) + (l.state && l.state !== 'existing' ? ` · ${t.states[l.state] ?? l.state}` : '') + (l.drop?.value ? ` · ${t.dropBy} ${format.length(l.drop.value)}` : ''))),
       h('span', { class: 'num' }, l.thickness.value === null ? '–' : format.length(l.thickness.value), l.remainder ? h('small', {}, t.remainder) : null))));
+
+  /** The layers of a roof from outside to inside, once for all of its sides that have the same. */
+  const roofLayers = (planes: Roof['planes']) => {
+    const alike = new Map<string, Roof['planes']>();
+    if (planes.every((p) => !p.layers?.length)) return;
+    for (const p of planes) {
+      const key = JSON.stringify([p.layers, p.thickness]);
+      alike.set(key, [...(alike.get(key) ?? []), p]);
+    }
+    for (const sides of alike.values()) {
+      const { layers: found = [], thickness } = sides[0];
+      const known = thickness.determined && thickness.value !== null;
+      const mm = (value: number) => `${format.number(value, value % 1 ? 1 : 0)} mm`; // a sheet of 12.5 mm is not to become 0.013 m
+      const ribs = (l: Layer) => l.function === 'rafters' || l.function === 'battens' || l.function === 'counter_battens';
+      section(sides.length === planes.length ? t.layersOf : `${t.layersOf} · ${sides.map((p) => p.id).join(', ')}`,
+        h('p', { class: 'muted' }, found.length ? t.fromOutside : t.noLayers),
+        found.length ? h('ol', { class: 'strata' }, ...found.toReversed().map((l) => h('li', { class: l.state === 'planned' ? 'planned' : '' },
+          h('span', { class: 'grow' }, t.functions[l.function] ?? l.function, h('small', {}, model.materialName(l.material, lang) + (ribs(l) ? `, ${t.between} ${l.between ? model.materialName(l.between, lang) : t.notKnown}` : ''))),
+          h('span', { class: 'num' }, l.thickness.value === null ? t.notKnown : mm(l.thickness.value),
+            l.remainder ? h('small', {}, t.remainder) : l.thickness.value !== null && l.source ? h('small', {}, t.sources[l.source] ?? l.source) : null)))) : null,
+        h('dl', {}, h('div', { class: 'row' }, h('dt', {}, f.thickness), h('dd', {}, known ? mm(thickness.value!) + (thickness.sigma ? ` ± ${mm(thickness.sigma)}` : '') : t.notKnown,
+          h('span', { class: 'dot', style: `background:${PROVENANCE_COLORS[known ? thickness.provenance : 'undetermined']}`, title: known ? t.prov[thickness.provenance] : t.undetermined })))));
+    }
+  };
 
   const shutter = (s: Shutter | undefined) => {
     if (!s) return;
@@ -282,7 +308,8 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       break;
     case 'roof':
       for (const p of e.data.planes) row(`${f.pitch} · ${p.id}`, `${format.number(p.pitch_deg, 1)}° · ${format.number(p.area, 1)} m²`);
-      len(f.thickness, e.data.planes[0]?.thickness ?? null);
+      if (e.data.planes.every((p) => !p.layers?.length)) len(f.thickness, e.data.planes[0]?.thickness ?? null);
+      roofLayers(e.data.planes);
       break;
     case 'solar': {
       const d = e.data;
@@ -481,6 +508,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     h('div', { class: 'actions' },
       e.kind === 'room' && h('button', { class: 'btn', onclick: () => actions.focus(c.room === e.id ? null : e.id) }, icon('target'), c.room === e.id ? t.unfocus : t.focus),
       e.kind === 'room' && c.walls && h('a', { class: 'btn', href: c.walls + encodeURIComponent(e.id), title: t.wallsHint }, icon('ruler'), t.walls),
+      e.kind === 'roof' && c.roof && s.state !== 'removed' && h('a', { class: 'btn', href: c.roof + encodeURIComponent(e.id), title: t.roofLayersHint }, icon('layers'), t.roofLayers),
       e.kind !== 'room' && h('button', { class: 'btn', onclick: () => actions.zoom(e.id) }, icon('target'), t.zoomTo),
       e.kind !== 'room' && h('button', { class: 'btn', onclick: () => actions.hide(e.id) }, icon('hide'), t.hideThis),
       e.kind === 'opening' && e.data.shutter?.curtain && h('button', { class: 'btn', onclick: () => actions.shutter(e.id) }, icon('shutter'), c.shut.has(e.id) ? t.shutter.open : t.shutter.close),

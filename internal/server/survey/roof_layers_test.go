@@ -311,3 +311,20 @@ func TestLayersMoveTheCeilingsOfTheExamples(t *testing.T) {
 		}
 	}
 }
+
+// A draft may name air in either language, whatever the language of the page.
+func TestLayersKnowAirByAllItsNames(t *testing.T) {
+	p := pool(usual())
+	for _, language := range []string{"de", "en"} {
+		_, r := asked(t, p, example(t, "detached-house"), Tool{Name: ToolLayersPage, Language: language, Args: []byte("{}")})
+		var page LayersPage
+		if err := json.Unmarshal(r.Answer, &page); err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range []string{"air", "Air", "Luft"} {
+			if !slices.Contains(page.Airs, name) {
+				t.Errorf("%s: %q is missing in %q", language, name, page.Airs)
+			}
+		}
+	}
+}
