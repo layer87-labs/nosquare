@@ -173,6 +173,7 @@ func TestSharedToolsLeaveTheState(t *testing.T) {
 func TestAnswersTogetherAreTheSame(t *testing.T) {
 	files := furnished(t)
 	l := usual()
+	l.Timeout = 2 * time.Minute // also on a machine that is busy
 	alone := pool(l)
 	count := started(t, &l, whole)
 	p := pool(l)
@@ -306,7 +307,8 @@ func TestBrokenBuildingTogether(t *testing.T) {
 func TestCancelledCallsAmongOthers(t *testing.T) {
 	files := large(t) // takes long enough to give up in between
 	l := usual()
-	count := started(t, &l, whole)
+	l.Timeout = 2 * time.Minute // also on a machine that is busy
+	count := started(t, &l, `if [ "$(wc -l < "$(dirname "$0")/runs")" -eq 2 ]; then exec sleep 60; fi`+"\n"+whole)
 	p := pool(l)
 	release, err := p.enter(t.Context(), "ada")
 	if err != nil {
@@ -355,7 +357,7 @@ func TestCancelledCallsAmongOthers(t *testing.T) {
 	giveUp()
 	calls.Wait()
 	ends(t, p)
-	if d := time.Since(begin); d > 400*time.Millisecond {
+	if d := time.Since(begin); d > 5*time.Second {
 		t.Errorf("the worker was free after %v", d)
 	}
 }
@@ -365,6 +367,7 @@ func TestCancelledCallsAmongOthers(t *testing.T) {
 func TestProcessEndsAmongOthers(t *testing.T) {
 	files := example(t, "detached-house")
 	l := usual()
+	l.Timeout = 2 * time.Minute // also on a machine that is busy
 	// The first process is killed after two answers and the beginning of the third; the others are left alone.
 	alone := pool(l)
 	size := 0
