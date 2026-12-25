@@ -206,7 +206,7 @@ func (j *job) placeBox(ctx context.Context, now *state, name string, where NewBo
 		"ports":     []any{map[string]any{"id": "in", "role": "in"}}}); err != nil {
 		return "", nil, err
 	}
-	after, err := j.open(ctx, e.write())
+	after, err := j.replace(ctx, now, e.write())
 	return id, after, err
 }
 
@@ -240,7 +240,7 @@ func (j *job) askPurpose(ctx context.Context, now *state, c Change) (*state, err
 	if err != nil {
 		return nil, err
 	}
-	return j.open(ctx, files)
+	return j.replace(ctx, now, files)
 }
 
 const maxBoxName = 80

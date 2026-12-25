@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"maps"
 	"math"
+	"runtime"
 	"slices"
 	"strings"
 	"unicode"
@@ -458,19 +459,26 @@ func compareFindings(before, after []check.Finding) FindingsChanged {
 	return changed
 }
 
-// changed computes the new state and compares it with the present one. The geometry of the present one is let go before:
-// both together would need almost twice the memory. So this is the last step of a tool.
+// changed computes the new state and compares it with the present one, as the last step of a tool.
 func (j *job) changed(ctx context.Context, now *state, files map[string][]byte, c Change) (*Result, error) {
 	if err := j.Limits.weigh(files); err != nil {
 		return nil, err
 	}
-	before := &state{b: now.b, found: now.found, summary: new(summaryOf(now.b, now.result))}
-	now.result = nil
-	after, err := j.open(ctx, files)
+	after, err := j.replace(ctx, now, files)
 	if err != nil {
 		return nil, err
 	}
-	return j.changedTo(before, after, c)
+	return j.changedTo(now, after, c)
+}
+
+// replace computes the new state in place of the present one. The geometry of that one is let go before, because both
+// together would need almost twice the memory; what a comparison needs of it stays. Nothing may look at now.result after.
+func (j *job) replace(ctx context.Context, now *state, files map[string][]byte) (*state, error) {
+	if now.result != nil {
+		now.summary, now.result = new(summaryOf(now.b, now.result)), nil
+	}
+	runtime.GC() // so that the new geometry takes the place of the old one, not memory of its own
+	return j.open(ctx, files)
 }
 
 func (j *job) changedTo(now, after *state, c Change) (*Result, error) {

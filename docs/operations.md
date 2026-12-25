@@ -163,7 +163,7 @@ Limits of one instance. All of them are whole numbers above 0; `NOSQUARE_LIMIT_B
 | `NOSQUARE_LIMIT_OBJECTS`, `NOSQUARE_LIMIT_OBSERVATIONS`, `NOSQUARE_LIMIT_VALUES`, `NOSQUARE_LIMIT_ROOMS`, `NOSQUARE_LIMIT_CORNERS`, `NOSQUARE_LIMIT_KEYS`, `NOSQUARE_LIMIT_NUMBER`, `NOSQUARE_LIMIT_PROBLEMS` | 60000, 200000, 1000000, 500, 1000, 1000, 10^15, 100 | the content of one building |
 | `NOSQUARE_DERIVE_WORKERS`, `NOSQUARE_DERIVE_QUEUE` | 2, 16 | computations at a time, and accounts that wait for one |
 | `NOSQUARE_DERIVE_TIMEOUT_SECONDS`, `NOSQUARE_DERIVE_WAIT_SECONDS` | 20, 30 | one computation, and the wait before it |
-| `NOSQUARE_DERIVE_MEMORY_BYTES`, `NOSQUARE_DERIVE_RESULT_BYTES` | 224 MB, 32 MB | one computation; about 60 MB of the memory are reserved and never used |
+| `NOSQUARE_DERIVE_MEMORY_BYTES`, `NOSQUARE_DERIVE_RESULT_BYTES` | 224 MB, 32 MB | one computation; about 60 MB of the memory are reserved and never used. For a building as large as the office example (118 rooms) set the memory to 301989888 (288 MB): with the default, entering a plan fails every time there, writing a distribution board or making a room by hand about every second time, a new entry on the to-do list now and then (`E_DERIVE_MEMORY`). Give the container 60 MB more for each worker |
 
 ## Probes and resources
 

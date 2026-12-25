@@ -226,11 +226,12 @@ func (j *job) drafted(ctx context.Context, now *state, args PlanArgs) (*state, C
 	if err := j.Limits.weigh(files); err != nil {
 		return nil, c, err
 	}
-	after, err := j.open(ctx, files)
+	rooms, openings := j.sizes(now)
+	after, err := j.replace(ctx, now, files)
 	if err != nil {
 		return nil, c, err
 	}
-	c.Plan = j.planRead(now, after)
+	c.Plan = j.planRead(rooms, openings, now.found, after)
 	if len(c.Entries) > 0 {
 		c.Plan.Questions = "The open questions get onto the to-do list of the person together with the plan; entries has their numbers."
 	}
@@ -385,9 +386,8 @@ type NoticeRead struct {
 	Text    string `json:"text"`
 }
 
-func (j *job) planRead(now, after *state) *PlanRead {
+func (j *job) planRead(oldRooms []RoomRead, oldOpenings []OpeningRead, known []check.Finding, after *state) *PlanRead {
 	p := &PlanRead{Rooms: []RoomRead{}, Openings: []OpeningRead{}}
-	oldRooms, oldOpenings := j.sizes(now)
 	rooms, openings := j.sizes(after)
 	for _, r := range rooms {
 		i := slices.IndexFunc(oldRooms, func(o RoomRead) bool { return o.ID == r.ID })
@@ -421,7 +421,7 @@ func (j *job) planRead(now, after *state) *PlanRead {
 	}
 	for _, f := range after.found {
 		if f.Severity != check.Notice || len(p.Notices) == shownFindings ||
-			slices.ContainsFunc(now.found, func(o check.Finding) bool { return o.ID == f.ID }) {
+			slices.ContainsFunc(known, func(o check.Finding) bool { return o.ID == f.ID }) {
 			continue
 		}
 		p.Notices = append(p.Notices, NoticeRead{f.ID, f.Message})
