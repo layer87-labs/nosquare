@@ -55,6 +55,7 @@ export class Engine {
   lit = new Set<string>();
   overrides: StyleInput['overrides'] = new Map();
   live: NonNullable<StyleInput['live']> = new Map();
+  shaded: NonNullable<StyleInput['shaded']> = new Set();
   hover: string | null = null;
   /** Called when the camera has come to rest after the person moved it. */
   onCamera: () => void = () => {};
@@ -281,7 +282,7 @@ export class Engine {
     this.styleDirty = false;
     const styler = makeStyler({
       state: this.state, model: this.model, theme: this.theme, level: this.level, traced: this.traced, hover: this.hover, cutaway: this.cutaway,
-      hidden: this.hidden, lit: this.lit, overrides: this.overrides, live: this.live,
+      hidden: this.hidden, lit: this.lit, overrides: this.overrides, live: this.live, shaded: this.shaded,
     });
     this.batch.apply(styler);
     const solid = this.state.mode === 'solid';

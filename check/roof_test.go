@@ -96,3 +96,25 @@ func TestRoofFromInsideOfUnknownThickness(t *testing.T) {
 		t.Error("nobody is told that the heights of ridge and eaves are not known")
 	}
 }
+
+// Moved panels keep their places. If something recorded later is in the way, both the plan and check say so.
+func TestMovedPanelsWithoutRoom(t *testing.T) {
+	for places, bad := range map[string]bool{"[-5000, 1000]": true, "[477, 448]": false} {
+		h := houses.Example(t, "detached-house")
+		h.Edit("model/elements/solar.yaml", "panels:", "panels:\n      places: ["+places+"]")
+		b, r := h.Derive()
+		found, err := check.Run(t.Context(), b, r, r.Geometry.InputHash)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rules := map[string]bool{}
+		for _, f := range found {
+			if slices.Contains(f.Objects, "e-solar-1") {
+				rules[f.Rule] = true
+			}
+		}
+		if rules["planned_panels_no_room"] != bad || rules["panels_collide"] || rules["panels_beyond_roof"] {
+			t.Errorf("%s: %v", places, rules)
+		}
+	}
+}

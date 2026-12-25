@@ -29,6 +29,7 @@ npm run e2e        # needs a build and `npx playwright install --only-shell chro
 | `view` | the view to start with, see below |
 | `full-href` | target of the "open full view" link in `embed` mode; the present view is added after `#` |
 | `still` | only a picture of the view, drawn once: no controls, no running graphics. The content of the element shows until it is there, and when there is none |
+| `sun` | address of the shade on planned solar panels, as `GET …/versions/{version}/sun` of the server answers it. It is asked for when the building has planned panels: those that lose 20 % or more turn brown and get a cross, and the details say how much. Without it the details say that the shade is not worked out in this view |
 | `place` | a click chooses a place on the plot instead of an object. Empty, or `x,y,radius` in mm to mark one |
 
 Slot `building`: a control of your page, e.g. a list of buildings.

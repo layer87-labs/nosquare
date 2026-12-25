@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -14,9 +15,11 @@ import (
 	"time"
 
 	"github.com/layer87-labs/nosquare/board"
+	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/internal/homeassistant"
+	"github.com/layer87-labs/nosquare/planning"
 	"github.com/layer87-labs/nosquare/viewer"
 )
 
@@ -26,7 +29,7 @@ func viewCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (r
 	live := flags.Bool("live", false, "show lamps, windows, temperatures and valves as your own Home Assistant sees them; read only, stays on this computer")
 	settings := flags.String("home-assistant", "", "with --live: file with url: and token: (default: nosquare/home-assistant.yaml in your configuration directory)")
 	return a.withResult(0, func(ctx context.Context, d derived, _ []string) (result, error) {
-		list := []viewer.Building{{ID: "building", Name: d.title(), Names: d.b.Info.Names, Live: *live}}
+		list := []viewer.Building{{ID: "building", Name: d.title(), Names: d.b.Info.Names, Live: *live, Sun: true}}
 		var home *home
 		if *live {
 			var err error
@@ -48,6 +51,7 @@ func viewCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (r
 		if err != nil {
 			return result{}, err
 		}
+		handler = a.withSun(d.store, handler)
 		listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", fmt.Sprintf("127.0.0.1:%d", *port))
 		if err != nil {
 			return result{}, fault.Wrap(fault.IO, "--port", err)
@@ -73,6 +77,29 @@ func viewCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (r
 			Address string `json:"address"`
 		}{address}, next: "nosquare status"}, nil
 	})
+}
+
+// withSun adds the shade on the planned solar panels to the pages of the viewer. It takes a moment, so the page asks for
+// it when the building is there.
+func (a *app) withSun(store building.Reader, next http.Handler) http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("/", next)
+	mux.HandleFunc("GET /suns/building.json", func(w http.ResponseWriter, r *http.Request) {
+		b, result, err := a.derive(r.Context(), store)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		sun, err := planning.Sun(r.Context(), b, result.Geometry, a.lang)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		_ = json.NewEncoder(w).Encode(sun) // fails only when the browser has gone away
+	})
+	return mux
 }
 
 // onlyLocal refuses requests under another name, with which a web page could reach the server by a changed DNS entry,

@@ -45,6 +45,17 @@ type RoofSide struct {
 	Ring   [][]float64 `json:"ring"`
 }
 
+// ToolSun answers with the shade on the planned solar panels alone, for the 3D view.
+const ToolSun = "sun"
+
+func (j *job) sun(ctx context.Context, now *state) (*Result, error) {
+	sun, err := planning.Sun(ctx, now.b, now.result.Geometry, j.Input.Tool.Language)
+	if err != nil {
+		return nil, err
+	}
+	return answered(sun)
+}
+
 func (j *job) roof(ctx context.Context, now *state) (*Result, error) {
 	g := now.result.Geometry
 	a := RoofAnswer{Plan: planning.List(now.b, g, j.Input.Tool.Language), Above: []RoofSide{}, Pictures: map[string]*planning.Picture{}}

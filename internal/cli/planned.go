@@ -57,6 +57,11 @@ func plannedListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string)
 				lines = append(lines, "    "+a.t("%d place(s) left out by hand meet no panel any more", f.Unmet))
 			}
 		}
+		for _, f := range list.Panels {
+			if f.Fixed {
+				lines = append(lines, f.ID+"  "+a.t("panels on this side of the roof were moved, so all of them keep their places"))
+			}
+		}
 		if list.Sun != nil {
 			lines = append(lines, a.sun(list.Sun)...)
 		}

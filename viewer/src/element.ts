@@ -1,4 +1,4 @@
-import type { Geometry, P2, P3 } from './contract.ts';
+import type { Geometry, P2, P3, Sunshine } from './contract.ts';
 import { parseGeometry } from './contract.ts';
 import { dict, type Lang } from './i18n.ts';
 import { busy, type Live } from './live.ts';
@@ -58,6 +58,7 @@ const styled = (root: ShadowRoot): ShadowRoot => {
  * <nosquare-viewer src="geometry.json">: read-only 3D view of a building.
  *
  * Attributes: src, lang (en|de), theme (light|dark|auto), units (m|cm), embed, view (URL parameters of a view), full-href,
+ * sun (address of the shade on planned solar panels; asked for when there are any),
  * place (x,y,radius in mm, or empty: somebody chooses a place on the plot), still (a picture; what is inside the element
  * shows until it is there, and stays when there is none).
  * Slot `building`: an own control for choosing the building.
@@ -65,7 +66,7 @@ const styled = (root: ShadowRoot): ShadowRoot => {
  * nosquare-place {x, y, sigma}, nosquare-settings {lang, theme, units}, nosquare-error {message}.
  */
 export class NosquareViewer extends HTMLElement {
-  static observedAttributes = ['src', 'lang', 'theme', 'units', 'embed', 'view', 'full-href', 'place', 'still'];
+  static observedAttributes = ['src', 'lang', 'theme', 'units', 'embed', 'view', 'full-href', 'place', 'still', 'sun'];
 
   private readonly root = styled(this.attachShadow({ mode: 'open' }));
   private engine: Engine | null = null;
@@ -85,6 +86,8 @@ export class NosquareViewer extends HTMLElement {
   private ui: Ui | null = null;
   private toastTimer = 0;
   private now: Live | null = null;
+  /** Shade on the planned panels of the building that is shown; null when nobody can say it here. */
+  private sunshine: Sunshine | 'waiting' | 'failed' | null = null;
   private readonly dark = matchMedia('(prefers-color-scheme: dark)');
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   private readonly onScheme = () => this.applyTheme();
@@ -108,6 +111,7 @@ export class NosquareViewer extends HTMLElement {
     if (!this.isConnected) return;
     if (name === 'src') this.fetchSource();
     else if (name === 'theme') this.applyTheme();
+    else if (name === 'sun') this.model && this.fetchSun();
     else if (name === 'view') this.view = now ?? '';
     else if (name === 'place' && before !== null && now !== null) this.showPlace();
     else if (this.model) this.build();
@@ -224,7 +228,29 @@ export class NosquareViewer extends HTMLElement {
     this.state = decodeState(this.getAttribute('view') ?? '', this.model);
     this.tool = null;
     this.trace = null;
+    this.sunshine = null;
     if (this.isConnected) this.build();
+    this.fetchSun();
+  }
+  /** Asks how much sun the planned panels lose. The building is there meanwhile. */
+  private async fetchSun() {
+    const [address, run] = [this.getAttribute('sun'), this.load];
+    if (!address || this.hasAttribute('still') || !this.model?.geo.solar?.some((f) => f.state === 'planned')) return;
+    const take = (sun: Sunshine | 'waiting' | 'failed') => {
+      if (run !== this.load || address !== this.getAttribute('sun')) return;
+      this.sunshine = sun;
+      this.showSun();
+      this.render(true);
+    };
+    take('waiting');
+    take(await fetch(address).then(async (answer) => (answer.ok ? ((await answer.json()) as Sunshine) : 'failed')).catch(() => 'failed' as const));
+  }
+  private showSun() {
+    const { engine, sunshine } = this;
+    if (!engine) return;
+    const fields = sunshine && typeof sunshine === 'object' ? (sunshine.fields ?? []) : [];
+    engine.shaded = new Set(fields.flatMap((f) => f.shaded.map((p) => `${f.id} ${p.row},${p.column}`)));
+    engine.restyle();
   }
   private message(text: string, detail = '') {
     this.teardown();
@@ -302,6 +328,7 @@ export class NosquareViewer extends HTMLElement {
     if (keep) Object.assign(e, keep);
     e.theme = this.themeName;
     e.reducedMotion = this.calm.matches;
+    this.showSun();
     ui.stage.append(e.overlay.root);
     const { north } = ui;
     const degrees = model.geo.building.north_deg;
@@ -745,7 +772,9 @@ export class NosquareViewer extends HTMLElement {
     ui.canvas.style.cursor = this.tool === 'measure' ? 'crosshair' : '';
 
     const hint = this.tool === 'measure' ? t.measureHint : this.tool === 'demo' ? t.demoHint : state.view === 'walk' ? t.walkHint : '';
-    ui.hint.hidden = !hint;
+    const crossed = !hint && this.engine?.shaded.size && state.states.includes('planned') && state.cover && !state.sel && !state.storey && !state.room && state.scope !== 'plot';
+    if (crossed) ui.hint.replaceChildren(h('span', {}, typeof this.sunshine === 'object' && this.sunshine?.north_assumed ? t.solar.crossedRough : t.solar.crossed));
+    ui.hint.hidden = !hint && !crossed;
     if (hint) ui.hint.replaceChildren(h('span', {}, hint), this.tool === 'demo' ? h('button', { class: 'btn', onclick: () => this.toggleAllLamps() }, icon('lamp'), t.demoAll) : '');
     if (detail) this.renderDetail();
     this.renderLive();
@@ -807,6 +836,7 @@ export class NosquareViewer extends HTMLElement {
     ui.detail.dataset.for = e.id;
     ui.detail.replaceChildren(detailPanel(e, {
       model, format: ui.format, lang: this.language, room: state.room, storey: state.storey, trace: this.trace, scope: this.scope, spot: this.spot, lit: this.engine!.lit, live: this.now && { now: this.engine!.live.get(e.id) },
+      sun: this.sunshine,
       actions: {
         select: (id) => this.reveal(id),
         focus: (room) => (room ? this.focusRoom(room) : this.leaveRoom()),

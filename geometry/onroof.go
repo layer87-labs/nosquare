@@ -314,8 +314,9 @@ type SolarField struct {
 	Without   []Panel    `json:"without"` // would fit, but somebody has taken them away
 	// Unmet counts places somebody wanted empty where there would be no panel anyway.
 	Unmet int `json:"unmet,omitempty"`
-	// Collides names what lies where panels are that are there: something on the roof, or the roof itself when they reach
-	// beyond it. They stay where they are.
+	// Collides names what lies where panels are that keep their places, because they are there or were moved by hand:
+	// something on the roof, or the roof itself when they reach beyond it. They stay where they are. For planned ones the
+	// distances they were given count too.
 	Collides []string `json:"collides,omitempty"`
 	// KeptFree is what the panels go around.
 	KeptFree   []KeptFree     `json:"kept_free"`
@@ -339,18 +340,22 @@ type KeptFree struct {
 	Ring []Point3 `json:"ring"`
 }
 
-// solar puts panels on planes of the roof: those that are there where they are, planned ones where they fit then.
+// solar puts panels on planes of the roof: those that are there where they are, then planned ones that somebody has moved,
+// and the others where they fit then.
 func (w *work) solar() {
-	var there, planned []*building.Element
+	var there, moved, planned []*building.Element
 	for _, e := range w.b.Elements {
 		switch {
 		case e.Panels == nil || e.State == building.Removed:
-		case e.State == building.Planned:
-			planned = append(planned, e)
-		default:
+		case e.State != building.Planned:
 			there = append(there, e)
+		case len(e.Panels.Places) > 0:
+			moved = append(moved, e)
+		default:
+			planned = append(planned, e)
 		}
 	}
+	there = append(there, moved...)
 	if len(there)+len(planned) == 0 {
 		return
 	}
@@ -397,7 +402,9 @@ func (w *work) solar() {
 		ring := gridRing(&s)
 		origin, _ := ring.Bounds()
 		var cells []Panel
-		if e.State != building.Planned {
+		var beside []blocked // what panels that keep their places are compared with
+		var limit float64
+		if len(p.Places) > 0 || e.State != building.Planned {
 			cells = placed(p.Places, origin, f.Size, p.Gap)
 			budget.panels -= len(cells)
 			budget.tests -= len(cells) * edges(ring, around)
@@ -405,15 +412,22 @@ func (w *work) solar() {
 				w.skip(e.ID, "solar_too_many", e.ID)
 				continue
 			}
-			f.Collides = collisions(cells, ring, around, s.roof.ID)
-		} else {
-			for _, other := range w.out.Solar { // what lies there already
-				if other.OnRoof == f.OnRoof {
-					for _, x := range other.Panels {
-						around = append(around, rectangleOf(x.corner, p.Gap))
-					}
+			edge := p.Edge
+			if e.State != building.Planned { // a fact: only what lies in the same place contradicts it
+				edge = 0
+				for i := range around {
+					around[i].clear = 0
+				}
+			} else {
+				for _, o := range w.laid(f) { // each of two fields was laid with its own gap, so the smaller one holds
+					other := slices.IndexFunc(w.out.Solar, func(x *SolarField) bool { return x.ID == o.id })
+					o.clear = min(o.clear, w.out.Solar[other].Gap)
+					around = append(around, o)
 				}
 			}
+			beside, limit = around, edge
+		} else {
+			around = append(around, w.laid(f)...)
 			var ok bool
 			if cells, ok = fill(ring, f.Size, p.Gap, p.Edge, around, budget); !ok {
 				w.skip(e.ID, "solar_too_many", e.ID)
@@ -446,15 +460,31 @@ func (w *work) solar() {
 				f.Panels = append(f.Panels, c)
 			}
 		}
+		if len(p.Places) > 0 { // a place left empty is in nobody's way
+			f.Collides = collisions(f.Panels, ring, limit, beside, s.roof.ID)
+		}
 		w.out.Solar = append(w.out.Solar, f)
 	}
+}
+
+// laid are the panels of other fields that lie on the same plane already.
+func (w *work) laid(f *SolarField) []blocked {
+	var result []blocked
+	for _, other := range w.out.Solar {
+		if other.OnRoof == f.OnRoof {
+			for _, x := range other.Panels {
+				result = append(result, rectangleOf(other.ID, x.corner, f.Gap))
+			}
+		}
+	}
+	return result
 }
 
 func covers(c [2]Point2, p Point2) bool {
 	return p[0] >= c[0][0] && p[0] <= c[1][0] && p[1] >= c[0][1] && p[1] <= c[1][1]
 }
 
-// placed are panels that are there. They are numbered as if they lay in one grid.
+// placed are panels that keep their places. They are numbered as if they lay in one grid.
 func placed(places [][2]float64, origin Point2, size [2]float64, gap float64) []Panel {
 	low := Point2{math.Inf(1), math.Inf(1)}
 	for _, p := range places {
@@ -471,8 +501,8 @@ func placed(places [][2]float64, origin Point2, size [2]float64, gap float64) []
 	return result
 }
 
-// collisions names what lies where panels are.
-func collisions(panels []Panel, ring plane.Ring, around []blocked, roof string) []string {
+// collisions names what lies where panels are, or nearer to them than it may.
+func collisions(panels []Panel, ring plane.Ring, edge float64, around []blocked, roof string) []string {
 	const little = 2.0 // mm
 	var result []string
 	add := func(id string) {
@@ -482,11 +512,10 @@ func collisions(panels []Panel, ring plane.Ring, around []blocked, roof string) 
 	}
 	for _, p := range panels {
 		c := [2]Point2{p.corner[0].Add(little, Point2{1, 1}), p.corner[1].Add(-little, Point2{1, 1})}
-		if !fits(c, ring, 0, nil) {
+		if !fits(c, ring, edge, nil) {
 			add(roof)
 		}
 		for _, o := range around {
-			o.clear = 0
 			if o.reaches(c) {
 				add(o.id)
 			}
@@ -515,8 +544,8 @@ type blocked struct {
 	clear     float64
 }
 
-func rectangleOf(c [2]Point2, clear float64) blocked {
-	return blocked{ring: plane.Ring{c[0], {c[1][0], c[0][1]}, c[1], {c[0][0], c[1][1]}}, low: c[0], high: c[1], clear: clear}
+func rectangleOf(id string, c [2]Point2, clear float64) blocked {
+	return blocked{id: id, ring: plane.Ring{c[0], {c[1][0], c[0][1]}, c[1], {c[0][0], c[1][1]}}, low: c[0], high: c[1], clear: clear}
 }
 
 // onSlope is what stands out of a slope: windows, chimneys, dormers, walls, whatever else is recorded.
@@ -721,4 +750,74 @@ func enters(c [2]Point2, p, q Point2) bool {
 		from, to = max(from, min(a, b)), min(to, max(a, b))
 	}
 	return to-from > 1e-9
+}
+
+// Obstacle is why a panel cannot lie in a place. All its fields are empty at the edge of the roof.
+type Obstacle struct {
+	ID    string // of something on the roof, or of another field of panels
+	Panel *Panel // of the same field
+}
+
+// Obstructed says what keeps a panel of a field from lying with its lower left corner in a place, counted as Place does.
+// The panels of the field that are given lie there already. It is nil when the panel has its place.
+func (g *Geometry) Obstructed(f *SolarField, at [2]float64, beside []Panel) *Obstacle {
+	const little = 1.0 // mm: outlines and places are rounded
+	var x *RoofPlane
+	for _, r := range g.Roofs {
+		for i := range r.Planes {
+			if r.ID == f.Roof && r.Planes[i].ID == f.Plane {
+				x = &r.Planes[i]
+			}
+		}
+	}
+	if x == nil {
+		return &Obstacle{}
+	}
+	s := newSlope(nil, x)
+	ring := gridRing(&s)
+	low, _ := ring.Bounds()
+	corner := func(at [2]float64) [2]Point2 {
+		a := low.Add(1, at)
+		return [2]Point2{a, {a[0] + f.Size[0], a[1] + f.Size[1]}}
+	}
+	place := func(p Panel) [2]float64 {
+		a := s.of(p.Solid.Bottom[0].Plan())
+		return [2]float64{a[0] - low[0], a[1] - low[1]}
+	}
+	c := corner(at)
+	inner := [2]Point2{c[0].Add(little, Point2{1, 1}), c[1].Add(-little, Point2{1, 1})}
+	if !fits(inner, ring, f.Edge, nil) {
+		return &Obstacle{}
+	}
+	for _, k := range f.KeptFree {
+		o := blocked{clear: f.Clearance}
+		for _, p := range k.Ring {
+			o.ring = append(o.ring, s.of(p.Plan()))
+		}
+		o.low, o.high = o.ring.Bounds()
+		if o.reaches(inner) {
+			return &Obstacle{ID: k.ID}
+		}
+	}
+	// Panels keep the gap along the roof or up the slope, so that no two of them get the same row and column.
+	near := func(o [2]Point2) bool {
+		apart := func(k int) bool { return o[0][k]-c[1][k] >= f.Gap-little || c[0][k]-o[1][k] >= f.Gap-little }
+		return !apart(0) && !apart(1)
+	}
+	for i, p := range beside {
+		if near(corner(place(p))) {
+			return &Obstacle{Panel: &beside[i]}
+		}
+	}
+	for _, other := range g.Solar {
+		if other.ID == f.ID || other.OnRoof != f.OnRoof {
+			continue
+		}
+		for _, p := range other.Panels {
+			if a := low.Add(1, place(p)); near([2]Point2{a, {a[0] + other.Size[0], a[1] + other.Size[1]}}) {
+				return &Obstacle{ID: other.ID}
+			}
+		}
+	}
+	return nil
 }

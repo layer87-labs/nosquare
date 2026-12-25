@@ -233,6 +233,7 @@ func TestContract(t *testing.T) {
 		{"POST /buildings/{building}/observations", []byte(newRow), js, 201},
 		{"GET /buildings/{building}/versions/{version}", nil, "", 200},
 		{"GET /buildings/{building}/versions/{version}/geometry", nil, "", 200},
+		{"GET /buildings/{building}/versions/{version}/sun", nil, "", 200},
 		{"GET /buildings/{building}/versions/{version}/report", nil, "", 200},
 		{"GET /buildings/{building}/versions/{version}/archive", nil, "", 200},
 		{"PUT /buildings/{building}/versions/{version}/pin", nil, "", 204},

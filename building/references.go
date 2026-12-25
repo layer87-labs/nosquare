@@ -274,8 +274,8 @@ func (r *references) allElements() {
 				r.fail(place, "the short side of a panel comes first in its size")
 			}
 			// what is built is a fact: it must not be laid out anew
-			if fixed := e.State != Planned && e.State != Removed; fixed && len(p.Places) == 0 || e.State == Planned && len(p.Places) > 0 {
-				r.fail(place, "solar panels that are there need their places, and planned ones have none; record planned ones as built in the plan")
+			if e.State != Planned && e.State != Removed && len(p.Places) == 0 {
+				r.fail(place, "solar panels that are there need their places; record planned ones as built in the plan")
 			}
 		}
 		if s := e.Shade; s != nil {
