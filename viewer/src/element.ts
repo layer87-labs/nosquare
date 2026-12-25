@@ -154,7 +154,7 @@ export class NosquareViewer extends HTMLElement {
     const { model } = this;
     if (!model) return 0;
     const mark = [...new Set(ids)].filter((id) => model.entities.has(id));
-    const { storey } = this.state;
+    const storey = this.around;
     const stays = mark.every((id) => (model.entities.get(id)!.storey ?? storey) === storey);
     const view = this.state.view === 'walk' ? 'orbit' : this.state.view;
     this.patch({ mark, sel: null, room: null, view, storey: stays ? storey : null });
@@ -238,8 +238,8 @@ export class NosquareViewer extends HTMLElement {
   private show(geo: Geometry) {
     this.model = new Model(geo);
     const view = this.getAttribute('view') ?? '';
-    // A picture without a view shows the building.
-    this.state = view || !this.hasAttribute('still') ? decodeState(view, this.model) : initialState();
+    // A picture without a view shows the building, and a place is chosen on the plot.
+    this.state = view || !(this.hasAttribute('still') || this.hasAttribute('place')) ? decodeState(view, this.model) : initialState();
     this.tool = null;
     this.trace = null;
     this.sunshine = null;
@@ -644,10 +644,14 @@ export class NosquareViewer extends HTMLElement {
     if (earth && hidden) this.patch({ earth, scope: 'all', storey: null, room: null, explode: false, cam: null }, true);
     else this.patch({ earth });
   }
+  /** The storey that stays when the room is left. The only one would stand there without roof and plot, with nothing on the screen that leads back out. */
+  private get around(): string | null {
+    const { room, storey } = this.state;
+    return room && (this.model!.onlyRoom || this.model!.storeyIds.length < 2) ? null : storey;
+  }
   private leaveRoom() {
-    const { room, sel, storey } = this.state;
-    // The only storey would stay without its roof, and nothing on the screen would lead back to the whole building.
-    this.patch({ room: null, storey: this.model!.storeyIds.length > 1 ? storey : null, sel: sel === room ? null : sel, cam: null }, true);
+    const { room, sel } = this.state;
+    this.patch({ room: null, storey: this.around, sel: sel === room ? null : sel, cam: null }, true);
   }
   private setView(view: View) {
     this.patch({ view, cam: null, explode: view === 'orbit' && this.state.explode });
@@ -673,7 +677,7 @@ export class NosquareViewer extends HTMLElement {
     this.patch({ systems: this.model!.geo.systems.map((s) => s.id).filter((id) => ids.includes(id)), mode: next, view: view === 'walk' ? 'orbit' : view, sel: null }, this.state.cam === null);
   }
   private onlySystems(ids: string[]) {
-    this.patch({ systems: ids, mode: 'xray', room: null, sel: null, view: this.state.view === 'walk' ? 'orbit' : this.state.view });
+    this.patch({ systems: ids, mode: 'xray', room: null, storey: this.around, sel: null, view: this.state.view === 'walk' ? 'orbit' : this.state.view });
   }
   /** Selects an object from a list and makes sure it can be seen. */
   private reveal(id: string) {

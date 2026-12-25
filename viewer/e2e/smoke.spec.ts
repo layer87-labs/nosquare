@@ -278,7 +278,6 @@ test('a building with one room opens with a look into it, one tap makes the wall
     const geo = (await (await route.fetch()).json()) as Geometry;
     geo.rooms = geo.rooms.filter((r) => r.id === 'r-kitchen');
     geo.storeys = geo.storeys.filter((x) => x.id === 's-ground');
-    delete geo.site;
     await route.fulfill({ json: geo });
   });
   const problems = await open(page, '/?building=detached-house&lang=en&theme=light');
@@ -296,8 +295,28 @@ test('a building with one room opens with a look into it, one tap makes the wall
   await page.getByRole('radio', { name: 'Transparent' }).tap();
   await expect(front).toBeHidden();
   await page.getByRole('radio', { name: 'Solid', exact: true }).tap();
-  await page.getByRole('button', { name: /Kitchen/ }).first().tap();
+
+  // Closing the room leads out to the plot, and so does the choice of what to see.
+  const crumb = page.getByRole('button', { name: /Kitchen/ }).first();
+  const scope = (name: string) => page.getByRole('radio', { name, exact: true });
+  await crumb.tap();
   await expect(front).toBeHidden();
+  await expect(scope('With plot')).toBeChecked();
+  expect(await view(page)).toBe('room=none');
+  for (const [name, hash] of [['House', 'scope=house'], ['With plot', 'room=none'], ['Plot only', 'scope=plot']]) {
+    await page.evaluate(() => (document.querySelector('nosquare-viewer')!.view = ''));
+    await expect(crumb).toBeVisible();
+    await scope(name).tap();
+    await expect(crumb).toBeHidden();
+    await expect(scope(name)).toBeChecked();
+    expect(await view(page)).toBe(hash);
+  }
+  // Lines and marks lead out of the room too, not to a storey without roof and plot.
+  await page.evaluate(() => {
+    const viewer = document.querySelector('nosquare-viewer')!;
+    viewer.view = '';
+    viewer.mark([]);
+  });
   expect(await view(page)).toBe('room=none');
   expect(problems).toEqual([]);
   await context.close();

@@ -12,7 +12,7 @@ const read = (id: string) => JSON.parse(readFileSync(new URL(`../../examples/${i
 const house = new Model(parseGeometry(read('detached-house')));
 
 /** The kitchen of the invented house as a building of its own. */
-function oneRoom(site = false): Model {
+function oneRoom(site = true): Model {
   const geo = read('detached-house');
   geo.rooms = geo.rooms.filter((r) => r.id === 'r-kitchen');
   if (!site) delete geo.site;
@@ -133,8 +133,9 @@ describe('a wall in front', () => {
 });
 
 describe('a building with one room', () => {
-  it('opens with a look into it, and the link stays empty', () => {
-    const model = oneRoom();
+  it.each([['with a plot', true], ['without one', false]])('opens with a look into it, and the link stays empty, %s', (_, site) => {
+    const model = oneRoom(site);
+    expect(model.geo.site !== undefined).toBe(site);
     expect(decodeState('', model)).toMatchObject({ room: 'r-kitchen', storey: 's-ground', front: false });
     expect(encodeState(decodeState('', model), model)).toBe('');
   });
@@ -145,8 +146,14 @@ describe('a building with one room', () => {
     expect(decodeState('room=none', model).room).toBeNull();
     expect(decodeState('mode=xray', model).room).toBeNull(); // a link that was there before
   });
-  it('shows the plot first when there is one, and other houses open whole', () => {
-    expect(decodeState('', oneRoom(true)).room).toBeNull();
+  it('keeps what a link to the plot means', () => {
+    const model = oneRoom();
+    for (const [text, scope] of [['scope=house', 'house'], ['scope=plot', 'plot'], ['scope=all', 'all'], ['ground=clear', 'all']]) {
+      expect(decodeState(text, model), text).toMatchObject({ room: null, storey: null, scope });
+    }
+    for (const scope of ['house', 'plot'] as const) expect(encodeState({ ...decodeState('room=none', model), scope }, model)).toBe('scope=' + scope);
+  });
+  it('is the only one that does so', () => {
     expect(decodeState('', house).room).toBeNull();
     expect(encodeState(decodeState('', house), house)).toBe('');
   });

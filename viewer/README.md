@@ -60,7 +60,7 @@ The app keeps the view in the URL after `#`, so every view is a link. Only what 
 
 | Parameter | Meaning |
 |---|---|
-| `storey`, `room`, `sel` | ids: storey alone, focused room, selected object. A building with a single room and no plot opens with a look into it; `room=none` shows the whole building |
+| `storey`, `room`, `sel` | ids: storey alone, focused room, selected object. A building with a single room opens with a look into it; `room=none` shows the whole building, with its plot if it has one |
 | `mark` | ids of objects that stand out together |
 | `mode` | `solid` `xray` `wire` |
 | `view` | `orbit` `top` `walk` |
