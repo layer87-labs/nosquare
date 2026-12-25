@@ -237,6 +237,7 @@ type Panels struct {
 	Clearance float64    `json:"clearance"` // around windows, chimneys and dormers
 	// Places are the lower left corners of panels that are there, in mm along the roof and up the slope from the lower left
 	// corner around the plane. Panels that are planned find their places themselves and have none, until somebody moves one.
+	// An empty list is a planned field that found no room beside moved ones and stays empty.
 	Places [][2]float64 `json:"places"`
 	// Without are places, counted in the same way, over which no panel is planned.
 	Without [][2]float64 `json:"without"`
