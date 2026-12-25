@@ -29,7 +29,7 @@ Try it on your own computer first. This starts the server, a database and a mail
 git clone https://github.com/layer87-labs/nosquare
 cd nosquare/deploy/compose
 cp example.env .env
-echo 'NOSQUARE_IMAGE=ghcr.io/layer87-labs/nosquare:0.10.0' >> .env   # or a newer version
+echo 'NOSQUARE_IMAGE=ghcr.io/layer87-labs/nosquare:0.10.1' >> .env   # or a newer version
 ```
 
 Put three different passwords into `.env`, each from `openssl rand -hex 24`. Then:
@@ -47,7 +47,7 @@ Then make it real, in `.env`:
 1. `NOSQUARE_BASE_URL`: the address people type.
 2. `NOSQUARE_ADMIN_EMAILS`: your address. It may sign in from the start.
 3. `NOSQUARE_SMTP_*` and `NOSQUARE_MAIL_FROM`: your relay.
-4. `NOSQUARE_IMAGE`: add the digest to the version (`...:0.10.0@sha256:...`), so that nobody can put something else behind it. [How to check the image](operations.md#image)
+4. `NOSQUARE_IMAGE`: add the digest to the version (`...:0.10.1@sha256:...`), so that nobody can put something else behind it. [How to check the image](operations.md#image)
 5. `NOSQUARE_TRUSTED_PROXIES`: where your proxy comes from. For a proxy on the same machine this is the gateway of the compose network, for example `172.18.0.1/32`. This shows it:
 
    ```sh
