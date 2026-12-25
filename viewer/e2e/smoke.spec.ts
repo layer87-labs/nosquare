@@ -438,6 +438,29 @@ test('the card of a roof lists its layers and leads to their page', async ({ pag
   await expect(link).toHaveAttribute('href', '/layers?roof=e-roof');
 });
 
+test('a flat roof whose fall nobody knows has no degrees, nor have the panels on it', async ({ page }) => {
+  let unknown = true;
+  await page.route('**/buildings/detached-house.json', async (route) => {
+    const geo = (await (await route.fetch()).json()) as Geometry;
+    const roof = geo.roofs.find((r) => r.id === geo.solar![0].roof)!;
+    for (const p of [...roof.planes, ...geo.solar!]) p.pitch_deg = 0;
+    if (unknown) roof.fall_unknown = true;
+    await route.fulfill({ json: geo });
+  });
+  const detail = page.getByRole('complementary', { name: 'Details' });
+  for (const [lang, pitch, text] of [['en', 'Pitch', 'fall not known'], ['de', 'Neigung', 'Gefälle nicht bekannt'], ['en', 'Pitch', '0.0°']]) {
+    unknown = text !== '0.0°';
+    for (const id of ['e-roof', 'e-solar-1']) {
+      await page.goto('about:blank');
+      await open(page, `/?building=detached-house&lang=${lang}#states=existing,planned&sel=${id}`);
+      const row = detail.locator('.row', { hasText: pitch }).first();
+      await expect(row).toContainText(text);
+      if (unknown) await expect(row).not.toContainText('°');
+      if (process.env.SHOTS) await detail.screenshot({ path: `${process.env.SHOTS}/card-${id}-${lang}-${unknown}.png` });
+    }
+  }
+});
+
 test('the card of a roof names a side whose layers nobody has entered, and what is not known between rafters', async ({ page }) => {
   await page.route('**/buildings/terraced-house.json', async (route) => {
     const geo = await (await route.fetch()).json();
