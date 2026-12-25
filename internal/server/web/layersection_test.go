@@ -41,8 +41,8 @@ func TestSectionSaysWhatIsKnown(t *testing.T) {
 	rafters.Between = "wood fibre"
 	layers := []survey.RoofLayer{layered("boards", "spruce", 12.5, "assumption"), layered("membrane", "foil", 0, ""), rafters, layered("covering", "", 0, "")}
 	for language, want := range map[string]string{
-		"en": "Section through the roof, from inside to outside: Boards, 12.5\u00a0mm, estimated · spruce; Membrane, thickness not known · foil; Rafters, 140\u00a0mm · spruce, between them wood fibre; Covering, thickness not known.",
-		"de": "Schnitt durch das Dach, von innen nach außen: Boards, 12,5\u00a0mm, geschätzt · spruce; Membrane, Dicke nicht bekannt · foil; Rafters, 140\u00a0mm · spruce, dazwischen wood fibre; Covering, Dicke nicht bekannt.",
+		"en": "Section through the roof, from inside to outside: Boards, 12.5\u00a0mm, estimated, spruce; Membrane, thickness not known, foil; Rafters, 140\u00a0mm, spruce, between them wood fibre; Covering, thickness not known.",
+		"de": "Schnitt durch das Dach, von innen nach außen: Boards, 12,5\u00a0mm, geschätzt, spruce; Membrane, Dicke nicht bekannt, foil; Rafters, 140\u00a0mm, spruce, dazwischen wood fibre; Covering, Dicke nicht bekannt.",
 	} {
 		f := drawLayers([]string{""}, [][]survey.RoofLayer{layers}, sectionKinds, language)
 		if p := f.Pictures[0]; p.Text != want || !f.Unknown || !f.Ribs {

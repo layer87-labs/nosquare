@@ -105,7 +105,7 @@ func TestRoofLayersByHand(t *testing.T) {
 		}
 	}
 	// Threat: a name breaks out of the drawing.
-	if text := "from inside to outside: Rafters, 180\u00a0mm · Spruce, between them Mineral wool; Covering, 60\u00a0mm, estimated · Clay &lt;b&gt;tiles."; strings.Count(page.Body, `<svg class="section layered"`) != 1 || !strings.Contains(page.Body, text) || !strings.Contains(vic.get(path).Body, text) {
+	if text := "from inside to outside: Rafters, 180\u00a0mm, Spruce, between them Mineral wool; Covering, 60\u00a0mm, estimated, Clay &lt;b&gt;tiles."; strings.Count(page.Body, `<svg class="section layered"`) != 1 || !strings.Contains(page.Body, text) || !strings.Contains(vic.get(path).Body, text) {
 		t.Errorf("no section, or it does not say what is in it: %s", page.Body)
 	}
 	if a := vic.get(home + "/view"); !strings.Contains(a.Body, `roof-href="`+path+`?roof="`) {
@@ -129,7 +129,7 @@ func TestRoofLayersByHand(t *testing.T) {
 	rows[0][0], rows[1][0], rows[2] = ids[0][1], ids[1][1], [9]string{"", "insulation", "Wood fibre", "60", "assumption"}
 	head = hiddenField(t, page, "head")
 	work := ada.postForm(path, layersForm(head, "look", rows, "stays", "outside"))
-	for _, want := range []string{"24.0\u00a0cm (at least partly estimated) → 30.0\u00a0cm (at least partly estimated)", "<dd>stays</dd>", "<dd>7.5 cm lower</dd>", "<figcaption>Before</figcaption>", "<figcaption>After</figcaption>", "from inside to outside: Insulation, 60\u00a0mm, estimated · Wood fibre; Rafters", `name="do" value="save"`} {
+	for _, want := range []string{"24.0\u00a0cm (at least partly estimated) → 30.0\u00a0cm (at least partly estimated)", "<dd>stays</dd>", "<dd>7.5 cm lower</dd>", "<figcaption>Before</figcaption>", "<figcaption>After</figcaption>", "from inside to outside: Insulation, 60\u00a0mm, estimated, Wood fibre; Rafters", `name="do" value="save"`} {
 		if !strings.Contains(work.Body, want) {
 			t.Errorf("the page does not say %q: %s", want, work.Body)
 		}

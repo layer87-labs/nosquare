@@ -101,8 +101,9 @@ func drawSectionOf(layers []survey.RoofLayer, kinds []survey.Object, scale float
 				thick += ", " + t("roof.source_assumption")
 			}
 		}
-		text := []string{kind, thick}
+		text, whole := []string{kind, thick}, []string{kind, thick}
 		if l.Material != "" {
+			whole = append(whole, l.Material)
 			if one := thick + " · " + l.Material; utf8.RuneCountInString(one) <= sectionLetters {
 				text[1] = one
 			} else {
@@ -110,9 +111,10 @@ func drawSectionOf(layers []survey.RoofLayer, kinds []survey.Object, scale float
 			}
 		}
 		if ribsOf(&l) && l.Between != "" {
-			text = append(text, t("layers.fact_between", "material", l.Between))
+			between := t("layers.fact_between", "material", l.Between)
+			text, whole = append(text, between), append(whole, between)
 		}
-		said = append(said, strings.Join(text, ", "))
+		said = append(said, strings.Join(whole, ", "))
 		rows = append(rows, row{high: high, y: total, text: text})
 		total += high
 	}
