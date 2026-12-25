@@ -69,8 +69,9 @@ type Outcome struct {
 	Most *Most `json:"at_most,omitempty"`
 	// Unfit are parts it was meant for where it does not go, with the reason.
 	Unfit []string `json:"unfit,omitempty"`
-	// Twice are layers that are built there and may be the same work.
-	Twice      []Twice  `json:"counts_twice,omitempty"`
+	// Twice are layers that are built there, as thick as this, and may be the same work. over has the thicker ones too.
+	Twice      []Twice `json:"counts_twice,omitempty"`
+	over       []Twice
 	Quantities []string `json:"quantities"`
 	Changes    []string `json:"changes"`
 	// Dangers are what to have checked first. Nosquare checks none of it.
@@ -336,7 +337,8 @@ func (e *Envelope) outcome(values *valuer, g *geometry.Geometry, m building.Meas
 	if len(on) > 0 {
 		o.quantities(g, on, lang)
 		o.changes(g, on, lang)
-		o.Twice = values.twice(&m, on)
+		o.over = values.twice(&m, on)
+		o.Twice = same(o.over, &m)
 	}
 	return o
 }

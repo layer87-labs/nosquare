@@ -44,9 +44,10 @@ be there already.
   that the roof is another one since, and `clashes` what was entered in the meantime and the plan would replace: ask which
   value is right, before anything counts as built. `plan: drop` gives it up. `plan: done` enters it as built; before that, ask what was
   really built, and send `work` and those layers along when it differs.
-- `counts_twice` in the answer, and at a measure of `heat_loss`: a measure kept there has insulation that counts in addition
-  to a layer that is built now, in a roof, wall, floor or ceiling. Ask whether it is the same work. Only if the person says
-  so, remove the measure with `write_heat` and `drop`. `planned_not_counted` in `heat_loss` says what is only planned.
+- `counts_twice` in the answer to a change: a measure kept for the heat loss has insulation that counts in addition to a layer
+  that was built with this change and is as thick or thicker, in a roof, wall, floor or ceiling. `heat_loss` has it at the
+  measure only when both are as thick, within 1 cm. Ask whether it is the same work. Only if the person says so, remove the
+  measure with `write_heat` and `drop`. `planned_not_counted` in `heat_loss` says what is only planned.
 - Send all layers with their `id`, also those that stay as they are. A layer that is missing is removed and a value that is
   missing is withdrawn; `remarks` names both. Look at them before you ask the person.
 - Every value needs a source: `survey` measured, `plan` read off a plan, `statement` told, `assumption` estimated. Leave

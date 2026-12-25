@@ -389,7 +389,7 @@ func (j *job) countsTwice(ctx context.Context, c *Change, now, after *state) err
 		before = heat.Insulated(now.b, now.result.Geometry)
 	}
 	if !slices.ContainsFunc(heat.Insulated(after.b, after.result.Geometry), func(x heat.Built) bool {
-		return x.Thickness > least-1 && !slices.Contains(before, x)
+		return x.Thickness >= least-heat.Alike && !slices.Contains(before, x)
 	}) {
 		return nil // the surface takes most of the time, and most changes have nothing to do with it
 	}

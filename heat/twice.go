@@ -12,8 +12,11 @@ import (
 	"github.com/layer87-labs/nosquare/registry"
 )
 
-// Twice is a planned measure whose insulation counts in addition to a layer that is built and at least as thick. Nobody
-// records when a measure was kept or a layer was built, so only a person knows whether both are the same work.
+// Alike is by how many mm a layer and a measure may differ and still be the same work.
+const Alike = 10.0
+
+// Twice is a planned measure whose insulation counts in addition to a layer that is built. Nobody records when a measure was
+// kept or a layer was built, so only a person knows whether both are the same work.
 type Twice struct {
 	Measure string   `json:"measure"`
 	Objects []string `json:"objects"`
@@ -72,7 +75,7 @@ func insulates(r *registry.Registry, l *geometry.WallLayer) (material string, ok
 	return material, known.Category == "insulation" || l.Function == "insulation"
 }
 
-// twice finds what counts twice with one measure. A U-value that somebody has given does not come from the layers, so nothing
+// twice finds the layers that are at least as thick as one measure. A U-value that somebody has given does not come from the layers, so nothing
 // built since is in it. Between rafters or beams nothing goes in a second time, see fits.
 func (v *valuer) twice(m *building.Measure, on []*Part) (list []Twice) {
 	if m.Insulation == nil || m.Rafters != nil {
@@ -92,7 +95,7 @@ func (v *valuer) twice(m *building.Measure, on []*Part) (list []Twice) {
 		}
 		for i := range layers {
 			material, ok := insulates(v.b.Registry, &layers[i])
-			if !ok || *layers[i].Thickness.Value < m.Thickness-0.5 { // recorded to the millimetre
+			if !ok || *layers[i].Thickness.Value < m.Thickness-Alike {
 				continue
 			}
 			if first >= 0 { // on the other side of what carries, it is another work
@@ -163,18 +166,30 @@ func (v *valuer) recordedAt(p *Part, l *geometry.WallLayer) string {
 func (p *Plan) New(kept func(id string) bool) {
 	for i := range p.Measures {
 		if m := &p.Measures[i]; !kept(m.ID) {
-			m.Twice = nil
+			m.Twice, m.over = nil, nil
 		}
 	}
 }
 
-// Again lists what counts twice only since a change: before are the layers of insulation from before it.
+// same are those that are as thick as the measure. A thicker one may have been there for ever, so without a change that
+// built it nobody is asked about it.
+func same(list []Twice, m *building.Measure) (result []Twice) {
+	for _, x := range list {
+		if x.layers[0].Thickness <= m.Thickness+Alike {
+			result = append(result, x)
+		}
+	}
+	return result
+}
+
+// Again lists what counts twice only since a change: before are the layers of insulation from before it. What was built may be
+// thicker than it was planned.
 func (e *Envelope) Again(before []Built) (list []Twice) {
 	if e.Plan == nil {
 		return nil
 	}
 	for _, m := range e.Plan.Measures {
-		for _, x := range m.Twice {
+		for _, x := range m.over {
 			fresh := Twice{Measure: x.Measure, Text: x.Text}
 			for i, layer := range x.layers {
 				if !slices.Contains(before, layer) {

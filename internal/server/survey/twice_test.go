@@ -131,6 +131,15 @@ func TestBuiltWallsAndFloorsThatAreMeasuresToo(t *testing.T) {
 	if text := remarksOf(answer); !strings.Contains(text, "Wood fibre, 16 cm, is built there already") || strings.Contains(text, "Mineral wool") {
 		t.Errorf("wall: %s", text)
 	}
+	// 12 cm were built instead of the 10 that were kept: said once, right after it, and not for ever
+	thicker := heatWritten(t, p, files, measureOf("outside_wall", 100, "wall/A/outside"))
+	answer, r := asked(t, p, thicker, Tool{Name: ToolEdit, Language: "en", Args: []byte(strings.Replace(edit, `"value":160`, `"value":120`, 1)), Confirmed: true})
+	if text := remarksOf(answer); !strings.Contains(text, "Wood fibre, 12 cm, is built there already") || strings.Contains(text, "Mineral wool") {
+		t.Errorf("thicker: %s", text)
+	}
+	if text := heatText(heatNow(t, p, r.Files, "en")); strings.Contains(text, "counts_twice") || !strings.Contains(text, `"measure-1"`) {
+		t.Errorf("a line for ever: %s", text)
+	}
 	floor := heatWritten(t, p, files, measureOf("floor_on_top", 60, "r-living/floor"))
 	layers := floorLayersOf(t, p, floor, "r-living", "floor").Layers
 	layers = append([]RoofLayer{{Function: "finish", Material: "cork"}, {Function: "insulation", Material: "Cellulose", Thickness: gave(60, "survey")}}, layers...)
@@ -161,14 +170,14 @@ func TestInsulationThatWasThereBefore(t *testing.T) {
 		}
 		var measures []any
 		for _, kind := range []string{"outside_wall", "inside_wall", "roof"} {
-			measures = append(measures, measureOf(kind, 60, walls...)["measures"].([]any)[0])
+			measures = append(measures, measureOf(kind, 100, walls...)["measures"].([]any)[0])
 		}
 		data, _ := json.Marshal(map[string]any{"try": measures})
 		tried, _ := asked(t, p, files, Tool{Name: ToolHeat, Language: "en", Args: data})
 		data, _ = json.Marshal(map[string]any{"measures": measures})
 		wrote, r := asked(t, p, files, Tool{Name: ToolWriteHeat, Language: "en", Args: data, Confirmed: true})
 		changed, _ := asked(t, p, r.Files, Tool{Name: ToolEdit, Language: "en", Args: []byte(`{"operations":[{"op":"set","kind":"building","values":{"name":"Another name"}}]}`)})
-		for what, answer := range map[string]map[string]any{"tried": tried, "kept": wrote, "another change": changed} {
+		for what, answer := range map[string]map[string]any{"looked at": heatNow(t, p, r.Files, "en"), "tried": tried, "kept": wrote, "another change": changed} {
 			if text := heatText(answer); strings.Contains(text, "counts_twice") || strings.Contains(text, "in addition to what is built") {
 				t.Errorf("%s, %s: a false alarm", name, what)
 			}

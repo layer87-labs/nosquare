@@ -76,7 +76,15 @@ func TestAPlannedRoofChangesNothingThatIsBuilt(t *testing.T) {
 	for _, tool := range []string{ToolQuantities, ToolHeat} {
 		_, a := asked(t, p, files, Tool{Name: tool, Language: "en", Args: []byte(`{}`)})
 		_, b := asked(t, p, planned.Files, Tool{Name: tool, Language: "en", Args: []byte(`{}`)})
-		same(tool, a.Answer, b.Answer)
+		answer := b.Answer
+		if tool == ToolHeat { // says that the plan is not in it, and nothing else
+			const said = `"planned_not_counted":[{"roof":"e-roof","text":"The planned layers of the roof are not counted here."}],`
+			if bytes.Contains(a.Answer, []byte("planned_not_counted")) || bytes.Count(answer, []byte("planned_not_counted")) != 1 || bytes.Count(answer, []byte(said)) != 1 {
+				t.Errorf("without a plan: %s\nwith one: %s", a.Answer, answer)
+			}
+			answer = bytes.Replace(answer, []byte(said), nil, 1)
+		}
+		same(tool, a.Answer, answer)
 	}
 	for path, data := range files {
 		if strings.HasPrefix(path, "observations/") || strings.HasSuffix(path, "building.yaml") {
