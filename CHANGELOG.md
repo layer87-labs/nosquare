@@ -2,7 +2,7 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
-## Unreleased
+## 0.9.0 — 2026-12-25
 
 - A roof can have layers, from the boards inside to the tiles, as walls have them: rafters with what lies between them, battens, membranes, sarking. The roof is as thick as its layers, or as was recorded for the whole when that is better known. A layer nobody knows stays unknown, and `check` says when the two do not fit. A dormer can be built differently. Sections and the list of quantities show the layers and where every number comes from. A roof can also be given by its underside; as long as nobody knows its thickness, drawings then give no level for ridge and eaves.
 - Enter the layers of a roof in the browser, from the page of the roof, or in the files or by an AI client. The page shows what a change does before it stores anything: the thickness, how far the covering and the slope in the room move, and how high the rooms are then, for example with insulation below the rafters. The form for simple roofs writes heights measured inside as they are, and uses the thickness of the layers when there are any.
