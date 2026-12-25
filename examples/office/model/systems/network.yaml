@@ -923,6 +923,13 @@ nodes:
       host: {room: "r-corridor-s-0", edge: ["p-corridor-s-0-1", "p-corridor-s-0-2"]}
       anchor: "p-corridor-s-0-1"
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-ap-w-0-2"
     name: "Access point W0.2"
     names: {de: "Access Point W0.2"}
@@ -931,6 +938,13 @@ nodes:
       host: {room: "r-corridor-n-0", edge: ["p-corridor-n-0-3", "p-corridor-n-0-4"]}
       anchor: "p-corridor-n-0-4"
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-ap-w-0-3"
     name: "Access point W0.3"
     names: {de: "Access Point W0.3"}
@@ -939,6 +953,13 @@ nodes:
       host: {room: "r-corridor-s-0", edge: ["p-corridor-s-0-1", "p-corridor-s-0-2"]}
       anchor: "p-corridor-s-0-1"
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-ap-w-0-4"
     name: "Access point W0.4"
     names: {de: "Access Point W0.4"}
@@ -947,18 +968,39 @@ nodes:
       host: {room: "r-corridor-n-0", edge: ["p-corridor-n-0-3", "p-corridor-n-0-4"]}
       anchor: "p-corridor-n-0-4"
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-ap-w-0-5"
     name: "Access point W0.5"
     names: {de: "Access Point W0.5"}
     type: "net:access_point"
     placement: {host: {room: "r-open-w-0", edge: ["p-open-w-0-1", "p-open-w-0-2"]}, anchor: "p-open-w-0-1"}
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-ap-w-0-6"
     name: "Access point W0.6"
     names: {de: "Access Point W0.6"}
     type: "net:access_point"
     placement: {host: {room: "r-open-w-0", edge: ["p-open-w-0-3", "p-open-w-0-4"]}, anchor: "p-open-w-0-3"}
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-data-w-0-1"
     type: "net:outlet"
     placement: {host: {room: "r-south-1-0", edge: ["p-south-1-0-1", "p-south-1-0-2"]}, anchor: "p-south-1-0-2"}
@@ -1016,6 +1058,13 @@ nodes:
       host: {room: "r-corridor-s-1", edge: ["p-corridor-s-1-1", "p-corridor-s-1-2"]}
       anchor: "p-corridor-s-1-1"
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-ap-w-1-2"
     name: "Access point W1.2"
     names: {de: "Access Point W1.2"}
@@ -1024,6 +1073,13 @@ nodes:
       host: {room: "r-corridor-n-1", edge: ["p-corridor-n-1-3", "p-corridor-n-1-4"]}
       anchor: "p-corridor-n-1-4"
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-ap-w-1-3"
     name: "Access point W1.3"
     names: {de: "Access Point W1.3"}
@@ -1032,6 +1088,13 @@ nodes:
       host: {room: "r-corridor-s-1", edge: ["p-corridor-s-1-1", "p-corridor-s-1-2"]}
       anchor: "p-corridor-s-1-1"
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-ap-w-1-4"
     name: "Access point W1.4"
     names: {de: "Access Point W1.4"}
@@ -1040,18 +1103,39 @@ nodes:
       host: {room: "r-corridor-n-1", edge: ["p-corridor-n-1-3", "p-corridor-n-1-4"]}
       anchor: "p-corridor-n-1-4"
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-ap-w-1-5"
     name: "Access point W1.5"
     names: {de: "Access Point W1.5"}
     type: "net:access_point"
     placement: {host: {room: "r-open-w-1", edge: ["p-open-w-1-1", "p-open-w-1-2"]}, anchor: "p-open-w-1-1"}
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-ap-w-1-6"
     name: "Access point W1.6"
     names: {de: "Access Point W1.6"}
     type: "net:access_point"
     placement: {host: {room: "r-open-w-1", edge: ["p-open-w-1-3", "p-open-w-1-4"]}, anchor: "p-open-w-1-3"}
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-data-w-1-1"
     type: "net:outlet"
     placement: {host: {room: "r-south-1-1", edge: ["p-south-1-1-1", "p-south-1-1-2"]}, anchor: "p-south-1-1-2"}
@@ -1109,6 +1193,13 @@ nodes:
       host: {room: "r-corridor-s-2", edge: ["p-corridor-s-2-1", "p-corridor-s-2-2"]}
       anchor: "p-corridor-s-2-1"
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-ap-w-2-2"
     name: "Access point W2.2"
     names: {de: "Access Point W2.2"}
@@ -1117,6 +1208,13 @@ nodes:
       host: {room: "r-corridor-n-2", edge: ["p-corridor-n-2-3", "p-corridor-n-2-4"]}
       anchor: "p-corridor-n-2-4"
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-ap-w-2-3"
     name: "Access point W2.3"
     names: {de: "Access Point W2.3"}
@@ -1125,6 +1223,13 @@ nodes:
       host: {room: "r-corridor-s-2", edge: ["p-corridor-s-2-1", "p-corridor-s-2-2"]}
       anchor: "p-corridor-s-2-1"
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-ap-w-2-4"
     name: "Access point W2.4"
     names: {de: "Access Point W2.4"}
@@ -1133,18 +1238,39 @@ nodes:
       host: {room: "r-corridor-n-2", edge: ["p-corridor-n-2-3", "p-corridor-n-2-4"]}
       anchor: "p-corridor-n-2-4"
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-ap-w-2-5"
     name: "Access point W2.5"
     names: {de: "Access Point W2.5"}
     type: "net:access_point"
     placement: {host: {room: "r-open-w-2", edge: ["p-open-w-2-1", "p-open-w-2-2"]}, anchor: "p-open-w-2-1"}
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-ap-w-2-6"
     name: "Access point W2.6"
     names: {de: "Access Point W2.6"}
     type: "net:access_point"
     placement: {host: {room: "r-open-w-2", edge: ["p-open-w-2-3", "p-open-w-2-4"]}, anchor: "p-open-w-2-3"}
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-data-w-2-1"
     type: "net:outlet"
     placement: {host: {room: "r-south-1-2", edge: ["p-south-1-2-1", "p-south-1-2-2"]}, anchor: "p-south-1-2-2"}
@@ -1206,6 +1332,13 @@ nodes:
       host: {room: "r-corridor-s-0", edge: ["p-corridor-s-0-1", "p-corridor-s-0-2"]}
       anchor: "p-corridor-s-0-2"
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-ap-e-0-2"
     name: "Access point E0.2"
     names: {de: "Access Point E0.2"}
@@ -1214,6 +1347,13 @@ nodes:
       host: {room: "r-corridor-n-0", edge: ["p-corridor-n-0-3", "p-corridor-n-0-4"]}
       anchor: "p-corridor-n-0-3"
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-ap-e-0-3"
     name: "Access point E0.3"
     names: {de: "Access Point E0.3"}
@@ -1222,6 +1362,13 @@ nodes:
       host: {room: "r-corridor-s-0", edge: ["p-corridor-s-0-1", "p-corridor-s-0-2"]}
       anchor: "p-corridor-s-0-2"
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-ap-e-0-4"
     name: "Access point E0.4"
     names: {de: "Access Point E0.4"}
@@ -1230,18 +1377,39 @@ nodes:
       host: {room: "r-corridor-n-0", edge: ["p-corridor-n-0-3", "p-corridor-n-0-4"]}
       anchor: "p-corridor-n-0-3"
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-ap-e-0-5"
     name: "Access point E0.5"
     names: {de: "Access Point E0.5"}
     type: "net:access_point"
     placement: {host: {room: "r-open-e-0", edge: ["p-open-e-0-1", "p-open-e-0-2"]}, anchor: "p-open-e-0-1"}
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-ap-e-0-6"
     name: "Access point E0.6"
     names: {de: "Access Point E0.6"}
     type: "net:access_point"
     placement: {host: {room: "r-open-e-0", edge: ["p-open-e-0-3", "p-open-e-0-4"]}, anchor: "p-open-e-0-3"}
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-data-e-0-1"
     type: "net:outlet"
     placement: {host: {room: "r-south-8-0", edge: ["p-south-8-0-1", "p-south-8-0-2"]}, anchor: "p-south-8-0-2"}
@@ -1299,6 +1467,13 @@ nodes:
       host: {room: "r-corridor-s-1", edge: ["p-corridor-s-1-1", "p-corridor-s-1-2"]}
       anchor: "p-corridor-s-1-2"
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-ap-e-1-2"
     name: "Access point E1.2"
     names: {de: "Access Point E1.2"}
@@ -1307,6 +1482,13 @@ nodes:
       host: {room: "r-corridor-n-1", edge: ["p-corridor-n-1-3", "p-corridor-n-1-4"]}
       anchor: "p-corridor-n-1-3"
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-ap-e-1-3"
     name: "Access point E1.3"
     names: {de: "Access Point E1.3"}
@@ -1315,6 +1497,13 @@ nodes:
       host: {room: "r-corridor-s-1", edge: ["p-corridor-s-1-1", "p-corridor-s-1-2"]}
       anchor: "p-corridor-s-1-2"
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-ap-e-1-4"
     name: "Access point E1.4"
     names: {de: "Access Point E1.4"}
@@ -1323,18 +1512,39 @@ nodes:
       host: {room: "r-corridor-n-1", edge: ["p-corridor-n-1-3", "p-corridor-n-1-4"]}
       anchor: "p-corridor-n-1-3"
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-ap-e-1-5"
     name: "Access point E1.5"
     names: {de: "Access Point E1.5"}
     type: "net:access_point"
     placement: {host: {room: "r-open-e-1", edge: ["p-open-e-1-1", "p-open-e-1-2"]}, anchor: "p-open-e-1-1"}
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-ap-e-1-6"
     name: "Access point E1.6"
     names: {de: "Access Point E1.6"}
     type: "net:access_point"
     placement: {host: {room: "r-open-e-1", edge: ["p-open-e-1-3", "p-open-e-1-4"]}, anchor: "p-open-e-1-3"}
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-data-e-1-1"
     type: "net:outlet"
     placement: {host: {room: "r-south-8-1", edge: ["p-south-8-1-1", "p-south-8-1-2"]}, anchor: "p-south-8-1-2"}
@@ -1390,6 +1600,13 @@ nodes:
       host: {room: "r-corridor-s-2", edge: ["p-corridor-s-2-1", "p-corridor-s-2-2"]}
       anchor: "p-corridor-s-2-2"
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-ap-e-2-2"
     name: "Access point E2.2"
     names: {de: "Access Point E2.2"}
@@ -1398,6 +1615,13 @@ nodes:
       host: {room: "r-corridor-n-2", edge: ["p-corridor-n-2-3", "p-corridor-n-2-4"]}
       anchor: "p-corridor-n-2-3"
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-ap-e-2-3"
     name: "Access point E2.3"
     names: {de: "Access Point E2.3"}
@@ -1406,6 +1630,13 @@ nodes:
       host: {room: "r-corridor-s-2", edge: ["p-corridor-s-2-1", "p-corridor-s-2-2"]}
       anchor: "p-corridor-s-2-2"
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-ap-e-2-4"
     name: "Access point E2.4"
     names: {de: "Access Point E2.4"}
@@ -1414,6 +1645,13 @@ nodes:
       host: {room: "r-corridor-n-2", edge: ["p-corridor-n-2-3", "p-corridor-n-2-4"]}
       anchor: "p-corridor-n-2-3"
     ports: [{id: "in", role: "in"}]
+    props:
+      net.radio_power_is: "conducted"
+      net.radio_source: "invented for this example"
+      net.wlan_24_gain: 3
+      net.wlan_24_power: 14
+      net.wlan_5_gain: 4
+      net.wlan_5_power: 17
   - id: "n-data-e-2-1"
     type: "net:outlet"
     placement: {host: {room: "r-south-8-2", edge: ["p-south-8-2-1", "p-south-8-2-2"]}, anchor: "p-south-8-2-2"}

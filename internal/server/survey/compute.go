@@ -25,6 +25,7 @@ import (
 	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/planning"
 	"github.com/layer87-labs/nosquare/storage"
 )
 
@@ -294,11 +295,25 @@ func (j *job) add(ctx context.Context, files map[string][]byte) (map[string][]by
 	if err != nil {
 		return nil, err
 	}
+	if slices.ContainsFunc(rows.Items, signal) {
+		now, derived, err := j.derive(ctx, files)
+		if err != nil {
+			return nil, err
+		}
+		if err := planning.Heard(now, derived.Geometry, rows.Items); err != nil {
+			return nil, err
+		}
+	}
 	options := building.AddOptions{By: a.By, Time: a.Time, Confirmed: a.Confirmed, Expect: expect}
 	if _, err := b.Add(ctx, memory, a.Session, rows.Items, options); err != nil {
 		return nil, err
 	}
 	return j.readBack(ctx, memory)
+}
+
+func signal(row *canon.Node) bool {
+	kind := row.Get("kind")
+	return kind != nil && kind.Text == "signal"
 }
 
 // readBack returns all files after the core has changed some.

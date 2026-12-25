@@ -28,6 +28,7 @@ flowchart LR
 | `solve` | interface for the adjustment, the robust solver, advice on the next measurement |
 | `geometry` | derives `geometry.json` and `report.json` from a building |
 | `solar` | position of the sun and the shade on panels over a year; knows no building |
+| `radio` | how far devices reach through walls and floors, and what measured signals say about it, see [radio.md](radio.md) |
 | `planning` | what is planned: lines, devices, solar panels, their shade |
 | `ifc` | the building as IFC4 for BIM programs, see [ifc.md](ifc.md) |
 | `advice` | which measurements help most next, from the catalogue of the measuring sheet |

@@ -31,6 +31,7 @@ const (
 	Photo           Kind = "photo"
 	Note            Kind = "note"
 	Skip            Kind = "skip"
+	Signal          Kind = "signal"
 )
 
 // Observation is one line of a session file. Fields that do not belong to its kind are empty.
@@ -74,9 +75,27 @@ type Observation struct {
 	Issued   string `json:"issued"`
 	Question bool   `json:"question"` // note: still to be answered
 
+	Place *Place `json:"place"` // signal: where the device that shows it was held
+	// Sender is the device of a signal as it was at that time.
+	Sender *Sender `json:"sender"`
+
 	AlongKnown bool `json:"-"` // offset: the place along the chord was measured too
 
 	Content any `json:"-"` // property: text, number, yes or no; nil when it is not recorded
+}
+
+// Place is a spot in the plan of a storey, in mm.
+type Place struct {
+	Storey string  `json:"storey"`
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+}
+
+// Sender is where a device hung, and the power it radiated in dBm; nil: not known.
+type Sender struct {
+	Place
+	Height   *float64 `json:"height"` // mm above the floor of the storey
+	Radiated *float64 `json:"radiated"`
 }
 
 // Value is a number, or the two or three numbers of a coordinate.

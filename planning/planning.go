@@ -20,6 +20,7 @@ import (
 	"github.com/layer87-labs/nosquare/internal/plane"
 	"github.com/layer87-labs/nosquare/observation"
 	"github.com/layer87-labs/nosquare/property"
+	"github.com/layer87-labs/nosquare/radio"
 )
 
 // Place is where something is wanted: by plan coordinates on a storey, or by a wall of a room and the way along it.
@@ -59,11 +60,13 @@ type Line struct {
 	To      End      `json:"to"`
 }
 
-// Device is one planned device without a line.
+// Device is one device without a line: planned, or one that sends and is there already.
 type Device struct {
-	Type string `json:"type" jsonschema:"type of node, e.g. elec:socket, elec:luminaire, elec:wallbox"`
-	Name string `json:"name,omitempty"`
+	Type   string `json:"type" jsonschema:"type of node, e.g. elec:socket, elec:luminaire, elec:wallbox"`
+	Name   string `json:"name,omitempty"`
+	Exists bool   `json:"exists,omitempty" jsonschema:"true: it is there already, only for net:access_point, net:border_router and net:radio_node, so that its signals can be measured"`
 	Place
+	RadioData
 }
 
 // Measure is what was found when a planned point was built.
@@ -73,13 +76,14 @@ type Measure struct {
 	Depth  *float64 `json:"depth,omitempty" jsonschema:"outside: mm below the terrain"`
 }
 
-// Request is one change of the plan. Exactly one of line, device, panels, shade, sky, remove, built and discard is given.
+// Request is one change of the plan. Exactly one of line, device, panels, shade, sky, radio, remove, built and discard is given.
 type Request struct {
 	Line     *Line     `json:"line,omitempty" jsonschema:"draw a planned line, or draw one again"`
 	Device   *Device   `json:"device,omitempty" jsonschema:"place a planned device"`
 	Panels   *Panels   `json:"panels,omitempty" jsonschema:"solar panels on a plane of a roof, new or changed"`
 	Shade    *Shade    `json:"shade,omitempty" jsonschema:"a building or a tree next door, only for the shade on the solar panels, new or replaced"`
 	Sky      *Sky      `json:"sky,omitempty" jsonschema:"latitude and north, without which nothing can be said about the sun"`
+	Radio    *Radio    `json:"radio,omitempty" jsonschema:"for the radio map: data of a device that is there, what walls take, or measured signals"`
 	Remove   []string  `json:"remove,omitempty" jsonschema:"planned lines, devices and fields of panels to drop, or shade that is no longer there"`
 	Built    []string  `json:"built,omitempty" jsonschema:"planned lines, devices and fields of panels that are built now; they become existing"`
 	Measured []Measure `json:"measured,omitempty" jsonschema:"with built: heights and depths found on site"`
@@ -143,15 +147,22 @@ type editor struct {
 	number int
 	rows   []*canon.Node // new observations
 	day    string
+	there  bool // the device that is entered hangs there already
 }
 
-var numbered = regexp.MustCompile(`\b(?:n|g|p|o|e|sys)-plan(?:ning)?(?:-end)?-(\d+)\b`)
+var numbered = regexp.MustCompile(`\b(?:n|g|p|o|e|sys)-(?:plan(?:ning)?(?:-end)?|radio)-(\d+)\b`)
 
 // WayNotDrawn is the property of a line that is straight only because nobody has said yet where it goes.
 const WayNotDrawn = geometry.WayNotDrawn
 
 // OpenEnd begins the id of the neutral end of a planned line: a place, not a device somebody chose.
 const OpenEnd = "n-plan-end-"
+
+// enteredDevice begins the id of a device that was there when somebody entered it here; it can be dropped here too.
+const enteredDevice = "n-radio-"
+
+// Entered says whether a device that is there was entered with this package.
+func Entered(id string) bool { return strings.HasPrefix(id, enteredDevice) }
 
 // Apply changes the model files of a building. It returns all files; those that are no longer needed are left out.
 func Apply(b *building.Building, g *geometry.Geometry, files map[string][]byte, r Request, day string) (map[string][]byte, Done, error) {
@@ -170,13 +181,13 @@ func Apply(b *building.Building, g *geometry.Geometry, files map[string][]byte, 
 		}
 	}
 	given := 0
-	for _, is := range []bool{r.Line != nil, r.Device != nil, r.Panels != nil, r.Shade != nil, r.Sky != nil, len(r.Remove) > 0, len(r.Built) > 0, r.Discard} {
+	for _, is := range []bool{r.Line != nil, r.Device != nil, r.Panels != nil, r.Shade != nil, r.Sky != nil, r.Radio != nil, len(r.Remove) > 0, len(r.Built) > 0, r.Discard} {
 		if is {
 			given++
 		}
 	}
 	if given != 1 || len(r.Measured) > 0 && len(r.Built) == 0 {
-		return nil, Done{}, fault.New(fault.Usage, "", "give one of line, device, panels, shade, sky, remove, built or discard")
+		return nil, Done{}, fault.New(fault.Usage, "", "give one of line, device, panels, shade, sky, radio, remove, built or discard")
 	}
 	var done Done
 	var err error
@@ -185,8 +196,12 @@ func Apply(b *building.Building, g *geometry.Geometry, files map[string][]byte, 
 		err = e.line(r.Line, &done)
 	case r.Device != nil:
 		var id string
+		if e.there = r.Device.Exists; e.there && (!radio.Sends(r.Device.Type) || r.Device.Storey == "" && r.Device.Room == "") {
+			return nil, Done{}, fault.New(fault.Usage, "exists", "only a router, an access point or a repeater in the building can be entered as already there")
+		}
 		if id, err = e.device("", r.Device.Type, r.Device.Name, r.Device.Place, ""); err == nil {
 			done.Created = []string{id}
+			err = e.radioData(id, r.Device.Type, r.Device.RadioData)
 		}
 	case r.Panels != nil:
 		err = e.panels(r.Panels, &done)
@@ -194,6 +209,8 @@ func Apply(b *building.Building, g *geometry.Geometry, files map[string][]byte, 
 		err = e.shade(r.Shade, &done)
 	case r.Sky != nil:
 		err = e.sky(r.Sky)
+	case r.Radio != nil:
+		err = e.radio(r.Radio, &done)
 	case len(r.Remove) > 0:
 		err = e.remove(r.Remove, &done)
 	case len(r.Built) > 0:
@@ -521,7 +538,10 @@ func (e *editor) above(p Place) (spot, error) {
 func (e *editor) put(id string, s spot, ceiling bool) (placement map[string]any, err error) {
 	if s.room != "" {
 		placement = map[string]any{"host": map[string]any{"room": s.room, "edge": []string{s.wall[0], s.wall[1]}}, "anchor": s.wall[0]}
-		height := 0.0
+		height, sigma, source := 0.0, sigmaPlanned, "plan"
+		if e.there { // tapped on a plan by somebody who knows where it hangs
+			sigma, source = sigmaGarden, "statement"
+		}
 		switch {
 		case s.height != nil:
 			height = *s.height
@@ -531,7 +551,7 @@ func (e *editor) put(id string, s spot, ceiling bool) (placement map[string]any,
 			return nil, fault.New(fault.Usage, s.room, "a place in a room needs a height above the floor")
 		}
 		return placement, e.observe(map[string]any{"kind": "position", "target": id, "along": s.along, "height": height,
-			"depth": s.depth, "sigma": sigmaPlanned, "source": "plan"})
+			"depth": s.depth, "sigma": sigma, "source": source})
 	}
 	point := e.next("p-plan-")
 	if err := e.push("model/plot.yaml", "points", map[string]any{"id": point, "kind": "site"}); err != nil {
@@ -590,13 +610,22 @@ func (e *editor) device(file, kind, name string, place Place, prefix string) (st
 			return "", err
 		}
 	}
-	id := e.next(cmp.Or(prefix, "n-plan-"))
+	if prefix == "" {
+		prefix = "n-plan-"
+		if e.there {
+			prefix = enteredDevice
+		}
+	}
+	id := e.next(prefix)
 	placement, err := e.put(id, s, e.b.Registry.Mount(kind) == "ceiling")
 	if err != nil {
 		return "", err
 	}
 	node := map[string]any{"id": id, "type": kind, "placement": placement, "state": "planned",
 		"ports": []any{map[string]any{"id": "a", "role": "in"}}}
+	if e.there {
+		delete(node, "state")
+	}
 	if name != "" {
 		node["name"] = name
 	}
@@ -640,14 +669,18 @@ func (e *editor) moved(motor *building.Node) error {
 
 // planned is the file of the planned system of a type, made when it is not there.
 func (e *editor) planned(systemType string) (string, error) {
-	name := "model/systems/planned-" + strings.NewReplacer(":", "-", "_", "-").Replace(systemType) + ".yaml"
+	begin, called, german := "planned-", "Planned", "Geplant"
+	if e.there {
+		begin, called, german = "entered-", "Entered by hand", "Von Hand eingetragen"
+	}
+	name := "model/systems/" + begin + strings.NewReplacer(":", "-", "_", "-").Replace(systemType) + ".yaml"
 	if _, ok := e.files[name]; ok || e.roots[name] != nil {
 		return name, nil
 	}
 	_, short, _ := strings.Cut(systemType, ":")
 	root, err := canon.FromValue(map[string]any{"system": map[string]any{
-		"id": "sys-planned-" + strings.ReplaceAll(short, "_", "-"), "type": systemType, "name": "Planned",
-		"names": map[string]any{"de": "Geplant"}}, "nodes": []any{}, "segments": []any{}})
+		"id": "sys-" + begin + strings.ReplaceAll(short, "_", "-"), "type": systemType, "name": called,
+		"names": map[string]any{"de": german}}, "nodes": []any{}, "segments": []any{}})
 	if err != nil {
 		return "", err
 	}
@@ -961,7 +994,7 @@ func (e *editor) remove(ids []string, done *Done) error {
 			}
 			lines[id] = true
 		} else if n := e.b.Node(id); n != nil {
-			if n.State != building.Planned {
+			if n.State != building.Planned && !Entered(id) {
 				return fault.New(fault.Usage, id, "only planned things can be dropped here")
 			}
 			nodes = append(nodes, id)
@@ -1026,7 +1059,7 @@ func (e *editor) sweep() error {
 			delete(e.roots, name)
 		}
 	}
-	for _, name := range e.names("model/systems/planned-", ".yaml") {
+	for _, name := range slices.Concat(e.names("model/systems/planned-", ".yaml"), e.names("model/systems/entered-", ".yaml")) {
 		root, err := e.root(name)
 		if err != nil {
 			return err
