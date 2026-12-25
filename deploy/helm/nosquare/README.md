@@ -196,7 +196,7 @@ A value the chart does not know stops the installation, so that a typo does not 
 | `migration.enabled` | `true` | bring the database up to date before every install and upgrade |
 | `migration.annotations` | `{helm.sh/hook: 'pre-install,pre-upgrade', helm.sh/hook-weight: "0", helm.sh/hook-delete-policy: before-hook-creation}` | hook annotations of the job; Argo CD runs them as PreSync |
 | `migration.resources` | `{requests: {cpu: 20m, memory: 32Mi}, limits: {memory: 128Mi}}` | requests and limits of the migration job |
-| `resources` | `{requests: {cpu: 50m, memory: 192Mi}, limits: {memory: 512Mi}}` | requests and limits of the server; no CPU limit on purpose |
+| `resources` | `{requests: {cpu: 50m, memory: 192Mi}, limits: {memory: 640Mi}}` | requests and limits of the server; no CPU limit on purpose |
 | `goMemoryLimit` | `130MiB` | memory the server itself aims for (GOMEMLIMIT) |
 | `shutdownDelaySeconds` | `5` | keep serving while the pod leaves the Service; Kubernetes 1.30 or later, 0: stop at once |
 | `service.type` | `ClusterIP` | type of the Service for pages and API |

@@ -1,10 +1,12 @@
-import { disciplineGroups, isShutOff, sharesOf } from '../disciplines.ts';
+import { disciplineGroups, isShutOff, type RoomShare, sharesOf } from '../disciplines.ts';
 import { dict, type Lang } from '../i18n.ts';
 import { type Model, nodeOf } from '../model.ts';
 import type { ViewState } from '../state.ts';
 import type { Format } from '../units.ts';
 import { swatch } from './detail.ts';
 import { h, icon } from './dom.ts';
+
+type Share = { id: string } & Pick<RoomShare, 'length' | 'open'>;
 
 export const DISCIPLINE_COLORS: Record<string, string> = { water: '#2f7fd1', irrigation: '#2aa6a0', power: '#8e4fc4', control: '#2e8b3d', gas: '#d9b21f', ventilation: '#1f9e9e', exhaust: '#6b6b6b' };
 
@@ -57,17 +59,18 @@ export function linesPanel(model: Model, lang: Lang, format: Format, actions: Li
     }
 
     // storey → room → lines
-    const tree = new Map<string, Map<string | null, { id: string; length: number }[]>>();
+    const tree = new Map<string, Map<string | null, Share[]>>();
     for (const s of systems) {
       for (const g of s.segments) {
         for (const share of sharesOf(model, g)) {
-          const rooms = tree.get(share.storey) ?? new Map<string | null, { id: string; length: number }[]>();
+          const rooms = tree.get(share.storey) ?? new Map<string | null, Share[]>();
           tree.set(share.storey, rooms);
-          rooms.set(share.room, [...(rooms.get(share.room) ?? []), { id: g.id, length: share.length }]);
+          rooms.set(share.room, [...(rooms.get(share.room) ?? []), { id: g.id, length: share.length, open: share.open }]);
         }
       }
     }
-    const sum = (list: { length: number }[]) => format.meters(list.reduce((n, x) => n + x.length, 0));
+    const meters = (x: Pick<Share, 'length' | 'open'>) => `${x.open ? `${t.atLeast} ` : ''}${format.meters(x.length)}`;
+    const sum = (list: Share[]) => meters({ length: list.reduce((n, x) => n + x.length, 0), open: list.some((x) => x.open) || undefined });
     for (const storey of [...[...model.storeyIds].reverse(), '']) {
       const rooms = tree.get(storey);
       if (!rooms) continue;
@@ -78,7 +81,7 @@ export function linesPanel(model: Model, lang: Lang, format: Format, actions: Li
           box.addEventListener('toggle', () => {
             if (!box.open || list.childElementCount) return;
             list.append(...lines.sort((a, b) => b.length - a.length).map((x) => h('li', {}, h('button', { class: 'item', onclick: () => actions.select(x.id) },
-              h('span', { class: 'swatch', style: `background:${swatch(model, x.id)}` }), h('span', { class: 'grow' }, lineName(model, x.id, lang)), h('small', {}, format.meters(x.length))))));
+              h('span', { class: 'swatch', style: `background:${swatch(model, x.id)}` }), h('span', { class: 'grow' }, lineName(model, x.id, lang)), h('small', {}, meters(x))))));
           });
           return box;
         })));

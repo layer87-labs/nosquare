@@ -2,6 +2,7 @@ package planning_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"math"
 	"slices"
 	"strings"
@@ -133,6 +134,13 @@ func TestPlansOnAStoreyWithoutAHeight(t *testing.T) {
 	}
 	if in, up := runs[created[1]], runs[created[3]]; !in.Known || in.Metres <= 0 || up.Known || up.Metres != 0 {
 		t.Errorf("in the attic %+v, up to it %+v", in, up)
+	}
+	missing := planning.Sum{What: runs[created[3]].Kind + ", length not known", Quantity: 1, Unit: "pcs"}
+	if !slices.Contains(plans.Material, missing) {
+		t.Errorf("the material %+v does not name %+v", plans.Material, missing)
+	}
+	if list, _ := json.Marshal(planning.List(b, g, "de")); !strings.Contains(string(list), ", Länge nicht bekannt") {
+		t.Errorf("%s", list)
 	}
 	for _, m := range plans.Material {
 		if m.Unit == "m" && strings.HasPrefix(m.What, runs[created[1]].Kind) && m.Quantity > runs[created[1]].Metres+runs[created[2]].Metres+0.01 {

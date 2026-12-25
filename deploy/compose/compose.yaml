@@ -14,14 +14,14 @@ services:
       SUPERUSER_PASSWORD: ""
       OWNER_PASSWORD: ""
       NOSQUARE_DATABASE_URL: postgres://nosquare_server:${SERVER_PASSWORD:?}@database/nosquare?sslmode=disable
-      GOMEMLIMIT: 130MiB # of the server itself; two computations at a time need up to 170 MB each beside it
+      GOMEMLIMIT: 130MiB # of the server itself; two computations at a time need up to 240 MB each beside it
     # Only this machine reaches the port. Put a reverse proxy with TLS in front of it for everybody else.
     ports: ["127.0.0.1:${NOSQUARE_PORT:-8080}:8080"]
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    mem_limit: 512m
-    memswap_limit: 512m
+    mem_limit: 640m
+    memswap_limit: 640m
     cpus: 1
 
   # Brings the database up to date and ends. Only this container knows the role that owns the tables.

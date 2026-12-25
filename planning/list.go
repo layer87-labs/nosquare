@@ -52,7 +52,7 @@ type Piece struct {
 type Sum struct {
 	What     string  `json:"what"`
 	Quantity float64 `json:"quantity"`
-	Unit     string  `json:"unit"` // m or pcs
+	Unit     string  `json:"unit"` // m or pcs; lines of unknown length are counted, and What says so
 	// Straight is the sum of lines whose way nobody has drawn, apart from the others.
 	Straight bool `json:"way_not_drawn,omitempty"`
 }
@@ -159,9 +159,17 @@ func List(b *building.Building, g *geometry.Geometry, lang string) Plan {
 			}
 			if derived := lengths[x.ID]; derived != nil && !rises(floating.Along(derived)) {
 				run.Metres, run.Known = math.Round(derived.Length/10)/100, true
-				sums[item{strings.TrimSpace(run.Kind + " " + run.Size), "m", run.Straight}] += run.Metres
-				if run.Conduit != "" {
-					sums[item{i18n.T(lang, "Empty conduit") + " " + run.Conduit, "m", run.Straight}] += run.Metres
+			}
+			needed := []string{strings.TrimSpace(run.Kind + " " + run.Size)}
+			if run.Conduit != "" {
+				needed = append(needed, i18n.T(lang, "Empty conduit")+" "+run.Conduit)
+			}
+			for _, what := range needed {
+				if run.Known {
+					sums[item{what, "m", run.Straight}] += run.Metres
+				} else {
+					// to buy all the same: as many as there are, because nobody can say how many metres
+					sums[item{what + ", " + i18n.T(lang, "length not known"), "pcs", false}]++
 				}
 			}
 			p.Lines = append(p.Lines, run)
