@@ -26,7 +26,9 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - A fall of a flat roof below 0.01 % is refused. It is as good as level, and the page showed another side than the one chosen.
 - On a phone, "fall not known" is no longer cut off in the list of roof sides on the page for solar panels.
 - On the page **Found lines**, "Remove" while changing a line stored the line as a change instead of removing it.
-- A surface or steps cannot be marked as built on a day on which something was measured below them. Nobody can tell whether that was before or after, and depths count from it.
+- If something was measured below a new surface or new steps on the very day of the work, the page and `nosquare plot built` ask whether that was before or after. Depths count from it.
+- A day like 12.05.2027 in the model file no longer counts as one that came before every other. `check` names it, and also a measurement without a readable day at a place where the ground was changed. The depth there stays unknown until the day is clear.
+- `check` says when new steps cover old ones without standing on the same points. Then they do not replace them.
 - Where the ground was changed twice, or another fall is planned over a surface that was built, heights of the old and the new ground are no longer mixed. The depth of the lines below could be wrong.
 - How far a cover or a device stands above the ground counts from the ground it was measured from. After a new surface was laid, it was added to the height of the new one.
 - The page for the ground lists a point as without a height when it was only measured before the ground was changed.

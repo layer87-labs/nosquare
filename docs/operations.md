@@ -334,7 +334,7 @@ A version that is not named here needs nothing, neither for the upgrade nor for 
 
 After a rollback to 0.12.0, most buildings open and can be changed as before. These are the exceptions:
 
-- **Steps outside that were said to be built with 0.13:** 0.12.0 does not know since when they are there. It counts the ground from before as that of today and shows the old depth of every line below them, where 0.13 says that the depth is unknown. **Do not dig by it.** Measure the ground and the depths there again, or go back to the newer version.
+- **Steps outside that were said to be built with 0.13:** 0.12.0 does not know since when they are there. It counts the ground from before as that of today and shows the old depth of every line below them, where 0.13 says that the depth is unknown. **Do not dig by it.** Measure the ground and the depths there again, or go back to the newer version. It also does not say which lines still end at an inspection shaft that was replaced.
 - **A hipped roof** is there with all its values, but the page Roof only shows it and cannot change it.
 - **Roof windows** stay and are drawn. The page Roof does not list them; an AI client can change them.
 - **A planned roof** is not shown on any page. It stays, also when the layers of the roof are changed there, and is there again with 0.13. Nothing counts it as built.
