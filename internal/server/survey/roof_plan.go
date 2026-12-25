@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 
@@ -125,7 +126,11 @@ func (b *builtLayers) same(o builtLayers) bool {
 	})
 }
 
-func equalValue(a, b *RoofValue) bool { return a == b || a != nil && b != nil && *a == *b }
+// equalValue goes as far as the form shows a value, 0.0001 mm.
+func equalValue(a, b *RoofValue) bool {
+	shown := func(v *RoofValue) RoofValue { return RoofValue{Value: math.Round(v.Value * 1e4), Source: v.Source} }
+	return a == b || a != nil && b != nil && shown(a) == shown(b)
+}
 
 // texts are the parts of a layer that are no numbers, and numbers the others.
 func (l *RoofLayer) texts() map[string]*string {
@@ -341,6 +346,15 @@ func (j *job) editPlan(ctx context.Context, now *state, args *LayersArgs) (*Resu
 	c.RoofLayers.Withdrawn = withdrawn
 	if old, wrong := plannedFor(e); old != nil || wrong != nil {
 		c.Remarks = append(c.Remarks, "the plan that was there for this roof is replaced")
+		if old != nil && old.Side == args.Side { // the new plan begins with the roof of today, so nothing names them later
+			clashes := old.clashes(now, now.builtNow(e, old.Side), args.Layers, args.Total)
+			for i := range clashes {
+				c.Remarks = append(c.Remarks, clashes[i].remark())
+			}
+			if len(clashes) > 0 {
+				c.Remarks = append(c.Remarks, "ask now which of these values is right: when this plan is done, nothing names them again")
+			}
+		}
 	}
 	c.Remarks = append(c.Remarks, j.layersLost(now, args, withdrawn)...)
 	c.Remarks = append(append(c.Remarks, c.RoofLayers.remarks()...),

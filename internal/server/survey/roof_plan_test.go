@@ -264,6 +264,18 @@ func TestAPlanAndWhatWasMeasuredSince(t *testing.T) {
 	if page := layersNow(t, p, done.Files, `{}`); *page.Layers[0].Thickness != *gave(240, "plan") {
 		t.Errorf("%+v", page.Layers)
 	}
+	// Kept again with its old value: the new plan begins with the roof of today, so this is the last time to say it.
+	again240 := `{"roof":"e-roof","plan":"keep","work":"inside","layers":` + asJSON(t, []RoofLayer{plan.Layers[0], covering}) + `}`
+	renewed, change, err := editLayersBy(t, p, later, again240)
+	if err != nil || !strings.Contains(strings.Join(change.Remarks, "\n"), "was recorded as 200 mm (survey) after the plan was made: the plan replaces it by 240 mm (plan)") || !strings.Contains(strings.Join(change.Remarks, "\n"), "nothing names them again") {
+		t.Errorf("%v %+v", err, change)
+	}
+	if plan := layersNow(t, p, renewed.Files, `{}`).Plan; plan.Changed || len(plan.Clashes) != 0 || *plan.Layers[0].Thickness != *gave(240, "plan") {
+		t.Errorf("%+v", plan)
+	}
+	if _, change, err = editLayersBy(t, p, renewed.Files, again240); err != nil || strings.Contains(strings.Join(change.Remarks, "\n"), "replaces it by") {
+		t.Errorf("nothing was measured since: %v %+v", err, change)
+	}
 	// The same when somebody sends the layers along, as the form does, and on the card before it is stored.
 	rafters.Between = "Mineral wool"
 	draft := `{"draft":{"roof":"e-roof","plan":"done","stays":"outside","layers":` + asJSON(t, []RoofLayer{rafters, covering}) + `}}`
@@ -341,5 +353,24 @@ func TestAPlanAndATotalMeasuredSince(t *testing.T) {
 		if _, _, err := editLayersBy(t, p, kept, edit); fault.CodeOf(err) != fault.Usage || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v", edit, err)
 		}
+	}
+}
+
+// The form shows four digits after the point. What nobody has changed there is not changed by the plan.
+func TestAPlanChangesNoValueByRounding(t *testing.T) {
+	p := pool(usual())
+	files := layeredHut(t, p)
+	built := layersNow(t, p, files, `{}`)
+	rafters, covering := built.Layers[0], built.Layers[1]
+	rafters.Thickness = gave(177.77777, "survey")
+	files = mustLayers(t, p, files, LayersArgs{Layers: []RoofLayer{rafters, covering}}).Files
+	rafters.Thickness = gave(177.7778, "survey")
+	planned := covering
+	planned.Thickness = gave(80, "assumption")
+	files = mustLayers(t, p, files, LayersArgs{Layers: []RoofLayer{rafters, planned}, Stays: RoofInside, Plan: PlanKeep}).Files
+	rafters.Thickness = gave(200, "survey")
+	files = mustLayers(t, p, files, LayersArgs{Layers: []RoofLayer{rafters, covering}}).Files
+	if plan := layersNow(t, p, files, `{}`).Plan; len(plan.Clashes) != 0 || *plan.Layers[0].Thickness != *gave(200, "survey") || plan.Layers[1].Thickness.Value != 80 {
+		t.Errorf("%+v", plan)
 	}
 }
