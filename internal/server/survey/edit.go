@@ -72,7 +72,7 @@ type Operation struct {
 	Source  string         `json:"source,omitempty" jsonschema:"set_properties: survey (seen or measured), plan, statement (somebody said so; default) or assumption"`
 	Arrange *Arrangement   `json:"arrange,omitempty" jsonschema:"arrange: stores what try_arrangement has shown, with the same room, pieces and without"`
 	Fixture *Fixture       `json:"fixture,omitempty" jsonschema:"add_fixture: a thing that stands against a wall, such as a chimney, a shelf or a kitchen unit"`
-	// Roof and RoofLayers stand alone, because each it computes the whole building twice.
+	// Roof and RoofLayers stand alone, because each computes the whole building twice.
 	Roof       *RoofEdit   `json:"roof,omitempty" jsonschema:"roof: a gable, hipped, shed or flat roof over a house with four sides, made or changed as a whole from the measures that people know. Read read_model part=roof first; the only operation, without observations"`
 	RoofLayers *LayersEdit `json:"roof_layers,omitempty" jsonschema:"roof_layers: the layers of a roof, as the only operation and without observations; read_model part=roof_layers shows what is there, guide chapter roof how to ask"`
 }

@@ -564,6 +564,9 @@ func (b *roofBase) computed(now *state, a *RoofArgs, corners string, thick thick
 		if i = 0; b.sides[1].length > b.sides[0].length+1 {
 			i = 1
 		}
+		if k := strings.Index(roofLetters, a.Eaves); a.Eaves != "" && k >= 0 && k < len(b.sides) && math.Abs(b.sides[0].length-b.sides[1].length) < shortestRidge {
+			i = k // without a ridge both ways are as good, and what lies on the roof keeps its side
+		}
 		a.Eaves = roofLetters[i : i+1]
 	} else if len(a.Eaves) == 1 {
 		for k := range b.sides {
@@ -1255,6 +1258,11 @@ func (j *job) roofed(ctx context.Context, now *state, args *RoofArgs) (files map
 	var was *RoofArgs
 	if present != nil {
 		was = present.Args
+	}
+	if args.Shape == RoofHip { // the house says it, and the roof that is there when the house is square
+		if args.Eaves = ""; was != nil && was.Shape == RoofHip {
+			args.Eaves = base.eavesOf(rows, old, was)
+		}
 	}
 	plan, err := base.computed(now, args, corners, now.thicknesses(old, was, args))
 	if err != nil {

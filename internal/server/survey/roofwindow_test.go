@@ -395,3 +395,36 @@ func TestRoofWindowUnderPanels(t *testing.T) {
 		}
 	}
 }
+
+// Threat: a house that is square but for a few millimetres turns its hipped roof round when it is measured again, and the
+// window on it forbids that.
+func TestAWindowOnAHippedRoofOverASquareHouse(t *testing.T) {
+	p := pool(usual())
+	args := roofOf("hip", "outside", "", "eaves", 3000, "plan", "pitch", 45, "plan")
+	files := mustRoof(t, p, oneRoom(t, p, "8000", "8000"), args).Files
+	place := windowPlaceOf(t, windowsOf(t, p, files), false, 1)
+	files = mustWindow(t, p, files, windowArgs("", place.ID, "plan", 800, 1000, 3500, 1500)).Files
+	first := theRoof(t, mustRoof(t, p, files, args)).Planes[0].Azimuth
+	for _, axis := range []string{`"value": [%s, `, `, %s]`} { // narrower one way, then the other
+		again := maps.Clone(files)
+		text := string(files["observations/rooms.jsonl"])
+		for _, x := range [][2]string{{"8000", "7970"}, {"8300", "8270"}} {
+			text = strings.ReplaceAll(text, fmt.Sprintf(axis, x[0]), fmt.Sprintf(axis, x[1]))
+		}
+		again["observations/rooms.jsonl"] = []byte(text)
+		if page := roofPageOf(t, p, again, `{}`); !page.Roof.Simple {
+			t.Fatalf("%+v", page.Roof)
+		}
+		r, err := roofBy(t, p, again, args)
+		if err != nil {
+			t.Errorf("%s: %v", axis, err)
+			continue
+		}
+		if roof := theRoof(t, r); len(roof.Planes) != 4 || *roof.Planes[0].Azimuth != *first {
+			t.Errorf("%s: %+v", axis, roof.Planes[0])
+		}
+		if page := roofPageOf(t, p, r.Files, `{}`); page.Roof.Moved {
+			t.Errorf("%s: %+v", axis, page.Roof)
+		}
+	}
+}
