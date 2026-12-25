@@ -132,6 +132,32 @@ paths:
         "200": {description: Geometry, content: {application/json: {schema: {type: object, required: [format, version, input_hash]}}}}
         "304": {description: Not changed}
         default: {$ref: "#/components/responses/Problem"}
+  /buildings/{building}/versions/{version}/sun:
+    parameters: [{$ref: "#/components/parameters/Building"}, {$ref: "#/components/parameters/Version"}]
+    get:
+      summary: How much of the direct sun shade takes from planned solar panels, or what is missing for that
+      responses:
+        "200":
+          description: Shade
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  missing: {type: array, items: {enum: [latitude, north]}}
+                  north_assumed: {type: boolean}
+                  fields:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, lost, good]
+                      properties:
+                        id: {type: string}
+                        lost: {type: number, description: Share of a year}
+                        good: {type: integer, description: Panels that lose less than a fifth}
+                        shaded: {type: array, items: {type: object, required: [row, column, lost]}}
+        "304": {description: Not changed}
+        default: {$ref: "#/components/responses/Problem"}
   /buildings/{building}/versions/{version}/report:
     parameters: [{$ref: "#/components/parameters/Building"}, {$ref: "#/components/parameters/Version"}]
     get:

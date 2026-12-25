@@ -5,5 +5,5 @@ package nosquare
 const (
 	Version         = "0.8.0"
 	SchemaVersion   = 1
-	GeometryVersion = "1.7"
+	GeometryVersion = "1.8" // a building without layers of a roof is written as 1.7, see geometry.Geometry
 )

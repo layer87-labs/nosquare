@@ -555,16 +555,23 @@
                   "joists",
                   "suspended",
                   "screed",
-                  "finish"
-                ]
+                  "finish",
+                  "rafters",
+                  "battens",
+                  "counter_battens",
+                  "sarking",
+                  "covering"
+                ],
+                "description": "sarking: boards or insulation boards on the rafters; covering: tiles, slate, metal"
               },
+              "between": {"type": "string", "description": "only of rafters, battens and counter battens in a roof: the material between them, air when there is nothing; left out when nobody knows. Their width and spacing are the dimensions width and spacing of the layer"},
               "material": {
                 "type": "string"
               }
             }
           },
           "minItems": 1,
-          "description": "from face 0 to face 1; thickness by dimension observations on '<build-up or wall>/<layer>'"
+          "description": "from face 0 to face 1, of a roof from inside to outside; thickness by dimension observations on '<build-up, wall or roof>/<layer>'"
         }
       }
     },
@@ -677,7 +684,7 @@
             "gap": {"type": "number", "minimum": 0, "maximum": 1000, "description": "between two panels"},
             "edge": {"type": "number", "minimum": 0, "maximum": 5000, "description": "from the edges of the plane"},
             "clearance": {"type": "number", "minimum": 0, "maximum": 5000, "description": "around windows, chimneys, dormers and whatever else stands out of the roof"},
-            "places": {"type": "array", "maxItems": 3000, "items": {"$ref": "#/$defs/roof_place"}, "description": "of panels that are there: their lower left corners"},
+            "places": {"type": "array", "maxItems": 3000, "items": {"$ref": "#/$defs/roof_place"}, "description": "of panels that are there, or that are planned on a side of the roof where some were moved: their lower left corners"},
             "without": {"type": "array", "maxItems": 3000, "items": {"$ref": "#/$defs/roof_place"}, "description": "places over which no panel is planned"}
           }
         },
@@ -703,11 +710,14 @@
               },
               "material": {
                 "type": "string"
-              }
+              },
+              "build_up": {"$ref": "#/$defs/id", "description": "of this plane alone, when it differs from that of the roof, e.g. a dormer"}
             }
           },
           "minItems": 1
         },
+        "build_up": {"$ref": "#/$defs/id", "description": "of a roof: its layers from inside to outside; they give its thickness"},
+        "corners": {"enum": ["outside", "inside"], "description": "of a roof: the side of it on which the points of its planes lie; outside: on the covering (default); inside: on the slope one sees in the room"},
         "props": {
           "$ref": "#/$defs/props"
         },

@@ -28,11 +28,11 @@ func TestDraw(t *testing.T) {
 	if strings.Contains(string(page), "Date") { // no empty field
 		t.Error("the title block has a date nobody recorded")
 	}
-	measured := house(t, "terraced-house") // measured in the session 2026-01-10-a
+	measured := house(t, "terraced-house") // last measured in the session 2026-12-14-roof
 	if code, _, text := runMain(t, "", "draw", measured, "--type", "site", "--format", "svg", "--lang", "de"); code != 0 {
 		t.Fatal(text)
 	}
-	if page, _ := os.ReadFile(filepath.Join(measured, "drawings", "site.svg")); !strings.Contains(string(page), "10.01.2026") {
+	if page, _ := os.ReadFile(filepath.Join(measured, "drawings", "site.svg")); !strings.Contains(string(page), "14.12.2026") {
 		t.Error("the title block lacks the day of the last observation")
 	}
 	file := filepath.Join(root, "derived", "geometry.json") // it is enough by itself

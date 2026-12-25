@@ -44,6 +44,18 @@ test('nosquare view serves the building on this computer only', async ({ page, r
     });
     await shows(page, url, url);
     expect((await request.get(url, { headers: { host: 'example.org' } })).status()).toBe(403);
+    expect((await request.get(new URL('suns/building.json', url).href, { headers: { host: 'example.org' } })).status()).toBe(403);
+  } finally {
+    server.kill('SIGINT');
+  }
+});
+
+test('nosquare view works out the shade on planned solar panels', async ({ page }) => {
+  const server = spawn(nosquare!, ['view', house.replace('terraced', 'detached'), '--no-browser'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  try {
+    const url = await new Promise<string>((resolve) => server.stderr.on('data', (d) => /http:\S+/.test(String(d)) && resolve(/http:\S+/.exec(String(d))![0])));
+    await page.goto(`${url}#states=existing,planned&sel=e-solar-1`);
+    await expect(page.locator('aside.detail')).toContainText('−26 %', { timeout: 30_000 });
   } finally {
     server.kill('SIGINT');
   }

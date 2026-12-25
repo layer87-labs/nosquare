@@ -58,9 +58,10 @@ async function start() {
     document.body.append(viewer);
     return;
   }
-  const buildings = (await (await fetch('./buildings/index.json')).json()) as { id: string; name: string; names?: Record<string, string>; live?: boolean }[];
-  const { id, live } = buildings.find((b) => b.id === query.get('building')) ?? buildings[0];
+  const buildings = (await (await fetch('./buildings/index.json')).json()) as { id: string; name: string; names?: Record<string, string>; live?: boolean; sun?: boolean }[];
+  const { id, live, sun } = buildings.find((b) => b.id === query.get('building')) ?? buildings[0];
   viewer.setAttribute('src', `./buildings/${id}.json`);
+  if (sun) viewer.setAttribute('sun', `./suns/${id}.json`);
   document.body.append(viewer);
   if (live) follow(`./states/${id}.json`);
   if (embed || buildings.length < 2) return;

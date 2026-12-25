@@ -41,6 +41,9 @@ type Text struct {
 	Args   []any
 }
 
+// Names are what something is called, by language, as an argument of a message.
+type Names map[string]string
+
 // M makes a message.
 func M(format string, args ...any) Text { return Text{format, args} }
 
@@ -66,6 +69,8 @@ func (t Text) In(lang string) string {
 				parts[j] = p.In(lang)
 			}
 			args[i] = strings.Join(parts, ", ")
+		case Names:
+			args[i] = v[Language(lang)]
 		default:
 			args[i] = a
 		}

@@ -245,6 +245,7 @@ input[type=checkbox] { accent-color: var(--active); width: 15px; height: 15px; m
   .dock { justify-content: flex-start; }
   .tree-row, .check, .item { min-height: 38px; }
   .hint { font-size: 12px; }
+  .bottom .hint { padding-right: 48px; } /* the compass stands there */
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 

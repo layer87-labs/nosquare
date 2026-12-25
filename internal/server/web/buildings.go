@@ -588,6 +588,7 @@ type buildingData struct {
 	Versions []versionView
 	Head     bool   // whether the shown version is the head
 	Source   string // of the viewer
+	Sun      string // where the viewer finds the shade on planned solar panels
 	preview  string // floor plan, SVG
 
 	Members []store.Member
@@ -701,6 +702,7 @@ func (s *Server) buildingData(r *http.Request, c *call) (data buildingData, err 
 	data.Invited = r.URL.Query().Has("invited")
 	data.Head = shown == data.Building.HeadID
 	data.Source = "/api/v1/buildings/" + id + "/versions/" + shown + "/geometry"
+	data.Sun = "/api/v1/buildings/" + id + "/versions/" + shown + "/sun"
 	return data, err
 }
 

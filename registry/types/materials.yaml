@@ -14,6 +14,11 @@ materials:
   - {material: "cement screed", names: {en: "Cement screed", de: "Zementestrich"}, category: "concrete", color: "#b3b1ab"}
   - {material: "mineral wool", names: {en: "Mineral wool", de: "Mineralwolle"}, category: "insulation", color: "#e8d27a"}
   - {material: "EPS", names: {en: "EPS", de: "EPS-Dämmung"}, category: "insulation", color: "#eef0f2"}
+  - {material: "wood fibre", names: {en: "Wood fibre", de: "Holzfaser"}, category: "insulation", color: "#c8a878"}
+  - {material: "wood fibre board", names: {en: "Wood fibre board", de: "Holzfaserplatte"}, category: "insulation", color: "#bd9a68"}
+  - {material: "cellulose", names: {en: "Cellulose", de: "Zellulose"}, category: "insulation", color: "#c9c4b8"}
+  - {material: "vapour control layer", names: {en: "Vapour control layer", de: "Dampfbremse"}, category: "membrane", color: "#9fb4c4"}
+  - {material: "roofing underlay", names: {en: "Roofing underlay", de: "Unterspannbahn"}, category: "membrane", color: "#8d99a3"}
   - {material: "air", names: {en: "Air", de: "Luft"}, category: "air"}
   - {material: "oak", names: {en: "Oak", de: "Eiche"}, category: "wood", color: "#b98d5a"}
   - {material: "spruce", names: {en: "Spruce", de: "Fichte"}, category: "wood", color: "#dfc08f"}

@@ -19,6 +19,7 @@ import (
 
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/internal/plane"
 )
 
@@ -328,6 +329,114 @@ func TestSectionRunsThroughTheStairAndLooksAtTheOtherFlight(t *testing.T) {
 		}
 		if plane.Mid(low, high).Sub(mark.P).Dot(mark.Look) <= 0 {
 			t.Errorf("%s: looks away from the stair", name)
+		}
+	}
+}
+
+func TestLayersOfARoofInTheSection(t *testing.T) {
+	s := named(t, drawnOf(t, "terraced-house", "section", 50, "en"), "section-b")
+	missing(t, "table", textsOf(s.Paper, ""), "Rafters: Spruce (90 mm wide, every 720 mm; between them: Wood fibre)",
+		"140", "measured", "Membrane: Vapour control layer", "not counted", "Covering: Clay tiles", "40", "stated", "Sum of the layers", "250", "Recorded for the whole", "plan")
+	if text := onPaper(named(t, drawnOf(t, "detached-house", "section", 50, "en"), "section-a")); strings.Contains(text, "Roof layers") {
+		t.Error("a roof without layers has a table of them")
+	}
+}
+
+func TestRoofFromInsideOfUnknownThicknessHasNoLevels(t *testing.T) {
+	h := houses.Example(t, "detached-house")
+	h.Edit("model/elements/roof.yaml", `type: "core:roof"`, "type: \"core:roof\"\n    corners: \"inside\"")
+	texts := func() string {
+		_, r := h.Derive()
+		all := ""
+		for _, kind := range []string{"section", "elevation", "site"} {
+			for _, s := range sheets(t, modelOf(t, r.Geometry, "en", 0), Request{Types: []string{kind}, Scale: 100}) {
+				text := strings.Join(textsOf(s.Drawing, ""), "|")
+				if note := strings.Contains(onPaper(s), "without the levels of ridge and eaves"); note == strings.Contains(text, "Ridge +") {
+					t.Errorf("%s: note %v in %s", s.Name, note, text)
+				}
+				all += text
+			}
+		}
+		return all
+	}
+	if text := texts(); !strings.Contains(text, "Ridge +7.97") || !strings.Contains(text, "Eaves +") { // 7584 + 300 × 1.2806
+		t.Error(text)
+	}
+	h.DropLines("observations/plan.jsonl", "o-plan-0273")
+	if text := texts(); strings.Contains(text, "Ridge +") || strings.Contains(text, "Eaves +") {
+		t.Error("levels that nobody knows:", text)
+	}
+}
+
+// A second roof of its own, lower than the first one, is known.
+func TestLevelsOfTheOtherRoofs(t *testing.T) {
+	h := houses.Example(t, "detached-house")
+	h.Edit("model/elements/roof.yaml", `type: "core:roof"`, "type: \"core:roof\"\n    corners: \"inside\"")
+	h.DropLines("observations/plan.jsonl", "o-plan-0273")
+	planes, ids := "", ""
+	for i, at := range [][3]float64{{12000, 0, 3000}, {16000, 0, 3000}, {16000, 4000, 5000}, {12000, 4000, 5000}} {
+		id := "p-annex-" + strconv.Itoa(i)
+		planes += "  - {id: \"" + id + "\", kind: \"roof\"}\n"
+		ids += `"` + id + `", `
+		h.Add(houses.Row{"kind": "coordinate", "at": id, "value": at})
+	}
+	if err := h.Write(t.Context(), "model/elements/annex.yaml", []byte("points:\n"+planes+"elements:\n  - {id: \"e-annex\", type: \"core:roof\", name: \"Annex\", planes: [{id: \"only\", points: ["+strings.TrimSuffix(ids, ", ")+"]}]}\n")); err != nil {
+		t.Fatal(err)
+	}
+	_, r := h.Derive()
+	for _, s := range sheets(t, modelOf(t, r.Geometry, "en", 0), Request{Types: []string{"elevation"}, Scale: 100}) {
+		text := strings.Join(textsOf(s.Drawing, "A-LEVELS"), "|")
+		if !strings.Contains(text, "Ridge +5.00") || !strings.Contains(text, "Eaves +3.00") || !strings.Contains(onPaper(s), "given from inside, thickness not known") {
+			t.Errorf("%s: %s", s.Name, text)
+		}
+	}
+}
+
+// 160 mm on the rafters do not fit into the 250 mm of the plan.
+func TestLayersThatDoNotFitAreNotDrawn(t *testing.T) {
+	h := houses.Example(t, "terraced-house")
+	layers := func() (int, string) {
+		_, r := h.Derive()
+		s := named(t, sheets(t, modelOf(t, r.Geometry, "en", 0), Request{Types: []string{"section"}, Scale: 50}), "section-b")
+		count := 0
+		for _, x := range s.Drawing.Flat() {
+			if hatch, ok := x.(Hatch); ok && hatch.Pattern == "insulation" {
+				count++
+			}
+		}
+		return count, onPaper(s)
+	}
+	const why = "the layers add up to 410 mm, 250 mm are recorded for the whole. That does not fit, so the layers are not drawn."
+	if count, text := layers(); count == 0 || strings.Contains(text, "the layers are not drawn") {
+		t.Errorf("they fit: %d, %s", count, text)
+	}
+	h.Edit("model/building.yaml", `      - {id: "underlay"`, "      - {id: \"board\", function: \"sarking\", material: \"wood fibre board\"}\n      - {id: \"underlay\"")
+	h.Add(houses.Row{"kind": "dimension", "target": "b-roof/board", "param": "thickness", "value": 160})
+	if count, text := layers(); count != 0 || !strings.Contains(text, why) || !strings.Contains(text, "build-up not recorded or not consistent") {
+		t.Errorf("%d, %s", count, text)
+	}
+}
+
+// The legend shows insulation as the drawing does.
+func TestInsulationInTheLegend(t *testing.T) {
+	for _, scale := range []float64{50, 100} {
+		s := named(t, drawnOf(t, "terraced-house", "section", scale, "en"), "section-b")
+		zigzags := func(c *Canvas) (yes, no int) {
+			for _, x := range c.Flat() {
+				if h, ok := x.(Hatch); ok && h.Pattern == "insulation" {
+					if slices.ContainsFunc(h.Lines, func(l line) bool { return len(l) > 2 }) {
+						yes++
+					} else {
+						no++
+					}
+				}
+			}
+			return yes, no
+		}
+		drawing, _ := zigzags(s.Drawing)
+		legend, plain := zigzags(s.Paper)
+		if (drawing > 0) != (scale == 50) || (legend > 0) != (drawing > 0) || legend+plain == 0 {
+			t.Errorf("1:%v: %d zigzags in the drawing, %d and %d without in the legend", scale, drawing, legend, plain)
 		}
 	}
 }

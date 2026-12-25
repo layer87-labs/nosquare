@@ -1,6 +1,7 @@
 package check
 
 import (
+	"slices"
 	"strconv"
 
 	"github.com/layer87-labs/nosquare/building"
@@ -34,11 +35,43 @@ func (c *checker) onRoofs() {
 			c.add(newFinding("panels_left_out_unmet", []string{f.ID}, strconv.Itoa(f.Unmet)))
 		}
 		for _, id := range f.Collides {
-			if id == f.Roof {
+			if f.State == building.Planned {
+				c.add(newFinding("planned_panels_no_room", []string{f.ID, id}))
+			} else if id == f.Roof {
 				c.add(newFinding("panels_beyond_roof", []string{f.ID, id}))
 			} else {
 				c.add(newFinding("panels_collide", []string{f.ID, id}))
 			}
+		}
+	}
+}
+
+// roofLayers compares the layers of a roof with the thickness that was given for the whole.
+func (c *checker) roofLayers() {
+	for _, r := range c.g.Roofs {
+		if r.State != building.Removed && slices.ContainsFunc(r.Planes, func(p geometry.RoofPlane) bool { return !r.OutsideKnown(&p) }) {
+			c.add(newFinding("roof_thickness_missing", []string{r.ID}))
+		}
+		type sums struct{ layers, whole float64 }
+		var order []sums
+		planes := map[sums][]string{}
+		for _, p := range r.Planes {
+			total, contradicts := p.Contradicts()
+			if !contradicts {
+				continue
+			}
+			key := sums{total, *p.Total.Value}
+			if planes[key] == nil {
+				order = append(order, key)
+			}
+			planes[key] = append(planes[key], r.ID+"/"+p.ID)
+		}
+		for _, key := range order {
+			objects := planes[key]
+			if len(objects) == len(r.Planes) {
+				objects = []string{r.ID}
+			}
+			c.add(newFinding("roof_layers_mismatch", objects, number(key.layers), number(key.whole)).with(key.layers, "mm"))
 		}
 	}
 }

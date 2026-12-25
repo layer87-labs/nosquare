@@ -57,6 +57,11 @@ func plannedListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string)
 				lines = append(lines, "    "+a.t("%d place(s) left out by hand meet no panel any more", f.Unmet))
 			}
 		}
+		for _, f := range list.Panels {
+			if f.Fixed {
+				lines = append(lines, f.ID+"  "+a.t("panels on this side of the roof were moved, so all of them keep their places"))
+			}
+		}
 		if list.Sun != nil {
 			lines = append(lines, a.sun(list.Sun)...)
 		}
@@ -180,7 +185,8 @@ func plannedApplyCommand(a *app, _ *flag.FlagSet) func(context.Context, []string
 			if err != nil {
 				return result{}, err
 			}
-			if _, err := geometry.Derive(ctx, trial, geometry.Options{}); err != nil {
+			then, err := geometry.Derive(ctx, trial, geometry.Options{})
+			if err != nil {
 				return result{}, err
 			}
 			for name, data := range after {
@@ -209,6 +215,7 @@ func plannedApplyCommand(a *app, _ *flag.FlagSet) func(context.Context, []string
 			if len(lines) == 0 {
 				lines = []string{"stored"}
 			}
+			lines = append(lines, planning.Fewer(d.b, d.r.Geometry, then.Geometry, done.Created, a.lang)...)
 			return result{data: done, lines: lines, next: "nosquare planned list"}, nil
 		})(ctx, args)
 	}
