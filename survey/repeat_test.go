@@ -89,9 +89,28 @@ func TestAWallMeasuredAgainWithTheSameResultIsRecorded(t *testing.T) {
 			t.Errorf("%s: %+v, %v", evidence, second, err)
 		}
 	}
-	for _, s := range catalogued(t, h).Facts.Suspects {
+	c = catalogued(t, h)
+	for _, s := range c.Facts.Suspects {
 		if s.Wall != nil {
 			t.Errorf("%s: the wall is asked for once more", s.ID)
 		}
+	}
+
+	// the next sheet asks for them too, and they are the same a third time
+	if selection, err = c.Select(survey.Options{Rooms: []string{"r-parlour"}}); err != nil {
+		t.Fatal(err)
+	}
+	values = nil
+	for _, r := range selection.Remeasure {
+		values = append(values, survey.Named{Name: r.Item.Key + "#" + r.Observation.ID, Entry: survey.Entry{Value: strconv.FormatFloat(r.Observation.Value[0]/10, 'f', 1, 64)}})
+	}
+	o.Evidence = "sha256:second sheet"
+	if third, err := c.Import(t.Context(), h, values, o); err != nil || len(values) != 5 || len(third.Held) != 0 || len(third.Added) != 5 {
+		t.Errorf("%d values: %+v, %v", len(values), third, err)
+	}
+	// but a value that was replaced by another one is asked about
+	again := []survey.Named{{Name: "distance|p-parlour-1-j1|p-parlour-1-j2", Entry: survey.Entry{Value: "96.2"}}}
+	if back, err := catalogued(t, h).Import(t.Context(), h, again, o); err != nil || len(back.Held) != 1 || back.Held[0].Reason != "was_replaced_before" {
+		t.Errorf("%+v, %v", back, err)
 	}
 }
