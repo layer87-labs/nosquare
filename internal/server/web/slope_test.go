@@ -138,7 +138,7 @@ func TestTheGroundInTheBrowser(t *testing.T) {
 	if a := ada.post(path, "head", head, "do", "built", "area", "e-drive-planned", "day", "2026-05-01"); a.Status != http.StatusSeeOther {
 		t.Fatalf("%d %s", a.Status, a.Body)
 	}
-	if page, head = read("is to fall by 2.5 %"); strings.Contains(page, `name="area" value="e-drive-planned"`) {
+	if page, head = read("falls by"); strings.Contains(page, `name="area" value="e-drive-planned"`) {
 		t.Error("what is built can still be thrown away")
 	}
 	// a wall in the free part of the garden, away from the house

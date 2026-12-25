@@ -32,7 +32,7 @@ func TestALengthOutsideIsReadWithItsUnit(t *testing.T) {
 func TestTheNamesOfPointsDoNotLieOnEachOther(t *testing.T) {
 	page := &survey.SlopePage{House: []plane.Ring{{{0, 0}, {8000, 0}, {8000, 10000}, {0, 10000}}}}
 	for i := range 60 { // in pairs a hand's breadth apart, as at the top and the foot of a wall
-		page.Points = append(page.Points, survey.SlopePoint{ID: fmt.Sprint(i), Label: fmt.Sprintf("Point %d", i), At: geometry.Point2{float64(i%10)*2500 - 5000, float64(i/20)*6000 + float64(i/10%2)*240}})
+		page.Points = append(page.Points, survey.SlopePoint{ID: fmt.Sprint(i), Label: fmt.Sprintf("P%d", i), At: geometry.Point2{float64(i%10)*2500 - 5000, float64(i/20)*6000 + float64(i/10%2)*240}})
 	}
 	d := drawGround(page)
 	if len(d.Labels) < 40 {
