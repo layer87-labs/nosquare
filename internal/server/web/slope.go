@@ -45,6 +45,7 @@ type slopeLine struct {
 	More                   string // a second sentence
 	Planned                bool
 	Wrong                  bool // it is said to be there, and can be taken back
+	Off                    bool // steps that cannot be: a hint
 	Fixed                  bool // lines end at this shaft, so it was there
 	Plain, Level           bool // a garden wall that separates no levels, as far as anybody has said; the ground is as high on both sides
 }
@@ -119,7 +120,7 @@ func (s *Server) slopePage(w http.ResponseWriter, r *http.Request, c *call) erro
 		d.Steps = append(d.Steps, x)
 	}
 	for _, x := range d.Stairs {
-		line := slopeLine{ID: x.ID, Name: x.Name, Text: t("slope.count_unknown"), Planned: x.State == building.Planned}
+		line := slopeLine{ID: x.ID, Name: x.Name, Text: t("slope.count_unknown"), Planned: x.State == building.Planned, Off: x.Wrong}
 		if x.Count != nil {
 			line.Text = t("slope.count", "n", decimal(c.language, *x.Count))
 			if x.Rise != nil {
@@ -397,6 +398,9 @@ func slopeForm(form url.Values) (args survey.SlopeArgs, message string, err erro
 		return args, "slope.message_fall", err
 	case survey.SlopeBuilt:
 		args.Area, args.Day = form.Get("area"), form.Get("day")
+		if args.Day == "" { // only a shaft has none; a surface without it is refused
+			return args, "slope.message_shaft_built", nil
+		}
 		return args, "slope.message_built", nil
 	case survey.SlopeLevel, survey.SlopeUneven:
 		args.Area = form.Get("area")

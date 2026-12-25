@@ -21,6 +21,9 @@ import (
 var (
 	_ building.Store = (*Dir)(nil)
 	_ building.Store = (*Memory)(nil)
+
+	_ building.Remover = (*Dir)(nil)
+	_ building.Remover = (*Memory)(nil)
 )
 
 // Dir is a building directory on disk. Links that lead out of it are not followed.
@@ -72,13 +75,21 @@ func (d *Dir) Write(_ context.Context, name string, data []byte) error {
 		return err
 	}
 	temporary := fmt.Sprintf("%s.%d.tmp", name, os.Getpid())
-	if err := d.root.WriteFile(temporary, data, 0o644); err != nil {
+	if err := d.root.WriteFile(temporary, data, 0o644); err != nil { // the part that was written before the disk was full
+		if left := d.root.Remove(temporary); !errors.Is(left, fs.ErrNotExist) {
+			err = errors.Join(err, left)
+		}
 		return err
 	}
 	if err := d.root.Rename(temporary, name); err != nil {
 		return errors.Join(err, d.root.Remove(temporary))
 	}
 	return nil
+}
+
+// Remove implements building.Remover. The directory stays.
+func (d *Dir) Remove(_ context.Context, name string) error {
+	return d.root.Remove(filepath.FromSlash(name))
 }
 
 // Append adds to the end of a file.
@@ -141,6 +152,17 @@ func (m *Memory) Write(_ context.Context, name string, data []byte) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.files[name] = bytes.Clone(data)
+	return nil
+}
+
+// Remove implements building.Remover.
+func (m *Memory) Remove(_ context.Context, name string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.files[name]; !ok {
+		return &fs.PathError{Op: "remove", Path: name, Err: fs.ErrNotExist}
+	}
+	delete(m.files, name)
 	return nil
 }
 

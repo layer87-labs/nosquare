@@ -303,8 +303,10 @@ func TestStepsAndShaftsInTheBrowser(t *testing.T) {
 			t.Errorf("%s: %d", what, a.Status)
 		}
 	}
-	if body := post(ada, wrong, "do", "stairs", "from", "p-t3", "to", "p-t4", "high", "p-t1", "high_to", "p-t2"); !strings.Contains(body, "check which is which") {
-		t.Error("nothing says that the edges are the wrong way round")
+	for _, twice := range [][]string{append(stairs[:len(stairs):len(stairs)], "planned", "1"), {"do", "shaft", "water", "any", "point", "p-d2"}} {
+		if body := post(ada, wrong, twice...); !strings.Contains(body, "at this place there is") {
+			t.Error("entered twice at one place:", twice[1])
+		}
 	}
 
 	old := head
@@ -316,6 +318,9 @@ func TestStepsAndShaftsInTheBrowser(t *testing.T) {
 	if strings.Contains(page, "15 steps") {
 		t.Error("the steps are still there")
 	}
+	if body := post(ada, wrong, "do", "stairs", "from", "p-t3", "to", "p-t4", "high", "p-t1", "high_to", "p-t2"); !strings.Contains(body, "check which is which") {
+		t.Error("nothing says that the edges are the wrong way round")
+	}
 	post(ada, ok, append([]string{"name", "<i>Up</i>"}, stairs...)...)
 	read("&lt;i&gt;Up&lt;/i&gt;", "Nobody has entered how many steps there are.")
 	id := regexp.MustCompile(`value="count"><input type="hidden" name="area" value="([^"]+)"`).FindStringSubmatch(page)
@@ -324,6 +329,18 @@ func TestStepsAndShaftsInTheBrowser(t *testing.T) {
 	}
 	post(ada, ok, "do", "count", "area", id[1], "count", "12", "source", "plan")
 	read("12 steps of", `cm <span class="muted small">(from a plan)`)
+
+	const off = "The lower edge has to lie below the upper one"
+	if strings.Contains(page, off) {
+		t.Error("nothing is wrong with these steps")
+	}
+	for _, p := range []string{"p-t3", "p-t4"} { // the upper edge is measured again, now below the lower one
+		post(ada, ok, "do", "ground", "point", p, "below", "0", "source", "survey")
+		read()
+	}
+	if read(off); strings.Contains(page, "12 steps of") {
+		t.Error("a height of a step that cannot be")
+	}
 
 	post(ada, ok, "do", "cover", "area", "n-shaft", "above", "-2", "source", "survey")
 	read("The cover lies 2 cm below the ground")
@@ -337,7 +354,53 @@ func TestStepsAndShaftsInTheBrowser(t *testing.T) {
 	if read(); strings.Contains(page, "Gate") {
 		t.Error("the shaft is still there")
 	}
+	post(ada, ok, append([]string{"name", "Coming", "planned", "1"}, shaft...)...)
+	read()
+	coming := regexp.MustCompile(`value="built"><input type="hidden" name="area" value="(n-[^"]*coming[^"]*)"`).FindStringSubmatch(page)
+	if coming == nil {
+		t.Fatal("a planned shaft cannot be built")
+	}
+	if a := eve.post(path, "head", head, "do", "built", "area", coming[1]); a.Status != http.StatusForbidden && a.Status != http.StatusNotFound {
+		t.Errorf("viewer builds: %d", a.Status)
+	}
+	post(ada, wrong, "do", "built", "area", "n-shaft")
+	post(ada, ok, "do", "built", "area", coming[1])
+	if a := ada.get("/buildings/" + house); !strings.Contains(a.Body, "Inspection shaft built") || strings.Contains(a.Body, "New surface built") {
+		t.Error("the history does not say what was built")
+	}
+	if read("Coming"); strings.Contains(page, `value="built"`) {
+		t.Error("it is still planned")
+	}
 	if a := eve.get(path); a.Status != http.StatusOK || strings.Contains(a.Body, `action="`+path) || !strings.Contains(a.Body, "12 steps") {
 		t.Errorf("viewer: %d", a.Status)
+	}
+}
+
+// Steps from files may have any number of corners.
+func TestStepsWithMoreThanFourPointsAreShown(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	files := slope(t)
+	files["model/plot.yaml"] = strings.Replace(files["model/plot.yaml"], "elements:\n", `elements:
+  - {id: "e-five", type: "site:steps", outline: [p-t1, p-t2, p-t3, p-t4, p-b4], name: "Five", props: {site.steps: 15}}
+  - {id: "e-six", type: "site:steps", outline: [p-t1, p-b2, p-b3, p-t3, p-t4, p-b4], name: "Six"}
+`, 1)
+	made := ada.api("POST", "/buildings?name=slope", archive(t, "terraced-house", files), "Content-Type", "application/zip")
+	if made.Status != http.StatusCreated {
+		t.Fatalf("%d %s", made.Status, made.Body)
+	}
+	path := "/buildings/" + field(t, made, "building") + "/ground"
+	for _, id := range []string{"e-five", "e-six", ""} {
+		a := ada.get(path)
+		m := regexp.MustCompile(`name="head" value="([^"]+)"`).FindStringSubmatch(a.Body)
+		if a.Status != http.StatusOK || m == nil || !strings.Contains(a.Body, "Five") || !strings.Contains(a.Body, "Six") {
+			t.Fatalf("%d %s", a.Status, a.Body)
+		}
+		if id == "" {
+			break
+		}
+		if a := ada.post(path, "head", m[1], "do", "count", "area", id, "count", "12", "source", "survey"); a.Status != http.StatusSeeOther {
+			t.Errorf("%s: %d", id, a.Status)
+		}
 	}
 }
