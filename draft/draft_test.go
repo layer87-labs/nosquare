@@ -190,6 +190,11 @@ func TestStoreyThatMayBeThereTwice(t *testing.T) {
 		"in the same sheet":          {nil, plan("B", ground, "id: og, elevation: 2800"), []string{"storey og is new; still without rooms: attic"}},
 		"at the height of the first": {plan("A", ground, attic), plan("B", "id: eg, elevation: 0"), []string{"the storeys ground and eg lie at the same height"}},
 		"two at one height":          {nil, plan("B", ground, "id: eg, elevation: 0", attic), []string{"the storeys ground and eg lie at the same height"}},
+		"one of an earlier sheet":    {plan("A", ground, "id: upper, elevation: 2800"), plan("B", "id: og, elevation: 2800"), []string{"the storeys upper and og lie at the same height", "storey og is new; still without rooms: attic"}},
+		"below the first":            {plan("A", "id: cellar, elevation: -2600", ground, attic), plan("B", "id: kg, elevation: -2500"), []string{"the storeys cellar and kg lie at the same height"}},
+		"two sheets later":           {plan("A", ground, "id: upper, elevation: 2800", attic), plan("B", "id: top, elevation: 5500"), []string{"the storeys attic and top lie at the same height"}},
+		"at a height nobody knows":   {plan("A", ground), plan("B", "id: eg, elevation: 0"), []string{"the storeys ground and eg lie at the same height", "storey eg is new; still without rooms: attic"}},
+		"a split level":              {plan("A", ground, attic), plan("B", "id: half, elevation: 4200"), nil},
 		"one that is only new":       {plan("A", ground, attic), plan("B", "id: og, elevation: 2800"), nil},
 		"one that is there":          {plan("A", ground), plan("B", attic), nil},
 	} {

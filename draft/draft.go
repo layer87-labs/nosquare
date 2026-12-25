@@ -1169,7 +1169,7 @@ func (d *drafter) namesStoreys() error {
 			free = append(free, short(have.ID))
 		}
 	}
-	first := d.b.Storey(d.b.Info.Datum.Storey)
+	first, known := d.b.Storey(d.b.Info.Datum.Storey), d.elevations()
 	for n, s := range d.order {
 		id := short(s.ID)
 		for _, below := range d.order[:n] {
@@ -1190,11 +1190,41 @@ func (d *drafter) namesStoreys() error {
 				d.remark("the storeys %s and %s lie at the same height", short(first.ID), id)
 			}
 		}
+		for _, have := range d.b.Storeys {
+			if at, ok := known[have.ID]; ok && have != first && !listed[have.ID] && math.Abs(at-s.Elevation) < sameStorey {
+				d.remark("the storeys %s and %s lie at the same height", short(have.ID), id)
+			}
+		}
 		if len(free) > 0 {
 			d.remark("storey %s is new; still without rooms: %s", id, strings.Join(free, ", "))
 		}
 	}
 	return nil
+}
+
+// elevations are the heights of the storeys the building has, as far as somebody recorded them, above the one from which
+// they count. Raw and finished floors are not told apart: that is less than two storeys differ by.
+func (d *drafter) elevations() map[string]float64 {
+	steps := map[string][]*observation.Observation{}
+	for _, o := range d.b.Observations {
+		if o.Kind == observation.LevelTransfer {
+			steps[o.From], steps[o.To] = append(steps[o.From], o), append(steps[o.To], o)
+		}
+	}
+	known := map[string]float64{d.b.Info.Datum.Storey: 0}
+	for next := []string{d.b.Info.Datum.Storey}; len(next) > 0; next = next[1:] {
+		for _, o := range steps[next[0]] {
+			to, at := o.To, known[next[0]]+o.Value.Number()
+			if to == next[0] {
+				to, at = o.From, known[next[0]]-o.Value.Number()
+			}
+			if _, seen := known[to]; !seen {
+				known[to] = at
+				next = append(next, to)
+			}
+		}
+	}
+	return known
 }
 
 func (d *drafter) modelFiles(ctx context.Context, store building.Reader) (map[string][]byte, error) {
