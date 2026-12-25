@@ -2,7 +2,7 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
-## Unreleased
+## 0.13.0 — 2026-12-25
 
 - There is no migration. When something is recorded between the beams of a floor or ceiling, or insulation is planned below a ceiling or on top of a floor, 0.12 cannot show or change that building any more. See [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback) before you go back.
 - **After steps outside were said to be built, 0.12 shows the depths of the lines below them as before, and they are wrong.** See [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback) before you go back.
