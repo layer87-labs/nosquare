@@ -275,6 +275,10 @@ func TestWallsOfARoom(t *testing.T) {
 			t.Errorf("the page of the drawings lacks %s", want)
 		}
 	}
+	empty, _ := ada.create("terraced-house")
+	if list := ada.get("/buildings/" + empty + "/found").Body; !strings.Contains(list, "Check with a detector before drilling, also where no line is known") {
+		t.Error("the empty page of the found lines does not speak of a detector")
+	}
 	// found-1 was seen from the kitchen and is in the wall to the utility room
 	list := viewer.get(base + "/found").Body
 	for _, want := range []string{link("r-kitchen"), link("r-utility"), "Check with a detector before drilling"} {
@@ -312,6 +316,13 @@ func TestWallsOfARoom(t *testing.T) {
 	}
 
 	ai := ada.connect(true, house)
+	// Threat: an AI client answers "nothing in this wall" for a line that was found from the other side of it.
+	for room, count := range map[string]float64{"r-hall": 1, "r-utility": 2, "r-kitchen": 1, "r-bath": 0} {
+		a := ai.must("found_lines", map[string]any{"building_id": house, "room": room})
+		if at(a, "result.count") != count || !strings.Contains(fmt.Sprint(a["remark"]), "detector") {
+			t.Errorf("%s: %v lines, %v", room, at(a, "result.count"), a["remark"])
+		}
+	}
 	made := ai.must("drawing_link", map[string]any{"building_id": house, "type": "room", "room": "r-utility", "furniture": true})
 	if text := made["link"].(string); !strings.Contains(text, "room=r-utility") || !strings.Contains(fmt.Sprint(made), "detector") {
 		t.Errorf("%v", made)

@@ -50,7 +50,8 @@
     {{with .Walls}}<small>{{$.T "walls.print"}} {{range $i, $room := .}}{{if $i}} · {{end}}<a href="/buildings/{{$b.ID}}/drawings/pdf?type=room&amp;room={{.ID}}">{{.Name}}</a>{{end}}</small>{{end}}</div>
     {{if or $b.CanWrite .Drawn}}<p class="act pair">{{if $b.CanWrite}}<a class="btn small" href="{{$address}}?edit={{.Number}}#new">{{$.T "found.add"}}</a>{{end}}{{if and .Drawn ($.Asset "viewer.js")}}<a class="btn small" href="/buildings/{{$b.ID}}/view#mark={{.ID}}&amp;mode=xray" data-tab>{{$.T "found.in_view"}}</a>{{end}}</p>{{end}}</li>{{end}}</ul>
   {{with .Data.More}}<p><a class="btn" href="{{$address}}?from={{.}}#lines">{{$.T "todo.more"}}</a></p>{{end}}
-  <div class="notice"><p>{{.T "found.no_proof"}} {{.T "walls.detector"}}</p></div>{{else}}<p class="muted">{{.T "found.none"}}</p>{{end}}
+  <div class="notice"><p>{{.T "found.no_proof"}} {{.T "found.detector"}}</p></div>{{else}}<p class="muted">{{.T "found.none"}}</p>
+  <div class="notice"><p>{{.T "found.detector"}}</p></div>{{end}}
 </section>
 </div>
 </div>{{end}}

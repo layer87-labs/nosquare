@@ -24,7 +24,7 @@ import (
 
 // LinesArgs choose what to read.
 type LinesArgs struct {
-	Room   string `json:"room,omitempty" jsonschema:"only lines seen in this room, id or name"`
+	Room   string `json:"room,omitempty" jsonschema:"only lines in the walls of this room, seen from it or from the room behind; id or name"`
 	Offset int    `json:"offset,omitempty" jsonschema:"where to go on, from next_offset"`
 }
 
@@ -55,6 +55,8 @@ type FoundLine struct {
 	Drawn       bool     `json:"drawn"` // the 3D view can show where it is
 	// Walls are the rooms in whose walls it is, seen from either side, that have a drawing of their walls.
 	Walls []Object `json:"walls,omitempty"`
+
+	around []string // the rooms it concerns, also those that cannot be drawn yet
 }
 
 // LinesPage is what the page needs besides.
@@ -146,7 +148,7 @@ func (j *job) lines(ctx context.Context, now *state) (*Result, error) {
 	}
 	if j.Input.Tool.Name == ToolLines {
 		if room != "" {
-			all = slices.DeleteFunc(all, func(l FoundLine) bool { return !slices.Contains(l.Rooms, room) })
+			all = slices.DeleteFunc(all, func(l FoundLine) bool { return !slices.Contains(l.Rooms, room) && !slices.Contains(l.around, room) })
 		}
 		return answeredWith(list(all), visibleJSON)
 	}
@@ -214,13 +216,11 @@ func (j *job) onWalls(ctx context.Context, now *state, lines []FoundLine) error 
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	if err != nil {
-		return nil // nothing can be drawn yet; the list of lines is needed all the same
-	}
+	drawn := func(room string) bool { return err == nil && m.Unrolls(room) } // the list is needed without a drawing too
 	of, name := map[int][]Object{}, j.names(now)
 	for _, s := range now.b.Storeys {
 		for _, r := range s.Rooms {
-			if !m.Unrolls(r.ID) {
+			if !drawn(r.ID) {
 				continue
 			}
 			for _, number := range m.FoundIn(r.ID) {
@@ -230,6 +230,14 @@ func (j *job) onWalls(ctx context.Context, now *state, lines []FoundLine) error 
 	}
 	for i, l := range lines {
 		lines[i].Walls = of[l.Number]
+		for _, room := range lines[i].Walls {
+			lines[i].around = append(lines[i].around, room.ID)
+		}
+		for _, room := range board.RoomsAround(now.b, l.Found) { // by the model alone, where there is no drawing to go by
+			if !drawn(room) {
+				lines[i].around = append(lines[i].around, room)
+			}
+		}
 	}
 	return nil
 }
