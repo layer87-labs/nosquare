@@ -24,15 +24,17 @@ var cases = map[string][]string{
 	ToolStatus:     {`{}`},
 	ToolCheck:      {`{}`, `{"all":true}`},
 	ToolNext:       {`{"count":20}`},
-	ToolRead:       {`{"part":"overview"}`, `{"part":"storey","id":"s-ground"}`, `{"part":"observations"}`, `{"part":"shutters"}`, `{"part":"roof_layers"}`, `{"part":"objects"}`, `{"part":"object","id":"r-kitchen"}`, `{"part":"object","id":"nothing"}`},
+	ToolRead:       {`{"part":"overview"}`, `{"part":"storey","id":"s-ground"}`, `{"part":"observations"}`, `{"part":"shutters"}`, `{"part":"roof_layers"}`, `{"part":"floor_layers"}`, `{"part":"floor_layers","id":"r-living/floor"}`, `{"part":"floor_layers","id":"r-kitchen/ceiling"}`, `{"part":"objects"}`, `{"part":"object","id":"r-kitchen"}`, `{"part":"object","id":"nothing"}`},
 	ToolQuantities: {`{}`, `{"kinds":["surfaces"]}`, `{"storey":"s-ground"}`},
 	ToolTodo:       {`{"state":"all"}`},
 	ToolBoards:     {`{}`, `{"object":"r-kitchen"}`, `{"board":"n-board"}`},
 	ToolDig:        {`{"point":"A"}`, `{"point":"nowhere"}`},
 	ToolLines:      {`{}`, `{"room":"r-kitchen"}`},
 	ToolPlanned:    {`{}`},
-	ToolHeat:       {`{}`, `{"typical":"wall"}`, `{"try":[{"kind":"windows","objects":["window/A"],"u":0.9},{"kind":"outside_wall","objects":["wall/A/outside"],"thickness":140,"conductivity":0.035}]}`},
-	ToolRadio:      {`{}`, `{"storey":"s-ground","band":"wlan_24","at":[2000,2000],"try":[{"storey":"s-ground","x":2000,"y":2000,"height":1000,"bands":[{"band":"wlan_24","power_dbm":20,"gain_dbi":2}],"power_is":"radiated","radio_source":"data sheet"}]}`},
+	ToolHeat: {`{}`, `{"typical":"wall"}`, `{"try":[{"kind":"windows","objects":["window/A"],"u":0.9},{"kind":"outside_wall","objects":["wall/A/outside"],"thickness":140,"conductivity":0.035}]}`,
+		`{"try":[{"kind":"floor_on_top","objects":["r-living/floor"],"thickness":40,"conductivity":0.04},{"kind":"ceiling_below","objects":["r-kitchen/ceiling"],"thickness":60,"conductivity":0.04}]}`,
+		`{"try":[{"kind":"top_ceiling","objects":["r-kitchen/ceiling"],"thickness":160,"conductivity":0.04,"rafter_share":0.1,"rafter_conductivity":0.13},{"kind":"cellar_ceiling","objects":["r-living/floor"],"thickness":60,"conductivity":0.04}]}`},
+	ToolRadio: {`{}`, `{"storey":"s-ground","band":"wlan_24","at":[2000,2000],"try":[{"storey":"s-ground","x":2000,"y":2000,"height":1000,"bands":[{"band":"wlan_24","power_dbm":20,"gain_dbi":2}],"power_is":"radiated","radio_source":"data sheet"}]}`},
 }
 
 // large is the largest example, as the server stores it.
@@ -47,12 +49,28 @@ func large(t testing.TB) map[string][]byte {
 func furnished(t testing.TB) map[string][]byte {
 	t.Helper()
 	files := example(t, "detached-house")
-	r, err := pool(usual()).Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolWriteHeat, By: "Ada", Time: "2026-12-23T10:00:00+00:00",
-		Args: []byte(`{"rooms":[{"rooms":["r-living","r-kitchen"],"heated":true}],"temperatures":{"inside":20}}`)}})
-	if err != nil {
-		t.Fatal(err)
+	p := pool(usual())
+	for _, step := range [][2]string{
+		{ToolFloorLayersForm, `{"room":"r-living","part":"floor","layers":[{"function":"finish","material":"oak","thickness":{"value":15,"source":"survey"}},{"function":"structure","material":"concrete","thickness":{"value":250,"source":"plan"}}]}`},
+		{ToolFloorLayersForm, `{"room":"r-kitchen","part":"ceiling","layers":[{"function":"boards","material":"spruce","thickness":{"value":20,"source":"survey"}},{"function":"joists","material":"spruce","thickness":{"value":200,"source":"survey"},"width":{"value":80,"source":"survey"},"spacing":{"value":700,"source":"survey"}}]}`},
+		{ToolWriteHeat, `{"rooms":[{"rooms":["r-living","r-kitchen"],"heated":true}],"temperatures":{"inside":20,"outside":-10,"ground":10,"unheated":5},
+			"materials":[{"material":"oak","conductivity":0.18},{"material":"concrete","conductivity":2},{"material":"spruce","conductivity":0.13}]}`},
+	} {
+		r, err := p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: step[0], Language: "en", By: "Ada", Time: "2026-12-23T10:00:00+00:00", Args: []byte(step[1]), Confirmed: true, Via: "browser"}})
+		if err != nil {
+			t.Fatal(step[0], err)
+		}
+		files = r.Files
 	}
-	return r.Files
+	return files
+}
+
+// contradicting is a house in which one part of a wall was measured wrong, so that check asks for the whole wall.
+func contradicting(t testing.TB) map[string][]byte {
+	t.Helper()
+	files := example(t, "terraced-house")
+	files["observations/wrong.jsonl"] = []byte(`{"id":"o-wrong-1","kind":"distance","from":"p-parlour-1-j1","to":"p-parlour-1-j2","value":1007,"sigma":3,"instrument":"laser","source":"survey","supersedes":"o-2026-01-10-a-0432"}` + "\n")
+	return files
 }
 
 func question(about string, files map[string][]byte, name, args, language string) Question {
@@ -140,7 +158,7 @@ func TestSharedToolsLeaveTheState(t *testing.T) {
 			t.Errorf("no case for %s", name)
 		}
 	}
-	houses := map[string]map[string][]byte{"detached-house": furnished(t), "terraced-house": example(t, "terraced-house")}
+	houses := map[string]map[string][]byte{"detached-house": furnished(t), "terraced-house": contradicting(t)}
 	for house, files := range houses {
 		j := &job{Limits: usual(), Input: Input{Tool: &Tool{}}}
 		used, err := j.open(t.Context(), files)
@@ -171,7 +189,12 @@ func TestSharedToolsLeaveTheState(t *testing.T) {
 
 // Every answer is the one the call would have had by itself, in one process for all of them.
 func TestAnswersTogetherAreTheSame(t *testing.T) {
-	files := furnished(t)
+	for house, files := range map[string]map[string][]byte{"detached-house": furnished(t), "terraced-house": contradicting(t)} {
+		t.Run(house, func(t *testing.T) { sameTogether(t, files) })
+	}
+}
+
+func sameTogether(t *testing.T, files map[string][]byte) {
 	l := usual()
 	l.Timeout = 2 * time.Minute // also on a machine that is busy
 	alone := pool(l)
@@ -197,6 +220,27 @@ func TestAnswersTogetherAreTheSame(t *testing.T) {
 		}
 	}
 	ends(t, p)
+}
+
+// The two houses above are only worth asking when they have what the newer answers speak about.
+func TestTheHousesHaveSomethingToSay(t *testing.T) {
+	p := pool(usual())
+	for _, c := range []struct {
+		files      map[string][]byte
+		tool, args string
+		want       []string
+	}{
+		{contradicting(t), ToolCheck, `{}`, []string{"diese Wand neu messen, alle Teilstücke: Parlour, von Ecke 3 bis Ecke 4"}},
+		{furnished(t), ToolRead, cases[ToolRead][7], []string{`"joists"`, "Fichte"}},
+		{furnished(t), ToolHeat, cases[ToolHeat][3], []string{"r-living/floor", "Alle Schichten zusammen wachsen"}},
+	} {
+		_, r := asked(t, p, c.files, Tool{Name: c.tool, Language: "de", Args: []byte(c.args)})
+		for _, want := range c.want {
+			if !strings.Contains(string(r.Answer), want) {
+				t.Errorf("%s %s: no %q in %.3000s", c.tool, c.args, want, r.Answer)
+			}
+		}
+	}
 }
 
 // Threat: an account gets an answer that was computed from the files of another one, of another connection of the same
