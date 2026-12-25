@@ -141,6 +141,33 @@ describe.each([['terraced-house', 's-attic'], ['terraced-house', 's-upper'], ['d
     }
     expect(floors).toBeGreaterThan(0);
   });
+  it('is walked alone on its own floor, wherever that starts', () => {
+    for (const start of [0, -927, -2268, 332]) {
+      const m = new Model(floating(id, storey, start));
+      const walker = new Walker(m);
+      walker.stayOn(m.walkAlone(null, storey));
+      let floors = 0;
+      for (const r of m.geo.rooms.filter((r) => r.storey === storey && r.floor.facets.length > 0)) {
+        const { feet } = walker.placeIn(r);
+        const floor = r.floor.facets.flat().map((p) => p[2]!);
+        expect(feet[2], `${r.id} ${start}`).toBeGreaterThanOrEqual(Math.min(...floor) - 1);
+        if (walker.groundAt(feet[0], feet[1], feet[2]) === null) continue; // the hole of a stair
+        expect(feet[2], `${r.id} ${start}`).toBeLessThanOrEqual(Math.max(...floor) + 1);
+        const from = [...feet];
+        const moved = [[300, 0], [-300, 0], [0, 300], [0, -300]].some(([dx, dy]) => {
+          walker.feet = [from[0]!, from[1]!, from[2]!];
+          walker.move(dx!, dy!);
+          return walker.feet[0] !== from[0] || walker.feet[1] !== from[1];
+        });
+        expect(moved, `${r.id} ${start}`).toBe(true);
+        floors++;
+      }
+      expect(floors).toBeGreaterThan(0);
+    }
+    const bare = known.geo.rooms.find((r) => r.storey === storey)!;
+    const m = new Model(floating(id, storey, -927));
+    expect(Number.isFinite(new Walker(m).placeIn({ ...bare, floor: { ...bare.floor, facets: [] } }).feet[2])).toBe(true);
+  });
   it('finds nothing in the walls of another storey', () => {
     const every = Math.ceil(model.geo.walls.length / 20); // of the office only some
     for (const wall of model.geo.walls.filter((_, i) => i % every === 0)) {

@@ -85,7 +85,9 @@ export class Walker {
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     // The free spot from which one sees farthest across the room.
     let best = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, d: -1 };
-    const elevation = this.model.storey(room.storey)?.elevation.value ?? 0;
+    // the number of a storey whose height nobody knows says nothing: its floor starts anywhere
+    const lowest = Math.min(...room.floor.facets.flat().map((p) => p[2]));
+    const elevation = this.model.storey(room.storey)?.elevation.value ?? (Number.isFinite(lowest) ? lowest : 0);
     const centre: P2 = [(x0 + x1) / 2, (y0 + y1) / 2];
     for (let i = 1; i < 8; i++) {
       for (let j = 1; j < 8; j++) {
