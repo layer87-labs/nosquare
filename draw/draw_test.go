@@ -412,7 +412,7 @@ func TestLayersThatDoNotFitAreNotDrawn(t *testing.T) {
 	}
 	h.Edit("model/building.yaml", `      - {id: "underlay"`, "      - {id: \"board\", function: \"sarking\", material: \"wood fibre board\"}\n      - {id: \"underlay\"")
 	h.Add(houses.Row{"kind": "dimension", "target": "b-roof/board", "param": "thickness", "value": 160})
-	if count, text := layers(); count != 0 || !strings.Contains(text, why) || !strings.Contains(text, "410") {
+	if count, text := layers(); count != 0 || !strings.Contains(text, why) || !strings.Contains(text, "build-up not recorded or not consistent") {
 		t.Errorf("%d, %s", count, text)
 	}
 }

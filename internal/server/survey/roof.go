@@ -139,7 +139,7 @@ type PresentRoof struct {
 	Against  []string  `json:"against,omitempty"`   // names of those whose ceiling was measured higher
 	Lower    []Lower   `json:"lower,omitempty"`     // rooms whose ceiling was measured lower than the slope
 	Level    []Level   `json:"level,omitempty"`     // rooms whose ceiling may be level
-	Layered  *Layered  `json:"layered,omitempty"`   // when its layers say how thick it is
+	Layered  *Layered  `json:"layered,omitempty"`   // when the model does not take the thickness of Args
 	FromName string    `json:"from_name,omitempty"` // of the storey
 	raised   []string  // walls that the form lets go up to the roof
 }
@@ -158,31 +158,41 @@ type Level struct {
 	Top      float64 `json:"top"`
 }
 
-// Layered is the thickness of a roof with layers: the least and the most of its planes, and whether it is known.
+// Layered is the thickness that the model takes when it is not the one of the form: the least and the most of the planes,
+// and whether it is known for all of them. Layers says whether it comes from layers, else it was recorded for the planes.
 type Layered struct {
-	Low   float64 `json:"low"`
-	High  float64 `json:"high"`
-	Known bool    `json:"known"`
+	Low    float64 `json:"low"`
+	High   float64 `json:"high"`
+	Known  bool    `json:"known"`
+	Layers bool    `json:"layers,omitempty"`
+	Whole  bool    `json:"whole,omitempty"` // the thickness of the form still counts for one of them
 }
 
-// layered is empty when there are no layers, or when the thickness recorded for the whole counts.
-func layered(now *state, id string) (l *Layered) {
+// layered is empty when the thickness of the form counts everywhere, or when nobody knows any.
+func layered(now *state, id string, a *RoofArgs) *Layered {
+	typed, given := a.Values[RoofThickness]
+	l, other := Layered{Low: math.Inf(1), High: math.Inf(-1), Known: true}, false
 	for _, r := range now.result.Geometry.Roofs {
 		if r.ID != id {
 			continue
 		}
 		for _, p := range r.Planes {
-			if len(p.Layers) == 0 || p.Thickness.Value == nil || p.Total != nil && p.Total.Value != nil && *p.Total.Value == *p.Thickness.Value {
+			if p.Thickness.Value == nil {
 				return nil
 			}
 			v := *p.Thickness.Value
-			if l == nil {
-				l = &Layered{v, v, true}
-			}
 			l.Low, l.High, l.Known = min(l.Low, v), max(l.High, v), l.Known && p.Thickness.Determined
+			whole := p.Total != nil && p.Total.Value != nil && *p.Total.Value == v
+			l.Layers = l.Layers || len(p.Layers) > 0 && !whole
+			same := given && typed.Value == v
+			l.Whole = l.Whole || same && (whole || len(p.Layers) == 0)
+			other = other || p.Thickness.Determined && !same
 		}
 	}
-	return l
+	if !l.Layers && !other {
+		return nil
+	}
+	return &l
 }
 
 // roofPlace is the house as a rectangle: along the eaves and across them.
@@ -1007,7 +1017,7 @@ func (j *job) roofPage(now *state) (*Result, error) {
 	base := j.roofBase(now, over)
 	base.page.Roof = present
 	if present != nil && present.Simple {
-		present.Layered = layered(now, e.ID)
+		present.Layered = layered(now, e.ID, present.Args)
 	}
 	if present != nil && present.Simple {
 		if base.floors[cmp.Or(present.Args.From, "-")] == nil && present.Args.From != "" {

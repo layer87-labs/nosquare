@@ -289,7 +289,8 @@ func (d *roofData) measures(page *survey.RoofPage, language string) {
 	d.More = []roofField{field(survey.RoofSides, "", t(pick(gable, "roof.sides", "roof.sides_shed")), "roof.sides_about"),
 		field(survey.RoofThickness, "", t("roof.thickness"), pick(inside, "roof.thickness_inside", "roof.thickness_outside"))}
 	if page.Roof != nil && page.Roof.Layered != nil {
-		d.More[1].Hint = t("roof.thickness_layers", "thickness", layeredText(page.Roof.Layered, v))
+		text, from := layeredText(page.Roof.Layered, v, t)
+		d.More[1].Hint = t("roof.thickness_taken", "thickness", text, "from", from)
 	}
 	d.Unfold = in.Values[survey.RoofSides] != "" || in.Values[survey.RoofThickness] != ""
 
@@ -305,12 +306,22 @@ func (d *roofData) measures(page *survey.RoofPage, language string) {
 	}
 }
 
-func layeredText(l *survey.Layered, v View) string {
-	text := v.Area(l.Low/10, 1)
+// layeredText is the thickness that the model takes and where it has it from.
+func layeredText(l *survey.Layered, v View, t func(string, ...string) string) (thickness, from string) {
+	thickness = v.Area(l.Low/10, 1)
 	if l.High > l.Low {
-		text += "–" + v.Area(l.High/10, 1)
+		thickness += "–" + v.Area(l.High/10, 1)
 	}
-	return text + " cm"
+	key := "roof.from_layers"
+	switch {
+	case l.Layers && !l.Known:
+		key = "roof.layer_unknown"
+	case !l.Layers && l.Known:
+		key = "roof.from_sides"
+	case !l.Layers:
+		key = "roof.side_unknown"
+	}
+	return thickness + " cm", t(key)
 }
 
 // present says what is known about the roof, and what is not.
@@ -349,11 +360,11 @@ func (d *roofData) present(page *survey.RoofPage, language string) {
 		}
 		switch {
 		case name == survey.RoofThickness && r.Layered != nil:
-			key := "roof.layer_unknown"
-			if r.Layered.Known {
-				key = "roof.from_layers"
+			text, from := layeredText(r.Layered, v, t)
+			if known && !r.Layered.Whole { // it is stored, and something else counts
+				from += "; " + t("roof.whole_given", "thickness", roofNumber(name, x.Value, language)+" cm", "source", source(x))
 			}
-			add(names[name], layeredText(r.Layered, v), t(key))
+			add(names[name], text, from)
 		case known:
 			add(names[name], roofNumber(name, x.Value, language)+unit, source(x))
 		case name == survey.RoofPitch && r.Pitch > 0:

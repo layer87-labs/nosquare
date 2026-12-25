@@ -603,8 +603,19 @@ func stroke(pen, dash, color string) func(*Canvas, p2) {
 func (m *Model) materialLegend(used usedPatterns, detailed bool) *Canvas {
 	var rows []legendRow
 	for _, pattern := range sortedKeys(used) {
-		label := m.t.word["unknown_material"]
-		if pattern != "unknown" {
+		_, unknown := used["unknown"]
+		_, contradictory := used["contradictory"]
+		var label string
+		switch {
+		case pattern == "contradictory" && unknown:
+			continue // both are the same grey, so they share a row
+		case pattern == "unknown" && contradictory:
+			label = m.t.word["unknown_or_contradictory"]
+		case pattern == "unknown":
+			label = m.t.word["unknown_material"]
+		case pattern == "contradictory":
+			label = m.t.word["contradictory_material"]
+		default:
 			label = cmp.Or(m.t.patterns[pattern], pattern)
 			if names := sortedKeys(used[pattern]); len(names) > 0 {
 				label += ": " + strings.Join(names, ", ")

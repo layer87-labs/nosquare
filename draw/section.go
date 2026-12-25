@@ -334,6 +334,9 @@ func (v *section) cutOthers(c *cutParts, walls shape, detailed bool) {
 			c.others = append(c.others, parts...)
 			layers := roofBands(x)
 			if sum, contradicts := x.Contradicts(); contradicts && len(parts) > 0 {
+				if pattern == "unknown" {
+					pattern = "contradictory"
+				}
 				v.notes = append(v.notes, m.t.fill("roof_contradicts", "name", m.roofName(r), "sum", m.length(sum), "total", m.length(*x.Total.Value)))
 			}
 			switch {
@@ -521,7 +524,7 @@ func (v *section) fillLayer(key hatched, parts []shape, detailed bool, strips []
 		switch {
 		case key.pattern == "insulation" && detailed:
 			v.insulation(union, strips)
-		case v.Scale < 200 || key.pattern == "glass" || key.pattern == "unknown":
+		case v.Scale < 200 || key.pattern == "glass" || key.pattern == "unknown" || key.pattern == "contradictory":
 			v.hatch(union, key.pattern, "A-SECTION-HATCH", "")
 		default:
 			v.hatch(union, "solid", "A-SECTION-HATCH", "")
