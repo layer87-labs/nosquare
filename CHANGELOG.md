@@ -4,7 +4,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ## Unreleased
 
-- There is no migration. A building with layers between the beams of a floor or ceiling, or with one of the new kinds of planned insulation, does not work with 0.12 any more. See [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback) before you go back.
+- There is no migration. 0.12 cannot open a building in which something is recorded between the beams of a floor or ceiling, or in which insulation below a ceiling or on top of a floor is planned. See [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback) before you go back.
 
 ### Features
 
