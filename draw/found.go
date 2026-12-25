@@ -115,11 +115,11 @@ func (w *roomWall) foundLines(c *Canvas) {
 		}
 		var first *p2
 		var heights []string
-		open, other := false, false
+		open, other, over := false, false, false
 		// stub shows where a line goes on that nobody has followed; the direction is the one it has here
 		stub := func(end, from foundPlace) {
 			a, b := at(end), at(from)
-			if length := plane.Dist(a, b); end.HeightKnown && from.HeightKnown && length > 1 {
+			if length := plane.Dist(a, b); end.HeightKnown && from.HeightKnown && length > 1 && !(end.behind && a[1] > top) {
 				tip := a.Add(350, plane.Unit(b, a))
 				tip = p2{min(max(tip[0], 0), w.length()), min(max(tip[1], 0), top)}
 				draw(style.dashed("undetermined"), a, tip)
@@ -133,8 +133,9 @@ func (w *roomWall) foundLines(c *Canvas) {
 			}
 			other = other || x.behind && w.frame.depth(x.P.Plan()) > 0
 			p := at(x)
+			above := x.behind && x.HeightKnown && p[1] > top // over the ceiling of this room: only the label tells of it
 			if x.HeightKnown {
-				if !x.cut {
+				if !x.cut && !above {
 					c.circle(p, c.mm(0.7), style, "")
 				}
 				if x.of != last { // of a piece the heights are those where it was seen
@@ -149,7 +150,10 @@ func (w *roomWall) foundLines(c *Canvas) {
 			}
 			last = x.of
 			if first == nil {
-				first = &p2{p[0], p[1]}
+				first, over = &p2{p[0], p[1]}, above
+				if above {
+					first[1] = top
+				}
 			}
 			before, after := i > 0 && places[i-1].here, i+1 < len(places) && places[i+1].here
 			if after && !x.HeightKnown && !places[i+1].HeightKnown { // anywhere between the two
@@ -167,9 +171,21 @@ func (w *roomWall) foundLines(c *Canvas) {
 				} else if !places[i+1].HeightKnown {
 					next[1] = p[1]
 				}
-				draw(line, p, next)
-				if (x.cut || places[i+1].cut) && plane.Dist(p, next) < c.mm(1) { // it crosses the wall
-					c.circle(next, c.mm(0.7), style, "")
+				hidden := false
+				if x.behind && places[i+1].behind {
+					if p[1] > top && next[1] > top {
+						hidden = true
+					} else if p[1] > top {
+						p = p2{p[0] + (next[0]-p[0])*(p[1]-top)/(p[1]-next[1]), top}
+					} else if next[1] > top {
+						next = p2{next[0] + (p[0]-next[0])*(next[1]-top)/(next[1]-p[1]), top}
+					}
+				}
+				if !hidden {
+					draw(line, p, next)
+					if (x.cut || places[i+1].cut) && plane.Dist(p, next) < c.mm(1) { // it crosses the wall
+						c.circle(next, c.mm(0.7), style, "")
+					}
 				}
 			}
 			if x.cut { // the line goes on as it was seen, only not behind this wall
@@ -195,6 +211,9 @@ func (w *roomWall) foundLines(c *Canvas) {
 		}
 		var spots []spot
 		for _, d := range []float64{3, -3, 7, -7, 11, -11} {
+			if over { // not onto the dimensions over the wall
+				d = -math.Abs(d)
+			}
 			spots = append(spots, spot{at: p2{first[0], first[1] + c.mm(d)}, value: text})
 		}
 		c.place(spots, lettering{style: style, mask: true, apart: true})

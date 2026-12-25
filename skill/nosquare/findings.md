@@ -10,7 +10,7 @@ Say each finding in the user's language.
 | `measurement_doubtful` | fits badly, but chance could explain it | ask to check it when the person passes by; never call it an error |
 | `undetermined` | something is missing | ask for the one value that helps most (`nosquare status`) |
 | anomaly (angle, step, slope, lean) | possible in an old house | ask "is it really like that?"; only after a yes: `nosquare confirm <finding-id> --by <name> --statement "<their words>"` |
-| `plan_deviation` | plan and house differ | mention it, no action |
+| `plan_deviation`, `wall_thickness_deviation` | plan and house differ | mention it, no action |
 
 A finding that lists several values means: one of them is wrong and nothing tells which. Say it like that, do not pick one.
 

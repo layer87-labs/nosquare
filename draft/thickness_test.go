@@ -102,10 +102,11 @@ func TestAMeasuredThicknessStaysWhenALaterPlanShowsAnother(t *testing.T) {
 // Where the drawing shows a wall that gets thinner and the tape agrees with it, nothing is made even.
 func TestAWallDrawnThinnerAtOneEndStaysSo(t *testing.T) {
 	store := house(t)
-	skewed := strings.Replace(string(twoRooms("a", "2026-03-02", 240, 300, 10)),
-		"box: [C, K, D, N]", `corners: [[C, K], [D, K], [D, N], ["C+100", N]]`, 1)
-	skewed, _, _ = strings.Cut(skewed, "    openings:")
-	apply(t, store, []byte(skewed), false)
+	apply(t, store, twoRooms("a", "2026-03-02", 240, 300, 10), false)
+	const corner = `{"id": "o-detail-1", "kind": "coordinate", "source": "plan", "at": "p-kitchen-4", "value": [4640, 4300], "sigma": 10, "drawing": "A-102", "revision": "a", "issued": "2026-04-02"}` + "\n"
+	if err := store.Write(ctx, "observations/detail.jsonl", []byte(corner)); err != nil {
+		t.Fatal(err)
+	}
 	before, _ := thickness(t, store, "w-living-kitchen")
 	row := `{"id": "o-tape-1", "kind": "thickness", "source": "survey", "wall": "w-living-kitchen", "at": "p-living-2", "value": 240, "sigma": 3, "reference": "finished"}` + "\n"
 	if err := store.Write(ctx, "observations/tape.jsonl", []byte(row)); err != nil {
