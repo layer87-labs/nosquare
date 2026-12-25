@@ -182,6 +182,8 @@ nosquare plot built e-driveway-planned --since 2027-05-01             # from tha
 nosquare plot built e-steps-2 --since 2027-05-01                      # the same for planned steps; steps on the same points are removed
 ```
 
+When something was measured there on that very day, add `--measured before` or `--measured after` the work: depths count from it.
+
 Before a surface is changed or steps are built, measure the ground above every line under it. Otherwise nobody can say afterwards how deep the line lies.
 
 ### Before digging

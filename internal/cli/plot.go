@@ -336,6 +336,7 @@ func plotFallCommand(a *app, flags *flag.FlagSet) func(context.Context, []string
 func plotBuiltCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (result, error) {
 	origin := originFlags(flags)
 	since := flags.String("since", today(), "the day from which on the new surface or the new steps are there")
+	measured := flags.String("measured", "", "before or after: when something was measured there on that very day")
 	return func(ctx context.Context, args []string) (result, error) {
 		if len(args) == 0 {
 			return result{}, fault.New(fault.Usage, "plot built", "name the planned surface, steps or shaft that is there now")
@@ -345,7 +346,7 @@ func plotBuiltCommand(a *app, flags *flag.FlagSet) func(context.Context, []strin
 			return result{}, err
 		}
 		return a.changePlot(ctx, dir, origin, func(c *plot.Change, _ *survey.Catalogue) (string, []string, error) {
-			err := c.Built(args[0], *since)
+			err := c.Built(args[0], *since, *measured)
 			next := a.t("measure the new ground at the points of the lines: until then nobody knows how deep they lie")
 			switch {
 			case c.IsShaft(args[0]):

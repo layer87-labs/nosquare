@@ -96,7 +96,7 @@ func (w *work) bury(g *Ground, rows []*observation.Observation, planned bool) {
 			return
 		}
 	}
-	rows, until := p.latest(at, rows)
+	rows, until := p.latest(at, w.dated(g.Point, at, rows))
 	if len(rows) == 0 {
 		return
 	}
@@ -232,7 +232,7 @@ func (w *work) stairs(x *SiteArea, e *building.Element) {
 
 // aboveGround is how far something stands above the ground, and until when that ground was there.
 func (w *work) aboveGround(id string, at Point2) (*Quantity, string) {
-	rows, until := w.plot.latest(at, w.dims[[2]string{id, "height_above_ground"}])
+	rows, until := w.plot.latest(at, w.dated(id, at, w.dims[[2]string{id, "height_above_ground"}]))
 	if len(rows) == 0 {
 		return nil, ""
 	}

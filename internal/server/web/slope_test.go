@@ -449,9 +449,13 @@ func TestPlannedStepsAreBuiltInTheBrowser(t *testing.T) {
 	}
 	post(wrong, "do", "built", "what", "steps", "area", built[1])
 	post(wrong, "do", "built", "what", "steps", "area", built[1], "day", "2100-01-01")
-	post(ok, "do", "built", "what", "steps", "area", built[1], "day", today)
+	post(ok, "do", "ground", "point", "p-t1", "below", "40", "source", "survey") // on the day of the work
+	if a := ada.post(path, "head", regexp.MustCompile(`name="head" value="([^"]+)"`).FindStringSubmatch(ada.get(path).Body)[1], "do", "built", "what", "steps", "area", built[1], "day", today); a.Status != http.StatusUnprocessableEntity || !strings.Contains(a.Body, "before or after the work") {
+		t.Errorf("a day on which something was measured: %d", a.Status)
+	}
+	post(ok, "do", "built", "what", "steps", "area", built[1], "day", today, "measured", "after")
 	page = words(ada.get(path).Body)
-	if !strings.Contains(page, "New ones") || strings.Contains(page, "15 steps") || !regexp.MustCompile(`Without a height so far: T1, T2, T3, T4`).MatchString(page) {
+	if !strings.Contains(page, "New ones") || strings.Contains(page, "15 steps") || !regexp.MustCompile(`Without a height so far: T2, T3, T4`).MatchString(page) {
 		t.Errorf("the heights of the corners are from the ground before: %s", page)
 	}
 	if a := ada.get("/buildings/" + house); !strings.Contains(a.Body, "Steps built") {

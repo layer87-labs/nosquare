@@ -14,6 +14,8 @@ import (
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/fault"
+	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/plot"
 	"github.com/layer87-labs/nosquare/property"
 	"github.com/layer87-labs/nosquare/registry"
 )
@@ -150,6 +152,17 @@ func propSetCommand(a *app, flags *flag.FlagSet) func(context.Context, []string)
 		for _, id := range targets {
 			for _, v := range values {
 				settings = append(settings, property.Setting{Target: id, Key: v.Key, Value: v.Value})
+			}
+		}
+		for _, s := range settings {
+			if day, _ := s.Value.(string); s.Key == geometry.StepsSince && day != "" {
+				derived, err := geometry.Derive(ctx, b, geometry.Options{})
+				if err == nil {
+					err = plot.CheckSince(b, derived.Geometry, s.Target, day, today())
+				}
+				if err != nil {
+					return result{}, err
+				}
 			}
 		}
 		rows, err := property.Rows(b, settings, *from)

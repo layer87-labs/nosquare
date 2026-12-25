@@ -357,6 +357,15 @@ func (w *work) siteHeights() error {
 		if o.Kind != observation.LevelTransfer {
 			continue
 		}
+		unclear := false
+		for _, id := range []string{o.To, o.From} {
+			if xy, ok := w.xy[id]; ok && !w.heights.quantity(w.heightOf(id)).Determined {
+				unclear = len(w.dated(id, xy, []*observation.Observation{o})) == 0 || unclear
+			}
+		}
+		if unclear {
+			continue
+		}
 		r := row{id: o.ID, value: o.Value.Number(), sigma: o.Sigma, who: o.Provenance()}
 		for i, id := range []string{o.To, o.From} {
 			sign := float64(1 - 2*i)
