@@ -7,6 +7,7 @@ package survey
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -50,6 +51,27 @@ func (d *drawer) foundBlock(room *Room) {
 		x += width + 8
 	}
 	d.y -= 4
+}
+
+// foundHere says that lines were found in the walls of a room, and where to see them. People drill by this sheet too.
+func (d *drawer) foundHere(room *Room) []string {
+	const most = 12
+	found := d.c.FoundIn[room.ID]
+	if len(found.Numbers) == 0 {
+		return nil
+	}
+	var numbers []string
+	for _, n := range found.Numbers[:min(len(found.Numbers), most)] {
+		numbers = append(numbers, strconv.Itoa(n))
+	}
+	lines, key := strings.Join(numbers, ", "), "found_here"
+	if more := len(found.Numbers) - most; more > 0 {
+		lines = d.t.Get("found_more", "lines", lines, "count", strconv.Itoa(more))
+	}
+	if !found.Drawn {
+		key = "found_here_list"
+	}
+	return []string{d.t.Get(key, "lines", lines)}
 }
 
 // kinds are the words somebody writes into the field for the kind.

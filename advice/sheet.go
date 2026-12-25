@@ -3,8 +3,11 @@ package advice
 import (
 	"bytes"
 	"context"
+	"slices"
 
+	"github.com/layer87-labs/nosquare/board"
 	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/draw"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/survey"
 )
@@ -76,10 +79,42 @@ func Sheet(ctx context.Context, store building.Store, request SheetRequest) (*Me
 	if err != nil {
 		return nil, fault.Wrap(fault.Ref, "--rooms", err)
 	}
+	if c.FoundIn, err = foundIn(ctx, c); err != nil {
+		return nil, err
+	}
 	var document bytes.Buffer
 	if out.Record, err = c.WriteSheet(&document, selection, c.Building.Config.Locale, request.Date); err != nil {
 		return nil, err
 	}
 	out.PDF = document.Bytes()
 	return out, nil
+}
+
+// foundIn are the found lines in the walls of each room, by the rule of the drawing that the sheet refers to. For a room
+// that cannot be drawn yet the model alone has to do, so that its sheet warns as well.
+func foundIn(ctx context.Context, c *survey.Catalogue) (map[string]survey.FoundInRoom, error) {
+	if len(c.Building.Found) == 0 {
+		return nil, nil
+	}
+	around := map[string][]int{}
+	for _, f := range c.Building.Found {
+		for _, room := range board.RoomsAround(c.Building, f) {
+			around[room] = append(around[room], f.Number())
+		}
+	}
+	board.Attach(c.Building, c.Derived)
+	m, err := draw.New(ctx, c.Derived.Geometry, c.Building.Config.Locale, 0)
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	found := map[string]survey.FoundInRoom{}
+	for _, r := range c.Rooms() {
+		in := survey.FoundInRoom{Numbers: around[r.ID]}
+		if err == nil && m.Unrolls(r.ID) {
+			in = survey.FoundInRoom{Numbers: m.FoundIn(r.ID), Drawn: true}
+		}
+		slices.Sort(in.Numbers)
+		found[r.ID] = in
+	}
+	return found, nil
 }
