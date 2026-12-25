@@ -5,6 +5,7 @@ import { contentsOfWall, sharesOf } from '../src/disciplines.ts';
 import { Model } from '../src/model.ts';
 import { buildParts } from '../src/scene/parts.ts';
 import { HIDDEN, type Part } from '../src/scene/batch.ts';
+import { Walker } from '../src/scene/walk.ts';
 import { makeStyler } from '../src/scene/styles.ts';
 import { initialState } from '../src/state.ts';
 
@@ -22,6 +23,7 @@ function floating(id: string, storey: string, leftover: number) {
   const move = (p: number[]) => { p[2] = Math.round((p[2]! + by) * 10) / 10; };
   for (const p of raw.points) if (rooms.has(p.room)) moved.add(p.id);
   for (const w of raw.walls) if (w.storey === storey) for (const x of w.solids) [...x.bottom, ...x.top].forEach(move);
+  for (const r of raw.rooms) if (r.storey === storey) for (const f of [...r.floor.facets, ...r.ceiling.facets]) f.forEach(move);
   for (const y of raw.systems) for (const n of y.nodes) if (rooms.has(n.room)) { moved.add(n.id); move(n.position); }
   for (const y of raw.systems) {
     for (const g of y.segments) {
@@ -98,6 +100,46 @@ describe.each([['terraced-house', 's-attic'], ['terraced-house', 's-upper'], ['d
     expect(others(whole)).toEqual(others(before));
     expect(others(whole).size).toBeGreaterThan(0);
     expect(shown(model, level).some((e) => e.kind === 'wall' && e.storey === storey)).toBe(true);
+  });
+  it('is walked without that storey, and the storey alone', () => {
+    const lying = new Model(floating(id, storey, 0)); // its floor would lie on that of the ground floor
+    const seen = (m: Model, at: string | null) => {
+      const state = { ...initialState(), view: 'walk' as const, storey: at, systems: m.geo.systems.map((s) => s.id) };
+      const style = makeStyler({ state, model: m, theme: 'light', level: m.walkAlone(null, at), traced: new Set(), hover: null, cutaway: new Set(), hidden: new Set(), lit: new Set(), overrides: new Map() });
+      return buildParts(m).filter((p) => style({ state: 'existing', ...p } as unknown as Part) !== HIDDEN).map((p) => p.entity);
+    };
+    expect(known.walkAlone(null, storey)).toBe(null);
+    expect(known.walkStart(null, null)!.id).toBe(lying.walkStart(null, null)!.id);
+    const solid = (list: ReturnType<typeof seen>) => new Set(list.filter((e) => ['wall', 'room', 'opening', 'slab', 'roof', 'stair'].includes(e.kind)).map((e) => e.id));
+    const on = (m: Model, ids: Set<string>) => [...ids].filter((x) => m.entities.get(x)!.storey === storey);
+    const [house, alone] = [solid(seen(lying, null)), solid(seen(lying, storey))];
+    expect(on(lying, house).filter((x) => lying.entities.get(x)!.kind !== 'roof')).toEqual([]); // a roof has a height of its own
+    expect(house.size).toBeGreaterThan(0);
+    expect(alone.size).toBeGreaterThan(0);
+    expect(on(lying, alone).length).toBe(alone.size); // no roof and nothing of another storey
+    // floors and walls: those of the storey one is on, wherever one stands
+    const [was, is, upstairs] = [new Walker(known), new Walker(lying), new Walker(lying)];
+    upstairs.stayOn(lying.walkAlone(null, storey));
+    let floors = 0;
+    for (const r of known.geo.rooms) {
+      const at = (r.storey === storey ? 0 : known.storey(r.storey)!.elevation.value!);
+      const { feet } = was.placeIn(r);
+      if (r.storey === storey) {
+        const height = known.storey(storey)!.elevation.value!;
+        if ((was.groundAt(feet[0], feet[1], height) ?? 0) < height - 100) continue; // a shaft or the hole of a stair
+        expect(is.groundAt(feet[0], feet[1], height) ?? 0, r.id).toBeLessThan(height - 100); // at most the last tread of a stair
+        expect(upstairs.groundAt(feet[0], feet[1], 0), r.id).not.toBe(null);
+        floors++;
+        continue;
+      }
+      if (at > feet[2] + 1 || feet[2] > known.storey(storey)!.elevation.value! - 600) continue;
+      for (const [dx, dy] of [[9000, 0], [-9000, 0], [0, 9000], [0, -9000]]) {
+        was.feet = [...feet]; is.feet = [...feet];
+        was.move(dx!, dy!); is.move(dx!, dy!);
+        expect(is.feet, `${r.id} ${dx} ${dy}`).toEqual(was.feet);
+      }
+    }
+    expect(floors).toBeGreaterThan(0);
   });
   it('finds nothing in the walls of another storey', () => {
     const every = Math.ceil(model.geo.walls.length / 20); // of the office only some

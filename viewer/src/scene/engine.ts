@@ -170,9 +170,9 @@ export class Engine {
   get viewport() {
     return this.size;
   }
-  /** Storey shown alone: the chosen one, or that of the focused room; none while walking. */
+  /** Storey shown alone: the chosen one, or that of the focused room. Of a walk only one that nobody knows the height of. */
   get level(): number | null {
-    if (this.state.view === 'walk') return null;
+    if (this.state.view === 'walk') return this.model.walkAlone(this.state.room, this.state.storey);
     const room = this.state.room ? this.model.entities.get(this.state.room) : undefined;
     const storey = room?.storey ?? this.state.storey;
     return storey ? (this.model.order.get(storey) ?? null) : null;
@@ -635,10 +635,11 @@ export class Engine {
   }
 
   applyState(state: ViewState) {
-    const before = this.state;
+    const [before, alone] = [this.state, this.level];
     this.state = state;
     const heights = this.model.geo.storeys.map((s) => s.height?.value ?? 2800);
     this.explodeTarget = state.explode && state.view !== 'walk' && this.level === null ? (Math.max(...heights, 2000) * 1.1) / 1000 : 0;
+    if (state.view === 'walk' && before.view === 'walk' && this.level !== alone) this.startWalk();
     if (state.view !== before.view) {
       const walk = state.view === 'walk';
       this.controls.enabled = !walk;
@@ -656,12 +657,10 @@ export class Engine {
   private yaw = 0;
   private pitch = 0;
   private startWalk() {
-    const { room, storey } = this.state;
-    const first = this.model.storey(storey ?? this.model.storeyIds.find((id) => (this.model.storey(id)?.elevation.value ?? 0) >= -100) ?? null);
-    const rooms = this.model.geo.rooms.filter((r) => (room ? r.id === room : r.storey === first?.id));
-    const start = [...rooms].sort((a, b) => (b.area.value ?? 0) - (a.area.value ?? 0))[0];
+    const start = this.model.walkStart(this.state.room, this.state.storey);
     if (!start) return;
     this.flight = null;
+    this.walker.stayOn(this.level);
     const { feet, yaw } = this.walker.placeIn(start);
     this.yaw = yaw;
     this.pitch = -0.06;

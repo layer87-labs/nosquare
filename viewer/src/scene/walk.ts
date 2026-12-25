@@ -23,26 +23,38 @@ function facetHeight(ring: P3[], x: number, y: number): number {
 /** A person walking: stands on floors and stairs, slides along walls, goes through doors. Works in mm. */
 export class Walker {
   feet: P3 = [0, 0, 0];
-  private readonly obstacles: Obstacle[];
-  private readonly grounds: { ring: P3[]; box: [number, number, number, number] }[];
-  private readonly slopes: { ring: P3[]; box: [number, number, number, number] }[];
-  private readonly base: number;
+  private obstacles: Obstacle[] = [];
+  private grounds: { ring: P3[]; box: [number, number, number, number] }[] = [];
+  private slopes: { ring: P3[]; box: [number, number, number, number] }[] = [];
+  private base: number | null = null;
 
   constructor(private readonly model: Model) {
-    const { geo } = model;
+    this.stayOn(null);
+  }
+
+  /** Walks on one storey only, of which nobody knows how it lies to the others; null in the building, without such storeys. */
+  stayOn(level: number | null) {
+    const { geo } = this.model;
+    const without = this.model.leftOut.length > 0;
+    const there = (x: { id: string }) => {
+      const e = this.model.entities.get(x.id);
+      const on = e ? this.model.adriftOn(e) : null;
+      return level === null ? !without || on === null : on === level;
+    };
     const box = (ring: P3[]): [number, number, number, number] => [
       Math.min(...ring.map((p) => p[0])), Math.min(...ring.map((p) => p[1])), Math.max(...ring.map((p) => p[0])), Math.max(...ring.map((p) => p[1])),
     ];
     const solids = [
-      ...geo.walls.filter((w) => w.state !== 'planned' && w.state !== 'removed').flatMap((w) => w.solids),
-      ...geo.elements.filter((e) => e.state !== 'planned' && e.state !== 'removed').flatMap((e) => e.solids),
+      ...geo.walls.filter((w) => w.state !== 'planned' && w.state !== 'removed' && there(w)).flatMap((w) => w.solids),
+      ...geo.elements.filter((e) => e.state !== 'planned' && e.state !== 'removed' && there(e)).flatMap((e) => e.solids),
     ];
     this.obstacles = solids.map((s) => ({
       ring: s.bottom, low: Math.min(...s.bottom.map((p) => p[2])), high: Math.max(...s.top.map((p) => p[2])), box: box(s.bottom),
     }));
-    this.grounds = [...geo.rooms.flatMap((r) => r.floor.facets), ...geo.stairs.flatMap((s) => s.solids.map((x) => x.top))].map((ring) => ({ ring, box: box(ring) }));
-    this.slopes = geo.rooms.flatMap((r) => r.ceiling.facets).filter((ring) => Math.max(...ring.map((p) => p[2])) - Math.min(...ring.map((p) => p[2])) > 200).map((ring) => ({ ring, box: box(ring) }));
-    this.base = model.storey(model.storeyIds[0])?.elevation.value ?? 0;
+    const rooms = geo.rooms.filter(there);
+    this.grounds = [...rooms.flatMap((r) => r.floor.facets), ...geo.stairs.filter(there).flatMap((s) => s.solids.map((x) => x.top))].map((ring) => ({ ring, box: box(ring) }));
+    this.slopes = rooms.flatMap((r) => r.ceiling.facets).filter((ring) => Math.max(...ring.map((p) => p[2])) - Math.min(...ring.map((p) => p[2])) > 200).map((ring) => ({ ring, box: box(ring) }));
+    this.base = level === null ? this.model.storey(this.model.storeyIds[0])?.elevation.value ?? 0 : null; // from such a storey nobody can say where the ground is
   }
 
   /** Highest floor or stair tread that can be stepped on from the current height. */
@@ -100,7 +112,7 @@ export class Walker {
       const z = this.groundAt(x, y, this.feet[2]);
       if (z !== null) this.feet = [x, y, this.feet[2] + (z - this.feet[2]) * (z > this.feet[2] ? 0.5 : 0.35)];
       else if (this.inWall(x, y)) this.feet = [x, y, this.feet[2]];
-      else if (this.feet[2] - this.base < STEP && !this.model.roomAt([x, y, this.feet[2]])) this.feet = [x, y, this.base];
+      else if (this.base !== null && this.feet[2] - this.base < STEP && !this.model.roomAt([x, y, this.feet[2]])) this.feet = [x, y, this.base];
       else return; // a void: no floor to stand on
     }
   }

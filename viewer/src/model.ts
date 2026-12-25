@@ -206,22 +206,41 @@ export class Model {
     return unknown.length < this.storeyIds.length ? unknown : [];
   }
 
-  /** The heights of an object count from the floor of a storey that nobody knows the height of. Roofs have heights of their own. */
-  adrift(e: Entity): boolean {
+  /** Storey from whose floor the heights of an object count, as an index, when nobody knows how high it lies. Roofs have heights of their own. */
+  adriftOn(e: Entity): number | null {
     switch (e.kind) {
       case 'room': case 'wall': case 'opening': case 'slab': case 'stair':
-        return this.floating(e.storey) !== null;
+        return this.floating(e.storey);
       case 'node':
-        return this.floating(this.roomed.get(e.id)) !== null;
+        return this.floating(this.roomed.get(e.id));
       case 'element': { // a member lies between points, a roof window in its slope
         const over = e.data.opening ? this.entities.get(e.data.opening) : undefined;
-        if (over) return this.adrift(over);
+        if (over) return this.adriftOn(over);
         const room = e.data.room && !e.data.section && !e.data.on ? this.entities.get(e.data.room) : undefined;
-        return !!room && this.floating(room.storey) !== null;
+        return room ? this.floating(room.storey) : null;
       }
       default:
-        return false;
+        return null;
     }
+  }
+  adrift(e: Entity): boolean {
+    return this.adriftOn(e) !== null;
+  }
+
+  /** The room a walk begins in: the chosen one, else the largest of the chosen storey, else of the lowest above ground. */
+  walkStart(room: string | null, storey: string | null): Room | undefined {
+    const largest = (id: string) => this.geo.rooms.filter((r) => r.storey === id).sort((a, b) => (b.area.value ?? 0) - (a.area.value ?? 0))[0];
+    const chosen = room ? this.geo.rooms.find((r) => r.id === room) : storey ? largest(storey) : undefined;
+    if (chosen || room || storey) return chosen;
+    const height = (id: string) => this.storey(id)?.elevation.value ?? null;
+    const known = this.storeyIds.filter((id) => height(id) !== null && largest(id));
+    const first = known.find((id) => height(id)! >= -100) ?? known[0] ?? this.storeyIds.find((id) => largest(id));
+    return first === undefined ? undefined : largest(first);
+  }
+
+  /** Storey that a walk stays on, as an index: nobody knows how it lies to the others. null when the building is walked. */
+  walkAlone(room: string | null, storey: string | null): number | null {
+    return this.storeyIds.length > 1 ? this.floating(this.walkStart(room, storey)?.storey) : null;
   }
 
   /** Storey index of every point of a line: by its height, or by its room when nobody knows how high that lies. */
