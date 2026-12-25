@@ -537,7 +537,7 @@ func (m *importer) value(p pending, rowUnit string, active map[string]bool, res 
 		if o.Kind == observation.Skip || o.Kind == observation.Note {
 			continue
 		}
-		if same(o) && (o.Evidence == m.o.Evidence || active[o.ID] && (!item.ForShutter() || slices.Contains(item.Measured, o))) {
+		if same(o) && (o.Evidence == m.o.Evidence || active[o.ID] && p.Replaces != o.ID && (!item.ForShutter() || slices.Contains(item.Measured, o))) {
 			res.Unchanged = append(res.Unchanged, item.Key)
 			return
 		}
@@ -658,6 +658,8 @@ func (c *Catalogue) hint(t Texts, item *Item, s Suspect) string {
 		text = " " + t.Get("repeat_start", "n", strconv.Itoa(s.Group))
 	case s.Group > 1 && s.First:
 		text = " " + t.Get("repeat_first", "n", strconv.Itoa(s.Group))
+	case s.AfterWall:
+		text = " " + t["repeat_after_wall"]
 	case s.Group > 1:
 		text = " " + t["repeat_later"]
 	}

@@ -184,11 +184,12 @@ func (j *job) list(ctx context.Context, now *state) (*Result, error) {
 	slices.Sort(a.People)
 	offer := *now.b
 	offer.Entries = nil
+	take := todo.Taker(now.b, now.found)
 	for _, f := range now.found {
 		if !isOpen(f) || len(offer.Entries) == offeredEntries {
 			continue
 		}
-		if e, err := todo.Take(now.b, now.found, f.ID, t.Language); err == nil { // else it is on the list
+		if e, err := take(f.ID, t.Language); err == nil { // else it is on the list
 			offer.Entries = append(offer.Entries, e)
 		}
 	}

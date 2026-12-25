@@ -68,6 +68,7 @@ repeat_start: "One of {n} values is wrong, and nothing tells which. Start with t
 repeat_wall: "Probably one of {n} values along this wall is wrong, and nothing tells which: measure this wall again, all parts."
 repeat_wall_corners: "It is the wall from corner {from} to corner {to}."
 repeat_part: "It belongs to the same wall: measure it again too."
+repeat_after_wall: "Only needed if this wall was right."
 repeat_later: "Only needed if the first one named was right."
 would_fit: "It would fit if it were {value}."
 would_fit_point: "It would fit if one end was held at the next point, such as the other edge of a door."

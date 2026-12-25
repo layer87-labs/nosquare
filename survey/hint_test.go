@@ -20,6 +20,8 @@ func TestOneOfSeveralIsToBeRepeatedFirst(t *testing.T) {
 		{"en", "", Suspect{Group: 4, First: true, Wall: wall, WallParts: 3}, " Probably one of 3 values along this wall is wrong, and nothing tells which: measure this wall again, all parts. It is the wall from corner 2 to corner 3."},
 		{"de", "", Suspect{Group: 4, First: true, Wall: wall, WallParts: 3}, " Wahrscheinlich ist einer von 3 Werten an dieser Wand falsch, und es lässt sich nicht sagen, welcher: diese Wand neu messen, alle Teilstücke. Es ist die Wand von Ecke 2 bis Ecke 3."},
 		{"en", "", Suspect{Group: 4, Wall: wall, WallParts: 3}, " It belongs to the same wall: measure it again too."},
+		{"en", "", Suspect{Group: 4, AfterWall: true}, " Only needed if this wall was right."},
+		{"de", "", Suspect{Group: 4, AfterWall: true}, " Nur nötig, wenn diese Wand stimmt."},
 	} {
 		if got := catalogue.hint(TextsFor(c.locale), &Item{Group: c.group}, c.s); got != c.want {
 			t.Errorf("%q, want %q", got, c.want)

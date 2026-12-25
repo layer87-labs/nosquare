@@ -72,13 +72,7 @@ type Finding struct {
 	Message  string   `json:"message"`
 
 	text i18n.Text
-	also []string // other ids of the same finding, see Is
 }
-
-// Is tells whether an id names this finding. The id of a contradiction begins with the measurement to repeat first, and
-// which one that is can change with a new measurement or a new version of the program; an entry on the list stays tied
-// to it.
-func (f *Finding) Is(id string) bool { return f.ID == id || slices.Contains(f.also, id) }
 
 // In returns the finding with its message in a language.
 func (f Finding) In(lang string) Finding {
@@ -281,16 +275,12 @@ func (c *checker) measurements(ctx context.Context) {
 		}
 		return "mm"
 	}
-	wrong := func(certain bool, ids, order []string, value float64, group i18n.Text) {
+	wrong := func(certain bool, ids []string, value float64, group i18n.Text) {
 		rule, unit := "measurement_doubtful", unitOf(ids[0])
 		if certain {
 			rule = "measurement_conflict"
 		}
-		f := newFinding(rule, ids, number(value), i18n.M(unit), group).with(value, unit)
-		for _, id := range order { // whichever comes first, the others keep their order
-			f.also = append(f.also, newFinding(rule, append([]string{id}, slices.DeleteFunc(slices.Clone(order), func(x string) bool { return x == id })...)).ID)
-		}
-		c.add(f)
+		c.add(newFinding(rule, ids, number(value), i18n.M(unit), group).with(value, unit))
 	}
 	explained := map[string]bool{}
 	for _, conflict := range c.r.Report.Conflicts {
@@ -322,11 +312,7 @@ func (c *checker) measurements(ctx context.Context) {
 		case first.WouldFit != nil:
 			hint = i18n.M(" (it would fit if it were %s mm: %s)", number(*first.WouldFit), slips[first.Slip])
 		}
-		var order []string
-		for _, s := range conflict.Suspects {
-			order = append(order, s.ID)
-		}
-		wrong(conflict.Strength == solve.Contradiction, ids, order, first.OffBy, hint)
+		wrong(conflict.Strength == solve.Contradiction, ids, first.OffBy, hint)
 	}
 	for _, s := range c.r.Report.Suspects {
 		if explained[s.ID] {
@@ -334,7 +320,7 @@ func (c *checker) measurements(ctx context.Context) {
 		}
 		o, unit := rows[s.ID], unitOf(s.ID)
 		if o.Source != "plan" {
-			wrong(math.Abs(*s.Standardized) >= solve.Certain, []string{o.ID}, nil, s.Residual, i18n.Text{})
+			wrong(math.Abs(*s.Standardized) >= solve.Certain, []string{o.ID}, s.Residual, i18n.Text{})
 		} else if math.Abs(s.Residual) > 30 {
 			c.measured("plan_deviation", s.Residual, unit, o.ID)
 		}
@@ -562,18 +548,15 @@ func (c *checker) slabs() {
 
 // confirm marks anomalies that a person has confirmed, and reopens them when the value has moved since.
 func (c *checker) confirm() {
-	key := func(rule string, objects []string) string {
-		return rule + " " + strings.Join(slices.Compact(slices.Sorted(slices.Values(objects))), " ")
-	}
 	known := map[string]building.Finding{}
 	for _, f := range c.b.Findings {
 		if f.Status == string(Confirmed) {
-			known[key(f.Rule, f.Objects)] = f
+			known[about(f.Rule, f.Objects)] = f
 		}
 	}
 	for i := range c.found {
 		f := &c.found[i]
-		match, ok := known[key(f.Rule, f.Objects)]
+		match, ok := known[about(f.Rule, f.Objects)]
 		if !ok || f.Class != Anomaly || match.Confirmation == nil {
 			continue
 		}

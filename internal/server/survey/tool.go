@@ -476,18 +476,18 @@ type FindingsChanged struct {
 }
 
 func compareFindings(before, after []check.Finding) FindingsChanged {
-	// the id of a contradiction can change when another of its values is to be repeated first
-	open := func(found []check.Finding, id string) bool {
-		return slices.ContainsFunc(found, func(f check.Finding) bool { return isOpen(f) && f.Is(id) })
+	// the id of a contradiction can change with any measurement
+	open := func(found []check.Finding, one *check.Finding) bool {
+		return slices.ContainsFunc(found, func(f check.Finding) bool { return isOpen(f) && f.Same(one) })
 	}
 	changed := FindingsChanged{Opened: []check.Finding{}, Closed: []string{}, Counts: count(after)}
 	for _, f := range after {
-		if isOpen(f) && !open(before, f.ID) && len(changed.Opened) < shownFindings {
+		if isOpen(f) && !open(before, &f) && len(changed.Opened) < shownFindings {
 			changed.Opened = append(changed.Opened, f)
 		}
 	}
 	for _, f := range before {
-		if isOpen(f) && !open(after, f.ID) && len(changed.Closed) < shownFindings {
+		if isOpen(f) && !open(after, &f) && len(changed.Closed) < shownFindings {
 			changed.Closed = append(changed.Closed, f.ID)
 		}
 	}

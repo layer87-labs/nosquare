@@ -68,6 +68,7 @@ repeat_start: "Einer von {n} Werten ist falsch, und es lässt sich nicht sagen, 
 repeat_wall: "Wahrscheinlich ist einer von {n} Werten an dieser Wand falsch, und es lässt sich nicht sagen, welcher: diese Wand neu messen, alle Teilstücke."
 repeat_wall_corners: "Es ist die Wand von Ecke {from} bis Ecke {to}."
 repeat_part: "Gehört zur selben Wand: auch neu messen."
+repeat_after_wall: "Nur nötig, wenn diese Wand stimmt."
 repeat_later: "Nur nötig, wenn der zuerst genannte Wert stimmt."
 would_fit: "Es würde passen, wenn es {value} wären."
 would_fit_point: "Es würde passen, wenn ein Ende am nächsten Punkt angelegt war, etwa an der anderen Kante einer Tür."

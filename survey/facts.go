@@ -53,6 +53,7 @@ type Suspect struct {
 	Likely    bool
 	Wall      []string
 	WallParts int
+	AfterWall bool // another suspect of a conflict in which a wall is named
 }
 
 // Grade says what the data of a room or storey are good enough for.
