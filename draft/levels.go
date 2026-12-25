@@ -95,7 +95,9 @@ func (d *drafter) levels() {
 			name  string
 			value *float64
 		}{{"floor_build_up", s.FloorBuildUp}, {"ceiling_build_up", s.CeilingBuildUp}, {"slab_thickness", s.SlabThickness}} {
-			if p.value != nil {
+			if p.name == "floor_build_up" && d.bare && d.changesBuildUp(s) {
+				d.remark("the floor build-up of storey %s was not taken over, because a height entered earlier would then move another storey: enter a sheet with all storeys", short(s.ID))
+			} else if p.value != nil {
 				d.value(says(s.Stated, p.name), "kind", "dimension", "target", "s-"+s.ID, "param", p.name, "value", *p.value)
 			}
 		}
@@ -164,7 +166,7 @@ func (d *drafter) countsAsAWhole() bool {
 
 // buildUp is the floor build-up of a storey, by this sheet or by what is there.
 func (d *drafter) buildUp(id string) (float64, bool) {
-	if s := d.sheetStorey(id); s != nil && s.FloorBuildUp != nil {
+	if s := d.sheetStorey(id); s != nil && s.FloorBuildUp != nil && !(d.bare && d.changesBuildUp(s)) {
 		return *s.FloorBuildUp, true
 	}
 	if d.b.Storey(id) == nil {
@@ -172,6 +174,20 @@ func (d *drafter) buildUp(id string) (float64, bool) {
 	}
 	return geometry.StoreyBuildUp(d.b, d.stands.rows, id)
 }
+
+// changesBuildUp tells whether the sheet has a floor build-up for a storey that is not there yet.
+func (d *drafter) changesBuildUp(s *storey) bool {
+	if s.FloorBuildUp == nil {
+		return false
+	}
+	if d.b.Storey("s-"+s.ID) == nil {
+		return true
+	}
+	have, ok := geometry.StoreyBuildUp(d.b, d.stands.rows, "s-"+s.ID)
+	return !ok || math.Abs(have-*s.FloorBuildUp) >= sameHeight
+}
+
+func (d *drafter) newBuildUp() bool { return slices.ContainsFunc(d.order, d.changesBuildUp) }
 
 // height is how high a storey lies by this sheet, from finished floor to finished floor.
 func (d *drafter) height(s *storey) (float64, bool) {
@@ -185,10 +201,11 @@ func (d *drafter) height(s *storey) (float64, bool) {
 }
 
 // checkLevels compares the heights of the storeys before and after, and says what this sheet did not change and what it did.
-func (d *drafter) checkLevels(ctx context.Context, made *building.Building) error {
+// moved is true when a storey that had a height lies elsewhere or has none.
+func (d *drafter) checkLevels(ctx context.Context, made *building.Building) (moved bool, _ error) {
 	after, err := geometry.StoreyHeights(ctx, made, made.Observations)
 	if err != nil {
-		return err
+		return false, err
 	}
 	datum := d.b.Info.Datum.Storey
 	off := func(a, b float64) bool { return math.Abs(a-b) >= sameHeight }
@@ -201,6 +218,7 @@ func (d *drafter) checkLevels(ctx context.Context, made *building.Building) erro
 		if have.ID == datum {
 			continue
 		}
+		moved = moved || stood && (!stands || off(before, now))
 		switch {
 		case stood && !stands:
 			d.remark("storey %s has no known height any more; before it lay at %s mm", id, mm(before))
@@ -255,5 +273,5 @@ func (d *drafter) checkLevels(ctx context.Context, made *building.Building) erro
 			d.remark("storey %s lies at %s mm now, before at %s mm", id, mm(now), mm(before))
 		}
 	}
-	return nil
+	return moved, nil
 }

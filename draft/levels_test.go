@@ -46,7 +46,7 @@ func said(t *testing.T, store *storage.Memory, sheet []byte, replace bool) strin
 	t.Helper()
 	var texts []string
 	for _, r := range apply(t, store, sheet, replace).Remarks {
-		if text := r.In("en"); strings.Contains(text, " mm") && strings.Contains(text, "storey") || strings.Contains(text, "the height of storey") {
+		if text := r.In("en"); strings.Contains(text, " mm") && strings.Contains(text, "storey") || strings.HasPrefix(text, "the height of storey") || strings.HasPrefix(text, "the floor build-up of storey") {
 			texts = append(texts, text)
 		}
 	}
@@ -88,24 +88,25 @@ func TestHeightsOfStoreysFromSheets(t *testing.T) {
 		want   map[string]float64
 		said   string // about the last one
 	}{
-		"alone":                       {[][]byte{fin(1, "ground 0"), fin(2, "upper 2800")}, nil, is("upper", 2800), ""},
-		"a cellar alone":              {[][]byte{fin(1, "ground 0"), fin(2, "cellar -2600")}, nil, is("cellar", -2600), ""},
-		"two without the ground":      {[][]byte{fin(1, "ground 0"), fin(2, "upper 2800", "attic 5600")}, nil, is("upper", 2800, "attic", 5600), ""},
-		"one has a height":            {[][]byte{fin(1, "ground 0", "upper 2800"), fin(2, "upper 2900")}, nil, is("upper", 2800), "storey upper already lies at 2800 mm; this sheet says 2900 mm " + enter},
-		"the same height":             {[][]byte{fin(1, "ground 0", "upper 2800"), fin(2, "upper 2800")}, nil, is("upper", 2800), ""},
-		"a new one above":             {[][]byte{fin(1, "ground 0", "upper 2800"), fin(2, "upper 2900", "attic 5700")}, nil, is("upper", 2800, "attic", 5700), "storey upper already lies at 2800 mm; this sheet says 2900 mm " + enter},
-		"cellar and upper":            {[][]byte{fin(1, "cellar -2600", "ground 0", "upper 2800"), fin(2, "cellar -2500", "upper 2900")}, nil, is("cellar", -2600, "upper", 2800), "storey cellar already lies at -2600 mm; this sheet says -2500 mm " + enter + "; storey upper already lies at 2800 mm; this sheet says 2900 mm " + enter},
-		"attic of an earlier sheet":   {[][]byte{fin(1, "ground 0", "upper 2800", "attic 5600"), fin(2, "attic 5700")}, nil, is("upper", 2800, "attic", 5600), "storey attic already lies at 5600 mm; this sheet says 5700 mm " + enter},
-		"then a sheet with all":       {[][]byte{fin(1, "ground 0"), fin(2, "upper 2800"), fin(3, "ground 0", "half 1400", "upper 2900")}, nil, is("half", 1400, "upper", 2900), ""},
-		"all, two were alone":         {[][]byte{fin(1, "ground 0"), fin(2, "upper 2800"), fin(3, "attic 5600"), fin(4, "ground 0", "upper 2900", "attic 5800")}, nil, is("upper", 2900, "attic", 5800), ""},
-		"all, but older than one":     {[][]byte{fin(1, "ground 0"), fin(3, "upper 2800"), fin(2, "ground 0", "half 1400", "upper 2900")}, nil, is("half", 1400, "upper", 2800), "storey upper already lies at 2800 mm; this sheet says 2900 mm and does not change it"},
-		"one that others hang on":     {[][]byte{fin(1, "ground 0", "upper 2800", "attic 5600"), fin(2, "ground 0", "upper 2900")}, nil, is("upper", 2900, "attic", 5700), "storey attic lies at 5700 mm now, before at 5600 mm"},
-		"measured":                    {[][]byte{fin(1, "ground 0", "upper 2750"), fin(2, "upper 2900")}, []string{tape}, is("upper", 2750), "storey upper already lies at 2750 mm; this sheet says 2900 mm " + enter},
-		"raw, build-up unknown":       {[][]byte{fin(1, "ground 0"), raw(2, "upper 2800, floor_build_up: 150")}, nil, is(), "the height of storey upper goes from raw floor to raw floor and only counts once the floor build-up is known; missing for: ground"},
-		"raw, build-up known":         {[][]byte{raw(1, "ground 0, floor_build_up: 100"), raw(2, "upper 2800, floor_build_up: 150")}, nil, is("upper", 2850), ""},
-		"raw over a known height":     {[][]byte{fin(1, "ground 0", "upper 2800"), raw(2, "upper 2700")}, nil, is("upper", 2800), "storey upper already lies at 2800 mm; the raw height in this sheet does not change it"},
-		"raw with all, known heights": {[][]byte{fin(1, "ground 0", "upper 2800"), raw(2, "ground 0", "upper 2700")}, nil, is("upper", 2800), "storey upper already lies at 2800 mm; the raw height in this sheet does not change it"},
-		"ground not at zero":          {[][]byte{fin(1, "ground 100", "upper 2900")}, nil, is("upper", 2800), ""},
+		"alone":                         {[][]byte{fin(1, "ground 0"), fin(2, "upper 2800")}, nil, is("upper", 2800), ""},
+		"a cellar alone":                {[][]byte{fin(1, "ground 0"), fin(2, "cellar -2600")}, nil, is("cellar", -2600), ""},
+		"two without the ground":        {[][]byte{fin(1, "ground 0"), fin(2, "upper 2800", "attic 5600")}, nil, is("upper", 2800, "attic", 5600), ""},
+		"one has a height":              {[][]byte{fin(1, "ground 0", "upper 2800"), fin(2, "upper 2900")}, nil, is("upper", 2800), "storey upper already lies at 2800 mm; this sheet says 2900 mm " + enter},
+		"the same height":               {[][]byte{fin(1, "ground 0", "upper 2800"), fin(2, "upper 2800")}, nil, is("upper", 2800), ""},
+		"a new one above":               {[][]byte{fin(1, "ground 0", "upper 2800"), fin(2, "upper 2900", "attic 5700")}, nil, is("upper", 2800, "attic", 5700), "storey upper already lies at 2800 mm; this sheet says 2900 mm " + enter},
+		"cellar and upper":              {[][]byte{fin(1, "cellar -2600", "ground 0", "upper 2800"), fin(2, "cellar -2500", "upper 2900")}, nil, is("cellar", -2600, "upper", 2800), "storey cellar already lies at -2600 mm; this sheet says -2500 mm " + enter + "; storey upper already lies at 2800 mm; this sheet says 2900 mm " + enter},
+		"attic of an earlier sheet":     {[][]byte{fin(1, "ground 0", "upper 2800", "attic 5600"), fin(2, "attic 5700")}, nil, is("upper", 2800, "attic", 5600), "storey attic already lies at 5600 mm; this sheet says 5700 mm " + enter},
+		"then a sheet with all":         {[][]byte{fin(1, "ground 0"), fin(2, "upper 2800"), fin(3, "ground 0", "half 1400", "upper 2900")}, nil, is("half", 1400, "upper", 2900), ""},
+		"all, two were alone":           {[][]byte{fin(1, "ground 0"), fin(2, "upper 2800"), fin(3, "attic 5600"), fin(4, "ground 0", "upper 2900", "attic 5800")}, nil, is("upper", 2900, "attic", 5800), ""},
+		"all, but older than one":       {[][]byte{fin(1, "ground 0"), fin(3, "upper 2800"), fin(2, "ground 0", "half 1400", "upper 2900")}, nil, is("half", 1400, "upper", 2800), "storey upper already lies at 2800 mm; this sheet says 2900 mm and does not change it"},
+		"one that others hang on":       {[][]byte{fin(1, "ground 0", "upper 2800", "attic 5600"), fin(2, "ground 0", "upper 2900")}, nil, is("upper", 2900, "attic", 5700), "storey attic lies at 5700 mm now, before at 5600 mm"},
+		"measured":                      {[][]byte{fin(1, "ground 0", "upper 2750"), fin(2, "upper 2900")}, []string{tape}, is("upper", 2750), "storey upper already lies at 2750 mm; this sheet says 2900 mm " + enter},
+		"raw, build-up unknown":         {[][]byte{fin(1, "ground 0"), raw(2, "upper 2800, floor_build_up: 150")}, nil, is(), "the height of storey upper goes from raw floor to raw floor and only counts once the floor build-up is known; missing for: ground"},
+		"raw, build-up known":           {[][]byte{raw(1, "ground 0, floor_build_up: 100"), raw(2, "upper 2800, floor_build_up: 150")}, nil, is("upper", 2850), ""},
+		"raw over a known height":       {[][]byte{fin(1, "ground 0", "upper 2800"), raw(2, "upper 2700")}, nil, is("upper", 2800), "storey upper already lies at 2800 mm; the raw height in this sheet does not change it"},
+		"raw with all, known heights":   {[][]byte{fin(1, "ground 0", "upper 2800"), raw(2, "ground 0", "upper 2700")}, nil, is("upper", 2800), "storey upper already lies at 2800 mm; the raw height in this sheet does not change it"},
+		"a build-up that moves another": {[][]byte{raw(1, "ground 0, floor_build_up: 100", "half 1500, floor_build_up: 100", "attic 5600"), fin(2, "attic 5800, floor_build_up: 100")}, nil, is("half", 1500, "attic", 5800), "the floor build-up of storey attic was not taken over, because a height entered earlier would then move another storey: enter a sheet with all storeys"},
+		"ground not at zero":            {[][]byte{fin(1, "ground 100", "upper 2900")}, nil, is("upper", 2800), ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			store, text := house(t), ""
@@ -158,7 +159,7 @@ func TestTheSameStoreyAloneInTwoSheets(t *testing.T) {
 func TestSheetsInAnyOrderMoveNoStoreySilently(t *testing.T) {
 	names := []string{"cellar", "ground", "half", "upper", "attic"}
 	usual := map[string]int{"cellar": -2600, "ground": 0, "half": 1400, "upper": 2800, "attic": 5600}
-	for seed := range uint64(12) {
+	for seed := range uint64(17) {
 		r := rand.New(rand.NewPCG(seed, 160))
 		store := house(t)
 		apply(t, store, boxes("S0", "a", "2026-01-01", "finished", "ground 0, floor_build_up: 100"), false)
@@ -174,7 +175,11 @@ func TestSheetsInAnyOrderMoveNoStoreySilently(t *testing.T) {
 				if name != "ground" {
 					listed[name] += []int{0, 0, 50, 100, -100}[r.IntN(5)]
 				}
-				storeys = append(storeys, fmt.Sprintf("%s %d", name, listed[name]))
+				text := fmt.Sprintf("%s %d", name, listed[name])
+				if r.IntN(2) == 0 {
+					text += ", floor_build_up: 100"
+				}
+				storeys = append(storeys, text)
 			}
 			if len(storeys) == 0 {
 				continue
