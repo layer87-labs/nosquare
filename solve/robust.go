@@ -111,6 +111,7 @@ type network struct {
 	count        int // the first count names are the points to solve for; others only appear in equations
 	equations    []indexed
 	rings, sides [][]int
+	walls        [][]int // sides of the rooms with all points on them, also those with corners only
 	doors        [][4]int
 	origin, axis int
 }
@@ -165,6 +166,15 @@ func newNetwork(problem *Problem) (*network, error) {
 	for _, s := range problem.Sides {
 		if len(s) >= 2 {
 			n.sides = append(n.sides, all(s))
+		}
+	}
+	n.walls = slices.Clone(n.sides)
+	for _, ring := range n.rings {
+		for i, p := range ring {
+			q := ring[(i+1)%len(ring)]
+			if p != q && !slices.ContainsFunc(n.sides, func(s []int) bool { return s[0] == p && s[len(s)-1] == q }) {
+				n.walls = append(n.walls, []int{p, q})
+			}
 		}
 	}
 	for _, d := range problem.Doors {
@@ -609,6 +619,7 @@ func (c *component) conflicts(ctx context.Context, f *fit) (map[int]float64, []C
 			}
 		}
 		c.judge(f, active, ranked, conflict.Suspects)
+		c.alongWall(active, ranked, &conflict)
 		found = append(found, conflict)
 		f = ranked[0].fit
 		active = slices.Delete(slices.Clone(active), ranked[0].k, ranked[0].k+1)
