@@ -23,12 +23,18 @@ const (
 	ShutterMotorOf   = "elec.shutter"
 )
 
+// WayNotDrawn is the property of a line that is straight only because nobody has said yet where it goes.
+const WayNotDrawn = "core.way_not_drawn"
+
 // ShutterMeasures are the parameters of dimension observations about a shutter, in the order in which people take them.
 // The measures of the opening are taken outside, from wall to wall; those inside never stand in for them.
 var ShutterMeasures = []string{
 	"outside_width_top", "outside_width_mid", "outside_width_bottom", "outside_height_left", "outside_height_right",
 	"reveal_depth_outside", "room_above", "room_left", "room_right", "shutter_box_height", "shutter_box_depth", "shutter_box_width",
 }
+
+// BoxMeasures are those of the box. Leaves have none.
+var BoxMeasures = ShutterMeasures[9:]
 
 // Shutter is a shutter or a blind outside a window. An empty text was not recorded.
 type Shutter struct {
@@ -123,6 +129,9 @@ func (m *model) shutter(id string, props map[string]any, state building.State) *
 		s.State = building.Planned
 	}
 	for _, param := range ShutterMeasures {
+		if !s.HasBox() && slices.Contains(BoxMeasures, param) {
+			continue // of the shutter that was there before
+		}
 		// never a mean: somebody orders by the number that was measured
 		if o := observation.Counts(m.dims[[2]string{id, param}]); o != nil {
 			s.Measures[param], s.Rows[param] = quantity(o.Value.Number(), o.Sigma, o.Provenance()), o

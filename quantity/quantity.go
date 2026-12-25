@@ -172,6 +172,9 @@ type List struct {
 	sizes string // the note about sizes, which a printed enquiry shows first
 }
 
+// notDrawn is said of a line whose length is only the straight way.
+const notDrawn = "straight line only, way not drawn yet"
+
 type counter struct {
 	b     *building.Building
 	g     *geometry.Result
@@ -239,6 +242,11 @@ func Of(b *building.Building, g *geometry.Result, sel Selection, lang string) (*
 	}
 	slices.SortFunc(list.Gaps, func(a, b Gap) int { return cmp.Or(cmp.Compare(a.Type, b.Type), cmp.Compare(a.What, b.What)) })
 	list.Notes = doubled
+	for _, l := range list.Lines {
+		if text := i18n.T(lang, notDrawn); slices.Contains(l.Details, text) {
+			list.Notes = append(list.Notes, i18n.T(lang, "%s: %s m of the sum are a straight line only. Nobody has drawn the way yet, so more is needed.", c.plural(l.Type), property.Text(c.b.Registry, "", l.Count, lang)))
+		}
+	}
 	if slices.ContainsFunc(list.Lines, func(l Line) bool { return l.Size != nil }) {
 		list.sizes = i18n.T(lang, "Sizes to be checked by the supplier on site before ordering.")
 		list.Notes = append(list.Notes, list.sizes)

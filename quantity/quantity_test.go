@@ -537,3 +537,40 @@ func TestAPlannedShutterIsNotCountedAsOneThatIsThere(t *testing.T) {
 		t.Errorf("%q", found)
 	}
 }
+
+// Threat: somebody buys as much cable as the straight line is long, once it is recorded as built.
+func TestAStraightCableIsNamed(t *testing.T) {
+	store := example(t, "detached-house")
+	const file, size, path = "model/systems/circuit-shed.yaml", `props: {elec.cable: "NYM-J 3x2.5", `, "straight line only, way not drawn yet"
+	in, err := store.Open(t.Context(), file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := io.ReadAll(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cables := func() *quantity.List {
+		b, g := load(t, store)
+		list, err := quantity.Of(b, g, quantity.Selection{Types: []string{"elec:cable"}}, "en")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return list
+	}
+	if list := cables(); len(list.Notes) != 0 {
+		t.Errorf("%q", list.Notes)
+	}
+	if err := store.Write(t.Context(), file, bytes.Replace(text, []byte(size), []byte(size+"core.way_not_drawn: true, "), 1)); err != nil {
+		t.Fatal(err)
+	}
+	list, marked := cables(), 0
+	for _, l := range list.Lines {
+		if slices.Contains(l.Details, path) {
+			marked++
+		}
+	}
+	if marked != 1 || !slices.Equal(list.Notes, []string{"Cable: 3.82 m of the sum are a straight line only. Nobody has drawn the way yet, so more is needed."}) {
+		t.Errorf("%d lines, %q", marked, list.Notes)
+	}
+}

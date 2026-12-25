@@ -148,7 +148,7 @@ type editor struct {
 var numbered = regexp.MustCompile(`\b(?:n|g|p|o|e|sys)-plan(?:ning)?(?:-end)?-(\d+)\b`)
 
 // WayNotDrawn is the property of a line that is straight only because nobody has said yet where it goes.
-const WayNotDrawn = "core.way_not_drawn"
+const WayNotDrawn = geometry.WayNotDrawn
 
 // OpenEnd begins the id of the neutral end of a planned line: a place, not a device somebody chose.
 const OpenEnd = "n-plan-end-"

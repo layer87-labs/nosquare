@@ -1321,6 +1321,8 @@
 "nothing has changed": "es hat sich nichts geändert"
 "%g mm cannot be right; it is between %g and %g mm. Give millimetres, not centimetres": "%g mm kann nicht stimmen; es sind zwischen %g und %g mm. Gib Millimeter an, keine Zentimeter"
 "there is no such measure of a shutter": "ein solches Maß hat ein Rollladen nicht"
+"%s: %s m of the sum are a straight line only. Nobody has drawn the way yet, so more is needed.": "%s: %s m der Summe sind nur eine gerade Linie. Den Weg hat noch niemand gezeichnet, es wird also mehr gebraucht."
+"%s: a value was typed, but this measure does not belong to what is chosen. Show all measures and check it, or empty the field": "%s: da steht ein Wert, das Maß gehört aber nicht zu dem, was gewählt ist. Lass alle Maße zeigen und prüf ihn, oder leer das Feld"
 "straight line only, way not drawn yet": "nur gerade Linie, Weg noch nicht gezeichnet"
 "place assumed": "Platz angenommen"
 "give a new value or say that it is not known, not both": "gib einen neuen Wert an oder sag, dass er nicht bekannt ist, nicht beides"
