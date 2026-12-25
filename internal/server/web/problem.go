@@ -75,6 +75,8 @@ func problemOf(err error) *Problem {
 		return &Problem{Status: http.StatusTooManyRequests, Code: "E_TOO_MANY_INVITATIONS"}
 	case errors.Is(err, auth.ErrTooMany):
 		return &Problem{Status: http.StatusTooManyRequests, Code: "E_TOO_MANY_MAILS"}
+	case errors.Is(err, auth.ErrAddress):
+		return &Problem{Status: http.StatusBadRequest, Code: "E_EMAIL"}
 	case errors.Is(err, auth.ErrLocked):
 		return &Problem{Status: http.StatusConflict, Code: "E_LOCKED"}
 	case errors.Is(err, auth.ErrFull):

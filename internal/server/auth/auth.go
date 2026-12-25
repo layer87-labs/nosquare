@@ -320,7 +320,12 @@ func (s *Service) newLimit(email string) *int {
 	return &s.Config.Limits.BuildingsInvited
 }
 
+// mayJoin tells whether somebody may sign in. No new account gets an address with characters that nobody sees, not even
+// after an invitation.
 func (s *Service) mayJoin(known, may bool, email string) bool {
+	if !known && config.Unseen(email) {
+		return false
+	}
 	return may || !known && (s.Config.Registration == config.Open || slices.Contains(s.Config.AdminEmails, email))
 }
 
@@ -399,6 +404,9 @@ func (s *Service) Standing(ctx context.Context, tx *store.Tx, m store.Mail) (job
 func (s *Service) ConsoleLink(ctx context.Context, email string) (string, error) {
 	link := Secret()
 	err := s.Store.As(ctx, store.Auth, func(tx *store.Tx) error {
+		if err := readable(ctx, tx, email); err != nil {
+			return err
+		}
 		person, err := tx.EnsureAccount(ctx, email, "", "", i18n.Languages[0], nil)
 		if err != nil {
 			return err
@@ -495,8 +503,26 @@ func (s *Service) Decide(ctx context.Context, admin store.Actor, origin store.Or
 // ErrLocked means that an administrator has locked the account.
 var ErrLocked = errors.New("the account is locked")
 
+// ErrAddress means that no new account is made for an address, see config.Unseen.
+var ErrAddress = errors.New("not an e-mail address")
+
+// readable refuses an address with characters that nobody sees, unless it has an account already.
+func readable(ctx context.Context, tx *store.Tx, email string) error {
+	if !config.Unseen(email) {
+		return nil
+	}
+	known, _, err := tx.MaySignIn(ctx, email)
+	if err == nil && !known {
+		err = ErrAddress
+	}
+	return err
+}
+
 // letIn gives an address an account that may have buildings of its own, and tells the person.
 func (s *Service) letIn(ctx context.Context, tx *store.Tx, origin store.Origin, r store.AccessRequest) (store.Person, error) {
+	if err := readable(ctx, tx, r.Email); err != nil {
+		return store.Person{}, err
+	}
 	person, err := tx.EnsureAccount(ctx, r.Email, r.Name, r.Company, r.Locale, nil)
 	if err != nil {
 		return person, err

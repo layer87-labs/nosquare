@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/layer87-labs/nosquare/internal/server/product"
+	"github.com/layer87-labs/nosquare/internal/visible"
 )
 
 // Registration says who may get an account.
@@ -195,7 +196,7 @@ func Load(getenv func(string) string) (Config, error) {
 	for _, text := range list(r.text("ADMIN_EMAILS", "")) {
 		address, err := NormalizeEmail(text)
 		if err != nil {
-			r.fail("ADMIN_EMAILS", "%q is not an e-mail address", text)
+			r.fail("ADMIN_EMAILS", "%+q is not an e-mail address", text)
 		}
 		c.AdminEmails = append(c.AdminEmails, address)
 	}
@@ -335,8 +336,24 @@ func loopback(host string) bool {
 // prefix work.
 func (c Config) Secure() bool { return c.BaseURL.Scheme == "https" || loopback(c.BaseURL.Hostname()) }
 
-// NormalizeEmail returns the form in which addresses are stored and compared.
+// NormalizeEmail returns the form in which addresses are stored and compared. It is for every address that is new here:
+// one with characters that nobody sees cannot be typed as it is shown, and is refused.
 func NormalizeEmail(text string) (string, error) {
+	email, err := SignInEmail(text)
+	if err != nil || Unseen(email) {
+		return "", errors.New("not an e-mail address")
+	}
+	return email, nil
+}
+
+// Unseen tells whether an address holds characters that leave nothing to read, such as a space or a filler.
+func Unseen(email string) bool {
+	return strings.ContainsFunc(email, visible.Blank)
+}
+
+// SignInEmail is NormalizeEmail without looking for characters that nobody sees, because an account may be older than
+// that rule.
+func SignInEmail(text string) (string, error) {
 	text = strings.ToLower(strings.TrimSpace(text))
 	address, err := mail.ParseAddress(text)
 	if err != nil || address.Address != text || len(text) > 254 || strings.ContainsAny(text, "\"\r\n\x00 ") {
