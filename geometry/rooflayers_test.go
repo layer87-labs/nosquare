@@ -527,3 +527,28 @@ func TestChangeOfARoofReadFromTheFile(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// Joists of a floor say what lies between them, like the rafters of a roof. Without that the file stays as it was.
+func TestJoistsSayWhatLiesBetweenThem(t *testing.T) {
+	floor := func(function, between string) *houses.House {
+		h := houses.Open(t, filepath.Join("testdata", "small-cellar"))
+		h.Edit("model/storeys/ground.yaml", "\"p-ground-0d3-3d7\"]\n    floor: {surface: \"level\"}", "\"p-ground-0d3-3d7\"]\n    floor: {surface: \"level\", layers: [{id: \"beams\", function: \""+function+"\", material: \"spruce\""+between+"}]}")
+		return h
+	}
+	beams := func(h *houses.House) (geometry.SurfaceLayer, *geometry.Geometry) {
+		_, r := h.Derive()
+		return houses.By(t, r.Geometry.Rooms, func(x *geometry.Room) string { return x.ID }, "r-west").Floor.Layers[0], r.Geometry
+	}
+	if l, g := beams(floor("joists", "")); g.Version != "1.7" || l.Between != nil || l.Width != nil || l.Spacing != nil {
+		t.Error("nothing new in it:", g.Version, l)
+	}
+	h := floor("joists", `, between: "wood fibre"`)
+	h.Add(houses.Row{"id": "o-spacing-1", "kind": "dimension", "target": "r-west/floor/beams", "param": "spacing", "value": 700, "source": "survey", "sigma": 5})
+	l, g := beams(h)
+	if g.Version != "1.9" || l.Between == nil || *l.Between != "wood fibre" || l.Width != nil || l.Spacing == nil || *l.Spacing.Value != 700 || g.Materials["wood fibre"].Names["de"] != "Holzfaser" {
+		t.Error(g.Version, l, g.Materials["wood fibre"])
+	}
+	if _, err := building.Load(t.Context(), floor("boards", `, between: "wood fibre"`), building.Limits{}); err == nil || !strings.Contains(err.Error(), "only joists have something between them") {
+		t.Error(err)
+	}
+}

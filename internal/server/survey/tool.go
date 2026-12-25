@@ -213,6 +213,10 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 		return j.layersPage(ctx, now)
 	case ToolLayersForm:
 		return j.layersWrite(ctx, now)
+	case ToolFloorLayersPage:
+		return j.floorLayersPage(ctx, now)
+	case ToolFloorLayersForm:
+		return j.floorLayersWrite(ctx, now)
 	}
 	return nil, fault.New(fault.Usage, "", "unknown tool")
 }

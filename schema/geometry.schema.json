@@ -461,6 +461,9 @@
         "thickness": {
           "$ref": "#/$defs/quantity"
         },
+        "between": {"type": "string", "description": "since 1.9, joists: the material between them; absent when nobody knows"},
+        "width": {"$ref": "#/$defs/quantity", "description": "since 1.9, joists: of one of them; absent when unknown"},
+        "spacing": {"$ref": "#/$defs/quantity", "description": "since 1.9, joists: from the middle of one to the middle of the next; absent when unknown"},
         "drop": {
           "anyOf": [
             {

@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"html/template"
 	"math"
 	"net/http"
 	"net/url"
@@ -366,7 +367,7 @@ func (d heatData) TooLow() bool {
 // Partly says why some of the part has no U-value while the rest has one.
 func (d heatData) Partly() (list []heat.Missing) {
 	for _, m := range d.Part.Missing {
-		if slices.Contains([]string{heat.NoU, heat.NoFilling, heat.NoSum, heat.NoAir}, m.Why) {
+		if slices.Contains([]string{heat.NoU, heat.NoFilling, heat.NoSum, heat.NoAir, heat.NoCarrier, heat.TwoSided}, m.Why) {
 			list = append(list, m)
 		}
 	}
@@ -380,7 +381,21 @@ func (d heatData) Glass() bool { return d.Part.Kind == heat.Window || d.Part.Kin
 func (d heatData) NewWindows() bool { return len(d.Ways) == 1 && d.Ways[0].Value == heat.NewWindows }
 
 // Rafters reports whether insulation can lie between them.
-func (d heatData) Rafters() bool { return len(d.Ways) == 1 && d.Ways[0].Value == heat.OnRoof }
+func (d heatData) Rafters() bool {
+	return len(d.Ways) > 0 && (d.Ways[0].Value == heat.OnRoof || d.Deck())
+}
+
+// Deck reports whether the part is a floor or ceiling.
+func (d heatData) Deck() bool { return d.Part.Kind == heat.Floor || d.Part.Kind == heat.Ceiling }
+
+// OneDeck is the query for the layers of the part, when it is that of a single room.
+func (d heatData) OneDeck() template.URL {
+	if len(d.Part.Object) != 1 {
+		return ""
+	}
+	room, part, _ := strings.Cut(d.Part.Object[0], "/")
+	return template.URL(url.Values{"room": {room}, "part": {part}}.Encode())
+}
 
 // measure reads what is to be tried. Lengths are in cm, shares in percent.
 func (f heatForm) measure(part string) (m survey.MeasureArgs, err error) {
