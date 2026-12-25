@@ -432,7 +432,7 @@ func (c *Change) Write(ctx context.Context, store building.Store, session string
 	restore := func(why error) error {
 		for _, f := range changed[:written] {
 			if err := putBack(ctx, store, f); err != nil {
-				why = errors.Join(why, fault.Wrap(fault.IO, f.path, err))
+				why = append(slices.Clone(fault.All(why)), fault.Wrap(fault.IO, f.path, err))
 			}
 		}
 		return why

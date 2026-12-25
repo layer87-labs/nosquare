@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/furniture"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/houses"
@@ -316,8 +317,8 @@ func TestAFileThatCannotBePutBackDoesNotStopTheOthers(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = c.Write(t.Context(), &broken{files, 2}, "x") // the plot fails, then putting back the first file
-	if err == nil || !strings.Contains(err.Error(), "no model/plot.yaml") || !strings.Contains(err.Error(), "no model/systems/drain.yaml") {
-		t.Errorf("%v", err)
+	if all := fault.All(err); len(all) != 2 || all[0].Place != "model/plot.yaml" || all[1].Place != "model/systems/drain.yaml" {
+		t.Errorf("%v", all)
 	}
 	if names, _ := files.List(t.Context(), "model/systems"); slices.Contains(names, "model/systems/shafts-any.yaml") {
 		t.Error("the new file was left behind")
@@ -343,5 +344,26 @@ func TestAFileThatCameInTheMeantimeIsLeftAlone(t *testing.T) {
 	}
 	if got := files.Text(name); got != other {
 		t.Errorf("%s", got)
+	}
+}
+
+// A name in Persian needs a character that nobody sees. The refusal shows the name as it is, without control characters.
+func TestTheNameOfTheOneThatIsThereIsReadable(t *testing.T) {
+	const name = "\u0645\u06cc\u200c\u0631\u0648\u062f"
+	files := houses.Slope(t)
+	change(t, files, "2027-01-10", func(c *plot.Change) error {
+		_, err := c.Shaft(plot.Shaft{Water: "any", Name: name, At: "M1"})
+		return err
+	})
+	b, r := files.Derive()
+	c, err := plot.Begin(b, r.Geometry, furniture.Origin{Source: "survey", Date: "2027-01-11"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = c.Shaft(plot.Shaft{Water: "any", At: "M1"})
+	for _, lang := range []string{"en", "de"} {
+		if all := fault.All(err); len(all) != 1 || !strings.Contains(all[0].In(lang).Message, `"`+name+`"`) {
+			t.Errorf("%s: %v", lang, all)
+		}
 	}
 }

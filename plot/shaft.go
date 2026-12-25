@@ -12,6 +12,7 @@ import (
 	"github.com/layer87-labs/nosquare/furniture"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/plane"
+	"github.com/layer87-labs/nosquare/internal/visible"
 	"github.com/layer87-labs/nosquare/observation"
 )
 
@@ -73,7 +74,7 @@ func alreadyThere(n building.Named, id string) error {
 	if n.Name != nil && *n.Name != "" {
 		id = *n.Name
 	}
-	return fault.New(fault.Usage, "", "at this place there is %q already. Change that one, or take it back if it was entered by mistake. A replacement cannot be planned here yet", id)
+	return fault.New(fault.Usage, "", "at this place there is \"%s\" already. Change that one, or take it back if it was entered by mistake. A replacement cannot be planned here yet", visible.Text(id, ""))
 }
 
 // Count records how many steps there are.
