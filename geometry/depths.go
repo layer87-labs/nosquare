@@ -29,9 +29,11 @@ type vague struct {
 }
 
 // neverThere reports whether a wall or bank was entered by mistake. One that was removed did shape the ground.
-func neverThere(e *building.Element) bool {
-	mistake, _ := e.Props["site.mistake"].(bool)
-	return mistake && e.State.Or() == building.Removed
+func neverThere(e *building.Element) bool { return mistaken(e.State, e.Props) }
+
+func mistaken(state building.State, props map[string]any) bool {
+	mistake, _ := props["site.mistake"].(bool)
+	return mistake && state.Or() == building.Removed
 }
 
 // levelBoth reports whether somebody said that the ground is as high on both sides of a garden wall. Measured heights
@@ -221,8 +223,12 @@ func (w *work) doubtful(p, q *Ground, a, b Point2) bool {
 		if v.said && (math.Abs(p.Terrain-q.Terrain) <= spread || !v.somewhere && !otherSide(v.lines[0], a, b)) {
 			continue
 		}
-		if v.hint != "" && !slices.ContainsFunc(w.skipped, func(x Skipped) bool { return x.ID == v.id && x.Rule == v.hint }) {
-			w.skip(v.id, v.hint, v.id)
+		hint := v.hint
+		if v.said && !(onA && onB) {
+			hint = "level_unmeasured" // one of the heights is only what the terrain has there
+		}
+		if hint != "" && !slices.ContainsFunc(w.skipped, func(x Skipped) bool { return x.ID == v.id && x.Rule == hint }) {
+			w.skip(v.id, hint, v.id)
 		}
 		return true
 	}

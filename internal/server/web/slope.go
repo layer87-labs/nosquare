@@ -34,14 +34,18 @@ type slopeData struct {
 	Levels  int                 // points with a height
 	Falls   []slopeFall
 	Steps   []slopeLine // walls and banks
+	Flights []slopeLine // of steps
+	Shafts  []slopeLine
 	Saved   bool
 	Today   string // the last day on which something can have been built
 }
 
 type slopeLine struct {
 	ID, Name, Text, Source string
+	More                   string // a second sentence
 	Planned                bool
 	Wrong                  bool // it is said to be there, and can be taken back
+	Fixed                  bool // lines end at this shaft, so it was there
 	Plain, Level           bool // a garden wall that separates no levels, as far as anybody has said; the ground is as high on both sides
 }
 
@@ -76,13 +80,7 @@ func (s *Server) slopePage(w http.ResponseWriter, r *http.Request, c *call) erro
 			continue
 		}
 		d.Levels++
-		key := "slope.lower"
-		if *p.Below < 0 {
-			key = "slope.higher"
-		} else if *p.Below == 0 {
-			key = "slope.level"
-		}
-		d.Known = append(d.Known, slopeLine{Name: name, Text: t(key, "n", decimal(c.language, math.Abs(*p.Below)/10)), Source: slopeSource(c.language, p.Source)})
+		d.Known = append(d.Known, slopeLine{Name: name, Text: fromFloor(c.language, *p.Below), Source: slopeSource(c.language, p.Source)})
 	}
 	for _, a := range d.Areas {
 		x := slopeFall{slopeLine: slopeLine{ID: a.ID, Name: a.Name, Text: t("slope.fall_unknown"), Planned: a.State == building.Planned}}
@@ -120,9 +118,66 @@ func (s *Server) slopePage(w http.ResponseWriter, r *http.Request, c *call) erro
 		}
 		d.Steps = append(d.Steps, x)
 	}
+	for _, x := range d.Stairs {
+		line := slopeLine{ID: x.ID, Name: x.Name, Text: t("slope.count_unknown"), Planned: x.State == building.Planned}
+		if x.Count != nil {
+			line.Text = t("slope.count", "n", decimal(c.language, *x.Count))
+			if x.Rise != nil {
+				line.Text = t("slope.count_rise", "n", decimal(c.language, *x.Count), "rise", decimal(c.language, *x.Rise/10))
+			}
+			if x.Source != "" {
+				line.Source = countSource(c.language, x.Source)
+			}
+		}
+		d.Flights = append(d.Flights, line)
+	}
+	for _, x := range d.SlopePage.Shafts {
+		line := slopeLine{ID: x.ID, Name: x.Name, Text: t("slope.shaft_at", "point", x.Point, "water", x.Water) + " ", Planned: x.State == building.Planned, Fixed: x.Ends}
+		switch {
+		case x.Above == nil:
+			line.Text += t("slope.cover_unknown")
+		case *x.Above == 0:
+			line.Text += t("slope.cover_flush")
+		case *x.Above > 0:
+			line.Text += t("slope.cover_above", "n", decimal(c.language, *x.Above/10))
+		default:
+			line.Text += t("slope.cover_below", "n", decimal(c.language, -*x.Above/10))
+		}
+		if x.Above != nil {
+			line.Source = slopeSource(c.language, x.Source)
+			if x.Below == nil {
+				line.More = t("slope.cover_no_ground")
+			} else {
+				line.More = t("slope.cover_floor", "height", fromFloor(c.language, *x.Below))
+			}
+		}
+		d.Shafts = append(d.Shafts, line)
+	}
 	d.Picture = drawGround(&d.SlopePage)
 	s.render(w, c, http.StatusOK, "slope", "slope.title", d)
 	return nil
+}
+
+// fromFloor says how far something lies below the floor, mm.
+func fromFloor(language string, below float64) string {
+	key := "slope.lower"
+	if below < 0 {
+		key = "slope.higher"
+	} else if below == 0 {
+		key = "slope.level"
+	}
+	return i18n.T(language, key, "n", decimal(language, math.Abs(below)/10))
+}
+
+// countSource says where a number of steps comes from.
+func countSource(language, source string) string {
+	switch source {
+	case "survey", "statement":
+		return i18n.T(language, "slope.counted")
+	case "plan":
+		return i18n.T(language, "slope.plan")
+	}
+	return i18n.T(language, "slope.assumption")
 }
 
 func slopeSource(language string, source observation.Provenance) string {
@@ -199,6 +254,13 @@ func drawGround(p *survey.SlopePage) *solarDrawing {
 	}
 	for _, ring := range p.House {
 		add("side house", ring, true)
+	}
+	for _, x := range p.Stairs {
+		add("free", x.Ring, true)
+	}
+	for _, x := range p.Shafts {
+		r := size / 90
+		add("edge", []geometry.Point2{{x.At[0] - r, x.At[1] - r}, {x.At[0] + r, x.At[1] - r}, {x.At[0] + r, x.At[1] + r}, {x.At[0] - r, x.At[1] + r}}, true)
 	}
 	for _, e := range p.Steps {
 		add("edge", e.Top, false)
@@ -313,6 +375,22 @@ func slopeForm(form url.Values) (args survey.SlopeArgs, message string, err erro
 		args.House, args.Planned = form.Get("side") == "house", form.Get("planned") != ""
 		args.Down, args.DownTo, args.Away = needed(length("down")), length("down_to"), needed(length("away"))
 		return args, "slope.message_step", err
+	case survey.SlopeStairs:
+		args.Name, args.From, args.To, args.High, args.HighTo = line(form.Get("name"), 80), form.Get("from"), form.Get("to"), form.Get("high"), form.Get("high_to")
+		args.Planned, args.Count = form.Get("planned") != "", read(typed(form.Get("count")))
+		return args, "slope.message_stairs", err
+	case survey.SlopeCount:
+		count := needed(read(typed(form.Get("count"))))
+		args.Area, args.Count = form.Get("area"), &count
+		return args, "slope.message_stairs", err
+	case survey.SlopeShaft:
+		args.Name, args.Point, args.Water = line(form.Get("name"), 80), form.Get("point"), form.Get("water")
+		args.Planned, args.Above = form.Get("planned") != "", length("above")
+		return args, "slope.message_shaft", err
+	case survey.SlopeCover:
+		above := needed(length("above"))
+		args.Area, args.Above = form.Get("area"), &above
+		return args, "slope.message_shaft", err
 	case survey.SlopeFall:
 		args.Area, args.From, args.To = form.Get("area"), form.Get("from"), form.Get("to")
 		args.Percent, args.Below = needed(read(typed(strings.TrimSuffix(strings.TrimSpace(form.Get("percent")), "%")))), length("below")

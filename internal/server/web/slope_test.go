@@ -3,6 +3,7 @@ package web_test
 import (
 	"io/fs"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -162,7 +163,7 @@ func TestTheGroundInTheBrowser(t *testing.T) {
 	if a := ada.post(path, "head", head, "do", "remove", "area", id[1]); a.Status != http.StatusSeeOther {
 		t.Fatalf("%d %s", a.Status, a.Body)
 	}
-	if page, head = read(); strings.Contains(page, "Low") {
+	if page, head = read(); strings.Contains(page, "Low&lt;/i&gt;") {
 		t.Error("still there")
 	}
 	// one that is there, but was entered by mistake
@@ -219,5 +220,124 @@ func TestTheGroundInTheBrowser(t *testing.T) {
 	read("Is the ground as high on both sides?")
 	if text, _ := at(ai.must("read_model", map[string]any{"building_id": house, "part": "guide", "id": "plot"}), "result.text").(string); !strings.Contains(text, "On a slope") {
 		t.Error("the guide says nothing about slopes")
+	}
+}
+
+func TestStepsAndShaftsInTheBrowser(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	made := ada.api("POST", "/buildings?name=slope", archive(t, "terraced-house", slope(t)), "Content-Type", "application/zip")
+	if made.Status != http.StatusCreated {
+		t.Fatalf("%d %s", made.Status, made.Body)
+	}
+	house := field(t, made, "building")
+	path := "/buildings/" + house + "/ground"
+	eve, bob := i.join(ada, house, "viewer@example.org", "viewer"), i.person("bob@example.org")
+	page, head := "", ""
+	read := func(want ...string) {
+		t.Helper()
+		a := ada.get(path)
+		m := regexp.MustCompile(`name="head" value="([^"]+)"`).FindStringSubmatch(a.Body)
+		if a.Status != http.StatusOK || m == nil {
+			t.Fatalf("%d %s", a.Status, a.Body)
+		}
+		page, head = a.Body, m[1]
+		for _, w := range want {
+			if !strings.Contains(page, w) {
+				t.Errorf("the page does not say %q", w)
+			}
+		}
+	}
+	post := func(who *browser, status int, values ...string) string {
+		t.Helper()
+		a := who.post(path, append([]string{"head", head}, values...)...)
+		if a.Status != status {
+			t.Fatalf("%v: %d, want %d", values, a.Status, status)
+		}
+		return a.Body
+	}
+	const ok, wrong = http.StatusSeeOther, http.StatusUnprocessableEntity
+	read("15 steps of 17.8 cm", "Inspection shaft", "How high its cover lies is not known.", "Enter steps", "Enter an inspection shaft")
+	if strings.Contains(page, `name="do" value="remove"><input type="hidden" name="area" value="n-shaft"`) {
+		t.Error("a shaft with pipes can be taken back")
+	}
+	stairs := []string{"do", "stairs", "from", "p-t1", "to", "p-t2", "high", "p-t4", "high_to", "p-t3"}
+	shaft := []string{"do", "shaft", "water", "any", "point", "p-m1"}
+	// Threats: a viewer or a stranger writes, and a form from another site is sent with the cookie of the person.
+	for _, form := range [][]string{stairs, shaft, {"do", "count", "area", "e-steps", "count", "3", "source", "survey"}, {"do", "cover", "area", "n-shaft", "above", "0", "source", "survey"}} {
+		values := append([]string{"head", head}, form...)
+		if a := eve.post(path, values...); a.Status != http.StatusForbidden && a.Status != http.StatusNotFound {
+			t.Errorf("viewer: %d", a.Status)
+		}
+		if a := bob.post(path, values...); a.Status != http.StatusNotFound {
+			t.Errorf("stranger: %d", a.Status)
+		}
+		sent := url.Values{}
+		for n := 0; n < len(values); n += 2 {
+			sent.Set(values[n], values[n+1])
+		}
+		if a := ada.from("127.0.0.1", "POST", path, sent.Encode(), "Origin", "https://evil.example.com"); a.Status != http.StatusForbidden {
+			t.Errorf("from another site: %d", a.Status)
+		}
+	}
+	for what, form := range map[string][]string{
+		"a number without its source": append([]string{"count", "4"}, stairs...),
+		"half a step":                 append([]string{"count", "2,5", "source", "survey"}, stairs...),
+		"no number":                   append([]string{"count", "many", "source", "survey"}, stairs...),
+		"too many steps":              append([]string{"count", "101", "source", "survey"}, stairs...),
+		"three points":                {"do", "stairs", "from", "p-t1", "to", "p-t2", "high", "p-t4", "high_to", "p-t1"},
+		"no upper edge":               {"do", "stairs", "from", "p-t1", "to", "p-t2"},
+		"a height without its source": append([]string{"above", "3"}, shaft...),
+		"too high":                    append([]string{"above", "900", "source", "survey"}, shaft...),
+		"no kind":                     {"do", "shaft", "point", "p-m1"},
+		"no point":                    {"do", "shaft", "water", "any"},
+		"a point inside":              {"do", "shaft", "water", "any", "point", "r-corridor"},
+		"no number of steps":          {"do", "count", "area", "e-steps", "source", "survey"},
+		"steps of a driveway":         {"do", "count", "area", "e-drive", "count", "3", "source", "survey"},
+		"no height":                   {"do", "cover", "area", "n-shaft", "source", "survey"},
+		"the cover of a drain":        {"do", "cover", "area", "n-gully", "above", "0", "source", "survey"},
+		"a shaft with pipes":          {"do", "remove", "area", "n-shaft"},
+	} {
+		if a := ada.post(path, append([]string{"head", head}, form...)...); a.Status != wrong {
+			t.Errorf("%s: %d", what, a.Status)
+		}
+	}
+	if body := post(ada, wrong, "do", "stairs", "from", "p-t3", "to", "p-t4", "high", "p-t1", "high_to", "p-t2"); !strings.Contains(body, "check which is which") {
+		t.Error("nothing says that the edges are the wrong way round")
+	}
+
+	old := head
+	post(ada, ok, "do", "remove", "area", "e-steps")
+	if a := ada.post(path, append([]string{"head", old}, stairs...)...); a.Status != http.StatusPreconditionFailed {
+		t.Errorf("an old version: %d", a.Status)
+	}
+	read()
+	if strings.Contains(page, "15 steps") {
+		t.Error("the steps are still there")
+	}
+	post(ada, ok, append([]string{"name", "<i>Up</i>"}, stairs...)...)
+	read("&lt;i&gt;Up&lt;/i&gt;", "Nobody has entered how many steps there are.")
+	id := regexp.MustCompile(`value="count"><input type="hidden" name="area" value="([^"]+)"`).FindStringSubmatch(page)
+	if id == nil {
+		t.Fatal("no form for the number")
+	}
+	post(ada, ok, "do", "count", "area", id[1], "count", "12", "source", "plan")
+	read("12 steps of", `cm <span class="muted small">(from a plan)`)
+
+	post(ada, ok, "do", "cover", "area", "n-shaft", "above", "-2", "source", "survey")
+	read("The cover lies 2 cm below the ground")
+	post(ada, ok, append([]string{"name", "<i>Gate</i>", "above", "5", "source", "assumption"}, shaft...)...)
+	read("&lt;i&gt;Gate&lt;/i&gt;", "Waste or rain water, at point M1.", "The cover lies 5 cm above the ground", "a guess")
+	made2 := regexp.MustCompile(`value="cover"><input type="hidden" name="area" value="(n-[^"]*gate[^"]*)"`).FindStringSubmatch(page)
+	if made2 == nil {
+		t.Fatal("no form for the cover")
+	}
+	post(ada, ok, "do", "remove", "area", made2[1])
+	if read(); strings.Contains(page, "Gate") {
+		t.Error("the shaft is still there")
+	}
+	if a := eve.get(path); a.Status != http.StatusOK || strings.Contains(a.Body, `action="`+path) || !strings.Contains(a.Body, "12 steps") {
+		t.Errorf("viewer: %d", a.Status)
 	}
 }
