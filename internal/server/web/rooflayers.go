@@ -85,7 +85,8 @@ func readLayersInput(form url.Values) layersInput {
 	return in
 }
 
-func thicknessOf(v *survey.RoofValue, language string) (value, source string) {
+// layerNumber is a value in mm as the form has it, and where it comes from.
+func layerNumber(v *survey.RoofValue, language string) (value, source string) {
 	if v == nil {
 		return "", ""
 	}
@@ -99,13 +100,13 @@ func thicknessOf(v *survey.RoofValue, language string) (value, source string) {
 // layersInputOf fills the form with the layers that are there.
 func layersInputOf(page *survey.LayersPage, language string) layersInput {
 	in := layersInput{Roof: page.Roof}
-	in.Total, in.TotalFrom = thicknessOf(page.Total, language)
+	in.Total, in.TotalFrom = layerNumber(page.Total, language)
 	for _, l := range slices.Backward(page.Layers) {
 		x := layerInput{ID: l.ID, Kind: l.Function, Material: l.Material, Between: l.Between}
-		x.Thickness, x.From = thicknessOf(l.Thickness, language)
-		x.Width, x.RibsFrom = thicknessOf(l.Width, language)
+		x.Thickness, x.From = layerNumber(l.Thickness, language)
+		x.Width, x.RibsFrom = layerNumber(l.Width, language)
 		var from string
-		if x.Spacing, from = thicknessOf(l.Spacing, language); x.RibsFrom == "" {
+		if x.Spacing, from = layerNumber(l.Spacing, language); x.RibsFrom == "" {
 			x.RibsFrom = from
 		}
 		in.Layers = append(in.Layers, x)
@@ -308,8 +309,8 @@ func (d *layersData) present(language string) {
 		d.Notices = append(d.Notices, t("layers.others"))
 	}
 	if page.Thick.Sum != nil && page.Total != nil {
-		sum, _ := thicknessOf(&survey.RoofValue{Value: *page.Thick.Sum}, language)
-		total, _ := thicknessOf(page.Total, language)
+		sum, _ := layerNumber(&survey.RoofValue{Value: *page.Thick.Sum}, language)
+		total, _ := layerNumber(page.Total, language)
 		d.Notices = append(d.Notices, t("layers.contradict", "sum", sum, "total", total))
 	}
 	sources := func(chosen string) (list []solarSide) {
@@ -328,7 +329,7 @@ func (d *layersData) present(language string) {
 	}
 	d.Total = layerField{Name: "total", Value: in.Total, Source: "total_from", Sources: sources(in.TotalFrom)}
 	if page.Total != nil {
-		value, source := thicknessOf(page.Total, language)
+		value, source := layerNumber(page.Total, language)
 		d.Whole = value + "\u00a0mm (" + said(source) + ")"
 	}
 	for i, l := range in.Layers {
@@ -440,11 +441,11 @@ func (d *layersData) effect(v View, t func(string, ...string) string) {
 		d.Remarks = append(d.Remarks, t("layers.room_measured", "rooms", strings.Join(measured, ", ")))
 	}
 	if e.Withdrawn != nil {
-		value, _ := thicknessOf(e.Withdrawn, v.Language)
+		value, _ := layerNumber(e.Withdrawn, v.Language)
 		d.Remarks = append(d.Remarks, t("layers.withdrawn", "total", value))
 	}
 	if e.After.Sum != nil && d.Input.Total != "" {
-		sum, _ := thicknessOf(&survey.RoofValue{Value: *e.After.Sum}, v.Language)
+		sum, _ := layerNumber(&survey.RoofValue{Value: *e.After.Sum}, v.Language)
 		d.Remarks = append(d.Remarks, t("layers.contradict", "sum", sum, "total", d.Input.Total))
 	}
 	if !e.After.Known {
