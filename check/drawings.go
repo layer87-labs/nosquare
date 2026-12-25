@@ -4,7 +4,9 @@ import (
 	"cmp"
 	"math"
 	"slices"
+	"strings"
 
+	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/i18n"
 	"github.com/layer87-labs/nosquare/internal/plane"
@@ -90,11 +92,22 @@ func (c *checker) drawings() {
 		}
 	}
 	d.report()
-	for _, o := range c.b.Rows() {
-		if o.Kind == observation.Note && o.Question {
-			c.add(newFinding("open_question", []string{o.ID}, o.Note))
-		}
+	for _, o := range OpenQuestions(c.b) {
+		c.add(OpenQuestion(o))
 	}
+}
+
+// OpenQuestions are the questions that drawings leave open and nobody has answered.
+func OpenQuestions(b *building.Building) []*observation.Observation {
+	return slices.DeleteFunc(slices.Clone(b.Rows()), func(o *observation.Observation) bool { return o.Kind != observation.Note || !o.Question })
+}
+
+// IsOpenQuestion tells whether a finding is a question that a drawing leaves open.
+func IsOpenQuestion(finding string) bool { return strings.HasPrefix(finding, "f-open-question-") }
+
+// OpenQuestion is what a check says about one of them.
+func OpenQuestion(o *observation.Observation) Finding {
+	return newFinding("open_question", []string{o.ID}, o.Note)
 }
 
 // cause is one mistake with all the places where it shows.

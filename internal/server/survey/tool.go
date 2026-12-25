@@ -6,9 +6,8 @@ import (
 	"encoding/json"
 	"maps"
 	"math"
+	"runtime"
 	"slices"
-	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/layer87-labs/nosquare/advice"
@@ -18,6 +17,7 @@ import (
 	"github.com/layer87-labs/nosquare/check"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/visible"
 	"github.com/layer87-labs/nosquare/planning"
 	"github.com/layer87-labs/nosquare/storage"
 	"github.com/layer87-labs/nosquare/survey"
@@ -29,16 +29,17 @@ import (
 
 // Names of the tools that need the core.
 const (
-	ToolStatus  = "status"
-	ToolCheck   = "check"
-	ToolNext    = "next"
-	ToolRead    = "read"
-	ToolCompare = "compare"
-	ToolAdd     = "add"
-	ToolImport  = "import"
-	ToolEdit    = "edit"
-	ToolCreate  = "create" // without files: makes them
-	ToolPlan    = "plan"
+	ToolStatus    = "status"
+	ToolCheck     = "check"
+	ToolNext      = "next"
+	ToolRead      = "read"
+	ToolCompare   = "compare"
+	ToolAdd       = "add"
+	ToolImport    = "import"
+	ToolEdit      = "edit"
+	ToolCreate    = "create"     // without files: makes them
+	ToolCheckPlan = "check_plan" // without files and leaves none
+	ToolPlan      = "plan"
 	// for pages, see paper.go
 	ToolOutline  = "outline"
 	ToolSheet    = "sheet"
@@ -100,6 +101,8 @@ type state struct {
 	b      *building.Building
 	result *geometry.Result
 	found  []check.Finding
+
+	summary *Summary // instead of the result, once that is no longer needed
 }
 
 func (j *job) open(ctx context.Context, files map[string][]byte) (*state, error) {
@@ -111,7 +114,7 @@ func (j *job) open(ctx context.Context, files map[string][]byte) (*state, error)
 	for i := range found {
 		found[i] = found[i].In(j.Input.Tool.Language)
 	}
-	return &state{files, b, result, found}, err
+	return &state{files: files, b: b, result: result, found: found}, err
 }
 
 func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error) {
@@ -270,14 +273,7 @@ func cleaned(value any, clean func(string) string) any {
 }
 
 // visibleText is a text without control characters and others that nobody sees.
-func visibleText(text string) string {
-	return strings.Map(func(r rune) rune {
-		if r != '\n' && (unicode.IsControl(r) || unicode.Is(unicode.Cf, r)) {
-			return -1
-		}
-		return r
-	}, text)
-}
+func visibleText(text string) string { return visible.Text(text, "\n") }
 
 func harmlessText(text string) string {
 	text = visibleText(text)
@@ -474,22 +470,36 @@ func compareFindings(before, after []check.Finding) FindingsChanged {
 	return changed
 }
 
-// changed computes the new state and compares it with the present one.
+// changed computes the new state and compares it with the present one, as the last step of a tool.
 func (j *job) changed(ctx context.Context, now *state, files map[string][]byte, c Change) (*Result, error) {
 	if err := j.Limits.weigh(files); err != nil {
 		return nil, err
 	}
-	after, err := j.open(ctx, files)
+	after, err := j.replace(ctx, now, files)
 	if err != nil {
 		return nil, err
 	}
 	return j.changedTo(now, after, c)
 }
 
+// replace computes the new state in place of the present one. The geometry of that one is let go before, because both
+// together would need almost twice the memory; what a comparison needs of it stays. Nothing may look at now.result after.
+func (j *job) replace(ctx context.Context, now *state, files map[string][]byte) (*state, error) {
+	if now.result != nil {
+		now.summary, now.result = new(summaryOf(now.b, now.result)), nil
+	}
+	runtime.GC() // so that the new geometry takes the place of the old one, not memory of its own
+	return j.open(ctx, files)
+}
+
 func (j *job) changedTo(now, after *state, c Change) (*Result, error) {
 	c.Difference = difference(now.b, after.b)
 	c.Findings = compareFindings(now.found, after.found)
-	c.Before, c.After = summaryOf(now.b, now.result), summaryOf(after.b, after.result)
+	if c.After = summaryOf(after.b, after.result); now.summary != nil {
+		c.Before = *now.summary
+	} else {
+		c.Before = summaryOf(now.b, now.result)
+	}
 	clean := harmlessJSON
 	if c.Entry != nil { // whole, because it may come back
 		clean = visibleJSON

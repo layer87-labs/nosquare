@@ -20,6 +20,8 @@ import (
 	"golang.org/x/image/font/sfnt"
 	"golang.org/x/image/math/fixed"
 	"golang.org/x/text/encoding/charmap"
+
+	"github.com/layer87-labs/nosquare/internal/visible"
 )
 
 // Font selects one of the two embedded faces.
@@ -124,11 +126,15 @@ func (d *Document) AddPage() *Page {
 // Pages is the number of pages.
 func (d *Document) Pages() int { return len(d.pages) }
 
-// encode turns text into WinAnsi; what has no code there is replaced by something readable.
+// encode turns text into WinAnsi; what has no code there is replaced by something readable, and what
+// nobody sees is left out: a joiner in a name is no character that is missing.
 func encode(text string) []byte {
-	text = strings.NewReplacer("→", ">", "≈", "~", "↑", "^", "−", "-", "≥", ">=").Replace(text)
+	text = strings.NewReplacer("→", ">", "≈", "~", "↑", "^", "−", "-", "≥", ">=", "\t", " ").Replace(text)
 	out := make([]byte, 0, len(text))
 	for _, r := range text {
+		if r != '\n' && visible.Hidden(r) {
+			continue
+		}
 		b, ok := charmap.Windows1252.EncodeRune(r)
 		if !ok || (b < 32 && b != '\n') {
 			b = '?'

@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/skill"
+	"github.com/layer87-labs/nosquare/todo"
 )
 
 func created(t *testing.T, p *Pool, args string) (map[string][]byte, *Result) {
@@ -70,7 +72,7 @@ func TestPlanOfTheGuide(t *testing.T) {
 		t.Fatal(err)
 	}
 	if p := preview.Plan; p == nil || len(p.Rooms) != 2 || p.Rooms[0].Name != "Living room" || p.Rooms[0].Width != 3970 || p.Rooms[0].Depth == 0 || p.Rooms[0].Height != 2505 ||
-		len(p.Openings) != 2 || *p.Openings[0].Width != 885 || len(p.Openings[0].Rooms) != 2 || len(p.Openings[1].Rooms) != 1 || len(p.Notices) == 0 || p.Questions == "" {
+		len(p.Openings) != 2 || *p.Openings[0].Width != 885 || len(p.Openings[0].Rooms) != 2 || len(p.Openings[1].Rooms) != 1 || len(p.Notices) == 0 || p.Questions == "" || len(preview.Entries) != 1 {
 		t.Errorf("%+v", p)
 	}
 	answer, r := asked(t, p, files, Tool{Name: ToolPlan, Args: args, Language: "de", Confirmed: true})
@@ -151,5 +153,173 @@ func TestFirstLinesOfANewBuilding(t *testing.T) {
 		if _, err := p.Derive(t.Context(), "ada", Input{Files: r.Files, Tool: &tool}); fault.CodeOf(err) != code {
 			t.Errorf("%s: %v", operation, err)
 		}
+	}
+}
+
+func onTheList(t *testing.T, p *Pool, files map[string][]byte) []todo.Item {
+	t.Helper()
+	_, r := asked(t, p, files, Tool{Name: ToolTodo, Args: []byte(`{"state":"all"}`), Language: "en"})
+	var a TodoAnswer
+	if err := json.Unmarshal(r.Answer, &a); err != nil {
+		t.Fatal(err)
+	}
+	return a.Entries
+}
+
+// The questions of a drawing get onto the to-do list together with it, once, however often it is entered.
+func TestQuestionsOfAPlanAreOnTheList(t *testing.T) {
+	p := pool(usual())
+	files, _ := created(t, p, `{"name": "Haus"}`)
+	plan := func(revision, clear string, questions ...string) []byte {
+		quoted, _ := json.Marshal(questions)
+		args, _ := json.Marshal(PlanArgs{Replace: true, Plan: "draft: 1\ndrawing: {number: g, revision: " + revision + ", issued: \"2026-12-24\"}\nchains:\n  - {axis: x, marks: [W, A, B, E], values: [300, 4000, 300]}\n  - {axis: y, marks: [S, K, N, O], values: [300, 3000, 300]}\n" +
+			"walls:\n  - {id: outer, thickness: 300}\nstoreys:\n  - {id: ground, elevation: 0, " + clear + "outline: {box: [W, S, E, O]}, rooms: [{id: hall, name: Hall, box: [A, K, B, N]}]}\nquestions: " + string(quoted) + "\n"})
+		return args
+	}
+	enter := func(files map[string][]byte, args []byte) (map[string]any, map[string][]byte) {
+		t.Helper()
+		answer, r := asked(t, p, files, Tool{Name: ToolPlan, Args: args, Language: "en", Confirmed: true, Via: "ai"})
+		return answer, r.Files
+	}
+	is := func(files map[string][]byte, want ...string) []todo.Item {
+		t.Helper()
+		list, got := onTheList(t, p, files), []string{}
+		for _, x := range list {
+			got = append(got, fmt.Sprintf("%d %s %s", x.Number, x.Now, x.Text))
+		}
+		if strings.Join(got, "\n") != strings.Join(want, "\n") {
+			t.Errorf("the list has %q, want %q", got, want)
+		}
+		return list
+	}
+	answer, files := enter(files, plan("a", "", "Is there a door?", "How high is it?", "How high is it?", " "))
+	expect(t, answer, "entries.0", 1, "entries.1", 2, "entries.2", nil)
+	list := is(files, "1 open Is there a door?", "2 open How high is it?")
+	if e := list[0]; e.Kind != "question" || e.By != "Ada" || e.ChangedVia != "ai" || !strings.HasPrefix(e.Finding, "f-open-question-o-drawing-g-a-") {
+		t.Errorf("%+v", e)
+	}
+	// the rows move down by one, and a question is gone: the other one stays the same entry
+	answer, files = enter(files, plan("a", "clear_height: 2500, ", "How high is it?"))
+	expect(t, answer, "entries.0", nil, "remarks.0", "the drawing no longer asks this, so it is cleared on the to-do list: 1")
+	is(files, "1 cleared Is there a door?", "2 open How high is it?")
+	// a question that takes the row of another one
+	_, files = enter(files, plan("a", "clear_height: 2500, ", "Which floor?"))
+	list = is(files, "1 cleared Is there a door?", "2 cleared How high is it?", "3 open Which floor?")
+	if list[1].Finding != "" {
+		t.Errorf("an entry follows a question it is not about: %+v", list[1])
+	}
+	// a question that comes back is open again, one that somebody has answered stays answered
+	_, r := asked(t, p, files, Tool{Name: ToolEntry, Args: []byte(`{"number": 3, "state": "cleared", "answer": "The upper one."}`), Language: "en", Confirmed: true})
+	_, files = enter(r.Files, plan("a", "", "Is there a door?", "Which floor?"))
+	is(files, "1 cleared Is there a door?", "2 cleared How high is it?", "3 cleared Which floor?", "4 open Is there a door?")
+	// so it is when the next revision asks the same
+	_, files = enter(files, plan("b", "", "Which floor?"))
+	is(files, "1 cleared Is there a door?", "2 cleared How high is it?", "3 cleared Which floor?", "4 open Is there a door?")
+	// Threat: a sheet that fills the list
+	var many []string
+	for n := range 70 {
+		many = append(many, fmt.Sprintf("Question %d?", n))
+	}
+	many[0] = strings.Repeat("ä", 5000)
+	answer, files = enter(files, plan("c", "", many...))
+	if entries, _ := pick(answer, "entries").([]any); len(entries) != 50 || !strings.Contains(fmt.Sprint(answer["remarks"]), "left with the drawing only: 20") {
+		t.Errorf("%d entries, remarks %v", len(entries), answer["remarks"])
+	}
+	if list := onTheList(t, p, files); len(list) != 54 || len([]rune(list[4].Text)) != 4000 {
+		t.Errorf("%d entries", len(list))
+	}
+}
+
+// A question that a person has settled does not come back when a drawing drops it and asks again, and one that a person
+// wrote down is not asked twice.
+func TestSettledQuestionsStaySettled(t *testing.T) {
+	p := pool(usual())
+	files, _ := created(t, p, `{"name": "Haus"}`)
+	do := func(tool, args string) {
+		t.Helper()
+		_, r := asked(t, p, files, Tool{Name: tool, Args: []byte(args), Language: "de", Confirmed: true, Via: "ai"})
+		files = r.Files
+	}
+	enter := func(drawing, storey string, questions ...string) {
+		t.Helper()
+		quoted, _ := json.Marshal(questions)
+		args, _ := json.Marshal(PlanArgs{Replace: true, Plan: "draft: 1\ndrawing: {number: " + drawing + ", issued: \"2026-12-24\"}\nchains:\n  - {axis: x, marks: [W, A, B, E], values: [300, 4000, 300]}\n  - {axis: y, marks: [S, K, N, O], values: [300, 3000, 300]}\n" +
+			"walls:\n  - {id: outer, thickness: 300}\nstoreys:\n  - {id: " + storey + ", outline: {box: [W, S, E, O]}, rooms: [{id: hall-" + drawing + ", name: Hall, box: [A, K, B, N]}]}\nquestions: " + string(quoted) + "\n"})
+		do(ToolPlan, string(args))
+	}
+	is := func(when string, want ...string) {
+		t.Helper()
+		var got []string
+		for _, x := range onTheList(t, p, files) {
+			got = append(got, fmt.Sprintf("%d %s %s", x.Number, x.Now, x.Text))
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: the list has %q, want %q", when, got, want)
+		}
+	}
+	do(ToolEntry, `{"new": [{"kind": "question", "text": "Own?"}]}`)
+	enter("g", "ground, elevation: 0", "Drop?", "Clear?", "Own?", "Open?")
+	is("entered", "1 open Own?", "2 open Drop?", "3 open Clear?", "4 open Open?")
+	enter("g", "ground, elevation: 0", "Open?", "Own?", "Clear?", "Drop?")
+	is("in another order", "1 open Own?", "2 open Drop?", "3 open Clear?", "4 open Open?")
+	do(ToolEntry, `{"number": 2, "state": "dropped"}`)
+	do(ToolEntry, `{"number": 3, "state": "cleared"}`)
+	enter("g", "ground, elevation: 0", "Own?")
+	enter("g", "ground, elevation: 0", "Drop?", "Clear?", "Own?", "Open?")
+	is("asked again", "1 open Own?", "2 dropped Drop?", "3 cleared Clear?", "4 cleared Open?", "5 open Open?")
+	enter("h", "upper, elevation: 3000", "Open?")
+	is("asked by another drawing", "1 open Own?", "2 dropped Drop?", "3 cleared Clear?", "4 cleared Open?", "5 open Open?", "6 open Open?")
+	enter("h", "upper, elevation: 3000", "Other?")
+	is("only the other drawing asks", "1 open Own?", "2 dropped Drop?", "3 cleared Clear?", "4 cleared Open?", "5 open Open?", "6 cleared Open?", "7 open Other?")
+}
+
+// A plan is checked without a building, within the limits of an upload, and nothing comes back that could be stored.
+func TestCheckPlan(t *testing.T) {
+	guide, err := skill.Files.ReadFile("nosquare/drawings.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, example, _ := strings.Cut(string(guide), "```yaml\n")
+	example, _, _ = strings.Cut(example, "```")
+	check := func(l Limits, plan string) (*Result, error) {
+		args, _ := json.Marshal(CheckPlanArgs{plan})
+		return pool(l).Derive(t.Context(), "ada", Input{Tool: &Tool{Name: ToolCheckPlan, Args: args, Language: "en", Confirmed: true}})
+	}
+	r, err := check(usual(), example)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var a PlanChecked
+	if err := json.Unmarshal(r.Answer, &a); err != nil || len(a.Plan.Rooms) == 0 || len(a.Plan.Openings) == 0 {
+		t.Errorf("%v: %s", err, r.Answer)
+	}
+	if len(r.Files) > 0 || r.Geometry != nil {
+		t.Error("the answer holds a building")
+	}
+	small := usual()
+	small.Bytes = 1000
+	if _, err := check(small, example); fault.CodeOf(err) != fault.Limit {
+		t.Errorf("a sheet over the limit: %v", err)
+	}
+}
+
+// The first plan of a new building is the one of its upper floor. No storey that the person has asked for goes away.
+func TestPlanOfTheUpperFloorFirst(t *testing.T) {
+	p := pool(usual())
+	files, _ := created(t, p, `{"name": "Haus", "storeys": 2, "basement": true}`)
+	enter := func(id string) (*Result, error) {
+		args, _ := json.Marshal(PlanArgs{Plan: "draft: 1\ndrawing: {number: g, issued: \"2026-12-24\"}\nchains:\n  - {axis: x, marks: [A, B], values: [4000]}\n  - {axis: y, marks: [K, N], values: [3000]}\n" +
+			"walls:\n  - {id: outer, thickness: 300}\nstoreys:\n  - {id: " + id + ", elevation: 2800, rooms: [{id: hall, name: Hall, box: [A, K, B, N]}]}\n"})
+		return p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolPlan, Args: args, Language: "en", Confirmed: true}})
+	}
+	if _, err := enter("og"); fault.CodeOf(err) != fault.Ref || !strings.Contains(err.Error(), "Without rooms so far: basement, ground, upper.") {
+		t.Errorf("an unknown storey: %v", err)
+	}
+	r, err := enter("upper")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Summary.Storeys != 3 || r.Summary.Rooms != 1 || !strings.Contains(string(r.Files["model/building.yaml"]), `storey: "s-ground"`) {
+		t.Errorf("%+v\n%s", r.Summary, r.Files["model/building.yaml"])
 	}
 }

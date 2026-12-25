@@ -49,7 +49,9 @@ type Result struct {
 	Rooms    []string
 	Walls    []string
 	Openings []string
-	Remarks  []i18n.Text
+	// Questions are the ids of the rows that hold those of the sheet.
+	Questions []string
+	Remarks   []i18n.Text
 }
 
 // ring is a room or the outline of a storey, counter-clockwise, as drawn and with finished surfaces.
@@ -60,6 +62,8 @@ type ring struct {
 	finished plane.Ring
 	skin     []float64 // per side: from the drawn to the finished surface
 	boundary []string  // with jambs
+	ways     [][2]way  // of the corners as drawn, in x and y
+	told     bool      // a size of it was stated by somebody
 }
 
 func (r *ring) side(i int) (plane.P2, plane.P2) { return r.drawn[i], r.drawn[(i+1)%len(r.drawn)] }
@@ -90,6 +94,7 @@ type wall struct {
 	i, j    int
 	outside bool
 	span    [2]float64 // overlap, as shares of side i of a
+	gap     float64    // between the sides as drawn
 }
 
 // side returns the ring of the wall that belongs to a room, and its side.
@@ -113,6 +118,7 @@ type drafter struct {
 
 	raw      bool
 	marks    map[string]map[string]float64 // axis -> mark -> coordinate
+	ways     map[[2]string]way             // (axis, mark) -> the stated values between it and the zero
 	atMark   map[[2]string]string          // (axis, mark) -> a point that lies there
 	rows     []*canon.Node
 	remarks  []i18n.Text
@@ -123,6 +129,12 @@ type drafter struct {
 	placed   map[string]plane.P2
 	order    []*storey
 	drafted  map[string]*storeyNodes
+
+	// what cannot be judged because of a mistake that is named already
+	vague    map[string]bool // axes on which marks are missing
+	unread   map[string]bool // rooms and storeys, by id
+	nameless bool            // a room without a readable id was left out
+	loose    bool            // the kinds of walls or the sizes are not all known
 }
 
 type storeyNodes struct{ outline, points, rooms, walls, openings []*canon.Node }
@@ -145,23 +157,32 @@ func (d *drafter) chains() {
 		known := d.marks[c.Axis]
 		if len(c.Marks) != len(c.Values)+1 {
 			d.fail(place, "%d dimensions need %d marks, there are %d", len(c.Values), len(c.Values)+1, len(c.Marks))
+			d.vague[c.Axis] = true
 			continue
 		}
-		at := make([]float64, 1, len(c.Marks))
-		for _, v := range c.Values {
-			at = append(at, at[len(at)-1]+v)
+		at, ways := make([]float64, 1, len(c.Marks)), make([]way, 1, len(c.Marks))
+		stated := d.statedIn(place, c)
+		for k, v := range c.Values {
+			at = append(at, at[k]+v)
+			ways = append(ways, ways[k])
+			if stated[k] {
+				ways[k+1] ^= wayOver(n, k)
+			}
 		}
-		shift, shared := c.From, false
+		shift, shared, from := c.From, false, way(0)
 		for k, m := range c.Marks {
 			if m != nil {
 				if v, ok := known[*m]; ok {
-					shift, shared = v-at[k], true
+					shift, shared, from = v-at[k], true, d.ways[[2]string{c.Axis, *m}]^ways[k]
 					break
 				}
 			}
 		}
 		if !shared && len(known) > 0 {
-			d.fail(place, "shares no mark with the chains of this axis above it")
+			if !d.vague[c.Axis] {
+				d.fail(place, "shares no mark with the chains of this axis above it")
+			}
+			d.vague[c.Axis] = true
 			continue
 		}
 		for k, m := range c.Marks {
@@ -171,6 +192,7 @@ func (d *drafter) chains() {
 			v := at[k] + shift
 			if before, ok := known[*m]; !ok {
 				known[*m] = v
+				d.ways[[2]string{c.Axis, *m}] = from ^ ways[k]
 			} else if math.Abs(before-v) > 0.5 {
 				d.remark("chain %d: %s lies at %s mm, an earlier chain puts it at %s mm; the earlier one is used",
 					n+1, *m, number(v), number(before))
@@ -179,9 +201,10 @@ func (d *drafter) chains() {
 	}
 }
 
-func (d *drafter) coordinate(axis string, p place, where string) float64 {
+// coordinate returns the place on an axis; false when no chain has the mark.
+func (d *drafter) coordinate(axis string, p place, where string) (float64, bool) {
 	if p.text == "" {
-		return p.number
+		return p.number, true
 	}
 	m := placeText.FindStringSubmatch(p.text)
 	if m != nil {
@@ -190,11 +213,24 @@ func (d *drafter) coordinate(axis string, p place, where string) float64 {
 			if m[2] == "-" {
 				offset = -offset
 			}
-			return at + offset
+			return at + offset, true
 		}
 	}
-	d.fail(where, "%s is no mark of a chain along %s", p.text, axis)
-	return 0
+	if !d.vague[axis] {
+		d.fail(where, "%s is no mark of a chain along %s", p.text, axis)
+	}
+	return 0, false
+}
+
+// marked reports whether any chain has the mark of a place.
+func (d *drafter) marked(p place) bool {
+	m := placeText.FindStringSubmatch(p.text)
+	if p.text == "" || m == nil {
+		return p.text == ""
+	}
+	_, x := d.marks["x"][m[1]]
+	_, y := d.marks["y"][m[1]]
+	return x || y
 }
 
 var axes = [2]string{"x", "y"}
@@ -210,12 +246,19 @@ func (d *drafter) ring(id, prefix string, o outline, where string) *ring {
 		return nil
 	}
 	corners = slices.Clone(corners)
-	known := len(d.problems)
+	known := true
+	named := map[string]bool{} // the marks of a box are used twice, but named once
 	pts := make(plane.Ring, len(corners))
 	for i, c := range corners {
-		pts[i] = plane.P2{d.coordinate("x", c[0], id), d.coordinate("y", c[1], id)}
+		for k, axis := range axes {
+			if key := axis + " " + c[k].text; !named[key] {
+				at, ok := d.coordinate(axis, c[k], id)
+				pts[i][k], known = at, known && ok
+				named[key] = c[k].text != "" && !ok
+			}
+		}
 	}
-	if len(d.problems) > known {
+	if !known {
 		return nil
 	}
 	short := false
@@ -230,7 +273,13 @@ func (d *drafter) ring(id, prefix string, o outline, where string) *ring {
 		slices.Reverse(pts)
 		slices.Reverse(corners)
 	}
-	r := &ring{id: id, drawn: pts, points: make([]string, len(pts))}
+	r := &ring{id: id, drawn: pts, points: make([]string, len(pts)), ways: make([][2]way, len(pts))}
+	for n := range pts {
+		for k, axis := range axes {
+			r.ways[n][k] = d.wayTo(axis, corners[n][k])
+			r.told = r.told || r.ways[n][k] != r.ways[0][k]
+		}
+	}
 	for n := range pts {
 		r.points[n] = "p-" + prefix + strconv.Itoa(n+1)
 	}
@@ -248,24 +297,32 @@ func (d *drafter) ring(id, prefix string, o outline, where string) *ring {
 	return r
 }
 
-func (d *drafter) err() error {
-	if err := d.Err(); err != nil {
-		return err
-	}
-	return d.problems.Err()
-}
-
+// build goes on after a mistake as far as what follows can be judged without what is wrong, so that all mistakes of a
+// sheet are named together. Whether there were any is in d.problems.
 func (d *drafter) build() error {
 	d.chains()
-	if err := d.err(); err != nil {
-		return err
-	}
+	d.checkStated()
 	outlines := map[string]*ring{}
 	count := 0
+	storeys, openings := map[string]bool{}, map[string]bool{}
 	for _, s := range d.order {
 		id := "s-" + s.ID
+		if storeys[id] {
+			d.fail(id, "a storey is listed twice")
+			d.unread[id], d.nameless = true, true
+			continue
+		}
+		storeys[id] = true
+		for _, o := range s.Openings {
+			if openings[o.ID] {
+				d.fail("op-"+o.ID, "an opening is listed twice")
+			}
+			openings[o.ID] = true
+		}
 		if s.Outline != nil {
-			outlines[id] = d.ring(id, s.ID+"-x", *s.Outline, id)
+			if outlines[id] = d.ring(id, s.ID+"-x", *s.Outline, id); outlines[id] == nil {
+				d.unread[id] = true
+			}
 		}
 		for _, r := range s.Rooms {
 			if count++; count > maxRooms {
@@ -273,39 +330,50 @@ func (d *drafter) build() error {
 			}
 			if _, twice := d.rooms["r-"+r.ID]; twice {
 				d.fail("r-"+r.ID, "a room is listed twice")
+				d.unread[id] = true
 				continue
 			}
-			if made := d.ring("r-"+r.ID, r.ID+"-", r.outline, "r-"+r.ID); made != nil {
-				d.rooms[made.id] = located{id, made}
+			made := d.ring("r-"+r.ID, r.ID+"-", r.outline, "r-"+r.ID)
+			if made == nil {
+				d.unread[id], d.unread["r-"+r.ID] = true, true
+				continue
 			}
+			d.rooms[made.id] = located{id, made}
 		}
-	}
-	if err := d.err(); err != nil {
-		return err
 	}
 	for _, s := range d.order {
 		id := "s-" + s.ID
 		var rings []*ring
 		for _, r := range s.Rooms {
-			rings = append(rings, d.rooms["r-"+r.ID].ring)
+			if at := d.rooms["r-"+r.ID]; at.ring != nil && at.storey == id && !slices.Contains(rings, at.ring) {
+				rings = append(rings, at.ring)
+			}
 		}
-		d.overlaps(rings)
-		if err := d.err(); err != nil {
-			return err
+		if d.overlaps(rings) || d.loose {
+			d.unread[id] = true
+		}
+		if d.unread[id] { // a room too few or in the wrong place changes which walls there are
+			continue
 		}
 		d.walls[id] = d.findWalls(rings, outlines[id])
 		d.finish(rings, outlines[id], d.walls[id])
 	}
-	if err := d.err(); err != nil {
+	if err := d.Err(); err != nil {
 		return err
 	}
 	d.levels()
 	for _, s := range d.order {
-		if len(s.Rooms) > 0 {
+		switch {
+		case d.unread["s-"+s.ID]:
+			for i := range s.Openings[:min(len(s.Openings), maxItems)] {
+				d.sides("s-"+s.ID, &s.Openings[i])
+			}
+		case len(s.Rooms) > 0:
 			d.storey(s, outlines["s-"+s.ID])
+			d.toldWalls("s-" + s.ID)
 		}
 	}
-	if err := d.err(); err != nil {
+	if err := d.Err(); err != nil || len(d.problems) > 0 {
 		return err
 	}
 	for _, c := range d.spec.Chains {
@@ -326,22 +394,26 @@ func (d *drafter) build() error {
 		if d.raw {
 			row.Set("reference", canon.NewString("structural"))
 		}
+		d.sayWho(row, c)
 		d.rows = append(d.rows, row)
 	}
+	d.toldThicknesses()
 	for _, question := range d.spec.Questions {
 		d.rows = append(d.rows, object("kind", "note", "note", question, "question", true))
 	}
 	return nil
 }
 
-func (d *drafter) overlaps(rings []*ring) {
+func (d *drafter) overlaps(rings []*ring) (found bool) {
 	for n, a := range rings {
 		for _, b := range rings[n+1:] {
 			if d.Intersection(plane.Polygon(a.drawn), plane.Polygon(b.drawn)).Area() > 1e4 {
 				d.fail(a.id, "%s and %s overlap", a.id, b.id)
+				found = true
 			}
 		}
 	}
+	return found
 }
 
 func (d *drafter) findWalls(rings []*ring, outline *ring) []*wall {
@@ -431,7 +503,7 @@ func (d *drafter) findWalls(rings []*ring, outline *ring) []*wall {
 				if used[name] > 1 || p.outside {
 					id = name + "-" + strconv.Itoa(used[name])
 				}
-				found = append(found, &wall{id: id, kind: kind, a: p.a, b: p.b, i: i, j: j, outside: p.outside, span: span})
+				found = append(found, &wall{id: id, kind: kind, a: p.a, b: p.b, i: i, j: j, outside: p.outside, span: span, gap: gap})
 			}
 		}
 	}
@@ -554,7 +626,7 @@ func (d *drafter) heights() string {
 func (d *drafter) levels() {
 	for i := 1; i < len(d.order); i++ {
 		low, high := d.order[i-1], d.order[i]
-		d.row(d.sigma(), "kind", "level_transfer", "from", "s-"+low.ID, "to", "s-"+high.ID,
+		d.value(says(low.Stated, "elevation") || says(high.Stated, "elevation"), "kind", "level_transfer", "from", "s-"+low.ID, "to", "s-"+high.ID,
 			"value", high.Elevation-low.Elevation, "datum", d.heights())
 	}
 	for _, s := range d.order {
@@ -563,13 +635,13 @@ func (d *drafter) levels() {
 			value *float64
 		}{{"floor_build_up", s.FloorBuildUp}, {"ceiling_build_up", s.CeilingBuildUp}, {"slab_thickness", s.SlabThickness}} {
 			if p.value != nil {
-				d.row(d.sigma(), "kind", "dimension", "target", "s-"+s.ID, "param", p.name, "value", *p.value)
+				d.value(says(s.Stated, p.name), "kind", "dimension", "target", "s-"+s.ID, "param", p.name, "value", *p.value)
 			}
 		}
 	}
 }
 
-func (d *drafter) point(storey, id, kind string, at plane.P2, on []string) {
+func (d *drafter) point(storey, id, kind string, at plane.P2, on []string, told bool) {
 	node := object("id", id, "kind", kind)
 	if on != nil {
 		node.Set("on", value(on))
@@ -577,7 +649,7 @@ func (d *drafter) point(storey, id, kind string, at plane.P2, on []string) {
 	d.points[storey] = append(d.points[storey], node)
 	at = plane.P2{plane.R1(at[0]) + 0, plane.R1(at[1]) + 0}
 	d.placed[id] = at
-	d.row(d.sigma(), "kind", "coordinate", "at", id, "value", []float64{at[0], at[1]})
+	d.value(told, "kind", "coordinate", "at", id, "value", []float64{at[0], at[1]})
 }
 
 func (d *drafter) assume(relation string, target *canon.Node, pairs ...any) {
@@ -595,14 +667,14 @@ func (d *drafter) storey(s *storey, outline *ring) {
 	d.drafted[id] = out
 	if outline != nil {
 		for i, p := range outline.points {
-			d.point(id, p, "outline", outline.finished[i], nil)
+			d.point(id, p, "outline", outline.finished[i], nil, outline.told)
 			out.outline = append(out.outline, canon.NewString(p))
 		}
 	}
 	for _, spec := range s.Rooms {
 		r := d.rooms["r-"+spec.ID].ring
 		for i, p := range r.points {
-			d.point(id, p, "corner", r.finished[i], nil)
+			d.point(id, p, "corner", r.finished[i], nil, r.told)
 		}
 		ceiling := cmp.Or(spec.Ceiling, "level")
 		props := object(drawnBy, drawing)
@@ -619,7 +691,11 @@ func (d *drafter) storey(s *storey, outline *ring) {
 		d.assume("level", object("room", r.id, "surface", "floor"), "to", id)
 		height := cmp.Or(spec.ClearHeight, s.ClearHeight)
 		if ceiling != "none" && height != nil {
-			d.row(d.sigma(), "kind", "clear_height", "at", r.points[0], "value", *height, "datum", d.heights())
+			stated := s.Stated
+			if spec.ClearHeight != nil {
+				stated = spec.Stated
+			}
+			d.value(says(stated, "clear_height"), "kind", "clear_height", "at", r.points[0], "value", *height, "datum", d.heights())
 		}
 		if ceiling == "level" {
 			d.assume("level", object("room", r.id, "surface", "ceiling"))
@@ -704,7 +780,10 @@ func (d *drafter) host(storey, room, to string, span [2]place, side, where strin
 		if unknown {
 			continue
 		}
-		along := [2]float64{d.coordinate(axes[axis], span[0], where), d.coordinate(axes[axis], span[1], where)}
+		var along [2]float64
+		for n := range along {
+			along[n], _ = d.coordinate(axes[axis], span[n], where) // known, see above
+		}
 		start, end := a[axis]+w.span[0]*(b[axis]-a[axis]), a[axis]+w.span[1]*(b[axis]-a[axis])
 		if min(along[0], along[1]) >= min(start, end)-1 && max(along[0], along[1]) <= max(start, end)+1 &&
 			math.Abs(along[0]-along[1]) >= 1 {
@@ -738,18 +817,44 @@ func spell(p place) string {
 	return number(p.number)
 }
 
-func (d *drafter) opening(storey string, spec *opening) *canon.Node {
+// sides returns the rooms on both sides of an opening and reports what is wrong with it apart from the walls.
+func (d *drafter) sides(storey string, spec *opening) (room, to string, ok bool) {
 	id := "op-" + spec.ID
-	room := "r-" + spec.Room
-	to := ""
+	room, ok = "r-"+spec.Room, true
 	if spec.To != "" && spec.To != "outside" {
 		to = "r-" + spec.To
 	}
 	for _, r := range []string{room, to} {
-		if r != "" && d.rooms[r].storey != storey {
-			d.fail(id, "%s is no room of this storey", r)
-			return nil
+		if r == "" || d.rooms[r].storey == storey {
+			continue
 		}
+		if ok = false; !d.unread[r] && !d.nameless {
+			d.fail(id, "%s is no room of this storey", r)
+		}
+	}
+	if into := "r-" + spec.Opens; spec.Opens != "" && into != room && into != to {
+		d.fail(id, "%s is on neither side of the opening", into)
+	}
+	for _, p := range spec.Span {
+		if !d.marked(p) {
+			if ok = false; !d.vague["x"] && !d.vague["y"] {
+				d.fail(id, "%s is no mark of a chain", p.text)
+			}
+		}
+	}
+	for _, name := range spec.Through {
+		if above := "r-" + name; d.rooms[above].ring == nil && !d.unread[above] && !d.nameless {
+			d.fail(id, "%s is no room of this drawing", above)
+		}
+	}
+	return room, to, ok
+}
+
+func (d *drafter) opening(storey string, spec *opening) *canon.Node {
+	id := "op-" + spec.ID
+	room, to, ok := d.sides(storey, spec)
+	if !ok {
+		return nil
 	}
 	h, ok := d.host(storey, room, to, spec.Span, spec.Side, id)
 	if !ok {
@@ -761,9 +866,11 @@ func (d *drafter) opening(storey string, spec *opening) *canon.Node {
 	if (along[0] > along[1]) != (c[h.axis] < a[h.axis]) {
 		along[0], along[1] = along[1], along[0]
 	}
+	from, till := d.wayTo(axes[h.axis], spec.Span[0]), d.wayTo(axes[h.axis], spec.Span[1])
+	told := r.told || from != till || from != r.ways[i][h.axis] // its width, or how far from the corner it lies
 	jambs := make([]string, 2)
 	for n, at := range along {
-		jambs[n] = d.jamb(storey, r, i, h.axis, at, "p-"+spec.ID+"-j"+strconv.Itoa(n+1))
+		jambs[n] = d.jamb(storey, r, i, h.axis, at, "p-"+spec.ID+"-j"+strconv.Itoa(n+1), told)
 	}
 	for n, p := range jambs {
 		for _, s := range spec.Span {
@@ -788,15 +895,12 @@ func (d *drafter) opening(storey string, spec *opening) *canon.Node {
 	entry.Set("reference", canon.NewString(reference))
 	entry.Set("props", object(drawnBy, d.spec.Drawing.Number))
 	if spec.Opens != "" {
-		if into := "r-" + spec.Opens; into != room && into != to {
-			d.fail(id, "%s is on neither side of the opening", into)
-		} else {
-			entry.Set("swing", canon.NewString(into))
-		}
+		entry.Set("swing", canon.NewString("r-"+spec.Opens))
 	}
 	if spec.Hinge != nil {
-		at := d.coordinate(axes[h.axis], *spec.Hinge, id)
-		if n := slices.Index(along[:], at); n < 0 {
+		if at, known := d.coordinate(axes[h.axis], *spec.Hinge, id); !known {
+			// named already
+		} else if n := slices.Index(along[:], at); n < 0 {
 			d.fail(id, "the hinge has to be one of the two places of the span")
 		} else {
 			entry.Set("hinge", canon.NewString(jambs[n]))
@@ -806,8 +910,7 @@ func (d *drafter) opening(storey string, spec *opening) *canon.Node {
 	for _, name := range spec.Through {
 		above := "r-" + name
 		at, exists := d.rooms[above]
-		if !exists {
-			d.fail(id, "%s is no room of this drawing", above)
+		if !exists || d.unread[at.storey] {
 			continue
 		}
 		side := spec.Side
@@ -821,21 +924,21 @@ func (d *drafter) opening(storey string, spec *opening) *canon.Node {
 	if upper != nil {
 		entry.Set("continues_in", value(upper))
 	}
-	d.row(d.sigma(), "kind", "dimension", "target", id, "param", "height", "value", spec.Height, "reference", reference)
+	d.value(says(spec.Stated, "height"), "kind", "dimension", "target", id, "param", "height", "value", spec.Height, "reference", reference)
 	sill := spec.Sill
 	if sill == nil && d.heights() == "raw" && spec.Type != "window" {
 		// a door drawn without a sill stands on the raw floor, not on the finished one
 		sill = new(float64)
 	}
 	if sill != nil {
-		d.row(d.sigma(), "kind", "dimension", "target", id, "param", "sill_height", "value", *sill,
+		d.value(says(spec.Stated, "sill"), "kind", "dimension", "target", id, "param", "sill_height", "value", *sill,
 			"datum", d.heights(), "reference", reference)
 	}
 	return entry
 }
 
 // jamb returns the point at a place on a side; an existing one when a corner or another jamb is already there.
-func (d *drafter) jamb(storey string, r *ring, i, axis int, at float64, id string) string {
+func (d *drafter) jamb(storey string, r *ring, i, axis int, at float64, id string, told bool) string {
 	n := len(r.points)
 	ends := r.edge(i)
 	a, c := r.finished[i], r.finished[(i+1)%n]
@@ -860,7 +963,7 @@ func (d *drafter) jamb(storey string, r *ring, i, axis int, at float64, id strin
 		}
 	}
 	t := (at - a[axis]) / (c[axis] - a[axis])
-	d.point(storey, id, "opening_edge", a.Add(t, c.Sub(a)), ends)
+	d.point(storey, id, "opening_edge", a.Add(t, c.Sub(a)), ends, told)
 	r.boundary = slices.Insert(r.boundary, k, id)
 	return id
 }
@@ -906,6 +1009,9 @@ func slug(s string) string {
 	return strings.Trim(notSlug.ReplaceAllString(strings.ToLower(s), "-"), "-")
 }
 
+// sameStorey is how close two storeys lie when they are most likely one, in mm. Split levels differ by more.
+const sameStorey = 300
+
 // Apply writes the storeys of a drawing into a building, all or nothing. where names the sheet in messages; replace
 // writes a revision again that is already there.
 func Apply(ctx context.Context, store building.Store, data []byte, where string, replace bool) (*Result, error) {
@@ -916,12 +1022,17 @@ func Apply(ctx context.Context, store building.Store, data []byte, where string,
 	if err != nil {
 		return nil, err
 	}
-	if problems := schema.Check(schema.Draft, "", node, where); len(problems) > 0 {
+	spec, d := &sheet{}, &drafter{
+		where: where, ways: map[[2]string]way{}, marks: map[string]map[string]float64{"x": {}, "y": {}}, atMark: map[[2]string]string{},
+		rooms: map[string]located{}, walls: map[string][]*wall{}, points: map[string][]*canon.Node{},
+		placed: map[string]plane.P2{}, drafted: map[string]*storeyNodes{}, vague: map[string]bool{}, unread: map[string]bool{},
+	}
+	problems := schema.Check(schema.Draft, "", node, where)
+	if len(problems) > 0 && !d.leaveOut(node, problems) {
 		return nil, problems
 	}
-	spec := &sheet{}
 	if err := node.Decode(spec); err != nil {
-		return nil, fault.Wrap(fault.Parse, where, err)
+		return nil, append(problems, fault.Wrap(fault.Parse, where, err))
 	}
 	b, err := building.Load(ctx, store, building.Limits{})
 	if err != nil {
@@ -933,14 +1044,9 @@ func Apply(ctx context.Context, store building.Store, data []byte, where string,
 	}
 	path := "observations/" + session + ".jsonl"
 	if !replace && slices.ContainsFunc(b.Sessions, func(s building.Session) bool { return s.Path == path }) {
-		return nil, fault.New(fault.Exists, path, "this revision is already drafted; a changed drawing has a new revision")
+		problems = append(problems, fault.New(fault.Exists, path, "this revision is already drafted; a changed drawing has a new revision"))
 	}
-	d := &drafter{
-		Kit: plane.NewKit(ctx), b: b, spec: spec, where: where, raw: spec.Sizes == "raw",
-		marks: map[string]map[string]float64{"x": {}, "y": {}}, atMark: map[[2]string]string{},
-		rooms: map[string]located{}, walls: map[string][]*wall{}, points: map[string][]*canon.Node{},
-		placed: map[string]plane.P2{}, drafted: map[string]*storeyNodes{},
-	}
+	d.Kit, d.b, d.spec, d.raw = plane.NewKit(ctx), b, spec, spec.Sizes == "raw"
 	for i := range spec.Storeys {
 		d.order = append(d.order, &spec.Storeys[i])
 	}
@@ -948,17 +1054,21 @@ func Apply(ctx context.Context, store building.Store, data []byte, where string,
 	if err := d.build(); err != nil {
 		return nil, err
 	}
+	if err := append(problems, d.problems...).Err(); err != nil {
+		return nil, err
+	}
 	files, err := d.modelFiles(ctx, store)
 	if err != nil {
 		return nil, err
 	}
 	var lines []*canon.Node
-	for n, row := range append(d.datum(), d.rows...) {
+	var questions []string
+	for n, row := range append(d.datum(path), d.rows...) {
 		line := object("id", fmt.Sprintf("o-%s-%04d", session, n+1), "source", "plan", "instrument", "plan")
 		for i, k := range row.Keys {
 			line.Set(k, row.Items[i])
 		}
-		if text(line, "source") == "assumption" {
+		if source := text(line, "source"); source == "assumption" || source == "statement" {
 			line.Delete("instrument")
 		}
 		line.Set("drawing", canon.NewString(spec.Drawing.Number))
@@ -967,12 +1077,15 @@ func Apply(ctx context.Context, store building.Store, data []byte, where string,
 		}
 		line.Set("issued", canon.NewString(spec.Drawing.Issued))
 		lines = append(lines, line)
+		if text(line, "question") == "true" {
+			questions = append(questions, text(line, "id"))
+		}
 	}
 	files[path] = canon.JSONL(lines)
 	if _, err := building.Load(ctx, overlay{store, files}, building.Limits{}); err != nil {
 		return nil, err
 	}
-	result := &Result{Remarks: d.remarks}
+	result := &Result{Remarks: d.remarks, Questions: questions}
 	for name := range files {
 		result.Files = append(result.Files, name)
 	}
@@ -998,11 +1111,17 @@ func Apply(ctx context.Context, store building.Store, data []byte, where string,
 	return result, nil
 }
 
-// datum gives a new building, whose origin has no place yet, the zero of the first chains.
-func (d *drafter) datum() []*canon.Node {
+// datum gives a new building, whose origin has no place yet, the zero of the first chains. path is the file that is written.
+func (d *drafter) datum(path string) []*canon.Node {
 	placed := map[string]bool{}
+	var replaced []*observation.Observation // these place nothing any more
+	for _, file := range d.b.Sessions {
+		if file.Path == path {
+			replaced = file.Rows
+		}
+	}
 	for _, o := range d.b.Observations {
-		if o.Kind == observation.Coordinate {
+		if o.Kind == observation.Coordinate && !slices.Contains(replaced, o) {
 			placed[o.At] = true
 		}
 	}
@@ -1025,6 +1144,57 @@ func (d *drafter) datum() []*canon.Node {
 func emptyStorey(id string) *canon.Node {
 	return object("storey", object("id", id, "outline", list()), "points", list(), "rooms", list(), "walls", list(),
 		"openings", list())
+}
+
+// namesStoreys refuses a storey that the building does not know while the one its heights count from is still empty and
+// not in the sheet: it is most likely the same storey under another id, and the building would have it twice. Where it
+// may well be a new one, it only says what looks like the same.
+func (d *drafter) namesStoreys() error {
+	listed := map[string]bool{}
+	for _, s := range d.order {
+		listed["s-"+s.ID] = true
+	}
+	empty := func(s *building.Storey) bool {
+		return len(s.Rooms) == 0 && len(s.Walls) == 0 && len(s.Openings) == 0 && len(s.Rings()) == 0
+	}
+	short := func(id string) string {
+		if id = strings.TrimPrefix(id, "s-"); len(id) > 40 { // ids are ASCII
+			id = id[:40] + "…"
+		}
+		return id
+	}
+	var free []string
+	for _, have := range d.b.Storeys {
+		if empty(have) && !listed[have.ID] {
+			free = append(free, short(have.ID))
+		}
+	}
+	first := d.b.Storey(d.b.Info.Datum.Storey)
+	for n, s := range d.order {
+		id := short(s.ID)
+		for _, below := range d.order[:n] {
+			if math.Abs(below.Elevation-s.Elevation) < sameStorey {
+				d.remark("the storeys %s and %s lie at the same height", short(below.ID), id)
+			}
+		}
+		if d.b.Storey("s-"+s.ID) != nil {
+			continue
+		}
+		if first != nil && !listed[first.ID] {
+			if empty(first) {
+				return fault.New(fault.Ref, d.where+" (s-"+id+")", "there is no storey %s. Without rooms so far: %s. "+
+					"If one of these is meant, use its id instead of %s. If %s is another storey, also list {id: %s, elevation: 0} in the sheet",
+					id, strings.Join(free, ", "), id, id, short(first.ID))
+			}
+			if math.Abs(s.Elevation) < sameStorey {
+				d.remark("the storeys %s and %s lie at the same height", short(first.ID), id)
+			}
+		}
+		if len(free) > 0 {
+			d.remark("storey %s is new; still without rooms: %s", id, strings.Join(free, ", "))
+		}
+	}
+	return nil
 }
 
 func (d *drafter) modelFiles(ctx context.Context, store building.Reader) (map[string][]byte, error) {
@@ -1054,20 +1224,8 @@ func (d *drafter) modelFiles(ctx context.Context, store building.Reader) (map[st
 			known[id].Set("name", canon.NewString(s.Name))
 		}
 	}
-	datum := model.Get("building").Get("datum")
-	if lost := text(datum, "storey"); lost != "" && drafted[lost] == nil { // the placeholder of a new building
-		old, err := read(ctx, store, "model/storeys/"+strings.TrimPrefix(lost, "s-")+".yaml")
-		if err != nil {
-			return nil, err
-		}
-		if old != nil && len(items(old.Get("rooms"))) == 0 && len(items(old.Get("storey").Get("outline"))) == 0 {
-			lowest := slices.MinFunc(d.order, func(a, b *storey) int {
-				return cmp.Compare(math.Abs(a.Elevation), math.Abs(b.Elevation))
-			})
-			datum.Set("storey", canon.NewString("s-"+lowest.ID))
-			delete(known, lost)
-			order = slices.DeleteFunc(order, func(id string) bool { return id == lost })
-		}
+	if err := d.namesStoreys(); err != nil {
+		return nil, err
 	}
 	for n, s := range d.order { // from bottom to top
 		id := "s-" + s.ID
@@ -1103,7 +1261,12 @@ func (d *drafter) modelFiles(ctx context.Context, store building.Reader) (map[st
 		for n, x := range layers {
 			id := x.Function + "_" + strconv.Itoa(n+1)
 			parts.Items = append(parts.Items, object("id", id, "function", x.Function, "material", x.Material))
-			d.row(2, "kind", "dimension", "target", "b-"+kind.ID+"/"+id, "param", "thickness", "value", x.Thickness)
+			pairs := []any{"kind", "dimension", "target", "b-" + kind.ID + "/" + id, "param", "thickness", "value", x.Thickness}
+			if says(kind.Stated, "thickness") && (kind.Layers != nil || x.Function == "structure") {
+				d.value(true, pairs...)
+			} else {
+				d.row(2, pairs...)
+			}
 		}
 		ups = append(ups, object("id", "b-"+kind.ID, "name", cmp.Or(kind.Name, kind.ID), "layers", parts))
 	}

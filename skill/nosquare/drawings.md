@@ -25,8 +25,14 @@ whether the window reaches the floor. Doors, windows and passages in one storey 
 `core:passage` (an opening without a door).
 
 A floor plan without chains, or a photo of one: write down the lengths that are printed and nothing else. Chains need every
-part, so ask the person for what is missing, wall thicknesses first. If a length is only an estimate, say so in the title
-of the drawing and under `questions`. Several storeys go into one sheet if they share their outside walls.
+part, so ask the person for what is missing, wall thicknesses first, and mark what they say: `stated: [2]` on a chain means
+that its second value was said and not read, `stated: [thickness]` on a wall, `[height, sill]` on an opening,
+`[clear_height]` on a storey or room (a storey also takes `elevation`, `floor_build_up`, `ceiling_build_up` and
+`slab_thickness`). Rooms that depend on it then count as told, not as read off the plan. If a length is only an estimate,
+put that under `questions` as well. Several storeys go into one sheet if they share their outside walls.
+Take the ids of the storeys that the building has, without `s-` (`read_model part=overview`): a new one has `ground`, one made
+with more storeys also `basement`, `upper`, `upper-2`. A storey that is not there yet gets an id of its own; as long as the
+ground floor has no rooms, list it beside it: `{id: ground, elevation: 0}`.
 
 ## The sheet
 
@@ -73,7 +79,7 @@ on the sheet. Ids are lowercase with dashes.
 
 | You see | You do |
 |---|---|
-| a number you cannot read | ask before you enter anything; never fill it in from the rest. If the person does not know, leave it out and put it under `questions` |
+| a number you cannot read | ask before you enter anything; never fill it in from the rest. If the person does not know, leave it out and put it under `questions`; on a server these get onto the to-do list |
 | two drawings that contradict | an entry under `questions`; it stays in `check` until it is answered |
 | `chain_not_closed` | read the chain again; when it is really drawn like that, ask the planner |
 | `drawing_difference` | name both values and both dates; the later one is in use |
