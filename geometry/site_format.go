@@ -1,6 +1,8 @@
 package geometry
 
 import (
+	"slices"
+
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/internal/plane"
 )
@@ -16,6 +18,7 @@ type Site struct {
 	Barriers  []*Barrier    `json:"barriers"`
 	Objects   []*SiteObject `json:"objects"`
 	Trenches  []*Trench     `json:"trenches"`
+	Banks     []*Bank       `json:"banks,omitempty"`
 	Crossings []Crossing    `json:"crossings"`
 	// Unplaced is recorded in the garden, but a point it needs has no place yet, so it is nowhere else in the geometry.
 	Unplaced []Unplaced `json:"unplaced,omitempty"`
@@ -64,6 +67,7 @@ type MissingPlace struct {
 type Boundary struct {
 	Points     []string   `json:"points"`
 	Ring       []Point3   `json:"ring"`
+	Edge       []Point3   `json:"edge,omitempty"` // Ring with every place on its sides where the ground bends
 	Area       Quantity   `json:"area"`
 	Perimeter  float64    `json:"perimeter"`
 	Sigma      float64    `json:"sigma"`
@@ -75,6 +79,9 @@ type Boundary struct {
 type Terrain struct {
 	Facets     [][]Point3 `json:"facets"`
 	Determined bool       `json:"determined"`
+	// AtHouse is true when the ground was measured at a corner of the house and is known at the others too. Without it only
+	// the one height of the building says anything about the ground at the walls.
+	AtHouse bool `json:"at_house,omitempty"`
 }
 
 // Ground says how deep something lies outside. Without a Depth nobody knows.
@@ -85,6 +92,34 @@ type Ground struct {
 	DepthSigma      *float64   `json:"depth_sigma,omitempty"`
 	DepthProvenance Provenance `json:"depth_provenance,omitempty"`
 	Sigma           float64    `json:"sigma"` // of the place in plan
+	// StepAfter is true when the ground does not run straight to the next point, or nobody can tell, e.g. because of a wall
+	// or bank: how deep the line lies in between nobody knows.
+	StepAfter bool `json:"step_after,omitempty"`
+	// FallAfter is how much a pipe falls up to the next point, in percent; negative when it rises. Absent unless the
+	// height is known at both.
+	FallAfter *float64 `json:"fall_after,omitempty"`
+	// Planned is there where an area with a new surface is planned.
+	Planned *PlannedGround `json:"planned,omitempty"`
+
+	z    *float64 // where it lies, when that is known although Depth is not, or not from the present surface
+	sure bool     // its height is known, not only its depth
+}
+
+// PlannedGround says how something will lie below a surface that is planned. Nil is unknown.
+type PlannedGround struct {
+	Area       string   `json:"area"`
+	Terrain    *float64 `json:"terrain"`
+	Depth      *float64 `json:"depth"` // below the planned surface, negative above it
+	DepthSigma *float64 `json:"depth_sigma,omitempty"`
+}
+
+// AreaFall is how much an area falls.
+type AreaFall struct {
+	Percent    float64    `json:"percent"`
+	Sigma      *float64   `json:"sigma,omitempty"`
+	Direction  *Point2    `json:"direction,omitempty"` // downhill; absent on level ground
+	Provenance Provenance `json:"provenance"`
+	Wanted     bool       `json:"wanted,omitempty"` // it is what somebody wants, not what was measured
 }
 
 // SiteItem is what everything on the plot has in common.
@@ -107,13 +142,31 @@ type SiteArea struct {
 	Facets [][]Point3 `json:"facets"` // without the house and without what lies on top
 	Area   Quantity   `json:"area"`
 	// Marks are the lines on the ground between parking spaces, and at both ends of the row.
+	// Of steps outside they are the edges of the steps, from the bottom up.
 	Marks [][2]Point3 `json:"marks,omitempty"`
+	Fall  *AreaFall   `json:"fall,omitempty"`
+	// Planned is the outline at the height of the surface to come; Ring lies on the ground as it is.
+	Planned []Point3 `json:"planned,omitempty"`
+	Rise    *float64 `json:"rise,omitempty"`   // of one step
+	Solids  []Solid  `json:"solids,omitempty"` // of the steps
+}
+
+// Bank is a slope between two levels.
+type Bank struct {
+	SiteItem
+	Top    []Point3   `json:"top"`
+	Foot   []Point3   `json:"foot"` // in the direction of Top; empty when nobody recorded it
+	Facets [][]Point3 `json:"facets"`
+	Length float64    `json:"length"`           // of the top
+	Height *Quantity  `json:"height,omitempty"` // of the top above the foot halfway along, absent when not measured
+	Pitch  *float64   `json:"pitch_deg,omitempty"`
 }
 
 // Barrier is a fence, garden wall, hedge or gate.
 type Barrier struct {
 	SiteItem
 	Line   []Point3 `json:"line"`
+	Foot   []Point3 `json:"foot,omitempty"` // of a wall between two levels: the lower ground along it
 	Closed bool     `json:"closed"`
 	Length float64  `json:"length"`
 	Height Quantity `json:"height"`
@@ -168,5 +221,35 @@ func (s *Site) items() []*SiteItem {
 	for _, x := range s.Trenches {
 		all = append(all, &x.SiteItem)
 	}
+	for _, x := range s.Banks {
+		all = append(all, &x.SiteItem)
+	}
 	return all
+}
+
+// sloped reports whether something on the plot needs what format 1.8 has added for slopes.
+func (g *Geometry) sloped() bool {
+	added := func(all []*Ground) bool {
+		return slices.ContainsFunc(all, func(x *Ground) bool {
+			return x != nil && (x.StepAfter || x.FallAfter != nil || x.Planned != nil)
+		})
+	}
+	for _, x := range g.Systems {
+		if slices.ContainsFunc(x.Nodes, func(n *Node) bool { return n.Cover != nil || added([]*Ground{n.Ground}) }) ||
+			slices.ContainsFunc(x.Segments, func(l *Segment) bool { return added(l.Ground) }) {
+			return true
+		}
+	}
+	s := g.Site
+	if s == nil {
+		return false
+	}
+	return s.Terrain.AtHouse || len(s.Banks) > 0 || s.Boundary != nil && s.Boundary.Edge != nil ||
+		slices.ContainsFunc(s.Areas, func(a *SiteArea) bool { return a.Fall != nil || a.Type == StepsType }) ||
+		slices.ContainsFunc(s.Barriers, func(b *Barrier) bool { return len(b.Foot) > 0 }) ||
+		slices.ContainsFunc(s.Trenches, func(t *Trench) bool { return added(t.Ground) }) ||
+		slices.ContainsFunc(s.Found, func(f FoundLine) bool { return added(f.Ground) }) ||
+		slices.ContainsFunc(s.Unplaced, func(u Unplaced) bool {
+			return slices.ContainsFunc(u.Runs, func(r KnownRun) bool { return added(r.Ground) })
+		})
 }

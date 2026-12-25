@@ -91,3 +91,67 @@ func TestHintsAboutLinesInTheGround(t *testing.T) {
 		}
 	}
 }
+
+func TestAPlannedSurfaceAboveALine(t *testing.T) {
+	h := houses.Slope(t)
+	h.Edit(plotFile, "outline: [p-e1, p-e2, p-e3, p-e4]", `outline: [p-e1, p-e2, p-e3, p-e4], state: "planned", grade: {from: "p-e4", to: "p-e1", fall: 2, height: -900}`)
+	h.Add(houses.Row{"kind": "level_transfer", "from": "p-d1", "to": "s-ground", "value": 220})
+	if got := hints(t, h)["line_bared"]; !slices.Equal(got, []string{"g-drain", "e-drive"}) {
+		t.Error("the drain would lie open:", got)
+	}
+}
+
+func TestAPipeThatRunsUphillIsSaid(t *testing.T) {
+	h := houses.Slope(t)
+	for id, z := range map[string]int{"p-d1": 220, "p-d2": 410, "p-d3": 620} {
+		h.Add(houses.Row{"kind": "level_transfer", "from": id, "to": "s-ground", "value": z, "sigma": 10})
+	}
+	if got := hints(t, h)["line_uphill"]; got != nil {
+		t.Error("it falls:", got)
+	}
+	h.DropLines("observations/slope.jsonl", `"target": "g-drain/p-d1"`)
+	h.Add(houses.Row{"kind": "dimension", "target": "g-drain/p-d1", "param": "depth", "value": 1000, "sigma": 10}) // 120 mm lower than the shaft
+	b, r := h.Derive()
+	found, err := check.Run(t.Context(), b, r, r.Geometry.InputHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(found, func(f check.Finding) bool { return f.Rule == "line_uphill" })
+	if i < 0 || !slices.Equal(found[i].Objects, []string{"g-drain"}) || !strings.HasPrefix(found[i].Message, "rises by 120 mm from D1 to D2") {
+		t.Errorf("%+v", found)
+	}
+	hints(t, h) // in both languages
+	h.DropLines("observations/test.jsonl", `"value":1000`)
+	h.Add(houses.Row{"kind": "dimension", "target": "g-drain/p-d1", "param": "depth", "value": 940, "sigma": 40})
+	if got := hints(t, h)["line_uphill"]; got != nil {
+		t.Error("6 cm with an uncertainty of 5 cm say nothing:", got)
+	}
+}
+
+func TestAMissingFootAndAMissingCornerAreSaid(t *testing.T) {
+	h := houses.Slope(t)
+	h.Edit(plotFile, ", foot: [p-b1, p-b2]", "")
+	if got := hints(t, h)["step_foot_missing"]; !slices.Equal(got, []string{"e-bank"}) {
+		t.Error(got)
+	}
+	h = houses.Slope(t)
+	h.DropLines("observations/plan.jsonl", `"param": "ground"`)
+	h.DropLines("observations/slope.jsonl", `"p-ground-x4"`)
+	if got := hints(t, h)["ground_missing"]; len(got) != 1 {
+		t.Error("one corner is missing:", got)
+	}
+}
+
+func TestAWallSaidToStandOnLevelGroundWhereHeightsDiffer(t *testing.T) {
+	h := houses.Slope(t)
+	h.Edit(plotFile, `name: "Garden wall", foot: [p-m1, p-m2]`, `name: "Garden wall", props: {site.level: true}`)
+	b, r := h.Derive()
+	found, err := check.Run(t.Context(), b, r, r.Geometry.InputHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(found, func(f check.Finding) bool { return f.Rule == "level_contradicted" })
+	if i < 0 || !slices.Equal(found[i].Objects, []string{"e-wall"}) || found[i].Class != check.Contradiction || !strings.Contains(found[i].Message, "take the statement back") {
+		t.Errorf("%+v", found)
+	}
+}

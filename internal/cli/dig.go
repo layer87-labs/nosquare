@@ -135,6 +135,9 @@ func (a *app) digLines(x dig.Answer, g *geometry.Geometry) []string {
 		if b.Partly {
 			line += ", " + a.t("only this part is known; nobody has measured where the rest runs")
 		}
+		if b.BehindStep {
+			line += ", " + a.t("a wall or bank lies in between: the depth counts from the ground above the line, not from here")
+		}
 		if !b.Certain {
 			line += ", " + a.t("place not certain")
 		}

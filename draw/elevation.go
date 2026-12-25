@@ -45,13 +45,13 @@ func (v *standing) drawElevation() {
 	const storeyJoint = 60 // mm; storeys set back by the thickness of plaster are one facade
 	faces, symbols := v.surfaces(math.Inf(-1), false)
 	s := v.m.newScene(faces, shape{}, storeyJoint)
+	profile := v.uneven(faces)
+	seen := v.aboveGround(profile)
 	lines := map[string][]line{}
 	for _, x := range s.edges() {
-		l := x.line
-		if v.ground != nil {
-			if l = above(l, *v.ground); l == nil {
-				continue
-			}
+		parts := seen(x.line)
+		if len(parts) == 0 {
+			continue
 		}
 		pen := "visible"
 		switch s.faces[x.face].tag {
@@ -62,7 +62,7 @@ func (v *standing) drawElevation() {
 		case "roof window", "solar", "solar planned":
 			pen = s.faces[x.face].tag
 		}
-		lines[pen] = append(lines[pen], l)
+		lines[pen] = append(lines[pen], parts...)
 	}
 	lines["visible"] = append(lines["visible"], s.crossings(isElement, "roof")...)
 	v.lines(dedupe(lines["dim"]), ink("A-GLAZING", "dim"))
@@ -74,6 +74,7 @@ func (v *standing) drawElevation() {
 	for _, x := range symbols {
 		v.lines(s.visible(x.p, x.q, x.plane, -1), ink("A-GLAZING-SYMBOL", "hatch").dashed("hidden").of(x.id))
 	}
+	v.plinth(faces, profile)
 	low, high := v.bounds()
 	if low[0] > high[0] { // everything lies below the ground, as in a house of which only the cellar is known
 		for _, p := range v.m.extent() {
@@ -88,6 +89,9 @@ func (v *standing) drawElevation() {
 		v.terrain(low[0]-v.mm(7), high[0]+v.mm(7), shape{})
 	}
 	marks := v.heights(false)
+	if len(profile) > 0 { // one height would be wrong: the ground at both ends of the house
+		marks = v.groundMarks(marks, profile[0][0][1], profile[len(profile)-1][1][1])
+	}
 	v.levelMarks(high[0]+v.mm(8), marks)
 	var places []float64
 	for _, x := range marks {
@@ -97,6 +101,115 @@ func (v *standing) drawElevation() {
 	}
 	if places = levels(places); len(places) > 1 {
 		v.verticalChain(low[0]-v.mm(8), places, low[0]-v.mm(18))
+	}
+}
+
+// groundMarks puts the height of the ground at both ends of the house in place of the one for the building.
+func (v *standing) groundMarks(marks []levelName, left, right float64) []levelName {
+	name := v.m.t.word["terrain"]
+	marks = slices.DeleteFunc(marks, func(x levelName) bool { return x.name == name })
+	ends := levels([]float64{left, right})
+	if ends[len(ends)-1]-ends[0] < unevenFrom {
+		ends = ends[:1]
+	}
+	for _, z := range ends {
+		marks = append(marks, levelName{z, name})
+	}
+	return marks
+}
+
+// unevenFrom is how much the ground along a side of the house has to differ from the one height recorded for it before the
+// facade ends at the ground as it was measured, mm.
+const unevenFrom = 100
+
+// uneven is the ground in front of the facade from its left to its right end, nil where one height tells enough.
+func (v *standing) uneven(faces []face) []line {
+	if !v.m.around || len(faces) == 0 || !v.m.g.Site.Terrain.AtHouse {
+		return nil
+	}
+	from, to := math.Inf(1), math.Inf(-1)
+	for _, x := range faces {
+		if x.tag == "wall" {
+			low, high := x.outline.Bounds()
+			from, to = min(from, low[0]), max(to, high[0])
+		}
+	}
+	var found []line
+	differs := v.ground == nil
+	for _, l := range v.profile(-50) {
+		a, b := l[0], l[1]
+		if b[0]-a[0] < 1 || b[0] <= from || a[0] >= to {
+			continue
+		}
+		at := func(s float64) p2 { return p2{s, a[1] + (b[1]-a[1])*(s-a[0])/(b[0]-a[0])} }
+		l = line{at(max(a[0], from)), at(min(b[0], to))}
+		for _, p := range l {
+			differs = differs || math.Abs(p[1]-*v.ground) > unevenFrom
+		}
+		found = append(found, l)
+	}
+	if !differs {
+		return nil
+	}
+	return found
+}
+
+// aboveGround cuts lines of the facade at the ground in front of it.
+func (v *standing) aboveGround(profile []line) func(line) []line {
+	if len(profile) == 0 {
+		return func(l line) []line {
+			if v.ground != nil {
+				if l = above(l, *v.ground); l == nil {
+					return nil
+				}
+			}
+			return []line{l}
+		}
+	}
+	const deep = 1e5
+	var earth []area
+	for i, l := range profile {
+		a, b := l[0], l[1]
+		if i == 0 {
+			a = p2{a[0] - 1000, a[1]}
+		}
+		if i == len(profile)-1 {
+			b = p2{b[0] + 1000, b[1]}
+		}
+		earth = append(earth, plane.Polygon(ring{{a[0], -deep}, {b[0], -deep}, b, a}).Areas()...)
+	}
+	return func(l line) []line {
+		_, free := l.Split(earth)
+		return free
+	}
+}
+
+// plinth goes on from the lower end of the facade down to the ground where that lies deeper. Nobody has recorded what the
+// wall looks like there, so its edges are dashed.
+func (v *standing) plinth(faces []face, profile []line) {
+	if len(profile) == 0 {
+		return
+	}
+	style := ink("A-FACADE", "thin")
+	style.Dash = "undetermined"
+	for _, end := range []p2{profile[0][0], profile[len(profile)-1][1]} {
+		bottom := math.Inf(1)
+		for _, x := range faces {
+			if x.tag != "wall" {
+				continue
+			}
+			for _, r := range x.outline {
+				for _, p := range r {
+					if math.Abs(p[0]-end[0]) < 100 {
+						bottom = min(bottom, p[1])
+					}
+				}
+			}
+		}
+		if !math.IsInf(bottom, 1) && bottom-end[1] > 10 {
+			v.line(style, p2{end[0], bottom}, end)
+			v.hung = true
+		}
 	}
 }
 
@@ -134,6 +247,9 @@ func (m *Model) elevationDrawing(x view, scale float64) *drawing {
 	}
 	if v.ground == nil {
 		d.notes = []string{m.t.word["terrain_unknown"]}
+	}
+	if v.hung {
+		d.notes = append(d.notes, m.t.word["plinth_note"])
 	}
 	d.notes = append(append(d.notes, m.roofNotes()...), m.notShown()...)
 	return d

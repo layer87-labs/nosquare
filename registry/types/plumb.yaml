@@ -31,6 +31,7 @@ types:
   - {type: "plumb:line_end", category: "node", names: {en: "End of the line", de: "Leitungsende"}, ifc: "IfcPipeFitting", size: [40, 40, 40], outdoor: true}
   - {type: "plumb:downpipe", category: "node", names: {en: "Downpipe", de: "Fallrohr"}, ifc: "IfcPipeFitting", size: [100, 100, 300], outdoor: true}
   - {type: "plumb:drain", category: "node", names: {en: "Drain", de: "Ablauf"}, ifc: "IfcWasteTerminal", size: [250, 250, 150], outdoor: true}
+  - {type: "plumb:inspection_chamber", category: "node", names: {en: "Inspection shaft", de: "Kontrollschacht"}, ifc: "IfcDistributionChamberElement", size: [600, 600, 1000], outdoor: true}
   - {type: "plumb:cistern", category: "node", names: {en: "Cistern", de: "Zisterne"}, ifc: "IfcTank", size: [2000, 2000, 2000], outdoor: true}
   - {type: "plumb:soakaway", category: "node", names: {en: "Soakaway", de: "Versickerung"}, ifc: "IfcDistributionChamberElement", size: [1500, 1500, 1000], outdoor: true}
   - {type: "plumb:gutter", category: "segment", names: {en: "Gutter", de: "Dachrinne"}, ifc: "IfcPipeSegment"}
