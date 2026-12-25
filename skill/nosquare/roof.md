@@ -1,4 +1,28 @@
-# Layers of a roof
+# Roofs
+
+## A simple roof in one step
+
+A gable, hipped, shed or flat roof over a house with four sides, from the few measures that people know. The rooms come
+first, because the roof lies on their walls.
+
+- MCP: `read_model part=roof` says what is missing before there can be a roof, names the sides of the house with letters
+  and places, and shows the roof that is there. Then `edit_model` with the single operation `roof`. The first call shows
+  the roof with its pitch, the rooms it cuts into and, in `remarks`, what the model assumes; read them out before you ask
+  whether to store it. Without MCP: the page "Roof" in the browser, or points, their coordinates and an element
+  `core:roof` in the files.
+- Ask for the shape, the height at the eaves, the ridge or the pitch, and how they were measured. `heights: inside` is from
+  the floor to the slope that one sees, `outside` to the top of the covering, as on most plans. A plan often counts from
+  the ground: ask how high the floor lies above it and take that off.
+- Send only what the person has given, each value with its source: `survey` measured, `plan` read off a plan, `assumption`
+  estimated. Overhang, thickness, the pitch of the short sides of a hipped roof and the fall of a flat roof may be missing.
+  Never fill in usual measures.
+- A change replaces the roof as a whole: send all values again. A value that is missing no longer counts, and `remarks`
+  names it.
+- It is refused when a ceiling that somebody has measured would stick out of the roof. Then one of the heights is wrong, or
+  counts from another floor: ask, and do not try numbers until it fits.
+- A roof whose corners somebody has measured, dormers, half-hipped roofs and several wings need points and planes.
+
+## Layers of a roof
 
 What a roof is made of, from the boards inside to the tiles, and what insulating it would change. The roof itself has to
 be there already.

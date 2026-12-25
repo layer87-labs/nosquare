@@ -1162,8 +1162,14 @@ func (j *job) roofPage(now *state) (*Result, error) {
 	if err := j.Input.Tool.arguments(&args); err != nil {
 		return nil, err
 	}
+	page := j.roofNow(now, args.Over)
+	page.Windows = j.windowsNow(now)
+	return answeredWithin(page, visibleJSON, planBytes)
+}
+
+// roofNow is the page without the windows.
+func (j *job) roofNow(now *state, over string) *RoofPage {
 	e, present, rows := j.presentRoof(now.b)
-	over := args.Over
 	if over == "" && present != nil && present.Simple {
 		over = present.Args.Over
 	}
@@ -1215,8 +1221,7 @@ func (j *job) roofPage(now *state) (*Result, error) {
 			}
 		}
 	}
-	base.page.Windows = j.windowsNow(now)
-	return answeredWithin(base.page, visibleJSON, planBytes)
+	return base.page
 }
 
 func (j *job) roofWrite(ctx context.Context, now *state) (*Result, error) {
@@ -1224,19 +1229,28 @@ func (j *job) roofWrite(ctx context.Context, now *state) (*Result, error) {
 	if err := j.Input.Tool.arguments(&args); err != nil {
 		return nil, err
 	}
-	if err := args.check(); err != nil {
+	files, added, err := j.roofed(ctx, now, &args)
+	if err != nil {
 		return nil, err
+	}
+	return j.changed(ctx, now, files, Change{NeedsConfirm: !j.Input.Tool.Confirmed, Added: added})
+}
+
+// roofed are the files with the roof as args have it, and the rows that are new.
+func (j *job) roofed(ctx context.Context, now *state, args *RoofArgs) (files map[string][]byte, added []*canon.Node, err error) {
+	if err := args.check(); err != nil {
+		return nil, nil, err
 	}
 	old, present, rows := j.presentRoof(now.b)
 	if present != nil && !present.Simple {
-		return nil, fault.New(fault.Usage, present.ID, "this form cannot show the roof that is there, so it does not change it")
+		return nil, nil, fault.New(fault.Usage, present.ID, "this form cannot show the roof that is there, so it does not change it")
 	}
 	base := j.roofBase(now, args.Over)
 	if base.page.Obstacle != "" {
-		return nil, fault.New(fault.Usage, "roof", "the walls do not carry a simple roof yet")
+		return nil, nil, fault.New(fault.Usage, "roof", "the walls do not carry a simple roof yet")
 	}
 	if len(base.sides) == 0 {
-		return nil, fault.New(fault.Usage, "over", "choose the storey that the roof lies over")
+		return nil, nil, fault.New(fault.Usage, "over", "choose the storey that the roof lies over")
 	}
 	corners := ""
 	if args.Heights == RoofInside { // then nothing that is assumed about the thickness gets into the corners
@@ -1246,21 +1260,21 @@ func (j *job) roofWrite(ctx context.Context, now *state) (*Result, error) {
 	if present != nil {
 		was = present.Args
 	}
-	plan, err := base.computed(now, &args, corners, now.thicknesses(old, was, &args))
+	plan, err := base.computed(now, args, corners, now.thicknesses(old, was, args))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	cut, below := base.cuts(now, plan, args.known())
 	if below {
-		return nil, fault.New(fault.Usage, "values", "the roof would end below the ceiling of the rooms; check the heights and the floor they count from")
+		return nil, nil, fault.New(fault.Usage, "values", "the roof would end below the ceiling of the rooms; check the heights and the floor they count from")
 	}
 	if i := slices.IndexFunc(cut, func(r cutRoom) bool { return r.against != nil }); i >= 0 {
 		r, lang := cut[i], i18n.Language(j.Input.Tool.Language)
 		if args.Shape == RoofFlat {
-			return nil, fault.New(fault.Usage, r.ID, "the ceiling of %s is known to be %s m high, and this roof would leave only %s m at one corner. Check the height, the fall and the floor it counts from; a ceiling that was measured stays as it is",
+			return nil, nil, fault.New(fault.Usage, r.ID, "the ceiling of %s is known to be %s m high, and this roof would leave only %s m at one corner. Check the height, the fall and the floor it counts from; a ceiling that was measured stays as it is",
 				harmlessText(r.called(lang)), metresIn(r.against.known, lang), metresIn(r.against.slope, lang))
 		}
-		return nil, fault.New(fault.Usage, r.ID, "the ceiling of %s is known to be %s m high, and this roof would leave only %s m at one corner. Check the heights and the side of the eaves; a ceiling that was measured stays as it is",
+		return nil, nil, fault.New(fault.Usage, r.ID, "the ceiling of %s is known to be %s m high, and this roof would leave only %s m at one corner. Check the heights and the side of the eaves; a ceiling that was measured stays as it is",
 			harmlessText(r.called(lang)), metresIn(r.against.known, lang), metresIn(r.against.slope, lang))
 	}
 	choice := fields("shape", args.Shape, "heights", args.Heights, "from", cmp.Or(args.From, base.top.ID), "over", base.page.Over)
@@ -1279,10 +1293,10 @@ func (j *job) roofWrite(ctx context.Context, now *state) (*Result, error) {
 		ids = roofCorners(old)
 		keep = present.Args.Shape == args.Shape && len(ids) == len(plan.points) && (args.Shape == RoofFlat || base.eavesOf(rows, old, present.Args) == args.Eaves)
 		if keep && present.Carries && args.Shape == RoofFlat && turned(old, rows, plan) {
-			return nil, fault.New(fault.Usage, old.ID, "solar panels, windows or gutters are on this roof, and with another fall they would lie the other way round. Remove them first")
+			return nil, nil, fault.New(fault.Usage, old.ID, "solar panels, windows or gutters are on this roof, and with another fall they would lie the other way round. Remove them first")
 		}
 		if !keep && present.Carries {
-			return nil, fault.New(fault.Usage, old.ID, "solar panels, windows or gutters are on this roof. Remove them before you give it another shape or other eaves")
+			return nil, nil, fault.New(fault.Usage, old.ID, "solar panels, windows or gutters are on this roof. Remove them before you give it another shape or other eaves")
 		}
 	}
 	before, raised := "", []string(nil)
@@ -1290,48 +1304,47 @@ func (j *job) roofWrite(ctx context.Context, now *state) (*Result, error) {
 		before, raised = present.Args.Over, present.raised
 	}
 	if raised, err = b.reach(base.under, cut, before, raised); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if len(raised) > 0 {
 		choice.Set("walls", fields("walls", raised).Get("walls"))
 	}
 	if old == nil {
 		if id, ids, err = b.newRoof(args.Shape, corners, len(plan.points), choice); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	} else {
 		id = old.ID
 		if !keep {
 			held, err := b.held(now.b, id, ids)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			if held {
-				return nil, fault.New(fault.Usage, id, "somebody has recorded something at a corner or on one side of this roof. It would lose its place with another shape or other eaves, so the roof stays as it is")
+				return nil, nil, fault.New(fault.Usage, id, "somebody has recorded something at a corner or on one side of this roof. It would lose its place with another shape or other eaves, so the roof stays as it is")
 			}
 		}
 		if ids, err = b.reshape(id, ids, present.Args.Shape, args.Shape, corners, len(plan.points), choice); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
-	b.roofRows(id, ids, &args, plan, observation.Provenance(base.page.Basis), rows)
+	b.roofRows(id, ids, args, plan, observation.Provenance(base.page.Basis), rows)
 
-	files := b.write()
-	c := Change{NeedsConfirm: !j.Input.Tool.Confirmed}
+	files = b.write()
 	if len(b.rows) > 0 {
 		model, err := building.Load(ctx, storage.NewMemory(files), j.Limits.building())
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		raw, err := canon.JSON(nodes(b.rows...))
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		if files, c.Added, _, err = j.observe(ctx, &state{files: files, b: model, result: now.result}, "roof", raw); err != nil {
-			return nil, err
+		if files, added, _, err = j.observe(ctx, &state{files: files, b: model, result: now.result}, "roof", raw); err != nil {
+			return nil, nil, err
 		}
 	}
-	return j.changed(ctx, now, files, c)
+	return files, added, nil
 }
 
 // roofPlanes are the corners of each plane, nothing when they are not as many as the shape has. A gable roof becomes a

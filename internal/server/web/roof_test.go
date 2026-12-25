@@ -36,7 +36,7 @@ func TestRoofByHand(t *testing.T) {
 	if page := ada.get(home); !strings.Contains(page.Body, `href="`+path+`"`) {
 		t.Error("the building does not lead to the roof")
 	}
-	if page := ada.get(path); strings.Count(page.Body, `name="shape"`) != 3 || strings.Contains(page.Body, `name="shape" value="gable" required checked`) {
+	if page := ada.get(path); strings.Count(page.Body, `name="shape"`) != 4 || strings.Contains(page.Body, `name="shape" value="gable" required checked`) {
 		t.Error("the first step does not ask for the shape, or answers itself")
 	}
 	form := path + "?shape=gable&heights=outside"
