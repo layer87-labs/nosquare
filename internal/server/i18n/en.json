@@ -1528,6 +1528,7 @@
   "layers.scale": "Thicknesses are drawn to scale, a membrane as a line.",
   "layers.scale_ribs": "How wide and how far apart rafters and battens are is not.",
   "layers.scale_unknown": "Nobody knows how thick a layer with a question mark is, so it is not to scale.",
+  "layers.scale_thin": "A very thin layer is drawn thicker than it is, so that you can see it.",
   "layers.source_statement": "told",
   "layers.note": "Nothing is said here about heat, damp or load. Before work on the roof a professional has to check all three.",
   "roof.from_layers": "from its layers",

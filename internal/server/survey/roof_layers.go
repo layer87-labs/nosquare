@@ -80,6 +80,7 @@ type LayersPage struct {
 	Thick     LayersThick   `json:"thick"`
 	Kinds     []Object      `json:"kinds"`
 	Materials []string      `json:"materials"`
+	Airs      []string      `json:"airs"`             // names of what is only air, for a drawing
 	Effect    *LayersEffect `json:"effect,omitempty"` // of the draft
 }
 
@@ -345,6 +346,9 @@ func (j *job) layersPage(ctx context.Context, now *state) (*Result, error) {
 	for _, m := range now.b.Registry.Materials() {
 		if slices.Contains([]string{"wood", "insulation", "board", "membrane", "roof_tile", "plaster", "air"}, m.Category) {
 			page.Materials = append(page.Materials, cmp.Or(m.Names[lang], m.Material))
+		}
+		if m.Category == "air" {
+			page.Airs = append(page.Airs, cmp.Or(m.Names[lang], m.Material))
 		}
 	}
 	slices.Sort(page.Materials)

@@ -96,8 +96,8 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
   /** The layers of a roof from outside to inside, once for all of its sides that have the same. */
   const roofLayers = (planes: Roof['planes']) => {
     const alike = new Map<string, Roof['planes']>();
+    if (planes.every((p) => !p.layers?.length)) return;
     for (const p of planes) {
-      if (!p.layers?.length) continue;
       const key = JSON.stringify([p.layers, p.thickness]);
       alike.set(key, [...(alike.get(key) ?? []), p]);
     }
@@ -105,12 +105,13 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       const { layers: found = [], thickness } = sides[0];
       const known = thickness.determined && thickness.value !== null;
       const mm = (value: number) => `${format.number(value, value % 1 ? 1 : 0)} mm`; // a sheet of 12.5 mm is not to become 0.013 m
+      const ribs = (l: Layer) => l.function === 'rafters' || l.function === 'battens' || l.function === 'counter_battens';
       section(sides.length === planes.length ? t.layersOf : `${t.layersOf} · ${sides.map((p) => p.id).join(', ')}`,
-        h('p', { class: 'muted' }, t.fromOutside),
-        h('ol', { class: 'strata' }, ...found.toReversed().map((l) => h('li', { class: l.state === 'planned' ? 'planned' : '' },
-          h('span', { class: 'grow' }, t.functions[l.function] ?? l.function, h('small', {}, model.materialName(l.material, lang) + (l.between ? `, ${t.between} ${model.materialName(l.between, lang)}` : ''))),
+        h('p', { class: 'muted' }, found.length ? t.fromOutside : t.noLayers),
+        found.length ? h('ol', { class: 'strata' }, ...found.toReversed().map((l) => h('li', { class: l.state === 'planned' ? 'planned' : '' },
+          h('span', { class: 'grow' }, t.functions[l.function] ?? l.function, h('small', {}, model.materialName(l.material, lang) + (ribs(l) ? `, ${t.between} ${l.between ? model.materialName(l.between, lang) : t.notKnown}` : ''))),
           h('span', { class: 'num' }, l.thickness.value === null ? t.notKnown : mm(l.thickness.value),
-            l.remainder ? h('small', {}, t.remainder) : l.thickness.value !== null && l.source ? h('small', {}, t.sources[l.source] ?? l.source) : null)))),
+            l.remainder ? h('small', {}, t.remainder) : l.thickness.value !== null && l.source ? h('small', {}, t.sources[l.source] ?? l.source) : null)))) : null,
         h('dl', {}, h('div', { class: 'row' }, h('dt', {}, f.thickness), h('dd', {}, known ? mm(thickness.value!) + (thickness.sigma ? ` ± ${mm(thickness.sigma)}` : '') : t.notKnown,
           h('span', { class: 'dot', style: `background:${PROVENANCE_COLORS[known ? thickness.provenance : 'undetermined']}`, title: known ? t.prov[thickness.provenance] : t.undetermined })))));
     }

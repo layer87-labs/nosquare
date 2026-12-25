@@ -1528,6 +1528,7 @@
   "layers.scale": "Die Dicken sind maßstäblich gezeichnet, eine Bahn als Linie.",
   "layers.scale_ribs": "Breite und Abstand von Sparren und Latten sind es nicht.",
   "layers.scale_unknown": "Bei einer Schicht mit Fragezeichen kennt niemand die Dicke, sie ist nicht maßstäblich.",
+  "layers.scale_thin": "Eine sehr dünne Schicht ist dicker gezeichnet, als sie ist, damit du sie siehst.",
   "layers.source_statement": "laut Auskunft",
   "layers.note": "Über Wärme, Feuchte und Tragfähigkeit steht hier nichts. Vor Arbeiten am Dach muss eine Fachperson alle drei prüfen.",
   "roof.from_layers": "aus seinen Schichten",

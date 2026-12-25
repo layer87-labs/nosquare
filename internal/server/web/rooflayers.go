@@ -356,11 +356,11 @@ func (d *layersData) present(language string) {
 	if page.Effect != nil {
 		d.effect(v, t)
 		if after, err := in.args(page, language); err == nil {
-			f := drawLayers([]string{t("layers.before"), t("layers.after")}, [][]survey.RoofLayer{page.Layers, after.Layers}, page.Kinds, language)
+			f := drawLayers([]string{t("layers.before"), t("layers.after")}, [][]survey.RoofLayer{page.Layers, after.Layers}, page, language)
 			d.Figure = &f
 		}
 	} else if len(page.Layers) > 0 {
-		f := drawLayers([]string{""}, [][]survey.RoofLayer{page.Layers}, page.Kinds, language)
+		f := drawLayers([]string{""}, [][]survey.RoofLayer{page.Layers}, page, language)
 		d.Figure = &f
 	}
 }

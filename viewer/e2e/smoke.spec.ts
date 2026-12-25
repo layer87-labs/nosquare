@@ -421,6 +421,23 @@ test('the card of a roof lists its layers and leads to their page', async ({ pag
   await expect(link).toHaveAttribute('href', '/layers?roof=e-roof');
 });
 
+test('the card of a roof names a side whose layers nobody has entered, and what is not known between rafters', async ({ page }) => {
+  await page.route('**/buildings/terraced-house.json', async (route) => {
+    const geo = await (await route.fetch()).json();
+    const [street, yard] = geo.roofs[0].planes;
+    delete yard.layers;
+    delete street.layers.find((l: { function: string }) => l.function === 'rafters').between;
+    await route.fulfill({ json: geo });
+  });
+  await open(page, '/?building=terraced-house&lang=en#sel=e-roof');
+  const detail = page.getByRole('complementary', { name: 'Details' });
+  await expect(detail.locator('.strata')).toHaveCount(1);
+  await expect(detail.locator('.strata li').nth(4)).toContainText('between them not known');
+  const side = detail.locator('section').filter({ hasText: 'Layers · yard' });
+  await expect(side).toContainText('layers not entered');
+  await expect(side).toContainText('250 mm');
+});
+
 test('the card of a room leads to the drawing of its walls', async ({ page }) => {
   await open(page, '/?building=detached-house&lang=en#sel=r-kitchen');
   const link = page.getByRole('complementary', { name: 'Details' }).getByRole('link', { name: 'Walls as a drawing (PDF)' });

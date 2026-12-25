@@ -59,6 +59,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - A height or depth of more than 1 km is refused when a building is read.
 - Fixed: a height measured on the boundary between two of its corners was ignored.
 - The page **Layers of the roof** draws a small section with the thickness of every layer, and before and after beside each other when you look at what work on the roof would change. What nobody knows has a question mark, and an estimate is named as one. In the 3D view the card of a roof lists its layers and leads to that page.
+- Fixed: pages printed while the dark colours are on had nearly white letters. On paper they are always the light ones.
 - Fixed: the walls of a room without a floor of its own, such as a lift shaft on an upper storey, were drawn from zero up instead of from the height of their storey.
 - A found line over the ceiling of the room behind is named with its height on the drawing of that room, but no longer drawn over the dimensions.
 

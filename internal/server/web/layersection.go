@@ -1,12 +1,13 @@
 package web
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
+	letters "github.com/layer87-labs/nosquare/internal/picture"
 	"github.com/layer87-labs/nosquare/internal/server/i18n"
 	"github.com/layer87-labs/nosquare/internal/server/survey"
 )
@@ -21,7 +22,7 @@ const (
 	sectionUnknown = 26.0  // of a layer whose thickness nobody knows
 	sectionLeast   = 1.5   // of any layer, so that it can be seen
 	sectionLine    = 17.0  // of text
-	sectionLetters = 31    // that fit beside the layers
+	sectionBeside  = 195.0 // for the texts, of the 201 that are left; fonts differ
 )
 
 // layersPicture is a section and what it says to somebody who cannot see it.
@@ -33,7 +34,8 @@ type layersPicture struct {
 
 type layersFigure struct {
 	Pictures []layersPicture
-	Unknown  bool // a layer is not to scale
+	Unknown  bool // a layer without a known thickness is not to scale
+	Thin     bool // a layer is drawn thicker than it is
 	Ribs     bool
 }
 
@@ -48,7 +50,7 @@ func thickOf(l *survey.RoofLayer) float64 {
 func ribsOf(l *survey.RoofLayer) bool { return (&layerInput{Kind: l.Function}).ribs() }
 
 // drawLayers draws lists of layers, each from inside to outside, at one scale so that they can be compared.
-func drawLayers(names []string, lists [][]survey.RoofLayer, kinds []survey.Object, language string) (f layersFigure) {
+func drawLayers(names []string, lists [][]survey.RoofLayer, page *survey.LayersPage, language string) (f layersFigure) {
 	most := 0.0
 	for _, layers := range lists {
 		sum := 0.0
@@ -65,15 +67,19 @@ func drawLayers(names []string, lists [][]survey.RoofLayer, kinds []survey.Objec
 	}
 	for i, layers := range lists {
 		p := layersPicture{Name: names[i]}
+		for k := range layers {
+			thick := thickOf(&layers[k])
+			f.Thin = f.Thin || thick > 0 && thick*scale < sectionLeast && layers[k].Function != "membrane"
+		}
 		if len(layers) > 0 {
-			p.Drawing, p.Text = drawSectionOf(layers, kinds, scale, language)
+			p.Drawing, p.Text = drawSectionOf(layers, page, scale, language)
 		}
 		f.Pictures = append(f.Pictures, p)
 	}
 	return f
 }
 
-func drawSectionOf(layers []survey.RoofLayer, kinds []survey.Object, scale float64, language string) (*solarDrawing, string) {
+func drawSectionOf(layers []survey.RoofLayer, page *survey.LayersPage, scale float64, language string) (*solarDrawing, string) {
 	t := func(key string, pairs ...string) string { return i18n.T(language, key, pairs...) }
 	type row struct {
 		high, y float64 // of the layer
@@ -89,7 +95,7 @@ func drawSectionOf(layers []survey.RoofLayer, kinds []survey.Object, scale float
 			high = sectionUnknown
 		}
 		kind := l.Function
-		for _, k := range kinds {
+		for _, k := range page.Kinds {
 			if k.ID == l.Function {
 				kind = k.Name
 			}
@@ -104,14 +110,14 @@ func drawSectionOf(layers []survey.RoofLayer, kinds []survey.Object, scale float
 		text, whole := []string{kind, thick}, []string{kind, thick}
 		if l.Material != "" {
 			whole = append(whole, l.Material)
-			if one := thick + " · " + l.Material; utf8.RuneCountInString(one) <= sectionLetters {
+			if one := thick + " · " + l.Material; lettersWide(one, 12) <= sectionBeside {
 				text[1] = one
 			} else {
 				text = append(text, l.Material)
 			}
 		}
-		if ribsOf(&l) && l.Between != "" {
-			between := t("layers.fact_between", "material", l.Between)
+		if ribsOf(&l) {
+			between := t("layers.fact_between", "material", cmp.Or(l.Between, t("roof.unknown")))
 			text, whole = append(text, between), append(whole, between)
 		}
 		said = append(said, strings.Join(whole, ", "))
@@ -169,11 +175,13 @@ func drawSectionOf(layers []survey.RoofLayer, kinds []survey.Object, scale float
 		case ribsOf(&l):
 			// One rafter as it is cut, and what lies beside it.
 			const rib = 36.0
-			if l.Between != "" {
-				box("soft", 0, y, sectionBand, r.high)
-			} else {
-				box("open", 0, y, sectionBand, r.high)
+			filled := "soft"
+			if l.Between == "" {
+				filled = "gap"
+			} else if slices.ContainsFunc(page.Airs, func(name string) bool { return strings.EqualFold(name, l.Between) }) {
+				filled = "open"
 			}
+			box(filled, 0, y, sectionBand, r.high)
 			box("solid", (sectionBand-rib)/2, y, rib, r.high)
 			if r.high > 12 {
 				path("grain", "M%.1f %.1fl%.1f %.1fm0 %.1fl%.1f %.1f", (sectionBand-rib)/2, y, rib, r.high, -r.high, -rib, r.high)
@@ -189,16 +197,37 @@ func drawSectionOf(layers []survey.RoofLayer, kinds []survey.Object, scale float
 		text := edge + r.at + gap/2 + sectionLine/2
 		path("lead", "M%.1f %.1fL%.1f %.1fh6", sectionBand+2, middle, sectionBand+16, text)
 		for k, line := range r.text {
-			label(sectionBand+28, text+float64(k)*sectionLine, 13-float64(min(k, 1)), map[bool]string{true: "letter"}[k == 0], shortened(line, sectionLetters-4*map[bool]int{true: 1}[k == 0]))
+			size, class := 12.0, ""
+			if k == 0 {
+				size, class = 13, "letter"
+			}
+			label(sectionBand+28, text+float64(k)*sectionLine, size, class, shortened(line, size, sectionBeside))
 		}
 	}
 	return d, t("layers.picture", "layers", strings.Join(said, "; "))
 }
 
+// lettersWide is about how wide a text is in a browser. Nobody knows its font, so this is a wide one.
+func lettersWide(text string, size float64) float64 {
+	wide := 0.0
+	for _, r := range text {
+		if r >= 0x1100 { // scripts that the font at hand does not have; their letters are as wide as high
+			wide += size
+			continue
+		}
+		wide += 1.08 * letters.TextWidth(string(r), size)
+	}
+	return wide
+}
+
 // shortened is a text that fits beside a drawing. The whole of it stands in the words for the drawing.
-func shortened(text string, most int) string {
-	if utf8.RuneCountInString(text) <= most {
+func shortened(text string, size, room float64) string {
+	if lettersWide(text, size) <= room {
 		return text
 	}
-	return strings.TrimSpace(string([]rune(text)[:most-1])) + "…"
+	runes := []rune(text)
+	for len(runes) > 0 && lettersWide(string(runes)+"…", size) > room {
+		runes = runes[:len(runes)-1]
+	}
+	return strings.TrimSpace(string(runes)) + "…"
 }
