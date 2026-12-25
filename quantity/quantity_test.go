@@ -44,15 +44,7 @@ func example(t testing.TB, name string) *storage.Memory {
 
 func load(t testing.TB, store building.Reader) (*building.Building, *geometry.Result) {
 	t.Helper()
-	b, err := building.Load(t.Context(), store, building.Limits{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	g, err := geometry.Derive(t.Context(), b, geometry.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return b, g
+	return houses.Derive(t, store)
 }
 
 func count(t *testing.T, sel quantity.Selection) (*quantity.List, map[string]float64) {

@@ -12,6 +12,7 @@ import (
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/check"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/storage"
 	"github.com/layer87-labs/nosquare/todo"
 )
@@ -37,14 +38,7 @@ func house(t testing.TB) *storage.Memory {
 
 func load(t testing.TB, store building.Reader) (*building.Building, *geometry.Result, []check.Finding) {
 	t.Helper()
-	b, err := building.Load(t.Context(), store, building.Limits{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	g, err := geometry.Derive(t.Context(), b, geometry.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	b, g := houses.Derive(t, store)
 	found, err := check.Run(t.Context(), b, g, g.Geometry.InputHash)
 	if err != nil {
 		t.Fatal(err)
@@ -77,6 +71,7 @@ func TestFollowsTheCheck(t *testing.T) {
 	if x := studio(gone); x.Now != "cleared" || x.State != "open" || x.Note != "the check no longer reports it" {
 		t.Errorf("gone: %+v", x)
 	}
+	b.Entries = slices.Clone(b.Entries) // the others see them too
 	for i := range b.Entries {
 		b.Entries[i].State = "cleared"
 	}

@@ -65,7 +65,7 @@ func TestALineThereOnItsWayToAStoreyWithoutAHeightIsNamed(t *testing.T) {
 				}
 			}
 		}
-		b, r := derive(t, files)
+		b, r := fresh(t, files)
 		lose(r.Geometry, c.lost)
 		found, err := check.Run(t.Context(), b, r, r.Geometry.InputHash)
 		if err != nil {

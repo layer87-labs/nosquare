@@ -187,7 +187,7 @@ func TestLayersThatDoNotAddUpAreNotUsed(t *testing.T) {
 }
 
 func TestWallLayersThatDoNotAddUpAreNotUsed(t *testing.T) {
-	b, r := houses.Example(t, "detached-house").Derive()
+	b, r := houses.Fresh(t, houses.Example(t, "detached-house"))
 	b.Heat = all(r.Geometry, always)
 	for _, m := range Materials(r.Geometry) {
 		b.Heat.Materials = append(b.Heat.Materials, building.Conductivity{Material: m, Conductivity: 0.5})

@@ -51,7 +51,7 @@ func TestBoardHints(t *testing.T) {
 		}, []string{"found_spot_off_wall found-1"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			b, r := houses.Example(t, "detached-house").Derive()
+			b, r := houses.Fresh(t, houses.Example(t, "detached-house"))
 			c.change(b)
 			findings, err := check.Run(context.Background(), b, r, r.Geometry.InputHash)
 			if err != nil {

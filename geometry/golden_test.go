@@ -41,7 +41,7 @@ func TestDerivedFilesAreReproducedByteByByte(t *testing.T) {
 			if testing.Short() && filepath.Base(dir) == "office" {
 				t.Skip("large")
 			}
-			_, r := houses.Open(t, dir).Derive()
+			_, r := houses.Fresh(t, houses.Open(t, dir))
 			for name, content := range map[string]any{"geometry.json": r.Geometry, "report.json": r.Report} {
 				got, err := canon.JSON(content)
 				if err != nil {

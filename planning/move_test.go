@@ -351,7 +351,7 @@ func TestChangeWhatStandsNextDoor(t *testing.T) {
 // Corners are rounded to the millimetre, which matters beside a side that is not parallel to an axis.
 func TestChangeWhatStandsBesideASlantedSide(t *testing.T) {
 	files := house(t)
-	b, g := derive(t, files)
+	b, g := fresh(t, files)
 	slant := func(p [2]float64) [2]float64 {
 		sin, cos := math.Sincos(17 * math.Pi / 180)
 		return [2]float64{math.Round((p[0]*cos-p[1]*sin)*10) / 10, math.Round((p[0]*sin+p[1]*cos)*10) / 10}
@@ -377,7 +377,7 @@ func TestChangeWhatStandsBesideASlantedSide(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			c, h := derive(t, made)
+			c, h := fresh(t, made)
 			turn(h.Geometry)
 			around := planning.List(c, h.Geometry, "en").Around
 			next := around[slices.IndexFunc(around, func(n planning.Next) bool { return n.ID == done.Created[0] })]

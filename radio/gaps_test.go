@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/radio"
 )
 
@@ -68,7 +69,8 @@ func unknown(t *testing.T, l *radio.Level, q radio.Question, g *geometry.Geometr
 }
 
 func TestAStoreyWithoutAHeightIsNotFree(t *testing.T) {
-	_, g := read(t, example(t, "terraced-house"))
+	_, r := houses.Fresh(t, houses.Example(t, "terraced-house"))
+	g := r.Geometry
 	g.Storeys[1].Elevation.Value = nil
 	l, q := from(t, g, "r-parlour", "s-attic")
 	c, err := l.Estimate(t.Context(), q)
@@ -147,7 +149,8 @@ func TestAnAtticWithoutARoofHasWalls(t *testing.T) {
 }
 
 func TestRoomsWithoutAWallBetweenThem(t *testing.T) {
-	_, g := read(t, example(t, "terraced-house"))
+	_, r := houses.Fresh(t, houses.Example(t, "terraced-house"))
+	g := r.Geometry
 	g.Walls = slices.DeleteFunc(g.Walls, func(w *geometry.Wall) bool { return w.ID == "w-parlour-corridor" })
 	g.Openings = slices.DeleteFunc(g.Openings, func(o *geometry.Opening) bool { return o.Wall == "w-parlour-corridor" })
 	l, q := from(t, g, "r-parlour", "s-ground")
@@ -164,7 +167,8 @@ func TestRoomsWithoutAWallBetweenThem(t *testing.T) {
 }
 
 func TestRoomsThatTouchAreOneSpaceAndTold(t *testing.T) {
-	_, g := read(t, example(t, "terraced-house"))
+	_, r := houses.Fresh(t, houses.Example(t, "terraced-house"))
+	g := r.Geometry
 	ring := func(x0, x1 float64) [][2]float64 { return [][2]float64{{x0, 0}, {x1, 0}, {x1, 4000}, {x0, 4000}} }
 	n := 0
 	for _, r := range g.Rooms {

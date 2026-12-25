@@ -3,39 +3,24 @@ package board
 import (
 	"bytes"
 	"fmt"
-	"io/fs"
-	"os"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/layer87-labs/nosquare/building"
-	"github.com/layer87-labs/nosquare/geometry"
-	"github.com/layer87-labs/nosquare/storage"
+	"github.com/layer87-labs/nosquare/internal/houses"
 )
 
 func detached(t *testing.T, lang string) *View {
 	t.Helper()
-	root := os.DirFS("../examples/detached-house")
-	files := map[string][]byte{}
-	err := fs.WalkDir(root, ".", func(path string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() {
-			return err
-		}
-		files[path], err = fs.ReadFile(root, path)
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, err := building.Load(t.Context(), storage.NewMemory(files), building.Limits{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	g, err := geometry.Derive(t.Context(), b, geometry.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	b, g := houses.Example(t, "detached-house").Derive()
+	return Of(b, g, lang)
+}
+
+// ownDetached is for a test that changes the box.
+func ownDetached(t *testing.T, lang string) *View {
+	t.Helper()
+	b, g := houses.Fresh(t, houses.Example(t, "detached-house"))
 	return Of(b, g, lang)
 }
 
@@ -84,7 +69,7 @@ func TestRating(t *testing.T) {
 func TestSheetOfAWideBox(t *testing.T) {
 	for _, modules := range []int{24, 36, 48, 72} {
 		for _, landscape := range []bool{false, true} {
-			v := detached(t, "de")
+			v := ownDetached(t, "de")
 			x := v.b.Boards[0]
 			x.Rows, x.Modules, x.Devices = 2, modules, nil
 			for _, other := range v.b.Boards[1:] {
@@ -111,7 +96,7 @@ func TestSheetOfAWideBox(t *testing.T) {
 // What the paper has to say: a second supply at both devices, all rooms behind a device that feeds a box, and another
 // version when a name on it changes.
 func TestSheetSays(t *testing.T) {
-	v := detached(t, "en")
+	v := ownDetached(t, "en")
 	f2, f3 := v.items["dev-f2"], v.items["dev-f3"]
 	if len(f2.AlsoFedBy) != 0 || len(f3.AlsoFedBy) != 0 {
 		t.Errorf("as it is: %q %q", f2.AlsoFedBy, f3.AlsoFedBy)
