@@ -1082,7 +1082,7 @@
   "planning.thing_tree": "einem Baum",
   "planning.says_planned_crosses_line": "{line} kreuzt {other}. Vor dem Bohren oder Graben danach suchen.",
   "planning.says_planned_near_line": "{line} kommt bis auf {mm} mm an {other} heran.",
-  "planning.says_planned_may_meet": "{line} kann {other} treffen. Diese führt zu einem Geschoss, dessen Höhe niemand kennt. Vor dem Bohren danach suchen oder messen, wie hoch das Geschoss liegt.",
+  "planning.says_planned_may_meet": "{line} kann {other} treffen. Eine der beiden führt zu einem Geschoss oder an einem vorbei, dessen Höhe niemand kennt. Vor dem Bohren danach suchen oder messen, wie hoch das Geschoss liegt.",
   "planning.says_planned_at_opening": "{line} läuft durch {other}.",
   "planning.says_planned_at_member": "{line} läuft durch {other}.",
   "planning.says_planned_under_tree": "{line} führt unter der Krone von {other} durch.",
