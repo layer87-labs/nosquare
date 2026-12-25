@@ -34,7 +34,7 @@ const (
 	// common enough that a large angle counts little more than a small one.
 	rightAngle = 0.5
 	confirmed  = 1e-12 // measured again with the same result: asked for only when all of them were
-	telling    = 8.0   // a slip is named when it is this much more likely than a value off by any amount
+	telling    = 11.0  // a slip is named when it is this much more likely than a value off by any amount
 	// reserve takes back what the guess is too sure of: real rooms are less regular than its assumptions. Found by
 	// internal/cmd/benchmark -repeat, so that the chance is the share in which the guess is right.
 	reserve = 0.6
