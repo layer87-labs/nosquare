@@ -12,6 +12,7 @@ import (
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/observation"
 	"github.com/layer87-labs/nosquare/planning"
 	"github.com/layer87-labs/nosquare/radio"
 	"github.com/layer87-labs/nosquare/storage"
@@ -191,5 +192,26 @@ func TestRadioDataLeavesTheHouseAsItIs(t *testing.T) {
 	}
 	if strip(before) != strip(after) {
 		t.Error("a measured signal changed the geometry")
+	}
+}
+
+// Up to 30 cm a device counts as hanging where it hung.
+func TestADeviceMayBeMeasuredALittleMoreExactly(t *testing.T) {
+	floor, sends := 3000.0, 20.0
+	height := 2000.0
+	at := func(dx, dz, power float64) string {
+		n := &geometry.Node{Storey: "s-a", Position: [3]float64{1000 + dx, 500, floor + height + dz}, Props: map[string]any{radio.PowerKey("wlan_5"): power, radio.MeantKey: radio.EIRP}}
+		s := &geometry.Storey{ID: "s-a"}
+		s.Elevation.Value = &floor
+		return radio.Changed(&geometry.Geometry{Storeys: []*geometry.Storey{s}}, n, "wlan_5",
+			&observation.Sender{Place: observation.Place{Storey: "s-a", X: 1000, Y: 500}, Height: &height, Radiated: &sends})
+	}
+	for _, x := range []struct {
+		dx, dz, power float64
+		want          string
+	}{{299, 0, 20, ""}, {-301, 0, 20, "moved"}, {0, 299, 20, ""}, {0, -301, 20, "moved"}, {0, 0, 20.5, "figures"}} {
+		if got := at(x.dx, x.dz, x.power); got != x.want {
+			t.Errorf("%v: %q", x, got)
+		}
 	}
 }

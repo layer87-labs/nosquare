@@ -86,14 +86,13 @@ func (e *editor) radio(r *Radio, done *Done) error {
 	if len(r.Measured)+len(r.Forget) > mostSignals {
 		return fault.New(fault.Limit, "measured", "at most %d at once", mostSignals)
 	}
-	stored := 0
-	for _, o := range e.b.Observations {
-		if o.Kind == observation.Signal {
-			stored++
+	if len(r.Measured) > 0 {
+		if err := room(e.b, len(r.Measured)); err != nil {
+			return err
 		}
 	}
-	if len(r.Measured) > 0 && stored+len(r.Measured) > radio.MaxMeasured {
-		return fault.New(fault.Limit, "measured", "more than %d measured values", radio.MaxMeasured)
+	if given && slices.ContainsFunc(r.Measured, func(s RadioSignal) bool { return s.Device == r.Device }) {
+		return errTogether(r.Device)
 	}
 	for _, s := range r.Measured {
 		if err := e.signal(s, done); err != nil {
@@ -203,8 +202,10 @@ func (e *editor) same(r *RadioData) error {
 	return nil
 }
 
-func (e *editor) nodes() (all []*geometry.Node) {
-	for _, s := range e.g.Systems {
+func (e *editor) nodes() []*geometry.Node { return nodesOf(e.g) }
+
+func nodesOf(g *geometry.Geometry) (all []*geometry.Node) {
+	for _, s := range g.Systems {
 		all = append(all, s.Nodes...)
 	}
 	return all
@@ -265,28 +266,7 @@ func (e *editor) radioLosses(losses []RadioLoss) error {
 
 // signal records a measured value as what it is: an observation with a place and the device that was received.
 func (e *editor) signal(s RadioSignal, done *Done) error {
-	n := e.b.Node(s.Device)
-	if n == nil || !radio.Sends(n.Type) {
-		return fault.New(fault.Ref, s.Device, "there is no such device that sends")
-	}
-	if n.State == building.Planned {
-		return fault.New(fault.Usage, s.Device, "a device that is only planned cannot be measured")
-	}
-	if _, ok := radio.BandOf(s.Band); !ok {
-		return fault.New(fault.Usage, "band", "give each band once: wlan_24, wlan_5, wlan_6 or thread")
-	}
-	if !(s.Signal >= -120 && s.Signal <= 0) {
-		return fault.New(fault.Usage, "signal", "a signal is a number in dBm between -120 and 0, such as -67")
-	}
-	if !(s.Height >= 0 && s.Height <= 5000) || !(math.Abs(s.X) < 1e7 && math.Abs(s.Y) < 1e7) {
-		return fault.New(fault.Usage, "", "a number is out of range")
-	}
-	if !slices.ContainsFunc(e.g.Rooms, func(r *geometry.Room) bool {
-		return r.Storey == s.Storey && r.State != building.Removed && r.Polygon.Contains([2]float64{s.X, s.Y})
-	}) {
-		return fault.New(fault.Usage, s.Storey, "this place is in no room")
-	}
-	sender, err := e.sender(s)
+	sender, err := heard(e.b, e.g, s)
 	if err != nil {
 		return err
 	}
@@ -301,22 +281,106 @@ func (e *editor) signal(s RadioSignal, done *Done) error {
 	return nil
 }
 
-// sender is where the device hung and what it sent with when it was measured. Once one of them has changed, the
-// measured signal says nothing about the device any more.
-func (e *editor) sender(s RadioSignal) (map[string]any, error) {
-	nodes := e.nodes()
+// Heard checks measured signals among rows that somebody wants to add, as strictly as those of a change of the plan,
+// and writes down in each where the device hangs and what it sends with. Nobody else can say that: a signal with a
+// sender of its own is refused. A row the format refuses anyway is left to it.
+func Heard(b *building.Building, g *geometry.Geometry, rows []*canon.Node) error {
+	devices, changed, count := map[string]bool{}, map[string]bool{}, 0
+	for _, row := range rows {
+		if text(row, "kind") != "signal" {
+			changed[text(row, "target")] = true
+			continue
+		}
+		var r struct {
+			Target, Param string
+			Value, Height *float64
+			Place         *observation.Place
+		}
+		if row.Get("sender") != nil {
+			return fault.New(fault.Usage, "sender", "leave sender out: it is filled in with where the device hangs and what it sends with now")
+		}
+		if err := row.Decode(&r); err != nil || r.Value == nil || r.Height == nil || r.Place == nil {
+			continue
+		}
+		sender, err := heard(b, g, RadioSignal{Device: r.Target, Band: r.Param, Storey: r.Place.Storey, X: r.Place.X, Y: r.Place.Y, Height: *r.Height, Signal: *r.Value})
+		if err != nil {
+			return err
+		}
+		node, err := canon.FromValue(sender)
+		if err != nil {
+			return err
+		}
+		row.Set("sender", node)
+		devices[r.Target] = true
+		count++
+	}
+	for id := range devices {
+		if changed[id] {
+			return errTogether(id)
+		}
+	}
+	if count == 0 {
+		return nil
+	}
+	return room(b, count)
+}
+
+// errTogether: what a device sent with when it was measured has to be known before the signal is.
+func errTogether(id string) error {
+	return fault.New(fault.Usage, id, "store the figures or the place of this device first, and its measured signals after that")
+}
+
+// room says whether so many more signals fit into the building.
+func room(b *building.Building, more int) error {
+	for _, o := range b.Observations {
+		if o.Kind == observation.Signal {
+			more++
+		}
+	}
+	if more > radio.MaxMeasured {
+		return fault.New(fault.Limit, "measured", "more than %d measured values", radio.MaxMeasured)
+	}
+	return nil
+}
+
+// heard says whether a signal can have been read off, and returns where its device hangs and what it sends with. Once
+// one of them has changed, the signal says nothing about the device any more.
+func heard(b *building.Building, g *geometry.Geometry, s RadioSignal) (sender map[string]any, err error) {
+	n := b.Node(s.Device)
+	if n == nil || !radio.Sends(n.Type) || n.State == building.Removed {
+		return nil, fault.New(fault.Ref, s.Device, "there is no such device that sends")
+	}
+	if n.State == building.Planned {
+		return nil, fault.New(fault.Usage, s.Device, "a device that is only planned cannot be measured")
+	}
+	if _, ok := radio.BandOf(s.Band); !ok {
+		return nil, fault.New(fault.Usage, "band", "give each band once: wlan_24, wlan_5, wlan_6 or thread")
+	}
+	if !(s.Signal >= -120 && s.Signal <= 0) {
+		return nil, fault.New(fault.Usage, "signal", "a signal is a number in dBm between -120 and 0, such as -67")
+	}
+	if !(s.Height >= 0 && s.Height <= 5000) || !(math.Abs(s.X) < 1e7 && math.Abs(s.Y) < 1e7) {
+		return nil, fault.New(fault.Usage, "", "a number is out of range")
+	}
+	if !slices.ContainsFunc(g.Rooms, func(r *geometry.Room) bool {
+		return r.Storey == s.Storey && r.State != building.Removed && r.Polygon.Contains([2]float64{s.X, s.Y})
+	}) {
+		return nil, fault.New(fault.Usage, s.Storey, "this place is in no room")
+	}
+	nodes := nodesOf(g)
 	i := slices.IndexFunc(nodes, func(n *geometry.Node) bool { return n.ID == s.Device })
 	if i < 0 || !nodes[i].Determined || nodes[i].Storey == "" {
 		return nil, fault.New(fault.Usage, s.Device, "where this device hangs is not known, so its signal says nothing")
 	}
-	at := nodes[i].Position
-	sender := map[string]any{"storey": nodes[i].Storey, "x": math.Round(at[0]), "y": math.Round(at[1])}
-	if floor := radio.FloorOf(e.g, nodes[i].Storey); floor != nil {
-		sender["height"] = math.Round(at[2] - *floor)
-	}
 	radiated, _, _ := radio.Radiated(nodes[i].Props)
-	if v, ok := radiated[s.Band]; ok {
-		sender["radiated"] = v
+	power, ok := radiated[s.Band]
+	if !ok {
+		return nil, fault.New(fault.Usage, s.Device, "enter first what this device sends with in this network; without it a measured signal says nothing")
+	}
+	at := nodes[i].Position
+	sender = map[string]any{"storey": nodes[i].Storey, "x": math.Round(at[0]), "y": math.Round(at[1]), "radiated": power}
+	if floor := radio.FloorOf(g, nodes[i].Storey); floor != nil {
+		sender["height"] = math.Round(at[2] - *floor)
 	}
 	return sender, nil
 }

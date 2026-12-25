@@ -20,7 +20,8 @@ const (
 	clearlyLess = 3.0    // dB: when typically this much less arrives than the map shows, that is said
 	clearlyMore = 10.0   // dB: from here on a wall is named
 	fitsWell    = 5.0    // dB: a value this close to the estimate speaks for all walls on its way
-	mostLeftOut = 150    // measured values up to which each one is foretold from the others
+	mostLeftOut = 150    // measured values up to which each place is foretold from all others
+	parts       = 30     // of the places, for more values: each part is foretold from the others
 )
 
 // Measured is a signal somebody has read off at a place.
@@ -68,6 +69,9 @@ type Calibration struct {
 	// the correction where each value was foretold from those at all other places.
 	Before, After         *float64
 	MostBefore, MostAfter *float64
+	// Dropped: a correction was found, but at places it does not know it is further off than the estimate without it. It is
+	// not applied; After and MostAfter say how far off it would be.
+	Dropped bool
 	// Less is how much less than the map shows typically arrives, when that is clearly so.
 	Less float64
 }
@@ -216,6 +220,11 @@ func (l *Level) Calibrate(ctx context.Context, q Question, measured []Measured) 
 		c.Before, c.MostBefore = &v, largest(before)
 	}
 	c.Offsets, c.Rest, c.Fits = l.fit(samples, q.Losses, members)
+	if c.Changed() {
+		if err := l.prove(ctx, c, q, samples, members); err != nil {
+			return nil, err
+		}
+	}
 	corrected := c.Correct(q)
 	extra := map[*sample]float64{}
 	var known []*sample
@@ -233,26 +242,56 @@ func (l *Level) Calibrate(ctx context.Context, q Question, measured []Measured) 
 		}
 	}
 	c.Odd = l.odd(samples, extra)
-	if c.Changed() && len(samples) <= mostLeftOut {
-		var foretold []*sample
-		var after []float64
-		for _, s := range samples {
-			if err := ctx.Err(); err != nil {
-				return nil, err
-			}
-			others := slices.DeleteFunc(slices.Clone(samples), func(o *sample) bool { return o.spot == s.spot })
-			left := &Calibration{}
-			left.Offsets, left.Rest, left.Fits = l.fit(others, q.Losses, members)
-			if v, ok := s.foretold(left.Correct(q)); ok {
-				foretold, after = append(foretold, s), append(after, math.Abs(tenth(v-s.signal)))
-			}
+	return c, nil
+}
+
+// prove foretells the values of each place from those at the others. When that is further off than without a correction,
+// the correction is taken back. Compared are only values for which both can be said.
+func (l *Level) prove(ctx context.Context, c *Calibration, q Question, samples []*sample, members map[string]int) error {
+	folds := 0
+	for _, s := range samples {
+		folds = max(folds, s.spot+1)
+	}
+	if len(samples) > mostLeftOut {
+		folds = min(folds, parts)
+	}
+	var foretold, both []*sample
+	var after, with, without []float64
+	for fold := range folds {
+		if err := ctx.Err(); err != nil {
+			return err
 		}
-		if len(after) > 0 {
-			v := typical(foretold, after)
-			c.After, c.MostAfter = &v, largest(after)
+		others := slices.DeleteFunc(slices.Clone(samples), func(o *sample) bool { return o.spot%folds == fold })
+		left := &Calibration{}
+		left.Offsets, left.Rest, left.Fits = l.fit(others, q.Losses, members)
+		corrected := left.Correct(q)
+		for _, s := range samples {
+			if s.spot%folds != fold {
+				continue
+			}
+			v, ok := s.foretold(corrected)
+			if !ok {
+				continue
+			}
+			off := math.Abs(tenth(v - s.signal))
+			foretold, after = append(foretold, s), append(after, off)
+			if plain := c.Values[s.index].Expected; plain != nil {
+				both, with, without = append(both, s), append(with, off), append(without, math.Abs(tenth(*plain-s.signal)))
+			}
 		}
 	}
-	return c, nil
+	if len(after) > 0 {
+		v := typical(foretold, after)
+		c.After, c.MostAfter = &v, largest(after)
+	}
+	differs := c.Rest != 0 || slices.ContainsFunc(c.Fits, func(f Fit) bool { return f.Entered == nil || f.Loss != *f.Entered })
+	for _, v := range c.Offsets {
+		differs = differs || v != 0
+	}
+	if differs && len(both) > 0 && typical(both, with) > typical(both, without) {
+		c.Dropped, c.Offsets, c.Rest, c.Fits = true, nil, 0, nil
+	}
+	return nil
 }
 
 func (s *sample) foretold(q Question) (float64, bool) {

@@ -39,6 +39,7 @@ type radioData struct {
 	Invented       bool        // the building is an example, and nobody shall take its values for real ones
 	Missing        []radioKind // what is not in the model
 	Unused         []radioSignal
+	AllUnused      int
 	Exists         bool // the device to enter is probably there already: it is the first one that sends
 	Range          string
 	Measurable     []solarSide // devices that are there
@@ -373,7 +374,7 @@ func radioView(language string, b store.Building, a *survey.RadioAnswer, args su
 				d.Same = append(d.Same, solarSide{Value: x.ID, Name: x.Name})
 			}
 		}
-		source(x.Source)
+		e.Source = source(x.Source)
 		if x.Radiated != nil {
 			e.Told = t("sends", "n", number(*x.Radiated))
 		}
@@ -439,7 +440,9 @@ func radioView(language string, b store.Building, a *survey.RadioAnswer, args su
 		if m.Before != nil {
 			d.Compared = append(d.Compared, t("before", "values", strconv.Itoa(m.Values), "n", whole(*m.Before), "most", whole(*m.MostBefore)))
 		}
-		if m.After != nil {
+		if m.Dropped {
+			d.Compared = append(d.Compared, t("dropped", "n", whole(*m.After)))
+		} else if m.After != nil {
 			d.Compared = append(d.Compared, t("after", "n", whole(*m.After), "most", whole(*m.MostAfter)))
 		}
 		if m.Less > 0 {
@@ -467,6 +470,7 @@ func radioView(language string, b store.Building, a *survey.RadioAnswer, args su
 		}
 		d.Signals = append(d.Signals, x)
 	}
+	d.AllUnused = a.AllUnused
 	for _, m := range a.Unused {
 		x := radioSignal{RadioMeasured: m, Told: number(m.Signal) + " dBm", Why: m.Why}
 		if names[m.Device] != "" {
@@ -576,6 +580,9 @@ func radioRequest(language string, form url.Values) (request planning.Request, m
 			return planning.RadioData{Same: same, Uplink: form.Get("uplink")}, nil
 		}
 		data := planning.RadioData{Meant: form.Get("power_is"), Uplink: form.Get("uplink"), Source: form.Get("source")}
+		if data.Source == i18n.T(language, "radio.invented_source") { // left as the page shows it
+			data.Source = inventedSource
+		}
 		for _, b := range radio.Bands() {
 			power, err := signed("power." + b.ID)
 			if err != nil {

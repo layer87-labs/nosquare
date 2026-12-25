@@ -412,7 +412,7 @@ How far WLAN and Thread reach is computed when somebody asks and stored nowhere,
 
 - **Devices** are nodes of the types `net:access_point`, `net:border_router` or `net:radio_node` (repeater, hub). Their figures are properties: `net.wlan_24_power` (dBm) and `net.wlan_24_gain` (dBi), the same for `wlan_5`, `wlan_6` and `thread`; `net.radio_power_is` (`conducted` or `eirp`; missing: not known); `net.radio_uplink` (`cable` or `radio`); `net.radio_source`, where the figures come from.
 - **Losses of walls** stand in `model/radio.yaml`, which is no input of the geometry. `barrier` is a kind of wall as the page and `radio_coverage` name it, or the id of a single wall or opening; `range` is `2.4`, `5` or `6` GHz.
-- **Measured signals** are observations of the kind `signal` in `observations/radio.jsonl`. When `sender` differs from what the model says now, the signal is left out of the map.
+- **Measured signals** are observations of the kind `signal` in `observations/radio.jsonl`. The server fills in `sender` when a signal is added. When it is missing, or differs from what the model says now, the signal is left out of the map.
 - **A device that is there** and was entered on the radio page stands in `model/systems/entered-net-ethernet.yaml` and has no `state`. Its id begins with `n-radio-`, and only such devices can be dropped again with `change_plan`.
 
 ```yaml

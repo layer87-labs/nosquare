@@ -72,6 +72,7 @@ type RadioAnswer struct {
 	Floor     *Floor          `json:"floor,omitempty"`
 	Points    []RadioMeasured `json:"points,omitempty"`         // for a page: measured on this storey
 	Unused    []RadioMeasured `json:"unused_signals,omitempty"` // measured signals of the whole building that count nowhere, with the reason
+	AllUnused int             `json:"unused_signals_count,omitempty"`
 }
 
 // RadioStorey is how far the devices of the whole building reach on one storey.
@@ -130,6 +131,7 @@ type RadioCompared struct {
 	After      *float64      `json:"difference_corrected,omitempty"` // each value foretold from those at other places
 	MostAfter  *float64      `json:"largest_difference_corrected,omitempty"`
 	Offsets    []RadioOffset `json:"offsets,omitempty"`            // by which devices are corrected from clear sight
+	Dropped    bool          `json:"correction_dropped,omitempty"` // the correction would fit worse, so it is not applied
 	Rest       float64       `json:"offset_others,omitempty"`      // dB for all other devices, never above zero
 	Less       float64       `json:"less_than_shown,omitempty"`    // dB by which typically less arrives than the map shows
 	Odd        []string      `json:"more_than_expected,omitempty"` // sentences
@@ -412,6 +414,8 @@ func (r *radioWork) signals(storey string, floor float64) (list []radio.Measured
 		switch radio.Changed(r.g, n, r.band.ID, o.Sender) {
 		case "moved":
 			return r.say("The device hangs somewhere else now. Measure again.")
+		case "unsaid":
+			return r.say("Nobody stored where the device hung and what it sent with at that time. Measure again.")
 		case "figures":
 			return r.say("The device has other figures now. Measure again.")
 		}
@@ -478,6 +482,7 @@ func (r *radioWork) answer(page bool) (*RadioAnswer, error) {
 	for i, o := range unused[:min(len(unused), mostUnused)] {
 		a.Unused = append(a.Unused, RadioMeasured{ID: o.ID, Device: o.Target.ID, X: o.Place.X, Y: o.Place.Y, Signal: o.Value.Number(), Date: o.Time, Why: why[i]})
 	}
+	a.AllUnused = len(unused)
 	fit := &radio.Calibration{}
 	if len(measured) > 0 {
 		if fit, err = there.Calibrate(r.ctx, q, measured); err != nil {
@@ -537,10 +542,6 @@ func (r *radioWork) answer(page bool) (*RadioAnswer, error) {
 	r.notes(a, l, cover, changed, len(unused))
 	if page {
 		a.Map = drawn(l, cover)
-		a.Map.Names = []string{}
-		for _, d := range l.Devices {
-			a.Map.Names = append(a.Map.Names, d.Name)
-		}
 		for _, f := range floors(r.b, r.g, r.lang, func(kind, category string) string { return r.typeName(kind) }) {
 			if f.ID == a.Storey {
 				f.Lines, f.Devices = []FloorLine{}, []FloorDevice{}
@@ -604,7 +605,7 @@ func (r *radioWork) describe(a *RadioAnswer, l *radio.Level, q radio.Question) {
 		case len(u.Unknown) > 0:
 			uplinks[l.Devices[u.Device].ID] = r.say("Whether it receives enough itself is not known.")
 		default:
-			uplinks[l.Devices[u.Device].ID] = r.say("It receives %s dBm from %s itself and passes on no more than that.", r.number(u.Signal, 0), l.Devices[u.From].Name)
+			uplinks[l.Devices[u.Device].ID] = r.say("It receives %s dBm from %s itself and passes on no more than that.", r.number(u.Signal, 0), harmlessText(l.Devices[u.From].Name))
 		}
 	}
 	add := func(d RadioDevice) {
@@ -778,7 +779,7 @@ func (r *radioWork) openingName(kind string) string {
 }
 
 func (r *radioWork) compared(l *radio.Level, q radio.Question, fit *radio.Calibration, n int) *RadioCompared {
-	c := &RadioCompared{Values: n, Before: fit.Before, MostBefore: fit.MostBefore, After: fit.After, MostAfter: fit.MostAfter, Rest: fit.Rest, Less: fit.Less}
+	c := &RadioCompared{Values: n, Before: fit.Before, MostBefore: fit.MostBefore, After: fit.After, MostAfter: fit.MostAfter, Rest: fit.Rest, Less: fit.Less, Dropped: fit.Dropped}
 	for _, d := range l.Devices {
 		if v := fit.Offsets[d.ID]; v != 0 {
 			c.Offsets = append(c.Offsets, RadioOffset{Device: d.ID, Name: harmlessText(d.Name), DB: v})
@@ -904,10 +905,12 @@ func (r *radioWork) notes(a *RadioAnswer, l *radio.Level, c *radio.Coverage, cha
 		add(r.say("A roof between a low and a high part of the building is not counted. A signal that goes through it is probably weaker."))
 	}
 	if unused > 0 {
-		add(r.say("%s measured signals do not count any more, for example because the device hangs somewhere else.", strconv.Itoa(unused)))
+		add(r.say("%s measured signals do not count, for example because the device hangs somewhere else now.", strconv.Itoa(unused)))
 	}
 	if a.Measured == nil {
 		add(r.say("Nothing has been measured yet, so nobody knows how well this fits."))
+	} else if a.Measured.Dropped {
+		add(r.say("The measured signals do not change the map: a correction from them would fit worse at other places."))
 	} else if !changed {
 		add(r.say("The measured signals do not change the map yet. That takes three at different places, behind the same kind of wall or in clear sight."))
 	}
@@ -969,7 +972,10 @@ func spread(c *radio.Coverage, room int) map[int]radio.Cell {
 }
 
 func drawn(l *radio.Level, c *radio.Coverage) *RadioMap {
-	m := &RadioMap{Step: c.Step, From: c.From, Cols: c.Cols, Rows: c.Rows, Runs: [][5]int{}, Rooms: make([][][]float64, len(l.Rooms))}
+	m := &RadioMap{Step: c.Step, From: c.From, Cols: c.Cols, Rows: c.Rows, Runs: [][5]int{}, Rooms: make([][][]float64, len(l.Rooms)), Names: []string{}}
+	for _, d := range l.Devices {
+		m.Names = append(m.Names, harmlessText(d.Name))
+	}
 	for room, x := range l.Rooms {
 		for _, p := range x.Ring {
 			m.Rooms[room] = append(m.Rooms[room], []float64{p[0], p[1]})

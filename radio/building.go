@@ -154,10 +154,10 @@ func FloorOf(g *geometry.Geometry, storey string) *float64 {
 }
 
 // Changed says why a signal no longer belongs to the device it was read off from: "moved" or "figures", or "" when it
-// does. A place that is a little more exact by now is the same place.
+// does; "unsaid" when nobody stored how the device was then. A place that is a little more exact by now is the same place.
 func Changed(g *geometry.Geometry, n *geometry.Node, band string, then *observation.Sender) string {
-	if then == nil {
-		return "" // written by somebody who did not say
+	if then == nil || then.Radiated == nil {
+		return "unsaid"
 	}
 	if n.Storey != then.Storey || math.Hypot(n.Position[0]-then.X, n.Position[1]-then.Y) > moved {
 		return "moved"
@@ -166,7 +166,7 @@ func Changed(g *geometry.Geometry, n *geometry.Node, band string, then *observat
 		return "moved"
 	}
 	radiated, _, _ := Radiated(n.Props)
-	if now, ok := radiated[band]; ok && then.Radiated != nil && math.Abs(now-*then.Radiated) > 0.05 {
+	if now, ok := radiated[band]; ok && math.Abs(now-*then.Radiated) > 0.05 {
 		return "figures"
 	}
 	return ""

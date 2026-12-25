@@ -64,9 +64,11 @@ Whoever knows no dB value of any wall starts here: enter the router where it han
 - From three places behind the same kind of wall on, this kind gets the loss that fits. Where you entered a value, it takes two walls of that kind if there are more. Your value stays in the file, and the page shows both. It gets smaller by 10 dB at most, and only for the devices you measured; it gets larger as far as the values say, up to 60 dB, for all.
 - When typically 3 dB or more less arrives than the map shows even so, the page says it.
 - Kinds that cannot be told apart, because every way passes both, are left as they are.
-- Behind the correction stands how far it is off at places it has not seen: every value is foretold from those at all other places.
+- Behind the correction stands how far it is off at places it has not seen: every value is foretold from those at all other places. With more than 150 values the places are split into 30 parts, and each part is foretold from the others.
+- When a correction is typically further off there than the estimate without it, it is not applied, and the page says so.
 - A single wall behind which 10 dB or more are missing is named. Measured at one place only, it asks for a second one. You decide whether the wall gets a value of its own.
-- Where the device hung and what it sent with is stored with every value. Once it hangs more than 30 cm away or has other figures, the value no longer counts, and the page says why. The same goes for a place that is in no room any more.
+- Where the device hangs and what it sends with is stored with every value, by the server and as the model has it at that moment. This holds for the browser, for AI clients and for the API; a value that brings its own `sender` is refused. So the figures of a device are stored first, and its values after that.
+- Once the device hangs more than 30 cm away or has other figures, the value no longer counts, and the page says why. The same goes for a place that is in no room any more, and for values from uploaded files that do not say how the device was then.
 - A repeater is compared with its own signal, not with what it passes on.
 
 The map without the correction is one tick away.

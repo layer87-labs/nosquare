@@ -411,8 +411,15 @@ func TestRadioDataIsStoredWithItsSource(t *testing.T) {
 	if p := props(id); p["net.wlan_6_gain"] != nil || p["net.radio_power_is"] != nil || p["net.radio_uplink"] != "radio" {
 		t.Errorf("%v", p)
 	}
+	sends := planning.RadioData{Bands: []planning.RadioBand{{Band: "wlan_5", Power: &power}}, Meant: "eirp", Source: "data sheet"}
 	signal := planning.RadioSignal{Device: "n-ap-ground", Band: "wlan_5", Storey: storey, X: x, Y: y, Height: 1000, Signal: -60}
-	files, done = apply(t, files, planning.Request{Radio: &planning.Radio{Measured: []planning.RadioSignal{signal, signal}}})
+	measured := planning.Request{Radio: &planning.Radio{Measured: []planning.RadioSignal{signal, signal}}}
+	refused(t, files, measured) // nobody has said what it sends with
+	figures := planning.Radio{Device: "n-ap-ground", RadioData: sends}
+	files, _ = apply(t, files, planning.Request{Radio: &figures})
+	figures.Measured = measured.Radio.Measured
+	refused(t, files, planning.Request{Radio: &figures}) // before or after the change?
+	files, done = apply(t, files, measured)
 	if len(done.Created) != 2 || done.Created[0] == done.Created[1] {
 		t.Fatal(done)
 	}
@@ -434,11 +441,11 @@ func TestRadioDataIsStoredWithItsSource(t *testing.T) {
 	loss := planning.RadioLoss{Barrier: "wall/x", Range: "5", DB: &db, Source: "data sheet"}
 	refused(t, files, planning.Request{Radio: &planning.Radio{Losses: []planning.RadioLoss{loss, loss}}})
 	i := slices.IndexFunc(b.Observations, func(o *observation.Observation) bool { return o.ID == done.Created[1] })
-	if s := b.Observations[i].Sender; s == nil || s.Storey == "" || s.Height == nil {
+	if s := b.Observations[i].Sender; s == nil || s.Storey == "" || s.Height == nil || s.Radiated == nil || *s.Radiated != 17 {
 		t.Errorf("where the device hung is not stored: %+v", s)
 	}
 	// a router that is there, as somebody says, and out again with its signals
-	files, there := apply(t, files, planning.Request{Device: &planning.Device{Type: "net:access_point", Exists: true, Place: place}})
+	files, there := apply(t, files, planning.Request{Device: &planning.Device{Type: "net:access_point", Exists: true, Place: place, RadioData: sends}})
 	signal.Device = there.Created[0]
 	files, _ = apply(t, files, planning.Request{Radio: &planning.Radio{Measured: []planning.RadioSignal{signal}}})
 	if b, _ = derive(t, files); b.Node(there.Created[0]).State == building.Planned {

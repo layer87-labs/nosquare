@@ -82,3 +82,41 @@ func TestPlanRadioByAnAI(t *testing.T) {
 		t.Error("a stranger's client reads the radio map")
 	}
 }
+
+// Signals an AI client has written down stop counting once the device has other figures.
+func TestRadioSignalsOfAnAIGetStale(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	house, _ := ada.create("house")
+	ai := ada.connect(true, house)
+	store := func(tool string, args map[string]any) {
+		t.Helper()
+		args["building_id"], args["base_version"] = house, hiddenField(t, ada.get("/buildings/"+house+"/radio"), "head")
+		if a := ai.must(tool, args); a["confirm"] != nil {
+			args["confirm"] = a["confirm"]
+			ai.must(tool, args)
+		}
+	}
+	power := func(v int) {
+		t.Helper()
+		store("change_plan", map[string]any{"radio": map[string]any{"device": "n-ap-ground", "power_is": "eirp", "radio_source": "invented", "bands": []any{map[string]any{"band": "wlan_5", "power": v}}}})
+	}
+	read := func() map[string]any {
+		t.Helper()
+		return ai.must("radio_coverage", map[string]any{"building_id": house, "storey": "s-ground", "band": "wlan_5"})["result"].(map[string]any)
+	}
+	power(20)
+	var rows []any
+	for _, at := range [][2]int{{6060, 5060}, {4900, 5060}, {7200, 5060}, {6060, 6200}, {6060, 3900}, {4900, 6200}} {
+		rows = append(rows, map[string]any{"kind": "signal", "target": "n-ap-ground", "param": "wlan_5", "value": -20, "place": map[string]any{"storey": "s-ground", "x": at[0], "y": at[1]}, "height": 1000})
+	}
+	store("add_observations", map[string]any{"session": "2026-12-25-a", "message": "signals", "observations": rows})
+	if a := read(); a["measured"] == nil || a["unused_signals"] != nil {
+		t.Fatalf("%v %v", a["measured"], a["unused_signals"])
+	}
+	power(-10)
+	if a := read(); a["measured"] != nil || len(a["unused_signals"].([]any)) != len(rows) {
+		t.Errorf("%v %v", a["measured"], a["unused_signals"])
+	}
+}

@@ -219,7 +219,7 @@ func TestTheRadioMapOfTheLargestExampleOpens(t *testing.T) {
 	}
 	ada.post("/language", "language", "de")
 	page := ada.get("/buildings/" + field(t, a, "building") + "/radio")
-	if !strings.Contains(page.Body, "sind erfunden") || !strings.Contains(page.Body, "für dieses Beispiel erfunden") || strings.Contains(page.Body, "dB (invented") {
+	if !strings.Contains(page.Body, "sind erfunden") || !strings.Contains(page.Body, "für dieses Beispiel erfunden") || strings.Contains(page.Body, "invented for this example") {
 		t.Errorf("not in the language of the page: %d", page.Status)
 	}
 }

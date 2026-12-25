@@ -35,3 +35,26 @@ func TestTheComparisonNamesTheLargestDifference(t *testing.T) {
 		}
 	}
 }
+
+// A correction that would make the map worse is said to be left out, and the number of signals that do not count is
+// the whole number, not that of the list.
+func TestWhatIsLeftOutIsSaid(t *testing.T) {
+	two, nine := 2.0, 9.0
+	a := &survey.RadioAnswer{Band: "wlan_5", AllUnused: 100, Unused: make([]survey.RadioMeasured, 50),
+		Measured: &survey.RadioCompared{Values: 7, Before: &two, MostBefore: &nine, After: &nine, MostAfter: &nine, Dropped: true}}
+	d := radioView("de", store.Building{}, a, survey.RadioArgs{}, false)
+	if text := strings.Join(d.Compared, "\n"); !strings.Contains(text, "typisch 9 dB daneben. Die Karte lässt sie weg.") || strings.Contains(text, "Mit der Korrektur") {
+		t.Error(text)
+	}
+	if d.AllUnused != 100 || len(d.Unused) != 50 {
+		t.Error(d.AllUnused, len(d.Unused))
+	}
+}
+
+// The source of the example is stored as it was, although the page shows it in its own language.
+func TestTheSourceOfTheExampleStays(t *testing.T) {
+	r, _, err := radioRequest("de", url.Values{"do": {"figures"}, "id": {"n-a"}, "source": {"für dieses Beispiel erfunden"}, "power.wlan_5": {"20"}})
+	if err != nil || r.Radio.Source != inventedSource {
+		t.Errorf("%v %v", r.Radio, err)
+	}
+}

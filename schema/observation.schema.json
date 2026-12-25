@@ -217,7 +217,7 @@
           "description": "dBm in this band, with the gain of the antenna"
         }
       },
-      "description": "signal: where the device hung that was measured, and what it sent with. When the model says something else now, the signal is left out of the radio map"
+      "description": "signal: where the device hung that was measured, and what it sent with. The server fills it in; leave it out when you add observations. When it is missing or the model says something else now, the signal is left out of the radio map"
     },
     "along": {
       "type": "number",

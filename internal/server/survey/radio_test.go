@@ -189,13 +189,70 @@ func TestSignalsOfADeviceThatChangedDoNotCount(t *testing.T) {
 	}
 }
 
+// Signals that come as rows, from an AI client or over the API, say with which device they were read off only through
+// the server. So they stop counting like all others once it hangs somewhere else or has other figures.
+func TestSignalsAsRowsKnowTheirDevice(t *testing.T) {
+	p := pool(usual())
+	files, id := entered(t, p)
+	delete(files, "observations/radio.jsonl")
+	row := func(more string, x int) string {
+		return fmt.Sprintf(`{"kind":"signal","target":%q,"param":"wlan_5","value":-30,"place":{"storey":"s-ground","x":%d,"y":2500},"height":1000%s}`, id, x, more)
+	}
+	rows := "[" + row("", 2000) + "," + row("", 3500) + "," + row("", 5000) + "]"
+	byTool := func(rows string) (*Result, error) {
+		return p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolAdd, Args: []byte(`{"session":"2026-12-24-a","observations":` + rows + `}`), Language: "en", By: "Ada", Time: "2026-12-24T10:00:00+00:00", Confirmed: true}})
+	}
+	byAPI := func(rows string) (*Result, error) {
+		return p.Derive(t.Context(), "ada", Input{Files: files, Add: &Addition{Session: "2026-12-24-a", Rows: []byte(rows), By: "Ada", Time: "2026-12-24T10:00:00+00:00", Geometry: gzipped([]byte(`{"points":[]}`))}})
+	}
+	show := `{"storey":"s-ground","band":"wlan_5"}`
+	for name, add := range map[string]func(string) (*Result, error){"tool": byTool, "api": byAPI} {
+		r, err := add(rows)
+		if err != nil {
+			t.Fatal(name, err)
+		}
+		if a := reach(t, p, r.Files, show); a.Measured == nil || a.Measured.Values != 3 || len(a.Unused) != 0 {
+			t.Fatalf("%s: %+v %v", name, a.Measured, why(a))
+		}
+		other := changed(t, p, r.Files, `{"radio":{"device":"`+id+`","radio_source":"invented","power_is":"eirp","bands":[{"band":"wlan_5","power":-10}]}}`)
+		if a := reach(t, p, other, show); a.Measured != nil || len(a.Unused) != 3 || !strings.Contains(why(a)[0], "other figures") {
+			t.Errorf("%s, other figures: %+v %v", name, a.Measured, why(a))
+		}
+		moved := maps.Clone(r.Files)
+		moved["observations/planning.jsonl"] = regexp.MustCompile(`"along": ?[0-9.]+`).ReplaceAll(moved["observations/planning.jsonl"], []byte(`"along": 900`))
+		if a := reach(t, p, moved, show); a.Measured != nil || len(a.Unused) != 3 || !strings.Contains(why(a)[0], "somewhere else") {
+			t.Errorf("%s, moved: %+v %v", name, a.Measured, why(a))
+		}
+		for what, bad := range map[string]string{
+			"outside every room":          row("", 900000),
+			"a sender of its own":         row(`,"sender":{"storey":"s-nowhere","x":1,"y":1}`, 2000),
+			"with new figures":            row("", 2000) + fmt.Sprintf(`,{"kind":"property","target":%q,"param":"net.wlan_5_power","value":-10,"source":"statement"}`, id),
+			"a storey that is not there":  strings.Replace(row("", 2000), "s-ground", "s-nowhere", 1),
+			"a device that does not send": strings.Replace(row("", 2000), id, "r-hall", 1),
+		} {
+			if _, err := add("[" + bad + "]"); err == nil {
+				t.Errorf("%s: %s is taken", name, what)
+			}
+		}
+	}
+	// a file nobody has looked at
+	files["observations/2026-12-24-b.jsonl"] = []byte(strings.Replace(row("", 2000), "{", `{"id":"o-file-1","source":"survey",`, 1) + "\n")
+	if a := reach(t, p, files, show); a.Measured != nil || len(a.Unused) != 1 || !strings.Contains(why(a)[0], "Nobody stored where the device hung") {
+		t.Errorf("without a sender: %+v %v", a.Measured, why(a))
+	}
+}
+
 // Threat: a building that was uploaded with far too many or senseless signals locks its page.
 func TestAnUploadWithManySignalsOpens(t *testing.T) {
 	p := pool(usual())
 	files, id := entered(t, p)
 	name := "observations/radio.jsonl"
+	sender := regexp.MustCompile(`"sender": ?\{[^}]*\}`).FindString(string(files[name]))
+	if sender == "" {
+		t.Fatalf("%s", files[name])
+	}
 	line := func(i int, storey string, x int) string {
-		return fmt.Sprintf(`{"id":"o-many-%d","kind":"signal","target":%q,"param":"wlan_5","value":-50,"place":{"storey":%q,"x":%d,"y":2500},"height":1000,"source":"survey"}`+"\n", i, id, storey, x)
+		return fmt.Sprintf(`{`+sender+`,"id":"o-many-%d","kind":"signal","target":%q,"param":"wlan_5","value":-50,"place":{"storey":%q,"x":%d,"y":2500},"height":1000,"source":"survey"}`+"\n", i, id, storey, x)
 	}
 	var all strings.Builder
 	all.WriteString(line(9001, "s-ground", 900000))
@@ -206,6 +263,9 @@ func TestAnUploadWithManySignalsOpens(t *testing.T) {
 	a := reach(t, p, files, `{"storey":"s-ground","band":"wlan_5"}`)
 	if a.Measured == nil || a.Measured.Values != 500 || a.Shares == nil {
 		t.Fatalf("%+v", a.Measured)
+	}
+	if a.AllUnused != 104 || !strings.Contains(strings.Join(a.Notes, " "), "104 measured signals do not count") {
+		t.Errorf("%d are said not to count: %v", a.AllUnused, a.Notes)
 	}
 	if reasons := why(a); len(reasons) != 50 || !strings.Contains(reasons[0], "in no room") || !strings.Contains(reasons[1], "more than 500") {
 		t.Errorf("%v", reasons)
@@ -253,6 +313,15 @@ func TestPropertiesOfADeviceAreHarmless(t *testing.T) {
 	a := &RadioAnswer{}
 	band, _ := radio.BandOf("wlan_5")
 	r.describe(a, &radio.Level{}, radio.Question{Band: band})
+	named := &radio.Level{Devices: []radio.Device{{ID: "n-b", Name: long, At: radio.Place{0, 0, 1000}, Radiated: map[string]float64{"wlan_5": 20}},
+		{ID: "n-a", Name: long, At: radio.Place{2000, 0, 1000}, Repeats: true, Radiated: map[string]float64{"wlan_5": 20}}}}
+	r.describe(a, named, radio.Question{Band: band})
+	if d := a.Devices[1]; !strings.Contains(d.Receives, harmlessText(long)) || strings.Contains(d.Receives, long) {
+		t.Errorf("the name of another device: %.300s", d.Receives)
+	}
+	if m := drawn(named, &radio.Coverage{}); len(m.Names) != 2 || m.Names[0] != harmlessText(long) {
+		t.Error("the names for the map are as somebody else wrote them")
+	}
 	if d := a.Devices[0]; d.Uplink != harmlessText(long) || d.Meant != harmlessText(long) || d.Source != harmlessText(long) || d.Uplink == long {
 		t.Errorf("%d letters", len(d.Uplink))
 	}

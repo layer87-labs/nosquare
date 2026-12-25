@@ -214,3 +214,38 @@ func TestValuesThatTakeNoPartSayWhy(t *testing.T) {
 		t.Errorf("%+v", c.Values)
 	}
 }
+
+// A correction that is further off at places it does not know than the estimate without it makes the map worse.
+func TestACorrectionThatFitsWorseIsDropped(t *testing.T) {
+	l := corridor("wall/light", "wall/light")
+	entered := map[string]float64{"wall/light": 4}
+	m := readings(t, l, entered, 0, [2]float64{1000, 1000}, [2]float64{4000, 1000}, [2]float64{4000, 4000},
+		[2]float64{6000, 1000}, [2]float64{7500, 2500}, [2]float64{8500, 4000}, [2]float64{11000, 2000})
+	m[4].Signal -= 20
+	m[6].Signal -= 52
+	c := calibrated(t, l, entered, m)
+	if !c.Dropped || c.Changed() || c.After == nil || *c.After <= *c.Before {
+		t.Fatalf("%+v", c)
+	}
+	if got := c.Correct(Question{Losses: entered}).Losses["wall/light"]; got != 4 {
+		t.Errorf("the map takes %v dB", got)
+	}
+	if *c.Values[4].Adjusted != *c.Values[4].Expected {
+		t.Error("the values are compared with a map nobody sees")
+	}
+}
+
+// Many values are examined too, in fewer steps.
+func TestManyValuesAreExaminedToo(t *testing.T) {
+	l := corridor("wall/light", "wall/light")
+	entered := map[string]float64{"wall/light": 4}
+	var places [][2]float64
+	for i := range mostLeftOut + 10 {
+		places = append(places, [2]float64{500 + float64(i%4)*1100, 500 + float64(i/4%4)*1100})
+	}
+	c := calibrated(t, l, entered, readings(t, l, entered, -6, places...))
+	if c.After == nil || c.Dropped {
+		t.Fatalf("%+v", c)
+	}
+	near(t, "after", *c.After, 0, 0.11)
+}
