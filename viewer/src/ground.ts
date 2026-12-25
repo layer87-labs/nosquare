@@ -22,6 +22,10 @@ export interface Buried {
   found?: boolean;
   /** Only a part of it has a place: this one. The rest may lie anywhere. */
   partly?: boolean;
+  /** A wall or bank lies between the place and it: its depth counts from the ground above it. */
+  behindStep?: boolean;
+  /** Its depth is unknown because the ground does not run straight there, or nobody can tell. */
+  step?: boolean;
   /** A trench in which no line is recorded. */
   empty?: boolean;
 }
@@ -57,6 +61,7 @@ export function runsOf(s: Segment): { outside: boolean; line: P3[] }[] {
  */
 export function closest(model: Model, s: Line, at: ArrayLike<number>, within = Infinity): Buried | null {
   let best: Buried | null = null;
+  let on: P2 = [at[0], at[1]];
   for (let i = 0; i + 1 < s.polyline.length; i++) {
     if (!outsideLeg(s, i)) continue;
     const [a, b] = [s.polyline[i], s.polyline[i + 1]];
@@ -70,18 +75,37 @@ export function closest(model: Model, s: Line, at: ArrayLike<number>, within = I
     if (distance - 2 * sigma > within) continue;
     const same = length < 1;
     const one = p ?? q!;
-    const known = p && q ? p.depth !== null && q.depth !== null : same && one.depth !== null;
+    // Behind a wall or bank the ground is at another height: only at the points themselves a depth is known.
+    const step = !!p?.step_after && t > 0 && t < 1;
+    const known = p && q ? p.depth !== null && q.depth !== null && !step : same && one.depth !== null;
     if (best && (distance > best.distance || (distance === best.distance && !(known && best.depth === null)))) continue;
+    on = [a[0] + dx * t, a[1] + dy * t];
     const between = (x: number, y: number) => x + (y - x) * t;
     best = {
       id: s.id, distance, sigma,
       depth: !known ? null : p && q ? between(p.depth!, q.depth!) : one.depth,
       depthSigma: !known ? null : Math.max(p?.depth_sigma ?? 0, q?.depth_sigma ?? 0) || null,
       source: known ? (weaker(p?.depth_provenance, q?.depth_provenance) ?? 'assumed') : null,
+      ...(step && p.depth !== null && q?.depth != null ? { step } : {}),
       certain: model.placed(p?.point) && model.placed(q?.point), state: s.state,
     };
   }
+  if (best && best.depth !== null && behindStep(model.geo.site, at, on)) best.behindStep = true;
   return best;
+}
+
+/** A line lies between two places, or touches the way from one to the other. */
+function between(p: ArrayLike<number>, q: ArrayLike<number>, line: P3[]): boolean {
+  const side = (a: ArrayLike<number>, b: ArrayLike<number>, c: ArrayLike<number>) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 1) return false;
+  return line.some((b, i) => i > 0 && side(line[i - 1], b, p) * side(line[i - 1], b, q) <= 0 && side(p, q, line[i - 1]) * side(p, q, b) <= 0 && side(p, q, line[i - 1]) !== side(p, q, b));
+}
+
+/** The ground may be higher or lower there: a garden wall or bank lies in between, and nobody said that it stands on level ground. */
+function behindStep(site: Site | null | undefined, at: ArrayLike<number>, on: P2): boolean {
+  const walls = (site?.barriers ?? []).filter((b) => b.state !== 'planned' && (b.foot || (b.type === 'site:garden_wall' && !b.props?.['site.level'])));
+  const banks = (site?.banks ?? []).filter((b) => b.state !== 'planned');
+  return [...walls.flatMap((b) => [b.closed ? [...b.line, b.line[0]] : b.line, b.foot ?? []]), ...banks.flatMap((b) => [b.top, b.foot])].some((line) => between(at, on, line));
 }
 
 /** A single point as a line. */
@@ -99,7 +123,7 @@ export function around(model: Model, at: ArrayLike<number>, within = AROUND): Bu
       if (!n.ground || n.state === 'removed' || !underground(n)) continue;
       // To its corners, however it is turned: rather a little too near than too far.
       const distance = Math.max(0, Math.hypot(n.position[0] - at[0], n.position[1] - at[1]) - Math.hypot(n.size[0] ?? 0, n.size[1] ?? 0) / 2);
-      if (distance - 2 * n.ground.sigma <= within) found.push({ id: n.id, distance, depth: n.ground.depth, depthSigma: n.ground.depth_sigma ?? null, source: n.ground.depth === null ? null : (weaker(n.ground.depth_provenance) ?? 'assumed'),
+      if (distance - 2 * n.ground.sigma <= within) found.push({ id: n.id, distance, ...(n.ground.depth !== null && behindStep(model.geo.site, at, [n.position[0], n.position[1]]) ? { behindStep: true } : {}), depth: n.ground.depth, depthSigma: n.ground.depth_sigma ?? null, source: n.ground.depth === null ? null : (weaker(n.ground.depth_provenance) ?? 'assumed'),
         sigma: n.ground.sigma, certain: model.placed(n.ground.point), state: n.state });
     }
   }
@@ -144,7 +168,7 @@ export const covered = (n: Node) => !!n.ground && n.position[2] + (n.size[2] ?? 
 export function depthRange(ground: (Ground | null)[]): { min: number; max: number; gaps: boolean; onSite: boolean } | null {
   const points = ground.filter((g): g is Ground => g !== null);
   const known = points.map((g) => g.depth).filter((d): d is number => d !== null);
-  return known.length ? { min: Math.min(...known), max: Math.max(...known), gaps: known.length < points.length, onSite: points.every((g) => g.depth === null || onSite(g.depth_provenance)) } : null;
+  return known.length ? { min: Math.min(...known), max: Math.max(...known), gaps: known.length < points.length || points.some((g) => g.step_after), onSite: points.every((g) => g.depth === null || onSite(g.depth_provenance)) } : null;
 }
 
 /** Where a line of sight meets the terrain first, all in mm; null beside the plot and below the house. */
@@ -179,4 +203,15 @@ export function terrainAt(site: Site, at: P2): number | null {
     }
   }
   return null;
+}
+
+/** Height of the ground at a corner of the house: that of the closest corner of the terrain, null when none is near. */
+export function groundBeside(site: Site, at: ArrayLike<number>): number | null {
+  let best: number | null = null;
+  let distance = 50;
+  for (const p of site.terrain.facets.flat()) {
+    const away = Math.hypot(p[0] - at[0], p[1] - at[1]);
+    if (away < distance) [best, distance] = [p[2], away];
+  }
+  return best;
 }

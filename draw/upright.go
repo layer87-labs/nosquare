@@ -17,6 +17,8 @@ type standing struct {
 	m      *Model
 	frame  frame
 	ground *float64
+	toCome bool // a planned surface is drawn
+	hung   bool // the ground lies deeper than the walls that are recorded
 }
 
 func (m *Model) newStanding(f frame, scale float64) standing {
@@ -378,6 +380,9 @@ func (v *standing) levelMark(s, z float64, value string) {
 	v.ring(style, white, p2{x, z}, p2{x - r*0.9, z + r*1.3}, p2{x + r*0.9, z + r*1.3})
 	text := v.letter(p2{x + v.mm(2.4), z + v.mm(0.8)}, value, 0, style)
 	text.Align, text.Base = Left, true
+	if v.m.around { // the ground may rise behind it
+		v.add(text.halo())
+	}
 	v.text(text)
 }
 

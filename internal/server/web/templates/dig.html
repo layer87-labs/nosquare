@@ -1,16 +1,16 @@
 {{define "head"}}{{if .Asset "viewer.js"}}<script type="module" src="{{.Asset "viewer.js"}}"></script>{{end}}{{end}}
-{{define "main"}}{{$b := .Data.Building}}{{$viewer := .Asset "viewer.js"}}<div class="page">
+{{define "main"}}{{$b := .Data.Building}}{{$viewer := .Asset "viewer.js"}}{{$tap := and $viewer (not .Data.NoTerrain)}}<div class="page">
 <div class="head"><div><h1>{{.T "dig.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a></p></div></div>
 {{if not .Data.Site}}<section class="card"><p>{{.T "dig.no_site"}}</p><p class="muted">{{.T "dig.no_site_next"}}</p><p><a class="btn" href="/buildings/{{$b.ID}}/sheets#outside">{{.T "sheets.outside"}}</a></p></section>{{else}}<div class="counted">
-{{if $viewer}}<div class="stage"><nosquare-viewer src="{{.Data.Source}}" lang="{{.Language}}" view="{{.Data.View}}" place="{{.Data.Marked}}" embed full-href="/buildings/{{$b.ID}}/view"></nosquare-viewer></div>{{end}}
+{{if $viewer}}<div class="stage"><nosquare-viewer src="{{.Data.Source}}" lang="{{.Language}}" view="{{.Data.View}}"{{if or $tap .Data.Marked}} place="{{.Data.Marked}}"{{end}} embed full-href="/buildings/{{$b.ID}}/view"></nosquare-viewer></div>{{end}}
 <div class="pile">
 <section class="card" id="where"><h2>{{.T "dig.where"}}</h2>
-  {{if $viewer}}<form method="get" action="/buildings/{{$b.ID}}/dig#answer" class="stack" data-tapped data-busy="{{.T "dig.looking"}}">
+  {{if $tap}}<form method="get" action="/buildings/{{$b.ID}}/dig#answer" class="stack" data-tapped data-busy="{{.T "dig.looking"}}">
     <p class="hint">{{.T "dig.tap"}}</p>
     <input type="hidden" name="at" value="{{.Data.At}}"><input type="hidden" name="within" value="{{.Data.Within}}">
     <div class="pair"><button class="btn primary" disabled>{{.T "dig.here"}}</button></div>
-  </form>{{end}}
-  <details class="choice"{{if or (not $viewer) .Data.Listed}} open{{end}}><summary>{{.T "dig.otherwise"}}</summary>
+  </form>{{else if $viewer}}<p class="hint">{{.T "dig.no_terrain"}}</p>{{end}}
+  <details class="choice"{{if or (not $tap) .Data.Listed}} open{{end}}><summary>{{.T "dig.otherwise"}}</summary>
   <form method="get" action="/buildings/{{$b.ID}}/dig#answer" class="stack">
     <label>{{.T "dig.point"}} <select name="point"><option value="">{{.T "dig.by_distances"}}</option>{{range .Data.Points}}<option value="{{.ID}}"{{if $.Data.Point}}{{if or (eq .ID $.Data.Point) (eq .Label $.Data.Point)}} selected{{end}}{{end}}>{{if .Corner}}{{$.T "dig.corner" "name" .Label}}{{else}}{{.Label}}{{end}}</option>{{end}}</select></label>
     <fieldset><legend>{{.T "dig.distances"}}</legend>{{range .Data.From}}{{$from := .Point}}<div class="tape">
@@ -18,7 +18,7 @@
       <input name="distance" value="{{.Distance}}" inputmode="decimal" maxlength="12" aria-label="{{$.T "dig.distance"}}" autocomplete="off"><span>m</span></div>{{end}}</fieldset>
     <p class="hint">{{.T "dig.distances_hint"}}</p>
     <label>{{.T "dig.within"}} <input name="within" value="{{.Data.Within}}" inputmode="decimal" maxlength="12" autocomplete="off"></label>
-    <div class="pair"><button class="btn{{if not $viewer}} primary{{end}}">{{.T "dig.ask"}}</button></div>
+    <div class="pair"><button class="btn{{if not $tap}} primary{{end}}">{{.T "dig.ask"}}</button></div>
   </form></details>
 </section>
 {{with .Data.Here}}<section class="card" id="answer"><h2>{{$.T "dig.answer" "within" ($.Metres .Within)}}</h2>

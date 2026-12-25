@@ -1,0 +1,40 @@
+plot: {id: "plot-1", name: "Slope", boundary: [p-s1, p-s2, p-s3, p-s4]}
+points:
+  - {id: "p-s1", kind: "boundary_stone", label: "S1"}
+  - {id: "p-s2", kind: "boundary_stone", label: "S2"}
+  - {id: "p-s3", kind: "boundary_stone", label: "S3"}
+  - {id: "p-s4", kind: "boundary_stone", label: "S4"}
+  - {id: "p-e1", kind: "site", label: "E1"}
+  - {id: "p-e2", kind: "site", label: "E2"}
+  - {id: "p-e3", kind: "site", label: "E3"}
+  - {id: "p-e4", kind: "site", label: "E4"}
+  - {id: "p-m1", kind: "site", label: "M1"}
+  - {id: "p-m2", kind: "site", label: "M2"}
+  - {id: "p-m3", kind: "site", label: "M3"}
+  - {id: "p-m4", kind: "site", label: "M4"}
+  - {id: "p-b1", kind: "site", label: "B1"}
+  - {id: "p-b2", kind: "site", label: "B2"}
+  - {id: "p-b3", kind: "site", label: "B3"}
+  - {id: "p-b4", kind: "site", label: "B4"}
+  - {id: "p-t1", kind: "site", label: "T1"}
+  - {id: "p-t2", kind: "site", label: "T2"}
+  - {id: "p-t3", kind: "site", label: "T3"}
+  - {id: "p-t4", kind: "site", label: "T4"}
+  - {id: "p-r1", kind: "site", label: "R1"}
+  - {id: "p-r2", kind: "site", label: "R2"}
+  - {id: "p-r3", kind: "site", label: "R3"}
+  - {id: "p-r4", kind: "site", label: "R4"}
+  - {id: "p-d1", kind: "site", label: "D1"}
+  - {id: "p-d2", kind: "site", label: "D2"}
+  - {id: "p-d3", kind: "site", label: "D3"}
+  - {id: "p-c1", kind: "site", label: "C1"}
+  - {id: "p-c2", kind: "site", label: "C2"}
+  - {id: "p-w1", kind: "site", label: "W1"}
+  - {id: "p-w2", kind: "site", label: "W2"}
+elements:
+  - {id: "e-drive", type: "site:driveway", outline: [p-e1, p-e2, p-e3, p-e4], name: "Driveway"}
+  - {id: "e-lawn", type: "site:lawn", outline: [p-r1, p-r2, p-r3, p-r4], name: "Lower lawn"}
+  - {id: "e-wall", type: "site:garden_wall", line: [p-m4, p-m3], name: "Garden wall", foot: [p-m1, p-m2]}
+  - {id: "e-bank", type: "site:bank", line: [p-b4, p-b3], name: "Bank", foot: [p-b1, p-b2]}
+  - {id: "e-steps", type: "site:steps", outline: [p-t1, p-t2, p-t3, p-t4], name: "Steps", props: {site.steps: 15}}
+  - {id: "e-trench", type: "site:trench", line: [p-d1, p-d2, p-d3], name: "Drain trench"}

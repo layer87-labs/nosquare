@@ -148,7 +148,7 @@ func (j *job) writeBoard(ctx context.Context, now *state, args BoardWriteArgs) (
 	if err := j.Limits.weigh(files); err != nil {
 		return nil, none, err
 	}
-	after, err := j.open(ctx, files)
+	after, err := j.replace(ctx, now, files)
 	if err != nil {
 		return nil, none, err
 	}

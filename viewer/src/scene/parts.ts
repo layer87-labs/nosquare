@@ -5,7 +5,7 @@ import { openingParts } from '../geometry/opening.ts';
 import { dashes, pushGutter, pushTube } from '../geometry/tube.ts';
 import { foundShape, pieces } from './found.ts';
 import { type Entity, inGarden, inRing, type Model } from '../model.ts';
-import { runsOf, terrainAt } from '../ground.ts';
+import { groundBeside, runsOf, terrainAt } from '../ground.ts';
 import { GUTTER, RAIN_PIPE } from '../water.ts';
 import type { PartInput, Role } from './batch.ts';
 import { BELOW_FLOOR, Covered } from './covered.ts';
@@ -521,7 +521,7 @@ export function buildParts(model: Model): PartInput[] {
     const whole = entity(site.id);
     const terrain = emptyMesh();
     for (const f of site.terrain.facets) pushRing(terrain, f);
-    parts.push({ entity: whole, role: 'ground', color: 'terrain', mesh: terrain, edges: site.boundary ? ringEdges(shift(site.boundary.ring, 25)) : [], dashed: !!site.boundary && !site.boundary.determined, ...outside });
+    parts.push({ entity: whole, role: 'ground', color: 'terrain', mesh: terrain, edges: site.boundary ? ringEdges(shift(site.boundary.edge ?? site.boundary.ring, 25)) : [], dashed: !!site.boundary && !site.boundary.determined, ...outside });
 
     // Where the house stands, for the plot shown alone.
     const ground = geo.building.ground?.value ?? 0;
@@ -530,13 +530,31 @@ export function buildParts(model: Model): PartInput[] {
     const print = emptyMesh();
     for (const r of plan) pushRing(print, r);
     parts.push({ entity: whole, role: 'footprint', color: 'concrete', mesh: print, edges: plan.flatMap(ringEdges), ...outside });
+    // Where the ground lies deeper than the walls that are recorded, nobody knows what the wall looks like: dashed.
+    const below = emptyMesh();
+    const edges: [P3, P3][] = [];
+    const bottom = storey ? Math.min(...geo.slabs.filter((s) => s.storey === storey.id).flatMap((s) => s.solids.flatMap((x) => x.bottom.map((p) => p[2])))) : Infinity;
+    for (const r of Number.isFinite(bottom) ? plan : []) {
+      const deep = r.map((p) => groundBeside(site, p));
+      r.forEach((p, i) => {
+        const j = (i + 1) % r.length;
+        const [q, a, b] = [r[j], deep[i], deep[j]];
+        if (a === null || b === null || (a > bottom - 20 && b > bottom - 20)) return;
+        const [low, low2] = [Math.min(a, bottom), Math.min(b, bottom)];
+        const foot: P3[] = [[p[0], p[1], low], [q[0], q[1], low2], [q[0], q[1], bottom], [p[0], p[1], bottom]];
+        pushRing(below, foot);
+        edges.push([foot[0], foot[1]], [foot[0], foot[3]]);
+      });
+    }
+    if (edges.length) parts.push({ entity: whole, role: 'ground', color: 'concrete', mesh: below, edges, dashed: true, ...outside });
 
     for (const a of site.areas) {
       const e = entity(a.id);
       const mesh = emptyMesh();
       for (const f of a.facets) pushRing(mesh, shift(f, 15)); // clear of the terrain
       parts.push({ entity: e, role: 'area', color: typeColor(a.type), mesh, edges: ringEdges(shift(a.ring, 20)), dashed: dashedOf(e), ...outside });
-      if (!a.marks) continue;
+      if (a.solids?.length) solidsPart(e, 'object', typeColor(a.type), a.solids, a.solids.map(() => 0), outside);
+      if (!a.marks || a.solids?.length) continue;
       const paint = emptyMesh();
       for (const [p, q] of a.marks) pushStrip(paint, p, q, 100, 45);
       // A bar across every space that is kept for somebody.
@@ -583,6 +601,13 @@ export function buildParts(model: Model): PartInput[] {
       const { trunk, crown } = tree(o);
       solidsPart(e, 'object', 'dark_wood', [trunk], [0], { ...outside, edges: [] });
       parts.push({ entity: e, role: 'object', color: typeColor(o.type), mesh: crown, edges: [], ...outside });
+    }
+    for (const x of site.banks ?? []) {
+      const mesh = emptyMesh();
+      const edges = [x.top, x.foot].flatMap((l) => l.slice(1).map((q, i): [P3, P3] => [shift([l[i]], 30)[0], shift([q], 30)[0]]));
+      for (const f of x.facets) pushRing(mesh, shift(f, 10)); // clear of the terrain, below steps and paths
+      const e = entity(x.id);
+      parts.push({ entity: e, role: 'area', color: typeColor(x.type), mesh, edges, dashed: dashedOf(e), ...outside });
     }
     for (const x of site.trenches) {
       const mesh = emptyMesh();

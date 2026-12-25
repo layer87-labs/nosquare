@@ -148,6 +148,7 @@ func Compute(ctx context.Context, args []string, in io.Reader, out, errs io.Writ
 	if err := confine(memory, seconds); err != nil {
 		return fail(err)
 	}
+	debug.SetGCPercent(50)                                                      // a large building otherwise comes within a few MB of the limit, for 5 % more time
 	debug.SetMemoryLimit(max(memory-reserved, memory/4) / 10 * 9)               // collect harder before the hard limit is reached
 	time.AfterFunc(time.Duration(seconds+2)*time.Second, func() { os.Exit(1) }) // should the server have died
 	var j job
@@ -176,7 +177,8 @@ func (j *job) run(ctx context.Context) answer {
 		if t := j.Input.Tool; t != nil && t.Via == "browser" { // a person reads it, not a program
 			p = p.In(t.Language)
 		}
-		a.Problems = append(a.Problems, fault.Error{Code: p.Code, Message: cut(p.Message), Place: cut(p.Place)})
+		// names in it must not turn the rest of the sentence around
+		a.Problems = append(a.Problems, fault.Error{Code: p.Code, Message: cut(visibleText(p.Message)), Place: cut(visibleText(p.Place))})
 	}
 	return a
 }
@@ -195,6 +197,13 @@ func cut(text string) string {
 func (j *job) compute(ctx context.Context) (*Result, error) {
 	if j.Input.Tool != nil && j.Input.Tool.Name == ToolCreate {
 		return j.create(ctx)
+	}
+	if j.Input.Tool != nil && j.Input.Tool.Name == ToolCheckPlan {
+		result, err := j.checkPlan(ctx)
+		if err == nil {
+			err = result.fits()
+		}
+		return result, err
 	}
 	files, limits := j.Input.Files, j.Limits
 	var left *LeftOut

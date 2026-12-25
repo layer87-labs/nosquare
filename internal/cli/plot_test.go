@@ -94,6 +94,50 @@ func TestSurveyAPlotFromNothing(t *testing.T) {
 	}
 }
 
+func TestAPlotOnASlope(t *testing.T) {
+	root := house(t, "terraced-house")
+	if id := plotCall(t, 0, "plot", "point", "D", root, "--below-floor", "45cm").ID; id != "p-ground-x1" {
+		t.Error(id)
+	}
+	for name, at := range map[string][3]string{"E1": {"6m", "6m", "90cm"}, "E2": {"9m", "6m", "90cm"}, "E3": {"9m", "1m", "40cm"}, "E4": {"6m", "1m", "40cm"},
+		"W1": {"0m", "8m", "0cm"}, "W2": {"5m", "8m", "0cm"}, "F1": {"0m", "8.3m", "80cm"}, "F2": {"5m", "8.3m", "80cm"}} {
+		plotCall(t, 0, "plot", "point", name, root, "--line", "D,C", "--along", at[0], "--right", at[1], "--below-floor", at[2])
+	}
+	plotCall(t, 0, "plot", "add", "garden-wall", root, "--points", "W1,W2", "--foot", "F1,F2")
+	plotCall(t, 0, "plot", "add", "steps", root, "--points", "F1,F2,W2,W1", "--steps", "4")
+	drive := plotCall(t, 0, "plot", "add", "driveway", root, "--points", "E1,E2,E3,E4").ID
+	planned := plotCall(t, 0, "plot", "fall", drive, root, "--from", "E4", "--to", "E1", "--percent", "2.5").ID
+	if planned == drive || planned == "" {
+		t.Fatal("the driveway that is there was changed:", planned)
+	}
+	read := func() string {
+		data, _ := os.ReadFile(filepath.Join(root, plot.File))
+		return string(data)
+	}
+	if text := read(); !strings.Contains(text, "foot:") || !strings.Contains(text, "site.steps: 4") || !strings.Contains(text, "fall: 2.5") {
+		t.Error(text)
+	}
+	plotCall(t, 0, "plot", "built", planned, root, "--since", "2026-06-01")
+	if text := read(); strings.Count(text, "removed") != 1 || !strings.Contains(text, "since: \"2026-06-01\"") {
+		t.Error(text)
+	}
+	second := plotCall(t, 0, "plot", "fall", planned, root, "--from", "E4", "--to", "E1", "--percent", "3").ID
+	for _, wrong := range [][]string{
+		{"plot", "point", "D", root, "--below-floor", "45cm", "--depth", "60cm"},
+		{"plot", "add", "lawn", root, "--points", "E1,E2,E3", "--steps", "3"},
+		{"plot", "add", "lawn", root, "--points", "E1,E2,E3", "--foot", "F1,F2"},
+		{"plot", "fall", drive, root, "--from", "E1", "--to", "E1", "--percent", "2"},
+		{"plot", "fall", "e-nothing", root, "--from", "E1", "--to", "E4", "--percent", "2"},
+		{"plot", "built", drive, root},
+		{"plot", "built", second, root, "--since", "2999-01-01"},
+	} {
+		before := read()
+		if o := plotCall(t, 2, wrong...); len(o.Errors) == 0 || read() != before {
+			t.Errorf("%v: %v", wrong, o.Errors)
+		}
+	}
+}
+
 // Somebody digs by the depth: 0.8 could be metres or centimetres.
 func TestLengthOutdoorsNeedsItsUnit(t *testing.T) {
 	root := house(t, "terraced-house")

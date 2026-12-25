@@ -495,16 +495,41 @@ func (e *editor) dropField(id string, done *Done) error {
 	return e.forget(map[string]bool{id: true})
 }
 
-// Fewer says which planned fields lost panels by a change that was made to something else.
-func Fewer(b *building.Building, before, after *geometry.Geometry, changed []string, lang string) (lines []string) {
-	for _, was := range before.Solar {
-		i := slices.IndexFunc(after.Solar, func(f *geometry.SolarField) bool { return f.ID == was.ID })
-		if i < 0 || was.State != building.Planned || after.Solar[i].State != building.Planned || slices.Contains(changed, was.ID) || len(after.Solar[i].Panels) >= len(was.Panels) {
-			continue
-		}
-		lines = append(lines, i18n.T(lang, "%s (%s): %d panels instead of %d, because this change takes their room", nameOf(b, was.ID, lang), was.ID, len(after.Solar[i].Panels), len(was.Panels)))
+// Loss is a field of solar panels that has fewer panels after a change.
+type Loss struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Before  int    `json:"before"`
+	After   int    `json:"after"`
+	TooMany bool   `json:"too_many,omitempty"` // it is not laid any more, because the building has more panels than the program lays
+}
+
+func (l Loss) String(lang string) string {
+	if l.TooMany {
+		return i18n.T(lang, "%s (%s): no panels any more, %d before, because the building would have more than the program can lay", l.Name, l.ID, l.Before)
 	}
-	return lines
+	return i18n.T(lang, "%s (%s): %d panels instead of %d, because this change takes their room", l.Name, l.ID, l.After, l.Before)
+}
+
+// Losses says which fields lose panels by a change. Fields that the change is about are named only when the limit of the
+// program takes all their panels: whatever else happens to them was asked for.
+func Losses(b *building.Building, before, after *geometry.Result, changed []string, lang string) []Loss {
+	var losses []Loss
+	for _, was := range before.Geometry.Solar {
+		loss := Loss{ID: was.ID, Name: nameOf(b, was.ID, lang), Before: len(was.Panels)}
+		if i := slices.IndexFunc(after.Geometry.Solar, func(f *geometry.SolarField) bool { return f.ID == was.ID }); i >= 0 {
+			loss.After = len(after.Geometry.Solar[i].Panels)
+		} else {
+			loss.TooMany = slices.ContainsFunc(after.Report.Skipped, func(s geometry.Skipped) bool { return s.ID == was.ID && s.Rule == "solar_too_many" })
+			if !loss.TooMany {
+				continue // dropped
+			}
+		}
+		if loss.After < loss.Before && (loss.TooMany || !slices.Contains(changed, was.ID)) {
+			losses = append(losses, loss)
+		}
+	}
+	return losses
 }
 
 // Field is one planned field of solar panels.
@@ -529,7 +554,11 @@ type Field struct {
 	Without   [][2]int `json:"without,omitempty"`   // row and column of the places left out
 	KeptFree  []string `json:"kept_free,omitempty"` // what the panels go around
 	Unmet     int      `json:"unmet,omitempty"`     // places left out where there would be no panel anyway
-	Known     bool     `json:"known"`               // false: the roof has no place yet
+	Known     bool     `json:"known"`               // false: the roof has no place yet, or see TooMany
+	// TooMany is true when the field is not laid because the building has more panels than the program lays.
+	TooMany bool `json:"too_many,omitempty"`
+	// Number tells fields of the same side and name apart, in the order of the files. 0: there is only one.
+	Number int `json:"number,omitempty"`
 	// Fixed is true when single panels were moved: all of them keep their places then.
 	Fixed bool `json:"fixed,omitempty"`
 	// Beyond is true when moved panels no longer keep away from the edge of the roof, On names what else they come too near to.
@@ -674,6 +703,18 @@ func BasisText(basis geometry.Provenance) string {
 }
 
 // fields are the planned fields of panels.
+// Title is what a page calls a field.
+func (f Field) Title(lang string) string {
+	title := f.Where
+	if f.Name != "" {
+		title = f.Name + " · " + f.Where
+	}
+	if f.Number > 0 {
+		title += ", " + i18n.T(lang, "field %d", f.Number)
+	}
+	return title
+}
+
 func fields(b *building.Building, g *geometry.Geometry, lang string, slopes []Slope) []Field {
 	result := []Field{}
 	for _, x := range b.Elements {
@@ -684,9 +725,10 @@ func fields(b *building.Building, g *geometry.Geometry, lang string, slopes []Sl
 		f := Field{ID: x.ID, Name: cmp.Or(x.Names[i18n.Language(lang)], value(x.Name)), Roof: p.Roof, Plane: p.Plane, Where: p.Plane,
 			Width: min(p.Size[0], p.Size[1]), Length: max(p.Size[0], p.Size[1]), Upright: p.Upright, Power: p.Power, Yield: p.Yield, Gap: p.Gap, Edge: p.Edge,
 			Clearance: p.Clearance}
+		there := false
 		for _, s := range slopes {
 			if s.Roof == p.Roof && s.Plane == p.Plane {
-				f.Where = s.Name
+				f.Where, there = s.Name, true
 			}
 		}
 		if i := slices.IndexFunc(g.Solar, func(s *geometry.SolarField) bool { return s.ID == x.ID }); i >= 0 {
@@ -722,7 +764,19 @@ func fields(b *building.Building, g *geometry.Geometry, lang string, slopes []Sl
 				}
 			}
 		}
+		f.TooMany = there && !f.Known // where a side is known, only the limit keeps panels away
 		result = append(result, f)
+	}
+	type same struct{ name, roof, plane string }
+	all, count := map[same]int{}, map[same]int{}
+	for _, f := range result {
+		all[same{f.Name, f.Roof, f.Plane}]++
+	}
+	for i := range result {
+		if key := (same{result[i].Name, result[i].Roof, result[i].Plane}); all[key] > 1 {
+			count[key]++
+			result[i].Number = count[key]
+		}
 	}
 	return result
 }

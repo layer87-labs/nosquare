@@ -982,6 +982,34 @@ func TestRoofOverAStoreyWithoutAHeight(t *testing.T) {
 	}
 }
 
+// A height that somebody has only stated for a sheet does not hold up a roof, one that was read off the plan does. The
+// sheet can be entered again below the roof.
+func TestRoofOverAPlan(t *testing.T) {
+	p := pool(usual())
+	empty, _ := created(t, p, `{"name": "House"}`)
+	enter := func(files map[string][]byte, stated string, replace bool) *Result {
+		t.Helper()
+		args, _ := json.Marshal(PlanArgs{Replace: replace, Plan: "draft: 1\ndrawing: {number: g, issued: \"2026-12-24\"}\nchains:\n  - {axis: x, marks: [W, A, B, E], values: [300, 10000, 300]}\n  - {axis: y, marks: [S, K, N, O], values: [300, 8000, 300]}\n" +
+			"walls:\n  - {id: outer, thickness: 300}\nstoreys:\n  - {id: ground, elevation: 0, clear_height: 2500" + stated + ", outline: {box: [W, S, E, O]}, rooms: [{id: hall, name: Hall, box: [A, K, B, N]}]}\n"})
+		_, r := asked(t, p, files, Tool{Name: ToolPlan, Language: "en", Confirmed: true, Args: args})
+		return r
+	}
+	read, told := enter(empty, "", false).Files, enter(empty, ", stated: [clear_height]", false).Files
+	low := roofOf(RoofGable, RoofInside, roofPageOf(t, p, told, `{}`).Sides[0].Letter, RoofEaves, 1500, "plan", RoofPitch, 35, "plan")
+	if _, err := roofBy(t, p, read, low); fault.CodeOf(err) != fault.Usage || !strings.Contains(err.Error(), "2.5 m high") && !strings.Contains(err.Error(), "2.50 m high") {
+		t.Errorf("a height from the plan: %v", err)
+	}
+	r := mustRoof(t, p, told, low)
+	want := theRoof(t, r)
+	again := enter(r.Files, ", stated: [clear_height]", true)
+	if got := theRoof(t, again); len(got.Planes) != len(want.Planes) {
+		t.Errorf("the roof has changed: %+v", got)
+	}
+	if page := roofPageOf(t, p, again.Files, `{}`); page.Roof == nil || !page.Roof.Simple || page.Roof.Moved {
+		t.Errorf("the form no longer knows the roof: %+v", page.Roof)
+	}
+}
+
 // layeredRoof gives the roof of the form two layers, each measured.
 func layeredRoof(t *testing.T, files map[string][]byte, rafters, covering float64) map[string][]byte {
 	t.Helper()
@@ -1041,7 +1069,7 @@ func TestRoofMeasuredInsideKeepsItsInside(t *testing.T) {
 		t.Errorf("with layers %g to %g", under, top)
 	}
 	page := roofPageOf(t, p, layers, `{}`)
-	if page.Roof.Moved || page.Roof.Layered == nil || *page.Roof.Layered != (Layered{Low: 300, High: 300, Known: true, Layers: true}) {
+	if page.Roof.Moved || page.Roof.Layered == nil || *page.Roof.Layered != (Layered{Low: 300, High: 300, Known: true, Layers: true, Basis: "survey"}) {
 		t.Errorf("%+v %+v", page.Roof, page.Roof.Layered)
 	}
 	again := mustRoof(t, p, layers, roofOf("gable", "inside", "A", inside...))
@@ -1186,17 +1214,26 @@ func TestRoofPageNamesTheThicknessThatCounts(t *testing.T) {
 	}
 	unknown := layeredRoof(t, made(), 100, 40)
 	unknown["observations/layers.jsonl"] = bytes.SplitAfter(unknown["observations/layers.jsonl"], []byte("\n"))[0]
+	guessed := layeredRoof(t, made(), 180, 60)
+	guessed = replaced(t, guessed, "observations/layers.jsonl", `"value": 60, "sigma": 3, "source": "survey"`, `"value": 60, "sigma": 20, "source": "assumption"`)
+	roughly := side(made("thickness", 240, "survey"), "1", "2") // a side counts, however little is known about it
+	roughly["observations/sides.jsonl"] = bytes.ReplaceAll(roughly["observations/sides.jsonl"], []byte(`"source": "survey"`), []byte(`"source": "assumption"`))
+	apart := replaced(t, layeredRoof(t, made(), 180, 60), roofFile, "    build_up: \"b-roof\"\n", "") // only one side has layers
+	apart = replaced(t, apart, roofFile, `id: "1"`, `id: "1", build_up: "b-roof"`)
 	for name, x := range map[string]struct {
 		files map[string][]byte
 		want  *Layered
 	}{
 		"nothing known":             {made(), nil},
 		"typed":                     {made("thickness", 240, "survey"), nil},
-		"a layer unknown":           {unknown, &Layered{Low: 200, High: 200, Layers: true}},
-		"layers beat a guess":       {layeredRoof(t, made("thickness", 500, "assumption"), 180, 60), &Layered{Low: 240, High: 240, Known: true, Layers: true}},
-		"both sides measured":       {side(made(), "1", "2"), &Layered{Low: 320, High: 320, Known: true}},
-		"one side, nothing else":    {side(made(), "1"), &Layered{Low: 200, High: 320}},
-		"one side, the whole typed": {side(made("thickness", 240, "survey"), "1"), &Layered{Low: 240, High: 320, Known: true, Whole: true}},
+		"a layer unknown":           {unknown, &Layered{Low: 200, High: 200, Layers: true, Missing: true, Basis: "assumed"}},
+		"layers beat a guess":       {layeredRoof(t, made("thickness", 500, "assumption"), 180, 60), &Layered{Low: 240, High: 240, Known: true, Layers: true, Basis: "survey"}},
+		"a layer estimated":         {guessed, &Layered{Low: 240, High: 240, Known: true, Layers: true, Basis: "assumed"}},
+		"a guess for a side beats":  {roughly, &Layered{Low: 320, High: 320, Known: true, Basis: "assumed"}},
+		"layers, no other side":     {apart, &Layered{Low: 200, High: 240, Layers: true, Basis: "survey"}},
+		"both sides measured":       {side(made(), "1", "2"), &Layered{Low: 320, High: 320, Known: true, Basis: "survey"}},
+		"one side, nothing else":    {side(made(), "1"), &Layered{Low: 200, High: 320, Basis: "survey"}},
+		"one side, the whole typed": {side(made("thickness", 240, "survey"), "1"), &Layered{Low: 240, High: 320, Known: true, Whole: true, Basis: "survey"}},
 	} {
 		got := roofPageOf(t, p, x.files, `{}`).Roof.Layered
 		if (got == nil) != (x.want == nil) || got != nil && *got != *x.want {

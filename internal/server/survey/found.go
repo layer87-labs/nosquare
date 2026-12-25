@@ -24,7 +24,7 @@ import (
 
 // LinesArgs choose what to read.
 type LinesArgs struct {
-	Room   string `json:"room,omitempty" jsonschema:"only lines seen in this room, id or name"`
+	Room   string `json:"room,omitempty" jsonschema:"only lines in the walls of this room, seen from it or from the room behind; id or name"`
 	Offset int    `json:"offset,omitempty" jsonschema:"where to go on, from next_offset"`
 }
 
@@ -53,6 +53,10 @@ type FoundLine struct {
 	CircuitName string   `json:"circuit_name,omitempty"`
 	OpenEnds    int      `json:"open_ends"`
 	Drawn       bool     `json:"drawn"` // the 3D view can show where it is
+	// Walls are the rooms in whose walls it is, seen from either side, that have a drawing of their walls.
+	Walls []Object `json:"walls,omitempty"`
+
+	around []string // the rooms it concerns, also those that cannot be drawn yet
 }
 
 // LinesPage is what the page needs besides.
@@ -134,6 +138,9 @@ func (j *job) lines(ctx context.Context, now *state) (*Result, error) {
 			return nil, err
 		}
 	}
+	if err := j.onWalls(ctx, now, all); err != nil {
+		return nil, err
+	}
 	list := func(lines []FoundLine) LinesAnswer {
 		a := LinesAnswer{Count: len(lines)}
 		a.Lines, a.Offset = page(lines, args.Offset, shownLines, pageBytes)
@@ -141,7 +148,7 @@ func (j *job) lines(ctx context.Context, now *state) (*Result, error) {
 	}
 	if j.Input.Tool.Name == ToolLines {
 		if room != "" {
-			all = slices.DeleteFunc(all, func(l FoundLine) bool { return !slices.Contains(l.Rooms, room) })
+			all = slices.DeleteFunc(all, func(l FoundLine) bool { return !slices.Contains(l.Rooms, room) && !slices.Contains(l.around, room) })
 		}
 		return answeredWith(list(all), visibleJSON)
 	}
@@ -198,6 +205,41 @@ func (j *job) foundLines(ctx context.Context, now *state, names *objectNames) ([
 	}
 	slices.SortStableFunc(lines, func(a, b FoundLine) int { return cmp.Compare(b.Number, a.Number) })
 	return lines, nil
+}
+
+// onWalls adds the rooms whose drawing shows a line: whoever drills on the other side of the wall needs to know as well.
+func (j *job) onWalls(ctx context.Context, now *state, lines []FoundLine) error {
+	if len(lines) == 0 {
+		return nil
+	}
+	m, err := j.drawable(ctx, now)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	drawn := func(room string) bool { return err == nil && m.Unrolls(room) } // the list is needed without a drawing too
+	of, name := map[int][]Object{}, j.names(now)
+	for _, s := range now.b.Storeys {
+		for _, r := range s.Rooms {
+			if !drawn(r.ID) {
+				continue
+			}
+			for _, number := range m.FoundIn(r.ID) {
+				of[number] = append(of[number], Object{r.ID, name(r.ID, said(r.Name))})
+			}
+		}
+	}
+	for i, l := range lines {
+		lines[i].Walls = of[l.Number]
+		for _, room := range lines[i].Walls {
+			lines[i].around = append(lines[i].around, room.ID)
+		}
+		for _, room := range board.RoomsAround(now.b, l.Found) { // by the model alone, where there is no drawing to go by
+			if !drawn(room) {
+				lines[i].around = append(lines[i].around, room)
+			}
+		}
+	}
+	return nil
 }
 
 // spotText words a place with one of the two ways of the catalogue.
@@ -383,7 +425,7 @@ func (j *job) found(ctx context.Context, now *state) (*Result, error) {
 	if err := j.Limits.weigh(files); err != nil {
 		return nil, err
 	}
-	after, err := j.open(ctx, files)
+	after, err := j.replace(ctx, now, files)
 	if err != nil {
 		return nil, err
 	}

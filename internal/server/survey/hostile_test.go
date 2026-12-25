@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -304,31 +305,61 @@ func TestNewcomersLeaveSecondCalls(t *testing.T) {
 	p := pool(l)
 	ctx, stop := context.WithCancel(t.Context())
 	var calls sync.WaitGroup
+	asked := 0
+	var refused atomic.Int64
+	// Who gets a worker has it before the others come: until then its call waits too and takes a place from them.
+	start := func(ctx context.Context, account string) {
+		release, err := p.enter(ctx, account)
+		if err != nil {
+			t.Fatal(err)
+		}
+		calls.Go(func() { <-ctx.Done(); release() })
+	}
 	enter := func(ctx context.Context, account string) {
+		asked++
 		calls.Go(func() {
 			if release, err := p.enter(ctx, account); err == nil {
-				<-ctx.Done()
 				release()
+			} else if errors.Is(err, ErrBusy) {
+				refused.Add(1)
 			}
 		})
 	}
+	// waiting is how many wait once every call is either refused or in the queue
 	waiting := func() int {
-		time.Sleep(50 * time.Millisecond)
-		p.mu.Lock()
-		defer p.mu.Unlock()
-		return p.waiting
+		for end := time.Now().Add(l.Wait / 2); ; time.Sleep(time.Millisecond) {
+			p.mu.Lock()
+			n := p.waiting
+			p.mu.Unlock()
+			out := int(refused.Load())
+			if n+out == asked {
+				return n
+			}
+			if time.Now().After(end) {
+				t.Fatalf("%d calls wait and %d are refused, of %d", n, out, asked)
+			}
+		}
 	}
-	for _, account := range []string{"a", "b", "c", "d"} {
-		for range 9 {
+	young := []string{"a", "b", "c", "d"}
+	start(AsNewcomer(ctx), young[0])
+	for _, account := range young[1:] { // the first call of an account always finds a place
+		enter(AsNewcomer(ctx), account)
+	}
+	if n := waiting(); n != 3 {
+		t.Errorf("%d accounts wait, want 3", n)
+	}
+	for _, account := range young {
+		for range 8 {
 			enter(AsNewcomer(ctx), account)
 		}
 	}
 	before := waiting()
-	for range 9 {
+	start(ctx, "old")
+	for range 9 { // one more than an account may have
 		enter(ctx, "old")
 	}
-	if after := waiting(); before < l.Queue || before > l.Queue+4 || after != before+8 {
-		t.Errorf("%d calls of newcomers wait, and %d of an old account, want 8", before, after-before)
+	if after := waiting(); before != l.Queue || after != before+8 {
+		t.Errorf("%d calls of newcomers wait, want %d, and %d of an old account, want 8", before, l.Queue, after-before)
 	}
 	stop()
 	calls.Wait()

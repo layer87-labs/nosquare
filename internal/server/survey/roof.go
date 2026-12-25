@@ -166,12 +166,16 @@ type Layered struct {
 	Known  bool    `json:"known"`
 	Layers bool    `json:"layers,omitempty"`
 	Whole  bool    `json:"whole,omitempty"` // the thickness of the form still counts for one of them
+	// Missing says that a layer is unknown; without it, Known is false because nothing is recorded for one of the sides.
+	Missing bool   `json:"missing,omitempty"`
+	Basis   string `json:"basis"` // the weakest class of what is known
 }
 
 // layered is empty when the thickness of the form counts everywhere, or when nobody knows any.
 func layered(now *state, id string, a *RoofArgs) *Layered {
 	typed, given := a.Values[RoofThickness]
 	l, other := Layered{Low: math.Inf(1), High: math.Inf(-1), Known: true}, false
+	var classes []observation.Provenance
 	for _, r := range now.result.Geometry.Roofs {
 		if r.ID != id {
 			continue
@@ -182,6 +186,10 @@ func layered(now *state, id string, a *RoofArgs) *Layered {
 			}
 			v := *p.Thickness.Value
 			l.Low, l.High, l.Known = min(l.Low, v), max(l.High, v), l.Known && p.Thickness.Determined
+			if p.Thickness.Determined {
+				classes = append(classes, p.Thickness.Provenance)
+			}
+			l.Missing = l.Missing || len(p.Layers) > 0 && !p.Thickness.Determined
 			whole := p.Total != nil && p.Total.Value != nil && *p.Total.Value == v
 			l.Layers = l.Layers || len(p.Layers) > 0 && !whole
 			same := given && typed.Value == v
@@ -192,6 +200,7 @@ func layered(now *state, id string, a *RoofArgs) *Layered {
 	if !l.Layers && !other {
 		return nil
 	}
+	l.Basis = string(observation.Weakest(classes...))
 	return &l
 }
 

@@ -88,6 +88,9 @@ func places(g *geometry.Result) *index {
 		for _, b := range site.Barriers {
 			set(b.ID, "", "", b.Named, plan(b.Line)...)
 		}
+		for _, b := range site.Banks {
+			set(b.ID, "", "", b.Named, plan(b.Top)...)
+		}
 		for _, o := range site.Objects {
 			set(o.ID, "", "", o.Named, o.Position.Plan())
 		}

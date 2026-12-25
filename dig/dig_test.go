@@ -220,3 +220,53 @@ func TestAFoundLineIsNamedOnceByWhereItWasSeen(t *testing.T) {
 		t.Errorf("only the way between comes near: %+v", got)
 	}
 }
+
+// A wall or bank between two points: only at the points themselves the depth is known.
+func TestAStepBetweenTwoPointsHidesTheDepth(t *testing.T) {
+	g := garden(func(s *geometry.Segment) { s.Ground[0].StepAfter = true })
+	a, b := g.Systems[0].Segments[0].Polyline[0], g.Systems[0].Segments[0].Polyline[1]
+	if x := only(t, dig.At(g, place((a[0]+b[0])/2, (a[1]+b[1])/2), 300, nil)); x.Depth != nil || x.DepthSource != "" {
+		t.Errorf("%+v", x)
+	}
+	if x := only(t, dig.At(g, place(a[0], a[1]), 300, nil)); x.Depth == nil {
+		t.Errorf("%+v", x)
+	}
+}
+
+// The depth counts from the ground above the line. Behind a wall that is another height than where somebody stands.
+func TestAWallBetweenHereAndTheLineIsSaid(t *testing.T) {
+	wall := func(state building.State, foot bool, props map[string]any) *geometry.Barrier {
+		b := &geometry.Barrier{SiteItem: geometry.SiteItem{ID: "e-w", Type: geometry.WallType, State: state, Props: props}, Line: []geometry.Point3{{0, 400, 0}, {3000, 400, 0}}}
+		if foot {
+			b.Foot = []geometry.Point3{{0, 600, 0}, {3000, 600, 0}}
+		}
+		return b
+	}
+	for name, c := range map[string]struct {
+		wall *geometry.Barrier
+		y    float64
+		want bool
+	}{
+		"behind it":             {wall(building.Existing, true, nil), 900, true},
+		"on it":                 {wall(building.Existing, true, nil), 500, true},
+		"on the same side":      {wall(building.Existing, true, nil), 300, false},
+		"above the line":        {wall(building.Existing, true, nil), 0, false},
+		"without a foot":        {wall(building.Existing, false, nil), 900, true},
+		"on level ground":       {wall(building.Existing, false, map[string]any{"site.level": true}), 900, false},
+		"one that is planned":   {wall(building.Planned, true, nil), 900, false},
+		"one that was removed":  {wall(building.Removed, true, nil), 900, true},
+		"a fence":               {&geometry.Barrier{SiteItem: geometry.SiteItem{Type: "site:fence", State: building.Existing}, Line: []geometry.Point3{{0, 400, 0}, {3000, 400, 0}}}, 900, false},
+		"beyond the end of all": {&geometry.Barrier{SiteItem: geometry.SiteItem{Type: geometry.WallType, State: building.Existing}, Line: []geometry.Point3{{2000, 400, 0}, {3000, 400, 0}}}, 900, false},
+	} {
+		g := garden(nil)
+		g.Site = &geometry.Site{Barriers: []*geometry.Barrier{c.wall}}
+		if x := only(t, dig.At(g, place(1500, c.y), 1000, nil)); x.Depth == nil || x.BehindStep != c.want {
+			t.Errorf("%s: %+v", name, x)
+		}
+	}
+	g := garden(nil)
+	g.Site = &geometry.Site{Banks: []*geometry.Bank{{SiteItem: geometry.SiteItem{State: building.Existing}, Top: []geometry.Point3{{0, 400, 0}, {3000, 400, 0}}, Foot: []geometry.Point3{}}}}
+	if x := only(t, dig.At(g, place(1500, 900), 1000, nil)); !x.BehindStep {
+		t.Error("a bank without a foot")
+	}
+}

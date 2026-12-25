@@ -515,6 +515,24 @@ func TestCampus(t *testing.T) {
 	}
 }
 
+func TestStepsAndBanksOutside(t *testing.T) {
+	b, r := houses.Slope(t).Derive()
+	list, err := quantity.Of(b, r, quantity.Selection{}, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]quantity.Line{}
+	for _, l := range list.Lines {
+		got[l.Type] = l
+	}
+	if l := got["site:steps"]; l.Count != 15 || l.Unit != "pcs" {
+		t.Errorf("%+v", l)
+	}
+	if l := got["site:bank"]; l.Count != 11 || l.Unit != "m" || !slices.Contains(l.Details, "height 267 cm") {
+		t.Errorf("%+v", l)
+	}
+}
+
 func TestAPlannedShutterIsNotCountedAsOneThatIsThere(t *testing.T) {
 	h := houses.Example(t, "detached-house")
 	for param, value := range map[string]string{"core.shutter": "roller", "core.shutter_state": "planned"} {

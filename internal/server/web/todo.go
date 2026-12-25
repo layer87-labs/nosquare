@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/layer87-labs/nosquare/building"
-	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/internal/server/i18n"
 	"github.com/layer87-labs/nosquare/internal/server/store"
 	"github.com/layer87-labs/nosquare/internal/server/survey"
@@ -270,9 +269,6 @@ func (s *Server) storeWritten(r *http.Request, c *call, b store.Building, messag
 			}
 			continue
 		}
-		if code := fault.CodeOf(err); code == fault.Usage || code == fault.Ref || code == fault.Exists || code == fault.Limit {
-			return &Problem{Status: http.StatusUnprocessableEntity, Code: "E_ENTRY", Args: []string{"reason", fault.All(err)[0].Message}}
-		}
-		return err
+		return refusal(err)
 	}
 }

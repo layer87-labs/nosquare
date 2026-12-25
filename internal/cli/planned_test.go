@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,5 +24,87 @@ func TestPlanWithAFieldNobodyKnowsIsRefused(t *testing.T) {
 	}
 	if code, stdout, stderr := runMain(t, "", "planned", "list", house); code != 0 || !strings.Contains(stdout, "1.00 m") {
 		t.Errorf("%d %s %s", code, stdout, stderr)
+	}
+}
+
+// A program reads the JSON, so what a change costs stands there too.
+func TestPlanSaysInJSONWhichFieldLosesPanels(t *testing.T) {
+	house := filepath.Join(t.TempDir(), "house")
+	if err := os.CopyFS(house, os.DirFS("../../examples/detached-house")); err != nil {
+		t.Fatal(err)
+	}
+	var stdout string
+	for _, change := range []string{
+		`{panels: {id: e-solar-1, take_away: [[1, 9], [2, 9], [3, 9]]}}`,
+		`{panels: {roof: e-roof, plane: south, width: 500, length: 500}}`,
+		`{panels: {id: e-solar-1, put_back: [[1, 9], [2, 9], [3, 9]]}}`,
+	} {
+		if strings.Contains(stdout, "losses") {
+			t.Errorf("nothing was lost: %s", stdout)
+		}
+		code, out, stderr := runMain(t, change, "planned", "apply", "-json", "-", house)
+		if code != 0 {
+			t.Fatalf("%d %s", code, stderr)
+		}
+		stdout = out
+	}
+	var answer struct {
+		Created []string
+		Losses  []struct {
+			ID            string
+			Before, After int
+		}
+	}
+	if err := json.Unmarshal([]byte(stdout), &answer); err != nil {
+		t.Fatal(err)
+	}
+	if len(answer.Created) != 1 || len(answer.Losses) != 1 || answer.Losses[0].ID == "e-solar-1" || answer.Losses[0].Before == 0 || answer.Losses[0].After >= answer.Losses[0].Before {
+		t.Errorf("%s", stdout)
+	}
+}
+
+// What somebody named a thing must neither move the cursor nor look like a line of the program.
+func TestControlCharactersInNamesAreNotPrinted(t *testing.T) {
+	house := filepath.Join(t.TempDir(), "house")
+	if err := os.CopyFS(house, os.DirFS("../../examples/detached-house")); err != nil {
+		t.Fatal(err)
+	}
+	const odd = `\e[2J\u202Eevil\u009b1m\nstored\u2028x`
+	for file, name := range map[string]string{"solar.yaml": `name: "Solar panels south"`, "roof.yaml": `name: "Window south"`} {
+		path := filepath.Join(house, "model", "elements", file)
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(data), name) {
+			t.Fatalf("no %s in %s", name, file)
+		}
+		if err := os.WriteFile(path, []byte(strings.Replace(string(data), name, `name: "`+odd+`"`, 1)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	clean := func(what, text string) {
+		t.Helper()
+		if strings.ContainsAny(text, "\x1b\u202e\u009b\u2028") || strings.Contains(text, "\nstored x") {
+			t.Errorf("%s: %q", what, text)
+		}
+	}
+	code, stdout, stderr := runMain(t, "", "planned", "list", "-lang", "en", house)
+	if code != 0 || !strings.Contains(stdout, "[2Jevil1m stored x") {
+		t.Errorf("%d %q %s", code, stdout, stderr)
+	}
+	clean("list", stdout)
+	// a refusal names the window
+	code, _, stderr = runMain(t, `{panels: {id: e-solar-1, move: {panels: [[1, 6]], right: 400}}}`, "planned", "apply", "-lang", "en", "-", house)
+	if code == 0 || !strings.Contains(stderr, "evil1m stored x") {
+		t.Errorf("%d %q", code, stderr)
+	}
+	clean("refusal", stderr)
+}
+
+// A text of several lines keeps them.
+func TestIndentedKeepsLines(t *testing.T) {
+	if got := printable(indented("one\ntwo\tx\x07")); got != "     one\n     two\tx" {
+		t.Errorf("%q", got)
 	}
 }

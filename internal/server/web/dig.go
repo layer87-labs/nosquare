@@ -88,6 +88,9 @@ func (v View) Buried(b survey.Buried) digText {
 	if b.Depth != nil && !b.Measured {
 		hints = append(hints, t("dig.not_measured"))
 	}
+	if b.BehindStep {
+		hints = append(hints, t("dig.behind_step"))
+	}
 	if !b.Certain {
 		hints = append(hints, t("dig.not_certain"))
 	}

@@ -176,15 +176,15 @@ func TestDepthOfALine(t *testing.T) {
 func TestLinesThatCross(t *testing.T) {
 	_, r := houses.Example(t, "detached-house").Derive()
 	all := r.Geometry.Site.Crossings
-	i := slices.IndexFunc(all, func(c geometry.Crossing) bool { return c.Segments == [2]string{"g-irrigation-main", "g-rain-1"} })
+	i := slices.IndexFunc(all, func(c geometry.Crossing) bool { return c.Segments == [2]string{"g-power-gate", "g-rain-2"} })
 	if len(all) != 7 || i < 0 {
 		t.Fatalf("%+v", all)
 	}
-	near(t, "clearance", *all[i].Clearance, 106, 20)
-	near(t, "x", all[i].At[0], 11500, 60)
-	// nobody measured how deep the cable to the garage lies there
+	near(t, "clearance", *all[i].Clearance, 59, 20)
+	near(t, "x", all[i].At[0], 11591, 60)
+	// nobody measured how deep the cable to the garage lies there, and the ground above the water pipe is not straight
 	for _, c := range all {
-		if (c.Clearance == nil) != slices.Contains(c.Segments[:], "g-power-garage") {
+		if (c.Clearance == nil) != (slices.Contains(c.Segments[:], "g-power-garage") || slices.Contains(c.Segments[:], "g-irrigation-main")) {
 			t.Errorf("clearance of %v: %v", c.Segments, c.Clearance)
 		}
 	}

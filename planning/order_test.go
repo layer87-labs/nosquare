@@ -84,11 +84,64 @@ func TestAChangeSaysWhichFieldLosesPanels(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, h := derive(t, after)
-	lines := planning.Fewer(b, g.Geometry, h.Geometry, done.Created, "en")
-	if len(lines) != 1 || !strings.Contains(lines[0], other) || !strings.Contains(lines[0], "panels instead of 27") {
-		t.Errorf("%q", lines)
+	losses := planning.Losses(b, g, h, done.Created, "en")
+	if len(losses) != 1 || losses[0].ID != other || losses[0].Before != 27 || losses[0].After >= 27 || losses[0].TooMany || !strings.Contains(losses[0].String("de"), "Module statt 27") {
+		t.Errorf("%+v", losses)
 	}
-	if lines := planning.Fewer(b, h.Geometry, g.Geometry, nil, "en"); len(lines) != 1 || !strings.Contains(lines[0], a) {
-		t.Errorf("the other way round: %q", lines)
+	if losses := planning.Losses(b, h, g, nil, "en"); len(losses) != 1 || losses[0].ID != a {
+		t.Errorf("the other way round: %+v", losses)
+	}
+}
+
+// The program lays only so many panels. A field that is not laid because of that is named, also the one that was changed.
+func TestTheLimitOfPanelsIsNamed(t *testing.T) {
+	small := func(request planning.Request) planning.Request {
+		p := request.Panels
+		p.Width, p.Length, p.Gap, p.Edge, p.Clearance = ptr(200), ptr(200), ptr(0), ptr(0), ptr(0)
+		return request
+	}
+	files := house(t)
+	losses := func(request planning.Request) []planning.Loss {
+		t.Helper()
+		b, g := derive(t, files)
+		after, done, err := planning.Apply(b, g.Geometry, files, request, "2026-12-24")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, h := derive(t, after)
+		files = after
+		return planning.Losses(b, g, h, done.Created, "en")
+	}
+	if x := losses(small(planning.Request{Panels: &planning.Panels{ID: south}})); len(x) != 0 {
+		t.Fatalf("%+v", x)
+	}
+	before := files
+	x := losses(small(lay("north", 200, 200, 0)))
+	if f := field(t, files, south); !f.TooMany || f.Known {
+		t.Errorf("the list does not name the limit: %+v", f)
+	}
+	if len(x) != 1 || x[0].ID != south || !x[0].TooMany || x[0].After != 0 || x[0].Before < 1000 || !strings.Contains(x[0].String("en"), "more than the program can lay") {
+		t.Errorf("%+v", x)
+	}
+	files = before
+	if x := losses(planning.Request{Remove: []string{south}}); len(x) != 0 {
+		t.Errorf("a field that was dropped: %+v", x)
+	}
+	files = house(t)
+	losses(small(lay("north", 200, 200, 0)))
+	if x := losses(small(planning.Request{Panels: &planning.Panels{ID: south}})); len(x) != 1 || x[0].ID != south || x[0].Before != 25 || !x[0].TooMany {
+		t.Errorf("the field that was changed: %+v", x)
+	}
+}
+
+// Fields that are called the same get a number, in the order of the files.
+func TestFieldsOfOneSideAreToldApart(t *testing.T) {
+	files, a, b := two(t, 20, 20)
+	if x, y, z := field(t, files, a), field(t, files, b), field(t, files, south); x.Title("en") != "faces north-west, field 1" || y.Title("de") != "faces north-west, Feld 2" || z.Number != 0 {
+		t.Errorf("%q %q %d", x.Title("en"), y.Title("de"), z.Number)
+	}
+	files, _ = apply(t, files, planning.Request{Panels: &planning.Panels{ID: b, Name: "Small ones"}})
+	if x, y := field(t, files, a), field(t, files, b); x.Title("en") != "faces north-west" || y.Title("en") != "Small ones · faces north-west" {
+		t.Errorf("%q %q", x.Title("en"), y.Title("en"))
 	}
 }

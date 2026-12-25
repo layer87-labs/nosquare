@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/layer87-labs/nosquare"
 	"github.com/layer87-labs/nosquare/canon"
@@ -116,6 +117,8 @@ func commands() []command {
 		{"plot list", "[directory]", "corners of the house, points and things around it, and how well they are measured", plotListCommand},
 		{"plot point", "<name> [directory]", "add or measure a point outside: --from A=7.26m, or --line A,B --along --out", plotPointCommand},
 		{"plot add", "<type> [directory]", "add a lawn, fence, gate, tree, trench or another thing standing on points", plotAddCommand},
+		{"plot fall", "<area> [directory]", "plan a surface with a fall, e.g. of a driveway", plotFallCommand},
+		{"plot built", "<area> [directory]", "say that a planned surface is there now", plotBuiltCommand},
 		{"plot boundary", "<points> [directory]", "say which points the plot goes around, e.g. S1,S2,S3,S4", plotBoundaryCommand},
 		{"dig", "[directory]", "what is recorded in the ground around a place, and how deep: --at S1, or --from A=4.20m --from B=6.80m", digCommand},
 		{"prop set", "<id ...> <key=value ...> [directory]", "record properties such as glazing=triple", propSetCommand},
@@ -272,13 +275,31 @@ func run(ctx context.Context, c command, args []string, streams Streams) int {
 		return report(err, a.lang, *asJSON, streams)
 	}
 	if !*asJSON {
-		fmt.Fprintln(streams.Out, strings.Join(append(r.lines, a.t("next:")+" "+a.t(r.next)), "\n"))
+		fmt.Fprintln(streams.Out, printable(append(r.lines, a.t("next:")+" "+a.t(r.next))))
 		return r.code
 	}
 	if err := printJSON(streams.Out, r.code == 0, r.data, a.t(r.next)); err != nil {
 		return report(err, a.lang, false, streams)
 	}
 	return r.code
+}
+
+// printable is what a person sees in the terminal. Names in a building may hold characters that move the cursor, turn the
+// direction of writing or begin a new line; none of them is printed. For programs the JSON keeps them.
+func printable(lines []string) string {
+	clean := make([]string, len(lines))
+	for i, x := range lines {
+		clean[i] = strings.Map(func(r rune) rune {
+			switch {
+			case r == '\n' || r == '\u2028' || r == '\u2029':
+				return ' '
+			case r != '\t' && unicode.IsControl(r) || unicode.Is(unicode.Cf, r):
+				return -1
+			}
+			return r
+		}, x)
+	}
+	return strings.Join(clean, "\n")
 }
 
 // parse lets flags and arguments stand in any order.
@@ -315,7 +336,7 @@ func report(err error, lang string, asJSON bool, streams Streams) int {
 		}
 	}
 	for _, p := range problems {
-		fmt.Fprintln(streams.Err, p)
+		fmt.Fprintln(streams.Err, printable([]string{p.Error()}))
 	}
 	fmt.Fprintln(streams.Err, i18n.T(lang, "next:"), next)
 	return 2

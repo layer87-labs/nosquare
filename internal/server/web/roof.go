@@ -312,14 +312,19 @@ func layeredText(l *survey.Layered, v View, t func(string, ...string) string) (t
 	if l.High > l.Low {
 		thickness += "–" + v.Area(l.High/10, 1)
 	}
+	guessed := l.Basis == "assumed"
 	key := "roof.from_layers"
 	switch {
-	case l.Layers && !l.Known:
+	case !l.Known && l.Missing:
 		key = "roof.layer_unknown"
-	case !l.Layers && l.Known:
-		key = "roof.from_sides"
-	case !l.Layers:
+	case !l.Known:
 		key = "roof.side_unknown"
+	case l.Layers && guessed:
+		key = "roof.from_layers_guessed"
+	case !l.Layers && guessed:
+		key = "roof.from_sides_guessed"
+	case !l.Layers:
+		key = "roof.from_sides"
 	}
 	return thickness + " cm", t(key)
 }

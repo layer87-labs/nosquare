@@ -102,8 +102,12 @@ func TestFoundLineInAnUnmeasuredRoom(t *testing.T) {
 	if !strings.HasSuffix(c.Line.Where[0], "120 cm from corner 1, 110 cm above the floor") {
 		t.Errorf("%q", c.Line.Where)
 	}
+	// a room without a drawing hears of what was seen from the room behind as well
+	c, both := foundBy(t, p, after, `{"spots":[{"room":"Utility room","wall":"3-4","along_mm":500}]}`, false)
+	answer, _ := asked(t, p, both, Tool{Name: ToolLines, Language: "en", Args: []byte(`{"room":"r-kitchen"}`)})
+	expect(t, answer, "found_lines.0.number", c.Line.Number)
 	// the question stays, while the corners may get other numbers once they are measured
-	answer, _ := asked(t, p, after, Tool{Name: ToolTodo, Language: "en", Args: []byte(`{}`)})
+	answer, _ = asked(t, p, after, Tool{Name: ToolTodo, Language: "en", Args: []byte(`{}`)})
 	if text, _ := json.Marshal(answer); !strings.Contains(string(text), "(cable, Kitchen, 110 cm above the floor)") {
 		t.Errorf("%.900s", text)
 	}
@@ -125,7 +129,7 @@ func TestFoundLineToARemovedDevice(t *testing.T) {
 func TestReadFoundLines(t *testing.T) {
 	p, files := pool(usual()), example(t, "detached-house")
 	answer, _ := asked(t, p, files, Tool{Name: ToolLines, Language: "de", Args: []byte(`{"room":"r-utility"}`)})
-	expect(t, answer, "count", 1, "found_lines.0.number", 2, "found_lines.0.kind_name", "Rohr", "found_lines.0.from_name", "Verteiler", "found_lines.0.open_ends", 1)
+	expect(t, answer, "count", 2, "found_lines.1.number", 1, "found_lines.0.number", 2, "found_lines.0.kind_name", "Rohr", "found_lines.0.from_name", "Verteiler", "found_lines.0.open_ends", 1)
 	_, r := asked(t, p, files, Tool{Name: ToolSeen, Language: "en", Args: []byte(`{"room":"r-kitchen","number":1}`)})
 	var a LinesPage
 	if err := json.Unmarshal(r.Answer, &a); err != nil {

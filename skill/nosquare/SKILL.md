@@ -86,3 +86,5 @@ When somebody opens a wall and finds a cable or pipe, record it at once, also wh
 corner numbers of `object walls`, distance from the first corner and height, both in cm. Ask only for what the person
 can see; never guess `--live`, and never say that a line is dead. Later: `nosquare found set 1 --to <node>` or
 `--circuit <name>`.
+Before somebody drills: `nosquare draw --room <id>` has the walls with the lines found from either side. It shows only
+what somebody has seen, so tell them to use a detector as well.

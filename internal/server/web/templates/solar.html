@@ -29,6 +29,7 @@
 {{if not .Data.Roofs}}<section class="card empty"><p>{{.T "solar.no_roof"}}</p>{{if $b.CanWrite}}<p><a class="btn primary" href="/buildings/{{$b.ID}}/roof">{{.T "roof.enter"}}</a></p>{{end}}</section>{{end}}
 {{range .Data.Fields}}<section class="card" id="{{.ID}}"><h2>{{.Title}}</h2>
 <p class="big">{{.Total}}</p>
+{{if .TooMany}}<p class="notice">{{$.T "solar.too_many_about"}}</p>{{end}}
 {{with .Basis}}<p class="muted small">{{.}}</p>{{end}}
 {{if .Unmet}}<p class="notice">{{$.T "solar.unmet" "n" (print .Unmet)}}</p>{{end}}
 {{if .Near}}<p class="notice">{{$.T "solar.near" "name" .Near}}</p>{{end}}{{if .Beyond}}<p class="notice">{{$.T "solar.beyond"}}</p>{{end}}

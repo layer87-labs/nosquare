@@ -46,6 +46,8 @@ type DigAnswer struct {
 	Here   *Here      `json:"here,omitempty"` // nil while nobody has asked for a place
 	Points []DigPoint `json:"points"`         // from which a place can be measured
 	Site   bool       `json:"site"`           // whether anything is recorded about the plot
+	// NoTerrain says that the 3D view has no ground to tap on, for example because it has too many points for a surface.
+	NoTerrain bool `json:"no_terrain,omitempty"`
 }
 
 // Here is a place in the garden with what lies around it, the nearest first.
@@ -102,7 +104,7 @@ func (j *job) dig(ctx context.Context, now *state) (*Result, error) {
 	}
 	g := now.result.Geometry
 	house, corners := plot.House(g)
-	a := DigAnswer{Points: []DigPoint{}, Site: g.Site != nil}
+	a := DigAnswer{Points: []DigPoint{}, Site: g.Site != nil, NoTerrain: g.Site != nil && len(g.Site.Terrain.Facets) == 0}
 	for _, c := range corners {
 		a.Points = append(a.Points, DigPoint{c.Point, harmlessText(c.Mark), true})
 	}
@@ -134,7 +136,7 @@ func (j *job) dig(ctx context.Context, now *state) (*Result, error) {
 		if g.Site == nil {
 			return nil, fault.New(fault.Ref, "place", "nothing is recorded about the plot")
 		}
-		place, err = dig.Place{At: *at, Sigma: min(max(args.Sigma, tapped), dig.MaxWithin), Certain: true}, nil
+		place, err = dig.Place{At: *at, Sigma: max(args.Sigma, tapped), Certain: true}, nil
 	}
 	if err != nil {
 		return nil, err

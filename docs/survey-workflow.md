@@ -71,6 +71,7 @@ Without a line laser: floors are assumed level and walls plumb, as visible, weig
 - `--priority 1` is the minimal set (every room's shape and how the rooms join), `2` (default) adds checks and detail, `3` is everything. `--rooms` keeps it short. Expected values are printed in grey.
 - Once a room has measurements (or with `--missing-only`), the sheet asks only for what a drawing still needs: the values that help most until every point of each room, the edges of its doors and windows too, is determined and accurate enough for a drawing, one ceiling height per room, and openings, beams and stairs. Measured values are printed, not asked, except where the solver doubts them. Page 1 says how good each room is now and is expected to be afterwards. `--missing-only=false` asks everything again. For more than 30 rooms the shortest list is not worked out; what is missing is asked by priority.
 - Every door between two rooms is asked for with the wall thickness at both jambs and both crosswise distances. Where the model gives the door's edges on one face only (`jambs.outside` left out), `plan` adds the two points on the other face: they are topology and carry no measure. The far room counts as open at that door until the values are in. Where their order on that side is not certain, it says why and leaves the model alone.
+- When lines were found in the walls of a room, from this side or from the room behind, one line says so with their numbers and where to see them. For a room that cannot be drawn yet that is the list of found lines.
 - Field names are stable keys, field numbers are recorded under `sheets/` in the building directory, so a returned PDF, photo or list maps back without guessing.
 - Values are in cm. A value written in metres is recognised from the expected value and marked for read-back. After a value: `~` approximate, `b` measured to furniture only (a lower bound, not a measurement); alone `b` blocked, `x` does not apply.
 
@@ -165,6 +166,22 @@ nosquare plot add tree --name "Apple tree" --points Apple --crown 4m
 ```
 
 A length needs its unit (`60cm`, `4.20m`); a `~` in front marks an estimate, for example a distance that was paced off. A value that is measured again replaces the one before.
+
+### On a slope
+
+A row of the sheet that is named with the red letter of a house corner and has nothing but a height is the ground at that corner. Where a wall or bank separates two levels, measure points along its top and along its foot, each with its height. On the command line:
+
+```sh
+nosquare plot point A --below-floor 45cm                              # the ground at a corner of the house; the house stays level
+nosquare plot add garden-wall --points W1,W2 --foot F1,F2             # the ground jumps from the top to the foot
+nosquare plot add bank --points T1,T2 --foot B1,B2
+nosquare prop set e-low-wall site.level=true                          # a garden wall with the same ground on both sides
+nosquare plot add steps --points B1,B2,T2,T1 --steps 8                # the lower edge first
+nosquare plot fall e-driveway --from E4 --to E1 --percent 2.5         # plans a surface, beside the one that is there
+nosquare plot built e-driveway-planned --since 2027-05-01             # from that day on heights and depths count from it
+```
+
+Before a surface is changed, measure the ground above every line under it. Otherwise nobody can say afterwards how deep the line lies.
 
 ### Before digging
 

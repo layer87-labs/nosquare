@@ -157,7 +157,7 @@ What is stored without asking is limited to some versions a day, so put measurem
 Never invent, round or complete a measured value. Say of an estimate that it is one (source or assumed). When a number on a plan or photo is not readable for sure, ask the person.
 
 The person gives plans and photos to you, never to this server; there is no upload for them. Take over the building and nothing about people: rooms with their use, walls, openings, dimensions. Leave out names of people and firms, addresses, plot and file numbers, signatures, phone numbers and handwritten remarks, everywhere: names of the building and its rooms ("Children 1", not a child's name), ids, notes, titles, questions, to-do entries and messages. Tell the person what you left out.
-A good start: list_buildings, building_status, read_model part=overview. How a survey is done: read_model part=guide. Rooms from a floor plan or a photo of one: read_model part=guide id=drawings (needs no building yet), clear up with the person what you cannot read, then create_building if there is none, then enter_plan.`
+A good start: list_buildings, building_status, read_model part=overview. How a survey is done: read_model part=guide. Rooms from a floor plan or a photo of one: read_model part=guide id=drawings (needs no building yet), clear up with the person what you cannot read, look at the result with check_plan (needs no building either), then create_building if there is none, then enter_plan.`
 
 const readOnly = `
 
@@ -188,8 +188,9 @@ func (m *client) server() *mcp.Server {
 	tool(m, server, "found_lines", "Found lines", "Cables, pipes and ducts that people came across, for example with a wall open: where they were seen, what they look like, what they might be, and which ends are not known yet. live is what somebody said, never a proof.", reads, m.foundLines)
 	tool(m, server, "todo_list", "To-do list", "What people wrote down about the building to be cleared: questions, contradictions, jobs and defects, with place, person, due date and answer. now is the state that counts; an entry made of a finding of check follows the measurements. dropped_but_still_reported are findings that somebody has set aside and the check still reports.", reads, m.todoList)
 	tool(m, server, "sheet_link", "Link to a measuring sheet", "Makes a measuring sheet as a PDF to print or to fill in, for what is still missing or for everything, and returns its address for the person. It needs a sign-in and membership.", reads, m.sheetLink)
-	tool(m, server, "drawing_link", "Link to a drawing", "Draws floor plans, a section or elevations to scale as a PDF and returns its address for the person. It needs a sign-in and membership.", reads, m.drawingLink)
+	tool(m, server, "drawing_link", "Link to a drawing", "Draws floor plans, a section, elevations or the walls of a room (with the lines found in them) to scale as a PDF and returns its address for the person. It needs a sign-in and membership.", reads, m.drawingLink)
 	toolWithPictures(m, server, "try_arrangement", "Try furniture in a room", "Shows how a room looks with its furniture somewhere else, as a picture in 3D and a plan, and stores nothing: for wishes such as the bed on the left and the wardrobe on the right. Show the person the pictures. Call it first without pieces: it returns the corners, doors, windows, sockets, radiators and pieces of the room with their places. Then call it with the pieces to move, to add (template and sizes) or to leave out, as often as the person wants. Left and right are as in the plan, in both pictures; ask when the person may mean it as seen from the door. facts are measured, such as what overlaps, what keeps a door from opening or how wide a way is; unknown says what could not be looked at, notes what is not as asked. Pass them on, and never fill in a size that nobody has measured: ask, or mark an estimate with ~. The taste is the person's.", reads, questionWithPictures[arrangeArgs](m, survey.ToolArrange, false))
+	tool(m, server, "check_plan", "Check a floor plan", "Reads a floor plan without a building and stores nothing: the same sheet and the same answer as enter_plan, with every mistake found and the rooms and openings with sizes and places. Read the guide first (read_model part=guide id=drawings). To store the plan, use enter_plan.", reads, m.checkPlan)
 	if !m.canWrite {
 		return server
 	}
@@ -312,7 +313,7 @@ type inputKey struct {
 func inputSchemas() map[inputKey]*jsonschema.Schema {
 	all := map[inputKey]*jsonschema.Schema{}
 	for _, of := range []reflect.Type{reflect.TypeFor[noArgs](), reflect.TypeFor[target](), reflect.TypeFor[checkArgs](), reflect.TypeFor[nextArgs](),
-		reflect.TypeFor[readArgs](), reflect.TypeFor[addArgs](), reflect.TypeFor[importArgs](), reflect.TypeFor[planArgs](), reflect.TypeFor[sheetArgs](), reflect.TypeFor[drawingArgs](), reflect.TypeFor[quantityArgs](), reflect.TypeFor[todoArgs](), reflect.TypeFor[boardArgs](), reflect.TypeFor[boardWriteArgs](), reflect.TypeFor[linesArgs](), reflect.TypeFor[digArgs](), reflect.TypeFor[foundArgs](), reflect.TypeFor[entryArgs](), reflect.TypeFor[changePlanArgs](), reflect.TypeFor[radioArgs](), reflect.TypeFor[survey.CreateArgs](), reflect.TypeFor[editArgs](), reflect.TypeFor[arrangeArgs]()} {
+		reflect.TypeFor[readArgs](), reflect.TypeFor[addArgs](), reflect.TypeFor[importArgs](), reflect.TypeFor[planArgs](), reflect.TypeFor[survey.CheckPlanArgs](), reflect.TypeFor[sheetArgs](), reflect.TypeFor[drawingArgs](), reflect.TypeFor[quantityArgs](), reflect.TypeFor[todoArgs](), reflect.TypeFor[boardArgs](), reflect.TypeFor[boardWriteArgs](), reflect.TypeFor[linesArgs](), reflect.TypeFor[digArgs](), reflect.TypeFor[foundArgs](), reflect.TypeFor[entryArgs](), reflect.TypeFor[changePlanArgs](), reflect.TypeFor[radioArgs](), reflect.TypeFor[survey.CreateArgs](), reflect.TypeFor[editArgs](), reflect.TypeFor[arrangeArgs]()} {
 		for _, fixed := range []bool{false, true} {
 			schema, err := jsonschema.ForType(of, &jsonschema.ForOptions{})
 			if err != nil {
@@ -429,6 +430,28 @@ type planArgs struct {
 
 func (m *client) enterPlan(in planArgs) (answerOf, error) {
 	return m.change(survey.ToolPlan, in.changeArgs, in.PlanArgs)
+}
+
+type checkedPlan struct {
+	Result any    `json:"result"`
+	Remark string `json:"remark"`
+}
+
+// checkPlan needs no building and no right to change one. It waits in the same queue as every other computation.
+func (m *client) checkPlan(in survey.CheckPlanArgs) (a checkedPlan, err error) {
+	args, err := json.Marshal(in)
+	if err != nil {
+		return a, err
+	}
+	result, err := m.s.Pool.DeriveFrom(m.r.Context(), m.c.person.ID, func() (survey.Input, error) {
+		return survey.Input{Tool: &survey.Tool{Name: survey.ToolCheckPlan, Args: args, Language: m.c.language, By: m.c.person.Label(),
+			Time: time.Now().UTC().Format("2006-01-02T15:04:05-07:00")}}, nil
+	})
+	if err != nil {
+		return a, err
+	}
+	a.Remark = "Nothing is stored. enter_plan puts the plan into a building."
+	return a, json.Unmarshal(result.Answer, &a.Result)
 }
 
 func (m *client) listBuildings(noArgs) (a listAnswer, err error) {

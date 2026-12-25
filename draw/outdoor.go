@@ -22,10 +22,11 @@ func (m *Model) plotSize() float64 {
 	return max(b[1][0]-b[0][0], b[1][1]-b[0][1])
 }
 
-// stretch is a part of a line outside whose depth is known at both ends, or not.
+// stretch is a part of a line outside whose depth is known from one end to the other, or not.
 type stretch struct {
 	points line
 	known  bool
+	broken bool // it is known at both ends, but the ground does not run straight between them
 }
 
 // buried is the course of a line on the plot; the house is left out.
@@ -38,15 +39,17 @@ func buried(g *geometry.Segment, house []area) []stretch {
 			continue
 		}
 		known := (a == nil || a.Depth != nil) && (b == nil || b.Depth != nil)
+		broken := known && a != nil && a.StepAfter
+		known = known && !broken
 		_, free := line{p, q}.Split(house)
 		for _, l := range free {
-			if n := len(result) - 1; n >= 0 && result[n].known == known {
+			if n := len(result) - 1; n >= 0 && result[n].known == known && result[n].broken == broken {
 				if last := result[n].points; plane.Dist(last[len(last)-1], l[0]) < 1 {
 					result[n].points = append(last, l[1:]...)
 					continue
 				}
 			}
-			result = append(result, stretch{slices.Clone(l), known})
+			result = append(result, stretch{slices.Clone(l), known, broken})
 		}
 	}
 	return result
@@ -242,7 +245,7 @@ func about(grounds ...*geometry.Ground) string {
 
 // depthBetween is the depth of a line at a place between two of its points.
 func (m *Model) depthBetween(p, q *geometry.Ground, share float64) string {
-	if p == nil || q == nil || p.Depth == nil || q.Depth == nil {
+	if p == nil || q == nil || p.Depth == nil || q.Depth == nil || p.StepAfter && share > 0 && share < 1 {
 		return "?"
 	}
 	return about(p, q) + m.numbers.metres(*p.Depth+(*q.Depth-*p.Depth)*share, 10)
@@ -313,6 +316,8 @@ func (m *Model) outdoorDrawing(kind string, scale float64) *drawing {
 		}
 	}
 	v.depths()
+	v.falls()
+	v.covers()
 	drawn := slices.Clone(c.Items[last:])
 	c.Items = c.Items[:last]
 	m.plot(c, v.house, plotStyle{color: pale})
@@ -325,6 +330,12 @@ func (m *Model) outdoorDrawing(kind string, scale float64) *drawing {
 	}
 	if v.unknown {
 		d.notes = append(d.notes, word["depth_unknown_note"])
+	}
+	if m.graded() {
+		d.notes = append(d.notes, word["planned_surface_note"])
+	}
+	if m.sloped() {
+		d.notes = append(d.notes, word["slope_note"])
 	}
 	return d
 }
@@ -363,7 +374,7 @@ func (v *outdoorView) lines() {
 				continue
 			}
 			parts := buried(g, house)
-			certain := g.Determined || slices.ContainsFunc(parts, func(x stretch) bool { return !x.known }) // that is why it is not
+			certain := g.Determined || slices.ContainsFunc(parts, func(x stretch) bool { return !x.known && !x.broken }) // that is why it is not
 			for _, x := range parts {
 				style := Style{layer, "visible", "", color, g.ID}
 				if !x.known || !certain {
@@ -494,13 +505,20 @@ func (v *outdoorView) where(corners []houseCorner, used map[string]bool) []*Canv
 				row[0] = v.marks[id]
 				if p := m.point(id); p != nil && !p.Determined {
 					row[4] = word["place_unknown"]
-					rows = append(rows, row)
-					continue
+				} else {
+					row[4] = m.taped(places[id], corners, house, used)
+					row[5] = "±" + general(max(1, math.Ceil(settled(2*x.ground.Sigma/10))))
 				}
-				row[4] = m.taped(places[id], corners, house, used)
-				row[5] = "±" + general(max(1, math.Ceil(settled(2*x.ground.Sigma/10))))
 			}
 			rows = append(rows, row)
+			if p := x.ground.Planned; p != nil {
+				depth, off := word["depth_unknown"], ""
+				if p.Depth != nil {
+					later := &geometry.Ground{Depth: p.Depth, DepthSigma: p.DepthSigma, DepthProvenance: x.ground.DepthProvenance}
+					depth, off = m.depthText(later), spread95(later)
+				}
+				rows = append(rows, []string{"", word["below_planned"], depth, off, "", ""})
+			}
 		}
 	}
 	var result []*Canvas

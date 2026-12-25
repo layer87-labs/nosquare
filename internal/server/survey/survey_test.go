@@ -5,12 +5,15 @@ import (
 	"archive/zip"
 	"bytes"
 	"compress/gzip"
+	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -203,6 +206,57 @@ func TestDeriveExamples(t *testing.T) {
 		}
 		if !strings.HasPrefix(result.Preview, `<svg class="plan" viewBox="`) || strings.Count(result.Preview, "<") != 5 {
 			t.Errorf("%s: preview %.200s", name, result.Preview)
+		}
+	}
+}
+
+// The largest example keeps clear of the memory a run may take: a little more in one run must not refuse it. What it takes
+// differs between runs and versions of Go, so it has to do with 190 MB of the 224.
+func TestOfficeHasMemoryToSpare(t *testing.T) {
+	tight := usual()
+	tight.Timeout, tight.Memory = time.Minute, 190<<20
+	archive := zipped(t, "office/", example(t, "office"))
+	for range 3 {
+		if _, err := pool(tight).Derive(t.Context(), "a", Input{Archive: archive}); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// Every tool that changes a building lets the geometry it had go before it computes the new one, and still says what the
+// building was like before.
+func TestChangesKeepOneGeometry(t *testing.T) {
+	files := example(t, "detached-house")
+	for _, tool := range []struct {
+		name, args string
+		run        func(*job, context.Context, *state) (*Result, error)
+	}{
+		{ToolEntry, `{"new":[{"kind":"question","text":"What now?"}]}`, (*job).entry},
+		{ToolPlan, `{"plan":"draft: 1\ndrawing: {number: g, issued: \"2026-12-24\"}\nchains:\n  - {axis: x, marks: [W, E], values: [3000]}\n  - {axis: y, marks: [S, O], values: [3000]}\nwalls:\n  - {id: outer, thickness: 300}\nstoreys:\n  - {id: attic, elevation: 9000, rooms: [{id: box, name: Box, box: [W, S, E, O]}]}\n"}`, (*job).plan},
+		{ToolBoard, `{"board":"n-board","devices":[{"kind":"breaker","label":"F99","rating":16}]}`, (*job).board},
+		{ToolBoardForm, `{"board":"n-board","devices":[{"kind":"breaker","label":"F99","rating":16}]}`, (*job).boardForm},
+		{ToolFound, `{"spots":[{"room":"r-living","wall":"1-2","along_mm":500,"height_mm":1000}]}`, (*job).found},
+		{ToolRoom, `{"storey":"s-upper","name":"New","width":3000,"depth":3000,"height":2500,"outer":300}`, (*job).room},
+		{ToolEdit, `{"operations":[{"op":"set","kind":"room","id":"r-living","values":{"name":"Renamed"}}]}`, (*job).edit},
+		{ToolPlanning, `{"sky":{"latitude":50}}`, (*job).planning},
+	} {
+		j := &job{Limits: usual(), Input: Input{Tool: &Tool{Name: tool.name, Args: []byte(tool.args), Language: "en", Confirmed: true, By: "Ada", Time: "2026-12-24T03:00:00Z"}}}
+		now, err := j.open(t.Context(), files)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before := summaryOf(now.b, now.result)
+		r, err := tool.run(j, t.Context(), now)
+		if err != nil {
+			t.Errorf("%s: %v", tool.name, err)
+			continue
+		}
+		if now.result != nil {
+			t.Errorf("%s keeps both geometries", tool.name)
+		}
+		var c Change
+		if err := json.Unmarshal(r.Answer, &c); err != nil || !reflect.DeepEqual(c.Before, before) {
+			t.Errorf("%s: %v, before it was %+v, want %+v", tool.name, err, c.Before, before)
 		}
 	}
 }

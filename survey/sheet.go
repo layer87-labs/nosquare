@@ -644,7 +644,7 @@ func (d *drawer) legend(room *Room) []string {
 		d.short[i.Key] = d.t.Get(key, "label", short)
 	}
 	var lines []string
-	for _, part := range parts {
+	for _, part := range append(d.foundHere(room), parts...) {
 		lines = append(lines, d.wrap(part, 8, pageWidth-2*margin-planSize)...)
 	}
 	return lines

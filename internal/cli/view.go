@@ -61,12 +61,12 @@ func viewCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (r
 		if home != nil {
 			go func() { // the page is there while Home Assistant thinks
 				if _, err := home.client.States(ctx, d.b.Bindings); err != nil && ctx.Err() == nil {
-					fmt.Fprintln(a.Err, home.explain(a, err))
+					fmt.Fprintln(a.Err, printable([]string{home.explain(a, err)}))
 				}
 			}()
 			handler = home.wrap(handler)
 		}
-		fmt.Fprintf(a.Err, "%s shows %s; Ctrl+C ends it\n", address, d.title())
+		fmt.Fprintf(a.Err, "%s shows %s; Ctrl+C ends it\n", address, printable([]string{d.title()}))
 		if !*quiet {
 			openBrowser(ctx, address)
 		}

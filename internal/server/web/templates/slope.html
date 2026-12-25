@@ -1,0 +1,50 @@
+{{define "drawing"}}<svg class="roofside" viewBox="{{.Box}}" aria-hidden="true">{{range .Paths}}<path class="{{.Class}}" d="{{.D}}"/>{{end}}{{range .Labels}}<text class="{{.Class}}" x="{{.X}}" y="{{.Y}}" font-size="{{.Size}}">{{.Text}}</text>{{end}}</svg>{{end}}
+{{define "source"}}<label>{{.T "slope.source"}} <select name="source" required><option value=""></option><option value="survey">{{.T "slope.survey"}}</option><option value="plan">{{.T "slope.plan"}}</option><option value="assumption">{{.T "slope.assumption"}}</option></select></label>{{end}}
+{{define "main"}}{{$b := .Data.Building}}{{$address := print "/buildings/" $b.ID "/ground"}}<div class="column wide pile">
+<div class="head"><div><h1>{{.T "slope.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a></p></div></div>
+{{if .Data.Saved}}<p class="muted">{{.T "planning.saved"}} {{.T "planning.back"}} <a href="/buildings/{{$b.ID}}#versions">{{.T "planning.versions"}}</a></p>{{end}}
+{{if not .Data.Points}}<section class="card empty"><p>{{.T "slope.none"}}</p></section>{{else}}
+<section class="card"><h2>{{.T "slope.heights"}}</h2>
+<p>{{.T "slope.about" "floor" .Data.Floor}}</p>
+<p class="muted small">{{.T "slope.limits"}}</p>
+{{with .Data.Picture}}{{template "drawing" .}}<p class="muted small">{{$.T "slope.picture"}}</p>{{end}}
+{{with .Data.Unknown}}<p class="muted small">{{$.T "slope.unknown"}} {{range $i, $x := .}}{{if $i}}, {{end}}{{$x}}{{end}}</p>{{end}}
+{{if .Data.More}}<p class="notice">{{.T "slope.too_many"}}</p>{{end}}
+{{if $b.CanWrite}}<form method="post" action="{{$address}}" class="stack" data-busy="{{.T "todo.saving"}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="ground">
+<div class="measures"><label>{{.T "slope.point"}} <select name="point" required><option value=""></option>{{range .Data.Points}}<option value="{{.ID}}">{{if .Corner}}{{$.T "dig.corner" "name" .Label}}{{else}}{{.Label}}{{end}}</option>{{end}}</select></label>
+<label>{{.T "slope.below"}} <input name="below" required inputmode="text" maxlength="12" autocomplete="off"></label>
+{{template "source" .}}</div>
+<p class="hint">{{.T "slope.below_about"}}</p>
+<div class="pair"><button class="btn primary">{{.T "slope.save"}}</button></div></form>
+<p class="muted small">{{.T "slope.new_points"}} <a href="/buildings/{{$b.ID}}/sheets#outside">{{.T "sheets.outside"}}</a></p>{{end}}
+{{if .Data.Known}}<details class="choice"{{if le (len .Data.Known) 8}} open{{end}}><summary>{{.T "slope.known" "n" (print (len .Data.Known))}}</summary><dl class="facts more">{{range .Data.Known}}<dt>{{.Name}}</dt><dd>{{.Text}} <span class="muted small">({{.Source}})</span></dd>{{end}}</dl></details>{{end}}</section>
+{{if or .Data.Falls .Data.Steps}}<section class="card"><h2>{{.T "slope.surfaces"}}</h2>
+{{range .Data.Falls}}<div class="planned"><p><strong>{{.Name}}</strong>{{if .Planned}} · {{$.T "slope.planned"}}{{end}}<br>{{.Text}}{{with .Source}} <span class="muted small">({{.}})</span>{{end}}</p>
+{{if and .Planned $b.CanWrite}}<div class="pair"><form method="post" action="{{$address}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="remove"><input type="hidden" name="area" value="{{.ID}}"><button class="btn">{{$.T "planning.remove"}}</button></form></div>
+{{if .Built}}<details class="choice"><summary>{{$.T "planning.built"}}</summary><form method="post" action="{{$address}}" class="stack more"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="built"><input type="hidden" name="area" value="{{.ID}}">
+<label>{{$.T "slope.day"}} <input type="date" name="day" max="{{$.Data.Today}}" required></label><p class="hint">{{$.T "slope.built_about"}}</p><div class="pair"><button class="btn">{{$.T "planning.built_confirm"}}</button></div></form></details>{{end}}{{end}}</div>{{end}}
+{{range .Data.Steps}}<div class="planned"><p><strong>{{.Name}}</strong>{{if .Planned}} · {{$.T "slope.planned"}}{{end}}{{with .Text}}<br>{{.}}{{end}}</p>
+{{if and .Planned $b.CanWrite}}<form method="post" action="{{$address}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="remove"><input type="hidden" name="area" value="{{.ID}}"><button class="btn">{{$.T "planning.remove"}}</button></form>{{else if and .Plain $b.CanWrite}}<form method="post" action="{{$address}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="{{if .Level}}uneven{{else}}level{{end}}"><input type="hidden" name="area" value="{{.ID}}"><button class="btn">{{if .Level}}{{$.T "slope.take_back"}}{{else}}{{$.T "slope.say_level"}}{{end}}</button></form>{{else if and .Wrong $b.CanWrite}}<details class="choice"><summary>{{$.T "slope.wrong"}}</summary><form method="post" action="{{$address}}" class="stack more"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="remove"><input type="hidden" name="area" value="{{.ID}}"><p class="hint">{{$.T "slope.wrong_about"}}</p><div class="pair"><button class="btn">{{$.T "slope.take_back"}}</button></div></form></details>{{end}}</div>{{end}}</section>{{end}}
+{{if and $b.CanWrite .Data.Garden}}<section class="card"><h2>{{.T "solar.more"}}</h2>
+<details class="choice"><summary>{{.T "slope.step"}}</summary>{{if lt .Data.Levels 2}}<p class="hint">{{.T "slope.step_first"}}</p>{{else}}<form method="post" action="{{$address}}" class="stack more" data-busy="{{.T "todo.saving"}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="step">
+<div class="measures"><label>{{.T "slope.kind"}} <select name="kind" required><option value=""></option><option value="wall">{{.T "slope.wall"}}</option><option value="bank">{{.T "slope.bank"}}</option></select></label>
+<label>{{.T "slope.top_from"}} <select name="from" required><option value=""></option>{{range .Data.Garden}}{{if .Below}}<option value="{{.ID}}">{{.Label}}</option>{{end}}{{end}}</select></label>
+<label>{{.T "slope.top_to"}} <select name="to" required><option value=""></option>{{range .Data.Garden}}{{if .Below}}<option value="{{.ID}}">{{.Label}}</option>{{end}}{{end}}</select></label>
+<label>{{.T "slope.down"}} <input name="down" required inputmode="text" maxlength="12" autocomplete="off"></label>
+<label>{{.T "slope.away"}} <input name="away" required inputmode="text" maxlength="12" autocomplete="off"></label>
+<label>{{.T "slope.side"}} <select name="side" required><option value=""></option><option value="house">{{.T "slope.to_house"}}</option><option value="away">{{.T "slope.from_house"}}</option></select></label></div>
+<p class="hint">{{.T "slope.step_about"}}</p>
+<div class="measures"><label>{{.T "slope.down_to"}} <input name="down_to" inputmode="text" maxlength="12" autocomplete="off"></label>
+<label>{{.T "slope.name"}} <input name="name" maxlength="80" autocomplete="off"></label>
+{{template "source" .}}</div>
+<label class="inline"><input type="checkbox" name="planned" value="1"> {{.T "slope.only_planned"}}</label>
+<div class="pair"><button class="btn">{{.T "slope.step_save"}}</button></div></form>{{end}}</details>
+{{if .Data.Areas}}<details class="choice"><summary>{{.T "slope.plan_fall"}}</summary><form method="post" action="{{$address}}" class="stack more" data-busy="{{.T "todo.saving"}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="fall">
+<div class="measures"><label>{{.T "slope.area"}} <select name="area" required><option value=""></option>{{range .Data.Falls}}<option value="{{.ID}}">{{.Name}}{{if .Planned}} · {{$.T "slope.planned"}}{{end}}</option>{{end}}</select></label>
+<label>{{.T "slope.fall_from"}} <select name="from" required><option value=""></option>{{range .Data.Garden}}<option value="{{.ID}}">{{.Label}}</option>{{end}}</select></label>
+<label>{{.T "slope.fall_to"}} <select name="to" required><option value=""></option>{{range .Data.Garden}}<option value="{{.ID}}">{{.Label}}</option>{{end}}</select></label>
+<label>{{.T "slope.percent"}} <input name="percent" required inputmode="text" maxlength="12" autocomplete="off"></label>
+<label>{{.T "slope.new_height"}} <input name="below" inputmode="text" maxlength="12" autocomplete="off"></label></div>
+<p class="hint">{{.T "slope.fall_about"}}</p>
+<div class="pair"><button class="btn">{{.T "slope.plan_fall"}}</button></div></form></details>{{end}}</section>{{end}}{{end}}
+</div>{{end}}

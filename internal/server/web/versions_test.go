@@ -44,16 +44,16 @@ func TestVersionsSayWhatChanged(t *testing.T) {
 		t.Error("the version that is shown is hidden in the list")
 	}
 
-	// an older server has stored no changes: the totals tell what they can, and a rename stays without words
+	// an older server has stored no changes: the totals say how many more there are, and a rename stays without words
 	ownerExec(i, `update versions set summary = summary - 'changes'`)
 	page = ada.get("/buildings/" + house).Body
-	if strings.Count(page, "<p>New: 1 measurement</p>") != 2 || strings.Contains(page, "Changed:") {
+	if strings.Count(page, "<p>1 measurement more than before</p>") != 2 || strings.Contains(page, "Changed:") {
 		t.Error("versions of an older server")
 	}
 	if a := ada.post("/buildings/"+house+"/versions/"+renamed, "action", "delete", "head", head); a.Status != 303 {
 		t.Fatalf("delete: %d", a.Status)
 	}
-	if page = ada.get("/buildings/" + house).Body; strings.Count(page, "<p>New: 1 measurement</p>") != 1 {
+	if page = ada.get("/buildings/" + house).Body; strings.Count(page, "<p>1 measurement more than before</p>") != 1 {
 		t.Error("compared with a version that is gone")
 	}
 }

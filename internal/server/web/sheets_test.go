@@ -256,3 +256,85 @@ func TestPicturesSpeakTheLanguageOfThePerson(t *testing.T) {
 		t.Errorf("a browser keeps the other language: %v", seen)
 	}
 }
+
+// Threat: somebody drills into a line that was found from the room behind. Its walls can be printed in the browser, by
+// everybody who may see the building and by nobody else.
+func TestWallsOfARoom(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	house, _ := ada.create("House")
+	viewer, stranger := i.join(ada, house, "bob@example.org", "viewer"), i.person("eve@example.org")
+	base := "/buildings/" + house
+	walls := base + "/drawings/pdf?type=room&room="
+	link := func(room string) string { return `href="` + html.EscapeString(walls+room) + `"` }
+
+	page := viewer.get(base + "/sheets")
+	for _, want := range []string{`id="walls"`, `<optgroup label="Ground floor"`, `<option value="r-utility">Utility room`, "Check with a detector before drilling"} {
+		if !strings.Contains(page.Body, want) {
+			t.Errorf("the page of the drawings lacks %s", want)
+		}
+	}
+	empty, _ := ada.create("terraced-house")
+	if list := ada.get("/buildings/" + empty + "/found").Body; !strings.Contains(list, "Check with a detector before drilling, also where no line is known") {
+		t.Error("the empty page of the found lines does not speak of a detector")
+	}
+	// found-1 was seen from the kitchen and is in the wall to the utility room
+	list := viewer.get(base + "/found").Body
+	for _, want := range []string{link("r-kitchen"), link("r-utility"), "Check with a detector before drilling"} {
+		if !strings.Contains(list, want) {
+			t.Errorf("the page of the found lines lacks %s", want)
+		}
+	}
+	if strings.Contains(list, link("r-bath")) {
+		t.Error("the bath has no found line")
+	}
+	if form := ada.get(base + "/found?room=r-utility").Body; !strings.Contains(form, "Walls of this room as a drawing") {
+		t.Error("no way to the walls from the room that was chosen")
+	}
+	if view := viewer.get(base + "/view").Body; !strings.Contains(view, `walls-href="`+html.EscapeString(walls)+`"`) {
+		t.Error("the 3D view does not know where the walls are")
+	}
+
+	for _, room := range []string{"r-kitchen", "r-utility"} {
+		viewer.pdf(walls + room)
+		if a := stranger.get(walls + room); a.Status != http.StatusNotFound {
+			t.Errorf("a stranger gets %d", a.Status)
+		}
+		if a := i.browser().get(walls + room); a.Status == http.StatusOK {
+			t.Error("nobody gets the walls")
+		}
+	}
+	if name := ada.get(walls + "r-utility").Header.Get("Content-Disposition"); name != "attachment; filename*=UTF-8''Walls%20of%20a%20room-Utility-room-House.pdf" {
+		t.Errorf("%q", name)
+	}
+	for _, room := range []string{"", "r-none", "Utility room", "../r-utility", "r-utility\x00", "s-ground", "<script>alert(1)</script>", strings.Repeat("r", 5000)} {
+		a := ada.get(walls + url.QueryEscape(room))
+		if a.Status != http.StatusUnprocessableEntity || strings.Contains(a.Body, "<script>alert") || !strings.Contains(a.Body, "This building has no such room") {
+			t.Errorf("room %.40q: %d", room, a.Status)
+		}
+	}
+
+	ai := ada.connect(true, house)
+	// Threat: an AI client answers "nothing in this wall" for a line that was found from the other side of it.
+	for room, count := range map[string]float64{"r-hall": 1, "r-utility": 2, "r-kitchen": 1, "r-bath": 0} {
+		a := ai.must("found_lines", map[string]any{"building_id": house, "room": room})
+		if at(a, "result.count") != count || !strings.Contains(fmt.Sprint(a["remark"]), "detector") {
+			t.Errorf("%s: %v lines, %v", room, at(a, "result.count"), a["remark"])
+		}
+	}
+	made := ai.must("drawing_link", map[string]any{"building_id": house, "type": "room", "room": "r-utility", "furniture": true})
+	if text := made["link"].(string); !strings.Contains(text, "room=r-utility") || !strings.Contains(fmt.Sprint(made), "detector") {
+		t.Errorf("%v", made)
+	}
+	ada.pdf(strings.TrimPrefix(made["link"].(string), i.URL))
+	for args, code := range map[string]string{"r-none": "E_REF", "": "E_USAGE"} {
+		if _, problem := ai.call("drawing_link", map[string]any{"building_id": house, "type": "room", "room": args}); !strings.HasPrefix(problem, code) {
+			t.Errorf("room %q: %s", args, problem)
+		}
+	}
+	own, _ := stranger.create("detached-house")
+	if _, problem := stranger.connect(true, own).call("drawing_link", map[string]any{"building_id": house, "type": "room", "room": "r-utility"}); !strings.HasPrefix(problem, "E_NOT_FOUND") {
+		t.Errorf("a stranger: %s", problem)
+	}
+}
