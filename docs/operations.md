@@ -182,7 +182,7 @@ Measured on 2026-12-23 with a limit of 512 MB without swap and one CPU:
 | Attack with the worst buildings we know | 273 MB |
 | 240 uploads held open by one account | 43 MB |
 
-So request 50m CPU and 192 MB, limit memory to 512 MB and set no CPU limit. For more workers add 170 MB each. A small house takes under a second, an office with 118 rooms 2 seconds alone and up to 10 with several at once on one CPU. PostgreSQL ran with 512 MB and used 35 MB.
+So request 50m CPU and 192 MB, limit memory to 512 MB and set no CPU limit. For more workers add 170 MB each. A small house takes under a second, an office with 118 rooms 2 seconds alone and up to 10 with several at once on one CPU. PostgreSQL ran with 512 MB and used 35 MB. **Heat loss** of such an office takes 6 to 7 seconds of CPU, also when something is saved there. On a slow or busy server saving in very large buildings can reach the time limit; the page says so, nothing is stored, and a higher `NOSQUARE_DERIVE_TIMEOUT_SECONDS` helps.
 
 **Known and accepted:** six accounts working together can keep all 16 places for uploads and downloads busy. Others then get `503` and have to try again (10 seconds in the test); the server itself stays up. Disable such accounts under "Administration".
 
@@ -329,6 +329,8 @@ Physical backups with write-ahead logs (CloudNativePG, pgBackRest) work as well;
 **Rollback:** set the old digest again. One release back always works, because migrations of a release keep what the one before needs. There are no migrations backwards; further back means restoring a backup. Results of the computation belong to a version of the core and are computed again on demand.
 
 A version that is not named here needs nothing, neither for the upgrade nor for the way back. Patch releases can come at any time: when a part of the image has a known problem and there is a version without it, a release follows by itself. The image is scanned every day.
+
+**From 0.10 to 0.11:** there is no migration. After a rollback to 0.10.0 or 0.10.1, a building in which something was entered under **Heat loss** (`model/heat.yaml`) opens, but cannot be changed there: saving ends with an error. Go back to the newer version, or restore a version of the building from before the first entry about heat. Nothing is lost that way. A building downloaded and uploaded to an older version loses its entries about heat, and the page names the file that was not kept.
 
 **From 0.9.0 to 0.10.0:** there is no migration, and one setting to check: look at `NOSQUARE_ADMIN_EMAILS` before the upgrade. When an address there holds a character that is not shown, for example from copying, the new server does not start. It ends with `E_USAGE`, names the setting and shows the character, such as `"a\u200bdmin@example.org" is not an e-mail address`. `nosquare db migrate` does not look at this setting and succeeds, so the migration job does not warn you. `nosquare admin login-link` refuses every address until the setting is corrected. If you are not sure, type the addresses in anew by hand.
 
