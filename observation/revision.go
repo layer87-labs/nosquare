@@ -96,7 +96,8 @@ func Compete(older, newer *Observation) Competing {
 	return Competing{older, newer, decided}
 }
 
-// SameValue finds drawing rows that compete, each with the newest one.
+// SameValue finds drawing rows that compete, each with the newest one. A thickness is said at a corner, but it is about
+// the wall: a newer revision of the same drawing replaces it also when the corners got other names there.
 func SameValue(rows []*Observation) []Competing {
 	groups := map[string][]*Observation{}
 	var order []string
@@ -109,6 +110,13 @@ func SameValue(rows []*Observation) []Competing {
 			order = append(order, key)
 		}
 		groups[key] = append(groups[key], o)
+	}
+	type sheetWall struct{ drawing, wall string }
+	thickness := map[sheetWall]*Observation{} // of the newest revision
+	for _, o := range rows {
+		if at := (sheetWall{o.Drawing, o.Wall}); o.Kind == Thickness && o.Drawing != "" && (thickness[at] == nil || CompareIssue(o, thickness[at]) > 0) {
+			thickness[at] = o
+		}
 	}
 	var result []Competing
 	for _, key := range order {
@@ -123,6 +131,9 @@ func SameValue(rows []*Observation) []Competing {
 				continue
 			}
 			result = append(result, Compete(o, newest))
+		}
+		if last := thickness[sheetWall{newest.Drawing, newest.Wall}]; newest.Kind == Thickness && CompareIssue(newest, last) < 0 {
+			result = append(result, Compete(newest, last))
 		}
 	}
 	return result

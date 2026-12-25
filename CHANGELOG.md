@@ -71,6 +71,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Names in Persian, emoji of several parts and the flags of England, Scotland and Wales lost invisible characters on the server that belong to them, and were shown damaged. AI clients still get them without. PDFs leave out what no font shows, instead of printing "?" for it.
 - A height measured on the boundary of a plot between two of its corners was ignored.
 - A request for access that was stored while the daily mail to the administrators went out was never announced. It is in the next mail now.
+- Fixed: a wall thickness that somebody had stated stayed in use when the next revision of the plan shows the wall and names the corners of its rooms in another order. The wall was called stated, and `check` reported an error about a corner.
 
 ## 0.8.0 — 2026-12-24
 

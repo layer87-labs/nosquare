@@ -542,6 +542,41 @@ func TestStatedWallThicknessInTheNextRevision(t *testing.T) {
 	}
 }
 
+// What an older revision says about a wall no longer counts either when the next one names the corners otherwise.
+func TestStatedWallThicknessWhenTheCornersAreNamedOtherwise(t *testing.T) {
+	const box = "box: [A, K, B, N]"
+	revision := func(name string, wall int, stated, first string) []byte {
+		return []byte(strings.Replace(fmt.Sprintf("draft: 1\ndrawing: {number: g, revision: %s, issued: \"2026-12-24\"}\nchains:\n  - {axis: x, marks: [W, A, B, C, D, E], values: [300, 4000, %d, 3000, 300]%s}\n"+
+			"  - {axis: y, marks: [S, K, N, O], values: [300, 3000, 300]}\nwalls:\n  - {id: outer, thickness: 300}\n  - {id: inner, thickness: %d}\n"+
+			"storeys:\n  - {id: ground, elevation: 0, clear_height: 2500, outline: {box: [W, S, E, O]}, rooms: [{id: a, name: A, "+box+"}, {id: b, name: B, box: [C, K, D, N]}]}\n", name, wall, stated, wall), box, first, 1))
+	}
+	for name, corners := range map[string]string{
+		"another order":   "corners: [[A, N], [A, K], [B, K], [B, N]]",
+		"one corner more": "corners: [[A, K], [A+2000, K], [A+2000, K+500], [B, K+500], [B, N], [A, N]]",
+	} {
+		store := house(t)
+		apply(t, store, revision("a", 240, ", stated: [3]", box), false)
+		for _, next := range []string{"b", "c"} {
+			apply(t, store, revision(next, 115, "", corners), false)
+			b, err := building.Load(ctx, store, building.Limits{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			g, err := geometry.Derive(ctx, b, geometry.Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			i := slices.IndexFunc(g.Geometry.Walls, func(w *geometry.Wall) bool { return w.ID == "w-a-b" })
+			if w := g.Geometry.Walls[i].Thickness; w.Mean != 115 || w.Sigma != 10 || w.Provenance != "plan" {
+				t.Errorf("%s, revision %s: %+v", name, next, w)
+			}
+			for _, s := range g.Report.Skipped {
+				t.Errorf("%s, revision %s: %s %v", name, next, s.Rule, s.Objects)
+			}
+		}
+	}
+}
+
 // Every value that depends on a stated one is told, also over another chain, and its neighbours are not.
 func TestWhatDependsOnStatedValues(t *testing.T) {
 	const windows = "[300, 1500, 1200, 3500, 1275]"
