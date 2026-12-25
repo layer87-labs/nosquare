@@ -2,6 +2,36 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## Unreleased
+
+- There is no migration. **After steps outside were said to be built, 0.12 shows the depths of the lines below them as before, and they are wrong.** See [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback) before you go back.
+
+### Features
+
+- The page **Roof** makes hipped roofs too. The height at the eaves and the ridge or the pitch are enough. All sides have to be as steep; a roof with steeper or flatter short sides comes with the files of the building. If you do not know the pitch of the short sides, leave it empty: the model takes that of the long sides and says that nobody has given it.
+- The page **Roof** lists the roof windows, and you can add, change and remove them there. Measure in the room or on the roof, or read the measures off a plan. A window that would not lie in the roof with these measures is not stored, and the page says why.
+- Plan the rebuilding of a roof without changing the roof as it is. On the page **Layers of the roof**, "Keep as a plan" stores the new layers beside those of today: one plan for each roof, with the thickness, both pictures and the heights of the rooms before and after. Drawings, quantities and heat loss go on with the roof as it is. When the work is done, enter the plan as built, or discard it. AI clients can do the same.
+- AI clients enter a gable, hipped, shed or flat roof in one step from the measures you know, and change it the same way. The first answer says what the model assumes, which values no longer count and which rooms the roof cuts into; it is stored only after you agree. You can go on with such a roof on the page **Roof**.
+- Planned steps outside can be marked as built, on the page for the ground and with `nosquare plot built`. The ground is another one then: the depth of every line below them that was measured before that day is unknown until somebody measures the ground again. The page says so before you confirm.
+- A replacement for steps or an inspection shaft can be planned at the same place. The old one stays until the new one is marked as built, then it counts as removed. Lines at an old shaft stay at it, and the page and `check` name them (`line_at_removed_shaft`).
+
+### Fixes
+
+- The size of a line may stand without brackets (`core.size: 100`). It was ignored without a word before, so a planned line was compared with the middle of that line only, and one that was too close could be missing in the list. `check` and the planning page name a size that cannot be read, or only in part (`line_size_unreadable`). Look at your planned lines again if you write model files by hand.
+- `nosquare prop set <line> core.size=…` and AI clients take one number for the size of a line, its outer diameter in mm, and refuse everything else. `400,300` was stored as 400.3. The page for planned lines says now that the outer diameter is meant: whoever entered 95 for a cable of 95 mm² got a cable 95 mm thick.
+- Lines that a planned line meets at one place are one hint with every distance in it, and "Show" leads to the storey where they meet. The hint for less than 20 mm says "touches or crosses".
+- "Planned devices" and `nosquare planned list` show what was entered about the motor of a shutter.
+- Walking through the house in 3D no longer shows a storey at a height nobody measured. It is left out, as in the view of the whole building, and a line says so. Choose the storey first to walk on it alone.
+- The page **Roof** says before you save which values of somebody else no longer count with another shape or another way to measure.
+- A fall of a flat roof below 0.01 % is refused. It is as good as level, and the page showed another side than the one chosen.
+- On a phone, "fall not known" is no longer cut off in the list of roof sides on the page for solar panels.
+- On the page **Found lines**, "Remove" while changing a line stored the line as a change instead of removing it.
+- A surface or steps cannot be marked as built on a day on which something was measured below them. Nobody can tell whether that was before or after, and depths count from it.
+- Where the ground was changed twice, or another fall is planned over a surface that was built, heights of the old and the new ground are no longer mixed. The depth of the lines below could be wrong.
+- How far a cover or a device stands above the ground counts from the ground it was measured from. After a new surface was laid, it was added to the height of the new one.
+- The page for the ground lists a point as without a height when it was only measured before the ground was changed.
+- In the example `detached-house`, the hot water pipes end at their devices. They ended 6 cm beside them.
+
 ## 0.12.0 — 2026-12-25
 
 - The server needs a memory limit of 640 MB instead of 512 MB. **With the Compose file, changing the version is not enough:** take the new `compose.yaml`, or set `mem_limit` and `memswap_limit` to `640m` in yours, or set `NOSQUARE_DERIVE_MEMORY_BYTES=234881024` to keep things as they were. The chart sets the new limit by itself, unless your values have `resources` of their own; then raise it there. See [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback).
