@@ -43,6 +43,7 @@ func shuttered(t *testing.T, id string, rows ...houses.Row) (*geometry.Geometry,
 
 // The box of a window in the south wall, as low and high corner.
 func TestWhereTheBoxOfAShutterSits(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		place, access string
 		y, z          [2]float64
@@ -77,6 +78,7 @@ func TestWhereTheBoxOfAShutterSits(t *testing.T) {
 }
 
 func TestAShutterIsDrawnFromKnownMeasuresOnly(t *testing.T) {
+	t.Parallel()
 	roller, place := says(kitchen, "core.shutter", "roller"), says(kitchen, "core.shutter_box", "on_wall")
 	height, depth := sized(kitchen, "shutter_box_height", 180), sized(kitchen, "shutter_box_depth", 200)
 	for name, rows := range map[string][]houses.Row{
@@ -106,6 +108,7 @@ func TestAShutterIsDrawnFromKnownMeasuresOnly(t *testing.T) {
 }
 
 func TestShutterWithMotorFromBeforeThereWasADrive(t *testing.T) {
+	t.Parallel()
 	g, s := shuttered(t, kitchen, says(kitchen, "core.shutter", "roller_electric"))
 	if g.Version != "1.8" || s.Kind != "roller" || s.Drive != "motor" || s.State != building.Existing || s.Box != "" {
 		t.Errorf("%s %+v", g.Version, s)

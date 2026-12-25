@@ -26,6 +26,7 @@ func withShutters(t *testing.T) map[string][]byte {
 }
 
 func TestMakeAShutterElectric(t *testing.T) {
+	t.Parallel()
 	files := withShutters(t)
 	line := planning.Line{Type: "elec:cable", Name: "Shutter", From: planning.End{Node: "n-board"},
 		To: planning.End{Type: geometry.ShutterMotorType, Place: planning.Place{Opening: kitchen}}}
@@ -76,6 +77,7 @@ func TestMakeAShutterElectric(t *testing.T) {
 }
 
 func TestAMotorNeedsAShutterAtAWindow(t *testing.T) {
+	t.Parallel()
 	files := withShutters(t)
 	at := func(kind string, place planning.Place) planning.Request {
 		return planning.Request{Device: &planning.Device{Type: kind, Place: place}}
@@ -153,6 +155,7 @@ func TestTheMotorIsOnTheSideOfTheDrive(t *testing.T) {
 
 // Threat: somebody buys as much cable as the straight line is long.
 func TestAWayNobodyHasDrawnIsNoLengthOfCable(t *testing.T) {
+	t.Parallel()
 	files := withShutters(t)
 	b, _ := derive(t, files)
 	drawn := planning.Line{Type: "elec:cable", From: planning.End{Node: "n-board"}, To: planning.End{Type: "elec:socket", Place: wall(b, "r-kitchen", 500, 300)}}

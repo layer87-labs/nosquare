@@ -72,6 +72,7 @@ func wall(b *building.Building, room string, along, height float64) planning.Pla
 }
 
 func TestPlanALineBuildItAndTakeItBack(t *testing.T) {
+	t.Parallel()
 	files := house(t)
 	delete(files, "model/elements/solar.yaml") // nothing planned yet
 	before, _ := derive(t, files)
@@ -245,6 +246,7 @@ func TestDrawingAgainKeepsWhatWasRecorded(t *testing.T) {
 
 // Outside one has to dig past whatever lies above, and a found line counts like a recorded one.
 func TestWhatLiesInTheWayIsPointedOut(t *testing.T) {
+	t.Parallel()
 	files := house(t)
 	b, g := derive(t, files)
 	cross := func(line planning.Line, with string) {
@@ -308,6 +310,7 @@ func segments(b *building.Building) (all []*building.Segment) {
 }
 
 func TestAPipeStaysInItsSystem(t *testing.T) {
+	t.Parallel()
 	files := house(t)
 	system := func(f map[string][]byte, id string) string {
 		b, _ := derive(t, f)
@@ -375,6 +378,7 @@ func TestAPlaceWithoutCoordinatesIsRefused(t *testing.T) {
 }
 
 func TestRadioDataIsStoredWithItsSource(t *testing.T) {
+	t.Parallel()
 	files := house(t)
 	power, gain, db := 17.04, 4.0, 11.0
 	bands := []planning.RadioBand{{Band: "wlan_6", Power: &power, Gain: &gain}}

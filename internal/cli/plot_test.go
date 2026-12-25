@@ -52,6 +52,7 @@ func plotCall(t *testing.T, want int, args ...string) plotOutput {
 }
 
 func TestSurveyAPlotFromNothing(t *testing.T) {
+	t.Parallel()
 	root := house(t, "terraced-house")
 	corners := plotCall(t, 0, "plot", "list", root).Corners
 	if len(corners) != 4 || corners[0].Mark != "A" || corners[3].Point != "p-ground-x1" || corners[3].At != [2]float64{0, 0} {
@@ -106,6 +107,7 @@ func TestSurveyAPlotFromNothing(t *testing.T) {
 }
 
 func TestAPlotOnASlope(t *testing.T) {
+	t.Parallel()
 	root := house(t, "terraced-house")
 	if id := plotCall(t, 0, "plot", "point", "D", root, "--below-floor", "45cm").ID; id != "p-ground-x1" {
 		t.Error(id)
@@ -172,6 +174,7 @@ func TestLengthOutdoorsNeedsItsUnit(t *testing.T) {
 }
 
 func TestSheetForOutdoors(t *testing.T) {
+	t.Parallel()
 	root := house(t, "terraced-house")
 	pdf := filepath.Join(root, "outdoors.pdf")
 	code, sheet := call(t, "plan", root, "--plot", "-o", pdf, "--date", date, "--lang", "de")

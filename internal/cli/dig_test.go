@@ -12,6 +12,7 @@ import (
 )
 
 func TestDig(t *testing.T) {
+	t.Parallel()
 	root := house(t, "detached-house")
 	ask := func(want int, args ...string) dig.Answer {
 		t.Helper()

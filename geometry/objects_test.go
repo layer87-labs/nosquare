@@ -124,6 +124,7 @@ func TestRecordedPropertyCounts(t *testing.T) {
 }
 
 func TestRisersAndStringersOfAStair(t *testing.T) {
+	t.Parallel()
 	count := func(rows ...houses.Row) map[string]int {
 		h := houses.Example(t, "detached-house")
 		h.Add(rows...)

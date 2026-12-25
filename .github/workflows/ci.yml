@@ -134,6 +134,7 @@ jobs:
 
   # Two runners, because a slow one does not get through everything in time. A new package belongs to the second part by
   # itself, so none is left out.
+  # Not more than two tests of a package at a time: some have to be through within seconds, whatever runs beside them.
   # What is compiled for the race detector is kept, here and in the job server: main saves it once a day, everything else
   # only reads it. GitHub gives a cache of a pull request to nobody but that pull request, so none reaches main or a release.
   race:
@@ -172,7 +173,7 @@ jobs:
         run: |
           go list ./... | grep -v /internal/server | $PICK '/(advice|arrange|draw|internal/cli)$' > "$RUNNER_TEMP/packages"
           cat "$RUNNER_TEMP/packages"
-          go test -race -count=1 -timeout 25m $(cat "$RUNNER_TEMP/packages")
+          go test -race -count=1 -parallel 2 -timeout 25m $(cat "$RUNNER_TEMP/packages")
         env:
           CGO_ENABLED: 1
           PICK: ${{ matrix.pick }}

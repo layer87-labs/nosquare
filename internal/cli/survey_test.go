@@ -222,6 +222,7 @@ func TestPriorityAndRoomsLimitTheSheet(t *testing.T) {
 }
 
 func TestRoundTripSupersedeAndIdempotence(t *testing.T) {
+	t.Parallel()
 	root, known := unmeasured(t), truth(t)
 	sheet, names := makeSheet(t, root)
 	filled := filepath.Join(root, "filled.pdf")
@@ -244,6 +245,7 @@ func TestRoundTripSupersedeAndIdempotence(t *testing.T) {
 }
 
 func TestTransposedDigitsAreReported(t *testing.T) {
+	t.Parallel()
 	root, known := unmeasured(t), truth(t)
 	sheet, names := makeSheet(t, root)
 	values := pick(known, names)

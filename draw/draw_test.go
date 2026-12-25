@@ -343,6 +343,7 @@ func TestLayersOfARoofInTheSection(t *testing.T) {
 }
 
 func TestRoofFromInsideOfUnknownThicknessHasNoLevels(t *testing.T) {
+	t.Parallel()
 	h := houses.Example(t, "detached-house")
 	h.Edit("model/elements/roof.yaml", `type: "core:roof"`, "type: \"core:roof\"\n    corners: \"inside\"")
 	texts := func() string {
@@ -581,6 +582,7 @@ func TestUnmeasuredPartsAreMarked(t *testing.T) {
 }
 
 func TestEverySheetHasItsNoteAndNothingBesideIt(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{"detached-house", "terraced-house", "office"} {
 		for _, kind := range []string{"plan", "section", "site", "elevation"} {
 			scale := 100.0

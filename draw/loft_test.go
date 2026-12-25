@@ -71,6 +71,7 @@ func draws(all []*Sheet, id string) bool {
 // A storey without a height is named, and everything else is drawn: also a rafter that belongs to it, which lies between
 // points with heights of their own.
 func TestARafterOfAStoreyWithoutAHeightStopsNoDrawing(t *testing.T) {
+	t.Parallel()
 	h := withLoft(t)
 	h.Edit("model/elements/structure.yaml", `line: ["p-rafters-south-1", "p-rafters-south-2"]`, `line: ["p-rafters-south-1", "p-rafters-south-2"]
     passes: ["s-loft"]`)
@@ -92,6 +93,7 @@ func TestARafterOfAStoreyWithoutAHeightStopsNoDrawing(t *testing.T) {
 
 // What counts its height from a floor whose height nobody knows is left out and named, not drawn at a wrong height.
 func TestWhatStandsOnAStoreyWithoutAHeightIsNamed(t *testing.T) {
+	t.Parallel()
 	h := withLoft(t)
 	for path, text := range map[string]string{
 		"model/elements/loft.yaml": `points:
@@ -152,6 +154,7 @@ func noteOf(t *testing.T, all []*Sheet, name string) string {
 
 // Lines that a plan cannot show are counted and named beside it, in words that do not read as if a storey were missing.
 func TestLinesToAStoreyWithoutAHeightAreNamed(t *testing.T) {
+	t.Parallel()
 	g := derived(houses.WithoutHeight(t, "terraced-house", "s-attic"))
 	request := Request{Types: []string{"systems", "room"}}
 	english, german := sheets(t, modelOf(t, g, "en", 0), request), sheets(t, modelOf(t, g, "de", 0), request)
@@ -231,6 +234,7 @@ segments:
 }
 
 func TestALintelUpstairsIsNotDrawnBelow(t *testing.T) {
+	t.Parallel()
 	h := houses.WithoutHeight(t, "detached-house", "s-upper")
 	h.Edit("model/elements/structure.yaml", "elements:\n", `elements:
   - {id: "e-lintel-bath", type: "core:lintel", over: "op-bath-east"}

@@ -33,6 +33,7 @@ func derivedWithout(t *testing.T, house, storey string) (known, g *geometry.Geom
 
 // What is in a room of a storey belongs to that storey, whether or not somebody has measured how high it lies.
 func TestLinesBelongToTheStoreyOfTheirRooms(t *testing.T) {
+	t.Parallel()
 	for _, x := range upstairs {
 		t.Run(x.house+" "+x.storey, func(t *testing.T) {
 			known, g := derivedWithout(t, x.house, x.storey)

@@ -30,6 +30,7 @@ func withoutAttic(t *testing.T) map[string][]byte {
 }
 
 func TestPlansOnAStoreyWithoutAHeight(t *testing.T) {
+	t.Parallel()
 	_, known := derive(t, example(t, "terraced-house"))
 	// where a pipe crosses the cable between two sockets of the attic
 	across := func(a, c geometry.Point3) planning.Line {
@@ -157,6 +158,7 @@ func TestPlansOnAStoreyWithoutAHeight(t *testing.T) {
 
 // What the sun does on the roof does not change when the height of the storey below is not known.
 func TestSunOverAStoreyWithoutAHeight(t *testing.T) {
+	t.Parallel()
 	files := house(t)
 	b, r := derive(t, files)
 	want, err := planning.Sun(t.Context(), b, r.Geometry, "en")

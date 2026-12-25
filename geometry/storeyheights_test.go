@@ -10,6 +10,7 @@ import (
 
 // Without the rest of the building the heights of the storeys come out as Derive has them.
 func TestStoreyHeightsAreThoseOfTheGeometry(t *testing.T) {
+	t.Parallel()
 	for name, h := range map[string]*houses.House{
 		"detached": houses.Example(t, "detached-house"), "terraced": houses.Example(t, "terraced-house"), "office": houses.Example(t, "office"),
 		"one missing": houses.WithoutHeight(t, "detached-house", "s-upper"),
