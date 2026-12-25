@@ -1,0 +1,17 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.layer87-labs/nosquare",
+  "title": "Nosquare",
+  "description": "Turn measurements of a building into a 3D model, and ask where its walls, pipes and cables are.",
+  "websiteUrl": "https://nosquare.layer87.de",
+  "repository": {
+    "url": "https://github.com/layer87-labs/nosquare",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://nosquare.layer87.de/mcp"
+    }
+  ]
+}
