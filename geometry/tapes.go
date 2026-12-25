@@ -199,9 +199,10 @@ func (w *work) thicknessConflict(shape *wallShape, mean float64) *ThicknessConfl
 			sigma = shown.sigma
 		}
 		// A statement that agrees with the drawing can pull this end towards the measured value. What both say counts
-		// then, unless measurements speak against it.
+		// then, unless measurements speak against it. One that is nearer to the measured value supports that instead.
 		agrees := shown != nil && slices.ContainsFunc(others, func(o taped) bool {
-			return told[o.id] && math.Abs(o.value-shown.at(o.at, o.value)) <= limit(o, shown.sigma)
+			fromDrawing := math.Abs(o.value - shown.at(o.at, o.value))
+			return told[o.id] && fromDrawing <= limit(o, shown.sigma) && fromDrawing < math.Abs(o.value-nearest.value)
 		})
 		if off <= limit(nearest, sigma) && !agrees {
 			continue

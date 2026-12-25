@@ -172,6 +172,8 @@ func TestAWallMeasuredAtOneEndOnlyWithAJoint(t *testing.T) {
 		"as stated":                {205, []string{tape("p-living-2", 240), stated(205, 10)}, drawn205, "", "assumed", 17, 30, 10},
 		"as stated, roughly":       {205, []string{tape("p-living-2", 240), stated(205, 20)}, drawn205, "", "assumed", 17, 30, 10},
 		"as stated, rough sheet":   {205, []string{tape("p-living-2", 240), stated(205, 20)}, drawn205, "", "assumed", 17, 30, 30},
+		"stated as measured":       {205, []string{tape("p-living-2", 240), stated(240, 20)}, "", "", "survey", 1, 10, 10},
+		"stated nearly so":         {205, []string{tape("p-living-2", 240), stated(235, 5)}, "", "", "survey", 1, 10, 30},
 		"stated, from the kitchen": {205, []string{tape("p-kitchen-1", 240), stated(205, 10)}, drawn205, "", "assumed", 17, 30, 10},
 		"stated, but measured":     {205, []string{tape("p-living-2", 240), tape("p-kitchen-4", 240), stated(205, 10)}, "", "", "survey", 1, 10, 10},
 		"stated, but diagonals":    {205, append(measuredRooms(0)[:5:5], tape("p-living-2", 240), length("p-living-1", "p-kitchen-4", math.Hypot(4240, 1900)), length("p-living-2", "p-kitchen-4", math.Hypot(240, 1900)), stated(205, 10)), "", "", "survey", 1, 10, 10},
