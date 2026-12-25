@@ -34,3 +34,18 @@ func TestWhatIsLeftBetweenTwoLines(t *testing.T) {
 		}
 	}
 }
+
+// Threat: the way of a line from the roof into a storey without a height is looked for above the roof.
+func TestALineFromTheRoofGoesDown(t *testing.T) {
+	ground := 0.0
+	c := checker{g: &geometry.Geometry{Storeys: []*geometry.Storey{{ID: "s-ground", Elevation: geometry.Quantity{Value: &ground}}, {ID: "s-attic"}}}}
+	line := straight(geometry.Point3{0, 0, 8000}, geometry.Point3{0, 0, 200}, false, 0)
+	for _, x := range [][]stretch{
+		c.between(line, "", "s-attic", 1, 1),
+		c.between(straight(line.b, line.a, false, 0), "s-attic", "", 1, 1),
+	} {
+		if len(x) != 2 || x[0].box.high[2] != 8000 || x[0].box.low[2] != 0 || x[1].floor != "s-attic" || x[1].box.low[2] != 200 {
+			t.Errorf("%+v", x)
+		}
+	}
+}
