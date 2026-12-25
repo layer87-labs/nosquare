@@ -2,6 +2,8 @@ package plot
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"math"
 	"regexp"
 	"slices"
@@ -378,17 +380,44 @@ func (c *Change) dimension(target, param string, m furniture.Measure, sigma floa
 // Rows are the measurements collected so far.
 func (c *Change) Rows() []*canon.Node { return c.rows }
 
+// putBack undoes what was written to a file. One that was not there goes away again; a store that cannot do that keeps
+// what an empty file of this kind looks like.
+func putBack(ctx context.Context, store building.Store, f *other) error {
+	if f.before != nil {
+		return store.Write(ctx, f.path, f.before)
+	}
+	if r, ok := store.(building.Remover); ok {
+		return r.Remove(ctx, f.path)
+	}
+	for _, list := range []string{"points", "elements", "nodes"} {
+		if f.root.Get(list) != nil {
+			f.root.Set(list, &canon.Node{Kind: canon.List})
+		}
+	}
+	return store.Write(ctx, f.path, f.root.YAML())
+}
+
+// missing refuses a file that has come since the building was read: it would be replaced, and taken away when the change
+// fails.
+func missing(ctx context.Context, store building.Store, path string) error {
+	file, err := store.Open(ctx, path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fault.Wrap(fault.IO, path, err)
+	}
+	_ = file.Close()
+	return fault.New(fault.IO, path, "this file was not there when the change began; repeat it")
+}
+
 // Write saves the points and devices and adds the measurements to a session. When the building no longer loads or
 // refuses them, the files are put back.
 func (c *Change) Write(ctx context.Context, store building.Store, session string) ([]*canon.Node, error) {
 	b := c.b
 	changed := slices.Clone(c.others)
 	if c.model {
-		empty := &canon.Node{Kind: canon.Map}
-		plot := &canon.Node{Kind: canon.Map}
-		plot.Set("id", canon.NewString("plot-1"))
-		empty.Set("plot", plot)
-		before := empty.YAML()
+		var before []byte
 		if slices.ContainsFunc(b.Files, func(f building.File) bool { return f.Path == File }) {
 			data, err := building.ReadFile(ctx, store, File, building.DefaultLimits.FileBytes)
 			if err != nil {
@@ -399,30 +428,30 @@ func (c *Change) Write(ctx context.Context, store building.Store, session string
 		changed = append(changed, &other{File, c.root, before})
 	}
 	written := 0
-	restore := func() error {
+	// restore puts back what was written, also when one of the files refuses, and says why.
+	restore := func(why error) error {
 		for _, f := range changed[:written] {
-			if err := store.Write(ctx, f.path, f.before); err != nil {
-				return fault.Wrap(fault.IO, f.path, err)
+			if err := putBack(ctx, store, f); err != nil {
+				why = append(slices.Clone(fault.All(why)), fault.Wrap(fault.IO, f.path, err))
 			}
 		}
-		return nil
+		return why
 	}
 	if len(changed) > 0 {
 		for _, f := range changed {
-			if err := store.Write(ctx, f.path, f.root.YAML()); err != nil {
-				if failed := restore(); failed != nil {
-					return nil, failed
+			if f.before == nil {
+				if err := missing(ctx, store, f.path); err != nil {
+					return nil, restore(err)
 				}
-				return nil, fault.Wrap(fault.IO, f.path, err)
+			}
+			if err := store.Write(ctx, f.path, f.root.YAML()); err != nil {
+				return nil, restore(fault.Wrap(fault.IO, f.path, err))
 			}
 			written++
 		}
 		after, err := building.Load(ctx, store, building.Limits{})
 		if err != nil {
-			if failed := restore(); failed != nil {
-				return nil, failed
-			}
-			return nil, err
+			return nil, restore(err)
 		}
 		b = after
 	}
@@ -431,10 +460,7 @@ func (c *Change) Write(ctx context.Context, store building.Store, session string
 	}
 	added, err := b.Add(ctx, store, session, c.rows, building.AddOptions{Confirmed: true})
 	if err != nil {
-		if failed := restore(); failed != nil {
-			return nil, failed
-		}
-		return nil, err
+		return nil, restore(err)
 	}
 	return added, nil
 }

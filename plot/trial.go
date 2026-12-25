@@ -54,6 +54,12 @@ func (t *Trial) Write(_ context.Context, path string, data []byte) error {
 	return nil
 }
 
+// Remove implements building.Remover for what was written to the trial.
+func (t *Trial) Remove(_ context.Context, path string) error {
+	delete(t.files, path)
+	return nil
+}
+
 // Append implements building.Store.
 func (t *Trial) Append(ctx context.Context, path string, data []byte) error {
 	if _, ok := t.files[path]; !ok {
