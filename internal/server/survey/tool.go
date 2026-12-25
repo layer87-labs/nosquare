@@ -455,19 +455,18 @@ type FindingsChanged struct {
 	Counts findingCounts   `json:"counts"`
 }
 
-func compareFindings(before, after []check.Finding) FindingsChanged {
-	// the id of a contradiction can change with any measurement
-	open := func(found []check.Finding, one *check.Finding) bool {
-		return slices.ContainsFunc(found, func(f check.Finding) bool { return isOpen(f) && f.Same(one) })
-	}
+// compareFindings takes a contradiction for the same as the to-do list does. b is the building after the change.
+func compareFindings(b *building.Building, before, after []check.Finding) FindingsChanged {
+	was, is := check.Ties(b, before), check.Ties(b, after)
+	open := func(found []check.Finding, i int) bool { return i >= 0 && isOpen(found[i]) }
 	changed := FindingsChanged{Opened: []check.Finding{}, Closed: []string{}, Counts: count(after)}
 	for _, f := range after {
-		if isOpen(f) && !open(before, &f) && len(changed.Opened) < shownFindings {
+		if isOpen(f) && !open(before, was(f.ID)) && len(changed.Opened) < shownFindings {
 			changed.Opened = append(changed.Opened, f)
 		}
 	}
 	for _, f := range before {
-		if isOpen(f) && !open(after, &f) && len(changed.Closed) < shownFindings {
+		if isOpen(f) && !open(after, is(f.ID)) && len(changed.Closed) < shownFindings {
 			changed.Closed = append(changed.Closed, f.ID)
 		}
 	}
@@ -498,7 +497,7 @@ func (j *job) replace(ctx context.Context, now *state, files map[string][]byte) 
 
 func (j *job) changedTo(now, after *state, c Change) (*Result, error) {
 	c.Difference = difference(now.b, after.b)
-	c.Findings = compareFindings(now.found, after.found)
+	c.Findings = compareFindings(after.b, now.found, after.found)
 	if c.After = summaryOf(after.b, after.result); now.summary != nil {
 		c.Before = *now.summary
 	} else {
