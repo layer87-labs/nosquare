@@ -203,6 +203,8 @@ func TestTheMaterialSaysWhatIsKnownOfAMotor(t *testing.T) {
 	files["observations/motor.jsonl"] = []byte(`{"id": "o-motor-1", "kind": "property", "target": "op-kitchen-south", "param": "core.shutter_motor", "value": "10 Nm, 140 W", "source": "statement"}
 {"id": "o-motor-2", "kind": "property", "target": "op-kitchen-south", "param": "core.shutter_cable", "value": "4 x 1.5", "source": "statement"}
 {"id": "o-motor-3", "kind": "property", "target": "op-kitchen-south", "param": "core.shutter_motor_from", "value": "label", "source": "statement"}
+{"id": "o-motor-4", "kind": "property", "target": "op-kitchen-east", "param": "core.shutter_motor", "value": "\u200b", "source": "statement"}
+{"id": "o-motor-5", "kind": "property", "target": "op-kitchen-east", "param": "core.shutter_motor_from", "value": "label", "source": "statement"}
 `)
 	b, r := derive(t, files)
 	var got []string

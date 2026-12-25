@@ -817,6 +817,7 @@
 "are L1, L2 and L3": "heißen L1, L2 und L3"
 "more than %d channels or circuits": "mehr als %d Kanäle oder Stromkreise"
 "a text is too long": "ein Text ist zu lang"
+"%s: the text has %d letters, at most %d fit": "%s: Der Text hat %d Zeichen, höchstens %d passen"
 "a channel needs a short name": "ein Kanal braucht einen kurzen Namen"
 "a device is empty": "ein Gerät ist leer"
 "label of the device in another box that feeds this box": "Bezeichnung des Geräts in einem anderen Verteiler, das diesen speist"

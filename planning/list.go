@@ -142,7 +142,7 @@ func List(b *building.Building, g *geometry.Geometry, lang string) Plan {
 		}
 		of, _ := node.Props[geometry.ShutterMotorOf].(string)
 		props, _ := b.Props(of)
-		text, _ := props[key].(string)
+		text := property.Said(props[key])
 		if from := property.Text(b.Registry, geometry.ShutterMotorFromKey, props[geometry.ShutterMotorFromKey], i18n.Language(lang)); text != "" && from != "" {
 			text += " (" + from + ")"
 		}

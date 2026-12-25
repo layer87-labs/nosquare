@@ -31,7 +31,7 @@
 <p><a class="btn" href="/buildings/{{$b.ID}}/solar">{{.T "solar.open"}}</a></p></section>
 <section class="card"><h2>{{.T "radio.title"}}</h2><p class="muted">{{.T "radio.about"}}</p><p><a class="btn" href="/buildings/{{$b.ID}}/radio">{{.T "radio.open"}}</a></p></section>
 {{if .Data.Material}}<section class="card"><h2>{{.T "planning.material"}}</h2><p class="muted small">{{.T "planning.material_about"}} {{.Data.Note}}</p>
-<table><tbody>{{range .Data.Material}}<tr><td>{{.What}}</td><td class="num">{{.Quantity}}</td></tr>{{end}}</tbody></table></section>{{end}}
+<table class="material"><tbody>{{range .Data.Material}}<tr><td>{{.What}}</td><td class="num">{{.Quantity}}</td></tr>{{end}}</tbody></table></section>{{end}}
 {{if and $b.CanWrite (or .Data.Lines .Data.Devices .Data.Panels)}}<div class="quiet"><details><summary>{{.T "planning.all_built"}}</summary><form method="post" action="{{$address}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="built">{{range .Data.Lines}}<input type="hidden" name="id" value="{{.ID}}">{{end}}{{range .Data.Devices}}<input type="hidden" name="id" value="{{.ID}}">{{end}}{{range .Data.Panels}}<input type="hidden" name="id" value="{{.ID}}">{{end}}
 <p class="muted small">{{.T "planning.all_built_about"}}</p><button class="btn">{{.T "planning.built_confirm"}}</button></form></details>
 <details><summary>{{.T "planning.discard"}}</summary><form method="post" action="{{$address}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="discard">

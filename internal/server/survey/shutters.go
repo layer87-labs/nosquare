@@ -103,8 +103,8 @@ func (j *job) windows(now *state) []ShutterWindow {
 	all := []ShutterWindow{}
 	add := func(w ShutterWindow, props map[string]any) {
 		w.Recorded = props[geometry.ShutterKey] != nil
-		w.MotorData, _ = props[geometry.ShutterMotorKey].(string)
-		w.CableData, _ = props[geometry.ShutterCableKey].(string)
+		w.MotorData = property.Said(props[geometry.ShutterMotorKey])
+		w.CableData = property.Said(props[geometry.ShutterCableKey])
 		w.DataFrom, _ = props[geometry.ShutterMotorFromKey].(string)
 		if w.Shutter = shutters[w.ID]; w.Shutter != nil {
 			w.Sources = map[string]string{}
@@ -280,9 +280,16 @@ func (j *job) shutter(ctx context.Context, now *state) (*Result, error) {
 	} else if (&geometry.Shutter{Kind: args.Kind}).HasLeaves() {
 		args.Box, args.Access = "", ""
 	}
-	for _, text := range []*string{&args.Motor, &args.Cable} {
-		if *text = strings.Join(strings.Fields(*text), " "); utf8.RuneCountInString(*text) > mostLetters {
-			return nil, fault.New(fault.Limit, "motor", "a text is too long")
+	there, _ := now.b.Props(args.Opening)
+	for _, x := range []struct {
+		key  string
+		text *string
+	}{{geometry.ShutterMotorKey, &args.Motor}, {geometry.ShutterCableKey, &args.Cable}} {
+		*x.text = oneLine(property.Said(*x.text))
+		if before := property.Said(there[x.key]); *x.text == oneLine(before) {
+			*x.text = before // entered another way, where a text may be longer
+		} else if n := utf8.RuneCountInString(*x.text); n > mostLetters {
+			return nil, fault.New(fault.Limit, x.key, "%s: the text has %d letters, at most %d fit", property.Label(now.b.Registry, x.key, i18n.Language(t.Language)), n, mostLetters)
 		}
 	}
 	if args.Motor == "" && args.Cable == "" {

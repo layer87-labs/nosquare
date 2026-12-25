@@ -256,6 +256,9 @@ func TestWhatIsKnownOfAMotorAndItsCable(t *testing.T) {
 	if status := send(append(shutter, "motor", strings.Repeat("ä", 201))...); status != http.StatusUnprocessableEntity {
 		t.Errorf("a text that is too long: %d", status)
 	}
+	if status := send(append(shutter, "motor", "\u200b\u2060 \u3164", "cable", "\u200b", "from", "label")...); status != http.StatusSeeOther || strings.Contains(ada.get(base).Body, "Rating plate") {
+		t.Error("a text that nobody can see counts as one")
+	}
 	if status := send(append(shutter, "motor", " 10 Nm,  <b>140 W</b> ", "cable", "NYM-J 4 x 1.5", "from", "label")...); status != http.StatusSeeOther {
 		t.Fatal(status)
 	}
@@ -273,6 +276,35 @@ func TestWhatIsKnownOfAMotorAndItsCable(t *testing.T) {
 	}
 	if status := send("kind", "none"); status != http.StatusSeeOther || strings.Contains(ada.get(base).Body, "NYM-J") {
 		t.Error("the shutter is gone and its cable is not")
+	}
+}
+
+// An AI client may enter a longer text than the form takes. The form of that window can still be saved, and names the field
+// when somebody makes it longer still.
+func TestALongTextAboutAMotorDoesNotLockTheForm(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	house, version := ada.create("detached-house")
+	ai := ada.connect(true, house)
+	long := strings.TrimSpace(strings.Repeat("230 V,  50 Hz ", 34))
+	edit := map[string]any{"building_id": house, "base_version": version, "operations": []any{map[string]any{"op": "set_properties", "id": "op-kitchen-south",
+		"values": map[string]any{"core.shutter": "roller", "core.shutter_motor": long, "core.shutter_cable": "\u200b\u2060"}}}}
+	edit["confirm"] = ai.must("edit_model", edit)["confirm"]
+	ai.must("edit_model", edit)
+	base := "/buildings/" + house + "/shutters"
+	send := func(motor string) answer {
+		page := ada.get(base + "?edit=op-kitchen-south").Body
+		return ada.post(base, "head", headField.FindStringSubmatch(page)[1], "opening", "op-kitchen-south", "kind", "roller", "state", "existing", "drive", "motor", "motor", motor)
+	}
+	if a := send(long); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, words(a.Body))
+	}
+	if list := ada.get(base).Body; !strings.Contains(list, long) || strings.Contains(list, "Cable:") {
+		t.Error("the text has changed, or a cable that nobody can read is shown")
+	}
+	if a := send(long + " more"); a.Status != http.StatusUnprocessableEntity || !strings.Contains(words(a.Body), "Shutter motor as given: the text has") {
+		t.Errorf("%d %s", a.Status, words(a.Body))
 	}
 }
 
