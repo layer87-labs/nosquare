@@ -12,7 +12,14 @@ The contract between the core and every view (viewer, drawings, exports). The au
 
 **1.1** adds `ceiling.void`, `storeys[].outline_parts`, `types[].outdoor` and the ceiling kind `roof`. The first three are present only where they apply.
 
-**1.8** adds steps in the ground of the plot, the layers of a roof, and shutters and blinds outside. A building with none of them is still written as 1.7, byte for byte as before.
+**1.8** adds what a plot on a slope needs, the layers of a roof, and shutters and blinds outside. A file is written as 1.8 when it has at least one of these:
+
+- a shutter or blind at an opening or a roof window
+- a roof with the layers of its planes, or one given by its underside (`corners`)
+- on the plot: a bank, a wall with a `foot`, an area with a `fall`, steps outside, an inspection shaft, or a height of the ground measured at a corner of the house (`terrain.at_house`) or on the boundary between two corners (`boundary.edge`)
+- a line, a trench, a found line or a device outside whose depth is unknown up to the next point (`step_after`), that lies below a planned surface (`planned`), or a drain with a fall (`fall_after`)
+
+Any other building is still written as 1.7, byte for byte as before.
 
 The ground: `site.banks` are slopes between two levels with `top`, `foot`, `facets`, `length`, `height` and `pitch_deg`. A garden wall between two levels has `foot`, and `boundary.edge` is the ring with the places on its sides where the ground bends. `step_after` on the `ground` of a line says that the ground does not run straight to the next point, or that nobody can tell: how deep the line lies in between is **unknown**, and a reader must not interpolate there. It is set where a wall or bank is crossed or passed within 1 m of its end, or within 1 m when its foot, its place or its heights are missing, when it is being built, or when it was removed; at the edge of a new surface; and where the terrain in between leaves the straight way by more than twice the standard deviation of depth and height (at least 30 mm, at most 100 mm). The property `site.level` of a wall is left out where measured heights speak against it. `terrain.at_house` says that the ground was measured at a corner of the house and is known at the others. Areas have a `fall`, steps outside `marks`, `rise` and `solids`, an area with a wanted fall `planned`, the points of lines `fall_after` and `planned`, and an inspection shaft `cover`.
 

@@ -1,3 +1,5 @@
+{{define "sections"}}{{with .Data.Figure}}<div class="sections">{{range .Pictures}}<figure>{{with .Name}}<figcaption>{{.}}</figcaption>{{end}}{{if .Drawing}}<svg class="section layered" viewBox="{{.Drawing.Box}}" role="img" aria-label="{{.Text}}">{{range .Drawing.Paths}}<path class="{{.Class}}" d="{{.D}}"/>{{end}}{{range .Drawing.Labels}}<text class="{{.Class}}" x="{{.X}}" y="{{.Y}}" font-size="{{.Size}}">{{.Text}}</text>{{end}}</svg>{{else}}<p class="muted">{{$.T "layers.none"}}</p>{{end}}</figure>{{end}}</div>
+<p class="muted small">{{$.T "layers.scale"}}{{if .Ribs}} {{$.T "layers.scale_ribs"}}{{end}}{{if .Unknown}} {{$.T "layers.scale_unknown"}}{{end}}{{if .Thin}} {{$.T "layers.scale_thin"}}{{end}}</p>{{end}}{{end}}
 {{define "from"}}<option value="">{{.T "roof.source_choose"}}</option>{{end}}
 {{define "main"}}{{$b := .Data.Building}}{{$d := .Data}}{{$address := print "/buildings/" $b.ID "/roof/layers"}}<div class="column wide pile">
 <div class="head"><div><h1>{{.T "layers.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a> · <a href="/buildings/{{$b.ID}}/roof">{{.T "roof.title"}}</a>{{if gt (len $d.Page.Roofs) 1}} · {{$d.Page.Name}}{{end}}</p></div></div>
@@ -5,6 +7,7 @@
 {{if $d.Saved}}<p class="muted">{{.T "planning.saved"}} {{.T "planning.back"}} <a href="/buildings/{{$b.ID}}#versions">{{.T "planning.versions"}}</a></p>{{end}}
 {{range $d.Notices}}<p class="notice">{{.}}</p>{{end}}
 {{if $d.Effect}}<section class="card" id="effect"><h2>{{.T "layers.effect"}}</h2>{{with $d.Kept}}<p class="muted">{{.}}</p>{{end}}
+{{template "sections" .}}
 <dl class="roof-facts">{{range $d.Effect}}<div><dt>{{.Name}}</dt><dd>{{.Value}}{{with .Source}} <small>{{.}}</small>{{end}}</dd></div>{{end}}</dl>
 {{range $d.Remarks}}<p class="notice">{{.}}</p>{{end}}
 <p class="muted small">{{.T "layers.nothing_stored"}}</p>
@@ -12,7 +15,7 @@
 {{range $d.Input.Layers}}<input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="kind" value="{{.Kind}}"><input type="hidden" name="material" value="{{.Material}}"><input type="hidden" name="thickness" value="{{.Thickness}}"><input type="hidden" name="from" value="{{.From}}"><input type="hidden" name="between" value="{{.Between}}"><input type="hidden" name="width" value="{{.Width}}"><input type="hidden" name="spacing" value="{{.Spacing}}"><input type="hidden" name="ribs_from" value="{{.RibsFrom}}">
 {{end}}<div class="pair"><button class="btn primary">{{.T "layers.save"}}</button><a class="btn" href="{{$address}}?roof={{$d.Input.Roof}}">{{.T "upload.cancel"}}</a></div></form></section>{{end}}
 {{if $d.Form}}<section class="card"><h2>{{if $d.Effect}}{{.T "layers.go_on"}}{{else}}{{.T "layers.from_outside"}}{{end}}</h2>
-<p>{{.T "layers.today" "thickness" $d.Today}}</p>{{if not $d.Effect}}<p class="muted small">{{.T "layers.about"}}</p>{{end}}
+<p>{{.T "layers.today" "thickness" $d.Today}}</p>{{if not $d.Effect}}{{template "sections" .}}<p class="muted small">{{.T "layers.about"}}</p>{{end}}
 {{with $d.Problem}}<div class="notice bad" role="alert"><p>{{.}}</p></div>{{end}}
 <form method="post" action="{{$address}}#effect" class="stack"><button class="first" name="do" value="look" tabindex="-1" aria-hidden="true"></button><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="roof" value="{{$d.Input.Roof}}">
 <datalist id="materials">{{range $d.Page.Materials}}<option value="{{.}}">{{end}}</datalist>
@@ -32,7 +35,7 @@
 <div class="measure"><div class="filter lengths"><label>{{.T "layers.total"}} <input name="total" value="{{$d.Total.Value}}" inputmode="decimal" pattern="[0-9]+([.,][0-9]+)?" maxlength="10" autocomplete="off"></label><label>{{.T "roof.source"}} <select name="total_from">{{template "from" .}}{{range $d.Total.Sources}}<option value="{{.Value}}"{{if .Chosen}} selected{{end}}>{{.Name}}</option>{{end}}</select></label></div><p class="hint">{{.T "layers.total_about"}}</p></div>
 {{if $d.Ways}}<fieldset><legend>{{.T "layers.which"}}</legend><div class="options ways">{{range $d.Ways}}<label><input type="radio" name="stays" value="{{.Value}}"{{if .Chosen}} checked{{end}}> <span>{{.Name}}<small>{{.About}}</small></span></label>{{end}}</div></fieldset>{{else}}<p class="muted small">{{.T "layers.first"}}</p>{{end}}
 <div class="pair"><button class="btn{{if not $d.Effect}} primary{{end}}" name="do" value="look">{{.T "layers.look"}}</button>{{if not $d.Effect}}<a class="btn" href="/buildings/{{$b.ID}}/roof">{{.T "upload.cancel"}}</a>{{end}}</div></form></section>
-{{else}}<section class="card"><h2>{{.T "layers.from_outside"}}</h2>{{if $d.Page.Layers}}<dl class="roof-facts">{{range $d.Rows}}<div><dt>{{.Number}} · {{.Title}} <small>{{.Facts}}</small></dt><dd>{{.Known}}</dd></div>{{end}}</dl>{{else}}<p>{{.T "layers.none"}}</p>{{end}}
+{{else}}<section class="card"><h2>{{.T "layers.from_outside"}}</h2>{{template "sections" .}}{{if $d.Page.Layers}}<dl class="roof-facts">{{range $d.Rows}}<div><dt>{{.Number}} · {{.Title}} <small>{{.Facts}}</small></dt><dd>{{.Known}}</dd></div>{{end}}</dl>{{else}}<p>{{.T "layers.none"}}</p>{{end}}
 <p>{{.T "layers.today" "thickness" $d.Today}}</p>{{with $d.Whole}}<p class="muted small">{{$.T "layers.whole" "total" .}}</p>{{end}}</section>{{end}}
 <p class="muted small">{{.T "layers.note"}}</p>
 </div>{{end}}

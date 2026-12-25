@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"math"
 	"os"
 	"path/filepath"
@@ -27,6 +28,16 @@ type plotOutput struct {
 	}
 	Held   []survey.Held
 	Errors []struct{ Code string }
+}
+
+// plotText is what a person reads.
+func plotText(t *testing.T, args ...string) string {
+	t.Helper()
+	var out, errs strings.Builder
+	if code := Main(t.Context(), args, Streams{In: strings.NewReader(""), Out: &out, Err: &errs}); code != 0 {
+		t.Fatalf("%v: %d %s", args, code, errs.String())
+	}
+	return out.String() + errs.String()
 }
 
 func plotCall(t *testing.T, want int, args ...string) plotOutput {
@@ -120,6 +131,17 @@ func TestAPlotOnASlope(t *testing.T) {
 	plotCall(t, 0, "plot", "built", planned, root, "--since", "2026-06-01")
 	if text := read(); strings.Count(text, "removed") != 1 || !strings.Contains(text, "since: \"2026-06-01\"") {
 		t.Error(text)
+	}
+	shafts := filepath.Join(root, "model", "systems", "shafts.yaml")
+	if err := errors.Join(os.MkdirAll(filepath.Dir(shafts), 0o755), os.WriteFile(shafts, []byte(`system: {id: "sys-shafts", type: "plumb:drainage", name: "Shafts"}
+nodes:
+  - {id: "n-shaft", type: "plumb:inspection_chamber", placement: {host: {point: "p-e1"}}, ports: [{id: "in", role: "in"}], state: "planned"}
+segments: []
+`), 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	if said := plotText(t, "plot", "built", "n-shaft", root); !strings.Contains(said, "its cover") || strings.Contains(said, "new ground") {
+		t.Errorf("%q", said)
 	}
 	second := plotCall(t, 0, "plot", "fall", planned, root, "--from", "E4", "--to", "E1", "--percent", "3").ID
 	for _, wrong := range [][]string{

@@ -164,6 +164,12 @@ const underground = (n: Node) => (n.ground!.depth === null && n.mounting_height 
 /** Nothing of the device shows above the ground. */
 export const covered = (n: Node) => !!n.ground && n.position[2] + (n.size[2] ?? 0) / 2 < n.ground.terrain - 20;
 
+/** What an inspection shaft is drawn with where nobody has entered a size; the same as in registry/types/plumb.yaml. */
+export const USUAL_SHAFT = [600, 600, 1000];
+
+/** Which of width, depth and height of a shaft somebody must have entered. The file does not say it, so only what differs counts. */
+export const enteredSizes = (size: number[]) => USUAL_SHAFT.map((usual, i) => size[i] !== usual);
+
 /** Smallest and largest known depth along a line or trench; `gaps`: somewhere nobody knows. */
 export function depthRange(ground: (Ground | null)[]): { min: number; max: number; gaps: boolean; onSite: boolean } | null {
   const points = ground.filter((g): g is Ground => g !== null);
