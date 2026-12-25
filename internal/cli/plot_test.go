@@ -148,6 +148,7 @@ segments: []
 		{"plot", "point", "D", root, "--below-floor", "45cm", "--depth", "60cm"},
 		{"plot", "add", "lawn", root, "--points", "E1,E2,E3", "--steps", "3"},
 		{"plot", "add", "lawn", root, "--points", "E1,E2,E3", "--foot", "F1,F2"},
+		{"plot", "add", "steps", root, "--points", "W1,W2,F2,F1", "--steps", "4"}, // there are steps on these points
 		{"plot", "fall", drive, root, "--from", "E1", "--to", "E1", "--percent", "2"},
 		{"plot", "fall", "e-nothing", root, "--from", "E1", "--to", "E4", "--percent", "2"},
 		{"plot", "built", drive, root},

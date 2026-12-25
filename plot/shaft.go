@@ -52,12 +52,6 @@ func (c *Change) Stairs(s Stairs) (string, error) {
 	if ring.Crossing() || math.Abs(ring.DoubleArea()) < 2*100*100 {
 		return "", fault.New(fault.Usage, s.Low[0], "these four points give no steps: the edges cross, or all lie in one line")
 	}
-	for _, e := range c.b.Plot.Elements {
-		if e.Type == geometry.StepsType && e.State != building.Removed && len(e.Outline) == len(ids) &&
-			!slices.ContainsFunc(e.Outline, func(p string) bool { return !slices.Contains(ids, p) }) {
-			return "", alreadyThere(e.Named, e.ID)
-		}
-	}
 	state := building.State("")
 	if s.Planned {
 		state = building.Planned
@@ -67,6 +61,20 @@ func (c *Change) Stairs(s Stairs) (string, error) {
 		return id, err
 	}
 	return id, c.count(id, *s.Count)
+}
+
+// stepsAt refuses a second flight of steps on the same points, in whatever order they come.
+func (c *Change) stepsAt(ids []string) error {
+	if c.b.Plot == nil {
+		return nil
+	}
+	for _, e := range c.b.Plot.Elements {
+		if e.Type == geometry.StepsType && e.State != building.Removed && len(e.Outline) == len(ids) &&
+			!slices.ContainsFunc(e.Outline, func(p string) bool { return !slices.Contains(ids, p) }) {
+			return alreadyThere(e.Named, e.ID)
+		}
+	}
+	return nil
 }
 
 // alreadyThere refuses what would be counted twice. A planned one beside one that is there would be, once it is built.
