@@ -1526,3 +1526,5 @@
 "no panels, because the building has more than the program can lay": "keine Module, weil das Gebäude mehr hat, als das Programm legen kann"
 "was measured %s mm thick at one place, at the other only the drawing says something: %s mm. Measure there too": "wurde an einer Stelle mit %s mm gemessen, für die andere gibt es nur den Plan: %s mm. Miss dort auch"
 "was measured %s mm thick at one place, for the other somebody only stated %s mm. Measure there too": "wurde an einer Stelle mit %s mm gemessen, für die andere wurden nur %s mm genannt. Miss dort auch"
+"was measured %s mm thick at one place, at corner %s only the drawing says something: %s mm. Measure there too": "wurde an einer Stelle mit %s mm gemessen, für Ecke %s gibt es nur den Plan: %s mm. Miss dort auch"
+"was measured %s mm thick at one place, for corner %s somebody only stated %s mm. Measure there too": "wurde an einer Stelle mit %s mm gemessen, für Ecke %s wurden nur %s mm genannt. Miss dort auch"

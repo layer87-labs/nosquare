@@ -18,6 +18,7 @@ const (
 	muchOff    = 30.0   // mm; from here on also with a rough drawing
 	shifted    = 1000.0 // mm; how far two sides of a wall may have moved against each other when nobody measured it
 	turned     = 0.3    // rad; the same for the angle between them
+	sameEnd    = 100.0  // mm along the wall; nearer to its end counts as there
 	maxTied    = 100    // points that are asked for what they say about one wall
 )
 
@@ -32,62 +33,86 @@ type ThicknessConflict struct {
 	Told            bool     // the other value was stated by somebody, not drawn
 
 	provenance Provenance // of the other value
+	explained  bool       // a drawing or a statement gives the other value
 	off        float64    // mm from the measured value to the middle of the wall
 }
 
 // taped is a thickness somebody measured across a wall at one place.
 type taped struct {
 	id           string
-	at           string // an end of the first face, or another point of the wall
+	at           string // a point of the wall
 	value, sigma float64
 }
 
-// wallEnds are the two ends of the first face, each with the point across from it.
-type wallEnds struct{ near, far [2]string }
+// wallSides are the ends of both faces. A face can be longer than the wall, where another wall joins.
+type wallSides struct{ near, far [2]string }
 
-func (m *model) wallEnds(wall *building.Wall) wallEnds {
+func (m *model) wallSides(wall *building.Wall) wallSides {
 	near, far := m.face(wall.Faces[0]), m.face(wall.Faces[1])
 	// the faces run in opposite directions
-	return wallEnds{[2]string{near[0], near[len(near)-1]}, [2]string{far[len(far)-1], far[0]}}
+	return wallSides{[2]string{near[0], near[len(near)-1]}, [2]string{far[len(far)-1], far[0]}}
 }
 
-// place names a point by the end of the first face it belongs to, if any.
-func (e wallEnds) place(point string) string {
-	if i := slices.Index(e.far[:], point); i >= 0 {
-		return e.near[i]
+func (s wallSides) all() []string { return slices.Concat(s.near[:], s.far[:]) }
+
+// weights are how much each of the four ends says about the thickness at a place, and the direction across the wall.
+func (s wallSides) weights(xy func(string) Point2, place Point2) (n Point2, weights [4]float64) {
+	start, end := xy(s.far[0]), xy(s.far[1])
+	u := plane.Unit(start, end)
+	share := func(p, q string) float64 {
+		a, b := xy(p).Sub(start).Dot(u), xy(q).Sub(start).Dot(u)
+		if math.Abs(b-a) < 1 {
+			return 0
+		}
+		return (place.Sub(start).Dot(u) - a) / (b - a)
 	}
-	return point
+	i, j := share(s.near[0], s.near[1]), share(s.far[0], s.far[1])
+	return plane.Left(u), [4]float64{1 - i, i, j - 1, -j}
+}
+
+// apart is the thickness at a place along the wall.
+func (s wallSides) apart(xy func(string) Point2, place Point2) float64 {
+	n, weights := s.weights(xy, place)
+	sum := 0.0
+	for i, p := range s.all() {
+		sum += weights[i] * xy(p).Sub(xy(s.far[0])).Dot(n)
+	}
+	return math.Abs(sum)
 }
 
 // acrossWall sorts what was said about the thickness of a wall: what was measured, whichever way, and the rest.
-func (w *work) acrossWall(wall *building.Wall, ends wallEnds) (measured []taped, others []*observation.Observation) {
+func (w *work) acrossWall(wall *building.Wall, sides wallSides) (measured, others []taped, told map[string]bool) {
+	told = map[string]bool{}
 	for _, o := range w.b.WallObservations(wall.ID) {
 		if o.Kind != observation.Thickness {
-			continue
-		}
-		if o.Provenance() != observation.Survey {
-			others = append(others, o)
 			continue
 		}
 		at := o.At
 		if opening := w.b.Opening(at); opening != nil {
 			at = opening.Jambs.Inside[0]
 		}
-		if value, sigma, ok := w.plastered(wall, o); ok {
-			measured = append(measured, taped{o.ID, ends.place(at), value, sigma})
+		value, sigma, ok := w.plastered(wall, o)
+		if !ok || !w.known(at) {
+			continue
 		}
+		t := taped{o.ID, at, value, sigma}
+		if o.Provenance() == observation.Survey {
+			measured = append(measured, t)
+			continue
+		}
+		others, told[o.ID] = append(others, t), o.Provenance() == observation.Assumed
 	}
 	for _, o := range w.b.Observations {
 		if o.Kind != observation.Distance || o.Provenance() != observation.Survey || o.Reference == "structural" {
 			continue
 		}
-		for i, p := range ends.near {
-			if o.From == p && o.To == ends.far[i] || o.To == p && o.From == ends.far[i] {
+		for i, p := range sides.near {
+			if o.From == p && o.To == sides.far[i] || o.To == p && o.From == sides.far[i] {
 				measured = append(measured, taped{o.ID, p, o.Value.Number(), o.Sigma})
 			}
 		}
 	}
-	return measured, others
+	return measured, others, told
 }
 
 // plastered is a thickness with the plaster on both sides.
@@ -103,12 +128,11 @@ func (m *model) plastered(wall *building.Wall, o *observation.Observation) (valu
 // thicknessConflict is nil unless a measured thickness is contradicted by a drawing or a statement, and an end of the
 // wall is there only by them.
 func (w *work) thicknessConflict(shape *wallShape, mean float64) *ThicknessConflict {
-	wall := shape.wall
-	ends := w.wallEnds(wall)
-	if !w.known(slices.Concat(ends.near[:], ends.far[:])...) || ends.far[0] == ends.far[1] {
+	sides := w.wallSides(shape.wall)
+	if !w.known(sides.all()...) || sides.far[0] == sides.far[1] {
 		return nil
 	}
-	measured, others := w.acrossWall(wall, ends)
+	measured, others, told := w.acrossWall(shape.wall, sides)
 	if len(measured) == 0 {
 		return nil
 	}
@@ -118,7 +142,7 @@ func (w *work) thicknessConflict(shape *wallShape, mean float64) *ThicknessConfl
 			drawn[o.At] = o
 		}
 	}
-	shown := drawnWall(ends, drawn)
+	shown := drawnWall(sides, drawn)
 	limit := func(t taped, sigma float64) float64 {
 		return max(contradict*t.sigma, min(muchOff, contradict*math.Hypot(t.sigma, sigma)))
 	}
@@ -126,12 +150,12 @@ func (w *work) thicknessConflict(shape *wallShape, mean float64) *ThicknessConfl
 		return shown != nil && math.Abs(shown.at(t.at, t.value)-t.value) > limit(t, shown.sigma)
 	}
 	// a statement is about the whole wall; it fits a wall that is drawn thinner at one end when it does at its own place
-	statedOtherwise := func(t taped, o *observation.Observation) bool {
-		value, sigma, ok := w.plastered(wall, o)
+	statedOtherwise := func(t, o taped) bool {
+		value := o.value
 		if shown != nil {
-			value += shown.at(t.at, value) - shown.at(ends.place(o.At), value)
+			value += shown.at(t.at, value) - shown.at(o.at, value)
 		}
-		return ok && math.Abs(value-t.value) > limit(t, sigma)
+		return math.Abs(value-t.value) > limit(t, o.sigma)
 	}
 	contradicted := false
 	var redrawn []taped
@@ -139,7 +163,7 @@ func (w *work) thicknessConflict(shape *wallShape, mean float64) *ThicknessConfl
 		if drawnOtherwise(t) {
 			redrawn = append(redrawn, t)
 		}
-		contradicted = contradicted || slices.ContainsFunc(others, func(o *observation.Observation) bool { return statedOtherwise(t, o) })
+		contradicted = contradicted || slices.ContainsFunc(others, func(o taped) bool { return statedOtherwise(t, o) })
 	}
 	if len(redrawn) == 0 && !contradicted {
 		return nil
@@ -147,11 +171,16 @@ func (w *work) thicknessConflict(shape *wallShape, mean float64) *ThicknessConfl
 
 	var result *ThicknessConflict
 	worst := 0.0
-	for i, p := range ends.near {
-		if slices.ContainsFunc(measured, func(t taped) bool { return t.at == p }) {
+	along := func(p string) float64 { return min(max(shape.along(w.xy[p]), shape.from), shape.to) }
+	for _, at := range []float64{shape.from, shape.to} {
+		here := func(t taped) bool { return math.Abs(along(t.at)-at) < sameEnd }
+		if slices.ContainsFunc(measured, here) {
 			continue
 		}
-		at := min(max(shape.along(w.xy[p]), shape.from), shape.to)
+		// the corner at this end; where another wall joins, that is one of the shorter face
+		end := slices.MinFunc(sides.all(), func(p, q string) int {
+			return cmp.Compare(math.Abs(shape.along(w.xy[p])-at), math.Abs(shape.along(w.xy[q])-at))
+		})
 		thickness := shape.thickness(at)
 		nearest := slices.MinFunc(measured, func(a, b taped) int {
 			return cmp.Compare(math.Abs(a.value-thickness), math.Abs(b.value-thickness))
@@ -164,20 +193,32 @@ func (w *work) thicknessConflict(shape *wallShape, mean float64) *ThicknessConfl
 		if shown != nil {
 			sigma = shown.sigma
 		}
-		if off <= limit(nearest, sigma) || off <= worst || w.measuredAt(ends, i, off, nearest) {
+		if off <= limit(nearest, sigma) || off <= worst || w.measuredAt(shape.wall, sides, end, thickness, nearest) {
 			continue
 		}
-		c := &ThicknessConflict{Wall: wall.ID, Point: p, Measured: nearest.value, Other: thickness, provenance: w.weakest(p, ends.far[i])}
+		c := &ThicknessConflict{Wall: shape.wall.ID, Point: end, Measured: nearest.value, provenance: w.weakest(sides.all()...)}
 		if c.provenance == observation.Survey {
 			c.provenance = observation.Plan // the corners were measured, but not against each other
 		}
-		if shown != nil {
-			c.Other = shown.thick[i]
+		// what gives this end its thickness: of the values given for it the one that comes nearest.
+		// A statement counts only at the end it was made for.
+		give := func(value, sigma float64, stated bool) {
+			if math.Abs(value-nearest.value) > limit(nearest, sigma) && (!c.explained || math.Abs(value-thickness) < math.Abs(c.Other-thickness)) {
+				c.Other, c.Told, c.explained = value, stated, true
+			}
 		}
 		for _, o := range others {
-			if value, _, ok := w.plastered(wall, o); ok && o.Provenance() == observation.Assumed && statedOtherwise(nearest, o) {
-				c.Other, c.Told, c.provenance = value, true, observation.Assumed
+			if shown == nil || here(o) {
+				give(o.value, o.sigma, told[o.id])
 			}
+		}
+		if shown != nil {
+			value := shown.at(end, thickness)
+			give(value, shown.sigma, drawn[end].Provenance() == observation.Assumed &&
+				slices.ContainsFunc(others, func(o taped) bool { return told[o.id] && math.Abs(o.value-value) < 1 }))
+		}
+		if c.Told {
+			c.provenance = observation.Assumed
 		}
 		c.off = math.Abs(mean - nearest.value)
 		worst, result = off, c
@@ -186,7 +227,7 @@ func (w *work) thicknessConflict(shape *wallShape, mean float64) *ThicknessConfl
 		return nil
 	}
 	for _, t := range redrawn {
-		at, ok := w.withoutTape(wall, ends, t)
+		at, ok := w.withoutTape(shape.wall, sides, t)
 		if ok && math.Abs(at-t.value) < math.Abs(shown.at(t.at, t.value)-t.value)/2 {
 			return nil // the rooms were measured as well, and they show this wall rather than the drawn one
 		}
@@ -213,26 +254,38 @@ func (w *work) carriedOn(shape *wallShape, measured []taped, at float64) (float6
 	return first.value + (at-from)/(to-from)*(last.value-first.value), true
 }
 
-// offLine is how far a point lies from the second face of a wall.
-func offLine(xy map[string][2]float64, ends wallEnds, point string) float64 {
-	p, a, b := Point2(xy[point]), Point2(xy[ends.far[0]]), Point2(xy[ends.far[1]])
-	d, v := b.Sub(a), p.Sub(a)
-	return math.Abs(d[0]*v[1]-d[1]*v[0]) / math.Hypot(d[0], d[1])
-}
-
-// beyond tells for a point on which side of the middle of a wall it lies: true for that of the second face.
-func (w *work) beyond(ends wallEnds) func(point string) bool {
-	a, b := Point2(w.plan.XY[ends.far[0]]), Point2(w.plan.XY[ends.far[1]])
+// beyond tells for a point on which side of a wall it lies: true for that of the second face. What belongs to one of
+// the two faces or their rooms lies on its side, however crooked the wall is; for the rest its place decides.
+func (w *work) beyond(wall *building.Wall, sides wallSides) func(point string) bool {
+	belongs := [2]map[string]bool{}
+	for i, f := range wall.Faces {
+		belongs[i] = map[string]bool{}
+		for _, p := range w.face(f) {
+			belongs[i][p] = true
+		}
+		if room := w.b.Room(f.Room); room != nil {
+			for _, p := range w.corners(room.Boundary) {
+				belongs[i][p] = true
+			}
+		}
+	}
+	at := func(p string) Point2 { return w.plan.XY[p] }
+	a, b := plane.Mid(at(sides.near[0]), at(sides.far[0])), plane.Mid(at(sides.near[1]), at(sides.far[1]))
 	n := plane.Left(plane.Unit(a, b))
-	side := func(p string) float64 { return Point2(w.plan.XY[p]).Sub(a).Dot(n) }
-	half := (side(ends.near[0]) + side(ends.near[1])) / 4
-	return func(p string) bool { return (side(p)-half)*half < 0 }
+	middle := plane.Mid(at(sides.far[0]), at(sides.far[1]))
+	return func(p string) bool {
+		if belongs[0][p] != belongs[1][p] {
+			return belongs[1][p]
+		}
+		return at(p).Sub(a).Dot(n)*middle.Sub(a).Dot(n) > 0
+	}
 }
 
-// measuredAt tells whether measurements alone say that an end differs by that much from what was measured elsewhere.
+// measuredAt tells whether measurements alone say that an end is as thick as it came out, and not as was measured
+// elsewhere.
 // What lies on one side of the wall is taken as it is drawn, but the two sides may have moved apart and turned against
 // each other: just that is what the thickness is about.
-func (w *work) measuredAt(ends wallEnds, end int, off float64, elsewhere taped) bool {
+func (w *work) measuredAt(wall *building.Wall, sides wallSides, end string, thickness float64, elsewhere taped) bool {
 	var rows []solve.Equation
 	with := map[string][]int{}
 	for _, e := range w.problem.Equations {
@@ -244,7 +297,7 @@ func (w *work) measuredAt(ends wallEnds, end int, off float64, elsewhere taped) 
 		}
 	}
 	// what is tied to the wall by measurements, the nearest first
-	points := slices.Concat(ends.near[:], ends.far[:])
+	points := sides.all()
 	seen := map[string]bool{}
 	for _, p := range points {
 		seen[p] = true
@@ -260,33 +313,32 @@ func (w *work) measuredAt(ends wallEnds, end int, off float64, elsewhere taped) 
 		}
 	}
 	var used []solve.Equation
-	var ids []string
 	for _, e := range rows {
 		if !slices.ContainsFunc(e.Points, func(p string) bool { return !seen[p] }) {
-			used, ids = append(used, e), append(ids, e.ID)
+			used = append(used, e)
 		}
 	}
-	placed := map[string]float64{}
+	placed := map[string]*observation.Observation{}
 	for _, o := range w.b.Observations {
 		if o.Kind == observation.Coordinate {
-			placed[o.At] = o.Sigma
+			placed[o.At] = o
 		}
 	}
 	before := solve.NewSolution()
 	covariance := mat.NewSymDense(2*len(points), nil)
-	beyond, middle := w.beyond(ends), Point2(w.plan.XY[ends.near[0]])
-	n := plane.Left(plane.Unit(Point2(w.plan.XY[ends.far[0]]), Point2(w.plan.XY[ends.far[1]])))
+	beyond := w.beyond(wall, sides)
+	n, _ := sides.weights(func(p string) Point2 { return w.plan.XY[p] }, w.plan.XY[end])
 	shift, turn := make([]float64, 2*len(points)), make([]float64, 2*len(points))
 	for i, p := range points {
 		before.XY[p] = w.plan.XY[p]
-		sigma, ok := placed[p]
-		if !ok {
-			sigma = shifted
+		sigma := shifted
+		if o := placed[p]; o != nil {
+			before.XY[p], sigma = [2]float64{o.Value[0], o.Value[1]}, o.Sigma
 		}
 		covariance.SetSym(2*i, 2*i, sigma*sigma)
 		covariance.SetSym(2*i+1, 2*i+1, sigma*sigma)
 		if beyond(p) {
-			d := Point2(w.plan.XY[p]).Sub(middle)
+			d := Point2(before.XY[p]).Sub(before.XY[sides.near[0]])
 			shift[2*i], shift[2*i+1] = n[0], n[1]
 			turn[2*i], turn[2*i+1] = -d[1], d[0]
 		}
@@ -295,15 +347,22 @@ func (w *work) measuredAt(ends wallEnds, end int, off float64, elsewhere taped) 
 	covariance.SymRankOne(covariance, shifted*shifted, mat.NewVecDense(size, shift))
 	covariance.SymRankOne(covariance, turned*turned, mat.NewVecDense(size, turn))
 	before.AddBlock(points, covariance)
-	after := before.With(used, ids)
+	after := before.Taking(used)
 
-	sigma := after.Propagate([]string{ends.near[end], ends.far[end]}, [][2]float64{n, {-n[0], -n[1]}})
-	return off > contradict*math.Hypot(sigma, elsewhere.sigma)
+	at := func(p string) Point2 { return after.XY[p] }
+	n, weights := sides.weights(at, at(end))
+	var gradient [][2]float64
+	for _, k := range weights {
+		gradient = append(gradient, [2]float64{k * n[0], k * n[1]})
+	}
+	says, sigma := sides.apart(at, at(end)), after.Propagate(sides.all(), gradient)
+	return math.Abs(says-elsewhere.value) > contradict*math.Hypot(sigma, elsewhere.sigma) &&
+		math.Abs(says-thickness) < math.Abs(says-elsewhere.value)
 }
 
 // withoutTape is how thick the wall would be at a place where it was measured, by everything else that is known of the
 // rooms beside it, except what was measured across the wall.
-func (w *work) withoutTape(wall *building.Wall, ends wallEnds, t taped) (float64, bool) {
+func (w *work) withoutTape(wall *building.Wall, sides wallSides, t taped) (float64, bool) {
 	near := map[string]bool{w.problem.Origin: true, w.problem.XAxis: true, t.at: true}
 	for _, f := range wall.Faces {
 		for _, p := range w.face(f) {
@@ -320,14 +379,14 @@ func (w *work) withoutTape(wall *building.Wall, ends wallEnds, t taped) (float64
 	all := func(points []string) bool {
 		return !slices.ContainsFunc(points, func(p string) bool { return !near[p] })
 	}
-	beyond := w.beyond(ends)
+	beyond := w.beyond(wall, sides)
 	part := &solve.Problem{Origin: w.problem.Origin, XAxis: w.problem.XAxis}
 	for _, p := range w.problem.Points {
 		if near[p] {
 			part.Points = append(part.Points, p)
 		}
 	}
-	sides := [2]bool{}
+	known := [2]bool{}
 	for _, e := range w.problem.Equations {
 		if !all(e.Points) {
 			continue
@@ -337,11 +396,11 @@ func (w *work) withoutTape(wall *building.Wall, ends wallEnds, t taped) (float64
 			if slices.ContainsFunc(e.Points, func(p string) bool { return beyond(p) != first }) {
 				continue
 			}
-			sides[index(first)] = true
+			known[index(first)] = true
 		}
 		part.Equations = append(part.Equations, e)
 	}
-	if !sides[0] || !sides[1] {
+	if !known[0] || !known[1] {
 		return 0, false
 	}
 	for _, r := range w.problem.Rings {
@@ -363,12 +422,13 @@ func (w *work) withoutTape(wall *building.Wall, ends wallEnds, t taped) (float64
 	if err != nil {
 		return 0, false // this is only about a label; an end of the context stops the work elsewhere
 	}
-	for _, p := range []string{t.at, ends.far[0], ends.far[1]} {
+	for _, p := range slices.Concat([]string{t.at}, sides.near[:], sides.far[:]) {
 		if _, ok := solution.XY[p]; !ok {
 			return 0, false
 		}
 	}
-	return offLine(solution.XY, ends, t.at), true
+	at := func(p string) Point2 { return solution.XY[p] }
+	return sides.apart(at, at(t.at)), true
 }
 
 func index(second bool) int {
@@ -388,20 +448,20 @@ type wallAsDrawn struct {
 }
 
 // drawnWall is nil when a corner has no place of its own.
-func drawnWall(ends wallEnds, drawn map[string]*observation.Observation) *wallAsDrawn {
-	w := &wallAsDrawn{ends: ends.near}
-	for _, p := range slices.Concat(ends.far[:], ends.near[:]) {
+func drawnWall(sides wallSides, drawn map[string]*observation.Observation) *wallAsDrawn {
+	w := &wallAsDrawn{ends: sides.near}
+	for _, p := range sides.all() {
 		if drawn[p] == nil {
 			return nil
 		}
 		w.sigma = max(w.sigma, drawn[p].Sigma*math.Sqrt2)
 	}
 	place := func(p string) Point2 { return Point2{drawn[p].Value[0], drawn[p].Value[1]} }
-	start := place(ends.far[0])
-	if plane.Dist(start, place(ends.far[1])) < 1 {
+	start := place(sides.far[0])
+	if plane.Dist(start, place(sides.far[1])) < 1 {
 		return nil
 	}
-	u := plane.Unit(start, place(ends.far[1]))
+	u := plane.Unit(start, place(sides.far[1]))
 	w.where = func(p string) (float64, bool) {
 		if drawn[p] == nil {
 			return 0, false

@@ -317,11 +317,16 @@ var slips = map[string]i18n.Text{
 func (c *checker) walls() {
 	for _, x := range c.r.Thickness {
 		measured, other, rule := plane.R1(x.Measured), plane.R1(x.Other), "wall_thickness_deviation"
+		format := "was measured %s mm thick at one place, at corner %s only the drawing says something: %s mm. Measure there too"
 		if x.Told {
 			rule = "wall_thickness_not_as_told"
+			format = "was measured %s mm thick at one place, for corner %s somebody only stated %s mm. Measure there too"
 		}
-		c.add(newFinding(rule, append([]string{x.Wall, x.Point}, x.Observations...), number(measured), number(other)).
-			with(plane.R1(measured-other), "mm"))
+		f := newFinding(rule, append([]string{x.Wall, x.Point}, x.Observations...), number(measured), number(other))
+		if p := c.b.Point(x.Point); p != nil && p.Label != nil && *p.Label != "" {
+			f.say(i18n.M(format, number(measured), *p.Label, number(other)))
+		}
+		c.add(f.with(plane.R1(measured-other), "mm"))
 	}
 	for _, w := range c.g.Walls {
 		total, variance := 0.0, w.Thickness.Sigma*w.Thickness.Sigma

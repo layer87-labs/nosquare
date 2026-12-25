@@ -555,7 +555,9 @@ func (w *work) wallThickness(shape *wallShape) WallThickness {
 	if c := w.thicknessConflict(shape, mean); c != nil {
 		// measured at one end, and only drawn or stated otherwise at the other: as a whole it is not a measured wall
 		provenance, off = c.provenance, c.off
-		w.thickness = append(w.thickness, *c)
+		if c.explained {
+			w.thickness = append(w.thickness, *c)
+		}
 	}
 	// propagated from the four ends of the faces to the middle of the wall
 	normal := plane.Left(shape.u)

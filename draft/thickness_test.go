@@ -90,6 +90,9 @@ func TestAWallMeasuredAtOneEndOnlyIsNotCalledMeasured(t *testing.T) {
 		"square rooms do not help":  {"", 115, 300, 10, append(measuredRooms(0), tape("p-living-2", 235)), 137, 233.8, "plan", 45, 60, drawn115},
 		"an outside wall":           {westWall, 240, 365, 10, []string{across(westWall, "p-living-1", 300, 3, "survey")}, 301.1, 363.5, "plan", 28, 40, "says something: 365 mm"},
 		"stated at the other end":   {"", 115, 300, 10, []string{tape("p-living-2", 235), across(innerWall, "p-living-3", 115, 20, "statement")}, 114.2, 234.6, "assumed", 55, 65, told115},
+		"three times as thick":      {"", 115, 300, 10, []string{tape("p-living-2", 365)}, 114.4, 365.5, "plan", 120, 130, drawn115},
+		"stated the same there":     {"", 115, 300, 10, []string{tape("p-living-2", 235), across(innerWall, "p-living-3", 235, 20, "statement")}, 123.6, 234.6, "plan", 50, 60, drawn115},
+		"stated at the same corner": {"", 365, 300, 10, []string{tape("p-living-2", 235), across(innerWall, "p-living-2", 115, 20, "statement")}, 235.1, 366.1, "plan", 60, 70, "says something: 365 mm"},
 		"at both ends":              {"", 115, 300, 10, []string{tape("p-living-2", 235), tape("p-living-3", 233)}, 232.5, 234.5, "survey", 1, 5, ""},
 		"on both sides of the door": {"", 115, 300, 10, []string{tape("p-door-j1", 235), tape("p-door-j2", 235)}, 233.5, 235, "survey", 1, 5, ""},
 		"thin at the other end":     {"", 115, 300, 10, []string{tape("p-living-2", 235), tape("p-living-3", 115)}, 115, 234.6, "survey", 1, 5, ""},
@@ -124,6 +127,86 @@ func TestAWallMeasuredAtOneEndOnlyIsNotCalledMeasured(t *testing.T) {
 				t.Errorf("finding %q, want %q", found, c.found)
 			}
 		})
+	}
+}
+
+// Where a third wall joins, the face of the living room goes on behind it and is longer than the wall.
+func TestAWallMeasuredAtOneEndOnlyWithAJoint(t *testing.T) {
+	const bathWall, drawn115 = "w-living-bath", "at the other only the drawing says something: 115 mm"
+	joint := func(wall int) []byte {
+		s := string(twoRooms("a", "2026-03-02", wall, 300, 10))
+		for _, x := range [][2]string{
+			{"marks: [S, K, N, O], values: [300, 4000, 300]", "marks: [S, K, P, Q, N, O], values: [300, 1900, 116, 1984, 300]"},
+			{"box: [C, K, D, N]}", "box: [C, K, D, P]}\n      - {id: bath, name: \"Bath\", box: [C, Q, D, N]}"},
+			{"storeys:", "  - {id: thin, name: \"Thin wall\", thickness: 116}\nstoreys:"},
+			{"K+1500", "K+500"}, {"K+2400", "K+1400"},
+		} {
+			if !strings.Contains(s, x[0]) {
+				t.Fatalf("the sheet has no %q", x[0])
+			}
+			s = strings.Replace(s, x[0], x[1], 1)
+		}
+		return []byte(s)
+	}
+	bath := across(bathWall, "p-living-3", 235, 3, "survey")
+	for name, c := range map[string]struct {
+		drawn         int
+		rows          []string
+		kitchen, bath string // what is found at the wall to that room
+		source        string // of the wall to the kitchen
+		atLeast, most float64
+	}{
+		"at the corner":           {115, []string{tape("p-living-2", 235)}, drawn115, "", "plan", 50, 70},
+		"from the kitchen":        {115, []string{tape("p-kitchen-1", 235)}, drawn115, "", "plan", 50, 70},
+		"in the door":             {115, []string{tape("p-door-j1", 235)}, drawn115, "", "plan", 30, 45},
+		"at the joint":            {115, []string{tape("p-kitchen-4", 235)}, drawn115, "", "plan", 50, 70},
+		"at the joint, drawn 365": {365, []string{tape("p-kitchen-4", 235)}, "says something: 365 mm", "", "plan", 55, 75},
+		"corner and joint":        {115, []string{tape("p-kitchen-1", 235), tape("p-kitchen-4", 235)}, "", "", "survey", 1, 5},
+		"both walls, outside":     {115, []string{tape("p-living-2", 235), bath}, drawn115, drawn115, "plan", 50, 70},
+		"the drawing agrees":      {240, []string{tape("p-living-2", 235)}, "", "", "survey", 1, 10},
+	} {
+		t.Run(name, func(t *testing.T) {
+			store := house(t)
+			apply(t, store, joint(c.drawn), false)
+			var rows strings.Builder
+			for i, r := range c.rows {
+				fmt.Fprintf(&rows, "{\"id\": \"o-tape-%d\", %s}\n", i+1, r)
+			}
+			if err := store.Write(ctx, "observations/tape.jsonl", []byte(rows.String())); err != nil {
+				t.Fatal(err)
+			}
+			wall, found := thickness(t, store, innerWall)
+			if w := wall.Thickness; string(w.Provenance) != c.source || w.Sigma < c.atLeast || w.Sigma > c.most {
+				t.Errorf("%+v", w)
+			}
+			_, foundAtBath := thickness(t, store, bathWall)
+			for _, x := range [][2]string{{found, c.kitchen}, {foundAtBath, c.bath}} {
+				if (x[0] == "") != (x[1] == "") || !strings.Contains(x[0], x[1]) {
+					t.Errorf("finding %q, want %q", x[0], x[1])
+				}
+			}
+		})
+	}
+}
+
+// A corner that has a name is named, others are only "the other".
+func TestTheEndToMeasureIsNamed(t *testing.T) {
+	store := house(t)
+	apply(t, store, twoRooms("a", "2026-03-02", 115, 300, 10), false)
+	const ground = "model/storeys/ground.yaml"
+	model := content(t, store)[ground]
+	const corner = `{id: "p-living-3", kind: "corner"`
+	if !strings.Contains(model, corner) {
+		t.Fatalf("no corner in %s", model)
+	}
+	if err := store.Write(ctx, ground, []byte(strings.Replace(model, corner, corner+`, label: "C"`, 1))); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Write(ctx, "observations/tape.jsonl", []byte("{\"id\": \"o-tape-1\", "+tape("p-living-2", 235)+"}\n")); err != nil {
+		t.Fatal(err)
+	}
+	if _, found := thickness(t, store, innerWall); found != "was measured 235 mm thick at one place, at corner C only the drawing says something: 115 mm. Measure there too" {
+		t.Errorf("finding %q", found)
 	}
 }
 
