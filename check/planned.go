@@ -64,7 +64,8 @@ func straight(a, b geometry.Point3, out bool, sigma float64) stretch {
 const steep = 500
 
 // between is a stretch whose ends count from two floors, "" where the height is known. Of a line that goes straight up or
-// down to a storey of unknown height is known on which side of its ends it runs; of any other one not even that.
+// down to a storey of unknown height is known on which side of its ends it runs; of any other one not even that, and it
+// is no stretch at all.
 func (c *checker) between(s stretch, from, to string) []stretch {
 	switch {
 	case from == to:
@@ -109,8 +110,9 @@ type there struct {
 	stretches []stretch
 }
 
-func (c *checker) stretches(s *geometry.Segment, floating geometry.Floating) []stretch {
-	var result []stretch
+// stretches are the pieces of a line that can be compared with others. unchecked are the storeys to which it goes on a
+// way that nobody can compare with anything.
+func (c *checker) stretches(s *geometry.Segment, floating geometry.Floating) (result []stretch, unchecked []string) {
 	floors := floating.Along(s)
 	ground := len(s.Ground) == len(s.Polyline)
 	for i := 0; i+1 < len(s.Polyline); i++ {
@@ -122,9 +124,17 @@ func (c *checker) stretches(s *geometry.Segment, floating geometry.Floating) []s
 				}
 			}
 		}
-		result = append(result, c.between(straight(s.Polyline[i], s.Polyline[i+1], out, sigma), floors[i], floors[i+1])...)
+		pieces := c.between(straight(s.Polyline[i], s.Polyline[i+1], out, sigma), floors[i], floors[i+1])
+		if len(pieces) == 0 {
+			for _, storey := range floors[i : i+2] {
+				if storey != "" && !slices.Contains(unchecked, storey) {
+					unchecked = append(unchecked, storey)
+				}
+			}
+		}
+		result = append(result, pieces...)
 	}
-	return result
+	return result, unchecked
 }
 
 // recorded are the lines that are there: those of the systems and those that somebody came across.
@@ -133,7 +143,8 @@ func (c *checker) recorded(floating geometry.Floating) []there {
 	for _, system := range c.g.Systems {
 		for _, s := range system.Segments {
 			if s.State != building.Planned && s.State != building.Removed {
-				result = append(result, there{s.ID, []string{nodeOfPort(s.From), nodeOfPort(s.To)}, c.stretches(s, floating)})
+				list, _ := c.stretches(s, floating)
+				result = append(result, there{s.ID, []string{nodeOfPort(s.From), nodeOfPort(s.To)}, list})
 			}
 		}
 	}
@@ -224,7 +235,10 @@ func (c *checker) planned() {
 	others := c.recorded(floating)
 	for _, s := range planned {
 		ends := []string{nodeOfPort(s.From), nodeOfPort(s.To)}
-		list := c.stretches(s, floating)
+		list, unchecked := c.stretches(s, floating)
+		for _, storey := range unchecked {
+			c.add(newFinding("planned_not_checked", []string{s.ID, storey}))
+		}
 		found := map[string]bool{}
 		for _, o := range others {
 			if c.Err() != nil {

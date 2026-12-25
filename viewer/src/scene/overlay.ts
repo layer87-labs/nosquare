@@ -45,13 +45,14 @@ export class Overlay {
     const { state, model } = engine;
     this.clear();
     const t = dict[lang];
+    const left = new Set(model.leftOut);
 
     if (state.labels && state.view !== 'walk' && !state.room && state.scope !== 'plot') {
       const alone = engine.level !== null;
       if (alone || state.view === 'top' || state.mode !== 'solid' || state.explode) {
         for (const r of model.geo.rooms) {
           const level = model.order.get(r.storey) ?? 0;
-          if (alone ? level !== engine.level : state.view === 'top' && level !== model.storeyIds.length - 1) continue;
+          if (alone ? level !== engine.level : (state.view === 'top' && level !== model.storeyIds.length - 1) || left.has(r.storey)) continue;
           if (!alone && !state.explode && state.view !== 'top') continue;
           const c = centroid(r.polygon);
           // Seen at an angle the floor hides behind walls: put the name at ceiling height then.
@@ -63,6 +64,7 @@ export class Overlay {
       }
       if (state.explode && !alone) {
         for (const s of model.geo.storeys) {
+          if (left.has(s.id)) continue;
           const p = (s.outline ?? []).reduce((a, b) => (b[0] + b[1] < a[0] + a[1] ? b : a), s.outline?.[0] ?? [0, 0]);
           this.label('storey', [p[0] - 600, p[1] - 600, s.elevation.value ?? 0], model.order.get(s.id) ?? 0, model.name(s, lang), '', 1e6);
         }
@@ -76,7 +78,7 @@ export class Overlay {
           const [first, last] = [f.points[0], f.points.at(-1)!];
           const end = Math.hypot(first.p[0] - tip[0], first.p[1] - tip[1]) < Math.hypot(last.p[0] - tip[0], last.p[1] - tip[1]) ? first : last;
           const level = model.floating(end.storey) ?? model.levelAt(tip[2]);
-          if (engine.level !== null && level !== engine.level) continue;
+          if (engine.level === null ? left.has(end.storey ?? '') : level !== engine.level) continue;
           this.label('dim', [tip[0], tip[1], tip[2] + 120], level, `${f.number} · ${t.goesOn}`, '', 2e5);
         }
       }

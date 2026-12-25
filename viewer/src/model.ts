@@ -200,6 +200,30 @@ export class Model {
     return level !== undefined && this.floorOf(level) === null ? level : null;
   }
 
+  /** Storeys that the whole building is shown without, because nobody knows how high they lie. */
+  get leftOut(): string[] {
+    const unknown = this.storeyIds.filter((id) => this.floating(id) !== null);
+    return unknown.length < this.storeyIds.length ? unknown : [];
+  }
+
+  /** The heights of an object count from the floor of a storey that nobody knows the height of. Roofs have heights of their own. */
+  adrift(e: Entity): boolean {
+    switch (e.kind) {
+      case 'room': case 'wall': case 'opening': case 'slab': case 'stair':
+        return this.floating(e.storey) !== null;
+      case 'node':
+        return this.floating(this.roomed.get(e.id)) !== null;
+      case 'element': { // a member lies between points, a roof window in its slope
+        const over = e.data.opening ? this.entities.get(e.data.opening) : undefined;
+        if (over) return this.adrift(over);
+        const room = e.data.room && !e.data.section && !e.data.on ? this.entities.get(e.data.room) : undefined;
+        return !!room && this.floating(room.storey) !== null;
+      }
+      default:
+        return false;
+    }
+  }
+
   /** Storey index of every point of a line: by its height, or by its room when nobody knows how high that lies. */
   levelsOf(g: Segment): number[] {
     const last = g.polyline.length - 1;

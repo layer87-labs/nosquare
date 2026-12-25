@@ -71,6 +71,24 @@ type Plan struct {
 	PanelsNote string `json:"panels_note,omitempty"`
 	// Sun is what Sun finds out. It takes a moment and is not there when nobody asked.
 	Sun *Sunshine `json:"sun,omitempty"`
+	// Unplaced names the windows in a roof of which nobody knows where in it they are, so that planned panels do not go
+	// around them.
+	Unplaced []string `json:"unplaced_windows,omitempty"`
+}
+
+// UnplacedText is said beside the panels for every window in Unplaced.
+const UnplacedText = "nobody knows where in the roof this window is, so panels may lie on it: %s"
+
+// unplaced are the roof windows that have no place in the derived roof, for example because they were measured from a floor
+// whose height is not known.
+func unplaced(b *building.Building, g *geometry.Geometry, lang string) (names []string) {
+	for _, e := range b.Elements {
+		if e.Type == geometry.RoofWindowType && len(e.Planes) == 0 && e.State != building.Removed &&
+			!slices.ContainsFunc(g.Elements, func(x *geometry.Element) bool { return x.ID == e.ID && x.On != nil }) {
+			names = append(names, nameOf(b, e.ID, lang))
+		}
+	}
+	return names
 }
 
 // List is the planned part of a building in one language.
@@ -172,6 +190,9 @@ func List(b *building.Building, g *geometry.Geometry, lang string) Plan {
 	if len(p.Roofs) > 0 {
 		p.Sides = Sides(g, lang)
 		p.Around = around(b, p.Sides, lang)
+	}
+	if len(p.Panels) > 0 {
+		p.Unplaced = unplaced(b, g, lang)
 	}
 	for _, f := range p.Panels {
 		p.PanelsNote = i18n.T(lang, PanelsNote)
