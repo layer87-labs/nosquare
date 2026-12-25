@@ -1443,3 +1443,6 @@
 "%s (%s): %d panels instead of %d, because this change takes their room": "%s (%s): %d Module statt %d, weil diese Änderung ihnen den Platz nimmt"
 "say of which room to draw the walls": "sag, von welchem Raum die Wände gezeichnet werden sollen"
 "nobody has measured this room yet, so its walls cannot be drawn": "diesen Raum hat noch niemand gemessen, deshalb lassen sich seine Wände nicht zeichnen"
+"%s (%s): no panels any more, %d before, because the building would have more than the program can lay": "%s (%s): keine Module mehr, vorher %d, weil das Gebäude sonst mehr hätte, als das Programm legen kann"
+"%s: no panels any more, %d before. The building would have more panels than the program can lay": "%s: keine Module mehr, vorher %d. Das Gebäude hätte mehr Module, als das Programm legen kann"
+"%s: %d panels instead of %d": "%s: %d Module statt %d"

@@ -1,0 +1,5 @@
+{{define "main"}}{{$address := print "/buildings/" .Data.Building.ID "/solar"}}<section class="narrow wide card"><h1>{{.T "solar.costs"}}</h1>
+{{range .Data.Lines}}<p><strong>{{.}}</strong></p>{{end}}
+<p class="muted">{{.T "solar.costs_about"}}</p>
+<form method="post" action="{{$address}}">{{range .Data.Typed}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}<input type="hidden" name="anyway" value="1">
+<div class="pair"><button class="btn danger">{{.T "solar.costs_anyway"}}</button><a class="btn" href="{{$address}}">{{.T "solar.costs_back"}}</a></div></form></section>{{end}}

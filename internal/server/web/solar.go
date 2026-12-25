@@ -14,6 +14,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/server/i18n"
 	"github.com/layer87-labs/nosquare/internal/server/store"
@@ -540,7 +541,11 @@ func (s *Server) writeSolar(w http.ResponseWriter, r *http.Request, c *call) err
 	if err != nil {
 		return err
 	}
-	if err := s.storeWritten(r, c, b, i18n.T(c.language, key), survey.Tool{Name: survey.ToolPlanning, Args: data, Confirmed: true, Via: "browser"}, false); err != nil {
+	if err := s.storeWritten(r, c, b, i18n.T(c.language, key), survey.Tool{Name: survey.ToolPlanning, Args: data, Confirmed: r.PostForm.Get("anyway") != "", Via: "browser"}, false); err != nil {
+		if fault.CodeOf(err) == fault.Expectation {
+			s.askSolar(w, c, b, r.PostForm, fault.All(err))
+			return nil
+		}
 		if p := (*Problem)(nil); r.PostForm.Get("do") == "move" && errors.As(err, &p) && p.Code == "E_ENTRY" {
 			form := r.PostForm // the reason stands beside what was typed
 			return s.showSolar(w, r, c, p.Status, solarRefusal{ID: form.Get("id"), Reason: capital(p.Args[1]), Panels: form.Get("panels"), Way: form.Get("way"), Far: line(form.Get("far"), 12)})
@@ -553,6 +558,26 @@ func (s *Server) writeSolar(w http.ResponseWriter, r *http.Request, c *call) err
 		address += "&moved=" + url.QueryEscape(id) + "#" + url.PathEscape(id)
 	}
 	return redirect(w, r, address)
+}
+
+// solarCosts is a change that takes panels from a field, with everything that was typed, to be sent once more.
+type solarCosts struct {
+	Building store.Building
+	Lines    []string
+	Typed    []solarSide
+}
+
+func (s *Server) askSolar(w http.ResponseWriter, c *call, b store.Building, form url.Values, losses fault.List) {
+	d := solarCosts{Building: b}
+	for _, x := range losses {
+		d.Lines = append(d.Lines, capital(x.Message))
+	}
+	for _, name := range slices.Sorted(maps.Keys(form)) {
+		for _, value := range form[name] {
+			d.Typed = append(d.Typed, solarSide{Name: name, Value: value})
+		}
+	}
+	s.render(w, c, http.StatusUnprocessableEntity, "solarcosts", "solar.costs", d)
 }
 
 func solarRequest(r *http.Request) (request planning.Request, message string, err error) {

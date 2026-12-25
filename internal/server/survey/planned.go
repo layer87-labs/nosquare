@@ -14,6 +14,7 @@ import (
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/check"
 	"github.com/layer87-labs/nosquare/draw"
+	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/i18n"
 	"github.com/layer87-labs/nosquare/planning"
@@ -416,8 +417,34 @@ func (j *job) planning(ctx context.Context, now *state) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	c.Remarks = append(c.Remarks, planning.Fewer(now.b, now.result.Geometry, after.result.Geometry, done.Created, j.Input.Tool.Language)...)
+	losses := planning.Losses(now.b, now.result, after.result, done.Created, j.Input.Tool.Language)
+	if j.Input.Tool.Via == "browser" && !j.Input.Tool.Confirmed && len(losses) > 0 {
+		return nil, costs(losses, planning.List(now.b, now.result.Geometry, j.Input.Tool.Language).Panels)
+	}
+	for _, x := range losses {
+		c.Remarks = append(c.Remarks, x.String(j.Input.Tool.Language))
+	}
 	return j.changedTo(now, after, c)
+}
+
+// costs are the lines a person reads before a change takes panels from a field. The page names it as its card does.
+func costs(losses []planning.Loss, fields []planning.Field) error {
+	var list fault.List
+	for _, x := range losses {
+		name := x.Name
+		if i := slices.IndexFunc(fields, func(f planning.Field) bool { return f.ID == x.ID }); i >= 0 {
+			name = fields[i].Where
+			if fields[i].Name != "" {
+				name = fields[i].Name + " · " + fields[i].Where
+			}
+		}
+		if x.TooMany {
+			list = append(list, fault.New(fault.Expectation, x.ID, "%s: no panels any more, %d before. The building would have more panels than the program can lay", name, x.Before))
+		} else {
+			list = append(list, fault.New(fault.Expectation, x.ID, "%s: %d panels instead of %d", name, x.After, x.Before))
+		}
+	}
+	return list
 }
 
 func colorOf(s *string) string {
