@@ -101,7 +101,7 @@ type FoundArgs struct {
 	Look    *string    `json:"look,omitempty" jsonschema:"what it looks like or what is printed on it, e.g. NYM or copper"`
 	Color   *string    `json:"color,omitempty"`
 	Size    *string    `json:"size,omitempty" jsonschema:"as read off or estimated, e.g. 3x1.5 or 22 mm"`
-	Live    *string    `json:"live,omitempty" jsonschema:"what the person says: live, dead or unknown (default). Never a proof"`
+	Live    *string    `json:"live,omitempty" jsonschema:"what the person says: live, dead or unknown (default). It is no proof"`
 	By      *string    `json:"by,omitempty" jsonschema:"who says that it is live or dead; default: the person"`
 	Guess   *string    `json:"guess,omitempty" jsonschema:"what it might be, in the words of the person"`
 	From    *string    `json:"from,omitempty" jsonschema:"what it comes from, once known: id or name of a socket, board, valve and so on; empty: not known"`

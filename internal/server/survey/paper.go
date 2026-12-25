@@ -51,7 +51,7 @@ type OutlineRoom struct {
 type SheetArgs struct {
 	Storey     string   `json:"storey,omitempty" jsonschema:"only this storey, e.g. s-ground"`
 	Rooms      []string `json:"rooms,omitempty" jsonschema:"only these rooms, ids or names"`
-	Everything bool     `json:"everything,omitempty" jsonschema:"ask everything again; default: only what is still missing"`
+	Everything bool     `json:"everything,omitempty" jsonschema:"everything again; default: only what is still missing"`
 	Outside    bool     `json:"outside,omitempty" jsonschema:"the sheet for the plot instead: points outside by their distances from corners of the house, heights of the terrain and depths of lines"`
 }
 

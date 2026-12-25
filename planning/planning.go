@@ -52,7 +52,7 @@ type Line struct {
 	Type    string   `json:"type" jsonschema:"type of segment: elec:cable, elec:conduit, net:cable, plumb:pipe, hvac:pipe, hvac:duct ..."`
 	System  string   `json:"system,omitempty" jsonschema:"type of system a run belongs to, e.g. plumb:hot_water; default by the type of line"`
 	Name    string   `json:"name,omitempty"`
-	Size    *float64 `json:"size,omitempty" jsonschema:"outer diameter in mm, also of a cable: never its cross-section in mm². Leave it out when nobody knows it"`
+	Size    *float64 `json:"size,omitempty" jsonschema:"outer diameter in mm, also of a cable: not its cross-section in mm². Empty when nobody knows it"`
 	Conduit string   `json:"conduit,omitempty" jsonschema:"the empty conduit it goes into"`
 	Clear   []string `json:"clear,omitempty" jsonschema:"when drawing again: name, size or conduit to empty; fields left out are kept"`
 	From    End      `json:"from"`

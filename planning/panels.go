@@ -37,10 +37,10 @@ type Panels struct {
 	Name      string   `json:"name,omitempty"`
 	Roof      string   `json:"roof,omitempty" jsonschema:"id of the roof, as read_plan lists it under roofs; needed for a new field"`
 	Plane     string   `json:"plane,omitempty" jsonschema:"id of the plane of this roof; needed for a new field"`
-	Width     *float64 `json:"width,omitempty" jsonschema:"mm, the short side of a panel; needed for a new field. Ask the person; 1134 is usual"`
-	Length    *float64 `json:"length,omitempty" jsonschema:"mm, the long side of a panel; needed for a new field. Ask the person; 1762 is usual"`
+	Width     *float64 `json:"width,omitempty" jsonschema:"mm, the short side of a panel; needed for a new field; many panels have 1134, the data sheet has the size"`
+	Length    *float64 `json:"length,omitempty" jsonschema:"mm, the long side of a panel; needed for a new field; many panels have 1762, the data sheet has the size"`
 	Power     *float64 `json:"power,omitempty" jsonschema:"W of one panel, when the person knows it"`
-	Yield     *float64 `json:"yield,omitempty" jsonschema:"kWh a year that 1 kWp gives on this side of the roof, only when the person has a number for their area; never a guess of your own"`
+	Yield     *float64 `json:"yield,omitempty" jsonschema:"kWh a year that 1 kWp gives on this side of the roof, when the person has a number for their area; empty: no yield is computed"`
 	Upright   *bool    `json:"upright,omitempty" jsonschema:"true, the default: the long side goes up the roof; false: along it"`
 	Gap       *float64 `json:"gap,omitempty" jsonschema:"mm between two panels, default 20"`
 	Edge      *float64 `json:"edge,omitempty" jsonschema:"mm to the edges of the roof, default 300"`

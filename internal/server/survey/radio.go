@@ -198,7 +198,7 @@ const (
 
 // RadioNote stands beside every result.
 func RadioNote(lang string) string {
-	return i18n.T(lang, "This is an estimate from simple assumptions, without furniture, people, neighbours and reflections. Have it measured on site before you rely on it.")
+	return i18n.T(lang, "Rough estimate, the way Nosquare computes it at present, without furniture, people, neighbours and reflections. Nobody can rely on it. Have it measured on site and checked by a professional before you act on it.")
 }
 
 func (j *job) radio(ctx context.Context, now *state) (*Result, error) {

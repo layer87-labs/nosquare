@@ -294,7 +294,7 @@ func (e *Envelope) sum(lang string) {
 
 // Note belongs beside every figure.
 func Note(lang string) string {
-	return i18n.T(lang, "Rough estimate, the way Nosquare computes it at present. Air, thermal bridges and the sun are not in it. We do not think of everything. This is no full simulation and proves nothing. Have it checked by a professional before you act on it.")
+	return i18n.T(lang, "Rough estimate, the way Nosquare computes it at present. Air, thermal bridges and the sun are not in it. We do not think of everything. This is no full simulation and proves nothing. Nobody can rely on it. Have it checked by a professional before you act on it.")
 }
 
 // MissingText says why a part has no figure.

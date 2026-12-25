@@ -38,7 +38,7 @@ type MeasureArgs struct {
 	Thickness    float64  `json:"thickness,omitempty" jsonschema:"of the insulation, in mm"`
 	Conductivity float64  `json:"conductivity,omitempty" jsonschema:"of the insulation, in W/(m K)"`
 	U            float64  `json:"u,omitempty" jsonschema:"of new windows or doors, in W/(m² K)"`
-	Share        float64  `json:"rafter_share,omitempty" jsonschema:"insulation between the rafters of a roof or the beams of a floor or ceiling: their share of the area, 0 to 1; the method for this is only known from an excerpt and was not checked in the original, say so with the result"`
+	Share        float64  `json:"rafter_share,omitempty" jsonschema:"insulation between the rafters of a roof or the beams of a floor or ceiling: their share of the area, 0 to 1; the method for this is only known from an excerpt and was not checked in the original, which the source of the value says too"`
 	Wood         float64  `json:"rafter_conductivity,omitempty" jsonschema:"and the conductivity of their wood, in W/(m K)"`
 }
 

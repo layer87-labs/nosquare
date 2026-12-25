@@ -64,8 +64,9 @@ type CheckPlanArgs struct {
 
 // PlanChecked is what a plan would give in an empty building.
 type PlanChecked struct {
-	Plan    *PlanRead `json:"plan"`
-	Remarks []string  `json:"remarks,omitempty"`
+	Plan     *PlanRead       `json:"plan"`
+	Findings FindingsChanged `json:"findings"` // such as a chain that does not add up to its total
+	Remarks  []string        `json:"remarks,omitempty"`
 }
 
 // checkPlan reads a plan into a building that exists only for this answer.
@@ -89,14 +90,14 @@ func (j *job) checkPlan(ctx context.Context) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	_, c, err := j.drafted(ctx, now, PlanArgs{Plan: args.Plan})
+	after, c, err := j.drafted(ctx, now, PlanArgs{Plan: args.Plan})
 	if err != nil {
 		return nil, err
 	}
 	if c.Plan.Questions != "" {
 		c.Plan.Questions = "The open questions get onto the to-do list of the person once the plan is entered."
 	}
-	return answered(PlanChecked{c.Plan, c.Remarks})
+	return answered(PlanChecked{c.Plan, compareFindings(after.b, now.found, after.found), c.Remarks})
 }
 
 // create makes a building with empty storeys.

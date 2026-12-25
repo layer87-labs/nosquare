@@ -17,7 +17,7 @@ import (
 // RadioData is what a data sheet says about a device that sends. Nothing of it is made up here: a figure that is
 // missing gives no result.
 type RadioData struct {
-	Bands  []RadioBand `json:"bands,omitempty" jsonschema:"for a device that sends (net:access_point, net:border_router, net:radio_node): its figures for each band, from its data sheet; never a guess"`
+	Bands  []RadioBand `json:"bands,omitempty" jsonschema:"for a device that sends (net:access_point, net:border_router, net:radio_node): its figures for each band, from its data sheet"`
 	Meant  string      `json:"power_is,omitempty" jsonschema:"how the data sheet means the power: conducted (without the gain of the antenna) or eirp (the gain is in it). Leave it out when it does not say; then the gain is not added"`
 	Uplink string      `json:"uplink,omitempty" jsonschema:"cable, or radio for a repeater that gets its own connection by radio"`
 	Same   string      `json:"same_as,omitempty" jsonschema:"id of a device of the same model in this building: its bands, power_is and radio_source are taken, so leave those out"`
@@ -56,7 +56,7 @@ type RadioSignal struct {
 	X      float64 `json:"x" jsonschema:"mm, in the plan coordinates of the building"`
 	Y      float64 `json:"y" jsonschema:"mm"`
 	Height float64 `json:"height" jsonschema:"mm above the floor at which the phone or laptop was held"`
-	Signal float64 `json:"signal" jsonschema:"dBm as shown, such as -67; never percent or bars"`
+	Signal float64 `json:"signal" jsonschema:"dBm as shown, such as -67, not percent or bars"`
 }
 
 const (

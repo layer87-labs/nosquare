@@ -24,7 +24,7 @@ type RoughPlot struct {
 	Area    float64   `json:"area_m2" jsonschema:"area of the whole plot in m², as the person says it"`
 	Width   string    `json:"width" jsonschema:"width along the street: 20000 (mm), 20m"`
 	Street  string    `json:"to_street" jsonschema:"distance from the wall of the house to the edge at the street"`
-	Wall    [2]string `json:"wall" jsonschema:"the two corners of the house at the ends of the wall that faces the street: letters as on the sheet of the plot, or ids. If you do not know them, give any two: the refusal lists every wall with its letters and its length, ask the person by that"`
+	Wall    [2]string `json:"wall" jsonschema:"the two corners of the house at the ends of the wall that faces the street: letters as on the sheet of the plot, or ids. With two that are no wall the refusal lists every wall with its letters and its length"`
 	Left    string    `json:"left,omitempty" jsonschema:"distance from the house to the left edge, as seen from the street; without it the house is put in the middle, which is a guess"`
 	Replace bool      `json:"replace,omitempty" jsonschema:"the plot has a boundary and the person has agreed that the guess replaces it"`
 }

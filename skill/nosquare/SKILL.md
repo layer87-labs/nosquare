@@ -59,6 +59,7 @@ Furniture from a photo, kinds of windows, open or closed stairs: [objects.md](ob
 Shutters and blinds outside, making one electric: [shutters.md](shutters.md).
 What a roof is made of, and what insulating it would change: [roof.md](roof.md).
 What a floor or ceiling is made of: [floors.md](floors.md).
+What estimates and records mean (heat, radio, solar panels, planned lines, boards, the ground): [estimates.md](estimates.md).
 
 ## Distribution boards
 

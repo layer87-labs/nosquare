@@ -81,10 +81,10 @@ type LayersArgs struct {
 // LayersEdit is what an AI client sends. It has to say whether anything is built, which the form asks for as well.
 type LayersEdit struct {
 	Roof   string      `json:"roof" jsonschema:"id of the roof, as in read_model part=roof_layers"`
-	Work   string      `json:"work,omitempty" jsonschema:"needed unless plan is drop, or done without layers. none: the roof has been like this all along and only its description changes, so its heights stay; inside: it is rebuilt from inside and the covering stays; outside: it is rebuilt from outside and the slope in the rooms stays. Ask the person, never choose for them"`
+	Work   string      `json:"work,omitempty" jsonschema:"needed unless plan is drop, or done without layers. none: the roof has been like this all along and only its description changes, so its heights stay; inside: it is rebuilt from inside and the covering stays; outside: it is rebuilt from outside and the slope in the rooms stays. The person knows which one it is"`
 	Side   string      `json:"side,omitempty" jsonschema:"only when one side of the roof is built differently: its id, as in sides. An empty list of layers makes it like the roof again"`
 	Layers []RoofLayer `json:"layers,omitempty" jsonschema:"needed unless plan is drop or done. All layers from inside to outside, also those that stay as they are: one that is missing is removed, and a value that is missing is withdrawn"`
-	Total  *RoofValue  `json:"total,omitempty" jsonschema:"thickness of the whole roof, or of the whole side when side is given, in mm, only when somebody has given it, for example a plan; never the sum of the layers"`
+	Total  *RoofValue  `json:"total,omitempty" jsonschema:"thickness of the whole roof, or of the whole side when side is given, in mm, only when somebody has given it, for example a plan; not the sum of the layers"`
 	Plan   string      `json:"plan,omitempty" jsonschema:"for work that is only planned. keep: these layers are the one plan of this roof, and nothing that is stored as built changes; drop: the plan is given up; done: the work is done, so its layers count as built from now on and the plan goes, as it was planned when layers is left out, else with the layers given here. Leave it out when the layers are built already"`
 }
 

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -295,6 +296,34 @@ func TestCheckPlan(t *testing.T) {
 	}
 	if len(r.Files) > 0 || r.Geometry != nil {
 		t.Error("the answer holds a building")
+	}
+	// a chain that does not add up to the total printed beside it is told here, not only when the plan is entered
+	if strings.Count(example, "total: 5600") != 1 {
+		t.Fatal("the example has changed")
+	}
+	if len(a.Findings.Opened) != 0 {
+		t.Errorf("the example: %+v", a.Findings.Opened)
+	}
+	wrong := strings.Replace(example, "total: 5600", "total: 5700", 1)
+	if r, err = check(usual(), wrong); err != nil {
+		t.Fatal(err)
+	}
+	var here PlanChecked
+	var there Change
+	if err := json.Unmarshal(r.Answer, &here); err != nil {
+		t.Fatal(err)
+	}
+	p := pool(usual())
+	files, _ := created(t, p, `{"name": "House"}`)
+	args, _ := json.Marshal(PlanArgs{Plan: wrong})
+	if r, err = p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolPlan, Args: args, Language: "en"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(r.Answer, &there); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(fmt.Sprint(here.Findings.Opened), "5700") || !reflect.DeepEqual(here.Findings, there.Findings) {
+		t.Errorf("check_plan: %+v\nenter_plan: %+v", here.Findings, there.Findings)
 	}
 	small := usual()
 	small.Bytes = 1000
