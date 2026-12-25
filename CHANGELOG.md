@@ -2,7 +2,7 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
-## Unreleased
+## 0.12.0 — 2026-12-25
 
 - The server needs a memory limit of 640 MB instead of 512 MB. **With the Compose file, changing the version is not enough:** take the new `compose.yaml`, or set `mem_limit` and `memswap_limit` to `640m` in yours, or set `NOSQUARE_DERIVE_MEMORY_BYTES=234881024` to keep things as they were. The chart sets the new limit by itself, unless your values have `resources` of their own; then raise it there. See [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback).
 

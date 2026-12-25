@@ -99,7 +99,7 @@
   }
  ],
  "format": "nosquare-geometry",
- "generator": {"solver": "robust-3", "tool": "nosquare", "version": "0.11.0"},
+ "generator": {"solver": "robust-3", "tool": "nosquare", "version": "0.12.0"},
  "grid": [],
  "input_hash": "af3033170af5bebd0e6ce372bde613520275e92c4cf45d6bd5bd8e0f58a3364a",
  "locale": "en",
