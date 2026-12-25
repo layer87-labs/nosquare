@@ -450,12 +450,26 @@ func TestPlannedStepsAreBuiltInTheBrowser(t *testing.T) {
 	post(wrong, "do", "built", "what", "steps", "area", built[1])
 	post(wrong, "do", "built", "what", "steps", "area", built[1], "day", "2100-01-01")
 	post(ok, "do", "ground", "point", "p-t1", "below", "40", "source", "survey") // on the day of the work
-	if a := ada.post(path, "head", regexp.MustCompile(`name="head" value="([^"]+)"`).FindStringSubmatch(ada.get(path).Body)[1], "do", "built", "what", "steps", "area", built[1], "day", today); a.Status != http.StatusUnprocessableEntity || !strings.Contains(a.Body, "before or after the work") {
-		t.Errorf("a day on which something was measured: %d", a.Status)
+	say := func(more ...string) []string {
+		return append([]string{"do", "built", "what", "steps", "area", built[1], "day", today}, more...)
 	}
-	post(ok, "do", "built", "what", "steps", "area", built[1], "day", today, "measured", "after")
+	asked := post(http.StatusOK, say()...)
+	if !strings.Contains(asked, "before or after the work") || !strings.Contains(strings.ReplaceAll(asked, "\u00a0", " "), "ground 40 cm lower") {
+		t.Errorf("the page does not ask: %s", words(asked))
+	}
+	mark := regexp.MustCompile(`name="mark" value="([^"]+)"`).FindStringSubmatch(asked)[1]
+	if body := post(wrong, say("measured", "both")...); !strings.Contains(body, "with the day of today") {
+		t.Error("no way out")
+	}
+	post(ok, "do", "ground", "point", "p-t2", "below", "41", "source", "survey")
+	if again := post(http.StatusOK, say("measured", "after", "mark", mark)...); !strings.Contains(again, "ground 41") { // an answer to other values
+		t.Errorf("the new value is not asked about: %s", words(again))
+	} else {
+		mark = regexp.MustCompile(`name="mark" value="([^"]+)"`).FindStringSubmatch(again)[1]
+	}
+	post(ok, say("measured", "after", "mark", mark)...)
 	page = words(ada.get(path).Body)
-	if !strings.Contains(page, "New ones") || strings.Contains(page, "15 steps") || !regexp.MustCompile(`Without a height so far: T2, T3, T4`).MatchString(page) {
+	if !strings.Contains(page, "New ones") || strings.Contains(page, "15 steps") || !regexp.MustCompile(`Without a height so far: T3, T4`).MatchString(page) {
 		t.Errorf("the heights of the corners are from the ground before: %s", page)
 	}
 	if a := ada.get("/buildings/" + house); !strings.Contains(a.Body, "Steps built") {

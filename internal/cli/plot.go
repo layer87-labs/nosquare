@@ -336,7 +336,7 @@ func plotFallCommand(a *app, flags *flag.FlagSet) func(context.Context, []string
 func plotBuiltCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (result, error) {
 	origin := originFlags(flags)
 	since := flags.String("since", today(), "the day from which on the new surface or the new steps are there")
-	measured := flags.String("measured", "", "before or after: when something was measured there on that very day")
+	measured := flags.String("measured", "", "when something was measured there on that very day: before:MARK or after:MARK the work, as the refusal says, or both")
 	return func(ctx context.Context, args []string) (result, error) {
 		if len(args) == 0 {
 			return result{}, fault.New(fault.Usage, "plot built", "name the planned surface, steps or shaft that is there now")

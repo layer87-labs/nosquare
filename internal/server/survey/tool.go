@@ -219,6 +219,8 @@ func (j *job) use(ctx context.Context, now *state) (*Result, error) {
 		return j.room(ctx, now)
 	case ToolSlope:
 		return j.slopePage(now)
+	case ToolSlopeDay:
+		return j.slopeDay(now)
 	case ToolSlopeForm:
 		return j.slopeWrite(ctx, now)
 	case ToolRoofPage:
@@ -521,6 +523,9 @@ func (j *job) replace(ctx context.Context, now *state, files map[string][]byte) 
 }
 
 func (j *job) changedTo(now, after *state, c Change) (*Result, error) {
+	if err := j.newGround(now, after); err != nil {
+		return nil, err
+	}
 	c.Difference = difference(now.b, after.b)
 	c.Findings = compareFindings(after.b, now.found, after.found)
 	if c.After = summaryOf(after.b, after.result); now.summary != nil {

@@ -130,7 +130,8 @@ type SlopeArgs struct {
 	Area    string   `json:"area,omitempty"`
 	Percent float64  `json:"percent,omitempty"`
 	Day     string   `json:"day,omitempty"`
-	// Measured says for SlopeBuilt when something was measured there on that day: before or after the work.
+	// Measured says for SlopeBuilt when something was measured there on that day: before or after the work,
+	// with the mark of the values, or both.
 	Measured string   `json:"measured,omitempty"`
 	High     string   `json:"high,omitempty"` // SlopeStairs: the upper edge; From and To are the lower one
 	HighTo   string   `json:"high_to,omitempty"`
