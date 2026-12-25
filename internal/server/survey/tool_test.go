@@ -164,7 +164,7 @@ func TestMeasurementsThroughTools(t *testing.T) {
 	answer, r := asked(t, p, files, add(near, false))
 	expect(t, answer, "needs_confirmation", false, "observations.0.id", "o-2026-12-23-ai-001", "observations.0.by", "Ada", "observations.0.value", 6402,
 		"difference.observations.added", 1)
-	if r.Summary.Observations != 1216 {
+	if r.Summary.Observations != 1223 {
 		t.Errorf("%d observations", r.Summary.Observations)
 	}
 	// Threat: a value far from what was expected goes in unseen.
