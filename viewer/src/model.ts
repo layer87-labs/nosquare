@@ -263,9 +263,20 @@ export class Model {
 
   /** How far apart two points of a line are; without the way up or down when nobody knows how high one of them lies. */
   legLength(g: Segment, levels: number[], leg: number): number {
-    const [a, b, k, l] = [g.polyline[leg], g.polyline[leg + 1], levels[leg], levels[leg + 1]];
-    const known = k === l || (this.floorOf(k) !== null && this.floorOf(l) !== null);
-    return Math.hypot(b[0] - a[0], b[1] - a[1], known ? b[2] - a[2] : 0);
+    const [a, b] = [g.polyline[leg], g.polyline[leg + 1]];
+    return Math.hypot(b[0] - a[0], b[1] - a[1], this.legOpen(levels, leg) ? 0 : b[2] - a[2]);
+  }
+
+  /** Whether a leg goes up or down to where nobody knows how high it is, so that its length lacks that way. */
+  legOpen(levels: number[], leg: number): boolean {
+    const [k, l] = [levels[leg], levels[leg + 1]];
+    return k !== l && (this.floorOf(k) === null || this.floorOf(l) === null);
+  }
+
+  /** Whether the length of a line is known. Otherwise the number in the file lacks the way up or down. */
+  lengthKnown(g: Segment): boolean {
+    const levels = this.levelsOf(g);
+    return !levels.some((_, i) => i + 1 < levels.length && this.legOpen(levels, i));
   }
 
   /** Height of the floor of a storey, null when nobody knows it. */

@@ -1,4 +1,4 @@
-import type { BuildingElement, Ground, Layer, P3, Provenance, Quantity, Roof, Shutter, Sunshine } from '../contract.ts';
+import type { BuildingElement, Ground, Layer, P3, Provenance, Quantity, Roof, Segment, Shutter, Sunshine } from '../contract.ts';
 import { contentsOfWall, disciplineOf, isShutOff, shutOffValves } from '../disciplines.ts';
 import { AROUND, around, type Buried, closest, depthRange, enteredSizes, onSite, passing } from '../ground.ts';
 import { dict, type Lang } from '../i18n.ts';
@@ -84,9 +84,10 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
   const section = (title: string, ...body: (Node | string | null)[]) => sections.push(h('section', {}, h('h3', {}, title), ...body));
   const list = (ids: string[]) =>
     h('ul', { class: 'items' }, ...ids.map((id) => h('li', {}, h('button', { class: 'item', onclick: () => actions.select(id) }, h('span', { class: 'swatch', style: `background:${swatch(model, id)}` }), h('span', { class: 'grow' }, model.label(id, lang)), h('small', {}, extra(id))))));
+  const lengthOf = (g: Segment) => (model.lengthKnown(g) ? format.length(g.length) : t.notKnown);
   const extra = (id: string) => {
     const x = model.entities.get(id);
-    return x?.kind === 'segment' ? format.length(x.data.length) : '';
+    return x?.kind === 'segment' ? lengthOf(x.data) : '';
   };
   const layers = (items: Layer[]) =>
     h('ol', { class: 'strata' }, ...items.map((l) => h('li', { class: l.state === 'planned' ? 'planned' : '' },
@@ -307,7 +308,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       row(f.thickness, format.length(Math.max(...e.data.solids.filter((s) => s.role === 'body').map((s) => s.top[0][2] - s.bottom[0][2]))));
       break;
     case 'roof':
-      for (const p of e.data.planes) row(`${f.pitch} · ${p.id}`, `${format.number(p.pitch_deg, 1)}° · ${format.number(p.area, 1)} m²`);
+      for (const p of e.data.planes) row(`${f.pitch} · ${p.id}`, `${e.data.fall_unknown ? t.fallUnknown : `${format.number(p.pitch_deg, 1)}°`} · ${format.number(p.area, 1)}\u00a0m²`);
       if (e.data.planes.every((p) => !p.layers?.length)) len(f.thickness, e.data.planes[0]?.thickness ?? null);
       roofLayers(e.data.planes);
       break;
@@ -319,7 +320,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
         row(t.solar.power, `${format.number(d.power, 0)} W`);
         row(t.solar.total, `${format.number((d.power * d.panels.length) / 1000, 2)} kWp`);
       }
-      row(f.pitch, `${format.number(d.pitch_deg, 1)}°`);
+      row(f.pitch, model.geo.roofs.find((r) => r.id === d.roof)?.fall_unknown ? t.fallUnknown : `${format.number(d.pitch_deg, 1)}°`);
       row(t.parts.roofs, link(d.roof));
       if (d.state === 'planned') section(t.solar.shade, ...shade(d.id));
       section(t.solar.about, h('p', { class: 'muted' }, t.solar.note));
@@ -388,7 +389,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
         const falls = d.ground.flatMap((g) => (g?.fall_after === undefined ? [] : [g.fall_after]));
         if (falls.length) row(f.slope, [...new Set(falls.map((x) => `${format.number(x, 1)} %`))].join(', '));
       }
-      row(f.length, format.length(d.length));
+      row(f.length, lengthOf(d));
       if (d.length_outside && d.length - d.length_outside > 1) row(t.outdoors, format.length(d.length_outside));
       if (d.size?.length === 1) row(f.diameter, `${format.number(d.size[0], 0)} mm`);
       else if (d.size) row(f.crossSection, `${d.size.map((v) => format.number(v, 0)).join(' × ')} mm`);
@@ -441,13 +442,14 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
   }
   if (c.trace) {
     const ids = c.scope === 'run' ? c.trace.run : c.trace.path;
-    const total = ids.reduce((s, id) => s + (model.entities.get(id)?.kind === 'segment' ? (model.entities.get(id)!.data as { length: number }).length : 0), 0);
+    const along = ids.flatMap((id) => { const x = model.entities.get(id); return x?.kind === 'segment' ? [x.data] : []; });
+    const total = `${along.every((g) => model.lengthKnown(g)) ? '' : `${t.atLeast} `}${format.length(along.reduce((s, g) => s + g.length, 0))}`;
     const tab = (scope: 'run' | 'path', text: string) => h('button', { role: 'radio', 'aria-checked': String(c.scope === scope), onclick: () => actions.setTrace(scope) }, text);
     const storeys = model.storeysOf(ids);
     const others = ids.filter((id) => id !== e.id);
     section(t.run,
       c.trace.path.length > 1 ? h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': t.run }, tab('run', t.wholeRun), tab('path', t.pathToSource)) : null,
-      h('p', { class: 'muted' }, `${model.name(c.trace.system, lang)} · ${ids.length} ${t.parts_n} · ${format.length(total)} ${t.total}`),
+      h('p', { class: 'muted' }, `${model.name(c.trace.system, lang)} · ${ids.length} ${t.parts_n} · ${total} ${t.total}`),
       storeys.length > 1 ? h('p', { class: 'muted' }, storeys.map((s) => model.storeyName(s, lang)).join(' → ')) : null,
       storeys.length > 1 && c.storey ? h('button', { class: 'btn', onclick: () => actions.showRun() }, icon('layers', 14), t.showRun) : null,
       list(c.scope === 'path' ? others : others.sort((a, b) => Number(model.entities.get(a)?.kind === 'segment') - Number(model.entities.get(b)?.kind === 'segment'))));

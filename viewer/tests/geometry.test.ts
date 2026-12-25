@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { type P3, parseGeometry, type Solid } from '../src/contract.ts';
 import { featureEdges, objectEdges } from '../src/geometry/edges.ts';
-import { emptyMesh, meshVolume, pushPrism, clampSolid, solidVolume, uncoveredSides } from '../src/geometry/mesh.ts';
+import { emptyMesh, meshVolume, piecesOf, pushPrism, clampSolid, shaft, solidVolume, uncoveredSides } from '../src/geometry/mesh.ts';
 import { openingParts } from '../src/geometry/opening.ts';
 import { mergedOutline, sliceSolid } from '../src/geometry/slice.ts';
-import { Model } from '../src/model.ts';
+import { inRing, Model } from '../src/model.ts';
 import { Covered } from '../src/scene/covered.ts';
 import { buildParts, wallBases } from '../src/scene/parts.ts';
 import { cleanPolyline, pushTube } from '../src/geometry/tube.ts';
@@ -131,6 +131,24 @@ describe('section', () => {
 
   it('misses a solid that lies on one side', () => {
     expect(sliceSolid(box(0, 0, 0, 1, 1, 1), { normal: [0, 0, 1], d: 5 })).toEqual([]);
+  });
+
+  it('leaves no gap in a roof that is cut beside its window', () => {
+    // The window goes through at a right angle to the slope, so its lower ring lies further down it than the upper one.
+    const ring: P3[] = [[-300, -500, 3700], [11000, -500, 3700], [11000, 4360, 7588], [-300, 4360, 7588]];
+    const hole: P3[] = [[5900, 725, 4680], [6560, 725, 4680], [6560, 1650, 5420], [5900, 1650, 5420]];
+    const slope = (7588 - 3700) / 4860;
+    const depth = 384;
+    const roof = { role: 'body', top: ring, bottom: ring.map(([x, y, z]): P3 => [x, y, z - depth]) };
+    const pieces = piecesOf(roof, [shaft(ring, hole, 300)]);
+    for (const x of [1000, 4000, 7000, 8500, 9650]) {
+      const cuts = pieces.flatMap((s) => sliceSolid(s, { normal: [1, 0, 0], d: x }));
+      for (let y = -480; y < 4350; y += 25)
+        for (const part of [0.1, 0.5, 0.9]) {
+          const z = 3700 + (y + 500) * slope - depth * part;
+          expect(cuts.filter((cut) => inRing(cut.map(([, b, c]): P3 => [b, c, 0]), y, z)), `x ${x}, y ${y}, z ${z}`).toHaveLength(1);
+        }
+    }
   });
 });
 

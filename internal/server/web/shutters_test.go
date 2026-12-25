@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"fmt"
+	"html"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -237,6 +238,117 @@ func TestTheSameShutterAtOtherWindowsKeepsWhatIsKnown(t *testing.T) {
 	}
 }
 
+// Whoever knows the motor and the cable writes down what stands there. It is repeated word for word, at that window only.
+func TestWhatIsKnownOfAMotorAndItsCable(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	house, _ := ada.create("detached-house")
+	base := "/buildings/" + house + "/shutters"
+	const window, other = "op-kitchen-south", "op-kitchen-east"
+	page := func(window string) string { return ada.get(base + "?edit=" + window).Body }
+	send := func(fields ...string) int {
+		return ada.post(base, append([]string{"head", headField.FindStringSubmatch(page(window))[1], "opening", window}, fields...)...).Status
+	}
+	first := page(window)
+	if more, field := strings.Index(first, `<details class="choice some">`), strings.Index(first, `name="motor"`); more < 0 || field < more || !strings.Contains(first, "Nothing is computed or checked here") {
+		t.Error("the motor is not asked under More")
+	}
+	shutter := []string{"kind", "roller", "state", "existing", "drive", "motor", "also", other}
+	if status := send(append(shutter, "motor", strings.Repeat("ä", 201))...); status != http.StatusUnprocessableEntity {
+		t.Errorf("a text that is too long: %d", status)
+	}
+	if status := send(append(shutter, "motor", "\u200b\u2060 \u3164", "cable", "\u200b", "from", "label")...); status != http.StatusSeeOther || strings.Contains(ada.get(base).Body, "Rating plate") {
+		t.Error("a text that nobody can see counts as one")
+	}
+	if status := send(append(shutter, "motor", " 10 Nm,  <b>140 W</b> ", "cable", "NYM-J 4 x 1.5", "from", "label")...); status != http.StatusSeeOther {
+		t.Fatal(status)
+	}
+	list := ada.get(base).Body
+	for _, want := range []string{"Motor: 10 Nm, &lt;b&gt;140 W&lt;/b&gt; <small", "Cable: NYM-J 4 x 1.5 <small", "Rating plate or print"} {
+		if strings.Count(list, want) < 1 || strings.Contains(want, "Nm") && strings.Count(list, want) != 1 {
+			t.Errorf("%q %d times in the list", want, strings.Count(list, want))
+		}
+	}
+	if form := page(window); !strings.Contains(form, `name="motor" value="10 Nm, &lt;b&gt;140 W&lt;/b&gt;"`) || !strings.Contains(form, `value="label" selected`) {
+		t.Error("the form has lost what was entered")
+	}
+	if form := page(other); !strings.Contains(form, `name="motor" value=""`) || !strings.Contains(form, `value="motor" checked`) {
+		t.Error("the other window has the motor of this one, or no motor")
+	}
+	if status := send("kind", "none"); status != http.StatusSeeOther || strings.Contains(ada.get(base).Body, "NYM-J") {
+		t.Error("the shutter is gone and its cable is not")
+	}
+}
+
+// An AI client may enter a longer text than the form takes. The form of that window can still be saved, and names the field
+// when somebody makes it longer still.
+func TestALongTextAboutAMotorDoesNotLockTheForm(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	house, version := ada.create("detached-house")
+	ai := ada.connect(true, house)
+	long := strings.TrimSpace(strings.Repeat("230 V,  50 Hz ", 34))
+	edit := map[string]any{"building_id": house, "base_version": version, "operations": []any{map[string]any{"op": "set_properties", "id": "op-kitchen-south",
+		"values": map[string]any{"core.shutter": "roller", "core.shutter_motor": long, "core.shutter_cable": "\u200b\u2060"}}}}
+	edit["confirm"] = ai.must("edit_model", edit)["confirm"]
+	ai.must("edit_model", edit)
+	base := "/buildings/" + house + "/shutters"
+	send := func(motor string) answer {
+		page := ada.get(base + "?edit=op-kitchen-south").Body
+		return ada.post(base, "head", headField.FindStringSubmatch(page)[1], "opening", "op-kitchen-south", "kind", "roller", "state", "existing", "drive", "motor", "motor", motor)
+	}
+	if a := send(long); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, words(a.Body))
+	}
+	if list := ada.get(base).Body; !strings.Contains(list, long) || strings.Contains(list, "Cable:") {
+		t.Error("the text has changed, or a cable that nobody can read is shown")
+	}
+	if a := send(long + " more"); a.Status != http.StatusUnprocessableEntity || !strings.Contains(words(a.Body), "Shutter motor as given: the text has") {
+		t.Errorf("%d %s", a.Status, words(a.Body))
+	}
+}
+
+// Threat: a text of several lines is changed by a form in which nobody has touched it, because a browser drops the breaks.
+func TestSavingTheFormKeepsATextOfSeveralLines(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	house, version := ada.create("detached-house")
+	ai := ada.connect(true, house)
+	motor, cable := "10 Nm\n140 W", strings.TrimSpace(strings.Repeat("4 x 1.5\r\nblack\n", 20))
+	edit := map[string]any{"building_id": house, "base_version": version, "operations": []any{map[string]any{"op": "set_properties", "id": "op-kitchen-south",
+		"values": map[string]any{"core.shutter": "roller", "core.shutter_motor": motor, "core.shutter_cable": cable}}}}
+	edit["confirm"] = ai.must("edit_model", edit)["confirm"]
+	ai.must("edit_model", edit)
+	stored := func() (values [2]any) {
+		list, _ := at(ai.must("read_model", map[string]any{"building_id": house, "part": "shutters"}), "result.windows").([]any)
+		for _, w := range list {
+			if at(w, "id") == "op-kitchen-south" {
+				values = [2]any{at(w, "motor_data"), at(w, "cable_data")}
+			}
+		}
+		return values
+	}
+	before := stored()
+	if text, _ := before[0].(string); !strings.Contains(text, "\n") {
+		t.Fatalf("%q", before)
+	}
+	base := "/buildings/" + house + "/shutters"
+	page := ada.get(base + "?edit=op-kitchen-south").Body
+	field := func(name string) string { // as a browser sends it
+		m := regexp.MustCompile(`<input name="` + name + `" value="([^"]*)"`).FindStringSubmatch(page)
+		return strings.NewReplacer("\r", "", "\n", "").Replace(html.UnescapeString(m[1]))
+	}
+	a := ada.post(base, "head", headField.FindStringSubmatch(page)[1], "opening", "op-kitchen-south", "kind", "roller", "state", "existing", "drive", "motor", "motor", field("motor"), "cable", field("cable"))
+	if a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, words(a.Body))
+	}
+	if after := stored(); after != before {
+		t.Errorf("%q, was %q", after, before)
+	}
+}
+
 func TestShuttersForAnAIClient(t *testing.T) {
 	i := start(t)
 	i.publish()
@@ -244,14 +356,15 @@ func TestShuttersForAnAIClient(t *testing.T) {
 	house, version := ada.create("detached-house")
 	ai := ada.connect(true, house)
 	edit := map[string]any{"building_id": house, "base_version": version, "operations": []any{
-		map[string]any{"op": "set_properties", "id": "op-kitchen-south", "values": map[string]any{"core.shutter": "blind", "core.shutter_box": "in_wall", "core.shutter_drive": "crank"}},
+		map[string]any{"op": "set_properties", "id": "op-kitchen-south", "values": map[string]any{"core.shutter": "blind", "core.shutter_box": "in_wall", "core.shutter_drive": "crank",
+			"core.shutter_motor": "10 Nm, 140 W", "core.shutter_cable": "4 x 1.5", "core.shutter_motor_from": "data_sheet"}},
 	}}
 	a := ai.must("edit_model", edit)
 	edit["confirm"] = a["confirm"]
 	a = ai.must("edit_model", edit)
 	version, _ = at(a, "head_version.id").(string)
 	list := fmt.Sprint(ai.must("read_model", map[string]any{"building_id": house, "part": "shutters"}))
-	for _, want := range []string{"missing:[shutter_box_height shutter_box_depth]", "kind:blind", "no order sizes"} {
+	for _, want := range []string{"missing:[shutter_box_height shutter_box_depth]", "kind:blind", "no order sizes", "motor_data:10 Nm, 140 W", "cable_data:4 x 1.5", "motor_data_from:data_sheet"} {
 		if !strings.Contains(list, want) {
 			t.Errorf("no %s in %s", want, list)
 		}
@@ -261,6 +374,9 @@ func TestShuttersForAnAIClient(t *testing.T) {
 	plan["confirm"] = a["confirm"]
 	if a = ai.must("change_plan", plan); at(a, "result.applied") != true {
 		t.Error(a)
+	}
+	if plan := fmt.Sprint(ai.must("read_plan", map[string]any{"building_id": house})); !strings.Contains(plan, "Shutter motor 10 Nm, 140 W (Data sheet)") {
+		t.Error(plan)
 	}
 	if list = fmt.Sprint(ai.must("read_model", map[string]any{"building_id": house, "part": "shutters"})); !strings.Contains(list, "motor_planned:true") {
 		t.Error(list)

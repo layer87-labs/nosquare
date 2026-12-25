@@ -80,7 +80,11 @@ function faces(solid: Solid): P3[][] {
     for (const [a, b, c] of triangulate(top)) out.push([top[a], top[b], top[c]]);
     bottom.forEach((a, i) => {
       const j = (i + 1) % bottom.length;
-      out!.push([a, bottom[j], top[j]], [a, top[j], top[i]]);
+      // The side of a piece next to a slanted hole is not flat. Both neighbours must fold it along the same diagonal.
+      const b = bottom[j];
+      const swap = a[0] !== b[0] ? a[0] > b[0] : a[1] !== b[1] ? a[1] > b[1] : a[2] > b[2];
+      if (swap) out!.push([a, b, top[i]], [b, top[j], top[i]]);
+      else out!.push([a, b, top[j]], [a, top[j], top[i]]);
     });
     FACES.set(solid, out);
   }

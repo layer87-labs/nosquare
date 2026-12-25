@@ -96,6 +96,8 @@ export interface RoomShare {
   room: string | null;
   /** mm */
   length: number;
+  /** There is more of it here, up or down to where nobody knows how high it is. */
+  open?: true;
 }
 const SHARES = new WeakMap<object, RoomShare[]>();
 
@@ -108,10 +110,11 @@ export function sharesOf(model: Model, segment: Segment): RoomShare[] {
   const levels = model.levelsOf(segment);
   for (let i = 0; i + 1 < polyline.length; i++) {
     const [a, b] = [polyline[i], polyline[i + 1]];
-    const length = model.legLength(segment, levels, i);
+    const [length, open] = [model.legLength(segment, levels, i), model.legOpen(levels, i)];
     if (outsideLeg(segment, i)) {
       const share = sum.get('') ?? { storey: '', room: null, length: 0 };
       share.length += length;
+      if (open) share.open = true;
       sum.set('', share);
       continue;
     }
@@ -125,6 +128,7 @@ export function sharesOf(model: Model, segment: Segment): RoomShare[] {
       const key = `${storey} ${room}`;
       const share = sum.get(key) ?? { storey, room, length: 0 };
       share.length += length / steps;
+      if (open) share.open = true;
       sum.set(key, share);
     }
   }

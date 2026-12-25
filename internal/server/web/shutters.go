@@ -40,6 +40,7 @@ type shutterStorey struct {
 type shutterRow struct {
 	survey.ShutterWindow
 	Title, Text, Drive string
+	Given              []shutterMeasure // motor and cable as somebody entered them
 	Planning, None     bool
 	Measures           []shutterMeasure
 	Extremes           []string
@@ -57,11 +58,11 @@ type shutterField struct{ Param, Name, Class, Before, Forget string }
 
 type shutterForm struct {
 	shutterRow
-	Kinds, States, Boxes, Accesses, Drives, Sides []shutterChoice
-	Widths, Sizes                                 []shutterField
-	Others                                        []shutterRow
-	Roof, CanMotor                                bool
-	Driven                                        bool // it has a motor already, or is to get one
+	Kinds, States, Boxes, Accesses, Drives, Sides, Froms []shutterChoice
+	Widths, Sizes                                        []shutterField
+	Others                                               []shutterRow
+	Roof, CanMotor                                       bool
+	Driven                                               bool // it has a motor already, or is to get one
 }
 
 func (s *Server) shuttersPage(w http.ResponseWriter, r *http.Request, c *call) error {
@@ -179,6 +180,12 @@ func (d *shutterData) row(x survey.ShutterWindow, language string) shutterRow {
 	if shutter.Side != "" {
 		row.Drive = strings.TrimPrefix(row.Drive+", "+i18n.T(language, map[string]string{"left": "shutters.side_left", "right": "shutters.side_right"}[shutter.Side]), ", ")
 	}
+	for _, x := range []shutterMeasure{{Name: i18n.T(language, "shutters.motor_data"), Value: x.MotorData}, {Name: i18n.T(language, "shutters.cable_data"), Value: x.CableData}} {
+		if x.Value != "" {
+			x.Source = d.word(geometry.ShutterMotorFromKey, row.DataFrom)
+			row.Given = append(row.Given, x)
+		}
+	}
 	for _, param := range geometry.ShutterMeasures {
 		if q, ok := shutter.Measures[param]; ok && q.Value != nil {
 			row.Measures = append(row.Measures, shutterMeasure{param, d.Names[param], millimetres(*q.Value, language), i18n.T(language, shutterSource[x.Sources[param]])})
@@ -204,6 +211,10 @@ func (d *shutterData) row(x survey.ShutterWindow, language string) shutterRow {
 
 func (d *shutterData) form(language string) *shutterForm {
 	f := &shutterForm{shutterRow: d.row(*d.Edit, language), Roof: d.Edit.Type == geometry.RoofWindowType}
+	// a field has one line, and a browser drops line breaks without a space: with one in their place the text comes back as it was
+	for _, text := range []*string{&f.MotorData, &f.CableData} {
+		*text = strings.Join(strings.Fields(*text), " ")
+	}
 	now := geometry.Shutter{State: building.Existing}
 	if f.Shutter != nil {
 		now = *f.Shutter
@@ -231,6 +242,7 @@ func (d *shutterData) form(language string) *shutterForm {
 	f.Accesses = choices(geometry.ShutterAccessKey, now.Access)
 	f.Drives = choices(geometry.ShutterDriveKey, now.Drive)
 	f.Sides = choices(geometry.ShutterSideKey, now.Side)
+	f.Froms = choices(geometry.ShutterMotorFromKey, f.DataFrom)
 	if !f.Roof {
 		for _, param := range geometry.ShutterMeasures {
 			m := shutterField{Param: param, Name: d.Names[param], Class: cmp.Or(shutterFieldClass[param], "opening")}
@@ -297,7 +309,8 @@ func (s *Server) writeShutter(w http.ResponseWriter, r *http.Request, c *call) e
 
 func shutterFormOf(form url.Values) (*survey.ShutterArgs, error) {
 	args := &survey.ShutterArgs{Opening: form.Get("opening"), Also: form["also"], Kind: form.Get("kind"), State: form.Get("state"), Box: form.Get("box"),
-		Access: form.Get("access"), Drive: form.Get("drive"), Side: form.Get("side"), Source: form.Get("source"), Forget: form["forget"], All: form.Has("all"), Measures: map[string]float64{}}
+		Access: form.Get("access"), Drive: form.Get("drive"), Side: form.Get("side"),
+		Motor: form.Get("motor"), Cable: form.Get("cable"), From: form.Get("from"), Source: form.Get("source"), Forget: form["forget"], All: form.Has("all"), Measures: map[string]float64{}}
 	if args.Kind == "" {
 		return nil, &Problem{Status: http.StatusBadRequest, Code: "E_REQUEST"}
 	}

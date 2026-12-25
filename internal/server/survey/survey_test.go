@@ -211,7 +211,8 @@ func TestDeriveExamples(t *testing.T) {
 }
 
 // The largest example keeps clear of the memory a run may take: a little more in one run must not refuse it. What it takes
-// differs between runs and versions of Go, so it has to do with 190 MB of the 224.
+// differs between runs and versions of Go, so uploading has to do with 190 MB of
+// the 288, and entering a plan, which needs most because it computes the building twice, with 256.
 func TestOfficeHasMemoryToSpare(t *testing.T) {
 	tight := usual()
 	tight.Timeout, tight.Memory = time.Minute, 190<<20
@@ -221,7 +222,24 @@ func TestOfficeHasMemoryToSpare(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	files, _, err := Unpack(archive, limits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tight.Memory = 256 << 20
+	if tight.Memory >= usual().Memory {
+		t.Errorf("nothing to spare: %d", usual().Memory)
+	}
+	plan := &Tool{Name: ToolPlan, Args: []byte(newAttic), Language: "en", Confirmed: true, By: "Ada", Time: "2026-12-24T03:00:00Z"}
+	for range 2 {
+		if _, err := pool(tight).Derive(t.Context(), "a", Input{Files: files, Tool: plan}); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
+
+// newAttic is a plan of one more storey, far above every example.
+const newAttic = `{"plan":"draft: 1\ndrawing: {number: g, issued: \"2026-12-24\"}\nchains:\n  - {axis: x, marks: [W, E], values: [3000]}\n  - {axis: y, marks: [S, O], values: [3000]}\nwalls:\n  - {id: outer, thickness: 300}\nstoreys:\n  - {id: attic, elevation: 19000, rooms: [{id: box, name: Box, box: [W, S, E, O]}]}\n"}`
 
 // Every tool that changes a building lets the geometry it had go before it computes the new one, and still says what the
 // building was like before.
@@ -232,7 +250,7 @@ func TestChangesKeepOneGeometry(t *testing.T) {
 		run        func(*job, context.Context, *state) (*Result, error)
 	}{
 		{ToolEntry, `{"new":[{"kind":"question","text":"What now?"}]}`, (*job).entry},
-		{ToolPlan, `{"plan":"draft: 1\ndrawing: {number: g, issued: \"2026-12-24\"}\nchains:\n  - {axis: x, marks: [W, E], values: [3000]}\n  - {axis: y, marks: [S, O], values: [3000]}\nwalls:\n  - {id: outer, thickness: 300}\nstoreys:\n  - {id: attic, elevation: 9000, rooms: [{id: box, name: Box, box: [W, S, E, O]}]}\n"}`, (*job).plan},
+		{ToolPlan, newAttic, (*job).plan},
 		{ToolBoard, `{"board":"n-board","devices":[{"kind":"breaker","label":"F99","rating":16}]}`, (*job).board},
 		{ToolBoardForm, `{"board":"n-board","devices":[{"kind":"breaker","label":"F99","rating":16}]}`, (*job).boardForm},
 		{ToolFound, `{"spots":[{"room":"r-living","wall":"1-2","along_mm":500,"height_mm":1000}]}`, (*job).found},

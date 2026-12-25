@@ -10,7 +10,7 @@ For somebody who has never run Nosquare. This page helps you choose a way and na
 | to look at it on your phone, share it with your family, or connect an AI over MCP | [Docker Compose](#docker-compose) | a machine that is always on |
 | the same in a cluster you already run | [Helm](#helm) | Kubernetes and a PostgreSQL database |
 
-Do not set up Kubernetes for this. One container serves a small group well: it asks for 192 MB of memory and may use up to 512 MB while it computes.
+Do not set up Kubernetes for this. One container serves a small group well: it asks for 192 MB of memory and may use up to 640 MB while it computes.
 
 Changing your mind is cheap. A building is a folder of text files: upload it as a zip, download it again, take it to another server.
 
@@ -102,7 +102,7 @@ docker compose up -d
 
 `drop database` deletes everything that is there. So try this on a second machine with a server of its own, never on the one people use.
 
-**Updates.** Read the [release notes](../CHANGELOG.md), make a backup, change the version in `NOSQUARE_IMAGE`, `docker compose up -d`. The database is migrated first. If something is wrong, set the old version again: one release back always works. Further back means restoring a backup. [Notes for each version](operations.md#upgrade-and-rollback)
+**Updates.** Read the [release notes](../CHANGELOG.md), make a backup, change the version in `NOSQUARE_IMAGE`, `docker compose up -d`. The database is migrated first. If something is wrong, set the old version again: one release back always works. Further back means restoring a backup. [Notes for each version](operations.md#upgrade-and-rollback) say when your copy of the Compose file has to change too.
 
 **Limits.** All buildings together may take 2 GB, an account may own 10 buildings, and the instance sends 500 mails a day. All of this can be changed under [settings](operations.md#settings).
 

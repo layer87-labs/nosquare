@@ -2,6 +2,7 @@ package planning_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"math"
 	"slices"
 	"strings"
@@ -124,7 +125,8 @@ func TestPlansOnAStoreyWithoutAHeight(t *testing.T) {
 			t.Errorf("%s meets %q, want %q", id, sure(got[id]), sure(want[id]))
 		}
 	}
-	if through := "planned_near_line g-flue-1"; !slices.Contains(want[created[4]], through) || !slices.Contains(got[created[4]], through) {
+	// without the height of the attic the flue counts as going straight up from its lower end, a little beside where it is
+	if !slices.Contains(want[created[4]], "planned_crosses_line g-flue-1") || !slices.Contains(got[created[4]], "planned_near_line g-flue-1") {
 		t.Errorf("the pipe through the flue meets %q, want %q", got[created[4]], want[created[4]])
 	}
 	plans, runs := planning.List(b, g, "en"), map[string]planning.Run{}
@@ -133,6 +135,13 @@ func TestPlansOnAStoreyWithoutAHeight(t *testing.T) {
 	}
 	if in, up := runs[created[1]], runs[created[3]]; !in.Known || in.Metres <= 0 || up.Known || up.Metres != 0 {
 		t.Errorf("in the attic %+v, up to it %+v", in, up)
+	}
+	missing := planning.Sum{What: runs[created[3]].Kind + ", length not known", Quantity: 1, Unit: "pcs"}
+	if !slices.Contains(plans.Material, missing) {
+		t.Errorf("the material %+v does not name %+v", plans.Material, missing)
+	}
+	if list, _ := json.Marshal(planning.List(b, g, "de")); !strings.Contains(string(list), ", Länge nicht bekannt") {
+		t.Errorf("%s", list)
 	}
 	for _, m := range plans.Material {
 		if m.Unit == "m" && strings.HasPrefix(m.What, runs[created[1]].Kind) && m.Quantity > runs[created[1]].Metres+runs[created[2]].Metres+0.01 {

@@ -205,7 +205,7 @@ func TestProcessGetsNothingOfTheServer(t *testing.T) {
 	if fd := read("fd"); strings.Contains(fd, "hostname") || strings.Contains(fd, "socket") {
 		t.Errorf("open files: %s", fd)
 	}
-	if args := read("args"); args != "compute 234881024 21\n" {
+	if args := read("args"); args != "compute 301989888 21\n" {
 		t.Errorf("arguments: %q", args)
 	}
 }
