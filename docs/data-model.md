@@ -282,7 +282,7 @@ Every object with an id can carry properties. `registry/types/properties.yaml` l
 | `core.shutter_access` | the side the box opens to: `inside`, `outside` |
 | `core.shutter_drive`, `core.shutter_side` | `belt`, `crank`, `motor`; `left`, `right`, always seen from inside |
 | `core.shutter_state` | `existing` (also when nothing is said) or `planned` |
-| `core.shutter_motor`, `core.shutter_cable` | what somebody knows of the motor (torque, power) and its cable (type, cross-section), as it stands on the label, the cable or the data sheet. Nothing is computed from it, checked or completed |
+| `core.shutter_motor`, `core.shutter_cable` | what somebody knows of the motor (torque, power) and its cable (type, cross-section), as it stands on the label, the cable or the data sheet. Nothing is computed from it, checked or completed. The list of what is planned repeats it as `given`, apart from `size` |
 | `core.shutter_motor_from` | where both come from: `label`, `data_sheet`, `told` |
 | `core.shutter_box_u_value` | from a data sheet; nothing uses it yet |
 

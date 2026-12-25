@@ -152,3 +152,33 @@ func TestPlanSaysWhatNobodyKnowsWithoutTheHeightOfAStorey(t *testing.T) {
 		}
 	}
 }
+
+// What somebody read off the cable of a shutter motor stands in the list; a text that nobody can read counts as none.
+func TestTheListRepeatsWhatIsKnownOfACable(t *testing.T) {
+	root := house(t, "detached-house")
+	run := func(stdin string, args ...string) string {
+		t.Helper()
+		code, stdout, stderr := runMain(t, stdin, args...)
+		if code != 0 {
+			t.Fatalf("%q: %d %s", args, code, stderr)
+		}
+		return stdout
+	}
+	run("", "prop", "set", "op-kitchen-south", "core.shutter=roller", "core.shutter_cable=black 4 x 1.5", root)
+	run(`{line: {type: "elec:cable", from: {type: "elec:socket", storey: s-ground, x: 1000, y: 1000, height: 300}, to: {type: "elec:shutter_motor", opening: op-kitchen-south}}}`, "planned", "apply", "-", root)
+	if out := run("", "planned", "list", root); !strings.Contains(out, " black 4 x 1.5  ") {
+		t.Error(out)
+	}
+	files, err := filepath.Glob(filepath.Join(root, "observations", "*.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		if err := os.WriteFile(file, []byte(strings.ReplaceAll(mustRead(t, file), "black 4 x 1.5", "\u200b\u2060")), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if out := run("", "prop", "list", "op-kitchen-south", "--lang", "en", root); !strings.Contains(out, "Cable of the shutter motor as given: not recorded\n") {
+		t.Error(out)
+	}
+}

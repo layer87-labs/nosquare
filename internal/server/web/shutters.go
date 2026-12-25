@@ -211,6 +211,10 @@ func (d *shutterData) row(x survey.ShutterWindow, language string) shutterRow {
 
 func (d *shutterData) form(language string) *shutterForm {
 	f := &shutterForm{shutterRow: d.row(*d.Edit, language), Roof: d.Edit.Type == geometry.RoofWindowType}
+	// a field has one line, and a browser drops line breaks without a space: with one in their place the text comes back as it was
+	for _, text := range []*string{&f.MotorData, &f.CableData} {
+		*text = strings.Join(strings.Fields(*text), " ")
+	}
 	now := geometry.Shutter{State: building.Existing}
 	if f.Shutter != nil {
 		now = *f.Shutter

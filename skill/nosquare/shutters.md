@@ -10,7 +10,7 @@ because nobody mentioned a shutter.
 | `core.shutter_box` | on_wall or in_reveal (built on outside), in_insulation, in_wall (above the window), on_frame, in_room (old box in the room) |
 | `core.shutter_access` | the side the box opens to: inside, outside |
 | `core.shutter_drive`, `core.shutter_side` | belt, crank, motor; left, right, seen from inside |
-| `core.shutter_motor`, `core.shutter_cable` | what the person reads off the motor, the cable or a data sheet, word for word |
+| `core.shutter_motor`, `core.shutter_cable` | what the person reads off the motor, the cable or a data sheet, word for word; `read_plan` and `nosquare planned list -json` repeat it as `given`, which is no size that was worked out |
 | `core.shutter_motor_from` | label, data_sheet, told |
 
 - MCP: `edit_model` with `set_properties` on the window, `read_model part=shutters` for the list with what is missing.

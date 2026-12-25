@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"fmt"
+	"html"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -305,6 +306,46 @@ func TestALongTextAboutAMotorDoesNotLockTheForm(t *testing.T) {
 	}
 	if a := send(long + " more"); a.Status != http.StatusUnprocessableEntity || !strings.Contains(words(a.Body), "Shutter motor as given: the text has") {
 		t.Errorf("%d %s", a.Status, words(a.Body))
+	}
+}
+
+// Threat: a text of several lines is changed by a form in which nobody has touched it, because a browser drops the breaks.
+func TestSavingTheFormKeepsATextOfSeveralLines(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	house, version := ada.create("detached-house")
+	ai := ada.connect(true, house)
+	motor, cable := "10 Nm\n140 W", strings.TrimSpace(strings.Repeat("4 x 1.5\r\nblack\n", 20))
+	edit := map[string]any{"building_id": house, "base_version": version, "operations": []any{map[string]any{"op": "set_properties", "id": "op-kitchen-south",
+		"values": map[string]any{"core.shutter": "roller", "core.shutter_motor": motor, "core.shutter_cable": cable}}}}
+	edit["confirm"] = ai.must("edit_model", edit)["confirm"]
+	ai.must("edit_model", edit)
+	stored := func() (values [2]any) {
+		list, _ := at(ai.must("read_model", map[string]any{"building_id": house, "part": "shutters"}), "result.windows").([]any)
+		for _, w := range list {
+			if at(w, "id") == "op-kitchen-south" {
+				values = [2]any{at(w, "motor_data"), at(w, "cable_data")}
+			}
+		}
+		return values
+	}
+	before := stored()
+	if text, _ := before[0].(string); !strings.Contains(text, "\n") {
+		t.Fatalf("%q", before)
+	}
+	base := "/buildings/" + house + "/shutters"
+	page := ada.get(base + "?edit=op-kitchen-south").Body
+	field := func(name string) string { // as a browser sends it
+		m := regexp.MustCompile(`<input name="` + name + `" value="([^"]*)"`).FindStringSubmatch(page)
+		return strings.NewReplacer("\r", "", "\n", "").Replace(html.UnescapeString(m[1]))
+	}
+	a := ada.post(base, "head", headField.FindStringSubmatch(page)[1], "opening", "op-kitchen-south", "kind", "roller", "state", "existing", "drive", "motor", "motor", field("motor"), "cable", field("cable"))
+	if a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, words(a.Body))
+	}
+	if after := stored(); after != before {
+		t.Errorf("%q, was %q", after, before)
 	}
 }
 
