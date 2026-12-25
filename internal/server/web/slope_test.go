@@ -454,7 +454,7 @@ func TestPlannedStepsAreBuiltInTheBrowser(t *testing.T) {
 		return append([]string{"do", "built", "what", "steps", "area", built[1], "day", today}, more...)
 	}
 	asked := post(http.StatusOK, say()...)
-	if !strings.Contains(asked, "before or after the work") || !strings.Contains(strings.ReplaceAll(asked, "\u00a0", " "), "ground 40 cm lower") {
+	if !strings.Contains(asked, "before or after the work") || !strings.Contains(strings.ReplaceAll(asked, "\u00a0", " "), "ground 40 cm lower than the floor (") {
 		t.Errorf("the page does not ask: %s", words(asked))
 	}
 	mark := regexp.MustCompile(`name="mark" value="([^"]+)"`).FindStringSubmatch(asked)[1]

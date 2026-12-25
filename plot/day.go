@@ -10,6 +10,7 @@ import (
 
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/i18n"
 	"github.com/layer87-labs/nosquare/internal/plane"
 	"github.com/layer87-labs/nosquare/observation"
 )
@@ -24,20 +25,20 @@ const (
 
 // DayValue is a height or depth that was measured on a day.
 type DayValue struct {
-	ID    string  `json:"id"`
-	Place string  `json:"place"` // label of the point
-	What  string  `json:"what"`  // height, depth or height_above_ground
-	Value float64 `json:"value"` // mm; of a height how far the ground lies below the floor or the other point
-	Time  string  `json:"time"`
-
-	of string // what was measured: twice on one day means once before and once after the work, or a correction
+	ID       string  `json:"id"`
+	Place    string  `json:"place"`           // label of the point
+	What     string  `json:"what"`            // height, depth or height_above_ground
+	From     string  `json:"from,omitempty"`  // name of the floor or label of the point a height was measured from
+	Floor    bool    `json:"floor,omitempty"` // From is a floor
+	Value    float64 `json:"value"`           // mm; of a height how far the ground lies below From
+	Time     string  `json:"time"`
+	Replaced bool    `json:"replaced,omitempty"` // by a later value
 }
 
 // DayValues are the values measured on a day within an area.
 type DayValues struct {
-	Rows  []DayValue `json:"rows"`
-	Mark  string     `json:"mark"`            // of exactly these values
-	Twice string     `json:"twice,omitempty"` // label of a point at which the same was measured twice on this day
+	Rows []DayValue `json:"rows"` // also those that were replaced: one from before the work and one from after it can be told by them
+	Mark string     `json:"mark"` // of exactly these values
 }
 
 func (v *DayValues) places() string {
@@ -58,8 +59,8 @@ func (c *Change) sinceWhen(id, day, answer string) (string, error) {
 	}
 	when, mark, _ := strings.Cut(answer, ":")
 	switch {
-	case values.Twice != "" || when == BothTimes:
-		return "", fault.New(fault.Usage, day, "on this day something was measured here before the work and something after it, or twice at one place (%s), and nobody can tell them apart later. Go back to the version before the later values. Say there that it is built, and that the rest was measured before the work. Then enter the later values again, with the day of today and not with the old one", values.places())
+	case when == BothTimes:
+		return "", fault.New(fault.Usage, day, "on this day something was measured here before the work and something after it (%s), and nobody can tell them apart later. Go back to a version without the values from after the work. Say there that it is built, and that the rest was measured before the work. Then enter only the values from after the work again, with the day of today and not with the old one", values.places())
 	case (when == BeforeWork || when == AfterWork) && mark == values.Mark:
 		if when == AfterWork { // from this day on everything counts from the new ground
 			return day, nil
@@ -72,17 +73,34 @@ func (c *Change) sinceWhen(id, day, answer string) (string, error) {
 	}
 	list := fault.List{fault.New(fault.Usage, day, "something was measured here on this day. Was that before the work, after it, or both? Depths count from it. Answer with before:%s, after:%s or both, for exactly these values", values.Mark, values.Mark)}
 	for _, x := range values.Rows {
-		size := fmt.Sprintf("%.0f mm", x.Value)
-		switch x.What {
-		case "height":
-			list = append(list, fault.New(fault.Usage, x.Place, "a height was measured: %s lower, %s", size, x.Time))
-		case "depth":
-			list = append(list, fault.New(fault.Usage, x.Place, "a depth was measured: %s, %s", size, x.Time))
+		size, when := fmt.Sprintf("%.0f mm", x.Value), any(TimeText(x.Time))
+		if x.Replaced {
+			when = i18n.M("%s, replaced since", when)
+		}
+		switch {
+		case x.Floor:
+			list = append(list, fault.New(fault.Usage, x.Place, "a height was measured: %s lower than the floor (%s), %s", size, x.From, when))
+		case x.What == "height":
+			list = append(list, fault.New(fault.Usage, x.Place, "a height was measured: %s lower than %s, %s", size, x.From, when))
+		case x.What == "depth":
+			list = append(list, fault.New(fault.Usage, x.Place, "a depth was measured: %s, %s", size, when))
 		default:
-			list = append(list, fault.New(fault.Usage, x.Place, "a height above the ground was measured: %s, %s", size, x.Time))
+			list = append(list, fault.New(fault.Usage, x.Place, "a height above the ground was measured: %s, %s", size, when))
 		}
 	}
 	return "", list
+}
+
+// TimeText is the time of a measurement to be read, with its zone; a mere day stays one.
+func TimeText(at string) string {
+	t, err := time.Parse(time.RFC3339Nano, at)
+	if err != nil {
+		return at
+	}
+	if _, offset := t.Zone(); offset == 0 {
+		return t.Format("2006-01-02 15:04") + " UTC"
+	}
+	return t.Format("2006-01-02 15:04 -07:00")
 }
 
 // DayValues finds what was measured on a day within an area: heights of the ground, depths, also of a line that only ends
@@ -146,35 +164,26 @@ func (c *Change) DayValues(area, day string) *DayValues {
 	for _, o := range c.b.Rows() {
 		valid[o.ID] = true
 	}
-	twice := map[string]string{} // what was measured, and where
-	counted := map[string]bool{}
-	for _, s := range c.b.Sessions { // also what was replaced since
+	counts := false
+	for _, s := range c.b.Sessions {
 		for _, o := range s.Rows {
 			if !strings.HasPrefix(o.Time, day) {
 				continue
 			}
-			x, ok := c.dayValue(o, below)
-			if !ok {
-				continue
-			}
-			if counted[x.of] {
-				twice[x.of] = x.Place
-			}
-			counted[x.of] = true
-			if valid[o.ID] {
+			if x, ok := c.dayValue(o, below); ok {
+				x.Replaced = !valid[o.ID]
+				counts = counts || valid[o.ID]
 				found.Rows = append(found.Rows, x)
 			}
 		}
 	}
-	if len(found.Rows) == 0 {
+	if !counts { // nothing of this day is left
+		found.Rows = []DayValue{}
 		return found
 	}
 	sum := sha256.New()
 	for _, x := range found.Rows {
-		if found.Twice == "" {
-			found.Twice = twice[x.of]
-		}
-		fmt.Fprintf(sum, "%s|%s|%s|%v|%s\n", x.ID, x.of, x.Place, x.Value, x.Time)
+		fmt.Fprintf(sum, "%s|%s|%s|%s|%v|%s|%v\n", x.ID, x.What, x.Place, x.From, x.Value, x.Time, x.Replaced)
 	}
 	found.Mark = hex.EncodeToString(sum.Sum(nil))[:8]
 	return found
@@ -184,17 +193,20 @@ func (c *Change) dayValue(o *observation.Observation, below map[string]string) (
 	x := DayValue{ID: o.ID, Value: o.Value.Number(), Time: o.Time}
 	switch {
 	case o.Kind == observation.LevelTransfer:
-		at := below[o.From]
+		at, other := below[o.From], o.To
 		if x.What = "height"; at == "" {
-			at, x.Value = below[o.To], -x.Value
+			at, other, x.Value = below[o.To], o.From, -x.Value
 		}
 		if at == "" {
 			return x, false
 		}
-		x.Place = c.Places.Label(at)
-		ends := []string{o.From, o.To}
-		slices.Sort(ends)
-		x.of = "height|" + strings.Join(ends, "|")
+		x.Place, x.From = c.Places.Label(at), c.Places.Label(other)
+		if storey := c.b.Storey(other); storey != nil {
+			x.Floor = true
+			if x.From = storey.ID; storey.Name != nil {
+				x.From = *storey.Name
+			}
+		}
 	case o.Kind == observation.Dimension && (o.Param == "depth" || o.Param == "height_above_ground"):
 		target := o.Target.ID
 		if _, point, along := strings.Cut(target, "/"); along {
@@ -203,7 +215,7 @@ func (c *Change) dayValue(o *observation.Observation, below map[string]string) (
 		if below[target] == "" {
 			return x, false
 		}
-		x.Place, x.What, x.of = c.Places.Label(below[target]), o.Param, o.Param+"|"+o.Target.ID
+		x.Place, x.What = c.Places.Label(below[target]), o.Param
 	default:
 		return x, false
 	}

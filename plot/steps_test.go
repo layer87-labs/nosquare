@@ -1,6 +1,7 @@
 package plot_test
 
 import (
+	"fmt"
 	"math"
 	"slices"
 	"strings"
@@ -373,7 +374,7 @@ func TestMeasuredOnTheDayOfTheWork(t *testing.T) {
 	files, id := prepare()
 	change(t, files, "2027-05-01", ground("D2", 110))
 	refused(builtWith(t, files, id, "2027-05-02", "2027-05-01", ""), "before the work, after it, or both")
-	refused(builtWith(t, files, id, "2027-05-02", "2027-05-01", ""), "110 mm lower, 2027-05-01")
+	refused(builtWith(t, files, id, "2027-05-02", "2027-05-01", ""), "110 mm lower than the floor (")
 	refused(builtWith(t, files, id, "2027-05-02", "2027-05-01", "after:"), "for exactly these values")
 	if err := builtWith(t, files, id, "2027-05-02", "2027-05-01", "after"); err != nil {
 		t.Fatal(err)
@@ -397,19 +398,53 @@ func TestMeasuredOnTheDayOfTheWork(t *testing.T) {
 	change(t, files, "2027-05-02", ground("D2", 110))
 	depth(files, 980) // 690 below the ground of the morning
 
-	// both, at one place: replaced, or as two rows
-	for _, replaced := range []bool{true, false} {
-		files, id = prepare()
-		change(t, files, "2027-05-01", ground("D2", 410))
+	// twice at one place, replaced or as two rows: both before the work, both after it, or one before and one after
+	twice := func(first, second float64, replaced bool) (*houses.House, string) {
+		files, id := prepare()
 		if replaced {
-			change(t, files, "2027-05-01", ground("D2", 110))
+			change(t, files, "2027-05-01", ground("D2", first))
+			change(t, files, "2027-05-01", ground("D2", second))
 		} else {
-			files.Add(houses.Row{"kind": "level_transfer", "from": "p-d2", "to": "s-ground", "value": 110, "time": "2027-05-01T18:00:00Z"})
+			for i, value := range []float64{first, second} {
+				files.Add(houses.Row{"kind": "level_transfer", "from": "p-d2", "to": "s-ground", "value": value, "time": fmt.Sprintf("2027-05-01T0%d:00:00.123456Z", 8+i)})
+			}
 		}
-		for _, answer := range []string{"", "before", "after", "both"} {
-			refused(builtWith(t, files, id, "2027-05-03", "2027-05-01", answer), "with the day of today")
-		}
+		return files, id
 	}
+	for _, replaced := range []bool{true, false} {
+		files, id = twice(409, 411, replaced)
+		if replaced {
+			refused(builtWith(t, files, id, "2027-05-03", "2027-05-01", ""), "409 mm lower than the floor (Ground floor), 2027-05-01, replaced since")
+		} else {
+			refused(builtWith(t, files, id, "2027-05-03", "2027-05-01", ""), "2027-05-01 09:00 UTC")
+		}
+		if err := builtWith(t, files, id, "2027-05-03", "2027-05-01", "before"); err != nil {
+			t.Fatal(err)
+		}
+		change(t, files, "2027-05-04", ground("D2", 110))
+		if _, is, _ := drain(t, change(t, files, "", nil)); is.Depth == nil || math.Abs(*is.Depth-990) > 1.5 {
+			t.Errorf("twice before, replaced %v: %+v", replaced, is)
+		}
+
+		// after the work, the old ground is the one from January, or nobody knows it any more
+		files, id = twice(109, 111, replaced)
+		if err := builtWith(t, files, id, "2027-05-03", "2027-05-01", "after"); err != nil {
+			t.Fatal(err)
+		}
+		if _, is, _ := drain(t, change(t, files, "", nil)); is.Depth != nil && math.Abs(*is.Depth-990) > 1.5 {
+			t.Errorf("twice after, replaced %v: %+v", replaced, is)
+		}
+
+		files, id = twice(410, 110, replaced)
+		refused(builtWith(t, files, id, "2027-05-03", "2027-05-01", "both"), "with the day of today")
+	}
+	files, id = twice(140, 410, true) // a typing error
+	if err := builtWith(t, files, id, "2027-05-03", "2027-05-01", "before"); err != nil {
+		t.Fatal(err)
+	}
+	change(t, files, "2027-05-04", ground("D2", 110))
+	depth(files, 990)
+
 	// both, at two places: only somebody who was there knows
 	files, id = prepare()
 	change(t, files, "2027-05-01", ground("D2", 410))
