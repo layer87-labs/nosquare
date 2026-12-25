@@ -1,6 +1,7 @@
 package draw
 
 import (
+	"fmt"
 	"maps"
 	"math"
 	"slices"
@@ -587,6 +588,53 @@ func TestALineAboveTheCeilingWhenAHeightIsMissing(t *testing.T) {
 				if strings.Contains(notes, "the height of a storey is missing") != want {
 					t.Errorf("height missing %v, %v mm: %q", missing, height, notes)
 				}
+			}
+		}
+	}
+}
+
+// Threat: a line high up in a hall through two storeys is below the ceiling of the hall, and yet in the walls upstairs.
+func TestALineInAHighHallWhenAHeightIsMissing(t *testing.T) {
+	low, high, higher := 1100.0, 3200.0, 4100.0
+	for name, c := range map[string]struct {
+		ceiling int // of the hall
+		height  *float64
+		want    bool
+	}{
+		"low":                        {5300, &low, false},
+		"high":                       {5300, &high, true},
+		"higher":                     {5300, &higher, true},
+		"nobody knows":               {5300, nil, true},
+		"nobody knows, a usual room": {2500, nil, false},
+		"above the ceiling":          {2500, &high, true},
+	} {
+		for _, missing := range []bool{false, true} {
+			h := houses.Example(t, "detached-house")
+			if missing {
+				h = houses.WithoutHeight(t, "detached-house", "s-upper")
+			}
+			h.Edit("observations/plan.jsonl", `"at": "p-hall-1", "value": 2500`, fmt.Sprintf(`"at": "p-hall-1", "value": %d`, c.ceiling))
+			b, r := h.Derive()
+			if got := r.Geometry.Rooms[slices.IndexFunc(r.Geometry.Rooms, func(r *geometry.Room) bool { return r.ID == "r-hall" })].ClearHeight.Max; math.Abs(got-float64(c.ceiling)) > 50 {
+				t.Fatalf("%s: the hall is %v high", name, got)
+			}
+			along := 1500.0
+			b.Found = []*building.Found{{ID: "found-1", Kind: "cable", Live: "unknown", Spots: []building.Spot{{Room: "r-hall", Edge: []string{"p-hall-2", "p-hall-3"}, Anchor: "p-hall-2", Along: &along, Height: c.height}}}}
+			board.Attach(b, r)
+			named := map[string]bool{}
+			for _, f := range r.Geometry.FoundOver {
+				named[f.Room] = true
+			}
+			if len(named) > 0 != (missing && c.want) {
+				t.Errorf("%s, height missing %v: %v", name, missing, named)
+			}
+			if missing && c.want && (!named["r-landing"] || !named["r-bath"]) {
+				t.Errorf("%s: %v", name, named)
+			}
+			// the upper storey has no plan of its own then: that of the ground floor says so, and which storey is meant
+			notes := strings.Join(modelOf(t, r.Geometry, "en", 0).withoutSheet(), " ")
+			if strings.Contains(notes, "may also run in Attic storey: Found 1 (") != (missing && c.want) {
+				t.Errorf("%s, height missing %v: %q", name, missing, notes)
 			}
 		}
 	}

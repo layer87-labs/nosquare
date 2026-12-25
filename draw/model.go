@@ -61,9 +61,11 @@ type band struct {
 // Model is what the drawings read: the geometry with an index, names in one language and the layers of walls as
 // areas. It is read-only after New.
 type Model struct {
-	left  []building.Named // storeys and stairs that no drawing shows, see withoutUnknownHeights
-	gone  []string         // the storeys among them
-	lines []lostLine       // that end or pass there
+	left []building.Named // storeys and stairs that no drawing shows, see withoutUnknownHeights
+	gone []string         // the storeys among them
+	// storeyOf is the storey of every room, also of those on such a storey.
+	storeyOf map[string]string
+	lines    []lostLine // that end or pass there
 
 	g        *geometry.Geometry
 	language string
@@ -112,11 +114,15 @@ func New(ctx context.Context, g *geometry.Geometry, wanted string, precision flo
 	if major, _, _ := strings.Cut(g.Version, "."); !nosquare.IsGeometry(g.Format) || major != "1" {
 		return nil, fault.New(fault.Geometry, "geometry.json", "expected %s version 1.x, got %q", nosquare.GeometryFormat, g.Version)
 	}
+	storeyOf := map[string]string{}
+	for _, r := range g.Rooms {
+		storeyOf[r.ID] = r.Storey
+	}
 	g, left, gone, lines := withoutUnknownHeights(g, language(wanted))
 	m := &Model{
 		g: g, language: language(wanted), kit: plane.NewKit(ctx), systems: g.Systems,
 		storey: map[string]*geometry.Storey{}, room: map[string]*geometry.Room{}, wall: map[string]*geometry.Wall{},
-		left: left, gone: gone, lines: lines, loose: map[string]bool{}, layers: map[string][]band{},
+		left: left, gone: gone, storeyOf: storeyOf, lines: lines, loose: map[string]bool{}, layers: map[string][]band{},
 	}
 	for _, p := range g.Points {
 		if !p.Determined && p.Kind != "opening_edge" {

@@ -504,6 +504,8 @@ export interface Geometry {
   found_unplaced?: { id: string; number: number; storey: string; room: string; room_name: string }[];
   /** Rooms on the other side of the walls these lines may be in; `room_name` is where the line was found. */
   found_behind?: { room: string; number: number; room_name: string }[];
+  /** Rooms of other storeys that a line found high up may reach; nobody can tell while the height of a storey is missing.
+   * `room_name` is where the line was found. */
   found_over?: { room: string; number: number; room_name: string }[];
   types: Record<string, TypeInfo>;
   /** Since 1.1, by the text used as `material`. */

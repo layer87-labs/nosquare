@@ -212,12 +212,15 @@ func overlay(language string, b *building.Building, g *geometry.Result) (result 
 }
 
 const (
-	nearRoom  = 500.0 // mm in plan from a room: what lies there may be in its walls
-	lineSteps = 250.0 // mm between the places at which a piece of a line is looked at
+	highUp    = 2500.0 // mm above the floor; from here on a line may be at the height of the next storey
+	highRoom  = 4000.0 // mm of clear height; a room as high as this goes through more than one storey
+	nearRoom  = 500.0  // mm in plan from a room: what lies there may be in its walls
+	lineSteps = 250.0  // mm between the places at which a piece of a line is looked at
 )
 
-// overCeilings are the rooms of other storeys at a line that was seen above the ceiling of its own, when the height of one
-// of the two storeys is missing. With both heights a drawing knows whether the line is in the walls there.
+// overCeilings are the rooms of other storeys at a line that was seen high up, above the ceiling of its room or in a hall
+// or stairwell through several storeys, when the height of one of the two storeys is missing. With both heights a drawing
+// knows whether the line is in the walls there.
 func overCeilings(language string, b *building.Building, g *geometry.Result) []geometry.FoundBehind {
 	level := map[string]bool{}
 	for _, s := range g.Geometry.Storeys {
@@ -236,11 +239,17 @@ func overCeilings(language string, b *building.Building, g *geometry.Result) []g
 		}
 	}
 	over := func(s building.Spot) bool {
-		top := 2500.0
-		if r := rooms[s.Room]; r != nil && r.ClearHeight.Max > 0 {
-			top = r.ClearHeight.Max
+		clear := 0.0
+		if r := rooms[s.Room]; r != nil {
+			clear = r.ClearHeight.Max
 		}
-		return s.Room != "" && s.Height != nil && *s.Height > top
+		if r := b.Room(s.Room); r != nil && r.Ceiling.Surface == "none" { // open to what is above
+			clear = max(clear, highRoom)
+		}
+		if s.Room == "" || s.Height == nil {
+			return s.Room != "" && clear >= highRoom // it may be anywhere up to the ceiling
+		}
+		return *s.Height > highUp || clear > 0 && *s.Height > clear
 	}
 	var result []geometry.FoundBehind
 	locate := NewLocator(b, g)

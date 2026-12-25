@@ -240,17 +240,20 @@ func (m *Model) lostLines(storey, room string) []string {
 	return append(m.warning("found_lost", lines), m.overCeilings(storey, room)...)
 }
 
-// overCeilings is the note about lines above the ceiling of another storey that may reach this one, or one of its rooms:
-// the height of a storey is missing, so nobody can tell.
+// overCeilings is the note about lines high up in another storey that may reach this one, or one of its rooms: the height
+// of a storey is missing, so nobody can tell. A storey that has no sheet of its own for that reason is named.
 func (m *Model) overCeilings(storey, room string) []string {
 	var lines []string
 	for _, f := range m.g.FoundOver {
-		if r := m.room[f.Room]; r == nil || r.Storey != storey || room != "" && r.ID != room {
+		if m.storeyOf[f.Room] != storey || room != "" && f.Room != room {
 			continue
 		}
 		if line := m.t.word["found"] + " " + strconv.Itoa(f.Number) + " (" + f.RoomName + ")"; !slices.Contains(lines, line) {
 			lines = append(lines, line)
 		}
+	}
+	if i := slices.Index(m.gone, storey); i >= 0 {
+		return m.warning("found_over_storey", lines, "storey", m.name(m.left[i])) // left begins with the storeys
 	}
 	return m.warning("found_over", lines)
 }
@@ -267,15 +270,15 @@ func (m *Model) foundElsewhere(storey string) []string {
 }
 
 // warning is a note that names found lines, the first of them when there are many.
-func (m *Model) warning(note string, lines []string) []string {
+func (m *Model) warning(note string, lines []string, more ...string) []string {
 	const most = 20
 	if len(lines) == 0 {
 		return nil
 	}
-	if more := len(lines) - most; more > 0 {
-		lines = append(lines[:most], m.t.fill("found_more", "count", strconv.Itoa(more)))
+	if rest := len(lines) - most; rest > 0 {
+		lines = append(lines[:most], m.t.fill("found_more", "count", strconv.Itoa(rest)))
 	}
-	return []string{m.t.fill(note, "lines", strings.Join(lines, ", "))}
+	return []string{m.t.fill(note, append(more, "lines", strings.Join(lines, ", "))...)}
 }
 
 // besideWall is how far next to a wall a line behind it still counts, mm. Behind the end of a partition no room begins, and

@@ -116,8 +116,13 @@ func TestAnAIRecordsAFoundLine(t *testing.T) {
 func TestFoundLineSaysWhenAHeightIsMissing(t *testing.T) {
 	for language, words := range map[string]string{"en": "the height of a storey is missing", "de": "die Höhe eines Geschosses fehlt"} {
 		for _, unknown := range []bool{false, true} {
-			text := web.View{Language: language}.FoundLine(survey.FoundLine{Found: &building.Found{Kind: "cable", Live: "unknown"}, OtherStoreys: unknown})
-			if strings.Contains(text.Details, words) != unknown {
+			line := survey.FoundLine{Found: &building.Found{Kind: "cable", Live: "unknown"}}
+			for i := 1; unknown && i <= 14; i++ {
+				line.Perhaps = append(line.Perhaps, survey.Object{ID: fmt.Sprintf("r-%d", i), Name: fmt.Sprintf("Box %d", i)})
+			}
+			text := web.View{Language: language}.FoundLine(line)
+			if strings.Contains(text.Details, words) != unknown || strings.Contains(text.Details, ": Box 1, Box 2,") != unknown || strings.Contains(text.Details, "Box 13") ||
+				strings.Contains(text.Details, ", 2 ") != unknown {
 				t.Errorf("%s, %v: %q", language, unknown, text.Details)
 			}
 		}
