@@ -248,13 +248,16 @@ func (c *Change) Built(area, day string) error {
 	return nil
 }
 
-// Drop takes a planned surface away again, and a wall or bank also when it was entered as one that is there. A wall or
-// bank stays in the model, marked as a mistake: so the heights of its foot are not taken for those of the ground, and
+// Drop takes a planned surface away again, and a wall, a bank, steps or a shaft also when it was entered as one that is
+// there. Such a one stays in the model, marked as a mistake: so the heights of its foot are not taken for those of the ground, and
 // nothing remains unknown because of it. One that stood there and is gone only has the state removed.
 func (c *Change) Drop(id string) error {
+	if n := c.b.Node(id); n != nil && n.Type == geometry.ChamberType && n.State != building.Removed {
+		return c.dropShaft(n)
+	}
 	list, entry := c.root.Get("elements"), c.element(id)
 	if entry == nil {
-		return fault.New(fault.Usage, id, "only walls, banks and what is planned can be taken away here")
+		return fault.New(fault.Usage, id, "only walls, banks, steps, shafts and what is planned can be taken away here")
 	}
 	state, kind := "", ""
 	if s := entry.Get("state"); s != nil {
@@ -263,13 +266,13 @@ func (c *Change) Drop(id string) error {
 	if t := entry.Get("type"); t != nil {
 		kind = t.Text
 	}
-	if (entry.Get("foot") != nil || kind == geometry.BankType) && state != string(building.Removed) {
+	if (entry.Get("foot") != nil || kind == geometry.BankType || kind == geometry.StepsType) && state != string(building.Removed) {
 		entry.Set("state", canon.NewString(string(building.Removed)))
 		c.Property(id, "site.mistake", yesNo(true))
 		return nil
 	}
 	if state != string(building.Planned) {
-		return fault.New(fault.Usage, id, "only walls, banks and what is planned can be taken away here")
+		return fault.New(fault.Usage, id, "only walls, banks, steps, shafts and what is planned can be taken away here")
 	}
 	list.Items = slices.DeleteFunc(list.Items, func(x *canon.Node) bool { return x.Get("id").Text == id })
 	c.model = true
