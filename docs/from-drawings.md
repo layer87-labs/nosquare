@@ -53,6 +53,9 @@ questions:
 - **Marks** are the lines between the dimensions. The first chain of an axis starts at 0, every further one has to share a mark with it. A place is a mark, a mark with an offset (`K+500`) or a number.
 - **x and y** are the directions of the sheet, `side: north` means +y. The real north is an observation of its own.
 - **Raw or finished.** With `sizes: raw` the rooms get smaller by the plaster and the outline grows by `outside`; every wall type gets its layers. `heights` says the same for elevations, clear heights and sills and follows `sizes` when it is missing.
+- **Storeys** have the ids of those in the building, without `s-`; a new building has `ground`. A further one gets an id of
+  its own. As long as the ground floor has no rooms, it has to be in the sheet too, `{id: ground, elevation: 0}` is enough,
+  because the heights count from it.
 - **What a person has said** instead of the drawing is named beside it: `stated: [2]` on a chain for its second value,
   `stated: [thickness]` on a wall, `[elevation, clear_height, floor_build_up, ceiling_build_up, slab_thickness]` on a
   storey, `[clear_height]` on a room, `[height, sill]` on an opening. These values, and the rooms, walls and openings whose
