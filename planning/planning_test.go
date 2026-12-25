@@ -13,6 +13,7 @@ import (
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/check"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/observation"
 	"github.com/layer87-labs/nosquare/planning"
 	"github.com/layer87-labs/nosquare/storage"
 )
@@ -370,6 +371,124 @@ func TestAPlaceWithoutCoordinatesIsRefused(t *testing.T) {
 			if c.ok != (err == nil) {
 				t.Errorf("%s, %s: %v", name, where, err)
 			}
+		}
+	}
+}
+
+func TestRadioDataIsStoredWithItsSource(t *testing.T) {
+	files := house(t)
+	power, gain, db := 17.04, 4.0, 11.0
+	bands := []planning.RadioBand{{Band: "wlan_6", Power: &power, Gain: &gain}}
+	x, y, storey := 0.0, 0.0, ""
+	_, g := derive(t, files)
+	for _, r := range g.Geometry.Rooms {
+		if r.ID == "r-hall" {
+			storey, x, y = r.Storey, r.Polygon[0][0]+600, r.Polygon[0][1]+600
+		}
+	}
+	place := planning.Place{Storey: storey, X: &x, Y: &y, Height: ptr(2500)}
+	files, done := apply(t, files, planning.Request{Device: &planning.Device{Type: "net:border_router", Place: place, RadioData: planning.RadioData{Bands: bands, Meant: "conducted", Source: "data sheet", Uplink: "radio"}}})
+	id := done.Created[0]
+	files, again := apply(t, files, planning.Request{Device: &planning.Device{Type: "net:radio_node", Place: place, RadioData: planning.RadioData{Same: id}}})
+	props := func(id string) map[string]any {
+		_, g := derive(t, files)
+		for _, s := range g.Geometry.Systems {
+			for _, n := range s.Nodes {
+				if n.ID == id {
+					return n.Props
+				}
+			}
+		}
+		return nil
+	}
+	for _, id := range []string{id, again.Created[0]} {
+		if p := props(id); p["net.wlan_6_power"] != 17.0 || p["net.wlan_6_gain"] != 4.0 || p["net.radio_power_is"] != "conducted" || p["net.radio_source"] != "data sheet" {
+			t.Errorf("%s: %v", id, p)
+		}
+	}
+	// emptied: not known any more
+	files, _ = apply(t, files, planning.Request{Radio: &planning.Radio{Device: id, RadioData: planning.RadioData{Bands: []planning.RadioBand{{Band: "wlan_6", Power: &power}}, Source: "data sheet"}}})
+	if p := props(id); p["net.wlan_6_gain"] != nil || p["net.radio_power_is"] != nil || p["net.radio_uplink"] != "radio" {
+		t.Errorf("%v", p)
+	}
+	signal := planning.RadioSignal{Device: "n-ap-ground", Band: "wlan_5", Storey: storey, X: x, Y: y, Height: 1000, Signal: -60}
+	files, done = apply(t, files, planning.Request{Radio: &planning.Radio{Measured: []planning.RadioSignal{signal, signal}}})
+	if len(done.Created) != 2 || done.Created[0] == done.Created[1] {
+		t.Fatal(done)
+	}
+	b, _ := derive(t, files)
+	count := func(b *building.Building) (n int) {
+		for _, o := range b.Observations {
+			if o.Kind == "signal" {
+				n++
+			}
+		}
+		return n
+	}
+	before := count(b)
+	files, _ = apply(t, files, planning.Request{Radio: &planning.Radio{Forget: done.Created[:1]}})
+	if b, _ = derive(t, files); count(b) != before-1 {
+		t.Error("the signal is still there")
+	}
+	// a second of the same kind at once, and a signal of a device nobody can place
+	loss := planning.RadioLoss{Barrier: "wall/x", Range: "5", DB: &db, Source: "data sheet"}
+	refused(t, files, planning.Request{Radio: &planning.Radio{Losses: []planning.RadioLoss{loss, loss}}})
+	i := slices.IndexFunc(b.Observations, func(o *observation.Observation) bool { return o.ID == done.Created[1] })
+	if s := b.Observations[i].Sender; s == nil || s.Storey == "" || s.Height == nil {
+		t.Errorf("where the device hung is not stored: %+v", s)
+	}
+	// a router that is there, as somebody says, and out again with its signals
+	files, there := apply(t, files, planning.Request{Device: &planning.Device{Type: "net:access_point", Exists: true, Place: place}})
+	signal.Device = there.Created[0]
+	files, _ = apply(t, files, planning.Request{Radio: &planning.Radio{Measured: []planning.RadioSignal{signal}}})
+	if b, _ = derive(t, files); b.Node(there.Created[0]).State == building.Planned {
+		t.Error("what is there is planned")
+	}
+	before = count(b)
+	files, _ = apply(t, files, planning.Request{Remove: there.Created})
+	if b, _ = derive(t, files); b.Node(there.Created[0]) != nil || count(b) != before-1 {
+		t.Error("the device or its signal is still there")
+	}
+	refused(t, files, planning.Request{Device: &planning.Device{Type: "elec:socket", Exists: true, Place: place}})
+	refused(t, files, planning.Request{Remove: []string{"n-ap-ground"}})
+	// more than the map can be computed from would make it fail for everybody
+	full := *b
+	for range 499 {
+		full.Observations = append(full.Observations, &observation.Observation{Kind: observation.Signal})
+	}
+	if _, _, err := planning.Apply(&full, g.Geometry, files, planning.Request{Radio: &planning.Radio{Measured: []planning.RadioSignal{signal}}}, "2026-12-24"); err == nil || !strings.Contains(err.Error(), "500") {
+		t.Error("too many signals were taken", err)
+	}
+	files, _ = apply(t, files, planning.Request{Radio: &planning.Radio{Losses: []planning.RadioLoss{{Barrier: "wall/b-core", Range: "5", DB: &db, Source: "x"}, {Barrier: "wall/b-core", Range: "2.4", DB: &db, Source: "x"}}}})
+	files, _ = apply(t, files, planning.Request{Radio: &planning.Radio{Losses: []planning.RadioLoss{{Barrier: "wall/b-core", Range: "5"}}}})
+	if b, g = derive(t, files); len(b.RadioLosses) != 1 || b.RadioLosses[0].Range != "2.4" {
+		t.Error("the wrong loss is there", b.RadioLosses)
+	}
+	planned := signal
+	planned.Device = id
+	outside := signal
+	outside.X = -1e6
+	loud := signal
+	loud.Signal = 3
+	huge := 99.0
+	for name, r := range map[string]planning.Radio{
+		"nothing":        {},
+		"no source":      {Device: id, RadioData: planning.RadioData{Bands: bands}},
+		"too strong":     {Device: id, RadioData: planning.RadioData{Source: "x", Bands: []planning.RadioBand{{Band: "wlan_5", Power: &huge}}}},
+		"unknown band":   {Device: id, RadioData: planning.RadioData{Source: "x", Bands: []planning.RadioBand{{Band: "wlan_7", Power: &power}}}},
+		"a socket":       {Device: "n-main-board", RadioData: planning.RadioData{Source: "x", Bands: bands}},
+		"both":           {Device: id, RadioData: planning.RadioData{Same: again.Created[0], Bands: bands, Source: "x"}},
+		"not there":      {Device: "n-none", RadioData: planning.RadioData{Source: "x", Bands: bands}},
+		"loss, source":   {Losses: []planning.RadioLoss{{Barrier: "wall/b-core", Range: "5", DB: &db}}},
+		"loss, range":    {Losses: []planning.RadioLoss{{Barrier: "wall/b-core", Range: "60", DB: &db, Source: "x"}}},
+		"loss, too much": {Losses: []planning.RadioLoss{{Barrier: "wall/b-core", Range: "5", DB: &huge, Source: "x"}}},
+		"only planned":   {Measured: []planning.RadioSignal{planned}},
+		"in no room":     {Measured: []planning.RadioSignal{outside}},
+		"above zero":     {Measured: []planning.RadioSignal{loud}},
+		"no signal":      {Forget: []string{"o-none"}},
+	} {
+		if _, _, err := planning.Apply(b, g.Geometry, files, planning.Request{Radio: &r}, "2026-12-24"); err == nil {
+			t.Errorf("%s was taken", name)
 		}
 	}
 }

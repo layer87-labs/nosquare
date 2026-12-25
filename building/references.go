@@ -416,6 +416,11 @@ func (r *references) observation(o *observation.Observation, place string) {
 		}
 		return
 	}
+	if o.Kind == observation.Signal {
+		r.need(o.Target.ID, place, categoryNode)
+		r.need(o.Place.Storey, place, categoryStorey)
+		return
+	}
 	r.need(o.From, place, from...)
 	r.need(o.To, place, to...)
 	r.need(o.At, place, at...)

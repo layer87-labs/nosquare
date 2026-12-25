@@ -1,0 +1,81 @@
+losses:
+  - barrier: "opening/core:door"
+    range: "2.4"
+    db: 3
+    source: "invented for this example"
+    date: "2026-12-10"
+  - barrier: "opening/core:door"
+    range: "5"
+    db: 4
+    source: "invented for this example"
+    date: "2026-12-10"
+  - barrier: "opening/core:window/triple"
+    range: "2.4"
+    db: 6
+    source: "invented for this example"
+    date: "2026-12-10"
+  - barrier: "opening/core:window/triple"
+    range: "5"
+    db: 8
+    source: "invented for this example"
+    date: "2026-12-10"
+  - barrier: "slab/s-level-1"
+    range: "2.4"
+    db: 18
+    source: "invented for this example"
+    date: "2026-12-10"
+  - barrier: "slab/s-level-1"
+    range: "5"
+    db: 26
+    source: "invented for this example"
+    date: "2026-12-10"
+  - barrier: "slab/s-level-2"
+    range: "2.4"
+    db: 18
+    source: "invented for this example"
+    date: "2026-12-10"
+  - barrier: "slab/s-level-2"
+    range: "5"
+    db: 26
+    source: "invented for this example"
+    date: "2026-12-10"
+  - barrier: "wall/b-core"
+    range: "2.4"
+    db: 15
+    source: "invented for this example"
+    date: "2026-12-10"
+  - barrier: "wall/b-core"
+    range: "5"
+    db: 24
+    source: "invented for this example"
+    date: "2026-12-10"
+  - barrier: "wall/b-facade"
+    range: "2.4"
+    db: 14
+    source: "invented for this example"
+    date: "2026-12-10"
+  - barrier: "wall/b-facade"
+    range: "5"
+    db: 20
+    source: "invented for this example"
+    date: "2026-12-10"
+  - barrier: "wall/b-light"
+    range: "2.4"
+    db: 3
+    source: "invented for this example"
+    date: "2026-12-10"
+  - barrier: "wall/b-light"
+    range: "5"
+    db: 4
+    source: "invented for this example"
+    date: "2026-12-10"
+  - barrier: "wall/core:glass_wall/structural glazing/10"
+    range: "2.4"
+    db: 2
+    source: "invented for this example"
+    date: "2026-12-10"
+  - barrier: "wall/core:glass_wall/structural glazing/10"
+    range: "5"
+    db: 3
+    source: "invented for this example"
+    date: "2026-12-10"

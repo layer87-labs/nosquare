@@ -139,6 +139,8 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 		return j.edit(ctx, now)
 	case ToolPlanning:
 		return j.planning(ctx, now)
+	case ToolRadio, ToolRadioPage:
+		return j.radio(ctx, now)
 	case ToolRoof:
 		return j.roof(ctx, now)
 	case ToolPlanned, ToolDrafting:

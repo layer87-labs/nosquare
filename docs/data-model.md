@@ -87,6 +87,7 @@ One JSON object per line. Common fields: `id`, `kind`, `value`, `sigma` (1 σ, d
 | `property` | `target`, `param`, `value` (text, number, yes or no, or `null`: not known) | a property of any object, see section 8 |
 | `coordinate` | `at` | approximate position from a plan or scan, always with large sigma |
 | `constraint` | points or faces, `relation` | an assumption: `perpendicular`, `parallel`, `collinear`, `level`, `plumb`, `equal`; has a sigma like a measurement |
+| `signal` | `target` (device that sends), `param` (`wlan_24`, `wlan_5`, `wlan_6`, `thread`), `place: {storey, x, y}`, `height`, `sender: {storey, x, y, height, radiated}` (where the device hung then, and its power in dBm) | strength of a radio signal in dBm, read off at a place; changes no geometry, see [Radio](#radio) |
 | `chain` | `points` (or `null`), `values`, optional `axis`, `total` | a row of dimensions from a drawing; only checked, never adjusted |
 | `photo`, `note`, `skip` | any id | evidence, remark (`question: true`: still to be answered), "not measurable, reason" |
 
@@ -404,6 +405,25 @@ The package `solar` computes the position of the sun and follows its rays over t
 ### Planning
 
 What is planned is not a second model: a node, segment or element with `state: planned`, and route points like any other. Observations of planned places carry the source `plan`. The package `planning` turns a wanted place (x and y on a storey, or a wall of a room and the way along it, or a place on the plot) into such points, lists what is planned with lengths as drawn, and removes the state when something is built. Solar panels are planned with the side of the roof and the size of a panel and stand in `model/elements/planned-panels.yaml`; another size or distance lays them anew, places left out stay empty. Built, they keep the places they have. A line starts in the system of the device it starts at if that is of the same trade, else in `model/systems/planned-*.yaml`. The distances at which `check` points out that a planned line comes close to something are not taken from any standard.
+
+### Radio
+
+How far WLAN and Thread reach is computed when somebody asks and stored nowhere, see [radio.md](radio.md). What it is computed from is stored:
+
+- **Devices** are nodes of the types `net:access_point`, `net:border_router` or `net:radio_node` (repeater, hub). Their figures are properties: `net.wlan_24_power` (dBm) and `net.wlan_24_gain` (dBi), the same for `wlan_5`, `wlan_6` and `thread`; `net.radio_power_is` (`conducted` or `eirp`; missing: not known); `net.radio_uplink` (`cable` or `radio`); `net.radio_source`, where the figures come from.
+- **Losses of walls** stand in `model/radio.yaml`, which is no input of the geometry. `barrier` is a kind of wall as the page and `radio_coverage` name it, or the id of a single wall or opening; `range` is `2.4`, `5` or `6` GHz.
+- **Measured signals** are observations of the kind `signal` in `observations/radio.jsonl`. When `sender` differs from what the model says now, the signal is left out of the map.
+- **A device that is there** and was entered on the radio page stands in `model/systems/entered-net-ethernet.yaml` and has no `state`. Its id begins with `n-radio-`, and only such devices can be dropped again with `change_plan`.
+
+```yaml
+# model/radio.yaml (invented)
+losses:
+  - barrier: "wall/b-core"
+    range: "5"
+    db: 24
+    source: "invented for this example"
+    date: "2026-12-10"
+```
 
 ## 10. Findings and confirmed deviations
 

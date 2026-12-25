@@ -1,0 +1,86 @@
+{{define "head"}}<script type="module" src="{{.Asset "radio.js"}}"></script>{{end}}
+{{define "radiopatterns"}}<defs><pattern id="r-weak" width="{{.Hatch}}" height="{{.Hatch}}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="weak-line" width="{{.Line}}" height="{{.Hatch}}"/></pattern>
+<pattern id="r-none" width="{{.Hatch}}" height="{{.Hatch}}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="none-line" width="{{.Line}}" height="{{.Hatch}}"/><rect class="none-line" width="{{.Hatch}}" height="{{.Line}}"/></pattern>
+<pattern id="r-unknown" width="{{.Hatch}}" height="{{.Hatch}}" patternUnits="userSpaceOnUse"><circle class="unknown-line" cx="{{.Half}}" cy="{{.Half}}" r="{{.Line}}"/></pattern>{{range $i, $r := .Rooms}}<clipPath id="r-room-{{$i}}"><path d="{{$r.Clip}}"/></clipPath>{{end}}</defs>{{end}}
+{{define "radiofigures"}}{{$d := .Device}}{{$p := .Page}}
+{{if and $p.Data.Same (not $d.Figures)}}<label>{{$p.T "radio.same"}} <select name="same"><option value="">{{$p.T "radio.same_none"}}</option>{{range $p.Data.Same}}<option value="{{.Value}}">{{.Name}}</option>{{end}}</select></label>{{end}}
+{{range $i, $f := $d.Fields}}{{if $f.Shown}}{{template "radioband" ($p.Pair $f)}}{{end}}{{end}}
+<label>{{$p.T "radio.power_is"}} <select name="power_is"><option value="">{{$p.T "radio.power_open"}}</option><option value="conducted"{{if eq $d.Meant "conducted"}} selected{{end}}>{{$p.T "radio.power_conducted"}}</option><option value="eirp"{{if eq $d.Meant "eirp"}} selected{{end}}>{{$p.T "radio.power_eirp"}}</option></select></label>
+<label>{{$p.T "radio.source"}} <input name="source" value="{{$d.Source}}" maxlength="300" autocomplete="off"></label><p class="hint">{{$p.T "radio.source_about"}}</p>
+<details class="choice"><summary>{{$p.T "radio.more"}}</summary><div class="stack more">
+<label>{{$p.T "radio.uplink"}} <select name="uplink"><option value=""></option><option value="cable"{{if eq $d.Uplink "cable"}} selected{{end}}>{{$p.T "radio.uplink_cable"}}</option><option value="radio"{{if eq $d.Uplink "radio"}} selected{{end}}>{{$p.T "radio.uplink_radio"}}</option></select></label><p class="hint">{{$p.T "radio.uplink_about"}}</p>
+{{range $i, $f := $d.Fields}}{{if not $f.Shown}}{{template "radioband" ($p.Pair $f)}}{{end}}{{end}}</div></details>{{end}}
+{{define "radioband"}}{{$f := .Field}}{{if or $f.Power $f.Gain}}<input type="hidden" name="had.{{$f.Band}}" value="1">{{end}}<div class="measures"><label>{{.Page.T "radio.power" "band" $f.Name}} <input name="power.{{$f.Band}}" value="{{$f.Power}}" inputmode="text" maxlength="12" autocomplete="off"></label>
+<label>{{.Page.T "radio.gain" "band" $f.Name}} <input name="gain.{{$f.Band}}" value="{{$f.Gain}}" inputmode="text" maxlength="12" autocomplete="off"></label></div>{{end}}
+{{define "main"}}{{$b := .Data.Building}}{{$a := .Data.A}}{{$address := print "/buildings/" $b.ID "/radio"}}{{$post := print $address "?" .Data.Query}}<div class="column wide pile">
+<div class="head"><div><h1>{{.T "radio.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a> · <a href="/buildings/{{$b.ID}}/planning">{{.T "planning.title"}}</a></p></div></div>
+{{if .Data.Changed}}<p class="muted">{{.T "planning.saved"}} {{.T "planning.back"}} <a href="/buildings/{{$b.ID}}#versions">{{.T "planning.versions"}}</a></p>{{end}}
+<section class="card" id="radio" data-words="{{.Data.Words}}"{{with .Data.Picture}} data-map="{{.Cells}}"{{end}}>
+<form method="get" action="{{$address}}" class="stack" id="radioview"><div class="measures">
+<label>{{.T "radio.storey"}} <select name="storey">{{range .Data.Storeys}}<option value="{{.Value}}"{{if .Chosen}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+<label>{{.T "radio.band"}} <select name="band">{{range .Data.Bands}}<option value="{{.Value}}"{{if .Chosen}} selected{{end}}>{{.Name}}</option>{{end}}</select></label></div>
+<details class="choice"{{if or .Data.Now .Data.Raw}} open{{end}}><summary>{{.T "radio.more"}}</summary><div class="stack more">
+{{if or .Data.WithPlan .Data.Now}}<label class="inline"><input type="checkbox" name="now" value="1"{{if .Data.Now}} checked{{end}}> {{.T "radio.now_only"}}</label>{{end}}
+{{if $a.Measured}}<label class="inline"><input type="checkbox" name="raw" value="1"{{if .Data.Raw}} checked{{end}}> {{.T "radio.raw"}}</label>{{end}}
+<div class="measures"><label>{{.T "radio.good_from"}} <input name="good" value="{{index .Data.Limits 0}}" inputmode="text" maxlength="12" autocomplete="off"></label>
+<label>{{.T "radio.weak_from"}} <input name="weak" value="{{index .Data.Limits 1}}" inputmode="text" maxlength="12" autocomplete="off"></label>
+<label>{{.T "radio.held"}} <input name="height" value="{{.Data.Height}}" inputmode="numeric" maxlength="4" autocomplete="off"></label></div></div></details>
+<div class="pair" data-show><button class="btn">{{.T "radio.show"}}</button></div></form>
+{{with .Data.Good}}<p class="big">{{.}}</p>{{end}}{{if .Data.Invented}}<p class="muted">{{.T "radio.invented"}}</p>{{end}}{{with .Data.Uncorrected}}<p class="muted small">{{.}}</p>{{end}}
+{{if .Data.Picture}}{{with .Data.Picture}}<div class="{{if .Wide}}sideways{{end}}"{{if .Wide}} tabindex="0"{{end}}><svg class="radiomap" viewBox="{{.Box}}" role="img" aria-label="{{or $.Data.Good ($.T "radio.map")}}">{{template "radiopatterns" .}}
+<path class="room" d="{{.Floor}}"/>{{range $i, $r := .Rooms}}<g clip-path="url(#r-room-{{$i}})">{{range $r.Areas}}<path class="area {{.Class}}" d="{{.D}}"/>{{if ne .Class "good"}}<path d="{{.D}}" fill="url(#r-{{.Class}})"/>{{end}}{{end}}</g>{{end}}
+{{range .Paths}}<path class="{{.Class}}" d="{{.D}}"/>{{end}}
+{{range .Signals}}<circle class="signal" cx="{{.X}}" cy="{{.Y}}" r="{{.R}}"/><text class="label" x="{{.X}}" y="{{.T}}" font-size="{{$.Data.Picture.Size}}">{{.Text}}</text>{{end}}
+{{range .Devices}}<circle class="sender{{if .Planned}} planned{{end}}" cx="{{.X}}" cy="{{.Y}}" r="{{.R}}"/><text class="number{{if .Planned}} planned{{end}}" x="{{.X}}" y="{{.T}}" font-size="{{$.Data.Picture.Size}}">{{.Text}}</text>{{end}}</svg></div>{{end}}
+{{if .Data.Shares}}<ul class="legend">{{range .Data.Shares}}<li><svg viewBox="0 0 28 16" width="28" height="16" aria-hidden="true"><rect class="area {{.Class}}" width="28" height="16"/>{{if ne .Class "good"}}<rect width="28" height="16" fill="url(#k-{{.Class}})"/>{{end}}</svg> {{.Name}} · {{.Share}}</li>{{end}}</ul>
+<svg width="0" height="0" class="patterns" aria-hidden="true"><defs><pattern id="k-weak" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="weak-line" width="1.4" height="5"/></pattern><pattern id="k-none" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="none-line" width="1.4" height="5"/><rect class="none-line" width="5" height="1.4"/></pattern><pattern id="k-unknown" width="5" height="5" patternUnits="userSpaceOnUse"><circle class="unknown-line" cx="2.5" cy="2.5" r="1.1"/></pattern></defs></svg>{{end}}
+{{with .Data.OpenHint}}<p>{{.}}{{if and $b.CanWrite $.Data.Measurable}} <a href="#signals">{{$.T "radio.add_signal"}}</a>{{end}}</p>{{end}}
+{{range .Data.Missing}}<p>{{.Name}} · {{.Open}}. {{$.T "radio.missing"}}</p>{{end}}
+{{if .Data.Shares}}<p id="radiohere" aria-live="polite" class="muted" data-hint="{{.T "radio.tap"}}"></p>{{end}}{{else}}<p class="muted">{{.T "radio.no_plan"}}</p>{{end}}
+{{if .Data.Shares}}<p>{{$a.Note}}</p>{{end}}
+{{if $a.Notes}}<ul class="muted small notes">{{range $a.Notes}}<li>{{.}}</li>{{end}}</ul>{{end}}
+</section>
+{{if .Data.Shares}}<section class="card"><h2>{{.T "radio.house"}}</h2>{{$span := "2"}}{{if .Data.OpenShares}}{{$span = "3"}}{{end}}<table class="reach"><thead>{{if .Data.WithPlan}}<tr><th></th>{{if .Data.WithNow}}<th colspan="{{$span}}">{{.T "radio.as_is"}}</th>{{end}}<th colspan="{{$span}}">{{.T "radio.with_plan"}}</th></tr>{{end}}<tr><th></th>{{if .Data.WithNow}}<th>{{.T "radio.good"}}</th><th>{{.T "radio.nothing"}}</th>{{if .Data.OpenShares}}<th>{{.T "radio.not_known"}}</th>{{end}}{{end}}{{if .Data.WithPlan}}<th>{{.T "radio.good"}}</th><th>{{.T "radio.nothing"}}</th>{{if .Data.OpenShares}}<th>{{.T "radio.not_known"}}</th>{{end}}{{end}}</tr></thead>
+<tbody>{{range .Data.Table}}<tr><td>{{if .Chosen}}<strong>{{.Name}}</strong>{{else}}<a href="{{.Link}}">{{.Name}}</a>{{end}}</td>{{if $.Data.WithNow}}{{template "reachcells" ($.Reach .Now $.Data.OpenShares)}}{{end}}{{if $.Data.WithPlan}}{{template "reachcells" ($.Reach .Plan $.Data.OpenShares)}}{{end}}</tr>{{end}}</tbody></table>
+<p class="muted small">{{.T "radio.house_rest"}}</p></section>{{end}}
+<section class="card" id="devices"><h2>{{.T "radio.devices"}}</h2>
+{{if not (or .Data.Here .Data.Others)}}<p class="muted">{{.T "radio.devices_none"}}</p>{{end}}
+{{$many := gt (len .Data.Here) 5}}{{if $many}}<details class="choice"><summary>{{.T "radio.here_devices" "n" (print (len .Data.Here))}}</summary><div class="more">{{end}}{{range .Data.Here}}{{template "radiodevice" ($.Sender . $post)}}{{end}}{{if $many}}</div></details>{{end}}
+{{if .Data.Others}}<details class="choice"><summary>{{.T "radio.others" "n" (print (len .Data.Others))}}</summary><div class="more">{{range .Data.Others}}{{template "radiodevice" ($.Sender . $post)}}{{end}}</div></details>{{end}}
+{{if and $b.CanWrite .Data.Places}}<details class="choice" id="placedevice"{{if not (or .Data.Here .Data.Others)}} open{{end}}><summary>{{.T "radio.add_device"}}</summary><form method="post" action="{{$post}}" class="stack more"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="device"><input type="hidden" name="storey" value="{{$a.Storey}}">
+{{template "radioplace" .}}
+<label class="inline"><input type="radio" name="exists" value="1"{{if .Data.Exists}} checked{{end}}> {{.T "radio.exists"}}</label>
+<label class="inline"><input type="radio" name="exists" value=""{{if not .Data.Exists}} checked{{end}}> {{.T "radio.only_planned"}}</label>
+<div class="measures"><label>{{.T "radio.type"}} <select name="type"><option value="net:access_point">{{.T "radio.type_ap"}}</option><option value="net:border_router">{{.T "radio.type_border"}}</option><option value="net:radio_node">{{.T "radio.type_node"}}</option></select></label>
+<label>{{.T "radio.name"}} <input name="name" maxlength="80" autocomplete="off"></label>
+<label>{{.T "radio.device_height"}} <input name="height" inputmode="numeric" required maxlength="4" autocomplete="off"></label></div>
+{{template "radiofigures" (.NoFigures .Data.Fields)}}
+<div class="pair"><button class="btn primary">{{.T "radio.plan_device"}}</button></div></form></details>{{end}}</section>
+{{if or .Data.Here .Data.Others .Data.Signals .Data.Unused}}<section class="card" id="signals"><h2>{{.T "radio.measured"}}</h2>
+{{if not .Data.Compared}}<p class="muted">{{if .Data.Measurable}}{{.T "radio.measured_about"}}{{else}}{{.T "radio.measured_later"}}{{end}}</p>{{end}}
+{{range .Data.Compared}}<p>{{.}}</p>{{end}}
+{{if $b.CanWrite}}{{range .Data.Walls}}<form method="post" action="{{$post}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="wall"><input type="hidden" name="range" value="{{$.Data.Range}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="db" value="{{.Told}}"><p class="small">{{.Name}}</p><button class="btn">{{$.T "radio.use_wall" "n" .Told}}</button></form>{{end}}{{end}}
+{{if .Data.Signals}}<details class="choice"><summary>{{.T "radio.signals" "n" (print (len .Data.Signals))}}</summary><div class="more">{{range .Data.Signals}}<div class="planned pair"><span class="grow">{{.Told}}{{with .Date}} <span class="muted small">{{.}}</span>{{end}}</span>{{if $b.CanWrite}}<form method="post" action="{{$post}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="forget"><input type="hidden" name="id" value="{{.ID}}"><button class="btn small">{{$.T "radio.forget"}}</button></form>{{end}}</div>{{end}}</div></details>{{end}}
+{{if .Data.Unused}}<details class="choice"><summary>{{.T "radio.unused" "n" (print (len .Data.Unused))}}</summary><div class="more">{{range .Data.Unused}}<div class="planned pair"><span class="grow">{{.Told}}{{with .Date}} <span class="muted small">{{.}}</span>{{end}}<br><span class="muted small">{{.Why}}</span></span>{{if $b.CanWrite}}<form method="post" action="{{$post}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="forget"><input type="hidden" name="id" value="{{.ID}}"><button class="btn small">{{$.T "radio.forget"}}</button></form>{{end}}</div>{{end}}</div></details>{{end}}
+{{if and $b.CanWrite .Data.Measurable .Data.Places}}<details class="choice" id="placesignal"{{if and .Data.OpenHint (not .Data.Signals)}} open{{end}}><summary>{{.T "radio.add_signal"}}</summary><form method="post" action="{{$post}}" class="stack more"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="signal"><input type="hidden" name="storey" value="{{$a.Storey}}"><input type="hidden" name="band" value="{{$a.Band}}">
+{{template "radioplace" .}}
+<div class="measures"><label>{{.T "radio.from_device"}} <select name="id" required>{{range .Data.Measurable}}<option value="{{.Value}}">{{.Name}}</option>{{end}}</select></label>
+<label>{{.T "radio.signal"}} <input name="signal" inputmode="numeric" required maxlength="8" placeholder="−67" autocomplete="off"></label>
+<label>{{.T "radio.held"}} <input name="height" value="{{.Data.Height}}" inputmode="numeric" required maxlength="4" autocomplete="off"></label></div><p class="hint">{{.T "radio.signal_about"}}</p>
+<div class="pair"><button class="btn primary">{{.T "radio.save"}}</button></div></form></details>{{end}}</section>{{end}}
+{{if and .Data.Shares (or .Data.Asked .Data.Known)}}<section class="card" id="walls"><h2>{{.T "radio.walls"}}</h2><p class="muted">{{.T "radio.walls_about"}}</p>
+<details class="choice"><summary>{{if .Data.Asked}}{{.T "radio.walls_open" "n" (print (len .Data.Asked))}}{{else}}{{.T "radio.more"}}{{end}}</summary>
+{{if $b.CanWrite}}<form method="post" action="{{$post}}" class="stack more"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="losses"><input type="hidden" name="range" value="{{.Data.Range}}">
+{{range .Data.Asked}}{{template "radiokind" .}}{{end}}{{range .Data.Known}}{{template "radiokind" .}}{{end}}
+<label>{{.T "radio.source"}} <input name="source" maxlength="300" autocomplete="off"></label><p class="hint">{{.T "radio.walls_source"}}</p>
+<div class="pair"><button class="btn">{{.T "radio.save"}}</button></div></form>
+{{else}}<ul class="rows more">{{range .Data.Asked}}<li><span class="grow">{{.Name}}<br><span class="muted small">{{$.T "radio.unknown_loss"}}{{with .Open}} · {{.}}{{end}}</span></span></li>{{end}}{{range .Data.Known}}<li><span class="grow">{{.Name}}<br><span class="muted small">{{.Told}}</span></span></li>{{end}}</ul>{{end}}</details></section>{{end}}
+</div>{{end}}
+{{define "reachcells"}}{{if .Shares}}<td class="num">{{index .Shares 0}}</td><td class="num">{{index .Shares 2}}</td>{{if .Open}}<td class="num">{{index .Shares 3}}</td>{{end}}{{else}}<td colspan="{{if .Open}}3{{else}}2{{end}}" class="num muted">{{.Page.T "radio.nothing_sends"}}</td>{{end}}{{end}}
+{{define "radiokind"}}<label class="kind"><span>{{.Name}} <span class="muted">· {{.Count}}×</span>{{with or .Open .Told}}<br><span class="muted small">{{.}}</span>{{end}}</span><input type="hidden" name="barrier" value="{{.ID}}"><input type="hidden" name="had.{{.At}}" value="{{.Value}}"><input name="db.{{.At}}" value="{{.Value}}" inputmode="decimal" maxlength="8" placeholder="dB" autocomplete="off"></label>{{end}}
+{{define "radioplace"}}<label>{{.T "radio.place"}} <select name="place" required data-place>{{range .Data.Places}}<option value="{{.Value}}">{{$.T "radio.middle_of" "room" .Name}}</option>{{end}}</select></label>{{end}}
+{{define "radiodevice"}}{{$p := .Page}}{{$b := $p.Data.Building}}{{with .Device}}<div class="planned"><p><strong>{{.Number}} · {{.Name}}</strong>{{if .Planned}} <span class="badge">{{$p.T "radio.planned"}}</span>{{end}}{{with .Told}}<br><span class="muted small">{{.}}</span>{{end}}</p>
+{{with .Problem}}<p class="small">{{.}}</p>{{end}}{{with .Receives}}<p class="small">{{.}}</p>{{end}}
+{{if $b.CanWrite}}<details class="choice"><summary>{{$p.T "radio.figures"}}</summary><form method="post" action="{{$.Post}}" class="stack more"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="figures"><input type="hidden" name="id" value="{{.ID}}">
+{{template "radiofigures" ($p.Figures .)}}<div class="pair"><button class="btn">{{$p.T "radio.save"}}</button></div></form>
+{{if $.Removable}}<form method="post" action="{{$.Post}}" class="more"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="remove"><input type="hidden" name="id" value="{{.ID}}"><button class="btn">{{$p.T "planning.remove"}}</button></form>{{end}}</details>{{end}}</div>{{end}}{{end}}
