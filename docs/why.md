@@ -55,4 +55,4 @@ Text is harder. Whoever writes a name into a note has stored a name. The instruc
 
 Somebody stands in a half-finished room and wants to know what is behind the wall. Whatever does not help them is in the way.
 
-So we say no to things that are useful to a few and make every page harder for everybody else. Nosquare will not become a CAD program. It does not calculate energy or statics, and it has no opinion about your furniture. If you miss something, ask anyway: a good idea often has a simple form. How we decide what a page looks like is in [design.md](design.md).
+So we say no to things that are useful to a few and make every page harder for everybody else. Nosquare will not become a CAD program. It estimates roughly where a house loses heat, but that is no energy calculation: it proves nothing, and there is no energy certificate. It does not calculate statics, and it has no opinion about your furniture. If you miss something, ask anyway: a good idea often has a simple form. How we decide what a page looks like is in [design.md](design.md).

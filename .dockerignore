@@ -9,6 +9,7 @@
 !skill/nosquare
 !draw/fonts
 !draw/locales
+!heat/data
 !object/library
 !survey/locales
 !schema/*.json

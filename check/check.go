@@ -101,6 +101,7 @@ var rules = map[string]struct {
 	"layers_thickness_mismatch":  {Contradiction, "layers add up to %s mm, the wall is %s to %s mm thick"},
 	"roof_thickness_missing":     {Undetermined, "was given from inside and nobody knows how thick it is, so the heights of ridge and eaves are not known either"},
 	"roof_layers_mismatch":       {Contradiction, "layers add up to %s mm, the roof is recorded as %s mm thick"},
+	"typical_value_mismatch":     {Recheck, "the typical values do not have the U-value %s at the place it names (%s): choose it again, or enter it as your own value"},
 	"network_disconnected":       {Contradiction, "%s node(s) are not connected to the source"},
 	"niche_too_deep":             {Recheck, "the niche is as deep as the wall or deeper"},
 	"niche_overlaps":             {Recheck, "the niche shares its place with an opening or another niche"},
@@ -238,6 +239,7 @@ func Run(ctx context.Context, b *building.Building, r *geometry.Result, stored s
 	c.planned()
 	c.onRoofs()
 	c.roofLayers()
+	c.typicalValues()
 	for name, t := range c.g.Types {
 		if !t.Registered {
 			c.add(newFinding("unregistered_type", []string{name}))
@@ -332,28 +334,7 @@ func (c *checker) walls() {
 		c.add(f.with(plane.R1(measured-other), "mm"))
 	}
 	for _, w := range c.g.Walls {
-		total, variance := 0.0, w.Thickness.Sigma*w.Thickness.Sigma
-		known, complete := 0, true
-		for _, layer := range w.Layers {
-			if layer.Remainder {
-				complete = false
-				continue
-			}
-			known++
-			q := layer.Thickness
-			if q.Value == nil {
-				complete = false
-			} else {
-				total += *q.Value
-			}
-			if q.Sigma != nil {
-				variance += *q.Sigma * *q.Sigma
-			}
-		}
-		total = plane.R1(total)
-		tolerance := max(5, 3*math.Sqrt(variance))
-		tooThick, tooThin := total > w.Thickness.Max+tolerance, total < w.Thickness.Min-tolerance
-		if known > 0 && (tooThick || complete && tooThin) {
+		if total, bad := w.Contradicts(); bad {
 			c.add(newFinding("layers_thickness_mismatch", []string{w.ID},
 				number(total), number(w.Thickness.Min), number(w.Thickness.Max)).with(total, "mm"))
 		}

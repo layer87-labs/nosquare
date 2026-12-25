@@ -1,0 +1,78 @@
+{{define "heathead"}}<input type="hidden" name="head" value="{{.HeadID}}">{{end}}
+{{define "heatline"}}<span><strong>{{.Name}}</strong></span><span class="amount">{{or .Figure "–"}}</span>{{if .Figure}}<svg class="share" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect width="{{.Share}}" height="4"/></svg>{{end}}{{end}}
+{{define "layerfields"}}{{$d := .Data}}<div class="measures"><label>{{.T "heat.thickness"}} <input name="thickness" value="{{$d.Form.Thickness}}" inputmode="decimal" maxlength="12" autocomplete="off"></label>
+<label>{{.T "heat.conductivity"}} <input name="conductivity" value="{{$d.Form.Conductivity}}" inputmode="decimal" maxlength="12" autocomplete="off"></label></div><p class="hint">{{.T "heat.conductivity_about"}}</p>{{end}}
+{{define "holds"}}{{$s := index . 0}}{{$v := index . 1}}{{with $s.At}}<p class="muted small">{{.}} {{$v.Data.Day}}</p>{{end}}{{end}}
+{{define "unsure"}}{{$s := index . 0}}{{$v := index . 1}}{{if $s.Unsure}}<p class="muted small">{{$v.T "heat.unsure" "n" ($v.Area $s.Unsure 0) "all" ($v.Area $s.Area 0)}}</p>{{end}}{{end}}
+{{define "compared"}}{{$c := index . 0}}{{$v := index . 1}}{{if $c.Small}}<p class="big">{{$v.Unbroken $c.Text}}</p>{{else}}{{$from := $v.Unbroken $c.Before.Figure}}{{$to := $v.Unbroken $c.After.Figure}}<p class="big">{{if $c.Before.Estimated}}{{$v.T "heat.from_to_estimated" "from" $from "to" $to}}{{else}}{{$v.T "heat.from_to" "from" $from "to" $to}}{{end}}</p>
+{{if not $c.Before.Estimated}}<p>{{$v.T "heat.less" "n" ($v.Unbroken $c.Text)}}</p>{{end}}{{end}}{{template "holds" ($v.With $c.Before)}}{{end}}
+{{define "measured"}}{{$m := index . 0}}{{$v := index . 1}}{{with $m.Most}}<p{{if not $m.Before.Known}} class="big"{{end}}>{{$v.Unbroken .Text}}</p>{{with .Rest}}<p>{{.}}</p>{{end}}{{if not $m.Before.Known}}{{template "holds" ($v.With .)}}{{end}}{{end}}{{if $m.Nothing}}<p>{{$v.T "heat.saves_nothing"}}</p>{{else if $m.Before.Known}}{{template "compared" ($v.With $m.Compared)}}{{end}}
+{{with $m.Unknown}}<p>{{$v.T "heat.measure_unknown" "n" .}}</p>{{end}}{{range $m.Unfit}}<p>{{.}}</p>{{end}}
+{{if $m.Quantities}}<h3>{{$v.T "heat.quantities"}}</h3><ul class="plain">{{range $m.Quantities}}<li>{{.}}</li>{{end}}</ul>{{end}}
+{{if $m.Changes}}<h3>{{$v.T "heat.changes"}}</h3><ul class="plain">{{range $m.Changes}}<li>{{.}}</li>{{end}}</ul>{{end}}
+{{if $m.Dangers}}<h3>{{$v.T "heat.dangers"}}</h3><ul class="plain">{{range $m.Dangers}}<li>{{.}}</li>{{end}}</ul>{{end}}{{end}}
+{{define "main"}}{{$b := .Data.Building}}{{$address := print "/buildings/" $b.ID "/heat"}}{{$write := $b.CanWrite}}<div class="column wide pile">
+<div class="head"><div><h1>{{.T "heat.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a>{{if eq .Data.Step "part"}} · <a href="{{$address}}?step=result">{{.T "heat.all"}}</a>{{end}}</p></div></div>
+{{if and .Data.Changed (eq .Data.Step "result")}}<p class="muted">{{.T "planning.saved"}} {{.T "planning.back"}} <a href="/buildings/{{$b.ID}}#versions">{{.T "planning.versions"}}</a></p>{{end}}
+{{if not .Data.Rooms}}<section class="card empty"><p>{{.T "heat.no_rooms"}}</p></section>
+{{else if and $write (eq .Data.Step "rooms")}}<section class="card"><h2>{{.T "heat.rooms"}}</h2><p class="muted">{{.T "heat.rooms_about"}}</p>
+<form method="post" action="{{$address}}" class="stack">{{template "heathead" $b}}<input type="hidden" name="do" value="rooms">
+{{range .Data.Storeys}}<fieldset class="panels"><legend>{{.Name}}</legend>{{range .Rooms}}<input type="hidden" name="room" value="{{.ID}}"><label class="inline"><input type="checkbox" name="cold" value="{{.ID}}"{{if .Cold}} checked{{end}}> {{.Name}}</label>{{end}}</fieldset>{{end}}
+<div class="pair"><button class="btn primary">{{.T "heat.next"}}</button></div></form></section>
+{{else if and $write (eq .Data.Step "beyond")}}<section class="card"><h2>{{.T "heat.beyond"}}</h2><p class="muted">{{.T "heat.beyond_about"}}</p>
+<form method="post" action="{{$address}}" class="stack">{{template "heathead" $b}}<input type="hidden" name="do" value="beyond">
+{{range .Data.Sides}}{{if or (eq .Other "unknown") .Group.Said .Group.Assumed}}<label>{{.Name}} · {{.Size}}<input type="hidden" name="part" value="{{.ID}}"> <select name="is">{{range .Kinds}}<option value="{{.Value}}"{{if .Chosen}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>{{end}}{{end}}
+<div class="pair"><button class="btn primary">{{.T "heat.next"}}</button></div></form></section>
+{{else if and $write (eq .Data.Step "temperatures")}}<section class="card"><h2>{{.T "heat.temperatures"}}</h2><p class="muted">{{.T "heat.temperatures_about"}}</p>
+<form method="post" action="{{$address}}" class="stack">{{template "heathead" $b}}<input type="hidden" name="do" value="temperatures">
+{{range .Data.Temperatures}}<label>{{.Label}} (°C) <input name="{{.Name}}" value="{{.Value}}" inputmode="text" maxlength="12" autocomplete="off"></label><p class="hint">{{.Hint}}</p>{{end}}
+<div class="pair"><button class="btn primary">{{.T "heat.next"}}</button></div></form></section>
+{{else if eq .Data.Step "part"}}{{$p := .Data.Part}}{{$part := print $address "?part=" $p.ID}}<section class="card"><h2>{{$p.Name}}</h2>
+{{if $p.Figure}}<p class="big">{{.Unbroken $p.Group.Text}}</p>{{template "holds" (.With $p.Group.Sum)}}{{end}}<p>{{$p.Size}}{{if ne $p.Other "unknown"}} · {{$p.Beyond}}{{end}}</p>{{if $p.Assumed}}<p class="muted small">{{.T "heat.assumed_why"}}</p>{{end}}
+{{if eq $p.Other "unknown"}}<p>{{.T "heat.beyond_open"}}</p>{{end}}{{template "unsure" (.With $p.Group.Sum)}}
+{{if $p.U}}<p>{{.T "heat.u_is" "n" $p.Value}} <span class="muted small">{{if $p.U.Estimated}}{{.T "heat.estimated"}}: {{end}}{{$p.U.Text}}</span></p>{{if eq $p.U.Source "typical"}}{{with index .Data.Usual $p.Kind}}<p class="muted small">{{$.T "heat.source"}} <a href="{{.Link}}" rel="noopener noreferrer" target="_blank">{{.Source}}</a></p>{{end}}{{end}}{{else}}<p>{{.T "heat.u_unknown"}}</p>{{range $p.Missing}}{{if eq .Why "sum"}}<p>{{$.T "heat.layers_sum"}}</p>{{end}}{{end}}{{end}}
+{{if $write}}<details class="choice"{{if and (not $p.U) (not .Data.Tried)}} open{{end}}><summary>{{if $p.U}}{{.T "heat.u_change"}}{{else}}{{.T "heat.u_enter"}}{{end}}</summary><form method="post" action="{{$address}}" class="stack more">{{template "heathead" $b}}<input type="hidden" name="do" value="value"><input type="hidden" name="part" value="{{$p.ID}}">
+<label>{{.T "heat.u_own"}} <input name="u" inputmode="decimal" maxlength="12" autocomplete="off"></label><p class="hint">{{if .Data.Glass}}{{.T "heat.u_about_glass"}}{{else}}{{.T "heat.u_about"}}{{end}}</p>
+{{with .Data.Values}}{{if .Values}}<label>{{$.T "heat.typical"}} <select name="typical"><option value="">{{$.T "heat.choose"}}</option>{{range .Values}}{{$row := .}}<optgroup label="{{.Name}}">{{range .Classes}}<option value="{{$row.Table}}/{{or $row.Kind $row.Row}}/{{.Class}}">{{.Name}} · {{$.Number .U}}{{if .To}} {{$.T "heat.to"}} {{$.Number .To}}{{end}}</option>{{end}}</optgroup>{{end}}</select></label>
+<p class="hint">{{$.T "heat.typical_about"}} {{$.T "heat.source"}} <a href="{{.Link}}" rel="noopener noreferrer" target="_blank">{{.Source}}</a></p>{{end}}{{end}}
+{{if .Data.Same}}<fieldset class="panels"><legend>{{.T "heat.also"}}</legend>{{range .Data.Same}}<label class="inline"><input type="checkbox" name="also" value="{{.ID}}"> {{.Name}}</label>{{end}}</fieldset>{{end}}
+<details class="choice"><summary>{{.T "heat.more"}}</summary><div class="stack more">
+{{range .Data.Missed}}<label>{{$.T "heat.lambda" "material" .}} <input type="hidden" name="material" value="{{.}}"><input name="lambda" inputmode="decimal" maxlength="12" autocomplete="off"></label>{{end}}{{if .Data.Missed}}<p class="hint">{{.T "heat.lambda_about"}}</p>{{end}}
+<label>{{.T "heat.u_to"}} <input name="to" inputmode="decimal" maxlength="12" autocomplete="off"></label><p class="hint">{{.T "heat.u_to_about"}}</p>
+{{if not .Data.NewWindows}}<p class="hint">{{.T "heat.added"}}</p>{{template "layerfields" .Blank}}{{end}}
+{{with .Data.Values}}<p class="muted small">{{$.T "heat.typical_source"}} {{.About}}</p>{{end}}</div></details>
+<div class="pair"><button class="btn{{if and (not $p.U) (not .Data.Tried)}} primary{{end}}">{{.T "heat.save"}}</button></div></form></details>
+{{if $p.Group.Open}}<details class="choice"><summary>{{.T "heat.other_change"}}</summary><form method="post" action="{{$address}}" class="stack more">{{template "heathead" $b}}<input type="hidden" name="do" value="beyond"><input type="hidden" name="part" value="{{$p.ID}}">
+<label>{{.T "heat.other"}} <select name="is">{{range $p.Kinds}}<option value="{{.Value}}"{{if .Chosen}} selected{{end}}>{{.Name}}</option>{{end}}</select></label><div class="pair"><button class="btn">{{.T "heat.save"}}</button></div></form></details>{{end}}{{end}}</section>
+{{if .Data.Ways}}<section class="card" id="try"><h2>{{if .Data.NewWindows}}{{.T "heat.try_windows"}}{{else}}{{.T "heat.try"}}{{end}}</h2>
+{{with .Data.Tried}}<p class="muted">{{.Name}} · {{.Size}}</p>{{template "measured" ($.With .)}}<p class="muted small">{{$.Data.Unchecked}}</p><p class="muted small">{{$.Data.Note}}</p>
+{{if and $write .Area}}<form method="post" action="{{$address}}">{{template "heathead" $b}}<input type="hidden" name="do" value="keep"><input type="hidden" name="part" value="{{$p.ID}}">{{with $.Data.Form}}<input type="hidden" name="way" value="{{.Kind}}"><input type="hidden" name="thickness" value="{{.Thickness}}"><input type="hidden" name="conductivity" value="{{.Conductivity}}"><input type="hidden" name="u" value="{{.U}}"><input type="hidden" name="share" value="{{.Share}}"><input type="hidden" name="wood" value="{{.Wood}}">{{end}}<button class="btn primary">{{$.T "heat.keep"}}</button></form>{{end}}{{end}}
+{{if .Data.Tried}}<details class="choice"><summary>{{.T "heat.try_again"}}</summary>{{end}}<form method="get" action="{{$address}}#try" class="stack{{if .Data.Tried}} more{{end}}"><input type="hidden" name="part" value="{{$p.ID}}">
+{{if gt (len .Data.Ways) 1}}<label>{{.T "heat.way"}} <select name="way">{{range .Data.Ways}}<option value="{{.Value}}"{{if .Chosen}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>{{else}}{{range .Data.Ways}}<input type="hidden" name="way" value="{{.Value}}">{{end}}{{end}}
+{{if .Data.NewWindows}}<label>{{.T "heat.u_new"}} <input name="u" value="{{.Data.Form.U}}" inputmode="decimal" required maxlength="12" autocomplete="off"></label><p class="hint">{{.T "heat.u_new_about"}}</p>{{else}}{{template "layerfields" .}}
+{{if .Data.Rafters}}<details class="choice"{{if .Data.Form.Share}} open{{end}}><summary>{{.T "heat.rafters"}}</summary><div class="stack more"><p class="hint">{{.T "heat.rafters_about"}}</p><div class="measures"><label>{{.T "heat.rafters_share"}} <input name="share" value="{{.Data.Form.Share}}" inputmode="decimal" maxlength="12" autocomplete="off"></label>
+<label>{{.T "heat.rafters_wood"}} <input name="wood" value="{{.Data.Form.Wood}}" inputmode="decimal" maxlength="12" autocomplete="off"></label></div></div></details>{{end}}{{end}}
+<div class="pair"><button class="btn{{if and $p.U (not .Data.Tried)}} primary{{end}}">{{.T "heat.show"}}</button></div></form>{{if .Data.Tried}}</details>{{end}}</section>{{end}}
+{{if not .Data.Tried}}<p class="muted small">{{.Data.Note}}</p>{{end}}
+{{else}}<section class="card"><h2>{{if and .Data.Partial .Data.Counted}}{{.T "heat.total_part"}}{{else}}{{.T "heat.total"}}{{end}}</h2>
+{{if .Data.Counted}}<p class="big">{{.Unbroken .Data.Total.Text}}</p>{{template "holds" (.With .Data.Total)}}{{else}}<p>{{.T "heat.no_figure_yet"}}</p>{{end}}
+{{if .Data.Total.Without}}{{if .Data.Counted}}<p>{{.T "heat.without" "n" (.Area .Data.Total.Without 0) "all" (.Area .Data.Total.Area 0)}} {{if .Data.TooLow}}{{.T "heat.too_low"}}{{else}}{{.T "heat.maybe_low"}}{{end}}</p>{{end}}<ul class="plain">{{range .Data.Total.Missing}}<li>{{.Text}}: {{$.Area .Area 0}} m²</li>{{end}}</ul>{{end}}
+{{template "unsure" (.With .Data.Total)}}
+{{if .Data.Unsaid}}<p>{{.T "heat.unsaid" "n" (print (len .Data.Unsaid))}}</p>{{end}}
+{{if .Data.Unrecorded}}<p>{{.T "heat.unrecorded" "n" (.Area .Data.Unrecorded 0)}}</p>{{end}}
+{{if .Data.Gaps}}<ul class="plain">{{range .Data.Gaps}}<li>{{.Text}}</li>{{end}}</ul>{{end}}
+{{if .Data.Gone}}<p class="muted small">{{.T "heat.gone" "n" (print (len .Data.Gone))}}</p>{{end}}
+<p class="muted small">{{.Data.Note}}</p>
+{{if $write}}<div class="pair">{{if .Data.Colder}}<a class="btn primary" href="{{$address}}?step=temperatures">{{.T "heat.next_temperatures"}}</a>{{else}}{{with .Data.Next}}<a class="btn primary" href="{{$address}}?part={{.ID}}">{{$.T "heat.next_value"}}</a>{{else}}{{if $.Data.Behind}}<a class="btn primary" href="{{$address}}?step=beyond">{{$.T "heat.next_beyond"}}</a>{{end}}{{end}}{{end}}<details class="menu"><summary class="btn">{{.T "heat.more"}}</summary><div class="card"><a href="{{$address}}?step=rooms">{{.T "heat.rooms_change"}}</a><a href="{{$address}}?step=beyond">{{.T "heat.beyond_change"}}</a><a href="{{$address}}?step=temperatures">{{.T "heat.temperatures_change"}}</a></div></details></div>{{end}}</section>
+{{if .Data.Lines}}<section class="card"><h2>{{.T "heat.where"}}</h2><p class="muted">{{if and .Data.Total.Without (gt (index .Data.Lines 0).Watts.High 0.0)}}{{.T "heat.where_known" "name" (index .Data.Lines 0).Name}} {{end}}{{.T "heat.where_about"}}</p>
+<ul class="lines">{{range .Data.Lines}}<li><a class="line" href="{{$address}}?part={{.ID}}">{{template "heatline" .}}<small>{{.Size}} · {{.Beyond}}{{if and .U (ne .Other "neighbour_heated")}} · {{$.T "heat.u_short" "n" .Value}}{{if eq .U.Source "typical"}} ({{$.T "heat.typical_short"}}){{else if .U.Estimated}} ({{$.T "heat.estimated"}}){{end}}{{end}}{{with .Without}} · {{$.T "heat.partly" "what" .}}{{end}}</small></a></li>{{end}}</ul></section>{{end}}
+{{if .Data.Open}}<section class="card"><h2>{{.T "heat.open"}}</h2>
+<ul class="lines">{{range .Data.Open}}<li><a class="line" href="{{$address}}?part={{.ID}}">{{template "heatline" .}}<small>{{.Size}}{{if ne .Other "unknown"}} · {{.Beyond}}{{end}}{{with .Without}} · {{.}}{{end}}</small></a></li>{{end}}</ul></section>{{end}}
+{{if .Data.Kept}}<section class="card"><h2>{{.T "heat.plan"}}</h2>{{if .Data.Plan.Before.Known}}{{template "compared" (.With .Data.Plan.Compared)}}{{else}}<p>{{.T "heat.plan_open"}}</p>{{end}}{{if .Data.Plan.Open}}<ul class="plain">{{range .Data.Plan.Open}}<li>{{.}}</li>{{end}}</ul>{{end}}
+{{with .Data.Plan.Before}}{{if and .Known .Without}}<p>{{$.T "heat.plan_without" "n" ($.Area .Without 0) "all" ($.Area .Area 0)}}</p>{{end}}{{end}}
+{{if .Data.Compared}}<table class="compare"><thead><tr><th>{{.T "heat.part"}}</th><th>{{.T "heat.before"}}</th><th>{{.T "heat.after"}}</th></tr></thead><tbody>{{range .Data.Compared}}<tr><td>{{.Name}}</td>{{if .Saved}}<td class="num" colspan="2">{{.Saved}}</td>{{else}}<td class="num">{{.Before}}</td><td class="num">{{.After}}</td>{{end}}</tr>{{end}}</tbody></table>{{end}}
+{{range .Data.Kept}}<details class="choice"><summary>{{.Name}} · {{.Size}}</summary><div class="more stack">{{template "measured" ($.With .)}}
+{{if $write}}<form method="post" action="{{$address}}">{{template "heathead" $b}}<input type="hidden" name="do" value="drop"><input type="hidden" name="id" value="{{.ID}}"><button class="btn">{{$.T "planning.remove"}}</button></form>{{end}}</div></details>{{end}}
+<p class="muted small">{{.T "heat.alone"}} {{.Data.Unchecked}}</p><p class="muted small">{{.Data.Note}}</p></section>
+{{else if .Data.Counted}}<p class="muted">{{.T "heat.plan_about"}}</p>{{end}}{{end}}
+</div>{{end}}
