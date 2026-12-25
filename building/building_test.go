@@ -367,6 +367,27 @@ func FuzzEntries(f *testing.F) {
 	})
 }
 
+// A height of thousands of kilometres is a slip of the hand, and drawings of it would take minutes.
+func TestAnAbsurdHeightIsRefused(t *testing.T) {
+	for _, c := range []struct {
+		row string
+		ok  bool
+	}{
+		{`"kind": "level_transfer", "from": "s-ground", "to": "p-ground-x1", "value": 9e15`, false},
+		{`"kind": "level_transfer", "from": "s-ground", "to": "p-ground-x1", "value": -1000001`, false},
+		{`"kind": "level_transfer", "from": "s-ground", "to": "p-ground-x1", "value": -400`, true},
+		{`"kind": "dimension", "target": "bldg-terraced-house", "param": "ground", "value": 9e15`, false},
+	} {
+		house := example(t, "terraced-house")
+		if err := house.Append(t.Context(), "observations/test.jsonl", []byte(`{"id": "o-test-1", "sigma": 5, "source": "survey", `+c.row+"}\n")); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := building.Load(t.Context(), house, building.Limits{}); (err == nil) != c.ok || err != nil && !strings.Contains(err.Error(), "at most 1 km") {
+			t.Errorf("%s: %v", c.row, err)
+		}
+	}
+}
+
 func TestLayersOfARoofThatCannotBe(t *testing.T) {
 	for _, test := range []struct{ name, layer, target, want string }{
 		{"a layer named like a plane", "yard", "", "a layer of b-roof has the same id as the plane yard"},

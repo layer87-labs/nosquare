@@ -384,7 +384,7 @@ func (w *work) assemble() error {
 		return err
 	}
 	for _, step := range []func(){
-		w.roofsAndStairs, w.slabOpenings, w.storeys, w.slabs, w.cheeks, w.elements, w.solar, w.around, w.site, w.systems, w.crossings, w.unplaced, w.foundLines, w.siteBox, w.summary,
+		w.roofsAndStairs, w.slabOpenings, w.storeys, w.slabs, w.cheeks, w.elements, w.solar, w.around, w.site, w.systems, w.crossings, w.unplaced, w.foundLines, w.withoutWrongLevels, w.siteBox, w.summary,
 	} {
 		step()
 		if err := w.Err(); err != nil {
@@ -502,7 +502,8 @@ func (w *work) storey(s *building.Storey, rooms []*Room) *Storey {
 // has a line of its own.
 func (g *Geometry) news() bool {
 	return g.hasShutters() ||
-		g.roofLayers()
+		g.roofLayers() ||
+		g.sloped()
 }
 
 func (w *work) summary() {

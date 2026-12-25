@@ -35,6 +35,7 @@ type Change struct {
 	Places *Places
 
 	b      *building.Building
+	g      *geometry.Geometry
 	root   *canon.Node
 	model  bool // the file changes
 	rows   []*canon.Node
@@ -51,7 +52,7 @@ func Begin(b *building.Building, g *geometry.Geometry, origin furniture.Origin) 
 	if origin.Source == "" {
 		origin.Source = "survey"
 	}
-	c := &Change{Places: NewPlaces(g), b: b, origin: origin, root: &canon.Node{Kind: canon.Map},
+	c := &Change{Places: NewPlaces(g), b: b, g: g, origin: origin, root: &canon.Node{Kind: canon.Map},
 		added: map[string]bool{}, next: map[string]int{}}
 	for _, f := range b.Files {
 		if f.Path == File {
@@ -204,8 +205,9 @@ var Shapes = map[string]string{
 	"site:lawn": "outline", "site:bed": "outline", "site:terrace": "outline", "site:driveway": "outline", "site:path": "outline",
 	"site:water": "outline", "site:hole": "outline", "site:outbuilding": "outline", "site:meadow": "outline",
 	"site:parking": "outline", "site:basin": "outline", "site:raised_bed": "outline", "site:compost": "outline", "site:sandbox": "outline",
-	"site:fence": "line", "site:garden_wall": "line", "site:hedge": "line", "site:gate": "line", "site:trench": "line",
-	"site:tree": "at",
+	"site:fence": "line", "site:garden_wall": "line", "site:hedge": "line", "site:gate": "line", "site:trench": "line", "site:bank": "line",
+	"site:steps": "outline",
+	"site:tree":  "at",
 }
 
 // Sizes are the dimensions that can be measured on an element of the plot.
@@ -332,7 +334,7 @@ func (c *Change) Level(from, to string, higher furniture.Measure) {
 		r.Set("from", canon.NewString(from))
 		r.Set("to", canon.NewString(to))
 	}, func(o *observation.Observation) bool {
-		return o.From == from && o.To == to || o.From == to && o.To == from
+		return (o.From == from && o.To == to || o.From == to && o.To == from) && !c.relaid(from, o)
 	})
 }
 

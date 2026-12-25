@@ -114,8 +114,8 @@ func TestShutterWithMotorFromBeforeThereWasADrive(t *testing.T) {
 		t.Error(s.Drive)
 	}
 	for _, rows := range [][]houses.Row{nil, {says(kitchen, "core.shutter", "none")}} {
-		if g, s := shuttered(t, kitchen, rows...); g.Version != "1.7" || s != nil {
-			t.Errorf("%s %+v", g.Version, s)
+		if g, s := shuttered(t, kitchen, rows...); s != nil || slices.ContainsFunc(g.Openings, func(o *geometry.Opening) bool { return o.Shutter != nil }) {
+			t.Errorf("%+v", s) // the version without one: TestEveryAdditionRaisesTheFormatAlone
 		}
 	}
 }

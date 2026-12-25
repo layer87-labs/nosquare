@@ -1992,6 +1992,7 @@
         },
         "ground": {"$ref": "#/$defs/ground"},
         "coverage": {"$ref": "#/$defs/ring2", "description": "since 1.4; what a sprinkler waters"},
+        "cover": {"$ref": "#/$defs/quantity", "description": "since 1.8, of an inspection shaft; height of its cover, mm"},
         "element": {
           "anyOf": [
             {
@@ -2299,7 +2300,21 @@
         "depth": {"anyOf": [{"type": "number"}, {"type": "null"}], "description": "top of the line below the terrain; null: nobody knows, the line is then drawn at the surface"},
         "depth_sigma": {"type": "number"},
         "depth_provenance": {"$ref": "#/$defs/provenance"},
-        "sigma": {"type": "number", "description": "how far the place in plan may be off"}
+        "sigma": {"type": "number", "description": "how far the place in plan may be off"},
+        "step_after": {"const": true, "description": "since 1.8; the ground does not run straight to the next point, or nobody can tell: a wall, a bank, the edge of a new surface or measured heights in between. How deep the line lies there is not known: do not interpolate"},
+        "fall_after": {"type": "number", "description": "since 1.8; percent a pipe falls up to the next point, negative when it rises; only where the height is known at both"},
+        "planned": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["area", "terrain", "depth"],
+          "description": "since 1.8; a new surface is planned here. depth and terrain beside it are those of the ground as it is",
+          "properties": {
+            "area": {"$ref": "#/$defs/id"},
+            "terrain": {"anyOf": [{"type": "number"}, {"type": "null"}], "description": "height of the planned surface"},
+            "depth": {"anyOf": [{"type": "number"}, {"type": "null"}], "description": "top of the line below the planned surface, negative above it"},
+            "depth_sigma": {"type": "number"}
+          }
+        }
       }
     },
     "around": {
@@ -2439,7 +2454,7 @@
         "properties": {
           "points": {"type": "array", "items": {"$ref": "#/$defs/id"}},
           "ring": {"$ref": "#/$defs/ring3", "description": "counter-clockwise, with the height of the terrain"},
-          "marks": {"type": "array", "items": {"type": "array", "items": {"$ref": "#/$defs/point3"}, "minItems": 2, "maxItems": 2}, "description": "since 1.6; lines on the ground between parking spaces, and at both ends of the row"},
+          "edge": {"$ref": "#/$defs/ring3", "description": "since 1.8: ring with every place on its sides where the ground bends; absent when there is none"},
           "area": {"$ref": "#/$defs/quantity", "description": "m2"},
           "perimeter": {"type": "number", "description": "mm"},
           "sigma": {"type": "number"},
@@ -2453,7 +2468,8 @@
         "required": ["facets", "determined"],
         "properties": {
           "facets": {"type": "array", "items": {"$ref": "#/$defs/ring3"}, "description": "the surface without the house"},
-          "determined": {"type": "boolean", "description": "false: no height was measured"}
+          "determined": {"type": "boolean", "description": "false: no height was measured"},
+          "at_house": {"const": true, "description": "since 1.8; the ground was measured at a corner of the house and is known at all of them. Without it only building.ground says anything about the ground at the walls"}
         }
       },
         "areas": {"type": "array", "items": {
@@ -2466,6 +2482,19 @@
           "ring": {"$ref": "#/$defs/ring3"},
           "facets": {"type": "array", "items": {"$ref": "#/$defs/ring3"}, "description": "on the terrain, without the house and without what lies on top"},
           "area": {"$ref": "#/$defs/quantity", "description": "m2, of the facets in plan"},
+          "marks": {"type": "array", "items": {"type": "array", "items": {"$ref": "#/$defs/point3"}, "minItems": 2, "maxItems": 2}, "description": "since 1.6; lines on the ground between parking spaces, and at both ends of the row; of steps outside their edges, from the bottom up"},
+          "fall": {
+            "type": "object", "additionalProperties": false, "required": ["percent", "provenance"],
+            "description": "since 1.8; from the heights of the corners, or with wanted what somebody wants",
+            "properties": {
+              "percent": {"type": "number", "minimum": 0}, "sigma": {"type": "number"},
+              "direction": {"$ref": "#/$defs/point2", "description": "downhill, a unit vector; absent on level ground"},
+              "provenance": {"$ref": "#/$defs/provenance"}, "wanted": {"const": true}
+            }
+          },
+          "planned": {"$ref": "#/$defs/ring3", "description": "since 1.8; the outline at the height of the surface to come, ring lies on the ground as it is"},
+          "rise": {"type": "number", "description": "since 1.8, of steps outside: height of one step, mm"},
+          "solids": {"type": "array", "items": {"$ref": "#/$defs/solid"}, "description": "since 1.8, of steps outside, when the heights of all four corners are known"},
           "sigma": {"type": "number", "description": "place in plan, 1 sigma, mm"}, "state": {"$ref": "#/$defs/state"}, "props": {"$ref": "#/$defs/props"}, "determined": {"type": "boolean"}, "provenance": {"$ref": "#/$defs/provenance"}
         }
       }},
@@ -2477,6 +2506,7 @@
           "id": {"$ref": "#/$defs/id"}, "name": {"anyOf": [{"type": "string"}, {"type": "null"}]}, "names": {"$ref": "#/$defs/names"}, "type": {"type": "string"},
           "points": {"type": "array", "items": {"$ref": "#/$defs/id"}},
           "line": {"type": "array", "items": {"$ref": "#/$defs/point3"}},
+          "foot": {"type": "array", "items": {"$ref": "#/$defs/point3"}, "description": "since 1.8: of a garden wall between two levels, the lower ground along it, in the direction of line; line is then the upper ground, and height counts from the foot"},
           "closed": {"type": "boolean"},
           "length": {"type": "number", "description": "mm; of a gate its opening"},
           "height": {"$ref": "#/$defs/quantity"},
@@ -2502,6 +2532,22 @@
           "sigma": {"type": "number", "description": "place in plan, 1 sigma, mm"}, "state": {"$ref": "#/$defs/state"}, "props": {"$ref": "#/$defs/props"}, "determined": {"type": "boolean"}, "provenance": {"$ref": "#/$defs/provenance"}
         }
       }, "description": "trees, outbuildings and whatever stands on one point"},
+        "banks": {"type": "array", "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "type", "sigma", "state", "props", "determined", "provenance", "points", "top", "foot", "facets", "length"],
+        "properties": {
+          "id": {"$ref": "#/$defs/id"}, "name": {"anyOf": [{"type": "string"}, {"type": "null"}]}, "names": {"$ref": "#/$defs/names"}, "type": {"type": "string"},
+          "points": {"type": "array", "items": {"$ref": "#/$defs/id"}},
+          "top": {"type": "array", "items": {"$ref": "#/$defs/point3"}, "description": "the upper edge"},
+          "foot": {"type": "array", "items": {"$ref": "#/$defs/point3"}, "description": "the lower edge in the direction of top; empty when nobody recorded it"},
+          "facets": {"type": "array", "items": {"$ref": "#/$defs/ring3"}, "description": "the slope on the terrain"},
+          "length": {"type": "number", "description": "mm, of the top in plan"},
+          "height": {"$ref": "#/$defs/quantity", "description": "of the top above the foot halfway along; absent when the heights are not measured"},
+          "pitch_deg": {"type": "number", "description": "there; nothing is said about whether the bank holds"},
+          "sigma": {"type": "number", "description": "place in plan, 1 sigma, mm"}, "state": {"$ref": "#/$defs/state"}, "props": {"$ref": "#/$defs/props"}, "determined": {"type": "boolean"}, "provenance": {"$ref": "#/$defs/provenance"}
+        }
+      }, "description": "since 1.8: slopes between two levels; absent without any"},
         "trenches": {"type": "array", "items": {
         "type": "object",
         "additionalProperties": false,

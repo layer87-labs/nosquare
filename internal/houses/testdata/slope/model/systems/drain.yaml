@@ -1,0 +1,8 @@
+system: {id: "sys-drain", type: "plumb:rain_water", name: "Rain drain", medium: "rain water", source: "n-gully"}
+nodes:
+  - {id: "n-gully", type: "plumb:drain", name: "Yard drain", placement: {host: {point: "p-d1"}}, ports: [{id: "out", role: "out"}]}
+  - {id: "n-shaft", type: "plumb:inspection_chamber", name: "Inspection shaft", placement: {host: {point: "p-d2"}}, ports: [{id: "in", role: "in"}, {id: "out", role: "out"}]}
+  - {id: "n-street", type: "plumb:soakaway", name: "Street sewer", placement: {host: {point: "p-d3"}}, ports: [{id: "in", role: "in"}]}
+segments:
+  - {id: "g-drain", type: "plumb:pipe", from: "n-gully/out", to: "n-shaft/in", route: [], props: {core.size: [110]}}
+  - {id: "g-drain-2", type: "plumb:pipe", from: "n-shaft/out", to: "n-street/in", route: [], props: {core.size: [110]}}

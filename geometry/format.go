@@ -496,6 +496,7 @@ type Node struct {
 	Ports          []Port         `json:"ports"`
 	Surface        *HeatedSurface `json:"surface"`
 	Ground         *Ground        `json:"ground,omitempty"`   // outside: what is above and below
+	Cover          *Quantity      `json:"cover,omitempty"`    // of a shaft: height of its cover
 	Coverage       plane.Ring     `json:"coverage,omitempty"` // what a sprinkler waters
 	Sigma          float64        `json:"sigma"`
 	Props          map[string]any `json:"props"`

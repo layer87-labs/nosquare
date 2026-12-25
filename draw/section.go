@@ -702,6 +702,49 @@ func heightAt(pieces []side, s float64) (float64, bool) {
 // usualRoom is about the least height of a storey, mm.
 const usualRoom = 1800
 
+// beside is the height of the ground at the walls on both sides of the house, where it was measured and one height does not
+// tell it. A roof reaches further than the walls, and the ground out there is another one.
+func (v *section) beside() (ends [2]float64, ok bool) {
+	if !v.m.around || !v.m.g.Site.Terrain.AtHouse {
+		return ends, false
+	}
+	walls := v.interval(v.m.house())
+	if len(walls) == 0 {
+		return ends, false
+	}
+	from, to := math.Inf(1), math.Inf(-1)
+	for _, w := range walls {
+		from, to = min(from, w[0]), max(to, w[1])
+	}
+	var left, right *float64
+	for _, l := range v.profile(0) { // it ends at the walls and begins again behind them
+		a, b := l[0], l[1]
+		if a[0] < from-1 && b[0] >= from-touching {
+			left = new(float64)
+			*left = heightOn(a, b, min(from, b[0]))
+		}
+		if right == nil && b[0] > to+1 && a[0] <= to+touching {
+			right = new(float64)
+			*right = heightOn(a, b, max(to, a[0]))
+		}
+	}
+	if left == nil || right == nil || v.ground != nil && max(math.Abs(*left-*v.ground), math.Abs(*right-*v.ground)) <= unevenFrom {
+		return ends, false
+	}
+	return [2]float64{*left, *right}, true
+}
+
+// touching is how far the ground may end before a wall in a section and still count as the ground at it, mm.
+const touching = 5.0
+
+// heightOn is the height of a line in a view at a place along it.
+func heightOn(a, b p2, s float64) float64 {
+	if b[0]-a[0] < 1e-6 {
+		return a[1]
+	}
+	return a[1] + (b[1]-a[1])*(s-a[0])/(b[0]-a[0])
+}
+
 func (v *section) annotate() {
 	m := v.m
 	low, high := v.body.Bounds()
@@ -724,9 +767,15 @@ func (v *section) annotate() {
 	v.slopes()
 	v.flights()
 	// outside: levels on the right, chains on the left
-	v.levelMarks(x1+v.mm(8), v.heights(v.Scale <= 50))
+	outer, all := v.heights(v.Scale <= 50), v.heights(false)
+	ground, uneven := v.beside()
+	apart := uneven && math.Abs(ground[0]-ground[1]) >= unevenFrom
+	if uneven {
+		outer, all = v.groundMarks(outer, ground[1], ground[1]), v.groundMarks(all, ground[0], ground[1])
+	}
+	v.levelMarks(x1+v.mm(8), outer)
 	var marks []float64
-	for _, x := range v.heights(false) {
+	for _, x := range all {
 		marks = append(marks, x.z)
 	}
 	marks = levels(marks)
@@ -770,7 +819,12 @@ func (v *section) annotate() {
 	floors = levels(floors)
 	v.verticalChain(start, floors, edge)
 	if len(floors) > 2 {
-		v.verticalChain(start, []float64{floors[0], floors[len(floors)-1]}, edge-v.mm(8))
+		edge -= v.mm(8)
+		v.verticalChain(start, []float64{floors[0], floors[len(floors)-1]}, edge)
+	}
+	if apart { // each side has its own, so that nobody takes one for the other
+		text := v.m.t.word["terrain"] + " " + v.Numbers.level(ground[0], 10)
+		v.levelMark(edge-v.mm(12)-textWidth(text, v.mm(v.textHeight()), false), ground[0], text)
 	}
 }
 
@@ -1061,6 +1115,9 @@ func (m *Model) sectionDrawing(mark Marker, scale float64) *drawing {
 	d.blocks = append(d.blocks, m.keyPlan(&mark, nil, ""))
 	if v.ground == nil {
 		d.notes = append(d.notes, word["terrain_unknown"])
+	}
+	if v.toCome {
+		d.notes = append(d.notes, word["planned_surface_line"])
 	}
 	slices.Sort(v.notes)
 	d.notes = slices.Concat(d.notes, m.roofNotes(), slices.Compact(v.notes), m.notShown())

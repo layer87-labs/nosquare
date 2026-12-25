@@ -6,6 +6,25 @@ import (
 	"testing"
 )
 
+// Between the lawn and the lamp stands a wall: the depth of the line behind it counts from up there.
+func TestDigPageSaysThatAWallLiesInBetween(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	made := ada.api("POST", "/buildings?name=slope", archive(t, "terraced-house", slope(t)), "Content-Type", "application/zip")
+	if made.Status != http.StatusCreated {
+		t.Fatalf("%d %s", made.Status, made.Body)
+	}
+	base := "/buildings/" + field(t, made, "building") + "/dig?within=9&point="
+	const sentence = "the depth counts from the ground above the line, not from here"
+	if a := ada.get(base + "p-w2"); a.Status != http.StatusOK || strings.Contains(a.Body, sentence) {
+		t.Errorf("on the same level: %d", a.Status)
+	}
+	if a := ada.get(base + "p-t3"); a.Status != http.StatusOK || !strings.Contains(a.Body, sentence) {
+		t.Errorf("above the bank: %d", a.Status)
+	}
+}
+
 func TestDigPage(t *testing.T) {
 	i := start(t)
 	i.publish()

@@ -245,7 +245,7 @@ func TestAssumedDepthIsMarked(t *testing.T) {
 	power := gardenSheet(t, "outdoor", "", "outdoor-power", assume)
 	missing(t, "plan", writtenOn(power.Drawing), "E1: ~75", "E3: ~62")
 	water := gardenSheet(t, "outdoor", "", "outdoor-water", assume)
-	missing(t, "crossings", writtenOn(water.Paper), "~40", "~60")
+	missing(t, "crossings", writtenOn(water.Paper), "~71", "~60")
 	trench := gardenSheet(t, "outdoor", "", "outdoor-trenches", assume)
 	missing(t, "dimensions in the trench", values(dimensions(trench, "P-DIMS")), "~75", "~45", "30", "25")
 	if !slices.ContainsFunc(writtenOn(trench.Drawing), func(s string) bool { return strings.HasPrefix(s, "~75 ±") }) {

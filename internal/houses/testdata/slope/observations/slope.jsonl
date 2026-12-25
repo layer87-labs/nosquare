@@ -1,0 +1,66 @@
+{"id": "o-slope-001", "kind": "offset", "at": "p-s1", "chord": ["p-ground-x1", "p-ground-x2"], "along": -1600, "value": -7000, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-002", "kind": "level_transfer", "from": "p-s1", "to": "s-ground", "value": 660, "sigma": 15, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-003", "kind": "offset", "at": "p-s2", "chord": ["p-ground-x1", "p-ground-x2"], "along": 9400, "value": -7000, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-004", "kind": "level_transfer", "from": "p-s2", "to": "s-ground", "value": 700, "sigma": 15, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-005", "kind": "offset", "at": "p-s3", "chord": ["p-ground-x1", "p-ground-x2"], "along": 9400, "value": 27000, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-006", "kind": "level_transfer", "from": "p-s3", "to": "s-ground", "value": -3550, "sigma": 15, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-007", "kind": "offset", "at": "p-s4", "chord": ["p-ground-x1", "p-ground-x2"], "along": -1600, "value": 27000, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-008", "kind": "level_transfer", "from": "p-s4", "to": "s-ground", "value": -3600, "sigma": 15, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-009", "kind": "offset", "at": "p-e1", "chord": ["p-ground-x1", "p-ground-x2"], "along": 5700, "value": -7000, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-010", "kind": "level_transfer", "from": "p-e1", "to": "s-ground", "value": 620, "sigma": 15, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-011", "kind": "offset", "at": "p-e2", "chord": ["p-ground-x1", "p-ground-x2"], "along": 8900, "value": -7000, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-012", "kind": "level_transfer", "from": "p-e2", "to": "s-ground", "value": 640, "sigma": 15, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-013", "kind": "offset", "at": "p-e3", "chord": ["p-ground-x1", "p-ground-x2"], "along": 8900, "value": 3500, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-014", "kind": "level_transfer", "from": "p-e3", "to": "s-ground", "value": 200, "sigma": 15, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-015", "kind": "offset", "at": "p-e4", "chord": ["p-ground-x1", "p-ground-x2"], "along": 5700, "value": 3500, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-016", "kind": "level_transfer", "from": "p-e4", "to": "s-ground", "value": 180, "sigma": 15, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-017", "kind": "offset", "at": "p-m1", "chord": ["p-ground-x1", "p-ground-x2"], "along": -1600, "value": 17400, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-018", "kind": "level_transfer", "from": "p-m1", "to": "s-ground", "value": 140, "sigma": 15, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-019", "kind": "offset", "at": "p-m2", "chord": ["p-ground-x1", "p-ground-x2"], "along": 9400, "value": 17400, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-020", "kind": "level_transfer", "from": "p-m2", "to": "s-ground", "value": 160, "sigma": 15, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-021", "kind": "offset", "at": "p-m3", "chord": ["p-ground-x1", "p-ground-x2"], "along": 9400, "value": 17650, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-022", "kind": "level_transfer", "from": "p-m3", "to": "s-ground", "value": -800, "sigma": 15, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-023", "kind": "offset", "at": "p-m4", "chord": ["p-ground-x1", "p-ground-x2"], "along": -1600, "value": 17650, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-024", "kind": "level_transfer", "from": "p-m4", "to": "s-ground", "value": -820, "sigma": 15, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-025", "kind": "offset", "at": "p-b1", "chord": ["p-ground-x1", "p-ground-x2"], "along": -1600, "value": 21500, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-026", "kind": "level_transfer", "from": "p-b1", "to": "s-ground", "value": -860, "sigma": 15, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-027", "kind": "offset", "at": "p-b2", "chord": ["p-ground-x1", "p-ground-x2"], "along": 9400, "value": 21500, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-028", "kind": "level_transfer", "from": "p-b2", "to": "s-ground", "value": -840, "sigma": 15, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-029", "kind": "offset", "at": "p-b3", "chord": ["p-ground-x1", "p-ground-x2"], "along": 9400, "value": 24200, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-030", "kind": "level_transfer", "from": "p-b3", "to": "s-ground", "value": -3500, "sigma": 15, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-031", "kind": "offset", "at": "p-b4", "chord": ["p-ground-x1", "p-ground-x2"], "along": -1600, "value": 24200, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-032", "kind": "level_transfer", "from": "p-b4", "to": "s-ground", "value": -3540, "sigma": 15, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-033", "kind": "offset", "at": "p-t1", "chord": ["p-ground-x1", "p-ground-x2"], "along": 3000, "value": 21500, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-034", "kind": "level_transfer", "from": "p-t1", "to": "s-ground", "value": -850, "sigma": 15, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-035", "kind": "offset", "at": "p-t2", "chord": ["p-ground-x1", "p-ground-x2"], "along": 4200, "value": 21500, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-036", "kind": "level_transfer", "from": "p-t2", "to": "s-ground", "value": -850, "sigma": 15, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-037", "kind": "offset", "at": "p-t3", "chord": ["p-ground-x1", "p-ground-x2"], "along": 4200, "value": 24200, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-038", "kind": "level_transfer", "from": "p-t3", "to": "s-ground", "value": -3520, "sigma": 15, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-039", "kind": "offset", "at": "p-t4", "chord": ["p-ground-x1", "p-ground-x2"], "along": 3000, "value": 24200, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-040", "kind": "level_transfer", "from": "p-t4", "to": "s-ground", "value": -3520, "sigma": 15, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-041", "kind": "offset", "at": "p-r1", "chord": ["p-ground-x1", "p-ground-x2"], "along": 0, "value": 11200, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-042", "kind": "offset", "at": "p-r2", "chord": ["p-ground-x1", "p-ground-x2"], "along": 8000, "value": 11200, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-043", "kind": "offset", "at": "p-r3", "chord": ["p-ground-x1", "p-ground-x2"], "along": 8000, "value": 17200, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-044", "kind": "offset", "at": "p-r4", "chord": ["p-ground-x1", "p-ground-x2"], "along": 0, "value": 17200, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-045", "kind": "offset", "at": "p-d1", "chord": ["p-ground-x1", "p-ground-x2"], "along": 6400, "value": 2500, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-046", "kind": "offset", "at": "p-d2", "chord": ["p-ground-x1", "p-ground-x2"], "along": 6600, "value": -2000, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-047", "kind": "offset", "at": "p-d3", "chord": ["p-ground-x1", "p-ground-x2"], "along": 6800, "value": -6800, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-048", "kind": "offset", "at": "p-c1", "chord": ["p-ground-x1", "p-ground-x2"], "along": 7600, "value": 3000, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-049", "kind": "offset", "at": "p-c2", "chord": ["p-ground-x1", "p-ground-x2"], "along": 7700, "value": -6800, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-050", "kind": "offset", "at": "p-w1", "chord": ["p-ground-x1", "p-ground-x2"], "along": 7000, "value": 15000, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-051", "kind": "offset", "at": "p-w2", "chord": ["p-ground-x1", "p-ground-x2"], "along": 7000, "value": 20000, "sigma": 20, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-052", "kind": "level_transfer", "from": "p-ground-x1", "to": "s-ground", "value": 550, "sigma": 15, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-053", "kind": "level_transfer", "from": "p-ground-x2", "to": "s-ground", "value": 500, "sigma": 15, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-054", "kind": "level_transfer", "from": "p-ground-x3", "to": "s-ground", "value": 120, "sigma": 15, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-055", "kind": "level_transfer", "from": "p-ground-x4", "to": "s-ground", "value": 100, "sigma": 15, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-056", "kind": "dimension", "target": "e-wall", "param": "height", "value": 960, "sigma": 30, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-057", "kind": "dimension", "target": "e-wall", "param": "width", "value": 240, "sigma": 10, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-058", "kind": "dimension", "target": "e-trench", "param": "width", "value": 500, "sigma": 30, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-059", "kind": "dimension", "target": "g-drain/p-d1", "param": "depth", "value": 620, "sigma": 30, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-060", "kind": "dimension", "target": "g-drain/p-d2", "param": "depth", "value": 690, "sigma": 30, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-061", "kind": "dimension", "target": "g-drain-2/p-d2", "param": "depth", "value": 700, "sigma": 30, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-062", "kind": "dimension", "target": "g-drain-2/p-d3", "param": "depth", "value": 800, "sigma": 30, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-063", "kind": "dimension", "target": "g-cable/p-c1", "param": "depth", "value": 600, "sigma": 50, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-064", "kind": "dimension", "target": "g-cable/p-c2", "param": "depth", "value": 650, "sigma": 50, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-065", "kind": "dimension", "target": "g-garden/p-w1", "param": "depth", "value": 600, "sigma": 50, "source": "survey", "time": "2026-12-24"}
+{"id": "o-slope-066", "kind": "dimension", "target": "g-garden/p-w2", "param": "depth", "value": 600, "sigma": 50, "source": "survey", "time": "2026-12-24"}
