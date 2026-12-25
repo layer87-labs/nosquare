@@ -131,6 +131,8 @@ go test ./...
 | `release` | a dated version on top of the changelog on `main` | `ci`, then programs, image and chart with signatures, at last the release with its tag |
 | `benchmark` | by hand | the numbers of the accuracy study |
 
+The tests with the race detector take longest, so `ci` divides them: `race` by packages, `server` by the first letter of a test, each part with a database of its own. What nobody has assigned belongs to the last part. When one part takes much longer than the others, move packages or letters in `ci.yml`; `workflow_test.go` fails when a test of the server would run in no part or in two.
+
 ### What happens without a person
 
 The decisions are in `internal/cmd/upkeep`, a program without dependencies that always runs from `main`. No workflow with the right to write ever checks out or runs a pull request.

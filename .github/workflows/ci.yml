@@ -157,15 +157,29 @@ jobs:
       - shell: bash # with pipefail
         run: |
           go list ./... | grep -v /internal/server | $PICK '/(advice|arrange|draw|internal/cli)$' > "$RUNNER_TEMP/packages"
-          test -s "$RUNNER_TEMP/packages" && cat "$RUNNER_TEMP/packages"
+          cat "$RUNNER_TEMP/packages"
           go test -race -timeout 25m $(cat "$RUNNER_TEMP/packages")
         env:
           CGO_ENABLED: 1
           PICK: ${{ matrix.pick }}
 
+  # Most tests start a whole server, compute houses in processes of their own and wait for them, one after the other. So
+  # three runners share them by the first letter, each with a database of its own. The last part takes whatever the
+  # others leave; workflow_test.go looks that every test runs in exactly one.
   server:
     needs: scope
     if: needs.scope.outputs.everything == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: 1
+            pick: -run ^Test[A-K]
+          - part: 2
+            pick: -run ^Test[L-RVW]
+          - part: 3
+            pick: -skip ^Test[A-RVW]
+    name: server ${{ matrix.part }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     services:
@@ -184,9 +198,10 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - run: go test -race -timeout 20m ./internal/server/...
+      - run: go test -race -timeout 20m $PICK ./internal/server/...
         env:
           CGO_ENABLED: 1
+          PICK: ${{ matrix.pick }}
 
   # Several targets share a runner, each with its full time.
   fuzz:
