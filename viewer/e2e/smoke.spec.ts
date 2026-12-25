@@ -322,6 +322,23 @@ test('a building with one room opens with a look into it, one tap makes the wall
   await context.close();
 });
 
+test('on an upright tablet the card leaves the buttons of the room free, and a long name its cross', async ({ page }) => {
+  await page.route('**/buildings/detached-house.json', async (route) => {
+    const geo = (await (await route.fetch()).json()) as Geometry;
+    const room = geo.rooms.find((r) => r.id === 'r-kitchen')!;
+    room.name = 'Large combined kitchen, dining and living room with a view of the garden';
+    delete room.names;
+    await route.fulfill({ json: geo });
+  });
+  for (const width of [390, 768, 1000]) {
+    await page.setViewportSize({ width, height: 1024 });
+    await open(page, `/?building=detached-house&lang=en#room=r-kitchen${width > 390 ? '&sel=e-table-1' : ''}`);
+    await page.getByRole('button', { name: 'Walls in front' }).click({ trial: true, timeout: 5000 }); // fails when something covers it
+    const crumb = page.getByRole('button', { name: /Large combined kitchen/ }).first();
+    expect((await crumb.locator('svg').boundingBox())!.width).toBe(14);
+  }
+});
+
 test('the ring around the 3D view comes with the keyboard, not with a tap', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
   const page = await context.newPage();

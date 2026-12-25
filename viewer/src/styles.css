@@ -93,6 +93,7 @@ a.btn { color: inherit; text-decoration: none; }
 .dark .crumb { color: #0b1220; }
 .focus { display: flex; align-items: center; gap: 8px; max-width: 100%; }
 .focus .crumb { min-width: 0; }
+.crumb svg { flex: none; }
 .focus .chip { padding-left: 8px; }
 .open-full { display: grid; place-items: center; width: 38px; height: 38px; color: var(--muted); }
 
@@ -230,6 +231,13 @@ input[type=checkbox] { accent-color: var(--active); width: 15px; height: 15px; m
   .search-btn span, .search-btn kbd { display: none; }
 }
 @container (max-width: 1000px) { .north { bottom: 84px; } }
+/* On an upright tablet the card starts below what stands above the view, or it would cover the buttons of the room. */
+@media (min-height: 700px) {
+  @container (min-width: 761px) and (max-width: 1000px) {
+    .root:not(.embed):has(.focus:not([hidden])) .detail { top: 184px; max-height: calc(100% - 196px); }
+    .focus .crumb span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
+}
 @container (max-width: 760px) {
   .top { inset: 8px 8px auto; grid-template-columns: minmax(0, 1fr) auto; row-gap: 8px; }
   .embed .top { grid-template-columns: auto 1fr; }
