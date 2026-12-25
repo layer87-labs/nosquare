@@ -696,7 +696,7 @@ surface, also where that is the same room. Where nobody measured the place, the 
 name the line in a warning, and so do the sheets of the rooms on the other side of that wall. A line high up is shown in the storey above too. When the height
 of one of the two storeys is missing, nobody can tell whether it runs there: the sheets of the rooms at that place, the
 floor plan and the list of found lines say so. High up is more than 2.5 m above the floor or above the ceiling; in a room
-with 4 m of clear height or more also a line whose height nobody has recorded. The plans of lines and
+with 3 m of clear height or more also a line whose height nobody has recorded. The plans of lines and
 devices draw no found lines; they name them and point to the floor plan.
 
 On the measuring sheet each room has an optional row for one: kind, wall (two corner numbers, the distance counts from the

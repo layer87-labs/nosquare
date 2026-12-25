@@ -213,7 +213,7 @@ func overlay(language string, b *building.Building, g *geometry.Result) (result 
 
 const (
 	highUp    = 2500.0 // mm above the floor; from here on a line may be at the height of the next storey
-	highRoom  = 4000.0 // mm of clear height; a room as high as this goes through more than one storey
+	highRoom  = 3000.0 // mm of clear height; a room as high as this may reach the next storey
 	nearRoom  = 500.0  // mm in plan from a room: what lies there may be in its walls
 	lineSteps = 250.0  // mm between the places at which a piece of a line is looked at
 )

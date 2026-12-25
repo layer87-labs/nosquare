@@ -605,6 +605,8 @@ func TestALineInAHighHallWhenAHeightIsMissing(t *testing.T) {
 		"high":                       {5300, &high, true},
 		"higher":                     {5300, &higher, true},
 		"nobody knows":               {5300, nil, true},
+		"nobody knows, 3 m":          {3000, nil, true},
+		"nobody knows, 3.5 m":        {3500, nil, true},
 		"nobody knows, a usual room": {2500, nil, false},
 		"above the ceiling":          {2500, &high, true},
 	} {
