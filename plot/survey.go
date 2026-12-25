@@ -1,7 +1,6 @@
 package plot
 
 import (
-	"maps"
 	"slices"
 	"strings"
 
@@ -62,8 +61,7 @@ func Points(b *building.Building, r *geometry.Result) []Survey {
 			}
 		}
 	}
-	held := standing(b.Plot)
-	two := twoPlaces(b.Plot, r.Report.Skipped, held)
+	two, held := twoPlaces(b.Plot, r.Report.Skipped), standing(b.Plot)
 	var out []Survey
 	for _, p := range b.Plot.Points {
 		s := Survey{ID: p.ID, Name: places.Label(p.ID), Level: levels[p.ID], Line: lines[p.ID], Depth: depths[p.ID], From: []string{}}
@@ -137,9 +135,8 @@ func conditionsOf(o *observation.Observation) int {
 	return 0
 }
 
-// twoPlaces are the points for which two places fit, and those that have no place without such a point, also when somebody
-// has estimated one.
-func twoPlaces(p *building.Plot, skipped []geometry.Skipped, held map[string]bool) map[string]bool {
+// twoPlaces are the points for which two places fit, and those that have no place without such a point.
+func twoPlaces(p *building.Plot, skipped []geometry.Skipped) map[string]bool {
 	two := map[string]bool{}
 	for _, s := range skipped {
 		if s.Rule == "plot_point_ambiguous" {
@@ -149,13 +146,11 @@ func twoPlaces(p *building.Plot, skipped []geometry.Skipped, held map[string]boo
 	if len(two) == 0 {
 		return two
 	}
-	fits, clear := maps.Clone(two), func(id string) bool { return !two[id] }
-	sure := reached(p, clear, func(*observation.Observation) bool { return true })
-	measured := reached(p, clear, func(o *observation.Observation) bool { return !guessedAt(o) })
+	sure := reached(p, func(id string) bool { return !two[id] }, func(*observation.Observation) bool { return true })
 	for _, x := range p.Points {
-		fits[x.ID] = two[x.ID] || !sure[x.ID] || held[x.ID] && !measured[x.ID]
+		two[x.ID] = !sure[x.ID]
 	}
-	return fits
+	return two
 }
 
 // standing are the points that have a place without anything that was estimated.

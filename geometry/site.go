@@ -278,13 +278,9 @@ func (w *work) siteTerrain(out *Site, house plane.Shape) {
 	}
 	ends := map[end]bool{} // of the tops and feet of garden walls, at the edge
 	if stepped {
-		unsure := 0.0 // how far the edge may be off, where it was only guessed
-		if out.Boundary != nil && !out.Boundary.Determined {
-			unsure = out.Boundary.Sigma
-		}
 		for _, s := range p.steps {
 			for k, line := range [][]Point3{s.top, s.foot} {
-				pieces := edge.within(line, unsure)
+				pieces := edge.within(line)
 				for _, piece := range append(slices.Clone(pieces), line) { // one along the edge has no pieces
 					for _, q := range []Point3{piece[0], piece[len(piece)-1]} {
 						if on, away := ring.Nearest(q.Plan()); s.high && s.upright && away < onBoundary {

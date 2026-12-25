@@ -12,7 +12,6 @@ import (
 const (
 	onBoundary   = 10.0   // mm: a point this close to the edge of the plot lies on it
 	reachesUntil = 300.0  // a wall or bank that ends this close to the edge of the plot goes on up to it
-	reachesGuess = 3000.0 // the same along its own direction where the edge is only guessed, at most
 	beyond       = 1000.0 // the ground goes on this far around what has a place, while the boundary is not known
 	faceRun      = 1.0    // in plan of the face of a wall in the strip: a surface has one height at every place
 	leastStep    = 10.0   // in plan between the top and the foot, less has no slope
@@ -256,23 +255,11 @@ func apartBy(ring plane.Ring, distance float64, needed func(Point2) bool) plane.
 }
 
 // within cuts a line to the plot. Ends close to the edge reach it, and every place on the edge becomes a part of it.
-// Where the edge is known to unsure only, an end that is no further from it goes straight on to it: nobody can say that it
-// ends before.
-func (r *rim) within(line []Point3, unsure float64) [][]Point3 {
+func (r *rim) within(line []Point3) [][]Point3 {
 	ring := plane.PlanRing(*r)
 	line = slices.Clone(line)
 	for _, end := range []int{len(line) - 1, 0} { // the first end last: what is put in front of it moves the other
-		on, away := ring.Nearest(line[end].Plan())
-		if away >= reachesUntil && len(line) > 1 {
-			before := line[1]
-			if end > 0 {
-				before = line[end-1]
-			}
-			if q, ok := ahead(ring, before.Plan(), line[end].Plan(), min(unsure, reachesGuess)); ok {
-				on, away = q, onBoundary
-			}
-		}
-		if away >= onBoundary && away < reachesUntil && ring.Contains(line[end].Plan()) {
+		if on, away := ring.Nearest(line[end].Plan()); away >= onBoundary && away < reachesUntil && ring.Contains(line[end].Plan()) {
 			if q := on.At(line[end][2]); end == 0 {
 				line = slices.Insert(line, 0, q)
 			} else {
@@ -327,23 +314,6 @@ func (r *rim) within(line []Point3, unsure float64) [][]Point3 {
 		}
 	}
 	return pieces
-}
-
-// ahead is the first place of a ring on the way from b on, away from a, if it is not further than reach.
-func ahead(ring plane.Ring, a, b Point2, reach float64) (at Point2, ok bool) {
-	u := plane.Unit(a, b)
-	for k, p := range ring {
-		side := ring[(k+1)%len(ring)].Sub(p)
-		turn := u.Cross(side)
-		if math.Abs(turn) < 1e-9 {
-			continue
-		}
-		t, f := p.Sub(b).Cross(side)/turn, p.Sub(b).Cross(u)/turn
-		if t > 0 && t <= reach && f >= 0 && f <= 1 {
-			at, ok, reach = b.Add(t, u), true, t
-		}
-	}
-	return at, ok
 }
 
 // overStep reports whether the way between two places passes the top or the foot of a wall or bank, so that the depth

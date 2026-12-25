@@ -137,6 +137,99 @@ func loci(id string, on []string, rows []*observation.Observation, placed map[st
 	return found
 }
 
+// guess finds the most likely place of a point and tells whether another one is as good.
+func (w *work) guess(on []string, loci []locus, placed map[string]Point2) (at Point2, ambiguous, ok bool) {
+	type candidate struct {
+		at     Point2
+		misfit float64
+		house  bool
+	}
+	var all []candidate
+	add := func(p Point2) {
+		c := candidate{at: p}
+		for _, l := range loci {
+			c.misfit += l.misfit(p)
+		}
+		if len(on) == 2 && placed != nil { // between the two, not beyond them
+			a, b := placed[on[0]], placed[on[1]]
+			if along := p.Sub(a).Dot(plane.Unit(a, b)); along < -samePlace || along > plane.Dist(a, b)+samePlace {
+				c.misfit += unlikely
+			}
+		}
+		c.house = w.insideHouse(p)
+		all = append(all, c)
+	}
+	best := slices.SortedStableFunc(slices.Values(loci), func(a, b locus) int { return cmp.Compare(a.sigma, b.sigma) })
+	best = best[:min(len(best), startFrom)]
+	for i, l := range best {
+		if l.kind == solve.Coordinate {
+			add(l.centre)
+		}
+		for _, o := range best[:i] {
+			for _, p := range o.meet(l) {
+				add(p)
+			}
+		}
+	}
+	if len(all) == 0 {
+		return Point2{}, false, false
+	}
+	slices.SortStableFunc(all, func(a, b candidate) int {
+		if fits := cmp.Compare(btoi(a.misfit >= unlikely), btoi(b.misfit >= unlikely)); fits != 0 {
+			return fits
+		}
+		if a.misfit < unlikely { // both possible: the one in the garden
+			if place := cmp.Compare(btoi(a.house), btoi(b.house)); place != 0 {
+				return place
+			}
+		}
+		return cmp.Or(cmp.Compare(r1(a.misfit), r1(b.misfit)), a.at.Round().Compare(b.at.Round()))
+	})
+	first := all[0]
+	for _, c := range all[1:] {
+		if plane.Dist(c.at, first.at) > samePlace && c.misfit < unlikely && !c.house && c.misfit < first.misfit+9 {
+			return first.at, true, true
+		}
+	}
+	return first.at, false, true
+}
+
+// onlyGuessTells reports whether two places fit what was measured of a point, and nothing but an estimate picks one of them.
+// Two places that a measurement cannot tell apart are one.
+func (w *work) onlyGuessTells(x *building.Point, rows []*observation.Observation, placed map[string]Point2) bool {
+	measured := slices.DeleteFunc(slices.Clone(rows), func(o *observation.Observation) bool { return o.Source == "assumption" })
+	if len(measured) == len(rows) {
+		return false
+	}
+	found := loci(x.ID, x.On, measured, placed)
+	one, ambiguous, _ := w.guess(x.On, found, placed)
+	if !ambiguous {
+		return false
+	}
+	var other Point2
+	for i, l := range found {
+		for _, o := range found[:i] {
+			for _, p := range o.meet(l) {
+				if plane.Dist(p, one) > plane.Dist(other, one) || other == (Point2{}) {
+					other = p
+				}
+			}
+		}
+	}
+	between, here := one.Add(plane.Dist(one, other)/2, plane.Unit(one, other)), 0.0
+	for _, l := range found {
+		here += l.misfit(between) - l.misfit(one)
+	}
+	return here > 1
+}
+
+func btoi(v bool) int {
+	if v {
+		return 1
+	}
+	return 0
+}
+
 func (w *work) insideHouse(p Point2) bool {
 	for _, s := range w.b.Storeys {
 		for _, ring := range w.outlines[s.ID] {
@@ -154,15 +247,45 @@ func (w *work) sitePoints() error {
 		return nil
 	}
 	p := &plot{Plot: w.b.Plot, plan: solve.NewSolution(), terrain: map[string]float64{}, sigmas: map[string]float64{}, levels: map[string]Provenance{}}
-	h := w.placePlot(p.Plot)
-	placed, guessed, uncertain := h.placed, h.starts, h.uncertain
+	placed := maps.Clone(w.xy)
+	todo := slices.Clone(p.Points)
+	guessed := map[string]Point2{}
+	about := map[string][]*observation.Observation{}
+	for _, o := range p.Observations {
+		for _, id := range slices.Compact(slices.Sorted(slices.Values(o.Mentioned()))) {
+			about[id] = append(about[id], o)
+		}
+	}
+	var uncertain []string // one of two places, or measured from such a point
+	for _, allowTwo := range []bool{false, true} {
+		for progress := true; progress; {
+			progress = false
+			todo = slices.DeleteFunc(todo, func(x *building.Point) bool {
+				if w.ctx.Err() != nil {
+					return false
+				}
+				at, ambiguous, ok := w.guess(x.On, loci(x.ID, x.On, about[x.ID], placed), placed)
+				if ok && !ambiguous {
+					ambiguous = w.onlyGuessTells(x, about[x.ID], placed)
+				}
+				if !ok || ambiguous && !allowTwo {
+					return false
+				}
+				if ambiguous {
+					w.skip(x.ID, "plot_point_ambiguous", x.ID)
+				}
+				if allowTwo { // from what is certain it had no place
+					uncertain = append(uncertain, x.ID)
+				}
+				placed[x.ID], guessed[x.ID], progress = at, at, true
+				return true
+			})
+		}
+	}
 	if err := w.ctx.Err(); err != nil {
 		return err
 	}
-	for _, id := range h.two {
-		w.skip(id, "plot_point_ambiguous", id)
-	}
-	for _, x := range h.todo {
+	for _, x := range todo {
 		w.skip(x.ID, "plot_point_unplaced", x.ID)
 	}
 	problem := &solve.Problem{Origin: w.b.Info.Datum.Point, XAxis: w.b.Info.Datum.XAxisTo}
@@ -200,7 +323,7 @@ func (w *work) sitePoints() error {
 		if problemFound != nil {
 			w.skipped = append(w.skipped, *problemFound)
 		}
-		if e == nil || !use(e.Points...) || h.refuted(o) {
+		if e == nil || !use(e.Points...) {
 			continue
 		}
 		equations = append(equations, *e)

@@ -540,33 +540,6 @@ func TestBothEndsOfAFootReachTheBoundary(t *testing.T) {
 	}
 }
 
-// Where the boundary is only guessed, a bank that stops a metre or two before it does not end there: the ground beside it
-// would be a steep wedge that nobody has measured.
-func TestABankGoesOnToAGuessedBoundary(t *testing.T) {
-	points := ""
-	var rows []houses.Row
-	for i, p := range []spot{
-		{"p-a", -4500, -4000, -150}, {"p-b", 9000, -4000, -150}, {"p-c", 9000, 24000, 2350}, {"p-d", -4500, 24000, 2350},
-		{"p-foot-1", -3000, 18000, -150}, {"p-foot-2", 7500, 18000, -150}, {"p-top-1", -3000, 22500, 2350}, {"p-top-2", 7500, 22500, 2350},
-	} {
-		points += "  - {id: \"" + p.id + "\", kind: \"site\"}\n"
-		row := houses.Row{"kind": "coordinate", "at": p.id, "value": []float64{p.x, p.y}, "sigma": 20}
-		if i < 4 {
-			row["sigma"], row["source"] = 2800, "assumption"
-		}
-		if rows = append(rows, row); i > 3 {
-			rows = append(rows, houses.Row{"kind": "level_transfer", "from": "s-ground", "to": p.id, "value": p.z})
-		}
-	}
-	h := garden(t, points, `  - {id: "e-step", type: "site:bank", line: [p-top-1, p-top-2], foot: [p-foot-1, p-foot-2]}`+"\n", rows...)
-	h.Edit(plotFile, `{id: "plot-1"}`, `{id: "plot-1", boundary: [p-a, p-b, p-c, p-d]}`)
-	_, r := h.Derive()
-	for _, x := range []float64{-4400, 8900} {
-		near(t, "level before the bank", ground(r.Geometry, x, 17500), -150, 5)
-		near(t, "half way up", ground(r.Geometry, x, 20250), 1100, 20)
-	}
-}
-
 func TestTheStripFollowsADriveAndAHeightOnTheEdge(t *testing.T) {
 	g := withoutBoundary(t, `  - {id: "e-drive", type: "site:driveway", outline: [p-street-1, p-street-2, p-gate-2, p-gate-1]}`+"\n",
 		spot{"p-street-1", -4000, -9000, -1100}, spot{"p-street-2", -500, -9000, -1100},
