@@ -79,7 +79,8 @@ func TestAContradictionStaysTheSameWhateverIsRepeatedFirst(t *testing.T) {
 		}
 	}
 	before := slices.Clone(found)
-	before[i].ID = other
+	before[i].ID, before[i].Objects = other, slices.Clone(found[i].Objects)
+	slices.Reverse(before[i].Objects)
 	if c := compareFindings(before, found); other == found[i].ID || len(c.Opened) > 0 || len(c.Closed) > 0 {
 		t.Errorf("%s and %s: %+v", other, found[i].ID, c)
 	}

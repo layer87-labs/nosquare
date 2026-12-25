@@ -367,15 +367,10 @@ func TestAWallWhosePartsCannotBeToldApartIsNamed(t *testing.T) {
 			t.Errorf("%q, want %q", got, want)
 		}
 	}
-	for _, first := range f.Objects {
-		id := "f-" + strings.ReplaceAll(f.Rule, "_", "-") + "-" + first
-		for _, s := range r.Report.Conflicts[0].Suspects {
-			if s.ID != first {
-				id += "-" + s.ID
-			}
-		}
-		if !f.Is(id) {
-			t.Errorf("%s is not %s", id, f.ID)
+	for _, order := range [][]int{{1, 0, 2, 3, 4}, {0, 3, 2, 1, 4}, {4, 3, 2, 1, 0}} {
+		id := "f-measurement-conflict"
+		for _, k := range order {
+			id += "-" + f.Objects[k]
 		}
 		b.Entries = []building.Entry{{ID: "td-1", State: "open", Finding: id}}
 		if items := todo.Of(b, r, found, todo.Filter{}, "en"); items[0].Now != "open" {
@@ -383,6 +378,124 @@ func TestAWallWhosePartsCannotBeToldApartIsNamed(t *testing.T) {
 		}
 		if _, err := todo.Take(b, found, f.ID, "en"); err == nil {
 			t.Errorf("%s is on the list twice", id)
+		}
+	}
+}
+
+// state is a house with the entries of its list, as they count now.
+func state(t *testing.T, h *houses.House, entries []building.Entry) (*building.Building, []check.Finding, []todo.Item) {
+	t.Helper()
+	b, r := h.Derive()
+	b.Entries = entries
+	found, err := check.Run(t.Context(), b, r, r.Geometry.InputHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b, found, todo.Of(b, r, found, todo.Filter{}, "en")
+}
+
+// again replaces a row of the terraced house by one that is off by so many mm.
+func again(h *houses.House, id string, off float64) {
+	b, _ := h.Derive()
+	for _, o := range b.Observations {
+		if o.ID == id {
+			h.Add(houses.Row{"kind": "distance", "from": o.From, "to": o.To, "value": o.Value[0] + off, "instrument": "laser", "supersedes": id})
+			return
+		}
+	}
+	panic("no row " + id)
+}
+
+// In which order the values of a contradiction are named depends on everything else in the house. One was measured wrong in
+// the parlour and one in the bathroom; when the bathroom is right again, the entry about the parlour is still open.
+func TestAnEntryStaysOpenWhenAnotherRoomIsCorrected(t *testing.T) {
+	h := houses.Example(t, "terraced-house")
+	again(h, "o-2026-01-10-a-0433", 45)
+	again(h, "o-2026-01-10-a-0574", 1000)
+	conflict := func(found []check.Finding) *check.Finding {
+		i := slices.IndexFunc(found, func(f check.Finding) bool {
+			return f.Rule == "measurement_conflict" && slices.Contains(f.Objects, "o-test-1")
+		})
+		if i < 0 {
+			t.Fatal("no contradiction in the parlour")
+		}
+		return &found[i]
+	}
+	b, found, _ := state(t, h, nil)
+	before := conflict(found)
+	entry, err := todo.Take(b, found, before.ID, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry.ID = "td-1"
+	entries := []building.Entry{entry}
+	again(h, "o-test-2", -1000)
+	b, found, items := state(t, h, entries)
+	after := conflict(found)
+	if after.ID == before.ID || !after.Same(before) {
+		t.Fatalf("this is no example of it: %s and %s", before.ID, after.ID)
+	}
+	if items[0].Now != "open" {
+		t.Errorf("the entry counts as %s", items[0].Now)
+	}
+	if _, err := todo.Take(b, found, after.ID, "en"); err == nil {
+		t.Error("it is on the list twice")
+	}
+
+	// one of the others is measured again with the same result, which gives it another id
+	again(h, "o-2026-01-10-a-0432", 0)
+	b, found, items = state(t, h, entries)
+	if repeated := conflict(found); !slices.Contains(repeated.Objects, "o-test-4") || items[0].Now != "open" {
+		t.Errorf("%v, the entry counts as %s", repeated.Objects, items[0].Now)
+	}
+	if _, err := todo.Take(b, found, conflict(found).ID, "en"); err == nil {
+		t.Error("it is on the list twice")
+	}
+
+	// and another one, by hand with a tape: a millimetre more is the same result
+	again(h, "o-2026-01-10-a-0431", 1)
+	if _, found, items = state(t, h, entries); conflict(found) == nil || items[0].Now != "open" {
+		t.Errorf("%v, the entry counts as %s", conflict(found).Objects, items[0].Now)
+	}
+
+	again(h, "o-test-1", -45)
+	if _, _, items = state(t, h, entries); items[0].Now != "cleared" {
+		t.Errorf("nothing contradicts any more, and the entry counts as %s", items[0].Now)
+	}
+}
+
+// Which of several contradictions an old id means is never guessed.
+func TestTies(t *testing.T) {
+	b := &building.Building{Sessions: make([]building.Session, 1)}
+	for _, id := range []string{"o-a", "o-a-1", "o-b", "o-c", "o-d", "o-e", "o-f"} {
+		b.Sessions[0].Rows = append(b.Sessions[0].Rows, &observation.Observation{ID: id})
+	}
+	finding := func(rule string, status check.Status, objects ...string) check.Finding {
+		return check.Finding{ID: "f-" + strings.ReplaceAll(rule, "_", "-") + "-" + strings.Join(objects, "-"), Rule: rule, Objects: objects, Status: status}
+	}
+	const conflict, doubtful = "measurement_conflict", "measurement_doubtful"
+	one := finding(conflict, check.Open, "o-a", "o-b", "o-c")
+	for _, c := range []struct {
+		id    string
+		found []check.Finding
+		want  int
+	}{
+		{"f-measurement-conflict-o-a-o-b-o-c", []check.Finding{one}, 0},
+		{"f-measurement-conflict-o-c-o-a-o-b", []check.Finding{one}, 0},
+		{"f-measurement-conflict-o-c-o-a", []check.Finding{one}, 0},
+		{"f-measurement-conflict-o-d-o-c-o-b-o-a", []check.Finding{one}, 0},
+		{"f-measurement-conflict-o-a", []check.Finding{one}, -1},            // one value in common is too little
+		{"f-measurement-conflict-o-a-o-b-o-d", []check.Finding{one}, -1},    // neither holds the other
+		{"f-measurement-conflict-o-a-1-o-b-o-c", []check.Finding{one}, -1},  // o-a-1 is not o-a
+		{"f-measurement-conflict-o-a-o-b-o-gone", []check.Finding{one}, -1}, // there is no such value
+		{"f-measurement-doubtful-o-c-o-a-o-b", []check.Finding{one}, -1},    // another rule
+		{"f-angle-not-right-o-c-o-a-o-b", []check.Finding{one}, -1},
+		{"f-measurement-doubtful-o-c-o-b", []check.Finding{one, finding(doubtful, check.Open, "o-b", "o-c")}, 1},
+		{"f-measurement-conflict-o-a-o-b", []check.Finding{one, finding(conflict, check.Open, "o-b", "o-a", "o-d")}, -1}, // two could be meant
+		{"f-measurement-conflict-o-b-o-a", []check.Finding{one, finding(conflict, check.Open, "o-a", "o-b")}, 1},         // the very same set comes first
+	} {
+		if got := check.Ties(b, c.found)(c.id); got != c.want {
+			t.Errorf("%s: %d, want %d", c.id, got, c.want)
 		}
 	}
 }
