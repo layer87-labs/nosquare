@@ -117,6 +117,9 @@ func TestTheLimitOfPanelsIsNamed(t *testing.T) {
 	}
 	before := files
 	x := losses(small(lay("north", 200, 200, 0)))
+	if f := field(t, files, south); !f.TooMany || f.Known {
+		t.Errorf("the list does not name the limit: %+v", f)
+	}
 	if len(x) != 1 || x[0].ID != south || !x[0].TooMany || x[0].After != 0 || x[0].Before < 1000 || !strings.Contains(x[0].String("en"), "more than the program can lay") {
 		t.Errorf("%+v", x)
 	}
@@ -128,5 +131,17 @@ func TestTheLimitOfPanelsIsNamed(t *testing.T) {
 	losses(small(lay("north", 200, 200, 0)))
 	if x := losses(small(planning.Request{Panels: &planning.Panels{ID: south}})); len(x) != 1 || x[0].ID != south || x[0].Before != 25 || !x[0].TooMany {
 		t.Errorf("the field that was changed: %+v", x)
+	}
+}
+
+// Fields that are called the same get a number, in the order of the files.
+func TestFieldsOfOneSideAreToldApart(t *testing.T) {
+	files, a, b := two(t, 20, 20)
+	if x, y, z := field(t, files, a), field(t, files, b), field(t, files, south); x.Title("en") != "faces north-west, field 1" || y.Title("de") != "faces north-west, Feld 2" || z.Number != 0 {
+		t.Errorf("%q %q %d", x.Title("en"), y.Title("de"), z.Number)
+	}
+	files, _ = apply(t, files, planning.Request{Panels: &planning.Panels{ID: b, Name: "Small ones"}})
+	if x, y := field(t, files, a), field(t, files, b); x.Title("en") != "faces north-west" || y.Title("en") != "Small ones · faces north-west" {
+		t.Errorf("%q %q", x.Title("en"), y.Title("en"))
 	}
 }

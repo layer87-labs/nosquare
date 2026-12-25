@@ -350,3 +350,36 @@ func TestAChangeThatCostsPanelsAsksFirst(t *testing.T) {
 		t.Errorf("%d %s", a.Status, a.Body)
 	}
 }
+
+// The question names a field as its card does, and nothing in a name turns the numbers around. A field that the limit of
+// panels leaves out says so on its card.
+func TestWhatPanelsCostIsSaidPlainly(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	house, _ := ada.create("detached-house")
+	path := "/buildings/" + house + "/solar"
+	send := func(want int, values ...string) string {
+		t.Helper()
+		form := url.Values{"head": {hiddenField(t, ada.get(path), "head")}}
+		for i := 0; i < len(values); i += 2 {
+			form.Add(values[i], values[i+1])
+		}
+		a := ada.postForm(path, form)
+		if a.Status != want {
+			t.Fatalf("%d, not %d: %s", a.Status, want, a.Body)
+		}
+		return a.Body
+	}
+	small := []string{"do", "lay", "width", "200", "length", "200", "edge", "0", "gap", "0", "clearance", "0"}
+	send(http.StatusSeeOther, append(small, "side", "e-roof south", "id", "e-solar-1")...)
+	north := append(small, "side", "e-roof north")
+	if body := send(http.StatusUnprocessableEntity, north...); !strings.Contains(body, "Solar panels south · faces south-east: no panels any more") {
+		t.Error(body)
+	}
+	send(http.StatusSeeOther, append(north, "anyway", "1")...)
+	for _, address := range []string{path, "/buildings/" + house + "/planning"} {
+		if body := ada.get(address).Body; !strings.Contains(body, "The building has more panels than the program can lay") || strings.Contains(body, "are not known yet") {
+			t.Errorf("%s does not name the limit", address)
+		}
+	}
+}

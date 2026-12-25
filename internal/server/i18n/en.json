@@ -1089,6 +1089,8 @@
   "solar.count": "{n} panels",
   "solar.count_one": "1 panel",
   "solar.none_fit": "No panel of this size fits here",
+  "solar.too_many": "No panels here",
+  "solar.too_many_about": "The building has more panels than the program can lay. Take larger ones or drop a field.",
   "solar.unknown": "The corners of this roof are not known yet",
   "solar.around": "Left free:",
   "solar.picture": "Looking straight at this side. The rows are numbered on the left, the columns in the panels.",

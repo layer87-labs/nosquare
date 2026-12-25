@@ -335,14 +335,16 @@ func (s *Server) showSolar(w http.ResponseWriter, r *http.Request, c *call, stat
 		}
 	}
 	for _, f := range answer.Panels {
-		x := solarField{Field: f, Title: capital(f.Where), Around: strings.Join(f.KeptFree, ", "), Near: strings.Join(f.On, ", "), Open: f.ID == d.Moved}
+		x := solarField{Field: f, Title: f.Title(c.language), Around: strings.Join(f.KeptFree, ", "), Near: strings.Join(f.On, ", "), Open: f.ID == d.Moved}
 		if f.ID == refused.ID {
 			x.Refused, x.Open = refused, true
 		}
-		if f.Name != "" {
-			x.Title = f.Name + " · " + f.Where
+		if f.Name == "" {
+			x.Title = capital(x.Title)
 		}
 		switch {
+		case f.TooMany:
+			x.Total = i18n.T(c.language, "solar.too_many")
 		case !f.Known:
 			x.Total = i18n.T(c.language, "solar.unknown")
 		case f.Count == 0:

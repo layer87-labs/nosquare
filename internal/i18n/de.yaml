@@ -1444,3 +1444,5 @@
 "%s (%s): no panels any more, %d before, because the building would have more than the program can lay": "%s (%s): keine Module mehr, vorher %d, weil das Gebäude sonst mehr hätte, als das Programm legen kann"
 "%s: no panels any more, %d before. The building would have more panels than the program can lay": "%s: keine Module mehr, vorher %d. Das Gebäude hätte mehr Module, als das Programm legen kann"
 "%s: %d panels instead of %d": "%s: %d Module statt %d"
+"field %d": "Feld %d"
+"no panels, because the building has more than the program can lay": "keine Module, weil das Gebäude mehr hat, als das Programm legen kann"
