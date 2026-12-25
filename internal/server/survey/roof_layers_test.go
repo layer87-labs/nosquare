@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"math"
 	"slices"
@@ -475,12 +476,138 @@ func TestLayersOfOneSide(t *testing.T) {
 		args LayersArgs
 		want string
 	}{
-		"work inside":  {LayersArgs{Side: side, Layers: draft, Stays: RoofOutside}, "different heights"},
+		"work inside":  {LayersArgs{Side: side, Layers: draft, Stays: RoofOutside}, "for the whole roof"},
 		"no such side": {LayersArgs{Side: "elsewhere", Layers: draft}, "no side"},
 		"nothing own":  {LayersArgs{Side: side, Layers: []RoofLayer{}}, "no layers of its own"},
 	} {
 		if _, err := layersBy(t, p, files, x.args); err == nil || !strings.Contains(err.Error(), x.want) {
 			t.Errorf("%s: %v", what, err)
+		}
+	}
+}
+
+// Threat: work on one side moves a corner at the ridge a little, and the other side tilts without a word.
+func TestWorkOnOneSideLeavesTheOthersAlone(t *testing.T) {
+	p := pool(usual())
+	for _, x := range []struct{ example, roof, side string }{{"terraced-house", "e-roof", "yard"}, {"detached-house", "e-roof", "south"}, {"hip", "e-roof", "west"}} {
+		var files map[string][]byte
+		if x.example == "hip" {
+			files = hipRoof(t, p)
+		} else {
+			files = example(t, x.example)
+		}
+		start := []RoofLayer{{Function: "rafters", Thickness: gave(180, "survey")}, {Function: "covering", Thickness: gave(60, "survey")}}
+		if x.example != "terraced-house" { // the only one whose roof has layers already
+			if page := layersPageOf(t, p, files, LayersPageArgs{Roof: x.roof, Side: x.side}); page.Layered {
+				t.Errorf("%s: the roof has no layers", x.example)
+			}
+			files = mustLayers(t, p, files, LayersArgs{Roof: x.roof, Layers: start}).Files
+		}
+		if page := layersPageOf(t, p, files, LayersPageArgs{Roof: x.roof, Side: x.side}); !page.Layered {
+			t.Errorf("%s: the roof has layers", x.example)
+		}
+		r := mustLayers(t, p, files, LayersArgs{Roof: x.roof, Side: x.side, Layers: start}) // what it is made of moves nothing
+		page := layersPageOf(t, p, r.Files, LayersPageArgs{Roof: x.roof, Side: x.side})
+		more := append(slices.Clone(page.Layers), RoofLayer{Function: "sarking", Thickness: gave(3, "survey")}) // as little as a few mm
+		if _, err := layersBy(t, p, r.Files, LayersArgs{Roof: x.roof, Side: x.side, Layers: more, Stays: RoofInside}); err == nil || !strings.Contains(err.Error(), "enter the work for the whole roof") {
+			t.Errorf("%s: %v", x.example, err)
+		}
+		before := theRoof(t, r)
+		done := theRoof(t, mustLayers(t, p, r.Files, LayersArgs{Roof: x.roof, Side: x.side, Layers: more, Stays: RoofOutside})) // the covering was measured and stays
+		for i := range before.Planes {
+			if must(before.Planes[i].Ring) != must(done.Planes[i].Ring) || before.Planes[i].ID != x.side && must(before.Planes[i].Underside) != must(done.Planes[i].Underside) {
+				t.Errorf("%s: %s has moved", x.example, before.Planes[i].ID)
+			}
+		}
+	}
+	// A dormer has corners of its own and may move.
+	files := mustLayers(t, p, hipRoof(t, p), LayersArgs{Layers: rafterRoof()}).Files
+	files = mustLayers(t, p, files, LayersArgs{Side: "dormer", Layers: []RoofLayer{{Function: "boards", Thickness: gave(200, "survey")}}}).Files
+	page := layersPageOf(t, p, files, LayersPageArgs{Side: "dormer"})
+	args := LayersArgs{Roof: "e-roof", Side: "dormer", Stays: RoofInside, Layers: append(page.Layers, RoofLayer{Function: "covering", Thickness: gave(20, "survey")})}
+	if tried := layersPageOf(t, p, files, LayersPageArgs{Draft: &args}); tried.Effect.Outside == nil || *tried.Effect.Outside != 20 || tried.Effect.Inside == nil || *tried.Effect.Inside != 0 {
+		t.Errorf("%s", must(tried.Effect))
+	}
+	before, after := theRoof(t, derivedFrom(t, p, files)), theRoof(t, mustLayers(t, p, files, args))
+	for i := range before.Planes {
+		if same := must(before.Planes[i].Ring) == must(after.Planes[i].Ring); same == (before.Planes[i].ID == "dormer") {
+			t.Errorf("%s: moved is %t", before.Planes[i].ID, !same)
+		}
+	}
+}
+
+// hipRoof is a hut with four sides that meet at the ridge, and a flat dormer that touches none of their corners. The
+// heights are those of the covering.
+func hipRoof(t *testing.T, p *Pool) map[string][]byte {
+	t.Helper()
+	files := hut(t, p)
+	corners := [][3]int{{0, 0, 3000}, {10000, 0, 3000}, {10000, 8000, 3000}, {0, 8000, 3000}, {4000, 4000, 7000}, {6000, 4000, 7000},
+		{4000, 1000, 6000}, {6000, 1000, 6000}, {6000, 2900, 6000}, {4000, 2900, 6000}}
+	var points, rows strings.Builder
+	for i, c := range corners {
+		fmt.Fprintf(&points, "  - {id: \"p-hip-%d\", kind: \"roof\"}\n", i+1)
+		fmt.Fprintf(&rows, `{"id":"o-hip-%03d","time":"2026-12-24T10:00:00Z","by":"test","kind":"coordinate","at":"p-hip-%d","value":[%d,%d,%d],"sigma":5,"source":"survey"}`+"\n", i+1, i+1, c[0], c[1], c[2])
+	}
+	files["model/elements/hip.yaml"] = []byte("points:\n" + points.String() + `elements:
+  - id: "e-roof"
+    name: "Hip roof"
+    type: "core:roof"
+    planes:
+      - {id: "south", points: ["p-hip-1", "p-hip-2", "p-hip-6", "p-hip-5"]}
+      - {id: "east", points: ["p-hip-2", "p-hip-3", "p-hip-6"]}
+      - {id: "north", points: ["p-hip-3", "p-hip-4", "p-hip-5", "p-hip-6"]}
+      - {id: "west", points: ["p-hip-4", "p-hip-1", "p-hip-5"]}
+      - {id: "dormer", points: ["p-hip-7", "p-hip-8", "p-hip-9", "p-hip-10"]}
+`)
+	files["observations/hip.jsonl"] = []byte(rows.String())
+	return files
+}
+
+// Threat: layers make a building so large that nobody can open it any more.
+func TestLayersStayWithinTheLimits(t *testing.T) {
+	limits := usual()
+	files := example(t, "detached-house")
+	limits.Weight = weight(files)
+	if r, err := layersBy(t, pool(limits), files, LayersArgs{Layers: rafterRoof()}); err == nil || !strings.Contains(err.Error(), "E_LIMIT") {
+		t.Errorf("%v %v", err, r != nil)
+	}
+}
+
+// A side that is like the roof again keeps no thickness of its own, and the answer says what goes.
+func TestASideGivesUpItsThickness(t *testing.T) {
+	p := pool(usual())
+	files := mustLayers(t, p, example(t, "terraced-house"), LayersArgs{Side: "yard", Layers: []RoofLayer{{Function: "covering", Thickness: gave(50, "survey")}}, Total: gave(50, "plan")}).Files
+	edit := func(op map[string]any) (*Result, error) {
+		op["roof"], op["side"], op["work"] = "e-roof", "yard", "none"
+		raw, _ := json.Marshal(map[string]any{"operations": []any{map[string]any{"op": "roof_layers", "roof_layers": op}}})
+		return p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolEdit, Language: "en", Args: raw, Time: "2026-12-24T12:00:00Z", Confirmed: true, Via: "ai"}})
+	}
+	if _, err := edit(map[string]any{"layers": []any{}, "total": gave(50, "plan")}); err == nil || !strings.Contains(err.Error(), "no thickness of its own") {
+		t.Errorf("%v", err)
+	}
+	r, err := edit(map[string]any{"layers": []any{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"the side yard has the layers of the roof again", "the thickness of the whole side, 50 mm, is no longer given"} {
+		if !strings.Contains(string(r.Answer), want) {
+			t.Errorf("does not say %q: %s", want, r.Answer)
+		}
+	}
+	if page := layersPageOf(t, p, r.Files, LayersPageArgs{Side: "yard"}); !page.Like || page.Total != nil || page.Thick.High != 250 {
+		t.Errorf("%s", must(page))
+	}
+
+	// Threat: something is dropped without a word, or a name has no end.
+	long := strings.Repeat("ä", 101)
+	for want, l := range map[string]map[string]any{
+		"only rafters and battens":  {"function": "covering", "width": gave(80, "survey")},
+		"only rafters and battens ": {"function": "insulation", "between": "air"},
+		"at most 100 characters":    {"function": "covering", "material": long},
+		"at most 100 characters ":   {"function": "rafters", "between": long},
+	} {
+		if _, err := edit(map[string]any{"layers": []any{l}}); err == nil || !strings.Contains(err.Error(), strings.TrimSpace(want)) {
+			t.Errorf("%v: %v", l, err)
 		}
 	}
 }

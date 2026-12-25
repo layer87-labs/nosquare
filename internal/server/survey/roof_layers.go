@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/canon"
@@ -28,6 +29,7 @@ const (
 	ToolLayersForm = "roof_layers_write"
 
 	mostLayers    = 30
+	longestName   = 100       // characters of a material, as in the form
 	unknownLayers = "unknown" // a material that nobody has named
 )
 
@@ -75,7 +77,7 @@ type LayersEdit struct {
 	Work   string      `json:"work" jsonschema:"none: the roof has been like this all along and only its description changes, so its heights stay; inside: it is rebuilt from inside and the covering stays; outside: it is rebuilt from outside and the slope in the rooms stays. Ask the person, never choose for them"`
 	Side   string      `json:"side,omitempty" jsonschema:"only when one side of the roof is built differently: its id, as in sides. An empty list of layers makes it like the roof again"`
 	Layers []RoofLayer `json:"layers" jsonschema:"all layers from inside to outside, also those that stay as they are: one that is missing is removed, and a value that is missing is withdrawn"`
-	Total  *RoofValue  `json:"total,omitempty" jsonschema:"thickness of the whole roof in mm, only when somebody has given it, for example a plan; never the sum of the layers"`
+	Total  *RoofValue  `json:"total,omitempty" jsonschema:"thickness of the whole roof, or of the whole side when side is given, in mm, only when somebody has given it, for example a plan; never the sum of the layers"`
 }
 
 func (e *LayersEdit) args() (*LayersArgs, error) {
@@ -102,12 +104,13 @@ type LayersPage struct {
 	Roof      string        `json:"roof,omitempty"`
 	Name      string        `json:"name,omitempty"`
 	Sides     []LayersSide  `json:"sides"`
-	Side      string        `json:"side,omitempty"`   // the one that this is about; empty: the roof
-	Like      bool          `json:"like,omitempty"`   // of a side: it has no layers of its own, so these are those of the roof
-	Shared    bool          `json:"shared,omitempty"` // something else has the same layers, so the form leaves them alone
-	Others    bool          `json:"others,omitempty"` // a side of the roof has layers of its own, which are not shown
-	Layers    []RoofLayer   `json:"layers"`           // from inside to outside
-	Base      []RoofLayer   `json:"base,omitempty"`   // of a side with its own: those of the roof
+	Side      string        `json:"side,omitempty"`    // the one that this is about; empty: the roof
+	Like      bool          `json:"like,omitempty"`    // of a side: it has no layers of its own, so these are those of the roof
+	Layered   bool          `json:"layered,omitempty"` // of a side: the roof has layers, so what is given for all of it does not count here
+	Shared    bool          `json:"shared,omitempty"`  // something else has the same layers, so the form leaves them alone
+	Others    bool          `json:"others,omitempty"`  // a side of the roof has layers of its own, which are not shown
+	Layers    []RoofLayer   `json:"layers"`            // from inside to outside
+	Base      []RoofLayer   `json:"base,omitempty"`    // of a side with its own: those of the roof
 	Total     *RoofValue    `json:"total,omitempty"`
 	Thick     LayersThick   `json:"thick"`
 	Kinds     []Object      `json:"kinds"`
@@ -185,6 +188,9 @@ func (a *LayersArgs) check() error {
 			return fault.New(fault.Usage, "layers", "a layer is there twice")
 		}
 		seen[l.ID] = true
+		if !l.ribs() && (l.Between != "" || l.Width != nil || l.Spacing != nil) {
+			return fault.New(fault.Usage, "layers", "only rafters and battens have a width, a spacing and something between them")
+		}
 		for _, name := range []string{"thickness", "width", "spacing"} { // in this order, so that the answer is always the same
 			if err := right(l.values()[name], name); err != nil {
 				return err
@@ -416,6 +422,7 @@ func (j *job) layersRead(ctx context.Context, now *state, args LayersPageArgs) (
 	page.Shared, page.Thick = now.sharesLayers(e, page.Side), now.thick(e, page.Side)
 	_, page.Others = now.plainPlanes(e, page.Side)
 	from := page.Side
+	page.Layered = from != "" && e.BuildUp != nil
 	if page.Like = from != "" && buildUpOf(e, from) == nil; page.Like {
 		from = ""
 	}
@@ -496,9 +503,6 @@ func (j *job) editLayers(ctx context.Context, now *state, edit *LayersEdit) (*Re
 	if err != nil {
 		return nil, err
 	}
-	if err := j.Limits.weigh(after.files); err != nil {
-		return nil, err
-	}
 	c := Change{NeedsConfirm: !j.Input.Tool.Confirmed, Added: added, RoofLayers: j.effect(now, after, args.Roof, args.Side, args.Stays)}
 	c.RoofLayers.Withdrawn = withdrawn
 	c.Remarks = append(j.layersLost(now, args, withdrawn), c.RoofLayers.remarks()...)
@@ -515,9 +519,19 @@ func (j *job) layersLost(now *state, args *LayersArgs, withdrawn *RoofValue) (li
 		from = "" // what it had were the layers of the roof
 	}
 	if from != "" && len(args.Layers) == 0 {
-		return append(list, "the side "+from+" has the layers of the roof again, no longer its own")
+		list = append(list, "the side "+from+" has the layers of the roof again, no longer its own")
+	}
+	whole := "roof"
+	if args.Side != "" {
+		whole = "side"
+		if o := countingRow(now.dimensions(e.ID, "thickness")); from == "" && e.BuildUp != nil && o != nil && args.Total == nil {
+			list = append(list, fmt.Sprintf("the %g mm given for the whole roof do not count for a side with layers of its own", layerValue(o).Value))
+		}
 	}
 	for _, was := range now.layersOf(e, from) {
+		if from != "" && len(args.Layers) == 0 {
+			break // said already
+		}
 		i := slices.IndexFunc(args.Layers, func(l RoofLayer) bool { return l.ID == was.ID })
 		if i < 0 {
 			list = append(list, fmt.Sprintf("the layer %s is removed", was.ID))
@@ -536,9 +550,9 @@ func (j *job) layersLost(now *state, args *LayersArgs, withdrawn *RoofValue) (li
 		}
 	}
 	if o := countingRow(now.dimensions(wholeOf(e, args.Side), "thickness")); withdrawn != nil {
-		list = append(list, fmt.Sprintf("the %g mm for the whole roof are from before the work and no longer count", withdrawn.Value))
+		list = append(list, fmt.Sprintf("the %g mm for the whole %s are from before the work and no longer count", withdrawn.Value, whole))
 	} else if o != nil && args.Total == nil {
-		list = append(list, fmt.Sprintf("the thickness of the whole roof, %g mm, is no longer given", layerValue(o).Value))
+		list = append(list, fmt.Sprintf("the thickness of the whole %s, %g mm, is no longer given", whole, layerValue(o).Value))
 	}
 	return list
 }
@@ -548,7 +562,7 @@ func (e *LayersEffect) remarks() (list []string) {
 		list = append(list, "rooms marked as fixed have a ceiling with a height of its own, which stays as it is recorded; somebody has to measure it after the work")
 	}
 	if e.After.Sum != nil {
-		list = append(list, fmt.Sprintf("the layers add up to %g mm, which does not fit the thickness given for the whole roof; one of them is wrong", *e.After.Sum))
+		list = append(list, fmt.Sprintf("the layers add up to %g mm, which does not fit the thickness given for the whole; one of them is wrong", *e.After.Sum))
 	}
 	if !e.After.Known {
 		list = append(list, "a layer without a thickness is not known, so the thickness of the roof is not known either")
@@ -627,6 +641,9 @@ func (j *job) relayered(ctx context.Context, now *state, args *LayersArgs) (afte
 	if after, withdrawn, added, err = j.withLayers(ctx, now, args); err != nil {
 		return nil, nil, nil, err
 	}
+	if err := j.Limits.weigh(after.files); err != nil { // nobody could open such a building again
+		return nil, nil, nil, err
+	}
 	const least = 100.0 // mm
 	for _, e := range j.roofs(now.b) {
 		if e.ID != args.Roof {
@@ -659,6 +676,9 @@ func (j *job) withLayers(ctx context.Context, now *state, args *LayersArgs) (aft
 		return refuse(fault.New(fault.Usage, e.ID, "something else in this building has the same layers, so this form does not change them"))
 	}
 	own := buildUpOf(e, args.Side)
+	if args.Side != "" && own != nil && len(args.Layers) == 0 && args.Total != nil {
+		return refuse(fault.New(fault.Usage, "total", "a side that is like the roof again has no thickness of its own; leave it out"))
+	}
 	old := now.layersOf(e, args.Side)
 	first := args.Side != "" && own == nil // so far it has the layers of the roof, which keep all that was said of them
 	if first {
@@ -733,6 +753,9 @@ func (j *job) withLayers(ctx context.Context, now *state, args *LayersArgs) (aft
 	if args.Stays == "" {
 		return after, withdrawn, added, nil
 	}
+	if args.Side != "" && tilts(e, now.roof(e.ID), after.roof(e.ID), args) {
+		return refuse(fault.New(fault.Usage, "side", "this work would move corners that the side shares with the rest of the roof, and the other sides would tilt; enter the work for the whole roof, or enter without work what this side is made of"))
+	}
 	change, err := geometry.ChangeRoof(e, now.roof(e.ID), after.roof(e.ID), args.Stays)
 	if err != nil {
 		if problem := *fault.All(err)[0]; problem.Code == fault.Geometry { // the person can do something about it
@@ -750,6 +773,43 @@ func (j *job) withLayers(ctx context.Context, now *state, args *LayersArgs) (aft
 	}
 	after, err = j.open(ctx, files)
 	return after, withdrawn, append(added, more...), err
+}
+
+// tilts says whether work on one side moves a corner where another side begins. Corners are compared by their place, on
+// the face that was measured, because two sides may have points of their own at the same spot.
+func tilts(e *building.Element, before, after *geometry.Roof, args *LayersArgs) bool {
+	given := cmp.Or(e.Corners, RoofOutside)
+	if before == nil || after == nil || given == args.Stays {
+		return false
+	}
+	face := func(p *geometry.RoofPlane) []geometry.Point3 {
+		if given == RoofInside {
+			return p.Underside
+		}
+		return p.Ring
+	}
+	at := func(r *geometry.Roof) *geometry.RoofPlane {
+		for i := range r.Planes {
+			if r.Planes[i].ID == args.Side {
+				return &r.Planes[i]
+			}
+		}
+		return nil
+	}
+	old, now := at(before), at(after)
+	if old == nil || now == nil || !old.Thickness.Determined || !now.Thickness.Determined || *old.Thickness.Value == *now.Thickness.Value {
+		return false // ChangeRoof has a word for a thickness that nobody knows
+	}
+	for i := range before.Planes {
+		if other := &before.Planes[i]; other.ID != args.Side {
+			for _, p := range face(old) {
+				if slices.ContainsFunc(face(other), func(q geometry.Point3) bool { return math.Hypot(math.Hypot(p[0]-q[0], p[1]-q[1]), p[2]-q[2]) < 1 }) {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 // recorded appends rows to files that may differ from those of now.
@@ -844,6 +904,11 @@ func (b *roomBuilder) layers(e *building.Element, side string, old, wanted []Roo
 			taken[l.ID] = true
 		}
 		l.Material, l.Between = cmp.Or(b.now.materialAgain(l.Material, before.Material), unknownLayers), b.now.materialAgain(l.Between, before.Between)
+		for _, name := range [][2]string{{l.Material, before.Material}, {l.Between, before.Between}} { // one from the files may stay
+			if name[0] != name[1] && utf8.RuneCountInString(name[0]) > longestName {
+				return "", nil, fault.New(fault.Usage, "layers", "the name of a material has at most %d characters", longestName)
+			}
+		}
 		item := fields("id", l.ID, "function", l.Function, "material", l.Material)
 		if !l.ribs() {
 			l.Between = ""

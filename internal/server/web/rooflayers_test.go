@@ -225,14 +225,21 @@ func TestLayersOfOneSideByHand(t *testing.T) {
 	form := func(do string, rows ...[9]string) url.Values {
 		return layersForm(head, do, rows, "side", "yard")
 	}
+	if !strings.Contains(side.Body, "This whole side, mm") || strings.Contains(side.Body, "Whole roof, mm") || !strings.Contains(side.Body, "does not count for a side with layers of its own") {
+		t.Error("the thickness is asked for as that of the roof")
+	}
 	rows := [][9]string{{"", "covering", "Zinc", "5", "plan"}, {"", "boards", "Spruce", "24", "survey"}}
-	look := ada.postForm(path, form("look", rows...))
+	total := []string{"total", "29", "total_from", "plan"}
+	look := ada.postForm(path, layersForm(head, "look", rows, append(total, "side", "yard")...))
+	if n := strings.Count(look.Body, "Nothing is said here about heat, damp or load"); n != 1 || strings.Index(look.Body, "about heat, damp or load") > strings.Index(look.Body, `value="look"`) {
+		t.Errorf("the sentence about heat, damp and load is there %d times, or not beside the button that saves", n)
+	}
 	for _, want := range []string{"Side yard", "25.0\u00a0cm → 2.9\u00a0cm", "Nothing is stored yet", `<input type="hidden" name="side" value="yard">`} {
 		if !strings.Contains(look.Body, want) {
 			t.Errorf("the page does not say %q: %s", want, look.Body)
 		}
 	}
-	if a := ada.postForm(path, form("save", rows...)); a.Status != http.StatusSeeOther || a.Location != path+"?roof=e-roof&saved=1&side=yard" {
+	if a := ada.postForm(path, layersForm(head, "save", rows, append(total, "side", "yard")...)); a.Status != http.StatusSeeOther || a.Location != path+"?roof=e-roof&saved=1&side=yard" {
 		t.Fatalf("%d %s %s", a.Status, a.Location, a.Body)
 	}
 	if a := ada.get(path); !strings.Contains(a.Body, "layers of its own</small>") || !strings.Contains(a.Body, `value="Clay tiles"`) || strings.Contains(a.Body, `value="Zinc"`) {
@@ -243,8 +250,8 @@ func TestLayersOfOneSideByHand(t *testing.T) {
 	if !strings.Contains(side.Body, `value="Zinc"`) || !strings.Contains(side.Body, `value="like"`) {
 		t.Errorf("the side: %s", side.Body)
 	}
-	like := ada.postForm(path, form("like", rows...))
-	if !strings.Contains(like.Body, "layers of the roof again") || !strings.Contains(like.Body, "2.9\u00a0cm → 25.0\u00a0cm") || strings.Count(like.Body, `<svg class="section layered"`) != 2 {
+	like := ada.postForm(path, layersForm(head, "like", rows, append(total, "side", "yard")...))
+	if !strings.Contains(like.Body, "The 29 mm that were given for this side") || !strings.Contains(like.Body, `name="total" value=""`) || !strings.Contains(like.Body, "layers of the roof again") || !strings.Contains(like.Body, "2.9\u00a0cm → 25.0\u00a0cm") || strings.Count(like.Body, `<svg class="section layered"`) != 2 {
 		t.Errorf("%s", like.Body)
 	}
 	if a := ada.postForm(path, form("save")); a.Status != http.StatusSeeOther {

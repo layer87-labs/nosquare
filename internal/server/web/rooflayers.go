@@ -255,7 +255,7 @@ func (s *Server) writeLayers(w http.ResponseWriter, r *http.Request, c *call) er
 		return store.ErrNotFound
 	}
 	if do == "like" { // the side gets the layers of the roof again; what that changes is shown like everything else
-		in.Layers = nil
+		in.Layers, in.Total, in.TotalFrom = nil, "", ""
 	}
 	if in.arrange(do) {
 		return s.showLayers(w, c, http.StatusOK, layersData{Building: b, Page: page, Input: in}, nil)
@@ -331,7 +331,7 @@ func (d *layersData) present(language string) {
 	if page.Thick.Sum != nil && page.Total != nil {
 		sum, _ := layerNumber(&survey.RoofValue{Value: *page.Thick.Sum}, language)
 		total, _ := layerNumber(page.Total, language)
-		d.Notices = append(d.Notices, t("layers.contradict", "sum", sum, "total", total))
+		d.Notices = append(d.Notices, t(d.either("layers.contradict", "layers.contradict_side"), "sum", sum, "total", total))
 	}
 	sources := func(chosen string) (list []solarSide) {
 		for _, x := range layerSourceTexts {
@@ -382,6 +382,10 @@ func (d *layersData) present(language string) {
 			if len(after.Layers) == 0 && in.Side != "" {
 				after.Layers = page.Base
 				d.Remarks = append(d.Remarks, t("layers.like_again"))
+				if page.Total != nil {
+					value, _ := layerNumber(page.Total, language)
+					d.Remarks = append(d.Remarks, t("layers.like_total", "total", value))
+				}
 			}
 			f := drawLayers([]string{t("layers.before"), t("layers.after")}, [][]survey.RoofLayer{page.Layers, after.Layers}, page, language)
 			d.Figure = &f
@@ -414,6 +418,14 @@ func (d *layersData) sides(t func(string, ...string) string) {
 		}
 		d.Sides = append(d.Sides, layersSide{Name: t("layers.side", "side", x.ID), State: state, Address: address(x.ID), Chosen: page.Side == x.ID})
 	}
+}
+
+// either is the text about the roof, or that about a single side.
+func (d *layersData) either(roof, side string) string {
+	if d.Page.Side != "" {
+		return side
+	}
+	return roof
 }
 
 // readable is a layer as one line of a list.
@@ -501,11 +513,11 @@ func (d *layersData) effect(v View, t func(string, ...string) string) {
 	}
 	if e.Withdrawn != nil {
 		value, _ := layerNumber(e.Withdrawn, v.Language)
-		d.Remarks = append(d.Remarks, t("layers.withdrawn", "total", value))
+		d.Remarks = append(d.Remarks, t(d.either("layers.withdrawn", "layers.withdrawn_side"), "total", value))
 	}
 	if e.After.Sum != nil && d.Input.Total != "" {
 		sum, _ := layerNumber(&survey.RoofValue{Value: *e.After.Sum}, v.Language)
-		d.Remarks = append(d.Remarks, t("layers.contradict", "sum", sum, "total", d.Input.Total))
+		d.Remarks = append(d.Remarks, t(d.either("layers.contradict", "layers.contradict_side"), "sum", sum, "total", d.Input.Total))
 	}
 	if !e.After.Known {
 		d.Remarks = append(d.Remarks, t("layers.after_unknown"))

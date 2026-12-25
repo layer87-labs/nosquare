@@ -18,10 +18,11 @@ be there already.
   out what nobody knows, also the thickness of a membrane. Do not fill in usual measures: ask, or say `assumption`.
 - Rafters and what lies between them are one layer: `material` is the wood, `between` the filling, `air` when it is empty,
   left out when nobody knows. Rafters filled only in part are two layers. The same holds for battens.
-- `total` is the thickness of the whole, only when somebody has given it. Never enter the sum of the layers there.
+- `total` is the thickness of the whole roof, or of the whole side when `side` is given, only when somebody has said it. Never enter the sum of the layers there.
 - One side that is built differently, such as a dormer: `side` with its id from `sides`; `read_model part=roof_layers
   id=<roof>/<side>` shows what it has. A side without layers of its own (`like`) starts with those of the roof: send them
-  with their `id`, changed where it differs. An empty list makes it like the roof again. When only `others` is true, one
+  with their `id`, changed where it differs. An empty list, without `total`, makes it like the roof again.
+  Work on one side is refused when it would move a corner that another side shares: enter it for the whole roof. When only `others` is true, one
   side has layers of its own; what you change for the roof does not change them.
 - Layers that something else in the building shares cannot be changed this way (`shared`).
 - Nothing is said about heat, damp or load. Before work on the roof a professional has to check all three: say it every
