@@ -99,6 +99,39 @@ func TestAMeasuredThicknessStaysWhenALaterPlanShowsAnother(t *testing.T) {
 	}
 }
 
+// Measured counts more than drawn, and drawn more than stated, whichever came first.
+func TestMeasuredBeforeDrawnBeforeStated(t *testing.T) {
+	const wall = "w-living-kitchen"
+	stated := func(revision, issued string, thick int) []byte {
+		return []byte(strings.Replace(string(twoRooms(revision, issued, thick, 300, 10)), "3000, 300]}", "3000, 300], stated: [3]}", 1))
+	}
+	for name, at := range map[string]string{"at the corner that was told": "p-living-2", "at the other end": "p-living-3", "from the other room": "p-kitchen-1", "in the door": "p-door-j1"} {
+		t.Run(name, func(t *testing.T) {
+			store := house(t)
+			tape := fmt.Sprintf(`{"id": "o-tape-1", "kind": "thickness", "source": "survey", "wall": %q, "at": %q, "value": 235, "sigma": 3, "reference": "finished"}`+"\n", wall, at)
+			expect := func(step string, low, high float64, source, finding string) {
+				t.Helper()
+				w, found := thickness(t, store, wall)
+				if x := w.Thickness; x.Min < low || x.Max > high || string(x.Provenance) != source || !strings.Contains(found, finding) || (found == "") != (finding == "") {
+					t.Errorf("%s: %+v, finding %q", step, x, found)
+				}
+			}
+			apply(t, store, stated("a", "2026-03-02", 115), false)
+			expect("told", 114, 116, "assumed", "")
+			if err := store.Write(ctx, "observations/tape.jsonl", []byte(tape)); err != nil {
+				t.Fatal(err)
+			}
+			expect("measured", 228, 240, "survey", "somebody had stated 115 mm")
+			apply(t, store, twoRooms("b", "2026-06-02", 365, 300, 10), false)
+			expect("measured and drawn", 230, 242, "survey", "the drawing shows 365 mm")
+			if err := store.Write(ctx, "observations/tape.jsonl", nil); err != nil {
+				t.Fatal(err)
+			}
+			expect("drawn", 364, 366, "plan", "")
+		})
+	}
+}
+
 // Where the drawing shows a wall that gets thinner and the tape agrees with it, nothing is made even.
 func TestAWallDrawnThinnerAtOneEndStaysSo(t *testing.T) {
 	store := house(t)
@@ -134,7 +167,7 @@ func thickness(t *testing.T, store *storage.Memory, id string) (*geometry.Wall, 
 	}
 	message := ""
 	for _, f := range findings {
-		if f.Rule == "wall_thickness_deviation" && f.Objects[0] == id {
+		if strings.HasPrefix(f.Rule, "wall_thickness_") && f.Objects[0] == id {
 			message = f.Message
 		}
 	}

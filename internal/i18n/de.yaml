@@ -1522,3 +1522,4 @@
 "field %d": "Feld %d"
 "no panels, because the building has more than the program can lay": "keine Module, weil das Gebäude mehr hat, als das Programm legen kann"
 "was measured %s mm thick, the drawing shows %s mm; the measured value counts": "wurde mit %s mm Dicke gemessen, der Plan zeigt %s mm; es zählt der gemessene Wert"
+"was measured %s mm thick, somebody had stated %s mm; the measured value counts": "wurde mit %s mm Dicke gemessen, genannt waren %s mm; es zählt der gemessene Wert"

@@ -47,7 +47,16 @@ func (m *model) planProblem() (*solve.Problem, []Skipped) {
 		problem.Doors = append(problem.Doors, d)
 	}
 	edges := opposite(located(doors, placed))
+	conflicts, beaten := m.thicknessConflicts(), map[string]bool{}
+	for _, c := range conflicts {
+		for _, id := range c.beaten {
+			beaten[id] = true
+		}
+	}
 	for _, o := range m.b.Observations {
+		if beaten[o.ID] {
+			continue // the thickness was measured
+		}
 		e, problemFound := m.planEquation(o, edges)
 		if problemFound != nil {
 			skipped = append(skipped, *problemFound)
@@ -55,7 +64,7 @@ func (m *model) planProblem() (*solve.Problem, []Skipped) {
 			problem.Equations = append(problem.Equations, *e)
 		}
 	}
-	problem.Equations = append(problem.Equations, m.defaults(problem.Equations, doors, placed)...)
+	problem.Equations = append(problem.Equations, m.defaults(problem.Equations, doors, placed, conflicts)...)
 	return problem, skipped
 }
 

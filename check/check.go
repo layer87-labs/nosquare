@@ -145,6 +145,7 @@ var rules = map[string]struct {
 	"boundary_impossible":        {Contradiction, "the boundary crosses itself: a measurement or the order of the points is wrong"},
 	"reference_not_convertible":  {Undetermined, "raw dimension cannot be converted: plaster thickness is unknown"},
 	"wall_thickness_deviation":   {PlanDeviation, "was measured %s mm thick, the drawing shows %s mm; the measured value counts"},
+	"wall_thickness_not_as_told": {PlanDeviation, "was measured %s mm thick, somebody had stated %s mm; the measured value counts"},
 	"plan_deviation":             {PlanDeviation, "plan and survey differ by %s mm"},
 	"chain_not_closed":           {Anomaly, "dimensions add up to %s mm, the drawing says %s mm"},
 	"chain_geometry_difference":  {Anomaly, "the drawing says %s mm between them, the model has %s mm"},
@@ -315,9 +316,12 @@ var slips = map[string]i18n.Text{
 
 func (c *checker) walls() {
 	for _, x := range geometry.ThicknessConflicts(c.b) {
-		measured, drawn := plane.R1(x.Measured), plane.R1(x.Drawn)
-		c.add(newFinding("wall_thickness_deviation", append([]string{x.Wall}, x.Observations...), number(measured), number(drawn)).
-			with(plane.R1(measured-drawn), "mm"))
+		measured, other, rule := plane.R1(x.Measured), plane.R1(x.Other), "wall_thickness_deviation"
+		if x.Told {
+			rule = "wall_thickness_not_as_told"
+		}
+		c.add(newFinding(rule, append([]string{x.Wall}, x.Observations...), number(measured), number(other)).
+			with(plane.R1(measured-other), "mm"))
 	}
 	for _, w := range c.g.Walls {
 		total, variance := 0.0, w.Thickness.Sigma*w.Thickness.Sigma
