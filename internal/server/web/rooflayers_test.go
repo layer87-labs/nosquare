@@ -1,0 +1,136 @@
+package web_test
+
+import (
+	"net/http"
+	"net/url"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+// layersForm is what the form sends: the fields of the page and one row for each layer, from outside to inside.
+func layersForm(head, do string, rows [][9]string, more ...string) url.Values {
+	v := url.Values{"head": {head}, "do": {do}, "roof": {"e-roof"}}
+	for _, row := range rows {
+		for i, name := range []string{"id", "kind", "material", "thickness", "from", "between", "width", "spacing", "ribs_from"} {
+			v.Add(name, row[i])
+		}
+	}
+	for i := 0; i < len(more); i += 2 {
+		v.Set(more[i], more[i+1])
+	}
+	return v
+}
+
+// Somebody enters the layers of the roof, asks what insulation below the rafters does, and only then stores it.
+func TestRoofLayersByHand(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	home := ada.post("/buildings/new/empty", "name", "Mill house", "storeys", "1").Location
+	id, roof, path := strings.TrimPrefix(home, "/buildings/"), home+"/roof", home+"/roof/layers"
+	if a := ada.get(path); a.Status != http.StatusSeeOther || a.Location != roof {
+		t.Errorf("no roof yet: %d %s", a.Status, a.Location)
+	}
+	if a := ada.post(home+"/rooms/new", "storey", "s-ground", "name", "Hall", "width", "1000", "depth", "800", "height", "250", "outer", "30"); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	if a := ada.postForm(roof, url.Values{"head": {hiddenField(t, ada.get(roof+"?shape=gable&heights=inside"), "head")}, "shape": {"gable"}, "heights": {"inside"}, "over": {"s-ground"}, "side": {"A"},
+		"eaves": {"300"}, "eaves_from": {"survey"}, "ridge": {"600"}, "ridge_from": {"survey"}}); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	if page := ada.get(roof); !strings.Contains(page.Body, `href="`+path+`"`) {
+		t.Error("the roof does not lead to its layers")
+	}
+	page := ada.get(path)
+	if page.Status != http.StatusOK || !strings.Contains(page.Body, "Thickness now: not known") || strings.Contains(page.Body, " selected") || strings.Contains(page.Body, `name="stays"`) {
+		t.Fatalf("a roof of which nobody knows the layers: %d %s", page.Status, page.Body)
+	}
+	head := hiddenField(t, page, "head")
+	rows := [][9]string{
+		{"", "covering", "Clay <b>tiles", "60", "assumption"},
+		{"", "rafters", "Spruce", "180", "survey", "Mineral wool", "80", "700", "plan"},
+		{}, // left empty
+	}
+	// Threat: a button of a row, or a look at what would change, stores something.
+	for do, want := range map[string]string{"below:0": `id="layer-3"`, "above:0": `id="layer-3"`, "up:1": `id="layer-0"><fieldset><legend>1 · Rafters`, "down:0": `id="layer-0"><fieldset><legend>1 · Rafters`, "remove:0": `id="layer-0"><fieldset><legend>1 · Rafters`,
+		"look": "Nothing is stored yet", "": "Nothing is stored yet", "up:x": "Nothing is stored yet", "remove:9": "Nothing is stored yet"} {
+		a := ada.postForm(path, layersForm(head, do, rows))
+		if a.Status != http.StatusOK || !strings.Contains(a.Body, want) || !strings.Contains(a.Body, `value="Mineral wool"`) {
+			t.Errorf("%q: %d %s", do, a.Status, a.Body)
+		}
+		if hiddenField(t, ada.get(path), "head") != head {
+			t.Fatalf("%q has stored something", do)
+		}
+	}
+	for what, x := range map[string]url.Values{
+		"words":      layersForm(head, "save", [][9]string{{"", "covering", "Slate", "thick", "survey"}}),
+		"no source":  layersForm(head, "save", [][9]string{{"", "covering", "Slate", "60", ""}}),
+		"no kind":    layersForm(head, "look", [][9]string{{"", "", "Slate", "60", "survey"}}),
+		"other kind": layersForm(head, "save", [][9]string{{"", "<script>", "Slate", "60", "survey"}}),
+		"endless":    layersForm(head, "save", [][9]string{{"", "covering", "Slate", "Inf", "survey"}}),
+		"no layer":   layersForm(head, "save", [][9]string{{"x", "covering", "Slate", "60", "survey"}}),
+		"no side":    layersForm(head, "save", rows, "stays", "top"),
+		"whole":      layersForm(head, "save", rows, "total", "3000", "total_from", "plan"),
+	} {
+		if a := ada.postForm(path, x); a.Status != http.StatusUnprocessableEntity || !strings.Contains(a.Body, `role="alert"`) || strings.Contains(a.Body, "<script>") {
+			t.Errorf("%s: %d", what, a.Status)
+		}
+	}
+	good := layersForm(head, "save", rows)
+	// Threat: somebody who may only read, or a stranger, writes.
+	vic, eve := i.join(ada, id, "viewer@example.org", "viewer"), i.person("eve@example.org")
+	if a := vic.postForm(path, good); a.Status != http.StatusForbidden && a.Status != http.StatusNotFound {
+		t.Errorf("viewer writes: %d", a.Status)
+	}
+	if a, b := eve.get(path), eve.postForm(path, good); a.Status != http.StatusNotFound || b.Status != http.StatusNotFound {
+		t.Errorf("stranger: %d %d", a.Status, b.Status)
+	}
+	// Threat: another page sends the form in the name of somebody who is signed in.
+	if a := ada.from("127.0.0.1", "POST", path, good.Encode(), "Origin", "https://evil.example.com"); a.Status != http.StatusForbidden {
+		t.Errorf("from another page: %d", a.Status)
+	}
+	if a := ada.postForm(path, good); a.Status != http.StatusSeeOther || a.Location != path+"?roof=e-roof&saved=1" {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	// Threat: a lost update from a page that was open before.
+	for _, do := range []string{"save", "look", "up:1"} {
+		if a := ada.postForm(path, layersForm(head, do, rows)); a.Status != http.StatusPreconditionFailed {
+			t.Errorf("stale %s: %d", do, a.Status)
+		}
+	}
+	page = ada.get(path)
+	for _, want := range []string{"Thickness now: 24.0\u00a0cm (at least partly estimated)", `value="Clay &lt;b&gt;tiles"`, `value="Mineral wool"`, `<option value="survey" selected>`, `name="stays"`} {
+		if !strings.Contains(page.Body, want) {
+			t.Errorf("the page does not say %q: %s", want, page.Body)
+		}
+	}
+	if a := vic.get(path); a.Status != http.StatusOK || strings.Contains(a.Body, `name="kind"`) || !strings.Contains(a.Body, "between them Mineral wool, 80 mm wide, 700 mm from middle to middle") {
+		t.Errorf("viewer: %d %s", a.Status, a.Body)
+	}
+	if a := ada.get(roof); !strings.Contains(a.Body, "24.0\u00a0cm <small>from its layers, at least one of them estimated") {
+		t.Errorf("the page of the roof: %s", a.Body)
+	}
+
+	// 60 mm below the rafters: the slope in the room comes down by 60 mm / cos of the pitch, the covering stays.
+	ids := regexp.MustCompile(`name="id" value="([^"]*)"`).FindAllStringSubmatch(page.Body, -1)
+	if len(ids) != 2 {
+		t.Fatalf("%d layers", len(ids))
+	}
+	rows[0][0], rows[1][0], rows[2] = ids[0][1], ids[1][1], [9]string{"", "insulation", "Wood fibre", "60", "assumption"}
+	head = hiddenField(t, page, "head")
+	work := ada.postForm(path, layersForm(head, "look", rows, "stays", "outside"))
+	for _, want := range []string{"24.0\u00a0cm (at least partly estimated) → 30.0\u00a0cm (at least partly estimated)", "<dd>stays</dd>", "<dd>7.5 cm lower</dd>", `name="do" value="save"`} {
+		if !strings.Contains(work.Body, want) {
+			t.Errorf("the page does not say %q: %s", want, work.Body)
+		}
+	}
+	if a := ada.postForm(path, layersForm(head, "save", rows, "stays", "outside")); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	if a := ada.get(path); !strings.Contains(a.Body, "Thickness now: 30.0\u00a0cm") {
+		t.Errorf("%s", a.Body)
+	}
+	if a := ada.get(roof); !strings.Contains(a.Body, "292.5 cm <small>estimated") {
+		t.Errorf("the height at the eaves has not moved along, or an estimate has become a measurement: %s", a.Body)
+	}
+}

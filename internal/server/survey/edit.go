@@ -17,6 +17,7 @@ import (
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/furniture"
 	"github.com/layer87-labs/nosquare/object"
+	"github.com/layer87-labs/nosquare/observation"
 	"github.com/layer87-labs/nosquare/plot"
 	"github.com/layer87-labs/nosquare/property"
 	"github.com/layer87-labs/nosquare/registry"
@@ -499,11 +500,18 @@ func (e *editor) write() map[string][]byte {
 // forget takes out the observations that speak of removed objects; the core refuses rows about something that is not
 // there. The version before keeps them.
 func (e *editor) forget(b *building.Building, removed []string) (count int, err error) {
+	return e.drop(b, func(o *observation.Observation) bool {
+		return slices.ContainsFunc(o.Mentioned(), func(id string) bool { return slices.Contains(removed, id) })
+	})
+}
+
+// drop takes out observations.
+func (e *editor) drop(b *building.Building, unwanted func(*observation.Observation) bool) (count int, err error) {
 	files := maps.Clone(e.files)
 	for _, s := range b.Sessions {
 		gone := map[string]bool{}
 		for _, o := range s.Rows {
-			if slices.ContainsFunc(o.Mentioned(), func(id string) bool { return slices.Contains(removed, id) }) {
+			if unwanted(o) {
 				gone[o.ID] = true
 			}
 		}
