@@ -212,7 +212,7 @@ elements:
 - `core:niche` is a recess in one face of a wall: `placement` on a room edge, the dimensions `width`, `height`, `depth`, `sill_height` (floor to its lower edge) and `offset` (anchor to its near side); a `position` observation stands in for the last two. It is taken out of the wall's solids; the footprint stays whole.
 - Load-bearing is a property of the type; `load_bearing` on the element, or `Pset_WallCommon.LoadBearing` on a wall, says otherwise. A chimney is not structure.
 - **Holes in slabs** are elements of type `core:slab_opening` with the storeys in `slabs` and either an `outline` or `around: <element or stair>` with a `clearance`. They cut floor, slab and the ceiling below. Stairs still cut by being listed in `openings` of the surface.
-- **Windows over several storeys** belong to the lowest wall and list the walls above under `continues_in`.
+- **Windows over several storeys** belong to the lowest wall and list the walls above under `continues_in`. When the height of one of the storeys is not known, nobody can say how far the window reaches up: the wall above stays closed and `check` says so (`opening_goes_on`).
 - Luminaires on a beam: `placement: {host: {element: "e-beam"}, anchor: <end of the run>}`.
 
 Every named object may carry `names: {de: "..."}` next to `name`. A `dimension` observation `ground` on the building gives the terrain level, `sashes` on an opening its division. Materials are free text; those in `types/materials.yaml` have names, category and colour.

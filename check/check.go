@@ -105,6 +105,7 @@ var rules = map[string]struct {
 	"niche_too_deep":             {Recheck, "the niche is as deep as the wall or deeper"},
 	"niche_overlaps":             {Recheck, "the niche shares its place with an opening or another niche"},
 	"opening_outside_wall":       {Contradiction, "opening reaches beyond its wall"},
+	"opening_goes_on":            {Undetermined, "it goes on in the wall above, but nobody knows how far, because the height of a storey is missing: that wall is shown closed. Measure how high the storeys lie above each other"},
 	"outside_building":           {Contradiction, "lies outside the outline of the building"},
 	"point_not_on_wall":          {Contradiction, "thickness was measured at a point that is not on the wall"},
 	"constraint_malformed":       {Contradiction, "constraint has the wrong number of points"},
