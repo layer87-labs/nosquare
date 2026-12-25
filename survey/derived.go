@@ -69,6 +69,8 @@ func FactsFrom(b *building.Building, result *geometry.Result) Facts {
 			s := Suspect{ID: x.ID, Certain: c.Strength == "contradiction", Group: len(c.Suspects), First: i == 0, Likely: c.Likely}
 			if slices.Contains(c.RepeatParts, x.ID) {
 				s.Wall, s.WallParts = c.RepeatWall, len(c.RepeatParts)
+			} else {
+				s.AfterWall = len(c.RepeatParts) > 0
 			}
 			if i == 0 && (c.Likely || len(c.Suspects) == 1) { // a guess about every one of them would only confuse
 				s.Point = x.Slip == solve.Point
