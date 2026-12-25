@@ -32,6 +32,7 @@
 <p class="muted small">{{.T "roof.limits"}} <a href="/buildings/{{$b.ID}}/new">{{.T "upload.version"}}</a></p>
 {{else}}<section class="card"><h2>{{$d.Title}}</h2><p><a href="{{$address}}{{$d.Again}}">{{.T "roof.again"}}</a></p>
 {{with $d.Problem}}<div class="notice bad" role="alert"><p>{{.}}</p></div>{{end}}
+{{with $d.Lost}}<p class="notice">{{.}}</p>{{end}}
 <form method="post" action="{{$address}}" class="stack" data-busy="{{.T "todo.saving"}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="shape" value="{{$d.Input.Shape}}"><input type="hidden" name="heights" value="{{$d.Input.Heights}}"><input type="hidden" name="over" value="{{$d.Page.Over}}">
 {{$flat := eq $d.Input.Shape "flat"}}{{if not $flat}}<fieldset><legend>{{if eq $d.Input.Shape "gable"}}{{.T "roof.which_eaves"}}{{else}}{{.T "roof.which_low"}}{{end}}</legend>
 <svg class="section house" viewBox="{{$d.Above.Box}}" role="img" aria-label="{{.T "roof.above"}}">{{template "drawing" $d.Above}}</svg>

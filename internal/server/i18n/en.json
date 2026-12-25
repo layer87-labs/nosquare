@@ -1600,6 +1600,7 @@
   "roof.limits": "Hipped roofs, dormers and several wings cannot be entered here. Your AI can enter them, or they come with the files of the building.",
   "roof.title_inside": "measured inside",
   "roof.title_outside": "from outside or a plan",
+  "roof.lost": "Somebody else has recorded for this roof: {values}. What you do not enter here again no longer counts once you save. It stays in the history.",
   "roof.again": "Another shape or measured differently",
   "roof.which_eaves": "Which sides have the eaves?",
   "roof.which_low": "Which side is the low one?",

@@ -1600,6 +1600,7 @@
   "roof.limits": "Walmdach, Gauben und mehrere Flügel gehen hier nicht. Die trägt deine KI ein, oder sie kommen mit den Dateien des Gebäudes.",
   "roof.title_inside": "innen gemessen",
   "roof.title_outside": "von außen oder nach Plan",
+  "roof.lost": "Jemand anderes hat zu diesem Dach eingetragen: {values}. Was du hier nicht wieder einträgst, gilt nach dem Speichern nicht mehr. Im Verlauf bleibt es stehen.",
   "roof.again": "Andere Form oder anders gemessen",
   "roof.which_eaves": "Auf welchen Seiten sind die Traufen?",
   "roof.which_low": "Welche Seite ist die niedrige?",

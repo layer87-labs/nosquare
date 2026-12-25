@@ -35,6 +35,7 @@ const (
 	lowestPitch   = 3.0
 	steepestPitch = 75.0
 	steepestFall  = 10.0 // percent, of a flat roof
+	leastFall     = 0.01 // one that is less cannot be told from a level roof, as corners have tenths of a millimetre
 )
 
 // Shapes and ways to measure a height.
@@ -145,7 +146,9 @@ type PresentRoof struct {
 	Level    []Level   `json:"level,omitempty"`     // rooms whose ceiling may be level
 	Layered  *Layered  `json:"layered,omitempty"`   // when the model does not take the thickness of Args
 	FromName string    `json:"from_name,omitempty"` // of the storey
-	raised   []string  // walls that the form lets go up to the roof
+	// Others are the values of Args that somebody else has recorded, not the form.
+	Others []string `json:"others,omitempty"`
+	raised []string // walls that the form lets go up to the roof
 }
 
 // Lower is a room whose ceiling should follow the roof and was measured lower than it.
@@ -401,6 +404,9 @@ func (a *RoofArgs) check() error {
 		limits := roofLimits[name]
 		if v.Source != "survey" && v.Source != "plan" && v.Source != "assumption" {
 			return fault.New(fault.Usage, name, "say for every measure whether it is measured, read off a plan or estimated")
+		}
+		if name == RoofFall && v.Value > 0 && v.Value < leastFall {
+			return fault.New(fault.Usage, name, "a fall below %g percent is as good as level; enter 0 for it", leastFall)
 		}
 		if v.Value >= limits[0] && v.Value <= limits[1] { // not a number is never inside
 			continue
@@ -966,11 +972,14 @@ func (j *job) presentRoof(b *building.Building) (*building.Element, *PresentRoof
 				others = append(others, o)
 			}
 		}
-		if len(others) == 0 {
+		if len(others) > 0 {
+			r.Others = append(r.Others, name)
+		} else {
 			others = rows[name] // the form keeps one row for a value; a second one that says otherwise is not its own
 		}
 		for i, o := range others {
 			if valueOf(o) != valueOf(others[max(i-1, 0)]) {
+				r.Others = nil
 				return e, r, nil
 			}
 			a.Values[name] = valueOf(o)
@@ -980,6 +989,7 @@ func (j *job) presentRoof(b *building.Building) (*building.Element, *PresentRoof
 		a.Eaves = "?" // the corners say it, see eavesOf
 	}
 	if a.check() != nil {
+		r.Others = nil
 		return e, r, nil
 	}
 	r.Simple, r.Args, r.Carries = true, a, carries(b, e)

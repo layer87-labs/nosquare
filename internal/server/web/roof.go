@@ -46,6 +46,7 @@ type roofData struct {
 	Unfold   bool
 	Storeys  []solarSide // whose floor the heights can count from
 	Floor    string      // the only one
+	Lost     string      // values of somebody else that the chosen shape or way to measure does not take over
 
 	// show
 	Facts   []roofFact
@@ -305,6 +306,16 @@ func (d *roofData) measures(page *survey.RoofPage, language string) {
 		text, from := layeredText(page.Roof.Layered, v, t)
 		d.More[len(d.More)-1].Hint = t("roof.thickness_taken", "thickness", text, "from", from)
 	}
+	if r := page.Roof; r != nil && r.Simple && (r.Args.Shape != in.Shape || r.Args.Heights != in.Heights) {
+		var lost []string
+		for _, name := range r.Others {
+			x := r.Args.Values[name]
+			lost = append(lost, valueNames(r.Args.Shape, t)[name]+" "+roofNumber(name, x.Value, language)+roofUnit(name)+" ("+sourceText(x.Source, t)+")")
+		}
+		if len(lost) > 0 {
+			d.Lost = t("roof.lost", "values", strings.Join(lost, ", "))
+		}
+	}
 	d.Unfold = in.Values[survey.RoofSides] != "" || in.Values[survey.RoofThickness] != ""
 
 	if len(page.Storeys) == 0 {
@@ -355,20 +366,45 @@ func layeredText(l *survey.Layered, v View, t func(string, ...string) string) (t
 	return thickness + " cm", t(key)
 }
 
+func sourceText(source string, t func(string, ...string) string) string {
+	for _, s := range roofSourceTexts {
+		if s[0] == source {
+			return t(s[1])
+		}
+	}
+	return ""
+}
+
+func roofUnit(name string) string {
+	switch name {
+	case survey.RoofPitch:
+		return "°"
+	case survey.RoofFall:
+		return " %"
+	}
+	return " cm"
+}
+
+// valueNames are the values of a roof as the page calls them.
+func valueNames(shape string, t func(string, ...string) string) map[string]string {
+	names := map[string]string{survey.RoofEaves: t("roof.eaves"), survey.RoofRidge: t("roof.ridge"), survey.RoofPitch: t("roof.fact_pitch"),
+		survey.RoofOverhang: t("roof.overhang"), survey.RoofSides: t("roof.sides"), survey.RoofThickness: t("roof.thickness")}
+	switch shape {
+	case survey.RoofShed:
+		names[survey.RoofRidge], names[survey.RoofSides] = t("roof.high"), t("roof.sides_shed")
+	case survey.RoofFlat:
+		names[survey.RoofEaves], names[survey.RoofOverhang], names[survey.RoofFall] = t("roof.height"), t("roof.overhang_flat"), t("roof.fall")
+	}
+	return names
+}
+
 // present says what is known about the roof, and what is not.
 func (d *roofData) present(page *survey.RoofPage, language string) {
 	t := func(key string, pairs ...string) string { return i18n.T(language, key, pairs...) }
 	r := page.Roof
 	a := r.Args
 	v := View{Language: language}
-	source := func(x survey.RoofValue) string {
-		for _, s := range roofSourceTexts {
-			if s[0] == x.Source {
-				return t(s[1])
-			}
-		}
-		return ""
-	}
+	source := func(x survey.RoofValue) string { return sourceText(x.Source, t) }
 	add := func(name, value, source string) { d.Facts = append(d.Facts, roofFact{name, value, source}) }
 	gable, flat, inside := a.Shape == survey.RoofGable, a.Shape == survey.RoofFlat, a.Heights == survey.RoofInside
 	falls := ""
@@ -381,26 +417,13 @@ func (d *roofData) present(page *survey.RoofPage, language string) {
 			add(t("roof.fact_eaves"), text, "")
 		}
 	}
-	names := map[string]string{survey.RoofEaves: t("roof.eaves"), survey.RoofRidge: t("roof.ridge"), survey.RoofPitch: t("roof.fact_pitch"),
-		survey.RoofOverhang: t("roof.overhang"), survey.RoofSides: t("roof.sides"), survey.RoofThickness: t("roof.thickness")}
-	if !gable {
-		names[survey.RoofRidge], names[survey.RoofSides] = t("roof.high"), t("roof.sides_shed")
-	}
-	if flat {
-		names[survey.RoofEaves], names[survey.RoofOverhang], names[survey.RoofFall] = t("roof.height"), t("roof.overhang_flat"), t("roof.fall")
-	}
+	names := valueNames(a.Shape, t)
 	for _, name := range survey.RoofValues {
 		if flat && (name == survey.RoofPitch || name == survey.RoofSides) {
 			continue
 		}
 		x, known := a.Values[name]
-		unit := " cm"
-		switch name {
-		case survey.RoofPitch:
-			unit = "°"
-		case survey.RoofFall:
-			unit = " %"
-		}
+		unit := roofUnit(name)
 		switch {
 		case name == survey.RoofThickness && r.Layered != nil:
 			text, from := layeredText(r.Layered, v, t)

@@ -216,7 +216,7 @@ func TestFlatRoofByHand(t *testing.T) {
 	if strings.Contains(page.Body, "Falls to") || strings.Contains(page.Body, "Pitch") || strings.Contains(page.Body, `class="notice"`) {
 		t.Errorf("the page says too much: %s", page.Body)
 	}
-	if solar := ada.get(home + "/solar"); !strings.Contains(solar.Body, "m² · fall not known") || strings.Contains(solar.Body, "0°") {
+	if solar := ada.get(home + "/solar"); !strings.Contains(solar.Body, "m² · fall not known") || strings.Contains(solar.Body, "0°") || strings.Contains(solar.Body, ">1 · flat roof") {
 		t.Errorf("the page for panels gives the roof a pitch that nobody knows: %s", solar.Body)
 	}
 	if a := send("fall", "1.5", "fall_from", "survey", "side", "B"); a.Status != http.StatusSeeOther {
@@ -298,5 +298,34 @@ func TestRoofTakesMillimetresAndNamesMistakes(t *testing.T) {
 	}
 	if page := ada.get(path); !strings.Contains(page.Body, "lies lower than the roof here: Hall (8 cm)") || !strings.Contains(page.Body, `href="`+path+`?change=1"`) {
 		t.Errorf("%v: the page is silent: %s", added, page.Body)
+	}
+}
+
+// Another shape has no place for some values. The page names those of somebody else before anything is stored.
+func TestRoofSaysWhatAnotherShapeDrops(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	home := ada.post("/buildings/new/empty", "name", "Mill house", "storeys", "1").Location
+	ada.post(home+"/rooms/new", "storey", "s-ground", "name", "Hall", "width", "1000", "depth", "800", "height", "250", "outer", "30")
+	path := home + "/roof"
+	if a := ada.post(path, "head", hiddenField(t, ada.get(path+"?shape=gable&heights=outside"), "head"), "shape", "gable", "heights", "outside", "over", "s-ground", "side", "A",
+		"eaves", "300", "eaves_from", "plan", "pitch", "38", "ridge_from", "plan"); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	const says = "Somebody else has recorded for this roof"
+	if a := ada.get(path + "?change=1&shape=flat&heights=outside"); a.Status != http.StatusOK || strings.Contains(a.Body, says) {
+		t.Errorf("the values of the form itself: %d %s", a.Status, a.Body)
+	}
+	head := hiddenField(t, ada.get(path+"?change=1"), "head")
+	if a := ada.api("POST", home+"/observations", []byte(`{"session": "2026-12-23-a", "message": "pitch", "confirmed": true, "observations": [{"kind": "dimension", "target": "e-roof", "param": "pitch", "value": 38.4, "sigma": 1, "source": "survey"}]}`), "Content-Type", "application/json", "If-Match", `"`+head+`"`); a.Status >= 300 {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	for _, x := range [][2]string{{"?change=1&shape=flat&heights=outside", says + ": Pitch 38.4° (measured)."}, {"?change=1&shape=shed&heights=outside", says}, {"?change=1&shape=gable&heights=inside", says}} {
+		if a := ada.get(path + x[0]); !strings.Contains(a.Body, x[1]) {
+			t.Errorf("%s: %s", x[0], a.Body)
+		}
+	}
+	if a := ada.get(path + "?change=1"); strings.Contains(a.Body, says) || !strings.Contains(a.Body, `name="pitch" value="38.4"`) {
+		t.Errorf("%s", a.Body)
 	}
 }
