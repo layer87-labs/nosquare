@@ -41,13 +41,21 @@ type layersData struct {
 	Effect   []roofFact
 	Remarks  []string
 	Form     bool
+	Sides    []layersSide
+	Address  string        // of the page, for its links
 	Figure   *layersFigure // the layers that are there, or before and after
+}
+
+// layersSide is a side of the roof, or all that have the same layers.
+type layersSide struct {
+	Name, State, Address string
+	Chosen               bool
 }
 
 // layersInput is what the form holds, as it was typed.
 type layersInput struct {
-	Roof, Stays, Total, TotalFrom string
-	Layers                        []layerInput // from outside to inside
+	Roof, Side, Stays, Total, TotalFrom string
+	Layers                              []layerInput // from outside to inside
 }
 
 type layerInput struct{ ID, Kind, Material, Thickness, From, Between, Width, Spacing, RibsFrom string }
@@ -73,7 +81,7 @@ type layerRow struct {
 var layerSourceTexts = [][2]string{{"survey", "roof.source_survey"}, {"plan", "roof.source_plan"}, {"statement", "layers.source_statement"}, {"assumption", "roof.source_assumption"}}
 
 func readLayersInput(form url.Values) layersInput {
-	in := layersInput{Roof: line(form.Get("roof"), 100), Stays: line(form.Get("stays"), 20), Total: line(form.Get("total"), 20), TotalFrom: line(form.Get("total_from"), 20)}
+	in := layersInput{Roof: line(form.Get("roof"), 100), Side: line(form.Get("side"), 100), Stays: line(form.Get("stays"), 20), Total: line(form.Get("total"), 20), TotalFrom: line(form.Get("total_from"), 20)}
 	at := func(name string, i int) string {
 		if values := form[name]; i < len(values) {
 			return clean(values[i], 1000) // long enough for what came with the files
@@ -100,7 +108,7 @@ func layerNumber(v *survey.RoofValue, language string) (value, source string) {
 
 // layersInputOf fills the form with the layers that are there.
 func layersInputOf(page *survey.LayersPage, language string) layersInput {
-	in := layersInput{Roof: page.Roof}
+	in := layersInput{Roof: page.Roof, Side: page.Side}
 	in.Total, in.TotalFrom = layerNumber(page.Total, language)
 	for _, l := range slices.Backward(page.Layers) {
 		x := layerInput{ID: l.ID, Kind: l.Function, Material: l.Material, Between: l.Between}
@@ -124,7 +132,7 @@ func (l *layerInput) ribs() bool {
 
 // args are what was typed. A value that is as it was keeps its source, also where one field asks for that of two values.
 func (in *layersInput) args(page *survey.LayersPage, language string) (a survey.LayersArgs, err error) {
-	a = survey.LayersArgs{Roof: in.Roof, Stays: in.Stays, Layers: []survey.RoofLayer{}}
+	a = survey.LayersArgs{Roof: in.Roof, Side: in.Side, Stays: in.Stays, Layers: []survey.RoofLayer{}}
 	value := func(text, source string) *survey.RoofValue {
 		v, wrong := typed(text)
 		if wrong != nil && err == nil {
@@ -196,7 +204,7 @@ func (s *Server) layersPage(w http.ResponseWriter, r *http.Request, c *call) err
 	if err != nil {
 		return err
 	}
-	page, err := s.askLayers(r, c, b, survey.LayersPageArgs{Roof: line(r.URL.Query().Get("roof"), 100)})
+	page, err := s.askLayers(r, c, b, survey.LayersPageArgs{Roof: line(r.URL.Query().Get("roof"), 100), Side: line(r.URL.Query().Get("side"), 100)})
 	if err != nil {
 		return err
 	}
@@ -211,7 +219,7 @@ func (s *Server) askLayers(r *http.Request, c *call, b store.Building, args surv
 	if err != nil {
 		return nil, err
 	}
-	result, err := s.Pool.DeriveFrom(r.Context(), c.person.ID, s.work(r.Context(), c, b.ID, b.HeadID, survey.Tool{Name: survey.ToolLayersPage, Args: data}, false))
+	result, err := s.Pool.DeriveFrom(r.Context(), c.person.ID, s.work(r.Context(), c, b.ID, b.HeadID, survey.Tool{Name: survey.ToolLayersPage, Args: data, Via: "browser"}, false))
 	if err != nil {
 		return nil, refusal(err)
 	}
@@ -239,12 +247,15 @@ func (s *Server) writeLayers(w http.ResponseWriter, r *http.Request, c *call) er
 		return store.ErrConflict
 	}
 	in, do := readLayersInput(r.PostForm), r.PostForm.Get("do")
-	page, err := s.askLayers(r, c, b, survey.LayersPageArgs{Roof: in.Roof})
+	page, err := s.askLayers(r, c, b, survey.LayersPageArgs{Roof: in.Roof, Side: in.Side})
 	if err != nil {
 		return err
 	}
 	if page.Roof == "" {
 		return store.ErrNotFound
+	}
+	if do == "like" { // the side gets the layers of the roof again; what that changes is shown like everything else
+		in.Layers, in.Total, in.TotalFrom = nil, "", ""
 	}
 	if in.arrange(do) {
 		return s.showLayers(w, c, http.StatusOK, layersData{Building: b, Page: page, Input: in}, nil)
@@ -257,7 +268,11 @@ func (s *Server) writeLayers(w http.ResponseWriter, r *http.Request, c *call) er
 		}
 		err = s.storeWritten(r, c, b, i18n.T(c.language, "layers.message"), survey.Tool{Name: survey.ToolLayersForm, Args: data, Confirmed: true, Via: "browser"}, false)
 		if err == nil {
-			return redirect(w, r, "/buildings/"+b.ID+"/roof/layers?"+url.Values{"roof": {in.Roof}, "saved": {"1"}}.Encode())
+			q := url.Values{"roof": {in.Roof}, "saved": {"1"}}
+			if in.Side != "" {
+				q.Set("side", in.Side)
+			}
+			return redirect(w, r, "/buildings/"+b.ID+"/roof/layers?"+q.Encode())
 		}
 	}
 	if err == nil {
@@ -303,16 +318,18 @@ func (d *layersData) present(language string) {
 	v, page, in := View{Language: language}, d.Page, d.Input
 	d.Form = d.Building.CanWrite() && !page.Shared
 	d.Today = thicknessText(page.Thick, v, t)
+	d.sides(t)
+	if page.Like {
+		d.Notices = append(d.Notices, t("layers.like"))
+	}
 	if page.Shared && d.Building.CanWrite() {
 		d.Notices = append(d.Notices, t("layers.shared"))
 	}
 	if page.Others {
 		d.Notices = append(d.Notices, t("layers.others"))
 	}
-	if page.Thick.Sum != nil && page.Total != nil {
-		sum, _ := layerNumber(&survey.RoofValue{Value: *page.Thick.Sum}, language)
-		total, _ := layerNumber(page.Total, language)
-		d.Notices = append(d.Notices, t("layers.contradict", "sum", sum, "total", total))
+	if text := d.contradiction(page.Thick, v, t); text != "" {
+		d.Notices = append(d.Notices, text)
 	}
 	sources := func(chosen string) (list []solarSide) {
 		for _, x := range layerSourceTexts {
@@ -333,8 +350,12 @@ func (d *layersData) present(language string) {
 		value, source := layerNumber(page.Total, language)
 		d.Whole = value + "\u00a0mm (" + said(source) + ")"
 	}
-	for i, l := range in.Layers {
-		row := layerRow{layerInput: l, Number: i + 1, First: i == 0, Last: i == len(in.Layers)-1, Sources: sources(l.From), RibsSources: sources(l.RibsFrom),
+	typed := in.Layers
+	if len(typed) == 0 {
+		typed = make([]layerInput, layerBlanks)
+	}
+	for i, l := range typed {
+		row := layerRow{layerInput: l, Number: i + 1, First: i == 0, Last: i == len(typed)-1, Sources: sources(l.From), RibsSources: sources(l.RibsFrom),
 			Open: l.Between != "" || l.Width != "" || l.Spacing != ""}
 		for _, k := range page.Kinds {
 			row.Kinds = append(row.Kinds, solarSide{k.ID, k.Name, k.ID == l.Kind})
@@ -356,6 +377,14 @@ func (d *layersData) present(language string) {
 	if page.Effect != nil {
 		d.effect(v, t)
 		if after, err := in.args(page, language); err == nil {
+			if len(after.Layers) == 0 && in.Side != "" {
+				after.Layers = page.Base
+				d.Remarks = append(d.Remarks, t("layers.like_again"))
+				if page.Total != nil {
+					value, _ := layerNumber(page.Total, language)
+					d.Remarks = append(d.Remarks, t("layers.like_total", "total", value))
+				}
+			}
 			f := drawLayers([]string{t("layers.before"), t("layers.after")}, [][]survey.RoofLayer{page.Layers, after.Layers}, page, language)
 			d.Figure = &f
 		}
@@ -363,6 +392,38 @@ func (d *layersData) present(language string) {
 		f := drawLayers([]string{""}, [][]survey.RoofLayer{page.Layers}, page, language)
 		d.Figure = &f
 	}
+}
+
+// sides are the choices for a roof of which not everything is built in the same way.
+func (d *layersData) sides(t func(string, ...string) string) {
+	page := d.Page
+	address := func(side string) string {
+		q := url.Values{"roof": {page.Roof}}
+		if side != "" {
+			q.Set("side", side)
+		}
+		return "/buildings/" + d.Building.ID + "/roof/layers?" + q.Encode()
+	}
+	d.Address = address(page.Side)
+	if len(page.Sides) < 2 {
+		return
+	}
+	d.Sides = append(d.Sides, layersSide{Name: t("layers.side_all"), Address: address(""), Chosen: page.Side == ""})
+	for _, x := range page.Sides {
+		state := t("layers.side_like")
+		if x.Own {
+			state = t("layers.side_own")
+		}
+		d.Sides = append(d.Sides, layersSide{Name: t("layers.side", "side", x.ID), State: state, Address: address(x.ID), Chosen: page.Side == x.ID})
+	}
+}
+
+// either is the text about the roof, or that about a single side.
+func (d *layersData) either(roof, side string) string {
+	if d.Page.Side != "" {
+		return side
+	}
+	return roof
 }
 
 // readable is a layer as one line of a list.
@@ -399,6 +460,21 @@ func thicknessText(x survey.LayersThick, v View, t func(string, ...string) strin
 		text += " (" + t("layers.not_measured") + ")"
 	}
 	return text
+}
+
+// contradiction names layers that do not add up to the thickness given for the whole that counts here: that of the roof,
+// or that of the side. The page of the roof does not speak about that of a single side.
+func (d *layersData) contradiction(x survey.LayersThick, v View, t func(string, ...string) string) string {
+	if x.Sum == nil || x.Whole == nil || d.Page.Side == "" && !x.OfRoof {
+		return ""
+	}
+	key := "layers.contradict_side"
+	if x.OfRoof {
+		key = "layers.contradict"
+	}
+	sum, _ := layerNumber(&survey.RoofValue{Value: *x.Sum}, v.Language)
+	total, _ := layerNumber(&survey.RoofValue{Value: *x.Whole}, v.Language)
+	return t(key, "sum", sum, "total", total)
 }
 
 // effect says what the draft changes.
@@ -450,11 +526,10 @@ func (d *layersData) effect(v View, t func(string, ...string) string) {
 	}
 	if e.Withdrawn != nil {
 		value, _ := layerNumber(e.Withdrawn, v.Language)
-		d.Remarks = append(d.Remarks, t("layers.withdrawn", "total", value))
+		d.Remarks = append(d.Remarks, t(d.either("layers.withdrawn", "layers.withdrawn_side"), "total", value))
 	}
-	if e.After.Sum != nil && d.Input.Total != "" {
-		sum, _ := layerNumber(&survey.RoofValue{Value: *e.After.Sum}, v.Language)
-		d.Remarks = append(d.Remarks, t("layers.contradict", "sum", sum, "total", d.Input.Total))
+	if text := d.contradiction(e.After, v, t); text != "" {
+		d.Remarks = append(d.Remarks, text)
 	}
 	if !e.After.Known {
 		d.Remarks = append(d.Remarks, t("layers.after_unknown"))
