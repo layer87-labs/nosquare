@@ -250,7 +250,7 @@ func (c *Change) Element(kind, name string, points []string, closed bool, state 
 		return "", fault.New(fault.Usage, kind, "needs %d points", least)
 	}
 	if "site:"+kind == geometry.StepsType {
-		if err := c.stepsAt(ids); err != nil {
+		if err := c.stepsAt(ids, state == building.Planned); err != nil {
 			return "", err
 		}
 	}

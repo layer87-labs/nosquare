@@ -147,8 +147,7 @@ func (w *work) siteTerrain(out *Site, house plane.Shape) {
 	}
 	known := map[string]Point3{}
 	for id, z := range p.terrain {
-		old, _ := strings.CutSuffix(id, before)
-		if xy, ok := w.xy[old]; ok {
+		if xy, ok := w.xy[pointOf(id)]; ok {
 			known[id] = xy.At(z)
 		}
 	}
@@ -633,9 +632,12 @@ func (w *work) placeOutside(id string, p *building.Placement) *position {
 	}
 	result.n = plane.Left(result.u)
 	result.position = result.ground.at(w.xy[point])
-	if above := w.dims.get(id, "height_above_ground"); above != nil && !result.ground.buried() {
-		result.position[2] = r1(result.ground.Terrain + above.number())
-		_, result.ground.sure = w.plot.terrain[point]
+	if above, until := w.aboveGround(id, w.xy[point]); above != nil && !result.ground.buried() {
+		ground, sure := w.plot.terrain[heightID(point, until)]
+		if !sure {
+			ground = result.ground.Terrain
+		}
+		result.position[2], result.ground.sure = r1(ground+above.number()), sure
 	}
 	return result
 }

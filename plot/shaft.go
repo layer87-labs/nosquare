@@ -63,26 +63,41 @@ func (c *Change) Stairs(s Stairs) (string, error) {
 	return id, c.count(id, *s.Count)
 }
 
-// stepsAt refuses a second flight of steps on the same points, in whatever order they come.
-func (c *Change) stepsAt(ids []string) error {
+// samePoints reports whether two outlines have the same points, in whatever order.
+func samePoints(a, b []string) bool {
+	return len(a) == len(b) && !slices.ContainsFunc(a, func(p string) bool { return !slices.Contains(b, p) })
+}
+
+// stepsAt refuses a second flight of steps on the same points, in whatever order they come. A planned one may replace one
+// that is there.
+func (c *Change) stepsAt(ids []string, planned bool) error {
 	if c.b.Plot == nil {
 		return nil
 	}
 	for _, e := range c.b.Plot.Elements {
-		if e.Type == geometry.StepsType && e.State != building.Removed && len(e.Outline) == len(ids) &&
-			!slices.ContainsFunc(e.Outline, func(p string) bool { return !slices.Contains(ids, p) }) {
-			return alreadyThere(e.Named, e.ID)
+		if e.Type == geometry.StepsType && e.State != building.Removed && samePoints(e.Outline, ids) {
+			if err := alreadyThere(e.Named, e.ID, e.State, planned); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
 }
 
-// alreadyThere refuses what would be counted twice. A planned one beside one that is there would be, once it is built.
-func alreadyThere(n building.Named, id string) error {
+// alreadyThere refuses what would be counted twice. Only a planned one may stand beside one that is there: when it is
+// built, the other is removed.
+func alreadyThere(n building.Named, id string, state building.State, planned bool) error {
 	if n.Name != nil && *n.Name != "" {
 		id = *n.Name
 	}
-	return fault.New(fault.Usage, "", "at this place there is \"%s\" already. Change that one, or take it back if it was entered by mistake. A replacement cannot be planned here yet", visible.Text(id, ""))
+	id = visible.Text(id, "")
+	switch {
+	case state == building.Planned:
+		return fault.New(fault.Usage, "", "at this place \"%s\" is planned already. Say that it is built when it is there, or take it back", id)
+	case planned:
+		return nil
+	}
+	return fault.New(fault.Usage, "", "at this place there is \"%s\" already. Change that one, or take it back if it was entered by mistake. If a new one will replace it, enter the new one as planned", id)
 }
 
 // Count records how many steps there are.
@@ -153,7 +168,9 @@ func (c *Change) Shaft(s Shaft) (string, error) {
 	for _, x := range c.b.Systems {
 		for _, n := range x.Nodes {
 			if n.Type == geometry.ChamberType && n.State != building.Removed && n.Placement != nil && n.Placement.Host.Point == at {
-				return "", alreadyThere(n.Named, n.ID)
+				if err := alreadyThere(n.Named, n.ID, n.State, s.Planned); err != nil {
+					return "", err
+				}
 			}
 		}
 	}
@@ -315,16 +332,58 @@ func (c *Change) IsShaft(id string) bool {
 	return n != nil && n.Type == geometry.ChamberType
 }
 
-// builtShaft says that a planned shaft is there.
+// AreSteps reports whether an element is steps outside.
+func (c *Change) AreSteps(id string) bool {
+	e := c.b.Element(id)
+	return e != nil && e.Type == geometry.StepsType
+}
+
+// builtShaft says that a planned shaft is there. One that stood at the same point is removed. Lines at it stay there: at
+// which side of the new one they end only somebody who was there can say.
 func (c *Change) builtShaft(n *building.Node) error {
 	if n.State != building.Planned {
 		return fault.New(fault.Usage, n.ID, "this is not planned")
 	}
 	x, err := c.node(n.ID)
-	if err == nil {
-		x.Delete("state")
+	if err != nil {
+		return err
 	}
-	return err
+	x.Delete("state")
+	for _, old := range Replaces(c.b, n) {
+		if x, err = c.node(old.ID); err != nil {
+			return err
+		}
+		x.Set("state", canon.NewString(string(building.Removed)))
+	}
+	return nil
+}
+
+// Replaces are the shafts that stand where a planned one will.
+func Replaces(b *building.Building, n *building.Node) (found []*building.Node) {
+	if n.Type != geometry.ChamberType || n.State != building.Planned || n.Placement == nil || n.Placement.Host.Point == "" {
+		return nil
+	}
+	for _, s := range b.Systems {
+		for _, x := range s.Nodes {
+			if x != n && x.Type == n.Type && x.State.Or() == building.Existing && x.Placement != nil && x.Placement.Host.Point == n.Placement.Host.Point {
+				found = append(found, x)
+			}
+		}
+	}
+	return found
+}
+
+// ReplacesSteps are the steps that stand where planned ones will.
+func ReplacesSteps(b *building.Building, e *building.Element) (found []*building.Element) {
+	if e.Type != geometry.StepsType || e.State != building.Planned {
+		return nil
+	}
+	for _, x := range b.Plot.Elements {
+		if x != e && x.Type == e.Type && x.State.Or() == building.Existing && samePoints(x.Outline, e.Outline) {
+			found = append(found, x)
+		}
+	}
+	return found
 }
 
 // node is the entry of a device in the file of its system, to change it.
