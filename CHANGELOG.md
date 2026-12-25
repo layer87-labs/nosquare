@@ -13,7 +13,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ### Fixes
 
-- AI clients no longer get e-mail addresses of members. Whoever had no name in the account was in the measurements and to-do entries with the address, and an AI client could read it. It now reads "the person of this connection", "another member" or "somebody else". The pages in the browser and the stored files stay as they are. (#210)
+- AI clients no longer get e-mail addresses of members. Whoever had no name in the account was in the measurements and to-do entries with the address, and an AI client could read it. It now reads "the person of this connection", "another member" or "somebody else"; only the address of a former member that somebody typed into free text stays. The pages in the browser and the stored files stay as they are. (#210)
 - The descriptions of the tools for AI clients say what each tool does and give no more orders. The advice is in the answers and in a new chapter of the guide, `estimates`. (#210)
 - The notes on heat loss and radio reach say more clearly that this is a rough estimate, the way Nosquare computes it at present, that nobody can rely on it, and that a professional has to check it. (#210)
 - AI clients are told correctly which tools can replace something: `add_observations` and `import_sheet` can replace an earlier value, and `sheet_link` keeps a record of the sheet in place of the oldest one. Clients may ask you before they use these tools. Connections that may only read still get measuring sheets. (#210)

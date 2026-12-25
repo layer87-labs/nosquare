@@ -77,3 +77,83 @@ func TestNoAddressOfAMemberInAnAnswer(t *testing.T) {
 		t.Errorf("with a name: %s", data)
 	}
 }
+
+// Threat: an address gets through because of the characters beside it, or because JSON or a link writes them in another way.
+func TestAddressesInEveryForm(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	house, first := ada.create("house")
+	i.join(ada, house, "bob@example.org", "editor")
+	ai := ada.connect(true, house)
+	head := func() string { return at(ai.must("list_buildings", nil), "buildings.0.head_version").(string) }
+	forms := []string{"Bob <bob@example.org>", "&bob@example.org&", "a\u2028bob@example.org\u2028b", "-bob@example.org", "_bob@example.org_", "bob@example.org.Then",
+		"bob@example.org-", "bob%40example.org", "mailto%3Abob%40example.org", "BOB@Example.ORG", "line\nbob@example.org", "\"bob@example.org\"", "'bob@example.org'", "x bob@example.org,ada@example.org"}
+	var rows, entries []any
+	for _, form := range forms {
+		rows = append(rows, map[string]any{"kind": "note", "note": form, "by": form})
+		entries = append(entries, map[string]any{"kind": "job", "text": form, "who": form})
+	}
+	clean := func(what string, answer any) {
+		t.Helper()
+		data, _ := json.Marshal(answer)
+		text := strings.ToLower(string(data))
+		for _, sign := range []string{"bob@", "ada@", "bob%40", "@example.org", "%40example.org"} {
+			if n := strings.Index(text, sign); n >= 0 {
+				t.Errorf("%s: %q in …%s", what, sign, text[max(0, n-60):min(len(text), n+40)])
+			}
+		}
+		if what != "write_entry" && !strings.Contains(text, "another member") { // that answer has only the numbers of new entries
+			t.Errorf("%s names nobody: %.300s", what, text)
+		}
+	}
+	clean("add_observations", ai.must("add_observations", map[string]any{"building_id": house, "base_version": head(), "observations": rows}))
+	clean("write_entry", ai.must("write_entry", map[string]any{"building_id": house, "base_version": head(), "new": entries}))
+	clean("read_model", ai.must("read_model", map[string]any{"building_id": house, "part": "observations"}))
+	clean("todo_list", ai.must("todo_list", map[string]any{"building_id": house}))
+	clean("preview", ai.must("write_entry", map[string]any{"building_id": house, "base_version": head(), "number": 1, "state": "cleared"}))
+	if _, problem := ai.call("edit_model", map[string]any{"building_id": house, "base_version": first, "message": "x", "operations": rename("X")}); !strings.Contains(problem, "E_VERSION_CONFLICT") {
+		t.Error(problem)
+	} else if strings.Contains(strings.ToLower(problem), "bob@") {
+		t.Errorf("conflict: %s", problem)
+	}
+	// the message of a version stands in a conflict
+	ai.must("write_entry", map[string]any{"building_id": house, "base_version": head(), "kind": "job", "text": "x", "message": "for Bob <bob@example.org>"})
+	_, problem := ai.call("edit_model", map[string]any{"building_id": house, "base_version": first, "operations": rename("X")})
+	clean("conflict", problem)
+}
+
+// What stands for an account in an answer is nobody who can vouch for something.
+func TestStandInsAreNotStoredAsAPerson(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	house, head := ada.create("house")
+	ai := ada.connect(true, house)
+	call := func(name, by string) string {
+		t.Helper()
+		args := map[string]map[string]any{
+			"write_found_line": {"look": "grey cable", "live": "dead", "by": by},
+			"import_sheet":     {"by": by, "date": "2026-12-25", "entries": []any{map[string]any{"field": "1", "value": "370"}}},
+			"add_observations": {"observations": []any{map[string]any{"kind": "note", "note": "seen", "by": by}}},
+		}[name]
+		args["building_id"], args["base_version"], args["dry_run"] = house, head, true
+		_, problem := ai.call(name, args)
+		return problem
+	}
+	for _, name := range []string{"write_found_line", "import_sheet", "add_observations"} {
+		for _, by := range []string{"another member", "Somebody else "} {
+			if problem := call(name, by); !strings.Contains(problem, "E_WHO") {
+				t.Errorf("%s by %q: %s", name, by, problem)
+			}
+		}
+		if problem := call(name, "the person of this connection"); strings.Contains(problem, "E_WHO") {
+			t.Errorf("%s by the person: %s", name, problem)
+		}
+	}
+	ai.must("add_observations", map[string]any{"building_id": house, "base_version": head, "observations": []any{map[string]any{"kind": "note", "note": "seen", "by": "the person of this connection"}}})
+	head = at(ai.must("list_buildings", nil), "buildings.0.head_version").(string)
+	if page := i.count(`select count(*) from versions where id = $1`, head); page != 1 {
+		t.Error("nothing was stored")
+	}
+}

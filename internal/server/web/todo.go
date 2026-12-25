@@ -263,15 +263,8 @@ func (m *client) writeEntry(in entryArgs) (answerOf, error) {
 	for i := range in.New {
 		names = append(names, &in.New[i].Who)
 	}
-	for _, name := range names {
-		if name == nil {
-			continue
-		}
-		who, err := m.who(*name)
-		if err != nil {
-			return answerOf{}, err
-		}
-		*name = who
+	if err := m.whoSays(names...); err != nil {
+		return answerOf{}, err
 	}
 	return m.change(survey.ToolEntry, in.changeArgs, in.EntryArgs)
 }

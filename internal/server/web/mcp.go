@@ -718,10 +718,21 @@ func (m *client) writeHeat(in writeHeatArgs) (answerOf, error) {
 }
 
 func (m *client) addObservations(in addArgs) (answerOf, error) {
+	for _, row := range in.Observations {
+		if by, ok := row["by"].(string); ok {
+			if err := m.whoSays(&by); err != nil {
+				return answerOf{}, err
+			}
+			row["by"] = by
+		}
+	}
 	return m.change(survey.ToolAdd, in.changeArgs, in.AddArgs)
 }
 
 func (m *client) importSheet(in importArgs) (answerOf, error) {
+	if err := m.whoSays(&in.By); err != nil {
+		return answerOf{}, err
+	}
 	return m.change(survey.ToolImport, in.changeArgs, in.ImportArgs)
 }
 

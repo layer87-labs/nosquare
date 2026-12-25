@@ -1,12 +1,13 @@
 package web
 
 import (
-	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -26,9 +27,11 @@ const (
 	somebodyElse  = "somebody else" // the address of nobody who is a member now
 )
 
-// written finds an address as the whole value of a field that says who did something or who is to do it. Members who have left are
-// found by this alone.
-var written = regexp.MustCompile(`("(?:by|changed_by|who|author)":\s*)"([^"\s]+@[^"\s]+)"`)
+// saysWho are the fields that say who did something or who is to do it. An address in them is replaced also when it belongs
+// to nobody who is a member now; members who have left are found by this alone.
+var saysWho = []string{"by", "changed_by", "who", "author"}
+
+var anyAddress = regexp.MustCompile(`(?i)[^\s"<>(),;:]+(?:@|%40)[^\s"<>(),;:]+`)
 
 // address is an account as an answer names it.
 type address struct{ email, name string }
@@ -36,10 +39,10 @@ type address struct{ email, name string }
 // withoutAddresses replaces the addresses of accounts in an answer about a building; an empty id is none.
 func (m *client) withoutAddresses(ctx context.Context, building string, answer *mcp.CallToolResult) error {
 	data, structured := answer.StructuredContent.(json.RawMessage)
-	holds := structured && bytes.ContainsRune(data, '@')
+	holds := structured && mayHold(string(data))
 	for _, content := range answer.Content {
 		if text, ok := content.(*mcp.TextContent); ok {
-			holds = holds || strings.ContainsRune(text.Text, '@')
+			holds = holds || mayHold(text.Text)
 		}
 	}
 	if !holds {
@@ -66,54 +69,135 @@ func (m *client) withoutAddresses(ctx context.Context, building string, answer *
 			return err
 		}
 	}
+	hide := anonymous(known)
 	for _, content := range answer.Content {
 		if text, ok := content.(*mcp.TextContent); ok {
-			text.Text = anonymous(text.Text, known)
+			text.Text = hide.text(text.Text)
 		}
 	}
 	if structured {
-		answer.StructuredContent = json.RawMessage(anonymous(string(data), known))
+		answer.StructuredContent = json.RawMessage(hide.json(string(data)))
 	}
 	return nil
 }
 
-// anonymous replaces known addresses wherever they are in a text, which may be JSON, and all others where a field says who.
-func anonymous(text string, known []address) string {
+// mayHold is a quick look whether there can be an address at all.
+func mayHold(text string) bool {
+	return strings.ContainsRune(text, '@') || strings.Contains(text, "%40") || strings.Contains(text, `\u0040`)
+}
+
+// hiding finds the addresses of some accounts.
+type hiding struct {
+	find  *regexp.Regexp // with a group for each of names
+	names []string
+}
+
+func anonymous(known []address) hiding {
+	known = slices.Clone(known)
+	slices.SortStableFunc(known, func(a, b address) int { return cmp.Compare(len(b.email), len(a.email)) }) // a longer one can begin like a shorter one
+	var h hiding
+	var forms []string
 	for _, a := range known {
-		name := quoted(a.name)
-		for _, email := range []string{quoted(a.email), a.email} { // JSON writes & and a few others in its own way
-			text = replaced(text, email, name)
+		if a.email == "" {
+			continue
+		}
+		var form strings.Builder
+		for _, r := range a.email {
+			if r < utf8.RuneSelf && !alphanumeric(r) { // as it is, or as in a link
+				fmt.Fprintf(&form, "(?:%s|%%%02X)", regexp.QuoteMeta(string(r)), r)
+			} else {
+				form.WriteRune(r)
+			}
+		}
+		forms, h.names = append(forms, "("+form.String()+")"), append(h.names, a.name)
+	}
+	if len(forms) > 0 {
+		h.find = regexp.MustCompile(`(?i)` + strings.Join(forms, "|"))
+	}
+	return h
+}
+
+// text hides addresses in an answer, which is JSON, or words with JSON in a line of its own.
+func (h hiding) text(text string) string {
+	if json.Valid([]byte(text)) {
+		return h.json(text)
+	}
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		if strings.HasPrefix(line, "{") && json.Valid([]byte(line)) {
+			lines[i] = h.json(line)
+		} else {
+			lines[i] = h.words(line)
 		}
 	}
-	return written.ReplaceAllString(text, `${1}"`+somebodyElse+`"`)
+	return strings.Join(lines, "\n")
 }
 
-// quoted is a text as it stands in JSON, without the quotes.
-func quoted(text string) string {
-	data, err := json.Marshal(text)
-	if err != nil {
-		return text // never for a string
+// json hides addresses in the strings of valid JSON. They are read without the escapes of JSON, whose letters would look
+// like a part of an address. Everything else stays byte by byte as it is.
+func (h hiding) json(data string) string {
+	var out strings.Builder
+	key, from := "", 0
+	for at := 0; at < len(data); at++ {
+		if data[at] != '"' {
+			continue
+		}
+		end := at + 1
+		for ; data[end] != '"'; end++ {
+			if data[end] == '\\' {
+				end++
+			}
+		}
+		end++
+		raw := data[at:end]
+		isKey := strings.HasPrefix(strings.TrimLeft(data[end:min(end+8, len(data))], " \t\r\n"), ":")
+		if isKey {
+			key = raw[1 : len(raw)-1]
+		}
+		if mayHold(raw) {
+			var was string
+			if json.Unmarshal([]byte(raw), &was) == nil {
+				is := h.words(was)
+				if !isKey && slices.Contains(saysWho, key) {
+					is = anyAddress.ReplaceAllString(is, somebodyElse)
+				}
+				if is != was {
+					written, err := json.Marshal(is)
+					if err != nil { // never for a string
+						written = []byte(`""`)
+					}
+					out.WriteString(data[from:at])
+					out.Write(written)
+					from = end
+				}
+			}
+		}
+		at = end - 1
 	}
-	return string(data[1 : len(data)-1])
+	return out.String() + data[from:]
 }
 
-// replaced puts name in place of an address in any case of letters, but not in place of a part of a longer address.
-func replaced(text, email, name string) string {
-	if email == "" {
+// escape is the end of something that stands for one character, so its letters are no part of an address behind it.
+var escape = regexp.MustCompile(`(?:\\u[0-9a-fA-F]{4}|\\x[0-9a-fA-F]{2}|\\[a-z]|%[0-9a-fA-F]{2})$`)
+
+// words puts names in place of addresses in any case of letters. Only a letter or digit right before one makes it a part of
+// a longer address, which belongs to somebody else. In every other case it is replaced: a word too much is better than an address.
+func (h hiding) words(text string) string {
+	if h.find == nil {
 		return text
 	}
 	var out strings.Builder
 	from := 0
-	for _, at := range regexp.MustCompile(`(?i)`+regexp.QuoteMeta(email)).FindAllStringIndex(text, -1) {
-		before, size := utf8.DecodeLastRuneInString(text[:at[0]])
-		escaped := strings.HasSuffix(text[:at[0]-size], `\`) // the n of a line break in JSON
-		rest := text[at[1]:]
-		after, _ := utf8.DecodeRuneInString(rest)
-		further, _ := utf8.DecodeRuneInString(strings.TrimPrefix(rest, "."))
-		if !escaped && (alphanumeric(before) || before != utf8.RuneError && strings.ContainsRune("._%+-", before)) || after == '-' || alphanumeric(further) {
+	for _, at := range h.find.FindAllStringSubmatchIndex(text, -1) {
+		before, _ := utf8.DecodeLastRuneInString(text[:at[0]])
+		if alphanumeric(before) && !escape.MatchString(text[max(0, at[0]-6):at[0]]) {
 			continue
 		}
-		out.WriteString(text[from:at[0]] + name)
+		for i, name := range h.names {
+			if at[2+2*i] >= 0 {
+				out.WriteString(text[from:at[0]] + name)
+			}
+		}
 		from = at[1]
 	}
 	return out.String() + text[from:]
@@ -123,11 +207,26 @@ func alphanumeric(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r
 
 // who takes back the word that an answer had for the person of this connection.
 func (m *client) who(name string) (string, error) {
-	switch name {
+	switch strings.ToLower(strings.TrimSpace(name)) {
 	case thisPerson:
 		return m.c.person.Label(), nil
 	case anotherMember, somebodyElse:
-		return "", failed("E_WHO", "%q stands for an account without a name and is nobody in particular; give the name the person uses, or leave who out", name)
+		return "", failed("E_WHO", "%q stands for an account without a name and is nobody in particular; give the name the person uses, or leave the field out", name)
 	}
 	return name, nil
+}
+
+// whoSays does the same for all fields of a call that name somebody.
+func (m *client) whoSays(names ...*string) error {
+	for _, name := range names {
+		if name == nil {
+			continue
+		}
+		who, err := m.who(*name)
+		if err != nil {
+			return err
+		}
+		*name = who
+	}
+	return nil
 }

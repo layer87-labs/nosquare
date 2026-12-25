@@ -350,6 +350,7 @@
   "next.E_QUOTA_GRANTS": "Eine davon im Konto beenden.",
   "error.E_READ_ONLY": "Diese Verbindung darf dieses Gebäude nur lesen.",
   "error.E_CONFIRM": "Die Bestätigung gehört nicht zu dieser Änderung oder ist zu alt.",
+  "error.E_WHO": "Das steht für ein Konto ohne Namen und ist niemand Bestimmtes.",
   "connections.copy": "Kopieren",
   "connections.copied": "Kopiert",
   "delete.title": "„{name}“ löschen?",
