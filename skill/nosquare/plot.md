@@ -32,6 +32,8 @@ The garden is measured from the house and never changes it. Model: `model/plot.y
 - Depths count from the ground as it is now. Before a surface is changed, ask for the height of the ground above every line
   under it; afterwards the depth is unknown until the new ground is measured there.
 - An inspection shaft is a node `plumb:inspection_chamber`; the height of its cover is the dimension `height_above_ground`.
+  Without pipes it goes into a system `plumb:waste_water`, `plumb:rain_water` or, when nobody knows, `plumb:drainage`.
+- Steps and shafts can also be entered in the browser, on the page for the ground.
 
 In the files: `foot` beside `line`, `grade: {from, to, fall, height, since}` on an area, `props: {site.steps: 8}`. Never say
 that a wall or bank holds, how steep something may be or where water runs. That needs a professional.
