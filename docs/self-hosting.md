@@ -102,7 +102,7 @@ docker compose up -d
 
 `drop database` deletes everything that is there. So try this on a second machine with a server of its own, never on the one people use.
 
-**Updates.** Read the [release notes](../CHANGELOG.md), make a backup, change the version in `NOSQUARE_IMAGE`, `docker compose up -d`. The database is migrated first. If something is wrong, set the old version again: one release back always works. Further back means restoring a backup. [Notes for each version](operations.md#upgrade-and-rollback)
+**Updates.** Read the [release notes](../CHANGELOG.md), make a backup, change the version in `NOSQUARE_IMAGE`, `docker compose up -d`. The database is migrated first. If something is wrong, set the old version again: one release back always works. Further back means restoring a backup. [Notes for each version](operations.md#upgrade-and-rollback) say when your copy of the Compose file has to change too.
 
 **Limits.** All buildings together may take 2 GB, an account may own 10 buildings, and the instance sends 500 mails a day. All of this can be changed under [settings](operations.md#settings).
 
