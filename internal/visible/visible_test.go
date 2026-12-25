@@ -57,6 +57,19 @@ func TestText(t *testing.T) {
 	}
 }
 
+func TestBlank(t *testing.T) {
+	for _, r := range " \n\u00a0\u200b\u3164\ufe0f\u2800\ufffc" {
+		if !Blank(r) {
+			t.Errorf("%U is no blank", r)
+		}
+	}
+	for _, r := range "a-❤\u2801\ufffd" {
+		if Blank(r) {
+			t.Errorf("%U is a blank", r)
+		}
+	}
+}
+
 func TestIgnorable(t *testing.T) {
 	for _, r := range "\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b\u180e\u180f\u200b\u200d\u202e\u2060\u2065\u206f\u3164\ufe00\ufe0f\ufeff\uffa0\ufff0\ufff8" +
 		"\U0001d173\U000e0000\U000e0020\U000e0100\U000e01ef\U000e0fff" {

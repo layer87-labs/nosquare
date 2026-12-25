@@ -293,6 +293,9 @@ func clean(text string, limit int) string {
 	if runes := []rune(text); len(runes) > limit {
 		text = visible.Text(string(runes[:limit]), keep) // the cut may leave a joiner at the end
 	}
+	if !strings.ContainsFunc(text, func(r rune) bool { return !visible.Blank(r) }) {
+		return ""
+	}
 	return strings.TrimSpace(text)
 }
 

@@ -56,8 +56,9 @@ func TestNormalizeEmail(t *testing.T) {
 	for in, want := range map[string]string{
 		" Ada@Example.ORG ": "ada@example.org", "Ada <ada@example.org>": "", "ada@example.org\r\nBcc: x@y.z": "", "ada": "",
 		"a@b": "", "\"a b\"@example.org": "",
-		"a\u200bda@example.org": "", "\u202eada@example.org": "", "ada\u3164@example.org": "", "ada@exam\u00adple.org": "", "a\u00a0da@example.org": "",
-		"❤\ufe0f@example.org": "", "jürgen@example.org": "jürgen@example.org", "مریم@example.org": "مریم@example.org",
+		"a\u200bda@example.org": "", "\u202eada@example.org": "", "ada\u3164@example.org": "", "ada@exam\u00adple.org": "", "a\u00a0da@example.org": "", "a\u2800da@example.org": "", "ada\ufffc@example.org": "",
+		"\u00a0ada@example.org\t": "ada@example.org",
+		"❤\ufe0f@example.org":     "", "jürgen@example.org": "jürgen@example.org", "مریم@example.org": "مریم@example.org",
 	} {
 		if got, _ := NormalizeEmail(in); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)

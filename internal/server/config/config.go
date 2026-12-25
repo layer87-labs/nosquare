@@ -14,7 +14,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/layer87-labs/nosquare/internal/server/product"
 	"github.com/layer87-labs/nosquare/internal/visible"
@@ -347,9 +346,9 @@ func NormalizeEmail(text string) (string, error) {
 	return email, nil
 }
 
-// Unseen tells whether an address holds characters that nobody sees, or a space.
+// Unseen tells whether an address holds characters that leave nothing to read, such as a space or a filler.
 func Unseen(email string) bool {
-	return strings.ContainsFunc(email, func(r rune) bool { return visible.Hidden(r) || unicode.IsSpace(r) })
+	return strings.ContainsFunc(email, visible.Blank)
 }
 
 // SignInEmail is NormalizeEmail without looking for characters that nobody sees, because an account may be older than

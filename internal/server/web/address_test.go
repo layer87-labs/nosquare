@@ -13,7 +13,7 @@ import (
 )
 
 // Addresses with characters that nobody sees.
-var unseen = []string{"a\u200bda@example.org", "ada\u3164@example.org", "\u202eada@example.org"}
+var unseen = []string{"a\u200bda@example.org", "ada\u3164@example.org", "\u202eada@example.org", "a\u2800da@example.org", "ada\ufffc@example.org"}
 
 func TestNewAddressesAreReadable(t *testing.T) {
 	i := start(t)
@@ -123,6 +123,7 @@ func TestTypedNamesHoldOnlyWhatIsSeen(t *testing.T) {
 	}
 	for typed, want := range map[string]string{
 		"A\u200bda\u202e \u3164 L.": "Ada L.", "م\u200cن 👩\u200d🚒": "م\u200cن 👩\u200d🚒", "\u3164\u200d": "",
+		"\u2800": "", "\ufffc\ufe0f \u2800": "", "\u2801\u2800\u2803": "\u2801\u2800\u2803",
 		strings.Repeat("x", 99) + "❤\u200d🔥": strings.Repeat("x", 99) + "❤", strings.Repeat("x", 98) + "❤\u200d🔥": strings.Repeat("x", 98) + "❤",
 	} {
 		ada.post("/account", "name", typed, "company", "", "language", "en")

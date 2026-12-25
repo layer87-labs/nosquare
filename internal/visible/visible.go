@@ -60,6 +60,10 @@ func Ignorable(r rune) bool {
 	return unicode.In(r, unicode.Cf, unicode.Variation_Selector, unicode.Other_Default_Ignorable_Code_Point)
 }
 
+// Blank says whether a character leaves nothing to read: a hidden one, a space, the empty Braille pattern or the
+// placeholder for an object.
+func Blank(r rune) bool { return Hidden(r) || unicode.IsSpace(r) || r == '\u2800' || r == '\ufffc' }
+
 // selects says whether a selector chooses a variant of the character before it: an emoji in colour or as text, the form
 // of a Chinese character, a mathematical sign or a Mongolian letter. After others it does nothing and is left out.
 func selects(base, selector rune) bool {
