@@ -206,3 +206,37 @@ func TestAWayPastAStoreyWithoutAHeightIsNamed(t *testing.T) {
 		}
 	}
 }
+
+// Threat: somebody drills into the side of a duct, because the list knows only where its middle runs.
+func TestTheSizeOfALineThatIsThereCounts(t *testing.T) {
+	place := func(x, y, height float64) planning.End {
+		return planning.End{Place: planning.Place{Storey: "s-ground", X: ptr(x), Y: ptr(y), Height: ptr(height)}}
+	}
+	for _, c := range []struct {
+		size, beside float64
+		want         string
+	}{{400, 150, "planned_crosses_line"}, {400, 250, "planned_near_line"}, {400, 350, ""}, {0, 150, ""}} {
+		duct := planning.Line{Type: "hvac:duct", From: place(1500, 9000, 1500), To: place(2500, 9000, 1500)}
+		if c.size > 0 {
+			duct.Size = ptr(c.size)
+		}
+		files, done := apply(t, example(t, "terraced-house"), planning.Request{Line: &duct})
+		there := done.Created[0]
+		files, _ = apply(t, files, planning.Request{Built: done.Created})
+		files, done = apply(t, files, planning.Request{Line: &planning.Line{Type: "plumb:pipe", From: place(1500, 9000, 1500+c.beside), To: place(2500, 9000, 1500+c.beside)}})
+		b, r := derive(t, files)
+		found, err := check.Run(t.Context(), b, r, r.Geometry.InputHash)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := ""
+		for _, f := range found {
+			if f.Objects[0] == done.Created[0] && f.Objects[1] == there {
+				got += f.Rule
+			}
+		}
+		if got != c.want {
+			t.Errorf("%.0f mm, %.0f mm beside its middle: %q, want %q", c.size, c.beside, got, c.want)
+		}
+	}
+}

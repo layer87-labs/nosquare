@@ -12,7 +12,8 @@ import (
 )
 
 // Distances at which a planned line is worth a second look. They are not taken from any standard and say nothing about
-// what is allowed; they only decide what is pointed out.
+// what is allowed; they only decide what is pointed out. They count between the surfaces of two lines, or from the middle
+// of one whose size nobody has recorded.
 const (
 	touching = 20.0  // mm between two lines that count as crossing
 	close    = 100.0 // mm to another line
@@ -50,6 +51,7 @@ type stretch struct {
 	a, b  geometry.Point3
 	out   bool // in the ground, where only the plan counts: somebody has to dig down past whatever lies above
 	sigma float64
+	size  [2]float64 // how wide and how high the line itself is, 0 where nobody has said so
 	box   box3
 	// floor is the storey from whose floor the heights count when nobody knows how high that lies: they fit each other
 	// and nothing else.
@@ -233,6 +235,7 @@ func (c *checker) stretches(s *geometry.Segment, floating geometry.Floating) (re
 			}
 		}
 		whole := straight(s.Polyline[i], s.Polyline[i+1], out, sigma)
+		whole.size = thick(s, whole)
 		from, to, low, high := floors[i], floors[i+1], level(i), level(i+1)
 		pieces := c.between(whole, from, to, low, high)
 		result = append(result, pieces...)
@@ -255,7 +258,7 @@ func (c *checker) stretches(s *geometry.Segment, floating geometry.Floating) (re
 				}
 				through.a[2], through.b[2] = -far, far
 				x := straight(through.a, through.b, false, sigma)
-				x.floor = storey
+				x.size, x.floor = whole.size, storey
 				result = append(result, x)
 			} else if planned {
 				unsaidOn(storey)
@@ -265,6 +268,24 @@ func (c *checker) stretches(s *geometry.Segment, floating geometry.Floating) (re
 		}
 	}
 	return result, rough, unchecked
+}
+
+// thick is how wide and how high a stretch of a line is: its diameter, or width and height. Of one with a width and a
+// height that goes up nobody knows which way it is turned.
+func thick(s *geometry.Segment, x stretch) (size [2]float64) {
+	sizes, _ := s.Size.([]any)
+	for i := range min(len(sizes), 2) {
+		if v, ok := sizes[i].(float64); ok && v > 0 {
+			size[i] = v
+		}
+	}
+	if size[1] == 0 {
+		size[1] = size[0]
+	} else if x.sideways() < math.Abs(x.b[2]-x.a[2]) {
+		size[0] = max(size[0], size[1])
+		size[1] = size[0]
+	}
+	return size
 }
 
 // recorded are the lines that are there: those of the systems and those that somebody came across.
@@ -334,14 +355,15 @@ func (c *checker) gapTo3(planned []stretch, o there) (gap, spare float64) {
 			} else if p.floor != x.floor {
 				continue
 			}
-			if !p.box.near(x.box, close+slack, flat) {
+			wide, high := (p.size[0]+x.size[0])/2, (p.size[1]+x.size[1])/2
+			if !p.box.near(x.box, close+slack+max(wide, high), flat) {
 				continue
 			}
 			a, b, d, e := p.a, p.b, x.a, x.b
 			if flat {
 				a[2], b[2], d[2], e[2] = 0, 0, 0, 0
 			}
-			if g := shortest(a, b, d, e); g-slack < gap-spare {
+			if g := free(a, b, d, e, wide, high); g-slack < gap-spare {
 				gap, spare = g, slack
 			}
 		}
@@ -353,7 +375,7 @@ func (c *checker) gapTo3(planned []stretch, o there) (gap, spare float64) {
 func mayMeet(planned, there []stretch) bool {
 	for _, p := range planned {
 		for _, x := range there {
-			flat, reach := p.out || x.out, close
+			flat, reach := p.out || x.out, close+(max(p.size[0], p.size[1])+max(x.size[0], x.size[1]))/2
 			if flat {
 				reach += min(unsure, max(p.sigma, x.sigma))
 			}
@@ -472,8 +494,21 @@ func (c *checker) runsInto(list []stretch, floor string, box box3, inside func(g
 	return false
 }
 
+// free is what is left between the surfaces of two straight lines that are together so wide and so high from the middle, 0
+// where one runs into the other.
+func free(a, b, c, d geometry.Point3, wide, high float64) float64 {
+	p, q := nearest(a, b, c, d)
+	if wide == high {
+		return max(0, plane.Dist3(p, q)-wide)
+	}
+	return math.Hypot(max(0, plane.Dist(p.Plan(), q.Plan())-wide), max(0, math.Abs(p[2]-q[2])-high))
+}
+
 // shortest is the shortest distance between two straight pieces.
-func shortest(a, b, c, d geometry.Point3) float64 {
+func shortest(a, b, c, d geometry.Point3) float64 { return plane.Dist3(nearest(a, b, c, d)) }
+
+// nearest are the places where two straight pieces come closest to each other.
+func nearest(a, b, c, d geometry.Point3) (p, q geometry.Point3) {
 	var u, v, w [3]float64
 	for i := range u {
 		u[i], v[i], w[i] = b[i]-a[i], d[i]-c[i], a[i]-c[i]
@@ -495,11 +530,10 @@ func shortest(a, b, c, d geometry.Point3) float64 {
 			s = clamp((t*uv - uw) / uu)
 		}
 	}
-	var p, q geometry.Point3
 	for i := range p {
 		p[i], q[i] = a[i]+s*u[i], c[i]+t*v[i]
 	}
-	return plane.Dist3(p, q)
+	return p, q
 }
 
 func (c *checker) underTree(s *geometry.Segment) {
