@@ -163,7 +163,7 @@ Limits of one instance. All of them are whole numbers above 0; `NOSQUARE_LIMIT_B
 | `NOSQUARE_LIMIT_OBJECTS`, `NOSQUARE_LIMIT_OBSERVATIONS`, `NOSQUARE_LIMIT_VALUES`, `NOSQUARE_LIMIT_ROOMS`, `NOSQUARE_LIMIT_CORNERS`, `NOSQUARE_LIMIT_KEYS`, `NOSQUARE_LIMIT_NUMBER`, `NOSQUARE_LIMIT_PROBLEMS` | 60000, 200000, 1000000, 500, 1000, 1000, 10^15, 100 | the content of one building |
 | `NOSQUARE_DERIVE_WORKERS`, `NOSQUARE_DERIVE_QUEUE` | 2, 16 | computations at a time, and accounts that wait for one |
 | `NOSQUARE_DERIVE_TIMEOUT_SECONDS`, `NOSQUARE_DERIVE_WAIT_SECONDS` | 20, 30 | one computation, and the wait before it |
-| `NOSQUARE_DERIVE_MEMORY_BYTES`, `NOSQUARE_DERIVE_RESULT_BYTES` | 224 MB, 32 MB | one computation; about 60 MB of the memory are reserved and never used. For a building as large as the office example (118 rooms) set the memory to 301989888 (288 MB): with the default, entering a plan fails every time there, and a new entry on the to-do list, a distribution board, a found line or a room made by hand in up to half of the tries (`E_DERIVE_MEMORY`). Give the container 60 MB more for each worker. On a slow server a plan entered into such a building can also reach the time limit: it took 28.8 s on a busy machine, so raise `NOSQUARE_DERIVE_TIMEOUT_SECONDS` as well when `E_DERIVE_TIMEOUT` comes |
+| `NOSQUARE_DERIVE_MEMORY_BYTES`, `NOSQUARE_DERIVE_RESULT_BYTES` | 288 MB, 32 MB | one computation; about 60 MB of the memory are reserved and never used. That is enough for every change of a building as large as the office example (118 rooms). When you raise it, give the container as much more for each worker. On a slow server a plan entered into such a building can reach the time limit: it took 28.8 s on a busy machine, so raise `NOSQUARE_DERIVE_TIMEOUT_SECONDS` as well when `E_DERIVE_TIMEOUT` comes |
 
 ## Probes and resources
 
@@ -173,7 +173,7 @@ Limits of one instance. All of them are whole numbers above 0; `NOSQUARE_LIMIT_B
 | Readiness | `GET :9090/readyz`, needs the database and the schema of this version |
 | Stop | `SIGTERM`; running requests get 20 seconds, so allow the pod 30 |
 
-Measured on 2026-12-23 with a limit of 512 MB without swap and one CPU:
+Measured on 2026-12-23 with a limit of 512 MB without swap and one CPU, when a computation could take 224 MB:
 
 | Situation | Memory of the container |
 |---|---|
@@ -182,7 +182,7 @@ Measured on 2026-12-23 with a limit of 512 MB without swap and one CPU:
 | Attack with the worst buildings we know | 273 MB |
 | 240 uploads held open by one account | 43 MB |
 
-So request 50m CPU and 192 MB, limit memory to 512 MB and set no CPU limit. For more workers add 170 MB each. A small house takes under a second, an office with 118 rooms 2 seconds alone and up to 10 with several at once on one CPU. PostgreSQL ran with 512 MB and used 35 MB.
+So request 50m CPU and 192 MB, limit memory to 640 MB and set no CPU limit. The limit is more than was measured: a computation may fill up to about 240 MB since the default of `NOSQUARE_DERIVE_MEMORY_BYTES` is 288 MB, and entering a plan into the office example took 196 MB. For more workers add 240 MB each. A small house takes under a second, an office with 118 rooms 2 seconds alone and up to 10 with several at once on one CPU. PostgreSQL ran with 512 MB and used 35 MB.
 
 **Known and accepted:** six accounts working together can keep all 16 places for uploads and downloads busy. Others then get `503` and have to try again (10 seconds in the test); the server itself stays up. Disable such accounts under "Administration".
 
@@ -329,6 +329,15 @@ Physical backups with write-ahead logs (CloudNativePG, pgBackRest) work as well;
 **Rollback:** set the old digest again. One release back always works, because migrations of a release keep what the one before needs. There are no migrations backwards; further back means restoring a backup. Results of the computation belong to a version of the core and are computed again on demand.
 
 A version that is not named here needs nothing, neither for the upgrade nor for the way back. Patch releases can come at any time: when a part of the image has a known problem and there is a version without it, a release follows by itself. The image is scanned every day.
+
+**From 0.10.1 to the next version:** there is no migration. One computation may now take 288 MB instead of 224 MB, so that every change of a building as large as the office example (118 rooms) works. The chart and the compose file therefore give the server 640 MB instead of 512 MB. What you have to do depends on what you have set yourself:
+
+- **Nothing set, or only other values:** nothing to do. On Kubernetes the node needs room for the higher limit; the request stays at 192 MB.
+- **A memory limit of your own for the container** (`resources` in the values of the chart, `mem_limit` and `memswap_limit` in compose, or a quota): raise it to 640 MB, or by 64 MB for each worker when you run more than two. If you cannot, set `NOSQUARE_DERIVE_MEMORY_BYTES` to 234881024 and everything stays as it was. With neither, two very large buildings at the same time can fill the container; the kernel then ends a computation, which is answered with `E_DERIVE_MEMORY`.
+- **`NOSQUARE_DERIVE_MEMORY_BYTES` set to 301989888**, as this page advised for large buildings: that is the default now. Remove the setting or leave it, and check that the container has 640 MB.
+- **Another value there:** it stays in force. With less than 288 MB, entering a plan into a very large building can fail.
+
+A rollback to 0.10.1 needs nothing; the higher limit of the container does no harm there.
 
 **From 0.9.0 to 0.10.0:** there is no migration, and one setting to check: look at `NOSQUARE_ADMIN_EMAILS` before the upgrade. When an address there holds a character that is not shown, for example from copying, the new server does not start. It ends with `E_USAGE`, names the setting and shows the character, such as `"a\u200bdmin@example.org" is not an e-mail address`. `nosquare db migrate` does not look at this setting and succeeds, so the migration job does not warn you. `nosquare admin login-link` refuses every address until the setting is corrected. If you are not sure, type the addresses in anew by hand.
 

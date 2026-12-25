@@ -74,10 +74,10 @@ migration:
     requests: {cpu: 20m, memory: 32Mi}
     limits: {memory: 128Mi}
 
-# Two computations at a time need up to 170 MB each beside the server; see docs/operations.md before lowering this.
+# Two computations at a time need up to 240 MB each beside the server; see docs/operations.md before lowering this.
 resources: # requests and limits of the server; no CPU limit on purpose
   requests: {cpu: 50m, memory: 192Mi}
-  limits: {memory: 512Mi}
+  limits: {memory: 640Mi}
 goMemoryLimit: 130MiB # memory the server itself aims for (GOMEMLIMIT)
 shutdownDelaySeconds: 5 # keep serving while the pod leaves the Service; Kubernetes 1.30 or later, 0: stop at once
 

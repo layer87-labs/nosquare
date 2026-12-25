@@ -10,7 +10,7 @@ For somebody who has never run Nosquare. This page helps you choose a way and na
 | to look at it on your phone, share it with your family, or connect an AI over MCP | [Docker Compose](#docker-compose) | a machine that is always on |
 | the same in a cluster you already run | [Helm](#helm) | Kubernetes and a PostgreSQL database |
 
-Do not set up Kubernetes for this. One container serves a small group well: it asks for 192 MB of memory and may use up to 512 MB while it computes.
+Do not set up Kubernetes for this. One container serves a small group well: it asks for 192 MB of memory and may use up to 640 MB while it computes.
 
 Changing your mind is cheap. A building is a folder of text files: upload it as a zip, download it again, take it to another server.
 
