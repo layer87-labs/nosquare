@@ -157,6 +157,25 @@ function through(window: Shaft, facet: P3[]): Shaft[] {
   return [{ top: window.bottom, bottom }];
 }
 
+/** Two thin strips from corner to corner on the upper side of a panel. */
+export function crossOn(panel: Solid): Solid[] {
+  const [wide, high] = [70, 12]; // mm
+  const [a, b, c, d] = panel.top;
+  return [[a, c, b], [b, d, c]].map(([from, to, beside]) => {
+    const along = [0, 1, 2].map((k) => to[k] - from[k]);
+    const length = Math.hypot(...along) || 1;
+    // at right angles to the diagonal, within the panel
+    const side = [0, 1, 2].map((k) => beside[k] - from[k]);
+    const share = (side[0] * along[0] + side[1] * along[1] + side[2] * along[2]) / length ** 2;
+    const out = side.map((v, k) => v - along[k] * share);
+    const n = Math.hypot(...out) || 1;
+    const inset = (wide * 1.2) / length;
+    const at = (t: number, s: number, up: number): P3 => [0, 1, 2].map((k) => from[k] + along[k] * t + (out[k] / n) * s * (wide / 2) + (k === 2 ? up : 0)) as P3;
+    const ring = (up: number) => [at(inset, -1, up), at(1 - inset, -1, up), at(1 - inset, 1, up), at(inset, 1, up)];
+    return { role: 'body', bottom: ring(1), top: ring(high) };
+  });
+}
+
 /** Turns the building into drawable parts. Pure: no renderer, so tests can look at the result. */
 export function buildParts(model: Model): PartInput[] {
   const { geo } = model;
@@ -360,6 +379,19 @@ export function buildParts(model: Model): PartInput[] {
 
   for (const f of geo.solar ?? []) {
     const e = entity(f.id);
+    if (f.state === 'planned') { // one by one, so that those in the shade can be told apart
+      const common = { entity: e, role: 'element' as const, levels: [level(e.storey)] };
+      for (const p of f.panels) {
+        const mesh = emptyMesh();
+        pushPrism(mesh, p.solid);
+        const panel = `${p.row},${p.column}`;
+        parts.push({ ...common, color: 'solar', mesh, edges: ringEdges(p.solid.top), solids: [p.solid], dashed: dashedOf(e), panel });
+        const cross = emptyMesh();
+        for (const s of crossOn(p.solid)) pushPrism(cross, s);
+        parts.push({ ...common, color: 'solar', mesh: cross, solids: [], panel, cross: true });
+      }
+      continue;
+    }
     const mesh = emptyMesh();
     for (const p of f.panels) pushPrism(mesh, p.solid);
     parts.push({ entity: e, role: 'element', color: 'solar', mesh, edges: f.panels.flatMap((p) => ringEdges(p.solid.top)), levels: [level(e.storey)], solids: f.panels.map((p) => p.solid), dashed: dashedOf(e) });

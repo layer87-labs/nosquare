@@ -382,3 +382,47 @@ test('a tap chooses a place on the plot, not in the house', async ({ page }) => 
   await page.screenshot({ path: shot('place') });
   expect(problems).toEqual([]);
 });
+
+test('planned solar panels say what shade takes', async ({ page }) => {
+  const answers: Record<string, object> = {
+    found: { fields: [{ id: 'e-solar-1', lost: 0.12, good: 24, shaded: [{ row: 2, column: 1, lost: 0.26 }] }], note: '' },
+    rough: { north_assumed: true, fields: [{ id: 'e-solar-1', lost: 0.12, good: 24, shaded: [{ row: 2, column: 1, lost: 0.26 }] }], note: '' },
+    none: { fields: [{ id: 'e-solar-1', lost: 0.01, good: 25, shaded: [] }], note: '' },
+    unknown: { missing: ['north'], fields: [], note: '' },
+  };
+  await page.route('**/suns/*.json', (route) => {
+    const answer = answers[/suns\/(\w+)/.exec(route.request().url())![1]];
+    return route.fulfill(answer ? { json: answer } : { status: 200, body: 'no JSON' });
+  });
+  await open(page, '/?building=detached-house&lang=en#states=existing,planned');
+  const detail = page.getByRole('complementary', { name: 'Details' });
+  const hint = page.getByText('Panels with a cross lose 20 % or more');
+  const ask = async (name: string) => {
+    await page.evaluate((x) => { const v = document.querySelector('nosquare-viewer')!; v.view = 'states=existing,planned'; v.setAttribute('sun', `./suns/${x}.json`); }, name);
+  };
+  const select = () => page.evaluate(() => { document.querySelector('nosquare-viewer')!.view = 'states=existing,planned&sel=e-solar-1'; });
+  await select();
+  await expect(detail).toContainText('The shade is not worked out in this view.');
+  await ask('found');
+  await expect(hint).toBeVisible();
+  await expect(hint).not.toContainText('estimate');
+  await select();
+  await expect(detail).toContainText('1 of 25 lose 20 % or more of the direct sun to shade.');
+  await expect(detail).toContainText('Row 2, column 1: −26 %');
+  await expect(detail).not.toContainText('An estimate');
+  await ask('rough');
+  await expect(hint).toContainText('An estimate: the direction of north is only roughly known.');
+  await select();
+  await expect(detail).toContainText('An estimate: the direction of north is only roughly known.');
+  await ask('none');
+  await select();
+  await expect(detail).toContainText('All panels lose less than 20 %');
+  await ask('unknown');
+  await select();
+  await expect(detail).toContainText('Nothing can be said about the shade yet: the direction of north is missing.');
+  await expect(detail).not.toContainText('%');
+  await expect(hint).toBeHidden();
+  await ask('broken');
+  await select();
+  await expect(detail).toContainText('The shade could not be worked out just now.');
+});

@@ -34,7 +34,9 @@ func (c *checker) onRoofs() {
 			c.add(newFinding("panels_left_out_unmet", []string{f.ID}, strconv.Itoa(f.Unmet)))
 		}
 		for _, id := range f.Collides {
-			if id == f.Roof {
+			if f.State == building.Planned {
+				c.add(newFinding("planned_panels_no_room", []string{f.ID, id}))
+			} else if id == f.Roof {
 				c.add(newFinding("panels_beyond_roof", []string{f.ID, id}))
 			} else {
 				c.add(newFinding("panels_collide", []string{f.ID, id}))

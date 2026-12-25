@@ -140,7 +140,8 @@ func List(b *building.Building, g *geometry.Geometry, lang string) Plan {
 	}
 	p.Panels = fields(b, g, lang, p.Roofs)
 	if len(p.Roofs) > 0 {
-		p.Sides, p.Around = Sides(g, lang), around(b, lang)
+		p.Sides = Sides(g, lang)
+		p.Around = around(b, p.Sides, lang)
 	}
 	for _, f := range p.Panels {
 		p.PanelsNote = i18n.T(lang, PanelsNote)
