@@ -129,6 +129,9 @@ type drafter struct {
 	placed   map[string]plane.P2
 	order    []*storey
 	drafted  map[string]*storeyNodes
+	stands   standing
+	whole    bool      // the heights of the sheet count from one storey to the next
+	lone     []*storey // those that got their height from the one where heights start
 
 	// what cannot be judged because of a mistake that is named already
 	vague    map[string]bool // axes on which marks are missing
@@ -623,24 +626,6 @@ func (d *drafter) heights() string {
 	return cmp.Or(d.spec.Heights, fallback)
 }
 
-func (d *drafter) levels() {
-	for i := 1; i < len(d.order); i++ {
-		low, high := d.order[i-1], d.order[i]
-		d.value(says(low.Stated, "elevation") || says(high.Stated, "elevation"), "kind", "level_transfer", "from", "s-"+low.ID, "to", "s-"+high.ID,
-			"value", high.Elevation-low.Elevation, "datum", d.heights())
-	}
-	for _, s := range d.order {
-		for _, p := range []struct {
-			name  string
-			value *float64
-		}{{"floor_build_up", s.FloorBuildUp}, {"ceiling_build_up", s.CeilingBuildUp}, {"slab_thickness", s.SlabThickness}} {
-			if p.value != nil {
-				d.value(says(s.Stated, p.name), "kind", "dimension", "target", "s-"+s.ID, "param", p.name, "value", *p.value)
-			}
-		}
-	}
-}
-
 func (d *drafter) point(storey, id, kind string, at plane.P2, on []string, told bool) {
 	node := object("id", id, "kind", kind)
 	if on != nil {
@@ -1051,6 +1036,9 @@ func Apply(ctx context.Context, store building.Store, data []byte, where string,
 		d.order = append(d.order, &spec.Storeys[i])
 	}
 	slices.SortStableFunc(d.order, func(a, b *storey) int { return cmp.Compare(a.Elevation, b.Elevation) })
+	if err := d.stand(ctx, path); err != nil {
+		return nil, err
+	}
 	if err := d.build(); err != nil {
 		return nil, err
 	}
@@ -1082,7 +1070,11 @@ func Apply(ctx context.Context, store building.Store, data []byte, where string,
 		}
 	}
 	files[path] = canon.JSONL(lines)
-	if _, err := building.Load(ctx, overlay{store, files}, building.Limits{}); err != nil {
+	made, err := building.Load(ctx, overlay{store, files}, building.Limits{})
+	if err != nil {
+		return nil, err
+	}
+	if err := d.checkLevels(ctx, made); err != nil {
 		return nil, err
 	}
 	result := &Result{Remarks: d.remarks, Questions: questions}
@@ -1146,6 +1138,14 @@ func emptyStorey(id string) *canon.Node {
 		"openings", list())
 }
 
+// short is the id of a storey as a sheet has it, cut for a message.
+func short(id string) string {
+	if id = strings.TrimPrefix(id, "s-"); len(id) > 40 { // ids are ASCII
+		id = id[:40] + "…"
+	}
+	return id
+}
+
 // namesStoreys refuses a storey that the building does not know while the one its heights count from is still empty and
 // not in the sheet: it is most likely the same storey under another id, and the building would have it twice. Where it
 // may well be a new one, it only says what looks like the same.
@@ -1156,12 +1156,6 @@ func (d *drafter) namesStoreys() error {
 	}
 	empty := func(s *building.Storey) bool {
 		return len(s.Rooms) == 0 && len(s.Walls) == 0 && len(s.Openings) == 0 && len(s.Rings()) == 0
-	}
-	short := func(id string) string {
-		if id = strings.TrimPrefix(id, "s-"); len(id) > 40 { // ids are ASCII
-			id = id[:40] + "…"
-		}
-		return id
 	}
 	var free []string
 	for _, have := range d.b.Storeys {

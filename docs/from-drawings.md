@@ -55,7 +55,10 @@ questions:
 - **Raw or finished.** With `sizes: raw` the rooms get smaller by the plaster and the outline grows by `outside`; every wall type gets its layers. `heights` says the same for elevations, clear heights and sills and follows `sizes` when it is missing.
 - **Storeys** have the ids of those in the building, without `s-`; a new building has `ground`. A further one gets an id of
   its own. As long as the ground floor has no rooms, it has to be in the sheet too, `{id: ground, elevation: 0}` is enough,
-  because the heights count from it.
+  because the heights count from it. In a sheet without the ground floor `elevation` is the height above it. That gives a
+  height to a storey that has none; one that has a height already stays where it is, and the answer names both values. To
+  change it, enter a sheet with all storeys, the ground floor too. The answer also says when a storey moves that is not in
+  the sheet, and when a height cannot be used, such as a raw one without `floor_build_up`.
 - **What a person has said** instead of the drawing is named beside it: `stated: [2]` on a chain for its second value,
   `stated: [thickness]` on a wall, `[elevation, clear_height, floor_build_up, ceiling_build_up, slab_thickness]` on a
   storey, `[clear_height]` on a room, `[height, sill]` on an opening. These values, and the rooms, walls and openings whose
