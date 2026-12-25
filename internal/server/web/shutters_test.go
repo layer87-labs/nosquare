@@ -25,7 +25,7 @@ func TestShutterPage(t *testing.T) {
 	}
 	at := func(page answer, id string) string { // what the list says about a window
 		found := regexp.MustCompile(`(?s)<li id="` + id + `">.*?</li>`).FindString(page.Body)
-		return strings.Join(strings.Fields(regexp.MustCompile(`<[^>]*>`).ReplaceAllString(found, " ")), " ")
+		return words(found)
 	}
 	const window = "op-kitchen-south"
 	has(ada.get(home), `href="`+base+`"`)
@@ -265,4 +265,56 @@ func TestShuttersForAnAIClient(t *testing.T) {
 	if list = fmt.Sprint(ai.must("read_model", map[string]any{"building_id": house, "part": "shutters"})); !strings.Contains(list, "motor_planned:true") {
 		t.Error(list)
 	}
+}
+
+func TestMeasuresThatDoNotBelongToAShutter(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	house, _ := ada.create("detached-house")
+	base := "/buildings/" + house + "/shutters"
+	const window, other = "op-kitchen-south", "op-kitchen-east"
+	page := func(window string) string { return ada.get(base + "?edit=" + window).Body }
+	send := func(fields ...string) answer {
+		return ada.post(base, append([]string{"head", headField.FindStringSubmatch(page(window))[1]}, fields...)...)
+	}
+	save := func(fields ...string) {
+		t.Helper()
+		if a := send(fields...); a.Status != http.StatusSeeOther {
+			t.Fatalf("%d %s", a.Status, a.Body)
+		}
+	}
+	// typed while the box was on the wall, and then the box moved into the reveal: the field is no longer there
+	planned := []string{"opening", window, "kind", "roller", "state", "planned", "box", "in_reveal", "outside_width_top", "1812"}
+	if a := send(append(planned, "room_above", "240")...); a.Status != http.StatusUnprocessableEntity || !strings.Contains(words(a.Body), "does not belong to what is chosen") {
+		t.Errorf("a hidden measure: %d %s", a.Status, words(a.Body))
+	}
+	save(append(planned, "room_above", "240", "all", "on")...)
+	save("opening", window, "kind", "roller", "state", "planned", "box", "in_reveal", "outside_width_mid", "1800", "source", "assumption", "room_above", "230")
+	list := words(ada.get(base).Body)
+	if want := "Width outside: smallest 1800 mm (estimated), largest 1812 mm"; !strings.Contains(list, want) || strings.Contains(list, want+" (") || !strings.Contains(list, "230 mm estimated") {
+		t.Errorf("no %q in %s", want, list)
+	}
+
+	// leaves have no box, wherever they come from
+	save("opening", other, "kind", "roller", "state", "existing", "box", "on_wall", "shutter_box_height", "200", "shutter_box_depth", "180")
+	if !strings.Contains(page(other), "So far: 200 mm") {
+		t.Fatal("the box is not recorded")
+	}
+	if a := send("opening", other, "kind", "hinged", "state", "existing", "shutter_box_width", "1900", "all", "on"); a.Status != http.StatusUnprocessableEntity {
+		t.Errorf("the box of a hinged shutter: %d", a.Status)
+	}
+	save("opening", window, "kind", "hinged", "state", "planned", "also", other)
+	for _, kind := range []string{"hinged", "roller"} { // and a new roller shutter does not get the old box
+		if text := page(other); strings.Contains(text, "So far: 200 mm") || strings.Contains(text, "So far: 180 mm") {
+			t.Errorf("%s: the box that is gone still has its measures", kind)
+		}
+		if kind == "hinged" {
+			save("opening", other, "kind", "roller", "state", "existing", "box", "on_wall")
+		}
+	}
+}
+
+// words is what a page says, without its tags.
+func words(body string) string {
+	return strings.Join(strings.Fields(regexp.MustCompile(`<[^>]*>`).ReplaceAllString(body, " ")), " ")
 }

@@ -448,6 +448,7 @@ table.shade { width: 100%; max-width: 480px; }
   .shutter:has([name=state][value=planned]:checked):has([name=kind]:is([value=hinged], [value=sliding]):checked) .m:is(.reveal, .above, .beside),
   .shutter:has([name=state][value=existing]:checked):has([name=kind]:is([value=roller], [value=blind], [value=screen]):checked) .m.boxsize,
   .shutter:has([name=state][value=planned]:checked):has([name=box]:is([value=in_wall], [value=in_room]):checked):not(:has([name=kind]:is([value=hinged], [value=sliding]):checked)) .m.boxsize { display: block; }
+  .shutter:has([name=kind]:is([value=hinged], [value=sliding]):checked) .m:is(.boxsize, .rare) { display: none; }
 }
 .shutterlist li { align-items: flex-start; scroll-margin-top: 80px; }
 .sizes { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 4px 14px; margin: 6px 0; font-size: 14px; }

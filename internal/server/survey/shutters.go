@@ -57,10 +57,12 @@ type ShutterWindow struct {
 	Planned  bool                `json:"motor_planned,omitempty"`
 }
 
-// Extreme is the smallest and the largest of the widths or heights outside, in mm.
+// Extreme is the smallest and the largest of the widths or heights outside, in mm, and where each comes from.
 type Extreme struct {
-	Smallest float64 `json:"smallest"`
-	Largest  float64 `json:"largest"`
+	Smallest       float64 `json:"smallest"`
+	Largest        float64 `json:"largest"`
+	SmallestSource string  `json:"smallest_source"`
+	LargestSource  string  `json:"largest_source"`
 }
 
 // ShutterNotice stands wherever the measures are shown.
@@ -114,13 +116,19 @@ func (j *job) windows(now *state) []ShutterWindow {
 					continue
 				}
 				side := strings.Split(param, "_")[1]
+				value, source := *q.Value, w.Sources[param]
 				if x := w.Extremes[side]; x != nil {
-					x.Smallest, x.Largest = min(x.Smallest, *q.Value), max(x.Largest, *q.Value)
+					if value < x.Smallest || value == x.Smallest && source == "survey" {
+						x.Smallest, x.SmallestSource = value, source
+					}
+					if value > x.Largest || value == x.Largest && source == "survey" {
+						x.Largest, x.LargestSource = value, source
+					}
 				} else {
 					if w.Extremes == nil {
 						w.Extremes = map[string]*Extreme{}
 					}
-					w.Extremes[side] = &Extreme{*q.Value, *q.Value}
+					w.Extremes[side] = &Extreme{value, value, source, source}
 				}
 			}
 		}
@@ -236,6 +244,7 @@ type ShutterArgs struct {
 	Measures map[string]float64 `json:"measures,omitempty"` // mm
 	Source   string             `json:"source,omitempty"`   // of the measures
 	Forget   []string           `json:"forget,omitempty"`   // measures that were wrong: nobody knows them any more
+	All      bool               `json:"all,omitempty"`      // the form showed all measures, not only those this shutter needs
 }
 
 const mostWindows = 200
@@ -301,9 +310,22 @@ func (j *job) shutter(ctx context.Context, now *state) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := args.shown(now.b, survey.TextsFor(t.Language)); err != nil {
+		return nil, err
+	}
 	measured, err := shutterRows(now.b, args)
 	if err != nil {
 		return nil, err
+	}
+	if gone[geometry.ShutterBoxKey] { // the box is gone, and its measures with it
+		for _, id := range append([]string{args.Opening}, args.Also...) {
+			for _, param := range geometry.BoxMeasures {
+				if id == args.Opening && slices.Contains(args.Forget, param) {
+					continue
+				}
+				measured = append(measured, building.Replace(nil, now.b.Values(id, param), "taken back: this shutter has no box")...)
+			}
+		}
 	}
 	if rows = append(rows, measured...); len(rows) == 0 {
 		return nil, fault.New(fault.Usage, "", "nothing has changed")
@@ -317,6 +339,21 @@ func (j *job) shutter(ctx context.Context, now *state) (*Result, error) {
 		return nil, err
 	}
 	return j.changed(ctx, now, files, Change{})
+}
+
+// shown refuses a measure that the form does not ask for with these choices: somebody typed it, and then the field went.
+func (args *ShutterArgs) shown(b *building.Building, names survey.Texts) error {
+	s := &geometry.Shutter{Kind: args.Kind, Box: args.Box, State: building.State(args.State)}
+	wanted := s.Wanted()
+	for _, param := range geometry.ShutterMeasures {
+		if _, given := args.Measures[param]; !given || slices.Contains(wanted, param) {
+			continue
+		}
+		if box := slices.Contains(geometry.BoxMeasures, param); box && !s.HasBox() || !args.All && len(b.Values(args.Opening, param)) == 0 {
+			return fault.New(fault.Usage, param, "%s: a value was typed, but this measure does not belong to what is chosen. Show all measures and check it, or empty the field", names.Get(param))
+		}
+	}
+	return nil
 }
 
 func shutterRows(b *building.Building, args ShutterArgs) ([]*canon.Node, error) {

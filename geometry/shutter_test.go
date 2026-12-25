@@ -177,3 +177,12 @@ func TestAMeasureIsNeverAMean(t *testing.T) {
 		}
 	}
 }
+
+func TestLeavesHaveNoBox(t *testing.T) {
+	for kind, want := range map[string]int{"roller": 3, "hinged": 1} {
+		_, s := shuttered(t, kitchen, sized(kitchen, "shutter_box_height", 200), sized(kitchen, "shutter_box_depth", 180), sized(kitchen, "outside_width_top", 1812), says(kitchen, "core.shutter", kind))
+		if len(s.Measures) != want {
+			t.Errorf("%s: %v", kind, s.Measures)
+		}
+	}
+}

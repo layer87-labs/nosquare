@@ -186,9 +186,16 @@ func (d *shutterData) row(x survey.ShutterWindow, language string) shutterRow {
 			row.Measures = append(row.Measures, shutterMeasure{param, d.Names[param], "?", ""})
 		}
 	}
+	sized := func(v float64, source string) string {
+		text := millimetres(v, language) + " mm"
+		if from := shutterSource[source]; from != "shutters.from_survey" {
+			text += " (" + i18n.T(language, from) + ")"
+		}
+		return text
+	}
 	for side, text := range map[string]string{"width": "shutters.extreme_width", "height": "shutters.extreme_height"} {
 		if e := x.Extremes[side]; e != nil && e.Smallest != e.Largest {
-			row.Extremes = append(row.Extremes, i18n.T(language, text, "low", millimetres(e.Smallest, language), "high", millimetres(e.Largest, language)))
+			row.Extremes = append(row.Extremes, i18n.T(language, text, "low", sized(e.Smallest, e.SmallestSource), "high", sized(e.Largest, e.LargestSource)))
 		}
 	}
 	slices.Sort(row.Extremes)
@@ -290,7 +297,7 @@ func (s *Server) writeShutter(w http.ResponseWriter, r *http.Request, c *call) e
 
 func shutterFormOf(form url.Values) (*survey.ShutterArgs, error) {
 	args := &survey.ShutterArgs{Opening: form.Get("opening"), Also: form["also"], Kind: form.Get("kind"), State: form.Get("state"), Box: form.Get("box"),
-		Access: form.Get("access"), Drive: form.Get("drive"), Side: form.Get("side"), Source: form.Get("source"), Forget: form["forget"], Measures: map[string]float64{}}
+		Access: form.Get("access"), Drive: form.Get("drive"), Side: form.Get("side"), Source: form.Get("source"), Forget: form["forget"], All: form.Has("all"), Measures: map[string]float64{}}
 	if args.Kind == "" {
 		return nil, &Problem{Status: http.StatusBadRequest, Code: "E_REQUEST"}
 	}

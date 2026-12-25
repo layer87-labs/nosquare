@@ -92,6 +92,10 @@
       for (const k of Object.keys(sessionStorage)) if (k.startsWith('nosquare.plan.')) sessionStorage.removeItem(k);
     } catch { /* storage is off */ }
   });
+  // a measure whose field has gone with another choice is not sent
+  document.addEventListener('formdata', (event) => {
+    for (const input of event.target.querySelectorAll('.shutter .m input:not([type=checkbox])')) if (!input.getClientRects().length) event.formData.delete(input.name);
+  });
   document.addEventListener('submit', (event) => {
     const question = event.submitter?.dataset.confirm;
     if (question && !confirm(question)) return event.preventDefault();
