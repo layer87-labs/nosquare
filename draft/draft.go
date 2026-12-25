@@ -1027,6 +1027,37 @@ func emptyStorey(id string) *canon.Node {
 		"openings", list())
 }
 
+// namesStoreys refuses a storey that the building does not know while the one its heights count from is still empty and
+// not in the sheet: it is most likely the same storey under another id, and the building would have it twice.
+func (d *drafter) namesStoreys() error {
+	in := func(id string) bool {
+		return slices.ContainsFunc(d.order, func(s *storey) bool { return "s-"+s.ID == id })
+	}
+	empty := func(s *building.Storey) bool {
+		return len(s.Rooms) == 0 && len(s.Walls) == 0 && len(s.Openings) == 0 && len(s.Rings()) == 0
+	}
+	first := d.b.Storey(d.b.Info.Datum.Storey)
+	if first == nil || !empty(first) || in(first.ID) {
+		return nil
+	}
+	for _, s := range d.order {
+		if d.b.Storey("s-"+s.ID) != nil {
+			continue
+		}
+		var free []string
+		for _, have := range d.b.Storeys {
+			if empty(have) && !in(have.ID) {
+				free = append(free, strings.TrimPrefix(have.ID, "s-"))
+			}
+		}
+		own := strings.TrimPrefix(first.ID, "s-")
+		return fault.New(fault.Ref, d.where+" (s-"+s.ID+")", "the building has no storey %s, but it has storeys without rooms: %s. "+
+			"For one of them use its id instead of %s. If %s is another storey, also list {id: %s, elevation: 0} in the sheet",
+			s.ID, strings.Join(free, ", "), s.ID, s.ID, own)
+	}
+	return nil
+}
+
 func (d *drafter) modelFiles(ctx context.Context, store building.Reader) (map[string][]byte, error) {
 	const main = "model/building.yaml"
 	model, err := read(ctx, store, main)
@@ -1054,20 +1085,8 @@ func (d *drafter) modelFiles(ctx context.Context, store building.Reader) (map[st
 			known[id].Set("name", canon.NewString(s.Name))
 		}
 	}
-	datum := model.Get("building").Get("datum")
-	if lost := text(datum, "storey"); lost != "" && drafted[lost] == nil { // the placeholder of a new building
-		old, err := read(ctx, store, "model/storeys/"+strings.TrimPrefix(lost, "s-")+".yaml")
-		if err != nil {
-			return nil, err
-		}
-		if old != nil && len(items(old.Get("rooms"))) == 0 && len(items(old.Get("storey").Get("outline"))) == 0 {
-			lowest := slices.MinFunc(d.order, func(a, b *storey) int {
-				return cmp.Compare(math.Abs(a.Elevation), math.Abs(b.Elevation))
-			})
-			datum.Set("storey", canon.NewString("s-"+lowest.ID))
-			delete(known, lost)
-			order = slices.DeleteFunc(order, func(id string) bool { return id == lost })
-		}
+	if err := d.namesStoreys(); err != nil {
+		return nil, err
 	}
 	for n, s := range d.order { // from bottom to top
 		id := "s-" + s.ID

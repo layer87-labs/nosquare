@@ -5,6 +5,7 @@ package draft_test
 import (
 	"context"
 	"io"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/draft"
+	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/storage"
 )
@@ -136,6 +138,39 @@ func TestDoorWithoutSillStandsOnTheRawFloor(t *testing.T) {
 	if bottom, top := door.QuadInside[0][2], door.QuadInside[2][2]; bottom != -150 || top != 2050 {
 		t.Errorf("from %v to %v", bottom, top)
 	}
+}
+
+// The ids of the storeys that a building has are named, and what the message says to do works.
+func TestStoreyUnderAnotherID(t *testing.T) {
+	const ground, first = "  - id: ground\n    name: \"Ground floor\"\n    elevation: 0", "  - id: eg\n    name: \"Ground floor\"\n    elevation: 0"
+	store := house(t)
+	before := content(t, store)
+	_, err := draft.Apply(ctx, store, sheet(t, ground, first), "sheet.yaml", false)
+	if fault.CodeOf(err) != fault.Ref || !strings.Contains(err.Error(), "the building has no storey eg, but it has storeys without rooms: ground.") ||
+		!strings.Contains(err.Error(), "also list {id: ground, elevation: 0}") {
+		t.Fatal(err)
+	}
+	if !maps.Equal(content(t, store), before) {
+		t.Error("something was written")
+	}
+	// as a storey of its own, above the one that is there
+	apply(t, store, sheet(t, ground, "  - {id: ground, elevation: 0}\n"+strings.Replace(first, "elevation: 0", "elevation: 500", 1)), false)
+	b, err := building.Load(ctx, store, building.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, s := range b.Storeys {
+		ids = append(ids, s.ID)
+	}
+	if !slices.Equal(ids, []string{"s-ground", "s-eg", "s-upper"}) || b.Info.Datum.Storey != "s-ground" {
+		t.Errorf("storeys %q, heights from %s", ids, b.Info.Datum.Storey)
+	}
+	// the ground floor counts as drawn once it has rooms: then a new storey is just new
+	drawn := house(t)
+	apply(t, drawn, sheet(t), false)
+	apply(t, drawn, []byte("draft: 1\ndrawing: {number: B, issued: \"2026-03-02\"}\nchains:\n  - {axis: x, marks: [A, B], values: [3000]}\n  - {axis: y, marks: [K, N], values: [3000]}\n"+
+		"walls:\n  - {id: outer, thickness: 300}\nstoreys:\n  - {id: attic-2, elevation: 6000, rooms: [{id: box, name: Box, box: [A, K, B, N]}]}\n"), false)
 }
 
 func TestGapThatIsNoWallIsReported(t *testing.T) {

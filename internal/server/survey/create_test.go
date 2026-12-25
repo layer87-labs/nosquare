@@ -153,3 +153,24 @@ func TestFirstLinesOfANewBuilding(t *testing.T) {
 		}
 	}
 }
+
+// The first plan of a new building is the one of its upper floor. No storey that the person has asked for goes away.
+func TestPlanOfTheUpperFloorFirst(t *testing.T) {
+	p := pool(usual())
+	files, _ := created(t, p, `{"name": "Haus", "storeys": 2, "basement": true}`)
+	enter := func(id string) (*Result, error) {
+		args, _ := json.Marshal(PlanArgs{Plan: "draft: 1\ndrawing: {number: g, issued: \"2026-12-24\"}\nchains:\n  - {axis: x, marks: [A, B], values: [4000]}\n  - {axis: y, marks: [K, N], values: [3000]}\n" +
+			"walls:\n  - {id: outer, thickness: 300}\nstoreys:\n  - {id: " + id + ", elevation: 2800, rooms: [{id: hall, name: Hall, box: [A, K, B, N]}]}\n"})
+		return p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolPlan, Args: args, Language: "en", Confirmed: true}})
+	}
+	if _, err := enter("og"); fault.CodeOf(err) != fault.Ref || !strings.Contains(err.Error(), "storeys without rooms: basement, ground, upper.") {
+		t.Errorf("an unknown storey: %v", err)
+	}
+	r, err := enter("upper")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Summary.Storeys != 3 || r.Summary.Rooms != 1 || !strings.Contains(string(r.Files["model/building.yaml"]), `storey: "s-ground"`) {
+		t.Errorf("%+v\n%s", r.Summary, r.Files["model/building.yaml"])
+	}
+}

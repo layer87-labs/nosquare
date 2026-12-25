@@ -27,6 +27,9 @@ whether the window reaches the floor. Doors, windows and passages in one storey 
 A floor plan without chains, or a photo of one: write down the lengths that are printed and nothing else. Chains need every
 part, so ask the person for what is missing, wall thicknesses first. If a length is only an estimate, say so in the title
 of the drawing and under `questions`. Several storeys go into one sheet if they share their outside walls.
+Take the ids of the storeys that the building has, without `s-` (`read_model part=overview`): a new one has `ground`, one made
+with more storeys also `basement`, `upper`, `upper-2`. A storey that is not there yet gets an id of its own; as long as the
+ground floor has no rooms, list it beside it: `{id: ground, elevation: 0}`.
 
 ## The sheet
 

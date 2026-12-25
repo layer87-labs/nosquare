@@ -35,6 +35,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - The 3D view marks planned panels that lose a fifth or more of the direct sun with a colour and a cross and says how much, on the server and in `nosquare view`. Without the direction of north it gives no result, and it calls an estimate one.
 - Fixed: on the solar page the N of the north arrow was cut off, the plan under "Sun and shade" left much space empty on a wide screen, and the numbers on long roofs were too small to read.
 - Fixed: the notes about a missing or estimated direction of north began with a small letter.
+- Fixed: the first floor plan of a new building was refused with a message that nobody could follow ("s-ground is not listed in model/building.yaml") when its storey had another id than the one the building came with, also for a plan of the upper floor alone. The upper floor alone is taken now, and for an unknown id the message names the storeys that are there and what to write.
 
 ## 0.8.0 — 2026-12-24
 

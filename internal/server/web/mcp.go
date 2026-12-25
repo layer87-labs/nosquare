@@ -419,7 +419,7 @@ func (m *client) createBuilding(in survey.CreateArgs) (a createAnswer, err error
 	}
 	note(m.r, func(i *info) { i.building = v.BuildingID })
 	return createAnswer{buildingRef{v.BuildingID, in.Name}, versionRef{v.ID, v.Seq}, m.s.Config.BaseURL.String() + "/buildings/" + v.BuildingID,
-		"The building is empty and belongs to this connection. For rooms from a floor plan: read_model part=guide id=drawings, then enter_plan."}, nil
+		"The building is empty and belongs to this connection. For rooms from a floor plan: read_model part=guide id=drawings, then enter_plan with the ids its storeys have: ground, basement, upper, upper-2 and so on."}, nil
 }
 
 type planArgs struct {
