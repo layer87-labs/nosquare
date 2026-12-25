@@ -297,3 +297,56 @@ func TestShadeForTheViewer(t *testing.T) {
 		t.Error("anybody reads the shade")
 	}
 }
+
+// A change that takes panels from another field says so first. Everything else is saved at once.
+func TestAChangeThatCostsPanelsAsksFirst(t *testing.T) {
+	i := start(t)
+	ada, eve := i.person("ada@example.org"), i.person("eve@example.org")
+	house, _ := ada.create("detached-house")
+	path := "/buildings/" + house + "/solar"
+	head := func() string { return hiddenField(t, ada.get(path), "head") }
+	// send keeps several values of one name, as a browser does
+	send := func(c *browser, head string, values ...string) answer {
+		form := url.Values{"head": {head}}
+		for i := 0; i < len(values); i += 2 {
+			form.Add(values[i], values[i+1])
+		}
+		return c.postForm(path, form)
+	}
+	saved := func(values ...string) {
+		t.Helper()
+		if a := send(ada, head(), values...); a.Status != http.StatusSeeOther {
+			t.Fatalf("%d %s", a.Status, a.Body)
+		}
+	}
+	single := func(kind string) []string {
+		return []string{"do", "single", "id", "e-solar-1", kind, "1,9", kind, "2,9", kind, "3,9"}
+	}
+	saved(single("take")...)
+	saved("do", "lay", "side", "e-roof south", "width", "500", "length", "500", "edge", "300", "gap", "20", "clearance", "200")
+	was := head()
+	a := send(ada, was, single("put")...)
+	if a.Status != http.StatusUnprocessableEntity || !regexp.MustCompile(`Faces south-east: \d+ panels instead of \d+`).MatchString(a.Body) || !strings.Contains(a.Body, "Nothing is saved yet") ||
+		strings.Count(a.Body, `name="put"`) != 3 || strings.Contains(a.Body, "Solar panels south:") {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	if head() != was {
+		t.Error("it was saved before anybody agreed")
+	}
+	anyway := append(single("put"), "anyway", "1")
+	// Threat: a stranger, or a page that was open before, agrees in the name of somebody else.
+	if a := send(eve, was, anyway...); a.Status != http.StatusNotFound {
+		t.Errorf("stranger: %d", a.Status)
+	}
+	if a := send(ada, was, anyway...); a.Status != http.StatusSeeOther || head() == was {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	if a := send(ada, was, anyway...); a.Status != http.StatusPreconditionFailed {
+		t.Errorf("stale: %d", a.Status)
+	}
+	// Threat: what somebody typed comes back as part of the page.
+	saved(single("take")...)
+	if a := send(ada, head(), append(single("put"), "note", `"><script>alert(1)</script>`)...); a.Status != http.StatusUnprocessableEntity || strings.Contains(a.Body, "<script>alert") {
+		t.Errorf("%d %s", a.Status, a.Body)
+	}
+}
