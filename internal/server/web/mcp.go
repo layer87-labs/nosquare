@@ -224,6 +224,16 @@ func (m *client) around(next mcp.MethodHandler) mcp.MethodHandler {
 		result, err = next(ctx, method, request)
 		if answer, ok := result.(*mcp.CallToolResult); ok && answer != nil {
 			dropHidden(answer)
+			building := m.building
+			if call, ok := request.(*mcp.CallToolRequest); ok && building == "" {
+				var about target
+				if json.Unmarshal(call.Params.Arguments, &about) == nil { // what cannot be read was refused
+					building = about.Building
+				}
+			}
+			if failure := m.withoutAddresses(ctx, building, answer); failure != nil {
+				return nil, m.explain(failure)
+			}
 		}
 		return result, err
 	}
