@@ -346,6 +346,53 @@ func TestLevelGroundIsOnlyBelievedWhereNoHeightSpeaksAgainstIt(t *testing.T) {
 	}
 }
 
+// With one of the two heights measured, nothing says that the statement is wrong. The depth stays unknown all the same.
+func TestOneMeasuredHeightIsNoContradiction(t *testing.T) {
+	const wall = `  - {id: "e-w", type: "site:garden_wall", line: [p-t1, p-t2], props: {site.level: true}}` + "\n"
+	_, r := withPipe(t, hillside(t, wall, []place{{"p-a", 4000, 14000, -400}, {"p-b", 4000, 20000, unknown},
+		{"p-t1", 0, 17000, unknown}, {"p-t2", 11000, 17000, unknown}})).Derive()
+	if !groundOf(t, r.Geometry, "g-hill", "p-a").StepAfter {
+		t.Error("a depth is told beside the wall")
+	}
+	if skipped(r, "level_contradicted", "e-w") || !skipped(r, "level_unmeasured", "e-w") {
+		t.Errorf("%+v", groundOf(t, r.Geometry, "g-hill", "p-b"))
+	}
+	if r.Geometry.Site.Barriers[0].Props["site.level"] != true {
+		t.Error("the statement is gone, though no height speaks against it")
+	}
+}
+
+// A shaft entered by mistake is not there, unless a line ends at it.
+func TestAShaftEnteredByMistake(t *testing.T) {
+	const alone, mistake = "model/systems/shafts.yaml", `state: "removed", props: {site.mistake: true}, `
+	there := func(h *houses.House, id string) bool {
+		_, r := h.Derive()
+		return slices.ContainsFunc(r.Geometry.Systems, func(s *geometry.System) bool {
+			return slices.ContainsFunc(s.Nodes, func(n *geometry.Node) bool { return n.ID == id })
+		})
+	}
+	h := houses.Slope(t)
+	err := h.Write(t.Context(), alone, []byte(`system: {id: "sys-shafts", type: "plumb:drainage", name: "Shafts"}
+nodes:
+  - {id: "n-alone", type: "plumb:inspection_chamber", placement: {host: {point: "p-r1"}}, ports: [{id: "in", role: "in"}]}
+segments: []
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !there(h, "n-alone") {
+		t.Fatal("no shaft")
+	}
+	h.Edit(alone, "ports:", mistake+"ports:")
+	h.Edit("model/systems/drain.yaml", `name: "Inspection shaft", `, mistake)
+	if there(h, "n-alone") {
+		t.Error("it is still there")
+	}
+	if !there(h, "n-shaft") {
+		t.Error("the lines at it have lost their end")
+	}
+}
+
 // The wall of the slope house without its foot: the heights of the points that were its foot are still there.
 func TestAStepIsNotTalkedAway(t *testing.T) {
 	h := houses.Slope(t)
