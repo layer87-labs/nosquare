@@ -366,7 +366,8 @@ a.preview:hover > .btn { background: var(--hover); }
 td.num { text-align: right; white-space: nowrap; }
 
 /* solar panels: a side of the roof seen at right angles */
-.roofside { display: block; width: 100%; max-height: 60dvh; margin: 8px 0; }
+.roofside { display: block; height: auto; min-width: 100%; max-height: 60dvh; margin: 8px 0; }
+.slides { overflow-x: auto; }
 .roofside path { vector-effect: non-scaling-stroke; stroke-width: 1; }
 .roofside .side { fill: var(--hover); stroke: var(--border-strong); }
 .roofside .free { fill: var(--card); stroke: var(--muted); }
@@ -379,10 +380,18 @@ td.num { text-align: right; white-space: nowrap; }
 .roofside text.letter { fill: var(--fg); font-weight: 600; }
 table.shade { width: 100%; max-width: 480px; }
 .roofside path.edge { fill: none; stroke: var(--fg); stroke-width: 2; }
+.shade th { text-align: right; }
+.shade th:first-child { text-align: left; }
 .roofside path.out { fill: none; stroke: var(--muted); stroke-dasharray: 4 3; }
 .roofside text { text-anchor: middle; dominant-baseline: central; fill: var(--muted); }
 .roofside text.panel { fill: #fff; }
-.above .roofside { max-width: 420px; max-height: 260px; margin: 0; }
+.above .roofside { width: 100%; max-height: 260px; margin: 0; }
+.beside .planned:first-child { padding-top: 0; border-top: 0; }
+.beside { display: grid; gap: 12px 28px; align-items: start; margin: 12px 0; }
+@media (min-width: 861px) {
+  .beside { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .beside .roofside { max-height: 400px; }
+}
 .big { font-size: 22px; font-weight: 600; }
 .more { margin-top: 12px; }
 .panels { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; }

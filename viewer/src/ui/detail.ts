@@ -1,4 +1,4 @@
-import type { BuildingElement, Ground, Layer, P3, Provenance, Quantity } from '../contract.ts';
+import type { BuildingElement, Ground, Layer, P3, Provenance, Quantity, Sunshine } from '../contract.ts';
 import { contentsOfWall, disciplineOf, isShutOff, shutOffValves } from '../disciplines.ts';
 import { AROUND, around, type Buried, closest, depthRange, onSite, passing } from '../ground.ts';
 import { dict, type Lang } from '../i18n.ts';
@@ -40,6 +40,8 @@ export interface DetailContext {
   lit: Set<string>;
   /** What Home Assistant says about the object; lamps are then only shown, not switched. */
   live: { now: LiveState | undefined } | null;
+  /** Shade on planned solar panels: the answer, or why there is none. */
+  sun: Sunshine | 'waiting' | 'failed' | null;
   actions: DetailActions;
 }
 
@@ -140,6 +142,28 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       lost.length ? h('p', { class: 'warn' }, t.unplaced) : null,
       lost.length ? h('ul', { class: 'lost' }, ...lost.map((x) => h('li', {}, called(x.id), h('small', {}, ` ${x.id}${x.missing?.length ? ` · ${t.missing} ${missing(x)}` : ''}`)))) : null,
       h('p', { class: 'muted' }, (found.length || near.length || lost.length ? t.buriedNote : t.buriedNone).replace('{d}', within)));
+  };
+
+  /** What shade takes from a field of planned panels. */
+  const shade = (id: string): (HTMLElement | null)[] => {
+    const w = t.solar;
+    const quiet = (text: string) => h('p', { class: 'muted' }, text);
+    const { sun } = c;
+    if (sun === null || sun === 'failed' || sun === 'waiting') return [quiet(sun === null ? w.shadeNotHere : sun === 'waiting' ? w.shadeWaiting : w.shadeFailed)];
+    if (sun.missing?.length) return [quiet(sun.missing.length > 1 ? w.missingBoth : sun.missing[0] === 'north' ? w.missingNorth : w.missingLatitude)];
+    const found = sun.fields?.find((x) => x.id === id);
+    if (!found) return [];
+    if (found.too_large) return [quiet(w.shadeTooLarge)];
+    const { shaded } = found;
+    const percent = (v: number) => `${format.number(v * 100, 0)} %`;
+    const lost = h('ul', { class: 'lost' }, ...shaded.map((p) => h('li', {}, `${w.panelAt.replace('{row}', String(p.row)).replace('{column}', String(p.column))}: −${percent(p.lost)}`)));
+    return [
+      h('p', {}, shaded.length ? w.shadeSome.replace('{n}', String(shaded.length)).replace('{all}', String(found.good + shaded.length)) : w.shadeNone),
+      shaded.length > 8 ? h('details', {}, h('summary', {}, w.which), lost) : shaded.length ? lost : null,
+      quiet(w.shadeAll.replace('{n}', percent(found.lost))),
+      ...(sun.uncounted ?? []).map((name) => h('p', { class: 'warn' }, w.uncounted.replace('{name}', name))),
+      sun.north_assumed ? h('p', { class: 'warn' }, w.northAssumed) : null,
+    ];
   };
 
   switch (e.kind) {
@@ -256,6 +280,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       }
       row(f.pitch, `${format.number(d.pitch_deg, 1)}°`);
       row(t.parts.roofs, link(d.roof));
+      if (d.state === 'planned') section(t.solar.shade, ...shade(d.id));
       section(t.solar.about, h('p', { class: 'muted' }, t.solar.note));
       break;
     }

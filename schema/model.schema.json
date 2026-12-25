@@ -677,7 +677,7 @@
             "gap": {"type": "number", "minimum": 0, "maximum": 1000, "description": "between two panels"},
             "edge": {"type": "number", "minimum": 0, "maximum": 5000, "description": "from the edges of the plane"},
             "clearance": {"type": "number", "minimum": 0, "maximum": 5000, "description": "around windows, chimneys, dormers and whatever else stands out of the roof"},
-            "places": {"type": "array", "maxItems": 3000, "items": {"$ref": "#/$defs/roof_place"}, "description": "of panels that are there: their lower left corners"},
+            "places": {"type": "array", "maxItems": 3000, "items": {"$ref": "#/$defs/roof_place"}, "description": "of panels that are there, or that are planned on a side of the roof where some were moved: their lower left corners"},
             "without": {"type": "array", "maxItems": 3000, "items": {"$ref": "#/$defs/roof_place"}, "description": "places over which no panel is planned"}
           }
         },
