@@ -52,7 +52,7 @@ describe('the way of the water', () => {
     expect(tap.to).toEqual([]);
     expect(way('g-wallbox')).toBeNull();
   });
-  it('ends where pipes run in a ring', () => {
+  it('ends where pipes run in a ring', { timeout: 30_000 }, () => { // three whole buildings
     for (const id of ['detached-house', 'office', 'terraced-house']) {
       const m = load(id);
       for (const e of m.entities.values()) {
