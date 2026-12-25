@@ -29,6 +29,12 @@ type Store interface {
 	Append(ctx context.Context, path string, data []byte) error
 }
 
+// Remover is a store that can also take a file away, so that a change that fails leaves none behind.
+type Remover interface {
+	// Remove takes a file away.
+	Remove(ctx context.Context, path string) error
+}
+
 // Limits protect against input that is too large to work on. Zero means the default.
 type Limits struct {
 	FileBytes    int64 // one file

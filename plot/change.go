@@ -378,17 +378,30 @@ func (c *Change) dimension(target, param string, m furniture.Measure, sigma floa
 // Rows are the measurements collected so far.
 func (c *Change) Rows() []*canon.Node { return c.rows }
 
+// putBack undoes what was written to a file. One that was not there goes away again; a store that cannot do that keeps
+// what an empty file of this kind looks like.
+func putBack(ctx context.Context, store building.Store, f *other) error {
+	if f.before != nil {
+		return store.Write(ctx, f.path, f.before)
+	}
+	if r, ok := store.(building.Remover); ok {
+		return r.Remove(ctx, f.path)
+	}
+	for _, list := range []string{"points", "elements", "nodes"} {
+		if f.root.Get(list) != nil {
+			f.root.Set(list, &canon.Node{Kind: canon.List})
+		}
+	}
+	return store.Write(ctx, f.path, f.root.YAML())
+}
+
 // Write saves the points and devices and adds the measurements to a session. When the building no longer loads or
 // refuses them, the files are put back.
 func (c *Change) Write(ctx context.Context, store building.Store, session string) ([]*canon.Node, error) {
 	b := c.b
 	changed := slices.Clone(c.others)
 	if c.model {
-		empty := &canon.Node{Kind: canon.Map}
-		plot := &canon.Node{Kind: canon.Map}
-		plot.Set("id", canon.NewString("plot-1"))
-		empty.Set("plot", plot)
-		before := empty.YAML()
+		var before []byte
 		if slices.ContainsFunc(b.Files, func(f building.File) bool { return f.Path == File }) {
 			data, err := building.ReadFile(ctx, store, File, building.DefaultLimits.FileBytes)
 			if err != nil {
@@ -401,7 +414,7 @@ func (c *Change) Write(ctx context.Context, store building.Store, session string
 	written := 0
 	restore := func() error {
 		for _, f := range changed[:written] {
-			if err := store.Write(ctx, f.path, f.before); err != nil {
+			if err := putBack(ctx, store, f); err != nil {
 				return fault.Wrap(fault.IO, f.path, err)
 			}
 		}

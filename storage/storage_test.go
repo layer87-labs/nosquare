@@ -80,3 +80,29 @@ func TestDirDoesNotLeaveItsRoot(t *testing.T) {
 		t.Error("wrote outside of the root")
 	}
 }
+
+func TestAFileIsTakenAway(t *testing.T) {
+	dir, err := storage.OpenDir(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = dir.Close() })
+	for name, store := range map[string]building.Store{"dir": dir, "memory": storage.NewMemory(nil)} {
+		remover := store.(building.Remover)
+		if err := store.Write(t.Context(), "model/a.yaml", []byte("a")); err != nil {
+			t.Fatal(err)
+		}
+		if err := remover.Remove(t.Context(), "model/a.yaml"); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+		if _, err := store.Open(t.Context(), "model/a.yaml"); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("%s: still there: %v", name, err)
+		}
+		if err := remover.Remove(t.Context(), "model/a.yaml"); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if err := dir.Remove(t.Context(), "../outside"); err == nil {
+		t.Error("a file outside the building was taken away")
+	}
+}
