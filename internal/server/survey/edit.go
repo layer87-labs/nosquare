@@ -758,6 +758,11 @@ func objects(b *building.Building) map[string]described {
 			result[f.ID] = described{Named{"found line", f.ID, f.Guess}, node}
 		}
 	}
+	if b.Heat != nil {
+		if node, err := canon.FromValue(b.Heat); err == nil {
+			result["heat"] = described{Named{"heat", "heat", ""}, node}
+		}
+	}
 	for _, x := range b.Boards {
 		box := *x
 		box.Devices = nil

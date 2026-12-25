@@ -399,6 +399,16 @@ table.shade { width: 100%; max-width: 480px; }
 .panels { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .panels legend { padding: 0; font-size: 13px; color: var(--muted); }
 
+/* heat: how much a part loses beside the largest one */
+.share { grid-column: 1 / -1; display: block; width: 100%; height: 4px; fill: var(--border-strong); }
+h3:has(+ .plain) { margin: 6px 0 -6px; font-size: 15px; }
+.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+table.compare { width: 100%; max-width: 640px; border-collapse: collapse; }
+table.compare th { text-align: right; font-size: 13px; font-weight: 500; color: var(--muted); }
+table.compare th:first-child { text-align: left; }
+table.compare td { padding: 6px 0; border-top: 1px solid var(--border); }
+table.compare .num { padding-left: 14px; }
+
 /* how far a home network reaches: a colour and a pattern for each answer, because a colour alone says nothing */
 .radiomap { display: block; width: 100%; max-height: 72dvh; cursor: crosshair; touch-action: manipulation; }
 .sideways { overflow-x: auto; }

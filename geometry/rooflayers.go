@@ -97,6 +97,31 @@ func (x *RoofPlane) Contradicts() (sum float64, contradicts bool) {
 	return sum, sum > whole+tolerance || complete && sum < whole-tolerance
 }
 
+// Contradicts says whether the layers of a wall cannot add up to its thickness, and what those that are known add up to.
+func (w *Wall) Contradicts() (sum float64, contradicts bool) {
+	variance := w.Thickness.Sigma * w.Thickness.Sigma
+	known, complete := 0, true
+	for i := range w.Layers {
+		if w.Layers[i].Remainder {
+			complete = false
+			continue
+		}
+		known++
+		q := w.Layers[i].Thickness
+		if q.Value == nil {
+			complete = false
+		} else {
+			sum += *q.Value
+		}
+		if q.Sigma != nil {
+			variance += *q.Sigma * *q.Sigma
+		}
+	}
+	sum = plane.R1(sum)
+	tolerance := max(leastTolerance, 3*math.Sqrt(variance))
+	return sum, known > 0 && (sum > w.Thickness.Max+tolerance || complete && sum < w.Thickness.Min-tolerance)
+}
+
 // afterWork says whether the thickness recorded for the whole is still the one from before the layers were changed. A
 // layer that was only not known before changes nothing at the roof.
 func (x *RoofPlane) afterWork(old *RoofPlane) bool {

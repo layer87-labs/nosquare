@@ -1,0 +1,301 @@
+# Typical U-values, to choose from while nobody has a better one. Nosquare never chooses one by itself.
+#
+# This is the only place that holds them. Without this file everything else goes on to work: the choice is just not offered,
+# and what people have already chosen keeps its number.
+#
+# The values are taken over unchanged. A gap (null) is one of the source ("k. A."). Rows that read "Wie vorstehend" (as above)
+# there have their full name here; the English names are ours. The notice holds for energy certificates from 1 January 2027 on;
+# Nosquare issues none and makes no use of its other rules.
+source:
+  id: "banz-2026"
+  short: "BAnz AT 20.11.2026 B1"
+  names:
+    de: "Bekanntmachung der Regeln zur Datenaufnahme und Datenverwendung im Wohngebäudebestand vom 5. Oktober 2026 (BAnz AT 20.11.2026 B1)"
+    en: "German federal notice on recording data of existing residential buildings of 5 October 2026 (BAnz AT 20.11.2026 B1)"
+  about:
+    de: "Tabellen 2 und 3, herausgegeben vom Bundesministerium für Wirtschaft und Energie und vom Bundesministerium für Wohnen, Stadtentwicklung und Bauwesen. Auswahl durch Nosquare. Pauschale Schätzwerte für Bauteile im Ausgangszustand, nicht am Haus gemessen. Maßgeblich ist der Text im Bundesanzeiger."
+    en: "Tables 2 and 3, by the Federal Ministry for Economic Affairs and Energy and the Federal Ministry for Housing, Urban Development and Building. Selected by Nosquare. General estimates for parts as they were built, not measured at the house. What counts is the text in the Bundesanzeiger."
+  link: "https://bundesanzeiger.de/pub/publication/KPhjZ2GLWyFwfbfna7a/content/KPhjZ2GLWyFwfbfna7a/BAnz%20AT%2020.11.2026%20B1.pdf?inline="
+  # An official notice is not protected by copyright in Germany (section 5 (1) UrhG). The licence of Nosquare covers its
+  # code; no rights are claimed in these values.
+  licence: "official work, section 5 (1) UrhG"
+tables:
+  - table: 2
+    classes:
+      - {id: "to1918", names: {de: "bis 1918", en: "up to 1918"}}
+      - {id: "1919", names: {de: "1919 bis 1948", en: "1919 to 1948"}}
+      - {id: "1949", names: {de: "1949 bis 1957", en: "1949 to 1957"}}
+      - {id: "1958", names: {de: "1958 bis 1968", en: "1958 to 1968"}}
+      - {id: "1969", names: {de: "1969 bis 1978", en: "1969 to 1978"}}
+      - {id: "1979", names: {de: "1979 bis 1983", en: "1979 to 1983"}}
+      - {id: "1984", names: {de: "1984 bis 1994", en: "1984 to 1994"}}
+      - {id: "1995", names: {de: "1995 bis 2001", en: "1995 to 2001"}}
+      - {id: "from2002", names: {de: "ab 2002", en: "from 2002"}}
+    rows:
+      - row: 1
+        page: 4
+        kinds: ["roof", "step"]
+        names:
+          de: "Massive Konstruktion"
+          en: "Solid construction"
+        u: [2.1, 2.1, 2.1, 1.3, 1.3, 0.6, 0.4, 0.3, 0.2]
+      - row: 2
+        page: 4
+        kinds: ["roof", "step"]
+        names:
+          de: "Holzkonstruktion ohne Dämmung"
+          en: "Timber construction without insulation"
+        u: [2.6, 2.6, 2.6, 1.4, 1.4, null, null, null, null]
+      - row: 3
+        page: 4
+        kinds: ["roof", "step"]
+        names:
+          de: "Holzkonstruktion mit Dämmung (HWL-Platten/Bimssteine/Dämmstoff)"
+          en: "Timber construction with insulation (wood wool boards, pumice, insulation)"
+        u: [1.2, 1.2, 1.2, 0.6, 0.5, 0.7, 0.5, 0.3, 0.2]
+      - row: 4
+        page: 4
+        kinds: ["ceiling"]
+        names:
+          de: "Massive Decke ohne Dämmung"
+          en: "Solid ceiling without insulation"
+        u: [null, null, 3.2, 3.2, 3.2, null, null, null, null]
+      - row: 5
+        page: 4
+        kinds: ["ceiling"]
+        names:
+          de: "Massive Decke mit Dämmung"
+          en: "Solid ceiling with insulation"
+        u: [null, null, 1.7, 1.1, 0.7, 0.7, 0.3, 0.3, 0.2]
+      - row: 6
+        page: 4
+        kinds: ["ceiling"]
+        names:
+          de: "Holzbalkendecke"
+          en: "Ceiling with timber beams"
+        u: [1, 1, 0.9, 0.7, 0.6, 0.4, 0.3, 0.3, 0.2]
+      - row: 7
+        page: 5
+        kinds: ["wall", "inner_wall"]
+        names:
+          de: "Zweischalige Wandaufbauten ohne Dämmschicht"
+          en: "Cavity wall without insulation"
+        u: [1.6, 1.6, 1.6, 1.4, 1, 0.8, 0.6, 0.5, 0.4]
+      - row: 8
+        page: 5
+        kinds: ["wall", "inner_wall"]
+        names:
+          de: "Zweischalige Wandaufbauten mit Dämmschicht"
+          en: "Cavity wall with insulation"
+        u: [null, null, 1, 0.9, 0.9, 0.7, 0.5, 0.5, 0.4]
+      - row: 9
+        page: 5
+        kinds: ["wall", "inner_wall"]
+        names:
+          de: "Massivwand aus Vollziegeln, wenig oder nicht porösem Naturstein, Kalksandstein, Bimsbetonvollsteinen oder vergleichbaren Materialien unter 20 cm Wandstärke (gegebenenfalls einschließlich Putz)"
+          en: "Solid bricks, dense natural stone, sand-lime brick, solid pumice blocks or similar, below 20 cm with plaster"
+        u: [2.8, 2.8, 2.8, null, null, null, null, null, null]
+      - row: 10
+        page: 5
+        kinds: ["wall", "inner_wall"]
+        names:
+          de: "Massivwand aus Vollziegeln, wenig oder nicht porösem Naturstein, Kalksandstein, Bimsbetonvollsteinen oder vergleichbaren Materialien, 20 bis 30 cm Wandstärke (gegebenenfalls einschließlich Putz)"
+          en: "Solid bricks, dense natural stone, sand-lime brick, solid pumice blocks or similar, 20 to 30 cm with plaster"
+        u: [1.8, 1.8, 1.8, 1.2, 1.2, 1.2, null, null, null]
+      - row: 11
+        page: 5
+        kinds: ["wall", "inner_wall"]
+        names:
+          de: "Massivwand aus Vollziegeln, wenig oder nicht porösem Naturstein, Kalksandstein, Bimsbetonvollsteinen oder vergleichbaren Materialien, über 30 cm Wandstärke (gegebenenfalls einschließlich Putz)"
+          en: "Solid bricks, dense natural stone, sand-lime brick, solid pumice blocks or similar, over 30 cm with plaster"
+        u: [1.5, 1.5, 1.5, 1.4, 1, 0.8, 0.6, null, null]
+      - row: 12
+        page: 5
+        kinds: ["wall", "inner_wall"]
+        names:
+          de: "Massivwand aus Hochlochziegeln, Bimsbeton-Hohlsteinen oder vergleichbaren porösen oder stark gelochten Materialien unter 30 cm Wandstärke (gegebenenfalls einschließlich Putz)"
+          en: "Perforated bricks, hollow pumice blocks or similar porous material, below 30 cm with plaster"
+        u: [null, 1.5, 1.5, 1.2, 1.2, 1, 1, 0.7, 0.7]
+      - row: 13
+        page: 5
+        kinds: ["wall", "inner_wall"]
+        names:
+          de: "Massivwand aus Hochlochziegeln, Bimsbeton-Hohlsteinen oder vergleichbaren porösen oder stark gelochten Materialien, 30 bis 35 cm Wandstärke (gegebenenfalls einschließlich Putz)"
+          en: "Perforated bricks, hollow pumice blocks or similar porous material, 30 to 35 cm with plaster"
+        u: [null, 1.3, 1.3, 1, 1, 0.8, 0.8, 0.6, 0.6]
+      - row: 14
+        page: 5
+        kinds: ["wall", "inner_wall"]
+        names:
+          de: "Massivwand aus Hochlochziegeln, Bimsbeton-Hohlsteinen oder vergleichbaren porösen oder stark gelochten Materialien, über 35 cm Wandstärke (gegebenenfalls einschließlich Putz)"
+          en: "Perforated bricks, hollow pumice blocks or similar porous material, over 35 cm with plaster"
+        u: [null, 1.1, 1.1, 0.9, 0.9, 0.7, 0.7, 0.5, 0.5]
+      - row: 15
+        page: 5
+        kinds: ["wall", "inner_wall"]
+        names:
+          de: "Sonstige massive Wandaufbauten bis 20 cm Wandstärke über alle Schichten"
+          en: "Other solid walls up to 20 cm over all layers"
+        u: [3, 3, 3, 1.4, 1, 0.8, 0.7, 0.7, 0.4]
+      - row: 16
+        page: 6
+        kinds: ["wall", "inner_wall"]
+        names:
+          de: "Sonstige Wandaufbauten über 20 cm Wandstärke über alle Schichten (ohne Dämmung)"
+          en: "Other walls over 20 cm over all layers, without insulation"
+        u: [2.2, 2.2, 2.2, 1.4, 1, 0.8, null, null, null]
+      - row: 17
+        page: 6
+        kinds: ["wall", "inner_wall"]
+        names:
+          de: "Sonstige Wandaufbauten über 20 cm Wandstärke über alle Schichten (mit Dämmung)"
+          en: "Other walls over 20 cm over all layers, with insulation"
+        u: [null, null, null, 0.6, 0.6, 0.6, 0.6, 0.5, 0.4]
+      - row: 18
+        page: 6
+        kinds: ["wall", "inner_wall"]
+        names:
+          de: "Massivholzwand (z. B. Blockhaus), Holzrahmen oder Holztafelwand mit dämmender Füllung"
+          en: "Solid timber, timber frame or panels with insulating filling"
+        u: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.4, 0.4, 0.3]
+      - row: 19
+        page: 6
+        kinds: ["wall", "inner_wall"]
+        names:
+          de: "Fachwerkwand mit Lehm-/Lehmziegelausfachung"
+          en: "Half-timbering filled with clay or clay bricks"
+        u: [1.5, 1.5, 1.5, null, null, null, null, null, null]
+      - row: 20
+        page: 6
+        kinds: ["wall", "inner_wall"]
+        names:
+          de: "Fachwerkwand mit Vollziegel oder massiver Natursteinausfachung"
+          en: "Half-timbering filled with solid bricks or natural stone"
+        u: [2, 2, 2, null, null, null, null, null, null]
+      - row: 21
+        page: 6
+        kinds: ["wall", "inner_wall"]
+        names:
+          de: "Sonstige Holzkonstruktion"
+          en: "Other timber construction"
+        u: [2, 2, 1.5, 1.4, 0.6, 0.5, 0.4, 0.4, 0.3]
+      - row: 22
+        page: 6
+        kinds: ["floor"]
+        names:
+          de: "Kellerdecke Stahlbeton massiv ohne Dämmung"
+          en: "Cellar ceiling, solid reinforced concrete without insulation"
+        u: [1.6, 1.6, 1.6, 1.6, null, null, null, null, null]
+      - row: 23
+        page: 6
+        kinds: ["floor"]
+        names:
+          de: "Kellerdecke Stahlbeton massiv mit Dämmung (HWL-Platten/Schüttung/Dämmstoff)"
+          en: "Cellar ceiling, solid reinforced concrete with insulation (wood wool boards, fill, insulation)"
+        u: [null, null, 1, 1, 0.9, 0.7, 0.6, 0.6, 0.5]
+      - row: 24
+        page: 6
+        kinds: ["floor"]
+        names:
+          de: "Kellerdecke als Holzbalkendecke"
+          en: "Cellar ceiling with timber beams"
+        u: [1, 1, 1, 0.8, 0.6, 0.6, 0.4, 0.4, 0.4]
+      - row: 25
+        page: 6
+        kinds: ["floor"]
+        names:
+          de: "Kellerdecke als Ziegel- oder Hohlsteinkonstruktion"
+          en: "Cellar ceiling of bricks or hollow blocks"
+        u: [1.2, 1.2, 1.5, 1, 1, 0.8, 0.6, 0.6, 0.5]
+      - row: 26
+        page: 6
+        kinds: ["floor"]
+        names:
+          de: "Boden gegen Erdreich, Stahlbeton massiv"
+          en: "Floor on the ground, solid reinforced concrete"
+        u: [1.6, 1.6, 2.3, 1.2, 1.2, 0.8, 0.6, 0.6, 0.5]
+      - row: 27
+        page: 6
+        kinds: ["floor"]
+        names:
+          de: "Boden gegen Erdreich als Ziegel- oder Holzkonstruktion"
+          en: "Floor on the ground, bricks or timber"
+        u: [1.2, 1.2, 1.5, 1, 1, 0.8, 0.6, 0.6, null]
+      - row: 28
+        page: 6
+        kinds: ["floor"]
+        names:
+          de: "Boden gegen Erdreich/Hohlraum als Holzkonstruktion"
+          en: "Floor over the ground or a hollow space, timber"
+        u: [1.8, 1.8, 1, 0.8, 0.6, 0.6, 0.4, 0.4, null]
+      - row: 29
+        page: 6
+        kinds: ["shutter_box"]
+        names:
+          de: "Ungedämmt"
+          en: "Shutter box without insulation"
+        u: [3.6, 3.6, 3.6, 3.6, 3.6, 3.6, 3.6, null, null]
+      - row: 30
+        page: 6
+        kinds: ["shutter_box"]
+        names:
+          de: "Gedämmt"
+          en: "Shutter box with insulation"
+        u: [2.2, 2.2, 2.2, 1.8, 1.8, 1.8, 1.5, 1.4, 0.85]
+      - row: 31
+        page: 7
+        kinds: ["door"]
+        names:
+          de: "Massive Holztür ohne thermische Trennung"
+          en: "Solid timber door without thermal break"
+        u: [2.2, 2.2, 2.2, 2.2, 2.2, 2.2, 2.2, null, null]
+      - row: 32
+        page: 7
+        kinds: ["door"]
+        names:
+          de: "Holz- oder Metalltüren ohne thermische Trennung, gegebenenfalls mit Verglasung"
+          en: "Timber or metal door without thermal break, with or without glass"
+        u: [4.5, 4.5, 4.5, 4.5, 2.9, 2.9, 2.9, null, null]
+      - row: 33
+        page: 7
+        kinds: ["door"]
+        names:
+          de: "Holz- oder Metalltüren mit gedämmten Profilen, gegebenenfalls mit Verglasung"
+          en: "Timber or metal door with insulated profiles, with or without glass"
+        u: [null, null, null, null, null, null, null, 2, 1.5]
+  - table: 3
+    classes:
+      - {id: "to1978", names: {de: "bis 1978", en: "up to 1978"}}
+      - {id: "1979", names: {de: "1979 bis 1983", en: "1979 to 1983"}}
+      - {id: "1984", names: {de: "1984 bis 1994", en: "1984 to 1994"}}
+      - {id: "1995", names: {de: "1995 bis 2001", en: "1995 to 2001"}}
+      - {id: "from2002", names: {de: "ab 2002", en: "from 2002"}}
+    rows:
+      - row: 1
+        page: 7
+        kinds: ["window", "roof_window"]
+        names:
+          de: "Holzfenster, einfach verglast"
+          en: "Timber window, single glazing"
+        u: [5, null, null, null, null]
+      - row: 2
+        page: 7
+        kinds: ["window", "roof_window"]
+        names:
+          de: "Holzfenster, zwei Scheiben"
+          en: "Timber window, two panes"
+        u: [2.7, 2.7, 2.7, 1.6, 1.5]
+      - row: 3
+        page: 7
+        kinds: ["window", "roof_window"]
+        names:
+          de: "Kunststofffenster, Isolierverglasung"
+          en: "Plastic window, insulating glazing"
+        u: [3, 3, 3, 1.9, 1.5]
+      - row: 4
+        page: 7
+        kinds: ["window", "roof_window"]
+        names:
+          de: "Aluminium oder Stahlfenster, Isolierverglasung"
+          en: "Aluminium or steel window, insulating glazing"
+        u: [4.3, 4.3, 3.2, 1.9, 1.5]

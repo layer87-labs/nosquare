@@ -197,7 +197,7 @@ elements:
 - **Which side the points lie on.** `corners: "outside"` (default) means the top of the covering, `corners: "inside"` the visible underside. The roof grows away from the side that was given. A roof given from inside whose thickness nobody knows is not determined: its outer side is only drawn, drawings give no level for ridge and eaves, and `check` says so (`roof_thickness_missing`).
 - **When a layer is added** and the *other* side is the one that stays, the heights of the points have to change: `geometry.ChangeRoof` says by how much and gives the measures before and after. A thickness recorded for the whole describes the roof before the work: measure it again, or withdraw it with a note that supersedes it, else the change is refused. It is refused too when the thickness is unknown, or when planes that share a corner would move it by heights that differ by more than that height is uncertain (three sigma, at least 5 and at most 20 mm).
 - **Boards on the inside** belong to the roof once. When the ceiling of a room follows the roof (`surface: "roof"`), it is the underside of the roof, boards and plaster included: list them in the build-up of the roof and not among the `layers` of the ceiling as well.
-- Nothing here says anything about insulation values, damp or structure.
+- Nothing here says anything about damp or structure. What the layers mean for heat is under [Heat](#heat).
 
 ### Ceilings, beams and construction state
 
@@ -704,3 +704,36 @@ the floor plan.
 
 On the measuring sheet each room has an optional row for one: kind, wall (two corner numbers, the distance counts from the
 first), height and distance in cm, colour or size, note. A value that cannot be is held back and asked about.
+
+## Heat
+
+`model/heat.yaml` holds what people have said about the heat of the house. It is no input of the geometry, and everything in it is optional: what is missing is not known.
+
+```yaml
+rooms:
+  - {room: "r-hall", heated: true}
+  - {room: "r-utility", heated: false, temperature: 12}
+temperatures: {inside: 20, outside: -10, ground: 8, loft: -5}
+beyond:
+  - {object: "w-study-out-2", is: "neighbour_heated"}
+materials:
+  - {material: "brick", conductivity: 0.8}
+values:
+  - {objects: ["w-hall-out-1", "w-living-out-1"], u: 1.4, typical: "banz-2026/2/7/1958", added: {thickness: 80, conductivity: 0.04}}
+  - {objects: ["op-front-door"], u: 1.5, to: 2}
+measures:
+  - {id: "measure-1", kind: "outside_wall", objects: ["w-living-out-1"], thickness: 140, conductivity: 0.035}
+  - {id: "measure-2", kind: "roof", objects: ["e-roof/south"], thickness: 180, conductivity: 0.035, rafters: {share: 0.12, conductivity: 0.13}}
+  - {id: "measure-3", kind: "windows", objects: ["op-terrace"], u: 0.9}
+```
+
+- `rooms` says of a room whether it is heated. The envelope is what lies between heated rooms and everything else; a room of which nobody has said it has none.
+- `temperatures`, in degrees Celsius, are those to compute with: `inside`, `outside`, `ground`, `loft`, `unheated`, `neighbour`. A person chooses them; there is no default. A room can have its own.
+- `beyond` says what is on the other side of a wall, a ceiling (`<room>/ceiling`), a floor (`<room>/floor`) or a stretch of a side without a recorded wall (`<storey>/side-<letter>`): `outside`, `ground`, `loft`, `unheated`, `neighbour_heated` or `neighbour_unheated`. Without an entry the model answers where it can: a side of the house with a window or a door is assumed to look outside, and says so (`unknown` is stored where somebody says that this is not known), the part of a wall below `ground` stands in the ground, and above a ceiling with a roof over it is a loft. A side without any window stays unknown, because a neighbour may stand there.
+- Areas are those of the outside of the house. Heights run from floor to floor, and inner walls belong half to each side. Where the roof lies lower than the highest place of the ceiling, the slope counts, with the area of its lower side. Ceilings that differ by less than 10 cm count as one. Storeys whose floors differ by less than 1 m stand beside each other, and with more than 1.5 m between a ceiling and the floor above there is open air between them; both limits are assumptions of Nosquare, from no publication. Where storeys stand beside each other, a wall of one that stands against the other is a wall between two rooms. A room whose floor lies higher or lower than its storey is computed with the floor of the storey and named; a storey without a known height is left out and named.
+- `values` gives U-values in W/(m²K), `to` the upper end when only a range is known. `typical` names the place in the list a value was chosen from: source, table, row and time, or the kind of part instead of the row when nobody knows the construction, and then `u` and `to` are the lowest and the highest value of the rows for it. `added` is insulation that came later. An object has at most one value. A `core.u_value` recorded at the wall, window or roof counts when nobody has entered a U-value, and so does what the layers give, see below. A typical value comes last: it only counts while there is neither, for the kind of part its row is meant for, and while the number is the one at the place it names. Otherwise its source is not shown. `check` reports a number that is not the one at its place as `typical_value_mismatch`; it does not compare the kind of part.
+- Without either, the U-value is computed from the layers of a wall or roof, when all thicknesses are known and `materials` has the conductivity of every material in W/(m K). Nosquare brings no U-values and no conductivities along. Tiles and what is below them count as nothing. When air lies between two layers, rafters are empty, or nobody has said what is between them, there is no U-value and the reason is given: Nosquare has no figures for air. The same goes for a wall or roof whose layers do not add up to its thickness. The result is a range that also holds how much the air at the surfaces can hold back, which is more towards an unheated room and below tiles than in the wind; that it is at most as much as in the room is an assumption of Nosquare. A layer of rafters with insulation between them widens it by two bounds. The resistances of the surfaces are ascribed to the French rules for existing buildings and the two bounds to the Irish Technical Guidance Document L; both were seen only as an excerpt and not checked in the original. The links are in `heat/values.go`.
+- The loss of a part is its area times its U-value times the difference of the two temperatures, a range where the U-value is one. A heated neighbour is taken to be as warm as this house. A part for which something is missing has an area and no figure, and every sum says how much area is missing in it and why, how much of it is estimated, how much area comes from sizes that are only assumed, and for which temperatures it holds. A sum is a range when that is wider than one step of a figure with two digits. A figure has two digits, or one when all of it is estimated; bounds are rounded outwards. Air, thermal bridges, the sun, and heat between two heated rooms are not computed. A shutter box in the wall counts as wall.
+- `measures` are what somebody thinks about: insulation outside (`outside_wall`) or inside (`inside_wall`), of the `roof`, the `top_ceiling` or, from below, the `cellar_ceiling`, and new `windows` or doors. They change nothing in the model. The new U-value is 1 / (1/U + thickness/conductivity), with `rafters` (the share of wood in the area, 0 to 1, and its conductivity) the two bounds of a mixed layer. Each comes with quantities, with what changes in the measures of the house and with what a specialist has to check first; Nosquare checks none of it. Before and after hold the same parts: one that has a figure only on one side is in neither. While nothing that a measure covers has a figure, there is no before and after for the house, and every measure that is not computed is named. What is saved is rounded from its own value; when it is less than one step of the rounded figures, it stands alone. For insulation outside a wall or on top of the rafters there is a bound that needs no U-value of today: conductivity divided by thickness, times area and difference of temperature, for parts of a known size that look outside. It holds if the insulation has no gaps and no air moves behind it, and is left out where a layer of air or a covering is recorded. For insulation inside, at ceilings and between rafters there is none.
+- Typical values to choose from, with their source, are in one file, `heat/data/typical.yaml`. The program works without it, and never chooses one by itself.
+- Entries for things that are no longer in the model count for nothing and are named.

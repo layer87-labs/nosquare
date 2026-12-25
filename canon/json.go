@@ -319,7 +319,10 @@ func children(v reflect.Value) (keys []string, items []reflect.Value, open byte)
 		return keys, items, '{'
 	case reflect.Struct:
 		for _, f := range fieldsOf(v.Type()) {
-			field := v.FieldByIndex(f.index)
+			field, err := v.FieldByIndexErr(f.index)
+			if err != nil { // in a struct that is embedded by a pointer to nothing: left out, as encoding/json does
+				continue
+			}
 			if f.omitEmpty && isEmpty(field) {
 				continue
 			}
