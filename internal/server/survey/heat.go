@@ -19,7 +19,7 @@ import (
 
 // HeatArgs asks what goes out through the skin of the heated rooms.
 type HeatArgs struct {
-	Try     []MeasureArgs `json:"try,omitempty" jsonschema:"insulation or new windows to try, instead of the planned ones; nothing is stored"`
+	Try     []MeasureArgs `json:"try,omitempty" jsonschema:"insulation or new windows to try, instead of the planned ones; nothing is stored. All in one call are put on together, so compare variants in separate calls"`
 	Typical string        `json:"typical,omitempty" jsonschema:"also list typical U-values for a kind of part: wall, inner_wall, window, door, roof, roof_window, ceiling, floor or step"`
 }
 
@@ -33,7 +33,7 @@ type HeatPageArgs struct {
 type MeasureArgs struct {
 	ID           string   `json:"id,omitempty" jsonschema:"of a planned measure to change it; empty: a new one"`
 	Kind         string   `json:"kind" jsonschema:"outside_wall, inside_wall, roof, top_ceiling (a ceiling from above), ceiling_below (in the heated room, under its ceiling), floor_on_top (in the heated room, on its floor), cellar_ceiling (a floor from below) or windows"`
-	Objects      []string `json:"objects" jsonschema:"ids of groups or objects, as heat_loss has them"`
+	Objects      []string `json:"objects" jsonschema:"ids of groups or objects, as heat_loss has them, for example r-kitchen/floor or r-kitchen/ceiling"`
 	Thickness    float64  `json:"thickness,omitempty" jsonschema:"of the insulation, in mm"`
 	Conductivity float64  `json:"conductivity,omitempty" jsonschema:"of the insulation, in W/(m K)"`
 	U            float64  `json:"u,omitempty" jsonschema:"of new windows or doors, in W/(m² K)"`
@@ -48,7 +48,7 @@ type WriteHeatArgs struct {
 	Forget       []string                `json:"forget,omitempty" jsonschema:"temperatures to take back: inside, outside, ground, loft, unheated or neighbour"`
 	Beyond       []BeyondArgs            `json:"beyond,omitempty" jsonschema:"what is on the other side"`
 	Values       []ValueArgs             `json:"values,omitempty" jsonschema:"U-values"`
-	Materials    []building.Conductivity `json:"materials,omitempty" jsonschema:"conductivities of layers in W/(m K); 0 takes one back"`
+	Materials    []building.Conductivity `json:"materials,omitempty" jsonschema:"conductivities of layers in W/(m K), by the recorded name of the material or what people call it; 0 takes one back"`
 	Measures     []MeasureArgs           `json:"measures,omitempty" jsonschema:"insulation or new windows to plan"`
 	Drop         []string                `json:"drop,omitempty" jsonschema:"ids of planned measures to drop"`
 }
@@ -316,7 +316,22 @@ func (j *job) writeHeat(ctx context.Context, now *state) (*Result, error) {
 		before = surface.Skin(now.b, now.result.Geometry, t.Language)
 	}
 	h := now.b.Heat.Clone()
-	if err := args.apply(&h, before, heat.Materials(now.result.Geometry)); err != nil {
+	layered := heat.Materials(now.result.Geometry)
+	for i := range args.Materials {
+		x := &args.Materials[i]
+		said := slices.Clone(layered) // an entry whose layer is gone can still be taken back
+		for _, o := range h.Materials {
+			if !slices.Contains(said, o.Material) {
+				said = append(said, o.Material)
+			}
+		}
+		name, err := now.recordedAs(x.Material, said)
+		if err != nil {
+			return nil, err
+		}
+		x.Material = name
+	}
+	if err := args.apply(&h, before, layered); err != nil {
 		return nil, err
 	}
 	memory := storage.NewMemory(nil)
@@ -344,6 +359,26 @@ func (j *job) writeHeat(ctx context.Context, now *state) (*Result, error) {
 	surface, before = nil, nil
 	runtime.GC() // what follows needs room for the whole geometry as text
 	return j.changedTo(now, next, c)
+}
+
+// recordedAs finds a recorded material by what people call it. The recorded name itself always counts.
+func (s *state) recordedAs(name string, recorded []string) (string, error) {
+	if slices.Contains(recorded, name) {
+		return name, nil
+	}
+	var found []string
+	for _, m := range recorded {
+		if slices.ContainsFunc([]string{m, s.materialName(m, "en"), s.materialName(m, "de")}, func(x string) bool { return strings.EqualFold(oneLine(x), oneLine(name)) }) {
+			found = append(found, m)
+		}
+	}
+	switch len(found) {
+	case 0:
+		return name, nil
+	case 1:
+		return found[0], nil
+	}
+	return "", fault.New(fault.Usage, "material", "several recorded materials are called %s: %s; use the recorded name", name, strings.Join(found, ", "))
 }
 
 // known refuses a material that no recorded layer has: its conductivity would do nothing, and nobody would notice.

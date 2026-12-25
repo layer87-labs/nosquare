@@ -47,6 +47,9 @@ type RoofLayer struct {
 	Thickness *RoofValue `json:"thickness,omitempty" jsonschema:"mm; leave it out when nobody knows"`
 	Width     *RoofValue `json:"width,omitempty" jsonschema:"rafters, battens and joists: width of one, mm"`
 	Spacing   *RoofValue `json:"spacing,omitempty" jsonschema:"rafters, battens and joists: from the middle of one to the next, mm"`
+	// what the model calls both, for whoever reads them; they count for nothing when they come back
+	Recorded        string `json:"recorded_material,omitempty" jsonschema:"only in answers: the name of material in the model"`
+	RecordedBetween string `json:"recorded_between,omitempty" jsonschema:"only in answers: the name of between in the model"`
 }
 
 func (l *RoofLayer) ribs() bool {
@@ -439,12 +442,12 @@ func (j *job) layersRead(ctx context.Context, now *state, args LayersPageArgs) (
 		if !slices.Contains(kinds, l.Function) {
 			kinds = append(kinds, l.Function)
 		}
-		l.Material, l.Between = now.materialName(l.Material, lang), now.materialName(l.Between, lang)
+		now.name(&l, lang)
 		page.Layers = append(page.Layers, l)
 	}
 	if from != "" {
 		for _, l := range now.layersOf(e, "") {
-			l.Material, l.Between = now.materialName(l.Material, lang), now.materialName(l.Between, lang)
+			now.name(&l, lang)
 			page.Base = append(page.Base, l)
 		}
 	}
@@ -599,6 +602,14 @@ func (s *state) materialName(material, lang string) string {
 		return cmp.Or(m.Names[lang], material)
 	}
 	return material
+}
+
+// name puts the names that people use into a layer, and beside them those of the model.
+func (s *state) name(l *RoofLayer, lang string) {
+	if l.Recorded, l.RecordedBetween = l.Material, l.Between; l.Material == unknownLayers {
+		l.Recorded = ""
+	}
+	l.Material, l.Between = s.materialName(l.Material, lang), s.materialName(l.Between, lang)
 }
 
 // materialOf finds a material by what people call it. Any other text stays as it is.

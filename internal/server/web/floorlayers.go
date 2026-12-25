@@ -23,6 +23,7 @@ type floorLayersData struct {
 	Saved    bool
 	Problem  string
 	Form     bool
+	Slab     string // mm
 }
 
 type floorLayersRoom struct {
@@ -138,6 +139,7 @@ func (s *Server) showFloorLayers(w http.ResponseWriter, c *call, status int, d f
 		}
 	}
 	d.Form = d.Building.CanWrite() && !d.Page.Roof
+	d.Slab, _ = layerNumber(d.Page.Slab, c.language)
 	sources := func(chosen string) (list []solarSide) {
 		for _, x := range layerSourceTexts {
 			list = append(list, solarSide{x[0], t(x[1]), x[0] == chosen})

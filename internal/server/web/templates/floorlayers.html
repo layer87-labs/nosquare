@@ -9,7 +9,7 @@
 {{else if $p.Roof}}<section class="card"><p>{{.T "floors.follows_roof"}} <a href="/buildings/{{$b.ID}}/roof/layers">{{.T "layers.title"}}</a></p></section>
 {{else}}<section class="card"><h2>{{if eq $p.Part "floor"}}{{.T "floors.from_above"}}{{else}}{{.T "floors.from_below"}}{{end}}</h2>
 {{if $p.Later}}<p class="notice">{{.T "floors.later"}}</p>{{end}}
-{{if $d.Form}}<p>{{if eq $p.Part "floor"}}{{.T "floors.about_floor"}}{{else}}{{.T "floors.about_ceiling"}}{{end}}</p><p class="muted small">{{.T "layers.about"}}</p>
+{{if $d.Form}}<p>{{if eq $p.Part "floor"}}{{.T "floors.about_floor"}}{{else}}{{.T "floors.about_ceiling"}}{{end}}</p><p class="muted small">{{.T "layers.about"}}{{with $d.Slab}} {{$.T "floors.slab" "thickness" .}}{{end}}</p>
 {{with $d.Problem}}<div class="notice bad" role="alert"><p>{{.}}</p></div>{{end}}
 <form method="post" action="{{$address}}" class="stack" data-busy="{{.T "todo.saving"}}"><button class="first" name="do" value="save" tabindex="-1" aria-hidden="true"></button><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="room" value="{{$p.Room}}"><input type="hidden" name="part" value="{{$p.Part}}">
 <datalist id="materials">{{range $p.Materials}}<option value="{{.}}">{{end}}</datalist>

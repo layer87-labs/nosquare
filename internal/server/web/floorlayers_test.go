@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -31,7 +32,7 @@ func TestFloorLayersByHand(t *testing.T) {
 	}
 	page := ada.get(path + "?room=r-living&part=floor")
 	head := hiddenField(t, page, "head")
-	for _, want := range []string{"Floor: Living room", `id="layer-0"><fieldset><legend>1 · Floor covering`, "neither damp nor sound nor load", `value="r-kitchen"`} {
+	for _, want := range []string{"Floor: Living room", `id="layer-0"><fieldset><legend>1 · Floor covering`, "neither damp nor sound nor load", "a slab of 250 mm is recorded", `value="r-kitchen"`} {
 		if !strings.Contains(page.Body, want) {
 			t.Errorf("%q is missing in %s", want, page.Body)
 		}
@@ -76,5 +77,52 @@ func TestFloorLayersByHand(t *testing.T) {
 	}
 	if a := ada.get(path + "?room=r-nobody&part=floor"); a.Status == http.StatusOK {
 		t.Error("there is no such room")
+	}
+}
+
+// The whole way of an AI client in the language of the person: read a floor, complete it, say what is needed, try a variant with
+// the height of the room before and after, and keep it as planned.
+func TestAnAITriesAFloor(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	ada.post("/account", "name", "Ada", "company", "", "language", "de")
+	house := field(t, ada.api("POST", "/buildings?name=House", archive(t, "detached-house", nil), "Content-Type", "application/zip"), "building")
+	client := ada.connect(true, house)
+	read := func() map[string]any {
+		return client.must("read_model", map[string]any{"building_id": house, "part": "floor_layers", "id": "r-living/floor"})
+	}
+	write := func(tool string, args map[string]any) {
+		t.Helper()
+		args["building_id"], args["base_version"] = house, at(read(), "head_version.id")
+		args["confirm"] = client.must(tool, args)["confirm"]
+		if done := client.must(tool, args); at(done, "result.applied") != true {
+			t.Fatalf("%v", done)
+		}
+	}
+	write("write_heat", map[string]any{"rooms": []any{map[string]any{"rooms": []string{"r-living"}, "heated": true}}, "temperatures": map[string]any{"inside": 20, "ground": 10}})
+	layers := at(read(), "result.layers").([]any)
+	if at(layers[0], "material") != "Eiche" || at(layers[0], "recorded_material") != "oak" {
+		t.Fatalf("%v", layers)
+	}
+	write("edit_model", map[string]any{"operations": []any{map[string]any{"op": "floor_layers", "floor_layers": map[string]any{"room": "r-living", "part": "floor",
+		"layers": append(layers, map[string]any{"function": "structure", "material": "Stahlbeton"})}}}})
+	write("write_heat", map[string]any{"materials": []any{map[string]any{"material": "Eiche", "conductivity": 0.18}, map[string]any{"material": "Zementestrich", "conductivity": 1.4},
+		map[string]any{"material": "EPS", "conductivity": 0.04}, map[string]any{"material": "Stahlbeton", "conductivity": 2.3}}})
+	variant := []any{map[string]any{"kind": "floor_on_top", "objects": []string{"r-living/floor"}, "thickness": 40, "conductivity": 0.035}}
+	outcome := func(args map[string]any) string {
+		t.Helper()
+		args["building_id"] = house
+		return fmt.Sprint(at(client.must("heat_loss", args), "result.plan.measures.0"))
+	}
+	tried := outcome(map[string]any{"try": variant})
+	for _, want := range []string{"Wohnzimmer: von 2,50 auf 2,46 m", "Alle Schichten zusammen wachsen von 45 auf 49 cm.", "etwa 90 W, geschätzt", "Schall"} {
+		if !strings.Contains(tried, want) {
+			t.Errorf("%q is not in %s", want, tried)
+		}
+	}
+	write("write_heat", map[string]any{"measures": variant})
+	if kept := outcome(map[string]any{}); kept != tried {
+		t.Errorf("planned %s, tried %s", kept, tried)
 	}
 }

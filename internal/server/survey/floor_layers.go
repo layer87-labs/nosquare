@@ -45,9 +45,12 @@ type FloorLayersPage struct {
 	// Later: layers that are planned or gone are recorded too. They are not shown and stay as they are.
 	Later bool `json:"later,omitempty"`
 	// Roof: this ceiling is the underside of the roof, so its layers are those of the roof.
-	Roof      bool     `json:"follows_roof,omitempty"`
-	Kinds     []Object `json:"kinds,omitempty"`
-	Materials []string `json:"materials,omitempty"`
+	Roof bool `json:"follows_roof,omitempty"`
+	// Slab is how thick the raw slab below this floor is, recorded for the whole storey. It counts where the layer has no
+	// thickness, and a layer that says otherwise contradicts it.
+	Slab      *RoofValue `json:"slab_thickness,omitempty"`
+	Kinds     []Object   `json:"kinds,omitempty"`
+	Materials []string   `json:"materials,omitempty"`
 }
 
 // FloorLayersStorey is a storey with its rooms.
@@ -126,18 +129,23 @@ func (j *job) floorLayersRead(ctx context.Context, now *state, room, part string
 	if room == "" {
 		return page, nil
 	}
-	_, r, surface := now.surfaceOf(room, part)
+	storey, r, surface := now.surfaceOf(room, part)
 	if surface == nil {
 		return nil, fault.New(fault.Ref, "room", "there is no floor or ceiling %q", room+"/"+part)
 	}
 	page.Room, page.Part, page.Name = room, part, cmp.Or(r.Names[lang], colorOf(r.Name), r.ID)
 	page.Roof = surface.Surface == "roof"
+	if part == "floor" && len(now.dimensions(room, "slab_thickness")) == 0 {
+		if o := countingRow(now.dimensions(storey.ID, "slab_thickness")); o != nil && o.Provenance() != observation.Assumed {
+			page.Slab = layerValue(o)
+		}
+	}
 	kinds := slices.Clone(FloorLayerKinds)
 	for _, l := range now.floorLayers(room, part, surface) {
 		if !slices.Contains(kinds, l.Function) {
 			kinds = append(kinds, l.Function)
 		}
-		l.Material, l.Between = now.materialName(l.Material, lang), now.materialName(l.Between, lang)
+		now.name(&l, lang)
 		page.Layers = append(page.Layers, l)
 	}
 	page.Later = len(page.Layers) < len(surface.Layers)

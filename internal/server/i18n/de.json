@@ -1661,6 +1661,7 @@
   "roof.lower": "Nach den Maßen liegt die Decke hier tiefer als das Dach: {rooms}. Folgt sie dort der Schräge, stimmt eine Höhe nicht. Prüf die Höhen und ändere das Dach.",
   "roof.from_layers_guessed": "aus seinen Schichten, mindestens eine davon geschätzt",
   "roof.from_sides_guessed": "für seine Seiten angegeben, mindestens eine davon geschätzt",
+  "floors.slab": "Für dieses Geschoss ist eine Rohdecke von {thickness} mm eingetragen. Sie zählt, wenn du die Dicke der Decke leer lässt.",
   "floors.title": "Böden und Decken",
   "floors.choose": "Wähl einen Boden oder eine Decke und trag ein, woraus sie bestehen. Daraus wird dann der Wärmeverlust gerechnet.",
   "floors.floor": "Boden",

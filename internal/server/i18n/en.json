@@ -1661,6 +1661,7 @@
   "roof.lower": "By the measurements the ceiling lies lower than the roof here: {rooms}. If it follows the slope there, one of the heights is wrong. Check the heights and change the roof.",
   "roof.from_layers_guessed": "from its layers, at least one of them estimated",
   "roof.from_sides_guessed": "recorded for its sides, at least one of them estimated",
+  "floors.slab": "For this storey a slab of {thickness} mm is recorded. It counts when you leave the thickness of the slab empty.",
   "floors.title": "Floors and ceilings",
   "floors.choose": "Choose a floor or ceiling and enter what it is made of. Heat loss is then computed from it.",
   "floors.floor": "Floor",

@@ -118,7 +118,7 @@ func TestLayersOfAFloorByAnAI(t *testing.T) {
 	p := pool(usual())
 	files := example(t, "detached-house")
 	answer, _ := asked(t, p, files, Tool{Name: ToolRead, Language: "en", Args: []byte(`{"part":"floor_layers","id":"r-living/floor"}`)})
-	expect(t, answer, "room", "r-living", "layers.0.function", "finish", "remark", floorLayersRemark)
+	expect(t, answer, "room", "r-living", "layers.0.function", "finish", "slab_thickness.value", 250, "slab_thickness.source", "plan", "remark", floorLayersRemark)
 	if answer["storeys"] != nil {
 		t.Error("the list of all rooms is not asked for")
 	}
@@ -156,6 +156,10 @@ func TestAFloorWithLayersLosesHeat(t *testing.T) {
 		t.Fatalf("no floor in %v", groups)
 		return nil, nil
 	}
+	try := map[string]any{"try": []any{map[string]any{"kind": "floor_on_top", "objects": []string{"r-living/floor"}, "thickness": 40, "conductivity": 0.04}}}
+	if text := heatText(pick(write(ToolHeat, try), "plan.not_computed")); !strings.Contains(text, "no room of which somebody has said that it is heated") {
+		t.Errorf("nobody has said which rooms are heated: %s", text)
+	}
 	write(ToolWriteHeat, map[string]any{"rooms": []any{map[string]any{"rooms": []string{"r-living"}, "heated": true}}, "temperatures": map[string]any{"inside": 20, "outside": -10, "ground": 10}})
 	g, _ := floor(map[string]any{})
 	if text := heatText(g); !strings.Contains(text, "carries") {
@@ -167,6 +171,8 @@ func TestAFloorWithLayersLosesHeat(t *testing.T) {
 		t.Fatal(err)
 	}
 	files = r.Files
+	g, _ = floor(map[string]any{})
+	expect(t, g, "conductivity_missing", "[oak cement screed EPS Beton]")
 	var materials []any
 	for _, m := range []string{"oak", "cement screed", "EPS", "Beton"} {
 		materials = append(materials, map[string]any{"material": m, "conductivity": 1})
@@ -174,7 +180,7 @@ func TestAFloorWithLayersLosesHeat(t *testing.T) {
 	write(ToolWriteHeat, map[string]any{"materials": materials})
 	g, _ = floor(map[string]any{})
 	expect(t, g, "u.source", "layers", "u.estimated", true)
-	_, tried := floor(map[string]any{"try": []any{map[string]any{"kind": "floor_on_top", "objects": []string{"r-living/floor"}, "thickness": 40, "conductivity": 0.04}}})
+	_, tried := floor(try)
 	if text := heatText(tried["plan"]); !strings.Contains(text, "ound") || pick(tried, "plan.measures.0") == nil {
 		t.Errorf("%s", text)
 	}
