@@ -1,0 +1,8 @@
+{{define "main"}}{{$address := print "/buildings/" .Data.Building.ID "/ground"}}<section class="narrow wide card"><h1>{{.T "slope.day_title"}}</h1>
+<p>{{.T "slope.day_about" "day" (.Day .Data.Day)}}</p>
+{{range .Data.Values}}<p><strong>{{.Name}}</strong>: {{.Text}} <span class="muted small">({{.Source}})</span></p>{{end}}
+<form method="post" action="{{$address}}" class="stack" data-busy="{{.T "todo.saving"}}"><input type="hidden" name="head" value="{{.Data.Building.HeadID}}"><input type="hidden" name="do" value="built"><input type="hidden" name="area" value="{{.Data.Area}}"><input type="hidden" name="day" value="{{.Data.Day}}"><input type="hidden" name="mark" value="{{.Data.Mark}}">{{if .Data.Steps}}<input type="hidden" name="what" value="steps">{{end}}
+<label class="inline"><input type="radio" name="measured" value="before" required> {{.T "slope.before_work"}}</label>
+<label class="inline"><input type="radio" name="measured" value="after"> {{.T "slope.after_work"}}</label>
+<label class="inline"><input type="radio" name="measured" value="both"> {{.T "slope.both_times"}}</label>
+<div class="pair"><button class="btn primary">{{.T "planning.built_confirm"}}</button><a class="btn" href="{{$address}}">{{.T "close.cancel"}}</a></div></form></section>{{end}}

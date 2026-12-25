@@ -68,7 +68,10 @@ type Outcome struct {
 	// Most is what goes through at most afterwards, also where nobody knows how the part is built today.
 	Most *Most `json:"at_most,omitempty"`
 	// Unfit are parts it was meant for where it does not go, with the reason.
-	Unfit      []string `json:"unfit,omitempty"`
+	Unfit []string `json:"unfit,omitempty"`
+	// Twice are layers that are built there, as thick as this, and may be the same work. over has the thicker ones too.
+	Twice      []Twice `json:"counts_twice,omitempty"`
+	over       []Twice
 	Quantities []string `json:"quantities"`
 	Changes    []string `json:"changes"`
 	// Dangers are what to have checked first. Nosquare checks none of it.
@@ -234,7 +237,7 @@ func less(before, now Range) Range {
 	return Range{min(a, b), max(a, b)}
 }
 
-func (e *Envelope) plan(g *geometry.Geometry, measures []building.Measure, lang string) {
+func (e *Envelope) plan(values *valuer, g *geometry.Geometry, measures []building.Measure, lang string) {
 	if len(measures) == 0 {
 		return
 	}
@@ -281,7 +284,7 @@ func (e *Envelope) plan(g *geometry.Geometry, measures []building.Measure, lang 
 		r.Groups[i].U = after[i].U
 	}
 	for _, m := range measures {
-		o := e.outcome(g, m, lang)
+		o := e.outcome(values, g, m, lang)
 		r.Measures = append(r.Measures, o)
 		switch {
 		case o.Without > 0:
@@ -307,7 +310,7 @@ func (e *Envelope) plan(g *geometry.Geometry, measures []building.Measure, lang 
 	e.Plan = r
 }
 
-func (e *Envelope) outcome(g *geometry.Geometry, m building.Measure, lang string) Outcome {
+func (e *Envelope) outcome(values *valuer, g *geometry.Geometry, m building.Measure, lang string) Outcome {
 	o := Outcome{Measure: m, Name: MeasureText(m.Kind, lang), Quantities: []string{}, Changes: []string{}, Dangers: append([]string{}, dangers(m.Kind, lang)...)}
 	var on []*Part
 	for i := range e.Parts {
@@ -334,6 +337,8 @@ func (e *Envelope) outcome(g *geometry.Geometry, m building.Measure, lang string
 	if len(on) > 0 {
 		o.quantities(g, on, lang)
 		o.changes(g, on, lang)
+		o.over = values.twice(&m, on)
+		o.Twice = same(o.over, &m)
 	}
 	return o
 }

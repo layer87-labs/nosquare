@@ -335,20 +335,24 @@ func plotFallCommand(a *app, flags *flag.FlagSet) func(context.Context, []string
 
 func plotBuiltCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (result, error) {
 	origin := originFlags(flags)
-	since := flags.String("since", today(), "the day from which on the new surface is there")
+	since := flags.String("since", today(), "the day from which on the new surface or the new steps are there")
+	measured := flags.String("measured", "", "when something was measured there on that very day: before:MARK or after:MARK the work, as the refusal says, or both")
 	return func(ctx context.Context, args []string) (result, error) {
 		if len(args) == 0 {
-			return result{}, fault.New(fault.Usage, "plot built", "name the planned surface or shaft that is there now")
+			return result{}, fault.New(fault.Usage, "plot built", "name the planned surface, steps or shaft that is there now")
 		}
 		dir, err := directory(args, 1)
 		if err != nil {
 			return result{}, err
 		}
 		return a.changePlot(ctx, dir, origin, func(c *plot.Change, _ *survey.Catalogue) (string, []string, error) {
-			err := c.Built(args[0], *since)
+			err := c.Built(args[0], *since, *measured)
 			next := a.t("measure the new ground at the points of the lines: until then nobody knows how deep they lie")
-			if c.IsShaft(args[0]) {
-				next = a.t("measure how far its cover lies above or below the ground")
+			switch {
+			case c.IsShaft(args[0]):
+				next = a.t("measure how far its cover lies above or below the ground. Lines at a shaft that stood there still end at that one, check names them")
+			case c.AreSteps(args[0]):
+				next = a.t("measure the ground at the four corners and at the points of the lines: until then nobody knows how high a step is, or how deep the lines lie")
 			}
 			return args[0], []string{a.t("changed %s", args[0]), next}, err
 		})

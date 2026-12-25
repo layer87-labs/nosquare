@@ -202,9 +202,12 @@ nosquare prop set e-low-wall site.level=true                          # a garden
 nosquare plot add steps --points B1,B2,T2,T1 --steps 8                # the lower edge first
 nosquare plot fall e-driveway --from E4 --to E1 --percent 2.5         # plans a surface, beside the one that is there
 nosquare plot built e-driveway-planned --since 2027-05-01             # from that day on heights and depths count from it
+nosquare plot built e-steps-2 --since 2027-05-01                      # the same for planned steps; steps on the same points are removed
 ```
 
-Before a surface is changed, measure the ground above every line under it. Otherwise nobody can say afterwards how deep the line lies.
+When something was measured there on that very day, `plot built` lists it with a mark, also what was replaced since. Answer with `--measured before:MARK` or `--measured after:MARK` the work: depths count from it. If it was both, it says how to go on.
+
+Before a surface is changed or steps are built, measure the ground above every line under it. Otherwise nobody can say afterwards how deep the line lies.
 
 ### Before digging
 

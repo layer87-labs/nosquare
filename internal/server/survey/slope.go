@@ -94,6 +94,7 @@ type SlopeFlight struct {
 	Source string         `json:"source,omitempty"` // of the count; empty: nobody has said
 	Rise   *float64       `json:"rise,omitempty"`   // mm, of one step
 	Wrong  bool           `json:"wrong,omitempty"`  // upside down, or a number that cannot be
+	Old    string         `json:"old,omitempty"`    // name of the steps that go when these planned ones are built
 }
 
 // SlopeShafts is one inspection shaft.
@@ -107,6 +108,8 @@ type SlopeShafts struct {
 	Source observation.Provenance `json:"source,omitempty"`
 	Below  *float64               `json:"below,omitempty"` // mm its cover lies below the floor, when the ground was measured there
 	Ends   bool                   `json:"ends,omitempty"`  // lines end at it
+	Old    string                 `json:"old,omitempty"`   // name of the shaft that goes when this planned one is built
+	Moved  int                    `json:"moved,omitempty"` // lines that still end at a removed shaft at this point
 }
 
 // SlopeArgs are what one form of the page sends. Lengths are mm.
@@ -127,11 +130,14 @@ type SlopeArgs struct {
 	Area    string   `json:"area,omitempty"`
 	Percent float64  `json:"percent,omitempty"`
 	Day     string   `json:"day,omitempty"`
-	High    string   `json:"high,omitempty"` // SlopeStairs: the upper edge; From and To are the lower one
-	HighTo  string   `json:"high_to,omitempty"`
-	Count   *float64 `json:"count,omitempty"`
-	Water   string   `json:"water,omitempty"` // SlopeShaft: waste, rain or any
-	Above   *float64 `json:"above,omitempty"` // of a cover above the ground
+	// Measured says for SlopeBuilt when something was measured there on that day: before or after the work,
+	// with the mark of the values, or both.
+	Measured string   `json:"measured,omitempty"`
+	High     string   `json:"high,omitempty"` // SlopeStairs: the upper edge; From and To are the lower one
+	HighTo   string   `json:"high_to,omitempty"`
+	Count    *float64 `json:"count,omitempty"`
+	Water    string   `json:"water,omitempty"` // SlopeShaft: waste, rain or any
+	Above    *float64 `json:"above,omitempty"` // of a cover above the ground
 }
 
 var slopedAreas = []string{"site:driveway", "site:path", "site:terrace", geometry.ParkingType}
@@ -144,7 +150,7 @@ func (j *job) slopePage(now *state) (*Result, error) {
 	if s := now.b.Storey(page.Floor); s != nil {
 		page.Floor = names.of(s.Named, "", s.ID)
 	}
-	heights := groundHeights(now.b)
+	heights := groundHeights(now.b, g)
 	add := func(id, label string, at geometry.Point2, corner bool) {
 		if len(page.Points) == slopeListed {
 			page.More = true
@@ -203,8 +209,11 @@ func (j *job) slopePage(now *state) (*Result, error) {
 		if n := geometry.Number(a.Props[plot.StepsCount]); n > 0 {
 			x.Count, x.Source = &n, now.b.PropertySources[a.ID][plot.StepsCount]
 		}
-		x.Wrong = stairsRise(now.b, a.ID) != nil ||
+		x.Wrong = stairsRise(now.b, g, a.ID) != nil ||
 			slices.ContainsFunc(now.result.Report.Skipped, func(s geometry.Skipped) bool { return s.ID == a.ID && s.Rule == "steps_impossible" })
+		for _, old := range plot.ReplacesSteps(now.b, now.b.Element(a.ID)) {
+			x.Old = names.of(old.Named, old.Type, old.ID)
+		}
 		page.Stairs = append(page.Stairs, x)
 	}
 	edge := func(x geometry.SiteItem, top, foot []geometry.Point3, height *geometry.Quantity) {
@@ -235,6 +244,7 @@ func (j *job) slopePage(now *state) (*Result, error) {
 }
 
 func (j *job) slopeShafts(now *state, page *SlopePage, names *objectNames, places *plot.Places, heights map[string]groundHeight) {
+	renewed := plot.NewGround(now.b, now.result.Geometry)
 	for _, s := range now.result.Geometry.Systems {
 		for _, n := range s.Nodes {
 			if n.Type != geometry.ChamberType || n.State == building.Removed || n.Ground == nil {
@@ -247,8 +257,15 @@ func (j *job) slopeShafts(now *state, page *SlopePage, names *objectNames, place
 			x := SlopeShafts{Object: Object{n.ID, names.of(n.Named, n.Type, n.ID)}, State: n.State, At: n.Position.Plan(),
 				Point: harmlessText(places.Label(n.Ground.Point)), Ends: plot.Connected(now.b, n.ID)}
 			x.Water = names.of(building.Named{}, s.Type, s.Type)
+			for _, old := range plot.Replaces(now.b, now.b.Node(n.ID)) {
+				x.Old = names.of(old.Named, old.Type, old.ID)
+			}
+			x.Moved = leftAt(now.b, n)
 			for _, o := range slices.Backward(now.b.Rows()) {
 				if o.Kind == observation.Dimension && o.Target.ID == n.ID && (o.Param == "height_above_ground" || o.Param == "depth") {
+					if outdated(renewed, n.Ground.Point, o) {
+						break
+					}
 					above := o.Value.Number()
 					if o.Param == "depth" {
 						above = -above
@@ -264,6 +281,30 @@ func (j *job) slopeShafts(now *state, page *SlopePage, names *objectNames, place
 			page.Shafts = append(page.Shafts, x)
 		}
 	}
+}
+
+// leftAt counts the lines that still end at a shaft that a new one has replaced.
+func leftAt(b *building.Building, n *geometry.Node) (count int) {
+	if n.State != building.Existing {
+		return 0
+	}
+	for _, s := range b.Systems {
+		for _, x := range s.Segments {
+			if x.State != building.Removed && slices.ContainsFunc([]string{x.From, x.To}, func(port string) bool {
+				id, _, _ := strings.Cut(port, "/")
+				old := b.Node(id)
+				return old != nil && old.Type == geometry.ChamberType && old.State == building.Removed && old.Placement != nil && old.Placement.Host.Point == n.Ground.Point
+			}) {
+				count++
+			}
+		}
+	}
+	return count
+}
+
+// outdated reports whether something was measured from ground that is no longer there.
+func outdated(renewed func(string) []string, point string, o *observation.Observation) bool {
+	return slices.ContainsFunc(renewed(point), func(day string) bool { return geometry.MeasuredBefore(o.Time, day) })
 }
 
 // fallsBetween names the corners of an area at the upper and at the lower end of its fall.
@@ -298,8 +339,9 @@ type groundHeight struct {
 }
 
 // groundHeights follows the measured heights from the floor to the points, also from one point to the next like from the
-// top of a wall to its foot. The latest measurement counts.
-func groundHeights(b *building.Building) map[string]groundHeight {
+// top of a wall to its foot. The latest measurement counts, and none of ground that is no longer there.
+func groundHeights(b *building.Building, g *geometry.Geometry) map[string]groundHeight {
+	renewed := plot.NewGround(b, g)
 	floor := plot.GroundStorey(b)
 	outside := func(id string) bool { return b.Outside(id) || b.GroundCorner(id) }
 	known := map[string]groundHeight{floor: {source: observation.Survey}}
@@ -307,7 +349,7 @@ func groundHeights(b *building.Building) map[string]groundHeight {
 		grown = false
 		for _, direct := range []bool{true, false} {
 			for _, o := range slices.Backward(b.Rows()) {
-				if o.Kind != observation.LevelTransfer || direct != (o.From == floor || o.To == floor) {
+				if o.Kind != observation.LevelTransfer || direct != (o.From == floor || o.To == floor) || outdated(renewed, o.From, o) || outdated(renewed, o.To, o) {
 					continue
 				}
 				from, there := known[o.From]
@@ -383,7 +425,7 @@ func (j *job) slopeWrite(ctx context.Context, now *state) (*Result, error) {
 		}
 		_, err = change.Fall(a.Area, a.From, a.To, a.Percent, height)
 	case SlopeBuilt:
-		err = change.Built(a.Area, a.Day)
+		err = change.Built(a.Area, a.Day, a.Measured)
 	case SlopeRemove:
 		err = change.Drop(a.Area)
 	case SlopeLevel, SlopeUneven:
@@ -429,7 +471,7 @@ func (j *job) slopeWrite(ctx context.Context, now *state) (*Result, error) {
 		return nil, err
 	}
 	if a.Do == SlopeStairs {
-		if err := stairsRise(after.b, id); err != nil {
+		if err := stairsRise(after.b, after.result.Geometry, id); err != nil {
 			return nil, err
 		}
 	}
@@ -457,16 +499,16 @@ func (j *job) slopeWrite(ctx context.Context, now *state) (*Result, error) {
 			}
 		}
 	}
-	return j.changedTo(now, after, Change{NeedsConfirm: !j.Input.Tool.Confirmed})
+	return j.changedTo(ctx, now, after, Change{NeedsConfirm: !j.Input.Tool.Confirmed})
 }
 
 // stairsRise refuses steps whose lower edge does not lie below the upper one, as far as the heights are known.
-func stairsRise(b *building.Building, id string) error {
+func stairsRise(b *building.Building, g *geometry.Geometry, id string) error {
 	outline := b.Element(id).Outline
 	if len(outline) != 4 { // from files or an AI client; which edge is the upper one nobody can tell
 		return nil
 	}
-	heights, up := groundHeights(b), [2]float64{}
+	heights, up := groundHeights(b, g), [2]float64{}
 	for i, p := range outline {
 		h, ok := heights[p]
 		if !ok {

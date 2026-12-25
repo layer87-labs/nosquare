@@ -266,7 +266,7 @@ func (j *job) entry(ctx context.Context, now *state) (*Result, error) {
 		return nil, err
 	}
 	if args.Number != 0 && e == was.Entry {
-		return j.changedTo(now, now, Change{Entry: &was})
+		return j.changedTo(ctx, now, now, Change{Entry: &was})
 	}
 	after, _, err := j.setEntries(ctx, now, []building.Entry{e})
 	if err != nil {
@@ -283,7 +283,7 @@ func (j *job) entry(ctx context.Context, now *state) (*Result, error) {
 	}
 	// what somebody wrote down changes only when a person agrees, and nothing new begins as done
 	c.NeedsConfirm = (args.Number != 0 || e.State != "open") && !t.Confirmed
-	return j.changedTo(now, after, c)
+	return j.changedTo(ctx, now, after, c)
 }
 
 func (j *job) newEntries(ctx context.Context, now *state, args EntryArgs) (*Result, error) {
@@ -328,7 +328,7 @@ func (j *job) newEntries(ctx context.Context, now *state, args EntryArgs) (*Resu
 	for _, e := range set {
 		c.Entries = append(c.Entries, e.Number())
 	}
-	return j.changedTo(now, after, c)
+	return j.changedTo(ctx, now, after, c)
 }
 
 // items is the whole list.

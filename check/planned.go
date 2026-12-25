@@ -1,6 +1,7 @@
 package check
 
 import (
+	"cmp"
 	"math"
 	"slices"
 	"strings"
@@ -340,13 +341,27 @@ func (c *checker) recorded(floating geometry.Floating) []there {
 	return result
 }
 
+// placeOf is the place in the middle between two others, on the way of a planned line.
+func (c *checker) placeOf(p, q geometry.Point3, floor string, high bool) *Place {
+	at := &Place{Storey: floor, High: high}
+	for i := range at.At {
+		at.At[i] = (p[i] + q[i]) / 2
+	}
+	if floor == unsaid {
+		at.Storey = ""
+	} else if floor == "" && high && len(c.g.Storeys) > 0 {
+		at.Storey = c.g.Storeys[c.level("", unsaid, at.At[2])].ID
+	}
+	return at
+}
+
 // gapTo3 is how far a planned line stays from another, and how much of that nobody can be sure of. A found line in the
 // garden is also one in a room, so the nearest of all counts.
-func (c *checker) gapTo3(planned []stretch, o there) (gap, spare float64) {
+func (c *checker) gapTo3(planned []stretch, o there) (gap, spare float64, at *Place) {
 	gap = math.Inf(1)
 	for _, p := range planned {
 		if c.Err() != nil {
-			return gap, spare
+			return gap, spare, at
 		}
 		for _, x := range o.stretches {
 			flat, slack := p.out || x.out, 0.0
@@ -365,14 +380,21 @@ func (c *checker) gapTo3(planned []stretch, o there) (gap, spare float64) {
 			}
 			if g := free(a, b, d, e, wide, high); g-slack < gap-spare {
 				gap, spare = g, slack
+				floor := p.floor
+				if flat {
+					floor = unsaid
+				}
+				one, other := nearest(a, b, d, e)
+				at = c.placeOf(one, other, floor, !flat)
 			}
 		}
 	}
-	return gap, spare
+	return gap, spare, at
 }
 
-// mayMeet tells whether two lines pass each other, seen from above, where nobody knows how high at least one of them is.
-func mayMeet(planned, there []stretch) bool {
+// mayMeet tells where two lines pass each other, seen from above, where nobody knows how high at least one of them is.
+// It is nil when they do not.
+func (c *checker) mayMeet(planned, there []stretch) *Place {
 	for _, p := range planned {
 		for _, x := range there {
 			flat, reach := p.out || x.out, close+(max(p.size[0], p.size[1])+max(x.size[0], x.size[1]))/2
@@ -383,12 +405,17 @@ func mayMeet(planned, there []stretch) bool {
 				a, b, d, e := p.a, p.b, x.a, x.b
 				a[2], b[2], d[2], e[2] = 0, 0, 0, 0
 				if shortest(a, b, d, e) < reach {
-					return true
+					floor := p.floor
+					if flat || floor == "" {
+						floor = unsaid
+					}
+					one, other := nearest(a, b, d, e)
+					return c.placeOf(one, other, floor, false)
 				}
 			}
 		}
 	}
-	return false
+	return nil
 }
 
 // planned looks at what planned lines would run into: recorded and found lines, openings, structural members and trees.
@@ -422,25 +449,30 @@ func (c *checker) planned() {
 			if found[o.id] || slices.ContainsFunc(o.ends, func(end string) bool { return slices.Contains(ends, end) }) {
 				continue
 			}
-			gap, spare := c.gapTo3(list, o)
+			gap, spare, at := c.gapTo3(list, o)
 			rule := ""
 			switch {
 			case gap-spare <= touching:
 				rule = "planned_crosses_line"
 			case gap-spare < close:
 				rule = "planned_near_line"
-			case mayMeet(list, o.rough) || mayMeet(rough, o.stretches) || mayMeet(rough, o.rough):
-				rule = "planned_may_meet"
 			default:
-				continue
+				if at = cmp.Or(c.mayMeet(list, o.rough), c.mayMeet(rough, o.stretches), c.mayMeet(rough, o.rough)); at == nil {
+					continue
+				}
+				rule = "planned_may_meet"
 			}
 			found[o.id] = true
-			if rule != "planned_near_line" {
-				c.add(newFinding(rule, []string{s.ID, o.id}))
-			} else {
+			f := newFinding(rule, []string{s.ID, o.id})
+			if rule == "planned_near_line" {
 				value := plane.R1(gap)
-				c.add(newFinding(rule, []string{s.ID, o.id}, number(value)).with(value, "mm"))
+				f = newFinding(rule, []string{s.ID, o.id}, number(value)).with(value, "mm")
 			}
+			if at != nil && !slices.Contains(s.Storeys, at.Storey) { // the plan of that storey does not show the planned line
+				at.Storey = ""
+			}
+			f.Place = at
+			c.add(f)
 		}
 		for _, o := range c.g.Openings {
 			if o.State != building.Removed {

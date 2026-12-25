@@ -45,7 +45,11 @@ func plannedListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string)
 			lines = append(lines, text)
 		}
 		for _, p := range list.Devices {
-			lines = append(lines, fmt.Sprintf("%s  %s %s", p.ID, p.Kind, p.Where))
+			text := fmt.Sprintf("%s  %s %s", p.ID, p.Kind, p.Where)
+			if p.Given != "" {
+				text += "  " + p.Given
+			}
+			lines = append(lines, text)
 		}
 		for _, f := range list.Panels {
 			text := fmt.Sprintf("%s  %s: ", f.ID, f.Where) + a.t("%d panels", f.Count)
@@ -112,10 +116,37 @@ func plannedListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string)
 		if err != nil {
 			return result{}, err
 		}
+		// a line that meets several others in the same way has one row, which names each of them and leads with the nearest
+		var rows [][]check.Finding
 		for _, f := range found {
-			if strings.HasPrefix(f.Rule, "planned_") {
-				lines = append(lines, f.In(a.lang).Message+" ("+strings.Join(f.Objects, ", ")+")")
+			if !strings.HasPrefix(f.Rule, "planned_") && (f.Rule != "line_size_unreadable" || len(list.Lines) == 0) {
+				continue
 			}
+			i := slices.IndexFunc(rows, func(r []check.Finding) bool { return r[0].Rule == f.Rule && r[0].Objects[0] == f.Objects[0] })
+			if i < 0 {
+				rows = append(rows, []check.Finding{f})
+			} else {
+				rows[i] = append(rows[i], f)
+			}
+		}
+		for _, r := range rows {
+			slices.SortStableFunc(r, func(x, y check.Finding) int {
+				if x.Value == nil || y.Value == nil {
+					return 0
+				}
+				return cmp.Compare(*x.Value, *y.Value)
+			})
+			ids := r[0].Objects[:1:1]
+			for _, f := range r {
+				other := strings.Join(f.Objects[1:], ", ")
+				if f.Value != nil && len(r) > 1 {
+					other += " " + strconv.FormatFloat(*f.Value, 'f', -1, 64) + " " + f.Unit
+				}
+				if other != "" {
+					ids = append(ids, other)
+				}
+			}
+			lines = append(lines, r[0].In(a.lang).Message+" ("+strings.Join(ids, ", ")+")")
 		}
 		lines = append(lines, "", list.Note)
 		if list.PanelsNote != "" {

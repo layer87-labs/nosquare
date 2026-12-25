@@ -242,23 +242,13 @@ func List(b *building.Building, g *geometry.Geometry, lang string) Plan {
 }
 
 func size(v any) string {
-	switch s := v.(type) {
-	case []any:
-		var parts []string
-		for _, x := range s {
-			parts = append(parts, fmt.Sprint(x))
-		}
-		return strings.Join(parts, " × ")
-	case []float64:
-		var parts []string
-		for _, x := range s {
-			parts = append(parts, fmt.Sprint(x))
-		}
-		return strings.Join(parts, " × ")
-	case nil:
-		return ""
+	v, _ = geometry.Sizes(v)
+	sizes, _ := v.([]any)
+	var parts []string
+	for _, x := range sizes {
+		parts = append(parts, fmt.Sprint(x))
 	}
-	return fmt.Sprint(v)
+	return strings.Join(parts, " × ")
 }
 
 func value(s *string) string {

@@ -17,6 +17,7 @@ import (
 	"github.com/layer87-labs/nosquare/check"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/heat"
 	"github.com/layer87-labs/nosquare/internal/visible"
 	"github.com/layer87-labs/nosquare/planning"
 	"github.com/layer87-labs/nosquare/storage"
@@ -106,7 +107,9 @@ type state struct {
 	result *geometry.Result
 	found  []check.Finding
 
-	summary *Summary // instead of the result, once that is no longer needed
+	// instead of the result, once that is no longer needed
+	summary   *Summary
+	insulated []heat.Built
 }
 
 func (j *job) open(ctx context.Context, files map[string][]byte) (*state, error) {
@@ -219,6 +222,8 @@ func (j *job) use(ctx context.Context, now *state) (*Result, error) {
 		return j.room(ctx, now)
 	case ToolSlope:
 		return j.slopePage(now)
+	case ToolSlopeDay:
+		return j.slopeDay(now)
 	case ToolSlopeForm:
 		return j.slopeWrite(ctx, now)
 	case ToolRoofPage:
@@ -229,6 +234,10 @@ func (j *job) use(ctx context.Context, now *state) (*Result, error) {
 		return j.layersPage(ctx, now)
 	case ToolLayersForm:
 		return j.layersWrite(ctx, now)
+	case ToolRoofWindows:
+		return answeredWithin(j.windowsNow(now), visibleJSON, planBytes)
+	case ToolRoofWindow:
+		return j.windowWrite(ctx, now)
 	case ToolFloorLayersPage:
 		return j.floorLayersPage(ctx, now)
 	case ToolFloorLayersForm:
@@ -458,9 +467,11 @@ type Change struct {
 	Line         *FoundLine      `json:"found_line,omitempty"`   // as it is afterwards
 	Room         *Object         `json:"room,omitempty"`         // the new one of ToolRoom
 	RoofLayers   *LayersEffect   `json:"roof_layers,omitempty"`  // what other layers do to a roof and the rooms below it
+	Roof         *PresentRoof    `json:"roof,omitempty"`         // as it is afterwards
 	Plan         *PlanRead       `json:"plan,omitempty"`         // what a floor plan was read as, to compare with it
 	Added        []*canon.Node   `json:"observations,omitempty"` // as they were understood
 	Heat         *HeatChange     `json:"heat,omitempty"`
+	Twice        []heat.Twice    `json:"counts_twice,omitempty"` // measures of the heat loss that may be what is built now
 	Difference   Difference      `json:"difference"`
 	Findings     FindingsChanged `json:"findings"`
 	Before       Summary         `json:"before"`
@@ -502,20 +513,27 @@ func (j *job) changed(ctx context.Context, now *state, files map[string][]byte, 
 	if err != nil {
 		return nil, err
 	}
-	return j.changedTo(now, after, c)
+	return j.changedTo(ctx, now, after, c)
 }
 
 // replace computes the new state in place of the present one. The geometry of that one is let go before, because both
 // together would need almost twice the memory; what a comparison needs of it stays. Nothing may look at now.result after.
 func (j *job) replace(ctx context.Context, now *state, files map[string][]byte) (*state, error) {
 	if now.result != nil {
+		now.insulated = heat.Insulated(now.b, now.result.Geometry)
 		now.summary, now.result = new(summaryOf(now.b, now.result)), nil
 	}
 	runtime.GC() // so that the new geometry takes the place of the old one, not memory of its own
 	return j.open(ctx, files)
 }
 
-func (j *job) changedTo(now, after *state, c Change) (*Result, error) {
+func (j *job) changedTo(ctx context.Context, now, after *state, c Change) (*Result, error) {
+	if err := j.newGround(now, after); err != nil {
+		return nil, err
+	}
+	if err := j.countsTwice(ctx, &c, now, after); err != nil {
+		return nil, err
+	}
 	c.Difference = difference(now.b, after.b)
 	c.Findings = compareFindings(after.b, now.found, after.found)
 	if c.After = summaryOf(after.b, after.result); now.summary != nil {

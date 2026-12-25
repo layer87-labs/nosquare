@@ -24,7 +24,7 @@ var cases = map[string][]string{
 	ToolStatus:     {`{}`},
 	ToolCheck:      {`{}`, `{"all":true}`},
 	ToolNext:       {`{"count":20}`},
-	ToolRead:       {`{"part":"overview"}`, `{"part":"storey","id":"s-ground"}`, `{"part":"observations"}`, `{"part":"shutters"}`, `{"part":"roof_layers"}`, `{"part":"floor_layers"}`, `{"part":"floor_layers","id":"r-living/floor"}`, `{"part":"floor_layers","id":"r-kitchen/ceiling"}`, `{"part":"objects"}`, `{"part":"object","id":"r-kitchen"}`, `{"part":"object","id":"nothing"}`},
+	ToolRead:       {`{"part":"overview"}`, `{"part":"storey","id":"s-ground"}`, `{"part":"observations"}`, `{"part":"shutters"}`, `{"part":"roof_layers"}`, `{"part":"floor_layers"}`, `{"part":"floor_layers","id":"r-living/floor"}`, `{"part":"floor_layers","id":"r-kitchen/ceiling"}`, `{"part":"objects"}`, `{"part":"object","id":"r-kitchen"}`, `{"part":"object","id":"nothing"}`, `{"part":"roof"}`},
 	ToolQuantities: {`{}`, `{"kinds":["surfaces"]}`, `{"storey":"s-ground"}`},
 	ToolTodo:       {`{"state":"all"}`},
 	ToolBoards:     {`{}`, `{"object":"r-kitchen"}`, `{"board":"n-board"}`},
@@ -63,6 +63,16 @@ func furnished(t testing.TB) map[string][]byte {
 		files = r.Files
 	}
 	return files
+}
+
+// replanned is a house with a roof from the form and a plan for its layers, which takes a second computation to show.
+func replanned(t *testing.T) map[string][]byte {
+	t.Helper()
+	p := pool(usual())
+	files := lowHut(t, p)
+	layers := insulated(layersNow(t, p, files, `{}`))
+	layers[0].Material = "wood fibre"
+	return mustLayers(t, p, files, LayersArgs{Layers: layers, Stays: RoofOutside, Plan: PlanKeep}).Files
 }
 
 // contradicting is a house in which one part of a wall was measured wrong, so that check asks for the whole wall.
@@ -158,7 +168,7 @@ func TestSharedToolsLeaveTheState(t *testing.T) {
 			t.Errorf("no case for %s", name)
 		}
 	}
-	houses := map[string]map[string][]byte{"detached-house": furnished(t), "terraced-house": contradicting(t)}
+	houses := map[string]map[string][]byte{"detached-house": furnished(t), "terraced-house": contradicting(t), "hut": replanned(t)}
 	for house, files := range houses {
 		j := &job{Limits: usual(), Input: Input{Tool: &Tool{}}}
 		used, err := j.open(t.Context(), files)
@@ -189,7 +199,7 @@ func TestSharedToolsLeaveTheState(t *testing.T) {
 
 // Every answer is the one the call would have had by itself, in one process for all of them.
 func TestAnswersTogetherAreTheSame(t *testing.T) {
-	for house, files := range map[string]map[string][]byte{"detached-house": furnished(t), "terraced-house": contradicting(t)} {
+	for house, files := range map[string]map[string][]byte{"detached-house": furnished(t), "terraced-house": contradicting(t), "hut": replanned(t)} {
 		t.Run(house, func(t *testing.T) { sameTogether(t, files) })
 	}
 }
@@ -232,6 +242,8 @@ func TestTheHousesHaveSomethingToSay(t *testing.T) {
 	}{
 		{contradicting(t), ToolCheck, `{}`, []string{"diese Wand neu messen, alle Teilstücke: Parlour, von Ecke 3 bis Ecke 4"}},
 		{furnished(t), ToolRead, cases[ToolRead][7], []string{`"joists"`, "Fichte"}},
+		{replanned(t), ToolRead, `{"part":"roof_layers"}`, []string{`"plan":{"effect":{`, `"work":"inside"`, `"material":"Holzfaser"`, `"recorded_material":"wood fibre"`}},
+		{replanned(t), ToolRead, `{"part":"roof"}`, []string{`"planned":true`, `"simple":true`}},
 		{furnished(t), ToolHeat, cases[ToolHeat][3], []string{"r-living/floor", "Alle Schichten zusammen wachsen"}},
 	} {
 		_, r := asked(t, p, c.files, Tool{Name: c.tool, Language: "de", Args: []byte(c.args)})

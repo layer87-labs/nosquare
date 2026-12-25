@@ -69,7 +69,7 @@ func (j *job) board(ctx context.Context, now *state) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	return j.changedTo(now, after, c)
+	return j.changedTo(ctx, now, after, c)
 }
 
 // writeBoard returns the state with the box as described, and what changed.

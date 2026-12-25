@@ -3,7 +3,6 @@ package geometry
 import (
 	"math"
 	"slices"
-	"strings"
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/internal/plane"
@@ -14,17 +13,15 @@ const (
 	StepsType   = "site:steps"
 	ChamberType = "plumb:inspection_chamber"
 
-	before   = "\x00before" // follows the id of a point in the height it had before the surface was changed
-	unevenBy = 30.0         // mm a corner may lie off the plane through all before an area has no single fall
-	leastRun = 300.0        // mm between two points, less gives no fall
-	maxSteps = 100          // as in the registry
+	unevenBy = 30.0  // mm a corner may lie off the plane through all before an area has no single fall
+	leastRun = 300.0 // mm between two points, less gives no fall
+	maxSteps = 100   // as in the registry
 )
 
 // paved are the types that somebody lays with a fall.
 var paved = []string{"site:driveway", "site:path", "site:terrace", ParkingType}
 
-// graded is an area that gets, or got, a new surface with a wanted fall. Heights and depths that were measured before count
-// from the surface that was there then.
+// graded is an area that gets, or got, a new surface with a wanted fall.
 type graded struct {
 	e       *building.Element
 	ring    plane.Ring
@@ -33,19 +30,10 @@ type graded struct {
 	sigma   float64
 	who     Provenance
 	fall    Point2 // downhill, a unit vector
+	since   string // the day it was built, or anyDay
 }
 
 func (g *graded) built() bool { return g.e.State.Or() == building.Existing }
-
-func (g *graded) covers(at Point2) bool {
-	_, away := g.ring.Nearest(at)
-	return away < onBoundary || g.ring.Contains(at)
-}
-
-// earlier reports whether something was measured before the new surface was there. When nobody knows, it was.
-func (g *graded) earlier(o *observation.Observation) bool {
-	return g.e.Grade.Since == "" || len(o.Time) < 10 || o.Time[:10] < g.e.Grade.Since
-}
 
 // gradedAreas are the areas with a wanted fall that have a place.
 func (w *work) gradedAreas() []*graded {
@@ -72,8 +60,8 @@ func (w *work) surfaces() {
 		z, sigma, who, known := 0.0, 0.0, Provenance(observation.Plan), false
 		if h := g.e.Grade.Height; h != nil {
 			z, known = *h, true
-		} else if found, ok := w.plot.old(g.e.Grade.From); ok {
-			z, sigma, who, known = found, w.plot.sigmas[w.plot.oldKey(g.e.Grade.From)], w.plot.levels[w.plot.oldKey(g.e.Grade.From)], true
+		} else if id := w.plot.upperEnd(g, from); id != "" {
+			z, sigma, who, known = w.plot.terrain[id], w.plot.sigmas[id], w.plot.levels[id], true
 		}
 		slope := -g.e.Grade.Fall / 100
 		g.known, g.sigma, g.who = known, sigma, who
@@ -81,124 +69,47 @@ func (w *work) surfaces() {
 	}
 }
 
-// oldKey names the height of a point before a new surface: only a point that was measured again has two.
-func (p *plot) oldKey(id string) string {
-	if _, ok := p.terrain[id+before]; ok {
-		return id + before
-	}
-	return id
-}
-
-func (p *plot) old(id string) (float64, bool) {
-	z, ok := p.terrain[p.oldKey(id)]
-	return z, ok
-}
-
-// at is the area whose surface is, or will be, the ground at a place. The last one lies on top.
-func (p *plot) gradedAt(at Point2) *graded {
-	for _, g := range slices.Backward(p.graded) {
-		if g.covers(at) {
-			return g
-		}
-	}
-	return nil
-}
-
-// changedBefore reports whether a height was measured before the ground at the point was changed.
-func (w *work) changedBefore(id string, o *observation.Observation) bool {
-	at, ok := w.xy[id]
-	if !ok {
-		return false
-	}
-	g := w.plot.gradedAt(at)
-	return g != nil && g.built() && g.earlier(o)
-}
-
-// newSurface puts the ground of areas that are built to where it is now, and takes the heights from before away.
-func (w *work) newSurface(known map[string]Point3) {
-	for id := range known {
-		if old, _ := strings.CutSuffix(id, before); old != id {
-			if _, again := known[old]; !again {
-				if g := w.plot.gradedAt(known[id].Plan()); g != nil && g.known {
-					known[old] = known[id].Plan().At(r1(g.surface.Z(known[id].Plan())))
-				}
-			}
-			delete(known, id)
-		}
-	}
-	for _, g := range w.plot.graded {
-		if !g.built() || !g.known {
-			continue
-		}
-		for _, id := range slices.Concat(g.e.Outline, []string{g.e.Grade.From, g.e.Grade.To}) {
-			if _, there := known[id]; !there && g.covers(w.xy[id]) {
-				known[id] = w.xy[id].At(r1(g.surface.Z(w.xy[id])))
-			}
-		}
-	}
-}
-
-// bury says how deep something lies at a point from what was recorded, and from which surface that counts. A new surface
-// changes the depth, never the place. Something planned lies below the planned surface.
+// bury says how deep something lies at a point from what was recorded, and from which ground that counts. A new surface or
+// new steps change the depth, never the place. Something planned lies below the planned surface.
 func (w *work) bury(g *Ground, rows []*observation.Observation, planned bool) {
-	at := w.xy[g.Point]
-	area := w.plot.gradedAt(at)
-	set := func(q Quantity) {
-		g.Depth, g.DepthSigma, g.DepthProvenance = q.Value, q.Sigma, q.Provenance
-	}
-	now, measured := w.plot.terrain[g.Point]
+	p, at := w.plot, w.xy[g.Point]
+	now, measured := p.terrain[g.Point]
 	counts := func(z float64, q Quantity, from string) { // the place is known, its depth only where the ground was measured
-		g.z = &z
+		g.z, g.sure = &z, true
 		if deep := now - z; measured && deep >= 0 {
-			sigma := math.Hypot(q.uncertainty(), math.Hypot(w.plot.sigmas[from], w.plot.sigmas[g.Point]))
-			set(quantity(deep, sigma, observation.Weakest(q.Provenance, cmpOr(w.plot.levels[from], q.Provenance), w.plot.levels[g.Point])))
+			found := quantity(deep, math.Hypot(q.uncertainty(), math.Hypot(p.sigmas[from], p.sigmas[g.Point])), observation.Weakest(q.Provenance, cmpOr(p.levels[from], q.Provenance), p.levels[g.Point]))
+			g.Depth, g.DepthSigma, g.DepthProvenance = found.Value, found.Sigma, found.Provenance
 		}
 	}
-	switch {
-	case area == nil:
-		if len(rows) > 0 {
-			q := combine(rows)
-			set(q)
-			g.sure = measured && q.known()
-		}
-	case area.built():
-		newer := slices.DeleteFunc(slices.Clone(rows), area.earlier)
-		if len(newer) > 0 {
-			set(combine(newer))
-			g.sure = measured
-			return
-		}
-		if len(rows) == 0 {
-			return
-		}
-		if old, ok := w.plot.terrain[g.Point+before]; ok {
-			q := combine(rows)
-			counts(r1(old-q.number()), q, g.Point+before)
-			g.sure = true
-		}
-	default:
+	area := p.plannedAt(at)
+	if area != nil {
 		g.Planned = &PlannedGround{Area: area.e.ID}
-		surface := r1(area.surface.Z(at))
 		if area.known {
-			g.Planned.Terrain = &surface
+			g.Planned.Terrain = pointer(r1(area.surface.Z(at)))
 		}
-		if len(rows) == 0 {
-			return
-		}
-		q := combine(rows)
-		if planned {
+		if planned && len(rows) > 0 {
+			q := combine(rows)
 			g.Planned.Depth, g.Planned.DepthSigma = q.Value, q.Sigma
 			if area.known {
-				counts(r1(surface-q.number()), q, g.Point)
-				g.sure = true
+				counts(r1(*g.Planned.Terrain-q.number()), q, g.Point)
 			}
 			return
 		}
-		set(q)
-		if g.sure = measured; measured && area.known {
-			g.Planned.Depth = pointer(r1(surface - (now - q.number())))
-			g.Planned.DepthSigma = pointer(r1(math.Hypot(q.uncertainty(), math.Hypot(w.plot.sigmas[g.Point], area.sigma))))
-		}
+	}
+	rows, until := p.latest(at, w.dated(g.Point, at, rows))
+	if len(rows) == 0 {
+		return
+	}
+	q, from := combine(rows), heightID(g.Point, until)
+	if until == "" {
+		g.Depth, g.DepthSigma, g.DepthProvenance = q.Value, q.Sigma, q.Provenance
+		g.sure = measured && q.known()
+	} else if old, ok := p.terrain[from]; ok {
+		counts(r1(old-q.number()), q, from)
+	}
+	if ground, ok := p.terrain[from]; ok && area != nil && area.known {
+		g.Planned.Depth = pointer(r1(*g.Planned.Terrain - (ground - q.number())))
+		g.Planned.DepthSigma = pointer(r1(math.Hypot(q.uncertainty(), math.Hypot(p.sigmas[from], area.sigma))))
 	}
 }
 
@@ -319,6 +230,15 @@ func (w *work) stairs(x *SiteArea, e *building.Element) {
 	}
 }
 
+// aboveGround is how far something stands above the ground, and until when that ground was there.
+func (w *work) aboveGround(id string, at Point2) (*Quantity, string) {
+	rows, until := w.plot.latest(at, w.dated(id, at, w.dims[[2]string{id, "height_above_ground"}]))
+	if len(rows) == 0 {
+		return nil, ""
+	}
+	return pointer(combine(rows)), until
+}
+
 // cover is the height of the cover of a shaft, unknown unless the ground there and how far the cover lies above or below it
 // were measured.
 func (w *work) cover(n *building.Node, at *position) *Quantity {
@@ -327,8 +247,9 @@ func (w *work) cover(n *building.Node, at *position) *Quantity {
 	}
 	result := unknown()
 	if top := at.position[2]; at.ground.sure {
-		if above := w.dims.get(n.ID, "height_above_ground"); above != nil && at.ground.Depth == nil {
-			result = quantity(top, math.Hypot(above.uncertainty(), w.plot.sigmas[at.ground.Point]), observation.Weakest(above.Provenance, w.plot.levels[at.ground.Point]))
+		if above, from := w.aboveGround(n.ID, at.position.Plan()); above != nil && at.ground.Depth == nil {
+			from = heightID(at.ground.Point, from)
+			result = quantity(top, math.Hypot(above.uncertainty(), w.plot.sigmas[from]), observation.Weakest(above.Provenance, w.plot.levels[from]))
 		} else if at.ground.DepthSigma != nil {
 			result = quantity(top, math.Hypot(*at.ground.DepthSigma, w.plot.sigmas[at.ground.Point]), observation.Weakest(at.ground.DepthProvenance, w.plot.levels[at.ground.Point]))
 		}

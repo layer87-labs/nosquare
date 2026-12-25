@@ -303,7 +303,7 @@ func TestStepsAndShaftsInTheBrowser(t *testing.T) {
 			t.Errorf("%s: %d", what, a.Status)
 		}
 	}
-	for _, twice := range [][]string{append(stairs[:len(stairs):len(stairs)], "planned", "1"), {"do", "shaft", "water", "any", "point", "p-d2"}} {
+	for _, twice := range [][]string{stairs, {"do", "shaft", "water", "any", "point", "p-d2"}} {
 		if body := post(ada, wrong, twice...); !strings.Contains(body, "at this place there is") {
 			t.Error("entered twice at one place:", twice[1])
 		}
@@ -402,5 +402,81 @@ func TestStepsWithMoreThanFourPointsAreShown(t *testing.T) {
 		if a := ada.post(path, "head", m[1], "do", "count", "area", id, "count", "12", "source", "survey"); a.Status != http.StatusSeeOther {
 			t.Errorf("%s: %d", id, a.Status)
 		}
+	}
+}
+
+// Threat: steps are said to be built, and the page still tells the depth, or the height, from the ground before.
+func TestPlannedStepsAreBuiltInTheBrowser(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	files := slope(t)
+	made := ada.api("POST", "/buildings?name=slope", archive(t, "terraced-house", files), "Content-Type", "application/zip")
+	if made.Status != http.StatusCreated {
+		t.Fatalf("%d %s", made.Status, made.Body)
+	}
+	house := field(t, made, "building")
+	path := "/buildings/" + house + "/ground"
+	eve := i.join(ada, house, "viewer@example.org", "viewer")
+	post := func(status int, values ...string) string {
+		t.Helper()
+		head := regexp.MustCompile(`name="head" value="([^"]+)"`).FindStringSubmatch(ada.get(path).Body)
+		a := ada.post(path, append([]string{"head", head[1]}, values...)...)
+		if a.Status != status {
+			t.Fatalf("%v: %d %s", values, a.Status, words(a.Body))
+		}
+		return a.Body
+	}
+	const ok, wrong = http.StatusSeeOther, http.StatusUnprocessableEntity
+	stairs := []string{"do", "stairs", "from", "p-t1", "to", "p-t2", "high", "p-t4", "high_to", "p-t3", "name", "New ones", "planned", "1"}
+	post(ok, stairs...)
+	if body := post(wrong, stairs...); !strings.Contains(body, "is planned already") {
+		t.Error("a second replacement")
+	}
+	post(ok, "do", "shaft", "water", "any", "point", "p-d2", "name", "New shaft", "planned", "1")
+	page := ada.get(path).Body
+	built := regexp.MustCompile(`(?s)name="do" value="built"><input type="hidden" name="what" value="steps"><input type="hidden" name="area" value="([^"]+)">(.*?)</form>`).FindStringSubmatch(page)
+	if built == nil || !strings.Contains(built[2], "is shown as unknown") || !strings.Contains(built[2], "“Steps” then counts as removed") || strings.Index(built[2], "is shown as unknown") > strings.Index(built[2], "<button") {
+		t.Fatalf("the page does not say what happens to the depths: %v", built)
+	}
+	shaft := regexp.MustCompile(`(?s)value="built"><input type="hidden" name="area" value="(n-[^"]+)">(.*?)</form>`).FindStringSubmatch(page)
+	if shaft == nil || !strings.Contains(shaft[2], "then counts as removed. Lines that end there stay") {
+		t.Fatalf("%v", shaft)
+	}
+	today := time.Now().UTC().Format(time.DateOnly)
+	if a := eve.post(path, "head", regexp.MustCompile(`name="head" value="([^"]+)"`).FindStringSubmatch(page)[1], "do", "built", "what", "steps", "area", built[1], "day", today); a.Status != http.StatusForbidden && a.Status != http.StatusNotFound {
+		t.Errorf("viewer builds: %d", a.Status)
+	}
+	post(wrong, "do", "built", "what", "steps", "area", built[1])
+	post(wrong, "do", "built", "what", "steps", "area", built[1], "day", "2100-01-01")
+	post(ok, "do", "ground", "point", "p-t1", "below", "40", "source", "survey") // on the day of the work
+	say := func(more ...string) []string {
+		return append([]string{"do", "built", "what", "steps", "area", built[1], "day", today}, more...)
+	}
+	asked := post(http.StatusOK, say()...)
+	if !strings.Contains(asked, "before or after the work") || !strings.Contains(strings.ReplaceAll(asked, "\u00a0", " "), "ground 40 cm lower than the floor (") {
+		t.Errorf("the page does not ask: %s", words(asked))
+	}
+	mark := regexp.MustCompile(`name="mark" value="([^"]+)"`).FindStringSubmatch(asked)[1]
+	if body := post(wrong, say("measured", "both")...); !strings.Contains(body, "with the day of today") {
+		t.Error("no way out")
+	}
+	post(ok, "do", "ground", "point", "p-t2", "below", "41", "source", "survey")
+	if again := post(http.StatusOK, say("measured", "after", "mark", mark)...); !strings.Contains(again, "ground 41") { // an answer to other values
+		t.Errorf("the new value is not asked about: %s", words(again))
+	} else {
+		mark = regexp.MustCompile(`name="mark" value="([^"]+)"`).FindStringSubmatch(again)[1]
+	}
+	post(ok, say("measured", "after", "mark", mark)...)
+	page = words(ada.get(path).Body)
+	if !strings.Contains(page, "New ones") || strings.Contains(page, "15 steps") || !regexp.MustCompile(`Without a height so far: T3, T4`).MatchString(page) {
+		t.Errorf("the heights of the corners are from the ground before: %s", page)
+	}
+	if a := ada.get("/buildings/" + house); !strings.Contains(a.Body, "Steps built") {
+		t.Error("the history does not say what was built")
+	}
+	post(ok, "do", "built", "area", shaft[1])
+	if page = ada.get(path).Body; !strings.Contains(page, "Lines that still end at the old shaft at this place: ") || strings.Contains(page, `value="built"`) {
+		t.Error("nothing is said about the lines at the old shaft")
 	}
 }

@@ -142,13 +142,19 @@ type Room struct {
 // WasPlanned is a property for the program alone: an object that was taken out before anybody had it.
 const WasPlanned = "object.was_planned"
 
+// PlannedLayers is a property for the program alone: the layers that somebody plans for a roof, beside those it has. It is
+// no input of anything that is computed.
+const PlannedLayers = "core.planned_layers"
+
 // ShownProps are the properties without those that are for the program alone.
 func ShownProps(props map[string]any) map[string]any {
-	if _, some := props[WasPlanned]; !some {
-		return props
+	shown := props
+	for _, key := range []string{WasPlanned, PlannedLayers} {
+		if _, some := shown[key]; some {
+			shown = maps.Clone(shown)
+			delete(shown, key)
+		}
 	}
-	shown := maps.Clone(props)
-	delete(shown, WasPlanned)
 	return shown
 }
 

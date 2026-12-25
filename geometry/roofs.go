@@ -29,7 +29,7 @@ func (w *work) roof(e *building.Element) *Roof {
 	}
 	given := w.weakest(ids...) // what lies below a roof that was given from inside does not depend on its thickness
 	result := &Roof{
-		ID: e.ID, Named: e.Named, Type: e.Type, Props: e.Props, State: e.State.Or(), Provenance: given,
+		ID: e.ID, Named: e.Named, Type: e.Type, Props: building.ShownProps(e.Props), State: e.State.Or(), Provenance: given,
 		Determined: w.determined(ids...), sigmas: map[string]float64{},
 	}
 	result.FallUnknown = w.fallUnknown(e)

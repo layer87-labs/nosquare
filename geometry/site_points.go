@@ -5,7 +5,6 @@ import (
 	"maps"
 	"math"
 	"slices"
-	"strings"
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/internal/plane"
@@ -37,6 +36,7 @@ type plot struct {
 	vague    []vague
 	shown    []Point3 // the heights that shape the terrain
 	graded   []*graded
+	changes  []*change
 	surface  *plane.Surface
 	house    []plane.Ring // its plan where it stands in the terrain
 	measured bool         // at least one height was
@@ -334,6 +334,7 @@ func (w *work) sitePoints() error {
 func (w *work) siteHeights() error {
 	p := w.plot
 	p.graded = w.gradedAreas()
+	p.changes = w.changedGround()
 	defer w.surfaces()
 	index := map[string]int{}
 	var names []string
@@ -356,12 +357,21 @@ func (w *work) siteHeights() error {
 		if o.Kind != observation.LevelTransfer {
 			continue
 		}
+		unclear := false
+		for _, id := range []string{o.To, o.From} {
+			if xy, ok := w.xy[id]; ok && !w.heights.quantity(w.heightOf(id)).Determined {
+				unclear = len(w.dated(id, xy, []*observation.Observation{o})) == 0 || unclear
+			}
+		}
+		if unclear {
+			continue
+		}
 		r := row{id: o.ID, value: o.Value.Number(), sigma: o.Sigma, who: o.Provenance()}
 		for i, id := range []string{o.To, o.From} {
 			sign := float64(1 - 2*i)
 			v := w.heights.quantity(w.heightOf(id))
-			if !v.Determined && w.changedBefore(id, o) {
-				id += before
+			if xy, ok := w.xy[id]; ok && !v.Determined {
+				id = heightID(id, p.until(xy, o))
 			}
 			if v.Determined { // the house
 				r.value -= sign * v.number()
@@ -409,7 +419,7 @@ func (w *work) siteHeights() error {
 	for i, id := range names {
 		sigma := math.Sqrt(max(covariance.At(i, i), 0))
 		if sigma > tieSigma/10 {
-			id, _ = strings.CutSuffix(id, before)
+			id = pointOf(id)
 			w.skip(id, "plot_height_loose", id)
 			continue
 		}

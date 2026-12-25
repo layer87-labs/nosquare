@@ -194,7 +194,7 @@ func (j *job) plan(ctx context.Context, now *state) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	return j.changedTo(now, after, c)
+	return j.changedTo(ctx, now, after, c)
 }
 
 // drafted returns the state with the plan in it.

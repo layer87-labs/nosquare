@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -87,6 +88,24 @@ func TestCreateByAnAI(t *testing.T) {
 		t.Errorf("done: %v", done)
 	}
 	ada.pdf("/buildings/" + house.(string) + "/sheets/pdf")
+	// and a roof on it, in one step that is shown first; the page Roof knows it afterwards
+	read := map[string]any{"building_id": house, "part": "roof"}
+	if part := ai.must("read_model", read); len(at(part, "result.sides").([]any)) != 4 {
+		t.Errorf("%v", part)
+	}
+	roof := map[string]any{"building_id": house, "base_version": at(ai.must("read_model", read), "head_version.id"), "operations": []any{map[string]any{"op": "roof", "roof": map[string]any{
+		"shape": "hip", "heights": "outside", "values": map[string]any{"eaves": map[string]any{"value": 3000, "source": "plan"}, "pitch": map[string]any{"value": 35, "source": "plan"}}}}}}
+	preview = ai.must("edit_model", roof)
+	if at(preview, "result.roof.args.shape") != "hip" || !strings.Contains(fmt.Sprint(at(preview, "result.remarks")), "overhang is not known") || strings.Contains(ada.get("/buildings/"+house.(string)+"/roof").Body, "Hipped roof</h2>") {
+		t.Errorf("%v", preview)
+	}
+	roof["confirm"] = preview["confirm"]
+	if done := ai.must("edit_model", roof); at(done, "result.applied") != true {
+		t.Errorf("%v", done)
+	}
+	if page := ada.get("/buildings/" + house.(string) + "/roof?change=1"); !strings.Contains(page.Body, `name="pitch" value="35"`) {
+		t.Errorf("%s", page.Body)
+	}
 	if n := i.count(`select count(*) from building_members m join accounts a on a.id = m.account_id where a.email = 'ada@example.org' and m.role = 'owner' and m.building_id = $1`, house); n != 1 {
 		t.Error("the building does not belong to the person")
 	}

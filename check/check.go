@@ -70,8 +70,17 @@ type Finding struct {
 	Value    *float64 `json:"value"`
 	Unit     string   `json:"unit"`
 	Message  string   `json:"message"`
+	Place    *Place   `json:"-"` // where a planned line meets another one
 
 	text i18n.Text
+}
+
+// Place is where two lines come closest. When nobody knows how high that is, only the plan of it counts. Storey is "" when
+// that is not known, or outside.
+type Place struct {
+	Storey string          `json:"storey"`
+	At     geometry.Point3 `json:"at"`
+	High   bool            `json:"high"` // the height is known
 }
 
 // In returns the finding with its message in a language.
@@ -138,6 +147,8 @@ var rules = map[string]struct {
 	"step_foot_missing":          {Undetermined, "nobody can tell where the ground steps here, so the depth of lines beside it is not known: enter its foot and measure the height at both ends of its top and of its foot"},
 	"wall_ground_missing":        {Undetermined, "a line passes this wall, and nobody has said whether the ground is as high on one side as on the other, so its depth there is not known: measure the ground at the points of the line on both sides, or say that it is level on both sides; if the wall separates two levels, enter its foot"},
 	"step_unsettled":             {Undetermined, "is being built or was removed, and nobody can tell how the ground runs there now, so the depth of lines beside it is not known. That stays so until a finished one is entered as existing, or the ground is measured and the entry of a removed one is taken out"},
+	"ground_day_unreadable":      {Undetermined, "nobody can tell since when it is there: site.since has to be a day like 2027-05-31, or a year or month. Until then the depth of lines below it is not known"},
+	"ground_undated":             {Undetermined, "the ground was changed here, and nobody can tell whether a height or depth was measured before or after that, so it is left out: enter the day of both like 2027-05-31, or measure again"},
 	"ground_missing":             {Undetermined, "the ground was measured at a corner of the house but not at all of them: measure the others too, or enter one height for the house"},
 	"level_contradicted":         {Contradiction, "is said to have the same ground on both sides, but measured heights on the two sides differ, so the depth of lines beside it is not known: take the statement back and enter the foot of the wall, or correct the heights. On ground that falls evenly, add points of the line close to the wall on both sides"},
 	"level_unmeasured":           {Undetermined, "is said to have the same ground on both sides, but the ground was not measured at both points of a line that passes it, and between the known heights it is not level. So the depth of the line there is not known: measure the ground at both points, or add points of the line close to the wall on both sides"},
@@ -161,8 +172,11 @@ var rules = map[string]struct {
 	"line_near_tree":             {Anomaly, "passes the tree at %s mm; the model of the plot asks for %s mm"},
 	"line_under_planned":         {Anomaly, "something is planned where this line lies: look before digging"},
 	"line_bared":                 {Anomaly, "will lie %s mm above the surface that is planned there"},
-	"planned_crosses_line":       {Anomaly, "the planned line crosses a line that is there: look before drilling or digging"},
+	"planned_crosses_line":       {Anomaly, "the planned line touches or crosses a line that is there: look before drilling or digging"},
 	"planned_near_line":          {Anomaly, "the planned line comes within %s mm of a line that is there"},
+	"line_size_unreadable":       {Undetermined, "its size cannot be read, or not all of it, so a planned line is compared with less than may be there: set core.size to its outer diameter in mm, a number like 100. Width and height go into the model, as in core.size: [200, 100]"},
+	"steps_twice":                {Undetermined, "covers the same place as %s, but does not stand on the same points. So both count as there, or will when this one is built: use the same four points for a replacement"},
+	"line_at_removed_shaft":      {Undetermined, "ends at the inspection shaft %s, which was removed: enter at which shaft it ends now, or that the line is gone as well"},
 	"planned_at_opening":         {Anomaly, "the planned line runs through a window, door or passage"},
 	"planned_at_member":          {Anomaly, "the planned line runs through a structural member"},
 	"planned_not_checked":        {Undetermined, "on its way to or past a storey whose height nobody knows, the planned line was compared with nothing there: look for lines, openings and beams yourself before you drill, or measure how high that storey lies"},

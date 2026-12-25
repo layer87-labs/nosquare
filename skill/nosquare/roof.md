@@ -1,4 +1,30 @@
-# Layers of a roof
+# Roofs
+
+## A simple roof in one step
+
+A gable, hipped, shed or flat roof over a house with four sides, from the few measures that people know. The rooms come
+first, because the roof lies on their walls.
+
+- MCP: `read_model part=roof` says what is missing before there can be a roof, names the sides of the house with letters
+  and places, and shows the roof that is there. Then `edit_model` with the single operation `roof`. The first call shows
+  the roof with its pitch, the rooms it cuts into and, in `remarks`, what the model assumes; read them out before you ask
+  whether to store it. Without MCP: the page "Roof" in the browser, or points, their coordinates and an element
+  `core:roof` in the files.
+- Ask for the shape, the height at the eaves, the ridge or the pitch, and how they were measured. `heights: inside` is from
+  the floor to the slope that one sees, `outside` to the top of the covering, as on most plans. A plan often counts from
+  the ground: ask how high the floor lies above it and take that off.
+- Send only what the person has given, each value with its source: `survey` measured, `plan` read off a plan, `assumption`
+  estimated. Overhang, thickness, the pitch of the short sides of a hipped roof and the fall of a flat roof may be missing.
+  Never fill in usual measures.
+- A hipped roof has to be as steep on all sides. If the short sides are steeper or flatter, do not enter it this way and do
+  not send the pitch of the long sides for them; say that such a roof comes with the files of the building.
+- A change replaces the roof as a whole: send all values again. A value that is missing no longer counts, and `remarks`
+  names it.
+- It is refused when a ceiling that somebody has measured would stick out of the roof. Then one of the heights is wrong, or
+  counts from another floor: ask, and do not try numbers until it fits.
+- A roof whose corners somebody has measured, dormers, half-hipped roofs and several wings need points and planes.
+
+## Layers of a roof
 
 What a roof is made of, from the boards inside to the tiles, and what insulating it would change. The roof itself has to
 be there already.
@@ -12,6 +38,16 @@ be there already.
   rooms may become lower. `outside`: it is rebuilt from outside; the slope in the rooms stays. Never choose for the person.
 - What is stored counts as built. If the person only wants to know what insulation would change, show the first answer and
   do not confirm it.
+- Work that is still to come can be kept with `plan: keep` and `work` as `inside` or `outside`: one plan for each roof, a new
+  one replaces it. The roof as built, its drawings, quantities and heat loss stay as they are; say so. `read_model
+  part=roof_layers` shows it under `plan`, with the thickness and the heights of the rooms before and after; `changed` says
+  that the roof is another one since, and `clashes` what was entered in the meantime and the plan would replace: ask which
+  value is right, before anything counts as built. `plan: drop` gives it up. `plan: done` enters it as built; before that, ask what was
+  really built, and send `work` and those layers along when it differs.
+- `counts_twice` in the answer to a change: a measure kept for the heat loss has insulation that counts in addition to a layer
+  that was built with this change and is as thick or thicker, in a roof, wall, floor or ceiling. `heat_loss` has it at the
+  measure only when both are as thick, within 1 cm. Ask whether it is the same work. Only if the person says so, remove the
+  measure with `write_heat` and `drop`. `planned_not_counted` in `heat_loss` says what is only planned.
 - Send all layers with their `id`, also those that stay as they are. A layer that is missing is removed and a value that is
   missing is withdrawn; `remarks` names both. Look at them before you ask the person.
 - Every value needs a source: `survey` measured, `plan` read off a plan, `statement` told, `assumption` estimated. Leave

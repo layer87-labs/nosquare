@@ -608,6 +608,15 @@ export class NosquareViewer extends HTMLElement {
     this.emit('nosquare-view', { view });
   }
 
+  /** How to walk, and which storeys are not there because nobody knows how high they lie. */
+  private walkHint(): string {
+    const { model, language } = this;
+    const t = dict[language];
+    const [alone, left] = [this.engine?.level ?? null, model!.leftOut];
+    const said = alone !== null ? t.walkAlone(model!.storeyName(model!.storeyIds[alone], language)) : left.length ? t.leftOut(left.map((id) => model!.storeyName(id, language)).join(', ')) : '';
+    return said ? `${said} ${t.walkHint}` : t.walkHint;
+  }
+
   private showStorey(id: string | null) {
     this.patch({ storey: id, room: null, explode: false, cam: null, ...(id && this.state.scope === 'plot' ? { scope: 'all' as const } : {}), view: this.state.view === 'walk' ? 'orbit' : this.state.view }, true);
   }
@@ -790,7 +799,7 @@ export class NosquareViewer extends HTMLElement {
     ui.section.update(state);
     ui.canvas.style.cursor = this.tool === 'measure' ? 'crosshair' : '';
 
-    const hint = this.tool === 'measure' ? t.measureHint : this.tool === 'demo' ? t.demoHint : state.view === 'walk' ? t.walkHint : '';
+    const hint = this.tool === 'measure' ? t.measureHint : this.tool === 'demo' ? t.demoHint : state.view === 'walk' ? this.walkHint() : '';
     const crossed = !hint && this.engine?.shaded.size && state.states.includes('planned') && state.cover && !state.sel && !state.storey && !state.room && state.scope !== 'plot';
     if (crossed) ui.hint.replaceChildren(h('span', {}, typeof this.sunshine === 'object' && this.sunshine?.north_assumed ? t.solar.crossedRough : t.solar.crossed));
     const left = !hint && !crossed && this.engine?.level === null && state.scope !== 'plot' ? model.leftOut : [];

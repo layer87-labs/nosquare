@@ -94,7 +94,7 @@ func TestTheHeightFromBeforeStaysKnown(t *testing.T) {
 		return err
 	})
 	place, was := pipe(g)
-	change(t, files, "2027-05-01", func(c *plot.Change) error { return c.Built(id, "2027-05-01") })
+	change(t, files, "2027-05-01", func(c *plot.Change) error { return c.Built(id, "2027-05-01", "") })
 	g = change(t, files, "2027-05-02", func(c *plot.Change) error {
 		_, err := c.Ground("D2", furniture.Measure{Value: 290})
 		return err
@@ -132,10 +132,10 @@ func TestNothingIsBuiltOnADayToCome(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := c.Built(id, "2027-01-12"); err == nil {
+	if err := c.Built(id, "2027-01-12", ""); err == nil {
 		t.Error("nobody can know that yet")
 	}
-	if err := c.Built(id, "2027-01-11"); err != nil {
+	if err := c.Built(id, "2027-01-11", ""); err != nil {
 		t.Error(err)
 	}
 }

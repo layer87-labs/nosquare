@@ -118,7 +118,7 @@ func commands() []command {
 		{"plot point", "<name> [directory]", "add or measure a point outside: --from A=7.26m, or --line A,B --along --out", plotPointCommand},
 		{"plot add", "<type> [directory]", "add a lawn, fence, gate, tree, trench or another thing standing on points", plotAddCommand},
 		{"plot fall", "<area> [directory]", "plan a surface with a fall, e.g. of a driveway", plotFallCommand},
-		{"plot built", "<area> [directory]", "say that a planned surface is there now", plotBuiltCommand},
+		{"plot built", "<id> [directory]", "say that a planned surface, steps or a shaft are there now", plotBuiltCommand},
 		{"plot boundary", "<points> [directory]", "say which points the plot goes around, e.g. S1,S2,S3,S4", plotBoundaryCommand},
 		{"dig", "[directory]", "what is recorded in the ground around a place, and how deep: --at S1, or --from A=4.20m --from B=6.80m", digCommand},
 		{"prop set", "<id ...> <key=value ...> [directory]", "record properties such as glazing=triple", propSetCommand},

@@ -276,7 +276,7 @@ func (j *job) editFloorLayers(ctx context.Context, now *state, args *FloorLayers
 	if err != nil {
 		return nil, err
 	}
-	return j.changedTo(now, after, Change{NeedsConfirm: !j.Input.Tool.Confirmed, Added: added, Remarks: append(lost, floorLayersRemark)})
+	return j.changedTo(ctx, now, after, Change{NeedsConfirm: !j.Input.Tool.Confirmed, Added: added, Remarks: append(lost, floorLayersRemark)})
 }
 
 // floorLayers writes the layers of one floor or ceiling and their measures, and returns the ids of those that are gone.

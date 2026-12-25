@@ -179,7 +179,7 @@ func (j *job) room(ctx context.Context, now *state) (*Result, error) {
 			return nil, inTheCorner(f.Objects[0])
 		}
 	}
-	return j.changedTo(now, after, c)
+	return j.changedTo(ctx, now, after, c)
 }
 
 func inTheCorner(opening string) error {
