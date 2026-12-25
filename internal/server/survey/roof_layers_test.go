@@ -328,3 +328,88 @@ func TestLayersKnowAirByAllItsNames(t *testing.T) {
 		}
 	}
 }
+
+// An AI client enters layers in the way of the form, and has to say what the form asks.
+func TestLayersByAnAI(t *testing.T) {
+	p := pool(usual())
+	files := mustRoof(t, p, hut(t, p), roofOf("gable", "inside", "A", "eaves", 1500, "survey", "ridge", 5500, "survey")).Files
+	edit := func(files map[string][]byte, layers any, more ...any) (*Result, error) {
+		op := map[string]any{"roof": "e-roof", "work": "none", "layers": layers}
+		for i := 0; i < len(more); i += 2 {
+			if op[more[i].(string)] = more[i+1]; more[i+1] == nil {
+				delete(op, more[i].(string))
+			}
+		}
+		raw, _ := json.Marshal(map[string]any{"operations": []any{map[string]any{"op": "roof_layers", "roof_layers": op}}})
+		return p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolEdit, Language: "en", Args: raw, Time: "2026-12-24T12:00:00Z", Confirmed: true, Via: "ai"}})
+	}
+	read := func(files map[string][]byte) map[string]any {
+		answer, _ := asked(t, p, files, Tool{Name: ToolRead, Language: "en", Args: []byte(`{"part":"roof_layers","id":"e-roof"}`)})
+		return answer
+	}
+	r, err := edit(files, rafterRoof())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if same := mustLayers(t, p, files, LayersArgs{Layers: rafterRoof()}); !maps.EqualFunc(same.Files, r.Files, bytes.Equal) {
+		t.Error("the form writes something else")
+	}
+	answer := read(r.Files)
+	expect(t, answer, "roof", "e-roof", "layers.0.id", "rafters", "layers.0.material", "Spruce", "layers.1.thickness.source", "assumption", "thick.low", 240, "order", "from inside to outside")
+	if text := must(answer); strings.Contains(text, `"airs"`) || strings.Contains(text, `"between"`) || !strings.Contains(text, "professional") {
+		t.Errorf("%s", text)
+	}
+
+	// Insulation below the rafters: the same as "Work inside" in the form.
+	draft := draftOf(t, p, r.Files)
+	inside := append([]RoofLayer{{Function: "insulation", Thickness: gave(60, "assumption")}}, draft...)
+	work, err := edit(r.Files, inside, "work", "inside")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if same := mustLayers(t, p, r.Files, LayersArgs{Layers: inside, Stays: RoofOutside}); !maps.EqualFunc(same.Files, work.Files, bytes.Equal) {
+		t.Error("the form writes something else for the work")
+	}
+	var said map[string]any
+	if err := json.Unmarshal(work.Answer, &said); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, said, "roof_layers.before.low", 240, "roof_layers.after.low", 300, "roof_layers.outside", 0)
+
+	// Threat: something is lost by mistake and nobody notices.
+	less := slices.Clone(draft[:1])
+	less[0].Width = nil
+	if r, err := edit(r.Files, less); err != nil || !strings.Contains(string(r.Answer), "the layer covering is removed") || !strings.Contains(string(r.Answer), "the width of rafters, 80 mm, is no longer given") {
+		t.Errorf("%v %s", err, r.Answer)
+	}
+	unknown := slices.Clone(draft)
+	unknown[1].Thickness = nil
+	if r, err := edit(r.Files, unknown); err != nil || !strings.Contains(string(r.Answer), "a layer without a thickness is not known") {
+		t.Errorf("%v %s", err, r.Answer)
+	}
+
+	// Threat: something is assumed without a word.
+	for what, x := range map[string]struct {
+		layers any
+		more   []any
+		want   string
+	}{
+		"no work":     {draft, []any{"work", nil}, "ask the person"},
+		"other work":  {draft, []any{"work", "both"}, "ask the person"},
+		"no layers":   {nil, []any{"layers", nil}, "give all layers"},
+		"no source":   {[]RoofLayer{{Function: "covering", Thickness: &RoofValue{Value: 60}}}, nil, "measured, told, read off"},
+		"no kind":     {[]RoofLayer{{Material: "Slate"}}, nil, "what it is"},
+		"no roof":     {draft, []any{"roof", "e-other"}, "there is no roof"},
+		"other layer": {[]RoofLayer{{ID: "x", Function: "covering"}}, nil, "changed in the meantime"},
+	} {
+		if _, err := edit(r.Files, x.layers, x.more...); err == nil || !strings.Contains(err.Error(), x.want) {
+			t.Errorf("%s: %v", what, err)
+		}
+	}
+	for _, raw := range []string{`{"operations":[{"op":"roof_layers"}]}`,
+		`{"operations":[{"op":"remove","kind":"element","id":"e-roof"},{"op":"roof_layers","roof_layers":{"roof":"e-roof","work":"none","layers":[]}}]}`} {
+		if _, err := p.Derive(t.Context(), "ada", Input{Files: r.Files, Tool: &Tool{Name: ToolEdit, Language: "en", Args: []byte(raw)}}); err == nil {
+			t.Errorf("taken: %s", raw)
+		}
+	}
+}

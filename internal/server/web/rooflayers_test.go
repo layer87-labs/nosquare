@@ -144,3 +144,60 @@ func TestRoofLayersByHand(t *testing.T) {
 		t.Errorf("the height at the eaves has not moved along, or an estimate has become a measurement: %s", a.Body)
 	}
 }
+
+// An AI client enters layers as the page does: it shows them first, stores them with the token, and only where it may.
+func TestRoofLayersByAnAI(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	made := ada.api("POST", "/buildings?name=Terrace", archive(t, "terraced-house", nil), "Content-Type", "application/zip")
+	house, head := field(t, made, "building"), field(t, made, "id")
+	client := ada.connect(true, house)
+	asked := client.must("read_model", map[string]any{"building_id": house, "part": "roof_layers"})
+	layers := at(asked, "result.layers").([]any)
+	if len(layers) != 7 || at(asked, "result.roof") != "e-roof" || at(asked, "result.layers.2.between") != "Wood fibre" {
+		t.Fatalf("%v", asked)
+	}
+	op := map[string]any{"roof": "e-roof", "work": "inside", "total": at(asked, "result.total"),
+		"layers": append([]any{map[string]any{"function": "insulation", "material": "Hemp", "thickness": map[string]any{"value": 40, "source": "assumption"}}}, layers...)}
+	change := func(more ...any) map[string]any {
+		a := map[string]any{"building_id": house, "base_version": head, "operations": []any{map[string]any{"op": "roof_layers", "roof_layers": op}}}
+		for i := 0; i < len(more); i += 2 {
+			a[more[i].(string)] = more[i+1]
+		}
+		return a
+	}
+	preview := client.must("edit_model", change())
+	if at(preview, "result.applied") != false || at(preview, "result.roof_layers.withdrawn.value") != 250.0 || at(preview, "result.roof_layers.after.known") != true {
+		t.Fatalf("%v", preview)
+	}
+	if n := i.count(`select count(*) from versions`); n != 1 {
+		t.Fatalf("stored without asking: %d versions", n)
+	}
+	// Threat: a token for one change stores another one.
+	op["work"] = "outside"
+	if _, problem := client.call("edit_model", change("confirm", preview["confirm"])); !strings.HasPrefix(problem, "E_CONFIRM") {
+		t.Errorf("%q", problem)
+	}
+	op["work"] = "inside"
+	// Threat: a connection that may only read, or one of somebody who may only read, changes the roof.
+	vic := i.join(ada, house, "viewer@example.org", "viewer")
+	for _, only := range []*ai{ada.connect(false, house), vic.connect(true, house)} {
+		if _, problem := only.call("edit_model", change()); problem == "" {
+			t.Error("changed by somebody who may only read")
+		}
+		if a := only.must("read_model", map[string]any{"building_id": house, "part": "roof_layers"}); len(at(a, "result.layers").([]any)) != 7 {
+			t.Error("cannot read the layers")
+		}
+	}
+	if done := client.must("edit_model", change("confirm", preview["confirm"])); at(done, "result.applied") != true {
+		t.Fatalf("%v", done)
+	}
+	if page := ada.get("/buildings/" + house + "/roof/layers"); !strings.Contains(page.Body, "Insulation, 40\u00a0mm, estimated, Hemp; Boards") {
+		t.Errorf("the page does not show the new layer: %s", page.Body)
+	}
+	// What was read before is no longer the present state.
+	if _, problem := client.call("edit_model", change()); !strings.Contains(problem, "E_VERSION_CONFLICT") {
+		t.Errorf("%q", problem)
+	}
+}

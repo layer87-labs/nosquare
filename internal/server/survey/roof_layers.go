@@ -3,6 +3,7 @@ package survey
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"maps"
 	"math"
 	"slices"
@@ -35,13 +36,15 @@ var LayerKinds = []string{"covering", "battens", "counter_battens", "membrane", 
 
 // RoofLayer is one layer. What is missing is not known.
 type RoofLayer struct {
-	ID        string     `json:"id,omitempty"` // empty: a new one
-	Function  string     `json:"function"`
-	Material  string     `json:"material,omitempty"`
-	Between   string     `json:"between,omitempty"` // of rafters and battens: what fills the spaces
-	Thickness *RoofValue `json:"thickness,omitempty"`
-	Width     *RoofValue `json:"width,omitempty"`
-	Spacing   *RoofValue `json:"spacing,omitempty"`
+	// ID is empty for a new one.
+	ID       string `json:"id,omitempty" jsonschema:"of a layer that is there, so that its measurements stay with it; leave it out for a new one"`
+	Function string `json:"function" jsonschema:"covering, battens, counter_battens, membrane, sarking (a layer on the rafters), rafters, insulation, air, boards, cladding or plaster"`
+	Material string `json:"material,omitempty" jsonschema:"as people call it; leave it out when nobody knows"`
+	// Between is for rafters and battens alone, as Width and Spacing.
+	Between   string     `json:"between,omitempty" jsonschema:"rafters and battens: what fills the spaces, air when they are empty; leave it out when nobody knows"`
+	Thickness *RoofValue `json:"thickness,omitempty" jsonschema:"mm; leave it out when nobody knows"`
+	Width     *RoofValue `json:"width,omitempty" jsonschema:"rafters and battens: width of one, mm"`
+	Spacing   *RoofValue `json:"spacing,omitempty" jsonschema:"rafters and battens: from the middle of one to the next, mm"`
 }
 
 func (l *RoofLayer) ribs() bool { return (&geometry.WallLayer{Function: l.Function}).Ribs() }
@@ -61,6 +64,25 @@ type LayersArgs struct {
 	// Stays is the side that keeps its place when the roof is rebuilt: RoofInside or RoofOutside. Empty means that the roof
 	// has been like this all along, and only its description changes.
 	Stays string `json:"stays,omitempty"`
+}
+
+// LayersEdit is what an AI client sends. It has to say whether anything is built, which the form asks for as well.
+type LayersEdit struct {
+	Roof   string      `json:"roof" jsonschema:"id of the roof, as in read_model part=roof_layers"`
+	Work   string      `json:"work" jsonschema:"none: the roof has been like this all along and only its description changes, so its heights stay; inside: it is rebuilt from inside and the covering stays; outside: it is rebuilt from outside and the slope in the rooms stays. Ask the person, never choose for them"`
+	Layers []RoofLayer `json:"layers" jsonschema:"all layers from inside to outside, also those that stay as they are: one that is missing is removed, and a value that is missing is withdrawn"`
+	Total  *RoofValue  `json:"total,omitempty" jsonschema:"thickness of the whole roof in mm, only when somebody has given it, for example a plan; never the sum of the layers"`
+}
+
+func (e *LayersEdit) args() (*LayersArgs, error) {
+	stays, ok := map[string]string{"none": "", "inside": RoofOutside, "outside": RoofInside}[e.Work]
+	switch {
+	case !ok:
+		return nil, fault.New(fault.Usage, "work", "say whether the roof has been like this all along (none) or is rebuilt from inside or outside; ask the person")
+	case e.Layers == nil:
+		return nil, fault.New(fault.Usage, "layers", "give all layers of the roof, from inside to outside")
+	}
+	return &LayersArgs{Roof: e.Roof, Layers: e.Layers, Total: e.Total, Stays: stays}, nil
 }
 
 // LayersPageArgs choose a roof, or ask what a draft would change.
@@ -315,8 +337,16 @@ func (j *job) layersPage(ctx context.Context, now *state) (*Result, error) {
 	if err := j.Input.Tool.arguments(&args); err != nil {
 		return nil, err
 	}
+	page, err := j.layersRead(ctx, now, args)
+	if err != nil {
+		return nil, err
+	}
+	return answeredWithin(page, visibleJSON, planBytes)
+}
+
+func (j *job) layersRead(ctx context.Context, now *state, args LayersPageArgs) (*LayersPage, error) {
 	lang := i18n.Language(j.Input.Tool.Language)
-	page := LayersPage{Roofs: []Object{}, Layers: []RoofLayer{}}
+	page := &LayersPage{Roofs: []Object{}, Layers: []RoofLayer{}}
 	if args.Draft != nil {
 		args.Roof = args.Draft.Roof
 	}
@@ -329,7 +359,7 @@ func (j *job) layersPage(ctx context.Context, now *state) (*Result, error) {
 		}
 	}
 	if e == nil {
-		return answeredWithin(page, visibleJSON, planBytes)
+		return page, nil
 	}
 	page.Shared, page.Thick = now.sharesLayers(e), now.thick(e)
 	_, page.Others = now.plainPlanes(e)
@@ -368,7 +398,92 @@ func (j *job) layersPage(ctx context.Context, now *state) (*Result, error) {
 		page.Effect = j.effect(now, after, e.ID, args.Draft.Stays)
 		page.Effect.Withdrawn = withdrawn
 	}
-	return answeredWithin(page, visibleJSON, planBytes)
+	return page, nil
+}
+
+// layersPart is LayersPage as an AI client reads it.
+func (j *job) layersPart(ctx context.Context, now *state, id string) (*Result, error) {
+	page, err := j.layersRead(ctx, now, LayersPageArgs{Roof: id})
+	if err != nil {
+		return nil, err
+	}
+	if id != "" && page.Roof == "" {
+		return nil, fault.New(fault.Ref, "id", "there is no roof %q", id)
+	}
+	return answeredWith(struct {
+		*LayersPage
+		Airs   any    `json:"airs,omitempty"` // hides that of the page
+		Order  string `json:"order"`
+		Remark string `json:"remark"`
+	}{LayersPage: page, Order: "from inside to outside", Remark: layersRemark}, visibleJSON) // whole, because it comes back
+}
+
+const layersRemark = "What is missing is not known; say so and never fill it in. Nothing is said about heat, damp or load: before work on the roof a professional has to check all three."
+
+// editLayers is what the form does, for an AI client. Its answer says what a person would see on the page.
+func (j *job) editLayers(ctx context.Context, now *state, edit *LayersEdit) (*Result, error) {
+	if edit == nil {
+		return nil, fault.New(fault.Usage, "roof_layers", "say which roof and which layers")
+	}
+	args, err := edit.args()
+	if err != nil {
+		return nil, err
+	}
+	after, withdrawn, added, err := j.relayered(ctx, now, args)
+	if err != nil {
+		return nil, err
+	}
+	if err := j.Limits.weigh(after.files); err != nil {
+		return nil, err
+	}
+	c := Change{NeedsConfirm: !j.Input.Tool.Confirmed, Added: added, RoofLayers: j.effect(now, after, args.Roof, args.Stays)}
+	c.RoofLayers.Withdrawn = withdrawn
+	c.Remarks = append(j.layersLost(now, args, withdrawn), c.RoofLayers.remarks()...)
+	c.Remarks = append(c.Remarks, layersRemark)
+	return j.changedTo(now, after, c)
+}
+
+// layersLost names what the roof no longer has, because it is easily left out by mistake.
+func (j *job) layersLost(now *state, args *LayersArgs, withdrawn *RoofValue) (list []string) {
+	roofs := j.roofs(now.b)
+	e := roofs[slices.IndexFunc(roofs, func(e *building.Element) bool { return e.ID == args.Roof })]
+	for _, was := range now.layersOf(e) {
+		i := slices.IndexFunc(args.Layers, func(l RoofLayer) bool { return l.ID == was.ID })
+		if i < 0 {
+			list = append(list, fmt.Sprintf("the layer %s is removed", was.ID))
+			continue
+		}
+		for _, name := range []string{"thickness", "width", "spacing"} {
+			if v := was.values()[name]; v != nil && args.Layers[i].values()[name] == nil {
+				list = append(list, fmt.Sprintf("the %s of %s, %g mm, is no longer given", name, was.ID, v.Value))
+			}
+		}
+		if was.Between != "" && args.Layers[i].Between == "" {
+			list = append(list, fmt.Sprintf("what lies between %s is no longer given", was.ID))
+		}
+		if was.Material != unknownLayers && args.Layers[i].Material == "" {
+			list = append(list, fmt.Sprintf("the material of %s is no longer given", was.ID))
+		}
+	}
+	if o := countingRow(now.dimensions(e.ID, "thickness")); withdrawn != nil {
+		list = append(list, fmt.Sprintf("the %g mm for the whole roof are from before the work and no longer count", withdrawn.Value))
+	} else if o != nil && args.Total == nil {
+		list = append(list, fmt.Sprintf("the thickness of the whole roof, %g mm, is no longer given", layerValue(o).Value))
+	}
+	return list
+}
+
+func (e *LayersEffect) remarks() (list []string) {
+	if slices.ContainsFunc(e.Rooms, func(r LayersRoom) bool { return r.Fixed }) {
+		list = append(list, "rooms marked as fixed have a ceiling with a height of its own, which stays as it is recorded; somebody has to measure it after the work")
+	}
+	if e.After.Sum != nil {
+		list = append(list, fmt.Sprintf("the layers add up to %g mm, which does not fit the thickness given for the whole roof; one of them is wrong", *e.After.Sum))
+	}
+	if !e.After.Known {
+		list = append(list, "a layer without a thickness is not known, so the thickness of the roof is not known either")
+	}
+	return list
 }
 
 func (j *job) layersWrite(ctx context.Context, now *state) (*Result, error) {
