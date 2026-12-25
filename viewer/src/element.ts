@@ -60,6 +60,7 @@ const styled = (root: ShadowRoot): ShadowRoot => {
  * Attributes: src, lang (en|de), theme (light|dark|auto), units (m|cm), embed, view (URL parameters of a view), full-href,
  * sun (address of the shade on planned solar panels; asked for when there are any),
  * walls-href (address of a drawing of the walls of a room; the id of the room is added),
+ * roof-href (address of the page with the layers of a roof; the id of the roof is added),
  * place (x,y,radius in mm, or empty: somebody chooses a place on the plot), still (a picture; what is inside the element
  * shows until it is there, and stays when there is none).
  * Slot `building`: an own control for choosing the building.
@@ -854,7 +855,7 @@ export class NosquareViewer extends HTMLElement {
     ui.detail.dataset.for = e.id;
     ui.detail.replaceChildren(detailPanel(e, {
       model, format: ui.format, lang: this.language, room: state.room, storey: state.storey, trace: this.trace, scope: this.scope, spot: this.spot, lit: this.engine!.lit, shut: this.engine!.shut, live: this.now && { now: this.engine!.live.get(e.id) },
-      sun: this.sunshine, walls: this.getAttribute('walls-href'),
+      sun: this.sunshine, walls: this.getAttribute('walls-href'), roof: this.getAttribute('roof-href'),
       actions: {
         select: (id) => this.reveal(id),
         focus: (room) => (room ? this.focusRoom(room) : this.leaveRoom()),
