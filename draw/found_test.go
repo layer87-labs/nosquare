@@ -749,3 +749,17 @@ func TestLengthsOfWhatIsThereAndOfWaysNobodyHasDrawn(t *testing.T) {
 		}
 	}
 }
+
+// A flat roof is drawn level when nobody knows its fall, and the sheet says so.
+func TestAnUnknownFallIsSaid(t *testing.T) {
+	const want = "the fall is not known, so the roof is drawn level."
+	g := load(t, "detached-house")
+	for _, unknown := range []bool{false, true} {
+		g.Roofs[0].FallUnknown = unknown
+		for _, kind := range []string{"section", "elevation"} {
+			if notes := notesOf(t, g, Request{Types: []string{kind}, Scale: 50}); strings.Contains(notes, want) != unknown {
+				t.Errorf("%s, %v: %s", kind, unknown, notes)
+			}
+		}
+	}
+}

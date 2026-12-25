@@ -182,12 +182,15 @@ func roofGuessed(r *geometry.Roof) bool {
 
 func (m *Model) roofName(r *geometry.Roof) string { return cmp.Or(m.name(r.Named), m.typeName(r.Type)) }
 
-// roofNotes say why levels are missing.
+// roofNotes say why levels are missing, and which level roof may not be level.
 func (m *Model) roofNotes() []string {
 	var notes []string
 	for _, r := range m.roofs {
 		if roofGuessed(r) {
 			notes = append(notes, m.t.fill("roof_guessed", "name", m.roofName(r)))
+		}
+		if r.FallUnknown {
+			notes = append(notes, m.t.fill("roof_fall_unknown", "name", m.roofName(r)))
 		}
 	}
 	slices.Sort(notes)
