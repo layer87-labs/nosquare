@@ -109,7 +109,7 @@ func roofInputOf(a *survey.RoofArgs, language string) roofInput {
 
 // roofNumber is a value as the form has it: centimetres, degrees or percent.
 func roofNumber(name string, v float64, language string) string {
-	if name != survey.RoofPitch && name != survey.RoofFall {
+	if roofUnit(name) == " cm" {
 		v /= 10
 	}
 	text := strconv.FormatFloat(math.Round(v*1e4)/1e4, 'f', -1, 64) // nothing that somebody has measured is rounded
@@ -123,7 +123,7 @@ func (in *roofInput) args() (a survey.RoofArgs, err error) {
 	a = survey.RoofArgs{Shape: in.Shape, Heights: in.Heights, Over: in.Over, From: in.From, Eaves: in.Side, Values: map[string]survey.RoofValue{}}
 	for _, name := range survey.RoofValues {
 		var v *float64
-		if name == survey.RoofPitch || name == survey.RoofFall {
+		if roofUnit(name) != " cm" {
 			v, err = typed(in.Values[name])
 		} else {
 			v, err = roofLength(name, in.Values[name], in.Kept)
@@ -201,7 +201,7 @@ func (s *Server) showRoof(w http.ResponseWriter, c *call, b store.Building, page
 			d.Problem = t("roof.not_saved", p.Args...)
 		}
 	}
-	known := (in.Shape == survey.RoofGable || in.Shape == survey.RoofShed || in.Shape == survey.RoofFlat) && (in.Heights == survey.RoofInside || in.Heights == survey.RoofOutside)
+	known := roofTitles[in.Shape] != "" && (in.Heights == survey.RoofInside || in.Heights == survey.RoofOutside)
 	roof := page.Roof
 	if roof != nil {
 		d.Name = roof.Name
@@ -229,15 +229,14 @@ func (s *Server) showRoof(w http.ResponseWriter, c *call, b store.Building, page
 	return nil
 }
 
+// roofTitles are the shapes that the form knows.
+var roofTitles = map[string]string{survey.RoofGable: "roof.gable", survey.RoofHip: "roof.hip", survey.RoofShed: "roof.shed", survey.RoofFlat: "roof.flat"}
+
 func (d *roofData) choose(page *survey.RoofPage, language string) {
 	t := func(key string, pairs ...string) string { return i18n.T(language, key, pairs...) }
 	in := d.Input
-	shape := in.Shape
-	if shape != survey.RoofShed {
-		shape = survey.RoofGable
-	}
-	for _, x := range [][2]string{{survey.RoofGable, "roof.gable"}, {survey.RoofShed, "roof.shed"}, {survey.RoofFlat, "roof.flat"}} {
-		d.Shapes = append(d.Shapes, roofOption{Value: x[0], Name: t(x[1]), Chosen: in.Shape == x[0], Picture: drawSection(x[0], "", language)})
+	for _, x := range []string{survey.RoofGable, survey.RoofHip, survey.RoofShed, survey.RoofFlat} {
+		d.Shapes = append(d.Shapes, roofOption{Value: x, Name: t(roofTitles[x]), Chosen: in.Shape == x, Picture: drawSection(x, "", language)})
 	}
 	for _, x := range [][3]string{{survey.RoofInside, "roof.inside", "roof.inside_about"}, {survey.RoofOutside, "roof.outside", "roof.outside_about"}} {
 		d.Heights = append(d.Heights, roofOption{Value: x[0], Name: t(x[1]), About: t(x[2]), Chosen: in.Heights == x[0]})
@@ -259,7 +258,7 @@ func (d *roofData) measures(page *survey.RoofPage, language string) {
 		return b
 	}
 	flat := in.Shape == survey.RoofFlat
-	d.Title = t(pick(gable, "roof.gable", pick(flat, "roof.flat", "roof.shed"))) + ", " + t(pick(inside, "roof.title_inside", "roof.title_outside"))
+	d.Title = t(roofTitles[in.Shape]) + ", " + t(pick(inside, "roof.title_inside", "roof.title_outside"))
 	d.Again = "?" + url.Values{"change": {"kind"}, "shape": {in.Shape}, "heights": {in.Heights}, "over": {in.Over}}.Encode()
 	for i, x := range page.Sides {
 		name := x.Letter
@@ -277,11 +276,8 @@ func (d *roofData) measures(page *survey.RoofPage, language string) {
 
 	field := func(name, mark, label, hint string) roofField {
 		f := roofField{Name: name, Mark: mark, Label: label, Value: in.Values[name], Source: roofSource(name), Unit: "cm"}
-		switch name {
-		case survey.RoofPitch:
-			f.Unit = "°"
-		case survey.RoofFall:
-			f.Unit = "%"
+		if name == survey.RoofPitch || name == survey.RoofHipPitch || name == survey.RoofFall {
+			f.Unit = strings.TrimSpace(roofUnit(name))
 		}
 		if hint != "" {
 			f.Hint = t(hint)
@@ -316,7 +312,7 @@ func (d *roofData) measures(page *survey.RoofPage, language string) {
 			d.Lost = t("roof.lost", "values", strings.Join(lost, ", "))
 		}
 	}
-	d.Unfold = in.Values[survey.RoofSides] != "" || in.Values[survey.RoofThickness] != ""
+	d.Unfold = in.Values[survey.RoofSides] != "" || in.Values[survey.RoofHipPitch] != "" || in.Values[survey.RoofThickness] != ""
 
 	if len(page.Storeys) == 0 {
 		return
@@ -332,14 +328,19 @@ func (d *roofData) measures(page *survey.RoofPage, language string) {
 
 // pitched are the measures of a roof that has eaves.
 func (d *roofData) pitched(field func(name, mark, label, hint string) roofField, pick func(bool, string, string) string, t func(string, ...string) string) {
-	gable, inside := d.Input.Shape == survey.RoofGable, d.Input.Heights == survey.RoofInside
-	d.Second = [2]roofField{field(survey.RoofRidge, "2", t(pick(gable, "roof.ridge", "roof.high")), pick(inside, pick(gable, "roof.ridge_inside", "roof.high_inside"), pick(gable, "roof.ridge_outside", "roof.high_outside"))),
+	ridge, inside := d.Input.Shape != survey.RoofShed, d.Input.Heights == survey.RoofInside
+	d.Second = [2]roofField{field(survey.RoofRidge, "2", t(pick(ridge, "roof.ridge", "roof.high")), pick(inside, pick(ridge, "roof.ridge_inside", "roof.high_inside"), pick(ridge, "roof.ridge_outside", "roof.high_outside"))),
 		field(survey.RoofPitch, "3", t("roof.pitch"), "")}
 	if d.Input.Values[survey.RoofRidge] == "" && d.Input.Values[survey.RoofPitch] != "" { // the one source belongs to the value that is there
 		d.Second[0].Sources = d.Second[1].Sources
 	}
 	d.Overhang = field(survey.RoofOverhang, "4", t("roof.overhang"), "roof.overhang_about")
-	d.More = []roofField{field(survey.RoofSides, "", t(pick(gable, "roof.sides", "roof.sides_shed")), "roof.sides_about"),
+	second := field(survey.RoofSides, "", t(pick(ridge, "roof.sides", "roof.sides_shed")), "roof.sides_about")
+	if d.Input.Shape == survey.RoofHip {
+		second = field(survey.RoofHipPitch, "", t("roof.hip_pitch"), "roof.hip_pitch_about")
+		d.Overhang.Label = t("roof.overhang_flat")
+	}
+	d.More = []roofField{second,
 		field(survey.RoofThickness, "", t("roof.thickness"), pick(inside, "roof.thickness_inside", "roof.thickness_outside"))}
 }
 
@@ -377,7 +378,7 @@ func sourceText(source string, t func(string, ...string) string) string {
 
 func roofUnit(name string) string {
 	switch name {
-	case survey.RoofPitch:
+	case survey.RoofPitch, survey.RoofHipPitch:
 		return "°"
 	case survey.RoofFall:
 		return " %"
@@ -390,6 +391,8 @@ func valueNames(shape string, t func(string, ...string) string) map[string]strin
 	names := map[string]string{survey.RoofEaves: t("roof.eaves"), survey.RoofRidge: t("roof.ridge"), survey.RoofPitch: t("roof.fact_pitch"),
 		survey.RoofOverhang: t("roof.overhang"), survey.RoofSides: t("roof.sides"), survey.RoofThickness: t("roof.thickness")}
 	switch shape {
+	case survey.RoofHip:
+		names[survey.RoofHipPitch], names[survey.RoofOverhang] = t("roof.hip_pitch"), t("roof.overhang_flat")
 	case survey.RoofShed:
 		names[survey.RoofRidge], names[survey.RoofSides] = t("roof.high"), t("roof.sides_shed")
 	case survey.RoofFlat:
@@ -413,13 +416,13 @@ func (d *roofData) present(page *survey.RoofPage, language string) {
 		if gable {
 			text = t("roof.two_sides", "a", page.Sides[min(i, (i+2)%4)].Letter, "b", page.Sides[max(i, (i+2)%4)].Letter)
 		}
-		if falls = text; !flat {
+		if falls = text; !flat && a.Shape != survey.RoofHip {
 			add(t("roof.fact_eaves"), text, "")
 		}
 	}
 	names := valueNames(a.Shape, t)
 	for _, name := range survey.RoofValues {
-		if flat && (name == survey.RoofPitch || name == survey.RoofSides) {
+		if flat && (name == survey.RoofPitch || name == survey.RoofSides) || a.Shape == survey.RoofHip && name == survey.RoofSides {
 			continue
 		}
 		x, known := a.Values[name]
@@ -437,6 +440,8 @@ func (d *roofData) present(page *survey.RoofPage, language string) {
 			add(names[name], v.Area(r.Pitch, 1)+unit, t("roof.computed"))
 		case name == survey.RoofFall && flat:
 			add(names[name], t("roof.unknown"), t("roof.unknown_fall"))
+		case name == survey.RoofHipPitch && a.Shape == survey.RoofHip:
+			add(names[name], t("roof.unknown"), t("roof.unknown_hip_pitch"))
 		case name == survey.RoofOverhang || name == survey.RoofSides:
 			add(names[name], t("roof.unknown"), t("roof.unknown_overhang"))
 		case name == survey.RoofThickness:
@@ -598,15 +603,16 @@ func drawSection(shape, heights, language string) *solarDrawing {
 	case survey.RoofFlat:
 		slope, knee = 0.03, 84
 	}
+	ridge := shape == survey.RoofGable || shape == survey.RoofHip // a cut across the ridge shows no difference
 	under := func(x float64) float64 {
-		if shape == survey.RoofGable {
+		if ridge {
 			x = math.Min(x, left+right-x)
 		}
 		return floor - knee - (x-left-wall)*slope
 	}
 	top := func(x float64) float64 { return under(x) - thick*math.Hypot(1, slope) }
 	highest := top((left + right) / 2)
-	if shape != survey.RoofGable {
+	if !ridge {
 		highest = top(right + outside)
 	}
 	if shape == survey.RoofFlat && heights != "" {
@@ -621,7 +627,11 @@ func drawSection(shape, heights, language string) *solarDrawing {
 	add("walls", [2]float64{right, floor}, [2]float64{right, under(right)}, [2]float64{right - wall, under(right - wall)}, [2]float64{right - wall, floor})
 	add("walls", [2]float64{left, floor}, [2]float64{right, floor}, [2]float64{right, floor + 8}, [2]float64{left, floor + 8})
 	from, to, middle := left-outside, right+outside, (left+right)/2
-	if shape == survey.RoofGable {
+	if shape == survey.RoofHip && heights == "" { // from outside, one sees what makes it a hipped roof
+		add("cover", [2]float64{from, under(from)}, [2]float64{middle - 40, top(middle)}, [2]float64{middle + 40, top(middle)}, [2]float64{to, under(to)})
+		return d
+	}
+	if ridge {
 		add("cover", [2]float64{from, top(from)}, [2]float64{middle, top(middle)}, [2]float64{to, top(to)}, [2]float64{to, under(to)}, [2]float64{middle, under(middle)}, [2]float64{from, under(from)})
 	} else {
 		add("cover", [2]float64{from, top(from)}, [2]float64{to, top(to)}, [2]float64{to, under(to)}, [2]float64{from, under(from)})

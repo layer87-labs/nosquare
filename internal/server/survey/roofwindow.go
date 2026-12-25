@@ -362,7 +362,7 @@ func (j *job) short(now *state) bool {
 	if _, roof, _ := j.presentRoof(now.b); roof != nil && roof.Simple {
 		_, eaves := roof.Args.Values[RoofOverhang]
 		_, others := roof.Args.Values[RoofSides]
-		return !eaves || !others && roof.Args.Shape != RoofFlat
+		return !eaves || !others && slices.Contains(roofShapes[roof.Args.Shape], RoofSides)
 	}
 	return false
 }

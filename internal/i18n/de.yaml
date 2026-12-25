@@ -1539,7 +1539,6 @@
 "the room has no such corner, only %s": "der Raum hat keine solche Ecke, nur %s"
 "Height of the room not known, walls cut off.": "Höhe des Raums nicht bekannt, Wände abgeschnitten."
 "(?): a size is not known, drawn with a usual one.": "(?): Ein Maß ist nicht bekannt, gezeichnet mit einem üblichen."
-"a simple roof is a gable roof, a shed roof or a flat roof": "ein einfaches Dach ist ein Satteldach, ein Pultdach oder ein Flachdach"
 "a flat roof falls by at most %g percent; a steeper one is a shed roof": "ein Flachdach hat höchstens %g Prozent Gefälle; ein steileres ist ein Pultdach"
 "give the height of the roof": "gib die Höhe des Dachs an"
 "choose the side of the house that the roof falls to": "wähl die Hausseite, zu der das Dach abfällt"
@@ -1737,3 +1736,5 @@
 "fall not known": "Gefälle nicht bekannt"
 "with these measures the window reaches beyond this side of the roof. Its overhang is not known, so it ends at the wall in the model. Enter the overhang first, or check the distances and the size": "mit diesen Maßen ragt das Fenster über diese Dachseite hinaus. Der Überstand ist nicht bekannt, im Modell endet das Dach deshalb an der Wand. Trag zuerst den Überstand ein, oder prüf die Abstände und die Größe"
 "a fall below %g percent is as good as level; enter 0 for it": "ein Gefälle unter %g Prozent ist so gut wie keins; trag dafür 0 ein"
+"a simple roof is a gable roof, a hipped roof, a shed roof or a flat roof": "ein einfaches Dach ist ein Satteldach, ein Walmdach, ein Pultdach oder ein Flachdach"
+"with these pitches the short sides meet before the ridge. Check them; the short sides of a hipped roof are the ones below the ends of the ridge": "mit diesen Neigungen treffen sich die kurzen Seiten vor dem First. Prüf sie; die kurzen Seiten eines Walmdachs sind die unter den Enden des Firsts"

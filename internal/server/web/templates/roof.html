@@ -34,7 +34,7 @@
 {{with $d.Problem}}<div class="notice bad" role="alert"><p>{{.}}</p></div>{{end}}
 {{with $d.Lost}}<p class="notice">{{.}}</p>{{end}}
 <form method="post" action="{{$address}}" class="stack" data-busy="{{.T "todo.saving"}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="shape" value="{{$d.Input.Shape}}"><input type="hidden" name="heights" value="{{$d.Input.Heights}}"><input type="hidden" name="over" value="{{$d.Page.Over}}">
-{{$flat := eq $d.Input.Shape "flat"}}{{if not $flat}}<fieldset><legend>{{if eq $d.Input.Shape "gable"}}{{.T "roof.which_eaves"}}{{else}}{{.T "roof.which_low"}}{{end}}</legend>
+{{$flat := eq $d.Input.Shape "flat"}}{{if eq $d.Input.Shape "hip"}}<p class="hint">{{.T "roof.hip_eaves"}}</p>{{else if not $flat}}<fieldset><legend>{{if eq $d.Input.Shape "gable"}}{{.T "roof.which_eaves"}}{{else}}{{.T "roof.which_low"}}{{end}}</legend>
 <svg class="section house" viewBox="{{$d.Above.Box}}" role="img" aria-label="{{.T "roof.above"}}">{{template "drawing" $d.Above}}</svg>
 <div class="options">{{range $d.Sides}}<label><input type="radio" name="side" value="{{.Value}}" required{{if .Chosen}} checked{{end}}> <span>{{.Name}}</span></label>{{end}}</div><p class="hint">{{.T "roof.eaves_about"}}{{if $d.Page.Openings}} {{.T "roof.openings"}}{{end}}</p></fieldset>{{end}}
 <fieldset class="stack"><legend>{{.T "roof.measures"}}</legend>
