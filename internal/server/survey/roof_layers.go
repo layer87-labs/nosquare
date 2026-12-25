@@ -390,13 +390,25 @@ func (s *state) materialName(material, lang string) string {
 
 // materialOf finds a material by what people call it. Any other text stays as it is.
 func (s *state) materialOf(name string) string {
-	name = strings.TrimSpace(visibleText(name))
+	name = oneLine(name)
 	for _, m := range s.b.Registry.Materials() {
 		if strings.EqualFold(m.Material, name) || strings.EqualFold(m.Names["en"], name) || strings.EqualFold(m.Names["de"], name) {
 			return m.Material
 		}
 	}
 	return name
+}
+
+func oneLine(text string) string { return strings.Join(strings.Fields(visibleText(text)), " ") }
+
+// materialAgain is materialOf, but a name that nobody has touched stands for what is stored, to the letter.
+func (s *state) materialAgain(name, stored string) string {
+	for _, lang := range []string{"en", "de"} {
+		if stored != "" && oneLine(name) == oneLine(s.materialName(stored, lang)) {
+			return stored
+		}
+	}
+	return s.materialOf(name)
 }
 
 // rebuilt reports whether the layers themselves are others now, not only what is known about them.
@@ -587,7 +599,11 @@ func (b *roomBuilder) layers(e *building.Element, old, wanted []RoofLayer) (id s
 			}
 			taken[l.ID] = true
 		}
-		l.Material, l.Between = cmp.Or(b.now.materialOf(l.Material), unknownLayers), b.now.materialOf(l.Between)
+		var before RoofLayer
+		if was >= 0 {
+			before = old[was]
+		}
+		l.Material, l.Between = cmp.Or(b.now.materialAgain(l.Material, before.Material), unknownLayers), b.now.materialAgain(l.Between, before.Between)
 		item := fields("id", l.ID, "function", l.Function, "material", l.Material)
 		if !l.ribs() {
 			l.Between = ""

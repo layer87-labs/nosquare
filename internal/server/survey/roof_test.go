@@ -1041,7 +1041,7 @@ func TestRoofMeasuredInsideKeepsItsInside(t *testing.T) {
 		t.Errorf("with layers %g to %g", under, top)
 	}
 	page := roofPageOf(t, p, layers, `{}`)
-	if page.Roof.Moved || page.Roof.Layered == nil || *page.Roof.Layered != (Layered{Low: 300, High: 300, Known: true, Layers: true}) {
+	if page.Roof.Moved || page.Roof.Layered == nil || *page.Roof.Layered != (Layered{Low: 300, High: 300, Known: true, Layers: true, Basis: "survey"}) {
 		t.Errorf("%+v %+v", page.Roof, page.Roof.Layered)
 	}
 	again := mustRoof(t, p, layers, roofOf("gable", "inside", "A", inside...))

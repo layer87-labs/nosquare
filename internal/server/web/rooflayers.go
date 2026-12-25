@@ -75,7 +75,7 @@ func readLayersInput(form url.Values) layersInput {
 	in := layersInput{Roof: line(form.Get("roof"), 100), Stays: line(form.Get("stays"), 20), Total: line(form.Get("total"), 20), TotalFrom: line(form.Get("total_from"), 20)}
 	at := func(name string, i int) string {
 		if values := form[name]; i < len(values) {
-			return line(values[i], 100)
+			return clean(values[i], 1000) // long enough for what came with the files
 		}
 		return ""
 	}

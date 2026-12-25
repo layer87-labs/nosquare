@@ -97,6 +97,12 @@ func TestLayersByHand(t *testing.T) {
 		t.Error("saving again without a change has changed the files")
 	}
 
+	long := "\"Slate,\u200b  " + strings.Repeat("old ", 50) + `"`
+	odd := replaced(t, r.Files, "model/building.yaml", `"clay tiles"`, long) // from the files; nobody has touched it
+	if again = mustLayers(t, p, odd, LayersArgs{Layers: draftOf(t, p, odd)}); !bytes.Contains(again.Files["model/building.yaml"], []byte(long)) {
+		t.Errorf("a material was changed that nobody has touched: %s", again.Files["model/building.yaml"])
+	}
+
 	// One value corrected, one no longer known.
 	changed := slices.Clone(page.Layers)
 	changed[0].Thickness, changed[0].Spacing = gave(200, "survey"), nil
@@ -115,7 +121,7 @@ func TestLayersByHand(t *testing.T) {
 		t.Errorf("%+v", page)
 	}
 
-	// Without the rafters nothing speaks of them any more, and the next ones get another name.
+	// Without the rafters nothing speaks of them any more, and without layers the roof has none.
 	next = mustLayers(t, p, r.Files, LayersArgs{Layers: draftOf(t, p, r.Files)[1:]})
 	if data := next.Files["observations/roof.jsonl"]; bytes.Contains(data, []byte("/rafters")) {
 		t.Errorf("%s", data)
