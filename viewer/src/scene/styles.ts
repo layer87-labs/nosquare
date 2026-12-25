@@ -28,6 +28,8 @@ const TOKENS: Record<string, [string, string]> = {
   sand: ['#e3d2a6', '#a8986f'],
   planting: ['#a9bd8f', '#5f7350'],
   solar: ['#52627d', '#36455e'],
+  shaded: ['#8a5a16', '#8a5a16'],
+  shadeCross: ['#fff4dc', '#ffe3ae'],
   next_door: ['#c9c9cf', '#55555e'],
   metal: ['#aab0b7', '#767c85'],
   ceramic: ['#fbfbfa', '#d0d0d6'],
@@ -122,6 +124,8 @@ export interface StyleInput {
   overrides: Map<string, { color?: string; open?: boolean }>;
   /** What Home Assistant says, only in `nosquare view --live`. */
   live?: ReadonlyMap<string, LiveState>;
+  /** Planned solar panels that lose much sun, as "field row,column". */
+  shaded?: ReadonlySet<string>;
 }
 
 /** Shut-off valves stand out as soon as their system is shown. */
@@ -135,7 +139,7 @@ const XRAY: Partial<Record<Part['role'], number>> = { wall: 0.1, slab: 0.05, flo
 const CLEAR: Partial<Record<Part['role'], number>> = { ground: 0.22, area: 0.26, barrier: 0.5, object: 0.4, trench: 0.3, footprint: 0.6 };
 
 export function makeStyler(input: StyleInput): (part: Part) => Style {
-  const { state, model, theme, level, traced, hover, cutaway, hidden, lit, shut, overrides, live } = input;
+  const { state, model, theme, level, traced, hover, cutaway, hidden, lit, shut, overrides, live, shaded } = input;
   const t = theme === 'dark' ? 1 : 0;
   const systems = new Set(state.systems);
   const states = new Set<string>(state.states);
@@ -168,6 +172,8 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     const member = traced.has(e.id);
     const isSelected = role !== 'footprint' && (selected === e.id || marked.has(e.id));
     if (hidden.has(e.id) && !isSelected) return HIDDEN;
+    const inShade = part.panel !== undefined && !!shaded?.has(`${e.id} ${part.panel}`);
+    if (part.cross && !inShade) return HIDDEN;
     if (e.kind === 'around' && !panels && !isSelected) return HIDDEN;
     if (level !== null && !part.levels.includes(level)) return HIDDEN;
     if (e.kind === 'element' && !isSelected) {
@@ -208,7 +214,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     }
 
     const own = part.layerColor && (member || isSelected || model.isPartOf(e, systems) || (everyLine && part.outside)) ? part.layerColor : part.color;
-    let color = linear(TOKENS[own]?.[t] ?? own);
+    let color = linear(TOKENS[inShade ? (part.cross ? 'shadeCross' : 'shaded') : own]?.[t] ?? own);
     let alpha = role === 'glass' ? 0.34 : role === 'void' ? 0.16 : role === 'heated' ? 0.14 : role === 'pattern' ? 0.6 : 1;
     let edge = linear(EDGE[t]);
     let edgeAlpha = role === 'floor' || role === 'ceiling' ? (part.eCount ? 0.6 : 0) : theme === 'dark' ? 0.75 : 0.5;
@@ -229,6 +235,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
       const q = linear(qualityColor(e, state.color as 'provenance' | 'uncertainty'));
       color = mix(q, [1, 1, 1], theme === 'dark' ? 0 : 0.12);
     }
+    if (part.cross) color = linear(TOKENS.shadeCross[t]); // it has to be seen on every colour
     const override = overrides.get(e.id);
     if (override?.color) color = linear(override.color);
     const open = live?.get(e.id)?.open;
@@ -238,7 +245,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     else if (e.kind === 'room' && litRooms.has(e.id) && state.color === 'natural') color = mix(color, linear('#ffd98a'), 0.55);
 
     // A planned line is told by its dashes; faint as well it would be lost.
-    if (part.state === 'planned') alpha = Math.min(alpha, role === 'tube' ? 0.95 : 0.45);
+    if (part.state === 'planned') alpha = Math.min(alpha, role === 'tube' ? 0.95 : part.cross ? 0.9 : inShade ? 0.7 : 0.45);
     if (part.state === 'removed') {
       alpha = Math.min(alpha, 0.2);
       edge = linear('#dc2626');

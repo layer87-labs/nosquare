@@ -143,6 +143,8 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 		return j.planning(ctx, now)
 	case ToolRoof:
 		return j.roof(ctx, now)
+	case ToolSun:
+		return j.sun(ctx, now)
 	case ToolPlanned, ToolDrafting:
 		return j.planned(ctx, now)
 	case ToolPlan:

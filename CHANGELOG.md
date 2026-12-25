@@ -26,6 +26,12 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - The 3D view closes and opens one shutter or all of them. A box is drawn only when somebody has measured it, and the view says what is assumed. The measuring sheet asks for shutters only at windows that are to get one; other sheets stay as they were.
 - Make a shutter electric: plan the motor at the window and the cable from a switch or the distribution board; both are in the material list. As long as nobody has drawn the way of such a cable, its length stands there by itself as a straight line only. Electrical work is for a qualified electrician.
 - For such buildings the format of `geometry.json` is 1.8, see [geometry-format.md](https://github.com/layer87-labs/nosquare/blob/main/docs/geometry-format.md).
+- Move single solar panels or a whole row on the solar page, on the command line and for AI clients. The distances to the edge, to roof windows, chimneys and other panels hold, and when a place has no room the page says why. After that all planned panels on this side of the roof keep their places, those of other fields too; one button lays the side in straight rows again.
+- The file format changes for this: planned solar panels may now have `places`. What 0.8.0 does with such a building is under [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback). `geometry.json` keeps its format.
+- A building or a tree next door can be changed. Its place stays when only the height or the name changes.
+- The 3D view marks planned panels that lose a fifth or more of the direct sun with a colour and a cross and says how much, on the server and in `nosquare view`. Without the direction of north it gives no result, and it calls an estimate one.
+- Fixed: on the solar page the N of the north arrow was cut off, the plan under "Sun and shade" left much space empty on a wide screen, and the numbers on long roofs were too small to read.
+- Fixed: the notes about a missing or estimated direction of north began with a small letter.
 
 ## 0.8.0 — 2026-12-24
 

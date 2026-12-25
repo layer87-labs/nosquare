@@ -119,6 +119,19 @@ func TestRoofByHand(t *testing.T) {
 	if a := ada.post(home+"/solar", "head", hiddenField(t, solar, "head"), "do", "lay", "side", "e-roof 1", "width", "1134", "length", "1762", "edge", "300", "gap", "20", "clearance", "200"); a.Status != http.StatusSeeOther {
 		t.Fatalf("%d %s", a.Status, a.Body)
 	}
+	// panels on such a roof move like all others
+	solar = ada.get(home + "/solar")
+	field := regexp.MustCompile(`name="do" value="move"><input type="hidden" name="id" value="([^"]+)"`).FindStringSubmatch(solar.Body)
+	if field == nil {
+		t.Fatal("no panels to move")
+	}
+	if a := ada.post(home+"/solar", "head", hiddenField(t, solar, "head"), "do", "move", "id", field[1], "panels", "2,1", "way", "up", "far", "500"); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	const fixed, beyond = "Panels on this side of the roof were moved", "Moved panels lie too near to the edge"
+	if body := ada.get(home + "/solar").Body; !strings.Contains(body, fixed) || strings.Contains(body, beyond) {
+		t.Error("the panel was not moved")
+	}
 	change := ada.get(path + "?change=1")
 	if !strings.Contains(change.Body, `name="pitch" value="38.5"`) || !strings.Contains(change.Body, `name="side" value="A" required checked`) {
 		t.Errorf("the form is not filled in: %s", change.Body)
@@ -131,6 +144,16 @@ func TestRoofByHand(t *testing.T) {
 	}
 	if page := ada.get(path); !strings.Contains(page.Body, "320 cm <small>measured") {
 		t.Error("the change is not there")
+	}
+	// other heights leave them where they are, and a slope that got too short says so
+	if body := ada.get(home + "/solar").Body; !strings.Contains(body, fixed) || strings.Contains(body, beyond) {
+		t.Error("higher eaves changed the panels")
+	}
+	if a := ada.postForm(path, send("head", hiddenField(t, ada.get(path+"?change=1"), "head"), "pitch", "10")); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	if body := ada.get(home + "/solar").Body; !strings.Contains(body, beyond) {
+		t.Error("nothing says that a panel lies beyond the edge now")
 	}
 	if a := ada.get("/buildings/not-one/roof"); a.Status != http.StatusNotFound {
 		t.Errorf("%d", a.Status)

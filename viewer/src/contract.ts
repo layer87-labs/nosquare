@@ -239,6 +239,14 @@ export interface SolarField extends Status {
   panels: { row: number; column: number; solid: Solid }[];
   props: Props;
 }
+/** What shade takes from planned solar panels, as the program answers it beside geometry.json. */
+export interface Sunshine {
+  /** latitude, north: without them there is no result. */
+  missing?: string[];
+  north_assumed?: boolean;
+  uncounted?: string[];
+  fields?: { id: string; too_large?: boolean; lost: number; good: number; shaded: { row: number; column: number; lost: number }[] }[];
+}
 /** Since 1.7: a building or a tree next door. It is no part of the house and only casts shade. */
 export interface Around {
   id: string;

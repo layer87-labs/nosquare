@@ -2,13 +2,17 @@ package web
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"math"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/server/i18n"
@@ -34,9 +38,21 @@ type solarData struct {
 	Sides    []solarSide   // of the house, by their letters
 	Next     []solarNext
 	Latitude string
+	Moved    string       // the field whose panels were just moved
+	Refused  solarRefusal // why they were not
 }
 
-type solarNext struct{ ID, Name string }
+// solarNext is something next door with what its form holds, in metres.
+type solarNext struct {
+	ID, Name, Title                                     string
+	Start, Distance, Width, Depth, Height, Eaves, Crown string
+	Tree, Away                                          bool
+	Placed                                              bool // its place can be said from a side of the house
+	Sides                                               []solarSide
+}
+
+// solarRefusal keeps what somebody typed beside the reason why it did not work.
+type solarRefusal struct{ ID, Reason, Panels, Way, Far string }
 
 // solarHour is a line of the table of shade: an hour and its share in winter, spring and summer.
 type solarHour struct {
@@ -69,6 +85,9 @@ type solarField struct {
 	Sun, Lost    string // how many lose little, how much all lose
 	TooLarge     bool
 	Shaded       []string // row and column of those that lose much
+	Near         string   // what moved panels come too near to
+	Refused      solarRefusal
+	Open         bool // the form for moving
 	Hours        []solarHour
 }
 
@@ -85,6 +104,8 @@ type solarPlace struct {
 
 type solarDrawing struct {
 	Box    string
+	Width  int  // px from which on its numbers can be read; 0: any
+	Slides bool // it may be wider than a phone
 	Paths  []solarPath
 	Labels []solarLabel
 }
@@ -116,6 +137,11 @@ func drawSide(p *planning.Picture) *solarDrawing {
 		return result
 	}
 	d := &solarDrawing{Box: fmt.Sprintf("%d -100 %.0f %.0f", -margin, p.Size[0]+margin+100, p.Size[1]+200)}
+	if all := slices.Concat(p.Panels, p.Without); len(all) > 0 {
+		const short, phone = 30, 320 // px: of a panel, and of a card on a phone
+		d.Width = int(math.Ceil((p.Size[0] + margin + 100) / min(all[0].Size[0], all[0].Size[1]) * short))
+		d.Slides = d.Width > phone
+	}
 	d.Paths = append(d.Paths, solarPath{"side", outline(turn(p.Outline))})
 	for _, ring := range p.KeptFree {
 		d.Paths = append(d.Paths, solarPath{"free", outline(turn(ring))})
@@ -175,9 +201,13 @@ func drawAround(a *survey.RoofAnswer) *solarDrawing {
 	}
 	size := math.Max(high[0]-low[0], high[1]-low[1])
 	letter := size / 18
-	margin := 2.2 * letter
 	at := func(x, y float64) [2]float64 { return [2]float64{x - low[0], high[1] - y} }
-	d := &solarDrawing{Box: fmt.Sprintf("%.0f %.0f %.0f %.0f", -margin, -margin, high[0]-low[0]+2*margin, high[1]-low[1]+2*margin)}
+	d := &solarDrawing{}
+	// the frame around everything that is drawn, letters and arrow too
+	from, to := [2]float64{0, 0}, [2]float64{high[0] - low[0], high[1] - low[1]}
+	frame := func(p [2]float64, around float64) {
+		from, to = [2]float64{min(from[0], p[0]-around), min(from[1], p[1]-around)}, [2]float64{max(to[0], p[0]+around), max(to[1], p[1]+around)}
+	}
 	draw := func(ring [][]float64, class string) {
 		points := make([][2]float64, len(ring))
 		for i, p := range ring {
@@ -196,16 +226,21 @@ func drawAround(a *survey.RoofAnswer) *solarDrawing {
 		draw(r.Ring, "side")
 	}
 	for _, x := range a.Sides {
-		from, to := at(x.From[0], x.From[1]), at(x.To[0], x.To[1])
-		long := math.Max(math.Hypot(to[0]-from[0], to[1]-from[1]), 1)
+		a, b := at(x.From[0], x.From[1]), at(x.To[0], x.To[1])
+		long := math.Max(math.Hypot(b[0]-a[0], b[1]-a[1]), 1)
 		// outwards: the house lies on the left of its sides, and the picture has y downwards
-		out := [2]float64{-(to[1] - from[1]) / long, (to[0] - from[0]) / long}
-		d.Paths = append(d.Paths, solarPath{"house", outline([][2]float64{from, to})})
-		d.Labels = append(d.Labels, solarLabel{(from[0]+to[0])/2 + out[0]*1.1*letter, (from[1]+to[1])/2 + out[1]*1.1*letter, letter, x.Letter, "letter"})
+		out := [2]float64{-(b[1] - a[1]) / long, (b[0] - a[0]) / long}
+		d.Paths = append(d.Paths, solarPath{"house", outline([][2]float64{a, b})})
+		middle := [2]float64{(a[0]+b[0])/2 + out[0]*1.1*letter, (a[1]+b[1])/2 + out[1]*1.1*letter}
+		d.Labels = append(d.Labels, solarLabel{middle[0], middle[1], letter, x.Letter, "letter"})
+		frame(middle, 0.7*letter)
 	}
 	if a.North != nil {
 		sin, cos := math.Sincos(*a.North * math.Pi / 180)
-		top := [2]float64{high[0] - low[0] + 0.8*margin - letter, 2.2*letter - margin}
+		// beside the picture at the top, with room for the arrow and its N whichever way it points
+		const reach = 2.1
+		top := [2]float64{to[0] + reach*letter, from[1] + reach*letter}
+		frame(top, reach*letter)
 		tip := func(along, aside float64) [2]float64 {
 			return [2]float64{top[0] + letter*(along*cos-aside*sin), top[1] - letter*(along*sin+aside*cos)}
 		}
@@ -213,6 +248,8 @@ func drawAround(a *survey.RoofAnswer) *solarDrawing {
 		n := tip(1.5, 0)
 		d.Labels = append(d.Labels, solarLabel{n[0], n[1], letter * 0.8, "N", "letter"})
 	}
+	const line = 0.1 // of a letter, for the thickness of the lines
+	d.Box = fmt.Sprintf("%.0f %.0f %.0f %.0f", from[0]-line*letter, from[1]-line*letter, to[0]-from[0]+2*line*letter, to[1]-from[1]+2*line*letter)
 	return d
 }
 
@@ -245,6 +282,10 @@ func drawAbove(sides []survey.RoofSide) *solarDrawing {
 }
 
 func (s *Server) solarPage(w http.ResponseWriter, r *http.Request, c *call) error {
+	return s.showSolar(w, r, c, http.StatusOK, solarRefusal{})
+}
+
+func (s *Server) showSolar(w http.ResponseWriter, r *http.Request, c *call, status int, refused solarRefusal) error {
 	b, err := s.readable(r, c)
 	if err != nil {
 		return err
@@ -273,7 +314,7 @@ func (s *Server) solarPage(w http.ResponseWriter, r *http.Request, c *call) erro
 		}
 		return result
 	}
-	d := solarData{Building: b, Roofs: sides("", ""), Above: drawAbove(answer.Above), Note: i18n.T(c.language, "solar.note"), Changed: r.URL.Query().Get("saved") != ""}
+	d := solarData{Building: b, Moved: r.URL.Query().Get("moved"), Refused: refused, Roofs: sides("", ""), Above: drawAbove(answer.Above), Note: i18n.T(c.language, "solar.note"), Changed: r.URL.Query().Get("saved") != ""}
 	d.Usual = solarForm{Width: number(planning.UsualWidth), Length: number(planning.UsualLength), Power: number(planning.UsualPower),
 		Gap: number(planning.UsualGap), Edge: number(planning.UsualEdge), Clearance: number(planning.UsualClearance), Sides: d.Roofs}
 	if len(answer.Panels) > 0 {
@@ -286,14 +327,17 @@ func (s *Server) solarPage(w http.ResponseWriter, r *http.Request, c *call) erro
 			d.Sides = append(d.Sides, solarSide{Value: x.Letter, Name: name})
 		}
 		for _, x := range answer.Plan.Around {
-			d.Next = append(d.Next, solarNext{x.ID, x.Name + " · " + local(x.Height/1000, 1) + " m"})
+			d.Next = append(d.Next, nextForm(x, d.Sides, func(mm float64) string { return local(mm/1000, -1) }, local(x.Height/1000, 1)))
 		}
 		if answer.Sun != nil && answer.Sun.Latitude != nil {
 			d.Latitude = local(*answer.Sun.Latitude, 1)
 		}
 	}
 	for _, f := range answer.Panels {
-		x := solarField{Field: f, Title: f.Where, Around: strings.Join(f.KeptFree, ", ")}
+		x := solarField{Field: f, Title: capital(f.Where), Around: strings.Join(f.KeptFree, ", "), Near: strings.Join(f.On, ", "), Open: f.ID == d.Moved}
+		if f.ID == refused.ID {
+			x.Refused, x.Open = refused, true
+		}
 		if f.Name != "" {
 			x.Title = f.Name + " · " + f.Where
 		}
@@ -337,8 +381,35 @@ func (s *Server) solarPage(w http.ResponseWriter, r *http.Request, c *call) erro
 		}
 		d.Fields = append(d.Fields, x)
 	}
-	s.render(w, c, http.StatusOK, "solar", "solar.title", d)
+	s.render(w, c, status, "solar", "solar.title", d)
 	return nil
+}
+
+func capital(text string) string {
+	first, n := utf8.DecodeRuneInString(text)
+	return string(unicode.ToUpper(first)) + text[n:]
+}
+
+// nextForm is the form to change something next door.
+func nextForm(x planning.Next, sides []solarSide, metres func(mm float64) string, about string) solarNext {
+	f := solarNext{ID: x.ID, Name: x.Name, Title: x.Name + " · " + about + " m", Height: metres(x.Height), Tree: x.Tree, Away: x.Away, Sides: sides}
+	if x.Unnamed {
+		f.Name = ""
+	}
+	if x.Eaves != nil {
+		f.Eaves = metres(*x.Eaves)
+	}
+	if x.Tree {
+		f.Crown = metres(x.Crown)
+	}
+	if b := x.Beside; b != nil {
+		f.Placed, f.Sides = true, slices.Clone(sides)
+		f.Start, f.Distance, f.Width, f.Depth = metres(b.Start), metres(b.Distance), metres(b.Width), metres(b.Depth)
+		for i := range f.Sides {
+			f.Sides[i].Chosen = f.Sides[i].Value == b.Side
+		}
+	}
+	return f
 }
 
 // roofBasis says where the measures of the roof come from; a number of panels is worth no more than they are.
@@ -411,6 +482,37 @@ func solarRows(p *planning.Picture) []solarRow {
 	return result
 }
 
+// sendSun sends the shade on the planned panels of a version, which geometry.json does not have.
+func (s *Server) sendSun(w http.ResponseWriter, r *http.Request, c *call) error {
+	building, version, err := buildingAndVersion(r)
+	if err != nil {
+		return err
+	}
+	var v store.Version
+	if err := s.Store.As(r.Context(), c.actor, func(tx *store.Tx) error {
+		v, err = tx.Version(r.Context(), building, version)
+		return err
+	}); err != nil {
+		return err
+	}
+	// It takes seconds and depends on nothing else, so nobody has to wait for it twice.
+	etag := `"` + fingerprint([]byte(v.InputHash+" "+survey.CoreVersion+" "+c.language)) + `"`
+	w.Header().Set("ETag", etag)
+	w.Header().Set("Cache-Control", "private, no-cache")
+	if strings.Contains(r.Header.Get("If-None-Match"), etag) {
+		w.WriteHeader(http.StatusNotModified)
+		return nil
+	}
+	result, err := s.Pool.DeriveFrom(r.Context(), c.person.ID, s.work(r.Context(), c, building, version, survey.Tool{Name: survey.ToolSun, Args: []byte("{}")}, false))
+	if err != nil {
+		w.Header().Del("ETag")
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(result.Answer) // the client may have gone
+	return nil
+}
+
 func (s *Server) writeSolar(w http.ResponseWriter, r *http.Request, c *call) error {
 	b, err := s.writable(r, c)
 	if err != nil {
@@ -439,9 +541,18 @@ func (s *Server) writeSolar(w http.ResponseWriter, r *http.Request, c *call) err
 		return err
 	}
 	if err := s.storeWritten(r, c, b, i18n.T(c.language, key), survey.Tool{Name: survey.ToolPlanning, Args: data, Confirmed: true, Via: "browser"}, false); err != nil {
+		if p := (*Problem)(nil); r.PostForm.Get("do") == "move" && errors.As(err, &p) && p.Code == "E_ENTRY" {
+			form := r.PostForm // the reason stands beside what was typed
+			return s.showSolar(w, r, c, p.Status, solarRefusal{ID: form.Get("id"), Reason: capital(p.Args[1]), Panels: form.Get("panels"), Way: form.Get("way"), Far: line(form.Get("far"), 12)})
+		}
 		return err
 	}
-	return redirect(w, r, "/buildings/"+b.ID+"/solar?saved=1")
+	address := "/buildings/" + b.ID + "/solar?saved=1"
+	if r.PostForm.Get("do") == "move" {
+		id := r.PostForm.Get("id")
+		address += "&moved=" + url.QueryEscape(id) + "#" + url.PathEscape(id)
+	}
+	return redirect(w, r, address)
 }
 
 func solarRequest(r *http.Request) (request planning.Request, message string, err error) {
@@ -456,17 +567,37 @@ func solarRequest(r *http.Request) (request planning.Request, message string, er
 	case "single":
 		p := &planning.Panels{ID: id}
 		for name, list := range map[string]*[][2]int{"take": &p.TakeAway, "put": &p.PutBack} {
-			for _, value := range form[name] {
-				row, column, _ := strings.Cut(value, ",")
-				a, err1 := strconv.Atoi(row)
-				b, err2 := strconv.Atoi(column)
-				if err1 != nil || err2 != nil {
-					return request, "", &Problem{Status: http.StatusBadRequest, Code: "E_REQUEST"}
-				}
-				*list = append(*list, [2]int{a, b})
+			if *list, err = places(form[name]); err != nil {
+				return request, "", err
 			}
 		}
 		request.Panels = p
+		return request, "solar.message", nil
+	case "move":
+		m := &planning.Move{}
+		if m.Panels, err = places(strings.Fields(form.Get("panels"))); err != nil {
+			return request, "", err
+		}
+		far, err := typed(form.Get("far"))
+		if err != nil {
+			return request, "", err
+		}
+		if far != nil {
+			switch form.Get("way") {
+			case "right":
+				m.Right = *far
+			case "left":
+				m.Right = -*far
+			case "up":
+				m.Up = *far
+			case "down":
+				m.Up = -*far
+			}
+		}
+		request.Panels = &planning.Panels{ID: id, Move: m}
+		return request, "solar.message_move", nil
+	case "straight":
+		request.Panels = &planning.Panels{ID: id, Straight: true}
 		return request, "solar.message", nil
 	case "sky":
 		sky := &planning.Sky{Estimated: form.Get("rough") != ""}
@@ -483,10 +614,13 @@ func solarRequest(r *http.Request) (request planning.Request, message string, er
 		request.Sky = sky
 		return request, "solar.message_sky", nil
 	case "next", "tree":
-		x := &planning.Shade{Name: line(form.Get("name"), 80), Beside: &planning.Beside{Side: form.Get("side")}, Away: form.Get("away") != ""}
-		eaves := 0.0
-		for name, field := range map[string]*float64{"start": &x.Beside.Start, "distance": &x.Beside.Distance, "width": &x.Beside.Width, "depth": &x.Beside.Depth,
-			"height": &x.Height, "eaves": &eaves, "crown": &x.Crown} {
+		x := &planning.Shade{ID: id, Name: line(form.Get("name"), 80), Away: form.Get("away") != ""}
+		beside := planning.Beside{Side: form.Get("side")}
+		if id == "" || form.Has("side") { // a place that cannot be said from a side of the house stays as it is
+			x.Beside = &beside
+		}
+		for name, field := range map[string]*float64{"start": &beside.Start, "distance": &beside.Distance, "width": &beside.Width, "depth": &beside.Depth,
+			"height": &x.Height, "crown": &x.Crown} {
 			v, err := typed(form.Get(name))
 			if err != nil {
 				return request, "", err
@@ -495,8 +629,10 @@ func solarRequest(r *http.Request) (request planning.Request, message string, er
 				*field = math.Round(*v * 1000) // the page asks for metres
 			}
 		}
-		if eaves != 0 {
-			x.Eaves = &eaves
+		if x.Eaves, err = typed(form.Get("eaves")); err != nil { // empty is a flat roof, 0 one that begins at the ground
+			return request, "", err
+		} else if x.Eaves != nil {
+			*x.Eaves = math.Round(*x.Eaves * 1000)
 		}
 		request.Shade = x
 		return request, "solar.message_next", nil
@@ -523,6 +659,21 @@ func solarRequest(r *http.Request) (request planning.Request, message string, er
 	return request, "", &Problem{Status: http.StatusBadRequest, Code: "E_REQUEST"}
 }
 
+// places reads rows and columns of panels, each as "2,3".
+func places(values []string) ([][2]int, error) {
+	var result [][2]int
+	for _, value := range values {
+		row, column, _ := strings.Cut(value, ",")
+		a, err1 := strconv.Atoi(row)
+		b, err2 := strconv.Atoi(column)
+		if err1 != nil || err2 != nil {
+			return nil, &Problem{Status: http.StatusBadRequest, Code: "E_REQUEST"}
+		}
+		result = append(result, [2]int{a, b})
+	}
+	return result, nil
+}
+
 // typed reads a number somebody has typed, with a point or a comma; nil when there is none.
 func typed(text string) (*float64, error) {
 	text = strings.ReplaceAll(strings.TrimSpace(text), ",", ".")
@@ -537,11 +688,27 @@ func typed(text string) (*float64, error) {
 }
 
 // Beside gives a form for something next door the words of the page.
-func (v View) Beside(sides []solarSide) any {
+func (v View) Beside(f solarNext) any {
 	return struct {
-		Page  View
-		Sides []solarSide
-	}{v, sides}
+		Page View
+		Form solarNext
+	}{v, f}
+}
+
+// NewNext is the empty form for something next door.
+func (d solarData) NewNext(tree bool) solarNext {
+	return solarNext{Tree: tree, Placed: true, Start: "0", Distance: "0", Sides: d.Sides}
+}
+
+// All are the panels of a row that are there, to move them together.
+func (r solarRow) All() string {
+	var values []string
+	for _, p := range r.Places {
+		if !p.Out {
+			values = append(values, p.Value)
+		}
+	}
+	return strings.Join(values, " ")
 }
 
 // Panel gives a form for panels the words of the page.
