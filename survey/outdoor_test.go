@@ -209,3 +209,23 @@ func TestTheSameLengthAgainChecksNothing(t *testing.T) {
 		t.Errorf("from a third corner: %+v", p)
 	}
 }
+
+// A house on a slope: the letter of a corner and nothing but the height beside it.
+func TestTheGroundAtACornerOfTheHouse(t *testing.T) {
+	store := garden(t)
+	in := typed(t, store, printed(t, store), survey.ImportOptions{}, "new-1|name", "d", "new-1|level", "45", "new-2|name", "S1", "new-2|level", "60")
+	if len(in.Held) != 0 || len(in.Added) != 2 {
+		t.Fatalf("added %d, held %v", len(in.Added), in.Held)
+	}
+	b := open(t, store).Building
+	if o := plot.GroundAt(b, "p-ground-x1"); o == nil || o.Value.Number() != 450 || b.Outside("p-ground-x1") {
+		t.Errorf("%+v", o)
+	}
+	// written down on a day when D was another corner
+	sheet := *printed(t, store)
+	sheet.Places = map[string]string{"d": "p-ground-x2"}
+	in = typed(t, garden(t), &sheet, survey.ImportOptions{}, "new-1|name", "D", "new-1|level", "45")
+	if got := reasons(in); got["plot|new-1|level"] != "name_of_the_house" {
+		t.Errorf("%v", got)
+	}
+}

@@ -125,6 +125,9 @@ func (m *Model) siteDrawing(scale float64) *drawing {
 		if b := m.g.Site.Boundary; b != nil {
 			d.notes = append(d.notes, m.t.fill("plot_accuracy", "value", general(math.Ceil(settled(2*b.Sigma/10)))))
 		}
+		if m.sloped() {
+			d.notes = append(d.notes, word["slope_note"])
+		}
 		if !m.g.Site.Terrain.Determined {
 			d.notes = append(d.notes, word["terrain_unknown"])
 		}

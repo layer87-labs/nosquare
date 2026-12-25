@@ -222,6 +222,34 @@ func (m *Model) trenchCut(c *Canvas, x cut, left float64) (next float64, unknown
 	return max(texts+widest, x0-soil+max(title.width(), points.width())) + c.mm(4), unknown
 }
 
+// profile is the ground where a plane parallel to the view meets it, from left to right.
+func (v *standing) profile(depth float64) []line {
+	return v.cutAt(depth, v.m.g.Site.Terrain.Facets)
+}
+
+func (v *standing) cutAt(depth float64, facets [][]p3) []line {
+	var ground []line
+	for _, f := range facets {
+		var ends line
+		for i, p := range f {
+			q := f[(i+1)%len(f)]
+			if a, b := v.frame.depth(p.Plan())-depth, v.frame.depth(q.Plan())-depth; (a < 0) != (b < 0) {
+				on := crossing(p, q, a, b)
+				at := p2{v.frame.s(on.Plan()), on[2]}
+				ends = append(ends, p2{plane.Round(at[0], 1), plane.Round(at[1], 1)})
+			}
+		}
+		slices.SortFunc(ends, p2.Compare)
+		for i := 0; i+1 < len(ends); i += 2 {
+			if ends[i] != ends[i+1] {
+				ground = append(ground, line{ends[i], ends[i+1]})
+			}
+		}
+	}
+	slices.SortFunc(ground, func(a, b line) int { return cmp.Or(a[0].Compare(b[0]), a[1].Compare(b[1])) })
+	return ground
+}
+
 // surroundings draws what stands on the plot behind and in front of a view, and the ground where the plane of the view
 // meets it. Hidden is what the building covers. Body is what a section cuts; it is empty for an elevation.
 func (v *standing) surroundings(depth float64, hidden, body shape, cut bool) {
@@ -264,6 +292,12 @@ func (v *standing) surroundings(depth float64, hidden, body shape, cut bool) {
 			solids(b.ID, b.Solids)
 		}
 	}
+	for _, b := range site.Banks {
+		if shown(b.State) && len(b.Foot) > 1 {
+			k.At(b.ID)
+			silhouette(b.ID, nearest(b.Top, b.Foot), b.Top, b.Foot)
+		}
+	}
 	for _, o := range site.Objects {
 		if !shown(o.State) {
 			continue
@@ -291,26 +325,8 @@ func (v *standing) surroundings(depth float64, hidden, body shape, cut bool) {
 		}
 		v.outline(tree.Simplify(0.5), style.of(o.ID))
 	}
-	var ground []line
-	for _, f := range site.Terrain.Facets {
-		var ends line
-		for i, p := range f {
-			q := f[(i+1)%len(f)]
-			if a, b := v.frame.depth(p.Plan())-depth, v.frame.depth(q.Plan())-depth; (a < 0) != (b < 0) {
-				at := flat(crossing(p, q, a, b))
-				ends = append(ends, p2{plane.Round(at[0], 1), plane.Round(at[1], 1)})
-			}
-		}
-		slices.SortFunc(ends, p2.Compare)
-		for i := 0; i+1 < len(ends); i += 2 {
-			if ends[i] != ends[i+1] {
-				ground = append(ground, line{ends[i], ends[i+1]})
-			}
-		}
-	}
-	slices.SortFunc(ground, func(a, b line) int { return cmp.Or(a[0].Compare(b[0]), a[1].Compare(b[1])) })
 	earth := v.mm(4)
-	for _, l := range ground {
+	for _, l := range v.profile(depth) {
 		_, free := l.Split(k.Grow(body, 1).Areas())
 		if !cut {
 			free = []line{l}
@@ -324,6 +340,7 @@ func (v *standing) surroundings(depth float64, hidden, body shape, cut bool) {
 	if !cut {
 		return
 	}
+	v.surfaceToCome(depth)
 	type hit struct {
 		at    p2
 		text  string

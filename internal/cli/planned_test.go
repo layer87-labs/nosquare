@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,5 +24,41 @@ func TestPlanWithAFieldNobodyKnowsIsRefused(t *testing.T) {
 	}
 	if code, stdout, stderr := runMain(t, "", "planned", "list", house); code != 0 || !strings.Contains(stdout, "1.00 m") {
 		t.Errorf("%d %s %s", code, stdout, stderr)
+	}
+}
+
+// A program reads the JSON, so what a change costs stands there too.
+func TestPlanSaysInJSONWhichFieldLosesPanels(t *testing.T) {
+	house := filepath.Join(t.TempDir(), "house")
+	if err := os.CopyFS(house, os.DirFS("../../examples/detached-house")); err != nil {
+		t.Fatal(err)
+	}
+	var stdout string
+	for _, change := range []string{
+		`{panels: {id: e-solar-1, take_away: [[1, 9], [2, 9], [3, 9]]}}`,
+		`{panels: {roof: e-roof, plane: south, width: 500, length: 500}}`,
+		`{panels: {id: e-solar-1, put_back: [[1, 9], [2, 9], [3, 9]]}}`,
+	} {
+		if strings.Contains(stdout, "losses") {
+			t.Errorf("nothing was lost: %s", stdout)
+		}
+		code, out, stderr := runMain(t, change, "planned", "apply", "-json", "-", house)
+		if code != 0 {
+			t.Fatalf("%d %s", code, stderr)
+		}
+		stdout = out
+	}
+	var answer struct {
+		Created []string
+		Losses  []struct {
+			ID            string
+			Before, After int
+		}
+	}
+	if err := json.Unmarshal([]byte(stdout), &answer); err != nil {
+		t.Fatal(err)
+	}
+	if len(answer.Created) != 1 || len(answer.Losses) != 1 || answer.Losses[0].ID == "e-solar-1" || answer.Losses[0].Before == 0 || answer.Losses[0].After >= answer.Losses[0].Before {
+		t.Errorf("%s", stdout)
 	}
 }

@@ -557,7 +557,7 @@ elements:                                    # the same kind of element as in th
   - {id: "e-trench", type: "site:trench", line: ["p-tr-1", "p-tr-2", "p-tr-3"], props: {site.warning_tape: true}}
 ```
 
-An element has exactly one of three shapes: `outline` (lawn, bed, meadow, terrace, driveway, path, parking spaces, water, infiltration basin, outbuilding, raised bed, compost, sandpit), `line` (fence, garden wall, hedge, gate, trench; `closed: true` for a ring) or `at` (tree and anything that stands on one point). Sizes are `dimension` observations: `height`, `width` (thickness of a wall or hedge, width of a trench), `crown` and `trunk` (diameters of a tree), `depth` (of a trench). A garage that touches the house is a part of the storey (`outline_parts`), one that stands alone an outbuilding.
+An element has exactly one of three shapes: `outline` (lawn, bed, meadow, terrace, driveway, path, parking spaces, water, infiltration basin, outbuilding, raised bed, compost, sandpit, steps outside), `line` (fence, garden wall, hedge, gate, trench, bank; `closed: true` for a ring) or `at` (tree and anything that stands on one point). Sizes are `dimension` observations: `height`, `width` (thickness of a wall or hedge, width of a trench), `crown` and `trunk` (diameters of a tree), `depth` (of a trench). A garage that touches the house is a part of the storey (`outline_parts`), one that stands alone an outbuilding.
 
 **Parking spaces** are one element per row: an outline of four points whose first side runs along the row, and how many spaces share it, 1 to 200, `props: {site.bays: 8, site.reserved_for: "charging"}`. The lines between them follow from that; a row that cannot be divided this way is reported by `nosquare check`.
 
@@ -581,6 +581,46 @@ An element has exactly one of three shapes: `outline` (lawn, bed, meadow, terrac
 | `dimension` `depth` | how deep the **top** of a line lies below the terrain |
 
 **Terrain.** `ground` of the building is the height of the terrain where nothing else is known. Measured points shape the terrain; between them it is interpolated, and says so (`determined: false`).
+
+A height can be measured at a corner of the house too (`level_transfer` between the storey and a point of its outside ring): so a house may lie deeper in the ground on one side than on the other. A corner without a height of its own keeps the `ground` of the building. Without that either, nobody knows the ground at the walls: elevations then say so, and `check` asks for the missing corners (`ground_missing`). The house itself stays level whatever is measured outside.
+
+**Steps in the ground.** A garden wall between two levels and a bank (`site:bank`) have two edges: `line` is the upper one, `foot` the lower one, two points or more each, side by side. The heights at both ends of both are measured like any other, points in between may have one. The ground then breaks along these lines and is not a ramp from one level to the other.
+
+```yaml
+  - {id: "e-wall", type: "site:garden_wall", line: ["p-top-1", "p-top-2"], foot: ["p-foot-1", "p-foot-2"]}
+  - {id: "e-bank", type: "site:bank", line: ["p-crest-1", "p-crest-2"], foot: ["p-toe-1", "p-toe-2"]}
+```
+
+The height of such a wall counts from its foot; without a measured one it is drawn up to the ground behind it. An edge that ends within 30 cm of the boundary goes on up to it. A point without a height is no corner of the ground on such a plot, and a height on the other side of a step says nothing about this side. While a height is missing (`step_height_missing`), or the foot is not beside and below the top (`step_impossible`), the ground has no step, and `check` says so. A wall or bank that is only planned does not change the ground.
+
+A bank without a `foot`, or a garden wall without one that a line passes, needs more: nobody can tell where the ground steps there. `check` asks for the foot of the bank (`step_foot_missing`) and for the ground on both sides of the wall (`wall_ground_missing`). A garden wall without a foot counts as standing on level ground when the ground was measured as high at the points of the line on both sides, or when somebody says so: `props: {site.level: true}`, or the button on the page for the ground.
+
+Measured heights count more than that statement. It does not count when the ground at the two points of a line on either side of the wall differs, or when heights measured within 1 m of the wall do, from one side to the other or against the ends of the wall, by more than twice their standard deviation (at least 30 mm, at most 100 mm). Heights are compared at the same place along the wall, so a wall may run downhill. The depth is then unknown, `check` names the contradiction (`level_contradicted`), and the page does not accept the button.
+
+A wall or bank with `state: under_construction` or `removed` gives no step either, and nobody knows how the ground runs there now: the depth of lines beside it is unknown (`step_unsettled`). When the ground was laid anew, measure it and take the entry out; until then the depth stays unknown. One that was **entered by mistake** was never there. It gets `state: removed` and `props: {site.mistake: true}`, which is what the page does when it is taken back. Then neither the wall nor the heights of its foot count, and no depth stays unknown because of it.
+
+**Depth between two points.** Somebody digs by it, so it is told only where the ground runs straight from one point of the line to the next, as the line does. In between it is **unknown** when the line
+
+- crosses a wall or bank, or passes within 1 m of its end (further for one that is higher than that);
+- comes within 1 m of a wall or bank of which the foot, a height or a place is missing, that is being built, or that was removed. Where such a one has no place as a whole, no depth between two points of that plot is told. A garden wall without a foot does not count when it stands on level ground, see above;
+- passes the edge of a new surface;
+- lies below terrain that leaves the straight way by more than twice the standard deviation of depth and height, at least 3 cm and at most 10 cm, or beside a measured height that could only be reached at more than 45 degrees.
+
+At the points themselves the depth stays as it was measured. Add a point on either side if you know more. Drawings show such a stretch dashed, and the 3D view says "unknown in places". Where a wall or bank lies between the place somebody asks about and a line, the answer says that the depth counts from the ground above the line. Nothing is said about whether a bank or wall holds, or how steep it may be. That needs a professional.
+
+**Fall.** The fall of a driveway, path, terrace or row of parking spaces follows from the measured heights of its corners, three or more in one plane (within 3 cm, or three times their uncertainty). With fewer it is unknown. A wanted fall is written down as `grade`, from the point at the upper end towards another, in percent; `height` is that of the new surface at `from` above the finished floor of the datum storey, without it the ground there stays as high as it was measured:
+
+```yaml
+  - {id: "e-drive-new", type: "site:driveway", state: "planned", outline: ["p-e1", "p-e2", "p-e3", "p-e4"], grade: {from: "p-e4", to: "p-e1", fall: 2.5}}
+```
+
+**Which surface a depth counts from.** Always the ground as it is. While a surface is only planned, a line that is there keeps its depth, and beside it stands how deep it will lie below the planned surface, where the ground above it was measured at that very point. A planned line under a planned surface is recorded with its depth below that surface. When the work is done, the area gets `state: existing` and `since: "2027-05-01"` in its `grade`: heights and depths measured before that day count from the ground before, those from that day on from the new one. **The line stays where it was measured, only its depth changes**, and it is unknown until the new ground was measured above it. Without `since` every measurement counts as one from before. Between a point under a new surface and one beside it the depth is unknown, as at a wall. `check` reports a line that a planned surface would lay open (`line_bared`).
+
+**Steps outside** (`site:steps`) are an outline of four points that begins with the lower edge, and `props: {site.steps: 15}`. How high one is follows from the heights of the four corners.
+
+**An inspection shaft** is a node `plumb:inspection_chamber` on a point of the plot. The height of its cover is known when the ground there was measured (`level_transfer`) and the dimension `height_above_ground` (0: flush) or `depth` of the shaft too. The fall of a waste or rain water pipe is computed between points where both the ground and the depth were measured. One that rises in the direction it was recorded in, by more than the uncertainty and 2 cm, is reported (`line_uphill`).
+
+What water does on a surface, how steep something may be, and whether a wall or bank holds is not computed. That needs a professional.
 
 **Lines outside.** Systems, nodes and segments are those of section 9, and one segment may lead from the distribution board in the cellar to the gate. Outside, a route goes over points of the plot (`via`), and a node stands on one: `placement: {host: {point: "p-gate-left"}, turn: 90}`, its height by the dimension `depth` or `height_above_ground`. The depth of a line at a point is the first of these that is known: the dimension `depth` of `<segment>/<point>`, of the point, of the segment, of the trench that the line follows there (it has this point and the one before or after it in common with the trench). A trench that is only planned tells the depth of planned lines only, and two trenches with different depths tell nothing. When none is, the depth is **unknown**, never a usual value. A trench is shared by all segments whose route follows two or more of its points in a row.
 

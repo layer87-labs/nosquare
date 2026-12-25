@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 
@@ -443,7 +444,16 @@ func (r *references) observations(sessions []Session) map[string]bool {
 	return withdrawn
 }
 
+// farthest is how far something may lie above or below something else, mm. Nothing is built or dug a kilometre deep, and
+// a surface or a drawing over such a number costs more time than it is worth.
+const farthest = 1e6
+
 func (r *references) observation(o *observation.Observation, place string) {
+	if o.Kind == observation.LevelTransfer || o.Kind == observation.Dimension && slices.Contains([]string{"ground", "depth", "height_above_ground"}, o.Param) {
+		if !(math.Abs(o.Value.Number()) <= farthest) {
+			r.problems = append(r.problems, fault.New(fault.Limit, place, "a height or depth is at most 1 km"))
+		}
+	}
 	from, to, at := []string{categoryPoint}, []string{categoryPoint}, []string{categoryPoint}
 	switch o.Kind {
 	case observation.LevelTransfer:

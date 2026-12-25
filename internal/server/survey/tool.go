@@ -190,6 +190,10 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 		return j.shutter(ctx, now)
 	case ToolRoom:
 		return j.room(ctx, now)
+	case ToolSlope:
+		return j.slopePage(now)
+	case ToolSlopeForm:
+		return j.slopeWrite(ctx, now)
 	case ToolRoofPage:
 		return j.roofPage(now)
 	case ToolRoofForm:

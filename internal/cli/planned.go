@@ -145,6 +145,12 @@ func (a *app) sun(s *planning.Sunshine) []string {
 
 func percent(share float64) string { return strconv.FormatFloat(math.Round(share*100), 'f', 0, 64) }
 
+// applied is what a change did, and which other fields of solar panels it cost panels.
+type applied struct {
+	planning.Done
+	Losses []planning.Loss `json:"losses,omitempty"`
+}
+
 func plannedApplyCommand(a *app, _ *flag.FlagSet) func(context.Context, []string) (result, error) {
 	return func(ctx context.Context, args []string) (_ result, err error) {
 		if len(args) == 0 {
@@ -219,8 +225,11 @@ func plannedApplyCommand(a *app, _ *flag.FlagSet) func(context.Context, []string
 			if len(lines) == 0 {
 				lines = []string{"stored"}
 			}
-			lines = append(lines, planning.Fewer(d.b, d.r.Geometry, then.Geometry, done.Created, a.lang)...)
-			return result{data: done, lines: lines, next: "nosquare planned list"}, nil
+			losses := planning.Losses(d.b, d.r, then, done.Created, a.lang)
+			for _, x := range losses {
+				lines = append(lines, x.String(a.lang))
+			}
+			return result{data: applied{done, losses}, lines: lines, next: "nosquare planned list"}, nil
 		})(ctx, args)
 	}
 }

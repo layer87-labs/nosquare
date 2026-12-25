@@ -10,9 +10,31 @@ The garden is measured from the house and never changes it. Model: `model/plot.y
    `nosquare plot point Birch --from A=4.30m --from B=7.10m`. Ask for a third distance: two leave a mirrored place, and
    nothing shows a mistake. `--line A,B --along 2m --out 3m` is along a wall and square away from it.
 3. Things stand on points: `nosquare plot add lawn --points R1,R2,R3,R4`. Types: lawn, bed, terrace, driveway, path, water,
-   hole, outbuilding (around an area), fence, garden_wall, hedge, gate, trench (along a line), tree (one point).
+   hole, steps, outbuilding (around an area), fence, garden_wall, bank, hedge, gate, trench (along a line), tree (one point).
    `--planned` for what is not there yet.
 4. Paced off or guessed: `~` in front of the length.
+
+## On a slope
+
+- Height of the ground: `nosquare plot point R1 --below-floor 80cm`, from the finished floor of the ground storey; also at a
+  corner of the house (`plot point A --below-floor 45cm`). The house stays level.
+- A wall or bank between two levels has a top and a foot: `plot add garden-wall|bank --points W1,W2 --foot F1,F2`. All four
+  points need a height. Without `foot` nobody can tell where the ground steps, and the depth of lines beside it is unknown:
+  ask for it. The same holds wherever the ground between two points of a line is not straight.
+- A garden wall on level ground: ask whether the ground is as high on both sides. If the person says yes,
+  `prop set e-wall site.level=true`; otherwise the depth of a line below it stays unknown. Measured heights that
+  differ from one side to the other count more, and `check` says so (`level_contradicted`).
+- A wall that was torn down gets `state: removed`: depths beside it are unknown until the entry is taken out. Only one
+  that was never there also gets `props: {site.mistake: true}`.
+- Steps outside: `plot add steps --points <lower edge, then upper> --steps 8`.
+- Fall of a driveway: follows from the heights of its corners. A wanted one: `plot fall e-driveway --from E4 --to E1
+  --percent 2.5`, with the percentage the person names. When it is built: `plot built e-driveway-planned --since <day>`.
+- Depths count from the ground as it is now. Before a surface is changed, ask for the height of the ground above every line
+  under it; afterwards the depth is unknown until the new ground is measured there.
+- An inspection shaft is a node `plumb:inspection_chamber`; the height of its cover is the dimension `height_above_ground`.
+
+In the files: `foot` beside `line`, `grade: {from, to, fall, height, since}` on an area, `props: {site.steps: 8}`. Never say
+that a wall or bank holds, how steep something may be or where water runs. That needs a professional.
 
 ## Lines in the ground
 

@@ -16,6 +16,8 @@ import (
 const (
 	dryArea  = 1.0
 	dryShare = 0.05
+
+	leastRise = 20.0 // mm a pipe has to rise before that is said
 )
 
 // ground gives hints about lines in the garden. The limits are those somebody wrote into the model of the plot; there
@@ -32,6 +34,8 @@ func (c *checker) ground() {
 		for _, s := range system.Segments {
 			if s.State != building.Removed {
 				c.shallow(system, s, limits)
+				c.bared(s)
+				c.uphill(s)
 				c.around(s, limits.FromTree)
 			}
 		}
@@ -59,6 +63,56 @@ func (c *checker) shallow(system *geometry.System, s *geometry.Segment, limits b
 	if least < limit {
 		c.add(newFinding("line_shallow", []string{s.ID}, about+number(plane.R1(least)), number(limit)).with(plane.R1(least), "mm"))
 	}
+}
+
+// bared looks for a line that a planned surface would lay open.
+func (c *checker) bared(s *geometry.Segment) {
+	worst, area := 0.0, ""
+	for _, p := range s.Ground {
+		if p != nil && p.Planned != nil && p.Planned.Depth != nil && *p.Planned.Depth < worst {
+			worst, area = *p.Planned.Depth, p.Planned.Area
+		}
+	}
+	if area != "" {
+		c.add(newFinding("line_bared", []string{s.ID, area}, number(plane.R1(-worst))).with(plane.R1(-worst), "mm"))
+	}
+}
+
+// uphill looks for waste and rain water pipes that rise on their way by more than the uncertainty of the heights. Other
+// lines have no FallAfter.
+func (c *checker) uphill(s *geometry.Segment) {
+	if len(s.Ground) != len(s.Polyline) {
+		return
+	}
+	worst, from, to := 0.0, "", ""
+	for i, p := range s.Ground {
+		if p == nil || p.FallAfter == nil || i+1 >= len(s.Ground) || s.Ground[i+1] == nil {
+			continue
+		}
+		q := s.Ground[i+1]
+		sigma := 0.0
+		for _, end := range []*geometry.Ground{p, q} {
+			if end.DepthSigma != nil {
+				sigma = math.Hypot(sigma, *end.DepthSigma)
+			}
+		}
+		if rise := s.Polyline[i+1][2] - s.Polyline[i][2]; rise > max(2*sigma, leastRise) && rise > worst {
+			worst, from, to = rise, c.label(p.Point), c.label(q.Point)
+		}
+	}
+	if worst > 0 {
+		c.add(newFinding("line_uphill", []string{s.ID}, number(plane.R1(worst)), from, to).with(plane.R1(worst), "mm"))
+	}
+}
+
+// label is what a point is called in the field, its id without one.
+func (c *checker) label(id string) string {
+	for _, p := range c.g.Points {
+		if p.ID == id && p.Label != nil && *p.Label != "" {
+			return *p.Label
+		}
+	}
+	return id
 }
 
 // outside are the parts of a line in the garden, and how well their place is known.
@@ -114,6 +168,9 @@ func (c *checker) around(s *geometry.Segment, fromTree float64) {
 	}
 	for _, b := range c.g.Site.Barriers {
 		planned(&b.SiteItem, gapTo(parts, plane.PlanRing(b.Line), b.Closed))
+	}
+	for _, b := range c.g.Site.Banks {
+		planned(&b.SiteItem, gapTo(parts, plane.PlanRing(b.Top), false))
 	}
 	for _, t := range c.g.Site.Trenches {
 		if !slices.Contains(t.Segments, s.ID) {
