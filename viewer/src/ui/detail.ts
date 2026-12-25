@@ -307,7 +307,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       row(f.thickness, format.length(Math.max(...e.data.solids.filter((s) => s.role === 'body').map((s) => s.top[0][2] - s.bottom[0][2]))));
       break;
     case 'roof':
-      for (const p of e.data.planes) row(`${f.pitch} · ${p.id}`, `${format.number(p.pitch_deg, 1)}° · ${format.number(p.area, 1)} m²`);
+      for (const p of e.data.planes) row(`${f.pitch} · ${p.id}`, `${e.data.fall_unknown ? t.fallUnknown : `${format.number(p.pitch_deg, 1)}°`} · ${format.number(p.area, 1)}\u00a0m²`);
       if (e.data.planes.every((p) => !p.layers?.length)) len(f.thickness, e.data.planes[0]?.thickness ?? null);
       roofLayers(e.data.planes);
       break;
@@ -319,7 +319,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
         row(t.solar.power, `${format.number(d.power, 0)} W`);
         row(t.solar.total, `${format.number((d.power * d.panels.length) / 1000, 2)} kWp`);
       }
-      row(f.pitch, `${format.number(d.pitch_deg, 1)}°`);
+      row(f.pitch, model.geo.roofs.find((r) => r.id === d.roof)?.fall_unknown ? t.fallUnknown : `${format.number(d.pitch_deg, 1)}°`);
       row(t.parts.roofs, link(d.roof));
       if (d.state === 'planned') section(t.solar.shade, ...shade(d.id));
       section(t.solar.about, h('p', { class: 'muted' }, t.solar.note));
