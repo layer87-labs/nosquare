@@ -190,6 +190,10 @@ func TestInsulatingAFloor(t *testing.T) {
 	}
 	between := insulation(CellarCeiling, 100, 0.04, "r-west/floor")
 	between.Rafters = &building.Rafters{Share: 0.15, Conductivity: 0.13}
+	deep := between
+	deep.Insulation = &building.Insulation{Thickness: 240, Conductivity: 0.04}
+	half := cellarHouse(t, `{id: "beams", function: "joists", material: "spruce", between: "mineral wool"}, {id: "below", function: "joists", material: "spruce", between: "air"}`, "")
+	half.Add(thick("o-c-1", "r-west/floor/beams", 160), thick("o-d-1", "r-west/floor/below", 60))
 	for name, x := range map[string]struct {
 		house          *houses.House
 		warm           string
@@ -202,6 +206,8 @@ func TestInsulatingAFloor(t *testing.T) {
 		"on a ceiling":      {solid(), "r-cellar", insulation(TopCeiling, 50, 0.04, "r-cellar/ceiling"), "r-west: from 2.50 to 2.45 m", ""},
 		"between no beams":  {solid(), "r-west", between, "", "No beams are recorded there"},
 		"between, but full": {beams("mineral wool"), "r-west", between, "", "Something lies between the beams already"},
+		"higher than beams": {beams("air"), "r-west", deep, "", "Between the beams there is room for 22 cm. The insulation is thicker."},
+		"the rest is less":  {half, "r-west", between, "", "Between the beams there is room for 6 cm."},
 		"not on a ceiling":  {solid(), "r-cellar", insulation(FloorOnTop, 50, 0.04, "r-cellar/ceiling"), "", ""},
 	} {
 		o := try(x.house, x.warm, x.measure)

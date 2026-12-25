@@ -116,12 +116,26 @@ func (c *Compared) finish(lang string) {
 
 // fits says whether a measure can be put on a part. why is only there when it is meant for such parts but not for this one.
 func fits(m *building.Measure, p *Part, lang string) (ok bool, why string) {
+	const spare = 10.0 // mm; nobody measures rafters better than that
+	tight := m.Rafters != nil && m.Insulation != nil && p.free != nil && m.Thickness > *p.free+spare
+	if m.Rafters != nil && p.Kind == RoofPart {
+		switch {
+		case p.solid:
+			return false, i18n.T(lang, "No rafters are recorded there, so nothing can go between them.")
+		case p.filled:
+			return false, i18n.T(lang, "Something lies between the rafters already. Nothing more goes in there.")
+		case tight:
+			return false, i18n.T(lang, "Between the rafters there is room for %s cm. The insulation is thicker.", Decimal(*p.free/10, 0, lang))
+		}
+	}
 	if m.Rafters != nil && (p.Kind == Ceiling || p.Kind == Floor) {
 		switch {
 		case p.solid:
 			return false, i18n.T(lang, "No beams are recorded there, so nothing can go between them.")
 		case p.filled:
 			return false, i18n.T(lang, "Something lies between the beams already. Nothing more goes in there.")
+		case tight:
+			return false, i18n.T(lang, "Between the beams there is room for %s cm. The insulation is thicker.", Decimal(*p.free/10, 0, lang))
 		}
 	}
 	switch m.Kind {
@@ -281,6 +295,9 @@ func (e *Envelope) plan(g *geometry.Geometry, measures []building.Measure, lang 
 			r.Open = append(r.Open, i18n.T(lang, "%s: not computed for %s m² (%s)", o.Name, Decimal(o.Without, 1, lang), strings.Join(why, ", ")))
 		case o.Area == 0:
 			why := i18n.T(lang, "There is nothing here that it fits.")
+			if !slices.ContainsFunc(e.Parts, func(p Part) bool { return slices.Contains(m.Objects, p.Object) }) {
+				why = i18n.T(lang, "It belongs to no room of which somebody has said that it is heated.")
+			}
 			if len(o.Unfit) > 0 {
 				why = strings.Join(o.Unfit, " ")
 			}

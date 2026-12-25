@@ -37,11 +37,12 @@ type Part struct {
 	// Conductivity names the materials that are missing for a U-value from the layers.
 	Conductivity []string `json:"conductivity_missing,omitempty"`
 	air          bool     // a layer of air is recorded in it
-	// of floors and ceilings: solid has no beams according to its layers, filled has something between them. thick is that of
-	// everything together, in mm; nil when nobody knows.
+	// of roofs, floors and ceilings: solid has no rafters or beams according to its layers, filled has something everywhere
+	// between them. free is how high they are where nothing is recorded between them, in mm; nil when nobody knows.
 	solid, filled bool
-	thick         *float64
-	Why           string `json:"-"` // there is none from the layers, NoFilling or NoAir
+	free          *float64
+	thick         *float64 // of a floor or ceiling with everything on both sides, in mm; nil when nobody knows
+	Why           string   `json:"-"` // there is none from the layers, NoFilling or NoAir
 	Loss
 	// Missing says what it takes to compute the loss: other, u_value, or the name of a temperature.
 	Missing []string `json:"missing,omitempty"`
@@ -63,6 +64,8 @@ type Group struct {
 	U      *U       `json:"u,omitempty"` // from the best to the worst of its parts
 	// WithoutU is the area of which nobody knows the U-value.
 	WithoutU float64 `json:"without_u,omitempty"`
+	// Conductivity names the materials that are missing for a U-value from the layers, as they are recorded.
+	Conductivity []string `json:"conductivity_missing,omitempty"`
 	// Open: the model does not know for sure what is on the other side, so a person can say it.
 	Open bool `json:"other_can_be_said,omitempty"`
 	Said bool `json:"other_said,omitempty"` // and somebody has
@@ -418,6 +421,11 @@ func (e *Envelope) group(g *geometry.Geometry, lang string) {
 		x.Assumable = x.Assumable || p.assumable
 		x.add(&p)
 		x.addU(&p, lang)
+		for _, m := range p.Conductivity {
+			if !slices.Contains(x.Conductivity, m) {
+				x.Conductivity = append(x.Conductivity, m)
+			}
+		}
 		if !slices.Contains(x.Object, p.Object) {
 			x.Object = append(x.Object, p.Object)
 		}

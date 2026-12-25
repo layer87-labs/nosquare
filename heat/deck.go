@@ -118,24 +118,39 @@ func (v *valuer) deck(p *Part) (d deck) {
 	return d
 }
 
-// describe says of a floor or ceiling what matters for insulating it.
+// describe says of a floor, ceiling or roof what matters for insulating it.
 func (v *valuer) describe(p *Part) {
-	if p.Kind != Ceiling && p.Kind != Floor {
+	var layers []geometry.WallLayer
+	switch p.Kind {
+	case RoofPart:
+		layers = v.layers(p)
+	case Ceiling, Floor:
+		d := v.deck(p)
+		p.thick, layers = d.thick, d.layers
+	default:
 		return
 	}
-	d := v.deck(p)
-	p.thick = d.thick
-	beams := false
-	for i := range d.layers {
-		if l := &d.layers[i]; l.Ribs() {
-			beams = true
-			p.filled = p.filled || l.Between != nil && !hollow(l)
+	ribs, free, height, known := 0, 0, 0.0, true
+	for i := range layers {
+		l := &layers[i]
+		if l.Function != "rafters" { // battens take no insulation
+			continue
+		}
+		if ribs++; l.Between != nil && !hollow(l) {
+			continue
+		}
+		free++ // empty, or nobody has said what lies there
+		if l.Thickness.Value == nil {
+			known = false
+		} else {
+			height += *l.Thickness.Value
 		}
 	}
-	if slices.ContainsFunc(d.layers, func(l geometry.WallLayer) bool { return l.Ribs() && hollow(&l) }) {
-		p.filled = false // there is room beside what lies there
+	p.filled = ribs > 0 && free == 0
+	if free > 0 && known {
+		p.free = &height
 	}
-	p.solid = !beams && slices.ContainsFunc(d.layers, func(l geometry.WallLayer) bool { return carries(l.Function) })
+	p.solid = ribs == 0 && slices.ContainsFunc(layers, func(l geometry.WallLayer) bool { return carries(l.Function) })
 }
 
 // thickness adds up layers. complete is false when one of them is not known.
