@@ -1,0 +1,97 @@
+name: mcp-registry
+
+# Puts the latest release into the MCP Registry (registry.modelcontextprotocol.io), where AI clients look for servers. The
+# entry is server.json; its version is that of the release. What is published there can never be changed, so the very first
+# time a person starts this by hand on main (Actions > mcp-registry > Run workflow). After that it follows the releases. A
+# version that is there already is left alone.
+on:
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+  schedule: # GitHub reports no end of a release that a workflow started with its own token
+    - cron: "11 5 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: mcp-registry
+
+jobs:
+  due:
+    if: >-
+      github.repository == 'layer87-labs/nosquare' && github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.due.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - id: due
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          version=${tag#v}
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          name=$(jq -er '.name | @uri' server.json)
+          versions="$RUNNER_TEMP/versions.json"
+          status=$(curl --silent --show-error --retry 3 --max-time 60 --output "$versions" --write-out '%{http_code}' \
+            "https://registry.modelcontextprotocol.io/v0.1/servers/$name/versions?include_deleted=true")
+          case "$status" in
+            200) ;;
+            404) echo '{"servers": []}' > "$versions" ;;
+            *) echo "::error::the registry answers with $status"; exit 1 ;;
+          esac
+          there=$(jq -r --arg version "$version" '[.servers[].server.version] | if . == [] then "never" else any(. == $version) end' "$versions")
+          if [ "$there" = true ]; then
+            echo "$version is in the registry already." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$there" = never ] && [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
+            echo "Nothing is in the registry yet. The first time somebody starts this by hand." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+          fi
+
+  publish:
+    needs: due
+    if: needs.due.outputs.version != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # the registry believes GitHub that this is the repository; there is no secret
+    env:
+      PUBLISHER: v1.8.28 # of mcp-publisher
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Download mcp-publisher and check who built it
+        working-directory: ${{ runner.temp }}
+        run: |
+          archive=mcp-publisher_linux_amd64.tar.gz
+          for file in "$archive" "$archive.sigstore.json"; do
+            curl --fail --location --silent --show-error --retry 3 --output "$file" \
+              "https://github.com/modelcontextprotocol/registry/releases/download/$PUBLISHER/$file"
+          done
+          cosign verify-blob "$archive" --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/$PUBLISHER" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+          tar xzf "$archive" mcp-publisher
+      - env:
+          VERSION: ${{ needs.due.outputs.version }}
+        run: |
+          jq --arg version "$VERSION" '.version = $version' server.json > "$RUNNER_TEMP/server.json"
+          cat "$RUNNER_TEMP/server.json"
+          "$RUNNER_TEMP/mcp-publisher" validate "$RUNNER_TEMP/server.json"
+          "$RUNNER_TEMP/mcp-publisher" login github-oidc
+          "$RUNNER_TEMP/mcp-publisher" publish "$RUNNER_TEMP/server.json"
+          echo "Published $VERSION." >> "$GITHUB_STEP_SUMMARY"

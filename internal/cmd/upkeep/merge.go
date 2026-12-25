@@ -250,7 +250,7 @@ func untried(files []file) string {
 	for _, f := range files {
 		switch f.Name {
 		case ".github/workflows/release.yml", ".github/workflows/upkeep.yml", ".github/workflows/merge.yml",
-			".github/workflows/pages.yml", ".github/workflows/website.yml":
+			".github/workflows/mcp-registry.yml", ".github/workflows/pages.yml", ".github/workflows/website.yml":
 			for _, line := range added(f) {
 				if !slices.Contains(tried, line) {
 					return "the checks do not try it: `" + line + "`"

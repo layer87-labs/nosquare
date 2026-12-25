@@ -1,7 +1,9 @@
 package nosquare
 
 import (
+	"encoding/json"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -133,5 +135,74 @@ func TestNothingIsMissingInCI(t *testing.T) {
 	}
 	if found < 15 || shared < 300 {
 		t.Errorf("found only %d fuzz targets and %d tests of the server", found, shared)
+	}
+}
+
+// What stands in the MCP Registry can never be changed, and only the workflow says which version it is.
+func TestEntryInTheMCPRegistry(t *testing.T) {
+	data, err := os.ReadFile("server.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var entry struct {
+		Name        string  `json:"name"`
+		Title       string  `json:"title"`
+		Description string  `json:"description"`
+		Version     *string `json:"version"`
+		Packages    any     `json:"packages"`
+		Remotes     []struct {
+			Type string `json:"type"`
+			URL  string `json:"url"`
+		} `json:"remotes"`
+	}
+	if err := json.Unmarshal(data, &entry); err != nil {
+		t.Fatal(err)
+	}
+	if entry.Name != "io.github.layer87-labs/nosquare" { // GitHub vouches for this name and no other
+		t.Errorf("the name is %q", entry.Name)
+	}
+	if n := len([]rune(entry.Description)); entry.Title == "" || n == 0 || n > 100 {
+		t.Errorf("title %q, description of %d characters; the registry takes 100", entry.Title, n)
+	}
+	if entry.Version != nil || entry.Packages != nil {
+		t.Error("the version comes from the release, and there is no package that runs by itself")
+	}
+	readme, err := os.ReadFile("README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entry.Remotes) != 1 || entry.Remotes[0].Type != "streamable-http" || !strings.Contains(string(readme), "--transport http nosquare "+entry.Remotes[0].URL+"\n") {
+		t.Errorf("not the address in the README: %+v", entry.Remotes)
+	}
+
+	data, err = os.ReadFile(".github/workflows/mcp-registry.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var workflow struct {
+		On          map[string]any    `yaml:"on"`
+		Permissions map[string]string `yaml:"permissions"`
+		Jobs        map[string]struct {
+			If          string            `yaml:"if"`
+			Needs       string            `yaml:"needs"`
+			Permissions map[string]string `yaml:"permissions"`
+		} `yaml:"jobs"`
+	}
+	if err := yaml.Unmarshal(data, &workflow); err != nil {
+		t.Fatal(err)
+	}
+	if on := slices.Sorted(maps.Keys(workflow.On)); !slices.Equal(on, []string{"schedule", "workflow_dispatch", "workflow_run"}) {
+		t.Errorf("started by %q", on)
+	}
+	if first := workflow.Jobs["due"].If; !strings.HasPrefix(first, "github.repository == 'layer87-labs/nosquare' && github.ref == 'refs/heads/main' &&") {
+		t.Errorf("runs elsewhere too: %s", first)
+	}
+	if len(workflow.Permissions) != 0 || len(workflow.Jobs) != 2 || workflow.Jobs["publish"].Needs != "due" ||
+		!maps.Equal(workflow.Jobs["due"].Permissions, map[string]string{"contents": "read"}) ||
+		!maps.Equal(workflow.Jobs["publish"].Permissions, map[string]string{"contents": "read", "id-token": "write"}) {
+		t.Errorf("may do more than it needs: %+v", workflow)
+	}
+	if strings.Contains(string(data), "secrets.") {
+		t.Error("there is no secret")
 	}
 }
