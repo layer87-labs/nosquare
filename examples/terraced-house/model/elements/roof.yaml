@@ -10,6 +10,7 @@ elements:
     name: "Pitched roof"
     names: {de: "Satteldach"}
     type: "core:roof"
+    build_up: "b-roof"
     planes:
       - {id: "street", points: ["p-roof-1", "p-roof-2", "p-roof-3", "p-roof-4"], material: "clay tiles"}
       - {id: "yard", points: ["p-roof-4", "p-roof-3", "p-roof-5", "p-roof-6"], material: "clay tiles"}

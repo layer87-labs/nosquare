@@ -103,6 +103,18 @@ func (b *Building) BuildUp(w *Wall) *BuildUp {
 	return lookup[BuildUp](b, *w.BuildUp)
 }
 
+// RoofBuildUp returns the layers of a plane of a roof, or nil. They are its own when they differ from those that the roof
+// has: what was measured on the roof then says nothing about this plane.
+func (b *Building) RoofBuildUp(e *Element, p *RoofPlane) (buildUp *BuildUp, own bool) {
+	if p.BuildUp == nil {
+		if e.BuildUp == nil {
+			return nil, false
+		}
+		return lookup[BuildUp](b, *e.BuildUp), false
+	}
+	return lookup[BuildUp](b, *p.BuildUp), e.BuildUp != nil && *e.BuildUp != *p.BuildUp
+}
+
 // Owner returns the storey of a room, wall, opening or point, or the system of a node or segment.
 func (b *Building) Owner(id string) string { return b.index[id].owner }
 

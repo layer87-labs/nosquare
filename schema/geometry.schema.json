@@ -1037,7 +1037,12 @@
             "joists",
             "suspended",
             "screed",
-            "finish"
+            "finish",
+            "rafters",
+            "battens",
+            "counter_battens",
+            "sarking",
+            "covering"
           ]
         },
         "material": {
@@ -1047,9 +1052,13 @@
           "$ref": "#/$defs/quantity",
           "description": "value null when unknown"
         },
+        "source": {"enum": ["survey", "lidar", "photo", "plan", "statement", "assumption"], "description": "since 1.8, layers of a roof: where the thickness comes from; of several the one with the most weight in the class that provenance of the thickness names; absent when it is unknown or a remainder"},
+        "between": {"type": "string", "description": "since 1.8, rafters and battens of a roof: the material between them; absent when nobody knows"},
+        "width": {"$ref": "#/$defs/quantity", "description": "since 1.8, rafters and battens of a roof: of one of them"},
+        "spacing": {"$ref": "#/$defs/quantity", "description": "since 1.8, rafters and battens of a roof: from the middle of one to the middle of the next"},
         "remainder": {
           "type": "boolean",
-          "description": "thickness was computed as wall thickness minus the other layers"
+          "description": "thickness was computed as that of the wall or roof minus the other layers"
         }
       }
     },
@@ -1543,6 +1552,7 @@
         "type": {
           "type": "string"
         },
+        "corners": {"enum": ["inside"], "description": "since 1.8: the heights of the roof were given on its underside; ring then depends on the thickness, and determined and provenance include it. Absent when they were given on the covering"},
         "planes": {
           "type": "array",
           "items": {
@@ -1567,6 +1577,10 @@
                 "description": "top surface"
               },
               "holes": {"type": "array", "items": {"$ref": "#/$defs/ring3"}, "description": "since 1.7: roof windows in the plane, on its top surface; absent without any"},
+              "build_up": {"$ref": "#/$defs/id", "description": "since 1.8; absent when no layers are recorded"},
+              "layers": {"type": "array", "items": {"$ref": "#/$defs/layer"}, "description": "since 1.8, from inside to outside; thickness is their sum when all are known, not counting a membrane without one, unless total is better known"},
+              "total": {"$ref": "#/$defs/quantity", "description": "since 1.8, beside layers: the thickness as it was given for the whole roof or plane; it is thickness too when a layer is unknown, or when it is of a stronger class than the sum, or of the same and more exact"},
+              "total_source": {"enum": ["survey", "lidar", "photo", "plan", "statement", "assumption"], "description": "since 1.8: where total comes from"},
               "underside": {
                 "$ref": "#/$defs/ring3"
               },

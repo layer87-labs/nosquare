@@ -33,10 +33,11 @@ var patterns = map[string]pattern{
 	"earth": {families: []family{
 		{45, 4, [2]float64{3, 3}, 0}, {45, 4, [2]float64{3, 3}, 0.2}, {45, 4, [2]float64{3, 3}, 0.4},
 	}},
-	"metal":   {background: black},
-	"glass":   {background: "#dfe9ee"},
-	"unknown": {background: "#d4d4d4"}, // cut, but nobody recorded what it is made of
-	"solid":   {background: "#3c3c3c"},
+	"metal":         {background: black},
+	"glass":         {background: "#dfe9ee"},
+	"contradictory": {background: "#d4d4d4"}, // cut, and what is recorded about its layers does not fit together
+	"unknown":       {background: "#d4d4d4"}, // cut, but nobody recorded what it is made of
+	"solid":         {background: "#3c3c3c"},
 }
 
 var patternByCategory = map[string]string{
