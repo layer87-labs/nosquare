@@ -367,7 +367,7 @@ func (d heatData) TooLow() bool {
 // Partly says why some of the part has no U-value while the rest has one.
 func (d heatData) Partly() (list []heat.Missing) {
 	for _, m := range d.Part.Missing {
-		if slices.Contains([]string{heat.NoU, heat.NoFilling, heat.NoSum, heat.NoAir, heat.NoCarrier, heat.TwoSided}, m.Why) {
+		if slices.Contains([]string{heat.NoU, heat.NoFilling, heat.NoSum, heat.NoAir, heat.NoSpace, heat.NoCarrier, heat.TwoSided}, m.Why) {
 			list = append(list, m)
 		}
 	}

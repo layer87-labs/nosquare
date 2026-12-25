@@ -104,6 +104,7 @@ func TestLayersOfAFloorAreRefused(t *testing.T) {
 		"say of every layer what it is": {Room: "r-living", Part: "floor", Layers: []RoofLayer{{Function: "rafters"}}},
 		"changed in the meantime":       {Room: "r-living", Part: "floor", Layers: []RoofLayer{{ID: "cellar", Function: "structure"}}},
 		"a layer is there twice":        {Room: "r-living", Part: "floor", Layers: []RoofLayer{{ID: "finish", Function: "finish"}, {ID: "finish", Function: "finish"}}},
+		"cannot be wider":               {Room: "r-living", Part: "floor", Layers: []RoofLayer{{Function: "joists", Width: gave(700, "survey"), Spacing: gave(100, "survey")}}},
 		"something between them":        {Room: "r-living", Part: "floor", Layers: []RoofLayer{{Function: "boards", Between: "air"}}},
 		"say for every measure whether": {Room: "r-living", Part: "floor", Layers: []RoofLayer{{Function: "boards", Thickness: gave(20, "")}}},
 	} {
@@ -184,6 +185,33 @@ func TestAFloorWithLayersLosesHeat(t *testing.T) {
 	if text := heatText(tried["plan"]); !strings.Contains(text, "ound") || pick(tried, "plan.measures.0") == nil {
 		t.Errorf("%s", text)
 	}
+}
+
+// What cannot be computed is said when a measure is written down, and a question about a floor belongs to its room.
+func TestWhatAPlanCannotSayIsSaidAtOnce(t *testing.T) {
+	p := pool(usual())
+	files := example(t, "terraced-house")
+	args := func(v any) []byte { data, _ := json.Marshal(v); return data }
+	_, r := asked(t, p, files, Tool{Name: ToolWriteHeat, Language: "en", Confirmed: true, Args: args(map[string]any{"rooms": []any{map[string]any{"rooms": roomsOf(t, p, files), "heated": true}}})})
+	answer, _ := asked(t, p, r.Files, Tool{Name: ToolWriteHeat, Language: "en", Args: args(map[string]any{"measures": []any{map[string]any{"kind": "roof", "objects": []string{"e-roof/street"}, "thickness": 100, "conductivity": 0.04, "rafter_share": 0.1, "rafter_conductivity": 0.13}}})})
+	if text := heatText(answer["remarks"]); !strings.Contains(text, "Something lies between the rafters already") {
+		t.Error(text)
+	}
+	room := roomsOf(t, p, files)[0]
+	for place, want := range map[string]string{room + "/floor": room, room + "/ceiling": room, room: room} {
+		answer, _ = asked(t, p, files, Tool{Name: ToolEntry, Language: "en", Time: "2026-12-24T12:00:00Z", Args: args(map[string]any{"text": "Is it dry?", "place": place})})
+		expect(t, answer, "entry.place", want)
+	}
+}
+
+func roomsOf(t *testing.T, p *Pool, files map[string][]byte) (ids []string) {
+	t.Helper()
+	for _, s := range floorLayersOf(t, p, files, "", "").Storeys {
+		for _, r := range s.Rooms {
+			ids = append(ids, r.ID)
+		}
+	}
+	return ids
 }
 
 func heatText(v any) string { data, _ := json.Marshal(v); return string(data) }

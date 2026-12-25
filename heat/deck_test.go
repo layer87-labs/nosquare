@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/houses"
 )
 
@@ -203,7 +204,7 @@ func TestInsulatingAFloor(t *testing.T) {
 		"on the floor":      {solid(), "r-west", insulation(FloorOnTop, 50, 0.04, "r-west/floor"), "All layers together grow from 22 to 27 cm.|The floor lies 5 cm higher|Below a door 5 cm|r-west: from 2.50 to 2.45 m", ""},
 		"under the floor":   {solid(), "r-west", insulation(CellarCeiling, 50, 0.04, "r-west/floor"), "All layers together grow from 22 to 27 cm.|r-cellar: from 2.78 to 2.73 m", ""},
 		"under a ceiling":   {solid(), "r-cellar", insulation(CeilingBelow, 50, 0.04, "r-cellar/ceiling"), "The heated rooms get 5 cm lower.|r-cellar: from 2.78 to 2.73 m", ""},
-		"on a ceiling":      {solid(), "r-cellar", insulation(TopCeiling, 50, 0.04, "r-cellar/ceiling"), "r-west: from 2.50 to 2.45 m", ""},
+		"on a ceiling":      {solid(), "r-cellar", insulation(TopCeiling, 50, 0.04, "r-cellar/ceiling"), "Doors and stairs up there stay where they are. Below a door 5 cm|r-west: from 2.50 to 2.45 m", ""},
 		"between no beams":  {solid(), "r-west", between, "", "No beams are recorded there"},
 		"between, but full": {beams("mineral wool"), "r-west", between, "", "Something lies between the beams already"},
 		"higher than beams": {beams("air"), "r-west", deep, "", "Between the beams there is room for 22 cm. The insulation is thicker."},
@@ -237,5 +238,28 @@ func TestInsulatingAFloor(t *testing.T) {
 	o := skin(t, b, r.Geometry).Plan.Measures[0]
 	if text := strings.Join(o.Changes, "\n"); text != "Between the beams nothing grows, as long as they are at least 10 cm high." || o.Saved.Low <= 0 {
 		t.Errorf("%s %+v", text, o.Saved)
+	}
+}
+
+// Below a slope the clear height is that of the lowest place, and the text says so.
+func TestRoomBelowASlopeGetsLower(t *testing.T) {
+	height := func(low, high float64) string {
+		g := &geometry.Geometry{Rooms: []*geometry.Room{{ID: "r-loft", ClearHeight: geometry.ClearHeight{Min: low, Max: high}}}}
+		o := Outcome{Measure: insulation(TopCeiling, 100, 0.04, "r-warm/ceiling")}
+		o.changes(g, []*Part{{Kind: Ceiling, Room: "r-warm", Beside: "r-loft"}}, "en")
+		return o.Changes[len(o.Changes)-1]
+	}
+	for want, x := range map[string][2]float64{"r-loft, at its lowest place: from 0.54 to 0.44 m": {540, 2600}, "r-loft: from 2.50 to 2.40 m": {2500, 2500}, "r-loft, at its lowest place: from 0.05 to 0.00 m": {50, 2600}} {
+		if got := height(x[0], x[1]); got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
+	}
+}
+
+func TestBeamsWiderThanTheirSpacing(t *testing.T) {
+	h := cellarHouse(t, `{id: "beams", function: "joists", material: "spruce", between: "mineral wool"}`, "")
+	h.Add(thick("o-c-1", "r-west/floor/beams", 220), measured("o-e-1", "r-west/floor/beams", "width", 700), measured("o-f-1", "r-west/floor/beams", "spacing", 100))
+	if p := floorOf(t, h, "r-west", "r-west/floor", Unheated); p.U != nil || p.Why != NoSpace {
+		t.Errorf("%+v, %s", p.U, p.Why)
 	}
 }

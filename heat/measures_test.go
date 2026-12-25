@@ -343,11 +343,13 @@ func TestRoomBetweenTheRafters(t *testing.T) {
 		between *string
 		thick   float64
 		want    string
+		says    string
 	}{
-		"filled":          {text("wood fibre"), 100, "Something lies between the rafters already"},
-		"empty":           {text("air"), 140, ""},
-		"nobody knows":    {nil, 140, ""},
-		"empty, too high": {text("air"), 200, "Between the rafters there is room for 14 cm. The insulation is thicker."},
+		"filled":          {text("wood fibre"), 100, "Something lies between the rafters already", ""},
+		"empty":           {text("air"), 140, "", "Between the rafters there is room for 14 cm. Nothing grows."},
+		"nobody knows":    {nil, 100, "", "Between the rafters there is room for 14 cm. Nothing grows."},
+		"nearly fits":     {text("air"), 145, "", "Between the rafters there is room for 14 cm, and the insulation is 14.5 cm thick. Measure again whether it fits."},
+		"empty, too high": {text("air"), 200, "Between the rafters there is room for 14 cm. The insulation is thicker.", ""},
 	} {
 		e, _ := planned(t, "terraced-house", func(g *geometry.Geometry, _ *Envelope, h *building.Heat) {
 			for _, roof := range g.Roofs {
@@ -368,6 +370,9 @@ func TestRoomBetweenTheRafters(t *testing.T) {
 		o := e.Plan.Measures[0]
 		if got := strings.Join(o.Unfit, " "); (o.Area == 0) != (x.want != "") || !strings.Contains(got, x.want) || x.want == "" && got != "" {
 			t.Errorf("%s: %g m², %q", name, o.Area, got)
+		}
+		if got := strings.Join(o.Changes, "\n"); got != x.says {
+			t.Errorf("%s: %s", name, got)
 		}
 	}
 }

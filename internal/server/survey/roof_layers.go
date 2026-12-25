@@ -204,6 +204,9 @@ func (a *LayersArgs) check() error {
 				return err
 			}
 		}
+		if l.Width != nil && l.Spacing != nil && l.Width.Value > l.Spacing.Value {
+			return fault.New(fault.Usage, "spacing", "rafters, beams or battens cannot be wider (%g mm) than it is from the middle of one to the next (%g mm)", l.Width.Value, l.Spacing.Value)
+		}
 	}
 	if a.Total != nil && !(a.Total.Value >= roofLimits[RoofThickness][0] && a.Total.Value <= roofLimits[RoofThickness][1]) {
 		return fault.New(fault.Usage, RoofThickness, "a roof is between 2 cm and 1 m thick")

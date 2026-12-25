@@ -31,7 +31,7 @@ build it like this" has to start from.
   beams. Several measures in one call are put on together: compare variants in separate calls. The answer has before and
   after, what gets thicker, which rooms get lower, and what a specialist has to check. Pass all of it on, also that it is an
   estimate. A variant the person wants to keep is stored as planned with `write_heat` and `measures`; it changes nothing in
-  the model. A question for the specialist belongs on the to-do list, `write_entry`.
+  the model. A question for the specialist belongs on the to-do list, `write_entry`, with the room as `place`.
 - There is no U-value while a material has no conductivity (`write_heat`, `materials`; the person says it, never you), while the
   layer that carries is missing, when there is air between, or when the layers do not add up to the measured thickness.
   `missing` names the reason. Say it, and do not work out a value of your own instead.

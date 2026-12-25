@@ -171,7 +171,9 @@ func floorLayerKind(kind, lang string) string {
 	case "finish":
 		return i18n.T(lang, "Floor covering")
 	case "suspended":
-		return i18n.T(lang, "Suspended ceiling")
+		return i18n.T(lang, "Hung ceiling")
+	case "boards":
+		return i18n.T(lang, "Boards, panels")
 	}
 	return (&geometry.WallLayer{Function: kind}).Kind(lang)
 }
