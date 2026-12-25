@@ -97,6 +97,7 @@ type Mistake struct {
 	Among       int  // with how many suspects
 	First       bool // it is the one to measure again first
 	Top3        bool
+	Guess       Guess
 }
 
 // Result of one house.
@@ -174,7 +175,7 @@ func Run(ctx context.Context, profile, condition string, seed uint64, mistakes i
 }
 
 func became(s *solve.Solution, guilty string) Mistake {
-	var m Mistake
+	m := Mistake{Guess: guessed(s, guilty)}
 	isGuilty := func(x solve.Suspect) bool { return x.ID == guilty }
 	for _, c := range s.Conflicts {
 		m.Noticed = m.Noticed || c.Strength == solve.Contradiction

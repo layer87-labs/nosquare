@@ -3,6 +3,7 @@
 //
 //	go run ./internal/cmd/benchmark -conditions lived-in -profiles normal,full -houses 40
 //	go run ./internal/cmd/benchmark -advice -houses 12
+//	go run ./internal/cmd/benchmark -repeat -houses 60 -first-seed 20000
 package main
 
 import (
@@ -36,6 +37,7 @@ func run(ctx context.Context) error {
 	profiles := flag.String("profiles", strings.Join(synth.ProfileNames(), ","), "comma separated")
 	conditions := flag.String("conditions", strings.Join(slices.Sorted(maps.Keys(synth.Conditions)), ","), "comma separated")
 	advice := flag.Bool("advice", false, "compare the advised order of measurements with a random one instead")
+	repeat := flag.Bool("repeat", false, "say how often the measurement to repeat first is the wrong one, in single rooms and in houses, instead")
 	flag.Parse()
 	if *houses < 1 {
 		return fmt.Errorf("-houses has to be at least 1")
@@ -43,6 +45,9 @@ func run(ctx context.Context) error {
 	out := json.NewEncoder(os.Stdout)
 	if *advice {
 		return follow(ctx, out, *first, *houses)
+	}
+	if *repeat {
+		return repeatFirst(ctx, out, *first, *houses)
 	}
 	for _, condition := range strings.Split(*conditions, ",") {
 		for _, profile := range strings.Split(*profiles, ",") {
@@ -66,6 +71,57 @@ func run(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// repeatFirst counts how often what somebody is asked to measure again contains the wrong value: in 30 rooms per house
+// with one wrong value each, and in houses with 15 each, one at a time.
+func repeatFirst(ctx context.Context, out *json.Encoder, first, houses int) error {
+	write := func(where, kind string, guesses []synth.Guess) error {
+		return out.Encode(struct {
+			Where  string      `json:"where"`
+			Kind   string      `json:"mistake"`
+			Result synth.Tally `json:"result"`
+		}{where, kind, synth.Count(guesses)})
+	}
+	for _, x := range []struct {
+		name  string
+		askew float64
+	}{{"rooms, one in five not square", 0.2}, {"rooms, none square", 1}} {
+		blames, err := synth.Each(ctx, first*30, houses*30, func(ctx context.Context, seed uint64) (*synth.Blame, error) { return synth.Room(ctx, seed, x.askew) })
+		if err != nil {
+			return err
+		}
+		var all []synth.Guess
+		for _, b := range blames {
+			all = append(all, b.Guess)
+		}
+		if err := write(x.name, "all", all); err != nil {
+			return err
+		}
+	}
+	var all []synth.Guess
+	kinds := map[string][]synth.Guess{}
+	for _, condition := range []string{"empty", "lived-in"} {
+		for _, profile := range []string{"normal", "full"} {
+			results, err := synth.Each(ctx, first, houses, func(ctx context.Context, seed uint64) (*synth.Result, error) {
+				return synth.Run(ctx, profile, condition, seed, 3*len(synth.Mistakes))
+			})
+			if err != nil {
+				return err
+			}
+			for _, r := range results {
+				for _, m := range r.Mistakes {
+					all, kinds[m.Kind] = append(all, m.Guess), append(kinds[m.Kind], m.Guess)
+				}
+			}
+		}
+	}
+	for _, kind := range synth.Mistakes {
+		if err := write("houses", kind, kinds[kind]); err != nil {
+			return err
+		}
+	}
+	return write("houses", "all", all)
 }
 
 func follow(ctx context.Context, out *json.Encoder, first, houses int) error {

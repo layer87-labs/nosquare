@@ -197,6 +197,11 @@ func (r *references) allRooms() {
 				for _, x := range surface.Openings {
 					r.need(x, place+" "+part, categoryElement)
 				}
+				for _, l := range surface.Layers {
+					if l.Between != nil && l.Function != "joists" {
+						r.fail(place+" "+part, "of the layers of a floor or ceiling only joists have something between them, %s has not", l.ID)
+					}
+				}
 			}
 		}
 		for _, w := range s.Walls {

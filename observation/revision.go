@@ -42,7 +42,7 @@ func Repeated(rows []*Observation) map[string]bool {
 	for _, o := range rows {
 		old := byID[o.Supersedes]
 		if old != nil && !(o.Note != "" && o.Note != old.Note && slices.Equal(o.Value, old.Value)) && old.Provenance() == Survey && o.Provenance() == Survey && len(o.Value) == 1 && len(old.Value) == 1 &&
-			o.subject() == old.subject() && math.Abs(o.Value[0]-old.Value[0]) <= max(5, 2*math.Hypot(o.Sigma, old.Sigma)) {
+			(o.subject() == old.subject() || o.Kind == Distance && o.reversed().subject() == old.subject()) && math.Abs(o.Value[0]-old.Value[0]) <= max(5, 2*math.Hypot(o.Sigma, old.Sigma)) {
 			result[o.ID] = true
 		}
 	}
@@ -149,6 +149,13 @@ func (o *Observation) subject() string {
 		string(o.Kind), o.From, o.To, o.At, o.Wall, o.Target.ID, o.Target.Room, o.Target.Wall, o.Target.Surface,
 		o.Param, o.Relation, o.Axis, label, strings.Join(o.Points, " "), strings.Join(o.Chord, " "),
 	})
+}
+
+// reversed is the same distance, measured from the other end.
+func (o *Observation) reversed() *Observation {
+	r := *o
+	r.From, r.To = o.To, o.From
+	return &r
 }
 
 // Mentioned returns the ids of the objects a row speaks of.

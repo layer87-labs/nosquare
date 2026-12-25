@@ -5,6 +5,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/storage"
 )
 
 // The largest example, with the limits of an instance on which nothing was changed. Saying which rooms are heated and how cold it
@@ -47,6 +50,40 @@ func TestConductivityOfAMaterialThatIsNotThere(t *testing.T) {
 		_, err := p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolWriteHeat, Args: args, By: "Ada", Time: "2026-12-23T10:00:00+00:00", Language: "en"}})
 		if err == nil || !strings.Contains(err.Error(), want) || len(err.Error()) > 400 {
 			t.Errorf("%.20s: %v", material, err)
+		}
+	}
+}
+
+// An AI client reads a material in the language of the person and says it that way. The recorded name is meant.
+func TestMaterialByWhatPeopleCallIt(t *testing.T) {
+	files := example(t, "detached-house")
+	p := pool(usual())
+	_, r := asked(t, p, files, Tool{Name: ToolWriteHeat, Language: "de", Args: []byte(`{"materials":[{"material":"eiche","conductivity":0.18},{"material":"EPS-Dämmung","conductivity":0.04},{"material":"cement screed","conductivity":1.4}]}`)})
+	text := string(r.Files["model/heat.yaml"])
+	for _, want := range []string{`"oak"`, `"EPS"`, `"cement screed"`} {
+		if !strings.Contains(text, want) {
+			t.Errorf("%s is not in\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "iche") {
+		t.Error(text)
+	}
+	layer := floorLayersOf(t, p, files, "r-living", "floor").Layers[0]
+	if layer.Material != "Eiche" || layer.Recorded != "oak" {
+		t.Errorf("%+v", layer)
+	}
+	roof := layersPageOf(t, p, example(t, "terraced-house"), LayersPageArgs{}).Layers[2]
+	if roof.Recorded != "spruce" || roof.RecordedBetween != "wood fibre" || roof.Between == roof.RecordedBetween {
+		t.Errorf("%+v", roof)
+	}
+	b, err := building.Load(t.Context(), storage.NewMemory(files), usual().building())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &state{b: b}
+	for name, want := range map[string]string{"Oak": "oak", "oak": "oak", "Eiche": "Eiche", "EICHE": "", "brikc": "brikc"} { // both are recorded: only the exact name is clear
+		if got, err := s.recordedAs(name, []string{"Eiche", "oak"}); got != want || (err == nil) != (want != "") {
+			t.Errorf("%s: %q, %v", name, got, err)
 		}
 	}
 }

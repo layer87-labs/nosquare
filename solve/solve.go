@@ -90,6 +90,10 @@ type Conflict struct {
 	Test     float64
 	Suspects []Suspect // explain it equally well: the data cannot tell them apart
 	Others   []Suspect // explain it less well
+	// Wall is the side of a room, corner to corner, whose Parts among the suspects cannot be told apart: all of them are
+	// worth repeating together. Both are empty when one suspect is likely enough, or when they lie apart.
+	Wall  [2]string
+	Parts []int
 }
 
 // First is the suspect to measure again first: the more likely it is the wrong one, the more its repetition decides.

@@ -123,15 +123,17 @@ func (c *Catalogue) Select(o Options) (*Selection, error) {
 	for _, row := range c.Building.Observations {
 		active[row.ID] = row
 	}
+	var begun []string // the wall that is on the sheet already goes on it with all parts
 	for _, suspect := range c.Facts.Suspects {
 		row := active[suspect.ID]
-		if row == nil || row.Provenance() != observation.Survey || len(s.Remeasure) >= maxRemeasure {
+		if row == nil || row.Provenance() != observation.Survey ||
+			len(s.Remeasure) >= maxRemeasure && (len(begun) == 0 || !slices.Equal(suspect.Wall, begun)) {
 			continue
 		}
 		item := c.Items[KeyOf(c.Building, row)]
 		if item != nil && (item.Room == "" || s.Room(item.Room)) &&
 			!slices.ContainsFunc(s.Remeasure, func(r Request) bool { return r.Item == item }) {
-			s.Remeasure = append(s.Remeasure, Request{item, row, suspect})
+			s.Remeasure, begun = append(s.Remeasure, Request{item, row, suspect}), suspect.Wall
 		}
 	}
 	for _, i := range c.Order {

@@ -1,0 +1,33 @@
+{{define "from"}}<option value="">{{.T "roof.source_choose"}}</option>{{end}}
+{{define "main"}}{{$b := .Data.Building}}{{$d := .Data}}{{$p := .Data.Page}}{{$address := print "/buildings/" $b.ID "/floors"}}<div class="column wide pile">
+<div class="head"><div><h1>{{if not $p.Room}}{{.T "floors.title"}}{{else if eq $p.Part "floor"}}{{.T "floors.floor_of" "room" $p.Name}}{{else}}{{.T "floors.ceiling_of" "room" $p.Name}}{{end}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a>{{if $p.Room}} · <a href="{{$address}}">{{.T "floors.title"}}</a>{{end}}</p></div></div>
+{{if $d.Saved}}<p class="muted">{{.T "planning.saved"}} {{.T "planning.back"}} <a href="/buildings/{{$b.ID}}#versions">{{.T "planning.versions"}}</a></p>{{end}}
+{{if not $p.Room}}<p class="muted">{{.T "floors.choose"}}</p>
+{{range $p.Storeys}}<section class="card"><h2>{{.Name}}</h2><ul class="rows">{{range .Rooms}}<li><div class="grow"><strong>{{.Name}}</strong><small><a href="{{$address}}?room={{.ID}}&amp;part=floor">{{$.T "floors.floor"}}</a> · {{if .Floor}}{{$.T "floors.count" "n" (print .Floor)}}{{else}}{{$.T "floors.nothing"}}{{end}}</small>
+<small>{{if .Roof}}{{$.T "floors.ceiling"}} · <a href="/buildings/{{$b.ID}}/roof/layers">{{$.T "floors.is_roof"}}</a>{{else}}<a href="{{$address}}?room={{.ID}}&amp;part=ceiling">{{$.T "floors.ceiling"}}</a> · {{if .Ceiling}}{{$.T "floors.count" "n" (print .Ceiling)}}{{else}}{{$.T "floors.nothing"}}{{end}}{{end}}</small></div></li>{{end}}</ul></section>
+{{else}}<section class="card empty"><p>{{.T "heat.no_rooms"}}</p></section>{{end}}
+{{else if $p.Roof}}<section class="card"><p>{{.T "floors.follows_roof"}} <a href="/buildings/{{$b.ID}}/roof/layers">{{.T "layers.title"}}</a></p></section>
+{{else}}<section class="card"><h2>{{if eq $p.Part "floor"}}{{.T "floors.from_above"}}{{else}}{{.T "floors.from_below"}}{{end}}</h2>
+{{if $p.Later}}<p class="notice">{{.T "floors.later"}}</p>{{end}}
+{{if $d.Form}}<p>{{if eq $p.Part "floor"}}{{.T "floors.about_floor"}}{{else}}{{.T "floors.about_ceiling"}}{{end}}</p><p class="muted small">{{.T "layers.about"}}{{with $d.Slab}} {{$.T "floors.slab" "thickness" .}}{{end}}</p>
+{{with $d.Problem}}<div class="notice bad" role="alert"><p>{{.}}</p></div>{{end}}
+<form method="post" action="{{$address}}" class="stack" data-busy="{{.T "todo.saving"}}"><button class="first" name="do" value="save" tabindex="-1" aria-hidden="true"></button><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="room" value="{{$p.Room}}"><input type="hidden" name="part" value="{{$p.Part}}">
+<datalist id="materials">{{range $p.Materials}}<option value="{{.}}">{{end}}</datalist>
+<ol class="layers">{{range $i, $x := $d.Rows}}<li id="layer-{{$i}}"><fieldset><legend>{{$x.Number}}{{with $x.Title}} · {{.}}{{end}}{{if $x.First}} <small>{{if eq $p.Part "floor"}}{{$.T "floors.uppermost"}}{{else}}{{$.T "floors.lowest"}}{{end}}</small>{{end}}</legend><input type="hidden" name="id" value="{{$x.ID}}">
+<div class="filter lengths"><label>{{$.T "layers.what"}} <select name="kind"><option value="">{{$.T "roof.source_choose"}}</option>{{range $x.Kinds}}<option value="{{.Value}}"{{if .Chosen}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+<label>{{$.T "layers.material"}} <input name="material" value="{{$x.Material}}" list="materials" maxlength="100" autocomplete="off"></label>
+<label>{{$.T "layers.thickness"}} <input name="thickness" value="{{$x.Thickness}}" inputmode="decimal" pattern="[0-9]+([.,][0-9]+)?" maxlength="10" autocomplete="off"></label>
+<label>{{$.T "roof.source"}} <select name="from">{{template "from" $}}{{range $x.Sources}}<option value="{{.Value}}"{{if .Chosen}} selected{{end}}>{{.Name}}</option>{{end}}</select></label></div>
+<details class="choice"{{if $x.Open}} open{{end}}><summary>{{$.T "floors.more"}}</summary><div class="stack more">
+<p class="hint">{{$.T "floors.beams_about"}}</p>
+<div class="filter lengths"><label>{{$.T "layers.between"}} <input name="between" value="{{$x.Between}}" list="materials" maxlength="100" autocomplete="off"></label>
+<label>{{$.T "layers.width"}} <input name="width" value="{{$x.Width}}" inputmode="decimal" pattern="[0-9]+([.,][0-9]+)?" maxlength="10" autocomplete="off"></label>
+<label>{{$.T "layers.spacing"}} <input name="spacing" value="{{$x.Spacing}}" inputmode="decimal" pattern="[0-9]+([.,][0-9]+)?" maxlength="10" autocomplete="off"></label>
+<label>{{$.T "roof.source"}} <select name="ribs_from">{{template "from" $}}{{range $x.RibsSources}}<option value="{{.Value}}"{{if .Chosen}} selected{{end}}>{{.Name}}</option>{{end}}</select></label></div>
+<div class="pair">{{if not $x.First}}<button class="btn small" name="do" value="up:{{$i}}" formaction="{{$address}}#layer-{{$i}}" formnovalidate>{{$.T "floors.earlier"}}</button>{{end}}{{if not $x.Last}}<button class="btn small" name="do" value="down:{{$i}}" formaction="{{$address}}#layer-{{$i}}" formnovalidate>{{$.T "floors.after"}}</button>{{end}}{{if $x.First}}<button class="btn small" name="do" value="above:{{$i}}" formaction="{{$address}}#layer-{{$i}}" formnovalidate>{{$.T "floors.add_first"}}</button>{{end}}<button class="btn small" name="do" value="remove:{{$i}}" formaction="{{$address}}#layer-{{$i}}" formnovalidate>{{$.T "layers.remove"}}</button></div></div></details>
+</fieldset><div><button class="btn small" name="do" value="below:{{$i}}" formaction="{{$address}}#layer-{{$i}}" formnovalidate>{{$.T "floors.add"}}</button></div></li>{{end}}</ol>
+{{if $d.Also}}<details class="choice"{{range $d.Also}}{{if .Chosen}} open{{end}}{{end}}><summary>{{.T "floors.also"}}</summary><div class="stack more"><p class="hint">{{.T "floors.also_about"}}</p><fieldset class="panels"><legend>{{.T "floors.rooms"}}</legend>{{range $d.Also}}<label class="inline"><input type="checkbox" name="also" value="{{.ID}}"{{if .Chosen}} checked{{end}}> {{.Name}}{{if .Layers}} · {{$.T "floors.count" "n" (print .Layers)}}{{end}}</label>{{end}}</fieldset></div></details>{{end}}
+<div class="pair"><button class="btn primary" name="do" value="save">{{.T "layers.save"}}</button><a class="btn" href="{{$address}}">{{.T "upload.cancel"}}</a></div></form>
+{{else if $p.Layers}}<dl class="roof-facts">{{range $d.Rows}}<div><dt>{{.Number}} · {{.Title}} <small>{{.Facts}}</small></dt><dd>{{.Known}}</dd></div>{{end}}</dl>{{else}}<p>{{.T "floors.none"}}</p>{{end}}</section>
+<p class="muted small">{{.T "floors.note"}} <a href="/buildings/{{$b.ID}}/heat">{{.T "heat.title"}}</a></p>{{end}}
+</div>{{end}}

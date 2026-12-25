@@ -33,7 +33,7 @@ type Measure struct {
 	*Insulation
 	// U is that of new windows and doors, in W/(m² K).
 	U float64 `json:"u,omitempty"`
-	// Rafters is given when the insulation lies between them and not on top.
+	// Rafters is given when the insulation lies between them, or between the beams of a floor or ceiling, and grows nothing.
 	Rafters *Rafters `json:"rafters,omitempty"`
 }
 
@@ -44,7 +44,7 @@ type Rafters struct {
 }
 
 // MeasureKinds are what can be planned.
-var MeasureKinds = []string{"outside_wall", "inside_wall", "roof", "top_ceiling", "cellar_ceiling", "windows"}
+var MeasureKinds = []string{"outside_wall", "inside_wall", "roof", "top_ceiling", "ceiling_below", "floor_on_top", "cellar_ceiling", "windows"}
 
 // Temperatures are in degrees Celsius; nil is not said.
 type Temperatures struct {
@@ -156,8 +156,8 @@ func (h *Heat) Check() error {
 			return fault.New(fault.Usage, "kind", "has to be one of %s", strings.Join(MeasureKinds, ", "))
 		case m.Kind == "windows" && (m.U == 0 || m.Insulation != nil), m.Kind != "windows" && (m.U != 0 || m.Insulation == nil):
 			return fault.New(fault.Usage, m.Kind, "new windows need a U-value, everything else a thickness and a conductivity")
-		case m.Rafters != nil && m.Kind != "roof":
-			return fault.New(fault.Usage, m.Kind, "only a roof has rafters")
+		case m.Rafters != nil && !slices.Contains([]string{"roof", "top_ceiling", "ceiling_below", "floor_on_top", "cellar_ceiling"}, m.Kind):
+			return fault.New(fault.Usage, m.Kind, "only a roof has rafters, and only floors and ceilings have beams")
 		}
 		ids[m.ID] = true
 	}

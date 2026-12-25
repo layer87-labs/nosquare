@@ -741,3 +741,19 @@ func TestAllDrawingsOfARoomThatIsHalfMeasured(t *testing.T) {
 		t.Errorf("a site plan without an outline: %v", err)
 	}
 }
+
+// The raw level is the top of what carries, also when that is made of beams and nobody knows how high they are.
+func TestRawLevelOnBeams(t *testing.T) {
+	size := func(v float64) geometry.Quantity { return geometry.Quantity{Value: &v, Determined: true} }
+	s := &geometry.Storey{ID: "s", Elevation: size(3000)}
+	floor := func(layers ...geometry.SurfaceLayer) *Model {
+		r := &geometry.Room{ID: "r", Storey: "s", Floor: &geometry.Surface{Kind: "level", Layers: layers}}
+		return &Model{rooms: []*geometry.Room{r}}
+	}
+	for name, beams := range map[string]geometry.SurfaceLayer{"known": {Function: "joists", State: "existing", Thickness: size(200)}, "unknown": {Function: "joists", State: "existing"}} {
+		m := floor(geometry.SurfaceLayer{Function: "boards", State: "existing", Thickness: size(30)}, beams)
+		if z, ok := m.rawLevel(s); !ok || z != 2970 {
+			t.Errorf("%s: %g %v", name, z, ok)
+		}
+	}
+}

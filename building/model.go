@@ -112,7 +112,8 @@ type Layer struct {
 	Function string `json:"function"`
 	Material string `json:"material"`
 	State    State  `json:"state"` // only of floors and ceilings
-	// Between is the material between the rafters or battens of a roof; nil when nobody knows.
+	// Between is the material between the rafters or battens of a roof, or between the joists of a floor or ceiling; nil when
+	// nobody knows.
 	Between *string `json:"between"`
 }
 
