@@ -1749,6 +1749,7 @@
   "roofwindow.at_inside": "{left} cm from the left corner of the wall, {below} cm above the floor",
   "roofwindow.at_outside": "Middle {left} cm from the left end of the lower edge, {below} cm up the slope",
   "roofwindow.nowhere": "With these measures the window does not lie in the roof, so the model does not show it. Check them.",
+  "roofwindow.panels": "Solar panels lie where this window is: {names}. The model keeps both. Check which measures are right.",
   "roofwindow.where": "Where did you measure?",
   "roofwindow.above": "The sides of the roof from above, with their numbers",
   "roofwindow.inside": "In the room",

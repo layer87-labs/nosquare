@@ -1732,3 +1732,4 @@
 "a roof window needs all four measures": "ein Dachfenster braucht alle vier Maße"
 "%g cm cannot be right for this measure of a roof window; it is between %g and %g cm": "%g cm kann bei diesem Maß eines Dachfensters nicht stimmen; es liegt zwischen %g und %g cm"
 "fall not known": "Gefälle nicht bekannt"
+"with these measures the window reaches beyond this side of the roof. Its overhang is not known, so it ends at the wall in the model. Enter the overhang first, or check the distances and the size": "mit diesen Maßen ragt das Fenster über diese Dachseite hinaus. Der Überstand ist nicht bekannt, im Modell endet das Dach deshalb an der Wand. Trag zuerst den Überstand ein, oder prüf die Abstände und die Größe"

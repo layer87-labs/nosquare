@@ -1749,6 +1749,7 @@
   "roofwindow.at_inside": "{left} cm von der linken Ecke der Wand, {below} cm über dem Fußboden",
   "roofwindow.at_outside": "Mitte {left} cm vom linken Ende der unteren Kante, {below} cm die Schräge hinauf",
   "roofwindow.nowhere": "Mit diesen Maßen liegt das Fenster nicht im Dach, deshalb zeigt das Modell es nicht. Prüf sie bitte.",
+  "roofwindow.panels": "Wo dieses Fenster liegt, liegen auch Solarmodule: {names}. Das Modell behält beides. Prüf, welche Maße stimmen.",
   "roofwindow.where": "Wo hast du gemessen?",
   "roofwindow.above": "Die Seiten des Dachs von oben mit ihren Nummern",
   "roofwindow.inside": "Im Raum",

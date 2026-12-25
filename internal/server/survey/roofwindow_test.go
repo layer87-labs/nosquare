@@ -3,6 +3,7 @@ package survey
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -230,4 +231,167 @@ func TestRoofWindowsFromFiles(t *testing.T) {
 		}
 	}
 	t.Logf("%+v", page.Windows)
+}
+
+func withLines(t *testing.T, files map[string][]byte, path string, pairs ...string) map[string][]byte {
+	t.Helper()
+	files = maps.Clone(files)
+	for i := 0; i < len(pairs); i += 2 {
+		if !strings.Contains(string(files[path]), pairs[i]) {
+			t.Fatalf("no %s in %s", pairs[i], path)
+		}
+		files[path] = []byte(strings.ReplaceAll(string(files[path]), pairs[i], pairs[i+1]))
+	}
+	return files
+}
+
+// gutterPoint puts a further point on the eaves of the south side, as a gutter that ends there does.
+func gutterPoint(t *testing.T, files map[string][]byte, y int) map[string][]byte {
+	t.Helper()
+	files = withLines(t, files, "model/elements/roof.yaml", `  - {id: "p-roof-1", kind: "roof"}`, `  - {id: "p-roof-1", kind: "roof"}`+"\n"+`  - {id: "p-roof-x", kind: "roof"}`,
+		`points: ["p-roof-1", "p-roof-2",`, `points: ["p-roof-1", "p-roof-x", "p-roof-2",`)
+	files = withLines(t, files, "model/systems/rain-water.yaml", `edge: ["p-roof-1", "p-roof-2"]}, anchor: "p-roof-1"`, `edge: ["p-roof-1", "p-roof-x"]}, anchor: "p-roof-1"`,
+		`edge: ["p-roof-1", "p-roof-2"]}, anchor: "p-roof-2"`, `edge: ["p-roof-x", "p-roof-2"]}, anchor: "p-roof-2"`)
+	files["observations/plan.jsonl"] = append(slices.Clone(files["observations/plan.jsonl"]),
+		fmt.Sprintf(`{"id": "o-plan-9001", "kind": "coordinate", "at": "p-roof-x", "value": [5000, %d, 3696.2], "sigma": 30, "instrument": "plan", "source": "plan"}`+"\n", y)...)
+	return files
+}
+
+// The eaves run from x = -300 to 11020. A further point on them moves neither end.
+func TestRoofWindowAboveEavesWithAFurtherPoint(t *testing.T) {
+	p := pool(usual())
+	files := example(t, "detached-house")
+	// the planned panels go out of the way of a planned window, and are not what this is about
+	delete(files, "model/elements/solar.yaml")
+	whole := windowPlaceOf(t, windowsOf(t, p, files), false, 1)
+	parted := gutterPoint(t, files, -500)
+	page := windowsOf(t, p, parted)
+	place := windowPlaceOf(t, page, false, 1)
+	if place.ID != whole.ID || !near(place.From[0], -300) || !near(place.Length, 11_320) || !near(place.Length, whole.Length) {
+		t.Fatalf("%+v, without the point %+v", place, whole)
+	}
+	for _, left := range []float64{1500, 5300, 9800} { // on the first piece, over the point, on the second
+		args := windowArgs("", place.ID, "survey", 800, 1200, left, 300)
+		a, b := mustWindow(t, p, files, args), mustWindow(t, p, parted, args)
+		x, y := windowIn(t, a, "e-roof-window"), windowIn(t, b, "e-roof-window")
+		if !near(y.Position[0], left-300) || !near(x.Position[0], y.Position[0]) || !near(x.Position[1], y.Position[1]) || !near(x.Position[2], y.Position[2]) {
+			t.Errorf("%g: %v, without the point %v", left, y.Position, x.Position)
+		}
+		page := windowsOf(t, p, b.Files)
+		i := slices.IndexFunc(page.Windows, func(w RoofWindow) bool { return w.ID == "e-roof-window" })
+		if w := page.Windows[i]; w.Place != place.ID || w.Values[WindowLeft].Value != left {
+			t.Errorf("%g: it comes back as %+v", left, w)
+		}
+		moved := mustWindow(t, p, b.Files, windowArgs("e-roof-window", place.ID, "survey", 800, 1200, left+10, 300))
+		if w := windowIn(t, moved, "e-roof-window"); !near(w.Position[0], left-290) {
+			t.Errorf("%g: moved to %v", left, w.Position)
+		}
+	}
+	// where the eaves have a kink nobody knows what is left of what
+	for _, w := range windowsOf(t, p, gutterPoint(t, files, -900)).Places {
+		if !w.Inside && w.Side == 1 {
+			t.Errorf("%+v", w)
+		}
+	}
+}
+
+// A distance down the slope that the form has no field for is not lost: the form leaves such a window alone.
+func TestRoofWindowWithADepth(t *testing.T) {
+	p := pool(usual())
+	files := withLines(t, example(t, "detached-house"), "model/elements/roof.yaml", `anchor: "p-roof-6", from: "slope"`, `anchor: "p-roof-5", from: "slope"`)
+	landing := func(files map[string][]byte) (RoofWindow, *RoofWindows) {
+		page := windowsOf(t, p, files)
+		return page.Windows[slices.IndexFunc(page.Windows, func(w RoofWindow) bool { return w.ID == "e-window-landing" })], page
+	}
+	w, page := landing(files)
+	north := windowPlaceOf(t, page, false, 2)
+	if w.Place != north.ID {
+		t.Fatalf("%+v", w)
+	}
+	const path = "observations/2026-12-12-roof-windows.jsonl"
+	deep := withLines(t, files, path, `"height": 1900, "depth": 0`, `"height": 1000, "depth": 700`)
+	if w, _ = landing(deep); w.Place != "" || !w.Lies {
+		t.Errorf("%+v", w)
+	}
+	if _, err := windowBy(t, p, deep, windowArgs(w.ID, north.ID, "survey", 550, 780, 5675, 1000)); err == nil || !strings.Contains(err.Error(), "cannot show") {
+		t.Error(err)
+	}
+}
+
+// Where the middle of a window in a room is known, so is its near side.
+func TestRoofWindowPlacedInTheRoom(t *testing.T) {
+	p := pool(usual())
+	files := example(t, "detached-house")
+	bath := func(files map[string][]byte) RoofWindow {
+		page := windowsOf(t, p, files)
+		return page.Windows[slices.IndexFunc(page.Windows, func(w RoofWindow) bool { return w.ID == "e-window-bath" })]
+	}
+	const path = "observations/2026-12-12-roof-windows.jsonl"
+	before := bath(files)
+	at := func(files map[string][]byte) geometry.Point3 { // seen after something else has changed
+		return windowIn(t, mustWindow(t, p, files, `{"window":"e-window-landing","remove":true}`), "e-window-bath").Position
+	}
+	was := at(files)
+	var lines []string
+	for _, line := range strings.Split(string(files[path]), "\n") {
+		switch {
+		case strings.Contains(line, `"o-roof-window-05"`): // 1820 to its near side, 660 wide
+			line = `{"id": "o-roof-window-05", "kind": "position", "target": "e-window-bath", "along": 2150, "height": 1400, "depth": 0, "sigma": 5, "instrument": "tape", "source": "survey", "time": "2026-12-12"}`
+		case strings.Contains(line, `"o-roof-window-06"`):
+			continue
+		}
+		lines = append(lines, line)
+	}
+	placed := maps.Clone(files)
+	placed[path] = []byte(strings.Join(lines, "\n"))
+	w := bath(placed)
+	if before.Place == "" || w.Place != before.Place || !maps.Equal(w.Values, before.Values) {
+		t.Fatalf("%+v, by its near side %+v", w, before)
+	}
+	if is := at(placed); !near(is[0], was[0]) || !near(is[1], was[1]) || !near(is[2], was[2]) {
+		t.Fatalf("%v, by its near side %v", is, was)
+	}
+	// a new width leaves the near side where the form shows it
+	wide := windowArgs(w.ID, w.Place, "survey", 760, 1180, 1820, 1400)
+	a, b := windowIn(t, mustWindow(t, p, files, wide), w.ID), windowIn(t, mustWindow(t, p, placed, wide), w.ID)
+	if !near(a.Position[0], b.Position[0]) || !near(a.Position[1], b.Position[1]) || !near(a.Position[2], b.Position[2]) {
+		t.Errorf("%v, by its near side %v", b.Position, a.Position)
+	}
+}
+
+func TestRoofWindowWithAMotorStays(t *testing.T) {
+	p := pool(usual())
+	files := withLines(t, example(t, "detached-house"), "model/systems/circuit-bedrooms.yaml", "nodes:\n",
+		"nodes:\n"+`  - {id: "n-window-motor", type: "elec:shutter_motor", state: "planned", placement: {host: {room: "r-bath", edge: ["p-bath-4", "p-bath-5"]}, anchor: "p-bath-5"}, props: {"elec.shutter": "e-window-bath"}, ports: [{id: "in", role: "in"}]}`+"\n")
+	const path = "observations/2026-12-12-roof-windows.jsonl"
+	files[path] = append(slices.Clone(files[path]), `{"id": "o-roof-window-9001", "kind": "position", "target": "n-window-motor", "along": 2150, "height": 1900, "depth": 0, "sigma": 50, "source": "assumption"}`+"\n"...)
+	if _, err := windowBy(t, p, files, `{"window":"e-window-bath","remove":true}`); err == nil || !strings.Contains(err.Error(), "a motor for the shutter") {
+		t.Error(err)
+	}
+	mustWindow(t, p, files, `{"window":"e-window-landing","remove":true}`)
+}
+
+func TestRoofWindowBeyondAnUnknownOverhang(t *testing.T) {
+	p := pool(usual())
+	files := mustRoof(t, p, hut(t, p), roofOf("gable", "outside", "A", "eaves", 1000, "plan", "pitch", 45, "plan")).Files
+	place := windowPlaceOf(t, windowsOf(t, p, files), false, 1)
+	for _, left := range []float64{100, place.Length - 100, place.Length + 100} {
+		if _, err := windowBy(t, p, files, windowArgs("", place.ID, "plan", 800, 1200, left, 2000)); err == nil || !strings.Contains(err.Error(), "Its overhang is not known") {
+			t.Errorf("%g: %v", left, err)
+		}
+	}
+}
+
+// Panels that are there do not move out of the way of a window; the list says so.
+func TestRoofWindowUnderPanels(t *testing.T) {
+	p := pool(usual())
+	files := withLines(t, example(t, "detached-house"), "model/elements/solar.yaml", "clearance: 200", "clearance: 200\n      places: [[3000, 1000]]")
+	place := windowPlaceOf(t, windowsOf(t, p, files), false, 1)
+	for left, want := range map[float64]int{3500: 1, 9000: 0} {
+		page := windowsOf(t, p, mustWindow(t, p, files, windowArgs("", place.ID, "survey", 800, 1200, left, 1500)).Files)
+		w := page.Windows[slices.IndexFunc(page.Windows, func(w RoofWindow) bool { return w.ID == "e-roof-window" })]
+		if len(w.Panels) != want || want > 0 && w.Panels[0] != "Solar panels south" {
+			t.Errorf("%g: %+v", left, w)
+		}
+	}
 }

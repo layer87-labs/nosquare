@@ -3,6 +3,7 @@ package survey
 import (
 	"cmp"
 	"context"
+	"maps"
 	"math"
 	"slices"
 	"strconv"
@@ -56,7 +57,7 @@ type WindowPlace struct {
 	To     P2      `json:"to"`
 
 	room, roof string
-	edge       [2]string // the left end first
+	edge       [2]string // the left end first; on a roof the first piece of the lower edge
 }
 
 // RoofWindow is one that is there.
@@ -70,6 +71,9 @@ type RoofWindow struct {
 	Place   string               `json:"place,omitempty"` // that the form can show; empty: it came another way
 	Inside  bool                 `json:"inside,omitempty"`
 	Values  map[string]RoofValue `json:"values"`
+	Panels  []string             `json:"panels,omitempty"` // names of solar panels that are there or fixed, and lie where it is
+
+	fromMiddle bool // Left follows from the place of its middle and the width
 }
 
 // RoofWindows is what ToolRoofWindows answers.
@@ -122,8 +126,8 @@ func (j *job) windowPlaces(now *state) (places []WindowPlace, sides []RoofSide) 
 				}
 				all = append(all, side{s, plane.PlanRing(x.Ring), plane.Fit(x.Ring)})
 				sides = append(sides, RoofSide{s.Number, xy(x.Ring)})
-				if edge, ok := lowerEdge(now.b.Element(r.ID), x, at); ok {
-					a, b := at[edge[0]], at[edge[1]]
+				if edge, ends, ok := lowerEdge(now.b.Element(r.ID), x, at); ok {
+					a, b := ends[0], ends[1]
 					places = append(places, WindowPlace{ID: "side " + r.ID + " " + x.ID, Side: s.Number, Name: s.Name, Length: plane.R1(plane.Dist(a, b)), From: P2(a), To: P2(b), roof: r.ID, edge: edge})
 				}
 			}
@@ -175,39 +179,53 @@ func risesFrom(facet []geometry.Point3, a, u, into plane.P2) bool {
 	return slices.ContainsFunc(facet, func(p geometry.Point3) bool { return math.Abs(p.Plan().Sub(a).Dot(into)) < 50 })
 }
 
-// lowerEdge is the level edge below a side of a roof, its left end first for somebody who stands before it. A flat roof
-// has one too: along its grid, so that a window lies on it the right way round.
-func lowerEdge(roof *building.Element, x *geometry.RoofPlane, at map[string]plane.P2) (edge [2]string, ok bool) {
+// lowerEdge is the level edge below a side of a roof: the points of its first piece, the left end first for somebody who
+// stands before it, and both ends of the whole. There can be more points on it, such as the end of a gutter; a distance
+// from the left end counts along the first piece and beyond it, so the pieces have to lie in one line. A side whose
+// lower edge has a kink or a gap has no left end that everybody would measure from. A flat roof has a lower edge too:
+// along its grid, so that a window lies on it the right way round.
+func lowerEdge(roof *building.Element, x *geometry.RoofPlane, at map[string]plane.P2) (edge [2]string, ends [2]plane.P2, ok bool) {
+	const level = 20 // mm, up the slope
 	i := slices.IndexFunc(roof.Planes, func(p building.RoofPlane) bool { return p.ID == x.ID })
 	if i < 0 {
-		return edge, false
+		return edge, ends, false
 	}
 	flat, ids := x.Flat(), roof.Planes[i].Points
-	place := func(id string) (plane.P2, bool) {
-		p, known := at[id]
-		return flat(geometry.Point3{p[0], p[1]}), known
-	}
+	places := make([]plane.P2, len(ids))
 	low := math.Inf(1)
-	for _, id := range ids {
-		p, known := place(id)
-		if !known {
-			return edge, false
-		}
-		low = min(low, p[1])
-	}
 	for i, id := range ids {
-		next := ids[(i+1)%len(ids)]
-		a, _ := place(id)
-		b, _ := place(next)
-		if a[1]-low > 20 || b[1]-low > 20 || math.Abs(a[0]-b[0]) < 100 {
-			continue
+		p, known := at[id]
+		if !known {
+			return edge, ends, false
 		}
-		if a[0] > b[0] {
-			id, next = next, id
-		}
-		return [2]string{id, next}, true
+		places[i] = flat(geometry.Point3{p[0], p[1]})
+		low = min(low, places[i][1])
 	}
-	return edge, false
+	var run []int // the points on the lower edge, from the left
+	pieces := 0
+	for i, p := range places {
+		if p[1]-low <= level {
+			run = append(run, i)
+			if places[(i+1)%len(places)][1]-low <= level {
+				pieces++
+			}
+		}
+	}
+	if len(run) < 2 || pieces != len(run)-1 {
+		return edge, ends, false
+	}
+	slices.SortFunc(run, func(a, b int) int { return cmp.Compare(places[a][0], places[b][0]) })
+	for k, i := range run[1:] { // neighbours along the edge are neighbours on the ring
+		if gap := (i - run[k] + len(ids)) % len(ids); gap != 1 && gap != len(ids)-1 {
+			return edge, ends, false
+		}
+	}
+	left, next, right := at[ids[run[0]]], at[ids[run[1]]], at[ids[run[len(run)-1]]]
+	u := plane.Unit(left, next)
+	if plane.Dist(left, right) < 100 || slices.ContainsFunc(run, func(i int) bool { return math.Abs(at[ids[i]].Sub(left).Cross(u)) > level }) {
+		return edge, ends, false
+	}
+	return [2]string{ids[run[0]], ids[run[1]]}, [2]plane.P2{left, right}, true
 }
 
 // windowRows are the rows that say where a window is and how large, by measure. On the slope one row has two of them.
@@ -217,16 +235,22 @@ func windowRows(b *building.Building, id string, inside bool) map[string][]*obse
 		rows[WindowLeft], rows[WindowBelow] = b.Values(id, "offset"), b.Values(id, "sill_height")
 		return rows
 	}
+	rows[WindowLeft] = positions(b, id)
+	rows[WindowBelow] = rows[WindowLeft]
+	return rows
+}
+
+// positions are the rows about the place of something that nothing has replaced.
+func positions(b *building.Building, id string) (rows []*observation.Observation) {
 	var all []*observation.Observation
 	for _, s := range b.Sessions {
 		all = append(all, s.Rows...)
 	}
 	for _, o := range observation.NotSuperseded(all) {
 		if o.Kind == observation.Position && o.Target.ID == id {
-			rows[WindowLeft] = append(rows[WindowLeft], o)
+			rows = append(rows, o)
 		}
 	}
-	rows[WindowBelow] = rows[WindowLeft]
 	return rows
 }
 
@@ -279,11 +303,50 @@ func (j *job) roofWindows(now *state, places []WindowPlace) []RoofWindow {
 					v.Value = rows[0].Height
 				}
 				w.Values[name] = v
+				if rows[0].Kind == observation.Position && rows[0].Depth != 0 {
+					w.Place = "" // the form has no field for it, and would lose it
+				}
+			}
+			if w.Inside {
+				w.placed(positions(now.b, e.ID), p.Align == "side")
+			}
+		}
+		for _, f := range g.Solar {
+			if slices.Contains(f.Collides, e.ID) {
+				w.Panels = append(w.Panels, cmp.Or(f.Names[lang], colorOf(f.Name), f.ID))
 			}
 		}
 		windows = append(windows, w)
 	}
 	return windows
+}
+
+// placed takes from the one row about the place of a window in a room what no measure of its own says.
+func (w *RoofWindow) placed(rows []*observation.Observation, side bool) {
+	_, left := w.Values[WindowLeft]
+	_, below := w.Values[WindowBelow]
+	if left && below {
+		return
+	}
+	if len(rows) > 1 {
+		w.Place = ""
+	}
+	if len(rows) != 1 {
+		return
+	}
+	if !below {
+		w.Values[WindowBelow] = RoofValue{rows[0].Height, sourceOf(rows[0])}
+	}
+	if left {
+		return
+	}
+	width, known := w.Values[WindowWidth]
+	switch {
+	case side:
+		w.Values[WindowLeft] = RoofValue{rows[0].Along, sourceOf(rows[0])}
+	case known:
+		w.Values[WindowLeft], w.fromMiddle = RoofValue{plane.R1(rows[0].Along - width.Value/2), sourceOf(rows[0])}, true
+	}
 }
 
 func sourceOf(o *observation.Observation) string {
@@ -292,13 +355,16 @@ func sourceOf(o *observation.Observation) string {
 
 func (j *job) windowsNow(now *state) RoofWindows {
 	places, sides := j.windowPlaces(now)
-	short := false
+	return RoofWindows{len(sides) > 0, sides, places, j.roofWindows(now, places), j.short(now)}
+}
+
+func (j *job) short(now *state) bool {
 	if _, roof, _ := j.presentRoof(now.b); roof != nil && roof.Simple {
 		_, eaves := roof.Args.Values[RoofOverhang]
 		_, others := roof.Args.Values[RoofSides]
-		short = !eaves || !others && roof.Args.Shape != RoofFlat
+		return !eaves || !others && roof.Args.Shape != RoofFlat
 	}
-	return RoofWindows{len(sides) > 0, sides, places, j.roofWindows(now, places), short}
+	return false
 }
 
 func (j *job) windowWrite(ctx context.Context, now *state) (*Result, error) {
@@ -348,7 +414,8 @@ func (j *job) windowWrite(ctx context.Context, now *state) (*Result, error) {
 		return nil, fault.New(fault.Usage, "place", "choose the side of the roof or the wall that the window is measured from")
 	}
 	place := places[i]
-	if err := args.check(&place); err != nil {
+	short := !place.Inside && j.short(now)
+	if err := args.check(&place, short); err != nil {
 		return nil, err
 	}
 	id := args.Window
@@ -381,18 +448,21 @@ func (j *job) windowWrite(ctx context.Context, now *state) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := fits(after, id, &place); err != nil {
+	if err := fits(after, id, &place, short); err != nil {
 		return nil, err
 	}
 	return j.changedTo(now, after, Change{Added: added})
 }
 
 // fits refuses a window that would lie nowhere, or where another one is.
-func fits(after *state, id string, place *WindowPlace) error {
+func fits(after *state, id string, place *WindowPlace, short bool) error {
 	at := slices.IndexFunc(after.result.Geometry.Elements, func(x *geometry.Element) bool { return x.ID == id })
 	if at < 0 || after.result.Geometry.Elements[at].On == nil || len(after.result.Geometry.Elements[at].Solids) == 0 {
 		if place.Inside {
 			return fault.New(fault.Usage, id, "with these measures the window does not lie in the slope above this wall. Check the height above the floor and the distance from the left corner")
+		}
+		if short {
+			return fault.New(fault.Usage, id, beyondShort)
 		}
 		return fault.New(fault.Usage, id, "with these measures the window reaches beyond this side of the roof. Check the distances and the size")
 	}
@@ -404,7 +474,10 @@ func fits(after *state, id string, place *WindowPlace) error {
 	return nil
 }
 
-func (a *WindowArgs) check(place *WindowPlace) error {
+// beyondShort is said when the roof may reach further than the model knows.
+const beyondShort = "with these measures the window reaches beyond this side of the roof. Its overhang is not known, so it ends at the wall in the model. Enter the overhang first, or check the distances and the size"
+
+func (a *WindowArgs) check(place *WindowPlace, short bool) error {
 	if roofClass[a.Source] == "" {
 		return fault.New(fault.Usage, "source", "say where the measures come from: measured, from a plan or estimated")
 	}
@@ -426,6 +499,9 @@ func (a *WindowArgs) check(place *WindowPlace) error {
 			low, high = 1, 10_000
 		case name == WindowBelow:
 			low, high = 0, 40_000
+		}
+		if short && name == WindowLeft && v > high {
+			return fault.New(fault.Usage, name, beyondShort)
 		}
 		if !(v >= low && v <= high) {
 			return fault.New(fault.Usage, name, "%g cm cannot be right for this measure of a roof window; it is between %g and %g cm", v/10, math.Ceil(low/10), math.Floor(high/10))
@@ -483,6 +559,10 @@ func (a *WindowArgs) rows(b *roomBuilder, id string, place *WindowPlace, old *Ro
 	dimension(WindowWidth, "width")
 	dimension(WindowHeight, "height")
 	if place.Inside {
+		if old != nil && old.fromMiddle && !same(WindowWidth) { // its near side stays where it is, not its middle
+			old.Values = maps.Clone(old.Values)
+			delete(old.Values, WindowLeft)
+		}
 		dimension(WindowLeft, "offset")
 		dimension(WindowBelow, "sill_height")
 		return

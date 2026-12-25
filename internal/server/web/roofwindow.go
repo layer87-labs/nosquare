@@ -39,7 +39,7 @@ type windowData struct {
 	Sources []solarSide
 }
 
-type windowRow struct{ ID, Name, Where, Size, At, Problem string }
+type windowRow struct{ ID, Name, Where, Size, At, Problem, Panels string }
 
 // windowInput is what the form holds, as it was typed.
 type windowInput struct {
@@ -121,6 +121,9 @@ func windowRows(windows []survey.RoofWindow, language string) (rows []windowRow)
 		}
 		if !w.Lies {
 			row.Problem = t("roofwindow.nowhere")
+		}
+		if len(w.Panels) > 0 {
+			row.Panels = t("roofwindow.panels", "names", strings.Join(w.Panels, ", "))
 		}
 		rows = append(rows, row)
 	}
