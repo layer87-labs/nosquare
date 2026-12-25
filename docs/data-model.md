@@ -524,16 +524,18 @@ A height can be measured at a corner of the house too (`level_transfer` between 
 
 The height of such a wall counts from its foot; without a measured one it is drawn up to the ground behind it. An edge that ends within 30 cm of the boundary goes on up to it. A point without a height is no corner of the ground on such a plot, and a height on the other side of a step says nothing about this side. While a height is missing (`step_height_missing`), or the foot is not beside and below the top (`step_impossible`), the ground has no step, and `check` says so. A wall or bank that is only planned does not change the ground.
 
-A bank without a `foot`, or a garden wall without one that a line passes, is reported too (`step_foot_missing`): nobody can tell where the ground steps there. A wall or bank with `state: removed` no longer shapes the ground, and neither do the heights of its foot.
+A bank without a `foot`, or a garden wall without one that a line passes, needs more: nobody can tell where the ground steps there. `check` asks for the foot of the bank (`step_foot_missing`) and for the ground on both sides of the wall (`wall_ground_missing`). A garden wall without a foot counts as standing on level ground when the ground was measured as high at the points of the line on both sides, or when somebody says so: `props: {site.level: true}`, or the button on the page for the ground.
+
+A wall or bank with `state: under_construction` or `removed` gives no step either, and nobody knows how the ground runs there now: the depth of lines beside it is unknown (`step_unsettled`). When the ground was laid anew, measure it and take the entry out. One that was **entered by mistake** was never there. It gets `state: removed` and `props: {site.mistake: true}`, which is what the page does when it is taken back. Then neither the wall nor the heights of its foot count, and no depth stays unknown because of it.
 
 **Depth between two points.** Somebody digs by it, so it is told only where the ground runs straight from one point of the line to the next, as the line does. In between it is **unknown** when the line
 
 - crosses a wall or bank, or passes within 1 m of its end (further for one that is higher than that);
-- comes within 1 m of a wall or bank of which the foot, a height or a place is missing. Where such a one has no place as a whole, no depth between two points of that plot is told. A garden wall without a foot does not count when the ground was measured level at both points;
+- comes within 1 m of a wall or bank of which the foot, a height or a place is missing, that is being built, or that was removed. Where such a one has no place as a whole, no depth between two points of that plot is told. A garden wall without a foot does not count when it stands on level ground, see above;
 - passes the edge of a new surface;
 - lies below terrain that leaves the straight way by more than twice the standard deviation of depth and height, at least 3 cm and at most 10 cm, or beside a measured height that could only be reached at more than 45 degrees.
 
-At the points themselves the depth stays as it was measured. Add a point on either side if you know more. Nothing is said about whether a bank or wall holds, or how steep it may be. That needs a professional.
+At the points themselves the depth stays as it was measured. Add a point on either side if you know more. Drawings show such a stretch dashed, and the 3D view says "unknown in places". Where a wall or bank lies between the place somebody asks about and a line, the answer says that the depth counts from the ground above the line. Nothing is said about whether a bank or wall holds, or how steep it may be. That needs a professional.
 
 **Fall.** The fall of a driveway, path, terrace or row of parking spaces follows from the measured heights of its corners, three or more in one plane (within 3 cm, or three times their uncertainty). With fewer it is unknown. A wanted fall is written down as `grade`, from the point at the upper end towards another, in percent; `height` is that of the new surface at `from` above the finished floor of the datum storey, without it the ground there stays as high as it was measured:
 

@@ -185,9 +185,24 @@ func TestTheGroundInTheBrowser(t *testing.T) {
 	}
 	change["confirm"] = preview["confirm"]
 	ai.must("edit_model", change)
-	if page, _ = read("is to fall by 1.5 %"); strings.Contains(page, "Garden wall") {
+	page, head = read("is to fall by 1.5 %", "Garden wall", "Is the ground as high on both sides?", `name="do" value="level"`)
+	if strings.Contains(page, "cm from top to foot") {
 		t.Error("the wall still has a foot")
 	}
+	if a := eve.post(path, "head", head, "do", "level", "area", "e-wall"); a.Status != http.StatusForbidden && a.Status != http.StatusNotFound {
+		t.Errorf("viewer: %d", a.Status)
+	}
+	if a := ada.post(path, "head", head, "do", "level", "area", "e-drive"); a.Status != http.StatusUnprocessableEntity {
+		t.Errorf("a driveway has no two sides: %d", a.Status)
+	}
+	if a := ada.post(path, "head", head, "do", "level", "area", "e-wall"); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	_, head = read("The ground is as high on both sides.", `name="do" value="uneven"`)
+	if a := ada.post(path, "head", head, "do", "uneven", "area", "e-wall"); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	read("Is the ground as high on both sides?")
 	if text, _ := at(ai.must("read_model", map[string]any{"building_id": house, "part": "guide", "id": "plot"}), "result.text").(string); !strings.Contains(text, "On a slope") {
 		t.Error("the guide says nothing about slopes")
 	}

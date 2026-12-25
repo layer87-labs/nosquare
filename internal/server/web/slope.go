@@ -42,6 +42,7 @@ type slopeLine struct {
 	ID, Name, Text, Source string
 	Planned                bool
 	Wrong                  bool // it is said to be there, and can be taken back
+	Plain, Level           bool // a garden wall that separates no levels, as far as anybody has said; the ground is as high on both sides
 }
 
 type slopeFall struct {
@@ -99,8 +100,14 @@ func (s *Server) slopePage(w http.ResponseWriter, r *http.Request, c *call) erro
 		d.Falls = append(d.Falls, x)
 	}
 	for _, e := range d.SlopePage.Steps {
-		x := slopeLine{ID: e.ID, Name: e.Name, Text: t("slope.step_unknown"), Planned: e.State == building.Planned, Wrong: e.State == building.Existing}
+		x := slopeLine{ID: e.ID, Name: e.Name, Text: t("slope.step_unknown"), Planned: e.State == building.Planned, Wrong: e.State == building.Existing, Plain: e.Open && e.Type == geometry.WallType, Level: e.Level}
 		switch {
+		case x.Plain && x.Planned:
+			continue
+		case x.Plain && x.Level:
+			x.Text = t("slope.wall_level")
+		case x.Plain:
+			x.Text = t("slope.wall_unknown")
 		case e.Open:
 			x.Text = t("slope.step_open")
 		case x.Planned:
@@ -311,6 +318,9 @@ func slopeForm(form url.Values) (args survey.SlopeArgs, message string, err erro
 	case survey.SlopeBuilt:
 		args.Area, args.Day = form.Get("area"), form.Get("day")
 		return args, "slope.message_built", nil
+	case survey.SlopeLevel, survey.SlopeUneven:
+		args.Area = form.Get("area")
+		return args, "slope.message_level", nil
 	case survey.SlopeRemove:
 		args.Area = form.Get("area")
 		return args, "slope.message_remove", nil

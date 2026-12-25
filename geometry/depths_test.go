@@ -1,12 +1,14 @@
 package geometry_test
 
 import (
+	"context"
 	"fmt"
 	"math"
+	"runtime"
 	"strings"
 	"testing"
-	"time"
 
+	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/dig"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/houses"
@@ -74,6 +76,8 @@ func TestBetweenTwoPointsADepthIsToldOnlyOnStraightGround(t *testing.T) {
 	step := func(from, to float64) []place {
 		return []place{{"p-t1", from, 17000, 900}, {"p-t2", to, 17000, 900}, {"p-f1", from, 16700, 50}, {"p-f2", to, 16700, 50}}
 	}
+	const low = wall // a step of 5 cm in ground that is level otherwise
+	lowStep := []place{{"p-t1", 6000, 17000, 480}, {"p-t2", 11000, 17000, 480}, {"p-f1", 6000, 16700, 430}, {"p-f2", 11000, 16700, 430}}
 	across := func(x float64) []place { return []place{{"p-a", x, 14000, 50}, {"p-b", x, 20000, 900}} }
 	for _, c := range []struct {
 		name, elements string
@@ -94,7 +98,17 @@ func TestBetweenTwoPointsADepthIsToldOnlyOnStraightGround(t *testing.T) {
 		{"across a wall without heights", wall, [][]place{across(4000), step(0, 11000)[:3], {{"p-f2", 11000, 16700, unknown}}}, [2]float64{4000, 17500}, false},
 		{"below a mound without a wall", "", [][]place{across(4000), {{"p-m", 4000, 17000, 1900}}}, [2]float64{4000, 17000}, false},
 		{"beside a mound", "", [][]place{across(4000), {{"p-m", 4400, 17000, 1900}}}, [2]float64{4000, 17000}, false},
+		{"beside a mound that no edge of the terrain leads over", "", [][]place{{{"p-a", 4000, 16000, 330}, {"p-b", 4000, 17000, 470}, {"p-m", 4900, 16500, 2500}}}, [2]float64{4000, 16500}, false},
+		{"beside a low mound", "", [][]place{{{"p-a", 4000, 16000, 330}, {"p-b", 4000, 17000, 470}, {"p-m", 4900, 16500, 600}}}, [2]float64{4000, 16500}, true},
 		{"within the wall itself", wall, [][]place{step(0, 11000), {{"p-a", 4000, 17000, 900}, {"p-b", 4000, 16700, 50}}}, [2]float64{4000, 16850}, false},
+		{"across a wall that is being built", strings.Replace(wall, "foot:", `state: "under_construction", foot:`, 1), [][]place{across(4000), step(0, 11000)}, [2]float64{4000, 17500}, false},
+		{"where a wall was removed", strings.Replace(wall, "foot:", `state: "removed", foot:`, 1), [][]place{across(4000), step(0, 11000)}, [2]float64{4000, 17500}, false},
+		{"where a wall was entered by mistake", strings.Replace(wall, "foot:", `state: "removed", props: {site.mistake: true}, foot:`, 1), [][]place{across(4000), {{"p-t1", 0, 17000, unknown}, {"p-t2", 11000, 17000, unknown}, {"p-f1", 0, 16700, -900}, {"p-f2", 11000, 16700, -900}}}, [2]float64{4000, 17500}, true},
+		{"a planned wall changes nothing", strings.Replace(wall, "foot:", `state: "planned", foot:`, 1), [][]place{across(4000), step(0, 11000)}, [2]float64{4000, 17500}, true},
+		{"just within reach of the end of a wall", low, [][]place{across(5060), lowStep}, [2]float64{5060, 16850}, false},
+		{"just out of reach of the end of a wall", low, [][]place{across(4940), lowStep}, [2]float64{4940, 16850}, true},
+		{"below a garden wall that is said to stand on level ground", strings.Replace(wall, "foot: [p-f1, p-f2]", "props: {site.level: true}", 1), [][]place{across(4000), {{"p-t1", 0, 17000, unknown}, {"p-t2", 11000, 17000, unknown}}}, [2]float64{4000, 17500}, true},
+		{"below a garden wall of which nobody said anything", strings.Replace(wall, ", foot: [p-f1, p-f2]", "", 1), [][]place{across(4000), {{"p-t1", 0, 17000, unknown}, {"p-t2", 11000, 17000, unknown}}}, [2]float64{4000, 17500}, false},
 		{"along the foot of a wall", wall, [][]place{step(0, 11000), {{"p-a", 1000, 16300, 50}, {"p-b", 10000, 16300, 50}}}, [2]float64{5000, 16300}, true},
 		{"below a garden wall on level ground", strings.Replace(wall, ", foot: [p-f1, p-f2]", "", 1), [][]place{
 			{{"p-a", 1000, 14000, 300}, {"p-b", 1000, 15000, 300}, {"p-t1", 0, 14500, 300}, {"p-t2", 9000, 14500, 300}},
@@ -137,8 +151,14 @@ func TestAMissingFootIsSaid(t *testing.T) {
 	if _, r = hillside(t, wall, top).Derive(); skipped(r, "step_foot_missing", "e-w") {
 		t.Error("a garden wall may stand on level ground, and no line passes it")
 	}
-	if _, r = withPipe(t, hillside(t, wall, top)).Derive(); !skipped(r, "step_foot_missing", "e-w") {
+	if _, r = withPipe(t, hillside(t, wall, top)).Derive(); !skipped(r, "wall_ground_missing", "e-w") || skipped(r, "step_foot_missing", "e-w") {
 		t.Error("a line passes it, and its depth is not known because of the wall")
+	}
+	for state, want := range map[string]bool{"under_construction": true, "removed": true, "planned": false} {
+		text := strings.Replace(wall, "line:", `state: "`+state+`", line:`, 1)
+		if _, r = withPipe(t, hillside(t, text, top)).Derive(); skipped(r, "step_unsettled", "e-w") != want {
+			t.Errorf("%s: said %t", state, !want)
+		}
 	}
 }
 
@@ -183,18 +203,53 @@ func terraces(count int) (elements string, places []place) {
 	return elements, places
 }
 
+// asked is a context that counts how often the terrain looks at it: once before the height of each corner.
+type asked struct {
+	context.Context
+	heights int
+}
+
+func (c *asked) Err() error {
+	var stack [8]uintptr
+	frames := runtime.CallersFrames(stack[:runtime.Callers(2, stack[:])])
+	for more := true; more; {
+		var f runtime.Frame
+		if f, more = frames.Next(); strings.Contains(f.Function, ".siteTerrain") {
+			c.heights++
+			break
+		}
+	}
+	return c.Context.Err()
+}
+
+// The time a test takes says little, so this looks at the order: too many corners are refused before the height of any
+// corner is computed, and with it before the ground is cut into triangles.
 func TestManyWallsKeepTheirGroundAndTooManyAreRefusedAtOnce(t *testing.T) {
-	_, r := hillside(t, first(terraces(70)), second(terraces(70))).Derive()
+	derive := func(walls int) (*geometry.Result, int) {
+		b, err := building.Load(t.Context(), hillside(t, first(terraces(walls)), second(terraces(walls))), building.Limits{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx := &asked{Context: t.Context()}
+		r, err := geometry.Derive(ctx, b, geometry.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r, ctx.heights
+	}
+	r, heights := derive(70)
 	if skipped(r, "terrain_too_detailed", "plot-1") || len(r.Geometry.Site.Terrain.Facets) == 0 {
 		t.Error("the ends of a wall count once: 70 walls have 284 corners")
 	}
-	start := time.Now()
-	_, r = hillside(t, first(terraces(200)), second(terraces(200))).Derive()
-	if !skipped(r, "terrain_too_detailed", "plot-1") {
+	if heights < 280 {
+		t.Fatalf("the test sees only %d heights being computed", heights)
+	}
+	r, heights = derive(200)
+	if !skipped(r, "terrain_too_detailed", "plot-1") || len(r.Geometry.Site.Terrain.Facets) > 0 {
 		t.Error("804 corners are too many")
 	}
-	if took := time.Since(start); took > 8*time.Second { // it was more than 11 s for the terrain alone
-		t.Error("the limit is checked too late:", took)
+	if heights > 0 {
+		t.Errorf("%d heights were computed before the plot was refused", heights)
 	}
 	if b := r.Geometry.Site.Boundary; b == nil || len(b.Ring) != 4 {
 		t.Errorf("the boundary is known all the same: %+v", b)
@@ -203,3 +258,52 @@ func TestManyWallsKeepTheirGroundAndTooManyAreRefusedAtOnce(t *testing.T) {
 
 func first(elements string, _ []place) string { return elements }
 func second(_ string, places []place) []place { return places }
+
+// Trenches and lines that somebody came across follow the same rule as lines with a route.
+func TestTrenchesAndFoundLinesBreakAtAWallToo(t *testing.T) {
+	places := []place{{"p-a", 4000, 14000, 50}, {"p-b", 4000, 20000, 900}, {"p-t1", 0, 17000, 900}, {"p-t2", 11000, 17000, 900}, {"p-f1", 0, 16700, 50}, {"p-f2", 11000, 16700, 50}}
+	const trench = `  - {id: "e-trench", type: "site:trench", line: [p-a, p-b]}` + "\n"
+	const wall = `  - {id: "e-w", type: "site:garden_wall", line: [p-t1, p-t2], foot: [p-f1, p-f2]}` + "\n"
+	for elements, want := range map[string]bool{trench: false, trench + wall: true} {
+		h := hillside(t, elements, places[:2+4*(len(elements)/len(trench+wall))], houses.Row{"kind": "dimension", "target": "e-trench", "param": "depth", "value": 600, "sigma": 10},
+			houses.Row{"kind": "dimension", "target": "p-a", "param": "depth", "value": 600, "sigma": 10}, houses.Row{"kind": "dimension", "target": "p-b", "param": "depth", "value": 600, "sigma": 10})
+		if err := h.Write(t.Context(), "model/found.yaml", []byte(`found:
+  - {id: "found-1", kind: "cable", live: "unknown", date: "2026-12-01", spots: [{point: "p-a"}, {point: "p-b"}]}
+`)); err != nil {
+			t.Fatal(err)
+		}
+		_, r := h.Derive()
+		site := r.Geometry.Site
+		if len(site.Trenches) != 1 || len(site.Found) != 1 {
+			t.Fatalf("%d trenches, %d found lines", len(site.Trenches), len(site.Found))
+		}
+		for name, ground := range map[string][]*geometry.Ground{"trench": site.Trenches[0].Ground, "found": site.Found[0].Ground} {
+			if ground[0].Depth == nil || ground[1].Depth == nil || ground[0].StepAfter != want {
+				t.Errorf("%s with a wall %t: %+v", name, want, ground[0])
+			}
+		}
+	}
+}
+
+// However uncertain the depths are, ground that rises by more than 10 cm in between is said. A height that was measured
+// close by counts also where no edge of the terrain crosses the line.
+func TestHowFarTheGroundMayLeaveTheStraightWay(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		sigma   float64
+		mound   place
+		doubted bool
+	}{
+		{"8 cm with an exact depth", 5, place{"p-m", 4000, 17000, 555}, true},
+		{"8 cm with a rough depth", 200, place{"p-m", 4000, 17000, 555}, false},
+		{"13 cm with a rough depth", 200, place{"p-m", 4000, 17000, 605}, true},
+	} {
+		h := withPipe(t, hillside(t, "", []place{{"p-a", 4000, 14000, 50}, {"p-b", 4000, 20000, 900}, c.mound}))
+		h.DropLines("observations/test.jsonl", `"param":"depth"`)
+		h.Add(houses.Row{"kind": "dimension", "target": "g-hill", "param": "depth", "value": 600, "sigma": c.sigma})
+		_, r := h.Derive()
+		if g := groundOf(t, r.Geometry, "g-hill", "p-a"); g.Depth == nil || g.StepAfter != c.doubted {
+			t.Errorf("%s: %+v", c.name, g)
+		}
+	}
+}

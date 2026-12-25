@@ -61,7 +61,12 @@ type Buried struct {
 	DepthSigma *float64 `json:"depth_sigma,omitempty"`
 	// DepthSource says who tells the depth, of two points beside the place the weaker one. Only survey was measured on site.
 	DepthSource geometry.Provenance `json:"depth_source,omitempty"`
-	Props       map[string]any      `json:"props,omitempty"`
+	// BehindStep is true when a wall or bank lies between the place and the line: the depth counts from the ground above
+	// the line, which may be higher or lower than at the place.
+	BehindStep bool           `json:"behind_step,omitempty"`
+	Props      map[string]any `json:"props,omitempty"`
+
+	on plane.P2 // where it is nearest
 }
 
 // Seen is a line somebody came across near the place.
@@ -107,7 +112,9 @@ func At(g *geometry.Geometry, place Place, within float64, house []plane.Ring) A
 		b.Sigma = math.Hypot(b.Sigma, place.Sigma)
 		return b.Distance-2*b.Sigma <= within
 	}
+	steps := steps(g.Site)
 	add := func(b Buried) {
+		b.BehindStep = b.Depth != nil && slices.ContainsFunc(steps, func(line plane.Ring) bool { return between(place.At, b.on, line) })
 		b.Distance, b.Sigma = math.Round(b.Distance*10)/10, math.Round(b.Sigma*10)/10
 		a.Found = append(a.Found, b)
 	}
@@ -132,7 +139,7 @@ func At(g *geometry.Geometry, place Place, within float64, house []plane.Ring) A
 			b := Buried{
 				ID: n.ID, Kind: Device, Type: n.Type, System: system.ID, State: n.State, Props: maps.Clone(n.Props), Distance: distance,
 				Sigma: n.Ground.Sigma, Certain: !uncertain[n.Ground.Point],
-				Depth: n.Ground.Depth, DepthSigma: n.Ground.DepthSigma, DepthSource: n.Ground.DepthProvenance,
+				Depth: n.Ground.Depth, DepthSigma: n.Ground.DepthSigma, DepthSource: n.Ground.DepthProvenance, on: n.Position.Plan(),
 			}
 			if near(&b) {
 				add(b)
@@ -180,6 +187,45 @@ func At(g *geometry.Geometry, place Place, within float64, house []plane.Ring) A
 		return cmp.Or(cmp.Compare(x.Distance, y.Distance), cmp.Compare(x.ID, y.ID))
 	})
 	return a
+}
+
+// steps are the lines in the garden at which the ground may be higher on one side than on the other.
+func steps(site *geometry.Site) []plane.Ring {
+	var lines []plane.Ring
+	if site == nil {
+		return nil
+	}
+	for _, b := range site.Barriers {
+		if level, _ := b.Props["site.level"].(bool); b.State == building.Planned || len(b.Foot) == 0 && (b.Type != geometry.WallType || level) {
+			continue
+		}
+		line := plane.PlanRing(b.Line)
+		if b.Closed && len(line) > 0 {
+			line = append(line, line[0])
+		}
+		lines = append(lines, line, plane.PlanRing(b.Foot))
+	}
+	for _, b := range site.Banks {
+		if b.State != building.Planned {
+			lines = append(lines, plane.PlanRing(b.Top), plane.PlanRing(b.Foot))
+		}
+	}
+	return lines
+}
+
+// between reports whether a line lies between two places, or touches the way from one to the other.
+func between(p, q plane.P2, line plane.Ring) bool {
+	if plane.Dist(p, q) < 1 {
+		return false
+	}
+	side := func(a, b, c plane.P2) float64 { return b.Sub(a).Cross(c.Sub(a)) }
+	for i := 1; i < len(line); i++ {
+		a, b := line[i-1], line[i]
+		if side(a, b, p)*side(a, b, q) <= 0 && side(p, q, a)*side(p, q, b) <= 0 && side(p, q, a) != side(p, q, b) {
+			return true
+		}
+	}
+	return false
 }
 
 // passing are the found lines that are not listed but may lead through here, each once: their spots, or the straight way
@@ -247,7 +293,7 @@ func closest(line []geometry.Point3, ground []*geometry.Ground, at plane.P2, unc
 		if length > 0 {
 			t = min(1, max(0, at.Sub(a).Dot(way)/length))
 		}
-		x := Buried{Distance: plane.Dist(a.Add(t, way), at), Certain: true}
+		x := Buried{Distance: plane.Dist(a.Add(t, way), at), Certain: true, on: a.Add(t, way)}
 		for _, end := range []*geometry.Ground{p, q} {
 			if end != nil {
 				x.Sigma = max(x.Sigma, end.Sigma)

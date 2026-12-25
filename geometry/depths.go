@@ -16,24 +16,38 @@ const (
 	mostSpread  = 100.0  // and at most, however uncertain they are
 )
 
-// vague is a wall or bank that is there, but of which nobody can tell where the ground steps, or how high.
+// vague is a wall or bank of which nobody can tell where the ground steps, or how high.
 type vague struct {
-	id         string
-	lines      [][]Point3 // what is known of its top and its foot, without heights
-	somewhere  bool       // no line of it has a place as a whole: it may be anywhere
-	withoutLow bool       // its foot was not recorded
-	plain      bool       // a garden wall without a foot: it may as well stand on level ground
+	id        string
+	lines     [][]Point3 // what is known of its top and its foot, without heights
+	somewhere bool       // no line of it has a place as a whole: it may be anywhere
+	plain     bool       // a garden wall without a foot: it may as well stand on level ground
+	hint      string     // what to say when a line passes it; empty when it is said anyway
 }
 
-// vagueSteps are the walls and banks that do not shape the terrain although they are there.
+// neverThere reports whether a wall or bank was entered by mistake. One that was removed did shape the ground.
+func neverThere(e *building.Element) bool {
+	mistake, _ := e.Props["site.mistake"].(bool)
+	return mistake && e.State.Or() == building.Removed
+}
+
+// levelBoth reports whether somebody said that the ground is as high on both sides of a garden wall.
+func levelBoth(e *building.Element) bool {
+	level, _ := e.Props["site.level"].(bool)
+	return level && e.Type == WallType && len(e.Foot) == 0
+}
+
+// vagueSteps are the walls and banks that do not shape the terrain although the ground may step there: something about
+// them is missing, they are being built, or they were removed and nobody has said what became of the ground.
 func (w *work) vagueSteps() {
 	p := w.plot
 	for _, e := range w.b.Plot.Elements {
-		if e.State.Or() != building.Existing || e.Type != BankType && e.Type != WallType && len(e.Foot) == 0 ||
+		state := e.State.Or()
+		if state == building.Planned || neverThere(e) || levelBoth(e) || e.Type != BankType && e.Type != WallType && len(e.Foot) == 0 ||
 			slices.ContainsFunc(p.steps, func(s step) bool { return s.id == e.ID && s.high }) {
 			continue
 		}
-		v := vague{id: e.ID, withoutLow: len(e.Foot) == 0, plain: e.Type == WallType && len(e.Foot) == 0}
+		v := vague{id: e.ID, plain: e.Type == WallType && len(e.Foot) == 0}
 		whole := false
 		for _, ids := range [][]string{e.Line, e.Foot} {
 			var line []Point3
@@ -51,7 +65,12 @@ func (w *work) vagueSteps() {
 			}
 		}
 		v.somewhere = !whole
-		if e.Type == BankType && v.withoutLow {
+		switch {
+		case state != building.Existing:
+			v.hint = "step_unsettled"
+		case v.plain:
+			v.hint = "wall_ground_missing"
+		case len(e.Foot) == 0:
 			w.skip(e.ID, "step_foot_missing", e.ID)
 		}
 		p.vague = append(p.vague, v)
@@ -79,8 +98,8 @@ func (w *work) doubtful(p, q *Ground, a, b Point2) bool {
 		if v.plain && level || !v.somewhere && !slices.ContainsFunc(v.lines, func(l []Point3) bool { return wayTo(a, b, l) < nearStep }) {
 			continue
 		}
-		if v.plain && !slices.ContainsFunc(w.skipped, func(x Skipped) bool { return x.ID == v.id && x.Rule == "step_foot_missing" }) {
-			w.skip(v.id, "step_foot_missing", v.id)
+		if v.hint != "" && !slices.ContainsFunc(w.skipped, func(x Skipped) bool { return x.ID == v.id && x.Rule == v.hint }) {
+			w.skip(v.id, v.hint, v.id)
 		}
 		return true
 	}

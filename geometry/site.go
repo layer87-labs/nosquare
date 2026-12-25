@@ -47,6 +47,9 @@ func (w *work) site() {
 		if w.Err() != nil {
 			return
 		}
+		if neverThere(e) {
+			continue
+		}
 		points := slices.Concat(e.Outline, e.Line, e.Foot)
 		if e.At != "" {
 			points = []string{e.At}

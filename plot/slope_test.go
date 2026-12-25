@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/furniture"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/houses"
@@ -165,6 +166,9 @@ func TestAWallEnteredByMistakeIsTakenBack(t *testing.T) {
 		t.Fatalf("no step: %g, before %g", level(g), before)
 	}
 	g = change(t, files, "2027-01-11", func(c *plot.Change) error { return c.Drop(id) })
+	if e := entry(t, files, id); e.State.Or() != building.Removed || e.Props["site.mistake"] != true {
+		t.Errorf("%+v", e)
+	}
 	if now := level(g); now < before-30 || now > before+30 {
 		t.Errorf("the ground is at %g, it was at %g", now, before)
 	}
@@ -176,6 +180,37 @@ func TestAWallEnteredByMistakeIsTakenBack(t *testing.T) {
 	for _, wrong := range []string{id, "e-drive", "e-steps", "e-nothing"} {
 		if err := c.Drop(wrong); err == nil {
 			t.Error(wrong, "was taken away")
+		}
+	}
+}
+
+func entry(t *testing.T, files *houses.House, id string) *building.Element {
+	t.Helper()
+	b, _ := files.Derive()
+	e := b.Element(id)
+	if e == nil {
+		t.Fatal("no", id)
+	}
+	return e
+}
+
+func TestAGardenWallOnLevelGround(t *testing.T) {
+	files := houses.Slope(t)
+	files.Edit("model/plot.yaml", "elements:\n", "elements:\n  - {id: \"e-low\", type: \"site:garden_wall\", line: [p-c1, p-c2]}\n")
+	for _, level := range []bool{true, false} {
+		change(t, files, "2027-01-10", func(c *plot.Change) error { return c.LevelWall("e-low", level) })
+		if got := entry(t, files, "e-low").Props["site.level"]; got != level {
+			t.Errorf("%v, want %t", got, level)
+		}
+	}
+	b, r := files.Derive()
+	c, err := plot.Begin(b, r.Geometry, furniture.Origin{Source: "statement", Date: "2027-01-11"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, wrong := range []string{"e-wall", "e-bank", "e-drive", "e-nothing"} {
+		if err := c.LevelWall(wrong, true); err == nil {
+			t.Error(wrong, "is no garden wall on level ground")
 		}
 	}
 }

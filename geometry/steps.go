@@ -43,15 +43,15 @@ func (w *work) steps() []step {
 	return found
 }
 
-// plannedEdges are the points that only walls and banks stand on that are not there yet, and the feet of those that are
-// not there any more. Their heights are not those of the ground.
+// plannedEdges are the points that only walls and banks stand on that are not there yet, and those of entries
+// made by mistake. Their heights are not those of the ground.
 func (w *work) plannedEdges() []string {
 	var planned, there []string
 	for _, e := range w.b.Plot.Elements {
 		points := slices.Concat(e.Line, e.Foot, e.Outline, []string{e.At})
 		if len(e.Foot) > 0 && e.State.Or() == building.Planned {
 			planned = append(planned, points...)
-		} else if e.State.Or() == building.Removed {
+		} else if neverThere(e) {
 			planned = append(planned, e.Foot...)
 		} else if e.State.Or() == building.Existing {
 			there = append(there, points...)

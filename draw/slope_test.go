@@ -1,6 +1,7 @@
 package draw
 
 import (
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/houses"
+	"github.com/layer87-labs/nosquare/internal/plane"
 )
 
 func slopeSheet(t *testing.T, kind, name string, change func(*houses.House)) *Sheet {
@@ -57,22 +59,69 @@ func TestASectionTellsTheGroundAtTheWalls(t *testing.T) {
 			t.Error("not the ground at the wall:", x)
 		}
 	}
-	labels, halos := 0, 0
+	labels, halos, sides := 0, 0, map[string]float64{}
+	low, high := math.Inf(1), math.Inf(-1)
 	for _, x := range s.Drawing.Items {
 		switch x := x.(type) {
 		case Text:
 			if strings.HasPrefix(x.Value, "Ground") {
 				labels++
+				sides[x.Value] = x.At[0]
 			}
 		case Path:
 			if x.Fill == white && x.Closed && len(x.Points) == 4 && x.Style.Layer == "A-LEVELS" {
 				halos++
 			}
+			if x.Style.Layer == "A-SECTION" {
+				for _, p := range x.Points {
+					low, high = min(low, p[0]), max(high, p[0])
+				}
+			}
 		}
+	}
+	if left, right := min(sides["Ground -0.51"], sides["Ground -0.11"]), max(sides["Ground -0.51"], sides["Ground -0.11"]); left > low || right < high {
+		t.Errorf("each side of the house has its own height: %v, the house from %g to %g", sides, low, high)
+	}
+	if math.IsInf(low, 0) {
+		t.Fatal("the house is not in the section")
 	}
 	if labels != 2 || halos < labels {
 		t.Errorf("%d labels, %d of them free of the hatching", labels, halos)
 	}
+}
+
+// The line through the wall of the garden is 60 cm deep at both ends, and nobody can tell how deep in between.
+func TestALineThroughAWallIsDrawnWithoutADepth(t *testing.T) {
+	s := slopeSheet(t, "outdoor", "outdoor-power", nil)
+	missing(t, "texts", writtenOn(s.Drawing), "W1: 60", "W2: 60")
+	dashes := map[string][]string{}
+	for _, x := range s.Drawing.Items {
+		if p, ok := x.(Path); ok && strings.HasPrefix(p.Style.ID, "g-") && p.Style.Pen == "visible" {
+			dashes[p.Style.ID] = append(dashes[p.Style.ID], p.Style.Dash)
+		}
+	}
+	if got := dashes["g-garden"]; !slices.Equal(got, []string{"undetermined"}) {
+		t.Errorf("through the wall: %q", got)
+	}
+	if got := dashes["g-cable"]; !slices.Equal(got, []string{""}) {
+		t.Errorf("on straight ground: %q", got)
+	}
+	if paper := onPaper(s); !strings.Contains(paper, "does not run straight, as at a wall or bank") || !strings.Contains(paper, "depth not known") {
+		t.Error("the sheet does not say what a dashed line means")
+	}
+}
+
+func TestASectionThroughALineAtAWallHasNoDepth(t *testing.T) {
+	_, r := houses.Slope(t).Derive()
+	at := map[string]plane.P2{}
+	for _, p := range r.Geometry.Points {
+		if p.X != nil && p.Y != nil {
+			at[p.ID] = plane.P2{*p.X, *p.Y}
+		}
+	}
+	middle, along := plane.Mid(at["p-w1"], at["p-w2"]), plane.Unit(at["p-m1"], at["p-m2"])
+	s := named(t, sheets(t, modelOf(t, r.Geometry, "en", 0), Request{Types: []string{"section"}, Show: "plot", Section: &[2][2]float64{middle.Add(-2500, along), middle.Add(2500, along)}}), "section-a")
+	missing(t, "texts", writtenOn(s.Drawing), "Garden light ?")
 }
 
 func TestASectionTellsNoDepthInAStep(t *testing.T) {

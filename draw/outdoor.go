@@ -22,10 +22,11 @@ func (m *Model) plotSize() float64 {
 	return max(b[1][0]-b[0][0], b[1][1]-b[0][1])
 }
 
-// stretch is a part of a line outside whose depth is known at both ends, or not.
+// stretch is a part of a line outside whose depth is known from one end to the other, or not.
 type stretch struct {
 	points line
 	known  bool
+	broken bool // it is known at both ends, but the ground does not run straight between them
 }
 
 // buried is the course of a line on the plot; the house is left out.
@@ -38,15 +39,17 @@ func buried(g *geometry.Segment, house []area) []stretch {
 			continue
 		}
 		known := (a == nil || a.Depth != nil) && (b == nil || b.Depth != nil)
+		broken := known && a != nil && a.StepAfter
+		known = known && !broken
 		_, free := line{p, q}.Split(house)
 		for _, l := range free {
-			if n := len(result) - 1; n >= 0 && result[n].known == known {
+			if n := len(result) - 1; n >= 0 && result[n].known == known && result[n].broken == broken {
 				if last := result[n].points; plane.Dist(last[len(last)-1], l[0]) < 1 {
 					result[n].points = append(last, l[1:]...)
 					continue
 				}
 			}
-			result = append(result, stretch{slices.Clone(l), known})
+			result = append(result, stretch{slices.Clone(l), known, broken})
 		}
 	}
 	return result
@@ -371,7 +374,7 @@ func (v *outdoorView) lines() {
 				continue
 			}
 			parts := buried(g, house)
-			certain := g.Determined || slices.ContainsFunc(parts, func(x stretch) bool { return !x.known }) // that is why it is not
+			certain := g.Determined || slices.ContainsFunc(parts, func(x stretch) bool { return !x.known && !x.broken }) // that is why it is not
 			for _, x := range parts {
 				style := Style{layer, "visible", "", color, g.ID}
 				if !x.known || !certain {

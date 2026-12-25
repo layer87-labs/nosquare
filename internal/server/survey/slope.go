@@ -28,6 +28,8 @@ const (
 	SlopeFall   = "fall"
 	SlopeBuilt  = "built"
 	SlopeRemove = "remove"
+	SlopeLevel  = "level"  // the ground is as high on both sides of a garden wall
+	SlopeUneven = "uneven" // it is not, or nobody knows
 
 	slopeListed = 400 // points, areas and steps on the page, each
 )
@@ -71,7 +73,8 @@ type SlopeEdge struct {
 	State  building.State `json:"state"`
 	Top    plane.Ring     `json:"top"`
 	Foot   plane.Ring     `json:"foot"`
-	Open   bool           `json:"open,omitempty"` // its foot was not recorded
+	Open   bool           `json:"open,omitempty"`  // its foot was not recorded
+	Level  bool           `json:"level,omitempty"` // a garden wall with the same ground on both sides
 	Height *float64       `json:"height,omitempty"`
 }
 
@@ -152,14 +155,16 @@ func (j *job) slopePage(now *state) (*Result, error) {
 		page.Areas = append(page.Areas, x)
 	}
 	edge := func(x geometry.SiteItem, top, foot []geometry.Point3, height *geometry.Quantity) {
-		if e := now.b.Element(x.ID); x.State == building.Removed || e == nil || len(e.Foot) == 0 && x.Type != geometry.BankType {
+		entry := now.b.Element(x.ID)
+		if x.State == building.Removed || entry == nil || len(entry.Foot) == 0 && x.Type != geometry.BankType && x.Type != geometry.WallType {
 			return
 		}
 		if len(page.Steps) == slopeListed {
 			page.More = true
 			return
 		}
-		e := SlopeEdge{Object: Object{x.ID, names.of(x.Named, x.Type, x.ID)}, Type: x.Type, State: x.State, Top: plane.PlanRing(top), Foot: plane.PlanRing(foot), Open: len(foot) == 0}
+		e := SlopeEdge{Object: Object{x.ID, names.of(x.Named, x.Type, x.ID)}, Type: x.Type, State: x.State, Top: plane.PlanRing(top), Foot: plane.PlanRing(foot), Open: len(entry.Foot) == 0}
+		e.Level, _ = x.Props["site.level"].(bool)
 		if height != nil {
 			e.Height = height.Value
 		}
@@ -293,6 +298,8 @@ func (j *job) slopeWrite(ctx context.Context, now *state) (*Result, error) {
 		err = change.Built(a.Area, a.Day)
 	case SlopeRemove:
 		err = change.Drop(a.Area)
+	case SlopeLevel, SlopeUneven:
+		err = change.LevelWall(a.Area, a.Do == SlopeLevel)
 	default:
 		return nil, fault.New(fault.Usage, "do", "unknown action")
 	}

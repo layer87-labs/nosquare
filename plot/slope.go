@@ -249,7 +249,8 @@ func (c *Change) Built(area, day string) error {
 }
 
 // Drop takes a planned surface away again, and a wall or bank also when it was entered as one that is there. A wall or
-// bank stays in the model as removed: so the heights of its foot are not taken for those of the ground.
+// bank stays in the model, marked as a mistake: so the heights of its foot are not taken for those of the ground, and
+// nothing remains unknown because of it. One that stood there and is gone only has the state removed.
 func (c *Change) Drop(id string) error {
 	list, entry := c.root.Get("elements"), c.element(id)
 	if entry == nil {
@@ -264,7 +265,7 @@ func (c *Change) Drop(id string) error {
 	}
 	if (entry.Get("foot") != nil || kind == geometry.BankType) && state != string(building.Removed) {
 		entry.Set("state", canon.NewString(string(building.Removed)))
-		c.model = true
+		c.Property(id, "site.mistake", yesNo(true))
 		return nil
 	}
 	if state != string(building.Planned) {
@@ -274,6 +275,18 @@ func (c *Change) Drop(id string) error {
 	c.model = true
 	return nil
 }
+
+// LevelWall records that the ground is as high on one side of a garden wall as on the other, or takes that back.
+func (c *Change) LevelWall(id string, level bool) error {
+	entry := c.element(id)
+	if entry == nil || entry.Get("type") == nil || entry.Get("type").Text != geometry.WallType || entry.Get("foot") != nil {
+		return fault.New(fault.Usage, id, "only a garden wall without a foot can have the same ground on both sides")
+	}
+	c.Property(id, "site.level", yesNo(level))
+	return nil
+}
+
+func yesNo(v bool) *canon.Node { return &canon.Node{Kind: canon.Bool, Text: strconv.FormatBool(v)} }
 
 // relaid reports whether a surface was built over a point between a measurement and today. The height from before still
 // says where the lines under it lie, so a new one does not replace it.
