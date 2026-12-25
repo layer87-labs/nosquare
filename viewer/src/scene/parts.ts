@@ -157,6 +157,28 @@ function through(window: Shaft, facet: P3[]): Shaft[] {
   return [{ top: window.bottom, bottom }];
 }
 
+/** A thin body between the jambs, just behind the outer face of the wall. */
+function curtainSolid(curtain: P3[], inside: P3[], outside: P3[]): Solid {
+  const [a, b, c, d] = curtain;
+  const other = Math.hypot(a[0] - inside[0][0], a[1] - inside[0][1]) < Math.hypot(a[0] - outside[0][0], a[1] - outside[0][1]) ? outside[0] : inside[0];
+  const deep = Math.hypot(other[0] - a[0], other[1] - a[1]) || 1;
+  const back = (p: P3, by: number): P3 => [p[0] + ((other[0] - a[0]) / deep) * by, p[1] + ((other[1] - a[1]) / deep) * by, p[2]];
+  const slab = (p: P3, q: P3) => [back(p, 10), back(q, 10), back(q, 30), back(p, 30)];
+  const bottom = slab(a, b);
+  const top = slab(d, c);
+  const area = bottom.reduce((sum, p, i) => sum + p[0] * bottom[(i + 1) % 4][1] - bottom[(i + 1) % 4][0] * p[1], 0);
+  return area < 0 ? { role: 'body', bottom: bottom.reverse(), top: top.reverse() } : { role: 'body', bottom, top };
+}
+
+/** Its outline and a few lines that tell slats from leaves; their number means nothing. */
+function curtainLines([a, b, c, d]: P3[], kind: string): [P3, P3][] {
+  const at = (p: P3, q: P3, t: number): P3 => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+  const lines = ringEdges([a, b, c, d]);
+  if (kind === 'roller' || kind === 'blind') for (let i = 1; i < 10; i++) lines.push([at(a, d, i / 10), at(b, c, i / 10)]);
+  if (kind === 'hinged' || kind === 'sliding') lines.push([at(a, b, 0.5), at(d, c, 0.5)]);
+  return lines;
+}
+
 /** Two thin strips from corner to corner on the upper side of a panel. */
 export function crossOn(panel: Solid): Solid[] {
   const [wide, high] = [70, 12]; // mm
@@ -270,6 +292,15 @@ export function buildParts(model: Model): PartInput[] {
     perStorey('leaf-open', 'leaf', p.leafOpen);
     perStorey('leaf-closed', 'leaf', p.leafClosed);
     perStorey('glass', 'glass', p.glass, { edges: [] });
+    if (o.shutter) {
+      const { curtain, box_solid, kind, state } = o.shutter;
+      const extra = { state, dashed: state === 'planned' };
+      if (box_solid) perStorey('shutter', 'shutter', [box_solid], extra);
+      if (curtain) {
+        const solid = curtainSolid(curtain, o.quad_inside, o.quad_outside);
+        perStorey('curtain', 'shutter', [solid], { ...extra, edges: curtainLines(curtain, kind) });
+      }
+    }
     if (!p.frame.length && !door) {
       // A passage has no body: a thin threshold makes it selectable.
       const mesh = emptyMesh();

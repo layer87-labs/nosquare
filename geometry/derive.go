@@ -498,27 +498,20 @@ func (w *work) storey(s *building.Storey, rooms []*Room) *Storey {
 	return result
 }
 
-// newestFormat are the reasons for the newest version of the format, one for each addition to it. A geometry without any
-// of them is written with the version before.
-var newestFormat = []func(*Geometry) bool{
-	(*Geometry).sloped,
-	(*Geometry).roofLayers,
-}
-
-// formatVersion is the oldest version of the format that has everything in it: without anything new the file stays as it
-// was.
-func (g *Geometry) formatVersion() string {
-	for _, has := range newestFormat {
-		if has(g) {
-			return nosquare.GeometryVersion
-		}
-	}
-	return "1.7"
+// news reports whether the file holds something that the format has only had since its newest version. Every such thing
+// has a line of its own.
+func (g *Geometry) news() bool {
+	return g.hasShutters() ||
+		g.roofLayers() ||
+		g.sloped()
 }
 
 func (w *work) summary() {
 	b, g := w.b, w.out
-	g.Format, g.Version = nosquare.GeometryFormat, g.formatVersion()
+	g.Format, g.Version = nosquare.GeometryFormat, nosquare.GeometryVersion
+	if !g.news() {
+		g.Version = "1.7" // nothing new in it, and the file stays as it was
+	}
 	g.Generator = Generator{"nosquare", nosquare.Version, w.options.Solver.Name()}
 	g.InputHash, g.Locale = b.InputHash(), b.Config.Locale
 	g.Units = Units{"mm", "deg", "m2", "m3"}
@@ -579,6 +572,11 @@ func (g *Geometry) bounds() [2]Point3 {
 	add, addSolids := b.add, b.addSolids
 	for _, x := range g.Walls {
 		addSolids(x.Solids)
+	}
+	for _, x := range g.Openings {
+		if x.Shutter != nil && x.Shutter.BoxSolid != nil {
+			addSolids([]Solid{*x.Shutter.BoxSolid})
+		}
 	}
 	for _, x := range g.Slabs {
 		addSolids(x.Solids)

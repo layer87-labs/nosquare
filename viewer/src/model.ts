@@ -414,6 +414,11 @@ export class Model {
     return e?.kind === 'node' && /luminaire|spotlight|lamp|light/.test(e.type);
   }
 
+  /** Windows and doors with a shutter that can be drawn. */
+  get shutters(): string[] {
+    return this.geo.openings.filter((o) => o.shutter?.curtain).map((o) => o.id);
+  }
+
   typeName(type: string, lang: Lang): string {
     const names = this.geo.types[type]?.names;
     return names?.[lang] ?? names?.en ?? dict[lang].types[type] ?? type.replace(/^.*:/, '').replaceAll('_', ' ');

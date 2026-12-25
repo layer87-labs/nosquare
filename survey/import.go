@@ -537,7 +537,7 @@ func (m *importer) value(p pending, rowUnit string, active map[string]bool, res 
 		if o.Kind == observation.Skip || o.Kind == observation.Note {
 			continue
 		}
-		if same(o) && (o.Evidence == m.o.Evidence || active[o.ID]) {
+		if same(o) && (o.Evidence == m.o.Evidence || active[o.ID] && (!item.ForShutter() || slices.Contains(item.Measured, o))) {
 			res.Unchanged = append(res.Unchanged, item.Key)
 			return
 		}
@@ -595,7 +595,11 @@ func (m *importer) value(p pending, rowUnit string, active map[string]bool, res 
 		r.text("supersedes", replaces)
 	}
 	m.stamp(r)
-	*rows = append(*rows, r.Node)
+	if item.ForShutter() { // one number for the width, not the mean of all that were ever taken
+		*rows = append(*rows, building.Replace(r.Node, m.c.Building.Values(item.Template.Target.ID, item.Template.Param), "replaced by a new value")...)
+	} else {
+		*rows = append(*rows, r.Node)
+	}
 	res.Readings = append(res.Readings, reading)
 }
 

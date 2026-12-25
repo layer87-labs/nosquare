@@ -75,6 +75,10 @@
         button.textContent = button.dataset.copy;
       });
     }
+    for (const button of document.querySelectorAll('[data-print]')) {
+      button.hidden = false;
+      button.addEventListener('click', () => print());
+    }
     const format = new Intl.DateTimeFormat(root.lang, { dateStyle: 'medium', timeStyle: 'short' });
     const day = new Intl.DateTimeFormat(root.lang, { dateStyle: 'medium' });
     for (const time of document.querySelectorAll('time[datetime]')) time.textContent = ('day' in time.dataset ? day : format).format(new Date(time.dateTime));
@@ -87,6 +91,10 @@
       for (const k of Object.keys(localStorage)) if (k.startsWith('nosquare.board.')) localStorage.removeItem(k);
       for (const k of Object.keys(sessionStorage)) if (k.startsWith('nosquare.plan.')) sessionStorage.removeItem(k);
     } catch { /* storage is off */ }
+  });
+  // a measure whose field has gone with another choice is not sent
+  document.addEventListener('formdata', (event) => {
+    for (const input of event.target.querySelectorAll('.shutter .m input:not([type=checkbox])')) if (!input.getClientRects().length) event.formData.delete(input.name);
   });
   document.addEventListener('submit', (event) => {
     const question = event.submitter?.dataset.confirm;

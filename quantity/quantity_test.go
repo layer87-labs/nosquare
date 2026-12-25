@@ -533,6 +533,66 @@ func TestStepsAndBanksOutside(t *testing.T) {
 	}
 }
 
+func TestAPlannedShutterIsNotCountedAsOneThatIsThere(t *testing.T) {
+	h := houses.Example(t, "detached-house")
+	for param, value := range map[string]string{"core.shutter": "roller", "core.shutter_state": "planned"} {
+		h.Add(houses.Row{"kind": "property", "target": "op-kitchen-south", "param": param, "value": value})
+	}
+	h.Add(houses.Row{"kind": "property", "target": "op-kitchen-east", "param": "core.shutter", "value": "roller"})
+	b, g := load(t, h)
+	list, err := quantity.Of(b, g, quantity.Selection{}, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := map[string]string{}
+	for _, l := range list.Lines {
+		if len(l.Objects) == 1 && strings.HasPrefix(l.Objects[0], "op-kitchen-") {
+			found[l.Objects[0]] = strings.Join(l.Details, "; ")
+		}
+	}
+	if south, east := found["op-kitchen-south"], found["op-kitchen-east"]; !strings.Contains(south, "Roller shutter (planned)") ||
+		!strings.Contains(east, "Roller shutter") || strings.Contains(east, "planned") {
+		t.Errorf("%q", found)
+	}
+}
+
+// Threat: somebody buys as much cable as the straight line is long, once it is recorded as built.
+func TestAStraightCableIsNamed(t *testing.T) {
+	store := example(t, "detached-house")
+	const file, size, path = "model/systems/circuit-shed.yaml", `props: {elec.cable: "NYM-J 3x2.5", `, "straight line only, way not drawn yet"
+	in, err := store.Open(t.Context(), file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := io.ReadAll(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cables := func() *quantity.List {
+		b, g := load(t, store)
+		list, err := quantity.Of(b, g, quantity.Selection{Types: []string{"elec:cable"}}, "en")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return list
+	}
+	if list := cables(); len(list.Notes) != 0 {
+		t.Errorf("%q", list.Notes)
+	}
+	if err := store.Write(t.Context(), file, bytes.Replace(text, []byte(size), []byte(size+"core.way_not_drawn: true, "), 1)); err != nil {
+		t.Fatal(err)
+	}
+	list, marked := cables(), 0
+	for _, l := range list.Lines {
+		if slices.Contains(l.Details, path) {
+			marked++
+		}
+	}
+	if marked != 1 || !slices.Equal(list.Notes, []string{"Cable: 3.82 m of the sum are a straight line only. Nobody has drawn the way yet, so more is needed."}) {
+		t.Errorf("%d lines, %q", marked, list.Notes)
+	}
+}
+
 func TestLayersOfARoof(t *testing.T) {
 	b, g := load(t, house(t))
 	list, err := quantity.Of(b, g, quantity.Selection{Types: []string{"roof"}}, "en")

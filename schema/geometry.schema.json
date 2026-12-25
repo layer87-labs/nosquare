@@ -1259,6 +1259,32 @@
         }
       }
     },
+    "shutter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "state", "measures"],
+      "description": "since 1.8; a shutter or blind outside a window or door. What is absent was not recorded",
+      "properties": {
+        "kind": {"type": "string", "description": "roller, blind, screen, hinged, sliding, or somebody's own word"},
+        "box": {"type": "string", "description": "where the box sits: on_wall, in_reveal, in_insulation, in_wall, on_frame, in_room"},
+        "access": {"type": "string", "description": "the side the box opens to: inside or outside"},
+        "drive": {"type": "string", "description": "belt, crank or motor"},
+        "side": {"type": "string", "description": "of the drive, seen from inside: left or right"},
+        "state": {"$ref": "#/$defs/state"},
+        "measures": {
+          "type": "object",
+          "additionalProperties": {"$ref": "#/$defs/quantity"},
+          "description": "those that are known, by parameter: outside_width_top, outside_width_mid, outside_width_bottom, outside_height_left, outside_height_right, reveal_depth_outside, room_above, room_left, room_right, shutter_box_height, shutter_box_depth, shutter_box_width. No order sizes"
+        },
+        "curtain": {"$ref": "#/$defs/ring3", "description": "what it covers when closed, on the outer face; absent when the size of the opening is not known"},
+        "box_solid": {"$ref": "#/$defs/solid", "description": "absent unless place, height and depth of the box are known"},
+        "assumed": {
+          "type": "array",
+          "items": {"enum": ["curtain_place", "box_place", "box_width"]},
+          "description": "what of curtain and box_solid nobody has measured: how far out the curtain runs, where exactly the box sits, that the box is as wide as the opening"
+        }
+      }
+    },
     "opening": {
       "type": "object",
       "additionalProperties": false,
@@ -1416,6 +1442,10 @@
             "$ref": "#/$defs/sash"
           },
           "description": "since 1.1; from jamb 0 to jamb 1; absent when nobody recorded them"
+        },
+        "shutter": {
+          "$ref": "#/$defs/shutter",
+          "description": "since 1.8; absent: there is none, or nobody recorded it"
         },
         "props": {
           "$ref": "#/$defs/props"
@@ -1882,6 +1912,10 @@
         "on": {
           "$ref": "#/$defs/on_roof",
           "description": "since 1.7; a roof window: the plane it lies in. Its size is width, length up the slope and thickness"
+        },
+        "shutter": {
+          "$ref": "#/$defs/shutter",
+          "description": "since 1.8; of a roof window; it has no curtain and no box solid"
         }
       }
     },

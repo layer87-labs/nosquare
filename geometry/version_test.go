@@ -15,6 +15,8 @@ func TestEveryAdditionRaisesTheFormatAlone(t *testing.T) {
 		"a device below a planned surface":    {Systems: []*System{{Nodes: []*Node{{Ground: &Ground{Planned: &PlannedGround{}}}}}}},
 		"the cover of a shaft":                {Systems: []*System{{Nodes: []*Node{{Cover: &Quantity{}}}}}},
 		"the ground at the house":             {Site: &Site{Terrain: Terrain{AtHouse: true}}},
+		"a shutter":                           {Openings: []*Opening{{}, {Shutter: &Shutter{}}}},
+		"a shutter on a roof window":          {Elements: []*Element{{Shutter: &Shutter{}}}},
 		"a bank":                              {Site: &Site{Banks: []*Bank{{}}}},
 		"a bend on the boundary":              {Site: &Site{Boundary: &Boundary{Edge: []Point3{{}}}}},
 		"the fall of an area":                 {Site: &Site{Areas: []*SiteArea{{Fall: &AreaFall{}}}}},
@@ -24,13 +26,14 @@ func TestEveryAdditionRaisesTheFormatAlone(t *testing.T) {
 		"a found line":                        {Site: &Site{Found: []FoundLine{{Ground: step}}}},
 		"a line that is only known in part":   {Site: &Site{Unplaced: []Unplaced{{Runs: []KnownRun{{Ground: step}}}}}},
 	} {
-		if got := g.formatVersion(); got != "1.8" {
-			t.Errorf("%s: %s", name, got)
+		if !g.news() {
+			t.Errorf("%s: still written as 1.7", name)
 		}
 	}
 	plain := line(Ground{Terrain: 1})
 	plain.Site = &Site{Boundary: &Boundary{}, Terrain: Terrain{Determined: true}, Areas: []*SiteArea{{}}, Barriers: []*Barrier{{}}, Trenches: []*Trench{{Ground: []*Ground{{}}}}}
-	if got := plain.formatVersion(); got != "1.7" {
-		t.Error("nothing new in it, but", got)
+	plain.Openings, plain.Elements = []*Opening{{}}, []*Element{{}}
+	if plain.news() {
+		t.Error("nothing new in it")
 	}
 }

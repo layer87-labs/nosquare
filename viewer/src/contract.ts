@@ -140,7 +140,23 @@ export interface Opening extends Status {
   storeys?: string[];
   /** Since 1.1; from jamb 0 to jamb 1, positions as parts of the width. */
   sashes?: { from: number; to: number; kind: string; hinge?: number }[];
+  shutter?: Shutter;
   props: Props;
+}
+/** Since 1.8: a shutter or blind outside. What is absent was not recorded. */
+export interface Shutter {
+  kind: string;
+  box?: string;
+  access?: string;
+  drive?: string;
+  /** Seen from inside. */
+  side?: string;
+  state: string;
+  measures: Record<string, Quantity>;
+  /** What it covers when it is closed, on the outer face. */
+  curtain?: P3[];
+  box_solid?: Solid;
+  assumed?: string[];
 }
 export interface Slab extends Status {
   id: string;
@@ -216,6 +232,8 @@ export interface BuildingElement extends Status {
   props: Props;
   /** Since 1.7: a roof window, and the plane it lies in. */
   on?: { roof: string; plane: string };
+  /** Since 1.8, of a roof window; without a drawing. */
+  shutter?: Shutter;
   /** Since 1.3: a free object; key in `objects` of the file, `solids` is empty. */
   object?: string;
 }

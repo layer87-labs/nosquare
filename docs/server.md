@@ -301,7 +301,7 @@ A thin wrapper: every tool calls the same store and core functions as the HTTP A
 | `building_status` | read | what is determined, quality of the rooms, open findings in short, storage use |
 | `check` | read | findings of the head version with the core's question keys, in pages |
 | `next_measurements` | read | the ranked list of measurements that bring the most |
-| `read_model` | read | one part: overview, a storey, an object with its geometry and observations, the schemas, types, known properties, object templates and the guide of the skill |
+| `read_model` | read | one part: overview, a storey, an object with its geometry and observations, the shutters of all windows, the schemas, types, known properties, object templates and the guide of the skill |
 | `view_link` | read | a link to the viewer of this instance that requires sign-in |
 | `quantities` | read | counts windows, doors, fittings and surfaces, by storey, room and kind, with what is not recorded |
 | `boards` | read | what is inside the distribution boards; which breaker a socket, a light, a cable or a room is on; what goes off with a device |
@@ -316,7 +316,7 @@ A thin wrapper: every tool calls the same store and core functions as the HTTP A
 | `edit_model` | write | up to 200 operations as one version: add, set and remove rooms, walls, openings, elements, installations and points; place free objects from templates, one by one or as the arrangement that was tried, save templates of one's own, record properties with their source; also points and elements of the plot |
 | `enter_plan` | write | rooms, walls and openings from the dimensions of a floor plan, in the format of `nosquare draft` |
 | `write_found_line` | write | writes down a line that was found; a new one is stored at once, a change with `confirm` |
-| `change_plan` | write | plan lines, devices and solar panels, move single panels, enter or change what casts shade next door and where the house stands, drop them or record them as built; always shown first and stored with `confirm` |
+| `change_plan` | write | plan lines, devices (also the motor of a shutter at a window) and solar panels, move single panels, enter or change what casts shade next door and where the house stands, drop them or record them as built; always shown first and stored with `confirm` |
 | `write_board` | write | records what is inside a distribution board; always shown first and stored with `confirm` |
 | `write_entry` | write | up to 50 new entries on the to-do list, also made of findings of `check`, as one version; or a change of one entry, where what is not given stays |
 | `create_building` | create | an empty building with its storeys; offered only with the permission for it |

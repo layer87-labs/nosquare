@@ -138,6 +138,9 @@ func (c *counter) outdoors() {
 			}
 			details = append(details, c.details(g.Props, "core.material", "site.conduit")...)
 			details = append(details, c.diameter(g)...)
+			if straight, _ := g.Props[geometry.WayNotDrawn].(bool); straight {
+				details = append(details, i18n.T(c.lang, notDrawn))
+			}
 			line(g.Type, "m", round2(g.LengthOutside/1000), g.State, g.Provenance, g.Props, g.ID, details...)
 		}
 	}

@@ -1,4 +1,4 @@
-import type { BuildingElement, Ground, Layer, P3, Provenance, Quantity, Sunshine } from '../contract.ts';
+import type { BuildingElement, Ground, Layer, P3, Provenance, Quantity, Shutter, Sunshine } from '../contract.ts';
 import { contentsOfWall, disciplineOf, isShutOff, shutOffValves } from '../disciplines.ts';
 import { AROUND, around, type Buried, closest, depthRange, onSite, passing } from '../ground.ts';
 import { dict, type Lang } from '../i18n.ts';
@@ -18,6 +18,8 @@ export interface DetailActions {
   hide(id: string): void;
   close(): void;
   toggle(id: string): void;
+  /** Opens or closes the shutter of a window. */
+  shutter(id: string): void;
   /** Shows the whole building see-through, so that the run can be followed through all storeys. */
   showRun(): void;
   /** Highlights lines and boxes through everything in front of them. */
@@ -38,6 +40,7 @@ export interface DetailContext {
   /** Where the object was clicked, mm. */
   spot: P3 | null;
   lit: Set<string>;
+  shut: Set<string>;
   /** What Home Assistant says about the object; lamps are then only shown, not switched. */
   live: { now: LiveState | undefined } | null;
   /** Shade on planned solar panels: the answer, or why there is none. */
@@ -85,6 +88,14 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     h('ol', { class: 'strata' }, ...items.map((l) => h('li', { class: l.state === 'planned' ? 'planned' : '' },
       h('span', { class: 'grow' }, `${t.functions[l.function] ?? l.function}`, h('small', {}, model.materialName(l.material, lang) + (l.state && l.state !== 'existing' ? ` · ${t.states[l.state] ?? l.state}` : '') + (l.drop?.value ? ` · ${t.dropBy} ${format.length(l.drop.value)}` : ''))),
       h('span', { class: 'num' }, l.thickness.value === null ? '–' : format.length(l.thickness.value), l.remainder ? h('small', {}, t.remainder) : null))));
+
+  const shutter = (s: Shutter | undefined) => {
+    if (!s) return;
+    const known = Object.entries(s.measures).map(([key, q]) => h('div', { class: 'row' }, h('dt', {}, t.shutter.measures[key] ?? key),
+      h('dd', {}, format.quantity(q), h('span', { class: 'dot', style: `background:${PROVENANCE_COLORS[q.provenance]}`, title: t.prov[q.provenance] })), q.provenance === 'assumed' ? h('dd', { class: 'below muted' }, t.oneAssumed) : null));
+    const said = [s.state === 'planned' ? t.shutter.planned : '', s.assumed?.length ? `${t.shutter.assumed} ${s.assumed.map((x) => t.shutter.guess[x] ?? x).join(', ')}.` : '', s.curtain && s.kind !== 'hinged' && s.kind !== 'sliding' && !(s.measures.shutter_box_height && s.measures.shutter_box_depth) ? t.shutter.noBox : ''].filter(Boolean);
+    section(t.shutter.title, h('dl', {}, ...known), h('p', { class: 'muted' }, said.join(' ')));
+  };
 
   /** Sizes with the weakest source among them. Only for numbers that the source covers, all of them. */
   const size = (d: number[], labels: string[], source?: Provenance) => {
@@ -261,6 +272,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       row(f.reference, d.reference === 'structural' ? t.structural : t.finished);
       if (d.storeys) row(f.storeys, d.storeys.map((s) => model.storeyName(s, lang)).join(', '));
       section(t.parts.walls, list(d.walls ?? [d.wall]));
+      shutter(d.shutter);
       break;
     }
     case 'slab':
@@ -306,6 +318,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       if ((d.count ?? 1) > 1) row(f.count, String(d.count));
       if (d.spacing) row(f.spacing, format.length(d.spacing));
       if (d.section && d.section !== 'rectangle') row(f.section, t.sections[d.section] ?? d.section);
+      shutter(d.shutter);
       if (d.pitch_deg) row(f.pitch, `${format.number(d.pitch_deg, 1)}°`);
       if (d.load_bearing !== undefined) row(f.loadBearing, d.load_bearing ? t.yes : t.no);
       if (d.opening) row(t.openings, link(d.opening));
@@ -461,6 +474,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       e.kind === 'room' && h('button', { class: 'btn', onclick: () => actions.focus(c.room === e.id ? null : e.id) }, icon('target'), c.room === e.id ? t.unfocus : t.focus),
       e.kind !== 'room' && h('button', { class: 'btn', onclick: () => actions.zoom(e.id) }, icon('target'), t.zoomTo),
       e.kind !== 'room' && h('button', { class: 'btn', onclick: () => actions.hide(e.id) }, icon('hide'), t.hideThis),
+      e.kind === 'opening' && e.data.shutter?.curtain && h('button', { class: 'btn', onclick: () => actions.shutter(e.id) }, icon('shutter'), c.shut.has(e.id) ? t.shutter.open : t.shutter.close),
       lamps.length > 0 && !c.live && h('button', { class: 'btn', 'aria-pressed': String(on), onclick: () => actions.toggle(e.id) }, icon('lamp'), on ? t.on : t.off)),
     h('dl', {}, ...rows),
     c.live?.now && h('section', { class: 'now' }, h('h3', {}, t.live.title), h('dl', {}, ...liveRows(c.live.now, lang).map(([name, value]) => h('div', { class: 'row' }, h('dt', {}, name), h('dd', {}, value)))), h('p', { class: 'muted' }, t.live.source)),
