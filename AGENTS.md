@@ -46,7 +46,7 @@ More in [docs/architecture.md](docs/architecture.md), [docs/data-model.md](docs/
 go build ./... && go vet ./...
 go test ./draw                          # one package; the whole suite takes minutes and also runs in CI
 npm --prefix viewer ci && npm --prefix viewer run build    # the 3D view, once and after a change in viewer/
-go build -tags viewer ./cmd/nosquare                       # the program with the 3D view inside
+CGO_ENABLED=0 go build -tags viewer ./cmd/nosquare         # the program with the 3D view inside, without C as in the releases
 npm --prefix viewer test
 go run ./internal/cmd/privacy           # looks for private data
 go run ./internal/cmd/licenses -check   # after a change of dependencies

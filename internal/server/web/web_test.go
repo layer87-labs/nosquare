@@ -278,6 +278,20 @@ func TestNoticeOfRequests(t *testing.T) {
 	i.nextMail()
 	ownerExec(i, `update rate_events set at = at - interval '23 hours 45 minutes'`)
 	tell(0)
+
+	// a request that began before the mail and was stored after it
+	i.browser().post("/request-access", "email", "mary@example.org", "name", "Mary")
+	if err := i.Store.As(t.Context(), store.Anonymous, func(tx *store.Tx) error {
+		tell(1)
+		i.nextMail()
+		return tx.AskForAccess(t.Context(), store.AccessRequest{Email: "edith@example.org", Name: "Edith", Locale: "en"})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	tell(0)
+	ownerExec(i, `update rate_events set at = at - interval '23 hours 45 minutes'`)
+	ownerExec(i, `update access_requests set created_at = created_at - interval '23 hours 45 minutes'`)
+	tell(1)
 }
 
 func TestRequestApproveSignIn(t *testing.T) {

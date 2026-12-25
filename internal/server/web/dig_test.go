@@ -1,7 +1,10 @@
 package web_test
 
 import (
+	"fmt"
+	"math"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -35,7 +38,8 @@ func TestDigPage(t *testing.T) {
 		"":                             {"Corner A of the house", `view="scope=plot&amp;ground=clear&amp;view=top" place=""`, `name="at" value=""`},
 		"?point=p-rain-1":              {"Recorded within 1.00 m", "Around ", "not proof that the ground is free", `view="scope=plot&amp;ground=clear&amp;view=top&amp;mark=`, `,1000" embed`, " deep"},
 		"?at=11000,-6200,200&within=1": {"Around the place you tapped", "The place itself is known to ± 0.20 m", `place="11000,-6200,1000"`, " deep"},
-		"?at=11000,-6200,0":            {"The place itself is known to ± 0.03 m"}, // nobody taps to the millimetre
+		"?at=11000,-6200,250000":       {"The place itself is known to ± 250.00 m"}, // tapped from far away
+		"?at=11000,-6200,0":            {"The place itself is known to ± 0.03 m"},   // nobody taps to the millimetre
 		"?from=A&distance=14%2C2&from=B&distance=5&from=&distance=": {"they fit another place as well", "14.20 m from A, 5.00 m from B"},
 	} {
 		page := ada.get(base + query)
@@ -89,5 +93,36 @@ func TestDigPage(t *testing.T) {
 	answer := ada.connect(false, house).must("what_lies_here", map[string]any{"building_id": house, "point": "D1"})
 	if text, _ := answer["remark"].(string); !strings.Contains(text, "Never say that it is safe to dig") || at(answer, "result.here.found.0.distance") == nil {
 		t.Error(answer)
+	}
+}
+
+// A plot with so many points that its terrain is left out: nothing in the picture can be tapped, so the lists are open.
+func TestDigPageWithoutTerrain(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	files := map[string]string{}
+	var points, boundary, rows strings.Builder
+	for n := range 600 { // on a circle around the house
+		id := "p-rim-" + strconv.Itoa(n)
+		angle := 2 * math.Pi * float64(n) / 600
+		fmt.Fprintf(&points, "  - {id: %q, kind: \"boundary_stone\"}\n", id)
+		fmt.Fprintf(&boundary, "%q, ", id)
+		fmt.Fprintf(&rows, `{"id": "o-rim-%d", "kind": "coordinate", "at": %q, "value": [%.0f, %.0f], "sigma": 20, "source": "survey", "instrument": "laser"}`+"\n", n, id, 5000+40000*math.Cos(angle), 5000+40000*math.Sin(angle))
+	}
+	files["model/plot.yaml"] = "plot: {id: \"plot-garden\", boundary: [" + strings.TrimSuffix(boundary.String(), ", ") + "]}\npoints:\n" + points.String()
+	files["observations/rim.jsonl"] = rows.String()
+	a := ada.api("POST", "/buildings?name=rim", archive(t, "terraced-house", files), "Content-Type", "application/zip")
+	page := ada.get("/buildings/" + field(t, a, "building") + "/dig")
+	for _, want := range []string{`<details class="choice" open>`, "nothing can be tapped in the picture", `<button class="btn primary">Look</button>`} {
+		if !strings.Contains(page.Body, want) {
+			t.Errorf("%d: no %s", page.Status, want)
+		}
+	}
+	if strings.Contains(page.Body, "data-tapped") || strings.Contains(page.Body, `place=""`) {
+		t.Error("a tap is asked for that cannot work")
+	}
+	if page = ada.get("/buildings/" + field(t, a, "building") + "/dig?point=p-rim-3"); page.Status != http.StatusOK || !strings.Contains(page.Body, "Recorded within") {
+		t.Errorf("by the lists: %d", page.Status)
 	}
 }

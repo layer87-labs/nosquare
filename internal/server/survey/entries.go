@@ -391,7 +391,7 @@ func (j *job) setEntries(ctx context.Context, now *state, entries []building.Ent
 	if err := j.Limits.weigh(files); err != nil {
 		return nil, nil, err
 	}
-	after, err = j.open(ctx, files)
+	after, err = j.replace(ctx, now, files)
 	return after, set, err
 }
 

@@ -47,6 +47,6 @@ Downloads contain it: `nosquare view my-house` opens it in your browser. Or use 
 git clone https://github.com/layer87-labs/nosquare
 cd nosquare
 npm --prefix viewer ci && npm --prefix viewer run build
-go build -tags viewer ./cmd/nosquare     # without the tag everything but the 3D view works
+CGO_ENABLED=0 go build -tags viewer ./cmd/nosquare     # without the tag everything but the 3D view works
 go test ./...
 ```

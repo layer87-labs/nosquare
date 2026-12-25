@@ -169,7 +169,7 @@ func (j *job) room(ctx context.Context, now *state) (*Result, error) {
 	if err := j.Limits.weigh(files); err != nil {
 		return nil, err
 	}
-	after, err := j.open(ctx, files)
+	after, err := j.replace(ctx, now, files)
 	if err != nil {
 		return nil, err
 	}

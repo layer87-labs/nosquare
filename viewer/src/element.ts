@@ -361,6 +361,7 @@ export class NosquareViewer extends HTMLElement {
     const engine = this.engine!;
     const hit = engine.pick(x, y, 0);
     const seen = hit && !isOutside(hit.entity) ? null : engine.groundAt(x, y);
+    if (!this.model?.geo.site?.terrain.facets.length) return; // there is no ground to tap, here or anywhere
     if (!seen) return this.toast(dict[this.language].choosePlace);
     this.ui!.toast.hidden = true;
     const [px, py] = seen.at.map(Math.round);

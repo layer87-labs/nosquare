@@ -26,6 +26,7 @@ type chain struct {
 	Values []float64 `json:"values"`
 	Total  *float64  `json:"total"`
 	From   float64   `json:"from"`
+	Stated []int     `json:"stated"` // which values, from 1, a person has said
 }
 
 type wallKind struct {
@@ -39,6 +40,7 @@ type wallKind struct {
 	Outside     *float64 `json:"outside"`
 	Top         string   `json:"top"`
 	Layers      []layer  `json:"layers"`
+	Stated      []string `json:"stated"`
 }
 
 type layer struct {
@@ -74,6 +76,7 @@ type room struct {
 	ClearHeight *float64 `json:"clear_height"`
 	Ceiling     string   `json:"ceiling"`
 	Floor       string   `json:"floor"` // its covering
+	Stated      []string `json:"stated"`
 }
 
 type opening struct {
@@ -89,6 +92,7 @@ type opening struct {
 	Through []string `json:"through"`
 	Opens   string   `json:"opens_into"` // room
 	Hinge   *place   `json:"hinge"`      // one of the two places of the span
+	Stated  []string `json:"stated"`
 }
 
 type storey struct {
@@ -99,6 +103,7 @@ type storey struct {
 	CeilingBuildUp *float64  `json:"ceiling_build_up"`
 	SlabThickness  *float64  `json:"slab_thickness"`
 	ClearHeight    *float64  `json:"clear_height"`
+	Stated         []string  `json:"stated"`
 	Outline        *outline  `json:"outline"`
 	Rooms          []room    `json:"rooms"`
 	Openings       []opening `json:"openings"`

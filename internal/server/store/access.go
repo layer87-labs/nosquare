@@ -18,9 +18,14 @@ const requestColumns = `r.id, r.email, r.name, r.company, r.message, r.locale, r
 	exists (select from accounts a where a.email = r.email)`
 
 // AskForAccess stores a request. A second one from the same address changes nothing and is not reported.
+// Its time is that of storing it, not that at which the transaction began: under the lock of the counters nobody can be
+// told of requests in between, so NewRequests finds it afterwards.
 func (t *Tx) AskForAccess(ctx context.Context, r AccessRequest) error {
-	return t.exec(ctx, `insert into access_requests (id, email, name, company, message, locale) values ($1, $2, $3, $4, $5, $6)
-		on conflict do nothing`, NewID(), r.Email, r.Name, r.Company, r.Message, r.Locale)
+	if err := t.lockRates(ctx); err != nil {
+		return err
+	}
+	return t.exec(ctx, `insert into access_requests (id, email, name, company, message, locale, created_at)
+		values ($1, $2, $3, $4, $5, $6, clock_timestamp()) on conflict do nothing`, NewID(), r.Email, r.Name, r.Company, r.Message, r.Locale)
 }
 
 // AccessRequests returns the open ones first, then what was decided lately.

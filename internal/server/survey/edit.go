@@ -1197,7 +1197,7 @@ func types(category string) (any, bool, error) {
 // commandTools say what an AI client uses instead of a command of the guide.
 var commandTools = map[string]string{
 	"nosquare init":              "create_building",
-	"nosquare draft":             "enter_plan. Its preview lists rooms and openings with their sizes: show that to the person once instead of reading back every chain. With replace: true it is --replace",
+	"nosquare draft":             "enter_plan. Its preview lists rooms and openings with their sizes: show that to the person once instead of reading back every chain. With replace: true it is --replace. check_plan does the same without a building and stores nothing",
 	"nosquare derive":            "not needed",
 	"nosquare check":             "check",
 	"nosquare status":            "building_status, next_measurements",
