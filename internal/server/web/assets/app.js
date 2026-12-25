@@ -102,8 +102,8 @@
     const busy = event.target.dataset.busy;
     if (busy) {
       const button = event.submitter;
-      button.disabled = true;
       button.textContent = busy;
+      setTimeout(() => { button.disabled = true; }); // a disabled button would not send its name and value
     }
   });
   // A line of the bill of quantities marks its objects in the 3D view; pressing it again, or Escape there, ends that.

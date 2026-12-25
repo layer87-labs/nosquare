@@ -69,26 +69,33 @@ type LayersArgs struct {
 	// Stays is the side that keeps its place when the roof is rebuilt: RoofInside or RoofOutside. Empty means that the roof
 	// has been like this all along, and only its description changes.
 	Stays string `json:"stays,omitempty"`
+	// Plan is what this has to do with the plan of the roof, one of the Plan constants; empty when nothing.
+	Plan string `json:"plan,omitempty"`
 }
 
 // LayersEdit is what an AI client sends. It has to say whether anything is built, which the form asks for as well.
 type LayersEdit struct {
 	Roof   string      `json:"roof" jsonschema:"id of the roof, as in read_model part=roof_layers"`
-	Work   string      `json:"work" jsonschema:"none: the roof has been like this all along and only its description changes, so its heights stay; inside: it is rebuilt from inside and the covering stays; outside: it is rebuilt from outside and the slope in the rooms stays. Ask the person, never choose for them"`
+	Work   string      `json:"work,omitempty" jsonschema:"needed unless plan is drop, or done without layers. none: the roof has been like this all along and only its description changes, so its heights stay; inside: it is rebuilt from inside and the covering stays; outside: it is rebuilt from outside and the slope in the rooms stays. Ask the person, never choose for them"`
 	Side   string      `json:"side,omitempty" jsonschema:"only when one side of the roof is built differently: its id, as in sides. An empty list of layers makes it like the roof again"`
-	Layers []RoofLayer `json:"layers" jsonschema:"all layers from inside to outside, also those that stay as they are: one that is missing is removed, and a value that is missing is withdrawn"`
+	Layers []RoofLayer `json:"layers,omitempty" jsonschema:"needed unless plan is drop or done. All layers from inside to outside, also those that stay as they are: one that is missing is removed, and a value that is missing is withdrawn"`
 	Total  *RoofValue  `json:"total,omitempty" jsonschema:"thickness of the whole roof, or of the whole side when side is given, in mm, only when somebody has given it, for example a plan; never the sum of the layers"`
+	Plan   string      `json:"plan,omitempty" jsonschema:"for work that is only planned. keep: these layers are the one plan of this roof, and nothing that is stored as built changes; drop: the plan is given up; done: the work is done, so its layers count as built from now on and the plan goes, as it was planned when layers is left out, else with the layers given here. Leave it out when the layers are built already"`
 }
 
 func (e *LayersEdit) args() (*LayersArgs, error) {
 	stays, ok := map[string]string{"none": "", "inside": RoofOutside, "outside": RoofInside}[e.Work]
 	switch {
+	case !slices.Contains([]string{"", PlanKeep, PlanDrop, PlanDone}, e.Plan):
+		return nil, fault.New(fault.Usage, "plan", "plan is keep, drop or done")
+	case e.Plan == PlanDrop, e.Plan == PlanDone && e.Layers == nil:
+		return &LayersArgs{Roof: e.Roof, Plan: e.Plan}, nil
 	case !ok:
 		return nil, fault.New(fault.Usage, "work", "say whether the roof has been like this all along (none) or is rebuilt from inside or outside; ask the person")
 	case e.Layers == nil:
 		return nil, fault.New(fault.Usage, "layers", "give all layers of the roof, from inside to outside")
 	}
-	return &LayersArgs{Roof: e.Roof, Side: e.Side, Layers: e.Layers, Total: e.Total, Stays: stays}, nil
+	return &LayersArgs{Roof: e.Roof, Side: e.Side, Layers: e.Layers, Total: e.Total, Stays: stays, Plan: e.Plan}, nil
 }
 
 // LayersPageArgs choose a roof, or ask what a draft would change.
@@ -117,6 +124,9 @@ type LayersPage struct {
 	Materials []string      `json:"materials"`
 	Airs      []string      `json:"airs"`             // what is only air, under all of its names, for a drawing
 	Effect    *LayersEffect `json:"effect,omitempty"` // of the draft
+	Plan      *RoofPlan     `json:"plan,omitempty"`   // the one plan of the roof, also when it is about another side
+
+	lang string
 }
 
 // LayersSide is a side of a roof.
@@ -403,7 +413,7 @@ func (j *job) layersPage(ctx context.Context, now *state) (*Result, error) {
 
 func (j *job) layersRead(ctx context.Context, now *state, args LayersPageArgs) (*LayersPage, error) {
 	lang := i18n.Language(j.Input.Tool.Language)
-	page := &LayersPage{Roofs: []Object{}, Layers: []RoofLayer{}}
+	page := &LayersPage{lang: lang, Roofs: []Object{}, Layers: []RoofLayer{}}
 	if args.Draft != nil {
 		args.Roof, args.Side = args.Draft.Roof, args.Draft.Side
 	}
@@ -473,7 +483,9 @@ func (j *job) layersRead(ctx context.Context, now *state, args LayersPageArgs) (
 		page.Effect = j.effect(now, after, e.ID, args.Draft.Side, args.Draft.Stays)
 		page.Effect.Withdrawn = withdrawn
 	}
-	return page, nil
+	var err error
+	page.Plan, err = j.readPlan(ctx, now, e, page, args.Draft == nil)
+	return page, err
 }
 
 // layersPart is LayersPage as an AI client reads it.
@@ -505,6 +517,12 @@ func (j *job) editLayers(ctx context.Context, now *state, edit *LayersEdit) (*Re
 	if err != nil {
 		return nil, err
 	}
+	if args.Plan == PlanKeep || args.Plan == PlanDrop {
+		return j.editPlan(ctx, now, args)
+	}
+	if args, err = j.done(now, args); err != nil {
+		return nil, err
+	}
 	after, withdrawn, added, err := j.relayered(ctx, now, args)
 	if err != nil {
 		return nil, err
@@ -512,6 +530,11 @@ func (j *job) editLayers(ctx context.Context, now *state, edit *LayersEdit) (*Re
 	c := Change{NeedsConfirm: !j.Input.Tool.Confirmed, Added: added, RoofLayers: j.effect(now, after, args.Roof, args.Side, args.Stays)}
 	c.RoofLayers.Withdrawn = withdrawn
 	c.Remarks = append(j.layersLost(now, args, withdrawn), c.RoofLayers.remarks()...)
+	if args.Plan == PlanDone {
+		c.Remarks = append(c.Remarks, "the plan goes, and its layers count as built. What was only planned or estimated keeps that source: ask what was really built, and have it measured")
+	} else if slices.ContainsFunc(j.roofs(now.b), func(e *building.Element) bool { return e.ID == args.Roof && e.Props[building.PlannedLayers] != nil }) {
+		c.Remarks = append(c.Remarks, "there is a plan for this roof, and it stays; when this is that work, use plan done")
+	}
 	c.Remarks = append(c.Remarks, layersRemark)
 	return j.changedTo(now, after, c)
 }
@@ -581,7 +604,14 @@ func (j *job) layersWrite(ctx context.Context, now *state) (*Result, error) {
 	if err := j.Input.Tool.arguments(&args); err != nil {
 		return nil, err
 	}
-	after, _, added, err := j.relayered(ctx, now, &args)
+	if args.Plan == PlanKeep || args.Plan == PlanDrop {
+		return j.editPlan(ctx, now, &args)
+	}
+	done, err := j.done(now, &args)
+	if err != nil {
+		return nil, err
+	}
+	after, _, added, err := j.relayered(ctx, now, done)
 	if err != nil {
 		return nil, err
 	}
@@ -697,6 +727,11 @@ func (j *job) withLayers(ctx context.Context, now *state, args *LayersArgs) (aft
 	id, layers, err := b.layers(e, args.Side, old, args.Layers)
 	if err != nil {
 		return refuse(err)
+	}
+	if args.Plan == PlanDone {
+		if err := b.setPlan(e.ID, nil); err != nil {
+			return refuse(err)
+		}
 	}
 	gone := map[string]bool{} // what was recorded of layers that are no longer there
 	for _, l := range old {

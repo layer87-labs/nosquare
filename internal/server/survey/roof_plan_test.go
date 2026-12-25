@@ -1,0 +1,218 @@
+package survey
+
+import (
+	"bytes"
+	"encoding/json"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/layer87-labs/nosquare/fault"
+)
+
+func editLayersBy(t *testing.T, p *Pool, files map[string][]byte, edit string) (*Result, *Change, error) {
+	t.Helper()
+	r, err := p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolEdit, Language: "en", Via: "ai", By: "Ada", Time: "2026-12-24T12:00:00Z", Confirmed: true,
+		Args: []byte(`{"operations":[{"op":"roof_layers","roof_layers":` + edit + `}]}`)}})
+	if err != nil {
+		return nil, nil, err
+	}
+	var c Change
+	if err := json.Unmarshal(r.Answer, &c); err != nil {
+		t.Fatal(err)
+	}
+	return r, &c, nil
+}
+
+func layersNow(t *testing.T, p *Pool, files map[string][]byte, args string) *LayersPage {
+	t.Helper()
+	_, r := asked(t, p, files, Tool{Name: ToolLayersPage, Language: "en", Args: []byte(args)})
+	var page LayersPage
+	if err := json.Unmarshal(r.Answer, &page); err != nil {
+		t.Fatal(err)
+	}
+	return &page
+}
+
+// layeredHut has a roof whose layers are known.
+func layeredHut(t *testing.T, p *Pool) map[string][]byte {
+	t.Helper()
+	return mustLayers(t, p, mustRoof(t, p, hut(t, p), gableOutside).Files, LayersArgs{Layers: rafterRoof()}).Files
+}
+
+// lowHut has a roof that was measured inside, and its slope is the ceiling of the room.
+func lowHut(t *testing.T, p *Pool) map[string][]byte {
+	t.Helper()
+	return mustLayers(t, p, mustRoof(t, p, hut(t, p), roofOf("gable", "inside", "A", "eaves", 1000, "survey", "pitch", 45, "survey")).Files, LayersArgs{Layers: rafterRoof()}).Files
+}
+
+// insulated are the layers of the page with 100 mm below the rafters.
+func insulated(page *LayersPage) []RoofLayer {
+	return append([]RoofLayer{{Function: "insulation", Material: "Hemp", Thickness: gave(100, "assumption")}}, page.Layers...)
+}
+
+var inputHash = regexp.MustCompile(`"input_hash": ?"[^"]*"`)
+
+// Threat: a plan gets into the geometry, the quantities or the heat loss as if it were built.
+func TestAPlannedRoofChangesNothingThatIsBuilt(t *testing.T) {
+	p := pool(usual())
+	files := lowHut(t, p)
+	built := layersNow(t, p, files, `{}`)
+	planned := mustLayers(t, p, files, LayersArgs{Layers: insulated(built), Stays: RoofOutside, Plan: PlanKeep})
+	same := func(name string, a, b []byte) {
+		t.Helper()
+		if len(a) == 0 || !bytes.Equal(inputHash.ReplaceAll(a, nil), inputHash.ReplaceAll(b, nil)) {
+			t.Errorf("%s is another one:\n%.600s\n%.600s", name, a, b)
+		}
+	}
+	_, before := asked(t, p, files, Tool{Name: ToolStatus, Language: "en", Args: []byte(`{}`)})
+	_, after := asked(t, p, planned.Files, Tool{Name: ToolStatus, Language: "en", Args: []byte(`{}`)})
+	same("the status", before.Answer, after.Answer)
+	r, err := p.Derive(t.Context(), "ada", Input{Files: files})
+	if err != nil {
+		t.Fatal(err)
+	}
+	same("the geometry", r.Geometry, planned.Geometry)
+	for _, tool := range []string{ToolQuantities, ToolHeat} {
+		_, a := asked(t, p, files, Tool{Name: tool, Language: "en", Args: []byte(`{}`)})
+		_, b := asked(t, p, planned.Files, Tool{Name: tool, Language: "en", Args: []byte(`{}`)})
+		same(tool, a.Answer, b.Answer)
+	}
+	for path, data := range files {
+		if strings.HasPrefix(path, "observations/") || strings.HasSuffix(path, "building.yaml") {
+			same(path, data, planned.Files[path])
+		}
+	}
+
+	page := layersNow(t, p, planned.Files, `{}`)
+	if len(page.Layers) != len(built.Layers) || page.Thick != built.Thick {
+		t.Errorf("the layers as built are others: %+v", page.Layers)
+	}
+	x := page.Plan
+	if x == nil || x.Problem != "" || x.Changed || x.Work != "inside" || len(x.Layers) != 3 || x.Layers[0].Material != "Hemp" || x.Effect == nil {
+		t.Fatalf("%+v", x)
+	}
+	if x.Effect.Before.High != 240 || x.Effect.After.High != 340 || *x.Effect.Outside != 0 || *x.Effect.Inside >= 0 || len(x.Effect.Rooms) != 1 || x.Effect.Rooms[0].After[0] >= x.Effect.Rooms[0].Before[0] {
+		t.Errorf("%+v", x.Effect)
+	}
+
+	// Given up, everything is as it was, to the letter.
+	dropped := mustLayers(t, p, planned.Files, LayersArgs{Plan: PlanDrop})
+	for path, data := range files {
+		if !bytes.Equal(data, dropped.Files[path]) {
+			t.Errorf("%s is not as it was", path)
+		}
+	}
+}
+
+// Done, the roof is the same as if somebody had entered the work without a plan.
+func TestAPlannedRoofIsBuilt(t *testing.T) {
+	p := pool(usual())
+	files := lowHut(t, p)
+	args := LayersArgs{Layers: insulated(layersNow(t, p, files, `{}`)), Stays: RoofOutside}
+	direct := mustLayers(t, p, files, args)
+	args.Plan = PlanKeep
+	planned := mustLayers(t, p, files, args)
+	done, change, err := editLayersBy(t, p, planned.Files, `{"roof":"e-roof","plan":"done"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(change.Remarks, "\n"), "ask what was really built") {
+		t.Errorf("%v", change.Remarks)
+	}
+	for path, data := range direct.Files {
+		if strings.HasPrefix(path, "model/") && !bytes.Equal(data, done.Files[path]) {
+			t.Errorf("%s:\n%s\n%s", path, data, done.Files[path])
+		}
+	}
+	if page := layersNow(t, p, done.Files, `{}`); page.Plan != nil || len(page.Layers) != 3 || page.Thick.High != 340 {
+		t.Errorf("%+v", page)
+	}
+}
+
+// Work on the present roof leaves the plan, which says that it was made for another roof.
+func TestAPlanOfARoofThatHasChanged(t *testing.T) {
+	p := pool(usual())
+	files := layeredHut(t, p)
+	built := layersNow(t, p, files, `{}`)
+	files = mustLayers(t, p, files, LayersArgs{Layers: insulated(built), Stays: RoofOutside, Plan: PlanKeep}).Files
+	other := []RoofLayer{built.Layers[1]} // the rafters are gone
+	r, change, err := editLayersBy(t, p, files, `{"roof":"e-roof","work":"none","layers":[`+asJSON(t, other[0])+`]}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(change.Remarks, "\n"), "there is a plan for this roof, and it stays") {
+		t.Errorf("%v", change.Remarks)
+	}
+	x := layersNow(t, p, r.Files, `{}`).Plan
+	if x == nil || !x.Changed || x.Problem != "" || len(x.Layers) != 3 || x.Layers[1].ID != "" || x.Layers[2].ID == "" || x.Effect.Before.High != 60 {
+		t.Errorf("%+v", x)
+	}
+	// A plan that nobody can read does no harm and can be given up.
+	broken := map[string][]byte{}
+	for path, data := range files {
+		broken[path] = bytes.Replace(data, []byte(`stays: "outside"`), []byte(`stays: "nothing"`), 1)
+	}
+	if x := layersNow(t, p, broken, `{}`).Plan; x == nil || !strings.Contains(x.Problem, "cannot be read") {
+		t.Errorf("%+v", x)
+	}
+	if _, err := layersBy(t, p, broken, LayersArgs{Plan: PlanDone}); err == nil || !strings.Contains(err.Error(), "cannot be read") {
+		t.Error(err)
+	}
+	if x := layersNow(t, p, mustLayers(t, p, broken, LayersArgs{Plan: PlanDrop}).Files, `{}`).Plan; x != nil {
+		t.Errorf("%+v", x)
+	}
+}
+
+func asJSON(t *testing.T, v any) string {
+	t.Helper()
+	data, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func TestAPlanForOneSide(t *testing.T) {
+	p := pool(usual())
+	files := layeredHut(t, p)
+	built := layersNow(t, p, files, `{}`)
+	side := built.Sides[0].ID
+	r, err := layersBy(t, p, files, LayersArgs{Side: side, Layers: insulated(built), Stays: RoofOutside, Plan: PlanKeep})
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := layersNow(t, p, r.Files, `{}`)
+	if page.Plan == nil || page.Plan.Side != side || len(page.Plan.Today) != 2 || page.Plan.Changed || page.Sides[0].Own {
+		t.Errorf("%+v", page.Plan)
+	}
+	_, change, err := editLayersBy(t, p, r.Files, `{"roof":"e-roof","work":"inside","plan":"keep","layers":`+asJSON(t, insulated(built))+`}`)
+	if err != nil || !strings.Contains(strings.Join(change.Remarks, "\n"), "is replaced") || change.RoofLayers == nil {
+		t.Errorf("%v %+v", err, change)
+	}
+}
+
+func TestPlansThatAreRefused(t *testing.T) {
+	p := pool(usual())
+	files := layeredHut(t, p)
+	unknown := mustRoof(t, p, hut(t, p), gableOutside).Files
+	layers := asJSON(t, rafterRoof())
+	for name, x := range map[string]struct {
+		files      map[string][]byte
+		edit, want string
+	}{
+		"no work":         {files, `{"roof":"e-roof","work":"none","plan":"keep","layers":` + layers + `}`, "still to be done"},
+		"no layers":       {files, `{"roof":"e-roof","work":"inside","plan":"keep","layers":[]}`, "needs the layers"},
+		"nothing known":   {unknown, `{"roof":"e-roof","work":"inside","plan":"keep","layers":` + layers + `}`, "made of today"},
+		"another word":    {files, `{"roof":"e-roof","work":"inside","plan":"maybe","layers":` + layers + `}`, "keep, drop or done"},
+		"nothing to drop": {files, `{"roof":"e-roof","plan":"drop"}`, "no plan"},
+		"nothing done":    {files, `{"roof":"e-roof","plan":"done"}`, "no plan"},
+		"no such roof":    {files, `{"roof":"e-other","plan":"done"}`, "no roof"},
+		"still work":      {files, `{"roof":"e-roof"}`, "ask the person"},
+		"no height left":  {files, `{"roof":"e-roof","work":"inside","plan":"keep","layers":[{"function":"insulation","thickness":{"value":1000,"source":"plan"}},{"function":"insulation","thickness":{"value":1000,"source":"plan"}},{"function":"insulation","thickness":{"value":1000,"source":"plan"}},{"function":"insulation","thickness":{"value":1000,"source":"plan"}},{"function":"insulation","thickness":{"value":1000,"source":"plan"}}]}`, "no height"},
+	} {
+		if _, _, err := editLayersBy(t, p, x.files, x.edit); err == nil || fault.CodeOf(err) != fault.Usage && fault.CodeOf(err) != fault.Ref || !strings.Contains(err.Error(), x.want) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

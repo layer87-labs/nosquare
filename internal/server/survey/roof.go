@@ -134,9 +134,11 @@ type RoofEdge struct {
 
 // PresentRoof is the roof that is there.
 type PresentRoof struct {
-	ID     string `json:"id"`
-	Name   string `json:"name,omitempty"`
-	Simple bool   `json:"simple"` // the form can change it
+	// Planned says that somebody has kept a plan to rebuild it, see RoofPlan.
+	Planned bool   `json:"planned,omitempty"`
+	ID      string `json:"id"`
+	Name    string `json:"name,omitempty"`
+	Simple  bool   `json:"simple"` // the form can change it
 	// Args are what somebody gave, with Simple only.
 	Args     *RoofArgs `json:"args,omitempty"`
 	Pitch    float64   `json:"pitch,omitempty"` // computed
@@ -998,7 +1000,7 @@ func (j *job) presentRoof(b *building.Building) (*building.Element, *PresentRoof
 	}
 	e := roofs[0]
 	lang := i18n.Language(j.Input.Tool.Language)
-	r := &PresentRoof{ID: e.ID, Name: cmp.Or(e.Names[lang], colorOf(e.Name), i18n.T(lang, "Roof"))}
+	r := &PresentRoof{ID: e.ID, Planned: e.Props[building.PlannedLayers] != nil, Name: cmp.Or(e.Names[lang], colorOf(e.Name), i18n.T(lang, "Roof"))}
 	choice, _ := e.Props[roofChoice].(map[string]any)
 	word := func(key string) string { s, _ := choice[key].(string); return s }
 	if walls, _ := choice["walls"].([]any); len(walls) > 0 {
