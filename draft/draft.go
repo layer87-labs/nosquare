@@ -129,6 +129,10 @@ type drafter struct {
 	placed   map[string]plane.P2
 	order    []*storey
 	drafted  map[string]*storeyNodes
+	stands   standing
+	whole    bool      // the heights of the sheet count from one storey to the next
+	lone     []*storey // those that got their height from the one where heights start
+	bare     bool      // leaves out new floor build-ups, because they would move a storey
 
 	// what cannot be judged because of a mistake that is named already
 	vague    map[string]bool // axes on which marks are missing
@@ -623,24 +627,6 @@ func (d *drafter) heights() string {
 	return cmp.Or(d.spec.Heights, fallback)
 }
 
-func (d *drafter) levels() {
-	for i := 1; i < len(d.order); i++ {
-		low, high := d.order[i-1], d.order[i]
-		d.value(says(low.Stated, "elevation") || says(high.Stated, "elevation"), "kind", "level_transfer", "from", "s-"+low.ID, "to", "s-"+high.ID,
-			"value", high.Elevation-low.Elevation, "datum", d.heights())
-	}
-	for _, s := range d.order {
-		for _, p := range []struct {
-			name  string
-			value *float64
-		}{{"floor_build_up", s.FloorBuildUp}, {"ceiling_build_up", s.CeilingBuildUp}, {"slab_thickness", s.SlabThickness}} {
-			if p.value != nil {
-				d.value(says(s.Stated, p.name), "kind", "dimension", "target", "s-"+s.ID, "param", p.name, "value", *p.value)
-			}
-		}
-	}
-}
-
 func (d *drafter) point(storey, id, kind string, at plane.P2, on []string, told bool) {
 	node := object("id", id, "kind", kind)
 	if on != nil {
@@ -1015,12 +1001,22 @@ const sameStorey = 300
 // Apply writes the storeys of a drawing into a building, all or nothing. where names the sheet in messages; replace
 // writes a revision again that is already there.
 func Apply(ctx context.Context, store building.Store, data []byte, where string, replace bool) (*Result, error) {
+	result, moves, err := apply(ctx, store, data, where, replace, false)
+	if moves {
+		result, _, err = apply(ctx, store, data, where, replace, true)
+	}
+	return result, err
+}
+
+// apply writes nothing and tells so when a sheet that must not move a storey would move one by its floor build-ups; bare
+// leaves those out.
+func apply(ctx context.Context, store building.Store, data []byte, where string, replace, bare bool) (_ *Result, moves bool, _ error) {
 	if len(data) > maxSheet {
-		return nil, fault.New(fault.Limit, where, "the sheet is larger than %d bytes", maxSheet)
+		return nil, false, fault.New(fault.Limit, where, "the sheet is larger than %d bytes", maxSheet)
 	}
 	node, err := canon.ParseYAML(data, where)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	spec, d := &sheet{}, &drafter{
 		where: where, ways: map[[2]string]way{}, marks: map[string]map[string]float64{"x": {}, "y": {}}, atMark: map[[2]string]string{},
@@ -1029,14 +1025,14 @@ func Apply(ctx context.Context, store building.Store, data []byte, where string,
 	}
 	problems := schema.Check(schema.Draft, "", node, where)
 	if len(problems) > 0 && !d.leaveOut(node, problems) {
-		return nil, problems
+		return nil, false, problems
 	}
 	if err := node.Decode(spec); err != nil {
-		return nil, append(problems, fault.Wrap(fault.Parse, where, err))
+		return nil, false, append(problems, fault.Wrap(fault.Parse, where, err))
 	}
 	b, err := building.Load(ctx, store, building.Limits{})
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	session := "drawing-" + slug(spec.Drawing.Number)
 	if spec.Drawing.Revision != "" {
@@ -1046,20 +1042,23 @@ func Apply(ctx context.Context, store building.Store, data []byte, where string,
 	if !replace && slices.ContainsFunc(b.Sessions, func(s building.Session) bool { return s.Path == path }) {
 		problems = append(problems, fault.New(fault.Exists, path, "this revision is already drafted; a changed drawing has a new revision"))
 	}
-	d.Kit, d.b, d.spec, d.raw = plane.NewKit(ctx), b, spec, spec.Sizes == "raw"
+	d.Kit, d.b, d.spec, d.raw, d.bare = plane.NewKit(ctx), b, spec, spec.Sizes == "raw", bare
 	for i := range spec.Storeys {
 		d.order = append(d.order, &spec.Storeys[i])
 	}
 	slices.SortStableFunc(d.order, func(a, b *storey) int { return cmp.Compare(a.Elevation, b.Elevation) })
+	if err := d.stand(ctx, path); err != nil {
+		return nil, false, err
+	}
 	if err := d.build(); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if err := append(problems, d.problems...).Err(); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	files, err := d.modelFiles(ctx, store)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	var lines []*canon.Node
 	var questions []string
@@ -1082,8 +1081,12 @@ func Apply(ctx context.Context, store building.Store, data []byte, where string,
 		}
 	}
 	files[path] = canon.JSONL(lines)
-	if _, err := building.Load(ctx, overlay{store, files}, building.Limits{}); err != nil {
-		return nil, err
+	made, err := building.Load(ctx, overlay{store, files}, building.Limits{})
+	if err != nil {
+		return nil, false, err
+	}
+	if moved, err := d.checkLevels(ctx, made); err != nil || moved && !d.whole && !bare && d.newBuildUp() {
+		return nil, err == nil, err
 	}
 	result := &Result{Remarks: d.remarks, Questions: questions}
 	for name := range files {
@@ -1092,7 +1095,7 @@ func Apply(ctx context.Context, store building.Store, data []byte, where string,
 	slices.Sort(result.Files)
 	for _, name := range result.Files {
 		if err := store.Write(ctx, name, files[name]); err != nil {
-			return nil, fault.Wrap(fault.IO, name, err)
+			return nil, false, fault.Wrap(fault.IO, name, err)
 		}
 	}
 	for _, s := range d.order {
@@ -1108,7 +1111,7 @@ func Apply(ctx context.Context, store building.Store, data []byte, where string,
 			}
 		}
 	}
-	return result, nil
+	return result, false, nil
 }
 
 // datum gives a new building, whose origin has no place yet, the zero of the first chains. path is the file that is written.
@@ -1146,6 +1149,14 @@ func emptyStorey(id string) *canon.Node {
 		"openings", list())
 }
 
+// short is the id of a storey as a sheet has it, cut for a message.
+func short(id string) string {
+	if id = strings.TrimPrefix(id, "s-"); len(id) > 40 { // ids are ASCII
+		id = id[:40] + "…"
+	}
+	return id
+}
+
 // namesStoreys refuses a storey that the building does not know while the one its heights count from is still empty and
 // not in the sheet: it is most likely the same storey under another id, and the building would have it twice. Where it
 // may well be a new one, it only says what looks like the same.
@@ -1156,12 +1167,6 @@ func (d *drafter) namesStoreys() error {
 	}
 	empty := func(s *building.Storey) bool {
 		return len(s.Rooms) == 0 && len(s.Walls) == 0 && len(s.Openings) == 0 && len(s.Rings()) == 0
-	}
-	short := func(id string) string {
-		if id = strings.TrimPrefix(id, "s-"); len(id) > 40 { // ids are ASCII
-			id = id[:40] + "…"
-		}
-		return id
 	}
 	var free []string
 	for _, have := range d.b.Storeys {

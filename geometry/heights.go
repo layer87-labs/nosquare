@@ -379,3 +379,59 @@ func (w *work) lean(wall *building.Wall, face building.Face) (Quantity, []string
 func tooManyHeights(count, limit int) error {
 	return fault.New(fault.Limit, "heights", "%d unknown heights, the limit is %d", count, limit)
 }
+
+// StoreyHeights are the heights of the storeys that some rows determine, above the one from which heights count. They may
+// be other rows than those of the building.
+func StoreyHeights(ctx context.Context, b *building.Building, rows []*observation.Observation) (map[string]float64, error) {
+	m := newModel(b)
+	room := func(id string) string { // of a corner, or the room itself
+		if b.Room(id) != nil {
+			return id
+		}
+		return m.roomOf[id]
+	}
+	between := map[string]bool{} // rooms over which a height may lead from one storey to another
+	for _, o := range rows {
+		if o.Kind == observation.LevelTransfer {
+			between[room(o.From)], between[room(o.To)] = true, true
+		}
+		if to := b.Storey(o.To); o.Kind == observation.Constraint && to != nil && o.Target.Room != "" && b.Owner(o.Target.Room) != to.ID {
+			between[o.Target.Room] = true
+		}
+	}
+	delete(between, "")
+	// the others say nothing about storeys, and a large house has many of them
+	rows = slices.DeleteFunc(slices.Clone(rows), func(o *observation.Observation) bool {
+		switch o.Kind {
+		case observation.LevelTransfer, observation.Dimension:
+			return false
+		}
+		return !between[cmp.Or(o.Target.Room, room(o.At))]
+	})
+	h, err := newModel(withRows(b, rows)).solveHeights(ctx, nil, Options{}.withDefaults().MaxHeights)
+	if err != nil {
+		return nil, err
+	}
+	result := map[string]float64{}
+	for _, s := range b.Storeys {
+		if v := (heightVar{level, s.ID}); h.determined[v] {
+			result[s.ID] = h.values[v]
+		}
+	}
+	return result, nil
+}
+
+// StoreyBuildUp is the floor build-up of a storey by some rows, if it is known.
+func StoreyBuildUp(b *building.Building, rows []*observation.Observation, storey string) (float64, bool) {
+	q := newModel(withRows(b, rows)).storeyBuildUp(storey)
+	if q == nil {
+		return 0, false
+	}
+	return q.number(), true
+}
+
+func withRows(b *building.Building, rows []*observation.Observation) *building.Building {
+	other := *b
+	other.Observations = rows
+	return &other
+}
