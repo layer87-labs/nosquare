@@ -35,7 +35,8 @@
         "property",
         "photo",
         "note",
-        "skip"
+        "skip",
+        "signal"
       ]
     },
     "value": {},
@@ -127,7 +128,7 @@
     },
     "param": {
       "type": "string",
-      "description": "dimension: which one; property: its key, e.g. core.glazing"
+      "description": "dimension: which one; property: its key, e.g. core.glazing; signal: the band"
     },
     "relation": {
       "enum": [
@@ -159,6 +160,64 @@
         "percent",
         "degree"
       ]
+    },
+    "place": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "storey",
+        "x",
+        "y"
+      ],
+      "properties": {
+        "storey": {
+          "$ref": "#/$defs/id"
+        },
+        "x": {
+          "type": "number",
+          "minimum": -10000000,
+          "maximum": 10000000
+        },
+        "y": {
+          "type": "number",
+          "minimum": -10000000,
+          "maximum": 10000000
+        }
+      },
+      "description": "signal: where it was read off, in the plan of a storey in mm; height is above the finished floor"
+    },
+    "sender": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "storey",
+        "x",
+        "y"
+      ],
+      "properties": {
+        "storey": {
+          "$ref": "#/$defs/id"
+        },
+        "x": {
+          "type": "number",
+          "minimum": -10000000,
+          "maximum": 10000000
+        },
+        "y": {
+          "type": "number",
+          "minimum": -10000000,
+          "maximum": 10000000
+        },
+        "height": {
+          "type": "number",
+          "description": "mm above the finished floor of the storey"
+        },
+        "radiated": {
+          "type": "number",
+          "description": "dBm in this band, with the gain of the antenna"
+        }
+      },
+      "description": "signal: where the device hung that was measured, and what it sent with. The server fills it in; leave it out when you add observations. When it is missing or the model says something else now, the signal is left out of the radio map"
     },
     "along": {
       "type": "number",
@@ -712,6 +771,53 @@
             ],
             "maxLength": 1000,
             "description": "null: not recorded; it takes back an older value"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "signal"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "required": [
+          "target",
+          "param",
+          "place",
+          "height",
+          "value"
+        ],
+        "properties": {
+          "target": {
+            "$ref": "#/$defs/id",
+            "description": "the device that sends"
+          },
+          "param": {
+            "enum": [
+              "wlan_24",
+              "wlan_5",
+              "wlan_6",
+              "thread"
+            ],
+            "description": "the band"
+          },
+          "value": {
+            "type": "number",
+            "minimum": -120,
+            "maximum": 0,
+            "description": "dBm"
+          },
+          "height": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 5000
           }
         }
       }

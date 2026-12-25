@@ -17,6 +17,7 @@ Nosquare is young. File formats can still change before version 1.0; the [change
 
 - The file for BIM programs (IFC) has the building without its pipes, cables and furniture. There is no import of laser scans.
 - The figures on [accuracy](../accuracy/) come from computed houses. A real house has not been compared yet.
+- How far WLAN and Thread reach is an [estimate](https://github.com/layer87-labs/nosquare/blob/main/docs/radio.md) without furniture, people, neighbours and reflections. Measure on site before you rely on it.
 - The terrain follows the points you measured. Between them it is interpolated, and the model says so.
 - Curved walls are approximated by straight pieces.
 - The measuring sheet and the dictation know English and German.

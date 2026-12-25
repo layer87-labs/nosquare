@@ -16,3 +16,5 @@ types:
   - {type: "net:control_cable", category: "segment", names: {en: "Control cable", de: "Steuerleitung"}, ifc: "IfcCableSegment"}
   - {type: "net:controller", category: "node", names: {en: "Controller", de: "Steuergerät"}, ifc: "IfcController", size: [200, 60, 150]}
   - {type: "net:intercom", category: "node", names: {en: "Door station", de: "Türsprechstelle"}, ifc: "IfcCommunicationsAppliance", size: [120, 50, 250], outdoor: true}
+  - {type: "net:border_router", category: "node", names: {en: "Border router", de: "Border-Router"}, ifc: "IfcCommunicationsAppliance", size: [100, 100, 40]}
+  - {type: "net:radio_node", category: "node", names: {en: "Repeater or smart home hub", de: "Repeater oder Funkzentrale"}, ifc: "IfcCommunicationsAppliance", size: [100, 60, 100]}

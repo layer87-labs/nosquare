@@ -18,6 +18,7 @@ import (
 	"github.com/layer87-labs/nosquare/check"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/planning"
 	"github.com/layer87-labs/nosquare/storage"
 	"github.com/layer87-labs/nosquare/survey"
 	"github.com/layer87-labs/nosquare/todo"
@@ -141,6 +142,8 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 		return j.edit(ctx, now)
 	case ToolPlanning:
 		return j.planning(ctx, now)
+	case ToolRadio, ToolRadioPage:
+		return j.radio(ctx, now)
 	case ToolRoof:
 		return j.roof(ctx, now)
 	case ToolSun:
@@ -557,6 +560,11 @@ func (j *job) observe(ctx context.Context, now *state, session string, raw []byt
 	}
 	if rows.Kind != canon.List || len(rows.Items) == 0 {
 		return nil, nil, nil, fault.New(fault.Usage, "observations", "give a list with at least one observation")
+	}
+	if slices.ContainsFunc(rows.Items, signal) {
+		if err := planning.Heard(now.b, now.result.Geometry, rows.Items); err != nil {
+			return nil, nil, nil, err
+		}
 	}
 	t := j.Input.Tool
 	options := building.AddOptions{By: t.By, Time: t.Time, Confirmed: t.Confirmed, Expect: now.distance}
