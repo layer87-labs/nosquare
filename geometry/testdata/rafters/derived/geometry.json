@@ -35,7 +35,7 @@
   }
  ],
  "format": "nosquare-geometry",
- "generator": {"solver": "robust-3", "tool": "nosquare", "version": "0.9.0"},
+ "generator": {"solver": "robust-3", "tool": "nosquare", "version": "0.10.0"},
  "grid": [],
  "input_hash": "61b544de58bc72f0420401c82e83fa7d717f2c8a412bbfab826928cc607899a5",
  "locale": "en",
