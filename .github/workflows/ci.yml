@@ -134,7 +134,8 @@ jobs:
 
   # Two runners, because a slow one does not get through everything in time. A new package belongs to the second part by
   # itself, so none is left out.
-  # Not more than two tests of a package at a time: some have to be through within seconds, whatever runs beside them.
+  # Tests that have to be through within some seconds (alone) come first, one after the other: beside three other packages
+  # they measure how busy the runner is. workflow_test.go knows them.
   # What is compiled for the race detector is kept, here and in the job server: main saves it once a day, everything else
   # only reads it. GitHub gives a cache of a pull request to nobody but that pull request, so none reaches main or a release.
   race:
@@ -146,8 +147,13 @@ jobs:
         include:
           - part: 1
             pick: grep -E
+            alone: TestEveryRoomOfTheExamples|TestNamesInAPicture
+            in: ./arrange
           - part: 2
             pick: grep -vE
+            alone: >-
+              FuzzDerive|TestManyFieldsAreRefusedBeforeTheyTakeLong|TestManyMeasurementsOfOnePoint|TestTooMuchToFollowIsRefused|TestALargePlanStopsWithTheContext|TestLongChainOfFeeders|TestWrapLongWord|TestAQuestionEndsWithTheProgram
+            in: ./geometry ./solar ./solve ./building ./internal/pdf ./internal/homeassistant
     name: race ${{ matrix.part }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -169,13 +175,19 @@ jobs:
             ~/go/pkg/mod
           key: race-${{ matrix.part }}-${{ hashFiles('go.mod', 'go.sum') }}-${{ steps.day.outputs.today }}
           restore-keys: race-${{ matrix.part }}-${{ hashFiles('go.mod', 'go.sum') }}-
+      - run: go test -race -count=1 -p 1 -parallel 1 -timeout 25m -run "^($ALONE)$" $IN
+        env:
+          CGO_ENABLED: 1
+          ALONE: ${{ matrix.alone }}
+          IN: ${{ matrix.in }}
       - shell: bash # with pipefail
         run: |
           go list ./... | grep -v /internal/server | $PICK '/(advice|arrange|draw|internal/cli)$' > "$RUNNER_TEMP/packages"
           cat "$RUNNER_TEMP/packages"
-          go test -race -count=1 -parallel 2 -timeout 25m $(cat "$RUNNER_TEMP/packages")
+          go test -race -count=1 -parallel 2 -timeout 25m -skip "^($ALONE)$" $(cat "$RUNNER_TEMP/packages")
         env:
           CGO_ENABLED: 1
+          ALONE: ${{ matrix.alone }}
           PICK: ${{ matrix.pick }}
       - if: github.ref == 'refs/heads/main' && steps.compiled.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
