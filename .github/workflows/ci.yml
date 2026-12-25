@@ -134,6 +134,8 @@ jobs:
 
   # Two runners, because a slow one does not get through everything in time. A new package belongs to the second part by
   # itself, so none is left out.
+  # What is compiled for the race detector is kept, here and in the job server: main saves it once a day, everything else
+  # only reads it. GitHub gives a cache of a pull request to nobody but that pull request, so none reaches main or a release.
   race:
     needs: scope
     if: needs.scope.outputs.everything == 'true'
@@ -155,6 +157,17 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache: false # its cache is saved once and has nothing for the race detector
+      - id: day
+        run: echo "today=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: compiled
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: race-${{ matrix.part }}-${{ hashFiles('go.mod', 'go.sum') }}-${{ steps.day.outputs.today }}
+          restore-keys: race-${{ matrix.part }}-${{ hashFiles('go.mod', 'go.sum') }}-
       - shell: bash # with pipefail
         run: |
           go list ./... | grep -v /internal/server | $PICK '/(advice|arrange|draw|internal/cli)$' > "$RUNNER_TEMP/packages"
@@ -163,6 +176,13 @@ jobs:
         env:
           CGO_ENABLED: 1
           PICK: ${{ matrix.pick }}
+      - if: github.ref == 'refs/heads/main' && steps.compiled.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ steps.compiled.outputs.cache-primary-key }}
 
   # Most tests start a whole server, compute houses in processes of their own and wait for them, one after the other. So
   # three runners share them by the first letter, each with a database of its own. The last part takes whatever the
@@ -199,10 +219,29 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache: false # its cache is saved once and has nothing for the race detector
+      - id: day
+        run: echo "today=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: compiled
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: server-${{ hashFiles('go.mod', 'go.sum') }}-${{ steps.day.outputs.today }}
+          restore-keys: server-${{ hashFiles('go.mod', 'go.sum') }}-
       - run: go test -race -count=1 -timeout 20m $PICK ./internal/server/...
         env:
           CGO_ENABLED: 1
           PICK: ${{ matrix.pick }}
+      # all parts compile the same
+      - if: github.ref == 'refs/heads/main' && matrix.part == 1 && steps.compiled.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ steps.compiled.outputs.cache-primary-key }}
 
   # Several targets share a runner, each with its full time.
   fuzz:
