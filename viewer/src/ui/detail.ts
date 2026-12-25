@@ -115,6 +115,16 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     const known = r.max - r.min < 1 ? format.length(r.max) : `${format.length(r.min)} – ${format.length(r.max)}`;
     row(t.depth, (r.onSite ? '' : '~ ') + (r.gaps ? `${known}, ${t.depthGaps}` : known));
   };
+  /** How deep something will lie below a surface that is planned; the depth above counts from the ground as it is. */
+  const planned = (ground: (Ground | null)[]) => {
+    const later = ground.flatMap((g) => (g?.planned ? [g.planned.depth] : []));
+    if (!later.length) return;
+    const known = later.filter((x) => x !== null);
+    const text = known.length ? [...new Set([Math.min(...known), Math.max(...known)].map((x) => format.length(x)))].join(' – ') : t.depthUnknown;
+    row(t.depthPlanned, known.length && known.length < later.length ? `${text}, ${t.depthGaps}` : text);
+  };
+  /** The surface was changed after the line was measured: its place is known, its depth is not. */
+  const moved = (s: { polyline: P3[]; ground?: (Ground | null)[] }) => s.polyline.some((p, i) => s.ground?.[i]?.depth === null && Math.abs(p[2] - s.ground[i]!.terrain) > 1);
   const crossed = (id: string) => {
     const found = (model.geo.site?.crossings ?? []).filter((x) => x.segments.includes(id));
     if (found.length) section(t.crossings, h('ul', { class: 'items' }, ...found.map((x) => {
@@ -139,7 +149,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     section(`${t.buried}${found.length ? ` (${found.length})` : ''}`,
       found.length ? h('button', { class: 'btn', onclick: () => actions.show(found.filter((x) => !x.partly).map((x) => x.id)) }, icon('layers', 14), t.highlight) : null,
       found.length ? h('ul', { class: 'items buried' }, ...found.map((x) => h('li', {}, h(x.partly ? 'div' : 'button', { class: 'item', onclick: x.partly ? null : () => actions.select(x.id) },
-        h('span', { class: 'swatch', style: `background:${swatch(model, x.id)}` }), h('span', { class: 'grow' }, called(x.id), h('small', { class: x.depth === null ? 'warn' : null }, deep(x)), h('small', {}, [`${format.number(x.distance / 1000, 2)} m ± ${format.number(x.sigma / 1000, 2)} m ${t.away}`, x.certain ? '' : t.placeUncertain, x.state === 'existing' ? '' : t.states[x.state], x.empty ? t.trenchEmpty : '', x.found ? t.foundPartly : '', x.partly ? t.partly : ''].filter(Boolean).join(' · '))))))) : null,
+        h('span', { class: 'swatch', style: `background:${swatch(model, x.id)}` }), h('span', { class: 'grow' }, called(x.id), h('small', { class: x.depth === null ? 'warn' : null }, deep(x)), h('small', {}, [`${format.number(x.distance / 1000, 2)} m ± ${format.number(x.sigma / 1000, 2)} m ${t.away}`, x.certain ? '' : t.placeUncertain, x.state === 'existing' ? '' : t.states[x.state], x.empty ? t.trenchEmpty : '', x.behindStep ? t.behindStep : '', x.found ? t.foundPartly : '', x.partly ? t.partly : ''].filter(Boolean).join(' · '))))))) : null,
       near.length ? h('p', { class: 'warn' }, t.passing) : null,
       near.length ? h('ul', { class: 'lost' }, ...near.map((x) => h('li', {}, link(x.id, called(x.id)), h('small', {}, ` ${format.number(x.distance / 1000, 1)} m ${t.away}`)))) : null,
       lost.length ? h('p', { class: 'warn' }, t.unplaced) : null,
@@ -181,12 +191,25 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     }
     case 'area':
       row(f.area, format.quantity(e.data.area, 'area'), e.data.area);
+      if (e.data.rise !== undefined) row(f.rise, format.length(e.data.rise));
+      if (e.data.fall) {
+        const { percent, sigma, provenance, wanted } = e.data.fall;
+        row(f.slope, `${format.number(percent, 1)} %${sigma ? ` ± ${format.number(sigma, 1)} %` : ''} (${wanted ? t.wantedFall : t.prov[provenance]})`);
+      }
       below();
+      if (e.data.fall || e.type === 'site:steps') section(f.slope, h('p', { class: 'muted' }, t.slopeNote));
       break;
     case 'barrier':
       row(f.length, format.length(e.data.length));
       len(f.height, e.data.height);
       len(f.thickness, e.data.width);
+      break;
+    case 'bank':
+      row(f.length, format.length(e.data.length));
+      if (e.data.height) len(f.height, e.data.height);
+      if (e.data.pitch_deg !== undefined) row(f.slope, `${format.number(e.data.pitch_deg, 0)}° (${format.number(Math.tan((e.data.pitch_deg * Math.PI) / 180) * 100, 0)} %)`);
+      below();
+      section(f.slope, h('p', { class: 'muted' }, t.slopeNote));
       break;
     case 'around':
     case 'object': {
@@ -311,6 +334,8 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
         else if (!d.ground) row(f.mounting, format.length(d.mounting_height));
         else if (d.ground.depth === null && d.mounting_height > 0) row(t.aboveGround, format.length(d.mounting_height - (d.size[2] ?? 0) / 2));
         else row(t.depth, d.ground.depth === null ? t.depthUnknown : number(d.ground.depth, d.ground.depth_sigma, d.ground.depth_provenance));
+        if (d.cover) row(t.shaftCover, d.cover.value === null ? t.depthUnknown : format.quantity(d.cover), d.cover);
+        if (d.ground) planned([d.ground]);
         size(d.size, [f.width, f.depth, f.height]);
       }
       if (d.gang) row(f.gang, `${d.gang.index + 1} / ${d.gang.count}`);
@@ -323,9 +348,12 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
         const here = c.spot && closest(model, d, c.spot);
         if (here && here.distance < 500) {
           section(t.depthHere, h('p', { class: here.depth === null ? 'spot warn' : 'spot' }, here.depth === null ? t.deepUnknown : `${number(here.depth, here.depthSigma, here.source)} ${t.deep}`), guessed(here.source),
-            here.depth === null ? h('p', { class: 'muted' }, t.depthNote) : null, h('p', { class: 'muted' }, `${f.position} ${format.sigma(here.sigma)}${here.certain ? '' : `, ${t.placeUncertain}`}`));
+            here.depth === null ? h('p', { class: 'muted' }, here.step ? t.depthStep : moved(d) ? t.depthMoved : t.depthNote) : null, h('p', { class: 'muted' }, `${f.position} ${format.sigma(here.sigma)}${here.certain ? '' : `, ${t.placeUncertain}`}`));
         }
         depths(d.ground);
+        planned(d.ground);
+        const falls = d.ground.flatMap((g) => (g?.fall_after === undefined ? [] : [g.fall_after]));
+        if (falls.length) row(f.slope, [...new Set(falls.map((x) => `${format.number(x, 1)} %`))].join(', '));
       }
       row(f.length, format.length(d.length));
       if (d.length_outside && d.length - d.length_outside > 1) row(t.outdoors, format.length(d.length_outside));

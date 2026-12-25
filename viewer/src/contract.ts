@@ -308,6 +308,8 @@ export interface Node extends Status {
   props: Props;
   /** Since 1.4, outside the house only; `storey` and `room` are empty then. */
   ground?: Ground;
+  /** Since 1.8, of a shaft: height of its cover. */
+  cover?: Quantity;
   /** Since 1.4: the ring that a sprinkler waters. */
   coverage?: P2[];
 }
@@ -343,6 +345,12 @@ export interface Ground {
   /** Who says so; absent without a depth. */
   depth_provenance?: Provenance;
   sigma: number;
+  /** Since 1.8: a wall or bank follows before the next point, so nobody knows how deep the line lies in between. */
+  step_after?: boolean;
+  /** Since 1.8: how much a pipe falls up to the next point, percent; negative when it rises. */
+  fall_after?: number;
+  /** Since 1.8: a new surface is planned here, and this is how deep the line will then lie below it; negative above it. */
+  planned?: { area: string; terrain: number | null; depth: number | null; depth_sigma?: number };
 }
 interface SiteItem extends Status {
   id: string;
@@ -357,10 +365,27 @@ export interface SiteArea extends SiteItem {
   ring: P3[];
   facets: P3[][];
   area: Quantity;
-  /** Since 1.6: lines on the ground between parking spaces. */
+  /** Since 1.6: lines on the ground between parking spaces, or the edges of steps. */
   marks?: [P3, P3][];
+  /** Since 1.8. */
+  fall?: { percent: number; sigma?: number; direction?: P2; provenance: Provenance; wanted?: boolean };
+  planned?: P3[];
+  rise?: number;
+  solids?: Solid[];
+}
+/** Since 1.8: a slope between two levels. */
+export interface Bank extends SiteItem {
+  top: P3[];
+  foot: P3[];
+  facets: P3[][];
+  length: number;
+  /** Of the top above the foot; absent when not measured. */
+  height?: Quantity;
+  pitch_deg?: number;
 }
 export interface Barrier extends SiteItem {
+  /** Since 1.8: the lower ground along a wall between two levels; line is then the upper one. */
+  foot?: P3[];
   line: P3[];
   closed: boolean;
   length: number;
@@ -393,12 +418,14 @@ export interface Site {
   name: string | null;
   names?: Record<string, string>;
   bbox: [P3, P3];
-  boundary?: Status & { ring: P3[]; area: Quantity; perimeter: number; sigma: number };
-  terrain: { facets: P3[][]; determined: boolean };
+  /** edge since 1.8: ring with the places on its sides where the ground bends. */
+  boundary?: Status & { ring: P3[]; edge?: P3[]; area: Quantity; perimeter: number; sigma: number };
+  terrain: { facets: P3[][]; determined: boolean; at_house?: boolean };
   areas: SiteArea[];
   barriers: Barrier[];
   objects: SiteObject[];
   trenches: Trench[];
+  banks?: Bank[];
   /** Spots in the garden at which somebody came across a line. */
   found?: { id: string; kind: 'cable' | 'pipe' | 'duct'; spots: P3[]; ground: Ground[] }[];
   /** Recorded in the garden, but a point it needs has no place yet: it is nowhere else. */

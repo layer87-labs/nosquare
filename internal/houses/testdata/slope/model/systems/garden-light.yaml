@@ -1,0 +1,6 @@
+system: {id: "sys-garden", type: "elec:circuit", name: "Garden light", source: "n-yard-c"}
+nodes:
+  - {id: "n-yard-c", type: "elec:junction_box", placement: {host: {point: "p-w1"}}, ports: [{id: "in", role: "in"}, {id: "out", role: "out"}]}
+  - {id: "n-yard-d", type: "elec:light", placement: {host: {point: "p-w2"}}, ports: [{id: "in", role: "in"}]}
+segments:
+  - {id: "g-garden", type: "elec:cable", from: "n-yard-c/out", to: "n-yard-d/in", route: []}

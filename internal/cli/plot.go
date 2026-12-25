@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/furniture"
 	"github.com/layer87-labs/nosquare/geometry"
@@ -189,6 +190,10 @@ func plotPointCommand(a *app, flags *flag.FlagSet) func(context.Context, []strin
 			return result{}, err
 		}
 		return a.changePlot(ctx, dir, origin, func(c *plot.Change, now *survey.Catalogue) (string, []string, error) {
+			if corner, err := c.Places.Find(args[0]); err == nil && !c.Outside(corner) && below != nil && depth == nil && !place.given() && *kind == "" && *on == "" {
+				id, err := c.Ground(args[0], *below)
+				return id, []string{a.t("changed %s", id)}, err
+			}
 			id, added, err := c.Point(args[0], *kind, list(*on))
 			if err != nil {
 				return "", nil, err
@@ -255,6 +260,8 @@ func plotAddCommand(a *app, flags *flag.FlagSet) func(context.Context, []string)
 	points := flags.String("points", "", "the points it stands on: around an area, along a line, or the one of a tree (required)")
 	closed := flags.Bool("closed", false, "a fence, wall or trench that returns to its first point")
 	planned := flags.Bool("planned", false, "it is not there yet")
+	foot := flags.String("foot", "", "of a garden wall or bank between two levels: the points of its lower edge; --points is the upper one")
+	steps := flags.Int("steps", 0, "of steps outside: how many; the first two of the four points are the lower edge")
 	sizes := map[string]*furniture.Measure{}
 	about := map[string]string{
 		"height": "of a fence, wall, hedge, gate, tree or outbuilding", "width": "thickness of a wall or hedge, width of a trench",
@@ -285,7 +292,61 @@ func plotAddCommand(a *app, flags *flag.FlagSet) func(context.Context, []string)
 				given[k] = *m
 			}
 			id, err := c.Element(args[0], *name, list(*points), *closed, state, given)
+			if err == nil && *foot != "" {
+				err = c.Foot(id, list(*foot))
+			}
+			if err == nil && *steps != 0 {
+				if args[0] != "steps" || *steps < 1 || *steps > 100 {
+					return "", nil, fault.New(fault.Usage, "--steps", "only steps have a number, from 1 to 100")
+				}
+				c.Property(id, "site.steps", canon.NewNumber(float64(*steps)))
+			}
 			return id, []string{a.t("added %s", id)}, err
+		})
+	}
+}
+
+func plotFallCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (result, error) {
+	origin := originFlags(flags)
+	from := flags.String("from", "", "the point at the upper end (required)")
+	to := flags.String("to", "", "the point it falls towards (required)")
+	percent := flags.Float64("percent", -1, "how much it falls, cm per metre (required)")
+	var below *furniture.Measure
+	measureFlag(flags, &below, "below-floor", "how far the new surface lies below the floor of the ground storey at --from; without it: as high as the ground there")
+	return func(ctx context.Context, args []string) (result, error) {
+		if len(args) == 0 || *percent < 0 {
+			return result{}, fault.New(fault.Usage, "plot fall", "name the area and --percent, e.g. e-driveway --from E4 --to E1 --percent 2.5")
+		}
+		dir, err := directory(args, 1)
+		if err != nil {
+			return result{}, err
+		}
+		return a.changePlot(ctx, dir, origin, func(c *plot.Change, _ *survey.Catalogue) (string, []string, error) {
+			var height *float64
+			if below != nil {
+				up := -below.Value
+				height = &up
+			}
+			id, err := c.Fall(args[0], *from, *to, *percent, height)
+			return id, []string{a.t("changed %s", id), a.t("where water runs, how steep something may be and whether a wall or bank holds is not calculated; ask a professional")}, err
+		})
+	}
+}
+
+func plotBuiltCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (result, error) {
+	origin := originFlags(flags)
+	since := flags.String("since", today(), "the day from which on the new surface is there")
+	return func(ctx context.Context, args []string) (result, error) {
+		if len(args) == 0 {
+			return result{}, fault.New(fault.Usage, "plot built", "name the planned surface that is there now")
+		}
+		dir, err := directory(args, 1)
+		if err != nil {
+			return result{}, err
+		}
+		return a.changePlot(ctx, dir, origin, func(c *plot.Change, _ *survey.Catalogue) (string, []string, error) {
+			err := c.Built(args[0], *since)
+			return args[0], []string{a.t("changed %s", args[0]), a.t("measure the new ground at the points of the lines: until then nobody knows how deep they lie")}, err
 		})
 	}
 }
@@ -344,6 +405,9 @@ func plotListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string) (r
 					elements = append(elements, element{ID: x.ID, Type: x.Type, Name: nameIn(x.Named, a.lang, x.Type), Area: number(x.Area.Value)})
 				}
 				for _, x := range g.Site.Barriers {
+					elements = append(elements, element{ID: x.ID, Type: x.Type, Name: nameIn(x.Named, a.lang, x.Type), Along: x.Length})
+				}
+				for _, x := range g.Site.Banks {
 					elements = append(elements, element{ID: x.ID, Type: x.Type, Name: nameIn(x.Named, a.lang, x.Type), Along: x.Length})
 				}
 				for _, x := range g.Site.Trenches {

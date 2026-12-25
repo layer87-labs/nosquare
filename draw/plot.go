@@ -72,6 +72,7 @@ func (m *Model) plot(c *Canvas, mask shape, as plotStyle) {
 		free  shape
 		rows  []string
 		style Style
+		mask  bool // it lies on strokes
 	}
 	var captions []caption
 	line := func(layer, pen, id string) Style { return ink(layer, pen).in(as.color).of(id) }
@@ -90,7 +91,7 @@ func (m *Model) plot(c *Canvas, mask shape, as plotStyle) {
 			c.outline(free, line("P-OUTBUILDING", "thin", o.ID))
 			c.take(free, 1, 0.3)
 			if name := m.name(o.Named); name != "" { // furniture without a name of its own explains itself
-				captions = append(captions, caption{free, []string{name}, line("P-TEXT", "thin", o.ID)})
+				captions = append(captions, caption{free, []string{name}, line("P-TEXT", "thin", o.ID), false})
 			}
 			above = k.Union(above, whole)
 			continue
@@ -98,11 +99,21 @@ func (m *Model) plot(c *Canvas, mask shape, as plotStyle) {
 		free := k.Difference(whole, mask)
 		c.fill(free, "#e6e6e6", "P-OUTBUILDING")
 		c.outline(free.Simplify(0.5), line("P-OUTBUILDING", "visible", o.ID))
-		captions = append(captions, caption{free, []string{m.itemName(o.SiteItem)}, line("P-TEXT", "thin", o.ID)})
+		captions = append(captions, caption{free, []string{m.itemName(o.SiteItem)}, line("P-TEXT", "thin", o.ID), false})
 		above = k.Union(above, whole)
 	}
 	for _, a := range slices.Backward(s.Areas) {
 		if !shown(a.State) {
+			if m.toCome(a) {
+				free := k.Difference(m.inner(a.Ring), mask).Simplify(0.5)
+				c.outline(free, line("P-AREA", "thin", a.ID).dashed(plannedDash))
+				rows := []string{m.itemName(a.SiteItem)}
+				if as.detailed {
+					rows = append(rows, m.percent(a.Fall))
+					m.fallArrow(c, a, free, line("P-AREA", "thin", a.ID))
+				}
+				captions = append(captions, caption{free, rows, line("P-TEXT", "thin", a.ID), true})
+			}
 			continue
 		}
 		whole := m.inner(a.Ring)
@@ -115,19 +126,29 @@ func (m *Model) plot(c *Canvas, mask shape, as plotStyle) {
 			c.lines(seen, line("P-AREA", "thin", a.ID))
 		}
 		rows := []string{m.itemName(a.SiteItem)}
-		if as.detailed && a.Bays() > 0 {
-			rows = append(rows, m.t.fill("spaces", "count", strconv.Itoa(a.Bays())))
-		} else if as.detailed && a.Area.Value != nil {
-			rows = append(rows, m.numbers.decimal(*a.Area.Value, 1)+" m²")
+		if as.detailed {
+			rows = append(rows, m.areaRows(a)...)
+			m.fallArrow(c, a, free, line("P-AREA", "thin", a.ID))
 		}
-		captions = append(captions, caption{free, rows, line("P-TEXT", "thin", a.ID)})
+		captions = append(captions, caption{free, rows, line("P-TEXT", "thin", a.ID), false})
 	}
 	for _, o := range s.Objects {
 		if o.Type == geometry.ShadeType && len(o.Ring) > 2 && shown(o.State) {
 			free := k.Difference(m.inner(o.Ring), mask).Simplify(0.5)
 			c.outline(free, line("P-OUTBUILDING", "thin", o.ID).dashed("above"))
-			captions = append(captions, caption{free, []string{m.itemName(o.SiteItem)}, line("P-TEXT", "thin", o.ID)})
+			captions = append(captions, caption{free, []string{m.itemName(o.SiteItem)}, line("P-TEXT", "thin", o.ID), false})
 		}
+	}
+	for _, b := range s.Banks {
+		if !shown(b.State) {
+			continue
+		}
+		free := m.bank(c, b, above, as.color)
+		rows := []string{m.itemName(b.SiteItem)}
+		if as.detailed && b.Height != nil {
+			rows = append(rows, m.t.fill("bank_height", "height", m.numbers.metres(*b.Height.Value, 10)))
+		}
+		captions = append(captions, caption{free, rows, line("P-TEXT", "thin", b.ID), true})
 	}
 	for _, b := range s.Barriers {
 		if shown(b.State) {
@@ -148,12 +169,15 @@ func (m *Model) plot(c *Canvas, mask shape, as plotStyle) {
 	}
 	// texts last, so that they find free places
 	for _, x := range captions {
-		c.caption(x.free, x.rows, x.style)
+		c.caption(x.free, x.rows, x.style, x.mask)
 	}
 	for _, o := range s.Objects {
 		if len(o.Ring) == 0 && shown(o.State) {
 			c.around(o.Position.Plan(), 1, m.itemName(o.SiteItem), lettering{style: line("P-TEXT", "thin", o.ID), height: small, mask: true})
 		}
+	}
+	if as.detailed {
+		m.stepLevels(c)
 	}
 	for _, b := range s.Barriers {
 		if shown(b.State) && (as.detailed || b.Type == geometry.GateType) {
@@ -171,7 +195,7 @@ func square(at p2, half float64) ring {
 }
 
 // caption writes rows of text into an area, or beside its middle when they are too large for it.
-func (c *Canvas) caption(free shape, rows []string, style Style) {
+func (c *Canvas) caption(free shape, rows []string, style Style, mask bool) {
 	areas := free.Areas()
 	if len(areas) == 0 {
 		return
@@ -216,6 +240,9 @@ func (c *Canvas) caption(free shape, rows []string, style Style) {
 		}
 	}
 	for _, t := range best {
+		if mask {
+			c.add(t.halo())
+		}
 		c.text(t)
 	}
 }
@@ -277,6 +304,85 @@ func (m *Model) barrier(c *Canvas, b *geometry.Barrier, color string) {
 		c.outline(foot.Simplify(0.5), style)
 	}
 	c.takeLines(c.mm(0.6), 0.5, l)
+}
+
+// bank draws the edges of a slope and strokes from its top downwards, a long and a short one by turns. What lies on it
+// hides it. The shape is what is left to see.
+func (m *Model) bank(c *Canvas, b *geometry.Bank, above shape, color string) shape {
+	style := ink("P-BANK", "thin").in(color).of(b.ID)
+	if !b.Determined || b.Height == nil {
+		style.Dash = "undetermined"
+	}
+	top, foot := line(plane.PlanRing(b.Top)), line(plane.PlanRing(b.Foot))
+	draw := func(style Style, l line) {
+		_, free := l.Split(above.Areas())
+		c.lines(free, style)
+	}
+	draw(style, top)
+	if len(foot) < 2 {
+		return m.kit.Difference(m.kit.Band(top, c.mm(8)), above)
+	}
+	foil := style
+	foil.Pen = "dim"
+	draw(foil, foot)
+	foil.Dash = ""
+	step, long := c.mm(2.5), true
+	for i := 1; i < len(top); i++ {
+		u, length := plane.Unit(top[i-1], top[i]), plane.Dist(top[i-1], top[i])
+		count := int(max(1, math.Floor(settled(length/step))))
+		for j := range count {
+			at := top[i-1].Add((float64(j)+0.5)*length/float64(count), u)
+			end, away := nearestOn(foot, at)
+			if long = !long; !long {
+				end = at.Add(away/2, plane.Unit(at, end))
+			}
+			draw(foil, line{at, end})
+		}
+	}
+	return m.kit.Difference(m.inner(outlineOf(b)), above)
+}
+
+// outlineOf goes along the top of a bank and back along its foot.
+func outlineOf(b *geometry.Bank) []p3 {
+	around := slices.Clone(b.Top)
+	for _, p := range slices.Backward(b.Foot) {
+		around = append(around, p)
+	}
+	return around
+}
+
+// stepLevels writes the height of the ground at the ends of every wall and bank, above and below.
+func (m *Model) stepLevels(c *Canvas) {
+	write := func(id string, lines ...[]p3) {
+		for _, l := range lines {
+			if len(l) < 2 {
+				continue
+			}
+			for _, p := range []p3{l[0], l[len(l)-1]} {
+				c.around(p.Plan(), 0.4, m.numbers.level(p[2], 10), lettering{style: ink("P-TEXT", "thin").of(id), height: 1.8, mask: true})
+			}
+		}
+	}
+	for _, b := range m.g.Site.Banks {
+		if shown(b.State) && b.Height != nil {
+			write(b.ID, b.Top, b.Foot)
+		}
+	}
+	for _, b := range m.g.Site.Barriers {
+		if shown(b.State) && len(b.Foot) > 0 {
+			write(b.ID, b.Line, b.Foot)
+		}
+	}
+}
+
+func nearestOn(l line, at p2) (p2, float64) {
+	best, distance := l[0], math.Inf(1)
+	for i := 1; i < len(l); i++ {
+		if on, away := (ring{l[i-1], l[i]}).Nearest(at); away < distance {
+			best, distance = on, away
+		}
+	}
+	return best, distance
 }
 
 func (m *Model) barrierName(c *Canvas, b *geometry.Barrier, style Style) {

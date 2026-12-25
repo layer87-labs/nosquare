@@ -2596,7 +2596,7 @@
   "boundary": {"area": {"determined": true, "provenance": "survey", "sigma": 1.48, "value": 561.65}, "determined": true, "perimeter": 95385.1, "points": ["p-stone-4", "p-stone-3", "p-stone-2", "p-stone-1"], "provenance": "survey", "ring": [[-4006.7, -11888.4, -640], [17205.7, -11496.3, -720], [17210.6, 14784.3, -230], [-3993.6, 14795.9, -180]], "sigma": 43.6},
   "crossings": [
    {"at": [11591, 8708.7], "clearance": 18.9, "depths": [750, 800], "segments": ["g-control-gate", "g-rain-2"]},
-   {"at": [11518.8, -628.4], "clearance": 106.4, "depths": [404.6, 600], "segments": ["g-irrigation-main", "g-rain-1"]},
+   {"at": [11518.8, -628.4], "clearance": null, "depths": [null, 600], "segments": ["g-irrigation-main", "g-rain-1"]},
    {"at": [12409.4, 6286.9], "clearance": null, "depths": [null, 823.8], "segments": ["g-power-garage", "g-rain-2"]},
    {"at": [11591, 8708.7], "clearance": 58.9, "depths": [710, 800], "segments": ["g-power-gate", "g-rain-2"]},
    {"at": [12738.7, -678.7], "clearance": 321.4, "depths": [600, 895.4], "segments": ["g-pump-supply", "g-rain-2"]},
@@ -2929,7 +2929,7 @@
   "trenches": [
    {
     "determined": true,
-    "ground": [{"depth": 450, "depth_provenance": "survey", "depth_sigma": 30, "point": "p-water-out", "sigma": 33.5, "terrain": -205.5}, {"depth": 450, "depth_provenance": "survey", "depth_sigma": 30, "point": "p-water-1", "sigma": 33.4, "terrain": -210.3}, {"depth": 450, "depth_provenance": "survey", "depth_sigma": 30, "point": "p-water-2", "sigma": 39.1, "terrain": -336.6}],
+    "ground": [{"depth": 450, "depth_provenance": "survey", "depth_sigma": 30, "point": "p-water-out", "sigma": 33.5, "terrain": -205.5}, {"depth": 450, "depth_provenance": "survey", "depth_sigma": 30, "point": "p-water-1", "sigma": 33.4, "step_after": true, "terrain": -210.3}, {"depth": 450, "depth_provenance": "survey", "depth_sigma": 30, "point": "p-water-2", "sigma": 39.1, "terrain": -336.6}],
     "id": "e-trench-water",
     "length": 8323.5,
     "line": [[10910, 4710, -205.5], [11498.5, 4300.5, -210.3], [11529.9, -3306, -336.6]],
@@ -5316,9 +5316,9 @@
      "ground": [
       null,
       {"depth": 30, "depth_provenance": "survey", "depth_sigma": 10, "point": "p-dock", "sigma": 36, "terrain": -299.7},
-      {"depth": 30, "depth_provenance": "survey", "depth_sigma": 10, "point": "p-lawn-4", "sigma": 37.3, "terrain": -300},
+      {"depth": 30, "depth_provenance": "survey", "depth_sigma": 10, "point": "p-lawn-4", "sigma": 37.3, "step_after": true, "terrain": -300},
       {"depth": 30, "depth_provenance": "survey", "depth_sigma": 10, "point": "p-lawn-3", "sigma": 35.4, "terrain": -330},
-      {"depth": 30, "depth_provenance": "survey", "depth_sigma": 10, "point": "p-lawn-2", "sigma": 39.9, "terrain": -600},
+      {"depth": 30, "depth_provenance": "survey", "depth_sigma": 10, "point": "p-lawn-2", "sigma": 39.9, "step_after": true, "terrain": -600},
       {"depth": 30, "depth_provenance": "survey", "depth_sigma": 10, "point": "p-lawn-1", "sigma": 41.9, "terrain": -560},
       {"depth": 30, "depth_provenance": "survey", "depth_sigma": 10, "point": "p-dock", "sigma": 36, "terrain": -299.7},
       null
@@ -6660,7 +6660,14 @@
     {
      "determined": true,
      "from": "n-irrigation-valve/out",
-     "ground": [null, null, {"depth": 450, "depth_provenance": "survey", "depth_sigma": 30, "point": "p-water-out", "sigma": 33.5, "terrain": -205.5}, {"depth": 450, "depth_provenance": "survey", "depth_sigma": 30, "point": "p-water-1", "sigma": 33.4, "terrain": -210.3}, {"depth": 380, "depth_provenance": "survey", "depth_sigma": 20, "point": "p-water-2", "sigma": 39.1, "terrain": -336.6}, null],
+     "ground": [
+      null,
+      null,
+      {"depth": 450, "depth_provenance": "survey", "depth_sigma": 30, "point": "p-water-out", "sigma": 33.5, "terrain": -205.5},
+      {"depth": 450, "depth_provenance": "survey", "depth_sigma": 30, "point": "p-water-1", "sigma": 33.4, "step_after": true, "terrain": -210.3},
+      {"depth": 380, "depth_provenance": "survey", "depth_sigma": 20, "point": "p-water-2", "sigma": 39.1, "terrain": -336.6},
+      null
+     ],
      "id": "g-irrigation-main",
      "length": 10237.4,
      "length_outside": 8815,
@@ -9330,7 +9337,7 @@
     {
      "determined": true,
      "from": "n-sprinkler-ne/out",
-     "ground": [null, {"depth": 250, "depth_provenance": "survey", "depth_sigma": 30, "point": "p-lawn-3", "sigma": 35.4, "terrain": -330}, {"depth": 250, "depth_provenance": "survey", "depth_sigma": 30, "point": "p-lawn-4", "sigma": 37.3, "terrain": -300}, null],
+     "ground": [null, {"depth": 250, "depth_provenance": "survey", "depth_sigma": 30, "point": "p-lawn-3", "sigma": 35.4, "step_after": true, "terrain": -330}, {"depth": 250, "depth_provenance": "survey", "depth_sigma": 30, "point": "p-lawn-4", "sigma": 37.3, "terrain": -300}, null],
      "id": "g-zone-north-2",
      "length": 13964.8,
      "length_outside": 13964.8,
@@ -11238,7 +11245,7 @@
   "site:water": {"category": "element", "color": "#5b9ecb", "group": "site", "ifc": "IfcGeographicElement", "layer": "core:element", "names": {"de": "Teich oder Pool", "en": "Pond or pool"}, "registered": true, "symbol": "site:water"}
  },
  "units": {"angle": "deg", "area": "m2", "length": "mm", "volume": "m3"},
- "version": "1.7",
+ "version": "1.8",
  "walls": [
   {
    "build_up": "b-outer",
