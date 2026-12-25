@@ -259,7 +259,16 @@ func drawAbove(sides []survey.RoofSide) *solarDrawing {
 	if len(sides) < 2 {
 		return nil // nothing to choose between
 	}
-	low, high := [2]float64{math.Inf(1), math.Inf(1)}, [2]float64{math.Inf(-1), math.Inf(-1)}
+	d, _, _ := drawSides(sides)
+	return d
+}
+
+// drawSides also says which part of the plan it shows.
+func drawSides(sides []survey.RoofSide) (d *solarDrawing, low, high [2]float64) {
+	if len(sides) == 0 {
+		return nil, low, high
+	}
+	low, high = [2]float64{math.Inf(1), math.Inf(1)}, [2]float64{math.Inf(-1), math.Inf(-1)}
 	for _, s := range sides {
 		for _, p := range s.Ring {
 			for n := range 2 {
@@ -268,7 +277,7 @@ func drawAbove(sides []survey.RoofSide) *solarDrawing {
 		}
 	}
 	size := math.Max(high[0]-low[0], high[1]-low[1])
-	d := &solarDrawing{Box: fmt.Sprintf("%.0f %.0f %.0f %.0f", -size/50, -size/50, high[0]-low[0]+size/25, high[1]-low[1]+size/25)}
+	d = &solarDrawing{Box: fmt.Sprintf("%.0f %.0f %.0f %.0f", -size/50, -size/50, high[0]-low[0]+size/25, high[1]-low[1]+size/25)}
 	for _, s := range sides {
 		ring := make([][2]float64, len(s.Ring))
 		var middle [2]float64
@@ -280,7 +289,7 @@ func drawAbove(sides []survey.RoofSide) *solarDrawing {
 		d.Paths = append(d.Paths, solarPath{"side", outline(ring)})
 		d.Labels = append(d.Labels, solarLabel{middle[0], middle[1], size / 16, strconv.Itoa(s.Number), ""})
 	}
-	return d
+	return d, low, high
 }
 
 func (s *Server) solarPage(w http.ResponseWriter, r *http.Request, c *call) error {

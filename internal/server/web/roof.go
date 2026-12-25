@@ -51,6 +51,7 @@ type roofData struct {
 	Facts   []roofFact
 	Notices []string
 	Sloping string
+	Windows []windowRow
 }
 
 type roofOption struct {
@@ -219,6 +220,9 @@ func (s *Server) showRoof(w http.ResponseWriter, c *call, b store.Building, page
 	default:
 		d.Step = "measures"
 		d.measures(page, c.language)
+	}
+	if d.Step == "show" || d.Step == "other" {
+		d.Windows = windowRows(page.Windows.Windows, c.language)
 	}
 	s.render(w, c, status, "roof", "roof.title", d)
 	return nil

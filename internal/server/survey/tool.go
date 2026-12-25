@@ -213,6 +213,10 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 		return j.layersPage(ctx, now)
 	case ToolLayersForm:
 		return j.layersWrite(ctx, now)
+	case ToolRoofWindows:
+		return answeredWithin(j.windowsNow(now), visibleJSON, planBytes)
+	case ToolRoofWindow:
+		return j.windowWrite(ctx, now)
 	}
 	return nil, fault.New(fault.Usage, "", "unknown tool")
 }

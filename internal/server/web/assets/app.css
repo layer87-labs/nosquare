@@ -382,6 +382,7 @@ td.num { text-align: right; white-space: nowrap; }
 .roofside text.letter { fill: var(--fg); font-weight: 600; }
 table.shade { width: 100%; max-width: 480px; }
 .roofside path.edge { fill: none; stroke: var(--fg); stroke-width: 2; }
+.roofside path.start { fill: var(--accent); stroke: none; }
 .shade th { text-align: right; }
 .shade th:first-child { text-align: left; }
 .roofside path.out { fill: none; stroke: var(--muted); stroke-dasharray: 4 3; }

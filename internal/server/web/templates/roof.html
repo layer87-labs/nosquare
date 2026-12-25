@@ -2,6 +2,9 @@
 {{define "source"}}{{$f := index . 0}}{{$v := index . 1}}<label>{{$v.T "roof.source"}} <select name="{{$f.Source}}"{{if $f.Required}} required{{end}}><option value="">{{$v.T "roof.source_choose"}}</option>{{range $f.Sources}}<option value="{{.Value}}"{{if .Chosen}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>{{end}}
 {{define "number"}}<label>{{with .Mark}}<b>{{.}}</b> {{end}}{{.Label}}, {{.Unit}} <input name="{{.Name}}" value="{{.Value}}" inputmode="decimal"{{if eq .Unit "cm"}} pattern="[0-9]+([.,][0-9]+)?"{{end}} maxlength="10"{{if .Required}} required{{end}} autocomplete="off"></label>{{end}}
 {{define "measure"}}{{$f := index . 0}}<div class="measure"><div class="filter lengths">{{template "number" $f}}{{template "source" .}}</div>{{with $f.Hint}}<p class="hint">{{.}}</p>{{end}}</div>{{end}}
+{{define "windows"}}{{$b := .Data.Building}}{{$address := print "/buildings/" $b.ID "/roof/window"}}{{if or .Data.Windows (and $b.CanWrite .Data.Page.Windows.Places)}}<section class="card" id="windows"><h2>{{.T "roofwindow.title"}}</h2>
+{{with .Data.Windows}}<ul class="rows">{{range .}}<li><div class="grow"><strong>{{.Name}}</strong>{{with .Where}} <span class="muted">{{.}}</span>{{end}}{{with .Size}}<p>{{.}}</p>{{end}}{{with .At}}<p class="muted small">{{.}}</p>{{end}}{{with .Problem}}<p class="notice">{{.}}</p>{{end}}</div>{{if $b.CanWrite}}<a class="btn" href="{{$address}}?window={{.ID}}">{{$.T "roof.change"}}</a>{{end}}</li>{{end}}</ul>{{else}}<p class="muted">{{.T "roofwindow.none"}}</p>{{end}}
+{{if and $b.CanWrite .Data.Page.Windows.Places}}<p><a class="btn" href="{{$address}}">{{.T "roofwindow.add"}}</a></p>{{end}}</section>{{end}}{{end}}
 {{define "main"}}{{$b := .Data.Building}}{{$d := .Data}}{{$address := print "/buildings/" $b.ID "/roof"}}<div class="column wide pile">
 <div class="head"><div><h1>{{.T "roof.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a></p></div></div>
 {{if $d.Saved}}<p class="muted">{{.T "planning.saved"}} {{.T "planning.back"}} <a href="/buildings/{{$b.ID}}#versions">{{.T "planning.versions"}}</a></p>{{end}}
@@ -10,12 +13,14 @@
 {{if $b.CanWrite}}{{if or (eq $d.Page.Obstacle "rooms") (eq $d.Page.Obstacle "height")}}<p><a class="btn primary" href="/buildings/{{$b.ID}}/rooms/new">{{.T "rooms.title"}}</a></p>{{else}}<p class="muted small">{{.T "roof.elsewhere"}} <a href="/buildings/{{$b.ID}}/new">{{.T "upload.version"}}</a></p>{{end}}{{end}}</section>
 {{else if eq $d.Step "other"}}<section class="card"><h2>{{$d.Name}}</h2><p>{{.T "roof.other"}}</p>
 <div class="pair"><a class="btn primary" href="/buildings/{{$b.ID}}/solar">{{.T "solar.open"}}</a><a class="btn" href="/buildings/{{$b.ID}}/view#sel={{$d.Page.Roof.ID}}" data-tab>{{.T "planning.show_3d"}}</a><a class="btn" href="{{$address}}/layers">{{.T "layers.title"}}</a></div></section>
+{{template "windows" .}}
 {{else if eq $d.Step "show"}}<section class="card"><h2>{{$d.Name}}</h2>
 {{range $d.Notices}}<p class="notice">{{.}}</p>{{end}}
 {{with $d.Sloping}}<p>{{.}}</p>{{end}}
 <dl class="roof-facts">{{range $d.Facts}}<div><dt>{{.Name}}</dt><dd>{{.Value}}{{with .Source}} <small>{{.}}</small>{{end}}</dd></div>{{end}}</dl>
 {{with $d.Page.Roof.FromName}}<p class="muted small">{{$.T "roof.from_floor" "storey" .}}</p>{{end}}
 <div class="pair"><a class="btn primary" href="/buildings/{{$b.ID}}/solar">{{.T "solar.open"}}</a><a class="btn" href="/buildings/{{$b.ID}}/view#sel={{$d.Page.Roof.ID}}" data-tab>{{.T "planning.show_3d"}}</a><a class="btn" href="{{$address}}/layers">{{.T "layers.title"}}</a>{{if $b.CanWrite}}<a class="btn" href="{{$address}}?change=1">{{.T "roof.change"}}</a>{{end}}</div></section>
+{{template "windows" .}}
 <p class="muted small">{{.T "roof.note"}}{{if $b.CanWrite}} {{.T "roof.windows"}}{{end}}</p>
 {{else if eq $d.Step "choose"}}<section class="card"><form method="get" action="{{$address}}" class="stack">
 {{if $d.Page.Roof}}<input type="hidden" name="change" value="1">{{end}}

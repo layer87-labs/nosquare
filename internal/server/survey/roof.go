@@ -108,6 +108,7 @@ type RoofPage struct {
 	Openings [][2]P2      `json:"openings,omitempty"`
 	Basis    string       `json:"basis,omitempty"` // provenance of length and width of the house
 	Roof     *PresentRoof `json:"roof,omitempty"`
+	Windows  RoofWindows  `json:"windows"`
 }
 
 // P2 is a place on the plan in mm.
@@ -1123,6 +1124,7 @@ func (j *job) roofPage(now *state) (*Result, error) {
 			}
 		}
 	}
+	base.page.Windows = j.windowsNow(now)
 	return answeredWithin(base.page, visibleJSON, planBytes)
 }
 
