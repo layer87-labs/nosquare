@@ -49,6 +49,16 @@ describe('the ground', () => {
     expect(closest(model, s, [500, 0])!.depth).toBeNull();
     expect(closest(model, s, [-100, 0])!.depth).toBe(600);
     expect(closest(model, s, [1100, 0])!.depth).toBe(600);
+    expect(depthRange(s.ground!)).toMatchObject({ min: 600, max: 600, gaps: true });
+    expect(depthRange([b, a].map((g) => ({ ...g, step_after: undefined })) as never)).toMatchObject({ gaps: false });
+  });
+  it('says that a wall lies between the place and a line', () => {
+    const ground = [{ point: 'a', terrain: 0, depth: 600, sigma: 30 }, { point: 'b', terrain: 0, depth: 600, sigma: 30 }];
+    const s = { ...line('g-power-garage'), polyline: [[0, 0, -600], [3000, 0, -600]], ground } as Segment;
+    const wall = { id: 'e-w', type: 'site:garden_wall', state: 'existing', closed: false, line: [[0, 400, 0], [3000, 400, 0]] };
+    const behind = (y: number, change = {}) => closest(new Model({ ...model.geo, site: { ...model.geo.site!, barriers: [{ ...wall, ...change } as never], banks: [] } }), s, [1500, y])!.behindStep ?? false;
+    expect([behind(900), behind(300), behind(900, { state: 'planned' }), behind(900, { props: { 'site.level': true } }), behind(900, { type: 'site:fence' })]).toEqual([true, false, false, false, false]);
+    expect(behind(900, { type: 'site:fence', foot: [[0, 500, 0], [3000, 500, 0]] })).toBe(true);
   });
   it('takes over the weaker source, the state and an uncertain place', () => {
     const ground = [{ point: 'a', terrain: 0, depth: 750, sigma: 30, depth_provenance: 'survey' }, { point: 'b', terrain: 0, depth: 750, sigma: 30, depth_provenance: 'assumed' }];
