@@ -4,7 +4,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ## Unreleased
 
-- There is no migration. 0.12 cannot open a building in which something is recorded between the beams of a floor or ceiling, or in which insulation below a ceiling or on top of a floor is planned. See [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback) before you go back.
+- There is no migration. When something is recorded between the beams of a floor or ceiling, or insulation is planned below a ceiling or on top of a floor, 0.12 cannot show or change that building any more. See [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback) before you go back.
 
 ### Features
 
@@ -21,7 +21,9 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - When one of several measurements is wrong, nosquare says "most likely this one" only when it is sure enough. In random test houses that is now right in 9 of 10 cases. Before, it said so every time and was right in little more than half of them.
 - When the parts of a wall (corner, edge of the door, other edge, corner) cannot be told apart, the check, the measuring sheet and the AI ask for the whole wall: "measure this wall again, all parts", with the room and the two corner numbers.
 - "One end was held at the next point, such as the other edge of a door" is now one of the usual mistakes the program looks for.
-- An entry on the to-do list stays tied to its contradiction when another value of it is to be repeated first.
+- An entry on the to-do list made from a contradiction between measurements no longer counts as cleared because the check names the same values in another order, or because one of them was measured again with the same result. When a value was corrected and still does not fit, the check reports a new contradiction, as before.
+- A value that the measuring sheet asks for again is now recorded when the result is the same as before. Until now nothing was written down, and the next sheet asked in the same way.
+- When the measuring sheet asks for a whole wall again, there is a field for every part of it, also when it asks for many other values.
 - Insulation between rafters or beams is no longer computed where something lies between them already, or where it is thicker than they are high. The page says which of the two it is, and `write_heat` says it in its answer.
 - Rafters, beams and battens that are wider than the distance from one to the next are refused. Where files have them, the heat loss names this as the reason why there is no U-value.
 - Insulating the top ceiling names doors and the last step to the loft, and says when a height is that of the lowest place below a slope.
