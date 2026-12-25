@@ -13,10 +13,18 @@ Say each finding in the user's language.
 | `plan_deviation` | plan and house differ | mention it, no action |
 | `wall_thickness_deviation`, `wall_thickness_not_as_told` | a wall was measured at one end only, the other is drawn or stated differently | ask for the thickness at the other end |
 
-A finding that lists several values means: one of them is wrong and nothing tells which. Say it like that, do not pick one.
+A finding that lists several values means: one of them is wrong. The message says how much is known. Pass it on like that
+and do not pick a value yourself:
+
+- "repeat this one first": the first one listed is most likely the wrong one. Ask for it alone, the others only if the
+  same value comes out again.
+- "measure this wall again, all parts": nothing tells which part of the chain is wrong (corner, edge of the door, other
+  edge, corner). Name the room and the two corners and ask for every part in one go.
+- "start with this one": nothing tells which one is wrong. Say that it is only a place to start.
+- "one end was held at the next point": ask from where to where the tape was held. Do not work out the value yourself.
 
 With one redundant measurement an error is detected but not located: all sides and diagonals of that room are listed.
-Ask for them again, starting with the one the person trusts least, or compare each with the plan and with the opposite
+Ask for them again, starting where the message says or with the one the person trusts least, or compare each with the plan and with the opposite
 wall. `nosquare plan --missing-only` prints the requests on page 1. A value that differs from the old one supersedes it.
 The same value again changes nothing and confirms it. No findings after a new import means it is resolved.
 

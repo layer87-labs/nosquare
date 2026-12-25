@@ -97,7 +97,8 @@ func (w *work) surface(room *building.Room, part string, cuts []plane.Shape) *Su
 	for _, l := range spec.Layers {
 		target := room.ID + "/" + part + "/" + l.ID
 		result.Layers = append(result.Layers, SurfaceLayer{
-			l.ID, l.Function, l.Material, l.State.Or(), orUnknown(w.dims.get(target, "thickness")), w.dims.get(target, "drop"),
+			ID: l.ID, Function: l.Function, Material: l.Material, State: l.State.Or(), Thickness: orUnknown(w.dims.get(target, "thickness")), Drop: w.dims.get(target, "drop"),
+			Between: l.Between, Width: w.dims.get(target, "width"), Spacing: w.dims.get(target, "spacing"),
 		})
 	}
 	result.Assumptions = w.assumptions(room, part)

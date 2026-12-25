@@ -184,11 +184,12 @@ func (j *job) list(ctx context.Context, now *state) (*Result, error) {
 	slices.Sort(a.People)
 	offer := *now.b
 	offer.Entries = nil
+	take := todo.Taker(now.b, now.found)
 	for _, f := range now.found {
 		if !isOpen(f) || len(offer.Entries) == offeredEntries {
 			continue
 		}
-		if e, err := todo.Take(now.b, now.found, f.ID, t.Language); err == nil { // else it is on the list
+		if e, err := take(f.ID, t.Language); err == nil { // else it is on the list
 			offer.Entries = append(offer.Entries, e)
 		}
 	}
@@ -308,7 +309,7 @@ func (j *job) newEntries(ctx context.Context, now *state, args EntryArgs) (*Resu
 			if err != nil {
 				return nil, err
 			}
-			if slices.ContainsFunc(entries, func(e building.Entry) bool { return e.Finding == n.Finding }) {
+			if slices.ContainsFunc(entries, func(e building.Entry) bool { return e.Finding == taken.Finding }) {
 				return nil, fault.New(fault.Exists, n.Finding, "is already on the list")
 			}
 			was.Entry = taken
@@ -352,6 +353,11 @@ func (j *job) written(now *state, was todo.Item, args EntryArgs) (building.Entry
 	set(&e.Who, args.Who)
 	set(&e.Due, args.Due)
 	if set(&e.Place, args.Place) && e.Place != "" {
+		if room, part, _ := strings.Cut(e.Place, "/"); part != "" { // the floor or ceiling as heat_loss names it lies in the room
+			if _, _, surface := now.surfaceOf(room, part); surface != nil {
+				e.Place = room
+			}
+		}
 		if _, category := now.b.Kind(e.Place); category == "" {
 			if _, room, err := placeOf(now.b, "", e.Place); err == nil {
 				e.Place = room

@@ -94,7 +94,7 @@ Rules for the AI:
 
 **How the AI asks** (always concrete, at most three items at once):
 - Missing: "Room B can still shift. The diagonal B1 to B3 (M31) helps most."
-- Contradiction: "The chain on wall A2–A3 gives 2874, the overall length 2860. 14 mm difference. Most likely M22 (corner to window edge). Please repeat M22 and M18."
+- Contradiction: "The chain on wall A2–A3 gives 2874, the overall length 2860. 14 mm difference. Nothing tells which part is wrong. Please measure this wall again, all parts." Only when the tool says "most likely this one": "Most likely M22 (corner to window edge). Please start with M22."
 - Real deviation: "The floor in the chamber lies 100 mm above the hall; two routes agree within 3 mm. Is there a step? Then I record it as confirmed."
 
 ## 8. How redundancy finds errors, and the limits
@@ -110,7 +110,30 @@ Rules for the AI:
 | Plan against measurement | more than 30 mm difference | note "plan deviates", not an error |
 | Conspicuous | step above 10 mm, wall more than 10 mm per metre out of plumb, angle more than 2° off 90° | finding to confirm, not an error |
 
-Values that explain a disagreement equally well are reported as one group ("one of these three"), not as a ranking: with a single check in a room the measurements cannot tell them apart. So that nobody has to repeat all of them, the tool says which one to repeat first. That is a guess from two things: whether a usual slip explains the value (two digits swapped, 630 for 603; a metre too many or too few or the first digit lost; ten centimetres; metres for centimetres), and whether the room has square corners without it, as most rooms do. When a slip explains it, the text says "it would fit if it were 6030 mm". A guess changes no value, and a value that was measured again with the same result is not asked for first again. In 2000 random rooms of four walls and two diagonals with one wrong value, one in five rooms not square, the wrong one was among several suspects in 1199 and named first in 95 % of them; with no room square in 86 % (`go test ./internal/synth -run First -v`). In whole houses the guess is weaker: of 711 wrong values with several suspects in random houses, 60 % were named first (houses 0 to 59 of the benchmark, 12 wrong values each, `normal` and `full` survey, empty and lived-in). Values that follow each other along a wall, from the corner to the door and on, explain a mistake almost equally well. How much the measurements really scatter, and how straight the walls really are, is estimated from the survey itself before anything is called wrong. Plan values and assumptions give way to measurements and never accuse one. Without redundancy (sides only) no error can be noticed at all.
+Values that explain a disagreement equally well are reported as one group ("one of these three"), not as a ranking: with a single check in a room the measurements cannot tell them apart. So that nobody has to repeat all of them, the tool says where to start. That is a guess from two things: whether a usual slip explains the value (two digits swapped, 630 for 603; a metre too many or too few or the first digit lost; ten centimetres; metres for centimetres; one end held at the neighbouring point, such as the other edge of a door), and whether the room has square corners without it, as most rooms do. A guess changes no value, and a value that was measured again with the same result is not asked for first again.
+
+The words follow how sure the guess is:
+
+| The tool says | When |
+|---|---|
+| "most likely this one: start here", with "it would fit if it were 6030 mm" where a slip explains it | the guess gives this value a chance of at least 80 % |
+| "measure this wall again, all parts", with the room and its two corner numbers | no value is that likely, but the parts along one wall (corner, edge of the door, other edge, corner) together are. They explain a mistake almost equally well |
+| "start with this one", and that nothing tells which one is wrong | neither |
+
+How often that is right, in random surveys with one wrong value each, counted where several suspects explain it:
+
+| | Rooms, one in five not square | Rooms, none square | Whole houses |
+|---|---|---|---|
+| Cases with several suspects | 1821 | 1808 | 1636 |
+| The value named first is the wrong one | 96 % | 85 % | 64 % |
+| The chance the guess gives it, on average | 92 % | 86 % | 65 % |
+| "Most likely this one": how often said, how often right | 1571, 99 % | 1312, 94 % | 578, 90 % |
+| "This wall again": how often said, how often the wrong value is on it | – | – | 888, 97 % (3.5 values on average) |
+| "Start with this one": how often said, how often right | 250, 76 % | 496, 62 % | 170, 45 % |
+
+`go run ./internal/cmd/benchmark -repeat -houses 100 -first-seed 20000` repeats the table (rooms of four walls and two diagonals; houses with `normal` and `full` survey, empty and lived-in, 15 wrong values each; use `GOMAXPROCS=1` for one core). The guess was tuned on seeds from 10000 to 10059. It is weakest with small mistakes in a house: there "most likely this one" is right in 74 %. One in five wrong values of the benchmark is held at a neighbouring point, exactly as the guess assumes; how often people really do that is not known. Two wrong values that affect each other are not counted here.
+
+How much the measurements really scatter, and how straight the walls really are, is estimated from the survey itself before anything is called wrong. Plan values and assumptions give way to measurements and never accuse one. Without redundancy (sides only) no error can be noticed at all.
 
 Limits the sheet states openly: a room without a diagonal is not determined. A room that hangs on the rest by a single wall thickness can rotate about that place; the software then asks for a second linking measurement. Nothing is guessed behind built-in furniture.
 

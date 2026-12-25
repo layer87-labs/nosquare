@@ -178,7 +178,7 @@ func TestMeasuresAreChecked(t *testing.T) {
 func TestWhatToHaveChecked(t *testing.T) {
 	for kind, wants := range map[string][]string{
 		InsideWall: {"wooden beams", "Tight layers", "Damp"}, OnRoof: {"chimneys and flue pipes", "Air in the roof", "Listed building"}, TopCeiling: {"chimneys and flue pipes"},
-		OutsideWall: {"Fire", "Boundary"}, CellarCeiling: {"pipes"}, NewWindows: {"Mould"},
+		OutsideWall: {"Fire", "Boundary"}, CellarCeiling: {"pipes", "Wooden beams", "Sound"}, CeilingBelow: {"Damp in the ceiling", "Sound"}, FloorOnTop: {"Damp in the floor", "Load", "Sound"}, NewWindows: {"Mould"},
 	} {
 		text := strings.Join(dangers(kind, "en"), "\n")
 		wants = append(wants, "hazardous substances", "This is not everything.")
@@ -332,5 +332,47 @@ func TestNothingKnownIsNotZero(t *testing.T) {
 	data, err := canon.JSON(e.Plan)
 	if text := strings.Join(strings.Fields(string(data)), ""); err != nil || strings.Contains(text, `{"high":0,"low":0}`) || !strings.Contains(text, `"not_computed":`) {
 		t.Errorf("%v %s", err, data)
+	}
+}
+
+// Insulation between rafters needs room between them. The roof of the example is filled, and air between its battens is no such
+// room.
+func TestRoomBetweenTheRafters(t *testing.T) {
+	text := func(s string) *string { return &s }
+	for name, x := range map[string]struct {
+		between *string
+		thick   float64
+		want    string
+		says    string
+	}{
+		"filled":          {text("wood fibre"), 100, "Something lies between the rafters already", ""},
+		"empty":           {text("air"), 140, "", "Between the rafters there is room for 14 cm. Nothing grows."},
+		"nobody knows":    {nil, 100, "", "Between the rafters there is room for 14 cm. Nothing grows."},
+		"nearly fits":     {text("air"), 145, "", "Between the rafters there is room for 14 cm, and the insulation is 14.5 cm thick. Measure again whether it fits."},
+		"empty, too high": {text("air"), 200, "Between the rafters there is room for 14 cm. The insulation is thicker.", ""},
+	} {
+		e, _ := planned(t, "terraced-house", func(g *geometry.Geometry, _ *Envelope, h *building.Heat) {
+			for _, roof := range g.Roofs {
+				for i := range roof.Planes {
+					layers := slices.Clone(roof.Planes[i].Layers)
+					for k := range layers {
+						if layers[k].Function == "rafters" {
+							layers[k].Between = x.between
+						}
+					}
+					roof.Planes[i].Layers = layers
+				}
+			}
+			m := insulation(OnRoof, x.thick, 0.035, "e-roof/street")
+			m.Rafters = &building.Rafters{Share: 0.12, Conductivity: 0.13}
+			h.Measures = []building.Measure{m}
+		})
+		o := e.Plan.Measures[0]
+		if got := strings.Join(o.Unfit, " "); (o.Area == 0) != (x.want != "") || !strings.Contains(got, x.want) || x.want == "" && got != "" {
+			t.Errorf("%s: %g m², %q", name, o.Area, got)
+		}
+		if got := strings.Join(o.Changes, "\n"); got != x.says {
+			t.Errorf("%s: %s", name, got)
+		}
 	}
 }

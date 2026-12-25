@@ -37,27 +37,27 @@ type Filter struct {
 // Of returns the entries with their state today, by number. findings are those of check for the same building.
 func Of(b *building.Building, g *geometry.Result, findings []check.Finding, filter Filter, lang string) []Item {
 	p := places(g)
-	open := map[string]bool{}
-	for _, f := range findings {
-		if f.Status == check.Open {
-			open[f.ID] = true
-		}
-	}
+	tie := check.Ties(b, findings)
 	result := []Item{}
 	for _, e := range b.Entries {
 		item := Item{Entry: e, Number: e.Number(), Now: e.State}
+		open := false
+		if e.Finding != "" {
+			i := tie(e.Finding)
+			open = i >= 0 && findings[i].Status == check.Open
+		}
 		// a dropped entry stays dropped, with a word about it; else the measurements decide
 		switch {
 		case e.Finding == "":
 		case e.State == "dropped":
-			if item.Reported = open[e.Finding]; item.Reported {
+			if item.Reported = open; item.Reported {
 				item.Note = i18n.T(lang, "the check still reports it")
 			}
-		case open[e.Finding] && e.State == "cleared" && check.IsOpenQuestion(e.Finding):
+		case open && e.State == "cleared" && check.IsOpenQuestion(e.Finding):
 			// whoever answers a question of a drawing settles it; the check only repeats it
-		case open[e.Finding] && e.State == "cleared":
+		case open && e.State == "cleared":
 			item.Now, item.Note = "open", i18n.T(lang, "the check still reports it")
-		case !open[e.Finding] && e.State == "open" && !e.Reopened:
+		case !open && e.State == "open" && !e.Reopened:
 			item.Now, item.Note = "cleared", i18n.T(lang, "the check no longer reports it")
 		}
 		item.Room, item.Storey = p.room[e.Place], p.storey[e.Place]
@@ -74,14 +74,30 @@ func Of(b *building.Building, g *geometry.Result, findings []check.Finding, filt
 
 // Take makes an entry of a finding, in the words of the finding. It stays tied to it.
 func Take(b *building.Building, findings []check.Finding, id, lang string) (building.Entry, error) {
-	i := slices.IndexFunc(findings, func(f check.Finding) bool { return f.ID == id })
-	if i < 0 {
-		return building.Entry{}, fault.New(fault.Ref, id, "no such finding; nosquare check lists them")
+	return Taker(b, findings)(id, lang)
+}
+
+// Taker is Take for several findings of one state.
+func Taker(b *building.Building, findings []check.Finding) func(id, lang string) (building.Entry, error) {
+	tie, listed := check.Ties(b, findings), map[int]bool{}
+	for _, e := range b.Entries {
+		if e.Finding != "" {
+			listed[tie(e.Finding)] = true
+		}
 	}
-	if slices.ContainsFunc(b.Entries, func(e building.Entry) bool { return e.Finding == id }) {
-		return building.Entry{}, fault.New(fault.Exists, id, "is already on the list")
+	return func(id, lang string) (building.Entry, error) {
+		i := tie(id)
+		if i < 0 {
+			return building.Entry{}, fault.New(fault.Ref, id, "no such finding; nosquare check lists them")
+		}
+		if listed[i] {
+			return building.Entry{}, fault.New(fault.Exists, id, "is already on the list")
+		}
+		return written(b, findings[i].In(lang)), nil
 	}
-	f := findings[i].In(lang)
+}
+
+func written(b *building.Building, f check.Finding) building.Entry {
 	e := building.Entry{Kind: "question", Text: f.Message, State: "open", Finding: f.ID}
 	if f.Class == check.Contradiction {
 		e.Kind = "contradiction"
@@ -92,7 +108,7 @@ func Take(b *building.Building, findings []check.Finding, id, lang string) (buil
 			break
 		}
 	}
-	return e, nil
+	return e
 }
 
 // KindName and StateName are the words of the list.

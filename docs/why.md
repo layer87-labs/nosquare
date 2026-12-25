@@ -16,7 +16,7 @@ That is why most buildings are meant to be made this way: through [MCP](https://
 
 A language model that calculates a wall is guessing, and a guess looks just like a result. So the AI talks and types, and the program computes. The same input gives the same result, byte for byte.
 
-The program also checks. When two values contradict each other, it says so and names the one it suspects. A value far from the expected one is held back until somebody confirms it, whoever sent it.
+The program also checks. When two values contradict each other, it says so and names the one it suspects, or the wall to measure again when nothing tells which value is wrong. A value far from the expected one is held back until somebody confirms it, whoever sent it.
 
 ## There is no chat, and that is on purpose
 
