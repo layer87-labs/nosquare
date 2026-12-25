@@ -332,7 +332,7 @@ A version that is not named here needs nothing, neither for the upgrade nor for 
 
 **From 0.11 to 0.12:** there is no migration. One computation may now take 288 MB instead of 224 MB, so that entering a plan into a building as large as the office example (118 rooms) no longer fails for lack of memory. The server therefore needs a limit of 640 MB instead of 512 MB. What you have to do depends on how you run it:
 
-- **Compose file:** changing the version in `NOSQUARE_IMAGE` is not enough, because your own `compose.yaml` still has the old limit. Take the new file, or set `mem_limit` and `memswap_limit` of the service `nosquare` to `640m`, or set `NOSQUARE_DERIVE_MEMORY_BYTES=234881024` in `.env` to keep things as they were.
+- **Compose file:** changing the version of the image in `.env` is not enough, because your own `compose.yaml` still has the old limit. Take the new file, or set `mem_limit` and `memswap_limit` of the service `nosquare` to `640m`, or set `NOSQUARE_DERIVE_MEMORY_BYTES=234881024` in `.env` to keep things as they were.
 - **Chart without `resources` in your values:** nothing to do. The new chart sets the limit; the node needs room for it, and the request stays at 192 MB.
 - **A limit of your own** (`resources` in the values of the chart, a quota, another way to run the container): raise it to 640 MB, or by 64 MB for each worker when you run more than two, or set `NOSQUARE_DERIVE_MEMORY_BYTES` to 234881024.
 - **`NOSQUARE_DERIVE_MEMORY_BYTES` set to 301989888**, as this page advised for large buildings: that is the default now. Remove the setting or leave it, and check that the container has 640 MB.

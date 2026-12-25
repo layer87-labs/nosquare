@@ -14,6 +14,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - The card of such a line in the 3D view says that its length is not known, instead of showing the known part as the whole. Sums with such a line in them say "at least".
 - When nobody has measured how high one of two storeys lies, the window of a stair no longer cuts a hole of any size into the wall above. That wall stays closed, and `check` says that the window goes on there and nobody knows how far.
 - On the page **Heat loss**, a side of the house can have walls with a U-value and walls without one. The page of that side now says for how many square metres the U-value is missing and why, for example because the layers of a wall do not add up to its thickness. Until now only the overview said so.
+- When you cut the house open in the 3D view, the cut through a roof with a roof window no longer has narrow slots that show what lies behind it.
 - `nosquare plot add steps` refuses a second flight of steps on points that have steps already, as "Ground outside" does. Until now both were counted.
 
 ## 0.11.0 — 2026-12-25
