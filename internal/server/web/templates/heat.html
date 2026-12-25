@@ -74,7 +74,7 @@
 {{if .Data.Kept}}<section class="card" id="kept"><h2>{{.T "heat.plan"}}</h2>{{if .Data.Plan.Before.Known}}{{template "compared" (.With .Data.Plan.Compared)}}{{else}}<p>{{.T "heat.plan_open"}}</p>{{end}}{{if .Data.Plan.Open}}<ul class="plain">{{range .Data.Plan.Open}}<li>{{.}}</li>{{end}}</ul>{{end}}
 {{with .Data.Plan.Before}}{{if and .Known .Without}}<p>{{$.T "heat.plan_without" "n" ($.Area .Without 0) "all" ($.Area .Area 0)}}</p>{{end}}{{end}}
 {{if .Data.Compared}}<table class="compare"><thead><tr><th>{{.T "heat.part"}}</th><th>{{.T "heat.before"}}</th><th>{{.T "heat.after"}}</th></tr></thead><tbody>{{range .Data.Compared}}<tr><td>{{.Name}}</td>{{if .Saved}}<td class="num" colspan="2">{{.Saved}}</td>{{else}}<td class="num">{{.Before}}</td><td class="num">{{.After}}</td>{{end}}</tr>{{end}}</tbody></table>{{end}}
-{{range .Data.Kept}}<details class="choice"{{if .Twice}} open{{end}}><summary>{{.Name}} · {{.Size}}</summary><div class="more stack">{{if .Twice}}<div class="notice stack">{{range .Twice}}<p>{{.Text}}</p>{{end}}{{template "dropmeasure" ($.With .)}}</div>{{end}}{{template "measured" ($.With .)}}
+{{range .Data.Kept}}<details class="choice"{{if .Twice}} open{{end}}><summary>{{.Name}} · {{.Size}}</summary><div class="more stack">{{if .Twice}}<div class="stack">{{range .Twice}}<p>{{.Text}}</p>{{end}}{{template "dropmeasure" ($.With .)}}</div>{{end}}{{template "measured" ($.With .)}}
 {{if not .Twice}}{{template "dropmeasure" ($.With .)}}{{end}}</div></details>{{end}}
 <p class="muted small">{{.T "heat.alone"}} {{.Data.Unchecked}}</p><p class="muted small">{{.Data.Note}}</p></section>
 {{else if .Data.Counted}}<p class="muted">{{.T "heat.plan_about"}}</p>{{end}}{{end}}

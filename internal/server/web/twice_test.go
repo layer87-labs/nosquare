@@ -33,7 +33,7 @@ func TestAMeasureThatIsBuilt(t *testing.T) {
 	}
 	const (
 		remark = "The heat loss still has a measure whose insulation counts in addition to what is built now."
-		line   = "Insulate the roof, 6 cm: this insulation counts in addition to what is built. Wood fibre, 6 cm, is built there already. If it is the same work, remove the measure."
+		line   = "Insulate the roof, 6 cm: this insulation counts in addition to what is built. Wood fibre, 6 cm, is built there already. That is right when more is added to it. If it is the same work, remove the measure."
 		plan   = "The planned layers of the roof are not counted here."
 	)
 	if a := store("keep"); strings.Contains(a.Body, remark) {

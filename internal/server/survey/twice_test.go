@@ -89,8 +89,8 @@ func TestAPlannedRoofThatIsAMeasureToo(t *testing.T) {
 		"without a plan":   {files, `{"roof":"e-roof","work":"outside","layers":` + asJSON(t, planned) + `}`},
 	} {
 		for lang, want := range map[string]string{
-			"en": "Insulate the roof, 10 cm: this insulation counts in addition to what is built. Wood fibre, 10 cm, is built there already. If it is the same work, remove the measure. (write_heat, drop: measure-1)",
-			"de": "Dach dämmen, 10 cm: Diese Dämmung zählt zusätzlich zu dem, was eingebaut ist. Dort ist schon eingebaut: Holzfaser, 10 cm. Ist es dieselbe Arbeit, nimm die Maßnahme weg. (write_heat, drop: measure-1)",
+			"en": "Insulate the roof, 10 cm: this insulation counts in addition to what is built. Wood fibre, 10 cm, is built there already. That is right when more is added to it. If it is the same work, remove the measure. (write_heat, drop: measure-1)",
+			"de": "Dach dämmen, 10 cm: Diese Dämmung zählt zusätzlich zu dem, was eingebaut ist. Dort ist schon eingebaut: Holzfaser, 10 cm. Kommt noch etwas dazu, stimmt das so. Ist es dieselbe Arbeit, nimm die Maßnahme weg. (write_heat, drop: measure-1)",
 		} {
 			answer, r := asked(t, p, x.files, Tool{Name: ToolEdit, Language: lang, Args: []byte(`{"operations":[{"op":"roof_layers","roof_layers":` + x.edit + `}]}`), Confirmed: true})
 			if text := remarksOf(answer); strings.Count(text, want) != 1 {

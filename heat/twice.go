@@ -128,7 +128,7 @@ func (v *valuer) twice(m *building.Measure, on []*Part) (list []Twice) {
 			name = i18n.T(v.lang, "Insulation")
 		}
 		cm := func(mm float64) string { return decimal(strconv.FormatFloat(math.Round(mm)/10, 'f', -1, 64), v.lang) }
-		x.Text = i18n.T(v.lang, "%s, %s cm: this insulation counts in addition to what is built. %s, %s cm, is built there already. If it is the same work, remove the measure.",
+		x.Text = i18n.T(v.lang, "%s, %s cm: this insulation counts in addition to what is built. %s, %s cm, is built there already. That is right when more is added to it. If it is the same work, remove the measure.",
 			MeasureText(m.Kind, v.lang), cm(m.Thickness), name, cm(x.layers[0].Thickness))
 	}
 	return list
