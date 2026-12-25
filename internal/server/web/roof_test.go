@@ -36,7 +36,7 @@ func TestRoofByHand(t *testing.T) {
 	if page := ada.get(home); !strings.Contains(page.Body, `href="`+path+`"`) {
 		t.Error("the building does not lead to the roof")
 	}
-	if page := ada.get(path); strings.Count(page.Body, `name="shape"`) != 2 || strings.Contains(page.Body, `name="shape" value="gable" required checked`) {
+	if page := ada.get(path); strings.Count(page.Body, `name="shape"`) != 3 || strings.Contains(page.Body, `name="shape" value="gable" required checked`) {
 		t.Error("the first step does not ask for the shape, or answers itself")
 	}
 	form := path + "?shape=gable&heights=outside"
@@ -180,6 +180,59 @@ func TestRoofFromFilesStays(t *testing.T) {
 
 // A roof with a thickness that somebody measured to the millimetre can be saved again as it is, and a mistake in the
 // first step is named.
+// Two numbers are enough for a flat roof, and what is not known is called so.
+func TestFlatRoofByHand(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	home := ada.post("/buildings/new/empty", "name", "Mill house", "storeys", "1").Location
+	ada.post(home+"/rooms/new", "storey", "s-ground", "name", "Hall", "width", "1000", "depth", "800", "height", "250", "outer", "30")
+	path := home + "/roof"
+	form := ada.get(path + "?shape=flat&heights=inside")
+	if form.Status != http.StatusOK || !strings.Contains(form.Body, `name="side" value="" required checked`) || !strings.Contains(form.Body, "Fall, %") ||
+		strings.Contains(form.Body, `name="pitch"`) || strings.Contains(form.Body, `name="ridge"`) || strings.Contains(form.Body, `name="sides"`) {
+		t.Fatalf("%d %s", form.Status, form.Body)
+	}
+	send := func(more ...string) answer {
+		return ada.post(path, append([]string{"head", hiddenField(t, ada.get(path+"?change=1&shape=flat&heights=inside"), "head"), "shape", "flat", "heights", "inside", "over", "s-ground", "eaves", "250", "eaves_from", "survey"}, more...)...)
+	}
+	for want, more := range map[string][]string{
+		"that the roof falls to": {"fall", "2", "fall_from", "plan"},
+		"a shed roof":            {"fall", "20", "fall_from", "plan", "side", "A"},
+		"say for every measure":  {"fall", "2", "side", "A"},
+	} {
+		if a := send(more...); a.Status != http.StatusUnprocessableEntity || !strings.Contains(a.Body, want) || !strings.Contains(a.Body, `name="fall" value="`+more[1]+`"`) {
+			t.Errorf("%s: %d", want, a.Status)
+		}
+	}
+	if a := send(); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	page := ada.get(path)
+	for _, want := range []string{"<h2>Flat roof</h2>", "Roof height</dt><dd>250 cm <small>measured", "Fall</dt><dd>not known <small>the model is level", "Overhang</dt><dd>not known"} {
+		if !strings.Contains(page.Body, want) {
+			t.Errorf("the page does not say %q", want)
+		}
+	}
+	if strings.Contains(page.Body, "Falls to") || strings.Contains(page.Body, "Pitch") || strings.Contains(page.Body, `class="notice"`) {
+		t.Errorf("the page says too much: %s", page.Body)
+	}
+	if solar := ada.get(home + "/solar"); !strings.Contains(solar.Body, "m² · fall not known") || strings.Contains(solar.Body, "0°") {
+		t.Errorf("the page for panels gives the roof a pitch that nobody knows: %s", solar.Body)
+	}
+	if a := send("fall", "1.5", "fall_from", "survey", "side", "B"); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	if page := ada.get(path); !strings.Contains(page.Body, "Falls to</dt><dd>B") || !strings.Contains(page.Body, "Fall</dt><dd>1.5 % <small>measured") {
+		t.Errorf("%s", page.Body)
+	}
+	if change := ada.get(path + "?change=1"); !strings.Contains(change.Body, `name="fall" value="1.5"`) || !strings.Contains(change.Body, `name="side" value="B" required checked`) {
+		t.Errorf("the form is not filled in: %s", change.Body)
+	}
+	if solar := ada.get(home + "/solar"); !strings.Contains(solar.Body, `value="e-roof 1"`) {
+		t.Error("no roof to lay panels on")
+	}
+}
+
 func TestRoofTakesMillimetresAndNamesMistakes(t *testing.T) {
 	i := start(t)
 	i.publish()

@@ -749,3 +749,31 @@ func TestLengthsOfWhatIsThereAndOfWaysNobodyHasDrawn(t *testing.T) {
 		}
 	}
 }
+
+// A flat roof is drawn level when nobody knows its fall, and the sheet says so.
+func TestAnUnknownFallIsSaid(t *testing.T) {
+	const want = "the fall is not known, so the roof is drawn level."
+	g := load(t, "detached-house")
+	for _, unknown := range []bool{false, true} {
+		g.Roofs[0].FallUnknown = unknown
+		for _, kind := range []string{"section", "elevation"} {
+			if notes := notesOf(t, g, Request{Types: []string{kind}, Scale: 50}); strings.Contains(notes, want) != unknown {
+				t.Errorf("%s, %v: %s", kind, unknown, notes)
+			}
+		}
+	}
+}
+
+// The height of a line counts from the edge of a window as from a corner, so also in the storeys above and below.
+func TestALineFromTheEdgeOfAWindowIsNamedAboveAndBelow(t *testing.T) {
+	for height, room := range map[float64]string{-1500: "r-parlour", 3500: "r-studio", 1000: ""} {
+		for _, edge := range [][2]string{{"p-bedroom-1-j1", "p-bedroom-1-j2"}, {"p-bedroom-1", "p-bedroom-2"}} {
+			m := seenAt(t, "terraced-house", "r-bedroom", edge, height, 300)
+			for _, other := range []string{"r-parlour", "r-studio"} {
+				if got := slices.Equal(m.FoundIn(other), []int{1}); got != (other == room) {
+					t.Errorf("%v from %s, %s: %v", height, edge[0], other, m.FoundIn(other))
+				}
+			}
+		}
+	}
+}

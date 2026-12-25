@@ -187,6 +187,8 @@ export interface Roof extends Status {
     total?: Quantity;
     total_source?: string;
   }[];
+  /** Since 1.8: nobody knows the fall of this flat roof, so it is level here. */
+  fall_unknown?: boolean;
   /** Since 1.1: upright faces between a plane and a lower one beside it. */
   cheeks?: Solid[];
   props: Props;

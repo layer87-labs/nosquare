@@ -60,6 +60,15 @@ describe.each([['terraced-house', 's-attic'], ['terraced-house', 's-upper'], ['d
       expect(total, g.id).toBeGreaterThanOrEqual(flat - 1);
     }
   });
+  it('says of which lines nobody knows the length', () => {
+    const open = segments.filter((g) => !model.lengthKnown(g));
+    expect(open.length).toBeGreaterThan(0);
+    for (const g of segments) {
+      expect(known.lengthKnown(before.get(g.id)!), g.id).toBe(true);
+      expect(sharesOf(model, g).some((s) => s.open), g.id).toBe(open.includes(g));
+      if (model.levelsOf(g).every((l) => l !== level)) expect(open, g.id).not.toContain(g);
+    }
+  });
   it('draws no way up that nobody has measured', () => {
     const tubes = buildParts(model).filter((p) => p.role === 'tube' && !p.outside);
     const shown = new Set(tubes.map((p) => p.entity.id));

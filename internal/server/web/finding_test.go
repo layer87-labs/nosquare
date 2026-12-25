@@ -21,6 +21,7 @@ func TestAFindingSaysWhatMeetsAndWhere(t *testing.T) {
 	}{
 		{"planned_crosses_line", "g-old", nil, "Cable to Wallbox crosses the line Kitchen. Look for it before you drill or dig.", "s-ground|1000|0"},
 		{"planned_near_line", "g-old", &near, "Cable to Wallbox comes within 40 mm of the line Kitchen.", "s-ground|1000|0"},
+		{"planned_may_meet", "g-old", nil, "Cable to Wallbox may meet the line Kitchen. One of the two leads to or past a storey whose height nobody knows. Look for it before you drill, or measure how high that storey lies.", "s-ground|1000|0"},
 		{"planned_under_tree", "e-tree", nil, "Cable to Wallbox passes under the crown of a tree (Oak).", "|2000|500"},
 		{"a_new_rule", "g-old", nil, "Cable to Wallbox: something is odd", "s-ground|1000|0"},
 	} {

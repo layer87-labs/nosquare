@@ -3,8 +3,10 @@ package geometry_test
 import (
 	"math"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/layer87-labs/nosquare/check"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/houses"
 )
@@ -179,6 +181,56 @@ func TestFloating(t *testing.T) {
 		"n-gutter-south-end": "", "n-cistern": ""} {
 		if got := f.Of(id); got != want {
 			t.Errorf("%s counts from %q, want %q", id, got, want)
+		}
+	}
+}
+
+// How far a window reaches into the wall above is not known when one of the two storeys has no height.
+func TestAWindowOverTwoStoreysLeavesTheWallAboveClosed(t *testing.T) {
+	const window, above = "op-stair-window", "w-landing-out-1"
+	hole := func(x *geometry.Wall) bool {
+		return slices.Contains(x.Openings, window) || slices.ContainsFunc(x.Solids, func(s geometry.Solid) bool { return s.Role == "below_opening" || s.Role == "above_opening" })
+	}
+	said := func(r *geometry.Result) (n int) {
+		for _, s := range r.Report.Skipped {
+			if s.Rule == "opening_goes_on" && s.ID == window && slices.Equal(s.Objects, []string{window, above}) {
+				n++
+			}
+		}
+		return n
+	}
+	wall := func(r *geometry.Result) *geometry.Wall {
+		return houses.By(t, r.Geometry.Walls, func(x *geometry.Wall) string { return x.ID }, above)
+	}
+	opening := func(r *geometry.Result) *geometry.Opening {
+		return houses.By(t, r.Geometry.Openings, func(x *geometry.Opening) string { return x.ID }, window)
+	}
+	_, known := houses.Example(t, "detached-house").Derive()
+	if !hole(wall(known)) || said(known) != 0 || !slices.Equal(opening(known).Storeys, []string{"s-ground", "s-upper"}) {
+		t.Errorf("with all heights: %+v, said %d times", opening(known).Storeys, said(known))
+	}
+	for _, storey := range []string{"s-ground", "s-upper"} {
+		h := houses.WithoutHeight(t, "detached-house", "s-upper")
+		if storey == "s-ground" { // heights count from upstairs instead
+			h.Edit("model/building.yaml", `storey: "s-ground"}`, `storey: "s-upper"}`)
+		}
+		b, r := h.Derive()
+		if v := houses.By(t, r.Geometry.Storeys, func(s *geometry.Storey) string { return s.ID }, storey).Elevation.Value; v != nil {
+			t.Fatalf("%s lies at %g", storey, *v)
+		}
+		if hole(wall(r)) || said(r) != 1 || len(opening(r).Storeys) != 0 || opening(r).Wall != "w-hall-out-1" {
+			t.Errorf("without the height of %s: hole %v, said %d times, %+v", storey, hole(wall(r)), said(r), opening(r).Storeys)
+		}
+		findings, err := check.Run(t.Context(), b, r, r.Geometry.InputHash)
+		if err != nil || !slices.ContainsFunc(findings, func(f check.Finding) bool {
+			return f.Rule == "opening_goes_on" && strings.Contains(f.Message, "nobody knows how far")
+		}) {
+			t.Errorf("check does not say it: %v", err)
+		}
+		if slices.ContainsFunc(findings, func(f check.Finding) bool {
+			return f.Rule == "opening_above_ceiling" && slices.Contains(f.Objects, window)
+		}) {
+			t.Error("check says that nobody has said where it goes on")
 		}
 	}
 }

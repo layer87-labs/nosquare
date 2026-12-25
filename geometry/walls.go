@@ -452,6 +452,10 @@ func (w *work) wall(s *building.Storey, shape *wallShape, junctions []plane.Shap
 		w.out.Openings = append(w.out.Openings, opening)
 		result.Openings = append(result.Openings, o.ID)
 		for _, upper := range o.Continues {
+			if !w.reaches(s.ID, upper) {
+				w.skip(o.ID, "opening_goes_on", o.ID, upper)
+				continue
+			}
 			w.spans[upper] = append(w.spans[upper], h)
 		}
 	}

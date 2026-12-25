@@ -249,6 +249,11 @@ func (c *Change) Element(kind, name string, points []string, closed bool, state 
 	if least := map[string]int{"outline": 3, "line": 2, "at": 1}[shape]; len(ids) < least || shape == "at" && len(ids) > 1 {
 		return "", fault.New(fault.Usage, kind, "needs %d points", least)
 	}
+	if "site:"+kind == geometry.StepsType {
+		if err := c.stepsAt(ids); err != nil {
+			return "", err
+		}
+	}
 	if name == "" {
 		name = kind
 	} else if len([]rune(name)) > maxName {

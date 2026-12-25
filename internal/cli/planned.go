@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"flag"
 	"fmt"
@@ -37,7 +38,7 @@ func plannedListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string)
 			if r.Known {
 				length = fmt.Sprintf("%.2f m", r.Metres)
 			}
-			text := fmt.Sprintf("%s  %s %s  %s → %s  %s", r.ID, r.Kind, r.Size, r.From, r.To, length)
+			text := fmt.Sprintf("%s  %s %s  %s → %s  %s", r.ID, r.Kind, cmp.Or(r.Size, r.Given), r.From, r.To, length)
 			if r.Remark != "" {
 				text += " (" + r.Remark + ")"
 			}
@@ -82,7 +83,11 @@ func plannedListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string)
 		if len(list.Roofs) > 0 {
 			lines = append(lines, "", a.t("Roof planes for panels:"))
 			for _, s := range list.Roofs {
-				lines = append(lines, fmt.Sprintf("  %d. %s / %s  %s, %.1f m², %.1f°", s.Number, s.Roof, s.Plane, s.Name, s.Area, s.Pitch))
+				pitch := fmt.Sprintf("%.1f°", s.Pitch)
+				if s.FallUnknown {
+					pitch = a.t("fall not known")
+				}
+				lines = append(lines, fmt.Sprintf("  %d. %s / %s  %s, %.1f m², %s", s.Number, s.Roof, s.Plane, s.Name, s.Area, pitch))
 			}
 		}
 		if len(list.Sides) > 0 {

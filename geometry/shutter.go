@@ -18,6 +18,11 @@ const (
 	ShutterSideKey   = "core.shutter_side"
 	ShutterStateKey  = "core.shutter_state"
 
+	// What somebody knows about the motor and its cable, in their words. Nothing is computed from it or checked.
+	ShutterMotorKey     = "core.shutter_motor"
+	ShutterCableKey     = "core.shutter_cable"
+	ShutterMotorFromKey = "core.shutter_motor_from" // where both come from
+
 	// ShutterMotorType is the motor of a shutter as a device; ShutterMotorOf is its property with the id of the window.
 	ShutterMotorType = "elec:shutter_motor"
 	ShutterMotorOf   = "elec.shutter"

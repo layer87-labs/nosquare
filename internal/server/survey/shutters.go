@@ -5,6 +5,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/canon"
@@ -55,6 +56,10 @@ type ShutterWindow struct {
 	Extremes map[string]*Extreme `json:"extremes,omitempty"`
 	Motor    string              `json:"motor,omitempty"` // device id
 	Planned  bool                `json:"motor_planned,omitempty"`
+	// What somebody knows about the motor and its cable, as it was entered, and from where.
+	MotorData string `json:"motor_data,omitempty"`
+	CableData string `json:"cable_data,omitempty"`
+	DataFrom  string `json:"motor_data_from,omitempty"`
 }
 
 // Extreme is the smallest and the largest of the widths or heights outside, in mm, and where each comes from.
@@ -98,6 +103,9 @@ func (j *job) windows(now *state) []ShutterWindow {
 	all := []ShutterWindow{}
 	add := func(w ShutterWindow, props map[string]any) {
 		w.Recorded = props[geometry.ShutterKey] != nil
+		w.MotorData = property.Said(props[geometry.ShutterMotorKey])
+		w.CableData = property.Said(props[geometry.ShutterCableKey])
+		w.DataFrom, _ = props[geometry.ShutterMotorFromKey].(string)
 		if w.Shutter = shutters[w.ID]; w.Shutter != nil {
 			w.Sources = map[string]string{}
 			for param, o := range w.Shutter.Rows {
@@ -192,7 +200,7 @@ func (j *job) shutters(now *state) (*Result, error) {
 	all := j.windows(now)
 	a := ShuttersAnswer{Count: len(all), Windows: all, Notice: i18n.T(j.Input.Tool.Language, ShutterNotice)}
 	a.Choices, a.Names = map[string][]Choice{}, map[string]string{}
-	for _, key := range []string{geometry.ShutterKey, geometry.ShutterBoxKey, geometry.ShutterAccessKey, geometry.ShutterDriveKey, geometry.ShutterSideKey, geometry.ShutterStateKey} {
+	for _, key := range []string{geometry.ShutterKey, geometry.ShutterBoxKey, geometry.ShutterAccessKey, geometry.ShutterDriveKey, geometry.ShutterSideKey, geometry.ShutterStateKey, geometry.ShutterMotorFromKey} {
 		if p, ok := now.b.Registry.Property(key); ok {
 			for _, c := range p.Choices {
 				a.Choices[key] = append(a.Choices[key], Choice{Type: c.Value, Name: cmp.Or(c.Names[i18n.Language(j.Input.Tool.Language)], c.Names["en"])})
@@ -234,20 +242,26 @@ func (j *job) shutterPage(now *state, offset int) (*Result, error) {
 // measure that is left out stays as it is.
 type ShutterArgs struct {
 	Opening  string             `json:"opening"`
-	Also     []string           `json:"also,omitempty"` // windows that get what was answered; what is empty stays there as it is, and side and measures are not copied
+	Also     []string           `json:"also,omitempty"` // windows that get what was answered; what is empty stays there as it is, and side, motor, cable and measures are not copied
 	Kind     string             `json:"kind"`
 	State    string             `json:"state,omitempty"`
 	Box      string             `json:"box,omitempty"`
 	Access   string             `json:"access,omitempty"`
 	Drive    string             `json:"drive,omitempty"`
 	Side     string             `json:"side,omitempty"`
+	Motor    string             `json:"motor,omitempty"`    // what is known of the motor, as it stands on it
+	Cable    string             `json:"cable,omitempty"`    // the same of its cable
+	From     string             `json:"from,omitempty"`     // where both come from
 	Measures map[string]float64 `json:"measures,omitempty"` // mm
 	Source   string             `json:"source,omitempty"`   // of the measures
 	Forget   []string           `json:"forget,omitempty"`   // measures that were wrong: nobody knows them any more
 	All      bool               `json:"all,omitempty"`      // the form showed all measures, not only those this shutter needs
 }
 
-const mostWindows = 200
+const (
+	mostWindows = 200
+	mostLetters = 200 // of what is known of a motor or a cable
+)
 
 // how sure a measure is by where it comes from, in mm
 var shutterSigma = map[string]float64{"survey": 3, "plan": 10, "statement": statedSigma, "assumption": 50}
@@ -266,6 +280,21 @@ func (j *job) shutter(ctx context.Context, now *state) (*Result, error) {
 	} else if (&geometry.Shutter{Kind: args.Kind}).HasLeaves() {
 		args.Box, args.Access = "", ""
 	}
+	there, _ := now.b.Props(args.Opening)
+	for _, x := range []struct {
+		key  string
+		text *string
+	}{{geometry.ShutterMotorKey, &args.Motor}, {geometry.ShutterCableKey, &args.Cable}} {
+		*x.text = oneLine(property.Said(*x.text))
+		if before := property.Said(there[x.key]); *x.text == oneLine(before) {
+			*x.text = before // entered another way, where a text may be longer
+		} else if n := utf8.RuneCountInString(*x.text); n > mostLetters {
+			return nil, fault.New(fault.Limit, x.key, "%s: the text has %d letters, at most %d fit", property.Label(now.b.Registry, x.key, i18n.Language(t.Language)), n, mostLetters)
+		}
+	}
+	if args.Motor == "" && args.Cable == "" {
+		args.From = ""
+	}
 	known := map[string]bool{}
 	for _, w := range j.windows(now) {
 		known[w.ID] = true
@@ -277,7 +306,9 @@ func (j *job) shutter(ctx context.Context, now *state) (*Result, error) {
 	gone := map[string]bool{geometry.ShutterBoxKey: true, geometry.ShutterAccessKey: true}
 	switch {
 	case args.Kind == "none":
-		gone[geometry.ShutterStateKey], gone[geometry.ShutterDriveKey] = true, true
+		for _, key := range []string{geometry.ShutterStateKey, geometry.ShutterDriveKey, geometry.ShutterMotorKey, geometry.ShutterCableKey, geometry.ShutterMotorFromKey} {
+			gone[key] = true
+		}
 	case !(&geometry.Shutter{Kind: args.Kind}).HasLeaves():
 		clear(gone)
 	}
@@ -289,8 +320,11 @@ func (j *job) shutter(ctx context.Context, now *state) (*Result, error) {
 		props, _ := now.b.Props(id)
 		values := []struct{ key, text string }{{geometry.ShutterKey, args.Kind}, {geometry.ShutterStateKey, args.State}, {geometry.ShutterBoxKey, args.Box},
 			{geometry.ShutterAccessKey, args.Access}, {geometry.ShutterDriveKey, args.Drive}}
+		own := []struct{ key, text string }{{geometry.ShutterMotorKey, args.Motor}, {geometry.ShutterCableKey, args.Cable}, {geometry.ShutterMotorFromKey, args.From}}
 		if i == 0 {
-			values = append(values, struct{ key, text string }{geometry.ShutterSideKey, args.Side})
+			values = append(append(values, own...), struct{ key, text string }{geometry.ShutterSideKey, args.Side})
+		} else if args.Kind == "none" { // there is nothing left that has a motor
+			values = append(values, own...)
 		}
 		for _, v := range values {
 			if v.text == "" && (props[v.key] == nil || i > 0 && !gone[v.key]) {

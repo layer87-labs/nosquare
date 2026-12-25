@@ -16,6 +16,7 @@ The contract between the core and every view (viewer, drawings, exports). The au
 
 - a shutter or blind at an opening or a roof window
 - a roof with the layers of its planes, or one given by its underside (`corners`)
+- a flat roof whose fall nobody knows (`fall_unknown`); its planes are level in the file, which says nothing about the real one
 - on the plot: a bank, a wall with a `foot`, an area with a `fall`, steps outside, an inspection shaft, or a height of the ground measured at a corner of the house (`terrain.at_house`) or on the boundary between two corners (`boundary.edge`)
 - a line, a trench, a found line or a device outside whose depth is unknown up to the next point (`step_after`), that lies below a planned surface (`planned`), or a drain with a fall (`fall_after`)
 

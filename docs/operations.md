@@ -163,7 +163,7 @@ Limits of one instance. All of them are whole numbers above 0; `NOSQUARE_LIMIT_B
 | `NOSQUARE_LIMIT_OBJECTS`, `NOSQUARE_LIMIT_OBSERVATIONS`, `NOSQUARE_LIMIT_VALUES`, `NOSQUARE_LIMIT_ROOMS`, `NOSQUARE_LIMIT_CORNERS`, `NOSQUARE_LIMIT_KEYS`, `NOSQUARE_LIMIT_NUMBER`, `NOSQUARE_LIMIT_PROBLEMS` | 60000, 200000, 1000000, 500, 1000, 1000, 10^15, 100 | the content of one building |
 | `NOSQUARE_DERIVE_WORKERS`, `NOSQUARE_DERIVE_QUEUE` | 2, 16 | computations at a time, and accounts that wait for one |
 | `NOSQUARE_DERIVE_TIMEOUT_SECONDS`, `NOSQUARE_DERIVE_WAIT_SECONDS` | 20, 30 | one computation, and the wait before it |
-| `NOSQUARE_DERIVE_MEMORY_BYTES`, `NOSQUARE_DERIVE_RESULT_BYTES` | 224 MB, 32 MB | one computation; about 60 MB of the memory are reserved and never used. For a building as large as the office example (118 rooms) set the memory to 301989888 (288 MB): with the default, entering a plan fails every time there, and a new entry on the to-do list, a distribution board, a found line or a room made by hand in up to half of the tries (`E_DERIVE_MEMORY`). Give the container 60 MB more for each worker. On a slow server a plan entered into such a building can also reach the time limit: it took 28.8 s on a busy machine, so raise `NOSQUARE_DERIVE_TIMEOUT_SECONDS` as well when `E_DERIVE_TIMEOUT` comes |
+| `NOSQUARE_DERIVE_MEMORY_BYTES`, `NOSQUARE_DERIVE_RESULT_BYTES` | 288 MB, 32 MB | one computation; about 60 MB of the memory are reserved and never used. In the test, that was enough for changes of a building as large as the office example (118 rooms). When you raise it, give the container as much more for each worker. On a slow server a plan entered into such a building can reach the time limit: it took 28.8 s on a busy machine, so raise `NOSQUARE_DERIVE_TIMEOUT_SECONDS` as well when `E_DERIVE_TIMEOUT` comes |
 
 ## Probes and resources
 
@@ -173,7 +173,7 @@ Limits of one instance. All of them are whole numbers above 0; `NOSQUARE_LIMIT_B
 | Readiness | `GET :9090/readyz`, needs the database and the schema of this version |
 | Stop | `SIGTERM`; running requests get 20 seconds, so allow the pod 30 |
 
-Measured on 2026-12-23 with a limit of 512 MB without swap and one CPU:
+Measured on 2026-12-23 with a limit of 512 MB without swap and one CPU, when a computation could take 224 MB:
 
 | Situation | Memory of the container |
 |---|---|
@@ -182,7 +182,7 @@ Measured on 2026-12-23 with a limit of 512 MB without swap and one CPU:
 | Attack with the worst buildings we know | 273 MB |
 | 240 uploads held open by one account | 43 MB |
 
-So request 50m CPU and 192 MB, limit memory to 512 MB and set no CPU limit. For more workers add 170 MB each. A small house takes under a second, an office with 118 rooms 2 seconds alone and up to 10 with several at once on one CPU. PostgreSQL ran with 512 MB and used 35 MB. **Heat loss** of such an office takes 6 to 7 seconds of CPU, also when something is saved there. On a slow or busy server saving in very large buildings can reach the time limit; the page says so, nothing is stored, and a higher `NOSQUARE_DERIVE_TIMEOUT_SECONDS` helps.
+So request 50m CPU and 192 MB, limit memory to 640 MB and set no CPU limit. The limit is more than was measured: a computation may fill up to about 240 MB since the default of `NOSQUARE_DERIVE_MEMORY_BYTES` is 288 MB, and entering a plan into the office example took 196 MB. For more workers add 240 MB each. A small house takes under a second, an office with 118 rooms 2 seconds alone and up to 10 with several at once on one CPU. PostgreSQL ran with 512 MB and used 35 MB. **Heat loss** of such an office takes 6 to 7 seconds of CPU, also when something is saved there. On a slow or busy server saving in very large buildings can reach the time limit; the page says so, nothing is stored, and a higher `NOSQUARE_DERIVE_TIMEOUT_SECONDS` helps.
 
 **Known and accepted:** six accounts working together can keep all 16 places for uploads and downloads busy. Others then get `503` and have to try again (10 seconds in the test); the server itself stays up. Disable such accounts under "Administration".
 
@@ -329,6 +329,22 @@ Physical backups with write-ahead logs (CloudNativePG, pgBackRest) work as well;
 **Rollback:** set the old digest again. One release back always works, because migrations of a release keep what the one before needs. There are no migrations backwards; further back means restoring a backup. Results of the computation belong to a version of the core and are computed again on demand.
 
 A version that is not named here needs nothing, neither for the upgrade nor for the way back. Patch releases can come at any time: when a part of the image has a known problem and there is a version without it, a release follows by itself. The image is scanned every day.
+
+**From 0.11 to 0.12:** there is no migration. One computation may now take 288 MB instead of 224 MB, so that entering a plan into a building as large as the office example (118 rooms) no longer fails for lack of memory. The server therefore needs a limit of 640 MB instead of 512 MB. What you have to do depends on how you run it:
+
+- **Compose file:** changing the version of the image in `.env` is not enough, because your own `compose.yaml` still has the old limit. Take the new file, or set `mem_limit` and `memswap_limit` of the service `nosquare` to `640m`, or set `NOSQUARE_DERIVE_MEMORY_BYTES=234881024` in `.env` to keep things as they were.
+- **Chart without `resources` in your values:** nothing to do. The new chart sets the limit; the node needs room for it, and the request stays at 192 MB.
+- **A limit of your own** (`resources` in the values of the chart, a quota, another way to run the container): raise it to 640 MB, or by 64 MB for each worker when you run more than two, or set `NOSQUARE_DERIVE_MEMORY_BYTES` to 234881024.
+- **`NOSQUARE_DERIVE_MEMORY_BYTES` set to 301989888**, as this page advised for large buildings: that is the default now. Remove the setting or leave it, and check that the container has 640 MB.
+- **Another value there:** it stays in force. With less than 288 MB, entering a plan into a very large building can fail.
+
+If the limit stays at 512 MB and the setting does not, two very large buildings at the same time can fill the container. Then the system ends processes in it: only the computation, which is answered with `E_DERIVE_MEMORY`, or, as Kubernetes 1.28 and later do with cgroup v2, all of them together, so that the server restarts and everybody has to try again.
+
+After a rollback to 0.11.0, the higher limit of the container does no harm, and all buildings open. Nothing entered with 0.12.0 is lost:
+
+- **A flat roof made on the page Roof** is there, but that page cannot change it. When nobody knows its fall, 0.11.0 does not say so and shows a slope of 0°.
+- **What was entered about the motor of a shutter and its cable** stays, also when the shutter is changed there. The page of the windows, the plan and the material list do not show it.
+- 0.11.0 names fewer lines that a planned line may meet, and no line of unknown length on the planning page and in the material list. Do not drill by its list.
 
 **From 0.10 to 0.11:** there is no migration. After a rollback to 0.10.0 or 0.10.1, a building in which something was entered under **Heat loss** (`model/heat.yaml`) opens, but cannot be changed there: saving ends with an error. Go back to the newer version, or restore a version of the building from before the first entry about heat. Nothing is lost that way. A building downloaded and uploaded to an older version loses its entries about heat, and the page names the file that was not kept.
 

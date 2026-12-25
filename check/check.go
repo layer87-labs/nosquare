@@ -106,6 +106,7 @@ var rules = map[string]struct {
 	"niche_too_deep":             {Recheck, "the niche is as deep as the wall or deeper"},
 	"niche_overlaps":             {Recheck, "the niche shares its place with an opening or another niche"},
 	"opening_outside_wall":       {Contradiction, "opening reaches beyond its wall"},
+	"opening_goes_on":            {Undetermined, "it goes on in the wall above, but nobody knows how far, because the height of a storey is missing: that wall is shown closed. Measure how high the storeys lie above each other"},
 	"outside_building":           {Contradiction, "lies outside the outline of the building"},
 	"point_not_on_wall":          {Contradiction, "thickness was measured at a point that is not on the wall"},
 	"constraint_malformed":       {Contradiction, "constraint has the wrong number of points"},
@@ -163,7 +164,8 @@ var rules = map[string]struct {
 	"planned_near_line":          {Anomaly, "the planned line comes within %s mm of a line that is there"},
 	"planned_at_opening":         {Anomaly, "the planned line runs through a window, door or passage"},
 	"planned_at_member":          {Anomaly, "the planned line runs through a structural member"},
-	"planned_not_checked":        {Undetermined, "on its way to a storey whose height nobody knows, the planned line was compared with nothing: look for lines, openings and beams there yourself before you drill, or measure how high that storey lies"},
+	"planned_not_checked":        {Undetermined, "on its way to or past a storey whose height nobody knows, the planned line was compared with nothing there: look for lines, openings and beams yourself before you drill, or measure how high that storey lies"},
+	"planned_may_meet":           {Undetermined, "one of the two leads to or past a storey whose height nobody knows, so nobody can say how close the planned line comes to a line that is there: look for it yourself before you drill, or measure how high that storey lies"},
 	"planned_under_tree":         {Anomaly, "the planned line passes %s mm from a tree, under its crown"},
 	"lawn_dry":                   {Anomaly, "%s of %s m² are reached by no sprinkler"},
 	"zone_flow":                  {Anomaly, "the devices behind this valve use %s l/min together, %s l/min arrive"},
@@ -204,6 +206,7 @@ type checker struct {
 	g      *geometry.Geometry
 	rooms  map[string]*geometry.Room
 	points map[string]pointAt // determined ones, on demand
+	levels map[string]int     // of what a line runs between, see levels
 	found  []Finding
 }
 
@@ -438,6 +441,9 @@ func (c *checker) openings() {
 // aboveCeiling finds a wrong height or sill, or an opening of two storeys that was entered in one only.
 func (c *checker) aboveCeiling(o *geometry.Opening) {
 	if !o.Determined || len(o.Storeys) > 1 || o.State == building.Removed {
+		return
+	}
+	if entered := c.b.Opening(o.ID); entered != nil && len(entered.Continues) > 0 { // it goes on, see opening_goes_on
 		return
 	}
 	for i, id := range o.Rooms {

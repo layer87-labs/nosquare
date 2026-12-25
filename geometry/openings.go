@@ -99,9 +99,9 @@ func (w *work) opening(s *building.Storey, shape *wallShape, o *building.Opening
 		}
 		result.Swing = &i
 	}
-	if len(o.Continues) > 0 {
+	if above := slices.DeleteFunc(slices.Clone(o.Continues), func(wall string) bool { return !w.reaches(s.ID, wall) }); len(above) > 0 {
 		result.Walls, result.Storeys = []string{shape.wall.ID}, []string{s.ID}
-		for _, wall := range o.Continues {
+		for _, wall := range above {
 			result.Walls, result.Storeys = append(result.Walls, wall), append(result.Storeys, w.b.Owner(wall))
 		}
 	}
@@ -114,6 +114,12 @@ func (w *work) opening(s *building.Storey, shape *wallShape, o *building.Opening
 			return bottom + head[0] + k*(head[1]-head[0])
 		},
 	}
+}
+
+// reaches reports whether an opening of a storey can be cut into a wall above: only when it is known how high both lie.
+func (w *work) reaches(storey, wall string) bool {
+	upper := w.b.Owner(wall)
+	return upper == storey || w.levelKnown(storey) && w.levelKnown(upper)
 }
 
 func (w *work) quad(o *building.Opening, line [2]Point2, bottom float64, head [2]float64) [4]Point3 {

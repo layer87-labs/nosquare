@@ -233,6 +233,9 @@ func propListCommand(a *app, flags *flag.FlagSet) func(context.Context, []string
 			}
 			for _, key := range keys {
 				e := entry{Target: o.ID, Key: key, Value: o.Props[key]}
+				if text, ok := e.Value.(string); ok && property.Said(text) == "" {
+					e.Value = nil // nobody can read it
+				}
 				_, e.Known = b.Registry.Property(key)
 				line := o.ID + "  " + property.Label(b.Registry, key, a.lang) + ": " + a.value(b.Registry, key, e.Value)
 				if e.Value != nil {

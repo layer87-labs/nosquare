@@ -115,7 +115,7 @@ var DefaultLimits = Limits{
 	Buildings: 10, StoredBytes: 20 << 20, UploadBytes: 2 << 20, UnpackedBytes: 10 << 20, Files: 500,
 	Versions: 500, VersionsPerDay: 200, AutomaticPerDay: 50, Members: 20, InvitationsPerDay: 20, MailsPerDay: 500, MessagesPerDay: 300, MailsPerNetwork: 40,
 	NewAccounts: 100, NewAccountsOwn: 10, NewAccountBytes: 50 << 20, AllBytes: 2 << 30,
-	DeriveWorkers: 2, DeriveQueue: 16, DeriveTimeout: 20 * time.Second, DeriveWait: 30 * time.Second, DeriveMemory: 224 << 20, DeriveResult: 32 << 20,
+	DeriveWorkers: 2, DeriveQueue: 16, DeriveTimeout: 20 * time.Second, DeriveWait: 30 * time.Second, DeriveMemory: 288 << 20, DeriveResult: 32 << 20,
 	Transfers: 16, TransfersOwn: 3, BytesPerSecond: 16 << 10, Stall: 10 * time.Second,
 	RequestsPerMinute: 300, Answers: 200, AnswerBytes: 1 << 20,
 	Objects: 60_000, Values: 1_000_000, Observations: 200_000,

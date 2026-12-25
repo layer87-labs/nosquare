@@ -1553,6 +1553,7 @@
           "type": "string"
         },
         "corners": {"enum": ["inside"], "description": "since 1.8: the heights of the roof were given on its underside; ring then depends on the thickness, and determined and provenance include it. Absent when they were given on the covering"},
+        "fall_unknown": {"type": "boolean", "description": "since 1.8: nobody knows the fall of this flat roof, so its planes are level here"},
         "planes": {
           "type": "array",
           "items": {

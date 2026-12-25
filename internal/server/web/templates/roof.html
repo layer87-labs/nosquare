@@ -1,6 +1,6 @@
 {{define "drawing"}}{{range .Paths}}<path class="{{.Class}}" d="{{.D}}"/>{{end}}{{range .Labels}}<text class="{{.Class}}" x="{{.X}}" y="{{.Y}}" font-size="{{.Size}}">{{.Text}}</text>{{end}}{{end}}
 {{define "source"}}{{$f := index . 0}}{{$v := index . 1}}<label>{{$v.T "roof.source"}} <select name="{{$f.Source}}"{{if $f.Required}} required{{end}}><option value="">{{$v.T "roof.source_choose"}}</option>{{range $f.Sources}}<option value="{{.Value}}"{{if .Chosen}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>{{end}}
-{{define "number"}}<label>{{with .Mark}}<b>{{.}}</b> {{end}}{{.Label}}, {{if .Decimal}}°{{else}}cm{{end}} <input name="{{.Name}}" value="{{.Value}}" {{if .Decimal}}inputmode="decimal"{{else}}inputmode="decimal" pattern="[0-9]+([.,][0-9]+)?"{{end}} maxlength="10"{{if .Required}} required{{end}} autocomplete="off"></label>{{end}}
+{{define "number"}}<label>{{with .Mark}}<b>{{.}}</b> {{end}}{{.Label}}, {{.Unit}} <input name="{{.Name}}" value="{{.Value}}" inputmode="decimal"{{if eq .Unit "cm"}} pattern="[0-9]+([.,][0-9]+)?"{{end}} maxlength="10"{{if .Required}} required{{end}} autocomplete="off"></label>{{end}}
 {{define "measure"}}{{$f := index . 0}}<div class="measure"><div class="filter lengths">{{template "number" $f}}{{template "source" .}}</div>{{with $f.Hint}}<p class="hint">{{.}}</p>{{end}}</div>{{end}}
 {{define "main"}}{{$b := .Data.Building}}{{$d := .Data}}{{$address := print "/buildings/" $b.ID "/roof"}}<div class="column wide pile">
 <div class="head"><div><h1>{{.T "roof.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a></p></div></div>
@@ -28,16 +28,19 @@
 {{else}}<section class="card"><h2>{{$d.Title}}</h2><p><a href="{{$address}}{{$d.Again}}">{{.T "roof.again"}}</a></p>
 {{with $d.Problem}}<div class="notice bad" role="alert"><p>{{.}}</p></div>{{end}}
 <form method="post" action="{{$address}}" class="stack" data-busy="{{.T "todo.saving"}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="shape" value="{{$d.Input.Shape}}"><input type="hidden" name="heights" value="{{$d.Input.Heights}}"><input type="hidden" name="over" value="{{$d.Page.Over}}">
-<fieldset><legend>{{if eq $d.Input.Shape "gable"}}{{.T "roof.which_eaves"}}{{else}}{{.T "roof.which_low"}}{{end}}</legend>
+{{$flat := eq $d.Input.Shape "flat"}}{{if not $flat}}<fieldset><legend>{{if eq $d.Input.Shape "gable"}}{{.T "roof.which_eaves"}}{{else}}{{.T "roof.which_low"}}{{end}}</legend>
 <svg class="section house" viewBox="{{$d.Above.Box}}" role="img" aria-label="{{.T "roof.above"}}">{{template "drawing" $d.Above}}</svg>
-<div class="options">{{range $d.Sides}}<label><input type="radio" name="side" value="{{.Value}}" required{{if .Chosen}} checked{{end}}> <span>{{.Name}}</span></label>{{end}}</div><p class="hint">{{.T "roof.eaves_about"}}{{if $d.Page.Openings}} {{.T "roof.openings"}}{{end}}</p></fieldset>
+<div class="options">{{range $d.Sides}}<label><input type="radio" name="side" value="{{.Value}}" required{{if .Chosen}} checked{{end}}> <span>{{.Name}}</span></label>{{end}}</div><p class="hint">{{.T "roof.eaves_about"}}{{if $d.Page.Openings}} {{.T "roof.openings"}}{{end}}</p></fieldset>{{end}}
 <fieldset class="stack"><legend>{{.T "roof.measures"}}</legend>
-<svg class="section" viewBox="{{$d.Section.Box}}" role="img" aria-label="{{.T "roof.sketch"}}">{{template "drawing" $d.Section}}</svg>
+<svg class="section" viewBox="{{$d.Section.Box}}" role="img" aria-label="{{if $flat}}{{.T "roof.sketch_flat"}}{{else}}{{.T "roof.sketch"}}{{end}}">{{template "drawing" $d.Section}}</svg>
 {{if $d.Storeys}}<label>{{.T "roof.from"}} <select name="from" required><option value="">{{.T "roof.source_choose"}}</option>{{range $d.Storeys}}<option value="{{.Value}}"{{if .Chosen}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>{{else}}<p class="muted">{{.T "roof.from_floor" "storey" $d.Floor}}</p>{{end}}
 {{template "measure" (.With $d.Eaves)}}
-<div class="measure"><div class="filter lengths">{{template "number" (index $d.Second 0)}}{{template "number" (index $d.Second 1)}}{{template "source" (.With (index $d.Second 0))}}</div><p class="hint">{{(index $d.Second 0).Hint}} {{.T "roof.one_of_both"}}</p></div>
+{{if $flat}}{{template "measure" (.With (index $d.Second 0))}}{{else}}<div class="measure"><div class="filter lengths">{{template "number" (index $d.Second 0)}}{{template "number" (index $d.Second 1)}}{{template "source" (.With (index $d.Second 0))}}</div><p class="hint">{{(index $d.Second 0).Hint}} {{.T "roof.one_of_both"}}</p></div>{{end}}
 {{template "measure" (.With $d.Overhang)}}
 <details class="choice"{{if $d.Unfold}} open{{end}}><summary>{{.T "solar.more"}}</summary><div class="stack more">{{range $d.More}}{{template "measure" ($.With .)}}{{end}}</div></details></fieldset>
+{{if $flat}}<fieldset><legend>{{.T "roof.which_falls"}}</legend>
+<svg class="section house" viewBox="{{$d.Above.Box}}" role="img" aria-label="{{.T "roof.above"}}">{{template "drawing" $d.Above}}</svg>
+<div class="options">{{range $d.Sides}}<label><input type="radio" name="side" value="{{.Value}}" required{{if .Chosen}} checked{{end}}> <span>{{.Name}}</span></label>{{end}}</div>{{if $d.Page.Openings}}<p class="hint">{{.T "roof.openings"}}</p>{{end}}</fieldset>{{end}}
 <div class="pair"><button class="btn primary">{{.T "roof.save"}}</button><a class="btn" href="{{if $d.Page.Roof}}{{$address}}{{else}}/buildings/{{$b.ID}}{{end}}">{{.T "upload.cancel"}}</a></div></form></section>
 <p class="muted small">{{.T "roof.note"}}</p>{{end}}
 </div>{{end}}

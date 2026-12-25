@@ -19,8 +19,8 @@ import (
 	"github.com/layer87-labs/nosquare/storage"
 )
 
-// A simple roof typed in by hand: a gable roof with its ridge in the middle, or a shed roof, over a house with four
-// sides. What somebody has given is kept as dimensions of the roof, each with its source, and the corners are computed
+// A simple roof typed in by hand: a gable roof with its ridge in the middle, a shed roof or a flat roof, over a house with
+// four sides. What somebody has given is kept as dimensions of the roof, each with its source, and the corners are computed
 // from it and from the walls. A roof that did not come from here, or that somebody has changed since, is only shown.
 
 const (
@@ -34,30 +34,33 @@ const (
 	roofThickness = 200.0              // what the geometry takes while nobody knows it
 	lowestPitch   = 3.0
 	steepestPitch = 75.0
+	steepestFall  = 10.0 // percent, of a flat roof
 )
 
 // Shapes and ways to measure a height.
 const (
 	RoofGable   = "gable"
 	RoofShed    = "shed"
+	RoofFlat    = "flat"
 	RoofInside  = "inside"  // from the floor to the slope that one sees in the room, at the inner side of the wall
 	RoofOutside = "outside" // to the top of the covering, at the outer side of the wall
 )
 
 // The values of the form.
 const (
-	RoofEaves     = "eaves"
+	RoofEaves     = "eaves" // of a flat roof: its height, at the low side when it falls
 	RoofRidge     = "ridge" // of a shed roof: at the high wall
 	RoofPitch     = "pitch"
+	RoofFall      = "fall" // of a flat roof, in percent
 	RoofOverhang  = "overhang"
-	RoofSides     = "sides" // overhang everywhere but at the eaves
+	RoofSides     = "sides" // overhang everywhere but at the eaves; a flat roof has only the other one, for all sides
 	RoofThickness = "thickness"
 )
 
 // RoofValues are all of them in the order of the form.
-var RoofValues = []string{RoofEaves, RoofRidge, RoofPitch, RoofOverhang, RoofSides, RoofThickness}
+var RoofValues = []string{RoofEaves, RoofRidge, RoofPitch, RoofFall, RoofOverhang, RoofSides, RoofThickness}
 
-var roofLimits = map[string][2]float64{RoofEaves: {0, 30_000}, RoofRidge: {0, 40_000}, RoofPitch: {lowestPitch, steepestPitch},
+var roofLimits = map[string][2]float64{RoofEaves: {0, 30_000}, RoofRidge: {0, 40_000}, RoofPitch: {lowestPitch, steepestPitch}, RoofFall: {0, steepestFall},
 	RoofOverhang: {0, 3000}, RoofSides: {0, 3000}, RoofThickness: {20, 1000}}
 
 // roofParam is the name of a value in the files.
@@ -77,11 +80,11 @@ type RoofArgs struct {
 	Heights string               `json:"heights"`
 	From    string               `json:"from,omitempty"` // the storey from whose floor the heights count; default: the top one
 	Over    string               `json:"over,omitempty"` // the storey whose outline the roof covers; needed when they differ
-	Eaves   string               `json:"eaves"`          // letter of the side with the eaves, or of one of the two
+	Eaves   string               `json:"eaves"`          // letter of the side with the eaves, or of one of the two; of a flat roof the one that it falls to, empty when nobody knows
 	Values  map[string]RoofValue `json:"values"`
 }
 
-// RoofValue is a length in mm, or the pitch in degrees, and where it comes from: survey, plan or assumption.
+// RoofValue is a length in mm, the pitch in degrees or the fall in percent, and where it comes from: survey, plan or assumption.
 type RoofValue struct {
 	Value  float64 `json:"value"`
 	Source string  `json:"source"`
@@ -378,14 +381,14 @@ func outlineBasis(now *state, storey string) observation.Provenance {
 }
 
 func (a *RoofArgs) check() error {
-	if a.Shape != RoofGable && a.Shape != RoofShed {
-		return fault.New(fault.Usage, "shape", "a simple roof is a gable roof or a shed roof")
+	if a.Shape != RoofGable && a.Shape != RoofShed && a.Shape != RoofFlat {
+		return fault.New(fault.Usage, "shape", "a simple roof is a gable roof, a shed roof or a flat roof")
 	}
 	if a.Heights != RoofInside && a.Heights != RoofOutside {
 		return fault.New(fault.Usage, "heights", "say whether the heights were measured inside or outside")
 	}
 	for name := range a.Values {
-		if !slices.Contains(RoofValues, name) {
+		if !slices.Contains(RoofValues, name) || (a.Shape == RoofFlat) != (name == RoofFall) && (name == RoofFall || name == RoofRidge || name == RoofPitch || name == RoofSides) {
 			return fault.New(fault.Usage, "values", "a roof has no such measure")
 		}
 	}
@@ -404,6 +407,8 @@ func (a *RoofArgs) check() error {
 		switch name {
 		case RoofPitch:
 			return fault.New(fault.Usage, name, "the pitch lies between %g and %g degrees", limits[0], limits[1])
+		case RoofFall:
+			return fault.New(fault.Usage, name, "a flat roof falls by at most %g percent; a steeper one is a shed roof", limits[1])
 		case RoofEaves, RoofRidge:
 			return fault.New(fault.Usage, name, "a height lies between 0 and %g m", limits[1]/1000)
 		case RoofThickness:
@@ -414,6 +419,15 @@ func (a *RoofArgs) check() error {
 	_, eaves := a.Values[RoofEaves]
 	_, ridge := a.Values[RoofRidge]
 	_, pitch := a.Values[RoofPitch]
+	if a.Shape == RoofFlat {
+		if !eaves {
+			return fault.New(fault.Usage, "values", "give the height of the roof")
+		}
+		if a.Values[RoofFall].Value > 0 && a.Eaves == "" {
+			return fault.New(fault.Usage, "eaves", "choose the side of the house that the roof falls to")
+		}
+		return nil
+	}
 	if !eaves || !ridge && !pitch {
 		return fault.New(fault.Usage, "values", "give the height at the eaves, and the height of the ridge or the pitch")
 	}
@@ -498,6 +512,9 @@ func doubtOf(source string) float64 {
 // computed is where the corners of the roof are: on the underside or on the covering, as corners says.
 func (b *roofBase) computed(now *state, a *RoofArgs, corners string, thick [2]float64) (*roofPlan, error) {
 	i := -1
+	if a.Shape == RoofFlat && a.Eaves == "" {
+		i = 0 // it is level, as far as anybody knows
+	}
 	if len(a.Eaves) == 1 {
 		for k := range b.sides {
 			if roofLetters[k] == a.Eaves[0] {
@@ -534,7 +551,9 @@ func (b *roofBase) computed(now *state, a *RoofArgs, corners string, thick [2]fl
 	if !(run >= 300) {
 		return nil, fault.New(fault.Usage, "eaves", "the house is too narrow on this side for a roof")
 	}
-	if v, ok := a.Values[RoofPitch]; ok {
+	if a.Shape == RoofFlat {
+		p.slope = value(RoofFall) / 100
+	} else if v, ok := a.Values[RoofPitch]; ok {
 		p.slope = math.Tan(v.Value * math.Pi / 180)
 	} else {
 		p.slope = (value(RoofRidge) - value(RoofEaves)) / run
@@ -556,6 +575,9 @@ func (b *roofBase) computed(now *state, a *RoofArgs, corners string, thick [2]fl
 		at -= thick[0] * slant
 	}
 	over, sides := value(RoofOverhang), value(RoofSides)
+	if a.Shape == RoofFlat {
+		sides = over
+	}
 	corner := func(along, across float64) {
 		rise := across
 		if a.Shape == RoofGable {
@@ -567,7 +589,7 @@ func (b *roofBase) computed(now *state, a *RoofArgs, corners string, thick [2]fl
 	left, right := -sides, p.place.length+sides
 	corner(left, -over)
 	corner(right, -over)
-	if a.Shape == RoofShed {
+	if a.Shape != RoofGable {
 		corner(right, p.place.width+sides)
 		corner(left, p.place.width+sides)
 	} else {
@@ -575,6 +597,9 @@ func (b *roofBase) computed(now *state, a *RoofArgs, corners string, thick [2]fl
 		corner(left, p.place.width/2)
 		corner(right, p.place.width+over)
 		corner(left, p.place.width+over)
+	}
+	if a.Shape == RoofFlat { // its corners stay where they are when somebody finds out where it falls to
+		p.points = slices.Concat(p.points[4-i:], p.points[:4-i])
 	}
 	return p, nil
 }
@@ -867,9 +892,11 @@ var roofClass = map[string]observation.Provenance{"survey": observation.Survey, 
 // known is how well the heights of the roof are known.
 func (a *RoofArgs) known() observation.Provenance {
 	var classes []observation.Provenance
-	for _, name := range []string{RoofEaves, RoofRidge, RoofPitch} {
+	for _, name := range []string{RoofEaves, RoofRidge, RoofPitch, RoofFall} {
 		if v, ok := a.Values[name]; ok {
 			classes = append(classes, roofClass[v.Source])
+		} else if name == RoofFall && a.Shape == RoofFlat {
+			classes = append(classes, observation.Assumed)
 		}
 	}
 	return observation.Weakest(classes...)
@@ -898,8 +925,8 @@ func (j *job) presentRoof(b *building.Building) (*building.Element, *PresentRoof
 			}
 		}
 	}
-	a := &RoofArgs{Shape: word("shape"), Heights: word("heights"), From: word("from"), Over: word("over"), Values: map[string]RoofValue{}}
-	planes := map[string]int{RoofGable: 2, RoofShed: 1}[a.Shape]
+	a := &RoofArgs{Shape: word("shape"), Heights: word("heights"), From: word("from"), Over: word("over"), Eaves: word("falls_to"), Values: map[string]RoofValue{}}
+	planes := map[string]int{RoofGable: 2, RoofShed: 1, RoofFlat: 1}[a.Shape]
 	if len(roofs) > 1 || planes == 0 || len(e.Planes) != planes || e.Placement != nil || a.Heights != RoofInside && a.Heights != RoofOutside {
 		return e, r, nil
 	}
@@ -948,6 +975,9 @@ func (j *job) presentRoof(b *building.Building) (*building.Element, *PresentRoof
 			a.Values[name] = valueOf(o)
 		}
 	}
+	if a.Shape == RoofFlat && a.Values[RoofFall].Value > 0 {
+		a.Eaves = "?" // the corners say it, see eavesOf
+	}
 	if a.check() != nil {
 		return e, r, nil
 	}
@@ -994,9 +1024,24 @@ func carries(b *building.Building, roof *building.Element) bool {
 }
 
 // eavesOf finds the side of the house that the eaves of a roof run along.
-func (b *roofBase) eavesOf(points map[string]plane.P2, e *building.Element) string {
+func (b *roofBase) eavesOf(rows map[string][]*observation.Observation, e *building.Element, a *RoofArgs) string {
 	ids := roofCorners(e)
-	u := plane.Unit(points[ids[0]], points[ids[1]])
+	at := func(i int) plane.P3 {
+		v := rows[ids[i%len(ids)]][0].Value
+		return plane.P3{v[0], v[1], v[2]}
+	}
+	low := 0
+	if a.Shape == RoofFlat {
+		if a.Values[RoofFall].Value == 0 {
+			return a.Eaves
+		}
+		for i := range ids {
+			if at(i)[2]+at(i + 1)[2] < at(low)[2]+at(low + 1)[2] {
+				low = i
+			}
+		}
+	}
+	u := plane.Unit(at(low).Plan(), at(low+1).Plan())
 	for i, s := range b.sides {
 		if s.u.Dot(u) > math.Sqrt2/2 {
 			return roofLetters[i : i+1]
@@ -1005,12 +1050,19 @@ func (b *roofBase) eavesOf(points map[string]plane.P2, e *building.Element) stri
 	return ""
 }
 
-func placesOf(rows map[string][]*observation.Observation, ids []string) map[string]plane.P2 {
-	at := map[string]plane.P2{}
-	for _, id := range ids {
-		at[id] = plane.P2{rows[id][0].Value[0], rows[id][0].Value[1]}
+// turned reports whether what lies on a flat roof would lie on it another way round.
+func turned(e *building.Element, rows map[string][]*observation.Observation, plan *roofPlan) bool {
+	grid := func(at func(i int) geometry.Point3) plane.P2 {
+		var side geometry.RoofPlane
+		for i := range plan.points {
+			side.Ring = append(side.Ring, at(i))
+		}
+		flat := side.Flat()
+		return flat(geometry.Point3{10_000}).Sub(flat(geometry.Point3{}))
 	}
-	return at
+	ids := roofCorners(e)
+	was := grid(func(i int) geometry.Point3 { return geometry.Point3(rows[ids[i]][0].Value) })
+	return plane.Dist(was, grid(func(i int) geometry.Point3 { return geometry.Point3(plan.points[i]) })) > 500
 }
 
 func (j *job) roofPage(now *state) (*Result, error) {
@@ -1039,7 +1091,7 @@ func (j *job) roofPage(now *state) (*Result, error) {
 		}
 		if len(base.sides) > 0 {
 			ids := roofCorners(e)
-			present.Args.Eaves = base.eavesOf(placesOf(rows, ids), e)
+			present.Args.Eaves = base.eavesOf(rows, e, present.Args)
 			p, err := base.computed(now, present.Args, e.Corners, now.thicknesses(e, present.Args, present.Args))
 			if present.Moved = err != nil; err == nil {
 				present.Pitch = p.pitch()
@@ -1111,10 +1163,20 @@ func (j *job) roofWrite(ctx context.Context, now *state) (*Result, error) {
 	}
 	if i := slices.IndexFunc(cut, func(r cutRoom) bool { return r.against != nil }); i >= 0 {
 		r, lang := cut[i], i18n.Language(j.Input.Tool.Language)
+		if args.Shape == RoofFlat {
+			return nil, fault.New(fault.Usage, r.ID, "the ceiling of %s is known to be %s m high, and this roof would leave only %s m at one corner. Check the height, the fall and the floor it counts from; a ceiling that was measured stays as it is",
+				harmlessText(r.called(lang)), metresIn(r.against.known, lang), metresIn(r.against.slope, lang))
+		}
 		return nil, fault.New(fault.Usage, r.ID, "the ceiling of %s is known to be %s m high, and this roof would leave only %s m at one corner. Check the heights and the side of the eaves; a ceiling that was measured stays as it is",
 			harmlessText(r.called(lang)), metresIn(r.against.known, lang), metresIn(r.against.slope, lang))
 	}
 	choice := fields("shape", args.Shape, "heights", args.Heights, "from", cmp.Or(args.From, base.top.ID), "over", base.page.Over)
+
+	if args.Shape == RoofFlat && args.Eaves != "" && args.Values[RoofFall].Value == 0 {
+		if _, level := args.Values[RoofFall]; !level { // where to, and nobody knows how much
+			choice.Set("falls_to", canon.NewString(args.Eaves))
+		}
+	}
 
 	b := &roomBuilder{editor: newEditor(now.files), now: now, taken: map[string]bool{}} // for its ids and rows
 	var id string
@@ -1122,7 +1184,10 @@ func (j *job) roofWrite(ctx context.Context, now *state) (*Result, error) {
 	keep := false
 	if old != nil {
 		ids = roofCorners(old)
-		keep = present.Args.Shape == args.Shape && base.eavesOf(placesOf(rows, ids), old) == args.Eaves
+		keep = present.Args.Shape == args.Shape && (args.Shape == RoofFlat || base.eavesOf(rows, old, present.Args) == args.Eaves)
+		if keep && present.Carries && args.Shape == RoofFlat && turned(old, rows, plan) {
+			return nil, fault.New(fault.Usage, old.ID, "solar panels, windows or gutters are on this roof, and with another fall they would lie the other way round. Remove them first")
+		}
 		if !keep && present.Carries {
 			return nil, fault.New(fault.Usage, old.ID, "solar panels, windows or gutters are on this roof. Remove them before you give it another shape or other eaves")
 		}
@@ -1152,7 +1217,7 @@ func (j *job) roofWrite(ctx context.Context, now *state) (*Result, error) {
 				return nil, fault.New(fault.Usage, id, "somebody has recorded something at a corner or on one side of this roof. It would lose its place with another shape or other eaves, so the roof stays as it is")
 			}
 		}
-		if ids, err = b.reshape(id, ids, args.Shape, corners, len(plan.points), choice); err != nil {
+		if ids, err = b.reshape(id, ids, present.Args.Shape, args.Shape, corners, len(plan.points), choice); err != nil {
 			return nil, err
 		}
 	}
@@ -1178,15 +1243,18 @@ func (j *job) roofWrite(ctx context.Context, now *state) (*Result, error) {
 
 // roofPlanes are the corners of each plane.
 func roofPlanes(shape string, ids []string) [][]string {
-	if shape == RoofShed {
+	if shape != RoofGable {
 		return [][]string{ids[:4]}
 	}
 	return [][]string{ids[:4], {ids[3], ids[2], ids[4], ids[5]}}
 }
 
 func roofName(shape string) (name, german string) {
-	if shape == RoofShed {
+	switch shape {
+	case RoofShed:
 		return "Shed roof", "Pultdach"
+	case RoofFlat:
+		return "Flat roof", "Flachdach"
 	}
 	return "Gable roof", "Satteldach"
 }
@@ -1243,8 +1311,8 @@ func (b *roomBuilder) held(model *building.Building, id string, ids []string) (b
 }
 
 // reshape gives the roof its planes. The element stays with everything that is recorded on it, and so do its corners;
-// a shed roof has two fewer.
-func (b *roomBuilder) reshape(id string, ids []string, shape, side string, corners int, choice *canon.Node) ([]string, error) {
+// a shed roof and a flat one have two fewer.
+func (b *roomBuilder) reshape(id string, ids []string, before, shape, side string, corners int, choice *canon.Node) ([]string, error) {
 	path, list, i, err := b.find("element", id)
 	if err != nil {
 		return nil, err
@@ -1257,13 +1325,13 @@ func (b *roomBuilder) reshape(id string, ids []string, shape, side string, corne
 		roof.Delete("corners")
 	}
 	b.dirty[path] = true
-	if len(ids) == corners {
-		return ids, nil
-	}
-	was, _ := roofName(map[int]string{4: RoofShed, 6: RoofGable}[len(ids)])
-	if name, german := roofName(shape); text(roof, "name") == was { // nobody has given it another one
+	was, _ := roofName(before)
+	if name, german := roofName(shape); shape != before && text(roof, "name") == was { // nobody has given it another one
 		roof.Set("name", canon.NewString(name))
 		roof.Set("names", fields("de", german))
+	}
+	if len(ids) == corners {
+		return ids, nil
 	}
 	if len(ids) > corners {
 		gone := ids[corners:]
@@ -1403,6 +1471,9 @@ func (b *roomBuilder) roofRows(id string, ids []string, a *RoofArgs, plan *roofP
 			if name == RoofPitch {
 				doubt, sigma = max(doubt, sigma), max(sigma/40, 1) // degrees
 			}
+			if name == RoofFall {
+				doubt, sigma = max(doubt, sigma), max(sigma/200, 0.5) // percent
+			}
 			if name != RoofThickness || a.Heights != RoofInside { // the corners do not depend on it
 				doubt = max(doubt, sigma)
 				classes = append(classes, roofClass[v.Source])
@@ -1425,8 +1496,11 @@ func (b *roomBuilder) roofRows(id string, ids []string, a *RoofArgs, plan *roofP
 			continue
 		}
 		gone = append(gone, rows[name]...)
-		if name == RoofOverhang || name == RoofSides { // the roof goes on, nobody has said how far
+		if name == RoofOverhang || name == RoofSides && a.Shape != RoofFlat { // the roof goes on, nobody has said how far
 			classes = append(classes, observation.Assumed)
+		}
+		if name == RoofFall && a.Shape == RoofFlat { // level in the model, and nobody has said so
+			classes, doubt = append(classes, observation.Assumed), max(doubt, doubtOf("assumption"))
 		}
 	}
 	for _, o := range gone {
