@@ -37,6 +37,7 @@ type windowData struct {
 	Section *solarDrawing
 	Fields  []roofField
 	Sources []solarSide
+	Mixed   bool // the window that is there has its measures from several sources, and the form has one for all
 }
 
 type windowRow struct{ ID, Name, Where, Size, At, Problem, Panels string }
@@ -211,6 +212,13 @@ func (s *Server) showWindow(w http.ResponseWriter, c *call, b store.Building, pa
 		if p.Inside {
 			d.About = t("roofwindow.start_inside")
 			left, below = [2]string{t("roofwindow.left_inside"), t("roofwindow.left_inside_about")}, [2]string{t("roofwindow.below_inside"), t("roofwindow.below_inside_about")}
+		}
+		if i := slices.IndexFunc(page.Windows, func(x survey.RoofWindow) bool { return x.ID == in.Window }); i >= 0 {
+			sources := map[string]bool{}
+			for _, x := range page.Windows[i].Values {
+				sources[x.Source] = true
+			}
+			d.Mixed = len(sources) > 1
 		}
 		d.Above, d.Section = windowsAbove(page, p), drawWindow(p.Inside)
 		for i, x := range [][3]string{{survey.WindowWidth, t("roofwindow.width")}, {survey.WindowHeight, t("roofwindow.height"), t("roofwindow.height_about")},

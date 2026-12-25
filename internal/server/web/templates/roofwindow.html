@@ -17,7 +17,7 @@
 <fieldset class="stack"><legend>{{.T "roof.measures"}}</legend>
 <svg class="section" viewBox="{{$d.Section.Box}}" role="img" aria-label="{{.T "roofwindow.sketch"}}">{{template "drawing" $d.Section}}</svg>
 {{range $d.Fields}}<div class="measure"><label><b>{{.Mark}}</b> {{.Label}}, cm <input name="{{.Name}}" value="{{.Value}}" inputmode="decimal" pattern="[0-9]+([.,][0-9]+)?" maxlength="10" required autocomplete="off"></label>{{with .Hint}}<p class="hint">{{.}}</p>{{end}}</div>{{end}}
-<label>{{.T "roofwindow.source"}} <select name="source" required><option value="">{{.T "roof.source_choose"}}</option>{{range $d.Sources}}<option value="{{.Value}}"{{if .Chosen}} selected{{end}}>{{.Name}}</option>{{end}}</select></label></fieldset>
+<label>{{.T "roofwindow.source"}} <select name="source" required><option value="">{{.T "roof.source_choose"}}</option>{{range $d.Sources}}<option value="{{.Value}}"{{if .Chosen}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>{{if $d.Mixed}}<p class="hint">{{.T "roofwindow.mixed"}}</p>{{end}}</fieldset>
 <div class="pair"><button class="btn primary">{{.T "todo.save"}}</button><a class="btn" href="{{$roof}}">{{.T "upload.cancel"}}</a></div></form></section>
 {{if $d.Window}}<section class="card"><p>{{.T "roofwindow.remove_about"}}</p>{{template "remove" .}}</section>{{end}}{{end}}
 </div>{{end}}

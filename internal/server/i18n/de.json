@@ -1781,6 +1781,7 @@
   "roofwindow.left_outside_about": "An der unteren Dachkante entlang, mit Überstand.",
   "roofwindow.below_outside": "Von der unteren Dachkante bis zum Fenster",
   "roofwindow.below_outside_about": "Die Schräge hinauf, bis zur Unterkante des Fensters. Im Grundriss sieht dieser Abstand kürzer aus.",
+  "roofwindow.mixed": "Bisher stammen diese Maße aus verschiedenen Quellen. Was du hier wählst, gilt nach dem Speichern für alle vier.",
   "roofwindow.source": "Woher sind die Maße?",
   "roofwindow.remove": "Fenster entfernen",
   "roofwindow.remove_about": "Nur für ein Fenster, das aus Versehen eingetragen ist. Die Version davor behält es.",

@@ -3,6 +3,7 @@ package web_test
 import (
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 )
@@ -85,6 +86,38 @@ func TestRoofWindowsByHand(t *testing.T) {
 	for _, a := range []answer{ada.get(change), bob.get(path), bob.post(path, "head", head, "window", "e-roof-window-2", "do", "remove")} {
 		if a.Status != http.StatusNotFound {
 			t.Errorf("%d", a.Status)
+		}
+	}
+}
+
+// The form has one source for four measures. Where they come from several, it says what choosing one does.
+func TestRoofWindowWithMixedSources(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	const rows = "observations/2026-12-12-roof-windows.jsonl"
+	content, err := os.ReadFile("../../../examples/detached-house/" + rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const text = "What you choose here counts for all four"
+	for name, x := range map[string]struct {
+		change string
+		mixed  bool
+	}{"one source": {}, "two": {`"param": "sill_height", "value": 1400, "sigma": 5, "instrument": "tape", "source": "survey"`, true}} {
+		file := string(content)
+		if x.change != "" {
+			if !strings.Contains(file, x.change) {
+				t.Fatal("the example has changed")
+			}
+			file = strings.Replace(file, x.change, `"param": "sill_height", "value": 1400, "sigma": 30, "source": "plan"`, 1)
+		}
+		a := ada.api("POST", "/buildings?name=House", archive(t, "detached-house", map[string]string{rows: file}), "Content-Type", "application/zip")
+		if a.Status != http.StatusCreated {
+			t.Fatalf("%d %s", a.Status, a.Body)
+		}
+		form := ada.get("/buildings/" + field(t, a, "building") + "/roof/window?window=e-window-bath")
+		if form.Status != http.StatusOK || strings.Contains(form.Body, text) != x.mixed || strings.Contains(form.Body, `value="survey" selected`) == x.mixed {
+			t.Errorf("%s: %d %s", name, form.Status, form.Body)
 		}
 	}
 }

@@ -1781,6 +1781,7 @@
   "roofwindow.left_outside_about": "Along the lower edge of the roof, with its overhang.",
   "roofwindow.below_outside": "From the lower edge of the roof to the window",
   "roofwindow.below_outside_about": "Up the slope, to the lower edge of the window. On a level plan this distance looks shorter.",
+  "roofwindow.mixed": "Until now these measures come from different sources. What you choose here counts for all four once you save.",
   "roofwindow.source": "Where do the measures come from?",
   "roofwindow.remove": "Remove this window",
   "roofwindow.remove_about": "Only for a window that was entered by mistake. The version before keeps it.",
