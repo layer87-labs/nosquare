@@ -100,6 +100,40 @@ func (c *checker) between(s stretch, from, to string) []stretch {
 	return []stretch{near, beyond}
 }
 
+// somewhere is where a stretch can pass that between makes nothing of: known in plan, but only roughly in height. The box
+// says how far up and down, and it is worth a look only in plan.
+func (c *checker) somewhere(s stretch, from, to string) (result []stretch) {
+	at := func(id string) int {
+		return slices.IndexFunc(c.g.Storeys, func(x *geometry.Storey) bool { return x.ID == id })
+	}
+	add := func(floor string, low, high float64) {
+		x := s
+		x.floor, x.box.low[2], x.box.high[2] = floor, low, high
+		result = append(result, x)
+	}
+	if from != "" && to != "" {
+		if at(from) > at(to) {
+			s.a, s.b, from, to = s.b, s.a, to, from
+		}
+		add(from, s.a[2], math.Inf(1))
+		add(to, math.Inf(-1), s.b[2])
+		for _, x := range c.g.Storeys[at(from)+1 : at(to)] { // known ones that it passes on its way
+			if x.Elevation.Value != nil {
+				add("", *x.Elevation.Value, math.Inf(1))
+				break
+			}
+		}
+		return result
+	}
+	// the same limits in height as for one that goes straight up
+	up := s
+	up.b[0], up.b[1] = s.a[0], s.a[1]
+	for _, x := range c.between(up, from, to) {
+		add(x.floor, x.box.low[2], x.box.high[2])
+	}
+	return result
+}
+
 // unsaid is the floor of a stretch whose height cannot be compared with anything.
 const unsaid = "?"
 
@@ -108,11 +142,12 @@ type there struct {
 	id        string
 	ends      []string // the devices it ends at
 	stretches []stretch
+	rough     []stretch // see somewhere
 }
 
 // stretches are the pieces of a line that can be compared with others. unchecked are the storeys to which it goes on a
-// way that nobody can compare with anything.
-func (c *checker) stretches(s *geometry.Segment, floating geometry.Floating) (result []stretch, unchecked []string) {
+// way that nobody can compare with anything, and rough is where that way passes.
+func (c *checker) stretches(s *geometry.Segment, floating geometry.Floating) (result []stretch, unchecked []string, rough []stretch) {
 	floors := floating.Along(s)
 	ground := len(s.Ground) == len(s.Polyline)
 	for i := 0; i+1 < len(s.Polyline); i++ {
@@ -124,8 +159,10 @@ func (c *checker) stretches(s *geometry.Segment, floating geometry.Floating) (re
 				}
 			}
 		}
-		pieces := c.between(straight(s.Polyline[i], s.Polyline[i+1], out, sigma), floors[i], floors[i+1])
+		whole := straight(s.Polyline[i], s.Polyline[i+1], out, sigma)
+		pieces := c.between(whole, floors[i], floors[i+1])
 		if len(pieces) == 0 {
+			rough = append(rough, c.somewhere(whole, floors[i], floors[i+1])...)
 			for _, storey := range floors[i : i+2] {
 				if storey != "" && !slices.Contains(unchecked, storey) {
 					unchecked = append(unchecked, storey)
@@ -134,7 +171,7 @@ func (c *checker) stretches(s *geometry.Segment, floating geometry.Floating) (re
 		}
 		result = append(result, pieces...)
 	}
-	return result, unchecked
+	return result, unchecked, rough
 }
 
 // recorded are the lines that are there: those of the systems and those that somebody came across.
@@ -143,8 +180,8 @@ func (c *checker) recorded(floating geometry.Floating) []there {
 	for _, system := range c.g.Systems {
 		for _, s := range system.Segments {
 			if s.State != building.Planned && s.State != building.Removed {
-				list, _ := c.stretches(s, floating)
-				result = append(result, there{s.ID, []string{nodeOfPort(s.From), nodeOfPort(s.To)}, list})
+				list, _, rough := c.stretches(s, floating)
+				result = append(result, there{s.ID, []string{nodeOfPort(s.From), nodeOfPort(s.To)}, list, rough})
 			}
 		}
 	}
@@ -153,7 +190,7 @@ func (c *checker) recorded(floating geometry.Floating) []there {
 	placed.Geometry = &shape
 	board.Attach(c.b, &placed)
 	for _, f := range shape.Found {
-		var list []stretch
+		var list, rough []stretch
 		for i, p := range f.Points {
 			// a stretch between two places on one wall; a place alone counts as itself
 			next := p
@@ -171,10 +208,14 @@ func (c *checker) recorded(floating geometry.Floating) []there {
 			}
 			for _, h := range heights {
 				piece := straight(geometry.Point3{p.P[0], p.P[1], h[0]}, geometry.Point3{next.P[0], next.P[1], h[1]}, false, 50)
-				list = append(list, c.between(piece, floating.Of(p.Room), floating.Of(next.Room))...)
+				from, to := floating.Of(p.Room), floating.Of(next.Room)
+				pieces := c.between(piece, from, to)
+				if list = append(list, pieces...); len(pieces) == 0 {
+					rough = append(rough, c.somewhere(piece, from, to)...)
+				}
 			}
 		}
-		result = append(result, there{id: f.ID, stretches: list})
+		result = append(result, there{id: f.ID, stretches: list, rough: rough})
 	}
 	if c.g.Site != nil {
 		for _, f := range c.g.Site.Found {
@@ -218,6 +259,22 @@ func (c *checker) gapTo3(planned []stretch, o there) (gap, spare float64) {
 	return gap, spare
 }
 
+// mayMeet tells whether a planned line passes, seen from above, where another one goes up or down and nobody knows how high.
+func mayMeet(planned []stretch, o there) bool {
+	for _, p := range planned {
+		for _, x := range o.rough {
+			if (p.out || p.floor == x.floor) && p.box.near(x.box, close, p.out) {
+				a, b, d, e := p.a, p.b, x.a, x.b
+				a[2], b[2], d[2], e[2] = 0, 0, 0, 0
+				if shortest(a, b, d, e) < close {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 // planned looks at what planned lines would run into: recorded and found lines, openings, structural members and trees.
 func (c *checker) planned() {
 	var planned []*geometry.Segment
@@ -235,7 +292,7 @@ func (c *checker) planned() {
 	others := c.recorded(floating)
 	for _, s := range planned {
 		ends := []string{nodeOfPort(s.From), nodeOfPort(s.To)}
-		list, unchecked := c.stretches(s, floating)
+		list, unchecked, _ := c.stretches(s, floating)
 		for _, storey := range unchecked {
 			c.add(newFinding("planned_not_checked", []string{s.ID, storey}))
 		}
@@ -255,11 +312,13 @@ func (c *checker) planned() {
 				rule = "planned_crosses_line"
 			case gap-spare < close:
 				rule = "planned_near_line"
+			case mayMeet(list, o):
+				rule = "planned_may_meet"
 			default:
 				continue
 			}
 			found[o.id] = true
-			if rule == "planned_crosses_line" {
+			if rule != "planned_near_line" {
 				c.add(newFinding(rule, []string{s.ID, o.id}))
 			} else {
 				value := plane.R1(gap)
