@@ -11,6 +11,7 @@ import (
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/i18n"
 	"github.com/layer87-labs/nosquare/observation"
+	"github.com/layer87-labs/nosquare/property"
 	"github.com/layer87-labs/nosquare/survey"
 )
 
@@ -44,6 +45,8 @@ type Piece struct {
 	Type  string `json:"type"`
 	Kind  string `json:"kind"`
 	Where string `json:"where,omitempty"`
+	// Given is what somebody knows about the motor of a shutter, as it was entered.
+	Given string `json:"given,omitempty"`
 	// Assumed is a place the program chose, because only the window was named.
 	Assumed bool `json:"place_assumed,omitempty"`
 }
@@ -132,6 +135,19 @@ func List(b *building.Building, g *geometry.Geometry, lang string) Plan {
 	for id, number := range survey.OpeningNumbers(b) {
 		windows[id] = i18n.T(lang, "no. %d on the measuring sheet", number)
 	}
+	// what somebody knows about the motor of a shutter or its cable, and from where
+	given := func(node *building.Node, key string) string {
+		if node == nil || node.Type != geometry.ShutterMotorType {
+			return ""
+		}
+		of, _ := node.Props[geometry.ShutterMotorOf].(string)
+		props, _ := b.Props(of)
+		text, _ := props[key].(string)
+		if from := property.Text(b.Registry, geometry.ShutterMotorFromKey, props[geometry.ShutterMotorFromKey], i18n.Language(lang)); text != "" && from != "" {
+			text += " (" + from + ")"
+		}
+		return text
+	}
 	floating := g.Floating()
 	// how long a line is on the way to or from a storey of unknown height is not known either
 	rises := func(floors []string) bool { return len(slices.Compact(floors)) > 1 }
@@ -153,6 +169,7 @@ func List(b *building.Building, g *geometry.Geometry, lang string) Plan {
 			}
 			run := Run{ID: x.ID, Name: cmp.Or(x.Names[i18n.Language(lang)], value(x.Name)), Type: x.Type, Kind: kind(x.Type, "segment"),
 				From: called(node(x.From)), To: called(node(x.To)), Size: size(x.Props["core.size"])}
+			run.Size = cmp.Or(run.Size, given(b.Node(node(x.From)), geometry.ShutterCableKey), given(b.Node(node(x.To)), geometry.ShutterCableKey))
 			run.Conduit, _ = x.Props["site.conduit"].(string)
 			if run.Straight, _ = x.Props[WayNotDrawn].(bool); run.Straight {
 				run.Remark = i18n.T(lang, straight)
@@ -171,7 +188,7 @@ func List(b *building.Building, g *geometry.Geometry, lang string) Plan {
 			if n.State != building.Planned || strings.HasPrefix(n.ID, OpenEnd) {
 				continue
 			}
-			piece := Piece{ID: n.ID, Name: cmp.Or(n.Names[i18n.Language(lang)], value(n.Name)), Type: n.Type, Kind: kind(n.Type, "node")}
+			piece := Piece{ID: n.ID, Name: cmp.Or(n.Names[i18n.Language(lang)], value(n.Name)), Type: n.Type, Kind: kind(n.Type, "node"), Given: given(n, geometry.ShutterMotorKey)}
 			if derived := nodes[n.ID]; derived != nil {
 				piece.Where = rooms[derived.Room]
 			}
@@ -182,7 +199,7 @@ func List(b *building.Building, g *geometry.Geometry, lang string) Plan {
 				piece.Assumed = true
 				piece.Where = strings.TrimPrefix(piece.Where+", "+i18n.T(lang, "place assumed"), ", ")
 			}
-			sums[item{piece.Kind, "pcs", false}]++
+			sums[item{strings.TrimSpace(piece.Kind + " " + piece.Given), "pcs", false}]++
 			p.Devices = append(p.Devices, piece)
 		}
 	}

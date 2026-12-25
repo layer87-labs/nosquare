@@ -192,3 +192,26 @@ func TestAWayNobodyHasDrawnIsNoLengthOfCable(t *testing.T) {
 		}
 	}
 }
+
+// The material list repeats what somebody entered about a motor and its cable, and says nothing where nobody did.
+func TestTheMaterialSaysWhatIsKnownOfAMotor(t *testing.T) {
+	files := withShutters(t)
+	for _, window := range []string{kitchen, "op-kitchen-east"} {
+		line := planning.Line{Type: "elec:cable", From: planning.End{Node: "n-board"}, To: planning.End{Type: geometry.ShutterMotorType, Place: planning.Place{Opening: window}}}
+		files, _ = apply(t, files, planning.Request{Line: &line})
+	}
+	files["observations/motor.jsonl"] = []byte(`{"id": "o-motor-1", "kind": "property", "target": "op-kitchen-south", "param": "core.shutter_motor", "value": "10 Nm, 140 W", "source": "statement"}
+{"id": "o-motor-2", "kind": "property", "target": "op-kitchen-south", "param": "core.shutter_cable", "value": "4 x 1.5", "source": "statement"}
+{"id": "o-motor-3", "kind": "property", "target": "op-kitchen-south", "param": "core.shutter_motor_from", "value": "label", "source": "statement"}
+`)
+	b, r := derive(t, files)
+	var got []string
+	for _, s := range planning.List(b, r.Geometry, "de").Material {
+		got = append(got, s.What)
+	}
+	const way = ", nur gerade Linie, Weg noch nicht gezeichnet"
+	want := []string{"Leitung 4 x 1.5 (Typenschild oder Aufdruck)" + way, "Leitung" + way, "Rollladenmotor", "Rollladenmotor 10 Nm, 140 W (Typenschild oder Aufdruck)"}
+	if !slices.Equal(got, want) {
+		t.Errorf("%q", got)
+	}
+}

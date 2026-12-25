@@ -10,6 +10,8 @@ because nobody mentioned a shutter.
 | `core.shutter_box` | on_wall or in_reveal (built on outside), in_insulation, in_wall (above the window), on_frame, in_room (old box in the room) |
 | `core.shutter_access` | the side the box opens to: inside, outside |
 | `core.shutter_drive`, `core.shutter_side` | belt, crank, motor; left, right, seen from inside |
+| `core.shutter_motor`, `core.shutter_cable` | what the person reads off the motor, the cable or a data sheet, word for word |
+| `core.shutter_motor_from` | label, data_sheet, told |
 
 - MCP: `edit_model` with `set_properties` on the window, `read_model part=shutters` for the list with what is missing.
   Command line: `nosquare prop set`.
@@ -25,6 +27,6 @@ because nobody mentioned a shutter.
 - To make one electric: `change_plan` (command line: `nosquare planned apply`) with a device
   `{type: "elec:shutter_motor", opening: "<window>"}`, or a line `elec:cable` that ends there. The
   place of the motor is assumed (`place_assumed`). A line without `via` is straight only (`way_not_drawn`): the cable
-  will be longer. Say both. Do not name a motor, a
-  cable cross-section or a fuse. Electrical work is for a qualified electrician: say it every time.
+  will be longer. Say both. Do not suggest a motor, a
+  cable cross-section or a fuse, and do not judge or complete what the person enters: the list repeats it as it is. Electrical work is for a qualified electrician: say it every time.
 - Whether a shutter saves heat is not computed yet. Make no promise.

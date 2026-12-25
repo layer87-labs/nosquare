@@ -23,6 +23,10 @@
 <label><input type="radio" name="side" value=""{{if or (not .Shutter) (not .Shutter.Side)}} checked{{end}}> <span>{{$.T "shutters.not_known"}}</span></label></div></fieldset>
 <fieldset class="withbox"><legend>{{$.T "shutters.access"}}</legend><div class="options">{{range .Accesses}}<label><input type="radio" name="access" value="{{.Value}}"{{if .Chosen}} checked{{end}}> <span>{{.Name}}</span></label>{{end}}
 <label><input type="radio" name="access" value=""{{if or (not .Shutter) (not .Shutter.Access)}} checked{{end}}> <span>{{$.T "shutters.not_known"}}</span></label></div></fieldset>
+<fieldset><legend>{{$.T "shutters.given"}}</legend><p class="hint">{{$.T "shutters.given_hint"}}</p>
+<div class="stack"><label>{{$.T "shutters.motor_data"}} <input name="motor" value="{{.MotorData}}" maxlength="200" autocomplete="off"></label>
+<label>{{$.T "shutters.cable_data"}} <input name="cable" value="{{.CableData}}" maxlength="200" autocomplete="off"></label>
+<label>{{$.T "shutters.given_from"}} <select name="from"><option value="">{{$.T "shutters.not_known"}}</option>{{range .Froms}}<option value="{{.Value}}"{{if .Chosen}} selected{{end}}>{{.Name}}</option>{{end}}</select></label></div></fieldset>
 </div></details>
 {{if .Others}}<details class="choice"><summary>{{$.T "shutters.also"}}</summary><div class="more"><p class="hint">{{$.T "shutters.also_hint"}}</p><div class="ticks">{{range .Others}}<label class="inline"><input type="checkbox" name="also" value="{{.ID}}"> <span>{{.Title}}{{if .Storey}} <span class="muted">({{.Storey}})</span>{{end}}<br><small class="muted">{{$.T "shutters.now"}}: {{if .Shutter}}{{.Text}}{{with .Drive}} · {{$.T "shutters.moved"}}: {{.}}{{end}}{{if .Planning}} · {{$.T "shutters.planned"}}{{end}}{{else if .None}}{{$.T "shutters.none"}}{{else}}{{$.T "shutters.not_recorded"}}{{end}}</small></span></label>{{end}}</div></div></details>{{end}}
 <div class="pair"><button class="btn primary">{{$.T "todo.save"}}</button><a class="btn" href="{{$address}}#{{.ID}}">{{$.T "upload.cancel"}}</a></div></form></section>
@@ -36,7 +40,7 @@
 {{if .Data.Unknown}}<p>{{.T "shutters.unknown" "n" (print .Data.Unknown)}}</p>{{end}}{{if .Data.Gaps}}<p>{{.T "shutters.gaps" "n" (print .Data.Gaps)}}</p>{{end}}
 <div class="notice"><p>{{.Data.Notice}}</p></div>
 {{range .Data.Storeys}}{{if .Name}}<h3>{{.Name}}</h3>{{end}}<ul class="rows shutterlist">{{range .Rows}}<li id="{{.ID}}"><div class="grow"><strong>{{.Title}}</strong>{{if .Planning}} <span class="badge">{{$.T "shutters.planned"}}</span>{{end}}{{if .Planned}} <span class="badge">{{$.T "shutters.motor_badge"}}</span>{{end}}
-{{if .Shutter}}<p>{{.Text}}</p>{{with .Drive}}<p>{{$.T "shutters.moved"}}: {{.}}</p>{{end}}
+{{if .Shutter}}<p>{{.Text}}</p>{{with .Drive}}<p>{{$.T "shutters.moved"}}: {{.}}</p>{{end}}{{range .Given}}<p>{{.Name}}: {{.Value}}{{with .Source}} <small class="muted">{{.}}</small>{{end}}</p>{{end}}
 {{if .Measures}}<dl class="sizes">{{range .Measures}}<div><dt>{{.Name}}</dt><dd>{{.Value}}{{if .Source}} mm <small>{{.Source}}</small>{{end}}</dd></div>{{end}}</dl>{{end}}{{range .Extremes}}<p class="small">{{.}}</p>{{end}}{{else if .None}}<p class="muted">{{$.T "shutters.none"}}</p>{{else}}<p class="muted">{{$.T "shutters.not_recorded"}}</p>{{end}}</div>
 {{if $b.CanWrite}}<a class="btn small" href="{{$address}}?edit={{.ID}}#edit" aria-label="{{$.T "shutters.enter"}}: {{.Title}}">{{if .Recorded}}{{$.T "shutters.change"}}{{else}}{{$.T "shutters.enter"}}{{end}}</a>{{end}}</li>{{end}}</ul>{{end}}
 <p class="muted small">{{.T "shutters.sides"}}</p></section>{{else}}<section class="card empty"><p>{{.T "shutters.no_windows"}}</p></section>{{end}}
