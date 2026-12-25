@@ -87,7 +87,7 @@ func Attach(b *building.Building, r *geometry.Result) { AttachIn(b.Config.Locale
 // AttachIn is Attach with the names of rooms in one language, as far as they have one.
 func AttachIn(language string, b *building.Building, r *geometry.Result) {
 	r.Geometry.Found, r.Geometry.FoundUnplaced, r.Geometry.FoundBehind = overlay(language, b, r)
-	r.Geometry.FoundOver = overCeilings(language, b, r)
+	r.Geometry.FoundOver = beyondStorey(language, b, r)
 }
 
 // overlay are the found lines with their places, the places that cannot be worked out, and the rooms behind their walls.
@@ -218,10 +218,10 @@ const (
 	lineSteps = 250.0  // mm between the places at which a piece of a line is looked at
 )
 
-// overCeilings are the rooms of other storeys at a line that was seen high up, above the ceiling of its room or in a hall
-// or stairwell through several storeys, when the height of one of the two storeys is missing. With both heights a drawing
+// beyondStorey are the rooms of other storeys at a line that was seen high up, above the ceiling of its room or in a hall
+// or stairwell through several storeys, or below the floor, when the height of one of the two storeys is missing. With both heights a drawing
 // knows whether the line is in the walls there.
-func overCeilings(language string, b *building.Building, g *geometry.Result) []geometry.FoundBehind {
+func beyondStorey(language string, b *building.Building, g *geometry.Result) []geometry.FoundBehind {
 	level := map[string]bool{}
 	for _, s := range g.Geometry.Storeys {
 		level[s.ID] = s.Elevation.Value != nil
@@ -238,7 +238,7 @@ func overCeilings(language string, b *building.Building, g *geometry.Result) []g
 			storeyOf[r.ID] = s.ID
 		}
 	}
-	over := func(s building.Spot) bool {
+	leaves := func(s building.Spot) bool {
 		clear := 0.0
 		if r := rooms[s.Room]; r != nil {
 			clear = r.ClearHeight.Max
@@ -249,7 +249,7 @@ func overCeilings(language string, b *building.Building, g *geometry.Result) []g
 		if s.Room == "" || s.Height == nil {
 			return s.Room != "" && clear >= highRoom // it may be anywhere up to the ceiling
 		}
-		return *s.Height > highUp || clear > 0 && *s.Height > clear
+		return *s.Height < 0 || *s.Height > highUp || clear > 0 && *s.Height > clear
 	}
 	var result []geometry.FoundBehind
 	locate := NewLocator(b, g)
@@ -258,13 +258,13 @@ func overCeilings(language string, b *building.Building, g *geometry.Result) []g
 		found := locate(f)
 		for i, place := range found {
 			spot, at := f.Spots[place.Spot], place.Point.Plan()
-			if over(spot) {
+			if leaves(spot) {
 				places[spot.Room] = append(places[spot.Room], at)
 			}
 			if i+1 == len(found) || found[i+1].Spot != place.Spot+1 {
 				continue
 			}
-			if next := f.Spots[place.Spot+1]; sameWall(spot, next) && (over(spot) || over(next)) {
+			if next := f.Spots[place.Spot+1]; sameWall(spot, next) && (leaves(spot) || leaves(next)) {
 				to := found[i+1].Point.Plan()
 				for d := lineSteps; d < plane.Dist(at, to); d += lineSteps {
 					places[spot.Room] = append(places[spot.Room], at.Add(d, plane.Unit(at, to)))

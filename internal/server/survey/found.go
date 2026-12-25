@@ -56,7 +56,7 @@ type FoundLine struct {
 	// Walls are the rooms in whose walls it is, seen from either side, that have a drawing of their walls.
 	Walls []Object `json:"walls,omitempty"`
 
-	// Perhaps are the rooms of other storeys that a line high up may reach. Nobody can tell, because the height of a storey
+	// Perhaps are the rooms of other storeys that a line high up or below the floor may reach. Nobody can tell, because the height of a storey
 	// is missing.
 	Perhaps []Object `json:"perhaps_also_in,omitempty"`
 

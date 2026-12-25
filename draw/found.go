@@ -240,7 +240,7 @@ func (m *Model) lostLines(storey, room string) []string {
 	return append(m.warning("found_lost", lines), m.overCeilings(storey, room)...)
 }
 
-// overCeilings is the note about lines high up in another storey that may reach this one, or one of its rooms: the height
+// overCeilings is the note about lines high up or below the floor in another storey that may reach this one, or one of its rooms: the height
 // of a storey is missing, so nobody can tell. A storey that has no sheet of its own for that reason is named.
 func (m *Model) overCeilings(storey, room string) []string {
 	var lines []string
@@ -365,7 +365,8 @@ func (w *roomWall) places(all []*roomWall, f *geometry.Found) []foundPlace {
 }
 
 // level reports whether a line between two places can be at the height of this room. On its own storey it always counts;
-// what was seen high up beside a staircase is also in the walls of the storey above.
+// what was seen high up beside a staircase is also in the walls of the storey above, and what lies below the floor of its
+// room is in those of the storey below or over their ceiling.
 func (w *roomWall) level(x, y *geometry.FoundPoint) bool {
 	if x.Storey == w.room.Storey {
 		return true
@@ -382,7 +383,29 @@ func (w *roomWall) level(x, y *geometry.FoundPoint) bool {
 			low, high = min(low, p.Floor), max(high, p.Top)
 		}
 	}
-	return low > *own.Elevation.Value-1 && high > w.zero && low < w.zero+cmp.Or(w.room.ClearHeight.Max, 2500)
+	return (low > *own.Elevation.Value-1 || underFloor(x, y)) && high > w.zero && low < w.top(x, y)
+}
+
+// underFloor reports whether one of the places was measured below the floor of the room it was seen from.
+func underFloor(places ...*geometry.FoundPoint) bool {
+	return slices.ContainsFunc(places, func(x *geometry.FoundPoint) bool { return x.Room != "" && x.HeightKnown && x.P[2] < x.Floor-1 })
+}
+
+// top is how high a line of another storey still counts for this room. For one below the floor of a storey above that is
+// the floor of the next storey: what lies between a ceiling and the floor over it is met by whoever drills up.
+func (w *roomWall) top(x, y *geometry.FoundPoint) float64 {
+	top := w.zero + cmp.Or(w.room.ClearHeight.Max, 2500)
+	own := w.m.storey[x.Storey]
+	if !underFloor(x, y) || own == nil || own.Elevation.Value == nil || *own.Elevation.Value <= w.zero {
+		return top
+	}
+	next := *own.Elevation.Value
+	for _, s := range w.m.storey {
+		if s.Elevation.Value != nil && *s.Elevation.Value > w.zero {
+			next = min(next, *s.Elevation.Value)
+		}
+	}
+	return max(top, next)
 }
 
 // near is the smallest depth at which something seen from another room counts. Below the wall of a storey its lower part
@@ -412,7 +435,7 @@ func (w *roomWall) within(x, y *geometry.FoundPoint, more float64) (from, to flo
 	clip(w.frame.s(p), w.frame.s(q), -more, w.length()+more)
 	clip(w.frame.depth(p), w.frame.depth(q), w.near(x)+1, inWall)
 	if x.Storey != w.room.Storey && x.HeightKnown && y.HeightKnown {
-		clip(x.P[2], y.P[2], w.zero, w.zero+cmp.Or(w.room.ClearHeight.Max, 2500))
+		clip(x.P[2], y.P[2], w.zero, w.top(x, y))
 	}
 	return from, to
 }

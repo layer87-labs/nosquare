@@ -562,7 +562,7 @@ func TestALineOverTheCeilingOfTheRoomBehind(t *testing.T) {
 // Threat: a cable above the ceiling is not mentioned upstairs, because nobody has measured how high its storey lies.
 func TestALineAboveTheCeilingWhenAHeightIsMissing(t *testing.T) {
 	for _, missing := range []bool{false, true} {
-		for height, above := range map[float64]bool{300: false, 4100: true} {
+		for height, above := range map[float64]bool{300: false, 4100: true, -300: true, -1500: true} {
 			h := houses.Example(t, "office")
 			if missing { // of the storey in the middle; the one above it is known from the ground floor
 				h = houses.WithoutHeight(t, "office", "s-level-1")
@@ -637,6 +637,69 @@ func TestALineInAHighHallWhenAHeightIsMissing(t *testing.T) {
 			notes := strings.Join(modelOf(t, r.Geometry, "en", 0).withoutSheet(), " ")
 			if strings.Contains(notes, "may also run in Attic storey: Found 1 (") != (missing && c.want) {
 				t.Errorf("%s, height missing %v: %q", name, missing, notes)
+			}
+		}
+	}
+}
+
+// Threat: whoever drills on the ground floor is not told of a cable that was seen below the floor of the room above, in the
+// wall or over the ceiling.
+func TestALineBelowTheFloorIsInTheStoreyBelow(t *testing.T) {
+	for name, c := range map[string]struct {
+		height float64
+		label  string  // on the ground floor
+		at     float64 // where it is marked on the wall; 0 when it is only named
+	}{
+		"in the wall":         {-1500, "h 2.30 m", 2300},
+		"lower":               {-2000, "h 1.80 m", 1800},
+		"over the ceiling":    {-800, "h 3.00 m", 0},
+		"right below the top": {-300, "h 3.50 m", 0},
+		"above its floor":     {300, "", 0},
+	} {
+		m := seenAt(t, "office", "r-corridor-s-2", [2]string{"p-corridor-s-2-4", "p-corridor-s-2-3"}, c.height, 4000)
+		if !slices.Equal(m.FoundIn("r-corridor-s-2"), []int{1}) {
+			t.Errorf("%s: the room itself", name)
+		}
+		for _, room := range []string{"r-corridor-s-1", "r-lift-w-1"} {
+			if got := slices.Equal(m.FoundIn(room), []int{1}); got != (c.label != "") {
+				t.Errorf("%s: %s names %v", name, room, m.FoundIn(room))
+			}
+			labels, marked := "", false
+			for _, w := range m.wallsOf(m.room[room]) {
+				canvas := newCanvas(20, m.numbers)
+				w.foundLines(canvas)
+				for _, x := range canvas.Flat() {
+					switch x := x.(type) {
+					case Text:
+						labels += x.Value
+					case Arc:
+						marked = marked || math.Abs(x.Center[1]-c.at) < 30
+					case Path:
+						for _, p := range x.Points {
+							if x.Fill == "" && p[1] > w.room.ClearHeight.Max+1 {
+								t.Errorf("%s: %s: drawn over the dimensions at %v", name, room, p)
+							}
+						}
+					}
+				}
+			}
+			if !strings.Contains(labels, c.label) || labels == "" != (c.label == "") || c.at > 0 && !marked {
+				t.Errorf("%s: %s says %q marked %v", name, room, labels, marked)
+			}
+		}
+		// two storeys further down there is nothing of it, and no line of another storey reaches so far
+		for _, room := range []string{"r-corridor-s-0", "r-lift-w-0"} {
+			if got := m.FoundIn(room); len(got) > 0 {
+				t.Errorf("%s: %s names %v", name, room, got)
+			}
+		}
+	}
+	// the example of the issue
+	for _, height := range []float64{-300, -800, -1500, -2000} {
+		m := seenAt(t, "office", "r-corridor-s-1", [2]string{"p-corridor-s-1-4", "p-corridor-s-1-3"}, height, 4000)
+		for _, room := range []string{"r-corridor-s-0", "r-lift-w-0"} {
+			if got := m.FoundIn(room); !slices.Equal(got, []int{1}) {
+				t.Errorf("%v mm: %s names %v", height, room, got)
 			}
 		}
 	}

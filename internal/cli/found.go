@@ -235,7 +235,7 @@ func foundListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string) (
 				out.lines = append(out.lines, "     "+a.t("guess: %s", f.Guess))
 			}
 			if slices.ContainsFunc(d.r.Geometry.FoundOver, func(x geometry.FoundBehind) bool { return x.Number == f.Number() }) {
-				out.lines = append(out.lines, "     "+a.t("found high up or in a high room; whether it also runs through another storey nobody can tell, because the height of a storey is missing"))
+				out.lines = append(out.lines, "     "+a.t("found high up, in a high room or below the floor; whether it also runs through another storey nobody can tell, because the height of a storey is missing"))
 			}
 			if n := f.OpenEnds(); n > 0 {
 				out.lines = append(out.lines, "     "+a.t("%d end(s) not known", n))
