@@ -18,6 +18,11 @@
         }
       ],
       "description": "a mark of a chain, a mark with an offset in mm (A+1200), or a number"
+    },
+    "type": {
+      "type": "string",
+      "pattern": "^([a-z][a-z0-9-]*(:[a-z0-9_-]+)+)?$",
+      "description": "namespace:name, as in the model; may be left out"
     }
   },
   "type": "object",
@@ -134,6 +139,16 @@
           "from": {
             "type": "number",
             "description": "coordinate of the first mark; only for the first chain of an axis, default 0"
+          },
+          "stated": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "description": "which values a person has said, instead of the drawing: 1 is the first"
           }
         }
       }
@@ -160,7 +175,7 @@
             "exclusiveMinimum": 0
           },
           "type": {
-            "type": "string"
+            "$ref": "#/$defs/type"
           },
           "load_bearing": {
             "type": "boolean"
@@ -178,7 +193,13 @@
             "description": "only with raw sizes and only for outer walls: insulation and render in front of the drawn outline; may be left out"
           },
           "top": {
-            "type": "string",
+            "enum": [
+              "storey",
+              "ceiling",
+              "roof",
+              "height",
+              ""
+            ],
             "description": "as in the model: storey, ceiling or roof; default storey"
           },
           "layers": {
@@ -194,7 +215,20 @@
               ],
               "properties": {
                 "function": {
-                  "type": "string"
+                  "enum": [
+                    "plaster",
+                    "structure",
+                    "infill",
+                    "insulation",
+                    "cladding",
+                    "air",
+                    "membrane",
+                    "boards",
+                    "joists",
+                    "suspended",
+                    "screed",
+                    "finish"
+                  ]
                 },
                 "material": {
                   "type": "string"
@@ -205,6 +239,16 @@
                 }
               }
             }
+          },
+          "stated": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "thickness"
+              ]
+            },
+            "description": "which of its values a person has said, instead of the drawing"
           }
         }
       }
@@ -305,7 +349,7 @@
                   "type": "string"
                 },
                 "type": {
-                  "type": "string"
+                  "$ref": "#/$defs/type"
                 },
                 "use": {
                   "type": "string"
@@ -345,6 +389,16 @@
                     "roof",
                     "none"
                   ]
+                },
+                "stated": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "enum": [
+                      "clear_height"
+                    ]
+                  },
+                  "description": "which of its values a person has said, instead of the drawing"
                 }
               },
               "oneOf": [
@@ -381,7 +435,9 @@
                   "type": "string"
                 },
                 "type": {
-                  "type": "string"
+                  "type": "string",
+                  "pattern": "^(door|window|passage|[a-z][a-z0-9-]*(:[a-z0-9_-]+)+)$",
+                  "description": "door, window, passage or a type of the model such as core:door"
                 },
                 "room": {
                   "$ref": "#/$defs/slug"
@@ -428,9 +484,34 @@
                 "hinge": {
                   "$ref": "#/$defs/place",
                   "description": "the one of the two places of the span where the hinges are"
+                },
+                "stated": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "enum": [
+                      "height",
+                      "sill"
+                    ]
+                  },
+                  "description": "which of its values a person has said, instead of the drawing"
                 }
               }
             }
+          },
+          "stated": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "elevation",
+                "clear_height",
+                "floor_build_up",
+                "ceiling_build_up",
+                "slab_thickness"
+              ]
+            },
+            "description": "which of its values a person has said, instead of the drawing"
           }
         }
       }

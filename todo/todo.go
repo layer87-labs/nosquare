@@ -53,6 +53,8 @@ func Of(b *building.Building, g *geometry.Result, findings []check.Finding, filt
 			if item.Reported = open[e.Finding]; item.Reported {
 				item.Note = i18n.T(lang, "the check still reports it")
 			}
+		case open[e.Finding] && e.State == "cleared" && check.IsOpenQuestion(e.Finding):
+			// whoever answers a question of a drawing settles it; the check only repeats it
 		case open[e.Finding] && e.State == "cleared":
 			item.Now, item.Note = "open", i18n.T(lang, "the check still reports it")
 		case !open[e.Finding] && e.State == "open" && !e.Reopened:
