@@ -584,3 +584,34 @@ func TestAKneeWallDoesNotLimitTheCeiling(t *testing.T) {
 		}
 	}
 }
+
+// Threat: the pipes of the example end beside their devices and run at a slant into the wall.
+func TestThePipesOfTheExampleRunStraightToTheirDevices(t *testing.T) {
+	_, r := houses.Example(t, "detached-house").Derive()
+	seen := 0
+	for _, s := range r.Geometry.Systems {
+		if s.ID != "sys-hot-water" && s.ID != "sys-cold-water" {
+			continue
+		}
+		for _, x := range s.Segments {
+			if len(x.Polyline) == 2 { // straight from a valve to what stands beside it
+				continue
+			}
+			seen++
+			for i := range x.Polyline[1:] {
+				a, b, along := x.Polyline[i], x.Polyline[i+1], 0
+				for k := range a {
+					if math.Abs(a[k]-b[k]) > 0.5 {
+						along++
+					}
+				}
+				if along != 1 {
+					t.Errorf("%s runs at a slant from %v to %v", x.ID, a, b)
+				}
+			}
+		}
+	}
+	if seen < 15 {
+		t.Errorf("only %d pipes", seen)
+	}
+}
