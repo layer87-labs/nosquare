@@ -4,6 +4,7 @@ package draft_test
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"maps"
 	"os"
@@ -416,6 +417,55 @@ func TestStatedWallThickness(t *testing.T) {
 				t.Errorf("%s: %s is %s", name, r.ID, r.Area.Provenance)
 			}
 		}
+	}
+}
+
+// What an older revision was told no longer counts when the next one shows it. Once somebody has measured the corners, a
+// thickness that was told does not make the wall less certain.
+func TestStatedWallThicknessInTheNextRevision(t *testing.T) {
+	revision := func(name string, wall int, stated string) []byte {
+		return fmt.Appendf(nil, "draft: 1\ndrawing: {number: g, revision: %s, issued: \"2026-12-24\"}\nchains:\n  - {axis: x, marks: [W, A, B, C, D, E], values: [300, 4000, %d, 3000, 300]%s}\n"+
+			"  - {axis: y, marks: [S, K, N, O], values: [300, 3000, 300]}\nwalls:\n  - {id: outer, thickness: 300}\n  - {id: inner, thickness: %d}\n"+
+			"storeys:\n  - {id: ground, elevation: 0, clear_height: 2500, outline: {box: [W, S, E, O]}, rooms: [{id: a, name: A, box: [A, K, B, N]}, {id: b, name: B, box: [C, K, D, N]}]}\n", name, wall, stated, wall)
+	}
+	is := func(store *storage.Memory, when string, value, sigma float64, provenance geometry.Provenance) {
+		t.Helper()
+		g := derived(t, store)
+		i := slices.IndexFunc(g.Walls, func(w *geometry.Wall) bool { return w.ID == "w-a-b" })
+		if w := g.Walls[i].Thickness; w.Mean != value || w.Sigma != sigma || w.Provenance != provenance {
+			t.Errorf("%s: %v ± %v, %s; want %v ± %v, %s", when, w.Mean, w.Sigma, w.Provenance, value, sigma, provenance)
+		}
+		if a := *room(t, g, "r-a").Area.Value; a != 12 {
+			t.Errorf("%s: the room beside it has %v m²", when, a)
+		}
+	}
+	for _, next := range []int{115, 240} {
+		store := house(t)
+		apply(t, store, revision("a", 240, ", stated: [3]"), false)
+		is(store, "told", 240, 20, "assumed")
+		apply(t, store, revision("b", next, ""), false)
+		is(store, "read off the next revision", float64(next), 10, "plan")
+		apply(t, store, revision("c", next, ""), false)
+		is(store, "and the one after", float64(next), 10, "plan")
+		apply(t, store, revision("d", 175, ", stated: [3]"), false)
+		is(store, "told again", 175, 20, "assumed")
+	}
+	store := house(t)
+	apply(t, store, revision("a", 240, ", stated: [3]"), false)
+	var rows string
+	for n, p := range []struct {
+		id   string
+		x, y int
+	}{{"p-a-2", 4300, 300}, {"p-a-3", 4300, 3300}, {"p-b-1", 4540, 300}, {"p-b-4", 4540, 3300}} {
+		rows += fmt.Sprintf(`{"id": "o-m-%d", "source": "survey", "kind": "coordinate", "at": %q, "value": [%d, %d], "sigma": 3}`+"\n", n, p.id, p.x, p.y)
+	}
+	if err := store.Write(ctx, "observations/measured.jsonl", []byte(rows)); err != nil {
+		t.Fatal(err)
+	}
+	g := derived(t, store)
+	i := slices.IndexFunc(g.Walls, func(w *geometry.Wall) bool { return w.ID == "w-a-b" })
+	if w := g.Walls[i].Thickness; w.Sigma >= 10 {
+		t.Errorf("between measured corners: ± %v", w.Sigma)
 	}
 }
 

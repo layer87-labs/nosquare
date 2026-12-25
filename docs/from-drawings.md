@@ -56,7 +56,8 @@ questions:
 - **What a person has said** instead of the drawing is named beside it: `stated: [2]` on a chain for its second value,
   `stated: [thickness]` on a wall, `[elevation, clear_height, floor_build_up, ceiling_build_up, slab_thickness]` on a
   storey, `[clear_height]` on a room, `[height, sill]` on an opening. These values, and the rooms, walls and openings whose
-  size depends on them, get the source `statement`, each value with at least ± 20 mm. Older sheets without it stay valid.
+  size depends on them, get the source `statement`, each value with at least ± 20 mm. When the next revision shows
+  the thickness of a wall, what was told no longer counts. Older sheets without it stay valid.
 - **Openings over two storeys** name the rooms above in `through: [landing]`.
 
 ## What it decides, and what it does not

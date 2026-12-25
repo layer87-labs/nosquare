@@ -546,8 +546,8 @@ func (w *work) wallThickness(shape *wallShape) WallThickness {
 	provenance, told := corners, 0.0
 	if len(measured) > 0 {
 		provenance = observation.Dominant(measured)
-		if provenance == observation.Assumed && corners != observation.Survey {
-			// nobody measured the corners either, so the wall is known no better than it was told
+		if provenance != observation.Survey && corners != observation.Survey {
+			// nobody measured the corners either, so the wall is known no better than it was told or read off
 			told = slices.MinFunc(measured, func(a, b *observation.Observation) int { return cmp.Compare(a.Sigma, b.Sigma) }).Sigma
 		}
 	}

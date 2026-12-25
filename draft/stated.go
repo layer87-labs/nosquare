@@ -1,6 +1,7 @@
 package draft
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/binary"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/internal/i18n"
 	"github.com/layer87-labs/nosquare/internal/plane"
+	"github.com/layer87-labs/nosquare/observation"
 )
 
 // A sheet can say of single values that a person has stated them, because the drawing does not have them. They go into the
@@ -106,22 +108,38 @@ func spellMark(m *string) string {
 }
 
 // toldWalls records the thickness of each wall that somebody has stated, for its kind or as a value of a chain between its
-// two sides. The corners of the rooms stay what they are: read off the drawing, when only the wall between them was said.
+// two sides. Where an older drawing holds such a row, this one says what it shows, so that the old one no longer counts.
+// The corners of the rooms stay what they are: read off the drawing, when only the wall between them was said.
 func (d *drafter) toldWalls(storey string) {
 	for _, w := range d.walls[storey] {
-		said := w.kind.Thickness
-		if w.crossesStated() {
-			said = w.gap
-		} else if !says(w.kind.Stated, "thickness") {
+		before := d.thicknessBefore(w)
+		said, told := w.gap, w.crossesStated()
+		if !told && says(w.kind.Stated, "thickness") {
+			said, told = w.kind.Thickness, true
+		}
+		if !told && before == "" {
 			continue
 		}
-		row := []any{"kind", "thickness", "wall", w.id, "at", w.a.points[w.i], "reference", "finished"}
+		row := []any{"kind", "thickness", "wall", w.id, "at", cmp.Or(before, w.a.points[w.i]), "reference", "finished"}
 		skins := w.a.skin[w.i] + w.b.skin[w.j]
-		if skins != 0 { // what was said is the masonry
+		if told && skins != 0 { // what was said is the masonry
 			row = append(row, "note", d.toldNote(w.kind.ID+" "+number(said)))
 		}
-		d.value(true, append(row, "value", plane.R1(said+skins))...)
+		d.value(told, append(row, "value", plane.R1(said+skins))...)
 	}
+}
+
+// thicknessBefore is where on the wall a drawing that is there already records its thickness. Empty: none does.
+func (d *drafter) thicknessBefore(w *wall) string {
+	ends := append(w.a.edge(w.i), w.b.edge(w.j)...)
+	for _, s := range d.b.Sessions {
+		for _, o := range s.Rows {
+			if o.Kind == observation.Thickness && o.Drawing != "" && o.Wall == w.id && slices.Contains(ends, o.At) {
+				return o.At
+			}
+		}
+	}
+	return ""
 }
 
 // crossesStated reports whether a stated value lies between the two sides of a wall.
