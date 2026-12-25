@@ -1,5 +1,7 @@
 package building
 
+import "maps"
+
 // The types below are the model files as docs/data-model.md describes them. They hold no coordinates. Optional
 // values that a reader has to tell from an empty one are pointers.
 
@@ -132,6 +134,19 @@ type Room struct {
 	Ceiling  Surface        `json:"ceiling"`
 	Props    map[string]any `json:"props"`
 	State    State          `json:"state"`
+}
+
+// WasPlanned is a property for the program alone: an object that was taken out before anybody had it.
+const WasPlanned = "object.was_planned"
+
+// ShownProps are the properties without those that are for the program alone.
+func ShownProps(props map[string]any) map[string]any {
+	if _, some := props[WasPlanned]; !some {
+		return props
+	}
+	shown := maps.Clone(props)
+	delete(shown, WasPlanned)
+	return shown
 }
 
 // Face is one side of a wall: an edge of a room or of the outside ring of a storey.

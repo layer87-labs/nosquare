@@ -82,7 +82,20 @@ func Sides(g *geometry.Geometry, lang string) []Side {
 			ring = s.Outline
 		}
 	}
-	if ring == nil {
+	sides := SidesOf(ring)
+	if g.Building.North != nil {
+		for i, s := range sides {
+			out := s.out()
+			turn := math.Mod(math.Round((*g.Building.North-math.Atan2(out[1], out[0])*180/math.Pi)*10)/10+720+22.5, 360)
+			sides[i].Facing = i18n.T(lang, "faces "+compass[int(turn/45)])
+		}
+	}
+	return sides
+}
+
+// SidesOf are the straight sides of an outline with their letters.
+func SidesOf(ring plane.Ring) []Side {
+	if len(ring) == 0 {
 		return []Side{}
 	}
 	if ring.DoubleArea() < 0 {
@@ -105,13 +118,7 @@ func Sides(g *geometry.Geometry, lang string) []Side {
 		if plane.R1(plane.Dist(p, q)) < 500 || len(result) == 26 {
 			continue
 		}
-		s := Side{Letter: string(rune('A' + len(result))), From: p, To: q, Length: math.Round(plane.Dist(p, q))}
-		if g.Building.North != nil {
-			out := s.out()
-			turn := math.Mod(math.Round((*g.Building.North-math.Atan2(out[1], out[0])*180/math.Pi)*10)/10+720+22.5, 360)
-			s.Facing = i18n.T(lang, "faces "+compass[int(turn/45)])
-		}
-		result = append(result, s)
+		result = append(result, Side{Letter: string(rune('A' + len(result))), From: p, To: q, Length: math.Round(plane.Dist(p, q))})
 	}
 	return result
 }

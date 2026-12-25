@@ -51,7 +51,7 @@ main { flex: 1; width: 100%; padding: 28px 16px; }
 label { display: block; font-size: 14px; font-weight: 500; }
 label .muted { font-weight: 400; }
 input:not([type=hidden], [type=checkbox], [type=radio]), select, textarea {
-  display: block; width: 100%; margin-top: 5px; padding: 8px 11px; min-height: 40px; font: inherit; font-size: 16px; font-weight: 400; color: inherit;
+  display: block; width: 100%; margin-top: 5px; padding: 8px 11px; min-height: 42px; font: inherit; font-size: 16px; font-weight: 400; color: inherit;
   background: var(--card); border: 1px solid var(--border-strong); border-radius: 8px;
 }
 textarea { resize: vertical; }
@@ -398,3 +398,27 @@ table.shade { width: 100%; max-width: 480px; }
 
 /* messages to the users */
 .letter { width: 100%; height: 480px; border: 1px solid var(--border); border-radius: 8px; resize: vertical; }
+
+/* A roof typed in by hand. */
+.section { display: block; width: min(100%, 400px); height: auto; margin: 0 auto; }
+.section.house { max-height: 300px; margin-bottom: 10px; }
+.section path { vector-effect: non-scaling-stroke; stroke-width: 1; }
+.section .walls { fill: var(--border); stroke: var(--border-strong); }
+.section .room { fill: var(--card); stroke: var(--border-strong); }
+.section .opening { stroke: var(--fg); stroke-width: 4; }
+.section .cover { fill: var(--muted); stroke: var(--muted); }
+.section .mark { stroke: var(--accent); stroke-width: 2; }
+.section .arc { fill: none; stroke: var(--accent); stroke-width: 2; }
+.section .help { stroke: var(--muted); stroke-dasharray: 4 3; }
+.section text { text-anchor: middle; dominant-baseline: central; fill: var(--muted); }
+.section text.letter { fill: var(--fg); font-weight: 600; }
+.options.roofs label { flex-wrap: wrap; }
+.options.roofs .section { flex: 1 1 100%; width: 150px; max-width: 190px; }
+.options label small { display: block; }
+.measure .hint { margin-top: 8px; }
+.measure b { color: var(--accent); font-weight: 600; line-height: 1; }
+.roof-facts { display: grid; margin: 0; }
+.roof-facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 9px 0; border-top: 1px solid var(--border); }
+.roof-facts > div:first-child { border-top: 0; }
+.roof-facts dd { margin: 0 0 0 auto; text-align: right; }
+.roof-facts dd small { display: block; }

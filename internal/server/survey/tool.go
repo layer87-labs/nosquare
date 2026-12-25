@@ -64,6 +64,7 @@ const (
 	ToolSeen      = "found_page" // the same, with all a page needs
 	ToolFound     = "found"      // writes one
 	ToolRoom      = "room"       // makes one, see rooms.go
+	ToolArrange   = "arrange"    // tries furniture and stores nothing, see arrange.go
 )
 
 // Tool is one question or change.
@@ -128,6 +129,8 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 		return j.next(ctx, now)
 	case ToolRead:
 		return j.read(ctx, now)
+	case ToolArrange:
+		return j.tryArrangement(ctx, now)
 	case ToolAdd:
 		return j.addRows(ctx, now)
 	case ToolImport:
@@ -178,6 +181,10 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 		return j.found(ctx, now)
 	case ToolRoom:
 		return j.room(ctx, now)
+	case ToolRoofPage:
+		return j.roofPage(now)
+	case ToolRoofForm:
+		return j.roofWrite(ctx, now)
 	}
 	return nil, fault.New(fault.Usage, "", "unknown tool")
 }
@@ -506,12 +513,27 @@ type AddArgs struct {
 	Observations []map[string]any `json:"observations" jsonschema:"observations as read_model part=schema id=observation describes them, lengths in mm; id, by and time are filled in"`
 }
 
+// foreign refuses rows of an AI client that carry the mark of the roof form: the form would take them for its own.
+func foreign(raw []byte) error {
+	type row struct {
+		Instrument string `json:"instrument"`
+	}
+	var rows []row
+	if json.Unmarshal(raw, &rows) == nil && slices.Contains(rows, row{roofWriter}) { // a row that cannot be read fails later
+		return fault.New(fault.Usage, "instrument", "the instrument \"form\" marks what the roof form of the web page has written; name the instrument that was used, or leave it out")
+	}
+	return nil
+}
+
 func (j *job) addRows(ctx context.Context, now *state) (*Result, error) {
 	var args struct {
 		Session      string          `json:"session"`
 		Observations json.RawMessage `json:"observations"`
 	}
 	if err := j.Input.Tool.arguments(&args); err != nil {
+		return nil, err
+	}
+	if err := foreign(args.Observations); err != nil {
 		return nil, err
 	}
 	files, added, doubtful, err := j.observe(ctx, now, args.Session, args.Observations)

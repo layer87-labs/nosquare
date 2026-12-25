@@ -16,6 +16,9 @@ import (
 // A room typed in by hand: where it goes, its sizes, its doors and windows. Afterwards the person is where the
 // measuring sheet for it is.
 
+// usualOuter is the thickness in cm that the form suggests for the walls to the outside.
+const usualOuter = 30
+
 type roomData struct {
 	Building store.Building
 	Storeys  []survey.OutlineStorey
@@ -46,7 +49,7 @@ func (s *Server) roomPage(w http.ResponseWriter, r *http.Request, c *call) error
 	if err := json.Unmarshal(result.Answer, &page); err != nil {
 		return err
 	}
-	data := roomData{Building: b, Storeys: page.Storeys, First: true, Between: 12, Outer: 30, More: []int{2, 3, 4, 5, 6}, Beside: drawRoom(page.Room)}
+	data := roomData{Building: b, Storeys: page.Storeys, First: true, Between: 12, Outer: usualOuter, More: []int{2, 3, 4, 5, 6}, Beside: drawRoom(page.Room)}
 	for _, storey := range page.Storeys {
 		data.First = data.First && len(storey.Rooms) == 0
 		if storey.ID == q.Get("storey") {
@@ -115,6 +118,7 @@ func roomForm(form url.Values) (args survey.RoomArgs, err error) {
 	args = survey.RoomArgs{Storey: form.Get("storey"), Name: line(form.Get("name"), 100), Beside: form.Get("beside"), Wall: form.Get("wall"),
 		Width: length(form.Get("width")), Depth: length(form.Get("depth")), Height: length(form.Get("height")),
 		Outer: length(form.Get("outer")), Between: length(form.Get("between")), FromEnd: form.Get("from") == "end"}
+	args.Usual = args.Outer == 10*usualOuter // left as it was
 	shift, beyond := strings.CutPrefix(strings.TrimSpace(form.Get("shift")), "-")
 	if args.Shift = length(shift); beyond {
 		args.Shift = -args.Shift

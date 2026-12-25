@@ -16,7 +16,8 @@
 {{else}}<div class="preview">{{.Data.Plan}}<p class="muted small">{{.T "building.no_viewer"}}</p></div>{{end}}</div>
 <nav class="links" aria-label="{{.T "ways.more"}}">
   <a href="/buildings/{{$b.ID}}/todo">{{.T "todo.title"}}</a>
-  {{if $b.CanWrite}}<a href="/buildings/{{$b.ID}}/rooms/new">{{.T "rooms.title"}}</a>{{end}}
+  {{if $b.CanWrite}}<a href="/buildings/{{$b.ID}}/rooms/new">{{.T "rooms.title"}}</a>
+  <a href="/buildings/{{$b.ID}}/roof">{{.T "roof.title"}}</a>{{end}}
   <a href="/buildings/{{$b.ID}}/planning">{{.T "planning.title"}}</a>
   <a href="/buildings/{{$b.ID}}/quantities">{{.T "quantities.title"}}</a>
   <a href="/buildings/{{$b.ID}}/dig">{{.T "dig.title"}}</a>
@@ -81,7 +82,7 @@
 </section>
 {{if and .Data.MCP (or .Data.Shown.Info.Rooms (not $b.CanWrite))}}<section class="card" id="connect">
   <h2>{{.T "connections.title"}}</h2>
-  <p class="muted">{{.T "connections.one"}}</p>
+  <p class="muted">{{.T "connections.one"}}</p>{{if .Data.Shown.Info.Rooms}}<p>{{.T "connections.furniture"}}</p>{{end}}
   {{template "address" .}}
   <p class="small"><a href="/account#connections">{{.T "connections.all"}}</a></p>
 </section>{{end}}
