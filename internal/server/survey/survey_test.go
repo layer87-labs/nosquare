@@ -289,7 +289,7 @@ func FuzzUpload(f *testing.F) {
 		if len(data) == 0 {
 			return
 		}
-		j := job{limits, Input{Archive: data}} // in this process, so that the fuzzer sees what it reaches
+		j := job{Limits: limits, Input: Input{Archive: data}} // in this process, so that the fuzzer sees what it reaches
 		if a := j.run(t.Context()); a.Failure != "" {
 			t.Error(a.Failure)
 		}

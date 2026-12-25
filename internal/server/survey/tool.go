@@ -115,10 +115,21 @@ func (j *job) open(ctx context.Context, files map[string][]byte) (*state, error)
 		return nil, err
 	}
 	found, err := check.Run(ctx, b, result, result.Geometry.InputHash)
-	for i := range found {
-		found[i] = found[i].In(j.Input.Tool.Language)
+	now := &state{files: files, b: b, result: result, found: found}
+	return now.in(j.Input.Tool.Language), err
+}
+
+// in returns the state for one tool, with its findings in a language. Some tools set the language of the building or
+// attach the found lines to the geometry; both stay in the copy, so that the state can serve the next tool.
+func (s state) in(language string) *state {
+	b, result, g := *s.b, *s.result, *s.result.Geometry
+	result.Geometry = &g
+	s.b, s.result = &b, &result
+	s.found = slices.Clone(s.found)
+	for i := range s.found {
+		s.found[i] = s.found[i].In(language)
 	}
-	return &state{files: files, b: b, result: result, found: found}, err
+	return &s
 }
 
 func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error) {
@@ -130,7 +141,12 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 	if err != nil {
 		return nil, err
 	}
-	switch t.Name {
+	return j.use(ctx, now)
+}
+
+// use runs the tool on a state that is open.
+func (j *job) use(ctx context.Context, now *state) (*Result, error) {
+	switch j.Input.Tool.Name {
 	case ToolStatus:
 		return j.status(ctx, now)
 	case ToolCheck:
