@@ -1167,6 +1167,7 @@
   "solar.uncounted": "{name} casts no shade here: its outline crosses itself. Remove it and enter it again.",
   "solar.next_remove": "Remove",
   "solar.near": "Moved panels lie on something else or too near to it: {name}. Move them again or lay this side in straight rows.",
+  "solar.unplaced": "Nobody knows where in the roof the window “{name}” is, so panels may lie on it here. Often the height of its storey is missing.",
   "solar.beyond": "Moved panels lie too near to the edge of the roof or beyond it. Move them again or lay this side in straight rows.",
   "solar.costs": "This change costs panels",
   "solar.costs_about": "Nothing is saved yet.",

@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -402,5 +403,36 @@ func TestTheHeadingOfAFieldIsHarmless(t *testing.T) {
 	m := regexp.MustCompile(`<section class="card" id="e-solar-1"><h2>(.*?)</h2>`).FindStringSubmatch(ada.get("/buildings/" + field(t, a, "building") + "/solar").Body)
 	if m == nil || !strings.HasPrefix(m[1], persian+" long") || strings.Contains(m[1], "\u202e") || len([]rune(m[1])) > 2000 {
 		t.Errorf("%.200q", m)
+	}
+}
+
+// Threat: panels are planned over a window whose place nobody knows, or a line on its way to a storey of unknown height
+// counts as looked at, and no page says so.
+func TestPagesNameWhatNobodyKnowsWithoutTheHeightOfAStorey(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	const file = "observations/plan.jsonl"
+	data, err := os.ReadFile("../../../examples/detached-house/" + file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := slices.DeleteFunc(strings.SplitAfter(string(data), "\n"), func(l string) bool { return strings.Contains(l, `"to": "s-upper"`) })
+	made := ada.api("POST", "/buildings?name=House", archive(t, "detached-house", map[string]string{file: strings.Join(lines, "")}), "Content-Type", "application/zip")
+	house := "/buildings/" + field(t, made, "building")
+	page := ada.get(house + "/solar")
+	if strings.Count(page.Body, "Nobody knows where in the roof the window “Window bath” is") != 1 {
+		t.Errorf("%s", page.Body)
+	}
+	request := `{"type":"elec:cable","from":{"type":"elec:socket","storey":"s-ground","x":2000,"y":2000,"height":300},"to":{"type":"elec:socket","storey":"s-upper","x":5000,"y":3000,"height":300}}`
+	head := hiddenField(t, ada.get(house+"/planning"), "head")
+	if a := ada.post(house+"/planning", "head", head, "do", "line", "request", request); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	if a := ada.get(house + "/planning"); strings.Count(a.Body, "the planned line was compared with nothing") != 1 || strings.Contains(a.Body, "0 m<") {
+		t.Errorf("%s", a.Body)
+	}
+	other := "/buildings/" + field(t, ada.api("POST", "/buildings?name=Whole", archive(t, "detached-house", nil), "Content-Type", "application/zip"), "building")
+	if a := ada.get(other + "/solar"); strings.Contains(a.Body, "Nobody knows where in the roof") {
+		t.Error("all windows have a place")
 	}
 }

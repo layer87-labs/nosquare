@@ -162,6 +162,7 @@ var rules = map[string]struct {
 	"planned_near_line":          {Anomaly, "the planned line comes within %s mm of a line that is there"},
 	"planned_at_opening":         {Anomaly, "the planned line runs through a window, door or passage"},
 	"planned_at_member":          {Anomaly, "the planned line runs through a structural member"},
+	"planned_not_checked":        {Undetermined, "on its way to a storey whose height nobody knows, the planned line was compared with nothing: look for lines, openings and beams there yourself before you drill, or measure how high that storey lies"},
 	"planned_under_tree":         {Anomaly, "the planned line passes %s mm from a tree, under its crown"},
 	"lawn_dry":                   {Anomaly, "%s of %s m² are reached by no sprinkler"},
 	"zone_flow":                  {Anomaly, "the devices behind this valve use %s l/min together, %s l/min arrive"},

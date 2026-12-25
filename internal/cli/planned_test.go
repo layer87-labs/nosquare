@@ -116,3 +116,39 @@ func TestNamesKeepWhatTheirWritingNeeds(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+// Threat: a line of unknown length is bought or drilled as one of 0.00 m, and nobody hears of the windows that the panels
+// do not go around.
+func TestPlanSaysWhatNobodyKnowsWithoutTheHeightOfAStorey(t *testing.T) {
+	house := filepath.Join(t.TempDir(), "house")
+	if err := os.CopyFS(house, os.DirFS("../../examples/detached-house")); err != nil {
+		t.Fatal(err)
+	}
+	survey := filepath.Join(house, "observations", "plan.jsonl")
+	data, err := os.ReadFile(survey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var kept []string
+	for _, l := range strings.SplitAfter(string(data), "\n") {
+		if !strings.Contains(l, `"to": "s-upper"`) {
+			kept = append(kept, l)
+		}
+	}
+	if err := os.WriteFile(survey, []byte(strings.Join(kept, "")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	const line = `{line: {type: "elec:cable", from: {type: "elec:socket", storey: s-ground, x: 2000, y: 2000, height: 300}, to: {type: "elec:socket", storey: s-upper, x: 5000, y: 3000, height: 300}}}`
+	if code, _, stderr := runMain(t, line, "planned", "apply", "-", house); code != 0 {
+		t.Fatalf("%d %s", code, stderr)
+	}
+	code, stdout, stderr := runMain(t, "", "planned", "list", house)
+	if code != 0 || strings.Contains(stdout, " 0.00 m") {
+		t.Errorf("%d %s %s", code, stdout, stderr)
+	}
+	for _, want := range []string{"length not known", "panels may lie on it: Window bath", "was compared with nothing"} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("does not say %q: %s", want, stdout)
+		}
+	}
+}

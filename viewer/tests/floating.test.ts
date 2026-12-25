@@ -4,6 +4,9 @@ import { parseGeometry } from '../src/contract.ts';
 import { contentsOfWall, sharesOf } from '../src/disciplines.ts';
 import { Model } from '../src/model.ts';
 import { buildParts } from '../src/scene/parts.ts';
+import { HIDDEN, type Part } from '../src/scene/batch.ts';
+import { makeStyler } from '../src/scene/styles.ts';
+import { initialState } from '../src/state.ts';
 
 const read = (id: string) => JSON.parse(readFileSync(new URL(`../../examples/${id}/derived/geometry.json`, import.meta.url), 'utf8'));
 
@@ -71,6 +74,21 @@ describe.each([['terraced-house', 's-attic'], ['terraced-house', 's-upper'], ['d
       expect(own.length, g.id).toBeGreaterThan(1);
       expect(own.every((p) => p.mesh.position.length > 0), g.id).toBe(true);
     }
+  });
+  it('is shown without that storey, and the storey alone', () => {
+    const shown = (m: Model, at: number | null) => {
+      const state = { ...initialState(), systems: m.geo.systems.map((s) => s.id) };
+      const style = makeStyler({ state, model: m, theme: 'light', level: at, traced: new Set(), hover: null, cutaway: new Set(), hidden: new Set(), lit: new Set(), overrides: new Map() });
+      return buildParts(m).filter((p) => style({ state: 'existing', ...p } as unknown as Part) !== HIDDEN).map((p) => p.entity);
+    };
+    expect(known.leftOut).toEqual([]);
+    expect(model.leftOut).toEqual([storey]);
+    const [whole, before] = [shown(model, null), shown(known, null)];
+    expect(whole.filter((e) => ['wall', 'room', 'opening', 'slab'].includes(e.kind) && e.storey === storey)).toEqual([]);
+    const others = (list: typeof whole) => new Set(list.filter((e) => ['wall', 'room', 'opening', 'slab', 'roof'].includes(e.kind) && (e.kind === 'roof' || e.storey !== storey)).map((e) => e.id));
+    expect(others(whole)).toEqual(others(before));
+    expect(others(whole).size).toBeGreaterThan(0);
+    expect(shown(model, level).some((e) => e.kind === 'wall' && e.storey === storey)).toBe(true);
   });
   it('finds nothing in the walls of another storey', () => {
     const every = Math.ceil(model.geo.walls.length / 20); // of the office only some

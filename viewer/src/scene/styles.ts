@@ -155,6 +155,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
   const apart = (state.room !== null && !walk) || hidden.size > 0 || bones;
   const cut = state.cutZ !== null || state.cutV !== null;
   const property = ['natural', 'provenance', 'uncertainty'].includes(state.color) ? null : new PropertyColors(model, state.color);
+  const missing = level === null && !walk ? new Set(model.leftOut.map((id) => model.order.get(id)!)) : null;
   const lowest = Math.min(...model.geo.storeys.map((s) => s.elevation.value ?? 0));
 
   // Who looks into the ground without having chosen lines wants to see what is there.
@@ -176,6 +177,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     if (part.cross && !inShade) return HIDDEN;
     if (e.kind === 'around' && !panels && !isSelected) return HIDDEN;
     if (level !== null && !part.levels.includes(level)) return HIDDEN;
+    if (missing?.size && ((part.lineLevels ?? (role === 'found' ? part.levels : [])).some((l) => missing.has(l)) || model.adrift(e))) return HIDDEN;
     if (e.kind === 'element' && !isSelected) {
       if (off.has(model.groupOf(e)) || (state.structure === 'none' && model.isStructure(e))) return HIDDEN;
     }

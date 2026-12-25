@@ -41,6 +41,7 @@ type solarData struct {
 	Latitude string
 	Moved    string       // the field whose panels were just moved
 	Refused  solarRefusal // why they were not
+	Unplaced []string     // windows in the roof that the panels do not go around
 }
 
 // solarNext is something next door with what its form holds, in metres.
@@ -334,6 +335,7 @@ func (s *Server) showSolar(w http.ResponseWriter, r *http.Request, c *call, stat
 			d.Latitude = local(*answer.Sun.Latitude, 1)
 		}
 	}
+	d.Unplaced = answer.Unplaced
 	for _, f := range answer.Panels {
 		x := solarField{Field: f, Title: line(f.Title(c.language), 2000), Around: strings.Join(f.KeptFree, ", "), Near: strings.Join(f.On, ", "), Open: f.ID == d.Moved}
 		if f.ID == refused.ID {

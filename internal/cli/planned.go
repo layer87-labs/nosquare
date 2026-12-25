@@ -33,7 +33,11 @@ func plannedListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string)
 		}
 		var lines []string
 		for _, r := range list.Lines {
-			text := fmt.Sprintf("%s  %s %s  %s → %s  %.2f m", r.ID, r.Kind, r.Size, r.From, r.To, r.Metres)
+			length := a.t("length not known")
+			if r.Known {
+				length = fmt.Sprintf("%.2f m", r.Metres)
+			}
+			text := fmt.Sprintf("%s  %s %s  %s → %s  %s", r.ID, r.Kind, r.Size, r.From, r.To, length)
 			if r.Remark != "" {
 				text += " (" + r.Remark + ")"
 			}
@@ -68,6 +72,9 @@ func plannedListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string)
 			if f.Fixed {
 				lines = append(lines, f.ID+"  "+a.t("panels on this side of the roof were moved, so all of them keep their places"))
 			}
+		}
+		for _, name := range list.Unplaced {
+			lines = append(lines, a.t(planning.UnplacedText, name))
 		}
 		if list.Sun != nil {
 			lines = append(lines, a.sun(list.Sun)...)

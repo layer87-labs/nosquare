@@ -793,7 +793,9 @@ export class NosquareViewer extends HTMLElement {
     const hint = this.tool === 'measure' ? t.measureHint : this.tool === 'demo' ? t.demoHint : state.view === 'walk' ? t.walkHint : '';
     const crossed = !hint && this.engine?.shaded.size && state.states.includes('planned') && state.cover && !state.sel && !state.storey && !state.room && state.scope !== 'plot';
     if (crossed) ui.hint.replaceChildren(h('span', {}, typeof this.sunshine === 'object' && this.sunshine?.north_assumed ? t.solar.crossedRough : t.solar.crossed));
-    ui.hint.hidden = !hint && !crossed;
+    const left = !hint && !crossed && this.engine?.level === null && state.scope !== 'plot' ? model.leftOut : [];
+    if (left.length) ui.hint.replaceChildren(h('span', {}, t.leftOut(left.map((id) => model.storeyName(id, this.language)).join(', '))));
+    ui.hint.hidden = !hint && !crossed && !left.length;
     if (hint) ui.hint.replaceChildren(h('span', {}, hint), this.tool === 'demo' ? h('button', { class: 'btn', onclick: () => this.toggleAllLamps() }, icon('lamp'), t.demoAll) : '');
     if (detail) this.renderDetail();
     this.renderLive();
