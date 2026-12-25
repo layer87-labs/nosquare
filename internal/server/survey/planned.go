@@ -419,7 +419,7 @@ func (j *job) planning(ctx context.Context, now *state) (*Result, error) {
 	}
 	losses := planning.Losses(now.b, now.result, after.result, done.Created, j.Input.Tool.Language)
 	if j.Input.Tool.Via == "browser" && !j.Input.Tool.Confirmed && len(losses) > 0 {
-		return nil, costs(losses, planning.List(now.b, now.result.Geometry, j.Input.Tool.Language).Panels)
+		return nil, costs(losses, planning.List(now.b, now.result.Geometry, j.Input.Tool.Language).Panels, j.Input.Tool.Language)
 	}
 	for _, x := range losses {
 		c.Remarks = append(c.Remarks, x.String(j.Input.Tool.Language))
@@ -428,15 +428,12 @@ func (j *job) planning(ctx context.Context, now *state) (*Result, error) {
 }
 
 // costs are the lines a person reads before a change takes panels from a field. The page names it as its card does.
-func costs(losses []planning.Loss, fields []planning.Field) error {
+func costs(losses []planning.Loss, fields []planning.Field, lang string) error {
 	var list fault.List
 	for _, x := range losses {
-		name := x.Name
+		name := harmlessText(x.Name)
 		if i := slices.IndexFunc(fields, func(f planning.Field) bool { return f.ID == x.ID }); i >= 0 {
-			name = fields[i].Where
-			if fields[i].Name != "" {
-				name = fields[i].Name + " · " + fields[i].Where
-			}
+			name = harmlessText(fields[i].Title(lang))
 		}
 		if x.TooMany {
 			list = append(list, fault.New(fault.Expectation, x.ID, "%s: no panels any more, %d before. The building would have more panels than the program can lay", name, x.Before))

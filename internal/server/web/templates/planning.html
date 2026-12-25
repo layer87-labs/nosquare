@@ -27,7 +27,7 @@
 <form method="post" action="{{$address}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="do" value="remove"><input type="hidden" name="id" value="{{.ID}}"><button class="btn">{{$.T "planning.remove"}}</button></form></div>{{end}}</div>{{end}}
 </section>{{end}}
 <section class="card"><h2>{{.T "solar.title"}}</h2>
-{{range .Data.Panels}}<div class="planned"><p><strong>{{or .Name .Where}}</strong>{{if .Known}} · {{$.T "solar.count" "n" (print .Count)}}{{end}}</p>{{if .Known}}<p class="muted small">{{$.T (print "solar.basis_" .Basis)}}</p>{{end}}</div>{{else}}<p class="muted">{{.T "solar.about"}}</p>{{end}}
+{{range .Data.Panels}}<div class="planned"><p><strong>{{.Title $.Language}}</strong>{{if .Known}} · {{$.T "solar.count" "n" (print .Count)}}{{end}}</p>{{if .TooMany}}<p class="notice">{{$.T "solar.too_many"}}. {{$.T "solar.too_many_about"}}</p>{{end}}{{if .Known}}<p class="muted small">{{$.T (print "solar.basis_" .Basis)}}</p>{{end}}</div>{{else}}<p class="muted">{{.T "solar.about"}}</p>{{end}}
 <p><a class="btn" href="/buildings/{{$b.ID}}/solar">{{.T "solar.open"}}</a></p></section>
 <section class="card"><h2>{{.T "radio.title"}}</h2><p class="muted">{{.T "radio.about"}}</p><p><a class="btn" href="/buildings/{{$b.ID}}/radio">{{.T "radio.open"}}</a></p></section>
 {{if .Data.Material}}<section class="card"><h2>{{.T "planning.material"}}</h2><p class="muted small">{{.T "planning.material_about"}} {{.Data.Note}}</p>

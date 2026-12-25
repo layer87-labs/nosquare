@@ -194,12 +194,13 @@ func todoListCommand(a *app, flags *flag.FlagSet) func(context.Context, []string
 			if x.Due != "" {
 				head = append(head, a.t("until %s", x.Due))
 			}
-			out.lines = append(out.lines, fmt.Sprintf("%3d  %s", x.Number, strings.Join(head, " · ")), "     "+x.Text)
+			out.lines = append(out.lines, fmt.Sprintf("%3d  %s", x.Number, strings.Join(head, " · ")))
+			out.lines = append(out.lines, indented(x.Text)...)
 			if x.Answer != "" {
-				out.lines = append(out.lines, "     "+a.t("Answer")+": "+x.Answer)
+				out.lines = append(out.lines, indented(a.t("Answer")+": "+x.Answer)...)
 			}
 			if x.Note != "" {
-				out.lines = append(out.lines, "     "+x.Note)
+				out.lines = append(out.lines, indented(x.Note)...)
 			}
 		}
 		if len(items) == 0 {
@@ -245,4 +246,13 @@ func todoExportCommand(a *app, flags *flag.FlagSet) func(context.Context, []stri
 			Entries int    `json:"entries"`
 		}{file, len(items)}, lines: []string{a.t("wrote %s", file)}, next: "send it to who has to answer"}, nil
 	})
+}
+
+// indented keeps the lines of a text that somebody has written.
+func indented(text string) []string {
+	lines := strings.Split(text, "\n")
+	for i := range lines {
+		lines[i] = "     " + lines[i]
+	}
+	return lines
 }

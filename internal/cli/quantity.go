@@ -186,7 +186,7 @@ func quantitiesCommand(a *app, flags *flag.FlagSet) func(context.Context, []stri
 		case "csv":
 			err = list.WriteCSV(&content)
 		default:
-			content.WriteString(strings.Join(a.quantityLines(list), "\n") + "\n")
+			content.WriteString(printable(a.quantityLines(list)) + "\n")
 		}
 		if err != nil {
 			return result{}, err

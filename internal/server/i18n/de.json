@@ -1092,6 +1092,8 @@
   "solar.count": "{n} Module",
   "solar.count_one": "1 Modul",
   "solar.none_fit": "Ein Modul dieser Größe passt hier nicht",
+  "solar.too_many": "Hier liegen keine Module",
+  "solar.too_many_about": "Das Gebäude hat mehr Module, als das Programm legen kann. Nimm größere oder verwirf ein Feld.",
   "solar.unknown": "Die Ecken dieses Dachs sind noch nicht bekannt",
   "solar.around": "Frei gelassen:",
   "solar.picture": "Gerade auf diese Seite gesehen. Links steht die Nummer der Reihe, in den Modulen die der Spalte.",
