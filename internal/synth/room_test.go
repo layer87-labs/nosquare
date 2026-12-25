@@ -43,3 +43,26 @@ func TestTheWrongValueIsRepeatedFirst(t *testing.T) {
 		}
 	}
 }
+
+// In a house more suspects lie side by side. What somebody is asked to measure again has to contain the wrong value as
+// often as the words say, and the chance must not promise more. Seeds other than those it was tuned on.
+func TestWhatIsAskedForInAHouseContainsTheWrongValue(t *testing.T) {
+	var guesses []Guess
+	for seed := range uint64(12) {
+		r, err := Run(t.Context(), "full", "lived-in", 20_000+seed, 15)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range r.Mistakes {
+			guesses = append(guesses, m.Guess)
+		}
+	}
+	s := Count(guesses)
+	if s.Cases < 30 || s.One == 0 || s.Wall == 0 {
+		t.Fatalf("%+v", s)
+	}
+	t.Logf("%d cases, %.1f %% named first, %.1f %% claimed; one: %d, %.1f %% right; wall: %d, %.1f %% right", s.Cases, *s.First, *s.Claims, s.One, *s.OneRight, s.Wall, *s.WallRight)
+	if *s.OneRight < 80 || *s.WallRight < 90 || *s.Claims > *s.First+10 {
+		t.Errorf("%d of one %.1f %%, %d of a wall %.1f %%, first %.1f %%, claimed %.1f %%", s.One, *s.OneRight, s.Wall, *s.WallRight, *s.First, *s.Claims)
+	}
+}

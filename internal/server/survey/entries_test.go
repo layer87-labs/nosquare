@@ -1,12 +1,19 @@
 package survey
 
 import (
+	"encoding/json"
 	"fmt"
+	"io"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/layer87-labs/nosquare/check"
 	"github.com/layer87-labs/nosquare/fault"
+	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/houses"
+	"github.com/layer87-labs/nosquare/observation"
 )
 
 // Threat: a list as long as it may be. A page and an answer hold a part of it and name the rest.
@@ -43,5 +50,50 @@ func TestLongToDoList(t *testing.T) {
 	}
 	if _, err := p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolList, Args: []byte(`{"format":"pdf"}`)}}); fault.CodeOf(err) != fault.Limit {
 		t.Errorf("3000 entries on paper: %v", err)
+	}
+}
+
+// Another value of the same contradiction is to be repeated first, which changes the id: nothing was opened or closed,
+// and the finding goes on the list once.
+func TestAContradictionStaysTheSameWhateverIsRepeatedFirst(t *testing.T) {
+	h := houses.Example(t, "terraced-house")
+	b, _ := h.Derive()
+	for _, o := range b.Observations {
+		if o.Kind == observation.Distance && o.Source == "survey" && o.From == "p-parlour-1-j1" && o.To == "p-parlour-1-j2" {
+			h.Add(houses.Row{"kind": "distance", "from": o.From, "to": o.To, "value": o.Value[0] + 45, "instrument": "laser", "supersedes": o.ID})
+			break
+		}
+	}
+	b, r := h.Derive()
+	found, err := check.Run(t.Context(), b, r, r.Geometry.InputHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(found, func(f check.Finding) bool { return slices.Contains(f.Objects, "o-test-1") })
+	conflict := r.Report.Conflicts[0]
+	second := conflict.Suspects[slices.IndexFunc(conflict.Suspects, func(s geometry.Suspect) bool { return s.ID != conflict.RepeatFirst })].ID
+	other := "f-measurement-conflict-" + second
+	for _, s := range conflict.Suspects {
+		if s.ID != second {
+			other += "-" + s.ID
+		}
+	}
+	before := slices.Clone(found)
+	before[i].ID = other
+	if c := compareFindings(before, found); other == found[i].ID || len(c.Opened) > 0 || len(c.Closed) > 0 {
+		t.Errorf("%s and %s: %+v", other, found[i].ID, c)
+	}
+	files := example(t, "terraced-house")
+	row, err := h.Open(t.Context(), "observations/test.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if files["observations/test.jsonl"], err = io.ReadAll(row); err != nil {
+		t.Fatal(err)
+	}
+	args, _ := json.Marshal(EntryArgs{New: []NewEntry{{Finding: found[i].ID}, {Finding: other}}})
+	_, err = pool(usual()).Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolEntry, Language: "en", By: "Ada", Time: "2026-12-23T10:00:00+00:00", Args: args}})
+	if fault.CodeOf(err) != fault.Exists {
+		t.Errorf("the same finding twice: %v", err)
 	}
 }

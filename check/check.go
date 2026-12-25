@@ -15,6 +15,7 @@ import (
 	"github.com/layer87-labs/nosquare/internal/plane"
 	"github.com/layer87-labs/nosquare/observation"
 	"github.com/layer87-labs/nosquare/solve"
+	"github.com/layer87-labs/nosquare/survey"
 )
 
 // Class says what a finding means and what has to be done about it.
@@ -71,7 +72,13 @@ type Finding struct {
 	Message  string   `json:"message"`
 
 	text i18n.Text
+	also []string // other ids of the same finding, see Is
 }
+
+// Is tells whether an id names this finding. The id of a contradiction begins with the measurement to repeat first, and
+// which one that is can change with a new measurement or a new version of the program; an entry on the list stays tied
+// to it.
+func (f *Finding) Is(id string) bool { return f.ID == id || slices.Contains(f.also, id) }
 
 // In returns the finding with its message in a language.
 func (f Finding) In(lang string) Finding {
@@ -208,6 +215,7 @@ type checker struct {
 	points map[string]pointAt // determined ones, on demand
 	levels map[string]int     // of what a line runs between, see levels
 	found  []Finding
+	sheet  *survey.Catalogue // on demand, for the numbers of corners
 }
 
 func (c *checker) add(f Finding) { c.found = append(c.found, f) }
@@ -227,7 +235,7 @@ func Run(ctx context.Context, b *building.Building, r *geometry.Result, stored s
 	if stored != c.g.InputHash {
 		c.add(newFinding(StaleGeometry, []string{"derived"}))
 	}
-	c.measurements()
+	c.measurements(ctx)
 	c.walls()
 	c.eachRoom()
 	c.openings()
@@ -258,7 +266,7 @@ func Run(ctx context.Context, b *building.Building, r *geometry.Result, stored s
 	return c.found, nil
 }
 
-func (c *checker) measurements() {
+func (c *checker) measurements(ctx context.Context) {
 	for _, s := range c.r.Report.Skipped {
 		objects := s.Objects
 		if s.Rule == "point_not_on_wall" {
@@ -273,12 +281,16 @@ func (c *checker) measurements() {
 		}
 		return "mm"
 	}
-	wrong := func(certain bool, ids []string, value float64, group i18n.Text) {
+	wrong := func(certain bool, ids, order []string, value float64, group i18n.Text) {
 		rule, unit := "measurement_doubtful", unitOf(ids[0])
 		if certain {
 			rule = "measurement_conflict"
 		}
-		c.add(newFinding(rule, ids, number(value), i18n.M(unit), group).with(value, unit))
+		f := newFinding(rule, ids, number(value), i18n.M(unit), group).with(value, unit)
+		for _, id := range order { // whichever comes first, the others keep their order
+			f.also = append(f.also, newFinding(rule, append([]string{id}, slices.DeleteFunc(slices.Clone(order), func(x string) bool { return x == id })...)).ID)
+		}
+		c.add(f)
 	}
 	explained := map[string]bool{}
 	for _, conflict := range c.r.Report.Conflicts {
@@ -290,6 +302,18 @@ func (c *checker) measurements() {
 		first := suspects[0]
 		var hint i18n.Text
 		switch {
+		case len(conflict.RepeatWall) == 2:
+			room, from, to := c.wallNumbers(ctx, conflict.RepeatWall)
+			hint = i18n.M(" (or one of the %d listed: they explain it equally well and nothing tells which one is wrong; measure this wall again, all parts: %s, from corner %s to corner %s)", len(ids), room, from, to)
+			if room == "" {
+				hint = i18n.M(" (or one of the %d listed: they explain it equally well and nothing tells which one is wrong; measure this wall again, all parts)", len(ids))
+			}
+		case len(ids) > 1 && !conflict.Likely:
+			hint = i18n.M(" (or one of the %d listed: they explain it equally well and nothing tells which one is wrong; start with this one)", len(ids))
+		case len(ids) > 1 && first.Slip == solve.Point:
+			hint = i18n.M(" (or one of the %d listed: they explain it equally well; repeat this one first, it would fit if one end was held at the next point, such as the other edge of a door)", len(ids))
+		case first.Slip == solve.Point:
+			hint = i18n.M(" (it would fit if one end was held at the next point, such as the other edge of a door)")
 		case len(ids) > 1 && first.WouldFit != nil:
 			hint = i18n.M(" (or one of the %d listed: they explain it equally well; repeat this one first, it would fit if it were %s mm: %s)",
 				len(ids), number(*first.WouldFit), slips[first.Slip])
@@ -298,7 +322,11 @@ func (c *checker) measurements() {
 		case first.WouldFit != nil:
 			hint = i18n.M(" (it would fit if it were %s mm: %s)", number(*first.WouldFit), slips[first.Slip])
 		}
-		wrong(conflict.Strength == solve.Contradiction, ids, first.OffBy, hint)
+		var order []string
+		for _, s := range conflict.Suspects {
+			order = append(order, s.ID)
+		}
+		wrong(conflict.Strength == solve.Contradiction, ids, order, first.OffBy, hint)
 	}
 	for _, s := range c.r.Report.Suspects {
 		if explained[s.ID] {
@@ -306,11 +334,22 @@ func (c *checker) measurements() {
 		}
 		o, unit := rows[s.ID], unitOf(s.ID)
 		if o.Source != "plan" {
-			wrong(math.Abs(*s.Standardized) >= solve.Certain, []string{o.ID}, s.Residual, i18n.Text{})
+			wrong(math.Abs(*s.Standardized) >= solve.Certain, []string{o.ID}, nil, s.Residual, i18n.Text{})
 		} else if math.Abs(s.Residual) > 30 {
 			c.measured("plan_deviation", s.Residual, unit, o.ID)
 		}
 	}
+}
+
+// wallNumbers are the room of a wall and its corners as the measuring sheet numbers them, empty when it cannot.
+func (c *checker) wallNumbers(ctx context.Context, wall []string) (room, from, to string) {
+	if c.sheet == nil {
+		var err error
+		if c.sheet, err = survey.NewCatalogue(ctx, c.b, survey.FactsFrom(c.b, c.r)); err != nil {
+			c.sheet = &survey.Catalogue{}
+		}
+	}
+	return c.sheet.WallNumbers(wall)
 }
 
 // slips are usual mistakes with a number.

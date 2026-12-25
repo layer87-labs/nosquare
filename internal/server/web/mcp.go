@@ -176,7 +176,7 @@ func (m *client) server() *mcp.Server {
 
 	tool(m, server, "list_buildings", "List buildings", "The buildings of this connection with id, name, size, role and head version. Start here.", reads, m.listBuildings)
 	tool(m, server, "building_status", "Status of a survey", "What is determined, how good each room is, what is missing and what to do next.", reads, m.ask(survey.ToolStatus, true))
-	tool(m, server, "check", "Check", "Contradictions between measurements and other findings that are still open.", reads, checkTool(m))
+	tool(m, server, "check", "Check", "Contradictions between measurements and other findings that are still open. When several values explain a contradiction equally well, the message says whether to start with one of them or to measure a whole wall again; pass that on as it is and do not pick a value yourself.", reads, checkTool(m))
 	tool(m, server, "next_measurements", "Next measurements", "The measurements that improve the model most, best first. Their key is the field for import_sheet.", reads, nextTool(m))
 	tool(m, server, "read_model", "Read the model", "One part of the model: an overview, a storey, an object with its geometry and measurements, or the formats, types, properties and object templates for editing.", reads, m.readModel)
 	tool(m, server, "view_link", "Link to the 3D view", "Address of the 3D view for the person. It needs a sign-in and membership, so it gives nobody else access.", reads, m.viewLink)

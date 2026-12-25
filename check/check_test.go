@@ -7,9 +7,12 @@ import (
 	"testing"
 
 	"github.com/layer87-labs/nosquare/advice"
+	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/check"
 	"github.com/layer87-labs/nosquare/internal/houses"
+	"github.com/layer87-labs/nosquare/observation"
 	"github.com/layer87-labs/nosquare/survey"
+	"github.com/layer87-labs/nosquare/todo"
 )
 
 // findings of a fresh result, by rule and objects.
@@ -323,6 +326,64 @@ func TestAValueMeasuredTwiceIsNotRepeatedFirst(t *testing.T) {
 	h.Add(wrong)
 	if got := first(); got == "" || got == "o-test-3" {
 		t.Errorf("%q first: it was measured twice", got)
+	}
+}
+
+// A value along a wall with a door is 45 mm off. Which part of the wall it is, nothing tells: the wall is named, with the
+// corners as the sheet numbers them, and an entry made of the finding stays tied to it whatever is named first.
+func TestAWallWhosePartsCannotBeToldApartIsNamed(t *testing.T) {
+	h := houses.Example(t, "terraced-house")
+	b, _ := h.Derive()
+	var part *observation.Observation
+	for _, o := range b.Observations {
+		if o.Kind == observation.Distance && o.Source == "survey" && o.From == "p-parlour-1-j1" && o.To == "p-parlour-1-j2" {
+			part = o
+		}
+	}
+	if part == nil {
+		t.Fatal("no part of a wall")
+	}
+	h.Add(houses.Row{"kind": "distance", "from": part.From, "to": part.To, "value": part.Value[0] + 45, "instrument": "laser", "supersedes": part.ID})
+	b, r := h.Derive()
+	if len(r.Report.Conflicts) != 1 || r.Report.Conflicts[0].Likely || len(r.Report.Conflicts[0].RepeatWall) != 2 || !slices.Contains(r.Report.Conflicts[0].RepeatParts, "o-test-1") {
+		t.Fatalf("%+v", r.Report.Conflicts)
+	}
+	catalogue, err := survey.NewCatalogue(t.Context(), b, survey.FactsFrom(b, r))
+	if err != nil {
+		t.Fatal(err)
+	}
+	room, from, to := catalogue.WallNumbers(r.Report.Conflicts[0].RepeatWall)
+	found, err := check.Run(t.Context(), b, r, r.Geometry.InputHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(found, func(f check.Finding) bool { return slices.Contains(f.Objects, "o-test-1") })
+	f := found[i]
+	for lang, want := range map[string]string{
+		"en": "measure this wall again, all parts: " + room + ", from corner " + from + " to corner " + to,
+		"de": "diese Wand neu messen, alle Teilstücke: " + room + ", von Ecke " + from + " bis Ecke " + to,
+	} {
+		if got := f.In(lang).Message; !strings.Contains(got, want) || strings.Contains(got, "would fit") {
+			t.Errorf("%q, want %q", got, want)
+		}
+	}
+	for _, first := range f.Objects {
+		id := "f-" + strings.ReplaceAll(f.Rule, "_", "-") + "-" + first
+		for _, s := range r.Report.Conflicts[0].Suspects {
+			if s.ID != first {
+				id += "-" + s.ID
+			}
+		}
+		if !f.Is(id) {
+			t.Errorf("%s is not %s", id, f.ID)
+		}
+		b.Entries = []building.Entry{{ID: "td-1", State: "open", Finding: id}}
+		if items := todo.Of(b, r, found, todo.Filter{}, "en"); items[0].Now != "open" {
+			t.Errorf("an entry about %s counts as %s", id, items[0].Now)
+		}
+		if _, err := todo.Take(b, found, f.ID, "en"); err == nil {
+			t.Errorf("%s is on the list twice", id)
+		}
 	}
 }
 
