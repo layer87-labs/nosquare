@@ -5,8 +5,10 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -204,5 +206,85 @@ func TestEntryInTheMCPRegistry(t *testing.T) {
 	}
 	if strings.Contains(string(data), "secrets.") {
 		t.Error("there is no secret")
+	}
+}
+
+// Threat: an answer nobody expected passes for "not there", and something is published that can never be taken back.
+func TestWhatIsPublishedInTheMCPRegistry(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the step runs on Linux")
+	}
+	data, err := os.ReadFile(".github/workflows/mcp-registry.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var workflow struct {
+		Jobs map[string]struct {
+			Steps []struct {
+				ID  string `yaml:"id"`
+				Run string `yaml:"run"`
+			} `yaml:"steps"`
+		} `yaml:"jobs"`
+	}
+	if err := yaml.Unmarshal(data, &workflow); err != nil {
+		t.Fatal(err)
+	}
+	script := ""
+	for _, step := range workflow.Jobs["due"].Steps {
+		if step.ID == "due" {
+			script = step.Run
+		}
+	}
+	if script == "" {
+		t.Fatal("no step decides what is due")
+	}
+	programs := t.TempDir()
+	for name, text := range map[string]string{
+		"gh":   "#!/usr/bin/env bash\necho v1.2.3\n",
+		"curl": "#!/usr/bin/env bash\nwhile [ \"$1\" != --output ]; do shift; done\nprintf %s \"$BODY\" > \"$2\"\nprintf %s \"$STATUS\"\n",
+	} {
+		if err := os.WriteFile(filepath.Join(programs, name), []byte(text), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const byHand, schedule, release = "workflow_dispatch", "schedule", "workflow_run"
+	const other, same = `{"servers": [{"server": {"version": "1.2.2"}}]}`, `{"servers": [{"server": {"version": "1.2.3"}}, {"server": {"version": "1.2.2"}}]}`
+	for _, c := range []struct {
+		status, body string
+		publishes    []string // the others end quietly
+		fails        bool
+	}{
+		{status: "404", body: `{"status": 404}`, publishes: []string{byHand}},
+		{status: "200", body: `{"servers": []}`, publishes: []string{byHand}},
+		{status: "200", body: other, publishes: []string{byHand, schedule, release}},
+		{status: "200", body: same},
+		{status: "200", body: "", fails: true},
+		{status: "200", body: "{}", fails: true},
+		{status: "200", body: "null", fails: true},
+		{status: "200", body: "<html></html>", fails: true},
+		{status: "200", body: "[{}]", fails: true},
+		{status: "200", body: `{"servers": null}`, fails: true},
+		{status: "200", body: `{"servers": [{}]}`, fails: true},
+		{status: "200", body: `{"servers": [{"server": {"version": "1.2.2"}}, {}]}`, fails: true},
+		{status: "200", body: other + other, fails: true},
+		{status: "500", body: other, fails: true},
+	} {
+		for _, event := range []string{byHand, schedule, release} {
+			dir := t.TempDir()
+			output := filepath.Join(dir, "output")
+			step := exec.Command("bash", "-e", "-c", script)
+			step.Env = append(os.Environ(), "PATH="+programs+string(os.PathListSeparator)+os.Getenv("PATH"), "STATUS="+c.status, "BODY="+c.body,
+				"RUNNER_TEMP="+dir, "GITHUB_OUTPUT="+output, "GITHUB_STEP_SUMMARY="+filepath.Join(dir, "summary"),
+				"GITHUB_EVENT_NAME="+event, "GITHUB_REPOSITORY=example/repo")
+			said, err := step.CombinedOutput()
+			written, _ := os.ReadFile(output) // it is missing when nothing is due
+			want := ""
+			if slices.Contains(c.publishes, event) {
+				want = "version=1.2.3\n"
+			}
+			if string(written) != want || (err != nil) != c.fails {
+				t.Errorf("%s %s, %s: %q, %v\n%s", c.status, c.body, event, written, err, said)
+			}
+		}
 	}
 }
