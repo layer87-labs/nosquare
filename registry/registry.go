@@ -191,6 +191,21 @@ func (r *Registry) Types() []Type {
 	return result
 }
 
+// Material returns the entry of a material.
+func (r *Registry) Material(name string) (Material, bool) {
+	m, ok := r.materials[name]
+	return m, ok
+}
+
+// Materials returns all entries in the order of their texts.
+func (r *Registry) Materials() []Material {
+	result := make([]Material, 0, len(r.materials))
+	for _, name := range slices.Sorted(maps.Keys(r.materials)) {
+		result = append(result, r.materials[name])
+	}
+	return result
+}
+
 // Properties returns the known properties in the order of the files.
 func (r *Registry) Properties() []Property { return r.properties }
 

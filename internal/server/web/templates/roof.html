@@ -9,13 +9,13 @@
 {{if eq $d.Step "none"}}<section class="card empty"><p>{{$d.Obstacle}}</p>
 {{if $b.CanWrite}}{{if or (eq $d.Page.Obstacle "rooms") (eq $d.Page.Obstacle "height")}}<p><a class="btn primary" href="/buildings/{{$b.ID}}/rooms/new">{{.T "rooms.title"}}</a></p>{{else}}<p class="muted small">{{.T "roof.elsewhere"}} <a href="/buildings/{{$b.ID}}/new">{{.T "upload.version"}}</a></p>{{end}}{{end}}</section>
 {{else if eq $d.Step "other"}}<section class="card"><h2>{{$d.Name}}</h2><p>{{.T "roof.other"}}</p>
-<div class="pair"><a class="btn primary" href="/buildings/{{$b.ID}}/solar">{{.T "solar.open"}}</a><a class="btn" href="/buildings/{{$b.ID}}/view#sel={{$d.Page.Roof.ID}}" data-tab>{{.T "planning.show_3d"}}</a></div></section>
+<div class="pair"><a class="btn primary" href="/buildings/{{$b.ID}}/solar">{{.T "solar.open"}}</a><a class="btn" href="/buildings/{{$b.ID}}/view#sel={{$d.Page.Roof.ID}}" data-tab>{{.T "planning.show_3d"}}</a><a class="btn" href="{{$address}}/layers">{{.T "layers.title"}}</a></div></section>
 {{else if eq $d.Step "show"}}<section class="card"><h2>{{$d.Name}}</h2>
 {{range $d.Notices}}<p class="notice">{{.}}</p>{{end}}
 {{with $d.Sloping}}<p>{{.}}</p>{{end}}
 <dl class="roof-facts">{{range $d.Facts}}<div><dt>{{.Name}}</dt><dd>{{.Value}}{{with .Source}} <small>{{.}}</small>{{end}}</dd></div>{{end}}</dl>
 {{with $d.Page.Roof.FromName}}<p class="muted small">{{$.T "roof.from_floor" "storey" .}}</p>{{end}}
-<div class="pair"><a class="btn primary" href="/buildings/{{$b.ID}}/solar">{{.T "solar.open"}}</a><a class="btn" href="/buildings/{{$b.ID}}/view#sel={{$d.Page.Roof.ID}}" data-tab>{{.T "planning.show_3d"}}</a>{{if $b.CanWrite}}<a class="btn" href="{{$address}}?change=1">{{.T "roof.change"}}</a>{{end}}</div></section>
+<div class="pair"><a class="btn primary" href="/buildings/{{$b.ID}}/solar">{{.T "solar.open"}}</a><a class="btn" href="/buildings/{{$b.ID}}/view#sel={{$d.Page.Roof.ID}}" data-tab>{{.T "planning.show_3d"}}</a><a class="btn" href="{{$address}}/layers">{{.T "layers.title"}}</a>{{if $b.CanWrite}}<a class="btn" href="{{$address}}?change=1">{{.T "roof.change"}}</a>{{end}}</div></section>
 <p class="muted small">{{.T "roof.note"}}{{if $b.CanWrite}} {{.T "roof.windows"}}{{end}}</p>
 {{else if eq $d.Step "choose"}}<section class="card"><form method="get" action="{{$address}}" class="stack">
 {{if $d.Page.Roof}}<input type="hidden" name="change" value="1">{{end}}
