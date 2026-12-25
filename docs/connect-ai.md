@@ -82,4 +82,4 @@ What the AI reads goes to the company that runs it, and is processed under its t
 
 ## Help
 
-Questions and mistakes: [open an issue](https://github.com/layer87-labs/nosquare/issues), without data of a real building, or write to [kontakt@layer87.de](mailto:kontakt@layer87.de). Security problems: please [in private](../SECURITY.md).
+Questions and mistakes: [open an issue](https://github.com/layer87-labs/nosquare/issues), without data of a real building, or write to the address in the [privacy notice](https://nosquare.layer87.de/en/privacy). Security problems: please [in private](../SECURITY.md).
