@@ -413,3 +413,74 @@ func TestLayersByAnAI(t *testing.T) {
 		}
 	}
 }
+
+// One side of a roof is built differently, for example a dormer. The rest of the roof stays as it was.
+func TestLayersOfOneSide(t *testing.T) {
+	p := pool(usual())
+	files := mustRoof(t, p, hut(t, p), roofOf("gable", "inside", "A", "eaves", 1500, "survey", "ridge", 5500, "survey")).Files
+	files = mustLayers(t, p, files, LayersArgs{Layers: rafterRoof()}).Files
+	whole := layersPageOf(t, p, files, LayersPageArgs{})
+	if len(whole.Sides) != 2 || whole.Side != "" || whole.Others || whole.Sides[0].Own || whole.Sides[1].Own {
+		t.Fatalf("%+v", whole)
+	}
+	side := whole.Sides[1].ID
+	page := layersPageOf(t, p, files, LayersPageArgs{Side: side})
+	if !page.Like || page.Side != side || must(page.Layers) != must(whole.Layers) {
+		t.Fatalf("a side starts with the layers of the roof: %+v", page)
+	}
+
+	draft := append([]RoofLayer{{Function: "insulation", Material: "Hanf", Thickness: gave(40, "assumption")}}, page.Layers...)
+	if tried := layersPageOf(t, p, files, LayersPageArgs{Draft: &LayersArgs{Roof: "e-roof", Side: side, Layers: draft}}); tried.Effect.Before.Low != 240 || tried.Effect.After.Low != 280 {
+		t.Errorf("%+v", tried.Effect)
+	}
+	own := mustLayers(t, p, files, LayersArgs{Side: side, Layers: draft})
+	for _, x := range theRoof(t, own).Planes {
+		if want := map[bool]float64{true: 280, false: 240}[x.ID == side]; x.Thickness.Value == nil || *x.Thickness.Value != want {
+			t.Errorf("%s is %v thick, not %g", x.ID, x.Thickness.Value, want)
+		}
+	}
+	page = layersPageOf(t, p, own.Files, LayersPageArgs{Side: side})
+	if page.Like || len(page.Layers) != 3 || page.Layers[1].Material != "Fichte" || *page.Layers[1].Thickness != *gave(180, "survey") || *page.Layers[1].Spacing != *gave(700, "statement") || must(page.Base) != must(whole.Layers) {
+		t.Errorf("the side has not kept what was known: %s", must(page))
+	}
+	if rest := layersPageOf(t, p, own.Files, LayersPageArgs{}); must(rest.Layers) != must(whole.Layers) || !rest.Others || rest.Thick.High != 240 {
+		t.Errorf("the rest of the roof has changed: %s", must(rest))
+	}
+
+	// Threat: a change of the side touches the roof, or one of the roof the side.
+	again := mustLayers(t, p, own.Files, LayersArgs{Side: side, Layers: page.Layers})
+	if !maps.EqualFunc(again.Files, own.Files, bytes.Equal) {
+		t.Error("saving again without a change has changed the files")
+	}
+	roof := slices.Clone(whole.Layers)
+	roof[0].Thickness = gave(200, "survey")
+	if next := layersPageOf(t, p, mustLayers(t, p, own.Files, LayersArgs{Layers: roof}).Files, LayersPageArgs{Side: side}); must(next.Layers) != must(page.Layers) {
+		t.Errorf("%s", must(next.Layers))
+	}
+
+	// Without layers it is like the roof again, and nothing speaks of its own any more.
+	back := mustLayers(t, p, own.Files, LayersArgs{Side: side, Layers: []RoofLayer{}})
+	if got := layersPageOf(t, p, back.Files, LayersPageArgs{Side: side}); !got.Like || must(got.Layers) != must(whole.Layers) || got.Thick.High != 240 {
+		t.Errorf("%s", must(got))
+	}
+	if !bytes.Equal(back.Files["model/building.yaml"], files["model/building.yaml"]) || bytes.Contains(back.Files["observations/roof.jsonl"], []byte("b-roof-")) {
+		t.Errorf("something of the side is left: %s", back.Files["model/building.yaml"])
+	}
+
+	// The heights inside are those of the whole roof: work outside keeps them, work inside on one side would move them.
+	if r := mustLayers(t, p, files, LayersArgs{Side: side, Layers: append(slices.Clone(whole.Layers), RoofLayer{Function: "sarking", Thickness: gave(60, "plan")}), Stays: RoofInside}); r == nil {
+		t.Error("work outside")
+	}
+	for what, x := range map[string]struct {
+		args LayersArgs
+		want string
+	}{
+		"work inside":  {LayersArgs{Side: side, Layers: draft, Stays: RoofOutside}, "different heights"},
+		"no such side": {LayersArgs{Side: "elsewhere", Layers: draft}, "no side"},
+		"nothing own":  {LayersArgs{Side: side, Layers: []RoofLayer{}}, "no layers of its own"},
+	} {
+		if _, err := layersBy(t, p, files, x.args); err == nil || !strings.Contains(err.Error(), x.want) {
+			t.Errorf("%s: %v", what, err)
+		}
+	}
+}

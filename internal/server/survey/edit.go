@@ -881,7 +881,7 @@ func same(a, b *canon.Node) bool {
 
 // ReadArgs name a part of the model.
 type ReadArgs struct {
-	Part   string `json:"part" jsonschema:"overview: storeys, rooms, systems, things, points of the plot; storey: every object of one storey; object: one object with its geometry and observations; observations: the rows, latest first; shutters: all windows with their shutters, measures and what is missing; roof_layers: what a roof is made of, with id one of several roofs; and for editing: objects: the templates of free objects, with id the source of one; properties: the known properties; schema: the format of a kind of object; types: registered types; guide: how a survey is done"`
+	Part   string `json:"part" jsonschema:"overview: storeys, rooms, systems, things, points of the plot; storey: every object of one storey; object: one object with its geometry and observations; observations: the rows, latest first; shutters: all windows with their shutters, measures and what is missing; roof_layers: what a roof is made of, with id one of several roofs, or roof/side for a side that is built differently; and for editing: objects: the templates of free objects, with id the source of one; properties: the known properties; schema: the format of a kind of object; types: registered types; guide: how a survey is done"`
 	ID     string `json:"id,omitempty" jsonschema:"storey and object: its id; observations: only those about this object; schema: a kind such as opening, or observation; types: a category such as element or opening; guide: a chapter"`
 	Offset int    `json:"offset,omitempty" jsonschema:"continue at next_offset of the last answer"`
 }

@@ -58,7 +58,10 @@ func (l *RoofLayer) values() map[string]*RoofValue {
 
 // LayersArgs are the layers as they should be, from inside to outside.
 type LayersArgs struct {
-	Roof   string      `json:"roof"`
+	Roof string `json:"roof"`
+	// Side is a plane that gets layers of its own; empty for all that have those of the roof. Without layers it is built
+	// like the roof again.
+	Side   string      `json:"side,omitempty"`
 	Layers []RoofLayer `json:"layers"`
 	Total  *RoofValue  `json:"total,omitempty"`
 	// Stays is the side that keeps its place when the roof is rebuilt: RoofInside or RoofOutside. Empty means that the roof
@@ -70,6 +73,7 @@ type LayersArgs struct {
 type LayersEdit struct {
 	Roof   string      `json:"roof" jsonschema:"id of the roof, as in read_model part=roof_layers"`
 	Work   string      `json:"work" jsonschema:"none: the roof has been like this all along and only its description changes, so its heights stay; inside: it is rebuilt from inside and the covering stays; outside: it is rebuilt from outside and the slope in the rooms stays. Ask the person, never choose for them"`
+	Side   string      `json:"side,omitempty" jsonschema:"only when one side of the roof is built differently: its id, as in sides. An empty list of layers makes it like the roof again"`
 	Layers []RoofLayer `json:"layers" jsonschema:"all layers from inside to outside, also those that stay as they are: one that is missing is removed, and a value that is missing is withdrawn"`
 	Total  *RoofValue  `json:"total,omitempty" jsonschema:"thickness of the whole roof in mm, only when somebody has given it, for example a plan; never the sum of the layers"`
 }
@@ -82,12 +86,13 @@ func (e *LayersEdit) args() (*LayersArgs, error) {
 	case e.Layers == nil:
 		return nil, fault.New(fault.Usage, "layers", "give all layers of the roof, from inside to outside")
 	}
-	return &LayersArgs{Roof: e.Roof, Layers: e.Layers, Total: e.Total, Stays: stays}, nil
+	return &LayersArgs{Roof: e.Roof, Side: e.Side, Layers: e.Layers, Total: e.Total, Stays: stays}, nil
 }
 
 // LayersPageArgs choose a roof, or ask what a draft would change.
 type LayersPageArgs struct {
 	Roof  string      `json:"roof,omitempty"`
+	Side  string      `json:"side,omitempty"`
 	Draft *LayersArgs `json:"draft,omitempty"`
 }
 
@@ -96,15 +101,25 @@ type LayersPage struct {
 	Roofs     []Object      `json:"roofs"`
 	Roof      string        `json:"roof,omitempty"`
 	Name      string        `json:"name,omitempty"`
+	Sides     []LayersSide  `json:"sides"`
+	Side      string        `json:"side,omitempty"`   // the one that this is about; empty: the roof
+	Like      bool          `json:"like,omitempty"`   // of a side: it has no layers of its own, so these are those of the roof
 	Shared    bool          `json:"shared,omitempty"` // something else has the same layers, so the form leaves them alone
 	Others    bool          `json:"others,omitempty"` // a side of the roof has layers of its own, which are not shown
 	Layers    []RoofLayer   `json:"layers"`           // from inside to outside
+	Base      []RoofLayer   `json:"base,omitempty"`   // of a side with its own: those of the roof
 	Total     *RoofValue    `json:"total,omitempty"`
 	Thick     LayersThick   `json:"thick"`
 	Kinds     []Object      `json:"kinds"`
 	Materials []string      `json:"materials"`
 	Airs      []string      `json:"airs"`             // what is only air, under all of its names, for a drawing
 	Effect    *LayersEffect `json:"effect,omitempty"` // of the draft
+}
+
+// LayersSide is a side of a roof.
+type LayersSide struct {
+	ID  string `json:"id"`
+	Own bool   `json:"own,omitempty"` // it has layers of its own
 }
 
 // LayersThick is how thick the sides of a roof are that have its layers.
@@ -216,12 +231,34 @@ func countingRow(rows []*observation.Observation) (best *observation.Observation
 	return best
 }
 
-// ofLayer are the rows about a layer that count: those of this roof, or else those of its build-up.
-func (s *state) ofLayer(e *building.Element, layer, param string) []*observation.Observation {
-	if rows := s.dimensions(e.ID+"/"+layer, param); len(rows) > 0 {
+// buildUpOf names the layers of a roof, or those that one of its sides has for itself.
+func buildUpOf(e *building.Element, side string) *string {
+	if side == "" {
+		return e.BuildUp
+	}
+	for _, p := range e.Planes {
+		if p.ID == side && p.BuildUp != nil && (e.BuildUp == nil || *p.BuildUp != *e.BuildUp) {
+			return p.BuildUp
+		}
+	}
+	return nil
+}
+
+// wholeOf is what a thickness of a whole roof, or of a whole side, is recorded on.
+func wholeOf(e *building.Element, side string) string {
+	if side == "" {
+		return e.ID
+	}
+	return e.ID + "/" + side
+}
+
+// ofLayer are the rows about a layer that count: those of this roof, or else those of its build-up. What was said of the
+// roof is not said of a side with layers of its own.
+func (s *state) ofLayer(e *building.Element, side, layer, param string) []*observation.Observation {
+	if rows := s.dimensions(e.ID+"/"+layer, param); side == "" && len(rows) > 0 {
 		return rows
 	}
-	return s.dimensions(*e.BuildUp+"/"+layer, param)
+	return s.dimensions(*buildUpOf(e, side)+"/"+layer, param)
 }
 
 func (s *state) buildUp(id string) *building.BuildUp {
@@ -234,17 +271,18 @@ func (s *state) buildUp(id string) *building.BuildUp {
 }
 
 // layersOf are the layers of a roof as the form shows them.
-func (s *state) layersOf(e *building.Element) (layers []RoofLayer) {
-	if e.BuildUp == nil {
+func (s *state) layersOf(e *building.Element, side string) (layers []RoofLayer) {
+	id := buildUpOf(e, side)
+	if id == nil {
 		return nil
 	}
 	value := func(layer, param string) *RoofValue {
-		if o := countingRow(s.ofLayer(e, layer, param)); o != nil {
+		if o := countingRow(s.ofLayer(e, side, layer, param)); o != nil {
 			return layerValue(o)
 		}
 		return nil
 	}
-	for _, l := range s.buildUp(*e.BuildUp).Layers {
+	for _, l := range s.buildUp(*id).Layers {
 		x := RoofLayer{ID: l.ID, Function: l.Function, Material: l.Material, Thickness: value(l.ID, "thickness")}
 		if x.ribs() {
 			x.Width, x.Spacing = value(l.ID, "width"), value(l.ID, "spacing")
@@ -257,12 +295,16 @@ func (s *state) layersOf(e *building.Element) (layers []RoofLayer) {
 	return layers
 }
 
-// sharesLayers reports whether something other than this roof is built in the same way.
-func (s *state) sharesLayers(e *building.Element) bool {
-	if e.BuildUp == nil {
+// sharesLayers reports whether something other than this roof, or this side of it, is built in the same way.
+func (s *state) sharesLayers(e *building.Element, side string) bool {
+	id := buildUpOf(e, side)
+	if id == nil {
 		return false
 	}
-	same := func(id *string) bool { return id != nil && *id == *e.BuildUp }
+	same := func(other *string) bool { return other != nil && *other == *id }
+	if side != "" && slices.ContainsFunc(e.Planes, func(p building.RoofPlane) bool { return p.ID != side && same(p.BuildUp) }) {
+		return true
+	}
 	for _, x := range s.b.Elements {
 		if x.ID != e.ID && (same(x.BuildUp) || slices.ContainsFunc(x.Planes, func(p building.RoofPlane) bool { return same(p.BuildUp) })) {
 			return true
@@ -282,11 +324,14 @@ func (s *state) roof(id string) *geometry.Roof {
 	return nil
 }
 
-// plainPlanes are the sides of a roof that have its layers and not their own.
-func (s *state) plainPlanes(e *building.Element) (planes []*geometry.RoofPlane, others bool) {
+// plainPlanes are the sides of a roof that have its layers and not their own, or the one side that is named.
+func (s *state) plainPlanes(e *building.Element, side string) (planes []*geometry.RoofPlane, others bool) {
 	r := s.roof(e.ID)
 	for i := range e.Planes {
-		if _, own := s.b.RoofBuildUp(e, &e.Planes[i]); own || e.BuildUp == nil && e.Planes[i].BuildUp != nil {
+		if side != "" && e.Planes[i].ID != side {
+			continue
+		}
+		if side == "" && buildUpOf(e, e.Planes[i].ID) != nil {
 			others = true
 			continue
 		}
@@ -302,8 +347,8 @@ func (s *state) plainPlanes(e *building.Element) (planes []*geometry.RoofPlane, 
 	return planes, others
 }
 
-func (s *state) thick(e *building.Element) (t LayersThick) {
-	planes, _ := s.plainPlanes(e)
+func (s *state) thick(e *building.Element, side string) (t LayersThick) {
+	planes, _ := s.plainPlanes(e, side)
 	var classes []observation.Provenance
 	for i, p := range planes {
 		if p.Thickness.Value == nil {
@@ -348,7 +393,7 @@ func (j *job) layersRead(ctx context.Context, now *state, args LayersPageArgs) (
 	lang := i18n.Language(j.Input.Tool.Language)
 	page := &LayersPage{Roofs: []Object{}, Layers: []RoofLayer{}}
 	if args.Draft != nil {
-		args.Roof = args.Draft.Roof
+		args.Roof, args.Side = args.Draft.Roof, args.Draft.Side
 	}
 	var e *building.Element
 	for _, x := range j.roofs(now.b) {
@@ -361,15 +406,32 @@ func (j *job) layersRead(ctx context.Context, now *state, args LayersPageArgs) (
 	if e == nil {
 		return page, nil
 	}
-	page.Shared, page.Thick = now.sharesLayers(e), now.thick(e)
-	_, page.Others = now.plainPlanes(e)
+	page.Sides = []LayersSide{}
+	for _, p := range e.Planes {
+		page.Sides = append(page.Sides, LayersSide{p.ID, buildUpOf(e, p.ID) != nil})
+	}
+	if page.Side = args.Side; page.Side != "" && !slices.ContainsFunc(page.Sides, func(x LayersSide) bool { return x.ID == args.Side }) {
+		return nil, fault.New(fault.Ref, "side", "this roof has no side %q", args.Side)
+	}
+	page.Shared, page.Thick = now.sharesLayers(e, page.Side), now.thick(e, page.Side)
+	_, page.Others = now.plainPlanes(e, page.Side)
+	from := page.Side
+	if page.Like = from != "" && buildUpOf(e, from) == nil; page.Like {
+		from = ""
+	}
 	kinds := slices.Clone(LayerKinds)
-	for _, l := range now.layersOf(e) {
+	for _, l := range now.layersOf(e, from) {
 		if !slices.Contains(kinds, l.Function) {
 			kinds = append(kinds, l.Function)
 		}
 		l.Material, l.Between = now.materialName(l.Material, lang), now.materialName(l.Between, lang)
 		page.Layers = append(page.Layers, l)
+	}
+	if from != "" {
+		for _, l := range now.layersOf(e, "") {
+			l.Material, l.Between = now.materialName(l.Material, lang), now.materialName(l.Between, lang)
+			page.Base = append(page.Base, l)
+		}
 	}
 	for _, k := range kinds {
 		page.Kinds = append(page.Kinds, Object{k, (&geometry.WallLayer{Function: k}).Kind(lang)})
@@ -387,7 +449,7 @@ func (j *job) layersRead(ctx context.Context, now *state, args LayersPageArgs) (
 		}
 	}
 	slices.Sort(page.Materials)
-	if o := countingRow(now.dimensions(e.ID, "thickness")); o != nil {
+	if o := countingRow(now.dimensions(wholeOf(e, page.Side), "thickness")); o != nil {
 		page.Total = layerValue(o)
 	}
 	if args.Draft != nil {
@@ -395,7 +457,7 @@ func (j *job) layersRead(ctx context.Context, now *state, args LayersPageArgs) (
 		if err != nil {
 			return nil, err
 		}
-		page.Effect = j.effect(now, after, e.ID, args.Draft.Stays)
+		page.Effect = j.effect(now, after, e.ID, args.Draft.Side, args.Draft.Stays)
 		page.Effect.Withdrawn = withdrawn
 	}
 	return page, nil
@@ -403,7 +465,8 @@ func (j *job) layersRead(ctx context.Context, now *state, args LayersPageArgs) (
 
 // layersPart is LayersPage as an AI client reads it.
 func (j *job) layersPart(ctx context.Context, now *state, id string) (*Result, error) {
-	page, err := j.layersRead(ctx, now, LayersPageArgs{Roof: id})
+	id, side, _ := strings.Cut(id, "/")
+	page, err := j.layersRead(ctx, now, LayersPageArgs{Roof: id, Side: side})
 	if err != nil {
 		return nil, err
 	}
@@ -436,7 +499,7 @@ func (j *job) editLayers(ctx context.Context, now *state, edit *LayersEdit) (*Re
 	if err := j.Limits.weigh(after.files); err != nil {
 		return nil, err
 	}
-	c := Change{NeedsConfirm: !j.Input.Tool.Confirmed, Added: added, RoofLayers: j.effect(now, after, args.Roof, args.Stays)}
+	c := Change{NeedsConfirm: !j.Input.Tool.Confirmed, Added: added, RoofLayers: j.effect(now, after, args.Roof, args.Side, args.Stays)}
 	c.RoofLayers.Withdrawn = withdrawn
 	c.Remarks = append(j.layersLost(now, args, withdrawn), c.RoofLayers.remarks()...)
 	c.Remarks = append(c.Remarks, layersRemark)
@@ -447,7 +510,14 @@ func (j *job) editLayers(ctx context.Context, now *state, edit *LayersEdit) (*Re
 func (j *job) layersLost(now *state, args *LayersArgs, withdrawn *RoofValue) (list []string) {
 	roofs := j.roofs(now.b)
 	e := roofs[slices.IndexFunc(roofs, func(e *building.Element) bool { return e.ID == args.Roof })]
-	for _, was := range now.layersOf(e) {
+	from := args.Side
+	if from != "" && buildUpOf(e, from) == nil {
+		from = "" // what it had were the layers of the roof
+	}
+	if from != "" && len(args.Layers) == 0 {
+		return append(list, "the side "+from+" has the layers of the roof again, no longer its own")
+	}
+	for _, was := range now.layersOf(e, from) {
 		i := slices.IndexFunc(args.Layers, func(l RoofLayer) bool { return l.ID == was.ID })
 		if i < 0 {
 			list = append(list, fmt.Sprintf("the layer %s is removed", was.ID))
@@ -465,7 +535,7 @@ func (j *job) layersLost(now *state, args *LayersArgs, withdrawn *RoofValue) (li
 			list = append(list, fmt.Sprintf("the material of %s is no longer given", was.ID))
 		}
 	}
-	if o := countingRow(now.dimensions(e.ID, "thickness")); withdrawn != nil {
+	if o := countingRow(now.dimensions(wholeOf(e, args.Side), "thickness")); withdrawn != nil {
 		list = append(list, fmt.Sprintf("the %g mm for the whole roof are from before the work and no longer count", withdrawn.Value))
 	} else if o != nil && args.Total == nil {
 		list = append(list, fmt.Sprintf("the thickness of the whole roof, %g mm, is no longer given", layerValue(o).Value))
@@ -562,7 +632,7 @@ func (j *job) relayered(ctx context.Context, now *state, args *LayersArgs) (afte
 		if e.ID != args.Roof {
 			continue
 		}
-		for _, m := range now.ceilings(e, after) {
+		for _, m := range now.ceilings(e, args.Side, after) {
 			if m.moves && m.after[1] < least && m.before[1] >= least {
 				return nil, nil, nil, fault.New(fault.Usage, e.ID, "these layers would leave the room %s no height; check how thick they are", roomCalled(m.room, i18n.Language(j.Input.Tool.Language)))
 			}
@@ -582,19 +652,34 @@ func (j *job) withLayers(ctx context.Context, now *state, args *LayersArgs) (aft
 		return refuse(fault.New(fault.Ref, "roof", "there is no roof %q", args.Roof))
 	}
 	e := j.roofs(now.b)[i]
-	if now.sharesLayers(e) {
+	if args.Side != "" && !slices.ContainsFunc(e.Planes, func(p building.RoofPlane) bool { return p.ID == args.Side }) {
+		return refuse(fault.New(fault.Ref, "side", "this roof has no side %q", args.Side))
+	}
+	if now.sharesLayers(e, args.Side) {
 		return refuse(fault.New(fault.Usage, e.ID, "something else in this building has the same layers, so this form does not change them"))
 	}
-	old := now.layersOf(e)
+	own := buildUpOf(e, args.Side)
+	old := now.layersOf(e, args.Side)
+	first := args.Side != "" && own == nil // so far it has the layers of the roof, which keep all that was said of them
+	if first {
+		if len(args.Layers) == 0 {
+			return refuse(fault.New(fault.Usage, "side", "this side has no layers of its own that could be taken away"))
+		}
+		old = now.layersOf(e, "")
+	}
 	b := &roomBuilder{editor: newEditor(now.files), now: now, taken: map[string]bool{}}
-	id, layers, err := b.layers(e, old, args.Layers)
+	id, layers, err := b.layers(e, args.Side, old, args.Layers)
 	if err != nil {
 		return refuse(err)
 	}
 	gone := map[string]bool{} // what was recorded of layers that are no longer there
 	for _, l := range old {
-		if !slices.ContainsFunc(layers, func(x RoofLayer) bool { return x.ID == l.ID }) {
-			gone[e.ID+"/"+l.ID], gone[*e.BuildUp+"/"+l.ID] = true, true
+		if first || slices.ContainsFunc(layers, func(x RoofLayer) bool { return x.ID == l.ID }) {
+			continue
+		}
+		gone[*own+"/"+l.ID] = true
+		if args.Side == "" {
+			gone[e.ID+"/"+l.ID] = true
 		}
 	}
 	rows := map[string]bool{}
@@ -615,8 +700,8 @@ func (j *job) withLayers(ctx context.Context, now *state, args *LayersArgs) (aft
 		for _, param := range []string{"thickness", "width", "spacing"} {
 			v, target := l.values()[param], id+"/"+l.ID
 			var before []*observation.Observation
-			if e.BuildUp != nil {
-				if before = now.ofLayer(e, l.ID, param); len(before) > 0 {
+			if own != nil {
+				if before = now.ofLayer(e, args.Side, l.ID, param); len(before) > 0 {
 					target = before[0].Target.ID
 				}
 			}
@@ -627,16 +712,16 @@ func (j *job) withLayers(ctx context.Context, now *state, args *LayersArgs) (aft
 			b.measure(target, param, v, sigma, before, "")
 		}
 	}
-	total := now.dimensions(e.ID, "thickness")
+	total := now.dimensions(wholeOf(e, args.Side), "thickness")
 	whole := args.Total
-	if o := countingRow(total); args.Stays != "" && o != nil && whole != nil && *layerValue(o) == *whole && rebuilt(old, layers) {
+	if o := countingRow(total); args.Stays != "" && o != nil && whole != nil && *layerValue(o) == *whole && rebuilt(old, args.Layers) {
 		whole, withdrawn = nil, whole // it was measured before the work
 	}
 	sigma := 0.0
 	if whole != nil {
 		sigma = doubtOf(whole.Source)
 	}
-	b.measure(e.ID, "thickness", whole, sigma, total, roofWriter)
+	b.measure(wholeOf(e, args.Side), "thickness", whole, sigma, total, roofWriter)
 
 	files := rest.files
 	if files, added, err = j.recorded(ctx, now, files, b.rows); err != nil {
@@ -656,7 +741,7 @@ func (j *job) withLayers(ctx context.Context, now *state, args *LayersArgs) (aft
 		}
 		return refuse(err)
 	}
-	if b.rows, err = j.moved(now, after, e, change, args.Stays); err != nil || len(b.rows) == 0 {
+	if b.rows, err = j.moved(now, after, e, args.Side, change, args.Stays); err != nil || len(b.rows) == 0 {
 		return after, withdrawn, added, err
 	}
 	files, more, err := j.recorded(ctx, after, files, b.rows)
@@ -704,11 +789,25 @@ func (b *roomBuilder) measure(target, param string, v *RoofValue, sigma float64,
 	}
 }
 
-// layers writes the build-up of a roof and gives every new layer an id.
-func (b *roomBuilder) layers(e *building.Element, old, wanted []RoofLayer) (id string, layers []RoofLayer, err error) {
+// layers writes the build-up of a roof, or of one side, and gives every new layer an id. old are the layers that wanted
+// may name. A side without layers of its own gets new ones, also where they are those of the roof.
+func (b *roomBuilder) layers(e *building.Element, side string, old, wanted []RoofLayer) (id string, layers []RoofLayer, err error) {
 	path, list, i, err := b.find("element", e.ID)
 	if err != nil {
 		return "", nil, err
+	}
+	own := buildUpOf(e, side)
+	holder := list.Items[i] // that names the build-up
+	if side != "" {
+		planes := holder.Get("planes")
+		if planes == nil || planes.Kind != canon.List {
+			return "", nil, fault.New(fault.Ref, "side", "this roof has no side %q", side)
+		}
+		k := slices.IndexFunc(planes.Items, func(n *canon.Node) bool { return text(n, "id") == side })
+		if k < 0 {
+			return "", nil, fault.New(fault.Ref, "side", "this roof has no side %q", side)
+		}
+		holder = planes.Items[k]
 	}
 	taken := map[string]bool{}
 	for _, l := range old {
@@ -733,16 +832,16 @@ func (b *roomBuilder) layers(e *building.Element, old, wanted []RoofLayer) (id s
 		if !slices.Contains(LayerKinds, l.Function) && (was < 0 || old[was].Function != l.Function) {
 			return "", nil, fault.New(fault.Usage, "layers", "say of every layer what it is")
 		}
-		if l.ID == "" {
+		var before RoofLayer
+		if was >= 0 {
+			before = old[was]
+		}
+		if l.ID == "" || side != "" && own == nil {
 			l.ID = l.Function
 			for n := 2; taken[l.ID]; n++ {
 				l.ID = l.Function + "_" + strconv.Itoa(n)
 			}
 			taken[l.ID] = true
-		}
-		var before RoofLayer
-		if was >= 0 {
-			before = old[was]
 		}
 		l.Material, l.Between = cmp.Or(b.now.materialAgain(l.Material, before.Material), unknownLayers), b.now.materialAgain(l.Between, before.Between)
 		item := fields("id", l.ID, "function", l.Function, "material", l.Material)
@@ -759,16 +858,16 @@ func (b *roomBuilder) layers(e *building.Element, old, wanted []RoofLayer) (id s
 	}
 	all := root.Get("build_ups")
 	at := -1
-	if all != nil && e.BuildUp != nil {
-		at = slices.IndexFunc(all.Items, func(n *canon.Node) bool { return text(n, "id") == *e.BuildUp })
+	if all != nil && own != nil {
+		at = slices.IndexFunc(all.Items, func(n *canon.Node) bool { return text(n, "id") == *own })
 	}
 	switch {
-	case len(layers) == 0 && e.BuildUp == nil:
+	case len(layers) == 0 && own == nil:
 		return "", nil, nil
 	case len(layers) == 0:
-		list.Items[i].Delete("build_up")
+		holder.Delete("build_up")
 		for _, p := range e.Planes {
-			if p.BuildUp != nil && *p.BuildUp == *e.BuildUp {
+			if side == "" && p.BuildUp != nil && *p.BuildUp == *e.BuildUp {
 				return "", nil, fault.New(fault.Usage, e.ID, "a side of this roof names these layers itself; at least one has to stay")
 			}
 		}
@@ -776,16 +875,20 @@ func (b *roomBuilder) layers(e *building.Element, old, wanted []RoofLayer) (id s
 			root.Delete("build_ups")
 		}
 	case at >= 0:
-		id = *e.BuildUp
+		id = *own
 		all.Items[at].Set("layers", items)
 	default:
 		if all == nil || all.Kind != canon.List {
 			all = nodes()
 			root.Set("build_ups", all)
 		}
-		id = b.free("b-" + strings.TrimPrefix(e.ID, "e-"))
-		all.Items = append(all.Items, fields("id", id, "name", cmp.Or(colorOf(e.Name), "Roof"), "layers", items))
-		list.Items[i].Set("build_up", canon.NewString(id))
+		stem, name := "b-"+strings.TrimPrefix(e.ID, "e-"), cmp.Or(colorOf(e.Name), "Roof")
+		if side != "" {
+			stem, name = stem+"-"+strings.ReplaceAll(side, "_", "-"), name+", "+side
+		}
+		id = b.free(stem)
+		all.Items = append(all.Items, fields("id", id, "name", name, "layers", items))
+		holder.Set("build_up", canon.NewString(id))
 	}
 	b.dirty[path], b.dirty[buildingFile] = true, true
 	return id, layers, nil
@@ -793,9 +896,9 @@ func (b *roomBuilder) layers(e *building.Element, old, wanted []RoofLayer) (id s
 
 // moved are the rows that put the corners of a roof where they are after the work, computed from where they were. The
 // heights that the roof form keeps move with the side that they were measured at.
-func (j *job) moved(now, after *state, e *building.Element, change *geometry.RoofChange, stays string) ([]*canon.Node, error) {
+func (j *job) moved(now, after *state, e *building.Element, side string, change *geometry.RoofChange, stays string) ([]*canon.Node, error) {
 	b := &roomBuilder{}
-	class := observation.Provenance(after.thick(e).Basis)
+	class := observation.Provenance(after.thick(e, side).Basis)
 	source := func(o *observation.Observation, worst observation.Provenance) string {
 		if observation.Weakest(o.Provenance(), worst) == o.Provenance() {
 			return o.Source
@@ -836,7 +939,10 @@ func (j *job) moved(now, after *state, e *building.Element, change *geometry.Roo
 	if form == nil || form.ID != e.ID || !form.Simple || form.Args.Heights == stays {
 		return b.rows, nil
 	}
-	shift := j.effect(now, after, e.ID, stays)
+	if side != "" {
+		return nil, fault.New(fault.Usage, e.ID, "the heights of this roof were given once for all of its sides, on the side of the roof that would move here; enter the layers without work, or measure the heights of this side")
+	}
+	shift := j.effect(now, after, e.ID, "", stays)
 	up := shift.Outside
 	if form.Args.Heights == RoofInside {
 		up = shift.Inside
@@ -865,7 +971,7 @@ func (j *job) moved(now, after *state, e *building.Element, change *geometry.Roo
 }
 
 // effect compares a roof and the rooms below it.
-func (j *job) effect(now, after *state, id, stays string) *LayersEffect {
+func (j *job) effect(now, after *state, id, side, stays string) *LayersEffect {
 	find := func(s *state) *building.Element {
 		for _, e := range s.b.Elements {
 			if e.ID == id {
@@ -875,9 +981,9 @@ func (j *job) effect(now, after *state, id, stays string) *LayersEffect {
 		return nil
 	}
 	e, then := find(now), find(after)
-	r := &LayersEffect{Before: now.thick(e), After: after.thick(then)}
-	old, _ := now.plainPlanes(e)
-	fresh, _ := after.plainPlanes(then)
+	r := &LayersEffect{Before: now.thick(e, side), After: after.thick(then, side)}
+	old, _ := now.plainPlanes(e, side)
+	fresh, _ := after.plainPlanes(then, side)
 	was, is := now.roof(id), after.roof(id)
 	if was == nil || is == nil {
 		return r
@@ -911,7 +1017,7 @@ func (j *job) effect(now, after *state, id, stays string) *LayersEffect {
 		return r
 	}
 	lang := i18n.Language(j.Input.Tool.Language)
-	for _, m := range now.ceilings(e, after) {
+	for _, m := range now.ceilings(e, side, after) {
 		x := LayersRoom{Name: roomCalled(m.room, lang), Before: m.before, After: m.after}
 		if stays == "" { // nothing is built, so the rooms are what the model makes of the description
 			if m.then == nil || !m.differs(m.before) {
@@ -947,13 +1053,19 @@ func (m *movedCeiling) differs(from [2]float64) bool {
 
 // ceilings are those of all rooms. A ceiling on the slope moves with it, a level one below it is cut when the slope comes
 // down as far.
-func (s *state) ceilings(e *building.Element, after *state) (list []movedCeiling) {
+func (s *state) ceilings(e *building.Element, part string, after *state) (list []movedCeiling) {
 	type side struct {
 		shape         plane.Shape
 		before, after plane.Plane
 	}
 	var sides []side
-	old, _ := s.plainPlanes(e)
+	old, _ := s.plainPlanes(e, "")
+	if r := s.roof(e.ID); part != "" && r != nil { // a room may lie below other sides as well
+		old = nil
+		for i := range r.Planes {
+			old = append(old, &r.Planes[i])
+		}
+	}
 	for _, p := range old {
 		for _, r := range after.result.Geometry.Roofs {
 			for k := range r.Planes {

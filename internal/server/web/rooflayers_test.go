@@ -201,3 +201,56 @@ func TestRoofLayersByAnAI(t *testing.T) {
 		t.Errorf("%q", problem)
 	}
 }
+
+// One side of a roof gets layers of its own in the browser, and gives them up again.
+func TestLayersOfOneSideByHand(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	made := ada.api("POST", "/buildings?name=Terrace", archive(t, "terraced-house", nil), "Content-Type", "application/zip")
+	house := field(t, made, "building")
+	path := "/buildings/" + house + "/roof/layers"
+	link := `href="` + path + `?roof=e-roof&amp;side=yard"`
+	page := ada.get(path)
+	if !strings.Contains(page.Body, link) || strings.Count(page.Body, "like the roof</small>") != 2 || strings.Contains(page.Body, `name="side"`) || strings.Contains(page.Body, `value="like"`) {
+		t.Fatalf("the usual case: %s", page.Body)
+	}
+	if a := ada.get(path + "?side=<b>"); a.Status == http.StatusOK || strings.Contains(a.Body, "<b>") {
+		t.Errorf("a side that is not there: %d", a.Status)
+	}
+	side := ada.get(path + "?roof=e-roof&side=yard")
+	if side.Status != http.StatusOK || !strings.Contains(side.Body, "This side has the layers of the roof so far") || hiddenField(t, side, "side") != "yard" || strings.Contains(side.Body, `value="like"`) {
+		t.Fatalf("%d %s", side.Status, side.Body)
+	}
+	head := hiddenField(t, side, "head")
+	form := func(do string, rows ...[9]string) url.Values {
+		return layersForm(head, do, rows, "side", "yard")
+	}
+	rows := [][9]string{{"", "covering", "Zinc", "5", "plan"}, {"", "boards", "Spruce", "24", "survey"}}
+	look := ada.postForm(path, form("look", rows...))
+	for _, want := range []string{"Side yard", "25.0\u00a0cm → 2.9\u00a0cm", "Nothing is stored yet", `<input type="hidden" name="side" value="yard">`} {
+		if !strings.Contains(look.Body, want) {
+			t.Errorf("the page does not say %q: %s", want, look.Body)
+		}
+	}
+	if a := ada.postForm(path, form("save", rows...)); a.Status != http.StatusSeeOther || a.Location != path+"?roof=e-roof&saved=1&side=yard" {
+		t.Fatalf("%d %s %s", a.Status, a.Location, a.Body)
+	}
+	if a := ada.get(path); !strings.Contains(a.Body, "layers of its own</small>") || !strings.Contains(a.Body, `value="Clay tiles"`) || strings.Contains(a.Body, `value="Zinc"`) {
+		t.Errorf("the roof: %s", a.Body)
+	}
+	side = ada.get(path + "?roof=e-roof&side=yard")
+	head = hiddenField(t, side, "head")
+	if !strings.Contains(side.Body, `value="Zinc"`) || !strings.Contains(side.Body, `value="like"`) {
+		t.Errorf("the side: %s", side.Body)
+	}
+	like := ada.postForm(path, form("like", rows...))
+	if !strings.Contains(like.Body, "layers of the roof again") || !strings.Contains(like.Body, "2.9\u00a0cm → 25.0\u00a0cm") || strings.Count(like.Body, `<svg class="section layered"`) != 2 {
+		t.Errorf("%s", like.Body)
+	}
+	if a := ada.postForm(path, form("save")); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	if a := ada.get(path); strings.Count(a.Body, "like the roof</small>") != 2 {
+		t.Errorf("not like the roof again: %s", a.Body)
+	}
+}
