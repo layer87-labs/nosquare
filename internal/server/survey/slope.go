@@ -462,8 +462,11 @@ func (j *job) slopeWrite(ctx context.Context, now *state) (*Result, error) {
 
 // stairsRise refuses steps whose lower edge does not lie below the upper one, as far as the heights are known.
 func stairsRise(b *building.Building, id string) error {
-	heights, up := groundHeights(b), [2]float64{}
 	outline := b.Element(id).Outline
+	if len(outline) != 4 { // from files or an AI client; which edge is the upper one nobody can tell
+		return nil
+	}
+	heights, up := groundHeights(b), [2]float64{}
 	for i, p := range outline {
 		h, ok := heights[p]
 		if !ok {

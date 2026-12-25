@@ -218,8 +218,8 @@ func (c *Change) Fall(area, from, to string, percent float64, height *float64) (
 // Built says that a planned surface is there since a day. Heights and depths measured before count from the ground that
 // was there then. The surface it replaces is removed. A planned shaft needs no day, because it moves no ground.
 func (c *Change) Built(area, day string) error {
-	if n := c.b.Node(area); n != nil && n.Type == geometry.ChamberType {
-		return c.builtShaft(n)
+	if c.IsShaft(area) {
+		return c.builtShaft(c.b.Node(area))
 	}
 	entry := c.element(area)
 	if entry == nil || entry.Get("grade") == nil || entry.Get("state") == nil || entry.Get("state").Text != string(building.Planned) {

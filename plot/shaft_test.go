@@ -250,7 +250,7 @@ func TestNothingIsEnteredTwiceAtOnePlace(t *testing.T) {
 	_, steps := c.Stairs(plot.Stairs{Low: [2]string{"T2", "T1"}, High: [2]string{"T3", "T4"}, Planned: true})
 	_, shaft := c.Shaft(plot.Shaft{Water: "waste", At: "D2"})
 	for _, err := range []error{steps, shaft} {
-		if err == nil || !strings.Contains(err.Error(), "there already") {
+		if err == nil || !strings.Contains(err.Error(), "there is \"") {
 			t.Errorf("%v", err)
 		}
 	}
@@ -281,5 +281,67 @@ func TestAPlannedShaftIsBuilt(t *testing.T) {
 	}
 	if c.Built(id, "") == nil {
 		t.Error("built twice")
+	}
+}
+
+// broken refuses every write after the first ones, also those that would put a file back.
+type broken struct {
+	building.Store
+	after int
+}
+
+func (f *broken) Write(ctx context.Context, path string, data []byte) error {
+	if f.after--; f.after < 0 {
+		return errors.New("no " + path)
+	}
+	return f.Store.Write(ctx, path, data)
+}
+
+func (f *broken) Remove(ctx context.Context, path string) error {
+	return f.Store.(building.Remover).Remove(ctx, path)
+}
+
+func TestAFileThatCannotBePutBackDoesNotStopTheOthers(t *testing.T) {
+	files := houses.Slope(t)
+	files.DropLines("observations/slope.jsonl", "g-drain")
+	files.Edit("model/systems/drain.yaml", "from: \"n-shaft/out\", to: \"n-street/in\"", "from: \"n-gully/out\", to: \"n-street/in\"")
+	files.Edit("model/systems/drain.yaml", "to: \"n-shaft/in\"", "to: \"n-street/in\"")
+	b, r := files.Derive()
+	c, err := plot.Begin(b, r.Geometry, furniture.Origin{Source: "survey", Date: "2027-01-10"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, entered := c.Shaft(plot.Shaft{Water: "any", At: "M1"})
+	if err := errors.Join(c.Drop("n-shaft"), entered, c.Drop("e-steps")); err != nil {
+		t.Fatal(err)
+	}
+	_, err = c.Write(t.Context(), &broken{files, 2}, "x") // the plot fails, then putting back the first file
+	if err == nil || !strings.Contains(err.Error(), "no model/plot.yaml") || !strings.Contains(err.Error(), "no model/systems/drain.yaml") {
+		t.Errorf("%v", err)
+	}
+	if names, _ := files.List(t.Context(), "model/systems"); slices.Contains(names, "model/systems/shafts-any.yaml") {
+		t.Error("the new file was left behind")
+	}
+}
+
+func TestAFileThatCameInTheMeantimeIsLeftAlone(t *testing.T) {
+	const name, other = "model/systems/shafts-any.yaml", "somebody else's"
+	files := houses.Slope(t)
+	b, r := files.Derive()
+	c, err := plot.Begin(b, r.Geometry, furniture.Origin{Source: "survey", Date: "2027-01-10"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Shaft(plot.Shaft{Water: "any", At: "M1"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := files.Write(t.Context(), name, []byte(other)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Write(t.Context(), files, "x"); err == nil {
+		t.Error("no error")
+	}
+	if got := files.Text(name); got != other {
+		t.Errorf("%s", got)
 	}
 }

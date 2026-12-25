@@ -398,6 +398,9 @@ func slopeForm(form url.Values) (args survey.SlopeArgs, message string, err erro
 		return args, "slope.message_fall", err
 	case survey.SlopeBuilt:
 		args.Area, args.Day = form.Get("area"), form.Get("day")
+		if args.Day == "" { // only a shaft has none; a surface without it is refused
+			return args, "slope.message_shaft_built", nil
+		}
 		return args, "slope.message_built", nil
 	case survey.SlopeLevel, survey.SlopeUneven:
 		args.Area = form.Get("area")

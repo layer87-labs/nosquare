@@ -68,12 +68,12 @@ func (c *Change) Stairs(s Stairs) (string, error) {
 	return id, c.count(id, *s.Count)
 }
 
-// alreadyThere refuses what would be counted twice.
+// alreadyThere refuses what would be counted twice. A planned one beside one that is there would be, once it is built.
 func alreadyThere(n building.Named, id string) error {
 	if n.Name != nil && *n.Name != "" {
 		id = *n.Name
 	}
-	return fault.New(fault.Usage, id, "this one is there already, at the same place: change it, or take it back first")
+	return fault.New(fault.Usage, "", "at this place there is %q already. Change that one, or take it back if it was entered by mistake. A replacement cannot be planned here yet", id)
 }
 
 // Count records how many steps there are.
@@ -298,6 +298,12 @@ func (c *Change) dropShaft(n *building.Node) error {
 	}
 	x.Get("props").Set("site.mistake", yesNo(true))
 	return nil
+}
+
+// IsShaft reports whether an object of the building is an inspection shaft.
+func (c *Change) IsShaft(id string) bool {
+	n := c.b.Node(id)
+	return n != nil && n.Type == geometry.ChamberType
 }
 
 // builtShaft says that a planned shaft is there.

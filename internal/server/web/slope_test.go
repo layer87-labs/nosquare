@@ -304,7 +304,7 @@ func TestStepsAndShaftsInTheBrowser(t *testing.T) {
 		}
 	}
 	for _, twice := range [][]string{append(stairs[:len(stairs):len(stairs)], "planned", "1"), {"do", "shaft", "water", "any", "point", "p-d2"}} {
-		if body := post(ada, wrong, twice...); !strings.Contains(body, "there already") {
+		if body := post(ada, wrong, twice...); !strings.Contains(body, "at this place there is") {
 			t.Error("entered twice at one place:", twice[1])
 		}
 	}
@@ -365,10 +365,42 @@ func TestStepsAndShaftsInTheBrowser(t *testing.T) {
 	}
 	post(ada, wrong, "do", "built", "area", "n-shaft")
 	post(ada, ok, "do", "built", "area", coming[1])
+	if a := ada.get("/buildings/" + house); !strings.Contains(a.Body, "Inspection shaft built") || strings.Contains(a.Body, "New surface built") {
+		t.Error("the history does not say what was built")
+	}
 	if read("Coming"); strings.Contains(page, `value="built"`) {
 		t.Error("it is still planned")
 	}
 	if a := eve.get(path); a.Status != http.StatusOK || strings.Contains(a.Body, `action="`+path) || !strings.Contains(a.Body, "12 steps") {
 		t.Errorf("viewer: %d", a.Status)
+	}
+}
+
+// Steps from files may have any number of corners.
+func TestStepsWithMoreThanFourPointsAreShown(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	files := slope(t)
+	files["model/plot.yaml"] = strings.Replace(files["model/plot.yaml"], "elements:\n", `elements:
+  - {id: "e-five", type: "site:steps", outline: [p-t1, p-t2, p-t3, p-t4, p-b4], name: "Five", props: {site.steps: 15}}
+  - {id: "e-six", type: "site:steps", outline: [p-t1, p-b2, p-b3, p-t3, p-t4, p-b4], name: "Six"}
+`, 1)
+	made := ada.api("POST", "/buildings?name=slope", archive(t, "terraced-house", files), "Content-Type", "application/zip")
+	if made.Status != http.StatusCreated {
+		t.Fatalf("%d %s", made.Status, made.Body)
+	}
+	path := "/buildings/" + field(t, made, "building") + "/ground"
+	for _, id := range []string{"e-five", "e-six", ""} {
+		a := ada.get(path)
+		m := regexp.MustCompile(`name="head" value="([^"]+)"`).FindStringSubmatch(a.Body)
+		if a.Status != http.StatusOK || m == nil || !strings.Contains(a.Body, "Five") || !strings.Contains(a.Body, "Six") {
+			t.Fatalf("%d %s", a.Status, a.Body)
+		}
+		if id == "" {
+			break
+		}
+		if a := ada.post(path, "head", m[1], "do", "count", "area", id, "count", "12", "source", "survey"); a.Status != http.StatusSeeOther {
+			t.Errorf("%s: %d", id, a.Status)
+		}
 	}
 }
