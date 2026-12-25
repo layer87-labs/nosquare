@@ -1326,3 +1326,4 @@
 "straight line only, way not drawn yet": "nur gerade Linie, Weg noch nicht gezeichnet"
 "place assumed": "Platz angenommen"
 "give a new value or say that it is not known, not both": "gib einen neuen Wert an oder sag, dass er nicht bekannt ist, nicht beides"
+"%s (%s): %d panels instead of %d, because this change takes their room": "%s (%s): %d Module statt %d, weil diese Änderung ihnen den Platz nimmt"

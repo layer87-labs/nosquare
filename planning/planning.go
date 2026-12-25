@@ -309,11 +309,15 @@ func (e *editor) find(list, id string) (name string, object *canon.Node, err err
 }
 
 func (e *editor) push(name, list string, value any) error {
-	root, err := e.root(name)
+	node, err := canon.FromValue(value)
 	if err != nil {
 		return err
 	}
-	node, err := canon.FromValue(value)
+	return e.pushNode(name, list, node)
+}
+
+func (e *editor) pushNode(name, list string, node *canon.Node) error {
+	root, err := e.root(name)
 	if err != nil {
 		return err
 	}

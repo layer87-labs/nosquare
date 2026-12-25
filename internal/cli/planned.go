@@ -189,7 +189,8 @@ func plannedApplyCommand(a *app, _ *flag.FlagSet) func(context.Context, []string
 			if err != nil {
 				return result{}, err
 			}
-			if _, err := geometry.Derive(ctx, trial, geometry.Options{}); err != nil {
+			then, err := geometry.Derive(ctx, trial, geometry.Options{})
+			if err != nil {
 				return result{}, err
 			}
 			for name, data := range after {
@@ -218,6 +219,7 @@ func plannedApplyCommand(a *app, _ *flag.FlagSet) func(context.Context, []string
 			if len(lines) == 0 {
 				lines = []string{"stored"}
 			}
+			lines = append(lines, planning.Fewer(d.b, d.r.Geometry, then.Geometry, done.Created, a.lang)...)
 			return result{data: done, lines: lines, next: "nosquare planned list"}, nil
 		})(ctx, args)
 	}
