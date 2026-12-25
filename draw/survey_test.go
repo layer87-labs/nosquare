@@ -89,6 +89,7 @@ func collisions(c *Canvas) []string {
 }
 
 func TestTextsDoNotLieOnEachOther(t *testing.T) {
+	t.Parallel()
 	if found := collisions(planOf(t, courtyard(t)).Drawing); len(found) > 0 {
 		t.Errorf("courtyard: %q", found)
 	}

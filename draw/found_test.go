@@ -320,6 +320,7 @@ func TestServicesPlansNameFoundLines(t *testing.T) {
 // A storey on which only the corners of a room are named is in the geometry without the room. Its plan says so in letters
 // that can be read, also beside the marks and posts that are drawn there, and the drawings of the whole house name it.
 func TestStoreyWithoutAnOutlineIsNamedOnEveryDrawing(t *testing.T) {
+	t.Parallel()
 	g := load(t, "detached-house")
 	loft, room := "Loft", "r-loft"
 	up := &geometry.Storey{ID: "s-loft", Named: building.Named{Name: &loft}, Order: 2, Elevation: geometry.Quantity{Value: new(5600.0)}}
@@ -453,6 +454,7 @@ func seenAt(t *testing.T, house, room string, edge [2]string, height float64, al
 
 // Threat: somebody drills in a room behind the middle of a line that was seen at two places, neither of them in reach.
 func TestALineBetweenTwoPlacesIsInEveryRoomBehind(t *testing.T) {
+	t.Parallel()
 	m := seenAt(t, "office", "r-corridor-s-0", [2]string{"p-corridor-s-0-1", "p-corridor-s-0-2"}, 300, 1000, 19000)
 	for _, room := range []string{"r-south-1-0", "r-south-2-0", "r-south-3-0"} {
 		solid, broken, labels := wallsWith(m, room)
@@ -506,6 +508,7 @@ func TestALineBesideTheStairsIsInTheStoreyAbove(t *testing.T) {
 
 // A lift shaft has no floor on the upper storeys. Its walls there begin at the height of the storey, not at zero.
 func TestALineBesideAShaftIsOnItsOwnStorey(t *testing.T) {
+	t.Parallel()
 	for height, want := range map[float64][]string{
 		300:  {"r-lift-w-0"},
 		4100: {"r-lift-w-0", "r-lift-w-1"}, // seen from the ground floor, above the floor of the next storey
@@ -561,6 +564,7 @@ func TestALineOverTheCeilingOfTheRoomBehind(t *testing.T) {
 
 // Threat: a cable above the ceiling is not mentioned upstairs, because nobody has measured how high its storey lies.
 func TestALineAboveTheCeilingWhenAHeightIsMissing(t *testing.T) {
+	t.Parallel()
 	for _, missing := range []bool{false, true} {
 		for height, above := range map[float64]bool{300: false, 4100: true, -300: false, -1500: false} {
 			h := houses.Example(t, "office")
@@ -598,6 +602,7 @@ func TestALineAboveTheCeilingWhenAHeightIsMissing(t *testing.T) {
 
 // Threat: a line high up in a hall through two storeys is below the ceiling of the hall, and yet in the walls upstairs.
 func TestALineInAHighHallWhenAHeightIsMissing(t *testing.T) {
+	t.Parallel()
 	low, high, higher := 1100.0, 3200.0, 4100.0
 	for name, c := range map[string]struct {
 		ceiling int // of the hall
@@ -648,6 +653,7 @@ func TestALineInAHighHallWhenAHeightIsMissing(t *testing.T) {
 // Threat: whoever drills on the ground floor is not told of a cable that was seen below the floor of the room above, in the
 // wall or over the ceiling.
 func TestALineBelowTheFloorIsInTheStoreyBelow(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		height float64
 		label  string  // on the ground floor

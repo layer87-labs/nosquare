@@ -25,6 +25,7 @@ func field(t *testing.T, files map[string][]byte, id string) planning.Field {
 }
 
 func TestPlanPanelsTakeSomeAwayAndBuildThem(t *testing.T) {
+	t.Parallel()
 	files := house(t)
 	files, done := apply(t, files, planning.Request{Panels: &planning.Panels{Roof: "e-roof", Plane: "north", Width: ptr(1134), Length: ptr(1762), Power: ptr(400)}})
 	id := done.Created[0]
@@ -104,6 +105,7 @@ func TestSidesOfTheRoof(t *testing.T) {
 }
 
 func TestPanelsNobodyCouldLayAreRefused(t *testing.T) {
+	t.Parallel()
 	files := house(t)
 	for what, p := range map[string]planning.Panels{
 		"no size":       {Roof: "e-roof", Plane: "south"},
@@ -123,6 +125,7 @@ func TestPanelsNobodyCouldLayAreRefused(t *testing.T) {
 
 // Built panels stay as they are when another field is planned beside them or an older one is dropped.
 func TestBuiltPanelsDoNotChangeWithThePlan(t *testing.T) {
+	t.Parallel()
 	solids := func(files map[string][]byte, id string) (result []geometry.Point3) {
 		_, g := derive(t, files)
 		for _, f := range g.Geometry.Solar {

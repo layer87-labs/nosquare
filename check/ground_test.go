@@ -67,7 +67,7 @@ func TestHintsAboutLinesInTheGround(t *testing.T) {
 	}
 	h := houses.Example(t, "detached-house")
 	limits("depth: {elec: 600}")(h)
-	b, r := h.Derive()
+	b, r := houses.Fresh(t, h)
 	for _, s := range r.Geometry.Systems {
 		for _, x := range s.Segments {
 			for _, p := range x.Ground {

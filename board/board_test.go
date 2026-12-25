@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/layer87-labs/nosquare/board"
-	"github.com/layer87-labs/nosquare/building"
-	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/storage"
 )
 
@@ -32,14 +31,7 @@ func view(t *testing.T, change func(files map[string][]byte)) *board.View {
 	if change != nil {
 		change(files)
 	}
-	b, err := building.Load(t.Context(), storage.NewMemory(files), building.Limits{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	g, err := geometry.Derive(t.Context(), b, geometry.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	b, g := houses.Derive(t, storage.NewMemory(files))
 	return board.Of(b, g, "en")
 }
 

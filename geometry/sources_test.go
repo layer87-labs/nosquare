@@ -44,6 +44,7 @@ func TestSourceOfASizeCoversItsNumbers(t *testing.T) {
 // The place of a niche and of a roof window counts from the corner and from the floor: whoever only told one of the two
 // told the place. How large it is, is another matter.
 func TestSourceOfAPlaceOnTheWall(t *testing.T) {
+	t.Parallel()
 	const windows = "observations/2026-12-12-roof-windows.jsonl"
 	place := func(id, told string) (provenance, size observation.Provenance) {
 		h := houses.Example(t, "detached-house")

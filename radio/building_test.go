@@ -12,6 +12,7 @@ import (
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/observation"
 	"github.com/layer87-labs/nosquare/planning"
 	"github.com/layer87-labs/nosquare/radio"
@@ -20,14 +21,7 @@ import (
 
 func read(t *testing.T, files map[string][]byte) (*building.Building, *geometry.Geometry) {
 	t.Helper()
-	b, err := building.Load(t.Context(), storage.NewMemory(files), building.Limits{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	r, err := geometry.Derive(t.Context(), b, geometry.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	b, r := houses.Derive(t, storage.NewMemory(files))
 	return b, r.Geometry
 }
 

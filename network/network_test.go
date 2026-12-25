@@ -58,7 +58,7 @@ func TestValvesThatShutOffAPipe(t *testing.T) {
 }
 
 func TestAPlannedValveShutsNothingOff(t *testing.T) {
-	_, r := houses.Example(t, "detached-house").Derive()
+	_, r := houses.Fresh(t, houses.Example(t, "detached-house"))
 	for _, x := range system(t, r.Geometry, "sys-cold-water").Segments {
 		if strings.Contains(x.From+x.To, "n-cold-water-valve-wc-bath/") {
 			x.State = building.Planned

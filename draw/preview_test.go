@@ -11,6 +11,7 @@ import (
 
 // A building brings types of its own, and with them any text as a colour.
 func TestColoursCannotBringMarkup(t *testing.T) {
+	t.Parallel()
 	kinds := []string{"plan", "site", "outdoor", "systems"}
 	for color, want := range map[string]string{
 		`#fff"/><script>alert(1)</script><path d="`: "#404040",

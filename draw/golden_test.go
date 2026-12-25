@@ -19,6 +19,7 @@ var update = flag.Bool("update", false, "write testdata/sheets.txt")
 // the first implementation. After an intended change: go test ./draw -run Golden -update, and look at
 // the sheets that `nosquare draw` writes before and after. PDF is left out: its compression may change with Go.
 func TestGoldenSheets(t *testing.T) {
+	t.Parallel()
 	path := "testdata/sheets.txt"
 	stored, err := os.ReadFile(path)
 	if err != nil && !*update {
@@ -76,6 +77,7 @@ func TestGoldenSheets(t *testing.T) {
 // all of them. Coordinates that are off by a ten-billionth of a millimetre have to give the same drawing; otherwise
 // something is compared, rounded or put in order by those bits. The cure is to do that with settled numbers.
 func TestLastBitsDecideNothing(t *testing.T) {
+	t.Parallel()
 	const noise = 1e-10
 	for _, example := range []string{"detached-house", "terraced-house"} {
 		exact := sheets(t, modelOf(t, load(t, example), "de", 0), Request{Types: Types()})

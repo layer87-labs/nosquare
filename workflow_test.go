@@ -25,7 +25,9 @@ func TestNothingIsMissingInCI(t *testing.T) {
 			Strategy struct {
 				Matrix struct {
 					Include []struct {
-						Pick string `yaml:"pick"`
+						Pick  string `yaml:"pick"`
+						Alone string `yaml:"alone"`
+						In    string `yaml:"in"`
 					} `yaml:"include"`
 				} `yaml:"matrix"`
 			} `yaml:"strategy"`
@@ -55,9 +57,23 @@ func TestNothingIsMissingInCI(t *testing.T) {
 		parts = append(parts, part{option == "-run", regexp.MustCompile(pattern)})
 	}
 
+	// Where a test of the job race runs alone. All other steps leave it out, so it has to be found there and only there.
+	alone := map[string][]string{}
+	for _, each := range workflow.Jobs["race"].Strategy.Matrix.Include {
+		for _, name := range strings.Split(each.Alone, "|") {
+			if alone[name] != nil {
+				t.Errorf("%s runs alone in two parts of the job race", name)
+			}
+			alone[name] = strings.Fields(each.In)
+		}
+	}
+	timed := map[string]int{}
+
 	listed := strings.Fields(string(data))
 	target := regexp.MustCompile(`(?m)^func (Fuzz\w+)\(`)
 	test := regexp.MustCompile(`(?m)^func ((?:Test|Fuzz|Example)\w*)\(`)
+	limited := regexp.MustCompile(`(?s)time\.Since\(.*time\.Second`)
+	body := regexp.MustCompile(`(?ms)^func ((?:Test|Fuzz|Example)\w*)\(.*?^}`)
 	found, shared := 0, 0
 	err = filepath.WalkDir(".", func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -86,6 +102,18 @@ func TestNothingIsMissingInCI(t *testing.T) {
 					t.Errorf("%s in %s runs in %d parts of the job server", m[1], path, times)
 				}
 			}
+		} else {
+			for _, m := range body.FindAllStringSubmatch(string(code), -1) {
+				packages, known := alone[m[1]]
+				if known {
+					timed[m[1]]++
+					if dir := "./" + filepath.ToSlash(filepath.Dir(path)); !slices.Contains(packages, dir) {
+						t.Errorf("%s would not run in the job race, because %s is not among %q", m[1], dir, packages)
+					}
+				} else if limited.MatchString(m[0]) {
+					t.Errorf("%s in %s has to be through in time, so the job race has to run it alone", m[1], path)
+				}
+			}
 		}
 		for _, m := range target.FindAllStringSubmatch(string(code), -1) {
 			found++
@@ -97,6 +125,11 @@ func TestNothingIsMissingInCI(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	for name := range alone {
+		if timed[name] != 1 {
+			t.Errorf("%d tests are called %q, which the job race runs alone", timed[name], name)
+		}
 	}
 	if found < 15 || shared < 300 {
 		t.Errorf("found only %d fuzz targets and %d tests of the server", found, shared)

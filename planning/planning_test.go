@@ -13,6 +13,7 @@ import (
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/check"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/observation"
 	"github.com/layer87-labs/nosquare/planning"
 	"github.com/layer87-labs/nosquare/storage"
@@ -43,15 +44,13 @@ func example(t *testing.T, name string) map[string][]byte {
 
 func derive(t *testing.T, files map[string][]byte) (*building.Building, *geometry.Result) {
 	t.Helper()
-	b, err := building.Load(t.Context(), storage.NewMemory(files), building.Limits{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	g, err := geometry.Derive(t.Context(), b, geometry.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return b, g
+	return houses.Derive(t, storage.NewMemory(files))
+}
+
+// fresh is for a test that changes what it gets.
+func fresh(t *testing.T, files map[string][]byte) (*building.Building, *geometry.Result) {
+	t.Helper()
+	return houses.Fresh(t, storage.NewMemory(files))
 }
 
 func apply(t *testing.T, files map[string][]byte, r planning.Request) (map[string][]byte, planning.Done) {
@@ -73,6 +72,7 @@ func wall(b *building.Building, room string, along, height float64) planning.Pla
 }
 
 func TestPlanALineBuildItAndTakeItBack(t *testing.T) {
+	t.Parallel()
 	files := house(t)
 	delete(files, "model/elements/solar.yaml") // nothing planned yet
 	before, _ := derive(t, files)
@@ -246,6 +246,7 @@ func TestDrawingAgainKeepsWhatWasRecorded(t *testing.T) {
 
 // Outside one has to dig past whatever lies above, and a found line counts like a recorded one.
 func TestWhatLiesInTheWayIsPointedOut(t *testing.T) {
+	t.Parallel()
 	files := house(t)
 	b, g := derive(t, files)
 	cross := func(line planning.Line, with string) {
@@ -309,6 +310,7 @@ func segments(b *building.Building) (all []*building.Segment) {
 }
 
 func TestAPipeStaysInItsSystem(t *testing.T) {
+	t.Parallel()
 	files := house(t)
 	system := func(f map[string][]byte, id string) string {
 		b, _ := derive(t, f)
@@ -376,6 +378,7 @@ func TestAPlaceWithoutCoordinatesIsRefused(t *testing.T) {
 }
 
 func TestRadioDataIsStoredWithItsSource(t *testing.T) {
+	t.Parallel()
 	files := house(t)
 	power, gain, db := 17.04, 4.0, 11.0
 	bands := []planning.RadioBand{{Band: "wlan_6", Power: &power, Gain: &gain}}

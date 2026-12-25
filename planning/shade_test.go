@@ -30,6 +30,7 @@ func TestWithoutNorthOrLatitudeNothingIsSaidAboutTheSun(t *testing.T) {
 }
 
 func TestNorthFromACompass(t *testing.T) {
+	t.Parallel()
 	files := house(t)
 	_, g := derive(t, files)
 	sides := planning.Sides(g.Geometry, "en")
@@ -60,6 +61,7 @@ func TestNorthFromACompass(t *testing.T) {
 
 // A building that touches the house, sticks out to the front and is higher takes the sun from the panels beside it.
 func TestABuildingNextDoorTakesTheSun(t *testing.T) {
+	t.Parallel()
 	files := house(t)
 	files, _ = apply(t, files, planning.Request{Discard: true})
 	delete(files, "model/elements/around.yaml")                                                         // begin without the one of the example
@@ -120,6 +122,7 @@ func TestABuildingNextDoorTakesTheSun(t *testing.T) {
 }
 
 func TestATreeNextDoorAndWhatIsRefused(t *testing.T) {
+	t.Parallel()
 	files := house(t)
 	tree := planning.Shade{Crown: 8000, Height: 15_000, Beside: &planning.Beside{Side: "A", Start: 5000, Distance: 6000}}
 	planted, done := apply(t, files, planning.Request{Shade: &tree})

@@ -135,18 +135,10 @@ func (h *House) Add(rows ...Row) {
 	}
 }
 
-// Derive loads and derives the present state.
+// Derive loads and derives the present state. The result is shared, see the function Derive.
 func (h *House) Derive() (*building.Building, *geometry.Result) {
 	h.t.Helper()
-	b, err := building.Load(context.Background(), h, building.Limits{})
-	if err != nil {
-		h.t.Fatal(err)
-	}
-	r, err := geometry.Derive(context.Background(), b, geometry.Options{})
-	if err != nil {
-		h.t.Fatal(err)
-	}
-	return b, r
+	return Derive(h.t, h)
 }
 
 // By finds an object by its id.

@@ -10,6 +10,7 @@ import (
 )
 
 func TestObjectFromTemplateToPicture(t *testing.T) {
+	t.Parallel()
 	root := house(t, "detached-house")
 	file := filepath.Join(t.TempDir(), "rack.yaml")
 	if err := os.WriteFile(file, []byte(`object: {name: "Rack", type: "core:shelf"}
@@ -117,6 +118,7 @@ func mustRead(t *testing.T, path string) string {
 
 // The hint about the place is about the place, the one about the size about the size.
 func TestWallsSayWhoseNicheWasOnlyTold(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ told, want string }{
 		{"", "e-niche-1 from 3000 to 3600, 200 to 700 above the floor\n"},
 		{"offset", "above the floor (place on the wall or above the floor assumed or only told)\n"},
