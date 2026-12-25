@@ -2,6 +2,7 @@ package storage_test
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -104,5 +105,24 @@ func TestAFileIsTakenAway(t *testing.T) {
 	}
 	if err := dir.Remove(t.Context(), "../outside"); err == nil {
 		t.Error("a file outside the building was taken away")
+	}
+}
+
+// A file that cannot be written leaves nothing half done beside it.
+func TestAFailedWriteLeavesNoTemporaryFile(t *testing.T) {
+	root := t.TempDir()
+	dir, err := storage.OpenDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = dir.Close() })
+	if err := os.Mkdir(filepath.Join(root, fmt.Sprintf("a.yaml.%d.tmp", os.Getpid())), 0o755); err != nil { // in the way
+		t.Fatal(err)
+	}
+	if err := dir.Write(t.Context(), "a.yaml", []byte("a")); err == nil {
+		t.Fatal("written over a directory")
+	}
+	if left, err := os.ReadDir(root); err != nil || len(left) != 0 {
+		t.Errorf("%v %v", left, err)
 	}
 }

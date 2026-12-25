@@ -75,7 +75,10 @@ func (d *Dir) Write(_ context.Context, name string, data []byte) error {
 		return err
 	}
 	temporary := fmt.Sprintf("%s.%d.tmp", name, os.Getpid())
-	if err := d.root.WriteFile(temporary, data, 0o644); err != nil {
+	if err := d.root.WriteFile(temporary, data, 0o644); err != nil { // the part that was written before the disk was full
+		if left := d.root.Remove(temporary); !errors.Is(left, fs.ErrNotExist) {
+			err = errors.Join(err, left)
+		}
 		return err
 	}
 	if err := d.root.Rename(temporary, name); err != nil {

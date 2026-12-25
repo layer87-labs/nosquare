@@ -2,6 +2,8 @@ package plot
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"math"
 	"regexp"
 	"slices"
@@ -395,6 +397,20 @@ func putBack(ctx context.Context, store building.Store, f *other) error {
 	return store.Write(ctx, f.path, f.root.YAML())
 }
 
+// missing refuses a file that has come since the building was read: it would be replaced, and taken away when the change
+// fails.
+func missing(ctx context.Context, store building.Store, path string) error {
+	file, err := store.Open(ctx, path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fault.Wrap(fault.IO, path, err)
+	}
+	_ = file.Close()
+	return fault.New(fault.IO, path, "this file was not there when the change began; repeat it")
+}
+
 // Write saves the points and devices and adds the measurements to a session. When the building no longer loads or
 // refuses them, the files are put back.
 func (c *Change) Write(ctx context.Context, store building.Store, session string) ([]*canon.Node, error) {
@@ -412,30 +428,30 @@ func (c *Change) Write(ctx context.Context, store building.Store, session string
 		changed = append(changed, &other{File, c.root, before})
 	}
 	written := 0
-	restore := func() error {
+	// restore puts back what was written, also when one of the files refuses, and says why.
+	restore := func(why error) error {
 		for _, f := range changed[:written] {
 			if err := putBack(ctx, store, f); err != nil {
-				return fault.Wrap(fault.IO, f.path, err)
+				why = errors.Join(why, fault.Wrap(fault.IO, f.path, err))
 			}
 		}
-		return nil
+		return why
 	}
 	if len(changed) > 0 {
 		for _, f := range changed {
-			if err := store.Write(ctx, f.path, f.root.YAML()); err != nil {
-				if failed := restore(); failed != nil {
-					return nil, failed
+			if f.before == nil {
+				if err := missing(ctx, store, f.path); err != nil {
+					return nil, restore(err)
 				}
-				return nil, fault.Wrap(fault.IO, f.path, err)
+			}
+			if err := store.Write(ctx, f.path, f.root.YAML()); err != nil {
+				return nil, restore(fault.Wrap(fault.IO, f.path, err))
 			}
 			written++
 		}
 		after, err := building.Load(ctx, store, building.Limits{})
 		if err != nil {
-			if failed := restore(); failed != nil {
-				return nil, failed
-			}
-			return nil, err
+			return nil, restore(err)
 		}
 		b = after
 	}
@@ -444,10 +460,7 @@ func (c *Change) Write(ctx context.Context, store building.Store, session string
 	}
 	added, err := b.Add(ctx, store, session, c.rows, building.AddOptions{Confirmed: true})
 	if err != nil {
-		if failed := restore(); failed != nil {
-			return nil, failed
-		}
-		return nil, err
+		return nil, restore(err)
 	}
 	return added, nil
 }
