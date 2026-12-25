@@ -131,9 +131,20 @@ jobs:
       - run: go build ./...
       - run: go test -timeout 15m $(go list ./... | grep -v /internal/server)
 
+  # Two runners, because a slow one does not get through everything in time. A new package belongs to the second part by
+  # itself, so none is left out.
   race:
     needs: scope
     if: needs.scope.outputs.everything == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: 1
+            pick: grep -E
+          - part: 2
+            pick: grep -vE
+    name: race ${{ matrix.part }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -143,9 +154,14 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - run: go test -race -timeout 25m $(go list ./... | grep -v /internal/server)
+      - shell: bash # with pipefail
+        run: |
+          go list ./... | grep -v /internal/server | $PICK '/(advice|arrange|draw|internal/cli)$' > "$RUNNER_TEMP/packages"
+          test -s "$RUNNER_TEMP/packages" && cat "$RUNNER_TEMP/packages"
+          go test -race -timeout 25m $(cat "$RUNNER_TEMP/packages")
         env:
           CGO_ENABLED: 1
+          PICK: ${{ matrix.pick }}
 
   server:
     needs: scope
