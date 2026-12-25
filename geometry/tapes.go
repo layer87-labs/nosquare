@@ -185,15 +185,38 @@ func (w *work) thicknessConflict(shape *wallShape, mean float64) *ThicknessConfl
 		nearest := slices.MinFunc(measured, func(a, b taped) int {
 			return cmp.Compare(math.Abs(a.value-thickness), math.Abs(b.value-thickness))
 		})
-		off := math.Abs(thickness - nearest.value)
-		if carried, ok := w.carriedOn(shape, measured, at); ok {
-			off = min(off, math.Abs(thickness-carried))
+		carried, carries := w.carriedOn(shape, measured, at)
+		away := func(value float64) float64 {
+			off := math.Abs(value - nearest.value)
+			if carries {
+				off = min(off, math.Abs(value-carried))
+			}
+			return off
 		}
+		off := away(thickness)
 		sigma := 0.0
 		if shown != nil {
 			sigma = shown.sigma
 		}
-		if off <= limit(nearest, sigma) || off <= worst || w.measuredAt(shape.wall, sides, end, thickness, nearest) {
+		// A statement that agrees with the drawing can pull this end towards the measured value. What both say counts
+		// then, unless measurements speak against it.
+		agrees := shown != nil && slices.ContainsFunc(others, func(o taped) bool {
+			return told[o.id] && math.Abs(o.value-shown.at(o.at, o.value)) <= limit(o, shown.sigma)
+		})
+		if off <= limit(nearest, sigma) && !agrees {
+			continue
+		}
+		says, unsure := w.measuredAt(shape.wall, sides, end)
+		atLeast := 0.0
+		if agrees {
+			if value := shown.at(end, thickness); math.Abs(says-value) <= contradict*unsure && away(value) > off {
+				off = away(value)
+				atLeast = off / 2 // the middle of the wall lies between the two
+			}
+		}
+		measuredSo := math.Abs(says-nearest.value) > contradict*math.Hypot(unsure, nearest.sigma) &&
+			math.Abs(says-thickness) < math.Abs(says-nearest.value) && math.Abs(says-thickness) <= max(muchOff, contradict*unsure)
+		if off <= limit(nearest, sigma) || off <= worst || measuredSo {
 			continue
 		}
 		c := &ThicknessConflict{Wall: shape.wall.ID, Point: end, Measured: nearest.value, provenance: w.weakest(sides.all()...)}
@@ -220,7 +243,7 @@ func (w *work) thicknessConflict(shape *wallShape, mean float64) *ThicknessConfl
 		if c.Told {
 			c.provenance = observation.Assumed
 		}
-		c.off = math.Abs(mean - nearest.value)
+		c.off = max(math.Abs(mean-nearest.value), atLeast)
 		worst, result = off, c
 	}
 	if result == nil {
@@ -292,11 +315,10 @@ func (w *work) beyond(wall *building.Wall, sides wallSides) func(point string) b
 	}
 }
 
-// measuredAt tells whether measurements alone say that an end is as thick as it came out, and not as was measured
-// elsewhere.
+// measuredAt is how thick an end is by measurements alone, and how sure that is.
 // What lies on one side of the wall is taken as it is drawn, but the two sides may have moved apart and turned against
 // each other: just that is what the thickness is about.
-func (w *work) measuredAt(wall *building.Wall, sides wallSides, end string, thickness float64, elsewhere taped) bool {
+func (w *work) measuredAt(wall *building.Wall, sides wallSides, end string) (thickness, sigma float64) {
 	var rows []solve.Equation
 	with := map[string][]int{}
 	for _, e := range w.problem.Equations {
@@ -366,9 +388,7 @@ func (w *work) measuredAt(wall *building.Wall, sides wallSides, end string, thic
 	for _, k := range weights {
 		gradient = append(gradient, [2]float64{k * n[0], k * n[1]})
 	}
-	says, sigma := sides.apart(at, at(end)), after.Propagate(sides.all(), gradient)
-	return math.Abs(says-elsewhere.value) > contradict*math.Hypot(sigma, elsewhere.sigma) &&
-		math.Abs(says-thickness) < math.Abs(says-elsewhere.value) && math.Abs(says-thickness) <= max(muchOff, contradict*sigma)
+	return sides.apart(at, at(end)), after.Propagate(sides.all(), gradient)
 }
 
 // withoutTape is how thick the wall would be at a place where it was measured, by everything else that is known of the
