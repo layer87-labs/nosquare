@@ -8,8 +8,6 @@ import (
 	"math"
 	"runtime"
 	"slices"
-	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/layer87-labs/nosquare/advice"
@@ -19,6 +17,7 @@ import (
 	"github.com/layer87-labs/nosquare/check"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/visible"
 	"github.com/layer87-labs/nosquare/planning"
 	"github.com/layer87-labs/nosquare/storage"
 	"github.com/layer87-labs/nosquare/survey"
@@ -274,14 +273,7 @@ func cleaned(value any, clean func(string) string) any {
 }
 
 // visibleText is a text without control characters and others that nobody sees.
-func visibleText(text string) string {
-	return strings.Map(func(r rune) rune {
-		if r != '\n' && (unicode.IsControl(r) || unicode.Is(unicode.Cf, r)) {
-			return -1
-		}
-		return r
-	}, text)
-}
+func visibleText(text string) string { return visible.Text(text, "\n") }
 
 func harmlessText(text string) string {
 	text = visibleText(text)

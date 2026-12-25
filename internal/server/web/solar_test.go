@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -381,5 +382,25 @@ func TestWhatPanelsCostIsSaidPlainly(t *testing.T) {
 		if body := ada.get(address).Body; !strings.Contains(body, "The building has more panels than the program can lay") || strings.Contains(body, "are not known yet") {
 			t.Errorf("%s does not name the limit", address)
 		}
+	}
+}
+
+// Threat: the name of a field, which is the heading of its card, turns the text around or fills the page.
+func TestTheHeadingOfAFieldIsHarmless(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	const file, persian = "model/elements/solar.yaml", "می\u200cخواهم"
+	data, err := os.ReadFile("../../../examples/detached-house/" + file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	named := strings.Replace(string(data), `name: "Solar panels south"`, `name: "`+persian+`\u202E `+strings.Repeat("long ", 1000)+`"`, 1)
+	a := ada.api("POST", "/buildings?name=odd", archive(t, "detached-house", map[string]string{file: named}), "Content-Type", "application/zip")
+	if a.Status != http.StatusCreated {
+		t.Fatalf("%d %.500s", a.Status, a.Body)
+	}
+	m := regexp.MustCompile(`<section class="card" id="e-solar-1"><h2>(.*?)</h2>`).FindStringSubmatch(ada.get("/buildings/" + field(t, a, "building") + "/solar").Body)
+	if m == nil || !strings.HasPrefix(m[1], persian+" long") || strings.Contains(m[1], "\u202e") || len([]rune(m[1])) > 2000 {
+		t.Errorf("%.200q", m)
 	}
 }

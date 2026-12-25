@@ -335,7 +335,7 @@ func (s *Server) showSolar(w http.ResponseWriter, r *http.Request, c *call, stat
 		}
 	}
 	for _, f := range answer.Panels {
-		x := solarField{Field: f, Title: f.Title(c.language), Around: strings.Join(f.KeptFree, ", "), Near: strings.Join(f.On, ", "), Open: f.ID == d.Moved}
+		x := solarField{Field: f, Title: line(f.Title(c.language), 2000), Around: strings.Join(f.KeptFree, ", "), Near: strings.Join(f.On, ", "), Open: f.ID == d.Moved}
 		if f.ID == refused.ID {
 			x.Refused, x.Open = refused, true
 		}
