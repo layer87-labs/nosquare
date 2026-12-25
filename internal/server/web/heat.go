@@ -363,6 +363,16 @@ func (d heatData) TooLow() bool {
 	return d.Total.Without-open > 0.05
 }
 
+// Partly says why some of the part has no U-value while the rest has one.
+func (d heatData) Partly() (list []heat.Missing) {
+	for _, m := range d.Part.Missing {
+		if slices.Contains([]string{heat.NoU, heat.NoFilling, heat.NoSum, heat.NoAir}, m.Why) {
+			list = append(list, m)
+		}
+	}
+	return list
+}
+
 // Glass reports whether the part is one of windows.
 func (d heatData) Glass() bool { return d.Part.Kind == heat.Window || d.Part.Kind == heat.RoofWindow }
 
