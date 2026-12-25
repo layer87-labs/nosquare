@@ -145,7 +145,13 @@ func TestAMissingFootAndAMissingCornerAreSaid(t *testing.T) {
 func TestAWallSaidToStandOnLevelGroundWhereHeightsDiffer(t *testing.T) {
 	h := houses.Slope(t)
 	h.Edit(plotFile, `name: "Garden wall", foot: [p-m1, p-m2]`, `name: "Garden wall", props: {site.level: true}`)
-	if got := hints(t, h)["level_contradicted"]; !slices.Equal(got, []string{"e-wall"}) {
-		t.Error(got)
+	b, r := h.Derive()
+	found, err := check.Run(t.Context(), b, r, r.Geometry.InputHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(found, func(f check.Finding) bool { return f.Rule == "level_contradicted" })
+	if i < 0 || !slices.Equal(found[i].Objects, []string{"e-wall"}) || found[i].Class != check.Contradiction || !strings.Contains(found[i].Message, "take the statement back") {
+		t.Errorf("%+v", found)
 	}
 }

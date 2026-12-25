@@ -20,7 +20,7 @@ import (
 
 // position of the format in the arguments of a call
 var calls = map[string]int{"fault.New": 2, "i18n.M": 0, "i18n.T": 1, "a.t": 0, "d.fail": 1, "d.remark": 0,
-	"r.t": 0, "f.t": 0, "f.missing": 0, "f.add": 3}
+	"r.t": 0, "f.t": 0, "f.missing": 0, "f.add": 3, "r.say": 0}
 
 // tables whose string values are texts
 var tables = []string{"rules", "grades", "nextAfterError"}

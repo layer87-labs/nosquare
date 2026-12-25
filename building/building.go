@@ -53,7 +53,9 @@ type Building struct {
 	Entries  []Entry
 	Boards   []*Board
 	Found    []*Found
-	Registry *registry.Registry
+	// RadioLosses are what walls take from a radio signal, as somebody has entered it.
+	RadioLosses []RadioLoss
+	Registry    *registry.Registry
 	// PropertySources says where values in props come from, by object and key. Values written in the model have none.
 	PropertySources map[string]map[string]string
 
@@ -200,7 +202,7 @@ func Load(ctx context.Context, source Reader, limits Limits) (*Building, error) 
 		index: map[string]entry{}, templates: map[string]*object.Template{}, storeyIndex: map[string]int{}, wallObservations: map[string][]*observation.Observation{},
 	}}
 	for _, step := range []func(context.Context) error{
-		l.version, l.model, l.sessions, l.findings, l.entries, l.boards, l.found, l.registry, l.objects, l.references,
+		l.version, l.model, l.sessions, l.findings, l.entries, l.boards, l.found, l.radio, l.registry, l.objects, l.references,
 	} {
 		if err := step(ctx); err != nil {
 			return nil, err
@@ -461,6 +463,23 @@ func (l *loader) found(ctx context.Context) error {
 	return l.decode(File{foundPath, node}, &struct {
 		Found *[]*Found `json:"found"`
 	}{&l.b.Found})
+}
+
+// radio reads what walls take from a radio signal. It is no input of the geometry.
+func (l *loader) radio(ctx context.Context) error {
+	node, err := l.yaml(ctx, radioPath)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	l.problems = append(l.problems, schema.Check(schema.Model, "radio_file", node, radioPath)...)
+	if len(l.problems) > 0 {
+		return l.problems
+	}
+	return l.decode(File{radioPath, node}, &struct {
+		Losses *[]RadioLoss `json:"losses"`
+	}{&l.b.RadioLosses})
 }
 
 func (l *loader) registry(ctx context.Context) error {
