@@ -1,6 +1,6 @@
 {
   "name": "@nosquare/site",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "private": true,
   "description": "Documentation and demo site of nosquare",
   "type": "module",
