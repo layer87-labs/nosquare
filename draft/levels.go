@@ -100,9 +100,17 @@ func (d *drafter) levels() {
 	// not the mean of both. A sheet entered again only does so where it did before or has a new storey: else the same sheet
 	// would move something.
 	for _, o := range d.stands.rows {
-		low, high := d.sheetStorey(o.From), d.sheetStorey(o.To)
-		if o.Kind != observation.LevelTransfer || o.Drawing == "" || low == nil || high == nil || d.later(o) ||
-			slices.Contains(written, pair{o.From, o.To}) || !d.stands.said[pair{o.From, o.To}] && d.stands.drawn[o.From] && d.stands.drawn[o.To] || !d.whole && !(slices.Contains(d.lone, low) && slices.Contains(d.lone, high)) {
+		if o.Kind != observation.LevelTransfer || o.Drawing == "" || d.later(o) {
+			continue
+		}
+		low, high, this := d.sheetStorey(o.From), d.sheetStorey(o.To), pair{o.From, o.To}
+		if low == nil || high == nil || slices.Contains(written, this) {
+			continue
+		}
+		if !d.whole && !(slices.Contains(d.lone, low) && slices.Contains(d.lone, high)) {
+			continue
+		}
+		if !d.stands.said[this] && d.stands.drawn[o.From] && d.stands.drawn[o.To] {
 			continue
 		}
 		write(low, high)
@@ -183,7 +191,7 @@ func (d *drafter) height(s *storey) (float64, bool) {
 }
 
 // checkLevels compares the heights of the storeys before and after, and says what this sheet did not change and what it did.
-// moved is true when a storey that had a height lies elsewhere or has none.
+// moved is true when a storey that has a height without this sheet lies elsewhere with it or has none.
 func (d *drafter) checkLevels(ctx context.Context, made *building.Building) (moved bool, _ error) {
 	after, err := geometry.StoreyHeights(ctx, made, made.Observations)
 	if err != nil {
@@ -200,7 +208,7 @@ func (d *drafter) checkLevels(ctx context.Context, made *building.Building) (mov
 		if have.ID == datum {
 			continue
 		}
-		if stood && (!stands || off(before, now)) {
+		if without, known := d.stands.heights[have.ID]; known && (!stands || off(without, now)) {
 			moved = true
 		}
 		switch {
@@ -239,12 +247,12 @@ func (d *drafter) checkLevels(ctx context.Context, made *building.Building) (mov
 				d.remark("storey %s already lies at %s mm; the raw height in this sheet does not change it", id, mm(now))
 			} else if off(says, now) {
 				switch {
-				case !d.whole && d.sheetStorey(datum) == nil:
-					d.remark("storey %s already lies at %s mm; this sheet says %s mm and does not change it: enter a sheet that also has the ground floor", id, mm(now), mm(says))
-				case !d.whole:
-					d.remark("storey %s already lies at %s mm; this sheet says %s mm and does not change it", id, mm(now), mm(says))
-				default:
+				case d.whole || slices.Contains(d.lone, s):
 					d.remark("storey %s lies at %s mm, although this sheet says %s mm: other values count as well", id, mm(now), mm(says))
+				case d.sheetStorey(datum) == nil:
+					d.remark("storey %s already lies at %s mm; this sheet says %s mm and does not change it: enter a sheet that also has the ground floor", id, mm(now), mm(says))
+				default:
+					d.remark("storey %s already lies at %s mm; this sheet says %s mm and does not change it", id, mm(now), mm(says))
 				}
 			}
 			if d.whole && !d.stands.again {

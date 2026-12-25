@@ -184,6 +184,13 @@ func TestSheetsEnteredAgain(t *testing.T) {
 			map[string]float64{"ground": 0, "upper": 2800}, ""},
 		"alone and corrected": {[][]byte{a("ground 0"), b("upper 2800")}, b("upper 2900"),
 			map[string]float64{"ground": 0, "upper": 2900}, "storey upper lies at 2900 mm now, before at 2800 mm"},
+		"another build-up, raw": {[][]byte{boxes("A", "a", "2026-01-01", "raw", "ground 0, floor_build_up: 100"), boxes("B", "a", "2026-02-01", "raw", "upper 2800, floor_build_up: 100")}, boxes("B", "a", "2026-02-01", "raw", "upper 2800, floor_build_up: 150"),
+			map[string]float64{"ground": 0, "upper": 2850}, "storey upper lies at 2850 mm now, before at 2800 mm"},
+		"another build-up and height": {[][]byte{a("ground 0"), b("upper 2800, floor_build_up: 100")}, b("upper 2900, floor_build_up: 150"),
+			map[string]float64{"ground": 0, "upper": 2900}, "storey upper lies at 2900 mm now, before at 2800 mm"},
+		"alone and corrected beside an older one": {[][]byte{a("ground 0"), b("upper 2800"), boxes("C", "a", "2026-01-15", "finished", "ground 0", "half 1400", "upper 2800")}, b("upper 2900"),
+			map[string]float64{"ground": 0, "half": 1433, "upper": 2867},
+			"storey half lies at 1433 mm now, before at 1400 mm; storey upper lies at 2867 mm, although this sheet says 2900 mm: other values count as well; storey upper lies at 2867 mm now, before at 2800 mm"},
 		"corrected with its build-up": {[][]byte{a("ground 0"), b("upper 2800, floor_build_up: 100")}, b("upper 2900, floor_build_up: 100"),
 			map[string]float64{"ground": 0, "upper": 2900}, "storey upper lies at 2900 mm now, before at 2800 mm"},
 	} {
@@ -197,6 +204,12 @@ func TestSheetsEnteredAgain(t *testing.T) {
 			}
 			if got := storeyHeights(t, store); !maps.Equal(got, c.want) {
 				t.Errorf("%v, want %v", got, c.want)
+			}
+			for _, up := range []string{"100", "150"} {
+				rows := content(t, store)["observations/drawing-b-a.jsonl"]
+				if in := strings.Contains(string(c.again), "floor_build_up: "+up); in != strings.Contains(rows, `"param": "floor_build_up", "value": `+up) {
+					t.Errorf("build-up of %s mm in the sheet: %v\n%s", up, in, rows)
+				}
 			}
 		})
 	}
