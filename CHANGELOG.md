@@ -58,6 +58,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Where water runs, how steep something may be and whether a wall or bank holds is not calculated, and the drawings say so.
 - A height or depth of more than 1 km is refused when a building is read.
 - Fixed: a height measured on the boundary between two of its corners was ignored.
+- The page **Layers of the roof** draws a small section with the thickness of every layer, and before and after beside each other when you look at what work on the roof would change. What nobody knows has a question mark, and an estimate is named as one. In the 3D view the card of a roof lists its layers and leads to that page.
 
 ## 0.8.0 — 2026-12-24
 

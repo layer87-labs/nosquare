@@ -628,6 +628,14 @@ func (d buildingData) Walls() string {
 	return "/buildings/" + d.Building.ID + "/drawings/pdf?type=" + survey.WallsOfRoom + "&room="
 }
 
+// Roof is the address of the page with the layers of a roof, but for its id. It is about the present state only.
+func (d buildingData) Roof() string {
+	if !d.Head {
+		return ""
+	}
+	return "/buildings/" + d.Building.ID + "/roof/layers?roof="
+}
+
 // viewPage is the viewer alone, over the whole window.
 func (s *Server) viewPage(w http.ResponseWriter, r *http.Request, c *call) error {
 	data, err := s.buildingData(r, c)

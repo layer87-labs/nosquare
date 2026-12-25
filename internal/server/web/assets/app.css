@@ -505,3 +505,14 @@ table.shade { width: 100%; max-width: 480px; }
   .page-shutters .card { border: 0; padding: 0; box-shadow: none; }
   .shutterlist li { break-inside: avoid; }
 }
+.sections { display: flex; flex-wrap: wrap; gap: 16px 32px; margin: 12px 0; }
+.sections figure { flex: 1 1 290px; max-width: 400px; margin: 0; }
+.sections figcaption { margin-bottom: 4px; font-weight: 600; }
+.layered { margin: 0; }
+.layered .solid { fill: var(--border); stroke: var(--muted); }
+.layered .soft { fill: var(--hover); stroke: var(--muted); }
+.layered .open { fill: none; stroke: var(--border-strong); }
+.layered .unknown { fill: none; stroke: var(--muted); stroke-dasharray: 4 3; }
+.layered .grain, .layered .lead { fill: none; stroke: var(--border-strong); }
+.layered .membrane { stroke: var(--fg); stroke-width: 2.5; }
+.layered text { text-anchor: start; }

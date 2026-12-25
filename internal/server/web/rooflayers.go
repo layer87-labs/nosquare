@@ -41,6 +41,7 @@ type layersData struct {
 	Effect   []roofFact
 	Remarks  []string
 	Form     bool
+	Figure   *layersFigure // the layers that are there, or before and after
 }
 
 // layersInput is what the form holds, as it was typed.
@@ -354,6 +355,13 @@ func (d *layersData) present(language string) {
 	}
 	if page.Effect != nil {
 		d.effect(v, t)
+		if after, err := in.args(page, language); err == nil {
+			f := drawLayers([]string{t("layers.before"), t("layers.after")}, [][]survey.RoofLayer{page.Layers, after.Layers}, page.Kinds, language)
+			d.Figure = &f
+		}
+	} else if len(page.Layers) > 0 {
+		f := drawLayers([]string{""}, [][]survey.RoofLayer{page.Layers}, page.Kinds, language)
+		d.Figure = &f
 	}
 }
 
