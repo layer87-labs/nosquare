@@ -1450,3 +1450,6 @@
 "place assumed": "Platz angenommen"
 "give a new value or say that it is not known, not both": "gib einen neuen Wert an oder sag, dass er nicht bekannt ist, nicht beides"
 "%s (%s): %d panels instead of %d, because this change takes their room": "%s (%s): %d Module statt %d, weil diese Änderung ihnen den Platz nimmt"
+"%s (%s): no panels any more, %d before, because the building would have more than the program can lay": "%s (%s): keine Module mehr, vorher %d, weil das Gebäude sonst mehr hätte, als das Programm legen kann"
+"%s: no panels any more, %d before. The building would have more panels than the program can lay": "%s: keine Module mehr, vorher %d. Das Gebäude hätte mehr Module, als das Programm legen kann"
+"%s: %d panels instead of %d": "%s: %d Module statt %d"

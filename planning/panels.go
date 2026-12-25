@@ -495,16 +495,41 @@ func (e *editor) dropField(id string, done *Done) error {
 	return e.forget(map[string]bool{id: true})
 }
 
-// Fewer says which planned fields lost panels by a change that was made to something else.
-func Fewer(b *building.Building, before, after *geometry.Geometry, changed []string, lang string) (lines []string) {
-	for _, was := range before.Solar {
-		i := slices.IndexFunc(after.Solar, func(f *geometry.SolarField) bool { return f.ID == was.ID })
-		if i < 0 || was.State != building.Planned || after.Solar[i].State != building.Planned || slices.Contains(changed, was.ID) || len(after.Solar[i].Panels) >= len(was.Panels) {
-			continue
-		}
-		lines = append(lines, i18n.T(lang, "%s (%s): %d panels instead of %d, because this change takes their room", nameOf(b, was.ID, lang), was.ID, len(after.Solar[i].Panels), len(was.Panels)))
+// Loss is a field of solar panels that has fewer panels after a change.
+type Loss struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Before  int    `json:"before"`
+	After   int    `json:"after"`
+	TooMany bool   `json:"too_many,omitempty"` // it is not laid any more, because the building has more panels than the program lays
+}
+
+func (l Loss) String(lang string) string {
+	if l.TooMany {
+		return i18n.T(lang, "%s (%s): no panels any more, %d before, because the building would have more than the program can lay", l.Name, l.ID, l.Before)
 	}
-	return lines
+	return i18n.T(lang, "%s (%s): %d panels instead of %d, because this change takes their room", l.Name, l.ID, l.After, l.Before)
+}
+
+// Losses says which fields lose panels by a change. Fields that the change is about are named only when the limit of the
+// program takes all their panels: whatever else happens to them was asked for.
+func Losses(b *building.Building, before, after *geometry.Result, changed []string, lang string) []Loss {
+	var losses []Loss
+	for _, was := range before.Geometry.Solar {
+		loss := Loss{ID: was.ID, Name: nameOf(b, was.ID, lang), Before: len(was.Panels)}
+		if i := slices.IndexFunc(after.Geometry.Solar, func(f *geometry.SolarField) bool { return f.ID == was.ID }); i >= 0 {
+			loss.After = len(after.Geometry.Solar[i].Panels)
+		} else {
+			loss.TooMany = slices.ContainsFunc(after.Report.Skipped, func(s geometry.Skipped) bool { return s.ID == was.ID && s.Rule == "solar_too_many" })
+			if !loss.TooMany {
+				continue // dropped
+			}
+		}
+		if loss.After < loss.Before && (loss.TooMany || !slices.Contains(changed, was.ID)) {
+			losses = append(losses, loss)
+		}
+	}
+	return losses
 }
 
 // Field is one planned field of solar panels.
