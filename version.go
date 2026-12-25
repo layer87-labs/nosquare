@@ -3,7 +3,7 @@
 package nosquare
 
 const (
-	Version         = "0.11.0"
+	Version         = "0.12.0"
 	SchemaVersion   = 1
 	GeometryVersion = "1.8" // a building with nothing that is new in it is written as 1.7, see geometry.Geometry
 )
