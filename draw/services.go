@@ -513,8 +513,8 @@ func (v *services) blocks() []*Canvas {
 	var lines [][]string
 	for _, s := range v.systems {
 		length := "–" // to 10 cm: more would pretend an accuracy no route has
-		if s.Length > 0 {
-			length = m.numbers.decimal(s.Length/1000, 1) + " m"
+		if total := m.lengthOf(s); total > 0 {
+			length = m.numbers.decimal(total/1000, 1) + " m"
 		}
 		lines = append(lines, []string{strconv.Itoa(v.numbers[s.ID]), m.name(s.Named), m.typeName(s.Type), length})
 	}
@@ -543,6 +543,32 @@ func (v *services) blocks() []*Canvas {
 		result = append(result, table(word["circuits"], head, part, []float64{12, 88, 50, 30}))
 	}
 	return result
+}
+
+// lengthOf adds up the lines of a system that these drawings show, in the whole building. What is only planned or gone
+// is no length of what is there.
+func (m *Model) lengthOf(s *geometry.System) float64 {
+	total := 0.0
+	for _, g := range s.Segments {
+		if m.shows(g.State) {
+			total += g.Length
+		}
+	}
+	return plane.R1(total)
+}
+
+// withoutAWay names the systems of a drawing whose length has lines in it that are straight only because nobody has drawn
+// their way yet.
+func (m *Model) withoutAWay(systems []*geometry.System) (names []string) {
+	for _, s := range systems {
+		if slices.ContainsFunc(s.Segments, func(g *geometry.Segment) bool {
+			straight, _ := g.Props[geometry.WayNotDrawn].(bool)
+			return straight && m.shows(g.State)
+		}) {
+			names = append(names, m.name(s.Named))
+		}
+	}
+	return names
 }
 
 // systemsOn are those of a discipline with something to show on a storey.
@@ -581,6 +607,9 @@ func (m *Model) servicesDrawing(storey, kind string, scale float64) *drawing {
 	notes := []string{word["length_note"], word["drilling_note"]}
 	if lost := m.linesLeftOut(func(x lostLine) bool { return m.discipline(x.system) == kind }); lost != nil {
 		notes = slices.Concat(notes, lost, []string{word["left_out_lengths"]})
+	}
+	if names := m.withoutAWay(v.systems); names != nil {
+		notes = append(notes, m.t.fill("straight_lengths", "names", strings.Join(names, ", ")))
 	}
 	notes = slices.Concat(notes, m.foundElsewhere(storey), m.lostLines(storey, ""))
 	return &drawing{

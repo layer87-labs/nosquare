@@ -1172,6 +1172,7 @@
   "solar.uncounted": "{name} wirft hier keinen Schatten: Der Umriss kreuzt sich selbst. Entferne es und trag es neu ein.",
   "solar.next_remove": "Entfernen",
   "solar.near": "Verschobene Module liegen auf etwas anderem oder zu nah daran: {name}. Verschiebe sie noch einmal oder leg diese Dachseite in gerade Reihen.",
+  "solar.unplaced": "Niemand weiß, wo im Dach das Fenster „{name}“ ist. Hier können deshalb Module darauf liegen. Oft fehlt die Höhe seines Geschosses.",
   "solar.beyond": "Verschobene Module liegen zu nah am Dachrand oder ragen darüber. Verschiebe sie noch einmal oder leg diese Dachseite in gerade Reihen.",
   "solar.costs": "Diese Änderung kostet Module",
   "solar.costs_about": "Noch ist nichts gespeichert.",

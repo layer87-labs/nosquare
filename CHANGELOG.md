@@ -2,7 +2,7 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
-## Unreleased
+## 0.10.0 — 2026-12-25
 
 - E-mail addresses with characters that are not shown are not accepted for new accounts, requests and invitations, nor in the setting `NOSQUARE_ADMIN_EMAILS`. Accounts that have one already sign in as before. A server with such an address in that setting does not start, see [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback).
 - The page **Layers of the roof** draws a small section with the thickness of every layer, and before and after beside each other when you look at what work on the roof would change. What nobody knows has a question mark, and an estimate is named as one. In the 3D view the card of a roof lists its layers and leads to that page.

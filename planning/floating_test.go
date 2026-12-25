@@ -162,3 +162,46 @@ func TestSunOverAStoreyWithoutAHeight(t *testing.T) {
 		t.Errorf("%+v, want %+v", got.Fields, want.Fields)
 	}
 }
+
+// Threat: somebody drills by a list that is silent about the part of a line that nobody could compare with anything.
+func TestAWayToAStoreyWithoutAHeightIsNamed(t *testing.T) {
+	slanted := planning.Line{Type: "elec:cable", From: planning.End{Node: "n-so-kitchen-1"}, To: planning.End{Node: "n-so-attic-2"}}
+	level := planning.Line{Type: "elec:cable", From: planning.End{Node: "n-so-kitchen-1"}, To: planning.End{Node: "n-so-parlour-1"}}
+	for name, files := range map[string]map[string][]byte{"known": example(t, "terraced-house"), "unknown": withoutAttic(t)} {
+		var ids []string
+		for _, l := range []planning.Line{slanted, level} {
+			var done planning.Done
+			files, done = apply(t, files, planning.Request{Line: &l})
+			ids = append(ids, done.Created[0])
+		}
+		b, r := derive(t, files)
+		found, err := check.Run(t.Context(), b, r, r.Geometry.InputHash)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got [][]string
+		for _, f := range found {
+			if f.Rule == "planned_not_checked" {
+				got = append(got, f.Objects)
+			}
+		}
+		if want := [][]string{{ids[0], "s-attic"}}; name == "known" && got != nil || name == "unknown" && !slices.EqualFunc(got, want, slices.Equal) {
+			t.Errorf("%s: %q", name, got)
+		}
+	}
+}
+
+// Threat: panels are planned over a window of the roof, because nobody knows where it is and nothing says so.
+func TestAWindowWithoutAPlaceInTheRoofIsNamed(t *testing.T) {
+	files := example(t, "detached-house")
+	b, r := derive(t, files)
+	if got := planning.List(b, r.Geometry, "en"); got.Unplaced != nil || len(got.Panels) == 0 {
+		t.Errorf("all are placed: %q, %d fields", got.Unplaced, len(got.Panels))
+	}
+	lines := bytes.SplitAfter(files["observations/plan.jsonl"], []byte("\n"))
+	files["observations/plan.jsonl"] = bytes.Join(slices.DeleteFunc(lines, func(l []byte) bool { return bytes.Contains(l, []byte(`"to": "s-upper"`)) }), nil)
+	b, r = derive(t, files)
+	if got := planning.List(b, r.Geometry, "de").Unplaced; len(got) != 2 || !slices.Contains(got, "Dachfenster Bad") { // the third was measured on the roof
+		t.Errorf("%q", got)
+	}
+}

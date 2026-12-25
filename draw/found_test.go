@@ -715,3 +715,37 @@ func TestALineBelowTheFloorIsInTheStoreyBelow(t *testing.T) {
 		}
 	}
 }
+
+// Threat: a sum of cables counts what is only planned or gone as there, or a straight line as the way of a cable.
+func TestLengthsOfWhatIsThereAndOfWaysNobodyHasDrawn(t *testing.T) {
+	g := load(t, "detached-house")
+	i := slices.IndexFunc(g.Systems, func(s *geometry.System) bool { return s.Name != nil && *s.Name == "Sockets kitchen" })
+	s := g.Systems[i]
+	x := s.Segments[0]
+	notes := func(state building.State, straight, planned bool) (string, float64) {
+		x.State, x.Props = state, map[string]any{geometry.WayNotDrawn: straight}
+		m := modelOf(t, g, "en", 0)
+		m.planned = planned
+		text := ""
+		for _, sheet := range sheets(t, m, Request{Types: []string{"systems"}, Storey: x.Storeys[0], Planned: planned}) {
+			if strings.Contains(sheet.Name, "-power-") {
+				text = onPaper(sheet)
+			}
+		}
+		return text, m.lengthOf(s)
+	}
+	const remark = "Counted in a straight line, because nobody has drawn the way yet: "
+	text, all := notes(building.Existing, false, false)
+	if strings.Contains(text, remark) || math.Abs(all-s.Length) > 1 {
+		t.Errorf("%.0f, %.0f: %s", all, s.Length, text)
+	}
+	for _, c := range []struct {
+		state           building.State
+		planned, counts bool
+	}{{building.Existing, false, true}, {building.Planned, false, false}, {building.Planned, true, true}, {building.Removed, true, false}} {
+		text, length := notes(c.state, true, c.planned)
+		if strings.Contains(text, remark+*s.Name) != c.counts || (math.Abs(length-all) < 1) != c.counts {
+			t.Errorf("%+v: %.0f of %.0f, %s", c, length, all, text)
+		}
+	}
+}
