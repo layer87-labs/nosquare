@@ -155,3 +155,18 @@ func TestAWallSaidToStandOnLevelGroundWhereHeightsDiffer(t *testing.T) {
 		t.Errorf("%+v", found)
 	}
 }
+
+// A single measured height cannot say that the two sides differ. The cable passes the wall and has a height at one end.
+func TestAWallOnLevelGroundWithOneMeasuredHeight(t *testing.T) {
+	h := houses.Slope(t)
+	h.Edit(plotFile, "elements:\n", "elements:\n  - {id: \"e-low\", type: \"site:garden_wall\", line: [p-x1, p-x2], props: {site.level: true}}\n")
+	h.Edit(plotFile, "points:\n", "points:\n  - {id: \"p-x1\", kind: \"site\"}\n  - {id: \"p-x2\", kind: \"site\"}\n")
+	for id, x := range map[string]float64{"p-x1": 6500, "p-x2": 8500} {
+		h.Add(houses.Row{"kind": "offset", "at": id, "chord": []string{"p-ground-x1", "p-ground-x2"}, "along": x, "value": -2000})
+	}
+	h.Add(houses.Row{"kind": "level_transfer", "from": "p-c2", "to": "s-ground", "value": 640})
+	got := hints(t, h)
+	if len(got["level_contradicted"]) > 0 || !slices.Equal(got["level_unmeasured"], []string{"e-low"}) {
+		t.Errorf("%v", got)
+	}
+}
