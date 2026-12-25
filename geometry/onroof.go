@@ -349,7 +349,7 @@ func (w *work) solar() {
 		case e.Panels == nil || e.State == building.Removed:
 		case e.State != building.Planned:
 			there = append(there, e)
-		case len(e.Panels.Places) > 0:
+		case e.Panels.Places != nil:
 			moved = append(moved, e)
 		default:
 			planned = append(planned, e)
@@ -404,7 +404,7 @@ func (w *work) solar() {
 		var cells []Panel
 		var beside []blocked // what panels that keep their places are compared with
 		var limit float64
-		if len(p.Places) > 0 || e.State != building.Planned {
+		if p.Places != nil || e.State != building.Planned {
 			cells = placed(p.Places, origin, f.Size, p.Gap)
 			budget.panels -= len(cells)
 			budget.tests -= len(cells) * edges(ring, around)
