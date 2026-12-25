@@ -251,19 +251,22 @@ func writeFound(ctx context.Context, store Store, all []*Found) error {
 		list.Items = append(list.Items, node)
 	}
 	root.Set("found", list)
-	content := root.YAML()
+	return replace(ctx, store, foundPath, root.YAML(), before, existed, "found: []\n")
+}
+
+// replace writes a file that has to load again, else it is taken back. empty is what stands for no file.
+func replace(ctx context.Context, store Store, path string, content, before []byte, existed bool, empty string) error {
 	if int64(len(content)) > DefaultLimits.FileBytes {
-		return fault.New(fault.Limit, foundPath, "file is larger than %d bytes", DefaultLimits.FileBytes)
+		return fault.New(fault.Limit, path, "file is larger than %d bytes", DefaultLimits.FileBytes)
 	}
-	if err := store.Write(ctx, foundPath, content); err != nil {
-		return fault.Wrap(fault.IO, foundPath, err)
+	if err := store.Write(ctx, path, content); err != nil {
+		return fault.Wrap(fault.IO, path, err)
 	}
-	// what is written has to load again, else it is taken back
 	if _, err := Load(ctx, store, Limits{}); err != nil {
 		if !existed {
-			before = []byte("found: []\n")
+			before = []byte(empty)
 		}
-		return errors.Join(err, store.Write(ctx, foundPath, before))
+		return errors.Join(err, store.Write(ctx, path, before))
 	}
 	return nil
 }

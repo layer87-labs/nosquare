@@ -62,7 +62,7 @@ func TestKeysAreKnownAndUsed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	composed := regexp.MustCompile(`^(versions\.count_|trace\.|reason\.|kind\.|admin\.(status|state|mode|done)_|drawing\.|returned\.reason_|boardedit\.|planning\.|radio\.|role\.|invitation\.role_|log\.|(error|next)\.E_(BUILDING|NO_BUILDING|LIMIT)$|error\.E_QUOTA_|next\.E_QUOTA_|mail\.|message\.state_)`)
+	composed := regexp.MustCompile(`^(heat\.(beyond|temperature)_|versions\.count_|trace\.|reason\.|kind\.|admin\.(status|state|mode|done)_|drawing\.|returned\.reason_|boardedit\.|planning\.|radio\.|role\.|invitation\.role_|log\.|(error|next)\.E_(BUILDING|NO_BUILDING|LIMIT)$|error\.E_QUOTA_|next\.E_QUOTA_|mail\.|message\.state_)`)
 	for k := range catalogue["en"] {
 		if !used[k] && !composed.MatchString(k) {
 			t.Errorf("%s is not used", k)

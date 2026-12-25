@@ -53,6 +53,7 @@ type Building struct {
 	Entries  []Entry
 	Boards   []*Board
 	Found    []*Found
+	Heat     *Heat // nil: nobody has said anything about heat
 	// RadioLosses are what walls take from a radio signal, as somebody has entered it.
 	RadioLosses []RadioLoss
 	Registry    *registry.Registry
@@ -202,7 +203,7 @@ func Load(ctx context.Context, source Reader, limits Limits) (*Building, error) 
 		index: map[string]entry{}, templates: map[string]*object.Template{}, storeyIndex: map[string]int{}, wallObservations: map[string][]*observation.Observation{},
 	}}
 	for _, step := range []func(context.Context) error{
-		l.version, l.model, l.sessions, l.findings, l.entries, l.boards, l.found, l.radio, l.registry, l.objects, l.references,
+		l.version, l.model, l.sessions, l.findings, l.entries, l.boards, l.found, l.radio, l.heat, l.registry, l.objects, l.references,
 	} {
 		if err := step(ctx); err != nil {
 			return nil, err
@@ -463,6 +464,21 @@ func (l *loader) found(ctx context.Context) error {
 	return l.decode(File{foundPath, node}, &struct {
 		Found *[]*Found `json:"found"`
 	}{&l.b.Found})
+}
+
+// heat reads what people have said about heat. It is no input of the geometry.
+func (l *loader) heat(ctx context.Context) error {
+	node, err := l.yaml(ctx, heatPath)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	l.problems = append(l.problems, schema.Check(schema.Model, "heat_file", node, heatPath)...)
+	if len(l.problems) > 0 {
+		return l.problems
+	}
+	return l.decode(File{heatPath, node}, &l.b.Heat)
 }
 
 // radio reads what walls take from a radio signal. It is no input of the geometry.
