@@ -2,13 +2,17 @@ package web_test
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/layer87-labs/nosquare/internal/server/config"
+	"github.com/layer87-labs/nosquare/internal/server/survey/program"
 )
 
 // Several connections ask everything about the same building at once. Each gets what it gets when it asks alone.
@@ -57,43 +61,93 @@ func TestQuestionsAtOnce(t *testing.T) {
 	calls.Wait()
 }
 
-// Threat: somebody loses access while their questions wait or are being answered, together with those of others.
+// Threat: somebody loses access while their questions wait or are being answered. The process stops when it has been
+// started, which is after the files were read with the rights of before, and goes on when these have ended.
 func TestAccessEndsWhileQuestionsWait(t *testing.T) {
+	dir, whole := t.TempDir(), program.Path
+	script := `#!/bin/sh
+if [ -e DIR/hold ]; then
+	echo x >> DIR/held
+	while [ -e DIR/hold ]; do sleep 0.05; done
+fi
+exec PROGRAM "$@"
+`
+	path := filepath.Join(dir, "program")
+	if err := os.WriteFile(path, []byte(strings.NewReplacer("DIR", dir, "PROGRAM", whole).Replace(script)), 0o700); err != nil { //nolint:gosec // it has to run
+		t.Fatal(err)
+	}
+	program.Path = path
+	t.Cleanup(func() { program.Path = whole })
 	i := start(t, func(c *config.Config) { // also on a machine that is busy
 		c.Limits.DeriveTimeout, c.Limits.DeriveWait = 2*time.Minute, 2*time.Minute
 	})
 	i.publish()
 	ada := i.person("ada@example.org")
-	a := ada.api("POST", "/buildings?name=office", archive(t, "office", nil), "Content-Type", "application/zip")
-	house := field(t, a, "building")
-	grace := i.join(ada, house, "grace@example.org", "viewer")
-	member, owner := grace.connect(false, house), ada.connect(false, house)
-	runs := func() int {
-		n := 0
-		_, line, _ := strings.Cut(i.metrics(), "\nnosquare.derive.runs{result=\"ok\"} ")
-		_, _ = fmt.Sscan(line, &n)
-		return n
-	}
-	before := runs()
-	var calls sync.WaitGroup
-	for range 6 {
-		calls.Go(func() {
-			if answer, problem := member.call("check", map[string]any{"building_id": house}); answer != nil || !strings.HasPrefix(problem, "E_NOT_FOUND") {
-				t.Errorf("a former member gets %.300v, %q", answer, problem)
+	connection := regexp.MustCompile(`/account/connections/[0-9a-f-]{36}`)
+	for name, end := range map[string]func(house, other, connection string) answer{
+		"the member is removed": func(house, _, _ string) answer {
+			ownerExec(i, `delete from building_members where role = 'viewer' and building_id = '`+house+`'`)
+			return answer{Status: 303}
+		},
+		"the connection is revoked": func(_, _, connection string) answer { return ada.post(connection, "action", "revoke") },
+		"the building is unticked":  func(_, other, connection string) answer { return ada.post(connection, "building", other) },
+		"the building is deleted":   func(house, _, _ string) answer { return ada.api("DELETE", "/buildings/"+house, nil) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			house, _ := ada.create("detached-house")
+			other, _ := ada.create("detached-house")
+			asks, own := ada, ""
+			if name == "the member is removed" {
+				asks = i.join(ada, house, "grace@example.org", "viewer")
+			}
+			before := ada.get("/account").Body
+			client := asks.connect(false, house)
+			for _, path := range connection.FindAllString(ada.get("/account").Body, -1) {
+				if !strings.Contains(before, path) {
+					own = path
+				}
+			}
+			hold, held := filepath.Join(dir, "hold"), filepath.Join(dir, "held")
+			if err := os.WriteFile(hold, nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			goOn := func() { _, _ = os.Remove(hold), os.Remove(held) }
+			var calls sync.WaitGroup
+			defer calls.Wait()
+			defer goOn() // also when the test ends early
+			for range 3 {
+				calls.Go(func() {
+					if answer, problem := client.call("check", map[string]any{"building_id": house}); answer != nil || !strings.HasPrefix(problem, "E_NOT_FOUND") {
+						t.Errorf("gets %.300v, %q", answer, problem)
+					}
+				})
+			}
+			for begin := time.Now(); ; time.Sleep(10 * time.Millisecond) { // one has the process, two wait with it
+				if _, err := os.Stat(held); err == nil && strings.Contains(i.metrics(), "\nnosquare.derive.waiting 2\n") {
+					break
+				}
+				if time.Since(begin) > time.Minute {
+					t.Fatal("the questions do not wait")
+				}
+			}
+			if a := end(house, other, own); a.Status >= 400 {
+				t.Fatalf("%d %.300s", a.Status, a.Body)
+			}
+			answers := i.computed()
+			goOn()
+			calls.Wait()
+			if n := i.computed() - answers; n != 3 {
+				t.Errorf("%d answers were computed, want 3 that nobody gets", n)
 			}
 		})
 	}
-	calls.Go(func() {
-		if _, problem := owner.call("check", map[string]any{"building_id": house}); problem != "" {
-			t.Errorf("the owner: %s", problem)
-		}
-	})
-	time.Sleep(500 * time.Millisecond) // the files are there and the geometry takes much longer than this
-	ownerExec(i, `delete from building_members where role = 'viewer'`)
-	calls.Wait()
-	if n := runs() - before; n < 2 {
-		t.Log("the machine is too slow: access ended before the files were there") // the order is certain in TestRightsAreAskedForEveryAnswer
-	}
+}
+
+// computed counts the answers of all processes.
+func (i *instance) computed() (n int) {
+	_, line, _ := strings.Cut(i.metrics(), "\nnosquare.derive.runs{result=\"ok\"} ")
+	_, _ = fmt.Sscan(line, &n)
+	return n
 }
 
 // Threat: an answer names one version and was computed from another one.
