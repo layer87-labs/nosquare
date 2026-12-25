@@ -5,6 +5,8 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 ## Unreleased
 
 - The page **Layers of the roof** draws a small section with the thickness of every layer, and before and after beside each other when you look at what work on the roof would change. What nobody knows has a question mark, and an estimate is named as one. In the 3D view the card of a roof lists its layers and leads to that page.
+- AI clients can enter and change the layers of a roof as that page does: with a look at the thickness and the heights of the rooms before anything is stored, and with a source for every value.
+- One side of a roof can have layers of its own, for example a dormer: choose it under "More" on the page **Layers of the roof**. It can be made like the rest of the roof again. Work that would move a corner which other sides share has to be entered for the whole roof.
 - "Ground outside" refuses a second flight of steps or a second shaft at the same place and names the one that is there; until now both were counted. It says when steps stand upside down after heights were changed. A planned shaft can be marked as built.
 - The card of an inspection shaft in the 3D view says that it is drawn in the usual size, unless a size was entered that differs. Until now the usual size looked like a measured one.
 - When you enter a floor plan with a new storey at the height of one that the building already has from another plan, the program now says that both lie at the same height. The plan is still taken.
@@ -15,6 +17,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - A wall whose thickness was measured at one end, while a floor plan or a statement gives another one for the other end, was called measured, with a small ±. It is no longer called measured, the ± includes the difference, and `check` names both values and asks to measure the other end too. The shape of the wall does not change.
 - A wall thickness that somebody had stated stayed in use when the next revision of the plan shows the wall and names the corners of its rooms in another order. The wall was called stated, and `check` reported an error about a corner.
 - A line found high up, for example above the ceiling or in a stairwell, was not mentioned in the rooms of the next storey when the height of a storey is missing. Their sheets, the floor plan, the measuring sheet and the list of found lines now say that it may run there and that nobody can tell.
+- Layers of a roof that would make a building too large are refused. Before, such a building could be stored but no longer opened.
 - On the command line, a change of the plot that could not be stored could leave a new or a half-written file behind. Now every file is put back as far as that is possible, and every problem is named.
 - More characters without a shape are left out of names, PDFs and mails, and out of all that AI clients read. An emoji keeps its colour for people. A name of nothing else counts as no name.
 - Pages printed while the dark colours are on had nearly white letters. On paper they are always the light ones.
