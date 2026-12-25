@@ -37,10 +37,12 @@ type Filter struct {
 // Of returns the entries with their state today, by number. findings are those of check for the same building.
 func Of(b *building.Building, g *geometry.Result, findings []check.Finding, filter Filter, lang string) []Item {
 	p := places(g)
-	open := map[string]bool{}
+	open := map[string]bool{} // by the ids of the entries
 	for _, f := range findings {
-		if f.Status == check.Open {
-			open[f.ID] = true
+		for _, e := range b.Entries {
+			if f.Status == check.Open && f.Is(e.Finding) {
+				open[e.Finding] = true
+			}
 		}
 	}
 	result := []Item{}
@@ -74,11 +76,11 @@ func Of(b *building.Building, g *geometry.Result, findings []check.Finding, filt
 
 // Take makes an entry of a finding, in the words of the finding. It stays tied to it.
 func Take(b *building.Building, findings []check.Finding, id, lang string) (building.Entry, error) {
-	i := slices.IndexFunc(findings, func(f check.Finding) bool { return f.ID == id })
+	i := slices.IndexFunc(findings, func(f check.Finding) bool { return f.Is(id) })
 	if i < 0 {
 		return building.Entry{}, fault.New(fault.Ref, id, "no such finding; nosquare check lists them")
 	}
-	if slices.ContainsFunc(b.Entries, func(e building.Entry) bool { return e.Finding == id }) {
+	if slices.ContainsFunc(b.Entries, func(e building.Entry) bool { return findings[i].Is(e.Finding) }) {
 		return building.Entry{}, fault.New(fault.Exists, id, "is already on the list")
 	}
 	f := findings[i].In(lang)

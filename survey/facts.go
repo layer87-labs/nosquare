@@ -46,6 +46,13 @@ type Suspect struct {
 	First bool
 	// WouldFit is the reading that a usual slip turned into this one, 0 when there is none.
 	WouldFit float64
+	// Point: it would fit if one end was held at the neighbouring point.
+	Point bool
+	// Likely: the first one is worth naming alone. Wall are the corners of the wall whose parts are to be repeated
+	// together, on all of its parts; WallParts is their number.
+	Likely    bool
+	Wall      []string
+	WallParts int
 }
 
 // Grade says what the data of a room or storey are good enough for.

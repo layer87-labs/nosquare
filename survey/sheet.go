@@ -699,7 +699,7 @@ func (d *drawer) remeasure() {
 		if !r.Suspect.Certain {
 			key = "doubtful"
 		}
-		d.paragraph(d.t.Get(key, "label", label(d.t, r.Item), "room", d.where(r.Item), "value", value)+d.t.hint(r.Item, r.Suspect), 9, black, 0)
+		d.paragraph(d.t.Get(key, "label", label(d.t, r.Item), "room", d.where(r.Item), "value", value)+d.c.hint(d.t, r.Item, r.Suspect), 9, black, 0)
 		d.need(cellH)
 		d.y -= cellH
 		d.cell(r.Item, margin, d.y, cellW*2, r.Observation.ID)

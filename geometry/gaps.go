@@ -378,6 +378,13 @@ type Conflict struct {
 	// RepeatFirst is the suspect whose repetition decides most: by what people usually get wrong and how rooms usually
 	// look. A guess, the measurements themselves cannot tell. It is empty when there is one suspect.
 	RepeatFirst string `json:"repeat_first,omitempty"`
+	// Likely tells that RepeatFirst alone is worth naming: of random surveys with one wrong value, at least four out of
+	// five such guesses are right. Otherwise nothing tells which one is wrong.
+	Likely bool `json:"likely,omitempty"`
+	// RepeatWall is the side of a room, corner to corner, whose parts cannot be told apart. RepeatParts are its suspects:
+	// all of them are worth repeating.
+	RepeatWall  []string `json:"repeat_wall,omitempty"`
+	RepeatParts []string `json:"repeat_parts,omitempty"`
 }
 
 // InOrder are the suspects, the one to measure again first in front.
@@ -389,12 +396,28 @@ func (c *Conflict) InOrder() []Suspect {
 	return slices.Concat(c.Suspects[i:i+1], c.Suspects[:i], c.Suspects[i+1:])
 }
 
+// ToRepeat are the suspects in the order in which they are worth repeating: those along the same wall together.
+func (c *Conflict) ToRepeat() []Suspect {
+	result := slices.Clone(c.InOrder())
+	slices.SortStableFunc(result, func(a, b Suspect) int {
+		rank := func(s Suspect) int {
+			if slices.Contains(c.RepeatParts, s.ID) {
+				return 0
+			}
+			return 1
+		}
+		return rank(a) - rank(b)
+	})
+	return result
+}
+
 // Suspect is a measurement with its difference from what the others predict.
 type Suspect struct {
 	ID    string  `json:"id"`
 	OffBy float64 `json:"off_by"`
 	// WouldFit is a reading that would fit the others and that a usual slip turns into this one: digits (two swapped),
 	// metre (one too many or too few, or the first digit), decimal (ten centimetres) or unit. A guess; nothing uses it.
+	// The slip point has no such reading: one end was perhaps held at the neighbouring point, the other edge of a door.
 	WouldFit *float64 `json:"would_fit,omitempty"`
 	Slip     string   `json:"slip,omitempty"`
 }

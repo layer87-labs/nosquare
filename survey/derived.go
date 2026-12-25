@@ -3,9 +3,12 @@ package survey
 // The one place that reads the derived geometry.
 
 import (
+	"slices"
+
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/plane"
+	"github.com/layer87-labs/nosquare/solve"
 )
 
 func number(v *float64) float64 {
@@ -62,10 +65,16 @@ func FactsFrom(b *building.Building, result *geometry.Result) Facts {
 		}
 	}
 	for _, c := range result.Report.Conflicts {
-		for i, x := range c.InOrder() {
-			s := Suspect{ID: x.ID, Certain: c.Strength == "contradiction", Group: len(c.Suspects), First: i == 0}
-			if x.WouldFit != nil && i == 0 { // a guess about every one of them would only confuse
-				s.WouldFit = *x.WouldFit
+		for i, x := range c.ToRepeat() {
+			s := Suspect{ID: x.ID, Certain: c.Strength == "contradiction", Group: len(c.Suspects), First: i == 0, Likely: c.Likely}
+			if slices.Contains(c.RepeatParts, x.ID) {
+				s.Wall, s.WallParts = c.RepeatWall, len(c.RepeatParts)
+			}
+			if i == 0 && (c.Likely || len(c.Suspects) == 1) { // a guess about every one of them would only confuse
+				s.Point = x.Slip == solve.Point
+				if x.WouldFit != nil {
+					s.WouldFit = *x.WouldFit
+				}
 			}
 			f.Suspects = append(f.Suspects, s)
 		}
