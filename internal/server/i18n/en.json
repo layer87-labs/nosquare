@@ -1082,6 +1082,7 @@
   "planning.thing_tree": "a tree",
   "planning.says_planned_crosses_line": "{line} crosses {other}. Look for it before you drill or dig.",
   "planning.says_planned_near_line": "{line} comes within {mm} mm of {other}.",
+  "planning.says_planned_may_meet": "{line} may meet {other}. One of the two leads to or past a storey whose height nobody knows. Look for it before you drill, or measure how high that storey lies.",
   "planning.says_planned_at_opening": "{line} runs through {other}.",
   "planning.says_planned_at_member": "{line} runs through {other}.",
   "planning.says_planned_under_tree": "{line} passes under the crown of {other}.",
