@@ -169,7 +169,7 @@ func TestSignalsOfADeviceThatChangedDoNotCount(t *testing.T) {
 		t.Fatalf("%+v %+v", a.Measured, a.Unused)
 	}
 	other := changed(t, p, files, `{"radio":{"device":"`+id+`","radio_source":"invented","power_is":"eirp","bands":[{"band":"wlan_5","power":20}]}}`)
-	if a := reach(t, p, other, show); a.Measured != nil || len(a.Unused) != 3 || !strings.Contains(why(a)[0], "other figures") || !strings.Contains(strings.Join(a.Notes, " "), "3 measured signals do not count") {
+	if a := reach(t, p, other, show); a.Measured != nil || len(a.Unused) != 3 || !strings.Contains(why(a)[0], "other figures") || !strings.Contains(strings.Join(a.Notes, " "), "3 measured signals do not count") || strings.Contains(strings.Join(a.Notes, " "), "Nothing has been measured") {
 		t.Errorf("other figures: %+v %v %v", a.Measured, why(a), a.Notes)
 	}
 	moved := maps.Clone(files)

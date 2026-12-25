@@ -907,7 +907,9 @@ func (r *radioWork) notes(a *RadioAnswer, l *radio.Level, c *radio.Coverage, cha
 	if unused > 0 {
 		add(r.say("%s measured signals do not count, for example because the device hangs somewhere else now.", strconv.Itoa(unused)))
 	}
-	if a.Measured == nil {
+	if a.Measured == nil && unused > 0 {
+		// said above
+	} else if a.Measured == nil {
 		add(r.say("Nothing has been measured yet, so nobody knows how well this fits."))
 	} else if a.Measured.Dropped {
 		add(r.say("The measured signals do not change the map: a correction from them would fit worse at other places."))
