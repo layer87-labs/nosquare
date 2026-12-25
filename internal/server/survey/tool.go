@@ -68,7 +68,11 @@ const (
 	ToolShutters  = "shutters"   // of all windows, for the page
 	ToolShutter   = "shutter"    // writes that of a window
 	ToolRoom      = "room"       // makes one, see rooms.go
-	ToolArrange   = "arrange"    // tries furniture and stores nothing, see arrange.go
+	// see heat.go
+	ToolHeat      = "heat"      // what goes out through walls, roof and windows, also with measures that are only tried
+	ToolHeatPage  = "heat_page" // the same, with all a page needs
+	ToolWriteHeat = "heat_write"
+	ToolArrange   = "arrange" // tries furniture and stores nothing, see arrange.go
 )
 
 // Tool is one question or change.
@@ -187,6 +191,10 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 		return j.lines(ctx, now)
 	case ToolFound:
 		return j.found(ctx, now)
+	case ToolHeat, ToolHeatPage:
+		return j.heat(ctx, now)
+	case ToolWriteHeat:
+		return j.writeHeat(ctx, now)
 	case ToolShutters:
 		return j.shutters(now)
 	case ToolShutter:
@@ -432,6 +440,7 @@ type Change struct {
 	RoofLayers   *LayersEffect   `json:"roof_layers,omitempty"`  // what other layers do to a roof and the rooms below it
 	Plan         *PlanRead       `json:"plan,omitempty"`         // what a floor plan was read as, to compare with it
 	Added        []*canon.Node   `json:"observations,omitempty"` // as they were understood
+	Heat         *HeatChange     `json:"heat,omitempty"`
 	Difference   Difference      `json:"difference"`
 	Findings     FindingsChanged `json:"findings"`
 	Before       Summary         `json:"before"`

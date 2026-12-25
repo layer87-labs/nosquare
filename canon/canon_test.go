@@ -194,3 +194,20 @@ func FuzzJSON(f *testing.F) {
 		}
 	})
 }
+
+// A struct that is embedded by a pointer to nothing has no fields, as with encoding/json.
+func TestEmbeddedPointerToNothing(t *testing.T) {
+	type Layer struct {
+		Thickness float64 `json:"thickness"`
+	}
+	type part struct {
+		ID string `json:"id"`
+		*Layer
+	}
+	for want, x := range map[string]part{`{"id":"a"}`: {ID: "a"}, `{"id":"b","thickness":2}`: {ID: "b", Layer: &Layer{2}}} {
+		got, err := canon.JSON(x)
+		if err != nil || strings.Join(strings.Fields(string(got)), "") != want {
+			t.Errorf("%s %v, want %s", got, err, want)
+		}
+	}
+}

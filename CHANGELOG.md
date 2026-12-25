@@ -2,6 +2,15 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## 0.11.0 — 2026-12-25
+
+### Features
+
+- See roughly where a house loses heat. Say which rooms are cold, what is behind a wall (the neighbour's heated house, for example) and how warm it is, and **Heat loss** lists walls, windows, roof, ceilings and floors with the largest loss on top. U-values are entered, or computed from known layers and then marked as estimated. Nothing is filled in for you, and what is missing is named.
+- If you do not know a U-value, you can choose a typical one by construction and year. They come from an official German notice (BAnz AT 20.11.2026 B1), which is linked beside them. They stay marked as typical and estimated, because nobody measured them at your house. A U-value of your own, or one that follows from the layers, comes first.
+- Try insulation or new windows for a part: before and after, how much of it is needed, what gets thicker, deeper or smaller, and what a specialist has to check first. Without a U-value of today there is still an upper limit for insulation outside a wall or on top of the rafters, as long as it has no gaps and no air moves behind it. Measures can be kept and compared. AI clients do the same with `heat_loss` and `write_heat`.
+- All of it is a rough estimate for one cold day, the way Nosquare computes it at present, without air, thermal bridges and sun. When little is known, the total is a range. Every figure says for which temperatures it holds and how much of it is estimated. We do not think of everything: this is no full simulation and no proof. It checks neither damp nor fire protection nor building law and names no costs. Have it checked by a professional before you act on it.
+
 ## 0.10.1 — 2026-12-25
 
 ### Fixes

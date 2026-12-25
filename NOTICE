@@ -6,3 +6,7 @@ changed version, use your own.
 
 The licences of the software and fonts inside the program are in internal/licenses/THIRD_PARTY.txt and are printed by
 "nosquare licenses".
+
+heat/data/typical.yaml holds U-values from a notice of German federal ministries (BAnz AT 20.11.2026 B1, tables 2 and
+3), an official work under section 5 (1) of the German copyright act. The Apache License covers the code of
+Nosquare; no rights are claimed in these values. Source, link and selection are named in the file.
