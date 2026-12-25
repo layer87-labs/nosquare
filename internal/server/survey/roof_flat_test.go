@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/layer87-labs/nosquare"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
 )
@@ -169,7 +168,7 @@ func TestUnknownFallIsNoLevelRoof(t *testing.T) {
 		if roof := theRoof(t, r); roof.FallUnknown != want {
 			t.Errorf("%s: %v", args, roof.FallUnknown)
 		}
-		if version := derived(t, r).Version; want && version != nosquare.GeometryVersion {
+		if version := derived(t, r).Version; want && version != "1.8" {
 			t.Errorf("%s: format %s", args, version)
 		}
 		_, plan := asked(t, p, r.Files, Tool{Name: ToolPlanned, Language: "en"})

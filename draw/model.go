@@ -968,7 +968,7 @@ func (m *Model) rawLevel(s *geometry.Storey) (float64, bool) {
 				return 0, false
 			}
 			layers++
-			if x.Function != "structure" {
+			if x.Function != "structure" && x.Function != "joists" {
 				sum += value(x.Thickness)
 			}
 		}

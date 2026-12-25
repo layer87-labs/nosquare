@@ -415,7 +415,7 @@ func (v *section) cutSlabs(c *cutParts, solid shape, detailed bool) {
 					parts := separate(k.Difference(rest, below))
 					rest = k.Intersection(rest, below)
 					c.add(m.pattern(y.Material, y.Function), y.Material, parts...)
-					if y.Function == "structure" {
+					if y.Function == "structure" || y.Function == "joists" {
 						c.others = append(c.others, parts...)
 					} else {
 						floor = append(floor, parts...)
