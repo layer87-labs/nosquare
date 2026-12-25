@@ -16,6 +16,8 @@ first, because the roof lies on their walls.
 - Send only what the person has given, each value with its source: `survey` measured, `plan` read off a plan, `assumption`
   estimated. Overhang, thickness, the pitch of the short sides of a hipped roof and the fall of a flat roof may be missing.
   Never fill in usual measures.
+- A hipped roof has to be as steep on all sides. If the short sides are steeper or flatter, do not enter it this way and do
+  not send the pitch of the long sides for them; say that such a roof comes with the files of the building.
 - A change replaces the roof as a whole: send all values again. A value that is missing no longer counts, and `remarks`
   names it.
 - It is refused when a ceiling that somebody has measured would stick out of the roof. Then one of the heights is wrong, or

@@ -27,9 +27,6 @@ func TestHippedRoofByHand(t *testing.T) {
 			plane.P3{-800, -800, 2500}, plane.P3{6000, 4000, 7300}, 45, "plan"},
 		"short sides not known": {roofOf("hip", "outside", "", "eaves", 3000, "plan", "ridge", 7300, "plan", "overhang", 500, "plan"),
 			plane.P3{-800, -800, 2500}, plane.P3{6000, 4000, 7300}, 45, "assumed"},
-		// 4300 / tan 60° from the short wall, and the level eaves reach out 500 / tan 60°
-		"short sides steeper": {roofOf("hip", "outside", "", "eaves", 3000, "plan", "pitch", 45, "plan", "hip_pitch", 60, "plan", "overhang", 500, "plan"),
-			plane.P3{-588.7, -800, 2500}, plane.P3{10300 - 2482.6, 4000, 7300}, 60, "plan"},
 		// the underside is 1.5 m high 300 mm in from the edge, and the roof lies 200 * sqrt 2 on it
 		"measured inside": {roofOf("hip", "inside", "", "eaves", 1500, "survey", "pitch", 45, "survey", "hip_pitch", 45, "survey", "overhang", 0, "survey"),
 			plane.P3{-300, -300, 1200 + 282.8}, plane.P3{6000, 4000, 5500 + 282.8}, 45, "assumed"},
@@ -61,6 +58,62 @@ func TestHippedRoofByHand(t *testing.T) {
 		}
 		if again := mustRoof(t, p, r.Files, x.args); !maps.EqualFunc(again.Files, r.Files, bytes.Equal) {
 			t.Errorf("%s: the same again changes something", name)
+		}
+	}
+}
+
+// Threat: the sides of a hipped roof do not meet, on the covering or on the underside. The house is 12.6 m by 8.6 m, the
+// roof 30 cm thick at 35 degrees: worked out by hand it is 300 / cos 35° = 366.2 mm straight down on every side, its
+// ridge lies 4300 * tan 35° = 3010.9 mm above the outer walls, and the eaves reach out 500 mm on all four sides.
+func TestHippedRoofCloses(t *testing.T) {
+	p := pool(usual())
+	files := oneRoom(t, p, "12000", "8000")
+	for _, x := range []struct {
+		heights     string
+		eaves, high float64 // height of the covering over the outer wall and at the ridge
+	}{{"outside", 3000, 6010.9}, {"inside", 3000 - 210.1 + 366.2, 3000 - 210.1 + 366.2 + 3010.9}} { // inside, the slope is 3 m high 300 mm in from the edge
+		r := mustRoof(t, p, files, roofOf("hip", x.heights, "", "eaves", 3000, "plan", "pitch", 35, "plan", "hip_pitch", 35, "plan", "overhang", 500, "plan", "thickness", 300, "plan"))
+		tops, soffits, times := map[plane.P2]float64{}, map[plane.P2]float64{}, map[plane.P2]int{}
+		west, east, south, north := math.Inf(1), math.Inf(-1), math.Inf(1), math.Inf(-1)
+		for _, side := range theRoof(t, r).Planes {
+			for i, q := range side.Ring {
+				at := plane.P2{q[0], q[1]}
+				if times[at]++; times[at] > 1 && (math.Abs(tops[at]-q[2]) > 0.2 || math.Abs(soffits[at]-side.Underside[i][2]) > 0.2) {
+					t.Errorf("%s: at %v the sides do not meet: %g and %g, %g and %g", x.heights, at, tops[at], q[2], soffits[at], side.Underside[i][2])
+				}
+				tops[at], soffits[at] = q[2], side.Underside[i][2]
+				if math.Abs(q[2]-side.Underside[i][2]-366.2) > 0.2 {
+					t.Errorf("%s: %g straight down", x.heights, q[2]-side.Underside[i][2])
+				}
+				west, east, south, north = min(west, q[0]), max(east, q[0]), min(south, q[1]), max(north, q[1])
+			}
+		}
+		if len(times) != 6 {
+			t.Errorf("%s: %d corners", x.heights, len(times))
+		}
+		for name, v := range map[string][2]float64{"west": {west, -800}, "east": {east, 12_800}, "south": {south, -800}, "north": {north, 8800}} {
+			if math.Abs(v[0]-v[1]) > 0.2 {
+				t.Errorf("%s: %s at %g, not %g", x.heights, name, v[0], v[1])
+			}
+		}
+		for at, z := range tops {
+			want := x.high
+			if at[1] < 0 || at[1] > 8000 {
+				want = x.eaves - 350.1 // 500 * tan 35°
+			}
+			if math.Abs(z-want) > 0.3 {
+				t.Errorf("%s: %g at %v, not %g", x.heights, z, at, want)
+			}
+		}
+	}
+	// what was measured a little differently is kept as it was measured, and the sides still meet
+	r := mustRoof(t, p, files, `{"shape":"hip","heights":"outside","values":{"eaves":{"value":3000,"source":"plan"},"pitch":{"value":35,"source":"plan"},"hip_pitch":{"value":35.4,"source":"survey"}}}`)
+	if page := roofPageOf(t, p, r.Files, `{}`); page.Roof.Args.Values[RoofHipPitch].Value != 35.4 || page.Roof.Moved {
+		t.Errorf("%+v", page.Roof)
+	}
+	for _, side := range theRoof(t, r).Planes {
+		if math.Abs(side.Pitch-35) > 0.1 {
+			t.Errorf("%g", side.Pitch)
 		}
 	}
 }
@@ -111,7 +164,7 @@ func TestHippedRoofRunsAlongTheLongerSide(t *testing.T) {
 func TestHippedRoofAndTheOtherShapes(t *testing.T) {
 	p := pool(usual())
 	files := hut(t, p)
-	hip := roofOf("hip", "outside", "", "eaves", 3000, "plan", "pitch", 40, "plan", "hip_pitch", 50, "plan")
+	hip := roofOf("hip", "outside", "", "eaves", 3000, "plan", "pitch", 40, "plan", "hip_pitch", 40, "plan")
 	for name, x := range map[string]struct {
 		args   string
 		planes int
@@ -140,7 +193,8 @@ func TestHippedRoofRefuses(t *testing.T) {
 	for want, args := range map[string]string{
 		"has no such measure":         roofOf("hip", "outside", "", "eaves", 3000, "plan", "pitch", 45, "plan", "sides", 300, "plan"),
 		"a roof has no such":          roofOf("gable", "outside", "A", "eaves", 3000, "plan", "pitch", 45, "plan", "hip_pitch", 45, "plan"),
-		"meet before the ridge":       roofOf("hip", "outside", "", "eaves", 3000, "plan", "pitch", 45, "plan", "hip_pitch", 30, "plan"),
+		"the short sides have 30 deg": roofOf("hip", "outside", "", "eaves", 3000, "plan", "pitch", 45, "plan", "hip_pitch", 30, "plan"),
+		"the short sides have 46 deg": roofOf("hip", "inside", "", "eaves", 1000, "plan", "pitch", 45, "plan", "hip_pitch", 46, "plan"),
 		"the pitch lies between":      roofOf("hip", "outside", "", "eaves", 3000, "plan", "pitch", 45, "plan", "hip_pitch", 90, "plan"),
 		"the height of the ridge or":  roofOf("hip", "outside", "", "eaves", 3000, "plan", "hip_pitch", 45, "plan"),
 		"roof would end below the ce": roofOf("hip", "outside", "", "eaves", 0, "plan", "pitch", 20, "plan"),

@@ -406,7 +406,7 @@ The form of the server writes an ordinary roof: an element `core:roof` with one,
 | `eaves_height_inside`, `ridge_height_inside` | from the floor to the slope, at the inner side of the wall and at the ridge, or at the high wall of a shed roof |
 | `eaves_height`, `ridge_height` | from the floor to the top of the covering, at the outer side of the wall and at the ridge or the high wall |
 | `pitch` | in degrees, in place of the ridge height |
-| `hip_pitch` | of the short sides of a hipped roof, in degrees; without it the model takes that of the long sides, and the points are `statement` |
+| `hip_pitch` | of the short sides of a hipped roof, in degrees; within 0.5° that of the long sides, because the page takes no other; without it the model takes that of the long sides, and the points are `statement` |
 | `fall` | of a flat roof, in percent; its height is `eaves_height` or `eaves_height_inside` at the low side |
 | `overhang`, `overhang_sides` | level, at the eaves and on the other sides; a flat and a hipped roof have only `overhang` |
 | `thickness` | of the roof, as for every roof |

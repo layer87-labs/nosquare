@@ -363,10 +363,13 @@ func TestHippedRoofByHand(t *testing.T) {
 	if strings.Contains(page.Body, "Eaves</dt>") || strings.Contains(page.Body, "Gable") {
 		t.Errorf("the page says too much: %s", page.Body)
 	}
-	if a := send("hip_pitch", "52.5", "hip_pitch_from", "survey"); a.Status != http.StatusSeeOther {
+	if a := send("hip_pitch", "52.5", "hip_pitch_from", "survey"); a.Status != http.StatusUnprocessableEntity || !strings.Contains(a.Body, "the short sides have 52.5 degrees and the long ones 45") {
+		t.Errorf("%d %s", a.Status, a.Body)
+	}
+	if a := send("hip_pitch", "45.2", "hip_pitch_from", "survey"); a.Status != http.StatusSeeOther {
 		t.Fatalf("%d %s", a.Status, a.Body)
 	}
-	if change := ada.get(path + "?change=1"); !strings.Contains(change.Body, `name="hip_pitch" value="52.5"`) {
+	if change := ada.get(path + "?change=1"); !strings.Contains(change.Body, `name="hip_pitch" value="45.2"`) {
 		t.Errorf("%s", change.Body)
 	}
 	if solar := ada.get(home + "/solar"); strings.Count(solar.Body, `<option value="e-roof `) != 4 {

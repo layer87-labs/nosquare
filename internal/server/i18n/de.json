@@ -1633,7 +1633,7 @@
   "roof.overhang": "Überstand Traufe",
   "roof.overhang_about": "Waagerecht von der Wand bis zum Dachrand, ohne Rinne. Weißt du ihn nicht, lass ihn leer. Das Dach endet dann im Modell an der Wand.",
   "roof.hip_pitch": "Neigung der kurzen Seiten",
-  "roof.hip_pitch_about": "Sind sie so steil wie die langen Seiten, trag dieselbe Zahl ein. Weißt du es nicht, lass es leer: Das Modell nimmt dann die Neigung der langen Seiten und sagt, dass sie niemand angegeben hat. Die Traufe liegt rundum gleich hoch.",
+  "roof.hip_pitch_about": "Hier geht nur ein Walmdach, das auf allen Seiten gleich steil ist. Sind die kurzen Seiten steiler oder flacher, trag es hier nicht ein: Ein solches Dach kommt mit den Dateien des Gebäudes. Weißt du es nicht, lass das Feld leer: Das Modell nimmt dann die Neigung der langen Seiten und sagt, dass sie niemand angegeben hat. Die Traufe liegt rundum gleich hoch.",
   "roof.unknown_hip_pitch": "im Modell wie die langen Seiten",
   "roof.sides": "Überstand Giebel",
   "roof.sides_shed": "Überstand sonst",

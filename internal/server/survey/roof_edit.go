@@ -19,7 +19,7 @@ type RoofEdit struct {
 	From    string               `json:"from,omitempty" jsonschema:"storey from whose floor the heights count, one of storeys in read_model part=roof; default: the top one with rooms"`
 	Over    string               `json:"over,omitempty" jsonschema:"storey whose outer walls the roof covers; only when read_model part=roof lists covers"`
 	Eaves   string               `json:"eaves,omitempty" jsonschema:"letter of the side of the house with the eaves, from sides of read_model part=roof: one of the two of a gable roof, the low side of a shed roof, the side a flat roof falls to (leave it out when nobody knows). A hipped roof needs none"`
-	Values  map[string]RoofValue `json:"values" jsonschema:"only what the person has given, each with value and source (survey: measured, plan: read off a plan, assumption: estimated). eaves is always needed. mm: eaves, ridge (of a shed roof the high wall), overhang, sides (overhang at the gables or the other sides of a shed roof), thickness. Degrees: pitch (instead of ridge), hip_pitch (short sides of a hipped roof). Percent: fall (of a flat roof). Leave out what nobody knows; the answer says what the model then assumes. When a roof is changed, give all values again: one that is missing no longer counts"`
+	Values  map[string]RoofValue `json:"values" jsonschema:"only what the person has given, each with value and source (survey: measured, plan: read off a plan, assumption: estimated). eaves is always needed. mm: eaves, ridge (of a shed roof the high wall), overhang, sides (overhang at the gables or the other sides of a shed roof), thickness. Degrees: pitch (instead of ridge), hip_pitch (short sides of a hipped roof; only one that is as steep on all sides can be entered here). Percent: fall (of a flat roof). Leave out what nobody knows; the answer says what the model then assumes. When a roof is changed, give all values again: one that is missing no longer counts"`
 }
 
 const roofRemark = "Say to the person what is not known and where each value comes from. The model replaces no planning; before work on the roof a professional has to check the structure and the measures."
@@ -111,7 +111,7 @@ func (a *RoofArgs) assumed() (list []string) {
 		case RoofThickness:
 			list = append(list, "thickness is not known: unless its layers are recorded, the model takes 200 mm")
 		case RoofHipPitch:
-			list = append(list, "hip_pitch is not known: the short sides are as steep as the long ones in the model")
+			list = append(list, "hip_pitch is not known: the short sides are as steep as the long ones in the model. If they are not, do not store this roof")
 		case RoofFall:
 			list = append(list, "fall is not known: the roof is level in the model")
 		}

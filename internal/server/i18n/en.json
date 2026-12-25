@@ -1633,7 +1633,7 @@
   "roof.overhang": "Eaves overhang",
   "roof.overhang_about": "Level, from the wall to the edge of the roof, without the gutter. If you do not know it, leave it empty. The roof then ends at the wall in the model.",
   "roof.hip_pitch": "Pitch of the short sides",
-  "roof.hip_pitch_about": "If they are as steep as the long sides, enter the same number. If you do not know it, leave it empty: the model then takes the pitch of the long sides and says that nobody has given it. The eaves are at the same height all around.",
+  "roof.hip_pitch_about": "Only a hipped roof that is as steep on all sides can be entered here. If the short sides are steeper or flatter, do not enter it: such a roof comes with the files of the building. If you do not know, leave this empty: the model then takes the pitch of the long sides and says that nobody has given it. The eaves are at the same height all around.",
   "roof.unknown_hip_pitch": "as the long sides in the model",
   "roof.sides": "Gable overhang",
   "roof.sides_shed": "Other overhangs",

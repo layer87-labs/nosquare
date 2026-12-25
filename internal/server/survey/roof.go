@@ -53,7 +53,7 @@ const (
 	RoofEaves     = "eaves" // of a flat roof: its height, at the low side when it falls
 	RoofRidge     = "ridge" // of a shed roof: at the high wall
 	RoofPitch     = "pitch"
-	RoofHipPitch  = "hip_pitch" // of the short sides of a hipped roof
+	RoofHipPitch  = "hip_pitch" // of the short sides of a hipped roof, which here can only be that of the long ones
 	RoofFall      = "fall"      // of a flat roof, in percent
 	RoofOverhang  = "overhang"
 	RoofSides     = "sides" // overhang everywhere but at the eaves; flat and hipped roofs have only the other one
@@ -461,7 +461,7 @@ type roofPlan struct {
 	place  roofPlace
 	points []plane.P3
 	slope  float64    // rise over run
-	hip    float64    // the same of the short sides of a hipped roof
+	hip    bool       // all four sides rise as steeply
 	drops  thickness4 // of each plane, from the points to the underside, straight down
 }
 
@@ -481,12 +481,12 @@ func (p *roofPlan) pitch() float64 { return plane.R1(math.Atan(p.slope) * 180 / 
 // underside is the height of the slope as one sees it in the room.
 func (p *roofPlan) underside(at plane.P2) float64 {
 	across, drop := p.place.across(at), p.drops[0]
-	if p.hip > 0 {
+	if p.hip {
 		start := plane.P2{p.points[0][0], p.points[0][1]}
 		along, low := at.Sub(p.place.corner).Dot(p.place.u), start.Sub(p.place.corner).Dot(p.place.u)
 		best := math.Inf(1)
 		for i, rise := range []float64{(across - p.place.across(start)) * p.slope, (p.place.width - across - p.place.across(start)) * p.slope,
-			(p.place.length - along - low) * p.hip, (along - low) * p.hip} {
+			(p.place.length - along - low) * p.slope, (along - low) * p.slope} {
 			if rise < best {
 				best, drop = rise, p.drops[i]
 			}
@@ -616,14 +616,12 @@ func (b *roofBase) computed(now *state, a *RoofArgs, corners string, thick thick
 	}
 	reach := 0.0 // level, from the short side of a hipped roof to its ridge
 	if a.Shape == RoofHip {
-		p.hip = p.slope
-		if v, ok := a.Values[RoofHipPitch]; ok {
-			p.hip = math.Tan(v.Value * math.Pi / 180)
+		// With another pitch, the covering or the underside of the sides would not meet along the hips: a side lies its
+		// thickness straight below its corners, and that depends on the pitch.
+		if v, ok := a.Values[RoofHipPitch]; ok && math.Abs(v.Value-math.Atan(p.slope)*180/math.Pi) > samePitch {
+			return nil, fault.New(fault.Usage, RoofHipPitch, "the short sides have %g degrees and the long ones %g. A hipped roof can only be entered here when all sides are as steep; one with other short sides comes with the files of the building", v.Value, p.pitch())
 		}
-		reach = p.place.width / 2 * p.slope / p.hip
-		if reach > p.place.length/2+shortestRidge {
-			return nil, fault.New(fault.Usage, RoofHipPitch, "with these pitches the short sides meet before the ridge. Check them; the short sides of a hipped roof are the ones below the ends of the ridge")
-		}
+		p.hip, reach = true, p.place.width/2
 	}
 	slant := math.Hypot(1, p.slope)
 	at := *floor.Elevation.Value + value(RoofEaves) - start*p.slope // over the outer side of the wall
@@ -636,7 +634,7 @@ func (b *roofBase) computed(now *state, a *RoofArgs, corners string, thick thick
 		at -= thick[0] * slant
 	}
 	over, sides := value(RoofOverhang), value(RoofSides)
-	if a.Shape == RoofFlat {
+	if a.Shape == RoofFlat || a.Shape == RoofHip {
 		sides = over
 	}
 	corner := func(along, across float64) {
@@ -646,9 +644,6 @@ func (b *roofBase) computed(now *state, a *RoofArgs, corners string, thick thick
 		}
 		q := p.place.at(along, across)
 		p.points = append(p.points, plane.P3{plane.R1(q[0]) + 0, plane.R1(q[1]) + 0, plane.R1(at+rise*p.slope) + 0})
-	}
-	if a.Shape == RoofHip { // the eaves are level all around, so a steeper side reaches out less
-		sides = over * p.slope / p.hip
 	}
 	left, right := -sides, p.place.length+sides
 	corner(left, -over)
@@ -681,13 +676,12 @@ func (b *roofBase) computed(now *state, a *RoofArgs, corners string, thick thick
 // shortestRidge is the length below which the ridge of a hipped roof is one place.
 const shortestRidge = 50.0
 
+// samePitch is by how many degrees two sides may differ that are meant to be as steep: nobody measures better.
+const samePitch = 0.5
+
 func (p *roofPlan) straightDown(thick thickness4) thickness4 {
 	for i := range thick {
-		slope := p.slope
-		if i > 1 && p.hip > 0 {
-			slope = p.hip
-		}
-		thick[i] *= math.Hypot(1, slope)
+		thick[i] *= math.Hypot(1, p.slope)
 	}
 	return thick
 }
