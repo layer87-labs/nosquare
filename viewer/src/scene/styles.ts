@@ -39,6 +39,7 @@ const TOKENS: Record<string, [string, string]> = {
   element: ['#d4d2cd', '#77777e'],
   frame: ['#ffffff', '#c4c4cc'],
   leaf: ['#e3d3bb', '#a08a6c'],
+  shutter: ['#c3c6c9', '#8b8f96'],
   threshold: ['#d3cec4', '#625f60'],
   glass: ['#aecbd9', '#8fb9d6'],
   lamp: ['#fff3cf', '#d9cfae'],
@@ -117,6 +118,8 @@ export interface StyleInput {
   /** Objects hidden one by one. */
   hidden: Set<string>;
   lit: Set<string>;
+  /** Windows whose shutter is shown closed. */
+  shut?: ReadonlySet<string>;
   /** State set through the API: colour, open or closed. */
   overrides: Map<string, { color?: string; open?: boolean }>;
   /** What Home Assistant says, only in `nosquare view --live`. */
@@ -129,14 +132,14 @@ export interface StyleInput {
 export const VALVE = '#e11d48';
 
 const LAYER: Partial<Record<Part['role'], ViewState['hide'][number]>> = {
-  wall: 'walls', slab: 'slabs', floor: 'slabs', roof: 'roofs', gutter: 'roofs', stair: 'stairs', element: 'elements', void: 'voids', frame: 'openings', 'leaf-open': 'openings', 'leaf-closed': 'openings',
+  wall: 'walls', slab: 'slabs', floor: 'slabs', roof: 'roofs', gutter: 'roofs', stair: 'stairs', element: 'elements', void: 'voids', frame: 'openings', 'leaf-open': 'openings', 'leaf-closed': 'openings', shutter: 'openings', curtain: 'openings',
 };
-const XRAY: Partial<Record<Part['role'], number>> = { wall: 0.1, slab: 0.05, floor: 0.16, ceiling: 0.03, roof: 0.07, gutter: 0.3, stair: 0.22, element: 0.4, void: 0.14, frame: 0.18, 'leaf-open': 0.16, 'leaf-closed': 0.16, glass: 0.08, ground: 0.16, area: 0.18, barrier: 0.2, object: 0.12, trench: 0.3, footprint: 0.3 };
+const XRAY: Partial<Record<Part['role'], number>> = { wall: 0.1, slab: 0.05, floor: 0.16, ceiling: 0.03, roof: 0.07, gutter: 0.3, stair: 0.22, element: 0.4, void: 0.14, frame: 0.18, 'leaf-open': 0.16, 'leaf-closed': 0.16, shutter: 0.3, curtain: 0.2, glass: 0.08, ground: 0.16, area: 0.18, barrier: 0.2, object: 0.12, trench: 0.3, footprint: 0.3 };
 /** With the ground see-through and the house solid. */
 const CLEAR: Partial<Record<Part['role'], number>> = { ground: 0.22, area: 0.26, barrier: 0.5, object: 0.4, trench: 0.3, footprint: 0.6 };
 
 export function makeStyler(input: StyleInput): (part: Part) => Style {
-  const { state, model, theme, level, traced, hover, cutaway, hidden, lit, overrides, live, shaded } = input;
+  const { state, model, theme, level, traced, hover, cutaway, hidden, lit, shut, overrides, live, shaded } = input;
   const t = theme === 'dark' ? 1 : 0;
   const systems = new Set(state.systems);
   const states = new Set<string>(state.states);
@@ -204,6 +207,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
       if (role === 'gutter' && e.type === GUTTER && !showCover) return HIDDEN;
     }
     if ((role === 'ceiling' || e.kind === 'roof' || e.kind === 'solar' || (e.kind === 'element' && e.data.on)) && !showCover) return HIDDEN;
+    if (role === 'curtain' && !shut?.has(e.id)) return HIDDEN;
     if (role === 'leaf-open' || role === 'leaf-closed') {
       const open = overrides.get(e.id)?.open ?? !live?.size; // with live states only what is known to be open
       if (open !== (role === 'leaf-open')) return HIDDEN;

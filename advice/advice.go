@@ -126,7 +126,7 @@ func (a *advisor) left() []choice {
 	}
 	result := a.heights()
 	for _, i := range a.c.Order {
-		if item := a.c.Items[i.Key]; open(item) && !a.said(item) {
+		if item := a.c.Items[i.Key]; open(item) && !a.said(item) && !item.ForShutter() { // a shutter makes no room more certain
 			result = append(result, choice{Item: item})
 		}
 	}

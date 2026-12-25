@@ -498,11 +498,18 @@ func (w *work) storey(s *building.Storey, rooms []*Room) *Storey {
 	return result
 }
 
+// news reports whether the file holds something that the format has only had since its newest version. Every such thing
+// has a line of its own.
+func (g *Geometry) news() bool {
+	return g.hasShutters() ||
+		g.roofLayers()
+}
+
 func (w *work) summary() {
 	b, g := w.b, w.out
 	g.Format, g.Version = nosquare.GeometryFormat, nosquare.GeometryVersion
-	if !g.roofLayers() {
-		g.Version = "1.7" // without them nothing has changed, and the file stays as it was
+	if !g.news() {
+		g.Version = "1.7" // nothing new in it, and the file stays as it was
 	}
 	g.Generator = Generator{"nosquare", nosquare.Version, w.options.Solver.Name()}
 	g.InputHash, g.Locale = b.InputHash(), b.Config.Locale
@@ -564,6 +571,11 @@ func (g *Geometry) bounds() [2]Point3 {
 	add, addSolids := b.add, b.addSolids
 	for _, x := range g.Walls {
 		addSolids(x.Solids)
+	}
+	for _, x := range g.Openings {
+		if x.Shutter != nil && x.Shutter.BoxSolid != nil {
+			addSolids([]Solid{*x.Shutter.BoxSolid})
+		}
 	}
 	for _, x := range g.Slabs {
 		addSolids(x.Solids)

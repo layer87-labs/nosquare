@@ -4,7 +4,7 @@ import type { Mesh } from '../geometry/mesh.ts';
 import type { Entity } from '../model.ts';
 
 export type Role =
-  | 'wall' | 'slab' | 'floor' | 'ceiling' | 'roof' | 'stair' | 'element' | 'frame' | 'leaf-open' | 'leaf-closed' | 'glass' | 'node' | 'tube' | 'heated' | 'pattern' | 'void' | 'gutter'
+  | 'wall' | 'slab' | 'floor' | 'ceiling' | 'roof' | 'stair' | 'element' | 'frame' | 'leaf-open' | 'leaf-closed' | 'glass' | 'node' | 'tube' | 'heated' | 'pattern' | 'void' | 'gutter' | 'shutter' | 'curtain'
   | 'ground' | 'area' | 'barrier' | 'object' | 'trench' | 'coverage' | 'footprint' | 'found';
 
 /** One drawable piece of an object. All parts share one vertex buffer; colour and visibility change per part. */

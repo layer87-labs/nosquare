@@ -19,6 +19,7 @@ import (
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/plane"
 	"github.com/layer87-labs/nosquare/observation"
+	"github.com/layer87-labs/nosquare/property"
 )
 
 // Place is where something is wanted: by plan coordinates on a storey, or by a wall of a room and the way along it.
@@ -30,8 +31,11 @@ type Place struct {
 	Room   string   `json:"room,omitempty" jsonschema:"instead of x and y: a room, a wall of it (two corners next to each other) and along"`
 	Wall   []string `json:"wall,omitempty" jsonschema:"two corner points of the room that follow each other"`
 	Along  *float64 `json:"along,omitempty" jsonschema:"mm from the first of the two corners"`
-	Height *float64 `json:"height,omitempty" jsonschema:"inside: mm above the finished floor; only a device on the ceiling can go without"`
-	Depth  *float64 `json:"depth,omitempty" jsonschema:"outside: mm below the terrain to the top of the line; leave out when not decided"`
+	// Opening is a window or door instead of all that: its upper edge on the wall inside, on the side of the drive, or
+	// in the middle as long as nobody has said the side.
+	Opening string   `json:"opening,omitempty" jsonschema:"for a shutter motor, instead of all of the above: the window or door whose shutter it drives; the place at its upper edge is assumed"`
+	Height  *float64 `json:"height,omitempty" jsonschema:"inside: mm above the finished floor; only a device on the ceiling can go without"`
+	Depth   *float64 `json:"depth,omitempty" jsonschema:"outside: mm below the terrain to the top of the line; leave out when not decided"`
 }
 
 // End is where a line starts or ends: a node that is there, or a new planned device.
@@ -142,6 +146,9 @@ type editor struct {
 }
 
 var numbered = regexp.MustCompile(`\b(?:n|g|p|o|e|sys)-plan(?:ning)?(?:-end)?-(\d+)\b`)
+
+// WayNotDrawn is the property of a line that is straight only because nobody has said yet where it goes.
+const WayNotDrawn = geometry.WayNotDrawn
 
 // OpenEnd begins the id of the neutral end of a planned line: a place, not a device somebody chose.
 const OpenEnd = "n-plan-end-"
@@ -388,6 +395,9 @@ func (e *editor) locate(p Place) (spot, error) {
 			return s, fault.New(fault.Usage, "", "a number is out of range")
 		}
 	}
+	if p.Opening != "" {
+		return e.above(p)
+	}
 	if p.Room != "" {
 		room := e.b.Room(p.Room)
 		if room == nil || len(p.Wall) != 2 {
@@ -467,6 +477,46 @@ func (e *editor) locate(p Place) (spot, error) {
 	return s, nil
 }
 
+// above is a place at the upper edge of a window, on the wall inside: on the side of the drive, else in the middle.
+func (e *editor) above(p Place) (spot, error) {
+	i := slices.IndexFunc(e.g.Openings, func(o *geometry.Opening) bool { return o.ID == p.Opening })
+	if i < 0 {
+		return spot{}, fault.New(fault.Ref, p.Opening, "there is no such window or door, or its place is not known")
+	}
+	o := e.g.Openings[i]
+	room, face := o.Rooms[0], o.QuadInside
+	if room == nil {
+		room, face = o.Rooms[1], o.QuadOutside
+	} else if o.Rooms[1] != nil {
+		return spot{}, fault.New(fault.Usage, p.Opening, "this opening leads to another room; a shutter is on an outer wall")
+	}
+	if room == nil {
+		return spot{}, fault.New(fault.Usage, p.Opening, "there is no room behind this opening; give a room, a wall and along")
+	}
+	if p.Height == nil {
+		if !o.Determined || o.SillHeight.Value == nil || o.Height.Value == nil { // a height the program assumes for the picture does not count
+			return spot{}, fault.New(fault.Usage, p.Opening, "nobody has measured how high this window reaches; give the height above the floor")
+		}
+		height := plane.R1(*o.SillHeight.Value + *o.Height.Value)
+		p.Height = &height
+	}
+	outer := o.QuadOutside
+	if o.Rooms[0] == nil {
+		outer = o.QuadInside
+	}
+	start, along, share := face[0].Plan(), face[1].Plan().Sub(face[0].Plan()), 0.5
+	if s := geometry.Shutters(e.b)[p.Opening]; s != nil && s.Side != "" {
+		// whoever looks out from inside has the right hand on this side
+		out := outer[0].Plan().Sub(start)
+		share = 0
+		if rightwards := along.Dot(plane.P2{out[1], -out[0]}) > 0; rightwards == (s.Side == "right") {
+			share = 1
+		}
+	}
+	place := start.Add(share, along)
+	return e.locate(Place{Storey: o.Storey, X: &place[0], Y: &place[1], Height: p.Height})
+}
+
 // put writes a point or a node at a spot: its placement and what is known of it.
 func (e *editor) put(id string, s spot, ceiling bool) (placement map[string]any, err error) {
 	if s.room != "" {
@@ -518,6 +568,14 @@ func (e *editor) device(file, kind, name string, place Place, prefix string) (st
 	if err := e.checkName(name); err != nil {
 		return "", err
 	}
+	motor := kind == geometry.ShutterMotorType
+	if motor {
+		if err := e.driven(place.Opening); err != nil {
+			return "", err
+		}
+	} else if place.Opening != "" {
+		return "", fault.New(fault.Usage, "opening", "only a shutter motor is placed at a window; give x and y, or a room, a wall and along")
+	}
 	s, err := e.locate(place)
 	if err != nil {
 		return "", err
@@ -542,7 +600,42 @@ func (e *editor) device(file, kind, name string, place Place, prefix string) (st
 	if name != "" {
 		node["name"] = name
 	}
+	if motor {
+		node["props"] = map[string]any{geometry.ShutterMotorOf: place.Opening}
+	}
 	return id, e.push(file, "nodes", node)
+}
+
+// driven refuses a motor where there is no shutter to move, or a motor already.
+func (e *editor) driven(opening string) error {
+	if opening == "" {
+		return fault.New(fault.Usage, "opening", "a shutter motor needs the window or door whose shutter it drives")
+	}
+	if geometry.Shutters(e.b)[opening] == nil {
+		return fault.New(fault.Usage, opening, "no shutter is recorded at this window; say first that there is one or that one is planned")
+	}
+	for _, s := range e.b.Systems {
+		for _, n := range s.Nodes {
+			if n.Type == geometry.ShutterMotorType && n.Props[geometry.ShutterMotorOf] == opening && n.State != building.Removed {
+				return fault.New(fault.Usage, opening, "there is a motor at this window already: %s", n.ID)
+			}
+		}
+	}
+	return nil
+}
+
+// moved records that a shutter has a motor, once that is built.
+func (e *editor) moved(motor *building.Node) error {
+	opening, _ := motor.Props[geometry.ShutterMotorOf].(string)
+	if motor.Type != geometry.ShutterMotorType || geometry.Shutters(e.b)[opening] == nil {
+		return nil // or the window has gone
+	}
+	rows, err := property.Rows(e.b, []property.Setting{{Target: opening, Key: geometry.ShutterDriveKey, Value: "motor"}}, property.Origin{Source: "statement", Date: e.day})
+	for _, row := range rows {
+		row.Prepend("id", canon.NewString(e.next("o-planning-")))
+		e.rows = append(e.rows, row)
+	}
+	return err
 }
 
 // planned is the file of the planned system of a type, made when it is not there.
@@ -712,6 +805,11 @@ func (e *editor) line(l *Line, done *Done) error {
 		default:
 			return fault.New(fault.Usage, "clear", "only name, size and conduit can be emptied")
 		}
+	}
+	if len(l.Via) > 0 {
+		delete(props, WayNotDrawn)
+	} else if l.From.Opening != "" || l.To.Opening != "" { // somebody named two ends, and nobody the way between them
+		props[WayNotDrawn] = true
 	}
 	delete(segment, "props")
 	if len(props) > 0 {
@@ -960,7 +1058,7 @@ func (e *editor) build(ids []string, measured []Measure, done *Done) error {
 		}
 	}
 	points := map[string]bool{}
-	for id := range all {
+	for _, id := range slices.Sorted(maps.Keys(all)) { // in order, because new observations take their number here
 		if x := e.b.Element(id); isField(x) && x.State == building.Planned {
 			if err := e.buildField(id); err != nil {
 				return err
@@ -991,6 +1089,11 @@ func (e *editor) build(ids []string, measured []Measure, done *Done) error {
 			return fault.New(fault.Ref, id, "this one is not in a system or plot file; change it with edit_model")
 		}
 		object.Delete("state")
+		if n := e.b.Node(id); n != nil {
+			if err := e.moved(n); err != nil {
+				return err
+			}
+		}
 		done.Built = append(done.Built, id)
 	}
 	slices.Sort(done.Built)
