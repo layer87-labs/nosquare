@@ -57,7 +57,7 @@ questions:
   its own. As long as the ground floor has no rooms, it has to be in the sheet too, `{id: ground, elevation: 0}` is enough,
   because the heights count from it. In a sheet without the ground floor `elevation` is the height above it. That gives a
   height to a storey that has none; one that has a height already stays where it is, and the answer names both values. To
-  change it, enter a sheet with all storeys, the ground floor too. The answer also says when a storey moves that is not in
+  change it, enter a sheet that also has the ground floor. The answer also says when a storey moves that is not in
   the sheet, and when a height cannot be used, such as a raw one without `floor_build_up`. A `floor_build_up`
   that would make an older raw height count and move another storey is left out, and the answer says so.
 - **What a person has said** instead of the drawing is named beside it: `stated: [2]` on a chain for its second value,

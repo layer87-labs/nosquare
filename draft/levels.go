@@ -17,11 +17,24 @@ const sameHeight = 1 // mm; a storey that is off by less has not moved
 type standing struct {
 	rows    []*observation.Observation
 	heights map[string]float64 // of the storeys that have one, above the one from which heights count
+
+	before map[string]float64 // the same with that file as it is, so what people see until now
+	said   map[pair]bool      // the heights from storey to storey in that file
+	drawn  map[string]bool    // and their storeys
+	again  bool               // there is such a file
 }
 
 func (d *drafter) stand(ctx context.Context, path string) error {
+	d.stands.said, d.stands.drawn = map[pair]bool{}, map[string]bool{}
 	for _, s := range d.b.Sessions {
 		if s.Path == path {
+			d.stands.again = true
+			for _, o := range s.Rows {
+				if o.Kind == observation.LevelTransfer {
+					d.stands.said[pair{o.From, o.To}] = true
+					d.stands.drawn[o.From], d.stands.drawn[o.To] = true, true
+				}
+			}
 			continue
 		}
 		for _, o := range s.Rows {
@@ -32,7 +45,10 @@ func (d *drafter) stand(ctx context.Context, path string) error {
 	}
 	d.stands.rows = observation.Active(d.stands.rows)
 	var err error
-	d.stands.heights, err = geometry.StoreyHeights(ctx, d.b, d.stands.rows)
+	if d.stands.heights, err = geometry.StoreyHeights(ctx, d.b, d.stands.rows); err != nil {
+		return err
+	}
+	d.stands.before, err = geometry.StoreyHeights(ctx, d.b, d.b.Observations)
 	return err
 }
 
@@ -68,24 +84,25 @@ func (d *drafter) levels() {
 		}
 	} else {
 		for _, s := range d.order {
-			if _, known := d.stands.heights["s-"+s.ID]; known || "s-"+s.ID == datum {
+			low, high := &storey{ID: strings.TrimPrefix(datum, "s-"), Elevation: d.zero()}, s
+			if high.Elevation < low.Elevation {
+				low, high = high, low
+			}
+			_, known := d.stands.heights["s-"+s.ID]
+			if known && !d.stands.said[pair{"s-" + low.ID, "s-" + high.ID}] || "s-"+s.ID == datum {
 				continue
 			}
 			d.lone = append(d.lone, s)
-			zero := &storey{ID: strings.TrimPrefix(datum, "s-"), Elevation: d.zero()}
-			if s.Elevation < zero.Elevation {
-				write(s, zero)
-			} else {
-				write(zero, s)
-			}
+			write(low, high)
 		}
 	}
 	// What an earlier drawing says between two storeys of this sheet, it says as well: so the later one counts, and
-	// not the mean of both.
+	// not the mean of both. A sheet entered again only does so where it did before or has a new storey: else the same sheet
+	// would move something.
 	for _, o := range d.stands.rows {
 		low, high := d.sheetStorey(o.From), d.sheetStorey(o.To)
 		if o.Kind != observation.LevelTransfer || o.Drawing == "" || low == nil || high == nil || d.later(o) ||
-			slices.Contains(written, pair{o.From, o.To}) || !d.whole && !(slices.Contains(d.lone, low) && slices.Contains(d.lone, high)) {
+			slices.Contains(written, pair{o.From, o.To}) || !d.stands.said[pair{o.From, o.To}] && d.stands.drawn[o.From] && d.stands.drawn[o.To] || !d.whole && !(slices.Contains(d.lone, low) && slices.Contains(d.lone, high)) {
 			continue
 		}
 		write(low, high)
@@ -96,7 +113,7 @@ func (d *drafter) levels() {
 			value *float64
 		}{{"floor_build_up", s.FloorBuildUp}, {"ceiling_build_up", s.CeilingBuildUp}, {"slab_thickness", s.SlabThickness}} {
 			if p.name == "floor_build_up" && d.bare && d.changesBuildUp(s) {
-				d.remark("the floor build-up of storey %s was not taken over, because a height entered earlier would then move another storey: enter a sheet with all storeys", short(s.ID))
+				d.remark("the floor build-up of storey %s was not taken over, because a height entered earlier would then move another storey: enter a sheet that also has the ground floor", short(s.ID))
 			} else if p.value != nil {
 				d.value(says(s.Stated, p.name), "kind", "dimension", "target", "s-"+s.ID, "param", p.name, "value", *p.value)
 			}
@@ -113,55 +130,20 @@ func (d *drafter) zero() float64 {
 }
 
 // countsAsAWhole is false when the heights of a sheet would only disturb what is known: it does not reach down to where
-// heights count from, its raw heights cannot be used, or a later drawing says how high its storeys lie, over others.
+// heights count from, or its raw heights cannot be used.
 func (d *drafter) countsAsAWhole() bool {
 	datum := d.b.Info.Datum.Storey
 	if d.sheetStorey(datum) == nil {
 		return false
 	}
-	var known []string
-	usable := true
+	known, usable := false, true
 	for _, s := range d.order {
 		id := "s-" + s.ID
-		if _, ok := d.stands.heights[id]; ok && id != datum {
-			known = append(known, id)
-		}
+		_, stands := d.stands.heights[id]
 		_, ok := d.buildUp(id)
-		usable = usable && ok
+		known, usable = known || stands && id != datum, usable && ok
 	}
-	if len(known) > 0 && d.heights() == "raw" && !usable {
-		return false
-	}
-	by := map[string]*observation.Observation{} // the row over which a storey was reached first
-	for next := []string{datum}; len(next) > 0; next = next[1:] {
-		for _, o := range d.stands.rows {
-			if o.Kind != observation.LevelTransfer || o.From != next[0] && o.To != next[0] {
-				continue
-			}
-			to := o.To
-			if to == next[0] {
-				to = o.From
-			}
-			if to != datum && by[to] == nil && d.b.Storey(to) != nil {
-				by[to], next = o, append(next, to)
-			}
-		}
-	}
-	for _, id := range known {
-		for o := by[id]; o != nil; o = by[id] {
-			low, high := d.sheetStorey(o.From), d.sheetStorey(o.To)
-			beside := low != nil && high != nil && slices.Index(d.order, high) == slices.Index(d.order, low)+1
-			if d.later(o) && !beside {
-				return false
-			}
-			if id == o.To {
-				id = o.From
-			} else {
-				id = o.To
-			}
-		}
-	}
-	return true
+	return !known || usable || d.heights() != "raw"
 }
 
 // buildUp is the floor build-up of a storey, by this sheet or by what is there.
@@ -175,7 +157,7 @@ func (d *drafter) buildUp(id string) (float64, bool) {
 	return geometry.StoreyBuildUp(d.b, d.stands.rows, id)
 }
 
-// changesBuildUp tells whether the sheet has a floor build-up for a storey that is not there yet.
+// changesBuildUp tells whether the sheet has another floor build-up for a storey than the building.
 func (d *drafter) changesBuildUp(s *storey) bool {
 	if s.FloorBuildUp == nil {
 		return false
@@ -183,7 +165,7 @@ func (d *drafter) changesBuildUp(s *storey) bool {
 	if d.b.Storey("s-"+s.ID) == nil {
 		return true
 	}
-	have, ok := geometry.StoreyBuildUp(d.b, d.stands.rows, "s-"+s.ID)
+	have, ok := geometry.StoreyBuildUp(d.b, d.b.Observations, "s-"+s.ID)
 	return !ok || math.Abs(have-*s.FloorBuildUp) >= sameHeight
 }
 
@@ -213,12 +195,14 @@ func (d *drafter) checkLevels(ctx context.Context, made *building.Building) (mov
 	for _, have := range made.Storeys {
 		s := d.sheetStorey(have.ID)
 		id := short(have.ID)
-		before, stood := d.stands.heights[have.ID]
+		before, stood := d.stands.before[have.ID]
 		now, stands := after[have.ID]
 		if have.ID == datum {
 			continue
 		}
-		moved = moved || stood && (!stands || off(before, now))
+		if stood && (!stands || off(before, now)) {
+			moved = true
+		}
 		switch {
 		case stood && !stands:
 			d.remark("storey %s has no known height any more; before it lay at %s mm", id, mm(before))
@@ -252,20 +236,18 @@ func (d *drafter) checkLevels(ctx context.Context, made *building.Building) (mov
 		}
 		if s != nil {
 			if says, ok := d.height(s); !ok {
-				if stood {
-					d.remark("storey %s already lies at %s mm; the raw height in this sheet does not change it", id, mm(now))
-				}
+				d.remark("storey %s already lies at %s mm; the raw height in this sheet does not change it", id, mm(now))
 			} else if off(says, now) {
 				switch {
 				case !d.whole && d.sheetStorey(datum) == nil:
-					d.remark("storey %s already lies at %s mm; this sheet says %s mm and does not change it: enter a sheet with all storeys", id, mm(now), mm(says))
+					d.remark("storey %s already lies at %s mm; this sheet says %s mm and does not change it: enter a sheet that also has the ground floor", id, mm(now), mm(says))
 				case !d.whole:
 					d.remark("storey %s already lies at %s mm; this sheet says %s mm and does not change it", id, mm(now), mm(says))
 				default:
 					d.remark("storey %s lies at %s mm, although this sheet says %s mm: other values count as well", id, mm(now), mm(says))
 				}
 			}
-			if d.whole {
+			if d.whole && !d.stands.again {
 				continue // it was meant to move
 			}
 		}
