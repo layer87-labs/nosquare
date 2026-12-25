@@ -42,6 +42,8 @@ const remember = (key: string, value: string) => {
   }
 };
 type Tool = 'measure' | 'demo' | null;
+/** Tells a hand on the keyboard from one on the screen; after Tab into an iframe only the release arrives. */
+const INPUT = ['keydown', 'keyup', 'pointerdown'] as const;
 
 /** A constructed style sheet works under a content policy without 'unsafe-inline'; a <style> element does not. */
 let sheet: CSSStyleSheet | null = null;
@@ -93,17 +95,25 @@ export class NosquareViewer extends HTMLElement {
   private readonly dark = matchMedia('(prefers-color-scheme: dark)');
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   private readonly onScheme = () => this.applyTheme();
+  /** The ring around the 3D view is for the keyboard. A browser also draws it when a script moves the focus after a tap. */
+  private keys = false;
+  private readonly onInput = (e: Event) => {
+    this.keys = e.type !== 'pointerdown';
+    this.root.querySelector('.root')?.classList.toggle('keys', this.keys);
+  };
   private readonly onCalm = () => this.engine && (this.engine.reducedMotion = this.calm.matches);
 
   connectedCallback() {
     this.dark.addEventListener('change', this.onScheme);
     this.calm.addEventListener('change', this.onCalm);
+    for (const type of INPUT) addEventListener(type, this.onInput, true);
     if (this.model && !this.engine) this.build();
     else if (!this.model) this.fetchSource();
   }
   disconnectedCallback() {
     this.dark.removeEventListener('change', this.onScheme);
     this.calm.removeEventListener('change', this.onCalm);
+    for (const type of INPUT) removeEventListener(type, this.onInput, true);
     this.teardown();
   }
   attributeChangedCallback(name: string, before: string | null, now: string | null) {
@@ -466,7 +476,7 @@ export class NosquareViewer extends HTMLElement {
     const centre = h('div', { class: 'centre' }, h('div', { class: 'shown' }, model.storeyIds.length > 1 ? h('div', { class: 'group card' }, storeys, explode) : null, plot),
       chips.size && !embed ? h('div', { class: 'chips', role: 'group', 'aria-label': t.disciplinesTitle }, ...chips.values()) : null, live, crumb, colors);
     const tip = h('div', { class: 'tip', hidden: true, 'aria-hidden': 'true' });
-    const root = h('div', { class: `root ${this.themeName}${embed ? ' embed' : ''}${this.hasAttribute('place') ? ' choosing' : ''}${Number(remembered('tools')) < 3 ? ' new' : ''}`, onkeydown: (e: KeyboardEvent) => this.shortcut(e) },
+    const root = h('div', { class: `root ${this.themeName}${embed ? ' embed' : ''}${this.keys ? ' keys' : ''}${this.hasAttribute('place') ? ' choosing' : ''}${Number(remembered('tools')) < 3 ? ' new' : ''}`, onkeydown: (e: KeyboardEvent) => this.shortcut(e) },
       stage,
       h('div', { class: 'top' },
         embed ? h('span') : h('div', { class: 'group start' }, h('div', { class: 'group card' }, menu), search, slot),
