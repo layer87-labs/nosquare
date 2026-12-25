@@ -434,7 +434,7 @@ Names as Prometheus and Mimir have them after the usual translation; in OTLP the
 | `nosquare_mails_total` | `kind`, `result`: `sent`, `refused`, `dropped` | `sum` |
 | `nosquare_sign_ins_total` | `way`, `result` | `sum` |
 | `nosquare_tool_calls_total` | `tool`, `result` | `sum` |
-| `nosquare_derive_runs_total`, `nosquare_derive_duration_seconds` | `result` on the first | `sum` |
+| `nosquare_derive_runs_total`, `nosquare_derive_duration_seconds` | `result` on the first; questions of an AI that were answered by one process count one by one | `sum` |
 | `nosquare_derive_running`, `nosquare_derive_waiting`, `nosquare_derive_workers`, `nosquare_transfers` | | `sum` |
 | `db_client_connection_count` | `db_client_connection_state`: `used`, `idle` | `sum` |
 | `go_*` | | by `instance` |

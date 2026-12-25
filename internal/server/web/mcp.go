@@ -475,6 +475,8 @@ func (m *client) listBuildings(noArgs) (a listAnswer, err error) {
 	return a, err
 }
 
+var errNoBuilding = failed("E_NOT_FOUND", "there is no such building in this connection; list_buildings shows those there are")
+
 // find returns a building the person has ticked, with its head version.
 func (m *client) find(t targeted) (b store.Building, head store.Version, err error) {
 	id := t.id()
@@ -482,7 +484,7 @@ func (m *client) find(t targeted) (b store.Building, head store.Version, err err
 		id = m.building
 	}
 	if !store.IsID(id) {
-		return b, head, failed("E_NOT_FOUND", "there is no such building in this connection; list_buildings shows those there are")
+		return b, head, errNoBuilding
 	}
 	note(m.r, func(i *info) { i.building = id })
 	err = m.s.Store.As(m.r.Context(), m.c.actor, func(tx *store.Tx) error {
@@ -493,7 +495,7 @@ func (m *client) find(t targeted) (b store.Building, head store.Version, err err
 		return err
 	})
 	if errors.Is(err, store.ErrNotFound) {
-		err = failed("E_NOT_FOUND", "there is no such building in this connection; list_buildings shows those there are")
+		err = errNoBuilding
 	}
 	return b, head, err
 }
@@ -505,8 +507,8 @@ func answerAbout(b store.Building, v store.Version) answerOf {
 // input loads the files of a version when it is their turn.
 func (m *client) input(v store.Version, tool survey.Tool, newer *store.Version) func() (survey.Input, error) {
 	return func() (in survey.Input, err error) {
-		tool.Language, tool.By = m.c.language, m.c.person.Label()
-		tool.Time = time.Now().UTC().Format("2006-01-02T15:04:05-07:00")
+		who := m.tool(tool.Name, nil)
+		tool.Language, tool.By, tool.Time = who.Language, who.By, who.Time
 		err = m.s.Store.As(m.r.Context(), m.c.actor, func(tx *store.Tx) error {
 			if in.Files, err = tx.Files(m.r.Context(), v); err == nil && newer != nil {
 				tool.Newer, err = tx.Files(m.r.Context(), *newer)
@@ -517,6 +519,39 @@ func (m *client) input(v store.Version, tool survey.Tool, newer *store.Version) 
 		})
 		in.Tool = &tool
 		return in, err
+	}
+}
+
+// tool is a tool as the person of this connection calls it now.
+func (m *client) tool(name string, args []byte) survey.Tool {
+	return survey.Tool{Name: name, Args: args, Language: m.c.language, By: m.c.person.Label(), Time: time.Now().UTC().Format("2006-01-02T15:04:05-07:00")}
+}
+
+// about is a question about a version. Calls of the same connection may be answered together, so each asks the database
+// again, when its answer is there, whether it may read the version.
+func (m *client) about(v store.Version, tool survey.Tool) survey.Question {
+	ctx := m.r.Context()
+	return survey.Question{
+		About: strings.Join([]string{m.grant.ID, v.BuildingID, v.ID}, "/"),
+		Tool:  tool,
+		Files: func() (files map[string][]byte, err error) {
+			err = m.s.Store.As(ctx, m.c.actor, func(tx *store.Tx) error {
+				files, err = tx.Files(ctx, v)
+				return err
+			})
+			return files, err
+		},
+		Allowed: func() error {
+			return m.s.Store.As(ctx, m.c.actor, func(tx *store.Tx) error {
+				if _, err := tx.Building(ctx, v.BuildingID); errors.Is(err, store.ErrNotFound) {
+					return errNoBuilding
+				} else if err != nil {
+					return err
+				}
+				_, err := tx.Version(ctx, v.BuildingID, v.ID) // it can be gone too
+				return err
+			})
+		},
 	}
 }
 
@@ -539,7 +574,7 @@ func questionWithPictures[In targeted](m *client, name string, storage bool) fun
 		if err != nil {
 			return a, nil, err
 		}
-		result, err := m.s.Pool.DeriveFrom(m.r.Context(), m.c.person.ID, m.input(head, survey.Tool{Name: name, Args: args}, nil))
+		result, err := m.s.Pool.Ask(m.r.Context(), m.c.person.ID, m.about(head, m.tool(name, args)))
 		if err != nil {
 			return a, nil, err
 		}
