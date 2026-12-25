@@ -60,7 +60,7 @@ plans/<date>/                released drawing sets
 
 ## 4. Identifiers and versioning
 
-- Ids are permanent, lowercase ASCII, `<prefix>-<slug>`: `s-` storey, `r-` room, `p-` point, `w-` wall, `op-` opening, `e-` element, `n-` network node, `g-` segment, `sys-` system, `c-` control, `b-` wall build-up, `ax-` grid axis, `bldg-` building, `o-` observation, `f-` finding. Unique per building.
+- Ids are permanent, lowercase ASCII, `<prefix>-<slug>`: `s-` storey, `r-` room, `p-` point, `w-` wall, `op-` opening, `e-` element, `n-` network node, `g-` segment, `sys-` system, `c-` control, `b-` build-up of a wall or roof, `ax-` grid axis, `bldg-` building, `o-` observation, `f-` finding. Unique per building.
 - An id never encodes position, compass direction or order and is never reused. Renaming changes `name`, not the id. Sheet labels (`A1`, `M17`) are aliases stored next to the id.
 - Observation ids are `o-<session>-<running number>`; one session file has one writer, so parallel sessions merge without conflict.
 - `nosquare.yaml`: `schema: 1`, `nosquare: ">=0.1"` (the releases it is meant for, as a note for people; the program goes by `schema`). Schema changes come with a numbered migration.
@@ -162,13 +162,47 @@ build_ups:
 
 Thickness is a `dimension` observation on `b-outer/masonry`, or on `w-street/masonry` for one wall that differs. Unknown layers simply have none. One unknown layer is computed as the remainder of the derived wall thickness; known layers that do not fit into the derived range (min to max along the wall) raise `layers_thickness_mismatch`.
 
+### Layers of a roof
+
+A roof refers to a build-up in the same way, ordered from inside to outside. One build-up can serve several roofs, and a plane that is built differently, such as a dormer, names its own:
+
+```yaml
+# building.yaml
+build_ups:
+  - id: "b-roof"
+    layers:
+      - {id: "boards", function: "boards", material: "spruce"}
+      - {id: "vapour", function: "membrane", material: "vapour control layer"}
+      - {id: "rafters", function: "rafters", material: "spruce", between: "wood fibre"}
+      - {id: "counter", function: "counter_battens", material: "spruce", between: "air"}
+      - {id: "battens", function: "battens", material: "spruce", between: "air"}
+      - {id: "tiles", function: "covering", material: "clay tiles"}
+# elements/roof.yaml
+elements:
+  - id: "e-roof"
+    type: "core:roof"
+    build_up: "b-roof"
+    planes:
+      - {id: "street", points: ["p-roof-1", "p-roof-2", "p-roof-5", "p-roof-4"]}
+      - {id: "dormer", points: ["p-roof-7", "p-roof-8", "p-roof-9", "p-roof-10"], build_up: "b-dormer"}
+```
+
+- **Rafters and what lies between them are one layer.** `material` is the wood, `between` the material of the spaces: `"air"` when they are empty, left out when nobody knows. So are battens and counter battens; other layers have no `between`. Their `width` and `spacing` (from middle to middle) are dimensions like the thickness. Rafters that are filled only in part are two layers, one with insulation and one with air. Sheathing is `boards`, a board on the rafters `sarking`.
+- **Numbers** are `dimension` observations on `b-roof/rafters` (`thickness`, `width`, `spacing`), or on `e-roof/rafters` for one roof that differs. A thickness of the whole is recorded on `e-roof`, that of one plane on `e-roof/dormer`. A plane with a build-up of its own takes nothing that was said of the rest of the roof. A layer must not have the id of a plane, and a roof has at most 50 layers.
+- **Thickness.** The sum of the layers and a thickness recorded for the whole are two ways to know the same. When both are there, the better known one places the surfaces: measured before read off a plan before told or assumed, and the more exact of two alike. Sections and the list of quantities show both, and `check` raises `roof_layers_mismatch` when they do not fit; the section then shows the roof without its layers and says why. If one layer is unknown, the recorded thickness of the whole gives it as the remainder. Without either the roof is not determined and only drawn: at least 200 mm, or what is known.
+- **A membrane** without a thickness does not count and is no gap; its thickness stays unknown. If one is recorded, it counts.
+- **Which side the points lie on.** `corners: "outside"` (default) means the top of the covering, `corners: "inside"` the visible underside. The roof grows away from the side that was given. A roof given from inside whose thickness nobody knows is not determined: its outer side is only drawn, drawings give no level for ridge and eaves, and `check` says so (`roof_thickness_missing`).
+- **When a layer is added** and the *other* side is the one that stays, the heights of the points have to change: `geometry.ChangeRoof` says by how much and gives the measures before and after. A thickness recorded for the whole describes the roof before the work: measure it again, or withdraw it with a note that supersedes it, else the change is refused. It is refused too when the thickness is unknown, or when planes that share a corner would move it by heights that differ by more than that height is uncertain (three sigma, at least 5 and at most 20 mm).
+- **Boards on the inside** belong to the roof once. When the ceiling of a room follows the roof (`surface: "roof"`), it is the underside of the roof, boards and plaster included: list them in the build-up of the roof and not among the `layers` of the ceiling as well.
+- Nothing here says anything about insulation values, damp or structure.
+
 ### Ceilings, beams and construction state
 
 - `floor` and `ceiling` may carry `layers` from the room into the structure. A layer with a `drop` dimension hangs below the measured surface (suspended ceiling).
 - Every object, surface and layer may have a `state`: `existing` (default), `planned`, `under_construction`, `removed`. "Raw joists now, suspended ceiling later" is a ceiling `under_construction` with a layer `planned`.
 - `core:boxed_beam` and `core:beam` have a `run` between two points on the sides of the room and the dimensions `width`, `height`, `underside`. `core:joists` additionally have `spacing`; the run gives direction and position of one joist.
 - **Void above a ceiling.** An older part with lower rooms under a level upper floor leaves empty space. It is a ceiling layer with `function: "air"` and a `thickness`, after the layers in front of it: `[{id: "boards", function: "suspended", …}, {id: "space", function: "air", …}]`. The measured clear height stays the visible ceiling; the floor above starts behind the void. Without a thickness no void is drawn.
-- **Below a roof** a ceiling can be `surface: "roof"`: it follows the underside of the roof planes up to the measured clear height, or to the ridge when there is none. One height is enough for an attic. When a corner was measured where the slope is, such as a knee wall, that height does not limit the ceiling: the other heights do, unless they are lower than that corner, and without any the highest corner on the slope. A corner is on the slope when it agrees with the roof to 5 cm or three times its uncertainty. When no corner does, the measured heights limit the ceiling as if it were level. Where the ceiling follows the roof, its clear height is no better known than the roof. Measured slopes (`points` with break lines) are the better choice as soon as they exist.
+- **Below a roof** a ceiling can be `surface: "roof"`: it follows the underside of the roof planes up to the measured clear height, or to the ridge when there is none. One height is enough for an attic. When a corner was measured where the slope is, such as a knee wall, that height does not limit the ceiling: the other heights do, unless they are lower than that corner, and without any the highest corner on the slope. A corner is on the slope when it agrees with the roof to 5 cm or three times its uncertainty. When no corner does, the measured heights limit the ceiling as if it were level. Where the ceiling follows the roof, its clear height is no better known than the corners of the roof; with `corners: "inside"` the thickness does not matter for it. Measured slopes (`points` with break lines) are the better choice as soon as they exist.
 - A wall with `top: "roof"` ends at the roof or at the storey above, whichever is lower. That covers eaves below the upper floor. An outer wall beside a smaller upper storey goes on up to the roof.
 - **Structural members** (`core:rafter`, `purlin`, `collar_tie`, `wall_plate`, `trimmer`, `ring_beam`, `lintel`, `upstand_beam`, `post`, `brace`, `beam`) have a `line` of points with heights, so any inclination, and need no room. `level` says which height of the cross-section the line gives (`underside`, `axis`, `top`), `section` its shape (`rectangle`, `round`, `i`, `u`, `l`, `t`), `ends: "plumb"` cuts rafters upright. Sizes are dimensions: `width`, `height`, `web`, `flange`. More than two points, or `closed: true`, make a ring beam. A lintel names its opening with `over` and a `bearing`.
 - **Arrays.** `towards: <point>` repeats a member up to that point, by the dimensions `spacing`, `start` and `count`; a `count` without `spacing` is spread evenly. `last: true` adds one at the end, `omit: [3]` leaves the third out. When that point has a height, the members rise or fall evenly towards it.
@@ -356,7 +390,7 @@ The form of the server writes an ordinary roof: an element `core:roof` with one 
 | `overhang`, `overhang_sides` | level, at the eaves and on the other sides |
 | `thickness` | of the roof, as for every roof |
 
-These rows have `instrument: "form"`; one without it is from somebody else and goes before them. The mark belongs to the form: rows from an AI client that carry it are refused. In a file nobody can tell who set it. Two marked rows with different values for one measure make the roof one that is only shown; a single one is taken for the form's own, so leave the mark out of files you write. A value that nobody gave has no row. Without an overhang the roof ends at the wall. The points get `coordinate` observations with the same `instrument`, computed from these values and the outline; their source is that of the weakest value behind them, and `statement` when one is estimated, an overhang is missing, or heights were measured inside and the thickness is missing. The property `core.simple_roof` holds what was chosen: `shape`, `heights` (`inside` or `outside`), `from` (the storey whose floor the heights count from), `over` (the storey whose outline the roof covers) and `walls` (those that the form has given `top: "roof"`; only these end at their storey again when the roof moves to another one). The model never reads these rows and this property to place the roof, except `thickness`. A change of the points by other means is allowed; the form then leaves the roof alone.
+These rows have `instrument: "form"`; one without it is from somebody else and goes before them. The mark belongs to the form: rows from an AI client that carry it are refused. In a file nobody can tell who set it. Two marked rows with different values for one measure make the roof one that is only shown; a single one is taken for the form's own, so leave the mark out of files you write. A value that nobody gave has no row. Without an overhang the roof ends at the wall. The points get `coordinate` observations with the same `instrument`, computed from these values and the outline; their source is that of the weakest value behind them, and `statement` when one is estimated or an overhang is missing. When the heights were measured inside, the roof has `corners: "inside"` and its points lie on the slope that was measured, so its thickness is not in them. The property `core.simple_roof` holds what was chosen: `shape`, `heights` (`inside` or `outside`), `from` (the storey whose floor the heights count from), `over` (the storey whose outline the roof covers) and `walls` (those that the form has given `top: "roof"`; only these end at their storey again when the roof moves to another one). The model never reads these rows and this property to place the roof, except `thickness`. A change of the points by other means is allowed; the form then leaves the roof alone.
 
 ### Roof windows and solar panels
 

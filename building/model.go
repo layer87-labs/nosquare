@@ -106,12 +106,14 @@ func (s State) Or() State {
 	return s
 }
 
-// Layer of a wall, floor or ceiling.
+// Layer of a wall, roof, floor or ceiling.
 type Layer struct {
 	ID       string `json:"id"`
 	Function string `json:"function"`
 	Material string `json:"material"`
 	State    State  `json:"state"` // only of floors and ceilings
+	// Between is the material between the rafters or battens of a roof; nil when nobody knows.
+	Between *string `json:"between"`
 }
 
 // Surface is the floor or ceiling of a room.
@@ -169,7 +171,7 @@ type Wall struct {
 	State   State          `json:"state"`
 }
 
-// BuildUp is a named sequence of layers from face 0 to face 1.
+// BuildUp is a named sequence of layers from face 0 to face 1, of a roof from inside to outside.
 type BuildUp struct {
 	ID     string  `json:"id"`
 	Name   string  `json:"name"`
@@ -219,6 +221,7 @@ type RoofPlane struct {
 	ID       string   `json:"id"`
 	Points   []string `json:"points"`
 	Material *string  `json:"material"`
+	BuildUp  *string  `json:"build_up"` // when it differs from that of the roof
 }
 
 // Panels are solar panels that fill one plane of a roof as far as they have their place.
@@ -264,6 +267,8 @@ type Element struct {
 	To        string      `json:"to"`
 	Flights   []Flight    `json:"flights"`
 	Planes    []RoofPlane `json:"planes"`
+	BuildUp   *string     `json:"build_up"` // roof: its layers
+	Corners   string      `json:"corners"`  // roof: the side on which the points of its planes lie, outside (default) or inside
 
 	Reference    string `json:"reference"`    // stair: finished or raw floors
 	Construction string `json:"construction"` // stair: solid or open

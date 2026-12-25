@@ -59,6 +59,8 @@ func (w *work) placeAtEaves(id string, p *building.Placement) *position {
 	}
 	result := &position{u: plane.Unit(a, c), element: &roof.ID, determined: w.determined(ends...)}
 	result.n = plane.Left(result.u)
+	lift, thickness := w.lift(roof, planeAt(roof, ends))
+	from, to = from+lift, to+lift
 	inwards := Point2{side * result.n[0], side * result.n[1]}
 	at := a.Add(along, result.u).Add(depth, inwards)
 	base := from + (to-from)*along/length
@@ -69,7 +71,7 @@ func (w *work) placeAtEaves(id string, p *building.Placement) *position {
 		}
 		var corners []Point3
 		for _, id := range x.Points {
-			corners = append(corners, w.xy[id].At(w.freeZ[id]))
+			corners = append(corners, w.xy[id].At(w.freeZ[id]+lift))
 		}
 		fit := plane.Fit(corners)
 		rise := max(0, fit.A*inwards[0]+fit.B*inwards[1])
@@ -93,6 +95,10 @@ func (w *work) placeAtEaves(id string, p *building.Placement) *position {
 	result.position = at.At(base + height).Round()
 	result.sigma = r1(math.Hypot(1/math.Sqrt(total), w.sigma(ends...)))
 	result.provenance = observation.Weakest(observation.Dominant(rows), w.weakest(ends...))
+	if thickness != nil && p.From != "ground" { // its height counts from the covering, which lies above the points
+		result.determined = result.determined && thickness.Determined
+		result.provenance = observation.Weakest(result.provenance, thickness.Provenance)
+	}
 	return result
 }
 

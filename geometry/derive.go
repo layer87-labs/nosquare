@@ -68,6 +68,7 @@ type work struct {
 	heights         *heights
 	xy              map[string]Point2
 	freeZ           map[string]float64 // heights given with coordinates
+	freeSigma       map[string]float64 // their uncertainty
 	positions       map[string][]*observation.Observation
 	pointProvenance map[string]Provenance
 	skipped         []Skipped
@@ -111,7 +112,7 @@ func Derive(ctx context.Context, b *building.Building, options Options) (result 
 		partly: map[string]partly{},
 		model:  m, Kit: plane.NewKit(ctx), ctx: ctx, options: options, plan: plan, heights: h,
 		skipped: append(skipped, h.skipped...),
-		xy:      make(map[string]Point2, len(plan.XY)), freeZ: map[string]float64{},
+		xy:      make(map[string]Point2, len(plan.XY)), freeZ: map[string]float64{}, freeSigma: map[string]float64{},
 		positions: map[string][]*observation.Observation{}, pointProvenance: map[string]Provenance{},
 		rings: map[string]plane.Ring{}, floors: map[string]*plane.Surface{}, ceilings: map[string]*plane.Surface{},
 		outlines: map[string][]plane.Ring{}, voids: map[string]float64{}, leaning: map[string][]leaningFace{},
@@ -350,7 +351,7 @@ func (w *work) sortObservations() {
 	}
 	for p, rows := range free {
 		q := combine(rows)
-		w.freeZ[p] = q.number()
+		w.freeZ[p], w.freeSigma[p] = q.number(), q.uncertainty()
 	}
 	for p, rows := range touching {
 		w.pointProvenance[p] = observation.Dominant(rows)
@@ -500,6 +501,9 @@ func (w *work) storey(s *building.Storey, rooms []*Room) *Storey {
 func (w *work) summary() {
 	b, g := w.b, w.out
 	g.Format, g.Version = nosquare.GeometryFormat, nosquare.GeometryVersion
+	if !g.roofLayers() {
+		g.Version = "1.7" // without them nothing has changed, and the file stays as it was
+	}
 	g.Generator = Generator{"nosquare", nosquare.Version, w.options.Solver.Name()}
 	g.InputHash, g.Locale = b.InputHash(), b.Config.Locale
 	g.Units = Units{"mm", "deg", "m2", "m3"}
@@ -661,6 +665,12 @@ func (w *work) describe() {
 		for _, p := range x.Planes {
 			if p.Material != nil {
 				material(*p.Material)
+			}
+			for _, l := range p.Layers {
+				material(l.Material)
+				if l.Between != nil {
+					material(*l.Between)
+				}
 			}
 		}
 	}

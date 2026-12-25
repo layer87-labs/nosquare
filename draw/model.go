@@ -48,6 +48,7 @@ func (m *Model) hasPlanned() bool {
 var patternByFunction = map[string]string{
 	"structure": "unknown", "infill": "unknown", "insulation": "insulation", "plaster": "plaster", "screed": "screed",
 	"joists": "wood", "boards": "wood", "suspended": "board", "cladding": "board", "finish": "wood",
+	"sarking": "wood", "covering": "board",
 }
 
 // band is one layer of a wall as an area in plan, longer than the wall at both ends.
