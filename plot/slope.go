@@ -217,8 +217,9 @@ func (c *Change) Fall(area, from, to string, percent float64, height *float64) (
 
 // Built says that a planned surface or planned steps are there since a day. Heights and depths measured before count from
 // the ground that was there then. What stood on the same points is removed. A planned shaft needs no day, because it moves
-// no ground.
-func (c *Change) Built(id, day string) error {
+// no ground. measured says when something was measured there on that very day, before or after the work, "" when nobody has
+// said it.
+func (c *Change) Built(id, day, measured string) error {
 	if c.IsShaft(id) {
 		return c.builtShaft(c.b.Node(id))
 	}
@@ -234,7 +235,16 @@ func (c *Change) Built(id, day string) error {
 		return fault.New(fault.Usage, day, "this day is still to come: say so when it is there")
 	}
 	if at := c.measuredOn(id, day); at != "" {
-		return fault.New(fault.Usage, day, "something was measured here on this day, at %s, and nobody can tell whether that was before or after. Depths count from it. Enter the first day after it", at)
+		switch measured {
+		case AfterWork: // from this day on everything counts from the new ground
+		case BeforeWork: // what was measured on this day counts from the old one, so the new one begins with the next
+			next, _ := time.Parse(time.DateOnly, day)
+			if day = next.AddDate(0, 0, 1).Format(time.DateOnly); day > c.origin.Date {
+				return fault.New(fault.Usage, day, "something was measured here today, at %s, before the work. So the new ground counts from tomorrow on: say then that it is built, and measure the new ground after that", at)
+			}
+		default:
+			return fault.New(fault.Usage, day, "something was measured here on this day, at %s. Say whether that was before or after the work, because depths count from it. If some of it was before and some after, go back to the version before the later values, say that it is built, and enter them again", at)
+		}
 	}
 	entry.Set("state", canon.NewString(string(building.Existing)))
 	if steps {
@@ -261,6 +271,32 @@ func (c *Change) Built(id, day string) error {
 		}
 	}
 	c.model = true
+	return nil
+}
+
+// When something was measured on the day on which the ground was changed.
+const (
+	BeforeWork = "before"
+	AfterWork  = "after"
+)
+
+// CheckSince refuses a day for steps that are there already when it is still to come, or when something was measured there
+// on it.
+func CheckSince(b *building.Building, g *geometry.Geometry, id, day, today string) error {
+	e := b.Element(id)
+	if day == "" || b.Plot == nil || e == nil || e.Type != geometry.StepsType {
+		return nil
+	}
+	if day > today {
+		return fault.New(fault.Usage, day, "this day is still to come: say so when it is there")
+	}
+	c, err := Begin(b, g, furniture.Origin{Date: today})
+	if err != nil {
+		return err
+	}
+	if at := c.measuredOn(id, day); at != "" {
+		return fault.New(fault.Usage, day, "something was measured here at this time, at %s, and depths count from it. If that was before the work, enter the day after it. If it was after the work, enter new steps on the same points as planned, and mark those as built", at)
+	}
 	return nil
 }
 
@@ -296,6 +332,12 @@ func (c *Change) measuredOn(area, day string) string {
 			}
 		}
 		for _, x := range s.Segments {
+			for _, port := range []string{x.From, x.To} { // a line may begin or end there
+				node, _, _ := strings.Cut(port, "/")
+				if below[node] != "" {
+					below[x.ID] = below[node]
+				}
+			}
 			for _, v := range x.Route {
 				if below[v.Via] != "" {
 					below[x.ID] = v.Via

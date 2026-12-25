@@ -130,11 +130,13 @@ type SlopeArgs struct {
 	Area    string   `json:"area,omitempty"`
 	Percent float64  `json:"percent,omitempty"`
 	Day     string   `json:"day,omitempty"`
-	High    string   `json:"high,omitempty"` // SlopeStairs: the upper edge; From and To are the lower one
-	HighTo  string   `json:"high_to,omitempty"`
-	Count   *float64 `json:"count,omitempty"`
-	Water   string   `json:"water,omitempty"` // SlopeShaft: waste, rain or any
-	Above   *float64 `json:"above,omitempty"` // of a cover above the ground
+	// Measured says for SlopeBuilt when something was measured there on that day: before or after the work.
+	Measured string   `json:"measured,omitempty"`
+	High     string   `json:"high,omitempty"` // SlopeStairs: the upper edge; From and To are the lower one
+	HighTo   string   `json:"high_to,omitempty"`
+	Count    *float64 `json:"count,omitempty"`
+	Water    string   `json:"water,omitempty"` // SlopeShaft: waste, rain or any
+	Above    *float64 `json:"above,omitempty"` // of a cover above the ground
 }
 
 var slopedAreas = []string{"site:driveway", "site:path", "site:terrace", geometry.ParkingType}
@@ -422,7 +424,7 @@ func (j *job) slopeWrite(ctx context.Context, now *state) (*Result, error) {
 		}
 		_, err = change.Fall(a.Area, a.From, a.To, a.Percent, height)
 	case SlopeBuilt:
-		err = change.Built(a.Area, a.Day)
+		err = change.Built(a.Area, a.Day, a.Measured)
 	case SlopeRemove:
 		err = change.Drop(a.Area)
 	case SlopeLevel, SlopeUneven:

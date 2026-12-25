@@ -271,7 +271,7 @@ func TestAPlannedShaftIsBuilt(t *testing.T) {
 	if n, _ := shaftOf(g, id); n.State != building.Planned {
 		t.Fatal(n.State)
 	}
-	g = change(t, files, "2027-01-11", func(c *plot.Change) error { return c.Built(id, "") })
+	g = change(t, files, "2027-01-11", func(c *plot.Change) error { return c.Built(id, "", "") })
 	if n, _ := shaftOf(g, id); n.State != building.Existing {
 		t.Error(n.State)
 	}
@@ -280,7 +280,7 @@ func TestAPlannedShaftIsBuilt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Built(id, "") == nil {
+	if c.Built(id, "", "") == nil {
 		t.Error("built twice")
 	}
 }

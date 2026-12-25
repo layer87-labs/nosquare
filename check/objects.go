@@ -25,6 +25,7 @@ func (c *checker) networks() {
 			}
 		}
 	}
+	c.stepsTwice()
 	outside := map[string]bool{}
 	for _, s := range c.g.Systems {
 		for _, n := range s.Nodes {
@@ -163,4 +164,38 @@ func (c *checker) furniture() []box {
 		result = append(result, f)
 	}
 	return result
+}
+
+// stepsTwice names steps outside at the place of others that they do not replace, because their points are not the same.
+func (c *checker) stepsTwice() {
+	if c.g.Site == nil {
+		return
+	}
+	var all []*geometry.SiteArea
+	for _, a := range c.g.Site.Areas {
+		if a.Type == geometry.StepsType && a.State != building.Removed && len(a.Ring) == 4 {
+			all = append(all, a)
+		}
+	}
+	middle := func(a *geometry.SiteArea) (at plane.P2) {
+		for _, q := range a.Ring {
+			at = at.Add(0.25, q.Plan())
+		}
+		return at
+	}
+	for i := range all {
+		for _, old := range all[:i] {
+			a := all[i]
+			if a.State != building.Planned && old.State == building.Planned {
+				a, old = old, a
+			}
+			if old.State == building.Planned || !plane.PlanRing(a.Ring).Contains(middle(old)) || !plane.PlanRing(old.Ring).Contains(middle(a)) {
+				continue
+			}
+			if same := slices.Sorted(slices.Values(a.Points)); slices.Equal(same, slices.Sorted(slices.Values(old.Points))) {
+				continue
+			}
+			c.add(newFinding("steps_twice", []string{a.ID, old.ID}, old.ID))
+		}
+	}
 }

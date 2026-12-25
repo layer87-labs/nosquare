@@ -3,6 +3,7 @@ package geometry
 import (
 	"cmp"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -19,8 +20,9 @@ import (
 const StepsSince = "site.since"
 
 const (
-	before = "\x00" // stands between the id of a point and the day until which it had a height
-	anyDay = "~"    // later than every day: nobody knows when the ground was changed
+	before  = "\x00" // stands between the id of a point and the day until which it had a height
+	someDay = "-99"  // after a month or a year: nobody knows the day in it
+	anyDay  = "~"    // later than every day: nobody knows when the ground was changed
 )
 
 // change is a place where the ground is another one since a day.
@@ -53,18 +55,50 @@ func NewGroundSince(e *building.Element) (day string, changed bool) {
 		return "", false
 	}
 	day, _ = since.(string)
-	switch len(day) {
-	case len("2006"), len("2006-01"): // some day in it: only what was measured later counts from the new ground
-		return day + "-99", true
-	case len("2006-01-02"):
-		return day, true
+	if !readableDay.MatchString(day) {
+		return "", true
 	}
-	return "", true
+	if len(day) < len("2006-01-02") { // some day in it: only what was measured later counts from the new ground
+		day += someDay
+	}
+	return day, true
+}
+
+// readableDay is a day, or as much of one as somebody knew. 12.05.2027 would sort before every other day.
+var readableDay = regexp.MustCompile(`^[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$`)
+
+// dayOf is the day on which something was measured, "" when nobody can read one.
+func dayOf(measured string) string {
+	const length = len("2006-01-02")
+	if len(measured) < length || !readableDay.MatchString(measured[:length]) {
+		return ""
+	}
+	return measured[:length]
 }
 
 // MeasuredBefore reports whether something was measured before a day. When nobody knows one of the two, it was.
 func MeasuredBefore(measured, day string) bool {
-	return day == "" || day == anyDay || len(measured) < len("2006-01-02") || measured[:len("2006-01-02")] < day
+	on := dayOf(measured)
+	return day == "" || day == anyDay || on == "" || on < day
+}
+
+// dated leaves out what was measured where the ground was changed when nobody can tell which came first: it could count
+// from either ground, so it says nothing. The place is named.
+func (w *work) dated(id string, at Point2, rows []*observation.Observation) []*observation.Observation {
+	if !slices.ContainsFunc(w.plot.changes, func(c *change) bool { return c.covers(at) }) {
+		return rows
+	}
+	kept := slices.DeleteFunc(slices.Clone(rows), func(o *observation.Observation) bool {
+		on := dayOf(o.Time)
+		return on == "" || slices.ContainsFunc(w.plot.changes, func(c *change) bool { // only the month or the year of the change is known
+			part, some := strings.CutSuffix(c.day, someDay)
+			return some && strings.HasPrefix(on, part) && c.covers(at)
+		})
+	})
+	if len(kept) < len(rows) && !slices.ContainsFunc(w.skipped, func(s Skipped) bool { return s.ID == id && s.Rule == "ground_undated" }) {
+		w.skip(id, "ground_undated", id)
+	}
+	return kept
 }
 
 // changedGround are the places on the plot where the ground was changed.
@@ -76,6 +110,9 @@ func (w *work) changedGround() []*change {
 			continue
 		}
 		c := &change{ring: counterClockwise(w.at(e.Outline)), day: cmp.Or(day, anyDay), never: mistaken(e.State, e.Props)}
+		if since := e.Props[StepsSince]; since != nil && day == "" {
+			w.skip(e.ID, "ground_day_unreadable", e.ID)
+		}
 		if i := slices.IndexFunc(w.plot.graded, func(g *graded) bool { return g.e == e }); i >= 0 {
 			c.area = w.plot.graded[i]
 			c.area.since = c.day

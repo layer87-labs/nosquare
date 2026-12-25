@@ -35,4 +35,13 @@ func TestTheFirstThingOnThePlot(t *testing.T) {
 	if err := json.Unmarshal(r.Answer, &c); err != nil || len(c.Difference.Changed) != 1 {
 		t.Errorf("%v %s", err, r.Answer)
 	}
+	edit(`{"operations": [
+		{"op": "add", "kind": "point", "in": "plot", "values": {"id": "p-u3", "kind": "site", "label": "U3"}},
+		{"op": "add", "kind": "point", "in": "plot", "values": {"id": "p-u4", "kind": "site", "label": "U4"}},
+		{"op": "add", "kind": "element", "values": {"id": "e-few", "type": "site:steps", "outline": ["p-u1", "p-u2", "p-u3", "p-u4"]}}]}`)
+	_, err := p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolEdit, Language: "en", By: "Ada", Time: "2026-12-24T03:00:00Z", Confirmed: true,
+		Args: []byte(`{"operations": [{"op": "set_properties", "id": "e-few", "values": {"site.since": "2026-12-25"}}]}`)}})
+	if err == nil || !strings.Contains(err.Error(), "still to come") {
+		t.Errorf("steps since a day to come: %v", err)
+	}
 }

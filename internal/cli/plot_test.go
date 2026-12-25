@@ -115,7 +115,10 @@ func TestAPlotOnASlope(t *testing.T) {
 		plotCall(t, 0, "plot", "point", name, root, "--line", "D,C", "--along", at[0], "--right", at[1], "--below-floor", at[2])
 	}
 	plotCall(t, 0, "plot", "add", "garden-wall", root, "--points", "W1,W2", "--foot", "F1,F2")
-	plotCall(t, 0, "plot", "add", "steps", root, "--points", "F1,F2,W2,W1", "--steps", "4")
+	stairs := plotCall(t, 0, "plot", "add", "steps", root, "--points", "F1,F2,W2,W1", "--steps", "4").ID
+	for since, code := range map[string]int{today(): 2, "2999-01-01": 2} { // the corners were measured today
+		plotCall(t, code, "prop", "set", stairs, "site.since="+since, root)
+	}
 	drive := plotCall(t, 0, "plot", "add", "driveway", root, "--points", "E1,E2,E3,E4").ID
 	planned := plotCall(t, 0, "plot", "fall", drive, root, "--from", "E4", "--to", "E1", "--percent", "2.5").ID
 	if planned == drive || planned == "" {
@@ -153,6 +156,8 @@ segments: []
 		{"plot", "fall", "e-nothing", root, "--from", "E1", "--to", "E4", "--percent", "2"},
 		{"plot", "built", drive, root},
 		{"plot", "built", second, root, "--since", "2999-01-01"},
+		{"plot", "built", second, root}, // measured today: before or after the work?
+		{"plot", "built", second, root, "--measured", "before"},
 	} {
 		before := read()
 		if o := plotCall(t, 2, wrong...); len(o.Errors) == 0 || read() != before {
