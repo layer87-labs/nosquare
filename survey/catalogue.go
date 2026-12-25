@@ -58,12 +58,20 @@ type Storey struct {
 // Catalogue is everything that can be measured.
 type Catalogue struct {
 	// Derived is what the facts come from; set by Open.
-	Derived  *geometry.Result
+	Derived *geometry.Result
+	// FoundIn are the lines that were found in the walls of a room, seen from either side; set by advice.Sheet.
+	FoundIn  map[string]FoundInRoom
 	Building *building.Building
 	Facts    Facts
 	Storeys  []*Storey
 	Items    map[string]*Item
 	Order    []*Item // in the order in which they were asked for
+}
+
+// FoundInRoom are found lines by their numbers, and whether there is a drawing of the walls of the room.
+type FoundInRoom struct {
+	Numbers []int
+	Drawn   bool
 }
 
 // Rooms returns all rooms in walking order.

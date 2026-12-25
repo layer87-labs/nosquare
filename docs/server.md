@@ -306,9 +306,9 @@ A thin wrapper: every tool calls the same store and core functions as the HTTP A
 | `quantities` | read | counts windows, doors, fittings and surfaces, by storey, room and kind, with what is not recorded |
 | `boards` | read | what is inside the distribution boards; which breaker a socket, a light, a cable or a room is on; what goes off with a device |
 | `what_lies_here` | read | lines, trenches and devices recorded around a place in the garden, with distance and depth, and what is not certain about them |
-| `found_lines` | read | cables and pipes that people came across: where, what they look like, which ends are not known |
+| `found_lines` | read | cables and pipes that people came across: where, what they look like, which ends are not known, and the rooms on both sides of the wall whose drawing shows them |
 | `todo_list` | read | the to-do list: open entries, or by state, kind, room and person, in pages with whole texts; findings that were dropped although the check still reports them are named apart |
-| `sheet_link`, `drawing_link` | read | makes a measuring sheet or a drawing and returns its address, which requires sign-in |
+| `sheet_link`, `drawing_link` | read | makes a measuring sheet or a drawing (also the walls of one room with the lines found in them) and returns its address, which requires sign-in |
 | `try_arrangement` | read | a room with its furniture moved, added or left out, without storing it: two pictures (3D and plan, PNG, drawn by `internal/picture` in the process for untrusted input, at most 1 MB each), places, what overlaps or stands outside, blocks a door, a window or a socket, how wide the ways are, and what cannot be said because a size is unknown |
 | `read_plan` | read | what is planned: lines with lengths, devices, solar panels with the shade on them and whether single ones were moved, the sides of the roof and of the house, material, what a planned line comes close to, and the note that it is a planning aid |
 | `radio_coverage` | read | how far WLAN or Thread probably reaches on a storey and in the whole house, what walls take, measured signals beside the estimate; computes tried places without storing them |
