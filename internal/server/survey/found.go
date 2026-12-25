@@ -53,6 +53,8 @@ type FoundLine struct {
 	CircuitName string   `json:"circuit_name,omitempty"`
 	OpenEnds    int      `json:"open_ends"`
 	Drawn       bool     `json:"drawn"` // the 3D view can show where it is
+	// Walls are the rooms in whose walls it is, seen from either side, that have a drawing of their walls.
+	Walls []Object `json:"walls,omitempty"`
 }
 
 // LinesPage is what the page needs besides.
@@ -134,6 +136,9 @@ func (j *job) lines(ctx context.Context, now *state) (*Result, error) {
 			return nil, err
 		}
 	}
+	if err := j.onWalls(ctx, now, all); err != nil {
+		return nil, err
+	}
 	list := func(lines []FoundLine) LinesAnswer {
 		a := LinesAnswer{Count: len(lines)}
 		a.Lines, a.Offset = page(lines, args.Offset, shownLines, pageBytes)
@@ -198,6 +203,35 @@ func (j *job) foundLines(ctx context.Context, now *state, names *objectNames) ([
 	}
 	slices.SortStableFunc(lines, func(a, b FoundLine) int { return cmp.Compare(b.Number, a.Number) })
 	return lines, nil
+}
+
+// onWalls adds the rooms whose drawing shows a line: whoever drills on the other side of the wall needs to know as well.
+func (j *job) onWalls(ctx context.Context, now *state, lines []FoundLine) error {
+	if len(lines) == 0 {
+		return nil
+	}
+	m, err := j.drawable(ctx, now)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if err != nil {
+		return nil // nothing can be drawn yet; the list of lines is needed all the same
+	}
+	of, name := map[int][]Object{}, j.names(now)
+	for _, s := range now.b.Storeys {
+		for _, r := range s.Rooms {
+			if !m.Unrolls(r.ID) {
+				continue
+			}
+			for _, number := range m.FoundIn(r.ID) {
+				of[number] = append(of[number], Object{r.ID, name(r.ID, said(r.Name))})
+			}
+		}
+	}
+	for i, l := range lines {
+		lines[i].Walls = of[l.Number]
+	}
+	return nil
 }
 
 // spotText words a place with one of the two ways of the catalogue.

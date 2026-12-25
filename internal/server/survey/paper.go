@@ -63,23 +63,40 @@ type SheetAnswer struct {
 	Record json.RawMessage `json:"record"`
 }
 
-// Drawings are the types of drawings a page offers.
+// WallsOfRoom is the type of drawing with the walls of one room.
+const WallsOfRoom = "room"
+
+// Drawings are the types of drawings a page offers for the whole building.
 var Drawings = []string{"plan", "section", "elevation", "site", "outdoor"}
 
 // DrawArgs choose a drawing.
 type DrawArgs struct {
-	Type      string `json:"type,omitempty" jsonschema:"plan (default), section, elevation, site (the house on its plot) or outdoor (the lines outside with their depths and trenches)"`
+	Type      string `json:"type,omitempty" jsonschema:"plan (default), section, elevation, site (the house on its plot), outdoor (the lines outside with their depths and trenches) or room (all walls of one room unrolled, with the lines found in them from either side; needs room)"`
+	Room      string `json:"room,omitempty" jsonschema:"for the type room: the id of the room, e.g. r-kitchen"`
 	Storey    string `json:"storey,omitempty" jsonschema:"only this storey, for plans"`
 	Furniture bool   `json:"furniture,omitempty" jsonschema:"show furniture and other free objects"`
 	Plot      bool   `json:"plot,omitempty" jsonschema:"floor plans, sections and elevations show the plot around the house too"`
 	Planned   bool   `json:"planned,omitempty" jsonschema:"also draw planned lines and devices"`
 }
 
+// DrawingAnswer comes with a drawing.
+type DrawingAnswer struct {
+	Room string `json:"room,omitempty"` // the name of the room whose walls it shows
+}
+
 // Known fills in the default, and drops a storey where it has no meaning.
 func (a DrawArgs) Known() DrawArgs {
+	if a.Type == "" && a.Room != "" {
+		a.Type = WallsOfRoom
+	}
 	a.Type = cmp.Or(a.Type, Drawings[0])
 	if a.Type != Drawings[0] {
 		a.Storey = ""
+	}
+	if a.Type == WallsOfRoom {
+		a.Plot = false
+	} else {
+		a.Room = ""
 	}
 	return a
 }
@@ -352,6 +369,13 @@ func (t *Tool) day() string {
 
 var fieldNumber = regexp.MustCompile(`^\d+$`)
 
+func said(name *string) string {
+	if name == nil {
+		return ""
+	}
+	return *name
+}
+
 // record finds the sheet that values belong to, in the files of the building or among those the server remembers, and
 // puts it into the files. A number means something else on every sheet, so with several sheets
 // one has to say which.
@@ -539,14 +563,26 @@ func (j *job) drawing(ctx context.Context, now *state) (*Result, error) {
 		return nil, err
 	}
 	args = args.Known()
-	if !slices.Contains(Drawings, args.Type) {
-		return nil, fault.New(fault.Usage, "type", "no such type of drawing; known: %s", strings.Join(Drawings, ", "))
+	answer := DrawingAnswer{}
+	if args.Type == WallsOfRoom {
+		room := now.b.Room(args.Room)
+		if args.Room == "" {
+			return nil, fault.New(fault.Usage, "room", "say of which room to draw the walls")
+		} else if room == nil {
+			return nil, fault.New(fault.Ref, cut(args.Room), "no such room")
+		}
+		answer.Room = j.names(now)(room.ID, said(room.Name))
+	} else if !slices.Contains(Drawings, args.Type) {
+		return nil, fault.New(fault.Usage, "type", "no such type of drawing; known: %s", strings.Join(append(slices.Clone(Drawings), WallsOfRoom), ", "))
 	}
 	m, err := j.drawable(ctx, now)
 	if err != nil {
 		return nil, err
 	}
-	request := draw.Request{Types: []string{args.Type}, Storey: args.Storey, Furniture: args.Furniture, Planned: args.Planned}
+	if args.Type == WallsOfRoom && !m.Unrolls(args.Room) {
+		return nil, fault.New(fault.Empty, args.Room, "nobody has measured this room yet, so its walls cannot be drawn")
+	}
+	request := draw.Request{Types: []string{args.Type}, Storey: args.Storey, Room: args.Room, Furniture: args.Furniture, Planned: args.Planned}
 	if args.Plot {
 		request.Show = draw.Plot
 	}
@@ -571,7 +607,11 @@ func (j *job) drawing(ctx context.Context, now *state) (*Result, error) {
 	if err := draw.PDF(&out, sheets...); err != nil {
 		return nil, err
 	}
-	return &Result{Document: out.Bytes(), Answer: json.RawMessage("{}")}, nil
+	r, err := plainAnswer(answer)
+	if err == nil {
+		r.Document = out.Bytes()
+	}
+	return r, err
 }
 
 func (j *job) drawable(ctx context.Context, now *state) (*draw.Model, error) {

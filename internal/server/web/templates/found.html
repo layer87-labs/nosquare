@@ -19,6 +19,7 @@
     <div class="filter"><label>{{$.T "found.along"}} <input name="along" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off"></label>
       <label>{{$.T "found.height"}} <input name="height" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off"></label></div>
     <p class="hint">{{$.T "found.lengths_hint"}}</p>
+    {{if .Outline}}<p><a href="/buildings/{{$b.ID}}/drawings/pdf?type=room&amp;room={{.RoomID}}">{{$.T "walls.this_room"}}</a></p>{{end}}
     {{if $.Data.Editing}}<label class="tick"><input type="checkbox" name="replace" value="on"><span>{{$.T "found.replace"}}</span></label>{{end}}{{end}}
     <fieldset><legend>{{.T "found.kind"}}</legend><div class="options">
       <label><input type="radio" name="kind" value="cable"{{if eq $form.Kind "cable"}} checked{{end}}> <span>{{.T "found.cable"}}</span></label>
@@ -45,10 +46,11 @@
   </form>{{end}}</section>{{end}}
 <section class="card" id="lines"><h2>{{.T "found.count" "count" (print .Data.Count)}}</h2>
   {{if .Data.Lines}}<ul class="lines finds">{{range .Data.Lines}}{{$text := $.FoundLine .}}<li><div class="line"><span><strong>{{.Number}} · {{$text.Title}}</strong></span>{{with $text.Badge}}<span class="badge">{{.}}</span>{{end}}
-    {{range .Where}}<span class="text">{{.}}</span>{{end}}{{with $text.Leads}}<small>{{.}}</small>{{end}}{{with $text.Details}}<small class="text">{{.}}</small>{{end}}</div>
+    {{range .Where}}<span class="text">{{.}}</span>{{end}}{{with $text.Leads}}<small>{{.}}</small>{{end}}{{with $text.Details}}<small class="text">{{.}}</small>{{end}}
+    {{with .Walls}}<small>{{$.T "walls.print"}} {{range $i, $room := .}}{{if $i}} · {{end}}<a href="/buildings/{{$b.ID}}/drawings/pdf?type=room&amp;room={{.ID}}">{{.Name}}</a>{{end}}</small>{{end}}</div>
     {{if or $b.CanWrite .Drawn}}<p class="act pair">{{if $b.CanWrite}}<a class="btn small" href="{{$address}}?edit={{.Number}}#new">{{$.T "found.add"}}</a>{{end}}{{if and .Drawn ($.Asset "viewer.js")}}<a class="btn small" href="/buildings/{{$b.ID}}/view#mark={{.ID}}&amp;mode=xray" data-tab>{{$.T "found.in_view"}}</a>{{end}}</p>{{end}}</li>{{end}}</ul>
   {{with .Data.More}}<p><a class="btn" href="{{$address}}?from={{.}}#lines">{{$.T "todo.more"}}</a></p>{{end}}
-  <div class="notice"><p>{{.T "found.no_proof"}}</p></div>{{else}}<p class="muted">{{.T "found.none"}}</p>{{end}}
+  <div class="notice"><p>{{.T "found.no_proof"}} {{.T "walls.detector"}}</p></div>{{else}}<p class="muted">{{.T "found.none"}}</p>{{end}}
 </section>
 </div>
 </div>{{end}}
