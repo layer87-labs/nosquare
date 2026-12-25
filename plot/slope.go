@@ -215,24 +215,33 @@ func (c *Change) Fall(area, from, to string, percent float64, height *float64) (
 	return area, nil
 }
 
-// Built says that a planned surface is there since a day. Heights and depths measured before count from the ground that
-// was there then. The surface it replaces is removed. A planned shaft needs no day, because it moves no ground.
-func (c *Change) Built(area, day string) error {
-	if c.IsShaft(area) {
-		return c.builtShaft(c.b.Node(area))
+// Built says that a planned surface or planned steps are there since a day. Heights and depths measured before count from
+// the ground that was there then. What stood on the same points is removed. A planned shaft needs no day, because it moves
+// no ground.
+func (c *Change) Built(id, day string) error {
+	if c.IsShaft(id) {
+		return c.builtShaft(c.b.Node(id))
 	}
-	entry := c.element(area)
-	if entry == nil || entry.Get("grade") == nil || entry.Get("state") == nil || entry.Get("state").Text != string(building.Planned) {
-		return fault.New(fault.Usage, area, "no such planned surface with a fall")
+	entry := c.element(id)
+	steps := entry != nil && entry.Get("type") != nil && entry.Get("type").Text == geometry.StepsType
+	if entry == nil || entry.Get("grade") == nil && !steps || entry.Get("state") == nil || entry.Get("state").Text != string(building.Planned) {
+		return fault.New(fault.Usage, id, "no such planned surface with a fall, and no such planned steps")
 	}
 	if _, err := time.Parse(time.DateOnly, day); err != nil {
 		return fault.New(fault.Usage, day, "a day is written like 2026-01-31")
 	}
 	if day > c.origin.Date { // depths would count from a surface that nobody has laid yet
-		return fault.New(fault.Usage, day, "this day is still to come: say so when the surface is there")
+		return fault.New(fault.Usage, day, "this day is still to come: say so when it is there")
+	}
+	if at := c.measuredOn(id, day); at != "" {
+		return fault.New(fault.Usage, day, "something was measured here on this day, at %s, and nobody can tell whether that was before or after. Depths count from it. Enter the first day after it", at)
 	}
 	entry.Set("state", canon.NewString(string(building.Existing)))
-	entry.Get("grade").Set("since", canon.NewString(day))
+	if steps {
+		c.Property(id, geometry.StepsSince, canon.NewString(day))
+	} else {
+		entry.Get("grade").Set("since", canon.NewString(day))
+	}
 	points := func(x *canon.Node) []string {
 		var ids []string
 		for _, p := range x.Get("outline").Items {
@@ -240,15 +249,88 @@ func (c *Change) Built(area, day string) error {
 		}
 		return ids
 	}
+	same := slices.Equal[[]string]
+	if steps {
+		same = samePoints // the lower edge may have become the upper one
+	}
 	for _, x := range c.root.Get("elements").Items {
 		state := x.Get("state")
 		if x != entry && x.Get("outline") != nil && (state == nil || state.Text == string(building.Existing)) &&
-			x.Get("type").Text == entry.Get("type").Text && slices.Equal(points(x), points(entry)) {
+			x.Get("type").Text == entry.Get("type").Text && same(points(x), points(entry)) {
 			x.Set("state", canon.NewString(string(building.Removed)))
 		}
 	}
 	c.model = true
 	return nil
+}
+
+// measuredOn names a point within an area at which a height or a depth was measured on a day, "" when there is none.
+func (c *Change) measuredOn(area, day string) string {
+	at := map[string]geometry.Point2{}
+	for _, p := range c.g.Points {
+		if p.X != nil && p.Y != nil {
+			at[p.ID] = geometry.Point2{*p.X, *p.Y}
+		}
+	}
+	var ring plane.Ring
+	for _, p := range c.b.Element(area).Outline {
+		if q, ok := at[p]; ok {
+			ring = append(ring, q)
+		}
+	}
+	if len(ring) < 3 {
+		return ""
+	}
+	below := map[string]string{} // the point there that something lies or stands at
+	for _, p := range c.g.Points {
+		if q, ok := at[p.ID]; ok {
+			if _, away := ring.Nearest(q); away < 10 || ring.Contains(q) {
+				below[p.ID] = p.ID
+			}
+		}
+	}
+	for _, s := range c.b.Systems {
+		for _, n := range s.Nodes {
+			if n.Placement != nil && below[n.Placement.Host.Point] != "" {
+				below[n.ID] = n.Placement.Host.Point
+			}
+		}
+		for _, x := range s.Segments {
+			for _, v := range x.Route {
+				if below[v.Via] != "" {
+					below[x.ID] = v.Via
+				}
+			}
+		}
+	}
+	for _, e := range c.b.Plot.Elements {
+		for _, p := range e.Line {
+			if below[p] != "" {
+				below[e.ID] = p
+			}
+		}
+	}
+	for _, o := range c.b.Rows() {
+		if !strings.HasPrefix(o.Time, day) {
+			continue
+		}
+		var about []string
+		switch {
+		case o.Kind == observation.LevelTransfer:
+			about = []string{o.From, o.To}
+		case o.Kind == observation.Dimension && (o.Param == "depth" || o.Param == "height_above_ground"):
+			about = []string{o.Target.ID}
+			if _, point, along := strings.Cut(o.Target.ID, "/"); along {
+				about = []string{point}
+			}
+		}
+		for _, id := range about {
+			if p := below[id]; p != "" {
+				return c.Places.Label(p)
+			}
+		}
+	}
+	return ""
 }
 
 // Drop takes a planned surface away again, and a wall, a bank, steps or a shaft also when it was entered as one that is
@@ -294,35 +376,55 @@ func (c *Change) LevelWall(id string, level bool) error {
 
 func yesNo(v bool) *canon.Node { return &canon.Node{Kind: canon.Bool, Text: strconv.FormatBool(v)} }
 
-// relaid reports whether a surface was built over a point between a measurement and today. The height from before still
-// says where the lines under it lie, so a new one does not replace it.
-func (c *Change) relaid(id string, old *observation.Observation) bool {
+// NewGround tells on which days the ground at a point was changed by a new surface or new steps, "" for a day that nobody
+// knows. What was measured before such a day says nothing about the ground of today.
+func NewGround(b *building.Building, g *geometry.Geometry) func(point string) []string {
 	at := map[string]geometry.Point2{}
-	for _, p := range c.g.Points {
+	for _, p := range g.Points {
 		if p.X != nil && p.Y != nil {
 			at[p.ID] = geometry.Point2{*p.X, *p.Y}
 		}
 	}
-	place, ok := at[id]
-	if !ok || c.b.Plot == nil {
-		return false
+	type changed struct {
+		ring plane.Ring
+		day  string
 	}
-	for _, e := range c.b.Plot.Elements {
-		if e.Grade == nil || e.Grade.Since == "" || e.State.Or() != building.Existing || c.origin.Date < e.Grade.Since {
-			continue
-		}
-		var ring plane.Ring
-		for _, p := range e.Outline {
-			if q, ok := at[p]; ok {
-				ring = append(ring, q)
+	var all []changed
+	if b.Plot != nil {
+		for _, e := range b.Plot.Elements {
+			day, is := geometry.NewGroundSince(e)
+			if !is {
+				continue
+			}
+			var ring plane.Ring
+			for _, p := range e.Outline {
+				if q, ok := at[p]; ok {
+					ring = append(ring, q)
+				}
+			}
+			if len(ring) > 2 {
+				all = append(all, changed{ring, day})
 			}
 		}
-		if len(ring) < 3 || len(old.Time) >= len(time.DateOnly) && old.Time[:len(time.DateOnly)] >= e.Grade.Since {
-			continue
-		}
-		if _, away := ring.Nearest(place); away < 10 || ring.Contains(place) {
-			return true
-		}
 	}
-	return false
+	return func(point string) (days []string) {
+		place, ok := at[point]
+		if !ok {
+			return nil
+		}
+		for _, x := range all {
+			if _, away := x.ring.Nearest(place); away < 10 || x.ring.Contains(place) {
+				days = append(days, x.day)
+			}
+		}
+		return days
+	}
+}
+
+// relaid reports whether the ground at a point was changed between a measurement and today. The height from before still
+// says where the lines under it lie, so a new one does not replace it.
+func (c *Change) relaid(id string, old *observation.Observation) bool {
+	return slices.ContainsFunc(NewGround(c.b, c.g)(id), func(day string) bool {
+		return day != "" && c.origin.Date >= day && geometry.MeasuredBefore(old.Time, day)
+	})
 }

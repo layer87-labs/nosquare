@@ -18,6 +18,11 @@ func (c *checker) networks() {
 			if _, whole := geometry.Sizes(s.Props["core.size"]); !whole && s.State != building.Removed {
 				c.add(newFinding("line_size_unreadable", []string{s.ID}))
 			}
+			for _, end := range []string{nodeOfPort(s.From), nodeOfPort(s.To)} {
+				if n := c.b.Node(end); n != nil && n.Type == geometry.ChamberType && n.State == building.Removed && s.State != building.Removed {
+					c.add(newFinding("line_at_removed_shaft", []string{s.ID, n.ID}, n.ID))
+				}
+			}
 		}
 	}
 	outside := map[string]bool{}

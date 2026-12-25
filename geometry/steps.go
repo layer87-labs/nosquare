@@ -259,8 +259,8 @@ func (p *plot) overStep(a, b Point2) bool {
 
 // broken reports whether the surface is another one, or steps, somewhere between two places.
 func (p *plot) broken(a, b Point2) bool {
-	return p.overStep(a, b) || slices.ContainsFunc(p.graded, func(g *graded) bool {
-		return g.built() && (g.covers(a) != g.covers(b) || !g.covers(a) && crossed(a, b, lift(append(slices.Clone(g.ring), g.ring[0]), 0)))
+	return p.overStep(a, b) || slices.ContainsFunc(p.changes, func(g *change) bool {
+		return !g.never && (g.covers(a) != g.covers(b) || !g.covers(a) && crossed(a, b, lift(append(slices.Clone(g.ring), g.ring[0]), 0)))
 	})
 }
 

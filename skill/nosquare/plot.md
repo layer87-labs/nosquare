@@ -29,6 +29,8 @@ The garden is measured from the house and never changes it. Model: `model/plot.y
 - Steps outside: `plot add steps --points <lower edge, then upper> --steps 8`.
 - Fall of a driveway: follows from the heights of its corners. A wanted one: `plot fall e-driveway --from E4 --to E1
   --percent 2.5`, with the percentage the person names. When it is built: `plot built e-driveway-planned --since <day>`.
+  The same for planned steps and shafts; what stood on the same points is removed. Before steps are built, have the ground
+  above every line there measured: afterwards the depth is unknown until it is measured again.
 - Depths count from the ground as it is now. Before a surface is changed, ask for the height of the ground above every line
   under it; afterwards the depth is unknown until the new ground is measured there.
 - An inspection shaft is a node `plumb:inspection_chamber`; the height of its cover is the dimension `height_above_ground`.

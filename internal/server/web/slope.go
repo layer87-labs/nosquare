@@ -43,6 +43,8 @@ type slopeData struct {
 type slopeLine struct {
 	ID, Name, Text, Source string
 	More                   string // a second sentence
+	Old                    string // what goes when this planned one is built
+	Moved                  string // lines still end at the shaft that stood here before
 	Planned                bool
 	Wrong                  bool // it is said to be there, and can be taken back
 	Off                    bool // steps that cannot be: a hint
@@ -120,7 +122,7 @@ func (s *Server) slopePage(w http.ResponseWriter, r *http.Request, c *call) erro
 		d.Steps = append(d.Steps, x)
 	}
 	for _, x := range d.Stairs {
-		line := slopeLine{ID: x.ID, Name: x.Name, Text: t("slope.count_unknown"), Planned: x.State == building.Planned, Off: x.Wrong}
+		line := slopeLine{ID: x.ID, Name: x.Name, Text: t("slope.count_unknown"), Planned: x.State == building.Planned, Off: x.Wrong, Old: x.Old}
 		if x.Count != nil {
 			line.Text = t("slope.count", "n", decimal(c.language, *x.Count))
 			if x.Rise != nil {
@@ -133,7 +135,10 @@ func (s *Server) slopePage(w http.ResponseWriter, r *http.Request, c *call) erro
 		d.Flights = append(d.Flights, line)
 	}
 	for _, x := range d.SlopePage.Shafts {
-		line := slopeLine{ID: x.ID, Name: x.Name, Text: t("slope.shaft_at", "point", x.Point, "water", x.Water) + " ", Planned: x.State == building.Planned, Fixed: x.Ends}
+		line := slopeLine{ID: x.ID, Name: x.Name, Text: t("slope.shaft_at", "point", x.Point, "water", x.Water) + " ", Planned: x.State == building.Planned, Fixed: x.Ends, Old: x.Old}
+		if x.Moved > 0 {
+			line.Moved = t("slope.shaft_moved", "n", strconv.Itoa(x.Moved))
+		}
 		switch {
 		case x.Above == nil:
 			line.Text += t("slope.cover_unknown")
@@ -400,6 +405,9 @@ func slopeForm(form url.Values) (args survey.SlopeArgs, message string, err erro
 		args.Area, args.Day = form.Get("area"), form.Get("day")
 		if args.Day == "" { // only a shaft has none; a surface without it is refused
 			return args, "slope.message_shaft_built", nil
+		}
+		if form.Get("what") == "steps" {
+			return args, "slope.message_stairs_built", nil
 		}
 		return args, "slope.message_built", nil
 	case survey.SlopeLevel, survey.SlopeUneven:

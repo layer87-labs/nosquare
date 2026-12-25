@@ -172,6 +172,7 @@ var rules = map[string]struct {
 	"planned_crosses_line":       {Anomaly, "the planned line touches or crosses a line that is there: look before drilling or digging"},
 	"planned_near_line":          {Anomaly, "the planned line comes within %s mm of a line that is there"},
 	"line_size_unreadable":       {Undetermined, "its size cannot be read, or not all of it, so a planned line is compared with less than may be there: set core.size to its outer diameter in mm, a number like 100. Width and height go into the model, as in core.size: [200, 100]"},
+	"line_at_removed_shaft":      {Undetermined, "ends at the inspection shaft %s, which was removed: enter at which shaft it ends now, or that the line is gone as well"},
 	"planned_at_opening":         {Anomaly, "the planned line runs through a window, door or passage"},
 	"planned_at_member":          {Anomaly, "the planned line runs through a structural member"},
 	"planned_not_checked":        {Undetermined, "on its way to or past a storey whose height nobody knows, the planned line was compared with nothing there: look for lines, openings and beams yourself before you drill, or measure how high that storey lies"},

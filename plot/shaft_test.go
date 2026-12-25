@@ -248,7 +248,7 @@ func TestNothingIsEnteredTwiceAtOnePlace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, steps := c.Stairs(plot.Stairs{Low: [2]string{"T2", "T1"}, High: [2]string{"T3", "T4"}, Planned: true})
+	_, steps := c.Stairs(plot.Stairs{Low: [2]string{"T2", "T1"}, High: [2]string{"T3", "T4"}})
 	_, shaft := c.Shaft(plot.Shaft{Water: "waste", At: "D2"})
 	for _, err := range []error{steps, shaft} {
 		if err == nil || !strings.Contains(err.Error(), "there is \"") {
