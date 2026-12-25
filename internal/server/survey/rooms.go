@@ -32,6 +32,7 @@ type RoomArgs struct {
 	Height   float64       `json:"height"`           // clear
 	Cut      *RoomCut      `json:"cut,omitempty"`    // the corner that an L lacks
 	Outer    float64       `json:"outer"`            // thickness of walls to the outside
+	Usual    bool          `json:"usual,omitempty"`  // nobody has measured Outer
 	Beside   string        `json:"beside,omitempty"` // a room of the same storey; of another one: the room is put above or below it
 	Wall     string        `json:"wall,omitempty"`   // of the room beside, by its corner numbers
 	Between  float64       `json:"between,omitempty"`
@@ -59,6 +60,7 @@ type RoomOpening struct {
 
 const (
 	statedSigma  = 20.0   // mm, of a length that somebody types in
+	assumedSigma = 100.0  // mm, of one that nobody has measured
 	longestSide  = 50_000 // mm
 	shortestSide = 300
 	farthestWall = 1000.0 // sides further apart have no wall between them
@@ -364,7 +366,11 @@ func (b *roomBuilder) point(id, kind string, at plane.P2, on []string) string {
 	b.touch("points", n)
 	at = plane.P2{plane.R1(at[0]) + 0, plane.R1(at[1]) + 0}
 	b.at[id] = at
-	b.say("coordinate", "at", id, "value", &canon.Node{Kind: canon.List, Items: []*canon.Node{canon.NewNumber(at[0]), canon.NewNumber(at[1])}}, "sigma", statedSigma)
+	source, sigma := "statement", statedSigma
+	if kind == "outline" && b.args.Usual {
+		source, sigma = "assumption", assumedSigma
+	}
+	b.say("coordinate", "at", id, "value", &canon.Node{Kind: canon.List, Items: []*canon.Node{canon.NewNumber(at[0]), canon.NewNumber(at[1])}}, "sigma", sigma, "source", source)
 	return id
 }
 

@@ -384,14 +384,6 @@ func objectRemoveCommand(a *app, _ *flag.FlagSet) func(context.Context, []string
 	}
 }
 
-// tones of the palette in a picture; the viewer has its own for a light and a dark page.
-var tones = map[string]color.RGBA{
-	"wood": {186, 140, 92, 255}, "light_wood": {222, 190, 148, 255}, "dark_wood": {112, 78, 54, 255}, "white": {240, 240, 238, 255},
-	"light_grey": {204, 206, 208, 255}, "grey": {150, 153, 156, 255}, "dark_grey": {84, 88, 92, 255}, "black": {42, 44, 46, 255},
-	"metal": {176, 182, 188, 255}, "fabric": {158, 150, 160, 255}, "dark_fabric": {82, 86, 104, 255}, "stone": {178, 172, 162, 255},
-	"brick": {170, 98, 78, 255}, "glass": {180, 212, 222, 255}, "green": {112, 150, 96, 255},
-}
-
 func objectViewCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (result, error) {
 	output := flags.String("o", "", "PNG file to write (default: <name>.png in the current directory)")
 	turn := flags.Float64("turn", 0, "walk around it: degrees to the right")
@@ -472,7 +464,7 @@ func objectViewCommand(a *app, flags *flag.FlagSet) func(context.Context, []stri
 			box = shape.Size
 			for _, p := range shape.Parts {
 				for _, s := range p.Solids {
-					faces = append(faces, picture.Prism(s.Bottom, s.Top, tones[p.Color])...)
+					faces = append(faces, picture.Prism(s.Bottom, s.Top, picture.Tones[p.Color])...)
 				}
 			}
 		}
@@ -585,9 +577,9 @@ func roomFaces(g *geometry.Geometry, object *geometry.Element, eye plane.P2, hei
 	}
 	for _, o := range g.Openings {
 		if o.Rooms[0] != nil && *o.Rooms[0] == id || o.Rooms[1] != nil && *o.Rooms[1] == id {
-			paint := tones["glass"]
+			paint := picture.Tones["glass"]
 			if o.Type != "core:window" {
-				paint = tones["light_grey"]
+				paint = picture.Tones["light_grey"]
 			}
 			for i, quad := range [2][4]geometry.Point3{o.QuadInside, o.QuadOutside} {
 				if o.Rooms[i] == nil || *o.Rooms[i] != id {
@@ -619,7 +611,7 @@ func roomFaces(g *geometry.Geometry, object *geometry.Element, eye plane.P2, hei
 			continue
 		}
 		for _, s := range e.Solids {
-			faces = append(faces, picture.Prism(s.Bottom, s.Top, tones["light_grey"])...)
+			faces = append(faces, picture.Prism(s.Bottom, s.Top, picture.Tones["light_grey"])...)
 		}
 		shape := g.Objects[e.Object]
 		if shape == nil {
@@ -628,7 +620,7 @@ func roomFaces(g *geometry.Geometry, object *geometry.Element, eye plane.P2, hei
 		solids := g.ObjectSolids(e)
 		for _, part := range shape.Parts {
 			for range part.Solids {
-				faces = append(faces, picture.Prism(solids[0].Bottom, solids[0].Top, tones[part.Color])...)
+				faces = append(faces, picture.Prism(solids[0].Bottom, solids[0].Top, picture.Tones[part.Color])...)
 				solids = solids[1:]
 			}
 		}

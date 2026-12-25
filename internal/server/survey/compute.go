@@ -75,6 +75,7 @@ type Result struct {
 	Preview   string // SVG
 	Summary   Summary
 	Answer    json.RawMessage // of a Tool; the other fields are empty when it only reads
+	Pictures  [][]byte        // PNG, of ToolArrange
 	Document  []byte          // of ToolSheet, ToolDraw, ToolCounted and ToolList
 }
 
@@ -101,6 +102,7 @@ type Tally struct {
 
 const (
 	maxDocument = 4 << 20 // of one file; sheets and drawings of whole buildings take some hundred kB
+	maxPicture  = 1 << 20 // of one of the Pictures; there are two at most
 	maxAnswer   = 1 << 20 // of one Answer
 	maxEscaped  = 2 << 20 // of an Answer whose special characters are written out for a page
 )
@@ -108,6 +110,9 @@ const (
 // fits refuses what would take the server much memory to pass on or to show. How large the building or the uploaded file
 // is says little about it: both can name the same text many times.
 func (r *Result) fits() error {
+	if len(r.Pictures) > 2 || slices.ContainsFunc(r.Pictures, func(p []byte) bool { return len(p) > maxPicture }) {
+		return fault.New(fault.Limit, "", "the picture is too large; leave it out with picture: none")
+	}
 	if len(r.Document) > maxDocument || len(r.Answer) > maxAnswer || len(template.HTMLEscapeString(string(r.Answer))) > maxEscaped {
 		return fault.New(fault.Limit, "", "the answer is too large; ask for a smaller part")
 	}

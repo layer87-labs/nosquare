@@ -65,6 +65,7 @@ const (
 	ToolSeen      = "found_page" // the same, with all a page needs
 	ToolFound     = "found"      // writes one
 	ToolRoom      = "room"       // makes one, see rooms.go
+	ToolArrange   = "arrange"    // tries furniture and stores nothing, see arrange.go
 )
 
 // Tool is one question or change.
@@ -131,6 +132,8 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 		return j.next(ctx, now)
 	case ToolRead:
 		return j.read(ctx, now)
+	case ToolArrange:
+		return j.tryArrangement(ctx, now)
 	case ToolAdd:
 		return j.addRows(ctx, now)
 	case ToolImport:
