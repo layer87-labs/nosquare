@@ -19,6 +19,8 @@ const (
 	InsideWall    = "inside_wall"
 	OnRoof        = "roof"
 	TopCeiling    = "top_ceiling"
+	CeilingBelow  = "ceiling_below" // in the heated room, under its ceiling
+	FloorOnTop    = "floor_on_top"  // in the heated room, on its floor
 	CellarCeiling = "cellar_ceiling"
 	NewWindows    = "windows"
 )
@@ -114,6 +116,14 @@ func (c *Compared) finish(lang string) {
 
 // fits says whether a measure can be put on a part. why is only there when it is meant for such parts but not for this one.
 func fits(m *building.Measure, p *Part, lang string) (ok bool, why string) {
+	if m.Rafters != nil && (p.Kind == Ceiling || p.Kind == Floor) {
+		switch {
+		case p.solid:
+			return false, i18n.T(lang, "No beams are recorded there, so nothing can go between them.")
+		case p.filled:
+			return false, i18n.T(lang, "Something lies between the beams already. Nothing more goes in there.")
+		}
+	}
 	switch m.Kind {
 	case OutsideWall:
 		switch {
@@ -134,6 +144,10 @@ func fits(m *building.Measure, p *Part, lang string) (ok bool, why string) {
 			return false, i18n.T(lang, "Nobody has said whether the room above is heated.")
 		}
 		return p.Kind == Ceiling, ""
+	case CeilingBelow:
+		return p.Kind == Ceiling, ""
+	case FloorOnTop:
+		return p.Kind == Floor, ""
 	case CellarCeiling:
 		if p.Kind == Floor && p.Other == Ground {
 			return false, i18n.T(lang, "It lies on the ground. Nobody can get below it.")
@@ -453,15 +467,46 @@ func (o *Outcome) changes(g *geometry.Geometry, on []*Part, lang string) {
 		} else {
 			add(i18n.T(lang, "Between the rafters nothing grows, as long as they are at least %s cm high.", grown))
 		}
-	case TopCeiling:
-		add(i18n.T(lang, "Above the ceiling the floor of the loft lies %s cm higher.", grown))
-	case CellarCeiling:
-		add(i18n.T(lang, "The rooms below get %s cm lower.", grown))
+	case TopCeiling, CeilingBelow, FloorOnTop, CellarCeiling:
+		if o.Rafters != nil {
+			add(i18n.T(lang, "Between the beams nothing grows, as long as they are at least %s cm high.", grown))
+			return
+		}
+		o.thicker(on, lang)
+		inside := o.Kind == CeilingBelow || o.Kind == FloorOnTop
+		switch o.Kind {
+		case TopCeiling:
+			add(i18n.T(lang, "Above the ceiling the floor of the loft lies %s cm higher.", grown))
+		case CeilingBelow:
+			add(i18n.T(lang, "The heated rooms get %s cm lower.", grown))
+		case FloorOnTop:
+			add(i18n.T(lang, "The floor lies %s cm higher, and the rooms get that much lower.", grown))
+			add(i18n.T(lang, "Doors, steps, window sills and radiators stay where they are. Below a door %s cm are missing then.", grown))
+		case CellarCeiling:
+			add(i18n.T(lang, "The rooms below get %s cm lower.", grown))
+		}
 		for _, r := range g.Rooms {
-			if r.ClearHeight.Min > 0 && slices.ContainsFunc(on, func(p *Part) bool { return p.Beside == r.ID }) {
+			if r.ClearHeight.Min > 0 && slices.ContainsFunc(on, func(p *Part) bool { return inside && p.Room == r.ID || !inside && p.Beside == r.ID }) {
 				add(i18n.T(lang, "%s: from %s to %s m", named(r.Named, r.ID, lang), Decimal(r.ClearHeight.Min/1000, 2, lang), Decimal((r.ClearHeight.Min-o.Thickness)/1000, 2, lang)))
 			}
 		}
+	}
+}
+
+// thicker says how floors and ceilings grow, as far as it is known how thick they are.
+func (o *Outcome) thicker(on []*Part, lang string) {
+	low, high := math.Inf(1), 0.0
+	for _, p := range on {
+		if p.thick == nil {
+			return
+		}
+		low, high = min(low, *p.thick), max(high, *p.thick)
+	}
+	cm := func(mm float64) string { return Decimal(mm/10, 0, lang) }
+	if cm(low) == cm(high) {
+		o.Changes = append(o.Changes, i18n.T(lang, "All layers together grow from %s to %s cm.", cm(high), cm(high+o.Thickness)))
+	} else {
+		o.Changes = append(o.Changes, i18n.T(lang, "All layers together grow from %s–%s to %s–%s cm.", cm(low), cm(high), cm(low+o.Thickness), cm(high+o.Thickness)))
 	}
 }
 
@@ -542,7 +587,11 @@ func MeasureText(kind, lang string) string {
 	case OnRoof:
 		return i18n.T(lang, "Insulate the roof")
 	case TopCeiling:
-		return i18n.T(lang, "Insulate the top ceiling")
+		return i18n.T(lang, "Insulate the top ceiling from above")
+	case CeilingBelow:
+		return i18n.T(lang, "Insulate the ceiling from below, in the room")
+	case FloorOnTop:
+		return i18n.T(lang, "Insulate on top of the floor, in the room")
 	case CellarCeiling:
 		return i18n.T(lang, "Insulate the cellar ceiling from below")
 	case NewWindows:
@@ -568,14 +617,24 @@ func dangers(kind, lang string) (list []string) {
 		add(i18n.T(lang, "Damp: have a specialist check whether air from the rooms can get into the insulation, and what keeps it out."))
 		add(i18n.T(lang, "Fire: ask the chimney sweep how far insulation has to stay away from chimneys and flue pipes, and what may be used next to them."))
 		add(i18n.T(lang, "Air in the roof: have it checked whether the roof needs air to move through it, and whether the insulation leaves room for that."))
+	case CeilingBelow:
+		add(i18n.T(lang, "Damp in the ceiling: have a specialist check whether what lies above the insulation gets colder and water settles there."))
+		add(i18n.T(lang, "Fire: ask the chimney sweep how far insulation has to stay away from chimneys and flue pipes, and what may be used next to them."))
+	case FloorOnTop:
+		add(i18n.T(lang, "Damp in the floor: have a specialist check whether water can come up from below, and whether what lies under the insulation gets colder and stays dry."))
+		add(i18n.T(lang, "Load: have it checked whether the insulation and what comes on top of it carry furniture, and whether the ceiling below carries both."))
 	case CellarCeiling:
 		add(i18n.T(lang, "Cold spots: ask how to deal with the places where the insulation stops at walls and pipes."))
 	case NewWindows:
 		add(i18n.T(lang, "Mould: have it checked whether the new windows are tighter than the old ones, whether the walls are then the coldest place, and how to air the rooms."))
 		add(i18n.T(lang, "Joints: ask how the gap between window and wall is made tight and insulated."))
 	}
+	if slices.Contains([]string{TopCeiling, CeilingBelow, FloorOnTop, CellarCeiling}, kind) {
+		add(i18n.T(lang, "Wooden beams: if there are any, have a specialist check whether they and their ends stay dry afterwards."))
+		add(i18n.T(lang, "Sound: have it checked whether steps and voices are heard more afterwards, if somebody lives above or below."))
+	}
 	add(i18n.T(lang, "Old materials: have it checked before work starts whether there are hazardous substances in what is taken out, drilled or covered."))
-	if kind != TopCeiling && kind != CellarCeiling {
+	if kind == OutsideWall || kind == InsideWall || kind == OnRoof || kind == NewWindows {
 		add(i18n.T(lang, "Listed building: ask the authority whether yours is one, and what is allowed then."))
 	}
 	add(i18n.T(lang, "This is not everything. Ask what else matters for your house."))
@@ -584,5 +643,5 @@ func dangers(kind, lang string) (list []string) {
 
 // Unchecked belongs beside the dangers.
 func Unchecked(lang string) string {
-	return i18n.T(lang, "Nosquare checks none of this: not damp, not fire protection, not building law, not whether the wall or the roof carries it. A professional has to.")
+	return i18n.T(lang, "Nosquare checks none of this: not damp, not sound, not fire protection, not building law, not whether the wall, the roof or the ceiling carries it. A professional has to.")
 }

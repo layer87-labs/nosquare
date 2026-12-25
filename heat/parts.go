@@ -37,6 +37,10 @@ type Part struct {
 	// Conductivity names the materials that are missing for a U-value from the layers.
 	Conductivity []string `json:"conductivity_missing,omitempty"`
 	air          bool     // a layer of air is recorded in it
+	// of floors and ceilings: solid has no beams according to its layers, filled has something between them. thick is that of
+	// everything together, in mm; nil when nobody knows.
+	solid, filled bool
+	thick         *float64
 	Why          string   `json:"-"` // there is none from the layers, NoFilling or NoAir
 	Loss
 	// Missing says what it takes to compute the loss: other, u_value, or the name of a temperature.
@@ -247,6 +251,7 @@ func (c *Surface) Skin(b *building.Building, g *geometry.Geometry, lang string) 
 	for i := range e.Parts {
 		e.Parts[i].U, e.Parts[i].Conductivity, e.Parts[i].Why = values.of(&e.Parts[i])
 		e.Parts[i].air = values.air(&e.Parts[i])
+		values.describe(&e.Parts[i])
 	}
 	if said.Temperatures == nil {
 		said.Temperatures = &building.Temperatures{}

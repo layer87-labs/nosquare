@@ -178,7 +178,7 @@ func TestMeasuresAreChecked(t *testing.T) {
 func TestWhatToHaveChecked(t *testing.T) {
 	for kind, wants := range map[string][]string{
 		InsideWall: {"wooden beams", "Tight layers", "Damp"}, OnRoof: {"chimneys and flue pipes", "Air in the roof", "Listed building"}, TopCeiling: {"chimneys and flue pipes"},
-		OutsideWall: {"Fire", "Boundary"}, CellarCeiling: {"pipes"}, NewWindows: {"Mould"},
+		OutsideWall: {"Fire", "Boundary"}, CellarCeiling: {"pipes", "Wooden beams", "Sound"}, CeilingBelow: {"Damp in the ceiling", "Sound"}, FloorOnTop: {"Damp in the floor", "Load", "Sound"}, NewWindows: {"Mould"},
 	} {
 		text := strings.Join(dangers(kind, "en"), "\n")
 		wants = append(wants, "hazardous substances", "This is not everything.")
