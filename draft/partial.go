@@ -92,7 +92,7 @@ func (d *drafter) leaveOutOf(storey *canon.Node, path []string, gone map[*canon.
 		gone[list.Items[n]] = true
 		if part == "rooms" {
 			d.unread[id] = true
-			if room := text(list.Items[n], "id"); room != "" {
+			if room := text(list.Items[n], "id"); room != "" && path[len(path)-1] != "id" {
 				d.unread["r-"+room] = true
 			} else {
 				d.nameless = true

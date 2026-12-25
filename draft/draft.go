@@ -94,6 +94,7 @@ type wall struct {
 	i, j    int
 	outside bool
 	span    [2]float64 // overlap, as shares of side i of a
+	gap     float64    // between the sides as drawn
 }
 
 // side returns the ring of the wall that belongs to a room, and its side.
@@ -369,6 +370,7 @@ func (d *drafter) build() error {
 			}
 		case len(s.Rooms) > 0:
 			d.storey(s, outlines["s-"+s.ID])
+			d.toldWalls("s-" + s.ID)
 		}
 	}
 	if err := d.Err(); err != nil || len(d.problems) > 0 {
@@ -501,7 +503,7 @@ func (d *drafter) findWalls(rings []*ring, outline *ring) []*wall {
 				if used[name] > 1 || p.outside {
 					id = name + "-" + strconv.Itoa(used[name])
 				}
-				found = append(found, &wall{id: id, kind: kind, a: p.a, b: p.b, i: i, j: j, outside: p.outside, span: span})
+				found = append(found, &wall{id: id, kind: kind, a: p.a, b: p.b, i: i, j: j, outside: p.outside, span: span, gap: gap})
 			}
 		}
 	}

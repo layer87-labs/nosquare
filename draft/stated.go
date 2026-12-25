@@ -4,11 +4,13 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 
 	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/internal/i18n"
+	"github.com/layer87-labs/nosquare/internal/plane"
 )
 
 // A sheet can say of single values that a person has stated them, because the drawing does not have them. They go into the
@@ -92,7 +94,7 @@ func (d *drafter) sayWho(row *canon.Node, c chain) {
 	case len(c.Values):
 		row.Set("source", canon.NewString("statement"))
 	default:
-		row.Set("note", canon.NewString(i18n.T(d.locale(), "stated by somebody, not read off the drawing: %s", strings.Join(told, ", "))))
+		row.Set("note", canon.NewString(d.toldNote(strings.Join(told, ", "))))
 	}
 }
 
@@ -103,12 +105,53 @@ func spellMark(m *string) string {
 	return *m
 }
 
-// toldThicknesses notes stated thicknesses that no layer keeps: with finished sizes a wall is as thick as the chains say.
-func (d *drafter) toldThicknesses() {
-	for i := range d.spec.Walls {
-		if k := &d.spec.Walls[i]; says(k.Stated, "thickness") && len(d.layers(k)) == 0 {
-			d.rows = append(d.rows, object("kind", "note", "source", "statement",
-				"note", i18n.T(d.locale(), "stated by somebody, not read off the drawing: %s", k.ID+" "+number(k.Thickness))))
+// toldWalls records the thickness of each wall that somebody has stated, for its kind or as a value of a chain between its
+// two sides. The corners of the rooms stay what they are: read off the drawing, when only the wall between them was said.
+func (d *drafter) toldWalls(storey string) {
+	for _, w := range d.walls[storey] {
+		said := w.kind.Thickness
+		if w.crossesStated() {
+			said = w.gap
+		} else if !says(w.kind.Stated, "thickness") {
+			continue
+		}
+		row := []any{"kind", "thickness", "wall", w.id, "at", w.a.points[w.i], "reference", "finished"}
+		skins := w.a.skin[w.i] + w.b.skin[w.j]
+		if skins != 0 { // what was said is the masonry
+			row = append(row, "note", d.toldNote(w.kind.ID+" "+number(said)))
+		}
+		d.value(true, append(row, "value", plane.R1(said+skins))...)
+	}
+}
+
+// crossesStated reports whether a stated value lies between the two sides of a wall.
+func (w *wall) crossesStated() bool {
+	a, b := w.a.side(w.i)
+	for axis := range axes {
+		if math.Abs(b[1-axis]-a[1-axis]) < 1 {
+			continue // the wall runs along this axis
+		}
+		if w.a.ways[w.i][axis] != w.b.ways[w.j][axis] {
+			return true
 		}
 	}
+	return false
+}
+
+// toldThicknesses notes stated thicknesses that neither a wall nor a layer keeps.
+func (d *drafter) toldThicknesses() {
+	for i := range d.spec.Walls {
+		k := &d.spec.Walls[i]
+		used := false
+		for _, walls := range d.walls {
+			used = used || slices.ContainsFunc(walls, func(w *wall) bool { return w.kind == k })
+		}
+		if says(k.Stated, "thickness") && !used && len(d.layers(k)) == 0 {
+			d.rows = append(d.rows, object("kind", "note", "source", "statement", "note", d.toldNote(k.ID+" "+number(k.Thickness))))
+		}
+	}
+}
+
+func (d *drafter) toldNote(what string) string {
+	return i18n.T(d.locale(), "stated by somebody, not read off the drawing: %s", what)
 }

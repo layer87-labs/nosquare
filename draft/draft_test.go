@@ -281,6 +281,22 @@ func TestMistakesAreNamedTogether(t *testing.T) {
 			[]string{"box: [C, M, D, N]", "box: [C, K, D, N]", garden, "span: [F1, X9]", hall, "type: door, room: living, to: nowhere"},
 			[]string{"overlap", "X9 is no mark of a chain", "r-nowhere is no room of this storey"},
 		},
+		"a room with a wrong id": {
+			[]string{"id: living, name:", "id: Living, name:"},
+			[]string{"/id"},
+		},
+		"a number beyond all counting": {
+			[]string{"total: 7775", "total: 7775, stated: [99999999999999999999]"},
+			[]string{"/chains/0/stated/0: maximum"},
+		},
+		"an opening listed twice": {
+			[]string{"{id: stair-window,", "{id: garden,"},
+			[]string{"plan (op-garden): an opening is listed twice"},
+		},
+		"a storey listed twice": {
+			[]string{"  - id: upper", "  - id: ground"},
+			[]string{"plan (s-ground): a storey is listed twice"},
+		},
 		"nothing left to go on with": {[]string{"draft: 1", "draft: 2", garden, "span: [F1, X9]"}, []string{"plan: /draft: value must be 1"}},
 	} {
 		store := house(t)
@@ -355,8 +371,89 @@ func TestStatedValues(t *testing.T) {
 	finished := house(t)
 	apply(t, finished, sheet(t, "sizes: raw\nplaster: 15\n", "", "thickness: 115,", "thickness: 115, stated: [thickness],", chain, "[300, 4000, 175, 3000, 300], stated: [1, 2, 3, 4, 5]}"), false)
 	rows := content(t, finished)["observations/drawing-a-101-a.jsonl"]
-	if !strings.Contains(rows, "not read off the drawing: partition 115") || !strings.Contains(rows, `"source": "statement", "kind": "chain", "axis": "x"`) {
+	if strings.Contains(rows, "partition 115") || !strings.Contains(rows, `"source": "statement", "kind": "thickness", "wall": "w-hall-stairs", "at": "p-hall-3", "reference": "finished", "value": 115`) || !strings.Contains(rows, `"source": "statement", "kind": "chain", "axis": "x"`) {
 		t.Error(rows)
+	}
+}
+
+// A thickness that somebody has stated makes the wall one that was told, wherever it was said, and nothing else.
+func TestStatedWallThickness(t *testing.T) {
+	const x, y = "[300, 4000, 175, 3000, 300], total: 7775", "[300, 2500, 115, 2385, 300], total: 5600"
+	finished := []string{"sizes: raw\nplaster: 15\n", ""}
+	kind := []string{"thickness: 115,", "thickness: 115, stated: [thickness],"}
+	for name, test := range map[string]struct {
+		change []string
+		told   []string // of the inner walls
+		wall   string   // the one whose thickness was stated
+		value  float64
+		rooms  []string // whose size holds the stated value
+	}{
+		"nothing":                       {},
+		"in a chain":                    {[]string{x, x + ", stated: [3]"}, []string{"w-attic-landing", "w-living-hall", "w-living-stairs"}, "w-living-hall", 205, nil},
+		"in a chain, finished sizes":    {append([]string{x, x + ", stated: [3]"}, finished...), []string{"w-attic-landing", "w-living-hall", "w-living-stairs"}, "w-living-hall", 175, nil},
+		"in the other direction":        {[]string{y, y + ", stated: [3]"}, []string{"w-attic-landing", "w-hall-stairs", "w-living-hall", "w-living-stairs"}, "w-hall-stairs", 145, []string{"r-attic", "r-landing", "r-living"}},
+		"of the kind":                   {kind, []string{"w-hall-stairs"}, "w-hall-stairs", 145, nil},
+		"of the kind, finished sizes":   {append(finished, kind...), []string{"w-hall-stairs"}, "w-hall-stairs", 115, nil},
+		"of the kind and in the chain":  {append([]string{y, y + ", stated: [3]"}, kind...), []string{"w-attic-landing", "w-hall-stairs", "w-living-hall", "w-living-stairs"}, "w-hall-stairs", 145, []string{"r-attic", "r-landing", "r-living"}},
+		"the room beside it, not walls": {[]string{x, x + ", stated: [4]"}, []string{"w-attic-landing", "w-hall-stairs", "w-living-hall", "w-living-stairs"}, "", 0, []string{"r-hall", "r-landing", "r-stairs"}},
+	} {
+		store := house(t)
+		apply(t, store, sheet(t, test.change...), false)
+		g := derived(t, store)
+		for _, w := range g.Walls {
+			if strings.Contains(w.ID, "-out-") {
+				continue
+			}
+			is := w.Thickness
+			if told := is.Provenance == "assumed"; told != slices.Contains(test.told, w.ID) {
+				t.Errorf("%s: %s is %s", name, w.ID, is.Provenance)
+			} else if w.ID == test.wall && (is.Mean != test.value || is.Sigma < 20) {
+				t.Errorf("%s: %s is %v ± %v, want %v ± 20", name, w.ID, is.Mean, is.Sigma, test.value)
+			}
+		}
+		for _, r := range g.Rooms {
+			if told := r.Area.Provenance == "assumed"; told != slices.Contains(test.rooms, r.ID) {
+				t.Errorf("%s: %s is %s", name, r.ID, r.Area.Provenance)
+			}
+		}
+	}
+}
+
+// Every value that depends on a stated one is told, also over another chain, and its neighbours are not.
+func TestWhatDependsOnStatedValues(t *testing.T) {
+	const windows = "[300, 1500, 1200, 3500, 1275]"
+	for name, test := range map[string]struct {
+		change     []string
+		told, plan []string
+	}{
+		"width of an opening": {[]string{windows, windows + ", stated: [2]"},
+			[]string{"coordinate p-garden-j2"}, []string{"coordinate p-living-1", "coordinate p-ground-x1", "coordinate p-stair-window-j1"}},
+		"distance of an opening from the corner, by a mark of another chain": {[]string{"[W, F1, F2, null, null, E], values: [300, 1500, 1200, 3500, 1275]", "[F1, F2, B], values: [1200, 1300], stated: [2]"},
+			[]string{"coordinate p-garden-j1"}, []string{"coordinate p-living-1", "coordinate p-hall-1"}},
+		"both ends behind the same stated value": {[]string{"[300, 4000, 175, 3000, 300], total: 7775", "[300, 4000, 175, 3000, 300], total: 7775, stated: [1]"},
+			[]string{"coordinate p-ground-x1"}, []string{"coordinate p-living-1", "coordinate p-hall-1", "coordinate p-stair-window-j1"}},
+		"clear height of one room": {[]string{`name: "Hall",`, `name: "Hall", clear_height: 2500, stated: [clear_height],`},
+			[]string{"clear_height p-hall-1"}, []string{"clear_height p-living-1", "clear_height p-stairs-1"}},
+		"height of an opening": {[]string{"height: 2300, sill: 180}", "height: 2300, sill: 180, stated: [height]}"},
+			[]string{"dimension op-garden height"}, []string{"dimension op-garden sill_height", "dimension op-hall-door height"}},
+	} {
+		store := house(t)
+		apply(t, store, sheet(t, test.change...), false)
+		b, err := building.Load(ctx, store, building.Limits{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		source := map[string]string{}
+		for _, o := range b.Rows() {
+			source[strings.TrimSpace(string(o.Kind)+" "+o.At+o.Target.ID+" "+o.Param)] = o.Source
+		}
+		for want, keys := range map[string][]string{"statement": test.told, "plan": test.plan} {
+			for _, key := range keys {
+				if source[key] != want {
+					t.Errorf("%s: %s has %q, want %q", name, key, source[key], want)
+				}
+			}
+		}
 	}
 }
 
