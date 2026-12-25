@@ -1,6 +1,7 @@
 package draft_test
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"strings"
@@ -39,40 +40,71 @@ storeys:
 `, revision, issued, sigma, outer, wall, outer+1, wall)
 }
 
-// A drawing does not pull a measured thickness away, and the result says truthfully where it comes from.
-func TestAMeasuredThicknessStaysWhenALaterPlanShowsAnother(t *testing.T) {
-	tape := func(wall, at string, value int) string {
-		return fmt.Sprintf(`"kind": "thickness", "source": "survey", "wall": %q, "at": %q, "value": %d, "sigma": 3, "reference": "finished"`, wall, at, value)
+const innerWall, westWall = "w-living-kitchen", "w-living-out-3"
+
+func across(wall, at string, value, sigma float64, source string) string {
+	return fmt.Sprintf(`"kind": "thickness", "source": %q, "wall": %q, "at": %q, "value": %g, "sigma": %g, "reference": "finished"`, source, wall, at, value, sigma)
+}
+
+func tape(at string, value float64) string { return across(innerWall, at, value, 3, "survey") }
+
+func length(from, to string, value float64) string {
+	return fmt.Sprintf(`"kind": "distance", "source": "survey", "from": %q, "to": %q, "value": %.1f, "sigma": 3`, from, to, value)
+}
+
+// detail is a later drawing that shows one corner of the kitchen elsewhere: the wall is thinner at that end.
+func detail(x float64) string {
+	return fmt.Sprintf(`"kind": "coordinate", "source": "plan", "at": "p-kitchen-4", "value": [%g, 4300], "sigma": 10, "drawing": "A-102", "revision": "a", "issued": "2026-07-02"`, x)
+}
+
+// measuredRooms are all sides and one or two diagonals of both rooms, the lower ends of the rooms shorter by some mm.
+func measuredRooms(shorter float64) []string {
+	living, kitchen := 4000-shorter, 3000-shorter
+	return []string{
+		length("p-living-1", "p-living-2", living), length("p-living-4", "p-living-3", 4000), length("p-living-1", "p-living-4", 4000),
+		length("p-living-1", "p-living-3", math.Hypot(4000, 4000)), length("p-living-2", "p-living-4", math.Hypot(living, 4000)),
+		length("p-kitchen-1", "p-kitchen-2", kitchen), length("p-kitchen-4", "p-kitchen-3", 3000), length("p-kitchen-2", "p-kitchen-3", 4000),
+		length("p-kitchen-1", "p-kitchen-3", math.Hypot(kitchen, 4000)), length("p-kitchen-2", "p-kitchen-4", math.Hypot(3000, 4000)),
 	}
-	const inner, west = "w-living-kitchen", "w-living-out-3"
+}
+
+// A wall is called measured only when measurements support its thickness at both ends. Its shape is not touched.
+func TestAWallMeasuredAtOneEndOnlyIsNotCalledMeasured(t *testing.T) {
+	const drawn115, told115 = "at the other only the drawing says something: 115 mm", "for the other somebody only stated 115 mm"
 	for name, c := range map[string]struct {
-		wall          string
-		later, outer  int // what revision b shows
+		wall          string // the inner one when empty
+		drawn, west   int
 		sigma         int // of the drawing
 		rows          []string
-		low, high     float64 // of the mean
-		even          float64 // how much the wall may differ along its length
+		low, high     float64 // the ends of the wall
 		source        string
-		found         string
 		atLeast, most float64 // sigma
+		found         string
 	}{
-		"at one corner":              {inner, 115, 300, 10, []string{tape(inner, "p-living-2", 235)}, 232, 236, 3, "survey", "measured 235 mm thick, the drawing shows 115 mm", 0, 5},
-		"at the other corner":        {inner, 115, 300, 10, []string{tape(inner, "p-living-3", 235)}, 232, 236, 3, "survey", "235 mm thick, the drawing shows 115 mm", 0, 5},
-		"from the other room":        {inner, 115, 300, 10, []string{tape(inner, "p-kitchen-1", 235)}, 232, 236, 3, "survey", "235 mm thick, the drawing shows 115 mm", 0, 5},
-		"both corners of one end":    {inner, 115, 300, 10, []string{tape(inner, "p-kitchen-1", 235), tape(inner, "p-living-2", 236)}, 232, 237, 3, "survey", "236 mm thick, the drawing shows 115 mm", 0, 5},
-		"at both ends":               {inner, 115, 300, 10, []string{tape(inner, "p-living-2", 235), tape(inner, "p-living-3", 233)}, 231, 236, 4, "survey", "235 mm thick, the drawing shows 115 mm", 0, 5},
-		"in the door":                {inner, 115, 300, 10, []string{tape(inner, "p-door-j1", 235)}, 230, 237, 6, "survey", "235 mm thick, the drawing shows 115 mm", 0, 6},
-		"on both sides of the door":  {inner, 115, 300, 10, []string{tape(inner, "p-door-j1", 235), tape(inner, "p-door-j2", 235)}, 230, 237, 6, "survey", "235 mm thick, the drawing shows 115 mm", 0, 15},
-		"a rough drawing":            {inner, 115, 300, 50, []string{tape(inner, "p-living-2", 235)}, 232, 236, 3, "survey", "235 mm thick, the drawing shows 115 mm", 0, 5},
-		"a very exact drawing":       {inner, 115, 300, 2, []string{tape(inner, "p-living-2", 235)}, 225, 236, 8, "survey", "235 mm thick, the drawing shows 115 mm", 0, 10},
-		"thicker in the later plan":  {inner, 365, 300, 10, []string{tape(inner, "p-living-2", 235)}, 234, 238, 3, "survey", "235 mm thick, the drawing shows 365 mm", 0, 5},
-		"an outside wall":            {west, 240, 365, 10, []string{tape(west, "p-living-1", 300)}, 299, 305, 4, "survey", "300 mm thick, the drawing shows 365 mm", 0, 5},
-		"the plan agrees":            {inner, 240, 300, 10, []string{tape(inner, "p-living-2", 235)}, 237.8, 238, 6, "survey", "", 3.5, 3.7},
-		"measured across at the end": {inner, 115, 300, 10, []string{tape(inner, "p-living-2", 235), `"kind": "distance", "source": "survey", "from": "p-living-3", "to": "p-kitchen-4", "value": 115, "sigma": 3`}, 170, 185, 125, "", "235 mm thick, the drawing shows 115 mm", 50, 70},
+		"at one corner":             {"", 115, 300, 10, []string{tape("p-living-2", 235)}, 113.8, 234.6, "plan", 55, 65, drawn115},
+		"at the other corner":       {"", 115, 300, 10, []string{tape("p-living-3", 235)}, 113.8, 234.6, "plan", 55, 65, drawn115},
+		"from the other room":       {"", 115, 300, 10, []string{tape("p-kitchen-1", 235)}, 113.8, 234.5, "plan", 55, 65, drawn115},
+		"in the door":               {"", 115, 300, 10, []string{tape("p-door-j1", 235)}, 117.7, 304.4, "plan", 23, 26, drawn115},
+		"a rough drawing":           {"", 115, 300, 50, []string{tape("p-living-2", 235)}, 99.3, 234.6, "plan", 60, 75, drawn115},
+		"twice at one end":          {"", 115, 300, 10, []string{tape("p-living-2", 235), length("p-living-2", "p-kitchen-1", 235)}, 113.8, 234.8, "plan", 55, 65, drawn115},
+		"square rooms do not help":  {"", 115, 300, 10, append(measuredRooms(0), tape("p-living-2", 235)), 137, 233.8, "plan", 45, 60, drawn115},
+		"an outside wall":           {westWall, 240, 365, 10, []string{across(westWall, "p-living-1", 300, 3, "survey")}, 301.1, 363.5, "plan", 28, 40, "says something: 365 mm"},
+		"stated at the other end":   {"", 115, 300, 10, []string{tape("p-living-2", 235), across(innerWall, "p-living-3", 115, 20, "statement")}, 114.2, 234.6, "assumed", 55, 65, told115},
+		"at both ends":              {"", 115, 300, 10, []string{tape("p-living-2", 235), tape("p-living-3", 233)}, 232.5, 234.5, "survey", 1, 5, ""},
+		"on both sides of the door": {"", 115, 300, 10, []string{tape("p-door-j1", 235), tape("p-door-j2", 235)}, 233.5, 235, "survey", 1, 5, ""},
+		"thin at the other end":     {"", 115, 300, 10, []string{tape("p-living-2", 235), tape("p-living-3", 115)}, 115, 234.6, "survey", 1, 5, ""},
+		"thin by a distance":        {"", 115, 300, 10, []string{tape("p-living-2", 235), length("p-living-3", "p-kitchen-4", 115)}, 115, 234.6, "survey", 1, 5, ""},
+		"thin by a diagonal":        {"", 115, 300, 10, []string{tape("p-living-2", 235), length("p-living-1", "p-kitchen-4", math.Hypot(4115, 4000))}, 113.8, 234.6, "survey", 1, 5, ""},
+		"thin by both rooms":        {"", 115, 300, 10, append(measuredRooms(60), tape("p-living-2", 235)), 107.2, 233.1, "survey", 1, 6, ""},
+		"thin as it is drawn":       {"", 235, 300, 10, []string{tape("p-living-2", 235), detail(4415)}, 115, 235.1, "survey", 1, 5, ""},
+		"thin as drawn and stated":  {"", 235, 300, 10, []string{tape("p-living-2", 235), detail(4415), across(innerWall, "p-living-3", 115, 20, "statement")}, 115, 235.1, "survey", 1, 5, ""},
+		"the drawing agrees":        {"", 240, 300, 10, []string{tape("p-living-2", 235)}, 235.2, 240.6, "survey", 3, 4, ""},
+		"read off a photo":          {"", 115, 300, 10, []string{across(innerWall, "p-living-2", 160, 50, "photo")}, 114.6, 117.9, "survey", 5, 6, ""},
+		"a slip and the right one":  {"", 240, 300, 10, []string{tape("p-living-2", 2350), tape("p-living-2", 235)}, 235.3, 240.6, "survey", 3, 4, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			store := house(t)
-			apply(t, store, twoRooms("a", "2026-03-02", 240, 300, c.sigma), false)
+			apply(t, store, twoRooms("a", "2026-03-02", c.drawn, c.west, c.sigma), false)
 			var rows strings.Builder
 			for i, r := range c.rows {
 				fmt.Fprintf(&rows, "{\"id\": \"o-tape-%d\", %s}\n", i+1, r)
@@ -80,74 +112,38 @@ func TestAMeasuredThicknessStaysWhenALaterPlanShowsAnother(t *testing.T) {
 			if err := store.Write(ctx, "observations/tape.jsonl", []byte(rows.String())); err != nil {
 				t.Fatal(err)
 			}
-			apply(t, store, twoRooms("b", "2026-06-02", c.later, c.outer, c.sigma), false)
-			wall, found := thickness(t, store, c.wall)
+			wall, found := thickness(t, store, cmp.Or(c.wall, innerWall))
 			w := wall.Thickness
-			if w.Mean < c.low || w.Mean > c.high || w.Max-w.Min > c.even || w.Sigma < c.atLeast || w.Sigma > c.most {
-				t.Errorf("%+v", w)
+			if math.Abs(w.Min-c.low) > 1 || math.Abs(w.Max-c.high) > 1 {
+				t.Errorf("the wall itself has changed: %+v", w)
 			}
-			if c.source != "" && string(w.Provenance) != c.source {
-				t.Errorf("called %s", w.Provenance)
+			if string(w.Provenance) != c.source || w.Sigma < c.atLeast || w.Sigma > c.most {
+				t.Errorf("%+v", w)
 			}
 			if (found == "") != (c.found == "") || !strings.Contains(found, c.found) {
 				t.Errorf("finding %q, want %q", found, c.found)
 			}
-			if math.IsNaN(w.Sigma) {
-				t.Error("no uncertainty")
-			}
 		})
 	}
 }
 
-// Measured counts more than drawn, and drawn more than stated, whichever came first.
-func TestMeasuredBeforeDrawnBeforeStated(t *testing.T) {
-	const wall = "w-living-kitchen"
-	stated := func(revision, issued string, thick int) []byte {
-		return []byte(strings.Replace(string(twoRooms(revision, issued, thick, 300, 10)), "3000, 300]}", "3000, 300], stated: [3]}", 1))
-	}
-	for name, at := range map[string]string{"at the corner that was told": "p-living-2", "at the other end": "p-living-3", "from the other room": "p-kitchen-1", "in the door": "p-door-j1"} {
-		t.Run(name, func(t *testing.T) {
-			store := house(t)
-			tape := fmt.Sprintf(`{"id": "o-tape-1", "kind": "thickness", "source": "survey", "wall": %q, "at": %q, "value": 235, "sigma": 3, "reference": "finished"}`+"\n", wall, at)
-			expect := func(step string, low, high float64, source, finding string) {
-				t.Helper()
-				w, found := thickness(t, store, wall)
-				if x := w.Thickness; x.Min < low || x.Max > high || string(x.Provenance) != source || !strings.Contains(found, finding) || (found == "") != (finding == "") {
-					t.Errorf("%s: %+v, finding %q", step, x, found)
-				}
-			}
-			apply(t, store, stated("a", "2026-03-02", 115), false)
-			expect("told", 114, 116, "assumed", "")
-			if err := store.Write(ctx, "observations/tape.jsonl", []byte(tape)); err != nil {
-				t.Fatal(err)
-			}
-			expect("measured", 228, 240, "survey", "somebody had stated 115 mm")
-			apply(t, store, twoRooms("b", "2026-06-02", 365, 300, 10), false)
-			expect("measured and drawn", 230, 242, "survey", "the drawing shows 365 mm")
-			if err := store.Write(ctx, "observations/tape.jsonl", nil); err != nil {
-				t.Fatal(err)
-			}
-			expect("drawn", 364, 366, "plan", "")
-		})
-	}
-}
-
-// Where the drawing shows a wall that gets thinner and the tape agrees with it, nothing is made even.
-func TestAWallDrawnThinnerAtOneEndStaysSo(t *testing.T) {
+// The example of the issue: drawn, measured, and drawn again otherwise.
+func TestALaterPlanContradictsAMeasuredThickness(t *testing.T) {
 	store := house(t)
 	apply(t, store, twoRooms("a", "2026-03-02", 240, 300, 10), false)
-	const corner = `{"id": "o-detail-1", "kind": "coordinate", "source": "plan", "at": "p-kitchen-4", "value": [4640, 4300], "sigma": 10, "drawing": "A-102", "revision": "a", "issued": "2026-04-02"}` + "\n"
-	if err := store.Write(ctx, "observations/detail.jsonl", []byte(corner)); err != nil {
+	if err := store.Write(ctx, "observations/tape.jsonl", []byte("{\"id\": \"o-tape-1\", "+tape("p-living-2", 235)+"}\n")); err != nil {
 		t.Fatal(err)
 	}
-	before, _ := thickness(t, store, "w-living-kitchen")
-	row := `{"id": "o-tape-1", "kind": "thickness", "source": "survey", "wall": "w-living-kitchen", "at": "p-living-2", "value": 240, "sigma": 3, "reference": "finished"}` + "\n"
-	if err := store.Write(ctx, "observations/tape.jsonl", []byte(row)); err != nil {
-		t.Fatal(err)
+	if w, found := thickness(t, store, innerWall); w.Thickness.Provenance != "survey" || w.Thickness.Sigma > 5 || found != "" {
+		t.Errorf("before: %+v, %q", w.Thickness, found)
 	}
-	after, found := thickness(t, store, "w-living-kitchen")
-	if found != "" || math.Abs(before.Thickness.Max-before.Thickness.Min-100) > 1 || math.Abs(after.Thickness.Max-after.Thickness.Min-100) > 1 {
-		t.Errorf("before %+v, after %+v, finding %q", before.Thickness, after.Thickness, found)
+	apply(t, store, twoRooms("b", "2026-06-02", 115, 300, 10), false)
+	w, found := thickness(t, store, innerWall)
+	if w.Thickness.Provenance != "plan" || w.Thickness.Sigma < 55 {
+		t.Errorf("after: %+v", w.Thickness)
+	}
+	if want := "was measured 235 mm thick at one place, at the other only the drawing says something: 115 mm. Measure there too"; found != want {
+		t.Errorf("finding %q", found)
 	}
 }
 

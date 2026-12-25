@@ -47,16 +47,7 @@ func (m *model) planProblem() (*solve.Problem, []Skipped) {
 		problem.Doors = append(problem.Doors, d)
 	}
 	edges := opposite(located(doors, placed))
-	conflicts, beaten := m.thicknessConflicts(), map[string]bool{}
-	for _, c := range conflicts {
-		for _, id := range c.beaten {
-			beaten[id] = true
-		}
-	}
 	for _, o := range m.b.Observations {
-		if beaten[o.ID] {
-			continue // the thickness was measured
-		}
 		e, problemFound := m.planEquation(o, edges)
 		if problemFound != nil {
 			skipped = append(skipped, *problemFound)
@@ -64,7 +55,7 @@ func (m *model) planProblem() (*solve.Problem, []Skipped) {
 			problem.Equations = append(problem.Equations, *e)
 		}
 	}
-	problem.Equations = append(problem.Equations, m.defaults(problem.Equations, doors, placed, conflicts)...)
+	problem.Equations = append(problem.Equations, m.defaults(problem.Equations, doors, placed)...)
 	return problem, skipped
 }
 
@@ -133,11 +124,13 @@ func (m *model) thicknessEquation(
 	o *observation.Observation, e *solve.Equation, edges map[string][2]string,
 ) (*solve.Equation, *Skipped) {
 	wall := m.b.Wall(o.Wall)
-	value, sigma, ok := m.plastered(wall, o)
-	if !ok {
-		return nil, &Skipped{o.ID, "reference_not_convertible", []string{wall.ID}}
+	if o.Reference == "structural" {
+		plaster, ok := m.plaster(wall, bothSides)
+		if !ok {
+			return nil, &Skipped{o.ID, "reference_not_convertible", []string{wall.ID}}
+		}
+		e.Value[0], e.Sigma = e.Value[0]+plaster.value, math.Hypot(e.Sigma, plaster.sigma)
 	}
-	e.Value[0], e.Sigma = value, sigma
 	points, sign := m.across(wall, o.At, edges)
 	if sign == 0 {
 		return nil, &Skipped{o.ID, "point_not_on_wall", append([]string{wall.ID}, points...)}

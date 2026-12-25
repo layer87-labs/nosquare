@@ -190,9 +190,7 @@ func (m *model) across(wall *building.Wall, at string, opposite map[string][2]st
 }
 
 // defaults fill the gaps that the equations leave.
-func (m *model) defaults(
-	equations []solve.Equation, doors []door, placed map[string]bool, conflicts []ThicknessConflict,
-) []solve.Equation {
+func (m *model) defaults(equations []solve.Equation, doors []door, placed map[string]bool) []solve.Equation {
 	drawn, measured := map[string]bool{}, map[pair]bool{}
 	for _, e := range equations {
 		switch e.Kind {
@@ -234,7 +232,6 @@ func (m *model) defaults(
 		}
 	})
 	m.usualThicknesses(drawn, add)
-	m.sameAlong(conflicts, add)
 	for _, d := range doors {
 		p, q, r, s := d[0], d[1], d[2], d[3]
 		if !placed[p] && !placed[q] && !placed[r] && !placed[s] || measured[d.near()] || measured[d.far()] ||

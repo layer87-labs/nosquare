@@ -1521,5 +1521,5 @@
 "%s: %d panels instead of %d": "%s: %d Module statt %d"
 "field %d": "Feld %d"
 "no panels, because the building has more than the program can lay": "keine Module, weil das Gebäude mehr hat, als das Programm legen kann"
-"was measured %s mm thick, the drawing shows %s mm; the measured value counts": "wurde mit %s mm Dicke gemessen, der Plan zeigt %s mm; es zählt der gemessene Wert"
-"was measured %s mm thick, somebody had stated %s mm; the measured value counts": "wurde mit %s mm Dicke gemessen, genannt waren %s mm; es zählt der gemessene Wert"
+"was measured %s mm thick at one place, at the other only the drawing says something: %s mm. Measure there too": "wurde an einer Stelle mit %s mm gemessen, für die andere gibt es nur den Plan: %s mm. Miss dort auch"
+"was measured %s mm thick at one place, for the other somebody only stated %s mm. Measure there too": "wurde an einer Stelle mit %s mm gemessen, für die andere wurden nur %s mm genannt. Miss dort auch"
