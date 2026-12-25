@@ -232,6 +232,7 @@ func (m *model) defaults(equations []solve.Equation, doors []door, placed map[st
 		}
 	})
 	m.usualThicknesses(drawn, add)
+	m.sameAlong(add)
 	for _, d := range doors {
 		p, q, r, s := d[0], d[1], d[2], d[3]
 		if !placed[p] && !placed[q] && !placed[r] && !placed[s] || measured[d.near()] || measured[d.far()] ||

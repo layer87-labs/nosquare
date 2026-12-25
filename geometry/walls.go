@@ -542,9 +542,12 @@ func (w *work) wallThickness(shape *wallShape) WallThickness {
 		}
 	}
 	ends := slices.Concat(shape.wall.Faces[0].Edge, shape.wall.Faces[1].Edge)
-	provenance := w.weakest(ends...)
+	provenance, off := w.weakest(ends...), 0.0
 	if len(measured) > 0 {
-		provenance = observation.Dominant(measured)
+		// what others have pulled away from every measured value is not a measured one, and at least so uncertain
+		if off = w.offMeasured(shape.wall, mean); off <= strays {
+			provenance, off = observation.Dominant(measured), 0
+		}
 	}
 	// propagated from the four ends of the faces to the middle of the wall
 	normal := plane.Left(shape.u)
@@ -561,7 +564,7 @@ func (w *work) wallThickness(shape *wallShape) WallThickness {
 	}
 	return WallThickness{
 		Min: r1(slices.Min(values)), Max: r1(slices.Max(values)), Mean: r1(mean),
-		Sigma: r1(w.plan.Propagate(ends, gradient)), Provenance: provenance, Determined: w.determined(ends...),
+		Sigma: r1(math.Hypot(w.plan.Propagate(ends, gradient), off)), Provenance: provenance, Determined: w.determined(ends...),
 	}
 }
 

@@ -58,6 +58,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Where water runs, how steep something may be and whether a wall or bank holds is not calculated, and the drawings say so.
 - A height or depth of more than 1 km is refused when a building is read.
 - Fixed: a height measured on the boundary between two of its corners was ignored.
+- Fixed: a wall thickness measured on site was averaged with a later floor plan that shows another one, and the result was still called measured. The wall now keeps the measured thickness, and `check` names the wall with both values. Buildings whose measurements and drawings agree stay as they are.
 
 ## 0.8.0 — 2026-12-24
 

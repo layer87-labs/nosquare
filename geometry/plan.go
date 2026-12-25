@@ -124,13 +124,11 @@ func (m *model) thicknessEquation(
 	o *observation.Observation, e *solve.Equation, edges map[string][2]string,
 ) (*solve.Equation, *Skipped) {
 	wall := m.b.Wall(o.Wall)
-	if o.Reference == "structural" {
-		plaster, ok := m.plaster(wall, bothSides)
-		if !ok {
-			return nil, &Skipped{o.ID, "reference_not_convertible", []string{wall.ID}}
-		}
-		e.Value[0], e.Sigma = e.Value[0]+plaster.value, math.Hypot(e.Sigma, plaster.sigma)
+	value, sigma, ok := m.plastered(wall, o)
+	if !ok {
+		return nil, &Skipped{o.ID, "reference_not_convertible", []string{wall.ID}}
 	}
+	e.Value[0], e.Sigma = value, sigma
 	points, sign := m.across(wall, o.At, edges)
 	if sign == 0 {
 		return nil, &Skipped{o.ID, "point_not_on_wall", append([]string{wall.ID}, points...)}
