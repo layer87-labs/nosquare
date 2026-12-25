@@ -2,6 +2,31 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## Unreleased
+
+- There is no migration. A building with layers between the beams of a floor or ceiling, or with one of the new kinds of planned insulation, does not work with 0.12 any more. See [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback) before you go back.
+
+### Features
+
+- The page "Floors and ceilings" lists the rooms. For each floor and ceiling you enter what it is made of: kind of layer, material, thickness and where the value comes from, for beams also what lies between them. The same layers can be entered for other rooms of the storey in one step; a value measured in one room counts as told in the others. Planned layers are not shown there and stay as they are.
+- The heat loss computes the U-value of a floor or ceiling from its layers, as for walls and roofs. The ceiling of the room below and the floor of the room above count together. There is no U-value, and the page says why, when the slab or the beams are missing or entered on both sides, when there is air between, when nobody has said how well a material insulates, or when the layers do not add up to the known thickness. The value is an estimate; have it checked by a professional before you act on it.
+- Insulation can be tried in the heat loss below a ceiling, on top of a floor and between the beams, besides the ways there were before. The answer shows before and after, what gets thicker, which rooms get lower and what a professional has to check. Nosquare looks at neither damp nor sound nor load.
+- AI clients read the layers with `read_model part=floor_layers` and enter them with the operation `floor_layers` of `edit_model`. The guide has a chapter about it, `floors`.
+- AI clients get the names of materials in the layers of roofs, floors and ceilings twice: in the language of the person and as the model has them. Both are accepted, also when `write_heat` records how well a material insulates. `heat_loss` names the materials for which that is missing.
+- In the building format, `joists` in a floor or ceiling can say what lies between them (`between`), with `width` and `spacing`. `geometry.json` has version 1.9 when one of the three is there, otherwise it stays as it was.
+
+### Fixes
+
+- An AI client that asks several things about a large building at once gets its answers much faster. Until now the server opened the building again for every question, and some calls were refused as busy. Questions that wait for the same version are now answered together. The answers are the same as before.
+- When one of several measurements is wrong, nosquare says "most likely this one" only when it is sure enough. In random test houses that is now right in 9 of 10 cases. Before, it said so every time and was right in little more than half of them.
+- When the parts of a wall (corner, edge of the door, other edge, corner) cannot be told apart, the check, the measuring sheet and the AI ask for the whole wall: "measure this wall again, all parts", with the room and the two corner numbers.
+- "One end was held at the next point, such as the other edge of a door" is now one of the usual mistakes the program looks for.
+- An entry on the to-do list stays tied to its contradiction when another value of it is to be repeated first.
+- Insulation between rafters or beams is no longer computed where something lies between them already, or where it is thicker than they are high. The page says which of the two it is, and `write_heat` says it in its answer.
+- Rafters, beams and battens that are wider than the distance from one to the next are refused. Where files have them, the heat loss names this as the reason why there is no U-value.
+- Insulating the top ceiling names doors and the last step to the loft, and says when a height is that of the lowest place below a slope.
+- Trying insulation at a room of which nobody has said that it is heated says so, instead of "nothing here that it fits".
+
 ## 0.12.0 — 2026-12-25
 
 - The server needs a memory limit of 640 MB instead of 512 MB. **With the Compose file, changing the version is not enough:** take the new `compose.yaml`, or set `mem_limit` and `memswap_limit` to `640m` in yours, or set `NOSQUARE_DERIVE_MEMORY_BYTES=234881024` to keep things as they were. The chart sets the new limit by itself, unless your values have `resources` of their own; then raise it there. See [Upgrade and rollback](https://github.com/layer87-labs/nosquare/blob/main/docs/operations.md#upgrade-and-rollback).

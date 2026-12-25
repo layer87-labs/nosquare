@@ -330,6 +330,14 @@ Physical backups with write-ahead logs (CloudNativePG, pgBackRest) work as well;
 
 A version that is not named here needs nothing, neither for the upgrade nor for the way back. Patch releases can come at any time: when a part of the image has a known problem and there is a version without it, a release follows by itself. The image is scanned every day.
 
+**From 0.12 to 0.13:** there is no migration and no setting to change. Results are computed again the first time somebody opens a building.
+
+After a rollback to 0.12.0, most buildings open as before. These are the exceptions:
+
+- **Something recorded between the beams of a floor or ceiling:** 0.12.0 cannot open the building. Go back to the newer version, or restore a version of the building from before that entry.
+- **Planned insulation of a new kind** (below a ceiling, on top of a floor, or between the beams): the building opens, but cannot be changed. The way out is the same.
+- **An entry on the to-do list made from a contradiction between measurements** can count as cleared, although the measurements still contradict each other. 0.13 often names another value to repeat first, and 0.12.0 does not recognise the entry then. With 0.13 it is open again.
+
 **From 0.11 to 0.12:** there is no migration. One computation may now take 288 MB instead of 224 MB, so that entering a plan into a building as large as the office example (118 rooms) no longer fails for lack of memory. The server therefore needs a limit of 640 MB instead of 512 MB. What you have to do depends on how you run it:
 
 - **Compose file:** changing the version of the image in `.env` is not enough, because your own `compose.yaml` still has the old limit. Take the new file, or set `mem_limit` and `memswap_limit` of the service `nosquare` to `640m`, or set `NOSQUARE_DERIVE_MEMORY_BYTES=234881024` in `.env` to keep things as they were.
