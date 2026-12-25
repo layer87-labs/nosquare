@@ -219,6 +219,7 @@
 "the PDF also has ink annotations: read the file and look at them": "die PDF hat auch handschriftliche Anmerkungen: Datei ansehen"
 "the boundary crosses itself": "der Umriss kreuzt sich selbst"
 "the building has more than %d solids": "das Gebäude hat mehr als %d Körper"
+"the building has no storey %s, but it has storeys without rooms: %s. For one of them use its id instead of %s. If %s is another storey, also list {id: %s, elevation: 0} in the sheet": "das Gebäude hat kein Geschoss %s, aber Geschosse ohne Räume: %s. Ist eines davon gemeint, nimm dessen id statt %s. Ist %s ein weiteres Geschoss, schreib auch {id: %s, elevation: 0} in das Blatt"
 "the corner is one end of the wall, and the edge is near or far": "die Ecke ist ein Ende der Wand, die Kante ist near oder far"
 "the corners do not make a room": "die Ecken ergeben keinen Raum"
 "the drawing says %s mm between them, the model has %s mm": "die Zeichnung sagt %s mm dazwischen, das Modell hat %s mm"
