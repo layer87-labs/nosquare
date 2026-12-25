@@ -1590,7 +1590,7 @@
   "layers.total_side": "This whole side, mm",
   "layers.total_side_about": "Only if somebody knows the thickness of this whole side, for example from a plan. Otherwise leave it empty: the layers are added up.",
   "layers.total_side_alone": "What was given for the whole roof does not count for a side with layers of its own.",
-  "layers.total_side_too": "As long as the roof itself has no layers, what was given for the whole roof counts for this side too.",
+  "layers.total_side_too": "As long as the roof itself has no layers, what was given for the whole roof counts for this side too, if it is better known than the layers.",
   "layers.withdrawn_side": "The {total} mm for this whole side are from before the work. They no longer count once you save.",
   "layers.contradict_side": "The layers add up to {sum} mm, but {total} mm were given for this whole side. Both cannot be true. Check the measures.",
   "layers.whole_side": "Given for this whole side: {total}.",

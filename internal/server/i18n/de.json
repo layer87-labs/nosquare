@@ -1590,7 +1590,7 @@
   "layers.total_side": "Diese ganze Seite, mm",
   "layers.total_side_about": "Nur, wenn jemand die Dicke dieser ganzen Seite kennt, zum Beispiel aus einem Plan. Sonst leer lassen: Dann zählt die Summe der Schichten.",
   "layers.total_side_alone": "Was für das ganze Dach angegeben ist, zählt für eine Seite mit eigenen Schichten nicht.",
-  "layers.total_side_too": "Solange das Dach selbst keine Schichten hat, zählt für diese Seite auch, was für das ganze Dach angegeben ist.",
+  "layers.total_side_too": "Solange das Dach selbst keine Schichten hat, zählt für diese Seite auch, was für das ganze Dach angegeben ist, wenn es genauer bekannt ist als die Schichten.",
   "layers.withdrawn_side": "Die {total} mm für diese ganze Seite stammen von vor dem Umbau. Mit dem Speichern zählen sie nicht mehr.",
   "layers.contradict_side": "Die Schichten ergeben zusammen {sum} mm, für diese ganze Seite sind aber {total} mm angegeben. Beides kann nicht stimmen. Prüf die Maße.",
   "layers.whole_side": "Für diese ganze Seite angegeben: {total}.",

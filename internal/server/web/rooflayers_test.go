@@ -261,3 +261,43 @@ func TestLayersOfOneSideByHand(t *testing.T) {
 		t.Errorf("not like the roof again: %s", a.Body)
 	}
 }
+
+// Threat: the preview refuses in another language than the page, or keeps quiet about layers of a side that do not add up
+// to the thickness that was given for the whole roof and still counts for it.
+func TestLayersOfOneSideAgainstTheRoof(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	house, _ := ada.create("House")
+	path := "/buildings/" + house + "/roof/layers"
+	address := path + "?roof=e-roof&side=north"
+	head := hiddenField(t, ada.get(path), "head")
+	if a := ada.postForm(path, layersForm(head, "save", nil, "total", "300", "total_from", "plan")); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	side := ada.get(address)
+	if head = hiddenField(t, side, "head"); !strings.Contains(side.Body, "if it is better known than the layers") {
+		t.Errorf("the hint: %s", side.Body)
+	}
+	const warning = "add up to 400 mm, but 300 mm were given for the whole roof"
+	rows := [][9]string{{"", "rafters", "Spruce", "400", "assumption"}}
+	if a := ada.postForm(path, layersForm(head, "look", rows, "side", "north")); a.Status != http.StatusOK || strings.Count(a.Body, warning) != 1 {
+		t.Errorf("before it is saved: %d %s", a.Status, a.Body)
+	}
+	ada.post("/language", "language", "de")
+	for _, do := range []string{"look", "save"} {
+		a := ada.postForm(path, layersForm(head, do, [][9]string{{"", "rafters", "Spruce", "4000", "survey"}}, "side", "north"))
+		if a.Status != http.StatusUnprocessableEntity || !strings.Contains(a.Body, "eine Schicht ist zwischen 0.1 und 1000 mm dick") {
+			t.Errorf("%s: %d %s", do, a.Status, a.Body)
+		}
+	}
+	ada.post("/language", "language", "en")
+	if a := ada.postForm(path, layersForm(head, "save", rows, "side", "north")); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	if a := ada.get(address); strings.Count(a.Body, warning) != 1 {
+		t.Errorf("once it is saved: %s", a.Body)
+	}
+	if a := ada.get(path); strings.Contains(a.Body, "add up to") {
+		t.Errorf("the roof itself has no layers: %s", a.Body)
+	}
+}

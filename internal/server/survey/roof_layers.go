@@ -133,6 +133,9 @@ type LayersThick struct {
 	Basis string  `json:"basis"`
 	// Sum is what the layers add up to when that does not fit the thickness recorded for the whole.
 	Sum *float64 `json:"sum,omitempty"`
+	// Whole is that thickness, which was given for this roof, or for a side of it.
+	Whole  *float64 `json:"whole,omitempty"`
+	OfRoof bool     `json:"of_roof,omitempty"`
 }
 
 // LayersEffect is what a draft changes.
@@ -367,7 +370,10 @@ func (s *state) thick(e *building.Element, side string) (t LayersThick) {
 		t.Low, t.High, t.Known = min(t.Low, v), max(t.High, v), t.Known && p.Thickness.Determined
 		classes = append(classes, p.Thickness.Provenance)
 		if sum, bad := p.Contradicts(); bad {
-			t.Sum = &sum
+			ofRoof := countingRow(s.dimensions(wholeOf(e, p.ID), "thickness")) == nil
+			if t.Sum == nil || ofRoof || !t.OfRoof {
+				t.Sum, t.Whole, t.OfRoof = &sum, p.Total.Value, ofRoof
+			}
 		}
 	}
 	t.Basis = string(observation.Weakest(classes...))
@@ -562,7 +568,7 @@ func (e *LayersEffect) remarks() (list []string) {
 		list = append(list, "rooms marked as fixed have a ceiling with a height of its own, which stays as it is recorded; somebody has to measure it after the work")
 	}
 	if e.After.Sum != nil {
-		list = append(list, fmt.Sprintf("the layers add up to %g mm, which does not fit the thickness given for the whole; one of them is wrong", *e.After.Sum))
+		list = append(list, fmt.Sprintf("the layers add up to %g mm, which does not fit the %g mm given for the whole; one of them is wrong", *e.After.Sum, *e.After.Whole))
 	}
 	if !e.After.Known {
 		list = append(list, "a layer without a thickness is not known, so the thickness of the roof is not known either")

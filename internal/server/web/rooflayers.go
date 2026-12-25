@@ -219,7 +219,7 @@ func (s *Server) askLayers(r *http.Request, c *call, b store.Building, args surv
 	if err != nil {
 		return nil, err
 	}
-	result, err := s.Pool.DeriveFrom(r.Context(), c.person.ID, s.work(r.Context(), c, b.ID, b.HeadID, survey.Tool{Name: survey.ToolLayersPage, Args: data}, false))
+	result, err := s.Pool.DeriveFrom(r.Context(), c.person.ID, s.work(r.Context(), c, b.ID, b.HeadID, survey.Tool{Name: survey.ToolLayersPage, Args: data, Via: "browser"}, false))
 	if err != nil {
 		return nil, refusal(err)
 	}
@@ -328,10 +328,8 @@ func (d *layersData) present(language string) {
 	if page.Others {
 		d.Notices = append(d.Notices, t("layers.others"))
 	}
-	if page.Thick.Sum != nil && page.Total != nil {
-		sum, _ := layerNumber(&survey.RoofValue{Value: *page.Thick.Sum}, language)
-		total, _ := layerNumber(page.Total, language)
-		d.Notices = append(d.Notices, t(d.either("layers.contradict", "layers.contradict_side"), "sum", sum, "total", total))
+	if text := d.contradiction(page.Thick, v, t); text != "" {
+		d.Notices = append(d.Notices, text)
 	}
 	sources := func(chosen string) (list []solarSide) {
 		for _, x := range layerSourceTexts {
@@ -464,6 +462,21 @@ func thicknessText(x survey.LayersThick, v View, t func(string, ...string) strin
 	return text
 }
 
+// contradiction names layers that do not add up to the thickness given for the whole that counts here: that of the roof,
+// or that of the side. The page of the roof does not speak about that of a single side.
+func (d *layersData) contradiction(x survey.LayersThick, v View, t func(string, ...string) string) string {
+	if x.Sum == nil || x.Whole == nil || d.Page.Side == "" && !x.OfRoof {
+		return ""
+	}
+	key := "layers.contradict_side"
+	if x.OfRoof {
+		key = "layers.contradict"
+	}
+	sum, _ := layerNumber(&survey.RoofValue{Value: *x.Sum}, v.Language)
+	total, _ := layerNumber(&survey.RoofValue{Value: *x.Whole}, v.Language)
+	return t(key, "sum", sum, "total", total)
+}
+
 // effect says what the draft changes.
 func (d *layersData) effect(v View, t func(string, ...string) string) {
 	e := d.Page.Effect
@@ -515,9 +528,8 @@ func (d *layersData) effect(v View, t func(string, ...string) string) {
 		value, _ := layerNumber(e.Withdrawn, v.Language)
 		d.Remarks = append(d.Remarks, t(d.either("layers.withdrawn", "layers.withdrawn_side"), "total", value))
 	}
-	if e.After.Sum != nil && d.Input.Total != "" {
-		sum, _ := layerNumber(&survey.RoofValue{Value: *e.After.Sum}, v.Language)
-		d.Remarks = append(d.Remarks, t(d.either("layers.contradict", "layers.contradict_side"), "sum", sum, "total", d.Input.Total))
+	if text := d.contradiction(e.After, v, t); text != "" {
+		d.Remarks = append(d.Remarks, text)
 	}
 	if !e.After.Known {
 		d.Remarks = append(d.Remarks, t("layers.after_unknown"))
