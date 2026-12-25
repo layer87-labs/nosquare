@@ -308,7 +308,7 @@ func (j *job) newEntries(ctx context.Context, now *state, args EntryArgs) (*Resu
 			if err != nil {
 				return nil, err
 			}
-			if slices.ContainsFunc(entries, func(e building.Entry) bool { return e.Finding == n.Finding }) {
+			if slices.ContainsFunc(entries, func(e building.Entry) bool { return e.Finding == taken.Finding }) {
 				return nil, fault.New(fault.Exists, n.Finding, "is already on the list")
 			}
 			was.Entry = taken
