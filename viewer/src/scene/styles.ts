@@ -25,6 +25,7 @@ const TOKENS: Record<string, [string, string]> = {
   roof: ['#b9806b', '#7a5043'],
   gravel: ['#c9c5bb', '#6f6c66'],
   terrain: ['#c3c8ab', '#66705a'],
+  beyond: ['#e0e3d6', '#383c36'], // the ground, close to the background: it belongs to nothing
   sand: ['#e3d2a6', '#a8986f'],
   planting: ['#a9bd8f', '#5f7350'],
   solar: ['#52627d', '#36455e'],
@@ -134,9 +135,9 @@ export const VALVE = '#e11d48';
 const LAYER: Partial<Record<Part['role'], ViewState['hide'][number]>> = {
   wall: 'walls', slab: 'slabs', floor: 'slabs', roof: 'roofs', gutter: 'roofs', stair: 'stairs', element: 'elements', void: 'voids', frame: 'openings', 'leaf-open': 'openings', 'leaf-closed': 'openings', shutter: 'openings', curtain: 'openings',
 };
-const XRAY: Partial<Record<Part['role'], number>> = { wall: 0.1, slab: 0.05, floor: 0.16, ceiling: 0.03, roof: 0.07, gutter: 0.3, stair: 0.22, element: 0.4, void: 0.14, frame: 0.18, 'leaf-open': 0.16, 'leaf-closed': 0.16, shutter: 0.3, curtain: 0.2, glass: 0.08, ground: 0.16, area: 0.18, barrier: 0.2, object: 0.12, trench: 0.3, footprint: 0.3 };
+const XRAY: Partial<Record<Part['role'], number>> = { wall: 0.1, slab: 0.05, floor: 0.16, ceiling: 0.03, roof: 0.07, gutter: 0.3, stair: 0.22, element: 0.4, void: 0.14, frame: 0.18, 'leaf-open': 0.16, 'leaf-closed': 0.16, shutter: 0.3, curtain: 0.2, glass: 0.08, ground: 0.16, beyond: 0.06, area: 0.18, barrier: 0.2, object: 0.12, trench: 0.3, footprint: 0.3 };
 /** With the ground see-through and the house solid. */
-const CLEAR: Partial<Record<Part['role'], number>> = { ground: 0.22, area: 0.26, barrier: 0.5, object: 0.4, trench: 0.3, footprint: 0.6 };
+const CLEAR: Partial<Record<Part['role'], number>> = { ground: 0.22, beyond: 0.08, area: 0.26, barrier: 0.5, object: 0.4, trench: 0.3, footprint: 0.6 };
 
 export function makeStyler(input: StyleInput): (part: Part) => Style {
   const { state, model, theme, level, traced, hover, cutaway, hidden, lit, shut, overrides, live, shaded } = input;
@@ -171,7 +172,8 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     if (part.outside ? (state.scope === 'house' && (e.kind !== 'around' || !!model.geo.site)) || level !== null || state.explode : state.scope === 'plot' && !walk) return HIDDEN;
     if (role === 'footprint' && (state.scope !== 'plot' || walk)) return HIDDEN;
     const member = traced.has(e.id);
-    const isSelected = role !== 'footprint' && (selected === e.id || marked.has(e.id));
+    // The strip around a plot is no part of it: it takes no colour, and nobody chooses it.
+    const isSelected = role !== 'footprint' && role !== 'beyond' && (selected === e.id || marked.has(e.id));
     if (hidden.has(e.id) && !isSelected) return HIDDEN;
     const inShade = part.panel !== undefined && !!shaded?.has(`${e.id} ${part.panel}`);
     if (part.cross && !inShade) return HIDDEN;
@@ -188,6 +190,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     if (e.kind === 'slab' && bones !== (part.when === 'bones')) return HIDDEN;
     if (part.when === 'apart' && !apart) return HIDDEN;
     if (part.when === 'cut' && !cut) return HIDDEN;
+    if (part.when === 'whole' && cut) return HIDDEN;
     if (role === 'void' && !cut && state.mode === 'solid' && !isSelected) return HIDDEN;
     if (part.when === 'storey' && level === null && !state.explode) return HIDDEN;
 
@@ -232,16 +235,16 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     }
 
     const bucket = property?.of(e);
-    if (property) {
+    if (property && role !== 'beyond') {
       color = linear(bucket?.color ?? (theme === 'dark' ? '#6b6b73' : '#ececea'));
       if (role === 'glass' && bucket) alpha = 0.6;
-    } else if (state.color !== 'natural' && role !== 'glass') {
+    } else if (state.color !== 'natural' && role !== 'glass' && role !== 'beyond') {
       const q = linear(qualityColor(e, state.color as 'provenance' | 'uncertainty'));
       color = mix(q, [1, 1, 1], theme === 'dark' ? 0 : 0.12);
     }
     if (part.cross) color = linear(TOKENS.shadeCross[t]); // it has to be seen on every colour
     const override = overrides.get(e.id);
-    if (override?.color) color = linear(override.color);
+    if (override?.color && role !== 'beyond') color = linear(override.color);
     const open = live?.get(e.id)?.open;
     if (open && (role === 'leaf-open' || (role === 'frame' && e.kind === 'opening'))) color = linear(LIVE_OPEN);
     else if (open !== undefined && role === 'node') color = linear(open ? LIVE_FLOWS : VALVE);
@@ -332,6 +335,8 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
       edgeAlpha = Math.max(edgeAlpha, 0.95);
       if (state.mode !== 'wire' || inSystem) alpha = Math.max(alpha, role === 'glass' ? 0.45 : role === 'heated' ? 0.3 : 0.55);
       seeThrough = false;
+    } else if (role === 'beyond') {
+      // stays as it is
     } else if (hover === e.id && role !== 'footprint' && !seeThrough) {
       color = mix(color, acc, 0.22);
     } else if (hover === e.id && role !== 'footprint') {

@@ -31,6 +31,7 @@ type plot struct {
 	base     float64            // uncertainty of the points of the house that were used
 	terrain  map[string]float64 // measured heights of the surface, also at points of the house
 	sigmas   map[string]float64
+	rough    map[string]float64    // uncertainty of points of which only estimates are known, as it was given
 	levels   map[string]Provenance // who tells the height
 	steps    []step
 	vague    []vague
@@ -136,70 +137,6 @@ func loci(id string, on []string, rows []*observation.Observation, placed map[st
 	return found
 }
 
-// guess finds the most likely place of a point and tells whether another one is as good.
-func (w *work) guess(on []string, loci []locus, placed map[string]Point2) (at Point2, ambiguous, ok bool) {
-	type candidate struct {
-		at     Point2
-		misfit float64
-		house  bool
-	}
-	var all []candidate
-	add := func(p Point2) {
-		c := candidate{at: p}
-		for _, l := range loci {
-			c.misfit += l.misfit(p)
-		}
-		if len(on) == 2 && placed != nil { // between the two, not beyond them
-			a, b := placed[on[0]], placed[on[1]]
-			if along := p.Sub(a).Dot(plane.Unit(a, b)); along < -samePlace || along > plane.Dist(a, b)+samePlace {
-				c.misfit += unlikely
-			}
-		}
-		c.house = w.insideHouse(p)
-		all = append(all, c)
-	}
-	best := slices.SortedStableFunc(slices.Values(loci), func(a, b locus) int { return cmp.Compare(a.sigma, b.sigma) })
-	best = best[:min(len(best), startFrom)]
-	for i, l := range best {
-		if l.kind == solve.Coordinate {
-			add(l.centre)
-		}
-		for _, o := range best[:i] {
-			for _, p := range o.meet(l) {
-				add(p)
-			}
-		}
-	}
-	if len(all) == 0 {
-		return Point2{}, false, false
-	}
-	slices.SortStableFunc(all, func(a, b candidate) int {
-		if fits := cmp.Compare(btoi(a.misfit >= unlikely), btoi(b.misfit >= unlikely)); fits != 0 {
-			return fits
-		}
-		if a.misfit < unlikely { // both possible: the one in the garden
-			if place := cmp.Compare(btoi(a.house), btoi(b.house)); place != 0 {
-				return place
-			}
-		}
-		return cmp.Or(cmp.Compare(r1(a.misfit), r1(b.misfit)), a.at.Round().Compare(b.at.Round()))
-	})
-	first := all[0]
-	for _, c := range all[1:] {
-		if plane.Dist(c.at, first.at) > samePlace && c.misfit < unlikely && !c.house && c.misfit < first.misfit+9 {
-			return first.at, true, true
-		}
-	}
-	return first.at, false, true
-}
-
-func btoi(v bool) int {
-	if v {
-		return 1
-	}
-	return 0
-}
-
 func (w *work) insideHouse(p Point2) bool {
 	for _, s := range w.b.Storeys {
 		for _, ring := range w.outlines[s.ID] {
@@ -217,42 +154,15 @@ func (w *work) sitePoints() error {
 		return nil
 	}
 	p := &plot{Plot: w.b.Plot, plan: solve.NewSolution(), terrain: map[string]float64{}, sigmas: map[string]float64{}, levels: map[string]Provenance{}}
-	placed := maps.Clone(w.xy)
-	todo := slices.Clone(p.Points)
-	guessed := map[string]Point2{}
-	about := map[string][]*observation.Observation{}
-	for _, o := range p.Observations {
-		for _, id := range slices.Compact(slices.Sorted(slices.Values(o.Mentioned()))) {
-			about[id] = append(about[id], o)
-		}
-	}
-	var uncertain []string // one of two places, or measured from such a point
-	for _, allowTwo := range []bool{false, true} {
-		for progress := true; progress; {
-			progress = false
-			todo = slices.DeleteFunc(todo, func(x *building.Point) bool {
-				if w.ctx.Err() != nil {
-					return false
-				}
-				at, ambiguous, ok := w.guess(x.On, loci(x.ID, x.On, about[x.ID], placed), placed)
-				if !ok || ambiguous && !allowTwo {
-					return false
-				}
-				if ambiguous {
-					w.skip(x.ID, "plot_point_ambiguous", x.ID)
-				}
-				if allowTwo { // from what is certain it had no place
-					uncertain = append(uncertain, x.ID)
-				}
-				placed[x.ID], guessed[x.ID], progress = at, at, true
-				return true
-			})
-		}
-	}
+	h := w.placePlot(p.Plot)
+	placed, guessed, uncertain := h.placed, h.starts, h.uncertain
 	if err := w.ctx.Err(); err != nil {
 		return err
 	}
-	for _, x := range todo {
+	for _, id := range h.two {
+		w.skip(id, "plot_point_ambiguous", id)
+	}
+	for _, x := range h.todo {
 		w.skip(x.ID, "plot_point_unplaced", x.ID)
 	}
 	problem := &solve.Problem{Origin: w.b.Info.Datum.Point, XAxis: w.b.Info.Datum.XAxisTo}
@@ -290,7 +200,7 @@ func (w *work) sitePoints() error {
 		if problemFound != nil {
 			w.skipped = append(w.skipped, *problemFound)
 		}
-		if e == nil || !use(e.Points...) {
+		if e == nil || !use(e.Points...) || h.refuted(o) {
 			continue
 		}
 		equations = append(equations, *e)
@@ -327,7 +237,38 @@ func (w *work) sitePoints() error {
 		}
 	}
 	w.plot = p
+	p.rough = estimated(p.plan, equations, w.b.Outside)
 	return w.siteHeights()
+}
+
+// estimated is the uncertainty of points of which only rough places are known, from the origin or from a wall of the house.
+// The solver holds every point a little so that its equations stay solvable, which would make such an estimate look more
+// certain than it is.
+func estimated(plan *solve.Solution, equations []solve.Equation, outside func(point string) bool) map[string]float64 {
+	along := map[string]bool{} // rows that give a place beside a wall, not only a distance from it
+	for _, e := range equations {
+		along[e.ID] = along[e.ID] || e.Kind == solve.Along && !outside(e.Points[1]) && !outside(e.Points[2])
+	}
+	weights, tied := map[string]float64{}, map[string]bool{}
+	for _, e := range equations {
+		switch {
+		case e.Source == solve.Default:
+		case e.Kind == solve.Coordinate, e.Kind == solve.Offset && along[e.ID]:
+			weights[e.Points[0]] += 1 / (e.Sigma * e.Sigma)
+		case e.Kind == solve.Along && along[e.ID]: // the other half of the offset
+		default:
+			for _, q := range e.Points {
+				tied[q] = true
+			}
+		}
+	}
+	rough := map[string]float64{}
+	for id, weight := range weights {
+		if !tied[id] && !plan.Determined[id] {
+			rough[id] = 1 / math.Sqrt(weight)
+		}
+	}
+	return rough
 }
 
 // siteHeights computes the height of the terrain at the points where it was measured.

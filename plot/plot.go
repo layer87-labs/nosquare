@@ -205,7 +205,7 @@ func (p *Places) Find(name string) (string, error) {
 			return id, nil
 		}
 	}
-	return "", fault.New(fault.Ref, name, "there is no such point; nosquare plot list shows corners and points")
+	return "", fault.New(fault.Ref, name, "there is no such point or corner on the plot")
 }
 
 // From is a point to measure from.

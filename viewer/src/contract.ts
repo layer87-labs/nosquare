@@ -422,7 +422,8 @@ export interface Site {
   bbox: [P3, P3];
   /** edge since 1.8: ring with the places on its sides where the ground bends. */
   boundary?: Status & { ring: P3[]; edge?: P3[]; area: Quantity; perimeter: number; sigma: number };
-  terrain: { facets: P3[][]; determined: boolean; at_house?: boolean };
+  /** outline since 1.9, only while the boundary is not known: what lies outside it is a strip that belongs to nothing. */
+  terrain: { facets: P3[][]; determined: boolean; at_house?: boolean; outline?: P3[] };
   areas: SiteArea[];
   barriers: Barrier[];
   objects: SiteObject[];

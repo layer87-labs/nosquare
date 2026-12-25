@@ -109,6 +109,7 @@ type state struct {
 
 	// instead of the result, once that is no longer needed
 	summary   *Summary
+	forms     map[string]form
 	insulated []heat.Built
 }
 
@@ -521,7 +522,7 @@ func (j *job) changed(ctx context.Context, now *state, files map[string][]byte, 
 func (j *job) replace(ctx context.Context, now *state, files map[string][]byte) (*state, error) {
 	if now.result != nil {
 		now.insulated = heat.Insulated(now.b, now.result.Geometry)
-		now.summary, now.result = new(summaryOf(now.b, now.result)), nil
+		now.summary, now.forms, now.result = new(summaryOf(now.b, now.result)), formsOf(now.result.Geometry), nil
 	}
 	runtime.GC() // so that the new geometry takes the place of the old one, not memory of its own
 	return j.open(ctx, files)
@@ -535,6 +536,12 @@ func (j *job) changedTo(ctx context.Context, now, after *state, c Change) (*Resu
 		return nil, err
 	}
 	c.Difference = difference(now.b, after.b)
+	if now.result != after.result { // what is written about heat or a board moves nothing
+		if now.forms == nil {
+			now.forms = formsOf(now.result.Geometry)
+		}
+		c.Difference.tellMoves(now.forms, formsOf(after.result.Geometry))
+	}
 	c.Findings = compareFindings(after.b, now.found, after.found)
 	if c.After = summaryOf(after.b, after.result); now.summary != nil {
 		c.Before = *now.summary

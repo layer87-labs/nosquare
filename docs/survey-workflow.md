@@ -188,6 +188,10 @@ nosquare plot add fence --points S1,S2 --height 1.2m
 nosquare plot add tree --name "Apple tree" --points Apple --crown 4m
 ```
 
+`plot list` says of a point with estimated coordinates that its place is estimated and how exact it is. That is something else than two possible places: distances from two or better three corners of the house make it exact.
+
+A plot nobody has measured can begin with a guess: the page for the ground on the server makes a rectangle from the area, the width and the distance from the house to the street, and shows how. Its corners count as guessed until somebody measures them.
+
 A length needs its unit (`60cm`, `4.20m`); a `~` in front marks an estimate, for example a distance that was paced off. A value that is measured again replaces the one before.
 
 ### On a slope

@@ -500,3 +500,17 @@ func TestARowNobodyCanDivideHasNoSpaces(t *testing.T) {
 		}
 	}
 }
+
+// The solver holds every point a little. An estimate must not look better for it, and a measurement still counts.
+func TestAnEstimateIsAsRoughAsItWasGiven(t *testing.T) {
+	estimate := func(id, at string, sigma float64) houses.Row {
+		return houses.Row{"id": id, "kind": "coordinate", "at": at, "value": []float64{-9000, -7000}, "sigma": sigma, "source": "assumption"}
+	}
+	points := "  - {id: \"p-one\", kind: \"site\"}\n  - {id: \"p-two\", kind: \"site\"}\n  - {id: \"p-far\", kind: \"site\"}\n"
+	_, r := garden(t, points, "", estimate("o-e-1", "p-one", 1000), estimate("o-e-2", "p-two", 1000), estimate("o-e-3", "p-two", 1000),
+		estimate("o-e-4", "p-far", 4000)).Derive()
+	for id, want := range map[string]float64{"p-one": 1000, "p-two": 707.1, "p-far": 4000} {
+		p := houses.By(t, r.Geometry.Points, func(p *geometry.Point) string { return p.ID }, id)
+		near(t, id, *p.SigmaXY, want, 0.1)
+	}
+}

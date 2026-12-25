@@ -52,7 +52,7 @@ var kinds = map[string]struct{ list, dir, part string }{
 }
 
 // Kinds are the names of all of them, and the building itself.
-func Kinds() []string { return append(slices.Sorted(maps.Keys(kinds)), "system", "building") }
+func Kinds() []string { return append(slices.Sorted(maps.Keys(kinds)), "system", "building", "plot") }
 
 // EditArgs are the steps of one change.
 type EditArgs struct {
@@ -62,16 +62,18 @@ type EditArgs struct {
 
 // Operation is one step.
 type Operation struct {
-	Op string `json:"op" jsonschema:"add, set, remove, place, arrange, set_properties, save_template, add_fixture, roof, roof_layers or floor_layers"`
+	Op string `json:"op" jsonschema:"add, set, remove, place, arrange, set_properties, save_template, add_fixture, rough_plot, bank, roof, roof_layers or floor_layers"`
 	// Kind is one of Kinds.
-	Kind    string         `json:"kind,omitempty" jsonschema:"building, storey, room, wall, opening, point, element, node, segment, control, system, build_up or axis"`
-	ID      string         `json:"id,omitempty" jsonschema:"object to change, or the name of a template"`
-	In      string         `json:"in,omitempty" jsonschema:"add: id of the storey (room, wall, opening, point) or of the system (node, segment, control, point on the way of a line) it belongs to, or plot for a point outside"`
-	Values  map[string]any `json:"values,omitempty" jsonschema:"add: the whole object as read_model part=schema describes it, with its id, and for a system id, type and name, e.g. sys-kitchen, elec:circuit, Kitchen, before the nodes and segments that go into it; set: a JSON merge patch, so objects are merged, lists and values replaced, and null removes; set_properties: known or own properties such as glazing or my.paint, null for not known; save_template: the template as guide chapter objects describes it, its name as id"`
-	Place   *Place         `json:"place,omitempty" jsonschema:"place: a free object such as a shelf, a table or a bench, made from a template; with id: change the object that is there"`
-	Source  string         `json:"source,omitempty" jsonschema:"set_properties: survey (seen or measured), plan, statement (somebody said so; default) or assumption"`
-	Arrange *Arrangement   `json:"arrange,omitempty" jsonschema:"arrange: stores what try_arrangement has shown, with the same room, pieces and without"`
-	Fixture *Fixture       `json:"fixture,omitempty" jsonschema:"add_fixture: a thing that stands against a wall, such as a chimney, a shelf or a kitchen unit"`
+	Kind      string         `json:"kind,omitempty" jsonschema:"building, storey, room, wall, opening, point, element, node, segment, control, system, build_up, axis or plot"`
+	ID        string         `json:"id,omitempty" jsonschema:"object to change, or the name of a template"`
+	In        string         `json:"in,omitempty" jsonschema:"add: id of the storey (room, wall, opening, point) or of the system (node, segment, control, point on the way of a line) it belongs to, or plot for a point outside"`
+	Values    map[string]any `json:"values,omitempty" jsonschema:"add: the whole object as read_model part=schema describes it, with its id, and for a system id, type and name, e.g. sys-kitchen, elec:circuit, Kitchen, before the nodes and segments that go into it; set: a JSON merge patch, so objects are merged, lists and values replaced, and null removes; set with kind plot: name, and boundary with the ids of the points one after the other; set_properties: known or own properties such as glazing or my.paint, null for not known; save_template: the template as guide chapter objects describes it, its name as id"`
+	Place     *Place         `json:"place,omitempty" jsonschema:"place: a free object such as a shelf, a table or a bench, made from a template; with id: change the object that is there"`
+	Source    string         `json:"source,omitempty" jsonschema:"set_properties: survey (seen or measured), plan, statement (somebody said so; default) or assumption"`
+	Arrange   *Arrangement   `json:"arrange,omitempty" jsonschema:"arrange: stores what try_arrangement has shown, with the same room, pieces and without"`
+	Fixture   *Fixture       `json:"fixture,omitempty" jsonschema:"add_fixture: a thing that stands against a wall, such as a chimney, a shelf or a kitchen unit"`
+	RoughPlot *RoughPlot     `json:"rough_plot,omitempty" jsonschema:"rough_plot: a guessed boundary for a plot of which only area, width and distance to the street are known; the answer says under remarks how it was computed, show all of that to the person"`
+	Bank      *Bank          `json:"bank,omitempty" jsonschema:"bank: a slope of the ground of which the pitch is known and one edge, with the level distance, the height or the points of the other edge; the rest is computed and named under remarks, show that to the person"`
 	// Roof and RoofLayers stand alone, because each computes the whole building twice.
 	Roof       *RoofEdit   `json:"roof,omitempty" jsonschema:"roof: a gable, hipped, shed or flat roof over a house with four sides, made or changed as a whole from the measures that people know. Read read_model part=roof first; the only operation, without observations"`
 	RoofLayers *LayersEdit `json:"roof_layers,omitempty" jsonschema:"roof_layers: the layers of a roof, as the only operation and without observations; read_model part=roof_layers shows what is there, guide chapter roof how to ask"`
@@ -106,6 +108,8 @@ type step struct {
 	Roof             *RoofEdit
 	RoofLayers       *LayersEdit      `json:"roof_layers"`
 	FloorLayers      *FloorLayersArgs `json:"floor_layers"`
+	RoughPlot        *RoughPlot       `json:"rough_plot"`
+	Bank             *Bank
 }
 
 // Place puts a free object into a room. Lengths are texts as people give them: 2400, 240cm, 2.4m, with ~ in front when
@@ -174,12 +178,25 @@ func (j *job) edit(ctx context.Context, now *state) (*Result, error) {
 			var notes []string
 			notes, err = j.storeArrangement(ctx, e, s.Arrange)
 			c.Remarks = append(c.Remarks, notes...)
+		case "rough_plot":
+			var how []string
+			how, err = j.roughPlot(ctx, e, s.RoughPlot)
+			c.Remarks = append(c.Remarks, how...)
+		case "bank":
+			var how []string
+			how, err = j.addBank(ctx, e, s.Bank)
+			c.Remarks = append(c.Remarks, how...)
 		case "set_properties":
 			err = j.setProperties(ctx, e, s)
 		case "save_template":
 			err = e.saveTemplate(s.ID, s.Values)
 		default:
-			err = e.step(s)
+			if s.Op == "set" && s.Kind == "plot" {
+				s.Values = byName(now, s.Values)
+			}
+			if err = e.step(s); err == nil && s.Op == "set" && s.Kind == "plot" {
+				c.Remarks = append(c.Remarks, e.around(boundaryOf(now.b))...)
+			}
 		}
 		if err != nil {
 			return nil, at(err, fmt.Sprintf("operation %d", i+1))
@@ -214,6 +231,9 @@ func (j *job) edit(ctx context.Context, now *state) (*Result, error) {
 		c.Doubtful = doubtful
 	}
 	c.NeedsConfirm = !j.Input.Tool.Confirmed
+	if slices.ContainsFunc(args.Operations, func(s step) bool { return s.Op == "rough_plot" || s.Op == "set" && s.Kind == "plot" }) {
+		return j.changedPlot(ctx, now, files, c)
+	}
 	return j.changed(ctx, now, files, c)
 }
 
@@ -302,9 +322,12 @@ func (e *editor) step(s step) error {
 	case "add":
 		return e.add(s.Kind, s.In, values)
 	case "set":
+		if s.Kind == "plot" {
+			return e.setPlot(s.ID, values)
+		}
 		return e.set(s.Kind, s.ID, values)
 	case "remove":
-		if s.Kind == "building" || s.Kind == "storey" {
+		if s.Kind == "building" || s.Kind == "storey" || s.Kind == "plot" {
 			return fault.New(fault.Usage, "", "a %s cannot be removed here", s.Kind)
 		}
 		if s.Kind == "system" {
@@ -318,7 +341,7 @@ func (e *editor) step(s step) error {
 		e.dirty[path] = true
 		return nil
 	}
-	return fault.New(fault.Usage, "", "op has to be add, set, remove, place, arrange, set_properties, save_template, add_fixture, roof, roof_layers or floor_layers")
+	return fault.New(fault.Usage, "", "op has to be add, set, remove, place, arrange, set_properties, save_template, add_fixture, rough_plot, bank, roof, roof_layers or floor_layers")
 }
 
 func (e *editor) set(kind, id string, values *canon.Node) error {
@@ -405,6 +428,8 @@ func (e *editor) fileOf(dir, key, id string) (string, *canon.Node, error) {
 func (e *editor) add(kind, in string, values *canon.Node) (err error) {
 	path, root := buildingFile, (*canon.Node)(nil)
 	switch kind {
+	case "plot":
+		return fault.New(fault.Usage, "", "a building has one plot: set its name and boundary with op set")
 	case "building", "storey":
 		return fault.New(fault.Usage, "", "a %s cannot be added here; upload the files instead", kind)
 	case "system":
@@ -726,14 +751,15 @@ func (e *editor) saveTemplate(name string, values json.RawMessage) error {
 
 // Difference lists what differs between two states of a model.
 type Difference struct {
-	Added        []Named         `json:"added"`
+	Added        []AddedObject   `json:"added"`
 	Changed      []ChangedObject `json:"changed"`
 	Removed      []Named         `json:"removed"`
 	Observations struct {
 		Added   int `json:"added"`
 		Removed int `json:"removed"`
 	} `json:"observations"`
-	More int `json:"more,omitempty"` // objects that are not listed
+	MovedLess int `json:"points_moved_less_than_1_mm,omitempty"`
+	More      int `json:"more,omitempty"` // objects that are not listed
 
 	tally map[string]Tally // all of them, and the observations
 }
@@ -745,10 +771,17 @@ type Named struct {
 	Name string `json:"name,omitempty"`
 }
 
-// ChangedObject names the fields that differ.
+// AddedObject is a new one. A new plot has its area, as a changed one has under Moved.
+type AddedObject struct {
+	Named
+	Area *float64 `json:"area_m2,omitempty"`
+}
+
+// ChangedObject names the fields that differ. Fields is empty when only new measurements move the object.
 type ChangedObject struct {
 	Named
 	Fields map[string]FieldChange `json:"fields"`
+	Moved  *Moved                 `json:"moved,omitempty"`
 }
 
 // FieldChange is a value before and after; missing means that there was none.
@@ -811,6 +844,9 @@ func objects(b *building.Building) map[string]described {
 		if s := f.Root.Get("storey"); s != nil && text(s, "id") != "" { // the outline; the name is in the list of storeys
 			result[text(s, "id")+" outline"] = described{Named{"storey", text(s, "id"), ""}, s}
 		}
+		if s := f.Root.Get("plot"); s != nil && f.Path == plot.File {
+			result[text(s, "id")] = described{Named{"plot", text(s, "id"), text(s, "name")}, s}
+		}
 		if s := f.Root.Get("system"); s != nil {
 			result[text(s, "id")] = described{Named{"system", text(s, "id"), text(s, "name")}, s}
 		}
@@ -819,7 +855,7 @@ func objects(b *building.Building) map[string]described {
 }
 
 func difference(before, after *building.Building) Difference {
-	d := Difference{Added: []Named{}, Changed: []ChangedObject{}, Removed: []Named{}}
+	d := Difference{Added: []AddedObject{}, Changed: []ChangedObject{}, Removed: []Named{}}
 	was, is := objects(before), objects(after)
 	d.tally = map[string]Tally{}
 	counted := map[Named]bool{} // the outline of a storey is an entry of its own, but no other storey
@@ -843,7 +879,7 @@ func difference(before, after *building.Building) Difference {
 		if !known {
 			tell(is[id].Named, Tally{Added: 1})
 			if room() {
-				d.Added = append(d.Added, is[id].Named)
+				d.Added = append(d.Added, AddedObject{Named: is[id].Named})
 			}
 			continue
 		}
@@ -857,7 +893,7 @@ func difference(before, after *building.Building) Difference {
 		if len(fields) > 0 {
 			tell(is[id].Named, Tally{Changed: 1})
 			if room() {
-				d.Changed = append(d.Changed, ChangedObject{is[id].Named, fields})
+				d.Changed = append(d.Changed, ChangedObject{Named: is[id].Named, Fields: fields})
 			}
 		}
 	}
@@ -900,8 +936,8 @@ func same(a, b *canon.Node) bool {
 
 // ReadArgs name a part of the model.
 type ReadArgs struct {
-	Part   string `json:"part" jsonschema:"overview: storeys, rooms, systems, things, points of the plot; storey: every object of one storey; object: one object with its geometry and observations; observations: the rows, latest first; shutters: all windows with their shutters, measures and what is missing; roof: what a simple roof needs, and the one that is there, with id the storey whose outline it covers when covers asks for it; roof_layers: what a roof is made of, with id one of several roofs, or roof/side for a side that is built differently; floor_layers: what a floor or ceiling is made of, with id <room>/floor or <room>/ceiling, without id a list; and for editing: objects: the templates of free objects, with id the source of one; properties: the known properties; schema: the format of a kind of object; types: registered types; guide: how a survey is done"`
-	ID     string `json:"id,omitempty" jsonschema:"storey and object: its id; observations: only those about this object; schema: a kind such as opening, or observation; types: a category such as element or opening; guide: a chapter"`
+	Part   string `json:"part" jsonschema:"overview: storeys, rooms, systems, things, the plot with the places of its points (id=plot for the plot alone); storey: every object of one storey; object: one object with its geometry and observations, on the plot also area, slope, heights and why something is not known; observations: the rows, latest first, those that no longer count with superseded_by or outdated_by; shutters: all windows with their shutters, measures and what is missing; roof: what a simple roof needs, and the one that is there, with id the storey whose outline it covers when covers asks for it; roof_layers: what a roof is made of, with id one of several roofs, or roof/side for a side that is built differently; floor_layers: what a floor or ceiling is made of, with id <room>/floor or <room>/ceiling, without id a list; and for editing: objects: the templates of free objects, with id the source of one; properties: the known properties; schema: the format of a kind of object; types: registered types; guide: how a survey is done"`
+	ID     string `json:"id,omitempty" jsonschema:"overview: plot, or nothing; storey and object: its id; observations: only those about this object; schema: a kind such as opening, or observation; types: a category such as element or opening; guide: a chapter"`
 	Offset int    `json:"offset,omitempty" jsonschema:"continue at next_offset of the last answer"`
 }
 
@@ -926,7 +962,7 @@ func (j *job) read(ctx context.Context, now *state) (*Result, error) {
 	}
 	switch args.Part {
 	case "overview":
-		return j.overview(now, args.Offset)
+		return j.overview(now, args)
 	case "storey":
 		return j.storey(now, args)
 	case "object":
@@ -955,7 +991,10 @@ func (j *job) read(ctx context.Context, now *state) (*Result, error) {
 	return nil, fault.New(fault.Usage, "part", "there is no part %q", args.Part)
 }
 
-func (j *job) overview(now *state, offset int) (*Result, error) {
+func (j *job) overview(now *state, args ReadArgs) (*Result, error) {
+	if args.ID != "" && (now.b.Plot == nil || args.ID != "plot" && args.ID != now.b.Plot.ID) {
+		return nil, fault.New(fault.Ref, "id", "there is no object %q", args.ID)
+	}
 	g := now.result.Geometry
 	name := func(n building.Named) string {
 		if n.Name != nil {
@@ -965,11 +1004,11 @@ func (j *job) overview(now *state, offset int) (*Result, error) {
 	}
 	var all []listed
 	for _, r := range g.Rooms {
-		all = append(all, listed{"room", brief{ID: r.ID, Name: name(r.Named), Type: r.Type, Storey: r.Storey, Area: r.Area.Value}})
+		all = append(all, listed{Kind: "room", brief: brief{ID: r.ID, Name: name(r.Named), Type: r.Type, Storey: r.Storey, Area: r.Area.Value}})
 	}
 	for _, s := range now.b.Storeys {
 		for _, o := range s.Openings {
-			all = append(all, listed{"opening", brief{ID: o.ID, Name: name(o.Named), Type: o.Type, Storey: s.ID}})
+			all = append(all, listed{Kind: "opening", brief: brief{ID: o.ID, Name: name(o.Named), Type: o.Type, Storey: s.ID}})
 		}
 	}
 	for _, e := range now.b.Elements {
@@ -977,7 +1016,7 @@ func (j *job) overview(now *state, offset int) (*Result, error) {
 		if room == "" && e.Placement != nil {
 			room = e.Placement.Host.Room
 		}
-		all = append(all, listed{"element", brief{ID: e.ID, Name: name(e.Named), Type: e.Type, Room: room}})
+		all = append(all, listed{Kind: "element", brief: brief{ID: e.ID, Name: name(e.Named), Type: e.Type, Room: room}})
 	}
 	storeys, systems := []brief{}, []brief{}
 	for _, s := range now.b.Storeys {
@@ -986,24 +1025,42 @@ func (j *job) overview(now *state, offset int) (*Result, error) {
 	for _, s := range now.b.Systems {
 		systems = append(systems, brief{ID: s.ID, Name: name(s.Named), Type: s.Type})
 	}
+	if args.ID != "" { // only the plot
+		all = nil
+	}
 	if now.b.Plot != nil {
+		area := map[string]*float64{}
+		if g.Site != nil {
+			for _, a := range g.Site.Areas {
+				area[a.ID] = a.Area.Value
+			}
+		}
+		for _, e := range now.b.Plot.Elements {
+			all = append(all, listed{Kind: "element", brief: brief{ID: e.ID, Name: name(e.Named), Type: e.Type, Area: area[e.ID]}})
+		}
+		places := spotsOf(now.result)
 		for _, p := range now.b.Plot.Points { // where a line outside may run
 			label := ""
 			if p.Label != nil {
 				label = *p.Label
 			}
-			all = append(all, listed{"plot_point", brief{ID: p.ID, Name: label, Type: p.Kind}})
+			all = append(all, listed{"plot_point", brief{ID: p.ID, Name: label, Type: p.Kind}, new(places.of(p.ID))})
 		}
 	}
-	shown, next := page(all, offset, 400, pageBytes)
+	of := &systems
+	if args.ID != "" {
+		of = nil
+	}
+	shown, next := page(all, args.Offset, 400, pageBytes)
 	return answered(struct {
 		Building building.Info `json:"building"`
 		Summary  Summary       `json:"summary"`
 		Storeys  []brief       `json:"storeys"`
-		Systems  []brief       `json:"systems"`
+		Systems  *[]brief      `json:"systems,omitempty"` // not with the plot alone
+		Plot     *PlotEdge     `json:"plot,omitempty"`
 		Objects  []listed      `json:"objects"`
 		Next     int           `json:"next_offset,omitempty"`
-	}{now.b.Info, summaryOf(now.b, now.result), storeys, systems, shown, next})
+	}{now.b.Info, summaryOf(now.b, now.result), storeys, of, plotEdge(now), shown, next})
 }
 
 // templates lists what free objects can be made from, or shows the source of one.
@@ -1039,6 +1096,7 @@ func (j *job) templates(now *state, name string) (*Result, error) {
 type listed struct {
 	Kind string `json:"kind"`
 	brief
+	*Spot // of a point outside
 }
 
 func (j *job) storey(now *state, args ReadArgs) (*Result, error) {
@@ -1063,8 +1121,25 @@ func (j *job) storey(now *state, args ReadArgs) (*Result, error) {
 	}{root.Get("storey"), shown, next})
 }
 
+// rowsAbout are the rows as they were recorded. One that no longer counts names the row that came next: a correction,
+// which can have been corrected again, or the same value from a later drawing.
 func rowsAbout(b *building.Building, id string) []*canon.Node {
 	rows := []*canon.Node{}
+	replaced, outdated := map[string]string{}, map[string]string{}
+	var all []*observation.Observation
+	for _, s := range b.Sessions {
+		all = append(all, s.Rows...)
+	}
+	for _, o := range all {
+		if o.Supersedes != "" {
+			replaced[o.Supersedes] = o.ID
+		}
+	}
+	for _, c := range observation.SameValue(observation.NotSuperseded(all)) {
+		if c.Decided {
+			outdated[c.Older.ID] = c.Newer.ID
+		}
+	}
 	for _, s := range b.Sessions {
 		about := map[string]bool{}
 		for _, o := range s.Rows {
@@ -1072,6 +1147,11 @@ func rowsAbout(b *building.Building, id string) []*canon.Node {
 		}
 		for line := range bytes.Lines(s.Raw) {
 			if row, err := canon.ParseJSON(line, s.Path); err == nil && about[text(row, "id")] {
+				for _, by := range [][2]string{{"superseded_by", replaced[text(row, "id")]}, {"outdated_by", outdated[text(row, "id")]}} {
+					if by[1] != "" {
+						row.Set(by[0], canon.NewString(by[1]))
+					}
+				}
 				rows = append(rows, row)
 			}
 		}
@@ -1090,6 +1170,7 @@ func (j *job) object(ctx context.Context, now *state, args ReadArgs) (*Result, e
 		Values       *canon.Node       `json:"values"`
 		Marks        map[string]string `json:"marks,omitempty"`    // of a room: corner numbers as on the measuring sheet
 		Geometry     any               `json:"geometry,omitempty"` // computed, in mm
+		Plot         *PlotShape        `json:"plot,omitempty"`     // of what lies outside
 		Observations []*canon.Node     `json:"observations"`
 		Next         int               `json:"next_offset,omitempty"`
 		Remark       string            `json:"remark,omitempty"`
@@ -1103,6 +1184,13 @@ func (j *job) object(ctx context.Context, now *state, args ReadArgs) (*Result, e
 			if r.ID == args.ID {
 				answer.Marks = r.Marks
 			}
+		}
+	}
+	if answer.Plot = plotShape(now, args.ID); answer.Plot != nil {
+		if data, err := canon.JSON(answer.Plot); err != nil {
+			return nil, err
+		} else if len(data) > pageBytes {
+			answer.Plot.Points, answer.Remark = []EdgeSpot{}, "there are too many points to show here; read_model part=overview id=plot tells where they are"
 		}
 	}
 	if shape := j.shape(now, args.ID); shape != nil {
@@ -1244,7 +1332,7 @@ var commandTools = map[string]string{
 	"nosquare quantities":        "quantities",
 	"nosquare todo":              "todo_list to read, write_entry to write",
 	"nosquare object":            "read_model part=objects lists the templates; edit_model places them (place) and saves templates of one's own (save_template)",
-	"nosquare plot":              "edit_model: a point with in: plot, or an element of a type site: with outline, line, foot or grade, add_observations for distances, heights (level_transfer to s-ground) and depths. A height measured after a new surface was built does not supersede the one from before: that one says where the lines lie",
+	"nosquare plot":              "edit_model: set with kind plot for name and boundary, rough_plot when only area, width and distance to the street are known, bank for a slope whose pitch is known, a point with in: plot, or an element of a type site: with outline, line, foot or grade, add_observations for distances, heights (level_transfer to s-ground) and depths. A height measured after a new surface was built does not supersede the one from before: that one says where the lines lie",
 	"nosquare prop set":          "edit_model with set_properties",
 	"writing files below model/": "edit_model",
 }

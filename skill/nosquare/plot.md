@@ -12,7 +12,27 @@ The garden is measured from the house and never changes it. Model: `model/plot.y
 3. Things stand on points: `nosquare plot add lawn --points R1,R2,R3,R4`. Types: lawn, bed, terrace, driveway, path, water,
    hole, steps, outbuilding (around an area), fence, garden_wall, bank, hedge, gate, trench (along a line), tree (one point).
    `--planned` for what is not there yet.
-4. Paced off or guessed: `~` in front of the length.
+4. The boundary goes over points, one after the other: `nosquare plot boundary S1,S2,S3,S4 --name Garden`. A meadow or lawn
+   over the whole plot is no boundary. The name is one the person recognises, not the
+   address, without names of people and plot numbers. What is drawn is no survey and says nothing about the legal boundary.
+5. When only area, width and the distance from the house to the street are known, ask which wall faces the street and how far
+   the house stands from one side. On the page for the ground, or with `edit_model` and `rough_plot`, the program guesses a
+   rectangle parallel to the house. Show how it was computed, and say that it is a guess. Never ask for `replace` on your own:
+   the person decides whether a boundary that is there goes. Distances measured to a corner later count instead of the guess.
+6. Paced off or guessed: `~` in front of the length.
+
+## Reading it back
+
+- MCP: `read_model part=overview id=plot` lists the things and all points with place, uncertainty and source. `part=object`
+  gives a surface, bank, wall or steps with area, slope and heights. `unknown` says why something is missing: pass that on
+  and do not work it out yourself.
+- Say which area you mean: `area_m2` is without the house and what lies on top, `outline_m2` is the whole outline.
+- Of a bank or a wall with a foot, name the height at both `ends` when they differ. `height_mm` is the one halfway along.
+- `place_sigma_mm` is computed from all values. It is not the `sigma` somebody entered.
+  With `place_not_determined` the place is not certain, however small the number is. With `two_places_possible` ask for one more distance; an estimate does not decide it.
+- The preview of a change lists under `changed` with `moved` what lies elsewhere afterwards. Show the person from where to
+  where and how far.
+- An observation with `superseded_by` or `outdated_by` no longer counts. Do not quote its value as the present one.
 
 ## On a slope
 
@@ -21,6 +41,8 @@ The garden is measured from the house and never changes it. Model: `model/plot.y
 - A wall or bank between two levels has a top and a foot: `plot add garden-wall|bank --points W1,W2 --foot F1,F2`. All four
   points need a height. Without `foot` nobody can tell where the ground steps, and the depth of lines beside it is unknown:
   ask for it. The same holds wherever the ground between two points of a line is not straight.
+- When the person knows the pitch of a bank: with `edit_model` and `bank`, or on the page for the ground, two of pitch, level
+  distance and height are enough. Ask for the unit, per cent or degrees. Show what was computed, and say that nobody measured it.
 - A garden wall on level ground: ask whether the ground is as high on both sides. If the person says yes,
   `prop set e-wall site.level=true`; otherwise the depth of a line below it stays unknown. Measured heights that
   differ from one side to the other count more, and `check` says so (`level_contradicted`).

@@ -95,7 +95,14 @@ func (a *app) plotPoint(p plot.Survey) string {
 	switch {
 	case p.At == nil:
 		return a.t("%s: no place yet, measure from two or better three points", p.Name)
-	case !p.Determined:
+	case p.Estimated:
+		return a.t("%s: the place is estimated, about ± %s; distances measured from two or better three corners of the house make it exact", p.Name, metres(p.Sigma))
+	case !p.Determined && !p.Two:
+		return a.t("%s: there is only one place, but it is not exact, about ± %s; one more distance from a corner of the house helps", p.Name, metres(p.Sigma))
+	case p.Two && p.Other != nil:
+		place := func(at geometry.Point2) string { return fmt.Sprintf("%.2f, %.2f", at[0]/1000, at[1]/1000) }
+		return a.t("%s: two places fit the measurements, %s and %s (in m). The first one is shown, because it is nearer to the estimate. A third distance tells which", p.Name, place(*p.At), place(*p.Other))
+	case p.Two:
 		return a.t("%s: two places are possible, or it hangs on such a point; measure one more distance", p.Name)
 	case p.Checked:
 		return a.t("%s: placed to ± %s, the measurements check each other", p.Name, metres(p.Sigma))
@@ -372,7 +379,9 @@ func plotBoundaryCommand(a *app, flags *flag.FlagSet) func(context.Context, []st
 		origin := func() (furniture.Origin, error) { return furniture.Origin{Date: today()}, nil }
 		return a.changePlot(ctx, dir, origin, func(c *plot.Change, _ *survey.Catalogue) (string, []string, error) {
 			if *name != "" {
-				c.Name(*name)
+				if err := c.Name(*name); err != nil {
+					return "", nil, err
+				}
 			}
 			return "", []string{a.t("the plot goes around %s", args[0])}, c.Boundary(list(args[0]))
 		})

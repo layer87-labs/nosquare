@@ -2473,7 +2473,8 @@
         "properties": {
           "facets": {"type": "array", "items": {"$ref": "#/$defs/ring3"}, "description": "the surface without the house"},
           "determined": {"type": "boolean", "description": "false: no height was measured"},
-          "at_house": {"const": true, "description": "since 1.8; the ground was measured at a corner of the house and is known at all of them. Without it only building.ground says anything about the ground at the walls"}
+          "at_house": {"const": true, "description": "since 1.8; the ground was measured at a corner of the house and is known at all of them. Without it only building.ground says anything about the ground at the walls"},
+          "outline": {"$ref": "#/$defs/ring3", "description": "since 1.9; only while the boundary is not known: around everything on the plot that has a place, with the height of the ground. The facets outside it are a strip of about 1 m that belongs to nothing. Nobody measured it, it carries on the heights of the edge beside it"}
         }
       },
         "areas": {"type": "array", "items": {

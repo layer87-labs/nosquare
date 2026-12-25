@@ -58,66 +58,94 @@ func GroundAt(b *building.Building, id string) *observation.Observation {
 type Step struct {
 	Kind, Name string // wall or bank
 	From, To   string // points, the ends of the upper edge
+	Up         bool   // they are the ends of the lower edge instead, and the new points lie above
 	Left       bool   // the lower ground is to the left when looking from From to To
 	Away       furniture.Measure
 	Down       [2]furniture.Measure // at From and To
 	Planned    bool
+
+	Pitch float64  // degrees, only for Bank
+	Told  string   // the pitch as somebody said it
+	Other []string // points of the other edge that are there, only for Bank
 }
 
-// Step adds a wall or bank with two new points for its foot.
+// Step adds a wall or bank with two new points for its foot, or for its upper edge.
 func (c *Change) Step(s Step) (string, error) {
+	id, _, err := c.step(s, nil, "")
+	return id, err
+}
+
+// step returns the points of the other edge too. sloped is what was computed for a bank, and how.
+func (c *Change) step(s Step, sloped *Sloped, how string) (id string, others []string, err error) {
 	kind := map[string]string{"wall": "site:garden_wall", "bank": "site:bank"}[s.Kind]
 	if kind == "" {
-		return "", fault.New(fault.Usage, s.Kind, "a step in the ground is a wall or a bank")
+		return "", nil, fault.New(fault.Usage, s.Kind, "a step in the ground is a wall or a bank")
 	}
 	ends, err := c.find([]string{s.From, s.To})
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if ends[0] == ends[1] {
-		return "", fault.New(fault.Usage, s.From, "a wall or bank goes from one point to another")
+		return "", nil, fault.New(fault.Usage, s.From, "a wall or bank goes from one point to another")
 	}
-	if !(s.Away.Value >= leastRun && s.Away.Value <= farthest) {
-		return "", fault.New(fault.Usage, "", "the foot lies between 2 cm and 20 m beside the upper edge, measured level")
+	if len(s.Other) == 0 && !(s.Away.Value >= leastRun && s.Away.Value <= farthest) {
+		return "", nil, fault.New(fault.Usage, "", "the foot lies between 2 cm and 20 m beside the upper edge, measured level")
 	}
 	name := s.Name
 	if name == "" {
 		name = s.Kind
 	}
-	var foot []string
 	for i, down := range s.Down {
 		if !(down.Value > 0 && down.Value <= farthest) {
-			return "", fault.New(fault.Usage, "", "the foot lies up to 20 m below the upper edge, and never above it")
+			return "", nil, fault.New(fault.Usage, "", "the foot lies up to 20 m below the upper edge, and never above it")
 		}
-		id, _, err := c.Point(c.unnamed(c.Places.Label(ends[i])+"u"), "", nil)
-		if err != nil {
-			return "", err
+		id, end := "", map[bool]string{false: "u", true: "o"}[s.Up]
+		if len(s.Other) > 0 {
+			id = s.Other[i]
+		} else {
+			if id, _, err = c.Point(c.unnamed(c.Places.Label(ends[i])+end), "", nil); err != nil {
+				return "", nil, err
+			}
+			left := s.Away
+			if (s.Left != s.Up) == (i == 1) { // seen from the other end the sides are swapped
+				left.Value = -left.Value
+			}
+			c.Beside(id, ends[i], ends[1-i], &furniture.Measure{}, left)
+			if sloped != nil && sloped.Computed == "away" {
+				c.computed(sloped.Sigma, how)
+			}
 		}
-		left := s.Away
-		if s.Left == (i == 1) { // seen from the other end the sides are swapped
-			left.Value = -left.Value
+		if s.Up {
+			c.Level(ends[i], id, down)
+		} else {
+			c.Level(id, ends[i], down)
 		}
-		c.Beside(id, ends[i], ends[1-i], &furniture.Measure{}, left)
-		c.Level(id, ends[i], down)
-		foot = append(foot, id)
+		if sloped != nil && sloped.Computed == "down" {
+			c.computed(sloped.Sigma, how)
+		}
+		others = append(others, id)
+	}
+	line, foot := ends, others
+	if s.Up {
+		line, foot = others, ends
 	}
 	entry := &canon.Node{Kind: canon.Map}
-	id := c.free("e-", name)
+	id = c.free("e-", name)
 	entry.Set("id", canon.NewString(id))
 	entry.Set("type", canon.NewString(kind))
 	if s.Name != "" {
 		if len([]rune(s.Name)) > maxName {
-			return "", fault.New(fault.Usage, s.Name, "a name has up to %d characters", maxName)
+			return "", nil, fault.New(fault.Usage, s.Name, "a name has up to %d characters", maxName)
 		}
 		entry.Set("name", canon.NewString(s.Name))
 	}
-	entry.Set("line", texts(ends))
+	entry.Set("line", texts(line))
 	entry.Set("foot", texts(foot))
 	if s.Planned {
 		entry.Set("state", canon.NewString(string(building.Planned)))
 	}
 	c.append("elements", entry)
-	return id, nil
+	return id, others, nil
 }
 
 // unnamed is a name that no point has yet.

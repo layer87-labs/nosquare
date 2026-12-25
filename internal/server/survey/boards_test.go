@@ -195,7 +195,10 @@ func TestWriteBoard(t *testing.T) {
 		t.Errorf("what was left out does not stay: %+v", d)
 	}
 	var changed []string
-	for _, x := range slices.Concat(c.Difference.Added, c.Difference.Removed) {
+	for _, x := range c.Difference.Added {
+		changed = append(changed, x.ID)
+	}
+	for _, x := range c.Difference.Removed {
 		changed = append(changed, x.ID)
 	}
 	for _, x := range c.Difference.Changed {

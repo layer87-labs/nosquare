@@ -17,12 +17,34 @@ first, because the roof lies on their walls.
   estimated. Overhang, thickness, the pitch of the short sides of a hipped roof and the fall of a flat roof may be missing.
   Never fill in usual measures.
 - A hipped roof has to be as steep on all sides. If the short sides are steeper or flatter, do not enter it this way and do
-  not send the pitch of the long sides for them; say that such a roof comes with the files of the building.
+  not send the pitch of the long sides for them. Enter it from points and planes, see below.
 - A change replaces the roof as a whole: send all values again. A value that is missing no longer counts, and `remarks`
   names it.
 - It is refused when a ceiling that somebody has measured would stick out of the roof. Then one of the heights is wrong, or
   counts from another floor: ask, and do not try numbers until it fits.
 - A roof whose corners somebody has measured, dormers, half-hipped roofs and several wings need points and planes.
+
+## Any other roof, from points and planes
+
+For a hipped roof with steeper or flatter short sides, a dormer, a half-hipped roof or several wings. With `edit_model`, in one call:
+
+1. `read_model part=roof` gives the corners of the house on the plan, `from` and `to` of each side, in mm.
+2. Ask for what fixes the corners of the roof: the height at the eaves and at the ridge, the overhang, and for the short sides
+   their pitch or how long the ridge is. If one of them is missing, ask; do not take a usual one.
+3. Work out each corner. With the pitch of a short side the ridge begins at its eaves plus the rise divided by the tangent of
+   that pitch, measured level. With an overhang the corners lie outside the wall, and lower than the height at
+   the wall: by the overhang times the tangent of the pitch. Tell the person which corners you computed and from what.
+4. `operations`: `add` a `point` for each corner (`in`: the storey below the roof, `kind: "roof"`). Then `add` one `element`
+   of type `core:roof` with `planes`: a side each, with an `id` and its `points` in order around it. Sides that meet name the
+   same points: a hipped roof has six, two sides with four points and two with three. A dormer is more planes with points of
+   their own. When the points lie on the underside, say `corners: "inside"`; otherwise they are the top of the covering.
+5. `observations`: a `coordinate` for each point, `at` the point, `value` x, y and height in mm, with `source` and `sigma`. The
+   height counts from the floor from which the heights of the building count, not from the storey below the roof. The source is
+   that of the weakest value the corner was computed from.
+6. Rooms whose ceiling is the slope: `set` the `room` with `ceiling: {surface: "roof"}`.
+7. Show the preview, let the person agree, then look at the roof with `view_link`.
+
+Such a roof cannot be changed on the page "Roof" or with the operation `roof`; change its points and planes instead.
 
 ## Layers of a roof
 
