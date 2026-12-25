@@ -208,7 +208,7 @@ func TestTheMaterialSaysWhatIsKnownOfAMotor(t *testing.T) {
 `)
 	b, r := derive(t, files)
 	plan := planning.List(b, r.Geometry, "de")
-	for _, l := range plan.Lines { // the page fills the form of a line with its size, which is a number
+	for _, l := range plan.Lines { // whoever changes a line gives its size as a number, so no text may stand there
 		if l.Size != "" {
 			t.Errorf("the size of %s is %q", l.ID, l.Size)
 		}
