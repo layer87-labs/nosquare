@@ -10,3 +10,9 @@ The licences of the software and fonts inside the program are in internal/licens
 heat/data/typical.yaml holds U-values from a notice of German federal ministries (BAnz AT 20.11.2026 B1, tables 2 and
 3), an official work under section 5 (1) of the German copyright act. The Apache License covers the code of
 Nosquare; no rights are claimed in these values. Source, link and selection are named in the file.
+
+deploy/helm/testdata/schemas holds unchanged JSON schemas of Kubernetes APIs, with which the tests check the chart. They
+are not part of the program, the image or the chart. Those from https://github.com/yannh/kubernetes-json-schema are
+under the Apache License 2.0 (Copyright 2017 Gareth Rushgrove, 2017 Yanh Hamon), the one from
+https://github.com/datreeio/CRDs-catalog is under the MIT License (Copyright 2022 datree.io). Both licences are beside
+the files; the commits are in the paths.

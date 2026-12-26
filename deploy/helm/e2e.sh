@@ -28,8 +28,8 @@ trap finish EXIT
 
 # the newest published chart, asked from the registry
 repository=layer87-labs/charts/nosquare
-token=$(curl -fsS "https://ghcr.io/token?scope=repository:$repository:pull" | jq -r .token)
-released=$(curl -fsS -H "Authorization: Bearer $token" "https://ghcr.io/v2/$repository/tags/list?n=1000" |
+token=$(curl -fsS --retry 3 "https://ghcr.io/token?scope=repository:$repository:pull" | jq -r .token)
+released=$(curl -fsS --retry 3 -H "Authorization: Bearer $token" "https://ghcr.io/v2/$repository/tags/list?n=1000" |
   jq -r '.tags[] | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' | sort -V | tail -n 1)
 echo "upgrade from the published chart $released"
 

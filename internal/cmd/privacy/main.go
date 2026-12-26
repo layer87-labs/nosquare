@@ -41,7 +41,7 @@ var rules = []rule{
 	{"e-mail", regexp.MustCompile(`\b[\w.+-]+@[\w-]+(\.[\w-]+)*\.[a-z]{2,}\b`), regexp.MustCompile(`(?i)@([\w-]+\.)*(example\.(org|com|net)|example|invalid|test|users\.noreply\.github\.com)$|^git@github\.com$`)},
 	{"path of a machine", regexp.MustCompile(`(/home/|/Users/|[A-Z]:\\Users\\)[A-Za-z][\w.-]+|/tmp/claude-\w+`), regexp.MustCompile(`^/home/(runner|user|nonroot|you)$`)},
 	{"private host", regexp.MustCompile(`(?i)\b[a-z0-9][a-z0-9-]*(\.[a-z0-9-]+)*\.(lan|local|internal|intranet|corp|home\.arpa|fritz\.box|svc|cluster\.local)\b(?:[:/]|\s|$|["'])`), regexp.MustCompile(`^fault\.`)},
-	{"address of a machine", regexp.MustCompile(`\b(\d{1,3}\.){3}\d{1,3}\b`), regexp.MustCompile(`^(127\.|0\.0\.0\.0|255\.|10\.0\.0\.[01]$|10\.1\.2\.3$|100\.64\.0\.|169\.254\.|172\.1[68]\.0\.|192\.0\.0\.0|192\.0\.2\.|192\.168\.0\.0$|192\.168\.1\.1$|192\.88\.99\.0|198\.1[89]\.|198\.51\.100\.|203\.0\.113\.|224\.0\.0\.1$|240\.0\.0\.[01]$|1\.1\.1\.1$|8\.8\.8\.8$)`)},
+	{"address of a machine", regexp.MustCompile(`\b(\d{1,3}\.){3}\d{1,3}\b`), regexp.MustCompile(`^(127\.|0\.0\.0\.0|255\.|10\.0\.0\.[01]$|10\.1\.2\.3$|100\.64\.0\.|169\.254\.|172\.1[68]\.0\.|192\.0\.0\.0|192\.0\.2\.|192\.168\.0\.0$|192\.168\.1\.[01]$|192\.88\.99\.0|198\.1[89]\.|198\.51\.100\.|203\.0\.113\.|224\.0\.0\.1$|240\.0\.0\.[01]$|1\.1\.1\.1$|8\.8\.8\.8$)`)},
 	{"street", regexp.MustCompile(`\b[A-ZÄÖÜ][a-zäöüß-]+(straße|strasse|str\.|weg|gasse|allee|platz) \d+[a-z]?\b`), nil},
 	{"post code", regexp.MustCompile(`\b(D-)?\d{5} [A-ZÄÖÜ][a-zäöüß]{3,}\b`), nil},
 	{"coordinates", regexp.MustCompile(`\b(4[7-9]|5[0-5])\.\d{4,}\s*[,;]\s*\d{1,2}\.\d{4,}`), nil},
