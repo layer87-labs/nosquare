@@ -166,6 +166,7 @@ Home Assistant bindings are deliberately **not** in this file. They stay in `mod
 |---|---|---|
 | beams, joists, members | length, width, height | width and height; the length comes from points |
 | roof windows (`on`) | width, length on the slope, usual thickness | width and length |
+| a row of members (`towards`) | as above | as above; its `provenance` is the weakest source of its points and of what says how far apart they are (`spacing` or `count`, and `start`), and `assumed` when nobody recorded that. Up to 0.14.1 only the points counted |
 | ceiling voids | extent in x and y, height | the height |
 
 Where the height of the underside of a beam comes from is not in this file, nor is the source of the size of devices.

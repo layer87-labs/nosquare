@@ -28,6 +28,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Lawn and ground no longer show through a terrace or a yard of the building (`core:terrace`) that lies at the height of the ground. Around one that lies deeper, the ground ends in a side.
 - A room that is only planned no longer shows its floor, slab and ceiling when the plan is switched off.
 - 3D view: furniture has solid lines, also when it is planned or when the room around it is still being measured, and its card no longer says that a measurement is missing. A size that was told is enough. A planned piece is no longer see-through either. The card still says that it is planned and where place and size come from, and "Today" under the plan still hides it. Walls, openings, lines, devices and sanitary fixtures keep their dashes. (#238)
+- A row of rafters, joists or other members is no better known than its spacing. With points that were measured and a spacing that is only assumed, the row said "measured"; now it says "assumed". (#242)
 
 ## 0.14.1 — 2026-12-26
 
