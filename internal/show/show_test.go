@@ -2,6 +2,7 @@ package show
 
 import (
 	"bytes"
+	"image/color"
 	"image/png"
 	"os"
 	"regexp"
@@ -376,5 +377,30 @@ func TestFarApartIsNoPicture(t *testing.T) {
 	_, _, err := Picture(t.Context(), g, What{}, "en")
 	if fault.CodeOf(err) != fault.Limit || !strings.Contains(err.Error(), "300 km apart") {
 		t.Errorf("%v", err)
+	}
+}
+
+func TestColourOfAType(t *testing.T) {
+	if got := paint("#0aB1ff"); got != (color.RGBA{0x0a, 0xb1, 0xff, 255}) {
+		t.Errorf("%v", got)
+	}
+	for _, wrong := range []string{"", "#", "#abc", "#aabbc", "#aabbccd", "#aabbccdd", "#aabbcg", "#+abbcc", "aabbcc", "#ääö"} {
+		if got := paint(wrong); got != paint(usualObject) {
+			t.Errorf("%q gives %v", wrong, got)
+		}
+	}
+}
+
+// A door with glass is drawn as a closed leaf, so the words have to say it.
+func TestDoorsWithGlassAreNamed(t *testing.T) {
+	g := own(t, "detached-house")
+	i := slices.IndexFunc(g.Openings, func(o *geometry.Opening) bool { return o.Storey == "s-ground" && strings.Contains(o.Type, "door") })
+	door := g.Openings[i]
+	for _, glass := range []*geometry.DoorGlass{nil, {Kind: "full"}} {
+		door.Glass = glass
+		words := strings.Join(parts(t, g, What{Storey: "s-ground"}).seen.Remarks, " ")
+		if named := regexp.MustCompile(`These doors have glass[^.]*\b` + door.ID + `\b`).MatchString(words); named != (glass != nil) {
+			t.Errorf("glass %v: %s", glass, words)
+		}
 	}
 }

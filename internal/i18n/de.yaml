@@ -1935,6 +1935,7 @@
 "Only pipes and cables that are recorded are in the picture. There can be others.": "Im Bild sind nur Rohre und Kabel, die aufgenommen sind. Es kann weitere geben."
 "Pipes and cables that somebody came across are not in the picture (%d).": "Rohre und Kabel, auf die jemand gestoßen ist, sind nicht im Bild (%d)."
 "Some estimates have closed edges: they have a place and a size, but one of them is only assumed and nobody has measured it.": "Manche Schätzungen haben geschlossene Kanten: Sie haben Ort und Größe, aber eins davon ist nur angenommen und niemand hat es gemessen."
+"These doors have glass, which the picture does not show: %s.": "Diese Türen haben Glas, das im Bild nicht zu sehen ist: %s."
 "These are estimates as well and only counted here: %s.": "Auch das sind Schätzungen, hier nur gezählt: %s."
 "a picture is of house, storey or room": "ein Bild zeigt house, storey oder room"
 "a picture of a storey takes no room": "ein Bild von einem Geschoss nimmt keinen Raum"

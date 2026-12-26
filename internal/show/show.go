@@ -89,6 +89,7 @@ type scene struct {
 	dashed   bool               // something is
 	assumed  bool               // something with closed edges is only assumed
 	hidden   int                // devices behind plaster
+	glazed   []string           // doors with glass
 }
 
 // estimates are what is only estimated among the things of a kind.
@@ -166,6 +167,9 @@ func (s *scene) fill() {
 	s.absent()
 	if s.hidden > 0 {
 		s.remark("Devices behind plaster are not drawn (%d).", s.hidden)
+	}
+	if len(s.glazed) > 0 {
+		s.remark("These doors have glass, which the picture does not show: %s.", some(s.glazed))
 	}
 	s.estimates()
 }

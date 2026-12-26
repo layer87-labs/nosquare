@@ -193,6 +193,9 @@ func (s *scene) opening(o *geometry.Opening, end float64) {
 		return []plane.P3{at(left, low), at(right, low), at(right, high), at(left, high)}
 	}
 	if door {
+		if o.Glass != nil {
+			s.glazed = append(s.glazed, o.ID)
+		}
 		s.put("leaf", o.State.Or(), o.Determined, false, true, pane[:])
 		return
 	}
