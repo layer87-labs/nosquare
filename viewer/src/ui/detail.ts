@@ -5,7 +5,7 @@ import { dict, type Lang } from '../i18n.ts';
 import { type LiveState, liveRows } from '../live.ts';
 import { type Entity, isOutside, type Model, nodeOf, type Trace } from '../model.ts';
 import { isInternal, propertyName, propertyText, propsOf } from '../properties.ts';
-import { raftersUnder, weakest } from '../rafters.ts';
+import { linesOf, raftersUnder, weakest } from '../rafters.ts';
 import { panelGap, slabMaterial } from '../scene/parts.ts';
 import { PROVENANCE_COLORS } from '../scene/styles.ts';
 import type { Format } from '../units.ts';
@@ -192,18 +192,24 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     const quiet = (text: string) => h('p', { class: 'muted' }, text);
     const found = raftersUnder(model, d);
     if (!found?.recorded) return [quiet(w.raftersMissing)];
-    const { under } = found;
-    if (!under.length) return [quiet(w.raftersBeside)];
+    const lines = linesOf(found.under);
+    if (!lines.length) return [quiet(found.askew.length ? w.raftersAskew : w.raftersBeside)];
     const roof = model.geo.roofs.find((r) => r.id === d.roof)!;
     const from = (...all: Provenance[]) => t.prov[weakest(...all)];
     const line = (name: string, value: string, source = '') => h('div', { class: 'row' }, h('dt', {}, name), h('dd', {}, source ? `${value}, ${source[0].toLowerCase()}${source.slice(1)}` : value));
-    const apart = under.slice(1).map((x, i) => x.at - under[i].at);
-    const range = [...new Set([Math.min(...apart), Math.max(...apart)].map((x) => format.length(x)))].join(' – ');
+    const apart = found.rows.flatMap((r) => r.steps.slice(1, -1)).filter((s) => !s.between);
+    const lengths = apart.map((s) => s.length);
+    const range = [...new Set([Math.min(...lengths), Math.max(...lengths)].map((x) => format.length(x)))].join(' – ');
+    const planned = lines.filter((l) => l.planned).length;
+    const crooked = Math.max(0, ...found.under.map((x) => (x.ends ? Math.abs(x.ends[1] - x.ends[0]) : 0)));
     return [
       h('dl', {},
-        line(w.rafterCount, String(under.length)),
-        apart.length ? line(w.rafterStep, range, from(...under.map((x) => x.provenance))) : null,
-        line(found.upwards ? w.rafterFirstUp : w.rafterFirst, format.length(under[0].at), from(under[0].provenance, roof.determined ? roof.provenance : 'assumed'))),
+        line(w.rafterCount, planned ? `${lines.length}, ${w.raftersPlanned.replace('{n}', String(planned))}` : String(lines.length)),
+        apart.length ? line(w.rafterStep, range, from(...apart.map((s) => s.basis))) : null,
+        line(found.upwards ? w.rafterFirstUp : w.rafterFirst, format.length(lines[0].at), from(lines[0].basis, roof.determined ? roof.provenance : 'assumed'))),
+      found.rows.length > 1 ? quiet(w.rafterRows.replace('{n}', String(found.rows.length))) : null,
+      crooked ? quiet(w.raftersCrooked.replace('{n}', format.length(crooked))) : null,
+      found.askew.length ? quiet(w.raftersMoreAskew) : null,
       quiet(w.raftersNote),
     ];
   };

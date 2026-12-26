@@ -25,7 +25,11 @@ func TestRaftersBelowPanels(t *testing.T) {
 		near(t, "place of the rafter from the left edge of the roof", x.At, 790+750*float64(i), 1)
 		near(t, "its width", x.Width, 80, 0.5)
 	}
-	steps := under.Steps()
+	rows := under.Rows()
+	if len(rows) != 1 || len(rows[0].Numbers) != 14 {
+		t.Fatalf("rows: %+v", rows)
+	}
+	steps := rows[0].Steps
 	if len(steps) != 15 {
 		t.Fatalf("%d steps", len(steps))
 	}

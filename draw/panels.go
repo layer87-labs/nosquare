@@ -17,6 +17,9 @@ import (
 // panelRow is the distance between two rows of dimensions, mm on paper: each has a word below its numbers.
 const panelRow = 11.0
 
+// mostRows of rafters one above the other get dimensions; the list has all of them.
+const mostRows = 4
+
 func (m *Model) panelsDrawing(f *geometry.SolarField, scale float64) *drawing {
 	r, word := geometry.RaftersUnder(m.g, f.ID), m.t.word
 	c := newCanvas(scale, m.numbers)
@@ -52,11 +55,30 @@ func (m *Model) panelsDrawing(f *geometry.SolarField, scale float64) *drawing {
 		}
 		return p2{along, across}
 	}
-	for i, x := range r.Under {
-		from, to := at(x.At-x.Width/2, x.From), at(x.At+x.Width/2, x.To)
-		c.outline(plane.Polygon(rectangle(from[0], from[1], to[0], to[1])), ink("S-RAFTER", "visible").dashed("hidden").in(memberColor).of(x.Element))
-		number := c.letter(at(x.At, r.Side[1-r.Along]+c.mm(3)), strconv.Itoa(i+1), 2.5, ink("S-RAFTER", "thin").in(memberColor))
-		c.text(number)
+	for _, x := range r.Under {
+		ends := [2]float64{x.At, x.At}
+		if x.Ends != nil {
+			ends = *x.Ends
+		}
+		half := x.Width / 2
+		ring := plane.Ring{at(ends[0]-half, x.From), at(ends[0]+half, x.From), at(ends[1]+half, x.To), at(ends[1]-half, x.To)}
+		c.outline(plane.Polygon(ring), ink("S-RAFTER", "visible").dashed("hidden").in(memberColor).of(x.Element))
+	}
+	// the numbers of rafters close to each other stand one above the other
+	const numberHeight, level = 2.5, 3.2 // mm on paper
+	lines, levels := r.Lines(), 0
+	var taken []float64 // where the last number of every level ends
+	for _, l := range lines {
+		text, half := strconv.Itoa(l.Number), 0.0
+		if half = textWidth(text, c.mm(numberHeight), false)/2 + c.mm(0.5); r.Along == 1 {
+			half = c.mm(level) / 2
+		}
+		k := slices.IndexFunc(taken, func(end float64) bool { return end <= l.At-half })
+		if k < 0 {
+			k, taken = len(taken), append(taken, 0)
+		}
+		taken[k], levels = l.At+half, max(levels, k)
+		c.text(c.letter(at(l.At, r.Side[1-r.Along]+c.mm(3+level*float64(k))), text, numberHeight, ink("S-RAFTER", "thin").in(memberColor)))
 	}
 
 	letters := false
@@ -69,7 +91,7 @@ func (m *Model) panelsDrawing(f *geometry.SolarField, scale float64) *drawing {
 		offset := c.mm(panelRow * float64(rows[axis]+1))
 		if far { // above and to the right, beyond the numbers of the rafters
 			start = start.Add(-r.Side[1-axis], away)
-			away, offset = p2{-away[0], -away[1]}, c.mm(panelRow+3)
+			away, offset = p2{-away[0], -away[1]}, c.mm(panelRow+3+level*float64(levels))
 		} else {
 			rows[axis]++
 		}
@@ -88,15 +110,18 @@ func (m *Model) panelsDrawing(f *geometry.SolarField, scale float64) *drawing {
 		x.below, x.id = texts, f.ID
 		c.chain(x)
 	}
-	if len(r.Under) > 0 {
-		places, sources := []float64{r.Low[r.Along]}, []observation.Provenance{}
-		for _, s := range r.Steps() {
-			places, sources = append(places, places[len(places)-1]+s.Length), append(sources, s.Basis)
+	rafterRows := r.Rows()
+	if len(lines) > 0 {
+		for _, row := range rafterRows[:min(len(rafterRows), mostRows)] {
+			places, sources := []float64{r.Low[r.Along]}, []observation.Provenance{}
+			for _, s := range row.Steps {
+				places, sources = append(places, places[len(places)-1]+s.Length), append(sources, s.Basis)
+			}
+			dimension(r.Along, false, places, sources)
 		}
-		dimension(r.Along, false, places, sources)
-		first, last := r.Under[0], r.Under[len(r.Under)-1]
-		places, sources = []float64{0, first.At}, []observation.Provenance{observation.Weakest(r.Basis, first.Basis)}
-		if len(r.Under) > 1 {
+		first, last := lines[0], lines[len(lines)-1]
+		places, sources := []float64{0, first.At}, []observation.Provenance{observation.Weakest(r.Basis, first.Basis)}
+		if len(lines) > 1 {
 			places, sources = append(places, last.At), append(sources, observation.Weakest(first.Basis, last.Basis))
 		}
 		dimension(r.Along, false, append(places, r.Side[r.Along]), append(sources, observation.Weakest(r.Basis, last.Basis)))
@@ -139,7 +164,8 @@ func (m *Model) panelsDrawing(f *geometry.SolarField, scale float64) *drawing {
 	case !r.Recorded:
 		c.text(c.letter(p2{r.Side[0] / 2, r.Side[1] + c.mm(3)}, word["rafters_none"], 3.5, ink("S-RAFTER", "thin").in(memberColor)))
 		d.notes = append(d.notes, word["rafters_missing"], word["rafters_measure"])
-	case len(r.Under) == 0:
+	case len(lines) == 0 && len(r.Askew) > 0: // said below
+	case len(lines) == 0:
 		d.notes = append(d.notes, word["rafters_beside"])
 	default:
 		d.blocks = append(d.blocks, m.rafterTable(r))
@@ -147,13 +173,25 @@ func (m *Model) panelsDrawing(f *geometry.SolarField, scale float64) *drawing {
 	if len(r.Askew) > 0 {
 		d.notes = append(d.notes, word["rafters_askew"])
 	}
+	if len(rafterRows) > 1 {
+		d.notes = append(d.notes, word["rafter_rows"])
+	}
+	if len(rafterRows) > mostRows {
+		d.notes = append(d.notes, word["rafter_rows_more"])
+	}
+	if r.Crooked() > 0 {
+		d.notes = append(d.notes, word["rafters_crooked"])
+	}
+	if len(lines) > 0 {
+		d.notes = append(d.notes, word["rows_rounded"])
+	}
 	d.notes = append(d.notes, word["panels_note"])
 	panel := word["panel"]
 	if f.State == building.Planned {
 		panel += ", " + word["planned"]
 	}
 	rowsOf := []legendRow{{stroke("thin", style.Dash, black), panel}}
-	if len(r.Under) > 0 {
+	if len(lines) > 0 {
 		rowsOf = append(rowsOf, legendRow{stroke("visible", "hidden", memberColor), word["rafter_below"]})
 	}
 	if len(r.Openings) > 0 {
@@ -179,7 +217,25 @@ func (m *Model) rafterTable(r *geometry.Rafters) *Canvas {
 	word := m.t.word
 	edgeOf := []string{"from_left_edge", "from_lower_edge"}[r.Along]
 	head := []string{word["number"], word["part"], word[edgeOf], word["to_next"], word["width"], word["source"]}
-	steps := r.Steps()
+	// the next one beside it is not always the one with the next number
+	next := map[int]struct {
+		number int
+		step   geometry.Step
+	}{}
+	for _, row := range r.Rows() {
+		for i, n := range row.Numbers[1:] {
+			if old, ok := next[row.Numbers[i]]; !ok || row.Steps[i+1].Length < old.step.Length {
+				old.number, old.step = n, row.Steps[i+1]
+				next[row.Numbers[i]] = old
+			}
+		}
+	}
+	rounding := func(p observation.Provenance) float64 {
+		if p == observation.Survey {
+			return 5
+		}
+		return 10
+	}
 	var rows [][]string
 	for i, x := range r.Under {
 		named, state := "", ""
@@ -191,19 +247,19 @@ func (m *Model) rafterTable(r *geometry.Rafters) *Canvas {
 		if x.State == building.Planned {
 			state = ", " + word["planned"]
 		}
-		rounding := func(p observation.Provenance) float64 {
-			if p == observation.Survey {
-				return 5
+		to := "–"
+		if n, ok := next[x.Number]; ok && (i == 0 || r.Under[i-1].Number != x.Number) {
+			if to = m.numbers.metres(n.step.Length, rounding(n.step.Basis)); n.number != x.Number+1 {
+				to += " (" + word["number"] + " " + strconv.Itoa(n.number) + ")"
 			}
-			return 10
 		}
-		next := "–"
-		if i+1 < len(r.Under) {
-			next = m.numbers.metres(steps[i+1].Length, rounding(steps[i+1].Basis))
+		step := rounding(observation.Weakest(r.Basis, x.Basis))
+		at := m.numbers.metres(x.At, step)
+		if x.Ends != nil {
+			at = m.numbers.metres(x.Ends[0], step) + " – " + m.numbers.metres(x.Ends[1], step)
 		}
-		place := observation.Weakest(r.Basis, x.Basis)
 		rows = append(rows, []string{
-			strconv.Itoa(i + 1), named + state, m.numbers.metres(x.At, rounding(place)), next,
+			strconv.Itoa(x.Number), named + state, at, to,
 			m.numbers.metres(x.Width, rounding(x.Size)) + " (" + word[sourceWord[x.Size]] + ")", word[sourceWord[x.Basis]],
 		})
 	}

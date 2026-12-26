@@ -1161,6 +1161,28 @@ test('a selected field of solar panels shows the recorded rafters below it, with
   await page.waitForTimeout(500);
   expect(await yellow()).toBeLessThan(0);
 });
+
+test('the card of solar panels says when rafters are planned, turned or in rows of their own', async ({ page }) => {
+  const cases = JSON.parse(readFileSync(new URL('../../geometry/testdata/rafters-below-panels.json', import.meta.url), 'utf8')) as { name: string; geometry: Partial<Geometry> }[];
+  const geo = JSON.parse(readFileSync(new URL('detached-house/derived/geometry.json', root), 'utf8')) as Geometry;
+  let now = {};
+  await page.route('**/detached-house*.json', (route) => route.fulfill({ json: { ...geo, ...now } }));
+  const card = page.getByRole('complementary', { name: 'Details' });
+  for (const [name, wanted] of Object.entries({
+    'a row turned by 4.7 degrees': 'all of them run at an angle',
+    'a row turned by 2.4 degrees': 'from one end to the other up to 0.203 m',
+    'straight ones and one at an angle': 'More of them below the panels run at an angle',
+    'two rows one above the other': 'They lie in 2 rows one above the other',
+    'a planned one among them': '15, 1 of them only planned',
+  })) {
+    now = cases.find((c) => c.name === name)!.geometry;
+    await page.goto('about:blank');
+    const problems = await open(page, '/?building=detached-house&lang=en#states=existing,planned&sel=e-solar-1');
+    await expect(card, name).toContainText(wanted);
+    expect(problems, name).toEqual([]);
+  }
+});
+
 test('solar panels: dark glass in a frame, crosses on those in the shade, and a card that says what is only drawn', async ({ page }) => {
   await page.route('**/suns/*.json', (route) => route.fulfill({ json: { fields: [{ id: 'e-solar-1', lost: 0.12, good: 24, shaded: [{ row: 1, column: 2, lost: 0.26 }] }], note: '' } }));
   const geo = JSON.parse(readFileSync(new URL('detached-house/derived/geometry.json', root), 'utf8')) as Geometry;

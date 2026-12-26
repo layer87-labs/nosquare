@@ -8,6 +8,7 @@ import (
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/planning"
 )
 
@@ -171,15 +172,35 @@ func TestRaftersBelowPanelsAreNamedWithTheirSource(t *testing.T) {
 		list := planning.List(b, g, lang)
 		return list.Panels[slices.IndexFunc(list.Panels, func(f planning.Field) bool { return f.ID == "e-solar-1" })].Rafters
 	}
-	if x := rafters(g.Geometry, "en"); x == nil || x.Text != "14 rafters below the panels, 750 mm from middle to middle (read off a plan), first one 790 mm from the left edge of the roof (read off a plan)" || len(x.Steps) != 15 || x.Note != planning.RaftersNote {
+	if x := rafters(g.Geometry, "en"); x == nil || x.Text != "14 rafters below the panels, 750 mm from middle to middle (read off a plan), first one 790 mm from the left edge of the roof (read off a plan)" || len(x.Rows) != 1 || len(x.Rows[0].Steps) != 15 || x.Note != planning.RaftersNote {
 		t.Errorf("%+v", x)
 	}
 	bare := *g.Geometry
 	bare.Elements = slices.DeleteFunc(slices.Clone(bare.Elements), func(e *geometry.Element) bool { return e.Type == "core:rafter" })
-	if x := rafters(&bare, "en"); x == nil || x.Recorded || x.Text != planning.RaftersMissing || len(x.Steps) != 0 {
+	if x := rafters(&bare, "en"); x == nil || x.Recorded || x.Text != planning.RaftersMissing || len(x.Rows) != 0 {
 		t.Errorf("without rafters: %+v", x)
 	}
 	if x := rafters(&bare, "de"); x == nil || !strings.HasPrefix(x.Text, "Sparren: nicht eingegeben") || x.Note == planning.RaftersNote {
 		t.Errorf("without rafters, German: %+v", x)
+	}
+}
+
+func TestRaftersThatAreNotARowSaySo(t *testing.T) {
+	t.Parallel()
+	b, example := derive(t, house(t))
+	for name, want := range map[string]string{
+		"a rafter in two pieces with a window between them": "one rafter below the panels, first one 7900 mm from the left edge of the roof (read off a plan)",
+		"a row turned by 4.7 degrees":                       "Rafters lie below the panels, but all of them run at an angle to this side of the roof, such as at a hip or a valley. They have no distance here.",
+		"a row turned by 2.4 degrees":                       "14 rafters below the panels, 750 mm from middle to middle (measured), first one 892 mm from the left edge of the roof (read off a plan). Not all run quite straight: from one end to the other up to 203 mm. The distances hold halfway between their ends",
+		"straight ones and one at an angle":                 "5 rafters below the panels, 750 mm from middle to middle (read off a plan), first one 790 mm from the left edge of the roof (read off a plan). More of them below the panels run at an angle, such as at a hip or a valley, and have no distance here",
+		"two rows one above the other":                      "24 rafters below the panels, 800 mm from middle to middle (measured), first one 1100 mm from the left edge of the roof (read off a plan). They lie in 2 rows one above the other, each with places of its own",
+		"a planned one among them":                          "15 rafters below the panels, 1 of them only planned, 340–750 mm from middle to middle (read off a plan), first one 790 mm from the left edge of the roof (read off a plan)",
+		"a single one":                                      "one rafter below the panels, first one 5300 mm from the left edge of the roof (read off a plan)",
+	} {
+		g, id := houses.RaftersBelowPanels(t, example.Geometry, name)
+		list := planning.List(b, g, "en")
+		if x := list.Panels[slices.IndexFunc(list.Panels, func(f planning.Field) bool { return f.ID == id })].Rafters; x == nil || x.Text != want {
+			t.Errorf("%s: %+v\nwant %s", name, x, want)
+		}
 	}
 }

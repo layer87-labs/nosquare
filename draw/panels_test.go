@@ -1,12 +1,14 @@
 package draw
 
 import (
+	"math"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/houses"
 )
 
 func TestRaftersBelowPanels(t *testing.T) {
@@ -37,6 +39,102 @@ func TestRaftersBelowPanels(t *testing.T) {
 		for _, w := range words {
 			if !strings.Contains(text, w) {
 				t.Errorf("%s: no %q without rafters: %s", language, w, text)
+			}
+		}
+	}
+}
+
+func raftersSheet(t *testing.T, name string) *Sheet {
+	t.Helper()
+	g, _ := houses.RaftersBelowPanels(t, load(t, "detached-house"), name)
+	return sheets(t, modelOf(t, g, "en", 0), Request{Types: []string{"panels"}, Planned: true})[0]
+}
+
+// membersOn are the outlines of the rafters of a sheet, each with its lowest and highest place up the slope.
+func membersOn(s *Sheet) (all [][]p2) {
+	for _, x := range s.Drawing.Items {
+		if o, ok := x.(Path); ok && o.Style.Layer == "S-RAFTER" {
+			all = append(all, o.Points)
+		}
+	}
+	return all
+}
+
+func TestARafterEndsAtAWindow(t *testing.T) {
+	s := raftersSheet(t, "a rafter in two pieces with a window between them")
+	outlines := membersOn(s)
+	if len(outlines) != 2 {
+		t.Fatalf("%d pieces", len(outlines))
+	}
+	for _, o := range outlines {
+		low, high := math.Inf(1), math.Inf(-1)
+		for _, p := range o {
+			low, high = min(low, p[1]), max(high, p[1])
+		}
+		if low < 1500 && high > 2300 {
+			t.Errorf("a rafter through the window, from %v to %v", low, high)
+		}
+	}
+	text := onPaper(s)
+	for _, w := range []string{"8 (from plan)", "12 (measured)"} {
+		if !strings.Contains(text, w) {
+			t.Errorf("no width %q: %s", w, text)
+		}
+	}
+}
+
+func TestASheetOfRaftersDoesNotContradictItself(t *testing.T) {
+	const beside, askew = "none lies below the panels", "at an angle to this side"
+	if text := onPaper(raftersSheet(t, "a row turned by 4.7 degrees")); strings.Contains(text, beside) || !strings.Contains(text, askew) {
+		t.Errorf("only rafters at an angle: %s", text)
+	}
+	if text := onPaper(raftersSheet(t, "straight ones and one at an angle")); !strings.Contains(text, askew) {
+		t.Errorf("one at an angle: %s", text)
+	}
+}
+
+func TestCrookedRaftersAreDrawnAsTheyLie(t *testing.T) {
+	s := raftersSheet(t, "a row turned by 2.4 degrees")
+	o := membersOn(s)[0]
+	low, high := math.Inf(1), math.Inf(-1)
+	for _, p := range o {
+		low, high = min(low, p[0]), max(high, p[0])
+	}
+	if math.Abs(high-low-283) > 5 { // 203 from end to end and 80 wide
+		t.Errorf("drawn over %v mm along the roof", high-low)
+	}
+	if text := onPaper(s); !strings.Contains(text, "79 – 99") || !strings.Contains(text, "as they lie") {
+		t.Errorf("not both ends in the list: %s", text)
+	}
+}
+
+func TestRowsOfRaftersHaveTheirOwnDimensions(t *testing.T) {
+	s := raftersSheet(t, "two rows one above the other")
+	all := values(dimensions(s, ""))
+	if n := slices.Index(all, "10"); n >= 0 {
+		t.Errorf("a distance between rafters that are not beside each other: %v", all)
+	}
+	missing(t, "distances", all, "80")
+	if text := onPaper(s); !strings.Contains(text, "80 (No. 3)") || !strings.Contains(text, "may differ by 1 cm") {
+		t.Errorf("the list does not name the next one beside it: %s", text)
+	}
+}
+
+func TestNumbersOfRaftersDoNotLieOnEachOther(t *testing.T) {
+	s := raftersSheet(t, "doubled ones")
+	var at []Text
+	for _, x := range s.Drawing.Items {
+		if n, ok := x.(Text); ok && n.Style.Layer == "S-RAFTER" {
+			at = append(at, n)
+		}
+	}
+	if len(at) != 22 {
+		t.Fatalf("%d numbers", len(at))
+	}
+	for i, a := range at {
+		for _, b := range at[i+1:] {
+			if wide := (textWidth(a.Value, a.Height, false) + textWidth(b.Value, b.Height, false)) / 2; math.Abs(a.At[0]-b.At[0]) < wide && math.Abs(a.At[1]-b.At[1]) < a.Height {
+				t.Errorf("%s and %s lie on each other", a.Value, b.Value)
 			}
 		}
 	}
