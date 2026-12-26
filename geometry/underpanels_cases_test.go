@@ -1,0 +1,275 @@
+package geometry_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/canon"
+	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/houses"
+	"github.com/layer87-labs/nosquare/observation"
+)
+
+// raftersFile has the cases below with what has to be found in each. viewer/tests/rafters.test.ts reads it too: the viewer
+// has the same rules in its own language.
+const raftersFile = "testdata/rafters-below-panels.json"
+
+type raftersCase struct {
+	Name     string `json:"name"`
+	Field    string `json:"field"`
+	Geometry struct {
+		Roofs    []*geometry.Roof       `json:"roofs"`
+		Solar    []*geometry.SolarField `json:"solar"`
+		Elements []*geometry.Element    `json:"elements"`
+	} `json:"geometry"`
+	Want struct {
+		*geometry.Rafters
+		Rows    []geometry.RafterRow `json:"rows"`
+		Planned int                  `json:"planned"`
+	} `json:"want"`
+}
+
+// member is a row of rafters, or a single one without spacing, on the south side of the detached house: x and y of its
+// ends in mm. It lies in the depth of the rafters of the example.
+type member struct {
+	id                 string
+	x0, y0, x1, y1     float64
+	width, spacing, to float64
+	source, more       string
+}
+
+func withRafters(t *testing.T, members ...member) *houses.House {
+	h := houses.Example(t, "detached-house")
+	const file = "model/elements/structure.yaml"
+	text := h.Text(file)
+	start := strings.Index(text, `  - id: "e-rafters-south"`)
+	end := strings.Index(text, `  - id: "e-rafters-north"`)
+	var points, elements strings.Builder
+	z := func(y float64) float64 { return 3358 + (y+480)*0.8 }
+	for _, m := range members {
+		at := func(n int, x, y float64) {
+			id := fmt.Sprintf("p-%s-%d", m.id, n)
+			fmt.Fprintf(&points, "  - {id: %q, kind: \"structure\"}\n", id)
+			h.Add(houses.Row{"kind": "coordinate", "at": id, "value": []float64{x, y, z(y)}, "source": m.source, "sigma": 10})
+		}
+		at(1, m.x0, m.y0)
+		at(2, m.x1, m.y1)
+		fmt.Fprintf(&elements, "  - id: \"e-%[1]s\"\n    type: \"core:rafter\"\n    line: [\"p-%[1]s-1\", \"p-%[1]s-2\"]\n    ends: \"plumb\"\n%[2]s", m.id, m.more)
+		sizes := map[string]float64{"width": m.width, "height": 220}
+		if m.spacing > 0 {
+			at(3, m.to, m.y0)
+			fmt.Fprintf(&elements, "    towards: \"p-%s-3\"\n", m.id)
+			sizes["spacing"] = m.spacing
+		}
+		for param, v := range sizes {
+			h.Add(houses.Row{"kind": "dimension", "target": "e-" + m.id, "param": param, "value": v, "source": m.source})
+		}
+	}
+	text = text[:start] + elements.String() + text[end:]
+	text = strings.Replace(text, "points:\n", "points:\n"+points.String(), 1)
+	for n := 1; n <= 3; n++ {
+		text = strings.Replace(text, fmt.Sprintf("  - {id: \"p-rafters-south-%d\", kind: \"structure\"}\n", n), "", 1)
+	}
+	if err := h.Write(context.Background(), file, []byte(text)); err != nil {
+		t.Fatal(err)
+	}
+	h.DropLines("observations/plan.jsonl", "rafters-south")
+	return h
+}
+
+func TestRaftersOfAllKindsBelowPanels(t *testing.T) {
+	const low, high, solar = -480.0, 4360.0, "model/elements/solar.yaml"
+	numbers := func(r *geometry.Rafters) (n []int) {
+		for _, x := range r.Under {
+			n = append(n, x.Number)
+		}
+		return n
+	}
+	is := func(t *testing.T, what string, got, want any) {
+		t.Helper()
+		if fmt.Sprint(got) != fmt.Sprint(want) {
+			t.Errorf("%s: %v, want %v", what, got, want)
+		}
+	}
+	var cases []raftersCase
+	for _, x := range []struct {
+		name  string
+		field string
+		house func(t *testing.T) *houses.House
+		look  func(t *testing.T, r *geometry.Rafters)
+	}{
+		{"a rafter in two pieces with a window between them", "", func(t *testing.T) *houses.House {
+			h := withRafters(t, member{id: "below", x0: 7600, y0: low, x1: 7600, y1: 300, width: 80, source: "plan"},
+				member{id: "above", x0: 7600, y0: 1600, x1: 7600, y1: high, width: 120, source: "survey"})
+			h.Edit(solar, "size: [1134, 1762]", "size: [900, 1700]")
+			h.Edit(solar, "upright: true", "upright: false\n      places: [[7100, 300], [7100, 2600], [7100, 3600]]")
+			h.Edit(solar, "clearance: 200", "clearance: 20")
+			return h
+		}, func(t *testing.T, r *geometry.Rafters) {
+			is(t, "numbers", numbers(r), []int{1, 1})
+			if len(r.Under) == 2 {
+				a, b := r.Under[0], r.Under[1]
+				is(t, "elements", []string{a.Element, b.Element}, []string{"e-below", "e-above"})
+				is(t, "widths", []float64{a.Width, b.Width}, []float64{80, 120})
+				is(t, "sources", []geometry.Provenance{a.Basis, a.Size, b.Basis, b.Size}, []geometry.Provenance{observation.Plan, observation.Plan, observation.Survey, observation.Survey})
+				if b.From-a.To < 1200 {
+					t.Errorf("no gap at the window: %v to %v, %v to %v", a.From, a.To, b.From, b.To)
+				}
+			}
+		}},
+		{"a row turned by 4.7 degrees", "", func(t *testing.T) *houses.House {
+			return withRafters(t, member{id: "turned", x0: -260, y0: low, x1: 140, y1: high, width: 80, spacing: 750, to: 10980, source: "plan"})
+		}, func(t *testing.T, r *geometry.Rafters) {
+			is(t, "with a distance", len(r.Under), 0)
+			is(t, "at an angle", r.Askew, []string{"e-turned"})
+		}},
+		{"a row turned by 2.4 degrees", "", func(t *testing.T) *houses.House {
+			return withRafters(t, member{id: "slight", x0: -260, y0: low, x1: -57, y1: high, width: 80, spacing: 750, to: 10980, source: "survey"})
+		}, func(t *testing.T, r *geometry.Rafters) {
+			if len(r.Under) == 0 || r.Under[0].Ends == nil {
+				t.Fatalf("both ends of a crooked rafter are not told: %+v", r.Under)
+			}
+			near(t, "from end to end", r.Crooked(), 203, 3)
+			near(t, "the end at the eaves from the left edge", r.Under[0].Ends[0], 790, 5)
+		}},
+		{"straight ones and one at an angle", "", func(t *testing.T) *houses.House {
+			return withRafters(t, member{id: "straight", x0: -260, y0: low, x1: -260, y1: high, width: 80, spacing: 750, to: 4200, source: "plan"},
+				member{id: "angle", x0: 5000, y0: low, x1: 8000, y1: high, width: 100, source: "plan"})
+		}, func(t *testing.T, r *geometry.Rafters) {
+			is(t, "at an angle", r.Askew, []string{"e-angle"})
+			if len(r.Under) < 5 {
+				t.Errorf("%d straight ones", len(r.Under))
+			}
+		}},
+		{"two rows one above the other", "", func(t *testing.T) *houses.House {
+			return withRafters(t, member{id: "lower", x0: 0, y0: low, x1: 0, y1: 1900, width: 80, spacing: 800, to: 10800, source: "survey"},
+				member{id: "upper", x0: 100, y0: 1950, x1: 100, y1: high, width: 80, spacing: 800, to: 10900, source: "survey"})
+		}, func(t *testing.T, r *geometry.Rafters) {
+			rows := r.Rows()
+			is(t, "rows", len(rows), 2)
+			for _, row := range rows {
+				for _, s := range row.Steps[1 : len(row.Steps)-1] {
+					near(t, "distance of neighbours", s.Length, 800*float64(1+s.Between), 1)
+				}
+			}
+		}},
+		{"a planned one among them", "", func(t *testing.T) *houses.House {
+			return withRafters(t, member{id: "there", x0: -260, y0: low, x1: -260, y1: high, width: 80, spacing: 750, to: 10980, source: "plan"},
+				member{id: "new", x0: 2400, y0: low, x1: 2400, y1: high, width: 80, source: "plan", more: "    state: \"planned\"\n"})
+		}, func(t *testing.T, r *geometry.Rafters) { is(t, "planned", r.Planned(), 1) }},
+		{"a single one", "", func(t *testing.T) *houses.House {
+			return withRafters(t, member{id: "one", x0: 5000, y0: low, x1: 5000, y1: high, width: 80, source: "survey"})
+		}, func(t *testing.T, r *geometry.Rafters) { is(t, "numbers", numbers(r), []int{1}) }},
+		{"doubled ones", "", func(t *testing.T) *houses.House {
+			return withRafters(t, member{id: "first", x0: 0, y0: low, x1: 0, y1: high, width: 80, spacing: 900, to: 10000, source: "survey"},
+				member{id: "second", x0: 80, y0: low, x1: 80, y1: high, width: 80, spacing: 900, to: 10080, source: "survey"})
+		}, func(t *testing.T, r *geometry.Rafters) {
+			is(t, "rows", len(r.Rows()), 1)
+			for i, l := range r.Lines()[1:] {
+				if d := l.At - r.Lines()[i].At; min(max(d-80, 80-d), max(d-820, 820-d)) > 1 {
+					t.Errorf("%v from one to the next", d)
+				}
+			}
+		}},
+		{"a hip roof with hip rafters and jack rafters", "", func(t *testing.T) *houses.House {
+			// the ridge ends 3 m from the eaves at both sides
+			members := []member{{id: "hip-left", x0: -300, y0: low, x1: 2700, y1: high, width: 120, source: "plan"},
+				{id: "hip-right", x0: 11020, y0: low, x1: 8020, y1: high, width: 120, source: "plan"}}
+			for i := range 5 { // each ends at the hip
+				x, y := 200+500*float64(i), low+(500+500*float64(i))*(high-low)/3000
+				members = append(members, member{id: fmt.Sprintf("jack-%d", i+1), x0: x, y0: low, x1: x, y1: y, width: 80, source: "plan"})
+			}
+			members = append(members, member{id: "common", x0: 2700, y0: low, x1: 2700, y1: high, width: 80, spacing: 760, to: 8100, source: "plan"})
+			h := withRafters(t, members...)
+			h.Edit("observations/plan.jsonl", `"at": "p-roof-3", "value": [11020,`, `"at": "p-roof-3", "value": [8020,`)
+			h.Edit("observations/plan.jsonl", `"at": "p-roof-4", "value": [-300,`, `"at": "p-roof-4", "value": [2700,`)
+			return h
+		}, func(t *testing.T, r *geometry.Rafters) {
+			is(t, "rows", len(r.Rows()), 1)
+			if !slices.ContainsFunc(r.Under, func(x geometry.Rafter) bool { return strings.HasPrefix(x.Element, "e-jack") }) {
+				t.Error("no jack rafters")
+			}
+			for _, id := range r.Askew {
+				if !strings.HasPrefix(id, "e-hip") {
+					t.Errorf("%s runs straight up", id)
+				}
+			}
+		}},
+		{"a dormer over the rafters of the main roof", "e-solar-dormer", func(t *testing.T) *houses.House {
+			h := withRafters(t, member{id: "main", x0: -260, y0: low, x1: -260, y1: high, width: 80, spacing: 750, to: 10980, source: "plan"})
+			points := ""
+			// its front stands half a metre over the slope, its back lies on it
+			for i, p := range [][3]float64{{3000, 1000, 5400}, {7000, 1000, 5400}, {7000, 3400, 6816}, {3000, 3400, 6816}} {
+				id := fmt.Sprintf("p-dormer-%d", i+1)
+				points += fmt.Sprintf("  - {id: %q, kind: \"roof\"}\n", id)
+				h.Add(houses.Row{"kind": "coordinate", "at": id, "value": p, "source": "plan", "sigma": 30})
+			}
+			h.Edit("model/elements/roof.yaml", "elements:\n", points+"elements:\n  - id: \"e-dormer\"\n    type: \"core:roof\"\n    planes:\n      - {id: \"front\", points: [\"p-dormer-1\", \"p-dormer-2\", \"p-dormer-3\", \"p-dormer-4\"]}\n")
+			h.Edit(solar, "elements:\n", "elements:\n  - id: \"e-solar-dormer\"\n    type: \"core:solar_panels\"\n    state: \"planned\"\n    panels: {roof: \"e-dormer\", plane: \"front\", size: [1000, 1650], upright: true, gap: 20, edge: 100, clearance: 100, places: [[200, 200], [1300, 200]]}\n")
+			return h
+		}, func(t *testing.T, r *geometry.Rafters) {
+			if r.Recorded || len(r.Under) > 0 {
+				t.Errorf("the rafters of the main roof count for the dormer: %+v", r.Under)
+			}
+		}},
+	} {
+		t.Run(x.name, func(t *testing.T) {
+			b, r := x.house(t).Derive()
+			field := x.field
+			if field == "" {
+				field = "e-solar-1"
+			}
+			found := geometry.RaftersUnder(r.Geometry, field)
+			if found == nil {
+				t.Fatalf("no panels: %v %+v %+v", b.Info.ID, r.Geometry.Solar[0], r.Report)
+			}
+			x.look(t, found)
+			c := raftersCase{Name: x.name, Field: field}
+			for _, f := range r.Geometry.Solar {
+				if f.ID == field {
+					c.Geometry.Solar = append(c.Geometry.Solar, f)
+				}
+			}
+			for _, e := range r.Geometry.Elements {
+				if e.Type == "core:rafter" && e.State != building.Removed {
+					c.Geometry.Elements = append(c.Geometry.Elements, e)
+				}
+			}
+			for _, y := range r.Geometry.Roofs {
+				if y.ID == c.Geometry.Solar[0].Roof {
+					c.Geometry.Roofs = append(c.Geometry.Roofs, y)
+				}
+			}
+			found.Openings = nil // the viewer does not ask for them
+			c.Want.Rafters, c.Want.Rows, c.Want.Planned = found, found.Rows(), found.Planned()
+			cases = append(cases, c)
+		})
+	}
+	if t.Failed() {
+		return
+	}
+	got, err := canon.JSON(cases)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *update {
+		if err := os.WriteFile(raftersFile, got, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := os.ReadFile(raftersFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !json.Valid(want) || !bytes.Equal(got, want) {
+		t.Errorf("%s is not what was found; go test ./geometry -run TestRaftersOfAllKindsBelowPanels -update writes it", raftersFile)
+	}
+}

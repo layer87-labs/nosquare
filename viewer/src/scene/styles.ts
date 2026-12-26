@@ -4,7 +4,7 @@ import { covered } from '../ground.ts';
 import { isShutOff } from '../disciplines.ts';
 import { LIVE_FLOWS, LIVE_OPEN, type LiveState } from '../live.ts';
 import { PropertyColors } from '../properties.ts';
-import { initialState, type ViewState } from '../state.ts';
+import { type Around, initialState, type ViewState } from '../state.ts';
 import { HIDDEN, type Part, type Style } from './batch.ts';
 
 export type Theme = 'light' | 'dark';
@@ -27,7 +27,9 @@ const TOKENS: Record<string, [string, string]> = {
   beyond: ['#e0e3d6', '#383c36'], // the ground, close to the background: it belongs to nothing
   sand: ['#e3d2a6', '#a8986f'],
   planting: ['#a9bd8f', '#5f7350'],
-  solar: ['#52627d', '#36455e'],
+  solar: ['#33415a', '#2b3850'],
+  under: ['#f0b429', '#f0b429'],
+  solar_frame: ['#a4abb4', '#7b838e'],
   shaded: ['#8a5a16', '#8a5a16'],
   shadeCross: ['#fff4dc', '#ffe3ae'],
   next_door: ['#c9c9cf', '#55555e'],
@@ -98,6 +100,10 @@ export function qualityColor(e: Entity, by: 'provenance' | 'uncertainty'): strin
   return SIGMA_CLASSES.find((c) => e.sigma! <= c.max)!.color;
 }
 
+/** A planned line or device that solid walls or the ground hide: all but what stands in the open. */
+export const planHidden = (model: Model): boolean =>
+  [...model.entities.values()].some((e) => e.status.state === 'planned' && (e.kind === 'segment' || (e.kind === 'node' && (!e.data.ground || covered(e.data)))));
+
 /** Behind plaster, or below the lowest floor. */
 function buried(e: Entity, lowest: number): boolean {
   if (e.kind !== 'node') return false;
@@ -145,6 +151,21 @@ const CLEAR: Partial<Record<Part['role'], number>> = { ground: 0.22, beyond: 0.0
 /** Linear colour of a token, null when there is none. */
 export const tokenColor = (token: string, theme: Theme) => (TOKENS[token] ? linear(TOKENS[token][theme === 'dark' ? 1 : 0]) : null);
 
+/** Everything that stands around the house is there: with the whole building as chosen, with the storey at ground level when somebody asks for it. */
+export const gardenShown = (state: ViewState, model: Model, level: number | null): boolean =>
+  !!model.geo.site && (level === null ? state.scope !== 'house' && !state.explode : state.garden && level === model.groundLevel && !state.room);
+/** How what stands next door is drawn. Nobody asked: it is there for the panels it shades, and seen together with them. */
+export function aroundShown(state: ViewState, model: Model, level: number | null): Around {
+  if (state.explode || (level !== null && (level !== model.groundLevel || state.room !== null))) return 'off';
+  if (state.around) return state.around;
+  const panels = (model.geo.solar ?? []).some((f) => (state.states as string[]).includes(f.state));
+  return panels && level === null && (state.scope !== 'house' || !model.geo.site) ? 'faint' : 'off';
+}
+
+/** The roof lies on everything: there is no ceiling to look at from above. */
+export const underRoof = (state: ViewState, model: Model, level: number | null, hidden: ReadonlySet<string>): boolean =>
+  state.cover && level === null && state.view !== 'top' && !state.hide.includes('roofs') && model.geo.roofs.some((r) => !hidden.has(r.id));
+
 export function makeStyler(input: StyleInput): (part: Part) => Style {
   const { state, model, theme, level, traced, hover, cutaway, fixed, hidden, lit, shut, overrides, live, shaded } = input;
   const t = theme === 'dark' ? 1 : 0;
@@ -172,8 +193,10 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
   const dug = state.earth || state.mode !== 'solid';
   const everyLine = state.earth && !systems.size;
 
-  // What stands next door is there for the panels it shades, and seen together with them.
-  const panels = (model.geo.solar ?? []).some((f) => states.has(f.state));
+  const yard = gardenShown(state, model, level);
+  const nextDoor = aroundShown(state, model, level);
+  // From above, without the roof, the ceiling is only there for who asks for it.
+  const lids = state.ceiling === 'whole' && !walk && !underRoof(state, model, level, hidden);
 
   const surfaces = new Map<string, boolean>();
   const isPaved = (by: NonNullable<Part['paved']>['by']) => {
@@ -196,7 +219,11 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
   function styleOf(part: Part): Style {
     const e = part.entity;
     const role = part.role;
-    if (part.outside ? (state.scope === 'house' && (e.kind !== 'around' || !!model.geo.site)) || level !== null || state.explode : state.scope === 'plot' && !walk) return HIDDEN;
+    if (e.kind === 'around') {
+      // Who picks it in a list sees it; it has no plot to be shown with where there is none.
+      const asked = (selected === e.id || state.mark.includes(e.id)) && level === null && !state.explode && (yard || !model.geo.site);
+      if (nextDoor === 'off' && !asked) return HIDDEN;
+    } else if (part.outside ? (model.geo.site ? !yard : state.scope === 'house' || level !== null || state.explode) : state.scope === 'plot' && !walk) return HIDDEN;
     if (part.paved && (part.paved.ground === 'under') !== isPaved(part.paved.by)) return HIDDEN;
     if (part.flush && (part.flush.as === 'covered') !== part.flush.by.every(isSolid)) return HIDDEN;
     if (role === 'footprint' && (state.scope !== 'plot' || walk)) return HIDDEN;
@@ -206,17 +233,19 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     if (hidden.has(e.id) && !isSelected) return HIDDEN;
     const inShade = part.panel !== undefined && !!shaded?.has(`${e.id} ${part.panel}`);
     if (part.cross && !inShade) return HIDDEN;
-    if (e.kind === 'around' && !panels && !isSelected) return HIDDEN;
-    if (level !== null && !part.levels.includes(level)) return HIDDEN;
+    if (part.below && selected !== e.id) return HIDDEN;
+    if (part.when === 'lid' && !(lids && (role === 'ceiling' || level !== null))) return HIDDEN;
+    const beam = level !== null && state.ceiling !== 'off' && !!model.ceilingBeams.get(e.id)?.has(level);
+    if (level !== null && !part.outside && !beam && !part.levels.includes(level)) return HIDDEN;
     // Walking on a storey that nobody knows the height of: a roof or a beam above has another zero.
     if (walk && level !== null && e.kind !== 'segment' && e.kind !== 'found' && !model.adrift(e)) return HIDDEN;
     if (missing?.size && ((part.lineLevels ?? (role === 'found' ? part.levels : [])).some((l) => missing.has(l)) || model.adrift(e))) return HIDDEN;
     if (e.kind === 'element' && !isSelected) {
       if (off.has(model.groupOf(e)) || (state.structure === 'none' && model.isStructure(e))) return HIDDEN;
     }
-    if (level !== null && !walk && !bones && !isSelected && model.overhead.get(e.id)?.has(level)) return HIDDEN;
+    if (level !== null && !walk && !bones && !isSelected && !beam && model.overhead.get(e.id)?.has(level)) return HIDDEN;
     // Slabs without their floor build-up have a body of their own.
-    if (e.kind === 'slab' && bones !== (part.when === 'bones')) return HIDDEN;
+    if (e.kind === 'slab' && part.when !== 'lid' && bones !== (part.when === 'bones')) return HIDDEN;
     if (part.when === 'apart' && !apart) return HIDDEN;
     const inFront = e.kind === 'wall' && state.room !== null && !walk && e.rooms.includes(state.room) && cutaway.has(e.id);
     if (part.when === 'front' && !(inFront && state.mode === 'solid')) return HIDDEN;
@@ -242,7 +271,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
       const layer = role === 'glass' ? (e.kind === 'opening' ? 'openings' : e.kind === 'wall' ? 'walls' : e.kind === 'roof' ? 'roofs' : 'elements') : LAYER[role];
       if (layer && hide.has(layer)) return HIDDEN;
     }
-    if ((role === 'ceiling' || e.kind === 'roof' || e.kind === 'solar' || (e.kind === 'element' && e.data.on)) && !showCover) return HIDDEN;
+    if (((role === 'ceiling' && !lids) || e.kind === 'roof' || e.kind === 'solar' || (e.kind === 'element' && e.data.on)) && !showCover) return HIDDEN;
     // A gutter goes with the roof it hangs on, and what sits on it too; who asks for the rain water sees all of it.
     if (part.roof && (part.roof === 'with') !== ((showCover && !bare) || member || isSelected || model.isPartOf(e, systems))) return HIDDEN;
     if (role === 'curtain' && !shut?.has(e.id)) return HIDDEN;
@@ -251,7 +280,9 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
       if (open !== (role === 'leaf-open')) return HIDDEN;
     }
 
-    const own = part.layerColor && (member || isSelected || model.isPartOf(e, systems) || (everyLine && part.outside)) ? part.layerColor : part.color;
+    // Who looks at the beams of a ceiling learns what they are made of, or that nobody has said.
+    const plain = state.ceiling !== 'off' && e.kind === 'element' && e.data.section !== undefined && typeof e.data.props['core.material'] !== 'string' ? 'element' : part.color;
+    const own = part.layerColor && (member || isSelected || model.isPartOf(e, systems) || (everyLine && part.outside)) ? part.layerColor : plain;
     let color = linear(TOKENS[inShade ? (part.cross ? 'shadeCross' : 'shaded') : own]?.[t] ?? own);
     let alpha = role === 'glass' ? 0.34 : role === 'void' ? 0.16 : role === 'heated' ? 0.14 : role === 'pattern' ? 0.6 : 1;
     let edge = linear(EDGE[t]);
@@ -259,7 +290,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     let seeThrough = false;
     if (role === 'ground' || role === 'area') edgeAlpha *= 0.7;
     if (role === 'trench') alpha = 0.3;
-    if (e.kind === 'around') alpha = 0.35; // the house behind it stays to be seen
+    if (e.kind === 'around' && nextDoor !== 'solid') alpha = 0.35; // the house behind it stays to be seen
     if (role === 'coverage') {
       edge = color;
       edgeAlpha = 0.9;
@@ -282,8 +313,8 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     if (lit.has(e.id)) color = linear(TOKENS.lit[t]);
     else if (e.kind === 'room' && litRooms.has(e.id) && state.color === 'natural') color = mix(color, linear('#ffd98a'), 0.55);
 
-    // A planned line is told by its dashes; faint as well it would be lost. Of furniture only the card says it.
-    if (part.state === 'planned' && !model.isFurniture(e)) alpha = Math.min(alpha, role === 'tube' ? 0.95 : part.cross ? 0.9 : inShade ? 0.7 : 0.45);
+    // A planned line is told by its dashes; faint as well it would be lost. Of furniture and solar panels only the card says it.
+    if (part.state === 'planned' && !model.isFurniture(e) && e.kind !== 'solar') alpha = Math.min(alpha, role === 'tube' ? 0.95 : 0.45);
     if (part.state === 'removed') {
       alpha = Math.min(alpha, 0.2);
       edge = linear('#dc2626');
@@ -361,6 +392,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
       alpha = 1;
     }
 
+    if (part.below) return { visible: true, color: linear(TOKENS.under[t]), alpha: 1, edge: linear(TOKENS.under[t]), edgeAlpha: 0, highlight: false, seeThrough: true };
     const highlight = (isSelected && !(inFront && state.mode === 'solid')) || member || valve;
     if (isSelected && inFront && state.mode === 'solid') { // a wall in front stays one that can be looked through
       color = acc;
