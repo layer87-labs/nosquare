@@ -35,6 +35,11 @@ materials:
   - {material: "tiles", names: {en: "Tiles", de: "Fliesen"}, category: "ceramic", color: "#d8dfe2"}
   - {material: "ceramic rainscreen", names: {en: "Ceramic rainscreen", de: "Keramikfassade"}, category: "ceramic", color: "#c9b8a6"}
   - {material: "clay tiles", names: {en: "Clay tiles", de: "Tonziegel"}, category: "roof_tile", color: "#a9563d"}
+  - {material: "concrete roof tiles", names: {en: "Concrete roof tiles", de: "Betondachsteine"}, category: "roof_tile", color: "#7a5a4e"}
+  - {material: "slate", names: {en: "Slate", de: "Schiefer"}, category: "stone", color: "#565c66"}
+  - {material: "standing seam zinc", names: {en: "Standing seam, zinc", de: "Stehfalz aus Zink"}, category: "metal", color: "#8a9299"}
+  - {material: "standing seam aluminium", names: {en: "Standing seam, aluminium", de: "Stehfalz aus Aluminium"}, category: "metal", color: "#a4abb1"}
+  - {material: "bitumen sheet", names: {en: "Bitumen sheet", de: "Bitumenbahn"}, category: "membrane", color: "#5b5d61"}
   - {material: "gravel", names: {en: "Gravel", de: "Kies"}, category: "gravel", color: "#a9a69e"}
   - {material: "green roof", names: {en: "Green roof", de: "Gründach"}, category: "planting", color: "#7f9b62"}
   - {material: "photovoltaics", names: {en: "Photovoltaics", de: "Photovoltaik"}, category: "photovoltaics", color: "#27364f"}

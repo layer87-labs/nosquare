@@ -11,6 +11,21 @@
 <details class="choice"{{if .Unfold}} open{{end}}><summary>{{$.T "roof.cut_each"}}</summary><div class="stack more">{{range .Eaves}}<div><label>{{.Name}} <input type="hidden" name="edge" value="{{.Value}}"><select name="eaves_cut">{{range .Choices}}<option value="{{.Value}}"{{if .Chosen}} selected{{end}}>{{.Name}}</option>{{end}}</select></label><p class="hint">{{$.T "roof.cut_now" "cut" .Now}}</p></div>{{end}}</div></details>
 <div class="pair"><button class="btn">{{$.T "roof.cut_save"}}</button></div></form>
 {{else}}<div><p>{{$.T "roof.cut"}}{{with .Name}}, {{.}}{{end}}</p><dl class="roof-facts">{{range .Eaves}}<div><dt>{{.Name}}</dt><dd>{{.Now}}</dd></div>{{end}}</dl></div>{{end}}{{end}}</div></details>{{end}}{{end}}
+{{define "swatches"}}{{$name := .Field}}{{range .Choices}}<label><input type="radio" name="{{$name}}" value="{{.Value}}"{{if .Chosen}} checked{{end}}>{{if .Fill}} <svg class="swatch" viewBox="0 0 64 40" aria-hidden="true"><path fill="{{.Fill}}" d="M0 0H64V40H0Z"/>{{with .Lines}}<path class="lines" d="{{.}}"/>{{end}}</svg>{{end}} <span>{{.Name}}</span></label>{{end}}{{end}}
+{{define "looks"}}{{$b := .Data.Building}}{{if .Data.Looks}}<section class="card" id="look"><h2>{{.T "roof.look"}}</h2>{{range .Data.Looks}}{{with .Name}}<h3>{{.}}</h3>{{end}}
+{{if $b.CanWrite}}<p class="hint">{{if .Flat}}{{$.T "roof.look_flat"}}{{else}}{{$.T "roof.look_about"}}{{end}}</p>
+<form method="post" action="/buildings/{{$b.ID}}/roof/look" class="stack" data-busy="{{$.T "todo.saving"}}"><input type="hidden" name="head" value="{{$b.HeadID}}"><input type="hidden" name="roof" value="{{.Roof}}">
+{{if .Shared}}<p>{{$.T "roof.covering"}}: {{.Called}}. {{$.T "roof.look_shared"}} <a href="/buildings/{{$b.ID}}/roof/layers">{{$.T "layers.title"}}</a></p>{{else}}<fieldset><legend>{{$.T "roof.covering"}}</legend><div class="options swatches">{{template "swatches" .Coverings}}</div></fieldset>{{end}}
+<fieldset><legend>{{$.T "roof.trim"}}</legend><div class="options swatches">{{template "swatches" .Trims}}</div></fieldset>
+<fieldset><legend>{{$.T "roof.color"}}</legend><div class="options swatches">{{template "swatches" .Colors}}</div></fieldset>
+<details class="choice"{{if .Unfold}} open{{end}}><summary>{{$.T "solar.more"}}</summary><div class="stack more">
+<div><label>{{$.T "roof.below"}} <select name="below">{{range .Below}}<option value="{{.Value}}"{{if .Chosen}} selected{{end}}>{{.Name}}</option>{{end}}</select></label><p class="hint">{{$.T "roof.below_about"}}</p></div>
+<label>{{$.T "roof.below_material"}} <select name="material">{{range .Materials}}<option value="{{.Value}}"{{if .Chosen}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+<label>{{$.T "roof.trim_color"}} <select name="trim_color">{{range .TrimColors}}<option value="{{.Value}}"{{if .Chosen}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+<div><div class="filter"><label>{{$.T "roof.own_color"}} <input name="own_color" value="{{.Own}}" pattern="#?[0-9a-fA-F]{6}" maxlength="7" placeholder="#7a3b2e" autocomplete="off"></label><label>{{$.T "roof.own_trim_color"}} <input name="own_trim_color" value="{{.OwnTrim}}" pattern="#?[0-9a-fA-F]{6}" maxlength="7" placeholder="#7a3b2e" autocomplete="off"></label></div><p class="hint">{{$.T "roof.own_color_about"}}</p></div>
+{{if .Edges}}<details class="choice"{{if .UnfoldEdges}} open{{end}}><summary>{{$.T "roof.trim_each"}}</summary><div class="stack more">{{range .Edges}}<div><label>{{.Name}} <input type="hidden" name="edge" value="{{.Value}}"><select name="edge_trim">{{range .Choices}}<option value="{{.Value}}"{{if .Chosen}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>{{with .Hint}}<p class="hint">{{.}}</p>{{end}}</div>{{end}}</div></details>{{end}}</div></details>
+<div class="pair"><button class="btn">{{$.T "roof.look_save"}}</button></div></form>
+{{else}}<dl class="roof-facts"><div><dt>{{$.T "roof.covering"}}</dt><dd>{{.Called}}</dd></div>{{range .Trims.Choices}}{{if .Chosen}}<div><dt>{{$.T "roof.trim"}}</dt><dd>{{.Name}}</dd></div>{{end}}{{end}}{{range .Colors.Choices}}{{if .Chosen}}<div><dt>{{$.T "roof.color"}}</dt><dd>{{.Name}}</dd></div>{{end}}{{end}}</dl>{{end}}{{end}}</section>{{end}}{{end}}
 {{define "main"}}{{$b := .Data.Building}}{{$d := .Data}}{{$address := print "/buildings/" $b.ID "/roof"}}<div class="column wide pile">
 <div class="head"><div><h1>{{.T "roof.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a></p></div></div>
 {{if $d.Saved}}<p class="muted">{{.T "planning.saved"}} {{.T "planning.back"}} <a href="/buildings/{{$b.ID}}#versions">{{.T "planning.versions"}}</a></p>{{end}}
@@ -21,6 +36,7 @@
 {{if $d.Page.Roof.Planned}}<p><a href="{{$address}}/layers#plan">{{.T "layers.plan_there"}}</a></p>{{end}}
 <div class="pair"><a class="btn primary" href="/buildings/{{$b.ID}}/solar">{{.T "solar.open"}}</a><a class="btn" href="/buildings/{{$b.ID}}/view#sel={{$d.Page.Roof.ID}}" data-tab>{{.T "planning.show_3d"}}</a><a class="btn" href="{{$address}}/layers">{{.T "layers.title"}}</a></div>
 {{template "cuts" .}}</section>
+{{template "looks" .}}
 {{template "windows" .}}
 {{else if eq $d.Step "show"}}<section class="card"><h2>{{$d.Name}}</h2>
 {{range $d.Notices}}<p class="notice">{{.}}</p>{{end}}
@@ -30,6 +46,7 @@
 {{if $d.Page.Roof.Planned}}<p><a href="{{$address}}/layers#plan">{{.T "layers.plan_there"}}</a></p>{{end}}
 <div class="pair"><a class="btn primary" href="/buildings/{{$b.ID}}/solar">{{.T "solar.open"}}</a><a class="btn" href="/buildings/{{$b.ID}}/view#sel={{$d.Page.Roof.ID}}" data-tab>{{.T "planning.show_3d"}}</a><a class="btn" href="{{$address}}/layers">{{.T "layers.title"}}</a>{{if $b.CanWrite}}<a class="btn" href="{{$address}}?change=1">{{.T "roof.change"}}</a>{{end}}</div>
 {{template "cuts" .}}</section>
+{{template "looks" .}}
 {{template "windows" .}}
 <p class="muted small">{{.T "roof.note"}}{{if $b.CanWrite}} {{.T "roof.windows"}}{{end}}</p>
 {{else if eq $d.Step "choose"}}<section class="card"><form method="get" action="{{$address}}" class="stack">

@@ -111,6 +111,8 @@ var rules = map[string]struct {
 	"layers_thickness_mismatch":  {Contradiction, "layers add up to %s mm, the wall is %s to %s mm thick"},
 	"roof_thickness_missing":     {Undetermined, "was given from inside and nobody knows how thick it is, so the heights of ridge and eaves are not known either"},
 	"roof_layers_mismatch":       {Contradiction, "layers add up to %s mm, the roof is recorded as %s mm thick"},
+	"roof_box_no_wall":           {Anomaly, "the level box below the eaves is missing at %s eaves: no wall stands close enough behind all of it; the underside follows the slope there"},
+	"roof_box_opening":           {Anomaly, "the level box below the eaves is missing at %s eaves: it would cover a window or door; the underside follows the slope there"},
 	"typical_value_mismatch":     {Recheck, "the typical values do not have the U-value %s at the place it names (%s): choose it again, or enter it as your own value"},
 	"network_disconnected":       {Contradiction, "%s node(s) are not connected to the source"},
 	"niche_too_deep":             {Recheck, "the niche is as deep as the wall or deeper"},

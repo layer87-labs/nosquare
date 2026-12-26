@@ -1609,6 +1609,25 @@
                   }
                 }
               },
+              "trims": {
+                "type": "array",
+                "minItems": 1,
+                "description": "since 1.11: the edges that are clad in another way than trim of the roof says, and those with a level underside. What an edge does not say itself is filled from the roof",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["side"],
+                  "properties": {
+                    "side": {"type": "integer", "minimum": 0, "description": "from this corner of ring, counted from 0, to the next one"},
+                    "front": {"enum": ["wood", "metal", "plaster", "none"], "description": "absent when nobody has said it"},
+                    "below": {"enum": ["slope", "level", "open"]},
+                    "material": {"enum": ["wood", "metal", "plaster"], "description": "of the underside, when it differs from the front"},
+                    "color": {"type": "string", "description": "red, brown, anthracite, grey, green, white or #rrggbb"},
+                    "box": {"$ref": "#/$defs/solid", "description": "with below level: the body between the eaves and the wall"},
+                    "instead": {"enum": ["room", "opening"], "description": "with below level: why there is no box and the underside is closed along the slope. room: no wall close behind all of the eaves; opening: a window or door reaches up there"}
+                  }
+                }
+              },
               "pitch_deg": {
                 "type": "number"
               },
@@ -1658,6 +1677,19 @@
           "description": "since 1.1; upright faces between a plane and a lower one beside it: sides of dormers and cross gables, as far as no wall stands there",
           "items": {
             "$ref": "#/$defs/solid"
+          }
+        },
+        "covering_color": {"type": "string", "description": "since 1.11: red, brown, anthracite, grey, green, white or #rrggbb; absent when it is that of the material"},
+        "trim": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "description": "since 1.11: what somebody has said about the look of its eaves and verges; absent when nobody has",
+          "properties": {
+            "front": {"enum": ["wood", "metal", "plaster", "none"], "description": "absent when nobody has said it"},
+            "below": {"enum": ["slope", "level", "open"]},
+            "material": {"enum": ["wood", "metal", "plaster"], "description": "of the underside, when it differs from the front"},
+            "color": {"type": "string", "description": "red, brown, anthracite, grey, green, white or #rrggbb"}
           }
         },
         "cheeks_planned": {
