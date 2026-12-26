@@ -37,6 +37,8 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - 3D view: the hint about panels with a cross says when not all shade is counted. Names with a dollar sign are shown as they are. (#251)
 - Very many things with many parts on one side of the roof no longer keep a building computing for minutes. (#251)
 - The shade of a thing is left out only when the whole effort is not enough for it. Before, half of it was the limit. (#251)
+- When there is far too much on a roof to follow the shade, that is seen after a small part of the work, so the page comes sooner. (#251)
+- The message that no panel fits names up to ten things that are in the way, and how many more there are. (#254)
 - What leans over one leg of a corner bench and stands in its corner is no longer found to be inside it. (#251)
 - 3D view: the button "Roof" says whether the roof is seen, and always does something. It brings back a roof that was hidden under Layers or on its card, and leaves a storey, a room or the view from the top for it. Before, it stayed lit and changed nothing. (#230)
 - "With plan" makes the walls see-through only when a planned line or device lies behind them, no longer for solar panels alone. Going back to "Today", as "Existing" is now called, closes them again. (#230)

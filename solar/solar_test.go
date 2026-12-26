@@ -157,6 +157,72 @@ func TestTooMuchToFollowIsRefused(t *testing.T) {
 	}
 }
 
+// What takes far too much is given up after a small part of it, by a count that is the same on every computer. What can be
+// followed is followed to the end.
+func TestTooMuchIsSeenEarly(t *testing.T) {
+	var panels []Panel
+	for i := range 3000 {
+		panels = append(panels, flat(float64(i%60)*1000, float64(i/60)*1000))
+	}
+	parts := func(body Body, times int) (many Body) {
+		for range times {
+			many.Triangles = append(many.Triangles, body.Triangles...)
+		}
+		return many
+	}
+	below := box(-1e6, -1e6, 1e6, 1e6, -1) // near for every place of the sun
+	for _, c := range []struct {
+		times    int
+		followed bool
+	}{{4, true}, {16, false}} {
+		var spent Effort
+		_, err := Shade(t.Context(), Scene{Latitude: 51, North: 90, Panels: panels, Bodies: []Body{parts(below, c.times)}}, &spent)
+		if (err == nil) != c.followed {
+			t.Errorf("%d times: %v", c.times, err)
+		}
+		if most := maxTests / 4; !c.followed && spent.tests > most {
+			t.Errorf("%d times: given up after %d, not %d", c.times, spent.tests, most)
+		}
+	}
+}
+
+// A tower far away takes nearly all of its tests at a few places of the sun. The first of them must not look like all.
+func TestAForecastNeverSaysFarTooMuch(t *testing.T) {
+	const away = 1e5
+	for around := 0.0; around < 360; around += 30 {
+		for high := 3.0; high < 65; high += 12 {
+			for _, size := range []float64{0.03, 0.1, 0.3, 1} {
+				r, sin, cos := size*away, math.Sin(around*degree), math.Cos(around*degree)
+				tower := box(-r, -r, r, r, 2*r)
+				for i := range tower.Triangles {
+					for k, p := range tower.Triangles[i] {
+						tower.Triangles[i][k] = add(p, Vector{away * cos, away * sin, away*math.Tan(high*degree) - r})
+					}
+				}
+				scene := Scene{Latitude: 51, North: 90, Panels: []Panel{flat(0, 0)}, Bodies: []Body{tower}}
+				follow := newTracer(scene)
+				var counts []int
+				for _, m := range months {
+					for hour := step / 2; hour < 24; hour += step {
+						if sun := AtHour(m[0], hour, scene.Latitude); sun.Altitude > 0 {
+							before := follow.tests
+							follow.shaded(scene.towards(sun))
+							counts = append(counts, follow.tests-before)
+						}
+					}
+				}
+				var f forecast
+				for i := range counts {
+					f.add(counts[i*scattered(len(counts))%len(counts)])
+					if least := f.least(len(counts)); least > clearly*float64(follow.tests) {
+						t.Fatalf("tower at %g and %g, %g wide: at least %g after %d places, and it is %d", around, high, size, least, i+1, follow.tests)
+					}
+				}
+			}
+		}
+	}
+}
+
 func TestALittleShadeIsNotRoundedAway(t *testing.T) {
 	for share, want := range map[float64]float64{0: 0, 0.0001: 0.001, 0.0004: 0.001, 0.0016: 0.002, 1: 1} {
 		if got := round(share); got != want {
