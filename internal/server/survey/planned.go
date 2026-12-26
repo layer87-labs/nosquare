@@ -514,7 +514,7 @@ func (j *job) panelsNow(ctx context.Context, after *state, asked *planning.Panel
 		names []string
 	}{{planning.UncountedText, sun.Uncounted}, {planning.OpenText, sun.Open}, {planning.LeftOutText, sun.LeftOut}, {planning.GuessedText, sun.Guessed}} {
 		if len(x.names) > 0 {
-			c.SunWithout = append(c.SunWithout, i18n.T(lang, x.text, harmlessText(strings.Join(x.names, ", "))))
+			c.SunWithout = append(c.SunWithout, i18n.T(lang, x.text, harmlessText(planning.Names(lang, x.names))))
 		}
 	}
 	for _, f := range sun.Fields {

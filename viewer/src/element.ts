@@ -6,6 +6,7 @@ import { inGarden, isOutside, Model, type Trace } from './model.ts';
 import { PropertyColors, propertyKeys, propertyName, propertyText, REST } from './properties.ts';
 import { Engine } from './scene/engine.ts';
 import type { Theme } from './scene/styles.ts';
+import { crossedHint } from './shade.ts';
 import { type ColorBy, decodeState, encodeState, initialState, type Mode, type Scope, type View, type ViewState } from './state.ts';
 import css from './styles.css?inline';
 import { disciplineGroups } from './disciplines.ts';
@@ -830,7 +831,7 @@ export class NosquareViewer extends HTMLElement {
 
     const hint = this.tool === 'measure' ? t.measureHint : this.tool === 'demo' ? t.demoHint : state.view === 'walk' ? this.walkHint() : '';
     const crossed = !hint && this.engine?.shaded.size && state.states.includes('planned') && state.cover && !state.sel && !state.storey && !state.room && state.scope !== 'plot';
-    if (crossed) ui.hint.replaceChildren(h('span', {}, typeof this.sunshine === 'object' && this.sunshine?.north_assumed ? t.solar.crossedRough : t.solar.crossed));
+    if (crossed) ui.hint.replaceChildren(h('span', {}, crossedHint(typeof this.sunshine === 'object' ? this.sunshine : null, t.solar)));
     const left = !hint && !crossed && this.engine?.level === null && state.scope !== 'plot' ? model.leftOut : [];
     if (left.length) ui.hint.replaceChildren(h('span', {}, t.leftOut(left.map((id) => model.storeyName(id, this.language)).join(', '))));
     ui.hint.hidden = !hint && !crossed && !left.length;

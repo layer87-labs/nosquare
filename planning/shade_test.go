@@ -3,6 +3,7 @@ package planning_test
 import (
 	"cmp"
 	"encoding/json"
+	"fmt"
 	"math"
 	"slices"
 	"strings"
@@ -289,21 +290,28 @@ segments: []
 func TestWhatHasTooManyPartsIsLeftOutOfTheShade(t *testing.T) {
 	t.Parallel()
 	before := sunOf(t, house(t))
-	files := house(t)
-	files["model/objects/many.yaml"] = []byte(`object: {name: "Many", type: "core:object"}
+	reeds := func(count int) *planning.Sunshine {
+		files := house(t)
+		files["model/objects/many.yaml"] = []byte(fmt.Sprintf(`object: {name: "Many", type: "core:object"}
 params: [{name: "width", default: 1200}, {name: "depth", default: 1200}, {name: "height", default: 6000}]
-parts: [{name: "cone", shape: "cylinder", at: [60, 60, 0], radius: 60, radius_top: 1, length: "height", repeat: [{count: 25, span: ["width - 120", 0, 0]}, {count: 40, span: [0, "depth - 120", 0]}]}]
+parts: [{name: "cone", shape: "cylinder", at: [60, 60, 0], radius: 60, radius_top: 1, length: "height", repeat: [{count: 25, span: ["width - 120", 0, 0]}, {count: %d, span: [0, "depth - 120", 0]}]}]
+`, count))
+		files["model/elements/more.yaml"] = []byte(`elements: [{id: "e-many", name: "Reeds", type: "core:object", object: "many", state: "existing", placement: {host: {room: "r-bedroom", edge: ["p-bedroom-1", "p-bedroom-2"]}, anchor: "p-bedroom-1"}}]
 `)
-	files["model/elements/more.yaml"] = []byte(`elements: [{id: "e-many", name: "Reeds", type: "core:object", object: "many", state: "existing", placement: {host: {room: "r-bedroom", edge: ["p-bedroom-1", "p-bedroom-2"]}, anchor: "p-bedroom-1"}}]
+		files["observations/more.jsonl"] = []byte(`{"id": "o-m-1", "kind": "position", "target": "e-many", "along": 2500, "height": 0, "depth": 1500, "sigma": 5, "source": "survey"}
 `)
-	files["observations/more.jsonl"] = []byte(`{"id": "o-m-1", "kind": "position", "target": "e-many", "along": 2500, "height": 0, "depth": 1500, "sigma": 5, "source": "survey"}
-`)
-	s := sunOf(t, files)
+		return sunOf(t, files)
+	}
+	s := reeds(40)
 	if len(s.Fields) != len(before.Fields) || s.Fields[0].TooLarge || s.Fields[0].Lost <= 0 {
 		t.Errorf("nothing is said about the shade: %+v", s.Fields)
 	}
 	if !slices.Equal(s.LeftOut, []string{"Reeds"}) || before.LeftOut != nil {
 		t.Errorf("left out are %v, before %v", s.LeftOut, before.LeftOut)
+	}
+	// what the effort is enough for stays in, also when it takes more than half of it
+	if some := reeds(24); some.LeftOut != nil || some.Fields[0].Lost <= s.Fields[0].Lost {
+		t.Errorf("%v is left out, and %v lost; without it %v", some.LeftOut, some.Fields[0].Lost, s.Fields[0].Lost)
 	}
 }
 
