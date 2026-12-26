@@ -164,6 +164,15 @@ export interface Slab extends Status {
   room: string;
   solids: Solid[];
 }
+export interface Eaves {
+  /** From this corner of the ring to the next one. */
+  side: number;
+  cut: 'square' | 'plumb' | 'level';
+  assumed: boolean;
+  depth: number;
+  /** The cut goes less far than it should: a wall stands there. */
+  stops?: boolean;
+}
 export interface Roof extends Status {
   id: string;
   name: string | null;
@@ -188,6 +197,8 @@ export interface Roof extends Status {
     layers?: Layer[];
     total?: Quantity;
     total_source?: string;
+    /** Since 1.10: how the lower edges are cut. The underside ends further in than the ring, except where it is plumb. */
+    eaves?: Eaves[];
   }[];
   /** Since 1.8: nobody knows the fall of this flat roof, so it is level here. */
   fall_unknown?: boolean;
@@ -266,6 +277,9 @@ export interface Sunshine {
   missing?: string[];
   north_assumed?: boolean;
   uncounted?: string[];
+  open?: string[]; // fences and gates: how much of them is closed is not known
+  left_out?: string[]; // too many parts to follow their shade
+  guessed?: string[]; // on the plot, with a size that is only assumed
   fields?: { id: string; too_large?: boolean; lost: number; good: number; shaded: { row: number; column: number; lost: number }[] }[];
 }
 /** Since 1.7: a building or a tree next door. It is no part of the house and only casts shade. */

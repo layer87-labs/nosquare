@@ -661,8 +661,9 @@ func solarRequest(r *http.Request) (request planning.Request, message string, er
 		if id == "" || form.Has("side") { // a place that cannot be said from a side of the house stays as it is
 			x.Beside = &beside
 		}
+		height := math.NaN()
 		for name, field := range map[string]*float64{"start": &beside.Start, "distance": &beside.Distance, "width": &beside.Width, "depth": &beside.Depth,
-			"height": &x.Height, "crown": &x.Crown} {
+			"height": &height, "crown": &x.Crown} {
 			v, err := typed(form.Get(name))
 			if err != nil {
 				return request, "", err
@@ -671,10 +672,21 @@ func solarRequest(r *http.Request) (request planning.Request, message string, er
 				*field = math.Round(*v * 1000) // the page asks for metres
 			}
 		}
+		if !math.IsNaN(height) {
+			x.Height = &height
+		}
 		if x.Eaves, err = typed(form.Get("eaves")); err != nil { // empty is a flat roof, 0 one that begins at the ground
 			return request, "", err
 		} else if x.Eaves != nil {
 			*x.Eaves = math.Round(*x.Eaves * 1000)
+		}
+		if id != "" { // the page shows all of it, so an empty field was emptied
+			for field, empty := range map[string]bool{"name": x.Name == "", "eaves": x.Eaves == nil, "away": !x.Away} {
+				if empty {
+					x.Clear = append(x.Clear, field)
+				}
+			}
+			slices.Sort(x.Clear)
 		}
 		request.Shade = x
 		return request, "solar.message_next", nil

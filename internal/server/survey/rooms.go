@@ -154,7 +154,7 @@ func (j *job) room(ctx context.Context, now *state) (*Result, error) {
 		return nil, err
 	}
 	files := b.write()
-	model, err := building.Load(ctx, storage.NewMemory(files), j.Limits.building())
+	model, err := building.Load(ctx, storage.NewMemory(files), j.limits())
 	if err != nil {
 		return nil, err
 	}

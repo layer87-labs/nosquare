@@ -548,7 +548,7 @@ func commit(ctx context.Context, store building.Store, b *building.Building, roo
 		}
 		before[path] = old
 	}
-	after, err := building.Load(ctx, store, building.Limits{})
+	after, err := building.Reload(ctx, store, b)
 	if err == nil && len(added) > 0 {
 		_, err = after.Add(ctx, store, date+"-objects", added, building.AddOptions{Confirmed: true})
 	}

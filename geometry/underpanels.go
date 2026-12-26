@@ -74,7 +74,7 @@ const (
 
 	// Lengths are entered in whole mm and rounded to tenths once the building is turned. So the limits lie between two mm:
 	// the viewer, which rounds at other places, comes to the same answer.
-	touching = 0.5  // mm by which a rafter reaches below a panel: less only touches its edge
+	overlap  = 0.5  // mm by which a rafter reaches below a panel: less only touches its edge
 	sameLine = 9.5  // mm between the middles of two pieces of one rafter
 	crooked  = 4.5  // mm between the places of the two ends of a rafter, from which on both are told
 	together = 99.5 // mm of the length of two rafters for which they are beside each other
@@ -436,7 +436,7 @@ func reachesBelow(ring []Point2, panel [2][2]float64) bool {
 	return !slices.ContainsFunc(axes, func(axis Point2) bool {
 		a, b := reach(ring, axis)
 		c, d := reach(corners, axis)
-		return min(b, d)-max(a, c) <= touching
+		return min(b, d)-max(a, c) <= overlap
 	})
 }
 

@@ -21,22 +21,48 @@ interface Body {
   group: number;
   solid: Solid;
   box: [number, number, number, number, number, number];
-  /** Height planes z = a·x + b·y + c of underside and top. */
-  low: [number, number, number];
-  high: [number, number, number];
+  low: Surface;
+  high: Surface;
+}
+/** Height plane z = a·x + b·y + c. */
+type HeightPlane = [number, number, number];
+/** Underside or top of a body. A crooked one, such as a measured roof, has a plane of its own at each corner. */
+interface Surface {
+  plane: HeightPlane;
+  corners?: { at: P3; plane: HeightPlane }[];
 }
 
-function heightPlane(ring: P3[]): [number, number, number] {
+function heightPlane(ring: P3[]): HeightPlane {
   const n = ringNormal(ring);
   const mid = scale(ring.reduce((s, p) => add(s, p), [0, 0, 0] as P3), 1 / ring.length);
   if (Math.abs(n[2]) < 1e-9) return [0, 0, mid[2]];
   return [-n[0] / n[2], -n[1] / n[2], dot(n, mid) / n[2]];
 }
 
+const onPlane = ([a, b, c]: HeightPlane, p: P3) => a * p[0] + b * p[1] + c;
+
+function surface(ring: P3[]): Surface {
+  const plane = heightPlane(ring);
+  if (ring.every((p) => Math.abs(onPlane(plane, p) - p[2]) < 0.5)) return { plane };
+  const corners = ring.map((at, i) => {
+    const three = [ring.at(i - 1)!, at, ring[(i + 1) % ring.length]];
+    const own = heightPlane(three);
+    // three points in a line have no plane of their own
+    return { at, plane: three.every((p) => Math.abs(onPlane(own, p) - p[2]) < 0.5) ? own : plane };
+  });
+  return { plane, corners };
+}
+
+function heightAt({ plane, corners }: Surface, p: P3): number {
+  if (!corners) return onPlane(plane, p);
+  const away = ({ at }: { at: P3 }) => Math.hypot(at[0] - p[0], at[1] - p[1]);
+  return onPlane(corners.reduce((a, b) => (away(b) < away(a) ? b : a)).plane, p);
+}
+
 function inside(body: Body, p: P3): boolean {
   const { bottom, top } = body.solid;
-  const zLow = body.low[0] * p[0] + body.low[1] * p[1] + body.low[2];
-  const zHigh = body.high[0] * p[0] + body.high[1] * p[1] + body.high[2];
+  const zLow = heightAt(body.low, p);
+  const zHigh = heightAt(body.high, p);
   if (p[2] <= zLow || p[2] >= zHigh) return false;
   const t = (p[2] - zLow) / (zHigh - zLow);
   let hit = false;
@@ -64,7 +90,7 @@ export function featureEdges(input: EdgeInput[]): Map<number, OwnedEdges> {
         box[k + 3] = Math.max(box[k + 3], p[k] + RADIUS);
       }
     }
-    return { group, solid, box, low: heightPlane(solid.bottom), high: heightPlane(solid.top) };
+    return { group, solid, box, low: surface(solid.bottom), high: surface(solid.top) };
   });
 
   interface Line {

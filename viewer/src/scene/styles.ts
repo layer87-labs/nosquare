@@ -211,6 +211,16 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     return known;
   };
 
+  const roofs = new Map<string, boolean>();
+  const isSolid = (by: NonNullable<Part['flush']>['by'][number]) => {
+    const key = `${by.entity.id} ${by.color}`;
+    const known = roofs.get(key);
+    if (known !== undefined) return known;
+    const { visible, alpha, seeThrough } = styleOf(by as Part);
+    roofs.set(key, visible && alpha === 1 && !seeThrough);
+    return roofs.get(key)!;
+  };
+
   return styleOf;
   function styleOf(part: Part): Style {
     const e = part.entity;
@@ -221,6 +231,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
       if (nextDoor === 'off' && !asked) return HIDDEN;
     } else if (part.outside ? (model.geo.site ? !yard : state.scope === 'house' || level !== null || state.explode) : state.scope === 'plot' && !walk) return HIDDEN;
     if (part.paved && (part.paved.ground === 'under') !== isPaved(part.paved.by)) return HIDDEN;
+    if (part.flush && (part.flush.as === 'covered') !== part.flush.by.every(isSolid)) return HIDDEN;
     if (role === 'footprint' && (state.scope !== 'plot' || walk)) return HIDDEN;
     const member = traced.has(e.id);
     // The strip around a plot is no part of it: it takes no colour, and nobody chooses it.

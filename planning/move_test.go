@@ -311,27 +311,27 @@ func TestChangeWhatStandsNextDoor(t *testing.T) {
 	next := list.Around[i]
 	old := *b.Element(next.ID)
 	// only the height, with the place as the page has it: nothing else moves, not by a millimetre
-	changed, _ := apply(t, files, planning.Request{Shade: &planning.Shade{ID: next.ID, Name: next.Name, Height: 9000, Beside: next.Beside}})
+	changed, _ := apply(t, files, planning.Request{Shade: &planning.Shade{ID: next.ID, Name: next.Name, Height: ptr(9000), Beside: next.Beside}})
 	c, _ := derive(t, changed)
 	now := c.Element(next.ID)
 	if now.Shade.Height != 9000 || !slices.Equal(now.Shade.Outline, old.Shade.Outline) || now.Names["de"] != old.Names["de"] {
 		t.Errorf("%+v, before %+v", now, old)
 	}
 	// without a place it stays too
-	changed, _ = apply(t, files, planning.Request{Shade: &planning.Shade{ID: next.ID, Name: "Barn", Height: 9000}})
+	changed, _ = apply(t, files, planning.Request{Shade: &planning.Shade{ID: next.ID, Name: "Barn", Height: ptr(9000)}})
 	if c, _ = derive(t, changed); !slices.Equal(c.Element(next.ID).Shade.Outline, old.Shade.Outline) || c.Element(next.ID).Names["de"] == old.Names["de"] {
 		t.Errorf("%+v", c.Element(next.ID))
 	}
 	farther := *next.Beside
 	farther.Distance += 2000
-	changed, _ = apply(t, files, planning.Request{Shade: &planning.Shade{ID: next.ID, Height: 9000, Beside: &farther}})
+	changed, _ = apply(t, files, planning.Request{Shade: &planning.Shade{ID: next.ID, Height: ptr(9000), Beside: &farther}})
 	c, g = derive(t, changed)
 	if got := planning.List(c, g.Geometry, "en").Around[i].Beside; got == nil || *got != farther {
 		t.Errorf("%+v, not %+v", got, farther)
 	}
 	// a tree, also one that stands past the end of the wall
 	for _, start := range []float64{3000, -2500, 30_000} {
-		made, done := apply(t, files, planning.Request{Shade: &planning.Shade{Height: 12_000, Crown: 6000, Beside: &planning.Beside{Side: "A", Start: start, Distance: 4000}}})
+		made, done := apply(t, files, planning.Request{Shade: &planning.Shade{Height: ptr(12_000), Crown: 6000, Beside: &planning.Beside{Side: "A", Start: start, Distance: 4000}}})
 		c, g = derive(t, made)
 		around := planning.List(c, g.Geometry, "en").Around
 		tree := around[slices.IndexFunc(around, func(n planning.Next) bool { return n.ID == done.Created[0] })]
@@ -339,7 +339,7 @@ func TestChangeWhatStandsNextDoor(t *testing.T) {
 			t.Fatalf("%+v", tree)
 		}
 		place := *c.Element(tree.ID).Shade.At
-		higher, _ := apply(t, made, planning.Request{Shade: &planning.Shade{ID: tree.ID, Height: 15_000, Crown: 7000, Beside: tree.Beside}})
+		higher, _ := apply(t, made, planning.Request{Shade: &planning.Shade{ID: tree.ID, Height: ptr(15_000), Crown: 7000, Beside: tree.Beside}})
 		c, _ = derive(t, higher)
 		if x := c.Element(tree.ID); *x.Shade.At != place || x.Shade.Height != 15_000 || x.Shade.Crown != 7000 || value(x) != "" {
 			t.Errorf("%+v, it stood at %v", x, place)
@@ -348,9 +348,9 @@ func TestChangeWhatStandsNextDoor(t *testing.T) {
 			t.Error("a second file")
 		}
 	}
-	refused(t, files, planning.Request{Shade: &planning.Shade{ID: "w-living-hall", Height: 9000}})
-	refused(t, files, planning.Request{Shade: &planning.Shade{ID: "e-nobody", Height: 9000}})
-	refused(t, files, planning.Request{Shade: &planning.Shade{ID: next.ID, Height: 12_000, Crown: 6000}}) // a house is no tree
+	refused(t, files, planning.Request{Shade: &planning.Shade{ID: "w-living-hall", Height: ptr(9000)}})
+	refused(t, files, planning.Request{Shade: &planning.Shade{ID: "e-nobody", Height: ptr(9000)}})
+	refused(t, files, planning.Request{Shade: &planning.Shade{ID: next.ID, Height: ptr(12_000), Crown: 6000}}) // a house is no tree
 }
 
 // Corners are rounded to the millimetre, which matters beside a side that is not parallel to an axis.
@@ -375,9 +375,9 @@ func TestChangeWhatStandsBesideASlantedSide(t *testing.T) {
 	}
 	for _, side := range planning.Sides(g.Geometry, "en") {
 		for k, request := range []planning.Shade{
-			{Height: 9000, Beside: &planning.Beside{Side: side.Letter, Start: 1237, Distance: 3141, Width: 7003, Depth: 5009}},
-			{Height: 9000, Eaves: ptr(0), Beside: &planning.Beside{Side: side.Letter, Start: -1237, Distance: 0, Width: 7003, Depth: 5009}},
-			{Height: 9000, Crown: 5000, Beside: &planning.Beside{Side: side.Letter, Start: 1237, Distance: 3141}},
+			{Height: ptr(9000), Beside: &planning.Beside{Side: side.Letter, Start: 1237, Distance: 3141, Width: 7003, Depth: 5009}},
+			{Height: ptr(9000), Eaves: ptr(0), Beside: &planning.Beside{Side: side.Letter, Start: -1237, Distance: 0, Width: 7003, Depth: 5009}},
+			{Height: ptr(9000), Crown: 5000, Beside: &planning.Beside{Side: side.Letter, Start: 1237, Distance: 3141}},
 		} {
 			made, done, err := planning.Apply(b, g.Geometry, files, planning.Request{Shade: &request}, "2026-12-24")
 			if err != nil {
@@ -392,7 +392,7 @@ func TestChangeWhatStandsBesideASlantedSide(t *testing.T) {
 				continue
 			}
 			old := *c.Element(next.ID).Shade
-			higher, _, err := planning.Apply(c, h.Geometry, made, planning.Request{Shade: &planning.Shade{ID: next.ID, Height: 9500, Eaves: next.Eaves, Crown: next.Crown, Beside: next.Beside}}, "2026-12-24")
+			higher, _, err := planning.Apply(c, h.Geometry, made, planning.Request{Shade: &planning.Shade{ID: next.ID, Height: ptr(9500), Eaves: next.Eaves, Crown: next.Crown, Beside: next.Beside}}, "2026-12-24")
 			if err != nil {
 				t.Fatal(err)
 			}

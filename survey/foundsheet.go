@@ -197,7 +197,7 @@ func (c *Catalogue) found(ctx context.Context, store building.Store, row *foundR
 	}
 	same := func(a, b *float64) bool { return a == nil && b == nil || a != nil && b != nil && *a == *b }
 	// reading the same sheet again adds nothing
-	b, err := building.Load(ctx, store, building.Limits{})
+	b, err := building.Reload(ctx, store, c.Building)
 	if err != nil {
 		return err
 	}

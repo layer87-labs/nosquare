@@ -293,7 +293,7 @@ func (w *work) segment(g *building.Segment, ports map[string]Point3, nodes map[s
 	if g.Type == RainPipeType { // stands on the ground, whatever is below its foot
 		ends[0], ends[len(ends)-1] = "", ""
 		if len(g.Route) == 0 {
-			for _, p := range downpipe(from, to) {
+			for _, p := range w.downpipe(g.From, result.Width(), from, to) {
 				result.Points, result.Polyline = append(result.Points, nil), append(result.Polyline, p)
 				result.Ground = append(result.Ground, nil)
 			}
