@@ -51,7 +51,7 @@ func TestAnonymousIsQuick(t *testing.T) {
 	got := anonymous(known).json(string(data))
 	took := time.Since(began)
 	t.Logf("%d kB in %v", len(data)/1000, took)
-	if strings.Contains(got, "@") || !json.Valid([]byte(got)) || took > 10*time.Second {
+	if strings.Contains(got, "@") || !json.Valid([]byte(got)) || took > 2*time.Second {
 		t.Errorf("%v: %.300s", took, got)
 	}
 }

@@ -422,35 +422,26 @@ func TestKnownAndUnknownAddressLookTheSame(t *testing.T) {
 	i.auth.Rates = auth.Rates{MailsPerAddress: 1000, MailsPerAddressDay: 1000, MailsPerAddressTotal: 1000, MailsPerNetwork: 1000, AsksPerNetwork: 1000,
 		MailsPerNetworkDay: 1000, MailsPerAreaDay: 1000, MailsKnown: 1000, RequestsPerNetwork: 10}
 	i.account("known@example.org")
+	took := map[string][]time.Duration{}
 	pages := map[string]string{}
-	difference := func() time.Duration {
-		took := map[string][]time.Duration{}
-		for range 100 {
-			for _, email := range []string{"known@example.org", "other@example.org"} {
-				b := i.browser()
-				begin := time.Now()
-				a := b.post("/sign-in", "email", email)
-				took[email] = append(took[email], time.Since(begin))
-				i.settled() // the outbox writes more for a known address; Jitter spreads that in the server, there is none here
-				wrong := b.post("/sign-in/code", "code", "AAAA-AAAA")
-				seen := strings.Join([]string{a.Location, a.Body, b.get("/sign-in/code").Body, wrong.Body}, "\n")
-				pages[email] = strings.ReplaceAll(tracePattern.ReplaceAllString(seen, ""), email, "ADDRESS")
-			}
+	for range 100 {
+		for _, email := range []string{"known@example.org", "other@example.org"} {
+			b := i.browser()
+			begin := time.Now()
+			a := b.post("/sign-in", "email", email)
+			took[email] = append(took[email], time.Since(begin))
+			i.settled() // the outbox writes more for a known address; Jitter spreads that in the server, there is none here
+			wrong := b.post("/sign-in/code", "code", "AAAA-AAAA")
+			seen := strings.Join([]string{a.Location, a.Body, b.get("/sign-in/code").Body, wrong.Body}, "\n")
+			pages[email] = strings.ReplaceAll(tracePattern.ReplaceAllString(seen, ""), email, "ADDRESS")
 		}
-		median := func(email string) time.Duration { slices.Sort(took[email]); return took[email][len(took[email])/2] }
-		return (median("known@example.org") - median("other@example.org")).Abs()
-	}
-	d := difference()
-	for range 2 { // a busy machine gives a difference now and then, an address that takes longer gives one every time
-		if d > 3*time.Millisecond {
-			d = min(d, difference())
-		}
-	}
-	if d > 3*time.Millisecond {
-		t.Errorf("the medians of the durations differ by %v", d)
 	}
 	if pages["known@example.org"] != pages["other@example.org"] {
 		t.Error("the answers differ")
+	}
+	median := func(email string) time.Duration { slices.Sort(took[email]); return took[email][len(took[email])/2] }
+	if d := (median("known@example.org") - median("other@example.org")).Abs(); d > 3*time.Millisecond {
+		t.Errorf("the medians of the durations differ by %v", d)
 	}
 	i.settled()
 	for len(i.mail) > 0 {
