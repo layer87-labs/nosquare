@@ -853,7 +853,7 @@ func tilts(e *building.Element, before, after *geometry.Roof, args *LayersArgs) 
 	}
 	face := func(p *geometry.RoofPlane) []geometry.Point3 {
 		if given == RoofInside {
-			return p.Underside
+			return p.Inside()
 		}
 		return p.Ring
 	}
@@ -1138,9 +1138,10 @@ func (j *job) effect(now, after *state, id, side, stays string) *LayersEffect {
 		both := p.Thickness.Determined && q.Thickness.Determined
 		knownInside = knownInside && (both || was.Corners == RoofInside)
 		knownOutside = knownOutside && (both || was.Corners != RoofInside)
+		then, now := q.Inside(), p.Inside()
 		for i := range min(len(p.Ring), len(q.Ring)) {
 			r.Outside = most(r.Outside, q.Ring[i][2]-p.Ring[i][2])
-			r.Inside = most(r.Inside, q.Underside[i][2]-p.Underside[i][2])
+			r.Inside = most(r.Inside, then[i][2]-now[i][2])
 		}
 	}
 	if !knownOutside {
@@ -1204,7 +1205,7 @@ func (s *state) ceilings(e *building.Element, part string, after *state) (list [
 		for _, r := range after.result.Geometry.Roofs {
 			for k := range r.Planes {
 				if q := &r.Planes[k]; r.ID == e.ID && q.ID == p.ID {
-					sides = append(sides, side{plane.Polygon(plane.PlanRing(p.Ring)), plane.Fit(p.Underside), plane.Fit(q.Underside)})
+					sides = append(sides, side{plane.Polygon(plane.PlanRing(p.Ring)), p.Soffit(), q.Soffit()})
 				}
 			}
 		}

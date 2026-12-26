@@ -14,17 +14,17 @@ type front struct {
 	ring   plane.Ring
 }
 
-// absent says of a wall that it closes nothing below a roof in the house as it stands: one that is only planned, or that is
-// removed. A planned roof rests on what will be there, and one that is removed on what was.
+// absent says of a wall or roof that it has no part in how another roof is built, and closes nothing below it: one that is
+// only planned, or that is removed. A planned roof rests on what will be there, and one that is removed on what was.
 func absent(wall building.State, roof *Roof) bool {
 	return wall == building.Removed && roof.State != building.Removed || wall == building.Planned && roof.State != building.Planned
 }
 
-// fronts are the walls that can close the gap below a roof plane.
-func (w *work) fronts(roof *Roof, shape plane.Shape, soffit plane.Plane) []front {
+// fronts are the walls that can close the gap below a roof plane, when they end no deeper than gap below it.
+func (w *work) fronts(roof *Roof, shape plane.Shape, soffit plane.Plane, gap float64) []front {
 	var result []front
 	add := func(storey string, ring plane.Ring, top []Point3) {
-		reaches := !slices.ContainsFunc(top, func(p Point3) bool { return p[2] < soffit.Z(p.Plan())-cheek })
+		reaches := !slices.ContainsFunc(top, func(p Point3) bool { return p[2] < soffit.Z(p.Plan())-gap })
 		if ring.DoubleArea() < 0 {
 			slices.Reverse(ring)
 		}
