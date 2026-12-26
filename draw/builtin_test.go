@@ -168,3 +168,59 @@ func TestTerraceRoofHidesNothingOnTheSitePlan(t *testing.T) {
 		t.Errorf("dashed %v, %d parts of the terrace", dashed, terrace)
 	}
 }
+
+func TestDetectorSaysWhatItDetects(t *testing.T) {
+	words := func(rows ...houses.Row) (plan, legend []string) {
+		h := houses.Example(t, "detached-house")
+		light := "    names: {de: \"Licht Küche\"}\n    type: "
+		h.Edit("model/systems/circuit-lights.yaml", light+"\"elec:luminaire\"", light+"\"elec:detector\"")
+		h.Add(rows...)
+		_, r := h.Derive()
+		m := modelOf(t, r.Geometry, "en", 0)
+		written := func(c *Canvas) (result []string) {
+			for _, x := range c.Items {
+				if text, ok := x.(Text); ok {
+					result = append(result, text.Value)
+				}
+			}
+			return result
+		}
+		for _, s := range sheets(t, m, Request{Types: []string{"systems"}, Storey: "s-ground"}) {
+			plan, legend = append(plan, written(s.Drawing)...), append(legend, written(s.Paper)...)
+		}
+		return plan, legend
+	}
+	plan, legend := words()
+	if !slices.Contains(plan, "M") || !slices.Contains(legend, "Detector") || slices.Contains(plan, "RM") {
+		t.Errorf("nobody knows what it detects: %q and %q", plan, legend)
+	}
+	plan, legend = words(houses.Row{"kind": "property", "target": "n-light-kitchen", "param": "elec.detects", "value": "smoke"})
+	if !slices.Contains(plan, "RM") || !slices.Contains(legend, "Detector: Smoke") {
+		t.Errorf("a smoke detector: %q and %q", plan, legend)
+	}
+}
+
+func TestBowlsAndTapsInThePlanAsCounted(t *testing.T) {
+	marks := func(rows ...houses.Row) int {
+		h := houses.Example(t, "detached-house")
+		h.Add(rows...)
+		_, r := h.Derive()
+		n := 0
+		for _, x := range sheets(t, modelOf(t, r.Geometry, "en", 0), Request{Types: []string{"plan"}, Storey: "s-ground"})[0].Drawing.Items {
+			if look := x.Look(); look.ID == "n-basin-shower" || look.ID == "n-kitchen-sink" {
+				n++
+			}
+		}
+		return n
+	}
+	count := func(target, key string) houses.Row {
+		return houses.Row{"kind": "property", "target": target, "param": key, "value": 2}
+	}
+	before := marks()
+	if n := marks(count("n-basin-shower", "plumb.bowls"), count("n-basin-shower", "plumb.taps")); n != before+3 {
+		t.Errorf("a double washbasin with two taps adds %d marks", n-before)
+	}
+	if n := marks(count("n-kitchen-sink", "plumb.bowls")); n != before-3 { // the drainer goes, one bowl comes
+		t.Errorf("a double sink adds %d marks", n-before)
+	}
+}

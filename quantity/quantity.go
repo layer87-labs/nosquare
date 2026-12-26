@@ -777,7 +777,7 @@ func left(o *geometry.Opening, at int) bool {
 	return rightwards == (at == 0)
 }
 
-var kindKeys = map[string]string{"elec:switch": "core.switch_kind", "elec:socket": "core.socket_kind", "net:outlet": "core.outlet_kind"}
+var kindKeys = map[string]string{"elec:switch": "core.switch_kind", "elec:socket": "core.socket_kind", "net:outlet": "core.outlet_kind", "elec:detector": "elec.detects"}
 
 // thing is an insert or device, placed or only counted.
 type thing struct {
@@ -807,7 +807,7 @@ func (c *counter) thing(t thing) {
 		keys = append(keys, key)
 		c.expect(t.kind, property.Label(c.b.Registry, key, c.lang), t.n, t.props[key] == nil)
 	}
-	details := c.details(t.props, append(keys, "core.color", "core.manufacturer", "core.year")...)
+	details := c.details(t.props, append(keys, "plumb.bowls", "plumb.taps", "core.color", "core.manufacturer", "core.year")...)
 	unrecorded := len(keys) > 0 && t.props[keys[0]] == nil
 	if unrecorded {
 		details = append([]string{i18n.T(c.lang, "kind not recorded")}, details...)

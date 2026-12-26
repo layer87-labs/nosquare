@@ -10,6 +10,8 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Partitions and shower screens: new templates `partition` and `shower-screen` for what is built into a room without dividing it. They are no furniture, so every plan shows them. The room stays one room, with the same floor area. (#231)
 - Terrace roof: a new template `terrace-roof` with a clear cover, rafters, posts and, if you like, a gutter. The site plan shows it dashed, with the terrace below it. Nothing is said about snow, wind or foundations. (#231)
 - Doors with glass: say whether a door has none, a pane, or is all glass. The 3D view, the elevation and the room sheet show it. While the size of a pane is not known, the door is drawn without it and says so. (#231)
+- Detectors for smoke, heat, carbon monoxide, gas, water or motion, as a device on the ceiling. Plans show "RM" for smoke and explain it in the legend; as long as nobody says what it detects it is just a detector. Nothing is said about where detectors belong or how many are enough. (#231)
+- Double washbasins and sinks: say how many bowls and taps one has. The 3D view and the plan draw them, and the quantities name them. A wide washbasin never becomes a double one by itself. (#231)
 
 ## 0.14.1 — 2026-12-26
 

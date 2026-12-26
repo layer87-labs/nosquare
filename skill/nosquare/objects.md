@@ -61,6 +61,10 @@ A door with glass: `core.door_glass` is `none`, `part` (a pane) or `full` (the w
 `part` ask for the size of the pane and enter it as `dimension` observations of the door: `glass_width`, `glass_height` and
 `glass_sill`, from the lower edge of the door. Until all three are there the door is drawn without it. Do not fill in a usual size.
 
+A double washbasin or sink is one object with `plumb.bowls=2`, and `plumb.taps` when somebody counted them; its width says nothing
+about it. A smoke alarm is a device `elec:detector` with `elec.detects=smoke` (or `heat`, `carbon_monoxide`, `gas`, `water`, `motion`);
+leave it out when nobody knows. Say nothing about where detectors have to be or how many are enough.
+
 ## Counting instead of placing, and the bill of quantities
 
 Sockets, switches, radiators and the like do not need a place to be counted: "kitchen: three double sockets, one double

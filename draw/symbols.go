@@ -1,6 +1,7 @@
 package draw
 
 import (
+	"cmp"
 	"math"
 	"strings"
 
@@ -22,6 +23,31 @@ var codes = map[string]string{
 	"plumb:sewer_outlet": "K", "plumb:storage": "WW", "plumb:gas_entry": "GA", "hvac:heat_pump": "WP",
 	"hvac:outdoor_unit": "AG", "hvac:boiler": "HK", "hvac:district_heating": "FW", "hvac:chiller": "KM",
 	"hvac:air_handler": "RLT", "hvac:fan_coil": "UK", "hvac:flue_top": "AM",
+}
+
+const detectorType = "elec:detector"
+
+// detectorCodes are those of a detector by what it detects; one of which nobody knows that is only a detector.
+var detectorCodes = map[string]string{
+	"": "M", "smoke": "RM", "heat": "HM", "carbon_monoxide": "CO", "gas": "GM", "water": "WM", "motion": "BM",
+}
+
+// detects is what a detector watches for, empty for other devices and when nobody knows.
+func detects(kind string, props map[string]any) string {
+	if kind != detectorType {
+		return ""
+	}
+	what, _ := props["elec.detects"].(string)
+	return what
+}
+
+// deviceName is that of the type, with what a detector watches for.
+func (m *Model) deviceName(kind, detects string) string {
+	if detects == "" {
+		return m.typeName(kind)
+	}
+	names := m.g.Properties["elec.detects"].Choices[detects]
+	return m.typeName(kind) + ": " + cmp.Or(names[m.language], names["en"], detects)
 }
 
 var plainSymbol = map[string]bool{
@@ -56,15 +82,29 @@ func (c *Canvas) footprint(n *geometry.Node, style Style) ring {
 		return outline
 	}
 	c.ring(style, "", outline...)
+	bowls, taps := max(1, countOf(n, "plumb.bowls")), countOf(n, "plumb.taps")
+	middle := func(i, of int) float64 { return (float64(i)+0.5)/float64(of) - 0.5 }
+	for i := range taps { // drawn only when somebody counted them
+		c.circle(p(middle(i, taps), 0.1), 22, style, "")
+	}
 	switch shortType(n.Type) {
 	case "basin":
-		oval(0, 0.55, 0.38, 0.32)
+		for i := range bowls {
+			oval(middle(i, bowls), 0.55, 0.38/float64(bowls), 0.32)
+		}
 	case "shower":
 		c.line(style, p(-0.5, 0), p(0.5, 1))
 		c.line(style, p(-0.5, 1), p(0.5, 0))
 	case "bathtub":
 		oval(0, 0.5, 0.45, 0.4)
 	case "kitchen_sink":
+		if bowls > 1 {
+			for i := range bowls {
+				x, half := middle(i, bowls), 0.42/float64(bowls)
+				c.ring(style, "", p(x-half, 0.2), p(x+half, 0.2), p(x+half, 0.85), p(x-half, 0.85))
+			}
+			break
+		}
 		c.ring(style, "", p(-0.42, 0.2), p(0.02, 0.2), p(0.02, 0.85), p(-0.42, 0.85))
 		for i := range 4 {
 			x := 0.12 + float64(i)*0.09
@@ -76,9 +116,15 @@ func (c *Canvas) footprint(n *geometry.Node, style Style) ring {
 	return outline
 }
 
+// countOf is a recorded number of bowls or taps, 0 when nobody counted them.
+func countOf(n *geometry.Node, key string) int {
+	v, _ := n.Props[key].(float64)
+	return int(math.Round(min(max(v, 0), 4)))
+}
+
 // device draws a symbol of a fixed size on paper; at is the point on the wall. It returns how far the symbol reaches
 // into the room, in mm of the building.
-func (c *Canvas) device(kind string, at, u p2, style Style, mount string) float64 {
+func (c *Canvas) device(kind, detects string, at, u p2, style Style, mount string) float64 {
 	v, m := plane.Left(u), c.mm(1)
 	wall, base := mount == "wall", 0.0
 	if wall {
@@ -158,7 +204,7 @@ func (c *Canvas) device(kind string, at, u p2, style Style, mount string) float6
 		c.line(style, p(-1.3, 1.3), p(1.3, -1.3))
 		return 1.3 * m
 	}
-	code := codeOf(kind)
+	code := codeOf(kind, detects)
 	half, middle := max(1.9, 0.75*float64(len(code))+0.6), 0.0
 	if wall {
 		middle = 1.8 + base
@@ -171,7 +217,10 @@ func (c *Canvas) device(kind string, at, u p2, style Style, mount string) float6
 }
 
 // codeOf is a short name in capitals for a type without a symbol.
-func codeOf(kind string) string {
+func codeOf(kind, detects string) string {
+	if kind == detectorType {
+		return detectorCodes[detects]
+	}
 	if code := codes[kind]; code != "" {
 		return code
 	}
