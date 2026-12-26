@@ -258,6 +258,17 @@ func TestPreviewOfPanels(t *testing.T) {
 	if pick(answer, "panels.sun.0.id") == nil && pick(answer, "panels.sun_missing.0") == nil {
 		t.Error("nothing about shade")
 	}
+	if x := pick(answer, "panels.sun_without"); x != nil {
+		t.Errorf("everything has a shape and a size: %v", x)
+	}
+	// what casts no shade in these numbers is said beside them
+	files["model/elements/around.yaml"] = []byte(`elements:
+  - {id: "e-knot", name: "Barn", type: "core:neighbour", shade: {outline: [[-5000, 0], [-9000, 4000], [-5000, 4000], [-9000, 0]], height: 9000}}
+`)
+	answer, _ = asked(t, p, files, plan(`{"panels":{"roof":"e-roof","plane":"north","width":1134,"length":1762}}`))
+	if x, _ := pick(answer, "panels.sun_without.0").(string); !strings.Contains(x, "Barn casts no shade here") {
+		t.Errorf("the shade that is missing is not named: %v", pick(answer, "panels"))
+	}
 	none := plan(`{"panels":{"roof":"e-roof","plane":"north","width":4900,"length":5000}}`)
 	holds(t, refusal(t, p, files, none), "no panel fits", "4900 mm along", "5000 mm up", "300 mm away")
 	none.Via = "browser" // its page says so beside the field and offers to change it

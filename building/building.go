@@ -95,6 +95,7 @@ func (b *Building) Wall(id string) *Wall       { return lookup[Wall](b, id) }
 func (b *Building) Opening(id string) *Opening { return lookup[Opening](b, id) }
 func (b *Building) Element(id string) *Element { return lookup[Element](b, id) }
 func (b *Building) Node(id string) *Node       { return lookup[Node](b, id) }
+func (b *Building) Segment(id string) *Segment { return lookup[Segment](b, id) }
 func (b *Building) Storey(id string) *Storey   { return lookup[Storey](b, id) }
 func (b *Building) System(id string) *System   { return lookup[System](b, id) }
 

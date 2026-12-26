@@ -180,6 +180,7 @@ var rules = map[string]struct {
 	"line_at_removed_shaft":      {Undetermined, "ends at the inspection shaft %s, which was removed: enter at which shaft it ends now, or that the line is gone as well"},
 	"planned_at_opening":         {Anomaly, "the planned line runs through a window, door or passage"},
 	"planned_at_member":          {Anomaly, "the planned line runs through a structural member"},
+	"member_in_opening":          {Anomaly, "runs through %s"},
 	"planned_not_checked":        {Undetermined, "on its way to or past a storey whose height nobody knows, the planned line was compared with nothing there: look for lines, openings and beams yourself before you drill, or measure how high that storey lies"},
 	"planned_may_meet":           {Undetermined, "one of the two leads to or past a storey whose height nobody knows, so nobody can say how close the planned line comes to a line that is there: look for it yourself before you drill, or measure how high that storey lies"},
 	"planned_under_tree":         {Anomaly, "the planned line passes %s mm from a tree, under its crown"},
@@ -224,7 +225,11 @@ type checker struct {
 	points map[string]pointAt // determined ones, on demand
 	levels map[string]int     // of what a line runs between, see levels
 	found  []Finding
-	sheet  *survey.Catalogue // on demand, for the numbers of corners
+	lids   map[lidKey]*lid // on demand
+	work   int             // spent on comparing bodies, see maxWork
+
+	floating *geometry.Floating // on demand
+	sheet    *survey.Catalogue  // on demand, for the numbers of corners
 }
 
 func (c *checker) add(f Finding) { c.found = append(c.found, f) }
@@ -256,6 +261,7 @@ func Run(ctx context.Context, b *building.Building, r *geometry.Result, stored s
 	c.ground()
 	c.boards()
 	c.planned()
+	c.members()
 	c.onRoofs()
 	c.roofLayers()
 	c.typicalValues()
@@ -469,10 +475,7 @@ func (c *checker) openings() {
 		if inside == nil || outside == nil || len(inside.Floor.Facets) == 0 || len(outside.Floor.Facets) == 0 {
 			continue
 		}
-		level := func(r *geometry.Room, quad [4]geometry.Point3) float64 {
-			return plane.NewSurface(r.Floor.Facets).Z(plane.Mid(quad[0].Plan(), quad[1].Plan()))
-		}
-		if step := level(outside, o.QuadOutside) - level(inside, o.QuadInside); math.Abs(step) > 10 {
+		if step := c.levelChange(o, inside, outside); math.Abs(step) > 10 {
 			c.measured("level_change_between_rooms", plane.R1(step), "mm", *o.Rooms[0], *o.Rooms[1], o.ID)
 		}
 	}

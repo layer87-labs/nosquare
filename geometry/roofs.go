@@ -177,7 +177,7 @@ func (w *work) cheeks() {
 						continue
 					}
 					if overhangs[k] == nil {
-						overhangs[k] = w.overhang(upper.ring, w.fronts(upper.owner, upper.shape, upper.soffit, cheek), lower.top)
+						overhangs[k] = w.overhang(upper.ring, w.fronts(upper.owner, upper.shape, upper.soffit, cheek), lowerRoof{lower.shape, lower.top})
 					}
 					strip := func(depth [2]float64) plane.Shape {
 						return plane.Polygon(plane.Rectangle(a, u, plane.Left(u), [2]float64{from, to}, depth))
@@ -191,7 +191,7 @@ func (w *work) cheeks() {
 							}
 						}
 						if under := open.under[i]; !under.Empty() { // what is below the wall behind the edge
-							fill(w.Intersection(under, strip([2]float64{cheek, open.deepest + cheek})), lower)
+							fill(w.Intersection(w.Intersection(under, strip([2]float64{cheek, open.deepest + cheek})), w.Offset(lower.shape, cheek)), lower)
 						}
 					}
 					fill(foot, lower)
