@@ -631,7 +631,7 @@ export class NosquareViewer extends HTMLElement {
     if (opts.camera) this.planXray = false;
     if (before.sel !== next.sel) {
       this.scope = 'run';
-      if (next.sel && ui.root.clientWidth <= 760) this.closeCard(); // the sheet of the object takes its place
+      if (next.sel && this.oneSheet) this.closeCard(); // the sheet of the object takes its place
       if (next.sel) engine.hidden.delete(next.sel);
       if (!next.sel) this.spot = null;
       this.emit('nosquare-select', { id: next.sel, kind: next.sel ? model.entities.get(next.sel)?.kind : null });
@@ -687,7 +687,8 @@ export class NosquareViewer extends HTMLElement {
   private toggleRoof() {
     const { engine, model, state } = this;
     if (!engine || !model?.geo.roofs.length) return;
-    if (engine.shows('roof')) return this.patch({ cover: false });
+    if (this.roof) return this.patch({ cover: false });
+    if (this.noRoof) return this.toast(this.noRoof);
     for (const r of model.geo.roofs) engine.hidden.delete(r.id);
     const leave = engine.level !== null || state.view === 'top' || state.scope === 'plot';
     this.patch({
@@ -695,14 +696,47 @@ export class NosquareViewer extends HTMLElement {
       ...(leave ? { storey: null, room: null, cam: null, view: 'orbit' as const, scope: state.scope === 'plot' ? ('all' as const) : state.scope } : {}),
     }, leave);
   }
+  private get roof(): boolean {
+    return this.engine!.shows((p) => p.entity.kind === 'roof');
+  }
   private get furniture(): boolean {
+    return this.engine!.shows((p) => this.model!.isFurniture(p.entity), { sel: null, mark: [] });
+  }
+  /** What the button has to change for the furniture that belongs here to be seen. */
+  private get furnished(): Partial<ViewState> {
     const { off, hide, structure } = this.state;
-    return !off.includes('furniture') && !hide.includes('elements') && structure !== 'only';
+    return { off: off.filter((g) => g !== 'furniture'), hide: hide.filter((x) => x !== 'elements'), structure: structure === 'only' ? 'all' : structure };
   }
   private toggleFurniture() {
-    const { off, hide, structure } = this.state;
-    if (this.furniture) this.patch({ off: [...off, 'furniture'] });
-    else this.patch({ off: off.filter((g) => g !== 'furniture'), hide: hide.filter((x) => x !== 'elements'), structure: structure === 'only' ? 'all' : structure });
+    const { engine, model, state } = this;
+    if (!engine || !model) return;
+    if (this.furniture) return this.patch({ off: [...state.off, 'furniture'] });
+    if (this.noFurniture) return this.toast(this.noFurniture);
+    for (const id of [...engine.hidden]) if (model.isFurniture(model.entities.get(id)!)) engine.hidden.delete(id);
+    this.patch(this.furnished);
+  }
+  private get noRoof(): string {
+    return this.model!.geo.roofs.length ? this.absent(this.model!.geo.roofs.map((r) => r.state)) : '';
+  }
+  private get noFurniture(): string {
+    const { engine, model, furnished: change } = this;
+    if (!hasFurniture(model!)) return '';
+    const there = (more: Partial<ViewState> = {}) => {
+      const [hidden, none] = [engine!.hidden, new Set<string>()];
+      engine!.hidden = none; // what was hidden piece by piece comes back with the button
+      const seen = engine!.shows((p) => model!.isFurniture(p.entity), { ...change, sel: null, mark: [], ...more });
+      engine!.hidden = hidden;
+      return seen;
+    };
+    if (there()) return '';
+    const t = dict[this.language];
+    return there({ states: ['existing', 'under_construction', 'planned'] }) ? t.show.notWith(t.planModes[planShown(this.state)]) : t.show.none;
+  }
+  /** Why nothing of these states is there with the plan as it is chosen. With the plan alone the house stays as the place it is planned in. */
+  private absent(states: string[]): string {
+    const chosen: readonly string[] = this.state.states;
+    const t = dict[this.language];
+    return states.some((x) => chosen.includes(x) || (x !== 'removed' && chosen.includes('planned') && !chosen.includes('existing'))) ? '' : t.show.notWith(t.planModes[planShown(this.state)]);
   }
   private toggleNames() {
     this.patch({ labels: !this.state.labels });
@@ -712,22 +746,30 @@ export class NosquareViewer extends HTMLElement {
     const { engine, model, state } = this;
     const level = engine?.level ?? null;
     if (!engine || !model || state.view === 'walk' || underRoof(state, model, level, engine.hidden)) return [];
-    return level !== null && [...model.ceilingBeams.values()].some((l) => l.has(level)) ? ['off', 'beams', 'whole'] : ['off', 'whole'];
+    const some: Ceiling[] = [];
+    if (level !== null && engine.shows((p) => !!model.ceilingBeams.get(p.entity.id)?.has(level), { ceiling: 'beams', sel: null, mark: [] })) some.push('beams');
+    if (engine.shows((p) => p.when === 'lid', { ceiling: 'whole', sel: null, mark: [] })) some.push('whole');
+    return some.length ? ['off', ...some] : [];
   }
-  private get ceiling(): Ceiling {
-    return this.ceilings.includes(this.state.ceiling) ? this.state.ceiling : 'off';
+  private ceilingOf(some: Ceiling[]): Ceiling {
+    const { ceiling } = this.state;
+    if (some.includes(ceiling)) return ceiling;
+    return ceiling === 'whole' && some.includes('beams') ? 'beams' : 'off'; // the beams are a part of the whole
   }
   private setCeiling(ceiling: Ceiling) {
     this.patch({ ceiling });
   }
   private nextCeiling() {
     const some = this.ceilings;
-    if (some.length) this.setCeiling(some[(some.indexOf(this.ceiling) + 1) % some.length]);
+    if (some.length) this.setCeiling(some[(some.indexOf(this.ceilingOf(some)) + 1) % some.length]);
     else this.toast(this.noCeiling);
   }
   private get noCeiling(): string {
     const t = dict[this.language].show;
-    return this.state.view === 'walk' ? t.walk : t.under;
+    const { engine, model, state } = this;
+    if (state.view === 'walk') return t.walk;
+    if (underRoof(state, model!, engine!.level, engine!.hidden)) return t.under;
+    return state.structure === 'only' && state.scope !== 'plot' ? t.bones : t.none;
   }
   private get around(): Around {
     return this.model ? aroundShown(this.state, this.model, this.engine?.level ?? null) : 'off';
@@ -766,6 +808,14 @@ export class NosquareViewer extends HTMLElement {
     this.patch({ cover: true, hide: [], off: [], labels: true, structure: 'all', states: [...new Set([...initialState().states, ...this.state.states])] });
   }
 
+  /** As in the styles: a phone, and a phone held sideways. */
+  private get narrow(): boolean {
+    return this.ui!.root.clientWidth <= 760;
+  }
+  private get oneSheet(): boolean {
+    return this.narrow || this.ui!.root.clientHeight <= 500;
+  }
+
   // The cards above the toolbar --------------------------------------------------------------------------------------
 
   private openCard(card: Card) {
@@ -773,13 +823,13 @@ export class NosquareViewer extends HTMLElement {
     if (!ui || this.hasAttribute('embed')) return;
     if (this.card === card) return this.closeCard();
     if (!this.card) this.opener = this.root.activeElement as HTMLElement | null;
-    if (ui.root.clientWidth <= 760) { // one sheet at a time
-      this.sideOpen = false;
+    if (this.oneSheet) {
+      if (this.narrow) this.sideOpen = false;
       if (this.state.sel) this.patch({ sel: null });
     }
     this.card = card;
     this.renderCards();
-    [...ui[card].el.querySelectorAll<HTMLElement>('button:not([tabindex="-1"])')].find((b) => b.offsetWidth)?.focus({ preventScroll: true });
+    [...ui[card].el.querySelectorAll<HTMLElement>('button:not([tabindex="-1"]):not(:disabled)')].find((b) => b.offsetWidth)?.focus({ preventScroll: true });
   }
   /** The focus goes back to where it was, unless somebody has gone on already. */
   private closeCard() {
@@ -807,7 +857,7 @@ export class NosquareViewer extends HTMLElement {
   private openLayers() {
     this.side = 'layers';
     this.sideOpen = true;
-    if (this.ui!.root.clientWidth <= 760) this.closeCard();
+    if (this.narrow) this.closeCard();
     this.renderSide();
     this.ui!.tabs.layers.focus({ preventScroll: true });
   }
@@ -837,7 +887,7 @@ export class NosquareViewer extends HTMLElement {
   }
   private openLines() {
     this.side = 'lines';
-    this.sideOpen = this.sideOpen || this.ui!.root.clientWidth > 760;
+    this.sideOpen = this.sideOpen || !this.narrow;
   }
   private chooseSystems(ids: string[]) {
     const { systems, mode, view } = this.state;
@@ -907,7 +957,7 @@ export class NosquareViewer extends HTMLElement {
   }
   private toggleSide() {
     this.sideOpen = !this.sideOpen;
-    if (this.sideOpen && this.ui && this.ui.root.clientWidth <= 760) this.closeCard();
+    if (this.sideOpen && this.ui && this.narrow) this.closeCard();
     this.renderSide();
     if (this.sideOpen) this.ui?.side.querySelector<HTMLElement>('[role=tab][aria-selected=true]')?.focus({ preventScroll: true });
     else this.ui?.menu.focus({ preventScroll: true });
@@ -988,22 +1038,14 @@ export class NosquareViewer extends HTMLElement {
     ui.explode.setAttribute('aria-pressed', String(state.explode));
     for (const [k, b] of Object.entries(ui.views)) b.setAttribute('aria-checked', String(k === state.view));
     for (const [k, b] of Object.entries(ui.modes)) b.setAttribute('aria-checked', String(k === state.mode));
-    const roof = this.engine!.shows('roof');
+    const { roof, furniture, ceilings } = this;
     const tools = { dims: state.dims, measure: this.tool === 'measure' };
-    const pressed = { ...tools, cover: roof, furniture: this.furniture, section: this.sectionOpen };
+    const pressed = { ...tools, cover: roof, furniture, section: this.sectionOpen };
     for (const [k, b] of Object.entries(ui.toggles)) b.setAttribute('aria-pressed', String(pressed[k as keyof typeof pressed]));
-    const on: Record<Exclude<More, 'home'>, boolean> = { ...tools, xray: state.mode === 'xray', wire: state.mode === 'wire', controls: state.controls, demo: this.tool === 'demo', shutters: this.engine!.shut.size > 0 };
-    for (const [k, b] of ui.more.buttons) if (k !== 'home') b.setAttribute('aria-pressed', String(on[k]));
     const { less } = this;
-    ui.show.update({ roof, furniture: this.furniture, names: state.labels, ceiling: this.ceiling, ceilings: this.ceilings, note: this.noCeiling, around: this.around, plan: planShown(state), less });
-    // A dot says that something is off, or on, that the bar itself does not name.
-    const dot = (b: HTMLElement, name: string, what: string) => {
-      b.classList.toggle('dotted', !!what);
-      b.setAttribute('aria-label', what ? `${name}: ${what}` : name);
-    };
-    dot(ui.cards.show, t.show.title, less ? t.show.less : '');
-    const running = [...ui.more.buttons].filter(([k, b]) => k !== 'home' && on[k] && !b.hidden);
-    dot(ui.cards.more, t.more, running.filter(([, b]) => !b.classList.contains('slim') || ui.root.clientWidth <= 760).map(([k]) => t.short[k]).join(', '));
+    ui.show.update({ roof, furniture, noRoof: roof ? '' : this.noRoof, noFurniture: furniture ? '' : this.noFurniture, names: state.labels, ceiling: this.ceilingOf(ceilings), ceilings, note: ceilings.length ? '' : this.noCeiling, around: this.around, plan: planShown(state), less });
+    this.dot(ui.cards.show, t.show.title, less ? t.show.less : '');
+    this.renderMore();
     ui.focus.hidden = !state.room;
     ui.front.hidden = !this.fronts;
     ui.front.setAttribute('aria-pressed', String(state.front));
@@ -1023,6 +1065,27 @@ export class NosquareViewer extends HTMLElement {
     this.renderLive();
     this.renderSide();
     this.refreshOverlay();
+  }
+  /** A dot says that something is off, or on, that the bar itself does not name. */
+  private dot(b: HTMLElement, name: string, what: string) {
+    b.classList.toggle('dotted', !!what);
+    b.setAttribute('aria-label', what ? `${name}: ${what}` : name);
+  }
+  /** What stands under "More" depends on the width as well. */
+  private renderMore() {
+    const { state, narrow } = this;
+    const ui = this.ui!;
+    const t = dict[this.language];
+    const on: Record<Exclude<More, 'home'>, boolean> = {
+      dims: state.dims, measure: this.tool === 'measure', xray: state.mode === 'xray', wire: state.mode === 'wire', controls: state.controls, demo: this.tool === 'demo', shutters: this.engine!.shut.size > 0,
+    };
+    const running: string[] = [];
+    for (const [k, b] of ui.more.buttons) {
+      if (k === 'home') continue;
+      b.setAttribute('aria-pressed', String(on[k]));
+      if (on[k] && !b.hidden && (narrow || !b.classList.contains('slim'))) running.push(t.short[k]);
+    }
+    this.dot(ui.cards.more, t.more, running.join(', '));
   }
   private renderLive() {
     const { ui, now, model } = this;
@@ -1111,12 +1174,19 @@ export class NosquareViewer extends HTMLElement {
     this.engine.overlay.update(this.ui.format, this.language);
     this.engine.invalidate();
   }
+  private resized() {
+    this.renderMore();
+    this.updateInsets();
+  }
   /** Tells the camera which part of the canvas the panels leave free. */
   private updateInsets() {
     const { ui, engine } = this;
     if (!ui || !engine) return;
-    const { clientWidth: w, clientHeight: hgt } = ui.root;
-    const narrow = w <= 760; // as in the styles
+    const { clientHeight: hgt } = ui.root;
+    const { narrow } = this;
+    ui.root.classList.toggle('roomy', narrow || matchMedia('(pointer: coarse)').matches); // rows for a finger
+    const cards = [ui.show.el, ui.more.el];
+    const aside = Math.max(0, ...cards.map((el) => (getComputedStyle(el).position === 'absolute' ? el.offsetWidth : 0)));
     const embed = this.hasAttribute('embed');
     // A way back stays in sight, a list of buildings moves into the panel.
     const back = ui.slot.assignedElements().some((x) => x.localName === 'a');
@@ -1125,9 +1195,9 @@ export class NosquareViewer extends HTMLElement {
     const sheet = narrow && (!ui.side.hidden || !ui.detail.hidden);
     engine.setInsets({
       left: !narrow && !ui.side.hidden ? ui.side.offsetWidth + 12 : 0,
-      right: !narrow && !ui.detail.hidden ? ui.detail.offsetWidth + 12 : 0,
+      right: !narrow && !ui.detail.hidden ? ui.detail.offsetWidth + 12 : aside && aside + 12,
       top: embed && hgt < 420 ? 40 : ui.centre.getBoundingClientRect().bottom - ui.root.getBoundingClientRect().top + 8,
-      bottom: sheet && !this.card ? Math.max(ui.side.offsetHeight, ui.detail.offsetHeight) + 12 : (ui.dock.offsetHeight || 40) + 26 + [ui.section.el, ui.show.el, ui.more.el].reduce((n, el) => n + (el.offsetHeight ? el.offsetHeight + 10 : 0), 0),
+      bottom: sheet && !this.card ? Math.max(ui.side.offsetHeight, ui.detail.offsetHeight) + 12 : (ui.dock.offsetHeight || 40) + 26 + [ui.section.el, ...(aside ? [] : cards)].reduce((n, el) => n + (el.offsetHeight ? el.offsetHeight + 10 : 0), 0),
     });
   }
 
@@ -1184,7 +1254,7 @@ export class NosquareViewer extends HTMLElement {
     });
     canvas.addEventListener('keyup', (e) => engine.keyUp(e));
     canvas.addEventListener('blur', () => engine.keyUp(null));
-    new ResizeObserver(() => this.engine === engine && this.updateInsets()).observe(canvas);
+    new ResizeObserver(() => this.engine === engine && this.resized()).observe(canvas);
   }
 
   private hover(x: number, y: number) {

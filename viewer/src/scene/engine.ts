@@ -361,13 +361,17 @@ export class Engine {
     this.shownHover = this.hover;
   }
   /** Whether anything of this kind is drawn now, whatever switches it on or off. */
-  shows(kind: Part['entity']['kind']): boolean {
-    const style = this.styler(null);
-    return this.batch.parts.some((p) => p.entity.kind === kind && style(p).visible);
+  shows(what: (part: Part) => boolean, change: Partial<ViewState> = {}): boolean {
+    const style = this.styler(null, change);
+    return this.batch.parts.some((p) => {
+      if (!what(p)) return false;
+      const s = style(p); // around a room everything stays, too faint to count
+      return s.visible && Math.max(s.alpha, s.edgeAlpha) > 0.1;
+    });
   }
-  private styler(hover: string | null) {
+  private styler(hover: string | null, change: Partial<ViewState> = {}) {
     return makeStyler({
-      state: this.state, model: this.model, theme: this.theme, level: this.level, traced: this.traced, hover, cutaway: this.cutaway, fixed: this.fixed,
+      state: { ...this.state, ...change }, model: this.model, theme: this.theme, level: this.level, traced: this.traced, hover, cutaway: this.cutaway, fixed: this.fixed,
       hidden: this.hidden, lit: this.lit, shut: this.shut, overrides: this.overrides, live: this.live, shaded: this.shaded,
     });
   }

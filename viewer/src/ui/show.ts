@@ -7,6 +7,9 @@ import { h, icon, type IconName } from './dom.ts';
 export interface Shown {
   roof: boolean;
   furniture: boolean;
+  /** Why there is no roof, or no furniture, to switch on now; empty when there is. */
+  noRoof: string;
+  noFurniture: string;
   names: boolean;
   ceiling: Ceiling;
   /** Storeys without recorded beams have none to show. Empty where a ceiling cannot be looked at from above. */
@@ -43,10 +46,16 @@ export const hasFurniture = (model: Model): boolean => model.groups.includes('fu
 export function showCard(model: Model, lang: Lang, actions: ShowActions): ShowCard {
   const t = dict[lang];
   const updates: ((s: Shown) => void)[] = [];
-  const toggle = (label: string, keys: string, on: (s: Shown) => boolean, run: () => void) => {
+  const toggle = (label: string, keys: string, on: (s: Shown) => boolean, run: () => void, why?: (s: Shown) => string) => {
     const b = h('button', { class: 'show-row', role: 'switch', 'aria-label': label, 'aria-keyshortcuts': keys, onclick: run }, h('span', {}, label), h('kbd', {}, keys), h('span', { class: 'switch' }));
-    updates.push((s) => b.setAttribute('aria-checked', String(on(s))));
-    return b;
+    const note = h('small', { class: 'show-note', hidden: true });
+    updates.push((s) => {
+      b.setAttribute('aria-checked', String(on(s)));
+      note.textContent = why?.(s) ?? '';
+      note.hidden = !note.textContent;
+      b.disabled = !note.hidden;
+    });
+    return [b, note];
   };
   const choice = <T extends string>(label: string, keys: string, options: [T, string][], value: (s: Shown) => T, set: (v: T) => void, allowed?: (s: Shown) => T[]) => {
     const buttons = options.map(([v, text]) => h('button', { role: 'radio', onclick: () => set(v) }, text));
@@ -82,9 +91,9 @@ export function showCard(model: Model, lang: Lang, actions: ShowActions): ShowCa
   const again = h('button', { class: 'text-btn', onclick: actions.everything }, t.show.again);
   updates.push((s) => (again.hidden = !s.less));
   const el = h('div', { class: 'pop card', role: 'group', 'aria-label': t.show.title, hidden: true },
-    model.geo.roofs.length > 0 && toggle(t.show.roof, 'C', (s) => s.roof, actions.roof),
-    hasFurniture(model) && toggle(t.groups.furniture, 'T', (s) => s.furniture, actions.furniture),
-    toggle(t.show.names, 'N', (s) => s.names, actions.names),
+    ...(model.geo.roofs.length ? toggle(t.show.roof, 'C', (s) => s.roof, actions.roof, (s) => s.noRoof) : []),
+    ...(hasFurniture(model) ? toggle(t.groups.furniture, 'T', (s) => s.furniture, actions.furniture, (s) => s.noFurniture) : []),
+    ...toggle(t.show.names, 'N', (s) => s.names, actions.names),
     ...choice<Ceiling>(t.show.ceiling, 'K', [['off', t.show.off], ['beams', t.show.beams], ['whole', t.show.whole]], (s) => s.ceiling, actions.ceiling, (s) => s.ceilings),
     ...(model.geo.around?.length ? choice<Around>(t.show.around, 'U', [['off', t.show.off], ['faint', t.show.faint], ['solid', t.show.solid]], (s) => s.around, actions.around) : []),
     ...(hasPlan(model) ? choice<PlanShown>(t.plan, '', [['existing', t.planModes.existing], ['both', t.planModes.both], ['planned', t.planModes.planned]], (s) => s.plan, actions.plan) : []),

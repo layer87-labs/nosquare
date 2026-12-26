@@ -81,7 +81,7 @@ const en = {
   short: { orbit: 'Orbit', top: 'Top', walk: 'Walk', solid: 'Solid', xray: 'X-ray', wire: 'Wire', cover: 'Roof', section: 'Section', dims: 'Sizes', labels: 'Names', measure: 'Measure', controls: 'Controls', demo: 'Lamps', shutters: 'Shutters', home: 'Reset', furniture: 'Furniture', show: 'Show', more: 'More' },
   show: {
     title: 'Show', less: 'something is hidden', roof: 'Roof', names: 'Names', ceiling: 'Ceiling', around: 'Next door', off: 'Off', beams: 'Beams', whole: 'Whole', faint: 'Faint', solid: 'Solid',
-    layers: 'All layers …', again: 'Show everything again', under: 'Choose a storey first, or take the roof off.', walk: 'While you walk, all ceilings are there.',
+    layers: 'All layers …', again: 'Show everything again', under: 'Choose a storey first, or take the roof off.', walk: 'While you walk, all ceilings are there.', none: 'There is none here.', bones: 'Not with structural members only.', notWith: (plan: string) => `Not there with “${plan}”.`,
   },
   more: 'More',
   display: 'Display',
@@ -334,7 +334,7 @@ const de: Dict = {
   short: { orbit: '3D', top: 'Oben', walk: 'Begehen', solid: 'Massiv', xray: 'Röntgen', wire: 'Gitter', cover: 'Dach', section: 'Schnitt', dims: 'Maße', labels: 'Namen', measure: 'Messen', controls: 'Schaltung', demo: 'Licht', shutters: 'Rollläden', home: 'Start', furniture: 'Möbel', show: 'Zeigen', more: 'Mehr' },
   show: {
     title: 'Zeigen', less: 'etwas ist ausgeblendet', roof: 'Dach', names: 'Namen', ceiling: 'Decke', around: 'Nachbarn', off: 'Aus', beams: 'Balken', whole: 'Ganz', faint: 'Blass', solid: 'Voll',
-    layers: 'Alle Ebenen …', again: 'Alles wieder zeigen', under: 'Erst ein Geschoss wählen oder das Dach abnehmen.', walk: 'Beim Begehen sind alle Decken da.',
+    layers: 'Alle Ebenen …', again: 'Alles wieder zeigen', under: 'Erst ein Geschoss wählen oder das Dach abnehmen.', walk: 'Beim Begehen sind alle Decken da.', none: 'Hier gibt es keine.', bones: 'Nicht, wenn nur tragende Bauteile da sind.', notWith: (plan: string) => `Bei „${plan}“ nicht da.`,
   },
   more: 'Mehr',
   display: 'Darstellung',

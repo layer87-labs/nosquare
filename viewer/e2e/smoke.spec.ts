@@ -904,6 +904,109 @@ test('Show: a card for what is there and what is not', async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
+test('Show on a phone held sideways stands beside the house, with rows for a finger', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+  const page = await context.newPage();
+  await open(page, 'http://127.0.0.1:4198/?building=detached-house&lang=de&theme=light');
+  await page.locator('.dock').getByRole('button', { name: 'Zeigen' }).tap();
+  const [card, dock] = [(await page.locator('.pop:visible').boundingBox())!, (await page.locator('.dock').boundingBox())!];
+  expect(card.x).toBeGreaterThan(500);
+  expect(card.y).toBeGreaterThanOrEqual(56);
+  expect(card.y + card.height).toBeLessThanOrEqual(dock.y);
+  expect(await page.locator('.pop:visible button').evaluateAll((all) => all.filter((b) => (b as HTMLElement).offsetWidth && b.getBoundingClientRect().height < 44).map((b) => b.textContent))).toEqual([]);
+  await page.screenshot({ path: shot('phone-sideways') });
+  // A mouse keeps the small rows.
+  const desktop = await browser.newPage({ viewport: { width: 844, height: 700 } });
+  await open(desktop, 'http://127.0.0.1:4198/?building=detached-house&lang=de&theme=light');
+  await desktop.locator('.dock').getByRole('button', { name: 'Zeigen' }).click();
+  expect((await desktop.locator('.show-row').first().boundingBox())!.height).toBeLessThan(44);
+  await desktop.close();
+  await context.close();
+});
+
+test('Show fits into 320 px, also in German', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page, '/?building=detached-house&lang=de&theme=light');
+  await bar(page).nth(3).click();
+  expect(await page.locator('.pop:visible').evaluate((x) => x.scrollWidth - x.clientWidth)).toBe(0);
+  const out = await page.locator('.pop:visible [role=radio]:visible').evaluateAll((all) => {
+    const right = all[0].closest('.pop')!.getBoundingClientRect().right - 8;
+    return all.filter((b) => b.getBoundingClientRect().right > right || b.scrollWidth > b.clientWidth).map((b) => b.textContent);
+  });
+  expect(out).toEqual([]);
+  await page.screenshot({ path: shot('phone-320') });
+});
+
+test('Show offers only what can be seen, and says why not', async ({ page }) => {
+  const card = page.getByRole('group', { name: 'Show', exact: true });
+  const furniture = card.getByRole('switch', { name: 'Furniture' });
+  const button = page.locator('.dock').getByRole('button', { name: 'Furniture' });
+  const whole = card.getByRole('radio', { name: 'Whole' });
+  const at = async (hash: string) => {
+    await page.goto('about:blank');
+    await open(page, `/?building=detached-house&lang=en&theme=light#${hash}`);
+    await page.locator('.dock').getByRole('button', { name: /^Show/ }).click();
+  };
+  await at('storey=s-ground');
+  await expect(furniture).toBeEnabled();
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await furniture.click();
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  await furniture.click();
+  expect(await view(page)).toBe('storey=s-ground');
+
+  await at('scope=plot&view=top&ceiling=whole');
+  await expect(furniture).toBeDisabled();
+  await expect(furniture).toHaveAttribute('aria-checked', 'false');
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  await expect(whole).toBeDisabled();
+  await expect(card).toContainText('There is none here.');
+  await button.click();
+  await expect(page.locator('.toast')).toHaveText('There is none here.');
+  expect(await view(page)).toContain('scope=plot');
+
+  // With the members alone the slab above is a ceiling. Under the roof there is no slab, only beams.
+  await at('storey=s-ground&structure=only&ceiling=whole');
+  await expect(whole).toBeChecked();
+  await furniture.click();
+  expect(await view(page)).toBe('storey=s-ground&ceiling=whole');
+  await at('storey=s-upper&structure=only&ceiling=whole');
+  await expect(card.getByRole('radio', { name: 'Beams' })).toBeChecked();
+  await expect(whole).toBeHidden();
+});
+
+test('a roof that is only planned says what it needs', async ({ page }) => {
+  await page.route('**/detached-house.json', async (route) => {
+    const response = await route.fetch();
+    const geo = await response.json();
+    for (const r of geo.roofs) r.state = 'planned';
+    await route.fulfill({ response, json: geo });
+  });
+  await open(page, '/?building=detached-house&lang=en&theme=light');
+  await page.locator('.dock').getByRole('button', { name: /^Show/ }).click();
+  const card = page.getByRole('group', { name: 'Show', exact: true });
+  const roof = card.getByRole('switch', { name: 'Roof' });
+  await expect(roof).toBeDisabled();
+  await expect(card).toContainText('Not there with “Today”.');
+  await page.keyboard.press('c');
+  await expect(page.locator('.toast')).toHaveText('Not there with “Today”.');
+  expect(await view(page)).toBe('');
+  await card.getByRole('radio', { name: 'With plan' }).click();
+  await expect(roof).toHaveAttribute('aria-checked', 'true');
+  await expect(roof).toBeEnabled();
+});
+
+test('the dot on "More" follows the width of the window', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, '/?building=detached-house&lang=en&theme=light#mode=xray');
+  const more = page.locator('.dock').getByRole('button', { name: /^More/ });
+  await expect(more).toHaveAccessibleName('More');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(more).toHaveAccessibleName(/^More: ./);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(more).toHaveAccessibleName('More');
+});
+
 test('the plan makes walls see-through only for lines and devices in them, and gives them back', async ({ page }) => {
   const pick = (name: string) => page.getByRole('group', { name: 'Show', exact: true }).getByRole('radio', { name, exact: true }).click();
   await open(page, '/?building=detached-house&lang=en&theme=light'); // only solar panels are planned
