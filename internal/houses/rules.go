@@ -113,11 +113,16 @@ func Closed(d Design, g *geometry.Geometry) []string {
 }
 
 // DormerClosed looks for a way between the roof of a dormer and the one below it, also where walls are missing: there the
-// roof is closed at its edge.
+// roof is closed at its edge or further in, up to where the wall would be. So only what lies behind the outer walls of the
+// dormer counts as its inside.
 func DormerClosed(d Design, g *geometry.Geometry) []string {
 	if d.Dormer == "" {
 		return nil
 	}
+	const closed = 50 // a piece is 40 mm thick
+	from, to, front := float64(d.DormerFrom+closed), float64(d.DormerTo-closed), float64(d.DormerSetback+closed)
+	inside := plane.Ring{{from, front}, {to, front}, {to, float64(d.Depth)}, {from, float64(d.Depth)}}
+	kit := plane.NewKit(context.Background())
 	var main plane.Plane
 	var above []plane.Ring
 	for _, r := range g.Roofs {
@@ -125,7 +130,7 @@ func DormerClosed(d Design, g *geometry.Geometry) []string {
 			if r.ID == "e-roof" && p.ID == "south" {
 				main = plane.Fit(p.Ring)
 			} else if r.ID == "e-dormer" {
-				above = append(above, plane.PlanRing(p.Ring))
+				above = append(above, kit.Intersection(plane.Polygon(plane.PlanRing(p.Ring)), plane.Polygon(inside)).Outline())
 			}
 		}
 	}

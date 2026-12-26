@@ -72,6 +72,14 @@ var named = []struct {
 		d.Depth, d.Storeys, d.WingWidth, d.WingDepth, d.Roof, d.Pitch = 10300, 2, 3250, 8480, "gable", 29
 		d.Attic, d.Knee, d.Setback, d.Dormer, d.DormerFrom, d.DormerTo = true, 710, 1500, "shed", 4660, 6990
 	}, "rooms empty", 250},
+	{"narrow wing in the middle of a long wall", func(d *Design) {
+		d.Depth, d.Storeys, d.Roof, d.Pitch, d.Verge, d.Attic, d.Knee = 10000, 2, "gable", 40, 500, true, 1000
+		d.WingWidth, d.WingDepth, d.WingFrom, d.WingRoof = 5000, 2000, 4000, "gable"
+	}, "walls alone", 0},
+	{"two gables with a step", func(d *Design) {
+		d.Storeys, d.Roof, d.Pitch, d.Verge = 2, "gable", 40, 200
+		d.WingWidth, d.WingDepth, d.WingRoof = 4000, 7000, "gable"
+	}, "walls alone", 0},
 	{"no wall between two roofs", func(d *Design) {
 		d.Storeys, d.WingWidth, d.WingDepth, d.Roof, d.Pitch, d.Overhang = 2, 3000, 5000, "hip", 40, 800
 		d.Attic, d.Knee, d.Walls = true, 400, map[string]string{"w-attic-3": "low"}

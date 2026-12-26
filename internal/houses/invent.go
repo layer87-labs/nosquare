@@ -24,7 +24,10 @@ type Design struct {
 	Split        int // an inner wall stands this far from the left
 	Skew         int // the corner at the back on the right stands this much too far left
 
-	WingWidth, WingDepth int // a lower part on the right, only on the ground floor
+	WingWidth, WingDepth int    // a lower part on the right, only on the ground floor
+	WingFrom             int    // its front stands this far behind the front of the house
+	WingRoof             string // empty for one that slopes to the right, or gable, beside the gable of the house
+	WingRaise            int    // its roof lies this much higher than its room needs, for a small step between two gables
 
 	Window int // width of the windows in the front
 	Sill   int // their height above the floor; 0 for one down to the floor
@@ -123,10 +126,51 @@ func Invent(seed uint64) Design {
 			}
 			d.Walls["w-2-3"] = []string{"planned", "removed", "low"}[random.IntN(3)]
 		}
+		if d.WingWidth != 0 && chance(50) { // a gable beside the gable, or a narrow part in the middle of a long wall
+			other := d
+			if chance(60) {
+				other.WingRoof = "gable"
+			}
+			switch pick(1, 2, 3) {
+			case 1:
+				other.WingDepth = d.Depth
+			case 2:
+				other.WingDepth = between(1500, d.Depth/3)
+				other.WingFrom = between(500, d.Depth-other.WingDepth-500)
+			case 3:
+				other.WingFrom = between(500, d.Depth-d.WingDepth)
+			}
+			if room := int(other.above()) - 100; room > 0 && chance(70) {
+				other.WingRaise = max(0, room-between(0, 500)) / 10 * 10
+			}
+			if other.Possible() {
+				d = other
+			}
+		}
 		if d.Possible() {
 			return d
 		}
 	}
+}
+
+// above is how much air there is at least between the roof of the wing and the underside of the roof of the house.
+func (d Design) above() float64 {
+	house, wing := d.mainRoof(), d.wingRoof()
+	top := func(slopes []slope, y float64) float64 { // at the wall between them
+		z := math.Inf(1)
+		for _, s := range slopes {
+			z = min(z, plane.Fit(s.corners).Z(plane.P2{float64(d.Width), y}))
+		}
+		return z
+	}
+	front, back := wing[0].corners[0][1], wing[len(wing)-1].corners[2][1]
+	least := math.Inf(1)
+	for _, y := range []float64{front, (front + back) / 2, float64(d.Depth) / 2, back} { // where a roof ends or bends
+		if front <= y && y <= back {
+			least = min(least, top(house, y)-top(wing, y))
+		}
+	}
+	return least - float64(d.Thick)*math.Hypot(1, d.tan())
 }
 
 func (d Design) tan() float64 { return math.Tan(float64(d.Pitch) * math.Pi / 180) }
@@ -140,10 +184,11 @@ func (d Design) eaves() float64 {
 	return z + float64(d.Thick)*math.Hypot(1, d.tan())
 }
 
-// Of a dormer: thickness of its roof, slope of a shed and of a gable, and the least height of its front wall above the
+// Of a dormer, and of the wing: thickness of the roof. Of a dormer: slope of a shed and of a gable, and the least height of its front wall above the
 // roof below it.
 const (
 	dormerThick = 150
+	wingThick   = 200
 	shedSlope   = 0.12
 	gableSlope  = 0.7
 	leastFront  = 900
@@ -182,7 +227,10 @@ func (d Design) Possible() bool {
 		d.Split != 0 && (d.Split < wall+500 || d.Split > d.Width-d.Skew-wall-500),
 		d.Skew != 0 && d.WingWidth != 0,
 		(d.WingWidth == 0) != (d.WingDepth == 0),
-		d.WingWidth != 0 && (d.Storeys < 2 || d.WingWidth < 2000 || d.WingDepth < 2000 || d.WingDepth > d.Depth-1000),
+		d.WingWidth == 0 && (d.WingFrom != 0 || d.WingRoof != "" || d.WingRaise != 0),
+		d.WingWidth != 0 && (d.Storeys < 2 || d.WingWidth < 2000 || d.WingDepth < 2*wall+800 || d.above() < 100),
+		d.WingFrom != 0 && d.WingFrom < wall+100,
+		d.WingFrom+d.WingDepth != d.Depth && d.WingFrom+d.WingDepth > d.Depth-wall-100,
 		(d.Roof == "flat") != (d.Pitch == 0),
 		d.Roof == "hip" && d.Width < d.Depth+500,
 		d.Attic && (!pitched || d.Knee < 300 || d.Setback > d.Depth/5),
@@ -361,12 +409,22 @@ func (d Design) outlines(name string) (outer plane.Ring, rooms []plane.Ring) {
 		rooms = []plane.Ring{inner}
 	}
 	if name == "1" && d.WingWidth != 0 {
-		end, back := w+float64(d.WingWidth), float64(d.WingDepth)
-		outer = plane.Ring{{0, 0}, {end, 0}, {end, back}, {w, back}, {w, h}, {0, h}}
-		// behind the wing the wall of the house looks outside
+		end, from := w+float64(d.WingWidth), float64(d.WingFrom)
+		back := from + float64(d.WingDepth)
+		// in front of the wing and behind it the wall of the house looks outside
 		last := &rooms[len(rooms)-1]
-		*last = slices.Insert(*last, 2, plane.P2{w - t, back})
-		rooms = append(rooms, plane.Ring{{w, t}, {end - t, t}, {end - t, back - t}, {w, back - t}})
+		outer = plane.Ring{{0, 0}}
+		if from > 0 {
+			outer = append(outer, plane.P2{w, 0}, plane.P2{w, from})
+			*last = slices.Insert(*last, 2, plane.P2{w - t, from})
+		}
+		outer = append(outer, plane.P2{end, from}, plane.P2{end, back})
+		if back < h {
+			outer = append(outer, plane.P2{w, back}, plane.P2{w, h})
+			*last = slices.Insert(*last, len(*last)-2, plane.P2{w - t, back})
+		}
+		outer = append(outer, plane.P2{0, h})
+		rooms = append(rooms, plane.Ring{{w, from + t}, {end - t, from + t}, {end - t, back - t}, {w, back - t}})
 	}
 	return outer, rooms
 }
@@ -390,7 +448,8 @@ func (d *draft) level(name string) object {
 	front := func(room, side int, wall string) {
 		l.window(wall, corners[room][side], corners[room][side+1], rings[room][side], rings[room][side+1])
 	}
-	wing, split := len(outer) == 6, d.Split != 0 && len(outer) != 8
+	wing, bay := d.WingWidth != 0 && name == "1", l.attic && len(outer) == 8
+	split := d.Split != 0 && !bay
 	n, right := len(outer), 0
 	if split {
 		right = 1
@@ -398,11 +457,11 @@ func (d *draft) level(name string) object {
 		l.wall(inside(0, 1), inside(1, len(corners[1])-1))
 		l.wall(inside(0, 2), outside(n-2))
 		l.wall(inside(0, 3), outside(n-1))
-	} else if n != 8 {
+	} else if !bay {
 		l.wall(inside(0, len(corners[0])-1), outside(n-1))
 	}
 	switch {
-	case n == 8:
+	case bay:
 		for i := range outer {
 			if w := l.wall(inside(0, i), outside(i)); i == 2 {
 				front(0, i, w)
@@ -410,12 +469,19 @@ func (d *draft) level(name string) object {
 		}
 	case wing:
 		front(right, 0, l.wall(inside(right, 0), outside(0)))
-		l.wall(inside(right, 1), inside(right+1, 3))
-		l.wall(inside(right, 2), outside(3))
-		l.wall(inside(right, 3), outside(4))
-		front(right+1, 0, l.wall(inside(right+1, 0), outside(0)))
-		l.wall(inside(right+1, 1), outside(1))
-		l.wall(inside(right+1, 2), outside(2))
+		side, first := 1, 0 // of the room, and of the outline at the front of the wing
+		if d.WingFrom > 0 {
+			l.wall(inside(right, 1), outside(1))
+			side, first = 2, 2
+		}
+		l.wall(inside(right, side), inside(right+1, 3))
+		if d.WingFrom+d.WingDepth < d.Depth {
+			l.wall(inside(right, side+1), outside(first+3))
+		}
+		l.wall(inside(right, len(corners[right])-2), outside(n-2))
+		front(right+1, 0, l.wall(inside(right+1, 0), outside(first)))
+		l.wall(inside(right+1, 1), outside(first+1))
+		l.wall(inside(right+1, 2), outside(first+2))
 	default:
 		front(right, 0, l.wall(inside(right, 0), outside(0)))
 		l.wall(inside(right, 1), outside(1))
@@ -479,8 +545,21 @@ func (d Design) dormerRoof() []slope {
 
 func (d Design) wingRoof() []slope {
 	x1, x2 := float64(d.Width), float64(d.Width+d.WingWidth+d.Verge)
-	y1, y2 := -float64(d.Overhang), float64(d.WingDepth+d.Overhang)
-	low := float64(d.Height) + 100 // room for the ceiling below it
+	y1, y2 := float64(d.WingFrom-d.Overhang), float64(d.WingFrom+d.WingDepth+d.Overhang)
+	low := float64(d.Height+d.WingRaise) + 100 // room for the ceiling below it
+	if d.WingRoof == "gable" {
+		tan := d.tan()
+		if tan == 0 {
+			tan = gableSlope
+		}
+		low += wingThick*(math.Hypot(1, tan)-1) - float64(d.Overhang)*tan
+		middle := (y1 + y2) / 2
+		high := low + (middle-y1)*tan
+		return []slope{
+			{"south", []plane.P3{{x1, y1, low}, {x2, y1, low}, {x2, middle, high}, {x1, middle, high}}},
+			{"north", []plane.P3{{x1, middle, high}, {x2, middle, high}, {x2, y2, low}, {x1, y2, low}}},
+		}
+	}
 	high := low + (x2-x1)*0.1
 	return []slope{{"top", []plane.P3{{x1, y1, high}, {x2, y1, low}, {x2, y2, low}, {x1, y2, high}}}}
 }
@@ -536,7 +615,7 @@ func (d Design) Files() (map[string][]byte, error) {
 		roof("e-dormer", dormerThick, d.dormerRoof())
 	}
 	if d.WingWidth != 0 {
-		roof("e-wing", 200, d.wingRoof())
+		roof("e-wing", wingThick, d.wingRoof())
 	}
 	if d.Panels != 0 {
 		elements = append(elements, object{"id": "e-panels", "type": "core:solar_panels", "state": "planned", "panels": object{
