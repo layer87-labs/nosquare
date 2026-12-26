@@ -83,7 +83,7 @@ func change(ctx context.Context, store building.Store, b *building.Building, pat
 	if err := store.Write(ctx, path, content); err != nil {
 		return fault.Wrap(fault.IO, path, err)
 	}
-	after, err := building.Load(ctx, store, building.Limits{})
+	after, err := building.Reload(ctx, store, b)
 	if err == nil {
 		_, err = after.Add(ctx, store, date+"-sheet", rows, building.AddOptions{Confirmed: true})
 	}

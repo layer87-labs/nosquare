@@ -222,7 +222,7 @@ func (j *job) edit(ctx context.Context, now *state) (*Result, error) {
 		if err := foreign(args.Observations); err != nil {
 			return nil, err
 		}
-		b, err := building.Load(ctx, storage.NewMemory(files), j.Limits.building())
+		b, err := building.Load(ctx, storage.NewMemory(files), j.limits())
 		if err != nil {
 			return nil, err
 		}
@@ -724,7 +724,7 @@ func (j *job) setProperties(ctx context.Context, e *editor, s step) error {
 		return fault.New(fault.Usage, "source", "the source is survey, plan, statement or assumption")
 	}
 	files := e.write()
-	b, err := building.Load(ctx, storage.NewMemory(files), j.Limits.building())
+	b, err := building.Load(ctx, storage.NewMemory(files), j.limits())
 	if err != nil {
 		return err
 	}

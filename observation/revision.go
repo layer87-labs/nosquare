@@ -42,7 +42,7 @@ func Repeated(rows []*Observation) map[string]bool {
 	for _, o := range rows {
 		old := byID[o.Supersedes]
 		if old != nil && !(o.Note != "" && o.Note != old.Note && slices.Equal(o.Value, old.Value)) && old.Provenance() == Survey && o.Provenance() == Survey && len(o.Value) == 1 && len(old.Value) == 1 &&
-			(o.subject() == old.subject() || o.Kind == Distance && o.reversed().subject() == old.subject()) && math.Abs(o.Value[0]-old.Value[0]) <= max(5, 2*math.Hypot(o.Sigma, old.Sigma)) {
+			(o.subject() == old.subject() || o.Kind == Distance && o.SameThing(old)) && math.Abs(o.Value[0]-old.Value[0]) <= max(5, 2*math.Hypot(o.Sigma, old.Sigma)) {
 			result[o.ID] = true
 		}
 	}
@@ -151,18 +151,21 @@ func (o *Observation) subject() string {
 	})
 }
 
-// SameThing says whether two rows give a value for the same thing, a distance or a height also from the other end. The
-// thickness of the raw wall is something else than that of the finished one.
-func (o *Observation) SameThing(x *Observation) bool {
-	return o.Kind == x.Kind && (o.subject() == x.subject() || (o.Kind == Distance || o.Kind == LevelTransfer) && o.reversed().subject() == x.subject()) &&
-		(o.Kind != Thickness || o.Reference == x.Reference)
-}
+// SameThing says whether two rows give a value for the same thing. To compare many, compare what Thing returns.
+func (o *Observation) SameThing(x *Observation) bool { return o.Thing() == x.Thing() }
 
-// reversed is the same distance or height, measured from the other end; the value of a height keeps its sign.
-func (o *Observation) reversed() *Observation {
-	r := *o
-	r.From, r.To = o.To, o.From
-	return &r
+// Thing is what a row gives a value for: the same text for all rows about one thing, a distance or a height also from the
+// other end. The thickness of the raw wall is something else than that of the finished one.
+func (o *Observation) Thing() string {
+	if (o.Kind == Distance || o.Kind == LevelTransfer) && o.To < o.From {
+		r := *o
+		r.From, r.To = o.To, o.From
+		o = &r
+	}
+	if o.Kind == Thickness {
+		return o.Reference + " " + o.subject()
+	}
+	return o.subject()
 }
 
 // Mentioned returns the ids of the objects a row speaks of.

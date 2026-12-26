@@ -6,12 +6,12 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ### Features
 
-- AI clients: a row of `add_observations` with `replaces: current` takes the place of all values that count today for the same thing. The answer lists them. Before, the id of every old value had to be looked up. (#223)
+- AI clients: a row of `add_observations` with `replaces: current` takes the place of all values that count today for the same thing, for a height also of one at another corner of the same level floor. The answer lists them. Before, the id of every old value had to be looked up. (#223)
 - AI clients: the answer to a new value names the values that count beside it, and what the model makes of all of them. A size that changes with it is in `difference` now. (#223)
 - AI clients: an estimate that would take the place of a measured value is stored only after you agree. (#223)
 - AI clients: the preview of solar panels says how many panels there are, in which rows, what they go around and which ones lose much sun to shade. (#223)
 - AI clients: a device outside takes a height above the ground, such as an outdoor unit on brackets. (#222)
-- AI clients: "the garage lies 42 cm lower" is one step. A height at a corner with `replaces: current` moves the whole floor. Without it, the answer says when an assumption holds the floor at its storey and how little comes out, and asks first. The height of a floor is in `difference` too.
+- AI clients: "the garage lies 42 cm lower" is one step. A height at a corner with `replaces: current` moves the whole floor. Without it, the answer says when an assumption holds the floor at its storey and how little comes out, and asks first when much of the height would be lost. The height of a floor is in `difference` too.
 
 ### Fixes
 
@@ -24,6 +24,8 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - AI clients: solar panels of which not a single one fits are refused with the reason, instead of being offered for storing. (#223)
 - AI clients: a change of a neighbouring building or tree keeps what it does not name. Before, a new height alone took its name away and made a flat roof of a pitched one. An empty value still removes the name, the eaves or the direction of the ridge.
 - AI clients: a band of a radio device is entered as a whole. The answer now says which figures go because they were left out, such as the gain of the antenna.
+- AI clients: the answer says when a new width of a window or door changes nothing, because it follows from the two jambs.
+- AI clients: a height of 0 for a neighbouring building or tree is refused. (#223)
 - AI clients: a new U-value takes insulation away that was named with the old one, because it may be in the new value. The answer says so now. The same goes for the rafters of a planned measure.
 - 3D view: a storey shown alone has closed walls. Where a wall goes on into the next storey it had no top, and you looked between its two faces into the room. (#220)
 - A storey shown alone, or a house whose roof is switched off or hidden, no longer leaves gutter ends, outlets and the upper bends of downpipes hanging in the air. What runs down the wall stays, and with the rain water switched on you see all of it. (#220)

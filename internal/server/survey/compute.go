@@ -263,34 +263,25 @@ func (j *job) files() (files map[string][]byte, left *LeftOut, err error) {
 	return files, left, j.Limits.weigh(files)
 }
 
-func (j *job) derive(ctx context.Context, files map[string][]byte) (*building.Building, *geometry.Result, error) {
+// limits of a building that is read for this job.
+func (j *job) limits() building.Limits {
 	limits := j.Limits.building()
 	limits.Stored = len(j.Input.Files) > 0 // and not an archive that somebody sends
-	b, err := building.Load(ctx, storage.NewMemory(files), limits)
+	return limits
+}
+
+func (j *job) derive(ctx context.Context, files map[string][]byte) (*building.Building, *geometry.Result, error) {
+	b, err := building.Load(ctx, storage.NewMemory(files), j.limits())
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := j.misplaced(b); err != nil {
-		return nil, nil, err
+	if j.before != nil {
+		if err := b.NewlyMisplaced(j.before); err != nil {
+			return nil, nil, err
+		}
 	}
 	derived, err := geometry.Derive(ctx, b, geometry.Options{MaxHeights: maxHeights, MaxSolids: maxSolids})
 	return b, derived, err
-}
-
-// misplaced refuses what a change puts on a point of the plot although it is no device. What stood there before stays, so
-// that it can be changed one by one.
-func (j *job) misplaced(b *building.Building) error {
-	if j.before == nil {
-		return nil
-	}
-	var problems fault.List
-	was := j.before.Misplaced()
-	for _, id := range b.Misplaced() {
-		if !slices.Contains(was, id) {
-			problems = append(problems, b.Misplacement(id))
-		}
-	}
-	return problems.Err()
 }
 
 func summaryOf(b *building.Building, derived *geometry.Result) Summary {
@@ -336,7 +327,7 @@ func (j *job) add(ctx context.Context, files map[string][]byte) (map[string][]by
 		return nil, err
 	}
 	memory := storage.NewMemory(files)
-	b, err := building.Load(ctx, memory, j.Limits.building())
+	b, err := building.Load(ctx, memory, j.limits())
 	if err != nil {
 		return nil, err
 	}
