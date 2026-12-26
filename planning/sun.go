@@ -30,6 +30,9 @@ const UncountedText = "%s casts no shade here: its outline crosses itself"
 // of it is closed is not recorded.
 const OpenText = "%s casts no shade here: nobody has recorded how much of it is closed"
 
+// GuessedText is said beside the result when something throws its shade with a size that nobody has recorded.
+const GuessedText = "%s casts shade here with a size that is only assumed: nobody has recorded how high or how wide it is"
+
 // MissingText says what has to be known before anything can be said about the sun.
 func MissingText(s *Sunshine) string {
 	switch {
@@ -51,7 +54,9 @@ type Sunshine struct {
 	Uncounted []string `json:"uncounted,omitempty"`
 	// Open names fences and gates that are as high as panels. Their shade is missing too, see OpenText.
 	Open []string `json:"open,omitempty"`
-	Note string   `json:"note,omitempty"`
+	// Guessed names what stands on the plot, is as high as panels and casts shade with an assumed size, see GuessedText.
+	Guessed []string `json:"guessed,omitempty"`
+	Note    string   `json:"note,omitempty"`
 }
 
 // FieldSun is the shade on one field.
@@ -105,7 +110,7 @@ func Sun(ctx context.Context, b *building.Building, g *geometry.Geometry, lang s
 		}
 	}
 	bodies, tops := bodiesOf(ctx, g)
-	lets := seeThrough(b, g, lang)
+	lets, guessed := seeThrough(b, g, lang), guesses(b, g, lang)
 	var spent solar.Effort
 	for _, f := range g.Solar {
 		if len(f.Panels) == 0 || f.State != building.Planned {
@@ -126,11 +131,7 @@ func Sun(ctx context.Context, b *building.Building, g *geometry.Geometry, lang s
 				scene.Bodies = append(scene.Bodies, body)
 			}
 		}
-		for _, o := range lets {
-			if o.high > low && !slices.Contains(s.Open, o.name) {
-				s.Open = append(s.Open, o.name)
-			}
-		}
+		s.Open, s.Guessed = above(low, lets, s.Open), above(low, guessed, s.Guessed)
 		x := FieldSun{ID: f.ID, Shaded: []LostSun{}, Seasons: []Daylight{}}
 		result, err := solar.Shade(ctx, scene, &spent)
 		if fault.CodeOf(err) == fault.Limit {
@@ -162,7 +163,7 @@ func Sun(ctx context.Context, b *building.Building, g *geometry.Geometry, lang s
 	return s, nil
 }
 
-// seen is a fence or a gate, which lets sun through.
+// seen is something on the plot that has to be named beside the result, with the height of its top.
 type seen struct {
 	name string
 	high float64
@@ -179,15 +180,64 @@ func seeThrough(b *building.Building, g *geometry.Geometry, lang string) (result
 		if x.State == building.Removed || !bars(g, x.Type) {
 			continue
 		}
-		o := seen{nameOf(b, x.ID, lang), math.Inf(-1)}
-		for _, s := range x.Solids {
-			for _, p := range s.Top {
-				o.high = max(o.high, p[2])
-			}
-		}
-		result = append(result, o)
+		result = append(result, seen{nameOf(b, x.ID, lang), highest(x.Solids)})
 	}
 	return result
+}
+
+// guesses are the things on the plot whose shade follows from a size that nobody has recorded.
+func guesses(b *building.Building, g *geometry.Geometry, lang string) (result []seen) {
+	if g.Site == nil {
+		return nil
+	}
+	for _, x := range g.Site.Barriers {
+		if x.State != building.Removed && !bars(g, x.Type) && x.Height.Provenance == observation.Assumed {
+			result = append(result, seen{nameOf(b, x.ID, lang), highest(x.Solids)})
+		}
+	}
+	for _, x := range g.Site.Objects {
+		if x.State == building.Removed {
+			continue
+		}
+		o := seen{nameOf(b, x.ID, lang), highest(g.SolidsOf(x))}
+		unknown := !recorded(b, x.ID, "height")
+		switch {
+		case x.Type == geometry.TreeType: // its trunk casts no shade
+			middle, half := geometry.Crown(x.Position, x.Size)
+			o.high, unknown = middle[2]+half[2], unknown || !recorded(b, x.ID, "crown")
+		case x.Object != "":
+			unknown = x.SizeProvenance == observation.Assumed
+		}
+		if unknown {
+			result = append(result, o)
+		}
+	}
+	return result
+}
+
+// recorded reports whether somebody has entered a size, and not only as a guess.
+func recorded(b *building.Building, id, param string) bool {
+	return slices.ContainsFunc(b.Values(id, param), func(o *observation.Observation) bool { return o.Source != "assumption" })
+}
+
+func highest(solids []geometry.Solid) float64 {
+	high := math.Inf(-1)
+	for _, s := range solids {
+		for _, p := range s.Top {
+			high = max(high, p[2])
+		}
+	}
+	return high
+}
+
+// above adds the names of what rises over a height, each once.
+func above(low float64, things []seen, names []string) []string {
+	for _, x := range things {
+		if x.high > low && !slices.Contains(names, x.name) {
+			names = append(names, x.name)
+		}
+	}
+	return names
 }
 
 type top struct {

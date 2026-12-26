@@ -1277,6 +1277,7 @@
 "give either north or the compass reading, not both": "gib entweder Norden oder den Kompasswert an, nicht beides"
 "only a direction can be roughly known: give the compass reading too": "nur eine Richtung kann ungefähr bekannt sein: gib auch den Kompasswert an"
 "%s casts no shade here: its outline crosses itself": "%s wirft hier keinen Schatten: der Umriss kreuzt sich selbst"
+"%s casts shade here with a size that is only assumed: nobody has recorded how high or how wide it is": "%s wirft hier Schatten mit einer Größe, die nur angenommen ist: Niemand hat eingetragen, wie hoch oder wie breit das ist"
 "%s casts no shade here: nobody has recorded how much of it is closed": "%s wirft hier keinen Schatten: Niemand hat eingetragen, wie dicht das ist"
 "plan a surface with a fall, e.g. of a driveway": "eine Fläche mit Gefälle planen, z. B. eine Einfahrt"
 "say that a planned surface, steps or a shaft are there now": "sagen, dass eine geplante Fläche, Stufen oder ein Schacht jetzt da sind"

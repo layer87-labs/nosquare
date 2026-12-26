@@ -210,6 +210,34 @@ elements:
 			t.Errorf("%s: %v, before %v; named are %v", kind, lost, was, s.Open)
 		}
 	}
+	// without a recorded height a wall has the usual one, and the result says so
+	files := house(t)
+	tall(files, "e-tall", "site:garden_wall")
+	const more = "observations/more.jsonl"
+	measured := string(files[more])
+	files[more] = []byte(strings.Replace(measured, `9000, "sigma": 5, "source": "survey"`, `9000, "sigma": 5, "source": "assumption"`, 1))
+	if s := sunOf(t, files); !slices.Equal(s.Guessed, []string{"Tall one"}) || s.Fields[0].Lost <= before.Fields[0].Lost {
+		t.Errorf("an assumed wall: %+v", s)
+	}
+	const garden, crown = "observations/2026-04-18-garden.jsonl", `"param": "crown", "value": 4000`
+	trees := house(t)
+	trees[garden] = []byte(strings.Replace(string(trees[garden]), `"param": "height", "value": 4500`, `"param": "height", "value": 9000`, 1))
+	if s := sunOf(t, trees); s.Guessed != nil {
+		t.Errorf("a tree that was measured: %v", s.Guessed)
+	}
+	var rows []string
+	for row := range strings.Lines(string(trees[garden])) {
+		if !strings.Contains(row, `"e-apple", `+crown) {
+			rows = append(rows, row)
+		}
+	}
+	trees[garden] = []byte(strings.Join(rows, ""))
+	if s := sunOf(t, trees); !slices.Equal(s.Guessed, []string{"Apple tree"}) {
+		t.Errorf("a tree whose crown nobody measured: %v", s.Guessed)
+	}
+	if files[more] = []byte(measured); sunOf(t, files).Guessed != nil || before.Guessed != nil {
+		t.Error("what was measured, or is lower than the panels, is named as assumed")
+	}
 	_, g := derive(t, house(t))
 	outside := len(g.Geometry.InTheOpen())
 	for state, more := range map[string]bool{"existing": true, "removed": false} {

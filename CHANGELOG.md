@@ -12,6 +12,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 - Solar panels go around the part of a thing that stands out of the roof, and no longer around what lies below it or beside it: beams under the eaves and railings of a balcony take no panels any more. Outdoor units, flues and other devices, pipes and objects from templates on the roof now keep their place free. **The number of panels in plans that are already stored can change**, in both directions; panels that are built or were moved by hand stay where they are. (#224)
 - Garden walls, hedges, objects from templates, devices and pipes cast shade on panels. Fences and gates still do not, because nobody has recorded how much of them is closed: the result now names those that are high enough to matter. (#224)
+- A wall, hedge, tree or building on the plot whose size nobody has recorded casts shade with the usual size. The result now says so and names it. (#224)
 - The list of what panels go around names every thing once, and devices with their name. (#224)
 - A planned line counts as running into a beam or rafter only when it does. One that runs below sloping rafters is no finding any more. Boards thinner than 50 mm are no longer missed. A line whose size nobody has recorded counts from its middle. (#225)
 - Things under a sloping ceiling are compared with the ceiling above each part of them. A board that follows the slope is no finding, and one that is low in the middle and too high at the wall is found. (#225)

@@ -1183,6 +1183,7 @@
   "solar.tree_height": "Höhe, m",
   "solar.message_sky": "Ort und Himmelsrichtung",
   "solar.message_next": "Etwas nebenan, das Schatten wirft",
+  "solar.guessed": "{name} wirft hier Schatten mit einer Größe, die nur angenommen ist: Niemand hat eingetragen, wie hoch oder wie breit das ist. Es kann also mehr oder weniger sein.",
   "solar.see_through": "{name} wirft hier keinen Schatten: Niemand hat eingetragen, wie dicht das ist. Es kann also mehr Schatten sein, als hier steht.",
   "solar.uncounted": "{name} wirft hier keinen Schatten: Der Umriss kreuzt sich selbst. Entferne es und trag es neu ein.",
   "solar.next_remove": "Entfernen",
