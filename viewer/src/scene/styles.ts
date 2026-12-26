@@ -299,8 +299,8 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     if (lit.has(e.id)) color = linear(TOKENS.lit[t]);
     else if (e.kind === 'room' && litRooms.has(e.id) && state.color === 'natural') color = mix(color, linear('#ffd98a'), 0.55);
 
-    // A planned line is told by its dashes; faint as well it would be lost.
-    if (part.state === 'planned') alpha = Math.min(alpha, role === 'tube' ? 0.95 : part.cross ? 0.9 : inShade ? 0.7 : 0.45);
+    // A planned line is told by its dashes; faint as well it would be lost. Of furniture only the card says it.
+    if (part.state === 'planned' && !model.isFurniture(e)) alpha = Math.min(alpha, role === 'tube' ? 0.95 : part.cross ? 0.9 : inShade ? 0.7 : 0.45);
     if (part.state === 'removed') {
       alpha = Math.min(alpha, 0.2);
       edge = linear('#dc2626');

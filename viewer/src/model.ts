@@ -175,6 +175,11 @@ export class Model {
     return this.geo.types[e.type]?.group ?? 'other';
   }
 
+  /** Furniture need not be measured: the size somebody told is enough, so it never looks unfinished, also not when it is planned. */
+  isFurniture(e: Entity): boolean {
+    return this.groupOf(e) === 'furniture';
+  }
+
   /** Groups of the elements in this building, structure first. */
   get groups(): string[] {
     const found = new Set(this.geo.elements.map((x) => this.geo.types[x.type]?.group ?? 'other'));

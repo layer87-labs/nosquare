@@ -116,6 +116,30 @@ test('the card says that the box of a shutter is an estimate', async ({ page }) 
   await expect(detail.locator('.row', { hasText: 'Height left, from outside' })).toBeVisible();
 });
 
+test('the card asks for no measurement of furniture, and says where its place and its size come from', async ({ page }) => {
+  let provenance = 'assumed';
+  await page.route('**/buildings/detached-house.json', async (route) => {
+    const geo = (await (await route.fetch()).json()) as Geometry;
+    for (const x of [...geo.elements, ...geo.systems.flatMap((s) => s.nodes)]) Object.assign(x, { state: 'planned', determined: false, provenance, sigma: 500 });
+    await route.fulfill({ json: geo });
+  });
+  const badges = page.getByRole('complementary', { name: 'Details' }).locator('.badge');
+  const missing = page.getByText('A measurement is missing.');
+  await open(page, '/?building=detached-house&lang=en#states=existing,planned&sel=e-sofa-1');
+  await expect(badges).toHaveText(['Position: assumed', '± 0.500 m', 'Planned']);
+  await expect(missing).toHaveCount(0);
+  await expect(page.getByRole('complementary', { name: 'Details' }).locator('.row', { hasText: '2.100 × 0.900 × 0.800 m' })).toContainText('at least one measure assumed or only told');
+  // fixed things still say it
+  await page.evaluate(() => (document.querySelector('nosquare-viewer')!.view = 'states=existing,planned&sel=n-basin-shower'));
+  await expect(badges.first()).toHaveText('Not determined');
+  await expect(missing).toBeVisible();
+  // its distance from a wall was measured, but the wall has no place yet: nobody measured where the sofa is
+  provenance = 'survey';
+  await page.goto('about:blank');
+  await open(page, '/?building=detached-house&lang=en#states=existing,planned&sel=e-sofa-1');
+  await expect(badges).toHaveText(['± 0.500 m', 'Planned']);
+});
+
 test('the card says when nobody measured a size, and what its first label is about', async ({ page }) => {
   await open(page, '/?building=detached-house&lang=en#sel=e-sofa-1');
   const detail = page.getByRole('complementary', { name: 'Details' });

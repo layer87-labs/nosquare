@@ -217,7 +217,7 @@ export function buildParts(model: Model): PartInput[] {
   const { geo } = model;
   const parts: PartInput[] = [];
   const level = (id: string | null) => (id === null ? 0 : (model.order.get(id) ?? 0));
-  const dashedOf = (e: Entity) => !e.status.determined || e.status.state === 'planned' || e.status.state === 'removed';
+  const dashedOf = (e: Entity) => e.status.state === 'removed' || (!model.isFurniture(e) && (!e.status.determined || e.status.state === 'planned'));
   const entity = (id: string) => model.entities.get(id)!;
   const covered = new Covered(geo);
 
