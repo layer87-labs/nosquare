@@ -407,7 +407,7 @@ func (w *work) assemble() error {
 		}
 		var found []plane.Ring
 		for _, r := range rings {
-			found = append(found, w.at(w.outerLine(s, r)))
+			found = append(found, w.at(w.wallLine(s, "", r)))
 		}
 		if slices.ContainsFunc(found, plane.Ring.Crossing) {
 			w.skip(s.ID, "outline_impossible", s.ID)

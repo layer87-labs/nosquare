@@ -67,6 +67,18 @@ func noSheets(t *testing.T, g *geometry.Geometry) {
 	}
 }
 
+// The same holds in the room.
+func TestNoSheetInFrontOfAWallInARoom(t *testing.T) {
+	wall := `walls:
+  - {id: "w-low-1", type: "core:wall", top: "roof", faces: [{room: "r-low", edge: ["p-lowi-1", "p-lowi-2"]}, {outline: "s-low", edge: ["p-low-1", "p-low-2"]}]}
+`
+	for _, x := range []float64{350, 2700, 7600} { // near both corners and between them
+		_, g := southSide(t, `"p-o1"`, onLine("p-o1", "p-low-1", "p-low-2")+onLine("p-mi", "p-lowi-1", "p-lowi-2"), wall,
+			measuredAt("p-o1", 1200, 0), measuredAt("p-mi", x, 320))
+		noSheets(t, g)
+	}
+}
+
 // Two walls that meet in a point of a side bend there, so the outline does as well.
 func TestTheOutlineBendsWhereAWallEnds(t *testing.T) {
 	face := `  - {id: "w-low-%s", type: "core:wall", top: "roof", faces: [{room: "r-low", edge: ["%s", "%s"]}, {outline: "s-low", edge: ["%s", "%s"]}]}` + "\n"

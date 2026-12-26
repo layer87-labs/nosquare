@@ -109,15 +109,16 @@ func (w *work) wallShape(wall *building.Wall) *wallShape {
 	return s
 }
 
-// outerLine leaves out the points of an outline that only lie on a side of it, as the outer edges of a window do. The
-// adjustment leaves them some millimetres off that side, and the walls run straight past them: with them, a thin sheet
-// would stand in front of the wall. A point where a wall ends stays, because the walls bend there too.
-func (w *work) outerLine(s *building.Storey, ring []string) []string {
+// wallLine leaves out the points of a ring that only lie on a side of it, as the edges of a window do: of a room, or of the
+// outline when there is none. The adjustment leaves them some millimetres off that side, and the walls run straight past
+// them: with them, a thin sheet would stand in front of the wall. A point where a wall ends stays, because the walls bend
+// there too.
+func (w *work) wallLine(s *building.Storey, room string, ring []string) []string {
 	bends := w.bends(ring)
 	ends := map[string]bool{}
 	for _, wall := range s.Walls {
 		for _, f := range wall.Faces {
-			if outward(f) {
+			if f.Room == room {
 				ends[f.Edge[0]], ends[f.Edge[1]] = true, true
 			}
 		}
@@ -187,13 +188,14 @@ func (w *work) junctions(s *building.Storey, shapes []*wallShape) map[string][]p
 		return result
 	}
 	w.At(s.ID)
-	var rooms []plane.Ring
+	var rooms, straight []plane.Ring
 	for _, r := range s.Rooms {
 		if ring, ok := w.rings[r.ID]; ok {
-			rooms = append(rooms, ring)
+			rooms, straight = append(rooms, ring), append(straight, w.at(w.wallLine(s, r.ID, r.Boundary)))
 		}
 	}
 	solid := w.Difference(union(w, outlines), union(w, rooms))
+	between := w.Difference(union(w, outlines), union(w, straight)) // the same with the sides of the rooms as the walls run
 	type core struct {
 		shape    plane.Shape
 		id       string
@@ -209,6 +211,9 @@ func (w *work) junctions(s *building.Storey, shapes []*wallShape) map[string][]p
 	slices.SortFunc(cores, func(a, b core) int { return cmp.Compare(a.id, b.id) })
 	rest := w.Difference(solid, w.Offset(w.Union(all...), 0.2))
 	for _, piece := range w.WithoutHoles(rest) {
+		if w.Intersection(piece, between).Area() < piece.Area()/2 {
+			continue // a thin sheet in the room, in front of a wall that runs straight past the edge of a window
+		}
 		// grow back what the offset removed, but stay outside the rooms
 		grown := w.Intersection(w.Offset(piece, 0.2), solid)
 		best, bestArea, bestOutside := "", -1.0, false
