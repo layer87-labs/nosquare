@@ -233,4 +233,4 @@ git commit -m "feat(quantity): say how much window a room has"
 git push -u origin window-area
 ```
 
-`quick` runs the tests of every package you have touched. The first time, that takes some minutes. Open the pull request on GitHub, say in a sentence why, and add a picture of the 3D view and one of the drawing. CI runs the rest. If a step is red, its last lines say what to run; [How to test](testing.md#when-something-does-not-work) has the common causes.
+`quick` runs the tests of every package you have touched. The first time, that takes some minutes. Without a database it says at the end that the tests of the server did not run; that is no reason to wait, CI runs them. Open the pull request on GitHub, say in a sentence why, and add a picture of the 3D view and one of the drawing. CI runs the rest. If a step is red, its last lines say what to run; [How to test](testing.md#when-something-does-not-work) has the common causes.

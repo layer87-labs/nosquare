@@ -5,7 +5,7 @@ Four commands do nearly everything, the same on Linux, macOS and Windows. Run th
 | Command | When | What |
 |---|---|---|
 | `go run ./internal/cmd/dev setup` | once, and after a change in `viewer/` | loads what the 3D view needs, builds it and the program `nosquare`, loads a browser for the tests |
-| `go run ./internal/cmd/dev quick` | before a commit | format, vet, private data, and the tests of the packages you changed |
+| `go run ./internal/cmd/dev quick` | before a commit | format, vet, private data, and the tests of the packages you changed. Without a database it leaves out those of the server, says so at the end, and CI runs them |
 | `go run ./internal/cmd/dev test ./draw` | while you work | `go test` with everything you add behind it, such as `-run Golden`; for the tests of the server it starts a database |
 | `go run ./internal/cmd/dev full` | before a pull request, if you like | what CI looks at, as far as one machine can. This takes long: CI does it on several machines at once, so you may leave it to CI |
 
@@ -62,7 +62,7 @@ A mistake that is known but not corrected yet stands in the list `known`, with t
 
 Every week, the workflow `houses` looks at 3000 other ones. When it finds something, the issue with the label `needs a person` links to it.
 
-To compare two versions, let each write what it finds:
+To compare two versions, let each write everything it finds:
 
 ```sh
 go run ./internal/cmd/dev houses -at main -houses 1000 -findings /tmp/before.txt

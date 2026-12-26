@@ -207,6 +207,16 @@ func quick(ctx context.Context, _ []string) error {
 		return err
 	}
 	packages, viewer := affected(files, hasTests)
+	without := "" // what is missing for the tests of the server
+	if needsDatabase(packages) {
+		if _, err := source(ctx); err != nil {
+			without = err.Error()
+			packages = slices.DeleteFunc(packages, isServer)
+		}
+	} else if runtime.GOOS != "linux" && slices.ContainsFunc(packages, isServer) {
+		without = "the server runs on Linux only, and so do its tests; the dev container has everything for them"
+		packages = slices.DeleteFunc(packages, isServer)
+	}
 	if len(packages) > 0 {
 		if err := test(ctx, packages); err != nil {
 			return err
@@ -223,6 +233,9 @@ func quick(ctx context.Context, _ []string) error {
 		}
 	}
 	fmt.Printf("\nFine. %d files differ from main; tests ran for %s.\n", len(files), tested(packages, viewer))
+	if without != "" {
+		fmt.Printf("\nNOT tested here, only in CI: the server, which you have changed too. Why: %s\n", without)
+	}
 	return nil
 }
 
@@ -306,9 +319,11 @@ func test(ctx context.Context, args []string) error {
 func needsDatabase(args []string) bool {
 	return runtime.GOOS == "linux" && os.Getenv(databaseVariable) == "" &&
 		slices.ContainsFunc(args, func(a string) bool {
-			return a == "./..." || strings.HasPrefix(a, "./internal/server") || a == "./internal/..."
+			return a == "./..." || isServer(a) || a == "./internal/..."
 		})
 }
+
+func isServer(dir string) bool { return strings.HasPrefix(dir, "./internal/server") }
 
 func full(ctx context.Context, _ []string) error {
 	if err := lint(ctx, nil); err != nil {
