@@ -227,12 +227,16 @@ func leaks(g *geometry.Geometry, bodies []body, ground func(plane.P2) float64, a
 		columns[i] = air(at(i))
 	}
 	common := func(a, b plane.Span) plane.Span { return plane.Span{max(a[0], b[0]), min(a[1], b[1])} }
-	// passes looks closer at a narrow way from one place to the next: two sloping roofs may meet between them.
+	// passes looks closer at the way from one place to the next. A piece at the edge of a roof is only 40 mm thick, and at a
+	// narrow way two sloping roofs may meet.
 	passes := func(p, q plane.P2, way plane.Span) bool {
-		const parts = 8
-		for k := 1; k < parts && way[1]-way[0] < 3*step; k++ {
+		parts := 8.0
+		if way[1]-way[0] > 3*step {
+			parts = 3
+		}
+		for k := 1.0; k < parts; k++ {
 			widest := plane.Span{}
-			for _, g := range air(p.Add(float64(k)/parts, q.Sub(p))) {
+			for _, g := range air(p.Add(k/parts, q.Sub(p))) {
 				if c := common(way, g.Span); c[1]-c[0] > widest[1]-widest[0] {
 					widest = c
 				}
