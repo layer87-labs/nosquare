@@ -18,6 +18,7 @@ import (
 	"github.com/layer87-labs/nosquare/internal/i18n"
 	"github.com/layer87-labs/nosquare/internal/plane"
 	"github.com/layer87-labs/nosquare/observation"
+	"github.com/layer87-labs/nosquare/registry"
 )
 
 // Room is a room with what stands in it. Places are in mm from the lower left of the plan, x to the right and y up.
@@ -368,14 +369,21 @@ func (r *Room) fixtures(b *building.Building, g *geometry.Geometry) {
 		}
 	}
 	for _, e := range g.Elements {
-		if e.Room == nil || *e.Room != r.ID || e.On != nil || e.State == building.Removed || e.Object != "" || len(e.Solids) == 0 ||
+		if e.Room == nil || *e.Room != r.ID || e.On != nil || e.State == building.Removed || e.Object != "" && !g.BuiltIn(e) || e.Type == geometry.TerraceRoofType ||
 			e.Type == "core:ceiling_void" || e.Type == geometry.NicheType {
 			continue
 		}
+		solids := e.Solids
+		if e.Object != "" { // built in, such as a partition
+			solids = g.ObjectSolids(e)
+		}
+		if len(solids) == 0 {
+			continue
+		}
 		kind := b.Registry.Describe(e.Type, "element").Names
-		f := Fixed{ID: e.ID, Kind: cmp.Or(kind[i18n.Language(r.lang)], kind["en"], e.Type), solids: e.Solids}
+		f := Fixed{ID: e.ID, Kind: cmp.Or(kind[i18n.Language(r.lang)], kind["en"], e.Type), solids: solids}
 		f.Name = named(e.Names, e.Name, f.Kind, r.lang)
-		f.hull, f.low, f.high = extent(e.Solids)
+		f.hull, f.low, f.high = extent(solids)
 		if len(f.hull) == 0 {
 			continue
 		}
@@ -407,7 +415,7 @@ func (r *Room) source(b *building.Building, id, param string) string {
 
 func (r *Room) furniture(b *building.Building, g *geometry.Geometry) {
 	for _, e := range b.Elements {
-		if e.Object == "" || e.Placement == nil || e.Placement.Host.Room != r.ID || e.Placement.Host.Element != "" {
+		if e.Object == "" || e.Placement == nil || e.Placement.Host.Room != r.ID || e.Placement.Host.Element != "" || BuiltIn(b, e) {
 			continue
 		}
 		template := b.Template(e.Object)
@@ -532,4 +540,13 @@ func (r *Room) Hang(walls []Wall, x, y, turn, depth float64) (w Wall, along, out
 		rest = 0
 	}
 	return w, along, out, rest
+}
+
+// BuiltIn reports whether an object is part of the house and no furniture that could stand elsewhere.
+func BuiltIn(b *building.Building, e *building.Element) bool {
+	if e.Fixed != nil {
+		return *e.Fixed
+	}
+	t, _ := b.Registry.Type(e.Type)
+	return registry.BuiltIn(e.Type, t.Group)
 }

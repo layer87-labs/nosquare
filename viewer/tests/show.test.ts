@@ -6,6 +6,7 @@ import type { Part } from '../src/scene/batch.ts';
 import { buildParts } from '../src/scene/parts.ts';
 import { aroundShown, makeStyler, planHidden } from '../src/scene/styles.ts';
 import { decodeState, encodeState, initialState, scopeShown, type ViewState } from '../src/state.ts';
+import { hasFurniture } from '../src/ui/show.ts';
 
 const read = (id: string): Geometry => JSON.parse(readFileSync(new URL(`../../examples/${id}/derived/geometry.json`, import.meta.url), 'utf8'));
 const box = ([x0, y0, z0]: P3, [x1, y1, z1]: P3): Solid => ({
@@ -142,4 +143,31 @@ describe('the ceiling of a storey alone', () => {
 it('knows whether solid walls or the ground hide something planned', () => {
   expect(planHidden(house)).toBe(false); // solar panels alone
   expect(planHidden(new Model(parseGeometry(read('terraced-house'))))).toBe(true);
+});
+
+describe('the switch for furniture', () => {
+  const built = { 'e-steps': 'core:step', 'e-partition': 'core:partition', 'e-screen': 'core:shower_screen', 'e-terrace-roof': 'core:terrace_roof' };
+  const model = (only = false) => {
+    const geo = read('detached-house');
+    const shelf = geo.elements.find((x) => x.id === 'e-shelf-1')!;
+    if (only) geo.elements = geo.elements.filter((x) => geo.types[x.type]?.group !== 'furniture');
+    const type = (id: string, group: string) => (geo.types[id] = { ...geo.types[shelf.type], group });
+    type('core:step', 'stair');
+    type('core:partition', 'fixed');
+    type('core:shower_screen', 'fixed');
+    type('core:terrace_roof', 'outdoor');
+    for (const [id, kind] of Object.entries(built)) geo.elements.push({ ...shelf, id, type: kind });
+    geo.elements.push({ ...shelf, id: 'e-railing', fixed: true });
+    if (!only) geo.elements.push({ ...shelf, id: 'e-folding-screen', type: 'core:partition', fixed: false });
+    return new Model(parseGeometry(geo));
+  };
+  const stays = [...Object.keys(built), 'e-railing'];
+  it('leaves what is built in', () => {
+    const [on, off] = [ids(drawn(model(), {})), ids(drawn(model(), { off: ['furniture'] }))];
+    for (const id of stays) expect([on.has(id), off.has(id)], id).toEqual([true, true]);
+    for (const id of ['e-shelf-1', 'e-sofa-1', 'e-folding-screen']) expect([on.has(id), off.has(id)], id).toEqual([true, false]);
+  });
+  it('is not there in a house with nothing but built-in parts', () => {
+    expect([hasFurniture(model()), hasFurniture(model(true))]).toEqual([true, false]);
+  });
 });

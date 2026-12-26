@@ -189,6 +189,10 @@ type SiteObject struct {
 	// middle of its back, and Direction runs along the back; the front lies to the left of it.
 	Object    string  `json:"object,omitempty"`
 	Direction *Point2 `json:"direction,omitempty"`
+	// Assumed are the measures of its template that nobody entered: they are drawn with the usual value.
+	Assumed []string `json:"assumed,omitempty"`
+	Fixed   *bool    `json:"fixed,omitempty"` // as of an element
+	Steps   *Steps   `json:"steps,omitempty"`
 }
 
 // Trench is shared by all lines whose route follows it.

@@ -62,6 +62,7 @@ func TestStepsInFrontOfADoor(t *testing.T) {
 		kind, template, state string
 		along, depth          float64
 		sizes                 []any
+		fixed                 string
 	}
 	const step, object = "core:step", "core:object"
 	entered := []any{"height", 540}
@@ -71,18 +72,20 @@ func TestStepsInFrontOfADoor(t *testing.T) {
 		want  float64
 	}{
 		{"nothing there", nil, -540},
-		{"a landing as high as the study", &steps{step, "flight", "existing", 550, 0, entered}, 0},
-		{"one that is 40 mm too low", &steps{step, "flight", "existing", 550, 0, []any{"height", 500}}, -40},
-		{"one that is 40 mm too high", &steps{step, "flight", "existing", 550, 0, []any{"height", 580}}, 40},
-		{"the same body as furniture", &steps{object, "flight", "existing", 550, 0, entered}, -540},
-		{"a table of that height", &steps{"core:table", "block", "existing", 550, 0, entered}, -540},
-		{"planned", &steps{step, "flight", "planned", 550, 0, entered}, -540},
-		{"removed", &steps{step, "flight", "removed", 550, 0, entered}, -540},
-		{"narrower than the door", &steps{step, "flight", "existing", 550, 0, []any{"height", 540, "width", 600}}, -540},
-		{"400 mm in front of it", &steps{step, "flight", "existing", 550, 400, entered}, -540},
-		{"a block nobody can climb", &steps{step, "block", "existing", 550, 0, entered}, -540},
-		{"a step without a template", &steps{step, "", "existing", 550, 0, []any{"height", 540, "width", 1100, "depth", 900}}, -540},
-		{"a height nobody entered", &steps{step, "flight", "existing", 550, 0, []any{"width", 1100}}, -540},
+		{"a landing as high as the study", &steps{step, "flight", "existing", 550, 0, entered, ""}, 0},
+		{"one that is 40 mm too low", &steps{step, "flight", "existing", 550, 0, []any{"height", 500}, ""}, -40},
+		{"one that is 40 mm too high", &steps{step, "flight", "existing", 550, 0, []any{"height", 580}, ""}, 40},
+		{"the same body as furniture", &steps{object, "flight", "existing", 550, 0, entered, ""}, -540},
+		{"a table of that height", &steps{"core:table", "block", "existing", 550, 0, entered, ""}, -540},
+		{"steps somebody can carry away", &steps{step, "flight", "existing", 550, 0, entered, "fixed: false, "}, -540},
+		{"steps that were said to be built in", &steps{step, "flight", "existing", 550, 0, entered, "fixed: true, "}, 0},
+		{"planned", &steps{step, "flight", "planned", 550, 0, entered, ""}, -540},
+		{"removed", &steps{step, "flight", "removed", 550, 0, entered, ""}, -540},
+		{"narrower than the door", &steps{step, "flight", "existing", 550, 0, []any{"height", 540, "width", 600}, ""}, -540},
+		{"400 mm in front of it", &steps{step, "flight", "existing", 550, 400, entered, ""}, -540},
+		{"a block nobody can climb", &steps{step, "block", "existing", 550, 0, entered, ""}, -540},
+		{"a step without a template", &steps{step, "", "existing", 550, 0, []any{"height", 540, "width", 1100, "depth", 900}, ""}, -540},
+		{"a height nobody entered", &steps{step, "flight", "existing", 550, 0, []any{"width", 1100}, ""}, -540},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			h := raised(t, 540)
@@ -91,7 +94,7 @@ func TestStepsInFrontOfADoor(t *testing.T) {
 				if s.template != "" {
 					template = fmt.Sprintf("object: %q, ", s.template)
 				}
-				put(t, h, "model/elements/steps.yaml", fmt.Sprintf("elements: [{id: \"e-steps\", type: %q, state: %q, %splacement: %s}]\n", s.kind, s.state, template, hallWall))
+				put(t, h, "model/elements/steps.yaml", fmt.Sprintf("elements: [{id: \"e-steps\", type: %q, state: %q, %splacement: %s}]\n", s.kind, s.state, template+s.fixed, hallWall))
 				h.Add(append(dimensions("e-steps", s.sizes...), houses.Row{"kind": "position", "target": "e-steps", "along": s.along, "height": 0, "depth": s.depth})...)
 				_, r := h.Derive()
 				houses.By(t, r.Geometry.Elements, func(e *geometry.Element) string { return e.ID }, "e-steps")

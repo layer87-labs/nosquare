@@ -125,6 +125,10 @@ func (v *standing) panels(near float64) (pieces []piece, symbols []symbolLine) {
 		if kind == "core:door" {
 			tag, usual, foot = "leaf", "leaf", 0
 		}
+		for _, x := range panesOf(o) {
+			glass := []p3{on(x[0], x[1], 10), on(x[2], x[1], 10), on(x[2], x[3], 10), on(x[0], x[3], 10)}
+			pieces = append(pieces, m.flatFaces(glass, f, near, "glass", o.ID)...)
+		}
 		for _, s := range sashesOf(o, usual, nil) {
 			fz := min(0.2, 70/height)
 			x0, x1 := pane(s, min(0.2, 70/width))
