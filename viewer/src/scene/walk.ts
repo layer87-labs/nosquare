@@ -48,9 +48,13 @@ export class Walker {
     // steps within a storey, also those made from a template, are walked on like a stair
     const steps = standing.filter((e) => geo.types[e.type]?.group === 'stair')
       .flatMap((e) => [...e.solids, ...(geo.objects[e.object ?? '']?.parts ?? []).flatMap((p) => placeSolids(p.solids, e.position, e.direction))]);
+    // partitions and the like stand in the way; a terrace roof does so only outside, where nobody walks
+    const builtIn = standing.filter((e) => geo.types[e.type]?.group !== 'stair' && e.type !== 'core:terrace_roof' && this.model.isBuiltIn(e))
+      .flatMap((e) => (geo.objects[e.object ?? '']?.parts ?? []).flatMap((p) => placeSolids(p.solids, e.position, e.direction)));
     const solids = [
       ...geo.walls.filter((w) => w.state !== 'planned' && w.state !== 'removed' && there(w)).flatMap((w) => w.solids),
       ...standing.filter((e) => geo.types[e.type]?.group !== 'stair').flatMap((e) => e.solids),
+      ...builtIn,
       ...steps, // from the side they are in the way
     ];
     this.obstacles = solids.map((s) => ({
