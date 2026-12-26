@@ -4,6 +4,19 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ## Unreleased
 
+### Fixes
+
+- Solar panels go around a glass roof (`core:skylight`) that is level with the roof around it or lies in it. Before, they were laid over it, and nothing said so. (#254)
+- When a side of the roof is recorded in several pieces, the field of panels says so: panels cannot cross the seams. It also says when a slightly smaller distance to the edges leaves room for more panels. (#254)
+- A loss of shade below one percent is "less than 1 %" and no longer "0 %". (#254)
+- What the shade leaves out is said once on the page of the solar panels, with up to ten names and how many more there are. The preview for AI clients does the same, so the reason at the end is no longer cut off. (#251)
+- 3D view: the hint about panels with a cross says when not all shade is counted. Names with a dollar sign are shown as they are. (#251)
+- Very many things with many parts on one side of the roof no longer keep a building computing for minutes. (#251)
+- The shade of a thing is left out only when the whole effort is not enough for it. Before, half of it was the limit. (#251)
+- What leans over one leg of a corner bench and stands in its corner is no longer found to be inside it. (#251)
+
+## 0.14.2 — 2026-12-26
+
 ### Features
 
 - `check` finds rafters, joists and beams that run through a roof window, a chimney, a stair or a hole in a slab, and says which ones of the row they are (`member_in_opening`). (#233)
@@ -54,14 +67,6 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Lawn and ground no longer show through a terrace or a yard of the building (`core:terrace`) that lies at the height of the ground. Around one that lies deeper, the ground ends in a side.
 - A room that is only planned no longer shows its floor, slab and ceiling when the plan is switched off.
 - 3D view: furniture has solid lines, also when it is planned or when the room around it is still being measured, and its card no longer says that a measurement is missing. A size that was told is enough. A planned piece is no longer see-through either. The card still says that it is planned and where place and size come from, and "Existing" under the plan still hides it. Walls, openings, lines, devices and sanitary fixtures keep their dashes. (#238)
-- Solar panels go around a glass roof (`core:skylight`) that is level with the roof around it or lies in it. Before, they were laid over it, and nothing said so. (#254)
-- When a side of the roof is recorded in several pieces, the field of panels says so: panels cannot cross the seams. It also says when a slightly smaller distance to the edges leaves room for more panels. (#254)
-- A loss of shade below one percent is "less than 1 %" and no longer "0 %". (#254)
-- What the shade leaves out is said once on the page of the solar panels, with up to ten names and how many more there are. The preview for AI clients does the same, so the reason at the end is no longer cut off. (#251)
-- 3D view: the hint about panels with a cross says when not all shade is counted. Names with a dollar sign are shown as they are. (#251)
-- Very many things with many parts on one side of the roof no longer keep a building computing for minutes. (#251)
-- The shade of a thing is left out only when the whole effort is not enough for it. Before, half of it was the limit. (#251)
-- What leans over one leg of a corner bench and stands in its corner is no longer found to be inside it. (#251)
 
 ## 0.14.1 — 2026-12-26
 
