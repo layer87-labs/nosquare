@@ -424,7 +424,7 @@ func (w *builder) lidsOf(i int) {
 			}
 			for k := range r.Planes {
 				p := &r.Planes[k]
-				u := under{roof: r, slope: p, fit: plane.Fit(p.Underside), shape: plane.Polygon(plane.PlanRing(p.Underside))}
+				u := under{roof: r, slope: p, fit: p.Soffit(), shape: plane.Polygon(plane.PlanRing(p.Ring))}
 				if !u.shape.Near(open, 0) {
 					continue
 				}
