@@ -11,6 +11,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - AI clients: an estimate that would take the place of a measured value is stored only after you agree. (#223)
 - AI clients: the preview of solar panels says how many panels there are, in which rows, what they go around and which ones lose much sun to shade. (#223)
 - AI clients: a device outside takes a height above the ground, such as an outdoor unit on brackets. (#222)
+- AI clients: "the garage lies 42 cm lower" is one step. A height at a corner with `replaces: current` moves the whole floor. Without it, the answer says when an assumption holds the floor at its storey and how little comes out, and asks first. The height of a floor is in `difference` too.
 
 ### Fixes
 

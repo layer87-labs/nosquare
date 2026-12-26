@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -290,4 +291,73 @@ func TestWhatANewUValueLeavesOut(t *testing.T) {
 	if text := fmt.Sprint(pick(answer, "remarks")); strings.Contains(text, "left out") {
 		t.Error(text)
 	}
+}
+
+// An assumption keeps the floor of a room as high as its storey, so a height measured at one corner was almost without
+// effect, and nothing said so.
+func TestHeightOfAFloorThatAnAssumptionHolds(t *testing.T) {
+	p := patient()
+	files := example(t, "detached-house")
+	lower := func(more string) string {
+		return `{"kind":"level_transfer","from":"s-ground","to":"p-utility-1","value":-420,"sigma":30,"source":"statement"` + more + `}`
+	}
+	add := func(row string, confirmed bool) (map[string]any, *Result) {
+		t.Helper()
+		return asked(t, p, files, Tool{Name: ToolAdd, Language: "en", Confirmed: confirmed, Args: []byte(`{"observations":[` + row + `]}`)})
+	}
+	utility := func(answer map[string]any) any {
+		for _, c := range pick(answer, "difference.changed").([]any) {
+			if pick(c, "id") == "r-utility" {
+				return pick(c, "moved.floor_mm.after")
+			}
+		}
+		return nil
+	}
+	answer, _ := add(lower(""), false)
+	expect(t, answer, "needs_confirmation", true, "values.0.held_by.0", "o-assumed-0009")
+	if got, _ := pick(answer, "values.0.result.value").(float64); got > 0 || got < -100 {
+		t.Errorf("the model takes %g", got)
+	}
+	holds(t, fmt.Sprint(pick(answer, "doubtful")), "-420 mm was entered", "o-assumed-0009", "replaces: current")
+	answer, _ = add(lower(""), true)
+	expect(t, answer, "needs_confirmation", false)
+
+	answer, r := add(lower(`,"replaces":"current"`), false)
+	expect(t, answer, "needs_confirmation", false, "values.0.result.value", -420, "values.0.held_by", nil, "values.0.no_longer_counts.0.id", "o-assumed-0009",
+		"observations.1.supersedes", "o-assumed-0009", "observations.1.to", nil, "observations.1.source", "assumption")
+	if got := utility(answer); got != -420.0 {
+		t.Errorf("the floor lies at %v", got)
+	}
+	// from the other end, a second time, and at another corner of the same room
+	files = r.Files
+	answer, _ = add(`{"kind":"level_transfer","from":"s-ground","to":"p-utility-1","value":-400,"sigma":10,"source":"survey","replaces":"current"}`, false)
+	expect(t, answer, "values.0.no_longer_counts.0.value", -420, "values.0.result.value", -400)
+	// from floor to floor, of a room that hangs at the hall now, and never both at once
+	hall := func(value string) string {
+		return `{"kind":"level_transfer","from":"p-hall-1","to":"p-utility-1","value":` + value + `,"sigma":5,"source":"survey","replaces":"current"}`
+	}
+	files = example(t, "detached-house")
+	answer, r = add(hall("-300"), false)
+	expect(t, answer, "needs_confirmation", false, "values.0.result.value", -300, "observations.1.target.room", "r-utility", "observations.2", nil)
+	files = r.Files
+	answer, r = add(`{"kind":"level_transfer","from":"p-utility-1","to":"p-hall-1","value":280,"sigma":5,"source":"survey","replaces":"current"}`, false)
+	expect(t, answer, "values.0.no_longer_counts.0.value", 300, "values.0.result.value", 280, "observations.1", nil)
+	files = r.Files
+	answer, _ = asked(t, p, files, Tool{Name: ToolRead, Args: []byte(`{"part":"object","id":"r-hall"}`)})
+	expect(t, answer, "geometry.floor.determined", true)
+	// a step at a door between two rooms that both hang at their storey, from a sheet
+	files = example(t, "terraced-house")
+	answer, _ = asked(t, p, files, Tool{Name: ToolImport, Args: []byte(`{"date":"2026-12-23","entries":[{"field":"transfer|p-washroom-door-j1|p-washroom-door-j3","value":"15 cm"}]}`)})
+	expect(t, answer, "needs_confirmation", true)
+	if got, _ := pick(answer, "values.0.result.value").(float64); got < 30 || got > 80 {
+		t.Errorf("the step is %g", got)
+	}
+	answer, _ = add(`{"kind":"level_transfer","from":"p-washroom-door-j1","to":"p-washroom-door-j3","value":150,"sigma":2,"source":"survey","replaces":"current"}`, false)
+	if got, _ := pick(answer, "values.0.result.value").(float64); math.Abs(got-150) > 2 {
+		t.Errorf("the step is %g: %v", got, answer["values"])
+	}
+	// one that fits needs no question
+	files = example(t, "detached-house")
+	answer, _ = add(`{"kind":"level_transfer","from":"s-ground","to":"p-utility-1","value":-8,"sigma":10,"source":"survey"}`, false)
+	expect(t, answer, "needs_confirmation", false, "values", nil)
 }

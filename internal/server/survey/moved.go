@@ -23,6 +23,7 @@ type Moved struct {
 	GroundBy    *float64         `json:"ground_by_mm,omitempty"` // of a bank or a wall outside: the point whose height changes most
 	Height      *Values          `json:"height_mm,omitempty"`    // of a bank, halfway along
 	Area        *Values          `json:"area_m2,omitempty"`
+	Floor       *Values          `json:"floor_mm,omitempty"` // height of the floor of a room
 	Thickness   *Values          `json:"thickness_mm,omitempty"`
 	ClearHeight *Values          `json:"clear_height_mm,omitempty"`
 	Size        *SizeChange      `json:"size_mm,omitempty"`
@@ -51,7 +52,7 @@ type form struct {
 	step                            bool        // a bank or a wall outside, whose heights count
 	fall                            *float64    // of a bank
 	size                            [3]*float64 // width, depth and height, without what follows from points
-	sill                            *float64
+	sill, floor                     *float64
 }
 
 func formsOf(g *geometry.Geometry) map[string]form {
@@ -80,6 +81,7 @@ func formsOf(g *geometry.Geometry) map[string]form {
 		if r.ClearHeight.Determined {
 			f.height = new(r.ClearHeight.Max)
 		}
+		f.floor = middleOf(r.Floor)
 		forms[r.ID] = f
 	}
 	for _, w := range g.Walls {
@@ -145,6 +147,23 @@ func sizeOf(size [3]float64) (all [3]*float64) {
 	return all
 }
 
+// middleOf is the mean height of a surface.
+func middleOf(s *geometry.Surface) *float64 {
+	if s == nil || !s.Determined {
+		return nil
+	}
+	sum, n := 0.0, 0.0
+	for _, facet := range s.Facets {
+		for _, p := range facet {
+			sum, n = sum+p[2], n+1
+		}
+	}
+	if n == 0 {
+		return nil
+	}
+	return new(math.Round(10*sum/n) / 10)
+}
+
 func heightOf(x *geometry.Bank) *float64 {
 	if x.Height == nil || x.Height.Value == nil {
 		return nil
@@ -167,6 +186,7 @@ func move(before, after map[string]form, id string) (m Moved, more, changes bool
 	}
 	m.Ground, m.Area = values(was.ground, is.ground, leastMove), values(was.area, is.area, 0.01)
 	m.Thickness, m.ClearHeight = values(was.thickness, is.thickness, leastMove), values(was.height, is.height, leastMove)
+	m.Floor = values(was.floor, is.floor, leastMove)
 	m.Sill = values(was.sill, is.sill, leastMove)
 	if s := (SizeChange{values(was.size[0], is.size[0], leastMove), values(was.size[1], is.size[1], leastMove),
 		values(was.size[2], is.size[2], leastMove)}); s != (SizeChange{}) {

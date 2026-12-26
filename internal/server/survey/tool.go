@@ -545,6 +545,11 @@ func (j *job) changedTo(ctx context.Context, now, after *state, c Change) (*Resu
 	}
 	c.Difference = difference(now.b, after.b)
 	c.Values = beside(c.Added, now, after)
+	if j.Input.Tool != nil && j.Input.Tool.Via != "browser" && !j.Input.Tool.Confirmed {
+		if doubts := withheld(c.Values, after.b.Rows()); len(doubts) > 0 {
+			c.Doubtful, c.NeedsConfirm = append(c.Doubtful, doubts...), true
+		}
+	}
 	if now.result != after.result { // what is written about heat or a board moves nothing
 		if now.forms == nil {
 			now.forms = formsOf(now.result.Geometry)

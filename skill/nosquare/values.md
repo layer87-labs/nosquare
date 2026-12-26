@@ -36,3 +36,5 @@ Unlabelled values fill sides clockwise from corner 1, then diagonals. Keywords w
 - A correction is just a new import: the old value is superseded, nothing is overwritten.
 - With `add_observations` a second value for the same thing counts beside the first: 1000 and 1200 give 1100. When the new one
   is meant instead, give it `replaces: current`. `values` in the answer says what counts now.
+- A floor that lies lower or higher than its storey ("the garage is 42 cm lower"): `level_transfer` from the storey to one corner
+  of the room, with `replaces: current`. Without it the assumption that the floor is level with its storey holds it.
