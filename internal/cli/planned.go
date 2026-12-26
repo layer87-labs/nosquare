@@ -183,6 +183,9 @@ func (a *app) sun(s *planning.Sunshine) []string {
 	if len(s.Uncounted) > 0 {
 		lines = append(lines, a.t(planning.UncountedText, strings.Join(s.Uncounted, ", ")))
 	}
+	if len(s.Open) > 0 {
+		lines = append(lines, a.t(planning.OpenText, strings.Join(s.Open, ", ")))
+	}
 	if s.NorthAssumed {
 		lines = append(lines, a.t(planning.AssumedNorth))
 	}

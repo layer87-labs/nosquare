@@ -548,23 +548,35 @@ func rectangleOf(id string, c [2]Point2, clear float64) blocked {
 	return blocked{id: id, ring: plane.Ring{c[0], {c[1][0], c[0][1]}, c[1], {c[0][0], c[1][1]}}, low: c[0], high: c[1], clear: clear}
 }
 
-// onSlope is what stands out of a slope: windows, chimneys, dormers, walls, whatever else is recorded.
+// onSlope is what stands out of a slope: windows, chimneys, dormers, walls, devices, pipes, whatever else is recorded. Of
+// each only the part counts that is above the roof, and only where the roof is.
 func (w *work) onSlope(s *slope) []blocked {
-	var result []blocked
+	var order []string
+	found := map[string][]plane.Shape{}
 	own := plane.Polygon(s.ring)
-	add := func(id string, ring plane.Ring) {
-		if len(ring) < 3 || !own.Near(plane.Polygon(ring), 0) || w.Intersection(own, w.Sound(ring)).Area() < 100 {
+	add := func(id string, ring plane.Ring, least float64) {
+		if len(ring) < 3 || !own.Near(plane.Polygon(ring), 0) {
 			return
 		}
-		x := blocked{id: id}
-		for _, p := range ring {
-			x.ring = append(x.ring, s.of(p))
+		part := w.Intersection(own, w.Sound(ring))
+		if part.Area() < least {
+			return
 		}
-		x.low, x.high = x.ring.Bounds()
-		result = append(result, x)
+		if found[id] == nil {
+			order = append(order, id)
+		}
+		found[id] = append(found[id], part)
 	}
-	out := func(solid Solid) bool {
-		return slices.ContainsFunc(solid.Top, func(p Point3) bool { return p[2] > s.top.Z(p.Plan())+standsOut })
+	const speck = 100.0 // mm² that things share only because numbers are rounded
+	above := func(id string, solid Solid, over, least float64) {
+		if !slices.ContainsFunc(slices.Concat(solid.Bottom, solid.Top), func(p Point3) bool { return p[2] > s.top.Z(p.Plan())+over }) {
+			return
+		}
+		for _, x := range w.Convex(solid.Bottom, solid.Top) {
+			if out := x.Over(s.top, over); !out.Empty() {
+				add(id, out.Plan(), least)
+			}
+		}
 	}
 	highest := ""
 	if len(w.b.Storeys) > 0 {
@@ -577,17 +589,35 @@ func (w *work) onSlope(s *slope) []blocked {
 		t, _ := w.b.Registry.Type(e.Type)
 		// a chimney goes on through the roof, also when it was recorded only as far as the ceiling
 		goesOn := t.IFC == "IfcChimney" && slices.Contains(e.Storeys, highest)
+		floats := e.Room != nil && e.Section == "" && e.On == nil && !w.floorKnown(*e.Room)
 		for _, solid := range slices.Concat(e.Solids, w.out.ObjectSolids(e)) {
-			floats := e.Room != nil && e.Section == "" && e.On == nil && !w.floorKnown(*e.Room)
-			if goesOn || !floats && out(solid) {
-				add(e.ID, plane.PlanRing(solid.Top))
+			if goesOn {
+				add(e.ID, plane.PlanRing(solid.Top), speck)
+			} else if !floats {
+				above(e.ID, solid, standsOut, speck)
 			}
 		}
 	}
 	for _, x := range w.out.Walls {
 		for _, solid := range x.Solids {
-			if x.State != building.Removed && w.levelKnown(x.Storey) && out(solid) {
-				add(x.ID, plane.PlanRing(solid.Top))
+			if x.State != building.Removed && w.levelKnown(x.Storey) {
+				above(x.ID, solid, standsOut, speck)
+			}
+		}
+	}
+	floating := w.out.Floating()
+	for _, system := range w.out.Systems {
+		for _, n := range system.Nodes {
+			if body := n.Body(); body != nil && n.State != building.Removed && floating.Of(n.ID) == "" {
+				above(n.ID, *body, overRoof(n.Type), speck)
+			}
+		}
+		for _, g := range system.Segments {
+			if g.State == building.Removed || cable(g.Type) {
+				continue
+			}
+			for _, solid := range g.bars(floating.Along(g)) {
+				above(g.ID, solid, standsOut, 0)
 			}
 		}
 	}
@@ -602,11 +632,22 @@ func (w *work) onSlope(s *slope) []blocked {
 				continue
 			}
 			for _, part := range w.Parts(w.Intersection(own, w.Sound(ring))) {
-				above := slices.ContainsFunc(part.Outline(), func(p Point2) bool { return fit.Z(p) > s.top.Z(p)+standsOut })
-				if part.Area() > 100 && (above || r.Type == RoofWindowType) {
-					add(r.ID, part.Outline())
+				higher := slices.ContainsFunc(part.Outline(), func(p Point2) bool { return fit.Z(p) > s.top.Z(p)+standsOut })
+				if part.Area() > speck && (higher || r.Type == RoofWindowType) {
+					add(r.ID, part.Outline(), speck)
 				}
 			}
+		}
+	}
+	var result []blocked
+	for _, id := range order {
+		for _, part := range w.WithoutHoles(w.Union(found[id]...)) {
+			x := blocked{id: id}
+			for _, p := range part.Outline() {
+				x.ring = append(x.ring, s.of(p))
+			}
+			x.low, x.high = x.ring.Bounds()
+			result = append(result, x)
 		}
 	}
 	return result

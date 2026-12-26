@@ -26,6 +26,10 @@ const AssumedNorth = "North is only assumed here, so the hours and the shade are
 // UncountedText is said beside every result when something next door has no shape.
 const UncountedText = "%s casts no shade here: its outline crosses itself"
 
+// OpenText is said beside the result when a fence or gate rises above the lowest panels: it lets sun through, and how much
+// of it is closed is not recorded.
+const OpenText = "%s casts no shade here: nobody has recorded how much of it is closed"
+
 // MissingText says what has to be known before anything can be said about the sun.
 func MissingText(s *Sunshine) string {
 	switch {
@@ -45,7 +49,9 @@ type Sunshine struct {
 	Fields       []FieldSun `json:"fields,omitempty"`
 	// Uncounted names what stands next door but has no shape, so that its shade is missing in every number.
 	Uncounted []string `json:"uncounted,omitempty"`
-	Note      string   `json:"note,omitempty"`
+	// Open names fences and gates that are as high as panels. Their shade is missing too, see OpenText.
+	Open []string `json:"open,omitempty"`
+	Note string   `json:"note,omitempty"`
 }
 
 // FieldSun is the shade on one field.
@@ -99,6 +105,7 @@ func Sun(ctx context.Context, b *building.Building, g *geometry.Geometry, lang s
 		}
 	}
 	bodies, tops := bodiesOf(ctx, g)
+	lets := seeThrough(b, g, lang)
 	var spent solar.Effort
 	for _, f := range g.Solar {
 		if len(f.Panels) == 0 || f.State != building.Planned {
@@ -117,6 +124,11 @@ func Sun(ctx context.Context, b *building.Building, g *geometry.Geometry, lang s
 		for i, body := range bodies {
 			if tops[i].high > low && tops[i].on != f.OnRoof {
 				scene.Bodies = append(scene.Bodies, body)
+			}
+		}
+		for _, o := range lets {
+			if o.high > low && !slices.Contains(s.Open, o.name) {
+				s.Open = append(s.Open, o.name)
 			}
 		}
 		x := FieldSun{ID: f.ID, Shaded: []LostSun{}, Seasons: []Daylight{}}
@@ -148,6 +160,34 @@ func Sun(ctx context.Context, b *building.Building, g *geometry.Geometry, lang s
 		s.Fields = append(s.Fields, x)
 	}
 	return s, nil
+}
+
+// seen is a fence or a gate, which lets sun through.
+type seen struct {
+	name string
+	high float64
+}
+
+// bars reports whether something is drawn with bars, so that the solids say nothing about its shade.
+func bars(g *geometry.Geometry, kind string) bool { return g.Types[kind].Appearance == "bars" }
+
+func seeThrough(b *building.Building, g *geometry.Geometry, lang string) (result []seen) {
+	if g.Site == nil {
+		return nil
+	}
+	for _, x := range g.Site.Barriers {
+		if x.State == building.Removed || !bars(g, x.Type) {
+			continue
+		}
+		o := seen{nameOf(b, x.ID, lang), math.Inf(-1)}
+		for _, s := range x.Solids {
+			for _, p := range s.Top {
+				o.high = max(o.high, p[2])
+			}
+		}
+		result = append(result, o)
+	}
+	return result
 }
 
 type top struct {
@@ -191,6 +231,7 @@ func bodiesOf(ctx context.Context, g *geometry.Geometry) (bodies []solar.Body, t
 			add(geometry.OnRoof{}, x.Solids...)
 		}
 	}
+	add(geometry.OnRoof{}, g.InTheOpen()...)
 	for _, x := range g.Around {
 		if add(geometry.OnRoof{}, x.Solids...); x.Type == geometry.TreeType {
 			tree(x.Position, x.Size)
@@ -201,8 +242,13 @@ func bodiesOf(ctx context.Context, g *geometry.Geometry) (bodies []solar.Body, t
 			if !there(x.State) {
 				continue
 			}
-			if add(geometry.OnRoof{}, x.Solids...); x.Type == geometry.TreeType {
+			if add(geometry.OnRoof{}, g.SolidsOf(x)...); x.Type == geometry.TreeType {
 				tree(x.Position, x.Size)
+			}
+		}
+		for _, x := range g.Site.Barriers {
+			if there(x.State) && !bars(g, x.Type) {
+				add(geometry.OnRoof{}, x.Solids...)
 			}
 		}
 	}
@@ -219,15 +265,11 @@ func bodyOf(kit *plane.Kit, s geometry.Solid) (solar.Body, float64) {
 	for _, p := range s.Top {
 		high = max(high, p[2])
 	}
-	ring := plane.PlanRing(s.Top)
-	var parts [][3]int
-	if n > 4 && ring.Simple() {
-		parts = kit.Triangles(ring)
-	}
-	if parts == nil {
-		for i := 1; i+1 < n; i++ {
-			parts = append(parts, [3]int{0, i, i + 1})
-		}
+	parts := [][3]int{{0, 1, 2}}
+	if n == 4 {
+		parts = append(parts, [3]int{0, 2, 3})
+	} else if n > 4 {
+		parts = kit.Ends(s.Bottom, s.Top)
 	}
 	tri := func(a, b, c geometry.Point3) {
 		body.Triangles = append(body.Triangles, [3]solar.Vector{solar.Vector(a), solar.Vector(b), solar.Vector(c)})

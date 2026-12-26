@@ -2,6 +2,14 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## Unreleased
+
+### Fixes
+
+- Solar panels go around the part of a thing that stands out of the roof, and no longer around what lies below it or beside it: beams under the eaves and railings of a balcony take no panels any more. Outdoor units, flues and other devices, pipes and objects from templates on the roof now keep their place free. **The number of panels in plans that are already stored can change**, in both directions; panels that are built or were moved by hand stay where they are. (#224)
+- Garden walls, hedges, objects from templates, devices and pipes cast shade on panels. Fences and gates still do not, because nobody has recorded how much of them is closed: the result now names those that are high enough to matter. (#224)
+- The list of what panels go around names every thing once, and devices with their name. (#224)
+
 ## 0.14.1 — 2026-12-26
 
 ### Fixes

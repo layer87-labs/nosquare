@@ -316,3 +316,69 @@ func TestManyFieldsAreRefusedBeforeTheyTakeLong(t *testing.T) {
 		t.Errorf("%d panels, skipped %v", n, r.Report.Skipped)
 	}
 }
+
+// The south side rises 4 in 5 from the eaves at y = -500 and z = 3696. What only comes near to it in the box around it, or
+// lies beside it, takes no panel.
+func TestPanelsGoAroundWhatStandsOutOfTheRoof(t *testing.T) {
+	const unit = `system: {id: "sys-ac", type: "hvac:refrigerant", name: "Cooling"}
+nodes: [{id: "n-ac", type: %q, state: %q, placement: {host: {element: "e-roof", edge: ["p-roof-1", "p-roof-2"]}, anchor: "p-roof-1", from: "slope"}, ports: [{id: "power", role: "in"}]}]
+segments: []
+`
+	const mast = `object: {name: "Mast", type: "core:object"}
+params: [{name: "width", default: 600}, {name: "depth", default: 600}, {name: "height", default: 5000}]
+parts: [{name: "body", shape: "box", size: ["width", "depth", "height"]}]
+`
+	const beam = `points: [{id: "p-x-1", kind: "structure"}, {id: "p-x-2", kind: "structure"}]
+elements: [{id: "e-x", type: "core:beam", line: ["p-x-1", "p-x-2"]}]
+`
+	at := houses.Row{"kind": "position", "target": "n-ac", "along": 3000, "height": 2500, "depth": 0}
+	bar := func(a, b []float64, width, height float64) []houses.Row {
+		return append(size("e-x", width, height), houses.Row{"kind": "coordinate", "at": "p-x-1", "value": a}, houses.Row{"kind": "coordinate", "at": "p-x-2", "value": b})
+	}
+	type files map[string]string
+	const systems, elements = "model/systems/ac.yaml", "model/elements/x.yaml"
+	for _, c := range []struct {
+		name   string
+		files  files
+		rows   []houses.Row
+		around string // "" when nothing takes a panel
+	}{
+		{"a beam that runs out below the eaves", files{elements: beam}, bar([]float64{1500, -2000, 2600}, []float64{1500, 3000, 2600}, 120, 200), ""},
+		{"a railing in front of the eaves", files{elements: beam}, bar([]float64{1400, -520, 3500}, []float64{5600, -520, 3500}, 140, 150), ""},
+		{"a beam that comes out of the roof", files{elements: beam}, bar([]float64{1500, 1000, 3000}, []float64{1500, 1000, 7000}, 300, 300), "e-x"},
+		{"a leaning one that comes out of it", files{elements: beam}, bar([]float64{1500, 1000, 4000}, []float64{4500, 1500, 7000}, 120, 200), "e-x"},
+		{"a unit on the roof", files{systems: fmt.Sprintf(unit, "hvac:outdoor_unit", "existing")}, []houses.Row{at}, "n-ac"},
+		{"one that is planned", files{systems: fmt.Sprintf(unit, "hvac:outdoor_unit", "planned")}, []houses.Row{at}, "n-ac"},
+		{"one that is gone", files{systems: fmt.Sprintf(unit, "hvac:outdoor_unit", "removed")}, []houses.Row{at}, ""},
+		{"a box for the cables below the panels", files{systems: fmt.Sprintf(unit, "elec:junction_box", "existing")}, []houses.Row{at}, ""},
+		{"an object from a template", files{"model/objects/mast.yaml": mast,
+			elements: `elements: [{id: "e-x", type: "core:object", object: "mast", placement: {host: {room: "r-bedroom", edge: ["p-bedroom-1", "p-bedroom-2"]}, anchor: "p-bedroom-1"}}]` + "\n"},
+			[]houses.Row{{"kind": "position", "target": "e-x", "along": 2500, "height": 0, "depth": 1500}}, "e-x"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h := houses.Example(t, "detached-house")
+			for name, text := range c.files {
+				if err := h.Write(t.Context(), name, []byte(text)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			h.Add(c.rows...)
+			_, r := h.Derive()
+			f := r.Geometry.Solar[0]
+			want := []string{"e-window-child-1"}
+			if c.around != "" {
+				want = append(want, c.around)
+			}
+			var got []string
+			for _, k := range f.KeptFree {
+				got = append(got, k.ID)
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("they go around %v, want %v", got, want)
+			}
+			if c.around == "" && len(f.Panels) != 25 || c.around != "" && len(f.Panels) >= 25 {
+				t.Errorf("%d panels, without it there are 25", len(f.Panels))
+			}
+		})
+	}
+}

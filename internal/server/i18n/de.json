@@ -1183,6 +1183,7 @@
   "solar.tree_height": "Höhe, m",
   "solar.message_sky": "Ort und Himmelsrichtung",
   "solar.message_next": "Etwas nebenan, das Schatten wirft",
+  "solar.see_through": "{name} wirft hier keinen Schatten: Niemand hat eingetragen, wie dicht das ist. Es kann also mehr Schatten sein, als hier steht.",
   "solar.uncounted": "{name} wirft hier keinen Schatten: Der Umriss kreuzt sich selbst. Entferne es und trag es neu ein.",
   "solar.next_remove": "Entfernen",
   "solar.near": "Verschobene Module liegen auf etwas anderem oder zu nah daran: {name}. Verschiebe sie noch einmal oder leg diese Dachseite in gerade Reihen.",

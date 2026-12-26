@@ -3,6 +3,7 @@ package planning_test
 import (
 	"math"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/layer87-labs/nosquare/building"
@@ -168,5 +169,80 @@ func TestWhatHasNoShapeIsNamedBesideTheResult(t *testing.T) {
 	s := sunOf(t, files)
 	if !slices.Equal(s.Uncounted, []string{"Barn"}) || len(s.Fields) != 1 {
 		t.Errorf("%+v", s)
+	}
+}
+
+// Walls, hedges and things from templates cast shade like everything that has a body. A fence lets sun through, nobody has
+// recorded how much: it is named and not guessed.
+func TestWhatElseStandsAroundTheRoof(t *testing.T) {
+	t.Parallel()
+	const mast = `object: {name: "Mast", type: "core:object"}
+params: [{name: "width", default: 600}, {name: "depth", default: 600}, {name: "height", default: 5000}]
+parts: [{name: "body", shape: "box", size: ["width", "depth", "height"]}]
+`
+	before := sunOf(t, house(t))
+	if len(before.Open) != 0 {
+		t.Errorf("fences lower than the panels are named: %v", before.Open)
+	}
+	tall := func(files map[string][]byte, id, kind string) {
+		const plot = "model/plot.yaml"
+		files[plot] = []byte(strings.Replace(string(files[plot]), "elements:\n", `  - {id: "p-m-1", kind: "site"}
+  - {id: "p-m-2", kind: "site"}
+elements:
+  - {id: "`+id+`", name: "Tall one", type: "`+kind+`", line: ["p-m-1", "p-m-2"]}
+`, 1))
+		files["observations/more.jsonl"] = []byte(`{"id": "o-m-1", "kind": "coordinate", "at": "p-m-1", "value": [-1500, -3500, 0], "sigma": 5, "source": "survey"}
+{"id": "o-m-2", "kind": "coordinate", "at": "p-m-2", "value": [12000, -3500, 0], "sigma": 5, "source": "survey"}
+{"id": "o-m-3", "kind": "dimension", "target": "` + id + `", "param": "height", "value": 9000, "sigma": 5, "source": "survey"}
+{"id": "o-m-4", "kind": "dimension", "target": "` + id + `", "param": "width", "value": 300, "sigma": 5, "source": "survey"}
+`)
+	}
+	for _, kind := range []string{"site:garden_wall", "site:hedge", "site:fence"} {
+		files := house(t)
+		tall(files, "e-tall", kind)
+		s := sunOf(t, files)
+		lost, was := s.Fields[0].Lost, before.Fields[0].Lost
+		if kind == "site:fence" {
+			if lost != was || !slices.Equal(s.Open, []string{"Tall one"}) {
+				t.Errorf("a fence: %v, before %v; named are %v", lost, was, s.Open)
+			}
+		} else if lost <= was+0.02 || len(s.Open) != 0 {
+			t.Errorf("%s: %v, before %v; named are %v", kind, lost, was, s.Open)
+		}
+	}
+	_, g := derive(t, house(t))
+	outside := len(g.Geometry.InTheOpen())
+	for state, more := range map[string]bool{"existing": true, "removed": false} {
+		files := house(t)
+		files["model/objects/mast.yaml"] = []byte(mast)
+		files["model/elements/more.yaml"] = []byte(`elements: [{id: "e-mast", type: "core:object", object: "mast", state: "` + state + `", placement: {host: {room: "r-bedroom", edge: ["p-bedroom-1", "p-bedroom-2"]}, anchor: "p-bedroom-1"}}]
+`)
+		files["observations/more.jsonl"] = []byte(`{"id": "o-m-1", "kind": "position", "target": "e-mast", "along": 2500, "height": 0, "depth": 1500, "sigma": 5, "source": "survey"}
+`)
+		_, g := derive(t, files)
+		solids := len(g.Geometry.InTheOpen())
+		if (solids > outside) != more {
+			t.Errorf("%s: %d solids stand in the open, without it %d", state, solids, outside)
+		}
+		if s := sunOf(t, files); (s.Fields[0].Lost > before.Fields[0].Lost) != more {
+			t.Errorf("%s: lost %v, before %v", state, s.Fields[0].Lost, before.Fields[0].Lost)
+		}
+	}
+}
+
+func TestThingsOnTheRoofAreNamedOnce(t *testing.T) {
+	files := house(t)
+	files["model/systems/ac.yaml"] = []byte(`system: {id: "sys-ac", type: "hvac:refrigerant", name: "Cooling"}
+nodes:
+  - {id: "n-ac-1", name: "Unit", type: "hvac:outdoor_unit", placement: {host: {element: "e-roof", edge: ["p-roof-1", "p-roof-2"]}, anchor: "p-roof-1", from: "slope"}, ports: [{id: "power", role: "in"}]}
+  - {id: "n-ac-2", name: "Unit", type: "hvac:outdoor_unit", placement: {host: {element: "e-roof", edge: ["p-roof-1", "p-roof-2"]}, anchor: "p-roof-1", from: "slope"}, ports: [{id: "power", role: "in"}]}
+segments: []
+`)
+	files["observations/more.jsonl"] = []byte(`{"id": "o-m-1", "kind": "position", "target": "n-ac-1", "along": 3000, "height": 2500, "depth": 0, "sigma": 5, "source": "survey"}
+{"id": "o-m-2", "kind": "position", "target": "n-ac-2", "along": 8000, "height": 2500, "depth": 0, "sigma": 5, "source": "survey"}
+`)
+	f := field(t, files, south)
+	if n := len(f.KeptFree); n != 2 || f.KeptFree[1] != "Unit" {
+		t.Errorf("they go around %q", f.KeptFree)
 	}
 }
