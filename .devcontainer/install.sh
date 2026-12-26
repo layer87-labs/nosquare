@@ -1,7 +1,7 @@
 #!/bin/sh
 # What Nosquare needs for development on Ubuntu or Debian, with x86-64 or ARM. Run it as root. It adds to the machine:
 #   git, curl, Go 1.21 or newer (it loads the version in go.mod by itself), unless there is one
-#   Node.js 24 in /usr/local, unless there is 24 or newer
+#   Node.js 24 in /usr/local, unless there is 24 or newer; an older one of the system stays, but is no longer found first
 #   the programs of PostgreSQL 18 from its own package source, apt.postgresql.org, without a database that runs
 # What the browser for the tests needs besides is not here: `go run ./internal/cmd/dev setup` starts it once and says so.
 # The workflow first-steps runs it on an empty Ubuntu 24.04 every week.
@@ -37,6 +37,7 @@ if command -v node >/dev/null; then
 fi
 apt-get update
 go=golang-go
+[ ! -x /usr/local/go/bin/go ] || PATH=/usr/local/go/bin:$PATH # where go.dev puts it; the path of sudo does not have it
 if command -v go >/dev/null; then
   version=$(go env GOVERSION 2>/dev/null) || version=
   is_new_enough "${version#go}" 21 || stop "Go ${version#go} is too old to load the version it needs. Install a newer one from https://go.dev/doc/install, then run this again."
