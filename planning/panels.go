@@ -167,6 +167,9 @@ func (e *editor) panels(p *Panels, done *Done) error {
 		case len(p.TakeAway) == 0:
 			asked = "put_back"
 		}
+		if p.ID == "" {
+			return fault.New(fault.Usage, asked, "single panels can be left out once the field is there")
+		}
 		// rows and columns are those the person sees, so the layout has to be the one that is there
 		if other || p.Straight || p.Move != nil && len(p.TakeAway)+len(p.PutBack) > 0 {
 			return fault.New(fault.Usage, asked, "change the layout first; the panels get new rows and columns with it")

@@ -18,7 +18,7 @@ import (
 // missing gives no result.
 type RadioData struct {
 	Bands  []RadioBand `json:"bands,omitempty" jsonschema:"for a device that sends (net:access_point, net:border_router, net:radio_node): its figures for each band, from its data sheet"`
-	Meant  string      `json:"power_is,omitempty" jsonschema:"how the data sheet means the power: conducted (without the gain of the antenna) or eirp (the gain is in it). Leave it out when it does not say; then the gain is not added"`
+	Meant  string      `json:"power_is,omitempty" jsonschema:"how the data sheet means the power: conducted (without the gain of the antenna) or eirp (the gain is in it). Leave it out when it does not say; then the gain is not added, and an older answer goes"`
 	Uplink string      `json:"uplink,omitempty" jsonschema:"cable, or radio for a repeater that gets its own connection by radio"`
 	Same   string      `json:"same_as,omitempty" jsonschema:"id of a device of the same model in this building: its bands, power_is and radio_source are taken, so leave those out"`
 	Source string      `json:"radio_source,omitempty" jsonschema:"where the figures come from, such as data sheet of March 2026, maximum of the hardware; needed with bands"`

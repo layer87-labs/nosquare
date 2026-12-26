@@ -886,7 +886,7 @@ func (j *job) recorded(ctx context.Context, now *state, files map[string][]byte,
 	if len(rows) == 0 {
 		return files, nil, nil
 	}
-	model, err := building.Load(ctx, storage.NewMemory(files), j.Limits.building())
+	model, err := building.Load(ctx, storage.NewMemory(files), j.limits())
 	if err != nil {
 		return nil, nil, err
 	}

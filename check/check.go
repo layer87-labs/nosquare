@@ -140,6 +140,7 @@ var rules = map[string]struct {
 	"angle_not_right":            {Anomaly, "corners are up to %s degrees off a right angle"},
 	"undetermined":               {Undetermined, "measurements are missing"},
 	"position_missing":           {Undetermined, "position is not known"},
+	"only_devices_on_points":     {Undetermined, "is placed on a point of the plot, where only devices can be, so it is not shown: put it on the plot itself, or into a room"},
 	"plot_point_unplaced":        {Undetermined, "has no place yet: measure it from two or more known points"},
 	"plot_point_ambiguous":       {Undetermined, "two places fit the measurements; a third distance tells which"},
 	"plot_height_loose":          {Undetermined, "its height is not connected to the house"},

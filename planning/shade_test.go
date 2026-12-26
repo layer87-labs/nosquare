@@ -1,6 +1,8 @@
 package planning_test
 
 import (
+	"cmp"
+	"encoding/json"
 	"math"
 	"slices"
 	"strings"
@@ -79,7 +81,7 @@ func TestABuildingNextDoorTakesTheSun(t *testing.T) {
 			east = s
 		}
 	}
-	files, done := apply(t, files, planning.Request{Shade: &planning.Shade{Name: "House next door", Height: 14_000, Eaves: ptr(12_000),
+	files, done := apply(t, files, planning.Request{Shade: &planning.Shade{Name: "House next door", Height: ptr(14_000), Eaves: ptr(12_000),
 		Beside: &planning.Beside{Side: east.Letter, Start: -4000, Width: 12_000, Depth: 8000}}})
 	b, g := derive(t, files)
 	i := slices.IndexFunc(g.Geometry.Around, func(x *geometry.Around) bool { return x.ID == done.Created[0] })
@@ -125,34 +127,35 @@ func TestABuildingNextDoorTakesTheSun(t *testing.T) {
 func TestATreeNextDoorAndWhatIsRefused(t *testing.T) {
 	t.Parallel()
 	files := house(t)
-	tree := planning.Shade{Crown: 8000, Height: 15_000, Beside: &planning.Beside{Side: "A", Start: 5000, Distance: 6000}}
+	tree := planning.Shade{Crown: 8000, Height: ptr(15_000), Beside: &planning.Beside{Side: "A", Start: 5000, Distance: 6000}}
 	planted, done := apply(t, files, planning.Request{Shade: &tree})
 	b, _ := derive(t, planted)
 	if e := b.Element(done.Created[0]); e.Type != geometry.TreeType || e.Shade.At == nil || e.State != "" && e.State != building.Existing {
 		t.Errorf("%+v", e)
 	}
-	tree.ID, tree.Height = done.Created[0], 9000
+	tree.ID, tree.Height = done.Created[0], ptr(9000)
 	planted, again := apply(t, planted, planning.Request{Shade: &tree})
 	if b, _ = derive(t, planted); again.Created[0] != done.Created[0] || b.Element(done.Created[0]).Shade.Height != 9000 {
 		t.Error("the tree was not replaced")
 	}
 	square := [][2]float64{{0, 20000}, {5000, 20000}, {5000, 25000}, {0, 25000}}
 	for what, s := range map[string]planning.Shade{
-		"nothing":         {Height: 5000},
+		"height 0":        {Outline: square, Height: ptr(0)},
+		"nothing":         {Height: ptr(5000)},
 		"no height":       {Outline: square},
-		"not a number":    {Outline: square, Height: math.NaN()},
-		"eaves too high":  {Outline: square, Height: 5000, Eaves: ptr(6000)},
-		"three corners":   {Outline: square[:3], Height: 5000, Eaves: ptr(3000)},
-		"crossing":        {Outline: [][2]float64{square[0], square[2], square[1], square[3]}, Height: 5000},
-		"far away":        {Outline: [][2]float64{{0, 0}, {1, 0}, {0, 1e9}}, Height: 5000},
-		"no width":        {Height: 5000, Beside: &planning.Beside{Side: "A", Width: 0, Depth: 10}},
-		"no such side":    {Height: 5000, Beside: &planning.Beside{Side: "Q", Width: 10, Depth: 10}},
-		"a tree and both": {Height: 5000, Crown: 100, Outline: square},
-		"both places":     {Outline: square, Height: 5000, Beside: &planning.Beside{Side: "A", Width: 10, Depth: 10}},
-		"a tree's eaves":  {Height: 5000, Crown: 4000, Eaves: ptr(3000), Beside: &planning.Beside{Side: "A"}},
-		"a tree's width":  {Height: 5000, Crown: 4000, Beside: &planning.Beside{Side: "A", Width: 10}},
-		"a flat ridge":    {Outline: square, Height: 5000, Away: true},
-		"unknown":         {ID: "e-roof", Height: 5000, Outline: square},
+		"not a number":    {Outline: square, Height: ptr(math.NaN())},
+		"eaves too high":  {Outline: square, Height: ptr(5000), Eaves: ptr(6000)},
+		"three corners":   {Outline: square[:3], Height: ptr(5000), Eaves: ptr(3000)},
+		"crossing":        {Outline: [][2]float64{square[0], square[2], square[1], square[3]}, Height: ptr(5000)},
+		"far away":        {Outline: [][2]float64{{0, 0}, {1, 0}, {0, 1e9}}, Height: ptr(5000)},
+		"no width":        {Height: ptr(5000), Beside: &planning.Beside{Side: "A", Width: 0, Depth: 10}},
+		"no such side":    {Height: ptr(5000), Beside: &planning.Beside{Side: "Q", Width: 10, Depth: 10}},
+		"a tree and both": {Height: ptr(5000), Crown: 100, Outline: square},
+		"both places":     {Outline: square, Height: ptr(5000), Beside: &planning.Beside{Side: "A", Width: 10, Depth: 10}},
+		"a tree's eaves":  {Height: ptr(5000), Crown: 4000, Eaves: ptr(3000), Beside: &planning.Beside{Side: "A"}},
+		"a tree's width":  {Height: ptr(5000), Crown: 4000, Beside: &planning.Beside{Side: "A", Width: 10}},
+		"a flat ridge":    {Outline: square, Height: ptr(5000), Away: true},
+		"unknown":         {ID: "e-roof", Height: ptr(5000), Outline: square},
 	} {
 		if err := refused(t, files, planning.Request{Shade: &s}); err == nil {
 			t.Error(what, "was taken")
@@ -302,4 +305,58 @@ parts: [{name: "cone", shape: "cylinder", at: [60, 60, 0], radius: 60, radius_to
 	if !slices.Equal(s.LeftOut, []string{"Reeds"}) || before.LeftOut != nil {
 		t.Errorf("left out are %v, before %v", s.LeftOut, before.LeftOut)
 	}
+}
+
+// What a change does not name stays, and what is given empty goes. A change of the height alone took the name, and made a
+// flat roof of a pitched one.
+func TestChangeOneThingNextDoor(t *testing.T) {
+	t.Parallel()
+	files := house(t)
+	files, done := apply(t, files, planning.Request{Shade: &planning.Shade{Name: "Barn", Height: ptr(9000), Eaves: ptr(5000), Away: true,
+		Beside: &planning.Beside{Side: "A", Start: 1000, Distance: 6000, Width: 8000, Depth: 5000}}})
+	house := done.Created[0]
+	files, done = apply(t, files, planning.Request{Shade: &planning.Shade{Name: "Lime", Height: ptr(9000), Crown: 4000, Beside: &planning.Beside{Side: "A", Start: 1000, Distance: 6000}}})
+	tree := done.Created[0]
+	change := func(text string) building.Element {
+		t.Helper()
+		var r planning.Request
+		if err := json.Unmarshal([]byte(`{"shade":`+text+`}`), &r); err != nil {
+			t.Fatal(err)
+		}
+		again, err := json.Marshal(r) // as a tool passes it on
+		if err != nil {
+			t.Fatal(err)
+		}
+		r = planning.Request{}
+		if err := json.Unmarshal(again, &r); err != nil {
+			t.Fatal(err)
+		}
+		out, _ := apply(t, files, r)
+		b, _ := derive(t, out)
+		return *b.Element(r.Shade.ID)
+	}
+	b, _ := derive(t, files)
+	was, lime := b.Element(house), b.Element(tree)
+	name := func(x building.Element) string { return cmp.Or(value(&x), "none") }
+	if x := change(`{"id":"` + house + `","height":9500}`); name(x) != "Barn" || x.Shade.Height != 9500 || *x.Shade.Eaves != 5000 || x.Shade.Ridge != "second" || !slices.Equal(x.Shade.Outline, was.Shade.Outline) {
+		t.Errorf("only the height: %s %+v", name(x), x.Shade)
+	}
+	if x := change(`{"id":"` + house + `","name":"Shed"}`); name(x) != "Shed" || x.Shade.Height != 9000 || *x.Shade.Eaves != 5000 {
+		t.Errorf("only the name: %s %+v", name(x), x.Shade)
+	}
+	if x := change(`{"id":"` + house + `","beside":{"side":"A","start":1000,"distance":7000}}`); name(x) != "Barn" || slices.Equal(x.Shade.Outline, was.Shade.Outline) || x.Shade.Ridge != "second" ||
+		math.Hypot(x.Shade.Outline[0][0]-x.Shade.Outline[1][0], x.Shade.Outline[0][1]-x.Shade.Outline[1][1]) != 8000 {
+		t.Errorf("only the distance: %s %+v", name(x), x.Shade)
+	}
+	if x := change(`{"id":"` + house + `","name":"","eaves":null}`); name(x) != "none" || x.Shade.Eaves != nil || x.Shade.Ridge != "" {
+		t.Errorf("emptied: %s %+v", name(x), x.Shade)
+	}
+	if x := change(`{"id":"` + house + `","clear":["away"]}`); name(x) != "Barn" || x.Shade.Ridge != "first" {
+		t.Errorf("the ridge along the side: %s %+v", name(x), x.Shade)
+	}
+	if x := change(`{"id":"` + tree + `","height":11000}`); name(x) != "Lime" || x.Shade.Crown != 4000 || x.Shade.At == nil || *x.Shade.At != *lime.Shade.At {
+		t.Errorf("only the height of a tree: %s %+v", name(x), x.Shade)
+	}
+	refused(t, files, planning.Request{Shade: &planning.Shade{ID: house, Clear: []string{"height"}}})
+	refused(t, files, planning.Request{Shade: &planning.Shade{ID: house, Height: ptr(0)}}) // it is no way to leave it out
 }

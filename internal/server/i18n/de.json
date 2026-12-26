@@ -234,6 +234,7 @@
   "next.E_DERIVE_MEMORY": "Teile das Gebäude in kleinere auf.",
   "error.E_BUILDING": "Die Dateien passen nicht zusammen",
   "next.E_BUILDING": "Führe „nosquare check“ auf deinem Rechner aus, es zeigt dieselben Probleme.",
+  "error.E_USAGE": "So, wie es eingegeben ist, geht es nicht",
   "error.E_NO_BUILDING": "In dieser Datei ist kein Gebäude",
   "next.E_NO_BUILDING": "Packe das Verzeichnis, in dem nosquare.yaml liegt.",
   "error.E_ARCHIVE": "Diese Datei lässt sich nicht auspacken",
