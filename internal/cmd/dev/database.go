@@ -20,10 +20,10 @@ const (
 	postgresVersion  = 18
 )
 
-// source says where a database can come from: the name of a program for containers, or the directory with the programs of
-// an installed PostgreSQL.
+// origin is the name of a program for containers, or the directory with the programs of an installed PostgreSQL.
 type origin struct{ containers, programs string }
 
+// source looks where a database can come from.
 func source(ctx context.Context) (origin, error) {
 	for _, name := range []string{"docker", "podman"} {
 		if _, err := output(ctx, name, "version", "--format", "{{.Server.Version}}"); err == nil {
@@ -31,9 +31,7 @@ func source(ctx context.Context) (origin, error) {
 		}
 	}
 	places := []string{"/usr/lib/postgresql/*/bin", "/usr/pgsql-*/bin", "/opt/homebrew/opt/postgresql@*/bin", "/usr/local/opt/postgresql@*/bin"}
-	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
-		places = append(places, dir)
-	}
+	places = append(places, filepath.SplitList(os.Getenv("PATH"))...)
 	for _, place := range places {
 		found, _ := filepath.Glob(place)
 		for _, dir := range found {
