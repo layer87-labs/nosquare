@@ -80,6 +80,7 @@ type DrawArgs struct {
 	Furniture bool   `json:"furniture,omitempty" jsonschema:"show furniture and other free objects"`
 	Plot      bool   `json:"plot,omitempty" jsonschema:"floor plans, sections and elevations show the plot around the house too"`
 	Planned   bool   `json:"planned,omitempty" jsonschema:"also draw planned lines and devices"`
+	Battens   bool   `json:"battens,omitempty" jsonschema:"for the type panels: also draw the counter battens and battens recorded among the layers of the roof"`
 }
 
 // DrawingAnswer comes with a drawing.
@@ -587,7 +588,7 @@ func (j *job) drawing(ctx context.Context, now *state) (*Result, error) {
 	if args.Type == WallsOfRoom && !m.Unrolls(args.Room) {
 		return nil, fault.New(fault.Empty, args.Room, "nobody has measured this room yet, so its walls cannot be drawn")
 	}
-	request := draw.Request{Types: []string{args.Type}, Storey: args.Storey, Room: args.Room, Furniture: args.Furniture, Planned: args.Planned}
+	request := draw.Request{Types: []string{args.Type}, Storey: args.Storey, Room: args.Room, Furniture: args.Furniture, Planned: args.Planned, Battens: args.Battens}
 	if args.Plot {
 		request.Show = draw.Plot
 	}

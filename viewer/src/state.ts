@@ -19,6 +19,10 @@ export type Around = 'off' | 'faint' | 'solid';
 export type PlanShown = 'existing' | 'both' | 'planned';
 export type Structure = 'all' | 'none' | 'only';
 
+/** Counter battens and battens of a roof. */
+export const LATHS = ['counter', 'battens'] as const;
+export type Lath = (typeof LATHS)[number];
+
 export interface ViewState {
   storey: string | null;
   explode: boolean;
@@ -59,6 +63,8 @@ export interface ViewState {
   /** Room sizes of the shell, without plaster and floor build-up. */
   raw: boolean;
   controls: boolean;
+  /** Which of them are shown below selected solar panels. */
+  battens: Lath[];
   states: BuildState[];
   /** Camera position and target in mm, only when it differs from the automatic view. */
   cam: number[] | null;
@@ -91,6 +97,7 @@ export const initialState = (): ViewState => ({
   labels: true,
   raw: false,
   controls: false,
+  battens: [],
   states: ['existing', 'under_construction'],
   cam: null,
 });
@@ -152,6 +159,7 @@ export function encodeState(s: ViewState, model: Model): string {
   if (s.raw) put('sizes', 'raw');
   if (s.controls) put('controls', '1');
   if (s.states.join() !== initialState().states.join()) put('states', s.states.join(','));
+  if (s.battens.length) put('battens', s.battens.join(','));
   if (s.cam) put('cam', s.cam.map((v) => Math.round(v)).join(','));
   const only = model.onlyRoom;
   if (!only) return s.around === 'off' && q.length === 1 && startsWithout(model) ? '' : q.join('&');
@@ -210,6 +218,7 @@ export function decodeState(text: string, model: Model): ViewState {
   s.labels = q.get('labels') !== '0';
   s.raw = q.get('sizes') === 'raw';
   s.controls = q.get('controls') === '1';
+  s.battens = LATHS.filter((x) => list('battens').includes(x));
   const states = list('states').filter((x): x is BuildState => ['existing', 'planned', 'under_construction', 'removed'].includes(x));
   if (states.length) s.states = states;
   const cam = list('cam').map(Number);

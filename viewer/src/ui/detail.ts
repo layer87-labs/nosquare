@@ -5,9 +5,11 @@ import { dict, type Lang } from '../i18n.ts';
 import { type LiveState, liveRows } from '../live.ts';
 import { type Entity, isOutside, type Model, nodeOf, type Trace } from '../model.ts';
 import { isInternal, propertyName, propertyText, propsOf } from '../properties.ts';
+import { type Batten, battensUnder } from '../battens.ts';
 import { linesOf, raftersUnder, weakest } from '../rafters.ts';
 import { panelGap, slabMaterial } from '../scene/parts.ts';
-import { PROVENANCE_COLORS } from '../scene/styles.ts';
+import { PROVENANCE_COLORS, TOKENS, UNDER } from '../scene/styles.ts';
+import type { Lath } from '../state.ts';
 import type { Format } from '../units.ts';
 import { gutterFall, RAIN_PIPE, GUTTER, waterWay } from '../water.ts';
 import { h, icon } from './dom.ts';
@@ -27,6 +29,8 @@ export interface DetailActions {
   /** Highlights lines and boxes through everything in front of them. */
   show(ids: string[]): void;
   setTrace(scope: 'run' | 'path'): void;
+  /** Shows counter battens or battens below solar panels, or hides them. */
+  batten(kind: Lath): void;
   /** Colours the building by a property. */
   colorBy(key: string): void;
 }
@@ -51,6 +55,8 @@ export interface DetailContext {
   walls: string | null;
   /** Where the page with the layers of a roof is; the id of the roof is added. */
   roof: string | null;
+  /** Which battens are shown below solar panels. */
+  battens: Lath[];
   actions: DetailActions;
 }
 
@@ -213,6 +219,34 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       quiet(w.raftersNote),
     ];
   };
+  /** The recorded counter battens and battens below a field of panels, each to be shown or not, and what nobody has entered. */
+  const battens = (d: SolarField): (HTMLElement | null)[] => {
+    const w = t.solar;
+    const quiet = (text: string) => h('p', { class: 'muted' }, text);
+    const found = battensUnder(model, d);
+    if (!found) return [quiet(w.raftersBeside)];
+    let missing = !found.layers;
+    const about = (kind: Lath, b: Batten | null) => {
+      const name = w[kind];
+      if (!b) return found.layers ? quiet(w.battensNone.replace('{name}', name)) : null;
+      const say = (q: Quantity | null, text: string, unknown: string) => {
+        missing ||= !q;
+        const source = q && t.prov[q.determined ? q.provenance : 'assumed'];
+        return source ? `${text.replace('{n}', format.number(q.value!, q.value! % 1 ? 1 : 0))} (${source[0].toLowerCase()}${source.slice(1)})` : unknown;
+      };
+      const words = [say(b.thickness, w.battenThick, w.noThickness), say(b.width, w.battenWide, w.noWidth)];
+      if (kind === 'battens' || b.spacing) words.push(say(b.spacing, w.battenApart, w.noSpacing));
+      const place = kind === 'counter' ? (b.placed ? w.onRafters : w.noRafters) : b.placed ? w.fromEaves : '';
+      const swatch = h('span', { class: 'swatch', style: `background:${TOKENS[UNDER[kind]][0]}` });
+      return h('div', { class: 'laths' }, b.solids.length ? h('button', { class: 'chip', 'aria-pressed': String(c.battens.includes(kind)), onclick: () => actions.batten(kind) }, swatch, name) : h('strong', {}, name),
+        h('p', { class: 'muted' }, `${words.join(', ')}. ${place}`));
+    };
+    const texts = [about('counter', found.counter), about('battens', found.battens)];
+    return [
+      ...(found.layers ? texts : [quiet(w.battensMissing)]),
+      missing ? h('p', { class: 'muted' }, w.battensEnter, ' ', c.roof ? h('a', { class: 'link', href: c.roof + encodeURIComponent(d.roof) }, w.battensWhere) : null) : null,
+    ];
+  };
   /** What shade takes from a field of planned panels. */
   const shade = (id: string): (HTMLElement | null)[] => {
     const w = t.solar;
@@ -362,6 +396,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       if (gap !== null) row(t.solar.gap, t.solar.gapDrawn.replace('{n}', format.length(gap)));
       row(t.parts.roofs, link(d.roof));
       section(t.solar.rafters, ...rafters(d));
+      section(t.solar.battensBelow, ...battens(d));
       if (d.state === 'planned') section(t.solar.shade, ...shade(d.id));
       section(t.solar.about, h('p', { class: 'muted' }, t.solar.note));
       break;

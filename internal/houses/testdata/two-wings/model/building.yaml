@@ -1,0 +1,26 @@
+building:
+  id: "bldg-main"
+  name: "House with two wings"
+  names: {de: "Haus mit zwei Flügeln"}
+  datum: {point: "p-main-1", x_axis_to: "p-main-2", storey: "s-ground"}
+storeys:
+  - {id: "s-ground", name: "Ground floor", names: {de: "Erdgeschoss"}}
+build_ups:
+  - id: "b-main"
+    name: "Tiled roof of the main house"
+    layers:
+      - {id: "boards", function: "boards", material: "spruce"}
+      - {id: "inner_battens", function: "battens", material: "spruce", between: "air"}
+      - {id: "vapour_control", function: "membrane", material: "vapour control layer"}
+      - {id: "rafters", function: "rafters", material: "spruce", between: "wood fibre"}
+      - {id: "underlay", function: "membrane", material: "roofing underlay"}
+      - {id: "counter_battens", function: "counter_battens", material: "spruce", between: "air"}
+      - {id: "battens", function: "battens", material: "spruce", between: "air"}
+      - {id: "tiles", function: "covering", material: "clay tiles"}
+  - id: "b-wing"
+    name: "Tiled roof of the side wing"
+    layers:
+      - {id: "rafters", function: "rafters", material: "spruce"}
+      - {id: "counter_battens", function: "counter_battens", material: "spruce", between: "air"}
+      - {id: "battens", function: "battens", material: "spruce", between: "air"}
+      - {id: "tiles", function: "covering", material: "clay tiles"}

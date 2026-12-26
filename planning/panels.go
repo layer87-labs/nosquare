@@ -568,6 +568,8 @@ type Field struct {
 	Basis geometry.Provenance `json:"basis"`
 	// Rafters are those recorded below the panels.
 	Rafters *Rafters `json:"rafters,omitempty"`
+	// Battens are the counter battens and battens among the layers of the roof below the panels.
+	Battens *Battens `json:"battens,omitempty"`
 }
 
 // Rafters are those recorded below a field of panels, in mm on the side of the roof: along it from its left end as seen
@@ -836,7 +838,7 @@ func fields(b *building.Building, g *geometry.Geometry, lang string, slopes []Sl
 			for _, k := range derived.KeptFree {
 				f.KeptFree = append(f.KeptFree, nameOf(b, k.ID, lang))
 			}
-			f.Fixed, f.Rafters = p.Places != nil, raftersOf(g, x.ID, lang)
+			f.Fixed, f.Rafters, f.Battens = p.Places != nil, raftersOf(g, x.ID, lang), battensOf(g, x.ID, lang)
 			for _, id := range derived.Collides {
 				if id == p.Roof {
 					f.Beyond = true

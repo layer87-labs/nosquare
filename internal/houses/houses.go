@@ -197,3 +197,12 @@ func RaftersBelowPanels(t testing.TB, g *geometry.Geometry, name string) (*geome
 	t.Fatalf("no case %q", name)
 	return nil, ""
 }
+
+// TwoWings is an invented house with a side wing, a gable, a dormer and a garage: 39 planned solar panels in 8 fields on 8
+// sides of its roofs. A yield is entered for three of them. The main roof has rafters on its south side and all measures of
+// its layers, with battens inside the rafters too; of the side wing only the thickness of the battens is there, as an
+// assumption, and the other roofs have no layers.
+func TwoWings(t testing.TB) *House {
+	t.Helper()
+	return Open(t, filepath.Join(Root(), "internal", "houses", "testdata", "two-wings"))
+}

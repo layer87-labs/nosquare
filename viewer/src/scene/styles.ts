@@ -10,7 +10,7 @@ import { HIDDEN, type Part, type Style } from './batch.ts';
 export type Theme = 'light' | 'dark';
 
 /** Material colours per theme: light and dark. Muted on purpose, so that systems and the selection stand out. */
-const TOKENS: Record<string, [string, string]> = {
+export const TOKENS: Record<string, [string, string]> = {
   facade: ['#efeeec', '#8f8f96'],
   wall: ['#f3f2f0', '#9a9aa2'],
   void: ['#e9d8a6', '#6b5b2e'],
@@ -29,6 +29,8 @@ const TOKENS: Record<string, [string, string]> = {
   planting: ['#a9bd8f', '#5f7350'],
   solar: ['#33415a', '#2b3850'],
   under: ['#f0b429', '#f0b429'],
+  counter_batten: ['#2dd4bf', '#2dd4bf'],
+  batten: ['#fb7a3c', '#fb7a3c'],
   solar_frame: ['#a4abb4', '#7b838e'],
   shaded: ['#8a5a16', '#8a5a16'],
   shadeCross: ['#fff4dc', '#ffe3ae'],
@@ -149,6 +151,8 @@ const OUTLINE = 0.4;
 const CLEAR: Partial<Record<Part['role'], number>> = { ground: 0.22, beyond: 0.08, area: 0.26, barrier: 0.5, object: 0.4, trench: 0.3, footprint: 0.6 };
 
 /** Linear colour of a token, null when there is none. */
+/** Colour of what lies below selected solar panels. */
+export const UNDER = { rafters: 'under', counter: 'counter_batten', battens: 'batten' } as const;
 export const tokenColor = (token: string, theme: Theme) => (TOKENS[token] ? linear(TOKENS[token][theme === 'dark' ? 1 : 0]) : null);
 
 /** Everything that stands around the house is there: with the whole building as chosen, with the storey at ground level when somebody asks for it. */
@@ -222,7 +226,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     if (hidden.has(e.id) && !isSelected) return HIDDEN;
     const inShade = part.panel !== undefined && !!shaded?.has(`${e.id} ${part.panel}`);
     if (part.cross && !inShade) return HIDDEN;
-    if (part.below && selected !== e.id) return HIDDEN;
+    if (part.below && (selected !== e.id || (part.below !== 'rafters' && !state.battens.includes(part.below)))) return HIDDEN;
     if (part.when === 'lid' && !(lids && (role === 'ceiling' || level !== null))) return HIDDEN;
     const beam = level !== null && state.ceiling !== 'off' && !!model.ceilingBeams.get(e.id)?.has(level);
     if (level !== null && !part.outside && !beam && !part.levels.includes(level)) return HIDDEN;
@@ -381,7 +385,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
       alpha = 1;
     }
 
-    if (part.below) return { visible: true, color: linear(TOKENS.under[t]), alpha: 1, edge: linear(TOKENS.under[t]), edgeAlpha: 0, highlight: false, seeThrough: true };
+    if (part.below) return { visible: true, color: linear(TOKENS[UNDER[part.below]][t]), alpha: 1, edge: linear(TOKENS[UNDER[part.below]][t]), edgeAlpha: 0, highlight: false, seeThrough: true };
     const highlight = (isSelected && !(inFront && state.mode === 'solid')) || member || valve;
     if (isSelected && inFront && state.mode === 'solid') { // a wall in front stays one that can be looked through
       color = acc;

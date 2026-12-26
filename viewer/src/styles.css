@@ -183,6 +183,8 @@ input[type=checkbox] { accent-color: var(--active); width: 15px; height: 15px; m
 [role=treeitem][aria-selected=true] > .tree-row { background: color-mix(in srgb, var(--accent) 13%, transparent); }
 .twist { width: 18px; height: 24px; display: grid; place-items: center; color: var(--muted); flex: none; }
 [aria-expanded=true] > .tree-row > .twist svg, details[open] > summary svg { transform: rotate(90deg); }
+.laths { margin: 6px 0; }
+.laths p { margin: 4px 0 0; }
 .swatch { width: 10px; height: 10px; border-radius: 3px; flex: none; display: inline-block; }
 .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; }
 

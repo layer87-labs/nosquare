@@ -147,7 +147,7 @@ function rowsOf(under: Rafter[], apart: Span[], [left, right]: P2, [low, high]: 
   });
 }
 
-const bounds = (points: P2[]): [P2, P2] => [
+export const bounds = (points: P2[]): [P2, P2] => [
   [Math.min(...points.map((p) => p[0])), Math.min(...points.map((p) => p[1]))],
   [Math.max(...points.map((p) => p[0])), Math.max(...points.map((p) => p[1]))],
 ];
@@ -162,7 +162,7 @@ function within(ring: P3[], x: number, y: number): boolean {
 }
 
 /** A grid on a side of a roof: to the right along it, and straight up the slope in true length. */
-function slope(ring: P3[]) {
+export function slope(ring: P3[]) {
   const n = [0, 0, 0];
   ring.forEach((a, i) => {
     const b = ring[(i + 1) % ring.length];
@@ -186,6 +186,11 @@ function slope(ring: P3[]) {
   return {
     up, along, slant,
     of: (p: P3): P2 => [p[0] * along[0] + p[1] * along[1], (p[0] * up[0] + p[1] * up[1]) * slant],
+    /** A place of the grid, a true distance below the covering. */
+    at: ([a, b]: P2, deep: number): P3 => {
+      const [x, y] = [0, 1].map((k) => a * along[k] + (b / slant) * up[k]);
+      return [x, y, middle[2] + ga * (x - middle[0]) + gb * (y - middle[1]) - deep * slant];
+    },
     top: (x: number, y: number) => middle[2] + ga * (x - middle[0]) + gb * (y - middle[1]),
   };
 }

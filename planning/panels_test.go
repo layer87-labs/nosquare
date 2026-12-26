@@ -204,3 +204,22 @@ func TestRaftersThatAreNotARowSaySo(t *testing.T) {
 		}
 	}
 }
+
+func TestBattensBelowPanelsAreNamedWithWhatIsMissing(t *testing.T) {
+	t.Parallel()
+	b, r := houses.TwoWings(t).Derive()
+	for id, want := range map[string]struct {
+		missing bool
+		text    string
+	}{
+		"e-solar-main-south": {false, "Battens: 30 mm thick (measured), 50 mm wide (measured), 340 mm from one to the next (measured)."},
+		"e-solar-wing-east":  {true, "Battens: 30 mm thick (assumed), width not entered, spacing not entered."},
+		"e-solar-gable-west": {true, "the layers of this side of the roof are not entered"},
+	} {
+		list := planning.List(b, r.Geometry, "en")
+		x := list.Panels[slices.IndexFunc(list.Panels, func(f planning.Field) bool { return f.ID == id })].Battens
+		if x == nil || x.Missing != want.missing || !strings.Contains(strings.Join(x.Text, " "), want.text) || strings.Contains(strings.Join(x.Text, " "), "entered with the layers") != want.missing {
+			t.Errorf("%s: %+v", id, x)
+		}
+	}
+}

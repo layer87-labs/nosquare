@@ -7,7 +7,7 @@ import { PropertyColors, propertyKeys, propertyName, propertyText, REST } from '
 import { Engine, type Hit } from './scene/engine.ts';
 import { heightOver } from './scene/parts.ts';
 import { aroundShown, gardenShown, planHidden, type Theme, underRoof } from './scene/styles.ts';
-import { type Around, type Ceiling, type ColorBy, decodeState, encodeState, initialState, type Mode, type PlanShown, planShown, type Scope, scopeShown, type View, type ViewState } from './state.ts';
+import { type Around, type Ceiling, type ColorBy, decodeState, encodeState, initialState, LATHS, type Mode, type PlanShown, planShown, type Scope, scopeShown, type View, type ViewState } from './state.ts';
 import css from './styles.css?inline';
 import { disciplineGroups } from './disciplines.ts';
 import { DISCIPLINE_COLORS, disciplineName, disciplineShort, linesPanel } from './ui/lines.ts';
@@ -1150,8 +1150,9 @@ export class NosquareViewer extends HTMLElement {
     ui.detail.dataset.for = e.id;
     ui.detail.replaceChildren(detailPanel(e, {
       model, format: ui.format, lang: this.language, room: state.room, storey: state.storey, trace: this.trace, scope: this.scope, spot: this.spot, lit: this.engine!.lit, shut: this.engine!.shut, live: this.now && { now: this.engine!.live.get(e.id) },
-      sun: this.sunshine, walls: this.getAttribute('walls-href'), roof: this.getAttribute('roof-href'),
+      sun: this.sunshine, walls: this.getAttribute('walls-href'), roof: this.getAttribute('roof-href'), battens: state.battens,
       actions: {
+        batten: (kind) => this.patch({ battens: LATHS.filter((x) => state.battens.includes(x) !== (x === kind)) }),
         select: (id) => this.reveal(id),
         focus: (room) => (room ? this.focusRoom(room) : this.leaveRoom()),
         zoom: (id) => this.engine!.zoomTo(id),

@@ -1162,6 +1162,35 @@ test('a selected field of solar panels shows the recorded rafters below it, with
   expect(await yellow()).toBeLessThan(0);
 });
 
+test('battens below solar panels are there when somebody asks for them, and the link keeps them', async ({ page }) => {
+  const cases = JSON.parse(readFileSync(new URL('../../geometry/testdata/battens-below-panels.json', import.meta.url), 'utf8')) as { field: string; geometry: Partial<Geometry> }[];
+  const geo = JSON.parse(readFileSync(new URL('detached-house/derived/geometry.json', root), 'utf8')) as Geometry;
+  let now = cases.find((c) => c.field === 'e-solar-1')!;
+  await page.route('**/detached-house*.json', (route) => route.fulfill({ json: { ...geo, ...now.geometry } }));
+  const card = page.getByRole('complementary', { name: 'Details' });
+  const shown = () => page.evaluate(() => {
+    const { engine } = document.querySelector('nosquare-viewer') as unknown as { engine: { batch: { parts: { below?: string; style: { visible: boolean } }[] } } };
+    return engine.batch.parts.filter((p) => p.below && p.style.visible).map((p) => p.below);
+  });
+  const problems = await open(page, '/?building=detached-house&lang=en#states=existing,planned&sel=e-solar-1');
+  await expect(card).toContainText('340 mm from one to the next (measured on site)');
+  expect(await shown()).toEqual(['rafters']);
+  await card.getByRole('button', { name: 'Battens', exact: true }).click();
+  await expect(card.getByRole('button', { name: 'Battens', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  expect(await shown()).toEqual(['rafters', 'battens']);
+  await card.getByRole('button', { name: 'Counter battens' }).click();
+  expect(await shown()).toEqual(['rafters', 'counter', 'battens']);
+  expect(await page.evaluate(() => (document.querySelector('nosquare-viewer') as unknown as { view: string }).view)).toContain('battens=counter,battens');
+  expect(problems).toEqual([]);
+
+  now = cases.find((c) => c.field === 'e-solar-wing-east')!;
+  await page.goto('about:blank');
+  await open(page, '/?building=detached-house&lang=en#states=existing,planned&sel=e-solar-wing-east&battens=battens');
+  await expect(card).toContainText('spacing not entered');
+  await expect(card.getByRole('button', { name: 'Battens', exact: true })).toHaveCount(0);
+  expect(await shown()).toEqual([]);
+});
+
 test('the card of solar panels says when rafters are planned, turned or in rows of their own', async ({ page }) => {
   const cases = JSON.parse(readFileSync(new URL('../../geometry/testdata/rafters-below-panels.json', import.meta.url), 'utf8')) as { name: string; geometry: Partial<Geometry> }[];
   const geo = JSON.parse(readFileSync(new URL('detached-house/derived/geometry.json', root), 'utf8')) as Geometry;

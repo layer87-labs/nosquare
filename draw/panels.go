@@ -14,13 +14,19 @@ import (
 // The drawing of a field of solar panels shows its side of the roof at right angles, so that lengths up the slope are
 // true, with the recorded rafters below the panels. It has no hooks, rails or loads: nobody has worked them out.
 
+// The colours of counter battens and battens, apart from the rafters and from each other.
+const (
+	counterColor = "#0f766e"
+	battenColor  = "#b45309"
+)
+
 // panelRow is the distance between two rows of dimensions, mm on paper: each has a word below its numbers.
 const panelRow = 11.0
 
 // mostRows of rafters one above the other get dimensions; the list has all of them.
 const mostRows = 4
 
-func (m *Model) panelsDrawing(f *geometry.SolarField, scale float64) *drawing {
+func (m *Model) panelsDrawing(f *geometry.SolarField, scale float64, battens bool) *drawing {
 	r, word := geometry.RaftersUnder(m.g, f.ID), m.t.word
 	c := newCanvas(scale, m.numbers)
 	k := m.kit
@@ -54,6 +60,11 @@ func (m *Model) panelsDrawing(f *geometry.SolarField, scale float64) *drawing {
 			return p2{across, along}
 		}
 		return p2{along, across}
+	}
+	var laths *geometry.Battens
+	if battens {
+		laths = geometry.BattensUnder(m.g, f.ID)
+		c.battens(laths)
 	}
 	for _, x := range r.Under {
 		ends := [2]float64{x.At, x.At}
@@ -192,6 +203,9 @@ func (m *Model) panelsDrawing(f *geometry.SolarField, scale float64) *drawing {
 	if len(lines) > 0 {
 		d.notes = append(d.notes, word["rows_rounded"])
 	}
+	if laths != nil {
+		m.battenNotes(d, laths)
+	}
 	d.notes = append(d.notes, word["panels_note"])
 	panel := word["panel"]
 	if f.State == building.Planned {
@@ -200,6 +214,14 @@ func (m *Model) panelsDrawing(f *geometry.SolarField, scale float64) *drawing {
 	rowsOf := []legendRow{{stroke("thin", style.Dash, black), panel}}
 	if len(lines) > 0 {
 		rowsOf = append(rowsOf, legendRow{stroke("visible", "hidden", memberColor), word["rafter_below"]})
+	}
+	if laths != nil {
+		if b := laths.Counter; b != nil && len(b.Strips) > 0 {
+			rowsOf = append(rowsOf, legendRow{battenSymbol(b, counterColor), word["counter_batten"]})
+		}
+		if b := laths.Battens; b != nil && len(b.Strips) > 0 {
+			rowsOf = append(rowsOf, legendRow{battenSymbol(b, battenColor), word["batten"]})
+		}
 	}
 	if len(r.Openings) > 0 {
 		rowsOf = append(rowsOf, legendRow{func(c *Canvas, at p2) {

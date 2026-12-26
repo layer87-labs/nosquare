@@ -40,6 +40,7 @@ type Request struct {
 	Furniture bool           // plans of storeys and rooms show free objects
 	Show      string         // House or Plot; empty: a site plan shows the plot, everything else the house alone
 	Planned   bool           // planned lines and devices are drawn too, dash-dotted
+	Battens   bool           // the recorded counter battens and battens are drawn below solar panels
 }
 
 type job func(*Model) (*drawing, error)
@@ -170,7 +171,7 @@ func (m *Model) jobs(r Request) ([]job, error) {
 		case "panels":
 			for _, f := range m.g.Solar {
 				if (shown(f.State) || r.Planned && f.State == building.Planned) && geometry.RaftersUnder(m.g, f.ID) != nil {
-					add(func(m *Model) *drawing { return m.panelsDrawing(f, cmp.Or(r.Scale, 50)) })
+					add(func(m *Model) *drawing { return m.panelsDrawing(f, cmp.Or(r.Scale, 50), r.Battens) })
 				}
 			}
 		default:

@@ -50,6 +50,14 @@ type Rafter struct {
 	State building.State `json:"state"`
 }
 
+// place is where its middle lies at a point of its length.
+func (r *Rafter) place(at float64) float64 {
+	if r.Ends == nil || r.To <= r.From {
+		return r.At
+	}
+	return r.Ends[0] + (r.Ends[1]-r.Ends[0])*(at-r.From)/(r.To-r.From)
+}
+
 // RoofOpening is a roof window.
 type RoofOpening struct {
 	Element string     `json:"element"`

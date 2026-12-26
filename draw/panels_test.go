@@ -164,3 +164,42 @@ func TestNumbersOfRaftersDoNotLieOnEachOther(t *testing.T) {
 		}
 	}
 }
+
+func TestBattensBelowPanelsAreDrawnWhenAskedFor(t *testing.T) {
+	_, r := houses.TwoWings(t).Derive()
+	m := modelOf(t, r.Geometry, "en", 0)
+	named := func(battens bool, name string) *Sheet {
+		all := sheets(t, m, Request{Types: []string{"panels"}, Planned: true, Battens: battens})
+		i := slices.IndexFunc(all, func(s *Sheet) bool { return s.Name == name })
+		if i < 0 {
+			t.Fatalf("no sheet %s", name)
+		}
+		return all[i]
+	}
+	count := func(s *Sheet, layer string) (n int) {
+		for _, x := range s.Drawing.Items {
+			if o, ok := x.(Path); ok && o.Style.Layer == layer {
+				n++
+			}
+		}
+		return n
+	}
+	const south, east = "panels-solar-main-south", "panels-solar-wing-east"
+	if s := named(false, south); count(s, "S-BATTEN") > 0 || strings.Contains(onPaper(s), "Batten") {
+		t.Error("battens although nobody asked")
+	}
+	s := named(true, south)
+	if count(s, "S-BATTEN") < 8 || count(s, "S-COUNTER") < 8 {
+		t.Errorf("%d battens, %d counter battens", count(s, "S-BATTEN"), count(s, "S-COUNTER"))
+	}
+	if text := onPaper(s); !strings.Contains(text, "340 mm (measured)") || strings.Contains(text, "500 mm") {
+		t.Errorf("not the spacing of the battens outside: %s", text)
+	}
+	s = named(true, east)
+	if count(s, "S-BATTEN")+count(s, "S-COUNTER") > 0 {
+		t.Error("battens of unknown spacing are drawn")
+	}
+	if text := onPaper(s); !strings.Contains(text, "30 mm (assumed)") || !strings.Contains(text, "not entered") || !strings.Contains(text, "layers of the roof") {
+		t.Errorf("the sheet does not say what is missing: %s", text)
+	}
+}

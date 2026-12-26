@@ -1,0 +1,87 @@
+{"id": "o-a-001", "kind": "coordinate", "at": "p-main-1", "value": [0, 0], "sigma": 20, "source": "plan"}
+{"id": "o-a-002", "kind": "coordinate", "at": "p-main-2", "value": [2800, 0], "sigma": 20, "source": "plan"}
+{"id": "o-a-003", "kind": "coordinate", "at": "p-main-3", "value": [7200, 0], "sigma": 20, "source": "plan"}
+{"id": "o-a-004", "kind": "coordinate", "at": "p-main-4", "value": [11900, 0], "sigma": 20, "source": "plan"}
+{"id": "o-a-005", "kind": "coordinate", "at": "p-main-5", "value": [11900, 8000], "sigma": 20, "source": "plan"}
+{"id": "o-a-006", "kind": "coordinate", "at": "p-main-6", "value": [0, 8000], "sigma": 20, "source": "plan"}
+{"id": "o-a-007", "kind": "coordinate", "at": "p-wing-1", "value": [12500, -3500], "sigma": 20, "source": "plan"}
+{"id": "o-a-008", "kind": "coordinate", "at": "p-wing-2", "value": [19000, -3500], "sigma": 20, "source": "plan"}
+{"id": "o-a-009", "kind": "coordinate", "at": "p-wing-3", "value": [19000, 8500], "sigma": 20, "source": "plan"}
+{"id": "o-a-010", "kind": "coordinate", "at": "p-wing-4", "value": [12500, 8500], "sigma": 20, "source": "plan"}
+{"id": "o-a-011", "kind": "coordinate", "at": "p-wing-5", "value": [12500, 0], "sigma": 20, "source": "plan"}
+{"id": "o-a-012", "kind": "coordinate", "at": "p-garage-1", "value": [-6500, 500], "sigma": 20, "source": "plan"}
+{"id": "o-a-013", "kind": "coordinate", "at": "p-garage-2", "value": [-600, 500], "sigma": 20, "source": "plan"}
+{"id": "o-a-014", "kind": "coordinate", "at": "p-garage-3", "value": [-600, 5500], "sigma": 20, "source": "plan"}
+{"id": "o-a-015", "kind": "coordinate", "at": "p-garage-4", "value": [-6500, 5500], "sigma": 20, "source": "plan"}
+{"id": "o-a-016", "kind": "coordinate", "at": "p-out-1", "value": [-300, -300], "sigma": 20, "source": "plan"}
+{"id": "o-a-017", "kind": "coordinate", "at": "p-out-2", "value": [12200, -300], "sigma": 20, "source": "plan"}
+{"id": "o-a-018", "kind": "coordinate", "at": "p-out-3", "value": [12200, -3800], "sigma": 20, "source": "plan"}
+{"id": "o-a-019", "kind": "coordinate", "at": "p-out-4", "value": [19300, -3800], "sigma": 20, "source": "plan"}
+{"id": "o-a-020", "kind": "coordinate", "at": "p-out-5", "value": [19300, 8800], "sigma": 20, "source": "plan"}
+{"id": "o-a-021", "kind": "coordinate", "at": "p-out-6", "value": [12200, 8800], "sigma": 20, "source": "plan"}
+{"id": "o-a-022", "kind": "coordinate", "at": "p-out-7", "value": [12200, 8300], "sigma": 20, "source": "plan"}
+{"id": "o-a-023", "kind": "coordinate", "at": "p-out-8", "value": [-300, 8300], "sigma": 20, "source": "plan"}
+{"id": "o-a-024", "kind": "coordinate", "at": "p-out-9", "value": [-300, 5800], "sigma": 20, "source": "plan"}
+{"id": "o-a-025", "kind": "coordinate", "at": "p-out-10", "value": [-6800, 5800], "sigma": 20, "source": "plan"}
+{"id": "o-a-026", "kind": "coordinate", "at": "p-out-11", "value": [-6800, 200], "sigma": 20, "source": "plan"}
+{"id": "o-a-027", "kind": "coordinate", "at": "p-out-12", "value": [-300, 200], "sigma": 20, "source": "plan"}
+{"id": "o-a-028", "kind": "coordinate", "at": "p-out-13", "value": [2800, -300], "sigma": 20, "source": "plan"}
+{"id": "o-a-029", "kind": "coordinate", "at": "p-out-14", "value": [7200, -300], "sigma": 20, "source": "plan"}
+{"id": "o-a-030", "kind": "dimension", "target": "b-main/rafters", "param": "thickness", "value": 180, "sigma": 2, "source": "survey"}
+{"id": "o-a-031", "kind": "dimension", "target": "b-main/rafters", "param": "width", "value": 80, "sigma": 2, "source": "survey"}
+{"id": "o-a-032", "kind": "dimension", "target": "b-main/boards", "param": "thickness", "value": 20, "sigma": 2, "source": "survey"}
+{"id": "o-a-033", "kind": "dimension", "target": "b-main/inner_battens", "param": "thickness", "value": 24, "sigma": 2, "source": "survey"}
+{"id": "o-a-034", "kind": "dimension", "target": "b-main/inner_battens", "param": "width", "value": 48, "sigma": 2, "source": "survey"}
+{"id": "o-a-035", "kind": "dimension", "target": "b-main/inner_battens", "param": "spacing", "value": 500, "sigma": 10, "source": "survey"}
+{"id": "o-a-036", "kind": "dimension", "target": "b-main/counter_battens", "param": "thickness", "value": 30, "sigma": 2, "source": "survey"}
+{"id": "o-a-037", "kind": "dimension", "target": "b-main/counter_battens", "param": "width", "value": 50, "sigma": 2, "source": "survey"}
+{"id": "o-a-038", "kind": "dimension", "target": "b-main/battens", "param": "thickness", "value": 30, "sigma": 2, "source": "survey"}
+{"id": "o-a-039", "kind": "dimension", "target": "b-main/battens", "param": "width", "value": 50, "sigma": 2, "source": "survey"}
+{"id": "o-a-040", "kind": "dimension", "target": "b-main/battens", "param": "spacing", "value": 340, "sigma": 5, "source": "survey"}
+{"id": "o-a-041", "kind": "dimension", "target": "b-main/tiles", "param": "thickness", "value": 40, "sigma": 10, "source": "statement"}
+{"id": "o-a-042", "kind": "dimension", "target": "b-wing/counter_battens", "param": "thickness", "value": 30, "sigma": 10, "source": "assumption"}
+{"id": "o-a-043", "kind": "dimension", "target": "b-wing/battens", "param": "thickness", "value": 30, "sigma": 10, "source": "assumption"}
+{"id": "o-a-044", "kind": "dimension", "target": "bldg-main", "param": "north", "value": 90, "sigma": 2, "source": "plan"}
+{"id": "o-a-045", "kind": "dimension", "target": "bldg-main", "param": "latitude", "value": 50, "sigma": 0.1, "source": "survey"}
+{"id": "o-a-046", "kind": "dimension", "target": "bldg-main", "param": "ground", "value": -100, "sigma": 5, "source": "survey"}
+{"id": "o-a-047", "kind": "dimension", "target": "r-main", "param": "height", "value": 2500, "sigma": 20, "source": "plan"}
+{"id": "o-a-048", "kind": "dimension", "target": "r-wing", "param": "height", "value": 2500, "sigma": 20, "source": "plan"}
+{"id": "o-a-049", "kind": "dimension", "target": "r-garage", "param": "height", "value": 2500, "sigma": 20, "source": "plan"}
+{"id": "o-a-050", "kind": "coordinate", "at": "p-roof-1", "value": [-500, -500, 2800], "sigma": 30, "source": "plan"}
+{"id": "o-a-051", "kind": "coordinate", "at": "p-roof-2", "value": [12100, -500, 2800], "sigma": 30, "source": "plan"}
+{"id": "o-a-052", "kind": "coordinate", "at": "p-roof-3", "value": [12100, 4000, 6575.9], "sigma": 30, "source": "plan"}
+{"id": "o-a-053", "kind": "coordinate", "at": "p-roof-4", "value": [-500, 4000, 6575.9], "sigma": 30, "source": "plan"}
+{"id": "o-a-054", "kind": "coordinate", "at": "p-roof-5", "value": [12100, 8500, 2800], "sigma": 30, "source": "plan"}
+{"id": "o-a-055", "kind": "coordinate", "at": "p-roof-6", "value": [-500, 8500, 2800], "sigma": 30, "source": "plan"}
+{"id": "o-a-056", "kind": "coordinate", "at": "p-roof-7", "value": [12250, 9000, 2800], "sigma": 30, "source": "plan"}
+{"id": "o-a-057", "kind": "coordinate", "at": "p-roof-8", "value": [12250, -4000, 2800], "sigma": 30, "source": "plan"}
+{"id": "o-a-058", "kind": "coordinate", "at": "p-roof-9", "value": [15750, -4000, 5736.8], "sigma": 30, "source": "plan"}
+{"id": "o-a-059", "kind": "coordinate", "at": "p-roof-10", "value": [15750, 9000, 5736.8], "sigma": 30, "source": "plan"}
+{"id": "o-a-060", "kind": "coordinate", "at": "p-roof-11", "value": [19250, -4000, 2800], "sigma": 30, "source": "plan"}
+{"id": "o-a-061", "kind": "coordinate", "at": "p-roof-12", "value": [19250, 9000, 2800], "sigma": 30, "source": "plan"}
+{"id": "o-a-062", "kind": "coordinate", "at": "p-roof-13", "value": [2800, 1287.630388891315, 4300], "sigma": 30, "source": "plan"}
+{"id": "o-a-063", "kind": "coordinate", "at": "p-roof-14", "value": [2800, -800, 4300], "sigma": 30, "source": "plan"}
+{"id": "o-a-064", "kind": "coordinate", "at": "p-roof-15", "value": [5000, -800, 6475.9], "sigma": 30, "source": "plan"}
+{"id": "o-a-065", "kind": "coordinate", "at": "p-roof-16", "value": [5000, 3880.8246407405795, 6475.9], "sigma": 30, "source": "plan"}
+{"id": "o-a-066", "kind": "coordinate", "at": "p-roof-17", "value": [7200, -800, 4300], "sigma": 30, "source": "plan"}
+{"id": "o-a-067", "kind": "coordinate", "at": "p-roof-18", "value": [7200, 1287.630388891315, 4300], "sigma": 30, "source": "plan"}
+{"id": "o-a-068", "kind": "coordinate", "at": "p-roof-19", "value": [18400, 0, 4550], "sigma": 30, "source": "plan"}
+{"id": "o-a-069", "kind": "coordinate", "at": "p-roof-20", "value": [18400, 4200, 4550], "sigma": 30, "source": "plan"}
+{"id": "o-a-070", "kind": "coordinate", "at": "p-roof-21", "value": [16330.203698144185, 4200, 5250], "sigma": 30, "source": "plan"}
+{"id": "o-a-071", "kind": "coordinate", "at": "p-roof-22", "value": [16330.203698144185, 0, 5250], "sigma": 30, "source": "plan"}
+{"id": "o-a-072", "kind": "coordinate", "at": "p-roof-23", "value": [-7000, 0, 2700], "sigma": 30, "source": "plan"}
+{"id": "o-a-073", "kind": "coordinate", "at": "p-roof-24", "value": [-600, 0, 2700], "sigma": 30, "source": "plan"}
+{"id": "o-a-074", "kind": "coordinate", "at": "p-roof-25", "value": [-600, 6000, 2700], "sigma": 30, "source": "plan"}
+{"id": "o-a-075", "kind": "coordinate", "at": "p-roof-26", "value": [-7000, 6000, 2700], "sigma": 30, "source": "plan"}
+{"id": "o-a-076", "kind": "coordinate", "at": "p-rafter-1", "value": [-160, -500, 2434.5], "sigma": 10, "source": "survey"}
+{"id": "o-a-077", "kind": "coordinate", "at": "p-rafter-2", "value": [-160, 4000, 6210.4], "sigma": 10, "source": "survey"}
+{"id": "o-a-078", "kind": "coordinate", "at": "p-rafter-3", "value": [2300, -500, 2434.5], "sigma": 10, "source": "survey"}
+{"id": "o-a-079", "kind": "coordinate", "at": "p-rafter-4", "value": [7700, -500, 2434.5], "sigma": 10, "source": "survey"}
+{"id": "o-a-080", "kind": "coordinate", "at": "p-rafter-5", "value": [7700, 4000, 6210.4], "sigma": 10, "source": "survey"}
+{"id": "o-a-081", "kind": "coordinate", "at": "p-rafter-6", "value": [11800, -500, 2434.5], "sigma": 10, "source": "survey"}
+{"id": "o-a-082", "kind": "dimension", "target": "e-rafters-left", "param": "width", "value": 80, "sigma": 2, "source": "survey"}
+{"id": "o-a-083", "kind": "dimension", "target": "e-rafters-left", "param": "height", "value": 180, "sigma": 2, "source": "survey"}
+{"id": "o-a-084", "kind": "dimension", "target": "e-rafters-left", "param": "spacing", "value": 820, "sigma": 10, "source": "survey"}
+{"id": "o-a-085", "kind": "dimension", "target": "e-rafters-right", "param": "width", "value": 80, "sigma": 2, "source": "survey"}
+{"id": "o-a-086", "kind": "dimension", "target": "e-rafters-right", "param": "height", "value": 180, "sigma": 2, "source": "survey"}
+{"id": "o-a-087", "kind": "dimension", "target": "e-rafters-right", "param": "spacing", "value": 820, "sigma": 10, "source": "survey"}
