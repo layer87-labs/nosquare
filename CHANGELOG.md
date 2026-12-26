@@ -6,6 +6,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ### Features
 
+- AI clients: "go back to yesterday's version" works in the chat. You first see what would change, then the earlier state is stored as a new version. Nothing is lost, and you can go forward again. (#229)
 - AI clients: a row of `add_observations` with `replaces: current` takes the place of all values that count today for the same thing. The answer lists them. Before, the id of every old value had to be looked up. (#223)
 - AI clients: the answer to a new value names the values that count beside it, and what the model makes of all of them. A size that changes with it is in `difference` now. (#223)
 - AI clients: an estimate that would take the place of a measured value is stored only after you agree. (#223)

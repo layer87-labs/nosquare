@@ -54,7 +54,7 @@ Nosquare then asks you to sign in, and shows a page on which you choose:
 
 **It writes**, if you allow it: measurements, rooms, walls, openings, furniture, installations, plans, what is known about heat, distribution boards, lines that were found, and the to-do list. New measurements and new entries are stored at once, also a measurement that replaces an earlier one. If a value is far from what was expected, the AI has to ask first. For every other change of something that is there, it first gets a preview to show to you, and it is stored in a second step.
 
-**It cannot** delete a building or a version, invite or remove people, or share a building. Every change is a version of its own, with the name of the program, and in the browser you can go back to every version that is still kept. Up to 500 are.
+**It cannot** delete a building or a version, invite or remove people, or share a building. Every change is a version of its own, with the name of the program, and you can go back to every version that is still kept, in the browser or by asking the AI, which first shows you what that changes. Up to 500 are.
 
 **Photos and plans** go to your AI, never to Nosquare. Only the rooms and dimensions that the AI reads from them get into the building. Leave out names and addresses.
 

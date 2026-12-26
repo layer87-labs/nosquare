@@ -977,7 +977,7 @@ func same(a, b *canon.Node) bool {
 
 // ReadArgs name a part of the model.
 type ReadArgs struct {
-	Part   string `json:"part" jsonschema:"overview: storeys, rooms, systems, things, the plot with the places of its points (id=plot for the plot alone); storey: every object of one storey; object: one object with its geometry and observations, on the plot also area, slope, heights and why something is not known; observations: the rows, latest first, those that no longer count with superseded_by or outdated_by; shutters: all windows with their shutters, measures and what is missing; roof: what a simple roof needs, and the one that is there, with id the storey whose outline it covers when covers asks for it; roof_layers: what a roof is made of, with id one of several roofs, or roof/side for a side that is built differently; floor_layers: what a floor or ceiling is made of, with id <room>/floor or <room>/ceiling, without id a list; and for editing: objects: the templates of free objects, with id the source of one; properties: the known properties; schema: the format of a kind of object; types: registered types; guide: how a survey is done"`
+	Part   string `json:"part" jsonschema:"overview: storeys, rooms, systems, things, the plot with the places of its points (id=plot for the plot alone); storey: every object of one storey; object: one object with its geometry and observations, on the plot also area, slope, heights and why something is not known; observations: the rows, latest first, those that no longer count with superseded_by or outdated_by; shutters: all windows with their shutters, measures and what is missing; roof: what a simple roof needs, and the one that is there, with id the storey whose outline it covers when covers asks for it; roof_layers: what a roof is made of, with id one of several roofs, or roof/side for a side that is built differently; floor_layers: what a floor or ceiling is made of, with id <room>/floor or <room>/ceiling, without id a list; versions: the earlier states of the building with their ids, latest first; and for editing: objects: the templates of free objects, with id the source of one; properties: the known properties; schema: the format of a kind of object; types: registered types; guide: how a survey is done"`
 	ID     string `json:"id,omitempty" jsonschema:"overview: plot, or nothing; storey and object: its id; observations: only those about this object; schema: a kind such as opening, or observation; types: a category such as element or opening; guide: a chapter"`
 	Offset int    `json:"offset,omitempty" jsonschema:"continue at next_offset of the last answer"`
 }
@@ -1310,8 +1310,11 @@ func Reference(args ReadArgs) (answer any, known bool, err error) {
 	return nil, false, nil
 }
 
-// partsOfBuilding are the parts that read answers.
-var partsOfBuilding = []string{"overview", "storey", "object", "observations", "shutters", "roof", "roof_layers", "floor_layers", "objects"}
+// PartVersions is the part of a building that only the database knows, so read does not answer it.
+const PartVersions = "versions"
+
+// partsOfBuilding are the parts that read answers, and PartVersions.
+var partsOfBuilding = []string{"overview", "storey", "object", "observations", "shutters", "roof", "roof_layers", "floor_layers", "objects", PartVersions}
 
 func noPart(name string) error {
 	return fault.New(fault.Usage, "part", "there is no part %q; the parts are %s", name, strings.Join(slices.Concat(partsOfBuilding, []string{"properties", "schema", "types", "guide"}), ", "))

@@ -35,6 +35,7 @@ const (
 	ToolNext      = "next"
 	ToolRead      = "read"
 	ToolCompare   = "compare"
+	ToolRestore   = "restore" // puts Newer in place of the present state
 	ToolAdd       = "add"
 	ToolImport    = "import"
 	ToolEdit      = "edit"
@@ -85,7 +86,7 @@ type Tool struct {
 	Via      string // ToolEntry: which way it came: browser or ai
 	// Confirmed takes values far from what was expected, and changes entries of the to-do list.
 	Confirmed bool
-	Newer     map[string][]byte // ToolCompare: the state to compare with
+	Newer     map[string][]byte // ToolCompare: the state to compare with; ToolRestore: the one to go back to
 	Sheets    map[string][]byte // ToolImport, ToolReturned: records of sheets by id, as ToolSheet has made them, gzip
 	PDF       []byte            // ToolReturned: the filled sheet
 	Evidence  string            // ToolImport: hash of the file the values come from; default: of the arguments
@@ -167,6 +168,8 @@ func (j *job) use(ctx context.Context, now *state) (*Result, error) {
 		return j.importSheet(ctx, now)
 	case ToolEdit:
 		return j.edit(ctx, now)
+	case ToolRestore:
+		return j.changed(ctx, now, j.Input.Tool.Newer, Change{NeedsConfirm: !j.Input.Tool.Confirmed})
 	case ToolPlanning:
 		return j.planning(ctx, now)
 	case ToolRadio, ToolRadioPage:
