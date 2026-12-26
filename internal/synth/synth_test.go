@@ -213,3 +213,45 @@ func TestSummaryCountsLiteralHouses(t *testing.T) {
 		t.Errorf("%+v", *m)
 	}
 }
+
+// The datum is an outside corner, of which only the plan tells the place. Measuring the outer walls as well must not make
+// rooms unknown that are known without that.
+func TestOuterWallsMeasuredAsWellLeaveTheRoomsKnown(t *testing.T) {
+	known, all := 0, 0
+	for seed := uint64(1); seed <= 12; seed++ {
+		h := NewHouse(seed, 0, false)
+		b, err := h.Building(t.Context(), NewHouse(seed, 0, true))
+		if err != nil {
+			t.Fatal(err)
+		}
+		b.Info.Datum.Point, b.Info.Datum.XAxisTo = "p-"+h.outline[0], "p-"+h.outline[1]
+		for _, o := range b.Observations {
+			if o.Kind == observation.Coordinate {
+				o.Sigma = 200
+			}
+		}
+		rooms := func(p Profile) map[string]bool {
+			r, err := geometry.Derive(t.Context(), observed(b, h.take(p)), geometry.Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			result := map[string]bool{}
+			for _, x := range r.Geometry.Rooms {
+				result[x.ID] = x.Area.Determined
+			}
+			return result
+		}
+		inside, more := rooms(Profile{Placed: "all", Diagonals: "all"}), rooms(Profile{Placed: "all", Diagonals: "all", Outside: true})
+		for id, before := range inside {
+			all++
+			if more[id] {
+				known++
+			} else if before {
+				t.Errorf("house %d: %s is known only as long as the outer walls are not measured", seed, id)
+			}
+		}
+	}
+	if known < 61 { // as many as 0.14 knew
+		t.Errorf("%d of %d rooms known", known, all)
+	}
+}

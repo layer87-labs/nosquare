@@ -1,0 +1,57 @@
+storey: {id: "s-ground", outline: ["p-x1", "p-x2", "p-x3", "p-x4"]}
+points:
+  - {id: "p-x1", kind: "outline"}
+  - {id: "p-x2", kind: "outline"}
+  - {id: "p-x3", kind: "outline"}
+  - {id: "p-x4", kind: "outline"}
+  - {id: "p-a1", kind: "corner"}
+  - {id: "p-a2", kind: "corner"}
+  - {id: "p-a3", kind: "corner"}
+  - {id: "p-a4", kind: "corner"}
+  - {id: "p-b1", kind: "corner"}
+  - {id: "p-b2", kind: "corner"}
+  - {id: "p-b3", kind: "corner"}
+  - {id: "p-b4", kind: "corner"}
+  - {id: "p-win-j1", kind: "opening_edge", on: ["p-a1", "p-a2"]}
+  - {id: "p-win-j2", kind: "opening_edge", on: ["p-a1", "p-a2"]}
+  - {id: "p-door-a1", kind: "opening_edge", on: ["p-a2", "p-a3"]}
+  - {id: "p-door-a2", kind: "opening_edge", on: ["p-a2", "p-a3"]}
+  - {id: "p-door-b1", kind: "opening_edge", on: ["p-b4", "p-b1"]}
+  - {id: "p-door-b2", kind: "opening_edge", on: ["p-b4", "p-b1"]}
+rooms:
+  - id: "r-a"
+    name: "A"
+    type: "core:room"
+    lod: 1
+    boundary: ["p-a1", "p-win-j1", "p-win-j2", "p-a2", "p-door-a1", "p-door-a2", "p-a3", "p-a4"]
+    floor: {surface: "level"}
+    ceiling: {surface: "level"}
+  - id: "r-b"
+    name: "B"
+    type: "core:room"
+    lod: 1
+    boundary: ["p-b1", "p-b2", "p-b3", "p-b4", "p-door-b1", "p-door-b2"]
+    floor: {surface: "level"}
+    ceiling: {surface: "level"}
+walls:
+  - id: "w-west"
+    type: "core:wall"
+    faces:
+      - {room: "r-a", edge: ["p-a4", "p-a1"]}
+      - {outline: "s-ground", edge: ["p-x4", "p-x1"]}
+    top: "storey"
+  - id: "w-south-a"
+    type: "core:wall"
+    faces:
+      - {room: "r-a", edge: ["p-a1", "p-a2"]}
+      - {outline: "s-ground", edge: ["p-x1", "p-x2"]}
+    top: "storey"
+  - id: "w-between"
+    type: "core:wall"
+    faces:
+      - {room: "r-a", edge: ["p-a2", "p-a3"]}
+      - {room: "r-b", edge: ["p-b4", "p-b1"]}
+    top: "storey"
+openings:
+  - {id: "op-window", type: "core:window", host: "w-south-a", jambs: {inside: ["p-win-j1", "p-win-j2"]}, reference: "finished"}
+  - {id: "op-door", type: "core:door", host: "w-between", jambs: {inside: ["p-door-a1", "p-door-a2"], outside: ["p-door-b2", "p-door-b1"]}, reference: "finished"}

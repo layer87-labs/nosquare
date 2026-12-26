@@ -615,3 +615,136 @@ func TestThePipesOfTheExampleRunStraightToTheirDevices(t *testing.T) {
 		t.Errorf("only %d pipes", seen)
 	}
 }
+
+// A room whose sides and one diagonal are measured is known. Rough places for its corners change nothing about that.
+func TestRoughPlacesOfTheCornersLeaveAMeasuredRoomKnown(t *testing.T) {
+	for _, source := range []string{"assumption", "plan"} {
+		h := houses.Open(t, filepath.Join("testdata", "surveyed-room"))
+		for p, at := range map[string][]float64{"p-a1": {0, 0}, "p-a2": {4000, 0}, "p-a3": {4000, 3000}, "p-a4": {0, 3000}} {
+			h.Add(houses.Row{"kind": "coordinate", "at": p, "value": at, "sigma": 300, "source": source})
+		}
+		_, r := h.Derive()
+		if a := room(t, r.Geometry, "r-a"); !a.Determined || !a.Area.Determined || len(r.Report.UndeterminedPoints) > 0 {
+			t.Errorf("%s: room known %t, area known %t, points missing %v", source, a.Determined, a.Area.Determined, r.Report.UndeterminedPoints)
+		}
+	}
+}
+
+// Each of the two parts has its place, but nobody knows how far one is from the other: what joins them is not known.
+func TestWhatJoinsTwoPartsIsKnownOnlyWhenTheyAreTied(t *testing.T) {
+	const file = "observations/a.jsonl"
+	inside := []string{"r-a", "op-window", "slab-a", "n-a1", "n-a2", "g-within", "r-b", "slab-b", "n-b1"}
+	joining := []string{"w-west", "w-south-a", "w-between", "op-door", "g-across"}
+	for _, test := range []struct {
+		name   string
+		change func(h *houses.House)
+		known  []string
+	}{
+		{"the room lies only roughly in the plan", func(*houses.House) {}, inside},
+		{"the plan knows all of it well", func(h *houses.House) { h.Edit(file, `"sigma": 300`, `"sigma": 50`) }, slices.Concat(inside, joining)},
+		{"measurements tie the rooms", func(h *houses.House) {
+			h.Add(distance("p-a2", "p-b1", 150), distance("p-a3", "p-b4", 150), distance("p-a2", "p-b4", 4002.8))
+		}, slices.Concat(inside, joining)},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			h := houses.TwoParts(t)
+			test.change(h)
+			_, r := h.Derive()
+			g, got := r.Geometry, map[string]bool{}
+			for _, x := range g.Rooms {
+				got[x.ID] = x.Determined
+				if x.Area.Determined != x.Determined {
+					t.Errorf("%s and its area: %v, %v", x.ID, x.Determined, x.Area.Determined)
+				}
+			}
+			for _, x := range g.Walls {
+				got[x.ID] = x.Determined
+				if x.Thickness.Determined != x.Determined {
+					t.Errorf("%s and its thickness: %v, %v", x.ID, x.Determined, x.Thickness.Determined)
+				}
+			}
+			for _, x := range g.Openings {
+				got[x.ID] = x.Determined
+			}
+			for _, x := range g.Slabs {
+				got[x.ID] = x.Determined
+			}
+			for _, s := range g.Systems {
+				for _, x := range s.Nodes {
+					got[x.ID] = x.Determined
+				}
+				for _, x := range s.Segments {
+					got[x.ID] = x.Determined
+				}
+			}
+			for _, id := range slices.Concat(inside, joining) {
+				if want := slices.Contains(test.known, id); got[id] != want {
+					t.Errorf("%s determined: %v, want %v", id, got[id], want)
+				}
+			}
+			if len(r.Report.UndeterminedPoints) > 0 {
+				t.Errorf("points without a place: %v", r.Report.UndeterminedPoints)
+			}
+		})
+	}
+}
+
+// A door that only the plan places, in a room that is measured but lies only roughly in that plan: the room needs a
+// value that ties the door to its corners, and says so.
+func TestDoorKnownOnlyInThePlanIsAskedFor(t *testing.T) {
+	const file = "observations/a.jsonl"
+	h := houses.TwoParts(t)
+	h.DropLines(file, `"p-door-a1"`)
+	for p, y := range map[string]float64{"p-door-a1": 1000, "p-door-a2": 1900} {
+		h.Add(houses.Row{"kind": "coordinate", "at": p, "value": []float64{5000, y}, "sigma": 50, "source": "assumption"})
+	}
+	b, r := h.Derive()
+	a := room(t, r.Geometry, "r-a")
+	if a.Determined || !a.Area.Determined || a.Measured == nil || !slices.Contains(a.Measured.Missing, "openings") {
+		t.Errorf("room known %v, area known %v, measured %+v", a.Determined, a.Area.Determined, a.Measured)
+	}
+	missing, err := geometry.Undetermined(t.Context(), b, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"p-door-a1", "p-door-a2"} {
+		if !missing[p] {
+			t.Errorf("%s is not asked for: %v", p, missing)
+		}
+	}
+	if missing["p-a1"] || missing["p-win-j1"] {
+		t.Errorf("asked for although it is measured: %v", missing)
+	}
+}
+
+// A yard measured from the outside corners is as near to them as it was measured, not to a room that nothing ties to them.
+func TestGardenIsTiedToThePartItWasMeasuredFrom(t *testing.T) {
+	for _, test := range []struct {
+		name, from [2]string
+		corner     string
+		known      bool
+	}{
+		{[2]string{"measured outside", "the yard ends at an outside corner"}, [2]string{"p-x1", "p-x2"}, "p-x1", true},
+		{[2]string{"measured outside", "the yard ends at the room"}, [2]string{"p-x1", "p-x2"}, "p-a1", false},
+		{[2]string{"measured from the room", "the yard ends at the room"}, [2]string{"p-a1", "p-a2"}, "p-a1", true},
+	} {
+		h := houses.TwoParts(t)
+		plot := `plot: {id: "plot-1", name: "Plot"}
+points:
+  - {id: "p-s1", kind: "site"}
+  - {id: "p-s2", kind: "site"}
+elements:
+  - {id: "e-yard", type: "core:paving", outline: ["p-s1", "p-s2", "` + test.corner + `"]}
+`
+		if err := h.Write(t.Context(), "model/plot.yaml", []byte(plot)); err != nil {
+			t.Fatal(err)
+		}
+		for p, along := range map[string]float64{"p-s1": 0, "p-s2": 3000} {
+			h.Add(houses.Row{"kind": "offset", "at": p, "chord": test.from[:], "along": along, "value": -4000, "sigma": 20})
+		}
+		_, r := h.Derive()
+		if got := r.Geometry.Site.Areas[0].Determined; got != test.known {
+			t.Errorf("%s, %s: determined %v", test.name[0], test.name[1], got)
+		}
+	}
+}

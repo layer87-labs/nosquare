@@ -1,0 +1,37 @@
+{"id": "o-a-001", "kind": "distance", "from": "p-a1", "to": "p-a2", "value": 5000, "sigma": 10, "source": "survey"}
+{"id": "o-a-002", "kind": "distance", "from": "p-a2", "to": "p-a3", "value": 4000, "sigma": 10, "source": "survey"}
+{"id": "o-a-003", "kind": "distance", "from": "p-a3", "to": "p-a4", "value": 5000, "sigma": 10, "source": "survey"}
+{"id": "o-a-004", "kind": "distance", "from": "p-a4", "to": "p-a1", "value": 4000, "sigma": 10, "source": "survey"}
+{"id": "o-a-005", "kind": "distance", "from": "p-a1", "to": "p-a3", "value": 6403, "sigma": 10, "source": "survey"}
+{"id": "o-a-006", "kind": "distance", "from": "p-a2", "to": "p-a4", "value": 6403, "sigma": 10, "source": "survey"}
+{"id": "o-a-007", "kind": "distance", "from": "p-a1", "to": "p-win-j1", "value": 1500, "sigma": 10, "source": "survey"}
+{"id": "o-a-008", "kind": "distance", "from": "p-win-j1", "to": "p-win-j2", "value": 1200, "sigma": 10, "source": "survey"}
+{"id": "o-a-009", "kind": "distance", "from": "p-a2", "to": "p-door-a1", "value": 1000, "sigma": 10, "source": "survey"}
+{"id": "o-a-010", "kind": "distance", "from": "p-door-a1", "to": "p-door-a2", "value": 900, "sigma": 10, "source": "survey"}
+{"id": "o-a-011", "kind": "coordinate", "at": "p-a1", "value": [0, 0], "sigma": 300, "source": "assumption"}
+{"id": "o-a-012", "kind": "coordinate", "at": "p-a2", "value": [5000, 0], "sigma": 300, "source": "assumption"}
+{"id": "o-a-013", "kind": "coordinate", "at": "p-a3", "value": [5000, 4000], "sigma": 300, "source": "assumption"}
+{"id": "o-a-014", "kind": "coordinate", "at": "p-a4", "value": [0, 4000], "sigma": 300, "source": "assumption"}
+{"id": "o-a-015", "kind": "coordinate", "at": "p-b1", "value": [5150, 0], "sigma": 50, "source": "assumption"}
+{"id": "o-a-016", "kind": "coordinate", "at": "p-b2", "value": [8150, 0], "sigma": 50, "source": "assumption"}
+{"id": "o-a-017", "kind": "coordinate", "at": "p-b3", "value": [8150, 4000], "sigma": 50, "source": "assumption"}
+{"id": "o-a-018", "kind": "coordinate", "at": "p-b4", "value": [5150, 4000], "sigma": 50, "source": "assumption"}
+{"id": "o-a-019", "kind": "coordinate", "at": "p-x1", "value": [-360, -360], "sigma": 50, "source": "assumption"}
+{"id": "o-a-020", "kind": "coordinate", "at": "p-x2", "value": [8510, -360], "sigma": 50, "source": "assumption"}
+{"id": "o-a-021", "kind": "coordinate", "at": "p-x3", "value": [8510, 4360], "sigma": 50, "source": "assumption"}
+{"id": "o-a-022", "kind": "coordinate", "at": "p-x4", "value": [-360, 4360], "sigma": 50, "source": "assumption"}
+{"id": "o-a-023", "kind": "coordinate", "at": "p-door-b2", "value": [5150, 1000], "sigma": 50, "source": "assumption"}
+{"id": "o-a-024", "kind": "coordinate", "at": "p-door-b1", "value": [5150, 1900], "sigma": 50, "source": "assumption"}
+{"id": "o-a-025", "kind": "clear_height", "at": "p-a1", "value": 2500, "sigma": 100, "source": "assumption"}
+{"id": "o-a-026", "kind": "constraint", "relation": "level", "target": {"room": "r-a", "surface": "floor"}, "to": "s-ground", "sigma": 10, "source": "assumption"}
+{"id": "o-a-027", "kind": "constraint", "relation": "level", "target": {"room": "r-a", "surface": "ceiling"}, "sigma": 10, "source": "assumption"}
+{"id": "o-a-028", "kind": "clear_height", "at": "p-b1", "value": 2500, "sigma": 100, "source": "assumption"}
+{"id": "o-a-029", "kind": "constraint", "relation": "level", "target": {"room": "r-b", "surface": "floor"}, "to": "s-ground", "sigma": 10, "source": "assumption"}
+{"id": "o-a-030", "kind": "constraint", "relation": "level", "target": {"room": "r-b", "surface": "ceiling"}, "sigma": 10, "source": "assumption"}
+{"id": "o-a-031", "kind": "dimension", "target": "op-window", "param": "sill_height", "value": 900, "sigma": 50, "source": "assumption"}
+{"id": "o-a-032", "kind": "dimension", "target": "op-window", "param": "height", "value": 1200, "sigma": 50, "source": "assumption"}
+{"id": "o-a-033", "kind": "dimension", "target": "op-door", "param": "sill_height", "value": 0, "sigma": 50, "source": "assumption"}
+{"id": "o-a-034", "kind": "dimension", "target": "op-door", "param": "height", "value": 2010, "sigma": 50, "source": "assumption"}
+{"id": "o-a-035", "kind": "position", "target": "n-a1", "along": 500, "height": 300, "depth": 0, "sigma": 50, "source": "assumption"}
+{"id": "o-a-036", "kind": "position", "target": "n-a2", "along": 500, "height": 300, "depth": 0, "sigma": 50, "source": "assumption"}
+{"id": "o-a-037", "kind": "position", "target": "n-b1", "along": 500, "height": 300, "depth": 0, "sigma": 50, "source": "assumption"}

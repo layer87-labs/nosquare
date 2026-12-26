@@ -655,7 +655,7 @@ func (w *work) placeOutside(id string, p *building.Placement) *position {
 	}
 	sin, cos := math.Sincos(p.Turn * math.Pi / 180)
 	result := &position{
-		u: Point2{cos, sin}, sigma: r1(w.sigma(point)), provenance: w.weakest(point), determined: w.determined(point),
+		u: Point2{cos, sin}, sigma: r1(w.sigma(point)), provenance: w.weakest(point), determined: w.determined(point), on: []string{point},
 		ground: w.groundAt(point, w.b.Node(id).State, id),
 	}
 	result.n = plane.Left(result.u)

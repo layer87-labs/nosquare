@@ -75,6 +75,9 @@ func (w *work) opening(s *building.Storey, shape *wallShape, o *building.Opening
 		result.Height.Value = pointer(r1((head[0] + head[1]) / 2))
 	}
 	result.Determined = measured != nil && w.determined(pair...)
+	if len(o.Jambs.Outside) == 2 && result.Determined && !w.inPlan(pair...) {
+		result.Determined = w.together(slices.Concat(pair, o.Jambs.Outside)...)
+	}
 
 	u := plane.Unit(inside[1], inside[0])
 	sigma := w.plan.Propagate(pair, [][2]float64{u, {-u[0], -u[1]}})

@@ -68,7 +68,8 @@ func (s Robust) Solve(ctx context.Context, problem *Problem) (*Solution, error) 
 	}
 	start := n.start(equations, nil)
 	solution := NewSolution()
-	for _, c := range n.components(equations, start.has) {
+	components := n.components(equations, start.has)
+	for _, c := range components {
 		if len(c.points) > limit {
 			return nil, fault.New(fault.Limit, n.names[c.points[0]], "%d connected points, the limit is %d", len(c.points), limit)
 		}
@@ -80,8 +81,12 @@ func (s Robust) Solve(ctx context.Context, problem *Problem) (*Solution, error) 
 			return nil, fault.Wrap(fault.Geometry, n.names[c.points[0]], err)
 		}
 	}
+	fixed := surveyedPlaces(problem)
+	if err := n.determine(ctx, components, framed, fixed, solution); err != nil {
+		return nil, err
+	}
 	if framed {
-		solution.moveToDatum(problem.Origin, problem.XAxis, surveyedPlaces(problem))
+		solution.moveToDatum(problem.Origin, problem.XAxis, fixed)
 	}
 	order := make(map[string]int, len(problem.Equations))
 	for i, e := range problem.Equations {
@@ -302,7 +307,13 @@ type component struct {
 	hearsay float64 // plan values and defaults hold the shape together but accuse no measurement
 
 	drawnAlone bool
+
+	result   *fit
+	observed *factor // what holds it without the defaults
 }
+
+// observes tells which rows are no default.
+func (c *component) observes(row int) bool { return c.equations[c.system.owner[row]].Source != Default }
 
 func (c *component) solve(ctx context.Context, start places, solution *Solution) error {
 	c.first = start
@@ -357,17 +368,16 @@ func (c *component) store(ctx context.Context, f *fit, conflicts []Conflict, sol
 	if err := f.check(ctx); err != nil {
 		return err
 	}
-	observed, err := f.varianceOf(ctx, func(k int) bool { return c.equations[f.owner[k]].Source != Default })
-	if err != nil {
+	var err error
+	if c.observed, err = f.only(freeSigma, c.observes); err != nil {
 		return err
 	}
+	// without what is no longer needed: it is kept until all parts are solved
+	c.result = &fit{system: f.system, sigma: f.sigma, x: f.x, rows: f.rows}
 	names := make([]string, len(c.points))
 	for i, p := range c.points {
 		names[i] = c.names[p]
 		solution.XY[names[i]] = vector{f.x[2*i], f.x[2*i+1]}
-		if observed[2*i]+observed[2*i+1] < heldTo*heldTo {
-			solution.Determined[names[i]] = true
-		}
 	}
 	covariance := f.covariance
 	if !c.drawnAlone {
@@ -689,6 +699,101 @@ func (c *component) residuals(f *fit, conflicts []Conflict, solution *Solution) 
 		}
 		solution.Residuals = append(solution.Residuals, result)
 	}
+}
+
+// ---- what is determined
+
+// determine tells which points are known well enough without the defaults: in the frame they were solved in, or, where a
+// plan gives that frame, against the datum. How well the place of a whole plan is known says nothing about the shape of
+// what was measured. Only what measurements tie to the origin can be known against it.
+func (n *network) determine(ctx context.Context, components []*component, framed bool, fixed []string, solution *Solution) error {
+	var datum *frame
+	if framed {
+		datum = n.datumFrame(components)
+	}
+	for _, c := range components {
+		// where a point was surveyed nothing is moved: that is the frame of the datum already
+		there := datum == nil || slices.ContainsFunc(c.points, func(p int) bool { return slices.Contains(fixed, n.names[p]) }) && c != datum.component
+		for i, p := range c.points {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			inPlan := enough(c.observed.variance([2][]share{{{i, vector{1, 0}}}, {{i, vector{0, 1}}}}))
+			atDatum := inPlan && there
+			if datum != nil && c == datum.component && datum.tied[p] {
+				atDatum = enough(datum.factor.variance(datum.against(i)))
+			}
+			if !inPlan && !atDatum {
+				continue
+			}
+			solution.Determined[n.names[p]] = true
+			if inPlan != atDatum {
+				solution.oneWay[n.names[p]] = atDatum
+			}
+		}
+	}
+	return nil
+}
+
+func enough(variance float64) bool { return variance < heldTo*heldTo }
+
+// frame is the component with the datum before the result is moved there.
+type frame struct {
+	*component
+	factor *factor
+	tied   map[int]bool // points of the building that measurements join to the origin
+	o, a   int          // origin and axis point
+	zero   vector
+	along  vector // from the origin to the axis point
+	length float64
+}
+
+// datumFrame is nil when nothing is moved to the datum, or when what is measured cannot be computed without help.
+func (n *network) datumFrame(components []*component) *frame {
+	for _, c := range components {
+		o, a := slices.Index(c.points, n.origin), slices.Index(c.points, n.axis)
+		if o < 0 || a < 0 || o == a {
+			continue
+		}
+		observed, err := c.result.only(farSigma, c.observes)
+		if err != nil {
+			return nil
+		}
+		x := c.result.x
+		r := &frame{component: c, factor: observed, tied: map[int]bool{}, o: o, a: a, zero: vector{x[2*o], x[2*o+1]}}
+		r.along = minus(vector{x[2*a], x[2*a+1]}, r.zero)
+		r.length = orOne(size(r.along))
+		var measured []indexed
+		for _, e := range c.equations {
+			if e.Source != Default && e.Kind != Coordinate {
+				measured = append(measured, e)
+			}
+		}
+		for _, g := range n.connected(measured, func(...int) bool { return true }) {
+			if slices.Contains(g.points, n.origin) {
+				for _, p := range g.points {
+					r.tied[p] = true
+				}
+			}
+		}
+		return r
+	}
+	return nil
+}
+
+// against is how the place of a point against the datum follows from its own, the origin and the axis point: for both
+// directions the points that count, with their factors. Turning the result onto the x axis would not change its length.
+func (r *frame) against(p int) [2][]share {
+	away := minus(vector{r.result.x[2*p], r.result.x[2*p+1]}, r.zero)
+	across := vector{-r.along[1] / r.length, r.along[0] / r.length}
+	var result [2][]share
+	for i, lever := range (vector{-away[1] / r.length, away[0] / r.length}) { // the axis point off sideways turns everything
+		turn := vector{across[0] * lever, across[1] * lever}
+		own, origin := vector{}, turn
+		own[i], origin[i] = 1, turn[i]-1
+		result[i] = []share{{p, own}, {r.o, origin}, {r.a, vector{-turn[0], -turn[1]}}}
+	}
+	return result
 }
 
 // ---- the coordinate system

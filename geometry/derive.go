@@ -86,8 +86,9 @@ type work struct {
 	leaning    map[string][]leaningFace
 	undersides []underside // of roofs
 	placed     map[string]*position
-	spans      map[string][]hole // wall -> openings of a storey below that reach into it
-	recesses   map[string]*niche // niches that were placed in a wall
+	on         map[string][]string // points that give a node its place
+	spans      map[string][]hole   // wall -> openings of a storey below that reach into it
+	recesses   map[string]*niche   // niches that were placed in a wall
 	slabCuts   map[string][]plane.Shape
 
 	plot *plot // nil without one
@@ -120,7 +121,7 @@ func Derive(ctx context.Context, b *building.Building, options Options) (result 
 		positions: map[string][]*observation.Observation{}, pointProvenance: map[string]Provenance{},
 		rings: map[string]plane.Ring{}, floors: map[string]*plane.Surface{}, ceilings: map[string]*plane.Surface{},
 		outlines: map[string][]plane.Ring{}, voids: map[string]float64{}, leaning: map[string][]leaningFace{},
-		placed: map[string]*position{}, spans: map[string][]hole{}, recesses: map[string]*niche{}, slabCuts: map[string][]plane.Shape{},
+		placed: map[string]*position{}, on: map[string][]string{}, spans: map[string][]hole{}, recesses: map[string]*niche{}, slabCuts: map[string][]plane.Shape{},
 		objects: map[string]string{}, variants: map[string]int{},
 		out: &Geometry{},
 	}
@@ -182,8 +183,38 @@ func (w *work) known(points ...string) bool {
 	return !slices.ContainsFunc(points, func(p string) bool { _, ok := w.xy[p]; return !ok })
 }
 
+// determined reports whether the places of all these points are known, and where they lie towards each other.
 func (w *work) determined(points ...string) bool {
-	return !slices.ContainsFunc(points, func(p string) bool { return !w.solution(p).Determined[p] })
+	return !slices.ContainsFunc(points, func(p string) bool { return !w.solution(p).Determined[p] }) && w.together(points...)
+}
+
+// together reports whether nothing speaks against joining these points. Some of the house may be known only in the frame
+// of its plan and others only against the datum: each has a place, but nobody knows how far one is from the other.
+func (w *work) together(points ...string) bool {
+	inPlan, atDatum, outside := true, true, false
+	add := func(p string) {
+		if plan, datum := w.plan.Known(p); plan || datum {
+			inPlan, atDatum = inPlan && plan, atDatum && datum
+		}
+	}
+	for _, p := range points {
+		if w.solution(p) == w.plan {
+			add(p)
+		} else {
+			outside = true
+		}
+	}
+	if outside && !inPlan { // the plot is only as near to these as what it was measured from
+		for _, p := range w.plot.from {
+			add(p)
+		}
+	}
+	return inPlan || atDatum
+}
+
+// inPlan reports whether all these points of the house are known in the frame of its plan.
+func (w *work) inPlan(points ...string) bool {
+	return !slices.ContainsFunc(points, func(p string) bool { plan, _ := w.plan.Known(p); return !plan })
 }
 
 func (w *work) at(points []string) plane.Ring {

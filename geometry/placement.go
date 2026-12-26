@@ -18,7 +18,8 @@ type position struct {
 	sigma      float64
 	provenance Provenance
 	determined bool
-	ground     *Ground // outside
+	on         []string // points that give the place
+	ground     *Ground  // outside
 }
 
 // place turns a placement and its position observations into coordinates: along the edge, into the room, up. It
@@ -48,7 +49,7 @@ func (w *work) place(id string, p *building.Placement) *position {
 		points := w.facePoints(room, "", ends)
 		ends = []string{points[0], points[len(points)-1]}
 	}
-	result := &position{room: room, determined: w.determined(ends...)}
+	result := &position{room: room, determined: w.determined(ends...), on: ends}
 	if element != nil {
 		result.element = &element.ID
 	}
