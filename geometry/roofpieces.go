@@ -23,57 +23,98 @@ func (g *Geometry) sideOf(on OnRoof) (*Roof, *RoofPlane) {
 	return nil, nil
 }
 
-// Pieces says of how many planes a side of a roof consists: those that go on in the same slope, seam to seam. No panel
-// crosses a seam, because each plane is laid by itself.
-func (g *Geometry) Pieces(on OnRoof) int {
-	_, start := g.sideOf(on)
-	if start == nil {
-		return 0
+// Pieces says of how many planes the sides of roofs consist: those that go on in the same slope, seam to seam. No panel
+// crosses a seam, because each plane is laid by itself. A side is missing when nobody knows it, or when the building has
+// more planes side by side than are worth comparing for a hint.
+func (g *Geometry) Pieces(sides []OnRoof) map[OnRoof]int {
+	result, _ := g.pieces(sides, 20_000)
+	return result
+}
+
+// pieces also says how many pairs of planes it has compared.
+func (g *Geometry) pieces(sides []OnRoof, most int) (result map[OnRoof]int, compared int) {
+	type piece struct {
+		on        OnRoof
+		at        *RoofPlane
+		glass     bool
+		ring      plane.Ring // all of them the same way round
+		low, high Point2
 	}
-	outline := func(x *RoofPlane) plane.Ring { // all of them the same way round
-		ring := plane.PlanRing(x.Ring)
-		if ring.DoubleArea() < 0 {
-			slices.Reverse(ring)
-		}
-		return ring
-	}
-	top := plane.Fit(start.Ring)
-	var level []plane.Ring // the other planes as high as this one
+	var all []*piece
 	for _, r := range g.Roofs {
-		if r.State == building.Removed || r.Type == RoofWindowType || g.Types[r.Type].Appearance == "glass" {
+		if r.State == building.Removed || r.Type == RoofWindowType {
 			continue
 		}
 		for i := range r.Planes {
-			x := &r.Planes[i]
-			if x != start && !slices.ContainsFunc(x.Ring, func(p Point3) bool { return math.Abs(p[2]-top.Z(p.Plan())) > standsOut }) {
-				level = append(level, outline(x))
+			x := &piece{on: OnRoof{r.ID, r.Planes[i].ID}, at: &r.Planes[i], glass: g.Types[r.Type].Appearance == "glass", ring: plane.PlanRing(r.Planes[i].Ring)}
+			if x.ring.DoubleArea() < 0 {
+				slices.Reverse(x.ring)
 			}
+			x.low, x.high = x.ring.Bounds()
+			all = append(all, x)
 		}
 	}
-	kit := plane.NewKit(context.Background())
-	over := func(a, b plane.Ring) bool { // such as a new roof on the old one
-		return kit.Intersection(plane.Polygon(a), plane.Polygon(b)).Area() > 0.1*plane.Polygon(b).Area()
-	}
-	side := []plane.Ring{outline(start)}
-	for before := 0; len(side) > before; {
-		before = len(side)
-		level = slices.DeleteFunc(level, func(x plane.Ring) bool {
-			if !slices.ContainsFunc(side, func(y plane.Ring) bool { return seam(y, x) }) || slices.ContainsFunc(side, func(y plane.Ring) bool { return over(y, x) }) {
+	near := func(a, b *piece) bool {
+		for k := range 2 {
+			if a.low[k] > b.high[k]+seamApart || b.low[k] > a.high[k]+seamApart {
 				return false
 			}
-			side = append(side, x)
-			return true
-		})
+		}
+		return true
 	}
-	return len(side)
+	kit := plane.NewKit(context.Background())
+	over := func(a, b *piece) bool { // such as a new roof on the old one
+		return kit.Intersection(plane.Polygon(a.ring), plane.Polygon(b.ring)).Area() > 0.1*plane.Polygon(b.ring).Area()
+	}
+	result = map[OnRoof]int{}
+	for _, on := range sides {
+		start := slices.IndexFunc(all, func(x *piece) bool { return x.on == on })
+		if start < 0 || result[on] > 0 {
+			continue
+		}
+		top := plane.Fit(all[start].at.Ring)
+		var rest []*piece // the other planes as high as this one
+		for i, x := range all {
+			if i != start && x.glass == all[start].glass && !slices.ContainsFunc(x.at.Ring, func(p Point3) bool { return math.Abs(p[2]-top.Z(p.Plan())) > standsOut }) {
+				rest = append(rest, x)
+			}
+		}
+		side := []*piece{all[start]}
+		for i := 0; i < len(side); i++ { // it grows as long as there are neighbours
+			rest = slices.DeleteFunc(rest, func(x *piece) bool {
+				if compared > most || !near(side[i], x) {
+					return false
+				}
+				if compared++; !seam(side[i].ring, x.ring) {
+					return false
+				}
+				if !slices.ContainsFunc(side, func(y *piece) bool {
+					if !near(y, x) {
+						return false
+					}
+					compared++
+					return over(y, x)
+				}) {
+					side = append(side, x)
+				}
+				return true
+			})
+		}
+		if compared > most {
+			break
+		}
+		for _, x := range side {
+			result[x.on] = len(side)
+		}
+	}
+	return result, compared
 }
+
+const seamApart = 50.0 // mm in plan between two edges that make a seam
 
 // seam reports whether two outlines that run the same way round lie side by side at an edge.
 func seam(a, b plane.Ring) bool {
-	const (
-		apart = 50.0  // mm between the two edges
-		least = 100.0 // mm that they run along each other
-	)
+	const least = 100.0 // mm that the two edges run along each other
 	for i, p := range a {
 		q := a[(i+1)%len(a)]
 		long := plane.Dist(p, q)
@@ -84,7 +125,7 @@ func seam(a, b plane.Ring) bool {
 		for k, r := range b {
 			// the edge of a neighbour runs the other way
 			far, near := r.Sub(p), b[(k+1)%len(b)].Sub(p)
-			if min(long, far.Dot(u))-max(0, near.Dot(u)) >= least && max(math.Abs(far.Dot(plane.Left(u))), math.Abs(near.Dot(plane.Left(u)))) <= apart {
+			if min(long, far.Dot(u))-max(0, near.Dot(u)) >= least && max(math.Abs(far.Dot(plane.Left(u))), math.Abs(near.Dot(plane.Left(u)))) <= seamApart {
 				return true
 			}
 		}

@@ -156,3 +156,11 @@ func TestTooMuchToFollowIsRefused(t *testing.T) {
 		t.Errorf("only after %v", took)
 	}
 }
+
+func TestALittleShadeIsNotRoundedAway(t *testing.T) {
+	for share, want := range map[float64]float64{0: 0, 0.0001: 0.001, 0.0004: 0.001, 0.0016: 0.002, 1: 1} {
+		if got := round(share); got != want {
+			t.Errorf("%v becomes %v, want %v", share, got, want)
+		}
+	}
+}

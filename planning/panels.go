@@ -759,9 +759,6 @@ func fields(b *building.Building, g *geometry.Geometry, lang string, slopes []Sl
 			for _, panel := range derived.Without {
 				f.Without = append(f.Without, [2]int{panel.Row, panel.Column})
 			}
-			if n := g.Pieces(derived.OnRoof); n > 1 {
-				f.Pieces = n
-			}
 			if p.Places == nil {
 				inRows = append(inRows, x.ID)
 			}
@@ -789,6 +786,18 @@ func fields(b *building.Building, g *geometry.Geometry, lang string, slopes []Sl
 		}
 		f.TooMany = there && !f.Known // where a side is known, only the limit keeps panels away
 		result = append(result, f)
+	}
+	var sides []geometry.OnRoof
+	for _, f := range result {
+		if f.Known {
+			sides = append(sides, geometry.OnRoof{Roof: f.Roof, Plane: f.Plane})
+		}
+	}
+	pieces := g.Pieces(sides)
+	for i := range result {
+		if n := pieces[geometry.OnRoof{Roof: result[i].Roof, Plane: result[i].Plane}]; n > 1 && result[i].Known {
+			result[i].Pieces = n
+		}
 	}
 	for id, closer := range g.CloserEdges(inRows) {
 		i := slices.IndexFunc(result, func(f Field) bool { return f.ID == id })

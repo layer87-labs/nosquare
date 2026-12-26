@@ -32,6 +32,19 @@ elements:
 	}
 }
 
+// Panels that somebody has moved keep their places, whatever the distance to the edges is.
+func TestMovedPanelsGetNoHintAboutTheEdge(t *testing.T) {
+	const solar = "model/elements/solar.yaml"
+	for places, want := range map[string]bool{"": true, ", places: [[1000, 1000]]": false} {
+		files := house(t)
+		files[solar] = []byte(`elements: [{id: "e-solar-1", type: "core:solar_panels", state: "planned", panels: {roof: "e-roof", plane: "south", size: [1134, 1762], upright: true, gap: 20, edge: 460, clearance: 200` + places + `}}]
+`)
+		if f := field(t, files, south); (f.Closer != nil) != want || f.Count == 0 {
+			t.Errorf("places %q: %d panels, %+v", places, f.Count, f.Closer)
+		}
+	}
+}
+
 func TestNamesAndShares(t *testing.T) {
 	var names []string
 	for n := range 12 {

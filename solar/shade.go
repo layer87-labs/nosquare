@@ -141,7 +141,13 @@ func Shade(ctx context.Context, s Scene, spent *Effort) (*Result, error) {
 	return r, nil
 }
 
-func round(share float64) float64 { return math.Round(share*1000) / 1000 }
+// round keeps three places. A little is not nothing: whoever shows it can say that there is some.
+func round(share float64) float64 {
+	if share > 0 && share < 0.001 {
+		return 0.001
+	}
+	return math.Round(share*1000) / 1000
+}
 
 // towards is the direction to the sun.
 func (s Scene) towards(sun Sun) Vector {

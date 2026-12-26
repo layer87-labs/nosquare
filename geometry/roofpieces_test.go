@@ -40,6 +40,12 @@ func (s *lodge) roof(id, kind string, planes ...[]([3]float64)) {
 	s.elements.WriteString("]}\n")
 }
 
+func (s *lodge) gone(id string) {
+	text := s.elements.String()
+	s.elements.Reset()
+	s.elements.WriteString(strings.Replace(text, fmt.Sprintf("{id: %q,", id), fmt.Sprintf("{id: %q, state: \"removed\",", id), 1))
+}
+
 func quad(x0, x1, y0, y1, z float64) [][3]float64 {
 	return [][3]float64{{x0, y0, z}, {x1, y0, z}, {x1, y1, z}, {x0, y1, z}}
 }
@@ -92,6 +98,41 @@ func TestPanelsGoAroundASkylightThatIsLevel(t *testing.T) {
 	}
 }
 
+// Only the part of the glass that is level with the roof is in the way: here it sinks from 10 mm above to 240 below.
+func TestPanelsGoAroundTheLevelPartOfASkylight(t *testing.T) {
+	var s lodge
+	s.roof("e-lodge", "core:roof", quad(0, 12000, 0, 7000, 0))
+	s.roof("e-glass", "core:skylight", [][3]float64{{5000, 2600, 10}, {6200, 2600, 10}, {6200, 5100, -240}, {5000, 5100, -240}})
+	s.panels("e-field", 1100, 1900, 100, "")
+	g := s.derive(t)
+	f := fieldOf(t, g, "e-field")
+	if len(f.KeptFree) != 1 || f.KeptFree[0].ID != "e-glass" {
+		t.Fatalf("they go around %v", f.KeptFree)
+	}
+	low, high := math.Inf(1), math.Inf(-1)
+	for _, p := range f.KeptFree[0].Ring {
+		low, high = min(low, (p[1]+30000)/math.Cos(math.Pi/6)), max(high, (p[1]+30000)/math.Cos(math.Pi/6))
+	}
+	deep := *planeOf(t, g, f).Thickness.Value / math.Cos(math.Pi/6) // straight down, as the glass is given
+	near(t, "where the glass begins", low, 2600, 1)
+	near(t, "where it is below the roof", high, 2600+2500*(10+deep)/250, 2)
+}
+
+// The sides of one glass roof can overlap a little. They are no skylight in each other.
+func TestPanelsOnAGlassRoof(t *testing.T) {
+	var s lodge
+	s.roof("e-lodge", "core:skylight", quad(0, 6005, 0, 7000, 0), quad(6000, 12000, 0, 7000, 0))
+	s.panels("e-field", 1100, 1900, 100, "")
+	g := s.derive(t)
+	if f := fieldOf(t, g, "e-field"); len(f.Panels) != 15 || len(f.KeptFree) != 0 {
+		t.Errorf("%d panels around %v", len(f.Panels), f.KeptFree)
+	}
+	side := geometry.OnRoof{Roof: "e-lodge", Plane: "side-1"}
+	if n := g.Pieces([]geometry.OnRoof{side})[side]; n != 2 {
+		t.Errorf("the side has %d pieces", n)
+	}
+}
+
 func TestASideOfSeveralPieces(t *testing.T) {
 	var s lodge
 	s.roof("e-lodge", "core:roof", quad(0, 3000, 0, 7000, 0), quad(3000, 6000, 0, 7000, 0), quad(6000, 9000, 0, 3000, 0),
@@ -100,13 +141,19 @@ func TestASideOfSeveralPieces(t *testing.T) {
 		quad(9000, 12000, 7000, 9000, 400), quad(13000, 15000, 0, 7000, 0)) // higher, and with a way between
 	s.roof("e-glass", "core:skylight", quad(0, 3000, 7000, 8000, 0))
 	s.roof("e-over", "core:roof", quad(0, 3000, 0, 6000, 5)) // lies on the first one
+	s.roof("e-gone", "core:roof", quad(-3000, 0, 0, 7000, 0))
+	s.gone("e-gone")
 	g := s.derive(t)
+	pieces := func(roof, plane string) int {
+		on := geometry.OnRoof{Roof: roof, Plane: plane}
+		return g.Pieces([]geometry.OnRoof{on})[on]
+	}
 	for plane, want := range map[string]int{"side-1": 5, "side-4": 5, "side-6": 1, "side-7": 1, "side-9": 0} {
-		if n := g.Pieces(geometry.OnRoof{Roof: "e-lodge", Plane: plane}); n != want {
+		if n := pieces("e-lodge", plane); n != want {
 			t.Errorf("%s belongs to a side of %d pieces, want %d", plane, n, want)
 		}
 	}
-	if n := g.Pieces(geometry.OnRoof{Roof: "e-roof", Plane: "south"}); n != 1 {
+	if n := pieces("e-roof", "south"); n != 1 {
 		t.Errorf("the roof of the house has %d pieces on one side", n)
 	}
 }
@@ -119,19 +166,31 @@ func TestASlightlySmallerEdgeWithRoomForMore(t *testing.T) {
 		edge   float64
 		length float64
 		more   string
+		also   func(*lodge)
 		want   geometry.CloserEdge
 	}{
-		{"a third row", 300, length, "", geometry.CloserEdge{Edge: 270, More: 10}},
-		{"the third row is there", 270, length, "", geometry.CloserEdge{}},
-		{"too far away", 400, length, "", geometry.CloserEdge{}},
-		{"less than half", 100, 5740 + 2*40, "", geometry.CloserEdge{}},
-		{"places left out are no gain", 270, length, ", without: [[1500, 1500]]", geometry.CloserEdge{}},
+		{"a third row", 300, length, "", nil, geometry.CloserEdge{Edge: 270, More: 10}},
+		{"the third row is there", 270, length, "", nil, geometry.CloserEdge{}},
+		{"too far away", 400, length, "", nil, geometry.CloserEdge{}},
+		{"less than half", 100, 5740 + 2*40, "", nil, geometry.CloserEdge{}},
+		{"places left out are no gain", 270, length, ", without: [[1500, 1500]]", nil, geometry.CloserEdge{}},
+		{"glass in the middle", 270, length, "", func(s *lodge) {
+			s.roof("e-glass", "core:skylight", quad(2000, 10000, 2800, 3500, 0))
+		}, geometry.CloserEdge{}},
+		{"another field in the middle", 270, length, "", func(s *lodge) {
+			s.panels("e-other", 1100, 1900, 270, ", places: [[3000, 2300], [6000, 2300], [8500, 2300]]")
+		}, geometry.CloserEdge{}},
 	} {
 		var s lodge
 		s.roof("e-lodge", "core:roof", quad(0, 12000, 0, c.length, 0))
 		s.panels("e-field", 1100, 1900, c.edge, c.more)
-		s.panels("e-other", 1100, 1900, c.edge, "") // finds no place, and not more with less edge
+		if c.also != nil {
+			c.also(&s)
+		}
 		g := s.derive(t)
+		if f := fieldOf(t, g, "e-field"); len(f.Panels) == 0 || c.also != nil && len(f.Panels) >= 30 || c.more != "" && len(f.Without) != 1 {
+			t.Fatalf("%s: %d panels and %d left out", c.name, len(f.Panels), len(f.Without))
+		}
 		all := g.CloserEdges([]string{"e-field"})
 		if got := all["e-field"]; got != c.want || len(all) > 1 {
 			t.Errorf("%s: %+v, want %+v", c.name, all, c.want)

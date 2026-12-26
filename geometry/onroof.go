@@ -561,6 +561,21 @@ func crossings(rings []plane.Ring) (pairs int) {
 	return pairs
 }
 
+// notBelow is the part of an outline where one plane is not below another one.
+func notBelow(ring plane.Ring, fit, other plane.Plane) (result plane.Ring) {
+	for i, p := range ring {
+		q := ring[(i+1)%len(ring)]
+		a, b := fit.Z(p)-other.Z(p), fit.Z(q)-other.Z(q)
+		if a >= 0 {
+			result = append(result, p)
+		}
+		if (a >= 0) != (b >= 0) {
+			result = append(result, p.Add(a/(a-b), q.Sub(p)))
+		}
+	}
+	return result
+}
+
 // onSlope is what stands out of a slope: windows, chimneys, dormers, walls, devices, pipes, whatever else is recorded. Of
 // each only the part counts that is above the roof, and only where the roof is.
 func (w *work) onSlope(s *slope) []blocked {
@@ -656,13 +671,13 @@ func (w *work) onSlope(s *slope) []blocked {
 			if !own.Near(plane.Polygon(ring), 0) {
 				continue
 			}
-			glass := w.b.Registry.Describe(r.Type, "element").Appearance == "glass"
+			glass := r.ID != s.roof.ID && w.b.Registry.Describe(r.Type, "element").Appearance == "glass"
 			for _, part := range w.Parts(w.Intersection(own, w.Sound(ring))) {
 				higher := slices.ContainsFunc(part.Outline(), func(p Point2) bool { return fit.Z(p) > s.top.Z(p)+standsOut })
-				// glass that is level with the roof, or lies a little deeper in it, is no place for a panel either
-				level := glass && !slices.ContainsFunc(part.Outline(), func(p Point2) bool { return fit.Z(p) < under.Z(p) })
-				if part.Area() > speck && (higher || level || r.Type == RoofWindowType) {
+				if part.Area() > speck && (higher || r.Type == RoofWindowType) {
 					add(r.ID, part.Outline(), speck)
+				} else if glass { // where it is level with the roof, or lies a little deeper in it, is no place for a panel either
+					add(r.ID, notBelow(part.Outline(), fit, under), speck)
 				}
 			}
 		}
