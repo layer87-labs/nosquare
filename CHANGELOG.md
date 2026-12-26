@@ -4,8 +4,16 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ## Unreleased
 
+### Features
+
+- The eaves of a roof are cut square to the slope and no longer always plumb. Sections, elevations and the 3D view change for that reason. Nobody has measured the cut, so it is shown as assumed. The page "Roof" has it under "More", for the whole roof or for one eaves: square, plumb or level. AI clients set `eaves_cut` or `eaves` on the roof with `edit_model`. Where the ends of the rafters are recorded, the roof follows them; a wall, another roof or a house next door right at the edge keeps it plumb, and so does a hip with two pitches, whose corners would stay open otherwise. Areas, quantities, solar panels and gutters stay as they are. (#227)
+- `ends` of a rafter or beam takes `level` too, and a pair when both ends differ. A rafter without `ends` follows the eaves and no longer sticks out below. (#227)
+- `geometry.json` is format 1.10 for a building with a pitched roof. Versions before this one refuse a building with `eaves_cut` or `eaves`, so going back needs a version of the building from before. (#227)
+
 ### Fixes
 
+- 3D view: rafters that end flush with the roof no longer show through it in patches, at the verge and where the eaves are cut. (#227)
+- Sections: in a house that is not square, the roof that is cut no longer shows its far end beside its profile, where a line looked like a level soffit. A gutter is drawn where it is cut, at the height it has there. (#227)
 - Solar panels go around a glass roof (`core:skylight`) that is level with the roof around it or lies in it. Before, they were laid over it, and nothing said so. (#254)
 - When a side of the roof is recorded in several pieces, the field of panels says so: panels cannot cross the seams. It also says when a slightly smaller distance to the edges leaves room for more panels. (#254)
 - A loss of shade below one percent is "less than 1 %" and no longer "0 %". (#254)

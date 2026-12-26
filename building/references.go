@@ -397,6 +397,29 @@ func (r *references) allElements() {
 	}
 }
 
+// roofEaves have to be edges of one plane: where two planes of the roof meet nothing is cut.
+func (r *references) roofEaves(e *Element, place string) {
+	for i, x := range e.Eaves {
+		count := 0
+		for _, p := range e.Planes {
+			for k, a := range p.Points {
+				if x.At(a, p.Points[(k+1)%len(p.Points)]) {
+					count++
+				}
+			}
+		}
+		switch {
+		case len(e.Planes) == 0:
+		case count == 0:
+			r.fail(place, "%s and %s do not follow each other around a plane of the roof, so there is no eaves between them", x.Edge[0], x.Edge[1])
+		case count > 1:
+			r.fail(place, "two planes of the roof meet between %s and %s, so there is no eaves", x.Edge[0], x.Edge[1])
+		case slices.ContainsFunc(e.Eaves[:i], func(y Eaves) bool { return y.At(x.Edge[0], x.Edge[1]) }):
+			r.fail(place, "the eaves between %s and %s is there twice", x.Edge[0], x.Edge[1])
+		}
+	}
+}
+
 // maxRoofLayers is far more than any roof has: every layer is drawn, and listed on the sheet.
 const maxRoofLayers = 50
 
@@ -404,6 +427,10 @@ func (r *references) roofBuildUps(e *Element, place string) {
 	if len(e.Planes) == 0 && (e.BuildUp != nil || e.Corners != "") {
 		r.fail(place, "only a roof with planes has layers and corners")
 	}
+	if len(e.Planes) == 0 && (e.EavesCut != "" || len(e.Eaves) > 0) {
+		r.fail(place, "only a roof with planes has eaves")
+	}
+	r.roofEaves(e, place)
 	layersOf := func(id *string) []Layer {
 		if id == nil || !r.need(*id, place, categoryBuildUp) {
 			return nil

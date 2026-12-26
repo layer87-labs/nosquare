@@ -245,7 +245,7 @@ func (w *work) windowFromRoom(e *building.Element, width float64, result *Elemen
 		facets = s.Facets
 	}
 	for _, s := range all {
-		facets = append(facets, s.plane.Underside)
+		facets = append(facets, s.plane.Inside())
 	}
 	for _, f := range facets {
 		fit := plane.Fit(f)
@@ -548,8 +548,8 @@ func rectangleOf(id string, c [2]Point2, clear float64) blocked {
 	return blocked{id: id, ring: plane.Ring{c[0], {c[1][0], c[0][1]}, c[1], {c[0][0], c[1][1]}}, low: c[0], high: c[1], clear: clear}
 }
 
-// touching counts the pairs of rings whose boxes meet.
-func touching(rings []plane.Ring) (pairs int) {
+// crossings counts the pairs of rings whose boxes meet.
+func crossings(rings []plane.Ring) (pairs int) {
 	for i, a := range rings {
 		low, high := a.Bounds()
 		for _, b := range rings[:i] {
@@ -671,8 +671,8 @@ func (w *work) onSlope(s *slope) []blocked {
 	pairs := 0
 	for _, id := range order {
 		rings := found[id]
-		if len(rings) <= many && pairs+touching(rings) <= most {
-			pairs += touching(rings)
+		if len(rings) <= many && pairs+crossings(rings) <= most {
+			pairs += crossings(rings)
 			var parts []plane.Shape
 			for _, ring := range rings {
 				parts = append(parts, w.Intersection(own, w.Sound(ring)))
