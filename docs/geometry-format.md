@@ -1,4 +1,4 @@
-# geometry.json, format 1.9
+# geometry.json, format 1.10
 
 The contract between the core and every view (viewer, drawings, exports). The authority is the JSON Schema
 [`schema/geometry.schema.json`](../schema/geometry.schema.json); every field has its meaning there. This page explains the ideas behind it. Real files: `examples/*/derived/geometry.json`.
@@ -11,6 +11,8 @@ The contract between the core and every view (viewer, drawings, exports). The au
 - 1.1 added `names`, `building.ground`, `materials`, `node.mount`, `segment.storeys`, `opening.sashes`, `system.fed_by`, the solid roles `under_wall` and `string`, `roof.cheeks` and `discipline`, `shut_off`, `appearance`, `mount` on types.
 
 **1.1** adds `ceiling.void`, `storeys[].outline_parts`, `types[].outdoor` and the ceiling kind `roof`. The first three are present only where they apply.
+
+**1.10** adds how the eaves of a roof are cut: `roofs[].planes[].eaves` is a list with `side` (from this corner of `ring` to the next one), `cut` (`square` to the slope, `plumb` or `level`), `assumed`, `depth` (how much further in the lower edge lies than the upper one, level and in mm) and `stops`, true when a wall is so near that the cut goes less far. `underside` is cut accordingly, so at an eaves it no longer lies straight below `ring`; the pitch and the thickness are those of `ring` and `thickness`. Only a file with a pitched roof that has a thickness is written as 1.10; any other is written as before.
 
 **1.9** adds to the layers of a floor or ceiling what lies between joists: `between`, the material, absent when nobody knows, and `width` and `spacing` of the joists, absent when unknown. It also adds `terrain.outline`, for a plot whose boundary is not known. Only a file with one of them is written as 1.9; any other is written as before.
 

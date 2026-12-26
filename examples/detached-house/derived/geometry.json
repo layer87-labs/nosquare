@@ -1803,6 +1803,7 @@
     {
      "area": 70.45,
      "azimuth_deg": 270,
+     "eaves": [{"assumed": true, "cut": "plumb", "depth": 0, "side": 0}],
      "holes": [[[7285, 485.1, 4484.3], [7945, 485.1, 4484.3], [7945, 1406.5, 5221.4], [7285, 1406.5, 5221.4]]],
      "id": "south",
      "material": "clay tiles",
@@ -1814,6 +1815,7 @@
     {
      "area": 70.45,
      "azimuth_deg": 90,
+     "eaves": [{"assumed": true, "cut": "plumb", "depth": 0, "side": 2}],
      "holes": [[[9445, 8297.4, 4434.3], [8785, 8297.4, 4434.3], [8785, 7376, 5171.4], [9445, 7376, 5171.4]], [[5640, 7736.3, 4883.2], [5090, 7736.3, 4883.2], [5090, 7127.2, 5370.4], [5640, 7127.2, 5370.4]]],
      "id": "north",
      "material": "clay tiles",
@@ -11252,7 +11254,7 @@
   "site:water": {"category": "element", "color": "#5b9ecb", "group": "site", "ifc": "IfcGeographicElement", "layer": "core:element", "names": {"de": "Teich oder Pool", "en": "Pond or pool"}, "registered": true, "symbol": "site:water"}
  },
  "units": {"angle": "deg", "area": "m2", "length": "mm", "volume": "m3"},
- "version": "1.8",
+ "version": "1.10",
  "walls": [
   {
    "build_up": "b-outer",

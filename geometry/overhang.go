@@ -13,15 +13,18 @@ type front struct {
 	ring   plane.Ring
 }
 
-// fronts are the walls that can close the gap below a roof plane. A wall that is only planned, or that is removed, closes
+// notThere reports whether something has no part in how a roof is built: what is only planned beside a roof that stands,
+// and what is removed beside one that stays.
+func notThere(roof *Roof, s building.State) bool {
+	return s == building.Removed && roof.State != building.Removed || s == building.Planned && roof.State != building.Planned
+}
+
+// fronts are the walls that can close the gap below a roof plane, when they end no deeper than gap below it. A wall that is only planned, or that is removed, closes
 // nothing in the house as it stands; a planned roof rests on what will be there, and one that is removed on what was.
-func (w *work) fronts(roof *Roof, shape plane.Shape, soffit plane.Plane) []front {
-	absent := func(s building.State) bool {
-		return s == building.Removed && roof.State != building.Removed || s == building.Planned && roof.State != building.Planned
-	}
+func (w *work) fronts(roof *Roof, shape plane.Shape, soffit plane.Plane, gap float64) []front {
 	var result []front
 	add := func(storey string, ring plane.Ring, top []Point3) {
-		reaches := !slices.ContainsFunc(top, func(p Point3) bool { return p[2] < soffit.Z(p.Plan())-cheek })
+		reaches := !slices.ContainsFunc(top, func(p Point3) bool { return p[2] < soffit.Z(p.Plan())-gap })
 		if ring.DoubleArea() < 0 {
 			slices.Reverse(ring)
 		}
@@ -34,7 +37,7 @@ func (w *work) fronts(roof *Roof, shape plane.Shape, soffit plane.Plane) []front
 		openings[o.Wall] = append(openings[o.Wall], o)
 	}
 	for _, x := range w.out.Walls {
-		if !w.levelKnown(x.Storey) || absent(x.State) {
+		if !w.levelKnown(x.Storey) || notThere(roof, x.State) {
 			continue
 		}
 		for _, s := range x.Solids {

@@ -250,12 +250,18 @@ func (w *work) lowestAbove(port string, from, to Point2) (low float64, ok bool) 
 			if r.ID != roof.ID || x == nil || p.ID != x.ID {
 				continue
 			}
-			under := plane.Fit(p.Underside)
-			inside, _ := plane.Line{from, to}.Split([]plane.Area{{plane.PlanRing(p.Underside)}})
+			under := p.Soffit()
 			low = math.Inf(1)
-			for _, l := range inside {
-				for _, q := range l {
-					low, ok = min(low, under.Z(q)), true
+			for k, ring := range []plane.Ring{plane.PlanRing(p.Underside), plane.PlanRing(p.Ring)} {
+				inside, _ := plane.Line{from, to}.Split([]plane.Area{{ring}})
+				for _, l := range inside {
+					for _, q := range l {
+						z := under.Z(q)
+						if k > 0 {
+							z = p.cutAt(q, z)
+						}
+						low, ok = min(low, z), true
+					}
 				}
 			}
 		}

@@ -296,7 +296,7 @@ type PlaneChange struct {
 	After  PlaneMeasures `json:"after"`
 }
 
-// PlaneMeasures are the heights of the lowest and highest corner of a plane on both sides. A side that depends on a
+// PlaneMeasures are the heights of the lowest and highest corner of a plane, and of the underside straight below them. A side that depends on a
 // thickness nobody knows is nil.
 type PlaneMeasures struct {
 	Thickness Quantity    `json:"thickness"`
@@ -376,9 +376,10 @@ func ChangeRoof(e *building.Element, before, after *Roof, stays string) (*RoofCh
 }
 
 // drop is how far straight down the inside lies below the covering.
-func (x *RoofPlane) drop() float64 { return x.Ring[0][2] - x.Underside[0][2] }
+func (x *RoofPlane) drop() float64 { return x.Ring[0][2] - x.Inside()[0][2] }
 
-// measures are those of the plane after its points have moved.
+// measures are those of the plane after its points have moved. The inside counts straight below the corners of the
+// covering, however the eaves are cut: only so the heights before and after belong to the same place.
 func (x *RoofPlane) measures(given string, moved map[string]float64) PlaneMeasures {
 	corners := make([]Point3, len(x.points))
 	for i, p := range x.points {
