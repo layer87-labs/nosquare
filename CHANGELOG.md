@@ -6,6 +6,10 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ### Features
 
+- AI clients: a row of `add_observations` with `replaces: current` takes the place of all values that count today for the same thing. The answer lists them. Before, the id of every old value had to be looked up. (#223)
+- AI clients: the answer to a new value names the values that count beside it, and what the model makes of all of them. A size that changes with it is in `difference` now. (#223)
+- AI clients: an estimate that would take the place of a measured value is stored only after you agree. (#223)
+- AI clients: the preview of solar panels says how many panels there are, in which rows, what they go around and which ones lose much sun to shade. (#223)
 - AI clients: a device outside takes a height above the ground, such as an outdoor unit on brackets. (#222)
 
 ### Fixes
@@ -16,6 +20,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - A wall is found by its two corners also when a window or door lies in it. (#222)
 - Messages about an id that does not exist name up to ten that do, the most similar first. (#222)
 - AI clients: refusals have a heading that fits the mistake, no longer always "The files do not fit together". `read_model` shows place, height and room of a device. (#222)
+- AI clients: solar panels of which not a single one fits are refused with the reason, instead of being offered for storing. (#223)
 
 ## 0.14.1 — 2026-12-26
 

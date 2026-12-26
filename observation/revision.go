@@ -151,6 +151,13 @@ func (o *Observation) subject() string {
 	})
 }
 
+// SameThing says whether two rows give a value for the same thing, a distance also from the other end. The thickness of
+// the raw wall is something else than that of the finished one.
+func (o *Observation) SameThing(x *Observation) bool {
+	return o.Kind == x.Kind && (o.subject() == x.subject() || o.Kind == Distance && o.reversed().subject() == x.subject()) &&
+		(o.Kind != Thickness || o.Reference == x.Reference)
+}
+
 // reversed is the same distance, measured from the other end.
 func (o *Observation) reversed() *Observation {
 	r := *o

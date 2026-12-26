@@ -34,3 +34,5 @@ Unlabelled values fill sides clockwise from corner 1, then diagonals. Keywords w
 - `ambiguous` (for example "drei zweiundvierzig fünf"): read the candidates out and ask. Never pick one yourself.
 - Read back every assignment, then save the JSON output to a file and run `nosquare obs import --values <file>`.
 - A correction is just a new import: the old value is superseded, nothing is overwritten.
+- With `add_observations` a second value for the same thing counts beside the first: 1000 and 1200 give 1100. When the new one
+  is meant instead, give it `replaces: current`. `values` in the answer says what counts now.

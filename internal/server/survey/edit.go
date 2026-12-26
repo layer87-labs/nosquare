@@ -1325,6 +1325,10 @@ func format(kind string) (any, bool, error) {
 	if kind == "observation" {
 		var s map[string]any
 		err := json.Unmarshal(schema.Source(schema.Observation), &s)
+		if fields, ok := s["properties"].(map[string]any); ok { // understood by observe, never stored
+			fields["replaces"] = map[string]any{"const": replacesCurrent,
+				"description": "instead of supersedes: the row takes the place of all rows that count today for the same thing"}
+		}
 		return s, true, err
 	}
 	k, ok := kinds[kind]

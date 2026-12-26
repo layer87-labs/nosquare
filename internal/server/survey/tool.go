@@ -471,6 +471,8 @@ type Change struct {
 	Roof         *PresentRoof    `json:"roof,omitempty"`         // as it is afterwards
 	Plan         *PlanRead       `json:"plan,omitempty"`         // what a floor plan was read as, to compare with it
 	Added        []*canon.Node   `json:"observations,omitempty"` // as they were understood
+	Values       []Counted       `json:"values,omitempty"`       // what else there is for the same thing as a new value
+	Panels       *PanelsChange   `json:"panels,omitempty"`
 	Heat         *HeatChange     `json:"heat,omitempty"`
 	Twice        []heat.Twice    `json:"counts_twice,omitempty"` // measures of the heat loss that may be what is built now
 	Difference   Difference      `json:"difference"`
@@ -542,6 +544,7 @@ func (j *job) changedTo(ctx context.Context, now, after *state, c Change) (*Resu
 		return nil, err
 	}
 	c.Difference = difference(now.b, after.b)
+	c.Values = beside(c.Added, now, after)
 	if now.result != after.result { // what is written about heat or a board moves nothing
 		if now.forms == nil {
 			now.forms = formsOf(now.result.Geometry)
@@ -638,11 +641,15 @@ func (j *job) observe(ctx context.Context, now *state, session string, raw []byt
 			return nil, nil, nil, err
 		}
 	}
+	items, err := takePlaces(now.b, rows.Items)
+	if err != nil {
+		return nil, nil, nil, err
+	}
 	t := j.Input.Tool
 	options := building.AddOptions{By: t.By, Time: t.Time, Confirmed: t.Confirmed, Expect: now.distance}
 	session = cmp.Or(session, t.Time[:10]+"-ai")
 	store := storage.NewMemory(now.files)
-	added, err = now.b.Add(ctx, store, session, rows.Items, options)
+	added, err = now.b.Add(ctx, store, session, items, options)
 	if fault.CodeOf(err) == fault.Expectation {
 		for _, problem := range fault.All(err) {
 			if problem.Code != fault.Expectation {
@@ -651,10 +658,13 @@ func (j *job) observe(ctx context.Context, now *state, session string, raw []byt
 			doubtful = append(doubtful, problem.Message)
 		}
 		options.Confirmed = true
-		added, err = now.b.Add(ctx, store, session, rows.Items, options)
+		added, err = now.b.Add(ctx, store, session, items, options)
 	}
 	if err != nil {
 		return nil, nil, nil, err
+	}
+	if !t.Confirmed {
+		doubtful = append(doubtful, guesses(now.b, added)...)
 	}
 	files, err = j.readBack(ctx, store)
 	return files, added, doubtful, err
@@ -719,6 +729,10 @@ func (j *job) importSheet(ctx context.Context, now *state) (*Result, error) {
 	taken, err := catalogue.Import(ctx, store, entries, options)
 	if err != nil {
 		return nil, err
+	}
+	if !t.Confirmed && !t.Chosen {
+		c.Doubtful = append(c.Doubtful, guesses(now.b, taken.Added)...)
+		c.NeedsConfirm = len(c.Doubtful) > 0
 	}
 	if t.Chosen { // the person has seen every value in the preview; a long sheet must not fail because of telling it again
 		c = Change{}

@@ -68,7 +68,7 @@ plans/<date>/                released drawing sets
 
 ## 5. Observations
 
-A row supersedes one other row. When a new value takes the place of several, a `note` with `supersedes` takes out each of the others; the same way takes a wrong value back without a new one.
+A row supersedes one other row. When a new value takes the place of several, a `note` with `supersedes` takes out each of the others; the same way takes a wrong value back without a new one. In `add_observations` and `edit_model` of a [server](server.md#tools) a row can say `replaces: current` instead; it is stored as `supersedes` and such notes, never as it is.
 
 One JSON object per line. Common fields: `id`, `kind`, `value`, `sigma` (1 σ, default from the instrument), `instrument`, `source` (`survey` | `plan` | `photo` | `lidar` | `statement` | `assumption`), `by`, `time` (`at` is the place), `reference` (which surface was touched, see below), optional `label`, `evidence`, `note`, `supersedes`.
 

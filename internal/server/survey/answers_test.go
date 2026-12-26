@@ -149,3 +149,104 @@ func TestReadADevice(t *testing.T) {
 		t.Errorf("%v", pick(answer, "geometry"))
 	}
 }
+
+func TestWhatCountsBesideANewValue(t *testing.T) {
+	p := patient()
+	files := example(t, "detached-house")
+	add := func(files map[string][]byte, confirmed bool, rows string) (map[string]any, map[string][]byte) {
+		t.Helper()
+		answer, r := asked(t, p, files, Tool{Name: ToolAdd, Language: "en", Confirmed: confirmed, Args: []byte(`{"observations":[` + rows + `]}`)})
+		return answer, r.Files
+	}
+	const box = `{"op":"add","kind":"element","values":{"id":"e-box","type":"core:heater","placement":{"host":{"room":"r-living","edge":["p-living-1","p-living-2"]},"anchor":"p-living-1"}}}`
+	files = edited(t, p, files, box)
+	size := func(param string, value, sigma float64, source, more string) string {
+		return fmt.Sprintf(`{"kind":"dimension","target":"e-box","param":%q,"value":%g,"sigma":%g,"source":%q%s}`, param, value, sigma, source, more)
+	}
+	answer, files := add(files, false, strings.Join([]string{size("width", 1000, 10, "survey", ""), size("depth", 300, 5, "survey", ""), size("height", 600, 5, "survey", ""),
+		`{"kind":"position","target":"e-box","along":500,"height":100,"depth":0,"sigma":5}`}, ","))
+	expect(t, answer, "values", nil)
+
+	answer, files = add(files, false, size("width", 1200, 10, "survey", ""))
+	expect(t, answer, "needs_confirmation", false, "values.0.id", "o-2026-12-23-ai-005", "values.0.counts_beside.0.id", "o-2026-12-23-ai-001",
+		"values.0.counts_beside.0.value", 1000, "values.0.counts_beside.0.by", nil, "values.0.result.value", 1100)
+	found := false
+	for _, c := range pick(answer, "difference.changed").([]any) {
+		if pick(c, "id") == "e-box" {
+			found = true
+			expect(t, c, "moved.size_mm.width.before", 1000, "moved.size_mm.width.after", 1100, "moved.size_mm.depth", nil)
+		}
+	}
+	if !found {
+		t.Error("the new size is not in the difference")
+	}
+
+	// one row takes the place of both
+	answer, measured := add(files, false, size("width", 1300, 10, "survey", `,"replaces":"current"`))
+	expect(t, answer, "needs_confirmation", false, "values.0.no_longer_counts.0.value", 1000, "values.0.no_longer_counts.1.value", 1200,
+		"values.0.counts_beside", nil, "values.0.result.value", 1300, "observations.0.supersedes", "o-2026-12-23-ai-005", "observations.0.replaces", nil,
+		"observations.1.kind", "note", "observations.1.supersedes", "o-2026-12-23-ai-001")
+	if b, err := building.Load(t.Context(), storage.NewMemory(measured), building.Limits{}); err != nil || len(b.Values("e-box", "width")) != 1 {
+		t.Errorf("%v", err)
+	}
+
+	// an estimate in the place of something measured is asked about, one beside it or in the place of another estimate is not
+	guess := size("width", 1500, 50, "assumption", `,"replaces":"current"`)
+	answer, _ = add(files, false, guess)
+	expect(t, answer, "needs_confirmation", true)
+	holds(t, fmt.Sprint(pick(answer, "doubtful")), "takes the place of a measured value", "1000", "1200")
+	answer, guessed := add(files, true, guess)
+	expect(t, answer, "needs_confirmation", false, "values.0.result.value", 1500)
+	answer, _ = add(guessed, false, size("width", 1600, 50, "statement", `,"replaces":"current"`))
+	expect(t, answer, "needs_confirmation", false, "values.0.result.value", 1600)
+	answer, _ = add(files, false, size("width", 1500, 50, "assumption", ""))
+	expect(t, answer, "needs_confirmation", false)
+	answer, _ = add(files, false, size("width", 1500, 50, "assumption", `,"supersedes":"o-2026-12-23-ai-001"`))
+	expect(t, answer, "needs_confirmation", true)
+
+	// measured from the other end it is the same distance
+	_, twice := add(files, false, `{"kind":"distance","from":"p-living-1","to":"p-living-2","value":6402,"instrument":"laser"}`)
+	answer, _ = add(twice, false, `{"kind":"distance","from":"p-living-2","to":"p-living-1","value":6402,"instrument":"laser","replaces":"current"}`)
+	if pick(answer, "values.0.no_longer_counts.0.id") == nil || pick(answer, "values.0.counts_beside") != nil {
+		t.Errorf("%v", pick(answer, "values"))
+	}
+
+	// nothing is there: the row is only added. In edit_model it is the same.
+	edit := edits(`{"op":"set","kind":"element","id":"e-box","values":{"name":"Box"}}`)
+	edit.Args = []byte(strings.TrimSuffix(string(edit.Args), "}") + `,"observations":[` + size("width", 1300, 10, "survey", `,"replaces":"current"`) + `]}`)
+	answer, _ = asked(t, p, files, edit)
+	expect(t, answer, "values.0.result.value", 1300)
+
+	for rows, want := range map[string]string{
+		size("width", 1, 1, "survey", `,"replaces":"all"`):                                        `"current"`,
+		size("width", 1, 1, "survey", `,"replaces":"current","supersedes":"o-2026-12-23-ai-001"`): "not both",
+		`{"kind":"note","note":"x","replaces":"current"}`:                                         "takes the place of nothing",
+	} {
+		holds(t, refusal(t, p, files, Tool{Name: ToolAdd, Args: []byte(`{"observations":[` + rows + `]}`)}), want)
+	}
+}
+
+func TestPreviewOfPanels(t *testing.T) {
+	p := patient()
+	files := example(t, "detached-house")
+	plan := func(args string) Tool {
+		return Tool{Name: ToolPlanning, Language: "en", Via: "ai", Args: []byte(args)}
+	}
+	answer, _ := asked(t, p, files, plan(`{"panels":{"roof":"e-roof","plane":"north","width":1134,"length":1762}}`))
+	expect(t, answer, "needs_confirmation", true, "panels.fields.0.plane", "north")
+	for _, path := range []string{"panels.fields.0.count", "panels.fields.0.rows.0", "panels.fields.0.kept_free.0", "panels.fields.0.basis", "panels.note"} {
+		if pick(answer, path) == nil {
+			t.Errorf("%s is missing: %v", path, pick(answer, "panels"))
+		}
+	}
+	if pick(answer, "panels.sun.0.id") == nil && pick(answer, "panels.sun_missing.0") == nil {
+		t.Error("nothing about shade")
+	}
+	none := plan(`{"panels":{"roof":"e-roof","plane":"north","width":4900,"length":5000}}`)
+	holds(t, refusal(t, p, files, none), "no panel fits", "4900 mm along", "5000 mm up", "300 mm away")
+	none.Via = "browser" // its page says so beside the field and offers to change it
+	none.Confirmed = true
+	asked(t, p, files, none)
+	holds(t, refusal(t, p, files, plan(`{"panels":{"roof":"e-roof","plane":"north","width":1134,"length":1762,"take_away":[[1,1]]}}`)), "once the field is there")
+	holds(t, refusal(t, p, files, plan(`{"sky":{"latitude":50},"remove":["e-x"]}`)), "in a call")
+}
