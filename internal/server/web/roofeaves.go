@@ -32,13 +32,15 @@ type cutEaves struct {
 	Choices []solarSide
 }
 
+var cutTexts = map[string]string{building.CutSquare: "roof.cut_square", building.CutPlumb: "roof.cut_plumb", building.CutLevel: "roof.cut_level"}
+
 func (d *roofData) cuts(page *survey.RoofPage, language string) {
 	t := func(key string, pairs ...string) string { return i18n.T(language, key, pairs...) }
 	v := View{Language: language}
 	choices := func(none, now string) []solarSide {
 		all := []solarSide{{Value: "", Name: t(none), Chosen: now == ""}}
 		for _, x := range building.Cuts {
-			all = append(all, solarSide{Value: x, Name: t("roof.cut_" + x), Chosen: x == now})
+			all = append(all, solarSide{Value: x, Name: t(cutTexts[x]), Chosen: x == now})
 		}
 		return all
 	}
@@ -48,7 +50,7 @@ func (d *roofData) cuts(page *survey.RoofPage, language string) {
 			one.Name = r.Name
 		}
 		for _, e := range r.Eaves {
-			x := cutEaves{Value: e.Edge[0] + " " + e.Edge[1], Name: t("roofwindow.side", "n", fmt.Sprint(e.Side)), Now: t("roof.cut_" + e.Cut)}
+			x := cutEaves{Value: e.Edge[0] + " " + e.Edge[1], Name: t("roofwindow.side", "n", fmt.Sprint(e.Side)), Now: t(cutTexts[e.Cut])}
 			if e.Name != "" {
 				x.Name += ", " + e.Name
 			}

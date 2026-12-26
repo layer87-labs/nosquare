@@ -1859,3 +1859,5 @@
 "%s: two places fit the measurements, %s and %s (in m). The first one is shown, because it is nearer to the estimate. A third distance tells which": "%s: zwei Orte passen zu den Maßen, %s und %s (in m). Gezeigt wird der erste, weil er näher an der Schätzung liegt. Ein dritter Abstand klärt es"
 "a name is one line and not blank": "ein Name ist eine Zeile und nicht leer"
 "%s: perhaps a second place fits the measurements as well. The one that fits your estimate is shown. A third distance tells which": "%s: vielleicht passt noch ein zweiter Ort zu den Maßen. Gezeigt wird der, der zu deiner Schätzung passt. Ein dritter Abstand klärt es"
+"choose how each eaves is cut": "wähl aus, wie jede Traufe geschnitten ist"
+"there is no roof with eaves of this name": "ein Dach mit Traufe und diesem Namen gibt es nicht"
