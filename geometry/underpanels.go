@@ -244,7 +244,8 @@ type Step struct {
 // other places: between them there is no distance.
 type RafterRow struct {
 	Numbers []int `json:"numbers"`
-	// Steps lead from the edge of the panels over the middles of the rafters to the other edge.
+	// Steps lead from the edge of the panels over the middles of the rafters to the other edge. The first and the last
+	// are below zero where the middle of a rafter lies outside the edge.
 	Steps []Step `json:"steps"`
 }
 

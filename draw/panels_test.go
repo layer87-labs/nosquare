@@ -120,6 +120,31 @@ func TestRowsOfRaftersHaveTheirOwnDimensions(t *testing.T) {
 	}
 }
 
+func TestARafterAtTheEdgeOfThePanels(t *testing.T) {
+	g, id := houses.RaftersBelowPanels(t, load(t, "detached-house"), "a single one")
+	f := *g.Solar[slices.IndexFunc(g.Solar, func(f *geometry.SolarField) bool { return f.ID == id })]
+	x := geometry.RaftersUnder(g, id).Under[0]
+	// one panel, moved so that its edge lies 20 mm beside the middle of the rafter
+	p := f.Panels[0]
+	side := geometry.RaftersUnder(g, id)
+	move := x.At + 20 - side.Low[0]
+	p.Solid.Bottom, p.Solid.Top = slices.Clone(p.Solid.Bottom), slices.Clone(p.Solid.Top)
+	for i := range p.Solid.Bottom {
+		p.Solid.Bottom[i][0] += move
+		p.Solid.Top[i][0] += move
+	}
+	f.Panels = []geometry.Panel{p}
+	g.Solar = []*geometry.SolarField{&f}
+	if rows := geometry.RaftersUnder(g, id).Rows(); len(rows) != 1 || math.Abs(rows[0].Steps[0].Length+20) > 1 {
+		t.Fatalf("not at the edge: %+v", rows)
+	}
+	for _, d := range dimensions(sheets(t, modelOf(t, g, "en", 0), Request{Types: []string{"panels"}, Planned: true})[0], "") {
+		if d.Label.Value == "2" || strings.HasPrefix(d.Label.Value, "-") {
+			t.Errorf("a dimension of %s from the edge back to the rafter", d.Label.Value)
+		}
+	}
+}
+
 func TestNumbersOfRaftersDoNotLieOnEachOther(t *testing.T) {
 	s := raftersSheet(t, "doubled ones")
 	var at []Text

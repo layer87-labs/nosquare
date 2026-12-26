@@ -117,6 +117,13 @@ func (m *Model) panelsDrawing(f *geometry.SolarField, scale float64) *drawing {
 			for _, s := range row.Steps {
 				places, sources = append(places, places[len(places)-1]+s.Length), append(sources, s.Basis)
 			}
+			// a rafter with its middle outside the panels: the row begins or ends with it, not with the edge
+			if row.Steps[0].Length < 0 {
+				places, sources = places[1:], sources[1:]
+			}
+			if n := len(sources); n > 0 && row.Steps[len(row.Steps)-1].Length < 0 {
+				places, sources = places[:n], sources[:n-1]
+			}
 			dimension(r.Along, false, places, sources)
 		}
 		first, last := lines[0], lines[len(lines)-1]

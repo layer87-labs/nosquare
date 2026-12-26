@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"os"
@@ -128,7 +129,7 @@ func TestSolarPanelsInTheBrowserAndByAnAI(t *testing.T) {
 		if below, _ := f.(map[string]any)["rafters"].(map[string]any); below != nil && below["recorded"] == true {
 			under, _ := below["under"].([]any)
 			rows, _ := below["rows"].([]any)
-			if len(under) == 0 || len(rows) != 1 || under[0].(map[string]any)["number"] != 1.0 || !strings.Contains(below["text"].(string), "from middle to middle") {
+			if len(under) == 0 || len(rows) != 1 || fmt.Sprint(under[0].(map[string]any)["number"]) != "1" || !strings.Contains(below["text"].(string), "from middle to middle") {
 				t.Errorf("read_plan does not say where the rafters lie: %v", below)
 			}
 		}
