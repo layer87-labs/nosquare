@@ -124,6 +124,19 @@ func TestSolarPanelsInTheBrowserAndByAnAI(t *testing.T) {
 	if !strings.Contains(string(raw), `"north_assumed":true`) || !strings.Contains(string(raw), `"sides":`) || !strings.Contains(string(raw), "highest") {
 		t.Errorf("read_plan says nothing about the sun: %s", raw)
 	}
+	fields, _ := at(plan, "result.panels").([]any)
+	for _, f := range fields {
+		if below, _ := f.(map[string]any)["rafters"].(map[string]any); below != nil && below["recorded"] == true {
+			under, _ := below["under"].([]any)
+			rows, _ := below["rows"].([]any)
+			if len(under) == 0 || len(rows) != 1 || fmt.Sprint(under[0].(map[string]any)["number"]) != "1" || !strings.Contains(below["text"].(string), "from middle to middle") {
+				t.Errorf("read_plan does not say where the rafters lie: %v", below)
+			}
+		}
+	}
+	if len(fields) == 0 || !strings.Contains(string(raw), `"rows":`) {
+		t.Errorf("no rafters in read_plan: %s", raw)
+	}
 	change := map[string]any{"building_id": house, "base_version": head, "panels": map[string]any{"roof": "e-roof", "plane": "south", "width": 1134, "length": 1762}}
 	preview := ai.must("change_plan", change)
 	if preview["applied"] == true {

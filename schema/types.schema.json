@@ -195,6 +195,10 @@
           "max": {
             "type": "number"
           },
+          "whole": {
+            "type": "boolean",
+            "description": "a number of things: 1.5 is refused"
+          },
           "for": {
             "type": "array",
             "items": {

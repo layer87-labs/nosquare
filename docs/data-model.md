@@ -243,7 +243,7 @@ A simple room stays simple: a ring of four points and a height. Nothing in LOD 2
 | Varying wall thickness | wall = solid between two faces; `thickness` observations at openings tie the faces together; derived thickness is reported as min/max |
 | Leaning (battered) wall | `plumb` at points gives a second ring at ceiling height; the face becomes a ruled surface |
 | Sloped or uneven floor, sagging ceiling | heights at boundary points and optional interior points; surface `points` = triangulation; `plane` = best-fit plane with residuals; `level` = one height |
-| Level change within a storey, split level | each room may have its own reference line, tied by `level_transfer`; a storey is a grouping, not a z-plane. The step itself is an element (`core:step`) or the threshold of an opening |
+| Level change within a storey, split level | each room may have its own reference line, tied by `level_transfer`; a storey is a grouping, not a z-plane. The step itself is an element (`core:step`) or the threshold of an opening; several steps with a landing are the template `steps` |
 | Roof slope, knee wall | the ceiling surface has break lines: points along the knee-wall top and along the bend to the flat part, each with a height. The roof itself is an element made of planes over its own points (eaves, ridge, hips) |
 | Stairs | element with start and end reference, run polyline, number of risers; going and rise are derived and checked against observations. Between two flights lies a landing or, with `winders: n` on the second one, n wedge-shaped treads: both strings are divided into equal parts, for quarter and half turns, also when the winders begin before the corner. `construction: open` draws boards of `tread_thickness` (dimension, default 40 mm) between two strings, without it the steps rest on each other |
 | Chimney, shaft | element with a cross-section and a vertical extent through storeys (`passes: [s-ground, s-upper, …]`), an outline of points per storey where it is visible |
@@ -331,7 +331,20 @@ parts:                        # x to the right seen from the front, y into the r
   - {name: "shelf", shape: "board", size: ["width", "depth"], thickness: 20, repeat: [{count: "shelves", span: [0, 0, "height - 20"]}]}
 ```
 
-Shapes: `box`, `board`, `wedge`, `cylinder`, `tube`, `prism`. Values are numbers or arithmetic (`+ - * /`, brackets) with parameters. Templates cannot use other templates. `check` reports objects that reach through walls, floors and ceilings, stand in front of doors or in each other.
+Shapes: `box`, `board`, `wedge`, `cylinder`, `tube`, `prism`. Values are numbers or arithmetic (`+ - * /`, brackets) with parameters. `whole: true` on a parameter says that it counts things: 2.5 is refused. Templates cannot use other templates. `check` reports objects that reach through walls, floors and ceilings, stand in front of doors or in each other.
+
+**Built in, not furniture.** Of the objects made from a template, steps, partitions, shower screens and terrace roofs are part of the house. They are drawn like the rest of it, in every plan, in sections and on room sheets (what stands on the plot is on the site plan, sections show nothing of the plot), and `geometry.json` names the measures of them that nobody entered (`assumed`). Whatever else is made from a template, furniture as well as a car or a bench, is in a plan only with `--furniture`. `fixed: true` on the element says that it is part of the house all the same, such as a railing or a wall made from a `box`; `fixed: false` says that it can be carried away. What is built in is an obstacle when furniture is tried in a room.
+
+| Template | Type | Measures |
+|---|---|---|
+| `steps` | `core:step` | `width`, `depth` (of all of it), `height`, `risers` (2 to 20), `landing` (its depth, at the back). For steps along a wall `turn: 90`. A single step is a plain `core:step` |
+| `partition` | `core:partition` | `width` is the thickness, `depth` the length out from the wall, `height` |
+| `shower-screen` | `core:shower_screen` | the same, a pane of glass |
+| `terrace-roof` | `core:terrace_roof` | `width`, `depth`, `height` (upper edge at the house), `drop` (how much lower it is above the posts), `posts`, `rafters`, `timber` (their thickness), `gutter` (0 or 1). On the plot `at` is its middle and `towards` where its front looks |
+
+Of `steps`, every measure can be entered alone: the usual values of the others fit themselves to it, about 180 mm for a rise, 300 mm for a tread and at most 900 mm for the landing. Sizes that cannot go together are refused. A template of the building with the same name (`model/objects/steps.yaml`) wins as always and is not changed by any of this.
+
+The room does not change with it: floor area, clear height, heat and radio stay as they are, also with a partition. A wall that divides rooms is a wall, with the outlines of both rooms.
 
 ## 9. Trades: one generic network graph
 

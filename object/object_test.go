@@ -167,6 +167,11 @@ func TestLibrary(t *testing.T) {
 			t.Errorf("%s has no German name", name)
 		}
 		for _, given := range []map[string]float64{nil, {"width": 1200, "depth": 1200, "height": 1100}, {"width": 3000, "depth": 3000}} {
+			for _, p := range tpl.Params { // a partition is never that thick
+				if v, ok := given[p.Name]; ok {
+					given[p.Name] = min(max(v, *p.Min), *p.Max)
+				}
+			}
 			shape, err := tpl.Build(given, nil, false)
 			if err != nil {
 				t.Errorf("%s %v: %v", name, given, err)
@@ -184,6 +189,38 @@ func TestLibrary(t *testing.T) {
 					}
 				}
 			}
+		}
+	}
+}
+
+// A terrace roof keeps its posts and stays in its box, whichever of its limits meet each other.
+func TestLimitsOfTerraceRoof(t *testing.T) {
+	tpl := Library()["terrace-roof"]
+	for corner := range 1 << len(tpl.Params) {
+		given := map[string]float64{}
+		for i, p := range tpl.Params {
+			given[p.Name] = *p.Min
+			if corner>>i&1 == 1 {
+				given[p.Name] = *p.Max
+			}
+		}
+		shape, err := tpl.Build(given, nil, false)
+		if err != nil {
+			t.Fatalf("%v: %v", given, err)
+		}
+		lowest := math.Inf(1)
+		for _, p := range shape.Parts {
+			for _, s := range p.Solids {
+				lowest = min(lowest, s.Bottom[0][2])
+				for _, q := range slices.Concat(s.Bottom, s.Top) {
+					if math.Abs(q[0]) > given["width"]/2+1 || q[1] < -1 || q[1] > given["depth"]+1 || q[2] < -1 || q[2] > given["height"]+1 {
+						t.Fatalf("%v: %v leaves the box", given, q)
+					}
+				}
+			}
+		}
+		if lowest != 0 || shape.Size != [3]float64{given["width"], given["depth"], given["height"]} {
+			t.Fatalf("%v: starts at %v, size %v", given, lowest, shape.Size)
 		}
 	}
 }

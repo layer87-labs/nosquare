@@ -135,7 +135,7 @@ func New(ctx context.Context, g *geometry.Geometry, wanted string, precision flo
 	m.walls = existing(g.Walls, func(x *geometry.Wall) building.State { return x.State })
 	m.openings = existing(g.Openings, func(x *geometry.Opening) building.State { return x.State })
 	m.slabs = existing(g.Slabs, func(x *geometry.Slab) building.State { return x.State })
-	m.elements = existing(g.Elements, func(x *geometry.Element) building.State { return x.State })
+	m.elements = builtIn(g, existing(g.Elements, func(x *geometry.Element) building.State { return x.State }))
 	m.stairs = existing(g.Stairs, func(x *geometry.Stair) building.State { return x.State })
 
 	m.roofs = existing(g.Roofs, func(x *geometry.Roof) building.State { return x.State })

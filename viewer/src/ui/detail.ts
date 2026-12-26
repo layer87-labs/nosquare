@@ -1,4 +1,4 @@
-import type { BuildingElement, Ground, Layer, P3, Provenance, Quantity, Roof, Segment, Shutter, Sunshine } from '../contract.ts';
+import type { BuildingElement, Ground, Layer, Opening, P3, Provenance, Quantity, Roof, Segment, Shutter, SolarField, Steps, Sunshine } from '../contract.ts';
 import { contentsOfWall, disciplineOf, isShutOff, shutOffValves } from '../disciplines.ts';
 import { AROUND, around, type Buried, bankHeights, closest, depthRange, enteredSizes, onSite, passing } from '../ground.ts';
 import { cutEaves } from '../eaves.ts';
@@ -6,6 +6,8 @@ import { dict, type Lang } from '../i18n.ts';
 import { type LiveState, liveRows } from '../live.ts';
 import { type Entity, isOutside, type Model, nodeOf, type Trace } from '../model.ts';
 import { isInternal, propertyName, propertyText, propsOf } from '../properties.ts';
+import { linesOf, raftersUnder, weakest } from '../rafters.ts';
+import { panelGap, slabMaterial } from '../scene/parts.ts';
 import { PROVENANCE_COLORS } from '../scene/styles.ts';
 import { shareOf, unsure } from '../shade.ts';
 import type { Format } from '../units.ts';
@@ -134,6 +136,40 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     if (source === 'assumed') rows.at(-1)!.append(h('dd', { class: 'below muted' }, d.length > 1 ? t.sizeAssumed : t.oneAssumed));
   };
 
+  /** The pane of a door. That there is glass does not say how much of it. */
+  const doorGlass = (d: Opening) => {
+    const w = t.doorGlass;
+    const kind = d.props['core.glazing'];
+    const some = d.type === 'core:door' && d.props['core.door_glass'] === undefined && typeof kind === 'string' && kind !== 'none';
+    if (!d.glass && !some) return;
+    len(w.width, d.glass?.width ?? null);
+    len(w.height, d.glass?.height ?? null);
+    len(w.sill, d.glass?.sill ?? null);
+    if (d.glass?.panes) {
+      if (d.glass.kind === 'part') section(w.title, h('p', { class: 'muted' }, w.middle));
+    } else section(w.title, h('p', { class: 'warn' }, d.glass && (d.glass.kind === 'full' || (d.glass.width && d.glass.height && d.glass.sill)) ? w.misfit : w.unknown));
+  };
+
+  /** What was made from a template and is part of the house: its steps, and which measures of the drawing are only usual ones. */
+  const isFixed = model.groupOf(e) === 'fixed';
+  const isThin = isFixed && model.geo.types[e.type]?.group === 'fixed'; // a partition or a screen: its width is the thickness
+  const builtIn = (d: { type: string; assumed?: string[]; steps?: Steps }, inside: boolean) => {
+    const { steps, assumed } = d;
+    if (steps) {
+      const guess = (...names: string[]) => (names.some((n) => assumed?.includes(n)) ? '~ ' : '');
+      row(f.risers, guess('risers') + String(steps.risers));
+      row(f.rise, guess('risers', 'height') + format.length(steps.rise));
+      if (steps.going !== undefined) row(f.going, guess('risers', 'depth', 'landing') + format.length(steps.going));
+      row(t.landing, guess('landing') + format.length(steps.landing));
+      if (steps.clear_height !== undefined) row(t.landingHeight, guess('height') + format.length(steps.clear_height));
+    }
+    const names: Record<string, string> = isThin ? { width: 'thickness', depth: 'length' } : {};
+    if (assumed?.length) section(t.notEntered, h('p', { class: 'warn' }, `${[...new Set(assumed.map((name) => t.measures[names[name] ?? name] ?? t.otherMeasures))].join(', ')}. ${t.usualValue}`));
+    if (isFixed) section(f.area, h('p', { class: 'muted' }, t.fixedNote));
+    if (d.type === 'core:terrace_roof') section(t.solar.about, h('p', { class: 'muted' }, t.terraceRoofNote));
+    if (steps && inside) section(f.area, h('p', { class: 'muted' }, t.stepsNote));
+  };
+
   /** A depth that nobody saw on site has a ~. */
   const number = (depth: number, sigma: number | null | undefined, source: Provenance | null | undefined) => `${onSite(source) ? '' : '~ '}${format.number(depth / 1000, 2)} m${sigma ? ` ± ${format.number(sigma / 1000, 2)} m` : ''}`;
   const guessed = (source: Provenance | null | undefined) => (source && !onSite(source) ? h('p', { class: 'muted warn' }, source === 'plan' ? t.depthPlan : t.depthAssumed) : null);
@@ -186,6 +222,33 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       h('p', { class: 'muted' }, (found.length || near.length || lost.length ? t.buriedNote : t.buriedNone).replace('{d}', within)));
   };
 
+  /** The recorded rafters below a field of panels, or how to measure them. */
+  const rafters = (d: SolarField): (HTMLElement | null)[] => {
+    const w = t.solar;
+    const quiet = (text: string) => h('p', { class: 'muted' }, text);
+    const found = raftersUnder(model, d);
+    if (!found?.recorded) return [quiet(w.raftersMissing)];
+    const lines = linesOf(found.under);
+    if (!lines.length) return [quiet(found.askew.length ? w.raftersAskew : w.raftersBeside)];
+    const roof = model.geo.roofs.find((r) => r.id === d.roof)!;
+    const from = (...all: Provenance[]) => t.prov[weakest(...all)];
+    const line = (name: string, value: string, source = '') => h('div', { class: 'row' }, h('dt', {}, name), h('dd', {}, source ? `${value}, ${source[0].toLowerCase()}${source.slice(1)}` : value));
+    const apart = found.rows.flatMap((r) => r.steps.slice(1, -1)).filter((s) => !s.between);
+    const lengths = apart.map((s) => s.length);
+    const range = [...new Set([Math.min(...lengths), Math.max(...lengths)].map((x) => format.length(x)))].join(' – ');
+    const planned = lines.filter((l) => l.planned).length;
+    const crooked = Math.max(0, ...found.under.map((x) => (x.ends ? Math.abs(x.ends[1] - x.ends[0]) : 0)));
+    return [
+      h('dl', {},
+        line(w.rafterCount, planned ? `${lines.length}, ${w.raftersPlanned.replace('{n}', String(planned))}` : String(lines.length)),
+        apart.length ? line(w.rafterStep, range, from(...apart.map((s) => s.basis))) : null,
+        line(found.upwards ? w.rafterFirstUp : w.rafterFirst, format.length(lines[0].at), from(lines[0].basis, roof.determined ? roof.provenance : 'assumed'))),
+      found.rows.length > 1 ? quiet(w.rafterRows.replace('{n}', String(found.rows.length))) : null,
+      crooked ? quiet(w.raftersCrooked.replace('{n}', format.length(crooked))) : null,
+      found.askew.length ? quiet(w.raftersMoreAskew) : null,
+      quiet(w.raftersNote),
+    ];
+  };
   /** What shade takes from a field of planned panels. */
   const shade = (id: string): (HTMLElement | null)[] => {
     const w = t.solar;
@@ -254,6 +317,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       if (e.type === 'site:tree') {
         size([w, d, height], [t.tree.crown, t.tree.trunk, f.height], source); // one row, because they have one source together
       } else size([w, d, height], [f.width, f.depth, f.height], source);
+      if (e.kind === 'object') builtIn(e.data, false);
       if (e.kind === 'around') section(t.nextDoor, h('p', { class: 'muted' }, t.nextDoorNote));
       break;
     }
@@ -310,10 +374,12 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       if (d.storeys) row(f.storeys, d.storeys.map((s) => model.storeyName(s, lang)).join(', '));
       section(t.parts.walls, list(d.walls ?? [d.wall]));
       shutter(d.shutter);
+      doorGlass(d);
       break;
     }
     case 'slab':
       row(f.thickness, format.length(Math.max(...e.data.solids.filter((s) => s.role === 'body').map((s) => s.top[0][2] - s.bottom[0][2]))));
+      row(t.material, slabMaterial(model, e.data) ? model.materialName(slabMaterial(model, e.data)!, lang) : t.notRecorded);
       break;
     case 'roof':
       for (const p of e.data.planes) row(`${f.pitch} · ${p.id}`, `${e.data.fall_unknown ? t.fallUnknown : `${format.number(p.pitch_deg, 1)}°`} · ${format.number(p.area, 1)}\u00a0m²`);
@@ -333,7 +399,10 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
         row(t.solar.total, `${format.number((d.power * d.panels.length) / 1000, 2)} kWp`);
       }
       row(f.pitch, model.geo.roofs.find((r) => r.id === d.roof)?.fall_unknown ? t.fallUnknown : `${format.number(d.pitch_deg, 1)}°`);
+      const gap = panelGap(model, d);
+      if (gap !== null) row(t.solar.gap, t.solar.gapDrawn.replace('{n}', format.length(gap)));
       row(t.parts.roofs, link(d.roof));
+      section(t.solar.rafters, ...rafters(d));
       if (d.state === 'planned') section(t.solar.shade, ...shade(d.id));
       section(t.solar.about, h('p', { class: 'muted' }, t.solar.note));
       break;
@@ -355,8 +424,9 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
         else if (d.type === 'core:ceiling_void') {
           size([a, b], [f.width, f.depth]);
           size([height], [f.height], d.size_provenance);
-        } else size(d.size, [f.width, f.depth, f.height], d.size_provenance);
+        } else size(d.size, isThin ? [f.thickness, f.length, f.height] : [f.width, f.depth, f.height], d.size_provenance);
       }
+      builtIn(d, true);
       if ((d.count ?? 1) > 1) row(f.count, String(d.count));
       if (d.spacing) row(f.spacing, format.length(d.spacing));
       if (d.section && d.section !== 'rectangle') row(f.section, t.sections[d.section] ?? d.section);
@@ -364,6 +434,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       if (d.pitch_deg) row(f.pitch, `${format.number(d.pitch_deg, 1)}°`);
       if (d.load_bearing !== undefined) row(f.loadBearing, d.load_bearing ? t.yes : t.no);
       if (d.opening) row(t.openings, link(d.opening));
+      if (d.section !== undefined && d.props['core.material'] === undefined) row(t.material, t.notRecorded);
       break;
     }
     case 'node': {
@@ -516,7 +587,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
   const on = lamps.some((id) => c.lit.has(id));
   return h('div', { class: 'detail-body' },
     h('header', {},
-      h('div', { class: 'grow' }, h('p', { class: 'eyebrow' }, model.typeName(e.type, lang)), h('h2', {}, model.label(e.id, lang))),
+      h('div', { class: 'grow' }, h('p', { class: 'eyebrow' }, model.typeOf(e, lang)), h('h2', {}, model.label(e.id, lang))),
       h('button', { class: 'icon-btn', 'aria-label': t.close, title: t.close, onclick: actions.close }, icon('close'))),
     quality,
     open && h('p', { class: 'note' }, t.undeterminedHint),

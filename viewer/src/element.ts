@@ -5,15 +5,17 @@ import { busy, type Live } from './live.ts';
 import { crossedHint } from './shade.ts';
 import { inGarden, isOutside, Model, type Trace } from './model.ts';
 import { PropertyColors, propertyKeys, propertyName, propertyText, REST } from './properties.ts';
-import { Engine } from './scene/engine.ts';
-import type { Theme } from './scene/styles.ts';
-import { type ColorBy, decodeState, encodeState, initialState, type Mode, type Scope, type View, type ViewState } from './state.ts';
+import { Engine, type Hit } from './scene/engine.ts';
+import { heightOver } from './scene/parts.ts';
+import { aroundShown, gardenShown, planHidden, type Theme, underRoof } from './scene/styles.ts';
+import { type Around, type Ceiling, type ColorBy, decodeState, encodeState, initialState, type Mode, type PlanShown, planShown, type Scope, scopeShown, type View, type ViewState } from './state.ts';
 import css from './styles.css?inline';
 import { disciplineGroups } from './disciplines.ts';
 import { DISCIPLINE_COLORS, disciplineName, disciplineShort, linesPanel } from './ui/lines.ts';
 import { detailPanel } from './ui/detail.ts';
 import { h, icon, type IconName } from './ui/dom.ts';
 import { type Command, Palette } from './ui/palette.ts';
+import { hasFurniture, hasPlan, moreCard, type MoreItem, showCard, type ShowCard } from './ui/show.ts';
 import { colorKey, type LayersPanel, layersPanel, treePanel } from './ui/side.ts';
 import { Format, type Unit } from './units.ts';
 
@@ -43,6 +45,9 @@ const remember = (key: string, value: string) => {
   }
 };
 type Tool = 'measure' | 'demo' | null;
+/** What stands above the toolbar when one of its two buttons is pressed. */
+type Card = 'show' | 'more';
+type More = 'xray' | 'dims' | 'measure' | 'wire' | 'controls' | 'demo' | 'shutters' | 'home';
 /** Tells a hand on the keyboard from one on the screen; after Tab into an iframe only the release arrives. */
 const INPUT = ['keydown', 'keyup', 'pointerdown'] as const;
 
@@ -85,6 +90,12 @@ export class NosquareViewer extends HTMLElement {
   private side: 'tree' | 'lines' | 'layers' = 'tree';
   private sideOpen = false;
   private sectionOpen = false;
+  /** The card that is open above the toolbar. */
+  private card: Card | null = null;
+  /** What had the focus before, for the way back. */
+  private opener: HTMLElement | null = null;
+  /** The plan made the walls see-through, and nobody has chosen a display since. */
+  private planXray = false;
   private language: Lang = 'en';
   private unit: Unit = 'm';
   private load = 0;
@@ -155,7 +166,7 @@ export class NosquareViewer extends HTMLElement {
     const { model } = this;
     if (!model) return 0;
     const mark = [...new Set(ids)].filter((id) => model.entities.has(id));
-    const storey = this.around;
+    const storey = this.outer;
     const stays = mark.every((id) => (model.entities.get(id)!.storey ?? storey) === storey);
     const view = this.state.view === 'walk' ? 'orbit' : this.state.view;
     this.patch({ mark, sel: null, room: null, view, storey: stays ? storey : null });
@@ -276,6 +287,7 @@ export class NosquareViewer extends HTMLElement {
     this.engine?.dispose();
     this.engine = null;
     this.ui = null;
+    this.card = null;
   }
   private emit(name: string, detail: unknown) {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
@@ -425,36 +437,56 @@ export class NosquareViewer extends HTMLElement {
       top: tool('top', 'top', t.top, () => this.setView('top'), '2'),
       walk: tool('walk', 'walk', t.walk, () => this.setView('walk'), '3'),
     };
-    const modes: Record<Mode, HTMLButtonElement> = {
+    const modes: Ui['modes'] = {
       solid: tool('solid', 'solid', t.solid, () => this.patch({ mode: 'solid' }), '4'),
       xray: tool('xray', 'xray', t.xray, () => this.patch({ mode: 'xray' }), '5'),
-      wire: tool('wire', 'wire', t.wire, () => this.patch({ mode: 'wire' }), '6'),
     };
     for (const b of [...Object.values(views), ...Object.values(modes)]) b.setAttribute('role', 'radio');
     const toggles = {
-      cover: tool('cover', 'cover', t.cover, () => this.patch({ cover: !this.state.cover }), 'C'),
+      cover: tool('cover', 'cover', t.cover, () => this.toggleRoof(), 'C'),
+      furniture: tool('sofa', 'furniture', t.groups.furniture, () => this.toggleFurniture(), 'T'),
       section: tool('section', 'section', t.section, () => this.toggleSection(), 'V'),
       dims: tool('dims', 'dims', t.dimsHint, () => this.toggleDims(), 'M'),
-      labels: tool('tag', 'labels', t.labels, () => this.patch({ labels: !this.state.labels }), 'N'),
       measure: tool('ruler', 'measure', t.measure, () => this.setTool('measure'), 'L'),
-      controls: tool('relation', 'controls', t.controlsHint, () => this.patch({ controls: !this.state.controls }), 'R'),
-      demo: tool('lamp', 'demo', t.demo, () => this.setTool('demo'), 'O'),
-      shutters: tool('shutter', 'shutters', t.shutter.all, () => this.toggleAllShutters(), 'J'),
     };
-    toggles.cover.classList.add('extra');
-    const shutters = model.shutters.length > 0;
+    const reset = tool('home', 'home', t.home, () => this.goHome(), 'H');
+    const cards: Record<Card, HTMLButtonElement> = { show: tool('eye', 'show', t.show.title, () => this.openCard('show'), 'S'), more: tool('more', 'more', t.more, () => this.openCard('more'), '') };
+    for (const b of Object.values(cards)) b.setAttribute('aria-expanded', 'false');
+    // On a phone the bar holds six buttons; those of the class have their place in one of the two cards there.
+    for (const b of [toggles.cover, toggles.furniture]) b.classList.add('extra', 'wide');
+    for (const b of [toggles.dims, toggles.measure, reset]) b.classList.add('wide');
+    const show = showCard(model, this.language, {
+      roof: () => this.toggleRoof(), furniture: () => this.toggleFurniture(), names: () => this.toggleNames(), ceiling: (v) => this.setCeiling(v), around: (v) => this.setAround(v), plan: (v) => this.setPlan(v),
+      layers: () => this.openLayers(), everything: () => this.showEverything(),
+    });
+    /** The result of what stands under "More" is in the picture: the card makes room for it. */
+    const item = (name: IconName, word: keyof typeof t.short, text: string, keys: string, run: () => void, slim = false): MoreItem => ({ icon: name, word: t.short[word], text, keys, slim, run: () => { this.closeCard(); run(); } });
     const hasLamps = [...model.entities.keys()].some((id) => model.isLamp(id));
-    const sep = () => h('span', { class: 'sep' });
+    const more = moreCard<More>(this.language, [
+      ['xray', item('xray', 'xray', t.xray, '5', () => this.patch({ mode: this.state.mode === 'xray' ? 'solid' : 'xray' }), true)],
+      ['dims', item('dims', 'dims', t.dimsHint, 'M', () => this.toggleDims(), true)],
+      ['measure', item('ruler', 'measure', t.measure, 'L', () => this.setTool('measure'), true)],
+      ['wire', item('wire', 'wire', t.wire, '6', () => this.patch({ mode: this.state.mode === 'wire' ? 'solid' : 'wire' }))],
+      ...(model.controls.length ? [['controls', item('relation', 'controls', t.controlsHint, 'R', () => this.patch({ controls: !this.state.controls }))] as [More, MoreItem]] : []),
+      ...(hasLamps ? [['demo', item('lamp', 'demo', t.demo, 'O', () => this.setTool('demo'))] as [More, MoreItem]] : []),
+      ...(model.shutters.length ? [['shutters', item('shutter', 'shutters', t.shutter.all, 'J', () => this.toggleAllShutters())] as [More, MoreItem]] : []),
+      ['home', item('home', 'home', t.home, 'H', () => this.goHome(), true)],
+    ]);
+    const sep = (of = '') => h('span', { class: `sep ${of}` });
     const dock = h('div', { class: 'dock card', role: 'toolbar', 'aria-label': t.view },
       h('div', { class: 'group', role: 'radiogroup', 'aria-label': t.view }, views.orbit, views.top, embed ? null : views.walk), sep(),
-      h('div', { class: 'group extra', role: 'radiogroup', 'aria-label': t.display }, modes.solid, modes.xray, embed ? null : modes.wire), h('span', { class: 'sep extra' }),
-      h('div', { class: 'group' }, toggles.cover, ...(embed ? [] : [toggles.section, toggles.dims, toggles.labels, toggles.measure, model.controls.length ? toggles.controls : null, hasLamps ? toggles.demo : null, shutters ? toggles.shutters : null]), tool('home', 'home', t.home, () => this.goHome(), 'H')));
+      h('div', { class: 'group extra wide', role: 'radiogroup', 'aria-label': t.display }, modes.solid, modes.xray), sep('extra wide'),
+      ...(embed ? [h('div', { class: 'group' }, model.geo.roofs.length ? toggles.cover : null, reset)] : [
+        h('div', { class: 'group' }, model.geo.roofs.length ? toggles.cover : null, hasFurniture(model) ? toggles.furniture : null, cards.show), sep('wide'),
+        h('div', { class: 'group' }, toggles.section, toggles.dims, toggles.measure), sep('wide'),
+        h('div', { class: 'group' }, cards.more, reset),
+      ]));
 
     const tree = treePanel(model, this.language, {
-      select: (id) => this.reveal(id), focus: (id) => this.focusRoom(id), storey: (id) => this.showStorey(id), patch: (p) => this.patch(p), only: (ids) => this.onlySystems(ids), scope: (scope) => this.setScope(scope),
+      select: (id) => this.reveal(id), focus: (id) => this.focusRoom(id), storey: (id) => this.showStorey(id), patch: (p) => this.patch(p), only: (ids) => this.onlySystems(ids), scope: (scope) => this.setScope(scope), plan: (v) => this.setPlan(v),
     });
     const layers = layersPanel(model, this.language, format, {
-      select: (id) => this.reveal(id), focus: (id) => this.focusRoom(id), storey: (id) => this.showStorey(id), patch: (p) => this.patch(p), only: (ids) => this.onlySystems(ids), scope: (scope) => this.setScope(scope),
+      select: (id) => this.reveal(id), focus: (id) => this.focusRoom(id), storey: (id) => this.showStorey(id), patch: (p) => this.patch(p), only: (ids) => this.onlySystems(ids), scope: (scope) => this.setScope(scope), plan: (v) => this.setPlan(v),
     });
     const lines = linesPanel(model, this.language, format, { select: (id) => this.reveal(id), systems: (ids) => this.chooseSystems(ids) });
     const groups = disciplineGroups(model);
@@ -487,9 +519,9 @@ export class NosquareViewer extends HTMLElement {
         embed ? h('span') : h('div', { class: 'group start' }, h('div', { class: 'group card' }, menu), search, slot),
         centre,
         embed ? (full ? h('a', { class: 'card open-full', href: full, target: window === window.top && matchMedia('(max-width: 760px)').matches ? null : '_blank', rel: 'noopener', 'data-tip': t.openFull, 'aria-label': t.openFull }, icon('full', 18)) : h('span')) : settings),
-      side, detail, h('div', { class: 'bottom' }, hint, section.el, dock), toast, north, palette.dialog, tip);
+      side, detail, h('div', { class: 'bottom' }, hint, section.el, show.el, more.el, dock), toast, north, palette.dialog, tip);
     this.bindTips(root, tip);
-    return { root, stage, canvas, storeyButtons, explode, scopes, earth, focus, crumb, front, menu, views, modes, toggles, tree, layers, lines, chips, groups, tabs, side, detail, section, hint, toast, palette, slot, dock, centre, colors, live, north, format };
+    return { root, stage, canvas, storeyButtons, explode, scopes, earth, focus, crumb, front, menu, views, modes, toggles, cards, show, more, tree, layers, lines, chips, groups, tabs, side, detail, section, hint, toast, palette, slot, dock, centre, colors, live, north, format };
   }
 
   /** After three uses the words below the icons go where space is short. */
@@ -588,6 +620,7 @@ export class NosquareViewer extends HTMLElement {
   /** Changes part of the view. `home` also moves the camera to the automatic view of the new state. */
   private patch(p: Partial<ViewState>, home = false) {
     // A value belongs to one property.
+    if (p.mode) this.planXray = false;
     this.setState({ ...this.state, ...(p.color ? { value: null } : {}), ...p }, { home });
   }
   private setState(next: ViewState, opts: { camera?: boolean; animate?: boolean; home?: boolean } = {}) {
@@ -596,8 +629,11 @@ export class NosquareViewer extends HTMLElement {
     if (!engine || !model || !ui) return;
     const before = engine.state;
     if (next.room) next.storey = model.entities.get(next.room)?.storey ?? next.storey;
+    if (next.garden && model.order.get(next.storey ?? '') !== model.groundLevel) next.garden = false;
+    if (opts.camera) this.planXray = false;
     if (before.sel !== next.sel) {
       this.scope = 'run';
+      if (next.sel && this.oneSheet) this.closeCard(); // the sheet of the object takes its place
       if (next.sel) engine.hidden.delete(next.sel);
       if (!next.sel) this.spot = null;
       this.emit('nosquare-select', { id: next.sel, kind: next.sel ? model.entities.get(next.sel)?.kind : null });
@@ -633,26 +669,210 @@ export class NosquareViewer extends HTMLElement {
   }
 
   private showStorey(id: string | null) {
-    this.patch({ storey: id, room: null, explode: false, cam: null, ...(id && this.state.scope === 'plot' ? { scope: 'all' as const } : {}), view: this.state.view === 'walk' ? 'orbit' : this.state.view }, true);
+    this.patch({ storey: id, garden: false, room: null, explode: false, cam: null, ...(id && this.state.scope === 'plot' ? { scope: 'all' as const } : {}), view: this.state.view === 'walk' ? 'orbit' : this.state.view }, true);
   }
-  /** House, plot or both. A storey shown alone has no garden around it, so it is left. */
+  /** House, plot or both. The storey at ground level can have its garden, any other is left for it. */
   private setScope(scope: Scope) {
+    const { storey, room, explode } = this.state;
+    if (storey && !room && !explode && scope !== 'plot' && this.model!.order.get(storey) === this.model!.groundLevel) return this.patch({ garden: scope === 'all', cam: null, view: this.state.view === 'walk' ? 'orbit' : this.state.view }, true);
     this.patch({ scope, storey: null, room: null, explode: false, cam: null, view: this.state.view === 'walk' ? 'orbit' : this.state.view }, true);
   }
   private toggleEarth() {
     const earth = !this.state.earth;
-    const hidden = this.state.scope === 'house' || this.engine?.level !== null || this.state.explode;
+    const hidden = !gardenShown(this.state, this.model!, this.engine?.level ?? null);
     if (earth && hidden) this.patch({ earth, scope: 'all', storey: null, room: null, explode: false, cam: null }, true);
     else this.patch({ earth });
   }
+  // What is shown ----------------------------------------------------------------------------------------------------
+
+  /** Takes the roof off, or brings it back whatever hid it: also out of a storey, a room or the view from the top, where there is none. */
+  private toggleRoof() {
+    const { engine, model, state } = this;
+    if (!engine || !model?.geo.roofs.length) return;
+    if (this.roof) return this.patch({ cover: false });
+    if (this.noRoof) return this.toast(this.noRoof);
+    for (const r of model.geo.roofs) engine.hidden.delete(r.id);
+    const leave = engine.level !== null || state.view === 'top' || state.scope === 'plot';
+    this.patch({
+      cover: true, hide: state.hide.filter((x) => x !== 'roofs'), structure: 'all',
+      ...(leave ? { storey: null, room: null, cam: null, view: 'orbit' as const, scope: state.scope === 'plot' ? ('all' as const) : state.scope } : {}),
+    }, leave);
+  }
+  private get roof(): boolean {
+    return this.engine!.shows((p) => p.entity.kind === 'roof');
+  }
+  private get furniture(): boolean {
+    return this.engine!.shows((p) => this.model!.isFurniture(p.entity), { sel: null, mark: [] });
+  }
+  /** What the button has to change for the furniture that belongs here to be seen. */
+  private get furnished(): Partial<ViewState> {
+    const { off, hide, structure } = this.state;
+    return { off: off.filter((g) => g !== 'furniture'), hide: hide.filter((x) => x !== 'elements'), structure: structure === 'only' ? 'all' : structure };
+  }
+  private toggleFurniture() {
+    const { engine, model, state } = this;
+    if (!engine || !model) return;
+    if (this.furniture) return this.patch({ off: [...state.off, 'furniture'] });
+    if (this.noFurniture) return this.toast(this.noFurniture);
+    for (const id of [...engine.hidden]) if (model.isFurniture(model.entities.get(id)!)) engine.hidden.delete(id);
+    this.patch(this.furnished);
+  }
+  private get noRoof(): string {
+    return this.model!.geo.roofs.length ? this.absent(this.model!.geo.roofs.map((r) => r.state)) : '';
+  }
+  private get noFurniture(): string {
+    const { engine, model, furnished: change } = this;
+    if (!hasFurniture(model!)) return '';
+    const there = (more: Partial<ViewState> = {}) => {
+      const [hidden, none] = [engine!.hidden, new Set<string>()];
+      engine!.hidden = none; // what was hidden piece by piece comes back with the button
+      const seen = engine!.shows((p) => model!.isFurniture(p.entity), { ...change, sel: null, mark: [], ...more });
+      engine!.hidden = hidden;
+      return seen;
+    };
+    if (there()) return '';
+    const t = dict[this.language];
+    return there({ states: ['existing', 'under_construction', 'planned'] }) ? t.show.notWith(t.planModes[planShown(this.state)]) : t.show.none;
+  }
+  /** Why nothing of these states is there with the plan as it is chosen. With the plan alone the house stays as the place it is planned in. */
+  private absent(states: string[]): string {
+    const chosen: readonly string[] = this.state.states;
+    const t = dict[this.language];
+    return states.some((x) => chosen.includes(x) || (x !== 'removed' && chosen.includes('planned') && !chosen.includes('existing'))) ? '' : t.show.notWith(t.planModes[planShown(this.state)]);
+  }
+  private toggleNames() {
+    this.patch({ labels: !this.state.labels });
+  }
+  /** The choices of a ceiling here; none where the roof is on it, or while walking below it. */
+  private get ceilings(): Ceiling[] {
+    const { engine, model, state } = this;
+    const level = engine?.level ?? null;
+    if (!engine || !model || state.view === 'walk' || underRoof(state, model, level, engine.hidden)) return [];
+    const some: Ceiling[] = [];
+    if (level !== null && engine.shows((p) => !!model.ceilingBeams.get(p.entity.id)?.has(level), { ceiling: 'beams', sel: null, mark: [] })) some.push('beams');
+    if (engine.shows((p) => p.when === 'lid', { ceiling: 'whole', sel: null, mark: [] })) some.push('whole');
+    return some.length ? ['off', ...some] : [];
+  }
+  private ceilingOf(some: Ceiling[]): Ceiling {
+    const { ceiling } = this.state;
+    if (some.includes(ceiling)) return ceiling;
+    return ceiling === 'whole' && some.includes('beams') ? 'beams' : 'off'; // the beams are a part of the whole
+  }
+  private setCeiling(ceiling: Ceiling) {
+    this.patch({ ceiling });
+  }
+  private nextCeiling() {
+    const some = this.ceilings;
+    if (some.length) this.setCeiling(some[(some.indexOf(this.ceilingOf(some)) + 1) % some.length]);
+    else this.toast(this.noCeiling);
+  }
+  private get noCeiling(): string {
+    const t = dict[this.language].show;
+    const { engine, model, state } = this;
+    if (state.view === 'walk') return t.walk;
+    if (underRoof(state, model!, engine!.level, engine!.hidden)) return t.under;
+    return state.structure === 'only' && state.scope !== 'plot' ? t.bones : t.none;
+  }
+  private get around(): Around {
+    return this.model ? aroundShown(this.state, this.model, this.engine?.level ?? null) : 'off';
+  }
+  /** What stands next door is not to be seen around an upper storey, a room or storeys pulled apart: who asks for it leaves them. */
+  private setAround(around: Around) {
+    const { engine, model, state } = this;
+    const level = engine!.level;
+    const leave = around !== 'off' && (state.explode || state.room !== null || (level !== null && level !== model!.groundLevel));
+    this.patch({ around, ...(leave ? { room: null, explode: false, cam: null, storey: level === model!.groundLevel ? this.outer : null } : {}) }, leave);
+  }
+  private nextAround() {
+    this.setAround(({ off: 'faint', faint: 'solid', solid: 'off' } as const)[this.around]);
+  }
+  /** A planned line in a wall or in the ground is only seen through them; the walls close again with the plan. */
+  private setPlan(plan: PlanShown) {
+    const { mode, systems } = this.state;
+    const states: ViewState['states'] = plan === 'planned' ? ['planned'] : plan === 'both' ? ['existing', 'under_construction', 'planned'] : ['existing', 'under_construction'];
+    const open = plan !== 'existing' && mode === 'solid' && planHidden(this.model!);
+    const close = plan === 'existing' && mode === 'xray' && this.planXray && !systems.length;
+    const kept = this.planXray && plan !== 'existing';
+    this.patch({ states, ...(open ? { mode: 'xray' as const } : close ? { mode: 'solid' as const } : {}) });
+    this.planXray = open || kept;
+  }
+  private get present(): Set<string> {
+    return new Set([...this.model!.entities.values()].map((e) => e.status.state));
+  }
+  /** Something is switched off that is normally there. A storey alone has no roof: that is no loss. */
+  private get less(): boolean {
+    const { cover, hide, off, labels, structure, states } = this.state;
+    return !cover || !!hide.length || !!off.length || !labels || structure !== 'all' || !!this.engine?.hidden.size || !initialState().states.every((x) => states.includes(x) || !this.present.has(x));
+  }
+  /** Ends whatever hides something; the storey, the room and the camera stay. */
+  private showEverything() {
+    this.engine?.hidden.clear();
+    this.patch({ cover: true, hide: [], off: [], labels: true, structure: 'all', states: [...new Set([...initialState().states, ...this.state.states])] });
+  }
+
+  /** As in the styles: a phone, and a phone held sideways. */
+  private get narrow(): boolean {
+    return this.ui!.root.clientWidth <= 760;
+  }
+  private get oneSheet(): boolean {
+    return this.narrow || this.ui!.root.clientHeight <= 500;
+  }
+
+  // The cards above the toolbar --------------------------------------------------------------------------------------
+
+  private openCard(card: Card) {
+    const { ui } = this;
+    if (!ui || this.hasAttribute('embed')) return;
+    if (this.card === card) return this.closeCard();
+    if (!this.card) this.opener = this.root.activeElement as HTMLElement | null;
+    if (this.oneSheet) {
+      if (this.narrow) this.sideOpen = false;
+      if (this.state.sel) this.patch({ sel: null });
+    }
+    this.card = card;
+    if (card === 'show') this.renderShow();
+    this.renderCards();
+    [...ui[card].el.querySelectorAll<HTMLElement>('button:not([tabindex="-1"]):not(:disabled)')].find((b) => b.offsetWidth)?.focus({ preventScroll: true });
+  }
+  /** The focus goes back to where it was, unless somebody has gone on already. */
+  private closeCard() {
+    const { ui, card } = this;
+    if (!ui || !card) return;
+    const inside = ui[card].el.contains(this.root.activeElement);
+    this.card = null;
+    this.renderCards();
+    if (inside) (this.opener?.isConnected && this.opener.offsetWidth ? this.opener : ui.cards[card]).focus({ preventScroll: true });
+    this.opener = null;
+  }
+  private renderCards() {
+    const { ui, engine } = this;
+    if (!ui || !engine) return;
+    const changed = (['show', 'more'] as const).some((k) => ui[k].el.hidden === (this.card === k));
+    for (const k of ['show', 'more'] as const) {
+      ui[k].el.hidden = this.card !== k;
+      ui.cards[k].setAttribute('aria-expanded', String(this.card === k));
+    }
+    ui.root.classList.toggle('card-open', this.card !== null);
+    this.renderSide();
+    // The house moves into what the card leaves free, as long as nobody has turned it.
+    if (changed && !this.state.cam && this.state.view !== 'walk') engine.home();
+  }
+  private openLayers() {
+    this.side = 'layers';
+    this.sideOpen = true;
+    if (this.narrow) this.closeCard();
+    this.renderSide();
+    this.ui!.tabs.layers.focus({ preventScroll: true });
+  }
+
   /** The storey that stays when the room is left. The only one would stand there without roof and plot, with nothing on the screen that leads back out. */
-  private get around(): string | null {
+  private get outer(): string | null {
     const { room, storey } = this.state;
     return room && (this.model!.onlyRoom || this.model!.storeyIds.length < 2) ? null : storey;
   }
   private leaveRoom() {
     const { room, sel } = this.state;
-    this.patch({ room: null, storey: this.around, sel: sel === room ? null : sel, cam: null }, true);
+    this.patch({ room: null, storey: this.outer, sel: sel === room ? null : sel, cam: null }, true);
   }
   private setView(view: View) {
     this.patch({ view, cam: null, explode: view === 'orbit' && this.state.explode });
@@ -670,7 +890,7 @@ export class NosquareViewer extends HTMLElement {
   }
   private openLines() {
     this.side = 'lines';
-    this.sideOpen = this.sideOpen || this.ui!.root.clientWidth >= 760;
+    this.sideOpen = this.sideOpen || !this.narrow;
   }
   private chooseSystems(ids: string[]) {
     const { systems, mode, view } = this.state;
@@ -678,7 +898,7 @@ export class NosquareViewer extends HTMLElement {
     this.patch({ systems: this.model!.geo.systems.map((s) => s.id).filter((id) => ids.includes(id)), mode: next, view: view === 'walk' ? 'orbit' : view, sel: null }, this.state.cam === null);
   }
   private onlySystems(ids: string[]) {
-    this.patch({ systems: ids, mode: 'xray', room: null, storey: this.around, sel: null, view: this.state.view === 'walk' ? 'orbit' : this.state.view });
+    this.patch({ systems: ids, mode: 'xray', room: null, storey: this.outer, sel: null, view: this.state.view === 'walk' ? 'orbit' : this.state.view });
   }
   /** Selects an object from a list and makes sure it can be seen. */
   private reveal(id: string) {
@@ -689,9 +909,10 @@ export class NosquareViewer extends HTMLElement {
     const { storey, room } = this.state;
     if (isOutside(e)) {
       const garden = e.kind !== 'segment' || this.state.storey === null; // a line into the garden also has a part in the house
-      if (garden) Object.assign(p, { storey: null, room: null, explode: false });
+      const here = gardenShown(this.state, this.model!, this.engine?.level ?? null) || (e.kind === 'around' && this.around !== 'off');
+      if (garden && !here) Object.assign(p, { storey: null, room: null, explode: false });
       const alsoInside = e.kind === 'found' && !e.data.points.every(inGarden);
-      if (garden && (this.state.scope === 'house' || alsoInside)) p.scope = 'all';
+      if (garden && !here && (this.state.scope === 'house' || alsoInside)) p.scope = 'all';
       if (['node', 'segment', 'trench', 'found'].includes(e.kind)) p.earth = true;
       this.spot = null;
       this.patch(p);
@@ -739,6 +960,7 @@ export class NosquareViewer extends HTMLElement {
   }
   private toggleSide() {
     this.sideOpen = !this.sideOpen;
+    if (this.sideOpen && this.ui && this.narrow) this.closeCard();
     this.renderSide();
     if (this.sideOpen) this.ui?.side.querySelector<HTMLElement>('[role=tab][aria-selected=true]')?.focus({ preventScroll: true });
     else this.ui?.menu.focus({ preventScroll: true });
@@ -809,18 +1031,29 @@ export class NosquareViewer extends HTMLElement {
 
   // Rendering of the interface ---------------------------------------------------------------------------------------
 
+  /** Only while the card is open: finding out what can be seen takes time in a large building. */
+  private renderShow() {
+    const { roof, furniture, ceilings, state, less } = this;
+    this.ui!.show.update({ roof, furniture, noRoof: roof ? '' : this.noRoof, noFurniture: furniture ? '' : this.noFurniture, names: state.labels, ceiling: this.ceilingOf(ceilings), ceilings, note: ceilings.length ? '' : this.noCeiling, around: this.around, plan: planShown(state), less });
+  }
   private render(detail: boolean) {
     const { ui, state, model } = this;
     if (!ui || !model) return;
     const t = dict[this.language];
     for (const [id, b] of ui.storeyButtons) b.setAttribute('aria-checked', String(id === state.storey));
-    for (const [x, b] of ui.scopes) b.setAttribute('aria-checked', String(x === state.scope && !state.storey && !state.room && !state.explode));
+    for (const [x, b] of ui.scopes) b.setAttribute('aria-checked', String(x === scopeShown(state, model) && !state.room && !state.explode && (!state.storey || model.order.get(state.storey) === model.groundLevel)));
     ui.earth.setAttribute('aria-pressed', String(state.earth));
     ui.explode.setAttribute('aria-pressed', String(state.explode));
     for (const [k, b] of Object.entries(ui.views)) b.setAttribute('aria-checked', String(k === state.view));
     for (const [k, b] of Object.entries(ui.modes)) b.setAttribute('aria-checked', String(k === state.mode));
-    const pressed = { cover: state.cover, section: this.sectionOpen, dims: state.dims, labels: state.labels, measure: this.tool === 'measure', controls: state.controls, demo: this.tool === 'demo', shutters: this.engine!.shut.size > 0 };
+    const { roof, furniture } = this;
+    const tools = { dims: state.dims, measure: this.tool === 'measure' };
+    const pressed = { ...tools, cover: roof, furniture, section: this.sectionOpen };
     for (const [k, b] of Object.entries(ui.toggles)) b.setAttribute('aria-pressed', String(pressed[k as keyof typeof pressed]));
+    const { less } = this;
+    if (this.card === 'show') this.renderShow();
+    this.dot(ui.cards.show, t.show.title, less ? t.show.less : '');
+    this.renderMore();
     ui.focus.hidden = !state.room;
     ui.front.hidden = !this.fronts;
     ui.front.setAttribute('aria-pressed', String(state.front));
@@ -841,11 +1074,33 @@ export class NosquareViewer extends HTMLElement {
     this.renderSide();
     this.refreshOverlay();
   }
+  /** A dot says that something is off, or on, that the bar itself does not name. */
+  private dot(b: HTMLElement, name: string, what: string) {
+    b.classList.toggle('dotted', !!what);
+    b.setAttribute('aria-label', what ? `${name}: ${what}` : name);
+  }
+  /** What stands under "More" depends on the width as well. */
+  private renderMore() {
+    const { state, narrow } = this;
+    const ui = this.ui!;
+    const t = dict[this.language];
+    const on: Record<Exclude<More, 'home'>, boolean> = {
+      dims: state.dims, measure: this.tool === 'measure', xray: state.mode === 'xray', wire: state.mode === 'wire', controls: state.controls, demo: this.tool === 'demo', shutters: this.engine!.shut.size > 0,
+    };
+    const running: string[] = [];
+    for (const [k, b] of ui.more.buttons) {
+      if (k === 'home') continue;
+      b.setAttribute('aria-pressed', String(on[k]));
+      if (on[k] && !b.hidden && (narrow || !b.classList.contains('slim'))) running.push(t.short[k]);
+    }
+    this.dot(ui.cards.more, t.more, running.join(', '));
+  }
   private renderLive() {
     const { ui, now, model } = this;
     if (!ui || !model) return;
     ui.live.hidden = !now;
-    ui.toggles.demo.hidden = !!now;
+    const switching = ui.more.buttons.get('demo');
+    if (switching) switching.hidden = !!now;
     if (!now) return;
     const t = dict[this.language].live;
     const { lamps, openings, missing } = busy(model, now);
@@ -927,12 +1182,19 @@ export class NosquareViewer extends HTMLElement {
     this.engine.overlay.update(this.ui.format, this.language);
     this.engine.invalidate();
   }
+  private resized() {
+    this.renderMore();
+    this.updateInsets();
+  }
   /** Tells the camera which part of the canvas the panels leave free. */
   private updateInsets() {
     const { ui, engine } = this;
     if (!ui || !engine) return;
-    const { clientWidth: w, clientHeight: hgt } = ui.root;
-    const narrow = w < 760;
+    const { clientHeight: hgt } = ui.root;
+    const { narrow } = this;
+    ui.root.classList.toggle('roomy', narrow || matchMedia('(pointer: coarse)').matches); // rows for a finger
+    const cards = [ui.show.el, ui.more.el];
+    const aside = Math.max(0, ...cards.map((el) => (getComputedStyle(el).position === 'absolute' ? el.offsetWidth : 0)));
     const embed = this.hasAttribute('embed');
     // A way back stays in sight, a list of buildings moves into the panel.
     const back = ui.slot.assignedElements().some((x) => x.localName === 'a');
@@ -941,9 +1203,9 @@ export class NosquareViewer extends HTMLElement {
     const sheet = narrow && (!ui.side.hidden || !ui.detail.hidden);
     engine.setInsets({
       left: !narrow && !ui.side.hidden ? ui.side.offsetWidth + 12 : 0,
-      right: !narrow && !ui.detail.hidden ? ui.detail.offsetWidth + 12 : 0,
+      right: !narrow && !ui.detail.hidden ? ui.detail.offsetWidth + 12 : aside && aside + 12,
       top: embed && hgt < 420 ? 40 : ui.centre.getBoundingClientRect().bottom - ui.root.getBoundingClientRect().top + 8,
-      bottom: sheet ? Math.max(ui.side.offsetHeight, ui.detail.offsetHeight) + 12 : (ui.dock.offsetHeight || 40) + 26 + (ui.section.el.hidden ? 0 : ui.section.el.offsetHeight + 10),
+      bottom: sheet && !this.card ? Math.max(ui.side.offsetHeight, ui.detail.offsetHeight) + 12 : (ui.dock.offsetHeight || 40) + 26 + [ui.section.el, ...(aside ? [] : cards)].reduce((n, el) => n + (el.offsetHeight ? el.offsetHeight + 10 : 0), 0),
     });
   }
 
@@ -1000,7 +1262,7 @@ export class NosquareViewer extends HTMLElement {
     });
     canvas.addEventListener('keyup', (e) => engine.keyUp(e));
     canvas.addEventListener('blur', () => engine.keyUp(null));
-    new ResizeObserver(() => this.engine === engine && this.updateInsets()).observe(canvas);
+    new ResizeObserver(() => this.engine === engine && this.resized()).observe(canvas);
   }
 
   private hover(x: number, y: number) {
@@ -1008,7 +1270,7 @@ export class NosquareViewer extends HTMLElement {
     if (this.hasAttribute('place')) return void (engine.canvas.style.cursor = 'crosshair');
     const hit = engine.pick(x, y);
     if (this.tool === 'measure') {
-      engine.overlay.cursor = hit ? (engine.snap(hit, x, y) ?? hit.world) : null;
+      engine.overlay.cursor = hit ? this.measuredAt(hit, x, y) : null;
       this.refreshOverlay();
       return;
     }
@@ -1019,13 +1281,19 @@ export class NosquareViewer extends HTMLElement {
     engine.canvas.title = id ? this.model!.label(id, this.language) : '';
   }
 
+  private measuredAt(hit: Hit, x: number, y: number, radius?: number) {
+    const engine = this.engine!;
+    const p = engine.snap(hit, x, y, radius) ?? hit.world;
+    if (hit.entity.kind === 'solar') engine.overlay.onPanel.set(p, heightOver(this.model!, hit.entity.data, engine.toModel(p)));
+    return p;
+  }
   private activate(x: number, y: number, tolerance: number) {
     const engine = this.engine!;
     if (this.hasAttribute('place')) return this.choosePlace(x, y, tolerance / 4);
     const hit = engine.pick(x, y, tolerance);
     if (this.tool === 'measure') {
       if (!hit) return;
-      const p = engine.snap(hit, x, y, tolerance * 2) ?? hit.world;
+      const p = this.measuredAt(hit, x, y, tolerance * 2);
       const o = engine.overlay;
       if (o.pending) {
         o.measurements.push([o.pending, p]);
@@ -1082,10 +1350,12 @@ export class NosquareViewer extends HTMLElement {
     const key = e.key.toLowerCase();
     const walk = this.state.view === 'walk';
     const run: Record<string, () => void> = {
-      ...(this.model?.geo.site ? { g: () => this.toggleEarth(), p: () => this.setScope(({ house: 'all', all: 'plot', plot: 'house' } as const)[this.state.scope]) } : {}),
+      ...(this.model?.geo.site ? { g: () => this.toggleEarth(), p: () => this.setScope(({ house: 'all', all: 'plot', plot: 'house' } as const)[scopeShown(this.state, this.model!)]) } : {}),
       '/': () => this.openPalette(), b: () => this.toggleSide(), 1: () => this.setView('orbit'), 2: () => this.setView('top'), 3: () => this.setView('walk'),
-      4: () => this.patch({ mode: 'solid' }), 5: () => this.patch({ mode: 'xray' }), 6: () => this.patch({ mode: 'wire' }), c: () => this.patch({ cover: !this.state.cover }),
-      v: () => this.toggleSection(), m: () => this.toggleDims(), n: () => this.patch({ labels: !this.state.labels }), l: () => this.setTool('measure'), r: () => this.patch({ controls: !this.state.controls }),
+      4: () => this.patch({ mode: 'solid' }), 5: () => this.patch({ mode: 'xray' }), 6: () => this.patch({ mode: 'wire' }), c: () => this.toggleRoof(), k: () => this.nextCeiling(), s: () => this.openCard('show'),
+      ...(this.model && hasFurniture(this.model) ? { t: () => this.toggleFurniture() } : {}),
+      ...(this.model?.geo.around?.length ? { u: () => this.nextAround() } : {}),
+      v: () => this.toggleSection(), m: () => this.toggleDims(), n: () => this.toggleNames(), l: () => this.setTool('measure'), r: () => this.patch({ controls: !this.state.controls }),
       ...(this.model?.shutters.length ? { j: () => this.toggleAllShutters() } : {}),
       ...(this.fronts ? { f: () => this.toggleFront() } : {}),
       o: () => this.setTool('demo'), h: () => this.goHome(), x: () => this.patch({ explode: !this.state.explode, storey: null, room: null, cam: null, view: 'orbit' }, true),
@@ -1094,10 +1364,11 @@ export class NosquareViewer extends HTMLElement {
     e.preventDefault();
     run[key]();
   }
-  /** Leaves one step: tool, colour mode, walk, selection, marks, room, storey. */
+  /** Leaves one step: an open card, tool, colour mode, walk, selection, marks, room, storey. */
   private escape(): boolean {
     const s = this.state;
-    if (this.tool) this.setTool(this.tool);
+    if (this.card) this.closeCard();
+    else if (this.tool) this.setTool(this.tool);
     else if (s.color !== 'natural') this.patch({ color: 'natural' });
     else if (s.view === 'walk') this.setView('orbit');
     else if (s.sel && s.sel !== s.room) this.patch({ sel: null });
@@ -1141,11 +1412,18 @@ export class NosquareViewer extends HTMLElement {
           label: `${propertyName(model, key, this.language)}: ${propertyText(model.geo.properties[key], b.value, this.language, ui.format)} (${b.count})`, icon: 'layers', run: () => this.patch({ color: key, value: b.id }),
         })),
       ]),
-      ...(model.groups.includes('furniture') ? [{ label: t.groups.furniture, icon: 'layers', run: () => this.patch({ off: this.state.off.includes('furniture') ? this.state.off.filter((g) => g !== 'furniture') : [...this.state.off, 'furniture'] }) } as Command] : []),
+      ...(model.geo.roofs.length ? [{ label: t.show.roof, icon: 'cover', keys: 'C', run: () => this.toggleRoof() } as Command] : []),
+      ...(hasFurniture(model) ? [{ label: t.groups.furniture, icon: 'sofa', keys: 'T', run: () => this.toggleFurniture() } as Command] : []),
+      { label: t.labels, icon: 'tag', keys: 'N', run: () => this.toggleNames() },
+      ...this.ceilings.map((x): Command => ({ label: `${t.show.ceiling}: ${t.show[x]}`, icon: 'layers', keys: 'K', run: () => this.setCeiling(x) })),
+      ...(model.geo.around?.length ? (['off', 'faint', 'solid'] as const).map((x): Command => ({ label: `${t.show.around}: ${t.show[x]}`, icon: 'building', keys: 'U', run: () => this.setAround(x) })) : []),
+      ...(hasPlan(model) ? (['existing', 'both', 'planned'] as const).map((x): Command => ({ label: `${t.plan}: ${t.planModes[x]}`, icon: 'layers', run: () => this.setPlan(x) })) : []),
+      ...(this.less ? [{ label: t.show.again, icon: 'eye', run: () => this.showEverything() } as Command] : []),
       { label: `${t.colorBy}: ${t.natural}`, icon: 'layers', run: () => this.patch({ color: 'natural' }) },
       { label: t.controls, icon: 'relation', keys: 'R', run: () => this.patch({ controls: !this.state.controls }) },
-      ...(this.now ? [] : [{ label: t.demoAll, icon: 'lamp', run: () => this.toggleAllLamps() } as Command]),
+      ...(this.now ? [] : [{ label: t.demo, icon: 'lamp', keys: 'O', run: () => this.setTool('demo') }, { label: t.demoAll, icon: 'lamp', run: () => this.toggleAllLamps() }] as Command[]),
       ...(model.shutters.length ? [{ label: t.shutter.all, icon: 'shutter', keys: 'J', run: () => this.toggleAllShutters() } as Command] : []),
+      { label: t.home, icon: 'home', keys: 'H', run: () => this.goHome() },
       { label: t.copyLink, icon: 'link', run: () => this.copyLink() },
     ];
     ui.palette.open(model, this.language, commands, (id) => this.reveal(id));
@@ -1166,8 +1444,12 @@ interface Ui {
   front: HTMLButtonElement;
   menu: HTMLButtonElement;
   views: Record<View, HTMLButtonElement>;
-  modes: Record<Mode, HTMLButtonElement>;
-  toggles: Record<'cover' | 'section' | 'dims' | 'labels' | 'measure' | 'controls' | 'demo' | 'shutters', HTMLButtonElement>;
+  modes: Record<Exclude<Mode, 'wire'>, HTMLButtonElement>;
+  toggles: Record<'cover' | 'furniture' | 'section' | 'dims' | 'measure', HTMLButtonElement>;
+  /** The buttons that open a card, and the cards. */
+  cards: Record<Card, HTMLButtonElement>;
+  show: ShowCard;
+  more: { el: HTMLElement; buttons: Map<More, HTMLButtonElement> };
   tree: HTMLElement;
   layers: LayersPanel;
   colors: HTMLElement;

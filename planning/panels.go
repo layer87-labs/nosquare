@@ -579,7 +579,94 @@ type Field struct {
 	On     []string `json:"on,omitempty"`
 	// Basis says where the measures of the roof come from: survey, plan or assumed. Say it with every number.
 	Basis geometry.Provenance `json:"basis"`
+	// Rafters are those recorded below the panels.
+	Rafters *Rafters `json:"rafters,omitempty"`
 }
+
+// Rafters are those recorded below a field of panels, in mm on the side of the roof: along it from its left end as seen
+// from before the house, up the slope from its lower end, in true size.
+type Rafters struct {
+	*geometry.Rafters
+	// Rows are those that lie beside each other. Their steps lead from the edge of the panels from middle to middle to the
+	// other edge, each with its weakest source.
+	Rows []geometry.RafterRow `json:"rows,omitempty"`
+	Text string               `json:"text"` // the same in short, or how to measure them
+	Note string               `json:"note"`
+}
+
+const (
+	// RaftersNote stands wherever rafters below panels are named.
+	RaftersNote = "Only recorded rafters are named. Hooks, rails, screws, snow and wind loads are not worked out here: they depend on tiles, rafters and place. The maker of the mounting system and a professional do that."
+	// RaftersMissing says how to measure them.
+	RaftersMissing = "Rafters: not entered. To measure them: in the attic, from the gable wall to the middle of the first rafter, then from middle to middle, and the width and height of one. Add how far the roof reaches beyond the wall."
+	raftersBeside  = "Rafters are recorded on this side of the roof, but none lies below the panels."
+	raftersAskew   = "Rafters lie below the panels, but all of them run at an angle to this side of the roof, such as at a hip or a valley. They have no distance here."
+
+	raftersMoreAskew = "More of them below the panels run at an angle, such as at a hip or a valley, and have no distance here"
+)
+
+func raftersOf(g *geometry.Geometry, id, lang string) *Rafters {
+	r := geometry.RaftersUnder(g, id)
+	if r == nil {
+		return nil
+	}
+	result := &Rafters{Rafters: r, Rows: r.Rows(), Note: i18n.T(lang, RaftersNote)}
+	lines := r.Lines()
+	add := func(text string) { result.Text += text }
+	switch {
+	case !r.Recorded:
+		result.Text = i18n.T(lang, RaftersMissing)
+	case len(lines) == 0 && len(r.Askew) > 0:
+		result.Text = i18n.T(lang, raftersAskew)
+	case len(lines) == 0:
+		result.Text = i18n.T(lang, raftersBeside)
+	default:
+		if len(lines) == 1 {
+			add(i18n.T(lang, "one rafter below the panels"))
+		} else {
+			add(i18n.T(lang, "%d rafters below the panels", len(lines)))
+		}
+		if n := r.Planned(); n > 0 {
+			add(", " + i18n.T(lang, "%d of them only planned", n))
+		}
+		var inner []geometry.Step
+		for _, row := range result.Rows {
+			for _, s := range row.Steps[1 : len(row.Steps)-1] {
+				if s.Between == 0 {
+					inner = append(inner, s)
+				}
+			}
+		}
+		if len(inner) > 0 {
+			least, most, weakest := inner[0].Length, inner[0].Length, inner[0].Basis
+			for _, s := range inner {
+				least, most, weakest = min(least, s.Length), max(most, s.Length), observation.Weakest(weakest, s.Basis)
+			}
+			apart := fmt.Sprintf("%.0f", least)
+			if math.Round(most) > math.Round(least) {
+				apart += fmt.Sprintf("–%.0f", most)
+			}
+			add(", " + i18n.T(lang, "%s mm from middle to middle (%s)", apart, i18n.T(lang, sourceText[weakest])))
+		}
+		place := "first one %.0f mm from the left edge of the roof (%s)"
+		if r.Along == 1 {
+			place = "first one %.0f mm from the lower edge of the roof (%s)"
+		}
+		add(", " + i18n.T(lang, place, lines[0].At, i18n.T(lang, sourceText[observation.Weakest(r.Basis, lines[0].Basis)])))
+		if len(result.Rows) > 1 {
+			add(". " + i18n.T(lang, "They lie in %d rows one above the other, each with places of its own", len(result.Rows)))
+		}
+		if off := r.Crooked(); off > 0 {
+			add(". " + i18n.T(lang, "Not all run quite straight: from one end to the other up to %.0f mm. The distances hold halfway between their ends", off))
+		}
+		if len(r.Askew) > 0 {
+			add(". " + i18n.T(lang, raftersMoreAskew))
+		}
+	}
+	return result
+}
+
+var sourceText = map[geometry.Provenance]string{observation.Survey: "measured", observation.Plan: "read off a plan", observation.Assumed: "assumed"}
 
 // Row says which columns of a row have a panel.
 type Row struct {
@@ -767,7 +854,7 @@ func fields(b *building.Building, g *geometry.Geometry, lang string, slopes []Sl
 					f.KeptFree = append(f.KeptFree, name)
 				}
 			}
-			f.Fixed = p.Places != nil
+			f.Fixed, f.Rafters = p.Places != nil, raftersOf(g, x.ID, lang)
 			for _, id := range derived.Collides {
 				if id == p.Roof {
 					f.Beyond = true

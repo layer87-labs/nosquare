@@ -102,6 +102,9 @@ func drawCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (r
 		default:
 			request.Types = []string{"plan"}
 		}
+		if !slices.ContainsFunc(request.Types, func(x string) bool { return x != "panels" }) {
+			request.Planned = true // who asks for panels alone means the planned ones too
+		}
 		return a.drawAll(ctx, m, request, meta, cmp.Or(*out, target), format)
 	}
 }

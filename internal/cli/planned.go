@@ -74,6 +74,9 @@ func plannedListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string)
 			for _, row := range slices.Backward(f.Rows) {
 				lines = append(lines, "    "+a.t("row %d: columns %s", row.Row, strings.Trim(fmt.Sprint(row.Columns), "[]")))
 			}
+			if f.Rafters != nil {
+				lines = append(lines, "    "+f.Rafters.Text)
+			}
 			if f.Unmet > 0 {
 				lines = append(lines, "    "+a.t("%d place(s) left out by hand meet no panel any more", f.Unmet))
 			}

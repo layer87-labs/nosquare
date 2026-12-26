@@ -1,5 +1,5 @@
 import type { P2, P3, Room } from '../contract.ts';
-import { ringNormal } from '../geometry/mesh.ts';
+import { placeSolids, ringNormal } from '../geometry/mesh.ts';
 import { inRing, type Model } from '../model.ts';
 
 const RADIUS = 220;
@@ -44,15 +44,24 @@ export class Walker {
     const box = (ring: P3[]): [number, number, number, number] => [
       Math.min(...ring.map((p) => p[0])), Math.min(...ring.map((p) => p[1])), Math.max(...ring.map((p) => p[0])), Math.max(...ring.map((p) => p[1])),
     ];
+    const standing = geo.elements.filter((e) => e.state !== 'planned' && e.state !== 'removed' && there(e));
+    // steps within a storey, also those made from a template, are walked on like a stair
+    const steps = standing.filter((e) => geo.types[e.type]?.group === 'stair')
+      .flatMap((e) => [...e.solids, ...(geo.objects[e.object ?? '']?.parts ?? []).flatMap((p) => placeSolids(p.solids, e.position, e.direction))]);
+    // partitions and the like stand in the way; a terrace roof does so only outside, where nobody walks
+    const builtIn = standing.filter((e) => geo.types[e.type]?.group !== 'stair' && e.type !== 'core:terrace_roof' && this.model.isBuiltIn(e))
+      .flatMap((e) => (geo.objects[e.object ?? '']?.parts ?? []).flatMap((p) => placeSolids(p.solids, e.position, e.direction)));
     const solids = [
       ...geo.walls.filter((w) => w.state !== 'planned' && w.state !== 'removed' && there(w)).flatMap((w) => w.solids),
-      ...geo.elements.filter((e) => e.state !== 'planned' && e.state !== 'removed' && there(e)).flatMap((e) => e.solids),
+      ...standing.filter((e) => geo.types[e.type]?.group !== 'stair').flatMap((e) => e.solids),
+      ...builtIn,
+      ...steps, // from the side they are in the way
     ];
     this.obstacles = solids.map((s) => ({
       ring: s.bottom, low: Math.min(...s.bottom.map((p) => p[2])), high: Math.max(...s.top.map((p) => p[2])), box: box(s.bottom),
     }));
     const rooms = geo.rooms.filter(there);
-    this.grounds = [...rooms.flatMap((r) => r.floor.facets), ...geo.stairs.filter(there).flatMap((s) => s.solids.map((x) => x.top))].map((ring) => ({ ring, box: box(ring) }));
+    this.grounds = [...rooms.flatMap((r) => r.floor.facets), ...geo.stairs.filter(there).flatMap((s) => s.solids.map((x) => x.top)), ...steps.map((x) => x.top)].map((ring) => ({ ring, box: box(ring) }));
     this.slopes = rooms.flatMap((r) => r.ceiling.facets).filter((ring) => Math.max(...ring.map((p) => p[2])) - Math.min(...ring.map((p) => p[2])) > 200).map((ring) => ({ ring, box: box(ring) }));
     this.base = level === null ? this.model.storey(this.model.storeyIds[0])?.elevation.value ?? 0 : null; // from such a storey nobody can say where the ground is
   }

@@ -5,6 +5,9 @@ export interface OpeningParts {
   frame: Solid[];
   leafClosed: Solid[];
   leafOpen: Solid[];
+  /** Panes in the leaf of a door. */
+  paneClosed: Solid[];
+  paneOpen: Solid[];
   glass: Solid[];
 }
 
@@ -16,7 +19,7 @@ export function openingPoint(o: Opening, u: number, v: number, w: number): P3 {
 
 /** Frame, leaf and glass of a door or window, built inside the wall opening. */
 export function openingParts(o: Opening): OpeningParts {
-  const parts: OpeningParts = { frame: [], leafClosed: [], leafOpen: [], glass: [] };
+  const parts: OpeningParts = { frame: [], leafClosed: [], leafOpen: [], paneClosed: [], paneOpen: [], glass: [] };
   const [a, b, , d] = o.quad_inside;
   const width = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const height = d[2] - a[2];
@@ -53,9 +56,18 @@ export function openingParts(o: Opening): OpeningParts {
     const x0 = profile;
     const x1 = width - profile;
     const ym = o.swing === 1 ? y1 - leaf : y0;
-    parts.leafClosed.push(box(x0, x1, 5, height - profile, ym, ym + leaf));
+    const top = height - profile;
+    let from = x0;
+    // the leaf around its panes, from jamb to jamb
+    for (const [left, low, right, high] of [...(o.glass?.panes ?? [])].sort((p, q) => p[0] - q[0])) {
+      parts.leafClosed.push(box(from, left, 5, top, ym, ym + leaf), box(left, right, 5, Math.max(low, 6), ym, ym + leaf), box(left, right, high, top, ym, ym + leaf));
+      parts.paneClosed.push(box(left, right, Math.max(low, 6), high, ym + leaf / 2 - 8, ym + leaf / 2 + 8));
+      from = right;
+    }
+    parts.leafClosed.push(box(from, x1, 5, top, ym, ym + leaf));
     if (o.hinge === null || o.swing === null) {
       parts.leafOpen = parts.leafClosed;
+      parts.paneOpen = parts.paneClosed;
     } else {
       // Turn the closed leaf around the hinge edge on the swing side.
       const hx = o.hinge === 0 ? x0 : x1;
@@ -71,7 +83,9 @@ export function openingParts(o: Opening): OpeningParts {
         const [x, y] = [p[0] - pivot[0], p[1] - pivot[1]];
         return [pivot[0] + x * Math.cos(angle) - y * Math.sin(angle), pivot[1] + x * Math.sin(angle) + y * Math.cos(angle), p[2]];
       };
-      parts.leafOpen = parts.leafClosed.map((s) => ({ ...s, bottom: s.bottom.map(turnPoint), top: s.top.map(turnPoint) }));
+      const turned = (solids: Solid[]) => solids.map((s) => ({ ...s, bottom: s.bottom.map(turnPoint), top: s.top.map(turnPoint) }));
+      parts.leafOpen = turned(parts.leafClosed);
+      parts.paneOpen = turned(parts.paneClosed);
     }
     return parts;
   }
