@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { type Geometry, type P3, parseGeometry, type Solid } from '../src/contract.ts';
-import { facesOf, linesOff, uncovered } from '../src/geometry/flush.ts';
+import { BURIED, facesOf, linesOff, uncovered } from '../src/geometry/flush.ts';
 import { emptyMesh, length, pushPrism, ringNormal } from '../src/geometry/mesh.ts';
 import { Model } from '../src/model.ts';
 import type { Part } from '../src/scene/batch.ts';
@@ -58,6 +58,9 @@ describe('faces in one plane', () => {
     const lines = linesOff([[0, 500, -100], [0, 500, 200]], roof);
     expect(lines).toHaveLength(1);
     expect(lines[0][1][2]).toBeCloseTo(-2, 0);
+    expect(linesOff([[20, 500, 100], [20, 500, 200]], roof, BURIED)).toEqual([]); // from far away it would show through
+    expect(linesOff([[100, 500, 100], [100, 500, 200]], roof, BURIED)).toHaveLength(1);
+    expect(linesOff([[400, 400, 0], [500, 400, 0]], roof, BURIED)).toHaveLength(1); // of a rafter under the roof
     expect(linesOff([[-500, 500, 100], [500, 500, 100]], roof)).toEqual([[[-500, 500, 100], [500, 500, 100]]]); // through the surface
   });
 });
@@ -66,7 +69,10 @@ describe('a rafter at the verge', () => {
   it('is left to the roof as long as that is solid', () => {
     const drawn = rafters(example());
     expect(drawn.length).toBeGreaterThan(0);
-    for (const p of drawn) expect(atVerge(p)).toBe(0);
+    for (const p of drawn) {
+      expect(atVerge(p)).toBe(0);
+      for (const x of surface(p).flat()) expect(x[0]).toBeGreaterThan(-295); // the sides that end there would show as a line
+    }
     for (const [a, b] of drawn.flatMap((p) => (p as unknown as { edges: [P3, P3][] }).edges)) expect(Math.abs(a[0] + 300) + Math.abs(b[0] + 300)).toBeGreaterThan(2);
   });
 
@@ -80,7 +86,7 @@ describe('a rafter at the verge', () => {
 
   it('is drawn as usual when it lies further in', () => {
     const model = example((geo) => {
-      for (const e of geo.elements) if (e.id === 'e-rafters-south') e.solids = e.solids.slice(3, 6);
+      for (const e of geo.elements) if (e.id === 'e-rafters-south') e.solids = [box([3000, 2000, 5000], [3080, 2500, 5100])]; // in the middle of the slope, deep below it
     });
     for (const p of rafters(model)) expect(p.flush).toBeUndefined();
   });

@@ -1,7 +1,7 @@
 import type { Layer, Node, Opening, P3, Roof, Room, Solid, Surface } from '../contract.ts';
 import { featureEdges, objectEdges } from '../geometry/edges.ts';
 import { add, boxSolid, clampSolid, cylinderSolid, dot, emptyMesh, type Mesh, piecesOf, placeSolids, pushPrism, pushRing, pushShaft, pushTriangle, ringNormal, scale, type Shaft, shaft, sub, triangulate, uncoveredSides, unit } from '../geometry/mesh.ts';
-import { facesOf, linesOff, uncovered } from '../geometry/flush.ts';
+import { behind, BURIED, facesOf, linesOff, uncovered } from '../geometry/flush.ts';
 import { openingParts } from '../geometry/opening.ts';
 import { dashes, pushGutter, pushTube } from '../geometry/tube.ts';
 import { foundShape, pieces } from './found.ts';
@@ -236,7 +236,8 @@ export function buildParts(model: Model): PartInput[] {
 
   /**
    * A member that ends in the surface of a roof, such as a rafter at the verge: two faces in one plane flicker. As long as
-   * the roof is solid it is drawn without them, else whole. False when it touches none.
+   * the roof is solid it is drawn without them and ends a little behind them, and without outlines just below its surface,
+   * else whole. False when it touches none.
    */
   const flushPart = (e: Entity, color: string, solids: Solid[], levels: number[]): boolean => {
     const covering = new Set<ReturnType<typeof facesOf>[number]>();
@@ -258,11 +259,14 @@ export function buildParts(model: Model): PartInput[] {
       }
       return { l, piece, mesh };
     });
-    if (!covering.size) return false;
-    const by = slopes.filter((s) => s.faces.some((f) => covering.has(f))).map((s) => s.by);
-    for (const { l, piece, mesh } of pieces) {
+    const hiding = new Set(covering);
+    const shown = pieces.map(({ piece }) => objectEdges(piece).flatMap((x) => linesOff(x, all, BURIED, hiding)));
+    if (!hiding.size) return false;
+    const by = slopes.filter((s) => s.faces.some((f) => hiding.has(f))).map((s) => s.by);
+    for (const [k, { l, piece, mesh }] of pieces.entries()) {
       solidsPart(e, 'element', color, piece, [l], { flush: { by, as: 'whole' } });
-      parts.push({ entity: e, role: 'element', color, mesh, edges: objectEdges(piece).flatMap((x) => linesOff(x, covering)), levels: [l], solids: piece, dashed: dashedOf(e), flush: { by, as: 'covered' } });
+      for (let i = 0; i < mesh.position.length; i += 3) mesh.position.splice(i, 3, ...behind([mesh.position[i], mesh.position[i + 1], mesh.position[i + 2]], covering));
+      parts.push({ entity: e, role: 'element', color, mesh, edges: shown[k].flatMap((x) => linesOff(x, covering)).map(([a, b]): [P3, P3] => [behind(a, covering), behind(b, covering)]), levels: [l], solids: piece, dashed: dashedOf(e), flush: { by, as: 'covered' } });
     }
     return true;
   };

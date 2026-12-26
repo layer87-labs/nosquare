@@ -1,5 +1,5 @@
 import type { P3, Solid } from '../contract.ts';
-import { cross, dot, length, lerp, ringNormal, sub, triangulate, unit, type PrismOptions } from './mesh.ts';
+import { add, cross, dot, length, lerp, ringNormal, scale, sub, triangulate, unit, type PrismOptions } from './mesh.ts';
 
 /** A triangle on the surface of a body, with its outward normal and those of its sides, which point outwards too. */
 interface Face {
@@ -84,9 +84,17 @@ export function uncovered(ring: P3[], faces: Face[], by: Set<Face>): P3[][] | nu
   return changed ? pieces : null;
 }
 
-/** The parts of a line that do not lie on any of these faces. */
-export function linesOff([a, b]: [P3, P3], faces: Iterable<Face>): [P3, P3][] {
+const ON: [number, number] = [-NEAR, NEAR];
+/** Heights of a line just below a face, mm: seen from far away it would be drawn through. */
+export const BURIED: [number, number] = [-60, -5];
+
+/** The parts of a line that do not lie on any of these faces, or in another range of heights over them; `by` collects those. */
+export function linesOff([a, b]: [P3, P3], faces: Iterable<Face>, [low, high] = ON, by?: Set<Face>): [P3, P3][] {
   let spans: [number, number][] = [[0, 1]];
+  const within = (face: Face, p: P3) => {
+    const d = dot(sub(p, face.at[0]), face.normal);
+    return d >= low && d <= high;
+  };
   const long = length(sub(b, a)) || 1;
   for (const face of faces) {
     let [from, to] = [0, 1];
@@ -97,9 +105,22 @@ export function linesOff([a, b]: [P3, P3], faces: Iterable<Face>): [P3, P3][] {
       else if (e > 0) to = Math.min(to, d / (d - e));
     });
     // a line that crosses the face is not on it
-    if (to <= from || ![from, to].every((t) => close(face, lerp(a, b, t)))) continue;
+    if (to <= from || ![from, to].every((t) => within(face, lerp(a, b, t)))) continue;
+    by?.add(face);
     spans = spans.flatMap(([s, t]): [number, number][] => (to <= s || from >= t ? [[s, t]] : [[s, from], [to, t]]));
     spans = spans.filter(([s, t]) => (t - s) * long > 1);
   }
   return spans.map(([s, t]) => [lerp(a, b, s), lerp(a, b, t)]);
+}
+
+const BEHIND = 10; // mm, more than the depth of the picture resolves at 100 m
+
+/** Moves a point on these faces behind them, so that the sides of a body that end there do not show as a line either. */
+export function behind(p: P3, faces: Iterable<Face>): P3 {
+  const done: P3[] = [];
+  for (const face of faces) {
+    if (!close(face, p) || done.some((n) => dot(n, face.normal) > ALONG)) continue;
+    if (face.sides.every((out, k) => dot(sub(p, face.at[k]), out) <= NEAR)) done.push(face.normal);
+  }
+  return done.reduce((at, n) => add(at, scale(n, -BEHIND)), p);
 }
