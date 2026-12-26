@@ -7,6 +7,7 @@ import (
 
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/houses"
+	"github.com/layer87-labs/nosquare/internal/plane"
 )
 
 // gutter is an invented gutter and downpipe at the yard side of the terraced house, which has no plot.
@@ -160,4 +161,52 @@ func TestAnAssumedRoofHasAnAssumedCatchment(t *testing.T) {
 	if f := segment(t, g, "g-gutter").Fall; f == nil || f.Value != 20 || f.Sigma != 14.1 {
 		t.Errorf("%+v", f)
 	}
+}
+
+// A downpipe goes past the edge of the roof before it turns to the wall, however thick the roof is.
+func TestADownpipeDoesNotRunThroughTheRoof(t *testing.T) {
+	thick := func(h *houses.House) {
+		h.Add(houses.Row{"kind": "dimension", "target": "e-roof", "param": "thickness", "value": 400})
+	}
+	g, _ := hung(t, 0, thick)
+	under := houses.By(t, g.Roofs, func(x *geometry.Roof) string { return x.ID }, "e-roof").Planes[1].Underside
+	roof, below, pipe := plane.Fit(under), plane.PlanRing(under), segment(t, g, "g-pipe")
+	for _, s := range pipe.Body() {
+		for i, low := range s.Bottom {
+			high := s.Top[i]
+			for k := range 101 {
+				f := float64(k) / 100
+				p := geometry.Point3{low[0] + f*(high[0]-low[0]), low[1] + f*(high[1]-low[1]), low[2] + f*(high[2]-low[2])}
+				if below.Contains(p.Plan()) && p[2] > roof.Z(p.Plan())+0.1 {
+					t.Fatalf("the pipe is in the roof at %v, its underside is at %.0f", p, roof.Z(p.Plan()))
+				}
+			}
+		}
+	}
+	line := pipe.Polyline
+	if len(line) != 4 || pipe.Bends() != 2 {
+		t.Fatalf("%v", line)
+	}
+	edge := math.Inf(1) // where the way to the wall goes below the roof
+	for k := range 1001 {
+		if p := line[1].Plan().Add(float64(k)/1000, line[2].Plan().Sub(line[1].Plan())); below.Contains(p) {
+			edge = min(edge, roof.Z(p))
+		}
+	}
+	near(t, "it turns when the whole pipe is below the edge", line[1][2], edge-50, 1)
+	near(t, "at half a right angle", line[1][2]-line[2][2], plane.Dist(line[1].Plan(), line[2].Plan()), 0.2)
+
+	thin, _ := hung(t, 0, func(h *houses.House) {
+		h.Add(houses.Row{"kind": "dimension", "target": "e-roof", "param": "thickness", "value": 20})
+	})
+	line = segment(t, thin, "g-pipe").Polyline
+	near(t, "150 mm at least", line[0][2]-line[1][2], 150, 0.1)
+
+	// a foot in front of the edge: the pipe never gets below the roof
+	free, _ := hung(t, 0, thick, func(h *houses.House) {
+		h.DropLines("observations/test.jsonl", `"depth":300`)
+		h.Add(houses.Row{"kind": "position", "target": "n-foot", "along": 100, "height": 0, "depth": -10, "sigma": 10})
+	})
+	line = segment(t, free, "g-pipe").Polyline
+	near(t, "nothing to go past", line[0][2]-line[1][2], 150, 0.1)
 }

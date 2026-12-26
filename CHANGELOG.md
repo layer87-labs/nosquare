@@ -9,12 +9,12 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - AI clients: a heat pump, its pipes, the panels on the roof and the house next door are one change with one preview and one version, no longer one for each. If one step has a mistake, the answer names it and nothing is stored. (#229)
 - AI clients: a new piece of furniture can be entered as planned in one step. What is only planned counts as wanted, not as measured. (#229)
 - AI clients: "go back to yesterday's version" works in the chat. You first see what would change, then the earlier state is stored as a new version. Nothing is lost, and you can go forward again. (#229)
-- AI clients: a row of `add_observations` with `replaces: current` takes the place of all values that count today for the same thing. The answer lists them. Before, the id of every old value had to be looked up. (#223)
+- AI clients: a row of `add_observations` with `replaces: current` takes the place of all values that count today for the same thing, for a height also of one at another corner of the same level floor. The answer lists them. Before, the id of every old value had to be looked up. (#223)
 - AI clients: the answer to a new value names the values that count beside it, and what the model makes of all of them. A size that changes with it is in `difference` now. (#223)
 - AI clients: an estimate that would take the place of a measured value is stored only after you agree. (#223)
 - AI clients: the preview of solar panels says how many panels there are, in which rows, what they go around and which ones lose much sun to shade. (#223)
 - AI clients: a device outside takes a height above the ground, such as an outdoor unit on brackets. (#222)
-- AI clients: "the garage lies 42 cm lower" is one step. A height at a corner with `replaces: current` moves the whole floor. Without it, the answer says when an assumption holds the floor at its storey and how little comes out, and asks first. The height of a floor is in `difference` too.
+- AI clients: "the garage lies 42 cm lower" is one step. A height at a corner with `replaces: current` moves the whole floor. Without it, the answer says when an assumption holds the floor at its storey and how little comes out, and asks first when much of the height would be lost. The height of a floor is in `difference` too.
 
 ### Fixes
 
@@ -27,7 +27,13 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - AI clients: solar panels of which not a single one fits are refused with the reason, instead of being offered for storing. (#223)
 - AI clients: a change of a neighbouring building or tree keeps what it does not name. Before, a new height alone took its name away and made a flat roof of a pitched one. An empty value still removes the name, the eaves or the direction of the ridge.
 - AI clients: a band of a radio device is entered as a whole. The answer now says which figures go because they were left out, such as the gain of the antenna.
+- AI clients: the answer says when a new width of a window or door changes nothing, because it follows from the two jambs.
+- AI clients: a height of 0 for a neighbouring building or tree is refused. (#223)
 - AI clients: a new U-value takes insulation away that was named with the old one, because it may be in the new value. The answer says so now. The same goes for the rafters of a planned measure.
+- A window in an outer wall no longer disappears behind a thin sheet when its outer edges were measured a few millimetres in front of the wall. The same goes for the side in the room. (#226)
+- A dormer whose roof hangs over in front keeps its window visible. The front wall closes the gap below the roof, and no second wall stands at the edge of the roof any more, except at the corners of a dormer with a hipped roof, where a narrow piece is still left; the sides are closed from the front wall on. The same holds for any roof that hangs over a lower one, and the shade on solar panels beside it follows. Where no wall is recorded, or where it is only planned, removed or too low, the gap stays closed at the edge, also beside a dormer whose roof hangs over at the sides. A dormer door that reaches down to the lower roof is no longer walled up below its head. (#226)
+- The gap between a wall and the roof of a dormer above it is closed when the wall was measured lower than the roof. Before, one looked through. (#226)
+- A downpipe goes straight down until it is below the edge of the roof and only then turns to the wall. Before, it could run through a thick roof. (#227)
 - 3D view: a storey shown alone has closed walls. Where a wall goes on into the next storey it had no top, and you looked between its two faces into the room. (#220)
 - A storey shown alone, or a house whose roof is switched off or hidden, no longer leaves gutter ends, outlets and the upper bends of downpipes hanging in the air. What runs down the wall stays, and with the rain water switched on you see all of it. (#220)
 - Rafters and posts of the storey above no longer stand on top of the storey shown alone. A column that stands in its rooms stays, and so does a beam that hangs below their ceiling. (#220)

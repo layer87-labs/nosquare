@@ -182,6 +182,19 @@ func (b *Building) Misplacement(id string) *fault.Error {
 	return r.problems[0]
 }
 
+// NewlyMisplaced refuses what stands on a point of the plot since a building was read before, although it is no device. What
+// stood there already stays, so that it can be changed one by one.
+func (b *Building) NewlyMisplaced(before *Building) error {
+	var problems fault.List
+	was := before.Misplaced()
+	for _, id := range b.Misplaced() {
+		if !slices.Contains(was, id) {
+			problems = append(problems, b.Misplacement(id))
+		}
+	}
+	return problems.Err()
+}
+
 // eaves checks a place at the edge of a roof.
 func (r *references) eaves(roof *Element, p *Placement, place string) {
 	at := func(x RoofPlane) bool {

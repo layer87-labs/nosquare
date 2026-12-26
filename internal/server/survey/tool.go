@@ -476,7 +476,8 @@ type Change struct {
 	Plan         *PlanRead         `json:"plan,omitempty"`         // what a floor plan was read as, to compare with it
 	Added        []*canon.Node     `json:"observations,omitempty"` // as they were understood
 	Values       []Counted         `json:"values,omitempty"`       // what else there is for the same thing as a new value
-	Names        map[string]string `json:"names,omitempty"`        // the ids behind the names that steps of a plan gave with as
+	MoreValues   int               `json:"values_not_shown,omitempty"`
+	Names        map[string]string `json:"names,omitempty"` // the ids behind the names that steps of a plan gave with as
 	Panels       *PanelsChange     `json:"panels,omitempty"`
 	Heat         *HeatChange       `json:"heat,omitempty"`
 	Twice        []heat.Twice      `json:"counts_twice,omitempty"` // measures of the heat loss that may be what is built now
@@ -555,6 +556,7 @@ func (j *job) changedTo(ctx context.Context, now, after *state, c Change) (*Resu
 			c.Doubtful, c.NeedsConfirm = append(c.Doubtful, doubts...), true
 		}
 	}
+	c.Values, c.MoreValues = shown(c.Values)
 	if now.result != after.result { // what is written about heat or a board moves nothing
 		if now.forms == nil {
 			now.forms = formsOf(now.result.Geometry)
@@ -773,11 +775,11 @@ func (j *job) compare(ctx context.Context, files map[string][]byte) (*Result, er
 	if err := j.Limits.weigh(newer); err != nil {
 		return nil, err
 	}
-	before, err := building.Load(ctx, storage.NewMemory(files), j.Limits.building())
+	before, err := building.Load(ctx, storage.NewMemory(files), j.limits())
 	if err != nil {
 		return nil, err
 	}
-	after, err := building.Load(ctx, storage.NewMemory(newer), j.Limits.building())
+	after, err := building.Load(ctx, storage.NewMemory(newer), j.limits())
 	if err != nil {
 		return nil, err
 	}

@@ -2,10 +2,12 @@ package survey
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
 	"math"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -69,6 +71,17 @@ func TestElementOnAPointOfThePlot(t *testing.T) {
 
 	answer, _ := asked(t, p, stored, Tool{Name: ToolCheck, Args: []byte(`{}`)})
 	holds(t, fmt.Sprint(answer), "only_devices_on_points")
+	// a sheet, a free object, a plan and an observation in the same call find the building open as well
+	asked(t, p, stored, Tool{Name: ToolImport, Args: []byte(`{"date":"2026-12-23","entries":[{"field":"distance|p-living-1|p-living-2","value":"641"}]}`)})
+	asked(t, p, stored, edits(`{"op":"place","place":{"template":"bed","room":"r-study","wall":["1","2"],"distance":"0"}}`))
+	asked(t, p, stored, Tool{Name: ToolAdd, Args: []byte(`{"observations":[{"kind":"distance","from":"p-living-1","to":"p-living-2","value":6402,"sigma":3,"source":"survey"}]}`)})
+	now, err := p.Derive(t.Context(), "ada", Input{Files: stored})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Derive(t.Context(), "ada", Input{Files: stored, Add: &Addition{Session: "s", Geometry: gzipped(now.Geometry), Rows: []byte(`[{"kind":"distance","from":"p-living-1","to":"p-living-2","value":6402,"sigma":3,"source":"survey"}]`), By: "Ada", Time: "2026-12-23T10:00:00Z", Confirmed: true}}); err != nil {
+		t.Errorf("measurements: %v", err)
+	}
 	_, r := asked(t, p, stored, edits(`{"op":"set","kind":"room","id":"r-living","values":{"name":"Parlour"}}`))
 	if r.Files == nil {
 		t.Error("nothing else can be changed")
@@ -111,7 +124,9 @@ func TestStackOfAPanicIsLogged(t *testing.T) {
 	if len(a.Problems) == 0 || !strings.Contains(a.Stack, "answers_test.go") {
 		t.Fatalf("%+v", a)
 	}
-	p.report(context.Background(), a)
+	if _, err := p.outcome(context.Background(), a, nil, true); fault.CodeOf(err) != fault.Internal {
+		t.Errorf("the answer: %v", err)
+	}
 	holds(t, log.String(), "level=ERROR", "answers_test.go")
 	if strings.Contains(log.String(), "name of a room") {
 		t.Error("what a panic was about can be content of a building")
@@ -332,6 +347,28 @@ func TestHeightOfAFloorThatAnAssumptionHolds(t *testing.T) {
 	files = r.Files
 	answer, _ = add(`{"kind":"level_transfer","from":"s-ground","to":"p-utility-1","value":-400,"sigma":10,"source":"survey","replaces":"current"}`, false)
 	expect(t, answer, "values.0.no_longer_counts.0.value", -420, "values.0.result.value", -400)
+	// every corner of a level floor is the same thing: another one takes the place of the first, or counts beside it
+	at := func(corner string, value int, more string) string {
+		return fmt.Sprintf(`{"kind":"level_transfer","from":"s-ground","to":"p-utility-%s","value":%d,"sigma":10,"source":"survey"%s}`, corner, value, more)
+	}
+	answer, _ = add(at("3", -300, `,"replaces":"current"`), false)
+	expect(t, answer, "values.0.no_longer_counts.0.value", -420, "values.0.counts_beside", nil, "values.0.result.value", -300)
+	answer, _ = add(at("3", -300, ""), false)
+	expect(t, answer, "values.0.no_longer_counts", nil, "values.0.counts_beside.0.value", -420)
+	// both corners are given in one call: neither replaces the other
+	answer, _ = add(at("3", -300, `,"replaces":"current"`)+","+at("2", -310, `,"replaces":"current"`), false)
+	expect(t, answer, "values.0.no_longer_counts.0.value", -420, "values.0.counts_beside.0.value", -310, "values.1.counts_beside.0.value", -300)
+	// the corners of a floor with a slope are something else each
+	level := files["model/storeys/ground.yaml"]
+	if level == nil {
+		t.Fatal("where are the rooms?")
+	}
+	sloped := edits(`{"op":"set","kind":"room","id":"r-utility","values":{"floor":{"surface":"plane"}}}`)
+	_, r = asked(t, p, files, sloped)
+	files = r.Files
+	answer, _ = add(at("3", -300, `,"replaces":"current"`), true)
+	expect(t, answer, "values.0.no_longer_counts", nil)
+	files = example(t, "detached-house")
 	// from floor to floor, of a room that hangs at the hall now, and never both at once
 	hall := func(value string) string {
 		return `{"kind":"level_transfer","from":"p-hall-1","to":"p-utility-1","value":` + value + `,"sigma":5,"source":"survey","replaces":"current"}`
@@ -345,6 +382,12 @@ func TestHeightOfAFloorThatAnAssumptionHolds(t *testing.T) {
 	files = r.Files
 	answer, _ = asked(t, p, files, Tool{Name: ToolRead, Args: []byte(`{"part":"object","id":"r-hall"}`)})
 	expect(t, answer, "geometry.floor.determined", true)
+	// at other corners of both rooms, from the other end
+	answer, _ = add(`{"kind":"level_transfer","from":"p-utility-2","to":"p-hall-2","value":310,"sigma":5,"source":"survey","replaces":"current"}`, false)
+	expect(t, answer, "values.0.no_longer_counts.0.value", 280, "values.0.counts_beside", nil, "values.0.result.value", 310)
+	if moved := fmt.Sprint(pick(answer, "difference.changed")); strings.Contains(moved, "r-hall") || !strings.Contains(moved, "r-utility") {
+		t.Errorf("only the utility room moves: %s", moved)
+	}
 	// a step at a door between two rooms that both hang at their storey, from a sheet
 	files = example(t, "terraced-house")
 	answer, _ = asked(t, p, files, Tool{Name: ToolImport, Args: []byte(`{"date":"2026-12-23","entries":[{"field":"transfer|p-washroom-door-j1|p-washroom-door-j3","value":"15 cm"}]}`)})
@@ -356,8 +399,84 @@ func TestHeightOfAFloorThatAnAssumptionHolds(t *testing.T) {
 	if got, _ := pick(answer, "values.0.result.value").(float64); math.Abs(got-150) > 2 {
 		t.Errorf("the step is %g: %v", got, answer["values"])
 	}
-	// one that fits needs no question
+	// a rough height is lost as well, and that is asked about
 	files = example(t, "detached-house")
+	for _, c := range [][2]int{{-100, 50}, {-60, 30}, {-100, 60}} {
+		answer, _ = add(fmt.Sprintf(`{"kind":"level_transfer","from":"s-ground","to":"p-utility-1","value":%d,"sigma":%d,"source":"statement"}`, c[0], c[1]), false)
+		expect(t, answer, "needs_confirmation", true, "values.0.held_by.0", "o-assumed-0009")
+	}
+	// so little needs no question, but the answer says it
 	answer, _ = add(`{"kind":"level_transfer","from":"s-ground","to":"p-utility-1","value":-8,"sigma":10,"source":"survey"}`, false)
-	expect(t, answer, "needs_confirmation", false, "values", nil)
+	expect(t, answer, "needs_confirmation", false, "values.0.held_by.0", "o-assumed-0009")
+	if pick(answer, "values.0.result.value") == nil {
+		t.Error("the answer does not say what comes out")
+	}
+}
+
+// An estimate that takes the place of a measured value is asked about, whichever of the rows comes first.
+func TestAnEstimateAfterANote(t *testing.T) {
+	p, files := patient(), example(t, "detached-house")
+	_, r := asked(t, p, files, Tool{Name: ToolAdd, Confirmed: true, Args: []byte(`{"observations":[{"kind":"dimension","target":"e-chair-1","param":"width","value":1000,"sigma":5,"source":"survey"}]}`)})
+	var id string
+	for name, data := range r.Files {
+		if string(files[name]) != string(data) && strings.HasPrefix(name, "observations/") {
+			id = regexp.MustCompile(`"id":\s*"([^"]+)"`).FindAllStringSubmatch(string(data), -1)[0][1]
+		}
+	}
+	note := `{"kind":"note","note":"was wrong","supersedes":"` + id + `"}`
+	estimate := `{"kind":"dimension","target":"e-chair-1","param":"width","value":900,"sigma":50,"source":"assumption"}`
+	for _, rows := range []string{note + "," + estimate, estimate + "," + note} {
+		answer, _ := asked(t, p, r.Files, Tool{Name: ToolAdd, Language: "en", Args: []byte(`{"observations":[` + rows + `]}`)})
+		expect(t, answer, "needs_confirmation", true)
+		holds(t, fmt.Sprint(pick(answer, "doubtful")), "takes the place of a measured value: "+id)
+	}
+	// a note alone is no estimate
+	answer, _ := asked(t, p, r.Files, Tool{Name: ToolAdd, Language: "en", Args: []byte(`{"observations":[` + note + `]}`)})
+	expect(t, answer, "needs_confirmation", false)
+}
+
+// Many values in one call: the answer stays within its size, and the time does not grow with the square.
+func TestManyValuesThatReplaceOthers(t *testing.T) {
+	p, files := patient(), example(t, "detached-house")
+	var rows []string
+	for i := range 300 {
+		rows = append(rows, fmt.Sprintf(`{"kind":"level_transfer","from":"s-ground","to":"p-utility-%d","value":%d,"sigma":10,"source":"survey"}`, i%3+1, -400-i%7))
+	}
+	answer, _ := asked(t, p, files, Tool{Name: ToolAdd, Language: "en", Args: []byte(`{"observations":[` + strings.Join(rows, ",") + `]}`)})
+	expect(t, answer, "needs_confirmation", true)
+	kept, _ := answer["values"].([]any)
+	more, _ := answer["values_not_shown"].(float64)
+	if len(kept) == 0 || len(kept)+int(more) != 300 {
+		t.Errorf("%d values and %g more", len(kept), more)
+	}
+	if doubts := answer["doubtful"].([]any); len(doubts) > 2*shownDoubts+2 {
+		t.Errorf("%d doubts", len(doubts))
+	}
+}
+
+// The width of an opening follows from its jambs. A width that is given nevertheless is stored, and the answer says that it
+// changes nothing and what would.
+func TestAWidthThatTheJambsDecide(t *testing.T) {
+	p, files := patient(), example(t, "detached-house")
+	b, err := building.Load(t.Context(), storage.NewMemory(files), building.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var o *building.Opening
+	for _, s := range b.Storeys {
+		for _, x := range s.Openings {
+			o = cmp.Or(o, x)
+		}
+	}
+	row := func(value int) Tool {
+		return Tool{Name: ToolAdd, Language: "en", Args: fmt.Appendf(nil, `{"observations":[{"kind":"dimension","target":%q,"param":"width","value":%d,"sigma":5,"source":"survey"}]}`, o.ID, value)}
+	}
+	answer, _ := asked(t, p, files, row(4321))
+	holds(t, fmt.Sprint(pick(answer, "values.0.not_used")), o.Jambs.Inside[0], o.Jambs.Inside[1])
+	width, _ := pick(answer, "values.0.result.value").(float64)
+	if width < 300 || width > 4000 {
+		t.Errorf("the opening is %g mm wide", width)
+	}
+	answer, _ = asked(t, p, files, row(int(math.Round(width))))
+	expect(t, answer, "values", nil)
 }

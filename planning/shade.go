@@ -29,7 +29,7 @@ type Shade struct {
 	Outline [][2]float64 `json:"outline,omitempty" jsonschema:"instead of beside, for a building: its corners, x and y in mm as read_model has them"`
 	At      *[2]float64  `json:"at,omitempty" jsonschema:"instead of beside, for a tree: x and y in mm"`
 	Crown   float64      `json:"crown,omitempty" jsonschema:"a tree, with the width of its crown in mm"`
-	Height  float64      `json:"height,omitempty" jsonschema:"needed for a new one: mm from the ground at the house to the ridge, the flat roof or the top of the tree"`
+	Height  *float64     `json:"height,omitempty" jsonschema:"needed for a new one: mm from the ground at the house to the ridge, the flat roof or the top of the tree"`
 	Eaves   *float64     `json:"eaves,omitempty" jsonschema:"mm from the ground to where a pitched roof begins; left out: a flat roof"`
 	Away    bool         `json:"away,omitempty" jsonschema:"the ridge runs away from the side of the house, or along the second side of the outline; else along it"`
 	Clear   []string     `json:"clear,omitempty" jsonschema:"of one that is there: name, eaves (a flat roof then) or away to empty"`
@@ -79,8 +79,8 @@ func (s Shade) kept(old *building.Element, sides []Side) (*Shade, error) {
 		// the place stays as it is, to the millimetre
 		s.Beside, s.At, s.Outline = nil, was.At, was.Outline
 	}
-	if s.Height == 0 {
-		s.Height = was.Height
+	if s.Height == nil {
+		s.Height = &was.Height
 	}
 	if was.At != nil && s.Crown == 0 && len(s.Outline) == 0 && (s.Beside == nil || s.Beside.Width == 0 && s.Beside.Depth == 0) {
 		s.Crown = was.Crown // a tree that gets an outline or a width becomes a building
@@ -219,7 +219,7 @@ func (e *editor) shade(s *Shade, done *Done) error {
 	if tree && !(s.Crown > 0 && s.Crown <= 60_000) {
 		return fault.New(fault.Usage, "crown", "a crown is up to 60 m wide")
 	}
-	if !(s.Height >= 100 && s.Height <= 300_000) || s.Eaves != nil && !(*s.Eaves >= 0 && *s.Eaves < s.Height) {
+	if s.Height == nil || !(*s.Height >= 100 && *s.Height <= 300_000) || s.Eaves != nil && !(*s.Eaves >= 0 && *s.Eaves < *s.Height) {
 		return fault.New(fault.Usage, "height", "a height lies between 0.1 and 300 m, and the eaves lie below the ridge")
 	}
 	// what does not go together is refused, or somebody believes that it counts
@@ -267,7 +267,7 @@ func (e *editor) shade(s *Shade, done *Done) error {
 		}
 		ring = append(ring, outline[i])
 	}
-	value := map[string]any{"height": math.Round(s.Height)}
+	value := map[string]any{"height": math.Round(*s.Height)}
 	kind := neighbourType
 	if tree {
 		kind = geometry.TreeType
