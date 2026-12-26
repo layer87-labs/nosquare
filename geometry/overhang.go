@@ -8,27 +8,34 @@ import (
 	"github.com/layer87-labs/nosquare/internal/plane"
 )
 
-// front is a piece of a wall, or an opening in it, that reaches up to the underside of a roof plane.
+// front is a piece of a wall, or an opening in it, that stands between two roofs.
 type front struct {
 	storey string
 	ring   plane.Ring
 }
 
 // absent says of a wall that it closes nothing below a roof in the house as it stands: one that is only planned, or that is
-// removed. A planned roof rests on what will be there, and one that is removed on what was.
-func absent(wall building.State, roof *Roof) bool {
-	return wall == building.Removed && roof.State != building.Removed || wall == building.Planned && roof.State != building.Planned
+// removed. A planned roof rests on what will be there, and one that is removed on what was. planned: in the house with the
+// plan.
+func absent(wall building.State, roof *Roof, planned bool) bool {
+	return wall == building.Removed && roof.State != building.Removed || wall == building.Planned && roof.State != building.Planned && !planned
 }
 
-// fronts are the walls that can close the gap below a roof plane.
-func (w *work) fronts(roof *Roof, shape plane.Shape, soffit plane.Plane) []front {
+// fronts are the walls that stand below a roof and go up past the lower one. Above one that is too low the gap is closed
+// too. planned: also walls that are only planned.
+func (w *work) fronts(roof *Roof, shape plane.Shape, lower lowerRoof, planned bool) []front {
 	var result []front
+	reach := w.Offset(lower.shape, leansTo)
 	add := func(storey string, ring plane.Ring, top []Point3) {
-		reaches := !slices.ContainsFunc(top, func(p Point3) bool { return p[2] < soffit.Z(p.Plan())-cheek })
 		if ring.DoubleArea() < 0 {
 			slices.Reverse(ring)
 		}
-		if reaches && len(ring) > 2 && ring.Simple() && plane.Polygon(ring).Near(shape, 0) {
+		if len(ring) < 3 || !ring.Simple() || !plane.Polygon(ring).Near(shape, 0) {
+			return
+		}
+		end := plane.Fit(top)
+		at := w.Intersection(plane.Polygon(ring), reach) // elsewhere there is no lower roof
+		if at.Empty() || slices.ContainsFunc(at.Outline(), func(p Point2) bool { return end.Z(p) > lower.top.Z(p)+10 }) {
 			result = append(result, front{storey, ring})
 		}
 	}
@@ -37,7 +44,7 @@ func (w *work) fronts(roof *Roof, shape plane.Shape, soffit plane.Plane) []front
 		openings[o.Wall] = append(openings[o.Wall], o)
 	}
 	for _, x := range w.out.Walls {
-		if !w.levelKnown(x.Storey) || absent(x.State, roof) {
+		if !w.levelKnown(x.Storey) || absent(x.State, roof, planned) {
 			continue
 		}
 		for _, s := range x.Solids {
@@ -59,18 +66,27 @@ func openingRing(o *Opening) plane.Ring {
 	return ring
 }
 
-// overhang is the part of a roof plane that hangs out over a lower one, in front of the walls below it.
+// overhang is the part of a roof that hangs out over a lower plane, in front of the walls below it.
 type overhang struct {
 	shape   plane.Shape
-	under   []plane.Shape // for each edge a strip in the walls behind it, as thick as a cheek
-	back    [][]back
+	under   []edgeShape // strips in the walls behind an edge, as thick as a cheek
+	back    []edgeShape // close the way from the edge back to the end of a wall behind it, past which nothing else stands
 	deepest float64
 }
 
-// back closes the way from the edge of a roof back to the end of a wall behind it, past which nothing else stands.
-type back struct {
-	at    float64 // along the edge
-	shape plane.Shape
+// edgeShape belongs to an edge of a roof, from one place on it to another.
+type edgeShape struct {
+	from, to Point2
+	shape    plane.Shape
+}
+
+// along is where it lies on an edge of a plane that starts at a, or nothing when it belongs to another edge.
+func (x edgeShape) along(a, u Point2) (from, to float64, ok bool) {
+	p, q := x.from.Sub(a), x.to.Sub(a)
+	if math.Abs(p.Cross(u)) > 1 || math.Abs(q.Cross(u)) > 1 || q.Dot(u) < p.Dot(u) {
+		return 0, 0, false
+	}
+	return p.Dot(u), q.Dot(u), true
 }
 
 // lowerRoof is the roof plane below an overhang. It ends at the edge of its shape; past that there is only its plane.
@@ -91,10 +107,10 @@ func (c *cover) depth(s float64) float64 {
 	return c.near + (c.far-c.near)*(s-c.from)/(c.to-c.from)
 }
 
-// overhang finds the walls behind the edges of a roof plane that one sees from outside, looking in under the roof. An
+// overhang finds the walls behind the outer edges of a roof that one sees from outside, looking in under the roof. An
 // inner wall is none of them: in front of it there is a room, open up into the roof above.
 func (w *work) overhang(ring plane.Ring, fronts []front, lower lowerRoof) *overhang {
-	result := &overhang{under: make([]plane.Shape, len(ring)), back: make([][]back, len(ring))}
+	result := &overhang{}
 	if len(fronts) == 0 {
 		return result
 	}
@@ -109,7 +125,7 @@ func (w *work) overhang(ring plane.Ring, fronts []front, lower lowerRoof) *overh
 		a, u := ring[i], plane.Unit(ring[i], ring[(i+1)%len(ring)])
 		return a.Add(along, u).Add(depth, plane.Left(u))
 	}
-	reach := w.Offset(lower.shape, cheek)
+	reach := w.Offset(lower.shape, leansTo)
 	for i := range ring {
 		covers[i] = withoutSteps(w.covers(ring, i, fronts, lower.top), func(s, from, to float64) bool {
 			_, free := plane.Line{at(i, s, from), at(i, s, to)}.Split(closed)
@@ -122,7 +138,7 @@ func (w *work) overhang(ring plane.Ring, fronts []front, lower lowerRoof) *overh
 	}
 	closeBack := func(i int, s, side, depth float64) {
 		if depth > cheek+1 {
-			result.back[i] = append(result.back[i], back{s, w.Sound(plane.Ring{at(i, s, cheek), at(i, s+side*cheek, cheek), at(i, s+side*cheek, depth), at(i, s, depth)})})
+			result.back = append(result.back, edgeShape{at(i, s, 0), at(i, s, 0), w.Sound(plane.Ring{at(i, s, cheek), at(i, s+side*cheek, cheek), at(i, s+side*cheek, depth), at(i, s, depth)})})
 		}
 	}
 	joined := make([][2]bool, len(ring)) // the first and the last wall behind an edge meet that of the next edge
@@ -135,7 +151,7 @@ func (w *work) overhang(ring plane.Ring, fronts []front, lower lowerRoof) *overh
 			result.deepest = max(result.deepest, c.near, c.far)
 		}
 		if len(walls) > 0 {
-			result.under[i] = w.Intersection(w.Union(walls...), standing)
+			result.under = append(result.under, edgeShape{ring[i], ring[(i+1)%len(ring)], w.Intersection(w.Union(walls...), standing)})
 		}
 		// where the roof hangs over a corner of the house, the corner belongs to both sides
 		j := (i + 1) % len(ring)

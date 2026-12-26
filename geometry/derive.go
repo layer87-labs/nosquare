@@ -84,7 +84,8 @@ type work struct {
 	outlines   map[string][]plane.Ring // of storeys, main ring first
 	voids      map[string]float64      // room -> ceiling to the far side of its void
 	leaning    map[string][]leaningFace
-	undersides []underside // of roofs
+	undersides []underside       // of roofs
+	opens      map[twoRoofs]bool // pairs of them one of which a storey goes through
 	placed     map[string]*position
 	on         map[string][]string // points that give a node its place
 	spans      map[string][]hole   // wall -> openings of a storey below that reach into it
@@ -419,7 +420,7 @@ func (w *work) assemble() error {
 		return err
 	}
 	for _, step := range []func(){
-		w.roofsAndStairs, w.slabOpenings, w.storeys, w.slabs, w.cheeks, w.elements, w.around, w.site, w.systems, w.solar, w.crossings, w.unplaced, w.foundLines, w.withoutWrongLevels, w.siteBox, w.summary,
+		w.roofsAndStairs, w.slabOpenings, w.storeys, w.slabs, w.closeRoofs, w.elements, w.around, w.site, w.systems, w.solar, w.crossings, w.unplaced, w.foundLines, w.withoutWrongLevels, w.siteBox, w.summary,
 	} {
 		step()
 		if err := w.Err(); err != nil {
@@ -555,7 +556,9 @@ func (w *work) summary() {
 	b, g := w.b, w.out
 	g.Format, g.Version = nosquare.GeometryFormat, nosquare.GeometryVersion
 	switch { // without anything new in it the file stays as it was
+	case slices.ContainsFunc(g.Roofs, func(r *Roof) bool { return r.CheeksPlanned != nil }):
 	case g.joists(), g.Site != nil && g.Site.Terrain.Outline != nil:
+		g.Version = "1.9"
 	case g.news():
 		g.Version = "1.8"
 	default:

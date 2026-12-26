@@ -70,7 +70,7 @@ func (w *work) surface(room *building.Room, part string, cuts []plane.Shape) *Su
 			limit, result.Provenance = pointer(r1(top)), observation.Weakest(result.Provenance, class)
 		}
 		var roofs []Provenance
-		result.Facets, roofs = w.roofFacets(w.rings[room.ID], limit, cuts)
+		result.Facets, roofs = w.roofFacets(w.b.Owner(room.ID), w.rings[room.ID], limit, cuts)
 		result.Provenance = observation.Weakest(append(roofs, result.Provenance)...) // on the slope it is as good as the roof
 		result.Determined = len(result.Facets) > 0
 	default:
@@ -121,8 +121,8 @@ func direction(x, y float64) float64 {
 }
 
 // roofFacets is a ceiling that follows the underside of the roof up to a height, with the classes of the roofs it follows.
-func (w *work) roofFacets(ring plane.Ring, limit *float64, cuts []plane.Shape) (facets [][]Point3, roofs []Provenance) {
-	for _, piece := range w.belowRoof(w.Sound(ring), limit) {
+func (w *work) roofFacets(storey string, ring plane.Ring, limit *float64, cuts []plane.Shape) (facets [][]Point3, roofs []Provenance) {
+	for _, piece := range w.belowRoof(storey, w.Sound(ring), limit) {
 		shape := piece.shape
 		for _, c := range cuts {
 			shape = w.Difference(shape, c)

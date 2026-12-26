@@ -203,7 +203,7 @@ func TestCheeksOfADormer(t *testing.T) {
 		{"overhang, a door", dormer(func(c *cottage) { c.sill = 0 }), "5400..5500 1300..2059, 2500..2600 1300..2059"},
 		{"overhang, a wall that begins above the main roof", dormer(func(c *cottage) {
 			c.floor, c.sill, c.head = 4200, 300, 900
-		}), "2500..4000 1000..1100, 5000..5500 1000..1100, 4000..5000 1000..1100, 5400..5500 1000..1300, 5400..5500 1300..2059, 2500..2600 1000..1300, 2500..2600 1300..2059"},
+		}), "4000..5000 1000..1100, 2500..4000 1000..1100, 5000..5500 1000..1100, 5400..5500 1000..1224, 5400..5500 1300..2059, 2500..2600 1000..1224, 2500..2600 1300..2059"},
 		{"overhang, a wall that does not reach the roof", dormer(func(c *cottage) {
 			c.sill, c.head = 500, 1000
 			c.change = low("w-att-1")
@@ -231,6 +231,15 @@ func TestCheeksOfADormer(t *testing.T) {
 			c.outline, c.front = 0, `[{room: "r-att", edge: ["p-atti-1", "p-atti-2"]}, {room: "r-eaves", edge: ["p-eaves-4", "p-eaves-3"]}]`
 			c.rooms = "  - {id: \"r-eaves\", name: \"Front\", type: \"core:room\", lod: 1, boundary: " + ringOf("eaves") + ", floor: {surface: \"level\"}, ceiling: {surface: \"roof\"}}\n"
 		}), "2500..5500 500..600, 5400..5500 500..1000, 5400..5500 1300..2059, 2500..2600 500..1000, 2500..2600 1300..2059"},
+		{"a gable", dormer(gabled), "2500..2600 1300..1314, 5400..5500 1300..1314"},
+		{"a gable without walls", dormer(func(c *cottage) { gabled(c); noWalls(c) }), "2500..4000 500..600, 2500..2600 500..1314, 4000..5500 500..600, 5400..5500 500..1314"},
+		{"a hip", dormer(hipped), "2500..2600 1300..1314, 5400..5500 1300..1314"},
+		{"a hip without walls", dormer(func(c *cottage) { hipped(c); noWalls(c) }), "2500..5500 500..600, 2500..2636 500..600, 5364..5500 500..600, 2500..2600 500..573, 2500..2600 500..1314, 5400..5500 500..573, 5400..5500 500..1314"},
+		{"overhang in front of the house, the wall is too low", dormer(func(c *cottage) {
+			c.eaves, c.outline, c.sill, c.head = -300, 0, 500, 1000
+			tooLow(c, "w-att-1")
+		}), "2500..4000 0..100, 5000..5500 0..100, 4000..5000 0..100, 5400..5500 1300..2059, 5400..5500 0..1300, 2500..2600 1300..2059, 2500..2600 0..1300"},
+		{"overhang in front of the house, the wall is removed", dormer(func(c *cottage) { c.eaves, c.outline, c.state = -300, 0, "removed" }), "2500..5500 0..100, 5400..5500 0..2059, 2500..2600 0..2059"},
 		{"a low room below the main roof in front", dormer(func(c *cottage) {
 			c.outline, c.front = 0, `[{room: "r-att", edge: ["p-atti-1", "p-atti-2"]}, {room: "r-eaves", edge: ["p-eaves-4", "p-eaves-3"]}]`
 			c.rooms = "  - {id: \"r-eaves\", name: \"Eaves\", type: \"core:room\", lod: 1, boundary: " + ringOf("eaves") + ", floor: {surface: \"level\"}, ceiling: {surface: \"level\"}}\n"
@@ -247,6 +256,45 @@ func TestCheeksOfADormer(t *testing.T) {
 	}
 }
 
+// gabled and hipped are dormers of 150 mm over the front wall, half a metre in front of it, with their ridge at 4000.
+func gabled(c *cottage) {
+	c.eaves = 0
+	c.roof("e-dormer", [][]float64{{2500, 500, 4900}, {4000, 500, 6000}, {4000, 2600, 6000}, {2500, 1500, 4900}},
+		[][]float64{{4000, 500, 6000}, {5500, 500, 4900}, {5500, 1500, 4900}, {4000, 2600, 6000}})
+}
+
+func hipped(c *cottage) {
+	c.eaves = 0
+	c.roof("e-dormer", [][]float64{{2500, 500, 4900}, {5500, 500, 4900}, {4000, 1600, 6000}},
+		[][]float64{{2500, 500, 4900}, {4000, 1600, 6000}, {4000, 2600, 6000}, {2500, 1500, 4900}},
+		[][]float64{{5500, 500, 4900}, {5500, 1500, 4900}, {4000, 2600, 6000}, {4000, 1600, 6000}})
+}
+
+// noWalls leaves out the walls of the attic.
+func noWalls(c *cottage) {
+	c.front = ""
+	before := c.change
+	c.change = func(h *houses.House) {
+		if before != nil {
+			before(h)
+		}
+		h.DropLines("model/storeys/attic.yaml", `id: "w-att-`)
+		h.Edit("model/storeys/attic.yaml", "walls:\n", "walls: []\n")
+	}
+}
+
+// tooLow makes a wall of the attic 1500 mm high.
+func tooLow(c *cottage, wall string) {
+	before := c.change
+	c.change = func(h *houses.House) {
+		if before != nil {
+			before(h)
+		}
+		h.Edit("model/storeys/attic.yaml", `id: "`+wall+`", type: "core:wall", top: "roof"`, `id: "`+wall+`", type: "core:wall", top: "height"`)
+		h.Add(houses.Row{"kind": "dimension", "target": wall, "param": "height", "value": 1500})
+	}
+}
+
 // A wall behind the edge closes the gap down to its foot. What is below that foot is closed under the wall and not at the
 // edge of the roof.
 func TestTheGapBelowAWallBehindTheEdge(t *testing.T) {
@@ -259,21 +307,29 @@ func TestTheGapBelowAWallBehindTheEdge(t *testing.T) {
 }
 
 // lowerRoof adds a roof of 150 mm below the main one. Each plane is given by its corners.
-func (c *cottage) lowerRoof(planes ...[][]float64) {
+func (c *cottage) lowerRoof(planes ...[][]float64) { c.roof("e-wing", planes...) }
+
+func (c *cottage) roof(roof string, planes ...[][]float64) {
+	before := c.change
 	c.change = func(h *houses.House) {
+		if before != nil {
+			before(h)
+		}
 		points, list := "", ""
 		for k, corners := range planes {
-			name := fmt.Sprintf("wing%d", k)
+			name := fmt.Sprintf("%s%d", roof[2:], k)
+			var ids []string
 			for i, p := range corners {
 				id := fmt.Sprintf("p-%s-%d", name, i+1)
+				ids = append(ids, id)
 				h.Add(houses.Row{"kind": "coordinate", "at": id, "value": p, "sigma": 5, "source": "plan"})
 				points += fmt.Sprintf("  - {id: %q, kind: \"roof\"}\n", id)
 			}
-			list += fmt.Sprintf("{id: %q, points: %s}, ", name, ringOf(name))
+			list += fmt.Sprintf("{id: %q, points: [%s]}, ", name, strings.Join(ids, ", "))
 		}
 		h.Edit("model/elements/roof.yaml", "points:\n", "points:\n"+points)
-		h.Edit("model/elements/roof.yaml", "elements:\n", "elements:\n  - {id: \"e-wing\", type: \"core:roof\", planes: ["+strings.TrimSuffix(list, ", ")+"]}\n")
-		h.Add(houses.Row{"kind": "dimension", "target": "e-wing", "param": "thickness", "value": 150})
+		h.Edit("model/elements/roof.yaml", "elements:\n", "elements:\n  - {id: \""+roof+"\", type: \"core:roof\", planes: ["+strings.TrimSuffix(list, ", ")+"]}\n")
+		h.Add(houses.Row{"kind": "dimension", "target": roof, "param": "thickness", "value": 150})
 	}
 }
 
@@ -294,6 +350,11 @@ func TestNoPieceBesideTheWallsOverALowerRoof(t *testing.T) {
 		c.lowerRoof([][]float64{{x[0], 6000, 2700}, {x[1], 6000, 2700}, {x[1], 10000, 1700}, {x[0], 10000, 1700}})
 		all[fmt.Sprintf("eaves over a wing from %.0f to %.0f", x[0], x[1])] = house{c, [4]float64{300, 6001, 7700, 10000}}
 	}
+	for _, short := range []float64{90, 300, 450} { // it ends in front of the wall
+		c := dormer(func(c *cottage) { c.eaves, c.northOf = 0, 3000 })
+		c.lowerRoof([][]float64{{0, 6000 + short, 2700}, {8000, 6000 + short, 2700}, {8000, 10000, 1700}, {0, 10000, 1700}})
+		all[fmt.Sprintf("eaves over a roof that ends %.0f mm in front of the wall", short)] = house{c, [4]float64{300, 6001, 7700, 10000}}
+	}
 	for _, down := range []float64{600, 1500} {
 		for _, shift := range []float64{0, 400} { // the ridge beside lies further back
 			c := dormer(func(c *cottage) { c.eaves, c.eastOf = 0, 4000 })
@@ -311,6 +372,149 @@ func TestNoPieceBesideTheWallsOverALowerRoof(t *testing.T) {
 				if high[0] > h.free[0] && low[0] < h.free[2] && high[1] > h.free[1] && low[1] < h.free[3] {
 					t.Errorf("a piece from %v to %v", s.Bottom, s.Top)
 				}
+			}
+		})
+	}
+}
+
+// Where a planned wall closes the gap, the piece that closes it until then is not there with the plan.
+func TestAPlannedWallTakesThePlaceOfAPiece(t *testing.T) {
+	at := func(solids []geometry.Solid) (places []string) {
+		for _, s := range solids {
+			low, high := plane.PlanRing(s.Bottom).Bounds()
+			places = append(places, fmt.Sprintf("%.0f..%.0f", math.Round(low[1]), math.Round(high[1])))
+		}
+		return places
+	}
+	for state, planned := range map[string]string{"planned": "[1300..2059 1300..2059]", "removed": "", "existing": ""} {
+		_, r := dormer(func(c *cottage) { c.state = state }).build(t).Derive()
+		x := houses.By(t, r.Geometry.Roofs, func(x *geometry.Roof) string { return x.ID }, "e-dormer")
+		switch {
+		case planned == "" && (x.CheeksPlanned != nil || r.Geometry.Version == "1.10"):
+			t.Errorf("%s: %v in format %s", state, x.CheeksPlanned, r.Geometry.Version)
+		case planned != "" && (x.CheeksPlanned == nil || r.Geometry.Version != "1.10"):
+			t.Errorf("%s: nothing for the plan, format %s", state, r.Geometry.Version)
+		case planned != "" && (fmt.Sprint(at(*x.CheeksPlanned)) != planned || fmt.Sprint(at(x.Cheeks)) == planned):
+			t.Errorf("%s: %v, with the plan %v", state, at(x.Cheeks), at(*x.CheeksPlanned))
+		}
+	}
+}
+
+// Where roofs lie one over the other, a wall ends at one of them and a ceiling follows one of them.
+func TestNothingIsBuiltTwice(t *testing.T) {
+	wing := func(c *cottage) {
+		c.lowerRoof([][]float64{{8000, -1000, 600}, {12000, -1000, 600}, {12000, 2000, 2600}, {8000, 2000, 2600}},
+			[][]float64{{8000, 2000, 2600}, {12000, 2000, 2600}, {12000, 5000, 600}, {8000, 5000, 600}})
+	}
+	flush := func(c *cottage) { c.eaves, c.outline = 0, 0 }
+	for name, c := range map[string]cottage{
+		"dormer":                                  dormer(nil),
+		"dormer flush with the house":             dormer(func(c *cottage) { c.eaves, c.outline = -1, 0 }),
+		"gable":                                   dormer(gabled),
+		"hip":                                     dormer(hipped),
+		"beside a dormer the attic stands back":   beside(300, 200, 200),
+		"gable of a wing below":                   dormer(func(c *cottage) { flush(c); wing(c) }),
+		"gable of a wing below, the wall is low":  dormer(func(c *cottage) { flush(c); wing(c); tooLow(c, "w-att-2") }),
+		"the wall begins above the main roof":     dormer(func(c *cottage) { c.floor, c.sill, c.head = 4200, 300, 900 }),
+		"dormer up to the front, the wall behind": dormer(func(c *cottage) { c.eaves = -1 }),
+		"gable of a wing below a hip": dormer(func(c *cottage) {
+			c.eaves, c.floor = 0, 2500
+			c.change = func(h *houses.House) {
+				h.Edit("model/elements/roof.yaml", `{id: "north", points: ["p-r-4", "p-r-3", "p-r-5", "p-r-6"]}`,
+					`{id: "north", points: ["p-r-4", "p-r-3", "p-r-5", "p-r-6"]}, {id: "east", points: ["p-r-2", "p-r-5", "p-r-3"]}`)
+				h.Edit("observations/test.jsonl", `[8300,3500,6900]`, `[4300,3500,6900]`)
+			}
+			c.lowerRoof([][]float64{{8000, 1000, 1000}, {11000, 1000, 1000}, {11000, 2000, 2400}, {8000, 2000, 2400}},
+				[][]float64{{8000, 2000, 2400}, {11000, 2000, 2400}, {11000, 3000, 1000}, {8000, 3000, 1000}})
+		}),
+		"wing below the eaves": dormer(func(c *cottage) {
+			c.eaves = 0
+			c.lowerRoof([][]float64{{2000, -3000, 2000}, {6000, -3000, 2000}, {6000, 300, 2300}, {2000, 300, 2300}})
+		}),
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, r := c.build(t).Derive()
+			kit := plane.NewKit(t.Context())
+			type body struct {
+				name string
+				geometry.Solid
+			}
+			var all []body
+			for _, w := range r.Geometry.Walls {
+				for _, s := range w.Solids {
+					all = append(all, body{w.ID, s})
+				}
+			}
+			for _, x := range r.Geometry.Roofs {
+				for _, s := range x.Cheeks {
+					all = append(all, body{"piece of " + x.ID, s})
+				}
+			}
+			common := func(a, b []geometry.Point3) plane.Shape {
+				return kit.Intersection(kit.Sound(plane.PlanRing(a)), kit.Sound(plane.PlanRing(b)))
+			}
+			for i, a := range all {
+				for _, b := range all[:i] {
+					if strings.HasPrefix(a.name, "piece") && strings.HasPrefix(b.name, "piece") {
+						continue // at the corner of a roof they meet
+					}
+					if both := common(a.Bottom, b.Bottom); both.Area() > 1e3 {
+						at := both.Inside()
+						from, to := max(plane.Fit(a.Bottom).Z(at), plane.Fit(b.Bottom).Z(at)), min(plane.Fit(a.Top).Z(at), plane.Fit(b.Top).Z(at))
+						if to-from > 10 {
+							t.Errorf("%s and %s are both at %v from %.0f to %.0f", a.name, b.name, at, from, to)
+						}
+					}
+				}
+			}
+			facets := houses.By(t, r.Geometry.Rooms, func(x *geometry.Room) string { return x.ID }, "r-att").Ceiling.Facets
+			for i, a := range facets {
+				for _, b := range facets[:i] {
+					if area := common(a, b).Area(); area > 1e4 {
+						t.Errorf("two ceilings over %.2f m²", area/1e6)
+					}
+				}
+			}
+		})
+	}
+}
+
+// Where one roof lies over another, a wall ends at the lower one, unless its storey goes up through it.
+func TestTheRoofAWallEndsAt(t *testing.T) {
+	shed := func(c *cottage, corners ...[]float64) { c.lowerRoof(corners) }
+	for _, test := range []struct {
+		name  string
+		house cottage
+		wall  string
+		at    plane.P2
+		top   float64
+	}{
+		{"the front of a dormer", dormer(nil), "w-att-1", plane.P2{3000, 1150}, 5277},
+		{"beside it", dormer(nil), "w-att-1", plane.P2{1000, 1150}, 4126},
+		{"the storey below a dormer that comes up to the front", dormer(func(c *cottage) { c.eaves = -1 }), "w-low-1", plane.P2{4000, 150}, 3126},
+		{"a small roof on top of the main one, where one can stand without it", dormer(func(c *cottage) {
+			c.eaves = 0
+			shed(c, []float64{-300, 2500, 8000}, []float64{2000, 2500, 8000}, []float64{2000, 4500, 8000}, []float64{-300, 4500, 8000})
+		}), "w-att-4", plane.P2{150, 3000}, 5976},
+		{"the wing below the overhang of the house, however low its roof comes", dormer(func(c *cottage) {
+			c.eaves, c.eastOf = 0, 3000
+			shed(c, []float64{8000, 0, 1700}, []float64{11000, 0, 1700}, []float64{11000, 7000, 2600}, []float64{8000, 7000, 2600})
+		}), "w-low-1", plane.P2{8150, 150}, 1568},
+		{"above a lower roof that reaches a little into the house", dormer(func(c *cottage) {
+			c.eaves = 0
+			shed(c, []float64{2000, 5800, 1700}, []float64{6000, 5800, 1700}, []float64{6000, 6500, 1700}, []float64{2000, 6500, 1700})
+		}), "w-att-3", plane.P2{4000, 5850}, 4126},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			_, r := test.house.build(t).Derive()
+			var tops []float64
+			for _, s := range houses.By(t, r.Geometry.Walls, func(x *geometry.Wall) string { return x.ID }, test.wall).Solids {
+				if plane.PlanRing(s.Bottom).Contains(test.at) {
+					tops = append(tops, plane.Fit(s.Top).Z(test.at))
+				}
+			}
+			if len(tops) != 1 || math.Abs(tops[0]-test.top) > 2 {
+				t.Errorf("it goes up to %.0f, want %.0f", tops, test.top)
 			}
 		})
 	}

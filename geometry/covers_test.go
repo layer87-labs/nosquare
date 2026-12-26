@@ -2,6 +2,7 @@ package geometry
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"testing"
 
@@ -40,5 +41,26 @@ func TestWallsBehindTheEdgeOfARoof(t *testing.T) {
 				t.Errorf("walls at %s, want %s", s, test.want)
 			}
 		})
+	}
+}
+
+// A corner of two walls keeps its shape when a thin sheet beside it is cut off, however little that is of the piece.
+func TestWithoutSheet(t *testing.T) {
+	w := &work{Kit: plane.NewKit(t.Context())}
+	between := plane.Polygon(plane.Ring{{0, 0}, {5000, 0}, {5000, 300}, {0, 300}})
+	for _, test := range []struct {
+		sheet, want float64 // m² of the piece in front of the wall, and of what is left
+	}{
+		{0, 0.09}, {0.0005, 0.0905}, {0.002, 0.09}, {0.03, 0.09}, {0.2, 0.09},
+	} {
+		high := 300 + test.sheet*1e6/300
+		piece := plane.Polygon(plane.Ring{{0, 0}, {300, 0}, {300, high}, {0, high}})
+		left := 0.0
+		for _, s := range w.withoutSheet(piece, between) {
+			left += s.Area() / 1e6
+		}
+		if math.Abs(left-test.want) > 1e-6 {
+			t.Errorf("with %.4f m² in front of the wall %.4f m² are left, want %.4f", test.sheet, left, test.want)
+		}
 	}
 }
