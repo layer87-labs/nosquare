@@ -16,7 +16,7 @@ import { type Cut, cutFaces } from './caps.ts';
 import { partOfWalls, wallsInFront } from './front.ts';
 import { Overlay } from './overlay.ts';
 import { buildParts, CUT_SHADE, isMember, materialColor } from './parts.ts';
-import { accent, linear, makeStyler, type StyleInput, type Theme, tokenColor } from './styles.ts';
+import { accent, gardenShown, linear, makeStyler, type StyleInput, type Theme, tokenColor } from './styles.ts';
 import { Walker } from './walk.ts';
 
 const FOV = { orbit: 32, top: 4, walk: 68 };
@@ -87,6 +87,8 @@ export class Engine {
   private readonly scene = new Scene();
   private readonly controls: OrbitControls;
   private readonly explode = { value: 0 };
+  /** How many of the planes that cut the picture off are sections; those after them end a storey shown alone. */
+  private readonly sections = { value: 0 };
   private explodeTarget = 0;
   private readonly sun = new DirectionalLight('#fffdf9', 1.6);
   private readonly sky = new HemisphereLight('#dcdee3', '#ecebe9', 2.95);
@@ -205,12 +207,23 @@ export class Engine {
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uExplode = this.explode;
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\nattribute float level;\nuniform float uExplode;${dashed ? '\nattribute float dash;\nvarying float vDash;' : ''}`)
-        .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed.z += level * uExplode;${dashed ? '\nvDash = dash;' : ''}`);
+        .replace('#include <common>', `#include <common>\nattribute float level;\nattribute float outside;\nvarying float vOutside;\nuniform float uExplode;${dashed ? '\nattribute float dash;\nvarying float vDash;' : ''}`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed.z += level * uExplode;\nvOutside = outside;${dashed ? '\nvDash = dash;' : ''}`);
+      // A section cuts everything, a storey shown alone ends only what belongs to the house.
+      shader.uniforms.uSections = this.sections;
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vOutside;\nuniform int uSections;')
+        .replace('#include <clipping_planes_fragment>', `#if NUM_CLIPPING_PLANES > 0
+          for (int i = 0; i < NUM_CLIPPING_PLANES; i++) {
+            if (i >= uSections && vOutside > 0.5) break;
+            if (dot(vClipPosition, clippingPlanes[i].xyz) > clippingPlanes[i].w) discard;
+          }
+        #endif
+        //clipped`);
       if (dashed) {
         shader.fragmentShader = shader.fragmentShader
           .replace('#include <common>', '#include <common>\nvarying float vDash;')
-          .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vDash >= 0.0 && fract(vDash * 6.0) > 0.55) discard;');
+          .replace('//clipped', '//clipped\nif (vDash >= 0.0 && fract(vDash * 6.0) > 0.55) discard;');
       }
     };
     material.customProgramCacheKey = () => `nosquare-${dashed}`;
@@ -316,8 +329,7 @@ export class Engine {
     this.batch.apply(this.styler(this.hover));
     const solid = this.state.mode === 'solid';
     this.opaque.castShadow = solid && this.state.view !== 'top';
-    const plot = !!this.model.geo.site && this.state.scope !== 'house' && !this.state.explode;
-    this.ground.visible = solid && !plot && this.level === null && this.state.view === 'orbit';
+    this.ground.visible = solid && !gardenShown(this.state, this.model, this.level) && this.level === null && this.state.view === 'orbit';
     this.ground.material.opacity = this.theme === 'dark' ? 0.35 : 0.13;
     const indoors = this.state.view === 'walk' ? 1.14 : 1;
     this.sky.intensity = (this.theme === 'dark' ? 2.2 : 2.95) * indoors;
@@ -332,6 +344,11 @@ export class Engine {
     this.batch.apply(this.styler(this.hover));
     this.paintCaps([this.shownHover, this.hover]);
     this.shownHover = this.hover;
+  }
+  /** Whether anything of this kind is drawn now, whatever switches it on or off. */
+  shows(kind: Part['entity']['kind']): boolean {
+    const style = this.styler(null);
+    return this.batch.parts.some((p) => p.entity.kind === kind && style(p).visible);
   }
   private styler(hover: string | null) {
     return makeStyler({
@@ -434,6 +451,7 @@ export class Engine {
     const planes = this.sectionPlanes;
     const o = this.batch.origin;
     const storey = this.storeyPlanes;
+    this.sections.value = planes.length;
     const clip = [...planes, ...storey].map((p) => {
       const d = p.normal[0] * o[0] + p.normal[1] * o[1] + p.normal[2] * o[2];
       return new ThreePlane(new Vector3(-p.normal[0], -p.normal[1], -p.normal[2]), (p.d - d) / 1000);
@@ -464,7 +482,7 @@ export class Engine {
     });
     // A wall that runs on into the next storey is cut off there, and looks like every other wall top.
     storey.forEach((plane, index) => {
-      const cuts = cutFaces(this.batch.parts.filter(({ style }) => style.visible && style.alpha > 0), plane, lift);
+      const cuts = cutFaces(this.batch.parts.filter(({ style, outside }) => style.visible && style.alpha > 0 && !outside), plane, lift);
       const paint = (part: Part, { color, alpha }: Style) => [...color.map((c) => c * (part.role === 'wall' || part.role === 'slab' ? CUT_SHADE : 1)), alpha];
       const others = clip.filter((_, i) => i !== planes.length + index);
       for (const solid of [true, false]) {
@@ -865,11 +883,13 @@ export class Engine {
     this.camera.updateMatrixWorld();
     this.raycaster.setFromCamera(new Vector2((x / this.size.x) * 2 - 1, 1 - (y / this.size.y) * 2), this.camera);
     const { origin, direction } = this.raycaster.ray;
-    const planes = [...this.sectionPlanes, ...this.storeyPlanes];
+    const sections = this.sectionPlanes;
     const o = this.batch.origin;
-    const cut = planes.map((p) => ({ n: new Vector3(...p.normal), d: (p.d - (p.normal[0] * o[0] + p.normal[1] * o[1] + p.normal[2] * o[2])) / 1000 }));
+    const cut = [...sections, ...this.storeyPlanes].map((p) => ({ n: new Vector3(...p.normal), d: (p.d - (p.normal[0] * o[0] + p.normal[1] * o[1] + p.normal[2] * o[2])) / 1000 }));
     const near: { t: number; part: Part | null }[] = [{ t: Infinity, part: null }, { t: Infinity, part: null }];
-    const visibleAt = (t: number) => cut.every((c) => c.n.dot(direction) * t + c.n.dot(origin) <= c.d + 1e-4);
+    const seenAt = (t: number, planes: typeof cut) => planes.every((c) => c.n.dot(direction) * t + c.n.dot(origin) <= c.d + 1e-4);
+    const outdoors = cut.slice(0, sections.length); // the storey ends only what belongs to the house
+    const clearOf = (part: Part) => (t: number) => seenAt(t, part.outside ? outdoors : cut);
 
     for (const part of this.batch.parts) {
       if (!part.style.visible || !part.vCount || !accept(part)) continue;
@@ -877,7 +897,7 @@ export class Engine {
       const lift = part.levels[0] * this.explode.value;
       const top = part.levels[part.levels.length - 1] * this.explode.value;
       if (!hitsBox(origin, direction, part.box, lift, top, slot.t)) continue;
-      const t = this.hitTriangles(part, origin, direction, slot.t, visibleAt);
+      const t = this.hitTriangles(part, origin, direction, slot.t, clearOf(part));
       if (t < slot.t) {
         slot.t = t;
         slot.part = part;
@@ -903,7 +923,7 @@ export class Engine {
           const d = Math.hypot(a.x + (b.x - a.x) * k - x, a.y + (b.y - a.y) * k - y);
           if (d > tolerance || (best && d >= best.d)) continue;
           const t = wa.lerp(wb, k).sub(origin).dot(direction);
-          if (t < limit + 0.12 && visibleAt(t)) best = { d, t, part };
+          if (t < limit + 0.12 && clearOf(part)(t)) best = { d, t, part };
         }
       }
     }

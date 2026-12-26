@@ -293,9 +293,14 @@ test('a building with one room opens with a look into it, one tap makes the wall
   expect(await view(page)).toBe('');
 
   // The see-through view has no walls to bring back.
-  await page.getByRole('radio', { name: 'Transparent' }).tap();
+  const xray = async () => {
+    await page.getByRole('button', { name: /^More/ }).tap();
+    await page.getByRole('button', { name: 'X-ray: Transparent' }).tap();
+  };
+  await xray();
   await expect(front).toBeHidden();
-  await page.getByRole('radio', { name: 'Solid', exact: true }).tap();
+  await xray();
+  await expect(front).toBeVisible();
 
   // Closing the room leads out to the plot, and so does the choice of what to see.
   const crumb = page.getByRole('button', { name: /Kitchen/ }).first();
@@ -406,9 +411,21 @@ test('house, plot or both, and what lies in the ground where somebody clicks', a
   await page.evaluate(() => (document.querySelector('nosquare-viewer')!.view = 'ground=clear&sel=g-power-garage'));
   await expect(detail).toContainText('0.750 m, unknown in places');
   await page.screenshot({ path: shot('plot-line') });
-  await page.getByRole('radio', { name: 'Ground floor' }).click();
-  await page.getByRole('radio', { name: 'House', exact: true }).click();
-  expect(await view(page)).not.toContain('storey=');
+  // The storey at ground level can have its garden, another one is left for it.
+  const scope = (name: string) => page.getByRole('radio', { name, exact: true });
+  await page.evaluate(() => (document.querySelector('nosquare-viewer')!.view = ''));
+  await scope('Ground floor').click();
+  await expect(scope('House')).toBeChecked();
+  expect(await view(page)).toBe('storey=s-ground');
+  await scope('With plot').click();
+  await expect(scope('With plot')).toBeChecked();
+  expect(await view(page)).toBe('storey=s-ground&garden=1');
+  await page.screenshot({ path: shot('ground-floor-garden') });
+  await scope('House').click();
+  expect(await view(page)).toBe('storey=s-ground');
+  await scope('Attic storey').click();
+  await scope('With plot').click();
+  expect(await view(page)).toBe('');
   expect(problems).toEqual([]);
 });
 
@@ -770,4 +787,187 @@ test('a storey alone shows the floor of a room 60 cm below the others', async ({
   }, inside);
   expect(hits).toEqual(inside.map(() => 'r-bath'));
   expect(problems).toEqual([]);
+});
+
+const bar = (page: Page) => page.locator('.dock button:visible');
+const pressed = async (page: Page, name: string) => (await page.locator('.dock').getByRole('button', { name, exact: true }).getAttribute('aria-pressed')) === 'true';
+
+test('the roof button says whether the roof is seen, and always does something', async ({ page }) => {
+  const problems = await open(page, '/?building=detached-house&lang=en&theme=light');
+  const roof = page.locator('.dock').getByRole('button', { name: 'Roof', exact: true });
+  const set = (v: string) => page.evaluate((x) => (document.querySelector('nosquare-viewer')!.view = x), v);
+  expect(await pressed(page, 'Roof')).toBe(true);
+  await roof.click();
+  expect(await view(page)).toBe('cover=0');
+  expect(await pressed(page, 'Roof')).toBe(false);
+  // Whatever hides it: one press brings it back.
+  for (const hash of ['cover=0', 'hide=roofs', 'storey=s-upper', 'storey=s-upper&cover=0', 'room=r-living', 'view=top', 'scope=plot', 'structure=none&hide=roofs']) {
+    await set(hash);
+    expect(await pressed(page, 'Roof'), hash).toBe(false);
+    await roof.click();
+    expect(await pressed(page, 'Roof'), hash).toBe(true);
+    expect(await view(page), hash).toBe('');
+  }
+  const id = await page.evaluate(() => document.querySelector('nosquare-viewer')!.listElements('roof')[0].id);
+  await set(`sel=${id}`);
+  await page.getByRole('complementary', { name: 'Details' }).getByRole('button', { name: 'Hide' }).click();
+  expect(await pressed(page, 'Roof')).toBe(false);
+  await page.keyboard.press('c');
+  expect(await pressed(page, 'Roof')).toBe(true);
+  // While walking the roof is above, and stays there.
+  await set('view=walk');
+  expect(await pressed(page, 'Roof')).toBe(true);
+  expect(problems).toEqual([]);
+});
+
+test('Show: a card for what is there and what is not', async ({ page }) => {
+  const problems = await open(page, '/?building=detached-house&lang=en&theme=light');
+  const show = page.locator('.dock').getByRole('button', { name: /^Show/ });
+  const card = page.getByRole('group', { name: 'Show', exact: true });
+  await page.locator('nosquare-viewer canvas').focus();
+  await page.keyboard.press('s');
+  await expect(card).toBeVisible();
+  await expect(show).toHaveAttribute('aria-expanded', 'true');
+  await expect(card.getByRole('switch', { name: 'Roof' })).toBeFocused();
+  await card.getByRole('switch', { name: 'Furniture' }).click();
+  await card.getByRole('switch', { name: 'Names' }).click();
+  expect(await view(page)).toBe('off=furniture&labels=0');
+  await expect(show).toHaveAccessibleName('Show: something is hidden');
+  await card.getByRole('button', { name: 'Show everything again' }).click();
+  expect(await view(page)).toBe('');
+  await expect(show).toHaveAccessibleName('Show');
+
+  // With the roof on, no ceiling can be looked at; the card says how to get there.
+  const choice = (group: string, name: string) => card.getByRole('radiogroup', { name: group }).getByRole('radio', { name, exact: true });
+  await expect(choice('Ceiling', 'Whole')).toBeDisabled();
+  await expect(card).toContainText('Choose a storey first');
+  await page.getByRole('radio', { name: 'Attic storey' }).click();
+  await choice('Ceiling', 'Off').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(choice('Ceiling', 'Beams')).toBeFocused();
+  expect(await view(page)).toBe('storey=s-upper&ceiling=beams');
+  await page.keyboard.press('k');
+  expect(await view(page)).toBe('storey=s-upper&ceiling=whole');
+  await page.screenshot({ path: shot('show-ceiling') });
+  // No beam is recorded in the ceiling of the ground floor.
+  await page.getByRole('radio', { name: 'Ground floor' }).click();
+  await expect(choice('Ceiling', 'Beams')).toBeHidden();
+  await page.keyboard.press('k');
+  expect(await view(page)).toBe('storey=s-ground');
+
+  await expect(choice('Next door', 'Off')).toBeChecked();
+  await page.keyboard.press('u');
+  await expect(choice('Next door', 'Faint')).toBeChecked();
+  await choice('Next door', 'Solid').click();
+  expect(await view(page)).toBe('storey=s-ground&around=solid');
+  // Around an upper storey there is nothing next door: who asks for it leaves the storey.
+  await page.getByRole('radio', { name: 'Attic storey' }).click();
+  await expect(choice('Next door', 'Off')).toBeChecked();
+  await choice('Next door', 'Faint').click();
+  expect(await view(page)).toBe('around=faint');
+
+  await card.getByRole('button', { name: 'All layers' }).click();
+  await expect(page.getByRole('tab', { name: 'Layers' })).toBeFocused();
+  // One step back closes the card and nothing else, and the focus returns.
+  await show.focus();
+  await page.keyboard.press('Escape');
+  await expect(card).toBeHidden();
+  expect(await view(page)).toBe('around=faint');
+  await page.locator('nosquare-viewer canvas').focus();
+  await page.keyboard.press('s');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('nosquare-viewer canvas')).toBeFocused();
+  expect(problems).toEqual([]);
+});
+
+test('the plan makes walls see-through only for lines and devices in them, and gives them back', async ({ page }) => {
+  const pick = (name: string) => page.getByRole('group', { name: 'Show', exact: true }).getByRole('radio', { name, exact: true }).click();
+  await open(page, '/?building=detached-house&lang=en&theme=light'); // only solar panels are planned
+  await page.locator('.dock').getByRole('button', { name: 'Show' }).click();
+  await pick('With plan');
+  expect(await view(page)).toBe('states=existing,under_construction,planned');
+  await expect(page.getByRole('radiogroup', { name: 'Next door' }).getByRole('radio', { name: 'Faint' })).toBeChecked(); // it shades the panels
+  await open(page, '/?building=terraced-house&lang=en&theme=light');
+  await page.locator('.dock').getByRole('button', { name: 'Show' }).click();
+  await pick('With plan');
+  expect(await view(page)).toContain('mode=xray');
+  await pick('Today');
+  expect(await view(page)).toBe('');
+  // Who has chosen a display since keeps it.
+  await pick('With plan');
+  await page.getByRole('radio', { name: 'Solid', exact: true }).first().click();
+  await page.getByRole('radio', { name: 'Transparent' }).click();
+  await pick('Today');
+  expect(await view(page)).toBe('mode=xray');
+});
+
+test('on a phone six buttons are in sight, and the others in two cards', async ({ browser }) => {
+  for (const [lang, words] of [['en', ['Orbit', 'Top', 'Walk', 'Show', 'Section', 'More']], ['de', ['3D', 'Oben', 'Begehen', 'Zeigen', 'Schnitt', 'Mehr']]] as const) {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    const problems = await open(page, `http://127.0.0.1:4198/?building=detached-house&lang=${lang}&theme=light`);
+    await expect(bar(page)).toHaveText([...words]);
+    const small = (selector: string) => page.locator(`${selector}:visible`).evaluateAll((all) => all.map((b) => [b.textContent, b.getBoundingClientRect(), b.scrollWidth - b.clientWidth] as const).filter(([, r, over]) => r.height < 44 || r.width < 44 || r.left < 0 || r.right > 390 || over > 0).map(([t]) => t));
+    expect(await small('.dock button')).toEqual([]);
+    await bar(page).nth(3).tap();
+    expect(await small('.pop button')).toEqual([]);
+    const top = (await page.locator('.pop:visible').boundingBox())!.y;
+    expect(top).toBeGreaterThanOrEqual(422); // the upper half stays free
+    await page.screenshot({ path: shot(`phone-show-${lang}`) });
+    await bar(page).nth(5).tap();
+    await expect(page.locator('.pop:visible')).toHaveCount(1);
+    expect(await small('.pop button')).toEqual([]);
+    await expect(page.locator('.pop:visible button')).toHaveCount(7); // this house has no shutters
+    await page.screenshot({ path: shot(`phone-more-${lang}`) });
+    await page.locator('.pop:visible button').nth(3).tap();
+    expect(await view(page)).toBe('mode=wire');
+    await expect(page.locator('.pop:visible')).toHaveCount(0);
+    await expect(bar(page).nth(5)).toHaveAccessibleName(lang === 'en' ? 'More: Wire' : 'Mehr: Gitter');
+    expect(problems).toEqual([]);
+    await context.close();
+  }
+});
+
+test('a storey with its garden cuts the house off, not what stands beside it', async ({ page }) => {
+  await page.route('**/buildings/detached-house.json', async (route) => {
+    const geo = (await (await route.fetch()).json()) as Geometry;
+    const shed = geo.site!.objects.find((o) => o.id === 'e-shed')!;
+    for (const s of shed.solids) for (const p of s.top) p[2] = 5000; // higher than the floor above
+    await route.fulfill({ json: geo });
+  });
+  const geo = JSON.parse(readFileSync(new URL('detached-house/derived/geometry.json', root), 'utf8')) as Geometry;
+  const ring = geo.site!.objects.find((o) => o.id === 'e-shed')!.solids[0].bottom;
+  const [x, y] = [0, 1].map((k) => ring.reduce((n, p) => n + p[k], 0) / ring.length);
+  const problems = await open(page, '/?building=detached-house&lang=en&theme=light#storey=s-ground&garden=1&view=top&labels=0');
+  const hit = await page.evaluate(([x, y]) => {
+    const { engine } = document.querySelector('nosquare-viewer') as unknown as { engine: import('../src/scene/engine.ts').Engine };
+    const at = engine.toScreen(engine.toWorld([x, y, 5000]));
+    const h = engine.pick(at.x, at.y, 0);
+    return h && { id: h.entity.id, z: Math.round(h.point[2]) };
+  }, [x, y]);
+  expect(hit).toEqual({ id: 'e-shed', z: 5000 });
+  // and it is drawn there: somebody gives it a colour that nothing else has
+  await page.evaluate(() => document.querySelector('nosquare-viewer')!.setElementState('e-shed', { color: '#ff00ff' }));
+  await page.waitForTimeout(300);
+  const [[r, g, b]] = await colours(page, [[x, y, 5000]]);
+  expect(Math.min(r, b) - g).toBeGreaterThan(80);
+  expect(problems).toEqual([]);
+});
+
+test('the card and the details of an object never lie on each other', async ({ page }) => {
+  await open(page, '/?building=detached-house&lang=en');
+  for (const width of [390, 760, 761, 1000]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.evaluate(() => (document.querySelector('nosquare-viewer')!.view = 'sel=r-kitchen'));
+    await page.locator('nosquare-viewer canvas').focus();
+    await page.keyboard.press('s');
+    await page.waitForTimeout(300);
+    const card = (await page.locator('.pop:visible').boundingBox())!;
+    const detail = page.locator('.detail');
+    if (await detail.isVisible()) {
+      const d = (await detail.boundingBox())!;
+      expect(card.x + card.width <= d.x || d.y >= card.y + card.height, `at ${width}`).toBe(true);
+    }
+    await page.keyboard.press('Escape');
+  }
 });

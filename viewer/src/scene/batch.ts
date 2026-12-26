@@ -20,8 +20,8 @@ export interface Part {
   /** Construction state of this part; a planned ceiling layer differs from its room. */
   state: string;
   solids: Solid[];
-  /** Drawn only when its neighbours are faded or hidden ('apart') a storey stands alone ('storey') or the building is cut ('cut') or only the structure is shown ('bones'), or as long as nothing is cut ('whole'), or while the wall has stepped back in front of the focused room ('front'). */
-  when?: 'apart' | 'storey' | 'cut' | 'bones' | 'whole' | 'front';
+  /** Drawn only when its neighbours are faded or hidden ('apart') a storey stands alone ('storey') or the building is cut ('cut') or only the structure is shown ('bones'), or as long as nothing is cut ('whole'), or while the wall has stepped back in front of the focused room ('front'), or as the ceiling of what is looked at from above ('lid'). */
+  when?: 'apart' | 'storey' | 'cut' | 'bones' | 'whole' | 'front' | 'lid';
   /** Hangs on the roof: 'with' is drawn as long as the roof is there, 'without' in its place when it is not. */
   roof?: 'with' | 'without';
   /** Ground below a paved surface of the building: 'under' makes room for it, 'without' is the ground as it is when that surface is not drawn. */
@@ -114,6 +114,8 @@ export class Batch {
     const shade = new Float32Array(v);
     const linePosition = new Float32Array(e * 3);
     const lineLevel = new Float32Array(e);
+    const outside = new Uint8Array(v);
+    const lineOutside = new Uint8Array(e);
     const dash = new Float32Array(e);
     let vAt = 0;
     let eAt = 0;
@@ -138,12 +140,14 @@ export class Batch {
         }
         level[vAt] = vertexLevels ? vertexLevels[i] : levels[0];
         shade[vAt] = mesh.shade[i];
+        outside[vAt] = Number(part.outside);
       }
       for (const [a, b] of edges) {
         const run = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 1000;
         for (const [p, d] of [[a, 0], [b, run]] as const) {
           local(p, 0, linePosition, eAt);
           lineLevel[eAt] = levels[0];
+          lineOutside[eAt] = Number(part.outside);
           dash[eAt] = input.dashed ? d : -1;
           eAt++;
         }
@@ -159,9 +163,11 @@ export class Batch {
     this.faces.setAttribute('position', new BufferAttribute(position, 3));
     this.faces.setAttribute('normal', new BufferAttribute(normal, 4, true));
     this.faces.setAttribute('level', new BufferAttribute(level, 1));
+    this.faces.setAttribute('outside', new BufferAttribute(outside, 1));
     this.faces.setAttribute('color', new BufferAttribute(this.color, 4, true).setUsage(DynamicDrawUsage));
     this.edges.setAttribute('position', new BufferAttribute(linePosition, 3));
     this.edges.setAttribute('level', new BufferAttribute(lineLevel, 1));
+    this.edges.setAttribute('outside', new BufferAttribute(lineOutside, 1));
     this.edges.setAttribute('dash', new BufferAttribute(dash, 1));
     this.edges.setAttribute('color', new BufferAttribute(this.edgeColor, 4, true).setUsage(DynamicDrawUsage));
     for (const g of [this.opaque, this.clear, this.ghost]) for (const [k, a] of Object.entries(this.faces.attributes)) g.setAttribute(k, a);

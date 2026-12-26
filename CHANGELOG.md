@@ -4,7 +4,18 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ## Unreleased
 
+### Features
+
+- 3D view: one button "Show" for everything that can be switched on and off: roof, furniture, names, ceiling, houses next door and the plan. A dot says that something is hidden, "Show everything again" brings it back. Key `S`. (#230)
+- 3D view: a shorter toolbar. Wireframe, control relations, lamps and shutters are under "More", names under "Show". On a phone six buttons are in sight and nothing has to be pushed aside; X-ray, sizes, measure and reset are under "More" there. All keys stay, new are `T` for furniture, `K` for the ceiling and `U` for next door. (#230)
+- 3D view: the ground floor with its garden. "With plot" now keeps that storey and shows terrace, steps, paths, plants and what else stands around the house. Links remember it (`garden=1`). (#230)
+- 3D view: the ceiling of a storey or a room seen from above, its beams alone or all of it with the slab above, in the colour of the recorded material and grey as long as nobody has recorded it (`ceiling=beams`, `ceiling=whole`). (#230)
+- 3D view: houses next door can be switched off, faint or solid (`around=…`). They are off at the start; with planned solar panels they show faintly as before. (#230)
+
 ### Fixes
+
+- 3D view: the button "Roof" says whether the roof is seen, and always does something. It brings back a roof that was hidden under Layers or on its card, and leaves a storey, a room or the view from the top for it. Before, it stayed lit and changed nothing. (#230)
+- "With plan" makes the walls see-through only when a planned line or device lies behind them, no longer for solar panels alone. Going back to "Today", as "Existing" is now called, closes them again. (#230)
 
 - 3D view: a storey shown alone has closed walls. Where a wall goes on into the next storey it had no top, and you looked between its two faces into the room. (#220)
 - A storey shown alone, or a house whose roof is switched off or hidden, no longer leaves gutter ends, outlets and the upper bends of downpipes hanging in the air. What runs down the wall stays, and with the rain water switched on you see all of it. (#220)

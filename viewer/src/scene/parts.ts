@@ -1,4 +1,4 @@
-import type { Layer, Node, Opening, P3, Roof, Room, Solid, Surface } from '../contract.ts';
+import type { Layer, Node, Opening, P3, Roof, Room, Slab, Solid, Surface } from '../contract.ts';
 import { featureEdges, objectEdges } from '../geometry/edges.ts';
 import { add, boxSolid, clampSolid, cylinderSolid, dot, emptyMesh, type Mesh, piecesOf, placeSolids, pushPrism, pushRing, pushShaft, pushTriangle, ringNormal, scale, type Shaft, shaft, sub, uncoveredSides, unit } from '../geometry/mesh.ts';
 import { openingParts } from '../geometry/opening.ts';
@@ -36,6 +36,13 @@ export function finishColor(model: Model, surface: Surface, fallback: string): s
   const layer = surface.layers.find((l) => (l.state ?? 'existing') === 'existing' && l.function !== 'insulation');
   return layer ? materialColor(model, layer.material, fallback) : fallback;
 }
+
+/** What a slab is made of, when its floor names it. */
+export const slabMaterial = (model: Model, s: Slab): string | undefined => model.geo.rooms.find((r) => r.id === s.room)?.floor.layers.find((l) => l.function === 'structure')?.material;
+const slabColor = (model: Model, s: Slab): string => {
+  const material = slabMaterial(model, s);
+  return material ? materialColor(model, material, 'concrete') : 'concrete';
+};
 
 const CATEGORY_COLORS: Record<string, string> = { wood: 'wood', ceramic: 'tile', stone: 'tile', textile: 'carpet', concrete: 'concrete', glass: 'glass', metal: 'metal', masonry: 'brick', roof_tile: 'roof', gravel: 'gravel', planting: 'planting', photovoltaics: 'solar' };
 
@@ -358,6 +365,11 @@ export function buildParts(model: Model): PartInput[] {
     ceiling(0, r.state === 'planned' ? 'planned' : r.ceiling.state, finishColor(model, r.ceiling, 'ceiling'));
     const hung: Layer[] = r.ceiling.layers.filter((l) => (l.drop?.value ?? 0) > 0);
     for (const l of hung) ceiling(-l.drop!.value!, l.state ?? 'existing', 'ceiling');
+    // Seen from above, for who wants to see the ceiling of a storey shown alone. Where stairs go up, the slab has the hole that the ceiling does not know of.
+    if (geo.stairs.some((s) => s.from === r.storey && s.solids.some((x) => inRing(r.polygon, x.top[0][0], x.top[0][1])))) return;
+    const lid = emptyMesh();
+    for (const f of r.ceiling.facets) pushRing(lid, shift(f, 2), 1, false, seen(shift(f, 2)).map((x) => x.bottom));
+    parts.push({ entity: e, role: 'ceiling', color: finishColor(model, r.ceiling, 'ceiling'), mesh: lid, edges: r.ceiling.facets.flatMap((f) => ringEdges(shift(f, 2))), levels: at, state: r.state === 'planned' ? 'planned' : r.ceiling.state, when: 'lid' });
   }
 
   /** Does the storey below reach under this piece? */
@@ -390,6 +402,10 @@ export function buildParts(model: Model): PartInput[] {
     if (onWall.position.length) parts.push({ ...base, mesh: onWall, edges: lines.filter(inFace), when: 'storey' });
     const bones = s.solids.filter((x) => x.role !== 'build_up');
     solidsPart(e, 'slab', 'concrete', bones, [level(s.storey)], { when: 'bones' });
+    // The same slab as the ceiling of the storey below it, in the colour of what somebody recorded it is made of.
+    // Below a wall it goes up to the floor as well: that wall is not there to fill the gap.
+    const over = s.solids.filter((x) => carried(s.storey, x)).map((x) => (x.role === 'under_wall' ? { ...x, top: x.top.map((p): P3 => [p[0], p[1], Math.max(p[2], top)]) } : x));
+    if (over.length) solidsPart(e, 'slab', slabColor(model, s), over, [level(s.storey) - 1], { when: 'lid' });
     const hidden = s.solids.filter((x) => x.role === 'under_wall');
     if (!hidden.length) continue;
     // Those over a storey below show only in a section, those on the ground also from outside.

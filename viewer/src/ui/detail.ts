@@ -5,6 +5,7 @@ import { dict, type Lang } from '../i18n.ts';
 import { type LiveState, liveRows } from '../live.ts';
 import { type Entity, isOutside, type Model, nodeOf, type Trace } from '../model.ts';
 import { isInternal, propertyName, propertyText, propsOf } from '../properties.ts';
+import { slabMaterial } from '../scene/parts.ts';
 import { PROVENANCE_COLORS } from '../scene/styles.ts';
 import type { Format } from '../units.ts';
 import { gutterFall, RAIN_PIPE, GUTTER, waterWay } from '../water.ts';
@@ -313,6 +314,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     }
     case 'slab':
       row(f.thickness, format.length(Math.max(...e.data.solids.filter((s) => s.role === 'body').map((s) => s.top[0][2] - s.bottom[0][2]))));
+      row(t.material, slabMaterial(model, e.data) ? model.materialName(slabMaterial(model, e.data)!, lang) : t.notRecorded);
       break;
     case 'roof':
       for (const p of e.data.planes) row(`${f.pitch} · ${p.id}`, `${e.data.fall_unknown ? t.fallUnknown : `${format.number(p.pitch_deg, 1)}°`} · ${format.number(p.area, 1)}\u00a0m²`);
@@ -359,6 +361,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       if (d.pitch_deg) row(f.pitch, `${format.number(d.pitch_deg, 1)}°`);
       if (d.load_bearing !== undefined) row(f.loadBearing, d.load_bearing ? t.yes : t.no);
       if (d.opening) row(t.openings, link(d.opening));
+      if (d.section !== undefined && d.props['core.material'] === undefined) row(t.material, t.notRecorded);
       break;
     }
     case 'node': {
