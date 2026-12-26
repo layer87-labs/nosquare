@@ -482,7 +482,7 @@ export class Engine {
     });
     // A wall that runs on into the next storey is cut off there, and looks like every other wall top.
     storey.forEach((plane, index) => {
-      const cuts = cutFaces(this.batch.parts.filter(({ style, outside }) => style.visible && style.alpha > 0 && !outside), plane, lift);
+      const cuts = cutFaces(this.batch.parts.filter((part) => !part.outside && rest(part).visible && rest(part).alpha > 0), plane, lift);
       const paint = (part: Part, { color, alpha }: Style) => [...color.map((c) => c * (part.role === 'wall' || part.role === 'slab' ? CUT_SHADE : 1)), alpha];
       const others = clip.filter((_, i) => i !== planes.length + index);
       for (const solid of [true, false]) {

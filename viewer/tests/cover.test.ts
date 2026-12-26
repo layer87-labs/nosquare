@@ -77,6 +77,37 @@ describe('the ground below a yard', () => {
   });
 });
 
+describe('two sunken yards side by side', () => {
+  /** A at -1000 and B at -700; B begins and ends within the side of A at x 8000. */
+  const model = (() => {
+    const geo = read();
+    const like = geo.rooms.find((r) => r.id === 'r-hall')!;
+    geo.types['core:terrace'] = { ...geo.types['core:room'], outdoor: true };
+    for (const [id, x0, x1, y0, y1, z] of [['r-a', 5500, 8000, -8500, -5500, -1000], ['r-b', 8000, 10500, -8000, -6000, -700]] as const) {
+      const ring: P3[] = [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]];
+      geo.rooms.push({ ...like, id, type: 'core:terrace', polygon: ring.map((p) => [p[0], p[1]]), floor: { ...like.floor, facets: [ring] }, ceiling: { ...like.ceiling, kind: 'none', facets: [] } });
+    }
+    return new Model(parseGeometry(geo));
+  })();
+  it('are closed towards the ground and towards each other over the whole side', () => {
+    const parts = drawn(model);
+    const side = parts.filter((p) => p.role === 'ground').flatMap(triangles).filter((t) => t.every((p) => Math.abs(p[0] - 8000) < 1));
+    /** How high the side is closed at a place along it. */
+    const top = (y: number) => Math.max(-Infinity, ...side.flatMap((t) => t.flatMap((p, i) => {
+      const q = t[(i + 1) % 3];
+      return (p[1] - y) * (q[1] - y) <= 0 && Math.abs(p[1] - q[1]) > 1 ? [p[2] + ((q[2] - p[2]) * (y - p[1])) / (q[1] - p[1])] : [];
+    })));
+    for (const y of [-8450, -8250, -8050, -5950, -5750, -5550]) {
+      const ground = Math.max(...over(parts, 8030, y)); // the lawn beside it
+      expect(top(y), `${y}`).toBeGreaterThan(ground - 40);
+    }
+    for (const y of [-7950, -7000, -6050]) {
+      expect(top(y), `${y}`).toBeGreaterThan(-700 - 60);
+      expect(top(y), `${y}`).toBeLessThan(-700); // and does not stand in front of B
+    }
+  });
+});
+
 describe('a room that is only planned', () => {
   it('shows its floor, slab and ceiling with the plan only', () => {
     const geo = read();

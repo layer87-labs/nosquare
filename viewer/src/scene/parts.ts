@@ -5,7 +5,7 @@ import { openingParts } from '../geometry/opening.ts';
 import { dashes, pushGutter, pushTube } from '../geometry/tube.ts';
 import { foundShape, pieces } from './found.ts';
 import { type Entity, inGarden, inRing, type Model } from '../model.ts';
-import { above, type Cover, coverOf, heightOn, onRim, part as partGround, partLine } from '../geometry/cover.ts';
+import { above, type Cover, coverOf, heightOn, onRim, part as partGround, partLine, splits } from '../geometry/cover.ts';
 import { bentRing, closedSides, groundAndStrip, groundBeside, groundEnds, outwards, runsOf, terrainAt } from '../ground.ts';
 import { GUTTER, hangsOnRoof, RAIN_PIPE } from '../water.ts';
 import type { PartInput, Role } from './batch.ts';
@@ -570,6 +570,8 @@ export function buildParts(model: Model): PartInput[] {
      * show through; `gap` is how far below the surface it stays. Where the surface lies deeper than the ground around it,
      * the ground ends in a side.
      */
+    // Along a side the ground beside it changes where another surface begins or ends.
+    const borders = [...covers.flatMap((c) => c.triangles), ...site.terrain.facets].flatMap(ringEdges);
     const onGround = (base: Omit<PartInput, 'mesh'>, facets: P3[][], gap: number, lines: [P3, P3][] = [], sides = false) => {
       const { free, under } = partGround(facets, covers);
       const edges = lines.map((l) => partLine(l, covers));
@@ -589,13 +591,21 @@ export function buildParts(model: Model): PartInput[] {
             const b = ring[n];
             const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
             if (long < 1 || (a[2] - down[k][2] < 1 && b[2] - down[n][2] < 1) || !onRim(cover, a, b)) return;
-            // Only as high as what lies beside it: more ground, or the next surface.
-            const [x, y] = [(a[0] + b[0]) / 2 + ((b[1] - a[1]) / long) * 10, (a[1] + b[1]) / 2 - ((b[0] - a[0]) / long) * 10];
-            if (!site.terrain.facets.some((f) => inRing(f, x, y))) return;
-            const next = covers.flatMap((c) => above(c, x, y) ?? []) as P3[];
-            const top = [a, b].map((p): P3 => [p[0], p[1], next.length ? Math.min(p[2], heightOn(next, p[0], p[1]) - gap) : p[2]]);
-            if (top[0][2] - down[k][2] < 1 && top[1][2] - down[n][2] < 1) return;
-            pushRing(lowered, [down[n], down[k], top[0], top[1]], 0.85);
+            // Only as high as what lies beside it, piece by piece: more ground, or the next surface.
+            const [ox, oy] = [((b[1] - a[1]) / long) * 10, (-(b[0] - a[0]) / long) * 10];
+            const cuts = splits([a[0] + ox, a[1] + oy], [b[0] + ox, b[1] + oy], borders).filter((t) => t * long > 1 && (1 - t) * long > 1);
+            const ends = [0, ...cuts, 1];
+            const on = (p: P3, q: P3, t: number): P3 => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+            for (let i = 1; i < ends.length; i++) {
+              const [s, t] = [ends[i - 1], ends[i]];
+              const [x, y] = on(a, b, (s + t) / 2);
+              if (!site.terrain.facets.some((f) => inRing(f, x + ox, y + oy))) continue;
+              const next = covers.flatMap((c) => above(c, x + ox, y + oy) ?? []) as P3[];
+              const top = [on(a, b, s), on(a, b, t)].map((p): P3 => [p[0], p[1], next.length ? Math.min(p[2], heightOn(next, p[0], p[1]) - gap) : p[2]]);
+              const foot = [on(down[k], down[n], s), on(down[k], down[n], t)];
+              if (top[0][2] - foot[0][2] < 1 && top[1][2] - foot[1][2] < 1) continue;
+              pushRing(lowered, [foot[1], foot[0], top[0], top[1]], 0.85);
+            }
           });
         }
         if (lowered.position.length) parts.push({ ...base, mesh: lowered, edges: [], paved: { by, ground: 'under' } });

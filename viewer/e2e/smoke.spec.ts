@@ -971,3 +971,21 @@ test('the card and the details of an object never lie on each other', async ({ p
     await page.keyboard.press('Escape');
   }
 });
+
+test('the mouse over a wall adds no cut surface to the wireframe of a storey', async ({ page }) => {
+  await page.route('**/buildings/detached-house.json', async (route) => {
+    const geo = (await (await route.fetch()).json()) as Geometry;
+    // a wall that runs on into the next storey
+    for (const x of geo.walls.find((w) => w.id === 'w-kitchen-out-2')!.solids) for (const p of x.top) if (p[2] > 2400) p[2] = 3500;
+    await route.fulfill({ json: geo });
+  });
+  await open(page, '/?building=detached-house&lang=en#storey=s-ground&mode=wire');
+  const surfaces = await page.evaluate(() => {
+    const { engine } = document.querySelector('nosquare-viewer') as unknown as { engine: { setHover(id: string | null): void; applyStyles(): void; caps: { children: unknown[] } } };
+    const count = () => (engine.applyStyles(), engine.caps.children.length);
+    const before = count();
+    engine.setHover('w-kitchen-out-2');
+    return [before, count()];
+  });
+  expect(surfaces[1]).toBe(surfaces[0]);
+});
