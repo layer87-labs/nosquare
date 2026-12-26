@@ -543,6 +543,7 @@
 "height of its bottom above the floor": "Höhe der Unterkante über dem Boden"
 "degrees counter-clockwise seen from above; 0: its back is at the wall": "Grad gegen den Uhrzeiger von oben gesehen; 0: Rücken zur Wand"
 "yes or no: left and right exchanged; default: as the corner needs it": "yes oder no: links und rechts vertauscht; sonst wie es die Ecke braucht"
+"yes: part of the house, such as a railing; no: can be carried away; default: as its type says": "yes: gehört zum Haus, etwa ein Geländer; no: lässt sich wegtragen; ohne Angabe: was der Typ sagt"
 "remark": "Bemerkung"
 "of the lengths without ~: survey (measured), plan, statement or assumption": "der Längen ohne ~: survey (gemessen), plan, statement (Aussage) oder assumption (Annahme)"
 "who said or measured it": "wer es gesagt oder gemessen hat"
