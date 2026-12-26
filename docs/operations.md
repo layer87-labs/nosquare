@@ -335,6 +335,7 @@ A version that is not named here needs nothing, neither for the upgrade nor for 
 - **Steps with a landing, a partition, a shower screen or a terrace roof made from the new templates:** the building still has its page, its list of versions and its download. The 3D view, the drawings and the pages computed from the model, such as the quantities and the windows, do not open, and it cannot be changed; the server answers `E_REF` and names the template. Go back to the newer version, or restore a version from before on the page of the building. Nothing is lost.
 - **An object that was said to be built in, or not to be** (`fixed`): the same, with `E_SCHEMA`.
 - **A roof whose cut of the eaves was entered** (`eaves_cut`, `eaves`), or a rafter or beam with `ends: level` or with a pair: the same, also with `E_SCHEMA`.
+- **A roof with a colour of its covering or a trim** (`covering_color`, `trim`, `trims`): the same, with `E_SCHEMA`, in every version before the one that brought them. Take the entries back on the page "Roof" before you go back, or use a version of the building from before.
 - **A template of the building with `whole: true`:** `E_SCHEMA` as well. Without that word templates are read as before.
 - **Glass in a door, bowls and taps:** they stay, and are not drawn. A door shows a closed leaf again.
 - **A detector** stays and is drawn as a plain box; what it detects is not shown.

@@ -116,3 +116,33 @@ func TestLookOfARoofRefuses(t *testing.T) {
 		}
 	}
 }
+
+// The same over the operation that every other field of the model takes.
+func TestLookOfARoofOverEditModel(t *testing.T) {
+	p := pool(usual())
+	files := gableHut(t, p)
+	look := lookOf(t, p, files)
+	edit := func(files map[string][]byte, values string) (*Result, error) {
+		return p.Derive(t.Context(), "ada", Input{Files: files, Tool: &Tool{Name: ToolEdit, Language: "en", Via: "ai", By: "Ada", Time: "2026-12-26T04:00:00Z", Confirmed: true,
+			Args: []byte(`{"operations":[{"op":"set","kind":"element","id":"` + look.Roof + `","values":` + values + `}]}`)}})
+	}
+	edge, _ := json.Marshal(look.Edges[0].Edge)
+	r, err := edit(files, `{"covering_color":"anthracite","trim":{"front":"wood","below":"slope"},"trims":[{"edge":`+string(edge)+`,"front":"metal"}]}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if x := lookOf(t, p, r.Files); x.Color != "anthracite" || x.Trim != (building.Trim{Front: "wood", Below: "slope"}) || x.Edges[0].Own == nil || x.Edges[0].Own.Front != "metal" {
+		t.Errorf("%+v", x)
+	}
+	for _, values := range []string{`{"covering_color":"pink"}`, `{"trim":{"front":"gold"}}`, `{"trim":{}}`} {
+		if _, err := edit(files, values); err == nil {
+			t.Errorf("%s is taken", values)
+		}
+	}
+	if r, err = edit(r.Files, `{"covering_color":null,"trim":null,"trims":null}`); err != nil {
+		t.Fatal(err)
+	}
+	if x := lookOf(t, p, r.Files); x.Color != "" || x.Trim != (building.Trim{}) || x.Edges[0].Own != nil {
+		t.Errorf("%+v", x)
+	}
+}

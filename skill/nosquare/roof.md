@@ -63,6 +63,25 @@ How the lower edge of the roof looks from the side: `square` to the slope, `plum
 - A rafter follows the eaves at its lower end unless its own `ends` say otherwise: one word for both ends, or a pair for the first
   and the last point of its line, such as `["plumb", "square"]`.
 
+## Look of a roof
+
+Covering, colour, and how eaves and verges are clad. It changes the 3D view only: no quantity, no drawing, no IFC file.
+
+- What the roof is covered with is the material of its `covering` layer or, without layers, `material` of its planes; that decides
+  whether tiles, slate, sheets or gravel are drawn. `covering_color` is a colour that is not that of the material: `red`,
+  `brown`, `anthracite`, `grey`, `green`, `white` or `#rrggbb`.
+- `trim: {front: "wood", below: "slope", material: "wood", color: "white"}`, each word only when somebody has said it. `front` is the
+  board or sheet in front: `wood`, `metal`, `plaster` or `none`. `below` is the underside of the overhang: `slope` along the
+  rafters, `level` as a box back to the wall, `open` with the rafters in sight. `material` is that of the underside when it differs.
+- An edge that differs: `trims: [{edge: [the two points], front: "metal"}]`; what is missing there is like the rest.
+- MCP: `edit_model` with `set`, `kind: element`, the id of the roof and these fields in `values`; `trim` and `trims` are replaced as a
+  whole, `null` takes them back. `read_model part=roof` lists under `looks` what is recorded and the points of each `edge`.
+  Without MCP: the page "Roof" in the browser under "Look".
+- What nobody has said is drawn as is usual, and the card of the roof says so. Do not enter it as a fact: ask, or look at a photo.
+- A level box needs a wall behind all of the eaves and no window in its way. Where that is not so the underside follows the slope,
+  and `check` says so (`roof_box_no_wall`, `roof_box_opening`).
+- A building with these fields can only be opened by versions that know them.
+
 ## Layers of a roof
 
 What a roof is made of, from the boards inside to the tiles, and what insulating it would change. The roof itself has to
