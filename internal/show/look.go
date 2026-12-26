@@ -1,9 +1,9 @@
 package show
 
 import (
+	"encoding/hex"
 	"image/color"
 	"regexp"
-	"strconv"
 	"strings"
 
 	"github.com/layer87-labs/nosquare/building"
@@ -41,9 +41,9 @@ func paint(name string) color.RGBA {
 	if token, ok := tokens[name]; ok {
 		name = token
 	}
-	if len(name) == 7 && name[0] == '#' {
-		if v, err := strconv.ParseUint(name[1:], 16, 32); err == nil {
-			return color.RGBA{uint8(v >> 16), uint8(v >> 8), uint8(v), 255}
+	if digits, ok := strings.CutPrefix(name, "#"); ok && len(digits) == 6 {
+		if v, err := hex.DecodeString(digits); err == nil {
+			return color.RGBA{v[0], v[1], v[2], 255}
 		}
 	}
 	return paint(usualObject)
