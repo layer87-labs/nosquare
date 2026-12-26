@@ -7,6 +7,10 @@ export type Role =
   | 'wall' | 'slab' | 'floor' | 'ceiling' | 'roof' | 'stair' | 'element' | 'frame' | 'leaf-open' | 'leaf-closed' | 'glass' | 'node' | 'tube' | 'heated' | 'pattern' | 'void' | 'gutter' | 'shutter' | 'curtain'
   | 'ground' | 'beyond' | 'area' | 'barrier' | 'object' | 'trench' | 'coverage' | 'footprint' | 'found';
 
+export type Box = [number, number, number, number, number, number];
+/** Vertices in a block: 32 triangles. */
+export const BLOCK = 96;
+
 /** One drawable piece of an object. All parts share one vertex buffer; colour and visibility change per part. */
 export interface Part {
   entity: Entity;
@@ -20,8 +24,8 @@ export interface Part {
   /** Construction state of this part; a planned ceiling layer differs from its room. */
   state: string;
   solids: Solid[];
-  /** Drawn only when its neighbours are faded or hidden ('apart') a storey stands alone ('storey') or the building is cut ('cut') or only the structure is shown ('bones'), or as long as nothing is cut ('whole'), or while the wall has stepped back in front of the focused room ('front'). */
-  when?: 'apart' | 'storey' | 'cut' | 'bones' | 'whole' | 'front';
+  /** Drawn only when its neighbours are faded or hidden ('apart') a storey stands alone ('storey') or the building is cut ('cut') or only the structure is shown ('bones'), or as long as nothing is cut ('whole'), or while the wall has stepped back in front of the focused room ('front'), or as the ceiling of what is looked at from above ('lid'). */
+  when?: 'apart' | 'storey' | 'cut' | 'bones' | 'whole' | 'front' | 'lid';
   /** Hangs on the roof: 'with' is drawn as long as the roof is there, 'without' in its place when it is not. */
   roof?: 'with' | 'without';
   /** Closes a roof only with the plan or only without it: a planned wall takes its place. */
@@ -34,6 +38,8 @@ export interface Part {
   panel?: string;
   /** The cross on a panel that loses much sun. */
   cross?: boolean;
+  /** Rafters below a field of solar panels, seen through it as long as it is selected. */
+  below?: boolean;
   line?: P3[];
   /** Storey index per point of the line. */
   lineLevels?: number[];
@@ -44,7 +50,9 @@ export interface Part {
   eStart: number;
   eCount: number;
   /** min x, y, z, max x, y, z in metres, storeys not pulled apart. */
-  box: [number, number, number, number, number, number];
+  box: Box;
+  /** The same for every BLOCK vertices of a large part, so that a look at one place need not go through all of it. */
+  blocks?: Box[];
   style: Style;
 }
 
@@ -84,8 +92,11 @@ export interface PartInput {
   flush?: Part['flush'];
   panel?: string;
   cross?: boolean;
+  below?: boolean;
   outside?: boolean;
   dashed?: boolean;
+  /** Place in a pattern of cells, two numbers per vertex: a fine line is drawn at every whole one when near enough. */
+  cells?: number[];
 }
 
 /**
@@ -101,6 +112,8 @@ export class Batch {
   readonly ghost = new BufferGeometry();
   readonly lines = new BufferGeometry();
   readonly ghostLines = new BufferGeometry();
+  /** Rafters below a selected field of panels: in their own colour, before everything else. */
+  readonly through = new BufferGeometry();
   position!: Float32Array;
   level!: Float32Array;
   private shade!: Float32Array;
@@ -120,6 +133,9 @@ export class Batch {
     const shade = new Float32Array(v);
     const linePosition = new Float32Array(e * 3);
     const lineLevel = new Float32Array(e);
+    const outside = new Uint8Array(v);
+    const cell = new Uint8Array(v * 2);
+    const lineOutside = new Uint8Array(e);
     const dash = new Float32Array(e);
     let vAt = 0;
     let eAt = 0;
@@ -132,7 +148,7 @@ export class Batch {
       const part: Part = {
         entity: input.entity, role: input.role, color: input.color, layerColor: input.layerColor, levels, state: input.state ?? input.entity.status.state,
         solids: input.solids ?? [], line: input.line, lineLevels: input.lineLevels, when: input.when, outside: input.outside ?? false, vStart: vAt, vCount: count, eStart: eAt, eCount: edges.length * 2,
-        roof: input.roof, plan: input.plan, paved: input.paved, flush: input.flush, panel: input.panel, cross: input.cross,
+        roof: input.roof, plan: input.plan, paved: input.paved, flush: input.flush, panel: input.panel, cross: input.cross, below: input.below,
         box: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], style: HIDDEN,
       };
       for (let i = 0; i < count; i++, vAt++) {
@@ -144,17 +160,31 @@ export class Batch {
         }
         level[vAt] = vertexLevels ? vertexLevels[i] : levels[0];
         shade[vAt] = mesh.shade[i];
+        outside[vAt] = Number(part.outside);
+        if (input.cells) cell.set([input.cells[i * 2], input.cells[i * 2 + 1]], vAt * 2);
       }
       for (const [a, b] of edges) {
         const run = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 1000;
         for (const [p, d] of [[a, 0], [b, run]] as const) {
           local(p, 0, linePosition, eAt);
           lineLevel[eAt] = levels[0];
+          lineOutside[eAt] = Number(part.outside);
           dash[eAt] = input.dashed ? d : -1;
           eAt++;
         }
       }
       if (!count) part.box = [0, 0, 0, 0, 0, 0];
+      if (count > 6 * BLOCK) {
+        part.blocks = [];
+        for (let from = part.vStart; from < vAt; from += BLOCK) {
+          const box: Box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+          for (let i = from * 3; i < Math.min(from + BLOCK, vAt) * 3; i++) {
+            box[i % 3] = Math.min(box[i % 3], position[i]);
+            box[(i % 3) + 3] = Math.max(box[(i % 3) + 3], position[i]);
+          }
+          part.blocks.push(box);
+        }
+      }
       this.parts.push(part);
     }
     this.position = position;
@@ -165,15 +195,19 @@ export class Batch {
     this.faces.setAttribute('position', new BufferAttribute(position, 3));
     this.faces.setAttribute('normal', new BufferAttribute(normal, 4, true));
     this.faces.setAttribute('level', new BufferAttribute(level, 1));
+    this.faces.setAttribute('outside', new BufferAttribute(outside, 1));
+    this.faces.setAttribute('cell', new BufferAttribute(cell, 2));
     this.faces.setAttribute('color', new BufferAttribute(this.color, 4, true).setUsage(DynamicDrawUsage));
     this.edges.setAttribute('position', new BufferAttribute(linePosition, 3));
     this.edges.setAttribute('level', new BufferAttribute(lineLevel, 1));
+    this.edges.setAttribute('outside', new BufferAttribute(lineOutside, 1));
     this.edges.setAttribute('dash', new BufferAttribute(dash, 1));
     this.edges.setAttribute('color', new BufferAttribute(this.edgeColor, 4, true).setUsage(DynamicDrawUsage));
-    for (const g of [this.opaque, this.clear, this.ghost]) for (const [k, a] of Object.entries(this.faces.attributes)) g.setAttribute(k, a);
+    for (const g of [this.opaque, this.clear, this.ghost, this.through]) for (const [k, a] of Object.entries(this.faces.attributes)) g.setAttribute(k, a);
     for (const g of [this.lines, this.ghostLines]) for (const [k, a] of Object.entries(this.edges.attributes)) g.setAttribute(k, a);
     // Full size from the start: disposing a geometry to grow its index would also delete the shared vertex buffers.
     for (const g of [this.opaque, this.clear, this.ghost]) g.setIndex(new BufferAttribute(new Uint32Array(v), 1).setUsage(DynamicDrawUsage));
+    this.through.setIndex(new BufferAttribute(new Uint32Array(this.parts.reduce((n, p) => n + (p.below ? p.vCount : 0), 0)), 1).setUsage(DynamicDrawUsage));
     for (const g of [this.lines, this.ghostLines]) g.setIndex(new BufferAttribute(new Uint32Array(e), 1).setUsage(DynamicDrawUsage));
   }
 
@@ -182,12 +216,12 @@ export class Batch {
   }
 
   apply(styleOf: (part: Part) => Style) {
-    const lists = { opaque: [] as Part[], clear: [] as Part[], ghost: [] as Part[], lines: [] as Part[], ghostLines: [] as Part[] };
+    const lists = { opaque: [] as Part[], clear: [] as Part[], ghost: [] as Part[], through: [] as Part[], lines: [] as Part[], ghostLines: [] as Part[] };
     for (const part of this.parts) {
       const s = (part.style = styleOf(part));
       if (!s.visible) continue;
       if (s.alpha > 0) {
-        (s.alpha >= 1 ? lists.opaque : lists.clear).push(part);
+        (part.below ? lists.through : s.alpha >= 1 ? lists.opaque : lists.clear).push(part);
         if (s.highlight) lists.ghost.push(part);
         for (let i = part.vStart; i < part.vStart + part.vCount; i++) {
           for (let k = 0; k < 3; k++) this.color[i * 4 + k] = Math.min(255, Math.round(s.color[k] * this.shade[i] * 255));
@@ -207,12 +241,12 @@ export class Batch {
     lists.clear.sort((a, b) => Number(a.role === 'glass') - Number(b.role === 'glass'));
     this.faces.attributes.color.needsUpdate = true;
     this.edges.attributes.color.needsUpdate = true;
-    for (const key of ['opaque', 'clear', 'ghost'] as const) index(this[key], lists[key], 'vStart', 'vCount');
+    for (const key of ['opaque', 'clear', 'ghost', 'through'] as const) index(this[key], lists[key], 'vStart', 'vCount');
     for (const key of ['lines', 'ghostLines'] as const) index(this[key], lists[key], 'eStart', 'eCount');
   }
 
   dispose() {
-    for (const g of [this.faces, this.edges, this.opaque, this.clear, this.ghost, this.lines, this.ghostLines]) g.dispose();
+    for (const g of [this.faces, this.edges, this.opaque, this.clear, this.ghost, this.through, this.lines, this.ghostLines]) g.dispose();
   }
 }
 
