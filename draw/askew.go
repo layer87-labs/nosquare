@@ -33,7 +33,7 @@ func (v *section) runs() [][2]p3 { // s, z, depth
 type ringEdge struct{ solid, ring, corner int }
 
 // runsOf looks at one roof or gutter. gutter: it may fall on the way, straight to the back as well. An edge of a roof that
-// rises or falls on the way is the side of a slope, however flat, and no run.
+// rises or falls on the way as the roof does is the side of a slope, however flat, and no run.
 func (v *section) runsOf(solids []geometry.Solid, gutter bool) [][2]p3 {
 	const (
 		askew = 0.2  // to the side, of the way to the back: about 11 degrees
@@ -41,13 +41,17 @@ func (v *section) runsOf(solids []geometry.Solid, gutter bool) [][2]p3 {
 		fall  = 0.03 // of a gutter
 		joint = 2    // mm
 	)
-	run := func(a, b p3) bool {
+	run := func(a, b p3, gradient float64) bool {
 		aside, up, back := math.Abs(b[0]-a[0]), math.Abs(b[1]-a[1]), b[2]-a[2]
-		return b[2] > 0 && aside < askew*back && (up < level*back && up <= aside || gutter && up < fall*back)
+		return b[2] > 0 && aside < askew*back && (up < level*back && up <= aside || up < askew*gradient*back || gutter && up < fall*back)
 	}
 	rings := make([][2][]p3, len(solids))
 	rest, runs := map[ringEdge][2]p3{}, map[ringEdge][2]p3{}
 	for i, x := range solids {
+		gradient := 0.0 // of a slope: a side of it that hardly rises beside that is an eaves or a ridge
+		if !gutter {
+			gradient = plane.Fit(x.Top).Gradient()
+		}
 		for k, r := range [][]p3{x.Bottom, x.Top} {
 			for _, p := range r {
 				rings[i][k] = append(rings[i][k], v.seenFrom(p))
@@ -57,7 +61,7 @@ func (v *section) runsOf(solids []geometry.Solid, gutter bool) [][2]p3 {
 				if a[2] > b[2] {
 					a, b = b, a
 				}
-				if run(a, b) {
+				if run(a, b, gradient) {
 					rest[ringEdge{i, k, j}] = [2]p3{a, b}
 				}
 			}

@@ -1605,7 +1605,7 @@
                     "cut": {"enum": ["square", "plumb", "level"]},
                     "assumed": {"type": "boolean", "description": "nobody has said it: square, or plumb where another roof, a wall or the building next door stands against it"},
                     "depth": {"type": "number", "minimum": 0, "description": "mm by which the underside ends further in than the covering, at right angles to the edge and seen from above"},
-                    "stops": {"type": "boolean", "description": "the cut goes less far than it should, because a wall stands there or the plane is too small; so it is steeper"}
+                    "stops": {"type": "boolean", "description": "the cut goes less far than it should, everywhere or at one of its ends: a wall stands there, the plane is too small or the eaves beside it is cut in another way"}
                   }
                 }
               },

@@ -1736,7 +1736,7 @@
   "roof.cut_plumb": "Plumb",
   "roof.cut_level": "Level",
   "roof.cut_assumed": "assumed",
-  "roof.cut_stops": "only as far as the wall",
+  "roof.cut_stops": "only as far as there is room",
   "roof.cut_each": "Set each eaves by itself",
   "roof.cut_now": "In the model: {cut}",
   "roof.cut_save": "Save the cut",

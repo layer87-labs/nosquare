@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"fmt"
 	"math"
 	"strings"
 	"testing"
@@ -433,16 +434,21 @@ func TestARafterDoesNotStickOutOfTheCut(t *testing.T) {
 	}
 }
 
+// bentAt gives the eaves in the south one more corner, so many mm further out than the rest of it.
+func bentAt(overhang, x, out float64) func(*houses.House) {
+	return func(h *houses.House) {
+		h.Edit("model/elements/roof.yaml", `points: ["p-r-1", "p-r-2", `, `points: ["p-r-1", "p-bend", "p-r-2", `)
+		h.Edit("model/elements/roof.yaml", "points:\n", "points:\n  - {id: \"p-bend\", kind: \"roof\"}\n")
+		h.Add(houses.Row{"id": "o-bend-1", "kind": "coordinate", "at": "p-bend", "value": []float64{x, -overhang - out, 3400 - overhang - out}, "sigma": 5, "source": "plan"})
+	}
+}
+
 // Eaves are hardly ever quite straight. Two sides that meet in a slight bend are both eaves, and none is a wall to the
 // other: both are cut as far as a straight one. Only where the side of the roof turns off the cut has an end.
 func TestTheCutGoesOnAroundASlightBend(t *testing.T) {
 	const full = 300 / math.Sqrt2
 	for _, bend := range []struct{ x, out float64 }{{4000, 60}, {1500, 60}, {7000, 60}, {4000, -60}, {1200, -60}, {4000, 200}, {4000, -200}} {
-		x := roofPlanes(t, eavesHouse(t, eavesAt(900), func(h *houses.House) {
-			h.Edit("model/elements/roof.yaml", `points: ["p-r-1", "p-r-2", `, `points: ["p-r-1", "p-bend", "p-r-2", `)
-			h.Edit("model/elements/roof.yaml", "points:\n", "points:\n  - {id: \"p-bend\", kind: \"roof\"}\n")
-			h.Add(houses.Row{"id": "o-bend-1", "kind": "coordinate", "at": "p-bend", "value": []float64{bend.x, -900 - bend.out, 2500 - bend.out}, "sigma": 5, "source": "plan"})
-		}), "e-roof")[0]
+		x := roofPlanes(t, eavesHouse(t, eavesAt(900), bentAt(900, bend.x, bend.out)), "e-roof")[0]
 		if len(x.Eaves) != 2 {
 			t.Fatalf("%+v: %+v", bend, x.Eaves)
 		}
@@ -451,6 +457,121 @@ func TestTheCutGoesOnAroundASlightBend(t *testing.T) {
 				t.Errorf("%+v: %+v", bend, e)
 			}
 			near(t, "depth", e.Depth, full, 2)
+		}
+	}
+}
+
+// belowCovering holds for every roof: its underside does not leave the covering and does not cross itself.
+func belowCovering(t *testing.T, x geometry.RoofPlane) {
+	t.Helper()
+	under, covering := plane.PlanRing(x.Underside), plane.PlanRing(x.Ring)
+	if !under.Simple() || under.DoubleArea() <= 0 {
+		t.Errorf("%v crosses itself: %+v", under, x.Eaves)
+	}
+	for _, p := range under {
+		if plane.Polygon(covering).Distance(p) > 1 {
+			t.Errorf("%v lies outside: %+v", p, x.Eaves)
+		}
+	}
+}
+
+// Where two sides of an eaves are cut in different ways, their edges would meet far away from the bend between them.
+func TestDifferentCutsAtABend(t *testing.T) {
+	const full = 300 / math.Sqrt2
+	// the building next door stands along the eaves on one side of the bend
+	next := func(from, to, a, b float64) func(*houses.House) {
+		return add("next", fmt.Sprintf(`elements:
+  - {id: "e-next", type: "core:neighbour", state: "existing", shade: {outline: [[%.0f, -4000], [%.0f, -4000], [%.0f, %.0f], [%.0f, %.0f]], height: 9000}}
+`, from, to, to, b, from, a))
+	}
+	x := roofPlanes(t, eavesHouse(t, eavesAt(900), bentAt(900, 4000, 60), next(-300, 3940, -905, -965)), "e-roof")[0]
+	if x.Eaves[0].Cut != "plumb" || x.Eaves[1].Cut != "square" || !x.Eaves[1].Stops || plane.Dist(x.Underside[1].Plan(), x.Ring[1].Plan()) > 1 {
+		t.Errorf("a building next door along one half: %+v, the corner is at %v", x.Eaves, x.Underside[1])
+	}
+	near(t, "the other half ends as deep as it should", x.Eaves[1].Depth, full, 2)
+
+	for _, at := range []float64{-250, 1200, 4000, 8000} {
+		for _, out := range []float64{-300, -60, -20, 20, 60, 300, 850} {
+			for _, overhang := range []float64{150, 900} { // the wall stands nearer than the cut goes, or not
+				for i, change := range []func(*houses.House){
+					func(*houses.House) {},
+					onRoof(`eaves: [{edge: ["p-r-1", "p-bend"], cut: "plumb"}]`),
+					onRoof(`eaves: [{edge: ["p-bend", "p-r-2"], cut: "level"}]`),
+					next(-300, at-20, -overhang-5, -overhang-out-5),
+				} {
+					if i > 0 && overhang < 900 && math.Abs(out) > 100 || i == 3 && at < 0 {
+						continue
+					}
+					x := roofPlanes(t, eavesHouse(t, eavesAt(overhang), bentAt(overhang, at, out), change), "e-roof")[0]
+					belowCovering(t, x)
+					if t.Failed() {
+						t.Fatalf("a bend at %.0f by %.0f, overhang %.0f, change %d", at, out, overhang, i)
+					}
+				}
+			}
+		}
+	}
+}
+
+// A short piece of the eaves that bends off a little more or less is cut almost alike.
+func TestNoJumpWhereABendBecomesACorner(t *testing.T) {
+	before := 0.0
+	for out := 40.0; out <= 90; out += 5 {
+		x := roofPlanes(t, eavesHouse(t, eavesAt(900), bentAt(900, 8000, out)), "e-roof")[0]
+		if out > 40 {
+			near(t, fmt.Sprintf("a bend by %.0f", out), x.Eaves[0].Depth, before, 25)
+		}
+		before = x.Eaves[0].Depth
+	}
+}
+
+// hippedRoof has its ridge at 6900 from 3700 to so far before the right verge; both short sides are as steep as that makes them.
+func hippedRoof(run float64) func(*houses.House) {
+	return func(h *houses.House) {
+		h.Edit("model/elements/roof.yaml", `{id: "north", points: ["p-r-4", "p-r-3", "p-r-5", "p-r-6"]}`,
+			`{id: "north", points: ["p-r-4", "p-r-3", "p-r-5", "p-r-6"]}, {id: "east", points: ["p-r-2", "p-r-5", "p-r-3"]}, {id: "west", points: ["p-r-6", "p-r-1", "p-r-4"]}`)
+		h.Edit("observations/test.jsonl", `[8300,3500,6900]`, fmt.Sprintf(`[%.0f,3500,6900]`, 8300-run))
+		h.Edit("observations/test.jsonl", `[-300,3500,6900]`, fmt.Sprintf(`[%.0f,3500,6900]`, -300+run))
+	}
+}
+
+// The undersides of a hip whose sides are not as steep as each other would end at different places when both are cut
+// square. As long as nobody has said how they are cut, the corner is closed.
+func TestAHipWithTwoPitchesIsClosed(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		run  float64
+		roof string
+		want string // of all eaves
+		open bool
+	}{
+		{"as steep", 4000, "", "square", false},
+		{"almost as steep", 3900, "", "square", false},
+		{"steeper", 1456, "", "plumb", false},
+		{"steeper, and somebody says square", 1456, `eaves_cut: "square"`, "square", true},
+	} {
+		changes := []func(*houses.House){hippedRoof(test.run)}
+		if test.roof != "" {
+			changes = append(changes, onRoof(test.roof))
+		}
+		corners := map[[2]float64][]plane.P2{}
+		for _, x := range roofPlanes(t, eavesHouse(t, changes...), "e-roof") {
+			belowCovering(t, x)
+			for _, e := range x.Eaves {
+				if e.Cut != test.want || e.Stops || (e.Depth == 0) != (test.want == "plumb") {
+					t.Errorf("%s: %s %+v", test.name, x.ID, e)
+				}
+			}
+			for i, p := range x.Ring {
+				if p[2] < 3000 {
+					corners[[2]float64{p[0], p[1]}] = append(corners[[2]float64{p[0], p[1]}], x.Underside[i].Plan())
+				}
+			}
+		}
+		for at, x := range corners {
+			if apart := plane.Dist(x[0], x[1]); (apart > 30) != test.open {
+				t.Errorf("%s: at %v they are %.0f apart", test.name, at, apart)
+			}
 		}
 	}
 }

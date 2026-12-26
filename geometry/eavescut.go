@@ -29,8 +29,9 @@ type Eaves struct {
 	Side    int     `json:"side"`    // from this corner of the ring to the next one
 	Cut     string  `json:"cut"`     // square, plumb or level
 	Assumed bool    `json:"assumed"` // nobody has said it
-	Depth   float64 `json:"depth"`   // mm by which the underside ends further in than the covering, seen from above
-	// Stops says that the cut goes less far than it should: a wall stands there, or the plane is too small.
+	Depth   float64 `json:"depth"`   // mm by which the underside ends further in than the covering at its deeper end, seen from above
+	// Stops says that the cut goes less far than it should, everywhere or at one end: a wall stands there, the plane is too
+	// small, or the eaves goes on almost straight with another cut.
 	Stops bool `json:"stops,omitempty"`
 }
 
@@ -67,19 +68,14 @@ func (x *RoofPlane) Edge(side int) [2]string {
 // eavesCuts moves the lower edge of the undersides. That comes after everything that ends at a roof is there: the slope
 // itself stays where it is, and a cut stops at the wall.
 func (w *work) eavesCuts() {
-	type cut struct {
-		plane *RoofPlane
-		under []Point3
-		eaves []Eaves
-	}
-	var all []cut
+	var all []*cut
 	tails := w.tails()
 	for _, r := range w.out.Roofs {
 		if e := w.b.Element(r.ID); !w.glass(r.Type) {
 			w.At(r.ID)
 			for i := range r.Planes {
-				if eaves := w.eavesOfPlane(r, e, &r.Planes[i], tails); len(eaves) > 0 {
-					all = append(all, cut{&r.Planes[i], cutUnderside(&r.Planes[i], eaves), eaves})
+				if one := w.eavesOfPlane(r, e, &r.Planes[i], tails); len(one.eaves) > 0 {
+					all = append(all, one)
 				}
 				if w.Err() != nil {
 					return
@@ -87,8 +83,68 @@ func (w *work) eavesCuts() {
 			}
 		}
 	}
+	closeCorners(all)
 	for _, c := range all { // each was worked out beside the others as they were
 		c.plane.Underside, c.plane.Eaves = c.under, c.eaves
+	}
+}
+
+// cut is what the eaves of a roof plane are to be.
+type cut struct {
+	roof   *Roof
+	plane  *RoofPlane
+	eaves  []Eaves
+	depths []float64 // how far each of them should go
+	stops  []bool    // and that this is less than its cut needs
+	free   []bool    // nothing says how it is cut
+	under  []Point3
+}
+
+func (c *cut) work() { c.under = cutUnderside(c.plane, c.eaves, c.depths, c.stops) }
+
+// at are the eaves that end at a corner of the plane.
+func (c *cut) at(corner int) (which []int) {
+	for i, e := range c.eaves {
+		if e.Side == corner || (e.Side+1)%len(c.plane.Ring) == corner {
+			which = append(which, i)
+		}
+	}
+	return which
+}
+
+// closeCorners makes eaves plumb that meet at a corner of the roof and would leave a notch there, such as those of a hip
+// with two pitches. Only what nobody has said is chosen in this way.
+func closeCorners(all []*cut) {
+	plumb := func(c *cut, i int) bool { return c.eaves[i].Cut == building.CutPlumb }
+	for again := true; again; {
+		again = false
+		for i, c := range all {
+			for _, o := range all[:i] {
+				if o.roof != c.roof {
+					continue
+				}
+				for k, p := range c.plane.Ring {
+					for m, q := range o.plane.Ring {
+						if plane.Dist3(p, q) > touching || plane.Dist(c.under[k].Plan(), o.under[m].Plan()) <= sameHeight {
+							continue
+						}
+						here, there := c.at(k), o.at(m)
+						said := func(c *cut) func(int) bool { return func(i int) bool { return !c.free[i] && !plumb(c, i) } }
+						if len(here) == 0 || len(there) == 0 || slices.ContainsFunc(here, said(c)) || slices.ContainsFunc(there, said(o)) {
+							continue
+						}
+						for x, which := range map[*cut][]int{c: here, o: there} {
+							for _, i := range which {
+								if !plumb(x, i) {
+									x.eaves[i].Cut, x.stops[i], x.depths[i], again = building.CutPlumb, false, 0, true
+								}
+							}
+							x.work()
+						}
+					}
+				}
+			}
+		}
 	}
 }
 
@@ -98,32 +154,33 @@ func (w *work) glass(kind string) bool {
 }
 
 // likeRafters is how an eaves is cut when nobody has said it: like the rafters there, when it is known of them and all are
-// alike. Else they would stick out of the roof. Without them it is square.
+// alike. Else they would stick out of the roof. Without them it is empty.
 func likeRafters(r *Roof, x *RoofPlane, side int, tails []tail) string {
 	cut := ""
 	for _, t := range tails {
 		switch {
 		case t.cut == "" || t.cut == cut || !t.of(r, x, side, 0):
 		case cut != "":
-			return building.CutSquare
+			return ""
 		default:
 			cut = t.cut
 		}
 	}
-	return cmp.Or(cut, building.CutSquare)
+	return cut
 }
 
-func (w *work) eavesOfPlane(r *Roof, e *building.Element, x *RoofPlane, tails []tail) []Eaves {
+func (w *work) eavesOfPlane(r *Roof, e *building.Element, x *RoofPlane, tails []tail) *cut {
 	ring := plane.PlanRing(x.Ring)
 	top, soffit := plane.Fit(x.Ring), x.Soffit()
 	gradient, n := top.Gradient(), len(ring)
+	result := &cut{roof: r, plane: x}
 	thick := x.Thickness.number()
 	if x.Pitch < leastPitch || n < 3 || thick < 1 { // nothing to cut
-		return nil
+		return result
 	}
 	up := Point2{top.A / gradient, top.B / gradient}
 	var fronts []plane.Shape
-	var result []Eaves
+	isEaves := make([]bool, n)
 	for k, a := range ring {
 		c := ring[(k+1)%n]
 		length := plane.Dist(a, c)
@@ -141,14 +198,21 @@ func (w *work) eavesOfPlane(r *Roof, e *building.Element, x *RoofPlane, tails []
 		if joint {
 			continue
 		}
-		one := Eaves{Side: k, Cut: said}
+		one, free := Eaves{Side: k, Cut: said}, false
 		switch {
 		case against && !byItself: // whatever the rest of the roof has
 			one.Cut, one.Assumed = building.CutPlumb, true
 		case said == "":
 			one.Cut, one.Assumed = likeRafters(r, x, k, tails), true
+			free = one.Cut == ""
+			one.Cut = cmp.Or(one.Cut, building.CutSquare)
 		}
-		full := 0.0
+		isEaves[k] = true
+		result.eaves, result.free = append(result.eaves, one), append(result.free, free)
+	}
+	for i := range result.eaves {
+		one := &result.eaves[i]
+		full, stops, steep := 0.0, false, plane.Left(plane.Unit(ring[one.Side], ring[(one.Side+1)%n])).Dot(up)
 		switch one.Cut {
 		case building.CutSquare:
 			full = thick * gradient / math.Hypot(1, gradient) * steep
@@ -159,10 +223,13 @@ func (w *work) eavesOfPlane(r *Roof, e *building.Element, x *RoofPlane, tails []
 			if fronts == nil {
 				fronts = w.closing(r, x, soffit)
 			}
-			depth := w.roomToCut(ring, k, full, fronts)
-			one.Depth, one.Stops = r1(depth), depth < full-1
+			depth := w.roomToCut(ring, one.Side, full, fronts, isEaves)
+			full, stops = r1(depth), depth < full-1
 		}
-		result = append(result, one)
+		result.depths, result.stops = append(result.depths, full), append(result.stops, stops)
+	}
+	if len(result.eaves) > 0 {
+		result.work()
 	}
 	return result
 }
@@ -255,14 +322,17 @@ func (w *work) closing(r *Roof, x *RoofPlane, soffit plane.Plane) []plane.Shape 
 }
 
 // roomToCut is how far the underside can end behind an eaves, seen from above: up to the wall, and no further than half
-// the way up the sides of the plane.
-func (w *work) roomToCut(ring plane.Ring, k int, full float64, fronts []plane.Shape) float64 {
+// the way up the sides of the plane that are no eaves themselves.
+func (w *work) roomToCut(ring plane.Ring, k int, full float64, fronts []plane.Shape, isEaves []bool) float64 {
 	n := len(ring)
 	a, c := ring[k], ring[(k+1)%n]
 	u, length := plane.Unit(a, c), plane.Dist(a, c)
 	in := plane.Left(u)
-	for _, side := range [][2]Point2{{a, ring[(k+n-1)%n]}, {c, ring[(k+2)%n]}} {
-		if rise := side[1].Sub(side[0]).Dot(in); rise > slightBend*plane.Dist(side[0], side[1]) { // else it is eaves as well
+	for _, side := range []struct {
+		number   int
+		from, to Point2
+	}{{(k + n - 1) % n, a, ring[(k+n-1)%n]}, {(k + 1) % n, c, ring[(k+2)%n]}} {
+		if rise := side.to.Sub(side.from).Dot(in); rise > slightBend*plane.Dist(side.from, side.to) && !isEaves[side.number] {
 			full = min(full, rise/2)
 		}
 	}
@@ -283,24 +353,27 @@ func (w *work) roomToCut(ring plane.Ring, k int, full float64, fronts []plane.Sh
 	return full
 }
 
-// cutUnderside is the underside with the edges at the eaves moved up the slope. Its other edges stay on their lines, also
-// where the corners of a crooked roof do not lie in one plane. It has as many corners as the covering.
-func cutUnderside(x *RoofPlane, eaves []Eaves) []Point3 {
+// cutUnderside moves the edges at the eaves up the slope, each as far as depths says, and writes down how far each of them
+// really goes. The other edges stay on their lines, also where the corners of a crooked roof do not lie in one plane.
+// Whatever is asked for, the underside has as many corners as the covering, lies below it and does not cross itself. Where
+// that cannot be had, all of its edges stay straight below the covering.
+func cutUnderside(x *RoofPlane, eaves []Eaves, depths []float64, stops []bool) []Point3 {
 	ring, below, fit := plane.PlanRing(x.Ring), x.Inside(), plane.Fit(x.Ring)
 	n := len(ring)
-	depths := make([]float64, n)
-	for _, e := range eaves {
-		depths[e.Side] = e.Depth
+	wanted := make([]float64, n)
+	for i, e := range eaves {
+		wanted[e.Side] = depths[i]
 	}
 	result := slices.Clone(x.Underside)
+	ends := make([][2]float64, n) // of each side, how deep it is at its two corners
 	for i, p := range ring {
 		before, after := (i+n-1)%n, (i+1)%n
-		a, b := depths[before], depths[i]
+		a, b := atCorner(ring, i, wanted[before], wanted[i])
+		ends[before][1], ends[i][0] = a, b
 		if a == 0 && b == 0 {
 			continue
 		}
 		u, v := plane.Unit(ring[before], p), plane.Unit(p, ring[after])
-		turn := u.Cross(v)
 		along := func(to int, travel float64) Point3 { // on the edge that stays
 			var at Point3
 			f := travel / plane.Dist(p, ring[to])
@@ -309,20 +382,95 @@ func cutUnderside(x *RoofPlane, eaves []Eaves) []Point3 {
 			}
 			return at.Round()
 		}
-		switch {
-		case math.Abs(turn) < 0.02: // straight on: the cut that goes less far counts for the corner
-			at := p.Add(min(a, b), plane.Left(u))
-			result[i] = at.At(below[i][2] + fit.Z(at) - fit.Z(p)).Round()
+		switch turn := u.Cross(v); {
 		case a == 0:
 			result[i] = along(before, b/turn)
 		case b == 0:
 			result[i] = along(after, a/turn)
 		default:
-			at := p.Add(a, plane.Left(u)).Add((a*u.Dot(v)-b)/turn, u)
+			back, _ := shift(u, v, a, b)
+			at := p.Add(a, plane.Left(u)).Add(back, u)
 			result[i] = at.At(below[i][2] + fit.Z(at) - fit.Z(p)).Round()
 		}
 	}
+	if !liesBelow(result, ring) {
+		result, ends = slices.Clone(x.Underside), make([][2]float64, n)
+	}
+	for i := range eaves {
+		e, end := &eaves[i], ends[eaves[i].Side]
+		e.Depth, e.Stops = r1(max(end[0], end[1])), stops[i] || min(end[0], end[1]) < depths[i]-1
+	}
 	return result
+}
+
+// liesBelow reports whether the underside is an area below the covering, seen from above.
+func liesBelow(under []Point3, covering plane.Ring) bool {
+	ring, shape := plane.PlanRing(under), plane.Polygon(covering)
+	return ring.Simple() && ring.DoubleArea() > 0 && !slices.ContainsFunc(ring, func(p Point2) bool { return shape.Distance(p) > 1 })
+}
+
+// atCorner is how far the two sides at a corner can go up the slope there, when before and after are what they should do.
+// Sides that go on almost straight end at the same place, where the one that goes less far does: their edges would meet
+// far away from the corner. No corner moves further along a side than half its length, so two of them never pass.
+func atCorner(ring plane.Ring, i int, before, after float64) (a, b float64) {
+	n := len(ring)
+	p, from, to := ring[i], ring[(i+n-1)%n], ring[(i+1)%n]
+	u, v := plane.Unit(from, p), plane.Unit(p, to)
+	least := min(before, after)
+	apart := max(0, min(1, math.Abs(u.Cross(v))/slightBend-1))
+	if u.Dot(v) < 0 {
+		apart = 1
+	}
+	a, b = least+(before-least)*apart, least+(after-least)*apart
+	room := [2]float64{plane.Dist(from, p)/2 + 0.1, plane.Dist(p, to)/2 + 0.1}
+	fits := func(a, b float64) bool {
+		s, t := shift(u, v, a, b)
+		return math.Abs(s) <= room[0] && math.Abs(t) <= room[1]
+	}
+	if a == b && a == 0 || fits(a, b) {
+		return a, b
+	}
+	// as much of it as there is room for: first less of the difference, then less of both
+	part := func(ok func(float64) bool) float64 {
+		low, high := 0.0, 1.0
+		for range 30 {
+			if mid := (low + high) / 2; ok(mid) {
+				low = mid
+			} else {
+				high = mid
+			}
+		}
+		return low
+	}
+	if fits(least, least) {
+		f := part(func(f float64) bool { return fits(least+(a-least)*f, least+(b-least)*f) })
+		return least + (a-least)*f, least + (b-least)*f
+	}
+	f := part(func(f float64) bool { return fits(least*f, least*f) })
+	return least * f, least * f
+}
+
+// shift is how far a corner between two sides in the directions u and v moves along each of them when the first goes in by
+// a and the second by b.
+func shift(u, v Point2, a, b float64) (alongU, alongV float64) {
+	turn, cos := u.Cross(v), u.Dot(v)
+	if a != b {
+		alongU = (a - b) / turn
+	}
+	alongU -= a * turn / (1 + cos)
+	return alongU, alongU*cos + a*turn
+}
+
+// depthAt is how far behind an eaves its lower edge lies at a place along it.
+func (x *RoofPlane) depthAt(e Eaves, along float64) float64 {
+	next := (e.Side + 1) % len(x.Ring)
+	a, u := x.Ring[e.Side].Plan(), plane.Unit(x.Ring[e.Side].Plan(), x.Ring[next].Plan())
+	from, to := x.Underside[e.Side].Plan().Sub(a), x.Underside[next].Plan().Sub(a)
+	s, near, far := from.Dot(u), from.Dot(plane.Left(u)), to.Dot(plane.Left(u))
+	if length := to.Dot(u) - s; math.Abs(far-near) > 1 && length > 1 {
+		return max(0, near+(far-near)*max(0, min(1, (along-s)/length)))
+	}
+	return e.Depth
 }
 
 // tail is the lower end of a rafter.
@@ -396,19 +544,20 @@ func (w *work) likeEaves(t tail) endCut {
 				if !t.of(r, x, e.Side, e.Depth) {
 					continue
 				}
-				if e.Depth == 0 {
+				a := x.Ring[e.Side].Plan()
+				v := plane.Unit(a, x.Ring[(e.Side+1)%len(x.Ring)].Plan())
+				in, depth := plane.Left(v), x.depthAt(e, t.at.Plan().Sub(a).Dot(v))
+				if depth == 0 {
 					return endCut{word: building.CutPlumb}
 				}
 				u, slope := t.slope()
-				a := x.Ring[e.Side].Plan()
-				in := plane.Left(plane.Unit(a, x.Ring[(e.Side+1)%len(x.Ring)].Plan()))
 				along := max(in.Dot(u), 0.1)
-				far := e.Depth / along // from the edge along the rafter, seen from above
+				far := depth / along // from the edge along the rafter, seen from above
 				thick, slant := x.Thickness.number(), math.Hypot(1, slope)
 				back := 0.0
 				if at := t.at.Plan(); at.Sub(a).Dot(in) > -touching {
 					deep := (plane.Fit(x.Ring).Z(at) - t.at[2]) / (thick * slant) // 0 at the covering, 1 at the underside
-					back = max(e.Depth*deep-at.Sub(a).Dot(in), 0) / along * slant
+					back = max(depth*deep-at.Sub(a).Dot(in), 0) / along * slant
 				}
 				if e.Cut == building.CutSquare && !e.Stops {
 					return endCut{word: building.CutSquare, back: back}
@@ -428,11 +577,12 @@ func (x *RoofPlane) cutAt(q Point2, soffit float64) float64 {
 		u, length := plane.Unit(a.Plan(), c.Plan()), plane.Dist(a.Plan(), c.Plan())
 		in := plane.Left(u)
 		along, depth := q.Sub(a.Plan()).Dot(u), q.Sub(a.Plan()).Dot(in)
-		if along < 0 || along > length || depth >= e.Depth {
+		cut := x.depthAt(e, along)
+		if along < 0 || along > length || depth >= cut {
 			continue
 		}
 		edge := a[2] + (c[2]-a[2])*along/length
-		return edge + (x.Soffit().Z(q.Add(e.Depth-depth, in))-edge)*max(depth, 0)/e.Depth
+		return edge + (x.Soffit().Z(q.Add(cut-depth, in))-edge)*max(depth, 0)/cut
 	}
 	return soffit
 }

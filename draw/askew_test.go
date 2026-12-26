@@ -45,6 +45,26 @@ func TestARoofThatRunsAskewShowsOnlyItsProfile(t *testing.T) {
 	}
 }
 
+// The same when its eaves and its ridge rise on the way, by some centimetres in a house.
+func TestARoofWhoseEavesRiseShowsOnlyItsProfile(t *testing.T) {
+	for _, rise := range []float64{0.005, 0.012, 0.03} {
+		lines := besideTheRoof(t, func(g *geometry.Geometry) {
+			for _, r := range g.Roofs {
+				for _, x := range r.Planes {
+					for _, ring := range [][]geometry.Point3{x.Ring, x.Underside} {
+						for i := range ring {
+							ring[i][2] += rise * (ring[i][0] - 2600)
+						}
+					}
+				}
+			}
+		})
+		if len(lines) > 0 {
+			t.Errorf("%v: %v", rise, lines)
+		}
+	}
+}
+
 // What is something else behind the cut stays: a lower roof of its own that begins further back, and a part of the same
 // roof that juts out there.
 func TestOtherEavesBehindTheCutStay(t *testing.T) {

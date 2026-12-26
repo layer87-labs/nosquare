@@ -296,8 +296,8 @@ type PlaneChange struct {
 	After  PlaneMeasures `json:"after"`
 }
 
-// PlaneMeasures are the heights of the lowest and highest corner of a plane, and of the underside straight below them. A side that depends on a
-// thickness nobody knows is nil.
+// PlaneMeasures are the heights of the lowest and highest corner of a plane, and of the underside straight below them.
+// A side that depends on a thickness nobody knows is nil.
 type PlaneMeasures struct {
 	Thickness Quantity    `json:"thickness"`
 	Outside   *[2]float64 `json:"outside"`
