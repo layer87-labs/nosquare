@@ -144,3 +144,12 @@ func TestInstallScriptIsReadable(t *testing.T) {
 		t.Errorf("%v: %s", err, said)
 	}
 }
+
+func TestHasTests(t *testing.T) {
+	t.Chdir("../../..")
+	for dir, want := range map[string]bool{"draw": true, "deploy/helm": false, "docs": false, "not/there": false} { // the chart needs a tag
+		if hasTests(dir) != want {
+			t.Errorf("%s: %v", dir, !want)
+		}
+	}
+}

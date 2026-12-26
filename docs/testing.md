@@ -134,4 +134,4 @@ NOSQUARE_MAIL_PREVIEW=/tmp/mails go test ./internal/server/mail -run Letters -co
 | a missing translation | the test names the text; German is in `internal/i18n/de.yaml`, for the server in `internal/server/i18n/de.json` |
 | CI finds something that your machine does not | the last lines of the red step say how to run it alone |
 
-Other checks of CI you will rarely need by hand: the race detector (`CGO_ENABLED=1 go test -race ./solve`), the chart (`go test ./deploy/helm`) and the search with random input (`go test ./canon -run '^$' -fuzz FuzzYAML -fuzztime 1m`).
+Other checks of CI you will rarely need by hand: the race detector (`CGO_ENABLED=1 go test -race ./solve`), the chart (`go test -tags chart ./deploy/helm`, needs `helm`) and the search with random input (`go test ./canon -run '^$' -fuzz FuzzYAML -fuzztime 1m`).

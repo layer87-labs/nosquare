@@ -16,6 +16,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"go/build"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -116,7 +117,7 @@ func setup(ctx context.Context, _ []string) error {
 	if err := step(ctx, "npm", "--prefix", "viewer", "ci", "--ignore-scripts"); err != nil {
 		return err
 	}
-	if err := build(ctx); err != nil {
+	if err := buildAll(ctx); err != nil {
 		return err
 	}
 	var missing []string
@@ -135,8 +136,8 @@ func setup(ctx context.Context, _ []string) error {
 	return nil
 }
 
-// build makes the 3D view and the program with it.
-func build(ctx context.Context) error {
+// buildAll makes the 3D view and the program with it.
+func buildAll(ctx context.Context) error {
 	if err := step(ctx, "npm", "--prefix", "viewer", "run", "build"); err != nil {
 		return err
 	}
@@ -269,9 +270,11 @@ func changed(ctx context.Context) ([]string, error) {
 	return strings.FieldsFunc(different+"\n"+added, func(r rune) bool { return r == '\n' || r == '\r' }), nil
 }
 
+// hasTests leaves out tests that need a tag, such as those of the chart, which need helm.
 func hasTests(dir string) bool {
-	found, _ := filepath.Glob(filepath.Join(filepath.FromSlash(dir), "*_test.go"))
-	return len(found) > 0
+	found, err := build.ImportDir(filepath.FromSlash(dir), 0)
+	var none *build.NoGoError
+	return (err == nil || errors.As(err, &none)) && len(found.TestGoFiles)+len(found.XTestGoFiles) > 0
 }
 
 // affected are the packages whose own files, or files below them, have changed.
@@ -366,7 +369,7 @@ func e2e(ctx context.Context, args []string) error {
 	if err := node(ctx); err != nil {
 		return err
 	}
-	if err := build(ctx); err != nil {
+	if err := buildAll(ctx); err != nil {
 		return err
 	}
 	here, err := filepath.Abs(program())
