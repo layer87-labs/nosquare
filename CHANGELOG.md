@@ -9,6 +9,17 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - A window in an outer wall no longer disappears behind a thin sheet when its outer edges were measured a few millimetres in front of the wall. The same goes for the side in the room. (#226)
 - A dormer whose roof hangs over in front keeps its window visible. The front wall closes the gap below the roof, and no second wall stands at the edge of the roof any more; the sides are closed from the front wall on. The same holds for any roof that hangs over a lower one, and the shade on solar panels beside it follows. Where no wall is recorded, the gap stays closed at the edge. A dormer door that reaches down to the lower roof is no longer walled up below its head. (#226)
 - A downpipe goes straight down until it is below the edge of the roof and only then turns to the wall. Before, it could run through a thick roof. (#227)
+- 3D view: a storey shown alone has closed walls. Where a wall goes on into the next storey it had no top, and you looked between its two faces into the room. (#220)
+- A storey shown alone, or a house whose roof is switched off or hidden, no longer leaves gutter ends, outlets and the upper bends of downpipes hanging in the air. What runs down the wall stays, and with the rain water switched on you see all of it. (#220)
+- Rafters and posts of the storey above no longer stand on top of the storey shown alone. A column that stands in its rooms stays, and so does a beam that hangs below their ceiling. (#220)
+- A flat sloping plate of an object, such as a terrace roof, is drawn whole. Before, its large faces were missing depending on which way it sloped. (#220)
+- Beams in a floor or a wall no longer flicker in a section. They have the colour of their material, and stay grey as long as nobody has recorded it. (#220)
+- A click or a measurement on the cut face of a wall, a floor or a beam takes that face, and no longer what lies behind it. (#220)
+- Moving the mouse over a section or a storey shown alone is smooth: only the colour of what lies under it changes. (#220)
+- A storey shown alone shows the floors of all its rooms, also of one that lies deeper than the others, such as a garage some steps down.
+- Lawn and ground no longer show through a terrace or a yard of the building (`core:terrace`) that lies at the height of the ground. Around one that lies deeper, the ground ends in a side.
+- A room that is only planned no longer shows its floor, slab and ceiling when the plan is switched off.
+- 3D view: furniture has solid lines, also when it is planned or when the room around it is still being measured, and its card no longer says that a measurement is missing. A size that was told is enough. A planned piece is no longer see-through either. The card still says that it is planned and where place and size come from, and "Existing" under the plan still hides it. Walls, openings, lines, devices and sanitary fixtures keep their dashes. (#238)
 
 ## 0.14.1 — 2026-12-26
 

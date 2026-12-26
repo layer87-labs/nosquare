@@ -4,6 +4,52 @@ import { type Entity, type Model, nodeOf } from './model.ts';
 export const GUTTER = 'plumb:gutter';
 export const RAIN_PIPE = 'plumb:rain_pipe';
 
+const BRACKET = 'plumb:gutter_bracket';
+/** A drop below an outlet is shorter, mm; what runs straight down for longer does so at the wall. */
+const DROP = 500;
+
+/** What of the rain water has no hold without the roof. */
+export interface Hanging {
+  /** Gutters, what sits on them, and pipes and bends on the way to the wall. */
+  whole: Set<string>;
+  /** Points of a rain pipe from where it runs down the wall, by its id. */
+  rest: Map<string, [from: number, to: number]>;
+}
+
+export function hangsOnRoof(model: Model): Hanging {
+  const segments = model.geo.systems.flatMap((s) => s.segments);
+  const whole = new Set(model.geo.systems.flatMap((s) => s.nodes).filter((n) => n.type === BRACKET).map((n) => n.id));
+  const rest: Hanging['rest'] = new Map();
+  const queue: string[] = [];
+  for (const g of segments) {
+    if (g.type !== GUTTER) continue;
+    whole.add(g.id);
+    queue.push(nodeOf(g.from), nodeOf(g.to));
+  }
+  const pipes = segments.filter((g) => g.type === RAIN_PIPE);
+  for (let n = queue.pop(); n !== undefined; n = queue.pop()) {
+    if (whole.has(n)) continue;
+    whole.add(n);
+    for (const g of pipes) {
+      const ends = [nodeOf(g.from), nodeOf(g.to)];
+      if (!ends.includes(n) || whole.has(g.id) || rest.has(g.id)) continue;
+      const last = g.polyline.length - 1;
+      const back = ends[0] !== n;
+      const at = (i: number) => (back ? last - i : i);
+      const line = g.polyline.map((_, i) => g.polyline[at(i)]);
+      const down = line.findIndex((p, i) => i < last && p[2] - line[i + 1][2] >= DROP && Math.hypot(line[i + 1][0] - p[0], line[i + 1][1] - p[1]) < 0.1 * (p[2] - line[i + 1][2]));
+      if (down === 0) continue; // straight down from the gutter
+      if (down > 0) {
+        rest.set(g.id, back ? [0, at(down)] : [down, last]);
+        continue;
+      }
+      whole.add(g.id);
+      queue.push(back ? ends[0] : ends[1]);
+    }
+  }
+  return { whole, rest };
+}
+
 export interface Roof {
   /** m², seen from above. */
   area: number;
