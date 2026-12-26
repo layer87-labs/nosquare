@@ -7,7 +7,7 @@ import { type Entity, isOutside, type Model, nodeOf, type Trace } from '../model
 import { overview, type PanelSide } from '../panels.ts';
 import { isInternal, propertyName, propertyText, propsOf } from '../properties.ts';
 import { type Batten, battensUnder } from '../battens.ts';
-import { linesOf, raftersUnder, weakest } from '../rafters.ts';
+import { linesOf, raftersUnder, spacing, weakest } from '../rafters.ts';
 import { panelGap, slabMaterial } from '../scene/parts.ts';
 import { PROVENANCE_COLORS, TOKENS, UNDER } from '../scene/styles.ts';
 import type { Lath } from '../state.ts';
@@ -32,6 +32,8 @@ export interface DetailActions {
   setTrace(scope: 'run' | 'path'): void;
   /** Shows counter battens or battens below solar panels, or hides them. */
   batten(kind: Lath): void;
+  /** Shows the rafters below solar panels, or hides them. */
+  rafters(): void;
   /** Shows the solar panels of one side of a roof alone, or all again. */
   side(ids: string[]): void;
   /** Colours the building by a property. */
@@ -60,6 +62,8 @@ export interface DetailContext {
   roof: string | null;
   /** Where the drawing of a field of solar panels is; its id is added. */
   panels: string | null;
+  /** Whether the rafters below solar panels are shown. */
+  rafters: boolean;
   /** Which battens are shown below solar panels. */
   battens: Lath[];
   mark: string[];
@@ -209,7 +213,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     const roof = model.geo.roofs.find((r) => r.id === d.roof)!;
     const from = (...all: Provenance[]) => t.prov[weakest(...all)];
     const line = (name: string, value: string, source = '') => h('div', { class: 'row' }, h('dt', {}, name), h('dd', {}, source ? `${value}, ${source[0].toLowerCase()}${source.slice(1)}` : value));
-    const apart = found.rows.flatMap((r) => r.steps.slice(1, -1)).filter((s) => !s.between);
+    const { usual: apart, wide } = spacing(found.rows);
     const lengths = apart.map((s) => s.length);
     const range = [...new Set([Math.min(...lengths), Math.max(...lengths)].map((x) => format.length(x)))].join(' – ');
     const planned = lines.filter((l) => l.planned).length;
@@ -218,7 +222,9 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       h('dl', {},
         line(w.rafterCount, planned ? `${lines.length}, ${w.raftersPlanned.replace('{n}', String(planned))}` : String(lines.length)),
         apart.length ? line(w.rafterStep, range, from(...apart.map((s) => s.basis))) : null,
+        ...wide.map((s) => line(w.rafterOnce, format.length(s.length), t.prov[s.basis])),
         line(found.upwards ? w.rafterFirstUp : w.rafterFirst, format.length(lines[0].at), from(lines[0].basis, roof.determined ? roof.provenance : 'assumed'))),
+      wide.length ? quiet(w.rafterWide) : null,
       found.rows.length > 1 ? quiet(w.rafterRows.replace('{n}', String(found.rows.length))) : null,
       crooked ? quiet(w.raftersCrooked.replace('{n}', format.length(crooked))) : null,
       found.askew.length ? quiet(w.raftersMoreAskew) : null,
@@ -249,11 +255,23 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     return [
       h('p', { class: 'sum' }, h('strong', {}, [count(all.panels), kwp(all.kilowatts)].filter(Boolean).join(' · ')), all.yearly === null ? null : h('span', {}, w.yearly.replace('{n}', kwh(all.yearly)))),
       ...[only(all.withoutPower, all.panels, w.powerOnly), only(all.withoutYearly, all.panels, w.yearlyOnly), all.built && all.built < all.panels ? w.builtOf.replace('{n}', String(all.built)) : ''].filter(Boolean).map((x) => h('p', { class: 'muted' }, x)),
+      switches(d),
       h('ul', { class: 'sides' }, ...all.sides.map(side)),
       h('details', { 'data-hold': 'panels-more' }, h('summary', {}, w.moreAbout), h('p', { class: 'muted' }, `${w.aboutSums} ${w.yieldWhere}`)),
     ];
   };
-  /** The recorded counter battens and battens below a field of panels, each to be shown or not, and what nobody has entered. */
+  /** What lies below a field of panels, each to be shown or not. What nobody has entered cannot be shown. */
+  const switches = (d: SolarField): HTMLElement => {
+    const w = t.solar;
+    const laths = battensUnder(model, d);
+    const button = (kind: Lath | 'rafters', name: string, there: boolean, on: boolean, act: () => void) =>
+      h('button', { class: 'chip', 'data-hold': `below-${kind}`, 'aria-pressed': String(there && on), disabled: !there, title: there ? null : w.notThere, onclick: act }, h('span', { class: 'swatch', style: `background:${TOKENS[UNDER[kind]][0]}` }), name);
+    return h('div', { class: 'switches', role: 'group', 'aria-label': w.showBelow },
+      button('rafters', w.rafterCount, !!raftersUnder(model, d)?.under.length, c.rafters, actions.rafters),
+      button('counter', w.counter, !!laths?.counter?.solids.length, c.battens.includes('counter'), () => actions.batten('counter')),
+      button('battens', w.battens, !!laths?.battens?.solids.length, c.battens.includes('battens'), () => actions.batten('battens')));
+  };
+  /** The recorded counter battens and battens below a field of panels, with what nobody has entered. */
   const battens = (d: SolarField): (HTMLElement | null)[] => {
     const w = t.solar;
     const quiet = (text: string) => h('p', { class: 'muted' }, text);
@@ -271,8 +289,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       const words = [say(b.thickness, w.battenThick, w.noThickness), say(b.width, w.battenWide, w.noWidth)];
       if (kind === 'battens' || b.spacing) words.push(say(b.spacing, w.battenApart, w.noSpacing));
       const place = kind === 'counter' ? (b.placed ? w.onRafters : w.noRafters) : b.placed ? w.fromEaves : '';
-      const swatch = h('span', { class: 'swatch', style: `background:${TOKENS[UNDER[kind]][0]}` });
-      return h('div', { class: 'laths' }, b.solids.length ? h('button', { class: 'chip', 'data-hold': `battens-${kind}`, 'aria-pressed': String(c.battens.includes(kind)), onclick: () => actions.batten(kind) }, swatch, name) : h('strong', {}, name),
+      return h('div', { class: 'laths' }, h('strong', {}, name),
         h('p', { class: 'muted' }, `${words.join(', ')}. ${place}`));
     };
     const texts = [about('counter', found.counter), about('battens', found.battens)];
@@ -431,8 +448,8 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       row(t.parts.roofs, link(d.roof));
       const all = allPanels(d);
       if (all.length) section(t.solar.all, ...all);
-      section(t.solar.rafters, ...rafters(d));
-      section(t.solar.battensBelow, ...battens(d));
+      else section(t.solar.showBelow, switches(d));
+      sections.push(h('details', { class: 'more-below', 'data-hold': 'panels-below' }, h('summary', {}, t.solar.moreBelow), h('h3', {}, t.solar.rafters), ...rafters(d), h('h3', {}, t.solar.battensBelow), ...battens(d)));
       if (d.state === 'planned') section(t.solar.shade, ...shade(d.id));
       section(t.solar.about, h('p', { class: 'muted' }, t.solar.note));
       break;

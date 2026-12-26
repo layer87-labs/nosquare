@@ -63,6 +63,8 @@ export interface ViewState {
   /** Room sizes of the shell, without plaster and floor build-up. */
   raw: boolean;
   controls: boolean;
+  /** The rafters below selected solar panels are shown. */
+  rafters: boolean;
   /** Which of them are shown below selected solar panels. */
   battens: Lath[];
   states: BuildState[];
@@ -97,6 +99,7 @@ export const initialState = (): ViewState => ({
   labels: true,
   raw: false,
   controls: false,
+  rafters: true,
   battens: [],
   states: ['existing', 'under_construction'],
   cam: null,
@@ -159,6 +162,7 @@ export function encodeState(s: ViewState, model: Model): string {
   if (s.raw) put('sizes', 'raw');
   if (s.controls) put('controls', '1');
   if (s.states.join() !== initialState().states.join()) put('states', s.states.join(','));
+  if (!s.rafters) put('rafters', '0');
   if (s.battens.length) put('battens', s.battens.join(','));
   if (s.cam) put('cam', s.cam.map((v) => Math.round(v)).join(','));
   const only = model.onlyRoom;
@@ -218,6 +222,7 @@ export function decodeState(text: string, model: Model): ViewState {
   s.labels = q.get('labels') !== '0';
   s.raw = q.get('sizes') === 'raw';
   s.controls = q.get('controls') === '1';
+  s.rafters = q.get('rafters') !== '0';
   s.battens = LATHS.filter((x) => list('battens').includes(x));
   const states = list('states').filter((x): x is BuildState => ['existing', 'planned', 'under_construction', 'removed'].includes(x));
   if (states.length) s.states = states;

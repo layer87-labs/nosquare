@@ -645,7 +645,7 @@ export class NosquareViewer extends HTMLElement {
     const cut = next.cutZ !== null || !!next.cutV;
     if (cut) this.sectionOpen = true;
     else if (opts.camera) this.sectionOpen = false; // a view from outside without a cut
-    this.render(before.sel !== next.sel || before.room !== next.room || before.battens !== next.battens || before.mark !== next.mark || !!opts.camera);
+    this.render(before.sel !== next.sel || before.room !== next.room || before.battens !== next.battens || before.rafters !== next.rafters || before.mark !== next.mark || !!opts.camera);
     if (next.view !== 'walk') {
       if (opts.camera && next.cam) engine.setCameraMm(next.cam);
       else if (opts.home || opts.camera || before.view !== next.view) engine.home(opts.animate !== false);
@@ -1155,9 +1155,10 @@ export class NosquareViewer extends HTMLElement {
     ui.detail.dataset.for = e.id;
     ui.detail.replaceChildren(detailPanel(e, {
       model, format: ui.format, lang: this.language, room: state.room, storey: state.storey, trace: this.trace, scope: this.scope, spot: this.spot, lit: this.engine!.lit, shut: this.engine!.shut, live: this.now && { now: this.engine!.live.get(e.id) },
-      sun: this.sunshine, walls: this.getAttribute('walls-href'), roof: this.getAttribute('roof-href'), panels: this.getAttribute('panels-href'), battens: state.battens, mark: state.mark,
+      sun: this.sunshine, walls: this.getAttribute('walls-href'), roof: this.getAttribute('roof-href'), panels: this.getAttribute('panels-href'), rafters: state.rafters, battens: state.battens, mark: state.mark,
       actions: {
         side: (ids) => this.patch(ids.length ? { mark: ids, sel: ids.includes(state.sel!) ? state.sel : ids[0] } : { mark: [] }),
+        rafters: () => this.patch({ rafters: !state.rafters }),
         batten: (kind) => this.patch({ battens: LATHS.filter((x) => state.battens.includes(x) !== (x === kind)) }),
         select: (id) => this.reveal(id),
         focus: (room) => (room ? this.focusRoom(room) : this.leaveRoom()),

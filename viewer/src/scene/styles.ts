@@ -228,7 +228,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     if (hidden.has(e.id) && !isSelected) return HIDDEN;
     const inShade = part.panel !== undefined && !!shaded?.has(`${e.id} ${part.panel}`);
     if (part.cross && !inShade) return HIDDEN;
-    if (part.below && (!isSelected || (part.below !== 'rafters' && !state.battens.includes(part.below)))) return HIDDEN;
+    if (part.below && (!isSelected || !(part.below === 'rafters' ? state.rafters : state.battens.includes(part.below)))) return HIDDEN;
     if (part.when === 'lid' && !(lids && (role === 'ceiling' || level !== null))) return HIDDEN;
     const beam = level !== null && state.ceiling !== 'off' && !!model.ceilingBeams.get(e.id)?.has(level);
     if (level !== null && !part.outside && !beam && !part.levels.includes(level)) return HIDDEN;

@@ -191,6 +191,10 @@ input[type=checkbox] { accent-color: var(--active); width: 15px; height: 15px; m
 .roof-side[aria-pressed=true] { background: var(--hover); box-shadow: inset 3px 0 var(--accent); }
 .roof-side .num { flex: none; }
 .sides .items { margin: 0 0 6px 14px; }
+.switches { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0 4px; }
+.switches .chip { flex: 1 0 auto; justify-content: center; padding: 0 7px; gap: 5px; }
+.more-below { margin-top: 12px; padding: 12px 14px 2px; border-top: 1px solid var(--border); }
+.more-below h3 { margin: 12px 0 6px; }
 .laths { margin: 6px 0; }
 .laths p { margin: 4px 0 0; }
 .swatch { width: 10px; height: 10px; border-radius: 3px; flex: none; display: inline-block; }

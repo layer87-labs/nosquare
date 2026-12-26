@@ -1197,13 +1197,16 @@ test('battens below solar panels are there when somebody asks for them, and the 
   await card.getByRole('button', { name: 'Counter battens' }).click();
   expect(await shown()).toEqual(['rafters', 'counter', 'battens']);
   expect(await page.evaluate(() => (document.querySelector('nosquare-viewer') as unknown as { view: string }).view)).toContain('battens=counter,battens');
+  await card.getByRole('button', { name: 'Rafters', exact: true }).click();
+  expect(await shown()).toEqual(['counter', 'battens']);
+  expect(await page.evaluate(() => (document.querySelector('nosquare-viewer') as unknown as { view: string }).view)).toContain('rafters=0');
   expect(problems).toEqual([]);
 
   now = cases.find((c) => c.field === 'e-solar-wing-east')!;
   await page.goto('about:blank');
   await open(page, '/?building=detached-house&lang=en#states=existing,planned&sel=e-solar-wing-east&battens=battens');
   await expect(card).toContainText('spacing not entered');
-  await expect(card.getByRole('button', { name: 'Battens', exact: true })).toHaveCount(0);
+  for (const name of ['Rafters', 'Counter battens', 'Battens']) await expect(card.getByRole('button', { name, exact: true })).toBeDisabled();
   expect(await shown()).toEqual([]);
 });
 
@@ -1224,12 +1227,12 @@ test('all solar panels by the sides of the roofs: one side is shown alone, and o
   const everything = await strong();
   expect(everything).toHaveLength(8);
   const south = card.getByRole('button', { name: /main house, faces south-east/ });
-  await expect(south).toContainText('12 panels');
-  await expect(south).toContainText('kWh for 7 of 12');
+  await expect(south).toContainText('15 panels');
+  await expect(south).toContainText('kWh for 10 of 15');
   await south.click();
   await expect(south).toHaveAttribute('aria-pressed', 'true');
   expect(await strong()).toEqual(['e-solar-main-south', 'e-solar-second']);
-  await expect(card.getByRole('button', { name: /5 panels/ })).toBeVisible(); // its fields, one by one
+  await expect(card.getByRole('button', { name: /^\D*5 panels/ })).toBeVisible(); // its fields, one by one
   await south.click();
   await expect(south).toHaveAttribute('aria-pressed', 'false');
   expect(await strong()).toEqual(everything);
