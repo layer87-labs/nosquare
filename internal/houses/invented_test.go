@@ -10,38 +10,116 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/geometry"
 )
 
+const usually = 24 // houses in every pull request
+
 var (
-	many   = flag.Int("houses", 24, "how many invented houses to look at")
+	many   = flag.Int("houses", usually, "how many invented houses to look at")
 	first  = flag.Uint64("first", 0, "number of the first one")
 	one    = flag.Uint64("seed", 0, "look only at the invented house with this number")
 	report = flag.String("findings", "", "write every finding into this new file, also what is known, and do not fail")
+	update = flag.Bool("update", false, "write testdata/known.txt again")
 	write  = flag.String("write", "", "write the files of that house into this new directory")
 )
 
-// known are mistakes that nobody has corrected yet: findings of this rule that read like this, in such a house. They are
-// logged and do not fail; everything else about the house still counts. Each needs an issue, and a house in named that
-// shows it.
+// known are mistakes that nobody has corrected yet, as narrow as possible: this rule, a line that reads like this, at the
+// place and not bigger than the mistake explains. They are logged and do not fail; everything else about the house still
+// counts. Each needs an issue, and a house in named that shows it. testdata/known.txt has every one of them for the houses
+// of a pull request, so that a new mistake cannot hide behind an old one there.
 var known = []struct {
 	issue int
 	rule  string
 	line  *regexp.Regexp
-	when  func(Design) bool
+	when  func(Design, finding) bool
 }{
-	{243, "rooms empty", regexp.MustCompile(`^piece .* e-dormer`), func(d Design) bool { return d.Dormer != "" }},
-	{243, "windows free", regexp.MustCompile(`^piece .* e-dormer`), func(d Design) bool { return d.Dormer != "" }},
-	{243, "walls alone", regexp.MustCompile(`^piece .* e-dormer`), func(d Design) bool { return d.Dormer == "hip" }},
-	{248, "nothing twice", regexp.MustCompile(`^wall \S+ and (wall|roof e-wing)|^ceiling`), func(d Design) bool { return d.Dormer != "" || d.WingWidth != 0 }},
-	{248, "windows free", regexp.MustCompile(`^wall .* op-attic`), func(d Design) bool { return d.DormerSetback > 0 }},
-	{256, "nothing twice", regexp.MustCompile(`^wall \S+ and piece .* e-roof`), func(d Design) bool { return d.WingRoof == "gable" }},
-	{249, "walls alone", regexp.MustCompile(`^piece`), func(d Design) bool { return !d.Complete() }},
-	{249, "dormer closed", regexp.MustCompile(``), func(d Design) bool { return !d.Complete() }},
+	{243, "rooms empty", regexp.MustCompile(`^piece .* e-dormer stands in r-attic`), func(d Design, f finding) bool { return d.Dormer != "shed" && d.atDormer(f) }},
+	{243, "windows free", regexp.MustCompile(`^piece .* e-dormer stands in op-attic`), func(d Design, f finding) bool { return d.Dormer != "shed" && d.atDormer(f) }},
+	{243, "walls alone", regexp.MustCompile(`^piece .* e-dormer stands in front of wall w-attic`), func(d Design, f finding) bool { return d.Dormer == "hip" && d.atDormer(f) }},
+	{248, "nothing twice", regexp.MustCompile(`^wall (\S+) and wall (\S+) `), func(d Design, f finding) bool {
+		if f.part[1] != f.part[2] { // parts of one wall, as it is cut at the edge of a roof
+			return false
+		}
+		upright := 1.2 * float64(d.Wall) / 1e6
+		return d.atDormer(f) && f.size < upright*float64(d.Height)*float64(d.DormerTo-d.DormerFrom+2*d.DormerVerge) ||
+			d.atWing(f) && strings.HasPrefix(f.part[1], "w-1-") && f.size < upright*float64(d.Height+d.WingRaise+1000)*float64(d.Verge+d.Overhang)
+	}},
+	{248, "nothing twice", regexp.MustCompile(`^wall w-1-\d+ and roof e-wing`), func(d Design, f finding) bool { return d.atWing(f) && f.size < 100 }},
+	{248, "nothing twice", regexp.MustCompile(`^ceiling of r-attic`), func(d Design, f finding) bool {
+		return d.atDormer(f) && f.size < float64(d.DormerTo-d.DormerFrom+2*d.DormerVerge)*float64(d.Depth)/2e6
+	}},
+	{248, "windows free", regexp.MustCompile(`^wall .* op-attic`), func(d Design, f finding) bool { return d.DormerSetback > 0 && d.atDormer(f) }},
+	{256, "nothing twice", regexp.MustCompile(`^wall \S+ and piece .* e-roof`), func(d Design, f finding) bool { return d.WingRoof == "gable" && d.atWing(f) && f.size < 100 }},
+	{249, "walls alone", regexp.MustCompile(`^piece .* e-roof stands in front of wall w-[^1]`), func(d Design, _ finding) bool {
+		return d.WingWidth != 0 && slices.ContainsFunc(slices.Collect(maps.Keys(d.Walls)), d.besideWing)
+	}},
+	{249, "windows free", regexp.MustCompile(`^piece .* e-dormer stands in op-attic`), func(d Design, f finding) bool { return d.openFront() && d.atDormer(f) }},
+	{249, "dormer closed", regexp.MustCompile(``), func(d Design, f finding) bool { return d.openFront() && d.atDormer(f) }},
+}
+
+// finding is a line that a rule gives: its place, its size in litres or m², and what the parentheses of a pattern found.
+type finding struct {
+	line string
+	x, y float64
+	size float64
+	part []string
+}
+
+var (
+	place = regexp.MustCompile(` (?:at|near) x (-?\d+), y (-?\d+)`)
+	size  = regexp.MustCompile(` ([\d.]+) (?:litres|m²)`)
+)
+
+func newFinding(line string) finding {
+	f := finding{line: line}
+	if m := place.FindStringSubmatch(line); m != nil {
+		f.x, _ = strconv.ParseFloat(m[1], 64)
+		f.y, _ = strconv.ParseFloat(m[2], 64)
+	}
+	if m := size.FindStringSubmatch(line); m != nil {
+		f.size, _ = strconv.ParseFloat(m[1], 64)
+	}
+	return f
+}
+
+const beside = 50 // of a piece of a roof, or of the grid that a rule looks at
+
+func (d Design) atDormer(f finding) bool {
+	return d.Dormer != "" && f.x >= float64(d.DormerFrom-d.DormerVerge-beside) && f.x <= float64(d.DormerTo+d.DormerVerge+beside) && f.y < float64(d.Depth)/2
+}
+
+func (d Design) atWing(f finding) bool {
+	return d.WingWidth != 0 && f.x >= float64(d.Width-d.Wall-beside)
+}
+
+// bay reports whether the front of a dormer stands in front of the other walls of the attic.
+func (d Design) bay() bool { return d.Dormer != "" && d.DormerSetback < d.Setback }
+
+// openFront reports whether a wall in the front of the attic is missing or too low, beside the dormer or below it.
+func (d Design) openFront() bool {
+	front := []string{"2"}
+	if d.bay() {
+		front = []string{"1", "2", "3", "4", "5"}
+	} else if d.Split != 0 {
+		front = []string{"1", "5"}
+	}
+	return slices.ContainsFunc(front, func(n string) bool { return d.Walls["w-attic-"+n] != "" })
+}
+
+// besideWing reports whether this is the right wall of an upper storey.
+func (d Design) besideWing(id string) bool {
+	n := "3"
+	if d.Split != 0 || strings.HasPrefix(id, "w-attic-") && d.bay() {
+		n = "6"
+	}
+	return !strings.HasPrefix(id, "w-1-") && strings.HasSuffix(id, "-"+n)
 }
 
 // named are houses that once found a mistake, made as simple as possible. They stay here for good. issue is 0 as soon as
@@ -89,6 +167,10 @@ var named = []struct {
 		d.Storeys, d.WingWidth, d.WingDepth, d.Roof, d.Pitch, d.Overhang = 2, 3000, 5000, "hip", 40, 800
 		d.Attic, d.Knee, d.Walls = true, 400, map[string]string{"w-attic-3": "low"}
 	}, "walls alone", 249},
+	{"a wall planned far from a closed dormer", func(d *Design) {
+		attic(d)
+		d.Dormer, d.DormerOverhang, d.DormerVerge, d.Walls = "shed", 300, 150, map[string]string{"w-1-4": "planned"}
+	}, "closed", 0},
 	{"wall below a dormer too low", func(d *Design) {
 		attic(d)
 		d.Dormer, d.DormerOverhang, d.Walls = "shed", 150, map[string]string{"w-attic-2": "low"}
@@ -133,27 +215,133 @@ func written(t *testing.T, r *geometry.Result) []byte {
 // issueOf is the number under which a finding is known, or 0.
 func issueOf(d Design, rule, line string) int {
 	for _, k := range known {
-		if k.rule == rule && k.line.MatchString(line) && k.when(d) {
-			return k.issue
+		if k.rule != rule {
+			continue
+		}
+		if f := newFinding(line); k.line.MatchString(line) {
+			if f.part = k.line.FindStringSubmatch(line); k.when(d, f) {
+				return k.issue
+			}
 		}
 	}
 	return 0
 }
 
-// unknown are the findings without an issue. The others are logged.
-func unknown(t *testing.T, d Design, found map[string][]string) map[string][]string {
+// unknown are the findings without an issue. The others are logged and counted.
+func (l *ledger) unknown(t *testing.T, house string, d Design, found map[string][]string) map[string][]string {
 	t.Helper()
 	left := map[string][]string{}
 	for rule, lines := range found {
 		for _, line := range lines {
 			if issue := issueOf(d, rule, line); issue != 0 {
 				t.Logf("known, #%d, %s: %s", issue, rule, line)
+				l.add(house, issue, rule, line)
 			} else {
 				left[rule] = append(left[rule], line)
 			}
 		}
 	}
 	return left
+}
+
+// ledger adds up what is known, for each house, issue and pair of parts.
+type ledger struct {
+	sync.Mutex
+	rows map[string]amount
+}
+
+type amount struct {
+	count int
+	size  float64
+}
+
+const (
+	knownFile = "testdata/known.txt"
+	knownHead = "# Findings with an issue in the houses of a pull request: house, issue, rule, what, how many, litres or m² in all.\n" +
+		"# Written by: go test ./internal/houses -run Houses -update\n"
+)
+
+func (l *ledger) add(house string, issue int, rule, line string) {
+	what := place.Split(size.ReplaceAllString(line, ""), 2)[0]
+	key := fmt.Sprintf("%s | #%d | %s | %s", house, issue, rule, strings.TrimSuffix(what, " share"))
+	l.Lock()
+	defer l.Unlock()
+	a := l.rows[key]
+	l.rows[key] = amount{a.count + 1, a.size + newFinding(line).size}
+}
+
+// compare looks that the houses have what the file says and nothing else; mine are the lines of the file about them.
+func (l *ledger) compare(t *testing.T, mine func(house string) bool) {
+	t.Helper()
+	data, err := os.ReadFile(knownFile)
+	if err != nil && !*update {
+		t.Fatal(err)
+	}
+	stored, others := map[string]amount{}, map[string]amount{}
+	for line := range strings.Lines(strings.ReplaceAll(string(data), "\r\n", "\n")) {
+		if strings.HasPrefix(line, "#") {
+			continue
+		}
+		parts := strings.Split(strings.TrimSpace(line), " | ")
+		if len(parts) != 6 {
+			t.Fatalf("%s: %q", knownFile, line)
+		}
+		var a amount
+		a.count, _ = strconv.Atoi(parts[4])
+		a.size, _ = strconv.ParseFloat(parts[5], 64)
+		if key := strings.Join(parts[:4], " | "); mine(parts[0]) {
+			stored[key] = a
+		} else {
+			others[key] = a
+		}
+	}
+	if *update {
+		maps.Copy(others, l.rows)
+		var text strings.Builder
+		text.WriteString(knownHead)
+		for _, key := range slices.Sorted(maps.Keys(others)) {
+			fmt.Fprintf(&text, "%s | %d | %.1f\n", key, others[key].count, others[key].size)
+		}
+		if err := os.MkdirAll(filepath.Dir(knownFile), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(knownFile, []byte(text.String()), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	for _, key := range slices.Sorted(maps.Keys(l.rows)) {
+		is, was := l.rows[key], stored[key]
+		if is.count > was.count || is.size > was.size*1.1+2 {
+			t.Errorf("%s: %d with %.1f in all, %s has %d with %.1f. It looks like a known mistake, but it is new or worse here", key, is.count, is.size, knownFile, was.count, was.size)
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(stored)) {
+		if is, was := l.rows[key], stored[key]; is.count < was.count || is.size < was.size*0.9-2 {
+			t.Errorf("%s: better than in %s. Good; write it again: go test ./internal/houses -run Houses -update", key, knownFile)
+		}
+	}
+}
+
+// sum says how much is known, by issue.
+func (l *ledger) sum() string {
+	lines, houses := map[string]int{}, map[string]map[string]bool{}
+	for key, a := range l.rows {
+		parts := strings.Split(key, " | ")
+		if houses[parts[1]] == nil {
+			houses[parts[1]] = map[string]bool{}
+		}
+		lines[parts[1]] += a.count
+		houses[parts[1]][parts[0]] = true
+	}
+	var text []string
+	for _, issue := range slices.Sorted(maps.Keys(lines)) {
+		text = append(text, fmt.Sprintf("%s %d in %d houses", issue, lines[issue], len(houses[issue])))
+	}
+	if text == nil {
+		return "none"
+	}
+	return strings.Join(text, ", ")
 }
 
 // A few houses for every change, and as many as you like with -houses.
@@ -171,12 +359,20 @@ func TestInventedHouses(t *testing.T) {
 		listed(t, from, count)
 		return
 	}
+	l := &ledger{rows: map[string]amount{}}
+	usual := from == 0 && count == usually
+	t.Cleanup(func() { // when the houses, which run beside each other, are through
+		fmt.Printf("%d houses, known findings: %s\n", count, l.sum())
+		if usual {
+			l.compare(t, func(house string) bool { return strings.HasPrefix(house, "seed ") })
+		}
+	})
 	for i := range count {
 		seed := from + uint64(i)
 		t.Run(fmt.Sprint("seed ", seed), func(t *testing.T) {
 			t.Parallel()
 			d := Invent(seed)
-			left := unknown(t, d, findings(t, d))
+			left := l.unknown(t, fmt.Sprint("seed ", seed), d, findings(t, d))
 			for _, rule := range slices.Sorted(maps.Keys(left)) {
 				lines := left[rule]
 				t.Errorf("%s:\n  %s\nThe house: %s\nThe simplest one like it: %s\nOnce more: go test ./internal/houses -run InventedHouses -seed %d -v",
@@ -188,6 +384,10 @@ func TestInventedHouses(t *testing.T) {
 
 // listed is for comparing two versions of the program with the same houses.
 func listed(t *testing.T, from uint64, count int) {
+	file, err := os.OpenFile(*report, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) // never one that is there
+	if err != nil {
+		t.Fatal(err)
+	}
 	lines := make([]string, count)
 	t.Run("all", func(t *testing.T) {
 		for i := range count {
@@ -202,13 +402,22 @@ func listed(t *testing.T, from uint64, count int) {
 			})
 		}
 	})
-	if err := os.WriteFile(*report, []byte(strings.Join(lines, "")), 0o600); err != nil {
+	if _, err := file.WriteString(strings.Join(lines, "")); err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestHousesThatFoundAMistake(t *testing.T) {
 	shown := map[int]bool{}
+	l := &ledger{rows: map[string]amount{}}
+	t.Cleanup(func() {
+		if !t.Failed() && !partly() {
+			l.compare(t, func(house string) bool { return !strings.HasPrefix(house, "seed ") })
+		}
+	})
 	for _, c := range named {
 		shown[c.issue] = true
 		t.Run(c.name, func(t *testing.T) {
@@ -219,7 +428,7 @@ func TestHousesThatFoundAMistake(t *testing.T) {
 			if c.issue != 0 && found[c.rule] == nil {
 				t.Errorf("#%d does not show here any more. If it is corrected, set issue to 0 here and take its lines out of known", c.issue)
 			}
-			for rule, lines := range unknown(t, d, found) {
+			for rule, lines := range l.unknown(t, c.name, d, found) {
 				t.Errorf("%s: %s", rule, lines[0])
 			}
 		})
@@ -230,6 +439,9 @@ func TestHousesThatFoundAMistake(t *testing.T) {
 		}
 	}
 }
+
+// partly reports whether -run names only some of the houses.
+func partly() bool { return strings.Contains(flag.Lookup("test.run").Value.String(), "/") }
 
 // simpler takes away whatever is not needed for the same finding.
 func simpler(t *testing.T, d Design, rule string) Design {

@@ -27,6 +27,7 @@ var Rules = []Rule{
 	{"nothing twice", NothingTwice},
 	{"windows free", WindowsFree},
 	{"walls alone", WallsAlone},
+	{"walls whole", WallsWhole},
 	{"measures kept", MeasuresKept},
 	{"panels on the roof", PanelsOnTheRoof},
 }
@@ -104,12 +105,14 @@ func bodies(g *geometry.Geometry, want kinds) (result []body) {
 func stands(s building.State) bool { return s != building.Planned && s != building.Removed }
 
 // Closed looks for a way from outside into a room. Air goes from place to place, 80 mm at a time, and only floors, walls,
-// closed windows and roofs stop it. A house with a wall that is missing or too low is open and not looked at here.
+// closed windows and roofs stop it. A storey with a wall that is missing or too low is open and not looked at here; the
+// others still have to be closed.
 func Closed(d Design, g *geometry.Geometry) []string {
-	if !d.Complete() {
-		return nil
-	}
-	return leaks(g, bodies(g, kinds{walls: true, cheeks: true, slabs: true, roofs: true, openings: true}), func(plane.P2) float64 { return math.Inf(-1) }, nil)
+	open := leaks(g, bodies(g, kinds{walls: true, cheeks: true, slabs: true, roofs: true, openings: true}), func(plane.P2) float64 { return math.Inf(-1) }, nil)
+	return slices.DeleteFunc(open, func(line string) bool {
+		room := strings.TrimPrefix(line, "r-")
+		return !d.whole(room[:strings.Index(room, "-")])
+	})
 }
 
 // DormerClosed looks for a way between the roof of a dormer and the one below it, also where walls are missing: there the
@@ -460,6 +463,40 @@ func WallsAlone(_ Design, g *geometry.Geometry) (result []string) {
 	return result
 }
 
+// WallsWhole looks for holes in the plan: between the outline of a storey and its rooms there is wall everywhere, also at
+// the corners. Storeys with a wall that is missing are not looked at.
+func WallsWhole(d Design, g *geometry.Geometry) (result []string) {
+	const step = 70.0
+	walls := bodies(g, kinds{walls: true})
+	for _, s := range g.Storeys {
+		if !d.whole(s.ID[len("s-"):]) {
+			continue
+		}
+		floor := *s.Elevation.Value
+		low, high := s.Outline.Bounds()
+		holes := 0
+		var where plane.P2
+		for y := low[1] + step/3; y < high[1]; y += step {
+			for x := low[0] + step/4; x < high[0]; x += step {
+				p := plane.P2{x, y}
+				if !s.Outline.Contains(p) || slices.ContainsFunc(g.Rooms, func(r *geometry.Room) bool { return r.Storey == s.ID && r.Polygon.Contains(p) }) {
+					continue
+				}
+				if !slices.ContainsFunc(walls, func(w body) bool {
+					span, ok := w.at(p)
+					return ok && span[1] > floor && span[0] < floor+head+300 // above a window there is wall too
+				}) {
+					holes, where = holes+1, p
+				}
+			}
+		}
+		if holes > 2 { // a point may lie on the edge between two parts
+			result = append(result, fmt.Sprintf("no wall at %d places of %s, the last one at x %.0f, y %.0f", holes, s.ID, where[0], where[1]))
+		}
+	}
+	return result
+}
+
 // MeasuresKept compares the result with what the house was made from: areas, outlines, windows and heights.
 func MeasuresKept(d Design, g *geometry.Geometry) (result []string) {
 	compare := func(what string, got *float64, want, tolerance float64) {
@@ -471,7 +508,7 @@ func MeasuresKept(d Design, g *geometry.Geometry) (result []string) {
 	}
 	exact := 0.003 // m²
 	if d.Jambs != 0 {
-		exact = 0.06 // measurements that disagree move the corners a little
+		exact = float64(d.Width) * 6 / 1e6 // measurements that disagree move the front by some millimetres
 	}
 	rooms := map[string]float64{}
 	for i, s := range g.Storeys {

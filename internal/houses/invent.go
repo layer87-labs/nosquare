@@ -7,6 +7,7 @@ import (
 	"math/rand/v2"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/layer87-labs/nosquare/canon"
@@ -260,8 +261,15 @@ func (d Design) Possible() bool {
 	return true
 }
 
-// Complete reports whether every wall stands and is as high as it should be. Otherwise the house is open.
-func (d Design) Complete() bool { return len(d.Walls) == 0 }
+// whole reports whether every wall of a storey stands and is as high as it should be. Otherwise it is open.
+func (d Design) whole(storey string) bool {
+	for id := range d.Walls {
+		if strings.HasPrefix(id, "w-"+storey+"-") {
+			return false
+		}
+	}
+	return true
+}
 
 // Build writes the files of the house.
 func (d Design) Build(t testing.TB) *House {

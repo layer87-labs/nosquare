@@ -11,7 +11,8 @@ import (
 // here, so that old and new can be compared: write both with -findings and look at the difference.
 func houses(ctx context.Context, args []string) error {
 	look := func(ctx context.Context, args []string) error {
-		return step(ctx, "go", append([]string{"test", "./internal/houses", "-count=1", "-timeout=10h", "-run=InventedHouses"}, args...)...)
+		// inside the folder go test also shows what a test prints when all is well
+		return step(ctx, "go", append([]string{"-C", "internal/houses", "test", "-count=1", "-timeout=10h", "-run=InventedHouses"}, args...)...)
 	}
 	if len(args) < 2 || args[0] != "-at" {
 		return look(ctx, args)
@@ -30,12 +31,16 @@ func houses(ctx context.Context, args []string) error {
 		defer cancel()
 		_ = step(ctx, "git", "worktree", "remove", "--force", dir)
 	}()
-	for _, name := range []string{"invent.go", "rules.go", "invented_test.go"} {
+	for _, name := range []string{"invent.go", "rules.go", "shared.go", "invented_test.go", "testdata/known.txt"} {
 		data, err := os.ReadFile(filepath.Join("internal", "houses", name))
 		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(filepath.Join(dir, "internal", "houses", name), data, 0o600); err != nil {
+		there := filepath.Join(dir, "internal", "houses", name)
+		if err := os.MkdirAll(filepath.Dir(there), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(there, data, 0o600); err != nil {
 			return err
 		}
 	}

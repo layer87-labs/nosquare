@@ -5,11 +5,11 @@ Four commands do nearly everything, the same on Linux, macOS and Windows. Run th
 | Command | When | What |
 |---|---|---|
 | `go run ./internal/cmd/dev setup` | once, and after a change in `viewer/` | loads what the 3D view needs, builds it and the program `nosquare`, loads a browser for the tests |
-| `go run ./internal/cmd/dev quick` | before a commit | format, vet, private data, and the tests of the packages you changed. Without a database it leaves out those of the server, says so at the end, and CI runs them |
+| `go run ./internal/cmd/dev quick` | before a commit | format, vet, private data, and the tests of the packages you changed. Without a database it leaves out those that need one, says so at the end, and CI runs them |
 | `go run ./internal/cmd/dev test ./draw` | while you work | `go test` with everything you add behind it, such as `-run Golden`; for the tests of the server it starts a database |
 | `go run ./internal/cmd/dev full` | before a pull request, if you like | what CI looks at, as far as one machine can. This takes long: CI does it on several machines at once, so you may leave it to CI |
 
-You need Go (the version in `go.mod` is fetched by itself) and Node.js 24. The tests of the server also need Docker or PostgreSQL 18, and run on Linux only. An empty Linux machine gets all of it from [one script](../.devcontainer/install.sh), and an editor that knows dev containers (VS Code, GitHub Codespaces and others) makes such a machine from the folder `.devcontainer`.
+You need Go (the version in `go.mod` is fetched by itself) and Node.js 24. The tests of the server also need Docker or PostgreSQL 18, and run on Linux only. An empty Ubuntu 24.04 or Debian 13, or a newer one, gets all of it from [one script](../.devcontainer/install.sh), which says at its top what it adds, and an editor that knows dev containers (VS Code, GitHub Codespaces and others) makes such a machine from the folder `.devcontainer`.
 
 ## Which test for which change
 
@@ -25,7 +25,7 @@ You need Go (the version in `go.mod` is fetched by itself) and Node.js 24. The t
 
 A test is there because it fails for a real defect. Take the smallest case that shows it, write down the value you expect as a number you have worked out by hand, and see the test fail before you make it pass.
 
-**Without a database the tests of the server are skipped, and that looks like a pass.** `dev test` starts one that is new and empty, and removes it afterwards. If you set `NOSQUARE_TEST_DATABASE_URL` yourself, name a server that is only for tests: the tests make and drop databases as a superuser.
+**Without a database many tests of the server are skipped, and that looks like a pass.** `dev test` starts one that is new and empty, and removes it afterwards. If you set `NOSQUARE_TEST_DATABASE_URL` yourself, name a server that is only for tests: the tests make and drop databases as a superuser.
 
 ## Test data
 
@@ -45,7 +45,7 @@ _, result := h.Derive()
 
 ### Invented houses
 
-`internal/houses` makes a house from a number: storeys, walls, windows, a wing, an attic, a roof with a dormer, solar panels, a garden. The same number gives the same house on every machine. For each of them, rules hold that need no picture to compare with: no way from outside into a closed room, nothing inside a room, nothing twice, no wall in front of a window, the measures one put in come out again. [rules.go](../internal/houses/rules.go) has them all.
+`internal/houses` makes a house from a number: storeys, walls, windows, a wing, an attic, a roof with a dormer, solar panels, a garden. The same number gives the same house on every machine. For each of them, rules hold that need no picture to compare with: no way from outside into a closed room, nothing inside a room, nothing twice, no hole in a wall, no wall in front of a window, the measures one put in come out again. [rules.go](../internal/houses/rules.go) has them all.
 
 A pull request looks at 24 houses. More of them:
 
@@ -58,9 +58,15 @@ go run ./internal/cmd/dev houses -at v0.14.1 -houses 300      # the same houses 
 
 When a rule does not hold, the test prints the house, the simplest house with the same mistake, and the command that shows it again. Copy the simplest one into the list `named` in [invented_test.go](../internal/houses/invented_test.go). There it stays as a test after you have corrected the mistake.
 
-A mistake that is known but not corrected yet stands in the list `known`, with the number of its issue. It does not fail, but it is written with `-v`, and once it is corrected the test asks you to take it out.
+A mistake that is known but not corrected yet stands in the list `known`, with the number of its issue, and says as narrowly as possible which findings belong to it: in which part of a house, and how big at most. Those do not fail; `-v` shows them. So that nothing new hides among them, [testdata/known.txt](../internal/houses/testdata/known.txt) has every one of them for the houses of a pull request. More of them, or bigger ones, fail. When you have corrected such a mistake, the tests ask for two things: take it out of `known`, and write the file again:
 
-Every week, the workflow `houses` looks at 3000 other ones. When it finds something, the issue with the label `needs a person` links to it.
+```sh
+go test ./internal/houses -run Houses -update
+```
+
+Look at the difference before you commit it: lines may go, and none may come.
+
+Every week, the workflow `houses` looks at 3000 other ones and also says how many known findings there are. There the list `known` alone decides, not the file. When it finds something new, the issue with the label `needs a person` links to it. It stays there although the next week looks at other houses: after the correction, start `houses` by hand with the first number that the failed run names in its summary. When that is green, the row goes away.
 
 To compare two versions, let each write everything it finds:
 
