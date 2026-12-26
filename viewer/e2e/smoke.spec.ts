@@ -1177,6 +1177,7 @@ test('battens below solar panels are there when somebody asks for them, and the 
   expect(await shown()).toEqual(['rafters']);
   await card.getByRole('button', { name: 'Battens', exact: true }).click();
   await expect(card.getByRole('button', { name: 'Battens', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(card.getByRole('button', { name: 'Battens', exact: true })).toBeFocused();
   expect(await shown()).toEqual(['rafters', 'battens']);
   await card.getByRole('button', { name: 'Counter battens' }).click();
   expect(await shown()).toEqual(['rafters', 'counter', 'battens']);

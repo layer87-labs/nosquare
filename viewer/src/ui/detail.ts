@@ -238,7 +238,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       if (kind === 'battens' || b.spacing) words.push(say(b.spacing, w.battenApart, w.noSpacing));
       const place = kind === 'counter' ? (b.placed ? w.onRafters : w.noRafters) : b.placed ? w.fromEaves : '';
       const swatch = h('span', { class: 'swatch', style: `background:${TOKENS[UNDER[kind]][0]}` });
-      return h('div', { class: 'laths' }, b.solids.length ? h('button', { class: 'chip', 'aria-pressed': String(c.battens.includes(kind)), onclick: () => actions.batten(kind) }, swatch, name) : h('strong', {}, name),
+      return h('div', { class: 'laths' }, b.solids.length ? h('button', { class: 'chip', 'data-hold': `battens-${kind}`, 'aria-pressed': String(c.battens.includes(kind)), onclick: () => actions.batten(kind) }, swatch, name) : h('strong', {}, name),
         h('p', { class: 'muted' }, `${words.join(', ')}. ${place}`));
     };
     const texts = [about('counter', found.counter), about('battens', found.battens)];

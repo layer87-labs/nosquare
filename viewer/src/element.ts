@@ -643,7 +643,7 @@ export class NosquareViewer extends HTMLElement {
     const cut = next.cutZ !== null || !!next.cutV;
     if (cut) this.sectionOpen = true;
     else if (opts.camera) this.sectionOpen = false; // a view from outside without a cut
-    this.render(before.sel !== next.sel || before.room !== next.room || !!opts.camera);
+    this.render(before.sel !== next.sel || before.room !== next.room || before.battens !== next.battens || before.mark !== next.mark || !!opts.camera);
     if (next.view !== 'walk') {
       if (opts.camera && next.cam) engine.setCameraMm(next.cam);
       else if (opts.home || opts.camera || before.view !== next.view) engine.home(opts.animate !== false);
@@ -1147,6 +1147,9 @@ export class NosquareViewer extends HTMLElement {
     if (!e) return ui.detail.replaceChildren();
     const scroll = ui.detail.firstElementChild?.scrollTop ?? 0;
     const same = ui.detail.dataset.for === e.id;
+    // what the person has just pressed or opened stays so when the card is drawn again
+    const held = (this.shadowRoot!.activeElement as HTMLElement | null)?.dataset.hold;
+    const opened = [...ui.detail.querySelectorAll<HTMLDetailsElement>('details[data-hold][open]')].map((x) => x.dataset.hold);
     ui.detail.dataset.for = e.id;
     ui.detail.replaceChildren(detailPanel(e, {
       model, format: ui.format, lang: this.language, room: state.room, storey: state.storey, trace: this.trace, scope: this.scope, spot: this.spot, lit: this.engine!.lit, shut: this.engine!.shut, live: this.now && { now: this.engine!.live.get(e.id) },
@@ -1174,6 +1177,10 @@ export class NosquareViewer extends HTMLElement {
         },
       },
     }));
+    for (const x of ui.detail.querySelectorAll<HTMLElement>('[data-hold]')) {
+      if (x instanceof HTMLDetailsElement) x.open ||= opened.includes(x.dataset.hold);
+      if (x.dataset.hold === held) x.focus({ preventScroll: true });
+    }
     if (same && ui.detail.firstElementChild) ui.detail.firstElementChild.scrollTop = scroll;
   }
   private refreshOverlay() {
