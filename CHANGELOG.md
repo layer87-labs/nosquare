@@ -29,6 +29,8 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - AI clients: a band of a radio device is entered as a whole. The answer now says which figures go because they were left out, such as the gain of the antenna.
 - AI clients: the answer says when a new width of a window or door changes nothing, because it follows from the two jambs.
 - AI clients: a height that contradicts another one of the same floor, given from another storey or room, is asked about, and the answer names the value that holds the floor. Before, both were averaged without a word. The same goes for a corner that two rooms share, and for a measured height at another corner that would no longer count.
+- A measuring sheet with a step at a door says before storing when an assumption holds the floor at its storey, and how little the model would show. One tick lets the whole floor follow. (#229)
+- Heat loss: a new U-value no longer drops insulation that was entered beside the old one without a word. The form has it filled in and says that it counts in addition. (#229)
 - AI clients: a height of 0 for a neighbouring building or tree is refused. (#223)
 - AI clients: a new U-value takes insulation away that was named with the old one, because it may be in the new value. The answer says so now. The same goes for the rafters of a planned measure.
 - A window in an outer wall no longer disappears behind a thin sheet when its outer edges were measured a few millimetres in front of the wall. The same goes for the side in the room. (#226)

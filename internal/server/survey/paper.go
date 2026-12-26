@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"math"
 	"net/url"
 	"path"
 	"regexp"
@@ -609,6 +610,7 @@ func heldHeights(added []*canon.Node, now, after *state, name func(id, name stri
 		if !ok {
 			continue
 		}
+		comes = math.Round(comes)
 		room := c.moves
 		if room == "" {
 			room = c.holders[0].Target.Room
