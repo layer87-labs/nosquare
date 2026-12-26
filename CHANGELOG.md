@@ -4,10 +4,31 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ## Unreleased
 
+### Features
+
+- AI clients: a row of `add_observations` with `replaces: current` takes the place of all values that count today for the same thing, for a height also of one at another corner of the same level floor. The answer lists them. Before, the id of every old value had to be looked up. (#223)
+- AI clients: the answer to a new value names the values that count beside it, and what the model makes of all of them. A size that changes with it is in `difference` now. (#223)
+- AI clients: an estimate that would take the place of a measured value is stored only after you agree. (#223)
+- AI clients: the preview of solar panels says how many panels there are, in which rows, what they go around and which ones lose much sun to shade. (#223)
+- AI clients: a device outside takes a height above the ground, such as an outdoor unit on brackets. (#222)
+- AI clients: "the garage lies 42 cm lower" is one step. A height at a corner with `replaces: current` moves the whole floor. Without it, the answer says when an assumption holds the floor at its storey and how little comes out, and asks first when much of the height would be lost. The height of a floor is in `difference` too.
+
 ### Fixes
 
+- A free object at the edge of a roof, such as an own model placed at the eaves, no longer keeps a building from being planned. Solar panels beside it ended with "Something went wrong on our side". Buildings that have such an object work again without a change. (#221)
+- Something other than a device, placed on a point of the plot, is refused with a message that shows the way: it belongs to the plot itself, with `at`. That also ended with an error of the program. A building that has such a thing already opens as before, `check` names it, and it can be moved or removed. A file with one is refused when it is uploaded. (#221)
+- A height given for a planned device outside was dropped without a word, and so was a depth given inside. A negative height or depth outside is refused and named. (#222)
+- A wall is found by its two corners also when a window or door lies in it. (#222)
+- Messages about an id that does not exist name up to ten that do, the most similar first. (#222)
+- AI clients: refusals have a heading that fits the mistake, no longer always "The files do not fit together". `read_model` shows place, height and room of a device. (#222)
+- AI clients: solar panels of which not a single one fits are refused with the reason, instead of being offered for storing. (#223)
+- AI clients: a change of a neighbouring building or tree keeps what it does not name. Before, a new height alone took its name away and made a flat roof of a pitched one. An empty value still removes the name, the eaves or the direction of the ridge.
+- AI clients: a band of a radio device is entered as a whole. The answer now says which figures go because they were left out, such as the gain of the antenna.
+- AI clients: the answer says when a new width of a window or door changes nothing, because it follows from the two jambs.
+- AI clients: a height of 0 for a neighbouring building or tree is refused. (#223)
+- AI clients: a new U-value takes insulation away that was named with the old one, because it may be in the new value. The answer says so now. The same goes for the rafters of a planned measure.
 - A window in an outer wall no longer disappears behind a thin sheet when its outer edges were measured a few millimetres in front of the wall. The same goes for the side in the room. (#226)
-- A dormer whose roof hangs over in front keeps its window visible. The front wall closes the gap below the roof, and no second wall stands at the edge of the roof any more; the sides are closed from the front wall on. The same holds for any roof that hangs over a lower one, and the shade on solar panels beside it follows. Where no wall is recorded, or where it is only planned, removed or too low, the gap stays closed at the edge, also beside a dormer whose roof hangs over at the sides. A dormer door that reaches down to the lower roof is no longer walled up below its head. (#226)
+- A dormer whose roof hangs over in front keeps its window visible. The front wall closes the gap below the roof, and no second wall stands at the edge of the roof any more, except at the corners of a dormer with a hipped roof, where a narrow piece is still left; the sides are closed from the front wall on. The same holds for any roof that hangs over a lower one, and the shade on solar panels beside it follows. Where no wall is recorded, or where it is only planned, removed or too low, the gap stays closed at the edge, also beside a dormer whose roof hangs over at the sides. A dormer door that reaches down to the lower roof is no longer walled up below its head. (#226)
 - The gap between a wall and the roof of a dormer above it is closed when the wall was measured lower than the roof. Before, one looked through. (#226)
 - A downpipe goes straight down until it is below the edge of the roof and only then turns to the wall. Before, it could run through a thick roof. (#227)
 - 3D view: a storey shown alone has closed walls. Where a wall goes on into the next storey it had no top, and you looked between its two faces into the room. (#220)

@@ -213,6 +213,19 @@ func Load(ctx context.Context, source Reader, limits Limits) (*Building, error) 
 	return l.b, nil
 }
 
+// Reload loads a building again that has been written to since it was opened. What is refused only since it was taken in stays
+// as it is (see Limits.Stored); more of it is refused. Before is nil when it is opened for the first time.
+func Reload(ctx context.Context, source Reader, before *Building) (*Building, error) {
+	b, err := Load(ctx, source, Limits{Stored: true})
+	if err == nil && before != nil {
+		err = b.NewlyMisplaced(before)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
 func (l *loader) read(ctx context.Context, name string) ([]byte, error) {
 	data, err := ReadFile(ctx, l.source, name, l.limits.FileBytes)
 	if err != nil {

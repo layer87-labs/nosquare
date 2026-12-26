@@ -58,7 +58,7 @@ func (c *Catalogue) LinkDoors(ctx context.Context, store building.Store) (Linked
 	if len(out.Added) == 0 {
 		return out, nil
 	}
-	loaded, err := changed.write(ctx, store)
+	loaded, err := changed.write(ctx, store, c.Building)
 	if err != nil {
 		return Linked{Skipped: out.Skipped}, err
 	}
@@ -206,7 +206,7 @@ func (changed changes) link(b *building.Building, spec *building.Opening, far *f
 }
 
 // write stores the files and loads the building from them; when it no longer loads, they are put back.
-func (changed changes) write(ctx context.Context, store building.Store) (loaded *building.Building, err error) {
+func (changed changes) write(ctx context.Context, store building.Store, b *building.Building) (loaded *building.Building, err error) {
 	before := map[string][]byte{}
 	defer func() {
 		if err == nil {
@@ -228,5 +228,5 @@ func (changed changes) write(ctx context.Context, store building.Store) (loaded 
 		}
 		before[path] = content
 	}
-	return building.Load(ctx, store, building.Limits{})
+	return building.Reload(ctx, store, b)
 }
