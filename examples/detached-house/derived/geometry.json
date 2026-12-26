@@ -443,7 +443,7 @@
   "mineral wool": {"category": "insulation", "color": "#e8d27a", "names": {"de": "Mineralwolle", "en": "Mineral wool"}, "registered": true},
   "oak": {"category": "wood", "color": "#b98d5a", "names": {"de": "Eiche", "en": "Oak"}, "registered": true},
   "sand-lime brick": {"category": "masonry", "color": "#e3dfd6", "names": {"de": "Kalksandstein", "en": "Sand-lime brick"}, "registered": true},
-  "wood": {"category": "unknown", "color": null, "names": {"en": "wood"}, "registered": false},
+  "wood": {"category": "wood", "color": "#dccbb2", "names": {"de": "Holz", "en": "Wood"}, "registered": true},
   "zinc": {"category": "unknown", "color": null, "names": {"en": "zinc"}, "registered": false}
  },
  "objects": {

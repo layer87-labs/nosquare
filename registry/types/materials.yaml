@@ -20,9 +20,12 @@ materials:
   - {material: "vapour control layer", names: {en: "Vapour control layer", de: "Dampfbremse"}, category: "membrane", color: "#9fb4c4"}
   - {material: "roofing underlay", names: {en: "Roofing underlay", de: "Unterspannbahn"}, category: "membrane", color: "#8d99a3"}
   - {material: "air", names: {en: "Air", de: "Luft"}, category: "air"}
+  - {material: "wood", names: {en: "Wood", de: "Holz"}, category: "wood", color: "#dccbb2"}
+  - {material: "timber", names: {en: "Timber", de: "Bauholz"}, category: "wood", color: "#dccbb2"}
   - {material: "oak", names: {en: "Oak", de: "Eiche"}, category: "wood", color: "#b98d5a"}
   - {material: "dark oak", names: {en: "Dark oak", de: "Dunkle Eiche"}, category: "wood", color: "#664631"}
   - {material: "larch", names: {en: "Larch", de: "Lärche"}, category: "wood", color: "#b97f4e"}
+  - {material: "beech", names: {en: "Beech", de: "Buche"}, category: "wood", color: "#d3a87c"}
   - {material: "spruce", names: {en: "Spruce", de: "Fichte"}, category: "wood", color: "#dfc08f"}
   - {material: "spruce floor boards", names: {en: "Spruce floor boards", de: "Fichtendielen"}, category: "wood", color: "#d6b27a"}
   - {material: "timber decking", names: {en: "Timber decking", de: "Holzdielen, Terrasse"}, category: "wood", color: "#a98a68"}

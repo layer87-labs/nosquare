@@ -6,7 +6,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ### Features
 
-- Dark oak and larch are known as materials. Beams, posts and rafters have the colour of their own wood in the 3D view, no longer one colour for every wood. (#252)
+- Dark oak, larch, beech, timber and plain wood are known as materials. Beams, posts and rafters have the colour of their own wood in the 3D view, no longer one colour for every wood. (#252)
 - The eaves of a roof are cut square to the slope and no longer always plumb. Sections, elevations and the 3D view change for that reason. Nobody has measured the cut, so it is shown as assumed. The page "Roof" has it under "More", for the whole roof or for one eaves: square, plumb or level. AI clients set `eaves_cut` or `eaves` on the roof with `edit_model`. Where the ends of the rafters are recorded, the roof follows them; a wall, another roof or a house next door right at the edge keeps it plumb, and so does a hip with two pitches, whose corners would stay open otherwise. Areas, quantities, solar panels and gutters stay as they are. (#227)
 - `ends` of a rafter or beam takes `level` too, and a pair when both ends differ. A rafter without `ends` follows the eaves and no longer sticks out below. (#227)
 - `geometry.json` is format 1.10 for a building with a pitched roof. Versions before this one refuse a building with `eaves_cut` or `eaves`, so going back needs a version of the building from before. (#227)
