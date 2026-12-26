@@ -2,6 +2,12 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## Unreleased
+
+### Fixes
+
+- 3D view: furniture has solid lines, also when it is planned or when the room around it is still being measured, and its card no longer says that a measurement is missing. A size that was told is enough. The card still says where place and size come from, and a planned piece stays see-through. Walls, openings, lines, devices and sanitary fixtures keep their dashes. (#238)
+
 ## 0.14.1 — 2026-12-26
 
 ### Fixes
