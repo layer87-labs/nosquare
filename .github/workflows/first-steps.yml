@@ -46,9 +46,10 @@ jobs:
           persist-credentials: false
       - run: docker build --tag nosquare-dev .devcontainer
       - run: |
-          sudo chown -R 1000:1000 .
-          prepare=$(sudo jq -r .postCreateCommand .devcontainer/devcontainer.json)
-          docker run --rm --init --volume "$PWD:/workspaces/nosquare" --workdir /workspaces/nosquare nosquare-dev sh -euxc "
+          prepare=$(jq -r .postCreateCommand .devcontainer/devcontainer.json)
+          sudo cp -r . "$RUNNER_TEMP/nosquare"
+          sudo chown -R 1000:1000 "$RUNNER_TEMP/nosquare"
+          docker run --rm --init --volume "$RUNNER_TEMP/nosquare:/workspaces/nosquare" --workdir /workspaces/nosquare nosquare-dev sh -euxc "
             test \"\$(id -u)\" = 1000
             $prepare
             go run ./internal/cmd/dev quick
