@@ -109,10 +109,15 @@ func (w *work) overhang(ring plane.Ring, fronts []front, lower lowerRoof) *overh
 		a, u := ring[i], plane.Unit(ring[i], ring[(i+1)%len(ring)])
 		return a.Add(along, u).Add(depth, plane.Left(u))
 	}
+	reach := w.Offset(lower.shape, cheek)
 	for i := range ring {
-		covers[i] = withoutSteps(w.covers(ring, i, fronts, lower), func(s, from, to float64) bool {
+		covers[i] = withoutSteps(w.covers(ring, i, fronts, lower.top), func(s, from, to float64) bool {
 			_, free := plane.Line{at(i, s, from), at(i, s, to)}.Split(closed)
 			return len(free) == 0
+		})
+		covers[i] = slices.DeleteFunc(covers[i], func(c cover) bool { // does not stand on or at the lower roof, anywhere along its length
+			face := w.Sound(plane.Ring{at(i, c.from, c.near), at(i, c.to, c.far), at(i, c.to, c.far+1), at(i, c.from, c.near+1)})
+			return w.Intersection(face, reach).Empty()
 		})
 	}
 	closeBack := func(i int, s, side, depth float64) {
@@ -191,7 +196,7 @@ func withoutSteps(covers []cover, closed func(s, from, to float64) bool) []cover
 }
 
 // covers are the parts of an edge with a wall behind it, in order along the edge.
-func (w *work) covers(ring plane.Ring, i int, fronts []front, lower lowerRoof) []cover {
+func (w *work) covers(ring plane.Ring, i int, fronts []front, lower plane.Plane) []cover {
 	a, b := ring[i], ring[(i+1)%len(ring)]
 	u, length := plane.Unit(a, b), plane.Dist(a, b)
 	n := plane.Left(u)
@@ -256,20 +261,14 @@ func (w *work) covers(ring plane.Ring, i int, fronts []front, lower lowerRoof) [
 	return result
 }
 
-// outdoors reports whether a wall stands on or at the lower roof, with no room between it and the edge of the roof in front
-// of it, or only one that ends below the lower roof.
-func (w *work) outdoors(c cover, a, u, n Point2, lower lowerRoof) bool {
-	if !slices.ContainsFunc([]float64{0.1, 0.5, 0.9}, func(along float64) bool {
-		s := c.from + along*(c.to-c.from)
-		return lower.shape.Distance(a.Add(s, u).Add(c.depth(s), n)) <= cheek
-	}) {
-		return false
-	}
+// outdoors reports whether there is no room between a wall and the edge of the roof in front of it, or only one that ends
+// below the lower roof.
+func (w *work) outdoors(c cover, a, u, n Point2, lower plane.Plane) bool {
 	for _, along := range []float64{0.1, 0.5, 0.9} {
 		s := c.from + along*(c.to-c.from)
 		for _, into := range []float64{0.1, 0.5, 0.9} {
 			p := a.Add(s, u).Add(into*c.depth(s), n)
-			if slices.ContainsFunc(w.outlines[c.storey], func(r plane.Ring) bool { return r.Contains(p) }) && !w.endsBelow(c.storey, p, lower.top) {
+			if slices.ContainsFunc(w.outlines[c.storey], func(r plane.Ring) bool { return r.Contains(p) }) && !w.endsBelow(c.storey, p, lower) {
 				return false
 			}
 		}

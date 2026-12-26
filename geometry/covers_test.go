@@ -32,9 +32,8 @@ func TestWallsBehindTheEdgeOfARoof(t *testing.T) {
 			for _, r := range test.walls {
 				fronts = append(fronts, front{"s", r})
 			}
-			edge := plane.Ring{{0, 0}, {3000, 0}, {3000, 2000}, {0, 2000}}
 			var got []string
-			for _, c := range w.covers(edge, 0, fronts, lowerRoof{shape: plane.Polygon(edge)}) {
+			for _, c := range w.covers(plane.Ring{{0, 0}, {3000, 0}, {3000, 2000}, {0, 2000}}, 0, fronts, plane.Plane{}) {
 				got = append(got, fmt.Sprintf("%.0f..%.0f", c.from, c.to))
 			}
 			if s := strings.Join(got, " "); s != test.want {
