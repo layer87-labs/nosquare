@@ -326,6 +326,7 @@ type extent struct {
 	ceilings []*plane.Surface
 	fixed    float64
 	above    plane.Shape // plan of the storey above
+	sunk     []underside // floors of the storey above, where they lie lower than their storey
 }
 
 func (w *work) extent(storey string, wall *building.Wall) *extent {
@@ -359,6 +360,9 @@ func (w *work) extent(storey string, wall *building.Wall) *extent {
 		if e.top == "roof" && e.external {
 			e.above = union(w, w.outlines[next])
 		}
+		if e.top == "roof" || e.top == "storey" {
+			e.sunk = w.sunkFloors(next)
+		}
 	}
 	if e.top == "storey" && e.upper == nil {
 		e.top = "ceiling"
@@ -370,6 +374,71 @@ func (w *work) extent(storey string, wall *building.Wall) *extent {
 		}
 	}
 	return e
+}
+
+// sunkFloors are the parts of the floors of a storey that lie lower than the storey itself, such as a sagging floor
+// of an old house.
+func (w *work) sunkFloors(storey string) []underside {
+	if sunk, ok := w.sunk[storey]; ok {
+		return sunk
+	}
+	var sunk []underside
+	level := w.elevation(storey) - 1
+	for _, r := range w.b.Storey(storey).Rooms {
+		ring, drawn := w.rings[r.ID]
+		if !drawn || !w.floorKnown(r.ID) {
+			continue
+		}
+		room := w.Sound(ring)
+		for _, facet := range w.floors[r.ID].Facets {
+			if !slices.ContainsFunc(facet, func(p Point3) bool { return p[2] < level }) {
+				continue
+			}
+			fit := plane.Fit(facet)
+			outline := w.Sound(plane.PlanRing(facet))
+			low, high := outline.Bounds()
+			if part := w.Intersection(w.Intersection(outline, fit.Below(level, low, high)), room); !part.Empty() {
+				sunk = append(sunk, underside{shape: part, plane: fit})
+			}
+		}
+	}
+	w.sunk[storey] = sunk
+	return sunk
+}
+
+// belowFloors ends the parts of a wall inside the slab where the floor above it lies lower than its storey. Otherwise
+// the wall would come out of that floor.
+func (e *extent) belowFloors(parts []piece) []piece {
+	if len(e.sunk) == 0 {
+		return parts
+	}
+	var result []piece
+	for _, x := range parts {
+		rest, cut := x.shape, false
+		for _, floor := range e.sunk {
+			if !floor.shape.Near(x.shape, 0) {
+				continue
+			}
+			under := e.Intersection(x.shape, floor.shape)
+			if under.Area() <= 1e3 {
+				continue
+			}
+			rest, cut = e.Difference(rest, floor.shape), true
+			for _, p := range e.WithoutHoles(under) {
+				result = append(result, piece{p, func(at Point2) float64 { return min(x.z(at), floor.plane.Z(at)-thinnestSlab) }, x.roof})
+			}
+		}
+		if !cut {
+			result = append(result, x)
+			continue
+		}
+		for _, p := range e.WithoutHoles(rest) {
+			if p.Area() > 1e3 {
+				result = append(result, piece{p, x.z, x.roof})
+			}
+		}
+	}
+	return result
 }
 
 func (e *extent) ceiling(p Point2) float64 {
@@ -439,6 +508,9 @@ func (e *extent) solids(role string, shape plane.Shape, low, high func(Point2) f
 			parts = append(parts, e.belowRoof(c.shape, c.limit)...)
 		}
 		slices.SortStableFunc(parts, func(a, b piece) int { return a.shape.Outline().Compare(b.shape.Outline()) })
+	}
+	if high == nil {
+		parts = e.belowFloors(parts)
 	}
 	if low == nil {
 		low = constant(e.bottom)
