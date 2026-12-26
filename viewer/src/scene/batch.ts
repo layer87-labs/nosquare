@@ -22,6 +22,8 @@ export interface Part {
   solids: Solid[];
   /** Drawn only when its neighbours are faded or hidden ('apart') a storey stands alone ('storey') or the building is cut ('cut') or only the structure is shown ('bones'), or as long as nothing is cut ('whole'), or while the wall has stepped back in front of the focused room ('front'). */
   when?: 'apart' | 'storey' | 'cut' | 'bones' | 'whole' | 'front';
+  /** Hangs on the roof: 'with' is drawn as long as the roof is there, 'without' in its place when it is not. */
+  roof?: 'with' | 'without';
   /** Row and column of one planned solar panel. */
   panel?: string;
   /** The cross on a panel that loses much sun. */
@@ -70,6 +72,7 @@ export interface PartInput {
   line?: P3[];
   lineLevels?: number[];
   when?: Part['when'];
+  roof?: Part['roof'];
   panel?: string;
   cross?: boolean;
   outside?: boolean;
@@ -120,7 +123,7 @@ export class Batch {
       const part: Part = {
         entity: input.entity, role: input.role, color: input.color, layerColor: input.layerColor, levels, state: input.state ?? input.entity.status.state,
         solids: input.solids ?? [], line: input.line, lineLevels: input.lineLevels, when: input.when, outside: input.outside ?? false, vStart: vAt, vCount: count, eStart: eAt, eCount: edges.length * 2,
-        panel: input.panel, cross: input.cross,
+        roof: input.roof, panel: input.panel, cross: input.cross,
         box: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], style: HIDDEN,
       };
       for (let i = 0; i < count; i++, vAt++) {

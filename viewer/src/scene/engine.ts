@@ -7,14 +7,15 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { P2, P3 } from '../contract.ts';
 import { seenOnTerrain, terrainAt } from '../ground.ts';
 import { triangulate } from '../geometry/mesh.ts';
-import { mergedOutline, type Plane, sliceSolid } from '../geometry/slice.ts';
+import { mergedOutline, type Plane } from '../geometry/slice.ts';
 import { type Entity, Model } from '../model.ts';
 import type { ViewState } from '../state.ts';
 import { initialState } from '../state.ts';
 import { Batch, type Part } from './batch.ts';
+import { type Cut, cutFaces } from './caps.ts';
 import { partOfWalls, wallsInFront } from './front.ts';
 import { Overlay } from './overlay.ts';
-import { buildParts } from './parts.ts';
+import { buildParts, CUT_SHADE } from './parts.ts';
 import { accent, linear, makeStyler, type StyleInput, type Theme } from './styles.ts';
 import { Walker } from './walk.ts';
 
@@ -79,6 +80,7 @@ export class Engine {
   private readonly sky = new HemisphereLight('#dcdee3', '#ecebe9', 2.95);
   private readonly ground: ThreeMesh<PlaneGeometry, ShadowMaterial>;
   private readonly caps = new Group();
+  private lidLines: LineBasicMaterial[] = [];
   private readonly faceMaterials: MeshLambertMaterial[] = [];
   private readonly lineMaterials: LineBasicMaterial[] = [];
   private readonly ghostMaterial: MeshBasicMaterial;
@@ -335,6 +337,7 @@ export class Engine {
     const scale = this.size.y / (2 * distance * Math.tan(MathUtils.degToRad(this.camera.fov / 2)));
     const walk = this.state.view === 'walk';
     this.lineMaterials[0].opacity = walk ? 1 : MathUtils.clamp(scale / 40, 0.28, 1);
+    for (const m of this.lidLines) m.opacity = this.lineMaterials[0].opacity;
   }
 
   /** Bounds of all visible parts that carry shape, in scene metres. */
@@ -395,7 +398,8 @@ export class Engine {
   private updateSection() {
     const planes = this.sectionPlanes;
     const o = this.batch.origin;
-    const clip = [...planes, ...this.storeyPlanes].map((p) => {
+    const storey = this.storeyPlanes;
+    const clip = [...planes, ...storey].map((p) => {
       const d = p.normal[0] * o[0] + p.normal[1] * o[1] + p.normal[2] * o[2];
       return new ThreePlane(new Vector3(-p.normal[0], -p.normal[1], -p.normal[2]), (p.d - d) / 1000);
     });
@@ -411,55 +415,78 @@ export class Engine {
     }
     this.caps.clear();
 
+    const lift = (part: Part) => part.levels[0] * this.explode.value * 1000;
+    const flat = this.state.mode !== 'solid';
     planes.forEach((plane, index) => {
-      const tris: number[] = [];
-      const colors: number[] = [];
-      const outline: number[] = [];
-      const shapes = new Map<string, P3[][]>();
-      for (const part of this.batch.parts) {
-        if (!part.style.visible || !part.solids.length || part.role === 'glass') continue;
-        if (part.style.alpha < 0.3 && part.role !== 'void' && this.state.mode === 'solid') continue;
-        const lift = part.levels[0] * this.explode.value * 1000;
-        const own: Plane = { normal: plane.normal, d: plane.d - lift * plane.normal[2] };
-        const c = this.capColor(part);
-        for (const solid of part.solids) {
-          for (const ring of sliceSolid(solid, own)) {
-            const at = ring.map((p) => {
-              const v = this.toWorld([p[0], p[1], p[2] + lift]);
-              // Just in front of the cut, so that it wins against faces lying in the plane.
-              return [v.x + plane.normal[0] * 0.0015, v.y + plane.normal[1] * 0.0015, v.z + plane.normal[2] * 0.0015];
-            });
-            for (const t of triangulate(ring)) {
-              for (const i of t) {
-                tris.push(...at[i]);
-                colors.push(...c);
-              }
-            }
-            const key = `${part.role === 'element' || part.role === 'node' ? part.entity.id : c.join()}`;
-            shapes.set(key, [...(shapes.get(key) ?? []), ring.map((p): P3 => [p[0], p[1], p[2] + lift])]);
-          }
-        }
-      }
-      for (const rings of shapes.values()) {
-        for (const line of mergedOutline(rings, plane.normal)) {
-          for (const p of line) {
-            const v = this.toWorld(p);
-            outline.push(v.x + plane.normal[0] * 0.0015, v.y + plane.normal[1] * 0.0015, v.z + plane.normal[2] * 0.0015);
-          }
-        }
-      }
-      const others = clip.filter((_, i) => i !== index && i < planes.length);
-      const cap = new BufferGeometry();
-      cap.setAttribute('position', new BufferAttribute(new Float32Array(tris), 3));
-      cap.setAttribute('color', new BufferAttribute(new Float32Array(colors), 3));
-      const xray = this.state.mode !== 'solid';
-      this.caps.add(new ThreeMesh(cap, new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, clippingPlanes: others, transparent: xray, opacity: xray ? 0.45 : 1 })));
-      const edge = new BufferGeometry();
-      edge.setAttribute('position', new BufferAttribute(new Float32Array(outline), 3));
-      const line = new LineSegments(edge, new LineBasicMaterial({ color: this.theme === 'dark' ? '#fafafa' : '#18181b', clippingPlanes: others, transparent: true, opacity: 0.55 }));
-      line.renderOrder = 3;
-      this.caps.add(line);
+      const shown = this.batch.parts.filter(({ style, role }) => style.visible && (style.alpha >= 0.3 || role === 'void' || flat));
+      const cuts = cutFaces(shown, plane, lift).map((cut) => ({ ...cut, color: [...this.capColor(cut.part), flat ? 0.45 : 1], edge: [...linear(this.theme === 'dark' ? '#fafafa' : '#18181b'), 0.55] }));
+      const others = clip.filter((_, i) => i !== index);
+      this.addCaps(cuts, plane, new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, clippingPlanes: others, transparent: flat }), new LineBasicMaterial({ vertexColors: true, clippingPlanes: others, transparent: true }), 1.5);
     });
+    // A wall that runs on into the next storey is cut off there, and looks like every other wall top.
+    this.lidLines = [];
+    storey.forEach((plane, index) => {
+      const cuts = cutFaces(this.batch.parts.filter(({ style }) => style.visible && style.alpha > 0), plane, lift).map((cut) => {
+        const { color, alpha, edge, edgeAlpha } = cut.part.style;
+        const shade = cut.part.role === 'wall' || cut.part.role === 'slab' ? CUT_SHADE : 1;
+        return { ...cut, color: [...color.map((c) => c * shade), alpha], edge: [...edge, edgeAlpha] };
+      });
+      const others = clip.filter((_, i) => i !== planes.length + index);
+      const common = { clippingPlanes: others, vertexColors: true };
+      for (const solid of [true, false]) {
+        const some = cuts.filter((c) => c.color[3] >= 1 === solid);
+        if (!some.length) continue;
+        const lines = new LineBasicMaterial({ ...common, transparent: true, depthWrite: false });
+        this.lidLines.push(lines);
+        this.addCaps(some, plane, new MeshLambertMaterial({ ...common, side: DoubleSide, transparent: !solid, depthWrite: solid, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), lines, 0);
+      }
+    });
+  }
+  /** Draws the faces of one cut, each layer a hair in front of the one behind it. `clear` is how far the first lies in front of the plane, in mm. */
+  private addCaps(cuts: (Cut & { color: number[]; edge: number[] })[], plane: Plane, faces: MeshBasicMaterial | MeshLambertMaterial, lines: LineBasicMaterial, clear: number) {
+    const [tris, colors, normals, outline, edgeColors]: number[][] = [[], [], [], [], []];
+    const shapes = new Map<string, { off: number; edge: number[]; rings: P3[][] }>();
+    const put = (list: number[], p: P3, off: number) => {
+      const v = this.toWorld(p);
+      list.push(v.x + (plane.normal[0] * off) / 1000, v.y + (plane.normal[1] * off) / 1000, v.z + (plane.normal[2] * off) / 1000);
+    };
+    for (const { part, layer, rings, color, edge } of cuts) {
+      const off = clear + layer;
+      const key = part.role === 'element' || part.role === 'node' ? part.entity.id : `${layer} ${color.join()}`;
+      const shape = shapes.get(key) ?? { off, edge, rings: [] };
+      shapes.set(key, shape);
+      for (const ring of rings) {
+        shape.rings.push(ring);
+        for (const t of triangulate(ring)) {
+          for (const i of t) {
+            put(tris, ring[i], off);
+            colors.push(...color);
+            normals.push(...plane.normal);
+          }
+        }
+      }
+    }
+    for (const { off, edge, rings } of shapes.values()) {
+      if (!edge[3]) continue;
+      for (const line of mergedOutline(rings, plane.normal)) {
+        for (const p of line) {
+          put(outline, p, off + 0.5);
+          edgeColors.push(...edge);
+        }
+      }
+    }
+    const cap = new BufferGeometry();
+    cap.setAttribute('position', new BufferAttribute(new Float32Array(tris), 3));
+    cap.setAttribute('normal', new BufferAttribute(new Float32Array(normals), 3));
+    cap.setAttribute('color', new BufferAttribute(new Float32Array(colors), 4));
+    const mesh = new ThreeMesh(cap, faces);
+    mesh.receiveShadow = true;
+    const frame = new BufferGeometry();
+    frame.setAttribute('position', new BufferAttribute(new Float32Array(outline), 3));
+    frame.setAttribute('color', new BufferAttribute(new Float32Array(edgeColors), 4));
+    const line = new LineSegments(frame, lines);
+    line.renderOrder = 3;
+    this.caps.add(mesh, line);
   }
   private capColor(part: Part): [number, number, number] {
     if (this.state.color !== 'natural' || part.entity.id === this.state.sel) return part.style.color;
@@ -468,6 +495,8 @@ export class Engine {
     if (part.role === 'node') return part.style.color;
     if (part.role === 'wall' || part.role === 'slab') return linear(dark ? '#e4e4e7' : '#3f3f46');
     if (part.role === 'roof') return linear(dark ? '#a1a1aa' : '#71717a');
+    // A member shows what it is made of, if somebody recorded it.
+    if (part.entity.kind === 'element' && part.entity.data.section && part.entity.data.props['core.material']) return part.style.color;
     return linear(dark ? '#8b8b94' : '#a1a1aa');
   }
 

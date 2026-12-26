@@ -1,6 +1,7 @@
 import { readdirSync, existsSync, readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
-import type { Geometry } from '../src/contract.ts';
+import type { Geometry, P3 } from '../src/contract.ts';
+import { sliceSolid } from '../src/geometry/slice.ts';
 
 const root = new URL('../../examples/', import.meta.url);
 const examples = readdirSync(root).filter((id) => existsSync(new URL(`${id}/derived/geometry.json`, root)));
@@ -623,4 +624,49 @@ test('planned solar panels say what shade takes', async ({ page }) => {
   await ask('broken');
   await select();
   await expect(detail).toContainText('The shade could not be worked out just now.');
+});
+
+/** Colours of the picture at places of the building, 0..255. */
+const colours = (page: Page, points: P3[]) => page.evaluate(async (points) => {
+  const { engine } = document.querySelector('nosquare-viewer') as unknown as { engine: import('../src/scene/engine.ts').Engine };
+  const picture = new Image();
+  picture.src = engine.snapshot();
+  await picture.decode();
+  const canvas = Object.assign(document.createElement('canvas'), { width: picture.width, height: picture.height });
+  const context = canvas.getContext('2d')!;
+  context.drawImage(picture, 0, 0);
+  return points.map((p) => {
+    const { x, y } = engine.toScreen(engine.toWorld(p));
+    return [...context.getImageData(Math.round((x * picture.width) / engine.viewport.x), Math.round((y * picture.height) / engine.viewport.y), 1, 1).data.slice(0, 3)];
+  });
+}, points);
+
+test('a storey alone has closed walls where they go on into the next one', async ({ page }) => {
+  const loft = 5450;
+  let inside: P3[] = [];
+  await page.route('**/buildings/detached-house.json', async (route) => {
+    const geo = await (await route.fetch()).json() as Geometry;
+    const upper = geo.storeys.find((s) => s.id === 's-upper')!;
+    geo.storeys.push({ ...upper, id: 's-loft', elevation: { ...upper.elevation, value: loft } });
+    const rings = geo.walls.filter((w) => w.storey === 's-upper').flatMap((w) => w.solids).flatMap((s) => sliceSolid(s, { normal: [0, 0, 1], d: loft + 4 }));
+    inside = rings.map((r) => [0, 1, 2].map((k) => r.reduce((n, p) => n + p[k], 0) / r.length) as P3);
+    await route.fulfill({ json: geo });
+  });
+  const problems = await open(page, '/?building=detached-house&lang=en&theme=light#storey=s-upper&labels=0');
+  expect(inside.length).toBeGreaterThan(0);
+  for (const rgb of await colours(page, inside)) expect(Math.max(...rgb)).toBeLessThan(175); // as dark as every wall top; the skins and the rooms are far lighter
+  expect(problems).toEqual([]);
+});
+
+test('a beam in a wall does not flicker in a section', async ({ page }) => {
+  const geo = JSON.parse(readFileSync(new URL('detached-house/derived/geometry.json', root), 'utf8')) as Geometry;
+  const [beam] = geo.elements.find((e) => e.id === 'e-ring-beam')!.solids;
+  const [x0, x1] = [Math.min(...beam.bottom.map((p) => p[0])), Math.max(...beam.bottom.map((p) => p[0]))];
+  const y = Math.round(Math.min(...beam.bottom.map((p) => p[1]))) + 25; // it runs around the house: along its front leg
+  const z = (beam.bottom[0][2] + beam.top[0][2]) / 2;
+  const problems = await open(page, `/?building=detached-house&lang=en&theme=light#scope=house&labels=0&cutv=y,${y}&cam=${x1 + 1500},${y - 9000},6000,${(x0 + x1) / 2},${y},2600`);
+  const along = Array.from({ length: 60 }, (_, i): P3 => [x0 + 300 + ((x1 - x0 - 600) * i) / 59, y, z]);
+  const seen = new Set((await colours(page, along)).map(String));
+  expect([...seen]).toEqual(['161,161,170']); // nobody recorded what it is made of
+  expect(problems).toEqual([]);
 });

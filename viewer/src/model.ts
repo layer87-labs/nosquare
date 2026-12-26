@@ -1,5 +1,5 @@
 import type {
-  Around, Bank, Barrier, BuildingElement, Control, Found, FoundPoint, Geometry, Named, Node, Opening, P2, P3, Roof, Room, Segment, Site, SiteArea, SiteObject, Slab, SolarField, Stair, Status, System, Trench, Wall,
+  Around, Bank, Barrier, BuildingElement, Control, Found, FoundPoint, Geometry, Named, Node, Opening, P2, P3, Roof, Room, Segment, Site, SiteArea, SiteObject, Slab, SolarField, Solid, Stair, Status, System, Trench, Wall,
 } from './contract.ts';
 import type { Lang } from './i18n.ts';
 import { dict } from './i18n.ts';
@@ -51,6 +51,12 @@ export interface Trace {
   /** Shortest way from the source: node, segment, node, … */
   path: string[];
   system: System;
+}
+
+/** A post or a column: every corner goes up further than it is wide. A rafter is thin at every place it covers. */
+function stands(s: Solid): boolean {
+  const wide = (k: number) => Math.max(...s.bottom.map((p) => p[k])) - Math.min(...s.bottom.map((p) => p[k]));
+  return s.bottom.every((p, i) => s.top[i][2] - p[2] > Math.hypot(wide(0), wide(1)));
 }
 
 export const nodeOf = (port: string) => port.split('/')[0];
@@ -115,8 +121,8 @@ export class Model {
     for (const d of geo.elements) put({ kind: 'element', id: d.id, type: d.type, storey: d.storey, rooms: known([d.room, ...this.roomsWith(d)]), status: d, sigma: d.sigma, data: d });
     for (const d of geo.elements) {
       if (d.section === undefined) continue;
-      const ceilings = geo.rooms.filter((r) => d.storeys.includes(r.storey)).flatMap((r) => r.ceiling.facets.flat().map((p) => p[2]));
-      if (Math.max(...d.solids.flatMap((s) => s.top.map((p) => p[2]))) > Math.max(...ceilings) + 1) this.overhead.add(d.id);
+      const above = new Set(d.storeys.filter((id) => this.isOverhead(d, id)).map((id) => this.order.get(id)!));
+      if (above.size) this.overhead.set(d.id, above);
     }
     for (const system of geo.systems) {
       for (const d of system.nodes) put({ kind: 'node', id: d.id, type: d.type, storey: d.storey || null, rooms: d.ground || d.room === '' ? [] : known([d.room ?? this.roomBefore(d)]), status: d, sigma: d.sigma, system, data: d });
@@ -179,8 +185,18 @@ export class Model {
     return e.kind === 'element' && (e.data.load_bearing ?? this.groupOf(e) === 'structure');
   }
 
-  /** Members that reach above the ceilings of their storey: rafters would hide the rooms of a storey shown alone. */
-  readonly overhead = new Set<string>();
+  /** Members with the storeys, as indices, whose rooms they lie above: rafters would hide the rooms of a storey shown alone. */
+  readonly overhead = new Map<string, Set<number>>();
+
+  /** Reaches above the ceilings of a storey, and does not stand in it like a column that goes on into the next. */
+  private isOverhead(d: BuildingElement, storey: string): boolean {
+    const highest = (storeys: string[]) => Math.max(...this.geo.rooms.filter((r) => storeys.includes(r.storey)).flatMap((r) => r.ceiling.facets.flat().map((p) => p[2])));
+    const own = highest([storey]);
+    const ceiling = own === -Infinity ? highest(d.storeys) : own;
+    const tops = d.solids.flatMap((s) => s.top.map((p) => p[2]));
+    if (Math.max(...tops) <= ceiling + 1) return false;
+    return !d.solids.some((s) => stands(s) && Math.min(...s.bottom.map((p) => p[2])) < ceiling - 1);
+  }
 
   get hasStructure(): boolean {
     return [...this.entities.values()].some((e) => e.kind !== 'slab' && this.isStructure(e));

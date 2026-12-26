@@ -5,7 +5,6 @@ import { isShutOff } from '../disciplines.ts';
 import { LIVE_FLOWS, LIVE_OPEN, type LiveState } from '../live.ts';
 import { PropertyColors } from '../properties.ts';
 import { initialState, type ViewState } from '../state.ts';
-import { GUTTER } from '../water.ts';
 import { HIDDEN, type Part, type Style } from './batch.ts';
 
 export type Theme = 'light' | 'dark';
@@ -190,7 +189,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     if (e.kind === 'element' && !isSelected) {
       if (off.has(model.groupOf(e)) || (state.structure === 'none' && model.isStructure(e))) return HIDDEN;
     }
-    if (level !== null && !walk && !bones && !isSelected && model.overhead.has(e.id)) return HIDDEN;
+    if (level !== null && !walk && !bones && !isSelected && model.overhead.get(e.id)?.has(level)) return HIDDEN;
     // Slabs without their floor build-up have a body of their own.
     if (e.kind === 'slab' && bones !== (part.when === 'bones')) return HIDDEN;
     if (part.when === 'apart' && !apart) return HIDDEN;
@@ -217,10 +216,10 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     } else {
       const layer = role === 'glass' ? (e.kind === 'opening' ? 'openings' : e.kind === 'wall' ? 'walls' : e.kind === 'roof' ? 'roofs' : 'elements') : LAYER[role];
       if (layer && hide.has(layer)) return HIDDEN;
-      // A gutter goes with the roof it hangs on.
-      if (role === 'gutter' && e.type === GUTTER && !showCover) return HIDDEN;
     }
     if ((role === 'ceiling' || e.kind === 'roof' || e.kind === 'solar' || (e.kind === 'element' && e.data.on)) && !showCover) return HIDDEN;
+    // A gutter goes with the roof it hangs on, and what sits on it too; who asks for the rain water sees all of it.
+    if (part.roof && (part.roof === 'with') !== (showCover || member || isSelected || model.isPartOf(e, systems))) return HIDDEN;
     if (role === 'curtain' && !shut?.has(e.id)) return HIDDEN;
     if (role === 'leaf-open' || role === 'leaf-closed') {
       const open = overrides.get(e.id)?.open ?? !live?.size; // with live states only what is known to be open

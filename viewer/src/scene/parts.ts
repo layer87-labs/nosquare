@@ -6,7 +6,7 @@ import { dashes, pushGutter, pushTube } from '../geometry/tube.ts';
 import { foundShape, pieces } from './found.ts';
 import { type Entity, inGarden, inRing, type Model } from '../model.ts';
 import { bentRing, closedSides, groundAndStrip, groundBeside, groundEnds, outwards, runsOf, terrainAt } from '../ground.ts';
-import { GUTTER, RAIN_PIPE } from '../water.ts';
+import { GUTTER, hangsOnRoof, RAIN_PIPE } from '../water.ts';
 import type { PartInput, Role } from './batch.ts';
 import { BELOW_FLOOR, Covered } from './covered.ts';
 import { type FixturePart, fixtureParts } from './fixtures.ts';
@@ -14,7 +14,7 @@ import { wallOutline } from './front.ts';
 import { bars, tree } from './garden.ts';
 
 /** Tops of cut walls are drawn darker, which makes a storey seen from above read like a plan. */
-const CUT_SHADE = 0.34;
+export const CUT_SHADE = 0.34;
 
 /**
  * Lets a wall face overlap its neighbours by a hair. Pieces of different height meet along one line without sharing
@@ -455,6 +455,8 @@ export function buildParts(model: Model): PartInput[] {
     for (const [l, piece] of storeyPieces(solids, levels)) solidsPart(e, hollow ? 'void' : color === 'glass' ? 'glass' : 'element', color, piece, [l]);
   }
 
+  const hanging = hangsOnRoof(model);
+  const roofed = (id: string): Pick<PartInput, 'roof'> => (hanging.whole.has(id) ? { roof: 'with' } : {});
   const systemColor = (type: string) => geo.types[type]?.color ?? 'system';
   for (const system of geo.systems) {
     const color = systemColor(system.type);
@@ -473,7 +475,7 @@ export function buildParts(model: Model): PartInput[] {
         }
         continue;
       }
-      for (const p of nodeParts(n)) solidsPart(e, 'node', p.color, p.solids, at, { layerColor: color, outside: !!n.ground });
+      for (const p of nodeParts(n)) solidsPart(e, 'node', p.color, p.solids, at, { layerColor: color, outside: !!n.ground, ...roofed(n.id) });
       if (n.ground && /intercom$/.test(n.type) && n.mounting_height - n.size[2]! / 2 > 100) {
         // Stands free: a post carries it.
         const foot: P3 = [n.position[0], n.position[1], n.ground.terrain];
@@ -491,10 +493,17 @@ export function buildParts(model: Model): PartInput[] {
         const e = entity(g.id);
         const mesh = emptyMesh();
         const width = g.size?.[0] ?? (g.type === GUTTER ? 150 : 100);
-        const heights = g.type === GUTTER ? pushGutter(mesh, g.polyline, width) : pushTube(mesh, g.polyline, [width], 10);
         const levels = [...new Set(pointLevels)].sort((a, b) => a - b);
         const metal = typeof g.props['core.material'] === 'string' ? materialColor(model, g.props['core.material'], 'metal') : 'metal';
-        parts.push({ entity: e, role: 'gutter', color: metal, layerColor: color, mesh, levels, vertexLevels: heights.map((z) => model.levelBeside(g.polyline, pointLevels, z)), dashed: dashedOf(e) });
+        const common = { entity: e, role: 'gutter' as const, color: metal, layerColor: color, levels, dashed: dashedOf(e) };
+        const heights = g.type === GUTTER ? pushGutter(mesh, g.polyline, width) : pushTube(mesh, g.polyline, [width], 10);
+        const vertexLevels = (of: number[]) => of.map((z) => model.levelBeside(g.polyline, pointLevels, z));
+        const rest = hanging.rest.get(g.id);
+        parts.push({ ...common, mesh, vertexLevels: vertexLevels(heights), ...(rest ? { roof: 'with' } : roofed(g.id)) });
+        if (!rest) continue;
+        const wall = emptyMesh();
+        const below = pushTube(wall, g.polyline.slice(rest[0], rest[1] + 1), [width], 10);
+        parts.push({ ...common, mesh: wall, vertexLevels: vertexLevels(below), levels: [...new Set(pointLevels.slice(rest[0], rest[1] + 1))].sort((a, b) => a - b), roof: 'without' });
         continue;
       }
       // Thin runs are drawn thicker than they are: at 1:1 they would vanish at building scale.

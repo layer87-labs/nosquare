@@ -2,6 +2,16 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## Unreleased
+
+### Fixes
+
+- 3D view: a storey shown alone has closed walls. Where a wall goes on into the next storey it had no top, and you looked between its two faces into the room. (#220)
+- A storey shown alone, or a house without its roof, no longer leaves gutter ends, outlets and the upper bends of downpipes hanging in the air. What runs down the wall stays, and with the rain water switched on you see all of it. (#220)
+- Rafters and posts of the storey above no longer stand on top of the storey shown alone. A column that stands in its rooms stays. (#220)
+- A flat sloping plate of an object, such as a terrace roof, is drawn whole. Before, its large faces were missing depending on which way it sloped. (#220)
+- Beams in a floor or a wall no longer flicker in a section. They have the colour of their material, and stay grey as long as nobody has recorded it. (#220)
+
 ## 0.14.1 — 2026-12-26
 
 ### Fixes
