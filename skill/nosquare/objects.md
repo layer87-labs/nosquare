@@ -19,7 +19,7 @@ two pictures. Never write coordinates of solids yourself; the CLI computes them.
    was taken (without `--corner`: from the front; `--turn`, `--eye`, `--away` move the eye). Look at both once: number of parts, proportions, left and right, colour. Correct with `object set <id> <dir>
    --set ...` or by saving the template again. Stop after the second picture.
    Steps inside a room are the template `steps` (steps with a landing), never a box: only then does the plan show them and
-   a walk through the building climb them. Ask for the number of steps; what nobody says is drawn as usual and marked.
+   a walk through the building climb them. Ask for the number of steps; what nobody says is drawn as usual and marked. `depth` is that of the steps and the landing together.
    A light wall that does not divide the room is `partition`, a pane at the shower `shower-screen` (`width` is the thickness),
    a roof over the terrace `terrace-roof`, none of them a box. A terrace roof
    at the house: give a room and its outside wall, turn it by 180 and set the distance off the wall to minus the thickness of

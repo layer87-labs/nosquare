@@ -330,9 +330,9 @@ parts:                        # x to the right seen from the front, y into the r
   - {name: "shelf", shape: "board", size: ["width", "depth"], thickness: 20, repeat: [{count: "shelves", span: [0, 0, "height - 20"]}]}
 ```
 
-Shapes: `box`, `board`, `wedge`, `cylinder`, `tube`, `prism`. Values are numbers or arithmetic (`+ - * /`, brackets) with parameters. Templates cannot use other templates. `check` reports objects that reach through walls, floors and ceilings, stand in front of doors or in each other.
+Shapes: `box`, `board`, `wedge`, `cylinder`, `tube`, `prism`. Values are numbers or arithmetic (`+ - * /`, brackets) with parameters. `whole: true` on a parameter says that it counts things: 2.5 is refused. Templates cannot use other templates. `check` reports objects that reach through walls, floors and ceilings, stand in front of doors or in each other.
 
-**Built in, not furniture.** What an object is follows from the group of its type. `fixed: true` on the element says that it is part of the house all the same, such as a railing or a wall made from a `box`; `fixed: false` says that it can be carried away. Furniture is in a plan only with `--furniture`. Everything else is drawn like the rest of the house, in plans, sections and on room sheets, and `geometry.json` names the measures of it that nobody entered (`assumed`).
+**Built in, not furniture.** Of the objects made from a template, steps, partitions, shower screens and terrace roofs are part of the house. They are drawn like the rest of it, in every plan, in sections and on room sheets, and `geometry.json` names the measures of them that nobody entered (`assumed`). Whatever else is made from a template, furniture as well as a car or a bench, is in a plan only with `--furniture`. `fixed: true` on the element says that it is part of the house all the same, such as a railing or a wall made from a `box`; `fixed: false` says that it can be carried away. What is built in is an obstacle when furniture is tried in a room.
 
 | Template | Type | Measures |
 |---|---|---|
@@ -340,6 +340,8 @@ Shapes: `box`, `board`, `wedge`, `cylinder`, `tube`, `prism`. Values are numbers
 | `partition` | `core:partition` | `width` is the thickness, `depth` the length out from the wall, `height` |
 | `shower-screen` | `core:shower_screen` | the same, a pane of glass |
 | `terrace-roof` | `core:terrace_roof` | `width`, `depth`, `height` (upper edge at the house), `drop` (how much lower it is above the posts), `posts`, `rafters`, `timber` (their thickness), `gutter` (0 or 1). On the plot `at` is its middle and `towards` where its front looks |
+
+Of `steps`, every measure can be entered alone: the usual values of the others fit themselves to it, about 180 mm for a rise, 300 mm for a tread and at most 900 mm for the landing. Sizes that cannot go together are refused. A template of the building with the same name (`model/objects/steps.yaml`) wins as always and is not changed by any of this.
 
 The room does not change with it: floor area, clear height, heat and radio stay as they are, also with a partition. A wall that divides rooms is a wall, with the outlines of both rooms.
 

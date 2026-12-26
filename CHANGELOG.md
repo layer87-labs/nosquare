@@ -13,7 +13,8 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Detectors for smoke, heat, carbon monoxide, gas, water or motion, as a device on the ceiling. Plans show "RM" for smoke and explain it in the legend; as long as nobody says what it detects it is just a detector. Nothing is said about where detectors belong or how many are enough. (#231)
 - Double washbasins and sinks: say how many bowls and taps one has. The 3D view and the plan draw them, and the quantities name them. A wide washbasin never becomes a double one by itself. (#231)
 - Say of any object that it is built in, such as a railing or a wall made from a simple box: `fixed`, on the new page **Built-in parts**, with `nosquare object set --fixed yes` or over MCP. It then no longer counts as furniture: every plan shows it, and it stays when furniture is switched off. (#231)
-- A new page **Built-in parts** on the page of a building: add steps, a partition, a shower screen or a terrace roof at a wall, say which doors have glass and how large the pane is, how many bowls and taps a washbasin or sink has, and what a detector detects. A few fields first, the rest under **More**. What you leave empty is drawn with a usual value and listed as not entered. (#231, #237)
+- A new page **Built-in parts** on the page of a building: add steps, a partition, a shower screen or a terrace roof at a wall, say which doors have glass and how large the pane is, how many bowls and taps a washbasin or sink has, and what a detector detects. A few fields first, the rest under **More**. What you leave empty is drawn with a usual value that fits what you did enter, and listed as not entered. What is possible stands at each field. (#231, #237)
+- `nosquare check` names a number of steps, posts, bowls or taps that is no whole number; entering one is refused. (#231, #237)
 
 ### Fixes
 
