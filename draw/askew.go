@@ -19,11 +19,11 @@ func (v *section) runs() [][2]p3 { // s, z, depth
 		for _, x := range r.Planes {
 			solids = append(solids, roofSolid(x))
 		}
-		result = append(result, v.runsOf(solids)...)
+		result = append(result, v.runsOf(solids, false)...)
 	}
 	for _, g := range v.m.drainage() {
 		if g.Type == geometry.GutterType {
-			result = append(result, v.runsOf(g.Body())...)
+			result = append(result, v.runsOf(g.Body(), true)...)
 		}
 	}
 	return result
@@ -32,11 +32,19 @@ func (v *section) runs() [][2]p3 { // s, z, depth
 // ringEdge is one of the edges of a ring, by the number of the corner where it begins.
 type ringEdge struct{ solid, ring, corner int }
 
-func (v *section) runsOf(solids []geometry.Solid) [][2]p3 {
+// runsOf looks at one roof or gutter. gutter: it may fall on the way, straight to the back as well. An edge of a roof that
+// rises or falls on the way is the side of a slope, however flat, and no run.
+func (v *section) runsOf(solids []geometry.Solid, gutter bool) [][2]p3 {
 	const (
-		askew = 0.2 // of the way to the back, about 11 degrees
-		joint = 2   // mm
+		askew = 0.2  // to the side, of the way to the back: about 11 degrees
+		level = 0.01 // up or down, of the way to the back; a flat roof falls more
+		fall  = 0.03 // of a gutter
+		joint = 2    // mm
 	)
+	run := func(a, b p3) bool {
+		aside, up, back := math.Abs(b[0]-a[0]), math.Abs(b[1]-a[1]), b[2]-a[2]
+		return b[2] > 0 && aside < askew*back && (up < level*back && up <= aside || gutter && up < fall*back)
+	}
 	rings := make([][2][]p3, len(solids))
 	rest, runs := map[ringEdge][2]p3{}, map[ringEdge][2]p3{}
 	for i, x := range solids {
@@ -49,7 +57,7 @@ func (v *section) runsOf(solids []geometry.Solid) [][2]p3 {
 				if a[2] > b[2] {
 					a, b = b, a
 				}
-				if b[2] > 0 && math.Hypot(b[0]-a[0], b[1]-a[1]) < askew*(b[2]-a[2]) {
+				if run(a, b) {
 					rest[ringEdge{i, k, j}] = [2]p3{a, b}
 				}
 			}

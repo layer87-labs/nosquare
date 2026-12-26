@@ -432,3 +432,25 @@ func TestARafterDoesNotStickOutOfTheCut(t *testing.T) {
 		near(t, test.name+", up", end[2], test.z, 0.5)
 	}
 }
+
+// Eaves are hardly ever quite straight. Two sides that meet in a slight bend are both eaves, and none is a wall to the
+// other: both are cut as far as a straight one. Only where the side of the roof turns off the cut has an end.
+func TestTheCutGoesOnAroundASlightBend(t *testing.T) {
+	const full = 300 / math.Sqrt2
+	for _, bend := range []struct{ x, out float64 }{{4000, 60}, {1500, 60}, {7000, 60}, {4000, -60}, {1200, -60}, {4000, 200}, {4000, -200}} {
+		x := roofPlanes(t, eavesHouse(t, eavesAt(900), func(h *houses.House) {
+			h.Edit("model/elements/roof.yaml", `points: ["p-r-1", "p-r-2", `, `points: ["p-r-1", "p-bend", "p-r-2", `)
+			h.Edit("model/elements/roof.yaml", "points:\n", "points:\n  - {id: \"p-bend\", kind: \"roof\"}\n")
+			h.Add(houses.Row{"id": "o-bend-1", "kind": "coordinate", "at": "p-bend", "value": []float64{bend.x, -900 - bend.out, 2500 - bend.out}, "sigma": 5, "source": "plan"})
+		}), "e-roof")[0]
+		if len(x.Eaves) != 2 {
+			t.Fatalf("%+v: %+v", bend, x.Eaves)
+		}
+		for _, e := range x.Eaves {
+			if e.Stops || e.Cut != "square" {
+				t.Errorf("%+v: %+v", bend, e)
+			}
+			near(t, "depth", e.Depth, full, 2)
+		}
+	}
+}

@@ -1,6 +1,7 @@
 package draw
 
 import (
+	"math"
 	"slices"
 	"testing"
 
@@ -109,5 +110,38 @@ func TestAGutterShowsItsProfileAtTheCut(t *testing.T) {
 	}
 	if high < 5545 || high > 5555 || low < 5470 {
 		t.Errorf("a gutter from %.0f to %.0f, want its upper edge at 5550", low, high)
+	}
+}
+
+// Behind a section along the eaves the slope rises to the back. It is no edge that runs askew, however flat it is: the
+// slope and its far end stay to be seen. The same in a house that is a little askew itself.
+func TestAFlatSlopeBehindTheCutStays(t *testing.T) {
+	for _, degrees := range []float64{1, 3, 10, 14} {
+		for _, askew := range []float64{0, 0.02} {
+			g := load(t, "terraced-house")
+			rise := math.Tan(degrees * math.Pi / 180)
+			at := func(x, y, down float64) geometry.Point3 {
+				return geometry.Point3{x + askew*y, y, 12500 + y*rise - down}
+			}
+			roof := *g.Roofs[0]
+			roof.Planes = []geometry.RoofPlane{{
+				ID:        "top",
+				Ring:      []geometry.Point3{at(-300, 0, 0), at(5500, 0, 0), at(5500, 9000, 0), at(-300, 9000, 0)},
+				Underside: []geometry.Point3{at(-300, 0, 200), at(5500, 0, 200), at(5500, 9000, 200), at(-300, 9000, 200)},
+			}}
+			g.Roofs = []*geometry.Roof{&roof}
+			s := named(t, sheets(t, modelOf(t, g, "en", 0), Request{Types: []string{"section"}, Section: &[2][2]float64{{-2000, 3000}, {8000, 3000}}, Scale: 50}), "section-a")
+			highest := 0.0
+			for _, x := range s.Drawing.Flat() {
+				if path, ok := x.(Path); ok && path.Style.Layer == "A-BEYOND" {
+					for _, p := range path.Points {
+						highest = max(highest, p[1])
+					}
+				}
+			}
+			if want := 12500 + 9000*rise; math.Abs(highest-want) > 5 {
+				t.Errorf("%.0f degrees, askew %.2f: the roof is seen up to %.0f, want %.0f", degrees, askew, highest, want)
+			}
+		}
 	}
 }

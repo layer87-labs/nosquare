@@ -17,6 +17,7 @@ const (
 	closeToRoof  = 500.0 // mm below a roof; a wall that ends deeper is not opened when the eaves is cut
 	touching     = 10.0  // mm of height between two things that still touch
 	sameHeight   = 30.0  // mm between two coverings where a roof goes on
+	slightBend   = 0.2   // sine between two sides that are the same eaves
 	alongRafters = 3.0   // degrees by which a rafter may differ from its roof
 )
 
@@ -261,7 +262,7 @@ func (w *work) roomToCut(ring plane.Ring, k int, full float64, fronts []plane.Sh
 	u, length := plane.Unit(a, c), plane.Dist(a, c)
 	in := plane.Left(u)
 	for _, side := range [][2]Point2{{a, ring[(k+n-1)%n]}, {c, ring[(k+2)%n]}} {
-		if rise := side[1].Sub(side[0]).Dot(in); rise > 0.02*plane.Dist(side[0], side[1]) { // else it goes on along the eaves
+		if rise := side[1].Sub(side[0]).Dot(in); rise > slightBend*plane.Dist(side[0], side[1]) { // else it is eaves as well
 			full = min(full, rise/2)
 		}
 	}
