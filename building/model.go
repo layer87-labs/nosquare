@@ -1,6 +1,10 @@
 package building
 
-import "maps"
+import (
+	"encoding/json"
+	"errors"
+	"maps"
+)
 
 // The types below are the model files as docs/data-model.md describes them. They hold no coordinates. Optional
 // values that a reader has to tell from an empty one are pointers.
@@ -231,6 +235,48 @@ type RoofPlane struct {
 	BuildUp  *string  `json:"build_up"` // when it differs from that of the roof
 }
 
+// How the lower end of a roof or the end of a member is cut.
+const (
+	CutSquare = "square" // at right angles to the slope
+	CutPlumb  = "plumb"  // straight up and down
+	CutLevel  = "level"  // like the floor
+)
+
+// Cuts are all of them.
+var Cuts = []string{CutSquare, CutPlumb, CutLevel}
+
+// Eaves is an edge of a roof where the water runs off, between two points that follow each other around a plane.
+type Eaves struct {
+	Edge []string `json:"edge"`
+	Cut  string   `json:"cut"`
+}
+
+// At reports whether it lies between two points, whichever comes first.
+func (e Eaves) At(a, c string) bool {
+	return e.Edge[0] == a && e.Edge[1] == c || e.Edge[0] == c && e.Edge[1] == a
+}
+
+// Ends are the cuts at both ends of a member, in the order of its line. In a file one word stands for both. Empty means
+// that nobody has said it.
+type Ends [2]string
+
+// UnmarshalJSON reads one word or a pair.
+func (e *Ends) UnmarshalJSON(data []byte) error {
+	if both := ""; json.Unmarshal(data, &both) == nil {
+		*e = Ends{both, both}
+		return nil
+	}
+	var pair []string
+	if err := json.Unmarshal(data, &pair); err != nil {
+		return err
+	}
+	if len(pair) != 2 {
+		return errors.New("ends are one word or a pair")
+	}
+	*e = Ends(pair)
+	return nil
+}
+
 // Panels are solar panels that fill one plane of a roof as far as they have their place.
 type Panels struct {
 	Roof      string     `json:"roof"`
@@ -283,8 +329,10 @@ type Element struct {
 	To        string      `json:"to"`
 	Flights   []Flight    `json:"flights"`
 	Planes    []RoofPlane `json:"planes"`
-	BuildUp   *string     `json:"build_up"` // roof: its layers
-	Corners   string      `json:"corners"`  // roof: the side on which the points of its planes lie, outside (default) or inside
+	BuildUp   *string     `json:"build_up"`  // roof: its layers
+	Corners   string      `json:"corners"`   // roof: the side on which the points of its planes lie, outside (default) or inside
+	EavesCut  string      `json:"eaves_cut"` // roof: how its eaves are cut, see CutSquare; empty when nobody has said it
+	Eaves     []Eaves     `json:"eaves"`     // roof: those that are cut in another way than the rest
 
 	Reference    string `json:"reference"`    // stair: finished or raw floors
 	Construction string `json:"construction"` // stair: solid or open
@@ -294,7 +342,7 @@ type Element struct {
 	Foot        []string `json:"foot"`    // plot: the lower edge of a wall between two levels or of a bank; line is the upper one
 	Level       string   `json:"level"`   // which height of the cross-section the line gives
 	Section     string   `json:"section"` // shape of the cross-section
-	Ends        string   `json:"ends"`
+	Ends        Ends     `json:"ends"`
 	Towards     string   `json:"towards"` // array: repeated up to this point
 	Last        bool     `json:"last"`
 	Omit        []int    `json:"omit"`

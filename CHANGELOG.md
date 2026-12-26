@@ -7,6 +7,9 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 ### Features
 
 - Dark oak and larch are known as materials. Beams, posts and rafters have the colour of their own wood in the 3D view, no longer one colour for every wood. (#252)
+- The eaves of a roof are cut square to the slope and no longer always plumb. Sections, elevations and the 3D view change for that reason. Nobody has measured the cut, so it is shown as assumed. The page "Roof" has it under "More", for the whole roof or for one eaves: square, plumb or level. AI clients set `eaves_cut` or `eaves` on the roof with `edit_model`. Where the ends of the rafters are recorded, the roof follows them; a wall, another roof or a house next door right at the edge keeps it plumb, and so does a hip with two pitches, whose corners would stay open otherwise. Areas, quantities, solar panels and gutters stay as they are. (#227)
+- `ends` of a rafter or beam takes `level` too, and a pair when both ends differ. A rafter without `ends` follows the eaves and no longer sticks out below. (#227)
+- `geometry.json` is format 1.10 for a building with a pitched roof. Versions before this one refuse a building with `eaves_cut` or `eaves`, so going back needs a version of the building from before. (#227)
 
 ### Fixes
 
@@ -14,6 +17,8 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Where an upper floor sags, the walls below end under it. Before, they came out of the floor as a dark strip, in the 3D view as well as in sections, where the clear height was too small by the same amount. (#252)
 - Drawings: the timbers of a frame are drawn whole. Before, the edge of a rail broke off where it lay a few millimetres behind the wall or the post. A brace ends at the post and the beam. (#252)
 - Sheet of a room: beams in the wall just below the ceiling are there, timbers that cross no longer show through each other, and joists that run at a wall are drawn as wide as they are. Rafters behind a finished ceiling or a wall are left out. In the small plan, joists end shortly behind the walls of the room. (#252)
+- 3D view: rafters that end flush with the roof no longer show through it in patches, at the verge and where the eaves are cut. (#227)
+- Sections: in a house that is not square, the roof that is cut no longer shows its far end beside its profile, where a line looked like a level soffit. A gutter is drawn where it is cut, at the height it has there. (#227)
 
 ## 0.14.2 — 2026-12-26
 

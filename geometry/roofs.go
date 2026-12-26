@@ -69,6 +69,7 @@ func (w *work) roof(e *building.Element) *Roof {
 		for i, q := range corners {
 			one.points = append(one.points, roofPoint{named[ring[i]], q})
 		}
+		one.below = inside
 		if fit.Gradient() >= 1e-3 {
 			one.Azimuth = pointer(direction(-fit.A, -fit.B))
 		}
@@ -176,7 +177,7 @@ func (w *work) cheeks() {
 						continue
 					}
 					if overhangs[k] == nil {
-						overhangs[k] = w.overhang(upper.ring, w.fronts(upper.owner, upper.shape, upper.soffit), lowerRoof{lower.shape, lower.top})
+						overhangs[k] = w.overhang(upper.ring, w.fronts(upper.owner, upper.shape, upper.soffit, cheek), lowerRoof{lower.shape, lower.top})
 					}
 					strip := func(depth [2]float64) plane.Shape {
 						return plane.Polygon(plane.Rectangle(a, u, plane.Left(u), [2]float64{from, to}, depth))

@@ -112,6 +112,8 @@ type RoofPage struct {
 	Basis    string       `json:"basis,omitempty"` // provenance of length and width of the house
 	Roof     *PresentRoof `json:"roof,omitempty"`
 	Windows  RoofWindows  `json:"windows"`
+	// Cuts are the eaves of all roofs, and how they are cut.
+	Cuts []RoofCuts `json:"cuts,omitempty"`
 }
 
 // P2 is a place on the plan in mm.
@@ -1162,7 +1164,7 @@ func (j *job) roofPage(now *state) (*Result, error) {
 		return nil, err
 	}
 	page := j.roofNow(now, args.Over)
-	page.Windows = j.windowsNow(now)
+	page.Windows, page.Cuts = j.windowsNow(now), j.roofCuts(now)
 	return answeredWithin(page, visibleJSON, planBytes)
 }
 

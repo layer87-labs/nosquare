@@ -78,8 +78,9 @@ describe('a storey without a height', () => {
   });
   it('leaves what reaches into it whole on the storey below', () => {
     const rafters = buildParts(begun).filter((p) => p.entity.id === 'e-rafters-south');
-    expect(rafters.map((p) => p.levels)).toEqual([[1]]);
-    expect(rafters[0]!.solids).toHaveLength(raw.elements.find((e: { id: string }) => e.id === 'e-rafters-south').solids.length);
+    // once as it is, once without what lies in the surface of the roof
+    expect(rafters.map((p) => [p.flush?.as, p.levels])).toEqual([['whole', [1]], ['covered', [1]]]);
+    for (const p of rafters) expect(p.solids).toHaveLength(raw.elements.find((e: { id: string }) => e.id === 'e-rafters-south').solids.length);
   });
 });
 
