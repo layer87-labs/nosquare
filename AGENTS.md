@@ -50,7 +50,7 @@ go run ./internal/cmd/dev e2e           # the tests in the browser
 go run ./internal/cmd/licenses -check   # after a change of dependencies
 ```
 
-The whole suite takes minutes and also runs in CI. Without a database the tests of the server are skipped, and that looks like a pass; `dev test` starts one of its own.
+The whole suite takes minutes and also runs in CI. Without a database many tests of the server are skipped, and that looks like a pass; `dev test` starts one of its own.
 
 Before you build something, read [Your first feature](docs/first-feature.md): it names every place a feature touches, with the code of a small one. [How to test](docs/testing.md) says which test belongs to which change, where test data comes from, and what to do with files that are compared byte by byte.
 

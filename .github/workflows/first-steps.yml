@@ -4,7 +4,7 @@ name: first-steps
 
 on:
   pull_request:
-    paths: [.devcontainer/**, internal/cmd/dev/**, .github/workflows/first-steps.yml]
+    paths: [.devcontainer/**, internal/cmd/dev/**, docs/first-feature.md, .github/workflows/first-steps.yml]
   schedule:
     - cron: "23 6 * * 3"
   workflow_dispatch:
@@ -35,6 +35,43 @@ jobs:
       - run: go run ./internal/cmd/dev quick
       - run: go run ./internal/cmd/dev test ./internal/server/store -run TestMigrate -v
       - run: go run ./internal/cmd/dev e2e -g "north sign"
+
+  # like an editor does it: the folder belongs to number 1000, and dev works in it
+  dev-container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --tag nosquare-dev .devcontainer
+      - run: |
+          sudo chown -R 1000:1000 .
+          prepare=$(sudo jq -r .postCreateCommand .devcontainer/devcontainer.json)
+          docker run --rm --init --volume "$PWD:/workspaces/nosquare" --workdir /workspaces/nosquare nosquare-dev sh -euxc "
+            test \"\$(id -u)\" = 1000
+            $prepare
+            go run ./internal/cmd/dev quick
+            go run ./internal/cmd/dev test ./internal/server/store -run TestMigrate -v
+            go run ./internal/cmd/dev e2e -g 'north sign'"
+
+  # does what docs/first-feature.md says, word for word
+  first-feature:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm --prefix viewer ci --ignore-scripts
+      - run: go run ./internal/cmd/dev example
 
   # without anything but Go and Node.js
   others:

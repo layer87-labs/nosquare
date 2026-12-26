@@ -18,7 +18,7 @@ go run ./internal/cmd/dev setup     # once: 3D view, program, browser for the te
 go run ./internal/cmd/dev quick     # before a commit: checks, and the tests of what you changed
 ```
 
-Nothing installed? The folder `.devcontainer` makes a machine with everything, in VS Code, GitHub Codespaces and other editors. On an empty Ubuntu or Debian, `sh .devcontainer/install.sh` does the same as root.
+Nothing installed? The folder `.devcontainer` makes a machine with everything, in VS Code, GitHub Codespaces and other editors. On an empty Ubuntu 24.04 or Debian 13, or a newer one, `sh .devcontainer/install.sh` does the same as root; its first lines say what it adds.
 
 - **[Your first feature](docs/first-feature.md)** builds a small one from beginning to end, through every place it touches.
 - **[How to test](docs/testing.md)**: which test for which change, invented houses as test data, tests of the server and in the browser, and what to do when something does not work.
