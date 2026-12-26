@@ -6,6 +6,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ### Features
 
+- AI clients: a heat pump, its pipes, the panels on the roof and the house next door are one change with one preview and one version, no longer one for each. If one step has a mistake, the answer names it and nothing is stored. (#229)
 - AI clients: a new piece of furniture can be entered as planned in one step. What is only planned counts as wanted, not as measured. (#229)
 - AI clients: "go back to yesterday's version" works in the chat. You first see what would change, then the earlier state is stored as a new version. Nothing is lost, and you can go forward again. (#229)
 - AI clients: a row of `add_observations` with `replaces: current` takes the place of all values that count today for the same thing. The answer lists them. Before, the id of every old value had to be looked up. (#223)

@@ -3,6 +3,7 @@
 package planning
 
 import (
+	"bytes"
 	"cmp"
 	"maps"
 	"math"
@@ -152,6 +153,27 @@ type editor struct {
 
 var numbered = regexp.MustCompile(`\b(?:n|g|p|o|e|sys)-(?:plan(?:ning)?(?:-end)?|radio)-(\d+)\b`)
 
+// highest is the largest number that an id made here has in a file. The expression alone takes a quarter of a second for the
+// files of a large building, so it only sees the places where one can be.
+func highest(data []byte) (most int) {
+	for _, mark := range []string{"-plan", "-radio-"} {
+		for from := 0; ; {
+			i := bytes.Index(data[from:], []byte(mark))
+			if i < 0 {
+				break
+			}
+			i += from
+			from = i + len(mark)
+			for _, m := range numbered.FindAllSubmatch(data[max(i-4, 0):min(i+40, len(data))], -1) { // sys and what is before it
+				if n, err := strconv.Atoi(string(m[1])); err == nil && n < 1_000_000 {
+					most = max(most, n)
+				}
+			}
+		}
+	}
+	return most
+}
+
 // WayNotDrawn is the property of a line that is straight only because nobody has said yet where it goes.
 const WayNotDrawn = geometry.WayNotDrawn
 
@@ -169,11 +191,7 @@ func Apply(b *building.Building, g *geometry.Geometry, files map[string][]byte, 
 	e := &editor{b: b, g: g, files: map[string][]byte{}, roots: map[string]*canon.Node{}, before: map[string]string{}, points: map[string]plane.P2{}, day: day}
 	for name, data := range files {
 		e.files[name] = data // a confirmation or a note keeps a number taken after its object is gone
-		for _, m := range numbered.FindAllSubmatch(data, -1) {
-			if n, err := strconv.Atoi(string(m[1])); err == nil && n < 1_000_000 {
-				e.number = max(e.number, n)
-			}
-		}
+		e.number = max(e.number, highest(data))
 	}
 	for _, p := range g.Points {
 		if p.X != nil && p.Y != nil {
@@ -187,7 +205,7 @@ func Apply(b *building.Building, g *geometry.Geometry, files map[string][]byte, 
 		}
 	}
 	if given != 1 || len(r.Measured) > 0 && len(r.Built) == 0 {
-		return nil, Done{}, fault.New(fault.Usage, "", "give one of line, device, panels, shade, sky, radio, remove, built or discard in a call; each is a version of its own")
+		return nil, Done{}, fault.New(fault.Usage, "", "give one of line, device, panels, shade, sky, radio, remove, built or discard, not several at once")
 	}
 	var done Done
 	var err error

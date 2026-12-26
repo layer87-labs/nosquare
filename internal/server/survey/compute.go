@@ -263,10 +263,14 @@ func (j *job) files() (files map[string][]byte, left *LeftOut, err error) {
 	return files, left, j.Limits.weigh(files)
 }
 
-func (j *job) derive(ctx context.Context, files map[string][]byte) (*building.Building, *geometry.Result, error) {
+func (j *job) load(ctx context.Context, files map[string][]byte) (*building.Building, error) {
 	limits := j.Limits.building()
 	limits.Stored = len(j.Input.Files) > 0 // and not an archive that somebody sends
-	b, err := building.Load(ctx, storage.NewMemory(files), limits)
+	return building.Load(ctx, storage.NewMemory(files), limits)
+}
+
+func (j *job) derive(ctx context.Context, files map[string][]byte) (*building.Building, *geometry.Result, error) {
+	b, err := j.load(ctx, files)
 	if err != nil {
 		return nil, nil, err
 	}

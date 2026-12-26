@@ -458,31 +458,32 @@ func (j *job) next(ctx context.Context, now *state) (*Result, error) {
 
 // Change is the answer to every tool that changes something, before and after it is stored.
 type Change struct {
-	Applied      bool            `json:"applied"`
-	NeedsConfirm bool            `json:"needs_confirmation"`
-	Doubtful     []string        `json:"doubtful,omitempty"` // why a confirmation is needed
-	Import       any             `json:"import,omitempty"`
-	EntryBefore  *todo.Item      `json:"entry_before,omitempty"`
-	Entry        *todo.Item      `json:"entry,omitempty"`
-	Entries      []int           `json:"entries,omitempty"` // numbers of several new ones
-	Box          *board.Box      `json:"box,omitempty"`     // a distribution board as it is afterwards, without its devices
-	Devices      []*board.Item   `json:"devices,omitempty"` // of a distribution board, those that were written, as they are afterwards
-	LineBefore   *FoundLine      `json:"found_line_before,omitempty"`
-	Line         *FoundLine      `json:"found_line,omitempty"`   // as it is afterwards
-	Room         *Object         `json:"room,omitempty"`         // the new one of ToolRoom
-	RoofLayers   *LayersEffect   `json:"roof_layers,omitempty"`  // what other layers do to a roof and the rooms below it
-	Roof         *PresentRoof    `json:"roof,omitempty"`         // as it is afterwards
-	Plan         *PlanRead       `json:"plan,omitempty"`         // what a floor plan was read as, to compare with it
-	Added        []*canon.Node   `json:"observations,omitempty"` // as they were understood
-	Values       []Counted       `json:"values,omitempty"`       // what else there is for the same thing as a new value
-	Panels       *PanelsChange   `json:"panels,omitempty"`
-	Heat         *HeatChange     `json:"heat,omitempty"`
-	Twice        []heat.Twice    `json:"counts_twice,omitempty"` // measures of the heat loss that may be what is built now
-	Difference   Difference      `json:"difference"`
-	Findings     FindingsChanged `json:"findings"`
-	Before       Summary         `json:"before"`
-	After        Summary         `json:"after"`
-	Remarks      []string        `json:"remarks,omitempty"`
+	Applied      bool              `json:"applied"`
+	NeedsConfirm bool              `json:"needs_confirmation"`
+	Doubtful     []string          `json:"doubtful,omitempty"` // why a confirmation is needed
+	Import       any               `json:"import,omitempty"`
+	EntryBefore  *todo.Item        `json:"entry_before,omitempty"`
+	Entry        *todo.Item        `json:"entry,omitempty"`
+	Entries      []int             `json:"entries,omitempty"` // numbers of several new ones
+	Box          *board.Box        `json:"box,omitempty"`     // a distribution board as it is afterwards, without its devices
+	Devices      []*board.Item     `json:"devices,omitempty"` // of a distribution board, those that were written, as they are afterwards
+	LineBefore   *FoundLine        `json:"found_line_before,omitempty"`
+	Line         *FoundLine        `json:"found_line,omitempty"`   // as it is afterwards
+	Room         *Object           `json:"room,omitempty"`         // the new one of ToolRoom
+	RoofLayers   *LayersEffect     `json:"roof_layers,omitempty"`  // what other layers do to a roof and the rooms below it
+	Roof         *PresentRoof      `json:"roof,omitempty"`         // as it is afterwards
+	Plan         *PlanRead         `json:"plan,omitempty"`         // what a floor plan was read as, to compare with it
+	Added        []*canon.Node     `json:"observations,omitempty"` // as they were understood
+	Values       []Counted         `json:"values,omitempty"`       // what else there is for the same thing as a new value
+	Names        map[string]string `json:"names,omitempty"`        // the ids behind the names that steps of a plan gave with as
+	Panels       *PanelsChange     `json:"panels,omitempty"`
+	Heat         *HeatChange       `json:"heat,omitempty"`
+	Twice        []heat.Twice      `json:"counts_twice,omitempty"` // measures of the heat loss that may be what is built now
+	Difference   Difference        `json:"difference"`
+	Findings     FindingsChanged   `json:"findings"`
+	Before       Summary           `json:"before"`
+	After        Summary           `json:"after"`
+	Remarks      []string          `json:"remarks,omitempty"`
 }
 
 // FindingsChanged says what a change did to the findings.

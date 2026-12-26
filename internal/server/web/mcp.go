@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/jsonschema-go/jsonschema"
@@ -25,7 +26,6 @@ import (
 	"github.com/layer87-labs/nosquare/internal/server/store"
 	"github.com/layer87-labs/nosquare/internal/server/survey"
 	"github.com/layer87-labs/nosquare/internal/visible"
-	"github.com/layer87-labs/nosquare/planning"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
@@ -202,7 +202,7 @@ func (m *client) server() *mcp.Server {
 	tool(m, server, "import_sheet", "Enter values of a measuring sheet", "Enters values that were read from a sheet, a photo or dictation, as they are written there. Units are recognised, doubtful values are held back. A value for something that was measured before takes the place of the old one, which stays in the history.", edits, m.importSheet)
 	tool(m, server, "edit_model", "Edit the model", "Adds, changes or removes rooms, walls, openings and installations, sets name and boundary of the plot (set with kind plot) or estimates a boundary from area, width and distance to the street (rough_plot; remarks in the answer say how), enters a slope of the ground from its pitch (bank; remarks name what was computed), places furniture and other free objects (one with place, a whole arrangement that try_arrangement has shown with arrange), records properties such as glazing, makes or changes a simple roof from the measures people know (roof), and enters or changes the layers of a roof (roof_layers) or of a floor or ceiling (floor_layers), as one version. The first call only shows what would change; the second one, with confirm, stores it.", edits, m.editModel)
 	tool(m, server, "enter_plan", "Enter a floor plan", "Makes rooms, walls, doors and windows from the dimensions of a floor plan or construction drawing, also from a photo of one. The format of the sheet is in read_model part=guide id=drawings. sigma: 50 at the top level of the sheet is for a house that already stands. The sheet describes the building only: names of people, addresses, plot or file numbers and handwritten remarks have no place in it, nor in number or title of the drawing. The first call only shows what would change: plan lists the rooms and openings that are new or changed (before: what they were) with sizes and places (x and y in mm from the first marks of the drawing), to compare with the paper. A sill counts from the finished floor, so one that starts at the raw floor is below 0. The second one, with confirm, stores it.", edits, m.enterPlan)
-	tool(m, server, "change_plan", "Plan lines, devices and solar panels", "Draws a planned cable, pipe or duct (line: type, from, via, to), places a planned device (device), or a router, access point or repeater that is there already (device with exists), draws a planned line again (line with id), fills a side of the roof with solar panels (panels: a side out of roofs of read_plan and the size of a panel; the program finds how many fit and goes around roof windows, chimneys and dormers; that number is as good as the measures of the roof, which basis in read_plan names: survey measured, plan read off a plan, assumed estimated) or changes them, moves single ones (panels with id and move; a place without room is refused with the reason, and from then on all planned panels on that side of the roof keep their places, those of other fields too, until straight lays that side in rows again), enters or, with id, changes what casts shade next door (shade: a building or a tree beside a side of the house, sides of read_plan) and where the house stands (sky: latitude and the compass direction of a side, as the person gives them; the program looks up neither), records what the radio map of radio_coverage needs (radio: figures of a device that is there, losses of kinds of walls, signals the person has measured; a planned device takes bands with power, gain, power_is and radio_source right away, or same_as), drops planned things (remove, or discard for all of them), or records that they are built (built, with measured heights and depths if they are known). Places are x and y in mm on a storey, or a wall of a room with the distance from a corner; without a storey they are on the plot. It is a drawing of what the person wants: no size is computed or checked, electrical, gas and structural work needs a professional, and lines have to be looked for before drilling or digging; read_plan says so in its note. The first call only shows what would change; the second one, with confirm, stores it.", edits, m.changePlan)
+	tool(m, server, "change_plan", "Plan lines, devices and solar panels", "Changes the plan in one or several steps that are one version. A step draws a planned cable, pipe or duct (line: type, from, via, to), places a planned device (device), or a router, access point or repeater that is there already (device with exists), draws a planned line again (line with id), fills a side of the roof with solar panels (panels: a side out of roofs of read_plan and the size of a panel; the program finds how many fit and goes around roof windows, chimneys and dormers; that number is as good as the measures of the roof, which basis in read_plan names: survey measured, plan read off a plan, assumed estimated) or changes them, moves single ones (panels with id and move; a place without room is refused with the reason, and from then on all planned panels on that side of the roof keep their places, those of other fields too, until straight lays that side in rows again), enters or, with id, changes what casts shade next door (shade: a building or a tree beside a side of the house, sides of read_plan) and where the house stands (sky: latitude and the compass direction of a side, as the person gives them; the program looks up neither), records what the radio map of radio_coverage needs (radio: figures of a device that is there, losses of kinds of walls, signals the person has measured; a planned device takes bands with power, gain, power_is and radio_source right away, or same_as), drops planned things (remove, or discard for all of them), or records that they are built (built, with measured heights and depths if they are known). Places are x and y in mm on a storey, or a wall of a room with the distance from a corner; without a storey they are on the plot. It is a drawing of what the person wants: no size is computed or checked, electrical, gas and structural work needs a professional, and lines have to be looked for before drilling or digging; read_plan says so in its note. The first call only shows what would change; the second one, with confirm, stores it.", edits, m.changePlan)
 	tool(m, server, "write_heat", "Say what is known about heat", "Records what the person says for heat_loss: which rooms are heated, the temperatures to compute with, what is on the other side of a wall, ceiling or floor (unknown is an answer too), U-values (entered, or a typical one the person has chosen), conductivities of layers, and insulation or new windows that are planned. What nobody has said stays open, and heat_loss lists it as missing. The first call only shows what would change; the second one, with confirm, stores it.", edits, m.writeHeat)
 	tool(m, server, "write_entry", "Write on the to-do list", "Writes new entries on the to-do list, puts findings of check on it, or changes an entry by its number: answer, state, person, due date. It holds open questions, jobs and defects that the person wants to keep. New entries are stored at once; a change is shown first with entry_before and entry, and stored with confirm.", edits, m.writeEntry)
 	tool(m, server, "write_found_line", "Write down a found line", "Records a cable, pipe or duct that the person came across, with the place where it was seen: room, wall, distance from a corner and height. With number it adds places to a line that is there or says where it leads. A new one is stored at once, and its open ends become a question on the to-do list; a change is shown first and stored with confirm. Corner numbers are those of a measuring sheet; read_model part=object with the id of the room lists its corners. What is not known can stay empty.", edits, m.writeFound)
@@ -710,7 +710,66 @@ type radioArgs struct {
 
 type changePlanArgs struct {
 	changeArgs
-	planning.Request
+	Steps []survey.PlanStep `json:"steps,omitempty" jsonschema:"1 to 30 steps in order; all of them or none take effect, as one version. Each has one of line, device, panels, shade, sky, radio, remove, built and discard"`
+	planAlone
+}
+
+// planAlone is the form with one thing at the top instead of steps. It keeps working, but its fields are only named:
+// described a second time they would double the length of the tool.
+type planAlone struct {
+	Line     any `json:"line,omitempty" jsonschema:"this and the following: one thing alone instead of steps, in the form it has there"`
+	Device   any `json:"device,omitempty"`
+	Panels   any `json:"panels,omitempty"`
+	Shade    any `json:"shade,omitempty"`
+	Sky      any `json:"sky,omitempty"`
+	Radio    any `json:"radio,omitempty"`
+	Remove   any `json:"remove,omitempty"`
+	Built    any `json:"built,omitempty"`
+	Measured any `json:"measured,omitempty"`
+	Discard  any `json:"discard,omitempty"`
+}
+
+var stepSchema = sync.OnceValue(func() *jsonschema.Resolved {
+	schema, err := jsonschema.For[survey.PlanStep](nil)
+	if err == nil {
+		var resolved *jsonschema.Resolved
+		if resolved, err = schema.Resolve(nil); err == nil {
+			return resolved
+		}
+	}
+	panic(err) // our own type
+})
+
+// steps reads both forms as steps.
+func (in changePlanArgs) steps() ([]survey.PlanStep, error) {
+	if in.Discard == false { // as if it were not there
+		in.Discard = nil
+	}
+	if in.planAlone == (planAlone{}) {
+		if len(in.Steps) == 0 {
+			return nil, failed("E_USAGE", "nothing to change: give steps")
+		}
+		return in.Steps, nil
+	}
+	if len(in.Steps) > 0 {
+		return nil, failed("E_USAGE", "give everything in steps, or one thing alone without steps")
+	}
+	data, err := json.Marshal(in.planAlone)
+	if err != nil {
+		return nil, err
+	}
+	var values any
+	if err := json.Unmarshal(data, &values); err != nil {
+		return nil, err
+	}
+	if err := stepSchema().Validate(values); err != nil { // as strict as with steps
+		return nil, failed("E_USAGE", "%s", strings.TrimPrefix(err.Error(), "validating root: "))
+	}
+	var step survey.PlanStep
+	if err := json.Unmarshal(data, &step); err != nil {
+		return nil, failed("E_USAGE", "the arguments are not readable")
+	}
+	return []survey.PlanStep{step}, nil
 }
 
 type heatArgs struct {
@@ -755,7 +814,11 @@ func (m *client) editModel(in editArgs) (answerOf, error) {
 }
 
 func (m *client) changePlan(in changePlanArgs) (answerOf, error) {
-	return m.change(survey.ToolPlanning, in.changeArgs, in.Request)
+	steps, err := in.steps()
+	if err != nil {
+		return answerOf{}, err
+	}
+	return m.change(survey.ToolPlanning, in.changeArgs, survey.PlanSteps{Steps: steps})
 }
 
 func (m *client) change(name string, in changeArgs, args any) (answerOf, error) {

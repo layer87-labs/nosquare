@@ -249,7 +249,7 @@ func TestPreviewOfPanels(t *testing.T) {
 	none.Confirmed = true
 	asked(t, p, files, none)
 	holds(t, refusal(t, p, files, plan(`{"panels":{"roof":"e-roof","plane":"north","width":1134,"length":1762,"take_away":[[1,1]]}}`)), "once the field is there")
-	holds(t, refusal(t, p, files, plan(`{"sky":{"latitude":50},"remove":["e-x"]}`)), "in a call")
+	holds(t, refusal(t, p, files, plan(`{"sky":{"latitude":50},"remove":["e-x"]}`)), "not several at once")
 }
 
 // A band is given as a whole, so what is left out of it goes; the answer says so. What stands next door keeps it.
