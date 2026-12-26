@@ -129,6 +129,10 @@ func TestProcessIsKilledAtItsLimits(t *testing.T) {
 		"memory": {house(t, rows, "["+strings.Repeat("1e300,", 880_000)+"0]"), ErrMemory},
 	} {
 		t.Run(name, func(t *testing.T) {
+			open := open
+			if test.want == ErrMemory {
+				open.Timeout = 2 * time.Minute // a slow machine must not reach the end of the time first
+			}
 			p := pool(open)
 			begin := time.Now()
 			_, err := p.Derive(t.Context(), "a", Input{Archive: zipped(t, "", test.files)})

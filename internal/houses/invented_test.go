@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"flag"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -17,10 +18,11 @@ import (
 )
 
 var (
-	many  = flag.Int("houses", 24, "how many invented houses to look at")
-	first = flag.Uint64("first", 0, "number of the first one")
-	one   = flag.Uint64("seed", 0, "look only at the invented house with this number")
-	write = flag.String("write", "", "write the files of that house into this new directory")
+	many   = flag.Int("houses", 24, "how many invented houses to look at")
+	first  = flag.Uint64("first", 0, "number of the first one")
+	one    = flag.Uint64("seed", 0, "look only at the invented house with this number")
+	report = flag.String("findings", "", "write one line for each rule and house where it does not hold into this new file, also what is known, and do not fail")
+	write  = flag.String("write", "", "write the files of that house into this new directory")
 )
 
 // known are mistakes that nobody has corrected yet: findings of this rule that read like this, in such a house. They are
@@ -36,6 +38,7 @@ var known = []struct {
 	{243, "windows free", regexp.MustCompile(`^piece .* e-dormer`), func(d Design) bool { return d.Dormer != "" }},
 	{248, "nothing twice", regexp.MustCompile(`^wall \S+ and (wall|roof e-wing)|^ceiling`), func(d Design) bool { return d.Dormer != "" || d.WingWidth != 0 }},
 	{248, "windows free", regexp.MustCompile(`^wall .* op-attic`), func(d Design) bool { return d.DormerSetback > 0 }},
+	{250, "rooms empty", regexp.MustCompile(`^piece .* e-roof`), func(d Design) bool { return d.Dormer != "" && d.DormerSetback < d.Setback && d.WingWidth != 0 }},
 	{249, "walls alone", regexp.MustCompile(`^piece`), func(d Design) bool { return !d.Complete() }},
 	{249, "dormer closed", regexp.MustCompile(``), func(d Design) bool { return !d.Complete() }},
 }
@@ -65,6 +68,10 @@ var named = []struct {
 		attic(d)
 		d.Dormer, d.Setback, d.DormerVerge, d.Walls = "shed", 1000, 150, map[string]string{"w-attic-1": "removed"}
 	}, "dormer closed", 249},
+	{"wing beside a house with a dormer flush with its front", func(d *Design) {
+		d.Depth, d.Storeys, d.WingWidth, d.WingDepth, d.Roof, d.Pitch = 10300, 2, 3250, 8480, "gable", 29
+		d.Attic, d.Knee, d.Setback, d.Dormer, d.DormerFrom, d.DormerTo = true, 710, 1500, "shed", 4660, 6990
+	}, "rooms empty", 250},
 	{"no wall between two roofs", func(d *Design) {
 		d.Storeys, d.WingWidth, d.WingDepth, d.Roof, d.Pitch, d.Overhang = 2, 3000, 5000, "hip", 40, 800
 		d.Attic, d.Knee, d.Walls = true, 400, map[string]string{"w-attic-3": "low"}
@@ -147,16 +154,41 @@ func TestInventedHouses(t *testing.T) {
 	if *write != "" {
 		save(t, Invent(*one), *write)
 	}
+	if *report != "" {
+		listed(t, from, count)
+		return
+	}
 	for i := range count {
 		seed := from + uint64(i)
 		t.Run(fmt.Sprint("seed ", seed), func(t *testing.T) {
 			t.Parallel()
 			d := Invent(seed)
-			for rule, lines := range unknown(t, d, findings(t, d)) {
+			left := unknown(t, d, findings(t, d))
+			for _, rule := range slices.Sorted(maps.Keys(left)) {
+				lines := left[rule]
 				t.Errorf("%s:\n  %s\nThe house: %s\nThe simplest one like it: %s\nOnce more: go test ./internal/houses -run InventedHouses -seed %d -v",
 					rule, strings.Join(lines[:min(len(lines), 5)], "\n  "), describe(d), describe(simpler(t, d, rule)), seed)
 			}
 		})
+	}
+}
+
+// listed is for comparing two versions of the program with the same houses.
+func listed(t *testing.T, from uint64, count int) {
+	lines := make([]string, count)
+	t.Run("all", func(t *testing.T) {
+		for i := range count {
+			t.Run(fmt.Sprint("seed ", from+uint64(i)), func(t *testing.T) {
+				t.Parallel()
+				found := findings(t, Invent(from+uint64(i)))
+				for _, rule := range slices.Sorted(maps.Keys(found)) {
+					lines[i] += fmt.Sprintf("%d, %s: %s\n", from+uint64(i), rule, found[rule][0])
+				}
+			})
+		}
+	})
+	if err := os.WriteFile(*report, []byte(strings.Join(lines, "")), 0o600); err != nil {
+		t.Fatal(err)
 	}
 }
 
