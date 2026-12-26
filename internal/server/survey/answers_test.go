@@ -250,3 +250,44 @@ func TestPreviewOfPanels(t *testing.T) {
 	holds(t, refusal(t, p, files, plan(`{"panels":{"roof":"e-roof","plane":"north","width":1134,"length":1762,"take_away":[[1,1]]}}`)), "once the field is there")
 	holds(t, refusal(t, p, files, plan(`{"sky":{"latitude":50},"remove":["e-x"]}`)), "in a call")
 }
+
+// A band is given as a whole, so what is left out of it goes; the answer says so. What stands next door keeps it.
+func TestWhatAChangeOfThePlanLeavesOut(t *testing.T) {
+	p := patient()
+	files := example(t, "detached-house")
+	change := func(args string) (map[string]any, *Result) {
+		t.Helper()
+		return asked(t, p, files, Tool{Name: ToolPlanning, Language: "en", Via: "ai", Args: []byte(args)})
+	}
+	answer, r := change(`{"device":{"type":"net:access_point","storey":"s-ground","x":3000,"y":3000,"height":2300,"power_is":"conducted","radio_source":"data sheet",
+		"bands":[{"band":"wlan_5","power":20,"gain":4}]}}`)
+	id := strings.TrimPrefix(pick(answer, "remarks.0").(string), "planned: ")
+	files = r.Files
+	answer, _ = change(`{"radio":{"device":"` + id + `","radio_source":"data sheet","bands":[{"band":"wlan_5","power":21}]}}`)
+	holds(t, fmt.Sprint(pick(answer, "remarks")), "net.wlan_5_gain (was 4)", "net.radio_power_is (was conducted)")
+	answer, _ = change(`{"radio":{"device":"` + id + `","radio_source":"data sheet","power_is":"conducted","bands":[{"band":"wlan_5","power":21,"gain":4}]}}`)
+	expect(t, answer, "remarks", nil)
+
+	files = example(t, "detached-house")
+	_, r = change(`{"shade":{"id":"e-next-door","height":9000}}`)
+	answer, _ = asked(t, p, r.Files, Tool{Name: ToolPlanned, Language: "en"})
+	expect(t, answer, "around.0.name", "Flats next door", "around.0.height", 9000)
+}
+
+// A new U-value may have the insulation in it that was named before, so that goes; the answer says so.
+func TestWhatANewUValueLeavesOut(t *testing.T) {
+	p := patient()
+	files := example(t, "detached-house")
+	write := func(args string) (map[string]any, *Result) {
+		t.Helper()
+		return asked(t, p, files, Tool{Name: ToolWriteHeat, Language: "en", Via: "ai", Args: []byte(args)})
+	}
+	_, r := write(`{"values":[{"objects":["w-living-out-1"],"u":1.2,"added_thickness":120,"added_conductivity":0.035}]}`)
+	files = r.Files
+	answer, _ := write(`{"values":[{"objects":["w-living-out-1"],"u":0.3}]}`)
+	holds(t, fmt.Sprint(pick(answer, "remarks")), "insulation of 120 mm that was put on later (w-living-out-1)")
+	answer, _ = write(`{"values":[{"objects":["w-living-out-1"],"remove":true}]}`)
+	if text := fmt.Sprint(pick(answer, "remarks")); strings.Contains(text, "left out") {
+		t.Error(text)
+	}
+}

@@ -675,6 +675,14 @@ func solarRequest(r *http.Request) (request planning.Request, message string, er
 		} else if x.Eaves != nil {
 			*x.Eaves = math.Round(*x.Eaves * 1000)
 		}
+		if id != "" { // the page shows all of it, so an empty field was emptied
+			for field, empty := range map[string]bool{"name": x.Name == "", "eaves": x.Eaves == nil, "away": !x.Away} {
+				if empty {
+					x.Clear = append(x.Clear, field)
+				}
+			}
+			slices.Sort(x.Clear)
+		}
 		request.Shade = x
 		return request, "solar.message_next", nil
 	case "lay":

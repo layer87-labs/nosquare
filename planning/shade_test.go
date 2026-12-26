@@ -1,6 +1,8 @@
 package planning_test
 
 import (
+	"cmp"
+	"encoding/json"
 	"math"
 	"slices"
 	"testing"
@@ -169,4 +171,57 @@ func TestWhatHasNoShapeIsNamedBesideTheResult(t *testing.T) {
 	if !slices.Equal(s.Uncounted, []string{"Barn"}) || len(s.Fields) != 1 {
 		t.Errorf("%+v", s)
 	}
+}
+
+// What a change does not name stays, and what is given empty goes. A change of the height alone took the name, and made a
+// flat roof of a pitched one.
+func TestChangeOneThingNextDoor(t *testing.T) {
+	t.Parallel()
+	files := house(t)
+	files, done := apply(t, files, planning.Request{Shade: &planning.Shade{Name: "Barn", Height: 9000, Eaves: ptr(5000), Away: true,
+		Beside: &planning.Beside{Side: "A", Start: 1000, Distance: 6000, Width: 8000, Depth: 5000}}})
+	house := done.Created[0]
+	files, done = apply(t, files, planning.Request{Shade: &planning.Shade{Name: "Lime", Height: 9000, Crown: 4000, Beside: &planning.Beside{Side: "A", Start: 1000, Distance: 6000}}})
+	tree := done.Created[0]
+	change := func(text string) building.Element {
+		t.Helper()
+		var r planning.Request
+		if err := json.Unmarshal([]byte(`{"shade":`+text+`}`), &r); err != nil {
+			t.Fatal(err)
+		}
+		again, err := json.Marshal(r) // as a tool passes it on
+		if err != nil {
+			t.Fatal(err)
+		}
+		r = planning.Request{}
+		if err := json.Unmarshal(again, &r); err != nil {
+			t.Fatal(err)
+		}
+		out, _ := apply(t, files, r)
+		b, _ := derive(t, out)
+		return *b.Element(r.Shade.ID)
+	}
+	b, _ := derive(t, files)
+	was, lime := b.Element(house), b.Element(tree)
+	name := func(x building.Element) string { return cmp.Or(value(&x), "none") }
+	if x := change(`{"id":"` + house + `","height":9500}`); name(x) != "Barn" || x.Shade.Height != 9500 || *x.Shade.Eaves != 5000 || x.Shade.Ridge != "second" || !slices.Equal(x.Shade.Outline, was.Shade.Outline) {
+		t.Errorf("only the height: %s %+v", name(x), x.Shade)
+	}
+	if x := change(`{"id":"` + house + `","name":"Shed"}`); name(x) != "Shed" || x.Shade.Height != 9000 || *x.Shade.Eaves != 5000 {
+		t.Errorf("only the name: %s %+v", name(x), x.Shade)
+	}
+	if x := change(`{"id":"` + house + `","beside":{"side":"A","start":1000,"distance":7000}}`); name(x) != "Barn" || slices.Equal(x.Shade.Outline, was.Shade.Outline) || x.Shade.Ridge != "second" ||
+		math.Hypot(x.Shade.Outline[0][0]-x.Shade.Outline[1][0], x.Shade.Outline[0][1]-x.Shade.Outline[1][1]) != 8000 {
+		t.Errorf("only the distance: %s %+v", name(x), x.Shade)
+	}
+	if x := change(`{"id":"` + house + `","name":"","eaves":null}`); name(x) != "none" || x.Shade.Eaves != nil || x.Shade.Ridge != "" {
+		t.Errorf("emptied: %s %+v", name(x), x.Shade)
+	}
+	if x := change(`{"id":"` + house + `","clear":["away"]}`); name(x) != "Barn" || x.Shade.Ridge != "first" {
+		t.Errorf("the ridge along the side: %s %+v", name(x), x.Shade)
+	}
+	if x := change(`{"id":"` + tree + `","height":11000}`); name(x) != "Lime" || x.Shade.Crown != 4000 || x.Shade.At == nil || *x.Shade.At != *lime.Shade.At {
+		t.Errorf("only the height of a tree: %s %+v", name(x), x.Shade)
+	}
+	refused(t, files, planning.Request{Shade: &planning.Shade{ID: house, Clear: []string{"height"}}})
 }

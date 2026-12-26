@@ -81,7 +81,7 @@ type Request struct {
 	Line     *Line     `json:"line,omitempty" jsonschema:"draw a planned line, or draw one again"`
 	Device   *Device   `json:"device,omitempty" jsonschema:"place a planned device"`
 	Panels   *Panels   `json:"panels,omitempty" jsonschema:"solar panels on a plane of a roof, new or changed"`
-	Shade    *Shade    `json:"shade,omitempty" jsonschema:"a building or a tree next door, only for the shade on the solar panels, new or replaced"`
+	Shade    *Shade    `json:"shade,omitempty" jsonschema:"a building or a tree next door, only for the shade on the solar panels, new or changed"`
 	Sky      *Sky      `json:"sky,omitempty" jsonschema:"latitude and north, without which nothing can be said about the sun"`
 	Radio    *Radio    `json:"radio,omitempty" jsonschema:"for the radio map: data of a device that is there, what walls take, or measured signals"`
 	Remove   []string  `json:"remove,omitempty" jsonschema:"planned lines, devices and fields of panels to drop, or shade that is no longer there"`

@@ -1195,6 +1195,7 @@
 "there is no planned line of this id": "eine geplante Leitung mit dieser Kennung gibt es nicht"
 "a line of this type belongs to one of: %s": "eine Leitung dieser Art gehört zu einem davon: %s"
 "only name, size and conduit can be emptied": "leeren lassen sich nur Name, Maß und Leerrohr"
+"only name, eaves and away can be emptied": "leeren lassen sich nur name, eaves und away"
 "no height can be recorded for this point; change it with edit_model": "für diesen Punkt lässt sich keine Höhe erfassen; ändern Sie ihn mit edit_model"
 "a place needs x and y, or a room, a wall of it and along": "eine Stelle braucht x und y, oder einen Raum, eine Wand davon und along"
 "a place in a room needs a height above the floor": "eine Stelle in einem Raum braucht eine Höhe über dem Boden"

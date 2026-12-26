@@ -21,6 +21,9 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Messages about an id that does not exist name up to ten that do, the most similar first. (#222)
 - AI clients: refusals have a heading that fits the mistake, no longer always "The files do not fit together". `read_model` shows place, height and room of a device. (#222)
 - AI clients: solar panels of which not a single one fits are refused with the reason, instead of being offered for storing. (#223)
+- AI clients: a change of a neighbouring building or tree keeps what it does not name. Before, a new height alone took its name away and made a flat roof of a pitched one. An empty value still removes the name, the eaves or the direction of the ridge.
+- AI clients: a band of a radio device is entered as a whole. The answer now says which figures go because they were left out, such as the gain of the antenna.
+- AI clients: a new U-value takes insulation away that was named with the old one, because it may be in the new value. The answer says so now. The same goes for the rafters of a planned measure.
 
 ## 0.14.1 — 2026-12-26
 

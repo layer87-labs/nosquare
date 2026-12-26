@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/i18n"
 	"github.com/layer87-labs/nosquare/planning"
+	"github.com/layer87-labs/nosquare/radio"
 )
 
 // The plan of a building: see package planning.
@@ -425,9 +427,16 @@ func (j *job) planning(ctx context.Context, now *state) (*Result, error) {
 	if asks && len(before.Geometry.Solar) > 0 {
 		fields = planning.List(now.b, now.result.Geometry, j.Input.Tool.Language).Panels
 	}
+	figures := figuresOf(now.result.Geometry, args.Radio)
 	after, err := j.replace(ctx, now, files)
 	if err != nil {
 		return nil, err
+	}
+	is := figuresOf(after.result.Geometry, args.Radio)
+	for _, key := range slices.Sorted(maps.Keys(figures)) {
+		if is[key] == nil {
+			c.Remarks = append(c.Remarks, fmt.Sprintf("no longer recorded, because it was left out: %s (was %v)", key, figures[key]))
+		}
 	}
 	losses := planning.Losses(now.b, before, after.result, done.Created, j.Input.Tool.Language)
 	if asks && len(losses) > 0 {
@@ -442,6 +451,29 @@ func (j *job) planning(ctx context.Context, now *state) (*Result, error) {
 		}
 	}
 	return j.changedTo(ctx, now, after, c)
+}
+
+// figuresOf are the radio figures of the device a change is about. A band is given as a whole: a figure left out of it is
+// not known any more.
+func figuresOf(g *geometry.Geometry, asked *planning.Radio) map[string]any {
+	figures := map[string]any{}
+	if asked == nil || asked.Device == "" {
+		return figures
+	}
+	keys := []string{radio.MeantKey}
+	for _, b := range radio.Bands() {
+		keys = append(keys, radio.PowerKey(b.ID), radio.GainKey(b.ID))
+	}
+	for _, s := range g.Systems {
+		for _, n := range s.Nodes {
+			for _, key := range keys {
+				if v := n.Props[key]; n.ID == asked.Device && v != nil {
+					figures[key] = v
+				}
+			}
+		}
+	}
+	return figures
 }
 
 // PanelsChange is what read_plan would say about a field of solar panels after a change.
