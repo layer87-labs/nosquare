@@ -21,7 +21,7 @@ var (
 	many   = flag.Int("houses", 24, "how many invented houses to look at")
 	first  = flag.Uint64("first", 0, "number of the first one")
 	one    = flag.Uint64("seed", 0, "look only at the invented house with this number")
-	report = flag.String("findings", "", "write one line for each rule and house where it does not hold into this new file, also what is known, and do not fail")
+	report = flag.String("findings", "", "write every finding into this new file, also what is known, and do not fail")
 	write  = flag.String("write", "", "write the files of that house into this new directory")
 )
 
@@ -190,7 +190,9 @@ func listed(t *testing.T, from uint64, count int) {
 				t.Parallel()
 				found := findings(t, Invent(from+uint64(i)))
 				for _, rule := range slices.Sorted(maps.Keys(found)) {
-					lines[i] += fmt.Sprintf("%d, %s: %s\n", from+uint64(i), rule, found[rule][0])
+					for _, line := range found[rule] {
+						lines[i] += fmt.Sprintf("%d, %s: %s\n", from+uint64(i), rule, line)
+					}
 				}
 			})
 		}
