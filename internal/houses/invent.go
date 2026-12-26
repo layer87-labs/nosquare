@@ -275,7 +275,10 @@ func (l *level) wall(inside, beyond object) (id string) {
 		w["top"] = "height"
 		height := l.Height - 400
 		if l.attic {
-			height = l.Knee + int(float64(l.Setback)*l.tan()) - 100
+			height = l.Knee - 100
+			if l.Roof != "hip" { // its left and right walls stand at the edge of the roof
+				height += int(float64(l.Setback) * l.tan())
+			}
 		}
 		l.dimension(id, "height", max(height, 100))
 	default:

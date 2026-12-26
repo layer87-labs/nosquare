@@ -37,7 +37,7 @@ var known = []struct {
 	{226, "windows free", regexp.MustCompile(`^piece .* e-dormer`), func(d Design) bool { return d.DormerOverhang > 0 }},
 	{243, "rooms empty", regexp.MustCompile(`^piece .* e-dormer`), func(d Design) bool { return d.Dormer == "gable" }},
 	{243, "windows free", regexp.MustCompile(`^piece .* e-dormer`), func(d Design) bool { return d.Dormer == "gable" }},
-	{248, "nothing twice", regexp.MustCompile(`^wall \S+ and (wall|roof e-wing)`), func(d Design) bool { return d.Dormer != "" || d.WingWidth != 0 }},
+	{248, "nothing twice", regexp.MustCompile(`^wall \S+ and (wall|roof e-wing)|^ceiling`), func(d Design) bool { return d.Dormer != "" || d.WingWidth != 0 }},
 	{248, "windows free", regexp.MustCompile(`^wall .* op-attic`), func(d Design) bool { return d.DormerSetback > 0 }},
 	{249, "dormer closed", regexp.MustCompile(``), func(d Design) bool { return !d.Complete() }},
 }

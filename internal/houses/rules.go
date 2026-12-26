@@ -331,7 +331,7 @@ func RoomsEmpty(_ Design, g *geometry.Geometry) (result []string) {
 
 // NothingTwice looks for two solids in the same place. Some are meant to be: a roof is not cut out below its dormer, a
 // slab reaches over the inner walls of the storey below, and pieces below the edge of a roof reach into the one below and
-// into each other at a corner.
+// into each other at a corner. A ceiling has one part over each place too.
 func NothingTwice(d Design, g *geometry.Geometry) (result []string) {
 	const step = 80.0
 	all := bodies(g, kinds{walls: true, cheeks: true, roofs: d.Dormer == ""})
@@ -356,6 +356,27 @@ func NothingTwice(d Design, g *geometry.Geometry) (result []string) {
 			if litres > 2 {
 				result = append(result, fmt.Sprintf("%s and %s share %.0f litres near x %.0f, y %.0f, z %.0f", a.id, b.id, litres, where[0], where[1], where[2]))
 			}
+		}
+	}
+	for _, r := range spaces(g) {
+		low, high := r.Polygon.Bounds()
+		twice := 0
+		var where plane.P2
+		for y := low[1] + step/3; y < high[1]; y += step {
+			for x := low[0] + step/4; x < high[0]; x += step {
+				parts := 0
+				for _, b := range r.ceiling {
+					if _, ok := b.at(plane.P2{x, y}); ok {
+						parts++
+					}
+				}
+				if parts > 1 {
+					twice, where = twice+1, plane.P2{x, y}
+				}
+			}
+		}
+		if area := float64(twice) * step * step / 1e6; area > 0.2 {
+			result = append(result, fmt.Sprintf("ceiling of %s has two parts one above the other, %.1f m² near x %.0f, y %.0f", r.ID, area, where[0], where[1]))
 		}
 	}
 	return result
