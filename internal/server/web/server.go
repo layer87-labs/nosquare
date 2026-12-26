@@ -50,6 +50,7 @@ type Server struct {
 	handler   http.Handler
 	limiter   *limiter
 	tools     *limiter // AI clients by network
+	views     *limiter // pictures of buildings for AI clients, by account
 	mcpServer http.Handler
 	schemas   *mcp.SchemaCache
 	inputs    map[inputKey]*jsonschema.Schema
@@ -102,6 +103,7 @@ type info struct {
 func New(s Server) *Server {
 	s.limiter = newLimiter(s.Config.Limits.RequestsPerMinute)
 	s.tools = newLimiter(10 * s.Config.Limits.RequestsPerMinute)
+	s.views = newLimiterOf(picturesPerMinute, 5) // the house, its storeys and a room in one go
 	s.schemas, s.inputs = mcp.NewSchemaCache(), inputSchemas()
 	if s.Tracer == nil {
 		s.Tracer = obs.Silent()

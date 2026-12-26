@@ -6,6 +6,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ### Features
 
+- AI clients: "show me the house" works in the chat. You get a picture of the house, a storey or a room, from a side, a corner or from above, with or without the plan, in the colours of the 3D view. The words beside it say what is planned, what is only estimated and what is missing in it. It is a view and no basis for dimensions. (#229)
 - AI clients: a heat pump, its pipes, the panels on the roof and the house next door are one change with one preview and one version, no longer one for each. If one step has a mistake, the answer names it and nothing is stored. (#229)
 - AI clients: a new piece of furniture can be entered as planned in one step. What is only planned counts as wanted, not as measured. (#229)
 - AI clients: "go back to yesterday's version" works in the chat. You first see what would change, then the earlier state is stored as a new version. Nothing is lost, and you can go forward again. (#229)

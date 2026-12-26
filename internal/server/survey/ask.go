@@ -24,7 +24,7 @@ import (
 
 // shared are the tools that only look at the state of a building, so one state serves many of them. Whoever adds one adds
 // a case to TestSharedToolsLeaveTheState.
-var shared = []string{ToolStatus, ToolCheck, ToolNext, ToolRead, ToolQuantities, ToolTodo, ToolBoards, ToolDig, ToolLines, ToolPlanned, ToolHeat, ToolRadio}
+var shared = []string{ToolStatus, ToolCheck, ToolNext, ToolRead, ToolQuantities, ToolTodo, ToolBoards, ToolDig, ToolLines, ToolPlanned, ToolHeat, ToolRadio, ToolShow}
 
 // one answer of a tool that only reads, see fits, with room for problems and the format
 const maxReply = maxDocument + 2*maxPicture + maxAnswer + (1 << 20)

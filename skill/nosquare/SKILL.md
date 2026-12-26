@@ -51,6 +51,7 @@ A number you cannot read for sure is a question to the person, never a guess.
 | 5 Check | `nosquare obs import` reports what does not fit; then `nosquare derive` and `nosquare check` (exit code 1: held values or contradictions) | [findings.md](findings.md) |
 | 6 Again | `nosquare plan --missing-only` (re-measure requests are on page 1) | [findings.md](findings.md) |
 
+With an AI client and no viewer at hand: `show_building` draws the house, a storey or a room. Show the picture together with what `not_drawn`, `estimated` and `remarks` say, and take no dimension from it.
 Trying where furniture could stand: [arranging.md](arranging.md).
 Blocked corners, furniture, a chimney that is on no plan, stairs in the way: [obstacles.md](obstacles.md).
 No line laser, sloped floors, ceilings with beams or open joists: [heights.md](heights.md).

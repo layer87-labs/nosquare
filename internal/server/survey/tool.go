@@ -75,6 +75,7 @@ const (
 	ToolHeatPage  = "heat_page" // the same, with all a page needs
 	ToolWriteHeat = "heat_write"
 	ToolArrange   = "arrange" // tries furniture and stores nothing, see arrange.go
+	ToolShow      = "show"    // a picture of the building, see show.go
 )
 
 // Tool is one question or change.
@@ -162,6 +163,8 @@ func (j *job) use(ctx context.Context, now *state) (*Result, error) {
 		return j.next(ctx, now)
 	case ToolRead:
 		return j.read(ctx, now)
+	case ToolShow:
+		return j.show(ctx, now)
 	case ToolArrange:
 		return j.tryArrangement(ctx, now)
 	case ToolAdd:

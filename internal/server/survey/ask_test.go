@@ -35,6 +35,7 @@ var cases = map[string][]string{
 	ToolHeat: {`{}`, `{"typical":"wall"}`, `{"try":[{"kind":"windows","objects":["window/A"],"u":0.9},{"kind":"outside_wall","objects":["wall/A/outside"],"thickness":140,"conductivity":0.035}]}`,
 		`{"try":[{"kind":"floor_on_top","objects":["r-living/floor"],"thickness":40,"conductivity":0.04},{"kind":"ceiling_below","objects":["r-kitchen/ceiling"],"thickness":60,"conductivity":0.04}]}`,
 		`{"try":[{"kind":"top_ceiling","objects":["r-kitchen/ceiling"],"thickness":160,"conductivity":0.04,"rafter_share":0.1,"rafter_conductivity":0.13},{"kind":"cellar_ceiling","objects":["r-living/floor"],"thickness":60,"conductivity":0.04}]}`},
+	ToolShow:  {`{}`, `{"storey":"s-ground","planned":"without"}`, `{"room":"r-living","from":"above"}`, `{"room":"nothing"}`},
 	ToolRadio: {`{}`, `{"storey":"s-ground","band":"wlan_24","at":[2000,2000],"try":[{"storey":"s-ground","x":2000,"y":2000,"height":1000,"bands":[{"band":"wlan_24","power_dbm":20,"gain_dbi":2}],"power_is":"radiated","radio_source":"data sheet"}]}`},
 }
 

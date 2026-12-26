@@ -193,6 +193,7 @@ func (m *client) server() *mcp.Server {
 	tool(m, server, "todo_list", "To-do list", "What people wrote down about the building to be cleared: questions, contradictions, jobs and defects, with place, person, due date and answer. now is the state that counts; an entry made of a finding of check follows the measurements. dropped_but_still_reported are findings that somebody has set aside and the check still reports.", reads, m.todoList)
 	tool(m, server, "sheet_link", "Link to a measuring sheet", "Makes a measuring sheet as a PDF to print or to fill in, for what is still missing or for everything, and returns its address for the person. It needs a sign-in and membership. The building stays as it is. The server keeps which fields the sheet has, so that its values can be entered later, for the last 20 sheets of a person in a building; a new one takes the place of the oldest.", keeps, m.sheetLink)
 	tool(m, server, "drawing_link", "Link to a drawing", "Draws floor plans, a section, elevations or the walls of a room (with the lines found in them) to scale as a PDF and returns its address for the person. It needs a sign-in and membership.", reads, m.drawingLink)
+	toolWithPictures(m, server, "show_building", "Show the building", "A picture of the house, a storey or a room from the 3D model, to look at together with the person: from a side, from a corner or from above, with or without what is planned. The words beside it say what is planned, what is only estimated and what is not in the picture. It is a view and no basis for dimensions; read_model has those.", reads, m.showBuilding)
 	toolWithPictures(m, server, "try_arrangement", "Try furniture in a room", "Shows how a room looks with its furniture somewhere else, as a picture in 3D and a plan, and stores nothing: for wishes such as the bed on the left and the wardrobe on the right. Without pieces it returns the corners, doors, windows, sockets, radiators and pieces of the room with their places. With pieces it moves them, adds new ones (template and sizes) or leaves some out. Left and right are as in the plan, in both pictures, not as seen from the door. facts are measured, such as what overlaps, what keeps a door from opening or how wide a way is; unknown says what could not be looked at, notes what is not as asked. A size with ~ counts as an estimate.", reads, questionWithPictures[arrangeArgs](m, survey.ToolArrange, false))
 	tool(m, server, "check_plan", "Check a floor plan", "Reads the sheet of a floor plan without a building and stores nothing: the same sheet as for enter_plan, and the same answer as in an empty building, with the rooms and openings with sizes and places and with findings such as a chain that does not add up to its total. A sheet that cannot be read is refused with a list of what is wrong in it. The format is in read_model part=guide id=drawings. enter_plan stores a plan.", reads, m.checkPlan)
 	if !m.canWrite {
@@ -331,7 +332,7 @@ type inputKey struct {
 func inputSchemas() map[inputKey]*jsonschema.Schema {
 	all := map[inputKey]*jsonschema.Schema{}
 	for _, of := range []reflect.Type{reflect.TypeFor[noArgs](), reflect.TypeFor[target](), reflect.TypeFor[checkArgs](), reflect.TypeFor[nextArgs](),
-		reflect.TypeFor[readArgs](), reflect.TypeFor[addArgs](), reflect.TypeFor[importArgs](), reflect.TypeFor[planArgs](), reflect.TypeFor[survey.CheckPlanArgs](), reflect.TypeFor[sheetArgs](), reflect.TypeFor[drawingArgs](), reflect.TypeFor[quantityArgs](), reflect.TypeFor[todoArgs](), reflect.TypeFor[boardArgs](), reflect.TypeFor[boardWriteArgs](), reflect.TypeFor[linesArgs](), reflect.TypeFor[digArgs](), reflect.TypeFor[foundArgs](), reflect.TypeFor[entryArgs](), reflect.TypeFor[changePlanArgs](), reflect.TypeFor[radioArgs](), reflect.TypeFor[heatArgs](), reflect.TypeFor[writeHeatArgs](), reflect.TypeFor[survey.CreateArgs](), reflect.TypeFor[editArgs](), reflect.TypeFor[arrangeArgs](), reflect.TypeFor[restoreArgs]()} {
+		reflect.TypeFor[readArgs](), reflect.TypeFor[addArgs](), reflect.TypeFor[importArgs](), reflect.TypeFor[planArgs](), reflect.TypeFor[survey.CheckPlanArgs](), reflect.TypeFor[sheetArgs](), reflect.TypeFor[drawingArgs](), reflect.TypeFor[quantityArgs](), reflect.TypeFor[todoArgs](), reflect.TypeFor[boardArgs](), reflect.TypeFor[boardWriteArgs](), reflect.TypeFor[linesArgs](), reflect.TypeFor[digArgs](), reflect.TypeFor[foundArgs](), reflect.TypeFor[entryArgs](), reflect.TypeFor[changePlanArgs](), reflect.TypeFor[radioArgs](), reflect.TypeFor[heatArgs](), reflect.TypeFor[writeHeatArgs](), reflect.TypeFor[survey.CreateArgs](), reflect.TypeFor[editArgs](), reflect.TypeFor[arrangeArgs](), reflect.TypeFor[showArgs](), reflect.TypeFor[restoreArgs]()} {
 		for _, fixed := range []bool{false, true} {
 			schema, err := jsonschema.ForType(of, &jsonschema.ForOptions{})
 			if err != nil {
@@ -633,6 +634,26 @@ func nextTool(m *client) func(nextArgs) (answerOf, error) {
 type arrangeArgs struct {
 	target
 	survey.ArrangeArgs
+}
+
+type showArgs struct {
+	target
+	survey.ShowArgs
+}
+
+// picturesPerMinute is for one account: a picture takes a process of its own for some seconds, and nobody looks at more.
+const picturesPerMinute = 10
+
+// showBuilding draws the head version.
+func (m *client) showBuilding(in showArgs) (answerOf, [][]byte, error) {
+	if !m.s.views.allow(m.c.person.ID, time.Now()) {
+		return answerOf{}, nil, failed("E_RATE", "%d pictures a minute are possible for one account. The next one can be made in a few seconds.", picturesPerMinute)
+	}
+	a, pictures, err := questionWithPictures[showArgs](m, survey.ToolShow, false)(in)
+	if err == nil {
+		a.Remark = fmt.Sprintf("The picture shows version %d. It is a view and no basis for dimensions.", a.Version.Number)
+	}
+	return a, pictures, err
 }
 
 // readArgs do not need a building: the guide and the formats are read before there is one.

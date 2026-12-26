@@ -36,7 +36,8 @@ flowchart LR
 | `object` | templates of free objects: library, arithmetic, solids |
 | `furniture`, `property` | put objects into rooms; record, dictate and list properties, CSV |
 | `arrange` | the furniture of one room: places in a frame of the room, what is in the way of what, pictures of it |
-| `internal/picture` | a small renderer without a browser: solids in 3D, lines, areas and text as PNG |
+| `internal/picture` | a small renderer without a browser: solids in 3D, lines, areas and text as PNG; large pictures are drawn in strips |
+| `internal/show` | a picture of a building, a storey or a room, with words about what is in it and what is not; colours as in the viewer |
 | `network`, `check` | valves and ways; findings, progress, next step |
 | `viewer` | the built 3D viewer: `http.Handler` and single HTML file |
 | `survey` | what can be measured, sheets, import, dictation, fixtures |
