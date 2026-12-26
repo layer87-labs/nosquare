@@ -164,6 +164,15 @@ export interface Slab extends Status {
   room: string;
   solids: Solid[];
 }
+export interface Eaves {
+  /** From this corner of the ring to the next one. */
+  side: number;
+  cut: 'square' | 'plumb' | 'level';
+  assumed: boolean;
+  depth: number;
+  /** The cut goes less far than it should: a wall stands there. */
+  stops?: boolean;
+}
 export interface Roof extends Status {
   id: string;
   name: string | null;
@@ -186,6 +195,8 @@ export interface Roof extends Status {
     layers?: Layer[];
     total?: Quantity;
     total_source?: string;
+    /** Since 1.10: how the lower edges are cut. The underside ends further in than the ring, except where it is plumb. */
+    eaves?: Eaves[];
   }[];
   /** Since 1.8: nobody knows the fall of this flat roof, so it is level here. */
   fall_unknown?: boolean;
