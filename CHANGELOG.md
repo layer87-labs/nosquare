@@ -8,6 +8,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 - A window in an outer wall no longer disappears behind a thin sheet when its outer edges were measured a few millimetres in front of the wall. (#226)
 - A dormer whose roof hangs over in front keeps its window visible. The front wall closes the gap below the roof, and no second wall stands at the edge of the roof any more; the sides are closed from the front wall on. The same holds for any roof that hangs over a lower one, and the shade on solar panels beside it follows. Where no wall is recorded, the gap stays closed at the edge. A dormer door that reaches down to the lower roof is no longer walled up below its head. (#226)
+- A downpipe goes straight down until it is below the edge of the roof and only then turns to the wall. Before, it could run through a thick roof. (#227)
 
 ## 0.14.1 — 2026-12-26
 

@@ -15,7 +15,7 @@ const (
 
 	usualGutter   = 150.0 // mm, width of a gutter without a size
 	usualRainPipe = 100.0 // mm, diameter of a downpipe without a size
-	belowOutlet   = 150.0 // mm that a downpipe falls straight below the gutter before it turns to the wall
+	belowOutlet   = 150.0 // mm that a downpipe at least falls straight below the gutter before it turns to the wall
 )
 
 // Catchment is the part of a roof that drains into a gutter.
@@ -219,14 +219,48 @@ func (w *work) fall(g *building.Segment, from, to Point3) *Fall {
 	return &Fall{Value: r1(from[2] - to[2]), Sigma: r1(math.Sqrt(variance))}
 }
 
-// downpipe is the way of a rain pipe from the gutter: straight down, over to the wall at half a right angle, down.
-func downpipe(from, to Point3) []Point3 {
+// downpipe is the way of a rain pipe from the gutter: straight down past the edge of the roof, over to the wall at half a
+// right angle below the overhang, down.
+func (w *work) downpipe(outlet string, width float64, from, to Point3) []Point3 {
 	over := plane.Dist(from.Plan(), to.Plan())
-	if over < 20 || from[2]-to[2] < belowOutlet+over+100 {
+	fits := func(drop float64) bool { return over >= 20 && from[2]-to[2] >= drop+over+100 }
+	drop := belowOutlet
+	if low, ok := w.lowestAbove(outlet, from.Plan(), to.Plan()); ok {
+		if past := from[2] - low + width/2; fits(past) { // else there is no room below the roof
+			drop = max(drop, past)
+		}
+	}
+	if !fits(drop) {
 		return nil
 	}
-	high := from[2] - belowOutlet
+	high := from[2] - drop
 	return []Point3{from.Plan().At(high).Round(), to.Plan().At(high - over).Round()}
+}
+
+// lowestAbove is the lowest place of the underside of a roof above a line in the plan, where something hangs at an edge of
+// that roof. False when the line does not run below the roof.
+func (w *work) lowestAbove(port string, from, to Point2) (low float64, ok bool) {
+	roof, at := w.eavesOf(port)
+	if roof == nil {
+		return 0, false
+	}
+	x := planeAt(roof, at.Host.Edge)
+	for _, r := range w.out.Roofs {
+		for _, p := range r.Planes {
+			if r.ID != roof.ID || x == nil || p.ID != x.ID {
+				continue
+			}
+			under := plane.Fit(p.Underside)
+			inside, _ := plane.Line{from, to}.Split([]plane.Area{{plane.PlanRing(p.Underside)}})
+			low = math.Inf(1)
+			for _, l := range inside {
+				for _, q := range l {
+					low, ok = min(low, under.Z(q)), true
+				}
+			}
+		}
+	}
+	return low, ok
 }
 
 // Bends counts the corners of a line.
