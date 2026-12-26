@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { type Geometry, parseGeometry, type Status } from '../src/contract.ts';
 import { Model } from '../src/model.ts';
+import type { Part, Style } from '../src/scene/batch.ts';
 import { buildParts } from '../src/scene/parts.ts';
+import { makeStyler } from '../src/scene/styles.ts';
+import { initialState, type ViewState } from '../src/state.ts';
 
 const load = (id: string, change: (g: Geometry) => void) => {
   const g = parseGeometry(JSON.parse(readFileSync(new URL(`../../examples/${id}/derived/geometry.json`, import.meta.url), 'utf8')));
@@ -64,5 +67,27 @@ describe('furniture', () => {
     const of = (id: string) => new Set(parts.filter((p) => p.entity.id === id).map((p) => p.dashed));
     expect(of('e-own')).toEqual(new Set([false]));
     expect(of('e-beside')).toEqual(new Set([true]));
+  });
+
+  it('looks the same planned and existing in every view, and nothing else does', () => {
+    const drawn = (state: Status['state']) => {
+      const model = load('detached-house', all({ state }));
+      const parts = buildParts(model).map((p) => ({ solids: [], ...p, state: p.state ?? p.entity.status.state, eCount: p.edges?.length ?? 0 }) as unknown as Part);
+      return (patch: Partial<ViewState>, group: (g: string) => boolean): Style[] => {
+        const style = makeStyler({ state: { ...initialState(), states: ['existing', 'planned'], ...patch }, model, theme: 'light', level: null, traced: new Set(), hover: null, cutaway: new Set(), hidden: new Set(), lit: new Set(), overrides: new Map() });
+        return parts.filter((p) => p.role !== 'glass' && ['element', 'node'].includes(p.entity.kind) && p.entity.id !== patch.sel && group(model.groupOf(p.entity))).map(style);
+      };
+    };
+    const [planned, existing] = [drawn('planned'), drawn('existing')];
+    const furniture = (g: string) => g === 'furniture';
+    for (const patch of [{}, { mode: 'xray' }, { mode: 'wire' }, { room: 'r-living' }, { sel: 'e-sofa-1' }, { color: 'provenance' }] as Partial<ViewState>[]) {
+      expect(planned(patch, furniture), JSON.stringify(patch)).toEqual(existing(patch, furniture));
+    }
+    const alphas = (styles: Style[]) => new Set(styles.filter((s) => s.visible).map((s) => s.alpha));
+    expect(alphas(planned({}, furniture))).toEqual(new Set([1]));
+    expect(Math.max(...alphas(planned({}, (g) => !furniture(g))))).toBeLessThan(0.5);
+    expect(Math.max(...alphas(drawn('removed')({ states: ['existing', 'removed'] }, furniture)))).toBeLessThan(0.5);
+    // the switch for the plan still hides it
+    expect(planned({ states: ['existing'] }, furniture).some((s) => s.visible)).toBe(false);
   });
 });

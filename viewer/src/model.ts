@@ -166,7 +166,7 @@ export class Model {
     return this.geo.types[e.type]?.group ?? 'other';
   }
 
-  /** Furniture need not be measured: the size somebody told is enough, so it never looks as if something were missing. */
+  /** Furniture need not be measured: the size somebody told is enough, so it never looks unfinished, also not when it is planned. */
   isFurniture(e: Entity): boolean {
     return this.groupOf(e) === 'furniture';
   }
