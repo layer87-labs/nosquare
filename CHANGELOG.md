@@ -11,6 +11,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - 3D view: the ground floor with its garden. "With plot" now keeps that storey and shows terrace, steps, paths, plants and what else stands around the house. Links remember it (`garden=1`). (#230)
 - 3D view: the ceiling of a storey or a room seen from above, its beams alone or all of it with the slab above, in the colour of the recorded material and grey as long as nobody has recorded it (`ceiling=beams`, `ceiling=whole`). (#230)
 - 3D view: houses next door can be switched off, faint or solid (`around=…`). They are off at the start; with planned solar panels they show faintly as before. (#230)
+- 3D view: solar panels look like panels: dark glass in a frame, a little off the roof with a shadow on it, and cells when you come near. Planned ones are drawn solid too, and their card says that they are planned. The distance from the roof is only drawn; the card says that nobody has entered it, and area, power and shade do not change. (#240)
 
 ### Fixes
 

@@ -188,6 +188,39 @@ function curtainLines([a, b, c, d]: P3[], kind: string): [P3, P3][] {
   return lines;
 }
 
+/**
+ * How far solar panels are drawn off the covering, mm. Nobody enters it and it is a picture only: the card says so, and
+ * area, yield and shade come from where the panel was laid.
+ */
+export const PANEL_GAP = 90;
+/** Width of a frame, and about the size of a cell, mm. */
+const [FRAME, CELL] = [32, 182];
+
+/** A panel as it is drawn: off the roof, with a frame around its glass. */
+function pushPanel(panel: Solid, frame: Mesh, glass: Mesh, cells: number[]): Solid {
+  const n = unit(ringNormal(panel.top));
+  // straight up, so that it stays in its place seen from above; away from the wall where it is as good as upright
+  const off: P3 = n[2] > 0.3 ? [0, 0, PANEL_GAP / n[2]] : scale(n, PANEL_GAP);
+  const [bottom, top] = [panel.bottom, panel.top].map((r) => r.map((p) => add(p, off)));
+  const drawn: Solid = { ...panel, bottom, top };
+  pushPrism(frame, drawn, { noTop: true });
+  const [a, b, , d] = top;
+  const [along, up] = [sub(b, a), sub(d, a)];
+  const [wide, high] = [Math.hypot(...along), Math.hypot(...up)];
+  const [u, v] = [Math.min(FRAME / wide, 0.2), Math.min(FRAME / high, 0.2)];
+  const at = (s: number, t: number): P3 => add(a, add(scale(along, s), scale(up, t)));
+  const inner = [at(u, v), at(1 - u, v), at(1 - u, 1 - v), at(u, 1 - v)];
+  top.forEach((p, i) => pushRing(frame, [p, top[(i + 1) % 4], inner[(i + 1) % 4], inner[i]]));
+  const from = glass.position.length;
+  pushRing(glass, inner);
+  const count = [wide, high].map((l) => Math.max(1, Math.round((l - 2 * FRAME) / CELL)));
+  for (let i = from; i < glass.position.length; i += 3) {
+    const p = sub([glass.position[i], glass.position[i + 1], glass.position[i + 2]], inner[0]);
+    cells.push(Math.round(dot(p, unit(along)) / (wide * (1 - 2 * u))) * count[0], Math.round(dot(p, unit(up)) / (high * (1 - 2 * v))) * count[1]);
+  }
+  return drawn;
+}
+
 /** Two thin strips from corner to corner on the upper side of a panel. */
 export function crossOn(panel: Solid): Solid[] {
   const [wide, high] = [70, 12]; // mm
@@ -217,7 +250,7 @@ export function buildParts(model: Model): PartInput[] {
   const { geo } = model;
   const parts: PartInput[] = [];
   const level = (id: string | null) => (id === null ? 0 : (model.order.get(id) ?? 0));
-  const dashedOf = (e: Entity) => e.status.state === 'removed' || (!model.isFurniture(e) && (!e.status.determined || e.status.state === 'planned'));
+  const dashedOf = (e: Entity) => e.status.state === 'removed' || (!model.isFurniture(e) && (!e.status.determined || (e.status.state === 'planned' && e.kind !== 'solar')));
   const entity = (id: string) => model.entities.get(id)!;
   const covered = new Covered(geo);
 
@@ -442,22 +475,25 @@ export function buildParts(model: Model): PartInput[] {
 
   for (const f of geo.solar ?? []) {
     const e = entity(f.id);
-    if (f.state === 'planned') { // one by one, so that those in the shade can be told apart
-      const common = { entity: e, role: 'element' as const, levels: [level(e.storey)] };
-      for (const p of f.panels) {
-        const mesh = emptyMesh();
-        pushPrism(mesh, p.solid);
+    const common = { entity: e, role: 'element' as const, levels: [level(e.storey)] };
+    const [frame, glass]: [Mesh, Mesh] = [emptyMesh(), emptyMesh()];
+    const cells: number[] = [];
+    const single = f.state === 'planned'; // one by one, so that those in the shade can be told apart
+    const drawn = f.panels.map((p) => {
+      const [own, place] = single ? [emptyMesh(), [] as number[]] : [glass, cells];
+      const solid = pushPanel(p.solid, frame, own, place);
+      if (single) {
         const panel = `${p.row},${p.column}`;
-        parts.push({ ...common, color: 'solar', mesh, edges: ringEdges(p.solid.top), solids: [p.solid], dashed: dashedOf(e), panel });
+        parts.push({ ...common, color: 'solar', mesh: own, cells: place, solids: [solid], panel });
         const cross = emptyMesh();
-        for (const s of crossOn(p.solid)) pushPrism(cross, s);
+        const out = ringNormal(solid.top);
+        for (const s of crossOn(solid)) pushRing(cross, s.top, 1, dot(ringNormal(s.top), out) < 0); // too thin for sides
         parts.push({ ...common, color: 'solar', mesh: cross, solids: [], panel, cross: true });
       }
-      continue;
-    }
-    const mesh = emptyMesh();
-    for (const p of f.panels) pushPrism(mesh, p.solid);
-    parts.push({ entity: e, role: 'element', color: 'solar', mesh, edges: f.panels.flatMap((p) => ringEdges(p.solid.top)), levels: [level(e.storey)], solids: f.panels.map((p) => p.solid), dashed: dashedOf(e) });
+      return solid;
+    });
+    if (!single) parts.push({ ...common, color: 'solar', mesh: glass, cells, solids: drawn });
+    parts.push({ ...common, color: 'solar_frame', mesh: frame, edges: drawn.flatMap((s) => ringEdges(s.top)), dashed: dashedOf(e) });
   }
 
   for (const s of geo.stairs) solidsPart(entity(s.id), 'stair', 'stair', s.solids, [level(s.from)]);

@@ -80,6 +80,8 @@ export interface PartInput {
   cross?: boolean;
   outside?: boolean;
   dashed?: boolean;
+  /** Place in a pattern of cells, two numbers per vertex: a fine line is drawn at every whole one when near enough. */
+  cells?: number[];
 }
 
 /**
@@ -115,6 +117,7 @@ export class Batch {
     const linePosition = new Float32Array(e * 3);
     const lineLevel = new Float32Array(e);
     const outside = new Uint8Array(v);
+    const cell = new Uint8Array(v * 2);
     const lineOutside = new Uint8Array(e);
     const dash = new Float32Array(e);
     let vAt = 0;
@@ -141,6 +144,7 @@ export class Batch {
         level[vAt] = vertexLevels ? vertexLevels[i] : levels[0];
         shade[vAt] = mesh.shade[i];
         outside[vAt] = Number(part.outside);
+        if (input.cells) cell.set([input.cells[i * 2], input.cells[i * 2 + 1]], vAt * 2);
       }
       for (const [a, b] of edges) {
         const run = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 1000;
@@ -164,6 +168,7 @@ export class Batch {
     this.faces.setAttribute('normal', new BufferAttribute(normal, 4, true));
     this.faces.setAttribute('level', new BufferAttribute(level, 1));
     this.faces.setAttribute('outside', new BufferAttribute(outside, 1));
+    this.faces.setAttribute('cell', new BufferAttribute(cell, 2));
     this.faces.setAttribute('color', new BufferAttribute(this.color, 4, true).setUsage(DynamicDrawUsage));
     this.edges.setAttribute('position', new BufferAttribute(linePosition, 3));
     this.edges.setAttribute('level', new BufferAttribute(lineLevel, 1));

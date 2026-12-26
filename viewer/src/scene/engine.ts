@@ -203,7 +203,7 @@ export class Engine {
   // Materials --------------------------------------------------------------------------------------------------------
 
   /** Lets a material pull storeys apart in the vertex shader. */
-  private patch<T extends Material>(material: T, dashed = false): T {
+  private patch<T extends Material>(material: T, dashed = false, cells = false): T {
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uExplode = this.explode;
       shader.vertexShader = shader.vertexShader
@@ -225,12 +225,27 @@ export class Engine {
           .replace('#include <common>', '#include <common>\nvarying float vDash;')
           .replace('//clipped', '//clipped\nif (vDash >= 0.0 && fract(vDash * 6.0) > 0.55) discard;');
       }
+      if (cells) {
+        // Cells of solar panels: fine lines that fade out before they are too close together to be told apart.
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nattribute vec2 cell;\nvarying vec2 vCell;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCell = cell;');
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying vec2 vCell;')
+          .replace('#include <color_fragment>', `#include <color_fragment>
+            vec2 cellStep = max(fwidth(vCell), vec2(1e-5));
+            if (vCell.x > 0.0) {
+              vec2 cellLine = 1.0 - smoothstep(0.4, 1.2, abs(fract(vCell - 0.5) - 0.5) / cellStep);
+              float cellNear = 1.0 - smoothstep(0.06, 0.2, max(cellStep.x, cellStep.y));
+              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), 0.045 * cellNear * max(cellLine.x, cellLine.y));
+            }`);
+      }
     };
-    material.customProgramCacheKey = () => `nosquare-${dashed}`;
+    material.customProgramCacheKey = () => `nosquare-${dashed}-${cells}`;
     return material;
   }
   private faceMaterial(options: ConstructorParameters<typeof MeshLambertMaterial>[0]) {
-    const m = this.patch(new MeshLambertMaterial({ vertexColors: true, ...options }));
+    const m = this.patch(new MeshLambertMaterial({ vertexColors: true, ...options }), false, true);
     this.faceMaterials.push(m);
     return m;
   }

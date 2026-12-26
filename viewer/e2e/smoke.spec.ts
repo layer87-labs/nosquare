@@ -1013,3 +1013,35 @@ test('the mouse over a wall adds no cut surface to the wireframe of a storey', a
   });
   expect(surfaces[1]).toBe(surfaces[0]);
 });
+
+test('solar panels: dark glass in a frame, crosses on those in the shade, and a card that says what is only drawn', async ({ page }) => {
+  await page.route('**/suns/*.json', (route) => route.fulfill({ json: { fields: [{ id: 'e-solar-1', lost: 0.12, good: 24, shaded: [{ row: 1, column: 2, lost: 0.26 }] }], note: '' } }));
+  const geo = JSON.parse(readFileSync(new URL('detached-house/derived/geometry.json', root), 'utf8')) as Geometry;
+  const at = (column: number, u: number, v: number): P3 => {
+    const [a, b, , d] = geo.solar![0].panels.find((p) => p.row === 1 && p.column === column)!.solid.top;
+    const up = 90 / Math.cos((geo.solar![0].pitch_deg * Math.PI) / 180); // as far as it is drawn off the roof
+    return [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * u + (d[k] - a[k]) * v + (k === 2 ? up : 0)) as P3;
+  };
+  const light = (c: number[]) => c.reduce((n, x) => n + x, 0) / 3;
+  for (const theme of ['light', 'dark']) {
+    const problems = await open(page, `/?building=detached-house&lang=en&theme=${theme}#states=existing,planned&labels=0`);
+    await page.evaluate(() => {
+      const v = document.querySelector('nosquare-viewer')!;
+      v.view = 'states=existing,planned&labels=0&cam=1500,-4500,7500,1300,600,4800';
+      v.setAttribute('sun', './suns/some.json');
+    });
+    await page.waitForTimeout(800);
+    // glass, its frame, glass in the shade, and the middle of its cross
+    const [glass, frame, shaded, cross] = await colours(page, [at(1, 0.42, 0.45), at(1, 0.5, 0.009), at(2, 0.5, 0.2), at(2, 0.5, 0.5)]);
+    expect(glass[2], theme).toBeGreaterThan(glass[0] + 15); // blue
+    expect(light(frame) - light(glass), theme).toBeGreaterThan(40);
+    expect(shaded[0] - shaded[2], theme).toBeGreaterThan(60);
+    expect(light(cross) - light(shaded), theme).toBeGreaterThan(60);
+    expect(problems).toEqual([]);
+  }
+  for (const [lang, text] of [['en', 'not entered, drawn as 0.090 m'], ['de', 'nicht eingegeben, gezeichnet mit 0,090 m']]) {
+    await page.goto('about:blank');
+    await open(page, `/?building=detached-house&lang=${lang}#states=existing,planned&sel=e-solar-1`);
+    await expect(page.getByRole('complementary', { name: 'Details' })).toContainText(text);
+  }
+});

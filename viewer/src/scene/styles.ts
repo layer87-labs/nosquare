@@ -27,7 +27,8 @@ const TOKENS: Record<string, [string, string]> = {
   beyond: ['#e0e3d6', '#383c36'], // the ground, close to the background: it belongs to nothing
   sand: ['#e3d2a6', '#a8986f'],
   planting: ['#a9bd8f', '#5f7350'],
-  solar: ['#52627d', '#36455e'],
+  solar: ['#33415a', '#2b3850'],
+  solar_frame: ['#a4abb4', '#7b838e'],
   shaded: ['#8a5a16', '#8a5a16'],
   shadeCross: ['#fff4dc', '#ffe3ae'],
   next_door: ['#c9c9cf', '#55555e'],
@@ -299,8 +300,8 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     if (lit.has(e.id)) color = linear(TOKENS.lit[t]);
     else if (e.kind === 'room' && litRooms.has(e.id) && state.color === 'natural') color = mix(color, linear('#ffd98a'), 0.55);
 
-    // A planned line is told by its dashes; faint as well it would be lost. Of furniture only the card says it.
-    if (part.state === 'planned' && !model.isFurniture(e)) alpha = Math.min(alpha, role === 'tube' ? 0.95 : part.cross ? 0.9 : inShade ? 0.7 : 0.45);
+    // A planned line is told by its dashes; faint as well it would be lost. Of furniture and solar panels only the card says it.
+    if (part.state === 'planned' && !model.isFurniture(e) && e.kind !== 'solar') alpha = Math.min(alpha, role === 'tube' ? 0.95 : 0.45);
     if (part.state === 'removed') {
       alpha = Math.min(alpha, 0.2);
       edge = linear('#dc2626');
