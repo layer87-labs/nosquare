@@ -28,6 +28,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -48,7 +49,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "docs/testing.md says what each of them does")
 		os.Exit(2)
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM) // both leave no database behind
 	err := commands[os.Args[1]](ctx, os.Args[2:])
 	stop()
 	if err != nil {
