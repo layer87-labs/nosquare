@@ -75,12 +75,30 @@ The app keeps the view in the URL after `#`, so every view is a link. Only what 
 | `color` | `provenance` `uncertainty` or a property: `core.glazing` |
 | `value` | with the colours of a property: only objects with this value stand out, `?` those without one |
 | `states` | `existing` `under_construction` `planned` `removed` |
-| `explode`, `dims`, `controls` | `1`; `cover=0` and `labels=0` switch off |
+| `cover` | `0`: without the roof |
+| `ceiling` | the ceiling seen from above, of a storey, a room or a house without its roof: `beams` those recorded in it, `whole` with the slab on it. Absent: none |
+| `garden` | `1`: with the `storey` at ground level, also the plot around it |
+| `around` | what is recorded next door: `off` `faint` `solid`. Absent: faint together with solar panels or when selected, else not there |
+| `explode`, `dims`, `controls` | `1`; `labels=0` switches off |
 | `cam` | camera and target in mm, written when you move the camera |
 
 ## Keys
 
-`Ctrl K` or `/` search · `1` `2` `3` orbit, top, walk · `4` `5` `6` solid, transparent, wireframe · `X` explode · `C` ceilings and roof · `F` walls in front of the room · `V` section · `M` dimensions · `L` measure · `N` names · `R` control relations · `O` switch lamps · `B` building and layers · `H` reset · `Esc` one step back (a colour mode first) · arrows, `+`, `-` move the camera.
+`Ctrl K` or `/` search · `1` `2` `3` orbit, top, walk · `4` `5` `6` solid, transparent, wireframe · `X` explode · `S` what is shown · `C` roof · `T` furniture · `K` ceiling · `U` next door · `F` walls in front of the room · `V` section · `M` dimensions · `L` measure · `N` names · `R` control relations · `O` switch lamps · `B` building and layers · `H` reset · `Esc` one step back (an open card first, then a colour mode) · arrows, `+`, `-` move the camera.
+
+While walking, `S` is a step back.
+
+## Toolbar
+
+`Orbit Top Walk | Solid X-ray | Roof Furniture Show | Section Sizes Measure | More Reset`, on a phone `Orbit Top Walk | Show Section More`.
+
+- **Show** opens a card with roof, furniture, names, ceiling, next door and plan, the way to all layers, and "Show everything again" as long as something is hidden. A dot on the button says so. Rows that a building has nothing for are not there.
+- **More** has wireframe, control relations, lamps and shutters, on a phone also see-through, sizes, measure and reset. A dot says that one of them is on.
+- **Roof** is lit as long as the roof is seen. Pressed without a roof in the picture it brings it back, whatever hid it, and leaves a storey, a room, the view from the top or the plot alone for that.
+- **Reset** (`H`) is for the camera and for things hidden one by one, "Show everything again" for all that is switched off.
+- **With plot** keeps the storey at ground level and shows the garden with it; any other storey is left for it.
+- **With plan** makes the walls see-through only when a planned line or device lies behind them, and closes them again with the plan.
+- An embedded view has `Orbit Top | Solid X-ray | Roof Reset`.
 
 ## How it is built
 

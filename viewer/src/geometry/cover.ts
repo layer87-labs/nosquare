@@ -116,3 +116,18 @@ export function partLine([a, b]: [P3, P3], covers: Cover[]): { free: [P3, P3][];
 
 /** The outer side of a surface that a side of a piece below it runs along, if there is one. */
 export const onRim = (cover: Cover, a: P3, b: P3) => cover.rim.some(([p, q]) => Math.abs(side(p, q, a)) < NEAR && Math.abs(side(p, q, b)) < NEAR && (b[0] - a[0]) * (q[0] - p[0]) + (b[1] - a[1]) * (q[1] - p[1]) > 0);
+
+/** Where a line crosses some edges in plan, as parts of its length, in order. */
+export function splits(a: [number, number], b: [number, number], edges: [P3, P3][]): number[] {
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const found: number[] = [];
+  for (const [p, q] of edges) {
+    const [ex, ey] = [q[0] - p[0], q[1] - p[1]];
+    const cross = dx * ey - dy * ex;
+    if (Math.abs(cross) < 1e-6) continue; // side by side
+    const t = ((p[0] - a[0]) * ey - (p[1] - a[1]) * ex) / cross;
+    const u = ((p[0] - a[0]) * dy - (p[1] - a[1]) * dx) / cross;
+    if (t > 0 && t < 1 && u >= 0 && u <= 1) found.push(t);
+  }
+  return [...new Set(found)].sort((s, t) => s - t);
+}

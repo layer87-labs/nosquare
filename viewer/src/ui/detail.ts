@@ -1,4 +1,4 @@
-import type { BuildingElement, Ground, Layer, Opening, P3, Provenance, Quantity, Roof, Segment, Shutter, Steps, Sunshine } from '../contract.ts';
+import type { BuildingElement, Ground, Layer, Opening, P3, Provenance, Quantity, Roof, Segment, Shutter, SolarField, Steps, Sunshine } from '../contract.ts';
 import { contentsOfWall, disciplineOf, isShutOff, shutOffValves } from '../disciplines.ts';
 import { AROUND, around, type Buried, bankHeights, closest, depthRange, enteredSizes, onSite, passing } from '../ground.ts';
 import { cutEaves } from '../eaves.ts';
@@ -6,6 +6,8 @@ import { dict, type Lang } from '../i18n.ts';
 import { type LiveState, liveRows } from '../live.ts';
 import { type Entity, isOutside, type Model, nodeOf, type Trace } from '../model.ts';
 import { isInternal, propertyName, propertyText, propsOf } from '../properties.ts';
+import { linesOf, raftersUnder, weakest } from '../rafters.ts';
+import { panelGap, slabMaterial } from '../scene/parts.ts';
 import { PROVENANCE_COLORS } from '../scene/styles.ts';
 import type { Format } from '../units.ts';
 import { gutterFall, RAIN_PIPE, GUTTER, waterWay } from '../water.ts';
@@ -219,6 +221,33 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       h('p', { class: 'muted' }, (found.length || near.length || lost.length ? t.buriedNote : t.buriedNone).replace('{d}', within)));
   };
 
+  /** The recorded rafters below a field of panels, or how to measure them. */
+  const rafters = (d: SolarField): (HTMLElement | null)[] => {
+    const w = t.solar;
+    const quiet = (text: string) => h('p', { class: 'muted' }, text);
+    const found = raftersUnder(model, d);
+    if (!found?.recorded) return [quiet(w.raftersMissing)];
+    const lines = linesOf(found.under);
+    if (!lines.length) return [quiet(found.askew.length ? w.raftersAskew : w.raftersBeside)];
+    const roof = model.geo.roofs.find((r) => r.id === d.roof)!;
+    const from = (...all: Provenance[]) => t.prov[weakest(...all)];
+    const line = (name: string, value: string, source = '') => h('div', { class: 'row' }, h('dt', {}, name), h('dd', {}, source ? `${value}, ${source[0].toLowerCase()}${source.slice(1)}` : value));
+    const apart = found.rows.flatMap((r) => r.steps.slice(1, -1)).filter((s) => !s.between);
+    const lengths = apart.map((s) => s.length);
+    const range = [...new Set([Math.min(...lengths), Math.max(...lengths)].map((x) => format.length(x)))].join(' – ');
+    const planned = lines.filter((l) => l.planned).length;
+    const crooked = Math.max(0, ...found.under.map((x) => (x.ends ? Math.abs(x.ends[1] - x.ends[0]) : 0)));
+    return [
+      h('dl', {},
+        line(w.rafterCount, planned ? `${lines.length}, ${w.raftersPlanned.replace('{n}', String(planned))}` : String(lines.length)),
+        apart.length ? line(w.rafterStep, range, from(...apart.map((s) => s.basis))) : null,
+        line(found.upwards ? w.rafterFirstUp : w.rafterFirst, format.length(lines[0].at), from(lines[0].basis, roof.determined ? roof.provenance : 'assumed'))),
+      found.rows.length > 1 ? quiet(w.rafterRows.replace('{n}', String(found.rows.length))) : null,
+      crooked ? quiet(w.raftersCrooked.replace('{n}', format.length(crooked))) : null,
+      found.askew.length ? quiet(w.raftersMoreAskew) : null,
+      quiet(w.raftersNote),
+    ];
+  };
   /** What shade takes from a field of planned panels. */
   const shade = (id: string): (HTMLElement | null)[] => {
     const w = t.solar;
@@ -353,6 +382,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     }
     case 'slab':
       row(f.thickness, format.length(Math.max(...e.data.solids.filter((s) => s.role === 'body').map((s) => s.top[0][2] - s.bottom[0][2]))));
+      row(t.material, slabMaterial(model, e.data) ? model.materialName(slabMaterial(model, e.data)!, lang) : t.notRecorded);
       break;
     case 'roof':
       for (const p of e.data.planes) row(`${f.pitch} · ${p.id}`, `${e.data.fall_unknown ? t.fallUnknown : `${format.number(p.pitch_deg, 1)}°`} · ${format.number(p.area, 1)}\u00a0m²`);
@@ -372,7 +402,10 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
         row(t.solar.total, `${format.number((d.power * d.panels.length) / 1000, 2)} kWp`);
       }
       row(f.pitch, model.geo.roofs.find((r) => r.id === d.roof)?.fall_unknown ? t.fallUnknown : `${format.number(d.pitch_deg, 1)}°`);
+      const gap = panelGap(model, d);
+      if (gap !== null) row(t.solar.gap, t.solar.gapDrawn.replace('{n}', format.length(gap)));
       row(t.parts.roofs, link(d.roof));
+      section(t.solar.rafters, ...rafters(d));
       if (d.state === 'planned') section(t.solar.shade, ...shade(d.id));
       section(t.solar.about, h('p', { class: 'muted' }, t.solar.note));
       break;
@@ -404,6 +437,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       if (d.pitch_deg) row(f.pitch, `${format.number(d.pitch_deg, 1)}°`);
       if (d.load_bearing !== undefined) row(f.loadBearing, d.load_bearing ? t.yes : t.no);
       if (d.opening) row(t.openings, link(d.opening));
+      if (d.section !== undefined && d.props['core.material'] === undefined) row(t.material, t.notRecorded);
       break;
     }
     case 'node': {

@@ -112,6 +112,46 @@ a.btn { color: inherit; text-decoration: none; }
   .dock .icon-btn { width: auto; min-width: 50px; height: 44px; padding: 0 5px; gap: 3px; align-content: center; }
 }
 .dock .sep { height: 28px; }
+.dock .icon-btn { position: relative; }
+/* Something is off, or on, that the bar does not name. */
+.dotted::after { content: ''; position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); border: 1px solid var(--solid); }
+
+/* The cards of "Show" and "More", above the bar. */
+.pop { width: min(340px, 100%); max-height: calc(100cqh - 150px); overflow-y: auto; overscroll-behavior: contain; padding: 8px 14px; background: var(--solid); }
+.show-row { display: flex; align-items: center; gap: 8px; width: calc(100% + 12px); min-height: 36px; margin-inline: -6px; padding-inline: 6px; border-radius: 7px; }
+.show-row:focus-visible, .more-item:focus-visible { outline-offset: -2px; }
+.show-row > span:first-child { white-space: nowrap; }
+.show-row .segmented { flex: none; width: 200px; margin-inline-start: auto; }
+.show-row .segmented button { padding: 4px 2px; font-size: 12px; }
+.show-note { display: block; margin: -2px 0 6px; }
+.switch { flex: none; margin-inline-start: auto; width: 34px; height: 20px; padding: 2px; border-radius: 99px; background: var(--border-strong); transition: background .12s; }
+.switch::before { content: ''; display: block; width: 16px; height: 16px; border-radius: 50%; background: var(--solid); transition: transform .12s; }
+[aria-checked=true] > .switch { background: var(--active); }
+[aria-checked=true] > .switch::before { transform: translateX(14px); }
+.show-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+.show-foot .text-btn { min-height: 30px; margin-inline: -6px; }
+.more { padding: 6px; }
+.more-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 4px 8px; border-radius: 7px; font-weight: 500; }
+.more-item > svg { color: var(--muted); flex: none; }
+.more-item small { display: block; font-weight: 400; }
+.more-item:hover { background: var(--hover); }
+.more-item[aria-pressed=true] { background: var(--active); color: var(--on-active); }
+.more-item[aria-pressed=true] :is(svg, small, kbd) { color: inherit; }
+.more-item + .more-item { margin-top: 2px; }
+.root:not(.embed) .slim { display: none; }
+/* Rows for a finger. */
+.roomy :is(.show-row, .show-row .segmented button, .show-foot .text-btn) { min-height: 44px; }
+/* As high as a finger needs, and drawn lower, so that the rows stay apart. */
+.roomy .show-row .segmented { position: relative; isolation: isolate; flex: 0 1 238px; width: auto; min-width: 0; padding: 0 3px; background: none; }
+.roomy .show-row .segmented button { position: relative; }
+.roomy .show-row .segmented::before, .roomy .show-row .segmented button[aria-checked=true]::before { content: ''; position: absolute; z-index: -1; inset: 5px 0; border-radius: 8px; background: var(--hover); }
+.roomy .show-row .segmented button[aria-checked=true] { background: none; box-shadow: none; }
+.roomy .show-row .segmented button[aria-checked=true]::before { inset: 8px 0; border-radius: 6px; background: var(--solid); box-shadow: 0 1px 2px #0000001f; }
+.roomy :is(.show-row, .more-item) kbd, .roomy .more-item small { display: none; }
+.roomy .switch { width: 42px; height: 26px; padding: 3px; }
+.roomy .switch::before { width: 20px; height: 20px; }
+.roomy [aria-checked=true] > .switch::before { transform: translateX(16px); }
+.roomy .show-foot { margin-top: 2px; padding-top: 0; }
 .tip { position: absolute; z-index: 6; display: flex; align-items: center; gap: 8px; padding: 5px 9px; border-radius: 7px; background: var(--active); color: var(--on-active); font-size: 12px; font-weight: 500; white-space: nowrap; pointer-events: none; box-shadow: 0 4px 14px #0000002e; }
 .tip kbd { color: inherit; border-color: currentColor; opacity: .7; }
 .sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; flex: none; }
@@ -256,9 +296,28 @@ input[type=checkbox] { accent-color: var(--active); width: 15px; height: 15px; m
   .icon-btn { width: 38px; height: 38px; }
   .icon-btn.small { width: 32px; height: 32px; }
   .dock { justify-content: flex-start; }
+  /* Six buttons that share the width, each with its word: nothing has to be pushed aside. */
+  .root:not(.embed) .wide { display: none; }
+  .root:not(.embed) .slim { display: flex; }
+  .root:not(.embed) .dock { width: 100%; }
+  .root:not(.embed) .dock .group:not(.wide) { display: contents; }
+  .root:not(.embed) .dock .icon-btn { flex: 1; width: auto; min-width: 0; height: 48px; padding: 0; gap: 3px; align-content: center; }
+  .root:not(.embed) .dock .word { display: block; }
+  .pop { width: 100%; max-height: calc(50cqh - 74px); }
+  .card-open .north { display: none; }
+  .more:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+  .more-item { min-height: 48px; }
+  .more-item + .more-item { margin-top: 0; }
+  .card-open .hint, .card-open .section-bar { display: none; }
   .tree-row, .check, .item { min-height: 38px; }
   .hint { font-size: 12px; }
   .bottom .hint { padding-right: 48px; } /* the compass stands there */
+}
+/* A low screen, such as a phone held sideways: the card stands beside the house, not on it. */
+@container (min-width: 561px) and (max-height: 500px) {
+  .pop { position: absolute; right: 0; bottom: calc(100% + 8px); width: 340px; max-height: calc(100cqh - 136px); }
+  .roomy .pop { width: 320px; } /* no keys are named there */
+  .card-open :is(.detail, .north) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 

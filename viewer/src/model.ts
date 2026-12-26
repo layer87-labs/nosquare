@@ -132,6 +132,7 @@ export class Model {
       if (d.section === undefined) continue;
       const above = new Set(d.storeys.filter((id) => this.isOverhead(d, id)).map((id) => this.order.get(id)!));
       if (above.size) this.overhead.set(d.id, above);
+      for (const l of this.order.values()) if (this.isInCeiling(d, l)) this.ceilingBeams.set(d.id, (this.ceilingBeams.get(d.id) ?? new Set()).add(l));
     }
     for (const system of geo.systems) {
       for (const d of system.nodes) put({ kind: 'node', id: d.id, type: d.type, storey: d.storey || null, rooms: d.ground || d.room === '' ? [] : known([d.room ?? this.roomBefore(d)]), status: d, sigma: d.sigma, system, data: d });
@@ -215,11 +216,40 @@ export class Model {
   /** Members with the storeys, as indices, whose rooms they lie above: rafters would hide the rooms of a storey shown alone. */
   readonly overhead = new Map<string, Set<number>>();
 
+  /** Level members between the ceiling of a storey and the floor above it, by the storeys as indices. What slopes belongs to the roof. */
+  readonly ceilingBeams = new Map<string, Set<number>>();
+  /** Below a roof nobody walks: a member that lies higher above the ceiling carries the roof. */
+  private isInCeiling(d: BuildingElement, level: number): boolean {
+    const ceiling = this.highestCeiling([this.storeyIds[level]]);
+    if (ceiling === -Infinity || d.solids.some((s) => stands(s) || !isLevel(s))) return false;
+    // A ring beam or a lintel lies on the walls, not above a room.
+    const rooms = this.geo.rooms.filter((r) => r.storey === this.storeyIds[level]);
+    const inside = (s: Solid) => s.bottom.some((p, i) => {
+      const q = s.bottom[(i + 1) % s.bottom.length];
+      return [0.25, 0.5, 0.75].some((k) => rooms.some((r) => inRing(r.polygon, p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k)));
+    });
+    if (!d.solids.some(inside)) return false;
+    const above = this.floorAbove(level);
+    const zs = d.solids.flatMap((s) => [...s.bottom, ...s.top].map((p) => p[2]));
+    return Math.max(...zs) > ceiling + 1 && Math.min(...zs) >= (this.floorOf(level) ?? Infinity) + 1000 && Math.max(...zs) <= (above === Infinity ? ceiling + 600 : above + 5);
+  }
+  /** The storey whose floor lies at the ground around the building, as an index. */
+  get groundLevel(): number {
+    const { building } = this.geo;
+    return this.levelAt((building.ground?.value ?? 0) + 1000);
+  }
+
+  private readonly ceilings = new Map<string, number>();
+  private highestCeiling(storeys: string[]): number {
+    const key = storeys.join();
+    const known = this.ceilings.get(key) ?? Math.max(...this.geo.rooms.filter((r) => storeys.includes(r.storey)).flatMap((r) => r.ceiling.facets.flat().map((p) => p[2])));
+    this.ceilings.set(key, known);
+    return known;
+  }
   /** Reaches above the ceilings of a storey without being a part of its rooms. */
   private isOverhead(d: BuildingElement, storey: string): boolean {
-    const highest = (storeys: string[]) => Math.max(...this.geo.rooms.filter((r) => storeys.includes(r.storey)).flatMap((r) => r.ceiling.facets.flat().map((p) => p[2])));
-    const own = highest([storey]);
-    const ceiling = own === -Infinity ? highest(d.storeys) : own;
+    const own = this.highestCeiling([storey]);
+    const ceiling = own === -Infinity ? this.highestCeiling(d.storeys) : own;
     const tops = d.solids.flatMap((s) => s.top.map((p) => p[2]));
     if (Math.max(...tops) <= ceiling + 1) return false;
     // A column stands in the room, a level beam below its ceiling hangs in it.
