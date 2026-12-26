@@ -55,6 +55,10 @@ obs parse "all windows in the kitchen are double glazed"`, which prints the comm
 prop set --type window --room Kitchen glazing=double`. Whether a pane is double or triple is not visible in most photos:
 ask, or record "not known" with an empty value (`glazing=`). `risers=open` and `stringers=two` change the drawn stair.
 
+A door with glass: `core.door_glass` is `none`, `part` (a pane) or `full` (the whole door); `core.glazing` is only the kind of glass. For
+`part` ask for the size of the pane and enter it as `dimension` observations of the door: `glass_width`, `glass_height` and
+`glass_sill`, from the lower edge of the door. Until all three are there the door is drawn without it. Do not fill in a usual size.
+
 ## Counting instead of placing, and the bill of quantities
 
 Sockets, switches, radiators and the like do not need a place to be counted: "kitchen: three double sockets, one double

@@ -7,6 +7,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 ### Features
 
 - Steps with a landing inside a room, for example up to a door that lies higher: a new template `steps`. The plan always shows them, with an arrow upwards and "3 R 18/30", and so does the section. When you walk through the building you climb them. Their details name the clear height above the landing, and which measures nobody entered, such as the number of steps. They can stand on the plot as well. (#237)
+- Doors with glass: say whether a door has none, a pane, or is all glass. The 3D view, the elevation and the room sheet show it. While the size of a pane is not known, the door is drawn without it and says so. (#231)
 
 ## 0.14.1 — 2026-12-26
 

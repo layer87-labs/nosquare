@@ -656,3 +656,34 @@ func TestLayersOfARoofEndAtItsWindows(t *testing.T) {
 		t.Errorf("%+v, want %v without %v m²", list.Lines, whole, windows)
 	}
 }
+
+func TestGlassInADoorIsNamedAndItsSizeAskedFor(t *testing.T) {
+	const gap = "Door: size of the glass not recorded for 1 of 1"
+	said := func(rows ...houses.Row) *quantity.List {
+		h := houses.Example(t, "detached-house")
+		h.Add(rows...)
+		b, r := h.Derive()
+		list, err := quantity.Of(b, r, quantity.Selection{Room: "r-study", Types: []string{"door"}}, "en")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return list
+	}
+	row := func(key, value string) houses.Row {
+		return houses.Row{"kind": "property", "target": "op-study-door", "param": key, "value": value}
+	}
+	for _, c := range []struct {
+		rows    []houses.Row
+		missing bool
+	}{
+		{nil, false},
+		{[]houses.Row{row("core.glazing", "double")}, true},
+		{[]houses.Row{row("core.door_glass", "part")}, true},
+		{[]houses.Row{row("core.door_glass", "full")}, false},
+		{[]houses.Row{row("core.glazing", "double"), row("core.door_glass", "none")}, false},
+	} {
+		if slices.Contains(gaps(said(c.rows...)), gap) != c.missing {
+			t.Errorf("%v: %q", c.rows, gaps(said(c.rows...)))
+		}
+	}
+}

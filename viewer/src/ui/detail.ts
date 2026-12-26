@@ -1,4 +1,4 @@
-import type { BuildingElement, Ground, Layer, P3, Provenance, Quantity, Roof, Segment, Shutter, Steps, Sunshine } from '../contract.ts';
+import type { BuildingElement, Ground, Layer, Opening, P3, Provenance, Quantity, Roof, Segment, Shutter, Steps, Sunshine } from '../contract.ts';
 import { contentsOfWall, disciplineOf, isShutOff, shutOffValves } from '../disciplines.ts';
 import { AROUND, around, type Buried, bankHeights, closest, depthRange, enteredSizes, onSite, passing } from '../ground.ts';
 import { dict, type Lang } from '../i18n.ts';
@@ -130,6 +130,20 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
   const size = (d: number[], labels: string[], source?: Provenance) => {
     row(labels.join(' × '), format.lengths(d), source ? { value: null, sigma: null, provenance: source, determined: true } : null);
     if (source === 'assumed') rows.at(-1)!.append(h('dd', { class: 'below muted' }, d.length > 1 ? t.sizeAssumed : t.oneAssumed));
+  };
+
+  /** The pane of a door. That there is glass does not say how much of it. */
+  const doorGlass = (d: Opening) => {
+    const w = t.doorGlass;
+    const kind = d.props['core.glazing'];
+    const some = d.type === 'core:door' && d.props['core.door_glass'] === undefined && typeof kind === 'string' && kind !== 'none';
+    if (!d.glass && !some) return;
+    len(w.width, d.glass?.width ?? null);
+    len(w.height, d.glass?.height ?? null);
+    len(w.sill, d.glass?.sill ?? null);
+    if (d.glass?.panes) {
+      if (d.glass.kind === 'part') section(w.title, h('p', { class: 'muted' }, w.middle));
+    } else section(w.title, h('p', { class: 'warn' }, d.glass && (d.glass.kind === 'full' || (d.glass.width && d.glass.height && d.glass.sill)) ? w.misfit : w.unknown));
   };
 
   /** What was made from a template and is part of the house: its steps, and which measures of the drawing are only usual ones. */
@@ -325,6 +339,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       if (d.storeys) row(f.storeys, d.storeys.map((s) => model.storeyName(s, lang)).join(', '));
       section(t.parts.walls, list(d.walls ?? [d.wall]));
       shutter(d.shutter);
+      doorGlass(d);
       break;
     }
     case 'slab':

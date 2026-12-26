@@ -317,6 +317,7 @@ type Opening struct {
 	Walls       []string        `json:"walls,omitempty"` // when it goes through several storeys
 	Storeys     []string        `json:"storeys,omitempty"`
 	Shutter     *Shutter        `json:"shutter,omitempty"`
+	Glass       *DoorGlass      `json:"glass,omitempty"` // of a door
 	Props       map[string]any  `json:"props"`
 	State       building.State  `json:"state"`
 	Provenance  Provenance      `json:"provenance"`

@@ -145,6 +145,14 @@ func mirrored(o *geometry.Opening) *geometry.Opening {
 	}
 	result := *o
 	result.Hinge = other(o.Hinge)
+	if o.Glass != nil {
+		glass, wide := *o.Glass, plane.Dist(o.QuadInside[0].Plan(), o.QuadInside[1].Plan())
+		glass.Panes = nil
+		for _, x := range o.Glass.Panes {
+			glass.Panes = append(glass.Panes, [4]float64{wide - x[2], x[1], wide - x[0], x[3]})
+		}
+		result.Glass = &glass
+	}
 	result.Sashes = make([]building.Sash, len(o.Sashes))
 	for i, s := range o.Sashes {
 		result.Sashes[i] = building.Sash{From: 1 - s.To, To: 1 - s.From, Kind: s.Kind, Hinge: other(s.Hinge)}
@@ -413,6 +421,9 @@ func drawOpening(c *Canvas, m *Model, o wallOpening) {
 	usual, foot := "fixed", 1.0
 	if kind == "core:door" {
 		usual, foot = "turn", 0
+	}
+	for _, x := range panesOf(o.Opening) {
+		c.ring(thin, "", on(p2{x[0], x[1]}), on(p2{x[2], x[1]}), on(p2{x[2], x[3]}), on(p2{x[0], x[3]}))
 	}
 	fz := min(0.2, 70/plane.Dist(quad[1], quad[2]))
 	for _, s := range sashesOf(o.Opening, usual, o.Hinge) {

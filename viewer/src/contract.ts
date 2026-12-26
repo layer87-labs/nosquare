@@ -141,6 +141,8 @@ export interface Opening extends Status {
   /** Since 1.1; from jamb 0 to jamb 1, positions as parts of the width. */
   sashes?: { from: number; to: number; kind: string; hinge?: number }[];
   shutter?: Shutter;
+  /** Since 1.10, of a door. */
+  glass?: DoorGlass;
   props: Props;
 }
 /** Since 1.8: a shutter or blind outside. What is absent was not recorded. */
@@ -241,6 +243,16 @@ export interface BuildingElement extends Status {
   /** Since 1.10: of something built in, the measures nobody entered. They are drawn with a usual value. */
   assumed?: string[];
   steps?: Steps;
+}
+/** Since 1.10: the glass in a door. */
+export interface DoorGlass {
+  kind: 'part' | 'full';
+  width?: Quantity;
+  height?: Quantity;
+  /** From the lower edge of the door. */
+  sill?: Quantity;
+  /** Left, bottom, right, top in mm from the foot of jamb 0. Absent when nobody knows how the pane looks. */
+  panes?: [number, number, number, number][];
 }
 /** Since 1.10: steps within a storey, with a landing as the last one. */
 export interface Steps {

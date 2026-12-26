@@ -1446,6 +1446,7 @@
           },
           "description": "since 1.1; from jamb 0 to jamb 1; absent when nobody recorded them"
         },
+        "glass": {"$ref": "#/$defs/door_glass"},
         "shutter": {
           "$ref": "#/$defs/shutter",
           "description": "since 1.8; absent: there is none, or nobody recorded it"
@@ -1923,6 +1924,16 @@
         },
         "assumed": {"$ref": "#/$defs/assumed"},
         "steps": {"$ref": "#/$defs/steps"}
+      }
+    },
+    "door_glass": {
+      "type": "object", "additionalProperties": false, "required": ["kind"],
+      "description": "since 1.10; the glass in a door. width, height and sill of the pane only with part, and only what is known",
+      "properties": {
+        "kind": {"enum": ["part", "full"]},
+        "width": {"$ref": "#/$defs/quantity"}, "height": {"$ref": "#/$defs/quantity"},
+        "sill": {"$ref": "#/$defs/quantity", "description": "from the lower edge of the door"},
+        "panes": {"type": "array", "minItems": 1, "items": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}}, "description": "left, bottom, right and top in mm from the foot of jamb 0, one pane per leaf, in its middle. Absent when a measure is missing or the pane does not fit: a view then shows the leaf closed and says so"}
       }
     },
     "assumed": {"type": "array", "minItems": 1, "items": {"type": "string"}, "description": "since 1.10; of something built in that was made from a template: the measures nobody entered. They are drawn with the usual value of the template"},

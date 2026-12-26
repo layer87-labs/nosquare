@@ -1,11 +1,13 @@
 package draw
 
 import (
+	"math"
 	"slices"
 	"testing"
 
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/houses"
+	"github.com/layer87-labs/nosquare/internal/plane"
 )
 
 // furnished is the detached house with something from a template at a wall of the kitchen, 1 m away from its corner.
@@ -81,5 +83,47 @@ func TestFurnitureIsNotCut(t *testing.T) {
 	m := modelOf(t, furnished(t, `type: "core:object", object: "box"`, nil), "en", 0)
 	if e := houses.By(t, m.elements, func(e *geometry.Element) string { return e.ID }, "e-new"); len(e.Solids) != 0 {
 		t.Error("a box is furniture and has no body in drawings")
+	}
+}
+
+func TestPaneOfADoorInTheElevationAndOnTheRoomSheet(t *testing.T) {
+	rings := func(rows ...houses.Row) (inside, across int) {
+		h := houses.Example(t, "detached-house")
+		h.Add(rows...)
+		_, r := h.Derive()
+		m := modelOf(t, r.Geometry, "en", 0)
+		door := houses.By(t, m.openings, func(o *geometry.Opening) string { return o.ID }, "op-study-door")
+		for _, i := range []int{0, 1} {
+			for _, s := range sheets(t, m, Request{Types: []string{"room"}, Room: *door.Rooms[i]}) {
+				for _, x := range s.Drawing.Items {
+					if x.Look().ID == door.ID && x.Look().Layer == "A-OPENING" {
+						inside++
+					}
+				}
+			}
+		}
+		quad := door.QuadInside
+		v := m.newStanding(frame{quad[0].Plan(), plane.Left(plane.Unit(quad[0].Plan(), quad[1].Plan()))}, 50)
+		pieces, _ := v.panels(math.Inf(-1))
+		for _, x := range pieces {
+			if x.id == door.ID && x.tag == "glass" {
+				across++
+			}
+		}
+		return inside, across
+	}
+	said := func(kind string) houses.Row {
+		return houses.Row{"kind": "property", "target": "op-study-door", "param": "core.door_glass", "value": kind}
+	}
+	size := func(param string, value float64) houses.Row {
+		return houses.Row{"kind": "dimension", "target": "op-study-door", "param": param, "value": value}
+	}
+	before, none := rings(said("part"))
+	if none != 0 {
+		t.Error("a pane is drawn although nobody knows its size")
+	}
+	after, some := rings(said("part"), size("glass_width", 300), size("glass_height", 1200), size("glass_sill", 600))
+	if after != before+2 || some == 0 { // seen from both rooms
+		t.Errorf("%d instead of %d lines on the room sheets, %d faces of glass", after, before, some)
 	}
 }

@@ -623,10 +623,17 @@ func (c *counter) openings() {
 		if way != "" {
 			details = append(details, way)
 		}
-		keys := []string{"core.glazing", "core.frame", "core.u_value", "core.shutter", "core.shutter_box", "core.shutter_drive", "core.material", "core.fire_rating", "core.lock", "core.color", "core.manufacturer", "core.year"}
+		keys := []string{geometry.DoorGlassKey, "core.glazing", "core.frame", "core.u_value", "core.shutter", "core.shutter_box", "core.shutter_drive", "core.material", "core.fire_rating", "core.lock", "core.color", "core.manufacturer", "core.year"}
 		if group == Windows {
 			c.expect(o.Type, property.Label(c.b.Registry, "core.glazing", c.lang), 1, o.Props["core.glazing"] == nil)
 			c.expect(o.Type, property.Label(c.b.Registry, "core.frame", c.lang), 1, o.Props["core.frame"] == nil)
+		}
+		if o.Type == "core:door" {
+			glazing, _ := o.Props["core.glazing"].(string)
+			said := o.Props[geometry.DoorGlassKey]
+			if o.Glass != nil || said == nil && glazing != "" && glazing != "none" {
+				c.expect(o.Type, i18n.T(c.lang, "size of the glass"), 1, o.Glass == nil || o.Glass.Panes == nil)
+			}
 		}
 		details = append(details, c.details(o.Props, keys...)...)
 		if o.State != "" && o.State != building.Existing {

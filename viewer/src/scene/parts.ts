@@ -295,6 +295,8 @@ export function buildParts(model: Model): PartInput[] {
     perStorey('frame', 'frame', p.frame);
     perStorey('leaf-open', 'leaf', p.leafOpen);
     perStorey('leaf-closed', 'leaf', p.leafClosed);
+    perStorey('leaf-open', 'glass', p.paneOpen);
+    perStorey('leaf-closed', 'glass', p.paneClosed);
     perStorey('glass', 'glass', p.glass, { edges: [] });
     if (o.shutter) {
       const { curtain, box_solid, kind, state } = o.shutter;
