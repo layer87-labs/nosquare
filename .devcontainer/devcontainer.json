@@ -1,0 +1,8 @@
+{
+  "name": "Nosquare",
+  "build": { "dockerfile": "Dockerfile" },
+  "init": true,
+  "remoteUser": "dev",
+  "postCreateCommand": "go run ./internal/cmd/dev setup && sudo env PATH=$PATH npm --prefix viewer exec -- playwright install-deps chromium",
+  "customizations": { "vscode": { "extensions": ["golang.go"] } }
+}
