@@ -66,10 +66,10 @@ func TestAllPanelsAtAGlance(t *testing.T) {
 		c.In = map[string]any{"roofs": c.G.Roofs, "solar": c.G.Solar, "north_deg": c.G.Building.North}
 	}
 	o := cases[0].Want
-	if o.Panels != 39 || len(o.Sides) != 8 || o.Built != 0 || o.WithoutPower != 0 || o.Yearly == nil || o.WithoutYearly != 14 {
+	if o.Panels != 42 || len(o.Sides) != 8 || o.Built != 0 || o.WithoutPower != 0 || o.Yearly == nil || o.WithoutYearly != 14 {
 		t.Errorf("%+v", o)
 	}
-	if s := o.Sides[0]; s.Roof != "e-roof-main" || s.Faces != "faces south" || s.Panels != 12 || s.Share == nil || s.Lost == nil {
+	if s := o.Sides[0]; s.Roof != "e-roof-main" || s.Faces != "faces south" || s.Panels != 15 || s.Share == nil || s.Lost == nil {
 		t.Errorf("the largest side is not first: %+v", s)
 	}
 	panels, power, shares := 0, 0.0, 0.0
@@ -84,7 +84,7 @@ func TestAllPanelsAtAGlance(t *testing.T) {
 	}
 	o = cases[2].Want
 	i := slices.IndexFunc(o.Sides, func(s planning.PanelSide) bool { return len(s.Fields) == 2 })
-	if i < 0 || o.Sides[i].Panels != 12 || o.Sides[i].WithoutYearly != 5 || o.Sides[i].Lost != nil || o.Built != 5 || o.WithoutPower == 0 || o.Sides[i].Share != nil || len(o.Sides) != 7 {
+	if i < 0 || o.Sides[i].Panels != 15 || o.Sides[i].WithoutYearly != 5 || o.Sides[i].Lost != nil || o.Built != 5 || o.WithoutPower == 0 || o.Sides[i].Share != nil || len(o.Sides) != 7 {
 		t.Errorf("two fields on one side: %+v", o)
 	}
 	if cases[3].Want.Sides[0].Faces != "" {

@@ -2,6 +2,7 @@ package planning
 
 import (
 	"cmp"
+	"encoding/json"
 	"fmt"
 	"math"
 	"slices"
@@ -576,6 +577,8 @@ type Field struct {
 // from before the house, up the slope from its lower end, in true size.
 type Rafters struct {
 	*geometry.Rafters
+	// Under are the single ones. Under and Rows are left out where there are very many, see Plan.Shorten.
+	Under []geometry.Rafter `json:"under,omitempty"`
 	// Rows are those that lie beside each other. Their steps lead from the edge of the panels from middle to middle to the
 	// other edge, each with its weakest source.
 	Rows []geometry.RafterRow `json:"rows,omitempty"`
@@ -599,7 +602,7 @@ func raftersOf(g *geometry.Geometry, id, lang string) *Rafters {
 	if r == nil {
 		return nil
 	}
-	result := &Rafters{Rafters: r, Rows: r.Rows(), Note: i18n.T(lang, RaftersNote)}
+	result := &Rafters{Rafters: r, Under: r.Under, Rows: r.Rows(), Note: i18n.T(lang, RaftersNote)}
 	lines := r.Lines()
 	add := func(text string) { result.Text += text }
 	switch {
@@ -618,14 +621,7 @@ func raftersOf(g *geometry.Geometry, id, lang string) *Rafters {
 		if n := r.Planned(); n > 0 {
 			add(", " + i18n.T(lang, "%d of them only planned", n))
 		}
-		var inner []geometry.Step
-		for _, row := range result.Rows {
-			for _, s := range row.Steps[1 : len(row.Steps)-1] {
-				if s.Between == 0 {
-					inner = append(inner, s)
-				}
-			}
-		}
+		inner, wide := r.Spacing()
 		if len(inner) > 0 {
 			least, most, weakest := inner[0].Length, inner[0].Length, inner[0].Basis
 			for _, s := range inner {
@@ -636,6 +632,9 @@ func raftersOf(g *geometry.Geometry, id, lang string) *Rafters {
 				apart += fmt.Sprintf("–%.0f", most)
 			}
 			add(", " + i18n.T(lang, "%s mm from middle to middle (%s)", apart, i18n.T(lang, sourceText[weakest])))
+			for _, s := range wide {
+				add(", " + i18n.T(lang, "once %.0f mm (no rafter recorded between, %s)", s.Length, i18n.T(lang, sourceText[s.Basis])))
+			}
 		}
 		place := "first one %.0f mm from the left edge of the roof (%s)"
 		if r.Along == 1 {
@@ -653,6 +652,37 @@ func raftersOf(g *geometry.Geometry, id, lang string) *Rafters {
 		}
 	}
 	return result
+}
+
+// raftersLeftOut stands for the single rafters where there are too many for one answer.
+const raftersLeftOut = "This building has very many rafters below panels. Only the text of each field is given here, not the places of single rafters: they are in the panel plan of each field."
+
+// Shorten leaves out the single rafters of all fields when they take more than so many bytes, and says so. An answer has a
+// limit, and what the text of a field says matters more.
+func (p *Plan) Shorten(limit int, lang string) error {
+	size := 0
+	for _, f := range p.Panels {
+		if f.Rafters == nil {
+			continue
+		}
+		data, err := json.Marshal([]any{f.Rafters.Under, f.Rafters.Rows})
+		if err != nil {
+			return err
+		}
+		size += len(data)
+	}
+	if size <= limit {
+		return nil
+	}
+	p.RaftersLeftOut = i18n.T(lang, raftersLeftOut)
+	for i := range p.Panels {
+		if r := p.Panels[i].Rafters; r != nil {
+			short := *r
+			short.Under, short.Rows = nil, nil
+			p.Panels[i].Rafters = &short
+		}
+	}
+	return nil
 }
 
 var sourceText = map[geometry.Provenance]string{observation.Survey: "measured", observation.Plan: "read off a plan", observation.Assumed: "assumed"}

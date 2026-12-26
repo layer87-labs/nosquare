@@ -204,6 +204,87 @@ func TestBattensBelowPanelsAreDrawnWhenAskedFor(t *testing.T) {
 	}
 }
 
+func TestASheetSaysWhatThePanelsGoAround(t *testing.T) {
+	_, r := houses.TwoWings(t).Derive()
+	all := sheets(t, modelOf(t, r.Geometry, "en", 0), Request{Types: []string{"panels"}, Planned: true, Field: "e-solar-main-south"})
+	outlines, names := 0, 0
+	for _, x := range all[0].Drawing.Items {
+		if n, ok := x.(Text); ok && n.Value == "Roof of the gable" {
+			names++
+		}
+		if p, ok := x.(Path); ok && p.Style.ID == "e-roof-gable" {
+			outlines++
+		}
+	}
+	if outlines == 0 || names != 1 {
+		t.Errorf("%d outlines of the gable with %d names", outlines, names)
+	}
+	// where the drawing has no room for a name, the notes have it
+	g := *r.Geometry
+	g.Solar = slices.Clone(g.Solar)
+	for i, f := range g.Solar {
+		if f.ID == "e-solar-main-south" {
+			small := *f
+			at := f.KeptFree[len(f.KeptFree)-1].Ring[0]
+			small.KeptFree = []geometry.KeptFree{{ID: "e-roof-gable", Ring: []geometry.Point3{at, {at[0] + 300, at[1], at[2]}, {at[0] + 300, at[1] + 300, at[2] + 250}, {at[0], at[1] + 300, at[2] + 250}}}}
+			g.Solar[i] = &small
+		}
+	}
+	all = sheets(t, modelOf(t, &g, "en", 0), Request{Types: []string{"panels"}, Planned: true, Field: "e-solar-main-south"})
+	if text := onPaper(all[0]); !strings.Contains(text, "The panels go around: Roof of the gable.") {
+		t.Errorf("a small thing has no name: %s", text)
+	}
+}
+
+func TestRaftersInAGapThatAreBelowNoPanel(t *testing.T) {
+	const remark = "more of them are recorded in between"
+	if text := onPaper(raftersSheet(t, "rafters shortened at a valley")); strings.Contains(text, remark) {
+		t.Errorf("no rafter is recorded in the gap: %s", text)
+	}
+	g, id := houses.RaftersBelowPanels(t, load(t, "detached-house"), "rafters shortened at a valley")
+	for _, e := range g.Elements {
+		if e.ID == "e-jack-1" { // one that ends above the gable, below no panel
+			x := *e
+			x.ID, x.Solids = "e-between", []geometry.Solid{movedAlong(e.Solids[0], 5000-12620)}
+			g.Elements = append(slices.Clone(g.Elements), &x)
+			break
+		}
+	}
+	all := sheets(t, modelOf(t, g, "en", 0), Request{Types: []string{"panels"}, Planned: true, Field: id})
+	if text := onPaper(all[0]); strings.Count(text, remark) != 1 {
+		t.Errorf("nothing says that there are rafters in the gap: %s", text)
+	}
+}
+
+func movedAlong(s geometry.Solid, x float64) geometry.Solid {
+	s.Bottom, s.Top = slices.Clone(s.Bottom), slices.Clone(s.Top)
+	for _, ring := range [][]geometry.Point3{s.Bottom, s.Top} {
+		for i := range ring {
+			ring[i][0] += x
+		}
+	}
+	return s
+}
+
+func TestAListOfVeryManyRaftersFitsOnASheet(t *testing.T) {
+	g, id := houses.RaftersBelowPanels(t, load(t, "detached-house"), "a single one")
+	g.Elements = slices.Clone(g.Elements)
+	for i, e := range g.Elements {
+		if e.ID == "e-one" {
+			x := *e
+			x.Solids, x.Count = nil, 488
+			for n := range x.Count {
+				x.Solids = append(x.Solids, movedAlong(e.Solids[0], float64(n%8)))
+			}
+			g.Elements[i] = &x
+		}
+	}
+	all := sheets(t, modelOf(t, g, "en", 0), Request{Types: []string{"panels"}, Planned: true, Field: id})
+	if text := onPaper(all[0]); !strings.Contains(text, "and 388 more") {
+		t.Errorf("the list does not say what it leaves out: %s", text)
+	}
+}
+
 func TestOneFieldOfPanelsAlone(t *testing.T) {
 	_, r := houses.TwoWings(t).Derive()
 	m := modelOf(t, r.Geometry, "de", 0)

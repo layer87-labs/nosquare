@@ -31,6 +31,16 @@ points:
   - {id: "p-rafter-4", kind: "structure"}
   - {id: "p-rafter-5", kind: "structure"}
   - {id: "p-rafter-6", kind: "structure"}
+  - {id: "p-jack-11", kind: "structure"}
+  - {id: "p-jack-12", kind: "structure"}
+  - {id: "p-jack-21", kind: "structure"}
+  - {id: "p-jack-22", kind: "structure"}
+  - {id: "p-jack-31", kind: "structure"}
+  - {id: "p-jack-32", kind: "structure"}
+  - {id: "p-jack-41", kind: "structure"}
+  - {id: "p-jack-42", kind: "structure"}
+  - {id: "p-valley-1", kind: "structure"}
+  - {id: "p-valley-2", kind: "structure"}
 elements:
   - id: "e-roof-main"
     name: "Roof of the main house"
@@ -46,8 +56,9 @@ elements:
     type: "core:roof"
     build_up: "b-wing"
     planes:
-      - {id: "west", points: ["p-roof-7", "p-roof-8", "p-roof-9", "p-roof-10"], material: "clay tiles"}
-      - {id: "east", points: ["p-roof-11", "p-roof-12", "p-roof-10", "p-roof-9"], material: "clay tiles"}
+      - {id: "west", points: ["p-roof-8", "p-roof-9", "p-roof-3", "p-roof-2"], material: "clay tiles"}
+      - {id: "west-behind", points: ["p-roof-7", "p-roof-5", "p-roof-3", "p-roof-10"], material: "clay tiles"}
+      - {id: "east", points: ["p-roof-11", "p-roof-12", "p-roof-10", "p-roof-3", "p-roof-9"], material: "clay tiles"}
   - id: "e-roof-gable"
     name: "Roof of the gable"
     names: {de: "Dach Zwerchgiebel"}
@@ -83,3 +94,33 @@ elements:
     ends: "plumb"
     last: true
     towards: "p-rafter-6"
+  - id: "e-jack-1"
+    name: "Jack rafter 1"
+    names: {de: "Schifter 1"}
+    type: "core:rafter"
+    line: ["p-jack-11", "p-jack-12"]
+    ends: "plumb"
+  - id: "e-jack-2"
+    name: "Jack rafter 2"
+    names: {de: "Schifter 2"}
+    type: "core:rafter"
+    line: ["p-jack-21", "p-jack-22"]
+    ends: "plumb"
+  - id: "e-jack-3"
+    name: "Jack rafter 3"
+    names: {de: "Schifter 3"}
+    type: "core:rafter"
+    line: ["p-jack-31", "p-jack-32"]
+    ends: "plumb"
+  - id: "e-jack-4"
+    name: "Jack rafter 4"
+    names: {de: "Schifter 4"}
+    type: "core:rafter"
+    line: ["p-jack-41", "p-jack-42"]
+    ends: "plumb"
+  - id: "e-valley-rafter"
+    name: "Valley rafter"
+    names: {de: "Kehlsparren"}
+    type: "core:rafter"
+    line: ["p-valley-1", "p-valley-2"]
+    ends: "plumb"

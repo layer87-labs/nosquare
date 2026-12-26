@@ -95,6 +95,9 @@ func (j *job) roof(ctx context.Context, now *state) (*Result, error) {
 	return answeredWithin(a, visibleJSON, planBytes)
 }
 
+// mostRafters are the bytes for single rafters in an answer.
+const mostRafters = answerBytes / 3
+
 // PlannedAnswer is what ToolPlanned answers.
 type PlannedAnswer struct {
 	planning.Plan
@@ -239,6 +242,9 @@ func (j *job) planned(ctx context.Context, now *state) (*Result, error) {
 			return nil, err
 		}
 		a.Overview.Shade(now.result.Geometry, a.Sun)
+	}
+	if err := a.Shorten(mostRafters, lang); err != nil {
+		return nil, err
 	}
 	return answered(a)
 }

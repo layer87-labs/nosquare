@@ -160,7 +160,7 @@ func TestTheViewerFindsTheSameBattens(t *testing.T) {
 			}
 		}
 		for _, y := range x.in.Roofs {
-			if y.ID == c.Geometry.Solar[0].Roof {
+			if y.Type != geometry.RoofWindowType {
 				c.Geometry.Roofs = append(c.Geometry.Roofs, y)
 			}
 		}

@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import type { Geometry } from '../src/contract.ts';
 import { dict } from '../src/i18n.ts';
 import { Model } from '../src/model.ts';
-import { linesOf, raftersUnder } from '../src/rafters.ts';
+import { linesOf, raftersUnder, spacing } from '../src/rafters.ts';
 import { buildParts } from '../src/scene/parts.ts';
 import { readFileSync } from 'node:fs';
 import { makeStyler } from '../src/scene/styles.ts';
@@ -50,6 +50,7 @@ interface Case {
   want: {
     recorded: boolean; along: number; askew?: string[]; planned: number;
     under: { number: number; element: string; at: number; from: number; to: number; ends?: number[]; basis: string; state: string }[];
+    usual: { length: number }[] | null; wide: { length: number }[] | null;
     rows: { numbers: number[]; steps: { length: number; basis: string; between?: number }[] }[] | null;
   };
 }
@@ -67,5 +68,10 @@ it.each(cases.map((c) => [c.name, c] as const))('finds the same as the drawing: 
   });
   const rows = c.want.rows ?? [];
   expect(found.rows.map((r) => [r.numbers, r.steps.map((s) => [s.basis, s.between])])).toEqual(rows.map((r) => [r.numbers, r.steps.map((s) => [s.basis, s.between ?? 0])]));
+  const { usual, wide } = spacing(found.rows);
+  for (const [got, want] of [[usual, c.want.usual ?? []], [wide, c.want.wide ?? []]] as const) {
+    expect(got).toHaveLength(want.length);
+    got.forEach((s, i) => near(s.length, want[i].length));
+  }
   found.rows.forEach((r, i) => r.steps.forEach((s, k) => near(s.length, rows[i].steps[k].length)));
 });

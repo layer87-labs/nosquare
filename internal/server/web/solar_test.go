@@ -522,7 +522,7 @@ func TestAllPanelsOfABuilding(t *testing.T) {
 	ada := i.person("ada@example.org")
 	house := field(t, ada.api("POST", "/buildings?name=Wings", archive(t, "../internal/houses/testdata/two-wings", nil), "Content-Type", "application/zip"), "building")
 	page := ada.get("/buildings/" + house + "/solar").Body
-	for _, want := range []string{"39 panels · 17.2 kWp", "The yield covers 25 of 39 panels", "Roof of the main house, faces south", "12 panels · 40° · ", "31 % · 5020 kWh", "Roof of the garage, flat roof",
+	for _, want := range []string{"42 panels · 18.5 kWp", "The yield covers 28 of 42 panels", "Roof of the main house, faces south", "15 panels · 40° · ", "36 % · 6270 kWh", "Roof of the garage, flat roof",
 		`sel=e-solar-wing-west&amp;mark=e-solar-wing-west`, "PVGIS"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page does not say %q", want)
@@ -532,7 +532,7 @@ func TestAllPanelsOfABuilding(t *testing.T) {
 		t.Errorf("%d sides with their shade", strings.Count(page, "% shade"))
 	}
 	all, _ := at(ada.connect(true, house).must("read_plan", map[string]any{"building_id": house}), "result.panels_overview").(map[string]any)
-	if fmt.Sprintf("%v %v %v %v", all["panels"], all["kilowatts"], all["yearly"], all["without_yearly"]) != "39 17.16 9710 14" || len(all["sides"].([]any)) != 8 {
+	if fmt.Sprintf("%v %v %v %v", all["panels"], all["kilowatts"], all["yearly"], all["without_yearly"]) != "42 18.48 10960 14" || len(all["sides"].([]any)) != 8 {
 		t.Errorf("read_plan: %v", all)
 	}
 

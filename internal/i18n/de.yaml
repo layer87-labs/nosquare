@@ -1864,6 +1864,8 @@
 "Rafters are recorded on this side of the roof, but none lies below the panels.": "Auf dieser Dachseite sind Sparren erfasst, aber unter den Modulen liegt keiner."
 "%d rafters below the panels": "%d Sparren unter den Modulen"
 "%s mm from middle to middle (%s)": "%s mm von Mitte zu Mitte (%s)"
+"once %.0f mm (no rafter recorded between, %s)": "einmal %.0f mm (dazwischen kein Sparren erfasst, %s)"
+"This building has very many rafters below panels. Only the text of each field is given here, not the places of single rafters: they are in the panel plan of each field.": "Dieses Gebäude hat sehr viele Sparren unter Modulen. Hier steht nur der Text zu jedem Feld, nicht die Lage einzelner Sparren: Die steht im Modulplan jedes Feldes."
 "first one %.0f mm from the left edge of the roof (%s)": "der erste %.0f mm vom linken Dachrand (%s)"
 "first one %.0f mm from the lower edge of the roof (%s)": "der erste %.0f mm von der Traufe (%s)"
 "read off a plan": "aus einem Plan"
