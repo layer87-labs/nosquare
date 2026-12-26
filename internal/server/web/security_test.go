@@ -151,12 +151,14 @@ func TestQueueDoesNotTellWhoHasAnAccount(t *testing.T) {
 		}
 		return time.Since(begin)
 	}
-	for range 3 {
+	least := time.Hour
+	for range 3 { // a mail that waits for another one does so every time, a busy machine does not
 		known, unknown := probe("victim@example.org"), probe("nobody@example.org")
 		t.Logf("own mail after: known address %v, unknown address %v", known, unknown)
-		if known-unknown > 150*time.Millisecond {
-			t.Error("the arrival of the own mail tells that the address has an account")
-		}
+		least = min(least, known-unknown)
+	}
+	if least > 150*time.Millisecond {
+		t.Error("the arrival of the own mail tells that the address has an account")
 	}
 }
 

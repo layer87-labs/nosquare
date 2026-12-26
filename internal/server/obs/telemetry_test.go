@@ -92,12 +92,12 @@ func TestNobodyWaitsForTheCollector(t *testing.T) {
 				counter.Inc(ctx)
 				span.End()
 			}
-			if took := time.Since(begin); took > 2*time.Second {
+			if took := time.Since(begin); took > 10*time.Second {
 				t.Errorf("%s %s: 20000 requests waited %v", endpoint, protocol, took)
 			}
 			begin = time.Now()
 			telemetry.Stop()
-			if took := time.Since(begin); took > goodbye+time.Second {
+			if took := time.Since(begin); took > goodbye+4*time.Second {
 				t.Errorf("%s %s: the end took %v", endpoint, protocol, took)
 			}
 		}

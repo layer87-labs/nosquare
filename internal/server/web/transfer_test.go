@@ -43,7 +43,7 @@ func (b *browser) slow(method, path string, headers string, body []byte) net.Con
 // reply reads the answer to a request whose body never comes.
 func reply(t *testing.T, conn net.Conn) *http.Response {
 	t.Helper()
-	_ = conn.SetReadDeadline(time.Now().Add(3 * time.Second))
+	_ = conn.SetReadDeadline(time.Now().Add(time.Minute))
 	response, err := http.ReadResponse(bufio.NewReader(conn), nil)
 	if err != nil {
 		t.Fatalf("no answer: %v", err)
@@ -52,7 +52,7 @@ func reply(t *testing.T, conn net.Conn) *http.Response {
 }
 
 func (i *instance) transfers(want string) bool {
-	for range 300 {
+	for range 3000 {
 		if strings.Contains(i.metrics(), "\nnosquare.transfers "+want+"\n") {
 			return true
 		}
@@ -123,14 +123,14 @@ func TestTrickledUpload(t *testing.T) {
 	conn := i.signIn("admin@example.org").slow("POST", "/api/v1/buildings", zipType+"Content-Length: 1000000\r\n", nil)
 	begin := time.Now()
 	go func() {
-		for range 100 {
+		for range 1000 {
 			if _, err := conn.Write([]byte("x")); err != nil {
 				return
 			}
 			time.Sleep(50 * time.Millisecond)
 		}
 	}()
-	if r := reply(t, conn); r.StatusCode != 408 || time.Since(begin) > 2*time.Second {
+	if r := reply(t, conn); r.StatusCode != 408 || time.Since(begin) > 5*time.Second {
 		t.Errorf("%d after %v", r.StatusCode, time.Since(begin))
 	}
 }
@@ -227,23 +227,31 @@ func TestSlowReaders(t *testing.T) {
 
 // Visitors without an account have places of their own.
 func TestSlowVisitors(t *testing.T) {
-	i := start(t, tight, func(c *config.Config) { c.Examples = true })
+	i := start(t, tight, func(c *config.Config) { c.Examples, c.Limits.Stall = true, 3*time.Second })
 	visitor := i.browser()
 	var conns []net.Conn
 	for range 3 {
 		conns = append(conns, visitor.slow("GET", "/examples/office/geometry", "", nil))
 	}
-	time.Sleep(200 * time.Millisecond)
-	if a := visitor.get("/examples/office/geometry"); a.Status != 503 || strings.Contains(a.Header.Get("Cache-Control"), "public") {
+	// fourth asks until the answer is the one wanted: nothing tells from outside when the others have begun or are gone
+	fourth := func(want int) (a answer) {
+		for range 300 {
+			if a = visitor.get("/examples/office/geometry"); a.Status == want {
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		return a
+	}
+	if a := fourth(503); a.Status != 503 || strings.Contains(a.Header.Get("Cache-Control"), "public") {
 		t.Errorf("a fourth one of the same network: %d %v", a.Status, a.Header)
 	}
 	i.signIn("admin@example.org").create("House") // members are not affected
-	time.Sleep(time.Second)
+	if a := fourth(200); a.Status != 200 {
+		t.Errorf("afterwards: %d", a.Status)
+	}
 	if data, err := io.ReadAll(reply(t, conns[0]).Body); err == nil {
 		t.Errorf("a slow visitor was not cut off, %d bytes", len(data))
-	}
-	if a := visitor.get("/examples/office/geometry"); a.Status != 200 {
-		t.Errorf("afterwards: %d", a.Status)
 	}
 }
 

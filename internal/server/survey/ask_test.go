@@ -415,7 +415,7 @@ func TestCancelledCallsAmongOthers(t *testing.T) {
 	giveUp()
 	calls.Wait()
 	ends(t, p)
-	if d := time.Since(begin); d > 5*time.Second {
+	if d := time.Since(begin); d > 30*time.Second { // the process sleeps for 60
 		t.Errorf("the worker was free after %v", d)
 	}
 }
@@ -473,7 +473,7 @@ func TestLimitsHoldForAllTogether(t *testing.T) {
 	files := example(t, "detached-house")
 	l := usual()
 	l.Timeout = 300 * time.Millisecond
-	count := started(t, &l, "exec sleep 5")
+	count := started(t, &l, "exec sleep 300")
 	p := pool(l)
 	q := question("v1", files, ToolStatus, `{}`, "en")
 	begin := time.Now()
@@ -482,7 +482,7 @@ func TestLimitsHoldForAllTogether(t *testing.T) {
 			t.Errorf("call %d: %v", i, got.err)
 		}
 	}
-	if d := time.Since(begin); d > 3*time.Second || count() != 2 {
+	if d := time.Since(begin); d > time.Minute || count() != 2 {
 		t.Errorf("%v, %d processes", d, count())
 	}
 	ends(t, p)

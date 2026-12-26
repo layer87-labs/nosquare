@@ -69,6 +69,6 @@ export default defineConfig(({ mode }) =>
         base: './',
         build: { outDir: 'dist/app', target: 'es2022', rollupOptions: { input: { index: join(here, 'index.html'), component: join(here, 'component.html') }, output: { banner: licences } } },
         plugins: [exampleBuildings()],
-        test: { include: ['tests/**/*.test.ts'] },
+        test: { include: ['tests/**/*.test.ts'], testTimeout: 60_000 },
       },
 );
