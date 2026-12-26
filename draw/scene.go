@@ -17,6 +17,7 @@ type scene struct {
 	mask     []area // hides everything: what the section cuts
 	// An edge between two surfaces that continue each other within crease mm of depth is a joint, not an edge.
 	crease float64
+	order  map[[2]int]int // of two surfaces, see before
 }
 
 func box(low, high p2) rtree.Box {
@@ -24,7 +25,7 @@ func box(low, high p2) rtree.Box {
 }
 
 func (m *Model) newScene(faces []face, mask shape, crease float64) *scene {
-	s := &scene{faces: inSight(faces), mask: mask.Areas(), crease: crease}
+	s := &scene{faces: inSight(faces), mask: mask.Areas(), crease: crease, order: map[[2]int]int{}}
 	items := make([]rtree.BulkItem, len(s.faces))
 	for i, f := range s.faces {
 		grown := m.kit.Offset(f.outline.Shape(), 0.3).Areas()
@@ -151,6 +152,14 @@ func (s *scene) visible(p, q p2, depth plane.Plane, self int) []line {
 		if i == self {
 			continue
 		}
+		if self >= 0 {
+			if order := s.before(self, i); order > 0 {
+				continue
+			} else if order < 0 {
+				hidden = append(hidden, s.outlines[i].Covered(p, q)...)
+				continue
+			}
+		}
 		// how far the line lies behind the other surface at both ends; linear in between
 		a := depth.Z(p) - s.faces[i].plane.Z(p) - behind
 		b := depth.Z(q) - s.faces[i].plane.Z(q) - behind
@@ -217,7 +226,13 @@ func (s *scene) nearest(p p2, self int) int {
 	best, depth := -1, math.Inf(1)
 	for _, i := range s.near(p, p) {
 		d := s.faces[i].plane.Z(p)
-		if (d < depth-samePlane || i == self && d < depth+samePlane) && s.outlines[i].Contains(p) {
+		closer := d < depth-samePlane || i == self && d < depth+samePlane
+		if best >= 0 {
+			if order := s.before(i, best); order != 0 {
+				closer = order > 0
+			}
+		}
+		if closer && s.outlines[i].Contains(p) {
 			best, depth = i, d
 		}
 	}
@@ -226,11 +241,15 @@ func (s *scene) nearest(p p2, self int) int {
 
 func (s *scene) withoutJoints(part line, self int) []line {
 	var result []line
+	gap := 1.0
+	if isTimber(s.faces[self].tag) { // stretches leaves out pieces of a mm, and many timbers lie side by side
+		gap = 4
+	}
 	for _, x := range s.stretches(part[0], part[1]) {
 		if s.isJoint(x, self) {
 			continue
 		}
-		if n := len(result); n > 0 && plane.Round(plane.Dist(result[n-1][1], x[0]), 6) < 1 {
+		if n := len(result); n > 0 && plane.Round(plane.Dist(result[n-1][1], x[0]), 6) < gap {
 			result[n-1][1] = x[1]
 		} else {
 			result = append(result, x)
