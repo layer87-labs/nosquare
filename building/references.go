@@ -16,6 +16,7 @@ import (
 type references struct {
 	b        *Building
 	stored   bool // see Limits
+	named    int  // how often ids were suggested
 	problems fault.List
 }
 
@@ -31,13 +32,24 @@ func (r *references) need(id, place string, categories ...string) bool {
 	e, exists := r.b.index[id]
 	switch {
 	case !exists:
-		r.fail(place, "%s does not exist", id)
+		r.nowhere(id, place, categories)
 	case !slices.Contains(categories, e.category):
 		r.fail(place, "%s is a %s, expected %s", id, e.category, strings.Join(categories, " or "))
 	default:
 		return true
 	}
 	return false
+}
+
+// nowhere names what could have been meant. A file with very many wrong ids gets that for the first ones.
+func (r *references) nowhere(id, place string, categories []string) {
+	if r.named++; r.named <= 10 {
+		if there := Nearest(id, r.b.IDs(categories...)); there != "" {
+			r.fail(place, "%s does not exist; there are: %s", id, there)
+			return
+		}
+	}
+	r.fail(place, "%s does not exist", id)
 }
 
 func (r *references) points(ids []string, place string) bool {
@@ -78,7 +90,7 @@ func (r *references) edge(f Face, place string) {
 		missing = []string{strings.Join(f.Edge, " and ")}
 	}
 	for _, p := range missing {
-		r.fail(place, "%s is not on the ring of %s", p, host)
+		r.fail(place, "%s is not on the ring of %s, which has: %s", p, host, Nearest(p, slices.Concat(rings...)))
 	}
 }
 

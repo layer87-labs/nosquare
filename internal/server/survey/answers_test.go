@@ -116,3 +116,36 @@ func TestStackOfAPanicIsLogged(t *testing.T) {
 		t.Error("what a panic was about can be content of a building")
 	}
 }
+
+func TestMessagesNameWhatIsAllowed(t *testing.T) {
+	p := patient()
+	files := example(t, "detached-house")
+	for _, c := range []struct {
+		tool  Tool
+		wants []string
+	}{
+		{edits(`{"op":"add","kind":"element","values":{"id":"e-bench","type":"core:bench","object":"bench","at":"p-apple"}}`), []string{"stands outside", "in: plot"}},
+		{edits(`{"op":"add","kind":"element","in":"garden","values":{"id":"e-bench","type":"core:bench","object":"bench","at":"p-apple"}}`), []string{"in: plot"}},
+		{edits(`{"op":"add","kind":"element","in":"garden","values":{"id":"e-box","type":"core:heater"}}`), []string{`"garden" is no place`, "in: plot"}},
+		{edits(`{"op":"add","kind":"point","in":"structure","values":{"id":"p-x","kind":"beam"}}`), []string{"in: plot", "s-ground", "sys-"}},
+		{edits(`{"op":"add","kind":"point","values":{"id":"p-x","kind":"beam"}}`), []string{"in: plot", "s-ground"}},
+		{edits(`{"op":"add","kind":"room","in":"s-first","values":{"id":"r-x"}}`), []string{"s-ground", "s-upper"}},
+		{edits(`{"op":"set","kind":"room","id":"r-lving","values":{"name":"x"}}`), []string{"r-living"}},
+		{edits(`{"op":"set","kind":"room","id":"r-living","values":{"boundary":["p-living-1","p-living-2","p-livng-3"]}}`), []string{"p-livng-3 does not exist; there are: p-living-"}},
+		{Tool{Name: ToolRead, Args: []byte(`{"part":"object","id":"n-boilr"}`)}, []string{"there is no object", "n-"}},
+	} {
+		c.tool.Language = "en"
+		holds(t, refusal(t, p, files, c.tool), c.wants...)
+	}
+	// an element in a storey was always taken, the storey only says nothing
+	asked(t, p, files, edits(`{"op":"add","kind":"element","in":"s-ground","values":{"id":"e-box","type":"core:heater","placement":{"host":{"room":"r-living","edge":["p-living-1","p-living-2"]},"anchor":"p-living-1"}}}`))
+}
+
+func TestReadADevice(t *testing.T) {
+	p := patient()
+	files := example(t, "detached-house")
+	answer, _ := asked(t, p, files, Tool{Name: ToolRead, Args: []byte(`{"part":"object","id":"n-kitchen-sink"}`)})
+	if pick(answer, "geometry.position.0") == nil || pick(answer, "geometry.mounting_height") == nil || pick(answer, "geometry.room") != "r-kitchen" {
+		t.Errorf("%v", pick(answer, "geometry"))
+	}
+}

@@ -16,6 +16,7 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/layer87-labs/nosquare"
+	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/internal/server/auth"
 	"github.com/layer87-labs/nosquare/internal/server/i18n"
 	"github.com/layer87-labs/nosquare/internal/server/product"
@@ -357,7 +358,14 @@ func (m *client) explain(err error) toolError {
 	}
 	p := problemOf(err)
 	note(m.r, func(i *info) { i.code, i.err = p.Code, err })
-	lines := []string{p.Code + ": " + p.text("en")}
+	heading := p.text("en")
+	switch fault.Code(p.Code) { // a page says of these that the files do not fit together, but here nobody has sent files
+	case fault.Ref:
+		heading = "Something that is named does not exist or does not belong there"
+	case fault.Schema:
+		heading = "A value does not have the form it needs"
+	}
+	lines := []string{p.Code + ": " + heading}
 	for i, problem := range p.Errors {
 		if i == 20 {
 			lines = append(lines, fmt.Sprintf("and %d more", len(p.Errors)-i))
