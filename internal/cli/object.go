@@ -199,7 +199,7 @@ type changes struct {
 	room, wall, corner           *string
 	distance, middle, out, above *string
 	turn                         *float64
-	mirror                       *string
+	mirror, fixed                *string
 	name, note                   *string
 	source, evidence, by, date   *string
 	params                       map[string]furniture.Measure
@@ -217,6 +217,7 @@ func changeFlags(flags *flag.FlagSet) *changes {
 		above:    flags.String("above", "", "height of its bottom above the floor"),
 		turn:     flags.Float64("turn", 0, "degrees counter-clockwise seen from above; 0: its back is at the wall"),
 		mirror:   flags.String("mirror", "", "yes or no: left and right exchanged; default: as the corner needs it"),
+		fixed:    flags.String("fixed", "", "yes: part of the house, such as a railing; no: can be carried away; default: as its type says"),
 		name:     flags.String("name", "", "display name"),
 		note:     flags.String("note", "", "remark"),
 		source:   flags.String("source", "survey", "of the lengths without ~: survey (measured), plan, statement or assumption"),
@@ -283,6 +284,13 @@ func (c *changes) read(b *survey.Catalogue, given map[string]bool) (furniture.Ch
 		out.Mirror = &mirror
 	default:
 		return out, fault.New(fault.Usage, "--mirror", "is yes or no")
+	}
+	switch *c.fixed {
+	case "":
+	case "yes", "no":
+		out.Fixed = new(*c.fixed == "yes")
+	default:
+		return out, fault.New(fault.Usage, "--fixed", "is yes or no")
 	}
 	if *c.room == "" && *c.wall == "" && *c.corner == "" {
 		return out, nil

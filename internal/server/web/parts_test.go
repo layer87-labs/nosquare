@@ -97,6 +97,17 @@ func TestPartsPage(t *testing.T) {
 		t.Errorf("washbasin after taking it back: %s", text)
 	}
 
+	// a shelf that is built in
+	if text := at("e-shelf-1"); !strings.Contains(text, "furniture") {
+		t.Errorf("shelf: %s", text)
+	}
+	send("id", "e-shelf-1", "fixed", "yes")
+	if text := at("e-shelf-1"); !strings.Contains(text, "built in") {
+		t.Errorf("shelf that is built in: %s", text)
+	}
+	refused("id", "e-shelf-1", "fixed", "yes")
+	refused("id", "op-study-door", "fixed", "yes")
+
 	refused("template", "table", "wall", "r-kitchen 1-2", "distance", "0")
 	refused("template", "steps", "wall", "r-nowhere 1-2", "distance", "0")
 	refused("template", "steps", "wall", "r-kitchen 1-2")
@@ -128,6 +139,7 @@ func TestPartsForAnAIClient(t *testing.T) {
 	}
 	edit := map[string]any{"building_id": house, "base_version": version, "operations": []any{
 		map[string]any{"op": "place", "place": map[string]any{"template": "partition", "room": "r-kitchen", "wall": []string{"1", "2"}, "distance": "500", "sizes": map[string]any{"depth": "1200"}}},
+		map[string]any{"op": "place", "id": "e-shelf-1", "place": map[string]any{"fixed": true}},
 		map[string]any{"op": "set_properties", "id": "n-basin-shower", "values": map[string]any{"plumb.bowls": 2}},
 		map[string]any{"op": "set_properties", "id": "op-study-door", "values": map[string]any{"core.door_glass": "part"}},
 	}, "observations": []any{
@@ -141,7 +153,7 @@ func TestPartsForAnAIClient(t *testing.T) {
 	plan["confirm"] = ai.must("change_plan", plan)["confirm"]
 	ai.must("change_plan", plan)
 	page := words(ada.get("/buildings/" + house + "/parts").Body)
-	for _, want := range []string{"Partition · Kitchen", "Length: 1200 mm", "Bowls: 2", "Glass in the door: A pane", "Detector"} {
+	for _, want := range []string{"Partition · Kitchen", "Length: 1200 mm", "Bowls: 2", "built in", "Glass in the door: A pane", "Detector"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("no %q on the page", want)
 		}

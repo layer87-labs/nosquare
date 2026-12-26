@@ -424,6 +424,7 @@ type Element struct {
 	Shutter        *Shutter   `json:"shutter,omitempty"`
 	// Assumed are the measures of its template that nobody entered: they are drawn with the usual value.
 	Assumed    []string       `json:"assumed,omitempty"`
+	Fixed      *bool          `json:"fixed,omitempty"` // when somebody said it; nil: its type decides, see Movable
 	Steps      *Steps         `json:"steps,omitempty"`
 	Props      map[string]any `json:"props"`
 	State      building.State `json:"state"`

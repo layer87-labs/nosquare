@@ -39,6 +39,7 @@ type PartsAnswer struct {
 	Placed    []PartObject        `json:"placed"`
 	Doors     []PartDoor          `json:"doors"`
 	Devices   []PartDevice        `json:"devices"`
+	Others    []PartOther         `json:"others,omitempty"`
 	Templates []PartTemplate      `json:"templates"`
 	Choices   map[string][]Choice `json:"choices"`
 }
@@ -198,7 +199,13 @@ func (j *job) parts(ctx context.Context, now *state) (*Result, error) {
 		a.Templates = append(a.Templates, x)
 	}
 	for _, e := range now.b.Elements {
-		if !slices.Contains(PartTemplates, e.Object) || e.State == building.Removed {
+		if e.Object == "" || e.State == building.Removed {
+			continue
+		}
+		if !slices.Contains(PartTemplates, e.Object) {
+			if e.Placement != nil && e.Placement.Host.Room != "" {
+				a.Others = append(a.Others, PartOther{ID: e.ID, Name: cmp.Or(said(e.Named), templateName(e.Object)), Room: room(e.Placement.Host.Room), Fixed: isFixed(now.b, e)})
+			}
 			continue
 		}
 		x := PartObject{ID: e.ID, Template: e.Object, Name: cmp.Or(said(e.Named), templateName(e.Object)), Sizes: map[string]PartValue{}}
@@ -261,6 +268,14 @@ func (j *job) parts(ctx context.Context, now *state) (*Result, error) {
 // partGutter is a measure that says yes or no.
 const partGutter = "gutter"
 
+// PartOther is another object in a room, which counts as furniture unless somebody says that it is built in.
+type PartOther struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Room  string `json:"room"`
+	Fixed bool   `json:"fixed"`
+}
+
 // PartArgs place, change or remove one of them. What is left out stays as it is, and stays unknown when nobody knew it.
 type PartArgs struct {
 	Template string             `json:"template,omitempty"` // for a new object
@@ -271,8 +286,17 @@ type PartArgs struct {
 	Distance *float64           `json:"distance,omitempty"` // from the left corner of the wall, seen from inside
 	Lower    *float64           `json:"lower,omitempty"`    // how much lower than the floor of the room the terrace lies
 	Sizes    map[string]float64 `json:"sizes,omitempty"`
+	Fixed    *bool              `json:"fixed,omitempty"`  // of another object
 	Values   map[string]string  `json:"values,omitempty"` // of properties; an empty one says that it is not known
 	Source   string             `json:"source,omitempty"`
+}
+
+func isFixed(b *building.Building, e *building.Element) bool {
+	if e.Fixed != nil {
+		return *e.Fixed
+	}
+	t, _ := b.Registry.Type(e.Type)
+	return t.Group != "furniture"
 }
 
 func (j *job) part(ctx context.Context, now *state) (*Result, error) {
@@ -288,6 +312,16 @@ func (j *job) part(ctx context.Context, now *state) (*Result, error) {
 	e := now.b.Element(args.ID)
 	if args.Template == "" && e == nil {
 		return j.partValues(ctx, now, args)
+	}
+	if e != nil && e.Object != "" && args.Fixed != nil {
+		if isFixed(now.b, e) == *args.Fixed {
+			return nil, fault.New(fault.Usage, "", "nothing has changed")
+		}
+		store := storage.NewMemory(now.files)
+		if err := furniture.Set(ctx, store, now.b, e.ID, furniture.Change{Fixed: args.Fixed, Origin: furniture.Origin{Source: args.Source, By: t.By, Date: t.day()}}); err != nil {
+			return nil, err
+		}
+		return j.partDone(ctx, now, store)
 	}
 	if e != nil && !slices.Contains(PartTemplates, e.Object) || e == nil && !slices.Contains(PartTemplates, args.Template) {
 		return nil, fault.New(fault.Ref, cmp.Or(args.ID, args.Template), "there is no object with this id")

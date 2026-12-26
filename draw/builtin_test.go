@@ -250,3 +250,19 @@ func TestBowlsAndTapsInThePlanAsCounted(t *testing.T) {
 		t.Errorf("a double sink adds %d marks", n-before)
 	}
 }
+
+// A railing made from a box is missing in a plan without furniture, until somebody says that it is built in.
+func TestABuiltInBoxIsInEveryPlan(t *testing.T) {
+	for fixed, want := range map[string]bool{"": false, ", fixed: true": true} {
+		h := houses.Example(t, "detached-house")
+		h.Edit("model/elements/furniture.yaml", "elements:\n", `elements:
+  - {id: "e-new", type: "core:object", object: "box"`+fixed+`, placement: {host: {room: "r-living", edge: ["p-living-1", "p-living-2"]}, anchor: "p-living-1", align: "side"}}
+`)
+		h.Add(houses.Row{"kind": "position", "target": "e-new", "along": 500, "height": 0, "depth": 0})
+		_, r := h.Derive()
+		drawn := slices.ContainsFunc(sheets(t, modelOf(t, r.Geometry, "en", 0), Request{Types: []string{"plan"}, Storey: "s-ground"})[0].Drawing.Items, func(x Item) bool { return x.Look().ID == "e-new" })
+		if drawn != want {
+			t.Errorf("%q: drawn %v", fixed, drawn)
+		}
+	}
+}

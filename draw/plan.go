@@ -453,7 +453,7 @@ func (p *plan) cutElement(e *geometry.Element, s shape) {
 		}
 	}
 	pen, dash := "cut", ""
-	if p.m.g.Types[e.Type].Group == geometry.FixedGroup {
+	if p.m.g.Group(e) == geometry.FixedGroup {
 		pen = "visible"
 		if e.Guessed("width", "depth") { // thickness and length
 			dash = "undetermined"

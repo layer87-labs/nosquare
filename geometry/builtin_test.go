@@ -81,3 +81,28 @@ func TestPartitionIsNoFurnitureAndLeavesTheRoomAlone(t *testing.T) {
 		}
 	}
 }
+
+// What somebody said, built in or to be carried away, counts more than the type.
+func TestFixedSaysWhetherAnObjectIsPartOfTheHouse(t *testing.T) {
+	for _, c := range []struct {
+		kind, template, fixed string
+		movable               bool
+		group                 string
+	}{
+		{"core:object", "box", "", true, "furniture"},
+		{"core:object", "box", ", fixed: true", false, "fixed"},
+		{"core:partition", "partition", ", fixed: false", true, "furniture"},
+		{"core:step", "steps", ", fixed: false", true, "furniture"},
+		{"core:partition", "partition", ", fixed: true", false, "fixed"},
+	} {
+		g := furnish(t, `  - {id: "e-a", type: "`+c.kind+`", object: "`+c.template+`"`+c.fixed+`, placement: `+kitchenWall+`}}
+`, measured("e-a", nil)...)
+		e := element(t, g, "e-a")
+		if g.Movable(e) != c.movable || g.Group(e) != c.group || c.movable == (e.Assumed != nil) || (c.fixed != "") != (e.Fixed != nil) {
+			t.Errorf("%s%s: group %s, assumed %v, fixed %v", c.kind, c.fixed, g.Group(e), e.Assumed, e.Fixed)
+		}
+		if (g.Version == "1.10") != (c.fixed != "") {
+			t.Errorf("%s%s: version %s", c.kind, c.fixed, g.Version)
+		}
+	}
+}

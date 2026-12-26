@@ -332,7 +332,7 @@ parts:                        # x to the right seen from the front, y into the r
 
 Shapes: `box`, `board`, `wedge`, `cylinder`, `tube`, `prism`. Values are numbers or arithmetic (`+ - * /`, brackets) with parameters. Templates cannot use other templates. `check` reports objects that reach through walls, floors and ceilings, stand in front of doors or in each other.
 
-**Built in, not furniture.** What an object is follows from the group of its type. Furniture is in a plan only with `--furniture`. Everything else is drawn like the rest of the house, in plans, sections and on room sheets, and `geometry.json` names the measures of it that nobody entered (`assumed`).
+**Built in, not furniture.** What an object is follows from the group of its type. `fixed: true` on the element says that it is part of the house all the same, such as a railing or a wall made from a `box`; `fixed: false` says that it can be carried away. Furniture is in a plan only with `--furniture`. Everything else is drawn like the rest of the house, in plans, sections and on room sheets, and `geometry.json` names the measures of it that nobody entered (`assumed`).
 
 | Template | Type | Measures |
 |---|---|---|

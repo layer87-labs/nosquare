@@ -67,7 +67,7 @@ const en = {
   stepsNote: 'The floor area of the room stays as it is. The steps stand on it.',
   fixedNote: 'The room stays one room. Floor area, heat and radio do not take this into account.',
   terraceRoofNote: 'This shows where the roof is and how large. Whether it holds snow and wind, and how it is founded, a specialist has to work out.',
-  notEntered: 'Not entered', usualValue: 'The drawing shows a usual value.',
+  notEntered: 'Not entered', otherMeasures: 'other measures', usualValue: 'The drawing shows a usual value.',
   measures: {
     width: 'width', depth: 'depth', height: 'height', risers: 'number of steps', landing: 'depth of the landing',
     thickness: 'thickness', length: 'length', drop: 'how much lower it is at the posts', posts: 'number of posts', rafters: 'number of rafters',
@@ -331,7 +331,7 @@ const de: Dict = {
   stepsNote: 'Die Bodenfläche des Raums bleibt, wie sie ist. Die Stufen stehen darauf.',
   fixedNote: 'Der Raum bleibt ein Raum. Bodenfläche, Wärme und Funk rechnen das hier nicht mit.',
   terraceRoofNote: 'Hier siehst du, wo das Dach steht und wie groß es ist. Ob es Schnee und Wind hält und wie es gegründet wird, muss eine Fachkraft klären.',
-  notEntered: 'Nicht eingetragen', usualValue: 'Gezeichnet ist ein üblicher Wert.',
+  notEntered: 'Nicht eingetragen', otherMeasures: 'weitere Maße', usualValue: 'Gezeichnet ist ein üblicher Wert.',
   measures: {
     width: 'Breite', depth: 'Tiefe', height: 'Höhe', risers: 'Zahl der Stufen', landing: 'Tiefe des Podests',
     thickness: 'Dicke', length: 'Länge', drop: 'wie viel es an den Pfosten tiefer liegt', posts: 'Zahl der Pfosten', rafters: 'Zahl der Sparren',

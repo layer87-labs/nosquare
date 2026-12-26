@@ -91,3 +91,20 @@ describe('furniture', () => {
     expect(planned({ states: ['existing'] }, furniture).some((s) => s.visible)).toBe(false);
   });
 });
+
+describe('an object that is built in', () => {
+  const shelf = (fixed?: boolean) => load('detached-house', (g) => { const e = g.elements.find((x) => x.id === 'e-shelf-1')!; Object.assign(e, { state: 'planned', fixed }); });
+  const look = (model: Model) => {
+    const e = model.entities.get('e-shelf-1')!;
+    return { group: model.groupOf(e), furniture: model.isFurniture(e), dashed: buildParts(model).some((p) => p.entity.id === 'e-shelf-1' && p.dashed) };
+  };
+  it('is no furniture, stays when furniture is switched off and is dashed while it is planned', () => {
+    expect(look(shelf())).toEqual({ group: 'furniture', furniture: true, dashed: false });
+    expect(look(shelf(true))).toEqual({ group: 'fixed', furniture: false, dashed: true });
+    expect(shelf(true).groups).toContain('fixed');
+  });
+  it('is furniture again when somebody says that it can be carried away', () => {
+    const partition = load('detached-house', (g) => { const e = g.elements.find((x) => x.id === 'e-shelf-1')!; Object.assign(e, { type: 'core:partition', fixed: false }); g.types['core:partition'] = { ...g.types['core:shelf'], group: 'fixed' }; });
+    expect(look(partition).group).toBe('furniture');
+  });
+});

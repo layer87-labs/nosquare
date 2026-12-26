@@ -871,6 +871,10 @@
         "mirror": {
           "type": "boolean",
           "description": "free object: left and right exchanged"
+        },
+        "fixed": {
+          "type": "boolean",
+          "description": "free object: true for a part of the house, false for something to carry away; absent, its type decides"
         }
       }
     },

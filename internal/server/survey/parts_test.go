@@ -3,6 +3,8 @@ package survey
 import (
 	"encoding/json"
 	"maps"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -51,5 +53,24 @@ func TestPartsKeepWhereAMeasureCameFrom(t *testing.T) {
 	sizes, _ := partOf(t, p, files, "e-terrace-roof-1")
 	if sizes["width"] != (PartValue{4200, "survey"}) || sizes["gutter"] != (PartValue{1, "statement"}) || sizes["posts"].Source != "" {
 		t.Errorf("%v", sizes)
+	}
+}
+
+// A box is furniture until somebody says that it is built in; saying what its type says leaves no trace.
+func TestAnObjectThatIsBuiltIn(t *testing.T) {
+	p, files := pool(usual()), example(t, "detached-house")
+	for _, want := range []bool{true, false} {
+		args, _ := json.Marshal(PartArgs{ID: "e-shelf-1", Fixed: &want})
+		_, r := asked(t, p, files, Tool{Name: ToolPart, Language: "en", Confirmed: true, Args: args})
+		files = maps.Clone(files)
+		maps.Copy(files, r.Files)
+		_, a := partOf(t, p, files, "")
+		i := slices.IndexFunc(a.Others, func(x PartOther) bool { return x.ID == "e-shelf-1" })
+		if i < 0 || a.Others[i].Fixed != want {
+			t.Errorf("%v: %v", want, a.Others)
+		}
+		if stored := strings.Contains(string(files["model/elements/furniture.yaml"]), "fixed: true"); stored != want {
+			t.Errorf("%v: stored %v", want, stored)
+		}
 	}
 }

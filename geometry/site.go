@@ -493,6 +493,7 @@ func (w *work) fromTemplate(e *building.Element, item SiteItem) *SiteObject {
 		Object: key, Direction: &u,
 	}
 	result.Assumed, result.Steps = w.builtIn(e, key)
+	result.Fixed = e.Fixed
 	for _, p := range ring {
 		result.Ring = append(result.Ring, p.At(z).Round())
 	}

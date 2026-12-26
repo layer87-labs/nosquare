@@ -242,6 +242,8 @@ export interface BuildingElement extends Status {
   object?: string;
   /** Since 1.10: of something built in, the measures nobody entered. They are drawn with a usual value. */
   assumed?: string[];
+  /** Since 1.10: when somebody said it, true is part of the house and false can be carried away. */
+  fixed?: boolean;
   steps?: Steps;
 }
 /** Since 1.10: the glass in a door. */
@@ -433,6 +435,8 @@ export interface SiteObject extends SiteItem {
   direction?: P2;
   /** Since 1.10, as on elements of the building. */
   assumed?: string[];
+  /** Since 1.10: when somebody said it, true is part of the house and false can be carried away. */
+  fixed?: boolean;
   steps?: Steps;
 }
 export interface Trench extends SiteItem {

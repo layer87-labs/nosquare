@@ -24,7 +24,9 @@ two pictures. Never write coordinates of solids yourself; the CLI computes them.
    a roof over the terrace `terrace-roof`, none of them a box. A terrace roof
    at the house: give a room and its outside wall, turn it by 180 and set the distance off the wall to minus the thickness of
    the wall; if the terrace lies lower than the floor of the room, set the height above the floor to minus that. Free in the
-   garden it stands on the plot instead. For glass or clear sheets use the colour `glass`.
+   garden it stands on the plot instead. A railing or anything else that is built in but has no type
+   of its own gets `--fixed yes` (over MCP `place` with `fixed: true`): otherwise it counts as furniture, is missing in plans and
+   disappears with the furniture. For glass or clear sheets use the colour `glass`.
 6. `nosquare derive <dir>`, then `nosquare check <dir>`: through a wall, in front of a door, overlapping. Move it or ask.
 
 Report: what was built, which numbers are estimated, and the 2 to 4 worth measuring. This is no inventory: skip small

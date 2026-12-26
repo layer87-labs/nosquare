@@ -300,6 +300,7 @@ type Element struct {
 	Omit        []int    `json:"omit"`
 	Over        string   `json:"over"` // lintel: the opening it spans
 	LoadBearing *bool    `json:"load_bearing"`
+	Fixed       *bool    `json:"fixed"` // free object: part of the house, or something to carry away; nil: as its type says
 
 	Slabs   []string `json:"slabs"` // slab opening: storeys whose floor slab it cuts
 	Outline []string `json:"outline"`

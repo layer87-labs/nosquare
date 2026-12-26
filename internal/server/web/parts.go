@@ -23,6 +23,7 @@ type partsData struct {
 	Objects  []partRow
 	Doors    []partRow
 	Devices  []partRow
+	Others   []partRow
 	Form     *partForm
 }
 
@@ -52,6 +53,7 @@ type partForm struct {
 	Selects             []partSelect
 	Pane                bool // the measures count for a pane only
 	Gutter              *partSelect
+	NoSource            bool // the choice itself is the statement
 }
 
 type partRoom struct {
@@ -175,6 +177,16 @@ func (d *partsData) rows(language string) {
 		}
 		d.Devices = append(d.Devices, row)
 	}
+	for _, x := range d.PartsAnswer.Others {
+		d.Others = append(d.Others, partRow{ID: x.ID, Title: x.Name + " · " + x.Room, Text: t(partFixed(x.Fixed))})
+	}
+}
+
+func partFixed(fixed bool) string {
+	if fixed {
+		return "parts.fixed"
+	}
+	return "parts.loose"
 }
 
 func doorTitle(x survey.PartDoor, language string) string {
@@ -304,6 +316,12 @@ func (d *partsData) form(add, edit, language string) *partForm {
 		}
 		return f
 	}
+	if i := slices.IndexFunc(d.PartsAnswer.Others, func(x survey.PartOther) bool { return x.ID == edit }); i >= 0 {
+		f.Title, f.About, f.NoSource = d.Others[i].Title, t("parts.fixed_about"), true
+		now := map[bool]string{true: "yes", false: "no"}[d.PartsAnswer.Others[i].Fixed]
+		f.Selects = []partSelect{{Key: "fixed", Label: t("parts.fixed_label"), Known: true, Choices: choices(now, partChoice{Value: "no", Name: t("parts.loose")}, partChoice{Value: "yes", Name: t("parts.fixed")})}}
+		return f
+	}
 	return nil
 }
 
@@ -358,6 +376,9 @@ func partFormOf(form url.Values) (*survey.PartArgs, error) {
 		Sizes: map[string]float64{}, Values: map[string]string{}}
 	if args.ID != "" {
 		args.Template = ""
+	}
+	if fixed := form.Get("fixed"); fixed == "yes" || fixed == "no" {
+		args.Fixed = new(fixed == "yes")
 	}
 	args.Room, args.Wall, _ = strings.Cut(form.Get("wall"), " ")
 	for name, target := range map[string]**float64{"distance": &args.Distance, "lower": &args.Lower} {

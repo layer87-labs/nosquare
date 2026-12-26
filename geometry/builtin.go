@@ -29,8 +29,21 @@ type Steps struct {
 }
 
 // Movable reports whether an element is furniture and no part of the house: drawings show it only when asked to.
-func (g *Geometry) Movable(e *Element) bool {
-	return g.Types[e.Type].Group == furnitureGroup
+func (g *Geometry) Movable(e *Element) bool { return g.Group(e) == furnitureGroup }
+
+// Group is what an element is switched and drawn with: that of its type, unless somebody said that it is built in or
+// that it can be carried away.
+func (g *Geometry) Group(e *Element) string { return groupOf(g.Types[e.Type].Group, e.Fixed) }
+
+func groupOf(group string, fixed *bool) string {
+	switch {
+	case fixed == nil:
+	case *fixed && group == furnitureGroup:
+		return FixedGroup
+	case !*fixed && slices.Contains(builtInGroups, group):
+		return furnitureGroup
+	}
+	return group
 }
 
 // Overhead reports whether a type stands on posts above everything else, so that what lies below it stays to be seen.
@@ -45,7 +58,8 @@ func (e *Element) Guessed(measures ...string) bool {
 // and describes it when it is steps.
 func (w *work) builtIn(e *building.Element, key string) (assumed []string, steps *Steps) {
 	t, ok := w.b.Registry.Type(e.Type)
-	if !ok || key == "" || !slices.Contains(builtInGroups, t.Group) {
+	group := groupOf(t.Group, e.Fixed)
+	if !ok || key == "" || !slices.Contains(builtInGroups, group) {
 		return nil, nil
 	}
 	for _, p := range w.b.Template(e.Object).Params {
@@ -53,7 +67,7 @@ func (w *work) builtIn(e *building.Element, key string) (assumed []string, steps
 			assumed = append(assumed, p.Name)
 		}
 	}
-	if t.Group == "stair" {
+	if group == "stair" {
 		steps = w.out.Objects[key].steps()
 	}
 	return assumed, steps
@@ -110,6 +124,6 @@ func (o *ObjectShape) steps() *Steps {
 
 // hasBuiltIn reports whether the file says more about an object than its shape.
 func (g *Geometry) hasBuiltIn() bool {
-	return slices.ContainsFunc(g.Elements, func(e *Element) bool { return e.Assumed != nil || e.Steps != nil }) ||
-		g.Site != nil && slices.ContainsFunc(g.Site.Objects, func(o *SiteObject) bool { return o.Assumed != nil || o.Steps != nil })
+	return slices.ContainsFunc(g.Elements, func(e *Element) bool { return e.Assumed != nil || e.Steps != nil || e.Fixed != nil }) ||
+		g.Site != nil && slices.ContainsFunc(g.Site.Objects, func(o *SiteObject) bool { return o.Assumed != nil || o.Steps != nil || o.Fixed != nil })
 }

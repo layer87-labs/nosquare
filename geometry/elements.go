@@ -56,6 +56,7 @@ func (w *work) elements() {
 		}
 		if result.Object != "" {
 			result.Assumed, result.Steps = w.builtIn(e, result.Object)
+			result.Fixed = e.Fixed
 			w.headroom(result.Steps, result)
 		}
 		w.out.Elements = append(w.out.Elements, result)

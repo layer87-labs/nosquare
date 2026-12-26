@@ -55,6 +55,8 @@ type Change struct {
 	Above  *Measure // from the floor to the bottom
 	Turn   *float64
 	Mirror *bool
+	// Fixed says that it is part of the house, or that it can be carried away. What the type says already is not stored.
+	Fixed  *bool
 	Colors map[string]string
 	Params map[string]Measure
 	Note   string
@@ -380,6 +382,16 @@ func apply(entry *canon.Node, b *building.Building, t *object.Template, c Change
 		entry.Delete("mirror")
 		if *c.Mirror {
 			entry.Set("mirror", &canon.Node{Kind: canon.Bool, Text: "true"})
+		}
+	}
+	if c.Fixed != nil {
+		entry.Delete("fixed")
+		kind := ""
+		if v := entry.Get("type"); v != nil {
+			kind = v.Text
+		}
+		if t, _ := b.Registry.Type(kind); *c.Fixed != (t.Group != "furniture") {
+			entry.Set("fixed", &canon.Node{Kind: canon.Bool, Text: strconv.FormatBool(*c.Fixed)})
 		}
 	}
 	placement := entry.Get("placement")
