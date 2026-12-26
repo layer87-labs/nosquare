@@ -63,7 +63,7 @@ func TestHippedRoofByHand(t *testing.T) {
 }
 
 // Threat: the sides of a hipped roof do not meet, on the covering or on the underside. The house is 12.6 m by 8.6 m, the
-// roof 30 cm thick at 35 degrees: worked out by hand it is 300 / cos 35° = 366.2 mm straight down on every side, its
+// roof 30 cm thick at 35 degrees: worked out by hand it is 300 / cos 35° = 366.2 mm straight down on every side below the ridge, its
 // ridge lies 4300 * tan 35° = 3010.9 mm above the outer walls, and the eaves reach out 500 mm on all four sides.
 func TestHippedRoofCloses(t *testing.T) {
 	p := pool(usual())
@@ -82,8 +82,13 @@ func TestHippedRoofCloses(t *testing.T) {
 					t.Errorf("%s: at %v the sides do not meet: %g and %g, %g and %g", x.heights, at, tops[at], q[2], soffits[at], side.Underside[i][2])
 				}
 				tops[at], soffits[at] = q[2], side.Underside[i][2]
-				if math.Abs(q[2]-side.Underside[i][2]-366.2) > 0.2 {
-					t.Errorf("%s: %g straight down", x.heights, q[2]-side.Underside[i][2])
+				down, in := q[2]-side.Underside[i][2], math.Max(-800-side.Underside[i][1], side.Underside[i][1]-8800)
+				if q[1] < 0 || q[1] > 8000 { // the eaves are cut square to the slope: 300 * cos 35° down and 300 * sin 35° in, all round
+					if math.Abs(down-245.7) > 0.2 || math.Abs(in+172.1) > 0.2 {
+						t.Errorf("%s: %g down and %g in at the eaves", x.heights, down, -in)
+					}
+				} else if math.Abs(down-366.2) > 0.2 {
+					t.Errorf("%s: %g straight down", x.heights, down)
 				}
 				west, east, south, north = min(west, q[0]), max(east, q[0]), min(south, q[1]), max(north, q[1])
 			}

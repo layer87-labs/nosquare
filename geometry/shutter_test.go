@@ -110,7 +110,7 @@ func TestAShutterIsDrawnFromKnownMeasuresOnly(t *testing.T) {
 func TestShutterWithMotorFromBeforeThereWasADrive(t *testing.T) {
 	t.Parallel()
 	g, s := shuttered(t, kitchen, says(kitchen, "core.shutter", "roller_electric"))
-	if g.Version != "1.8" || s.Kind != "roller" || s.Drive != "motor" || s.State != building.Existing || s.Box != "" {
+	if g.Version != "1.10" || s.Kind != "roller" || s.Drive != "motor" || s.State != building.Existing || s.Box != "" {
 		t.Errorf("%s %+v", g.Version, s)
 	}
 	if _, s = shuttered(t, kitchen, says(kitchen, "core.shutter", "roller_electric"), says(kitchen, "core.shutter_drive", "crank")); s.Drive != "crank" {

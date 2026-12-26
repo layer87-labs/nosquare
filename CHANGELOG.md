@@ -6,6 +6,25 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ### Features
 
+- The eaves of a roof are cut square to the slope and no longer always plumb. Sections, elevations and the 3D view change for that reason. Nobody has measured the cut, so it is shown as assumed. The page "Roof" has it under "More", for the whole roof or for one eaves: square, plumb or level. AI clients set `eaves_cut` or `eaves` on the roof with `edit_model`. Where the ends of the rafters are recorded, the roof follows them; a wall, another roof or a house next door right at the edge keeps it plumb, and so does a hip with two pitches, whose corners would stay open otherwise. Areas, quantities, solar panels and gutters stay as they are. (#227)
+- `ends` of a rafter or beam takes `level` too, and a pair when both ends differ. A rafter without `ends` follows the eaves and no longer sticks out below. (#227)
+- `geometry.json` is format 1.10 for a building with a pitched roof. Versions before this one refuse a building with `eaves_cut` or `eaves`, so going back needs a version of the building from before. (#227)
+
+### Fixes
+
+- 3D view: rafters that end flush with the roof no longer show through it in patches, at the verge and where the eaves are cut. (#227)
+- Sections: in a house that is not square, the roof that is cut no longer shows its far end beside its profile, where a line looked like a level soffit. A gutter is drawn where it is cut, at the height it has there. (#227)
+- Where a dormer, a wing or a lean-to lies under or over another roof, walls and ceilings are there once. Before, a wall was built up to both roofs, and both a full and a cut ceiling counted. A wall ends at the roof that covers it; the front of a dormer goes up through the main roof as before. **Quantities, the heat estimate, sections and IFC files of such buildings can change**, to less wall and less ceiling. Other buildings stay as they are. (#248)
+- A dormer with a hipped or gable roof that hangs over is closed at its walls. The boards at its corners, the slanting pieces below its hips and the piece inside a gable dormer are gone. (#249, #243)
+- A window in a planned front wall or behind a planned extension is no longer hidden when the plan is shown. What closes the gap until then is there only without the plan. (#249)
+- The gap above a front wall that is flush with the house and too low is closed when the roof of the dormer hangs over. (#249)
+- A lower roof that ends some centimetres in front of the wall it leans against no longer brings back a sheet in front of a window. (#249)
+- No piece of a hipped main roof stands inside the outer wall above a wing with a gable any more. (#256)
+
+## 0.14.2 — 2026-12-26
+
+### Features
+
 - `check` finds rafters, joists and beams that run through a roof window, a chimney, a stair or a hole in a slab, and says which ones of the row they are (`member_in_opening`). (#233)
 - AI clients: a row of `add_observations` with `replaces: current` takes the place of all values that count today for the same thing, for a height also of one at another corner of the same level floor. The answer lists them. Before, the id of every old value had to be looked up. (#223)
 - AI clients: the answer to a new value names the values that count beside it, and what the model makes of all of them. A size that changes with it is in `difference` now. (#223)

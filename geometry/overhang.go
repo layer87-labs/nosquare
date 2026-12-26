@@ -14,28 +14,36 @@ type front struct {
 	ring   plane.Ring
 }
 
-// absent says of a wall that it closes nothing below a roof in the house as it stands: one that is only planned, or that is
-// removed. A planned roof rests on what will be there, and one that is removed on what was. planned: in the house with the
-// plan.
-func absent(wall building.State, roof *Roof, planned bool) bool {
-	return wall == building.Removed && roof.State != building.Removed || wall == building.Planned && roof.State != building.Planned && !planned
+// absent says of a wall or roof that it has no part in how another roof is built, and closes nothing below it: one that is
+// only planned, or that is removed. A planned roof rests on what will be there, and one that is removed on what was.
+func absent(wall building.State, roof *Roof) bool {
+	return wall == building.Removed && roof.State != building.Removed || wall == building.Planned && roof.State != building.Planned
+}
+
+// closes says of a wall whether it counts below a roof. planned: in the house with the plan.
+func closes(wall building.State, roof *Roof, planned bool) bool {
+	return !absent(wall, roof) || planned && wall == building.Planned
 }
 
 // fronts are the walls that stand below a roof and go up past the lower one. Above one that is too low the gap is closed
 // too. planned: also walls that are only planned.
 func (w *work) fronts(roof *Roof, shape plane.Shape, lower lowerRoof, planned bool) []front {
-	var result []front
 	reach := w.Offset(lower.shape, leansTo)
+	return w.wallsBelow(roof, shape, planned, func(ring plane.Ring, top []Point3) bool {
+		end := plane.Fit(top)
+		at := w.Intersection(plane.Polygon(ring), reach) // elsewhere there is no lower roof
+		return at.Empty() || slices.ContainsFunc(at.Outline(), func(p Point2) bool { return end.Z(p) > lower.top.Z(p)+10 })
+	})
+}
+
+// wallsBelow are the walls below a roof, and their openings, that go up as far as reaches wants it.
+func (w *work) wallsBelow(roof *Roof, shape plane.Shape, planned bool, reaches func(plane.Ring, []Point3) bool) []front {
+	var result []front
 	add := func(storey string, ring plane.Ring, top []Point3) {
 		if ring.DoubleArea() < 0 {
 			slices.Reverse(ring)
 		}
-		if len(ring) < 3 || !ring.Simple() || !plane.Polygon(ring).Near(shape, 0) {
-			return
-		}
-		end := plane.Fit(top)
-		at := w.Intersection(plane.Polygon(ring), reach) // elsewhere there is no lower roof
-		if at.Empty() || slices.ContainsFunc(at.Outline(), func(p Point2) bool { return end.Z(p) > lower.top.Z(p)+10 }) {
+		if len(ring) > 2 && ring.Simple() && plane.Polygon(ring).Near(shape, 0) && reaches(ring, top) {
 			result = append(result, front{storey, ring})
 		}
 	}
@@ -44,7 +52,7 @@ func (w *work) fronts(roof *Roof, shape plane.Shape, lower lowerRoof, planned bo
 		openings[o.Wall] = append(openings[o.Wall], o)
 	}
 	for _, x := range w.out.Walls {
-		if !w.levelKnown(x.Storey) || absent(x.State, roof, planned) {
+		if !w.levelKnown(x.Storey) || !closes(x.State, roof, planned) {
 			continue
 		}
 		for _, s := range x.Solids {

@@ -169,8 +169,8 @@ func TestADownpipeDoesNotRunThroughTheRoof(t *testing.T) {
 		h.Add(houses.Row{"kind": "dimension", "target": "e-roof", "param": "thickness", "value": 400})
 	}
 	g, _ := hung(t, 0, thick)
-	under := houses.By(t, g.Roofs, func(x *geometry.Roof) string { return x.ID }, "e-roof").Planes[1].Underside
-	roof, below, pipe := plane.Fit(under), plane.PlanRing(under), segment(t, g, "g-pipe")
+	yard := houses.By(t, g.Roofs, func(x *geometry.Roof) string { return x.ID }, "e-roof").Planes[1]
+	roof, below, pipe := yard.Soffit(), plane.PlanRing(yard.Underside), segment(t, g, "g-pipe")
 	for _, s := range pipe.Body() {
 		for i, low := range s.Bottom {
 			high := s.Top[i]

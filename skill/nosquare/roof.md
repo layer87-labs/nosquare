@@ -48,6 +48,21 @@ For a hipped roof with steeper or flatter short sides, a dormer, a half-hipped r
 
 Such a roof cannot be changed on the page "Roof" or with the operation `roof`; change its points and planes instead.
 
+## Cut at the eaves
+
+How the lower edge of the roof looks from the side: `square` to the slope, `plumb` or `level`. Every roof has it, a simple one too.
+
+- `read_model part=roof` lists the eaves under `cuts`, with the points of each `edge`, the cut the model takes, and `assumed` when
+  nobody has said it. The model then takes square, or the cut recorded for the rafters there. Where a wall or another roof
+  stands right against the edge it takes plumb. `stops` means that the wall is so near that the cut goes less far.
+- MCP: `edit_model` with `set`, `kind: element`, the id of the roof and `values: {eaves_cut: "plumb"}`. One eaves that differs:
+  `eaves: [{edge: [the two points], cut: "level"}]`; the list is replaced as a whole. `null` takes either back. Without MCP:
+  the page "Roof" in the browser under "More".
+- Ask, or look at a photo of the eaves; do not enter what is only usual. The cut changes sections, elevations and the 3D view.
+  Areas, quantities, solar panels and the place of a gutter stay.
+- A rafter follows the eaves at its lower end unless its own `ends` say otherwise: one word for both ends, or a pair for the first
+  and the last point of its line, such as `["plumb", "square"]`.
+
 ## Layers of a roof
 
 What a roof is made of, from the boards inside to the tiles, and what insulating it would change. The roof itself has to

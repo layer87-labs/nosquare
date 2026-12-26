@@ -70,6 +70,7 @@ func (w *work) roof(e *building.Element) *Roof {
 		for i, q := range corners {
 			one.points = append(one.points, roofPoint{named[ring[i]], q})
 		}
+		one.below = inside
 		if fit.Gradient() >= 1e-3 {
 			one.Azimuth = pointer(direction(-fit.A, -fit.B))
 		}
@@ -162,7 +163,7 @@ func (w *work) cheeks(planned bool) map[*Roof][]Solid {
 	slices.SortStableFunc(solids, func(a, b standing) int { return cmp.Or(cmp.Compare(a.low, b.low), cmp.Compare(a.high, b.high)) })
 	for _, upper := range slopes {
 		w.At(upper.owner.ID)
-		solids := slices.DeleteFunc(slices.Clone(solids), func(s standing) bool { return absent(s.state, upper.owner, planned) })
+		solids := slices.DeleteFunc(slices.Clone(solids), func(s standing) bool { return !closes(s.state, upper.owner, planned) })
 		below := func(foot plane.Shape, lower roofSlope, soffit plane.Plane) {
 			for _, part := range w.freeOfWalls(w.Intersection(foot, outline), solids, lower.soffit, soffit) {
 				ring := part.shape.Outline()

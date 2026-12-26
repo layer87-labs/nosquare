@@ -139,7 +139,7 @@ func TestBetweenTwoPointsADepthIsToldOnlyOnStraightGround(t *testing.T) {
 			if !found {
 				t.Error("the pipe was not found")
 			}
-			if marked := groundOf(t, g, "g-hill", "p-a").StepAfter; marked && g.Version != "1.8" {
+			if marked := groundOf(t, g, "g-hill", "p-a").StepAfter; marked && g.Version != "1.10" {
 				t.Error("a file with step_after says", g.Version)
 			}
 		})

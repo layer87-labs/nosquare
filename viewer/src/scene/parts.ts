@@ -1,6 +1,7 @@
 import type { Layer, Node, Opening, P3, Roof, Room, Solid, Surface } from '../contract.ts';
 import { featureEdges, objectEdges } from '../geometry/edges.ts';
-import { add, boxSolid, clampSolid, cylinderSolid, dot, emptyMesh, type Mesh, piecesOf, placeSolids, pushPrism, pushRing, pushShaft, pushTriangle, ringNormal, scale, type Shaft, shaft, sub, uncoveredSides, unit } from '../geometry/mesh.ts';
+import { add, boxSolid, clampSolid, cylinderSolid, dot, emptyMesh, type Mesh, piecesOf, placeSolids, pushPrism, pushRing, pushShaft, pushTriangle, ringNormal, scale, type Shaft, shaft, sub, triangulate, uncoveredSides, unit } from '../geometry/mesh.ts';
+import { behind, BURIED, facesOf, linesOff, uncovered } from '../geometry/flush.ts';
 import { openingParts } from '../geometry/opening.ts';
 import { dashes, pushGutter, pushTube } from '../geometry/tube.ts';
 import { foundShape, pieces } from './found.ts';
@@ -233,6 +234,43 @@ export function buildParts(model: Model): PartInput[] {
     parts.push({ entity: e, role, color: underside, mesh: below, edges: [], levels, dashed: false, ...extra });
   };
 
+  /**
+   * A member that ends in the surface of a roof, such as a rafter at the verge: two faces in one plane flicker. As long as
+   * the roof is solid it is drawn without them and ends a little behind them, and without outlines just below its surface,
+   * else whole. False when it touches none.
+   */
+  const flushPart = (e: Entity, color: string, solids: Solid[], levels: number[]): boolean => {
+    const covering = new Set<ReturnType<typeof facesOf>[number]>();
+    const all = slopes.flatMap((s) => s.faces);
+    const pieces = storeyPieces(solids, levels).map(([l, piece]) => {
+      const mesh = emptyMesh();
+      const open = piece.length > 1 ? uncoveredSides(piece) : (_: number, q: [P3, P3, P3, P3]) => [q];
+      const face = (ring: P3[]) => {
+        const rest = ring.length > 4 ? triangulate(ring).map((t) => t.map((i) => ring[i])).flatMap((t) => uncovered(t, all, covering) ?? [t]) : (uncovered(ring, all, covering) ?? [ring]);
+        for (const r of rest) pushRing(mesh, r);
+      };
+      for (const s of piece) {
+        face([...s.bottom].reverse());
+        face(s.top);
+        s.bottom.forEach((a, i) => {
+          const j = (i + 1) % s.bottom.length;
+          for (const q of open(i, [a, s.bottom[j], s.top[j], s.top[i]])) face(q);
+        });
+      }
+      return { l, piece, mesh };
+    });
+    const hiding = new Set(covering);
+    const shown = pieces.map(({ piece }) => objectEdges(piece).flatMap((x) => linesOff(x, all, BURIED, hiding)));
+    if (!hiding.size) return false;
+    const by = slopes.filter((s) => s.faces.some((f) => hiding.has(f))).map((s) => s.by);
+    for (const [k, { l, piece, mesh }] of pieces.entries()) {
+      solidsPart(e, 'element', color, piece, [l], { flush: { by, as: 'whole' } });
+      for (let i = 0; i < mesh.position.length; i += 3) mesh.position.splice(i, 3, ...behind([mesh.position[i], mesh.position[i + 1], mesh.position[i + 2]], covering));
+      parts.push({ entity: e, role: 'element', color, mesh, edges: shown[k].flatMap((x) => linesOff(x, covering)).map(([a, b]): [P3, P3] => [behind(a, covering), behind(b, covering)]), levels: [l], solids: piece, dashed: dashedOf(e), flush: { by, as: 'covered' } });
+    }
+    return true;
+  };
+
   /** What passes several storeys is cut at their floors, so that each storey shows its own piece. */
   const storeyPieces = (solids: Solid[], levels: number[]): [number, Solid[]][] => {
     // Where a storey without a height would begin nobody knows: its piece stays with the storey below.
@@ -410,6 +448,7 @@ export function buildParts(model: Model): PartInput[] {
     parts.push({ entity: entity(f.wall), role: 'slab', color: 'concrete', mesh, levels: [level(f.storey)], solids: f.solids, when: 'cut' });
   }
 
+  const slopes: { by: NonNullable<PartInput['flush']>['by'][number]; faces: ReturnType<typeof facesOf> }[] = [];
   for (const r of geo.roofs) {
     const e = entity(r.id);
     const glass = /skylight|glass|roof_window/.test(r.type);
@@ -420,6 +459,7 @@ export function buildParts(model: Model): PartInput[] {
       const color = p.material && geo.materials[p.material]?.registered ? materialColor(model, p.material, fallback) : fallback;
       byColor.set(color, [...(byColor.get(color) ?? []), { role: 'body', bottom: p.underside, top: p.ring, ...(p.holes?.length && !glass ? { shafts: shaftsOf(p) } : {}) }]);
     }
+    if (!glass) for (const [color, solids] of byColor) slopes.push({ by: { entity: e, role: 'roof', color, levels: [level(e.storey)], state: r.state, outside: false }, faces: solids.flatMap((s) => facesOf(s, s.shafts, uncoveredSides(solids))) });
     for (const [color, solids] of byColor) solidsPart(e, 'roof', color, solids, [level(e.storey)], {}, glass ? undefined : 'ceiling'); // plaster seen from below
     if (r.cheeks?.length) solidsPart(e, 'roof', 'facade', r.cheeks, [level(e.storey)], r.cheeks_planned && { plan: 'without' });
     if (r.cheeks_planned?.length) solidsPart(e, 'roof', 'facade', r.cheeks_planned, [level(e.storey)], { plan: 'with' });
@@ -465,6 +505,7 @@ export function buildParts(model: Model): PartInput[] {
     const kind = x.type.split(':')[1] ?? '';
     const hollow = /void/.test(kind);
     const color = hollow ? 'void' : /boxed/.test(kind) ? 'wall' : isMember(model, x) ? materialColor(model, String(x.props['core.material'] ?? (/ring|lintel|upstand/.test(kind) ? 'concrete' : 'timber')), 'wood') : /chimney/.test(kind) ? 'brick' : /window|skylight/.test(kind) ? 'glass' : /lift/.test(kind) ? 'metal' : geo.types[x.type]?.appearance === 'glass' ? 'glass' : typeof x.props['core.material'] === 'string' ? materialColor(model, x.props['core.material'], 'element') : 'element';
+    if (isMember(model, x) && flushPart(e, color, solids, levels)) continue;
     for (const [l, piece] of storeyPieces(solids, levels)) solidsPart(e, hollow ? 'void' : color === 'glass' ? 'glass' : 'element', color, piece, [l]);
   }
 

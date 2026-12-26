@@ -109,3 +109,22 @@ describe('a storey alone', () => {
     expect(new Model(parseGeometry(read())).bottomOf(99)).toBe(-Infinity);
   });
 });
+
+describe('what closes a roof until a planned wall stands', () => {
+  it('is there without the plan only', () => {
+    const geo = read();
+    const piece = (x: number): NonNullable<Geometry['roofs'][number]['cheeks']>[number] => {
+      const ring = (z: number): P3[] => [[x, 0, z], [x + 100, 0, z], [x + 100, 900, z], [x, 900, z]];
+      return { role: 'body', bottom: ring(6000), top: ring(7000) };
+    };
+    const at = (states: ViewState['states']) => drawn(new Model(parseGeometry(structuredClone(geo))), { states }).filter((p) => p.entity.kind === 'roof' && p.color === 'facade').map((p) => p.solids[0].bottom[0][0]);
+    Object.assign(geo.roofs[0], { cheeks: [piece(1000)] });
+    expect(at(['existing'])).toEqual([1000]);
+    expect(at(['existing', 'planned'])).toEqual([1000]);
+    Object.assign(geo.roofs[0], { cheeks_planned: [piece(2000)] });
+    expect(at(['existing'])).toEqual([1000]);
+    expect(at(['existing', 'planned'])).toEqual([2000]);
+    Object.assign(geo.roofs[0], { cheeks_planned: [] });
+    expect(at(['existing', 'planned'])).toEqual([]);
+  });
+});

@@ -354,7 +354,11 @@ type RoofPlane struct {
 	// Holes are the roof windows in it, on the upper side.
 	Holes [][]Point3 `json:"holes,omitempty"`
 
+	// Eaves are its edges where the water runs off, since 1.10. The underside ends where they are cut.
+	Eaves []Eaves `json:"eaves,omitempty"`
+
 	points []roofPoint // as recorded, in the order of Ring, for ChangeRoof
+	below  []Point3    // the underside before its eaves were cut
 }
 
 // Roof is a set of slopes; cheeks close upright gaps between them.

@@ -390,8 +390,8 @@ func TestAPlannedWallTakesThePlaceOfAPiece(t *testing.T) {
 		_, r := dormer(func(c *cottage) { c.state = state }).build(t).Derive()
 		x := houses.By(t, r.Geometry.Roofs, func(x *geometry.Roof) string { return x.ID }, "e-dormer")
 		switch {
-		case planned == "" && (x.CheeksPlanned != nil || r.Geometry.Version == "1.10"):
-			t.Errorf("%s: %v in format %s", state, x.CheeksPlanned, r.Geometry.Version)
+		case planned == "" && x.CheeksPlanned != nil:
+			t.Errorf("%s: %v", state, *x.CheeksPlanned)
 		case planned != "" && (x.CheeksPlanned == nil || r.Geometry.Version != "1.10"):
 			t.Errorf("%s: nothing for the plan, format %s", state, r.Geometry.Version)
 		case planned != "" && (fmt.Sprint(at(*x.CheeksPlanned)) != planned || fmt.Sprint(at(x.Cheeks)) == planned):
