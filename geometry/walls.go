@@ -275,6 +275,9 @@ type piece struct {
 	shape plane.Shape
 	z     func(Point2) float64
 	roof  Provenance // of the plane that it follows; empty where it is level
+	// foot is set when the plan is that of the top of a leaning wall: the point below, on the foot of the wall, and how far
+	// the wall leans on a metre of height there.
+	foot func(Point2) (at, lean Point2)
 }
 
 // underside of a roof plane.
@@ -291,7 +294,7 @@ func (w *work) belowRoof(shape plane.Shape, limit *float64) []piece {
 	var pieces []piece
 	add := func(s plane.Shape, z func(Point2) float64, roof Provenance) {
 		for _, part := range w.Parts(s) {
-			pieces = append(pieces, piece{part, z, roof})
+			pieces = append(pieces, piece{shape: part, z: z, roof: roof})
 		}
 	}
 	open := shape
@@ -407,25 +410,35 @@ func (w *work) sunkFloors(storey string) []underside {
 }
 
 // belowFloors ends the parts of a wall inside the slab where the floor above it lies lower than its storey. Otherwise
-// the wall would come out of that floor.
+// the wall would come out of that floor. A wall that leans is cut where its top is and not where its foot is: a strip of
+// the foot under a floor that the top does not reach would become a body that turns inside out on its way up.
 func (e *extent) belowFloors(parts []piece) []piece {
 	if len(e.sunk) == 0 {
 		return parts
 	}
 	var result []piece
 	for _, x := range parts {
-		rest, cut := x.shape, false
+		shape, foot := e.atTop(x)
+		z := x.z
+		if foot != nil {
+			z = func(p Point2) float64 {
+				at, _ := foot(p)
+				return x.z(at)
+			}
+		}
+		rest, cut := shape, false
 		for _, floor := range e.sunk {
-			if !floor.shape.Near(x.shape, 0) {
+			if !floor.shape.Near(shape, 0) {
 				continue
 			}
-			under := e.Intersection(x.shape, floor.shape)
+			under := e.Intersection(shape, floor.shape)
 			if under.Area() <= 1e3 {
 				continue
 			}
 			rest, cut = e.Difference(rest, floor.shape), true
+			below := func(p Point2) float64 { return min(z(p), floor.plane.Z(p)-thinnestSlab) }
 			for _, p := range e.WithoutHoles(under) {
-				result = append(result, piece{p, func(at Point2) float64 { return min(x.z(at), floor.plane.Z(at)-thinnestSlab) }, x.roof})
+				result = append(result, piece{p, below, x.roof, foot})
 			}
 		}
 		if !cut {
@@ -434,11 +447,33 @@ func (e *extent) belowFloors(parts []piece) []piece {
 		}
 		for _, p := range e.WithoutHoles(rest) {
 			if p.Area() > 1e3 {
-				result = append(result, piece{p, x.z, x.roof})
+				result = append(result, piece{p, z, x.roof, foot})
 			}
 		}
 	}
 	return result
+}
+
+// atTop is the plan of the upper end of a part of the wall, and the way back to its foot. There is none when the part
+// stands upright: then both are the same.
+func (e *extent) atTop(x piece) (plane.Shape, func(Point2) (at, lean Point2)) {
+	foot := x.shape.Outline()
+	top, leans := make(plane.Ring, len(foot)), make(plane.Ring, len(foot))
+	upright := true
+	for i, p := range foot {
+		leans[i] = e.shift(e.storey, p, 1000).Sub(p)
+		top[i] = p.Add((x.z(p)-e.bottom)/1000, leans[i])
+		upright = upright && leans[i] == Point2{}
+	}
+	if upright {
+		return x.shape, nil
+	}
+	return e.Sound(top), func(p Point2) (at, lean Point2) {
+		for i, weight := range top.Weights(p) {
+			at, lean = at.Add(weight, foot[i]), lean.Add(weight, leans[i])
+		}
+		return at, lean
+	}
 }
 
 func (e *extent) ceiling(p Point2) float64 {
@@ -499,7 +534,7 @@ func (w *work) open(s plane.Shape, width float64) plane.Shape {
 
 // solids fills a part of the wall; low and high replace its bottom and top.
 func (e *extent) solids(role string, shape plane.Shape, low, high func(Point2) float64) []Solid {
-	parts := []piece{{shape, e.end, ""}}
+	parts := []piece{{shape: shape, z: e.end}}
 	if high != nil {
 		parts[0].z = high
 	} else if e.top == "roof" {
@@ -521,6 +556,15 @@ func (e *extent) solids(role string, shape plane.Shape, low, high func(Point2) f
 		bottom, top := make([]Point3, len(ring)), make([]Point3, len(ring))
 		tallest := 0.0
 		for i, p := range ring {
+			if part.foot != nil {
+				at, lean := part.foot(p)
+				from := low(at)
+				to := max(part.z(p), from)
+				tallest = max(tallest, to-from)
+				bottom[i] = at.Add((from-e.bottom)/1000, lean).At(from)
+				top[i] = at.Add((to-e.bottom)/1000, lean).At(to)
+				continue
+			}
 			from := low(p)
 			to := max(part.z(p), from)
 			tallest = max(tallest, to-from)
