@@ -131,7 +131,6 @@ var rules = map[string]struct {
 	"planned_panels_no_room":     {Anomaly, "moved solar panels lie on something else on the roof or beyond its edge, or nearer than they may; move them again or lay them in rows"},
 	"panels_left_out_unmet":      {Anomaly, "%s place(s) left out by hand meet no panel any more"},
 	"roof_windows_overlap":       {Contradiction, "lies in the same place of the roof as another window"},
-	"solar_failed":               {Undetermined, "the places of these solar panels could not be computed, so they are not shown; look at the side of the roof they lie on and at what stands there"},
 	"solar_too_many":             {Undetermined, "these are more solar panels than can be shown; take larger ones or a smaller roof"},
 	"wall_gap":                   {Anomaly, "part of the storey belongs to no room and no wall"},
 	"opening_above_ceiling":      {Anomaly, "reaches %s mm above the ceiling and is not said to go on in the storey above"},

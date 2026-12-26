@@ -39,23 +39,6 @@ func (k *Kit) Fail(err error) {
 	}
 }
 
-// Try does work that the rest can go without. When it fails, the failure is returned and the Kit goes on as if nothing had
-// happened. When the context has ended, it stays stopped.
-func (k *Kit) Try(work func()) (err error) {
-	if k.stopped() {
-		return k.err
-	}
-	defer func() {
-		if err == nil {
-			err = k.err
-		}
-		k.err = k.ctx.Err()
-	}()
-	defer fault.Recover(&err)
-	work()
-	return k.err
-}
-
 // Stopped reports whether the context has ended or something has failed. Long loops without operations of the Kit ask it.
 func (k *Kit) Stopped() bool { return k.stopped() }
 

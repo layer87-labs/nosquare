@@ -362,16 +362,20 @@ func (w *work) solar() {
 	all := w.slopes()
 	things := map[int][]blocked{} // what stands out of a slope
 	budget := &effort{panels: maxPanels, tests: maxTests}
-	field := func(n int, e *building.Element) {
+	for n, e := range slices.Concat(there, planned) {
+		w.At(e.ID)
+		if w.Err() != nil {
+			return
+		}
 		p := e.Panels
 		i := slices.IndexFunc(all, func(s slope) bool { return s.roof.ID == p.Roof && s.plane.ID == p.Plane })
 		if i < 0 {
 			w.skip(e.ID, "undetermined", e.ID, p.Roof)
-			return
+			continue
 		}
 		if n >= maxFields {
 			w.skip(e.ID, "solar_too_many", e.ID)
-			return
+			continue
 		}
 		s := all[i]
 		if _, known := things[i]; !known {
@@ -406,7 +410,7 @@ func (w *work) solar() {
 			budget.tests -= len(cells) * edges(ring, around)
 			if min(budget.panels, budget.tests) < 0 {
 				w.skip(e.ID, "solar_too_many", e.ID)
-				return
+				continue
 			}
 			edge := p.Edge
 			if e.State != building.Planned { // a fact: only what lies in the same place contradicts it
@@ -427,7 +431,7 @@ func (w *work) solar() {
 			var ok bool
 			if cells, ok = fill(ring, f.Size, p.Gap, p.Edge, around, budget); !ok {
 				w.skip(e.ID, "solar_too_many", e.ID)
-				return
+				continue
 			}
 		}
 		empty := make([]bool, len(cells))
@@ -460,18 +464,6 @@ func (w *work) solar() {
 			f.Collides = collisions(f.Panels, ring, limit, beside, s.roof.ID)
 		}
 		w.out.Solar = append(w.out.Solar, f)
-	}
-	for n, e := range slices.Concat(there, planned) {
-		w.At(e.ID)
-		if w.Stopped() {
-			return
-		}
-		laid := len(w.out.Solar)
-		if err := w.Try(func() { field(n, e) }); err != nil && !w.Stopped() { // the building is there without them too
-			w.out.Solar = w.out.Solar[:laid]
-			clear(things)
-			w.skip(e.ID, "solar_failed", e.ID)
-		}
 	}
 }
 
