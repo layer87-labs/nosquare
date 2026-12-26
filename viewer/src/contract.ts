@@ -177,6 +177,8 @@ export interface Roof extends Status {
     underside: P3[];
     thickness: Quantity;
     pitch_deg: number;
+    /** Downhill, counter-clockwise from the x axis; null: flat. */
+    azimuth_deg?: number | null;
     area: number;
     material: string | null;
     /** Since 1.7: roof windows in it, on the top surface. */

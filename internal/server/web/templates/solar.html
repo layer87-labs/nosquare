@@ -27,6 +27,13 @@
 <div class="head"><div><h1>{{.T "solar.title"}}</h1><p class="muted"><a href="/buildings/{{$b.ID}}">{{$b.Name}}</a> · <a href="/buildings/{{$b.ID}}/planning">{{.T "planning.title"}}</a></p></div></div>
 {{if .Data.Changed}}<p class="muted">{{.T "planning.saved"}} {{.T "planning.back"}} <a href="/buildings/{{$b.ID}}#versions">{{.T "planning.versions"}}</a></p>{{end}}
 {{if not .Data.Roofs}}<section class="card empty"><p>{{.T "solar.no_roof"}}</p>{{if $b.CanWrite}}<p><a class="btn primary" href="/buildings/{{$b.ID}}/roof">{{.T "roof.enter"}}</a></p>{{end}}</section>{{end}}
+{{with .Data.All}}<section class="card" id="all"><h2>{{$.T "solar.all"}}</h2>
+<p class="big">{{.Total}}</p>
+{{with .Yearly}}<p>{{.}} <span class="muted small">{{$.T "solar.yearly_about"}}</span></p>{{end}}
+{{range .Notes}}<p class="muted small">{{.}}</p>{{end}}
+<ul class="roofsides">{{range .Sides}}<li><a href="/buildings/{{$b.ID}}/view#states=existing,planned&amp;sel={{.First}}&amp;mark={{.Fields}}" title="{{$.T "solar.side_hint"}}" data-tab><span><strong>{{.Name}}</strong><strong class="num">{{.Power}}</strong></span><span class="muted small"><span>{{.Facts}}</span><span class="num">{{.Share}}</span></span></a></li>{{end}}</ul>
+<details class="choice"><summary>{{$.T "solar.sums"}}</summary><p class="muted small more">{{$.T "solar.sums_about"}} {{$.T "solar.yield_where"}}</p></details>
+</section>{{end}}
 {{range .Data.Unplaced}}<p class="notice">{{$.T "solar.unplaced" "name" .}}</p>{{end}}
 {{range .Data.Fields}}<section class="card" id="{{.ID}}"><h2>{{.Title}}</h2>
 <p class="big">{{.Total}}</p>

@@ -75,6 +75,8 @@ type Plan struct {
 	PanelsNote string `json:"panels_note,omitempty"`
 	// Sun is what Sun finds out. It takes a moment and is not there when nobody asked.
 	Sun *Sunshine `json:"sun,omitempty"`
+	// Overview adds up all solar panels, those that are there too, by the sides of the roofs.
+	Overview *Overview `json:"panels_overview,omitempty"`
 	// Unplaced names the windows in a roof of which nobody knows where in it they are, so that planned panels do not go
 	// around them.
 	Unplaced []string `json:"unplaced_windows,omitempty"`
@@ -212,7 +214,7 @@ func List(b *building.Building, g *geometry.Geometry, lang string) Plan {
 			p.Devices = append(p.Devices, piece)
 		}
 	}
-	p.Panels = fields(b, g, lang, p.Roofs)
+	p.Panels, p.Overview = fields(b, g, lang, p.Roofs), overviewOf(b, g, lang)
 	if len(p.Roofs) > 0 {
 		p.Sides = Sides(g, lang)
 		p.Around = around(b, p.Sides, lang)

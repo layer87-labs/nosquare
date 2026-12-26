@@ -183,6 +183,14 @@ input[type=checkbox] { accent-color: var(--active); width: 15px; height: 15px; m
 [role=treeitem][aria-selected=true] > .tree-row { background: color-mix(in srgb, var(--accent) 13%, transparent); }
 .twist { width: 18px; height: 24px; display: grid; place-items: center; color: var(--muted); flex: none; }
 [aria-expanded=true] > .tree-row > .twist svg, details[open] > summary svg { transform: rotate(90deg); }
+.sum { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.sides { list-style: none; margin: 6px -4px; padding: 0; }
+.roof-side { display: block; width: 100%; padding: 6px 4px; border-radius: 8px; }
+.roof-side > * { display: flex; justify-content: space-between; gap: 8px; }
+.roof-side:hover { background: var(--hover); }
+.roof-side[aria-pressed=true] { background: var(--hover); box-shadow: inset 3px 0 var(--accent); }
+.roof-side .num { flex: none; }
+.sides .items { margin: 0 0 6px 14px; }
 .laths { margin: 6px 0; }
 .laths p { margin: 4px 0 0; }
 .swatch { width: 10px; height: 10px; border-radius: 3px; flex: none; display: inline-block; }

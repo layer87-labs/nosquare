@@ -82,7 +82,7 @@ func RaftersUnder(g *Geometry, field string) *Rafters {
 		return nil
 	}
 	f := g.Solar[i]
-	r, x := g.roofPlane(f.OnRoof)
+	r, x := g.RoofSide(f.OnRoof)
 	if x == nil || len(x.Ring) < 3 {
 		return nil
 	}
@@ -342,7 +342,8 @@ func basis(p Provenance, determined bool) Provenance {
 	return p
 }
 
-func (g *Geometry) roofPlane(on OnRoof) (*Roof, *RoofPlane) {
+// RoofSide finds the roof and the side of it that something lies on, or nothing.
+func (g *Geometry) RoofSide(on OnRoof) (*Roof, *RoofPlane) {
 	for _, r := range g.Roofs {
 		if r.ID != on.Roof {
 			continue

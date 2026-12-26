@@ -383,6 +383,12 @@ td.num { text-align: right; white-space: nowrap; }
 .roofside path.house { stroke: var(--fg); stroke-width: 2; }
 .roofside path.north { fill: var(--fg); stroke: none; }
 .roofside text.letter { fill: var(--fg); font-weight: 600; }
+.roofsides { list-style: none; margin: 8px 0; padding: 0; max-width: 560px; }
+.roofsides li { border-top: 1px solid var(--border); }
+.roofsides a { display: block; padding: 8px 0; color: inherit; text-decoration: none; }
+.roofsides a:hover strong:first-child { text-decoration: underline; }
+.roofsides a > span { display: flex; justify-content: space-between; gap: 12px; }
+.roofsides .num { white-space: nowrap; }
 table.shade { width: 100%; max-width: 480px; }
 .roofside path.edge { fill: none; stroke: var(--fg); stroke-width: 2; }
 .roofside path.start { fill: var(--accent); stroke: none; }

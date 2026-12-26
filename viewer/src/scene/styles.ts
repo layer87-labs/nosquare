@@ -187,6 +187,8 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
   const bare = hide.has('roofs') || (model.geo.roofs.length > 0 && model.geo.roofs.every((r) => hidden.has(r.id)));
   const selected = state.sel;
   const marked = new Set(state.mark);
+  // The panels of one side of a roof: the others step back, the house stays as it is.
+  const side = selected !== null && marked.has(selected) && state.mark.every((id) => model.entities.get(id)?.kind === 'solar');
   const apart = (state.room !== null && !walk) || hidden.size > 0 || bones;
   const cut = state.cutZ !== null || state.cutV !== null;
   const property = ['natural', 'provenance', 'uncertainty'].includes(state.color) ? null : new PropertyColors(model, state.color);
@@ -226,7 +228,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     if (hidden.has(e.id) && !isSelected) return HIDDEN;
     const inShade = part.panel !== undefined && !!shaded?.has(`${e.id} ${part.panel}`);
     if (part.cross && !inShade) return HIDDEN;
-    if (part.below && (selected !== e.id || (part.below !== 'rafters' && !state.battens.includes(part.below)))) return HIDDEN;
+    if (part.below && (!isSelected || (part.below !== 'rafters' && !state.battens.includes(part.below)))) return HIDDEN;
     if (part.when === 'lid' && !(lids && (role === 'ceiling' || level !== null))) return HIDDEN;
     const beam = level !== null && state.ceiling !== 'off' && !!model.ceilingBeams.get(e.id)?.has(level);
     if (level !== null && !part.outside && !beam && !part.levels.includes(level)) return HIDDEN;
@@ -350,7 +352,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
         seeThrough = true;
       } else if (e.kind === 'opening' && cutaway.has(e.data.wall) && !isSelected) {
         return HIDDEN; // frames in front of the room would read as furniture
-      } else if (state.mode === 'solid' && cutaway.has(fixed?.get(e.id) ?? '') && !isSelected && !member && !marked.size && usual.has(part.state) && !lit.has(e.id) && !state.controls && !model.isPartOf(e, systems)) {
+      } else if (state.mode === 'solid' && cutaway.has(fixed?.get(e.id) ?? '') && !isSelected && !member && (!marked.size || side) && usual.has(part.state) && !lit.has(e.id) && !state.controls && !model.isPartOf(e, systems)) {
         return HIDDEN; // it would float; who asks for it gets it
       } else if (inFront && !isSelected) {
         alpha = Math.min(alpha, 0.04);
@@ -367,10 +369,15 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
       seeThrough = true;
     }
     // The same when a list marks its objects.
-    if (marked.size && !isSelected && !member) {
+    if (marked.size && !side && !isSelected && !member) {
       alpha = Math.min(alpha, 0.08);
       edge = linear(EDGE_CLEAR[t]);
       edgeAlpha = Math.min(edgeAlpha, 0.18);
+      seeThrough = true;
+    }
+    if (side && e.kind === 'solar' && !isSelected) {
+      alpha = Math.min(alpha, 0.22);
+      edgeAlpha = Math.min(edgeAlpha, 0.3);
       seeThrough = true;
     }
     // While a run is traced, other systems step back.

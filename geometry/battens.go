@@ -57,7 +57,7 @@ func BattensUnder(g *Geometry, field string) *Battens {
 		return nil
 	}
 	f := g.Solar[slices.IndexFunc(g.Solar, func(f *SolarField) bool { return f.ID == field })]
-	roof, x := g.roofPlane(f.OnRoof)
+	roof, x := g.RoofSide(f.OnRoof)
 	result := &Battens{Layers: len(x.Layers) > 0}
 	for _, l := range outsideRafters(x.Layers) {
 		b := &Batten{Layer: l.ID, Material: l.Material, Thickness: entered(&l.Thickness, l.Remainder), Width: entered(l.Width, false), Spacing: entered(l.Spacing, false)}

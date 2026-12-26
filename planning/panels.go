@@ -844,11 +844,11 @@ func fields(b *building.Building, g *geometry.Geometry, lang string, slopes []Sl
 				}
 			}
 			if p.Power != nil {
-				all := math.Round(*p.Power*float64(f.Count)) / 1000
+				all := kilowatts(*p.Power, f.Count)
 				f.Kilowatts = &all
 				if p.Yield != nil {
-					yearly := math.Round(all**p.Yield/10) * 10
-					f.Yearly = &yearly
+					sum := yearly(all, *p.Yield)
+					f.Yearly = &sum
 				}
 			}
 		}

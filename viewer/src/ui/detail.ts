@@ -4,6 +4,7 @@ import { AROUND, around, type Buried, bankHeights, closest, depthRange, enteredS
 import { dict, type Lang } from '../i18n.ts';
 import { type LiveState, liveRows } from '../live.ts';
 import { type Entity, isOutside, type Model, nodeOf, type Trace } from '../model.ts';
+import { overview, type PanelSide } from '../panels.ts';
 import { isInternal, propertyName, propertyText, propsOf } from '../properties.ts';
 import { type Batten, battensUnder } from '../battens.ts';
 import { linesOf, raftersUnder, weakest } from '../rafters.ts';
@@ -31,6 +32,8 @@ export interface DetailActions {
   setTrace(scope: 'run' | 'path'): void;
   /** Shows counter battens or battens below solar panels, or hides them. */
   batten(kind: Lath): void;
+  /** Shows the solar panels of one side of a roof alone, or all again. */
+  side(ids: string[]): void;
   /** Colours the building by a property. */
   colorBy(key: string): void;
 }
@@ -59,6 +62,7 @@ export interface DetailContext {
   panels: string | null;
   /** Which battens are shown below solar panels. */
   battens: Lath[];
+  mark: string[];
   actions: DetailActions;
 }
 
@@ -219,6 +223,34 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       crooked ? quiet(w.raftersCrooked.replace('{n}', format.length(crooked))) : null,
       found.askew.length ? quiet(w.raftersMoreAskew) : null,
       quiet(w.raftersNote),
+    ];
+  };
+  /** All solar panels by the sides of the roofs, when this is not the only field. */
+  const allPanels = (d: SolarField): (HTMLElement | null)[] => {
+    const w = t.solar;
+    const all = overview(model, typeof c.sun === 'object' ? c.sun : null);
+    if (!all || all.sides.reduce((n, s) => n + s.fields.length, 0) < 2) return [];
+    const kwp = (v: number | null) => (v === null ? '' : `${format.number(v, 1)} kWp`);
+    const count = (n: number) => (n === 1 ? w.onePanel : w.nPanels.replace('{n}', String(n)));
+    const kwh = (v: number) => `${format.number(v, 0)} kWh`;
+    const percent = (v: number) => `${format.number(v * 100, 0)}\u00a0%`;
+    const only = (without: number, of: number, text: string) => (without && without < of ? text.replace('{n}', String(of - without)).replace('{all}', String(of)) : '');
+    const way = (s: PanelSide) => (s.flat ? w.flat : s.faces === null ? s.plane : w.faces[s.faces]);
+    const side = (s: PanelSide) => {
+      const pressed = c.mark.includes(d.id) && s.fields.every((id) => c.mark.includes(id)) && s.fields.includes(d.id);
+      const facts = [count(s.panels), s.flat ? '' : s.pitch === null ? t.fallUnknown : `${format.number(s.pitch, 0)}°`, s.lost === null ? '' : w.sideLost.replace('{n}', s.lost > 0 && s.lost < 0.005 ? w.underOne : percent(s.lost))];
+      const sum = [s.share === null ? '' : percent(s.share), s.yearly === null ? '' : kwh(s.yearly) + (s.withoutYearly ? ` ${w.forSome.replace('{n}', String(s.panels - s.withoutYearly)).replace('{all}', String(s.panels))}` : '')];
+      return h('li', {},
+        h('button', { class: 'roof-side', 'data-hold': `side-${s.roof}-${s.plane}`, 'aria-pressed': String(pressed), title: w.sideHint, onclick: () => actions.side(pressed ? [] : s.fields) },
+          h('span', {}, h('span', {}, `${model.label(s.roof, lang)}, ${way(s)}`), h('span', { class: 'num' }, kwp(s.kilowatts) || w.noPower)),
+          h('small', {}, h('span', {}, facts.filter(Boolean).join(' · ')), h('span', { class: 'num' }, sum.filter(Boolean).join(' · ')))),
+        pressed && s.fields.length > 1 ? h('ul', { class: 'items' }, ...s.fields.map((id) => h('li', {}, h('button', { class: 'item', onclick: () => actions.select(id) }, h('span', { class: 'grow' }, model.label(id, lang)), h('small', {}, count(model.geo.solar!.find((f) => f.id === id)!.panels.length)))))) : null);
+    };
+    return [
+      h('p', { class: 'sum' }, h('strong', {}, [count(all.panels), kwp(all.kilowatts)].filter(Boolean).join(' · ')), all.yearly === null ? null : h('span', {}, w.yearly.replace('{n}', kwh(all.yearly)))),
+      ...[only(all.withoutPower, all.panels, w.powerOnly), only(all.withoutYearly, all.panels, w.yearlyOnly), all.built && all.built < all.panels ? w.builtOf.replace('{n}', String(all.built)) : ''].filter(Boolean).map((x) => h('p', { class: 'muted' }, x)),
+      h('ul', { class: 'sides' }, ...all.sides.map(side)),
+      h('details', { 'data-hold': 'panels-more' }, h('summary', {}, w.moreAbout), h('p', { class: 'muted' }, `${w.aboutSums} ${w.yieldWhere}`)),
     ];
   };
   /** The recorded counter battens and battens below a field of panels, each to be shown or not, and what nobody has entered. */
@@ -397,6 +429,8 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       const gap = panelGap(model, d);
       if (gap !== null) row(t.solar.gap, t.solar.gapDrawn.replace('{n}', format.length(gap)));
       row(t.parts.roofs, link(d.roof));
+      const all = allPanels(d);
+      if (all.length) section(t.solar.all, ...all);
       section(t.solar.rafters, ...rafters(d));
       section(t.solar.battensBelow, ...battens(d));
       if (d.state === 'planned') section(t.solar.shade, ...shade(d.id));

@@ -1207,6 +1207,40 @@ test('battens below solar panels are there when somebody asks for them, and the 
   expect(await shown()).toEqual([]);
 });
 
+test('all solar panels by the sides of the roofs: one side is shown alone, and once more shows all', async ({ page }) => {
+  const cases = JSON.parse(readFileSync(new URL('../../planning/testdata/panels-overview.json', import.meta.url), 'utf8')) as { name: string; sun: object; geometry: Partial<Geometry> }[];
+  const geo = JSON.parse(readFileSync(new URL('detached-house/derived/geometry.json', root), 'utf8')) as Geometry;
+  const { geometry, sun } = cases.find((c) => c.name.startsWith('two fields'))!;
+  await page.route('**/detached-house*.json', (route) => route.fulfill({ json: { ...geo, roofs: geometry.roofs, solar: geometry.solar } }));
+  await page.route('**/suns/*.json', (route) => route.fulfill({ json: sun }));
+  const card = page.getByRole('complementary', { name: 'Details' });
+  const strong = () => page.evaluate(() => {
+    const { engine } = document.querySelector('nosquare-viewer') as unknown as { engine: { batch: { parts: { entity: { id: string; kind: string }; color: string; style: { visible: boolean; alpha: number } }[] } } };
+    return [...new Set(engine.batch.parts.filter((p) => p.entity.kind === 'solar' && p.color === 'solar' && p.style.visible && p.style.alpha > 0.5).map((p) => p.entity.id))].sort();
+  });
+  const problems = await open(page, '/?building=detached-house&lang=en#states=existing,planned&sel=e-solar-main-south');
+  await page.evaluate(() => document.querySelector('nosquare-viewer')!.setAttribute('sun', './suns/some.json'));
+  await expect(card).toContainText('5 of them are there already.');
+  const everything = await strong();
+  expect(everything).toHaveLength(8);
+  const south = card.getByRole('button', { name: /main house, faces south-east/ });
+  await expect(south).toContainText('12 panels');
+  await expect(south).toContainText('kWh for 7 of 12');
+  await south.click();
+  await expect(south).toHaveAttribute('aria-pressed', 'true');
+  expect(await strong()).toEqual(['e-solar-main-south', 'e-solar-second']);
+  await expect(card.getByRole('button', { name: /5 panels/ })).toBeVisible(); // its fields, one by one
+  await south.click();
+  await expect(south).toHaveAttribute('aria-pressed', 'false');
+  expect(await strong()).toEqual(everything);
+  await card.getByRole('button', { name: /side wing/ }).first().click();
+  expect(await strong()).toHaveLength(1);
+  await page.evaluate(() => { document.querySelector('nosquare-viewer')!.shadowRoot!.querySelector<HTMLElement>('.detail [aria-label="Close"]')?.click(); });
+  await expect(card).toBeHidden();
+  expect(await strong()).toEqual(everything);
+  expect(problems).toEqual([]);
+});
+
 test('the card of solar panels says when rafters are planned, turned or in rows of their own', async ({ page }) => {
   const cases = JSON.parse(readFileSync(new URL('../../geometry/testdata/rafters-below-panels.json', import.meta.url), 'utf8')) as { name: string; geometry: Partial<Geometry> }[];
   const geo = JSON.parse(readFileSync(new URL('detached-house/derived/geometry.json', root), 'utf8')) as Geometry;

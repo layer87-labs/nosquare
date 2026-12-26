@@ -632,6 +632,7 @@ export class NosquareViewer extends HTMLElement {
     if (next.garden && model.order.get(next.storey ?? '') !== model.groundLevel) next.garden = false;
     if (opts.camera) this.planXray = false;
     if (before.sel !== next.sel) {
+      if (before.sel && before.mark.includes(before.sel) && !next.mark.includes(next.sel ?? '')) next.mark = []; // the side of a roof that was shown alone
       this.scope = 'run';
       if (next.sel && this.oneSheet) this.closeCard(); // the sheet of the object takes its place
       if (next.sel) engine.hidden.delete(next.sel);
@@ -1154,8 +1155,9 @@ export class NosquareViewer extends HTMLElement {
     ui.detail.dataset.for = e.id;
     ui.detail.replaceChildren(detailPanel(e, {
       model, format: ui.format, lang: this.language, room: state.room, storey: state.storey, trace: this.trace, scope: this.scope, spot: this.spot, lit: this.engine!.lit, shut: this.engine!.shut, live: this.now && { now: this.engine!.live.get(e.id) },
-      sun: this.sunshine, walls: this.getAttribute('walls-href'), roof: this.getAttribute('roof-href'), panels: this.getAttribute('panels-href'), battens: state.battens,
+      sun: this.sunshine, walls: this.getAttribute('walls-href'), roof: this.getAttribute('roof-href'), panels: this.getAttribute('panels-href'), battens: state.battens, mark: state.mark,
       actions: {
+        side: (ids) => this.patch(ids.length ? { mark: ids, sel: ids.includes(state.sel!) ? state.sel : ids[0] } : { mark: [] }),
         batten: (kind) => this.patch({ battens: LATHS.filter((x) => state.battens.includes(x) !== (x === kind)) }),
         select: (id) => this.reveal(id),
         focus: (room) => (room ? this.focusRoom(room) : this.leaveRoom()),

@@ -29,13 +29,9 @@ const mostRows = 4
 
 // facing says which way the side of a roof faces, to tell the sheets of several fields apart; empty when nobody knows.
 func (m *Model) facing(on geometry.OnRoof) string {
-	for _, r := range m.g.Roofs {
-		for i := range r.Planes {
-			if r.ID == on.Roof && r.Planes[i].ID == on.Plane {
-				if n := m.g.Faces(&r.Planes[i]); n >= 0 {
-					return ", " + m.t.word["faces_"+strings.ReplaceAll(geometry.Compass[n], "-", "_")]
-				}
-			}
+	if _, x := m.g.RoofSide(on); x != nil {
+		if n := m.g.Faces(x); n >= 0 {
+			return ", " + m.t.word["faces_"+strings.ReplaceAll(geometry.Compass[n], "-", "_")]
 		}
 	}
 	return ""

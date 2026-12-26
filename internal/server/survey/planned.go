@@ -77,6 +77,7 @@ func (j *job) roof(ctx context.Context, now *state) (*Result, error) {
 	if a.Sun, err = planning.Sun(ctx, now.b, g, j.Input.Tool.Language); err != nil {
 		return nil, err
 	}
+	a.Overview.Shade(g, a.Sun)
 	for _, f := range a.Sun.Fields {
 		if p := a.Pictures[f.ID]; p != nil {
 			p.Shade(f)
@@ -237,6 +238,7 @@ func (j *job) planned(ctx context.Context, now *state) (*Result, error) {
 		if a.Sun, err = planning.Sun(ctx, now.b, now.result.Geometry, lang); err != nil {
 			return nil, err
 		}
+		a.Overview.Shade(now.result.Geometry, a.Sun)
 	}
 	return answered(a)
 }

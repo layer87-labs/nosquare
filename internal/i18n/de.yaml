@@ -1886,3 +1886,8 @@
 "Battens: the layers of this roof have none.": "Dachlatten: In den Schichten dieses Dachs stehen keine."
 "Battens: %s. They are counted from the lower edge of the roof: where the first one lies is not recorded.": "Dachlatten: %s. Gezählt ist von der Traufe an: Wo die erste liegt, ist nicht erfasst."
 "Battens: %s.": "Dachlatten: %s."
+"All solar panels:": "Alle Solarmodule:"
+"about %.0f kWh a year": "etwa %.0f kWh im Jahr"
+"for %d of %d panels: the others have no yield entered": "für %d von %d Modulen: bei den anderen ist kein Ertrag eingegeben"
+"shade takes %.0f %% of the direct sun": "Schatten nimmt %.0f %% der direkten Sonne"
+"no such field of solar panels": "dieses Feld mit Solarmodulen gibt es nicht"
