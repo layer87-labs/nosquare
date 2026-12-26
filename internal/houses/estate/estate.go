@@ -26,7 +26,6 @@ type house struct {
 	rough    float64 // mm by which points are off
 	elements list
 	points   list
-	systems  list
 
 	w, d, ridge float64 // of the main part: width, depth, and where the ridge is
 	wall        float64
