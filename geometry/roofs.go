@@ -75,7 +75,7 @@ func (w *work) roof(e *building.Element) *Roof {
 			one.Azimuth = pointer(direction(-fit.A, -fit.B))
 		}
 		result.Planes = append(result.Planes, one)
-		w.undersides = append(w.undersides, underside{e.ID, plane.Polygon(ring), plane.Fit(one.Underside), given})
+		w.undersides = append(w.undersides, underside{e.ID, e.State, plane.Polygon(ring), plane.Fit(one.Underside), given})
 	}
 	return result
 }
@@ -161,6 +161,7 @@ func (w *work) cheeks(planned bool) map[*Roof][]Solid {
 		}
 	}
 	slices.SortStableFunc(solids, func(a, b standing) int { return cmp.Or(cmp.Compare(a.low, b.low), cmp.Compare(a.high, b.high)) })
+	shared := map[*Roof][]*overhang{}
 	for _, upper := range slopes {
 		w.At(upper.owner.ID)
 		solids := slices.DeleteFunc(slices.Clone(solids), func(s standing) bool { return !closes(s.state, upper.owner, planned) })
@@ -193,7 +194,13 @@ func (w *work) cheeks(planned bool) map[*Roof][]Solid {
 			}
 			below(foot, lower, upper.soffit)
 		}
-		overhangs := make([]*overhang, len(slopes)) // over each lower plane
+		overhangs := make([]*overhang, len(slopes)) // over each lower plane; the sides of a roof with one outline share them
+		if eaves[upper.owner] != nil {
+			if known := shared[upper.owner]; known != nil {
+				overhangs = known
+			}
+			shared[upper.owner] = overhangs
+		}
 		for i, a := range upper.ring {
 			c := upper.ring[(i+1)%len(upper.ring)]
 			u, length := plane.Unit(a, c), plane.Dist(a, c)
@@ -220,7 +227,7 @@ func (w *work) cheeks(planned bool) map[*Roof][]Solid {
 						if whole := eaves[upper.owner]; whole != nil {
 							ring = whole
 						}
-						overhangs[k] = w.overhang(ring, w.fronts(upper.owner, plane.Polygon(ring), at, planned), at)
+						overhangs[k] = w.overhang(ring, w.fronts(upper.owner, plane.Polygon(ring), at, planned), at, upper.owner.State)
 					}
 					strip := func(depth [2]float64) plane.Shape {
 						return plane.Polygon(plane.Rectangle(a, u, plane.Left(u), [2]float64{from, to}, depth))

@@ -117,7 +117,7 @@ func (c *cover) depth(s float64) float64 {
 
 // overhang finds the walls behind the outer edges of a roof that one sees from outside, looking in under the roof. An
 // inner wall is none of them: in front of it there is a room, open up into the roof above.
-func (w *work) overhang(ring plane.Ring, fronts []front, lower lowerRoof) *overhang {
+func (w *work) overhang(ring plane.Ring, fronts []front, lower lowerRoof, state building.State) *overhang {
 	result := &overhang{}
 	if len(fronts) == 0 {
 		return result
@@ -135,7 +135,7 @@ func (w *work) overhang(ring plane.Ring, fronts []front, lower lowerRoof) *overh
 	}
 	reach := w.Offset(lower.shape, leansTo)
 	for i := range ring {
-		covers[i] = withoutSteps(w.covers(ring, i, fronts, lower.top), func(s, from, to float64) bool {
+		covers[i] = withoutSteps(w.covers(ring, i, fronts, lower.top, state), func(s, from, to float64) bool {
 			_, free := plane.Line{at(i, s, from), at(i, s, to)}.Split(closed)
 			return len(free) == 0
 		})
@@ -220,7 +220,7 @@ func withoutSteps(covers []cover, closed func(s, from, to float64) bool) []cover
 }
 
 // covers are the parts of an edge with a wall behind it, in order along the edge.
-func (w *work) covers(ring plane.Ring, i int, fronts []front, lower plane.Plane) []cover {
+func (w *work) covers(ring plane.Ring, i int, fronts []front, lower plane.Plane, state building.State) []cover {
 	a, b := ring[i], ring[(i+1)%len(ring)]
 	u, length := plane.Unit(a, b), plane.Dist(a, b)
 	n := plane.Left(u)
@@ -263,7 +263,7 @@ func (w *work) covers(ring plane.Ring, i int, fronts []front, lower plane.Plane)
 		}
 		c := seen[nearest]
 		c.from, c.to, c.near, c.far = from, to, c.depth(from), c.depth(to)
-		if w.outdoors(c, a, u, n, lower) {
+		if w.outdoors(c, a, u, n, lower, state) {
 			result = append(result, c)
 		}
 	}
@@ -287,12 +287,12 @@ func (w *work) covers(ring plane.Ring, i int, fronts []front, lower plane.Plane)
 
 // outdoors reports whether there is no room between a wall and the edge of the roof in front of it, or only one that ends
 // below the lower roof.
-func (w *work) outdoors(c cover, a, u, n Point2, lower plane.Plane) bool {
+func (w *work) outdoors(c cover, a, u, n Point2, lower plane.Plane, state building.State) bool {
 	for _, along := range []float64{0.1, 0.5, 0.9} {
 		s := c.from + along*(c.to-c.from)
 		for _, into := range []float64{0.1, 0.5, 0.9} {
 			p := a.Add(s, u).Add(into*c.depth(s), n)
-			if slices.ContainsFunc(w.outlines[c.storey], func(r plane.Ring) bool { return r.Contains(p) }) && !w.endsBelow(c.storey, p, lower) {
+			if slices.ContainsFunc(w.outlines[c.storey], func(r plane.Ring) bool { return r.Contains(p) }) && !w.endsBelow(c.storey, p, lower, state) {
 				return false
 			}
 		}
@@ -301,12 +301,22 @@ func (w *work) outdoors(c cover, a, u, n Point2, lower plane.Plane) bool {
 }
 
 // endsBelow reports whether the room at a place ends below a roof. Below a dormer a ceiling has two heights, that of the
-// main roof and that of the dormer: the room goes up to the higher one.
-func (w *work) endsBelow(storey string, p Point2, lower plane.Plane) bool {
+// main roof and that of the dormer: the room goes up to the higher one. state is that of the roof above: a room that is there
+// goes up into a planned dormer only with the plan, and that is what is asked for then.
+func (w *work) endsBelow(storey string, p Point2, lower plane.Plane, state building.State) bool {
 	for _, r := range w.b.Storey(storey).Rooms {
 		ring, known := w.rings[r.ID]
 		if !known || !ring.Contains(p) || w.ceilings[r.ID].Empty() {
 			continue
+		}
+		if !counts(r.State, state) && r.Ceiling.Surface == "roof" {
+			const near = 10.0 // mm
+			for _, c := range w.roofsOver(storey, state, plane.Polygon(plane.Ring{p.Add(-near, Point2{1, 1}), p.Add(near, Point2{1, -1}), p.Add(near, Point2{1, 1}), p.Add(near, Point2{-1, 1})}), false) {
+				if !c.shape.Empty() && w.undersides[c.i].plane.Z(p) > lower.Z(p) {
+					return false
+				}
+			}
+			return true
 		}
 		return !slices.ContainsFunc(w.ceilings[r.ID].Facets, func(f []Point3) bool {
 			return plane.PlanRing(f).Contains(p) && plane.Fit(f).Z(p) > lower.Z(p)

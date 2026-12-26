@@ -328,6 +328,7 @@
 "solar panels that are there reach beyond their side of the roof as it is recorded": "vorhandene Solarmodule ragen über ihre Dachseite hinaus, wie sie erfasst ist"
 "there is no panel on the roof that could have been built": "auf dem Dach liegt kein Modul, das gebaut sein könnte"
 "%s place(s) left out by hand meet no panel any more": "%s von Hand ausgelassene Plätze treffen auf kein Modul mehr"
+"a roof goes on through a storey whose walls end at the roof above it: cut it out there, or let the walls end below it": "ein Dach geht durch ein Geschoss, dessen Wände am Dach darüber enden: schneide es dort aus oder lass die Wände darunter enden"
 "lies in the same place of the roof as another window": "liegt an derselben Stelle des Dachs wie ein anderes Fenster"
 "these are more solar panels than can be shown; take larger ones or a smaller roof": "das sind mehr Solarmodule, als sich zeigen lassen; nimm größere oder eine kleinere Dachfläche"
 "the niche is as deep as the wall or deeper": "die Nische ist so tief wie die Wand oder tiefer"

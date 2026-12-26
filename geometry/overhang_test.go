@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -427,6 +428,7 @@ func TestNothingIsBuiltTwice(t *testing.T) {
 			c.lowerRoof([][]float64{{8000, 1000, 1000}, {11000, 1000, 1000}, {11000, 2000, 2400}, {8000, 2000, 2400}},
 				[][]float64{{8000, 2000, 2400}, {11000, 2000, 2400}, {11000, 3000, 1000}, {8000, 3000, 1000}})
 		}),
+		"lean-to in the wall": leanTo(100, "existing"),
 		"wing below the eaves": dormer(func(c *cottage) {
 			c.eaves = 0
 			c.lowerRoof([][]float64{{2000, -3000, 2000}, {6000, -3000, 2000}, {6000, 300, 2300}, {2000, 300, 2300}})
@@ -492,10 +494,10 @@ func TestTheRoofAWallEndsAt(t *testing.T) {
 		{"the front of a dormer", dormer(nil), "w-att-1", plane.P2{3000, 1150}, 5277},
 		{"beside it", dormer(nil), "w-att-1", plane.P2{1000, 1150}, 4126},
 		{"the storey below a dormer that comes up to the front", dormer(func(c *cottage) { c.eaves = -1 }), "w-low-1", plane.P2{4000, 150}, 3126},
-		{"a small roof on top of the main one, where one can stand without it", dormer(func(c *cottage) {
+		{"a second roof on top of the main one: in doubt it goes up to the upper one", dormer(func(c *cottage) {
 			c.eaves = 0
 			shed(c, []float64{-300, 2500, 8000}, []float64{2000, 2500, 8000}, []float64{2000, 4500, 8000}, []float64{-300, 4500, 8000})
-		}), "w-att-4", plane.P2{150, 3000}, 5976},
+		}), "w-att-4", plane.P2{150, 3000}, 7850},
 		{"the wing below the overhang of the house, however low its roof comes", dormer(func(c *cottage) {
 			c.eaves, c.eastOf = 0, 3000
 			shed(c, []float64{8000, 0, 1700}, []float64{11000, 0, 1700}, []float64{11000, 7000, 2600}, []float64{8000, 7000, 2600})
@@ -517,5 +519,144 @@ func TestTheRoofAWallEndsAt(t *testing.T) {
 				t.Errorf("it goes up to %.0f, want %.0f", tops, test.top)
 			}
 		})
+	}
+}
+
+// leanTo is a roof beside the attic, from 3100 down to 2800, whose upper end lies so far in the right wall.
+func leanTo(into float64, state string) cottage {
+	return dormer(func(c *cottage) {
+		c.eaves = 0
+		if into < 0 {
+			return
+		}
+		c.lowerRoof([][]float64{{8000 - into, 1500, 3100}, {11000, 1500, 2800}, {11000, 5500, 2800}, {8000 - into, 5500, 3100}})
+		before := c.change
+		c.change = func(h *houses.House) {
+			before(h)
+			h.Edit("model/elements/roof.yaml", `{id: "e-wing", `, fmt.Sprintf(`{id: "e-wing", state: %q, `, state))
+		}
+	})
+}
+
+func volume(solids []geometry.Solid) (v float64) {
+	for _, s := range solids {
+		at := plane.PlanRing(s.Bottom)
+		c, _ := plane.Polygon(at).Centroid()
+		v += math.Abs(at.DoubleArea()) / 2 * (plane.Fit(s.Top).Z(c) - plane.Fit(s.Bottom).Z(c)) / 1e9
+	}
+	return v
+}
+
+// A lean-to whose upper end lies in the wall takes nothing of the wall above it, whether it is there, planned or gone.
+func TestALeanToInTheWall(t *testing.T) {
+	walls := func(c cottage) (map[string]float64, *geometry.Geometry) {
+		_, r := c.build(t).Derive()
+		found := map[string]float64{}
+		for _, w := range r.Geometry.Walls {
+			found[w.ID] = volume(w.Solids)
+		}
+		return found, r.Geometry
+	}
+	want, _ := walls(leanTo(-1, ""))
+	for _, state := range []string{"existing", "planned", "removed"} {
+		for _, into := range []float64{5, 100, 300} {
+			t.Run(fmt.Sprintf("%s %.0f", state, into), func(t *testing.T) {
+				got, g := walls(leanTo(into, state))
+				for id, v := range want {
+					if math.Abs(got[id]-v) > 0.005 {
+						t.Errorf("%s has %.3f m³, without the lean-to %.3f", id, got[id], v)
+					}
+				}
+				for _, x := range g.Roofs {
+					if v := volume(x.Cheeks); v > 0.005 {
+						t.Errorf("%s has pieces of %.3f m³", x.ID, v)
+					}
+				}
+				// the section at y = 3500 cuts the wall once at each place, from the floor to the main roof
+				for x := 7750.0; x < 8000; x += 100 {
+					var cut []string
+					for _, w := range g.Walls {
+						for _, s := range w.Solids {
+							if at := (plane.P2{x, 3495}); w.Storey == "s-attic" && plane.PlanRing(s.Bottom).Contains(at) {
+								cut = append(cut, fmt.Sprintf("%.0f..%.0f", plane.Fit(s.Bottom).Z(at), plane.Fit(s.Top).Z(at)))
+							}
+						}
+					}
+					if len(cut) != 1 || !strings.HasPrefix(cut[0], "2800..64") {
+						t.Errorf("at %.0f the section shows %v", x, cut)
+					}
+				}
+			})
+		}
+	}
+}
+
+// A roof that is planned or gone changes nothing of what is there.
+func TestARoofThatIsNotThereShortensNothing(t *testing.T) {
+	look := func(low float64, state string) string {
+		c := dormer(func(c *cottage) {
+			c.eaves = 0
+			if state != "" {
+				c.roof("e-new", [][]float64{{-300, -500, low}, {8300, -500, low}, {8300, 7500, low}, {-300, 7500, low}})
+				before := c.change
+				c.change = func(h *houses.House) {
+					before(h)
+					h.Edit("model/elements/roof.yaml", `{id: "e-new", `, fmt.Sprintf(`{id: "e-new", state: %q, `, state))
+				}
+			}
+		})
+		_, r := c.build(t).Derive()
+		out := ""
+		for _, w := range r.Geometry.Walls {
+			out += fmt.Sprintf("%s %.2f\n", w.ID, volume(w.Solids))
+		}
+		for _, room := range r.Geometry.Rooms {
+			highest := math.Inf(-1)
+			for _, f := range room.Ceiling.Facets {
+				for _, p := range f {
+					highest = max(highest, p[2])
+				}
+			}
+			out += fmt.Sprintf("%s %.0f\n", room.ID, highest)
+		}
+		return out
+	}
+	want := look(0, "")
+	for _, state := range []string{"planned", "removed"} {
+		for _, low := range []float64{2500, 5200, 9000} {
+			if got := look(low, state); got != want {
+				t.Errorf("a %s roof at %.0f: %s, without it %s", state, low, got, want)
+			}
+		}
+	}
+}
+
+// A tower whose storey stands in a flat roof that nobody has cut out goes up to its own roof, however low the flat one is.
+// A finding says so.
+func TestARoofThroughAStorey(t *testing.T) {
+	for _, low := range []float64{4300, 4990, 5010, 5500} {
+		c := dormer(func(c *cottage) {
+			c.eaves = 0
+			c.change = func(h *houses.House) {
+				h.Edit("observations/test.jsonl", "6900]", "8000]")
+				h.Edit("observations/test.jsonl", "2900]", "7999]")
+			}
+			c.roof("e-flat", [][]float64{{-300, -500, low}, {8300, -500, low}, {8300, 7500, low}, {-300, 7500, low}})
+		})
+		_, r := c.build(t).Derive()
+		for _, s := range houses.By(t, r.Geometry.Walls, func(x *geometry.Wall) string { return x.ID }, "w-att-3").Solids {
+			if top := s.Top[0][2]; top < 7600 {
+				t.Errorf("flat roof at %.0f: a wall ends at %.0f", low, top)
+			}
+		}
+		found := slices.ContainsFunc(r.Report.Skipped, func(s geometry.Skipped) bool { return s.Rule == "roof_through_storey" && s.ID == "e-flat" })
+		if !found {
+			t.Errorf("flat roof at %.0f: no finding", low)
+		}
+	}
+	for name, c := range map[string]cottage{"dormer": dormer(nil), "gable dormer": dormer(gabled), "lean-to in the wall": leanTo(300, "existing")} {
+		if _, r := c.build(t).Derive(); slices.ContainsFunc(r.Report.Skipped, func(s geometry.Skipped) bool { return s.Rule == "roof_through_storey" }) {
+			t.Errorf("%s: a roof goes through a storey", name)
+		}
 	}
 }

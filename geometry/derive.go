@@ -84,8 +84,11 @@ type work struct {
 	outlines   map[string][]plane.Ring // of storeys, main ring first
 	voids      map[string]float64      // room -> ceiling to the far side of its void
 	leaning    map[string][]leaningFace
-	undersides []underside       // of roofs
-	opens      map[twoRoofs]bool // pairs of them one of which a storey goes through
+	undersides []underside // of roofs
+	roofPlans  map[string]plane.Shape
+	nextBelow  map[roofOver]float64 // floor of the storey above one below the same roof
+	reachesIn  map[roofOver]bool    // roofs that end in the walls of a storey
+	through    map[through]bool
 	placed     map[string]*position
 	on         map[string][]string // points that give a node its place
 	spans      map[string][]hole   // wall -> openings of a storey below that reach into it
