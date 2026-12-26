@@ -31,7 +31,7 @@ elements:
     line: ["p-sill-west-ground-1", "p-sill-west-ground-2"]
     level: "axis"
     passes: ["s-ground"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
   - id: "e-sill-east-ground"
     name: "Sill east, ground floor"
     names: {de: "Schwelle Ost, Erdgeschoss"}
@@ -39,7 +39,7 @@ elements:
     line: ["p-sill-east-ground-1", "p-sill-east-ground-2"]
     level: "axis"
     passes: ["s-ground"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
   - id: "e-head-beam-ground"
     name: "Head beam, ground floor"
     names: {de: "Rähm, Erdgeschoss"}
@@ -47,7 +47,7 @@ elements:
     line: ["p-head-beam-ground-1", "p-head-beam-ground-2"]
     level: "axis"
     passes: ["s-ground"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
   - id: "e-posts-ground"
     name: "Posts of the parlour"
     names: {de: "Ständer der Stube"}
@@ -56,7 +56,7 @@ elements:
     level: "axis"
     towards: "p-posts-ground-3"
     passes: ["s-ground"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
   - id: "e-post-ground-partition"
     name: "Post at the inner wall"
     names: {de: "Bundständer"}
@@ -64,7 +64,7 @@ elements:
     line: ["p-post-ground-partition-1", "p-post-ground-partition-2"]
     level: "axis"
     passes: ["s-ground"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
   - id: "e-posts-ground-door"
     name: "Door posts"
     names: {de: "Türständer"}
@@ -73,7 +73,7 @@ elements:
     level: "axis"
     towards: "p-posts-ground-door-3"
     passes: ["s-ground"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
   - id: "e-post-ground-east"
     name: "Corner post east"
     names: {de: "Eckständer Ost"}
@@ -81,7 +81,7 @@ elements:
     line: ["p-post-ground-east-1", "p-post-ground-east-2"]
     level: "axis"
     passes: ["s-ground"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
   - id: "e-rail-low-ground"
     name: "Window rail, ground floor"
     names: {de: "Brustriegel, Erdgeschoss"}
@@ -89,7 +89,7 @@ elements:
     line: ["p-rail-low-ground-1", "p-rail-low-ground-2"]
     level: "axis"
     passes: ["s-ground"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
   - id: "e-rail-high-ground"
     name: "Head rail, ground floor"
     names: {de: "Sturzriegel, Erdgeschoss"}
@@ -97,7 +97,7 @@ elements:
     line: ["p-rail-high-ground-1", "p-rail-high-ground-2"]
     level: "axis"
     passes: ["s-ground"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
   - id: "e-brace-ground-1"
     name: "Brace west"
     names: {de: "Strebe West"}
@@ -105,7 +105,7 @@ elements:
     line: ["p-brace-ground-1-1", "p-brace-ground-1-2"]
     level: "axis"
     passes: ["s-ground"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
   - id: "e-brace-ground-2"
     name: "Brace at the inner wall"
     names: {de: "Strebe am Bundständer"}
@@ -113,4 +113,4 @@ elements:
     line: ["p-brace-ground-2-1", "p-brace-ground-2-2"]
     level: "axis"
     passes: ["s-ground"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}

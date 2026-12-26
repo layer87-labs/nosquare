@@ -31,7 +31,7 @@ elements:
     line: ["p-sill-gable-1", "p-sill-gable-2"]
     level: "axis"
     passes: ["s-attic"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
   - id: "e-post-gable-1"
     name: "Post 1, gable"
     names: {de: "Ständer 1, Giebel"}
@@ -39,7 +39,7 @@ elements:
     line: ["p-post-gable-1-1", "p-post-gable-1-2"]
     level: "axis"
     passes: ["s-attic"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
   - id: "e-post-gable-2"
     name: "Post 2, gable"
     names: {de: "Ständer 2, Giebel"}
@@ -47,7 +47,7 @@ elements:
     line: ["p-post-gable-2-1", "p-post-gable-2-2"]
     level: "axis"
     passes: ["s-attic"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
   - id: "e-post-gable-3"
     name: "Post 3, gable"
     names: {de: "Ständer 3, Giebel"}
@@ -55,7 +55,7 @@ elements:
     line: ["p-post-gable-3-1", "p-post-gable-3-2"]
     level: "axis"
     passes: ["s-attic"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
   - id: "e-post-gable-4"
     name: "Post 4, gable"
     names: {de: "Ständer 4, Giebel"}
@@ -63,7 +63,7 @@ elements:
     line: ["p-post-gable-4-1", "p-post-gable-4-2"]
     level: "axis"
     passes: ["s-attic"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
   - id: "e-post-gable-5"
     name: "Post 5, gable"
     names: {de: "Ständer 5, Giebel"}
@@ -71,7 +71,7 @@ elements:
     line: ["p-post-gable-5-1", "p-post-gable-5-2"]
     level: "axis"
     passes: ["s-attic"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
   - id: "e-rail-gable-low"
     name: "Window rail, gable"
     names: {de: "Brustriegel, Giebel"}
@@ -79,7 +79,7 @@ elements:
     line: ["p-rail-gable-low-1", "p-rail-gable-low-2"]
     level: "axis"
     passes: ["s-attic"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
   - id: "e-rail-gable-high"
     name: "Collar rail, gable"
     names: {de: "Kehlriegel, Giebel"}
@@ -87,7 +87,7 @@ elements:
     line: ["p-rail-gable-high-1", "p-rail-gable-high-2"]
     level: "axis"
     passes: ["s-attic"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
   - id: "e-brace-gable-1"
     name: "Brace west, gable"
     names: {de: "Strebe West, Giebel"}
@@ -95,7 +95,7 @@ elements:
     line: ["p-brace-gable-1-1", "p-brace-gable-1-2"]
     level: "axis"
     passes: ["s-attic"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
   - id: "e-brace-gable-2"
     name: "Brace east, gable"
     names: {de: "Strebe Ost, Giebel"}
@@ -103,7 +103,7 @@ elements:
     line: ["p-brace-gable-2-1", "p-brace-gable-2-2"]
     level: "axis"
     passes: ["s-attic"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
   - id: "e-brace-gable-3"
     name: "Upper brace west, gable"
     names: {de: "Obere Strebe West, Giebel"}
@@ -111,7 +111,7 @@ elements:
     line: ["p-brace-gable-3-1", "p-brace-gable-3-2"]
     level: "axis"
     passes: ["s-attic"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
   - id: "e-brace-gable-4"
     name: "Upper brace east, gable"
     names: {de: "Obere Strebe Ost, Giebel"}
@@ -119,4 +119,4 @@ elements:
     line: ["p-brace-gable-4-1", "p-brace-gable-4-2"]
     level: "axis"
     passes: ["s-attic"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}

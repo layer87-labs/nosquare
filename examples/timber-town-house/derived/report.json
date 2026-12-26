@@ -15,7 +15,7 @@
   "default:reveal:p-parlour-door-j2"
  ],
  "folded_rooms": [],
- "input_hash": "9c3b8c2af881573a4ec2d72a47ea952607dfa2bfd38741440e60affad8277eed",
+ "input_hash": "af8e888123a7feb7d243338affc04c483f8a4af23f934f39c38a2e39e1561430",
  "largest_residuals": [
   {"id": "o-2026-04-11-rooms-0012", "residual": -1.6, "sigma": 3, "standardized": -1.3},
   {"id": "o-2026-04-11-rooms-0011", "residual": -1.5, "sigma": 3, "standardized": -1.2},

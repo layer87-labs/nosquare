@@ -26,7 +26,7 @@ elements:
     line: ["p-sill-upper-1", "p-sill-upper-2"]
     level: "axis"
     passes: ["s-upper"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
   - id: "e-head-beam-upper"
     name: "Head beam, upper floor"
     names: {de: "Rähm, 1. Obergeschoss"}
@@ -34,7 +34,7 @@ elements:
     line: ["p-head-beam-upper-1", "p-head-beam-upper-2"]
     level: "axis"
     passes: ["s-upper"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
   - id: "e-posts-upper"
     name: "Posts"
     names: {de: "Ständer"}
@@ -43,7 +43,7 @@ elements:
     level: "axis"
     towards: "p-posts-upper-3"
     passes: ["s-upper"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
   - id: "e-rail-upper"
     name: "Window rail, upper floor"
     names: {de: "Brustriegel, 1. Obergeschoss"}
@@ -51,7 +51,7 @@ elements:
     line: ["p-rail-upper-1", "p-rail-upper-2"]
     level: "axis"
     passes: ["s-upper"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
   - id: "e-brace-upper-1"
     name: "Brace west"
     names: {de: "Strebe West"}
@@ -59,7 +59,7 @@ elements:
     line: ["p-brace-upper-1-1", "p-brace-upper-1-2"]
     level: "axis"
     passes: ["s-upper"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
   - id: "e-brace-upper-2"
     name: "Brace east"
     names: {de: "Strebe Ost"}
@@ -67,7 +67,7 @@ elements:
     line: ["p-brace-upper-2-1", "p-brace-upper-2-2"]
     level: "axis"
     passes: ["s-upper"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
   - id: "e-cross-upper-1"
     name: "St Andrew's crosses, first arm"
     names: {de: "Andreaskreuze, erster Arm"}
@@ -76,7 +76,7 @@ elements:
     level: "axis"
     towards: "p-cross-upper-1-3"
     passes: ["s-upper"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
   - id: "e-cross-upper-2"
     name: "St Andrew's crosses, second arm"
     names: {de: "Andreaskreuze, zweiter Arm"}
@@ -85,4 +85,4 @@ elements:
     level: "axis"
     towards: "p-cross-upper-2-3"
     passes: ["s-upper"]
-    props: {core.material: "oak"}
+    props: {core.material: "dark oak"}
