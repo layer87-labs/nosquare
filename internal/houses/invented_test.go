@@ -36,9 +36,10 @@ var known = []struct {
 }{
 	{243, "rooms empty", regexp.MustCompile(`^piece .* e-dormer`), func(d Design) bool { return d.Dormer != "" }},
 	{243, "windows free", regexp.MustCompile(`^piece .* e-dormer`), func(d Design) bool { return d.Dormer != "" }},
+	{243, "walls alone", regexp.MustCompile(`^piece .* e-dormer`), func(d Design) bool { return d.Dormer == "hip" }},
 	{248, "nothing twice", regexp.MustCompile(`^wall \S+ and (wall|roof e-wing)|^ceiling`), func(d Design) bool { return d.Dormer != "" || d.WingWidth != 0 }},
 	{248, "windows free", regexp.MustCompile(`^wall .* op-attic`), func(d Design) bool { return d.DormerSetback > 0 }},
-	{250, "rooms empty", regexp.MustCompile(`^piece .* e-roof`), func(d Design) bool { return d.Dormer != "" && d.DormerSetback < d.Setback && d.WingWidth != 0 }},
+	{256, "nothing twice", regexp.MustCompile(`^wall \S+ and piece .* e-roof`), func(d Design) bool { return d.WingRoof == "gable" }},
 	{249, "walls alone", regexp.MustCompile(`^piece`), func(d Design) bool { return !d.Complete() }},
 	{249, "dormer closed", regexp.MustCompile(``), func(d Design) bool { return !d.Complete() }},
 }
@@ -71,7 +72,7 @@ var named = []struct {
 	{"wing beside a house with a dormer flush with its front", func(d *Design) {
 		d.Depth, d.Storeys, d.WingWidth, d.WingDepth, d.Roof, d.Pitch = 10300, 2, 3250, 8480, "gable", 29
 		d.Attic, d.Knee, d.Setback, d.Dormer, d.DormerFrom, d.DormerTo = true, 710, 1500, "shed", 4660, 6990
-	}, "rooms empty", 250},
+	}, "rooms empty", 0},
 	{"narrow wing in the middle of a long wall", func(d *Design) {
 		d.Depth, d.Storeys, d.Roof, d.Pitch, d.Verge, d.Attic, d.Knee = 10000, 2, "gable", 40, 500, true, 1000
 		d.WingWidth, d.WingDepth, d.WingFrom, d.WingRoof = 5000, 2000, 4000, "gable"
@@ -80,6 +81,10 @@ var named = []struct {
 		d.Storeys, d.Roof, d.Pitch, d.Verge = 2, "gable", 40, 200
 		d.WingWidth, d.WingDepth, d.WingRoof = 4000, 7000, "gable"
 	}, "walls alone", 0},
+	{"gable wing below a hip", func(d *Design) {
+		d.Storeys, d.Roof, d.Pitch, d.Attic, d.Knee = 2, "hip", 47, true, 320
+		d.WingWidth, d.WingDepth, d.WingRoof = 3170, 2580, "gable"
+	}, "nothing twice", 256},
 	{"no wall between two roofs", func(d *Design) {
 		d.Storeys, d.WingWidth, d.WingDepth, d.Roof, d.Pitch, d.Overhang = 2, 3000, 5000, "hip", 40, 800
 		d.Attic, d.Knee, d.Walls = true, 400, map[string]string{"w-attic-3": "low"}

@@ -166,18 +166,20 @@ func Invent(seed uint64) Design {
 // above is how much air there is at least between the roof of the wing and the underside of the roof of the house.
 func (d Design) above() float64 {
 	house, wing := d.mainRoof(), d.wingRoof()
-	top := func(slopes []slope, y float64) float64 { // at the wall between them
+	top := func(slopes []slope, p plane.P2) float64 {
 		z := math.Inf(1)
 		for _, s := range slopes {
-			z = min(z, plane.Fit(s.corners).Z(plane.P2{float64(d.Width), y}))
+			z = min(z, plane.Fit(s.corners).Z(p))
 		}
 		return z
 	}
 	front, back := wing[0].corners[0][1], wing[len(wing)-1].corners[2][1]
 	least := math.Inf(1)
 	for _, y := range []float64{front, (front + back) / 2, float64(d.Depth) / 2, back} { // where a roof ends or bends
-		if front <= y && y <= back {
-			least = min(least, top(house, y)-top(wing, y))
+		for _, x := range []float64{float64(d.Width), house[0].corners[1][0]} { // at the wall between them, and at the edge above the wing
+			if p := (plane.P2{x, y}); front <= y && y <= back {
+				least = min(least, top(house, p)-top(wing, p))
+			}
 		}
 	}
 	return least - float64(d.Thick)*math.Hypot(1, d.tan())
