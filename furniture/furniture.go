@@ -60,7 +60,8 @@ type Change struct {
 	Note   string
 	Origin Origin
 	// Told: the place is one that somebody wants or names, not one that was measured.
-	Told bool
+	Told    bool
+	Planned *bool // whether nobody has it yet; nil: as it was, and a new one is there
 }
 
 // Add puts an object made from a template into a room and returns its id.
@@ -124,7 +125,6 @@ func modelFile(b *building.Building) (*canon.Node, error) {
 type Piece struct {
 	ID       string
 	Template string // only without an ID
-	Planned  *bool  // whether nobody has it yet; nil: as it was, and a new one is there
 	Change
 }
 
@@ -200,9 +200,6 @@ func Arrange(ctx context.Context, store building.Store, b *building.Building, pi
 				roots[modelPath].Set("elements", list)
 			}
 			list.Items = append(list.Items, node)
-		}
-		if p.Planned != nil {
-			setPlanned(node, *p.Planned)
 		}
 		if err := apply(node, b, t, p.Change); err != nil {
 			return nil, err
@@ -353,6 +350,10 @@ func apply(entry *canon.Node, b *building.Building, t *object.Template, c Change
 	}
 	if _, err := t.Build(given, nil, false); err != nil {
 		return err
+	}
+	if c.Planned != nil {
+		forget(entry)
+		setPlanned(entry, *c.Planned)
 	}
 	if c.Name != "" {
 		entry.Set("name", canon.NewString(c.Name))

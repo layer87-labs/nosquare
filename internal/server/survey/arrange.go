@@ -360,7 +360,7 @@ func (j *job) pieceOf(b *building.Building, r *arrange.Room, walls []arrange.Wal
 		c.Above = &m
 	}
 	if !moved { // a place that somebody has measured stays one
-		return furniture.Piece{ID: p.ID, Planned: p.Planned, Change: c}, nil
+		return furniture.Piece{ID: p.ID, Change: c}, nil
 	}
 	wall, along, out, rest := r.Hang(walls, x, y, turn, depth)
 	c.Room = r.ID
@@ -368,5 +368,5 @@ func (j *job) pieceOf(b *building.Building, r *arrange.Room, walls []arrange.Wal
 		return piece, at(err, place)
 	}
 	c.Along, c.Out, c.Turn = &furniture.Measure{Value: along}, &furniture.Measure{Value: out}, &rest
-	return furniture.Piece{ID: p.ID, Template: p.Template, Planned: p.Planned, Change: c}, nil
+	return furniture.Piece{ID: p.ID, Template: p.Template, Change: c}, nil
 }

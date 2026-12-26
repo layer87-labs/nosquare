@@ -129,6 +129,7 @@ type Place struct {
 	Colors   map[string]string `json:"colors,omitempty" jsonschema:"e.g. seat: wood"`
 	Name     string            `json:"name,omitempty"`
 	Note     string            `json:"note,omitempty"`
+	Planned  *bool             `json:"planned,omitempty" jsonschema:"true: the person does not have it yet, false: they have it; default for an object that is there: as it was"`
 }
 
 // editor changes the files of the model. What it leaves behind is read by the core like every other building.
@@ -671,6 +672,9 @@ func (j *job) place(ctx context.Context, e *editor, id string, p *Place) error {
 	}
 	c := furniture.Change{Name: p.Name, Note: p.Note, Turn: p.Turn, Mirror: p.Mirror, Colors: p.Colors, Params: map[string]furniture.Measure{},
 		Middle: p.Middle != "", Origin: furniture.Origin{Source: "survey", By: j.Input.Tool.By, Date: j.Input.Tool.Time[:10]}}
+	if c.Planned = p.Planned; p.Planned != nil && *p.Planned { // wanted, so nobody has measured it
+		c.Told, c.Origin.Source = true, "statement"
+	}
 	for _, length := range []struct {
 		text   string
 		target **furniture.Measure
