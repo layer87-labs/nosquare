@@ -4,6 +4,10 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ## Unreleased
 
+### Features
+
+- `check` finds rafters, joists and beams that run through a roof window, a chimney, a stair or a hole in a slab, and says which ones of the row they are (`member_in_opening`). (#233)
+
 ### Fixes
 
 - Solar panels go around the part of a thing that stands out of the roof, and no longer around what lies below it or beside it: beams under the eaves and railings of a balcony take no panels any more. Outdoor units, flues and other devices, pipes and objects from templates on the roof now keep their place free. **The number of panels in plans that are already stored can change**, in both directions; panels that are built or were moved by hand stay where they are. (#224)
