@@ -13,6 +13,7 @@ const (
 	doorway   = 300.0     // mm that stay free in front of an opening
 	tight     = 20.0      // mm that furniture may share, for measures that are not exact
 	maxPairs  = 5_000_000 // solids that are compared; a stranger could otherwise keep a server busy
+	maxWork   = 2e8       // corners that are looked at to see how deep leaning bodies are in each other, for all of a building
 	underDoor = 30.0      // mm; what is lower does not stop a door
 )
 
@@ -22,6 +23,8 @@ type part struct {
 	from, to  plane.P2
 	low, high float64
 	leans     *plane.Convex // the body itself, when it does not stand upright between two level ends
+	around    *plane.Convex // of an upright one, once somebody has asked for it
+	dents     bool          // the plan has some
 }
 
 type standing struct {
@@ -51,8 +54,8 @@ func partOf(s geometry.Solid) (p part, ok bool) {
 	if !upright {
 		around := plane.Around(s.Bottom, s.Top)
 		p.leans = &around
-	} else if ring := plane.PlanRing(s.Top); len(ring) > 4 && ring.Simple() { // it may go around a corner
-		p.plan = ring
+	} else if ring := plane.PlanRing(s.Top); len(ring) > 4 && ring.Simple() && math.Abs(p.plan.DoubleArea())-math.Abs(ring.DoubleArea()) > 2 { // it goes around a corner
+		p.plan, p.dents = ring, true
 	}
 	p.from, p.to = p.plan.Bounds()
 	return p, true
@@ -63,12 +66,25 @@ func (p *part) body() *plane.Convex {
 	if p.leans != nil {
 		return p.leans
 	}
+	if p.around != nil {
+		return p.around
+	}
 	hull, bottom, top := plane.Hull(p.plan...).Outline(), []geometry.Point3{}, []geometry.Point3{}
 	for _, q := range hull {
 		bottom, top = append(bottom, q.At(p.low)), append(top, q.At(p.high))
 	}
 	x := plane.Around(bottom, top)
-	return &x
+	p.around = &x
+	return p.around
+}
+
+// inside is how deep two bodies are in each other. When the building has asked for too much of it, the answer is that
+// they are, as if both were as large as the boxes around them: too many findings are better than none.
+func (c *checker) inside(a, b *plane.Convex) float64 {
+	if c.work += a.Work(b); c.work > maxWork {
+		return math.Inf(1)
+	}
+	return a.Inside(b)
 }
 
 // solidPlan is the plan of a solid; its rings can lie beside each other.
@@ -89,6 +105,9 @@ func (c *checker) freeObjects() {
 		}
 		x := standing{id: e.ID, room: *e.Room, free: e.Object != "", from: plane.P2{math.Inf(1), math.Inf(1)}, to: plane.P2{math.Inf(-1), math.Inf(-1)}, low: math.Inf(1), high: math.Inf(-1)}
 		for _, s := range slices.Concat(e.Solids, c.g.ObjectSolids(e)) {
+			if c.Stopped() {
+				return
+			}
 			p, ok := partOf(s)
 			if !ok {
 				continue
@@ -183,27 +202,45 @@ func (c *checker) overlap(a, b *standing) float64 {
 		p := &a.parts[i]
 		for k := range b.parts {
 			q := &b.parts[k]
-			height := min(p.high, q.high) - max(p.low, q.low)
-			if height <= deepest || apart(p.from, p.to, q.from, q.to) {
+			// quickest first: how deep they are at most
+			depth := min(p.high, q.high) - max(p.low, q.low)
+			for n := range 2 {
+				depth = min(depth, min(p.to[n], q.to[n])-max(p.from[n], q.from[n]))
+			}
+			if depth <= max(deepest, 0) {
+				continue
+			}
+			if c.Stopped() {
+				return 0
+			}
+			if depth = min(depth, c.shared(p, q)); depth <= deepest {
 				continue
 			}
 			if p.leans != nil || q.leans != nil { // the box around it says too much
-				if height = min(height, p.body().Inside(q.body())); height <= deepest {
-					continue
-				}
+				depth = min(depth, c.inside(p.body(), q.body()))
 			}
-			shared := c.Intersection(plane.Polygon(p.plan), plane.Polygon(q.plan))
-			for _, piece := range c.Parts(shared) {
-				outline := piece.Outline()
-				if around := outline.Perimeter(); around > 0 {
-					// of a square this is its side; of a long strip twice its width, so its box counts too
-					width := min(4*piece.Area()/around, narrow(outline))
-					deepest = max(deepest, min(height, width))
-				}
-			}
+			deepest = max(deepest, depth)
 		}
 	}
 	return deepest
+}
+
+// shared is how wide the widest piece is that two parts have in common, seen from above.
+func (c *checker) shared(p, q *part) (width float64) {
+	// of a square this is its side; of a long strip twice its width, so its box counts too
+	if !p.dents && !q.dents {
+		if ring := plane.Clip(p.plan, q.plan); len(ring) > 0 && ring.Perimeter() > 0 {
+			return min(2*math.Abs(ring.DoubleArea())/ring.Perimeter(), narrow(ring))
+		}
+		return 0
+	}
+	for _, piece := range c.Parts(c.Intersection(plane.Polygon(p.plan), plane.Polygon(q.plan))) {
+		outline := piece.Outline()
+		if around := outline.Perimeter(); around > 0 {
+			width = max(width, min(4*piece.Area()/around, narrow(outline)))
+		}
+	}
+	return width
 }
 
 // narrow is the shorter side of the box around a ring.

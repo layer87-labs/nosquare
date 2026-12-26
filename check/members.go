@@ -65,8 +65,11 @@ func (c *checker) members() {
 			}
 			var hit []int
 			for i, piece := range pieces {
+				if c.Stopped() {
+					return
+				}
 				if slices.ContainsFunc(piece, func(p body) bool {
-					return slices.ContainsFunc(bodies, func(b body) bool { return p.box.near(b.box, 0, false) && p.Inside(&b.Convex) > tight })
+					return slices.ContainsFunc(bodies, func(b body) bool { return p.box.near(b.box, 0, false) && c.inside(&p.Convex, &b.Convex) > tight })
 				}) {
 					hit = append(hit, i)
 				}

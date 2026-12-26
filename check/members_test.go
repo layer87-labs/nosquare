@@ -32,6 +32,11 @@ elements: [{id: "e-joists", type: "core:joists", state: %q, line: ["p-j-1", "p-j
 		{"rafters farther apart", func(t *testing.T, h *houses.House) {
 			h.Add(houses.Row{"kind": "dimension", "target": "e-rafters-south", "param": "spacing", "value": 800, "supersedes": south})
 		}, []string{"e-rafters-south e-window-child-1: 1"}},
+		{"rafters right below the roof", func(t *testing.T, h *houses.House) {
+			h.Add(houses.Row{"kind": "dimension", "target": "e-rafters-south", "param": "spacing", "value": 800, "supersedes": south})
+			h.Edit("observations/plan.jsonl", "[-260, -480, 3358]", "[-260, -480, 3058]")
+			h.Edit("observations/plan.jsonl", `"at": "p-rafters-south-2", "value": [-260, 4360, 7230]`, `"at": "p-rafters-south-2", "value": [-260, 4360, 6930]`)
+		}, []string{"e-rafters-south e-window-child-1: 1"}},
 		{"a window that is gone", func(t *testing.T, h *houses.House) {
 			h.Add(houses.Row{"kind": "dimension", "target": "e-rafters-south", "param": "spacing", "value": 800, "supersedes": south})
 			h.Edit("model/elements/roof.yaml", `id: "e-window-child-1"`, "id: \"e-window-child-1\"\n    state: \"removed\"")
@@ -75,6 +80,8 @@ elements: [{id: "e-beam", type: "core:beam", state: %q, line: ["p-b-1", "p-b-2"]
 		{"a planned one through it", shaft, "planned", []float64{10200, 5000, 2550}, []float64{10200, 8000, 2550}, []string{"e-beam e-pipe-shaft: 1"}},
 		{"beside it", shaft, "existing", []float64{9940, 5000, 2550}, []float64{9940, 8000, 2550}, nil},
 		{"a storey higher", shaft, "existing", []float64{10200, 5000, 5000}, []float64{10200, 8000, 5000}, nil},
+		{"right below the ceiling, across the hole", shaft, "existing", []float64{10200, 5000, 2250}, []float64{10200, 8000, 2250}, []string{"e-beam e-pipe-shaft: 1"}},
+		{"far below it", shaft, "existing", []float64{10200, 5000, 2150}, []float64{10200, 8000, 2150}, nil},
 		{"through the chimney", chimney, "existing", []float64{660, 6000, 2550}, []float64{660, 9000, 2550}, []string{"e-beam e-chimney: 1"}},
 		{"ends at it", chimney, "existing", []float64{660, 6000, 2550}, []float64{660, 7270, 2550}, nil},
 	} {
@@ -99,4 +106,40 @@ func TestWhereAMemberRunsThroughIsSaid(t *testing.T) {
 	}) {
 		t.Error(all)
 	}
+}
+
+// The hole that was left in the slab for a chimney is not said a second time, unless the beam meets only the hole.
+func TestTheHoleAroundAChimney(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		x    float64
+		want []string
+	}{{"through both", 660, []string{"e-beam e-chimney: 1"}}, {"through the hole only", 1000, []string{"e-beam e-hole: 1"}}} {
+		t.Run(c.name, func(t *testing.T) {
+			h := houses.Example(t, "terraced-house")
+			put(t, h, "model/elements/beam.yaml", `points:
+  - {id: "p-b-1", kind: "structure"}
+  - {id: "p-b-2", kind: "structure"}
+elements:
+  - {id: "e-beam", type: "core:beam", line: ["p-b-1", "p-b-2"]}
+  - {id: "e-hole", type: "core:slab_opening", around: "e-chimney", slabs: ["s-upper"]}
+`)
+			h.Add(append(dimensions("e-beam", "width", 100, "height", 200), corner("p-b-1", c.x, 6000, 2550), corner("p-b-2", c.x, 9000, 2550))...)
+			h.Add(dimensions("e-hole", "clearance", 200)...)
+			same(t, slices.DeleteFunc(found(t, h, "member_in_opening"), func(f string) bool { return !strings.HasPrefix(f, "e-beam") }), c.want...)
+		})
+	}
+}
+
+func TestAChimneyInAStoreyWithoutAHeight(t *testing.T) {
+	h := houses.WithoutHeight(t, "detached-house", "s-upper")
+	put(t, h, "model/elements/beam.yaml", `points: [{id: "p-b-1", kind: "structure"}, {id: "p-b-2", kind: "structure"}]
+elements:
+  - {id: "e-beam", type: "core:beam", line: ["p-b-1", "p-b-2"]}
+  - {id: "e-stack", type: "core:chimney", placement: `+bedroom+`}
+`)
+	h.Add(append(dimensions("e-beam", "width", 100, "height", 200), corner("p-b-1", 1000, 2000, 1000), corner("p-b-2", 5000, 2000, 1000),
+		houses.Row{"kind": "position", "target": "e-stack", "along": 2500, "height": 0, "depth": 1400})...)
+	h.Add(dimensions("e-stack", "width", 500, "depth", 500, "height", 1500)...)
+	same(t, found(t, h, "member_in_opening"))
 }

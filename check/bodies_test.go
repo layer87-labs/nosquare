@@ -183,6 +183,10 @@ func TestThingsUnderASlope(t *testing.T) {
 		{"low in the middle, too high at the wall", thing{"e-x", "cupboard", bedroom, 4000, 0, 0}, []any{"depth", 1400, "height", 1760}, []string{"e-x ceiling: 560"}},
 		{"a thin board through the ceiling", thing{"e-x", "cupboard", bedroom, 4000, 0, 700}, []any{"depth", 12, "height", 2400}, []string{"e-x ceiling: 640"}},
 		{"through the floor", thing{"e-x", "cupboard", bedroom, 4000, -60, 700}, nil, []string{"e-x floor: 60"}},
+		// 1500 mm from the wall the slope ends and the level part begins, 2400 mm above the floor; at the lower edge of the pole it is a little less
+		{"a pole 25 mm wide on the line between two facets", thing{"e-x", "cupboard", bedroom, 2500, 0, 1487.5}, []any{"width", 25, "depth", 25, "height", 2800}, []string{"e-x ceiling: 410"}},
+		{"one 30 mm wide", thing{"e-x", "cupboard", bedroom, 2500, 0, 1485}, []any{"width", 30, "depth", 30, "height", 2800}, []string{"e-x ceiling: 412"}},
+		{"one 38 mm wide", thing{"e-x", "cupboard", bedroom, 2500, 0, 1481}, []any{"width", 38, "depth", 38, "height", 2800}, []string{"e-x ceiling: 415"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			h := houses.Example(t, "detached-house")
@@ -215,6 +219,7 @@ elements: [{id: "e-hatch", type: "core:slab_opening", state: %q, outline: ["p-h-
 		{"only planned", hatch("planned", 1500, 2500, 800, 2300), through},
 		{"removed", hatch("removed", 1500, 2500, 800, 2300), through},
 		{"in another place", hatch("existing", 1500, 2500, 1900, 2300), through},
+		{"large enough for the ceiling, not for the floor above", hatch("existing", 1500, 2500, 1340, 2300), through},
 		{"for one side of the ladder only", hatch("existing", 1500, 1900, 800, 2300), through},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -246,4 +251,60 @@ func TestThingsBelowALeaningOne(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The ceiling rises 250 mm on 6400: things stand level below it, so its height in their middle counts.
+func TestACeilingOutOfTrue(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		height float64
+		want   []string
+	}{{"up to the ceiling in its middle", 2617, nil}, {"40 mm higher", 2657, []string{"e-x ceiling: 40"}}} {
+		t.Run(c.name, func(t *testing.T) {
+			h := houses.Example(t, "detached-house")
+			h.Edit("model/storeys/ground.yaml", "ceiling: {surface: \"level\"}\n    props: {core.use: \"living\"}", "ceiling: {surface: \"points\"}\n    props: {core.use: \"living\"}")
+			h.DropLines("observations/assumed.jsonl", `{"room": "r-living", "surface": "ceiling"}`)
+			for id, z := range map[string]float64{"p-living-2": 2750, "p-living-3": 2750, "p-living-4": 2500} {
+				h.Add(houses.Row{"kind": "clear_height", "at": id, "value": z, "sigma": 5})
+			}
+			placed(t, h, thing{"e-x", "cupboard", living, 3000, 0, 1500})
+			h.Add(dimensions("e-x", "width", 2000, "height", c.height)...)
+			same(t, found(t, h, "fixture_through_surface"), c.want...)
+		})
+	}
+}
+
+// What lies above the ceiling in pieces of its own came there through it, or through the hole beside it.
+func TestPiecesAboveTheCeiling(t *testing.T) {
+	const post = `  - {name: "post", shape: "box", at: [200, 200, 0], size: [60, 60, "height"]}
+`
+	for _, c := range []struct {
+		name, post string
+		want       []string
+	}{{"nothing goes through", "", []string{"e-x ceiling: 200"}}, {"a post goes through a hatch", post, nil}} {
+		t.Run(c.name, func(t *testing.T) {
+			h := houses.Example(t, "detached-house")
+			put(t, h, "model/objects/loose.yaml", `object: {name: "Loose", type: "core:object"}
+params: [{name: "width", default: 1200}, {name: "depth", default: 400}, {name: "height", default: 2700}]
+parts:
+  - {name: "low", shape: "box", size: ["width", "depth", 100]}
+  - {name: "high", shape: "box", at: [900, 0, 2600], size: [300, "depth", 100]}
+`+c.post)
+			placed(t, h, thing{"e-x", "loose", living, 3000, 0, 1500})
+			if c.post != "" {
+				put(t, h, "model/elements/hatch.yaml", `points: [{id: "p-h-1", kind: "structure"}, {id: "p-h-2", kind: "structure"}, {id: "p-h-3", kind: "structure"}, {id: "p-h-4", kind: "structure"}]
+elements: [{id: "e-hatch", type: "core:slab_opening", state: "existing", outline: ["p-h-1", "p-h-2", "p-h-3", "p-h-4"], slabs: ["s-upper"]}]
+`)
+				h.Add(corner("p-h-1", 3500, 1900), corner("p-h-2", 3900, 1900), corner("p-h-3", 3900, 2300), corner("p-h-4", 3500, 2300))
+			}
+			same(t, found(t, h, "fixture_through_surface"), c.want...)
+		})
+	}
+}
+
+// How high the storey above lies nobody has said, so what is there is not compared with a ladder below.
+func TestAStoreyWithoutAHeightIsNotReached(t *testing.T) {
+	h := houses.WithoutHeight(t, "detached-house", "s-upper")
+	placed(t, h, thing{"e-ladder", "ladder", living, 1780, -500, 640}) // the bed is computed 984 to 84 mm below the floor of the living room
+	same(t, found(t, h, "objects_overlap"))
 }

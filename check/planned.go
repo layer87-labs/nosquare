@@ -496,7 +496,7 @@ func (c *checker) planned() {
 			if c.Err() != nil {
 				return
 			}
-			if hits(list, floating.Of(e.id), e.bodies) {
+			if c.hits(list, floating.Of(e.id), e.bodies) {
 				c.add(newFinding("planned_at_member", []string{s.ID, e.id}))
 			}
 		}
@@ -534,7 +534,7 @@ func (c *checker) runsInto(list []stretch, floor string, box box3, inside func(g
 
 // hits reports whether a line runs into one of some bodies. It is as thick as was recorded; one whose size nobody has
 // recorded counts from its middle. Floor is from where the heights of the bodies count, as for a stretch.
-func hits(list []stretch, floor string, bodies []body) bool {
+func (c *checker) hits(list []stretch, floor string, bodies []body) bool {
 	const touch = 0.5 // mm that two surfaces may share because coordinates are rounded
 	for _, p := range list {
 		if p.floor != floor {
@@ -544,6 +544,9 @@ func hits(list []stretch, floor string, bodies []body) bool {
 		var flat *plane.Convex // of a line with a width and a height
 		for i := range bodies {
 			x := &bodies[i]
+			if c.Stopped() {
+				return false
+			}
 			if !p.box.near(x.box, thickness/2, false) {
 				continue
 			}
@@ -561,7 +564,7 @@ func hits(list []stretch, floor string, bodies []body) bool {
 				around := plane.Around(bar.Bottom, bar.Top)
 				flat = &around
 			}
-			if x.Inside(flat) > touch {
+			if c.inside(&x.Convex, flat) > touch {
 				return true
 			}
 		}

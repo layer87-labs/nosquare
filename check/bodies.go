@@ -17,6 +17,9 @@ type body struct {
 
 func (c *checker) bodies(solids ...geometry.Solid) (result []body) {
 	for _, s := range solids {
+		if c.Stopped() {
+			return nil
+		}
 		for _, x := range c.Convex(s.Bottom, s.Top) {
 			low, high := x.Bounds()
 			result = append(result, body{x, box3{low, high}})
@@ -182,11 +185,15 @@ func (c *checker) beyond(bodies []body, x *lid) (deepest float64, above bool) {
 	}
 	for i := range bodies {
 		b := &bodies[i]
+		if c.Stopped() {
+			return 0, false
+		}
 		if b.box.high[2] <= x.lowest+tight {
 			continue
 		}
 		plan := plane.Polygon(b.Plan())
-		hit := false
+		var cuts []plane.Shape
+		widest := 0.0
 		for k := range x.facets {
 			f := &x.facets[k]
 			if !f.shape.Near(plan, 0) {
@@ -199,13 +206,17 @@ func (c *checker) beyond(bodies []body, x *lid) (deepest float64, above bool) {
 				continue
 			}
 			crosses = true
-			for _, piece := range c.Parts(c.Intersection(plane.Polygon(cut), f.shape)) {
-				outline := piece.Outline()
-				if w := wide(outline); w <= tight && w < 0.9*wide(cut) { // it only touches; a thin board goes through as a whole
-					continue
-				}
-				hit = hit || x.holes.Empty() || slices.ContainsFunc(outline, func(p plane.P2) bool { return plane.R1(x.holes.Distance(p)) > tight })
+			widest = max(widest, wide(cut))
+			cuts = append(cuts, c.Intersection(plane.Polygon(cut), f.shape))
+		}
+		hit := false
+		// a pole may stand on the line between two facets, so the pieces count together
+		for _, piece := range c.Parts(c.Union(cuts...)) {
+			outline := piece.Outline()
+			if w := wide(outline); w <= tight && w < 0.9*widest { // it only touches; a thin board goes through as a whole
+				continue
 			}
+			hit = hit || x.holes.Empty() || slices.ContainsFunc(outline, func(p plane.P2) bool { return plane.R1(x.holes.Distance(p)) > tight })
 		}
 		if hit {
 			reach(b, plan)

@@ -125,6 +125,34 @@ func TestALandingOfAStairInFrontOfADoor(t *testing.T) {
 	}
 }
 
+// A landing above the door is reached by its own steps, and nobody goes through the door from there.
+func TestALandingAboveTheDoor(t *testing.T) {
+	h := raised(t, 540)
+	put(t, h, "model/objects/tower.yaml", flight+`  - {name: "climb", shape: "box", at: ["width", 0, 540], size: [250, 900, 180], repeat: [{count: 12, step: [0, 0, 180]}]}
+  - {name: "above", shape: "box", at: [0, 0, 2700], size: ["width", 900, 180]}
+`)
+	put(t, h, "model/elements/steps.yaml", "elements: [{id: \"e-steps\", type: \"core:step\", object: \"tower\", placement: "+hallWall+"}]\n")
+	h.Add(append(dimensions("e-steps", "height", 540), houses.Row{"kind": "position", "target": "e-steps", "along": 550, "height": 0, "depth": 0})...)
+	same(t, found(t, h, "level_change_between_rooms"))
+}
+
+// Steps whose rise rests on a height nobody knows are drawn, but say nothing about a door.
+func TestAStairOfUnknownRise(t *testing.T) {
+	h := houses.Example(t, "detached-house")
+	h.Edit("observations/plan.jsonl", "[3360, 4467.5]", "[3360, 7440]")
+	h.Edit("observations/plan.jsonl", "[3360, 5352.5]", "[3360, 8290]")
+	lift(h, 1400)
+	b, r := houses.Fresh(t, h)
+	r.Geometry.Stairs[0].Rise.Determined = false
+	all, err := check.Run(t.Context(), b, r, r.Geometry.InputHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(all, func(f check.Finding) bool { return f.Rule == "level_change_between_rooms" }) {
+		t.Error("the landing counts")
+	}
+}
+
 // Without the height of the sill the door is drawn from the lower floor, and the correct landing stands in its way.
 func TestAMissingSillIsNamed(t *testing.T) {
 	for _, sill := range []bool{false, true} {

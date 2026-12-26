@@ -225,6 +225,7 @@ type checker struct {
 	levels map[string]int     // of what a line runs between, see levels
 	found  []Finding
 	lids   map[lidKey]*lid // on demand
+	work   int             // spent on comparing bodies, see maxWork
 
 	floating *geometry.Floating // on demand
 	sheet    *survey.Catalogue  // on demand, for the numbers of corners
