@@ -361,6 +361,9 @@ segments: [{id: "g-over", type: %q, from: "n-a/p", to: "n-b/p", route: [], props
 		{"an object from a template", files{"model/objects/mast.yaml": mast,
 			elements: `elements: [{id: "e-x", type: "core:object", object: "mast", placement: {host: {room: "r-bedroom", edge: ["p-bedroom-1", "p-bedroom-2"]}, anchor: "p-bedroom-1"}}]` + "\n"},
 			[]houses.Row{{"kind": "position", "target": "e-x", "along": 2500, "height": 0, "depth": 1500}}, "e-x"},
+		{"an object that stands on the roof", files{"model/objects/mast.yaml": mast,
+			elements: `elements: [{id: "e-x", type: "core:object", object: "mast", placement: {host: {element: "e-roof", edge: ["p-roof-1", "p-roof-2"]}, anchor: "p-roof-1", from: "slope"}}]` + "\n"},
+			[]houses.Row{{"kind": "position", "target": "e-x", "along": 3000, "height": 2500, "depth": 0}}, "e-x"},
 		{"a pipe over the roof", files{systems: fmt.Sprintf(over, "hvac:refrigerant", "hvac:refrigerant_line")}, ends, "g-over"},
 		{"a cable over the roof", files{systems: fmt.Sprintf(over, "elec:circuit", "elec:cable")}, ends, ""},
 	} {
