@@ -412,7 +412,13 @@ func (p *plan) elements() {
 		case len(cut) > 0:
 			p.cutElement(e, m.joined(cut))
 			if geometry.Overhead(e.Type) {
-				p.outline(k.Difference(foot, p.solid), p.style("A-ABOVE", "thin", "above", e.ID))
+				var corners []p2
+				for _, s := range e.Solids {
+					for _, x := range slices.Concat(s.Bottom, s.Top) {
+						corners = append(corners, x.Plan())
+					}
+				}
+				p.outline(k.Difference(plane.Hull(corners...), p.solid), p.style("A-ABOVE", "thin", "above", e.ID))
 			}
 		case e.Type == "core:post":
 		case high <= p.z:

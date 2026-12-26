@@ -147,6 +147,32 @@ func TestPartitionIsAlwaysInThePlan(t *testing.T) {
 	}
 }
 
+func TestTerraceRoofAtTheHouseIsDashedInThePlan(t *testing.T) {
+	h := houses.Example(t, "detached-house")
+	h.Edit("model/elements/furniture.yaml", "elements:\n", `elements:
+  - {id: "e-new", type: "core:terrace_roof", object: "terrace-roof", placement: {host: {room: "r-living", edge: ["p-living-1", "p-living-2"]}, anchor: "p-living-1", align: "side", turn: 180}}
+`)
+	h.Add(houses.Row{"kind": "position", "target": "e-new", "along": 500, "height": 0, "depth": -360})
+	_, r := h.Derive()
+	posts, corners := 0, 0
+	for _, x := range sheets(t, modelOf(t, r.Geometry, "en", 0), Request{Types: []string{"plan"}, Storey: "s-ground"})[0].Drawing.Items {
+		if line, ok := x.(Path); ok && line.Style.ID == "e-new" {
+			if line.Style.Dash == "above" {
+				for _, p := range line.Points {
+					if corners++; p[1] > 5 || p[1] < -3005 { // the house begins at 0, and nothing of the rafters shows
+						t.Errorf("a corner at %v", p)
+					}
+				}
+			} else if line.Style.Layer == "A-ELEMENT" {
+				posts++
+			}
+		}
+	}
+	if posts != 2 || corners < 4 {
+		t.Errorf("%d posts, %d corners of the roof", posts, corners)
+	}
+}
+
 func TestTerraceRoofHidesNothingOnTheSitePlan(t *testing.T) {
 	h := houses.Example(t, "detached-house")
 	h.Edit("model/plot.yaml", "\nelements:\n", "\nelements:\n  - {id: \"e-roof-new\", type: \"core:terrace_roof\", object: \"terrace-roof\", at: \"p-terrace-1\", towards: \"p-terrace-2\"}\n")
