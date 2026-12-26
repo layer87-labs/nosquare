@@ -23,14 +23,21 @@ type foundation struct {
 func (w *work) foundation(s *building.Storey) foundation {
 	var f foundation
 	if id := w.storeyBelow(s.ID); id != "" {
-		f.below, f.plan = w.b.Storey(id), union(w, w.outlines[id])
+		f.below = w.b.Storey(id)
+		if !w.part(JunctionsMissing, s.ID, func() { f.plan = union(w, w.outlines[id]) }) {
+			return f
+		}
 	}
 	if w.dims.get(s.ID, "slab_thickness") != nil {
 		return f
 	}
 	if f.below != nil {
-		own := union(w, w.outlines[s.ID])
-		if f.plan.Empty() || own.Empty() || w.Intersection(own, f.plan).Area() > 0.5*own.Area() {
+		above := true
+		w.part(JunctionsMissing, s.ID, func() {
+			own := union(w, w.outlines[s.ID])
+			above = f.plan.Empty() || own.Empty() || w.Intersection(own, f.plan).Area() > 0.5*own.Area()
+		})
+		if above {
 			return f
 		}
 	}
@@ -66,9 +73,11 @@ func (w *work) slabs() {
 				return
 			}
 			if _, ok := w.rings[r.ID]; ok && !w.floors[r.ID].Empty() {
-				slab := w.slab(s, r, f)
-				byRoom[r.ID] = slab
-				w.out.Slabs = append(w.out.Slabs, slab)
+				var slab *Slab
+				if w.part(RoomIncomplete, r.ID, func() { slab = w.slab(s, r, f) }) {
+					byRoom[r.ID] = slab
+					w.out.Slabs = append(w.out.Slabs, slab)
+				}
 			}
 		}
 		w.underWalls(s, f, byRoom)
@@ -206,42 +215,47 @@ func (w *work) underWalls(s *building.Storey, f foundation, byRoom map[string]*S
 		if low > base-20 {
 			continue
 		}
-		shape := union(w, x.Footprint)
-		var carrying []plane.Shape
-		for _, b := range below {
-			carries := !w.levelKnown(s.ID) || w.levelKnown(f.below.ID) && b.top > base-60
-			if carries && b.shape.Near(shape, 2) {
-				carrying = append(carrying, b.shape)
+		own, under := len(x.Solids), len(first.Solids)
+		if !w.addition(JunctionsMissing, s.ID, func() {
+			shape := union(w, x.Footprint)
+			var carrying []plane.Shape
+			for _, b := range below {
+				carries := !w.levelKnown(s.ID) || w.levelKnown(f.below.ID) && b.top > base-60
+				if carries && b.shape.Near(shape, 2) {
+					carrying = append(carrying, b.shape)
+				}
 			}
-		}
-		free := w.Difference(shape, w.Offset(w.Union(carrying...), 1))
-		for _, hole := range w.slabCuts[s.ID] {
-			free = w.Difference(free, hole)
-		}
-		for _, h := range w.spans[x.ID] { // a window over two storeys goes past the slab
-			free = w.Difference(free, w.Band(h.jambs[:], 2000))
-		}
-		// walls of an old house do not stand exactly above each other: strips below 40 mm are no slab
-		free = w.Intersection(w.open(free, 20), shape)
-		for _, p := range w.WithoutHoles(free) {
-			first.Solids = append(first.Solids, w.flatPrism("under_wall", p.Outline(), low, raw))
-		}
-		if raw == base {
-			continue
-		}
-		// the wall stands on the raw slab; in a doorway the floor goes through
-		var doorways []plane.Shape
-		for _, o := range w.out.Openings {
-			if o.Wall == x.ID && o.QuadInside[0][2] < base+20 {
-				doorways = append(doorways, w.Band([]Point2{o.QuadInside[0].Plan(), o.QuadInside[1].Plan()}, 2000))
+			free := w.Difference(shape, w.Offset(w.Union(carrying...), 1))
+			for _, hole := range w.slabCuts[s.ID] {
+				free = w.Difference(free, hole)
 			}
-		}
-		through := w.Union(doorways...)
-		for _, p := range w.WithoutHoles(w.Intersection(free, through)) {
-			first.Solids = append(first.Solids, w.flatPrism("build_up", p.Outline(), raw, base))
-		}
-		for _, p := range w.WithoutHoles(w.Difference(free, through)) {
-			x.Solids = append(x.Solids, w.flatPrism("body", p.Outline(), raw, base))
+			for _, h := range w.spans[x.ID] { // a window over two storeys goes past the slab
+				free = w.Difference(free, w.Band(h.jambs[:], 2000))
+			}
+			// walls of an old house do not stand exactly above each other: strips below 40 mm are no slab
+			free = w.Intersection(w.open(free, 20), shape)
+			for _, p := range w.WithoutHoles(free) {
+				first.Solids = append(first.Solids, w.flatPrism("under_wall", p.Outline(), low, raw))
+			}
+			if raw == base {
+				return
+			}
+			// the wall stands on the raw slab; in a doorway the floor goes through
+			var doorways []plane.Shape
+			for _, o := range w.out.Openings {
+				if o.Wall == x.ID && o.QuadInside[0][2] < base+20 {
+					doorways = append(doorways, w.Band([]Point2{o.QuadInside[0].Plan(), o.QuadInside[1].Plan()}, 2000))
+				}
+			}
+			through := w.Union(doorways...)
+			for _, p := range w.WithoutHoles(w.Intersection(free, through)) {
+				first.Solids = append(first.Solids, w.flatPrism("build_up", p.Outline(), raw, base))
+			}
+			for _, p := range w.WithoutHoles(w.Difference(free, through)) {
+				x.Solids = append(x.Solids, w.flatPrism("body", p.Outline(), raw, base))
+			}
+		}) {
+			x.Solids, first.Solids = x.Solids[:own], first.Solids[:under]
 		}
 	}
 }

@@ -19,6 +19,10 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ### Fixes
 
+- Buildings that did not open any more with 0.14.2 ("The building could not be loaded", `E_GEOMETRY`, "the boundary crosses itself") open again. It hit houses with solar panels on a roof whose walls end below it. (#265)
+- A part that cannot be computed no longer keeps a building from opening. Only this part is missing or simpler, the 3D view names it, and `check` says what to look at (`not_computed`, `room_incomplete`, `roof_closings_lost`, `eaves_not_cut`, `wall_ends_lost`, `shape_simplified`, `not_checked`). `geometry.json` lists it under `broken`. Solar panels keep clear of the whole outline of a thing whose shape cannot be taken apart. (#265)
+- Stored plans are not checked again on an update and not when they are read: the files stay as they are, only the geometry is computed anew. New rules give findings and never keep a building from opening. (#265)
+- When a building really cannot be computed, the answer names the object and the reason, and the 3D view and the page of the building say what to do: which object to look at, how to go back to an earlier version, how to get the files, and the number to report it with. (#265)
 - 3D view: rafters that end flush with the roof no longer show through it in patches, at the verge and where the eaves are cut. (#227)
 - Sections: in a house that is not square, the roof that is cut no longer shows its far end beside its profile, where a line looked like a level soffit. A gutter is drawn where it is cut, at the height it has there. (#227)
 - 3D view: the button "Roof" says whether the roof is seen, and always does something. It brings back a roof that was hidden under Layers or on its card, and leaves a storey, a room or the view from the top for it. Before, it stayed lit and changed nothing. (#230)

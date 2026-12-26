@@ -471,38 +471,40 @@ func (w *work) slabOpenings() {
 			continue
 		}
 		w.At(e.ID)
-		shape := plane.Shape{}
-		if len(e.Outline) > 0 {
-			if w.known(e.Outline...) {
-				shape = plane.Polygon(w.at(e.Outline))
+		w.part(NotComputed, e.ID, func() {
+			shape := plane.Shape{}
+			if len(e.Outline) > 0 {
+				if w.known(e.Outline...) {
+					shape = plane.Polygon(w.at(e.Outline))
+				}
+			} else if footprint, ok := stairs[e.Around]; ok {
+				shape = plane.Polygon(footprint)
+			} else if owner := w.b.Element(e.Around); owner.Placement != nil && len(w.positions[owner.ID]) > 0 {
+				if at := w.place(owner.ID, owner.Placement); at != nil {
+					size := w.b.Registry.Size(owner.Type)
+					width, depth := w.dims.number(owner.ID, "width", size[0]), w.dims.number(owner.ID, "depth", size[1])
+					shape = plane.Polygon(at.box(width, depth))
+				}
 			}
-		} else if footprint, ok := stairs[e.Around]; ok {
-			shape = plane.Polygon(footprint)
-		} else if owner := w.b.Element(e.Around); owner.Placement != nil && len(w.positions[owner.ID]) > 0 {
-			if at := w.place(owner.ID, owner.Placement); at != nil {
-				size := w.b.Registry.Size(owner.Type)
-				width, depth := w.dims.number(owner.ID, "width", size[0]), w.dims.number(owner.ID, "depth", size[1])
-				shape = plane.Polygon(at.box(width, depth))
+			if clearance := w.dims.number(e.ID, "clearance", 0); clearance != 0 {
+				shape = w.Offset(shape, clearance)
 			}
-		}
-		if clearance := w.dims.number(e.ID, "clearance", 0); clearance != 0 {
-			shape = w.Offset(shape, clearance)
-		}
-		outline := shape.Outline()
-		if len(outline) < 3 {
-			w.skip(e.ID, "undetermined", e.ID)
-			continue
-		}
-		result := &SlabOpening{
-			ID: e.ID, Named: e.Named, Type: e.Type, Storeys: e.Slabs, Around: e.Around, Outline: outline, Props: e.Props,
-			State: e.State.Or(), Determined: w.determined(e.Outline...), Provenance: observation.Plan,
-		}
-		if len(e.Outline) > 0 {
-			result.Provenance = w.weakest(e.Outline...)
-		}
-		w.out.SlabOpenings = append(w.out.SlabOpenings, result)
-		for _, s := range e.Slabs {
-			w.slabCuts[s] = append(w.slabCuts[s], plane.Polygon(outline))
-		}
+			outline := shape.Outline()
+			if len(outline) < 3 {
+				w.skip(e.ID, "undetermined", e.ID)
+				return
+			}
+			result := &SlabOpening{
+				ID: e.ID, Named: e.Named, Type: e.Type, Storeys: e.Slabs, Around: e.Around, Outline: outline, Props: e.Props,
+				State: e.State.Or(), Determined: w.determined(e.Outline...), Provenance: observation.Plan,
+			}
+			if len(e.Outline) > 0 {
+				result.Provenance = w.weakest(e.Outline...)
+			}
+			w.out.SlabOpenings = append(w.out.SlabOpenings, result)
+			for _, s := range e.Slabs {
+				w.slabCuts[s] = append(w.slabCuts[s], plane.Polygon(outline))
+			}
+		})
 	}
 }

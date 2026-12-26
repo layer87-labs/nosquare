@@ -34,9 +34,12 @@ func (w *work) site() {
 	out := &Site{ID: p.ID, Named: p.Named, Areas: []*SiteArea{}, Barriers: []*Barrier{}, Objects: []*SiteObject{}, Trenches: []*Trench{}, Crossings: []Crossing{}}
 	w.out.Site = out
 	w.At(p.ID)
-	house := w.houseOnGround()
+	var house plane.Shape
+	w.part(NotComputed, p.ID, func() { house = w.houseOnGround() })
 	p.house = house.Rings()
-	w.siteTerrain(out, house)
+	if !w.part(NotComputed, p.ID, func() { w.siteTerrain(out, house) }) {
+		out.Terrain = Terrain{Facets: [][]Point3{}}
+	}
 	if w.Err() != nil {
 		return
 	}
@@ -50,58 +53,64 @@ func (w *work) site() {
 		if neverThere(e) {
 			continue
 		}
-		points := slices.Concat(e.Outline, e.Line, e.Foot)
-		if e.At != "" {
-			points = []string{e.At}
-		}
-		if e.Towards != "" && e.Object != "" {
-			points = append(points, e.Towards)
-		}
-		if !w.known(points...) {
-			w.skip(e.ID, "undetermined", e.ID)
-			continue
-		}
-		item := SiteItem{
-			ID: e.ID, Named: e.Named, Type: e.Type, Points: points, Sigma: r1(w.sigma(points...)), Props: e.Props,
-			State: e.State.Or(), Provenance: w.weakest(points...), Determined: w.determined(points...),
-		}
-		switch {
-		case e.Type == TrenchType && len(e.Line) > 1:
-			out.Trenches = append(out.Trenches, w.trench(e, item))
-		case e.Type == BankType && len(e.Line) > 1:
-			out.Banks = append(out.Banks, w.bank(e, item))
-		case len(e.Line) > 0:
-			out.Barriers = append(out.Barriers, w.barrier(e, item))
-		case e.At != "":
-			if o := w.standing(e, item); o != nil {
-				out.Objects = append(out.Objects, o)
+		w.part(NotComputed, e.ID, func() {
+			points := slices.Concat(e.Outline, e.Line, e.Foot)
+			if e.At != "" {
+				points = []string{e.At}
 			}
-		default:
-			ring := counterClockwise(w.at(e.Outline))
-			if ring.Crossing() {
-				w.skip(e.ID, "area_impossible", e.ID)
-				continue
+			if e.Towards != "" && e.Object != "" {
+				points = append(points, e.Towards)
 			}
-			shape := w.Sound(ring)
-			if t, _ := w.b.Registry.Type(e.Type); e.Type == OutbuildingType || t.Size != nil { // it has a height
+			if !w.known(points...) {
+				w.skip(e.ID, "undetermined", e.ID)
+				return
+			}
+			item := SiteItem{
+				ID: e.ID, Named: e.Named, Type: e.Type, Points: points, Sigma: r1(w.sigma(points...)), Props: e.Props,
+				State: e.State.Or(), Provenance: w.weakest(points...), Determined: w.determined(points...),
+			}
+			switch {
+			case e.Type == TrenchType && len(e.Line) > 1:
+				out.Trenches = append(out.Trenches, w.trench(e, item))
+			case e.Type == BankType && len(e.Line) > 1:
+				out.Banks = append(out.Banks, w.bank(e, item))
+			case len(e.Line) > 0:
+				out.Barriers = append(out.Barriers, w.barrier(e, item))
+			case e.At != "":
+				if o := w.standing(e, item); o != nil {
+					out.Objects = append(out.Objects, o)
+				}
+			default:
+				ring := counterClockwise(w.at(e.Outline))
+				if ring.Crossing() {
+					w.skip(e.ID, "area_impossible", e.ID)
+					return
+				}
+				shape := w.Sound(ring)
+				if t, _ := w.b.Registry.Type(e.Type); e.Type == OutbuildingType || t.Size != nil { // it has a height
 
-				out.Objects = append(out.Objects, w.outbuilding(e, item, ring))
-			} else {
-				x := w.area(item, ring, w.Difference(w.Difference(shape, house), above))
-				w.grade(x, e)
-				if e.Type == StepsType {
-					w.stairs(x, e)
-				}
-				if e.Type == ParkingType {
-					x.Marks = w.bays(w.at(e.Outline), Number(e.Props["site.bays"]))
-					if e.Props["site.bays"] != nil && x.Marks == nil {
-						w.skip(e.ID, "spaces_impossible", e.ID)
+					out.Objects = append(out.Objects, w.outbuilding(e, item, ring))
+				} else {
+					x := w.area(item, ring, w.Difference(w.Difference(shape, house), above))
+					w.grade(x, e)
+					if e.Type == StepsType {
+						w.stairs(x, e)
 					}
+					if e.Type == ParkingType {
+						x.Marks = w.bays(w.at(e.Outline), Number(e.Props["site.bays"]))
+						if e.Props["site.bays"] != nil && x.Marks == nil {
+							w.skip(e.ID, "spaces_impossible", e.ID)
+						}
+					}
+					out.Areas = append(out.Areas, x)
 				}
-				out.Areas = append(out.Areas, x)
+				covered := above
+				if !w.part(NotComputed, e.ID, func() { covered = w.Union(above, shape) }) {
+					covered = above // so it takes nothing from the areas below it
+				}
+				above = covered
 			}
-			above = w.Union(above, shape)
-		}
+		})
 	}
 	slices.Reverse(out.Areas)
 	slices.Reverse(out.Barriers)

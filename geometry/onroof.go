@@ -367,103 +367,108 @@ func (w *work) solar() {
 		if w.Err() != nil {
 			return
 		}
-		p := e.Panels
-		i := slices.IndexFunc(all, func(s slope) bool { return s.roof.ID == p.Roof && s.plane.ID == p.Plane })
-		if i < 0 {
-			w.skip(e.ID, "undetermined", e.ID, p.Roof)
-			continue
-		}
-		if n >= maxFields {
-			w.skip(e.ID, "solar_too_many", e.ID)
-			continue
-		}
-		s := all[i]
-		if _, known := things[i]; !known {
-			things[i] = w.onSlope(&s)
-		}
-		f := &SolarField{
-			ID: e.ID, Named: e.Named, Type: e.Type, OnRoof: OnRoof{p.Roof, p.Plane}, Size: [2]float64{p.Size[0], p.Size[1]}, Power: p.Power, Yield: p.Yield,
-			Gap: p.Gap, Edge: p.Edge, Clearance: p.Clearance, Pitch: s.plane.Pitch, Azimuth: s.plane.Azimuth, Panels: []Panel{}, Without: []Panel{},
-			KeptFree: []KeptFree{}, Props: e.Props, State: e.State.Or(), Provenance: s.roof.Provenance, Determined: s.roof.Determined,
-		}
-		if !p.Upright {
-			f.Size[0], f.Size[1] = f.Size[1], f.Size[0]
-		}
-		var around []blocked
-		for _, o := range things[i] {
-			var ring []Point3
-			for _, c := range o.ring {
-				ring = append(ring, s.at(c, 0).Round())
+		laid := len(w.out.Solar)
+		if !w.addition(NotComputed, e.ID, func() {
+			p := e.Panels
+			i := slices.IndexFunc(all, func(s slope) bool { return s.roof.ID == p.Roof && s.plane.ID == p.Plane })
+			if i < 0 {
+				w.skip(e.ID, "undetermined", e.ID, p.Roof)
+				return
 			}
-			f.KeptFree = append(f.KeptFree, KeptFree{o.id, ring})
-			o.clear = p.Clearance
-			around = append(around, o)
-		}
-		ring := gridRing(&s)
-		origin, _ := ring.Bounds()
-		var cells []Panel
-		var beside []blocked // what panels that keep their places are compared with
-		var limit float64
-		if p.Places != nil || e.State != building.Planned {
-			cells = placed(p.Places, origin, f.Size, p.Gap)
-			budget.panels -= len(cells)
-			budget.tests -= len(cells) * edges(ring, around)
-			if min(budget.panels, budget.tests) < 0 {
+			if n >= maxFields {
 				w.skip(e.ID, "solar_too_many", e.ID)
-				continue
+				return
 			}
-			edge := p.Edge
-			if e.State != building.Planned { // a fact: only what lies in the same place contradicts it
-				edge = 0
-				for i := range around {
-					around[i].clear = 0
+			s := all[i]
+			if _, known := things[i]; !known {
+				things[i] = w.onSlope(&s)
+			}
+			f := &SolarField{
+				ID: e.ID, Named: e.Named, Type: e.Type, OnRoof: OnRoof{p.Roof, p.Plane}, Size: [2]float64{p.Size[0], p.Size[1]}, Power: p.Power, Yield: p.Yield,
+				Gap: p.Gap, Edge: p.Edge, Clearance: p.Clearance, Pitch: s.plane.Pitch, Azimuth: s.plane.Azimuth, Panels: []Panel{}, Without: []Panel{},
+				KeptFree: []KeptFree{}, Props: e.Props, State: e.State.Or(), Provenance: s.roof.Provenance, Determined: s.roof.Determined,
+			}
+			if !p.Upright {
+				f.Size[0], f.Size[1] = f.Size[1], f.Size[0]
+			}
+			var around []blocked
+			for _, o := range things[i] {
+				var ring []Point3
+				for _, c := range o.ring {
+					ring = append(ring, s.at(c, 0).Round())
 				}
+				f.KeptFree = append(f.KeptFree, KeptFree{o.id, ring})
+				o.clear = p.Clearance
+				around = append(around, o)
+			}
+			ring := gridRing(&s)
+			origin, _ := ring.Bounds()
+			var cells []Panel
+			var beside []blocked // what panels that keep their places are compared with
+			var limit float64
+			if p.Places != nil || e.State != building.Planned {
+				cells = placed(p.Places, origin, f.Size, p.Gap)
+				budget.panels -= len(cells)
+				budget.tests -= len(cells) * edges(ring, around)
+				if min(budget.panels, budget.tests) < 0 {
+					w.skip(e.ID, "solar_too_many", e.ID)
+					return
+				}
+				edge := p.Edge
+				if e.State != building.Planned { // a fact: only what lies in the same place contradicts it
+					edge = 0
+					for i := range around {
+						around[i].clear = 0
+					}
+				} else {
+					for _, o := range w.laid(f) { // each of two fields was laid with its own gap, so the smaller one holds
+						other := slices.IndexFunc(w.out.Solar, func(x *SolarField) bool { return x.ID == o.id })
+						o.clear = min(o.clear, w.out.Solar[other].Gap)
+						around = append(around, o)
+					}
+				}
+				beside, limit = around, edge
 			} else {
-				for _, o := range w.laid(f) { // each of two fields was laid with its own gap, so the smaller one holds
-					other := slices.IndexFunc(w.out.Solar, func(x *SolarField) bool { return x.ID == o.id })
-					o.clear = min(o.clear, w.out.Solar[other].Gap)
-					around = append(around, o)
+				around = append(around, w.laid(f)...)
+				var ok bool
+				if cells, ok = fill(ring, f.Size, p.Gap, p.Edge, around, budget); !ok {
+					w.skip(e.ID, "solar_too_many", e.ID)
+					return
 				}
 			}
-			beside, limit = around, edge
-		} else {
-			around = append(around, w.laid(f)...)
-			var ok bool
-			if cells, ok = fill(ring, f.Size, p.Gap, p.Edge, around, budget); !ok {
-				w.skip(e.ID, "solar_too_many", e.ID)
-				continue
+			empty := make([]bool, len(cells))
+			for _, at := range p.Without {
+				met := false
+				for k, c := range cells {
+					if covers(c.corner, origin.Add(1, at)) {
+						empty[k], met = true, true
+					}
+				}
+				if !met {
+					f.Unmet++
+				}
 			}
-		}
-		empty := make([]bool, len(cells))
-		for _, at := range p.Without {
-			met := false
 			for k, c := range cells {
-				if covers(c.corner, origin.Add(1, at)) {
-					empty[k], met = true, true
+				low, high := c.corner[0], c.corner[1]
+				corners := []Point2{low, {high[0], low[1]}, high, {low[0], high[1]}}
+				bottom, top := make([]Point3, 4), make([]Point3, 4)
+				for i, at := range corners {
+					bottom[i], top[i] = s.at(at, panelLow*s.slant), s.at(at, panelHigh*s.slant)
+				}
+				c.Solid = w.prism("body", bottom, top)
+				if empty[k] {
+					f.Without = append(f.Without, c)
+				} else {
+					f.Panels = append(f.Panels, c)
 				}
 			}
-			if !met {
-				f.Unmet++
+			if len(p.Places) > 0 { // a place left empty is in nobody's way
+				f.Collides = collisions(f.Panels, ring, limit, beside, s.roof.ID)
 			}
+			w.out.Solar = append(w.out.Solar, f)
+		}) {
+			w.out.Solar = w.out.Solar[:laid]
 		}
-		for k, c := range cells {
-			low, high := c.corner[0], c.corner[1]
-			corners := []Point2{low, {high[0], low[1]}, high, {low[0], high[1]}}
-			bottom, top := make([]Point3, 4), make([]Point3, 4)
-			for i, at := range corners {
-				bottom[i], top[i] = s.at(at, panelLow*s.slant), s.at(at, panelHigh*s.slant)
-			}
-			c.Solid = w.prism("body", bottom, top)
-			if empty[k] {
-				f.Without = append(f.Without, c)
-			} else {
-				f.Panels = append(f.Panels, c)
-			}
-		}
-		if len(p.Places) > 0 { // a place left empty is in nobody's way
-			f.Collides = collisions(f.Panels, ring, limit, beside, s.roof.ID)
-		}
-		w.out.Solar = append(w.out.Solar, f)
 	}
 }
 
@@ -557,7 +562,14 @@ func (w *work) onSlope(s *slope) []blocked {
 	own := plane.Polygon(s.ring)
 	low, high := s.ring.Bounds()
 	add := func(id string, ring plane.Ring, least float64) {
-		if len(ring) < 3 || !own.Near(plane.Polygon(ring), 0) || w.Intersection(own, w.Sound(ring)).Area() < least {
+		if len(ring) < 3 || !own.Near(plane.Polygon(ring), 0) {
+			return
+		}
+		var shared float64
+		if !w.addition(ShapeSimplified, id, func() { shared = w.Intersection(own, w.Sound(ring)).Area() }) {
+			shared, ring = least, plane.Hull(ring...).Outline()
+		}
+		if shared < least {
 			return
 		}
 		if found[id] == nil {
@@ -580,7 +592,7 @@ func (w *work) onSlope(s *slope) []blocked {
 		if !higher || from[0] > high[0] || from[1] > high[1] || to[0] < low[0] || to[1] < low[1] {
 			return
 		}
-		for _, x := range w.Convex(solid.Bottom, solid.Top) {
+		for _, x := range w.convex(id, solid) {
 			if out := x.Over(s.top, over); !out.Empty() {
 				add(id, out.Plan(), least)
 			}
@@ -651,13 +663,18 @@ func (w *work) onSlope(s *slope) []blocked {
 	for _, id := range order {
 		rings := found[id]
 		if len(rings) <= many {
-			var parts []plane.Shape
-			for _, ring := range rings {
-				parts = append(parts, w.Intersection(own, w.Sound(ring)))
-			}
-			rings = nil
-			for _, part := range w.WithoutHoles(w.Union(parts...)) {
-				rings = append(rings, part.Outline())
+			joined := w.addition(ShapeSimplified, id, func() {
+				var parts []plane.Shape
+				for _, ring := range found[id] {
+					parts = append(parts, w.Intersection(own, w.Sound(ring)))
+				}
+				rings = nil
+				for _, part := range w.WithoutHoles(w.Union(parts...)) {
+					rings = append(rings, part.Outline())
+				}
+			})
+			if !joined { // each piece counts by itself
+				rings = found[id]
 			}
 		}
 		for _, ring := range rings {

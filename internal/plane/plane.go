@@ -159,6 +159,9 @@ func (r Ring) Clean() Ring {
 	}
 	for k := pts.spike(); k >= 0; k = pts.spike() {
 		pts = slices.Delete(pts, k, k+1)
+		if n := len(pts); pts[(k+n-1)%n] == pts[k%n] { // the way there and back ended where it began
+			pts = slices.Delete(pts, k%n, k%n+1)
+		}
 	}
 	if len(pts) == 0 {
 		return nil

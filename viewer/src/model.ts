@@ -266,6 +266,12 @@ export class Model {
     return unknown.length < this.storeyIds.length ? unknown : [];
   }
 
+  /** Names of what could not be computed and is missing, or simpler than it is; each once. */
+  broken(lang: Lang): string[] {
+    const found = (this.geo.broken ?? []).map((x) => x.names?.[lang] ?? x.name ?? (this.entities.has(x.id) ? this.label(x.id, lang) : x.type ? `${this.typeName(x.type, lang)} (${x.id})` : x.id));
+    return [...new Set(found)];
+  }
+
   /** Storey from whose floor the heights of an object count, as an index, when nobody knows how high it lies. Roofs have heights of their own. */
   adriftOn(e: Entity): number | null {
     switch (e.kind) {

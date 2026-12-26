@@ -28,6 +28,8 @@ type Options struct {
 	Solver     solve.Solver // default: solve.Robust
 	MaxHeights int          // unknown heights; memory grows with the square, time with the cube. Default 6000
 	MaxSolids  int          // default 200 000
+
+	spoil func(k *plane.Kit, rule, id string) // of the tests: lets parts fail, see broken.go
 }
 
 func (o Options) withDefaults() Options {
@@ -321,7 +323,12 @@ func (w *work) prism(role string, bottom, top []Point3) Solid {
 }
 
 func (w *work) tooManySolids(place string) {
-	w.Fail(fault.New(fault.Limit, place, "the building has more than %d solids", w.options.MaxSolids))
+	err := fault.New(fault.Limit, place, "the building has more than %d solids", w.options.MaxSolids)
+	if w.Extra {
+		w.Broken(err)
+		return
+	}
+	w.Fail(err)
 }
 
 func (w *work) flatPrism(role string, r plane.Ring, low, high float64) Solid {
@@ -434,11 +441,16 @@ func (w *work) roofsAndStairs() {
 		w.At(e.ID)
 		switch {
 		case len(e.Planes) > 0:
-			if r := w.roof(e); r != nil {
+			var r *Roof
+			if before := len(w.undersides); !w.part(NotComputed, e.ID, func() { r = w.roof(e) }) {
+				w.undersides, r = w.undersides[:before], nil
+			}
+			if r != nil {
 				w.out.Roofs = append(w.out.Roofs, r)
 			}
 		case len(e.Flights) > 0:
-			if s := w.stair(e); s != nil {
+			var s *Stair
+			if w.part(NotComputed, e.ID, func() { s = w.stair(e) }) && s != nil {
 				w.out.Stairs = append(w.out.Stairs, s)
 			}
 		}
@@ -476,7 +488,9 @@ func (w *work) storeys() {
 					slab = w.nextStorey(s.ID)
 				}
 				cuts = append(cuts, w.slabCuts[slab]...)
-				found[i] = w.surface(room, part, cuts)
+				if !w.part(RoomIncomplete, room.ID, func() { found[i] = w.surface(room, part, cuts) }) {
+					found[i] = &Surface{Kind: surfaceOf(room, part).Surface, State: surfaceOf(room, part).State.Or(), Provenance: observation.Assumed}
+				}
 				shape := plane.NewSurface(found[i].Facets)
 				if part == floor {
 					w.floors[room.ID] = shape
@@ -521,7 +535,7 @@ func (w *work) storey(s *building.Storey, rooms []*Room) *Storey {
 		if r.Floor.Kind != "none" && !w.b.Registry.Outdoor(r.Type) {
 			net += r.Area.number()
 			if cuts := w.slabCuts[s.ID]; len(cuts) > 0 {
-				net -= w.Intersection(w.Sound(w.rings[r.ID]), w.Union(cuts...)).Area() / 1e6
+				w.part(RoomIncomplete, r.ID, func() { net -= w.Intersection(w.Sound(w.rings[r.ID]), w.Union(cuts...)).Area() / 1e6 })
 			}
 		}
 	}
@@ -562,7 +576,7 @@ func (w *work) summary() {
 	b, g := w.b, w.out
 	g.Format, g.Version = nosquare.GeometryFormat, nosquare.GeometryVersion
 	switch { // without anything new in it the file stays as it was
-	case g.eaves():
+	case g.eaves(), len(g.Broken) > 0:
 	case g.joists(), g.Site != nil && g.Site.Terrain.Outline != nil:
 		g.Version = "1.9"
 	case g.news():
@@ -771,6 +785,11 @@ func (w *work) describe() {
 	for _, x := range g.Openings {
 		use(x.Type, "opening")
 		props(x.Props)
+	}
+	for _, x := range g.Broken {
+		if _, there := g.Types[x.Type]; !there && x.Type != "" {
+			use(x.Type, "element")
+		}
 	}
 	if len(w.b.PropertySources) > 0 {
 		g.PropertySources = w.b.PropertySources

@@ -17,7 +17,7 @@ const MaxCorners = 500
 // result independent of the order of cutting. The coordinates have to be rounded to tenths.
 func (k *Kit) triangulate(r Ring) [][3]int {
 	if len(r) > MaxCorners {
-		k.Fail(fault.New(fault.Limit, k.place, "an uneven surface may have %d corners, this one has %d", MaxCorners, len(r)))
+		k.Broken(fault.New(fault.Limit, k.place, "an uneven surface may have %d corners, this one has %d", MaxCorners, len(r)))
 		return nil
 	}
 	t := triangulation{pts: make([][2]int64, len(r))}
@@ -25,7 +25,7 @@ func (k *Kit) triangulate(r Ring) [][3]int {
 		t.pts[i] = [2]int64{int64(math.Round(p[0] * 10)), int64(math.Round(p[1] * 10))}
 	}
 	if !t.clip(k, r.DoubleArea() > 0) {
-		k.Fail(fault.New(fault.Geometry, k.place, "the boundary crosses itself"))
+		k.Broken(fault.New(fault.Geometry, k.place, "the boundary crosses itself"))
 		return nil
 	}
 	t.improve()
@@ -64,12 +64,12 @@ func (k *Kit) Stepped(ring, inside []P3, lines [][]P3) (facets [][]P3, lost []in
 		}
 	}
 	if len(all) > MaxCorners {
-		k.Fail(fault.New(fault.Limit, k.place, "an uneven surface may have %d corners, this one has %d", MaxCorners, len(all)))
+		k.Broken(fault.New(fault.Limit, k.place, "an uneven surface may have %d corners, this one has %d", MaxCorners, len(all)))
 		return nil, nil
 	}
 	t := triangulation{pts: corners[:len(ring)]}
 	if !t.clip(k, PlanRing(ring).DoubleArea() > 0) {
-		k.Fail(fault.New(fault.Geometry, k.place, "the boundary crosses itself"))
+		k.Broken(fault.New(fault.Geometry, k.place, "the boundary crosses itself"))
 		return nil, nil
 	}
 	t.pts = corners
@@ -227,6 +227,11 @@ func (t *triangulation) clip(k *Kit, counterClockwise bool) bool {
 		if rest[i] = i; !counterClockwise {
 			rest[i] = (n - i) % n
 		}
+	}
+	// a corner that is there twice, one right after the other, makes no triangle: it would only be in the way at the end
+	rest = slices.CompactFunc(rest, func(a, b int) bool { return t.pts[a] == t.pts[b] })
+	for len(rest) > 1 && t.pts[rest[0]] == t.pts[rest[len(rest)-1]] {
+		rest = rest[:len(rest)-1]
 	}
 	// the last corner first and backwards: for four corners on a circle, where both diagonals are equally good, this
 	// decides for the one that starts at the first corner
