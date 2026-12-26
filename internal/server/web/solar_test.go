@@ -537,12 +537,25 @@ func TestAllPanelsOfABuilding(t *testing.T) {
 			t.Errorf("the page does not say %q", want)
 		}
 	}
-	if strings.Count(page, "% shade") != 8 || !strings.Contains(page, "under 1 % shade") {
+	if strings.Count(page, "% shade") != 8 || !strings.Contains(page, "less than 1 % shade") {
 		t.Errorf("%d sides with their shade", strings.Count(page, "% shade"))
 	}
 	all, _ := at(ada.connect(true, house).must("read_plan", map[string]any{"building_id": house}), "result.panels_overview").(map[string]any)
 	if fmt.Sprintf("%v %v %v %v", all["panels"], all["kilowatts"], all["yearly"], all["without_yearly"]) != "42 18.48 10960 14" || len(all["sides"].([]any)) != 8 {
 		t.Errorf("read_plan: %v", all)
+	}
+
+	names := map[string]bool{}
+	for _, field := range []string{"e-solar-main-south", "e-solar-wing-east", "e-solar-gable-east"} {
+		a := ada.get("/buildings/" + house + "/drawings/pdf?type=panels&field=" + field)
+		names[a.Header.Get("Content-Disposition")] = a.Status == http.StatusOK
+	}
+	if len(names) != 3 || !names["attachment; filename*=UTF-8''Panel%20plan-faces-south-Wings.pdf"] {
+		t.Errorf("files with the plans of three sides: %v", names)
+	}
+	// Threat: a page that was open before names panels that are gone.
+	if a := ada.get("/buildings/" + house + "/drawings/pdf?type=panels&field=e-none"); a.Status != http.StatusUnprocessableEntity || !strings.Contains(a.Body, "This building no longer has these solar panels") || strings.Contains(a.Body, "do not fit together") {
+		t.Errorf("%d %s", a.Status, a.Body)
 	}
 
 	single, _ := ada.create("House")

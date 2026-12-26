@@ -131,6 +131,11 @@ func TestTheViewerFindsTheSameBattens(t *testing.T) {
 			}
 		}
 	}
+	// what the others leave of the roof is a sum, and nobody has measured the battens
+	rest := slices.Clone(layers)
+	for i := range rest {
+		rest[i].Remainder = rest[i].Function == "battens"
+	}
 	type found struct {
 		Name     string `json:"name"`
 		Field    string `json:"field"`
@@ -152,6 +157,7 @@ func TestTheViewerFindsTheSameBattens(t *testing.T) {
 		{"only an assumed thickness", "e-solar-wing-east", r.Geometry},
 		{"no layers", "e-solar-gable-west", r.Geometry},
 		{"on rafters that are slightly turned", "e-solar-1", withLayers(turned.Geometry, "e-roof", layers)},
+		{"battens that take up the rest of the roof", "e-solar-main-south", withLayers(r.Geometry, "e-roof-main", rest)},
 	} {
 		c := found{Name: x.name, Field: x.field, Want: geometry.BattensUnder(x.in, x.field)}
 		for _, f := range x.in.Solar {
@@ -179,6 +185,9 @@ func TestTheViewerFindsTheSameBattens(t *testing.T) {
 	}
 	if s := all[3].Counter; len(s) == 0 || s[0].At[1]-s[0].At[0] < 50 {
 		t.Errorf("counter battens do not follow a turned rafter: %+v", s)
+	}
+	if b := all[4].Want.Battens; b == nil || b.Thickness.Value != nil || b.Spacing.Value == nil {
+		t.Errorf("the rest of the roof counts as an entered thickness: %+v", b)
 	}
 	got, err := canon.JSON(all)
 	if err != nil {

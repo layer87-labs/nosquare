@@ -508,18 +508,40 @@
     {"good": 0, "id": "e-solar-garage", "lost": 0.14, "seasons": [], "shaded": []}
    ]
   },
+  "text": {
+   "de": [
+    {"lost": "0 %", "name": "Dach Haupthaus, Seite nach Süden", "power": "6,6 kWp", "share": "36 %"},
+    {"lost": "4 %", "name": "Dach Seitenflügel, Seite nach Westen", "power": "3,1 kWp", "share": "17 %"},
+    {"lost": "6 %", "name": "Dach Seitenflügel, Seite nach Osten", "power": "2,6 kWp", "share": "14 %"},
+    {"lost": "2 %", "name": "Dach Haupthaus, Seite nach Norden", "power": "1,8 kWp", "share": "10 %"},
+    {"lost": "14 %", "name": "Dach Garage, Flachdach", "power": "1,8 kWp", "share": "10 %"},
+    {"lost": "8 %", "name": "Dach Zwerchgiebel, Seite nach Westen", "power": "0,9 kWp", "share": "5 %"},
+    {"lost": "10 %", "name": "Dach Zwerchgiebel, Seite nach Osten", "power": "0,9 kWp", "share": "5 %"},
+    {"lost": "12 %", "name": "Gaube, Seite nach Osten", "power": "0,9 kWp", "share": "5 %"}
+   ],
+   "en": [
+    {"lost": "0 %", "name": "Roof of the main house, faces south", "power": "6.6 kWp", "share": "36 %"},
+    {"lost": "4 %", "name": "Roof of the side wing, faces west", "power": "3.1 kWp", "share": "17 %"},
+    {"lost": "6 %", "name": "Roof of the side wing, faces east", "power": "2.6 kWp", "share": "14 %"},
+    {"lost": "2 %", "name": "Roof of the main house, faces north", "power": "1.8 kWp", "share": "10 %"},
+    {"lost": "14 %", "name": "Roof of the garage, flat roof", "power": "1.8 kWp", "share": "10 %"},
+    {"lost": "8 %", "name": "Roof of the gable, faces west", "power": "0.9 kWp", "share": "5 %"},
+    {"lost": "10 %", "name": "Roof of the gable, faces east", "power": "0.9 kWp", "share": "5 %"},
+    {"lost": "12 %", "name": "Dormer, faces east", "power": "0.9 kWp", "share": "5 %"}
+   ]
+  },
   "want": {
    "kilowatts": 18.48,
    "panels": 42,
    "sides": [
-    {"faces": "faces south", "fields": ["e-solar-main-south"], "kilowatts": 6.6, "lost": 0, "panels": 15, "pitch_deg": 40, "plane": "south", "roof": "e-roof-main", "roof_name": "Roof of the main house", "share": 0.357, "yearly": 6270},
-    {"faces": "faces west", "fields": ["e-solar-wing-west"], "kilowatts": 3.08, "lost": 0.04, "panels": 7, "pitch_deg": 47.2, "plane": "west", "roof": "e-roof-wing", "roof_name": "Roof of the side wing", "share": 0.167, "yearly": 2530},
-    {"faces": "faces east", "fields": ["e-solar-wing-east"], "kilowatts": 2.64, "lost": 0.06, "panels": 6, "pitch_deg": 47.2, "plane": "east", "roof": "e-roof-wing", "roof_name": "Roof of the side wing", "share": 0.143, "yearly": 2160},
-    {"faces": "faces north", "fields": ["e-solar-main-north"], "kilowatts": 1.76, "lost": 0.02, "panels": 4, "pitch_deg": 40, "plane": "north", "roof": "e-roof-main", "roof_name": "Roof of the main house", "share": 0.095, "without_yearly": 4},
-    {"faces": "flat roof", "fields": ["e-solar-garage"], "kilowatts": 1.76, "lost": 0.14, "panels": 4, "pitch_deg": 0, "plane": "top", "roof": "e-roof-garage", "roof_name": "Roof of the garage", "share": 0.095, "without_yearly": 4},
-    {"faces": "faces west", "fields": ["e-solar-gable-west"], "kilowatts": 0.88, "lost": 0.08, "panels": 2, "pitch_deg": 44.7, "plane": "west", "roof": "e-roof-gable", "roof_name": "Roof of the gable", "share": 0.048, "without_yearly": 2},
-    {"faces": "faces east", "fields": ["e-solar-gable-east"], "kilowatts": 0.88, "lost": 0.1, "panels": 2, "pitch_deg": 44.7, "plane": "east", "roof": "e-roof-gable", "roof_name": "Roof of the gable", "share": 0.048, "without_yearly": 2},
-    {"faces": "faces east", "fields": ["e-solar-dormer"], "kilowatts": 0.88, "lost": 0.12, "panels": 2, "pitch_deg": 28.9, "plane": "front", "roof": "e-dormer", "roof_name": "Dormer", "share": 0.048, "without_yearly": 2}
+    {"faces": "faces south", "fields": ["e-solar-main-south"], "kilowatts": 6.6, "lost": 0, "name": "Roof of the main house, faces south", "panels": 15, "pitch_deg": 40, "plane": "south", "roof": "e-roof-main", "roof_name": "Roof of the main house", "share": 0.357, "yearly": 6270},
+    {"faces": "faces west", "fields": ["e-solar-wing-west"], "kilowatts": 3.08, "lost": 0.04, "name": "Roof of the side wing, faces west", "panels": 7, "pitch_deg": 47.2, "plane": "west", "roof": "e-roof-wing", "roof_name": "Roof of the side wing", "share": 0.167, "yearly": 2530},
+    {"faces": "faces east", "fields": ["e-solar-wing-east"], "kilowatts": 2.64, "lost": 0.06, "name": "Roof of the side wing, faces east", "panels": 6, "pitch_deg": 47.2, "plane": "east", "roof": "e-roof-wing", "roof_name": "Roof of the side wing", "share": 0.143, "yearly": 2160},
+    {"faces": "faces north", "fields": ["e-solar-main-north"], "kilowatts": 1.76, "lost": 0.02, "name": "Roof of the main house, faces north", "panels": 4, "pitch_deg": 40, "plane": "north", "roof": "e-roof-main", "roof_name": "Roof of the main house", "share": 0.095, "without_yearly": 4},
+    {"faces": "flat roof", "fields": ["e-solar-garage"], "kilowatts": 1.76, "lost": 0.14, "name": "Roof of the garage, flat roof", "panels": 4, "pitch_deg": 0, "plane": "top", "roof": "e-roof-garage", "roof_name": "Roof of the garage", "share": 0.095, "without_yearly": 4},
+    {"faces": "faces west", "fields": ["e-solar-gable-west"], "kilowatts": 0.88, "lost": 0.08, "name": "Roof of the gable, faces west", "panels": 2, "pitch_deg": 44.7, "plane": "west", "roof": "e-roof-gable", "roof_name": "Roof of the gable", "share": 0.048, "without_yearly": 2},
+    {"faces": "faces east", "fields": ["e-solar-gable-east"], "kilowatts": 0.88, "lost": 0.1, "name": "Roof of the gable, faces east", "panels": 2, "pitch_deg": 44.7, "plane": "east", "roof": "e-roof-gable", "roof_name": "Roof of the gable", "share": 0.048, "without_yearly": 2},
+    {"faces": "faces east", "fields": ["e-solar-dormer"], "kilowatts": 0.88, "lost": 0.12, "name": "Dormer, faces east", "panels": 2, "pitch_deg": 28.9, "plane": "front", "roof": "e-dormer", "roof_name": "Dormer", "share": 0.048, "without_yearly": 2}
    ],
    "without_yearly": 14,
    "yearly": 10960
@@ -1023,18 +1045,40 @@
   },
   "name": "no shade worked out",
   "sun": null,
+  "text": {
+   "de": [
+    {"lost": "", "name": "Dach Haupthaus, Seite nach Süden", "power": "6,6 kWp", "share": "36 %"},
+    {"lost": "", "name": "Dach Seitenflügel, Seite nach Westen", "power": "3,1 kWp", "share": "17 %"},
+    {"lost": "", "name": "Dach Seitenflügel, Seite nach Osten", "power": "2,6 kWp", "share": "14 %"},
+    {"lost": "", "name": "Dach Haupthaus, Seite nach Norden", "power": "1,8 kWp", "share": "10 %"},
+    {"lost": "", "name": "Dach Garage, Flachdach", "power": "1,8 kWp", "share": "10 %"},
+    {"lost": "", "name": "Dach Zwerchgiebel, Seite nach Westen", "power": "0,9 kWp", "share": "5 %"},
+    {"lost": "", "name": "Dach Zwerchgiebel, Seite nach Osten", "power": "0,9 kWp", "share": "5 %"},
+    {"lost": "", "name": "Gaube, Seite nach Osten", "power": "0,9 kWp", "share": "5 %"}
+   ],
+   "en": [
+    {"lost": "", "name": "Roof of the main house, faces south", "power": "6.6 kWp", "share": "36 %"},
+    {"lost": "", "name": "Roof of the side wing, faces west", "power": "3.1 kWp", "share": "17 %"},
+    {"lost": "", "name": "Roof of the side wing, faces east", "power": "2.6 kWp", "share": "14 %"},
+    {"lost": "", "name": "Roof of the main house, faces north", "power": "1.8 kWp", "share": "10 %"},
+    {"lost": "", "name": "Roof of the garage, flat roof", "power": "1.8 kWp", "share": "10 %"},
+    {"lost": "", "name": "Roof of the gable, faces west", "power": "0.9 kWp", "share": "5 %"},
+    {"lost": "", "name": "Roof of the gable, faces east", "power": "0.9 kWp", "share": "5 %"},
+    {"lost": "", "name": "Dormer, faces east", "power": "0.9 kWp", "share": "5 %"}
+   ]
+  },
   "want": {
    "kilowatts": 18.48,
    "panels": 42,
    "sides": [
-    {"faces": "faces south", "fields": ["e-solar-main-south"], "kilowatts": 6.6, "panels": 15, "pitch_deg": 40, "plane": "south", "roof": "e-roof-main", "roof_name": "Roof of the main house", "share": 0.357, "yearly": 6270},
-    {"faces": "faces west", "fields": ["e-solar-wing-west"], "kilowatts": 3.08, "panels": 7, "pitch_deg": 47.2, "plane": "west", "roof": "e-roof-wing", "roof_name": "Roof of the side wing", "share": 0.167, "yearly": 2530},
-    {"faces": "faces east", "fields": ["e-solar-wing-east"], "kilowatts": 2.64, "panels": 6, "pitch_deg": 47.2, "plane": "east", "roof": "e-roof-wing", "roof_name": "Roof of the side wing", "share": 0.143, "yearly": 2160},
-    {"faces": "faces north", "fields": ["e-solar-main-north"], "kilowatts": 1.76, "panels": 4, "pitch_deg": 40, "plane": "north", "roof": "e-roof-main", "roof_name": "Roof of the main house", "share": 0.095, "without_yearly": 4},
-    {"faces": "flat roof", "fields": ["e-solar-garage"], "kilowatts": 1.76, "panels": 4, "pitch_deg": 0, "plane": "top", "roof": "e-roof-garage", "roof_name": "Roof of the garage", "share": 0.095, "without_yearly": 4},
-    {"faces": "faces west", "fields": ["e-solar-gable-west"], "kilowatts": 0.88, "panels": 2, "pitch_deg": 44.7, "plane": "west", "roof": "e-roof-gable", "roof_name": "Roof of the gable", "share": 0.048, "without_yearly": 2},
-    {"faces": "faces east", "fields": ["e-solar-gable-east"], "kilowatts": 0.88, "panels": 2, "pitch_deg": 44.7, "plane": "east", "roof": "e-roof-gable", "roof_name": "Roof of the gable", "share": 0.048, "without_yearly": 2},
-    {"faces": "faces east", "fields": ["e-solar-dormer"], "kilowatts": 0.88, "panels": 2, "pitch_deg": 28.9, "plane": "front", "roof": "e-dormer", "roof_name": "Dormer", "share": 0.048, "without_yearly": 2}
+    {"faces": "faces south", "fields": ["e-solar-main-south"], "kilowatts": 6.6, "name": "Roof of the main house, faces south", "panels": 15, "pitch_deg": 40, "plane": "south", "roof": "e-roof-main", "roof_name": "Roof of the main house", "share": 0.357, "yearly": 6270},
+    {"faces": "faces west", "fields": ["e-solar-wing-west"], "kilowatts": 3.08, "name": "Roof of the side wing, faces west", "panels": 7, "pitch_deg": 47.2, "plane": "west", "roof": "e-roof-wing", "roof_name": "Roof of the side wing", "share": 0.167, "yearly": 2530},
+    {"faces": "faces east", "fields": ["e-solar-wing-east"], "kilowatts": 2.64, "name": "Roof of the side wing, faces east", "panels": 6, "pitch_deg": 47.2, "plane": "east", "roof": "e-roof-wing", "roof_name": "Roof of the side wing", "share": 0.143, "yearly": 2160},
+    {"faces": "faces north", "fields": ["e-solar-main-north"], "kilowatts": 1.76, "name": "Roof of the main house, faces north", "panels": 4, "pitch_deg": 40, "plane": "north", "roof": "e-roof-main", "roof_name": "Roof of the main house", "share": 0.095, "without_yearly": 4},
+    {"faces": "flat roof", "fields": ["e-solar-garage"], "kilowatts": 1.76, "name": "Roof of the garage, flat roof", "panels": 4, "pitch_deg": 0, "plane": "top", "roof": "e-roof-garage", "roof_name": "Roof of the garage", "share": 0.095, "without_yearly": 4},
+    {"faces": "faces west", "fields": ["e-solar-gable-west"], "kilowatts": 0.88, "name": "Roof of the gable, faces west", "panels": 2, "pitch_deg": 44.7, "plane": "west", "roof": "e-roof-gable", "roof_name": "Roof of the gable", "share": 0.048, "without_yearly": 2},
+    {"faces": "faces east", "fields": ["e-solar-gable-east"], "kilowatts": 0.88, "name": "Roof of the gable, faces east", "panels": 2, "pitch_deg": 44.7, "plane": "east", "roof": "e-roof-gable", "roof_name": "Roof of the gable", "share": 0.048, "without_yearly": 2},
+    {"faces": "faces east", "fields": ["e-solar-dormer"], "kilowatts": 0.88, "name": "Dormer, faces east", "panels": 2, "pitch_deg": 28.9, "plane": "front", "roof": "e-dormer", "roof_name": "Dormer", "share": 0.048, "without_yearly": 2}
    ],
    "without_yearly": 14,
    "yearly": 10960
@@ -1570,18 +1614,38 @@
     {"good": 0, "id": "e-solar-garage", "lost": 0.14, "seasons": [], "shaded": []}
    ]
   },
+  "text": {
+   "de": [
+    {"lost": "", "name": "Dach Haupthaus, Seite nach Süden", "power": "6,6 kWp", "share": ""},
+    {"lost": "6 %", "name": "Dach Seitenflügel, Seite nach Osten", "power": "2,6 kWp", "share": ""},
+    {"lost": "14 %", "name": "Dach Garage, Flachdach", "power": "1,8 kWp", "share": ""},
+    {"lost": "8 %", "name": "Dach Zwerchgiebel, Seite nach Westen", "power": "0,9 kWp", "share": ""},
+    {"lost": "10 %", "name": "Dach Zwerchgiebel, Seite nach Osten", "power": "0,9 kWp", "share": ""},
+    {"lost": "12 %", "name": "Gaube, Seite nach Osten", "power": "0,9 kWp", "share": ""},
+    {"lost": "2 %", "name": "Dach Haupthaus, Seite nach Norden", "power": "Leistung nicht eingegeben", "share": ""}
+   ],
+   "en": [
+    {"lost": "", "name": "Roof of the main house, faces south", "power": "6.6 kWp", "share": ""},
+    {"lost": "6 %", "name": "Roof of the side wing, faces east", "power": "2.6 kWp", "share": ""},
+    {"lost": "14 %", "name": "Roof of the garage, flat roof", "power": "1.8 kWp", "share": ""},
+    {"lost": "8 %", "name": "Roof of the gable, faces west", "power": "0.9 kWp", "share": ""},
+    {"lost": "10 %", "name": "Roof of the gable, faces east", "power": "0.9 kWp", "share": ""},
+    {"lost": "12 %", "name": "Dormer, faces east", "power": "0.9 kWp", "share": ""},
+    {"lost": "2 %", "name": "Roof of the main house, faces north", "power": "power not entered", "share": ""}
+   ]
+  },
   "want": {
    "built": 5,
    "kilowatts": 13.64,
    "panels": 35,
    "sides": [
-    {"faces": "faces south", "fields": ["e-solar-main-south", "e-solar-second"], "kilowatts": 6.6, "panels": 15, "pitch_deg": 40, "plane": "south", "roof": "e-roof-main", "roof_name": "Roof of the main house", "without_yearly": 5, "yearly": 4180},
-    {"faces": "faces east", "fields": ["e-solar-wing-east"], "kilowatts": 2.64, "lost": 0.06, "panels": 6, "pitch_deg": 47.2, "plane": "east", "roof": "e-roof-wing", "roof_name": "Roof of the side wing", "yearly": 2160},
-    {"faces": "flat roof", "fields": ["e-solar-garage"], "kilowatts": 1.76, "lost": 0.14, "panels": 4, "pitch_deg": 0, "plane": "top", "roof": "e-roof-garage", "roof_name": "Roof of the garage", "without_yearly": 4},
-    {"faces": "faces west", "fields": ["e-solar-gable-west"], "kilowatts": 0.88, "lost": 0.08, "panels": 2, "pitch_deg": 44.7, "plane": "west", "roof": "e-roof-gable", "roof_name": "Roof of the gable", "without_yearly": 2},
-    {"faces": "faces east", "fields": ["e-solar-gable-east"], "kilowatts": 0.88, "lost": 0.1, "panels": 2, "pitch_deg": 44.7, "plane": "east", "roof": "e-roof-gable", "roof_name": "Roof of the gable", "without_yearly": 2},
-    {"faces": "faces east", "fields": ["e-solar-dormer"], "kilowatts": 0.88, "lost": 0.12, "panels": 2, "pitch_deg": 28.9, "plane": "front", "roof": "e-dormer", "roof_name": "Dormer", "without_yearly": 2},
-    {"faces": "faces north", "fields": ["e-solar-main-north"], "lost": 0.02, "panels": 4, "pitch_deg": 40, "plane": "north", "roof": "e-roof-main", "roof_name": "Roof of the main house", "without_power": 4, "without_yearly": 4}
+    {"faces": "faces south", "fields": ["e-solar-main-south", "e-solar-second"], "kilowatts": 6.6, "name": "Roof of the main house, faces south", "panels": 15, "pitch_deg": 40, "plane": "south", "roof": "e-roof-main", "roof_name": "Roof of the main house", "without_yearly": 5, "yearly": 4180},
+    {"faces": "faces east", "fields": ["e-solar-wing-east"], "kilowatts": 2.64, "lost": 0.06, "name": "Roof of the side wing, faces east", "panels": 6, "pitch_deg": 47.2, "plane": "east", "roof": "e-roof-wing", "roof_name": "Roof of the side wing", "yearly": 2160},
+    {"faces": "flat roof", "fields": ["e-solar-garage"], "kilowatts": 1.76, "lost": 0.14, "name": "Roof of the garage, flat roof", "panels": 4, "pitch_deg": 0, "plane": "top", "roof": "e-roof-garage", "roof_name": "Roof of the garage", "without_yearly": 4},
+    {"faces": "faces west", "fields": ["e-solar-gable-west"], "kilowatts": 0.88, "lost": 0.08, "name": "Roof of the gable, faces west", "panels": 2, "pitch_deg": 44.7, "plane": "west", "roof": "e-roof-gable", "roof_name": "Roof of the gable", "without_yearly": 2},
+    {"faces": "faces east", "fields": ["e-solar-gable-east"], "kilowatts": 0.88, "lost": 0.1, "name": "Roof of the gable, faces east", "panels": 2, "pitch_deg": 44.7, "plane": "east", "roof": "e-roof-gable", "roof_name": "Roof of the gable", "without_yearly": 2},
+    {"faces": "faces east", "fields": ["e-solar-dormer"], "kilowatts": 0.88, "lost": 0.12, "name": "Dormer, faces east", "panels": 2, "pitch_deg": 28.9, "plane": "front", "roof": "e-dormer", "roof_name": "Dormer", "without_yearly": 2},
+    {"faces": "faces north", "fields": ["e-solar-main-north"], "lost": 0.02, "name": "Roof of the main house, faces north", "panels": 4, "pitch_deg": 40, "plane": "north", "roof": "e-roof-main", "roof_name": "Roof of the main house", "without_power": 4, "without_yearly": 4}
    ],
    "without_power": 4,
    "without_yearly": 19,
@@ -2086,21 +2150,1162 @@
   },
   "name": "north not known",
   "sun": null,
+  "text": {
+   "de": [
+    {"lost": "", "name": "Dach Haupthaus, geneigte Seite (1)", "power": "6,6 kWp", "share": "36 %"},
+    {"lost": "", "name": "Dach Seitenflügel, geneigte Seite (3)", "power": "3,1 kWp", "share": "17 %"},
+    {"lost": "", "name": "Dach Seitenflügel, geneigte Seite (5)", "power": "2,6 kWp", "share": "14 %"},
+    {"lost": "", "name": "Dach Haupthaus, geneigte Seite (2)", "power": "1,8 kWp", "share": "10 %"},
+    {"lost": "", "name": "Dach Garage, Flachdach", "power": "1,8 kWp", "share": "10 %"},
+    {"lost": "", "name": "Dach Zwerchgiebel, geneigte Seite (6)", "power": "0,9 kWp", "share": "5 %"},
+    {"lost": "", "name": "Dach Zwerchgiebel, geneigte Seite (7)", "power": "0,9 kWp", "share": "5 %"},
+    {"lost": "", "name": "Gaube, geneigte Seite", "power": "0,9 kWp", "share": "5 %"}
+   ],
+   "en": [
+    {"lost": "", "name": "Roof of the main house, sloping side (1)", "power": "6.6 kWp", "share": "36 %"},
+    {"lost": "", "name": "Roof of the side wing, sloping side (3)", "power": "3.1 kWp", "share": "17 %"},
+    {"lost": "", "name": "Roof of the side wing, sloping side (5)", "power": "2.6 kWp", "share": "14 %"},
+    {"lost": "", "name": "Roof of the main house, sloping side (2)", "power": "1.8 kWp", "share": "10 %"},
+    {"lost": "", "name": "Roof of the garage, flat roof", "power": "1.8 kWp", "share": "10 %"},
+    {"lost": "", "name": "Roof of the gable, sloping side (6)", "power": "0.9 kWp", "share": "5 %"},
+    {"lost": "", "name": "Roof of the gable, sloping side (7)", "power": "0.9 kWp", "share": "5 %"},
+    {"lost": "", "name": "Dormer, sloping side", "power": "0.9 kWp", "share": "5 %"}
+   ]
+  },
   "want": {
    "kilowatts": 18.48,
    "panels": 42,
    "sides": [
-    {"faces": "", "fields": ["e-solar-main-south"], "kilowatts": 6.6, "panels": 15, "pitch_deg": 40, "plane": "south", "roof": "e-roof-main", "roof_name": "Roof of the main house", "share": 0.357, "yearly": 6270},
-    {"faces": "", "fields": ["e-solar-wing-west"], "kilowatts": 3.08, "panels": 7, "pitch_deg": 47.2, "plane": "west", "roof": "e-roof-wing", "roof_name": "Roof of the side wing", "share": 0.167, "yearly": 2530},
-    {"faces": "", "fields": ["e-solar-wing-east"], "kilowatts": 2.64, "panels": 6, "pitch_deg": 47.2, "plane": "east", "roof": "e-roof-wing", "roof_name": "Roof of the side wing", "share": 0.143, "yearly": 2160},
-    {"faces": "", "fields": ["e-solar-main-north"], "kilowatts": 1.76, "panels": 4, "pitch_deg": 40, "plane": "north", "roof": "e-roof-main", "roof_name": "Roof of the main house", "share": 0.095, "without_yearly": 4},
-    {"faces": "flat roof", "fields": ["e-solar-garage"], "kilowatts": 1.76, "panels": 4, "pitch_deg": 0, "plane": "top", "roof": "e-roof-garage", "roof_name": "Roof of the garage", "share": 0.095, "without_yearly": 4},
-    {"faces": "", "fields": ["e-solar-gable-west"], "kilowatts": 0.88, "panels": 2, "pitch_deg": 44.7, "plane": "west", "roof": "e-roof-gable", "roof_name": "Roof of the gable", "share": 0.048, "without_yearly": 2},
-    {"faces": "", "fields": ["e-solar-gable-east"], "kilowatts": 0.88, "panels": 2, "pitch_deg": 44.7, "plane": "east", "roof": "e-roof-gable", "roof_name": "Roof of the gable", "share": 0.048, "without_yearly": 2},
-    {"faces": "", "fields": ["e-solar-dormer"], "kilowatts": 0.88, "panels": 2, "pitch_deg": 28.9, "plane": "front", "roof": "e-dormer", "roof_name": "Dormer", "share": 0.048, "without_yearly": 2}
+    {"faces": "", "fields": ["e-solar-main-south"], "kilowatts": 6.6, "name": "Roof of the main house, sloping side (1)", "panels": 15, "pitch_deg": 40, "plane": "south", "roof": "e-roof-main", "roof_name": "Roof of the main house", "share": 0.357, "yearly": 6270},
+    {"faces": "", "fields": ["e-solar-wing-west"], "kilowatts": 3.08, "name": "Roof of the side wing, sloping side (3)", "panels": 7, "pitch_deg": 47.2, "plane": "west", "roof": "e-roof-wing", "roof_name": "Roof of the side wing", "share": 0.167, "yearly": 2530},
+    {"faces": "", "fields": ["e-solar-wing-east"], "kilowatts": 2.64, "name": "Roof of the side wing, sloping side (5)", "panels": 6, "pitch_deg": 47.2, "plane": "east", "roof": "e-roof-wing", "roof_name": "Roof of the side wing", "share": 0.143, "yearly": 2160},
+    {"faces": "", "fields": ["e-solar-main-north"], "kilowatts": 1.76, "name": "Roof of the main house, sloping side (2)", "panels": 4, "pitch_deg": 40, "plane": "north", "roof": "e-roof-main", "roof_name": "Roof of the main house", "share": 0.095, "without_yearly": 4},
+    {"faces": "flat roof", "fields": ["e-solar-garage"], "kilowatts": 1.76, "name": "Roof of the garage, flat roof", "panels": 4, "pitch_deg": 0, "plane": "top", "roof": "e-roof-garage", "roof_name": "Roof of the garage", "share": 0.095, "without_yearly": 4},
+    {"faces": "", "fields": ["e-solar-gable-west"], "kilowatts": 0.88, "name": "Roof of the gable, sloping side (6)", "panels": 2, "pitch_deg": 44.7, "plane": "west", "roof": "e-roof-gable", "roof_name": "Roof of the gable", "share": 0.048, "without_yearly": 2},
+    {"faces": "", "fields": ["e-solar-gable-east"], "kilowatts": 0.88, "name": "Roof of the gable, sloping side (7)", "panels": 2, "pitch_deg": 44.7, "plane": "east", "roof": "e-roof-gable", "roof_name": "Roof of the gable", "share": 0.048, "without_yearly": 2},
+    {"faces": "", "fields": ["e-solar-dormer"], "kilowatts": 0.88, "name": "Dormer, sloping side", "panels": 2, "pitch_deg": 28.9, "plane": "front", "roof": "e-dormer", "roof_name": "Dormer", "share": 0.048, "without_yearly": 2}
    ],
    "without_yearly": 14,
    "yearly": 10960
+  }
+ },
+ {
+  "geometry": {
+   "north_deg": 90,
+   "roofs": [
+    {
+     "determined": true,
+     "id": "e-roof-main",
+     "name": "Roof of the main house",
+     "names": {"de": "Dach Haupthaus"},
+     "planes": [
+      {
+       "area": 85.18,
+       "azimuth_deg": 270,
+       "build_up": "b-main",
+       "eaves": [{"assumed": true, "cut": "plumb", "depth": 0, "side": 0}],
+       "id": "south",
+       "layers": [
+        {"function": "boards", "id": "boards", "material": "spruce", "remainder": false, "source": "survey", "thickness": {"determined": true, "provenance": "survey", "sigma": 2, "value": 20}},
+        {"between": "air", "function": "battens", "id": "inner_battens", "material": "spruce", "remainder": false, "source": "survey", "spacing": {"determined": true, "provenance": "survey", "sigma": 10, "value": 500}, "thickness": {"determined": true, "provenance": "survey", "sigma": 2, "value": 24}, "width": {"determined": true, "provenance": "survey", "sigma": 2, "value": 48}},
+        {"function": "membrane", "id": "vapour_control", "material": "vapour control layer", "remainder": false, "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}},
+        {"between": "wood fibre", "function": "rafters", "id": "rafters", "material": "spruce", "remainder": false, "source": "survey", "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}, "thickness": {"determined": true, "provenance": "survey", "sigma": 2, "value": 180}, "width": {"determined": true, "provenance": "survey", "sigma": 2, "value": 80}},
+        {"function": "membrane", "id": "underlay", "material": "roofing underlay", "remainder": false, "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}},
+        {"between": "air", "function": "counter_battens", "id": "counter_battens", "material": "spruce", "remainder": false, "source": "survey", "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}, "thickness": {"determined": true, "provenance": "survey", "sigma": 2, "value": 30}, "width": {"determined": true, "provenance": "survey", "sigma": 2, "value": 50}},
+        {"between": "air", "function": "battens", "id": "battens", "material": "spruce", "remainder": false, "source": "survey", "spacing": {"determined": true, "provenance": "survey", "sigma": 5, "value": 340}, "thickness": {"determined": true, "provenance": "survey", "sigma": 2, "value": 30}, "width": {"determined": true, "provenance": "survey", "sigma": 2, "value": 50}},
+        {"function": "covering", "id": "tiles", "material": "clay tiles", "remainder": false, "source": "statement", "thickness": {"determined": true, "provenance": "assumed", "sigma": 10, "value": 40}}
+       ],
+       "material": "clay tiles",
+       "pitch_deg": 40,
+       "ring": [[-500, -500, 2800], [12250, -500, 2800], [15750, 4000, 6575.9], [-500, 4000, 6575.9]],
+       "thickness": {"determined": true, "provenance": "assumed", "sigma": 11, "value": 324},
+       "underside": [[-500, -500, 2377.1], [12250, -500, 2377.1], [15750, 4000, 6153], [-500, 4000, 6153]]
+      },
+      {
+       "area": 85.18,
+       "azimuth_deg": 90,
+       "build_up": "b-main",
+       "eaves": [{"assumed": true, "cut": "square", "depth": 0, "side": 2, "stops": true}],
+       "id": "north",
+       "layers": [
+        {"function": "boards", "id": "boards", "material": "spruce", "remainder": false, "source": "survey", "thickness": {"determined": true, "provenance": "survey", "sigma": 2, "value": 20}},
+        {"between": "air", "function": "battens", "id": "inner_battens", "material": "spruce", "remainder": false, "source": "survey", "spacing": {"determined": true, "provenance": "survey", "sigma": 10, "value": 500}, "thickness": {"determined": true, "provenance": "survey", "sigma": 2, "value": 24}, "width": {"determined": true, "provenance": "survey", "sigma": 2, "value": 48}},
+        {"function": "membrane", "id": "vapour_control", "material": "vapour control layer", "remainder": false, "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}},
+        {"between": "wood fibre", "function": "rafters", "id": "rafters", "material": "spruce", "remainder": false, "source": "survey", "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}, "thickness": {"determined": true, "provenance": "survey", "sigma": 2, "value": 180}, "width": {"determined": true, "provenance": "survey", "sigma": 2, "value": 80}},
+        {"function": "membrane", "id": "underlay", "material": "roofing underlay", "remainder": false, "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}},
+        {"between": "air", "function": "counter_battens", "id": "counter_battens", "material": "spruce", "remainder": false, "source": "survey", "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}, "thickness": {"determined": true, "provenance": "survey", "sigma": 2, "value": 30}, "width": {"determined": true, "provenance": "survey", "sigma": 2, "value": 50}},
+        {"between": "air", "function": "battens", "id": "battens", "material": "spruce", "remainder": false, "source": "survey", "spacing": {"determined": true, "provenance": "survey", "sigma": 5, "value": 340}, "thickness": {"determined": true, "provenance": "survey", "sigma": 2, "value": 30}, "width": {"determined": true, "provenance": "survey", "sigma": 2, "value": 50}},
+        {"function": "covering", "id": "tiles", "material": "clay tiles", "remainder": false, "source": "statement", "thickness": {"determined": true, "provenance": "assumed", "sigma": 10, "value": 40}}
+       ],
+       "material": "clay tiles",
+       "pitch_deg": 40,
+       "ring": [[-500, 4000, 6575.9], [15750, 4000, 6575.9], [12250, 8500, 2800], [-500, 8500, 2800]],
+       "thickness": {"determined": true, "provenance": "assumed", "sigma": 11, "value": 324},
+       "underside": [[-500, 4000, 6153], [15750, 4000, 6153], [12250, 8500, 2377.1], [-500, 8500, 2377.1]]
+      }
+     ],
+     "props": {},
+     "provenance": "plan",
+     "state": "existing",
+     "type": "core:roof"
+    },
+    {
+     "determined": true,
+     "id": "e-roof-wing",
+     "name": "Roof of the side wing",
+     "names": {"de": "Dach Seitenflügel"},
+     "planes": [
+      {
+       "area": 29.6,
+       "azimuth_deg": 180,
+       "build_up": "b-wing",
+       "eaves": [{"assumed": true, "cut": "plumb", "depth": 0, "side": 3}],
+       "id": "west",
+       "layers": [
+        {"function": "rafters", "id": "rafters", "material": "spruce", "remainder": false, "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}, "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}, "width": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}},
+        {
+         "between": "air",
+         "function": "counter_battens",
+         "id": "counter_battens",
+         "material": "spruce",
+         "remainder": false,
+         "source": "assumption",
+         "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null},
+         "thickness": {"determined": true, "provenance": "assumed", "sigma": 10, "value": 30},
+         "width": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}
+        },
+        {"between": "air", "function": "battens", "id": "battens", "material": "spruce", "remainder": false, "source": "assumption", "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}, "thickness": {"determined": true, "provenance": "assumed", "sigma": 10, "value": 30}, "width": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}},
+        {"function": "covering", "id": "tiles", "material": "clay tiles", "remainder": false, "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}}
+       ],
+       "material": "clay tiles",
+       "pitch_deg": 47.2,
+       "ring": [[12250, -4000, 2800], [15750, -4000, 6575.9], [15750, 4000, 6575.9], [12250, -500, 2800]],
+       "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": 200},
+       "underside": [[12250, -4000, 2505.8], [15750, -4000, 6281.7], [15750, 4000, 6281.7], [12250, -500, 2505.8]]
+      },
+      {
+       "area": 14.16,
+       "azimuth_deg": 180,
+       "build_up": "b-wing",
+       "eaves": [{"assumed": true, "cut": "square", "depth": 0, "side": 3, "stops": true}],
+       "id": "west-behind",
+       "layers": [
+        {"function": "rafters", "id": "rafters", "material": "spruce", "remainder": false, "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}, "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}, "width": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}},
+        {
+         "between": "air",
+         "function": "counter_battens",
+         "id": "counter_battens",
+         "material": "spruce",
+         "remainder": false,
+         "source": "assumption",
+         "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null},
+         "thickness": {"determined": true, "provenance": "assumed", "sigma": 10, "value": 30},
+         "width": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}
+        },
+        {"between": "air", "function": "battens", "id": "battens", "material": "spruce", "remainder": false, "source": "assumption", "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}, "thickness": {"determined": true, "provenance": "assumed", "sigma": 10, "value": 30}, "width": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}},
+        {"function": "covering", "id": "tiles", "material": "clay tiles", "remainder": false, "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}}
+       ],
+       "material": "clay tiles",
+       "pitch_deg": 47.2,
+       "ring": [[12250, 8500, 2800], [15750, 4000, 6575.9], [15750, 9000, 6575.9], [12250, 9000, 2800]],
+       "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": 200},
+       "underside": [[12250, 8500, 2505.8], [15750, 4000, 6281.7], [15750, 9000, 6281.7], [12250, 9000, 2505.8]]
+      },
+      {
+       "area": 66.93,
+       "azimuth_deg": 0,
+       "build_up": "b-wing",
+       "eaves": [{"assumed": true, "cut": "square", "depth": 0, "side": 1, "stops": true}],
+       "id": "east",
+       "layers": [
+        {"function": "rafters", "id": "rafters", "material": "spruce", "remainder": false, "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}, "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}, "width": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}},
+        {
+         "between": "air",
+         "function": "counter_battens",
+         "id": "counter_battens",
+         "material": "spruce",
+         "remainder": false,
+         "source": "assumption",
+         "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null},
+         "thickness": {"determined": true, "provenance": "assumed", "sigma": 10, "value": 30},
+         "width": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}
+        },
+        {"between": "air", "function": "battens", "id": "battens", "material": "spruce", "remainder": false, "source": "assumption", "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}, "thickness": {"determined": true, "provenance": "assumed", "sigma": 10, "value": 30}, "width": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}},
+        {"function": "covering", "id": "tiles", "material": "clay tiles", "remainder": false, "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}}
+       ],
+       "material": "clay tiles",
+       "pitch_deg": 47.2,
+       "ring": [[15750, -4000, 6575.9], [19250, -4000, 2800], [19250, 9000, 2800], [15750, 9000, 6575.9], [15750, 4000, 6575.9]],
+       "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": 200},
+       "underside": [[15750, -4000, 6281.7], [19250, -4000, 2505.8], [19250, 9000, 2505.8], [15750, 9000, 6281.7], [15750, 4000, 6281.7]]
+      }
+     ],
+     "props": {},
+     "provenance": "plan",
+     "state": "existing",
+     "type": "core:roof"
+    },
+    {
+     "cheeks": [
+      {"bottom": [[4900, 84.8, 2867.8], [5000, 0, 2796.6], [5000, 3545.6, 5771.7], [4900, 3545.6, 5771.7]], "role": "body", "top": [[4900, 84.8, 6095.7], [5000, 0, 6194.6], [5000, 3545.6, 6194.6], [4900, 3545.6, 6095.7]]},
+      {"bottom": [[2800, 0, 2796.6], [2900, 0, 2796.6], [2900, 952.4, 3595.8], [2800, 952.4, 3595.8]], "role": "body", "top": [[2800, 0, 4018.7], [2900, 0, 4117.6], [2900, 952.4, 4117.6], [2800, 952.4, 4018.7]]},
+      {"bottom": [[7100, 0, 2796.6], [7200, 0, 2796.6], [7200, 952.4, 3595.8], [7100, 952.4, 3595.8]], "role": "body", "top": [[7100, 0, 4117.6], [7200, 0, 4018.7], [7200, 952.4, 4018.7], [7100, 952.4, 4117.6]]},
+      {"bottom": [[5000, 0, 2796.6], [5100, 84.8, 2867.8], [5100, 3545.6, 5771.7], [5000, 3545.6, 5771.7]], "role": "body", "top": [[5000, 0, 6194.6], [5100, 84.8, 6095.7], [5100, 3545.6, 6095.7], [5000, 3545.6, 6194.6]]}
+     ],
+     "determined": true,
+     "id": "e-roof-gable",
+     "name": "Roof of the gable",
+     "names": {"de": "Dach Zwerchgiebel"},
+     "planes": [
+      {
+       "area": 10.47,
+       "azimuth_deg": 180,
+       "eaves": [{"assumed": true, "cut": "plumb", "depth": 0, "side": 3}],
+       "id": "west",
+       "material": "clay tiles",
+       "pitch_deg": 44.7,
+       "ring": [[2800, -800, 4300], [5000, -800, 6475.9], [5000, 3880.8, 6475.9], [2800, 1287.6, 4300]],
+       "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": 200},
+       "underside": [[2800, -800, 4018.7], [5000, -800, 6194.6], [5000, 3880.8, 6194.6], [2800, 1287.6, 4018.7]]
+      },
+      {
+       "area": 10.47,
+       "azimuth_deg": 0,
+       "eaves": [{"assumed": true, "cut": "plumb", "depth": 0, "side": 1}],
+       "id": "east",
+       "material": "clay tiles",
+       "pitch_deg": 44.7,
+       "ring": [[5000, -800, 6475.9], [7200, -800, 4300], [7200, 1287.6, 4300], [5000, 3880.8, 6475.9]],
+       "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": 200},
+       "underside": [[5000, -800, 6194.6], [7200, -800, 4018.7], [7200, 1287.6, 4018.7], [5000, 3880.8, 6194.6]]
+      }
+     ],
+     "props": {},
+     "provenance": "plan",
+     "state": "existing",
+     "type": "core:roof"
+    },
+    {
+     "cheeks": [
+      {"bottom": [[17412.6, 0, 4488], [18700, 0, 3099.2], [18700, 100, 3099.2], [17412.6, 100, 4488]], "role": "body", "top": [[17412.6, 0, 4782.3], [18700, 0, 4071.6], [18700, 100, 4071.6], [17412.6, 100, 4782.3]]},
+      {"bottom": [[18600, 0, 3207], [18700, 0, 3099.2], [18700, 4200, 3099.2], [18600, 4200, 3207]], "role": "body", "top": [[18600, 0, 4126.8], [18700, 0, 4071.6], [18700, 4200, 4071.6], [18600, 4200, 4126.8]]},
+      {"bottom": [[17412.6, 4100, 4488], [18700, 4100, 3099.2], [18700, 4200, 3099.2], [17412.6, 4200, 4488]], "role": "body", "top": [[17412.6, 4100, 4782.3], [18700, 4100, 4071.6], [18700, 4200, 4071.6], [17412.6, 4200, 4782.3]]}
+     ],
+     "determined": true,
+     "id": "e-dormer",
+     "name": "Dormer",
+     "names": {"de": "Gaube"},
+     "planes": [
+      {
+       "area": 8.26,
+       "azimuth_deg": 0,
+       "eaves": [{"assumed": true, "cut": "square", "depth": 0, "side": 1, "stops": true}],
+       "id": "front",
+       "material": "clay tiles",
+       "pitch_deg": 28.9,
+       "ring": [[16979, 0, 5250], [18700, 0, 4300], [18700, 4200, 4300], [16979, 4200, 5250]],
+       "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": 200},
+       "underside": [[16979, 0, 5021.6], [18700, 0, 4071.6], [18700, 4200, 4071.6], [16979, 4200, 5021.6]]
+      }
+     ],
+     "props": {},
+     "provenance": "plan",
+     "state": "existing",
+     "type": "core:roof"
+    },
+    {
+     "determined": true,
+     "id": "e-roof-garage",
+     "name": "Roof of the garage",
+     "names": {"de": "Dach Garage"},
+     "planes": [{"area": 38.4, "azimuth_deg": null, "id": "top", "material": "bitumen", "pitch_deg": 0, "ring": [[-7000, 0, 2700], [-600, 0, 2700], [-600, 6000, 2700], [-7000, 6000, 2700]], "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": 200}, "underside": [[-7000, 0, 2500], [-600, 0, 2500], [-600, 6000, 2500], [-7000, 6000, 2500]]}],
+     "props": {},
+     "provenance": "plan",
+     "state": "existing",
+     "type": "core:roof"
+    }
+   ],
+   "solar": [
+    {
+     "azimuth_deg": 270,
+     "clearance": 200,
+     "determined": true,
+     "edge": 300,
+     "gap": 20,
+     "id": "e-solar-main-south",
+     "kept_free": [{"id": "w-gable", "ring": [[2800, -300, 2967.8], [5000, -300, 2967.8], [7200, -300, 2967.8], [7200, 0, 3219.5], [5000, 0, 3219.5], [2800, 0, 3219.5]]}, {"id": "e-roof-gable", "ring": [[2800, -500, 2800], [5000, -500, 2800], [7200, -500, 2800], [7200, 1287.6, 4299.9], [5000, 3880.8, 6475.9], [2800, 1287.6, 4299.9]]}],
+     "name": null,
+     "panels": [
+      {"column": 1, "row": 1, "solid": {"bottom": [[-200, 1055.3, 4209.5], [934, 1055.3, 4209.5], [934, 2405.1, 5342.1], [-200, 2405.1, 5342.1]], "role": "body", "top": [[-200, 1055.3, 4261.7], [934, 1055.3, 4261.7], [934, 2405.1, 5394.3], [-200, 2405.1, 5394.3]]}},
+      {"column": 2, "row": 1, "solid": {"bottom": [[954, 1055.3, 4209.5], [2088, 1055.3, 4209.5], [2088, 2405.1, 5342.1], [954, 2405.1, 5342.1]], "role": "body", "top": [[954, 1055.3, 4261.7], [2088, 1055.3, 4261.7], [2088, 2405.1, 5394.3], [954, 2405.1, 5394.3]]}},
+      {"column": 8, "row": 1, "solid": {"bottom": [[7878, 1055.3, 4209.5], [9012, 1055.3, 4209.5], [9012, 2405.1, 5342.1], [7878, 2405.1, 5342.1]], "role": "body", "top": [[7878, 1055.3, 4261.7], [9012, 1055.3, 4261.7], [9012, 2405.1, 5394.3], [7878, 2405.1, 5394.3]]}},
+      {"column": 9, "row": 1, "solid": {"bottom": [[9032, 1055.3, 4209.5], [10166, 1055.3, 4209.5], [10166, 2405.1, 5342.1], [9032, 2405.1, 5342.1]], "role": "body", "top": [[9032, 1055.3, 4261.7], [10166, 1055.3, 4261.7], [10166, 2405.1, 5394.3], [9032, 2405.1, 5394.3]]}},
+      {"column": 10, "row": 1, "solid": {"bottom": [[10186, 1055.3, 4209.5], [11320, 1055.3, 4209.5], [11320, 2405.1, 5342.1], [10186, 2405.1, 5342.1]], "role": "body", "top": [[10186, 1055.3, 4261.7], [11320, 1055.3, 4261.7], [11320, 2405.1, 5394.3], [10186, 2405.1, 5394.3]]}},
+      {"column": 11, "row": 1, "solid": {"bottom": [[11340, 1055.3, 4209.5], [12474, 1055.3, 4209.5], [12474, 2405.1, 5342.1], [11340, 2405.1, 5342.1]], "role": "body", "top": [[11340, 1055.3, 4261.7], [12474, 1055.3, 4261.7], [12474, 2405.1, 5394.3], [11340, 2405.1, 5394.3]]}},
+      {"column": 1, "row": 2, "solid": {"bottom": [[-200, 2420.4, 5354.9], [934, 2420.4, 5354.9], [934, 3770.2, 6487.5], [-200, 3770.2, 6487.5]], "role": "body", "top": [[-200, 2420.4, 5407.1], [934, 2420.4, 5407.1], [934, 3770.2, 6539.7], [-200, 3770.2, 6539.7]]}},
+      {"column": 2, "row": 2, "solid": {"bottom": [[954, 2420.4, 5354.9], [2088, 2420.4, 5354.9], [2088, 3770.2, 6487.5], [954, 3770.2, 6487.5]], "role": "body", "top": [[954, 2420.4, 5407.1], [2088, 2420.4, 5407.1], [2088, 3770.2, 6539.7], [954, 3770.2, 6539.7]]}},
+      {"column": 3, "row": 2, "solid": {"bottom": [[2108, 2420.4, 5354.9], [3242, 2420.4, 5354.9], [3242, 3770.2, 6487.5], [2108, 3770.2, 6487.5]], "role": "body", "top": [[2108, 2420.4, 5407.1], [3242, 2420.4, 5407.1], [3242, 3770.2, 6539.7], [2108, 3770.2, 6539.7]]}},
+      {"column": 7, "row": 2, "solid": {"bottom": [[6724, 2420.4, 5354.9], [7858, 2420.4, 5354.9], [7858, 3770.2, 6487.5], [6724, 3770.2, 6487.5]], "role": "body", "top": [[6724, 2420.4, 5407.1], [7858, 2420.4, 5407.1], [7858, 3770.2, 6539.7], [6724, 3770.2, 6539.7]]}},
+      {"column": 8, "row": 2, "solid": {"bottom": [[7878, 2420.4, 5354.9], [9012, 2420.4, 5354.9], [9012, 3770.2, 6487.5], [7878, 3770.2, 6487.5]], "role": "body", "top": [[7878, 2420.4, 5407.1], [9012, 2420.4, 5407.1], [9012, 3770.2, 6539.7], [7878, 3770.2, 6539.7]]}},
+      {"column": 9, "row": 2, "solid": {"bottom": [[9032, 2420.4, 5354.9], [10166, 2420.4, 5354.9], [10166, 3770.2, 6487.5], [9032, 3770.2, 6487.5]], "role": "body", "top": [[9032, 2420.4, 5407.1], [10166, 2420.4, 5407.1], [10166, 3770.2, 6539.7], [9032, 3770.2, 6539.7]]}},
+      {"column": 10, "row": 2, "solid": {"bottom": [[10186, 2420.4, 5354.9], [11320, 2420.4, 5354.9], [11320, 3770.2, 6487.5], [10186, 3770.2, 6487.5]], "role": "body", "top": [[10186, 2420.4, 5407.1], [11320, 2420.4, 5407.1], [11320, 3770.2, 6539.7], [10186, 3770.2, 6539.7]]}},
+      {"column": 11, "row": 2, "solid": {"bottom": [[11340, 2420.4, 5354.9], [12474, 2420.4, 5354.9], [12474, 3770.2, 6487.5], [11340, 3770.2, 6487.5]], "role": "body", "top": [[11340, 2420.4, 5407.1], [12474, 2420.4, 5407.1], [12474, 3770.2, 6539.7], [11340, 3770.2, 6539.7]]}},
+      {"column": 12, "row": 2, "solid": {"bottom": [[12494, 2420.4, 5354.9], [13628, 2420.4, 5354.9], [13628, 3770.2, 6487.5], [12494, 3770.2, 6487.5]], "role": "body", "top": [[12494, 2420.4, 5407.1], [13628, 2420.4, 5407.1], [13628, 3770.2, 6539.7], [12494, 3770.2, 6539.7]]}}
+     ],
+     "pitch_deg": 40,
+     "plane": "south",
+     "power": 406.6666666666667,
+     "props": {},
+     "provenance": "plan",
+     "roof": "e-roof-main",
+     "size": [1134, 1762],
+     "state": "planned",
+     "type": "core:solar_panels",
+     "without": [],
+     "yield": 950
+    },
+    {
+     "azimuth_deg": 90,
+     "clearance": 200,
+     "determined": true,
+     "edge": 300,
+     "gap": 20,
+     "id": "e-solar-main-north",
+     "kept_free": [],
+     "name": null,
+     "panels": [
+      {"column": 1, "row": 2, "solid": {"bottom": [[13628, 6242.4, 4798.8], [12494, 6242.4, 4798.8], [12494, 4892.6, 5931.4], [13628, 4892.6, 5931.4]], "role": "body", "top": [[13628, 6242.4, 4851], [12494, 6242.4, 4851], [12494, 4892.6, 5983.6], [13628, 4892.6, 5983.6]]}},
+      {"column": 2, "row": 2, "solid": {"bottom": [[12474, 6242.4, 4798.8], [11340, 6242.4, 4798.8], [11340, 4892.6, 5931.4], [12474, 4892.6, 5931.4]], "role": "body", "top": [[12474, 6242.4, 4851], [11340, 6242.4, 4851], [11340, 4892.6, 5983.6], [12474, 4892.6, 5983.6]]}},
+      {"column": 3, "row": 2, "solid": {"bottom": [[11320, 6242.4, 4798.8], [10186, 6242.4, 4798.8], [10186, 4892.6, 5931.4], [11320, 4892.6, 5931.4]], "role": "body", "top": [[11320, 6242.4, 4851], [10186, 6242.4, 4851], [10186, 4892.6, 5983.6], [11320, 4892.6, 5983.6]]}},
+      {"column": 4, "row": 2, "solid": {"bottom": [[10166, 6242.4, 4798.8], [9032, 6242.4, 4798.8], [9032, 4892.6, 5931.4], [10166, 4892.6, 5931.4]], "role": "body", "top": [[10166, 6242.4, 4851], [9032, 6242.4, 4851], [9032, 4892.6, 5983.6], [10166, 4892.6, 5983.6]]}}
+     ],
+     "pitch_deg": 40,
+     "plane": "north",
+     "power": 412.5,
+     "props": {},
+     "provenance": "plan",
+     "roof": "e-roof-main",
+     "size": [1134, 1762],
+     "state": "planned",
+     "type": "core:solar_panels",
+     "without": [
+      {"column": 2, "row": 1, "solid": {"bottom": [[12474, 7607.5, 3653.3], [11340, 7607.5, 3653.3], [11340, 6257.7, 4785.9], [12474, 6257.7, 4785.9]], "role": "body", "top": [[12474, 7607.5, 3705.6], [11340, 7607.5, 3705.6], [11340, 6257.7, 4838.1], [12474, 6257.7, 4838.1]]}},
+      {"column": 3, "row": 1, "solid": {"bottom": [[11320, 7607.5, 3653.3], [10186, 7607.5, 3653.3], [10186, 6257.7, 4785.9], [11320, 6257.7, 4785.9]], "role": "body", "top": [[11320, 7607.5, 3705.6], [10186, 7607.5, 3705.6], [10186, 6257.7, 4838.1], [11320, 6257.7, 4838.1]]}},
+      {"column": 4, "row": 1, "solid": {"bottom": [[10166, 7607.5, 3653.3], [9032, 7607.5, 3653.3], [9032, 6257.7, 4785.9], [10166, 6257.7, 4785.9]], "role": "body", "top": [[10166, 7607.5, 3705.6], [9032, 7607.5, 3705.6], [9032, 6257.7, 4838.1], [10166, 6257.7, 4838.1]]}},
+      {"column": 5, "row": 1, "solid": {"bottom": [[9012, 7607.5, 3653.3], [7878, 7607.5, 3653.3], [7878, 6257.7, 4785.9], [9012, 6257.7, 4785.9]], "role": "body", "top": [[9012, 7607.5, 3705.6], [7878, 7607.5, 3705.6], [7878, 6257.7, 4838.1], [9012, 6257.7, 4838.1]]}},
+      {"column": 6, "row": 1, "solid": {"bottom": [[7858, 7607.5, 3653.3], [6724, 7607.5, 3653.3], [6724, 6257.7, 4785.9], [7858, 6257.7, 4785.9]], "role": "body", "top": [[7858, 7607.5, 3705.6], [6724, 7607.5, 3705.6], [6724, 6257.7, 4838.1], [7858, 6257.7, 4838.1]]}},
+      {"column": 7, "row": 1, "solid": {"bottom": [[6704, 7607.5, 3653.3], [5570, 7607.5, 3653.3], [5570, 6257.7, 4785.9], [6704, 6257.7, 4785.9]], "role": "body", "top": [[6704, 7607.5, 3705.6], [5570, 7607.5, 3705.6], [5570, 6257.7, 4838.1], [6704, 6257.7, 4838.1]]}},
+      {"column": 8, "row": 1, "solid": {"bottom": [[5550, 7607.5, 3653.3], [4416, 7607.5, 3653.3], [4416, 6257.7, 4785.9], [5550, 6257.7, 4785.9]], "role": "body", "top": [[5550, 7607.5, 3705.6], [4416, 7607.5, 3705.6], [4416, 6257.7, 4838.1], [5550, 6257.7, 4838.1]]}},
+      {"column": 9, "row": 1, "solid": {"bottom": [[4396, 7607.5, 3653.3], [3262, 7607.5, 3653.3], [3262, 6257.7, 4785.9], [4396, 6257.7, 4785.9]], "role": "body", "top": [[4396, 7607.5, 3705.6], [3262, 7607.5, 3705.6], [3262, 6257.7, 4838.1], [4396, 6257.7, 4838.1]]}},
+      {"column": 10, "row": 1, "solid": {"bottom": [[3242, 7607.5, 3653.3], [2108, 7607.5, 3653.3], [2108, 6257.7, 4785.9], [3242, 6257.7, 4785.9]], "role": "body", "top": [[3242, 7607.5, 3705.6], [2108, 7607.5, 3705.6], [2108, 6257.7, 4838.1], [3242, 6257.7, 4838.1]]}},
+      {"column": 11, "row": 1, "solid": {"bottom": [[2088, 7607.5, 3653.3], [954, 7607.5, 3653.3], [954, 6257.7, 4785.9], [2088, 6257.7, 4785.9]], "role": "body", "top": [[2088, 7607.5, 3705.6], [954, 7607.5, 3705.6], [954, 6257.7, 4838.1], [2088, 6257.7, 4838.1]]}},
+      {"column": 12, "row": 1, "solid": {"bottom": [[934, 7607.5, 3653.3], [-200, 7607.5, 3653.3], [-200, 6257.7, 4785.9], [934, 6257.7, 4785.9]], "role": "body", "top": [[934, 7607.5, 3705.6], [-200, 7607.5, 3705.6], [-200, 6257.7, 4838.1], [934, 6257.7, 4838.1]]}},
+      {"column": 5, "row": 2, "solid": {"bottom": [[9012, 6242.4, 4798.8], [7878, 6242.4, 4798.8], [7878, 4892.6, 5931.4], [9012, 4892.6, 5931.4]], "role": "body", "top": [[9012, 6242.4, 4851], [7878, 6242.4, 4851], [7878, 4892.6, 5983.6], [9012, 4892.6, 5983.6]]}},
+      {"column": 6, "row": 2, "solid": {"bottom": [[7858, 6242.4, 4798.8], [6724, 6242.4, 4798.8], [6724, 4892.6, 5931.4], [7858, 4892.6, 5931.4]], "role": "body", "top": [[7858, 6242.4, 4851], [6724, 6242.4, 4851], [6724, 4892.6, 5983.6], [7858, 4892.6, 5983.6]]}},
+      {"column": 7, "row": 2, "solid": {"bottom": [[6704, 6242.4, 4798.8], [5570, 6242.4, 4798.8], [5570, 4892.6, 5931.4], [6704, 4892.6, 5931.4]], "role": "body", "top": [[6704, 6242.4, 4851], [5570, 6242.4, 4851], [5570, 4892.6, 5983.6], [6704, 4892.6, 5983.6]]}},
+      {"column": 8, "row": 2, "solid": {"bottom": [[5550, 6242.4, 4798.8], [4416, 6242.4, 4798.8], [4416, 4892.6, 5931.4], [5550, 4892.6, 5931.4]], "role": "body", "top": [[5550, 6242.4, 4851], [4416, 6242.4, 4851], [4416, 4892.6, 5983.6], [5550, 4892.6, 5983.6]]}},
+      {"column": 9, "row": 2, "solid": {"bottom": [[4396, 6242.4, 4798.8], [3262, 6242.4, 4798.8], [3262, 4892.6, 5931.4], [4396, 4892.6, 5931.4]], "role": "body", "top": [[4396, 6242.4, 4851], [3262, 6242.4, 4851], [3262, 4892.6, 5983.6], [4396, 4892.6, 5983.6]]}},
+      {"column": 10, "row": 2, "solid": {"bottom": [[3242, 6242.4, 4798.8], [2108, 6242.4, 4798.8], [2108, 4892.6, 5931.4], [3242, 4892.6, 5931.4]], "role": "body", "top": [[3242, 6242.4, 4851], [2108, 6242.4, 4851], [2108, 4892.6, 5983.6], [3242, 4892.6, 5983.6]]}},
+      {"column": 11, "row": 2, "solid": {"bottom": [[2088, 6242.4, 4798.8], [954, 6242.4, 4798.8], [954, 4892.6, 5931.4], [2088, 4892.6, 5931.4]], "role": "body", "top": [[2088, 6242.4, 4851], [954, 6242.4, 4851], [954, 4892.6, 5983.6], [2088, 4892.6, 5983.6]]}},
+      {"column": 12, "row": 2, "solid": {"bottom": [[934, 6242.4, 4798.8], [-200, 6242.4, 4798.8], [-200, 4892.6, 5931.4], [934, 4892.6, 5931.4]], "role": "body", "top": [[934, 6242.4, 4851], [-200, 6242.4, 4851], [-200, 4892.6, 5983.6], [934, 4892.6, 5983.6]]}}
+     ]
+    },
+    {
+     "azimuth_deg": 180,
+     "clearance": 200,
+     "determined": true,
+     "edge": 300,
+     "gap": 20,
+     "id": "e-solar-wing-west",
+     "kept_free": [],
+     "name": null,
+     "panels": [
+      {"column": 2, "row": 1, "solid": {"bottom": [[12795.4, -258, 3506], [12795.4, -1392, 3506], [13993.2, -1392, 4798.3], [13993.2, -258, 4798.3]], "role": "body", "top": [[12795.4, -258, 3564.9], [12795.4, -1392, 3564.9], [13993.2, -1392, 4857.1], [13993.2, -258, 4857.1]]}},
+      {"column": 3, "row": 1, "solid": {"bottom": [[12795.4, -1412, 3506], [12795.4, -2546, 3506], [13993.2, -2546, 4798.3], [13993.2, -1412, 4798.3]], "role": "body", "top": [[12795.4, -1412, 3564.9], [12795.4, -2546, 3564.9], [13993.2, -2546, 4857.1], [13993.2, -1412, 4857.1]]}},
+      {"column": 4, "row": 1, "solid": {"bottom": [[12795.4, -2566, 3506], [12795.4, -3700, 3506], [13993.2, -3700, 4798.3], [13993.2, -2566, 4798.3]], "role": "body", "top": [[12795.4, -2566, 3564.9], [12795.4, -3700, 3564.9], [13993.2, -3700, 4857.1], [13993.2, -2566, 4857.1]]}},
+      {"column": 1, "row": 2, "solid": {"bottom": [[14006.8, 896, 4812.9], [14006.8, -238, 4812.9], [15204.6, -238, 6105.2], [15204.6, 896, 6105.2]], "role": "body", "top": [[14006.8, 896, 4871.8], [14006.8, -238, 4871.8], [15204.6, -238, 6164], [15204.6, 896, 6164]]}},
+      {"column": 2, "row": 2, "solid": {"bottom": [[14006.8, -258, 4812.9], [14006.8, -1392, 4812.9], [15204.6, -1392, 6105.2], [15204.6, -258, 6105.2]], "role": "body", "top": [[14006.8, -258, 4871.8], [14006.8, -1392, 4871.8], [15204.6, -1392, 6164], [15204.6, -258, 6164]]}},
+      {"column": 3, "row": 2, "solid": {"bottom": [[14006.8, -1412, 4812.9], [14006.8, -2546, 4812.9], [15204.6, -2546, 6105.2], [15204.6, -1412, 6105.2]], "role": "body", "top": [[14006.8, -1412, 4871.8], [14006.8, -2546, 4871.8], [15204.6, -2546, 6164], [15204.6, -1412, 6164]]}},
+      {"column": 4, "row": 2, "solid": {"bottom": [[14006.8, -2566, 4812.9], [14006.8, -3700, 4812.9], [15204.6, -3700, 6105.2], [15204.6, -2566, 6105.2]], "role": "body", "top": [[14006.8, -2566, 4871.8], [14006.8, -3700, 4871.8], [15204.6, -3700, 6164], [15204.6, -2566, 6164]]}}
+     ],
+     "pitch_deg": 47.2,
+     "plane": "west",
+     "power": 621.4285714285714,
+     "props": {},
+     "provenance": "plan",
+     "roof": "e-roof-wing",
+     "size": [1134, 1762],
+     "state": "planned",
+     "type": "core:solar_panels",
+     "without": [],
+     "yield": 820
+    },
+    {
+     "azimuth_deg": 0,
+     "clearance": 200,
+     "determined": true,
+     "edge": 300,
+     "gap": 20,
+     "id": "e-solar-wing-east",
+     "kept_free": [{"id": "e-dormer", "ring": [[16979, 0, 5250], [18700, 0, 3393.3], [18700, 4200, 3393.3], [16979, 4200, 5250]]}],
+     "name": null,
+     "panels": [
+      {"column": 1, "row": 2, "solid": {"bottom": [[17493.2, -3678, 4812.9], [17493.2, -2544, 4812.9], [16295.4, -2544, 6105.2], [16295.4, -3678, 6105.2]], "role": "body", "top": [[17493.2, -3678, 4871.8], [17493.2, -2544, 4871.8], [16295.4, -2544, 6164], [16295.4, -3678, 6164]]}},
+      {"column": 2, "row": 2, "solid": {"bottom": [[17493.2, -2524, 4812.9], [17493.2, -1390, 4812.9], [16295.4, -1390, 6105.2], [16295.4, -2524, 6105.2]], "role": "body", "top": [[17493.2, -2524, 4871.8], [17493.2, -1390, 4871.8], [16295.4, -1390, 6164], [16295.4, -2524, 6164]]}},
+      {"column": 3, "row": 2, "solid": {"bottom": [[17493.2, -1370, 4812.9], [17493.2, -236, 4812.9], [16295.4, -236, 6105.2], [16295.4, -1370, 6105.2]], "role": "body", "top": [[17493.2, -1370, 4871.8], [17493.2, -236, 4871.8], [16295.4, -236, 6164], [16295.4, -1370, 6164]]}},
+      {"column": 8, "row": 2, "solid": {"bottom": [[17493.2, 4400, 4812.9], [17493.2, 5534, 4812.9], [16295.4, 5534, 6105.2], [16295.4, 4400, 6105.2]], "role": "body", "top": [[17493.2, 4400, 4871.8], [17493.2, 5534, 4871.8], [16295.4, 5534, 6164], [16295.4, 4400, 6164]]}},
+      {"column": 9, "row": 2, "solid": {"bottom": [[17493.2, 5554, 4812.9], [17493.2, 6688, 4812.9], [16295.4, 6688, 6105.2], [16295.4, 5554, 6105.2]], "role": "body", "top": [[17493.2, 5554, 4871.8], [17493.2, 6688, 4871.8], [16295.4, 6688, 6164], [16295.4, 5554, 6164]]}},
+      {"column": 10, "row": 2, "solid": {"bottom": [[17493.2, 6708, 4812.9], [17493.2, 7842, 4812.9], [16295.4, 7842, 6105.2], [16295.4, 6708, 6105.2]], "role": "body", "top": [[17493.2, 6708, 4871.8], [17493.2, 7842, 4871.8], [16295.4, 7842, 6164], [16295.4, 6708, 6164]]}}
+     ],
+     "pitch_deg": 47.2,
+     "plane": "east",
+     "power": 608.3333333333334,
+     "props": {},
+     "provenance": "plan",
+     "roof": "e-roof-wing",
+     "size": [1134, 1762],
+     "state": "planned",
+     "type": "core:solar_panels",
+     "without": [
+      {"column": 1, "row": 1, "solid": {"bottom": [[18704.6, -3678, 3506], [18704.6, -2544, 3506], [17506.8, -2544, 4798.3], [17506.8, -3678, 4798.3]], "role": "body", "top": [[18704.6, -3678, 3564.9], [18704.6, -2544, 3564.9], [17506.8, -2544, 4857.1], [17506.8, -3678, 4857.1]]}},
+      {"column": 2, "row": 1, "solid": {"bottom": [[18704.6, -2524, 3506], [18704.6, -1390, 3506], [17506.8, -1390, 4798.3], [17506.8, -2524, 4798.3]], "role": "body", "top": [[18704.6, -2524, 3564.9], [18704.6, -1390, 3564.9], [17506.8, -1390, 4857.1], [17506.8, -2524, 4857.1]]}},
+      {"column": 3, "row": 1, "solid": {"bottom": [[18704.6, -1370, 3506], [18704.6, -236, 3506], [17506.8, -236, 4798.3], [17506.8, -1370, 4798.3]], "role": "body", "top": [[18704.6, -1370, 3564.9], [18704.6, -236, 3564.9], [17506.8, -236, 4857.1], [17506.8, -1370, 4857.1]]}},
+      {"column": 8, "row": 1, "solid": {"bottom": [[18704.6, 4400, 3506], [18704.6, 5534, 3506], [17506.8, 5534, 4798.3], [17506.8, 4400, 4798.3]], "role": "body", "top": [[18704.6, 4400, 3564.9], [18704.6, 5534, 3564.9], [17506.8, 5534, 4857.1], [17506.8, 4400, 4857.1]]}},
+      {"column": 9, "row": 1, "solid": {"bottom": [[18704.6, 5554, 3506], [18704.6, 6688, 3506], [17506.8, 6688, 4798.3], [17506.8, 5554, 4798.3]], "role": "body", "top": [[18704.6, 5554, 3564.9], [18704.6, 6688, 3564.9], [17506.8, 6688, 4857.1], [17506.8, 5554, 4857.1]]}},
+      {"column": 10, "row": 1, "solid": {"bottom": [[18704.6, 6708, 3506], [18704.6, 7842, 3506], [17506.8, 7842, 4798.3], [17506.8, 6708, 4798.3]], "role": "body", "top": [[18704.6, 6708, 3564.9], [18704.6, 7842, 3564.9], [17506.8, 7842, 4857.1], [17506.8, 6708, 4857.1]]}}
+     ],
+     "yield": 820
+    },
+    {
+     "azimuth_deg": 180,
+     "clearance": 200,
+     "determined": true,
+     "edge": 150,
+     "gap": 20,
+     "id": "e-solar-gable-west",
+     "kept_free": [],
+     "name": null,
+     "panels": [
+      {"column": 1, "row": 1, "solid": {"bottom": [[3273.6, 1638, 4880.9], [3273.6, 504, 4880.9], [4526.4, 504, 6120], [4526.4, 1638, 6120]], "role": "body", "top": [[3273.6, 1638, 4937.2], [3273.6, 504, 4937.2], [4526.4, 504, 6176.2], [4526.4, 1638, 6176.2]]}},
+      {"column": 2, "row": 1, "solid": {"bottom": [[3273.6, 484, 4880.9], [3273.6, -650, 4880.9], [4526.4, -650, 6120], [4526.4, 484, 6120]], "role": "body", "top": [[3273.6, 484, 4937.2], [3273.6, -650, 4937.2], [4526.4, -650, 6176.2], [4526.4, 484, 6176.2]]}}
+     ],
+     "pitch_deg": 44.7,
+     "plane": "west",
+     "power": 725,
+     "props": {},
+     "provenance": "plan",
+     "roof": "e-roof-gable",
+     "size": [1134, 1762],
+     "state": "planned",
+     "type": "core:solar_panels",
+     "without": []
+    },
+    {
+     "azimuth_deg": 0,
+     "clearance": 200,
+     "determined": true,
+     "edge": 150,
+     "gap": 20,
+     "id": "e-solar-gable-east",
+     "kept_free": [],
+     "name": null,
+     "panels": [
+      {"column": 1, "row": 1, "solid": {"bottom": [[6726.4, -650, 4880.9], [6726.4, 484, 4880.9], [5473.6, 484, 6120], [5473.6, -650, 6120]], "role": "body", "top": [[6726.4, -650, 4937.2], [6726.4, 484, 4937.2], [5473.6, 484, 6176.2], [5473.6, -650, 6176.2]]}},
+      {"column": 2, "row": 1, "solid": {"bottom": [[6726.4, 504, 4880.9], [6726.4, 1638, 4880.9], [5473.6, 1638, 6120], [5473.6, 504, 6120]], "role": "body", "top": [[6726.4, 504, 4937.2], [6726.4, 1638, 4937.2], [5473.6, 1638, 6176.2], [5473.6, 504, 6176.2]]}}
+     ],
+     "pitch_deg": 44.7,
+     "plane": "east",
+     "power": 1175,
+     "props": {},
+     "provenance": "plan",
+     "roof": "e-roof-gable",
+     "size": [1134, 1762],
+     "state": "planned",
+     "type": "core:solar_panels",
+     "without": []
+    },
+    {
+     "azimuth_deg": 0,
+     "clearance": 200,
+     "determined": true,
+     "edge": 200,
+     "gap": 20,
+     "id": "e-solar-dormer",
+     "kept_free": [],
+     "name": null,
+     "panels": [
+      {"column": 1, "row": 1, "solid": {"bottom": [[18335.9, 328, 4592.4], [18335.9, 2090, 4592.4], [17343.1, 2090, 5140.4], [17343.1, 328, 5140.4]], "role": "body", "top": [[18335.9, 328, 4638], [18335.9, 2090, 4638], [17343.1, 2090, 5186.1], [17343.1, 328, 5186.1]]}},
+      {"column": 2, "row": 1, "solid": {"bottom": [[18335.9, 2110, 4592.4], [18335.9, 3872, 4592.4], [17343.1, 3872, 5140.4], [17343.1, 2110, 5140.4]], "role": "body", "top": [[18335.9, 2110, 4638], [18335.9, 3872, 4638], [17343.1, 3872, 5186.1], [17343.1, 2110, 5186.1]]}}
+     ],
+     "pitch_deg": 28.9,
+     "plane": "front",
+     "power": 175,
+     "props": {},
+     "provenance": "plan",
+     "roof": "e-dormer",
+     "size": [1762, 1134],
+     "state": "planned",
+     "type": "core:solar_panels",
+     "without": []
+    },
+    {
+     "azimuth_deg": null,
+     "clearance": 200,
+     "determined": true,
+     "edge": 300,
+     "gap": 20,
+     "id": "e-solar-garage",
+     "kept_free": [],
+     "name": null,
+     "panels": [
+      {"column": 1, "row": 1, "solid": {"bottom": [[-6463, 702, 2780], [-4701, 702, 2780], [-4701, 1836, 2780], [-6463, 1836, 2780]], "role": "body", "top": [[-6463, 702, 2820], [-4701, 702, 2820], [-4701, 1836, 2820], [-6463, 1836, 2820]]}},
+      {"column": 2, "row": 1, "solid": {"bottom": [[-4681, 702, 2780], [-2919, 702, 2780], [-2919, 1836, 2780], [-4681, 1836, 2780]], "role": "body", "top": [[-4681, 702, 2820], [-2919, 702, 2820], [-2919, 1836, 2820], [-4681, 1836, 2820]]}},
+      {"column": 1, "row": 2, "solid": {"bottom": [[-6463, 1856, 2780], [-4701, 1856, 2780], [-4701, 2990, 2780], [-6463, 2990, 2780]], "role": "body", "top": [[-6463, 1856, 2820], [-4701, 1856, 2820], [-4701, 2990, 2820], [-6463, 2990, 2820]]}},
+      {"column": 2, "row": 2, "solid": {"bottom": [[-4681, 1856, 2780], [-2919, 1856, 2780], [-2919, 2990, 2780], [-4681, 2990, 2780]], "role": "body", "top": [[-4681, 1856, 2820], [-2919, 1856, 2820], [-2919, 2990, 2820], [-4681, 2990, 2820]]}}
+     ],
+     "pitch_deg": 0,
+     "plane": "top",
+     "power": 25,
+     "props": {},
+     "provenance": "plan",
+     "roof": "e-roof-garage",
+     "size": [1762, 1134],
+     "state": "planned",
+     "type": "core:solar_panels",
+     "without": [
+      {"column": 3, "row": 1, "solid": {"bottom": [[-2899, 702, 2780], [-1137, 702, 2780], [-1137, 1836, 2780], [-2899, 1836, 2780]], "role": "body", "top": [[-2899, 702, 2820], [-1137, 702, 2820], [-1137, 1836, 2820], [-2899, 1836, 2820]]}},
+      {"column": 3, "row": 2, "solid": {"bottom": [[-2899, 1856, 2780], [-1137, 1856, 2780], [-1137, 2990, 2780], [-2899, 2990, 2780]], "role": "body", "top": [[-2899, 1856, 2820], [-1137, 1856, 2820], [-1137, 2990, 2820], [-2899, 2990, 2820]]}},
+      {"column": 1, "row": 3, "solid": {"bottom": [[-6463, 3010, 2780], [-4701, 3010, 2780], [-4701, 4144, 2780], [-6463, 4144, 2780]], "role": "body", "top": [[-6463, 3010, 2820], [-4701, 3010, 2820], [-4701, 4144, 2820], [-6463, 4144, 2820]]}},
+      {"column": 2, "row": 3, "solid": {"bottom": [[-4681, 3010, 2780], [-2919, 3010, 2780], [-2919, 4144, 2780], [-4681, 4144, 2780]], "role": "body", "top": [[-4681, 3010, 2820], [-2919, 3010, 2820], [-2919, 4144, 2820], [-4681, 4144, 2820]]}},
+      {"column": 3, "row": 3, "solid": {"bottom": [[-2899, 3010, 2780], [-1137, 3010, 2780], [-1137, 4144, 2780], [-2899, 4144, 2780]], "role": "body", "top": [[-2899, 3010, 2820], [-1137, 3010, 2820], [-1137, 4144, 2820], [-2899, 4144, 2820]]}},
+      {"column": 1, "row": 4, "solid": {"bottom": [[-6463, 4164, 2780], [-4701, 4164, 2780], [-4701, 5298, 2780], [-6463, 5298, 2780]], "role": "body", "top": [[-6463, 4164, 2820], [-4701, 4164, 2820], [-4701, 5298, 2820], [-6463, 5298, 2820]]}},
+      {"column": 2, "row": 4, "solid": {"bottom": [[-4681, 4164, 2780], [-2919, 4164, 2780], [-2919, 5298, 2780], [-4681, 5298, 2780]], "role": "body", "top": [[-4681, 4164, 2820], [-2919, 4164, 2820], [-2919, 5298, 2820], [-4681, 5298, 2820]]}},
+      {"column": 3, "row": 4, "solid": {"bottom": [[-2899, 4164, 2780], [-1137, 4164, 2780], [-1137, 5298, 2780], [-2899, 5298, 2780]], "role": "body", "top": [[-2899, 4164, 2820], [-1137, 4164, 2820], [-1137, 5298, 2820], [-2899, 5298, 2820]]}}
+     ]
+    }
+   ]
+  },
+  "name": "halves and next to nothing",
+  "sun": {
+   "fields": [
+    {"good": 0, "id": "e-solar-main-south", "lost": 0.305, "seasons": [], "shaded": []},
+    {"good": 0, "id": "e-solar-main-north", "lost": 0.285, "seasons": [], "shaded": []},
+    {"good": 0, "id": "e-solar-wing-west", "lost": 0.005, "seasons": [], "shaded": []},
+    {"good": 0, "id": "e-solar-wing-east", "lost": 0.0099, "seasons": [], "shaded": []},
+    {"good": 0, "id": "e-solar-gable-west", "lost": 0.0004, "seasons": [], "shaded": []},
+    {"good": 0, "id": "e-solar-gable-east", "lost": 0, "seasons": [], "shaded": []},
+    {"good": 0, "id": "e-solar-dormer", "lost": 0.01, "seasons": [], "shaded": []},
+    {"good": 0, "id": "e-solar-garage", "lost": 0.015, "seasons": [], "shaded": []}
+   ]
+  },
+  "text": {
+   "de": [
+    {"lost": "31 %", "name": "Dach Haupthaus, Seite nach Süden", "power": "6,1 kWp", "share": "31 %"},
+    {"lost": "weniger als 1 %", "name": "Dach Seitenflügel, Seite nach Westen", "power": "4,4 kWp", "share": "22 %"},
+    {"lost": "1 %", "name": "Dach Seitenflügel, Seite nach Osten", "power": "3,7 kWp", "share": "18 %"},
+    {"lost": "0 %", "name": "Dach Zwerchgiebel, Seite nach Osten", "power": "2,4 kWp", "share": "12 %"},
+    {"lost": "28 %", "name": "Dach Haupthaus, Seite nach Norden", "power": "1,7 kWp", "share": "8 %"},
+    {"lost": "weniger als 1 %", "name": "Dach Zwerchgiebel, Seite nach Westen", "power": "1,5 kWp", "share": "7 %"},
+    {"lost": "1 %", "name": "Gaube, Seite nach Osten", "power": "0,4 kWp", "share": "2 %"},
+    {"lost": "2 %", "name": "Dach Garage, Flachdach", "power": "0,1 kWp", "share": "weniger als 1 %"}
+   ],
+   "en": [
+    {"lost": "31 %", "name": "Roof of the main house, faces south", "power": "6.1 kWp", "share": "31 %"},
+    {"lost": "less than 1 %", "name": "Roof of the side wing, faces west", "power": "4.4 kWp", "share": "22 %"},
+    {"lost": "1 %", "name": "Roof of the side wing, faces east", "power": "3.7 kWp", "share": "18 %"},
+    {"lost": "0 %", "name": "Roof of the gable, faces east", "power": "2.4 kWp", "share": "12 %"},
+    {"lost": "28 %", "name": "Roof of the main house, faces north", "power": "1.7 kWp", "share": "8 %"},
+    {"lost": "less than 1 %", "name": "Roof of the gable, faces west", "power": "1.5 kWp", "share": "7 %"},
+    {"lost": "1 %", "name": "Dormer, faces east", "power": "0.4 kWp", "share": "2 %"},
+    {"lost": "2 %", "name": "Roof of the garage, flat roof", "power": "0.1 kWp", "share": "less than 1 %"}
+   ]
+  },
+  "want": {
+   "kilowatts": 20,
+   "panels": 42,
+   "sides": [
+    {"faces": "faces south", "fields": ["e-solar-main-south"], "kilowatts": 6.1, "lost": 0.305, "name": "Roof of the main house, faces south", "panels": 15, "pitch_deg": 40, "plane": "south", "roof": "e-roof-main", "roof_name": "Roof of the main house", "share": 0.305, "yearly": 5800},
+    {"faces": "faces west", "fields": ["e-solar-wing-west"], "kilowatts": 4.35, "lost": 0.005, "name": "Roof of the side wing, faces west", "panels": 7, "pitch_deg": 47.2, "plane": "west", "roof": "e-roof-wing", "roof_name": "Roof of the side wing", "share": 0.217, "yearly": 3570},
+    {"faces": "faces east", "fields": ["e-solar-wing-east"], "kilowatts": 3.65, "lost": 0.01, "name": "Roof of the side wing, faces east", "panels": 6, "pitch_deg": 47.2, "plane": "east", "roof": "e-roof-wing", "roof_name": "Roof of the side wing", "share": 0.183, "yearly": 2990},
+    {"faces": "faces east", "fields": ["e-solar-gable-east"], "kilowatts": 2.35, "lost": 0, "name": "Roof of the gable, faces east", "panels": 2, "pitch_deg": 44.7, "plane": "east", "roof": "e-roof-gable", "roof_name": "Roof of the gable", "share": 0.118, "without_yearly": 2},
+    {"faces": "faces north", "fields": ["e-solar-main-north"], "kilowatts": 1.65, "lost": 0.285, "name": "Roof of the main house, faces north", "panels": 4, "pitch_deg": 40, "plane": "north", "roof": "e-roof-main", "roof_name": "Roof of the main house", "share": 0.082, "without_yearly": 4},
+    {"faces": "faces west", "fields": ["e-solar-gable-west"], "kilowatts": 1.45, "lost": 0.001, "name": "Roof of the gable, faces west", "panels": 2, "pitch_deg": 44.7, "plane": "west", "roof": "e-roof-gable", "roof_name": "Roof of the gable", "share": 0.073, "without_yearly": 2},
+    {"faces": "faces east", "fields": ["e-solar-dormer"], "kilowatts": 0.35, "lost": 0.01, "name": "Dormer, faces east", "panels": 2, "pitch_deg": 28.9, "plane": "front", "roof": "e-dormer", "roof_name": "Dormer", "share": 0.017, "without_yearly": 2},
+    {"faces": "flat roof", "fields": ["e-solar-garage"], "kilowatts": 0.1, "lost": 0.015, "name": "Roof of the garage, flat roof", "panels": 4, "pitch_deg": 0, "plane": "top", "roof": "e-roof-garage", "roof_name": "Roof of the garage", "share": 0.005, "without_yearly": 4}
+   ],
+   "without_yearly": 14,
+   "yearly": 12360
+  }
+ },
+ {
+  "geometry": {
+   "north_deg": 90,
+   "roofs": [
+    {
+     "determined": true,
+     "id": "e-roof-main",
+     "name": "Roof of the main house",
+     "names": {"de": "Dach Haupthaus"},
+     "planes": [
+      {
+       "area": 85.18,
+       "azimuth_deg": 270,
+       "build_up": "b-main",
+       "eaves": [{"assumed": true, "cut": "plumb", "depth": 0, "side": 0}],
+       "id": "south",
+       "layers": [
+        {"function": "boards", "id": "boards", "material": "spruce", "remainder": false, "source": "survey", "thickness": {"determined": true, "provenance": "survey", "sigma": 2, "value": 20}},
+        {"between": "air", "function": "battens", "id": "inner_battens", "material": "spruce", "remainder": false, "source": "survey", "spacing": {"determined": true, "provenance": "survey", "sigma": 10, "value": 500}, "thickness": {"determined": true, "provenance": "survey", "sigma": 2, "value": 24}, "width": {"determined": true, "provenance": "survey", "sigma": 2, "value": 48}},
+        {"function": "membrane", "id": "vapour_control", "material": "vapour control layer", "remainder": false, "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}},
+        {"between": "wood fibre", "function": "rafters", "id": "rafters", "material": "spruce", "remainder": false, "source": "survey", "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}, "thickness": {"determined": true, "provenance": "survey", "sigma": 2, "value": 180}, "width": {"determined": true, "provenance": "survey", "sigma": 2, "value": 80}},
+        {"function": "membrane", "id": "underlay", "material": "roofing underlay", "remainder": false, "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}},
+        {"between": "air", "function": "counter_battens", "id": "counter_battens", "material": "spruce", "remainder": false, "source": "survey", "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}, "thickness": {"determined": true, "provenance": "survey", "sigma": 2, "value": 30}, "width": {"determined": true, "provenance": "survey", "sigma": 2, "value": 50}},
+        {"between": "air", "function": "battens", "id": "battens", "material": "spruce", "remainder": false, "source": "survey", "spacing": {"determined": true, "provenance": "survey", "sigma": 5, "value": 340}, "thickness": {"determined": true, "provenance": "survey", "sigma": 2, "value": 30}, "width": {"determined": true, "provenance": "survey", "sigma": 2, "value": 50}},
+        {"function": "covering", "id": "tiles", "material": "clay tiles", "remainder": false, "source": "statement", "thickness": {"determined": true, "provenance": "assumed", "sigma": 10, "value": 40}}
+       ],
+       "material": "clay tiles",
+       "pitch_deg": 40,
+       "ring": [[-500, -500, 2800], [12250, -500, 2800], [15750, 4000, 6575.9], [-500, 4000, 6575.9]],
+       "thickness": {"determined": true, "provenance": "assumed", "sigma": 11, "value": 324},
+       "underside": [[-500, -500, 2377.1], [12250, -500, 2377.1], [15750, 4000, 6153], [-500, 4000, 6153]]
+      },
+      {
+       "area": 85.18,
+       "azimuth_deg": 90,
+       "build_up": "b-main",
+       "eaves": [{"assumed": true, "cut": "square", "depth": 0, "side": 2, "stops": true}],
+       "id": "north",
+       "layers": [
+        {"function": "boards", "id": "boards", "material": "spruce", "remainder": false, "source": "survey", "thickness": {"determined": true, "provenance": "survey", "sigma": 2, "value": 20}},
+        {"between": "air", "function": "battens", "id": "inner_battens", "material": "spruce", "remainder": false, "source": "survey", "spacing": {"determined": true, "provenance": "survey", "sigma": 10, "value": 500}, "thickness": {"determined": true, "provenance": "survey", "sigma": 2, "value": 24}, "width": {"determined": true, "provenance": "survey", "sigma": 2, "value": 48}},
+        {"function": "membrane", "id": "vapour_control", "material": "vapour control layer", "remainder": false, "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}},
+        {"between": "wood fibre", "function": "rafters", "id": "rafters", "material": "spruce", "remainder": false, "source": "survey", "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}, "thickness": {"determined": true, "provenance": "survey", "sigma": 2, "value": 180}, "width": {"determined": true, "provenance": "survey", "sigma": 2, "value": 80}},
+        {"function": "membrane", "id": "underlay", "material": "roofing underlay", "remainder": false, "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}},
+        {"between": "air", "function": "counter_battens", "id": "counter_battens", "material": "spruce", "remainder": false, "source": "survey", "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}, "thickness": {"determined": true, "provenance": "survey", "sigma": 2, "value": 30}, "width": {"determined": true, "provenance": "survey", "sigma": 2, "value": 50}},
+        {"between": "air", "function": "battens", "id": "battens", "material": "spruce", "remainder": false, "source": "survey", "spacing": {"determined": true, "provenance": "survey", "sigma": 5, "value": 340}, "thickness": {"determined": true, "provenance": "survey", "sigma": 2, "value": 30}, "width": {"determined": true, "provenance": "survey", "sigma": 2, "value": 50}},
+        {"function": "covering", "id": "tiles", "material": "clay tiles", "remainder": false, "source": "statement", "thickness": {"determined": true, "provenance": "assumed", "sigma": 10, "value": 40}}
+       ],
+       "material": "clay tiles",
+       "pitch_deg": 40,
+       "ring": [[-500, 4000, 6575.9], [15750, 4000, 6575.9], [12250, 8500, 2800], [-500, 8500, 2800]],
+       "thickness": {"determined": true, "provenance": "assumed", "sigma": 11, "value": 324},
+       "underside": [[-500, 4000, 6153], [15750, 4000, 6153], [12250, 8500, 2377.1], [-500, 8500, 2377.1]]
+      }
+     ],
+     "props": {},
+     "provenance": "plan",
+     "state": "existing",
+     "type": "core:roof"
+    },
+    {
+     "determined": true,
+     "id": "e-roof-wing",
+     "name": "Roof of the side wing",
+     "names": {"de": "Dach Seitenflügel"},
+     "planes": [
+      {
+       "area": 29.6,
+       "azimuth_deg": 180,
+       "build_up": "b-wing",
+       "eaves": [{"assumed": true, "cut": "plumb", "depth": 0, "side": 3}],
+       "id": "west",
+       "layers": [
+        {"function": "rafters", "id": "rafters", "material": "spruce", "remainder": false, "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}, "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}, "width": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}},
+        {
+         "between": "air",
+         "function": "counter_battens",
+         "id": "counter_battens",
+         "material": "spruce",
+         "remainder": false,
+         "source": "assumption",
+         "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null},
+         "thickness": {"determined": true, "provenance": "assumed", "sigma": 10, "value": 30},
+         "width": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}
+        },
+        {"between": "air", "function": "battens", "id": "battens", "material": "spruce", "remainder": false, "source": "assumption", "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}, "thickness": {"determined": true, "provenance": "assumed", "sigma": 10, "value": 30}, "width": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}},
+        {"function": "covering", "id": "tiles", "material": "clay tiles", "remainder": false, "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}}
+       ],
+       "material": "clay tiles",
+       "pitch_deg": 47.2,
+       "ring": [[12250, -4000, 2800], [15750, -4000, 6575.9], [15750, 4000, 6575.9], [12250, -500, 2800]],
+       "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": 200},
+       "underside": [[12250, -4000, 2505.8], [15750, -4000, 6281.7], [15750, 4000, 6281.7], [12250, -500, 2505.8]]
+      },
+      {
+       "area": 14.16,
+       "azimuth_deg": 180,
+       "build_up": "b-wing",
+       "eaves": [{"assumed": true, "cut": "square", "depth": 0, "side": 3, "stops": true}],
+       "id": "west-behind",
+       "layers": [
+        {"function": "rafters", "id": "rafters", "material": "spruce", "remainder": false, "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}, "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}, "width": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}},
+        {
+         "between": "air",
+         "function": "counter_battens",
+         "id": "counter_battens",
+         "material": "spruce",
+         "remainder": false,
+         "source": "assumption",
+         "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null},
+         "thickness": {"determined": true, "provenance": "assumed", "sigma": 10, "value": 30},
+         "width": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}
+        },
+        {"between": "air", "function": "battens", "id": "battens", "material": "spruce", "remainder": false, "source": "assumption", "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}, "thickness": {"determined": true, "provenance": "assumed", "sigma": 10, "value": 30}, "width": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}},
+        {"function": "covering", "id": "tiles", "material": "clay tiles", "remainder": false, "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}}
+       ],
+       "material": "clay tiles",
+       "pitch_deg": 47.2,
+       "ring": [[12250, 8500, 2800], [15750, 4000, 6575.9], [15750, 9000, 6575.9], [12250, 9000, 2800]],
+       "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": 200},
+       "underside": [[12250, 8500, 2505.8], [15750, 4000, 6281.7], [15750, 9000, 6281.7], [12250, 9000, 2505.8]]
+      },
+      {
+       "area": 66.93,
+       "azimuth_deg": 0,
+       "build_up": "b-wing",
+       "eaves": [{"assumed": true, "cut": "square", "depth": 0, "side": 1, "stops": true}],
+       "id": "east",
+       "layers": [
+        {"function": "rafters", "id": "rafters", "material": "spruce", "remainder": false, "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}, "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}, "width": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}},
+        {
+         "between": "air",
+         "function": "counter_battens",
+         "id": "counter_battens",
+         "material": "spruce",
+         "remainder": false,
+         "source": "assumption",
+         "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null},
+         "thickness": {"determined": true, "provenance": "assumed", "sigma": 10, "value": 30},
+         "width": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}
+        },
+        {"between": "air", "function": "battens", "id": "battens", "material": "spruce", "remainder": false, "source": "assumption", "spacing": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}, "thickness": {"determined": true, "provenance": "assumed", "sigma": 10, "value": 30}, "width": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}},
+        {"function": "covering", "id": "tiles", "material": "clay tiles", "remainder": false, "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": null}}
+       ],
+       "material": "clay tiles",
+       "pitch_deg": 47.2,
+       "ring": [[15750, -4000, 6575.9], [19250, -4000, 2800], [19250, 9000, 2800], [15750, 9000, 6575.9], [15750, 4000, 6575.9]],
+       "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": 200},
+       "underside": [[15750, -4000, 6281.7], [19250, -4000, 2505.8], [19250, 9000, 2505.8], [15750, 9000, 6281.7], [15750, 4000, 6281.7]]
+      }
+     ],
+     "props": {},
+     "provenance": "plan",
+     "state": "existing",
+     "type": "core:roof"
+    },
+    {
+     "cheeks": [
+      {"bottom": [[4900, 84.8, 2867.8], [5000, 0, 2796.6], [5000, 3545.6, 5771.7], [4900, 3545.6, 5771.7]], "role": "body", "top": [[4900, 84.8, 6095.7], [5000, 0, 6194.6], [5000, 3545.6, 6194.6], [4900, 3545.6, 6095.7]]},
+      {"bottom": [[2800, 0, 2796.6], [2900, 0, 2796.6], [2900, 952.4, 3595.8], [2800, 952.4, 3595.8]], "role": "body", "top": [[2800, 0, 4018.7], [2900, 0, 4117.6], [2900, 952.4, 4117.6], [2800, 952.4, 4018.7]]},
+      {"bottom": [[7100, 0, 2796.6], [7200, 0, 2796.6], [7200, 952.4, 3595.8], [7100, 952.4, 3595.8]], "role": "body", "top": [[7100, 0, 4117.6], [7200, 0, 4018.7], [7200, 952.4, 4018.7], [7100, 952.4, 4117.6]]},
+      {"bottom": [[5000, 0, 2796.6], [5100, 84.8, 2867.8], [5100, 3545.6, 5771.7], [5000, 3545.6, 5771.7]], "role": "body", "top": [[5000, 0, 6194.6], [5100, 84.8, 6095.7], [5100, 3545.6, 6095.7], [5000, 3545.6, 6194.6]]}
+     ],
+     "determined": true,
+     "id": "e-roof-gable",
+     "name": "Roof of the gable",
+     "names": {"de": "Dach Zwerchgiebel"},
+     "planes": [
+      {
+       "area": 10.47,
+       "azimuth_deg": 180,
+       "eaves": [{"assumed": true, "cut": "plumb", "depth": 0, "side": 3}],
+       "id": "west",
+       "material": "clay tiles",
+       "pitch_deg": 44.7,
+       "ring": [[2800, -800, 4300], [5000, -800, 6475.9], [5000, 3880.8, 6475.9], [2800, 1287.6, 4300]],
+       "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": 200},
+       "underside": [[2800, -800, 4018.7], [5000, -800, 6194.6], [5000, 3880.8, 6194.6], [2800, 1287.6, 4018.7]]
+      },
+      {
+       "area": 10.47,
+       "azimuth_deg": 0,
+       "eaves": [{"assumed": true, "cut": "plumb", "depth": 0, "side": 1}],
+       "id": "east",
+       "material": "clay tiles",
+       "pitch_deg": 44.7,
+       "ring": [[5000, -800, 6475.9], [7200, -800, 4300], [7200, 1287.6, 4300], [5000, 3880.8, 6475.9]],
+       "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": 200},
+       "underside": [[5000, -800, 6194.6], [7200, -800, 4018.7], [7200, 1287.6, 4018.7], [5000, 3880.8, 6194.6]]
+      }
+     ],
+     "props": {},
+     "provenance": "plan",
+     "state": "existing",
+     "type": "core:roof"
+    },
+    {
+     "cheeks": [
+      {"bottom": [[17412.6, 0, 4488], [18700, 0, 3099.2], [18700, 100, 3099.2], [17412.6, 100, 4488]], "role": "body", "top": [[17412.6, 0, 4782.3], [18700, 0, 4071.6], [18700, 100, 4071.6], [17412.6, 100, 4782.3]]},
+      {"bottom": [[18600, 0, 3207], [18700, 0, 3099.2], [18700, 4200, 3099.2], [18600, 4200, 3207]], "role": "body", "top": [[18600, 0, 4126.8], [18700, 0, 4071.6], [18700, 4200, 4071.6], [18600, 4200, 4126.8]]},
+      {"bottom": [[17412.6, 4100, 4488], [18700, 4100, 3099.2], [18700, 4200, 3099.2], [17412.6, 4200, 4488]], "role": "body", "top": [[17412.6, 4100, 4782.3], [18700, 4100, 4071.6], [18700, 4200, 4071.6], [17412.6, 4200, 4782.3]]}
+     ],
+     "determined": true,
+     "id": "e-dormer",
+     "name": "Dormer",
+     "names": {"de": "Gaube"},
+     "planes": [
+      {
+       "area": 8.26,
+       "azimuth_deg": 0,
+       "eaves": [{"assumed": true, "cut": "square", "depth": 0, "side": 1, "stops": true}],
+       "id": "front",
+       "material": "clay tiles",
+       "pitch_deg": 28.9,
+       "ring": [[16979, 0, 5250], [18700, 0, 4300], [18700, 4200, 4300], [16979, 4200, 5250]],
+       "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": 200},
+       "underside": [[16979, 0, 5021.6], [18700, 0, 4071.6], [18700, 4200, 4071.6], [16979, 4200, 5021.6]]
+      }
+     ],
+     "props": {},
+     "provenance": "plan",
+     "state": "existing",
+     "type": "core:roof"
+    },
+    {
+     "determined": true,
+     "id": "e-roof-garage",
+     "name": "Roof of the garage",
+     "names": {"de": "Dach Garage"},
+     "planes": [{"area": 38.4, "azimuth_deg": null, "id": "top", "material": "bitumen", "pitch_deg": 0, "ring": [[-7000, 0, 2700], [-600, 0, 2700], [-600, 6000, 2700], [-7000, 6000, 2700]], "thickness": {"determined": false, "provenance": "assumed", "sigma": null, "value": 200}, "underside": [[-7000, 0, 2500], [-600, 0, 2500], [-600, 6000, 2500], [-7000, 6000, 2500]]}],
+     "props": {},
+     "provenance": "plan",
+     "state": "existing",
+     "type": "core:roof"
+    }
+   ],
+   "solar": [
+    {
+     "azimuth_deg": 270,
+     "clearance": 200,
+     "determined": true,
+     "edge": 300,
+     "gap": 20,
+     "id": "e-solar-main-south",
+     "kept_free": [{"id": "w-gable", "ring": [[2800, -300, 2967.8], [5000, -300, 2967.8], [7200, -300, 2967.8], [7200, 0, 3219.5], [5000, 0, 3219.5], [2800, 0, 3219.5]]}, {"id": "e-roof-gable", "ring": [[2800, -500, 2800], [5000, -500, 2800], [7200, -500, 2800], [7200, 1287.6, 4299.9], [5000, 3880.8, 6475.9], [2800, 1287.6, 4299.9]]}],
+     "name": null,
+     "panels": [
+      {"column": 11, "row": 1, "solid": {"bottom": [[11340, 1055.3, 4209.5], [12474, 1055.3, 4209.5], [12474, 2405.1, 5342.1], [11340, 2405.1, 5342.1]], "role": "body", "top": [[11340, 1055.3, 4261.7], [12474, 1055.3, 4261.7], [12474, 2405.1, 5394.3], [11340, 2405.1, 5394.3]]}},
+      {"column": 1, "row": 2, "solid": {"bottom": [[-200, 2420.4, 5354.9], [934, 2420.4, 5354.9], [934, 3770.2, 6487.5], [-200, 3770.2, 6487.5]], "role": "body", "top": [[-200, 2420.4, 5407.1], [934, 2420.4, 5407.1], [934, 3770.2, 6539.7], [-200, 3770.2, 6539.7]]}},
+      {"column": 2, "row": 2, "solid": {"bottom": [[954, 2420.4, 5354.9], [2088, 2420.4, 5354.9], [2088, 3770.2, 6487.5], [954, 3770.2, 6487.5]], "role": "body", "top": [[954, 2420.4, 5407.1], [2088, 2420.4, 5407.1], [2088, 3770.2, 6539.7], [954, 3770.2, 6539.7]]}},
+      {"column": 3, "row": 2, "solid": {"bottom": [[2108, 2420.4, 5354.9], [3242, 2420.4, 5354.9], [3242, 3770.2, 6487.5], [2108, 3770.2, 6487.5]], "role": "body", "top": [[2108, 2420.4, 5407.1], [3242, 2420.4, 5407.1], [3242, 3770.2, 6539.7], [2108, 3770.2, 6539.7]]}},
+      {"column": 7, "row": 2, "solid": {"bottom": [[6724, 2420.4, 5354.9], [7858, 2420.4, 5354.9], [7858, 3770.2, 6487.5], [6724, 3770.2, 6487.5]], "role": "body", "top": [[6724, 2420.4, 5407.1], [7858, 2420.4, 5407.1], [7858, 3770.2, 6539.7], [6724, 3770.2, 6539.7]]}},
+      {"column": 8, "row": 2, "solid": {"bottom": [[7878, 2420.4, 5354.9], [9012, 2420.4, 5354.9], [9012, 3770.2, 6487.5], [7878, 3770.2, 6487.5]], "role": "body", "top": [[7878, 2420.4, 5407.1], [9012, 2420.4, 5407.1], [9012, 3770.2, 6539.7], [7878, 3770.2, 6539.7]]}},
+      {"column": 9, "row": 2, "solid": {"bottom": [[9032, 2420.4, 5354.9], [10166, 2420.4, 5354.9], [10166, 3770.2, 6487.5], [9032, 3770.2, 6487.5]], "role": "body", "top": [[9032, 2420.4, 5407.1], [10166, 2420.4, 5407.1], [10166, 3770.2, 6539.7], [9032, 3770.2, 6539.7]]}},
+      {"column": 10, "row": 2, "solid": {"bottom": [[10186, 2420.4, 5354.9], [11320, 2420.4, 5354.9], [11320, 3770.2, 6487.5], [10186, 3770.2, 6487.5]], "role": "body", "top": [[10186, 2420.4, 5407.1], [11320, 2420.4, 5407.1], [11320, 3770.2, 6539.7], [10186, 3770.2, 6539.7]]}},
+      {"column": 11, "row": 2, "solid": {"bottom": [[11340, 2420.4, 5354.9], [12474, 2420.4, 5354.9], [12474, 3770.2, 6487.5], [11340, 3770.2, 6487.5]], "role": "body", "top": [[11340, 2420.4, 5407.1], [12474, 2420.4, 5407.1], [12474, 3770.2, 6539.7], [11340, 3770.2, 6539.7]]}},
+      {"column": 12, "row": 2, "solid": {"bottom": [[12494, 2420.4, 5354.9], [13628, 2420.4, 5354.9], [13628, 3770.2, 6487.5], [12494, 3770.2, 6487.5]], "role": "body", "top": [[12494, 2420.4, 5407.1], [13628, 2420.4, 5407.1], [13628, 3770.2, 6539.7], [12494, 3770.2, 6539.7]]}}
+     ],
+     "pitch_deg": 40,
+     "plane": "south",
+     "power": 440,
+     "props": {},
+     "provenance": "plan",
+     "roof": "e-roof-main",
+     "size": [1134, 1762],
+     "state": "planned",
+     "type": "core:solar_panels",
+     "without": [],
+     "yield": 950
+    },
+    {
+     "azimuth_deg": 90,
+     "clearance": 200,
+     "determined": true,
+     "edge": 300,
+     "gap": 20,
+     "id": "e-solar-main-north",
+     "kept_free": [],
+     "name": null,
+     "panels": [
+      {"column": 1, "row": 2, "solid": {"bottom": [[13628, 6242.4, 4798.8], [12494, 6242.4, 4798.8], [12494, 4892.6, 5931.4], [13628, 4892.6, 5931.4]], "role": "body", "top": [[13628, 6242.4, 4851], [12494, 6242.4, 4851], [12494, 4892.6, 5983.6], [13628, 4892.6, 5983.6]]}},
+      {"column": 2, "row": 2, "solid": {"bottom": [[12474, 6242.4, 4798.8], [11340, 6242.4, 4798.8], [11340, 4892.6, 5931.4], [12474, 4892.6, 5931.4]], "role": "body", "top": [[12474, 6242.4, 4851], [11340, 6242.4, 4851], [11340, 4892.6, 5983.6], [12474, 4892.6, 5983.6]]}},
+      {"column": 3, "row": 2, "solid": {"bottom": [[11320, 6242.4, 4798.8], [10186, 6242.4, 4798.8], [10186, 4892.6, 5931.4], [11320, 4892.6, 5931.4]], "role": "body", "top": [[11320, 6242.4, 4851], [10186, 6242.4, 4851], [10186, 4892.6, 5983.6], [11320, 4892.6, 5983.6]]}},
+      {"column": 4, "row": 2, "solid": {"bottom": [[10166, 6242.4, 4798.8], [9032, 6242.4, 4798.8], [9032, 4892.6, 5931.4], [10166, 4892.6, 5931.4]], "role": "body", "top": [[10166, 6242.4, 4851], [9032, 6242.4, 4851], [9032, 4892.6, 5983.6], [10166, 4892.6, 5983.6]]}}
+     ],
+     "pitch_deg": 40,
+     "plane": "north",
+     "power": 440,
+     "props": {},
+     "provenance": "plan",
+     "roof": "e-roof-main",
+     "size": [1134, 1762],
+     "state": "planned",
+     "type": "core:solar_panels",
+     "without": [
+      {"column": 2, "row": 1, "solid": {"bottom": [[12474, 7607.5, 3653.3], [11340, 7607.5, 3653.3], [11340, 6257.7, 4785.9], [12474, 6257.7, 4785.9]], "role": "body", "top": [[12474, 7607.5, 3705.6], [11340, 7607.5, 3705.6], [11340, 6257.7, 4838.1], [12474, 6257.7, 4838.1]]}},
+      {"column": 3, "row": 1, "solid": {"bottom": [[11320, 7607.5, 3653.3], [10186, 7607.5, 3653.3], [10186, 6257.7, 4785.9], [11320, 6257.7, 4785.9]], "role": "body", "top": [[11320, 7607.5, 3705.6], [10186, 7607.5, 3705.6], [10186, 6257.7, 4838.1], [11320, 6257.7, 4838.1]]}},
+      {"column": 4, "row": 1, "solid": {"bottom": [[10166, 7607.5, 3653.3], [9032, 7607.5, 3653.3], [9032, 6257.7, 4785.9], [10166, 6257.7, 4785.9]], "role": "body", "top": [[10166, 7607.5, 3705.6], [9032, 7607.5, 3705.6], [9032, 6257.7, 4838.1], [10166, 6257.7, 4838.1]]}},
+      {"column": 5, "row": 1, "solid": {"bottom": [[9012, 7607.5, 3653.3], [7878, 7607.5, 3653.3], [7878, 6257.7, 4785.9], [9012, 6257.7, 4785.9]], "role": "body", "top": [[9012, 7607.5, 3705.6], [7878, 7607.5, 3705.6], [7878, 6257.7, 4838.1], [9012, 6257.7, 4838.1]]}},
+      {"column": 6, "row": 1, "solid": {"bottom": [[7858, 7607.5, 3653.3], [6724, 7607.5, 3653.3], [6724, 6257.7, 4785.9], [7858, 6257.7, 4785.9]], "role": "body", "top": [[7858, 7607.5, 3705.6], [6724, 7607.5, 3705.6], [6724, 6257.7, 4838.1], [7858, 6257.7, 4838.1]]}},
+      {"column": 7, "row": 1, "solid": {"bottom": [[6704, 7607.5, 3653.3], [5570, 7607.5, 3653.3], [5570, 6257.7, 4785.9], [6704, 6257.7, 4785.9]], "role": "body", "top": [[6704, 7607.5, 3705.6], [5570, 7607.5, 3705.6], [5570, 6257.7, 4838.1], [6704, 6257.7, 4838.1]]}},
+      {"column": 8, "row": 1, "solid": {"bottom": [[5550, 7607.5, 3653.3], [4416, 7607.5, 3653.3], [4416, 6257.7, 4785.9], [5550, 6257.7, 4785.9]], "role": "body", "top": [[5550, 7607.5, 3705.6], [4416, 7607.5, 3705.6], [4416, 6257.7, 4838.1], [5550, 6257.7, 4838.1]]}},
+      {"column": 9, "row": 1, "solid": {"bottom": [[4396, 7607.5, 3653.3], [3262, 7607.5, 3653.3], [3262, 6257.7, 4785.9], [4396, 6257.7, 4785.9]], "role": "body", "top": [[4396, 7607.5, 3705.6], [3262, 7607.5, 3705.6], [3262, 6257.7, 4838.1], [4396, 6257.7, 4838.1]]}},
+      {"column": 10, "row": 1, "solid": {"bottom": [[3242, 7607.5, 3653.3], [2108, 7607.5, 3653.3], [2108, 6257.7, 4785.9], [3242, 6257.7, 4785.9]], "role": "body", "top": [[3242, 7607.5, 3705.6], [2108, 7607.5, 3705.6], [2108, 6257.7, 4838.1], [3242, 6257.7, 4838.1]]}},
+      {"column": 11, "row": 1, "solid": {"bottom": [[2088, 7607.5, 3653.3], [954, 7607.5, 3653.3], [954, 6257.7, 4785.9], [2088, 6257.7, 4785.9]], "role": "body", "top": [[2088, 7607.5, 3705.6], [954, 7607.5, 3705.6], [954, 6257.7, 4838.1], [2088, 6257.7, 4838.1]]}},
+      {"column": 12, "row": 1, "solid": {"bottom": [[934, 7607.5, 3653.3], [-200, 7607.5, 3653.3], [-200, 6257.7, 4785.9], [934, 6257.7, 4785.9]], "role": "body", "top": [[934, 7607.5, 3705.6], [-200, 7607.5, 3705.6], [-200, 6257.7, 4838.1], [934, 6257.7, 4838.1]]}},
+      {"column": 5, "row": 2, "solid": {"bottom": [[9012, 6242.4, 4798.8], [7878, 6242.4, 4798.8], [7878, 4892.6, 5931.4], [9012, 4892.6, 5931.4]], "role": "body", "top": [[9012, 6242.4, 4851], [7878, 6242.4, 4851], [7878, 4892.6, 5983.6], [9012, 4892.6, 5983.6]]}},
+      {"column": 6, "row": 2, "solid": {"bottom": [[7858, 6242.4, 4798.8], [6724, 6242.4, 4798.8], [6724, 4892.6, 5931.4], [7858, 4892.6, 5931.4]], "role": "body", "top": [[7858, 6242.4, 4851], [6724, 6242.4, 4851], [6724, 4892.6, 5983.6], [7858, 4892.6, 5983.6]]}},
+      {"column": 7, "row": 2, "solid": {"bottom": [[6704, 6242.4, 4798.8], [5570, 6242.4, 4798.8], [5570, 4892.6, 5931.4], [6704, 4892.6, 5931.4]], "role": "body", "top": [[6704, 6242.4, 4851], [5570, 6242.4, 4851], [5570, 4892.6, 5983.6], [6704, 4892.6, 5983.6]]}},
+      {"column": 8, "row": 2, "solid": {"bottom": [[5550, 6242.4, 4798.8], [4416, 6242.4, 4798.8], [4416, 4892.6, 5931.4], [5550, 4892.6, 5931.4]], "role": "body", "top": [[5550, 6242.4, 4851], [4416, 6242.4, 4851], [4416, 4892.6, 5983.6], [5550, 4892.6, 5983.6]]}},
+      {"column": 9, "row": 2, "solid": {"bottom": [[4396, 6242.4, 4798.8], [3262, 6242.4, 4798.8], [3262, 4892.6, 5931.4], [4396, 4892.6, 5931.4]], "role": "body", "top": [[4396, 6242.4, 4851], [3262, 6242.4, 4851], [3262, 4892.6, 5983.6], [4396, 4892.6, 5983.6]]}},
+      {"column": 10, "row": 2, "solid": {"bottom": [[3242, 6242.4, 4798.8], [2108, 6242.4, 4798.8], [2108, 4892.6, 5931.4], [3242, 4892.6, 5931.4]], "role": "body", "top": [[3242, 6242.4, 4851], [2108, 6242.4, 4851], [2108, 4892.6, 5983.6], [3242, 4892.6, 5983.6]]}},
+      {"column": 11, "row": 2, "solid": {"bottom": [[2088, 6242.4, 4798.8], [954, 6242.4, 4798.8], [954, 4892.6, 5931.4], [2088, 4892.6, 5931.4]], "role": "body", "top": [[2088, 6242.4, 4851], [954, 6242.4, 4851], [954, 4892.6, 5983.6], [2088, 4892.6, 5983.6]]}},
+      {"column": 12, "row": 2, "solid": {"bottom": [[934, 6242.4, 4798.8], [-200, 6242.4, 4798.8], [-200, 4892.6, 5931.4], [934, 4892.6, 5931.4]], "role": "body", "top": [[934, 6242.4, 4851], [-200, 6242.4, 4851], [-200, 4892.6, 5983.6], [934, 4892.6, 5983.6]]}}
+     ]
+    },
+    {
+     "azimuth_deg": 180,
+     "clearance": 200,
+     "determined": true,
+     "edge": 300,
+     "gap": 20,
+     "id": "e-solar-wing-west",
+     "kept_free": [],
+     "name": null,
+     "panels": [
+      {"column": 2, "row": 1, "solid": {"bottom": [[12795.4, -258, 3506], [12795.4, -1392, 3506], [13993.2, -1392, 4798.3], [13993.2, -258, 4798.3]], "role": "body", "top": [[12795.4, -258, 3564.9], [12795.4, -1392, 3564.9], [13993.2, -1392, 4857.1], [13993.2, -258, 4857.1]]}},
+      {"column": 3, "row": 1, "solid": {"bottom": [[12795.4, -1412, 3506], [12795.4, -2546, 3506], [13993.2, -2546, 4798.3], [13993.2, -1412, 4798.3]], "role": "body", "top": [[12795.4, -1412, 3564.9], [12795.4, -2546, 3564.9], [13993.2, -2546, 4857.1], [13993.2, -1412, 4857.1]]}},
+      {"column": 4, "row": 1, "solid": {"bottom": [[12795.4, -2566, 3506], [12795.4, -3700, 3506], [13993.2, -3700, 4798.3], [13993.2, -2566, 4798.3]], "role": "body", "top": [[12795.4, -2566, 3564.9], [12795.4, -3700, 3564.9], [13993.2, -3700, 4857.1], [13993.2, -2566, 4857.1]]}},
+      {"column": 1, "row": 2, "solid": {"bottom": [[14006.8, 896, 4812.9], [14006.8, -238, 4812.9], [15204.6, -238, 6105.2], [15204.6, 896, 6105.2]], "role": "body", "top": [[14006.8, 896, 4871.8], [14006.8, -238, 4871.8], [15204.6, -238, 6164], [15204.6, 896, 6164]]}},
+      {"column": 2, "row": 2, "solid": {"bottom": [[14006.8, -258, 4812.9], [14006.8, -1392, 4812.9], [15204.6, -1392, 6105.2], [15204.6, -258, 6105.2]], "role": "body", "top": [[14006.8, -258, 4871.8], [14006.8, -1392, 4871.8], [15204.6, -1392, 6164], [15204.6, -258, 6164]]}},
+      {"column": 3, "row": 2, "solid": {"bottom": [[14006.8, -1412, 4812.9], [14006.8, -2546, 4812.9], [15204.6, -2546, 6105.2], [15204.6, -1412, 6105.2]], "role": "body", "top": [[14006.8, -1412, 4871.8], [14006.8, -2546, 4871.8], [15204.6, -2546, 6164], [15204.6, -1412, 6164]]}},
+      {"column": 4, "row": 2, "solid": {"bottom": [[14006.8, -2566, 4812.9], [14006.8, -3700, 4812.9], [15204.6, -3700, 6105.2], [15204.6, -2566, 6105.2]], "role": "body", "top": [[14006.8, -2566, 4871.8], [14006.8, -3700, 4871.8], [15204.6, -3700, 6164], [15204.6, -2566, 6164]]}}
+     ],
+     "pitch_deg": 47.2,
+     "plane": "west",
+     "power": 440,
+     "props": {},
+     "provenance": "plan",
+     "roof": "e-roof-wing",
+     "size": [1134, 1762],
+     "state": "planned",
+     "type": "core:solar_panels",
+     "without": [],
+     "yield": 820
+    },
+    {
+     "azimuth_deg": 0,
+     "clearance": 200,
+     "determined": true,
+     "edge": 300,
+     "gap": 20,
+     "id": "e-solar-wing-east",
+     "kept_free": [{"id": "e-dormer", "ring": [[16979, 0, 5250], [18700, 0, 3393.3], [18700, 4200, 3393.3], [16979, 4200, 5250]]}],
+     "name": null,
+     "panels": [
+      {"column": 1, "row": 2, "solid": {"bottom": [[17493.2, -3678, 4812.9], [17493.2, -2544, 4812.9], [16295.4, -2544, 6105.2], [16295.4, -3678, 6105.2]], "role": "body", "top": [[17493.2, -3678, 4871.8], [17493.2, -2544, 4871.8], [16295.4, -2544, 6164], [16295.4, -3678, 6164]]}},
+      {"column": 2, "row": 2, "solid": {"bottom": [[17493.2, -2524, 4812.9], [17493.2, -1390, 4812.9], [16295.4, -1390, 6105.2], [16295.4, -2524, 6105.2]], "role": "body", "top": [[17493.2, -2524, 4871.8], [17493.2, -1390, 4871.8], [16295.4, -1390, 6164], [16295.4, -2524, 6164]]}},
+      {"column": 3, "row": 2, "solid": {"bottom": [[17493.2, -1370, 4812.9], [17493.2, -236, 4812.9], [16295.4, -236, 6105.2], [16295.4, -1370, 6105.2]], "role": "body", "top": [[17493.2, -1370, 4871.8], [17493.2, -236, 4871.8], [16295.4, -236, 6164], [16295.4, -1370, 6164]]}},
+      {"column": 8, "row": 2, "solid": {"bottom": [[17493.2, 4400, 4812.9], [17493.2, 5534, 4812.9], [16295.4, 5534, 6105.2], [16295.4, 4400, 6105.2]], "role": "body", "top": [[17493.2, 4400, 4871.8], [17493.2, 5534, 4871.8], [16295.4, 5534, 6164], [16295.4, 4400, 6164]]}},
+      {"column": 9, "row": 2, "solid": {"bottom": [[17493.2, 5554, 4812.9], [17493.2, 6688, 4812.9], [16295.4, 6688, 6105.2], [16295.4, 5554, 6105.2]], "role": "body", "top": [[17493.2, 5554, 4871.8], [17493.2, 6688, 4871.8], [16295.4, 6688, 6164], [16295.4, 5554, 6164]]}},
+      {"column": 10, "row": 2, "solid": {"bottom": [[17493.2, 6708, 4812.9], [17493.2, 7842, 4812.9], [16295.4, 7842, 6105.2], [16295.4, 6708, 6105.2]], "role": "body", "top": [[17493.2, 6708, 4871.8], [17493.2, 7842, 4871.8], [16295.4, 7842, 6164], [16295.4, 6708, 6164]]}}
+     ],
+     "pitch_deg": 47.2,
+     "plane": "east",
+     "power": 440,
+     "props": {},
+     "provenance": "plan",
+     "roof": "e-roof-wing",
+     "size": [1134, 1762],
+     "state": "planned",
+     "type": "core:solar_panels",
+     "without": [
+      {"column": 1, "row": 1, "solid": {"bottom": [[18704.6, -3678, 3506], [18704.6, -2544, 3506], [17506.8, -2544, 4798.3], [17506.8, -3678, 4798.3]], "role": "body", "top": [[18704.6, -3678, 3564.9], [18704.6, -2544, 3564.9], [17506.8, -2544, 4857.1], [17506.8, -3678, 4857.1]]}},
+      {"column": 2, "row": 1, "solid": {"bottom": [[18704.6, -2524, 3506], [18704.6, -1390, 3506], [17506.8, -1390, 4798.3], [17506.8, -2524, 4798.3]], "role": "body", "top": [[18704.6, -2524, 3564.9], [18704.6, -1390, 3564.9], [17506.8, -1390, 4857.1], [17506.8, -2524, 4857.1]]}},
+      {"column": 3, "row": 1, "solid": {"bottom": [[18704.6, -1370, 3506], [18704.6, -236, 3506], [17506.8, -236, 4798.3], [17506.8, -1370, 4798.3]], "role": "body", "top": [[18704.6, -1370, 3564.9], [18704.6, -236, 3564.9], [17506.8, -236, 4857.1], [17506.8, -1370, 4857.1]]}},
+      {"column": 8, "row": 1, "solid": {"bottom": [[18704.6, 4400, 3506], [18704.6, 5534, 3506], [17506.8, 5534, 4798.3], [17506.8, 4400, 4798.3]], "role": "body", "top": [[18704.6, 4400, 3564.9], [18704.6, 5534, 3564.9], [17506.8, 5534, 4857.1], [17506.8, 4400, 4857.1]]}},
+      {"column": 9, "row": 1, "solid": {"bottom": [[18704.6, 5554, 3506], [18704.6, 6688, 3506], [17506.8, 6688, 4798.3], [17506.8, 5554, 4798.3]], "role": "body", "top": [[18704.6, 5554, 3564.9], [18704.6, 6688, 3564.9], [17506.8, 6688, 4857.1], [17506.8, 5554, 4857.1]]}},
+      {"column": 10, "row": 1, "solid": {"bottom": [[18704.6, 6708, 3506], [18704.6, 7842, 3506], [17506.8, 7842, 4798.3], [17506.8, 6708, 4798.3]], "role": "body", "top": [[18704.6, 6708, 3564.9], [18704.6, 7842, 3564.9], [17506.8, 7842, 4857.1], [17506.8, 6708, 4857.1]]}}
+     ],
+     "yield": 820
+    },
+    {
+     "azimuth_deg": 180,
+     "clearance": 200,
+     "determined": true,
+     "edge": 150,
+     "gap": 20,
+     "id": "e-solar-gable-west",
+     "kept_free": [],
+     "name": null,
+     "panels": [
+      {"column": 1, "row": 1, "solid": {"bottom": [[3273.6, 1638, 4880.9], [3273.6, 504, 4880.9], [4526.4, 504, 6120], [4526.4, 1638, 6120]], "role": "body", "top": [[3273.6, 1638, 4937.2], [3273.6, 504, 4937.2], [4526.4, 504, 6176.2], [4526.4, 1638, 6176.2]]}},
+      {"column": 2, "row": 1, "solid": {"bottom": [[3273.6, 484, 4880.9], [3273.6, -650, 4880.9], [4526.4, -650, 6120], [4526.4, 484, 6120]], "role": "body", "top": [[3273.6, 484, 4937.2], [3273.6, -650, 4937.2], [4526.4, -650, 6176.2], [4526.4, 484, 6176.2]]}}
+     ],
+     "pitch_deg": 44.7,
+     "plane": "west",
+     "power": 440,
+     "props": {},
+     "provenance": "plan",
+     "roof": "e-roof-gable",
+     "size": [1134, 1762],
+     "state": "planned",
+     "type": "core:solar_panels",
+     "without": []
+    },
+    {
+     "azimuth_deg": 0,
+     "clearance": 200,
+     "determined": true,
+     "edge": 150,
+     "gap": 20,
+     "id": "e-solar-gable-east",
+     "kept_free": [],
+     "name": null,
+     "panels": [
+      {"column": 1, "row": 1, "solid": {"bottom": [[6726.4, -650, 4880.9], [6726.4, 484, 4880.9], [5473.6, 484, 6120], [5473.6, -650, 6120]], "role": "body", "top": [[6726.4, -650, 4937.2], [6726.4, 484, 4937.2], [5473.6, 484, 6176.2], [5473.6, -650, 6176.2]]}},
+      {"column": 2, "row": 1, "solid": {"bottom": [[6726.4, 504, 4880.9], [6726.4, 1638, 4880.9], [5473.6, 1638, 6120], [5473.6, 504, 6120]], "role": "body", "top": [[6726.4, 504, 4937.2], [6726.4, 1638, 4937.2], [5473.6, 1638, 6176.2], [5473.6, 504, 6176.2]]}}
+     ],
+     "pitch_deg": 44.7,
+     "plane": "east",
+     "power": 440,
+     "props": {},
+     "provenance": "plan",
+     "roof": "e-roof-gable",
+     "size": [1134, 1762],
+     "state": "planned",
+     "type": "core:solar_panels",
+     "without": []
+    },
+    {
+     "azimuth_deg": 0,
+     "clearance": 200,
+     "determined": true,
+     "edge": 200,
+     "gap": 20,
+     "id": "e-solar-dormer",
+     "kept_free": [],
+     "name": null,
+     "panels": [
+      {"column": 1, "row": 1, "solid": {"bottom": [[18335.9, 328, 4592.4], [18335.9, 2090, 4592.4], [17343.1, 2090, 5140.4], [17343.1, 328, 5140.4]], "role": "body", "top": [[18335.9, 328, 4638], [18335.9, 2090, 4638], [17343.1, 2090, 5186.1], [17343.1, 328, 5186.1]]}},
+      {"column": 2, "row": 1, "solid": {"bottom": [[18335.9, 2110, 4592.4], [18335.9, 3872, 4592.4], [17343.1, 3872, 5140.4], [17343.1, 2110, 5140.4]], "role": "body", "top": [[18335.9, 2110, 4638], [18335.9, 3872, 4638], [17343.1, 3872, 5186.1], [17343.1, 2110, 5186.1]]}}
+     ],
+     "pitch_deg": 28.9,
+     "plane": "front",
+     "power": 440,
+     "props": {},
+     "provenance": "plan",
+     "roof": "e-dormer",
+     "size": [1762, 1134],
+     "state": "planned",
+     "type": "core:solar_panels",
+     "without": []
+    },
+    {
+     "azimuth_deg": null,
+     "clearance": 200,
+     "determined": true,
+     "edge": 300,
+     "gap": 20,
+     "id": "e-solar-garage",
+     "kept_free": [],
+     "name": null,
+     "panels": [
+      {"column": 1, "row": 1, "solid": {"bottom": [[-6463, 702, 2780], [-4701, 702, 2780], [-4701, 1836, 2780], [-6463, 1836, 2780]], "role": "body", "top": [[-6463, 702, 2820], [-4701, 702, 2820], [-4701, 1836, 2820], [-6463, 1836, 2820]]}},
+      {"column": 2, "row": 1, "solid": {"bottom": [[-4681, 702, 2780], [-2919, 702, 2780], [-2919, 1836, 2780], [-4681, 1836, 2780]], "role": "body", "top": [[-4681, 702, 2820], [-2919, 702, 2820], [-2919, 1836, 2820], [-4681, 1836, 2820]]}},
+      {"column": 1, "row": 2, "solid": {"bottom": [[-6463, 1856, 2780], [-4701, 1856, 2780], [-4701, 2990, 2780], [-6463, 2990, 2780]], "role": "body", "top": [[-6463, 1856, 2820], [-4701, 1856, 2820], [-4701, 2990, 2820], [-6463, 2990, 2820]]}},
+      {"column": 2, "row": 2, "solid": {"bottom": [[-4681, 1856, 2780], [-2919, 1856, 2780], [-2919, 2990, 2780], [-4681, 2990, 2780]], "role": "body", "top": [[-4681, 1856, 2820], [-2919, 1856, 2820], [-2919, 2990, 2820], [-4681, 2990, 2820]]}}
+     ],
+     "pitch_deg": 0,
+     "plane": "top",
+     "power": 440,
+     "props": {},
+     "provenance": "plan",
+     "roof": "e-roof-garage",
+     "size": [1762, 1134],
+     "state": "planned",
+     "type": "core:solar_panels",
+     "without": [
+      {"column": 3, "row": 1, "solid": {"bottom": [[-2899, 702, 2780], [-1137, 702, 2780], [-1137, 1836, 2780], [-2899, 1836, 2780]], "role": "body", "top": [[-2899, 702, 2820], [-1137, 702, 2820], [-1137, 1836, 2820], [-2899, 1836, 2820]]}},
+      {"column": 3, "row": 2, "solid": {"bottom": [[-2899, 1856, 2780], [-1137, 1856, 2780], [-1137, 2990, 2780], [-2899, 2990, 2780]], "role": "body", "top": [[-2899, 1856, 2820], [-1137, 1856, 2820], [-1137, 2990, 2820], [-2899, 2990, 2820]]}},
+      {"column": 1, "row": 3, "solid": {"bottom": [[-6463, 3010, 2780], [-4701, 3010, 2780], [-4701, 4144, 2780], [-6463, 4144, 2780]], "role": "body", "top": [[-6463, 3010, 2820], [-4701, 3010, 2820], [-4701, 4144, 2820], [-6463, 4144, 2820]]}},
+      {"column": 2, "row": 3, "solid": {"bottom": [[-4681, 3010, 2780], [-2919, 3010, 2780], [-2919, 4144, 2780], [-4681, 4144, 2780]], "role": "body", "top": [[-4681, 3010, 2820], [-2919, 3010, 2820], [-2919, 4144, 2820], [-4681, 4144, 2820]]}},
+      {"column": 3, "row": 3, "solid": {"bottom": [[-2899, 3010, 2780], [-1137, 3010, 2780], [-1137, 4144, 2780], [-2899, 4144, 2780]], "role": "body", "top": [[-2899, 3010, 2820], [-1137, 3010, 2820], [-1137, 4144, 2820], [-2899, 4144, 2820]]}},
+      {"column": 1, "row": 4, "solid": {"bottom": [[-6463, 4164, 2780], [-4701, 4164, 2780], [-4701, 5298, 2780], [-6463, 5298, 2780]], "role": "body", "top": [[-6463, 4164, 2820], [-4701, 4164, 2820], [-4701, 5298, 2820], [-6463, 5298, 2820]]}},
+      {"column": 2, "row": 4, "solid": {"bottom": [[-4681, 4164, 2780], [-2919, 4164, 2780], [-2919, 5298, 2780], [-4681, 5298, 2780]], "role": "body", "top": [[-4681, 4164, 2820], [-2919, 4164, 2820], [-2919, 5298, 2820], [-4681, 5298, 2820]]}},
+      {"column": 3, "row": 4, "solid": {"bottom": [[-2899, 4164, 2780], [-1137, 4164, 2780], [-1137, 5298, 2780], [-2899, 5298, 2780]], "role": "body", "top": [[-2899, 4164, 2820], [-1137, 4164, 2820], [-1137, 5298, 2820], [-2899, 5298, 2820]]}}
+     ]
+    },
+    {
+     "azimuth_deg": 270,
+     "clearance": 200,
+     "determined": true,
+     "edge": 300,
+     "gap": 20,
+     "id": "e-solar-second",
+     "kept_free": [{"id": "w-gable", "ring": [[2800, -300, 2967.8], [5000, -300, 2967.8], [7200, -300, 2967.8], [7200, 0, 3219.5], [5000, 0, 3219.5], [2800, 0, 3219.5]]}, {"id": "e-roof-gable", "ring": [[2800, -500, 2800], [5000, -500, 2800], [7200, -500, 2800], [7200, 1287.6, 4299.9], [5000, 3880.8, 6475.9], [2800, 1287.6, 4299.9]]}],
+     "name": null,
+     "panels": [
+      {"column": 1, "row": 1, "solid": {"bottom": [[-200, 1055.3, 4209.5], [934, 1055.3, 4209.5], [934, 2405.1, 5342.1], [-200, 2405.1, 5342.1]], "role": "body", "top": [[-200, 1055.3, 4261.7], [934, 1055.3, 4261.7], [934, 2405.1, 5394.3], [-200, 2405.1, 5394.3]]}},
+      {"column": 2, "row": 1, "solid": {"bottom": [[954, 1055.3, 4209.5], [2088, 1055.3, 4209.5], [2088, 2405.1, 5342.1], [954, 2405.1, 5342.1]], "role": "body", "top": [[954, 1055.3, 4261.7], [2088, 1055.3, 4261.7], [2088, 2405.1, 5394.3], [954, 2405.1, 5394.3]]}},
+      {"column": 8, "row": 1, "solid": {"bottom": [[7878, 1055.3, 4209.5], [9012, 1055.3, 4209.5], [9012, 2405.1, 5342.1], [7878, 2405.1, 5342.1]], "role": "body", "top": [[7878, 1055.3, 4261.7], [9012, 1055.3, 4261.7], [9012, 2405.1, 5394.3], [7878, 2405.1, 5394.3]]}},
+      {"column": 9, "row": 1, "solid": {"bottom": [[9032, 1055.3, 4209.5], [10166, 1055.3, 4209.5], [10166, 2405.1, 5342.1], [9032, 2405.1, 5342.1]], "role": "body", "top": [[9032, 1055.3, 4261.7], [10166, 1055.3, 4261.7], [10166, 2405.1, 5394.3], [9032, 2405.1, 5394.3]]}},
+      {"column": 10, "row": 1, "solid": {"bottom": [[10186, 1055.3, 4209.5], [11320, 1055.3, 4209.5], [11320, 2405.1, 5342.1], [10186, 2405.1, 5342.1]], "role": "body", "top": [[10186, 1055.3, 4261.7], [11320, 1055.3, 4261.7], [11320, 2405.1, 5394.3], [10186, 2405.1, 5394.3]]}}
+     ],
+     "pitch_deg": 40,
+     "plane": "south",
+     "props": {},
+     "provenance": "plan",
+     "roof": "e-roof-main",
+     "size": [1134, 1762],
+     "state": "planned",
+     "type": "core:solar_panels",
+     "without": [],
+     "yield": 950
+    }
+   ]
+  },
+  "name": "one side with a power for some of its panels only",
+  "sun": {
+   "fields": [
+    {"good": 0, "id": "e-solar-main-south", "lost": 0, "seasons": [], "shaded": []},
+    {"good": 0, "id": "e-solar-main-north", "lost": 0.02, "seasons": [], "shaded": []},
+    {"good": 0, "id": "e-solar-wing-west", "lost": 0.04, "seasons": [], "shaded": []},
+    {"good": 0, "id": "e-solar-wing-east", "lost": 0.06, "seasons": [], "shaded": []},
+    {"good": 0, "id": "e-solar-gable-west", "lost": 0.08, "seasons": [], "shaded": []},
+    {"good": 0, "id": "e-solar-gable-east", "lost": 0.1, "seasons": [], "shaded": []},
+    {"good": 0, "id": "e-solar-dormer", "lost": 0.12, "seasons": [], "shaded": []},
+    {"good": 0, "id": "e-solar-garage", "lost": 0.14, "seasons": [], "shaded": []}
+   ]
+  },
+  "text": {
+   "de": [
+    {"lost": "", "name": "Dach Haupthaus, Seite nach Süden", "power": "4,4 kWp für 10 von 15", "share": ""},
+    {"lost": "4 %", "name": "Dach Seitenflügel, Seite nach Westen", "power": "3,1 kWp", "share": ""},
+    {"lost": "6 %", "name": "Dach Seitenflügel, Seite nach Osten", "power": "2,6 kWp", "share": ""},
+    {"lost": "2 %", "name": "Dach Haupthaus, Seite nach Norden", "power": "1,8 kWp", "share": ""},
+    {"lost": "14 %", "name": "Dach Garage, Flachdach", "power": "1,8 kWp", "share": ""},
+    {"lost": "8 %", "name": "Dach Zwerchgiebel, Seite nach Westen", "power": "0,9 kWp", "share": ""},
+    {"lost": "10 %", "name": "Dach Zwerchgiebel, Seite nach Osten", "power": "0,9 kWp", "share": ""},
+    {"lost": "12 %", "name": "Gaube, Seite nach Osten", "power": "0,9 kWp", "share": ""}
+   ],
+   "en": [
+    {"lost": "", "name": "Roof of the main house, faces south", "power": "4.4 kWp for 10 of 15", "share": ""},
+    {"lost": "4 %", "name": "Roof of the side wing, faces west", "power": "3.1 kWp", "share": ""},
+    {"lost": "6 %", "name": "Roof of the side wing, faces east", "power": "2.6 kWp", "share": ""},
+    {"lost": "2 %", "name": "Roof of the main house, faces north", "power": "1.8 kWp", "share": ""},
+    {"lost": "14 %", "name": "Roof of the garage, flat roof", "power": "1.8 kWp", "share": ""},
+    {"lost": "8 %", "name": "Roof of the gable, faces west", "power": "0.9 kWp", "share": ""},
+    {"lost": "10 %", "name": "Roof of the gable, faces east", "power": "0.9 kWp", "share": ""},
+    {"lost": "12 %", "name": "Dormer, faces east", "power": "0.9 kWp", "share": ""}
+   ]
+  },
+  "want": {
+   "kilowatts": 16.28,
+   "panels": 42,
+   "sides": [
+    {"faces": "faces south", "fields": ["e-solar-main-south", "e-solar-second"], "kilowatts": 4.4, "name": "Roof of the main house, faces south", "panels": 15, "pitch_deg": 40, "plane": "south", "roof": "e-roof-main", "roof_name": "Roof of the main house", "without_power": 5, "without_yearly": 5, "yearly": 4180},
+    {"faces": "faces west", "fields": ["e-solar-wing-west"], "kilowatts": 3.08, "lost": 0.04, "name": "Roof of the side wing, faces west", "panels": 7, "pitch_deg": 47.2, "plane": "west", "roof": "e-roof-wing", "roof_name": "Roof of the side wing", "yearly": 2530},
+    {"faces": "faces east", "fields": ["e-solar-wing-east"], "kilowatts": 2.64, "lost": 0.06, "name": "Roof of the side wing, faces east", "panels": 6, "pitch_deg": 47.2, "plane": "east", "roof": "e-roof-wing", "roof_name": "Roof of the side wing", "yearly": 2160},
+    {"faces": "faces north", "fields": ["e-solar-main-north"], "kilowatts": 1.76, "lost": 0.02, "name": "Roof of the main house, faces north", "panels": 4, "pitch_deg": 40, "plane": "north", "roof": "e-roof-main", "roof_name": "Roof of the main house", "without_yearly": 4},
+    {"faces": "flat roof", "fields": ["e-solar-garage"], "kilowatts": 1.76, "lost": 0.14, "name": "Roof of the garage, flat roof", "panels": 4, "pitch_deg": 0, "plane": "top", "roof": "e-roof-garage", "roof_name": "Roof of the garage", "without_yearly": 4},
+    {"faces": "faces west", "fields": ["e-solar-gable-west"], "kilowatts": 0.88, "lost": 0.08, "name": "Roof of the gable, faces west", "panels": 2, "pitch_deg": 44.7, "plane": "west", "roof": "e-roof-gable", "roof_name": "Roof of the gable", "without_yearly": 2},
+    {"faces": "faces east", "fields": ["e-solar-gable-east"], "kilowatts": 0.88, "lost": 0.1, "name": "Roof of the gable, faces east", "panels": 2, "pitch_deg": 44.7, "plane": "east", "roof": "e-roof-gable", "roof_name": "Roof of the gable", "without_yearly": 2},
+    {"faces": "faces east", "fields": ["e-solar-dormer"], "kilowatts": 0.88, "lost": 0.12, "name": "Dormer, faces east", "panels": 2, "pitch_deg": 28.9, "plane": "front", "roof": "e-dormer", "roof_name": "Dormer", "without_yearly": 2}
+   ],
+   "without_power": 5,
+   "without_yearly": 19,
+   "yearly": 8870
   }
  }
 ]

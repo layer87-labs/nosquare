@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 	"slices"
+	"strconv"
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/fault"
@@ -35,6 +36,14 @@ const LeftOutText = "%s casts no shade here: with it there is too much to comput
 
 // GuessedText is said beside the result when something throws its shade with a size that nobody has recorded.
 const GuessedText = "%s casts shade here with a size that is only assumed: nobody has recorded how high or how wide it is"
+
+// Percent says a share as whole percent, without the sign. A little is not nothing.
+func Percent(lang string, share float64) string {
+	if share > 0 && share < 0.01 {
+		return i18n.T(lang, "less than %d", 1)
+	}
+	return strconv.FormatFloat(math.Round(share*100), 'f', 0, 64)
+}
 
 // MissingText says what has to be known before anything can be said about the sun.
 func MissingText(s *Sunshine) string {

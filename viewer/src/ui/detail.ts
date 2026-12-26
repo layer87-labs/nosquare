@@ -5,12 +5,13 @@ import { cutEaves } from '../eaves.ts';
 import { dict, type Lang } from '../i18n.ts';
 import { type LiveState, liveRows } from '../live.ts';
 import { type Entity, isOutside, type Model, nodeOf, type Trace } from '../model.ts';
-import { overview, type PanelSide } from '../panels.ts';
+import { overview, type PanelSide, sideTexts } from '../panels.ts';
 import { isInternal, propertyName, propertyText, propsOf } from '../properties.ts';
 import { type Batten, battensUnder } from '../battens.ts';
 import { linesOf, raftersUnder, spacing, weakest } from '../rafters.ts';
 import { panelGap, slabMaterial } from '../scene/parts.ts';
 import { PROVENANCE_COLORS, TOKENS, UNDER } from '../scene/styles.ts';
+import { shareOf } from '../shade.ts';
 import type { Lath } from '../state.ts';
 import type { Format } from '../units.ts';
 import { gutterFall, RAIN_PIPE, GUTTER, waterWay } from '../water.ts';
@@ -237,11 +238,19 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       h('p', { class: 'muted' }, (found.length || near.length || lost.length ? t.buriedNote : t.buriedNone).replace('{d}', within)));
   };
 
+  // worked out once for the card
+  const worked = new Map<string, unknown>();
+  const once = <T>(key: string, work: () => T): T => {
+    if (!worked.has(key)) worked.set(key, work());
+    return worked.get(key) as T;
+  };
+  const rafterFacts = (d: SolarField) => once(`rafters ${d.id}`, () => raftersUnder(model, d));
+  const battenFacts = (d: SolarField) => once(`battens ${d.id}`, () => battensUnder(model, d, rafterFacts(d)));
   /** The recorded rafters below a field of panels, or how to measure them. */
   const rafters = (d: SolarField): (HTMLElement | null)[] => {
     const w = t.solar;
     const quiet = (text: string) => h('p', { class: 'muted' }, text);
-    const found = raftersUnder(model, d);
+    const found = rafterFacts(d);
     if (!found?.recorded) return [quiet(w.raftersMissing)];
     const lines = linesOf(found.under);
     if (!lines.length) return [quiet(found.askew.length ? w.raftersAskew : w.raftersBeside)];
@@ -274,16 +283,16 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     const kwp = (v: number | null) => (v === null ? '' : `${format.number(v, 1)} kWp`);
     const count = (n: number) => (n === 1 ? w.onePanel : w.nPanels.replace('{n}', String(n)));
     const kwh = (v: number) => `${format.number(v, 0)} kWh`;
-    const percent = (v: number) => `${format.number(v * 100, 0)}\u00a0%`;
     const only = (without: number, of: number, text: string) => (without && without < of ? text.replace('{n}', String(of - without)).replace('{all}', String(of)) : '');
-    const way = (s: PanelSide) => (s.flat ? w.flat : s.faces === null ? s.plane : w.faces[s.faces]);
-    const side = (s: PanelSide) => {
+    const texts = sideTexts(model, all, lang);
+    const side = (s: PanelSide, i: number) => {
+      const text = texts[i];
       const pressed = c.mark.includes(d.id) && s.fields.every((id) => c.mark.includes(id)) && s.fields.includes(d.id);
-      const facts = [count(s.panels), s.flat ? '' : s.pitch === null ? t.fallUnknown : `${format.number(s.pitch, 0)}°`, s.lost === null ? '' : w.sideLost.replace('{n}', s.lost > 0 && s.lost < 0.005 ? w.underOne : percent(s.lost))];
-      const sum = [s.share === null ? '' : percent(s.share), s.yearly === null ? '' : kwh(s.yearly) + (s.withoutYearly ? ` ${w.forSome.replace('{n}', String(s.panels - s.withoutYearly)).replace('{all}', String(s.panels))}` : '')];
+      const facts = [count(s.panels), s.flat ? '' : s.pitch === null ? t.fallUnknown : `${format.number(s.pitch, 0)}°`, text.lost && w.sideLost.replace('{n}', text.lost)];
+      const sum = [text.share, s.yearly === null ? '' : kwh(s.yearly) + (s.withoutYearly ? ` ${w.forSome.replace('{n}', String(s.panels - s.withoutYearly)).replace('{all}', String(s.panels))}` : '')];
       return h('li', {},
         h('button', { class: 'roof-side', 'data-hold': `side-${s.roof}-${s.plane}`, 'aria-pressed': String(pressed), title: w.sideHint, onclick: () => actions.side(pressed ? [] : s.fields) },
-          h('span', {}, h('span', {}, `${model.label(s.roof, lang)}, ${way(s)}`), h('span', { class: 'num' }, kwp(s.kilowatts) || w.noPower)),
+          h('span', {}, h('span', {}, text.name), h('span', { class: 'num' }, text.power)),
           h('small', {}, h('span', {}, facts.filter(Boolean).join(' · ')), h('span', { class: 'num' }, sum.filter(Boolean).join(' · ')))),
         pressed && s.fields.length > 1 ? h('ul', { class: 'items' }, ...s.fields.map((id) => h('li', {}, h('button', { class: 'item', onclick: () => actions.select(id) }, h('span', { class: 'grow' }, model.label(id, lang)), h('small', {}, count(model.geo.solar!.find((f) => f.id === id)!.panels.length)))))) : null);
     };
@@ -298,11 +307,11 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
   /** What lies below a field of panels, each to be shown or not. What nobody has entered cannot be shown. */
   const switches = (d: SolarField): HTMLElement => {
     const w = t.solar;
-    const laths = battensUnder(model, d);
+    const [under, laths] = [rafterFacts(d), battenFacts(d)];
     const button = (kind: Lath | 'rafters', name: string, there: boolean, on: boolean, act: () => void) =>
       h('button', { class: 'chip', 'data-hold': `below-${kind}`, 'aria-pressed': String(there && on), disabled: !there, title: there ? null : w.notThere, onclick: act }, h('span', { class: 'swatch', style: `background:${TOKENS[UNDER[kind]][0]}` }), name);
     return h('div', { class: 'switches', role: 'group', 'aria-label': w.showBelow },
-      button('rafters', w.rafterCount, !!raftersUnder(model, d)?.under.length, c.rafters, actions.rafters),
+      button('rafters', w.rafterCount, !!under?.under.length, c.rafters, actions.rafters),
       button('counter', w.counter, !!laths?.counter?.solids.length, c.battens.includes('counter'), () => actions.batten('counter')),
       button('battens', w.battens, !!laths?.battens?.solids.length, c.battens.includes('battens'), () => actions.batten('battens')));
   };
@@ -310,7 +319,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
   const battens = (d: SolarField): (HTMLElement | null)[] => {
     const w = t.solar;
     const quiet = (text: string) => h('p', { class: 'muted' }, text);
-    const found = battensUnder(model, d);
+    const found = battenFacts(d);
     if (!found) return [quiet(w.raftersBeside)];
     let missing = !found.layers;
     const about = (kind: Lath, b: Batten | null) => {
@@ -344,7 +353,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     if (!found) return [];
     if (found.too_large) return [quiet(w.shadeTooLarge)];
     const { shaded } = found;
-    const percent = (v: number) => `${format.number(v * 100, 0)} %`;
+    const percent = (v: number) => shareOf(v, w, (x, digits) => format.number(x, digits));
     const lost = h('ul', { class: 'lost' }, ...shaded.map((p) => h('li', {}, `${w.panelAt.replace('{row}', String(p.row)).replace('{column}', String(p.column))}: −${percent(p.lost)}`)));
     return [
       h('p', {}, shaded.length ? w.shadeSome.replace('{n}', String(shaded.length)).replace('{all}', String(found.good + shaded.length)) : w.shadeNone),
@@ -685,7 +694,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     h('div', { class: 'actions' },
       e.kind === 'room' && h('button', { class: 'btn', onclick: () => actions.focus(c.room === e.id ? null : e.id) }, icon('target'), c.room === e.id ? t.unfocus : t.focus),
       e.kind === 'room' && c.walls && h('a', { class: 'btn', href: c.walls + encodeURIComponent(e.id), title: t.wallsHint }, icon('ruler'), t.walls),
-      e.kind === 'solar' && c.panels && e.data.state !== 'removed' && raftersUnder(model, e.data) && h('a', { class: 'btn', href: c.panels + encodeURIComponent(e.id), title: t.solar.planHint }, icon('ruler'), t.solar.plan),
+      e.kind === 'solar' && c.panels && e.data.state !== 'removed' && rafterFacts(e.data) && h('a', { class: 'btn', href: c.panels + encodeURIComponent(e.id) + (c.battens.length ? '&battens=on' : ''), title: t.solar.planHint }, icon('ruler'), t.solar.plan),
       e.kind === 'roof' && c.roof && s.state !== 'removed' && h('a', { class: 'btn', href: c.roof + encodeURIComponent(e.id), title: t.roofLayersHint }, icon('layers'), t.roofLayers),
       e.kind !== 'room' && h('button', { class: 'btn', onclick: () => actions.zoom(e.id) }, icon('target'), t.zoomTo),
       e.kind !== 'room' && h('button', { class: 'btn', onclick: () => actions.hide(e.id) }, icon('hide'), t.hideThis),

@@ -37,13 +37,10 @@ func allPanels(language string, o *planning.Overview, local func(v float64, digi
 	join := func(parts ...string) string {
 		return strings.Join(slices.DeleteFunc(parts, func(s string) bool { return s == "" }), " · ")
 	}
-	kilowatts := func(v *float64) string {
-		if v == nil {
-			return ""
-		}
-		return local(*v, 1) + " kWp"
+	a := &solarAll{Total: count(o.Panels)}
+	if o.Kilowatts != nil {
+		a.Total = join(a.Total, local(*o.Kilowatts, 1)+" kWp") // how many have a power stands below
 	}
-	a := &solarAll{Total: join(count(o.Panels), kilowatts(o.Kilowatts))}
 	if o.Yearly != nil {
 		a.Yearly = say("solar.yearly", "n", local(*o.Yearly, 0))
 	}
@@ -59,13 +56,7 @@ func allPanels(language string, o *planning.Overview, local func(v float64, digi
 	fields := 0
 	for _, s := range o.Sides {
 		fields += len(s.Fields)
-		x := solarSum{Name: s.RoofName, Power: kilowatts(s.Kilowatts), Fields: strings.Join(s.Fields, ","), First: s.Fields[0]}
-		if x.Name += ", " + s.Faces; s.Faces == "" {
-			x.Name = s.RoofName + ", " + s.Plane
-		}
-		if x.Power == "" {
-			x.Power = say("solar.no_power")
-		}
+		x := solarSum{Name: s.Name, Power: s.PowerText(language), Fields: strings.Join(s.Fields, ","), First: s.Fields[0]}
 		pitch, lost := local(s.Pitch, 0)+"°", ""
 		if s.FallUnknown {
 			pitch = say("solar.fall_unknown")
@@ -73,16 +64,12 @@ func allPanels(language string, o *planning.Overview, local func(v float64, digi
 			pitch = ""
 		}
 		if s.Lost != nil {
-			n := local(*s.Lost*100, 0)
-			if n == "0" && *s.Lost > 0 {
-				n = say("solar.under_one")
-			}
-			lost = say("solar.side_lost", "n", n)
+			lost = say("solar.side_lost", "n", percent(language, *s.Lost))
 		}
 		x.Facts = join(count(s.Panels), pitch, lost)
 		share, yearly := "", ""
 		if s.Share != nil {
-			share = local(*s.Share*100, 0) + " %"
+			share = percent(language, *s.Share) + " %"
 		}
 		if s.Yearly != nil {
 			yearly = local(*s.Yearly, 0) + " kWh"

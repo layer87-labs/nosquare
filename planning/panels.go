@@ -876,7 +876,8 @@ func fields(b *building.Building, g *geometry.Geometry, lang string, slopes []Sl
 					f.KeptFree = append(f.KeptFree, name)
 				}
 			}
-			f.Fixed, f.Rafters, f.Battens = p.Places != nil, raftersOf(g, x.ID, lang), battensOf(g, x.ID, lang)
+			f.Fixed, f.Rafters, f.Battens = p.Places != nil, raftersOf(g, x.ID, lang), nil
+			f.Battens = battensOf(g, f.Rafters, lang)
 			for _, id := range derived.Collides {
 				if id == p.Roof {
 					f.Beyond = true

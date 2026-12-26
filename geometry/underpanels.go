@@ -92,8 +92,8 @@ func RaftersUnder(g *Geometry, field string) *Rafters {
 	if x == nil || len(x.Ring) < 3 {
 		return nil
 	}
-	s := newSlope(r, x)
-	low, _ := gridRing(&s).Bounds()
+	s := bounded(newSlope(r, x))
+	low, _ := gridRing(&s.slope).Bounds()
 	box := func(points []Point3) (a, b [2]float64) {
 		ring := make(plane.Ring, len(points))
 		for i, p := range points {
@@ -440,15 +440,26 @@ func reachesBelow(ring []Point2, panel [2][2]float64) bool {
 	})
 }
 
+// boundedSlope knows the box around its side of the roof, so that rafters elsewhere are told apart at once.
+type boundedSlope struct {
+	slope
+	low, high Point2
+}
+
+func bounded(s slope) boundedSlope {
+	low, high := s.ring.Bounds()
+	return boundedSlope{s, low, high}
+}
+
 // othersThan are the other sides of all roofs, on which a rafter could lie instead.
-func othersThan(g *Geometry, x *RoofPlane) (others []slope) {
+func othersThan(g *Geometry, x *RoofPlane) (others []boundedSlope) {
 	for _, r := range g.Roofs {
 		if r.State == building.Removed || r.Type == RoofWindowType {
 			continue
 		}
 		for i := range r.Planes {
 			if y := &r.Planes[i]; y != x && len(y.Ring) >= 3 {
-				others = append(others, newSlope(r, y))
+				others = append(others, bounded(newSlope(r, y)))
 			}
 		}
 	}
@@ -457,12 +468,12 @@ func othersThan(g *Geometry, x *RoofPlane) (others []slope) {
 
 // carries tells whether a rafter lies below the slope along all of its part that is on it, and belongs to it: one with the
 // pitch of another side that lies closer above it belongs there. So the rafters of the main roof do not count for a dormer.
-func (s *slope) carries(rafter Solid, others []slope) bool {
+func (s *boundedSlope) carries(rafter Solid, others []boundedSlope) bool {
 	deep, follows, near := s.depth(rafter)
 	if !near {
 		return false
 	}
-	return !slices.ContainsFunc(others, func(o slope) bool {
+	return !slices.ContainsFunc(others, func(o boundedSlope) bool {
 		other, its, _ := o.depth(rafter)
 		return its && (!follows || other < deep-sameLine)
 	})
@@ -470,7 +481,7 @@ func (s *slope) carries(rafter Solid, others []slope) bool {
 
 // depth is how deep a rafter lies below the slope, along its part that is on it. It follows the slope when it lies close
 // below the covering and has its pitch; near is less strict, for a rafter that was entered with another pitch.
-func (s *slope) depth(rafter Solid) (mean float64, follows, near bool) {
+func (s *boundedSlope) depth(rafter Solid) (mean float64, follows, near bool) {
 	if len(rafter.Bottom) != 4 || len(rafter.Top) != 4 {
 		return 0, false, false
 	}
@@ -481,6 +492,9 @@ func (s *slope) depth(rafter Solid) (mean float64, follows, near bool) {
 		return p
 	}
 	a, c := end(0, 1), end(2, 3)
+	if min(a[0], c[0]) > s.high[0] || max(a[0], c[0]) < s.low[0] || min(a[1], c[1]) > s.high[1] || max(a[1], c[1]) < s.low[1] {
+		return 0, false, false // on another roof
+	}
 	inside, sum, least, most := 0, 0.0, math.Inf(1), math.Inf(-1)
 	const samples = 20
 	for k := range samples {

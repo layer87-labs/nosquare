@@ -29,8 +29,7 @@ const LINE = 8;
 const LEAST = 50;
 
 /** The recorded battens below a field of solar panels. The same rules as BattensUnder in geometry/battens.go, which feeds the drawing. */
-export function battensUnder(model: Model, field: SolarField): Battens | null {
-  const rafters = raftersUnder(model, field);
+export function battensUnder(model: Model, field: SolarField, rafters = raftersUnder(model, field)): Battens | null {
   const plane = model.geo.roofs.find((r) => r.id === field.roof)?.planes.find((x) => x.id === field.plane);
   const grid = plane && slope(plane.ring);
   if (!rafters || !grid) return null;

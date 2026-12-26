@@ -174,8 +174,10 @@ func (m *Model) jobs(r Request) ([]job, error) {
 			}
 		case "panels":
 			for _, f := range m.g.Solar {
-				if (r.Field == "" || r.Field == f.ID) && (shown(f.State) || r.Planned && f.State == building.Planned) && geometry.RaftersUnder(m.g, f.ID) != nil {
-					add(func(m *Model) *drawing { return m.panelsDrawing(f, cmp.Or(r.Scale, 50), r.Battens) })
+				if (r.Field == "" || r.Field == f.ID) && (shown(f.State) || r.Planned && f.State == building.Planned) {
+					if below := geometry.RaftersUnder(m.g, f.ID); below != nil {
+						add(func(m *Model) *drawing { return m.panelsDrawing(f, below, cmp.Or(r.Scale, 50), r.Battens) })
+					}
 				}
 			}
 		default:

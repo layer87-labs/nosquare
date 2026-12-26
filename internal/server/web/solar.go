@@ -158,7 +158,7 @@ func drawSide(p *planning.Picture) *solarDrawing {
 			if middle := (a[0] + b[0]) / 2; x.Lost != nil && *x.Lost >= planning.MuchShade {
 				d.Paths[len(d.Paths)-1].Class = "panel shaded"
 				d.Labels = append(d.Labels, solarLabel{middle, y - size*0.6, size, strconv.Itoa(x.Column), class},
-					solarLabel{middle, y + size*0.6, size * 0.72, "−" + percent(*x.Lost) + " %", class})
+					solarLabel{middle, y + size*0.6, size * 0.72, "−" + strconv.FormatFloat(math.Round(*x.Lost*100), 'f', 0, 64) + " %", class})
 			} else {
 				d.Labels = append(d.Labels, solarLabel{middle, y, size, strconv.Itoa(x.Column), class})
 			}
@@ -173,7 +173,7 @@ func drawSide(p *planning.Picture) *solarDrawing {
 	return d
 }
 
-func percent(share float64) string { return strconv.FormatFloat(math.Round(share*100), 'f', 0, 64) }
+func percent(language string, share float64) string { return planning.Percent(language, share) }
 
 // drawAround draws the house from above with the letters of its sides, what stands beside it, and north.
 func drawAround(a *survey.RoofAnswer) *solarDrawing {
@@ -311,13 +311,7 @@ func (s *Server) showSolar(w http.ResponseWriter, r *http.Request, c *call, stat
 		return err
 	}
 	number := func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
-	local := func(v float64, digits int) string {
-		text := strconv.FormatFloat(v, 'f', digits, 64)
-		if c.language == "de" {
-			text = strings.ReplaceAll(text, ".", ",")
-		}
-		return text
-	}
+	local := func(v float64, digits int) string { return planning.Number(c.language, v, digits) }
 	sides := func(roof, plane string) []solarSide {
 		var result []solarSide
 		for _, x := range answer.Roofs {
@@ -446,7 +440,7 @@ func (x *solarField) shade(language string, sun planning.FieldSun) {
 	if x.TooLarge = sun.TooLarge; x.TooLarge {
 		return
 	}
-	x.Lost = i18n.T(language, "solar.lost", "n", percent(sun.Lost))
+	x.Lost = i18n.T(language, "solar.lost", "n", percent(language, sun.Lost))
 	if len(sun.Shaded) == 0 {
 		x.Sun = i18n.T(language, "solar.sun_all")
 	} else {
@@ -462,7 +456,7 @@ func (x *solarField) shade(language string, sun planning.FieldSun) {
 				lines[h.Hour] = &solarHour{Hour: strconv.Itoa(h.Hour) + ":00", Lost: [3]string{"–", "–", "–"}}
 			}
 			if i < 3 {
-				lines[h.Hour].Lost[i], lines[h.Hour].Heavy[i] = percent(h.Lost)+" %", h.Lost >= planning.MuchShade
+				lines[h.Hour].Lost[i], lines[h.Hour].Heavy[i] = percent(language, h.Lost)+" %", h.Lost >= planning.MuchShade
 			}
 		}
 	}

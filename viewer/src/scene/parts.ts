@@ -558,8 +558,9 @@ export function buildParts(model: Model): PartInput[] {
         parts.push({ ...common, color: 'solar', mesh: cross, solids: [], panel, cross: true });
       }
     }
-    const laths = attempt(() => battensUnder(model, f));
-    const below = { rafters: attempt(() => raftersUnder(model, f))?.under.flatMap((r) => r.solids), counter: laths?.counter?.solids, battens: laths?.battens?.solids };
+    const rafters = attempt(() => raftersUnder(model, f));
+    const laths = rafters && attempt(() => battensUnder(model, f, rafters));
+    const below = { rafters: rafters?.under.flatMap((r) => r.solids), counter: laths?.counter?.solids, battens: laths?.battens?.solids };
     for (const kind of ['rafters', 'counter', 'battens'] as const) { // the outer ones are drawn over the others
       if (!below[kind]?.length) continue;
       const mesh = emptyMesh();

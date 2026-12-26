@@ -52,11 +52,15 @@ const leastSpacing = 50.0
 
 // BattensUnder finds the recorded battens below a field of panels, or nil when RaftersUnder finds nothing for it.
 func BattensUnder(g *Geometry, field string) *Battens {
-	r := RaftersUnder(g, field)
-	if r == nil {
-		return nil
+	if r := RaftersUnder(g, field); r != nil {
+		return r.Battens(g)
 	}
-	f := g.Solar[slices.IndexFunc(g.Solar, func(f *SolarField) bool { return f.ID == field })]
+	return nil
+}
+
+// Battens are the recorded battens below the field of panels whose rafters these are.
+func (r *Rafters) Battens(g *Geometry) *Battens {
+	f := g.Solar[slices.IndexFunc(g.Solar, func(f *SolarField) bool { return f.ID == r.Field })]
 	roof, x := g.RoofSide(f.OnRoof)
 	result := &Battens{Layers: len(x.Layers) > 0}
 	for _, l := range outsideRafters(x.Layers) {

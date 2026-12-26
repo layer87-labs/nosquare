@@ -163,12 +163,18 @@ func (s *Server) sendDrawing(w http.ResponseWriter, r *http.Request, c *call) er
 			return &Problem{Status: http.StatusUnprocessableEntity, Code: "E_ROOM_UNKNOWN"}
 		}
 	}
+	if drawing.Field != "" && fault.CodeOf(err) == fault.Ref { // a page that was open before
+		return &Problem{Status: http.StatusUnprocessableEntity, Code: "E_PANELS_UNKNOWN"}
+	}
 	if err != nil {
 		return onPaper(err)
 	}
 	name := i18n.T(c.language, "drawing."+drawing.Type) + "-"
 	if a.Room != "" {
 		name += fileName(a.Room) + "-"
+	}
+	if a.Side != "" {
+		name += fileName(a.Side) + "-"
 	}
 	return s.sendPDF(w, r, c, name+fileName(b.Name), document)
 }

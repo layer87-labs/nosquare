@@ -636,6 +636,8 @@ test('the card of solar panels leads to their drawing where there is something t
     v.view = 'states=existing,planned&sel=e-solar-1';
   });
   await expect(link).toHaveAttribute('href', '/drawing?type=panels&field=e-solar-1');
+  await page.evaluate(() => { document.querySelector('nosquare-viewer')!.view = 'states=existing,planned&battens=battens&sel=e-solar-1'; });
+  await expect(link).toHaveAttribute('href', '/drawing?type=panels&field=e-solar-1&battens=on'); // the drawing has what is shown
 });
 
 test('planned solar panels say what shade takes', async ({ page }) => {

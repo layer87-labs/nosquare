@@ -40,8 +40,8 @@ func (m *Model) facing(on geometry.OnRoof) string {
 	return ""
 }
 
-func (m *Model) panelsDrawing(f *geometry.SolarField, scale float64, battens bool) *drawing {
-	r, word := geometry.RaftersUnder(m.g, f.ID), m.t.word
+func (m *Model) panelsDrawing(f *geometry.SolarField, r *geometry.Rafters, scale float64, battens bool) *drawing {
+	word := m.t.word
 	c := newCanvas(scale, m.numbers)
 	k := m.kit
 	k.At(f.ID)
@@ -78,7 +78,7 @@ func (m *Model) panelsDrawing(f *geometry.SolarField, scale float64, battens boo
 	}
 	var laths *geometry.Battens
 	if battens {
-		laths = geometry.BattensUnder(m.g, f.ID)
+		laths = r.Battens(m.g)
 		c.battens(laths)
 	}
 	for _, x := range r.Under {

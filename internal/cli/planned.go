@@ -7,7 +7,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -55,7 +54,7 @@ func plannedListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string)
 		for _, f := range list.Panels {
 			text := fmt.Sprintf("%s  %s: ", f.ID, f.Where) + a.t("%d panels", f.Count)
 			if f.Kilowatts != nil {
-				text += fmt.Sprintf(", %g kWp", *f.Kilowatts)
+				text += ", " + planning.Number(a.lang, *f.Kilowatts, 1) + " kWp"
 			}
 			if f.Known {
 				text += " (" + a.t(planning.BasisText(f.Basis)) + ")"
@@ -173,14 +172,14 @@ func (a *app) sun(s *planning.Sunshine) []string {
 			lines = append(lines, f.ID+"  "+a.t("too much to follow the shade; plan fewer panels"))
 			continue
 		}
-		lines = append(lines, f.ID+"  "+a.t("shade takes %s %% of the direct sun of a year; %d panels lose less than 20 %%", percent(f.Lost), f.Good))
+		lines = append(lines, f.ID+"  "+a.t("shade takes %s %% of the direct sun of a year; %d panels lose less than 20 %%", planning.Percent(a.lang, f.Lost), f.Good))
 		for _, p := range f.Shaded {
-			lines = append(lines, "    "+a.t("row %d, column %d loses %s %%", p.Row, p.Column, percent(p.Lost)))
+			lines = append(lines, "    "+a.t("row %d, column %d loses %s %%", p.Row, p.Column, planning.Percent(a.lang, p.Lost)))
 		}
 		for _, day := range f.Seasons {
 			var hours []string
 			for _, h := range day.Hours {
-				hours = append(hours, fmt.Sprintf("%d:00 %s %%", h.Hour, percent(h.Lost)))
+				hours = append(hours, fmt.Sprintf("%d:00 %s %%", h.Hour, planning.Percent(a.lang, h.Lost)))
 			}
 			lines = append(lines, "    "+seasons[day.Season]+": "+strings.Join(hours, ", "))
 		}
@@ -202,8 +201,6 @@ func (a *app) sun(s *planning.Sunshine) []string {
 	}
 	return append(lines, s.Note)
 }
-
-func percent(share float64) string { return strconv.FormatFloat(math.Round(share*100), 'f', 0, 64) }
 
 // applied is what a change did, and which other fields of solar panels it cost panels.
 type applied struct {
@@ -299,31 +296,24 @@ func (a *app) panelSides(o *planning.Overview) []string {
 	if o == nil || len(o.Sides) < 2 {
 		return nil
 	}
-	sum := func(panels int, kilowatts, yearly *float64, without int) string {
-		text := a.t("%d panels", panels)
-		if kilowatts != nil {
-			text += fmt.Sprintf(", %g kWp", *kilowatts)
-		}
+	sum := func(panels int, power string, yearly *float64, without int) string {
+		text := a.t("%d panels", panels) + ", " + power
 		if yearly != nil {
-			text += ", " + a.t("about %.0f kWh a year", *yearly)
+			text += ", " + a.t("about %s kWh a year", planning.Number(a.lang, *yearly, 0))
 			if without > 0 {
 				text += " (" + a.t("for %d of %d panels: the others have no yield entered", panels-without, panels) + ")"
 			}
 		}
 		return text
 	}
-	lines := []string{"", a.t("All solar panels:") + " " + sum(o.Panels, o.Kilowatts, o.Yearly, o.WithoutYearly)}
+	lines := []string{"", a.t("All solar panels:") + " " + sum(o.Panels, o.PowerText(a.lang), o.Yearly, o.WithoutYearly)}
 	for _, s := range o.Sides {
-		text := "  " + s.RoofName
-		if s.Faces != "" {
-			text += ", " + s.Faces
-		}
-		text += ": " + sum(s.Panels, s.Kilowatts, s.Yearly, s.WithoutYearly)
+		text := "  " + s.Name + ": " + sum(s.Panels, s.PowerText(a.lang), s.Yearly, s.WithoutYearly)
 		if s.Share != nil {
-			text += fmt.Sprintf(", %.0f %%", *s.Share*100)
+			text += ", " + planning.Percent(a.lang, *s.Share) + " %"
 		}
 		if s.Lost != nil {
-			text += ", " + a.t("shade takes %.0f %% of the direct sun", *s.Lost*100)
+			text += ", " + a.t("shade takes %s %% of the direct sun", planning.Percent(a.lang, *s.Lost))
 		}
 		lines = append(lines, text)
 	}

@@ -25,11 +25,11 @@ const (
 	apart, noSpacing   = "%s mm from one to the next (%s)", "spacing not entered"
 )
 
-func battensOf(g *geometry.Geometry, id, lang string) *Battens {
-	found := geometry.BattensUnder(g, id)
-	if found == nil {
+func battensOf(g *geometry.Geometry, r *Rafters, lang string) *Battens {
+	if r == nil {
 		return nil
 	}
+	found := r.Battens(g)
 	result := &Battens{Battens: found}
 	say := func(text string, args ...any) { result.Text = append(result.Text, i18n.T(lang, text, args...)) }
 	if !found.Layers {

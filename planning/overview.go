@@ -2,12 +2,16 @@ package planning
 
 import (
 	"cmp"
+	"fmt"
 	"math"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/i18n"
+	"github.com/layer87-labs/nosquare/internal/plane"
 )
 
 // Overview adds up all solar panels of a building, planned ones and those that are there. The viewer has the same rules in
@@ -29,6 +33,7 @@ type PanelSide struct {
 	Roof     string  `json:"roof"`
 	RoofName string  `json:"roof_name"`
 	Plane    string  `json:"plane"`
+	Name     string  `json:"name"`  // of the roof and the side; where two are called the same, with the number out of Slopes
 	Faces    string  `json:"faces"` // which way, if north is recorded; empty: nobody knows
 	Pitch    float64 `json:"pitch_deg"`
 	// FallUnknown says that Pitch is no knowledge.
@@ -45,7 +50,7 @@ type PanelSide struct {
 }
 
 // overviewOf is nil without panels.
-func overviewOf(b *building.Building, g *geometry.Geometry, lang string) *Overview {
+func overviewOf(b *building.Building, g *geometry.Geometry, lang string, slopes []Slope) *Overview {
 	o := &Overview{Sides: []PanelSide{}}
 	add := func(sum **float64, v float64) {
 		if *sum == nil {
@@ -102,6 +107,18 @@ func overviewOf(b *building.Building, g *geometry.Geometry, lang string) *Overvi
 			s.Share = &share
 		}
 	}
+	names := map[string]int{}
+	for i := range o.Sides {
+		s := &o.Sides[i]
+		s.Name = s.RoofName + ", " + cmp.Or(s.Faces, i18n.T(lang, "sloping side"))
+		names[s.Name]++
+	}
+	for i := range o.Sides {
+		s := &o.Sides[i]
+		if k := slices.IndexFunc(slopes, func(x Slope) bool { return x.Roof == s.Roof && x.Plane == s.Plane }); k >= 0 && names[s.Name] > 1 {
+			s.Name += fmt.Sprintf(" (%d)", slopes[k].Number)
+		}
+	}
 	power := func(s PanelSide) float64 {
 		if s.Kilowatts == nil {
 			return 0
@@ -128,10 +145,43 @@ func (o *Overview) Shade(g *geometry.Geometry, sun *Sunshine) {
 			}
 		}
 		if known == s.Panels {
-			lost = math.Round(lost/float64(known)*1000) / 1000
+			if lost /= float64(known); lost > 0 { // a little is not nothing
+				lost = max(math.Round(lost*1000)/1000, 0.001)
+			}
 			s.Lost = &lost
 		}
 	}
+}
+
+// Number is a number with so many digits, halves rounded up as somebody would by hand: the viewer writes the same.
+func Number(lang string, v float64, digits int) string {
+	unit := math.Pow10(digits)
+	text := strconv.FormatFloat(math.Round(plane.Round(v*unit, 6))/unit, 'f', digits, 64)
+	if lang == "de" {
+		text = strings.ReplaceAll(text, ".", ",")
+	}
+	return text
+}
+
+// PowerText is the power of a side, for so many of its panels as have one.
+func (s PanelSide) PowerText(lang string) string {
+	return powerText(lang, s.Kilowatts, s.Panels, s.WithoutPower)
+}
+
+// PowerText is the power of all panels, for so many as have one.
+func (o Overview) PowerText(lang string) string {
+	return powerText(lang, o.Kilowatts, o.Panels, o.WithoutPower)
+}
+
+func powerText(lang string, kilowatts *float64, panels, without int) string {
+	if kilowatts == nil {
+		return i18n.T(lang, "power not entered")
+	}
+	text := Number(lang, *kilowatts, 1) + " kWp"
+	if without > 0 {
+		text += " " + i18n.T(lang, "for %d of %d", panels-without, panels)
+	}
+	return text
 }
 
 func kilowatts(power float64, panels int) float64 { return math.Round(power*float64(panels)) / 1000 }

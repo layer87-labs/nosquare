@@ -216,7 +216,7 @@ func List(b *building.Building, g *geometry.Geometry, lang string) Plan {
 			p.Devices = append(p.Devices, piece)
 		}
 	}
-	p.Panels, p.Overview = fields(b, g, lang, p.Roofs), overviewOf(b, g, lang)
+	p.Panels, p.Overview = fields(b, g, lang, p.Roofs), overviewOf(b, g, lang, p.Roofs)
 	if len(p.Roofs) > 0 {
 		p.Sides = Sides(g, lang)
 		p.Around = around(b, p.Sides, lang)

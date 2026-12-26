@@ -9,6 +9,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/i18n"
+	"github.com/layer87-labs/nosquare/planning"
 	"github.com/layer87-labs/nosquare/plot"
 	"github.com/layer87-labs/nosquare/storage"
 	"github.com/layer87-labs/nosquare/survey"
@@ -88,6 +90,7 @@ type DrawArgs struct {
 // DrawingAnswer comes with a drawing.
 type DrawingAnswer struct {
 	Room string `json:"room,omitempty"` // the name of the room whose walls it shows
+	Side string `json:"side,omitempty"` // the side of the roof of the one field of solar panels it shows
 }
 
 // Known fills in the default, and drops a storey where it has no meaning.
@@ -580,8 +583,10 @@ func (j *job) drawing(ctx context.Context, now *state) (*Result, error) {
 		answer.Room = j.names(now)(room.ID, said(room.Name))
 	} else if args.Type == PanelsOnRoof {
 		args.Planned = true
-		if args.Field != "" && !slices.ContainsFunc(now.result.Geometry.Solar, func(f *geometry.SolarField) bool { return f.ID == args.Field }) {
-			return nil, fault.New(fault.Ref, cut(args.Field), "no such field of solar panels")
+		if args.Field != "" {
+			if answer.Side = sideOf(now.b, now.result.Geometry, args.Field, j.Input.Tool.Language); answer.Side == "" {
+				return nil, fault.New(fault.Ref, cut(args.Field), "no such field of solar panels")
+			}
 		}
 	} else if !slices.Contains(Drawings, args.Type) {
 		return nil, fault.New(fault.Usage, "type", "no such type of drawing; known: %s", strings.Join(append(slices.Clone(Drawings), PanelsOnRoof, WallsOfRoom), ", "))
@@ -623,6 +628,33 @@ func (j *job) drawing(ctx context.Context, now *state) (*Result, error) {
 		r.Document = out.Bytes()
 	}
 	return r, err
+}
+
+// sideOf is what the side of the roof is called on which a field of panels lies, with a number where there are more fields.
+func sideOf(b *building.Building, g *geometry.Geometry, field, lang string) string {
+	i := slices.IndexFunc(g.Solar, func(f *geometry.SolarField) bool { return f.ID == field })
+	if i < 0 {
+		return ""
+	}
+	on, name := g.Solar[i].OnRoof, field
+	for _, s := range planning.Slopes(b, g, lang) {
+		if s.Roof == on.Roof && s.Plane == on.Plane {
+			name = s.Name
+		}
+	}
+	number, all := 0, 0
+	for k, f := range g.Solar {
+		if f.OnRoof == on {
+			all++
+			if k <= i {
+				number++
+			}
+		}
+	}
+	if all > 1 {
+		name += " " + strconv.Itoa(number)
+	}
+	return name
 }
 
 func (j *job) drawable(ctx context.Context, now *state) (*draw.Model, error) {

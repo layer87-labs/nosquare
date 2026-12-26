@@ -126,10 +126,12 @@ function reachesBelow(ring: P2[], [p, q]: [P2, P2]): boolean {
 
 /** How deep a rafter lies below a side of a roof. It follows it when it lies close below the covering with its pitch; near is less strict, for one entered with another pitch. */
 function depthBelow(ring: P3[], { top, slant }: NonNullable<ReturnType<typeof slope>>) {
+  const [low, high] = bounds(ring.map((p): P2 => [p[0], p[1]]));
   return (s: Solid): { mean: number; follows: boolean; near: boolean } | null => {
     if (s.bottom.length !== 4 || s.top.length !== 4) return null;
     const end = (i: number, j: number) => [0, 1, 2].map((k) => (s.bottom[i][k] + s.bottom[j][k] + s.top[i][k] + s.top[j][k]) / 4);
     const [a, c] = [end(0, 1), end(2, 3)];
+    if ([0, 1].some((k) => Math.min(a[k], c[k]) > high[k] || Math.max(a[k], c[k]) < low[k])) return null; // on another roof
     let [inside, sum, least, most] = [0, 0, Infinity, -Infinity];
     for (let i = 0; i < 20; i++) {
       const t = (i + 0.5) / 20;
