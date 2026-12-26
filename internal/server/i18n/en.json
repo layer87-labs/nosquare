@@ -1264,7 +1264,7 @@
   "solar.left_out": "No shade is counted from {name}: with it there is too much to compute. So there can be more shade than it says here.",
   "solar.guessed": "The shade of {name} is counted with a size that is only assumed: nobody has recorded how high or how wide it is. So it can be more or less.",
   "solar.see_through": "No shade is counted from {name}: nobody has recorded how much of it is closed. So there can be more shade than it says here.",
-  "solar.uncounted": "No shade is counted from {name}: the outline crosses itself. Remove it and enter it again.",
+  "solar.uncounted": "No shade is counted from {name}: the outline crosses itself. Please remove and enter again.",
   "solar.next_remove": "Remove",
   "solar.near": "Moved panels lie on something else or too near to it: {name}. Move them again or lay this side in straight rows.",
   "solar.unplaced": "Nobody knows where in the roof the window “{name}” is, so panels may lie on it here. Often the height of its storey is missing.",

@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"math"
 	"regexp"
 	"strings"
@@ -280,6 +281,15 @@ func TestPreviewOfPanels(t *testing.T) {
 	}
 	none := plan(`{"panels":{"roof":"e-roof","plane":"north","width":4900,"length":5000}}`)
 	holds(t, refusal(t, p, files, none), "no panel fits", "4900 mm along", "5000 mm up", "300 mm away")
+	var fields strings.Builder
+	for n := range 14 {
+		fmt.Fprintf(&fields, "  - {id: \"e-field-%d\", name: \"Field %d\", type: \"core:solar_panels\", state: \"planned\", panels: {roof: \"e-roof\", plane: \"north\", size: [300, 300], upright: true, gap: 20, edge: 100, clearance: 0, places: [[%d, 200]]}}\n", n, n, 500+n*400)
+	}
+	full := maps.Clone(files)
+	full["model/elements/fields.yaml"] = []byte("elements:\n" + fields.String())
+	if said := fmt.Sprint(refusal(t, p, full, none)); !strings.Contains(said, "and goes around") || !strings.Contains(said, "more") || strings.Contains(said, "Field 13") {
+		t.Errorf("of very many the first ten are named: %s", said)
+	}
 	none.Via = "browser" // its page says so beside the field and offers to change it
 	none.Confirmed = true
 	asked(t, p, files, none)

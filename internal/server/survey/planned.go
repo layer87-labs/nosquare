@@ -552,7 +552,7 @@ func noPanels(f planning.Field, list planning.Plan, lang string) error {
 			area, across, up, f.Edge)
 	}
 	return fault.New(fault.Usage, "panels", "no panel fits, so there is nothing to store. This side of the roof has %.1f m²; a panel takes %.0f mm along it and %.0f mm up, stays %.0f mm away from its edges and goes around: %s",
-		area, across, up, f.Edge, harmlessText(strings.Join(free, ", ")))
+		area, across, up, f.Edge, harmlessText(planning.Names(lang, free)))
 }
 
 // costs are the lines a person reads before a change takes panels from a field. The page names it as its card does.
