@@ -51,7 +51,8 @@ func TestSolarPanelsInTheBrowserAndByAnAI(t *testing.T) {
 		t.Errorf("stale: %d", a.Status)
 	}
 	page, head = read()
-	if strings.Count(page, `class="big"`) != 2 || !strings.Contains(page, "faces north-west") {
+	if strings.Count(page, `<section class="card" id="e-`) != 2 || strings.Count(page, `class="big"`) != 3 || // each field has its sum, and all panels together
+		!strings.Contains(page, "faces north-west") || !strings.Contains(page, "Fill another side") {
 		t.Fatalf("no second field: %s", page)
 	}
 	if a := ada.postForm(path, url.Values{"head": {head}, "do": {"single"}, "id": {"e-solar-1"}, "take": {"1,1", "1,2"}}); a.Status != http.StatusSeeOther {

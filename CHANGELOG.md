@@ -31,6 +31,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Rafters below solar panels: those of the main roof no longer count for a dormer with nearly the same pitch, a valley rafter beside the panels no longer counts as one below them, and rafters entered with a pitch some degrees off are no longer called "not entered". (#255)
 - A drawing of solar panels with several hundred rafters fits on a sheet: the table lists the first 100 and says how many more there are. `read_plan` leaves out the single rafters where there are too many for one answer, says so, and keeps the text of each field. (#255)
 - 3D view: rafters and battens below solar panels that cannot be computed are left out and no longer keep a building from opening. (#255)
+- 3D view: a click on a button of the card is no longer lost when new values, such as the shade or the states of a home, arrive at that moment. (#255)
 
 ## 0.14.2 — 2026-12-26
 

@@ -1189,16 +1189,16 @@ test('battens below solar panels are there when somebody asks for them, and the 
   });
   const problems = await open(page, '/?building=detached-house&lang=en#states=existing,planned&sel=e-solar-1');
   await expect(card).toContainText('340 mm from one to the next (measured on site)');
-  expect(await shown()).toEqual(['rafters']);
+  await expect.poll(shown).toEqual(['rafters']); // drawn in the next frame
   await card.getByRole('button', { name: 'Battens', exact: true }).click();
   await expect(card.getByRole('button', { name: 'Battens', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(card.getByRole('button', { name: 'Battens', exact: true })).toBeFocused();
-  expect(await shown()).toEqual(['rafters', 'battens']);
+  await expect.poll(shown).toEqual(['rafters', 'battens']);
   await card.getByRole('button', { name: 'Counter battens' }).click();
-  expect(await shown()).toEqual(['rafters', 'counter', 'battens']);
+  await expect.poll(shown).toEqual(['rafters', 'counter', 'battens']);
   expect(await page.evaluate(() => (document.querySelector('nosquare-viewer') as unknown as { view: string }).view)).toContain('battens=counter,battens');
   await card.getByRole('button', { name: 'Rafters', exact: true }).click();
-  expect(await shown()).toEqual(['counter', 'battens']);
+  await expect.poll(shown).toEqual(['counter', 'battens']);
   expect(await page.evaluate(() => (document.querySelector('nosquare-viewer') as unknown as { view: string }).view)).toContain('rafters=0');
   expect(problems).toEqual([]);
 
@@ -1231,16 +1231,34 @@ test('all solar panels by the sides of the roofs: one side is shown alone, and o
   await expect(south).toContainText('kWh for 10 of 15');
   await south.click();
   await expect(south).toHaveAttribute('aria-pressed', 'true');
-  expect(await strong()).toEqual(['e-solar-main-south', 'e-solar-second']);
+  await expect.poll(strong).toEqual(['e-solar-main-south', 'e-solar-second']); // drawn in the next frame
   await expect(card.getByRole('button', { name: /^\D*5 panels/ })).toBeVisible(); // its fields, one by one
   await south.click();
   await expect(south).toHaveAttribute('aria-pressed', 'false');
-  expect(await strong()).toEqual(everything);
+  await expect.poll(strong).toEqual(everything);
   await card.getByRole('button', { name: /side wing/ }).first().click();
-  expect(await strong()).toHaveLength(1);
+  await expect.poll(strong).toHaveLength(1);
   await page.evaluate(() => { document.querySelector('nosquare-viewer')!.shadowRoot!.querySelector<HTMLElement>('.detail [aria-label="Close"]')?.click(); });
   await expect(card).toBeHidden();
-  expect(await strong()).toEqual(everything);
+  await expect.poll(strong).toEqual(everything);
+  expect(problems).toEqual([]);
+});
+
+test('a click is not lost when the shade arrives while the button is held', async ({ page }) => {
+  let answer = () => {};
+  const wait = new Promise<void>((done) => { answer = done; });
+  await page.route('**/suns/*.json', async (route) => { await wait; await route.fulfill({ json: { fields: [] } }); });
+  const card = page.getByRole('complementary', { name: 'Details' });
+  const problems = await open(page, '/?building=detached-house&lang=en#states=existing,planned&sel=e-solar-1');
+  await page.evaluate(() => document.querySelector('nosquare-viewer')!.setAttribute('sun', './suns/some.json'));
+  const rafters = card.getByRole('button', { name: 'Rafters', exact: true });
+  await expect(rafters).toHaveAttribute('aria-pressed', 'true');
+  await rafters.hover();
+  await page.mouse.down();
+  answer();
+  await expect.poll(() => page.evaluate(() => typeof (document.querySelector('nosquare-viewer') as unknown as { sunshine: unknown }).sunshine)).toBe('object');
+  await page.mouse.up();
+  await expect(rafters).toHaveAttribute('aria-pressed', 'false');
   expect(problems).toEqual([]);
 });
 

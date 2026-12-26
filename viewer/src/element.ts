@@ -49,6 +49,7 @@ type Card = 'show' | 'more';
 type More = 'xray' | 'dims' | 'measure' | 'wire' | 'controls' | 'demo' | 'shutters' | 'home';
 /** Tells a hand on the keyboard from one on the screen; after Tab into an iframe only the release arrives. */
 const INPUT = ['keydown', 'keyup', 'pointerdown'] as const;
+const RELEASE = ['click', 'pointerup', 'pointercancel'] as const;
 
 /** A constructed style sheet works under a content policy without 'unsafe-inline'; a <style> element does not. */
 let sheet: CSSStyleSheet | null = null;
@@ -113,12 +114,27 @@ export class NosquareViewer extends HTMLElement {
     this.keys = e.type !== 'pointerdown';
     this.root.querySelector('.root')?.classList.toggle('keys', this.keys);
   };
+  /** A button of the card is held down. A new card in its place would swallow the click, so it waits until the click is through. */
+  private held = false;
+  private waiting = false;
+  private releasing = 0;
+  private readonly onRelease = (e: Event) => {
+    if (!this.held) return;
+    clearTimeout(this.releasing);
+    const release = () => {
+      this.held = false;
+      if (this.waiting) this.renderDetail();
+    };
+    this.releasing = window.setTimeout(release, 300); // after a tap the click comes a little later
+    if (e.type === 'click') this.held = false; // what it does is shown at once
+  };
   private readonly onCalm = () => this.engine && (this.engine.reducedMotion = this.calm.matches);
 
   connectedCallback() {
     this.dark.addEventListener('change', this.onScheme);
     this.calm.addEventListener('change', this.onCalm);
     for (const type of INPUT) addEventListener(type, this.onInput, true);
+    for (const type of RELEASE) addEventListener(type, this.onRelease, true);
     if (this.model && !this.engine) this.build();
     else if (!this.model) this.fetchSource();
   }
@@ -126,6 +142,8 @@ export class NosquareViewer extends HTMLElement {
     this.dark.removeEventListener('change', this.onScheme);
     this.calm.removeEventListener('change', this.onCalm);
     for (const type of INPUT) removeEventListener(type, this.onInput, true);
+    for (const type of RELEASE) removeEventListener(type, this.onRelease, true);
+    this.held = this.waiting = false;
     this.teardown();
   }
   attributeChangedCallback(name: string, before: string | null, now: string | null) {
@@ -499,6 +517,7 @@ export class NosquareViewer extends HTMLElement {
       h('header', {}, h('div', { class: 'grow' }, h('p', { class: 'eyebrow' }, t.structure), h('h2', {}, model.name(model.geo.building, this.language))), button('close', t.close, () => this.toggleSide())),
       h('div', { class: 'segmented tabs', role: 'tablist' }, tabs.tree, groups.size ? tabs.lines : null, tabs.layers), h('div', { class: 'scroll' }, tree, lines.el, layers.el));
     const detail = h('aside', { class: 'detail card', 'aria-label': t.details, hidden: true });
+    detail.addEventListener('pointerdown', () => { clearTimeout(this.releasing); this.held = true; });
     const section = this.createSection(model, format);
     const hint = h('div', { class: 'hint card', hidden: true, role: 'status' });
     const toast = h('div', { class: 'toast card', hidden: true, role: 'status' });
@@ -1147,8 +1166,10 @@ export class NosquareViewer extends HTMLElement {
     ui.detail.hidden = !e;
     ui.root.classList.toggle('detail-open', !!e);
     if (!e) return ui.detail.replaceChildren();
-    const scroll = ui.detail.firstElementChild?.scrollTop ?? 0;
     const same = ui.detail.dataset.for === e.id;
+    this.waiting = this.held && same;
+    if (this.waiting) return;
+    const scroll = ui.detail.firstElementChild?.scrollTop ?? 0;
     // what the person has just pressed or opened stays so when the card is drawn again
     const held = (this.shadowRoot!.activeElement as HTMLElement | null)?.dataset.hold;
     const opened = [...ui.detail.querySelectorAll<HTMLDetailsElement>('details[data-hold][open]')].map((x) => x.dataset.hold);
