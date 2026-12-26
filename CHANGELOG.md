@@ -30,6 +30,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Rafters below solar panels: one place without rafters, such as at a dormer, is told apart from the usual spacing, and the drawing says when rafters are recorded there that lie below no panel. The drawing shows what the panels go around, such as a dormer or a chimney, with its name. (#255)
 - Rafters below solar panels: those of the main roof no longer count for a dormer with nearly the same pitch, a valley rafter beside the panels no longer counts as one below them, and rafters entered with a pitch some degrees off are no longer called "not entered". (#255)
 - A drawing of solar panels with several hundred rafters fits on a sheet: the table lists the first 100 and says how many more there are. `read_plan` leaves out the single rafters where there are too many for one answer, says so, and keeps the text of each field. (#255)
+- Solar panels that cannot be computed no longer keep a building from opening. They are left out, and `check` names them. The same goes in the 3D view for the rafters and battens below them. (#255)
 
 ## 0.14.2 — 2026-12-26
 

@@ -43,6 +43,17 @@ export function finishColor(model: Model, surface: Surface, fallback: string): s
 
 /** What a slab is made of, when its floor names it. */
 export const slabMaterial = (model: Model, s: Slab): string | undefined => model.geo.rooms.find((r) => r.id === s.room)?.floor.layers.find((l) => l.function === 'structure')?.material;
+
+/** What is only drawn in addition never keeps the building from opening. */
+function attempt<T>(work: () => T): T | null {
+  try {
+    return work();
+  } catch (error) {
+    console.warn('left out of the 3D view:', error);
+    return null;
+  }
+}
+
 const slabColor = (model: Model, s: Slab): string => {
   const material = slabMaterial(model, s);
   return material ? materialColor(model, material, 'concrete') : 'concrete';
@@ -545,8 +556,8 @@ export function buildParts(model: Model): PartInput[] {
         parts.push({ ...common, color: 'solar', mesh: cross, solids: [], panel, cross: true });
       }
     }
-    const laths = battensUnder(model, f);
-    const below = { rafters: raftersUnder(model, f)?.under.flatMap((r) => r.solids), counter: laths?.counter?.solids, battens: laths?.battens?.solids };
+    const laths = attempt(() => battensUnder(model, f));
+    const below = { rafters: attempt(() => raftersUnder(model, f))?.under.flatMap((r) => r.solids), counter: laths?.counter?.solids, battens: laths?.battens?.solids };
     for (const kind of ['rafters', 'counter', 'battens'] as const) { // the outer ones are drawn over the others
       if (!below[kind]?.length) continue;
       const mesh = emptyMesh();
