@@ -102,7 +102,7 @@ Since 1.8, `depth` and `terrain` always count from the ground as it is now. Wher
 Every object carries `determined` and `provenance`, every measured value `sigma` (1 σ) as well.
 
 - `provenance`: `survey` (measured on site), `plan` (read off a drawing), `assumed` (or only told).
-- `determined: false`: a measurement is missing. The values are placeholders (e.g. 2500 mm clear height) and a view must show that, for example dashed.
+- `determined: false`: a measurement is missing. The values are placeholders (e.g. 2500 mm clear height) and a view must show that, for example dashed. A wall, a line or a room can be `false` although all its points are `true`: then two parts of the building each have their place, but nothing says how far one is from the other.
 - A storey whose `elevation` has no value: nobody has measured how high it lies. Heights (`z`) of what is in its rooms fit each other, and nothing else: where they start is a number without meaning. Do not compare them with the ground, the roof or another storey. What does not count from its floor, such as a rafter, a gutter or a window placed on the slope, has a proper height.
 - `measured` on a room that is not determined says what of it was measured on site: `sides` as pairs of corners, `height` true for the clear height, and `missing`, what it takes to determine the room: `sides`, `diagonal`, `openings` (their places along the walls), `height`. Without the key nothing was measured. The corners in `points` say on their own whether the shape is known.
 - A *quantity* is `{"value": 360, "sigma": 5.2, "provenance": "plan", "determined": true}`; `value` is `null` when nothing is known.

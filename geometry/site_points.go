@@ -28,6 +28,7 @@ const (
 type plot struct {
 	*building.Plot
 	plan     *solve.Solution
+	from     []string           // points of the house it was measured from
 	base     float64            // uncertainty of the points of the house that were used
 	terrain  map[string]float64 // measured heights of the surface, also at points of the house
 	sigmas   map[string]float64
@@ -334,6 +335,7 @@ func (w *work) sitePoints() error {
 		}
 	}
 	if len(problem.Points) > 0 {
+		p.from = slices.Sorted(maps.Keys(anchors))
 		for _, q := range []string{problem.Origin, problem.XAxis} {
 			use(q)
 		}

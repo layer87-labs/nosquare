@@ -447,7 +447,7 @@ func (m *Model) knows(r *geometry.Room) knowledge {
 		return certain
 	case r.Measured != nil:
 		return partial
-	case m.placed(r.Points) && r.Provenance == observation.Plan:
+	case m.placed(r.Points) && m.looseEdge(r.Points) && r.Provenance == observation.Plan:
 		return certain
 	}
 	return unmeasured
@@ -457,10 +457,23 @@ func (m *Model) placed(points []string) bool {
 	return !slices.ContainsFunc(points, func(id string) bool { return m.loose[id] })
 }
 
+// looseEdge reports whether the place of an opening among these points is missing. When it is not that, something that is
+// not determined although all its points are joins parts of the building that nobody has measured towards each other.
+func (m *Model) looseEdge(points []string) bool {
+	return slices.ContainsFunc(points, func(id string) bool { p := m.point(id); return p == nil || !p.Determined })
+}
+
 // stands reports whether the place of a wall is known.
 func (m *Model) stands(w *geometry.Wall) bool {
-	return w.Determined || m.placed(w.Faces[0].Points) && m.placed(w.Faces[1].Points) &&
+	return w.Determined || m.placed(w.Faces[0].Points) && m.placed(w.Faces[1].Points) && m.looseEnd(w) &&
 		len(w.Faces[0].Points)+len(w.Faces[1].Points) > 0 && w.Provenance != observation.Assumed
+}
+
+// looseEnd is looseEdge for the ends of the two faces: they decide whether a wall is determined.
+func (m *Model) looseEnd(w *geometry.Wall) bool {
+	return slices.ContainsFunc(w.Faces[:], func(f geometry.WallFace) bool {
+		return len(f.Points) > 0 && m.looseEdge([]string{f.Points[0], f.Points[len(f.Points)-1]})
+	})
 }
 
 // tapedSides are the sides of a room that were measured.

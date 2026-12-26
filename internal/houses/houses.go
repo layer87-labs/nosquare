@@ -163,3 +163,10 @@ func Slope(t testing.TB) *House {
 	}
 	return h
 }
+
+// TwoParts is a storey with a measured room of which only rough coordinates tell where it lies in the plan, and beside
+// it another room and the outside corners, which are only known in that plan. Nothing measured joins the two.
+func TwoParts(t testing.TB) *House {
+	t.Helper()
+	return Open(t, filepath.Join(Root(), "internal", "houses", "testdata", "two-parts"))
+}

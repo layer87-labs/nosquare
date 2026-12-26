@@ -6,7 +6,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ### Fixes
 
-- A room whose sides and diagonals are measured stays determined when rough coordinates are recorded for its corners as well. Before, it was drawn dashed and `check` said that measurements are missing. What only coordinates place beside such a room, for example the outside of its walls, is now shown as not determined until a measurement joins the two. (#215)
+- A measured room with the datum point stays determined when rough coordinates are recorded for its corners as well, and so does what measurements join to it. Before, it was drawn dashed and `check` said that measurements are missing. A wall between such a room and corners that only the plan places stays dashed until measurements tie the two. (#215)
 
 ## 0.14.0 — 2026-12-25
 

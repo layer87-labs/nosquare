@@ -308,9 +308,12 @@ type component struct {
 
 	drawnAlone bool
 
-	x        []float64 // the result, two for every point
-	observed *factor   // what holds it without the defaults
+	result   *fit
+	observed *factor // what holds it without the defaults
 }
+
+// observes tells which rows are no default.
+func (c *component) observes(row int) bool { return c.equations[c.system.owner[row]].Source != Default }
 
 func (c *component) solve(ctx context.Context, start places, solution *Solution) error {
 	c.first = start
@@ -365,11 +368,12 @@ func (c *component) store(ctx context.Context, f *fit, conflicts []Conflict, sol
 	if err := f.check(ctx); err != nil {
 		return err
 	}
-	observed, err := f.only(func(k int) bool { return c.equations[f.owner[k]].Source != Default })
-	if err != nil {
+	var err error
+	if c.observed, err = f.only(freeSigma, c.observes); err != nil {
 		return err
 	}
-	c.x, c.observed = f.x, observed
+	// without what is no longer needed: it is kept until all parts are solved
+	c.result = &fit{system: f.system, sigma: f.sigma, x: f.x, rows: f.rows}
 	names := make([]string, len(c.points))
 	for i, p := range c.points {
 		names[i] = c.names[p]
@@ -699,41 +703,32 @@ func (c *component) residuals(f *fit, conflicts []Conflict, solution *Solution) 
 
 // ---- what is determined
 
-// determine tells which points are known well enough without the defaults. What counts is the place against the datum:
-// how well the place of a whole plan is known says nothing about the shape of what was measured.
-//
-// Where the plan keeps its frame, a part that nothing measured ties to the datum lies beside it as the plan has it, and
-// is as uncertain as the plan is there. When the plan holds the datum itself well enough, a place in the plan is enough.
-// Otherwise a short x axis would make what is far away in the same drawing look unknown.
+// determine tells which points are known well enough without the defaults: in the frame they were solved in, or, where a
+// plan gives that frame, against the datum. How well the place of a whole plan is known says nothing about the shape of
+// what was measured. Only what measurements tie to the origin can be known against it.
 func (n *network) determine(ctx context.Context, components []*component, framed bool, fixed []string, solution *Solution) error {
 	var datum *frame
 	if framed {
-		for _, c := range components {
-			o, a := slices.Index(c.points, n.origin), slices.Index(c.points, n.axis)
-			if o >= 0 && a >= 0 && o != a {
-				datum = newFrame(c, o, a)
-			}
-		}
+		datum = n.datumFrame(components)
 	}
 	for _, c := range components {
-		inPlan := datum == nil || datum.held
-		if !inPlan && c != datum.component { // around fixed points nothing is moved to the datum
-			inPlan = slices.ContainsFunc(c.points, func(p int) bool { return slices.Contains(fixed, n.names[p]) })
-		}
+		// where a point was surveyed nothing is moved: that is the frame of the datum already
+		there := datum == nil || slices.ContainsFunc(c.points, func(p int) bool { return slices.Contains(fixed, n.names[p]) }) && c != datum.component
 		for i, p := range c.points {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			known := inPlan && enough(c.observed.variance(itself(i)))
-			switch {
-			case known || datum == nil:
-			case c == datum.component:
-				known = enough(c.observed.variance(datum.against(i)))
-			case !inPlan:
-				known = enough(c.observed.variance(itself(i)) + datum.observed.variance(datum.carried(vector{c.x[2*i], c.x[2*i+1]})))
+			inPlan := enough(c.observed.variance([2][]share{{{i, vector{1, 0}}}, {{i, vector{0, 1}}}}))
+			atDatum := inPlan && there
+			if datum != nil && c == datum.component && datum.tied[p] {
+				atDatum = enough(datum.factor.variance(datum.against(i)))
 			}
-			if known {
-				solution.Determined[n.names[p]] = true
+			if !inPlan && !atDatum {
+				continue
+			}
+			solution.Determined[n.names[p]] = true
+			if inPlan != atDatum {
+				solution.oneWay[n.names[p]] = atDatum
 			}
 		}
 	}
@@ -742,46 +737,61 @@ func (n *network) determine(ctx context.Context, components []*component, framed
 
 func enough(variance float64) bool { return variance < heldTo*heldTo }
 
-func itself(p int) [2][]share { return [2][]share{{{p, vector{1, 0}}}, {{p, vector{0, 1}}}} }
-
 // frame is the component with the datum before the result is moved there.
 type frame struct {
 	*component
-	o, a   int // origin and axis point
+	factor *factor
+	tied   map[int]bool // points of the building that measurements join to the origin
+	o, a   int          // origin and axis point
 	zero   vector
 	along  vector // from the origin to the axis point
 	length float64
-	held   bool // the plan alone says well enough where the datum is
 }
 
-func newFrame(c *component, o, a int) *frame {
-	r := &frame{component: c, o: o, a: a, zero: vector{c.x[2*o], c.x[2*o+1]}}
-	r.along = minus(vector{c.x[2*a], c.x[2*a+1]}, r.zero)
-	r.length = orOne(size(r.along))
-	r.held = enough(c.observed.variance(itself(o))) && enough(c.observed.variance(itself(a)))
-	return r
+// datumFrame is nil when nothing is moved to the datum, or when what is measured cannot be computed without help.
+func (n *network) datumFrame(components []*component) *frame {
+	for _, c := range components {
+		o, a := slices.Index(c.points, n.origin), slices.Index(c.points, n.axis)
+		if o < 0 || a < 0 || o == a {
+			continue
+		}
+		observed, err := c.result.only(farSigma, c.observes)
+		if err != nil {
+			return nil
+		}
+		x := c.result.x
+		r := &frame{component: c, factor: observed, tied: map[int]bool{}, o: o, a: a, zero: vector{x[2*o], x[2*o+1]}}
+		r.along = minus(vector{x[2*a], x[2*a+1]}, r.zero)
+		r.length = orOne(size(r.along))
+		var measured []indexed
+		for _, e := range c.equations {
+			if e.Source != Default && e.Kind != Coordinate {
+				measured = append(measured, e)
+			}
+		}
+		for _, g := range n.connected(measured, func(...int) bool { return true }) {
+			if slices.Contains(g.points, n.origin) {
+				for _, p := range g.points {
+					r.tied[p] = true
+				}
+			}
+		}
+		return r
+	}
+	return nil
 }
 
-// carried is how moving everything to the datum changes a place of the plan when origin and axis point are off: for both
+// against is how the place of a point against the datum follows from its own, the origin and the axis point: for both
 // directions the points that count, with their factors. Turning the result onto the x axis would not change its length.
-func (r *frame) carried(at vector) [2][]share {
-	away := minus(at, r.zero)
+func (r *frame) against(p int) [2][]share {
+	away := minus(vector{r.result.x[2*p], r.result.x[2*p+1]}, r.zero)
 	across := vector{-r.along[1] / r.length, r.along[0] / r.length}
 	var result [2][]share
 	for i, lever := range (vector{-away[1] / r.length, away[0] / r.length}) { // the axis point off sideways turns everything
 		turn := vector{across[0] * lever, across[1] * lever}
-		origin := turn
-		origin[i]--
-		result[i] = []share{{r.o, origin}, {r.a, vector{-turn[0], -turn[1]}}}
-	}
-	return result
-}
-
-// against is the place of one of its own points against the datum.
-func (r *frame) against(p int) [2][]share {
-	result, own := r.carried(vector{r.x[2*p], r.x[2*p+1]}), itself(p)
-	for i := range result {
-		result[i] = append(result[i], own[i]...)
+		own, origin := vector{}, turn
+		own[i], origin[i] = 1, turn[i]-1
+		result[i] = []share{{p, own}, {r.o, origin}, {r.a, vector{-turn[0], -turn[1]}}}
 	}
 	return result
 }

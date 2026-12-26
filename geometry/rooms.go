@@ -411,7 +411,7 @@ func (w *work) measured(room *building.Room, result *Room) *Measured {
 		found.Missing = append(found.Missing, "diagonal")
 	}
 	if slices.ContainsFunc(room.Boundary, func(p string) bool {
-		return !slices.Contains(corners, p) && !w.determined(p)
+		return !slices.Contains(corners, p) && (!w.determined(p) || w.determined(corners...) && !w.determined(append(slices.Clone(corners), p)...))
 	}) {
 		found.Missing = append(found.Missing, "openings")
 	}

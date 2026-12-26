@@ -117,6 +117,9 @@ type Solution struct {
 	Straightness *float64 // mm, how far points leave the straight wall
 	Folded       []int    // indices of Problem.Rings that came out turned over
 
+	// points that are determined in one of two ways: true against the datum, false in the frame of the plan
+	oneWay map[string]bool
+
 	blocks []mat.Symmetric
 	places map[string]blockPlace
 }
@@ -125,7 +128,19 @@ type blockPlace struct{ block, row int }
 
 // NewSolution returns an empty solution.
 func NewSolution() *Solution {
-	return &Solution{XY: map[string][2]float64{}, Determined: map[string]bool{}, Scatter: 1, places: map[string]blockPlace{}}
+	return &Solution{XY: map[string][2]float64{}, Determined: map[string]bool{}, Scatter: 1, oneWay: map[string]bool{}, places: map[string]blockPlace{}}
+}
+
+// Known tells how a determined point is known: in the frame of the plan it was drawn in, against the datum, or both, which
+// is the usual case. What joins several points is only known when all of them are known in the same way: a measured room
+// that the plan puts only roughly somewhere, and the outside corners in that plan, are both determined, but not the wall
+// between them.
+func (s *Solution) Known(p string) (inPlan, atDatum bool) {
+	if !s.Determined[p] {
+		return false, false
+	}
+	atDatum, one := s.oneWay[p]
+	return !one || !atDatum, !one || atDatum
 }
 
 // AddBlock stores the covariance of points that depend on each other: rows 2i and 2i+1 belong to points[i].

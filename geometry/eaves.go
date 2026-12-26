@@ -57,7 +57,7 @@ func (w *work) placeAtEaves(id string, p *building.Placement) *position {
 	if p.Anchor != ends[0] {
 		along = length - along
 	}
-	result := &position{u: plane.Unit(a, c), element: &roof.ID, determined: w.determined(ends...)}
+	result := &position{u: plane.Unit(a, c), element: &roof.ID, determined: w.determined(ends...), on: ends}
 	result.n = plane.Left(result.u)
 	lift, thickness := w.lift(roof, planeAt(roof, ends))
 	from, to = from+lift, to+lift

@@ -9,6 +9,7 @@ import (
 
 const (
 	freeSigma     = 1000.0 // mm; a direction nothing holds stays at its start value with this uncertainty
+	farSigma      = 1e5    // mm; the same where many points together must not look held by it
 	leastDamping  = 1e-9   // only keeps the equations solvable; weak but real information must not be slowed down
 	mostDamping   = 1e6
 	minRedundancy = 0.01 // below this nothing checks a measurement
@@ -137,10 +138,10 @@ func (f *fit) check(ctx context.Context) error {
 	return nil
 }
 
-// only is the decomposed normal matrix when only some rows count.
-func (f *fit) only(use func(row int) bool) (*factor, error) {
+// only is the decomposed normal matrix when only some rows count. loose is the uncertainty of a direction nothing holds.
+func (f *fit) only(loose float64, use func(row int) bool) (*factor, error) {
 	normal := f.normal(f.rows, f.sigma, use)
-	f.pattern.diagonal(normal, 1/(freeSigma*freeSigma))
+	f.pattern.diagonal(normal, 1/(loose*loose))
 	decomposed, ok := f.pattern.decompose(normal)
 	if !ok {
 		return nil, errNotFinite

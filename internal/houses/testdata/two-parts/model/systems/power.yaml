@@ -1,0 +1,8 @@
+system: {id: "sys-power", type: "elec:circuit", name: "Sockets"}
+nodes:
+  - {id: "n-a1", type: "elec:socket", ports: [{id: "l", role: "in"}], placement: {host: {room: "r-a", edge: ["p-a3", "p-a4"]}, anchor: "p-a4"}}
+  - {id: "n-a2", type: "elec:socket", ports: [{id: "l", role: "in"}], placement: {host: {room: "r-a", edge: ["p-a4", "p-a1"]}, anchor: "p-a4"}}
+  - {id: "n-b1", type: "elec:socket", ports: [{id: "l", role: "in"}], placement: {host: {room: "r-b", edge: ["p-b3", "p-b4"]}, anchor: "p-b4"}}
+segments:
+  - {id: "g-within", type: "elec:cable", from: "n-a1/l", to: "n-a2/l", route: []}
+  - {id: "g-across", type: "elec:cable", from: "n-a1/l", to: "n-b1/l", route: []}

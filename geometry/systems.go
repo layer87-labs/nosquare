@@ -90,6 +90,7 @@ func (w *work) node(n *building.Node, gangs map[string]int) *Node {
 	if at == nil {
 		return nil
 	}
+	w.on[n.ID] = at.on
 	size, _ := w.sizes(n.ID, n.Type)
 	base := 0.0
 	var cover *Quantity
@@ -272,6 +273,7 @@ func (w *work) segment(g *building.Segment, ports map[string]Point3, nodes map[s
 		Size: size, Props: g.Props, State: g.State.Or(), Determined: true,
 	}
 	var provenance []Provenance
+	var on []string // points that give its places
 	use := func(sigma float64, p Provenance, determined bool) {
 		result.Sigma, result.Determined = max(result.Sigma, sigma), result.Determined && determined
 		provenance = append(provenance, p)
@@ -279,6 +281,7 @@ func (w *work) segment(g *building.Segment, ports map[string]Point3, nodes map[s
 	for _, end := range []string{g.From, g.To} {
 		id, _, _ := strings.Cut(end, "/")
 		use(nodes[id].Sigma, nodes[id].Provenance, nodes[id].Determined)
+		on = append(on, w.on[id]...)
 	}
 	outside := false
 	room := func(end string) string {
@@ -306,6 +309,7 @@ func (w *work) segment(g *building.Segment, ports map[string]Point3, nodes map[s
 		result.Points, result.Polyline = append(result.Points, &point), append(result.Polyline, at.at(w.xy[point]))
 		result.Ground = append(result.Ground, at)
 		use(at.Sigma, w.weakest(point), w.determined(point) && at.Depth != nil)
+		on = append(on, point)
 	}
 	if ends[0] != "" {
 		under(0)
@@ -319,10 +323,12 @@ func (w *work) segment(g *building.Segment, ports map[string]Point3, nodes map[s
 		result.Points, result.Polyline = append(result.Points, pointer(v.Via)), append(result.Polyline, at.position)
 		result.Ground = append(result.Ground, nil)
 		use(at.sigma, at.provenance, at.determined)
+		on = append(on, at.on...)
 	}
 	if ends[len(ends)-1] != "" {
 		under(len(ends) - 1)
 	}
+	result.Determined = result.Determined && w.together(on...)
 	result.Points, result.Polyline = append(result.Points, nil), append(result.Polyline, to)
 	result.Ground = append(result.Ground, nil)
 	rooms := make([]string, len(result.Polyline)) // from whose floors the heights count, "" for one of its own

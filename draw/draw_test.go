@@ -759,3 +759,21 @@ func TestRawLevelOnBeams(t *testing.T) {
 		}
 	}
 }
+
+// All corners have a place, but two parts of the storey are not tied to each other: the walls that join them are dashed.
+func TestWallsBetweenPartsThatNothingTiesAreMarked(t *testing.T) {
+	for _, tied := range []bool{false, true} {
+		h := houses.TwoParts(t)
+		if tied {
+			h.Edit("observations/a.jsonl", `"sigma": 300`, `"sigma": 50`)
+		}
+		h.Edit("observations/a.jsonl", `"source": "assumption"`, `"source": "plan"`) // told values are dashed anyway
+		_, r := h.Derive()
+		m := modelOf(t, r.Geometry, "en", 0)
+		for _, w := range m.walls {
+			if m.stands(w) != tied {
+				t.Errorf("tied %v: %s stands: %v", tied, w.ID, !tied)
+			}
+		}
+	}
+}

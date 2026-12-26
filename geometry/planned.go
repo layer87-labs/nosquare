@@ -32,5 +32,24 @@ func Undetermined(ctx context.Context, b *building.Building, values []*observati
 			found[p] = true
 		}
 	}
+	// points of a room that are known in the plan only, beside others known only against the datum, still have to be tied
+	for _, s := range b.Storeys {
+		for _, r := range s.Rooms {
+			var loose []string
+			joined := false
+			for _, p := range r.Boundary {
+				inPlan, atDatum := plan.Known(p)
+				if inPlan && !atDatum {
+					loose = append(loose, p)
+				}
+				joined = joined || atDatum && !inPlan
+			}
+			if joined {
+				for _, p := range loose {
+					found[p] = true
+				}
+			}
+		}
+	}
 	return found, nil
 }
