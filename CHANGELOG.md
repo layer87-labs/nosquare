@@ -13,6 +13,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - AI clients: the preview of solar panels says how many panels there are, in which rows, what they go around and which ones lose much sun to shade, and which things around are not counted in it. (#223, #224)
 - AI clients: a device outside takes a height above the ground, such as an outdoor unit on brackets. (#222)
 - AI clients: "the garage lies 42 cm lower" is one step. A height at a corner with `replaces: current` moves the whole floor. Without it, the answer says when an assumption holds the floor at its storey and how little comes out, and asks first when much of the height would be lost. The height of a floor is in `difference` too.
+- Dark oak and larch are known as materials. Beams, posts and rafters have the colour of their own wood in the 3D view, no longer one colour for every wood. (#252)
 
 ### Fixes
 
@@ -54,6 +55,10 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Lawn and ground no longer show through a terrace or a yard of the building (`core:terrace`) that lies at the height of the ground. Around one that lies deeper, the ground ends in a side.
 - A room that is only planned no longer shows its floor, slab and ceiling when the plan is switched off.
 - 3D view: furniture has solid lines, also when it is planned or when the room around it is still being measured, and its card no longer says that a measurement is missing. A size that was told is enough. A planned piece is no longer see-through either. The card still says that it is planned and where place and size come from, and "Existing" under the plan still hides it. Walls, openings, lines, devices and sanitary fixtures keep their dashes. (#238)
+- A post whose foot and head were measured a little apart leans by that and no longer turns in the wall. (#252)
+- Where an upper floor sags, the walls below end under it. Before, they came out of the floor as a dark strip, in the 3D view as well as in sections, where the clear height was too small by the same amount. (#252)
+- Drawings: the timbers of a frame are drawn whole. Before, the edge of a rail broke off where it lay a few millimetres behind the wall or the post. A brace ends at the post and the beam. (#252)
+- Sheet of a room: beams in the wall just below the ceiling are there, timbers that cross no longer show through each other, and joists that run at a wall are drawn as wide as they are. Rafters behind a finished ceiling or a wall are left out. In the small plan, joists end shortly behind the walls of the room. (#252)
 
 ## 0.14.1 — 2026-12-26
 
