@@ -152,7 +152,7 @@ func TestMemberWithoutAMaterialIsATimber(t *testing.T) {
 		material any
 		want     string
 	}{
-		{"core:post", "oak", "element e" + timber}, {"core:post", nil, "element e" + timber}, {"core:brace", nil, "element e" + bracing},
+		{"core:post", "oak", "element e" + timber}, {"core:post", nil, "element e" + unnamed + timber}, {"core:brace", nil, "element e" + unnamed + bracing},
 		{"core:post", "steel", "element e"}, {"core:ring_beam", nil, "element e"}, {"core:lintel", nil, "element e"},
 		{"core:upstand_beam", nil, "element e"}, {"core:chimney", nil, "element e"},
 	} {
@@ -251,5 +251,22 @@ func TestMemberAcrossTheWall(t *testing.T) {
 		if got := w.across(x.e, x.body); got != x.want {
 			t.Errorf("%s: %t", name, got)
 		}
+	}
+}
+
+// The plate of a roof under 10 mm of plaster is no visible frame, as long as nobody recorded one. An edge of a rail that
+// changes sides with the wall by a few mm is drawn whole all the same.
+func TestMemberWithoutAMaterialStaysUnderThePlaster(t *testing.T) {
+	g := load(t, "detached-house")
+	for id, front := range map[string]float64{"e-a-plate": -10, "e-a-rail": -3} {
+		height := 1000 - 40*front
+		delete(timberAt(g, id, "core:beam", "", p2{360, height}, p2{3360, height}, 120, front).Props, "core.material")
+	}
+	drawn := drawnMembers(t, g)
+	if len(drawn["e-a-plate"]) > 0 {
+		t.Error("a plate under the plaster is drawn")
+	}
+	if len(drawn["e-a-rail"]) == 0 {
+		t.Error("a rail flush with the plaster is missing")
 	}
 }

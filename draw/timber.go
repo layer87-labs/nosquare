@@ -23,7 +23,17 @@ const skin = 5.0
 const (
 	timber  = " timber"
 	bracing = " bracing"
+	unnamed = " unnamed" // before one of these: nobody recorded that it is of wood
 )
+
+// coverOver is how deep a member may lie in the wall and still be seen, mm. One that is only taken for wood is not shown
+// through the plaster of a house where nobody said that its frame is to be seen.
+func coverOver(tag string, wood float64) float64 {
+	if !isTimber(tag) || strings.HasSuffix(tag, unnamed+timber) || strings.HasSuffix(tag, unnamed+bracing) {
+		return skin
+	}
+	return wood
+}
 
 func isTimber(tag string) bool {
 	return strings.HasSuffix(tag, timber) || strings.HasSuffix(tag, bracing)
@@ -32,10 +42,13 @@ func isTimber(tag string) bool {
 // tagOf names the surfaces of an element. What is of concrete or steel lies in or before its wall as it was measured.
 func (m *Model) tagOf(e *geometry.Element) string {
 	tag := "element " + e.ID
-	switch {
-	case !m.carries(e) || !m.wooden(e):
+	if !m.carries(e) || !m.wooden(e) {
 		return tag
-	case e.Type == "core:brace":
+	}
+	if _, recorded := e.Props["core.material"].(string); !recorded {
+		tag += unnamed
+	}
+	if e.Type == "core:brace" {
 		return tag + bracing
 	}
 	return tag + timber
@@ -118,12 +131,12 @@ func orderOf(a, b *face, first, second bool) int {
 	deeper := plane.Round(a.plane.Z(middle)-b.plane.Z(middle), 3)
 	switch {
 	case !second:
-		if deeper <= behind {
+		if deeper <= coverOver(a.tag, behind) {
 			return 1
 		}
 		return 0
 	case !first:
-		if -deeper <= behind {
+		if -deeper <= coverOver(b.tag, behind) {
 			return -1
 		}
 		return 0
@@ -167,10 +180,8 @@ func (w *roomWall) drawMembers(c *Canvas, body shape) {
 				continue
 			}
 			if !w.across(e, x) {
-				tag, deepest := m.tagOf(e), skin
-				if isTimber(tag) {
-					deepest = flush
-				}
+				tag := m.tagOf(e)
+				deepest := coverOver(tag, flush)
 				for _, p := range m.facesOf(x, w.frame, math.Inf(-1), tag, e.ID) {
 					if low, high := p.outline.Bounds(); p.plane.Z(plane.Mid(low, high)) <= deepest {
 						pieces = append(pieces, p)
