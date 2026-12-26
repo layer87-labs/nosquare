@@ -536,7 +536,7 @@ func TestAllPanelsOfABuilding(t *testing.T) {
 			t.Errorf("the page does not say %q", want)
 		}
 	}
-	if strings.Count(page, "% shade") != 8 || strings.Contains(page, " 0 % shade") {
+	if strings.Count(page, "% shade") != 8 || !strings.Contains(page, "under 1 % shade") {
 		t.Errorf("%d sides with their shade", strings.Count(page, "% shade"))
 	}
 	all, _ := at(ada.connect(true, house).must("read_plan", map[string]any{"building_id": house}), "result.panels_overview").(map[string]any)
