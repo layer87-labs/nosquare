@@ -316,7 +316,8 @@ func test(ctx context.Context, args []string) error {
 		defer end()
 		env = []string{databaseVariable + "=" + url}
 	}
-	return stepWith(ctx, env, "go", append([]string{"test"}, args...)...)
+	// go test gives a package ten minutes, too few on a busy machine
+	return stepWith(ctx, env, "go", append([]string{"test", "-timeout", "60m"}, args...)...)
 }
 
 func needsDatabase(args []string) bool {
@@ -351,7 +352,7 @@ func full(ctx context.Context, _ []string) error {
 		}
 		packages = slices.DeleteFunc(strings.Fields(all), func(p string) bool { return strings.Contains(p, "/internal/server") })
 	}
-	if err := test(ctx, append([]string{"-timeout", "60m"}, packages...)); err != nil {
+	if err := test(ctx, packages); err != nil {
 		return err
 	}
 	if err := e2e(ctx, nil); err != nil {
