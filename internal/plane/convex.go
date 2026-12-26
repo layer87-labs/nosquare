@@ -11,7 +11,7 @@ type Convex struct {
 	Corners []P3
 	faces   [][]P3
 	sides   []side
-	edges   []P3 // directions, each once
+	edges   []P3 // see directions
 }
 
 // side is the plane of a face: everything of the body has n·p <= d. n has the length 1 and points outwards.
@@ -125,10 +125,7 @@ func between(bottom, top []P3) (x Convex, dents bool) {
 
 func convexOf(corners []P3, faces [][]P3) Convex {
 	x := Convex{Corners: corners}
-	var middle P3
-	for _, p := range corners {
-		middle = along3(middle, 1/float64(len(corners)), p)
-	}
+	middle := middle3(corners)
 	for _, f := range faces {
 		n := across(f)
 		size := length3(n)
@@ -144,6 +141,17 @@ func convexOf(corners []P3, faces [][]P3) Convex {
 			s.d = max(s.d, dot3(n, p))
 		}
 		x.faces, x.sides = append(x.faces, f), append(x.sides, s)
+	}
+	return x
+}
+
+// directions are those of the edges. Finding out which ones are the same takes longer than everything else about a body,
+// so it waits until somebody asks.
+func (x *Convex) directions() []P3 {
+	if x.edges != nil {
+		return x.edges
+	}
+	for _, f := range x.faces {
 		for i, p := range f {
 			d := sub3(f[(i+1)%len(f)], p)
 			length := length3(d)
@@ -156,7 +164,7 @@ func convexOf(corners []P3, faces [][]P3) Convex {
 			}
 		}
 	}
-	return x
+	return x.edges
 }
 
 // Empty reports whether there is nothing.
@@ -227,10 +235,7 @@ func (x *Convex) Cut(n P3, d float64) Convex {
 
 // around3 puts points of one plane in order around their middle.
 func around3(points []P3, n P3) []P3 {
-	var middle P3
-	for _, p := range points {
-		middle = along3(middle, 1/float64(len(points)), p)
-	}
+	middle := middle3(points)
 	least := 0
 	for i := range n {
 		if math.Abs(n[i]) < math.Abs(n[least]) {
@@ -300,7 +305,11 @@ func (x *Convex) Enters(a, b P3) bool {
 
 // Span is the part of a straight line from a to b that lies inside, as shares of its length.
 func (x *Convex) Span(a, b P3) (from, to float64, ok bool) {
-	const skin = 0.5 // mm; coordinates are rounded to tenths
+	return x.span(a, b, 0.5) // coordinates are rounded to tenths
+}
+
+// span leaves out what is less than skin (mm) below the surface.
+func (x *Convex) span(a, b P3, skin float64) (from, to float64, ok bool) {
 	from, to = 0, 1
 	d := sub3(b, a)
 	for _, s := range x.sides {
@@ -321,7 +330,7 @@ func (x *Convex) Span(a, b P3) (from, to float64, ok bool) {
 
 // Gap is the distance of a straight line from a to b, 0 when it goes through.
 func (x *Convex) Gap(a, b P3) float64 {
-	if x.Enters(a, b) {
+	if _, _, through := x.span(a, b, 0); through {
 		return 0
 	}
 	least := math.Inf(1)
@@ -335,10 +344,10 @@ func (x *Convex) Gap(a, b P3) float64 {
 			if away < 0 || away >= least {
 				continue
 			}
-			foot, before := along3(p, -away, x.sides[i].n), true
+			foot, before, centre := along3(p, -away, x.sides[i].n), true, middle3(f)
 			for k, c := range f {
 				out := cross3(sub3(f[(k+1)%len(f)], c), x.sides[i].n)
-				if dot3(out, sub3(x.middle(), c)) > 0 {
+				if dot3(out, sub3(centre, c)) > 0 {
 					out = along3(P3{}, -1, out)
 				}
 				before = before && dot3(out, sub3(foot, c)) <= 0
@@ -351,11 +360,17 @@ func (x *Convex) Gap(a, b P3) float64 {
 	return Round(least, 3)
 }
 
-func (x *Convex) middle() (m P3) {
-	for _, p := range x.Corners {
-		m = along3(m, 1/float64(len(x.Corners)), p)
+func middle3(points []P3) (m P3) {
+	for _, p := range points {
+		m = along3(m, 1/float64(len(points)), p)
 	}
 	return m
+}
+
+// Work says how much Inside has to do for two bodies, in corners that are looked at. It grows with the third power of
+// their corners.
+func (x *Convex) Work(o *Convex) int {
+	return (len(x.sides) + len(o.sides) + len(x.directions())*len(o.directions())) * (len(x.Corners) + len(o.Corners))
 }
 
 // Inside is how far one of two bodies has to be moved, in the direction in which that is least, until they only touch. It
@@ -383,8 +398,8 @@ func (x *Convex) Inside(o *Convex) float64 {
 			return 0
 		}
 	}
-	for _, e := range x.edges {
-		for _, f := range o.edges {
+	for _, e := range x.directions() {
+		for _, f := range o.directions() {
 			n := cross3(e, f)
 			if length := length3(n); length > 1e-3 && !try(along3(P3{}, 1/length, n)) {
 				return 0
@@ -414,4 +429,32 @@ func Nearest3(a, b, c, d P3) (p, q P3) {
 		}
 	}
 	return along3(a, s, u), along3(c, t, v)
+}
+
+// Clip is what two rings without dents have in common, both counter-clockwise. It is much quicker than Intersection.
+func Clip(a, b Ring) Ring {
+	for i, p := range b {
+		if len(a) == 0 {
+			return nil
+		}
+		q := b[(i+1)%len(b)]
+		d := q.Sub(p)
+		side := func(at P2) float64 { return d[0]*(at[1]-p[1]) - d[1]*(at[0]-p[0]) }
+		kept := make(Ring, 0, len(a)+1)
+		for k, s := range a {
+			t := a[(k+1)%len(a)]
+			u, v := side(s), side(t)
+			if u >= 0 {
+				kept = append(kept, s)
+			}
+			if u < 0 && v > 0 || u > 0 && v < 0 {
+				kept = append(kept, s.Add(u/(u-v), t.Sub(s)))
+			}
+		}
+		a = kept
+	}
+	if len(a) < 3 {
+		return nil
+	}
+	return a
 }

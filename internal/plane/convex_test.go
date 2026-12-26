@@ -3,6 +3,7 @@ package plane
 import (
 	"context"
 	"math"
+	"math/rand/v2"
 	"testing"
 )
 
@@ -149,5 +150,138 @@ func TestNearestPlacesOfTwoPieces(t *testing.T) {
 	} {
 		p, q := Nearest3(c.a, c.b, c.c, c.d)
 		close(t, "distance", Dist3(p, q), c.want, 0.001)
+	}
+}
+
+// towards is the distance of a point from a triangle (C. Ericson, Real-Time Collision Detection, 5.1.5).
+func towards(p, a, b, c P3) float64 {
+	ab, ac, ap := sub3(b, a), sub3(c, a), sub3(p, a)
+	d1, d2 := dot3(ab, ap), dot3(ac, ap)
+	bp, cp := sub3(p, b), sub3(p, c)
+	d3, d4, d5, d6 := dot3(ab, bp), dot3(ac, bp), dot3(ab, cp), dot3(ac, cp)
+	va, vb, vc := d3*d6-d5*d4, d5*d2-d1*d6, d1*d4-d3*d2
+	switch {
+	case d1 <= 0 && d2 <= 0:
+		return Dist3(p, a)
+	case d3 >= 0 && d4 <= d3:
+		return Dist3(p, b)
+	case vc <= 0 && d1 >= 0 && d3 <= 0:
+		return Dist3(p, along3(a, d1/(d1-d3), ab))
+	case d6 >= 0 && d5 <= d6:
+		return Dist3(p, c)
+	case vb <= 0 && d2 >= 0 && d6 <= 0:
+		return Dist3(p, along3(a, d2/(d2-d6), ac))
+	case va <= 0 && d4-d3 >= 0 && d5-d6 >= 0:
+		return Dist3(p, along3(b, (d4-d3)/(d4-d3+d5-d6), sub3(c, b)))
+	}
+	return Dist3(p, along3(along3(a, vb/(va+vb+vc), ab), vc/(va+vb+vc), ac))
+}
+
+// apart is the distance of a line from a body, found by halving: along a line the distance from a body without dents falls
+// and then rises.
+func apart(x *Convex, a, b P3) float64 {
+	at := func(t float64) float64 {
+		p, inside, least := along3(a, t, sub3(b, a)), true, math.Inf(1)
+		for i, f := range x.faces {
+			inside = inside && dot3(x.sides[i].n, p) <= x.sides[i].d
+			for k := 1; k+1 < len(f); k++ {
+				least = min(least, towards(p, f[0], f[k], f[k+1]))
+			}
+		}
+		if inside {
+			return 0
+		}
+		return least
+	}
+	from, to := 0.0, 1.0
+	for range 100 {
+		if s, t := from+(to-from)/3, to-(to-from)/3; at(s) < at(t) {
+			to = t
+		} else {
+			from = s
+		}
+	}
+	return at((from + to) / 2)
+}
+
+func TestHowFarALineIsFromALeaningBody(t *testing.T) {
+	// a rafter that rises 4 in 5: below its middle, away from the ends
+	rafter := Around([]P3{{0, 0, 0}, {80, 0, 0}, {80, 5000, 4000}, {0, 5000, 4000}}, []P3{{0, 0, 280}, {80, 0, 280}, {80, 5000, 4280}, {0, 5000, 4280}})
+	for _, c := range []struct {
+		a, b P3
+		want float64
+	}{
+		{P3{40, 4970, 900}, P3{40, 4970, 1000}, 2323}, // 2976 mm below the end, at right angles to the slope
+		{P3{40, 2500, 1500}, P3{40, 2500, 1900}, 78},
+		{P3{40, 2500, 2380}, P3{40, 2500, 4000}, 78},
+	} {
+		if got := rafter.Gap(c.a, c.b); math.Abs(got-c.want) > 1 {
+			t.Errorf("%v to %v: %v, want %v", c.a, c.b, got, c.want)
+		}
+	}
+	r := rand.New(rand.NewPCG(1, 2))
+	place := func(size float64) P3 {
+		return P3{(r.Float64() - 0.5) * size, (r.Float64() - 0.5) * size, (r.Float64() - 0.5) * size}
+	}
+	for n := range 1500 {
+		run, side, up := place(4000), place(400), place(400) // a leaning block with parallel sides
+		var bottom, top []P3
+		for _, p := range []P3{{}, side, along3(side, 1, run), run} {
+			bottom, top = append(bottom, p), append(top, along3(p, 1, up))
+		}
+		x := Around(bottom, top)
+		if x.Empty() || len(x.sides) < 6 {
+			continue
+		}
+		a, b := place(5000), place(5000)
+		if got, want := x.Gap(a, b), apart(&x, a, b); math.Abs(got-want) > 1 {
+			t.Fatalf("%d: %v to %v is %v from %v, want %v", n, a, b, got, x.Corners, want)
+		}
+	}
+}
+
+// The faces of two round bars that cross say that they meet; only an axis across their edges tells that they do not.
+func TestBarsThatCrossEdgeOnEdge(t *testing.T) {
+	bar := func(z float64, across bool) Convex {
+		var from, to []P3
+		for _, c := range []P2{{10, 0}, {0, 10}, {-10, 0}, {0, -10}} {
+			a, b := P3{-100, c[0], z + c[1]}, P3{100, c[0], z + c[1]}
+			if across {
+				a, b = P3{c[0], -100, z + c[1]}, P3{c[0], 100, z + c[1]}
+			}
+			from, to = append(from, a), append(to, b)
+		}
+		return Around(from, to)
+	}
+	low := bar(0, false)
+	for z, want := range map[float64]float64{18: 2, 21: 0} {
+		high := bar(z, true)
+		close(t, "how deep", low.Inside(&high), want, 0.001)
+	}
+}
+
+func TestClipIsWhatTwoRingsHaveInCommon(t *testing.T) {
+	kit, r := NewKit(context.Background()), rand.New(rand.NewPCG(3, 4))
+	some := func() Ring {
+		var points []P2
+		for range 3 + r.IntN(12) {
+			points = append(points, P2{r.Float64() * 1000, r.Float64() * 1000}.Round())
+		}
+		return Hull(points...).Outline()
+	}
+	met := 0
+	for range 500 {
+		a, b := some(), some()
+		want := kit.Intersection(Polygon(a), Polygon(b)).Area()
+		got := math.Abs(Clip(a, b).DoubleArea()) / 2
+		if math.Abs(got-want) > 300 { // the other one rounds its corners
+			t.Fatalf("%v and %v share %v, want %v", a, b, got, want)
+		}
+		if want > 0 {
+			met++
+		}
+	}
+	if met < 200 || kit.Err() != nil {
+		t.Errorf("%d meet, %v", met, kit.Err())
 	}
 }
