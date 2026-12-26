@@ -43,16 +43,16 @@ More in [docs/architecture.md](docs/architecture.md), [docs/data-model.md](docs/
 ## Commands
 
 ```sh
-go build ./... && go vet ./...
-go test ./draw                          # one package; the whole suite takes minutes and also runs in CI
-npm --prefix viewer ci && npm --prefix viewer run build    # the 3D view, once and after a change in viewer/
-CGO_ENABLED=0 go build -tags viewer ./cmd/nosquare         # the program with the 3D view inside, without C as in the releases
-npm --prefix viewer test
-go run ./internal/cmd/privacy           # looks for private data
+go run ./internal/cmd/dev setup         # once, and after a change in viewer/: the program with the 3D view, ./nosquare
+go run ./internal/cmd/dev quick         # before a commit: format, vet, private data, tests of the changed packages
+go run ./internal/cmd/dev test ./internal/server/web -run TestInvitation    # go test, with a database for the server
+go run ./internal/cmd/dev e2e           # the tests in the browser
 go run ./internal/cmd/licenses -check   # after a change of dependencies
 ```
 
-How to get Go, Node.js, PostgreSQL 18 and a browser on an empty Linux machine, and how to run the tests of the server and in the browser: [CONTRIBUTING.md](CONTRIBUTING.md#an-empty-linux-machine). Without a database the tests of the server are skipped, and that looks like a pass.
+The whole suite takes minutes and also runs in CI. Without a database the tests of the server are skipped, and that looks like a pass; `dev test` starts one of its own.
+
+Before you build something, read [Your first feature](docs/first-feature.md): it names every place a feature touches, with the code of a small one. [How to test](docs/testing.md) says which test belongs to which change, where test data comes from, and what to do with files that are compared byte by byte.
 
 ## Issues, contributions and releases
 
