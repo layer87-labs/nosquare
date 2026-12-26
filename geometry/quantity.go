@@ -90,6 +90,21 @@ func Sources(b *building.Building) func(id string, params ...string) Provenance 
 	}
 }
 
+// Taken is what the model takes for a dimension of which there are one or more values. Nil: it is not the same everywhere,
+// because some count from the raw floor or from ground that was changed since.
+func Taken(b *building.Building, target, param string) *Quantity {
+	rows := newDimensions(b.Rows())[[2]string{target, param}]
+	if len(rows) == 0 || slices.ContainsFunc(rows, func(o *observation.Observation) bool { return o.Datum != "" && o.Datum != "finished" }) ||
+		param == "depth" || param == "height_above_ground" || param == "ground" {
+		return nil
+	}
+	if slices.Contains(ShutterMeasures, param) { // never a mean, see shutter
+		o := observation.Counts(rows)
+		return pointer(quantity(o.Value.Number(), o.Sigma, o.Provenance()))
+	}
+	return pointer(combine(rows))
+}
+
 func newDimensions(rows []*observation.Observation) dimensions {
 	d := dimensions{}
 	for _, o := range rows {

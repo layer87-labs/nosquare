@@ -1030,7 +1030,7 @@ func apply(ctx context.Context, store building.Store, data []byte, where string,
 	if err := node.Decode(spec); err != nil {
 		return nil, false, append(problems, fault.Wrap(fault.Parse, where, err))
 	}
-	b, err := building.Load(ctx, store, building.Limits{})
+	b, err := building.Reload(ctx, store, nil)
 	if err != nil {
 		return nil, false, err
 	}
@@ -1082,7 +1082,7 @@ func apply(ctx context.Context, store building.Store, data []byte, where string,
 		}
 	}
 	files[path] = canon.JSONL(lines)
-	made, err := building.Load(ctx, overlay{store, files}, building.Limits{})
+	made, err := building.Reload(ctx, overlay{store, files}, b)
 	if err != nil {
 		return nil, false, err
 	}

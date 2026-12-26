@@ -49,6 +49,10 @@ type Limits struct {
 	Keys     int     // of one object
 	Problems int     // reported in one pass; the pass ends there
 	Number   float64 // largest absolute value; 1e300 is six bytes in a file and 301 in the canonical form
+
+	// Stored is for a building that was taken in before: what is refused only since then does not keep it closed, so that
+	// its owner can repair it. See Misplaced.
+	Stored bool
 }
 
 // DefaultLimits leave room for a building ten times the size of the office example.

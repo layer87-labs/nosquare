@@ -95,6 +95,7 @@ func (b *Building) Wall(id string) *Wall       { return lookup[Wall](b, id) }
 func (b *Building) Opening(id string) *Opening { return lookup[Opening](b, id) }
 func (b *Building) Element(id string) *Element { return lookup[Element](b, id) }
 func (b *Building) Node(id string) *Node       { return lookup[Node](b, id) }
+func (b *Building) Segment(id string) *Segment { return lookup[Segment](b, id) }
 func (b *Building) Storey(id string) *Storey   { return lookup[Storey](b, id) }
 func (b *Building) System(id string) *System   { return lookup[System](b, id) }
 
@@ -211,6 +212,19 @@ func Load(ctx context.Context, source Reader, limits Limits) (*Building, error) 
 	}
 	l.finish()
 	return l.b, nil
+}
+
+// Reload loads a building again that has been written to since it was opened. What is refused only since it was taken in stays
+// as it is (see Limits.Stored); more of it is refused. Before is nil when it is opened for the first time.
+func Reload(ctx context.Context, source Reader, before *Building) (*Building, error) {
+	b, err := Load(ctx, source, Limits{Stored: true})
+	if err == nil && before != nil {
+		err = b.NewlyMisplaced(before)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return b, nil
 }
 
 func (l *loader) read(ctx context.Context, name string) ([]byte, error) {
