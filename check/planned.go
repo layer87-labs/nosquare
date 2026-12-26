@@ -19,7 +19,7 @@ const (
 	touching = 20.0  // mm between two lines that count as crossing
 	close    = 100.0 // mm to another line
 	unsure   = 500.0 // mm: the most that an uncertain place widens these
-	sampled  = 50.0  // mm between the places of a planned line that are looked at in an opening or a member
+	sampled  = 50.0  // mm between the places of a planned line that are looked at in an opening
 )
 
 type box3 struct{ low, high geometry.Point3 }
@@ -384,7 +384,7 @@ func (c *checker) gapTo3(planned []stretch, o there) (gap, spare float64, at *Pl
 				if flat {
 					floor = unsaid
 				}
-				one, other := nearest(a, b, d, e)
+				one, other := plane.Nearest3(a, b, d, e)
 				at = c.placeOf(one, other, floor, !flat)
 			}
 		}
@@ -409,7 +409,7 @@ func (c *checker) mayMeet(planned, there []stretch) *Place {
 					if flat || floor == "" {
 						floor = unsaid
 					}
-					one, other := nearest(a, b, d, e)
+					one, other := plane.Nearest3(a, b, d, e)
 					return c.placeOf(one, other, floor, false)
 				}
 			}
@@ -434,6 +434,16 @@ func (c *checker) planned() {
 	floating := c.g.Floating()
 	c.levels = levels(c.g)
 	others := c.recorded(floating)
+	type member struct {
+		id     string
+		bodies []body
+	}
+	var members []member
+	for _, e := range c.g.Elements {
+		if e.State != building.Removed && e.State != building.Planned && structural(e.Type) && len(e.Solids) > 0 {
+			members = append(members, member{e.ID, c.bodies(e.Solids...)})
+		}
+	}
 	for _, s := range planned {
 		ends := []string{nodeOfPort(s.From), nodeOfPort(s.To)}
 		list, rough, unchecked := c.stretches(s, floating)
@@ -482,16 +492,12 @@ func (c *checker) planned() {
 				}
 			}
 		}
-		for _, e := range c.g.Elements {
-			if e.State == building.Removed || e.State == building.Planned || !structural(e.Type) || len(e.Solids) == 0 {
-				continue
+		for _, e := range members {
+			if c.Err() != nil {
+				return
 			}
-			var corners []geometry.Point3
-			for _, x := range e.Solids {
-				corners = append(append(corners, x.Bottom...), x.Top...)
-			}
-			if c.runsInto(list, floating.Of(e.ID), boxOf(corners...), func(at geometry.Point3) bool { return inSolid(at, e.Solids) }) {
-				c.add(newFinding("planned_at_member", []string{s.ID, e.ID}))
+			if hits(list, floating.Of(e.id), e.bodies) {
+				c.add(newFinding("planned_at_member", []string{s.ID, e.id}))
 			}
 		}
 		c.underTree(s)
@@ -526,10 +532,47 @@ func (c *checker) runsInto(list []stretch, floor string, box box3, inside func(g
 	return false
 }
 
+// hits reports whether a line runs into one of some bodies. It is as thick as was recorded; one whose size nobody has
+// recorded counts from its middle. Floor is from where the heights of the bodies count, as for a stretch.
+func hits(list []stretch, floor string, bodies []body) bool {
+	const touch = 0.5 // mm that two surfaces may share because coordinates are rounded
+	for _, p := range list {
+		if p.floor != floor {
+			continue
+		}
+		thickness := max(p.size[0], p.size[1])
+		var flat *plane.Convex // of a line with a width and a height
+		for i := range bodies {
+			x := &bodies[i]
+			if !p.box.near(x.box, thickness/2, false) {
+				continue
+			}
+			if x.Enters(p.a, p.b) {
+				return true
+			}
+			if p.size[0] == p.size[1] {
+				if thickness/2 > touch && x.Gap(p.a, p.b) < thickness/2-touch {
+					return true
+				}
+				continue
+			}
+			if flat == nil {
+				bar := geometry.Bar(p.a, p.b, p.size[0], p.size[1])
+				around := plane.Around(bar.Bottom, bar.Top)
+				flat = &around
+			}
+			if x.Inside(flat) > touch {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // free is what is left between the surfaces of two straight lines that are together so wide and so high from the middle, 0
 // where one runs into the other.
 func free(a, b, c, d geometry.Point3, wide, high float64) float64 {
-	p, q := nearest(a, b, c, d)
+	p, q := plane.Nearest3(a, b, c, d)
 	if wide == high {
 		return max(0, plane.Dist3(p, q)-wide)
 	}
@@ -537,36 +580,7 @@ func free(a, b, c, d geometry.Point3, wide, high float64) float64 {
 }
 
 // shortest is the shortest distance between two straight pieces.
-func shortest(a, b, c, d geometry.Point3) float64 { return plane.Dist3(nearest(a, b, c, d)) }
-
-// nearest are the places where two straight pieces come closest to each other.
-func nearest(a, b, c, d geometry.Point3) (p, q geometry.Point3) {
-	var u, v, w [3]float64
-	for i := range u {
-		u[i], v[i], w[i] = b[i]-a[i], d[i]-c[i], a[i]-c[i]
-	}
-	dot := func(x, y [3]float64) float64 { return x[0]*y[0] + x[1]*y[1] + x[2]*y[2] }
-	uu, uv, vv, uw, vw := dot(u, u), dot(u, v), dot(v, v), dot(u, w), dot(v, w)
-	clamp := func(x float64) float64 { return max(0, min(1, x)) }
-	s, t := 0.0, 0.0
-	if det := uu*vv - uv*uv; det > 1e-9*uu*vv {
-		s = clamp((uv*vw - vv*uw) / det)
-	}
-	if vv > 0 {
-		t = (uv*s + vw) / vv
-	}
-	// an end of the second piece is the nearest: look again for the place on the first
-	if clamped := clamp(t); clamped != t || vv == 0 {
-		t = clamped
-		if uu > 0 {
-			s = clamp((t*uv - uw) / uu)
-		}
-	}
-	for i := range p {
-		p[i], q[i] = a[i]+s*u[i], c[i]+t*v[i]
-	}
-	return p, q
-}
+func shortest(a, b, c, d geometry.Point3) float64 { return plane.Dist3(plane.Nearest3(a, b, c, d)) }
 
 func (c *checker) underTree(s *geometry.Segment) {
 	if c.g.Site == nil {
@@ -621,24 +635,6 @@ func structural(kind string) bool {
 	case "core:beam", "core:boxed_beam", "core:joists", "core:rafter", "core:purlin", "core:collar_tie", "core:wall_plate",
 		"core:trimmer", "core:ring_beam", "core:lintel", "core:upstand_beam", "core:post", "core:brace":
 		return true
-	}
-	return false
-}
-
-func inSolid(at geometry.Point3, solids []geometry.Solid) bool {
-	for _, s := range solids {
-		low, high := math.Inf(1), math.Inf(-1)
-		var ring plane.Ring
-		for _, p := range s.Bottom {
-			ring = append(ring, p.Plan())
-			low = min(low, p[2])
-		}
-		for _, p := range s.Top {
-			high = max(high, p[2])
-		}
-		if at[2] > low && at[2] < high && ring.Contains(at.Plan()) {
-			return true
-		}
 	}
 	return false
 }

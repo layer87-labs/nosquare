@@ -70,6 +70,7 @@ type box struct {
 	plan      plane.Ring
 	low, high float64
 	parts     []plane.Ring // of a free object; plan is their hull
+	solids    []geometry.Solid
 }
 
 // fixtures have to stay between floor, ceiling and walls of their room.
@@ -77,8 +78,7 @@ func (c *checker) fixtures() {
 	for _, f := range append(c.devices(), c.furniture()...) {
 		r := c.rooms[f.room]
 		shape := plane.Polygon(f.plan)
-		middle, ok := shape.Centroid()
-		if r == nil || !ok {
+		if r == nil || shape.Empty() {
 			continue
 		}
 		through := func(surface string, value, tolerance float64) {
@@ -87,17 +87,13 @@ func (c *checker) fixtures() {
 				c.add(newFinding("fixture_through_surface", []string{f.id, surface}, number(value), i18n.M(surface)).with(value, ""))
 			}
 		}
-		if len(r.Ceiling.Facets) > 0 {
-			top := plane.NewSurface(r.Ceiling.Facets).Z(middle)
-			if f.low > top-20 { // stands on the roof above
-				continue
-			}
-			through("ceiling", f.high-top, 20)
-		}
-		if len(r.Floor.Facets) > 0 {
-			through("floor", plane.NewSurface(r.Floor.Facets).Z(middle)-f.low, 20)
-		}
 		c.At(f.id)
+		over, above := c.throughCeiling(r, f)
+		if above { // stands on the roof above
+			continue
+		}
+		through("ceiling", over, tight)
+		through("floor", c.throughFloor(r, f), tight)
 		outside := shape.Deviation(c.Intersection(shape, plane.Polygon(r.Polygon)))
 		if len(f.parts) > 0 && outside > 60 { // the hull may reach around a corner of the room, its parts do not
 			outside = 0
@@ -114,18 +110,13 @@ func (c *checker) devices() []box {
 	var result []box
 	for _, s := range c.g.Systems {
 		for _, n := range s.Nodes {
-			width, depth, height := n.Size[0], n.Size[1], n.Size[2]
-			if n.Hidden || n.Mount == "inline" || n.Surface != nil || n.Element != nil || max(width, depth, height) < 300 ||
+			if n.Hidden || n.Mount == "inline" || n.Surface != nil || n.Element != nil || max(n.Size[0], n.Size[1], n.Size[2]) < 300 ||
 				c.b.Registry.Outdoor(n.Type) {
 				continue
 			}
-			back := -depth / 2
-			if n.Mount == "wall" {
-				back = 0
+			if x := n.Body(); x != nil {
+				result = append(result, box{id: n.ID, room: n.Room, plan: plane.PlanRing(x.Bottom), low: x.Bottom[0][2], high: x.Top[0][2], solids: []geometry.Solid{*x}})
 			}
-			plan := plane.Rectangle(n.Position.Plan(), n.Direction, plane.Left(n.Direction),
-				[2]float64{-width / 2, width / 2}, [2]float64{back, back + depth})
-			result = append(result, box{id: n.ID, room: n.Room, plan: plan, low: n.Position[2] - height/2, high: n.Position[2] + height/2})
 		}
 	}
 	return result
@@ -147,7 +138,7 @@ func (c *checker) furniture() []box {
 			c.b.Registry.Outdoor(e.Type) || e.State == building.Removed {
 			continue
 		}
-		f := box{id: e.ID, room: *e.Room, low: math.Inf(1), high: math.Inf(-1)}
+		f := box{id: e.ID, room: *e.Room, solids: solids, low: math.Inf(1), high: math.Inf(-1)}
 		var corners []plane.P2
 		for _, s := range solids {
 			for _, p := range slices.Concat(s.Bottom, s.Top) {

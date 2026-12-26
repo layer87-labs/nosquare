@@ -223,7 +223,10 @@ type checker struct {
 	points map[string]pointAt // determined ones, on demand
 	levels map[string]int     // of what a line runs between, see levels
 	found  []Finding
-	sheet  *survey.Catalogue // on demand, for the numbers of corners
+	lids   map[lidKey]*lid // on demand
+
+	floating *geometry.Floating // on demand
+	sheet    *survey.Catalogue  // on demand, for the numbers of corners
 }
 
 func (c *checker) add(f Finding) { c.found = append(c.found, f) }

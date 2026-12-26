@@ -21,13 +21,54 @@ type part struct {
 	plan      plane.Ring
 	from, to  plane.P2
 	low, high float64
+	leans     *plane.Convex // the body itself, when it does not stand upright between two level ends
 }
 
 type standing struct {
-	id       string
+	id, room string
 	free     bool
 	parts    []part
 	from, to plane.P2
+
+	low, high float64
+}
+
+// partOf looks at a solid from above. One that leans or has a sloping top is more than its plan and its heights.
+func partOf(s geometry.Solid) (p part, ok bool) {
+	p = part{plan: solidPlan(s), low: math.Inf(1), high: math.Inf(-1)}
+	if len(p.plan) < 3 {
+		return p, false
+	}
+	upright := len(s.Bottom) == len(s.Top)
+	for i, q := range s.Bottom {
+		p.low, p.high = min(p.low, q[2]), max(p.high, q[2])
+		upright = upright && plane.R1(q[2]-s.Bottom[0][2]) == 0 && plane.R1(plane.Dist(q.Plan(), s.Top[i].Plan())) <= 0.1
+	}
+	for _, q := range s.Top {
+		p.low, p.high = min(p.low, q[2]), max(p.high, q[2])
+		upright = upright && plane.R1(q[2]-s.Top[0][2]) == 0
+	}
+	if !upright {
+		around := plane.Around(s.Bottom, s.Top)
+		p.leans = &around
+	} else if ring := plane.PlanRing(s.Top); len(ring) > 4 && ring.Simple() { // it may go around a corner
+		p.plan = ring
+	}
+	p.from, p.to = p.plan.Bounds()
+	return p, true
+}
+
+// body is what a part takes up.
+func (p *part) body() *plane.Convex {
+	if p.leans != nil {
+		return p.leans
+	}
+	hull, bottom, top := plane.Hull(p.plan...).Outline(), []geometry.Point3{}, []geometry.Point3{}
+	for _, q := range hull {
+		bottom, top = append(bottom, q.At(p.low)), append(top, q.At(p.high))
+	}
+	x := plane.Around(bottom, top)
+	return &x
 }
 
 // solidPlan is the plan of a solid; its rings can lie beside each other.
@@ -46,16 +87,13 @@ func (c *checker) freeObjects() {
 		if e.Room == nil || e.On != nil || e.State == building.Removed || e.Type == "core:ceiling_void" || e.Type == geometry.NicheType {
 			continue
 		}
-		x := standing{id: e.ID, free: e.Object != "", from: plane.P2{math.Inf(1), math.Inf(1)}, to: plane.P2{math.Inf(-1), math.Inf(-1)}}
+		x := standing{id: e.ID, room: *e.Room, free: e.Object != "", from: plane.P2{math.Inf(1), math.Inf(1)}, to: plane.P2{math.Inf(-1), math.Inf(-1)}, low: math.Inf(1), high: math.Inf(-1)}
 		for _, s := range slices.Concat(e.Solids, c.g.ObjectSolids(e)) {
-			p := part{plan: solidPlan(s), low: math.Inf(1), high: math.Inf(-1)}
-			if len(p.plan) < 3 {
+			p, ok := partOf(s)
+			if !ok {
 				continue
 			}
-			for _, q := range slices.Concat(s.Bottom, s.Top) {
-				p.low, p.high = min(p.low, q[2]), max(p.high, q[2])
-			}
-			p.from, p.to = p.plan.Bounds()
+			x.low, x.high = min(x.low, p.low), max(x.high, p.high)
 			for i := range 2 {
 				x.from[i], x.to[i] = min(x.from[i], p.from[i]), max(x.to[i], p.to[i])
 			}
@@ -80,37 +118,79 @@ func (c *checker) freeObjects() {
 		}
 	}
 	pairs := 0
+	compare := func(a, b *standing) bool {
+		if !a.free && !b.free || apart(a.from, a.to, b.from, b.to) || min(a.high, b.high) <= max(a.low, b.low) {
+			return true
+		}
+		if pairs += len(a.parts) * len(b.parts); pairs > maxPairs {
+			return false
+		}
+		if inside := c.overlap(a, b); inside > tight {
+			value := math.RoundToEven(inside)
+			c.add(newFinding("objects_overlap", []string{a.id, b.id}, number(value), b.id).with(value, "mm"))
+		}
+		return true
+	}
+	var all []*standing
 	for _, r := range c.g.Rooms {
 		list := rooms[r.ID]
-		for i, a := range list {
-			c.At(a.id)
-			for _, b := range list[i+1:] {
-				if c.Err() != nil {
+		for i := range list {
+			all = append(all, &list[i])
+			c.At(list[i].id)
+			for k := range list[i+1:] {
+				if c.Err() != nil || !compare(&list[i], &list[i+1+k]) {
 					return
 				}
-				if !a.free && !b.free || apart(a.from, a.to, b.from, b.to) {
-					continue
-				}
-				if pairs += len(a.parts) * len(b.parts); pairs > maxPairs {
-					return
-				}
-				if inside := c.overlap(a, b); inside > tight {
-					value := math.RoundToEven(inside)
-					c.add(newFinding("objects_overlap", []string{a.id, b.id}, number(value), b.id).with(value, "mm"))
-				}
+			}
+		}
+	}
+	// what reaches through a ceiling or floor meets things of the rooms there
+	reaches := make([]bool, len(all))
+	for i, a := range all {
+		low, high := heights(c.rooms[a.room])
+		reaches[i] = a.free && (a.high > high+tight || a.low < low-tight)
+		if !reaches[i] {
+			continue
+		}
+		c.At(a.id)
+		for k, b := range all {
+			if a.room == b.room || k < i && reaches[k] || c.floats(a.room) != c.floats(b.room) {
+				continue
+			}
+			if c.Err() != nil || !compare(a, b) {
+				return
 			}
 		}
 	}
 }
 
+// heights are the lowest place of the floor of a room and the highest of its ceiling.
+func heights(r *geometry.Room) (low, high float64) {
+	low, high = math.Inf(-1), math.Inf(1)
+	if r.Floor != nil && len(r.Floor.Facets) > 0 {
+		low = boxOf(slices.Concat(r.Floor.Facets...)...).low[2]
+	}
+	if r.Ceiling != nil && len(r.Ceiling.Facets) > 0 {
+		high = boxOf(slices.Concat(r.Ceiling.Facets...)...).high[2]
+	}
+	return low, high
+}
+
 // overlap is how deep two objects are inside each other, 0 when they only touch.
-func (c *checker) overlap(a, b standing) float64 {
+func (c *checker) overlap(a, b *standing) float64 {
 	deepest := 0.0
-	for _, p := range a.parts {
-		for _, q := range b.parts {
+	for i := range a.parts {
+		p := &a.parts[i]
+		for k := range b.parts {
+			q := &b.parts[k]
 			height := min(p.high, q.high) - max(p.low, q.low)
 			if height <= deepest || apart(p.from, p.to, q.from, q.to) {
 				continue
+			}
+			if p.leans != nil || q.leans != nil { // the box around it says too much
+				if height = min(height, p.body().Inside(q.body())); height <= deepest {
+					continue
+				}
 			}
 			shared := c.Intersection(plane.Polygon(p.plan), plane.Polygon(q.plan))
 			for _, piece := range c.Parts(shared) {
