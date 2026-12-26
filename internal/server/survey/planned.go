@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/i18n"
 	"github.com/layer87-labs/nosquare/planning"
+	"github.com/layer87-labs/nosquare/radio"
 )
 
 // The plan of a building: see package planning.
@@ -425,9 +427,16 @@ func (j *job) planning(ctx context.Context, now *state) (*Result, error) {
 	if asks && len(before.Geometry.Solar) > 0 {
 		fields = planning.List(now.b, now.result.Geometry, j.Input.Tool.Language).Panels
 	}
+	figures := figuresOf(now.result.Geometry, args.Radio)
 	after, err := j.replace(ctx, now, files)
 	if err != nil {
 		return nil, err
+	}
+	is := figuresOf(after.result.Geometry, args.Radio)
+	for _, key := range slices.Sorted(maps.Keys(figures)) {
+		if is[key] == nil {
+			c.Remarks = append(c.Remarks, fmt.Sprintf("no longer recorded, because it was left out: %s (was %v)", key, figures[key]))
+		}
 	}
 	losses := planning.Losses(now.b, before, after.result, done.Created, j.Input.Tool.Language)
 	if asks && len(losses) > 0 {
@@ -436,7 +445,104 @@ func (j *job) planning(ctx context.Context, now *state) (*Result, error) {
 	for _, x := range losses {
 		c.Remarks = append(c.Remarks, x.String(j.Input.Tool.Language))
 	}
+	if args.Panels != nil && j.Input.Tool.Via != "browser" {
+		if c.Panels, err = j.panelsNow(ctx, after, args.Panels, done.Created, before.Geometry.Solar); err != nil {
+			return nil, err
+		}
+	}
 	return j.changedTo(ctx, now, after, c)
+}
+
+// figuresOf are the radio figures of the device a change is about. A band is given as a whole: a figure left out of it is
+// not known any more.
+func figuresOf(g *geometry.Geometry, asked *planning.Radio) map[string]any {
+	figures := map[string]any{}
+	if asked == nil || asked.Device == "" {
+		return figures
+	}
+	keys := []string{radio.MeantKey}
+	for _, b := range radio.Bands() {
+		keys = append(keys, radio.PowerKey(b.ID), radio.GainKey(b.ID))
+	}
+	for _, s := range g.Systems {
+		for _, n := range s.Nodes {
+			for _, key := range keys {
+				if v := n.Props[key]; n.ID == asked.Device && v != nil {
+					figures[key] = v
+				}
+			}
+		}
+	}
+	return figures
+}
+
+// PanelsChange is what read_plan would say about a field of solar panels after a change.
+type PanelsChange struct {
+	Fields []planning.Field    `json:"fields"`
+	Sun    []planning.FieldSun `json:"sun,omitempty"`
+	// SunMissing names what is not recorded and needed for the shade: latitude, north.
+	SunMissing []string `json:"sun_missing,omitempty"`
+	Note       string   `json:"note"`
+}
+
+// panelsNow describes the fields that were changed. One without any panel is refused: there would be nothing to store.
+func (j *job) panelsNow(ctx context.Context, after *state, asked *planning.Panels, ids []string, was []*geometry.SolarField) (*PanelsChange, error) {
+	lang := j.Input.Tool.Language
+	list := planning.List(after.b, after.result.Geometry, lang)
+	c := &PanelsChange{Note: list.PanelsNote}
+	layout := asked.ID == "" || asked.Roof != "" || asked.Plane != "" || asked.Width != nil || asked.Length != nil || asked.Upright != nil ||
+		asked.Gap != nil || asked.Edge != nil || asked.Clearance != nil
+	for _, f := range list.Panels {
+		if !slices.Contains(ids, f.ID) {
+			continue
+		}
+		had := slices.ContainsFunc(was, func(x *geometry.SolarField) bool { return x.ID == f.ID && len(x.Panels) > 0 })
+		if f.Count == 0 && len(f.Without) == 0 && (layout || had) { // else only the name or power of an empty field changes
+			return nil, noPanels(f, list, lang)
+		}
+		c.Fields = append(c.Fields, f)
+	}
+	sun, err := planning.Sun(ctx, after.b, after.result.Geometry, lang)
+	if err != nil {
+		return nil, err
+	}
+	c.SunMissing = sun.Missing
+	for _, f := range sun.Fields {
+		if slices.Contains(ids, f.ID) {
+			c.Sun = append(c.Sun, f)
+		}
+	}
+	return c, nil
+}
+
+// noPanels says why not a single panel lies in a field.
+func noPanels(f planning.Field, list planning.Plan, lang string) error {
+	switch {
+	case f.TooMany:
+		return fault.New(fault.Usage, "panels", "no panel is planned: the building would have more panels than the program can lay")
+	case !f.Known:
+		return fault.New(fault.Usage, "panels", "no panel is planned: the place of the roof is not known yet")
+	}
+	area := 0.0
+	if i := slices.IndexFunc(list.Roofs, func(s planning.Slope) bool { return s.Roof == f.Roof && s.Plane == f.Plane }); i >= 0 {
+		area = list.Roofs[i].Area
+	}
+	across, up := f.Length, f.Width
+	if f.Upright {
+		across, up = up, across
+	}
+	free := slices.Clone(f.KeptFree)
+	for _, x := range list.Panels {
+		if x.ID != f.ID && x.Roof == f.Roof && x.Plane == f.Plane && x.Count > 0 {
+			free = append(free, x.Title(lang))
+		}
+	}
+	if len(free) == 0 {
+		return fault.New(fault.Usage, "panels", "no panel fits, so there is nothing to store. This side of the roof has %.1f m²; a panel takes %.0f mm along it and %.0f mm up, and stays %.0f mm away from its edges",
+			area, across, up, f.Edge)
+	}
+	return fault.New(fault.Usage, "panels", "no panel fits, so there is nothing to store. This side of the roof has %.1f m²; a panel takes %.0f mm along it and %.0f mm up, stays %.0f mm away from its edges and goes around: %s",
+		area, across, up, f.Edge, harmlessText(strings.Join(free, ", ")))
 }
 
 // costs are the lines a person reads before a change takes panels from a field. The page names it as its card does.

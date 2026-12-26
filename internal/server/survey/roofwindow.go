@@ -429,7 +429,7 @@ func (j *job) windowWrite(ctx context.Context, now *state) (*Result, error) {
 	if len(b.rows) == 0 {
 		return nil, fault.New(fault.Usage, "", "nothing has changed")
 	}
-	model, err := building.Load(ctx, storage.NewMemory(b.write()), j.Limits.building())
+	model, err := building.Load(ctx, storage.NewMemory(b.write()), j.limits())
 	if err != nil {
 		return nil, err
 	}

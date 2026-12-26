@@ -213,7 +213,7 @@ func (j *job) placeBox(ctx context.Context, now *state, name string, where NewBo
 // askPurpose puts a question on the to-do list for each breaker that was written down without what it is for. The
 // check closes it as soon as that is known.
 func (j *job) askPurpose(ctx context.Context, now *state, c Change) (*state, error) {
-	b, err := building.Load(ctx, storage.NewMemory(now.files), j.Limits.building())
+	b, err := building.Load(ctx, storage.NewMemory(now.files), j.limits())
 	if err != nil {
 		return nil, err
 	}

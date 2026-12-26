@@ -35,8 +35,8 @@ type Place struct {
 	// Opening is a window or door instead of all that: its upper edge on the wall inside, on the side of the drive, or
 	// in the middle as long as nobody has said the side.
 	Opening string   `json:"opening,omitempty" jsonschema:"for a shutter motor, instead of all of the above: the window or door whose shutter it drives; the place at its upper edge is assumed"`
-	Height  *float64 `json:"height,omitempty" jsonschema:"inside: mm above the finished floor; only a device on the ceiling can go without"`
-	Depth   *float64 `json:"depth,omitempty" jsonschema:"outside: mm below the terrain to the top of the line; leave out when not decided"`
+	Height  *float64 `json:"height,omitempty" jsonschema:"inside: mm above the finished floor; only a device on the ceiling can go without. Outside, of a device: mm above the ground"`
+	Depth   *float64 `json:"depth,omitempty" jsonschema:"outside: mm below the terrain to the top of the line; left out when not decided"`
 }
 
 // End is where a line starts or ends: a node that is there, or a new planned device.
@@ -81,7 +81,7 @@ type Request struct {
 	Line     *Line     `json:"line,omitempty" jsonschema:"draw a planned line, or draw one again"`
 	Device   *Device   `json:"device,omitempty" jsonschema:"place a planned device"`
 	Panels   *Panels   `json:"panels,omitempty" jsonschema:"solar panels on a plane of a roof, new or changed"`
-	Shade    *Shade    `json:"shade,omitempty" jsonschema:"a building or a tree next door, only for the shade on the solar panels, new or replaced"`
+	Shade    *Shade    `json:"shade,omitempty" jsonschema:"a building or a tree next door, only for the shade on the solar panels, new or changed"`
 	Sky      *Sky      `json:"sky,omitempty" jsonschema:"latitude and north, without which nothing can be said about the sun"`
 	Radio    *Radio    `json:"radio,omitempty" jsonschema:"for the radio map: data of a device that is there, what walls take, or measured signals"`
 	Remove   []string  `json:"remove,omitempty" jsonschema:"planned lines, devices and fields of panels to drop, or shade that is no longer there"`
@@ -187,7 +187,7 @@ func Apply(b *building.Building, g *geometry.Geometry, files map[string][]byte, 
 		}
 	}
 	if given != 1 || len(r.Measured) > 0 && len(r.Built) == 0 {
-		return nil, Done{}, fault.New(fault.Usage, "", "give one of line, device, panels, shade, sky, radio, remove, built or discard")
+		return nil, Done{}, fault.New(fault.Usage, "", "give one of line, device, panels, shade, sky, radio, remove, built or discard in a call; each is a version of its own")
 	}
 	var done Done
 	var err error
@@ -415,22 +415,23 @@ func (e *editor) locate(p Place) (spot, error) {
 	if p.Opening != "" {
 		return e.above(p)
 	}
+	if p.Depth != nil && (p.Room != "" || p.Storey != "") {
+		return s, fault.New(fault.Usage, "depth", "a depth is below the ground outside; inside, give the height above the floor")
+	}
 	if p.Room != "" {
 		room := e.b.Room(p.Room)
-		if room == nil || len(p.Wall) != 2 {
+		if room == nil {
+			return s, fault.New(fault.Ref, p.Room, "there is no such room; there are: %s", building.Nearest(p.Room, e.b.IDs("room")))
+		}
+		if len(p.Wall) != 2 {
 			return s, fault.New(fault.Ref, p.Room, "give a room of the building and two corners of one of its walls")
 		}
 		if p.Along == nil {
 			return s, fault.New(fault.Usage, p.Room, "a place at a wall needs along, the distance from the first of the two corners")
 		}
-		i := slices.Index(room.Boundary, p.Wall[0])
-		j := slices.Index(room.Boundary, p.Wall[1])
-		n := len(room.Boundary)
-		if i < 0 || j < 0 || (i+1)%n != j && (j+1)%n != i {
-			return s, fault.New(fault.Ref, p.Room, "these two corners are no wall of the room")
-		}
-		if (i+1)%n != j {
-			i, j = j, i
+		i, j, ok := e.wall(room.Boundary, p.Wall[0], p.Wall[1])
+		if !ok {
+			return s, fault.New(fault.Ref, p.Room, "these two corners are no wall of the room; its walls: %s", strings.Join(e.walls(room.Boundary), ", "))
 		}
 		s.room, s.wall, s.along = p.Room, [2]string{room.Boundary[i], room.Boundary[j]}, *p.Along
 		if p.Wall[0] != room.Boundary[i] { // along was counted from the other corner
@@ -450,10 +451,18 @@ func (e *editor) locate(p Place) (spot, error) {
 		if e.b.Plot == nil {
 			return s, fault.New(fault.Usage, "", "the building has no plot; give the storey of the place")
 		}
+		switch {
+		case p.Height != nil && p.Depth != nil:
+			return s, fault.New(fault.Usage, "", "a place outside has a height above the ground or a depth below it, not both")
+		case p.Height != nil && !(*p.Height >= 0):
+			return s, fault.New(fault.Usage, "height", "outside, height counts up from the ground; for something in the ground give depth")
+		case p.Depth != nil && !(*p.Depth >= 0):
+			return s, fault.New(fault.Usage, "depth", "depth counts down from the ground; for something above it give height")
+		}
 		return s, nil
 	}
 	if e.b.Storey(p.Storey) == nil {
-		return s, fault.New(fault.Ref, p.Storey, "there is no such storey")
+		return s, fault.New(fault.Ref, p.Storey, "there is no such storey; there are: %s. A place outside has none", building.Nearest(p.Storey, e.b.IDs("storey")))
 	}
 	best := math.Inf(1)
 	for _, r := range e.g.Rooms {
@@ -492,6 +501,40 @@ func (e *editor) locate(p Place) (spot, error) {
 		return s, fault.New(fault.Usage, "", "this place is in no room and beside none; for a place outside leave the storey out")
 	}
 	return s, nil
+}
+
+// wall finds the wall with two ends, in the direction of the ring. Points between them that are said to lie on a straight
+// line, such as those of windows and doors, are part of it.
+func (e *editor) wall(ring []string, a, b string) (from, to int, ok bool) {
+	i, j, n := slices.Index(ring, a), slices.Index(ring, b), len(ring)
+	if i < 0 || j < 0 || i == j {
+		return 0, 0, false
+	}
+	straight := func(from, to int) bool {
+		for k := (from + 1) % n; k != to; k = (k + 1) % n {
+			if x := e.b.Point(ring[k]); x == nil || len(x.On) != 2 {
+				return false
+			}
+		}
+		return true
+	}
+	if straight(i, j) {
+		return i, j, true
+	}
+	return j, i, straight(j, i)
+}
+
+// walls are pairs of corners that wall takes, for a message.
+func (e *editor) walls(ring []string) (pairs []string) {
+	const most = 12
+	corners := slices.DeleteFunc(slices.Clone(ring), func(id string) bool { return e.b.Point(id) != nil && len(e.b.Point(id).On) == 2 })
+	for i, id := range corners {
+		if i == most {
+			return append(pairs, "…")
+		}
+		pairs = append(pairs, id+" – "+corners[(i+1)%len(corners)])
+	}
+	return pairs
 }
 
 // above is a place at the upper edge of a window, on the wall inside: on the side of the drive, else in the middle.
@@ -564,6 +607,12 @@ func (e *editor) put(id string, s spot, ceiling bool) (placement map[string]any,
 	if s.ground != nil {
 		if err := e.observe(map[string]any{"kind": "dimension", "target": point, "param": "depth", "value": *s.ground,
 			"sigma": sigmaGarden, "source": "plan"}); err != nil {
+			return nil, err
+		}
+	}
+	if s.height != nil {
+		if err := e.observe(map[string]any{"kind": "dimension", "target": id, "param": "height_above_ground", "value": *s.height,
+			"sigma": sigmaPlanned, "source": "plan"}); err != nil {
 			return nil, err
 		}
 	}
@@ -696,7 +745,7 @@ func (e *editor) port(end End, file, other string) (string, error) {
 	}
 	_, node, err := e.find("nodes", end.Node)
 	if err != nil || node == nil {
-		return "", cmp.Or(err, error(fault.New(fault.Ref, end.Node, "there is no such device")))
+		return "", cmp.Or(err, error(fault.New(fault.Ref, end.Node, "there is no such device; there are: %s", building.Nearest(end.Node, e.b.IDs("node")))))
 	}
 	if ports := items(node, "ports"); len(ports) > 0 {
 		return end.Node + "/" + text(ports[0], "id"), nil
@@ -788,6 +837,9 @@ func (e *editor) line(l *Line, done *Done) error {
 		}
 		point := e.next("p-plan-")
 		if s.room == "" { // a point of the plot, under which the line goes
+			if s.height != nil {
+				return at(fault.New(fault.Usage, "height", "outside, a line has points on or in the ground: give depth, or neither. Only a device at its end has a height there"), "point "+strconv.Itoa(i+1))
+			}
 			placement, err := e.put(point, s, false)
 			if err != nil {
 				return err
@@ -1150,6 +1202,18 @@ func (e *editor) measure(m Measure) error {
 	id := m.Point
 	if n := e.b.Node(id); n != nil && n.Placement != nil && n.Placement.Host.Point != "" {
 		id = n.Placement.Host.Point
+	}
+	if m.Height != nil && m.Depth == nil && id != m.Point { // a device outside that was planned above the ground
+		var row map[string]any
+		for _, o := range e.b.Rows() {
+			if o.Kind == observation.Dimension && o.Target.ID == m.Point && o.Param == "height_above_ground" {
+				row = map[string]any{"kind": "dimension", "target": m.Point, "param": o.Param, "value": *m.Height,
+					"sigma": sigmaBuilt, "source": "survey", "supersedes": o.ID}
+			}
+		}
+		if row != nil {
+			return e.observe(row)
+		}
 	}
 	switch outside := e.b.Outside(id); {
 	case outside && m.Height != nil:

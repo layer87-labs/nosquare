@@ -365,9 +365,38 @@ func (j *job) writeHeat(ctx context.Context, now *state) (*Result, error) {
 			c.Remarks = append(slices.Clone(after.Plan.Open), heat.Unchecked(t.Language))
 		}
 	}
+	c.Remarks = append(omitted(now.b.Heat, h), c.Remarks...)
 	surface, before = nil, nil
 	runtime.GC() // what follows needs room for the whole geometry as text
 	return j.changedTo(ctx, now, next, c)
+}
+
+// omitted says which insulation and which rafters go because a new value or a changed measure does not name them. Both are
+// written as a whole: a new U-value may well have the insulation in it.
+func omitted(was *building.Heat, is building.Heat) (lost []string) {
+	if was == nil {
+		return nil
+	}
+	const text = "no longer recorded, because it was left out: "
+	bare := map[string]bool{}
+	for _, v := range is.Values {
+		for _, object := range v.Objects {
+			bare[object] = v.Added == nil
+		}
+	}
+	for _, v := range was.Values {
+		objects := slices.DeleteFunc(slices.Clone(v.Objects), func(object string) bool { return !bare[object] })
+		if v.Added != nil && len(objects) > 0 {
+			lost = append(lost, fmt.Sprintf("%sinsulation of %g mm that was put on later (%s)", text, v.Added.Thickness, strings.Join(objects, ", ")))
+		}
+	}
+	for _, m := range was.Measures {
+		i := slices.IndexFunc(is.Measures, func(x building.Measure) bool { return x.ID == m.ID })
+		if i >= 0 && m.Rafters != nil && is.Measures[i].Rafters == nil {
+			lost = append(lost, fmt.Sprintf("%srafter_share %g and rafter_conductivity %g of %s", text, m.Rafters.Share, m.Rafters.Conductivity, m.ID))
+		}
+	}
+	return lost
 }
 
 // countsTwice names the measures of the heat loss whose insulation may be what this change says is built.
