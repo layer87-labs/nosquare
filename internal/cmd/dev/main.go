@@ -128,7 +128,7 @@ func setup(ctx context.Context, _ []string) error {
 			missing = append(missing, err.Error())
 		}
 	}
-	fmt.Printf("\nReady. Look at a house: %s view examples/detached-house\n", filepath.Join(".", program()))
+	fmt.Printf("\nReady. Look at a house: %s view examples/detached-house\n", "."+string(filepath.Separator)+program())
 	for _, each := range missing {
 		fmt.Println("Missing:", each)
 	}

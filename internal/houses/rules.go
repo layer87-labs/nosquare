@@ -383,10 +383,18 @@ func NothingTwice(d Design, g *geometry.Geometry) (result []string) {
 	return result
 }
 
-// WindowsFree looks straight through every window, from 300 mm in the room to 800 mm outside.
+// WindowsFree looks straight through every window, from 300 mm in the room to 800 mm outside. One in a wall that has been
+// removed is gone with it.
 func WindowsFree(_ Design, g *geometry.Geometry) (result []string) {
 	all := bodies(g, kinds{walls: true, cheeks: true})
+	gone := map[string]bool{}
+	for _, w := range g.Walls {
+		gone[w.ID] = w.State == building.Removed
+	}
 	for _, o := range g.Openings {
+		if gone[o.Wall] {
+			continue
+		}
 		seen := map[string]bool{}
 		in, out := o.QuadInside, o.QuadOutside
 		through := plane.Unit(plane.Mid(in[0].Plan(), in[1].Plan()), plane.Mid(out[0].Plan(), out[1].Plan()))
