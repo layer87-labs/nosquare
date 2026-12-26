@@ -332,7 +332,7 @@ A version that is not named here needs nothing, neither for the upgrade nor for 
 
 **The next version, after 0.14:** there is no migration and no setting to change. After a rollback to 0.14.1, a building opens and can be changed as before, with these exceptions:
 
-- **Steps with a landing, a partition, a shower screen or a terrace roof made from the new templates:** the building still has its page, its list of versions and its download. The 3D view, the drawings and the list of quantities do not open, and it cannot be changed; the server answers `E_REF` and names the template. Go back to the newer version, or restore a version from before on the page of the building. Nothing is lost.
+- **Steps with a landing, a partition, a shower screen or a terrace roof made from the new templates:** the building still has its page, its list of versions and its download. The 3D view, the drawings and the pages computed from the model, such as the quantities and the windows, do not open, and it cannot be changed; the server answers `E_REF` and names the template. Go back to the newer version, or restore a version from before on the page of the building. Nothing is lost.
 - **Glass in a door, bowls and taps:** they stay, and are not drawn. A door shows a closed leaf again.
 - **A detector** stays and is drawn as a plain box; what it detects is not shown.
 
