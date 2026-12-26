@@ -1,10 +1,11 @@
-import type { BuildingElement, Ground, Layer, P3, Provenance, Quantity, Roof, Segment, Shutter, Sunshine } from '../contract.ts';
+import type { BuildingElement, Ground, Layer, P3, Provenance, Quantity, Roof, Segment, Shutter, SolarField, Sunshine } from '../contract.ts';
 import { contentsOfWall, disciplineOf, isShutOff, shutOffValves } from '../disciplines.ts';
 import { AROUND, around, type Buried, bankHeights, closest, depthRange, enteredSizes, onSite, passing } from '../ground.ts';
 import { dict, type Lang } from '../i18n.ts';
 import { type LiveState, liveRows } from '../live.ts';
 import { type Entity, isOutside, type Model, nodeOf, type Trace } from '../model.ts';
 import { isInternal, propertyName, propertyText, propsOf } from '../properties.ts';
+import { raftersUnder, weakest } from '../rafters.ts';
 import { panelGap, slabMaterial } from '../scene/parts.ts';
 import { PROVENANCE_COLORS } from '../scene/styles.ts';
 import type { Format } from '../units.ts';
@@ -185,6 +186,27 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       h('p', { class: 'muted' }, (found.length || near.length || lost.length ? t.buriedNote : t.buriedNone).replace('{d}', within)));
   };
 
+  /** The recorded rafters below a field of panels, or how to measure them. */
+  const rafters = (d: SolarField): (HTMLElement | null)[] => {
+    const w = t.solar;
+    const quiet = (text: string) => h('p', { class: 'muted' }, text);
+    const found = raftersUnder(model, d);
+    if (!found?.recorded) return [quiet(w.raftersMissing)];
+    const { under } = found;
+    if (!under.length) return [quiet(w.raftersBeside)];
+    const roof = model.geo.roofs.find((r) => r.id === d.roof)!;
+    const from = (...all: Provenance[]) => t.prov[weakest(...all)];
+    const line = (name: string, value: string, source = '') => h('div', { class: 'row' }, h('dt', {}, name), h('dd', {}, source ? `${value}, ${source[0].toLowerCase()}${source.slice(1)}` : value));
+    const apart = under.slice(1).map((x, i) => x.at - under[i].at);
+    const range = [...new Set([Math.min(...apart), Math.max(...apart)].map((x) => format.length(x)))].join(' – ');
+    return [
+      h('dl', {},
+        line(w.rafterCount, String(under.length)),
+        apart.length ? line(w.rafterStep, range, from(...under.map((x) => x.provenance))) : null,
+        line(found.upwards ? w.rafterFirstUp : w.rafterFirst, format.length(under[0].at), from(under[0].provenance, roof.determined ? roof.provenance : 'assumed'))),
+      quiet(w.raftersNote),
+    ];
+  };
   /** What shade takes from a field of planned panels. */
   const shade = (id: string): (HTMLElement | null)[] => {
     const w = t.solar;
@@ -333,6 +355,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       const gap = panelGap(model, d);
       if (gap !== null) row(t.solar.gap, t.solar.gapDrawn.replace('{n}', format.length(gap)));
       row(t.parts.roofs, link(d.roof));
+      section(t.solar.rafters, ...rafters(d));
       if (d.state === 'planned') section(t.solar.shade, ...shade(d.id));
       section(t.solar.about, h('p', { class: 'muted' }, t.solar.note));
       break;

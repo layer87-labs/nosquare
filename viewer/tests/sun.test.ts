@@ -8,7 +8,7 @@ import { makeStyler } from '../src/scene/styles.ts';
 import { initialState } from '../src/state.ts';
 
 const model = new Model(parseGeometry(JSON.parse(readFileSync(new URL('../../examples/detached-house/derived/geometry.json', import.meta.url), 'utf8'))));
-const parts = buildParts(model).filter((p) => p.entity.id === 'e-solar-1').map((p) => ({ state: 'planned', solids: [], ...p }) as unknown as Part);
+const parts = buildParts(model).filter((p) => p.entity.id === 'e-solar-1' && !p.below).map((p) => ({ state: 'planned', solids: [], ...p }) as unknown as Part);
 const styler = (shaded: string[], theme: 'light' | 'dark' = 'light') => makeStyler({
   state: { ...initialState(), states: ['existing', 'planned'] }, model, theme, level: null, traced: new Set(), hover: null, cutaway: new Set(), hidden: new Set(), lit: new Set(), overrides: new Map(), shaded: new Set(shaded),
 });

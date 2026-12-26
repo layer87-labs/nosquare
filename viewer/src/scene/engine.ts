@@ -101,6 +101,7 @@ export class Engine {
   private readonly faceMaterials: MeshLambertMaterial[] = [];
   private readonly lineMaterials: LineBasicMaterial[] = [];
   private readonly ghostMaterial: MeshBasicMaterial;
+  private readonly throughMaterial: MeshBasicMaterial;
   private readonly opaque: ThreeMesh;
   private readonly clear: ThreeMesh;
   private frame = 0;
@@ -133,6 +134,7 @@ export class Engine {
     const opaque = this.faceMaterial({ polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
     const clear = this.faceMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
     this.ghostMaterial = this.patch(new MeshBasicMaterial({ color: accent('light'), transparent: true, opacity: 0.28, depthTest: false, depthWrite: false }));
+    this.throughMaterial = this.patch(new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85, depthTest: false, depthWrite: false }));
     const lines = this.lineMaterial({});
     const ghostLines = this.lineMaterial({ depthTest: false, opacity: 0.45 });
 
@@ -144,11 +146,13 @@ export class Engine {
     this.clear.renderOrder = 2;
     const ghost = new ThreeMesh(this.batch.ghost, this.ghostMaterial);
     ghost.renderOrder = 4;
+    const through = new ThreeMesh(this.batch.through, this.throughMaterial);
+    through.renderOrder = 6;
     const edgeLines = new LineSegments(this.batch.lines, lines);
     edgeLines.renderOrder = 3;
     const ghostEdges = new LineSegments(this.batch.ghostLines, ghostLines);
     ghostEdges.renderOrder = 5;
-    for (const o of [this.opaque, this.clear, ghost, edgeLines, ghostEdges]) {
+    for (const o of [this.opaque, this.clear, ghost, through, edgeLines, ghostEdges]) {
       o.frustumCulled = false;
       this.scene.add(o);
     }
@@ -475,7 +479,7 @@ export class Engine {
       const d = p.normal[0] * o[0] + p.normal[1] * o[1] + p.normal[2] * o[2];
       return new ThreePlane(new Vector3(-p.normal[0], -p.normal[1], -p.normal[2]), (p.d - d) / 1000);
     });
-    const materials: Material[] = [...this.faceMaterials, ...this.lineMaterials, this.ghostMaterial, this.opaque.customDepthMaterial!];
+    const materials: Material[] = [...this.faceMaterials, ...this.lineMaterials, this.ghostMaterial, this.throughMaterial, this.opaque.customDepthMaterial!];
     for (const m of materials) {
       if ((m.clippingPlanes?.length ?? 0) !== clip.length) m.needsUpdate = true;
       m.clippingPlanes = clip;

@@ -7,6 +7,7 @@ import { foundShape, pieces } from './found.ts';
 import { type Entity, inGarden, inRing, type Model } from '../model.ts';
 import { above, type Cover, coverOf, heightOn, onRim, part as partGround, partLine, splits } from '../geometry/cover.ts';
 import { bentRing, closedSides, groundAndStrip, groundBeside, groundEnds, outwards, runsOf, terrainAt } from '../ground.ts';
+import { raftersUnder } from '../rafters.ts';
 import { GUTTER, hangsOnRoof, RAIN_PIPE } from '../water.ts';
 import type { PartInput, Role } from './batch.ts';
 import { BELOW_FLOOR, Covered } from './covered.ts';
@@ -493,6 +494,12 @@ export function buildParts(model: Model): PartInput[] {
         for (const s of crossOn(solid)) pushRing(cross, s.top, 1, dot(ringNormal(s.top), out) < 0); // too thin for sides
         parts.push({ ...common, color: 'solar', mesh: cross, solids: [], panel, cross: true });
       }
+    }
+    const below = raftersUnder(model, f)?.under.flatMap((r) => r.solids) ?? [];
+    if (below.length) {
+      const mesh = emptyMesh();
+      for (const s of below) pushPrism(mesh, s);
+      parts.push({ ...common, color: 'under', mesh, solids: [], below: true });
     }
     if (!single) parts.push({ ...common, color: 'solar', mesh: glass, cells, solids: f.panels.map((p) => p.solid) });
     parts.push({ ...common, color: 'solar_frame', mesh: frame, edges: f.panels.flatMap((p) => ringEdges(p.solid.top)), dashed: dashedOf(e) });

@@ -34,6 +34,8 @@ export interface Part {
   panel?: string;
   /** The cross on a panel that loses much sun. */
   cross?: boolean;
+  /** Rafters below a field of solar panels, seen through it as long as it is selected. */
+  below?: boolean;
   line?: P3[];
   /** Storey index per point of the line. */
   lineLevels?: number[];
@@ -84,6 +86,7 @@ export interface PartInput {
   paved?: Part['paved'];
   panel?: string;
   cross?: boolean;
+  below?: boolean;
   outside?: boolean;
   dashed?: boolean;
   /** Place in a pattern of cells, two numbers per vertex: a fine line is drawn at every whole one when near enough. */
@@ -103,6 +106,8 @@ export class Batch {
   readonly ghost = new BufferGeometry();
   readonly lines = new BufferGeometry();
   readonly ghostLines = new BufferGeometry();
+  /** Rafters below a selected field of panels: in their own colour, before everything else. */
+  readonly through = new BufferGeometry();
   position!: Float32Array;
   level!: Float32Array;
   private shade!: Float32Array;
@@ -137,7 +142,7 @@ export class Batch {
       const part: Part = {
         entity: input.entity, role: input.role, color: input.color, layerColor: input.layerColor, levels, state: input.state ?? input.entity.status.state,
         solids: input.solids ?? [], line: input.line, lineLevels: input.lineLevels, when: input.when, outside: input.outside ?? false, vStart: vAt, vCount: count, eStart: eAt, eCount: edges.length * 2,
-        roof: input.roof, paved: input.paved, panel: input.panel, cross: input.cross,
+        roof: input.roof, paved: input.paved, panel: input.panel, cross: input.cross, below: input.below,
         box: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], style: HIDDEN,
       };
       for (let i = 0; i < count; i++, vAt++) {
@@ -192,10 +197,11 @@ export class Batch {
     this.edges.setAttribute('outside', new BufferAttribute(lineOutside, 1));
     this.edges.setAttribute('dash', new BufferAttribute(dash, 1));
     this.edges.setAttribute('color', new BufferAttribute(this.edgeColor, 4, true).setUsage(DynamicDrawUsage));
-    for (const g of [this.opaque, this.clear, this.ghost]) for (const [k, a] of Object.entries(this.faces.attributes)) g.setAttribute(k, a);
+    for (const g of [this.opaque, this.clear, this.ghost, this.through]) for (const [k, a] of Object.entries(this.faces.attributes)) g.setAttribute(k, a);
     for (const g of [this.lines, this.ghostLines]) for (const [k, a] of Object.entries(this.edges.attributes)) g.setAttribute(k, a);
     // Full size from the start: disposing a geometry to grow its index would also delete the shared vertex buffers.
     for (const g of [this.opaque, this.clear, this.ghost]) g.setIndex(new BufferAttribute(new Uint32Array(v), 1).setUsage(DynamicDrawUsage));
+    this.through.setIndex(new BufferAttribute(new Uint32Array(this.parts.reduce((n, p) => n + (p.below ? p.vCount : 0), 0)), 1).setUsage(DynamicDrawUsage));
     for (const g of [this.lines, this.ghostLines]) g.setIndex(new BufferAttribute(new Uint32Array(e), 1).setUsage(DynamicDrawUsage));
   }
 
@@ -204,12 +210,12 @@ export class Batch {
   }
 
   apply(styleOf: (part: Part) => Style) {
-    const lists = { opaque: [] as Part[], clear: [] as Part[], ghost: [] as Part[], lines: [] as Part[], ghostLines: [] as Part[] };
+    const lists = { opaque: [] as Part[], clear: [] as Part[], ghost: [] as Part[], through: [] as Part[], lines: [] as Part[], ghostLines: [] as Part[] };
     for (const part of this.parts) {
       const s = (part.style = styleOf(part));
       if (!s.visible) continue;
       if (s.alpha > 0) {
-        (s.alpha >= 1 ? lists.opaque : lists.clear).push(part);
+        (part.below ? lists.through : s.alpha >= 1 ? lists.opaque : lists.clear).push(part);
         if (s.highlight) lists.ghost.push(part);
         for (let i = part.vStart; i < part.vStart + part.vCount; i++) {
           for (let k = 0; k < 3; k++) this.color[i * 4 + k] = Math.min(255, Math.round(s.color[k] * this.shade[i] * 255));
@@ -229,12 +235,12 @@ export class Batch {
     lists.clear.sort((a, b) => Number(a.role === 'glass') - Number(b.role === 'glass'));
     this.faces.attributes.color.needsUpdate = true;
     this.edges.attributes.color.needsUpdate = true;
-    for (const key of ['opaque', 'clear', 'ghost'] as const) index(this[key], lists[key], 'vStart', 'vCount');
+    for (const key of ['opaque', 'clear', 'ghost', 'through'] as const) index(this[key], lists[key], 'vStart', 'vCount');
     for (const key of ['lines', 'ghostLines'] as const) index(this[key], lists[key], 'eStart', 'eCount');
   }
 
   dispose() {
-    for (const g of [this.faces, this.edges, this.opaque, this.clear, this.ghost, this.lines, this.ghostLines]) g.dispose();
+    for (const g of [this.faces, this.edges, this.opaque, this.clear, this.ghost, this.through, this.lines, this.ghostLines]) g.dispose();
   }
 }
 

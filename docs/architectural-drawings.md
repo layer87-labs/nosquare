@@ -51,7 +51,7 @@ Additions specific to this tool, shown on every sheet:
 ## 3. What `nosquare draw` makes
 
 ```
-nosquare draw <building> [--type plan|section|elevation|site|outdoor|room|systems|structure ... | --all]
+nosquare draw <building> [--type plan|section|elevation|site|outdoor|room|systems|structure|panels ... | --all]
              [--scale 1:50] [--precision 1] [--format pdf|svg|dxf] [--lang de|en]
              [--storey s-ground] [--room r-kitchen] [--furniture] [--show house|plot] [--at X,Y,X,Y] [--out DIR] [--date D] [--author A]
 ```
@@ -70,6 +70,7 @@ Input is only the geometry (`docs/geometry-format.md`): a building directory, or
 | `room` | plan of one room and all its walls unrolled clockwise as seen from inside, with openings, fixtures, pipes and cables, dimensions, wall areas and a table of every item (from the left corner, above the floor). Made for drilling, tiling and furniture. Lines that somebody found are on it from both sides of the wall, as far as they were recorded, with the stretch between two places seen on the same wall; a detector is needed before drilling all the same. On a server the drawing is on the page "Measuring sheet and drawings", at every found line and in the card of a room in the 3D view |
 | `systems` | per discipline (water, heating, power, control, ventilation, gas, exhaust, irrigation) and storey: lines and devices on a pale plan, sizes, risers, circuit numbers, legend, lengths. Lines on top of each other are drawn side by side, 1.1 mm apart on paper; they end at their devices, and where a device belongs to another discipline, at a stroke with its name |
 | `structure` | per storey: load-bearing walls, lintels, beams, joists, columns, ring beams, openings in the slab above; for the roof: rafters, purlins, plates, collar ties and posts with their spacing. Position numbers and a member list with cross-section, length, count and material. Only where the geometry has members (group `structure`). Plans leave out rafters, lintels and ring beams, sections cut them. **No structural analysis** |
+| `panels` | one per field of solar panels: its side of the roof at right angles, so that lengths up the slope are true, with the panels, roof windows and the recorded rafters below the panels. Dimensions from the left and lower edge of the roof, from the edge of the panels to the rafters, from middle to middle, and to roof windows; each says whether it is measured, read off a plan or assumed. A table lists the rafters. Without recorded rafters the sheet says so and how to measure them. **No hooks, rails, screws or loads.** Planned fields are drawn when only this type is asked for |
 
 Every sheet has a frame with filing margin, title block, scale bar, a legend of what is used on it, the smallest paper that fits (A4 to A0, strips with the height of a standard size for long drawings) with the drawing centred in the free area, and the status note. The note states two accuracies (95 %, worst case): of a dimension within one room, and of the position of the rooms to each other in the whole storey.
 

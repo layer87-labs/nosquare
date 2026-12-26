@@ -1117,6 +1117,34 @@ test('the mouse over a wall adds no cut surface to the wireframe of a storey', a
   expect(surfaces[1]).toBe(surfaces[0]);
 });
 
+test('a selected field of solar panels shows the recorded rafters below it, with the source of their distances', async ({ page }) => {
+  const geo = JSON.parse(readFileSync(new URL('detached-house/derived/geometry.json', root), 'utf8')) as Geometry;
+  const rafter = geo.elements.find((e) => e.id === 'e-rafters-south')!.solids[3];
+  const middle = [0, 1, 2].map((k) => [...rafter.top].reduce((n, p) => n + p[k], 0) / rafter.top.length) as P3;
+  const view = (more = '') => `states=existing,planned&labels=0&cam=1500,-4500,7500,1300,600,4800${more}`;
+  const yellow = async () => {
+    const [c] = await colours(page, [middle]);
+    return c[0] - c[2];
+  };
+  const problems = await open(page, `/?building=detached-house&lang=en#${view()}`);
+  await page.waitForTimeout(500);
+  expect(await yellow()).toBeLessThan(0);
+  await page.evaluate((v) => { document.querySelector('nosquare-viewer')!.view = v; }, view('&sel=e-solar-1'));
+  await page.waitForTimeout(500);
+  expect(await yellow()).toBeGreaterThan(60);
+  const card = page.getByRole('complementary', { name: 'Details' });
+  await expect(card).toContainText('0.750 m, read off a plan');
+  await expect(card).toContainText('0.790 m, read off a plan');
+  expect(problems).toEqual([]);
+
+  geo.elements = geo.elements.filter((e) => e.type !== 'core:rafter');
+  await page.route('**/detached-house*.json', (route) => route.fulfill({ json: geo }));
+  await page.goto('about:blank');
+  await open(page, `/?building=detached-house&lang=de#${view('&sel=e-solar-1')}`);
+  await expect(card).toContainText('Nicht eingegeben. So misst man sie');
+  await page.waitForTimeout(500);
+  expect(await yellow()).toBeLessThan(0);
+});
 test('solar panels: dark glass in a frame, crosses on those in the shade, and a card that says what is only drawn', async ({ page }) => {
   await page.route('**/suns/*.json', (route) => route.fulfill({ json: { fields: [{ id: 'e-solar-1', lost: 0.12, good: 24, shaded: [{ row: 1, column: 2, lost: 0.26 }] }], note: '' } }));
   const geo = JSON.parse(readFileSync(new URL('detached-house/derived/geometry.json', root), 'utf8')) as Geometry;

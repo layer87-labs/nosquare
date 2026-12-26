@@ -12,6 +12,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - 3D view: the ceiling of a storey or a room seen from above, its beams alone or all of it with the slab above, in the colour of the recorded material and grey as long as nobody has recorded it (`ceiling=beams`, `ceiling=whole`). (#230)
 - 3D view: houses next door can be switched off, faint or solid (`around=…`). They are off at the start; with planned solar panels they show faintly as before. (#230)
 - 3D view: solar panels look like panels: dark glass in a frame with a shadow on the roof, and cells when you come near. Planned ones are drawn solid too, and their card says that they are planned. They stand where they stood before, 8 cm off the roof. That distance is only drawn: the card says that nobody has entered it, and so does a measurement that ends on a panel. Area, power and shade do not change. (#240)
+- Solar panels: which rafters lie below them. The 3D view shows them through the panels as long as the field is selected, and the card says how many there are, how far apart, how far from the edge of the roof and where the numbers come from. `nosquare draw --type panels` and `drawing_link` make a drawing with dimensions, and `read_plan` and `nosquare planned list` name them. Only rafters that somebody recorded count; without them it says how to measure them. Hooks, rails and loads are not worked out. (#242)
 
 ### Fixes
 

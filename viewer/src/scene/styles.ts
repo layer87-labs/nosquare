@@ -28,6 +28,7 @@ const TOKENS: Record<string, [string, string]> = {
   sand: ['#e3d2a6', '#a8986f'],
   planting: ['#a9bd8f', '#5f7350'],
   solar: ['#33415a', '#2b3850'],
+  under: ['#f0b429', '#f0b429'],
   solar_frame: ['#a4abb4', '#7b838e'],
   shaded: ['#8a5a16', '#8a5a16'],
   shadeCross: ['#fff4dc', '#ffe3ae'],
@@ -221,6 +222,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     if (hidden.has(e.id) && !isSelected) return HIDDEN;
     const inShade = part.panel !== undefined && !!shaded?.has(`${e.id} ${part.panel}`);
     if (part.cross && !inShade) return HIDDEN;
+    if (part.below && selected !== e.id) return HIDDEN;
     if (part.when === 'lid' && !(lids && (role === 'ceiling' || level !== null))) return HIDDEN;
     const beam = level !== null && state.ceiling !== 'off' && !!model.ceilingBeams.get(e.id)?.has(level);
     if (level !== null && !part.outside && !beam && !part.levels.includes(level)) return HIDDEN;
@@ -379,6 +381,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
       alpha = 1;
     }
 
+    if (part.below) return { visible: true, color: linear(TOKENS.under[t]), alpha: 1, edge: linear(TOKENS.under[t]), edgeAlpha: 0, highlight: false, seeThrough: true };
     const highlight = (isSelected && !(inFront && state.mode === 'solid')) || member || valve;
     if (isSelected && inFront && state.mode === 'solid') { // a wall in front stays one that can be looked through
       color = acc;

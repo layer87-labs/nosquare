@@ -3,6 +3,7 @@ package planning_test
 import (
 	"math"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/layer87-labs/nosquare/building"
@@ -161,4 +162,24 @@ func TestBuiltPanelsDoNotChangeWithThePlan(t *testing.T) {
 	near("the first field is gone")
 	apply(t, files, planning.Request{Panels: &planning.Panels{Roof: "e-roof", Plane: "north", Width: ptr(1134), Length: ptr(1762)}})
 	near("another one is planned")
+}
+
+func TestRaftersBelowPanelsAreNamedWithTheirSource(t *testing.T) {
+	t.Parallel()
+	b, g := derive(t, house(t))
+	rafters := func(g *geometry.Geometry, lang string) *planning.Rafters {
+		list := planning.List(b, g, lang)
+		return list.Panels[slices.IndexFunc(list.Panels, func(f planning.Field) bool { return f.ID == "e-solar-1" })].Rafters
+	}
+	if x := rafters(g.Geometry, "en"); x == nil || x.Text != "14 rafters below the panels, 750 mm from middle to middle (read off a plan), first one 790 mm from the left edge of the roof (read off a plan)" || len(x.Steps) != 15 || x.Note != planning.RaftersNote {
+		t.Errorf("%+v", x)
+	}
+	bare := *g.Geometry
+	bare.Elements = slices.DeleteFunc(slices.Clone(bare.Elements), func(e *geometry.Element) bool { return e.Type == "core:rafter" })
+	if x := rafters(&bare, "en"); x == nil || x.Recorded || x.Text != planning.RaftersMissing || len(x.Steps) != 0 {
+		t.Errorf("without rafters: %+v", x)
+	}
+	if x := rafters(&bare, "de"); x == nil || !strings.HasPrefix(x.Text, "Sparren: nicht eingegeben") || x.Note == planning.RaftersNote {
+		t.Errorf("without rafters, German: %+v", x)
+	}
 }

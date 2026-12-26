@@ -270,7 +270,7 @@ describe('roof windows', () => {
     expect(area('r-child-1')).toBeCloseTo(4.955 * 3.795 - (0.66 * 1.18) / 1.280625, 1);
   });
   it('leave when the roof does, and so do the panels', () => {
-    const panels = parts.filter((x) => x.entity.id === 'e-solar-1' && !x.cross && x.color !== 'solar_frame');
+    const panels = parts.filter((x) => x.entity.id === 'e-solar-1' && !x.cross && !x.below && x.color !== 'solar_frame');
     expect(panels).toHaveLength(25); // one by one: those in the shade look different
     expect(new Set(panels.map((x) => [x.role, x.color, x.entity.status.state].join()))).toEqual(new Set(['element,solar,planned']));
     const frame = parts.filter((x) => x.entity.id === 'e-solar-1' && x.color === 'solar_frame');
