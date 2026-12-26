@@ -87,6 +87,8 @@ func TestLastResults(t *testing.T) {
 		"a fork, target":     {[]workflowRun{run(1, release, "push", "failure"), run(2, release, "pull_request_target", "success")}, "release.yml on main"},
 		"tag red, main then": {[]workflowRun{tag(run(1, release, "push", "failure")), run(2, release, "push", "success")}, "release.yml on v1.2.3"},
 		"main red, tag then": {[]workflowRun{run(1, release, "push", "failure"), tag(run(2, release, "push", "success"))}, "release.yml on main"},
+		"houses, other ones": {[]workflowRun{run(1, otherEveryTime, "schedule", "failure"), run(2, otherEveryTime, "schedule", "success")}, "houses.yml on main"},
+		"houses, by hand":    {[]workflowRun{run(1, otherEveryTime, "schedule", "failure"), run(2, otherEveryTime, "workflow_dispatch", "success"), run(3, otherEveryTime, "schedule", "success")}, ""},
 		"Dependabot":         {[]workflowRun{run(1, dependabotUpdates, "dynamic", "failure"), other}, "Dependabot: npm_and_yarn in /viewer"},
 		"Dependabot, solved": {[]workflowRun{run(1, dependabotUpdates, "dynamic", "failure"), run(3, dependabotUpdates, "dynamic", "success")}, ""},
 	} {

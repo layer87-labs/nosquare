@@ -12,7 +12,8 @@ on:
         description: How many
         default: "3000"
       first:
-        description: Number of the first one (empty - it depends on the week)
+        description: Number of the first one. To settle a failure, the one in the summary of the run that failed
+        required: true
 
 permissions:
   contents: read
@@ -38,7 +39,10 @@ jobs:
       - env:
           HOUSES: ${{ inputs.houses || '3000' }}
           FIRST: ${{ inputs.first }}
+        shell: bash # with pipefail
         run: |
-          first=${FIRST:-$(( $(date +%s) / 604800 * HOUSES ))}
-          echo "houses $first to $(( first + HOUSES - 1 ))" | tee -a "$GITHUB_STEP_SUMMARY"
-          go test -count=1 -timeout 40m ./internal/houses -run InventedHouses -first "$first" -houses "$HOUSES"
+          first=${FIRST:-$(( $(date +%s) / 604800 * 3000 ))}
+          case "$first$HOUSES" in *[!0-9]*) echo "numbers, please"; exit 1 ;; esac
+          echo "$HOUSES houses, the first one is $first" | tee -a "$GITHUB_STEP_SUMMARY"
+          go -C internal/houses test -count=1 -timeout 40m -run InventedHouses -first "$first" -houses "$HOUSES" | tee "$RUNNER_TEMP/log"
+          grep "known findings" "$RUNNER_TEMP/log" >> "$GITHUB_STEP_SUMMARY"
