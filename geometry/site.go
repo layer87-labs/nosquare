@@ -491,6 +491,7 @@ func (w *work) fromTemplate(e *building.Element, item SiteItem) *SiteObject {
 		SiteItem: item, Position: at.Add(-half[1], front).At(z).Round(), Size: size, SizeProvenance: sizes, Solids: []Solid{},
 		Object: key, Direction: &u,
 	}
+	result.Assumed, result.Steps = w.builtIn(e, key)
 	for _, p := range ring {
 		result.Ring = append(result.Ring, p.At(z).Round())
 	}

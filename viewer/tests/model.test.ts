@@ -134,3 +134,43 @@ describe('format', () => {
     expect(new Format('cm', 'de').quantity({ value: 360, sigma: 5.2, provenance: 'plan', determined: true })).toBe('36,0 cm ± 0,5 cm');
   });
 });
+
+describe('steps within a storey', () => {
+  /** Three steps in the kitchen: treads of 300 mm and a landing of 900 mm, 540 mm high, up towards y = 3000. */
+  const kitchen = (type = 'core:step', state = 'existing') => {
+    const raw = JSON.parse(readFileSync(new URL('../../examples/detached-house/derived/geometry.json', import.meta.url), 'utf8'));
+    const box = (y0: number, y1: number, top: number) => {
+      const ring = (z: number) => [[0, y0, z], [1200, y0, z], [1200, y1, z], [0, y1, z]];
+      return { role: 'body', bottom: ring(0), top: ring(top) };
+    };
+    raw.types['core:step'] = { ...raw.types['core:step'], category: 'element', group: 'stair', names: { en: 'Step', de: 'Stufe' } };
+    raw.types['core:object'] = { ...raw.types['core:object'], category: 'element', group: 'furniture', names: { en: 'Object' } };
+    raw.objects = { ...raw.objects, steps: { parts: [{ color: 'wood', solids: [box(0, 900, 540), box(1200, 1500, 180), box(900, 1200, 360)] }] } };
+    raw.elements = [{
+      id: 'e-steps', name: null, type, storey: 's-ground', storeys: ['s-ground'], room: 'r-kitchen', position: [9200, 3500, 0], direction: [-1, 0], size: [1200, 1500, 540],
+      size_provenance: 'survey', axis: null, spacing: null, solids: [], sigma: 5, object: 'steps', props: {}, state, provenance: 'survey', determined: true,
+      assumed: ['risers'], steps: { risers: 3, rise: 180, going: 300, landing: 900 },
+    }];
+    return new Model(parseGeometry(raw));
+  };
+  const walk = (m: Model, from: [number, number], by: [number, number]) => {
+    const w = new Walker(m);
+    w.feet = [from[0], from[1], 0];
+    for (let i = 0; i < 40; i++) w.move(by[0] / 40, by[1] / 40);
+    return w.feet;
+  };
+  it('are walked up and down, but not into from the side', () => {
+    const top = walk(kitchen(), [8600, 1600], [0, 1400]);
+    expect(top[1]).toBeGreaterThan(2800);
+    expect(top[2]).toBeCloseTo(540, 0);
+    expect(walk(kitchen(), [7600, 3100], [900, 0])[0]).toBeLessThan(7800);
+  });
+  it('are not there while they are planned, and furniture is no step', () => {
+    expect(walk(kitchen('core:step', 'planned'), [8600, 1600], [0, 1400])[2]).toBeCloseTo(0, 0);
+    expect(walk(kitchen('core:object'), [8600, 1600], [0, 1400])[2]).toBeCloseTo(0, 0);
+  });
+  it('are called steps', () => {
+    expect(kitchen().label('e-steps', 'en')).toBe('Steps Kitchen');
+    expect(kitchen().label('e-steps', 'de')).toBe('Stufen Küche');
+  });
+});

@@ -56,7 +56,7 @@ nosquare draw <building> [--type plan|section|elevation|site|outdoor|room|system
              [--storey s-ground] [--room r-kitchen] [--furniture] [--show house|plot] [--at X,Y,X,Y] [--out DIR] [--date D] [--author A]
 ```
 
-Flags may stand before the command, and before or after the directory. `--furniture` shows free objects in the plans of storeys and rooms, in thin lines as seen from above. `--show plot` draws the plot around the house in floor plans, services plans, sections and elevations; `--show house` leaves it out of the site plan. Without the flag a site plan has the plot and everything else the house alone; lines that lead outside then end at its wall.
+Flags may stand before the command, and before or after the directory. `--furniture` shows free objects in the plans of storeys and rooms, in thin lines as seen from above. Those that are no furniture, such as steps with a landing, are always drawn, also where a section cuts them; `~` in front of "3 R 18/30" says that a measure was not entered. `--show plot` draws the plot around the house in floor plans, services plans, sections and elevations; `--show house` leaves it out of the site plan. Without the flag a site plan has the plot and everything else the house alone; lines that lead outside then end at its wall.
 
 Input is only the geometry (`docs/geometry-format.md`): a building directory, or a `geometry.json` file. Files go to `drawings/` in the building, one per sheet. The same input gives the same bytes. Without `--scale`, buildings up to 20 m get 1:50 and larger ones 1:100; a room sheet gets 1:20 if it fits on A3, otherwise 1:25 or 1:50 on A2. The title block states the day of the last observation (`--date` sets another one); a `geometry.json` has none, so the field is left out.
 

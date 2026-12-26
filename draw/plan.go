@@ -99,6 +99,7 @@ func (p *plan) building() {
 	p.walls()
 	p.elements()
 	p.drawStairs()
+	p.stepsInside()
 	p.floors()
 	p.drawOpenings()
 	p.fixtures()
@@ -114,7 +115,7 @@ const highestFurniture = 2300 // mm above the floor; what hangs higher is not in
 func (p *plan) furniture() {
 	m, k := p.m, p.m.kit
 	for _, e := range m.elements {
-		if e.Object == "" || e.Direction == (p2{}) || !slices.Contains(e.Storeys, p.id) {
+		if e.Object == "" || len(e.Solids) > 0 || e.Direction == (p2{}) || !slices.Contains(e.Storeys, p.id) {
 			continue
 		}
 		k.At(e.ID)
@@ -394,7 +395,7 @@ func (p *plan) elements() {
 		top = p.zero + *h.Value
 	}
 	for _, e := range m.elements {
-		if e.Type == "core:ceiling_void" || len(e.Solids) == 0 || framing[e.Type] || slices.Contains(m.gone, e.Storey) {
+		if e.Type == "core:ceiling_void" || len(e.Solids) == 0 || e.Steps != nil || framing[e.Type] || slices.Contains(m.gone, e.Storey) {
 			continue
 		}
 		k.At(e.ID)

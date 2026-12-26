@@ -1,0 +1,25 @@
+object:
+  name: "Steps with a landing"
+  names: {de: "Stufen mit Podest"}
+  type: "core:step"
+  note: "Straight steps up to a landing at the wall"
+params:
+  - {name: "width", default: 1000, min: 300, max: 6000}
+  - {name: "depth", default: 1500, min: 200, max: 8000}
+  - {name: "height", default: 540, min: 30, max: 3000}
+  - {name: "risers", default: 3, min: 2, max: 20}
+  - {name: "landing", default: 900, min: 100, max: 5000}
+colors: {body: "light_wood"}
+parts:
+  - {name: "landing", shape: "box", size: ["width", "landing", "height"], color: "body"}
+  - name: "lowest"
+    shape: "box"
+    at: [0, "depth - (depth - landing) / (risers - 1)", 0]
+    size: ["width", "(depth - landing) / (risers - 1)", "height / risers"]
+    color: "body"
+  - name: "tread"
+    shape: "box"
+    at: [0, "depth - 2 * (depth - landing) / (risers - 1)", 0]
+    size: ["width", "(depth - landing) / (risers - 1)", "2 * height / risers"]
+    color: "body"
+    repeat: [{count: "risers - 2", step: [0, "0 - (depth - landing) / (risers - 1)", "height / risers"]}]

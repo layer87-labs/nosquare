@@ -924,7 +924,7 @@ func flat(angle float64) float64 {
 
 // flights writes risers and treads along a flight that is cut lengthwise.
 func (v *section) flights() {
-	for _, s := range v.m.built() {
+	for _, s := range slices.Concat(v.m.built(), v.m.steps("")) {
 		var parts []area
 		if cuts := v.cut(s.Solids...); len(cuts) > 0 {
 			parts = v.m.joined(cuts).Areas()

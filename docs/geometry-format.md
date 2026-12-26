@@ -1,4 +1,4 @@
-# geometry.json, format 1.9
+# geometry.json, format 1.10
 
 The contract between the core and every view (viewer, drawings, exports). The authority is the JSON Schema
 [`schema/geometry.schema.json`](../schema/geometry.schema.json); every field has its meaning there. This page explains the ideas behind it. Real files: `examples/*/derived/geometry.json`.
@@ -11,6 +11,8 @@ The contract between the core and every view (viewer, drawings, exports). The au
 - 1.1 added `names`, `building.ground`, `materials`, `node.mount`, `segment.storeys`, `opening.sashes`, `system.fed_by`, the solid roles `under_wall` and `string`, `roof.cheeks` and `discipline`, `shut_off`, `appearance`, `mount` on types.
 
 **1.1** adds `ceiling.void`, `storeys[].outline_parts`, `types[].outdoor` and the ceiling kind `roof`. The first three are present only where they apply.
+
+**1.10** adds to what was made from a template and is part of the house or the plot, not furniture: `assumed`, the names of the measures nobody entered, which are drawn with the usual value of the template, and for steps inside a storey `steps` with `risers`, `rise`, `going` (absent when the treads differ), `landing` (its depth) and `clear_height` from the landing up to the ceiling, absent when nobody knows how high that is. Only a file with one of them is written as 1.10; any other is written as before.
 
 **1.9** adds to the layers of a floor or ceiling what lies between joists: `between`, the material, absent when nobody knows, and `width` and `spacing` of the joists, absent when unknown. It also adds `terrain.outline`, for a plot whose boundary is not known. Only a file with one of them is written as 1.9; any other is written as before.
 

@@ -484,6 +484,11 @@ export class Model {
     return names?.[lang] ?? names?.en ?? dict[lang].types[type] ?? type.replace(/^.*:/, '').replaceAll('_', ' ');
   }
 
+  /** The type of one object: several steps are no single step. */
+  typeOf(e: Entity, lang: Lang): string {
+    return (e.kind === 'element' || e.kind === 'object') && e.data.steps ? dict[lang].steps : this.typeName(e.type, lang);
+  }
+
   materialName(material: string, lang: Lang): string {
     const names = this.geo.materials[material]?.names;
     return names?.[lang] ?? names?.en ?? material;
@@ -507,7 +512,7 @@ export class Model {
   label(id: string, lang: Lang): string {
     const e = this.entities.get(id);
     if (!e) return id;
-    const type = this.typeName(e.type, lang);
+    const type = this.typeOf(e, lang);
     const own = 'name' in e.data ? this.name(e.data, lang) || null : null;
     switch (e.kind) {
       case 'room':

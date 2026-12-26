@@ -555,7 +555,9 @@ func (w *work) summary() {
 	b, g := w.b, w.out
 	g.Format, g.Version = nosquare.GeometryFormat, nosquare.GeometryVersion
 	switch { // without anything new in it the file stays as it was
+	case g.hasBuiltIn():
 	case g.joists(), g.Site != nil && g.Site.Terrain.Outline != nil:
+		g.Version = "1.9"
 	case g.news():
 		g.Version = "1.8"
 	default:

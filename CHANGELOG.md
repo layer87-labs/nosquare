@@ -2,6 +2,12 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## Unreleased
+
+### Features
+
+- Steps with a landing inside a room, for example up to a door that lies higher: a new template `steps`. The plan always shows them, with an arrow upwards and "3 R 18/30", and so does the section. When you walk through the building you climb them. Their details name the clear height above the landing, and which measures nobody entered, such as the number of steps. They can stand on the plot as well. (#237)
+
 ## 0.14.1 — 2026-12-26
 
 ### Fixes

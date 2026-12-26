@@ -89,6 +89,11 @@ func (m *Model) plot(c *Canvas, mask shape, as plotStyle) {
 			free := k.Difference(whole, mask).Simplify(0.5)
 			c.fill(free, white, "P-OUTBUILDING")
 			c.outline(free, line("P-OUTBUILDING", "thin", o.ID))
+			if o.Steps != nil {
+				for _, s := range m.g.SolidsOf(o) {
+					c.outline(k.Intersection(m.inner(s.Top), free).Simplify(0.5), line("P-OUTBUILDING", "thin", o.ID))
+				}
+			}
 			c.take(free, 1, 0.3)
 			if name := m.name(o.Named); name != "" { // furniture without a name of its own explains itself
 				captions = append(captions, caption{free, []string{name}, line("P-TEXT", "thin", o.ID), false})

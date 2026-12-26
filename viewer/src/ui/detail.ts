@@ -1,4 +1,4 @@
-import type { BuildingElement, Ground, Layer, P3, Provenance, Quantity, Roof, Segment, Shutter, Sunshine } from '../contract.ts';
+import type { BuildingElement, Ground, Layer, P3, Provenance, Quantity, Roof, Segment, Shutter, Steps, Sunshine } from '../contract.ts';
 import { contentsOfWall, disciplineOf, isShutOff, shutOffValves } from '../disciplines.ts';
 import { AROUND, around, type Buried, bankHeights, closest, depthRange, enteredSizes, onSite, passing } from '../ground.ts';
 import { dict, type Lang } from '../i18n.ts';
@@ -132,6 +132,21 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     if (source === 'assumed') rows.at(-1)!.append(h('dd', { class: 'below muted' }, d.length > 1 ? t.sizeAssumed : t.oneAssumed));
   };
 
+  /** What was made from a template and is part of the house: its steps, and which measures of the drawing are only usual ones. */
+  const builtIn = (d: { assumed?: string[]; steps?: Steps }, inside: boolean) => {
+    const { steps, assumed } = d;
+    if (steps) {
+      const guess = (...names: string[]) => (names.some((n) => assumed?.includes(n)) ? '~ ' : '');
+      row(f.risers, guess('risers') + String(steps.risers));
+      row(f.rise, guess('risers', 'height') + format.length(steps.rise));
+      if (steps.going !== undefined) row(f.going, guess('risers', 'depth', 'landing') + format.length(steps.going));
+      row(t.landing, guess('landing') + format.length(steps.landing));
+      if (steps.clear_height !== undefined) row(t.landingHeight, guess('height') + format.length(steps.clear_height));
+    }
+    if (assumed?.length) section(t.notEntered, h('p', { class: 'warn' }, `${assumed.map((name) => t.measures[name] ?? name).join(', ')}. ${t.usualValue}`));
+    if (steps && inside) section(f.area, h('p', { class: 'muted' }, t.stepsNote));
+  };
+
   /** A depth that nobody saw on site has a ~. */
   const number = (depth: number, sigma: number | null | undefined, source: Provenance | null | undefined) => `${onSite(source) ? '' : '~ '}${format.number(depth / 1000, 2)} m${sigma ? ` ± ${format.number(sigma / 1000, 2)} m` : ''}`;
   const guessed = (source: Provenance | null | undefined) => (source && !onSite(source) ? h('p', { class: 'muted warn' }, source === 'plan' ? t.depthPlan : t.depthAssumed) : null);
@@ -253,6 +268,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       if (e.type === 'site:tree') {
         size([w, d, height], [t.tree.crown, t.tree.trunk, f.height], source); // one row, because they have one source together
       } else size([w, d, height], [f.width, f.depth, f.height], source);
+      if (e.kind === 'object') builtIn(e.data, false);
       if (e.kind === 'around') section(t.nextDoor, h('p', { class: 'muted' }, t.nextDoorNote));
       break;
     }
@@ -352,6 +368,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
           size([height], [f.height], d.size_provenance);
         } else size(d.size, [f.width, f.depth, f.height], d.size_provenance);
       }
+      builtIn(d, true);
       if ((d.count ?? 1) > 1) row(f.count, String(d.count));
       if (d.spacing) row(f.spacing, format.length(d.spacing));
       if (d.section && d.section !== 'rectangle') row(f.section, t.sections[d.section] ?? d.section);
@@ -510,7 +527,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
   const on = lamps.some((id) => c.lit.has(id));
   return h('div', { class: 'detail-body' },
     h('header', {},
-      h('div', { class: 'grow' }, h('p', { class: 'eyebrow' }, model.typeName(e.type, lang)), h('h2', {}, model.label(e.id, lang))),
+      h('div', { class: 'grow' }, h('p', { class: 'eyebrow' }, model.typeOf(e, lang)), h('h2', {}, model.label(e.id, lang))),
       h('button', { class: 'icon-btn', 'aria-label': t.close, title: t.close, onclick: actions.close }, icon('close'))),
     quality,
     !s.determined && h('p', { class: 'note' }, t.undeterminedHint),

@@ -242,7 +242,7 @@ A simple room stays simple: a ring of four points and a height. Nothing in LOD 2
 | Varying wall thickness | wall = solid between two faces; `thickness` observations at openings tie the faces together; derived thickness is reported as min/max |
 | Leaning (battered) wall | `plumb` at points gives a second ring at ceiling height; the face becomes a ruled surface |
 | Sloped or uneven floor, sagging ceiling | heights at boundary points and optional interior points; surface `points` = triangulation; `plane` = best-fit plane with residuals; `level` = one height |
-| Level change within a storey, split level | each room may have its own reference line, tied by `level_transfer`; a storey is a grouping, not a z-plane. The step itself is an element (`core:step`) or the threshold of an opening |
+| Level change within a storey, split level | each room may have its own reference line, tied by `level_transfer`; a storey is a grouping, not a z-plane. The step itself is an element (`core:step`) or the threshold of an opening; several steps with a landing are the template `steps` |
 | Roof slope, knee wall | the ceiling surface has break lines: points along the knee-wall top and along the bend to the flat part, each with a height. The roof itself is an element made of planes over its own points (eaves, ridge, hips) |
 | Stairs | element with start and end reference, run polyline, number of risers; going and rise are derived and checked against observations. Between two flights lies a landing or, with `winders: n` on the second one, n wedge-shaped treads: both strings are divided into equal parts, for quarter and half turns, also when the winders begin before the corner. `construction: open` draws boards of `tread_thickness` (dimension, default 40 mm) between two strings, without it the steps rest on each other |
 | Chimney, shaft | element with a cross-section and a vertical extent through storeys (`passes: [s-ground, s-upper, …]`), an outline of points per storey where it is visible |
@@ -331,6 +331,14 @@ parts:                        # x to the right seen from the front, y into the r
 ```
 
 Shapes: `box`, `board`, `wedge`, `cylinder`, `tube`, `prism`. Values are numbers or arithmetic (`+ - * /`, brackets) with parameters. Templates cannot use other templates. `check` reports objects that reach through walls, floors and ceilings, stand in front of doors or in each other.
+
+**Built in, not furniture.** What an object is follows from the group of its type. Furniture is in a plan only with `--furniture`. Everything else is drawn like the rest of the house, in plans, sections and on room sheets, and `geometry.json` names the measures of it that nobody entered (`assumed`).
+
+| Template | Type | Measures |
+|---|---|---|
+| `steps` | `core:step` | `width`, `depth` (of all of it), `height`, `risers` (2 to 20), `landing` (its depth, at the back). For steps along a wall `turn: 90`. A single step is a plain `core:step` |
+
+The room does not change with it: floor area and clear height stay as they are.
 
 ## 9. Trades: one generic network graph
 

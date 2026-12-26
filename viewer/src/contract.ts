@@ -238,6 +238,19 @@ export interface BuildingElement extends Status {
   shutter?: Shutter;
   /** Since 1.3: a free object; key in `objects` of the file, `solids` is empty. */
   object?: string;
+  /** Since 1.10: of something built in, the measures nobody entered. They are drawn with a usual value. */
+  assumed?: string[];
+  steps?: Steps;
+}
+/** Since 1.10: steps within a storey, with a landing as the last one. */
+export interface Steps {
+  risers: number;
+  rise: number;
+  /** Absent when the treads differ. */
+  going?: number;
+  landing: number;
+  /** From the landing up to the ceiling; absent when nobody knows how high that is. */
+  clear_height?: number;
 }
 /** Since 1.7: equal solar panels on one plane of a roof. */
 export interface SolarField extends Status {
@@ -406,6 +419,9 @@ export interface SiteObject extends SiteItem {
   /** Since 1.6: key into objects, the shape of something made from a template; position is the middle of its back. */
   object?: string;
   direction?: P2;
+  /** Since 1.10, as on elements of the building. */
+  assumed?: string[];
+  steps?: Steps;
 }
 export interface Trench extends SiteItem {
   line: P3[];

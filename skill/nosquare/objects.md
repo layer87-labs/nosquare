@@ -18,6 +18,8 @@ two pictures. Never write coordinates of solids yourself; the CLI computes them.
 5. **Compare.** `nosquare object view <id> <dir> -o <id>.png --corner <n>` from the corner nearest to where the photo
    was taken (without `--corner`: from the front; `--turn`, `--eye`, `--away` move the eye). Look at both once: number of parts, proportions, left and right, colour. Correct with `object set <id> <dir>
    --set ...` or by saving the template again. Stop after the second picture.
+   Steps inside a room are the template `steps` (steps with a landing), never a box: only then does the plan show them and
+   a walk through the building climb them. Ask for the number of steps; what nobody says is drawn as usual and marked.
 6. `nosquare derive <dir>`, then `nosquare check <dir>`: through a wall, in front of a door, overlapping. Move it or ask.
 
 Report: what was built, which numbers are estimated, and the 2 to 4 worth measuring. This is no inventory: skip small
