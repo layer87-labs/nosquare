@@ -1,6 +1,7 @@
 package solar
 
 import (
+	"cmp"
 	"context"
 	"math"
 
@@ -72,7 +73,10 @@ func spots(panels int) int {
 }
 
 // Effort is what may be spent on several scenes together.
-type Effort struct{ tests int }
+type Effort struct{ tests, most int }
+
+// Half is an effort of half as much as usual, for a first try that another one may follow.
+func Half() Effort { return Effort{most: maxTests / 2} }
 
 // Shade follows the sun over a year. spent is nil for a single scene.
 func Shade(ctx context.Context, s Scene, spent *Effort) (*Result, error) {
@@ -84,10 +88,10 @@ func Shade(ctx context.Context, s Scene, spent *Effort) (*Result, error) {
 		return r, nil
 	}
 	t := newTracer(s)
-	t.tests = spent.tests
+	t.tests, t.most = spent.tests, cmp.Or(spent.most, maxTests)
 	defer func() { spent.tests = t.tests }()
 	tooMuch := fault.New(fault.Limit, "", "there is too much on and around this roof to follow the shade; look at fewer panels")
-	if t.tests > maxTests {
+	if t.tests > t.most {
 		return nil, tooMuch
 	}
 	full, lost := 0.0, make([]float64, len(s.Panels))
@@ -107,7 +111,7 @@ func Shade(ctx context.Context, s Scene, spent *Effort) (*Result, error) {
 			for i, share := range t.shaded(direction) {
 				lost[i] += weight * share
 			}
-			if t.tests > maxTests {
+			if t.tests > t.most {
 				return nil, tooMuch
 			}
 		}
@@ -133,7 +137,7 @@ func Shade(ctx context.Context, s Scene, spent *Effort) (*Result, error) {
 			}
 			row[n] = round(row[n])
 		}
-		if t.tests > maxTests {
+		if t.tests > t.most {
 			return nil, tooMuch
 		}
 		r.Hours = append(r.Hours, row)
@@ -157,6 +161,7 @@ type tracer struct {
 	middle Vector // of all panels
 	reach  float64
 	tests  int
+	most   int // tests
 	shares []float64
 }
 
@@ -164,6 +169,26 @@ type bounded struct {
 	Body
 	middle Vector
 	reach  float64
+	// the box around triangles, which fits a chimney or a mast much better than the ball
+	low, high Vector
+}
+
+// passes says whether a ray goes through the box.
+func (b *bounded) passes(from, direction Vector) bool {
+	const skin = 0.01
+	nearest, farthest := 0.0, math.Inf(1)
+	for i := range 3 {
+		low, high := b.low[i]-skin-from[i], b.high[i]+skin-from[i]
+		if math.Abs(direction[i]) < 1e-12 {
+			if low > 0 || high < 0 {
+				return false
+			}
+			continue
+		}
+		low, high = low/direction[i], high/direction[i]
+		nearest, farthest = max(nearest, min(low, high)), min(farthest, max(low, high))
+	}
+	return nearest <= farthest
 }
 
 func newTracer(s Scene) *tracer {
@@ -198,6 +223,12 @@ func newTracer(s Scene) *tracer {
 				continue
 			}
 			x.middle, x.reach = ball(corners)
+			x.low, x.high = corners[0], corners[0]
+			for _, p := range corners {
+				for i := range 3 {
+					x.low[i], x.high[i] = min(x.low[i], p[i]), max(x.high[i], p[i])
+				}
+			}
 		}
 		t.bodies = append(t.bodies, x)
 	}
@@ -235,7 +266,7 @@ func (t *tracer) shaded(direction Vector) []float64 {
 		}
 	}
 	for i, all := range t.panels {
-		if t.tests > maxTests {
+		if t.tests > t.most {
 			break // whoever asked looks at the number and says so
 		}
 		hit := 0
@@ -262,6 +293,9 @@ func (t *tracer) stops(from, direction Vector, b bounded) bool {
 		a, half, c := dot(d, d), dot(p, d), dot(p, p)-1
 		root := half*half - a*c
 		return root > 0 && math.Sqrt(root) > half // some of it lies ahead
+	}
+	if !b.passes(from, direction) {
+		return false
 	}
 	for _, tri := range b.Triangles {
 		t.tests++

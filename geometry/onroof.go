@@ -551,25 +551,33 @@ func rectangleOf(id string, c [2]Point2, clear float64) blocked {
 // onSlope is what stands out of a slope: windows, chimneys, dormers, walls, devices, pipes, whatever else is recorded. Of
 // each only the part counts that is above the roof, and only where the roof is.
 func (w *work) onSlope(s *slope) []blocked {
+	const many = 64 // pieces of one thing that are not joined any more, which would take too long: each one counts by itself
 	var order []string
-	found := map[string][]plane.Shape{}
+	found := map[string][]plane.Ring{}
 	own := plane.Polygon(s.ring)
+	low, high := s.ring.Bounds()
 	add := func(id string, ring plane.Ring, least float64) {
-		if len(ring) < 3 || !own.Near(plane.Polygon(ring), 0) {
-			return
-		}
-		part := w.Intersection(own, w.Sound(ring))
-		if part.Area() < least {
+		if len(ring) < 3 || !own.Near(plane.Polygon(ring), 0) || w.Intersection(own, w.Sound(ring)).Area() < least {
 			return
 		}
 		if found[id] == nil {
 			order = append(order, id)
 		}
-		found[id] = append(found[id], part)
+		found[id] = append(found[id], ring)
 	}
 	const speck = 100.0 // mm² that things share only because numbers are rounded
 	above := func(id string, solid Solid, over, least float64) {
-		if !slices.ContainsFunc(slices.Concat(solid.Bottom, solid.Top), func(p Point3) bool { return p[2] > s.top.Z(p.Plan())+over }) {
+		if w.Stopped() {
+			return
+		}
+		from, to, higher := Point2{math.Inf(1), math.Inf(1)}, Point2{math.Inf(-1), math.Inf(-1)}, false
+		for _, ring := range [][]Point3{solid.Bottom, solid.Top} {
+			for _, p := range ring {
+				from, to = Point2{min(from[0], p[0]), min(from[1], p[1])}, Point2{max(to[0], p[0]), max(to[1], p[1])}
+				higher = higher || p[2] > s.top.Z(p.Plan())+over
+			}
+		}
+		if !higher || from[0] > high[0] || from[1] > high[1] || to[0] < low[0] || to[1] < low[1] {
 			return
 		}
 		for _, x := range w.Convex(solid.Bottom, solid.Top) {
@@ -641,9 +649,20 @@ func (w *work) onSlope(s *slope) []blocked {
 	}
 	var result []blocked
 	for _, id := range order {
-		for _, part := range w.WithoutHoles(w.Union(found[id]...)) {
+		rings := found[id]
+		if len(rings) <= many {
+			var parts []plane.Shape
+			for _, ring := range rings {
+				parts = append(parts, w.Intersection(own, w.Sound(ring)))
+			}
+			rings = nil
+			for _, part := range w.WithoutHoles(w.Union(parts...)) {
+				rings = append(rings, part.Outline())
+			}
+		}
+		for _, ring := range rings {
 			x := blocked{id: id}
-			for _, p := range part.Outline() {
+			for _, p := range ring {
 				x.ring = append(x.ring, s.of(p))
 			}
 			x.low, x.high = x.ring.Bounds()

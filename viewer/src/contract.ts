@@ -261,6 +261,7 @@ export interface Sunshine {
   north_assumed?: boolean;
   uncounted?: string[];
   open?: string[]; // fences and gates: how much of them is closed is not known
+  left_out?: string[]; // too many parts to follow their shade
   guessed?: string[]; // on the plot, with a size that is only assumed
   fields?: { id: string; too_large?: boolean; lost: number; good: number; shaded: { row: number; column: number; lost: number }[] }[];
 }

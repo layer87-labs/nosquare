@@ -172,6 +172,13 @@ func TestWhatHasNoShapeIsNamedBesideTheResult(t *testing.T) {
 	}
 }
 
+func inTheOpen(g *geometry.Geometry) (solids int) {
+	for _, x := range g.InTheOpen() {
+		solids += len(x.Solids)
+	}
+	return solids
+}
+
 // Walls, hedges and things from templates cast shade like everything that has a body. A fence lets sun through, nobody has
 // recorded how much: it is named and not guessed.
 func TestWhatElseStandsAroundTheRoof(t *testing.T) {
@@ -239,7 +246,7 @@ elements:
 		t.Error("what was measured, or is lower than the panels, is named as assumed")
 	}
 	_, g := derive(t, house(t))
-	outside := len(g.Geometry.InTheOpen())
+	outside := inTheOpen(g.Geometry)
 	for state, more := range map[string]bool{"existing": true, "removed": false} {
 		files := house(t)
 		files["model/objects/mast.yaml"] = []byte(mast)
@@ -248,7 +255,7 @@ elements:
 		files["observations/more.jsonl"] = []byte(`{"id": "o-m-1", "kind": "position", "target": "e-mast", "along": 2500, "height": 0, "depth": 1500, "sigma": 5, "source": "survey"}
 `)
 		_, g := derive(t, files)
-		solids := len(g.Geometry.InTheOpen())
+		solids := inTheOpen(g.Geometry)
 		if (solids > outside) != more {
 			t.Errorf("%s: %d solids stand in the open, without it %d", state, solids, outside)
 		}
@@ -272,5 +279,27 @@ segments: []
 	f := field(t, files, south)
 	if n := len(f.KeptFree); n != 2 || f.KeptFree[1] != "Unit" {
 		t.Errorf("they go around %q", f.KeptFree)
+	}
+}
+
+// A thing with more parts than can be followed is left out and named, and the shade of everything else stays.
+func TestWhatHasTooManyPartsIsLeftOutOfTheShade(t *testing.T) {
+	t.Parallel()
+	before := sunOf(t, house(t))
+	files := house(t)
+	files["model/objects/many.yaml"] = []byte(`object: {name: "Many", type: "core:object"}
+params: [{name: "width", default: 1200}, {name: "depth", default: 1200}, {name: "height", default: 6000}]
+parts: [{name: "cone", shape: "cylinder", at: [60, 60, 0], radius: 60, radius_top: 1, length: "height", repeat: [{count: 25, span: ["width - 120", 0, 0]}, {count: 40, span: [0, "depth - 120", 0]}]}]
+`)
+	files["model/elements/more.yaml"] = []byte(`elements: [{id: "e-many", name: "Reeds", type: "core:object", object: "many", state: "existing", placement: {host: {room: "r-bedroom", edge: ["p-bedroom-1", "p-bedroom-2"]}, anchor: "p-bedroom-1"}}]
+`)
+	files["observations/more.jsonl"] = []byte(`{"id": "o-m-1", "kind": "position", "target": "e-many", "along": 2500, "height": 0, "depth": 1500, "sigma": 5, "source": "survey"}
+`)
+	s := sunOf(t, files)
+	if len(s.Fields) != len(before.Fields) || s.Fields[0].TooLarge || s.Fields[0].Lost <= 0 {
+		t.Errorf("nothing is said about the shade: %+v", s.Fields)
+	}
+	if !slices.Equal(s.LeftOut, []string{"Reeds"}) || before.LeftOut != nil {
+		t.Errorf("left out are %v, before %v", s.LeftOut, before.LeftOut)
 	}
 }

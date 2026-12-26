@@ -203,6 +203,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       quiet(w.shadeAll.replace('{n}', percent(found.lost))),
       ...(sun.uncounted ?? []).map((name) => h('p', { class: 'warn' }, w.uncounted.replace('{name}', name))),
       ...(sun.open ?? []).map((name) => h('p', { class: 'warn' }, w.seeThrough.replace('{name}', name))),
+      ...(sun.left_out ?? []).map((name) => h('p', { class: 'warn' }, w.leftOut.replace('{name}', name))),
       ...(sun.guessed ?? []).map((name) => h('p', { class: 'warn' }, w.guessed.replace('{name}', name))),
       sun.north_assumed ? h('p', { class: 'warn' }, w.northAssumed) : null,
     ];

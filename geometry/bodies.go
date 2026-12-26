@@ -84,9 +84,15 @@ func overRoof(kind string) float64 {
 	return standsOut
 }
 
+// Standing is a thing with the solids of it that count.
+type Standing struct {
+	ID     string
+	Solids []Solid
+}
+
 // InTheOpen are the solids of what stands out of the roofs or beside them and is not among the solids of walls, roofs and
 // elements: devices, pipes and free objects from templates. What is inside the house throws no shadow outside.
-func (g *Geometry) InTheOpen() []Solid {
+func (g *Geometry) InTheOpen() []Standing {
 	type cover struct {
 		ring  plane.Ring
 		plane plane.Plane
@@ -105,28 +111,26 @@ func (g *Geometry) InTheOpen() []Solid {
 		})
 	}
 	floating := g.Floating()
-	var result []Solid
-	add := func(solids ...Solid) {
-		for _, s := range solids {
-			if open(s) {
-				result = append(result, s)
-			}
+	var result []Standing
+	add := func(id string, solids ...Solid) {
+		if solids = slices.DeleteFunc(slices.Clone(solids), func(s Solid) bool { return !open(s) }); len(solids) > 0 {
+			result = append(result, Standing{id, solids})
 		}
 	}
 	for _, e := range g.Elements {
-		if e.Object != "" && e.State != building.Removed && e.On == nil && floating.Of(e.ID) == "" {
-			add(g.ObjectSolids(e)...)
+		if e.Object != "" && e.State != building.Removed && floating.Of(e.ID) == "" {
+			add(e.ID, g.ObjectSolids(e)...)
 		}
 	}
 	for _, s := range g.Systems {
 		for _, n := range s.Nodes {
 			if body := n.Body(); body != nil && n.State != building.Removed && floating.Of(n.ID) == "" {
-				add(*body)
+				add(n.ID, *body)
 			}
 		}
 		for _, x := range s.Segments {
 			if x.Size != nil && x.State != building.Removed && !cable(x.Type) {
-				add(x.bars(floating.Along(x))...)
+				add(x.ID, x.bars(floating.Along(x))...)
 			}
 		}
 	}

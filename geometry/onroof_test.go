@@ -335,6 +335,13 @@ elements: [{id: "e-x", type: "core:beam", line: ["p-x-1", "p-x-2"]}]
 	bar := func(a, b []float64, width, height float64) []houses.Row {
 		return append(size("e-x", width, height), houses.Row{"kind": "coordinate", "at": "p-x-1", "value": a}, houses.Row{"kind": "coordinate", "at": "p-x-2", "value": b})
 	}
+	const over = `system: {id: "sys-over", type: %q, name: "Over"}
+nodes:
+  - {id: "n-a", type: "elec:junction_box", placement: {host: {room: "r-bedroom", edge: ["p-bedroom-1", "p-bedroom-2"]}, anchor: "p-bedroom-1"}, ports: [{id: "p", role: "in"}]}
+  - {id: "n-b", type: "elec:junction_box", placement: {host: {room: "r-bedroom", edge: ["p-bedroom-1", "p-bedroom-2"]}, anchor: "p-bedroom-1"}, ports: [{id: "p", role: "in"}]}
+segments: [{id: "g-over", type: %q, from: "n-a/p", to: "n-b/p", route: [], props: {core.size: [110]}}]
+`
+	ends := []houses.Row{{"kind": "position", "target": "n-a", "along": -1000, "height": 2700, "depth": 600}, {"kind": "position", "target": "n-b", "along": 11000, "height": 2700, "depth": 600}}
 	type files map[string]string
 	const systems, elements = "model/systems/ac.yaml", "model/elements/x.yaml"
 	for _, c := range []struct {
@@ -354,6 +361,8 @@ elements: [{id: "e-x", type: "core:beam", line: ["p-x-1", "p-x-2"]}]
 		{"an object from a template", files{"model/objects/mast.yaml": mast,
 			elements: `elements: [{id: "e-x", type: "core:object", object: "mast", placement: {host: {room: "r-bedroom", edge: ["p-bedroom-1", "p-bedroom-2"]}, anchor: "p-bedroom-1"}}]` + "\n"},
 			[]houses.Row{{"kind": "position", "target": "e-x", "along": 2500, "height": 0, "depth": 1500}}, "e-x"},
+		{"a pipe over the roof", files{systems: fmt.Sprintf(over, "hvac:refrigerant", "hvac:refrigerant_line")}, ends, "g-over"},
+		{"a cable over the roof", files{systems: fmt.Sprintf(over, "elec:circuit", "elec:cable")}, ends, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			h := houses.Example(t, "detached-house")
@@ -380,5 +389,71 @@ elements: [{id: "e-x", type: "core:beam", line: ["p-x-1", "p-x-2"]}]
 				t.Errorf("%d panels, without it there are 25", len(f.Panels))
 			}
 		})
+	}
+}
+
+// Things with very many parts are not joined, which would take long; panels still go around every one of them.
+func TestPanelsGoAroundManyParts(t *testing.T) {
+	for n, joined := range map[int]bool{8: true, 9: false} {
+		h := houses.Example(t, "detached-house")
+		for name, text := range map[string]string{"model/objects/posts.yaml": fmt.Sprintf(`object: {name: "Posts", type: "core:object"}
+params: [{name: "width", default: 1200}, {name: "depth", default: 1200}, {name: "height", default: 6000}]
+parts: [{name: "post", shape: "box", size: [150, 150, "height"], repeat: [{count: %d, span: ["width - 150", 0, 0]}, {count: %d, span: [0, "depth - 150", 0]}]}]
+`, n, n), "model/elements/x.yaml": `elements: [{id: "e-x", type: "core:object", object: "posts", placement: {host: {room: "r-bedroom", edge: ["p-bedroom-1", "p-bedroom-2"]}, anchor: "p-bedroom-1"}}]
+`} {
+			if err := h.Write(t.Context(), name, []byte(text)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		h.Add(houses.Row{"kind": "position", "target": "e-x", "along": 2500, "height": 0, "depth": 900})
+		_, r := h.Derive()
+		f := r.Geometry.Solar[0]
+		kept := 0
+		for _, k := range f.KeptFree {
+			if k.ID == "e-x" {
+				kept++
+			}
+		}
+		if joined && kept != 1 || !joined && kept != n*n {
+			t.Errorf("%d parts make %d places", n*n, kept)
+		}
+		if len(f.Panels) >= 25 || len(f.Panels) < 15 {
+			t.Errorf("%d parts: %d panels, without them there are 25", n*n, len(f.Panels))
+		}
+	}
+}
+
+// What is under a roof casts no shade on it.
+func TestWhatDoesNotStandInTheOpen(t *testing.T) {
+	h := houses.Example(t, "detached-house")
+	for name, text := range map[string]string{"model/objects/post.yaml": `object: {name: "Post", type: "core:object"}
+params: [{name: "width", default: 300}, {name: "depth", default: 300}, {name: "height", default: 1000}]
+parts: [{name: "body", shape: "box", size: ["width", "depth", "height"]}]
+`, "model/elements/x.yaml": `elements:
+  - {id: "e-inside", type: "core:object", object: "post", placement: {host: {room: "r-bedroom", edge: ["p-bedroom-1", "p-bedroom-2"]}, anchor: "p-bedroom-1"}}
+  - {id: "e-through", type: "core:object", object: "post", placement: {host: {room: "r-bedroom", edge: ["p-bedroom-1", "p-bedroom-2"]}, anchor: "p-bedroom-1"}}
+`} {
+		if err := h.Write(t.Context(), name, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, id := range []string{"e-inside", "e-through"} {
+		h.Add(houses.Row{"kind": "position", "target": id, "along": 1000 + 1000*i, "height": 0, "depth": 1500})
+	}
+	h.Add(houses.Row{"kind": "dimension", "target": "e-through", "param": "height", "value": 4000})
+	_, r := h.Derive()
+	var got []string
+	for _, x := range r.Geometry.InTheOpen() {
+		if strings.HasPrefix(x.ID, "e-") {
+			got = append(got, x.ID)
+		}
+		if slices.ContainsFunc(r.Geometry.Systems, func(s *geometry.System) bool {
+			return strings.HasPrefix(s.Type, "elec:") && slices.ContainsFunc(s.Segments, func(g *geometry.Segment) bool { return g.ID == x.ID && strings.HasPrefix(g.Type, "elec:") })
+		}) {
+			t.Errorf("%s is a cable", x.ID)
+		}
+	}
+	if !slices.Equal(got, []string{"e-through"}) {
+		t.Errorf("%v stand in the open", got)
 	}
 }

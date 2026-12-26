@@ -30,6 +30,9 @@ const UncountedText = "%s casts no shade here: its outline crosses itself"
 // of it is closed is not recorded.
 const OpenText = "%s casts no shade here: nobody has recorded how much of it is closed"
 
+// LeftOutText is said beside the result when things have too many parts to follow their shade.
+const LeftOutText = "%s casts no shade here: with it there is too much to compute"
+
 // GuessedText is said beside the result when something throws its shade with a size that nobody has recorded.
 const GuessedText = "%s casts shade here with a size that is only assumed: nobody has recorded how high or how wide it is"
 
@@ -56,6 +59,8 @@ type Sunshine struct {
 	Open []string `json:"open,omitempty"`
 	// Guessed names what stands on the plot, is as high as panels and casts shade with an assumed size, see GuessedText.
 	Guessed []string `json:"guessed,omitempty"`
+	// LeftOut names things without which the shade can be followed and with which it is too much, see LeftOutText.
+	LeftOut []string `json:"left_out,omitempty"`
 	Note    string   `json:"note,omitempty"`
 }
 
@@ -110,19 +115,72 @@ func Sun(ctx context.Context, b *building.Building, g *geometry.Geometry, lang s
 		}
 	}
 	bodies, tops := bodiesOf(ctx, g)
+	// What stands in the open can have any number of parts. When it is too much, it is left out and named, so that roofs,
+	// chimneys and trees still count. Half of the effort is for the try with it.
+	extra := func(t top) bool { return t.name != "" }
+	extras, effort := slices.ContainsFunc(tops, extra), solar.Effort{}
+	if extras {
+		effort = solar.Half()
+	}
+	err := s.follow(ctx, b, g, lang, bodies, tops, effort)
+	if err == nil && extras && slices.ContainsFunc(s.Fields, func(f FieldSun) bool { return f.TooLarge }) {
+		few, low := []solar.Body{}, []top{}
+		for i, t := range tops {
+			if !extra(t) {
+				few, low = append(few, bodies[i]), append(low, t)
+			}
+		}
+		s.Fields, s.Open, s.Guessed = nil, nil, nil
+		if err = s.follow(ctx, b, g, lang, few, low, solar.Effort{}); err == nil {
+			s.LeftOut = leftOut(b, g, lang, tops)
+			s.Guessed = slices.DeleteFunc(s.Guessed, func(name string) bool { return slices.Contains(s.LeftOut, name) })
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+// leftOut names the things above the lowest panels that have been left out.
+func leftOut(b *building.Building, g *geometry.Geometry, lang string, tops []top) (names []string) {
+	low := math.Inf(1)
+	for _, f := range g.Solar {
+		if f.State == building.Planned {
+			low = min(low, lowest(f))
+		}
+	}
+	for _, t := range tops {
+		if name := nameOf(b, t.name, lang); t.name != "" && t.high > low && !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+func lowest(f *geometry.SolarField) float64 {
+	low := math.Inf(1)
+	for _, p := range f.Panels {
+		for _, q := range p.Solid.Top {
+			low = min(low, q[2])
+		}
+	}
+	return low
+}
+
+// follow works out the shade of some bodies on every planned field.
+func (s *Sunshine) follow(ctx context.Context, b *building.Building, g *geometry.Geometry, lang string, bodies []solar.Body, tops []top, spent solar.Effort) error {
 	lets, guessed := seeThrough(b, g, lang), guesses(b, g, lang)
-	var spent solar.Effort
 	for _, f := range g.Solar {
 		if len(f.Panels) == 0 || f.State != building.Planned {
 			continue
 		}
 		scene := solar.Scene{Latitude: *s.Latitude, North: *g.Building.North}
-		low := math.Inf(1)
+		low := lowest(f)
 		for _, p := range f.Panels {
 			var panel solar.Panel
 			for i := range panel {
 				panel[i] = solar.Vector(p.Solid.Top[i])
-				low = min(low, panel[i][2])
 			}
 			scene.Panels = append(scene.Panels, panel)
 		}
@@ -139,7 +197,7 @@ func Sun(ctx context.Context, b *building.Building, g *geometry.Geometry, lang s
 			s.Fields = append(s.Fields, x)
 			continue
 		} else if err != nil {
-			return nil, err
+			return err
 		}
 		x.Lost = result.Total
 		for i, p := range f.Panels {
@@ -160,7 +218,7 @@ func Sun(ctx context.Context, b *building.Building, g *geometry.Geometry, lang s
 		}
 		s.Fields = append(s.Fields, x)
 	}
-	return s, nil
+	return nil
 }
 
 // seen is something on the plot that has to be named beside the result, with the height of its top.
@@ -243,18 +301,20 @@ func above(low float64, things []seen, names []string) []string {
 type top struct {
 	high float64
 	on   geometry.OnRoof // the plane it is
+	name string          // the id of what is left out first when there is too much; empty for the house and its trees
 }
 
 // bodiesOf is everything that can throw a shadow on a roof.
 func bodiesOf(ctx context.Context, g *geometry.Geometry) (bodies []solar.Body, tops []top) {
 	kit := plane.NewKit(ctx)
-	add := func(on geometry.OnRoof, solids ...geometry.Solid) {
+	put := func(on geometry.OnRoof, id string, solids ...geometry.Solid) {
 		for _, s := range solids {
 			if body, high := bodyOf(kit, s); len(body.Triangles) > 0 {
-				bodies, tops = append(bodies, body), append(tops, top{high, on})
+				bodies, tops = append(bodies, body), append(tops, top{high, on, id})
 			}
 		}
 	}
+	add := func(on geometry.OnRoof, solids ...geometry.Solid) { put(on, "", solids...) }
 	tree := func(at geometry.Point3, size [3]float64) {
 		middle, half := geometry.Crown(at, size)
 		bodies = append(bodies, solar.Body{Middle: solar.Vector(middle), Radius: solar.Vector(half)})
@@ -281,7 +341,9 @@ func bodiesOf(ctx context.Context, g *geometry.Geometry) (bodies []solar.Body, t
 			add(geometry.OnRoof{}, x.Solids...)
 		}
 	}
-	add(geometry.OnRoof{}, g.InTheOpen()...)
+	for _, x := range g.InTheOpen() {
+		put(geometry.OnRoof{}, x.ID, x.Solids...)
+	}
 	for _, x := range g.Around {
 		if add(geometry.OnRoof{}, x.Solids...); x.Type == geometry.TreeType {
 			tree(x.Position, x.Size)
@@ -292,13 +354,17 @@ func bodiesOf(ctx context.Context, g *geometry.Geometry) (bodies []solar.Body, t
 			if !there(x.State) {
 				continue
 			}
-			if add(geometry.OnRoof{}, g.SolidsOf(x)...); x.Type == geometry.TreeType {
+			id := ""
+			if x.Object != "" {
+				id = x.ID
+			}
+			if put(geometry.OnRoof{}, id, g.SolidsOf(x)...); x.Type == geometry.TreeType {
 				tree(x.Position, x.Size)
 			}
 		}
 		for _, x := range g.Site.Barriers {
 			if there(x.State) && !bars(g, x.Type) {
-				add(geometry.OnRoof{}, x.Solids...)
+				put(geometry.OnRoof{}, x.ID, x.Solids...)
 			}
 		}
 	}
