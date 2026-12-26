@@ -1,6 +1,6 @@
 #!/bin/sh
 # Everything that Nosquare needs for development on Ubuntu or Debian: Go, Node.js 24, PostgreSQL 18 for the tests of the
-# server. Run it as root. Tried on Ubuntu 24.04, x86-64 and ARM.
+# server. Run it as root. The workflow first-steps tries it on an empty Ubuntu 24.04 every week.
 set -eu
 export DEBIAN_FRONTEND=noninteractive
 
