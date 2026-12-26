@@ -385,6 +385,9 @@ func TestHeightOfAFloorThatAnAssumptionHolds(t *testing.T) {
 	// at other corners of both rooms, from the other end
 	answer, _ = add(`{"kind":"level_transfer","from":"p-utility-2","to":"p-hall-2","value":310,"sigma":5,"source":"survey","replaces":"current"}`, false)
 	expect(t, answer, "values.0.no_longer_counts.0.value", 280, "values.0.counts_beside", nil, "values.0.result.value", 310)
+	if moved := fmt.Sprint(pick(answer, "difference.changed")); strings.Contains(moved, "r-hall") || !strings.Contains(moved, "r-utility") {
+		t.Errorf("only the utility room moves: %s", moved)
+	}
 	// a step at a door between two rooms that both hang at their storey, from a sheet
 	files = example(t, "terraced-house")
 	answer, _ = asked(t, p, files, Tool{Name: ToolImport, Args: []byte(`{"date":"2026-12-23","entries":[{"field":"transfer|p-washroom-door-j1|p-washroom-door-j3","value":"15 cm"}]}`)})
