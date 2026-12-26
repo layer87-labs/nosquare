@@ -54,9 +54,6 @@ func TestColoursOfThe3DView(t *testing.T) {
 		t.Fatalf("only %d colours found in styles.ts", len(light))
 	}
 	for name, value := range tokens {
-		if _, frames := light["solar_frame"]; !frames && strings.HasPrefix(name, "solar") {
-			continue // the 3D view gets the panels in a frame on its own; from then on these count too
-		}
 		if light[name] != value {
 			t.Errorf("%s is %s here and %q in the 3D view", name, value, light[name])
 		}

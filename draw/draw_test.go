@@ -68,7 +68,7 @@ func drawnOf(t *testing.T, name, kind string, scale float64, language string) []
 	if found, ok := drawn.Load(key); ok {
 		return found.([]*Sheet)
 	}
-	found := sheets(t, modelOf(t, load(t, name), language, 0), Request{Types: []string{kind}, Scale: scale})
+	found := sheets(t, modelOf(t, load(t, name), language, 0), Request{Types: []string{kind}, Scale: scale, Planned: kind == "panels"})
 	drawn.Store(key, found)
 	return found
 }

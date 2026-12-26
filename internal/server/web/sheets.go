@@ -267,6 +267,9 @@ func (m *client) drawingLink(in drawingArgs) (a paperAnswer, err error) {
 		q.Set("room", in.Room)
 		remark += " It has only the lines that somebody has seen and recorded. Tell the person to check with a detector before drilling, also where nothing is drawn."
 	}
+	if in.Type == survey.PanelsOnRoof {
+		remark += " It has only the rafters that somebody has recorded, with the source of every distance. It has no hooks, rails or loads: the maker of the mounting system and a professional work those out."
+	}
 	return paperAnswer{Building: buildingRef{b.ID, b.Name}, Link: m.s.page(b.ID, "/drawings/pdf", q), Remark: remark}, nil
 }
 

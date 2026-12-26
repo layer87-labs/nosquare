@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/plane"
@@ -17,7 +18,7 @@ import (
 
 // Types of drawings in the order in which they are numbered.
 func Types() []string {
-	return []string{"plan", "section", "elevation", "site", "outdoor", "room", "systems", "structure"}
+	return []string{"plan", "section", "elevation", "site", "outdoor", "room", "systems", "structure", "panels"}
 }
 
 // Scales are the usual ones, as the number after 1:.
@@ -164,6 +165,12 @@ func (m *Model) jobs(r Request) ([]job, error) {
 					if len(members.on(s, roof)) > 0 {
 						add(func(m *Model) *drawing { return m.structureDrawing(s, scale, roof) })
 					}
+				}
+			}
+		case "panels":
+			for _, f := range m.g.Solar {
+				if (shown(f.State) || r.Planned && f.State == building.Planned) && geometry.RaftersUnder(m.g, f.ID) != nil {
+					add(func(m *Model) *drawing { return m.panelsDrawing(f, cmp.Or(r.Scale, 50)) })
 				}
 			}
 		default:

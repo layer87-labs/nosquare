@@ -12,6 +12,11 @@ export type PartLayer = (typeof PARTS)[number];
 
 /** What of a building with a plot is shown. */
 export type Scope = 'house' | 'all' | 'plot';
+/** The ceiling of a storey or a room that is looked at from above: not there, its beams alone, or all of it with the slab on it. */
+export type Ceiling = 'off' | 'beams' | 'whole';
+/** What stands next door. */
+export type Around = 'off' | 'faint' | 'solid';
+export type PlanShown = 'existing' | 'both' | 'planned';
 export type Structure = 'all' | 'none' | 'only';
 
 export interface ViewState {
@@ -23,13 +28,18 @@ export interface ViewState {
   mark: string[];
   mode: Mode;
   scope: Scope;
+  /** The storey at ground level is shown together with what lies around it. */
+  garden: boolean;
+  /** null: faint together with solar panels, which it shades, else not there. */
+  around: Around | null;
   /** The ground is see-through, so that lines below it show. */
   earth: boolean;
   view: View;
   /** The walls between the camera and the focused room stay solid. */
   front: boolean;
-  /** Ceilings and roofs. */
+  /** The roof, and the ceilings below it. */
   cover: boolean;
+  ceiling: Ceiling;
   hide: PartLayer[];
   /** Groups of elements that are switched off, by the names of the type registry. */
   off: string[];
@@ -62,10 +72,13 @@ export const initialState = (): ViewState => ({
   mark: [],
   mode: 'solid',
   scope: 'all',
+  garden: false,
+  around: null,
   earth: false,
   view: 'orbit',
   front: false,
   cover: true,
+  ceiling: 'off',
   hide: [],
   off: [],
   structure: 'all',
@@ -85,6 +98,15 @@ export const initialState = (): ViewState => ({
 const pick = <T extends string>(value: string | null, allowed: readonly T[], fallback: T): T =>
   allowed.includes(value as T) ? (value as T) : fallback;
 
+/** What of house and plot is seen: a storey at ground level has its own answer. */
+export const scopeShown = (s: ViewState, model: Model): Scope =>
+  s.storey !== null && !s.room && model.order.get(s.storey) === model.groundLevel ? (s.garden ? 'all' : 'house') : s.scope;
+
+export const planShown = (s: ViewState): PlanShown => (!s.states.includes('planned') ? 'existing' : s.states.includes('existing') ? 'both' : 'planned');
+
+/** A building opens without what stands next door, also when it has solar panels that are there. */
+const startsWithout = (model: Model) => !!model.geo.around?.length && (model.geo.solar ?? []).some((f) => initialState().states.includes(f.state));
+
 /** View as URL parameters; only what differs from the default is written. Readable on purpose. */
 export function encodeState(s: ViewState, model: Model): string {
   const q: string[] = [];
@@ -100,10 +122,13 @@ export function encodeState(s: ViewState, model: Model): string {
   if (groups.length) put('group', groups.map(([d]) => d).join(','));
   if (s.mode !== (groups.length ? 'xray' : 'solid')) put('mode', s.mode);
   if (s.scope !== 'all') put('scope', s.scope);
+  if (s.garden && s.storey) put('garden', '1');
+  if (s.around) put('around', s.around);
   if (s.earth) put('ground', 'clear');
   if (s.view !== 'orbit') put('view', s.view);
   if (s.front) put('front', 'solid');
   if (!s.cover) put('cover', '0');
+  if (s.ceiling !== 'off') put('ceiling', s.ceiling);
   if (s.hide.length) put('hide', s.hide.join(','));
   if (s.off.length) put('off', s.off.join(','));
   if (s.structure !== 'all') put('structure', s.structure);
@@ -129,7 +154,7 @@ export function encodeState(s: ViewState, model: Model): string {
   if (s.states.join() !== initialState().states.join()) put('states', s.states.join(','));
   if (s.cam) put('cam', s.cam.map((v) => Math.round(v)).join(','));
   const only = model.onlyRoom;
-  if (!only) return q.join('&');
+  if (!only) return s.around === 'off' && q.length === 1 && startsWithout(model) ? '' : q.join('&');
   // Without a view the only room opens; who has left it says so.
   if (!q.length) put('room', 'none');
   return s.room === only.id && q.length === (s.storey ? 2 : 1) ? '' : q.join('&');
@@ -143,6 +168,7 @@ export function decodeState(text: string, model: Model): ViewState {
   const q = new URLSearchParams(text.replace(/^[#?]/, ''));
   const s = initialState();
   if (![...q].length && model.onlyRoom) return { ...s, room: model.onlyRoom.id, storey: model.onlyRoom.storey };
+  if (![...q].length && startsWithout(model)) return { ...s, around: 'off' };
   const list = (key: string) => (q.get(key) ?? '').split(',').filter(Boolean);
   const storey = q.get('storey');
   if (storey && model.order.has(storey)) s.storey = storey;
@@ -155,10 +181,13 @@ export function decodeState(text: string, model: Model): ViewState {
   if (model.geo.site) {
     s.scope = pick(q.get('scope'), ['house', 'all', 'plot'], 'all');
     s.earth = q.get('ground') === 'clear';
+    s.garden = q.get('garden') === '1' && s.storey !== null && model.order.get(s.storey) === model.groundLevel;
   }
+  s.around = pick<Around | ''>(q.get('around'), model.geo.around?.length ? ['off', 'faint', 'solid'] : [], '') || null;
   s.view = pick(q.get('view'), ['orbit', 'top', 'walk'], 'orbit');
   s.front = q.get('front') === 'solid';
   s.cover = q.get('cover') !== '0';
+  s.ceiling = pick(q.get('ceiling'), ['beams', 'whole'], 'off');
   s.hide = list('hide').filter((x): x is PartLayer => (PARTS as readonly string[]).includes(x));
   s.off = list('off').filter((g) => model.groups.includes(g));
   s.structure = pick(q.get('structure'), ['all', 'none', 'only'], 'all');
