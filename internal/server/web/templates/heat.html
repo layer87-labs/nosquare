@@ -37,11 +37,11 @@
 <label>{{.T "heat.u_own"}} <input name="u" inputmode="decimal" maxlength="12" autocomplete="off"></label><p class="hint">{{if .Data.Glass}}{{.T "heat.u_about_glass"}}{{else}}{{.T "heat.u_about"}}{{end}}</p>
 {{with .Data.Values}}{{if .Values}}<label>{{$.T "heat.typical"}} <select name="typical"><option value="">{{$.T "heat.choose"}}</option>{{range .Values}}{{$row := .}}<optgroup label="{{.Name}}">{{range .Classes}}<option value="{{$row.Table}}/{{or $row.Kind $row.Row}}/{{.Class}}">{{.Name}} · {{$.Number .U}}{{if .To}} {{$.T "heat.to"}} {{$.Number .To}}{{end}}</option>{{end}}</optgroup>{{end}}</select></label>
 <p class="hint">{{$.T "heat.typical_about"}} {{$.T "heat.source"}} <a href="{{.Link}}" rel="noopener noreferrer" target="_blank">{{.Source}}</a></p>{{end}}{{end}}
-{{if .Data.Same}}<fieldset class="panels"><legend>{{.T "heat.also"}}</legend>{{range .Data.Same}}<label class="inline"><input type="checkbox" name="also" value="{{.ID}}"> {{.Name}}</label>{{end}}</fieldset>{{end}}
-<details class="choice"><summary>{{.T "heat.more"}}</summary><div class="stack more">
+{{if .Data.Same}}<fieldset class="panels"><legend>{{.T "heat.also"}}</legend>{{range .Data.Same}}<label class="inline"><input type="checkbox" name="also" value="{{.ID}}"> {{.Name}}{{with .Later}} ({{$.T "heat.later_too" "n" .}}){{end}}</label>{{end}}</fieldset>{{end}}
+<details class="choice"{{if .Data.Later}} open{{end}}><summary>{{.T "heat.more"}}</summary><div class="stack more">
 {{range .Data.Missed}}<label>{{$.T "heat.lambda" "material" .}} <input type="hidden" name="material" value="{{.}}"><input name="lambda" inputmode="decimal" maxlength="12" autocomplete="off"></label>{{end}}{{if .Data.Missed}}<p class="hint">{{.T "heat.lambda_about"}}</p>{{end}}
 <label>{{.T "heat.u_to"}} <input name="to" inputmode="decimal" maxlength="12" autocomplete="off"></label><p class="hint">{{.T "heat.u_to_about"}}</p>
-{{if not .Data.NewWindows}}<p class="hint">{{.T "heat.added"}}</p>{{template "layerfields" .Blank}}{{end}}
+{{if not .Data.NewWindows}}<p class="hint">{{.T "heat.added"}}</p>{{with .Data.Later}}<p>{{if .Mixed}}{{$.T "heat.later_mixed" "n" .Text}}{{else}}{{$.T "heat.later_kept" "n" .Text}}{{if $.Data.Same}} {{$.T "heat.later_also"}}{{end}}{{end}}</p>{{end}}{{template "layerfields" .Later}}{{end}}
 {{with .Data.Values}}<p class="muted small">{{$.T "heat.typical_source"}} {{.About}}</p>{{end}}</div></details>
 <div class="pair"><button class="btn{{if and (not $p.U) (not .Data.Tried)}} primary{{end}}">{{.T "heat.save"}}</button></div></form></details>
 {{if $p.Group.Open}}<details class="choice"><summary>{{.T "heat.other_change"}}</summary><form method="post" action="{{$address}}" class="stack more">{{template "heathead" $b}}<input type="hidden" name="do" value="beyond"><input type="hidden" name="part" value="{{$p.ID}}">

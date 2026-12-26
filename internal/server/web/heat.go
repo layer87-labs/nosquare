@@ -50,6 +50,14 @@ type heatData struct {
 	Form   heatForm
 	Tried  *heatMeasure
 	Missed []string // materials without a conductivity
+	Later  *heatLater
+}
+
+// heatLater is insulation that is recorded beside the U-value of a part, and goes when a new value does not name it.
+type heatLater struct {
+	Form  heatForm // as it is recorded
+	Text  string   // its thickness
+	Mixed bool     // not everything in the part has the same
 }
 
 type heatStorey struct {
@@ -74,6 +82,7 @@ type heatLine struct {
 	Figure, Value, Size, Without string
 	Share                        int        // of the largest one, in percent
 	Kinds                        []heatKind // what can be on the other side
+	Later                        string     // thickness of insulation that was put on later, in another part of the same kind
 }
 
 type heatChange struct{ Name, Before, After, Saved string } // Saved instead of the other two
@@ -328,8 +337,12 @@ func (d *heatData) part(id, lang string) error {
 	if u := d.Part.U; u != nil && (u.Source == heat.Recorded || u.Source == heat.Layers) {
 		d.Values = nil // what the house itself says comes before a typical value
 	}
+	d.Later = d.later(d.Part.Object, lang)
 	for _, l := range slices.Concat(d.Lines, d.Open) {
 		if l.Kind == d.Part.Kind && l.ID != id {
+			if x := d.later(l.Object, lang); x != nil {
+				l.Later = x.Text
+			}
 			d.Same = append(d.Same, l)
 		}
 	}
@@ -560,10 +573,54 @@ func (v View) Number(x float64) string { return number(x, v.Language) }
 // Unbroken keeps the numbers and units of a text on one line.
 func (v View) Unbroken(text string) string { return unbroken(text) }
 
-// Blank is the page without what was typed into the form for trying.
-func (v View) Blank() View {
+// exact is a number as a form takes it back.
+func exact(v float64, lang string) string {
+	text := strconv.FormatFloat(math.Round(v*1e6)/1e6, 'f', -1, 64)
+	if lang == "de" {
+		text = strings.ReplaceAll(text, ".", ",")
+	}
+	return text
+}
+
+// later is the insulation that is recorded for some objects beside their U-value, or nil.
+func (d *heatData) later(objects []string, lang string) *heatLater {
+	var found []building.Insulation
+	covered := 0
+	for _, v := range d.Said.Values {
+		if v.Added == nil {
+			continue
+		}
+		if n := len(slices.DeleteFunc(slices.Clone(objects), func(o string) bool { return !slices.Contains(v.Objects, o) })); n > 0 {
+			covered += n
+			if !slices.Contains(found, *v.Added) {
+				found = append(found, *v.Added)
+			}
+		}
+	}
+	if len(found) == 0 {
+		return nil
+	}
+	var sizes []string
+	for _, x := range found {
+		if size := number(x.Thickness/10, lang) + " cm"; !slices.Contains(sizes, size) {
+			sizes = append(sizes, size)
+		}
+	}
+	later := &heatLater{Text: strings.Join(sizes, ", "), Mixed: len(found) > 1 || covered < len(objects)}
+	if !later.Mixed {
+		later.Form = heatForm{Thickness: exact(found[0].Thickness/10, lang), Conductivity: exact(found[0].Conductivity, lang)}
+	}
+	return later
+}
+
+// Later is the page with the insulation in the form that is recorded beside the present U-value, and not with what was
+// typed into the form for trying.
+func (v View) Later() View {
 	if d, ok := v.Data.(heatData); ok {
 		d.Form = heatForm{}
+		if d.Later != nil {
+			d.Form = d.Later.Form
+		}
 		v.Data = d
 	}
 	return v

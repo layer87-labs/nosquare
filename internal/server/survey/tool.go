@@ -92,6 +92,7 @@ type Tool struct {
 	Evidence  string            // ToolImport: hash of the file the values come from; default: of the arguments
 	Take      []string          // ToolImport after a preview in the browser: keys of doubtful values to take, no others
 	Chosen    bool              // whether Take has been decided
+	Follow    []string          // ToolImport after such a preview: keys of heights that a whole floor follows, see PaperHeight
 }
 
 const (
@@ -755,6 +756,9 @@ func (j *job) importSheet(ctx context.Context, now *state) (*Result, error) {
 		return j.changed(ctx, now, files, c)
 	}
 	if files, err = j.readBack(ctx, store); err != nil {
+		return nil, err
+	}
+	if files, err = j.follow(ctx, now, files, taken.Added, t.Follow); err != nil {
 		return nil, err
 	}
 	if record != nil {

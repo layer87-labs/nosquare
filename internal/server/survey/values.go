@@ -1,6 +1,7 @@
 package survey
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/plane"
 	"github.com/layer87-labs/nosquare/observation"
+	"github.com/layer87-labs/nosquare/survey"
 )
 
 // What else is recorded about the thing that a new value is about.
@@ -313,16 +315,58 @@ func takePlaces(b *building.Building, rows []*canon.Node) ([]*canon.Node, error)
 		if x == nil {
 			continue
 		}
-		// the floor stays level in itself, and is no longer held at its storey
 		gone[x.ID] = true
-		level, err := canon.FromValue(map[string]any{"kind": "constraint", "relation": "level", "target": map[string]string{"room": x.Target.Room, "surface": "floor"},
-			"sigma": x.Sigma, "source": x.Source, "supersedes": x.ID, "note": "its height was entered"})
+		level, err := loose(x)
 		if err != nil {
 			return nil, err
 		}
 		result = append(result, level)
 	}
 	return result, nil
+}
+
+// loose takes the place of the assumption that a floor lies at its storey: it only stays level in itself.
+func loose(x *observation.Observation) (*canon.Node, error) {
+	return canon.FromValue(map[string]any{"kind": "constraint", "relation": "level", "target": map[string]string{"room": x.Target.Room, "surface": "floor"},
+		"sigma": x.Sigma, "source": x.Source, "supersedes": x.ID, "note": "its height was entered"})
+}
+
+// follow lets whole floors follow the heights of a sheet that a person has ticked, by their keys.
+func (j *job) follow(ctx context.Context, now *state, files map[string][]byte, added []*canon.Node, keys []string) (map[string][]byte, error) {
+	if len(keys) == 0 {
+		return files, nil
+	}
+	b, err := j.load(ctx, files)
+	if err != nil {
+		return nil, err
+	}
+	rows := slices.Clone(b.Rows())
+	var levels []*canon.Node
+	for _, node := range added {
+		i := slices.IndexFunc(rows, func(o *observation.Observation) bool { return o.ID == text(node, "id") })
+		if i < 0 || !slices.Contains(keys, survey.KeyOf(b, rows[i])) {
+			continue
+		}
+		x := freed(b, rows[i], rows)
+		if x == nil {
+			continue
+		}
+		rows = slices.DeleteFunc(rows, func(o *observation.Observation) bool { return o == x })
+		level, err := loose(x)
+		if err != nil {
+			return nil, err
+		}
+		levels = append(levels, level)
+	}
+	if len(levels) == 0 {
+		return files, nil
+	}
+	raw, err := canon.JSON(levels)
+	if err != nil {
+		return nil, err
+	}
+	files, _, _, err = j.observe(ctx, &state{files: files, b: b, result: now.result}, j.Input.Tool.Time[:10]+"-sheet", raw)
+	return files, err
 }
 
 // guesses names estimates that take the place of something measured: that is asked about first.
