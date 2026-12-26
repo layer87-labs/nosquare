@@ -125,6 +125,7 @@ type Place struct {
 	Above    string            `json:"above,omitempty" jsonschema:"height of its bottom above the floor"`
 	Turn     *float64          `json:"turn,omitempty" jsonschema:"degrees counter-clockwise from above; 0: its back is at the wall"`
 	Mirror   *bool             `json:"mirror,omitempty" jsonschema:"left and right exchanged; default: as the corner needs it"`
+	Fixed    *bool             `json:"fixed,omitempty" jsonschema:"true: part of the house, such as a railing or a wall made from a box; false: can be carried away; default: as its type says"`
 	Sizes    map[string]string `json:"sizes,omitempty" jsonschema:"parameters of the template, e.g. width: 2400, depth: ~45cm, shelves: 5"`
 	Colors   map[string]string `json:"colors,omitempty" jsonschema:"e.g. seat: wood"`
 	Name     string            `json:"name,omitempty"`
@@ -669,7 +670,7 @@ func (j *job) place(ctx context.Context, e *editor, id string, p *Place) error {
 	if p == nil {
 		return fault.New(fault.Usage, "", "place is missing")
 	}
-	c := furniture.Change{Name: p.Name, Note: p.Note, Turn: p.Turn, Mirror: p.Mirror, Colors: p.Colors, Params: map[string]furniture.Measure{},
+	c := furniture.Change{Name: p.Name, Note: p.Note, Turn: p.Turn, Mirror: p.Mirror, Fixed: p.Fixed, Colors: p.Colors, Params: map[string]furniture.Measure{},
 		Middle: p.Middle != "", Origin: furniture.Origin{Source: "survey", By: j.Input.Tool.By, Date: j.Input.Tool.Time[:10]}}
 	for _, length := range []struct {
 		text   string

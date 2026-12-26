@@ -15,7 +15,12 @@ const kitchenWall = `{host: {room: "r-kitchen", edge: ["p-kitchen-1", "p-kitchen
 // furnish replaces the furniture of the detached house; its kitchen reaches from (6965, 360) to (10360, 4155).
 func furnish(t *testing.T, elements string, rows ...houses.Row) *geometry.Geometry {
 	t.Helper()
-	h := houses.Example(t, "detached-house")
+	return furnishHouse(t, houses.Example(t, "detached-house"), elements, rows...)
+}
+
+// furnishHouse puts the elements into a detached house in the place of its own furniture.
+func furnishHouse(t *testing.T, h *houses.House, elements string, rows ...houses.Row) *geometry.Geometry {
+	t.Helper()
 	if err := h.Write(t.Context(), "observations/2026-01-12-objects.jsonl", nil); err != nil {
 		t.Fatal(err)
 	}

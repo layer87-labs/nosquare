@@ -87,7 +87,7 @@ export function nodeParts(n: Node): FixturePart[] {
   const [w = 80, d = 40, h = 80] = n.size;
   const forward = n.mount && n.mount !== 'wall' ? -d / 2 : 0;
   const low: P3 = [n.position[0] - n.direction[1] * forward, n.position[1] + n.direction[0] * forward, n.position[2] - h / 2];
-  return fixtureParts(n.type, low, n.direction, [w, d, h]) ?? [{ color: deviceColor(n.type), solids: nodeSolids(n) }];
+  return fixtureParts(n.type, low, n.direction, [w, d, h], n.props) ?? [{ color: deviceColor(n.type), solids: nodeSolids(n) }];
 }
 
 function nodeSolids(n: Node): Solid[] {
@@ -402,6 +402,8 @@ export function buildParts(model: Model): PartInput[] {
     perStorey('frame', 'frame', p.frame);
     perStorey('leaf-open', 'leaf', p.leafOpen);
     perStorey('leaf-closed', 'leaf', p.leafClosed);
+    perStorey('leaf-open', 'glass', p.paneOpen);
+    perStorey('leaf-closed', 'glass', p.paneClosed);
     perStorey('glass', 'glass', p.glass, { edges: [] });
     if (o.shutter) {
       const { curtain, box_solid, kind, state } = o.shutter;

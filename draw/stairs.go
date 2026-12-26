@@ -156,8 +156,14 @@ func (p *plan) walkingLine(s *geometry.Stair, visible shape, full, dashed bool) 
 
 // stairText names risers, rise and going. The rise is a storey height divided by the number of risers.
 func (m *Model) stairText(s *geometry.Stair) string {
-	return general(float64(s.Risers)) + " " + m.t.word["risers"] + " " + m.numbers.metres(value(s.Rise), 1) + "/" +
-		m.numbers.metres(value(s.Going), 5)
+	text := general(float64(s.Risers)) + " " + m.t.word["risers"] + " " + m.numbers.metres(value(s.Rise), 1)
+	if s.Going.Value != nil {
+		text += "/" + m.numbers.metres(value(s.Going), 5)
+	}
+	if s.Type == "core:step" && !s.Determined { // of the template, nobody counted or measured them
+		text = "~ " + text
+	}
+	return text
 }
 
 func (p *plan) stairLabel(x stairLabel) {

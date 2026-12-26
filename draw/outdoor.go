@@ -612,11 +612,13 @@ func (v *outdoorView) legend() *Canvas {
 			c.ring(ink("A-SHEET", "dim").in(pale), "#efe3d3", rectangle(at[0]-6, at[1]-0.8, at[0]+6, at[1]+0.8)...)
 		}, word["trench"]})
 	}
-	slices.SortStableFunc(v.types, func(a, b deviceType) int { return cmp.Compare(m.typeName(a.kind), m.typeName(b.kind)) })
+	slices.SortStableFunc(v.types, func(a, b deviceType) int {
+		return cmp.Compare(m.deviceName(a.kind, a.detects), m.deviceName(b.kind, b.detects))
+	})
 	for _, t := range v.types {
 		rows = append(rows, legendRow{func(c *Canvas, at p2) {
-			c.device(t.kind, p2{at[0], at[1] - 1.4}, p2{1, 0}, sheetInk.in(t.color), "wall")
-		}, m.typeName(t.kind)})
+			c.device(t.kind, t.detects, p2{at[0], at[1] - 1.4}, p2{1, 0}, sheetInk.in(t.color), "wall")
+		}, m.deviceName(t.kind, t.detects)})
 	}
 	if v.planning {
 		rows = append(rows, legendRow{stroke("visible", plannedDash, black), word["legend_planned"]})

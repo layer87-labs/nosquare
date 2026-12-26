@@ -99,6 +99,7 @@ func (p *plan) building() {
 	p.walls()
 	p.elements()
 	p.drawStairs()
+	p.stepsInside()
 	p.floors()
 	p.drawOpenings()
 	p.fixtures()
@@ -114,7 +115,7 @@ const highestFurniture = 2300 // mm above the floor; what hangs higher is not in
 func (p *plan) furniture() {
 	m, k := p.m, p.m.kit
 	for _, e := range m.elements {
-		if e.Object == "" || e.Direction == (p2{}) || !slices.Contains(e.Storeys, p.id) {
+		if e.Object == "" || len(e.Solids) > 0 || e.Direction == (p2{}) || !slices.Contains(e.Storeys, p.id) {
 			continue
 		}
 		k.At(e.ID)
@@ -394,7 +395,7 @@ func (p *plan) elements() {
 		top = p.zero + *h.Value
 	}
 	for _, e := range m.elements {
-		if e.Type == "core:ceiling_void" || len(e.Solids) == 0 || framing[e.Type] || slices.Contains(m.gone, e.Storey) {
+		if e.Type == "core:ceiling_void" || len(e.Solids) == 0 || e.Steps != nil || framing[e.Type] || slices.Contains(m.gone, e.Storey) {
 			continue
 		}
 		k.At(e.ID)
@@ -413,6 +414,15 @@ func (p *plan) elements() {
 		switch {
 		case len(cut) > 0:
 			p.cutElement(e, m.joined(cut))
+			if geometry.Overhead(e.Type) {
+				var corners []p2
+				for _, s := range e.Solids {
+					for _, x := range slices.Concat(s.Bottom, s.Top) {
+						corners = append(corners, x.Plan())
+					}
+				}
+				p.outline(k.Difference(plane.Hull(corners...), p.solid), p.style("A-ABOVE", "thin", "above", e.ID))
+			}
 		case e.Type == "core:post":
 		case high <= p.z:
 			p.outline(k.Difference(foot, p.solid), p.style("A-ELEMENT-BELOW", "thin", "", e.ID))
@@ -445,14 +455,20 @@ func (p *plan) cutElement(e *geometry.Element, s shape) {
 			p.hatch(s, "solid", "A-ELEMENT-HATCH", e.ID)
 		}
 	}
-	pen := "cut"
+	pen, dash := "cut", ""
+	if p.m.g.Group(e) == geometry.FixedGroup {
+		pen = "visible"
+		if e.Guessed("width", "depth") { // thickness and length
+			dash = "undetermined"
+		}
+	}
 	if lift {
 		p.crossed(s, "A-ELEMENT", e.ID)
 	}
 	if lift || p.base {
 		pen = "thin"
 	}
-	p.outline(s, p.style("A-ELEMENT", pen, "", e.ID))
+	p.outline(s, p.style("A-ELEMENT", pen, dash, e.ID))
 	p.take(s, 4, 0)
 }
 

@@ -42,7 +42,7 @@ func w(pattern, kind, key, value string, gangs int) word {
 	return word{regexp.MustCompile(`^(?:` + pattern + `)$`), kind, key, value, gangs}
 }
 
-const socket, sw, outlet = "elec:socket", "elec:switch", "net:outlet"
+const socket, sw, outlet, detector = "elec:socket", "elec:switch", "net:outlet", "elec:detector"
 
 var vocabulary = []word{
 	w(`(single )?sockets?|(einfach[- ]?)?steckdosen?`, socket, "", "", 1),
@@ -61,6 +61,13 @@ var vocabulary = []word{
 	w(`data outlets?|netzwerkdosen?|datendosen?|lan[- ]dosen?`, outlet, "core.outlet_kind", "data", 1),
 	w(`aerial (socket|outlet)s?|tv sockets?|antennendosen?|fernsehdosen?`, outlet, "core.outlet_kind", "aerial", 1),
 	w(`phone sockets?|telefondosen?`, outlet, "core.outlet_kind", "phone", 1),
+	w(`detectors?|melder`, detector, "", "", 1),
+	w(`smoke (detector|alarm)s?|rauch(warn)?melder`, detector, "elec.detects", "smoke", 1),
+	w(`heat detectors?|(hitze|w(ä|ae)rme)melder`, detector, "elec.detects", "heat", 1),
+	w(`(co|carbon monoxide) (detector|alarm)s?|(co-|kohlenmonoxid)melder`, detector, "elec.detects", "carbon_monoxide", 1),
+	w(`gas detectors?|gasmelder`, detector, "elec.detects", "gas", 1),
+	w(`(water|leak) detectors?|wassermelder`, detector, "elec.detects", "water", 1),
+	w(`motion detectors?|bewegungsmelder`, detector, "elec.detects", "motion", 1),
 	w(`radiators?|heizk(ö|oe)rper`, "hvac:radiator", "", "", 1),
 	w(`lamps?|lights?|luminaires?|lampen?|leuchten?`, "elec:luminaire", "", "", 1),
 	w(`recessed spotlights?|spotlights?|einbaustrahler|spots?`, "elec:spotlight", "", "", 1),
