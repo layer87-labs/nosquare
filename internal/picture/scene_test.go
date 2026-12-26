@@ -2,6 +2,8 @@ package picture
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"image"
 	"image/color"
 	"testing"
@@ -82,5 +84,29 @@ func TestLooksOfParts(t *testing.T) {
 	}
 	if solid, dashed := dark(Part{Color: white, Edge: ink}), dark(Part{Color: white, Edge: ink, Dashed: true}); dashed == 0 || dashed > solid*3/4 {
 		t.Errorf("dashed edges have %d dark pixels, closed ones %d", dashed, solid)
+	}
+}
+
+// Threat: faces that cover the whole picture, one behind the other, take time for every pixel although nobody sees them.
+func TestFacesBehindEachOtherAreLimited(t *testing.T) {
+	stack := func(n int) error {
+		var p Part
+		for i := range n {
+			z := float64(i)
+			p.Faces = append(p.Faces, []plane.P3{{-1e5, -1e5, z}, {1e5, -1e5, z}, {1e5, 1e5, z}, {-1e5, 1e5, z}})
+		}
+		_, err := Scene(t.Context(), []Part{p}, Camera{From: plane.P3{0, -10, 20_000}, At: plane.P3{}, Angle: 26}, 960, 720, color.RGBA{A: 255})
+		return err
+	}
+	if err := stack(20); err != nil {
+		t.Errorf("20 faces: %v", err)
+	}
+	if err := stack(400); !errors.Is(err, ErrTooMuch) {
+		t.Errorf("400 faces: %v", err)
+	}
+	over, stop := context.WithCancel(t.Context())
+	stop()
+	if _, err := Scene(over, []Part{{Faces: [][]plane.P3{{{0, 0, 0}, {1, 0, 0}, {0, 1, 0}}}}}, Camera{From: plane.P3{0, -10, 20}, Angle: 26}, 96, 72, color.RGBA{}); !errors.Is(err, context.Canceled) {
+		t.Errorf("after the end of the time: %v", err)
 	}
 }

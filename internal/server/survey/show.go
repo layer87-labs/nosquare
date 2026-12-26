@@ -29,9 +29,14 @@ func (j *job) show(ctx context.Context, now *state) (*Result, error) {
 	}
 	defer debug.SetGCPercent(debug.SetGCPercent(15)) // a picture leaves little behind, and a large building has filled most of the memory
 	runtime.GC()
-	picture, seen, err := show.Picture(ctx, now.result.Geometry,
-		show.What{Of: args.Of, Storey: args.Storey, Room: args.Room, From: args.From, Without: args.Planned == "without", FoundLines: len(now.b.Found)}, j.Input.Tool.Language)
-	if err != nil {
+	drawing, stop := context.WithTimeout(ctx, j.Limits.Timeout*3/20) // others wait for the worker
+	defer stop()
+	picture, seen, err := show.Picture(drawing, now.result.Geometry,
+		show.What{Model: now.b, Skipped: now.result.Report.Skipped,
+			Of: args.Of, Storey: args.Storey, Room: args.Room, From: args.From, Without: args.Planned == "without", FoundLines: len(now.b.Found)}, j.Input.Tool.Language)
+	if err != nil && drawing.Err() != nil && ctx.Err() == nil {
+		return nil, fault.New(fault.Limit, "picture", "the picture took too long. Try again later, or look at a storey or a room")
+	} else if err != nil {
 		return nil, err
 	}
 	result, err := answered(seen)

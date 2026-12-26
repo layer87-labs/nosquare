@@ -6,6 +6,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/internal/plane"
+	"github.com/layer87-labs/nosquare/observation"
 )
 
 func example(t *testing.T, name string) *geometry.Geometry {
@@ -137,10 +139,14 @@ func TestUnknownIsNotDrawnAsKnown(t *testing.T) {
 	named := func(list []Thing, id string) bool {
 		return slices.ContainsFunc(list, func(x Thing) bool { return x.ID == id })
 	}
+	if !strings.Contains(strings.Join(s.seen.Remarks, " "), "walls: 18 of 18") { // too many to name each
+		t.Errorf("the walls are not told as estimates: %+v", s.seen)
+	}
 	for _, w := range g.Walls {
-		if w.Storey == "s-ground" && !named(s.seen.Rough, w.ID) && s.seen.More == 0 {
-			t.Errorf("%s is not named as an estimate", w.ID)
-		}
+		w.Determined = w.ID != "w-living-hall"
+	}
+	if s := parts(t, g, What{Storey: "s-ground"}); !named(s.seen.Rough, "w-living-hall") {
+		t.Errorf("a single wall is not named as an estimate: %+v", s.seen)
 	}
 	for name, i := range s.looks {
 		if (name == "wall" || name == "facade") && len(s.parts[i].Faces) > 0 {
@@ -246,5 +252,132 @@ func TestDashes(t *testing.T) {
 	}
 	if total != 1000 {
 		t.Errorf("%v mm of 2000 are drawn", total)
+	}
+}
+
+func ids(list []Thing) (result []string) {
+	for _, x := range list {
+		result = append(result, x.ID)
+	}
+	return result
+}
+
+// What is only assumed has a place and a size, so it looks like what is known. The words must say it.
+func TestAssumedIsToldAsAnEstimate(t *testing.T) {
+	g := own(t, "detached-house")
+	few := parts(t, g, What{Room: "r-kitchen"})
+	for _, e := range g.Elements { // from a template, and nobody has said how large they are
+		if e.Room != nil && *e.Room == "r-kitchen" && e.SizeProvenance == observation.Assumed && !slices.Contains(ids(few.seen.Rough), e.ID) {
+			t.Errorf("%s has an assumed size and is not named: %v", e.ID, few.seen.Rough)
+		}
+	}
+	for _, r := range g.Rooms {
+		r.Provenance = observation.Assumed
+	}
+	for _, w := range g.Walls {
+		w.Provenance = observation.Assumed
+	}
+	for _, r := range g.Roofs {
+		r.Provenance = observation.Assumed
+	}
+	s := parts(t, g, What{})
+	s.legend()
+	words := strings.Join(s.seen.Remarks, " ")
+	for _, want := range []string{"walls: 34 of 34", "floor constructions: 11 of 11", "only assumed"} {
+		if !strings.Contains(words, want) {
+			t.Errorf("%q is missing in %s", want, words)
+		}
+	}
+	if !slices.Contains(ids(s.seen.Rough), "e-roof") {
+		t.Errorf("the roof is not named: %v", s.seen.Rough)
+	}
+	if strings.Contains(words, "Dashed edges alone") {
+		t.Error("nothing is dashed, and the words speak of it")
+	}
+}
+
+// What cannot be drawn is no estimate that one could look for in the picture.
+func TestWithoutABodyIsNotDrawn(t *testing.T) {
+	g := own(t, "detached-house")
+	g.Walls[0].Solids, g.Walls[0].Determined = nil, false
+	g.Roofs[0].Planes, g.Roofs[0].Determined = nil, false
+	s := parts(t, g, What{})
+	for _, id := range []string{g.Walls[0].ID, g.Roofs[0].ID} {
+		if !slices.Contains(ids(s.seen.NotDrawn), id) || slices.Contains(ids(s.seen.Rough), id) {
+			t.Errorf("%s: not drawn %v, estimated %v", id, s.seen.NotDrawn, s.seen.Rough)
+		}
+	}
+}
+
+func TestPlannedInsideTheHouseIsNamed(t *testing.T) {
+	g := own(t, "detached-house")
+	var wanted []string
+	for _, y := range g.Systems {
+		for _, n := range y.Nodes {
+			if n.Room == "r-kitchen" && n.Surface == nil && len(wanted) < 3 {
+				n.State, wanted = building.Planned, append(wanted, n.ID)
+			}
+		}
+	}
+	with, without := parts(t, g, What{}), parts(t, g, What{Without: true})
+	for _, id := range wanted {
+		if !slices.Contains(ids(with.seen.NotDrawn), id) || slices.Contains(ids(without.seen.NotDrawn), id) {
+			t.Errorf("%s: with the plan %v, without %v", id, with.seen.NotDrawn, without.seen.NotDrawn)
+		}
+	}
+}
+
+func TestHeatedFloorsAreNamed(t *testing.T) {
+	g := example(t, "detached-house")
+	for _, what := range []What{{Storey: "s-ground"}, {Room: "r-living"}} {
+		if s := parts(t, g, what); !slices.Contains(ids(s.seen.NotDrawn), "n-ufh-living") {
+			t.Errorf("%+v: %v", what, s.seen.NotDrawn)
+		}
+	}
+}
+
+// Threat: large things one behind the other take time for every pixel, and few of them are enough.
+func TestLargeThingsBehindEachOther(t *testing.T) {
+	g := own(t, "detached-house")
+	bench := *g.Elements[slices.IndexFunc(g.Elements, func(e *geometry.Element) bool { return e.ID == "e-corner-bench-1" })]
+	bench.Object, bench.Solids, bench.Size = "", nil, [3]float64{20_000, 20_000, 9000}
+	for i := range 1000 {
+		e := bench
+		e.ID = "e-huge-" + strconv.Itoa(i)
+		e.Position[0] += float64(i)
+		g.Elements = append(g.Elements, &e)
+	}
+	for _, c := range []struct {
+		what What
+		says string
+	}{{What{Storey: "s-ground"}, "in this storey for one picture; look at a room"}, {What{Room: "r-kitchen"}, "in this room for a picture"}} {
+		_, _, err := Picture(t.Context(), g, c.what, "en")
+		if fault.CodeOf(err) != fault.Limit || !strings.Contains(err.Error(), c.says) {
+			t.Errorf("%+v: %v", c.what, err)
+		}
+	}
+}
+
+// Threat: every long line of a storey is looked at in steps against every corner of the room.
+func TestManyLongLinesBesideARoom(t *testing.T) {
+	g := own(t, "detached-house")
+	long := &geometry.Segment{ID: "g-long", Storeys: []string{"s-ground"}, Polyline: []geometry.Point3{{0, 5000, 100}, {100_000, 5000, 100}}, Determined: true}
+	for range 20_000 {
+		g.Systems[0].Segments = append(g.Systems[0].Segments, long)
+	}
+	if _, _, err := Picture(t.Context(), g, What{Room: "r-living"}, "en"); fault.CodeOf(err) != fault.Limit {
+		t.Errorf("%v", err)
+	}
+}
+
+// A place that lies far away because of a wrong measurement makes everything else too small to see.
+func TestFarApartIsNoPicture(t *testing.T) {
+	g := own(t, "detached-house")
+	for i := range g.Roofs[0].Planes[0].Ring {
+		g.Roofs[0].Planes[0].Ring[i][0] += 3e8
+	}
+	_, _, err := Picture(t.Context(), g, What{}, "en")
+	if fault.CodeOf(err) != fault.Limit || !strings.Contains(err.Error(), "300 km apart") {
+		t.Errorf("%v", err)
 	}
 }

@@ -5,6 +5,7 @@ package show
 import (
 	"bytes"
 	"context"
+	"errors"
 	"image/png"
 	"math"
 	"slices"
@@ -16,6 +17,7 @@ import (
 	"github.com/layer87-labs/nosquare/internal/i18n"
 	"github.com/layer87-labs/nosquare/internal/picture"
 	"github.com/layer87-labs/nosquare/internal/plane"
+	"github.com/layer87-labs/nosquare/observation"
 	"github.com/layer87-labs/nosquare/planning"
 )
 
@@ -28,6 +30,9 @@ type What struct {
 	Without bool   // the plan
 	// FoundLines is how many lines somebody came across. The picture does not have them, and says so.
 	FoundLines int
+	// Model and Skipped are where the geometry comes from. What has no place is in the model alone, and is named from there.
+	Model   *building.Building
+	Skipped []geometry.Skipped
 }
 
 // Seen says what a picture shows, for somebody who cannot tell from the picture alone.
@@ -37,7 +42,7 @@ type Seen struct {
 	Name     string  `json:"name,omitempty"`
 	From     string  `json:"seen_from"`
 	Planned  []Thing `json:"planned"`   // see-through with dashed edges; furniture and solar panels are solid
-	Rough    []Thing `json:"estimated"` // drawn with dashed edges: their place or size is not known well enough
+	Rough    []Thing `json:"estimated"` // their place or size is not known well enough, or nobody has measured it
 	NotDrawn []Thing `json:"not_drawn"`
 	// More counts what did not fit into the lists.
 	More    int      `json:"more,omitempty"`
@@ -55,6 +60,9 @@ const (
 	width, height = 960, 720
 	margin        = 36.0
 	listed        = 40
+	many          = 10      // so many estimates of a kind are named, more are counted
+	widest        = 2e6     // mm; in a larger picture nobody would see a house
+	maxWork       = 30e6    // steps along lines, each against a corner of a room
 	maxFaces      = 60_000  // the office has 24 000; as many take about 10 MB of the memory of one run
 	maxBytes      = 1 << 20 // the examples take up to 160 kB
 	cutAt         = 1200.0  // mm above the floor: where the walls of a storey end
@@ -76,6 +84,17 @@ type scene struct {
 	storey   *geometry.Storey
 	room     *geometry.Room
 	faces    int
+	work     int
+	rough    map[int]*estimates // by kind
+	dashed   bool               // something is
+	assumed  bool               // something with closed edges is only assumed
+	hidden   int                // devices behind plaster
+}
+
+// estimates are what is only estimated among the things of a kind.
+type estimates struct {
+	things []Thing
+	all    int
 }
 
 // Picture draws a building as a PNG.
@@ -89,15 +108,21 @@ func Picture(ctx context.Context, g *geometry.Geometry, what What, lang string) 
 		return nil, nil, err
 	}
 	s.fill()
-	if s.faces > maxFaces {
-		return nil, nil, fault.New(fault.Limit, "picture", "there is too much in it for one picture; look at a storey or a room instead")
+	if s.full() {
+		return nil, nil, s.tooMuch()
 	}
 	s.legend()
 	if len(s.parts) == 0 || math.IsInf(s.corners[0][0], 0) {
 		return nil, nil, fault.New(fault.Ref, s.seen.ID, "there is nothing here yet whose place is known, so there is no picture")
 	}
+	if low, high := s.corners[0], s.corners[1]; max(high[0]-low[0], high[1]-low[1], high[2]-low[2]) > widest {
+		return nil, nil, fault.New(fault.Limit, "picture", "what is to be seen lies up to %.0f km apart, so nothing could be recognised. Look at a single room, or look for a wrong measurement",
+			max(high[0]-low[0], high[1]-low[1], high[2]-low[2])/1e6)
+	}
 	img, err := picture.Scene(ctx, s.parts, s.camera(steep), width, height, background)
-	if err != nil {
+	if errors.Is(err, picture.ErrTooMuch) {
+		return nil, nil, s.tooMuch()
+	} else if err != nil {
 		return nil, nil, err
 	}
 	var out bytes.Buffer
@@ -105,13 +130,26 @@ func Picture(ctx context.Context, g *geometry.Geometry, what What, lang string) 
 		return nil, nil, fault.Wrap(fault.IO, "picture", err)
 	}
 	if out.Len() > maxBytes {
-		return nil, nil, fault.New(fault.Limit, "picture", "the picture is too large; look at a storey or a room instead")
+		return nil, nil, s.tooMuch()
 	}
 	return out.Bytes(), s.seen, nil
 }
 
+// full says that the picture will be refused, so that nothing more is prepared for it.
+func (s *scene) full() bool { return s.faces > maxFaces || s.work > maxWork }
+
+func (s *scene) tooMuch() error {
+	switch s.what.Of {
+	case "storey":
+		return fault.New(fault.Limit, "picture", "there is too much in this storey for one picture; look at a room instead")
+	case "room":
+		return fault.New(fault.Limit, "picture", "there is too much in this room for a picture")
+	}
+	return fault.New(fault.Limit, "picture", "there is too much in it for one picture; look at a storey or a room instead")
+}
+
 func newScene(g *geometry.Geometry, what What, lang string) *scene {
-	return &scene{g: g, what: what, lang: lang, looks: map[string]int{}, floating: g.Floating(), told: map[string]bool{},
+	return &scene{g: g, what: what, lang: lang, looks: map[string]int{}, floating: g.Floating(), told: map[string]bool{}, rough: map[int]*estimates{},
 		corners: [2]plane.P3{{math.Inf(1), math.Inf(1), math.Inf(1)}, {math.Inf(-1), math.Inf(-1), math.Inf(-1)}},
 		seen:    &Seen{Planned: []Thing{}, Rough: []Thing{}, NotDrawn: []Thing{}, Remarks: []string{}}}
 }
@@ -125,6 +163,11 @@ func (s *scene) fill() {
 	case "room":
 		s.inside()
 	}
+	s.absent()
+	if s.hidden > 0 {
+		s.remark("Devices behind plaster are not drawn (%d).", s.hidden)
+	}
+	s.estimates()
 }
 
 func (s *scene) t(text string, args ...any) string { return i18n.T(s.lang, text, args...) }
@@ -206,7 +249,10 @@ func (s *scene) legend() {
 	if len(s.seen.Planned) > 0 {
 		s.remark("What is planned is see-through with dashed edges, a planned line is dashed. Planned furniture and solar panels are drawn like those that are there.")
 	}
-	if len(s.seen.Rough) > 0 {
+	if s.assumed {
+		s.remark("Some estimates have closed edges: they have a place and a size, but one of them is only assumed and nobody has measured it.")
+	}
+	if s.dashed {
 		s.remark("Dashed edges alone mean that place or size are not known well enough yet.")
 	}
 	if s.what.Of != "house" {
@@ -305,22 +351,84 @@ func (s *scene) camera(steep float64) picture.Camera {
 	return c
 }
 
-// thing says what happens to an object: whether it is drawn, and it is told once when it is planned or not known.
-func (s *scene) thing(id string, n building.Named, state building.State, known bool) bool {
-	if state == building.Removed || state == building.Planned && s.what.Without {
+// wanted says whether something in this state belongs into the picture.
+func (s *scene) wanted(state building.State) bool {
+	return state != building.Removed && (state != building.Planned || !s.what.Without)
+}
+
+// Kinds of what is counted when much of it is estimated.
+const (
+	rooms = iota
+	walls
+	openings
+	floors
+	lines
+	devices
+	others
+)
+
+// thing says what happens to an object: whether it is drawn, and it is told once when it is planned or an estimate. It is one
+// when a value is missing, and also when one of the sources of its place and size is nobody's measurement.
+func (s *scene) thing(kind int, id string, n building.Named, state building.State, determined bool, sources ...geometry.Provenance) bool {
+	if !s.wanted(state) {
 		return false
 	}
 	if s.told[id] {
 		return true
 	}
 	s.told[id] = true
+	assumed := slices.Contains(sources, observation.Assumed)
+	e := s.rough[kind]
+	if e == nil {
+		e = &estimates{}
+		s.rough[kind] = e
+	}
+	e.all++
 	switch {
 	case state == building.Planned:
 		s.list(&s.seen.Planned, Thing{ID: id, Name: s.name(n)})
-	case !known:
-		s.list(&s.seen.Rough, Thing{ID: id, Name: s.name(n)})
+	case !determined || assumed:
+		e.things = append(e.things, Thing{ID: id, Name: s.name(n)})
+		s.dashed, s.assumed = s.dashed || !determined, s.assumed || determined
 	}
 	return true
+}
+
+// estimates names what is estimated, or counts it when there is much of it.
+func (s *scene) estimates() {
+	var counted []string
+	for kind := range others + 1 {
+		e := s.rough[kind]
+		if e == nil || len(e.things) == 0 {
+			continue
+		}
+		n := len(e.things)
+		if n <= many && kind != floors { // the construction of a floor has no name
+			for _, x := range e.things {
+				s.list(&s.seen.Rough, x)
+			}
+			continue
+		}
+		switch kind {
+		case rooms:
+			counted = append(counted, s.t("rooms: %d of %d", n, e.all))
+		case walls:
+			counted = append(counted, s.t("walls: %d of %d", n, e.all))
+		case openings:
+			counted = append(counted, s.t("windows and doors: %d of %d", n, e.all))
+		case floors:
+			counted = append(counted, s.t("floor constructions: %d of %d", n, e.all))
+		case lines:
+			counted = append(counted, s.t("pipes and cables: %d of %d", n, e.all))
+		case devices:
+			counted = append(counted, s.t("devices: %d of %d", n, e.all))
+		default:
+			counted = append(counted, s.t("other things: %d of %d", n, e.all))
+		}
+	}
+	if len(counted) > 0 {
+		s.remark("These are estimates as well and only counted here: %s.", strings.Join(counted, "; "))
+	}
 }
 
 func (s *scene) list(to *[]Thing, x Thing) {
@@ -331,16 +439,17 @@ func (s *scene) list(to *[]Thing, x Thing) {
 	*to = append(*to, x)
 }
 
-func (s *scene) missing(id string, n building.Named, why string, args ...any) {
-	if !s.told[id] {
+// missing names something that belongs into the picture and is not drawn.
+func (s *scene) missing(id string, n building.Named, state building.State, why string) {
+	if s.wanted(state) && !s.told[id] {
 		s.told[id] = true
-		s.list(&s.seen.NotDrawn, Thing{ID: id, Name: s.name(n), Why: s.t(why, args...)})
+		s.list(&s.seen.NotDrawn, Thing{ID: id, Name: s.name(n), Why: s.t(why)})
 	}
 }
 
 // into is the part for a look; what counts for the size of the picture is framed.
 func (s *scene) into(p picture.Part, name string, frame bool, faces ...[]plane.P3) {
-	if s.faces += len(faces); len(faces) == 0 || s.faces > maxFaces { // then the picture is refused
+	if s.faces += len(faces); len(faces) == 0 || s.full() { // then the picture is refused
 		return
 	}
 	for _, f := range faces {

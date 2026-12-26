@@ -8,6 +8,7 @@ import (
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/plane"
+	"github.com/layer87-labs/nosquare/observation"
 )
 
 var everything = math.Inf(1)
@@ -29,7 +30,7 @@ func (s *scene) house() {
 			outside[r.ID] = true
 			s.floor(r)
 		} else if len(r.Polygon) == 0 {
-			s.missing(r.ID, r.Named, "its corners have no place yet")
+			s.missing(r.ID, r.Named, r.State, "its corners have no place yet")
 		}
 	}
 	if lost > 0 {
@@ -42,8 +43,8 @@ func (s *scene) house() {
 		s.wall(w, everything)
 	}
 	for _, x := range s.g.Slabs {
-		if !s.floating.Storey(x.Storey) && s.thing(x.ID, building.Named{}, x.State, true) {
-			s.put("concrete", x.State.Or(), true, false, true, bodies(x.Solids, everything)...)
+		if !s.floating.Storey(x.Storey) && len(x.Solids) > 0 && s.thing(floors, x.ID, building.Named{}, x.State, x.Determined, x.Provenance) {
+			s.put("concrete", x.State.Or(), x.Determined, false, true, bodies(x.Solids, everything)...)
 		}
 	}
 	for _, o := range s.g.Openings {
@@ -55,7 +56,9 @@ func (s *scene) house() {
 		s.roof(r)
 	}
 	for _, f := range s.g.Solar {
-		if s.thing(f.ID, f.Named, f.State, f.Determined) {
+		if len(f.Panels) == 0 {
+			s.missing(f.ID, f.Named, f.State, "none of its panels has a place")
+		} else if s.thing(others, f.ID, f.Named, f.State, f.Determined, f.Provenance) {
 			for _, p := range f.Panels {
 				s.panel(p.Solid, f.Determined)
 			}
@@ -66,20 +69,34 @@ func (s *scene) house() {
 		if e.Room != nil {
 			room = *e.Room
 		}
-		if (outside[room] || e.On != nil) && s.floating.Of(e.ID) == "" {
+		switch {
+		case !outside[room] && e.On == nil:
+			if e.State == building.Planned {
+				s.missing(e.ID, e.Named, e.State, "it is inside the house; the picture of its storey has it")
+			}
+		case s.floating.Of(e.ID) != "":
+			s.missing(e.ID, e.Named, e.State, "nobody knows how high its storey lies")
+		default:
 			s.element(e)
 		}
 	}
 	unlit := false
 	for _, y := range s.g.Systems {
 		for _, n := range y.Nodes {
-			if (n.Ground != nil || outside[n.Room]) && s.floating.Of(n.ID) == "" {
+			switch {
+			case n.Ground == nil && !outside[n.Room]:
+				if n.State == building.Planned {
+					s.missing(n.ID, n.Named, n.State, "it is inside the house; the picture of its storey has it")
+				}
+			case s.floating.Of(n.ID) != "":
+				s.missing(n.ID, n.Named, n.State, "nobody knows how high its storey lies")
+			default:
 				s.device(n, y)
 			}
 		}
 		for _, x := range y.Segments {
 			if rainwater(x) {
-				if s.thing(x.ID, x.Named, x.State, x.Determined) {
+				if s.thing(lines, x.ID, x.Named, x.State, x.Determined, x.Provenance) {
 					s.put(ofMaterial(s.g, x.Props["core.material"], usualMetal), x.State.Or(), x.Determined, false, true, tube(ring(x.Polyline), 100)...)
 				}
 				continue
@@ -96,7 +113,9 @@ func (s *scene) house() {
 	}
 	s.site()
 	for _, a := range s.g.Around {
-		if s.thing(a.ID, a.Named, a.State, true) {
+		if len(a.Solids) == 0 {
+			s.missing(a.ID, a.Named, a.State, "a place it needs has not been measured")
+		} else if s.thing(others, a.ID, a.Named, a.State, true, observation.Assumed) { // entered roughly, only for its shadow
 			p := look("next_door", a.State.Or(), true, false)
 			p.Clear = max(p.Clear, seeAround)
 			s.into(p, "around "+string(a.State.Or()), false, bodies(a.Solids, everything)...)
@@ -124,7 +143,11 @@ func (s *scene) panel(x geometry.Solid, known bool) {
 }
 
 func (s *scene) wall(w *geometry.Wall, end float64) {
-	if !s.thing(w.ID, w.Named, w.State, w.Determined) {
+	if len(w.Solids) == 0 {
+		s.missing(w.ID, w.Named, w.State, "its corners have no place yet")
+		return
+	}
+	if !s.thing(walls, w.ID, w.Named, w.State, w.Determined, w.Provenance) {
 		return
 	}
 	token := "wall"
@@ -136,15 +159,12 @@ func (s *scene) wall(w *geometry.Wall, end float64) {
 	case w.External:
 		token = "facade"
 	}
-	if len(w.Solids) == 0 {
-		s.missing(w.ID, w.Named, "its corners have no place yet")
-	}
 	s.put(token, w.State.Or(), w.Determined, false, true, bodies(w.Solids, end)...)
 }
 
 // opening is a window or door as a pane in the middle of the wall, with a frame.
 func (s *scene) opening(o *geometry.Opening, end float64) {
-	if !s.thing(o.ID, o.Named, o.State, o.Determined) {
+	if !s.thing(openings, o.ID, o.Named, o.State, o.Determined, o.Provenance) {
 		return
 	}
 	var pane [4]plane.P3
@@ -202,12 +222,15 @@ func (s *scene) glass(state building.State, known bool, faces ...[]plane.P3) {
 }
 
 func (s *scene) floor(r *geometry.Room) {
-	if !s.thing(r.ID, r.Named, r.State, r.Determined) {
+	if r.Floor == nil || len(r.Floor.Facets) == 0 {
+		if len(r.Polygon) == 0 {
+			s.missing(r.ID, r.Named, r.State, "its corners have no place yet")
+		} else {
+			s.missing(r.ID, r.Named, r.State, "it has no floor here")
+		}
 		return
 	}
-	if r.Floor == nil || len(r.Floor.Facets) == 0 {
-		delete(s.told, r.ID)
-		s.missing(r.ID, r.Named, "its corners have no place yet")
+	if !s.thing(rooms, r.ID, r.Named, r.State, r.Determined, r.Provenance) {
 		return
 	}
 	p := look(ofFinish(s.g, r.Floor), r.State.Or(), r.Determined, false)
@@ -220,7 +243,11 @@ func (s *scene) floor(r *geometry.Room) {
 }
 
 func (s *scene) roof(r *geometry.Roof) {
-	if !s.thing(r.ID, r.Named, r.State, r.Determined) {
+	if len(r.Planes) == 0 {
+		s.missing(r.ID, r.Named, r.State, "a place it needs has not been measured")
+		return
+	}
+	if !s.thing(others, r.ID, r.Named, r.State, r.Determined, r.Provenance) {
 		return
 	}
 	flat := !slices.ContainsFunc(r.Planes, func(p geometry.RoofPlane) bool { return p.Pitch >= 8 })
@@ -242,12 +269,24 @@ func (s *scene) roof(r *geometry.Roof) {
 	s.put("facade", r.State.Or(), r.Determined, false, true, bodies(r.Cheeks, everything)...)
 }
 
+func (s *scene) stair(x *geometry.Stair) {
+	if len(x.Solids) == 0 {
+		s.missing(x.ID, x.Named, x.State, "a place it needs has not been measured")
+	} else if s.thing(others, x.ID, x.Named, x.State, x.Determined, x.Provenance) {
+		s.put("stair", x.State.Or(), x.Determined, false, true, bodies(x.Solids, everything)...)
+	}
+}
+
+// ofElement is thing for an element. Its size can be assumed although its place is measured. A piece of furniture whose wall
+// has no place yet stands where the plan puts it, as in the 3D view.
+func (s *scene) ofElement(e *geometry.Element) bool {
+	furniture := s.g.Types[e.Type].Group == "furniture"
+	return s.thing(others, e.ID, e.Named, e.State, e.Determined || furniture, e.Provenance, e.SizeProvenance)
+}
+
 func (s *scene) element(e *geometry.Element) {
 	furniture := s.g.Types[e.Type].Group == "furniture"
-	if !s.thing(e.ID, e.Named, e.State, e.Determined || furniture) {
-		return
-	}
-	if strings.Contains(e.Type, "void") {
+	if strings.Contains(e.Type, "void") || !s.ofElement(e) {
 		return
 	}
 	if shape := s.g.Objects[e.Object]; shape != nil {
@@ -284,6 +323,9 @@ func (s *scene) object(shape *geometry.ObjectShape, at geometry.Point3, directio
 		return result
 	}
 	for _, part := range shape.Parts {
+		if s.full() {
+			return
+		}
 		for _, x := range part.Solids {
 			s.put(part.Color, state, known, furniture, frame, bodies([]geometry.Solid{{Bottom: place(x.Bottom), Top: place(x.Top)}}, everything)...)
 		}
@@ -291,10 +333,17 @@ func (s *scene) object(shape *geometry.ObjectShape, at geometry.Point3, directio
 }
 
 func (s *scene) device(n *geometry.Node, y *geometry.System) {
-	if n.Hidden && n.State != building.Planned || n.Surface != nil {
+	if n.Surface != nil {
+		s.missing(n.ID, n.Named, n.State, "it is an area in the floor or the ceiling, and the picture has no areas of devices")
 		return
 	}
-	if !s.thing(n.ID, n.Named, n.State, n.Determined) {
+	if n.Hidden && n.State != building.Planned {
+		if n.State != building.Removed {
+			s.hidden++
+		}
+		return
+	}
+	if !s.thing(devices, n.ID, n.Named, n.State, n.Determined, n.Provenance) {
 		return
 	}
 	_, kind, _ := strings.Cut(n.Type, ":")
@@ -320,7 +369,7 @@ func (s *scene) ofSystem(y *geometry.System) string {
 
 // line draws a pipe or cable in the colour of its system. It shines through walls and floors, or nobody would see it.
 func (s *scene) line(x *geometry.Segment, y *geometry.System, line []plane.P3, least float64) {
-	if len(line) < 2 || !s.thing(x.ID, x.Named, x.State, x.Determined) {
+	if len(line) < 2 || !s.thing(lines, x.ID, x.Named, x.State, x.Determined, x.Provenance) {
 		return
 	}
 	thick := least
@@ -409,7 +458,11 @@ func (s *scene) site() {
 		s.remark("The ground is drawn level, because nobody has measured its heights.")
 	}
 	lay := func(x *geometry.SiteItem, facets [][]geometry.Point3, up float64) {
-		if !s.thing(x.ID, x.Named, x.State, x.Determined) {
+		if len(facets) == 0 {
+			s.missing(x.ID, x.Named, x.State, "a place it needs has not been measured")
+			return
+		}
+		if !s.thing(others, x.ID, x.Named, x.State, x.Determined, x.Provenance) {
 			return
 		}
 		p := look(token(x.Type), x.State.Or(), x.Determined, false)
@@ -421,7 +474,7 @@ func (s *scene) site() {
 	}
 	for _, x := range site.Areas {
 		lay(&x.SiteItem, x.Facets, onGround)
-		if x.State != building.Planned || !s.what.Without {
+		if s.wanted(x.State) {
 			s.put(token(x.Type), x.State.Or(), x.Determined, false, x.State == building.Planned && len(x.Ring) > 0 && near(x.Ring[0]), bodies(x.Solids, everything)...)
 		}
 	}
@@ -441,7 +494,11 @@ func (s *scene) site() {
 		s.into(p, name, frame, faces...)
 	}
 	for _, x := range site.Barriers {
-		if !s.thing(x.ID, x.Named, x.State, x.Determined) {
+		if len(x.Solids) == 0 {
+			s.missing(x.ID, x.Named, x.State, "its height or a place it needs has not been measured")
+			continue
+		}
+		if !s.thing(others, x.ID, x.Named, x.State, x.Determined, x.Provenance) {
 			continue
 		}
 		height := 0.0
@@ -455,12 +512,17 @@ func (s *scene) site() {
 		}
 	}
 	for _, x := range site.Objects {
-		if !s.thing(x.ID, x.Named, x.State, x.Determined) {
+		shape := s.g.Objects[x.Object]
+		if x.Type != geometry.TreeType && len(x.Solids) == 0 && (shape == nil || x.Direction == nil) {
+			s.missing(x.ID, x.Named, x.State, "a size or a place it needs has not been measured")
+			continue
+		}
+		if !s.thing(others, x.ID, x.Named, x.State, x.Determined, x.Provenance) {
 			continue
 		}
 		see := front(x.Position, x.Size[2])
 		frame := x.State == building.Planned && near(x.Position)
-		if shape := s.g.Objects[x.Object]; shape != nil && x.Direction != nil {
+		if shape != nil && x.Direction != nil {
 			s.object(shape, x.Position, *x.Direction, x.State.Or(), x.Determined, false, frame)
 			continue
 		}
@@ -481,7 +543,7 @@ func (s *scene) site() {
 		s.remark("Trees, hedges and fences between you and the house are see-through.")
 	}
 	for _, x := range site.Unplaced {
-		s.missing(x.ID, x.Named, "a place it needs has not been measured")
+		s.missing(x.ID, x.Named, x.State, "a place it needs has not been measured")
 	}
 }
 
@@ -547,8 +609,8 @@ func (s *scene) level() {
 		}
 	}
 	for _, x := range s.g.Stairs {
-		if x.From == id && s.thing(x.ID, x.Named, x.State, x.Determined) {
-			s.put("stair", x.State.Or(), x.Determined, false, true, bodies(x.Solids, everything)...)
+		if x.From == id {
+			s.stair(x)
 		}
 	}
 	hung, garden := 0, false
@@ -560,7 +622,7 @@ func (s *scene) level() {
 		case s.g.Types[e.Type].Group == "furniture" || e.Object != "":
 			s.element(e)
 		default: // a chimney goes on above
-			if s.thing(e.ID, e.Named, e.State, e.Determined) && !strings.Contains(e.Type, "void") {
+			if !strings.Contains(e.Type, "void") && s.ofElement(e) {
 				faces := bodies(e.Solids, max(end, base+overhead))
 				if len(e.Solids) == 0 {
 					faces = box(plane.P3(e.Position), plane.P2(e.Direction), e.Size)
@@ -653,9 +715,18 @@ func within(x *geometry.Segment, low, high float64, room plane.Ring) (pieces [][
 	return pieces
 }
 
+// steps says how many places near looks at.
+func steps(a, b plane.P3) int { return min(int(distance(a, b)/50)+1, 2000) }
+
 // near are the parts of a straight piece in a room and in the walls around it.
 func near(a, b plane.P3, room plane.Ring) (pieces [][]plane.P3) {
-	const step, wall = 50.0, 350.0 // mm
+	const wall = 350.0 // mm
+	low, high := room.Bounds()
+	for k := range 2 {
+		if max(a[k], b[k]) < low[k]-wall || min(a[k], b[k]) > high[k]+wall {
+			return nil
+		}
+	}
 	belongs := func(p plane.P3) bool {
 		if room.Contains(p.Plan()) {
 			return true
@@ -663,7 +734,7 @@ func near(a, b plane.P3, room plane.Ring) (pieces [][]plane.P3) {
 		_, away := room.Nearest(p.Plan())
 		return away <= wall
 	}
-	n := min(int(distance(a, b)/step)+1, 2000)
+	n := steps(a, b)
 	start := -1
 	for i := 0; i <= n+1; i++ {
 		if i <= n && belongs(between(a, b, float64(i)/float64(n))) {
@@ -725,8 +796,8 @@ func (s *scene) inside() {
 		}
 	}
 	for _, x := range s.g.Stairs {
-		if x.From == r.Storey && len(x.Footprint) > 2 && r.Polygon.Contains(centre(x.Footprint)) && s.thing(x.ID, x.Named, x.State, x.Determined) {
-			s.put("stair", x.State.Or(), x.Determined, false, true, bodies(x.Solids, everything)...)
+		if x.From == r.Storey && len(x.Footprint) > 2 && r.Polygon.Contains(centre(x.Footprint)) {
+			s.stair(x)
 		}
 	}
 	for _, e := range s.g.Elements {
@@ -752,6 +823,12 @@ func (s *scene) inside() {
 		}
 		for _, x := range y.Segments {
 			if slices.Contains(x.Storeys, r.Storey) {
+				for i := 0; i+1 < len(x.Polyline); i++ {
+					s.work += steps(plane.P3(x.Polyline[i]), plane.P3(x.Polyline[i+1])) * len(around)
+				}
+				if s.full() {
+					return
+				}
 				for _, piece := range within(x, low, high, around) {
 					s.line(x, y, piece, 30)
 				}

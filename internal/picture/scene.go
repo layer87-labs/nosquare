@@ -2,6 +2,7 @@ package picture
 
 import (
 	"context"
+	"errors"
 	"image"
 	"image/color"
 	"math"
@@ -33,7 +34,13 @@ const (
 	stripRows = 48 // of the picture, computed at once: the memory for a pixel is needed only for so many rows
 	dashCells = 7  // pixels of the fine grid
 	faintly   = 0.42
+	// maxEffort is how many pixels may be worked on, also those that something nearer hides, and what comes with every face.
+	// It is counted and not timed, so the same scene is always drawn or always refused.
+	maxEffort = 100_000_000
 )
+
+// ErrTooMuch says that a scene would take too long: many large faces lie behind each other.
+var ErrTooMuch = errors.New("too much lies behind each other in this picture")
 
 type layer struct {
 	depth   []float64 // 1/distance; 0: nothing
@@ -102,6 +109,7 @@ func scene(ctx context.Context, parts []Part, camera Camera, width, height, stri
 	result := image.NewRGBA(image.Rect(0, 0, width, height))
 	var points []vector
 	var screen []plane.P2
+	effort := 0
 	for top := 0; top < h; top += strip * over {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -111,7 +119,13 @@ func scene(ctx context.Context, parts []Part, camera Camera, width, height, stri
 		hidden.empty()
 		for i := range parts {
 			p := &parts[i]
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 			for _, corners := range p.Faces {
+				if effort += len(corners); effort > maxEffort {
+					return nil, ErrTooMuch
+				}
 				if len(corners) < 3 {
 					continue
 				}
@@ -164,7 +178,7 @@ func scene(ctx context.Context, parts []Part, camera Camera, width, height, stri
 				bright := 0.62 + 0.42*max(normal.dot(e.light), 0)
 				paint := color.RGBA{tone(p.Color.R, bright), tone(p.Color.G, bright), tone(p.Color.B, bright), 255}
 				put := func(l layer) {
-					fill(screen, w, rows, func(x, y int) {
+					effort += fill(screen, w, rows, func(x, y int) {
 						ray := vector{(float64(x) + 0.5 - float64(w)/2) / e.scale, (float64(h)/2 - float64(y+top) - 0.5) / e.scale, 1}
 						if closer := n.dot(ray) / offset; closer > l.depth[y*w+x]*(1+1e-9) { // 1/distance is linear on the screen
 							l.depth[y*w+x], l.color[y*w+x], l.surface[y*w+x] = closer, paint, number
