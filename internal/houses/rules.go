@@ -26,6 +26,7 @@ var Rules = []Rule{
 	{"rooms empty", RoomsEmpty},
 	{"nothing twice", NothingTwice},
 	{"windows free", WindowsFree},
+	{"walls alone", WallsAlone},
 	{"measures kept", MeasuresKept},
 	{"panels on the roof", PanelsOnTheRoof},
 }
@@ -400,6 +401,39 @@ func WindowsFree(_ Design, g *geometry.Geometry) (result []string) {
 						if !seen[b.id] && b.low.Z(middle) < z && z < b.high.Z(middle) {
 							seen[b.id] = true
 							result = append(result, fmt.Sprintf("%s stands in %s at x %.0f, y %.0f, z %.0f", b.id, o.ID, middle[0], middle[1], z))
+						}
+					}
+				}
+			}
+		}
+	}
+	return result
+}
+
+// WallsAlone looks at every outer wall that is there for a second one in front of it. A roof is closed at its edge only
+// where no wall is.
+func WallsAlone(_ Design, g *geometry.Geometry) (result []string) {
+	walls, pieces := bodies(g, kinds{walls: true}), bodies(g, kinds{cheeks: true})
+	for _, s := range g.Storeys {
+		for i, a := range s.Outline {
+			b := s.Outline[(i+1)%len(s.Outline)]
+			out := plane.Left(plane.Unit(b, a))
+			for _, along := range []float64{0.2, 0.35, 0.5, 0.65, 0.8} {
+				p := a.Add(along, b.Sub(a))
+				for _, w := range walls {
+					stands, ok := w.at(p.Add(-60, out))
+					if !ok {
+						continue
+					}
+					for before := 20.0; before < 1500; before += 40 {
+						at := p.Add(before, out)
+						for _, x := range pieces {
+							if span, ok := x.at(at); ok && min(stands[1], span[1])-max(stands[0], span[0]) > 100 {
+								line := fmt.Sprintf("%s stands in front of %s", x.id, w.id)
+								if !slices.ContainsFunc(result, func(r string) bool { return strings.HasPrefix(r, line) }) {
+									result = append(result, fmt.Sprintf("%s at x %.0f, y %.0f, z %.0f", line, at[0], at[1], max(stands[0], span[0])))
+								}
+							}
 						}
 					}
 				}

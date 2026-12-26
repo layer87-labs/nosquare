@@ -32,13 +32,11 @@ var known = []struct {
 	line  *regexp.Regexp
 	when  func(Design) bool
 }{
-	{226, "measures kept", regexp.MustCompile(`^the (area|outline) of s-`), func(d Design) bool { return d.Jambs != 0 }},
-	{226, "windows free", regexp.MustCompile(`^wall`), func(d Design) bool { return d.Jambs != 0 }},
-	{226, "windows free", regexp.MustCompile(`^piece .* e-dormer`), func(d Design) bool { return d.DormerOverhang > 0 }},
-	{243, "rooms empty", regexp.MustCompile(`^piece .* e-dormer`), func(d Design) bool { return d.Dormer == "gable" }},
-	{243, "windows free", regexp.MustCompile(`^piece .* e-dormer`), func(d Design) bool { return d.Dormer == "gable" }},
+	{243, "rooms empty", regexp.MustCompile(`^piece .* e-dormer`), func(d Design) bool { return d.Dormer != "" }},
+	{243, "windows free", regexp.MustCompile(`^piece .* e-dormer`), func(d Design) bool { return d.Dormer != "" }},
 	{248, "nothing twice", regexp.MustCompile(`^wall \S+ and (wall|roof e-wing)|^ceiling`), func(d Design) bool { return d.Dormer != "" || d.WingWidth != 0 }},
 	{248, "windows free", regexp.MustCompile(`^wall .* op-attic`), func(d Design) bool { return d.DormerSetback > 0 }},
+	{249, "walls alone", regexp.MustCompile(`^piece`), func(d Design) bool { return !d.Complete() }},
 	{249, "dormer closed", regexp.MustCompile(``), func(d Design) bool { return !d.Complete() }},
 }
 
@@ -50,12 +48,12 @@ var named = []struct {
 	rule  string
 	issue int
 }{
-	{"window edges measured in front of the wall", func(d *Design) { d.Jambs = 20 }, "measures kept", 226},
-	{"window edges measured behind the wall", func(d *Design) { d.Jambs = -20 }, "measures kept", 226},
+	{"window edges measured in front of the wall", func(d *Design) { d.Jambs = 20 }, "measures kept", 0},
+	{"window edges measured behind the wall", func(d *Design) { d.Jambs = -20 }, "measures kept", 0},
 	{"dormer with an overhang", func(d *Design) {
 		attic(d)
 		d.Dormer, d.Setback, d.DormerSetback, d.DormerOverhang = "shed", 500, 500, 150
-	}, "windows free", 226},
+	}, "windows free", 0},
 	{"gable dormer", func(d *Design) { attic(d); d.Dormer = "gable" }, "rooms empty", 243},
 	{"wall below a dormer", func(d *Design) { attic(d); d.Dormer = "shed" }, "nothing twice", 248},
 	{"wall in front of the window of a dormer", func(d *Design) {
@@ -67,6 +65,10 @@ var named = []struct {
 		attic(d)
 		d.Dormer, d.Setback, d.DormerVerge, d.Walls = "shed", 1000, 150, map[string]string{"w-attic-1": "removed"}
 	}, "dormer closed", 249},
+	{"no wall between two roofs", func(d *Design) {
+		d.Storeys, d.WingWidth, d.WingDepth, d.Roof, d.Pitch, d.Overhang = 2, 3000, 5000, "hip", 40, 800
+		d.Attic, d.Knee, d.Walls = true, 400, map[string]string{"w-attic-3": "low"}
+	}, "walls alone", 249},
 	{"wall below a dormer too low", func(d *Design) {
 		attic(d)
 		d.Dormer, d.DormerOverhang, d.Walls = "shed", 150, map[string]string{"w-attic-2": "low"}

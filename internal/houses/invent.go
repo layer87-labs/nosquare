@@ -37,7 +37,7 @@ type Design struct {
 	Verge          int    // overhang at the sides
 	Attic          bool   // a storey below a gable or a hip
 	Knee, Setback  int    // of the attic: height below the roof at the edge of the house, and how far its walls stand back
-	Dormer         string // shed or gable, in front, with a window
+	Dormer         string // shed, gable or hip, in front, with a window
 	DormerFrom     int    // left side of its front wall
 	DormerTo       int    // and the right one
 	DormerSetback  int    // of its front wall: Setback, or less by more than the wall is thick
@@ -109,6 +109,20 @@ func Invent(seed uint64) Design {
 		if chance(30) {
 			d.Garden = between(1000, 9000)
 		}
+		if d.Dormer == "gable" && chance(40) {
+			if hip := d; hip.DormerOverhang > 0 {
+				if hip.Dormer, hip.DormerVerge = "hip", hip.DormerOverhang; hip.Possible() {
+					d = hip
+				}
+			}
+		}
+		if d.WingWidth != 0 && chance(20) { // the wall of the house above the roof of the wing
+			d.Walls = maps.Clone(d.Walls)
+			if d.Walls == nil {
+				d.Walls = map[string]string{}
+			}
+			d.Walls["w-2-3"] = []string{"planned", "removed", "low"}[random.IntN(3)]
+		}
 		if d.Possible() {
 			return d
 		}
@@ -150,7 +164,7 @@ func (d Design) sill(attic bool) int {
 func (d Design) dormer() (front, slope, sides, ridge float64) {
 	slope = shedSlope
 	front = float64(d.Storeys*d.Height + dormerRoom + dormerThick)
-	if d.Dormer == "gable" {
+	if d.Dormer != "shed" {
 		slope = gableSlope
 		half := float64(d.DormerTo-d.DormerFrom) / 2
 		return front, slope, (front - float64(d.DormerVerge)*slope - d.eaves()) / d.tan(), (front + half*slope - d.eaves()) / d.tan()
@@ -180,7 +194,8 @@ func (d Design) Possible() bool {
 		return d.Roof == "gable" && d.DormerFrom >= wall+300 && d.DormerTo <= d.Width-d.Skew-wall-300 && d.DormerTo-d.DormerFrom >= 2*wall+1000 &&
 			(d.DormerSetback == d.Setback || d.DormerSetback+wall+100 <= d.Setback) && d.tan() > slope &&
 			front > d.eaves()+float64(d.DormerSetback)*d.tan()+leastFront &&
-			sides > float64(d.Setback+wall+100) && ridge < float64(d.Depth/2-200)
+			sides > float64(d.Setback+wall+100) && ridge < float64(d.Depth/2-200) &&
+			(d.Dormer != "hip" || d.DormerOverhang == d.DormerVerge && float64(d.DormerSetback+(d.DormerTo-d.DormerFrom)/2+100) < ridge)
 	}
 	return true
 }
@@ -448,6 +463,14 @@ func (d Design) dormerRoof() []slope {
 		return []slope{{"top", []plane.P3{{x1, y1, low}, {x2, y1, low}, {x2, sides, high}, {x1, sides, high}}}}
 	}
 	low, high, middle := front-float64(d.DormerVerge)*rise, front+float64(d.DormerTo-d.DormerFrom)/2*rise, (x1+x2)/2
+	if d.Dormer == "hip" {
+		top := float64(d.DormerSetback) + float64(d.DormerTo-d.DormerFrom)/2
+		return []slope{
+			{"front", []plane.P3{{x1, y1, low}, {x2, y1, low}, {middle, top, high}}},
+			{"left", []plane.P3{{x1, y1, low}, {middle, top, high}, {middle, ridge, high}, {x1, sides, low}}},
+			{"right", []plane.P3{{middle, top, high}, {x2, y1, low}, {x2, sides, low}, {middle, ridge, high}}},
+		}
+	}
 	return []slope{
 		{"left", []plane.P3{{x1, y1, low}, {middle, y1, high}, {middle, ridge, high}, {x1, sides, low}}},
 		{"right", []plane.P3{{middle, y1, high}, {x2, y1, low}, {x2, sides, low}, {middle, ridge, high}}},
