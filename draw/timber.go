@@ -32,14 +32,22 @@ func isTimber(tag string) bool {
 // tagOf names the surfaces of an element. What is of concrete or steel lies in or before its wall as it was measured.
 func (m *Model) tagOf(e *geometry.Element) string {
 	tag := "element " + e.ID
-	material, _ := e.Props["core.material"].(string)
 	switch {
-	case !m.carries(e) || m.g.Materials[material].Category != "wood":
+	case !m.carries(e) || !m.wooden(e):
 		return tag
 	case e.Type == "core:brace":
 		return tag + bracing
 	}
 	return tag + timber
+}
+
+// wooden reports whether something that carries is of wood. Where nobody recorded a material, it is taken for wood as in
+// the 3D view, except for what is hardly ever built of it.
+func (m *Model) wooden(e *geometry.Element) bool {
+	if material, ok := e.Props["core.material"].(string); ok {
+		return m.g.Materials[material].Category == "wood"
+	}
+	return !slices.ContainsFunc([]string{"ring", "lintel", "upstand"}, func(x string) bool { return strings.Contains(e.Type, x) })
 }
 
 func (m *Model) carries(e *geometry.Element) bool { return m.g.Types[e.Type].Group == "structure" }
@@ -145,6 +153,7 @@ func (w *roomWall) drawMembers(c *Canvas, body shape) {
 	const reach = 20 // mm; a frame does not end exactly in the plane of the plaster
 	k, m := w.m.kit, w.m
 	room, inside := k.Grow(k.Inner(w.room.Polygon), reach), body.Areas()
+	within := k.Offset(body, -1).Areas()
 	var pieces []piece
 	style := ink("A-ELEMENT", "visible")
 	for _, e := range m.elements {
@@ -196,6 +205,10 @@ func (w *roomWall) drawMembers(c *Canvas, body shape) {
 	for _, id := range ids {
 		for _, l := range dedupe(lines[id]) {
 			shown, _ := l.Split(inside)
+			shown = slices.DeleteFunc(shown, func(x line) bool { // on the outline of the wall: of a beam above the ceiling
+				seen, _ := x.Split(within)
+				return len(seen) == 0
+			})
 			for _, x := range shown { // which of two edges in one place came first does not show
 				if a, b := x[0], x[len(x)-1]; cmp.Or(compare(even(a[0]), even(b[0])), compare(even(a[1]), even(b[1]))) > 0 {
 					slices.Reverse(x)

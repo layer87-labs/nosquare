@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { parseGeometry } from '../src/contract.ts';
 import { Model } from '../src/model.ts';
 import type { Part } from '../src/scene/batch.ts';
-import { buildParts } from '../src/scene/parts.ts';
+import { buildParts, cutColor } from '../src/scene/parts.ts';
 import { makeStyler, tokenColor } from '../src/scene/styles.ts';
 import { decodeState, encodeState, initialState, type ViewState } from '../src/state.ts';
 
@@ -95,6 +95,19 @@ describe('colour of the wood', () => {
     expect(colorOf('dark oak')).toBe('#664631');
     expect(colorOf('oak')).toBe(house.geo.materials.oak.color);
     expect(colorOf()).toBe('wood');
+  });
+  it('is that of a cut face too, which stays without one as long as nobody named it', () => {
+    const data = parseGeometry(JSON.parse(readFileSync(new URL('../../examples/detached-house/derived/geometry.json', import.meta.url), 'utf8')));
+    data.materials['dark oak'] = { ...data.materials.oak, color: '#664631' };
+    const post = data.elements.find((e) => e.id === 'e-ridge-posts')!;
+    const cut = (material?: string, id = post.id) => {
+      post.props = material === undefined ? {} : { 'core.material': material };
+      const model = new Model(data);
+      return cutColor(model, model.entities.get(id)!);
+    };
+    expect(cut('dark oak')).toBe('#664631');
+    expect(cut()).toBeNull();
+    expect(cut('dark oak', data.walls[0].id)).toBeNull();
   });
   it('is known to the light as well as to a section', () => {
     expect(tokenColor('#664631', 'light')).toEqual(tokenColor('#664631', 'dark'));

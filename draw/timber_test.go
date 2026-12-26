@@ -143,3 +143,113 @@ func TestEdgesOfATimberDoNotBreakOff(t *testing.T) {
 		t.Error("what lies behind the plaster is seen")
 	}
 }
+
+// Where nobody recorded what a member is made of, the drawings take it for wood as the 3D view does.
+func TestMemberWithoutAMaterialIsATimber(t *testing.T) {
+	m := modelOf(t, load(t, "detached-house"), "en", 0)
+	for _, x := range []struct {
+		kind     string
+		material any
+		want     string
+	}{
+		{"core:post", "oak", "element e" + timber}, {"core:post", nil, "element e" + timber}, {"core:brace", nil, "element e" + bracing},
+		{"core:post", "steel", "element e"}, {"core:ring_beam", nil, "element e"}, {"core:lintel", nil, "element e"},
+		{"core:upstand_beam", nil, "element e"}, {"core:chimney", nil, "element e"},
+	} {
+		if x.kind != "core:chimney" {
+			m.g.Types[x.kind] = m.g.Types["core:post"]
+		}
+		e := &geometry.Element{ID: "e", Type: x.kind, Props: map[string]any{}}
+		if x.material != nil {
+			e.Props["core.material"] = x.material
+		}
+		if got := m.tagOf(e); got != x.want {
+			t.Errorf("%s of %v: %q", x.kind, x.material, got)
+		}
+	}
+}
+
+// A beam in the slab above ends where the wall ends on the sheet of a room: its underside is no line of its own.
+func TestNoLineOnTheEdgeOfTheWall(t *testing.T) {
+	g := load(t, "detached-house")
+	timberAt(g, "e-a-above", "core:beam", "oak", p2{360, 2580}, p2{3360, 2580}, 160, 2) // from 2500, the height of the room
+	timberAt(g, "e-a-below", "core:beam", "oak", p2{360, 2380}, p2{3360, 2380}, 160, 2)
+	drawn := drawnMembers(t, g)
+	if len(drawn["e-a-above"]) > 0 {
+		t.Errorf("a beam above the ceiling is drawn: %v", drawn["e-a-above"])
+	}
+	if len(drawn["e-a-below"]) == 0 {
+		t.Error("a beam below the ceiling is missing")
+	}
+}
+
+// The small plan on the sheet of a room shows what carries as far as it shows the walls, and writes beside that part.
+func TestBeamOnTheSheetOfARoomEndsWithThePlan(t *testing.T) {
+	g := load(t, "detached-house")
+	e := timberAt(g, "e-a-beam", "core:beam", "oak", p2{360, 2300}, p2{9360, 2300}, 160, 2)
+	e.Size, e.Determined = [3]float64{9000, 160, 100}, true
+	m := modelOf(t, g, "en", 0)
+	extent := func(clip shape) (low, high float64, at []p2) {
+		p := m.newPlan("s-ground", 50)
+		p.clip = clip
+		p.elements()
+		low, high = math.Inf(1), math.Inf(-1)
+		for _, x := range p.Flat() {
+			if path, ok := x.(Path); ok && path.Style.ID == e.ID {
+				for _, q := range path.Points {
+					low, high = min(low, q[0]), max(high, q[0])
+				}
+			}
+		}
+		for _, x := range p.later {
+			if x.style.ID == e.ID {
+				for _, s := range x.spots {
+					at = append(at, s.at)
+				}
+			}
+		}
+		return low, high, at
+	}
+	if _, high, at := extent(shape{}); high < 9000 || len(at) == 0 {
+		t.Errorf("on the plan of the storey the beam ends at %.0f, with %d places for its text", high, len(at))
+	}
+	_, high, at := extent(m.kit.Sound(rectangle(0, 0, 4000, 5000)))
+	if high > 4001 || high < 3300 || len(at) == 0 {
+		t.Errorf("on the sheet of a room the beam ends at %.0f, with %d places for its text", high, len(at))
+	}
+	for _, q := range at {
+		if q[0] > 4000 {
+			t.Errorf("its text may stand at %v, outside the plan", q)
+		}
+	}
+	if _, _, at := extent(m.kit.Sound(rectangle(0, 6000, 4000, 9000))); len(at) > 0 {
+		t.Error("a beam that the plan does not show has a text")
+	}
+}
+
+// Which way a member runs says its axis, and the longest side of its body where it has none, as in a row of joists.
+func TestMemberAcrossTheWall(t *testing.T) {
+	m := modelOf(t, load(t, "detached-house"), "en", 0)
+	w := m.wallsOf(m.room["r-study"])[0]
+	look, along := w.frame.look, plane.Left(w.frame.look)
+	at := func(d, s float64) p3 { return p2{}.Add(d, look).Add(s, along).At(0) }
+	body := func(deep, wide float64) geometry.Solid {
+		return geometry.Solid{Bottom: []p3{at(0, 0), at(deep, 0), at(deep, wide), at(0, wide)}}
+	}
+	axis := func(d, s float64) *geometry.Element { return &geometry.Element{Axis: &[2]p3{at(0, 0), at(d, s)}} }
+	for name, x := range map[string]struct {
+		e    *geometry.Element
+		body geometry.Solid
+		want bool
+	}{
+		"a joist of a row":           {&geometry.Element{}, body(4000, 100), true},
+		"a rail of a row":            {&geometry.Element{}, body(100, 4000), false},
+		"a beam at the wall":         {axis(4000, 0), body(100, 4000), true}, // the axis counts, not the body
+		"a beam along the wall":      {axis(0, 4000), body(4000, 100), false},
+		"a post that leans a little": {axis(30, 0), body(140, 140), false},
+	} {
+		if got := w.across(x.e, x.body); got != x.want {
+			t.Errorf("%s: %t", name, got)
+		}
+	}
+}

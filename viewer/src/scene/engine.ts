@@ -15,7 +15,7 @@ import { Batch, type Part, type Style } from './batch.ts';
 import { type Cut, cutFaces } from './caps.ts';
 import { partOfWalls, wallsInFront } from './front.ts';
 import { Overlay } from './overlay.ts';
-import { buildParts, CUT_SHADE, isMember, memberColor } from './parts.ts';
+import { buildParts, CUT_SHADE, cutColor } from './parts.ts';
 import { accent, linear, makeStyler, type StyleInput, type Theme, tokenColor } from './styles.ts';
 import { Walker } from './walk.ts';
 
@@ -570,9 +570,8 @@ export class Engine {
     if (part.role === 'node') return style.color;
     if (part.role === 'wall' || part.role === 'slab') return linear(dark ? '#e4e4e7' : '#3f3f46');
     if (part.role === 'roof') return linear(dark ? '#a1a1aa' : '#71717a');
-    // A member shows what it is made of, if somebody recorded it.
-    const material = part.entity.kind === 'element' && isMember(this.model, part.entity.data) ? part.entity.data.props['core.material'] : undefined;
-    const token = typeof material === 'string' ? tokenColor(memberColor(this.model, material, ''), this.theme) : null;
+    const own = cutColor(this.model, part.entity);
+    const token = own === null ? null : tokenColor(own, this.theme);
     if (token) return token;
     return linear(dark ? '#8b8b94' : '#a1a1aa');
   }

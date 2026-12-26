@@ -212,6 +212,12 @@ export function isMember(model: Model, x: { type: string }): boolean {
   return model.geo.types[x.type]?.group === 'structure' || /beam|joist|column/.test(x.type.split(':')[1] ?? '');
 }
 
+/** Colour of the cut face of a member: what it is made of, if somebody recorded it. Everything else has none of its own. */
+export function cutColor(model: Model, entity: Entity): string | null {
+  const material = entity.kind === 'element' && isMember(model, entity.data) ? entity.data.props['core.material'] : undefined;
+  return typeof material === 'string' ? memberColor(model, material, '') : null;
+}
+
 /** Turns the building into drawable parts. Pure: no renderer, so tests can look at the result. */
 export function buildParts(model: Model): PartInput[] {
   const { geo } = model;
