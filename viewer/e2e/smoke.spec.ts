@@ -1,6 +1,7 @@
 import { readdirSync, existsSync, readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
-import type { Geometry } from '../src/contract.ts';
+import type { Geometry, P3 } from '../src/contract.ts';
+import { sliceSolid } from '../src/geometry/slice.ts';
 
 const root = new URL('../../examples/', import.meta.url);
 const examples = readdirSync(root).filter((id) => existsSync(new URL(`${id}/derived/geometry.json`, root)));
@@ -113,6 +114,30 @@ test('the card says that the box of a shutter is an estimate', async ({ page }) 
   await expect(detail.locator('.row', { hasText: 'Box height' })).toContainText('assumed or only told');
   await expect(detail.locator('.row', { hasText: 'Box depth' })).not.toContainText('assumed');
   await expect(detail.locator('.row', { hasText: 'Height left, from outside' })).toBeVisible();
+});
+
+test('the card asks for no measurement of furniture, and says where its place and its size come from', async ({ page }) => {
+  let provenance = 'assumed';
+  await page.route('**/buildings/detached-house.json', async (route) => {
+    const geo = (await (await route.fetch()).json()) as Geometry;
+    for (const x of [...geo.elements, ...geo.systems.flatMap((s) => s.nodes)]) Object.assign(x, { state: 'planned', determined: false, provenance, sigma: 500 });
+    await route.fulfill({ json: geo });
+  });
+  const badges = page.getByRole('complementary', { name: 'Details' }).locator('.badge');
+  const missing = page.getByText('A measurement is missing.');
+  await open(page, '/?building=detached-house&lang=en#states=existing,planned&sel=e-sofa-1');
+  await expect(badges).toHaveText(['Position: assumed', '± 0.500 m', 'Planned']);
+  await expect(missing).toHaveCount(0);
+  await expect(page.getByRole('complementary', { name: 'Details' }).locator('.row', { hasText: '2.100 × 0.900 × 0.800 m' })).toContainText('at least one measure assumed or only told');
+  // fixed things still say it
+  await page.evaluate(() => (document.querySelector('nosquare-viewer')!.view = 'states=existing,planned&sel=n-basin-shower'));
+  await expect(badges.first()).toHaveText('Not determined');
+  await expect(missing).toBeVisible();
+  // its distance from a wall was measured, but the wall has no place yet: nobody measured where the sofa is
+  provenance = 'survey';
+  await page.goto('about:blank');
+  await open(page, '/?building=detached-house&lang=en#states=existing,planned&sel=e-sofa-1');
+  await expect(badges).toHaveText(['± 0.500 m', 'Planned']);
 });
 
 test('the card says when nobody measured a size, and what its first label is about', async ({ page }) => {
@@ -623,4 +648,150 @@ test('planned solar panels say what shade takes', async ({ page }) => {
   await ask('broken');
   await select();
   await expect(detail).toContainText('The shade could not be worked out just now.');
+});
+
+/** Colours of the picture at places of the building, 0..255. */
+const colours = (page: Page, points: P3[]) => page.evaluate(async (points) => {
+  const { engine } = document.querySelector('nosquare-viewer') as unknown as { engine: import('../src/scene/engine.ts').Engine };
+  const picture = new Image();
+  picture.src = engine.snapshot();
+  await picture.decode();
+  const canvas = Object.assign(document.createElement('canvas'), { width: picture.width, height: picture.height });
+  const context = canvas.getContext('2d')!;
+  context.drawImage(picture, 0, 0);
+  return points.map((p) => {
+    const { x, y } = engine.toScreen(engine.toWorld(p));
+    return [...context.getImageData(Math.round((x * picture.width) / engine.viewport.x), Math.round((y * picture.height) / engine.viewport.y), 1, 1).data.slice(0, 3)];
+  });
+}, points);
+
+test('a storey alone has closed walls where they go on into the next one', async ({ page }) => {
+  const loft = 5450;
+  let inside: P3[] = [];
+  await page.route('**/buildings/detached-house.json', async (route) => {
+    const geo = await (await route.fetch()).json() as Geometry;
+    const upper = geo.storeys.find((s) => s.id === 's-upper')!;
+    geo.storeys.push({ ...upper, id: 's-loft', elevation: { ...upper.elevation, value: loft } });
+    const rings = geo.walls.filter((w) => w.storey === 's-upper').flatMap((w) => w.solids).flatMap((s) => sliceSolid(s, { normal: [0, 0, 1], d: loft + 4 }));
+    inside = rings.map((r) => [0, 1, 2].map((k) => r.reduce((n, p) => n + p[k], 0) / r.length) as P3);
+    await route.fulfill({ json: geo });
+  });
+  const problems = await open(page, '/?building=detached-house&lang=en&theme=light#storey=s-upper&labels=0');
+  expect(inside.length).toBeGreaterThan(0);
+  for (const rgb of await colours(page, inside)) expect(Math.max(...rgb)).toBeLessThan(175); // as dark as every wall top; the skins and the rooms are far lighter
+  expect(problems).toEqual([]);
+});
+
+test('a beam in a wall does not flicker in a section', async ({ page }) => {
+  const geo = JSON.parse(readFileSync(new URL('detached-house/derived/geometry.json', root), 'utf8')) as Geometry;
+  const [beam] = geo.elements.find((e) => e.id === 'e-ring-beam')!.solids;
+  const [x0, x1] = [Math.min(...beam.bottom.map((p) => p[0])), Math.max(...beam.bottom.map((p) => p[0]))];
+  const y = Math.round(Math.min(...beam.bottom.map((p) => p[1]))) + 25; // it runs around the house: along its front leg
+  const z = (beam.bottom[0][2] + beam.top[0][2]) / 2;
+  const problems = await open(page, `/?building=detached-house&lang=en&theme=light#scope=house&labels=0&cutv=y,${y}&cam=${x1 + 1500},${y - 9000},6000,${(x0 + x1) / 2},${y},2600`);
+  const along = Array.from({ length: 60 }, (_, i): P3 => [x0 + 300 + ((x1 - x0 - 600) * i) / 59, y, z]);
+  const seen = new Set((await colours(page, along)).map(String));
+  expect([...seen]).toEqual(['161,161,170']); // nobody recorded what it is made of
+  expect(problems).toEqual([]);
+});
+
+test('a beam in a section shows what it is made of', async ({ page }) => {
+  const geo = JSON.parse(readFileSync(new URL('terraced-house/derived/geometry.json', root), 'utf8')) as Geometry;
+  for (const [id, y] of [['e-kitchen-joists', 8500], ['e-parlour-beam', 2600]] as const) {
+    const problems = await open(page, `/?building=terraced-house&lang=en&theme=light#scope=house&labels=0&cutv=x,2500&cam=-1500,${y + 1000},2300,2500,${y},2300`);
+    const [ring] = geo.elements.find((e) => e.id === id)!.solids.flatMap((s) => sliceSolid(s, { normal: [1, 0, 0], d: 2500 }));
+    const [[r, , b]] = await colours(page, [[0, 1, 2].map((k) => ring.reduce((n, p) => n + p[k], 0) / ring.length) as P3]);
+    expect(r - b, id).toBeGreaterThan(30); // wood, not grey
+    expect(problems).toEqual([]);
+  }
+});
+
+test('moving the mouse over a storey alone or a section makes no face and no program anew', async ({ page }) => {
+  await page.addInitScript(() => {
+    const link = WebGL2RenderingContext.prototype.linkProgram;
+    Object.assign(window, { links: 0 });
+    WebGL2RenderingContext.prototype.linkProgram = function (program) {
+      (window as unknown as { links: number }).links++;
+      link.call(this, program);
+    };
+  });
+  const problems = await open(page, '/?building=office&lang=en&theme=light#storey=s-level-1&labels=0');
+  for (const hash of ['storey=s-level-1&labels=0', 'scope=house&labels=0&cutv=y,5000']) {
+    const seen = await page.evaluate(async (hash) => {
+      const el = document.querySelector('nosquare-viewer')!;
+      const { engine } = el as unknown as { engine: import('../src/scene/engine.ts').Engine };
+      const frame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      const links = () => (window as unknown as { links: number }).links;
+      const faces = () => (engine as unknown as { caps: { children: { geometry: object; material: object }[] } }).caps.children;
+      el.view = hash;
+      for (let i = 0; i < 5; i++) await frame();
+      const [before, drawn, shapes] = [links(), el.stats!.frames, faces().map((c) => c.geometry)];
+      const ids = new Set<string>();
+      for (let i = 0; i < 40; i++) {
+        const hit = engine.pick(200 + i * 22, 300 + (i % 5) * 60);
+        if (hit) ids.add(hit.entity.id);
+        engine.setHover(hit?.entity.id ?? null);
+        await frame();
+      }
+      const same = faces().length === shapes.length && faces().every((c, i) => c.geometry === shapes[i]);
+      const hovered = links() - before;
+      engine.restyle();
+      await frame();
+      return { ids: ids.size, frames: el.stats!.frames - drawn, faces: shapes.length, same, hovered, restyled: links() - before };
+    }, hash);
+    expect(seen.ids).toBeGreaterThan(3);
+    expect(seen.frames).toBeGreaterThan(3);
+    expect(seen.faces).toBeGreaterThan(0);
+    expect(seen).toMatchObject({ same: true, hovered: 0, restyled: 0 });
+  }
+  expect(problems).toEqual([]);
+});
+
+test('a click on a cut wall takes the wall', async ({ page }) => {
+  const loft = 5450;
+  let walls: { id: string; at: P3 }[] = [];
+  await page.route('**/buildings/detached-house.json', async (route) => {
+    const geo = await (await route.fetch()).json() as Geometry;
+    const upper = geo.storeys.find((s) => s.id === 's-upper')!;
+    geo.storeys.push({ ...upper, id: 's-loft', elevation: { ...upper.elevation, value: loft } });
+    walls = geo.walls.filter((w) => w.storey === 's-upper').flatMap((w) => w.solids.flatMap((s) => sliceSolid(s, { normal: [0, 0, 1], d: loft + 4 }))
+      .map((r) => ({ id: w.id, at: [0, 1, 2].map((k) => r.reduce((n, p) => n + p[k], 0) / r.length) as P3 })));
+    await route.fulfill({ json: geo });
+  });
+  const problems = await open(page, '/?building=detached-house&lang=en&theme=light#storey=s-upper&labels=0');
+  expect(walls.length).toBeGreaterThan(0);
+  const picked = await page.evaluate((points) => {
+    const { engine } = document.querySelector('nosquare-viewer') as unknown as { engine: import('../src/scene/engine.ts').Engine };
+    return points.map((p) => {
+      const { x, y } = engine.toScreen(engine.toWorld(p));
+      const hit = engine.pick(x, y);
+      return { id: hit?.entity.id, z: hit && Math.round(engine.toModel(hit.world)[2]) };
+    });
+  }, walls.map((w) => w.at));
+  expect(picked).toEqual(walls.map((w) => ({ id: w.id, z: loft + 4 })));
+  expect(problems).toEqual([]);
+});
+
+test('a storey alone shows the floor of a room 60 cm below the others', async ({ page }) => {
+  let floor: P3[] = [];
+  await page.route('**/buildings/detached-house.json', async (route) => {
+    const geo = await (await route.fetch()).json() as Geometry;
+    const room = geo.rooms.find((r) => r.id === 'r-bath')!;
+    const down = (p: P3): P3 => [p[0], p[1], p[2] - 600];
+    room.floor.facets = room.floor.facets.map((f) => f.map(down));
+    for (const s of geo.slabs) if (s.room === room.id) for (const x of s.solids) [x.bottom, x.top] = [x.bottom.map(down), x.top.map(down)];
+    floor = room.floor.facets[0];
+    await route.fulfill({ json: geo });
+  });
+  const problems = await open(page, '/?building=detached-house&lang=en&theme=light#storey=s-upper&view=top&labels=0');
+  const inside = [0.2, 0.35, 0.5].map((k) => [0, 1, 2].map((i) => floor[0][i] + (floor.reduce((n, p) => n + p[i], 0) / floor.length - floor[0][i]) * 2 * k) as P3);
+  const hits = await page.evaluate((points) => {
+    const { engine } = document.querySelector('nosquare-viewer') as unknown as { engine: import('../src/scene/engine.ts').Engine };
+    return points.map((p) => {
+      const { x, y } = engine.toScreen(engine.toWorld(p));
+      return engine.pick(x, y, 0, (part) => part.role === 'floor')?.entity.id;
+    });
+  }, inside);
+  expect(hits).toEqual(inside.map(() => 'r-bath'));
+  expect(problems).toEqual([]);
 });
