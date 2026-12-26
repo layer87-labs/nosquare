@@ -623,6 +623,21 @@ test('the card of a room leads to the drawing of its walls', async ({ page }) =>
   await expect(link).toHaveCount(0);
 });
 
+test('the card of solar panels leads to their drawing where there is something that draws it', async ({ page }) => {
+  await open(page, '/?building=detached-house&lang=de#states=existing,planned&sel=e-solar-1');
+  const card = page.getByRole('complementary', { name: 'Details' });
+  const link = card.getByRole('link', { name: 'Modulplan als PDF' });
+  await expect(card).toContainText('Module');
+  await expect(link).toHaveCount(0);
+  await page.evaluate(() => {
+    const v = document.querySelector('nosquare-viewer')!;
+    v.setAttribute('panels-href', '/drawing?type=panels&field=');
+    v.view = 'states=existing,planned';
+    v.view = 'states=existing,planned&sel=e-solar-1';
+  });
+  await expect(link).toHaveAttribute('href', '/drawing?type=panels&field=e-solar-1');
+});
+
 test('planned solar panels say what shade takes', async ({ page }) => {
   const answers: Record<string, object> = {
     found: { fields: [{ id: 'e-solar-1', lost: 0.12, good: 24, shaded: [{ row: 2, column: 1, lost: 0.26 }] }], note: '' },

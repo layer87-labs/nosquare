@@ -153,7 +153,7 @@ func (s *Server) sendDrawing(w http.ResponseWriter, r *http.Request, c *call) er
 		return err
 	}
 	q := r.URL.Query()
-	drawing := survey.DrawArgs{Type: q.Get("type"), Room: q.Get("room"), Storey: q.Get("storey"), Furniture: q.Get("furniture") == "on", Plot: q.Get("plot") == "on", Planned: q.Get("planned") == "on", Battens: q.Get("battens") == "on"}.Known()
+	drawing := survey.DrawArgs{Type: q.Get("type"), Room: q.Get("room"), Storey: q.Get("storey"), Furniture: q.Get("furniture") == "on", Plot: q.Get("plot") == "on", Planned: q.Get("planned") == "on", Battens: q.Get("battens") == "on", Field: q.Get("field")}.Known()
 	a, document, err := s.draw(r.Context(), c, b.ID, b.HeadID, drawing)
 	if drawing.Type == survey.WallsOfRoom {
 		switch fault.CodeOf(err) {
@@ -270,6 +270,9 @@ func (m *client) drawingLink(in drawingArgs) (a paperAnswer, err error) {
 	if in.Type == survey.PanelsOnRoof {
 		if in.Battens {
 			q.Set("battens", "on")
+		}
+		if in.Field != "" {
+			q.Set("field", in.Field)
 		}
 		remark += " It has only the rafters that somebody has recorded, with the source of every distance. It has no hooks, rails or loads: the maker of the mounting system and a professional work those out."
 	}

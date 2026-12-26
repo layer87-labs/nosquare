@@ -87,7 +87,7 @@ func Sides(g *geometry.Geometry, lang string) []Side {
 		for i, s := range sides {
 			out := s.out()
 			turn := math.Mod(math.Round((*g.Building.North-math.Atan2(out[1], out[0])*180/math.Pi)*10)/10+720+22.5, 360)
-			sides[i].Facing = i18n.T(lang, "faces "+compass[int(turn/45)])
+			sides[i].Facing = i18n.T(lang, "faces "+geometry.Compass[int(turn/45)])
 		}
 	}
 	return sides

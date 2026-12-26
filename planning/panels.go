@@ -675,8 +675,6 @@ type Slope struct {
 	Area        float64 `json:"area"` // m²
 }
 
-var compass = []string{"north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"}
-
 // Slopes are the planes of the roofs in words.
 func Slopes(b *building.Building, g *geometry.Geometry, lang string) []Slope {
 	result := []Slope{}
@@ -690,9 +688,8 @@ func Slopes(b *building.Building, g *geometry.Geometry, lang string) []Slope {
 			switch {
 			case x.Azimuth == nil || x.Pitch < 1:
 				name = i18n.T(lang, "flat roof")
-			case g.Building.North != nil:
-				turn := math.Mod(math.Round((*g.Building.North-*x.Azimuth)*10)/10+720+22.5, 360)
-				name = i18n.T(lang, "faces "+compass[int(turn/45)])
+			case g.Faces(&x) >= 0:
+				name = i18n.T(lang, "faces "+geometry.Compass[g.Faces(&x)])
 			}
 			names[name]++
 			result = append(result, Slope{r.ID, x.ID, len(result) + 1, name, x.Pitch, r.FallUnknown, x.Area})

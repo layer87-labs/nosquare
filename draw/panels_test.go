@@ -203,3 +203,21 @@ func TestBattensBelowPanelsAreDrawnWhenAskedFor(t *testing.T) {
 		t.Errorf("the sheet does not say what is missing: %s", text)
 	}
 }
+
+func TestOneFieldOfPanelsAlone(t *testing.T) {
+	_, r := houses.TwoWings(t).Derive()
+	m := modelOf(t, r.Geometry, "de", 0)
+	if n := len(sheets(t, m, Request{Types: []string{"panels"}, Planned: true})); n != 8 {
+		t.Errorf("%d sheets for 8 fields", n)
+	}
+	all := sheets(t, m, Request{Types: []string{"panels"}, Planned: true, Field: "e-solar-wing-west"})
+	if len(all) != 1 || all[0].Name != "panels-solar-wing-west" {
+		t.Fatalf("%d sheets for one field", len(all))
+	}
+	if text := onPaper(all[0]); !strings.Contains(text, "Modulplan") || !strings.Contains(text, "nach Westen") || !strings.Contains(text, "nicht eingegeben") {
+		t.Errorf("the sheet does not say which side it is, or that nobody has entered rafters: %s", text)
+	}
+	if _, err := m.Count(Request{Types: []string{"panels"}, Planned: true, Field: "e-none"}); fault.CodeOf(err) != fault.Ref {
+		t.Errorf("a field that is not there: %v", err)
+	}
+}

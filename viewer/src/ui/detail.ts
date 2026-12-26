@@ -55,6 +55,8 @@ export interface DetailContext {
   walls: string | null;
   /** Where the page with the layers of a roof is; the id of the roof is added. */
   roof: string | null;
+  /** Where the drawing of a field of solar panels is; its id is added. */
+  panels: string | null;
   /** Which battens are shown below solar panels. */
   battens: Lath[];
   actions: DetailActions;
@@ -587,6 +589,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     h('div', { class: 'actions' },
       e.kind === 'room' && h('button', { class: 'btn', onclick: () => actions.focus(c.room === e.id ? null : e.id) }, icon('target'), c.room === e.id ? t.unfocus : t.focus),
       e.kind === 'room' && c.walls && h('a', { class: 'btn', href: c.walls + encodeURIComponent(e.id), title: t.wallsHint }, icon('ruler'), t.walls),
+      e.kind === 'solar' && c.panels && e.data.state !== 'removed' && raftersUnder(model, e.data) && h('a', { class: 'btn', href: c.panels + encodeURIComponent(e.id), title: t.solar.planHint }, icon('ruler'), t.solar.plan),
       e.kind === 'roof' && c.roof && s.state !== 'removed' && h('a', { class: 'btn', href: c.roof + encodeURIComponent(e.id), title: t.roofLayersHint }, icon('layers'), t.roofLayers),
       e.kind !== 'room' && h('button', { class: 'btn', onclick: () => actions.zoom(e.id) }, icon('target'), t.zoomTo),
       e.kind !== 'room' && h('button', { class: 'btn', onclick: () => actions.hide(e.id) }, icon('hide'), t.hideThis),

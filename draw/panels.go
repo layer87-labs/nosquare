@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
@@ -25,6 +26,20 @@ const panelRow = 11.0
 
 // mostRows of rafters one above the other get dimensions; the list has all of them.
 const mostRows = 4
+
+// facing says which way the side of a roof faces, to tell the sheets of several fields apart; empty when nobody knows.
+func (m *Model) facing(on geometry.OnRoof) string {
+	for _, r := range m.g.Roofs {
+		for i := range r.Planes {
+			if r.ID == on.Roof && r.Planes[i].ID == on.Plane {
+				if n := m.g.Faces(&r.Planes[i]); n >= 0 {
+					return ", " + m.t.word["faces_"+strings.ReplaceAll(geometry.Compass[n], "-", "_")]
+				}
+			}
+		}
+	}
+	return ""
+}
 
 func (m *Model) panelsDrawing(f *geometry.SolarField, scale float64, battens bool) *drawing {
 	r, word := geometry.RaftersUnder(m.g, f.ID), m.t.word
@@ -169,7 +184,7 @@ func (m *Model) panelsDrawing(f *geometry.SolarField, scale float64, battens boo
 	}
 
 	name := cmp.Or(m.name(f.Named), m.typeName(f.Type))
-	d := &drawing{canvas: c, title: word["panels"], name: "panels-" + shortID(f.ID, "e-"), storeys: m.storeyIDs(), subtitle: name}
+	d := &drawing{canvas: c, title: word["panels"], name: "panels-" + shortID(f.ID, "e-"), storeys: m.storeyIDs(), subtitle: name + m.facing(f.OnRoof)}
 	count := m.t.fill("solar_count", "name", name, "count", strconv.Itoa(len(f.Panels)))
 	if f.State == building.Planned {
 		count += ", " + word["planned"]

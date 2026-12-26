@@ -356,6 +356,18 @@ func (g *Geometry) roofPlane(on OnRoof) (*Roof, *RoofPlane) {
 	return nil, nil
 }
 
+// Compass has the directions a side of a roof can face, an eighth of a circle each, from north on over the east.
+var Compass = []string{"north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"}
+
+// Faces is the direction out of Compass that a side of a roof faces, -1 when it is flat or nobody knows where north is.
+func (g *Geometry) Faces(x *RoofPlane) int {
+	if x.Azimuth == nil || x.Pitch < 1 || g.Building.North == nil {
+		return -1
+	}
+	turn := math.Mod(math.Round((*g.Building.North-*x.Azimuth)*10)/10+720+22.5, 360)
+	return int(turn / 45)
+}
+
 // carries tells whether a rafter lies close below the slope and with its pitch, along all of its part that is on it: those
 // of the other side, of a roof further down and of the main roof below a dormer do not.
 func (s *slope) carries(rafter Solid) bool {

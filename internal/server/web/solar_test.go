@@ -3,6 +3,7 @@ package web_test
 import (
 	"encoding/json"
 	"fmt"
+	"html"
 	"net/http"
 	"net/url"
 	"os"
@@ -147,6 +148,68 @@ func TestSolarPanelsInTheBrowserAndByAnAI(t *testing.T) {
 	if page, _ = read(); !strings.Contains(page, "25 panels") {
 		t.Error("the panels of the AI are not there")
 	}
+}
+
+// The drawing of one field is a button away, for everybody who may read, also where nobody has recorded rafters.
+func TestThePanelPlanAsPDF(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	button := regexp.MustCompile(`<a class="btn" href="(/buildings/[^"]*/drawings/pdf\?type=panels&amp;field=[^"]+)">Panel plan as PDF</a>`)
+	links := func(b *browser, house string) (all []string) {
+		for _, m := range button.FindAllStringSubmatch(b.get("/buildings/"+house+"/solar").Body, -1) {
+			all = append(all, html.UnescapeString(m[1]))
+		}
+		return all
+	}
+	pages := func(document []byte) int { return len(regexp.MustCompile(`/Type\s*/Page\b[^s]`).FindAll(document, -1)) }
+	lay := func(house, side string) {
+		head := regexp.MustCompile(`name="head" value="([^"]+)"`).FindStringSubmatch(ada.get("/buildings/" + house + "/solar").Body)[1]
+		if a := ada.post("/buildings/"+house+"/solar", "head", head, "do", "lay", "side", side, "width", "1000", "length", "1650", "edge", "250"); a.Status != http.StatusSeeOther {
+			t.Fatalf("%d %s", a.Status, a.Body)
+		}
+	}
+	house, _ := ada.create("detached-house")
+	lay(house, "e-roof north")
+	eve := i.join(ada, house, "viewer@example.org", "viewer")
+	found := links(eve, house)
+	if len(found) != 2 || !strings.HasSuffix(strings.Join(found, " "), "field=e-solar-1") {
+		t.Fatalf("no button for each of two fields: %v", found)
+	}
+	for _, link := range found {
+		if n := pages(eve.pdf(link)); n != 1 {
+			t.Errorf("%s has %d pages", link, n)
+		}
+	}
+	if n := pages(eve.pdf("/buildings/" + house + "/drawings/pdf?type=panels")); n != 2 {
+		t.Errorf("all fields on %d pages", n)
+	}
+	if view := eve.get("/buildings/" + house + "/view").Body; !strings.Contains(view, `panels-href="/buildings/`+house+`/drawings/pdf?type=panels&amp;field="`) {
+		t.Error("the 3D view does not know where the panel plan is")
+	}
+	if a := eve.get("/buildings/" + house + "/drawings/pdf?type=panels&field=e-none"); a.Status == http.StatusOK || a.Status >= 500 {
+		t.Errorf("a field that is not there: %d", a.Status)
+	}
+	// Threat: somebody else asks for the drawing.
+	if a := i.person("mallory@example.org").get(found[0]); a.Status != http.StatusNotFound {
+		t.Errorf("a stranger: %d", a.Status)
+	}
+	made := ada.connect(true, house).must("drawing_link", map[string]any{"building_id": house, "type": "panels", "field": "e-solar-1", "battens": true})
+	if link := made["link"].(string); !strings.Contains(link, "field=e-solar-1") || !strings.Contains(link, "battens=on") {
+		t.Errorf("drawing_link: %v", made)
+	}
+
+	bare := field(t, ada.api("POST", "/buildings?name=Row", archive(t, "terraced-house", nil), "Content-Type", "application/zip"), "building")
+	side := regexp.MustCompile(`<option value="(\S+ \S+)"`).FindStringSubmatch(ada.get("/buildings/" + bare + "/solar").Body)
+	if side == nil {
+		t.Fatal("no roof")
+	}
+	lay(bare, side[1])
+	page := ada.get("/buildings/" + bare + "/solar").Body
+	if found = links(ada, bare); len(found) != 1 || !strings.Contains(page, "Rafters: not entered") {
+		t.Fatalf("without rafters: %v %v", found, regexp.MustCompile(`[^>]*[Rr]afters[^<]*`).FindAllString(page, -1))
+	}
+	ada.pdf(found[0])
 }
 
 func TestMovePanelsAndChangeWhatStandsNextDoor(t *testing.T) {
