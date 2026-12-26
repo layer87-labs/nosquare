@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -137,11 +138,32 @@ func together(t *testing.T, p *Pool, account string, list ...Question) []outcome
 	var calls sync.WaitGroup
 	for i, q := range list {
 		calls.Go(func() { outcomes[i].result, outcomes[i].err = p.Ask(t.Context(), account, q) })
-		inQueue(t, p, i+1)
+		inLine(t, i+1)
 	}
 	release()
 	calls.Wait()
 	return outcomes
+}
+
+// inLine waits until so many calls wait for the turn of their account. A call counts as waiting a moment before that, and
+// the next one could overtake it. Only the runtime knows who stands in line at a channel; there the first is served first.
+func inLine(t *testing.T, n int) {
+	t.Helper()
+	got, buffer := 0, make([]byte, 4<<20)
+	for range 5000 {
+		got = 0
+		for one := range strings.SplitSeq(string(buffer[:runtime.Stack(buffer, true)]), "\n\n") {
+			lines := strings.SplitN(one, "\n", 3)
+			if len(lines) == 3 && strings.Contains(lines[0], " [select") && strings.Contains(lines[1], "survey.(*Pool).wait(") {
+				got++
+			}
+		}
+		if got == n {
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+	t.Fatalf("%d calls stand in line, want %d", got, n)
 }
 
 // started counts the processes of a pool: a script notes each one and hands over to a program.
@@ -385,7 +407,7 @@ func TestCancelledCallsAmongOthers(t *testing.T) {
 				t.Errorf("call %d: %v", i, err)
 			}
 		})
-		inQueue(t, p, i+1)
+		inLine(t, i+1)
 	}
 	release()
 	runs := func(n int) {
