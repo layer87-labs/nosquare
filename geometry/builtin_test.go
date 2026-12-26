@@ -117,7 +117,7 @@ func TestCountedStepsStayWhole(t *testing.T) {
 		for _, n := range c.counts {
 			rows = append(rows, houses.Row{"kind": "dimension", "target": "e-a", "param": "risers", "value": n, "sigma": 1})
 		}
-		g := furnish(t, `  - {id: "e-a", type: "core:step", object: "steps", placement: `+kitchenWall+`}
+		g := furnish(t, `  - {id: "e-a", type: "core:step", object: "steps", placement: `+kitchenWall+`}}
 `, append(rows, houses.Row{"kind": "position", "target": "e-a", "along": 1000, "height": 0, "depth": 0})...)
 		got := 0
 		for _, e := range g.Elements {
