@@ -423,12 +423,18 @@ func called(b *building.Building, id string) i18n.Names {
 
 // nameOf is what somebody has called an element, or its type in words.
 func nameOf(b *building.Building, id, lang string) string {
-	x := b.Element(id)
-	if x == nil {
+	named, kind, category := building.Named{}, "", ""
+	if x := b.Element(id); x != nil {
+		named, kind, category = x.Named, x.Type, "element"
+	} else if n := b.Node(id); n != nil {
+		named, kind, category = n.Named, n.Type, "node"
+	} else if s := b.Segment(id); s != nil {
+		named, kind, category = s.Named, s.Type, "segment"
+	} else {
 		return id
 	}
-	words := b.Registry.Describe(x.Type, "element").Names
-	return cmp.Or(x.Names[i18n.Language(lang)], value(x.Name), words[i18n.Language(lang)], words["en"], id)
+	words := b.Registry.Describe(kind, category).Names
+	return cmp.Or(named.Names[i18n.Language(lang)], value(named.Name), words[i18n.Language(lang)], words["en"], id)
 }
 
 // laid is a field with the plane it lies on.
@@ -750,7 +756,9 @@ func fields(b *building.Building, g *geometry.Geometry, lang string, slopes []Sl
 				f.Without = append(f.Without, [2]int{panel.Row, panel.Column})
 			}
 			for _, k := range derived.KeptFree {
-				f.KeptFree = append(f.KeptFree, nameOf(b, k.ID, lang))
+				if name := nameOf(b, k.ID, lang); !slices.Contains(f.KeptFree, name) {
+					f.KeptFree = append(f.KeptFree, name)
+				}
 			}
 			f.Fixed = p.Places != nil
 			for _, id := range derived.Collides {
