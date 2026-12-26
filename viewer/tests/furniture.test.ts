@@ -44,8 +44,8 @@ describe('furniture', () => {
       const [at] = g.site!.objects;
       g.site!.objects.push({ ...at, id: 'e-garden-table', direction: [1, 0], type: 'core:table', object: g.elements.find((x) => x.type === 'core:table')!.object, state: 'planned', determined: false });
     });
-    expect(dashed(model, (type) => type === 'core:table')).toEqual(new Set([false]));
-    expect(buildParts(model).some((p) => p.entity.id === 'e-garden-table' && p.edges?.length)).toBe(true);
+    const own = buildParts(model).filter((p) => p.entity.id === 'e-garden-table' && p.edges?.length);
+    expect(new Set(own.map((p) => p.dashed))).toEqual(new Set([false]));
   });
 
   it('that was removed stays dashed', () => {
@@ -60,7 +60,8 @@ describe('furniture', () => {
       g.types['core:object'] = { ...g.types['core:bed'] };
       g.types['core:planter'] = { ...g.types['core:bed'], group: 'outdoor' };
     });
-    const of = (id: string) => new Set(buildParts(model).filter((p) => p.entity.id === id).map((p) => p.dashed));
+    const parts = buildParts(model);
+    const of = (id: string) => new Set(parts.filter((p) => p.entity.id === id).map((p) => p.dashed));
     expect(of('e-own')).toEqual(new Set([false]));
     expect(of('e-beside')).toEqual(new Set([true]));
   });
