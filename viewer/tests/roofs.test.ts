@@ -1,0 +1,163 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it, vi } from 'vitest';
+import { type Geometry, type P3, parseGeometry, type Roof } from '../src/contract.ts';
+import { cross, dot, sub } from '../src/geometry/mesh.ts';
+import { Model } from '../src/model.ts';
+import { coveringColor, edgeLook, lookFacts, patternOf } from '../src/rooflook.ts';
+import type { Part } from '../src/scene/batch.ts';
+import { buildParts } from '../src/scene/parts.ts';
+import { Eaves, PATTERNS } from '../src/scene/roofs.ts';
+import { makeStyler, shown } from '../src/scene/styles.ts';
+import { initialState, type ViewState } from '../src/state.ts';
+
+/** The detached house: a gable roof with clay tiles, 300 mm over the gable walls and 500 mm over the others. */
+function house(change: (roof: Roof, geo: Geometry) => void = () => {}): Model {
+  const geo = JSON.parse(readFileSync(new URL('../../examples/detached-house/derived/geometry.json', import.meta.url), 'utf8')) as Geometry;
+  change(geo.roofs[0], geo);
+  return new Model(parseGeometry(geo));
+}
+type Drawn = Part & { mesh: { position: number[]; look?: number[] }; dashed?: boolean };
+const partsOf = (model: Model) => (buildParts(model) as unknown as Drawn[]).filter((p) => p.entity.kind === 'roof').map((p) => ({ ...p, state: p.state ?? p.entity.status.state, solids: p.solids ?? [] }));
+function drawn(model: Model, patch: Partial<ViewState> = {}, theme: 'light' | 'dark' = 'light') {
+  const style = makeStyler({ state: { ...initialState(), ...patch }, model, theme, level: null, traced: new Set(), hover: null, cutaway: new Set(), hidden: new Set(), lit: new Set(), overrides: new Map() });
+  return partsOf(model).map((p) => ({ ...p, style: style(p) })).filter((p) => p.style.visible);
+}
+const colors = (parts: Drawn[]) => [...new Set(parts.map((p) => p.color))].sort();
+const kinds = (parts: Drawn[]) => [...new Set(parts.flatMap((p) => p.mesh.look?.filter((_, i) => i % 3 === 2) ?? []))].filter((k) => k > 0).sort();
+const points = (p: Drawn) => Array.from({ length: p.mesh.position.length / 3 }, (_, i) => p.mesh.position.slice(i * 3, i * 3 + 3) as P3);
+
+describe('a roof of which nobody has said more than its tiles', () => {
+  const parts = drawn(house());
+  it('has tiles, wood in front and below, and the plaster of the rooms inside', () => {
+    expect(colors(parts)).toEqual(['ceiling', 'roof', 'trim_wood']);
+    expect(kinds(parts)).toEqual([PATTERNS.tiles, PATTERNS.boards]);
+  });
+  it('stays where it was measured: only tiles stand out, by 2 cm at the sides and less than a hand above', () => {
+    const all = partsOf(house());
+    const [plain, dressed] = [all.filter((p) => !p.look), all.filter((p) => p.look === 'on')].map((x) => x.flatMap(points));
+    for (const k of [0, 1, 2]) {
+      const [low, high] = [Math.min(...plain.map((p) => p[k])), Math.max(...plain.map((p) => p[k]))];
+      expect(Math.min(...dressed.map((p) => p[k]))).toBeGreaterThan(low - 20);
+      expect(Math.max(...dressed.map((p) => p[k]))).toBeLessThan(high + (k === 2 ? 90 : 20));
+    }
+  });
+  it('has boards below only where the roof hangs over', () => {
+    const boards = parts.filter((x) => x.color === 'trim_wood' && x.mesh.look).flatMap(points);
+    expect(boards.length).toBeGreaterThan(0);
+    expect(boards.filter(([x, y]) => x > 1 && x < 10719 && y > 1 && y < 8719)).toEqual([]);
+  });
+});
+
+describe('where one does not look at the roof as it is', () => {
+  for (const [name, patch] of [['x-ray', { mode: 'xray' }], ['colours that tell the source', { color: 'provenance' }]] as [string, Partial<ViewState>][]) {
+    it(`${name}: no trim and no edge rows`, () => {
+      const parts = drawn(house((r) => (r.trim = { front: 'none', below: 'open' })), patch);
+      expect(parts.length).toBeGreaterThan(0);
+      expect(parts.filter((p) => p.look === 'on')).toEqual([]);
+      expect(parts.some((p) => p.look === 'off')).toBe(true);
+    });
+  }
+  it('the structure alone: no roof over it', () => expect(drawn(house(), { structure: 'only' })).toEqual([]));
+  it('the fascia has the colour of the roof there', () => {
+    const color = (mode: ViewState['mode']) => {
+      const all = drawn(house(), { mode });
+      return [all.find((p) => p.color === 'trim_wood' && p.bare === 'roof')!, all.find((p) => p.color === 'roof')!].map((p) => p.style.color);
+    };
+    const [xray, solid] = [color('xray'), color('solid')];
+    expect(xray[0]).toEqual(xray[1]);
+    expect(solid[0]).not.toEqual(solid[1]);
+  });
+});
+
+it('open eaves show rafters and the boards on them', () => {
+  const parts = drawn(house((r) => (r.trim = { front: 'none', below: 'open' })));
+  expect(parts.some((p) => p.look === 'off')).toBe(false);
+  const wood = parts.filter((p) => p.look === 'on' && p.color === 'trim_wood');
+  expect(wood.some((p) => p.mesh.look)).toBe(true); // the boards
+  expect(wood.length).toBe(1); // the rafters of this house are recorded, so none are invented
+  const bare = drawn(house((r, geo) => {
+    r.trim = { front: 'none', below: 'open' };
+    geo.elements = geo.elements.filter((e) => !/rafter/.test(e.type));
+  }));
+  expect(bare.filter((p) => p.look === 'on' && p.color === 'trim_wood').length).toBe(1 + 2); // the boards, and the rafters of each side
+  expect(colors(parts)).toContain('facade'); // the wall goes on between the rafters
+});
+
+it('one edge can differ', () => {
+  const parts = drawn(house((r) => {
+    r.trim = { front: 'wood' };
+    r.planes[0].trims = [{ side: 0, front: 'metal' }];
+  }));
+  expect(colors(parts)).toEqual(['ceiling', 'roof', 'trim_metal', 'trim_wood']);
+});
+
+it('ridge, eaves and verge are told apart', () => {
+  const model = house();
+  const [roof] = model.geo.roofs;
+  const eaves = new Eaves(model);
+  const side = eaves.side(roof, roof.planes[0])!;
+  expect([0, 1, 2, 3].map((k) => eaves.runs(side, k).map((r) => r.at).join())).toEqual(['free', 'free', 'joint', 'free']);
+});
+
+it('no tile at the edge shows its back from above', () => {
+  const model = house();
+  const [plane] = model.geo.roofs[0].planes;
+  const n = cross(sub(plane.ring[1], plane.ring[0]), sub(plane.ring[3], plane.ring[0]));
+  const rows = partsOf(model).filter((p) => p.look === 'on' && p.color === 'roof').flatMap((p) => {
+    const at = points(p);
+    return Array.from({ length: at.length / 3 }, (_, i) => at.slice(i * 3, i * 3 + 3));
+  });
+  expect(rows.length).toBeGreaterThan(100);
+  const high = (p: P3) => dot(sub(p, plane.ring[0]), n) / Math.hypot(...n);
+  const south = rows.filter((t) => t.every((p) => p[1] < 4000 && high(p) > 3));
+  expect(south.length).toBeGreaterThan(50);
+  expect(south.filter((t) => dot(cross(sub(t[1], t[0]), sub(t[2], t[0])), n) < -1e3)).toEqual([]);
+});
+
+it('a roof whose look fails is drawn without it', () => {
+  const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const broken = vi.spyOn(Eaves.prototype, 'runs').mockImplementation(() => {
+    throw new Error('broken');
+  });
+  const parts = drawn(house());
+  broken.mockRestore();
+  expect(colors(parts)).toEqual(['ceiling', 'roof']);
+  expect(quiet).toHaveBeenCalled();
+  quiet.mockRestore();
+});
+
+it('a flat roof is plain, and a planned roof is not faint', () => {
+  const flat = drawn(house((r) => r.planes.forEach((p) => {
+    p.material = null;
+    p.pitch_deg = 3;
+  })));
+  expect(kinds(flat)).toEqual([]);
+  expect(colors(flat)).toContain('trim_metal');
+  for (const p of drawn(house((r) => (r.state = 'planned')), { states: ['existing', 'planned'] })) {
+    expect(p.style.alpha).toBe(1);
+    expect(p.dashed).toBeFalsy();
+  }
+});
+
+it('colours: named ones, own ones and those of the material', () => {
+  const model = house();
+  const [roof] = model.geo.roofs;
+  const p = roof.planes[0];
+  expect(coveringColor(model, roof, p)).toBe('roof');
+  expect(coveringColor(model, { ...roof, covering_color: 'anthracite' }, p)).toBe('roof_anthracite');
+  expect(coveringColor(model, { ...roof, covering_color: '#336699' }, p)).toBe('~#336699');
+  const [light, dark] = [shown('~#336699', 'light'), shown('~#336699', 'dark')];
+  light.forEach((v, i) => expect(dark[i]).toBeLessThan(v));
+  expect(['slate', 'standing seam zinc', 'concrete roof tiles', 'bitumen sheet', 'gravel', null].map((m) => patternOf(model, m, 30))).toEqual(['slate', 'seam', 'tiles', 'sheet', 'gravel', 'tiles']);
+});
+
+it('what was entered, and what is drawn without it', () => {
+  const [roof] = house().geo.roofs;
+  const p = roof.planes[0];
+  expect(edgeLook(roof, p, 0)).toMatchObject({ front: 'wood', below: 'slope' });
+  const trim = { front: 'wood', below: 'level', color: 'white' } as const;
+  const said: Roof = { ...roof, trim, planes: [{ ...p, trims: [{ side: 0, ...trim, instead: 'opening' }] }] };
+  expect(edgeLook(said, said.planes[0], 0)).toMatchObject({ below: 'slope', frontColor: 'roof_white' });
+  expect(lookFacts(said)).toMatchObject({ differ: 0, instead: ['opening'], covering: ['clay tiles'] });
+  expect(lookFacts(roof)).toMatchObject({ trim: null, color: null });
+});

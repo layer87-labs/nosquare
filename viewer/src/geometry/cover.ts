@@ -68,7 +68,7 @@ export function part(facets: P3[][], covers: Cover[]): { free: P3[][]; under: { 
         let inside = piece;
         for (let i = 0; i < 3 && inside.length > 2; i++) {
           const [left, right] = cut(inside, over[i], over[(i + 1) % 3]);
-          if (area(right) > 0) outside.push(right);
+          if (area(right) > 0.01) outside.push(right);
           inside = left;
         }
         if (inside.length < 3 || area(inside) < LEAST) return [piece];

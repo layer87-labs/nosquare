@@ -1,0 +1,54 @@
+object:
+  name: "Terrace roof"
+  names: {de: "Terrassendach"}
+  type: "core:terrace_roof"
+  note: "Its back at the house, posts at the front; height is the upper edge at the house, drop how much lower it is above the posts"
+params:
+  - {name: "width", default: 4000, min: 1000, max: 15000}
+  - {name: "depth", default: 3000, min: 800, max: 8000}
+  - {name: "height", default: 2700, min: 1800, max: 8000}
+  - {name: "drop", default: 300, min: 0, max: 1200}
+  - {name: "posts", default: 2, min: 2, max: 12, whole: true}
+  - {name: "rafters", default: 6, min: 2, max: 40, whole: true}
+  - {name: "timber", default: 100, min: 40, max: 200}
+  - {name: "gutter", default: 0, min: 0, max: 1, whole: true}
+colors: {cover: "glass", frame: "light_wood", gutter: "metal"}
+parts:
+  - name: "cover"
+    shape: "prism"
+    along: "x"
+    outline:
+      - [0, "height - 20"]
+      - ["depth - 100 * gutter", "height - drop - 20"]
+      - ["depth - 100 * gutter", "height - drop"]
+      - [0, "height"]
+    length: "width"
+    color: "cover"
+  - name: "rafter"
+    shape: "prism"
+    along: "x"
+    outline:
+      - [0, "height - 20 - timber"]
+      - ["depth - 100 * gutter", "height - drop - 20 - timber"]
+      - ["depth - 100 * gutter", "height - drop - 20"]
+      - [0, "height - 20"]
+    length: "timber / 2"
+    color: "frame"
+    repeat: [{count: "rafters", step: ["(width - timber / 2) / (rafters - 1)", 0, 0]}]
+  - name: "beam"
+    shape: "box"
+    at: [0, "depth - 100 * gutter - timber", "height - drop - 20 - 2 * timber"]
+    size: ["width", "timber", "timber"]
+    color: "frame"
+  - name: "post"
+    shape: "box"
+    at: [0, "depth - 100 * gutter - timber", 0]
+    size: ["timber", "timber", "height - drop - 20 - 2 * timber"]
+    color: "frame"
+    repeat: [{count: "posts", step: ["(width - timber) / (posts - 1)", 0, 0]}]
+  - name: "gutter"
+    shape: "box"
+    at: [0, "depth - 100", "height - drop - 120"]
+    size: ["width", 100, 80]
+    color: "gutter"
+    repeat: [{count: "gutter", step: [0, 0, 0]}]

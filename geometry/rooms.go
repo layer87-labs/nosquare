@@ -70,7 +70,7 @@ func (w *work) surface(room *building.Room, part string, cuts []plane.Shape) *Su
 			limit, result.Provenance = pointer(r1(top)), observation.Weakest(result.Provenance, class)
 		}
 		var roofs []Provenance
-		result.Facets, roofs = w.roofFacets(w.b.Owner(room.ID), w.rings[room.ID], limit, cuts)
+		result.Facets, roofs = w.roofFacets(w.b.Owner(room.ID), room.State, w.rings[room.ID], limit, cuts)
 		result.Provenance = observation.Weakest(append(roofs, result.Provenance)...) // on the slope it is as good as the roof
 		result.Determined = len(result.Facets) > 0
 	default:
@@ -121,8 +121,8 @@ func direction(x, y float64) float64 {
 }
 
 // roofFacets is a ceiling that follows the underside of the roof up to a height, with the classes of the roofs it follows.
-func (w *work) roofFacets(storey string, ring plane.Ring, limit *float64, cuts []plane.Shape) (facets [][]Point3, roofs []Provenance) {
-	for _, piece := range w.belowRoof(storey, w.Sound(ring), limit) {
+func (w *work) roofFacets(storey string, state building.State, ring plane.Ring, limit *float64, cuts []plane.Shape) (facets [][]Point3, roofs []Provenance) {
+	for _, piece := range w.belowRoof(storey, state, w.Sound(ring), limit, false) {
 		shape := piece.shape
 		for _, c := range cuts {
 			shape = w.Difference(shape, c)
@@ -161,7 +161,7 @@ func (w *work) flatPart(room *building.Room) (top float64, class Provenance) {
 				continue
 			}
 			h := from + o.Value.Number()
-			if under := w.underside(w.xy[p]); o.Provenance() == observation.Assumed || under == nil || math.Abs(*under-h) > max(near, 3*o.Sigma) {
+			if under := w.underside(w.xy[p], room.State); o.Provenance() == observation.Assumed || under == nil || math.Abs(*under-h) > max(near, 3*o.Sigma) {
 				flat[o.Provenance()] = append(flat[o.Provenance()], h)
 			} else if slope == nil || h > *slope {
 				slope, on = &h, o.Provenance()
@@ -207,10 +207,13 @@ func (w *work) floorAt(room *building.Room, p string) (float64, bool) {
 	return z, ok
 }
 
-// underside is the height of the lowest roof over a place.
-func (w *work) underside(at Point2) *float64 {
+// underside is the height of the lowest roof over a place, of those that count for a room of this state.
+func (w *work) underside(at Point2, state building.State) *float64 {
 	var low *float64
 	for _, u := range w.undersides {
+		if !counts(state, u.state) {
+			continue
+		}
 		if z := u.plane.Z(at); u.shape.Distance(at) < 1 && (low == nil || z < *low) {
 			low = &z
 		}

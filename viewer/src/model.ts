@@ -72,6 +72,13 @@ export function inRing(ring: ArrayLike<number>[], x: number, y: number): boolean
   return hit;
 }
 
+interface Grouped {
+  object?: string;
+  fixed?: boolean;
+}
+
+const builtInType = (type: string, group: string): boolean => group === 'stair' || group === 'fixed' || type === 'core:terrace_roof';
+
 export class Model {
   readonly entities = new Map<string, Entity>();
   readonly order = new Map<string, number>();
@@ -172,7 +179,20 @@ export class Model {
 
   /** Group an element is switched with; up to version 1.1 there is only one. */
   groupOf(e: Entity): string {
-    return this.geo.types[e.type]?.group ?? 'other';
+    return this.groupOfData(e.data as Grouped, e.type);
+  }
+
+  /** What somebody said, built in or to be carried away, counts more than the type. As Group in geometry/builtin.go. */
+  private groupOfData(d: Grouped, type: string): string {
+    const group = this.geo.types[type]?.group ?? 'other';
+    if (!d.object || d.fixed === undefined) return group;
+    if (!d.fixed) return 'furniture';
+    return builtInType(type, group) ? group : 'fixed';
+  }
+
+  /** An object made from a template that is part of the house. As BuiltIn in geometry/builtin.go. */
+  isBuiltIn(e: BuildingElement): boolean {
+    return !!e.object && (e.fixed ?? builtInType(e.type, this.geo.types[e.type]?.group ?? ''));
   }
 
   /** Furniture need not be measured: the size somebody told is enough, so it never looks unfinished, also not when it is planned. */
@@ -182,7 +202,7 @@ export class Model {
 
   /** Groups of the elements in this building, structure first. */
   get groups(): string[] {
-    const found = new Set(this.geo.elements.map((x) => this.geo.types[x.type]?.group ?? 'other'));
+    const found = new Set(this.geo.elements.map((x) => this.groupOfData(x, x.type)));
     return [...found].filter((g) => g !== 'void').sort((a, b) => Number(b === 'structure') - Number(a === 'structure') || a.localeCompare(b));
   }
 
@@ -553,6 +573,11 @@ export class Model {
     return names?.[lang] ?? names?.en ?? dict[lang].types[type] ?? type.replace(/^.*:/, '').replaceAll('_', ' ');
   }
 
+  /** The type of one object: several steps are no single step. */
+  typeOf(e: Entity, lang: Lang): string {
+    return (e.kind === 'element' || e.kind === 'object') && e.data.steps ? dict[lang].steps : this.typeName(e.type, lang);
+  }
+
   materialName(material: string, lang: Lang): string {
     const names = this.geo.materials[material]?.names;
     return names?.[lang] ?? names?.en ?? material;
@@ -576,7 +601,7 @@ export class Model {
   label(id: string, lang: Lang): string {
     const e = this.entities.get(id);
     if (!e) return id;
-    const type = this.typeName(e.type, lang);
+    const type = this.typeOf(e, lang);
     const own = 'name' in e.data ? this.name(e.data, lang) || null : null;
     switch (e.kind) {
       case 'room':

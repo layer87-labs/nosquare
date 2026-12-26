@@ -84,8 +84,11 @@ type work struct {
 	outlines   map[string][]plane.Ring // of storeys, main ring first
 	voids      map[string]float64      // room -> ceiling to the far side of its void
 	leaning    map[string][]leaningFace
-	undersides []underside       // of roofs
-	opens      map[twoRoofs]bool // pairs of them one of which a storey goes through
+	undersides []underside // of roofs
+	roofPlans  map[string]plane.Shape
+	nextBelow  map[roofOver]float64 // floor of the storey above one below the same roof
+	reachesIn  map[roofOver]bool    // roofs that end in the walls of a storey
+	through    map[through]bool
 	placed     map[string]*position
 	on         map[string][]string // points that give a node its place
 	spans      map[string][]hole   // wall -> openings of a storey below that reach into it
@@ -564,7 +567,7 @@ func (w *work) summary() {
 	g.Format, g.Version = nosquare.GeometryFormat, nosquare.GeometryVersion
 	switch { // without anything new in it the file stays as it was
 	case g.looks():
-	case g.eaves(), slices.ContainsFunc(g.Roofs, func(r *Roof) bool { return r.CheeksPlanned != nil }):
+	case g.eaves(), g.hasBuiltIn(), g.hasDoorGlass(), slices.ContainsFunc(g.Roofs, func(r *Roof) bool { return r.CheeksPlanned != nil }):
 		g.Version = "1.10"
 	case g.joists(), g.Site != nil && g.Site.Terrain.Outline != nil:
 		g.Version = "1.9"

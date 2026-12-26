@@ -8,6 +8,7 @@ types:
   - {type: "elec:switch", category: "node", names: {en: "Switch", de: "Schalter"}, ifc: "IfcSwitchingDevice", size: [80, 20, 80]}
   - {type: "elec:luminaire", category: "node", names: {en: "Luminaire", de: "Leuchte"}, ifc: "IfcLightFixture", size: [300, 300, 60], mount: "ceiling"}
   - {type: "elec:spotlight", category: "node", names: {en: "Recessed spotlight", de: "Einbaustrahler"}, ifc: "IfcLightFixture", size: [90, 90, 40], mount: "ceiling"}
+  - {type: "elec:detector", category: "node", names: {en: "Detector", de: "Melder"}, ifc: "IfcSensor", size: [110, 110, 55], mount: "ceiling"}
   - {type: "elec:blank_box", category: "node", names: {en: "Blank box", de: "Blinddose"}, ifc: "IfcJunctionBox", size: [80, 20, 80]}
   - {type: "elec:junction_box", category: "node", names: {en: "Junction box", de: "Abzweigdose"}, ifc: "IfcJunctionBox", size: [100, 50, 100]}
   - {type: "elec:floor_box", category: "node", names: {en: "Floor box", de: "Bodentank"}, ifc: "IfcOutlet", size: [250, 250, 60], mount: "floor"}

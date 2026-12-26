@@ -623,10 +623,17 @@ func (c *counter) openings() {
 		if way != "" {
 			details = append(details, way)
 		}
-		keys := []string{"core.glazing", "core.frame", "core.u_value", "core.shutter", "core.shutter_box", "core.shutter_drive", "core.material", "core.fire_rating", "core.lock", "core.color", "core.manufacturer", "core.year"}
+		keys := []string{geometry.DoorGlassKey, "core.glazing", "core.frame", "core.u_value", "core.shutter", "core.shutter_box", "core.shutter_drive", "core.material", "core.fire_rating", "core.lock", "core.color", "core.manufacturer", "core.year"}
 		if group == Windows {
 			c.expect(o.Type, property.Label(c.b.Registry, "core.glazing", c.lang), 1, o.Props["core.glazing"] == nil)
 			c.expect(o.Type, property.Label(c.b.Registry, "core.frame", c.lang), 1, o.Props["core.frame"] == nil)
+		}
+		if o.Type == "core:door" {
+			glazing, _ := o.Props["core.glazing"].(string)
+			said := o.Props[geometry.DoorGlassKey]
+			if o.Glass != nil || said == nil && glazing != "" && glazing != "none" {
+				c.expect(o.Type, i18n.T(c.lang, "size of the glass"), 1, o.Glass == nil || o.Glass.Panes == nil)
+			}
 		}
 		details = append(details, c.details(o.Props, keys...)...)
 		if o.State != "" && o.State != building.Existing {
@@ -770,7 +777,7 @@ func left(o *geometry.Opening, at int) bool {
 	return rightwards == (at == 0)
 }
 
-var kindKeys = map[string]string{"elec:switch": "core.switch_kind", "elec:socket": "core.socket_kind", "net:outlet": "core.outlet_kind"}
+var kindKeys = map[string]string{"elec:switch": "core.switch_kind", "elec:socket": "core.socket_kind", "net:outlet": "core.outlet_kind", "elec:detector": "elec.detects"}
 
 // thing is an insert or device, placed or only counted.
 type thing struct {
@@ -800,7 +807,7 @@ func (c *counter) thing(t thing) {
 		keys = append(keys, key)
 		c.expect(t.kind, property.Label(c.b.Registry, key, c.lang), t.n, t.props[key] == nil)
 	}
-	details := c.details(t.props, append(keys, "core.color", "core.manufacturer", "core.year")...)
+	details := c.details(t.props, append(keys, "plumb.bowls", "plumb.taps", "core.color", "core.manufacturer", "core.year")...)
 	unrecorded := len(keys) > 0 && t.props[keys[0]] == nil
 	if unrecorded {
 		details = append([]string{i18n.T(c.lang, "kind not recorded")}, details...)
