@@ -502,3 +502,103 @@ func TestRadioDataIsStoredWithItsSource(t *testing.T) {
 		}
 	}
 }
+
+// A wall is named by its two corners, whatever door or window lies between them, and from either end.
+func TestWallWithAWindow(t *testing.T) {
+	t.Parallel()
+	files := house(t)
+	b, _ := derive(t, files)
+	if n := len(b.Room("r-utility").Boundary); n != 6 {
+		t.Fatalf("the utility room has %d points, so there is no window in its wall", n)
+	}
+	at := func(along float64, wall ...string) geometry.Point3 {
+		out, done := apply(t, files, planning.Request{Device: &planning.Device{Type: "elec:socket",
+			Place: planning.Place{Room: "r-utility", Wall: wall, Along: ptr(along), Height: ptr(300)}}})
+		_, g := derive(t, out)
+		return nodeOf(t, g, done.Created).Position
+	}
+	near := at(300, "p-utility-2", "p-utility-3")
+	if whole, part := near, at(300, "p-utility-2", "p-utility-east-j1"); whole != part {
+		t.Errorf("%v and %v", whole, part)
+	}
+	_, g := derive(t, files)
+	var length float64
+	{
+		ends := map[string]geometry.Point2{}
+		for _, p := range g.Geometry.Points {
+			if p.X != nil && p.Y != nil {
+				ends[p.ID] = geometry.Point2{*p.X, *p.Y}
+			}
+		}
+		a, c := ends["p-utility-2"], ends["p-utility-3"]
+		length = math.Hypot(a[0]-c[0], a[1]-c[1])
+	}
+	far := at(length-300, "p-utility-3", "p-utility-2")
+	if math.Hypot(near[0]-far[0], near[1]-far[1]) > 1 {
+		t.Errorf("from the other end: %v, not %v", far, near)
+	}
+	noPlace(t, files, planning.Place{Room: "r-utility", Wall: []string{"p-utility-1", "p-utility-3"}, Along: ptr(300), Height: ptr(300)},
+		"no wall of the room", "p-utility-2 – p-utility-3")
+	noPlace(t, files, planning.Place{Room: "r-utilty", Wall: []string{"p-utility-1", "p-utility-2"}, Along: ptr(300), Height: ptr(300)}, "r-utility")
+	noPlace(t, files, planning.Place{Storey: "s-first", X: ptr(0), Y: ptr(0), Height: ptr(300)}, "s-ground, s-upper")
+}
+
+func nodeOf(t *testing.T, g *geometry.Result, ids []string) *geometry.Node {
+	t.Helper()
+	for _, s := range g.Geometry.Systems {
+		for _, n := range s.Nodes {
+			if slices.Contains(ids, n.ID) {
+				return n
+			}
+		}
+	}
+	t.Fatalf("no device of %v", ids)
+	return nil
+}
+
+func noPlace(t *testing.T, files map[string][]byte, place planning.Place, wants ...string) {
+	t.Helper()
+	b, g := derive(t, files)
+	_, _, err := planning.Apply(b, g.Geometry, files, planning.Request{Device: &planning.Device{Type: "elec:socket", Place: place}}, "2026-12-24")
+	for _, want := range wants {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%+v: %v, without %q", place, err, want)
+		}
+	}
+}
+
+// The height of a device outside was dropped without a word, and it stood on the ground.
+func TestHeightOutside(t *testing.T) {
+	t.Parallel()
+	files := house(t)
+	_, g := derive(t, files)
+	i := slices.IndexFunc(g.Geometry.Points, func(p *geometry.Point) bool { return p.ID == "p-apple" })
+	x, y := g.Geometry.Points[i].X, g.Geometry.Points[i].Y
+	stand := func(height *float64) (map[string][]byte, planning.Done, *geometry.Node) {
+		out, done := apply(t, files, planning.Request{Device: &planning.Device{Type: "hvac:heat_pump", Place: planning.Place{X: x, Y: y, Height: height}}})
+		_, g := derive(t, out)
+		return out, done, nodeOf(t, g, done.Created)
+	}
+	_, _, low := stand(nil)
+	out, done, high := stand(ptr(2500))
+	if got := high.Position[2] - low.Position[2]; got != 2500 {
+		t.Errorf("%g mm above the ground", got)
+	}
+	device := high.ID
+	built, _ := apply(t, out, planning.Request{Built: done.Created, Measured: []planning.Measure{{Point: device, Height: ptr(2300)}}})
+	_, r := derive(t, built)
+	if got := nodeOf(t, r, []string{device}).Position[2] - low.Position[2]; got != 2300 {
+		t.Errorf("built %g mm above the ground", got)
+	}
+	noPlace(t, files, planning.Place{X: x, Y: y, Height: ptr(-500)}, "give depth")
+	noPlace(t, files, planning.Place{X: x, Y: y, Depth: ptr(-2500)}, "give height")
+	noPlace(t, files, planning.Place{X: x, Y: y, Height: ptr(500), Depth: ptr(500)}, "not both")
+	noPlace(t, files, planning.Place{Room: "r-utility", Wall: []string{"p-utility-1", "p-utility-2"}, Along: ptr(300), Height: ptr(300), Depth: ptr(10)}, "below the ground")
+	b, g := derive(t, files)
+	_, _, err := planning.Apply(b, g.Geometry, files, planning.Request{Line: &planning.Line{Type: "elec:cable",
+		From: planning.End{Place: planning.Place{X: x, Y: y}}, Via: []planning.Place{{X: ptr(*x + 1000), Y: y, Height: ptr(500)}},
+		To: planning.End{Place: planning.Place{X: ptr(*x + 2000), Y: y}}}}, "2026-12-24")
+	if err == nil || !strings.Contains(err.Error(), "point 1") {
+		t.Errorf("a line above the ground: %v", err)
+	}
+}

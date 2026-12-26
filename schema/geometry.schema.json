@@ -1593,6 +1593,23 @@
                 "$ref": "#/$defs/quantity",
                 "description": "perpendicular to the plane"
               },
+              "eaves": {
+                "type": "array",
+                "minItems": 1,
+                "description": "since 1.10: the edges where the water runs off, and how they are cut there; absent for a flat roof, for a glass one and for a plane without a thickness. The covering ends at ring with every cut, the underside further in",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["side", "cut", "assumed", "depth"],
+                  "properties": {
+                    "side": {"type": "integer", "minimum": 0, "description": "from this corner of ring, counted from 0, to the next one"},
+                    "cut": {"enum": ["square", "plumb", "level"]},
+                    "assumed": {"type": "boolean", "description": "nobody has said it: square, or plumb where another roof, a wall or the building next door stands against it"},
+                    "depth": {"type": "number", "minimum": 0, "description": "mm by which the underside ends further in than the covering, at right angles to the edge and seen from above"},
+                    "stops": {"type": "boolean", "description": "the cut goes less far than it should, everywhere or at one of its ends: a wall stands there, the plane is too small or the eaves beside it is cut in another way"}
+                  }
+                }
+              },
               "pitch_deg": {
                 "type": "number"
               },

@@ -446,8 +446,14 @@ func moved(s shape, by p2) shape {
 func (v *section) beyond() {
 	const joint = 20 // mm
 	faces, _ := v.surfaces(1, true)
-	s := v.m.newScene(faces, v.body, joint)
-	lines := map[string][]line{}
+	var gutters []shape // where they are cut, not their far ends
+	for _, g := range v.m.drainage() {
+		if g.Type == geometry.GutterType {
+			gutters = append(gutters, v.cut(g.Body()...)...)
+		}
+	}
+	s := v.m.newScene(faces, v.m.kit.Union(append(slices.Clone(gutters), v.body)...), joint)
+	lines, runs := map[string][]line{}, v.runs()
 	for _, x := range s.edges() {
 		pen := "thin"
 		switch s.faces[x.face].tag {
@@ -456,7 +462,17 @@ func (v *section) beyond() {
 		case "stair":
 			pen = "visible"
 		}
-		lines[pen] = append(lines[pen], x.line)
+		parts := []line{x.line}
+		if tag := s.faces[x.face].tag; tag == "roof" || tag == "roof window" || tag == "gutter" {
+			parts = besideRuns(x.line, s.faces[x.face].plane, runs)
+		}
+		lines[pen] = append(lines[pen], parts...)
+	}
+	for _, profile := range gutters {
+		for _, l := range plane.Outlines(v.m.kit.Difference(profile, v.body).Areas()) {
+			_, free := l.Split(v.body.Areas())
+			lines["thin"] = append(lines["thin"], free...)
+		}
 	}
 	for _, pen := range sortedKeys(lines) {
 		found := dedupe(lines[pen])

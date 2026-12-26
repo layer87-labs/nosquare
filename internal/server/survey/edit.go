@@ -223,7 +223,7 @@ func (j *job) edit(ctx context.Context, now *state) (*Result, error) {
 		if err := foreign(args.Observations); err != nil {
 			return nil, err
 		}
-		b, err := building.Load(ctx, storage.NewMemory(files), j.Limits.building())
+		b, err := building.Load(ctx, storage.NewMemory(files), j.limits())
 		if err != nil {
 			return nil, err
 		}
@@ -308,7 +308,35 @@ func (e *editor) find(kind, id string) (path string, list *canon.Node, index int
 			return path, list, i, nil
 		}
 	}
-	return "", nil, 0, fault.New(fault.Ref, kind, "there is no %s %q", kind, id)
+	return "", nil, 0, noSuch(kind, kind, id, e.ids(paths, k.list))
+}
+
+// noSuch refuses an id and names those there are.
+func noSuch(place, kind, id string, there []string) error {
+	if len(there) == 0 {
+		return fault.New(fault.Ref, place, "there is no %s %q", kind, id)
+	}
+	return fault.New(fault.Ref, place, "there is no %s %q; there are: %s", kind, id, building.Nearest(id, there))
+}
+
+// ids are those of all objects in a list of some files, or of what the files themselves describe, such as a storey.
+func (e *editor) ids(paths []string, list string) (ids []string) {
+	for _, path := range paths {
+		root, err := e.root(path)
+		if err != nil {
+			continue // whoever looked for something there has said so
+		}
+		switch x := root.Get(list); {
+		case x == nil:
+		case x.Kind == canon.List:
+			for _, n := range x.Items {
+				ids = append(ids, text(n, "id"))
+			}
+		default:
+			ids = append(ids, text(x, "id"))
+		}
+	}
+	return ids
 }
 
 func (e *editor) step(s step) error {
@@ -426,7 +454,7 @@ func (e *editor) fileOf(dir, key, id string) (string, *canon.Node, error) {
 			return path, root, nil
 		}
 	}
-	return "", nil, fault.New(fault.Ref, "in", "there is no %s %q", key, id)
+	return "", nil, noSuch("in", key, id, e.ids(e.paths(dir), key))
 }
 
 func (e *editor) add(kind, in string, values *canon.Node) (err error) {
@@ -442,8 +470,12 @@ func (e *editor) add(kind, in string, values *canon.Node) (err error) {
 		if path, root, err = e.plotFile(in); root != nil || err != nil {
 			break
 		}
-		if path, root, err = e.fileOf(systemsDir, "system", in); err != nil {
-			path, root, err = e.storeyFile(in)
+		if path, root, err = e.fileOf(systemsDir, "system", in); err == nil {
+			break
+		}
+		if path, root, err = e.storeyFile(in); err != nil {
+			err = fault.New(fault.Ref, "in", "%q is no place for a point. A point outside has in: plot, a corner of a room or an end of a beam its storey (%s), one on the way of a line inside its system (%s)",
+				in, building.Nearest(in, e.ids(e.paths("model/storeys/"), "storey")), building.Nearest(in, e.ids(e.paths(systemsDir), "system")))
 		}
 	case "room", "wall", "opening":
 		path, root, err = e.storeyFile(in)
@@ -455,6 +487,12 @@ func (e *editor) add(kind, in string, values *canon.Node) (err error) {
 		}
 		if path, root, err = e.plotFile(in); root != nil || err != nil {
 			break
+		}
+		storeys := e.ids(e.paths("model/storeys/"), "storey")
+		if id := text(values, "id"); values.Get("at") != nil {
+			return fault.New(fault.Ref, "in", "%s has at, so it stands outside: that needs in: plot", id)
+		} else if in != "" && !slices.Contains(storeys, in) { // a storey says nothing, and never did any harm
+			return fault.New(fault.Ref, "in", "%q is no place for an element. What stands outside has in: plot; everything else leaves in out, its placement says where it is", in)
 		}
 		if path = addedElements; e.files[path] == nil && e.roots[path] == nil {
 			root = &canon.Node{Kind: canon.Map}
@@ -658,7 +696,7 @@ func (j *job) place(ctx context.Context, e *editor, id string, p *Place) error {
 			rooms := catalogue.Rooms()
 			i := slices.IndexFunc(rooms, func(r *survey.Room) bool { return r.ID == p.Room })
 			if i < 0 {
-				return fault.New(fault.Ref, "room", "there is no %s %q", "room", p.Room)
+				return noSuch("room", "room", p.Room, catalogue.Building.IDs("room"))
 			}
 			c.Room = p.Room
 			var err error
@@ -687,7 +725,7 @@ func (j *job) setProperties(ctx context.Context, e *editor, s step) error {
 		return fault.New(fault.Usage, "source", "the source is survey, plan, statement or assumption")
 	}
 	files := e.write()
-	b, err := building.Load(ctx, storage.NewMemory(files), j.Limits.building())
+	b, err := building.Load(ctx, storage.NewMemory(files), j.limits())
 	if err != nil {
 		return err
 	}
@@ -1166,7 +1204,8 @@ func rowsAbout(b *building.Building, id string) []*canon.Node {
 func (j *job) object(ctx context.Context, now *state, args ReadArgs) (*Result, error) {
 	o, ok := objects(now.b)[args.ID]
 	if !ok {
-		return nil, fault.New(fault.Ref, "id", "there is no object %q", args.ID)
+		return nil, fault.New(fault.Ref, "id", "there is no object %q; some that there are: %s", args.ID,
+			building.Nearest(args.ID, slices.DeleteFunc(slices.Collect(maps.Keys(objects(now.b))), func(id string) bool { return strings.Contains(id, " ") })))
 	}
 	rows, next := page(rowsAbout(now.b, args.ID), args.Offset, 100, pageBytes/2)
 	answer := struct {
@@ -1237,6 +1276,13 @@ func (j *job) shape(now *state, id string) any {
 			return p
 		}
 	}
+	for _, s := range g.Systems {
+		for _, n := range s.Nodes {
+			if n.ID == id {
+				return n
+			}
+		}
+	}
 	return nil
 }
 
@@ -1278,8 +1324,12 @@ func format(kind string) (any, bool, error) {
 		Defs map[string]any `json:"$defs"`
 	}
 	if kind == "observation" {
-		var s any
+		var s map[string]any
 		err := json.Unmarshal(schema.Source(schema.Observation), &s)
+		if fields, ok := s["properties"].(map[string]any); ok { // understood by observe, never stored
+			fields["replaces"] = map[string]any{"const": replacesCurrent,
+				"description": "instead of supersedes: the row takes the place of all rows that count today for the same thing"}
+		}
 		return s, true, err
 	}
 	k, ok := kinds[kind]

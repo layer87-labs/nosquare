@@ -262,7 +262,7 @@ type noted struct {
 func (j *job) ask(ctx context.Context, now *state, files map[string][]byte, rows []string) (noted, error) {
 	a := noted{files: files}
 	memory := storage.NewMemory(files)
-	b, err := building.Load(ctx, memory, j.Limits.building())
+	b, err := building.Load(ctx, memory, j.limits())
 	if err != nil {
 		return a, err
 	}

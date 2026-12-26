@@ -31,6 +31,13 @@ type trapezoid struct {
 	from, to          float64 // heights
 }
 
+const usualMember = 200.0 // mm, height of a member without one
+
+// belowLine is how far the underside of a member lies below its line.
+func belowLine(level string, height float64) float64 {
+	return map[string]float64{"axis": height / 2, "top": height}[level]
+}
+
 // member is a structural part of any inclination and cross-section: single, bent in the plan or repeated.
 func (w *work) member(e *building.Element, openings map[string]*Opening) *Element {
 	opening := openings[e.Over]
@@ -44,13 +51,13 @@ func (w *work) member(e *building.Element, openings map[string]*Opening) *Elemen
 		usualWidth = plane.Dist(opening.QuadInside[0].Plan(), opening.QuadOutside[0].Plan())
 	}
 	width, byWidth := w.dims.value(e.ID, "width", usualWidth)
-	height, byHeight := w.dims.value(e.ID, "height", 200)
+	height, byHeight := w.dims.value(e.ID, "height", usualMember)
 	section := e.Section
 	if section == "" {
 		section = "rectangle"
 	}
 	parts := crossSection(section, width, height, w.dims.number(e.ID, "web", 10), w.dims.number(e.ID, "flange", 10))
-	down := map[string]float64{"axis": height / 2, "top": height}[e.Level]
+	down := belowLine(e.Level, height)
 	places, spacing, ok := w.array(e, line[0])
 	if !ok {
 		return nil
@@ -68,7 +75,7 @@ func (w *work) member(e *building.Element, openings map[string]*Opening) *Elemen
 			for i := range offset {
 				a[i], c[i] = a[i]+offset[i], c[i]+offset[i]
 			}
-			result.Solids = append(result.Solids, w.straightMember(a, c, parts, height, down, e.Ends == "plumb")...)
+			result.Solids = append(result.Solids, w.straightMember(a, c, parts, height, down, w.cuts(e, a, c, height, down))...)
 			if w.Err() != nil {
 				return nil
 			}
@@ -325,9 +332,34 @@ func underside3(a, c Point3, down float64) Point3 {
 	return Point2{}.Add(down*(c[2]-a[2])/length, plane.Unit(a.Plan(), c.Plan())).At(-down * run / length)
 }
 
-func (w *work) straightMember(a, c Point3, parts []trapezoid, height, down float64, plumb bool) []Solid {
+// endCut is how an end of an inclined member is cut: by a word, or by how far the cut moves up along the member for each
+// millimetre of its height. Nothing is square. back is how much shorter it is drawn at this end.
+type endCut struct {
+	word  string
+	shift float64
+	back  float64
+}
+
+// cuts are those of a member from a to c. The lower end of a rafter that says nothing is cut like the eaves above it.
+func (w *work) cuts(e *building.Element, a, c Point3, height, down float64) (cuts [2]endCut) {
+	for k, word := range e.Ends {
+		cuts[k].word = word
+	}
+	if e.Type != rafterType || e.Ends != (building.Ends{}) {
+		return cuts
+	}
+	if a[2] <= c[2] {
+		cuts[0] = w.likeEaves(tail{state: e.State.Or(), at: a, up: c, height: height, down: down})
+	} else {
+		cuts[1] = w.likeEaves(tail{state: e.State.Or(), at: c, up: a, height: height, down: down})
+	}
+	return cuts
+}
+
+func (w *work) straightMember(a, c Point3, parts []trapezoid, height, down float64, cuts [2]endCut) []Solid {
 	if a[2] > c[2] {
 		a, c = c, a
+		cuts[0], cuts[1] = cuts[1], cuts[0]
 	}
 	var solids []Solid
 	run, length := plane.Dist(a.Plan(), c.Plan()), plane.Dist3(a, c)
@@ -347,21 +379,36 @@ func (w *work) straightMember(a, c Point3, parts []trapezoid, height, down float
 	u := plane.Unit(a.Plan(), c.Plan())
 	v := plane.Left(u)
 	sin, cos := (c[2]-a[2])/length, run/length
-	up, base := Point2{}.Add(-sin, u).At(cos), underside3(a, c, down)
-	if plumb && math.Acos(cos)*180/math.Pi < steep {
-		up, base = Point3{0, 0, 1 / cos}, Point3{0, 0, -down / cos}
+	first, last := cuts[0].back, cuts[1].back
+	a, c = a.Plan().Add(first*cos, u).At(a[2]+first*sin), c.Plan().Add(-last*cos, u).At(c[2]-last*sin)
+	var up, base [2]Point3
+	for k, cut := range cuts {
+		up[k], base[k] = Point2{}.Add(-sin, u).At(cos), Point2{}.Add(down*sin, u).At(-down*cos)
+		switch pitch := math.Acos(cos) * 180 / math.Pi; {
+		case cut.word == building.CutPlumb:
+			if pitch < steep {
+				up[k], base[k] = Point3{0, 0, 1 / cos}, Point3{0, 0, -down / cos}
+			}
+			continue
+		case cut.word == building.CutLevel && pitch >= leastPitch:
+			cut.shift = -cos / sin
+		}
+		if cut.shift != 0 && math.Abs(cut.shift)*height < length/2 { // else the cut would run along the member
+			up[k] = Point2{}.Add(cut.shift*cos-sin, u).At(cos + cut.shift*sin)
+			base[k] = Point3{-down * up[k][0], -down * up[k][1], -down * up[k][2]}
+		}
 	}
-	corner := func(p Point3, x, y float64) Point3 {
+	corner := func(p Point3, end int, x, y float64) Point3 {
 		side := v.At(0)
 		for i := range p {
-			p[i] += base[i] + y*up[i] + x*side[i]
+			p[i] += base[end][i] + y*up[end][i] + x*side[i]
 		}
 		return p
 	}
 	for _, t := range parts {
 		solids = append(solids, w.prism("body",
-			[]Point3{corner(a, t.right, t.from), corner(a, t.left, t.from), corner(c, t.left, t.from), corner(c, t.right, t.from)},
-			[]Point3{corner(a, t.rightTop, t.to), corner(a, t.leftTop, t.to), corner(c, t.leftTop, t.to), corner(c, t.rightTop, t.to)}))
+			[]Point3{corner(a, 0, t.right, t.from), corner(a, 0, t.left, t.from), corner(c, 1, t.left, t.from), corner(c, 1, t.right, t.from)},
+			[]Point3{corner(a, 0, t.rightTop, t.to), corner(a, 0, t.leftTop, t.to), corner(c, 1, t.leftTop, t.to), corner(c, 1, t.rightTop, t.to)}))
 	}
 	return solids
 }
@@ -378,7 +425,7 @@ func (w *work) bent(line []Point3, closed bool, parts []trapezoid, width, height
 			if i == len(line)-1 && !closed {
 				break
 			}
-			solids = append(solids, w.straightMember(a, line[(i+1)%len(line)], parts, height, down, false)...)
+			solids = append(solids, w.straightMember(a, line[(i+1)%len(line)], parts, height, down, [2]endCut{})...)
 		}
 		return solids
 	}

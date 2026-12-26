@@ -5,6 +5,7 @@
   "$defs": {
     "roof_place": {"type": "array", "items": {"type": "number", "minimum": -10000, "maximum": 1000000}, "minItems": 2, "maxItems": 2, "description": "mm along the roof and up the slope, from the lower left corner around the plane"},
     "shade_place": {"type": "array", "items": {"type": "number", "minimum": -1000000, "maximum": 1000000}, "minItems": 2, "maxItems": 2},
+    "cut": {"enum": ["square", "plumb", "level"], "description": "square: at right angles to the slope; plumb: straight up and down; level: like the floor"},
     "id": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)+$"
@@ -722,6 +723,21 @@
         },
         "build_up": {"$ref": "#/$defs/id", "description": "of a roof: its layers from inside to outside; they give its thickness"},
         "corners": {"enum": ["outside", "inside"], "description": "of a roof: the side of it on which the points of its planes lie; outside: on the covering (default); inside: on the slope one sees in the room"},
+        "eaves_cut": {"$ref": "#/$defs/cut", "description": "of a roof: how all its eaves are cut, seen from the side. Without it they are taken as square, and marked as assumed"},
+        "eaves": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["edge", "cut"],
+            "properties": {
+              "edge": {"type": "array", "items": {"$ref": "#/$defs/id"}, "minItems": 2, "maxItems": 2, "description": "two points that follow each other around a plane"},
+              "cut": {"$ref": "#/$defs/cut"}
+            }
+          },
+          "description": "of a roof: the eaves that are cut in another way than eaves_cut says"
+        },
         "props": {
           "$ref": "#/$defs/props"
         },
@@ -788,11 +804,11 @@
           "description": "cross-section; default rectangle. Sizes by dimension observations: width, height, web, flange"
         },
         "ends": {
-          "enum": [
-            "square",
-            "plumb"
-          ],
-          "description": "cut of an inclined member; default square"
+          "description": "cut of an inclined member: one word for both ends, or a pair in the order of line. Without it the lower end of a rafter follows the eaves of the roof, every other end is square",
+          "oneOf": [
+            {"$ref": "#/$defs/cut"},
+            {"type": "array", "items": {"$ref": "#/$defs/cut"}, "minItems": 2, "maxItems": 2}
+          ]
         },
         "towards": {
           "$ref": "#/$defs/id",

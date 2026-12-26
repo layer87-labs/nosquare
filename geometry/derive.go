@@ -407,7 +407,7 @@ func (w *work) assemble() error {
 		}
 		var found []plane.Ring
 		for _, r := range rings {
-			found = append(found, w.at(r))
+			found = append(found, w.at(w.wallLine(s, "", r)))
 		}
 		if slices.ContainsFunc(found, plane.Ring.Crossing) {
 			w.skip(s.ID, "outline_impossible", s.ID)
@@ -419,7 +419,7 @@ func (w *work) assemble() error {
 		return err
 	}
 	for _, step := range []func(){
-		w.roofsAndStairs, w.slabOpenings, w.storeys, w.slabs, w.cheeks, w.elements, w.solar, w.around, w.site, w.systems, w.crossings, w.unplaced, w.foundLines, w.withoutWrongLevels, w.siteBox, w.summary,
+		w.roofsAndStairs, w.slabOpenings, w.storeys, w.slabs, w.cheeks, w.around, w.eavesCuts, w.elements, w.site, w.systems, w.solar, w.crossings, w.unplaced, w.foundLines, w.withoutWrongLevels, w.siteBox, w.summary,
 	} {
 		step()
 		if err := w.Err(); err != nil {
@@ -542,6 +542,13 @@ func (g *Geometry) joists() bool {
 	})
 }
 
+// eaves reports whether the file needs the format 1.10: a roof that says how its eaves are cut.
+func (g *Geometry) eaves() bool {
+	return slices.ContainsFunc(g.Roofs, func(r *Roof) bool {
+		return slices.ContainsFunc(r.Planes, func(p RoofPlane) bool { return len(p.Eaves) > 0 })
+	})
+}
+
 // news reports whether the file holds something that the format has only had since 1.8. Every such thing has a line of its
 // own.
 func (g *Geometry) news() bool {
@@ -555,7 +562,7 @@ func (w *work) summary() {
 	b, g := w.b, w.out
 	g.Format, g.Version = nosquare.GeometryFormat, nosquare.GeometryVersion
 	switch { // without anything new in it the file stays as it was
-	case g.hasBuiltIn(), g.hasDoorGlass():
+	case g.eaves(), g.hasBuiltIn(), g.hasDoorGlass():
 	case g.joists(), g.Site != nil && g.Site.Terrain.Outline != nil:
 		g.Version = "1.9"
 	case g.news():

@@ -6,6 +6,9 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ### Features
 
+- The eaves of a roof are cut square to the slope and no longer always plumb. Sections, elevations and the 3D view change for that reason. Nobody has measured the cut, so it is shown as assumed. The page "Roof" has it under "More", for the whole roof or for one eaves: square, plumb or level. AI clients set `eaves_cut` or `eaves` on the roof with `edit_model`. Where the ends of the rafters are recorded, the roof follows them; a wall, another roof or a house next door right at the edge keeps it plumb, and so does a hip with two pitches, whose corners would stay open otherwise. Areas, quantities, solar panels and gutters stay as they are. (#227)
+- `ends` of a rafter or beam takes `level` too, and a pair when both ends differ. A rafter without `ends` follows the eaves and no longer sticks out below. (#227)
+- `geometry.json` is format 1.10 for a building with a pitched roof. Versions before this one refuse a building with `eaves_cut` or `eaves`, so going back needs a version of the building from before. (#227)
 - Steps with a landing inside a room, for example up to a door that lies higher: a new template `steps`. The plan always shows them, with an arrow upwards and "3 R 18/30", and so does the section. When you walk through the building you climb them. Their details name the clear height above the landing, and which measures nobody entered, such as the number of steps. They can stand on the plot as well. (#237)
 - Partitions and shower screens: new templates `partition` and `shower-screen` for what is built into a room without dividing it. They are no furniture, so every plan shows them. The room stays one room, with the same floor area. (#231)
 - Terrace roof: a new template `terrace-roof` with a clear cover, rafters, posts and, if you like, a gutter. The site plan shows it dashed, with the terrace below it. Nothing is said about snow, wind or foundations. (#231)
@@ -18,6 +21,50 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ### Fixes
 
+- 3D view: rafters that end flush with the roof no longer show through it in patches, at the verge and where the eaves are cut. (#227)
+- Sections: in a house that is not square, the roof that is cut no longer shows its far end beside its profile, where a line looked like a level soffit. A gutter is drawn where it is cut, at the height it has there. (#227)
+
+## 0.14.2 — 2026-12-26
+
+### Features
+
+- `check` finds rafters, joists and beams that run through a roof window, a chimney, a stair or a hole in a slab, and says which ones of the row they are (`member_in_opening`). (#233)
+- AI clients: a row of `add_observations` with `replaces: current` takes the place of all values that count today for the same thing, for a height also of one at another corner of the same level floor. The answer lists them. Before, the id of every old value had to be looked up. (#223)
+- AI clients: the answer to a new value names the values that count beside it, and what the model makes of all of them. A size that changes with it is in `difference` now. (#223)
+- AI clients: an estimate that would take the place of a measured value is stored only after you agree. (#223)
+- AI clients: the preview of solar panels says how many panels there are, in which rows, what they go around and which ones lose much sun to shade, and which things around are not counted in it. (#223, #224)
+- AI clients: a device outside takes a height above the ground, such as an outdoor unit on brackets. (#222)
+- AI clients: "the garage lies 42 cm lower" is one step. A height at a corner with `replaces: current` moves the whole floor. Without it, the answer says when an assumption holds the floor at its storey and how little comes out, and asks first when much of the height would be lost. The height of a floor is in `difference` too.
+
+### Fixes
+
+- Solar panels go around the part of a thing that stands out of the roof, and no longer around what lies below it or beside it: beams under the eaves and railings of a balcony take no panels any more. Outdoor units, flues and other devices, pipes and objects from templates on the roof now keep their place free. **The number of panels in plans that are already stored can change**, in both directions; panels that are built or were moved by hand stay where they are. (#224)
+- Garden walls, hedges, objects from templates, devices and pipes cast shade on panels. Fences and gates still do not, because nobody has recorded how much of them is closed: the result now names those that are high enough to matter. (#224)
+- A wall, hedge, tree or building on the plot whose size nobody has recorded casts shade with the usual size. The result now says so and names it. (#224)
+- When an object has so many parts that the shade cannot be followed any more, its shade is left out and the result names it. Roofs, chimneys and trees still count. (#224)
+- The list of what panels go around names every thing once, and devices with their name. (#224)
+- A planned line counts as running into a beam or rafter only when it does. One that runs below sloping rafters is no finding any more. Boards thinner than 50 mm are no longer missed. A line whose size nobody has recorded counts from its middle. (#225)
+- Things under a sloping ceiling are compared with the ceiling above each part of them. A board that follows the slope is no finding, and one that is low in the middle and too high at the wall is found. (#225)
+- A ladder that goes through a hole in the ceiling is no finding when the hole is there and large enough. One that is only planned does not count yet. (#225)
+- Leaning things are compared as they are and not with the box around them. What reaches into the storey above is now compared with the things there, so new findings can appear. (#225)
+- A door in front of steps with a landing is no level change any more. `check` counts the height of the steps, on both sides of the door, when they are there today, cover the whole width, can be climbed and somebody entered their height. That holds for landings of a stair and for things of the type `core:step`, not for furniture. If the landing is too low or too high, `check` still says by how much. (#237)
+- When something stands in the way of a door between floors of different heights and the height of its sill is missing, `check` says so. (#237)
+- A free object at the edge of a roof, such as an own model placed at the eaves, no longer keeps a building from being planned. Solar panels beside it ended with "Something went wrong on our side". Buildings that have such an object work again without a change. (#221)
+- Something other than a device, placed on a point of the plot, is refused with a message that shows the way: it belongs to the plot itself, with `at`. That also ended with an error of the program. A building that has such a thing already opens as before, `check` names it, and it can be moved or removed. A file with one is refused when it is uploaded. (#221)
+- A height given for a planned device outside was dropped without a word, and so was a depth given inside. A negative height or depth outside is refused and named. (#222)
+- A wall is found by its two corners also when a window or door lies in it. (#222)
+- Messages about an id that does not exist name up to ten that do, the most similar first. (#222)
+- AI clients: refusals have a heading that fits the mistake, no longer always "The files do not fit together". `read_model` shows place, height and room of a device. (#222)
+- AI clients: solar panels of which not a single one fits are refused with the reason, instead of being offered for storing. (#223)
+- AI clients: a change of a neighbouring building or tree keeps what it does not name. Before, a new height alone took its name away and made a flat roof of a pitched one. An empty value still removes the name, the eaves or the direction of the ridge.
+- AI clients: a band of a radio device is entered as a whole. The answer now says which figures go because they were left out, such as the gain of the antenna.
+- AI clients: the answer says when a new width of a window or door changes nothing, because it follows from the two jambs.
+- AI clients: a height of 0 for a neighbouring building or tree is refused. (#223)
+- AI clients: a new U-value takes insulation away that was named with the old one, because it may be in the new value. The answer says so now. The same goes for the rafters of a planned measure.
+- A window in an outer wall no longer disappears behind a thin sheet when its outer edges were measured a few millimetres in front of the wall. The same goes for the side in the room. (#226)
+- A dormer whose roof hangs over in front keeps its window visible. The front wall closes the gap below the roof, and no second wall stands at the edge of the roof any more, except at the corners of a dormer with a hipped roof, where a narrow piece is still left; the sides are closed from the front wall on. The same holds for any roof that hangs over a lower one, and the shade on solar panels beside it follows. Where no wall is recorded, or where it is only planned, removed or too low, the gap stays closed at the edge, also beside a dormer whose roof hangs over at the sides. A dormer door that reaches down to the lower roof is no longer walled up below its head. (#226)
+- The gap between a wall and the roof of a dormer above it is closed when the wall was measured lower than the roof. Before, one looked through. (#226)
+- A downpipe goes straight down until it is below the edge of the roof and only then turns to the wall. Before, it could run through a thick roof. (#227)
 - 3D view: a storey shown alone has closed walls. Where a wall goes on into the next storey it had no top, and you looked between its two faces into the room. (#220)
 - A storey shown alone, or a house whose roof is switched off or hidden, no longer leaves gutter ends, outlets and the upper bends of downpipes hanging in the air. What runs down the wall stays, and with the rain water switched on you see all of it. (#220)
 - Rafters and posts of the storey above no longer stand on top of the storey shown alone. A column that stands in its rooms stays, and so does a beam that hangs below their ceiling. (#220)

@@ -229,17 +229,16 @@ func roofBands(x geometry.RoofPlane) []roofBand {
 		}
 	}
 	at := 0.0
-	between := func(part float64) []p3 {
+	level := func(part float64) []p3 { // where the eaves is cut, every layer ends at the cut
 		var ring []p3
 		for i, q := range x.Ring {
-			low := x.Underside[i]
-			ring = append(ring, p3{q[0], q[1], low[2] + (q[2]-low[2])*part})
+			ring = append(ring, between(x.Underside[i], q, part))
 		}
 		return ring
 	}
 	for i := range result {
 		end := at + *result[i].layer.Thickness.Value
-		result[i].solid = geometry.Solid{Bottom: between(at / sum), Top: between(end / sum)}
+		result[i].solid = geometry.Solid{Bottom: level(at / sum), Top: level(end / sum)}
 		at = end
 	}
 	return result
