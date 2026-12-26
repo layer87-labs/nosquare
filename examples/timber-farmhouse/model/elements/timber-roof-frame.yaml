@@ -1,0 +1,209 @@
+points:
+  - {id: "p-rafters-front-1", kind: "structure"}
+  - {id: "p-rafters-front-2", kind: "structure"}
+  - {id: "p-rafters-front-3", kind: "structure"}
+  - {id: "p-rafters-end-front-1", kind: "structure"}
+  - {id: "p-rafters-end-front-2", kind: "structure"}
+  - {id: "p-rafters-end-front-3", kind: "structure"}
+  - {id: "p-rafters-back-1", kind: "structure"}
+  - {id: "p-rafters-back-2", kind: "structure"}
+  - {id: "p-rafters-back-3", kind: "structure"}
+  - {id: "p-rafters-end-back-1", kind: "structure"}
+  - {id: "p-rafters-end-back-2", kind: "structure"}
+  - {id: "p-rafters-end-back-3", kind: "structure"}
+  - {id: "p-collars-1", kind: "structure"}
+  - {id: "p-collars-2", kind: "structure"}
+  - {id: "p-collars-3", kind: "structure"}
+  - {id: "p-purlin-front-1", kind: "structure"}
+  - {id: "p-purlin-front-2", kind: "structure"}
+  - {id: "p-queen-posts-front-1", kind: "structure"}
+  - {id: "p-queen-posts-front-2", kind: "structure"}
+  - {id: "p-queen-posts-front-3", kind: "structure"}
+  - {id: "p-queen-brace-front-1-1-1", kind: "structure"}
+  - {id: "p-queen-brace-front-1-1-2", kind: "structure"}
+  - {id: "p-queen-brace-front-1-2-1", kind: "structure"}
+  - {id: "p-queen-brace-front-1-2-2", kind: "structure"}
+  - {id: "p-queen-brace-front-2-1-1", kind: "structure"}
+  - {id: "p-queen-brace-front-2-1-2", kind: "structure"}
+  - {id: "p-queen-brace-front-2-2-1", kind: "structure"}
+  - {id: "p-queen-brace-front-2-2-2", kind: "structure"}
+  - {id: "p-queen-brace-front-3-1-1", kind: "structure"}
+  - {id: "p-queen-brace-front-3-1-2", kind: "structure"}
+  - {id: "p-queen-brace-front-3-2-1", kind: "structure"}
+  - {id: "p-queen-brace-front-3-2-2", kind: "structure"}
+  - {id: "p-purlin-back-1", kind: "structure"}
+  - {id: "p-purlin-back-2", kind: "structure"}
+  - {id: "p-queen-posts-back-1", kind: "structure"}
+  - {id: "p-queen-posts-back-2", kind: "structure"}
+  - {id: "p-queen-posts-back-3", kind: "structure"}
+  - {id: "p-queen-brace-back-1-1-1", kind: "structure"}
+  - {id: "p-queen-brace-back-1-1-2", kind: "structure"}
+  - {id: "p-queen-brace-back-1-2-1", kind: "structure"}
+  - {id: "p-queen-brace-back-1-2-2", kind: "structure"}
+  - {id: "p-queen-brace-back-2-1-1", kind: "structure"}
+  - {id: "p-queen-brace-back-2-1-2", kind: "structure"}
+  - {id: "p-queen-brace-back-2-2-1", kind: "structure"}
+  - {id: "p-queen-brace-back-2-2-2", kind: "structure"}
+  - {id: "p-queen-brace-back-3-1-1", kind: "structure"}
+  - {id: "p-queen-brace-back-3-1-2", kind: "structure"}
+  - {id: "p-queen-brace-back-3-2-1", kind: "structure"}
+  - {id: "p-queen-brace-back-3-2-2", kind: "structure"}
+elements:
+  - id: "e-rafters-front"
+    name: "Rafters, front"
+    names: {de: "Sparren, Straßenseite"}
+    type: "core:rafter"
+    line: ["p-rafters-front-1", "p-rafters-front-2"]
+    level: "top"
+    ends: "plumb"
+    towards: "p-rafters-front-3"
+    props: {core.material: "dark oak"}
+  - id: "e-rafters-end-front"
+    name: "Rafters in the gables, front"
+    names: {de: "Giebelsparren, Straßenseite"}
+    type: "core:rafter"
+    line: ["p-rafters-end-front-1", "p-rafters-end-front-2"]
+    level: "top"
+    ends: "plumb"
+    towards: "p-rafters-end-front-3"
+    props: {core.material: "dark oak"}
+  - id: "e-rafters-back"
+    name: "Rafters, back"
+    names: {de: "Sparren, Hofseite"}
+    type: "core:rafter"
+    line: ["p-rafters-back-1", "p-rafters-back-2"]
+    level: "top"
+    ends: "plumb"
+    towards: "p-rafters-back-3"
+    props: {core.material: "dark oak"}
+  - id: "e-rafters-end-back"
+    name: "Rafters in the gables, back"
+    names: {de: "Giebelsparren, Hofseite"}
+    type: "core:rafter"
+    line: ["p-rafters-end-back-1", "p-rafters-end-back-2"]
+    level: "top"
+    ends: "plumb"
+    towards: "p-rafters-end-back-3"
+    props: {core.material: "dark oak"}
+  - id: "e-collars"
+    name: "Collar beams"
+    names: {de: "Kehlbalken"}
+    type: "core:collar_tie"
+    line: ["p-collars-1", "p-collars-2"]
+    level: "top"
+    towards: "p-collars-3"
+    props: {core.material: "dark oak"}
+  - id: "e-purlin-front"
+    name: "Purlin, front"
+    names: {de: "Stuhlrähm, Straßenseite"}
+    type: "core:purlin"
+    line: ["p-purlin-front-1", "p-purlin-front-2"]
+    level: "top"
+    props: {core.material: "dark oak"}
+  - id: "e-queen-posts-front"
+    name: "Queen posts, front"
+    names: {de: "Stuhlsäulen, Straßenseite"}
+    type: "core:post"
+    line: ["p-queen-posts-front-1", "p-queen-posts-front-2"]
+    level: "axis"
+    towards: "p-queen-posts-front-3"
+    props: {core.material: "dark oak"}
+  - id: "e-queen-brace-front-1-1"
+    name: "Brace 1 at queen post 1, front"
+    names: {de: "Kopfband 1 an Stuhlsäule 1, Straßenseite"}
+    type: "core:brace"
+    line: ["p-queen-brace-front-1-1-1", "p-queen-brace-front-1-1-2"]
+    level: "axis"
+    props: {core.material: "dark oak"}
+  - id: "e-queen-brace-front-1-2"
+    name: "Brace 2 at queen post 1, front"
+    names: {de: "Kopfband 2 an Stuhlsäule 1, Straßenseite"}
+    type: "core:brace"
+    line: ["p-queen-brace-front-1-2-1", "p-queen-brace-front-1-2-2"]
+    level: "axis"
+    props: {core.material: "dark oak"}
+  - id: "e-queen-brace-front-2-1"
+    name: "Brace 1 at queen post 2, front"
+    names: {de: "Kopfband 1 an Stuhlsäule 2, Straßenseite"}
+    type: "core:brace"
+    line: ["p-queen-brace-front-2-1-1", "p-queen-brace-front-2-1-2"]
+    level: "axis"
+    props: {core.material: "dark oak"}
+  - id: "e-queen-brace-front-2-2"
+    name: "Brace 2 at queen post 2, front"
+    names: {de: "Kopfband 2 an Stuhlsäule 2, Straßenseite"}
+    type: "core:brace"
+    line: ["p-queen-brace-front-2-2-1", "p-queen-brace-front-2-2-2"]
+    level: "axis"
+    props: {core.material: "dark oak"}
+  - id: "e-queen-brace-front-3-1"
+    name: "Brace 1 at queen post 3, front"
+    names: {de: "Kopfband 1 an Stuhlsäule 3, Straßenseite"}
+    type: "core:brace"
+    line: ["p-queen-brace-front-3-1-1", "p-queen-brace-front-3-1-2"]
+    level: "axis"
+    props: {core.material: "dark oak"}
+  - id: "e-queen-brace-front-3-2"
+    name: "Brace 2 at queen post 3, front"
+    names: {de: "Kopfband 2 an Stuhlsäule 3, Straßenseite"}
+    type: "core:brace"
+    line: ["p-queen-brace-front-3-2-1", "p-queen-brace-front-3-2-2"]
+    level: "axis"
+    props: {core.material: "dark oak"}
+  - id: "e-purlin-back"
+    name: "Purlin, back"
+    names: {de: "Stuhlrähm, Hofseite"}
+    type: "core:purlin"
+    line: ["p-purlin-back-1", "p-purlin-back-2"]
+    level: "top"
+    props: {core.material: "dark oak"}
+  - id: "e-queen-posts-back"
+    name: "Queen posts, back"
+    names: {de: "Stuhlsäulen, Hofseite"}
+    type: "core:post"
+    line: ["p-queen-posts-back-1", "p-queen-posts-back-2"]
+    level: "axis"
+    towards: "p-queen-posts-back-3"
+    props: {core.material: "dark oak"}
+  - id: "e-queen-brace-back-1-1"
+    name: "Brace 1 at queen post 1, back"
+    names: {de: "Kopfband 1 an Stuhlsäule 1, Hofseite"}
+    type: "core:brace"
+    line: ["p-queen-brace-back-1-1-1", "p-queen-brace-back-1-1-2"]
+    level: "axis"
+    props: {core.material: "dark oak"}
+  - id: "e-queen-brace-back-1-2"
+    name: "Brace 2 at queen post 1, back"
+    names: {de: "Kopfband 2 an Stuhlsäule 1, Hofseite"}
+    type: "core:brace"
+    line: ["p-queen-brace-back-1-2-1", "p-queen-brace-back-1-2-2"]
+    level: "axis"
+    props: {core.material: "dark oak"}
+  - id: "e-queen-brace-back-2-1"
+    name: "Brace 1 at queen post 2, back"
+    names: {de: "Kopfband 1 an Stuhlsäule 2, Hofseite"}
+    type: "core:brace"
+    line: ["p-queen-brace-back-2-1-1", "p-queen-brace-back-2-1-2"]
+    level: "axis"
+    props: {core.material: "dark oak"}
+  - id: "e-queen-brace-back-2-2"
+    name: "Brace 2 at queen post 2, back"
+    names: {de: "Kopfband 2 an Stuhlsäule 2, Hofseite"}
+    type: "core:brace"
+    line: ["p-queen-brace-back-2-2-1", "p-queen-brace-back-2-2-2"]
+    level: "axis"
+    props: {core.material: "dark oak"}
+  - id: "e-queen-brace-back-3-1"
+    name: "Brace 1 at queen post 3, back"
+    names: {de: "Kopfband 1 an Stuhlsäule 3, Hofseite"}
+    type: "core:brace"
+    line: ["p-queen-brace-back-3-1-1", "p-queen-brace-back-3-1-2"]
+    level: "axis"
+    props: {core.material: "dark oak"}
+  - id: "e-queen-brace-back-3-2"
+    name: "Brace 2 at queen post 3, back"
+    names: {de: "Kopfband 2 an Stuhlsäule 3, Hofseite"}
+    type: "core:brace"
+    line: ["p-queen-brace-back-3-2-1", "p-queen-brace-back-3-2-2"]
+    level: "axis"
+    props: {core.material: "dark oak"}

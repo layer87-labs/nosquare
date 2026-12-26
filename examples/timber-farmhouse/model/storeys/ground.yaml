@@ -1,0 +1,394 @@
+storey: {id: "s-ground", outline: ["p-ground-x1", "p-ground-x2", "p-ground-x3", "p-ground-x4"]}
+points:
+  - {id: "p-ground-x1", kind: "outline"}
+  - {id: "p-ground-x2", kind: "outline"}
+  - {id: "p-ground-x3", kind: "outline"}
+  - {id: "p-ground-x4", kind: "outline"}
+  - {id: "p-parlour-1", kind: "corner"}
+  - {id: "p-parlour-2", kind: "corner"}
+  - {id: "p-parlour-3", kind: "corner"}
+  - {id: "p-parlour-4", kind: "corner"}
+  - {id: "p-kitchen-1", kind: "corner"}
+  - {id: "p-kitchen-2", kind: "corner"}
+  - {id: "p-kitchen-3", kind: "corner"}
+  - {id: "p-kitchen-4", kind: "corner"}
+  - {id: "p-hall-1", kind: "corner"}
+  - {id: "p-hall-2", kind: "corner"}
+  - {id: "p-hall-3", kind: "corner"}
+  - {id: "p-hall-4", kind: "corner"}
+  - {id: "p-dining-1", kind: "corner"}
+  - {id: "p-dining-2", kind: "corner"}
+  - {id: "p-dining-3", kind: "corner"}
+  - {id: "p-dining-4", kind: "corner"}
+  - {id: "p-store-1", kind: "corner"}
+  - {id: "p-store-2", kind: "corner"}
+  - {id: "p-store-3", kind: "corner"}
+  - {id: "p-store-4", kind: "corner"}
+  - {id: "p-ground-front-2-j1", kind: "opening_edge", on: ["p-parlour-1", "p-parlour-2"]}
+  - {id: "p-ground-front-2-j2", kind: "opening_edge", on: ["p-parlour-1", "p-parlour-2"]}
+  - {id: "p-ground-front-3-j1", kind: "opening_edge", on: ["p-parlour-1", "p-parlour-2"]}
+  - {id: "p-ground-front-3-j2", kind: "opening_edge", on: ["p-parlour-1", "p-parlour-2"]}
+  - {id: "p-ground-front-7-j1", kind: "opening_edge", on: ["p-dining-1", "p-dining-2"]}
+  - {id: "p-ground-front-7-j2", kind: "opening_edge", on: ["p-dining-1", "p-dining-2"]}
+  - {id: "p-ground-front-8-j1", kind: "opening_edge", on: ["p-dining-1", "p-dining-2"]}
+  - {id: "p-ground-front-8-j2", kind: "opening_edge", on: ["p-dining-1", "p-dining-2"]}
+  - {id: "p-ground-back-2-j1", kind: "opening_edge", on: ["p-kitchen-3", "p-kitchen-4"]}
+  - {id: "p-ground-back-2-j2", kind: "opening_edge", on: ["p-kitchen-3", "p-kitchen-4"]}
+  - {id: "p-ground-back-8-j1", kind: "opening_edge", on: ["p-store-3", "p-store-4"]}
+  - {id: "p-ground-back-8-j2", kind: "opening_edge", on: ["p-store-3", "p-store-4"]}
+  - {id: "p-ground-west-2-j1", kind: "opening_edge", on: ["p-parlour-4", "p-parlour-1"]}
+  - {id: "p-ground-west-2-j2", kind: "opening_edge", on: ["p-parlour-4", "p-parlour-1"]}
+  - {id: "p-ground-west-4-j1", kind: "opening_edge", on: ["p-kitchen-4", "p-kitchen-1"]}
+  - {id: "p-ground-west-4-j2", kind: "opening_edge", on: ["p-kitchen-4", "p-kitchen-1"]}
+  - {id: "p-ground-east-2-j1", kind: "opening_edge", on: ["p-dining-2", "p-dining-3"]}
+  - {id: "p-ground-east-2-j2", kind: "opening_edge", on: ["p-dining-2", "p-dining-3"]}
+  - {id: "p-ground-east-4-j1", kind: "opening_edge", on: ["p-store-2", "p-store-3"]}
+  - {id: "p-ground-east-4-j2", kind: "opening_edge", on: ["p-store-2", "p-store-3"]}
+  - {id: "p-parlour-door-j1", kind: "opening_edge", on: ["p-parlour-2", "p-parlour-3"]}
+  - {id: "p-parlour-door-j2", kind: "opening_edge", on: ["p-parlour-2", "p-parlour-3"]}
+  - {id: "p-parlour-door-j3", kind: "opening_edge", on: ["p-hall-4", "p-hall-1"]}
+  - {id: "p-parlour-door-j4", kind: "opening_edge", on: ["p-hall-4", "p-hall-1"]}
+  - {id: "p-kitchen-door-j1", kind: "opening_edge", on: ["p-kitchen-2", "p-kitchen-3"]}
+  - {id: "p-kitchen-door-j2", kind: "opening_edge", on: ["p-kitchen-2", "p-kitchen-3"]}
+  - {id: "p-kitchen-door-j3", kind: "opening_edge", on: ["p-hall-4", "p-hall-1"]}
+  - {id: "p-kitchen-door-j4", kind: "opening_edge", on: ["p-hall-4", "p-hall-1"]}
+  - {id: "p-dining-door-j1", kind: "opening_edge", on: ["p-dining-4", "p-dining-1"]}
+  - {id: "p-dining-door-j2", kind: "opening_edge", on: ["p-dining-4", "p-dining-1"]}
+  - {id: "p-dining-door-j3", kind: "opening_edge", on: ["p-hall-2", "p-hall-3"]}
+  - {id: "p-dining-door-j4", kind: "opening_edge", on: ["p-hall-2", "p-hall-3"]}
+  - {id: "p-store-door-j1", kind: "opening_edge", on: ["p-store-4", "p-store-1"]}
+  - {id: "p-store-door-j2", kind: "opening_edge", on: ["p-store-4", "p-store-1"]}
+  - {id: "p-store-door-j3", kind: "opening_edge", on: ["p-hall-2", "p-hall-3"]}
+  - {id: "p-store-door-j4", kind: "opening_edge", on: ["p-hall-2", "p-hall-3"]}
+  - {id: "p-front-door-j1", kind: "opening_edge", on: ["p-hall-1", "p-hall-2"]}
+  - {id: "p-front-door-j2", kind: "opening_edge", on: ["p-hall-1", "p-hall-2"]}
+  - {id: "p-yard-door-j1", kind: "opening_edge", on: ["p-hall-3", "p-hall-4"]}
+  - {id: "p-yard-door-j2", kind: "opening_edge", on: ["p-hall-3", "p-hall-4"]}
+rooms:
+  - id: "r-parlour"
+    name: "Parlour"
+    names: {de: "Stube"}
+    type: "core:room"
+    lod: 2
+    boundary:
+      - "p-parlour-1"
+      - "p-ground-front-2-j1"
+      - "p-ground-front-2-j2"
+      - "p-ground-front-3-j1"
+      - "p-ground-front-3-j2"
+      - "p-parlour-2"
+      - "p-parlour-door-j1"
+      - "p-parlour-door-j2"
+      - "p-parlour-3"
+      - "p-parlour-4"
+      - "p-ground-west-2-j1"
+      - "p-ground-west-2-j2"
+    floor: {surface: "level"}
+    ceiling: {surface: "level"}
+    props: {core.use: "living"}
+  - id: "r-kitchen"
+    name: "Kitchen"
+    names: {de: "Küche"}
+    type: "core:room"
+    lod: 2
+    boundary:
+      - "p-kitchen-1"
+      - "p-kitchen-2"
+      - "p-kitchen-door-j1"
+      - "p-kitchen-door-j2"
+      - "p-kitchen-3"
+      - "p-ground-back-2-j1"
+      - "p-ground-back-2-j2"
+      - "p-kitchen-4"
+      - "p-ground-west-4-j1"
+      - "p-ground-west-4-j2"
+    floor: {surface: "level"}
+    ceiling: {surface: "level"}
+    props: {core.use: "kitchen"}
+  - id: "r-hall"
+    name: "Hall"
+    names: {de: "Diele"}
+    type: "core:room"
+    lod: 2
+    boundary:
+      - "p-hall-1"
+      - "p-front-door-j1"
+      - "p-front-door-j2"
+      - "p-hall-2"
+      - "p-dining-door-j4"
+      - "p-dining-door-j3"
+      - "p-store-door-j4"
+      - "p-store-door-j3"
+      - "p-hall-3"
+      - "p-yard-door-j1"
+      - "p-yard-door-j2"
+      - "p-hall-4"
+      - "p-kitchen-door-j4"
+      - "p-kitchen-door-j3"
+      - "p-parlour-door-j4"
+      - "p-parlour-door-j3"
+    floor: {surface: "level"}
+    ceiling: {surface: "level", openings: ["e-stair-lower"]}
+    props: {core.use: "circulation"}
+  - id: "r-dining"
+    name: "Dining room"
+    names: {de: "Esszimmer"}
+    type: "core:room"
+    lod: 2
+    boundary:
+      - "p-dining-1"
+      - "p-ground-front-7-j1"
+      - "p-ground-front-7-j2"
+      - "p-ground-front-8-j1"
+      - "p-ground-front-8-j2"
+      - "p-dining-2"
+      - "p-ground-east-2-j1"
+      - "p-ground-east-2-j2"
+      - "p-dining-3"
+      - "p-dining-4"
+      - "p-dining-door-j1"
+      - "p-dining-door-j2"
+    floor: {surface: "level"}
+    ceiling: {surface: "level"}
+    props: {core.use: "living"}
+  - id: "r-store"
+    name: "Store room"
+    names: {de: "Vorratsraum"}
+    type: "core:room"
+    lod: 2
+    boundary:
+      - "p-store-1"
+      - "p-store-2"
+      - "p-ground-east-4-j1"
+      - "p-ground-east-4-j2"
+      - "p-store-3"
+      - "p-ground-back-8-j1"
+      - "p-ground-back-8-j2"
+      - "p-store-4"
+      - "p-store-door-j1"
+      - "p-store-door-j2"
+    floor: {surface: "level"}
+    ceiling: {surface: "level"}
+    props: {core.use: "storage"}
+walls:
+  - id: "w-parlour-front"
+    type: "core:wall"
+    faces:
+      - {room: "r-parlour", edge: ["p-parlour-1", "p-parlour-2"]}
+      - {outline: "s-ground", edge: ["p-ground-x1", "p-ground-x2"]}
+    build_up: "b-frame"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: true, core.construction: "timber_frame"}
+  - id: "w-parlour-west"
+    type: "core:wall"
+    faces:
+      - {room: "r-parlour", edge: ["p-parlour-4", "p-parlour-1"]}
+      - {outline: "s-ground", edge: ["p-ground-x4", "p-ground-x1"]}
+    build_up: "b-frame"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: true, core.construction: "timber_frame"}
+  - id: "w-kitchen-back"
+    type: "core:wall"
+    faces:
+      - {room: "r-kitchen", edge: ["p-kitchen-3", "p-kitchen-4"]}
+      - {outline: "s-ground", edge: ["p-ground-x3", "p-ground-x4"]}
+    build_up: "b-frame"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: true, core.construction: "timber_frame"}
+  - id: "w-kitchen-west"
+    type: "core:wall"
+    faces:
+      - {room: "r-kitchen", edge: ["p-kitchen-4", "p-kitchen-1"]}
+      - {outline: "s-ground", edge: ["p-ground-x4", "p-ground-x1"]}
+    build_up: "b-frame"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: true, core.construction: "timber_frame"}
+  - id: "w-hall-front"
+    type: "core:wall"
+    faces:
+      - {room: "r-hall", edge: ["p-hall-1", "p-hall-2"]}
+      - {outline: "s-ground", edge: ["p-ground-x1", "p-ground-x2"]}
+    build_up: "b-frame"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: true, core.construction: "timber_frame"}
+  - id: "w-hall-back"
+    type: "core:wall"
+    faces:
+      - {room: "r-hall", edge: ["p-hall-3", "p-hall-4"]}
+      - {outline: "s-ground", edge: ["p-ground-x3", "p-ground-x4"]}
+    build_up: "b-frame"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: true, core.construction: "timber_frame"}
+  - id: "w-dining-front"
+    type: "core:wall"
+    faces:
+      - {room: "r-dining", edge: ["p-dining-1", "p-dining-2"]}
+      - {outline: "s-ground", edge: ["p-ground-x1", "p-ground-x2"]}
+    build_up: "b-frame"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: true, core.construction: "timber_frame"}
+  - id: "w-dining-east"
+    type: "core:wall"
+    faces:
+      - {room: "r-dining", edge: ["p-dining-2", "p-dining-3"]}
+      - {outline: "s-ground", edge: ["p-ground-x2", "p-ground-x3"]}
+    build_up: "b-frame"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: true, core.construction: "timber_frame"}
+  - id: "w-store-east"
+    type: "core:wall"
+    faces:
+      - {room: "r-store", edge: ["p-store-2", "p-store-3"]}
+      - {outline: "s-ground", edge: ["p-ground-x2", "p-ground-x3"]}
+    build_up: "b-frame"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: true, core.construction: "timber_frame"}
+  - id: "w-store-back"
+    type: "core:wall"
+    faces:
+      - {room: "r-store", edge: ["p-store-3", "p-store-4"]}
+      - {outline: "s-ground", edge: ["p-ground-x3", "p-ground-x4"]}
+    build_up: "b-frame"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: true, core.construction: "timber_frame"}
+  - id: "w-parlour-kitchen"
+    type: "core:wall"
+    faces:
+      - {room: "r-parlour", edge: ["p-parlour-3", "p-parlour-4"]}
+      - {room: "r-kitchen", edge: ["p-kitchen-1", "p-kitchen-2"]}
+    build_up: "b-inner"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: false, core.construction: "timber_frame"}
+  - id: "w-dining-store"
+    type: "core:wall"
+    faces: [{room: "r-dining", edge: ["p-dining-3", "p-dining-4"]}, {room: "r-store", edge: ["p-store-1", "p-store-2"]}]
+    build_up: "b-inner"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: false, core.construction: "timber_frame"}
+  - id: "w-parlour-hall"
+    type: "core:wall"
+    faces: [{room: "r-parlour", edge: ["p-parlour-2", "p-parlour-3"]}, {room: "r-hall", edge: ["p-hall-4", "p-hall-1"]}]
+    build_up: "b-inner"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: false, core.construction: "timber_frame"}
+  - id: "w-kitchen-hall"
+    type: "core:wall"
+    faces: [{room: "r-kitchen", edge: ["p-kitchen-2", "p-kitchen-3"]}, {room: "r-hall", edge: ["p-hall-4", "p-hall-1"]}]
+    build_up: "b-inner"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: false, core.construction: "timber_frame"}
+  - id: "w-dining-hall"
+    type: "core:wall"
+    faces: [{room: "r-dining", edge: ["p-dining-4", "p-dining-1"]}, {room: "r-hall", edge: ["p-hall-2", "p-hall-3"]}]
+    build_up: "b-inner"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: false, core.construction: "timber_frame"}
+  - id: "w-store-hall"
+    type: "core:wall"
+    faces: [{room: "r-store", edge: ["p-store-4", "p-store-1"]}, {room: "r-hall", edge: ["p-hall-2", "p-hall-3"]}]
+    build_up: "b-inner"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: false, core.construction: "timber_frame"}
+openings:
+  - id: "op-ground-front-2"
+    type: "core:window"
+    host: "w-parlour-front"
+    jambs: {inside: ["p-ground-front-2-j1", "p-ground-front-2-j2"]}
+    reference: "finished"
+    sashes: [{from: 0, to: 0.5, kind: "turn", hinge: 0}, {from: 0.5, to: 1, kind: "turn", hinge: 1}]
+  - id: "op-ground-front-3"
+    type: "core:window"
+    host: "w-parlour-front"
+    jambs: {inside: ["p-ground-front-3-j1", "p-ground-front-3-j2"]}
+    reference: "finished"
+    sashes: [{from: 0, to: 0.5, kind: "turn", hinge: 0}, {from: 0.5, to: 1, kind: "turn", hinge: 1}]
+  - id: "op-ground-front-7"
+    type: "core:window"
+    host: "w-dining-front"
+    jambs: {inside: ["p-ground-front-7-j1", "p-ground-front-7-j2"]}
+    reference: "finished"
+    sashes: [{from: 0, to: 0.5, kind: "turn", hinge: 0}, {from: 0.5, to: 1, kind: "turn", hinge: 1}]
+  - id: "op-ground-front-8"
+    type: "core:window"
+    host: "w-dining-front"
+    jambs: {inside: ["p-ground-front-8-j1", "p-ground-front-8-j2"]}
+    reference: "finished"
+    sashes: [{from: 0, to: 0.5, kind: "turn", hinge: 0}, {from: 0.5, to: 1, kind: "turn", hinge: 1}]
+  - id: "op-ground-back-2"
+    type: "core:window"
+    host: "w-kitchen-back"
+    jambs: {inside: ["p-ground-back-2-j1", "p-ground-back-2-j2"]}
+    reference: "finished"
+    sashes: [{from: 0, to: 0.5, kind: "turn", hinge: 0}, {from: 0.5, to: 1, kind: "turn", hinge: 1}]
+  - id: "op-ground-back-8"
+    type: "core:window"
+    host: "w-store-back"
+    jambs: {inside: ["p-ground-back-8-j1", "p-ground-back-8-j2"]}
+    reference: "finished"
+    sashes: [{from: 0, to: 0.5, kind: "turn", hinge: 0}, {from: 0.5, to: 1, kind: "turn", hinge: 1}]
+  - id: "op-ground-west-2"
+    type: "core:window"
+    host: "w-parlour-west"
+    jambs: {inside: ["p-ground-west-2-j1", "p-ground-west-2-j2"]}
+    reference: "finished"
+    sashes: [{from: 0, to: 0.5, kind: "turn", hinge: 0}, {from: 0.5, to: 1, kind: "turn", hinge: 1}]
+  - id: "op-ground-west-4"
+    type: "core:window"
+    host: "w-kitchen-west"
+    jambs: {inside: ["p-ground-west-4-j1", "p-ground-west-4-j2"]}
+    reference: "finished"
+    sashes: [{from: 0, to: 0.5, kind: "turn", hinge: 0}, {from: 0.5, to: 1, kind: "turn", hinge: 1}]
+  - id: "op-ground-east-2"
+    type: "core:window"
+    host: "w-dining-east"
+    jambs: {inside: ["p-ground-east-2-j1", "p-ground-east-2-j2"]}
+    reference: "finished"
+    sashes: [{from: 0, to: 0.5, kind: "turn", hinge: 0}, {from: 0.5, to: 1, kind: "turn", hinge: 1}]
+  - id: "op-ground-east-4"
+    type: "core:window"
+    host: "w-store-east"
+    jambs: {inside: ["p-ground-east-4-j1", "p-ground-east-4-j2"]}
+    reference: "finished"
+    sashes: [{from: 0, to: 0.5, kind: "turn", hinge: 0}, {from: 0.5, to: 1, kind: "turn", hinge: 1}]
+  - id: "op-parlour-door"
+    type: "core:door"
+    host: "w-parlour-hall"
+    jambs: {inside: ["p-parlour-door-j1", "p-parlour-door-j2"], outside: ["p-parlour-door-j3", "p-parlour-door-j4"]}
+    reference: "structural"
+    hinge: "p-parlour-door-j1"
+    swing: "r-parlour"
+  - id: "op-kitchen-door"
+    type: "core:door"
+    host: "w-kitchen-hall"
+    jambs: {inside: ["p-kitchen-door-j1", "p-kitchen-door-j2"], outside: ["p-kitchen-door-j3", "p-kitchen-door-j4"]}
+    reference: "structural"
+    hinge: "p-kitchen-door-j1"
+    swing: "r-kitchen"
+  - id: "op-dining-door"
+    type: "core:door"
+    host: "w-dining-hall"
+    jambs: {inside: ["p-dining-door-j1", "p-dining-door-j2"], outside: ["p-dining-door-j3", "p-dining-door-j4"]}
+    reference: "structural"
+    hinge: "p-dining-door-j1"
+    swing: "r-dining"
+  - id: "op-store-door"
+    type: "core:door"
+    host: "w-store-hall"
+    jambs: {inside: ["p-store-door-j1", "p-store-door-j2"], outside: ["p-store-door-j3", "p-store-door-j4"]}
+    reference: "structural"
+    hinge: "p-store-door-j1"
+    swing: "r-store"
+  - id: "op-front-door"
+    type: "core:door"
+    host: "w-hall-front"
+    jambs: {inside: ["p-front-door-j1", "p-front-door-j2"]}
+    reference: "structural"
+    hinge: "p-front-door-j1"
+    swing: "r-hall"
+  - id: "op-yard-door"
+    type: "core:door"
+    host: "w-hall-back"
+    jambs: {inside: ["p-yard-door-j1", "p-yard-door-j2"]}
+    reference: "structural"
+    hinge: "p-yard-door-j1"
+    swing: "r-hall"

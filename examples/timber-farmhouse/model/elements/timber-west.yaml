@@ -1,0 +1,322 @@
+points:
+  - {id: "p-west-ground-sill-1-1", kind: "structure"}
+  - {id: "p-west-ground-sill-1-2", kind: "structure"}
+  - {id: "p-west-ground-rail-1-1", kind: "structure"}
+  - {id: "p-west-ground-rail-1-2", kind: "structure"}
+  - {id: "p-west-ground-head-1", kind: "structure"}
+  - {id: "p-west-ground-head-2", kind: "structure"}
+  - {id: "p-west-ground-posts-1", kind: "structure"}
+  - {id: "p-west-ground-posts-2", kind: "structure"}
+  - {id: "p-west-ground-posts-3", kind: "structure"}
+  - {id: "p-west-ground-brace-1-1", kind: "structure"}
+  - {id: "p-west-ground-brace-1-2", kind: "structure"}
+  - {id: "p-west-ground-brace-2-1", kind: "structure"}
+  - {id: "p-west-ground-brace-2-2", kind: "structure"}
+  - {id: "p-west-upper-sill-1-1", kind: "structure"}
+  - {id: "p-west-upper-sill-1-2", kind: "structure"}
+  - {id: "p-west-upper-rail-1-1", kind: "structure"}
+  - {id: "p-west-upper-rail-1-2", kind: "structure"}
+  - {id: "p-west-upper-head-1", kind: "structure"}
+  - {id: "p-west-upper-head-2", kind: "structure"}
+  - {id: "p-west-upper-posts-1", kind: "structure"}
+  - {id: "p-west-upper-posts-2", kind: "structure"}
+  - {id: "p-west-upper-posts-3", kind: "structure"}
+  - {id: "p-west-upper-brace-1-1", kind: "structure"}
+  - {id: "p-west-upper-brace-1-2", kind: "structure"}
+  - {id: "p-west-upper-brace-2-1", kind: "structure"}
+  - {id: "p-west-upper-brace-2-2", kind: "structure"}
+  - {id: "p-west-upper-cross-2-1-1", kind: "structure"}
+  - {id: "p-west-upper-cross-2-1-2", kind: "structure"}
+  - {id: "p-west-upper-cross-2-2-1", kind: "structure"}
+  - {id: "p-west-upper-cross-2-2-2", kind: "structure"}
+  - {id: "p-west-upper-cross-4-1-1", kind: "structure"}
+  - {id: "p-west-upper-cross-4-1-2", kind: "structure"}
+  - {id: "p-west-upper-cross-4-2-1", kind: "structure"}
+  - {id: "p-west-upper-cross-4-2-2", kind: "structure"}
+  - {id: "p-west-attic-sill-1", kind: "structure"}
+  - {id: "p-west-attic-sill-2", kind: "structure"}
+  - {id: "p-west-attic-rail-1", kind: "structure"}
+  - {id: "p-west-attic-rail-2", kind: "structure"}
+  - {id: "p-west-attic-collar-1", kind: "structure"}
+  - {id: "p-west-attic-collar-2", kind: "structure"}
+  - {id: "p-west-attic-posts-2-1", kind: "structure"}
+  - {id: "p-west-attic-posts-2-2", kind: "structure"}
+  - {id: "p-west-attic-posts-2-3", kind: "structure"}
+  - {id: "p-west-attic-posts-3-1", kind: "structure"}
+  - {id: "p-west-attic-posts-3-2", kind: "structure"}
+  - {id: "p-west-attic-posts-3-3", kind: "structure"}
+  - {id: "p-west-attic-posts-1-1", kind: "structure"}
+  - {id: "p-west-attic-posts-1-2", kind: "structure"}
+  - {id: "p-west-attic-posts-1-3", kind: "structure"}
+  - {id: "p-west-attic-king-1", kind: "structure"}
+  - {id: "p-west-attic-king-2", kind: "structure"}
+  - {id: "p-west-attic-brace-1-1", kind: "structure"}
+  - {id: "p-west-attic-brace-1-2", kind: "structure"}
+  - {id: "p-west-attic-foot-1-1", kind: "structure"}
+  - {id: "p-west-attic-foot-1-2", kind: "structure"}
+  - {id: "p-west-attic-upper-1-1", kind: "structure"}
+  - {id: "p-west-attic-upper-1-2", kind: "structure"}
+  - {id: "p-west-attic-brace-2-1", kind: "structure"}
+  - {id: "p-west-attic-brace-2-2", kind: "structure"}
+  - {id: "p-west-attic-foot-2-1", kind: "structure"}
+  - {id: "p-west-attic-foot-2-2", kind: "structure"}
+  - {id: "p-west-attic-upper-2-1", kind: "structure"}
+  - {id: "p-west-attic-upper-2-2", kind: "structure"}
+  - {id: "p-west-attic-cross-3-1-1", kind: "structure"}
+  - {id: "p-west-attic-cross-3-1-2", kind: "structure"}
+  - {id: "p-west-attic-cross-3-2-1", kind: "structure"}
+  - {id: "p-west-attic-cross-3-2-2", kind: "structure"}
+elements:
+  - id: "e-west-ground-sill-1"
+    name: "Sill, west gable, ground floor"
+    names: {de: "Schwelle, Giebel West, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-west-ground-sill-1-1", "p-west-ground-sill-1-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-ground-rail-1"
+    name: "Rail, west gable, ground floor"
+    names: {de: "Brustriegel, Giebel West, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-west-ground-rail-1-1", "p-west-ground-rail-1-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-ground-head"
+    name: "Head beam, west gable, ground floor"
+    names: {de: "Rähm, Giebel West, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-west-ground-head-1", "p-west-ground-head-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-ground-posts"
+    name: "Posts, west gable, ground floor"
+    names: {de: "Ständer, Giebel West, Erdgeschoss"}
+    type: "core:post"
+    line: ["p-west-ground-posts-1", "p-west-ground-posts-2"]
+    level: "axis"
+    towards: "p-west-ground-posts-3"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-ground-brace-1"
+    name: "Brace at corner 1, west gable, ground floor"
+    names: {de: "Eckstrebe 1, Giebel West, Erdgeschoss"}
+    type: "core:brace"
+    line: ["p-west-ground-brace-1-1", "p-west-ground-brace-1-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-ground-brace-2"
+    name: "Brace at corner 2, west gable, ground floor"
+    names: {de: "Eckstrebe 2, Giebel West, Erdgeschoss"}
+    type: "core:brace"
+    line: ["p-west-ground-brace-2-1", "p-west-ground-brace-2-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-upper-sill-1"
+    name: "Sill, west gable, upper floor"
+    names: {de: "Schwelle, Giebel West, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-west-upper-sill-1-1", "p-west-upper-sill-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-upper-rail-1"
+    name: "Rail, west gable, upper floor"
+    names: {de: "Brustriegel, Giebel West, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-west-upper-rail-1-1", "p-west-upper-rail-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-upper-head"
+    name: "Head beam, west gable, upper floor"
+    names: {de: "Rähm, Giebel West, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-west-upper-head-1", "p-west-upper-head-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-upper-posts"
+    name: "Posts, west gable, upper floor"
+    names: {de: "Ständer, Giebel West, Obergeschoss"}
+    type: "core:post"
+    line: ["p-west-upper-posts-1", "p-west-upper-posts-2"]
+    level: "axis"
+    towards: "p-west-upper-posts-3"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-upper-brace-1"
+    name: "Brace at corner 1, west gable, upper floor"
+    names: {de: "Eckstrebe 1, Giebel West, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-west-upper-brace-1-1", "p-west-upper-brace-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-upper-brace-2"
+    name: "Brace at corner 2, west gable, upper floor"
+    names: {de: "Eckstrebe 2, Giebel West, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-west-upper-brace-2-1", "p-west-upper-brace-2-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-upper-cross-2-1"
+    name: "Cross 2, first arm, west gable, upper floor"
+    names: {de: "Andreaskreuz 2, erster Arm, Giebel West, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-west-upper-cross-2-1-1", "p-west-upper-cross-2-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-upper-cross-2-2"
+    name: "Cross 2, second arm, west gable, upper floor"
+    names: {de: "Andreaskreuz 2, zweiter Arm, Giebel West, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-west-upper-cross-2-2-1", "p-west-upper-cross-2-2-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-upper-cross-4-1"
+    name: "Cross 4, first arm, west gable, upper floor"
+    names: {de: "Andreaskreuz 4, erster Arm, Giebel West, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-west-upper-cross-4-1-1", "p-west-upper-cross-4-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-upper-cross-4-2"
+    name: "Cross 4, second arm, west gable, upper floor"
+    names: {de: "Andreaskreuz 4, zweiter Arm, Giebel West, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-west-upper-cross-4-2-1", "p-west-upper-cross-4-2-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-attic-sill"
+    name: "Sill, west gable, attic"
+    names: {de: "Schwelle, Giebel West, Dachboden"}
+    type: "core:beam"
+    line: ["p-west-attic-sill-1", "p-west-attic-sill-2"]
+    level: "axis"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-attic-rail"
+    name: "Rail, west gable, attic"
+    names: {de: "Brustriegel, Giebel West, Dachboden"}
+    type: "core:beam"
+    line: ["p-west-attic-rail-1", "p-west-attic-rail-2"]
+    level: "axis"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-attic-collar"
+    name: "Collar rail, west gable, attic"
+    names: {de: "Kehlriegel, Giebel West, Dachboden"}
+    type: "core:beam"
+    line: ["p-west-attic-collar-1", "p-west-attic-collar-2"]
+    level: "axis"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-attic-posts-2"
+    name: "Posts 2, west gable, attic"
+    names: {de: "Ständer 2, Giebel West, Dachboden"}
+    type: "core:post"
+    line: ["p-west-attic-posts-2-1", "p-west-attic-posts-2-2"]
+    level: "axis"
+    towards: "p-west-attic-posts-2-3"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-attic-posts-3"
+    name: "Posts 3, west gable, attic"
+    names: {de: "Ständer 3, Giebel West, Dachboden"}
+    type: "core:post"
+    line: ["p-west-attic-posts-3-1", "p-west-attic-posts-3-2"]
+    level: "axis"
+    towards: "p-west-attic-posts-3-3"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-attic-posts-1"
+    name: "Posts 1, west gable, attic"
+    names: {de: "Ständer 1, Giebel West, Dachboden"}
+    type: "core:post"
+    line: ["p-west-attic-posts-1-1", "p-west-attic-posts-1-2"]
+    level: "axis"
+    towards: "p-west-attic-posts-1-3"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-attic-king"
+    name: "Upper post, west gable, attic"
+    names: {de: "Firstständer, Giebel West, Dachboden"}
+    type: "core:post"
+    line: ["p-west-attic-king-1", "p-west-attic-king-2"]
+    level: "axis"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-attic-brace-1"
+    name: "Brace 1, west gable, attic"
+    names: {de: "Strebe 1, Giebel West, Dachboden"}
+    type: "core:brace"
+    line: ["p-west-attic-brace-1-1", "p-west-attic-brace-1-2"]
+    level: "axis"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-attic-foot-1"
+    name: "Foot brace 1, west gable, attic"
+    names: {de: "Fußstrebe 1, Giebel West, Dachboden"}
+    type: "core:brace"
+    line: ["p-west-attic-foot-1-1", "p-west-attic-foot-1-2"]
+    level: "axis"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-attic-upper-1"
+    name: "Upper brace 1, west gable, attic"
+    names: {de: "Obere Strebe 1, Giebel West, Dachboden"}
+    type: "core:brace"
+    line: ["p-west-attic-upper-1-1", "p-west-attic-upper-1-2"]
+    level: "axis"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-attic-brace-2"
+    name: "Brace 2, west gable, attic"
+    names: {de: "Strebe 2, Giebel West, Dachboden"}
+    type: "core:brace"
+    line: ["p-west-attic-brace-2-1", "p-west-attic-brace-2-2"]
+    level: "axis"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-attic-foot-2"
+    name: "Foot brace 2, west gable, attic"
+    names: {de: "Fußstrebe 2, Giebel West, Dachboden"}
+    type: "core:brace"
+    line: ["p-west-attic-foot-2-1", "p-west-attic-foot-2-2"]
+    level: "axis"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-attic-upper-2"
+    name: "Upper brace 2, west gable, attic"
+    names: {de: "Obere Strebe 2, Giebel West, Dachboden"}
+    type: "core:brace"
+    line: ["p-west-attic-upper-2-1", "p-west-attic-upper-2-2"]
+    level: "axis"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-attic-cross-3-1"
+    name: "Cross 3, first arm, west gable, attic"
+    names: {de: "Andreaskreuz 3, erster Arm, Giebel West, Dachboden"}
+    type: "core:brace"
+    line: ["p-west-attic-cross-3-1-1", "p-west-attic-cross-3-1-2"]
+    level: "axis"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}
+  - id: "e-west-attic-cross-3-2"
+    name: "Cross 3, second arm, west gable, attic"
+    names: {de: "Andreaskreuz 3, zweiter Arm, Giebel West, Dachboden"}
+    type: "core:brace"
+    line: ["p-west-attic-cross-3-2-1", "p-west-attic-cross-3-2-2"]
+    level: "axis"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}

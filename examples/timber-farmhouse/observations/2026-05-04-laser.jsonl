@@ -1,0 +1,309 @@
+{"id": "o-2026-05-04-laser-0001", "kind": "coordinate", "at": "p-parlour-1", "value": [180, 180], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0002", "kind": "coordinate", "at": "p-parlour-2", "value": [4536, 180], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0003", "kind": "coordinate", "at": "p-parlour-3", "value": [4536, 4717], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0004", "kind": "coordinate", "at": "p-parlour-4", "value": [180, 4717], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0005", "kind": "distance", "from": "p-parlour-1", "to": "p-parlour-2", "value": 4356, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0006", "kind": "distance", "from": "p-parlour-2", "to": "p-parlour-3", "value": 4537, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0007", "kind": "distance", "from": "p-parlour-1", "to": "p-parlour-3", "value": 6290, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0008", "kind": "distance", "from": "p-parlour-2", "to": "p-parlour-4", "value": 6290, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0009", "kind": "clear_height", "at": "p-parlour-1", "value": 2750, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0010", "kind": "coordinate", "at": "p-kitchen-1", "value": [180, 4857], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0011", "kind": "coordinate", "at": "p-kitchen-2", "value": [4536, 4857], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0012", "kind": "coordinate", "at": "p-kitchen-3", "value": [4536, 8220], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0013", "kind": "coordinate", "at": "p-kitchen-4", "value": [180, 8220], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0014", "kind": "distance", "from": "p-kitchen-1", "to": "p-kitchen-2", "value": 4356, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0015", "kind": "distance", "from": "p-kitchen-2", "to": "p-kitchen-3", "value": 3363, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0016", "kind": "distance", "from": "p-kitchen-1", "to": "p-kitchen-3", "value": 5503, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0017", "kind": "distance", "from": "p-kitchen-2", "to": "p-kitchen-4", "value": 5503, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0018", "kind": "clear_height", "at": "p-kitchen-1", "value": 2750, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0019", "kind": "coordinate", "at": "p-hall-1", "value": [4676, 180], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0020", "kind": "coordinate", "at": "p-hall-2", "value": [7924, 180], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0021", "kind": "coordinate", "at": "p-hall-3", "value": [7924, 8220], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0022", "kind": "coordinate", "at": "p-hall-4", "value": [4676, 8220], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0023", "kind": "distance", "from": "p-hall-1", "to": "p-hall-2", "value": 3247, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0024", "kind": "distance", "from": "p-hall-2", "to": "p-hall-3", "value": 8040, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0025", "kind": "distance", "from": "p-hall-1", "to": "p-hall-3", "value": 8671, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0026", "kind": "distance", "from": "p-hall-2", "to": "p-hall-4", "value": 8671, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0027", "kind": "clear_height", "at": "p-hall-1", "value": 2750, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0028", "kind": "coordinate", "at": "p-dining-1", "value": [8064, 180], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0029", "kind": "coordinate", "at": "p-dining-2", "value": [12420, 180], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0030", "kind": "coordinate", "at": "p-dining-3", "value": [12420, 4717], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0031", "kind": "coordinate", "at": "p-dining-4", "value": [8064, 4717], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0032", "kind": "distance", "from": "p-dining-1", "to": "p-dining-2", "value": 4356, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0033", "kind": "distance", "from": "p-dining-2", "to": "p-dining-3", "value": 4537, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0034", "kind": "distance", "from": "p-dining-1", "to": "p-dining-3", "value": 6290, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0035", "kind": "distance", "from": "p-dining-2", "to": "p-dining-4", "value": 6290, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0036", "kind": "clear_height", "at": "p-dining-1", "value": 2750, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0037", "kind": "coordinate", "at": "p-store-1", "value": [8064, 4857], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0038", "kind": "coordinate", "at": "p-store-2", "value": [12420, 4857], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0039", "kind": "coordinate", "at": "p-store-3", "value": [12420, 8220], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0040", "kind": "coordinate", "at": "p-store-4", "value": [8064, 8220], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0041", "kind": "distance", "from": "p-store-1", "to": "p-store-2", "value": 4356, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0042", "kind": "distance", "from": "p-store-2", "to": "p-store-3", "value": 3363, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0043", "kind": "distance", "from": "p-store-1", "to": "p-store-3", "value": 5503, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0044", "kind": "distance", "from": "p-store-2", "to": "p-store-4", "value": 5503, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0045", "kind": "clear_height", "at": "p-store-1", "value": 2750, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0046", "kind": "coordinate", "at": "p-blue-1", "value": [180, -120], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0047", "kind": "coordinate", "at": "p-blue-2", "value": [4536, -120], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0048", "kind": "coordinate", "at": "p-blue-3", "value": [4536, 4760], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0049", "kind": "coordinate", "at": "p-blue-4", "value": [180, 4760], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0050", "kind": "distance", "from": "p-blue-1", "to": "p-blue-2", "value": 4356, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0051", "kind": "distance", "from": "p-blue-2", "to": "p-blue-3", "value": 4880, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0052", "kind": "distance", "from": "p-blue-1", "to": "p-blue-3", "value": 6542, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0053", "kind": "distance", "from": "p-blue-2", "to": "p-blue-4", "value": 6542, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0054", "kind": "clear_height", "at": "p-blue-1", "value": 2650, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0055", "kind": "coordinate", "at": "p-back-west-1", "value": [180, 4900], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0056", "kind": "coordinate", "at": "p-back-west-2", "value": [4536, 4900], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0057", "kind": "coordinate", "at": "p-back-west-3", "value": [4536, 8520], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0058", "kind": "coordinate", "at": "p-back-west-4", "value": [180, 8520], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0059", "kind": "distance", "from": "p-back-west-1", "to": "p-back-west-2", "value": 4356, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0060", "kind": "distance", "from": "p-back-west-2", "to": "p-back-west-3", "value": 3620, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0061", "kind": "distance", "from": "p-back-west-1", "to": "p-back-west-3", "value": 5664, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0062", "kind": "distance", "from": "p-back-west-2", "to": "p-back-west-4", "value": 5664, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0063", "kind": "clear_height", "at": "p-back-west-1", "value": 2650, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0064", "kind": "coordinate", "at": "p-landing-1", "value": [4676, -120], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0065", "kind": "coordinate", "at": "p-landing-2", "value": [7924, -120], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0066", "kind": "coordinate", "at": "p-landing-3", "value": [7924, 8520], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0067", "kind": "coordinate", "at": "p-landing-4", "value": [4676, 8520], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0068", "kind": "distance", "from": "p-landing-1", "to": "p-landing-2", "value": 3247, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0069", "kind": "distance", "from": "p-landing-2", "to": "p-landing-3", "value": 8640, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0070", "kind": "distance", "from": "p-landing-1", "to": "p-landing-3", "value": 9230, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0071", "kind": "distance", "from": "p-landing-2", "to": "p-landing-4", "value": 9230, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0072", "kind": "clear_height", "at": "p-landing-1", "value": 2650, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0073", "kind": "coordinate", "at": "p-front-east-1", "value": [8064, -120], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0074", "kind": "coordinate", "at": "p-front-east-2", "value": [12420, -120], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0075", "kind": "coordinate", "at": "p-front-east-3", "value": [12420, 4760], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0076", "kind": "coordinate", "at": "p-front-east-4", "value": [8064, 4760], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0077", "kind": "distance", "from": "p-front-east-1", "to": "p-front-east-2", "value": 4356, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0078", "kind": "distance", "from": "p-front-east-2", "to": "p-front-east-3", "value": 4880, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0079", "kind": "distance", "from": "p-front-east-1", "to": "p-front-east-3", "value": 6542, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0080", "kind": "distance", "from": "p-front-east-2", "to": "p-front-east-4", "value": 6542, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0081", "kind": "clear_height", "at": "p-front-east-1", "value": 2650, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0082", "kind": "coordinate", "at": "p-back-east-1", "value": [8064, 4900], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0083", "kind": "coordinate", "at": "p-back-east-2", "value": [12420, 4900], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0084", "kind": "coordinate", "at": "p-back-east-3", "value": [12420, 8520], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0085", "kind": "coordinate", "at": "p-back-east-4", "value": [8064, 8520], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0086", "kind": "distance", "from": "p-back-east-1", "to": "p-back-east-2", "value": 4356, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0087", "kind": "distance", "from": "p-back-east-2", "to": "p-back-east-3", "value": 3620, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0088", "kind": "distance", "from": "p-back-east-1", "to": "p-back-east-3", "value": 5664, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0089", "kind": "distance", "from": "p-back-east-2", "to": "p-back-east-4", "value": 5664, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0090", "kind": "clear_height", "at": "p-back-east-1", "value": 2650, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0091", "kind": "coordinate", "at": "p-loft-1", "value": [180, -120], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0092", "kind": "coordinate", "at": "p-loft-2", "value": [12420, -120], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0093", "kind": "coordinate", "at": "p-loft-3", "value": [12420, 8520], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0094", "kind": "coordinate", "at": "p-loft-4", "value": [180, 8520], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0095", "kind": "distance", "from": "p-loft-1", "to": "p-loft-2", "value": 12240, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0096", "kind": "distance", "from": "p-loft-2", "to": "p-loft-3", "value": 8640, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0097", "kind": "distance", "from": "p-loft-1", "to": "p-loft-3", "value": 14982, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0098", "kind": "distance", "from": "p-loft-2", "to": "p-loft-4", "value": 14982, "sigma": 3, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0099", "kind": "coordinate", "at": "p-ground-front-2-j1", "value": [2438, 180], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0100", "kind": "coordinate", "at": "p-ground-front-2-j2", "value": [3387, 180], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0101", "kind": "dimension", "target": "op-ground-front-2", "param": "height_left", "value": 1440, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0102", "kind": "dimension", "target": "op-ground-front-2", "param": "height_right", "value": 1440, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0103", "kind": "dimension", "target": "op-ground-front-2", "param": "sill_height", "value": 900, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0104", "kind": "coordinate", "at": "p-ground-front-3-j1", "value": [3567, 180], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0105", "kind": "coordinate", "at": "p-ground-front-3-j2", "value": [4516, 180], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0106", "kind": "dimension", "target": "op-ground-front-3", "param": "height_left", "value": 1440, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0107", "kind": "dimension", "target": "op-ground-front-3", "param": "height_right", "value": 1440, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0108", "kind": "dimension", "target": "op-ground-front-3", "param": "sill_height", "value": 900, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0109", "kind": "coordinate", "at": "p-ground-front-7-j1", "value": [8084, 180], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0110", "kind": "coordinate", "at": "p-ground-front-7-j2", "value": [9033, 180], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0111", "kind": "dimension", "target": "op-ground-front-7", "param": "height_left", "value": 1440, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0112", "kind": "dimension", "target": "op-ground-front-7", "param": "height_right", "value": 1440, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0113", "kind": "dimension", "target": "op-ground-front-7", "param": "sill_height", "value": 900, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0114", "kind": "coordinate", "at": "p-ground-front-8-j1", "value": [9213, 180], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0115", "kind": "coordinate", "at": "p-ground-front-8-j2", "value": [10162, 180], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0116", "kind": "dimension", "target": "op-ground-front-8", "param": "height_left", "value": 1440, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0117", "kind": "dimension", "target": "op-ground-front-8", "param": "height_right", "value": 1440, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0118", "kind": "dimension", "target": "op-ground-front-8", "param": "sill_height", "value": 900, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0119", "kind": "coordinate", "at": "p-ground-back-2-j1", "value": [3387, 8220], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0120", "kind": "coordinate", "at": "p-ground-back-2-j2", "value": [2438, 8220], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0121", "kind": "dimension", "target": "op-ground-back-2", "param": "height_left", "value": 1440, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0122", "kind": "dimension", "target": "op-ground-back-2", "param": "height_right", "value": 1440, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0123", "kind": "dimension", "target": "op-ground-back-2", "param": "sill_height", "value": 900, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0124", "kind": "coordinate", "at": "p-ground-back-8-j1", "value": [10162, 8220], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0125", "kind": "coordinate", "at": "p-ground-back-8-j2", "value": [9213, 8220], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0126", "kind": "dimension", "target": "op-ground-back-8", "param": "height_left", "value": 1440, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0127", "kind": "dimension", "target": "op-ground-back-8", "param": "height_right", "value": 1440, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0128", "kind": "dimension", "target": "op-ground-back-8", "param": "sill_height", "value": 900, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0129", "kind": "coordinate", "at": "p-ground-west-2-j1", "value": [180, 3523], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0130", "kind": "coordinate", "at": "p-ground-west-2-j2", "value": [180, 2529], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0131", "kind": "dimension", "target": "op-ground-west-2", "param": "height_left", "value": 1440, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0132", "kind": "dimension", "target": "op-ground-west-2", "param": "height_right", "value": 1440, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0133", "kind": "dimension", "target": "op-ground-west-2", "param": "sill_height", "value": 900, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0134", "kind": "coordinate", "at": "p-ground-west-4-j1", "value": [180, 5871], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0135", "kind": "coordinate", "at": "p-ground-west-4-j2", "value": [180, 4877], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0136", "kind": "dimension", "target": "op-ground-west-4", "param": "height_left", "value": 1440, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0137", "kind": "dimension", "target": "op-ground-west-4", "param": "height_right", "value": 1440, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0138", "kind": "dimension", "target": "op-ground-west-4", "param": "sill_height", "value": 900, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0139", "kind": "coordinate", "at": "p-ground-east-2-j1", "value": [12420, 2529], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0140", "kind": "coordinate", "at": "p-ground-east-2-j2", "value": [12420, 3523], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0141", "kind": "dimension", "target": "op-ground-east-2", "param": "height_left", "value": 1440, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0142", "kind": "dimension", "target": "op-ground-east-2", "param": "height_right", "value": 1440, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0143", "kind": "dimension", "target": "op-ground-east-2", "param": "sill_height", "value": 900, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0144", "kind": "coordinate", "at": "p-ground-east-4-j1", "value": [12420, 4877], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0145", "kind": "coordinate", "at": "p-ground-east-4-j2", "value": [12420, 5871], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0146", "kind": "dimension", "target": "op-ground-east-4", "param": "height_left", "value": 1440, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0147", "kind": "dimension", "target": "op-ground-east-4", "param": "height_right", "value": 1440, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0148", "kind": "dimension", "target": "op-ground-east-4", "param": "sill_height", "value": 900, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0149", "kind": "coordinate", "at": "p-parlour-door-j1", "value": [4536, 1354], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0150", "kind": "coordinate", "at": "p-parlour-door-j2", "value": [4536, 2349], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0151", "kind": "coordinate", "at": "p-parlour-door-j3", "value": [4676, 1354], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0152", "kind": "coordinate", "at": "p-parlour-door-j4", "value": [4676, 2349], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0153", "kind": "dimension", "target": "op-parlour-door", "param": "height_left", "value": 2000, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0154", "kind": "dimension", "target": "op-parlour-door", "param": "height_right", "value": 2000, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0155", "kind": "dimension", "target": "op-parlour-door", "param": "sill_height", "value": 0, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0156", "kind": "coordinate", "at": "p-kitchen-door-j1", "value": [4536, 6051], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0157", "kind": "coordinate", "at": "p-kitchen-door-j2", "value": [4536, 7046], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0158", "kind": "coordinate", "at": "p-kitchen-door-j3", "value": [4676, 6051], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0159", "kind": "coordinate", "at": "p-kitchen-door-j4", "value": [4676, 7046], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0160", "kind": "dimension", "target": "op-kitchen-door", "param": "height_left", "value": 2000, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0161", "kind": "dimension", "target": "op-kitchen-door", "param": "height_right", "value": 2000, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0162", "kind": "dimension", "target": "op-kitchen-door", "param": "sill_height", "value": 0, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0163", "kind": "coordinate", "at": "p-dining-door-j1", "value": [8064, 2349], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0164", "kind": "coordinate", "at": "p-dining-door-j2", "value": [8064, 1354], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0165", "kind": "coordinate", "at": "p-dining-door-j3", "value": [7924, 2349], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0166", "kind": "coordinate", "at": "p-dining-door-j4", "value": [7924, 1354], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0167", "kind": "dimension", "target": "op-dining-door", "param": "height_left", "value": 2000, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0168", "kind": "dimension", "target": "op-dining-door", "param": "height_right", "value": 2000, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0169", "kind": "dimension", "target": "op-dining-door", "param": "sill_height", "value": 0, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0170", "kind": "coordinate", "at": "p-store-door-j1", "value": [8064, 7046], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0171", "kind": "coordinate", "at": "p-store-door-j2", "value": [8064, 6051], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0172", "kind": "coordinate", "at": "p-store-door-j3", "value": [7924, 7046], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0173", "kind": "coordinate", "at": "p-store-door-j4", "value": [7924, 6051], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0174", "kind": "dimension", "target": "op-store-door", "param": "height_left", "value": 2000, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0175", "kind": "dimension", "target": "op-store-door", "param": "height_right", "value": 2000, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0176", "kind": "dimension", "target": "op-store-door", "param": "sill_height", "value": 0, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0177", "kind": "coordinate", "at": "p-upper-front-2-j1", "value": [2438, -120], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0178", "kind": "coordinate", "at": "p-upper-front-2-j2", "value": [3387, -120], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0179", "kind": "dimension", "target": "op-upper-front-2", "param": "height_left", "value": 1340, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0180", "kind": "dimension", "target": "op-upper-front-2", "param": "height_right", "value": 1340, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0181", "kind": "dimension", "target": "op-upper-front-2", "param": "sill_height", "value": 900, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0182", "kind": "coordinate", "at": "p-upper-front-3-j1", "value": [3567, -120], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0183", "kind": "coordinate", "at": "p-upper-front-3-j2", "value": [4516, -120], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0184", "kind": "dimension", "target": "op-upper-front-3", "param": "height_left", "value": 1340, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0185", "kind": "dimension", "target": "op-upper-front-3", "param": "height_right", "value": 1340, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0186", "kind": "dimension", "target": "op-upper-front-3", "param": "sill_height", "value": 900, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0187", "kind": "coordinate", "at": "p-upper-front-7-j1", "value": [8084, -120], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0188", "kind": "coordinate", "at": "p-upper-front-7-j2", "value": [9033, -120], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0189", "kind": "dimension", "target": "op-upper-front-7", "param": "height_left", "value": 1340, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0190", "kind": "dimension", "target": "op-upper-front-7", "param": "height_right", "value": 1340, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0191", "kind": "dimension", "target": "op-upper-front-7", "param": "sill_height", "value": 900, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0192", "kind": "coordinate", "at": "p-upper-front-8-j1", "value": [9213, -120], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0193", "kind": "coordinate", "at": "p-upper-front-8-j2", "value": [10162, -120], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0194", "kind": "dimension", "target": "op-upper-front-8", "param": "height_left", "value": 1340, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0195", "kind": "dimension", "target": "op-upper-front-8", "param": "height_right", "value": 1340, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0196", "kind": "dimension", "target": "op-upper-front-8", "param": "sill_height", "value": 900, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0197", "kind": "coordinate", "at": "p-upper-back-2-j1", "value": [3387, 8520], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0198", "kind": "coordinate", "at": "p-upper-back-2-j2", "value": [2438, 8520], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0199", "kind": "dimension", "target": "op-upper-back-2", "param": "height_left", "value": 1340, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0200", "kind": "dimension", "target": "op-upper-back-2", "param": "height_right", "value": 1340, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0201", "kind": "dimension", "target": "op-upper-back-2", "param": "sill_height", "value": 900, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0202", "kind": "coordinate", "at": "p-upper-back-8-j1", "value": [10162, 8520], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0203", "kind": "coordinate", "at": "p-upper-back-8-j2", "value": [9213, 8520], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0204", "kind": "dimension", "target": "op-upper-back-8", "param": "height_left", "value": 1340, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0205", "kind": "dimension", "target": "op-upper-back-8", "param": "height_right", "value": 1340, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0206", "kind": "dimension", "target": "op-upper-back-8", "param": "sill_height", "value": 900, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0207", "kind": "coordinate", "at": "p-upper-front-5-j1", "value": [5825, -120], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0208", "kind": "coordinate", "at": "p-upper-front-5-j2", "value": [6775, -120], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0209", "kind": "dimension", "target": "op-upper-front-5", "param": "height_left", "value": 1340, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0210", "kind": "dimension", "target": "op-upper-front-5", "param": "height_right", "value": 1340, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0211", "kind": "dimension", "target": "op-upper-front-5", "param": "sill_height", "value": 900, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0212", "kind": "coordinate", "at": "p-upper-back-5-j1", "value": [6775, 8520], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0213", "kind": "coordinate", "at": "p-upper-back-5-j2", "value": [5825, 8520], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0214", "kind": "dimension", "target": "op-upper-back-5", "param": "height_left", "value": 1340, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0215", "kind": "dimension", "target": "op-upper-back-5", "param": "height_right", "value": 1340, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0216", "kind": "dimension", "target": "op-upper-back-5", "param": "sill_height", "value": 900, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0217", "kind": "coordinate", "at": "p-upper-back-3-j1", "value": [4516, 8520], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0218", "kind": "coordinate", "at": "p-upper-back-3-j2", "value": [3567, 8520], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0219", "kind": "dimension", "target": "op-upper-back-3", "param": "height_left", "value": 1340, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0220", "kind": "dimension", "target": "op-upper-back-3", "param": "height_right", "value": 1340, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0221", "kind": "dimension", "target": "op-upper-back-3", "param": "sill_height", "value": 900, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0222", "kind": "coordinate", "at": "p-upper-back-7-j1", "value": [9033, 8520], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0223", "kind": "coordinate", "at": "p-upper-back-7-j2", "value": [8084, 8520], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0224", "kind": "dimension", "target": "op-upper-back-7", "param": "height_left", "value": 1340, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0225", "kind": "dimension", "target": "op-upper-back-7", "param": "height_right", "value": 1340, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0226", "kind": "dimension", "target": "op-upper-back-7", "param": "sill_height", "value": 900, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0227", "kind": "coordinate", "at": "p-upper-west-2-j1", "value": [180, 3480], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0228", "kind": "coordinate", "at": "p-upper-west-2-j2", "value": [180, 2400], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0229", "kind": "dimension", "target": "op-upper-west-2", "param": "height_left", "value": 1340, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0230", "kind": "dimension", "target": "op-upper-west-2", "param": "height_right", "value": 1340, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0231", "kind": "dimension", "target": "op-upper-west-2", "param": "sill_height", "value": 900, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0232", "kind": "coordinate", "at": "p-upper-west-4-j1", "value": [180, 6000], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0233", "kind": "coordinate", "at": "p-upper-west-4-j2", "value": [180, 4920], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0234", "kind": "dimension", "target": "op-upper-west-4", "param": "height_left", "value": 1340, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0235", "kind": "dimension", "target": "op-upper-west-4", "param": "height_right", "value": 1340, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0236", "kind": "dimension", "target": "op-upper-west-4", "param": "sill_height", "value": 900, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0237", "kind": "coordinate", "at": "p-upper-east-2-j1", "value": [12420, 2400], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0238", "kind": "coordinate", "at": "p-upper-east-2-j2", "value": [12420, 3480], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0239", "kind": "dimension", "target": "op-upper-east-2", "param": "height_left", "value": 1340, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0240", "kind": "dimension", "target": "op-upper-east-2", "param": "height_right", "value": 1340, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0241", "kind": "dimension", "target": "op-upper-east-2", "param": "sill_height", "value": 900, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0242", "kind": "coordinate", "at": "p-upper-east-4-j1", "value": [12420, 4920], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0243", "kind": "coordinate", "at": "p-upper-east-4-j2", "value": [12420, 6000], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0244", "kind": "dimension", "target": "op-upper-east-4", "param": "height_left", "value": 1340, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0245", "kind": "dimension", "target": "op-upper-east-4", "param": "height_right", "value": 1340, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0246", "kind": "dimension", "target": "op-upper-east-4", "param": "sill_height", "value": 900, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0247", "kind": "coordinate", "at": "p-blue-door-j1", "value": [4536, 1140], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0248", "kind": "coordinate", "at": "p-blue-door-j2", "value": [4536, 2220], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0249", "kind": "coordinate", "at": "p-blue-door-j3", "value": [4676, 1140], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0250", "kind": "coordinate", "at": "p-blue-door-j4", "value": [4676, 2220], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0251", "kind": "dimension", "target": "op-blue-door", "param": "height_left", "value": 2000, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0252", "kind": "dimension", "target": "op-blue-door", "param": "height_right", "value": 2000, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0253", "kind": "dimension", "target": "op-blue-door", "param": "sill_height", "value": 0, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0254", "kind": "coordinate", "at": "p-back-west-door-j1", "value": [4536, 6180], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0255", "kind": "coordinate", "at": "p-back-west-door-j2", "value": [4536, 7260], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0256", "kind": "coordinate", "at": "p-back-west-door-j3", "value": [4676, 6180], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0257", "kind": "coordinate", "at": "p-back-west-door-j4", "value": [4676, 7260], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0258", "kind": "dimension", "target": "op-back-west-door", "param": "height_left", "value": 2000, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0259", "kind": "dimension", "target": "op-back-west-door", "param": "height_right", "value": 2000, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0260", "kind": "dimension", "target": "op-back-west-door", "param": "sill_height", "value": 0, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0261", "kind": "coordinate", "at": "p-front-east-door-j1", "value": [8064, 2220], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0262", "kind": "coordinate", "at": "p-front-east-door-j2", "value": [8064, 1140], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0263", "kind": "coordinate", "at": "p-front-east-door-j3", "value": [7924, 2220], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0264", "kind": "coordinate", "at": "p-front-east-door-j4", "value": [7924, 1140], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0265", "kind": "dimension", "target": "op-front-east-door", "param": "height_left", "value": 2000, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0266", "kind": "dimension", "target": "op-front-east-door", "param": "height_right", "value": 2000, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0267", "kind": "dimension", "target": "op-front-east-door", "param": "sill_height", "value": 0, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0268", "kind": "coordinate", "at": "p-back-east-door-j1", "value": [8064, 7260], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0269", "kind": "coordinate", "at": "p-back-east-door-j2", "value": [8064, 6180], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0270", "kind": "coordinate", "at": "p-back-east-door-j3", "value": [7924, 7260], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0271", "kind": "coordinate", "at": "p-back-east-door-j4", "value": [7924, 6180], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0272", "kind": "dimension", "target": "op-back-east-door", "param": "height_left", "value": 2000, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0273", "kind": "dimension", "target": "op-back-east-door", "param": "height_right", "value": 2000, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0274", "kind": "dimension", "target": "op-back-east-door", "param": "sill_height", "value": 0, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0275", "kind": "coordinate", "at": "p-front-door-j1", "value": [5825, 180], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0276", "kind": "coordinate", "at": "p-front-door-j2", "value": [6775, 180], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0277", "kind": "dimension", "target": "op-front-door", "param": "height_left", "value": 2080, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0278", "kind": "dimension", "target": "op-front-door", "param": "height_right", "value": 2080, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0279", "kind": "dimension", "target": "op-front-door", "param": "sill_height", "value": 0, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0280", "kind": "coordinate", "at": "p-yard-door-j1", "value": [6775, 8220], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0281", "kind": "coordinate", "at": "p-yard-door-j2", "value": [5825, 8220], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0282", "kind": "dimension", "target": "op-yard-door", "param": "height_left", "value": 2080, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0283", "kind": "dimension", "target": "op-yard-door", "param": "height_right", "value": 2080, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0284", "kind": "dimension", "target": "op-yard-door", "param": "sill_height", "value": 0, "sigma": 2, "reference": "structural", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0285", "kind": "coordinate", "at": "p-loft-west-j1", "value": [180, 4740], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0286", "kind": "coordinate", "at": "p-loft-west-j2", "value": [180, 3660], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0287", "kind": "dimension", "target": "op-loft-west", "param": "height_left", "value": 1190, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0288", "kind": "dimension", "target": "op-loft-west", "param": "height_right", "value": 1190, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0289", "kind": "dimension", "target": "op-loft-west", "param": "sill_height", "value": 900, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0290", "kind": "coordinate", "at": "p-loft-east-j1", "value": [12420, 3660], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0291", "kind": "coordinate", "at": "p-loft-east-j2", "value": [12420, 4740], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0292", "kind": "dimension", "target": "op-loft-east", "param": "height_left", "value": 1190, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0293", "kind": "dimension", "target": "op-loft-east", "param": "height_right", "value": 1190, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0294", "kind": "dimension", "target": "op-loft-east", "param": "sill_height", "value": 900, "sigma": 2, "reference": "reveal", "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0295", "kind": "level_transfer", "from": "s-ground", "to": "s-upper", "value": 2800, "sigma": 4, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0296", "kind": "level_transfer", "from": "s-upper", "to": "s-attic", "value": 2700, "sigma": 4, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0297", "kind": "dimension", "target": "bldg-timber-farmhouse", "param": "ground", "value": -170, "sigma": 10, "instrument": "laser", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0298", "kind": "dimension", "target": "b-frame/plaster_in", "param": "thickness", "value": 15, "sigma": 3, "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0299", "kind": "dimension", "target": "b-frame/frame", "param": "thickness", "value": 150, "sigma": 3, "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0300", "kind": "dimension", "target": "b-frame/render", "param": "thickness", "value": 15, "sigma": 3, "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0301", "kind": "dimension", "target": "b-inner/plaster_a", "param": "thickness", "value": 10, "sigma": 3, "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0302", "kind": "dimension", "target": "b-inner/frame", "param": "thickness", "value": 120, "sigma": 3, "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0303", "kind": "dimension", "target": "b-inner/plaster_b", "param": "thickness", "value": 10, "sigma": 3, "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0304", "kind": "coordinate", "at": "p-stair-lower-1", "value": [7429, 2350], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0305", "kind": "coordinate", "at": "p-stair-lower-2", "value": [7429, 5600], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0306", "kind": "dimension", "target": "e-stair-lower", "param": "width", "value": 880, "sigma": 3, "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0307", "kind": "coordinate", "at": "p-stair-upper-1", "value": [7429, 2350], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0308", "kind": "coordinate", "at": "p-stair-upper-2", "value": [7429, 5470], "sigma": 3, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-04-laser-0309", "kind": "dimension", "target": "e-stair-upper", "param": "width", "value": 880, "sigma": 3, "instrument": "folding_rule", "source": "survey", "by": "surveyor"}

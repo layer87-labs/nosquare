@@ -1,0 +1,82 @@
+points:
+  - {id: "p-joists-upper-1", kind: "structure"}
+  - {id: "p-joists-upper-2", kind: "structure"}
+  - {id: "p-joists-upper-3", kind: "structure"}
+  - {id: "p-joists-end-upper-1", kind: "structure"}
+  - {id: "p-joists-end-upper-2", kind: "structure"}
+  - {id: "p-joists-end-upper-3", kind: "structure"}
+  - {id: "p-joists-attic-1", kind: "structure"}
+  - {id: "p-joists-attic-2", kind: "structure"}
+  - {id: "p-joists-attic-3", kind: "structure"}
+  - {id: "p-joists-end-attic-1", kind: "structure"}
+  - {id: "p-joists-end-attic-2", kind: "structure"}
+  - {id: "p-joists-end-attic-3", kind: "structure"}
+  - {id: "p-girder-ground-1-1", kind: "structure"}
+  - {id: "p-girder-ground-1-2", kind: "structure"}
+  - {id: "p-girder-ground-2-1", kind: "structure"}
+  - {id: "p-girder-ground-2-2", kind: "structure"}
+  - {id: "p-girder-upper-1-1", kind: "structure"}
+  - {id: "p-girder-upper-1-2", kind: "structure"}
+  - {id: "p-girder-upper-2-1", kind: "structure"}
+  - {id: "p-girder-upper-2-2", kind: "structure"}
+elements:
+  - id: "e-joists-upper"
+    name: "Joists below the upper floor"
+    names: {de: "Deckenbalken unter dem Obergeschoss"}
+    type: "core:beam"
+    line: ["p-joists-upper-1", "p-joists-upper-2"]
+    level: "top"
+    towards: "p-joists-upper-3"
+    props: {core.material: "dark oak"}
+  - id: "e-joists-end-upper"
+    name: "Joists in the gables below the upper floor"
+    names: {de: "Giebelbalken unter dem Obergeschoss"}
+    type: "core:beam"
+    line: ["p-joists-end-upper-1", "p-joists-end-upper-2"]
+    level: "top"
+    towards: "p-joists-end-upper-3"
+    props: {core.material: "dark oak"}
+  - id: "e-joists-attic"
+    name: "Joists below the attic"
+    names: {de: "Deckenbalken unter dem Dachboden"}
+    type: "core:beam"
+    line: ["p-joists-attic-1", "p-joists-attic-2"]
+    level: "top"
+    towards: "p-joists-attic-3"
+    props: {core.material: "dark oak"}
+  - id: "e-joists-end-attic"
+    name: "Joists in the gables below the attic"
+    names: {de: "Giebelbalken unter dem Dachboden"}
+    type: "core:beam"
+    line: ["p-joists-end-attic-1", "p-joists-end-attic-2"]
+    level: "top"
+    towards: "p-joists-end-attic-3"
+    props: {core.material: "dark oak"}
+  - id: "e-girder-ground-1"
+    name: "Girder 1 in the hall, ground floor"
+    names: {de: "Unterzug 1 im Flur, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-girder-ground-1-1", "p-girder-ground-1-2"]
+    level: "top"
+    props: {core.material: "dark oak"}
+  - id: "e-girder-ground-2"
+    name: "Girder 2 in the hall, ground floor"
+    names: {de: "Unterzug 2 im Flur, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-girder-ground-2-1", "p-girder-ground-2-2"]
+    level: "top"
+    props: {core.material: "dark oak"}
+  - id: "e-girder-upper-1"
+    name: "Girder 1 in the hall, upper floor"
+    names: {de: "Unterzug 1 im Flur, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-girder-upper-1-1", "p-girder-upper-1-2"]
+    level: "top"
+    props: {core.material: "dark oak"}
+  - id: "e-girder-upper-2"
+    name: "Girder 2 in the hall, upper floor"
+    names: {de: "Unterzug 2 im Flur, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-girder-upper-2-1", "p-girder-upper-2-2"]
+    level: "top"
+    props: {core.material: "dark oak"}

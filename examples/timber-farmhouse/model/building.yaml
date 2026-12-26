@@ -1,0 +1,23 @@
+building:
+  id: "bldg-timber-farmhouse"
+  name: "Timber-framed farmhouse"
+  names: {de: "Fachwerkhaus auf dem Land"}
+  description: "Invented example: free-standing, timber frame on all four sides, in the gables and in the inner walls"
+  datum: {point: "p-ground-x1", x_axis_to: "p-ground-x2", storey: "s-ground"}
+storeys:
+  - {id: "s-ground", name: "Ground floor", names: {de: "Erdgeschoss"}}
+  - {id: "s-upper", name: "Upper floor", names: {de: "Obergeschoss"}}
+  - {id: "s-attic", name: "Attic", names: {de: "Dachboden"}}
+build_ups:
+  - id: "b-frame"
+    name: "Timber-framed wall, frame visible on both sides"
+    layers:
+      - {id: "plaster_in", function: "plaster", material: "clay plaster"}
+      - {id: "frame", function: "structure", material: "oak frame with wattle and daub"}
+      - {id: "render", function: "plaster", material: "lime render"}
+  - id: "b-inner"
+    name: "Inner wall, frame visible on both sides"
+    layers:
+      - {id: "plaster_a", function: "plaster", material: "clay plaster"}
+      - {id: "frame", function: "structure", material: "oak frame with clay"}
+      - {id: "plaster_b", function: "plaster", material: "clay plaster"}

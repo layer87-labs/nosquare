@@ -1,0 +1,22 @@
+points:
+  - {id: "p-stair-lower-1", kind: "stair"}
+  - {id: "p-stair-lower-2", kind: "stair"}
+  - {id: "p-stair-upper-1", kind: "stair"}
+  - {id: "p-stair-upper-2", kind: "stair"}
+elements:
+  - id: "e-stair-lower"
+    name: "Stair to the upper floor"
+    names: {de: "Treppe zum Obergeschoss"}
+    type: "core:stair"
+    from: "s-ground"
+    to: "s-upper"
+    flights: [{line: ["p-stair-lower-1", "p-stair-lower-2"], risers: 14}]
+    props: {core.material: "oak"}
+  - id: "e-stair-upper"
+    name: "Stair to the attic"
+    names: {de: "Treppe zum Dachboden"}
+    type: "core:stair"
+    from: "s-upper"
+    to: "s-attic"
+    flights: [{line: ["p-stair-upper-1", "p-stair-upper-2"], risers: 14}]
+    props: {core.material: "oak"}

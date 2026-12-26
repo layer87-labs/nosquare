@@ -1,0 +1,33 @@
+{"id": "o-2026-05-05-facades-0001", "kind": "coordinate", "at": "p-ground-x1", "value": [0, 0], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0002", "kind": "coordinate", "at": "p-ground-x2", "value": [12600, 0], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0003", "kind": "coordinate", "at": "p-ground-x3", "value": [12600, 8400], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0004", "kind": "coordinate", "at": "p-ground-x4", "value": [0, 8400], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0005", "kind": "coordinate", "at": "p-upper-x1", "value": [0, -300], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0006", "kind": "coordinate", "at": "p-upper-x2", "value": [12600, -300], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0007", "kind": "coordinate", "at": "p-upper-x3", "value": [12600, 8700], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0008", "kind": "coordinate", "at": "p-upper-x4", "value": [0, 8700], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0009", "kind": "coordinate", "at": "p-attic-x1", "value": [0, -300], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0010", "kind": "coordinate", "at": "p-attic-x2", "value": [12600, -300], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0011", "kind": "coordinate", "at": "p-attic-x3", "value": [12600, 8700], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0012", "kind": "coordinate", "at": "p-attic-x4", "value": [0, 8700], "sigma": 5, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0013", "kind": "coordinate", "at": "p-roof-1", "value": [-250, -680, 5524], "sigma": 8, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0014", "kind": "coordinate", "at": "p-roof-2", "value": [12850, -680, 5524], "sigma": 8, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0015", "kind": "coordinate", "at": "p-roof-3", "value": [12850, 4200, 11380], "sigma": 8, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0016", "kind": "coordinate", "at": "p-roof-4", "value": [-250, 4200, 11380], "sigma": 8, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0017", "kind": "coordinate", "at": "p-roof-5", "value": [12850, 9080, 5524], "sigma": 8, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0018", "kind": "coordinate", "at": "p-roof-6", "value": [-250, 9080, 5524], "sigma": 8, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0019", "kind": "dimension", "target": "e-roof", "param": "thickness", "value": 90, "sigma": 8, "instrument": "folding_rule", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0020", "kind": "coordinate", "at": "p-stone-1", "value": [-15000, -17000, -170], "sigma": 20, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0021", "kind": "coordinate", "at": "p-stone-2", "value": [26000, -17000, -170], "sigma": 20, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0022", "kind": "coordinate", "at": "p-stone-3", "value": [26000, 24000, -170], "sigma": 20, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0023", "kind": "coordinate", "at": "p-stone-4", "value": [-15000, 24000, -170], "sigma": 20, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0024", "kind": "coordinate", "at": "p-path-1", "value": [5700, -17000, -170], "sigma": 20, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0025", "kind": "coordinate", "at": "p-path-2", "value": [6900, -17000, -170], "sigma": 20, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0026", "kind": "coordinate", "at": "p-path-3", "value": [6900, 0], "sigma": 20, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0027", "kind": "coordinate", "at": "p-path-4", "value": [5700, 0], "sigma": 20, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0028", "kind": "coordinate", "at": "p-walnut", "value": [17000, 13500, -170], "sigma": 20, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0029", "kind": "coordinate", "at": "p-pear", "value": [-5200, 12500, -170], "sigma": 20, "instrument": "total_station", "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0030", "kind": "dimension", "target": "e-walnut", "param": "height", "value": 7500, "sigma": 300, "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0031", "kind": "dimension", "target": "e-walnut", "param": "crown", "value": 6000, "sigma": 300, "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0032", "kind": "dimension", "target": "e-pear", "param": "height", "value": 4800, "sigma": 300, "source": "survey", "by": "surveyor"}
+{"id": "o-2026-05-05-facades-0033", "kind": "dimension", "target": "e-pear", "param": "crown", "value": 3400, "sigma": 300, "source": "survey", "by": "surveyor"}

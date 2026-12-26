@@ -1,0 +1,322 @@
+points:
+  - {id: "p-east-ground-sill-1-1", kind: "structure"}
+  - {id: "p-east-ground-sill-1-2", kind: "structure"}
+  - {id: "p-east-ground-rail-1-1", kind: "structure"}
+  - {id: "p-east-ground-rail-1-2", kind: "structure"}
+  - {id: "p-east-ground-head-1", kind: "structure"}
+  - {id: "p-east-ground-head-2", kind: "structure"}
+  - {id: "p-east-ground-posts-1", kind: "structure"}
+  - {id: "p-east-ground-posts-2", kind: "structure"}
+  - {id: "p-east-ground-posts-3", kind: "structure"}
+  - {id: "p-east-ground-brace-1-1", kind: "structure"}
+  - {id: "p-east-ground-brace-1-2", kind: "structure"}
+  - {id: "p-east-ground-brace-2-1", kind: "structure"}
+  - {id: "p-east-ground-brace-2-2", kind: "structure"}
+  - {id: "p-east-upper-sill-1-1", kind: "structure"}
+  - {id: "p-east-upper-sill-1-2", kind: "structure"}
+  - {id: "p-east-upper-rail-1-1", kind: "structure"}
+  - {id: "p-east-upper-rail-1-2", kind: "structure"}
+  - {id: "p-east-upper-head-1", kind: "structure"}
+  - {id: "p-east-upper-head-2", kind: "structure"}
+  - {id: "p-east-upper-posts-1", kind: "structure"}
+  - {id: "p-east-upper-posts-2", kind: "structure"}
+  - {id: "p-east-upper-posts-3", kind: "structure"}
+  - {id: "p-east-upper-brace-1-1", kind: "structure"}
+  - {id: "p-east-upper-brace-1-2", kind: "structure"}
+  - {id: "p-east-upper-brace-2-1", kind: "structure"}
+  - {id: "p-east-upper-brace-2-2", kind: "structure"}
+  - {id: "p-east-upper-cross-2-1-1", kind: "structure"}
+  - {id: "p-east-upper-cross-2-1-2", kind: "structure"}
+  - {id: "p-east-upper-cross-2-2-1", kind: "structure"}
+  - {id: "p-east-upper-cross-2-2-2", kind: "structure"}
+  - {id: "p-east-upper-cross-4-1-1", kind: "structure"}
+  - {id: "p-east-upper-cross-4-1-2", kind: "structure"}
+  - {id: "p-east-upper-cross-4-2-1", kind: "structure"}
+  - {id: "p-east-upper-cross-4-2-2", kind: "structure"}
+  - {id: "p-east-attic-sill-1", kind: "structure"}
+  - {id: "p-east-attic-sill-2", kind: "structure"}
+  - {id: "p-east-attic-rail-1", kind: "structure"}
+  - {id: "p-east-attic-rail-2", kind: "structure"}
+  - {id: "p-east-attic-collar-1", kind: "structure"}
+  - {id: "p-east-attic-collar-2", kind: "structure"}
+  - {id: "p-east-attic-posts-2-1", kind: "structure"}
+  - {id: "p-east-attic-posts-2-2", kind: "structure"}
+  - {id: "p-east-attic-posts-2-3", kind: "structure"}
+  - {id: "p-east-attic-posts-3-1", kind: "structure"}
+  - {id: "p-east-attic-posts-3-2", kind: "structure"}
+  - {id: "p-east-attic-posts-3-3", kind: "structure"}
+  - {id: "p-east-attic-posts-1-1", kind: "structure"}
+  - {id: "p-east-attic-posts-1-2", kind: "structure"}
+  - {id: "p-east-attic-posts-1-3", kind: "structure"}
+  - {id: "p-east-attic-king-1", kind: "structure"}
+  - {id: "p-east-attic-king-2", kind: "structure"}
+  - {id: "p-east-attic-brace-1-1", kind: "structure"}
+  - {id: "p-east-attic-brace-1-2", kind: "structure"}
+  - {id: "p-east-attic-foot-1-1", kind: "structure"}
+  - {id: "p-east-attic-foot-1-2", kind: "structure"}
+  - {id: "p-east-attic-upper-1-1", kind: "structure"}
+  - {id: "p-east-attic-upper-1-2", kind: "structure"}
+  - {id: "p-east-attic-brace-2-1", kind: "structure"}
+  - {id: "p-east-attic-brace-2-2", kind: "structure"}
+  - {id: "p-east-attic-foot-2-1", kind: "structure"}
+  - {id: "p-east-attic-foot-2-2", kind: "structure"}
+  - {id: "p-east-attic-upper-2-1", kind: "structure"}
+  - {id: "p-east-attic-upper-2-2", kind: "structure"}
+  - {id: "p-east-attic-cross-3-1-1", kind: "structure"}
+  - {id: "p-east-attic-cross-3-1-2", kind: "structure"}
+  - {id: "p-east-attic-cross-3-2-1", kind: "structure"}
+  - {id: "p-east-attic-cross-3-2-2", kind: "structure"}
+elements:
+  - id: "e-east-ground-sill-1"
+    name: "Sill, east gable, ground floor"
+    names: {de: "Schwelle, Giebel Ost, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-east-ground-sill-1-1", "p-east-ground-sill-1-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-ground-rail-1"
+    name: "Rail, east gable, ground floor"
+    names: {de: "Brustriegel, Giebel Ost, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-east-ground-rail-1-1", "p-east-ground-rail-1-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-ground-head"
+    name: "Head beam, east gable, ground floor"
+    names: {de: "Rähm, Giebel Ost, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-east-ground-head-1", "p-east-ground-head-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-ground-posts"
+    name: "Posts, east gable, ground floor"
+    names: {de: "Ständer, Giebel Ost, Erdgeschoss"}
+    type: "core:post"
+    line: ["p-east-ground-posts-1", "p-east-ground-posts-2"]
+    level: "axis"
+    towards: "p-east-ground-posts-3"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-ground-brace-1"
+    name: "Brace at corner 1, east gable, ground floor"
+    names: {de: "Eckstrebe 1, Giebel Ost, Erdgeschoss"}
+    type: "core:brace"
+    line: ["p-east-ground-brace-1-1", "p-east-ground-brace-1-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-ground-brace-2"
+    name: "Brace at corner 2, east gable, ground floor"
+    names: {de: "Eckstrebe 2, Giebel Ost, Erdgeschoss"}
+    type: "core:brace"
+    line: ["p-east-ground-brace-2-1", "p-east-ground-brace-2-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-upper-sill-1"
+    name: "Sill, east gable, upper floor"
+    names: {de: "Schwelle, Giebel Ost, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-east-upper-sill-1-1", "p-east-upper-sill-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-upper-rail-1"
+    name: "Rail, east gable, upper floor"
+    names: {de: "Brustriegel, Giebel Ost, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-east-upper-rail-1-1", "p-east-upper-rail-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-upper-head"
+    name: "Head beam, east gable, upper floor"
+    names: {de: "Rähm, Giebel Ost, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-east-upper-head-1", "p-east-upper-head-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-upper-posts"
+    name: "Posts, east gable, upper floor"
+    names: {de: "Ständer, Giebel Ost, Obergeschoss"}
+    type: "core:post"
+    line: ["p-east-upper-posts-1", "p-east-upper-posts-2"]
+    level: "axis"
+    towards: "p-east-upper-posts-3"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-upper-brace-1"
+    name: "Brace at corner 1, east gable, upper floor"
+    names: {de: "Eckstrebe 1, Giebel Ost, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-east-upper-brace-1-1", "p-east-upper-brace-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-upper-brace-2"
+    name: "Brace at corner 2, east gable, upper floor"
+    names: {de: "Eckstrebe 2, Giebel Ost, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-east-upper-brace-2-1", "p-east-upper-brace-2-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-upper-cross-2-1"
+    name: "Cross 2, first arm, east gable, upper floor"
+    names: {de: "Andreaskreuz 2, erster Arm, Giebel Ost, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-east-upper-cross-2-1-1", "p-east-upper-cross-2-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-upper-cross-2-2"
+    name: "Cross 2, second arm, east gable, upper floor"
+    names: {de: "Andreaskreuz 2, zweiter Arm, Giebel Ost, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-east-upper-cross-2-2-1", "p-east-upper-cross-2-2-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-upper-cross-4-1"
+    name: "Cross 4, first arm, east gable, upper floor"
+    names: {de: "Andreaskreuz 4, erster Arm, Giebel Ost, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-east-upper-cross-4-1-1", "p-east-upper-cross-4-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-upper-cross-4-2"
+    name: "Cross 4, second arm, east gable, upper floor"
+    names: {de: "Andreaskreuz 4, zweiter Arm, Giebel Ost, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-east-upper-cross-4-2-1", "p-east-upper-cross-4-2-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-attic-sill"
+    name: "Sill, east gable, attic"
+    names: {de: "Schwelle, Giebel Ost, Dachboden"}
+    type: "core:beam"
+    line: ["p-east-attic-sill-1", "p-east-attic-sill-2"]
+    level: "axis"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-attic-rail"
+    name: "Rail, east gable, attic"
+    names: {de: "Brustriegel, Giebel Ost, Dachboden"}
+    type: "core:beam"
+    line: ["p-east-attic-rail-1", "p-east-attic-rail-2"]
+    level: "axis"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-attic-collar"
+    name: "Collar rail, east gable, attic"
+    names: {de: "Kehlriegel, Giebel Ost, Dachboden"}
+    type: "core:beam"
+    line: ["p-east-attic-collar-1", "p-east-attic-collar-2"]
+    level: "axis"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-attic-posts-2"
+    name: "Posts 2, east gable, attic"
+    names: {de: "Ständer 2, Giebel Ost, Dachboden"}
+    type: "core:post"
+    line: ["p-east-attic-posts-2-1", "p-east-attic-posts-2-2"]
+    level: "axis"
+    towards: "p-east-attic-posts-2-3"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-attic-posts-3"
+    name: "Posts 3, east gable, attic"
+    names: {de: "Ständer 3, Giebel Ost, Dachboden"}
+    type: "core:post"
+    line: ["p-east-attic-posts-3-1", "p-east-attic-posts-3-2"]
+    level: "axis"
+    towards: "p-east-attic-posts-3-3"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-attic-posts-1"
+    name: "Posts 1, east gable, attic"
+    names: {de: "Ständer 1, Giebel Ost, Dachboden"}
+    type: "core:post"
+    line: ["p-east-attic-posts-1-1", "p-east-attic-posts-1-2"]
+    level: "axis"
+    towards: "p-east-attic-posts-1-3"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-attic-king"
+    name: "Upper post, east gable, attic"
+    names: {de: "Firstständer, Giebel Ost, Dachboden"}
+    type: "core:post"
+    line: ["p-east-attic-king-1", "p-east-attic-king-2"]
+    level: "axis"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-attic-brace-1"
+    name: "Brace 1, east gable, attic"
+    names: {de: "Strebe 1, Giebel Ost, Dachboden"}
+    type: "core:brace"
+    line: ["p-east-attic-brace-1-1", "p-east-attic-brace-1-2"]
+    level: "axis"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-attic-foot-1"
+    name: "Foot brace 1, east gable, attic"
+    names: {de: "Fußstrebe 1, Giebel Ost, Dachboden"}
+    type: "core:brace"
+    line: ["p-east-attic-foot-1-1", "p-east-attic-foot-1-2"]
+    level: "axis"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-attic-upper-1"
+    name: "Upper brace 1, east gable, attic"
+    names: {de: "Obere Strebe 1, Giebel Ost, Dachboden"}
+    type: "core:brace"
+    line: ["p-east-attic-upper-1-1", "p-east-attic-upper-1-2"]
+    level: "axis"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-attic-brace-2"
+    name: "Brace 2, east gable, attic"
+    names: {de: "Strebe 2, Giebel Ost, Dachboden"}
+    type: "core:brace"
+    line: ["p-east-attic-brace-2-1", "p-east-attic-brace-2-2"]
+    level: "axis"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-attic-foot-2"
+    name: "Foot brace 2, east gable, attic"
+    names: {de: "Fußstrebe 2, Giebel Ost, Dachboden"}
+    type: "core:brace"
+    line: ["p-east-attic-foot-2-1", "p-east-attic-foot-2-2"]
+    level: "axis"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-attic-upper-2"
+    name: "Upper brace 2, east gable, attic"
+    names: {de: "Obere Strebe 2, Giebel Ost, Dachboden"}
+    type: "core:brace"
+    line: ["p-east-attic-upper-2-1", "p-east-attic-upper-2-2"]
+    level: "axis"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-attic-cross-3-1"
+    name: "Cross 3, first arm, east gable, attic"
+    names: {de: "Andreaskreuz 3, erster Arm, Giebel Ost, Dachboden"}
+    type: "core:brace"
+    line: ["p-east-attic-cross-3-1-1", "p-east-attic-cross-3-1-2"]
+    level: "axis"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}
+  - id: "e-east-attic-cross-3-2"
+    name: "Cross 3, second arm, east gable, attic"
+    names: {de: "Andreaskreuz 3, zweiter Arm, Giebel Ost, Dachboden"}
+    type: "core:brace"
+    line: ["p-east-attic-cross-3-2-1", "p-east-attic-cross-3-2-2"]
+    level: "axis"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}

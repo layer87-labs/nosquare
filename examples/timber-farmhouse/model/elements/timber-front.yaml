@@ -1,0 +1,330 @@
+points:
+  - {id: "p-front-ground-sill-1-1", kind: "structure"}
+  - {id: "p-front-ground-sill-1-2", kind: "structure"}
+  - {id: "p-front-ground-sill-2-1", kind: "structure"}
+  - {id: "p-front-ground-sill-2-2", kind: "structure"}
+  - {id: "p-front-ground-rail-1-1", kind: "structure"}
+  - {id: "p-front-ground-rail-1-2", kind: "structure"}
+  - {id: "p-front-ground-rail-2-1", kind: "structure"}
+  - {id: "p-front-ground-rail-2-2", kind: "structure"}
+  - {id: "p-front-ground-head-1", kind: "structure"}
+  - {id: "p-front-ground-head-2", kind: "structure"}
+  - {id: "p-front-ground-posts-1", kind: "structure"}
+  - {id: "p-front-ground-posts-2", kind: "structure"}
+  - {id: "p-front-ground-posts-3", kind: "structure"}
+  - {id: "p-front-ground-corners-1", kind: "structure"}
+  - {id: "p-front-ground-corners-2", kind: "structure"}
+  - {id: "p-front-ground-corners-3", kind: "structure"}
+  - {id: "p-front-ground-brace-1-1", kind: "structure"}
+  - {id: "p-front-ground-brace-1-2", kind: "structure"}
+  - {id: "p-front-ground-brace-2-1", kind: "structure"}
+  - {id: "p-front-ground-brace-2-2", kind: "structure"}
+  - {id: "p-front-ground-strut-1-1", kind: "structure"}
+  - {id: "p-front-ground-strut-1-2", kind: "structure"}
+  - {id: "p-front-ground-strut-2-1", kind: "structure"}
+  - {id: "p-front-ground-strut-2-2", kind: "structure"}
+  - {id: "p-front-ground-lintel-1", kind: "structure"}
+  - {id: "p-front-ground-lintel-2", kind: "structure"}
+  - {id: "p-front-upper-sill-1-1", kind: "structure"}
+  - {id: "p-front-upper-sill-1-2", kind: "structure"}
+  - {id: "p-front-upper-rail-1-1", kind: "structure"}
+  - {id: "p-front-upper-rail-1-2", kind: "structure"}
+  - {id: "p-front-upper-head-1", kind: "structure"}
+  - {id: "p-front-upper-head-2", kind: "structure"}
+  - {id: "p-front-upper-posts-1", kind: "structure"}
+  - {id: "p-front-upper-posts-2", kind: "structure"}
+  - {id: "p-front-upper-posts-3", kind: "structure"}
+  - {id: "p-front-upper-corners-1", kind: "structure"}
+  - {id: "p-front-upper-corners-2", kind: "structure"}
+  - {id: "p-front-upper-corners-3", kind: "structure"}
+  - {id: "p-front-upper-brace-1-1", kind: "structure"}
+  - {id: "p-front-upper-brace-1-2", kind: "structure"}
+  - {id: "p-front-upper-brace-2-1", kind: "structure"}
+  - {id: "p-front-upper-brace-2-2", kind: "structure"}
+  - {id: "p-front-upper-strut-1-1", kind: "structure"}
+  - {id: "p-front-upper-strut-1-2", kind: "structure"}
+  - {id: "p-front-upper-strut-2-1", kind: "structure"}
+  - {id: "p-front-upper-strut-2-2", kind: "structure"}
+  - {id: "p-front-upper-cross-2-1-1", kind: "structure"}
+  - {id: "p-front-upper-cross-2-1-2", kind: "structure"}
+  - {id: "p-front-upper-cross-2-2-1", kind: "structure"}
+  - {id: "p-front-upper-cross-2-2-2", kind: "structure"}
+  - {id: "p-front-upper-cross-3-1-1", kind: "structure"}
+  - {id: "p-front-upper-cross-3-1-2", kind: "structure"}
+  - {id: "p-front-upper-cross-3-2-1", kind: "structure"}
+  - {id: "p-front-upper-cross-3-2-2", kind: "structure"}
+  - {id: "p-front-upper-cross-7-1-1", kind: "structure"}
+  - {id: "p-front-upper-cross-7-1-2", kind: "structure"}
+  - {id: "p-front-upper-cross-7-2-1", kind: "structure"}
+  - {id: "p-front-upper-cross-7-2-2", kind: "structure"}
+  - {id: "p-front-upper-cross-8-1-1", kind: "structure"}
+  - {id: "p-front-upper-cross-8-1-2", kind: "structure"}
+  - {id: "p-front-upper-cross-8-2-1", kind: "structure"}
+  - {id: "p-front-upper-cross-8-2-2", kind: "structure"}
+  - {id: "p-front-upper-cross-5-1-1", kind: "structure"}
+  - {id: "p-front-upper-cross-5-1-2", kind: "structure"}
+  - {id: "p-front-upper-cross-5-2-1", kind: "structure"}
+  - {id: "p-front-upper-cross-5-2-2", kind: "structure"}
+  - {id: "p-front-attic-plate-1", kind: "structure"}
+  - {id: "p-front-attic-plate-2", kind: "structure"}
+elements:
+  - id: "e-front-ground-sill-1"
+    name: "Sill, front, ground floor"
+    names: {de: "Schwelle, Straßenseite, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-front-ground-sill-1-1", "p-front-ground-sill-1-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-ground-sill-2"
+    name: "Sill, front, ground floor"
+    names: {de: "Schwelle, Straßenseite, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-front-ground-sill-2-1", "p-front-ground-sill-2-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-ground-rail-1"
+    name: "Rail, front, ground floor"
+    names: {de: "Brustriegel, Straßenseite, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-front-ground-rail-1-1", "p-front-ground-rail-1-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-ground-rail-2"
+    name: "Rail, front, ground floor"
+    names: {de: "Brustriegel, Straßenseite, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-front-ground-rail-2-1", "p-front-ground-rail-2-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-ground-head"
+    name: "Head beam, front, ground floor"
+    names: {de: "Rähm, Straßenseite, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-front-ground-head-1", "p-front-ground-head-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-ground-posts"
+    name: "Posts, front, ground floor"
+    names: {de: "Ständer, Straßenseite, Erdgeschoss"}
+    type: "core:post"
+    line: ["p-front-ground-posts-1", "p-front-ground-posts-2"]
+    level: "axis"
+    towards: "p-front-ground-posts-3"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-ground-corners"
+    name: "Corner posts, front, ground floor"
+    names: {de: "Eckständer, Straßenseite, Erdgeschoss"}
+    type: "core:post"
+    line: ["p-front-ground-corners-1", "p-front-ground-corners-2"]
+    level: "axis"
+    towards: "p-front-ground-corners-3"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-ground-brace-1"
+    name: "Brace at corner 1, front, ground floor"
+    names: {de: "Eckstrebe 1, Straßenseite, Erdgeschoss"}
+    type: "core:brace"
+    line: ["p-front-ground-brace-1-1", "p-front-ground-brace-1-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-ground-brace-2"
+    name: "Brace at corner 2, front, ground floor"
+    names: {de: "Eckstrebe 2, Straßenseite, Erdgeschoss"}
+    type: "core:brace"
+    line: ["p-front-ground-brace-2-1", "p-front-ground-brace-2-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-ground-strut-1"
+    name: "Strut 1, front, ground floor"
+    names: {de: "Strebe 1, Straßenseite, Erdgeschoss"}
+    type: "core:brace"
+    line: ["p-front-ground-strut-1-1", "p-front-ground-strut-1-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-ground-strut-2"
+    name: "Strut 2, front, ground floor"
+    names: {de: "Strebe 2, Straßenseite, Erdgeschoss"}
+    type: "core:brace"
+    line: ["p-front-ground-strut-2-1", "p-front-ground-strut-2-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-ground-lintel"
+    name: "Door rail, front, ground floor"
+    names: {de: "Türriegel, Straßenseite, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-front-ground-lintel-1", "p-front-ground-lintel-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-upper-sill-1"
+    name: "Sill, front, upper floor"
+    names: {de: "Schwelle, Straßenseite, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-front-upper-sill-1-1", "p-front-upper-sill-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-upper-rail-1"
+    name: "Rail, front, upper floor"
+    names: {de: "Brustriegel, Straßenseite, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-front-upper-rail-1-1", "p-front-upper-rail-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-upper-head"
+    name: "Head beam, front, upper floor"
+    names: {de: "Rähm, Straßenseite, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-front-upper-head-1", "p-front-upper-head-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-upper-posts"
+    name: "Posts, front, upper floor"
+    names: {de: "Ständer, Straßenseite, Obergeschoss"}
+    type: "core:post"
+    line: ["p-front-upper-posts-1", "p-front-upper-posts-2"]
+    level: "axis"
+    towards: "p-front-upper-posts-3"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-upper-corners"
+    name: "Corner posts, front, upper floor"
+    names: {de: "Eckständer, Straßenseite, Obergeschoss"}
+    type: "core:post"
+    line: ["p-front-upper-corners-1", "p-front-upper-corners-2"]
+    level: "axis"
+    towards: "p-front-upper-corners-3"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-upper-brace-1"
+    name: "Brace at corner 1, front, upper floor"
+    names: {de: "Eckstrebe 1, Straßenseite, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-front-upper-brace-1-1", "p-front-upper-brace-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-upper-brace-2"
+    name: "Brace at corner 2, front, upper floor"
+    names: {de: "Eckstrebe 2, Straßenseite, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-front-upper-brace-2-1", "p-front-upper-brace-2-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-upper-strut-1"
+    name: "Strut 1, front, upper floor"
+    names: {de: "Strebe 1, Straßenseite, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-front-upper-strut-1-1", "p-front-upper-strut-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-upper-strut-2"
+    name: "Strut 2, front, upper floor"
+    names: {de: "Strebe 2, Straßenseite, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-front-upper-strut-2-1", "p-front-upper-strut-2-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-upper-cross-2-1"
+    name: "Cross 2, first arm, front, upper floor"
+    names: {de: "Andreaskreuz 2, erster Arm, Straßenseite, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-front-upper-cross-2-1-1", "p-front-upper-cross-2-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-upper-cross-2-2"
+    name: "Cross 2, second arm, front, upper floor"
+    names: {de: "Andreaskreuz 2, zweiter Arm, Straßenseite, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-front-upper-cross-2-2-1", "p-front-upper-cross-2-2-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-upper-cross-3-1"
+    name: "Cross 3, first arm, front, upper floor"
+    names: {de: "Andreaskreuz 3, erster Arm, Straßenseite, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-front-upper-cross-3-1-1", "p-front-upper-cross-3-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-upper-cross-3-2"
+    name: "Cross 3, second arm, front, upper floor"
+    names: {de: "Andreaskreuz 3, zweiter Arm, Straßenseite, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-front-upper-cross-3-2-1", "p-front-upper-cross-3-2-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-upper-cross-7-1"
+    name: "Cross 7, first arm, front, upper floor"
+    names: {de: "Andreaskreuz 7, erster Arm, Straßenseite, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-front-upper-cross-7-1-1", "p-front-upper-cross-7-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-upper-cross-7-2"
+    name: "Cross 7, second arm, front, upper floor"
+    names: {de: "Andreaskreuz 7, zweiter Arm, Straßenseite, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-front-upper-cross-7-2-1", "p-front-upper-cross-7-2-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-upper-cross-8-1"
+    name: "Cross 8, first arm, front, upper floor"
+    names: {de: "Andreaskreuz 8, erster Arm, Straßenseite, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-front-upper-cross-8-1-1", "p-front-upper-cross-8-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-upper-cross-8-2"
+    name: "Cross 8, second arm, front, upper floor"
+    names: {de: "Andreaskreuz 8, zweiter Arm, Straßenseite, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-front-upper-cross-8-2-1", "p-front-upper-cross-8-2-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-upper-cross-5-1"
+    name: "Cross 5, first arm, front, upper floor"
+    names: {de: "Andreaskreuz 5, erster Arm, Straßenseite, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-front-upper-cross-5-1-1", "p-front-upper-cross-5-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-upper-cross-5-2"
+    name: "Cross 5, second arm, front, upper floor"
+    names: {de: "Andreaskreuz 5, zweiter Arm, Straßenseite, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-front-upper-cross-5-2-1", "p-front-upper-cross-5-2-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-front-attic-plate"
+    name: "Eaves plate, front"
+    names: {de: "Fußpfette, Straßenseite"}
+    type: "core:wall_plate"
+    line: ["p-front-attic-plate-1", "p-front-attic-plate-2"]
+    level: "axis"
+    passes: ["s-attic"]
+    props: {core.material: "dark oak"}

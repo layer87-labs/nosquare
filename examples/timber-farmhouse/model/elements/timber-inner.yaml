@@ -1,0 +1,738 @@
+points:
+  - {id: "p-hall-wall-west-ground-sill-1-1", kind: "structure"}
+  - {id: "p-hall-wall-west-ground-sill-1-2", kind: "structure"}
+  - {id: "p-hall-wall-west-ground-rail-1-1", kind: "structure"}
+  - {id: "p-hall-wall-west-ground-rail-1-2", kind: "structure"}
+  - {id: "p-hall-wall-west-ground-sill-2-1", kind: "structure"}
+  - {id: "p-hall-wall-west-ground-sill-2-2", kind: "structure"}
+  - {id: "p-hall-wall-west-ground-rail-2-1", kind: "structure"}
+  - {id: "p-hall-wall-west-ground-rail-2-2", kind: "structure"}
+  - {id: "p-hall-wall-west-ground-sill-3-1", kind: "structure"}
+  - {id: "p-hall-wall-west-ground-sill-3-2", kind: "structure"}
+  - {id: "p-hall-wall-west-ground-rail-3-1", kind: "structure"}
+  - {id: "p-hall-wall-west-ground-rail-3-2", kind: "structure"}
+  - {id: "p-hall-wall-west-ground-head-1", kind: "structure"}
+  - {id: "p-hall-wall-west-ground-head-2", kind: "structure"}
+  - {id: "p-hall-wall-west-ground-posts-1", kind: "structure"}
+  - {id: "p-hall-wall-west-ground-posts-2", kind: "structure"}
+  - {id: "p-hall-wall-west-ground-posts-3", kind: "structure"}
+  - {id: "p-hall-wall-west-ground-lintel-1-1", kind: "structure"}
+  - {id: "p-hall-wall-west-ground-lintel-1-2", kind: "structure"}
+  - {id: "p-hall-wall-west-ground-lintel-2-1", kind: "structure"}
+  - {id: "p-hall-wall-west-ground-lintel-2-2", kind: "structure"}
+  - {id: "p-hall-wall-west-ground-brace-1-1", kind: "structure"}
+  - {id: "p-hall-wall-west-ground-brace-1-2", kind: "structure"}
+  - {id: "p-hall-wall-west-ground-brace-2-1", kind: "structure"}
+  - {id: "p-hall-wall-west-ground-brace-2-2", kind: "structure"}
+  - {id: "p-hall-wall-east-ground-sill-1-1", kind: "structure"}
+  - {id: "p-hall-wall-east-ground-sill-1-2", kind: "structure"}
+  - {id: "p-hall-wall-east-ground-rail-1-1", kind: "structure"}
+  - {id: "p-hall-wall-east-ground-rail-1-2", kind: "structure"}
+  - {id: "p-hall-wall-east-ground-sill-2-1", kind: "structure"}
+  - {id: "p-hall-wall-east-ground-sill-2-2", kind: "structure"}
+  - {id: "p-hall-wall-east-ground-rail-2-1", kind: "structure"}
+  - {id: "p-hall-wall-east-ground-rail-2-2", kind: "structure"}
+  - {id: "p-hall-wall-east-ground-sill-3-1", kind: "structure"}
+  - {id: "p-hall-wall-east-ground-sill-3-2", kind: "structure"}
+  - {id: "p-hall-wall-east-ground-rail-3-1", kind: "structure"}
+  - {id: "p-hall-wall-east-ground-rail-3-2", kind: "structure"}
+  - {id: "p-hall-wall-east-ground-head-1", kind: "structure"}
+  - {id: "p-hall-wall-east-ground-head-2", kind: "structure"}
+  - {id: "p-hall-wall-east-ground-posts-1", kind: "structure"}
+  - {id: "p-hall-wall-east-ground-posts-2", kind: "structure"}
+  - {id: "p-hall-wall-east-ground-posts-3", kind: "structure"}
+  - {id: "p-hall-wall-east-ground-lintel-1-1", kind: "structure"}
+  - {id: "p-hall-wall-east-ground-lintel-1-2", kind: "structure"}
+  - {id: "p-hall-wall-east-ground-lintel-2-1", kind: "structure"}
+  - {id: "p-hall-wall-east-ground-lintel-2-2", kind: "structure"}
+  - {id: "p-hall-wall-east-ground-brace-1-1", kind: "structure"}
+  - {id: "p-hall-wall-east-ground-brace-1-2", kind: "structure"}
+  - {id: "p-hall-wall-east-ground-brace-2-1", kind: "structure"}
+  - {id: "p-hall-wall-east-ground-brace-2-2", kind: "structure"}
+  - {id: "p-cross-wall-west-ground-sill-1", kind: "structure"}
+  - {id: "p-cross-wall-west-ground-sill-2", kind: "structure"}
+  - {id: "p-cross-wall-west-ground-rail-1", kind: "structure"}
+  - {id: "p-cross-wall-west-ground-rail-2", kind: "structure"}
+  - {id: "p-cross-wall-west-ground-head-1", kind: "structure"}
+  - {id: "p-cross-wall-west-ground-head-2", kind: "structure"}
+  - {id: "p-cross-wall-west-ground-posts-1", kind: "structure"}
+  - {id: "p-cross-wall-west-ground-posts-2", kind: "structure"}
+  - {id: "p-cross-wall-west-ground-posts-3", kind: "structure"}
+  - {id: "p-cross-wall-west-ground-brace-1-1", kind: "structure"}
+  - {id: "p-cross-wall-west-ground-brace-1-2", kind: "structure"}
+  - {id: "p-cross-wall-west-ground-brace-2-1", kind: "structure"}
+  - {id: "p-cross-wall-west-ground-brace-2-2", kind: "structure"}
+  - {id: "p-cross-wall-east-ground-sill-1", kind: "structure"}
+  - {id: "p-cross-wall-east-ground-sill-2", kind: "structure"}
+  - {id: "p-cross-wall-east-ground-rail-1", kind: "structure"}
+  - {id: "p-cross-wall-east-ground-rail-2", kind: "structure"}
+  - {id: "p-cross-wall-east-ground-head-1", kind: "structure"}
+  - {id: "p-cross-wall-east-ground-head-2", kind: "structure"}
+  - {id: "p-cross-wall-east-ground-posts-1", kind: "structure"}
+  - {id: "p-cross-wall-east-ground-posts-2", kind: "structure"}
+  - {id: "p-cross-wall-east-ground-posts-3", kind: "structure"}
+  - {id: "p-cross-wall-east-ground-brace-1-1", kind: "structure"}
+  - {id: "p-cross-wall-east-ground-brace-1-2", kind: "structure"}
+  - {id: "p-cross-wall-east-ground-brace-2-1", kind: "structure"}
+  - {id: "p-cross-wall-east-ground-brace-2-2", kind: "structure"}
+  - {id: "p-hall-wall-west-upper-sill-1-1", kind: "structure"}
+  - {id: "p-hall-wall-west-upper-sill-1-2", kind: "structure"}
+  - {id: "p-hall-wall-west-upper-rail-1-1", kind: "structure"}
+  - {id: "p-hall-wall-west-upper-rail-1-2", kind: "structure"}
+  - {id: "p-hall-wall-west-upper-sill-2-1", kind: "structure"}
+  - {id: "p-hall-wall-west-upper-sill-2-2", kind: "structure"}
+  - {id: "p-hall-wall-west-upper-rail-2-1", kind: "structure"}
+  - {id: "p-hall-wall-west-upper-rail-2-2", kind: "structure"}
+  - {id: "p-hall-wall-west-upper-sill-3-1", kind: "structure"}
+  - {id: "p-hall-wall-west-upper-sill-3-2", kind: "structure"}
+  - {id: "p-hall-wall-west-upper-rail-3-1", kind: "structure"}
+  - {id: "p-hall-wall-west-upper-rail-3-2", kind: "structure"}
+  - {id: "p-hall-wall-west-upper-head-1", kind: "structure"}
+  - {id: "p-hall-wall-west-upper-head-2", kind: "structure"}
+  - {id: "p-hall-wall-west-upper-posts-1", kind: "structure"}
+  - {id: "p-hall-wall-west-upper-posts-2", kind: "structure"}
+  - {id: "p-hall-wall-west-upper-posts-3", kind: "structure"}
+  - {id: "p-hall-wall-west-upper-lintel-1-1", kind: "structure"}
+  - {id: "p-hall-wall-west-upper-lintel-1-2", kind: "structure"}
+  - {id: "p-hall-wall-west-upper-lintel-2-1", kind: "structure"}
+  - {id: "p-hall-wall-west-upper-lintel-2-2", kind: "structure"}
+  - {id: "p-hall-wall-west-upper-brace-1-1", kind: "structure"}
+  - {id: "p-hall-wall-west-upper-brace-1-2", kind: "structure"}
+  - {id: "p-hall-wall-west-upper-brace-2-1", kind: "structure"}
+  - {id: "p-hall-wall-west-upper-brace-2-2", kind: "structure"}
+  - {id: "p-hall-wall-east-upper-sill-1-1", kind: "structure"}
+  - {id: "p-hall-wall-east-upper-sill-1-2", kind: "structure"}
+  - {id: "p-hall-wall-east-upper-rail-1-1", kind: "structure"}
+  - {id: "p-hall-wall-east-upper-rail-1-2", kind: "structure"}
+  - {id: "p-hall-wall-east-upper-sill-2-1", kind: "structure"}
+  - {id: "p-hall-wall-east-upper-sill-2-2", kind: "structure"}
+  - {id: "p-hall-wall-east-upper-rail-2-1", kind: "structure"}
+  - {id: "p-hall-wall-east-upper-rail-2-2", kind: "structure"}
+  - {id: "p-hall-wall-east-upper-sill-3-1", kind: "structure"}
+  - {id: "p-hall-wall-east-upper-sill-3-2", kind: "structure"}
+  - {id: "p-hall-wall-east-upper-rail-3-1", kind: "structure"}
+  - {id: "p-hall-wall-east-upper-rail-3-2", kind: "structure"}
+  - {id: "p-hall-wall-east-upper-head-1", kind: "structure"}
+  - {id: "p-hall-wall-east-upper-head-2", kind: "structure"}
+  - {id: "p-hall-wall-east-upper-posts-1", kind: "structure"}
+  - {id: "p-hall-wall-east-upper-posts-2", kind: "structure"}
+  - {id: "p-hall-wall-east-upper-posts-3", kind: "structure"}
+  - {id: "p-hall-wall-east-upper-lintel-1-1", kind: "structure"}
+  - {id: "p-hall-wall-east-upper-lintel-1-2", kind: "structure"}
+  - {id: "p-hall-wall-east-upper-lintel-2-1", kind: "structure"}
+  - {id: "p-hall-wall-east-upper-lintel-2-2", kind: "structure"}
+  - {id: "p-hall-wall-east-upper-brace-1-1", kind: "structure"}
+  - {id: "p-hall-wall-east-upper-brace-1-2", kind: "structure"}
+  - {id: "p-hall-wall-east-upper-brace-2-1", kind: "structure"}
+  - {id: "p-hall-wall-east-upper-brace-2-2", kind: "structure"}
+  - {id: "p-cross-wall-west-upper-sill-1", kind: "structure"}
+  - {id: "p-cross-wall-west-upper-sill-2", kind: "structure"}
+  - {id: "p-cross-wall-west-upper-rail-1", kind: "structure"}
+  - {id: "p-cross-wall-west-upper-rail-2", kind: "structure"}
+  - {id: "p-cross-wall-west-upper-head-1", kind: "structure"}
+  - {id: "p-cross-wall-west-upper-head-2", kind: "structure"}
+  - {id: "p-cross-wall-west-upper-posts-1", kind: "structure"}
+  - {id: "p-cross-wall-west-upper-posts-2", kind: "structure"}
+  - {id: "p-cross-wall-west-upper-posts-3", kind: "structure"}
+  - {id: "p-cross-wall-west-upper-brace-1-1", kind: "structure"}
+  - {id: "p-cross-wall-west-upper-brace-1-2", kind: "structure"}
+  - {id: "p-cross-wall-west-upper-brace-2-1", kind: "structure"}
+  - {id: "p-cross-wall-west-upper-brace-2-2", kind: "structure"}
+  - {id: "p-cross-wall-east-upper-sill-1", kind: "structure"}
+  - {id: "p-cross-wall-east-upper-sill-2", kind: "structure"}
+  - {id: "p-cross-wall-east-upper-rail-1", kind: "structure"}
+  - {id: "p-cross-wall-east-upper-rail-2", kind: "structure"}
+  - {id: "p-cross-wall-east-upper-head-1", kind: "structure"}
+  - {id: "p-cross-wall-east-upper-head-2", kind: "structure"}
+  - {id: "p-cross-wall-east-upper-posts-1", kind: "structure"}
+  - {id: "p-cross-wall-east-upper-posts-2", kind: "structure"}
+  - {id: "p-cross-wall-east-upper-posts-3", kind: "structure"}
+  - {id: "p-cross-wall-east-upper-brace-1-1", kind: "structure"}
+  - {id: "p-cross-wall-east-upper-brace-1-2", kind: "structure"}
+  - {id: "p-cross-wall-east-upper-brace-2-1", kind: "structure"}
+  - {id: "p-cross-wall-east-upper-brace-2-2", kind: "structure"}
+elements:
+  - id: "e-hall-wall-west-ground-sill-1"
+    name: "Sill, Hall wall west, ground floor"
+    names: {de: "Schwelle, Flurwand West, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-west-ground-sill-1-1", "p-hall-wall-west-ground-sill-1-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-west-ground-rail-1"
+    name: "Rail, Hall wall west, ground floor"
+    names: {de: "Riegel, Flurwand West, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-west-ground-rail-1-1", "p-hall-wall-west-ground-rail-1-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-west-ground-sill-2"
+    name: "Sill, Hall wall west, ground floor"
+    names: {de: "Schwelle, Flurwand West, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-west-ground-sill-2-1", "p-hall-wall-west-ground-sill-2-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-west-ground-rail-2"
+    name: "Rail, Hall wall west, ground floor"
+    names: {de: "Riegel, Flurwand West, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-west-ground-rail-2-1", "p-hall-wall-west-ground-rail-2-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-west-ground-sill-3"
+    name: "Sill, Hall wall west, ground floor"
+    names: {de: "Schwelle, Flurwand West, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-west-ground-sill-3-1", "p-hall-wall-west-ground-sill-3-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-west-ground-rail-3"
+    name: "Rail, Hall wall west, ground floor"
+    names: {de: "Riegel, Flurwand West, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-west-ground-rail-3-1", "p-hall-wall-west-ground-rail-3-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-west-ground-head"
+    name: "Head beam, Hall wall west, ground floor"
+    names: {de: "Rähm, Flurwand West, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-west-ground-head-1", "p-hall-wall-west-ground-head-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-west-ground-posts"
+    name: "Posts, Hall wall west, ground floor"
+    names: {de: "Ständer, Flurwand West, Erdgeschoss"}
+    type: "core:post"
+    line: ["p-hall-wall-west-ground-posts-1", "p-hall-wall-west-ground-posts-2"]
+    level: "axis"
+    towards: "p-hall-wall-west-ground-posts-3"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-west-ground-lintel-1"
+    name: "Door rail, Hall wall west, ground floor"
+    names: {de: "Türriegel, Flurwand West, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-west-ground-lintel-1-1", "p-hall-wall-west-ground-lintel-1-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-west-ground-lintel-2"
+    name: "Door rail, Hall wall west, ground floor"
+    names: {de: "Türriegel, Flurwand West, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-west-ground-lintel-2-1", "p-hall-wall-west-ground-lintel-2-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-west-ground-brace-1"
+    name: "Brace 1, Hall wall west, ground floor"
+    names: {de: "Strebe 1, Flurwand West, Erdgeschoss"}
+    type: "core:brace"
+    line: ["p-hall-wall-west-ground-brace-1-1", "p-hall-wall-west-ground-brace-1-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-west-ground-brace-2"
+    name: "Brace 2, Hall wall west, ground floor"
+    names: {de: "Strebe 2, Flurwand West, Erdgeschoss"}
+    type: "core:brace"
+    line: ["p-hall-wall-west-ground-brace-2-1", "p-hall-wall-west-ground-brace-2-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-east-ground-sill-1"
+    name: "Sill, Hall wall east, ground floor"
+    names: {de: "Schwelle, Flurwand Ost, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-east-ground-sill-1-1", "p-hall-wall-east-ground-sill-1-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-east-ground-rail-1"
+    name: "Rail, Hall wall east, ground floor"
+    names: {de: "Riegel, Flurwand Ost, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-east-ground-rail-1-1", "p-hall-wall-east-ground-rail-1-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-east-ground-sill-2"
+    name: "Sill, Hall wall east, ground floor"
+    names: {de: "Schwelle, Flurwand Ost, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-east-ground-sill-2-1", "p-hall-wall-east-ground-sill-2-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-east-ground-rail-2"
+    name: "Rail, Hall wall east, ground floor"
+    names: {de: "Riegel, Flurwand Ost, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-east-ground-rail-2-1", "p-hall-wall-east-ground-rail-2-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-east-ground-sill-3"
+    name: "Sill, Hall wall east, ground floor"
+    names: {de: "Schwelle, Flurwand Ost, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-east-ground-sill-3-1", "p-hall-wall-east-ground-sill-3-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-east-ground-rail-3"
+    name: "Rail, Hall wall east, ground floor"
+    names: {de: "Riegel, Flurwand Ost, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-east-ground-rail-3-1", "p-hall-wall-east-ground-rail-3-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-east-ground-head"
+    name: "Head beam, Hall wall east, ground floor"
+    names: {de: "Rähm, Flurwand Ost, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-east-ground-head-1", "p-hall-wall-east-ground-head-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-east-ground-posts"
+    name: "Posts, Hall wall east, ground floor"
+    names: {de: "Ständer, Flurwand Ost, Erdgeschoss"}
+    type: "core:post"
+    line: ["p-hall-wall-east-ground-posts-1", "p-hall-wall-east-ground-posts-2"]
+    level: "axis"
+    towards: "p-hall-wall-east-ground-posts-3"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-east-ground-lintel-1"
+    name: "Door rail, Hall wall east, ground floor"
+    names: {de: "Türriegel, Flurwand Ost, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-east-ground-lintel-1-1", "p-hall-wall-east-ground-lintel-1-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-east-ground-lintel-2"
+    name: "Door rail, Hall wall east, ground floor"
+    names: {de: "Türriegel, Flurwand Ost, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-east-ground-lintel-2-1", "p-hall-wall-east-ground-lintel-2-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-east-ground-brace-1"
+    name: "Brace 1, Hall wall east, ground floor"
+    names: {de: "Strebe 1, Flurwand Ost, Erdgeschoss"}
+    type: "core:brace"
+    line: ["p-hall-wall-east-ground-brace-1-1", "p-hall-wall-east-ground-brace-1-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-east-ground-brace-2"
+    name: "Brace 2, Hall wall east, ground floor"
+    names: {de: "Strebe 2, Flurwand Ost, Erdgeschoss"}
+    type: "core:brace"
+    line: ["p-hall-wall-east-ground-brace-2-1", "p-hall-wall-east-ground-brace-2-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-cross-wall-west-ground-sill"
+    name: "Sill, Cross wall west, ground floor"
+    names: {de: "Schwelle, Querwand West, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-cross-wall-west-ground-sill-1", "p-cross-wall-west-ground-sill-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-cross-wall-west-ground-rail"
+    name: "Rail, Cross wall west, ground floor"
+    names: {de: "Riegel, Querwand West, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-cross-wall-west-ground-rail-1", "p-cross-wall-west-ground-rail-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-cross-wall-west-ground-head"
+    name: "Head beam, Cross wall west, ground floor"
+    names: {de: "Rähm, Querwand West, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-cross-wall-west-ground-head-1", "p-cross-wall-west-ground-head-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-cross-wall-west-ground-posts"
+    name: "Posts, Cross wall west, ground floor"
+    names: {de: "Ständer, Querwand West, Erdgeschoss"}
+    type: "core:post"
+    line: ["p-cross-wall-west-ground-posts-1", "p-cross-wall-west-ground-posts-2"]
+    level: "axis"
+    towards: "p-cross-wall-west-ground-posts-3"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-cross-wall-west-ground-brace-1"
+    name: "Brace 1, Cross wall west, ground floor"
+    names: {de: "Strebe 1, Querwand West, Erdgeschoss"}
+    type: "core:brace"
+    line: ["p-cross-wall-west-ground-brace-1-1", "p-cross-wall-west-ground-brace-1-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-cross-wall-west-ground-brace-2"
+    name: "Brace 2, Cross wall west, ground floor"
+    names: {de: "Strebe 2, Querwand West, Erdgeschoss"}
+    type: "core:brace"
+    line: ["p-cross-wall-west-ground-brace-2-1", "p-cross-wall-west-ground-brace-2-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-cross-wall-east-ground-sill"
+    name: "Sill, Cross wall east, ground floor"
+    names: {de: "Schwelle, Querwand Ost, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-cross-wall-east-ground-sill-1", "p-cross-wall-east-ground-sill-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-cross-wall-east-ground-rail"
+    name: "Rail, Cross wall east, ground floor"
+    names: {de: "Riegel, Querwand Ost, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-cross-wall-east-ground-rail-1", "p-cross-wall-east-ground-rail-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-cross-wall-east-ground-head"
+    name: "Head beam, Cross wall east, ground floor"
+    names: {de: "Rähm, Querwand Ost, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-cross-wall-east-ground-head-1", "p-cross-wall-east-ground-head-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-cross-wall-east-ground-posts"
+    name: "Posts, Cross wall east, ground floor"
+    names: {de: "Ständer, Querwand Ost, Erdgeschoss"}
+    type: "core:post"
+    line: ["p-cross-wall-east-ground-posts-1", "p-cross-wall-east-ground-posts-2"]
+    level: "axis"
+    towards: "p-cross-wall-east-ground-posts-3"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-cross-wall-east-ground-brace-1"
+    name: "Brace 1, Cross wall east, ground floor"
+    names: {de: "Strebe 1, Querwand Ost, Erdgeschoss"}
+    type: "core:brace"
+    line: ["p-cross-wall-east-ground-brace-1-1", "p-cross-wall-east-ground-brace-1-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-cross-wall-east-ground-brace-2"
+    name: "Brace 2, Cross wall east, ground floor"
+    names: {de: "Strebe 2, Querwand Ost, Erdgeschoss"}
+    type: "core:brace"
+    line: ["p-cross-wall-east-ground-brace-2-1", "p-cross-wall-east-ground-brace-2-2"]
+    level: "axis"
+    passes: ["s-ground"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-west-upper-sill-1"
+    name: "Sill, Hall wall west, upper floor"
+    names: {de: "Schwelle, Flurwand West, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-west-upper-sill-1-1", "p-hall-wall-west-upper-sill-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-west-upper-rail-1"
+    name: "Rail, Hall wall west, upper floor"
+    names: {de: "Riegel, Flurwand West, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-west-upper-rail-1-1", "p-hall-wall-west-upper-rail-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-west-upper-sill-2"
+    name: "Sill, Hall wall west, upper floor"
+    names: {de: "Schwelle, Flurwand West, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-west-upper-sill-2-1", "p-hall-wall-west-upper-sill-2-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-west-upper-rail-2"
+    name: "Rail, Hall wall west, upper floor"
+    names: {de: "Riegel, Flurwand West, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-west-upper-rail-2-1", "p-hall-wall-west-upper-rail-2-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-west-upper-sill-3"
+    name: "Sill, Hall wall west, upper floor"
+    names: {de: "Schwelle, Flurwand West, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-west-upper-sill-3-1", "p-hall-wall-west-upper-sill-3-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-west-upper-rail-3"
+    name: "Rail, Hall wall west, upper floor"
+    names: {de: "Riegel, Flurwand West, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-west-upper-rail-3-1", "p-hall-wall-west-upper-rail-3-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-west-upper-head"
+    name: "Head beam, Hall wall west, upper floor"
+    names: {de: "Rähm, Flurwand West, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-west-upper-head-1", "p-hall-wall-west-upper-head-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-west-upper-posts"
+    name: "Posts, Hall wall west, upper floor"
+    names: {de: "Ständer, Flurwand West, Obergeschoss"}
+    type: "core:post"
+    line: ["p-hall-wall-west-upper-posts-1", "p-hall-wall-west-upper-posts-2"]
+    level: "axis"
+    towards: "p-hall-wall-west-upper-posts-3"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-west-upper-lintel-1"
+    name: "Door rail, Hall wall west, upper floor"
+    names: {de: "Türriegel, Flurwand West, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-west-upper-lintel-1-1", "p-hall-wall-west-upper-lintel-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-west-upper-lintel-2"
+    name: "Door rail, Hall wall west, upper floor"
+    names: {de: "Türriegel, Flurwand West, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-west-upper-lintel-2-1", "p-hall-wall-west-upper-lintel-2-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-west-upper-brace-1"
+    name: "Brace 1, Hall wall west, upper floor"
+    names: {de: "Strebe 1, Flurwand West, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-hall-wall-west-upper-brace-1-1", "p-hall-wall-west-upper-brace-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-west-upper-brace-2"
+    name: "Brace 2, Hall wall west, upper floor"
+    names: {de: "Strebe 2, Flurwand West, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-hall-wall-west-upper-brace-2-1", "p-hall-wall-west-upper-brace-2-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-east-upper-sill-1"
+    name: "Sill, Hall wall east, upper floor"
+    names: {de: "Schwelle, Flurwand Ost, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-east-upper-sill-1-1", "p-hall-wall-east-upper-sill-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-east-upper-rail-1"
+    name: "Rail, Hall wall east, upper floor"
+    names: {de: "Riegel, Flurwand Ost, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-east-upper-rail-1-1", "p-hall-wall-east-upper-rail-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-east-upper-sill-2"
+    name: "Sill, Hall wall east, upper floor"
+    names: {de: "Schwelle, Flurwand Ost, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-east-upper-sill-2-1", "p-hall-wall-east-upper-sill-2-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-east-upper-rail-2"
+    name: "Rail, Hall wall east, upper floor"
+    names: {de: "Riegel, Flurwand Ost, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-east-upper-rail-2-1", "p-hall-wall-east-upper-rail-2-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-east-upper-sill-3"
+    name: "Sill, Hall wall east, upper floor"
+    names: {de: "Schwelle, Flurwand Ost, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-east-upper-sill-3-1", "p-hall-wall-east-upper-sill-3-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-east-upper-rail-3"
+    name: "Rail, Hall wall east, upper floor"
+    names: {de: "Riegel, Flurwand Ost, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-east-upper-rail-3-1", "p-hall-wall-east-upper-rail-3-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-east-upper-head"
+    name: "Head beam, Hall wall east, upper floor"
+    names: {de: "Rähm, Flurwand Ost, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-east-upper-head-1", "p-hall-wall-east-upper-head-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-east-upper-posts"
+    name: "Posts, Hall wall east, upper floor"
+    names: {de: "Ständer, Flurwand Ost, Obergeschoss"}
+    type: "core:post"
+    line: ["p-hall-wall-east-upper-posts-1", "p-hall-wall-east-upper-posts-2"]
+    level: "axis"
+    towards: "p-hall-wall-east-upper-posts-3"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-east-upper-lintel-1"
+    name: "Door rail, Hall wall east, upper floor"
+    names: {de: "Türriegel, Flurwand Ost, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-east-upper-lintel-1-1", "p-hall-wall-east-upper-lintel-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-east-upper-lintel-2"
+    name: "Door rail, Hall wall east, upper floor"
+    names: {de: "Türriegel, Flurwand Ost, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-hall-wall-east-upper-lintel-2-1", "p-hall-wall-east-upper-lintel-2-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-east-upper-brace-1"
+    name: "Brace 1, Hall wall east, upper floor"
+    names: {de: "Strebe 1, Flurwand Ost, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-hall-wall-east-upper-brace-1-1", "p-hall-wall-east-upper-brace-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-hall-wall-east-upper-brace-2"
+    name: "Brace 2, Hall wall east, upper floor"
+    names: {de: "Strebe 2, Flurwand Ost, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-hall-wall-east-upper-brace-2-1", "p-hall-wall-east-upper-brace-2-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-cross-wall-west-upper-sill"
+    name: "Sill, Cross wall west, upper floor"
+    names: {de: "Schwelle, Querwand West, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-cross-wall-west-upper-sill-1", "p-cross-wall-west-upper-sill-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-cross-wall-west-upper-rail"
+    name: "Rail, Cross wall west, upper floor"
+    names: {de: "Riegel, Querwand West, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-cross-wall-west-upper-rail-1", "p-cross-wall-west-upper-rail-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-cross-wall-west-upper-head"
+    name: "Head beam, Cross wall west, upper floor"
+    names: {de: "Rähm, Querwand West, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-cross-wall-west-upper-head-1", "p-cross-wall-west-upper-head-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-cross-wall-west-upper-posts"
+    name: "Posts, Cross wall west, upper floor"
+    names: {de: "Ständer, Querwand West, Obergeschoss"}
+    type: "core:post"
+    line: ["p-cross-wall-west-upper-posts-1", "p-cross-wall-west-upper-posts-2"]
+    level: "axis"
+    towards: "p-cross-wall-west-upper-posts-3"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-cross-wall-west-upper-brace-1"
+    name: "Brace 1, Cross wall west, upper floor"
+    names: {de: "Strebe 1, Querwand West, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-cross-wall-west-upper-brace-1-1", "p-cross-wall-west-upper-brace-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-cross-wall-west-upper-brace-2"
+    name: "Brace 2, Cross wall west, upper floor"
+    names: {de: "Strebe 2, Querwand West, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-cross-wall-west-upper-brace-2-1", "p-cross-wall-west-upper-brace-2-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-cross-wall-east-upper-sill"
+    name: "Sill, Cross wall east, upper floor"
+    names: {de: "Schwelle, Querwand Ost, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-cross-wall-east-upper-sill-1", "p-cross-wall-east-upper-sill-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-cross-wall-east-upper-rail"
+    name: "Rail, Cross wall east, upper floor"
+    names: {de: "Riegel, Querwand Ost, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-cross-wall-east-upper-rail-1", "p-cross-wall-east-upper-rail-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-cross-wall-east-upper-head"
+    name: "Head beam, Cross wall east, upper floor"
+    names: {de: "Rähm, Querwand Ost, Obergeschoss"}
+    type: "core:beam"
+    line: ["p-cross-wall-east-upper-head-1", "p-cross-wall-east-upper-head-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-cross-wall-east-upper-posts"
+    name: "Posts, Cross wall east, upper floor"
+    names: {de: "Ständer, Querwand Ost, Obergeschoss"}
+    type: "core:post"
+    line: ["p-cross-wall-east-upper-posts-1", "p-cross-wall-east-upper-posts-2"]
+    level: "axis"
+    towards: "p-cross-wall-east-upper-posts-3"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-cross-wall-east-upper-brace-1"
+    name: "Brace 1, Cross wall east, upper floor"
+    names: {de: "Strebe 1, Querwand Ost, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-cross-wall-east-upper-brace-1-1", "p-cross-wall-east-upper-brace-1-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}
+  - id: "e-cross-wall-east-upper-brace-2"
+    name: "Brace 2, Cross wall east, upper floor"
+    names: {de: "Strebe 2, Querwand Ost, Obergeschoss"}
+    type: "core:brace"
+    line: ["p-cross-wall-east-upper-brace-2-1", "p-cross-wall-east-upper-brace-2-2"]
+    level: "axis"
+    passes: ["s-upper"]
+    props: {core.material: "dark oak"}

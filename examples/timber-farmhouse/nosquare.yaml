@@ -1,0 +1,4 @@
+schema: 1
+nosquare: ">=0.1,<0.2"
+locale: "de"
+instruments: {laser: {sigma: 3}, folding_rule: {sigma: 2}, total_station: {sigma: 5}}

@@ -1,0 +1,15 @@
+points:
+  - {id: "p-roof-1", kind: "roof"}
+  - {id: "p-roof-2", kind: "roof"}
+  - {id: "p-roof-3", kind: "roof"}
+  - {id: "p-roof-4", kind: "roof"}
+  - {id: "p-roof-5", kind: "roof"}
+  - {id: "p-roof-6", kind: "roof"}
+elements:
+  - id: "e-roof"
+    name: "Pitched roof"
+    names: {de: "Satteldach"}
+    type: "core:roof"
+    planes:
+      - {id: "front", points: ["p-roof-1", "p-roof-2", "p-roof-3", "p-roof-4"], material: "clay tiles"}
+      - {id: "back", points: ["p-roof-4", "p-roof-3", "p-roof-5", "p-roof-6"], material: "clay tiles"}

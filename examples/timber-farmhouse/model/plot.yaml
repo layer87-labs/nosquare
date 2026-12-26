@@ -1,0 +1,25 @@
+plot:
+  id: "plot-yard"
+  name: "Yard"
+  names: {de: "Hof"}
+  boundary: ["p-stone-1", "p-stone-2", "p-stone-3", "p-stone-4"]
+points:
+  - {id: "p-stone-1", kind: "boundary_stone"}
+  - {id: "p-stone-2", kind: "boundary_stone"}
+  - {id: "p-stone-3", kind: "boundary_stone"}
+  - {id: "p-stone-4", kind: "boundary_stone"}
+  - {id: "p-path-1", kind: "site"}
+  - {id: "p-path-2", kind: "site"}
+  - {id: "p-path-3", kind: "site"}
+  - {id: "p-path-4", kind: "site"}
+  - {id: "p-walnut", kind: "site"}
+  - {id: "p-pear", kind: "site"}
+elements:
+  - id: "e-path"
+    type: "site:path"
+    name: "Path to the front door"
+    names: {de: "Weg zur Haustür"}
+    outline: ["p-path-1", "p-path-2", "p-path-3", "p-path-4"]
+    props: {site.surface: "Gravel"}
+  - {id: "e-walnut", type: "site:tree", name: "Walnut tree", names: {de: "Walnussbaum"}, at: "p-walnut"}
+  - {id: "e-pear", type: "site:tree", name: "Pear tree", names: {de: "Birnbaum"}, at: "p-pear"}
