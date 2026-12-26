@@ -1,4 +1,4 @@
-import type { Layer, Node, Opening, P3, Roof, Room, Solid, Surface } from '../contract.ts';
+import type { Layer, Node, Opening, P3, Roof, Room, Slab, SolarField, Solid, Surface } from '../contract.ts';
 import { featureEdges, objectEdges } from '../geometry/edges.ts';
 import { add, boxSolid, clampSolid, cylinderSolid, dot, emptyMesh, type Mesh, piecesOf, placeSolids, pushPrism, pushRing, pushShaft, pushTriangle, ringNormal, scale, type Shaft, shaft, sub, triangulate, uncoveredSides, unit } from '../geometry/mesh.ts';
 import { behind, BURIED, facesOf, linesOff, uncovered } from '../geometry/flush.ts';
@@ -6,8 +6,9 @@ import { openingParts } from '../geometry/opening.ts';
 import { dashes, pushGutter, pushTube } from '../geometry/tube.ts';
 import { foundShape, pieces } from './found.ts';
 import { type Entity, inGarden, inRing, type Model } from '../model.ts';
-import { above, type Cover, coverOf, heightOn, onRim, part as partGround, partLine } from '../geometry/cover.ts';
+import { above, type Cover, coverOf, heightOn, onRim, part as partGround, partLine, splits } from '../geometry/cover.ts';
 import { bentRing, closedSides, groundAndStrip, groundBeside, groundEnds, outwards, runsOf, terrainAt } from '../ground.ts';
+import { raftersUnder } from '../rafters.ts';
 import { GUTTER, hangsOnRoof, RAIN_PIPE } from '../water.ts';
 import type { PartInput, Role } from './batch.ts';
 import { BELOW_FLOOR, Covered } from './covered.ts';
@@ -39,6 +40,13 @@ export function finishColor(model: Model, surface: Surface, fallback: string): s
   const layer = surface.layers.find((l) => (l.state ?? 'existing') === 'existing' && l.function !== 'insulation');
   return layer ? materialColor(model, layer.material, fallback) : fallback;
 }
+
+/** What a slab is made of, when its floor names it. */
+export const slabMaterial = (model: Model, s: Slab): string | undefined => model.geo.rooms.find((r) => r.id === s.room)?.floor.layers.find((l) => l.function === 'structure')?.material;
+const slabColor = (model: Model, s: Slab): string => {
+  const material = slabMaterial(model, s);
+  return material ? materialColor(model, material, 'concrete') : 'concrete';
+};
 
 const CATEGORY_COLORS: Record<string, string> = { wood: 'wood', ceramic: 'tile', stone: 'tile', textile: 'carpet', concrete: 'concrete', glass: 'glass', metal: 'metal', masonry: 'brick', roof_tile: 'roof', gravel: 'gravel', planting: 'planting', photovoltaics: 'solar' };
 
@@ -184,6 +192,49 @@ function curtainLines([a, b, c, d]: P3[], kind: string): [P3, P3][] {
   return lines;
 }
 
+export interface OverRoof { side: string; off: number }
+/** Whether the drawn height of panels is in the length between two places: not where both are as far off the same side of a roof. */
+export const drawnHeight = (a?: OverRoof, b?: OverRoof): boolean => (a && b ? a.side !== b.side || Math.abs(a.off - b.off) > 5 : !!(a || b));
+/** On which side of the roof a place on a panel is, and how far off it, at right angles. */
+export function heightOver(model: Model, field: SolarField, p: P3): OverRoof {
+  const ring = model.geo.roofs.find((r) => r.id === field.roof)?.planes.find((x) => x.id === field.plane)?.ring;
+  return { side: `${field.roof} ${field.plane}`, off: ring ? dot(sub(p, ring[0]), unit(ringNormal(ring))) : 0 };
+}
+/**
+ * How far solar panels are drawn off their plane, at right angles to it, mm. geometry.json puts them there, but nobody
+ * has entered it: the card says so.
+ */
+export function panelGap(model: Model, field: SolarField): number | null {
+  const ring = model.geo.roofs.find((r) => r.id === field.roof)?.planes.find((x) => x.id === field.plane)?.ring;
+  const corners = field.panels.flatMap((p) => p.solid.bottom);
+  if (!ring || !corners.length) return null;
+  const n = unit(ringNormal(ring));
+  const mean = (points: P3[]) => points.reduce((sum, p) => sum + dot(p, n), 0) / points.length;
+  return Math.abs(mean(corners) - mean(ring));
+}
+/** Width of a frame, and about the size of a cell, mm. */
+const [FRAME, CELL] = [32, 182];
+
+/** A panel where geometry.json has it, with a frame around its glass. */
+function pushPanel(panel: Solid, frame: Mesh, glass: Mesh, cells: number[]) {
+  const { top } = panel;
+  pushPrism(frame, panel, { noTop: true });
+  const [a, b, , d] = top;
+  const [along, up] = [sub(b, a), sub(d, a)];
+  const [wide, high] = [Math.hypot(...along), Math.hypot(...up)];
+  const [u, v] = [Math.min(FRAME / wide, 0.2), Math.min(FRAME / high, 0.2)];
+  const at = (s: number, t: number): P3 => add(a, add(scale(along, s), scale(up, t)));
+  const inner = [at(u, v), at(1 - u, v), at(1 - u, 1 - v), at(u, 1 - v)];
+  top.forEach((p, i) => pushRing(frame, [p, top[(i + 1) % 4], inner[(i + 1) % 4], inner[i]]));
+  const from = glass.position.length;
+  pushRing(glass, inner);
+  const count = [wide, high].map((l) => Math.max(1, Math.round((l - 2 * FRAME) / CELL)));
+  for (let i = from; i < glass.position.length; i += 3) {
+    const p = sub([glass.position[i], glass.position[i + 1], glass.position[i + 2]], inner[0]);
+    cells.push(Math.round(dot(p, unit(along)) / (wide * (1 - 2 * u))) * count[0], Math.round(dot(p, unit(up)) / (high * (1 - 2 * v))) * count[1]);
+  }
+}
+
 /** Two thin strips from corner to corner on the upper side of a panel. */
 export function crossOn(panel: Solid): Solid[] {
   const [wide, high] = [70, 12]; // mm
@@ -213,7 +264,7 @@ export function buildParts(model: Model): PartInput[] {
   const { geo } = model;
   const parts: PartInput[] = [];
   const level = (id: string | null) => (id === null ? 0 : (model.order.get(id) ?? 0));
-  const dashedOf = (e: Entity) => e.status.state === 'removed' || (!model.isFurniture(e) && (!e.status.determined || (e.status.state === 'planned' && e.kind !== 'roof')));
+  const dashedOf = (e: Entity) => e.status.state === 'removed' || (!model.isFurniture(e) && (!e.status.determined || (e.status.state === 'planned' && e.kind !== 'solar' && e.kind !== 'roof')));
   const entity = (id: string) => model.entities.get(id)!;
   const covered = new Covered(geo);
 
@@ -398,6 +449,11 @@ export function buildParts(model: Model): PartInput[] {
     ceiling(0, r.state === 'planned' ? 'planned' : r.ceiling.state, finishColor(model, r.ceiling, 'ceiling'));
     const hung: Layer[] = r.ceiling.layers.filter((l) => (l.drop?.value ?? 0) > 0);
     for (const l of hung) ceiling(-l.drop!.value!, l.state ?? 'existing', 'ceiling');
+    // Seen from above, for who wants to see the ceiling of a storey shown alone. Where stairs go up, the slab has the hole that the ceiling does not know of.
+    if (geo.stairs.some((s) => s.from === r.storey && s.solids.some((x) => inRing(r.polygon, x.top[0][0], x.top[0][1])))) return;
+    const lid = emptyMesh();
+    for (const f of r.ceiling.facets) pushRing(lid, shift(f, 2), 1, false, seen(shift(f, 2)).map((x) => x.bottom));
+    parts.push({ entity: e, role: 'ceiling', color: finishColor(model, r.ceiling, 'ceiling'), mesh: lid, edges: r.ceiling.facets.flatMap((f) => ringEdges(shift(f, 2))), levels: at, state: r.state === 'planned' ? 'planned' : r.ceiling.state, when: 'lid' });
   }
 
   /** Does the storey below reach under this piece? */
@@ -430,6 +486,10 @@ export function buildParts(model: Model): PartInput[] {
     if (onWall.position.length) parts.push({ ...base, mesh: onWall, edges: lines.filter(inFace), when: 'storey' });
     const bones = s.solids.filter((x) => x.role !== 'build_up');
     solidsPart(e, 'slab', 'concrete', bones, [level(s.storey)], { when: 'bones' });
+    // The same slab as the ceiling of the storey below it, in the colour of what somebody recorded it is made of.
+    // Below a wall it goes up to the floor as well: that wall is not there to fill the gap.
+    const over = s.solids.filter((x) => carried(s.storey, x)).map((x) => (x.role === 'under_wall' ? { ...x, top: x.top.map((p): P3 => [p[0], p[1], Math.max(p[2], top)]) } : x));
+    if (over.length) solidsPart(e, 'slab', slabColor(model, s), over, [level(s.storey) - 1], { when: 'lid' });
     const hidden = s.solids.filter((x) => x.role === 'under_wall');
     if (!hidden.length) continue;
     // Those over a storey below show only in a section, those on the ground also from outside.
@@ -453,7 +513,7 @@ export function buildParts(model: Model): PartInput[] {
   const slopes: { by: NonNullable<PartInput['flush']>['by'][number]; faces: ReturnType<typeof facesOf> }[] = [];
   const eaves = new Eaves(model);
   /** A roof with its tiles, boards and edges. Should they fail, the roof is there without them. */
-  const dressed = (r: Roof, e: Entity): PartInput[] | null => {
+  const dressed = (r: Roof, e: Entity): ReturnType<typeof roofParts> | null => {
     try {
       return roofParts({ model, eaves, roof: r, entity: e, levels: [level(e.storey)], dashed: dashedOf(e) });
     } catch (error) {
@@ -469,9 +529,13 @@ export function buildParts(model: Model): PartInput[] {
       const color = glass ? (p.material && geo.materials[p.material]?.registered ? materialColor(model, p.material, 'glass') : 'glass') : coveringColor(model, r, p);
       byColor.set(color, [...(byColor.get(color) ?? []), { role: 'body', bottom: p.underside, top: p.ring, ...(p.holes?.length && !glass ? { shafts: shaftsOf(p) } : {}) }]);
     }
-    if (!glass) for (const [color, solids] of byColor) slopes.push({ by: { entity: e, role: 'roof', color, levels: [level(e.storey)], state: r.state, outside: false }, faces: solids.flatMap((s) => facesOf(s, s.shafts, uncoveredSides(solids))) });
     const look = glass ? null : dressed(r, e);
-    if (look) parts.push(...look);
+    if (!glass) for (const [color, solids] of byColor) {
+      const below = look?.below.get(color); // rafters that can be seen keep their faces but for those in the ceiling
+      const faces = below ? below.flatMap((ring) => facesOf({ role: 'body', bottom: ring, top: ring })) : solids.flatMap((s) => facesOf(s, s.shafts, uncoveredSides(solids)));
+      slopes.push({ by: { entity: e, role: 'roof', color, levels: [level(e.storey)], state: r.state, outside: false }, faces });
+    }
+    if (look) parts.push(...look.parts);
     else for (const [color, solids] of byColor) solidsPart(e, 'roof', color, solids, [level(e.storey)], {}, glass ? undefined : 'ceiling'); // plaster seen from below
     if (r.cheeks?.length) solidsPart(e, 'roof', 'facade', r.cheeks, [level(e.storey)], r.cheeks_planned && { plan: 'without' });
     if (r.cheeks_planned?.length) solidsPart(e, 'roof', 'facade', r.cheeks_planned, [level(e.storey)], { plan: 'with' });
@@ -479,22 +543,31 @@ export function buildParts(model: Model): PartInput[] {
 
   for (const f of geo.solar ?? []) {
     const e = entity(f.id);
-    if (f.state === 'planned') { // one by one, so that those in the shade can be told apart
-      const common = { entity: e, role: 'element' as const, levels: [level(e.storey)] };
-      for (const p of f.panels) {
-        const mesh = emptyMesh();
-        pushPrism(mesh, p.solid);
+    const common = { entity: e, role: 'element' as const, levels: [level(e.storey)] };
+    const [frame, glass]: [Mesh, Mesh] = [emptyMesh(), emptyMesh()];
+    const cells: number[] = [];
+    const single = f.state === 'planned'; // one by one, so that those in the shade can be told apart
+    for (const p of f.panels) {
+      const [own, place] = single ? [emptyMesh(), [] as number[]] : [glass, cells];
+      const { solid } = p;
+      pushPanel(solid, frame, own, place);
+      if (single) {
         const panel = `${p.row},${p.column}`;
-        parts.push({ ...common, color: 'solar', mesh, edges: ringEdges(p.solid.top), solids: [p.solid], dashed: dashedOf(e), panel });
+        parts.push({ ...common, color: 'solar', mesh: own, cells: place, solids: [solid], panel });
         const cross = emptyMesh();
-        for (const s of crossOn(p.solid)) pushPrism(cross, s);
+        const out = ringNormal(solid.top);
+        for (const s of crossOn(solid)) pushRing(cross, s.top, 1, dot(ringNormal(s.top), out) < 0); // too thin for sides
         parts.push({ ...common, color: 'solar', mesh: cross, solids: [], panel, cross: true });
       }
-      continue;
     }
-    const mesh = emptyMesh();
-    for (const p of f.panels) pushPrism(mesh, p.solid);
-    parts.push({ entity: e, role: 'element', color: 'solar', mesh, edges: f.panels.flatMap((p) => ringEdges(p.solid.top)), levels: [level(e.storey)], solids: f.panels.map((p) => p.solid), dashed: dashedOf(e) });
+    const below = raftersUnder(model, f)?.under.flatMap((r) => r.solids) ?? [];
+    if (below.length) {
+      const mesh = emptyMesh();
+      for (const s of below) pushPrism(mesh, s);
+      parts.push({ ...common, color: 'under', mesh, solids: [], below: true });
+    }
+    if (!single) parts.push({ ...common, color: 'solar', mesh: glass, cells, solids: f.panels.map((p) => p.solid) });
+    parts.push({ ...common, color: 'solar_frame', mesh: frame, edges: f.panels.flatMap((p) => ringEdges(p.solid.top)), dashed: dashedOf(e) });
   }
 
   for (const s of geo.stairs) solidsPart(entity(s.id), 'stair', 'stair', s.solids, [level(s.from)]);
@@ -608,6 +681,8 @@ export function buildParts(model: Model): PartInput[] {
      * show through; `gap` is how far below the surface it stays. Where the surface lies deeper than the ground around it,
      * the ground ends in a side.
      */
+    // Along a side the ground beside it changes where another surface begins or ends.
+    const borders = [...covers.flatMap((c) => c.triangles), ...site.terrain.facets].flatMap(ringEdges);
     const onGround = (base: Omit<PartInput, 'mesh'>, facets: P3[][], gap: number, lines: [P3, P3][] = [], sides = false) => {
       const { free, under } = partGround(facets, covers);
       const edges = lines.map((l) => partLine(l, covers));
@@ -627,13 +702,21 @@ export function buildParts(model: Model): PartInput[] {
             const b = ring[n];
             const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
             if (long < 1 || (a[2] - down[k][2] < 1 && b[2] - down[n][2] < 1) || !onRim(cover, a, b)) return;
-            // Only as high as what lies beside it: more ground, or the next surface.
-            const [x, y] = [(a[0] + b[0]) / 2 + ((b[1] - a[1]) / long) * 10, (a[1] + b[1]) / 2 - ((b[0] - a[0]) / long) * 10];
-            if (!site.terrain.facets.some((f) => inRing(f, x, y))) return;
-            const next = covers.flatMap((c) => above(c, x, y) ?? []) as P3[];
-            const top = [a, b].map((p): P3 => [p[0], p[1], next.length ? Math.min(p[2], heightOn(next, p[0], p[1]) - gap) : p[2]]);
-            if (top[0][2] - down[k][2] < 1 && top[1][2] - down[n][2] < 1) return;
-            pushRing(lowered, [down[n], down[k], top[0], top[1]], 0.85);
+            // Only as high as what lies beside it, piece by piece: more ground, or the next surface.
+            const [ox, oy] = [((b[1] - a[1]) / long) * 10, (-(b[0] - a[0]) / long) * 10];
+            const cuts = splits([a[0] + ox, a[1] + oy], [b[0] + ox, b[1] + oy], borders).filter((t) => t * long > 1 && (1 - t) * long > 1);
+            const ends = [0, ...cuts, 1];
+            const on = (p: P3, q: P3, t: number): P3 => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+            for (let i = 1; i < ends.length; i++) {
+              const [s, t] = [ends[i - 1], ends[i]];
+              const [x, y] = on(a, b, (s + t) / 2);
+              if (!site.terrain.facets.some((f) => inRing(f, x + ox, y + oy))) continue;
+              const next = covers.flatMap((c) => above(c, x + ox, y + oy) ?? []) as P3[];
+              const top = [on(a, b, s), on(a, b, t)].map((p): P3 => [p[0], p[1], next.length ? Math.min(p[2], heightOn(next, p[0], p[1]) - gap) : p[2]]);
+              const foot = [on(down[k], down[n], s), on(down[k], down[n], t)];
+              if (top[0][2] - foot[0][2] < 1 && top[1][2] - foot[1][2] < 1) continue;
+              pushRing(lowered, [foot[1], foot[0], top[0], top[1]], 0.85);
+            }
           });
         }
         if (lowered.position.length) parts.push({ ...base, mesh: lowered, edges: [], paved: { by, ground: 'under' } });

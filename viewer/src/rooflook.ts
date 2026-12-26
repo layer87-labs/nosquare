@@ -4,7 +4,7 @@ import type { Roof, Trim } from './contract.ts';
 /** What a roof looks like, for its card and for the 3D view. What nobody has entered is drawn as is usual, and said to be so. */
 
 export type RoofPlane = Roof['planes'][number];
-/** Drawn on the covering; the numbers of the shader are in scene/look.ts. */
+/** Drawn on the covering; the numbers of the shader are in scene/roofs.ts. */
 export type Pattern = 'plain' | 'tiles' | 'slate' | 'seam' | 'sheet' | 'gravel' | 'green';
 
 /** Below this pitch in degrees a roof is a plain surface with a metal edge until somebody has said more. */

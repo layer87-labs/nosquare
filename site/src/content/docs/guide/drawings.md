@@ -29,6 +29,7 @@ A picture opens the sheet itself. All of them are made by the program from the [
 | `room` | one room and all its walls unrolled, with every socket and tap measured from the corner. Made for drilling, tiling and furniture | [kitchen](../../sheets/room-kitchen.svg) |
 | `systems` | the floor plan in grey with one trade on top: water, heating, power, control, ventilation, gas, exhaust | [water](../../sheets/services-water-ground.svg) |
 | `structure` | load-bearing parts with a list of members, as far as somebody recorded them | [roof](../../sheets/structure-roof.svg) |
+| `panels` | a side of the roof with solar panels and the recorded rafters below them: how far apart, how far from the edges, and where each number comes from. No hooks, rails or loads; the maker of the mounting system and a professional work those out | |
 
 [![All walls of the kitchen unrolled side by side, with window, sink and sockets](../../../assets/room-sheet.webp)](../../sheets/room-kitchen.svg)
 

@@ -189,8 +189,8 @@ interface Dressed {
   open: boolean;
 }
 
-/** The parts of a roof that is not of glass. */
-export function roofParts({ model, eaves, roof, entity, levels, dashed }: RoofInput): PartInput[] {
+/** The parts of a roof that is not of glass. `below` is what is left of its underside where the rafters can be seen, by colour. */
+export function roofParts({ model, eaves, roof, entity, levels, dashed }: RoofInput): { parts: PartInput[]; below: Map<string, P3[][]> } {
   const parts: PartInput[] = [];
   const base = { entity, role: 'roof' as const, levels };
   const push = (color: string, mesh: Mesh, extra: Partial<PartInput> = {}) => {
@@ -198,6 +198,7 @@ export function roofParts({ model, eaves, roof, entity, levels, dashed }: RoofIn
   };
   const flush: PartInput[] = [];
   const sides: Dressed[] = [];
+  const seen = new Map<string, P3[][]>();
   for (const p of roof.planes.filter((p) => p.ring.length === p.underside.length)) {
     const side = eaves.side(roof, p);
     const shafts = p.holes?.map((h) => shaft(p.ring, h, p.thickness.value ?? 0));
@@ -220,7 +221,7 @@ export function roofParts({ model, eaves, roof, entity, levels, dashed }: RoofIn
     body(mine, color);
   }
   for (const s of sides) edgeRows(s);
-  return [...parts, ...flush];
+  return { parts: [...parts, ...flush], below: seen };
 
   /** Covering, front and underside of all sides of one colour: without joints where they meet. */
   function body(mine: Dressed[], color: string) {
@@ -292,6 +293,7 @@ export function roofParts({ model, eaves, roof, entity, levels, dashed }: RoofIn
       const plain = !house.length || (flat(roof) && !roof.trim && !s.side.plane.trims);
       const { free, under } = plain ? { free: [], under: facets.map((ring) => ({ ring })) } : partFacets(facets, house);
       for (const x of under) pushRing(inside, x.ring, 1, true);
+      if (s.open) seen.set(color, [...(seen.get(color) ?? []), ...under.map((x) => x.ring)]);
       if (!free.length) continue;
       const look = below(s);
       const skin = new Skin(onSide(s.side), look.material === 'plaster' ? 0 : PATTERNS.boards);

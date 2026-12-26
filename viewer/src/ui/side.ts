@@ -2,8 +2,8 @@ import { dict, type Lang } from '../i18n.ts';
 import { type Entity, isOutside, type Model } from '../model.ts';
 import { PropertyColors, propertyKeys, propertyName, propertyText, REST } from '../properties.ts';
 import { NO_SIGMA_COLOR, PROVENANCE_COLORS, SIGMA_CLASSES } from '../scene/styles.ts';
-import type { ColorBy, PartLayer, Scope, Structure, ViewState } from '../state.ts';
-import { PARTS } from '../state.ts';
+import type { ColorBy, PartLayer, PlanShown, Scope, Structure, ViewState } from '../state.ts';
+import { PARTS, planShown, scopeShown } from '../state.ts';
 import type { Format } from '../units.ts';
 import { swatch } from './detail.ts';
 import { h, icon } from './dom.ts';
@@ -15,6 +15,7 @@ export interface SideActions {
   patch(p: Partial<ViewState>): void;
   /** House, plot or both. */
   scope(scope: Scope): void;
+  plan(shown: PlanShown): void;
   /** Shows only these systems, with see-through walls. */
   only(systems: string[]): void;
 }
@@ -180,7 +181,6 @@ export function layersPanel(model: Model, lang: Lang, format: Format, actions: S
       return b;
     })));
 
-  type PlanShown = 'existing' | 'both' | 'planned';
   const present = new Set<string>();
   for (const e of model.entities.values()) {
     present.add(e.status.state);
@@ -200,17 +200,14 @@ export function layersPanel(model: Model, lang: Lang, format: Format, actions: S
     select.value = properties.includes(s.color) ? s.color : '';
   });
   const el = h('div', { class: 'layers' },
-    model.geo.site && h('div', {}, choice<Scope>(t.scope, [['house', t.scopes.house], ['all', t.scopes.all], ['plot', t.scopes.plot]], (s) => s.scope, (v) => actions.scope(v)),
+    model.geo.site && h('div', {}, choice<Scope>(t.scope, [['house', t.scopes.house], ['all', t.scopes.all], ['plot', t.scopes.plot]], (s) => scopeShown(s, model), (v) => actions.scope(v)),
       check(t.earth, (s) => s.earth, (v) => actions.patch({ earth: v }), undefined)),
     systems.length > 0 && h('section', {}, h('div', { class: 'section-head' }, h('h3', {}, t.systems), h('button', { class: 'text-btn', onclick: () => actions.patch({ systems: [] }) }, t.allOff)), ...systems),
     h('section', {}, h('h3', {}, t.building), ...parts),
     model.hasStructure && choice<Structure>(t.loadBearing, [['all', t.structureModes.all], ['none', t.structureModes.none], ['only', t.structureModes.only]], (s) => s.structure, (v) => actions.patch({ structure: v })),
     model.geo.rooms.some((r) => r.raw && Math.abs(r.raw.area - (r.area.value ?? 0)) > 0.005) && choice<'finished' | 'raw'>(t.roomSizes, [['finished', t.sizesFinished], ['raw', t.sizesRaw]], (s) => (s.raw ? 'raw' : 'finished'), (v) => actions.patch({ raw: v === 'raw' })),
     present.has('planned') && choice<PlanShown>(t.plan, [['existing', t.planModes.existing], ['both', t.planModes.both], ['planned', t.planModes.planned]],
-      (s) => (!s.states.includes('planned') ? 'existing' : s.states.includes('existing') ? 'both' : 'planned'),
-      (v) => actions.patch({ states: v === 'planned' ? ['planned'] : v === 'both' ? ['existing', 'under_construction', 'planned'] : ['existing', 'under_construction'],
-        // a planned line lies in walls and in the ground: look through them
-        ...(v !== 'existing' && current.mode === 'solid' ? { mode: 'xray' as const } : {}) })),
+      planShown, actions.plan),
     present.has('planned') && h('p', { class: 'hint' }, t.planHint),
     states.length > 1 && h('section', {}, h('h3', {}, t.construction), ...states.map((x) => check(t.states[x], (s) => s.states.includes(x), (v) => actions.patch({ states: v ? [...current.states, x] : current.states.filter((y) => y !== x) })))),
     h('section', {}, h('h3', {}, t.colorBy), h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': t.colorBy }, radio('natural', t.natural), radio('provenance', t.provenance), radio('uncertainty', t.uncertainty)), properties.length > 0 && select));

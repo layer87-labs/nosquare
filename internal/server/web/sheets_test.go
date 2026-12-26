@@ -333,6 +333,11 @@ func TestWallsOfARoom(t *testing.T) {
 			t.Errorf("room %q: %s", args, problem)
 		}
 	}
+	made = ai.must("drawing_link", map[string]any{"building_id": house, "type": "panels"})
+	if text := made["link"].(string); !strings.Contains(text, "type=panels") || !strings.Contains(fmt.Sprint(made), "hooks") {
+		t.Errorf("%v", made)
+	}
+	ada.pdf(strings.TrimPrefix(made["link"].(string), i.URL))
 	own, _ := stranger.create("detached-house")
 	if _, problem := stranger.connect(true, own).call("drawing_link", map[string]any{"building_id": house, "type": "room", "room": "r-utility"}); !strings.HasPrefix(problem, "E_NOT_FOUND") {
 		t.Errorf("a stranger: %s", problem)
