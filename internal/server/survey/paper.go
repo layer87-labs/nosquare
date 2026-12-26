@@ -602,7 +602,7 @@ func heldHeights(added []*canon.Node, now, after *state, name func(id, name stri
 	rows := after.b.Rows()
 	for _, c := range beside(added, now, after) {
 		i := slices.IndexFunc(rows, func(o *observation.Observation) bool { return o.ID == c.ID })
-		if len(c.Held) == 0 || c.Result == nil || i < 0 {
+		if len(c.holders) == 0 || !tiesFloor(c.holders[0]) || c.Result == nil || i < 0 { // other heights are among the findings
 			continue
 		}
 		comes, ok := c.Result.Value.(float64)
@@ -610,8 +610,8 @@ func heldHeights(added []*canon.Node, now, after *state, name func(id, name stri
 			continue
 		}
 		room := c.moves
-		if k := slices.IndexFunc(rows, func(o *observation.Observation) bool { return o.ID == c.Held[0] }); room == "" && k >= 0 {
-			room = rows[k].Target.Room
+		if room == "" {
+			room = c.holders[0].Target.Room
 		}
 		h := PaperHeight{PaperValue: value(survey.KeyOf(after.b, rows[i]), ""), Comes: &comes, Follow: c.moves != ""}
 		entered := rows[i].Value.Number()

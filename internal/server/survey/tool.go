@@ -104,10 +104,11 @@ const (
 
 // state is a building with its result.
 type state struct {
-	files  map[string][]byte
-	b      *building.Building
-	result *geometry.Result
-	found  []check.Finding
+	files   map[string][]byte
+	b       *building.Building
+	result  *geometry.Result
+	found   []check.Finding
+	heights map[string]float64 // what the method above reads
 
 	// instead of the result, once that is no longer needed
 	summary   *Summary
@@ -529,6 +530,7 @@ func (j *job) changed(ctx context.Context, now *state, files map[string][]byte, 
 // memory; what a comparison needs of it stays. Nothing may look at s.result after.
 func (s *state) letGo() {
 	if s.result != nil {
+		s.heights = heightsOf(s.result.Geometry)
 		s.insulated = heat.Insulated(s.b, s.result.Geometry)
 		s.summary, s.forms, s.result = new(summaryOf(s.b, s.result)), formsOf(s.result.Geometry), nil
 	}
