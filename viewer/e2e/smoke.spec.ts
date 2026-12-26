@@ -670,3 +670,80 @@ test('a beam in a wall does not flicker in a section', async ({ page }) => {
   expect([...seen]).toEqual(['161,161,170']); // nobody recorded what it is made of
   expect(problems).toEqual([]);
 });
+
+test('a beam in a section shows what it is made of', async ({ page }) => {
+  const geo = JSON.parse(readFileSync(new URL('terraced-house/derived/geometry.json', root), 'utf8')) as Geometry;
+  for (const [id, y] of [['e-kitchen-joists', 8500], ['e-parlour-beam', 2600]] as const) {
+    const problems = await open(page, `/?building=terraced-house&lang=en&theme=light#scope=house&labels=0&cutv=x,2500&cam=-1500,${y + 1000},2300,2500,${y},2300`);
+    const [ring] = geo.elements.find((e) => e.id === id)!.solids.flatMap((s) => sliceSolid(s, { normal: [1, 0, 0], d: 2500 }));
+    const [[r, , b]] = await colours(page, [[0, 1, 2].map((k) => ring.reduce((n, p) => n + p[k], 0) / ring.length) as P3]);
+    expect(r - b, id).toBeGreaterThan(30); // wood, not grey
+    expect(problems).toEqual([]);
+  }
+});
+
+test('moving the mouse over a storey alone or a section makes no face and no program anew', async ({ page }) => {
+  await page.addInitScript(() => {
+    const link = WebGL2RenderingContext.prototype.linkProgram;
+    Object.assign(window, { links: 0 });
+    WebGL2RenderingContext.prototype.linkProgram = function (program) {
+      (window as unknown as { links: number }).links++;
+      link.call(this, program);
+    };
+  });
+  const problems = await open(page, '/?building=office&lang=en&theme=light#storey=s-level-1&labels=0');
+  for (const hash of ['storey=s-level-1&labels=0', 'scope=house&labels=0&cutv=y,5000']) {
+    const seen = await page.evaluate(async (hash) => {
+      const el = document.querySelector('nosquare-viewer')!;
+      const { engine } = el as unknown as { engine: import('../src/scene/engine.ts').Engine };
+      const frame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      const links = () => (window as unknown as { links: number }).links;
+      const faces = () => (engine as unknown as { caps: { children: { geometry: object; material: object }[] } }).caps.children;
+      el.view = hash;
+      for (let i = 0; i < 5; i++) await frame();
+      const [before, drawn, shapes] = [links(), el.stats!.frames, faces().map((c) => c.geometry)];
+      const ids = new Set<string>();
+      for (let i = 0; i < 40; i++) {
+        const hit = engine.pick(200 + i * 22, 300 + (i % 5) * 60);
+        if (hit) ids.add(hit.entity.id);
+        engine.setHover(hit?.entity.id ?? null);
+        await frame();
+      }
+      const same = faces().length === shapes.length && faces().every((c, i) => c.geometry === shapes[i]);
+      const hovered = links() - before;
+      engine.restyle();
+      await frame();
+      return { ids: ids.size, frames: el.stats!.frames - drawn, faces: shapes.length, same, hovered, restyled: links() - before };
+    }, hash);
+    expect(seen.ids).toBeGreaterThan(3);
+    expect(seen.frames).toBeGreaterThan(3);
+    expect(seen.faces).toBeGreaterThan(0);
+    expect(seen).toMatchObject({ same: true, hovered: 0, restyled: 0 });
+  }
+  expect(problems).toEqual([]);
+});
+
+test('a click on a cut wall takes the wall', async ({ page }) => {
+  const loft = 5450;
+  let walls: { id: string; at: P3 }[] = [];
+  await page.route('**/buildings/detached-house.json', async (route) => {
+    const geo = await (await route.fetch()).json() as Geometry;
+    const upper = geo.storeys.find((s) => s.id === 's-upper')!;
+    geo.storeys.push({ ...upper, id: 's-loft', elevation: { ...upper.elevation, value: loft } });
+    walls = geo.walls.filter((w) => w.storey === 's-upper').flatMap((w) => w.solids.flatMap((s) => sliceSolid(s, { normal: [0, 0, 1], d: loft + 4 }))
+      .map((r) => ({ id: w.id, at: [0, 1, 2].map((k) => r.reduce((n, p) => n + p[k], 0) / r.length) as P3 })));
+    await route.fulfill({ json: geo });
+  });
+  const problems = await open(page, '/?building=detached-house&lang=en&theme=light#storey=s-upper&labels=0');
+  expect(walls.length).toBeGreaterThan(0);
+  const picked = await page.evaluate((points) => {
+    const { engine } = document.querySelector('nosquare-viewer') as unknown as { engine: import('../src/scene/engine.ts').Engine };
+    return points.map((p) => {
+      const { x, y } = engine.toScreen(engine.toWorld(p));
+      const hit = engine.pick(x, y);
+      return { id: hit?.entity.id, z: hit && Math.round(engine.toModel(hit.world)[2]) };
+    });
+  }, walls.map((w) => w.at));
+  expect(picked).toEqual(walls.map((w) => ({ id: w.id, z: loft + 4 })));
+  expect(problems).toEqual([]);
+});

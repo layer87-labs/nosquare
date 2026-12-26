@@ -30,8 +30,8 @@ function withLoft(ceiling: number): Model {
 }
 const plain = new Model(parseGeometry(read()));
 
-function drawn(model: Model, patch: Partial<ViewState>, level: number | null = null): Part[] {
-  const style = makeStyler({ state: { ...initialState(), ...patch }, model, theme: 'light', level, traced: new Set(), hover: null, cutaway: new Set(), hidden: new Set(), lit: new Set(), overrides: new Map() });
+function drawn(model: Model, patch: Partial<ViewState>, level: number | null = null, hidden: string[] = []): Part[] {
+  const style = makeStyler({ state: { ...initialState(), ...patch }, model, theme: 'light', level, traced: new Set(), hover: null, cutaway: new Set(), hidden: new Set(hidden), lit: new Set(), overrides: new Map() });
   return buildParts(model).map((p) => ({ state: p.entity.status.state, solids: [], ...p }) as unknown as Part).filter((p) => style(p).visible);
 }
 const ids = (parts: Part[]) => new Set(parts.map((p) => p.entity.id));
@@ -59,6 +59,11 @@ describe('a storey alone', () => {
     for (const parts of [drawn(plain, {}, 1), drawn(plain, { cover: false })]) for (const id of HUNG) expect(ids(parts)).not.toContain(id);
     const all = ids(drawn(plain, {}));
     for (const id of HUNG) expect(all).toContain(id);
+  });
+  it('hangs nothing on a roof that is hidden in the layers or on its card', () => {
+    const roofs = plain.geo.roofs.map((r) => r.id);
+    for (const parts of [drawn(plain, { hide: ['roofs'] }), drawn(plain, {}, null, roofs)]) for (const id of HUNG) expect(ids(parts)).not.toContain(id);
+    for (const id of HUNG) expect(ids(drawn(plain, {}, null, roofs.slice(1)))).toContain(id);
   });
   it('keeps the gutter for who asks for the rain water', () => {
     const rain = plain.geo.systems.find((s) => s.segments.some((g) => g.id === 'g-gutter-south'))!.id;
@@ -88,6 +93,18 @@ describe('a storey alone', () => {
   it('keeps a column that stands in the room and goes on into the next storey', () => {
     expect(ids(drawn(withLoft(7540), {}, 1))).toContain('e-column');
   });
+  it('keeps a level beam that hangs below the ceiling and is listed in the storey above too', () => {
+    const beam = (z0: number, z1: number) => {
+      const geo = read();
+      for (const r of geo.rooms) if (r.storey === 's-ground') r.ceiling.facets = r.ceiling.facets.map((f) => f.map((p): P3 => [p[0], p[1], 2500]));
+      const posts = geo.elements.find((e) => e.id === 'e-ridge-posts')!;
+      geo.elements.push({ ...posts, id: 'e-beam', type: 'core:beam', storeys: ['s-ground', 's-upper'], solids: [box([1000, 2000, z0], [5000, 2140, z1])] });
+      return new Model(parseGeometry(geo));
+    };
+    const low = beam(2300, 2650);
+    expect(ids(drawn(low, {}, 0))).toContain('e-beam');
+    expect(ids(drawn(beam(2550, 2750), {}, 0))).not.toContain('e-beam'); // lies on the ceiling
+  });
 });
 
 describe('a section', () => {
@@ -103,6 +120,24 @@ describe('a section', () => {
       expect(cuts.map((c) => c.part)).toEqual([chase, beam, slab]);
       expect(new Set(cuts.map((c) => c.layer)).size).toBe(3);
     }
+  });
+});
+
+describe('a leaning wall', () => {
+  /** A piece of a wall that leans by 100 mm per metre, from x0 to x1 and z0 to z1. */
+  const piece = (x0: number, x1: number, z0: number, z1: number): Solid => {
+    const ring = (z: number): P3[] => [[x0, z / 10, z], [x1, z / 10, z], [x1, 200 + z / 10, z], [x0, 200 + z / 10, z]];
+    return { role: 'body', bottom: ring(z0), top: ring(z1) };
+  };
+  it('has no faces inside, also where a neighbour is lower', () => {
+    const solids = [piece(0, 1000, 0, 2000), piece(1000, 2000, 0, 800)];
+    const side = uncoveredSides(solids);
+    const quad = (s: Solid, i: number): [P3, P3, P3, P3] => [s.bottom[i], s.bottom[(i + 1) % 4], s.top[(i + 1) % 4], s.top[i]];
+    expect(side(3, quad(solids[1], 3))).toEqual([]);
+    const [rest, ...more] = side(1, quad(solids[0], 1));
+    expect(more).toEqual([]);
+    expect(rest).toEqual([[1000, 80, 800], [1000, 280, 800], [1000, 400, 2000], [1000, 200, 2000]]);
+    expect(side(0, quad(solids[0], 0))).toEqual([quad(solids[0], 0)]);
   });
 });
 

@@ -8,15 +8,15 @@ import type { P2, P3 } from '../contract.ts';
 import { seenOnTerrain, terrainAt } from '../ground.ts';
 import { triangulate } from '../geometry/mesh.ts';
 import { mergedOutline, type Plane } from '../geometry/slice.ts';
-import { type Entity, Model } from '../model.ts';
+import { type Entity, inRing, Model } from '../model.ts';
 import type { ViewState } from '../state.ts';
 import { initialState } from '../state.ts';
-import { Batch, type Part } from './batch.ts';
+import { Batch, type Part, type Style } from './batch.ts';
 import { type Cut, cutFaces } from './caps.ts';
 import { partOfWalls, wallsInFront } from './front.ts';
 import { Overlay } from './overlay.ts';
-import { buildParts, CUT_SHADE } from './parts.ts';
-import { accent, linear, makeStyler, type StyleInput, type Theme } from './styles.ts';
+import { buildParts, CUT_SHADE, isMember, materialColor } from './parts.ts';
+import { accent, linear, makeStyler, type StyleInput, type Theme, tokenColor } from './styles.ts';
 import { Walker } from './walk.ts';
 
 const FOV = { orbit: 32, top: 4, walk: 68 };
@@ -43,6 +43,18 @@ interface Flight {
   to: { offset: Vector3; target: Vector3; fov: number };
 }
 
+/** The drawn faces of one plane. */
+interface CutFaces {
+  cuts: Cut[];
+  plane: Plane;
+  /** Planes that cut these faces off in turn. */
+  others: Plane[];
+  /** First vertex of every cut, and the end. */
+  from: number[];
+  colors: BufferAttribute;
+  paint: (part: Part, style: Style) => number[];
+}
+
 /** Draws a building and answers "what is here". Knows nothing about panels or buttons. */
 export class Engine {
   readonly model: Model;
@@ -59,7 +71,7 @@ export class Engine {
   overrides: StyleInput['overrides'] = new Map();
   live: NonNullable<StyleInput['live']> = new Map();
   shaded: NonNullable<StyleInput['shaded']> = new Set();
-  hover: string | null = null;
+  private hover: string | null = null;
   /** Called when the camera has come to rest after the person moved it. */
   onCamera: () => void = () => {};
   /** Called with every picture. */
@@ -80,7 +92,10 @@ export class Engine {
   private readonly sky = new HemisphereLight('#dcdee3', '#ecebe9', 2.95);
   private readonly ground: ThreeMesh<PlaneGeometry, ShadowMaterial>;
   private readonly caps = new Group();
-  private lidLines: LineBasicMaterial[] = [];
+  private faces: CutFaces[] = [];
+  private readonly capMaterials = new Map<string, Material>();
+  private hoverDirty = false;
+  private shownHover: string | null = null;
   private readonly faceMaterials: MeshLambertMaterial[] = [];
   private readonly lineMaterials: LineBasicMaterial[] = [];
   private readonly ghostMaterial: MeshBasicMaterial;
@@ -217,6 +232,16 @@ export class Engine {
   invalidate() {
     if (!this.frame && !this.disposed) this.frame = requestAnimationFrame((t) => this.render(t));
   }
+  get hovered(): string | null {
+    return this.hover;
+  }
+  /** What lies under the mouse: only its colour changes, no body is cut anew for it. */
+  setHover(id: string | null) {
+    if (id === this.hover) return;
+    this.hover = id;
+    this.hoverDirty = true;
+    this.invalidate();
+  }
   restyle() {
     this.styleDirty = true;
     this.invalidate();
@@ -272,6 +297,7 @@ export class Engine {
     if (this.heldKeys.size) moving = this.steer(dt) || moving;
     if (this.state.view !== 'walk') this.updateCutaway();
     if (this.styleDirty) this.applyStyles();
+    else if (this.hoverDirty) this.applyHover();
     this.updateRange();
     this.updateLines();
     this.camera.updateMatrixWorld();
@@ -285,12 +311,9 @@ export class Engine {
   }
 
   private applyStyles() {
-    this.styleDirty = false;
-    const styler = makeStyler({
-      state: this.state, model: this.model, theme: this.theme, level: this.level, traced: this.traced, hover: this.hover, cutaway: this.cutaway, fixed: this.fixed,
-      hidden: this.hidden, lit: this.lit, shut: this.shut, overrides: this.overrides, live: this.live, shaded: this.shaded,
-    });
-    this.batch.apply(styler);
+    this.styleDirty = this.hoverDirty = false;
+    this.shownHover = this.hover;
+    this.batch.apply(this.styler(this.hover));
     const solid = this.state.mode === 'solid';
     this.opaque.castShadow = solid && this.state.view !== 'top';
     const plot = !!this.model.geo.site && this.state.scope !== 'house' && !this.state.explode;
@@ -303,6 +326,18 @@ export class Engine {
     this.placeSun();
     this.updateSection();
     this.renderer.shadowMap.needsUpdate = true;
+  }
+  private applyHover() {
+    this.hoverDirty = false;
+    this.batch.apply(this.styler(this.hover));
+    this.paintCaps([this.shownHover, this.hover]);
+    this.shownHover = this.hover;
+  }
+  private styler(hover: string | null) {
+    return makeStyler({
+      state: this.state, model: this.model, theme: this.theme, level: this.level, traced: this.traced, hover, cutaway: this.cutaway, fixed: this.fixed,
+      hidden: this.hidden, lit: this.lit, shut: this.shut, overrides: this.overrides, live: this.live, shaded: this.shaded,
+    });
   }
 
   private placeSun() {
@@ -337,7 +372,7 @@ export class Engine {
     const scale = this.size.y / (2 * distance * Math.tan(MathUtils.degToRad(this.camera.fov / 2)));
     const walk = this.state.view === 'walk';
     this.lineMaterials[0].opacity = walk ? 1 : MathUtils.clamp(scale / 40, 0.28, 1);
-    for (const m of this.lidLines) m.opacity = this.lineMaterials[0].opacity;
+    for (const [key, m] of this.capMaterials) if (key.startsWith('lid lines')) m.opacity = this.lineMaterials[0].opacity;
   }
 
   /** Bounds of all visible parts that carry shape, in scene metres. */
@@ -409,52 +444,63 @@ export class Engine {
       m.clippingPlanes = clip;
       m.clipShadows = true;
     }
-    for (const c of this.caps.children as ThreeMesh[]) {
-      c.geometry.dispose();
-      (c.material as Material).dispose();
-    }
+    for (const c of this.caps.children as ThreeMesh[]) c.geometry.dispose();
     this.caps.clear();
+    this.faces = [];
 
+    // Pieces of one colour share their outline: what lies under the mouse for a moment does not count.
+    const plain = this.hover === null ? null : this.styler(null);
+    const rest = (part: Part) => (plain && part.entity.id === this.hover ? plain(part) : part.style);
     const lift = (part: Part) => part.levels[0] * this.explode.value * 1000;
+    const all = [...planes, ...storey];
     const flat = this.state.mode !== 'solid';
     planes.forEach((plane, index) => {
       const shown = this.batch.parts.filter(({ style, role }) => style.visible && (style.alpha >= 0.3 || role === 'void' || flat));
-      const cuts = cutFaces(shown, plane, lift).map((cut) => ({ ...cut, color: [...this.capColor(cut.part), flat ? 0.45 : 1], edge: [...linear(this.theme === 'dark' ? '#fafafa' : '#18181b'), 0.55] }));
       const others = clip.filter((_, i) => i !== index);
-      this.addCaps(cuts, plane, new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, clippingPlanes: others, transparent: flat }), new LineBasicMaterial({ vertexColors: true, clippingPlanes: others, transparent: true }), 1.5);
+      const faces = this.capMaterial(`section ${flat}`, others, () => new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, transparent: flat }));
+      const lines = this.capMaterial('section lines', others, () => new LineBasicMaterial({ vertexColors: true, transparent: true }));
+      const edge = [...linear(this.theme === 'dark' ? '#fafafa' : '#18181b'), 0.55];
+      this.addCaps({ cuts: cutFaces(shown, plane, lift), plane, others: all.filter((p) => p !== plane), paint: (part, style) => [...this.capColor(part, style), flat ? 0.45 : 1] }, rest, () => edge, faces, lines, 1.5);
     });
     // A wall that runs on into the next storey is cut off there, and looks like every other wall top.
-    this.lidLines = [];
     storey.forEach((plane, index) => {
-      const cuts = cutFaces(this.batch.parts.filter(({ style }) => style.visible && style.alpha > 0), plane, lift).map((cut) => {
-        const { color, alpha, edge, edgeAlpha } = cut.part.style;
-        const shade = cut.part.role === 'wall' || cut.part.role === 'slab' ? CUT_SHADE : 1;
-        return { ...cut, color: [...color.map((c) => c * shade), alpha], edge: [...edge, edgeAlpha] };
-      });
+      const cuts = cutFaces(this.batch.parts.filter(({ style }) => style.visible && style.alpha > 0), plane, lift);
+      const paint = (part: Part, { color, alpha }: Style) => [...color.map((c) => c * (part.role === 'wall' || part.role === 'slab' ? CUT_SHADE : 1)), alpha];
       const others = clip.filter((_, i) => i !== planes.length + index);
-      const common = { clippingPlanes: others, vertexColors: true };
       for (const solid of [true, false]) {
-        const some = cuts.filter((c) => c.color[3] >= 1 === solid);
+        const some = cuts.filter(({ part }) => part.style.alpha >= 1 === solid);
         if (!some.length) continue;
-        const lines = new LineBasicMaterial({ ...common, transparent: true, depthWrite: false });
-        this.lidLines.push(lines);
-        this.addCaps(some, plane, new MeshLambertMaterial({ ...common, side: DoubleSide, transparent: !solid, depthWrite: solid, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), lines, 0);
+        const faces = this.capMaterial(`lid ${solid}`, others, () => new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, transparent: !solid, depthWrite: solid, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+        const lines = this.capMaterial('lid lines', others, () => new LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }));
+        this.addCaps({ cuts: some, plane, others: all.filter((p) => p !== plane), paint }, rest, ({ edge, edgeAlpha }) => [...edge, edgeAlpha], faces, lines, 0);
       }
     });
+    this.paintCaps([this.hover]);
+  }
+  /** Materials stay when the faces are made anew: a new one would have the graphics card build its program again. */
+  private capMaterial<T extends Material>(kind: string, clip: ThreePlane[], make: () => T): T {
+    const key = `${kind} ${clip.map((p) => p.normal.toArray().join()).join(' ')}`;
+    const m = (this.capMaterials.get(key) as T | undefined) ?? make();
+    this.capMaterials.set(key, m);
+    m.clippingPlanes = clip;
+    return m;
   }
   /** Draws the faces of one cut, each layer a hair in front of the one behind it. `clear` is how far the first lies in front of the plane, in mm. */
-  private addCaps(cuts: (Cut & { color: number[]; edge: number[] })[], plane: Plane, faces: MeshBasicMaterial | MeshLambertMaterial, lines: LineBasicMaterial, clear: number) {
-    const [tris, colors, normals, outline, edgeColors]: number[][] = [[], [], [], [], []];
+  private addCaps(cut: Omit<CutFaces, 'from' | 'colors'>, rest: (part: Part) => Style, edgeOf: (style: Style) => number[], faces: Material, lines: Material, clear: number) {
+    const { cuts, plane, paint } = cut;
+    const [tris, colors, normals, outline, edgeColors, from]: number[][] = [[], [], [], [], [], []];
     const shapes = new Map<string, { off: number; edge: number[]; rings: P3[][] }>();
     const put = (list: number[], p: P3, off: number) => {
       const v = this.toWorld(p);
       list.push(v.x + (plane.normal[0] * off) / 1000, v.y + (plane.normal[1] * off) / 1000, v.z + (plane.normal[2] * off) / 1000);
     };
-    for (const { part, layer, rings, color, edge } of cuts) {
+    for (const { part, layer, rings } of cuts) {
       const off = clear + layer;
+      const color = paint(part, rest(part));
       const key = part.role === 'element' || part.role === 'node' ? part.entity.id : `${layer} ${color.join()}`;
-      const shape = shapes.get(key) ?? { off, edge, rings: [] };
+      const shape = shapes.get(key) ?? { off, edge: edgeOf(rest(part)), rings: [] };
       shapes.set(key, shape);
+      from.push(colors.length / 4);
       for (const ring of rings) {
         shape.rings.push(ring);
         for (const t of triangulate(ring)) {
@@ -466,6 +512,7 @@ export class Engine {
         }
       }
     }
+    from.push(colors.length / 4);
     for (const { off, edge, rings } of shapes.values()) {
       if (!edge[3]) continue;
       for (const line of mergedOutline(rings, plane.normal)) {
@@ -487,16 +534,46 @@ export class Engine {
     const line = new LineSegments(frame, lines);
     line.renderOrder = 3;
     this.caps.add(mesh, line);
+    this.faces.push({ ...cut, from, colors: cap.attributes.color as BufferAttribute });
   }
-  private capColor(part: Part): [number, number, number] {
-    if (this.state.color !== 'natural' || part.entity.id === this.state.sel) return part.style.color;
+  /** Gives the cut faces of these objects the colour they have now. */
+  private paintCaps(ids: (string | null)[]) {
+    for (const { cuts, from, colors, paint } of this.faces) {
+      cuts.forEach(({ part }, n) => {
+        if (!ids.includes(part.entity.id)) return;
+        const [r, g, b, a] = paint(part, part.style);
+        for (let i = from[n]; i < from[n + 1]; i++) colors.setXYZW(i, r, g, b, a);
+        colors.needsUpdate = true;
+      });
+    }
+  }
+  /** Where a ray meets a cut face first. The faces are drawn, so they are what somebody points at. */
+  private hitCaps(origin: Vector3, direction: Vector3, slot: (part: Part) => { t: number; part: Part | null }, accept: (p: Part) => boolean) {
+    const [o, d] = [this.toModel(origin), direction.toArray().map((x) => x * 1000)];
+    const along = (n: P3, v: number[]) => n[0] * v[0] + n[1] * v[1] + n[2] * v[2];
+    for (const { cuts, plane, others } of this.faces) {
+      const t = (plane.d - along(plane.normal, o)) / along(plane.normal, d);
+      if (!(t > 1e-3) || t === Infinity) continue;
+      const p = o.map((x, k) => x + d[k] * t) as P3;
+      if (others.some((q) => along(q.normal, p) > q.d + 0.1)) continue;
+      const [u, v] = plane.normal[2] ? [0, 1] : plane.normal[0] ? [1, 2] : [0, 2];
+      const hit = cuts.find(({ part, rings }) => accept(part) && rings.some((r) => inRing(r.map((q) => [q[u], q[v]]), p[u], p[v]))); // the front layer comes first
+      if (!hit) continue;
+      const near = slot(hit.part);
+      if (t < near.t + 0.003) [near.t, near.part] = [t, hit.part]; // drawn a hair in front of what lies in the plane
+    }
+  }
+  private capColor(part: Part, style: Style): [number, number, number] {
+    if (this.state.color !== 'natural' || part.entity.id === this.state.sel) return style.color;
     const dark = this.theme === 'dark';
     if (part.role === 'void') return linear(dark ? '#5c4d22' : '#f0e2b6');
-    if (part.role === 'node') return part.style.color;
+    if (part.role === 'node') return style.color;
     if (part.role === 'wall' || part.role === 'slab') return linear(dark ? '#e4e4e7' : '#3f3f46');
     if (part.role === 'roof') return linear(dark ? '#a1a1aa' : '#71717a');
     // A member shows what it is made of, if somebody recorded it.
-    if (part.entity.kind === 'element' && part.entity.data.section && part.entity.data.props['core.material']) return part.style.color;
+    const material = part.entity.kind === 'element' && isMember(this.model, part.entity.data) ? part.entity.data.props['core.material'] : undefined;
+    const token = typeof material === 'string' ? tokenColor(materialColor(this.model, material, ''), this.theme) : null;
+    if (token) return token;
     return linear(dark ? '#8b8b94' : '#a1a1aa');
   }
 
@@ -806,6 +883,7 @@ export class Engine {
         slot.part = part;
       }
     }
+    this.hitCaps(origin, direction, (part) => near[part.style.seeThrough ? 1 : 0], accept);
     // Forgive a near miss on thin runs and small devices, but not through solid walls.
     const limit = near[0].t;
     let best: { d: number; t: number; part: Part } | null = null;
@@ -926,6 +1004,7 @@ export class Engine {
     this.observer.disconnect();
     this.controls.dispose();
     this.batch.dispose();
+    for (const m of this.capMaterials.values()) m.dispose();
     this.overlay.dispose();
     this.renderer.dispose();
   }

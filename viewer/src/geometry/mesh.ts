@@ -134,13 +134,16 @@ export function solidVolume(solid: Solid): number {
 
 type Quad = [P3, P3, P3, P3];
 
-/** Do the upper corners lie straight above the lower ones? */
-const upright = ([a, b, c, d]: Quad) => Math.hypot(d[0] - a[0], d[1] - a[1]) < 0.5 && Math.hypot(c[0] - b[0], c[1] - b[1]) < 0.5;
+/** Point at a height on the line through two corners, one above the other. A flat pair is taken as upright. */
+function onSide(low: P3, high: P3, z: number): P3 {
+  const k = Math.abs(high[2] - low[2]) < 0.01 ? 0 : (z - low[2]) / (high[2] - low[2]);
+  return [low[0] + (high[0] - low[0]) * k, low[1] + (high[1] - low[1]) * k, z];
+}
 
 /**
  * Finds the parts of a side face that no other solid covers. Pieces of a wall touch along whole plan edges; without
- * their common faces a wall reads as one body when it is drawn transparent. Only faces over the same plan edge are
- * compared; heights may slope. A face that leans is covered by its exact counterpart alone.
+ * their common faces a wall reads as one body when it is drawn transparent. Only faces that begin over the same plan
+ * edge and lean alike are compared; heights may slope.
  */
 export function uncoveredSides(solids: Solid[]) {
   const key = (a: P3, b: P3) => `${a[0]},${a[1]};${b[0]},${b[1]}`;
@@ -156,13 +159,18 @@ export function uncoveredSides(solids: Solid[]) {
     });
   }
   return (_i: number, quad: Quad): Quad[] => {
-    const others = sides.get(key(quad[1], quad[0]));
-    if (!others) return [quad];
-    if (!upright(quad)) return others.some((o) => [0, 1, 2, 3].every((i) => o[i].every((c, k) => Math.abs(c - quad[[1, 0, 3, 2][i]][k]) < 0.5))) ? [] : [quad];
-    // Heights at both ends as pairs [z at a, z at b]; the neighbour runs in the opposite direction.
-    const whole = { lo: [quad[0][2], quad[1][2]], hi: [quad[3][2], quad[2][2]] };
+    const [a, b, c, d] = quad;
+    const on = (p: P3, low: P3, high: P3) => {
+      const q = onSide(low, high, p[2]);
+      return Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.5;
+    };
+    // The neighbour runs in the opposite direction.
+    const others = sides.get(key(b, a))?.filter((o) => on(o[1], a, d) && on(o[2], a, d) && on(o[0], b, c) && on(o[3], b, c));
+    if (!others?.length) return [quad];
+    // Heights at both ends as pairs [z at a, z at b].
+    const whole = { lo: [a[2], b[2]], hi: [d[2], c[2]] };
     let parts = [whole];
-    for (const o of others.filter(upright)) {
+    for (const o of others) {
       const lo = [o[1][2], o[0][2]];
       const hi = [o[2][2], o[3][2]];
       parts = parts.flatMap((p) => {
@@ -174,8 +182,7 @@ export function uncoveredSides(solids: Solid[]) {
       });
     }
     if (parts.length === 1 && parts[0] === whole) return [quad];
-    const at = (p: P3, z: number): P3 => [p[0], p[1], z];
-    return parts.map((p) => [at(quad[0], p.lo[0]), at(quad[1], p.lo[1]), at(quad[1], p.hi[1]), at(quad[0], p.hi[0])]);
+    return parts.map((p) => [onSide(a, d, p.lo[0]), onSide(b, c, p.lo[1]), onSide(b, c, p.hi[1]), onSide(a, d, p.hi[0])]);
   };
 }
 

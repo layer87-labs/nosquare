@@ -199,6 +199,11 @@ export function crossOn(panel: Solid): Solid[] {
   });
 }
 
+/** Carries something: a beam, a joist, a column. */
+export function isMember(model: Model, x: { type: string }): boolean {
+  return model.geo.types[x.type]?.group === 'structure' || /beam|joist|column/.test(x.type.split(':')[1] ?? '');
+}
+
 /** Turns the building into drawable parts. Pure: no renderer, so tests can look at the result. */
 export function buildParts(model: Model): PartInput[] {
   const { geo } = model;
@@ -451,7 +456,7 @@ export function buildParts(model: Model): PartInput[] {
     }
     const kind = x.type.split(':')[1] ?? '';
     const hollow = /void/.test(kind);
-    const color = hollow ? 'void' : /boxed/.test(kind) ? 'wall' : geo.types[x.type]?.group === 'structure' || /beam|joist|column/.test(kind) ? materialColor(model, String(x.props['core.material'] ?? (/ring|lintel|upstand/.test(kind) ? 'concrete' : 'timber')), 'wood') : /chimney/.test(kind) ? 'brick' : /window|skylight/.test(kind) ? 'glass' : /lift/.test(kind) ? 'metal' : geo.types[x.type]?.appearance === 'glass' ? 'glass' : typeof x.props['core.material'] === 'string' ? materialColor(model, x.props['core.material'], 'element') : 'element';
+    const color = hollow ? 'void' : /boxed/.test(kind) ? 'wall' : isMember(model, x) ? materialColor(model, String(x.props['core.material'] ?? (/ring|lintel|upstand/.test(kind) ? 'concrete' : 'timber')), 'wood') : /chimney/.test(kind) ? 'brick' : /window|skylight/.test(kind) ? 'glass' : /lift/.test(kind) ? 'metal' : geo.types[x.type]?.appearance === 'glass' ? 'glass' : typeof x.props['core.material'] === 'string' ? materialColor(model, x.props['core.material'], 'element') : 'element';
     for (const [l, piece] of storeyPieces(solids, levels)) solidsPart(e, hollow ? 'void' : color === 'glass' ? 'glass' : 'element', color, piece, [l]);
   }
 

@@ -59,6 +59,8 @@ function stands(s: Solid): boolean {
   return s.bottom.every((p, i) => s.top[i][2] - p[2] > Math.hypot(wide(0), wide(1)));
 }
 
+const isLevel = (s: Solid): boolean => [s.bottom, s.top].every((ring) => ring.every((p) => Math.abs(p[2] - ring[0][2]) < 50));
+
 export const nodeOf = (port: string) => port.split('/')[0];
 
 export function inRing(ring: ArrayLike<number>[], x: number, y: number): boolean {
@@ -188,14 +190,15 @@ export class Model {
   /** Members with the storeys, as indices, whose rooms they lie above: rafters would hide the rooms of a storey shown alone. */
   readonly overhead = new Map<string, Set<number>>();
 
-  /** Reaches above the ceilings of a storey, and does not stand in it like a column that goes on into the next. */
+  /** Reaches above the ceilings of a storey without being a part of its rooms. */
   private isOverhead(d: BuildingElement, storey: string): boolean {
     const highest = (storeys: string[]) => Math.max(...this.geo.rooms.filter((r) => storeys.includes(r.storey)).flatMap((r) => r.ceiling.facets.flat().map((p) => p[2])));
     const own = highest([storey]);
     const ceiling = own === -Infinity ? highest(d.storeys) : own;
     const tops = d.solids.flatMap((s) => s.top.map((p) => p[2]));
     if (Math.max(...tops) <= ceiling + 1) return false;
-    return !d.solids.some((s) => stands(s) && Math.min(...s.bottom.map((p) => p[2])) < ceiling - 1);
+    // A column stands in the room, a level beam below its ceiling hangs in it.
+    return !d.solids.some((s) => (stands(s) || isLevel(s)) && Math.min(...s.bottom.map((p) => p[2])) < ceiling - 1);
   }
 
   get hasStructure(): boolean {

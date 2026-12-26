@@ -142,6 +142,9 @@ const OUTLINE = 0.4;
 /** With the ground see-through and the house solid. */
 const CLEAR: Partial<Record<Part['role'], number>> = { ground: 0.22, beyond: 0.08, area: 0.26, barrier: 0.5, object: 0.4, trench: 0.3, footprint: 0.6 };
 
+/** Linear colour of a token, null when there is none. */
+export const tokenColor = (token: string, theme: Theme) => (TOKENS[token] ? linear(TOKENS[token][theme === 'dark' ? 1 : 0]) : null);
+
 export function makeStyler(input: StyleInput): (part: Part) => Style {
   const { state, model, theme, level, traced, hover, cutaway, fixed, hidden, lit, shut, overrides, live, shaded } = input;
   const t = theme === 'dark' ? 1 : 0;
@@ -155,6 +158,8 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
   const acc = linear(ACCENT[t]);
   const litRooms = new Set([...lit].flatMap((id) => model.entities.get(id)?.rooms ?? []));
   const showCover = state.cover && (walk || level === null) && state.view !== 'top';
+  // Without the roof, whatever hides it, nothing hangs on it.
+  const bare = hide.has('roofs') || (model.geo.roofs.length > 0 && model.geo.roofs.every((r) => hidden.has(r.id)));
   const selected = state.sel;
   const marked = new Set(state.mark);
   const apart = (state.room !== null && !walk) || hidden.size > 0 || bones;
@@ -219,7 +224,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     }
     if ((role === 'ceiling' || e.kind === 'roof' || e.kind === 'solar' || (e.kind === 'element' && e.data.on)) && !showCover) return HIDDEN;
     // A gutter goes with the roof it hangs on, and what sits on it too; who asks for the rain water sees all of it.
-    if (part.roof && (part.roof === 'with') !== (showCover || member || isSelected || model.isPartOf(e, systems))) return HIDDEN;
+    if (part.roof && (part.roof === 'with') !== ((showCover && !bare) || member || isSelected || model.isPartOf(e, systems))) return HIDDEN;
     if (role === 'curtain' && !shut?.has(e.id)) return HIDDEN;
     if (role === 'leaf-open' || role === 'leaf-closed') {
       const open = overrides.get(e.id)?.open ?? !live?.size; // with live states only what is known to be open

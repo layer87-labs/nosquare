@@ -978,9 +978,7 @@ export class NosquareViewer extends HTMLElement {
       queued = e;
     });
     canvas.addEventListener('pointerleave', () => {
-      if (engine.hover === null) return;
-      engine.hover = null;
-      engine.restyle();
+      engine.setHover(null);
     });
     canvas.addEventListener('pointercancel', () => (down = null));
     canvas.addEventListener('pointerup', (e) => {
@@ -1015,10 +1013,9 @@ export class NosquareViewer extends HTMLElement {
     }
     const id = hit?.entity.id ?? null;
     engine.canvas.style.cursor = id ? 'pointer' : '';
-    if (id === engine.hover) return;
-    engine.hover = id;
+    if (id === engine.hovered) return;
+    engine.setHover(id);
     engine.canvas.title = id ? this.model!.label(id, this.language) : '';
-    engine.restyle();
   }
 
   private activate(x: number, y: number, tolerance: number) {
