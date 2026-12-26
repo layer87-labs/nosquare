@@ -13,7 +13,7 @@
 | stair | `IfcStair` with number and height of the risers |
 | beam, column, rafter, chimney, railing, lift | the class that the [registry](../registry/types) names for the type |
 
-Not in the file: pipes, cables and devices, furniture, the plot, and everything planned or removed.
+Not in the file: pipes, cables and devices, furniture, the plot, everything made from a template also when it is built in (steps with a landing, partitions, shower screens, terrace roofs), and everything planned or removed.
 
 What a reader should know:
 

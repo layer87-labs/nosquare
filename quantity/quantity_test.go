@@ -233,6 +233,8 @@ func TestParse(t *testing.T) {
 		"Küche: 3 Doppelsteckdosen und eine Doppelwippe.":  {{"elec:socket", "r-kitchen", 3, 2, nil}, {"elec:switch", "r-kitchen", 1, 0, "series"}},
 		"in the kitchen there are two radiators":           {{"hvac:radiator", "r-kitchen", 2, 0, nil}},
 		"two data outlets in the studio":                   {{"net:outlet", "r-studio", 2, 0, "data"}},
+		"one smoke detector in the kitchen":                {{"elec:detector", "r-kitchen", 1, 0, "smoke"}},
+		"Küche: 1 Rauchmelder":                             {{"elec:detector", "r-kitchen", 1, 0, "smoke"}},
 	} {
 		p := quantity.Parse(text, b)
 		if p == nil || p.Ask("en") != "" {
@@ -654,5 +656,73 @@ func TestLayersOfARoofEndAtItsWindows(t *testing.T) {
 	}
 	if len(list.Lines) != 1 || windows < 1 || math.Abs(list.Lines[0].Count-(whole-windows)) > 0.03 {
 		t.Errorf("%+v, want %v without %v m²", list.Lines, whole, windows)
+	}
+}
+
+func TestGlassInADoorIsNamedAndItsSizeAskedFor(t *testing.T) {
+	const gap = "Door: size of the glass not recorded for 1 of 1"
+	said := func(rows ...houses.Row) *quantity.List {
+		h := houses.Example(t, "detached-house")
+		h.Add(rows...)
+		b, r := h.Derive()
+		list, err := quantity.Of(b, r, quantity.Selection{Room: "r-study", Types: []string{"door"}}, "en")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return list
+	}
+	row := func(key, value string) houses.Row {
+		return houses.Row{"kind": "property", "target": "op-study-door", "param": key, "value": value}
+	}
+	for _, c := range []struct {
+		rows    []houses.Row
+		missing bool
+	}{
+		{nil, false},
+		{[]houses.Row{row("core.glazing", "double")}, true},
+		{[]houses.Row{row("core.door_glass", "part")}, true},
+		{[]houses.Row{row("core.door_glass", "full")}, false},
+		{[]houses.Row{row("core.glazing", "double"), row("core.door_glass", "none")}, false},
+	} {
+		if slices.Contains(gaps(said(c.rows...)), gap) != c.missing {
+			t.Errorf("%v: %q", c.rows, gaps(said(c.rows...)))
+		}
+	}
+}
+
+func TestDetectorsAndDoubleBasins(t *testing.T) {
+	list := func(rows ...houses.Row) *quantity.List {
+		h := houses.Example(t, "detached-house")
+		h.Edit("model/systems/circuit-lights.yaml", "    type: \"elec:luminaire\"", "    type: \"elec:detector\"")
+		h.Add(rows...)
+		b, r := h.Derive()
+		list, err := quantity.Of(b, r, quantity.Selection{Types: []string{"elec:detector", "plumb:basin"}}, "en")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return list
+	}
+	details := func(l *quantity.List, kind string) (result []string) {
+		for _, x := range l.Lines {
+			if x.Type == kind {
+				result = append(result, x.Details...)
+			}
+		}
+		return result
+	}
+	silent := list()
+	if !slices.Contains(gaps(silent), "Detector: Detects not recorded for 12 of 12") {
+		t.Errorf("gaps: %q", gaps(silent))
+	}
+	for _, x := range details(silent, "plumb:basin") {
+		if strings.HasPrefix(x, "Bowls") || strings.HasPrefix(x, "Taps") {
+			t.Errorf("nobody counted them, but the list says %q", x)
+		}
+	}
+	double := details(list(
+		houses.Row{"kind": "property", "target": "n-basin-shower", "param": "plumb.bowls", "value": 2},
+		houses.Row{"kind": "property", "target": "n-basin-shower", "param": "plumb.taps", "value": 2}), "plumb:basin")
+	if !slices.Contains(double, "Bowls: 2") || !slices.Contains(double, "Taps: 2") {
+		t.Errorf("double washbasin: %q", double)
 	}
 }

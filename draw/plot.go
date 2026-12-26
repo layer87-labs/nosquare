@@ -82,13 +82,18 @@ func (m *Model) plot(c *Canvas, mask shape, as plotStyle) {
 			continue
 		}
 		whole := m.inner(o.Ring)
-		if o.Type == geometry.ShadeType {
+		if geometry.Overhead(o.Type) {
 			continue // above everything else, so it hides nothing
 		}
 		if o.Object != "" {
 			free := k.Difference(whole, mask).Simplify(0.5)
 			c.fill(free, white, "P-OUTBUILDING")
 			c.outline(free, line("P-OUTBUILDING", "thin", o.ID))
+			if o.Steps != nil {
+				for _, s := range m.g.SolidsOf(o) {
+					c.outline(k.Intersection(m.inner(s.Top), free).Simplify(0.5), line("P-OUTBUILDING", "thin", o.ID))
+				}
+			}
 			c.take(free, 1, 0.3)
 			if name := m.name(o.Named); name != "" { // furniture without a name of its own explains itself
 				captions = append(captions, caption{free, []string{name}, line("P-TEXT", "thin", o.ID), false})
@@ -133,7 +138,7 @@ func (m *Model) plot(c *Canvas, mask shape, as plotStyle) {
 		captions = append(captions, caption{free, rows, line("P-TEXT", "thin", a.ID), false})
 	}
 	for _, o := range s.Objects {
-		if o.Type == geometry.ShadeType && len(o.Ring) > 2 && shown(o.State) {
+		if geometry.Overhead(o.Type) && len(o.Ring) > 2 && shown(o.State) {
 			free := k.Difference(m.inner(o.Ring), mask).Simplify(0.5)
 			c.outline(free, line("P-OUTBUILDING", "thin", o.ID).dashed("above"))
 			captions = append(captions, caption{free, []string{m.itemName(o.SiteItem)}, line("P-TEXT", "thin", o.ID), false})

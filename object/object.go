@@ -8,7 +8,6 @@ import (
 	"embed"
 	"fmt"
 	"maps"
-	"math"
 	"path"
 	"slices"
 	"strings"
@@ -38,6 +37,7 @@ type Param struct {
 	Default float64  `json:"default"`
 	Min     *float64 `json:"min,omitempty"`
 	Max     *float64 `json:"max,omitempty"`
+	Whole   bool     `json:"whole,omitempty"` // a number of things
 }
 
 // Repeat makes copies in a row: by the step from one to the next, or by the way from the first to the last.
@@ -81,6 +81,8 @@ type Template struct {
 	Params []Param           `json:"params"`
 	Colors map[string]string `json:"colors"`
 	Parts  []Part            `json:"parts"`
+
+	library bool // comes with the program
 }
 
 // Parse reads and checks a template; file is its path.
@@ -144,6 +146,7 @@ var Library = sync.OnceValue(func() map[string]*Template {
 		if err != nil {
 			panic(err) // the tests load every template
 		}
+		t.library = true
 		result[t.Name] = t
 	}
 	return result
@@ -216,17 +219,13 @@ func (s *Shape) Count() int {
 // Build computes the solids. given replaces defaults of parameters, colors those of the template; mirror exchanges
 // left and right.
 func (t *Template) Build(given map[string]float64, colors map[string]string, mirror bool) (*Shape, error) {
-	v := values{}
-	for _, p := range t.Params {
-		v[p.Name] = p.Default
-		value, ok := given[p.Name]
-		if !ok {
-			continue
+	v, err := t.sizes(given)
+	if err != nil {
+		for _, e := range fault.All(err) {
+			located := *e
+			located.Code, located.Place = fault.Schema, t.Name
+			return nil, &located
 		}
-		if p.Min != nil && value < *p.Min || p.Max != nil && value > *p.Max || math.IsNaN(value) || math.Abs(value) > MaxExtent {
-			return nil, fault.New(fault.Schema, t.Name, "%s cannot be %s", p.Name, canon.FormatNumber(value))
-		}
-		v[p.Name] = value
 	}
 	result := &Shape{Size: [3]float64{plane.R1(v["width"]), plane.R1(v["depth"]), plane.R1(v["height"])}}
 	if min(result.Size[0], result.Size[1], result.Size[2]) <= 0 {

@@ -125,7 +125,7 @@ func course(polyline []p3, low, high float64) (parts []line, risers []p2) {
 }
 
 // deviceType is a kind of device on a plan, for the legend.
-type deviceType struct{ kind, color string }
+type deviceType struct{ kind, color, detects string }
 
 // serviceRun is one line of a services plan.
 type serviceRun struct {
@@ -146,9 +146,10 @@ type services struct {
 	planning        bool
 }
 
-func (v *services) known(kind, color string) {
-	if !slices.ContainsFunc(v.types, func(t deviceType) bool { return t.kind == kind }) {
-		v.types = append(v.types, deviceType{kind, color})
+func (v *services) known(n *geometry.Node, color string) {
+	what := detects(n.Type, n.Props)
+	if !slices.ContainsFunc(v.types, func(t deviceType) bool { return t.kind == n.Type && t.detects == what }) {
+		v.types = append(v.types, deviceType{n.Type, color, what})
 	}
 }
 
@@ -407,7 +408,7 @@ func sizeText(size any) string {
 
 func (v *services) node(n *geometry.Node, s *geometry.System) {
 	color, layer := v.m.colorOf(s.Type), layerOf(s)
-	v.known(n.Type, color)
+	v.known(n, color)
 	style := Style{Layer: layer, Pen: "thin", Color: color, ID: n.ID}
 	if n.State == building.Planned {
 		style.Dash, v.planning = "hidden", true
@@ -438,7 +439,7 @@ func (v *services) node(n *geometry.Node, s *geometry.System) {
 	if !n.Determined {
 		style.Dash = "undetermined"
 	}
-	reach, w := v.device(n.Type, at, u, style, mount), plane.Left(u)
+	reach, w := v.device(n.Type, detects(n.Type, n.Props), at, u, style, mount), plane.Left(u)
 	style.Dash = ""
 	v.take(v.m.kit.Around(line{at, at.Add(reach, w)}, v.mm(1.6), false), 1.5, 0.3)
 	if !v.numbered() || n.Type == "elec:board" {
@@ -471,7 +472,7 @@ func (v *services) free(at, u p2, kind string) p2 {
 }
 
 func (v *services) heatedArea(n *geometry.Node, color, layer string) {
-	v.known(n.Type, color)
+	v.known(n, color)
 	style := Style{Layer: layer, Pen: "hatch", Color: color, ID: n.ID}
 	v.line(style, plane.PlanRing(n.Surface.Pattern)...)
 	style.Pen, style.Dash = "thin", "hidden"
@@ -498,16 +499,18 @@ func (v *services) blocks() []*Canvas {
 			c.circle(at, 0.35, sheetInk, black)
 		}, word["riser"]})
 	}
-	slices.SortStableFunc(v.types, func(a, b deviceType) int { return cmp.Compare(m.typeName(a.kind), m.typeName(b.kind)) })
+	slices.SortStableFunc(v.types, func(a, b deviceType) int {
+		return cmp.Compare(m.deviceName(a.kind, a.detects), m.deviceName(b.kind, b.detects))
+	})
 	for _, t := range v.types {
 		symbol := func(c *Canvas, at p2) {
-			c.device(t.kind, p2{at[0], at[1] - 1.4}, p2{1, 0}, sheetInk.in(t.color), "wall")
+			c.device(t.kind, t.detects, p2{at[0], at[1] - 1.4}, p2{1, 0}, sheetInk.in(t.color), "wall")
 		}
 		if t.kind == "hvac:surface_heating" {
 			symbol = stroke("hatch", "", t.color)
 		}
 		if !sanitary[t.kind] {
-			rows = append(rows, legendRow{symbol, m.typeName(t.kind)})
+			rows = append(rows, legendRow{symbol, m.deviceName(t.kind, t.detects)})
 		}
 	}
 	var lines [][]string

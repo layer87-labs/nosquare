@@ -53,7 +53,7 @@ func (c *checker) treads(r *geometry.Room, quad [4]geometry.Point3, floor float6
 	free := c.Sound(plane.Ring{a, b, b.Add(beforeDoor, n), a.Add(beforeDoor, n)})
 	var flights [][]geometry.Solid
 	for _, e := range c.g.Elements {
-		if e.Room != nil && *e.Room == r.ID && present(e.State) && c.g.Types[e.Type].Group == "stair" && c.entered(e.ID, "height") {
+		if e.Room != nil && *e.Room == r.ID && present(e.State) && c.g.Group(e) == "stair" && c.entered(e.ID, "height") {
 			flights = append(flights, slices.Concat(e.Solids, c.g.ObjectSolids(e)))
 		}
 	}
