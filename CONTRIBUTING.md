@@ -74,6 +74,12 @@ go test ./geometry -run ByteByByte -update
 go test ./draw -run Golden -update
 ```
 
+The tests of the chart check it against schemas of the Kubernetes APIs in `deploy/helm/testdata/schemas`, so that they need no network. When the chart gets a new kind of object, or `chart_test.go` names another commit or version of Kubernetes, download them again (needs `helm`):
+
+```sh
+go test -tags chart ./deploy/helm -run SchemasAreComplete -update
+```
+
 To look at the mails, write every kind in both languages as `.html` and `.txt` into a directory you have made:
 
 ```sh

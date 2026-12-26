@@ -1,27 +1,36 @@
 //go:build chart
 
-// Tests of the Helm chart. They need helm and, with NOSQUARE_KUBECONFORM, kubeconform. Nothing contacts a cluster.
+// Tests of the Helm chart. They need helm and, with NOSQUARE_KUBECONFORM, kubeconform. Nothing contacts a cluster,
+// and only the last command needs the network.
 //
 //	go test -tags chart ./deploy/helm
 //	go test -tags chart ./deploy/helm -run ValuesTable -update
+//	go test -tags chart ./deploy/helm -run SchemasAreComplete -update
 package helm
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"errors"
 	"flag"
+	"fmt"
 	"io"
+	"io/fs"
+	"maps"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"text/template"
+	"time"
 
 	"go.yaml.in/yaml/v3"
 )
 
-var update = flag.Bool("update", false, "write the table of values into the README of the chart")
+var update = flag.Bool("update", false, "write the table of values into the README of the chart, and download the schemas")
 
 const chart = "nosquare"
 
@@ -339,21 +348,182 @@ func TestWaitBeforeStopNeedsKubernetes130(t *testing.T) {
 	}
 }
 
-// Every manifest is what its API says, on the oldest Kubernetes the chart accepts and on the newest tested.
+// The schemas of the APIs lie in testdata/schemas, byte for byte and under the same path as on this host, commit included.
+// So no run depends on a download, and another commit or a new kind of object fails until somebody writes them again.
+const (
+	schemaHost = "https://raw.githubusercontent.com/"
+	schemaDir  = "testdata/schemas/"
+	schemaSums = schemaDir + "SHA256SUMS"
+)
+
+// schemaPlaces are the patterns of kubeconform, asked in this order.
+var schemaPlaces = []string{
+	"yannh/kubernetes-json-schema/e62c03bd5a52fd34ff6ac28d083e2a300e0ae7c1/{{.NormalizedKubernetesVersion}}-standalone{{.StrictSuffix}}/{{.ResourceKind}}{{.KindSuffix}}.json",
+	"datreeio/CRDs-catalog/b47880ea17febcd167ee477066b2dee882a5c37a/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json",
+}
+
+// The oldest Kubernetes the chart accepts and the newest tested.
+var kubernetes = []string{"1.27.0", "1.36.0"}
+
+// schemaPaths returns where the schema of an object can be, filled in as kubeconform does it.
+func schemaPaths(t *testing.T, version string, o object) (paths []string) {
+	t.Helper()
+	apiVersion, _ := o["apiVersion"].(string)
+	kind, _ := o["kind"].(string)
+	group, api, ok := strings.Cut(apiVersion, "/")
+	if !ok {
+		group, api = "", apiVersion
+	}
+	suffix := "-" + api
+	if first, _, _ := strings.Cut(group, "."); first != "" {
+		suffix = "-" + first + suffix
+	}
+	for _, place := range schemaPlaces {
+		var path strings.Builder
+		if err := template.Must(template.New("").Parse(place)).Execute(&path, map[string]string{
+			"NormalizedKubernetesVersion": "v" + version, "StrictSuffix": "-strict", "KindSuffix": suffix,
+			"ResourceKind": strings.ToLower(kind), "Group": group, "ResourceAPIVersion": api,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		paths = append(paths, path.String())
+	}
+	return paths
+}
+
+// download returns nil when there is no such file; every other problem ends the test.
+func download(t *testing.T, path string) []byte {
+	t.Helper()
+	client := http.Client{Timeout: time.Minute}
+	response, err := client.Get(schemaHost + path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode == http.StatusNotFound {
+		return nil
+	}
+	data, err := io.ReadAll(response.Body)
+	if err != nil || response.StatusCode != http.StatusOK {
+		t.Fatalf("%s: %s, %v", path, response.Status, err)
+	}
+	return data
+}
+
+// writeSchemas downloads what the manifests need, with the licences, and replaces what is there.
+func writeSchemas(t *testing.T, needed [][]string) {
+	t.Helper()
+	files := map[string][]byte{}
+	for _, place := range schemaPlaces {
+		parts := strings.SplitN(place, "/", 4)
+		needed = append(needed, []string{strings.Join(parts[:3], "/") + "/LICENSE"})
+	}
+	for _, paths := range needed {
+		found := false
+		for _, path := range paths {
+			if files[path] == nil {
+				files[path] = download(t, path)
+			}
+			if found = files[path] != nil; found {
+				break
+			}
+			delete(files, path)
+		}
+		if !found {
+			t.Fatalf("not on %s: %v", schemaHost, paths)
+		}
+	}
+	if err := os.RemoveAll(schemaDir); err != nil {
+		t.Fatal(err)
+	}
+	var sums strings.Builder
+	for _, path := range slices.Sorted(maps.Keys(files)) {
+		fmt.Fprintf(&sums, "%x  %s\n", sha256.Sum256(files[path]), path)
+		if err := os.MkdirAll(filepath.Dir(schemaDir+path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(schemaDir+path, files[path], 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(schemaSums, []byte(sums.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Exactly the schemas that the manifests need are there, from the pinned commits and unchanged.
+func TestSchemasAreComplete(t *testing.T) {
+	const again = "go test -tags chart ./deploy/helm -run SchemasAreComplete -update"
+	var needed [][]string
+	for _, version := range kubernetes {
+		for _, set := range sets {
+			for _, o := range objects(t, append(values(set), "--kube-version", version)...) {
+				needed = append(needed, schemaPaths(t, version, o))
+			}
+		}
+	}
+	if *update {
+		writeSchemas(t, needed)
+	}
+	data, err := os.ReadFile(schemaSums)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unused := map[string]bool{}
+	for line := range strings.Lines(string(data)) {
+		sum, path, _ := strings.Cut(strings.TrimSpace(line), "  ")
+		unused[path] = true
+		file, err := os.ReadFile(schemaDir + path)
+		if err != nil {
+			t.Errorf("%v: %s", err, again)
+		} else if fmt.Sprintf("%x", sha256.Sum256(file)) != sum {
+			t.Errorf("%s was changed: %s", path, again)
+		}
+	}
+	listed := maps.Clone(unused)
+	for _, paths := range needed {
+		i := slices.IndexFunc(paths, func(path string) bool { return listed[path] })
+		if i < 0 {
+			t.Errorf("no schema for %s: %s", paths[0], again)
+			continue
+		}
+		delete(unused, paths[i])
+	}
+	for path := range unused {
+		if filepath.Base(path) != "LICENSE" {
+			t.Errorf("nothing needs %s: %s", path, again)
+		}
+	}
+	if err := filepath.WalkDir(schemaDir, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || path == filepath.Clean(schemaSums) {
+			return err
+		}
+		if name := strings.TrimPrefix(filepath.ToSlash(path), schemaDir); !listed[name] {
+			t.Errorf("%s is not in SHA256SUMS: %s", name, again)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Every manifest is what its API says. kubeconform gets files only, and fails when a schema is missing.
 func TestManifestsMatchTheirSchemas(t *testing.T) {
 	kubeconform := os.Getenv("NOSQUARE_KUBECONFORM")
 	if kubeconform == "" {
 		t.Skip("NOSQUARE_KUBECONFORM is not set")
 	}
-	const schemas = "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/e62c03bd5a52fd34ff6ac28d083e2a300e0ae7c1/{{.NormalizedKubernetesVersion}}-standalone{{.StrictSuffix}}/{{.ResourceKind}}{{.KindSuffix}}.json"
-	const crds = "https://raw.githubusercontent.com/datreeio/CRDs-catalog/b47880ea17febcd167ee477066b2dee882a5c37a/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"
-	for _, version := range []string{"1.27.0", "1.36.0"} {
+	for _, version := range kubernetes {
 		for _, set := range sets {
 			text, err := render(t, chart, append(values(set), "--kube-version", version)...)
 			if err != nil {
 				t.Fatal(err)
 			}
-			cmd := exec.Command(kubeconform, "-strict", "-summary", "-kubernetes-version", version, "-schema-location", schemas, "-schema-location", crds)
+			args := []string{"-strict", "-summary", "-kubernetes-version", version}
+			for _, place := range schemaPlaces {
+				args = append(args, "-schema-location", schemaDir+place)
+			}
+			cmd := exec.Command(kubeconform, args...)
 			cmd.Stdin = strings.NewReader(text)
 			if out, err := cmd.CombinedOutput(); err != nil {
 				t.Errorf("%s on %s: %s", set, version, out)
