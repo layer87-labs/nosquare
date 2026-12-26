@@ -70,8 +70,13 @@ func (j *job) planSteps(ctx context.Context, now *state, steps []PlanStep) (map[
 			}
 		}
 		if i > 0 && !onlyAdds(s.Request) {
+			began := time.Now()
 			if b, err = j.load(ctx, files); err != nil {
 				return nil, all, nil, j.blame(ctx, err, states)
+			}
+			// the steps that follow may each read the building again, and half of the time is for the end of the change
+			if limit := j.Limits.Timeout; limit > 0 && time.Since(started)+time.Duration(len(steps)-i-1)*time.Since(began) > limit/2 {
+				return nil, all, nil, tooLong(len(steps), i)
 			}
 			if stale && needsGeometry(s.Request) {
 				// the next one takes the place of this one in memory
@@ -86,7 +91,7 @@ func (j *job) planSteps(ctx context.Context, now *state, steps []PlanStep) (map[
 				g, stale = derived.Geometry, false
 				// one more such step and the end of the change take about as long again each
 				if limit := j.Limits.Timeout; limit > 0 && i+1 < len(steps) && time.Since(started)+3*time.Since(began) > limit*3/4 {
-					return nil, all, nil, fault.New(fault.Limit, "steps", "%d steps take too long in one call for this building; %d or fewer fit. Steps with panels take longest", len(steps), i)
+					return nil, all, nil, tooLong(len(steps), i)
 				}
 			}
 		}
@@ -118,6 +123,10 @@ func (j *job) planSteps(ctx context.Context, now *state, steps []PlanStep) (map[
 		}
 	}
 	return files, all, names, nil
+}
+
+func tooLong(steps, fit int) error {
+	return fault.New(fault.Limit, "steps", "%d steps take too long in one call for this building; %d or fewer fit. Steps with panels take longest", steps, fit)
 }
 
 // lasting leaves out what one step has made and a later one has dropped again: nobody has to hear of it.
@@ -213,7 +222,7 @@ func (s *PlanStep) resolve(names map[string]string) error {
 			}
 		case map[string]any:
 			for _, key := range slices.Sorted(maps.Keys(v)) {
-				if key == "name" || key == "radio_source" { // written by people
+				if key == "name" || key == "radio_source" || key == "source" { // written by people
 					continue
 				}
 				if v[key], err = walk(v[key]); err != nil {

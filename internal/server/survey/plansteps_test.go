@@ -135,3 +135,26 @@ func TestStepsThatTakeTooLongAreCounted(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// Lines that are drawn again, built or taken out need no geometry, but each reads the building again.
+func TestStepsThatReadTheBuildingAreCounted(t *testing.T) {
+	files := example(t, "detached-house")
+	tool := stepsOf()
+	j := &job{Limits: usual(), Input: Input{Files: files, Tool: &tool}}
+	now, err := j.open(t.Context(), files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	j.Limits.Timeout = time.Millisecond
+	steps := []PlanStep{{Request: planning.Request{Remove: []string{"e-solar-1"}}}, {Request: planning.Request{Remove: []string{"e-solar-1"}}}}
+	if _, _, _, err = j.planSteps(t.Context(), now, steps); fault.CodeOf(err) != fault.Limit || !strings.Contains(err.Error(), "1 or fewer fit") {
+		t.Error(err)
+	}
+}
+
+func TestNamesInWhatPeopleWrite(t *testing.T) {
+	s := PlanStep{Request: planning.Request{Radio: &planning.Radio{Losses: []planning.RadioLoss{{Barrier: "$wall", Source: "$tested"}}}}}
+	if err := s.resolve(map[string]string{"wall": "w-1"}); err != nil || s.Radio.Losses[0].Barrier != "w-1" || s.Radio.Losses[0].Source != "$tested" {
+		t.Errorf("%v %+v", err, s.Radio)
+	}
+}

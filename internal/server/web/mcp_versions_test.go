@@ -104,3 +104,59 @@ func TestAnAIGoesBackToAnEarlierVersion(t *testing.T) {
 		t.Errorf("a stranger: %q", problem)
 	}
 }
+
+// What people have written down beside the model is lost by going back as well, so the preview names it.
+func TestGoingBackNamesWhatIsLostBesideTheModel(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	house, first := ada.create("house")
+	ai := ada.connect(true, house)
+	ai.must("write_entry", map[string]any{"building_id": house, "base_version": first, "kind": "question", "text": "Is the lintel of steel?"})
+	head := at(ai.must("list_buildings", nil), "buildings.0.head_version").(string)
+	if head == first {
+		t.Fatal("no entry was stored")
+	}
+	list := ai.must("read_model", map[string]any{"building_id": house, "part": "versions"})
+	if at(list, "result.versions.0.changed.entry.added") != 1.0 {
+		t.Errorf("the list of versions does not say what has changed: %v", at(list, "result.versions.0"))
+	}
+	preview := ai.must("restore_version", map[string]any{"building_id": house, "base_version": head, "version": first})
+	if at(preview, "result.difference.removed.0.kind") != "entry" || at(preview, "result.difference.removed.0.name") != "Is the lintel of steel?" {
+		t.Errorf("the preview does not name the entry that is lost: %v", at(preview, "result.difference"))
+	}
+	if data, _ := json.Marshal(preview); strings.Contains(string(data), "ada@") {
+		t.Errorf("somebody is named: %s", data)
+	}
+}
+
+// The same yes sent several times at once stores one version, and the others hear that the token is used up.
+func TestOneTokenSentSeveralTimesAtOnce(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	house, first := ada.create("house")
+	args := map[string]any{"building_id": house, "base_version": first, "operations": rename("Salon")}
+	ai := ada.connect(true, house) // a token belongs to one connection
+	args["confirm"] = ai.must("edit_model", args)["confirm"]
+	const calls = 4
+	problems := make(chan string, calls)
+	for range calls {
+		go func() {
+			_, problem := ai.call("edit_model", args)
+			problems <- problem
+		}()
+	}
+	stored := 0
+	for range calls {
+		switch problem := <-problems; {
+		case problem == "":
+			stored++
+		case !strings.HasPrefix(problem, "E_CONFIRM") && !strings.HasPrefix(problem, "E_VERSION_CONFLICT"):
+			t.Error(problem)
+		}
+	}
+	if stored != 1 {
+		t.Errorf("%d of %d are stored", stored, calls)
+	}
+}

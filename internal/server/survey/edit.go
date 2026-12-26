@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/layer87-labs/nosquare"
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/fault"
@@ -671,10 +672,7 @@ func (j *job) place(ctx context.Context, e *editor, id string, p *Place) error {
 		return fault.New(fault.Usage, "", "place is missing")
 	}
 	c := furniture.Change{Name: p.Name, Note: p.Note, Turn: p.Turn, Mirror: p.Mirror, Colors: p.Colors, Params: map[string]furniture.Measure{},
-		Middle: p.Middle != "", Origin: furniture.Origin{Source: "survey", By: j.Input.Tool.By, Date: j.Input.Tool.Time[:10]}}
-	if c.Planned = p.Planned; p.Planned != nil && *p.Planned { // wanted, so nobody has measured it
-		c.Told, c.Origin.Source = true, "statement"
-	}
+		Middle: p.Middle != "", Origin: furniture.Origin{Source: "survey", By: j.Input.Tool.By, Date: j.Input.Tool.Time[:10]}, Planned: p.Planned}
 	for _, length := range []struct {
 		text   string
 		target **furniture.Measure
@@ -707,12 +705,25 @@ func (j *job) place(ctx context.Context, e *editor, id string, p *Place) error {
 				return err
 			}
 		}
+		if wished(catalogue.Building, id, p.Planned) {
+			c.Told, c.Origin.Source = true, "statement"
+		}
 		if id != "" {
 			return furniture.Set(ctx, store, catalogue.Building, id, c)
 		}
 		_, err := furniture.Add(ctx, store, catalogue.Building, p.Template, c)
 		return err
 	})
+}
+
+// wished says whether a piece is only planned after a change, so that nobody can have measured it. Without planned it stays
+// what it was.
+func wished(b *building.Building, id string, planned *bool) bool {
+	if planned != nil {
+		return *planned
+	}
+	e := b.Element(id)
+	return e != nil && e.State == building.Planned
 }
 
 var sources = []string{"survey", "plan", "statement", "assumption"}
@@ -803,8 +814,9 @@ type Difference struct {
 		Added   int `json:"added"`
 		Removed int `json:"removed"`
 	} `json:"observations"`
-	MovedLess int `json:"points_moved_less_than_1_mm,omitempty"`
-	More      int `json:"more,omitempty"` // objects that are not listed
+	Also      []string `json:"also_changes,omitempty"` // what differs besides, without its details
+	MovedLess int      `json:"points_moved_less_than_1_mm,omitempty"`
+	More      int      `json:"more,omitempty"` // objects that are not listed
 
 	tally map[string]Tally // all of them, and the observations
 }
@@ -899,9 +911,77 @@ func objects(b *building.Building) map[string]described {
 	return result
 }
 
+// wordsOf is what people have said or decided beside the model, and what counts for the radio estimate. objects leaves it
+// out, because its ids are none of the model.
+func wordsOf(b *building.Building) map[string]described {
+	result := map[string]described{}
+	add := func(key string, n Named, value any) {
+		if node, err := canon.FromValue(value); err == nil {
+			result[key] = described{n, node}
+		}
+	}
+	for _, e := range b.Entries {
+		name := e.Text
+		// Who wrote it and who clears it can be an address. As a field of a difference it would lose the name that says so.
+		e.By = ""
+		if strings.ContainsRune(e.Who, '@') {
+			e.Who = "an e-mail address"
+		}
+		add("entry "+e.ID, Named{"entry", e.ID, name}, e)
+	}
+	for _, f := range b.Findings {
+		add("answer "+f.ID, Named{"finding", f.ID, ""}, f)
+	}
+	for _, l := range b.RadioLosses {
+		add("radio "+l.Barrier+" "+l.Range, Named{"radio loss", l.Barrier, l.Range}, l)
+	}
+	return result
+}
+
+// besides are the files whose content a difference does not list object by object.
+var besides = []struct{ path, says string }{
+	{nosquare.ConfigFile, "settings of the model"}, {"model/bindings/", "links to home automation"},
+	{"model/fittings.yaml", "fittings that are only counted by room"}, {"types/", "types and properties of its own"},
+}
+
+// tellFiles names what differs beside the objects. Without anything else it names the files, so that a preview never says
+// that nothing changes while something does.
+func (d *Difference) tellFiles(before, after map[string][]byte) {
+	var changed []string
+	for path := range after {
+		if !bytes.Equal(before[path], after[path]) {
+			changed = append(changed, path)
+		}
+	}
+	for path := range before {
+		if _, still := after[path]; !still {
+			changed = append(changed, path)
+		}
+	}
+	changed = slices.DeleteFunc(changed, func(path string) bool { return !building.IsFile(path) && path != nosquare.ConfigFile })
+	slices.Sort(changed)
+	for _, x := range besides {
+		if slices.ContainsFunc(changed, func(path string) bool { return strings.HasPrefix(path, x.path) }) {
+			d.Also = append(d.Also, x.says)
+		}
+	}
+	if len(d.tally) == 0 && len(d.Also) == 0 && len(changed) > 0 {
+		const most = 10
+		if len(changed) > most {
+			changed = append(changed[:most], "…")
+		}
+		d.Also = changed
+	}
+	if len(d.Also) > 0 {
+		d.tally["other"] = Tally{Changed: len(d.Also)}
+	}
+}
+
 func difference(before, after *building.Building) Difference {
 	d := Difference{Added: []AddedObject{}, Changed: []ChangedObject{}, Removed: []Named{}}
 	was, is := objects(before), objects(after)
+	maps.Copy(was, wordsOf(before))
+	maps.Copy(is, wordsOf(after))
 	d.tally = map[string]Tally{}
 	counted := map[Named]bool{} // the outline of a storey is an entry of its own, but no other storey
 	tell := func(n Named, one Tally) {

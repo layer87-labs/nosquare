@@ -561,7 +561,10 @@ func heatValue(form url.Values) (request survey.WriteHeatArgs, message, next str
 		}
 	}
 	v.Remove = form.Get("remove") != ""
-	if len(request.Materials) == 0 || v.U != 0 || v.Thickness != 0 || v.Conductivity != 0 || v.Typical != nil || v.Remove {
+	// The form comes with the insulation that is recorded. Sent back as it was, without a new value, it says nothing new.
+	added.Thickness, added.Conductivity = strings.TrimSpace(added.Thickness), strings.TrimSpace(added.Conductivity)
+	untouched := added == heatForm{Thickness: form.Get("thickness_was"), Conductivity: form.Get("conductivity_was")}
+	if len(request.Materials) == 0 || v.U != 0 || v.To != 0 || !untouched || len(form["also"]) > 0 && added != (heatForm{}) || v.Typical != nil || v.Remove {
 		request.Values = []survey.ValueArgs{v}
 	}
 	return request, "heat.message_value", heatResult, nil

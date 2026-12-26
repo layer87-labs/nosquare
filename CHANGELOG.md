@@ -19,6 +19,10 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ### Fixes
 
+- AI clients: a piece of furniture that is only planned stays an estimate when it is moved or gets another size. Before, its place and size were stored as if somebody had measured them. (#229)
+- Heat loss: conductivities can be entered for a part that has insulation recorded beside its U-value, without typing the U-value again. (#229)
+- Returned sheets: a value that is held back and that an assumption holds as well is stored when only "Move the whole floor" is ticked. (#229)
+- The list of versions and every preview also name entries of the to-do list, answers to findings and values for radio that were added, changed or lost. (#229)
 - A free object at the edge of a roof, such as an own model placed at the eaves, no longer keeps a building from being planned. Solar panels beside it ended with "Something went wrong on our side". Buildings that have such an object work again without a change. (#221)
 - Something other than a device, placed on a point of the plot, is refused with a message that shows the way: it belongs to the plot itself, with `at`. That also ended with an error of the program. A building that has such a thing already opens as before, `check` names it, and it can be moved or removed. A file with one is refused when it is uploaded. (#221)
 - A height given for a planned device outside was dropped without a word, and so was a depth given inside. A negative height or depth outside is refused and named. (#222)

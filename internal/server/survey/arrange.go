@@ -300,6 +300,9 @@ func astray(r *arrange.Room, id string, p PieceAt) (x, y, turn string, off bool)
 func (j *job) pieceOf(b *building.Building, r *arrange.Room, walls []arrange.Wall, room *survey.Room, p PieceAt, place string, movable func(place, id string) error) (piece furniture.Piece, err error) {
 	c := furniture.Change{Name: strings.TrimSpace(p.Name), Mirror: p.Mirror, Colors: p.Colors, Params: map[string]furniture.Measure{}, Middle: true, Told: true,
 		Origin: furniture.Origin{Source: "survey", By: j.Input.Tool.By, Date: j.Input.Tool.Time[:10]}}
+	if wished(b, p.ID, p.Planned) {
+		c.Origin.Source = "statement"
+	}
 	for _, name := range slices.Sorted(maps.Keys(p.Sizes)) {
 		m, err := furniture.ParseMeasure(p.Sizes[name])
 		if err != nil {

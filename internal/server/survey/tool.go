@@ -146,7 +146,9 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 		return j.compare(ctx, files)
 	}
 	now, err := j.open(ctx, files)
-	if err != nil {
+	if err != nil && t.Name == ToolRestore && fault.CodeOf(err) != "" {
+		return j.restoreUnseen(ctx, t.Newer)
+	} else if err != nil {
 		return nil, err
 	}
 	return j.use(ctx, now)
@@ -174,7 +176,8 @@ func (j *job) use(ctx context.Context, now *state) (*Result, error) {
 	case ToolEdit:
 		return j.edit(ctx, now)
 	case ToolRestore:
-		return j.changed(ctx, now, j.Input.Tool.Newer, Change{NeedsConfirm: !j.Input.Tool.Confirmed})
+		result, err := j.changed(ctx, now, j.Input.Tool.Newer, Change{NeedsConfirm: !j.Input.Tool.Confirmed})
+		return result, inEarlier(err)
 	case ToolPlanning:
 		return j.planning(ctx, now)
 	case ToolRadio, ToolRadioPage:
@@ -555,6 +558,7 @@ func (j *job) changedTo(ctx context.Context, now, after *state, c Change) (*Resu
 		return nil, err
 	}
 	c.Difference = difference(now.b, after.b)
+	c.Difference.tellFiles(now.files, after.files)
 	c.Values = beside(c.Added, now, after)
 	if j.Input.Tool != nil && j.Input.Tool.Via != "browser" && !j.Input.Tool.Confirmed {
 		if doubts := withheld(c.Values, after.b.Rows()); len(doubts) > 0 {
@@ -729,7 +733,7 @@ func (j *job) importSheet(ctx context.Context, now *state) (*Result, error) {
 	options := survey.ImportOptions{Evidence: cmp.Or(t.Evidence, survey.Evidence(t.Args)), Date: args.Date, By: cmp.Or(args.By, t.By), Record: record, DryRun: true}
 	if t.Chosen {
 		options.Confirm = map[string]bool{}
-		for _, key := range t.Take {
+		for _, key := range slices.Concat(t.Take, t.Follow) { // a floor can follow only what is taken
 			options.Confirm[key] = true
 		}
 	}
@@ -774,6 +778,39 @@ func (j *job) importSheet(ctx context.Context, now *state) (*Result, error) {
 	return j.changed(ctx, now, files, c)
 }
 
+// inEarlier says that a mistake is in the version to go back to: the same places are in the present one.
+func inEarlier(err error) error {
+	if fault.CodeOf(err) == "" {
+		return err
+	}
+	return at(err, "in the earlier version")
+}
+
+// restoreUnseen goes back when the present version cannot be read any more, which is when it is needed most. Nobody can say
+// what it changes, and the preview says so.
+func (j *job) restoreUnseen(ctx context.Context, files map[string][]byte) (*Result, error) {
+	if err := j.Limits.weigh(files); err != nil {
+		return nil, inEarlier(err)
+	}
+	after, err := j.open(ctx, files)
+	if err != nil {
+		return nil, inEarlier(err)
+	}
+	c := Change{NeedsConfirm: !j.Input.Tool.Confirmed, Remarks: []string{"The present version cannot be read, so nobody can say what differs. This is what the earlier one holds."},
+		Findings: FindingsChanged{Opened: []check.Finding{}, Closed: []string{}, Counts: count(after.found)}, After: summaryOf(after.b, after.result)}
+	c.Difference = Difference{Added: []AddedObject{}, Changed: []ChangedObject{}, Removed: []Named{}}
+	answer, err := answered(c)
+	if err != nil {
+		return nil, err
+	}
+	result, err := j.result(after.b, after.result)
+	if err != nil {
+		return nil, err
+	}
+	result.Files, result.Answer = after.files, answer.Answer
+	return result, nil
+}
+
 // compare says what has changed between two states, for somebody whose change comes too late.
 func (j *job) compare(ctx context.Context, files map[string][]byte) (*Result, error) {
 	newer := j.Input.Tool.Newer
@@ -788,5 +825,7 @@ func (j *job) compare(ctx context.Context, files map[string][]byte) (*Result, er
 	if err != nil {
 		return nil, err
 	}
-	return answered(difference(before, after))
+	d := difference(before, after)
+	d.tellFiles(files, newer)
+	return answered(d)
 }

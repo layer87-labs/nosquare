@@ -874,7 +874,7 @@ func (m *client) changeWith(name string, in changeArgs, args any, older func(b s
 	request := store.Hash(strings.Join([]string{name, b.ID, head.ID, message, string(arguments)}, "\n"))
 	if in.Confirm != "" {
 		if err := s.Store.As(ctx, m.c.actor, func(tx *store.Tx) error { return tx.Previewed(ctx, store.Hash(in.Confirm), request) }); errors.Is(err, store.ErrNotFound) {
-			return a, failed("E_CONFIRM", "the token does not belong to this change, was used already or is older than %d minutes; leave confirm out to see the change again", confirmValid/time.Minute)
+			return a, noToken()
 		} else if err != nil {
 			return a, err
 		}
@@ -903,7 +903,9 @@ func (m *client) changeWith(name string, in changeArgs, args any, older func(b s
 	created := false
 	err = s.Store.As(ctx, m.c.actor, func(tx *store.Tx) error {
 		if in.Confirm != "" {
-			if err := tx.Confirm(ctx, store.Hash(in.Confirm), request); err != nil {
+			if err := tx.Confirm(ctx, store.Hash(in.Confirm), request); errors.Is(err, store.ErrNotFound) { // the same call was faster
+				return noToken()
+			} else if err != nil {
 				return err
 			}
 		}
@@ -929,6 +931,10 @@ func (m *client) changeWith(name string, in changeArgs, args any, older func(b s
 		a.Remark = "Nothing has changed, so there is no new version."
 	}
 	return a, nil
+}
+
+func noToken() error {
+	return failed("E_CONFIRM", "the token does not belong to this change, was used already or is older than %d minutes; leave confirm out to see the change again", confirmValid/time.Minute)
 }
 
 // conflict says what has happened since the version a change is based on.
