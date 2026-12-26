@@ -45,6 +45,7 @@ const (
 	maxHeights = 2000
 	maxSolids  = 100_000
 	maxText    = 500 // of one message, which may quote the building
+	maxStack   = 8 << 10
 	// The Go runtime maps this much for itself without ever filling it. It counts for the limit of the kernel.
 	reserved = 60 << 20
 )
@@ -123,6 +124,7 @@ func (r *Result) fits() error {
 type job struct {
 	Limits Limits
 	Input  Input
+	before *building.Building // while a change is computed: what it changes
 	// Several: the input has files and no tool; the tools follow one by one, and each gets an answer. See ask.go.
 	Several bool
 }
@@ -131,6 +133,7 @@ type answer struct {
 	Result   *Result
 	Problems []fault.Error // what is wrong with the building
 	Failure  string        // what is wrong with the program
+	Stack    string        // of a panic that became one of the Problems; it holds nothing of the building
 }
 
 // Compute runs one job. args are the memory in bytes and the time in seconds the process may take.
@@ -180,6 +183,9 @@ func (j *job) answer(result *Result, err error) answer {
 		return answer{Failure: cut(err.Error())}
 	}
 	var a answer
+	if defect := new(fault.Panic); errors.As(err, &defect) {
+		a.Stack = string(defect.Stack[:min(len(defect.Stack), maxStack)])
+	}
 	for _, p := range fault.All(err) {
 		if j.Limits.Problems > 0 && len(a.Problems) == j.Limits.Problems {
 			break
@@ -258,12 +264,33 @@ func (j *job) files() (files map[string][]byte, left *LeftOut, err error) {
 }
 
 func (j *job) derive(ctx context.Context, files map[string][]byte) (*building.Building, *geometry.Result, error) {
-	b, err := building.Load(ctx, storage.NewMemory(files), j.Limits.building())
+	limits := j.Limits.building()
+	limits.Stored = len(j.Input.Files) > 0 // and not an archive that somebody sends
+	b, err := building.Load(ctx, storage.NewMemory(files), limits)
 	if err != nil {
+		return nil, nil, err
+	}
+	if err := j.misplaced(b); err != nil {
 		return nil, nil, err
 	}
 	derived, err := geometry.Derive(ctx, b, geometry.Options{MaxHeights: maxHeights, MaxSolids: maxSolids})
 	return b, derived, err
+}
+
+// misplaced refuses what a change puts on a point of the plot although it is no device. What stood there before stays, so
+// that it can be changed one by one.
+func (j *job) misplaced(b *building.Building) error {
+	if j.before == nil {
+		return nil
+	}
+	var problems fault.List
+	was := j.before.Misplaced()
+	for _, id := range b.Misplaced() {
+		if !slices.Contains(was, id) {
+			problems = append(problems, b.Misplacement(id))
+		}
+	}
+	return problems.Err()
 }
 
 func summaryOf(b *building.Building, derived *geometry.Result) Summary {
@@ -291,7 +318,7 @@ func (j *job) result(b *building.Building, derived *geometry.Result) (*Result, e
 
 func (l Limits) building() building.Limits {
 	return building.Limits{FileBytes: l.Bytes, TotalBytes: l.Bytes, Objects: l.Objects, Observations: l.Observations,
-		Number: l.Number, Rooms: l.Rooms, Corners: l.Corners, Keys: l.Keys, Problems: l.Problems}
+		Number: l.Number, Rooms: l.Rooms, Corners: l.Corners, Keys: l.Keys, Problems: l.Problems, Stored: true}
 }
 
 // add appends measurements to a session and returns all files of the new state.

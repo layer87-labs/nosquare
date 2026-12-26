@@ -15,6 +15,7 @@ import (
 // references collects every id that points nowhere or to the wrong kind of object.
 type references struct {
 	b        *Building
+	stored   bool // see Limits
 	problems fault.List
 }
 
@@ -85,10 +86,7 @@ func (r *references) placement(p *Placement, place string) {
 	if p == nil {
 		return
 	}
-	if p.Host.Point != "" {
-		if r.need(p.Host.Point, place, categoryPoint) && !r.b.Outside(p.Host.Point) {
-			r.fail(place, "%s is not a point of the plot", p.Host.Point)
-		}
+	if p.Host.Point != "" { // what may be there is checked by the caller
 		return
 	}
 	ends := p.Host.Edge
@@ -118,6 +116,60 @@ func (r *references) placement(p *Placement, place string) {
 	}
 }
 
+// onPlot checks a place on a point of the plot, and says whether there is such a point.
+func (r *references) onPlot(p *Placement, place string) bool {
+	if !r.need(p.Host.Point, place, categoryPoint) {
+		return false
+	}
+	if !r.b.Outside(p.Host.Point) {
+		r.fail(place, "%s is not a point of the plot", p.Host.Point)
+		return false
+	}
+	return true
+}
+
+// onlyDevices refuses a point of the plot as the host of anything but a device.
+func (r *references) onlyDevices(p *Placement, format, place string) {
+	if p != nil && p.Host.Point != "" && r.onPlot(p, place) && !r.stored {
+		r.fail(place, format, p.Host.Point)
+	}
+}
+
+const (
+	elementOutside = "only a device of a system is placed on a point of the plot. An element outside belongs to the plot itself (edit_model: in: plot, in the files: model/plot.yaml) and has at: %s instead of a placement, and towards, the point its front looks to, if that matters"
+	pointOutside   = "only a device of a system is placed on a point of the plot. A line that passes there names the point itself: via: %s"
+)
+
+// Misplaced are the elements and points placed on a point of the plot, where only devices can be. Buildings from before
+// that was refused may have them; they are not drawn.
+func (b *Building) Misplaced() (ids []string) {
+	for _, p := range b.Points {
+		if p.Placement != nil && p.Placement.Host.Point != "" {
+			ids = append(ids, p.ID)
+		}
+	}
+	for _, e := range b.Elements {
+		if e.Placement != nil && e.Placement.Host.Point != "" {
+			ids = append(ids, e.ID)
+		}
+	}
+	return ids
+}
+
+// Misplacement is why one of Misplaced is refused when it is new.
+func (b *Building) Misplacement(id string) *fault.Error {
+	r := &references{b: b}
+	if e := b.Element(id); e != nil {
+		r.onlyDevices(e.Placement, elementOutside, r.place(id))
+	} else if p := b.Point(id); p != nil {
+		r.onlyDevices(p.Placement, pointOutside, r.place(id))
+	}
+	if len(r.problems) == 0 {
+		return nil
+	}
+	return r.problems[0]
+}
+
 // eaves checks a place at the edge of a roof.
 func (r *references) eaves(roof *Element, p *Placement, place string) {
 	at := func(x RoofPlane) bool {
@@ -139,7 +191,7 @@ func (r *references) eaves(roof *Element, p *Placement, place string) {
 }
 
 func (l *loader) references(ctx context.Context) error {
-	r := &references{b: l.b}
+	r := &references{b: l.b, stored: l.limits.Stored}
 	datum := l.b.Info.Datum
 	const place = "model/building.yaml: /building/datum"
 	r.need(datum.Point, place, categoryPoint)
@@ -163,6 +215,7 @@ func (r *references) allPoints() {
 	for _, p := range r.b.Points {
 		r.points(p.On, r.place(p.ID))
 		r.placement(p.Placement, r.place(p.ID))
+		r.onlyDevices(p.Placement, pointOutside, r.place(p.ID))
 	}
 	for _, a := range r.b.Grid {
 		r.points(a.Points, r.place(a.ID))
@@ -259,6 +312,7 @@ func (r *references) allElements() {
 	for _, e := range r.b.Elements {
 		place := r.place(e.ID)
 		r.placement(e.Placement, place)
+		r.onlyDevices(e.Placement, elementOutside, place)
 		for _, s := range append(slices.Clone(e.Passes), e.From, e.To) {
 			r.need(s, place, categoryStorey)
 		}
@@ -373,6 +427,9 @@ func (r *references) allSystems() {
 		}
 		for _, n := range s.Nodes {
 			r.placement(n.Placement, r.place(n.ID))
+			if n.Placement != nil && n.Placement.Host.Point != "" {
+				r.onPlot(n.Placement, r.place(n.ID))
+			}
 			if n.Surface != nil {
 				r.need(n.Surface.Host, r.place(n.ID), categoryRoom)
 			}

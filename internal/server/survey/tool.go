@@ -528,6 +528,7 @@ func (s *state) letGo() {
 
 // replace computes the new state in place of the present one, which it lets go.
 func (j *job) replace(ctx context.Context, now *state, files map[string][]byte) (*state, error) {
+	j.before = now.b
 	now.letGo()
 	runtime.GC() // so that the new geometry takes the place of the old one, not memory of its own
 	return j.open(ctx, files)

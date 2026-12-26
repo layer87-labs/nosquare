@@ -2,6 +2,13 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## Unreleased
+
+### Fixes
+
+- A free object at the edge of a roof, such as an own model placed at the eaves, no longer keeps a building from being planned. Solar panels beside it ended with "Something went wrong on our side". Buildings that have such an object work again without a change. (#221)
+- Something other than a device, placed on a point of the plot, is refused with a message that shows the way: it belongs to the plot itself, with `at`. That also ended with an error of the program. A building that has such a thing already opens as before, `check` names it, and it can be moved or removed. A file with one is refused when it is uploaded. (#221)
+
 ## 0.14.1 — 2026-12-26
 
 ### Fixes

@@ -21,7 +21,7 @@ func (w *work) object(e *building.Element) *Element {
 		return nil
 	}
 	return &Element{
-		Room: &at.room, Position: at.position, Direction: vector4(at.u), Size: size, SizeProvenance: sizes, Object: key,
+		Room: w.roomOrBelow(at), Position: at.position, Direction: vector4(at.u), Size: size, SizeProvenance: sizes, Object: key,
 		Sigma: &at.sigma, Provenance: at.provenance, Determined: at.determined,
 	}
 }
