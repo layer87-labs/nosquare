@@ -137,9 +137,10 @@ func TestADormerThatHangsOverAtTheSidesIsClosed(t *testing.T) {
 	}
 }
 
-// Dormers as they may come.
+// Dormers as they may come, the same ones in every run: they follow from the seed alone, and -short takes the first ten.
 func TestRandomDormersAreClosed(t *testing.T) {
-	random := rand.New(rand.NewPCG(226, 1))
+	const seed = 226
+	random := rand.New(rand.NewPCG(seed, 1))
 	states := []string{"", "", "", "planned", "removed", "80", "150", "20"}
 	count := 30
 	if testing.Short() {
@@ -158,7 +159,7 @@ func TestRandomDormersAreClosed(t *testing.T) {
 			t.Parallel()
 			_, r := c.build(t).Derive()
 			if p, open := leak(t, r.Geometry); open {
-				t.Errorf("open to %v", p)
+				t.Errorf("seed %d, case %d, open to %v: roof from x %v to %v, front edge at y %v, walls %q", seed, i, p, c.left, c.right, c.eaves, walls)
 			}
 		})
 	}
