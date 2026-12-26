@@ -170,3 +170,30 @@ func TwoParts(t testing.TB) *House {
 	t.Helper()
 	return Open(t, filepath.Join(Root(), "internal", "houses", "testdata", "two-parts"))
 }
+
+// RaftersBelowPanels is a geometry with the roof, panels and rafters of a case in geometry/testdata/rafters-below-panels.json
+// in the place of its own, and the id of the field of panels the case is about.
+func RaftersBelowPanels(t testing.TB, g *geometry.Geometry, name string) (*geometry.Geometry, string) {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(Root(), "geometry", "testdata", "rafters-below-panels.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Name     string
+		Field    string
+		Geometry geometry.Geometry
+	}
+	if err := json.Unmarshal(data, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range cases {
+		if c.Name == name {
+			changed := *g
+			changed.Roofs, changed.Solar, changed.Elements = c.Geometry.Roofs, c.Geometry.Solar, c.Geometry.Elements
+			return &changed, c.Field
+		}
+	}
+	t.Fatalf("no case %q", name)
+	return nil, ""
+}

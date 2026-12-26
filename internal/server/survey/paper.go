@@ -66,12 +66,15 @@ type SheetAnswer struct {
 // WallsOfRoom is the type of drawing with the walls of one room.
 const WallsOfRoom = "room"
 
+// PanelsOnRoof is the type of drawing with the rafters below solar panels, one page for each field.
+const PanelsOnRoof = "panels"
+
 // Drawings are the types of drawings a page offers for the whole building.
 var Drawings = []string{"plan", "section", "elevation", "site", "outdoor"}
 
 // DrawArgs choose a drawing.
 type DrawArgs struct {
-	Type      string `json:"type,omitempty" jsonschema:"plan (default), section, elevation, site (the house on its plot), outdoor (the lines outside with their depths and trenches) or room (all walls of one room unrolled, with the lines found in them from either side; needs room)"`
+	Type      string `json:"type,omitempty" jsonschema:"plan (default), section, elevation, site (the house on its plot), outdoor (the lines outside with their depths and trenches), panels (every field of solar panels, planned ones too, with the recorded rafters below it and their distances, no rails or hooks) or room (all walls of one room unrolled, with the lines found in them from either side; needs room)"`
 	Room      string `json:"room,omitempty" jsonschema:"for the type room: the id of the room, e.g. r-kitchen"`
 	Storey    string `json:"storey,omitempty" jsonschema:"only this storey, for plans"`
 	Furniture bool   `json:"furniture,omitempty" jsonschema:"show furniture and other free objects"`
@@ -572,8 +575,10 @@ func (j *job) drawing(ctx context.Context, now *state) (*Result, error) {
 			return nil, fault.New(fault.Ref, cut(args.Room), "no such room")
 		}
 		answer.Room = j.names(now)(room.ID, said(room.Name))
+	} else if args.Type == PanelsOnRoof {
+		args.Planned = true
 	} else if !slices.Contains(Drawings, args.Type) {
-		return nil, fault.New(fault.Usage, "type", "no such type of drawing; known: %s", strings.Join(append(slices.Clone(Drawings), WallsOfRoom), ", "))
+		return nil, fault.New(fault.Usage, "type", "no such type of drawing; known: %s", strings.Join(append(slices.Clone(Drawings), PanelsOnRoof, WallsOfRoom), ", "))
 	}
 	m, err := j.drawable(ctx, now)
 	if err != nil {
