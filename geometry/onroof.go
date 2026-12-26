@@ -674,10 +674,10 @@ func (w *work) onSlope(s *slope) []blocked {
 			glass := r.ID != s.roof.ID && w.b.Registry.Describe(r.Type, "element").Appearance == "glass"
 			for _, part := range w.Parts(w.Intersection(own, w.Sound(ring))) {
 				higher := slices.ContainsFunc(part.Outline(), func(p Point2) bool { return fit.Z(p) > s.top.Z(p)+standsOut })
-				if part.Area() > speck && (higher || r.Type == RoofWindowType) {
-					add(r.ID, part.Outline(), speck)
-				} else if glass { // where it is level with the roof, or lies a little deeper in it, is no place for a panel either
+				if glass { // where it stands out, is level with the roof or lies a little deeper in it
 					add(r.ID, notBelow(part.Outline(), fit, under), speck)
+				} else if part.Area() > speck && (higher || r.Type == RoofWindowType) {
+					add(r.ID, part.Outline(), speck)
 				}
 			}
 		}

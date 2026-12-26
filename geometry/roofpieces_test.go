@@ -98,24 +98,27 @@ func TestPanelsGoAroundASkylightThatIsLevel(t *testing.T) {
 	}
 }
 
-// Only the part of the glass that is level with the roof is in the way: here it sinks from 10 mm above to 240 below.
+// Only the part of the glass that is not below the roof is in the way: here it sinks to 240 mm below, from 10 mm above or
+// from so high that it stands out.
 func TestPanelsGoAroundTheLevelPartOfASkylight(t *testing.T) {
-	var s lodge
-	s.roof("e-lodge", "core:roof", quad(0, 12000, 0, 7000, 0))
-	s.roof("e-glass", "core:skylight", [][3]float64{{5000, 2600, 10}, {6200, 2600, 10}, {6200, 5100, -240}, {5000, 5100, -240}})
-	s.panels("e-field", 1100, 1900, 100, "")
-	g := s.derive(t)
-	f := fieldOf(t, g, "e-field")
-	if len(f.KeptFree) != 1 || f.KeptFree[0].ID != "e-glass" {
-		t.Fatalf("they go around %v", f.KeptFree)
+	for _, top := range []float64{10, 30} {
+		var s lodge
+		s.roof("e-lodge", "core:roof", quad(0, 12000, 0, 7000, 0))
+		s.roof("e-glass", "core:skylight", [][3]float64{{5000, 2600, top}, {6200, 2600, top}, {6200, 5100, -240}, {5000, 5100, -240}})
+		s.panels("e-field", 1100, 1900, 100, "")
+		g := s.derive(t)
+		f := fieldOf(t, g, "e-field")
+		if len(f.KeptFree) != 1 || f.KeptFree[0].ID != "e-glass" {
+			t.Fatalf("they go around %v", f.KeptFree)
+		}
+		low, high := math.Inf(1), math.Inf(-1)
+		for _, p := range f.KeptFree[0].Ring {
+			low, high = min(low, (p[1]+30000)/math.Cos(math.Pi/6)), max(high, (p[1]+30000)/math.Cos(math.Pi/6))
+		}
+		deep := *planeOf(t, g, f).Thickness.Value / math.Cos(math.Pi/6) // straight down, as the glass is given
+		near(t, "where the glass begins", low, 2600, 1)
+		near(t, "where it is below the roof", high, 2600+2500*(top+deep)/(top+240), 2)
 	}
-	low, high := math.Inf(1), math.Inf(-1)
-	for _, p := range f.KeptFree[0].Ring {
-		low, high = min(low, (p[1]+30000)/math.Cos(math.Pi/6)), max(high, (p[1]+30000)/math.Cos(math.Pi/6))
-	}
-	deep := *planeOf(t, g, f).Thickness.Value / math.Cos(math.Pi/6) // straight down, as the glass is given
-	near(t, "where the glass begins", low, 2600, 1)
-	near(t, "where it is below the roof", high, 2600+2500*(10+deep)/250, 2)
 }
 
 // The sides of one glass roof can overlap a little. They are no skylight in each other.
