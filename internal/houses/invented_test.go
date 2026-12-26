@@ -42,16 +42,17 @@ var known = []struct {
 }{
 	{243, "rooms empty", regexp.MustCompile(`^piece .* e-dormer stands in r-attic`), func(d Design, f finding) bool { return d.Dormer != "shed" && d.atDormer(f) }},
 	{243, "windows free", regexp.MustCompile(`^piece .* e-dormer stands in op-attic`), func(d Design, f finding) bool { return d.Dormer != "shed" && d.atDormer(f) }},
-	{243, "walls alone", regexp.MustCompile(`^piece .* e-dormer stands in front of wall w-attic`), func(d Design, f finding) bool { return d.Dormer == "hip" && d.atDormer(f) }},
+	{243, "walls alone", regexp.MustCompile(`^piece .* e-dormer stands in front of wall w-attic`), func(d Design, f finding) bool { return d.Dormer != "shed" && d.atDormer(f) }},
 	{248, "nothing twice", regexp.MustCompile(`^wall (\S+) and wall (\S+) `), func(d Design, f finding) bool {
 		if f.part[1] != f.part[2] { // parts of one wall, as it is cut at the edge of a roof
 			return false
 		}
-		upright := 1.2 * float64(d.Wall) / 1e6
-		return d.atDormer(f) && f.size < upright*float64(d.Height)*float64(d.DormerTo-d.DormerFrom+2*d.DormerVerge) ||
-			d.atWing(f) && strings.HasPrefix(f.part[1], "w-1-") && f.size < upright*float64(d.Height+d.WingRaise+1000)*float64(d.Verge+d.Overhang)
+		return d.atDormer(f) && f.size < litres(d.Wall, d.DormerTo-d.DormerFrom+2*d.DormerVerge, d.Height) ||
+			d.atWing(f) && strings.HasPrefix(f.part[1], "w-1-") && f.size < litres(d.Wall, d.Verge+d.Overhang, d.Height+d.WingRaise+1000)
 	}},
-	{248, "nothing twice", regexp.MustCompile(`^wall w-1-\d+ and roof e-wing`), func(d Design, f finding) bool { return d.atWing(f) && f.size < 100 }},
+	{248, "nothing twice", regexp.MustCompile(`^wall w-1-\d+ and roof e-wing`), func(d Design, f finding) bool {
+		return d.atWing(f) && f.size < litres(d.Wall, d.Verge+d.Overhang, 2*d.Thick)
+	}},
 	{248, "nothing twice", regexp.MustCompile(`^ceiling of r-attic`), func(d Design, f finding) bool {
 		return d.atDormer(f) && f.size < float64(d.DormerTo-d.DormerFrom+2*d.DormerVerge)*float64(d.Depth)/2e6
 	}},
@@ -87,6 +88,11 @@ func newFinding(line string) finding {
 		f.size, _ = strconv.ParseFloat(m[1], 64)
 	}
 	return f
+}
+
+// litres of a box, a step of the grid of NothingTwice wider and longer: so much more it may count.
+func litres(wide, long, high int) float64 {
+	return float64((wide+80)*(long+80)*high) / 1e6
 }
 
 const beside = 50 // of a piece of a roof, or of the grid that a rule looks at

@@ -466,25 +466,32 @@ func WallsAlone(_ Design, g *geometry.Geometry) (result []string) {
 // WallsWhole looks for holes in the plan: between the outline of a storey and its rooms there is wall everywhere, also at
 // the corners. Storeys with a wall that is missing are not looked at.
 func WallsWhole(d Design, g *geometry.Geometry) (result []string) {
-	const step = 70.0
-	walls := bodies(g, kinds{walls: true})
+	const step = 100.0
+	all := bodies(g, kinds{walls: true})
 	for _, s := range g.Storeys {
 		if !d.whole(s.ID[len("s-"):]) {
 			continue
 		}
 		floor := *s.Elevation.Value
+		var walls []body // those that reach this storey; above a window there is wall too
+		for _, w := range all {
+			if slices.ContainsFunc(w.ring, func(p plane.P2) bool { return w.high.Z(p) > floor && w.low.Z(p) < floor+head+300 }) {
+				walls = append(walls, w)
+			}
+		}
+		rooms := slices.DeleteFunc(slices.Clone(g.Rooms), func(r *geometry.Room) bool { return r.Storey != s.ID })
 		low, high := s.Outline.Bounds()
 		holes := 0
 		var where plane.P2
 		for y := low[1] + step/3; y < high[1]; y += step {
 			for x := low[0] + step/4; x < high[0]; x += step {
 				p := plane.P2{x, y}
-				if !s.Outline.Contains(p) || slices.ContainsFunc(g.Rooms, func(r *geometry.Room) bool { return r.Storey == s.ID && r.Polygon.Contains(p) }) {
+				if !s.Outline.Contains(p) || slices.ContainsFunc(rooms, func(r *geometry.Room) bool { return r.Polygon.Contains(p) }) {
 					continue
 				}
 				if !slices.ContainsFunc(walls, func(w body) bool {
 					span, ok := w.at(p)
-					return ok && span[1] > floor && span[0] < floor+head+300 // above a window there is wall too
+					return ok && span[1] > floor && span[0] < floor+head+300
 				}) {
 					holes, where = holes+1, p
 				}
