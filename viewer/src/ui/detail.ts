@@ -535,10 +535,11 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
   const known = t.prov[s.provenance] ?? s.provenance;
   const place = aboutPlace(e);
   const source = place ? `${place === 'plan' ? t.placeInPlan : f.position}: ${known.charAt(0).toLowerCase()}${known.slice(1)}` : known;
+  const open = !s.determined && !model.isFurniture(e);
+  const sourced = s.determined || s.provenance !== 'survey'; // nobody measured where a piece is while its wall has no place
   const quality = h('div', { class: 'badges' },
-    s.determined
-      ? h('span', { class: 'badge' }, h('span', { class: 'dot', style: `background:${PROVENANCE_COLORS[s.provenance]}` }), source)
-      : h('span', { class: 'badge warn', title: t.undeterminedHint }, h('span', { class: 'dot', style: `background:${PROVENANCE_COLORS.undetermined}` }), t.undetermined),
+    open && h('span', { class: 'badge warn', title: t.undeterminedHint }, h('span', { class: 'dot', style: `background:${PROVENANCE_COLORS.undetermined}` }), t.undetermined),
+    !open && sourced && h('span', { class: 'badge' }, h('span', { class: 'dot', style: `background:${PROVENANCE_COLORS[s.provenance]}` }), source),
     e.sigma !== null && h('span', { class: 'badge', title: f.uncertainty }, format.sigma(e.sigma)),
     h('span', { class: 'badge' }, t.states[s.state] ?? s.state));
 
@@ -549,7 +550,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       h('div', { class: 'grow' }, h('p', { class: 'eyebrow' }, model.typeOf(e, lang)), h('h2', {}, model.label(e.id, lang))),
       h('button', { class: 'icon-btn', 'aria-label': t.close, title: t.close, onclick: actions.close }, icon('close'))),
     quality,
-    !s.determined && h('p', { class: 'note' }, t.undeterminedHint),
+    open && h('p', { class: 'note' }, t.undeterminedHint),
     h('div', { class: 'actions' },
       e.kind === 'room' && h('button', { class: 'btn', onclick: () => actions.focus(c.room === e.id ? null : e.id) }, icon('target'), c.room === e.id ? t.unfocus : t.focus),
       e.kind === 'room' && c.walls && h('a', { class: 'btn', href: c.walls + encodeURIComponent(e.id), title: t.wallsHint }, icon('ruler'), t.walls),

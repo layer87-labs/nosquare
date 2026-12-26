@@ -12,8 +12,21 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Doors with glass: say whether a door has none, a pane, or is all glass. The 3D view, the elevation and the room sheet show it. While the size of a pane is not known, the door is drawn without it and says so. (#231)
 - Detectors for smoke, heat, carbon monoxide, gas, water or motion, as a device on the ceiling. Plans show "RM" for smoke and explain it in the legend; as long as nobody says what it detects it is just a detector. Nothing is said about where detectors belong or how many are enough. (#231)
 - Double washbasins and sinks: say how many bowls and taps one has. The 3D view and the plan draw them, and the quantities name them. A wide washbasin never becomes a double one by itself. (#231)
-
 - A new page **Built-in parts** on the page of a building: add steps, a partition, a shower screen or a terrace roof at a wall, say which doors have glass and how large the pane is, how many bowls and taps a washbasin or sink has, and what a detector detects. A few fields first, the rest under **More**. What you leave empty is drawn with a usual value and listed as not entered. (#231, #237)
+
+### Fixes
+
+- 3D view: a storey shown alone has closed walls. Where a wall goes on into the next storey it had no top, and you looked between its two faces into the room. (#220)
+- A storey shown alone, or a house whose roof is switched off or hidden, no longer leaves gutter ends, outlets and the upper bends of downpipes hanging in the air. What runs down the wall stays, and with the rain water switched on you see all of it. (#220)
+- Rafters and posts of the storey above no longer stand on top of the storey shown alone. A column that stands in its rooms stays, and so does a beam that hangs below their ceiling. (#220)
+- A flat sloping plate of an object, such as a terrace roof, is drawn whole. Before, its large faces were missing depending on which way it sloped. (#220)
+- Beams in a floor or a wall no longer flicker in a section. They have the colour of their material, and stay grey as long as nobody has recorded it. (#220)
+- A click or a measurement on the cut face of a wall, a floor or a beam takes that face, and no longer what lies behind it. (#220)
+- Moving the mouse over a section or a storey shown alone is smooth: only the colour of what lies under it changes. (#220)
+- A storey shown alone shows the floors of all its rooms, also of one that lies deeper than the others, such as a garage some steps down.
+- Lawn and ground no longer show through a terrace or a yard of the building (`core:terrace`) that lies at the height of the ground. Around one that lies deeper, the ground ends in a side.
+- A room that is only planned no longer shows its floor, slab and ceiling when the plan is switched off.
+- 3D view: furniture has solid lines, also when it is planned or when the room around it is still being measured, and its card no longer says that a measurement is missing. A size that was told is enough. A planned piece is no longer see-through either. The card still says that it is planned and where place and size come from, and "Existing" under the plan still hides it. Walls, openings, lines, devices and sanitary fixtures keep their dashes. (#238)
 
 ## 0.14.1 — 2026-12-26
 

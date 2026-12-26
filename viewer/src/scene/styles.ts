@@ -5,7 +5,6 @@ import { isShutOff } from '../disciplines.ts';
 import { LIVE_FLOWS, LIVE_OPEN, type LiveState } from '../live.ts';
 import { PropertyColors } from '../properties.ts';
 import { initialState, type ViewState } from '../state.ts';
-import { GUTTER } from '../water.ts';
 import { HIDDEN, type Part, type Style } from './batch.ts';
 
 export type Theme = 'light' | 'dark';
@@ -143,6 +142,9 @@ const OUTLINE = 0.4;
 /** With the ground see-through and the house solid. */
 const CLEAR: Partial<Record<Part['role'], number>> = { ground: 0.22, beyond: 0.08, area: 0.26, barrier: 0.5, object: 0.4, trench: 0.3, footprint: 0.6 };
 
+/** Linear colour of a token, null when there is none. */
+export const tokenColor = (token: string, theme: Theme) => (TOKENS[token] ? linear(TOKENS[token][theme === 'dark' ? 1 : 0]) : null);
+
 export function makeStyler(input: StyleInput): (part: Part) => Style {
   const { state, model, theme, level, traced, hover, cutaway, fixed, hidden, lit, shut, overrides, live, shaded } = input;
   const t = theme === 'dark' ? 1 : 0;
@@ -156,6 +158,8 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
   const acc = linear(ACCENT[t]);
   const litRooms = new Set([...lit].flatMap((id) => model.entities.get(id)?.rooms ?? []));
   const showCover = state.cover && (walk || level === null) && state.view !== 'top';
+  // Without the roof, whatever hides it, nothing hangs on it.
+  const bare = hide.has('roofs') || (model.geo.roofs.length > 0 && model.geo.roofs.every((r) => hidden.has(r.id)));
   const selected = state.sel;
   const marked = new Set(state.mark);
   const apart = (state.room !== null && !walk) || hidden.size > 0 || bones;
@@ -171,10 +175,19 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
   // What stands next door is there for the panels it shades, and seen together with them.
   const panels = (model.geo.solar ?? []).some((f) => states.has(f.state));
 
-  return (part) => {
+  const surfaces = new Map<string, boolean>();
+  const isPaved = (by: NonNullable<Part['paved']>['by']) => {
+    const known = surfaces.get(by.entity.id) ?? styleOf(by as Part).visible;
+    surfaces.set(by.entity.id, known);
+    return known;
+  };
+
+  return styleOf;
+  function styleOf(part: Part): Style {
     const e = part.entity;
     const role = part.role;
     if (part.outside ? (state.scope === 'house' && (e.kind !== 'around' || !!model.geo.site)) || level !== null || state.explode : state.scope === 'plot' && !walk) return HIDDEN;
+    if (part.paved && (part.paved.ground === 'under') !== isPaved(part.paved.by)) return HIDDEN;
     if (role === 'footprint' && (state.scope !== 'plot' || walk)) return HIDDEN;
     const member = traced.has(e.id);
     // The strip around a plot is no part of it: it takes no colour, and nobody chooses it.
@@ -190,7 +203,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     if (e.kind === 'element' && !isSelected) {
       if (off.has(model.groupOf(e)) || (state.structure === 'none' && model.isStructure(e))) return HIDDEN;
     }
-    if (level !== null && !walk && !bones && !isSelected && model.overhead.has(e.id)) return HIDDEN;
+    if (level !== null && !walk && !bones && !isSelected && model.overhead.get(e.id)?.has(level)) return HIDDEN;
     // Slabs without their floor build-up have a body of their own.
     if (e.kind === 'slab' && bones !== (part.when === 'bones')) return HIDDEN;
     if (part.when === 'apart' && !apart) return HIDDEN;
@@ -217,10 +230,10 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     } else {
       const layer = role === 'glass' ? (e.kind === 'opening' ? 'openings' : e.kind === 'wall' ? 'walls' : e.kind === 'roof' ? 'roofs' : 'elements') : LAYER[role];
       if (layer && hide.has(layer)) return HIDDEN;
-      // A gutter goes with the roof it hangs on.
-      if (role === 'gutter' && e.type === GUTTER && !showCover) return HIDDEN;
     }
     if ((role === 'ceiling' || e.kind === 'roof' || e.kind === 'solar' || (e.kind === 'element' && e.data.on)) && !showCover) return HIDDEN;
+    // A gutter goes with the roof it hangs on, and what sits on it too; who asks for the rain water sees all of it.
+    if (part.roof && (part.roof === 'with') !== ((showCover && !bare) || member || isSelected || model.isPartOf(e, systems))) return HIDDEN;
     if (role === 'curtain' && !shut?.has(e.id)) return HIDDEN;
     if (role === 'leaf-open' || role === 'leaf-closed') {
       const open = overrides.get(e.id)?.open ?? !live?.size; // with live states only what is known to be open
@@ -258,8 +271,8 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     if (lit.has(e.id)) color = linear(TOKENS.lit[t]);
     else if (e.kind === 'room' && litRooms.has(e.id) && state.color === 'natural') color = mix(color, linear('#ffd98a'), 0.55);
 
-    // A planned line is told by its dashes; faint as well it would be lost.
-    if (part.state === 'planned') alpha = Math.min(alpha, role === 'tube' ? 0.95 : part.cross ? 0.9 : inShade ? 0.7 : 0.45);
+    // A planned line is told by its dashes; faint as well it would be lost. Of furniture only the card says it.
+    if (part.state === 'planned' && !model.isFurniture(e)) alpha = Math.min(alpha, role === 'tube' ? 0.95 : part.cross ? 0.9 : inShade ? 0.7 : 0.45);
     if (part.state === 'removed') {
       alpha = Math.min(alpha, 0.2);
       edge = linear('#dc2626');
