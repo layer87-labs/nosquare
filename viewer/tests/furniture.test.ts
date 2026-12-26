@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { type Geometry, parseGeometry, type Status } from '../src/contract.ts';
+import { type BuildingElement, type Geometry, parseGeometry, type Status } from '../src/contract.ts';
 import { Model } from '../src/model.ts';
 import type { Part, Style } from '../src/scene/batch.ts';
 import { buildParts } from '../src/scene/parts.ts';
 import { makeStyler } from '../src/scene/styles.ts';
+import { Walker } from '../src/scene/walk.ts';
 import { initialState, type ViewState } from '../src/state.ts';
 
 const load = (id: string, change: (g: Geometry) => void) => {
@@ -89,5 +90,59 @@ describe('furniture', () => {
     expect(Math.max(...alphas(drawn('removed')({ states: ['existing', 'removed'] }, furniture)))).toBeLessThan(0.5);
     // the switch for the plan still hides it
     expect(planned({ states: ['existing'] }, furniture).some((s) => s.visible)).toBe(false);
+  });
+});
+
+describe('an object that is built in', () => {
+  const shelf = (fixed?: boolean) => load('detached-house', (g) => { const e = g.elements.find((x) => x.id === 'e-shelf-1')!; Object.assign(e, { state: 'planned', fixed }); });
+  const look = (model: Model) => {
+    const e = model.entities.get('e-shelf-1')!;
+    return { group: model.groupOf(e), furniture: model.isFurniture(e), dashed: buildParts(model).some((p) => p.entity.id === 'e-shelf-1' && p.dashed) };
+  };
+  it('is no furniture, stays when furniture is switched off and is dashed while it is planned', () => {
+    expect(look(shelf())).toEqual({ group: 'furniture', furniture: true, dashed: false });
+    expect(look(shelf(true))).toEqual({ group: 'fixed', furniture: false, dashed: true });
+    expect(shelf(true).groups).toContain('fixed');
+  });
+  it('is furniture again when somebody says that it can be carried away', () => {
+    const partition = load('detached-house', (g) => { const e = g.elements.find((x) => x.id === 'e-shelf-1')!; Object.assign(e, { type: 'core:partition', fixed: false }); g.types['core:partition'] = { ...g.types['core:shelf'], group: 'fixed' }; });
+    expect(look(partition).group).toBe('furniture');
+  });
+  it('follows its type, and only a few types are part of the house', () => {
+    for (const [type, group, own, builtIn] of [
+      ['core:step', 'stair', 'stair', true], ['core:partition', 'fixed', 'fixed', true], ['core:terrace_roof', 'outdoor', 'outdoor', true],
+      ['site:car', 'outdoor', 'fixed', false], ['core:shelf', 'furniture', 'fixed', false],
+    ] as const) {
+      const [plain, yes, no] = [undefined, true, false].map((fixed) => {
+        const model = load('detached-house', (g) => {
+          Object.assign(g.elements.find((x) => x.id === 'e-shelf-1')!, { type, fixed });
+          g.types[type] = { ...g.types['core:shelf'], group };
+        });
+        const e = model.entities.get('e-shelf-1')!;
+        return [model.groupOf(e), model.isBuiltIn(e.data as BuildingElement)];
+      });
+      expect(plain, type).toEqual([group, builtIn]);
+      expect(yes, type).toEqual([own, true]);
+      expect(no, type).toEqual(['furniture', false]);
+    }
+  });
+  it('stands in the way of who walks through the house, and furniture does not', () => {
+    const across = (patch: Partial<BuildingElement>) => {
+      const model = load('detached-house', (g) => {
+        const e = g.elements.find((x) => x.id === 'e-shelf-1')!;
+        // 2 m wide and across the way from the passage into the living room
+        Object.assign(e, { room: 'r-kitchen', position: [6600, 2200, 0], direction: [0, 1], ...patch });
+        g.objects[e.object!] = { ...g.objects[e.object!], parts: [{ color: 'white', solids: [{ role: 'body', bottom: [[-1000, 0, 0], [1000, 0, 0], [1000, 100, 0], [-1000, 100, 0]], top: [[-1000, 0, 2000], [1000, 0, 2000], [1000, 100, 2000], [-1000, 100, 2000]] }] }] };
+        g.types['core:partition'] = { ...g.types['core:shelf'], group: 'fixed' };
+      });
+      const w = new Walker(model);
+      w.feet = [7600, 2200, 0];
+      w.move(-2000, 0);
+      return w.feet[0];
+    };
+    expect(across({})).toBeCloseTo(5600, 0);
+    expect(across({ fixed: true })).toBeGreaterThan(6700);
+    expect(across({ type: 'core:partition' })).toBeGreaterThan(6700);
+    expect(across({ type: 'core:partition', fixed: false })).toBeCloseTo(5600, 0);
   });
 });

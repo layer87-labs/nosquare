@@ -127,6 +127,7 @@ var rules = map[string]struct {
 	"object_blocks_door":         {Anomaly, "stands in the way of %s: %s mm"},
 	"objects_overlap":            {Anomaly, "is %s mm inside of %s"},
 	"object_impossible":          {Contradiction, "cannot be built with these sizes"},
+	"count_not_whole":            {Contradiction, "%s: %s is no whole number"},
 	"not_in_roof":                {Undetermined, "does not lie in a slope of the roof with these measurements"},
 	"panels_collide":             {Anomaly, "solar panels that are there lie on something else that is recorded on the roof; one of the two is not where it is said to be"},
 	"panels_beyond_roof":         {Anomaly, "solar panels that are there reach beyond their side of the roof as it is recorded"},
@@ -139,6 +140,7 @@ var rules = map[string]struct {
 	geometry.ClosingsMissing:     {Undetermined, "what closes the gaps below this roof could not be computed: there may be holes between the roof and the walls. The rest is as it should be. Look at the corners of the roof; if they are right, report this: %s"},
 	geometry.EavesNotCut:         {Undetermined, "how the eaves are cut could not be computed, so a side of this roof is drawn without the cut. The rest is as it should be. Look at the eaves and the corners of the roof; if they are right, report this: %s"},
 	geometry.JunctionsMissing:    {Undetermined, "what fills the places where walls and slabs of this storey meet could not be computed: there may be gaps. The rest is as it should be. Look at the ends of the walls; if they are right, report this: %s"},
+	geometry.DetailMissing:       {Undetermined, "a detail of it could not be computed and is not shown: the glass of a door, or what is said about steps and the measures nobody entered. The rest is as it should be. Look at its dimensions; if they are right, report this: %s"},
 	geometry.ShapeSimplified:     {Undetermined, "its shape could not be taken apart, so solar panels keep clear of more than it takes up. The rest is as it should be. Look at its points and dimensions; if they are right, report this: %s"},
 	"not_checked":                {Undetermined, "the check of the %s stopped here, so something may be overlooked. All other findings stand. Look at the points and dimensions of this object; if they are right, report this: %s"},
 	"wall_gap":                   {Anomaly, "part of the storey belongs to no room and no wall"},
@@ -263,7 +265,7 @@ func Run(ctx context.Context, b *building.Building, r *geometry.Result, stored s
 		do   func()
 	}{
 		{"measurements", func() { c.measurements(ctx) }}, {"walls", c.walls}, {"rooms", c.eachRoom}, {"openings", c.openings},
-		{"networks", c.networks}, {"fixtures", c.fixtures}, {"objects", c.freeObjects}, {"dimensions of drawings", c.drawings},
+		{"networks", c.networks}, {"fixtures", c.fixtures}, {"numbers of things", c.counts}, {"objects", c.freeObjects}, {"dimensions of drawings", c.drawings},
 		{"slabs", c.slabs}, {"ground", c.ground}, {"boards", c.boards}, {"planned lines", c.planned}, {"members", c.members},
 		{"solar panels", c.onRoofs}, {"layers of roofs", c.roofLayers}, {"typical values", c.typicalValues},
 	} {

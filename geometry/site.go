@@ -20,6 +20,7 @@ const (
 	TreeType        = "site:tree"
 	ParkingType     = "site:parking"
 	ShadeType       = "site:shade"
+	TerraceRoofType = "core:terrace_roof"
 	VehicleType     = "site:vehicle"
 	BankType        = "site:bank"
 	WallType        = "site:garden_wall"
@@ -500,6 +501,10 @@ func (w *work) fromTemplate(e *building.Element, item SiteItem) *SiteObject {
 		SiteItem: item, Position: at.Add(-half[1], front).At(z).Round(), Size: size, SizeProvenance: sizes, Solids: []Solid{},
 		Object: key, Direction: &u,
 	}
+	if !w.addition(DetailMissing, e.ID, func() { result.Assumed, result.Steps = w.builtIn(e, key) }) {
+		result.Assumed, result.Steps = nil, nil
+	}
+	result.Fixed = e.Fixed
 	for _, p := range ring {
 		result.Ring = append(result.Ring, p.At(z).Round())
 	}

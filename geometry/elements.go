@@ -29,6 +29,15 @@ func (w *work) elements() {
 		if !w.part(NotComputed, e.ID, func() { result = w.element(e, openings) }) || result == nil {
 			continue
 		}
+		if result.Object != "" {
+			result.Fixed = e.Fixed
+			if !w.addition(DetailMissing, e.ID, func() {
+				result.Assumed, result.Steps = w.builtIn(e, result.Object)
+				w.headroom(result.Steps, result)
+			}) {
+				result.Assumed, result.Steps = nil, nil
+			}
+		}
 		w.out.Elements = append(w.out.Elements, result)
 	}
 	for _, r := range w.out.Rooms {

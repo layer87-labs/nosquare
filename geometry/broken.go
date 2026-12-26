@@ -16,6 +16,7 @@ const (
 	ClosingsMissing  = "roof_closings_lost" // what closes the gaps below a roof
 	EavesNotCut      = "eaves_not_cut"      // of a roof: they end square
 	JunctionsMissing = "wall_ends_lost"     // of a storey: what fills the places where its walls and slabs meet
+	DetailMissing    = "detail_missing"     // the glass of a door, or what is said about steps and the usual measures of an object
 	ShapeSimplified  = "shape_simplified"   // of something on a roof: solar panels keep clear of more than it takes up
 )
 

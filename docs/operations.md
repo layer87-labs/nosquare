@@ -332,6 +332,15 @@ Physical backups with write-ahead logs (CloudNativePG, pgBackRest) work as well;
 
 A version that is not named here needs nothing, neither for the upgrade nor for the way back. Patch releases can come at any time: when a part of the image has a known problem and there is a version without it, a release follows by itself. The image is scanned every day.
 
+**From 0.14 to 0.15:** there is no migration and no setting to change. After a rollback to 0.14.2, a building opens and can be changed as before, with these exceptions:
+
+- **Steps with a landing, a partition, a shower screen or a terrace roof made from the new templates:** the building still has its page, its list of versions and its download. The 3D view, the drawings and the pages computed from the model, such as the quantities and the windows, do not open, and it cannot be changed; the server answers `E_REF` and names the template. Go back to the newer version, or restore a version from before on the page of the building. Nothing is lost.
+- **An object that was said to be built in, or not to be** (`fixed`): the same, with `E_SCHEMA`.
+- **A roof whose cut of the eaves was entered** (`eaves_cut`, `eaves`), or a rafter or beam with `ends: level` or with a pair: the same, also with `E_SCHEMA`.
+- **A template of the building with `whole: true`:** `E_SCHEMA` as well. Without that word templates are read as before.
+- **Glass in a door, bowls and taps:** they stay, and are not drawn. A door shows a closed leaf again.
+- **A detector** stays and is drawn as a plain box; what it detects is not shown.
+
 **From 0.13 to 0.14:** there is no migration and no setting to change. AI clients that are connected read the new descriptions of the tools the next time they connect. After a rollback to 0.13.0 all buildings open and can be changed. A link with `front=solid` or `room=none` opens there as if these were not in it.
 
 **From 0.12 to 0.13:** there is no migration and no setting to change. Results are computed again the first time somebody opens a building.

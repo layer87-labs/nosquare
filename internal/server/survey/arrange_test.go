@@ -131,6 +131,26 @@ func TestTryingAndStoringLeadToTheSame(t *testing.T) {
 	}
 }
 
+// Steps, partitions and the like are part of the house: they are neither tried like furniture nor put there with it.
+func TestWhatIsBuiltInIsNotArranged(t *testing.T) {
+	p := pool(usual())
+	files := edited(t, p, example(t, "detached-house"), `{"op":"place","place":{"template":"partition","room":"r-kitchen","wall":["1","2"],"distance":"500"}}`)
+	for args, want := range map[string]string{
+		`{"room":"r-kitchen","pieces":[{"id":"e-partition-1","x":1000,"y":1000}]}`:     "e-partition-1 is built in and no furniture",
+		`{"room":"r-kitchen","pieces":[{"template":"steps","x":1000,"y":1000}]}`:       "steps is built in and no furniture",
+		`{"room":"r-kitchen","pieces":[{"template":"terrace-roof","x":100,"y":1000}]}`: "terrace-roof is built in and no furniture",
+	} {
+		in := Input{Files: files, Tool: &Tool{Name: ToolArrange, Language: "en", Args: []byte(args), By: "Ada", Time: "2026-12-23T10:00:00+00:00"}}
+		if _, err := p.Derive(t.Context(), "ada", in); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", args, err)
+		}
+	}
+	a := tried(t, p, files, `{"room":"r-kitchen"}`)
+	if !slices.ContainsFunc(a.Room.Fixed, func(f arrange.Fixed) bool { return f.ID == "e-partition-1" }) {
+		t.Errorf("the partition is no obstacle: %+v", a.Room.Fixed)
+	}
+}
+
 // A place that somebody wants is not one that was measured.
 func TestAPlaceSomebodyWantsIsNoMeasurement(t *testing.T) {
 	p := pool(usual())

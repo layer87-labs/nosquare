@@ -87,6 +87,9 @@ func (w *work) opening(s *building.Storey, shape *wallShape, o *building.Opening
 	if result.Shutter = w.shutter(o.ID, o.Props, o.State.Or()); result.Shutter != nil {
 		result.Shutter.hang(w, result)
 	}
+	if !w.addition(DetailMissing, o.ID, func() { result.Glass = w.doorGlass(o, result) }) {
+		result.Glass = nil
+	}
 
 	if o.Hinge != "" {
 		i := slices.Index(pair, o.Hinge)

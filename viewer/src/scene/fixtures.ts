@@ -26,7 +26,7 @@ const disc = (x: number, y: number, r: number, sides = 20): P2[] => Array.from({
  * Simple but recognisable shapes for what stands or hangs in a room, inside the box given by `size`.
  * `low` is the middle of the back at the bottom. Null: nothing better than the box is known.
  */
-export function fixtureParts(type: string, low: P3, direction: [number, number], size: number[]): FixturePart[] | null {
+export function fixtureParts(type: string, low: P3, direction: [number, number], size: number[], props: Record<string, unknown> = {}): FixturePart[] | null {
   const kind = type.split(':')[1] ?? type;
   const [w, d, h] = size;
   const at = ([x, y]: P2, z: number): P3 => [low[0] + direction[0] * x - direction[1] * y, low[1] + direction[1] * x + direction[0] * y, low[2] + z];
@@ -40,7 +40,15 @@ export function fixtureParts(type: string, low: P3, direction: [number, number],
     const ring = (y: number) => disc(0, 0, r, 24).map(([a, b]) => at([x - a, y], z + b));
     return { role: 'body', bottom: ring(y0), top: ring(y1) };
   };
-  const tap = (z: number, y = 35, reach = 130): FixturePart => ({ color: 'metal', outside: true, solids: [box(0, y, 26, 26, z, z + 150), box(0, y + 26, 22, reach, z + 128, z + 150)] });
+  const tap = (z: number, y = 35, reach = 130, x = 0): FixturePart => ({ color: 'metal', outside: true, solids: [box(x, y, 26, 26, z, z + 150), box(x, y + 26, 22, reach, z + 128, z + 150)] });
+  /** How many somebody counted; one when nobody did. */
+  const count = (key: string) => ([1, 2, 3, 4].includes(props[key] as number) ? (props[key] as number) : 1);
+  /** Middles of things side by side within the width. */
+  const middles = (n: number) => Array.from({ length: n }, (_, i) => ((i + 0.5) / n - 0.5) * w);
+  if (kind === 'detector') return [
+    { color: 'ceramic', solids: [prism(disc(0, d / 2, w * 0.44, 24), 0, h * 0.4, disc(0, d / 2, w / 2, 24)), prism(disc(0, d / 2, w / 2, 24), h * 0.6, h)] },
+    { color: 'dark', solids: [prism(disc(0, d / 2, w * 0.46, 24), h * 0.4, h * 0.6)] },
+  ];
 
   if (kind === 'wc' && Math.min(w, d) >= 250) {
     const tank = h > 500;
@@ -61,10 +69,24 @@ export function fixtureParts(type: string, low: P3, direction: [number, number],
     const inner = rounded(w - 2 * rim, rim * (sink ? 1.6 : 2), d - rim, 30, Math.min(w, d) * (sink ? 0.12 : 0.25));
     const small = rounded(w * 0.6, 0, d * 0.7, 5, Math.min(w, d) * 0.2);
     const color = sink ? 'metal' : 'ceramic';
+    const taps = middles(count('plumb.taps')).map((x) => tap(h, rim * 0.6, d * 0.35, x));
+    const bowls = count('plumb.bowls');
+    if (bowls > 1) {
+      const cell = w / bowls;
+      const round = Math.min(cell, d) * (sink ? 0.1 : 0.22);
+      const moved = (ring: P2[], x: number) => ring.map((p): P2 => [p[0] + x, p[1]]);
+      const whole = rounded(w, 0, d, 1, 1);
+      const bowl = rounded(cell - 2 * rim, rim * (sink ? 1.6 : 2), d - rim, round, round);
+      return [
+        { color, solids: [prism(sink ? whole : rounded(w * 0.8, 0, d * 0.7, 1, 1), 0, h * 0.45, whole)] },
+        { color, solids: middles(bowls).flatMap((x) => shell(moved(rounded(cell, 0, d, 1, 1), x), moved(bowl, x), h * 0.45, h)) },
+        ...taps,
+      ];
+    }
     return [
       { color, solids: [prism(sink ? outer : small, 0, h * 0.45, outer)] },
       { color, solids: shell(outer, inner, h * 0.45, h) },
-      tap(h, rim * 0.6, d * 0.35),
+      ...taps,
     ];
   }
   if (kind === 'bathtub') {

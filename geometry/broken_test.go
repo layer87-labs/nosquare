@@ -12,6 +12,7 @@ import (
 	"github.com/layer87-labs/nosquare/check"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/internal/houses/estate"
 	"github.com/layer87-labs/nosquare/internal/plane"
 	"github.com/layer87-labs/nosquare/storage"
@@ -61,10 +62,60 @@ func TestEveryInventedHouseOpens(t *testing.T) {
 }
 
 // Every part that may fail is made to, one after the other, also by a defect of the program. The building opens without
-// it, says so, and nothing else that has a place of its own is lost.
+// it, says so, and nothing else that has a place of its own is lost; windows and rafters go with their roof.
 func TestABuildingOpensWithoutWhatCannotBeComputed(t *testing.T) {
-	b := invented(t, 39)
-	parts := map[string][]string{}
+	eachFails(t, invented(t, 39), geometry.NotComputed, geometry.RoomIncomplete, geometry.ClosingsMissing, geometry.EavesNotCut, geometry.JunctionsMissing, geometry.ShapeSimplified)
+}
+
+// Built-in parts too: a partition, steps, a terrace roof and the glass of a door.
+func TestABuildingOpensWithoutItsBuiltInParts(t *testing.T) {
+	h := houses.Example(t, "detached-house")
+	h.Edit("model/elements/furniture.yaml", "elements:\n", "elements:\n"+stepsInKitchen+`  - {id: "e-split", type: "core:partition", object: "partition", placement: `+kitchenWall+`}}
+`)
+	h.Edit("model/plot.yaml", "elements:\n", `elements:
+  - {id: "e-cover", type: "core:terrace_roof", object: "terrace-roof", at: "p-apple"}
+  - {id: "e-outside", type: "core:step", object: "steps", at: "p-cherry"}
+`)
+	h.Edit("model/storeys/ground.yaml", "    type: \"core:door\"\n", "    type: \"core:door\"\n    props: {core.door_glass: \"full\"}\n")
+	h.Add(slices.Concat(measured("e-steps", nil), measured("e-split", nil))...)
+	b, whole := h.Derive()
+	i := slices.IndexFunc(whole.Geometry.Openings, func(o *geometry.Opening) bool { return o.Glass != nil && o.Glass.Panes != nil })
+	if i < 0 {
+		t.Fatal("no door with glass")
+	}
+	door := whole.Geometry.Openings[i].ID
+	made := eachFails(t, b, geometry.NotComputed, geometry.DetailMissing)
+	for _, id := range []string{"e-steps", "e-split", "e-cover", "e-outside"} {
+		if !slices.Contains(made[geometry.NotComputed], id) || !slices.Contains(made[geometry.DetailMissing], id) {
+			t.Errorf("%s was not made to fail", id)
+		}
+	}
+	if !slices.Contains(made[geometry.DetailMissing], door) {
+		t.Errorf("the glass of %s was not made to fail", door)
+	}
+	r, err := geometry.Derive(t.Context(), b, geometry.Spoiled(func(k *plane.Kit, rule, id string) {
+		if rule == geometry.DetailMissing && (id == door || id == "e-steps") {
+			k.Broken(fault.New(fault.Geometry, id, "spoiled"))
+		}
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o := r.Geometry.Openings[i]; o.ID != door || o.Glass != nil {
+		t.Errorf("the door without its glass: %+v", o)
+	}
+	if e := element(t, r.Geometry, "e-steps"); e.Steps != nil || e.Assumed != nil || len(r.Geometry.ObjectSolids(e)) == 0 {
+		t.Errorf("the steps without what is said about them: %+v", e)
+	}
+}
+
+// always are built-in parts that are made to fail whatever else is chosen.
+var always = []string{"e-steps", "e-split", "e-cover", "e-outside", "op-living-door"}
+
+// eachFails makes every part of a building that may fail do so, and returns by rule which ones there are.
+func eachFails(t *testing.T, b *building.Building, rules ...string) map[string][]string {
+	t.Helper()
+	parts, made := map[string][]string{}, map[string][]string{}
 	r, err := geometry.Derive(t.Context(), b, geometry.Spoiled(func(_ *plane.Kit, rule, id string) {
 		if !slices.Contains(parts[rule], id) {
 			parts[rule] = append(parts[rule], id)
@@ -74,23 +125,30 @@ func TestABuildingOpensWithoutWhatCannotBeComputed(t *testing.T) {
 		t.Fatal(err)
 	}
 	whole := r.Geometry
-	for _, rule := range []string{geometry.NotComputed, geometry.RoomIncomplete, geometry.ClosingsMissing, geometry.EavesNotCut, geometry.JunctionsMissing, geometry.ShapeSimplified} {
+	for _, rule := range rules {
 		if len(parts[rule]) == 0 {
 			t.Errorf("nothing in this house can fail with %s", rule)
 		}
 	}
 	count := func(g *geometry.Geometry) map[string]int {
-		return map[string]int{"rooms": len(g.Rooms), "walls": len(g.Walls), "roofs": len(g.Roofs), "elements": len(g.Elements), "solar": len(g.Solar)}
+		site := g.Site
+		if site == nil {
+			site = &geometry.Site{}
+		}
+		return map[string]int{"rooms": len(g.Rooms), "walls": len(g.Walls), "roofs": len(g.Roofs), "elements": len(g.Elements), "solar": len(g.Solar), "openings": len(g.Openings), "site": len(site.Objects)}
 	}
 	for _, rule := range slices.Sorted(maps.Keys(parts)) {
 		ids := parts[rule]
 		if step := len(ids) / 6; step > 1 { // some of each kind
 			var some []string
-			for i := 0; i < len(ids); i += step {
-				some = append(some, ids[i])
+			for i, id := range ids {
+				if i%step == 0 || slices.Contains(always, id) {
+					some = append(some, id)
+				}
 			}
 			ids = some
 		}
+		made[rule] = ids
 		for i, id := range ids {
 			t.Run(rule+"/"+id, func(t *testing.T) {
 				t.Parallel()
@@ -114,7 +172,7 @@ func TestABuildingOpensWithoutWhatCannotBeComputed(t *testing.T) {
 					t.Errorf("format %s", g.Version)
 				}
 				for name, n := range count(whole) {
-					if lost := n - count(g)[name]; lost > 0 && (rule != geometry.NotComputed || lost > 1 && !strings.HasPrefix(id, "e-main")) {
+					if lost := n - count(g)[name]; lost > 0 && (rule != geometry.NotComputed || lost > 1 && !strings.HasPrefix(id, "e-main") && id != "e-roof") {
 						t.Errorf("%d %s are gone too", lost, name)
 					}
 				}
@@ -133,6 +191,7 @@ func TestABuildingOpensWithoutWhatCannotBeComputed(t *testing.T) {
 			})
 		}
 	}
+	return made
 }
 
 // Input that is wrong still ends the whole, with the object at fault.

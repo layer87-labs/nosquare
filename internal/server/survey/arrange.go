@@ -217,7 +217,9 @@ func (j *job) arrange(ctx context.Context, catalogue *survey.Catalogue, store bu
 	movable := func(place, id string) error {
 		inside := slices.ContainsFunc(r.Pieces, func(p arrange.Piece) bool { return p.ID == id }) ||
 			slices.ContainsFunc(r.Gone, func(p arrange.TakenPiece) bool { return p.ID == id })
-		switch {
+		switch e := b.Element(id); {
+		case !inside && e != nil && e.Object != "" && arrange.BuiltIn(b, e):
+			return fault.New(fault.Usage, place, "%s is built in and no furniture; edit_model with place moves it", short(id))
 		case !inside:
 			return fault.New(fault.Ref, place, "%q is no piece of furniture of this room", short(id))
 		case named[id]:
@@ -326,6 +328,9 @@ func (j *job) pieceOf(b *building.Building, r *arrange.Room, walls []arrange.Wal
 		t := b.Template(p.Template)
 		if t == nil {
 			return piece, fault.New(fault.Ref, place, "there is no template %q; read_model part=objects lists them, and box stands for anything else", short(p.Template))
+		}
+		if arrange.BuiltIn(b, &building.Element{Type: t.Object.Type}) {
+			return piece, fault.New(fault.Usage, place, "%s is built in and no furniture; edit_model with place adds it", short(p.Template))
 		}
 		if p.X == nil || p.Y == nil {
 			return piece, fault.New(fault.Usage, place, "x and y are missing")
