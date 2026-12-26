@@ -68,7 +68,7 @@ plans/<date>/                released drawing sets
 
 ## 5. Observations
 
-A row supersedes one other row. When a new value takes the place of several, a `note` with `supersedes` takes out each of the others; the same way takes a wrong value back without a new one.
+A row supersedes one other row. When a new value takes the place of several, a `note` with `supersedes` takes out each of the others; the same way takes a wrong value back without a new one. In `add_observations` and `edit_model` of a [server](server.md#tools) a row can say `replaces: current` instead; it is stored as `supersedes` and such notes, never as it is.
 
 One JSON object per line. Common fields: `id`, `kind`, `value`, `sigma` (1 σ, default from the instrument), `instrument`, `source` (`survey` | `plan` | `photo` | `lidar` | `statement` | `assumption`), `by`, `time` (`at` is the place), `reference` (which surface was touched, see below), optional `label`, `evidence`, `note`, `supersedes`.
 
@@ -269,7 +269,7 @@ Width at three heights and height at two sides lets a skewed opening be stored a
 - `props` is a flat map of namespaced keys. Keys starting with `Pset_` or `Qto_` use the IFC4 property set names verbatim (`Pset_WallCommon.IsExternal`); others are `<namespace>.<name>`.
 - `core.size` of a line is its outer diameter in mm, or width and height: `[100]`, `[200, 100]`. One number may stand without brackets. For a cable it is the diameter too, not the cross-section in mm²: planned lines are compared with others by it. Of a size that can be read only in part the largest number counts, for the width and the height. `check` reports both, a size it cannot read and one it reads in part (`line_size_unreadable`). As an observation, like with `prop set`, the size is one number: the diameter. Width and height stand in the model.
 - **An unknown type is not an error.** It is validated against the base schema (id, type, placement, props as free map), kept through every round trip, drawn as a generic symbol with its name, and exported to IFC as `IfcBuildingElementProxy`. A warning lists unregistered types. A type moves into the core after its second real use.
-- Placement of anything: `placement: {host: {room, edge} | {element} | {element: <roof>, edge}, anchor: <end of the edge>, from: floor | ceiling | storey | underside | eaves | ground | slope}`; the numbers are one `position` observation (`along`, `height`, `depth`), so "about here, from a photo" is simply a large sigma. `eaves` and `ground` belong to the edge of a roof, see [Gutters and downpipes](#gutters-and-downpipes), and so does `slope`, see [Roof windows and solar panels](#roof-windows-and-solar-panels).
+- Placement of anything: `placement: {host: {room, edge} | {element} | {element: <roof>, edge}, anchor: <end of the edge>, from: floor | ceiling | storey | underside | eaves | ground | slope}`; the numbers are one `position` observation (`along`, `height`, `depth`), so "about here, from a photo" is simply a large sigma. A point of the plot (`host: {point}`) is only for devices of a system; other things outside belong to the plot itself and have `at`, see [The plot](#13-the-plot). `eaves` and `ground` belong to the edge of a roof, see [Gutters and downpipes](#gutters-and-downpipes), and so does `slope`, see [Roof windows and solar panels](#roof-windows-and-solar-panels).
 - One registry file per namespace, `types/<namespace>.yaml`, instead of one file per type.
 
 ### Properties

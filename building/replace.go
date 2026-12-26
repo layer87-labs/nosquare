@@ -34,7 +34,9 @@ func Replace(row *canon.Node, old []*observation.Observation, why string) []*can
 	for _, o := range old {
 		note := &canon.Node{Kind: canon.Map}
 		for _, field := range [][2]string{{"kind", string(observation.Note)}, {"target", o.Target.ID}, {"param", o.Param}, {"note", why}, {"source", "statement"}, {"supersedes", o.ID}} {
-			note.Set(field[0], canon.NewString(field[1]))
+			if field[1] != "" {
+				note.Set(field[0], canon.NewString(field[1]))
+			}
 		}
 		rows = append(rows, note)
 	}

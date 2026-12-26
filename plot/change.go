@@ -471,7 +471,7 @@ func (c *Change) Write(ctx context.Context, store building.Store, session string
 			}
 			written++
 		}
-		after, err := building.Load(ctx, store, building.Limits{})
+		after, err := building.Reload(ctx, store, c.b)
 		if err != nil {
 			return nil, restore(err)
 		}

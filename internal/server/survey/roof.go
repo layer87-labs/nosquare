@@ -1338,7 +1338,7 @@ func (j *job) roofed(ctx context.Context, now *state, args *RoofArgs) (files map
 
 	files = b.write()
 	if len(b.rows) > 0 {
-		model, err := building.Load(ctx, storage.NewMemory(files), j.Limits.building())
+		model, err := building.Load(ctx, storage.NewMemory(files), j.limits())
 		if err != nil {
 			return nil, nil, err
 		}

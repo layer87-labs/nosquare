@@ -153,6 +153,7 @@ func (p *Pool) outcome(ctx context.Context, a answer, err error, tool bool) (*Re
 	case err != nil:
 		return nil, p.count(ctx, "failed", err)
 	case len(a.Problems) > 0:
+		p.report(ctx, a)
 		var list fault.List
 		for i := range a.Problems {
 			list = append(list, &a.Problems[i])
@@ -252,6 +253,13 @@ func (p *Pool) start(ctx context.Context) (*running, error) {
 func (r *running) receive(limit int64) (a answer, err error) {
 	r.out.N = limit
 	return a, r.answers.Decode(&a)
+}
+
+// report writes where a computation broke down. The value of the panic may hold content of a building, the stack does not.
+func (p *Pool) report(ctx context.Context, a answer) {
+	if a.Stack != "" {
+		p.log.ErrorContext(ctx, "panic in a computation", "stack", a.Stack)
+	}
 }
 
 // reason ends a process that gave no answer and says why.
