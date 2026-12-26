@@ -2,6 +2,12 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## Unreleased
+
+### Fixes
+
+- A dormer whose roof hangs over in front keeps its window visible. The front wall closes the gap below the roof, and no second wall stands at the edge of the roof any more; the sides are closed from the front wall on. The same holds for any roof that hangs over a lower one, and the shade on solar panels beside it follows. Where no wall is recorded, the gap stays closed at the edge. A dormer door that reaches down to the lower roof is no longer walled up below its head. (#226)
+
 ## 0.14.1 — 2026-12-26
 
 ### Fixes

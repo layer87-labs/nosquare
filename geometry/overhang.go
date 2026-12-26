@@ -1,0 +1,241 @@
+package geometry
+
+import (
+	"slices"
+
+	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/internal/plane"
+)
+
+// front is a piece of a wall, or an opening in it, that reaches up to the underside of a roof plane.
+type front struct {
+	storey string
+	ring   plane.Ring
+}
+
+// fronts are the walls that can close the gap below a roof plane. A wall that is only planned, or that is removed, closes
+// nothing in the house as it stands; a planned roof rests on what will be there, and one that is removed on what was.
+func (w *work) fronts(roof *Roof, shape plane.Shape, soffit plane.Plane) []front {
+	absent := func(s building.State) bool {
+		return s == building.Removed && roof.State != building.Removed || s == building.Planned && roof.State != building.Planned
+	}
+	var result []front
+	add := func(storey string, ring plane.Ring, top []Point3) {
+		reaches := !slices.ContainsFunc(top, func(p Point3) bool { return p[2] < soffit.Z(p.Plan())-cheek })
+		if ring.DoubleArea() < 0 {
+			slices.Reverse(ring)
+		}
+		if reaches && len(ring) > 2 && ring.Simple() && plane.Polygon(ring).Near(shape, 0) {
+			result = append(result, front{storey, ring})
+		}
+	}
+	openings := map[string][]*Opening{}
+	for _, o := range w.out.Openings {
+		openings[o.Wall] = append(openings[o.Wall], o)
+	}
+	for _, x := range w.out.Walls {
+		if !w.levelKnown(x.Storey) || absent(x.State) {
+			continue
+		}
+		for _, s := range x.Solids {
+			add(x.Storey, plane.PlanRing(s.Bottom), s.Top)
+		}
+		for _, o := range openings[x.ID] { // one that goes up to the roof has no wall above it
+			add(x.Storey, openingRing(o), []Point3{o.QuadInside[3], o.QuadInside[2], o.QuadOutside[2], o.QuadOutside[3]})
+		}
+	}
+	return result
+}
+
+// openingRing is where an opening is in the plan.
+func openingRing(o *Opening) plane.Ring {
+	ring := plane.PlanRing([]Point3{o.QuadInside[0], o.QuadInside[1], o.QuadOutside[1], o.QuadOutside[0]})
+	if ring.DoubleArea() < 0 {
+		slices.Reverse(ring)
+	}
+	return ring
+}
+
+// overhang is the part of a roof plane that hangs out over a lower one, in front of the walls below it.
+type overhang struct {
+	shape   plane.Shape
+	under   []plane.Shape // for each edge a strip in the walls behind it, as thick as a cheek
+	back    [][]back
+	deepest float64
+}
+
+// back closes the way from the edge of a roof back to the end of a wall behind it, past which nothing else stands.
+type back struct {
+	at    float64 // along the edge
+	shape plane.Shape
+}
+
+// cover is a part of the edge of a roof with a wall behind it: from and to along the edge, near and far are how deep the
+// wall stands there.
+type cover struct {
+	from, to  float64
+	near, far float64
+	storey    string
+}
+
+func (c *cover) depth(s float64) float64 {
+	return c.near + (c.far-c.near)*(s-c.from)/(c.to-c.from)
+}
+
+// overhang finds the walls behind the edges of a roof plane that one sees from outside, looking in under the roof. An
+// inner wall is none of them: in front of it there is a room, open up into the roof above.
+func (w *work) overhang(ring plane.Ring, fronts []front, lower plane.Plane) *overhang {
+	result := &overhang{under: make([]plane.Shape, len(ring)), back: make([][]back, len(ring))}
+	if len(fronts) == 0 {
+		return result
+	}
+	covers := make([][]cover, len(ring))
+	at := func(i int, along, depth float64) Point2 {
+		a, u := ring[i], plane.Unit(ring[i], ring[(i+1)%len(ring)])
+		return a.Add(along, u).Add(depth, plane.Left(u))
+	}
+	for i := range ring {
+		covers[i] = w.covers(ring, i, fronts, lower)
+	}
+	closeBack := func(i int, s, side, depth float64) {
+		if depth > cheek+1 {
+			result.back[i] = append(result.back[i], back{s, w.Sound(plane.Ring{at(i, s, cheek), at(i, s+side*cheek, cheek), at(i, s+side*cheek, depth), at(i, s, depth)})})
+		}
+	}
+	joined := make([][2]bool, len(ring)) // the first and the last wall behind an edge meet that of the next edge
+	var open []plane.Shape
+	for i, own := range covers {
+		var walls []plane.Shape
+		for _, c := range own {
+			open = append(open, w.Sound(plane.Ring{at(i, c.from, 0), at(i, c.to, 0), at(i, c.to, c.far), at(i, c.from, c.near)}))
+			walls = append(walls, w.Sound(plane.Ring{at(i, c.from, c.near), at(i, c.to, c.far), at(i, c.to, c.far+cheek), at(i, c.from, c.near+cheek)}))
+			result.deepest = max(result.deepest, c.near, c.far)
+		}
+		if len(walls) > 0 {
+			var bodies []plane.Shape
+			for _, f := range fronts {
+				bodies = append(bodies, w.Sound(f.ring))
+			}
+			result.under[i] = w.Intersection(w.Union(walls...), w.Union(bodies...))
+		}
+		// where the roof hangs over a corner of the house, the corner belongs to both sides
+		j := (i + 1) % len(ring)
+		if next := covers[j]; len(own) > 0 && len(next) > 0 {
+			c, d := own[len(own)-1], next[0]
+			corner := at(i, c.to, c.far)
+			if plane.Dist(corner, at(j, d.from, d.near)) <= cheek {
+				open = append(open, w.Sound(plane.Ring{at(i, c.to, 0), ring[j], at(j, d.from, 0), corner}))
+				joined[i][1], joined[j][0] = true, true
+			}
+		}
+	}
+	for i, own := range covers {
+		length := plane.Dist(ring[i], ring[(i+1)%len(ring)])
+		for k, c := range own {
+			if first := k == 0; (first && c.from > 0 && !joined[i][0]) || !first && own[k-1].to < c.from {
+				closeBack(i, c.from, -1, c.near)
+			}
+			if last := k == len(own)-1; (last && c.to < length && !joined[i][1]) || !last && c.to < own[k+1].from {
+				closeBack(i, c.to, 1, c.far)
+			}
+		}
+	}
+	result.shape = w.Union(open...)
+	return result
+}
+
+// covers are the parts of an edge with a wall behind it, in order along the edge.
+func (w *work) covers(ring plane.Ring, i int, fronts []front, lower plane.Plane) []cover {
+	a, b := ring[i], ring[(i+1)%len(ring)]
+	u, length := plane.Unit(a, b), plane.Dist(a, b)
+	n := plane.Left(u)
+	var seen []cover
+	var marks []float64
+	for _, f := range fronts {
+		for k, p := range f.ring {
+			q := f.ring[(k+1)%len(f.ring)]
+			if plane.Unit(p, q).Dot(u) < 0.2 { // the end of a wall, or its other face
+				continue
+			}
+			c := cover{p.Sub(a).Dot(u), q.Sub(a).Dot(u), p.Sub(a).Dot(n), q.Sub(a).Dot(n), f.storey}
+			from, to := max(c.from, 0), min(c.to, length)
+			if to-from < 1 {
+				continue
+			}
+			c.from, c.to, c.near, c.far = from, to, c.depth(from), c.depth(to)
+			middle := (from + to) / 2
+			if min(c.near, c.far) < 1 || !ring.Contains(a.Add(middle, u).Add(c.depth(middle), n)) {
+				continue
+			}
+			seen, marks = append(seen, c), append(marks, from, to)
+		}
+	}
+	slices.Sort(marks)
+	var result []cover
+	for k := 1; k < len(marks); k++ {
+		from, to := marks[k-1], marks[k]
+		if to-from < 0.5 {
+			continue
+		}
+		middle, nearest := (from+to)/2, -1
+		for m, c := range seen {
+			if c.from <= middle && middle <= c.to && (nearest < 0 || c.depth(middle) < seen[nearest].depth(middle)) {
+				nearest = m
+			}
+		}
+		if nearest < 0 {
+			continue
+		}
+		c := seen[nearest]
+		c.from, c.to, c.near, c.far = from, to, c.depth(from), c.depth(to)
+		if w.outdoors(c, a, u, n, lower) {
+			result = append(result, c)
+		}
+	}
+	for k := range result { // no slit where two pieces of a wall meet
+		if k > 0 && result[k].from-result[k-1].to < 5 {
+			result[k-1].far, result[k-1].to = result[k-1].depth(result[k].from), result[k].from
+		}
+	}
+	if len(result) == 0 {
+		return nil
+	}
+	// what closes the side is as thick as this, and meets the end of the wall
+	if c := &result[0]; c.from <= cheek {
+		c.near, c.from = c.depth(0), 0
+	}
+	if c := &result[len(result)-1]; length-c.to <= cheek {
+		c.far, c.to = c.depth(length), length
+	}
+	return result
+}
+
+// outdoors reports whether there is no room between a wall and the edge of the roof in front of it, or only one that ends
+// below the lower roof.
+func (w *work) outdoors(c cover, a, u, n Point2, lower plane.Plane) bool {
+	for _, along := range []float64{0.1, 0.5, 0.9} {
+		s := c.from + along*(c.to-c.from)
+		for _, into := range []float64{0.1, 0.5, 0.9} {
+			p := a.Add(s, u).Add(into*c.depth(s), n)
+			if slices.ContainsFunc(w.outlines[c.storey], func(r plane.Ring) bool { return r.Contains(p) }) && !w.endsBelow(c.storey, p, lower) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// endsBelow reports whether the room at a place ends below a roof. Below a dormer a ceiling has two heights, that of the
+// main roof and that of the dormer: the room goes up to the higher one.
+func (w *work) endsBelow(storey string, p Point2, lower plane.Plane) bool {
+	for _, r := range w.b.Storey(storey).Rooms {
+		ring, known := w.rings[r.ID]
+		if !known || !ring.Contains(p) || w.ceilings[r.ID].Empty() {
+			continue
+		}
+		return !slices.ContainsFunc(w.ceilings[r.ID].Facets, func(f []Point3) bool {
+			return plane.PlanRing(f).Contains(p) && plane.Fit(f).Z(p) > lower.Z(p)
+		})
+	}
+	return false
+}
