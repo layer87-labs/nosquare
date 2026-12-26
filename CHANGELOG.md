@@ -20,6 +20,17 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Leaning things are compared as they are and not with the box around them. What reaches into the storey above is now compared with the things there, so new findings can appear. (#225)
 - A door in front of steps with a landing is no level change any more. `check` counts the height of the steps, on both sides of the door, when they are there today, cover the whole width, can be climbed and somebody entered their height. That holds for landings of a stair and for things of the type `core:step`, not for furniture. What the landing is too low or too high is still said. (#237)
 - When something stands in the way of a door between floors of different heights and the height of its sill is missing, `check` says so. (#237)
+- 3D view: a storey shown alone has closed walls. Where a wall goes on into the next storey it had no top, and you looked between its two faces into the room. (#220)
+- A storey shown alone, or a house whose roof is switched off or hidden, no longer leaves gutter ends, outlets and the upper bends of downpipes hanging in the air. What runs down the wall stays, and with the rain water switched on you see all of it. (#220)
+- Rafters and posts of the storey above no longer stand on top of the storey shown alone. A column that stands in its rooms stays, and so does a beam that hangs below their ceiling. (#220)
+- A flat sloping plate of an object, such as a terrace roof, is drawn whole. Before, its large faces were missing depending on which way it sloped. (#220)
+- Beams in a floor or a wall no longer flicker in a section. They have the colour of their material, and stay grey as long as nobody has recorded it. (#220)
+- A click or a measurement on the cut face of a wall, a floor or a beam takes that face, and no longer what lies behind it. (#220)
+- Moving the mouse over a section or a storey shown alone is smooth: only the colour of what lies under it changes. (#220)
+- A storey shown alone shows the floors of all its rooms, also of one that lies deeper than the others, such as a garage some steps down.
+- Lawn and ground no longer show through a terrace or a yard of the building (`core:terrace`) that lies at the height of the ground. Around one that lies deeper, the ground ends in a side.
+- A room that is only planned no longer shows its floor, slab and ceiling when the plan is switched off.
+- 3D view: furniture has solid lines, also when it is planned or when the room around it is still being measured, and its card no longer says that a measurement is missing. A size that was told is enough. A planned piece is no longer see-through either. The card still says that it is planned and where place and size come from, and "Existing" under the plan still hides it. Walls, openings, lines, devices and sanitary fixtures keep their dashes. (#238)
 
 ## 0.14.1 — 2026-12-26
 
