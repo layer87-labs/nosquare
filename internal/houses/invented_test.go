@@ -65,7 +65,7 @@ var named = []struct {
 	{"wing below the overhang of the house", func(d *Design) { d.Storeys, d.WingWidth, d.WingDepth, d.Verge = 2, 3000, 4000, 500 }, "nothing twice", 248},
 	{"no wall beside a dormer", func(d *Design) {
 		attic(d)
-		d.Dormer, d.Setback, d.Walls = "shed", 1000, map[string]string{"w-attic-1": "removed"}
+		d.Dormer, d.Setback, d.DormerVerge, d.Walls = "shed", 1000, 150, map[string]string{"w-attic-1": "removed"}
 	}, "dormer closed", 249},
 	{"wall below a dormer too low", func(d *Design) {
 		attic(d)
