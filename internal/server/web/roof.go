@@ -53,6 +53,7 @@ type roofData struct {
 	Notices []string
 	Sloping string
 	Windows []windowRow
+	Cuts    []cutData // of the eaves, also of a roof that the form cannot show
 }
 
 type roofOption struct {
@@ -224,6 +225,7 @@ func (s *Server) showRoof(w http.ResponseWriter, c *call, b store.Building, page
 	}
 	if d.Step == "show" || d.Step == "other" {
 		d.Windows = windowRows(page.Windows.Windows, c.language)
+		d.cuts(page, c.language)
 	}
 	s.render(w, c, status, "roof", "roof.title", d)
 	return nil

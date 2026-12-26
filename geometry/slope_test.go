@@ -42,7 +42,7 @@ func TestTheGroundHasAStep(t *testing.T) {
 	bank := g.Site.Banks[0]
 	near(t, "height of the bank", *bank.Height.Value, 2670, 5)
 	near(t, "its pitch", *bank.Pitch, 44.7, 0.3)
-	if !bank.Height.Determined || bank.Height.Provenance != "survey" || g.Version != "1.8" {
+	if !bank.Height.Determined || bank.Height.Provenance != "survey" || g.Version != "1.10" {
 		t.Errorf("%+v %s", bank.Height, g.Version)
 	}
 }
@@ -486,7 +486,7 @@ func TestTheStripFollowsTheEdgeBesideABank(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			g := withoutBoundary(t, `  - {id: "e-step", type: "site:`+kind+`", line: [p-top-1, p-top-2], foot: [p-foot-1, p-foot-2]}`+"\n", corners...)
 			besideTheEdge(t, g)
-			if g.Version != "1.9" {
+			if g.Version != "1.10" {
 				t.Error(g.Version)
 			}
 			for _, x := range []float64{-900, -500, 12500, 12900} {

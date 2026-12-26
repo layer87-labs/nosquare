@@ -23,8 +23,18 @@ type Moved struct {
 	GroundBy    *float64         `json:"ground_by_mm,omitempty"` // of a bank or a wall outside: the point whose height changes most
 	Height      *Values          `json:"height_mm,omitempty"`    // of a bank, halfway along
 	Area        *Values          `json:"area_m2,omitempty"`
+	Floor       *Values          `json:"floor_mm,omitempty"` // height of the floor of a room
 	Thickness   *Values          `json:"thickness_mm,omitempty"`
 	ClearHeight *Values          `json:"clear_height_mm,omitempty"`
+	Size        *SizeChange      `json:"size_mm,omitempty"`
+	Sill        *Values          `json:"sill_mm,omitempty"`
+}
+
+// SizeChange has the sizes of a thing that change.
+type SizeChange struct {
+	Width  *Values `json:"width,omitempty"`
+	Depth  *Values `json:"depth,omitempty"`
+	Height *Values `json:"height,omitempty"`
 }
 
 // Values are a number before and after.
@@ -39,8 +49,10 @@ type form struct {
 	at                              *geometry.Point2 // of a point
 	points                          []string
 	ground, area, thickness, height *float64
-	step                            bool     // a bank or a wall outside, whose heights count
-	fall                            *float64 // of a bank
+	step                            bool        // a bank or a wall outside, whose heights count
+	fall                            *float64    // of a bank
+	size                            [3]*float64 // width, depth and height, without what follows from points
+	sill, floor                     *float64
 }
 
 func formsOf(g *geometry.Geometry) map[string]form {
@@ -69,6 +81,7 @@ func formsOf(g *geometry.Geometry) map[string]form {
 		if r.ClearHeight.Determined {
 			f.height = new(r.ClearHeight.Max)
 		}
+		f.floor = middleOf(r.Floor)
 		forms[r.ID] = f
 	}
 	for _, w := range g.Walls {
@@ -81,7 +94,26 @@ func formsOf(g *geometry.Geometry) map[string]form {
 		}
 		forms[w.ID] = f
 	}
+	for _, o := range g.Openings {
+		forms[o.ID] = form{Named: Named{"opening", o.ID, name(o.Named)}, size: [3]*float64{copied(o.Width.Value), nil, copied(o.Height.Value)},
+			sill: copied(o.SillHeight.Value)}
+	}
+	for _, x := range g.Elements {
+		f := form{Named: Named{"element", x.ID, name(x.Named)}, size: sizeOf(x.Size)}
+		if x.Axis != nil { // its length is that between two points
+			f.size[0] = nil
+		}
+		forms[x.ID] = f
+	}
+	for _, s := range g.Systems {
+		for _, n := range s.Nodes {
+			forms[n.ID] = form{Named: Named{"node", n.ID, name(n.Named)}, size: sizeOf(n.Size)}
+		}
+	}
 	if s := g.Site; s != nil {
+		for _, x := range s.Objects {
+			forms[x.ID] = form{Named: Named{"element", x.ID, name(x.Named)}, size: sizeOf(x.Size)}
+		}
 		f := form{Named: Named{"plot", s.ID, name(s.Named)}} // also without a boundary, so that a first one is told
 		if s.Boundary != nil {
 			f.points, f.area = s.Boundary.Points, s.Boundary.Area.Value
@@ -98,6 +130,38 @@ func formsOf(g *geometry.Geometry) map[string]form {
 		}
 	}
 	return forms
+}
+
+// copied keeps a number without the object that it is part of.
+func copied(v *float64) *float64 {
+	if v == nil {
+		return nil
+	}
+	return new(*v)
+}
+
+func sizeOf(size [3]float64) (all [3]*float64) {
+	for i, v := range size {
+		all[i] = new(v)
+	}
+	return all
+}
+
+// middleOf is the mean height of a surface.
+func middleOf(s *geometry.Surface) *float64 {
+	if s == nil || !s.Determined {
+		return nil
+	}
+	sum, n := 0.0, 0.0
+	for _, facet := range s.Facets {
+		for _, p := range facet {
+			sum, n = sum+p[2], n+1
+		}
+	}
+	if n == 0 {
+		return nil
+	}
+	return new(math.Round(10*sum/n) / 10)
 }
 
 func heightOf(x *geometry.Bank) *float64 {
@@ -122,6 +186,12 @@ func move(before, after map[string]form, id string) (m Moved, more, changes bool
 	}
 	m.Ground, m.Area = values(was.ground, is.ground, leastMove), values(was.area, is.area, 0.01)
 	m.Thickness, m.ClearHeight = values(was.thickness, is.thickness, leastMove), values(was.height, is.height, leastMove)
+	m.Floor = values(was.floor, is.floor, leastMove)
+	m.Sill = values(was.sill, is.sill, leastMove)
+	if s := (SizeChange{values(was.size[0], is.size[0], leastMove), values(was.size[1], is.size[1], leastMove),
+		values(was.size[2], is.size[2], leastMove)}); s != (SizeChange{}) {
+		m.Size = &s
+	}
 	switch {
 	case was.at != nil && is.at != nil && *was.at != *is.at:
 		by := math.Round(10*math.Hypot(was.at[0]-is.at[0], was.at[1]-is.at[1])) / 10

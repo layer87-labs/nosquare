@@ -1,6 +1,7 @@
 import type { BuildingElement, Ground, Layer, P3, Provenance, Quantity, Roof, Segment, Shutter, SolarField, Sunshine } from '../contract.ts';
 import { contentsOfWall, disciplineOf, isShutOff, shutOffValves } from '../disciplines.ts';
 import { AROUND, around, type Buried, bankHeights, closest, depthRange, enteredSizes, onSite, passing } from '../ground.ts';
+import { cutEaves } from '../eaves.ts';
 import { dict, type Lang } from '../i18n.ts';
 import { type LiveState, liveRows } from '../live.ts';
 import { type Entity, isOutside, type Model, nodeOf, type Trace } from '../model.ts';
@@ -231,6 +232,9 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       shaded.length > 8 ? h('details', {}, h('summary', {}, w.which), lost) : shaded.length ? lost : null,
       quiet(w.shadeAll.replace('{n}', percent(found.lost))),
       ...(sun.uncounted ?? []).map((name) => h('p', { class: 'warn' }, w.uncounted.replace('{name}', name))),
+      ...(sun.open ?? []).map((name) => h('p', { class: 'warn' }, w.seeThrough.replace('{name}', name))),
+      ...(sun.left_out ?? []).map((name) => h('p', { class: 'warn' }, w.leftOut.replace('{name}', name))),
+      ...(sun.guessed ?? []).map((name) => h('p', { class: 'warn' }, w.guessed.replace('{name}', name))),
       sun.north_assumed ? h('p', { class: 'warn' }, w.northAssumed) : null,
     ];
   };
@@ -347,6 +351,10 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     case 'roof':
       for (const p of e.data.planes) row(`${f.pitch} · ${p.id}`, `${e.data.fall_unknown ? t.fallUnknown : `${format.number(p.pitch_deg, 1)}°`} · ${format.number(p.area, 1)}\u00a0m²`);
       if (e.data.planes.every((p) => !p.layers?.length)) len(f.thickness, e.data.planes[0]?.thickness ?? null);
+      cutEaves(e.data.planes).forEach((x, _, all) => {
+        row(all.length > 1 ? `${t.eaves.title} · ${x.sides.join(', ')}` : t.eaves.title, t.eaves[x.cut] + (x.stops ? `, ${t.eaves.stops}` : ''), x.assumed ? { value: null, sigma: null, provenance: 'assumed', determined: true } : null);
+        if (x.assumed) rows.at(-1)!.append(h('dd', { class: 'below muted' }, t.eaves.assumed));
+      });
       roofLayers(e.data.planes);
       break;
     case 'solar': {

@@ -263,6 +263,14 @@ func TestMovePanelsAndChangeWhatStandsNextDoor(t *testing.T) {
 			t.Fatalf("eaves of %q, not 0", v)
 		}
 	}
+	// a field that is emptied on the page is gone
+	bare := []string{"do", "next", "id", "e-next-door", "name", "", "side", side[1], "start", typed("start"), "distance", typed("distance"), "width", typed("width"), "depth", typed("depth"), "height", typed("height"), "eaves", ""}
+	if a := ada.post(path, at(head, bare)...); a.Status != http.StatusSeeOther {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	if v := eaves(); v != "" || typed("name") != "" {
+		t.Errorf("emptied: eaves %q, name %q", v, typed("name"))
+	}
 	if strings.Contains(eve.get(path).Body, "Move single panels") {
 		t.Error("a viewer is offered to move panels")
 	}

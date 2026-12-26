@@ -100,7 +100,7 @@ func TestRoofIsAsThickAsItsLayers(t *testing.T) {
 	if rafters.Between == nil || *rafters.Between != "wood fibre" || rafters.Width.Value != nil || rafters.Spacing.Value != nil {
 		t.Errorf("rafters: %+v", rafters)
 	}
-	if g.Version != "1.8" || g.Materials["wood fibre"].Names["de"] != "Holzfaser" {
+	if g.Version != "1.10" || g.Materials["wood fibre"].Names["de"] != "Holzfaser" {
 		t.Error(g.Version, g.Materials["wood fibre"])
 	}
 
@@ -285,7 +285,7 @@ func TestGutterHangsAtTheCoveringOfARoofGivenFromInside(t *testing.T) {
 		h.Edit(roofFile, `build_up: "b-roof"`, `build_up: "b-roof"`+"\n    corners: \"inside\"")
 	})
 	yard := houses.By(t, g.Roofs, func(x *geometry.Roof) string { return x.ID }, "e-roof").Planes[1]
-	near(t, "eaves inside as recorded", yard.Underside[3][2], 5653.6, 0)
+	near(t, "eaves inside as recorded", yard.Inside()[3][2], 5653.6, 0)
 	near(t, "eaves outside, 250 mm in a slope of 44.7 degrees", yard.Ring[3][2], 6005.1, 0.3)
 	near(t, "50 mm below the eaves", segment(t, g, "g-gutter").Polyline[0][2], yard.Ring[3][2]-50, 0.2)
 }
@@ -331,10 +331,10 @@ func TestOuterSideOfARoofGivenFromInside(t *testing.T) {
 		class                 geometry.Provenance
 		version               string
 	}{
-		{"thickness unknown", "inside", "", false, "assumed", "1.8"},
-		{"from a plan", "inside", "plan", true, "plan", "1.8"},
-		{"measured", "inside", "survey", true, "survey", "1.8"},
-		{"given on the covering", "outside", "", true, "survey", "1.7"},
+		{"thickness unknown", "inside", "", false, "assumed", "1.10"},
+		{"from a plan", "inside", "plan", true, "plan", "1.10"},
+		{"measured", "inside", "survey", true, "survey", "1.10"},
+		{"given on the covering", "outside", "", true, "survey", "1.10"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			h := houses.Open(t, filepath.Join("testdata", "below-roof"))

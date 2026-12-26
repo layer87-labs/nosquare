@@ -443,6 +443,6 @@ func (c *Catalogue) outdoors(ctx context.Context, store building.Store, values [
 	if _, err := change.Write(ctx, store, ""); err != nil {
 		return nil, nil, nil, err
 	}
-	b, err = building.Load(ctx, store, building.Limits{})
+	b, err = building.Reload(ctx, store, c.Building)
 	return rest, items, b, err
 }

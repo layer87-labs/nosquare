@@ -648,7 +648,11 @@ func (g *Ground) at(xy Point2) Point3 {
 
 // placeOutside puts a device on a point of the plot.
 func (w *work) placeOutside(id string, p *building.Placement) *position {
-	point := p.Host.Point
+	point, device := p.Host.Point, w.b.Node(id)
+	if device == nil { // from before that was refused
+		w.skip(id, "only_devices_on_points", id)
+		return nil
+	}
 	if w.plot == nil || !w.known(point) {
 		w.skip(id, "position_missing", id)
 		return nil
@@ -656,7 +660,7 @@ func (w *work) placeOutside(id string, p *building.Placement) *position {
 	sin, cos := math.Sincos(p.Turn * math.Pi / 180)
 	result := &position{
 		u: Point2{cos, sin}, sigma: r1(w.sigma(point)), provenance: w.weakest(point), determined: w.determined(point), on: []string{point},
-		ground: w.groundAt(point, w.b.Node(id).State, id),
+		ground: w.groundAt(point, device.State, id),
 	}
 	result.n = plane.Left(result.u)
 	result.position = result.ground.at(w.xy[point])

@@ -69,6 +69,7 @@ func (w *work) roof(e *building.Element) *Roof {
 		for i, q := range corners {
 			one.points = append(one.points, roofPoint{named[ring[i]], q})
 		}
+		one.below = inside
 		if fit.Gradient() >= 1e-3 {
 			one.Azimuth = pointer(direction(-fit.A, -fit.B))
 		}
@@ -78,14 +79,19 @@ func (w *work) roof(e *building.Element) *Roof {
 	return result
 }
 
+const cheek = 100.0 // mm, thickness of what closes a gap
+
 // standing is a wall solid as an obstacle.
 type standing struct {
 	low, high float64
+	top       plane.Plane
 	shape     plane.Shape
+	state     building.State
 }
 
 // cheeks closes the upright gaps where one roof plane ends above another, as at the sides of dormers and cross
-// gables. Where a wall stands in the gap only the part below its foot is added. Eaves outside the plan stay open.
+// gables. Where a wall stands in the gap only the part below its foot is added. Eaves outside the plan stay open, and so
+// does an overhang: there the wall behind it closes the gap.
 func (w *work) cheeks() {
 	type slope struct {
 		owner       *Roof
@@ -118,17 +124,47 @@ func (w *work) cheeks() {
 			for i := range s.Bottom {
 				low, high = min(low, s.Bottom[i][2]), max(high, s.Top[i][2])
 			}
-			solids = append(solids, standing{low, high, plane.Polygon(plane.PlanRing(s.Bottom))})
+			solids = append(solids, standing{low, high, plane.Fit(s.Top), plane.Polygon(plane.PlanRing(s.Bottom)), x.State})
+		}
+	}
+	states := map[string]building.State{}
+	for _, x := range w.out.Walls {
+		states[x.ID] = x.State
+	}
+	for _, o := range w.out.Openings { // a door stands on its threshold and not in the air below the wall above it
+		if at := openingRing(o); w.levelKnown(o.Storey) && at.Simple() {
+			top := plane.Fit([]Point3{o.QuadInside[3], o.QuadInside[2], o.QuadOutside[2], o.QuadOutside[3]})
+			solids = append(solids, standing{min(o.QuadInside[0][2], o.QuadOutside[0][2]), max(o.QuadInside[2][2], o.QuadOutside[2][2]), top, plane.Polygon(at), states[o.Wall]})
 		}
 	}
 	slices.SortStableFunc(solids, func(a, b standing) int { return cmp.Or(cmp.Compare(a.low, b.low), cmp.Compare(a.high, b.high)) })
 	for _, upper := range slopes {
 		w.At(upper.owner.ID)
+		solids := slices.DeleteFunc(slices.Clone(solids), func(s standing) bool { return absent(s.state, upper.owner) })
+		fill := func(foot plane.Shape, lower slope) {
+			for _, part := range w.freeOfWalls(w.Intersection(foot, outline), solids, lower.soffit, upper.soffit) {
+				ring := part.shape.Outline()
+				low := liftTo(ring, lower.soffit.Z)
+				if part.above != nil {
+					low = liftTo(ring, func(p Point2) float64 { return max(lower.soffit.Z(p), part.above.Z(p)) })
+				}
+				high := make([]Point3, len(ring))
+				tallest := 0.0
+				for k, p := range ring {
+					high[k] = p.At(max(low[k][2], min(upper.soffit.Z(p), part.limit)))
+					tallest = max(tallest, high[k][2]-low[k][2])
+				}
+				if tallest > 10 {
+					upper.owner.Cheeks = append(upper.owner.Cheeks, w.prism("body", low, high))
+				}
+			}
+		}
+		overhangs := make([]*overhang, len(slopes)) // over each lower plane
 		for i, a := range upper.ring {
 			c := upper.ring[(i+1)%len(upper.ring)]
 			u, length := plane.Unit(a, c), plane.Dist(a, c)
 			outside := plane.Polygon(plane.Rectangle(a, u, plane.Left(u), [2]float64{0, length}, [2]float64{-5, -1}))
-			for _, lower := range slopes {
+			for k, lower := range slopes {
 				if w.Err() != nil {
 					return
 				}
@@ -140,20 +176,25 @@ func (w *work) cheeks() {
 					if !ok {
 						continue
 					}
-					foot := plane.Polygon(plane.Rectangle(a, u, plane.Left(u), [2]float64{from, to}, [2]float64{0, 100}))
-					for _, part := range w.freeOfWalls(w.Intersection(foot, outline), solids, lower.soffit) {
-						ring := part.shape.Outline()
-						low := liftTo(ring, lower.soffit.Z)
-						high := make([]Point3, len(ring))
-						tallest := 0.0
-						for k, p := range ring {
-							high[k] = p.At(max(low[k][2], min(upper.soffit.Z(p), part.limit)))
-							tallest = max(tallest, high[k][2]-low[k][2])
+					if overhangs[k] == nil {
+						overhangs[k] = w.overhang(upper.ring, w.fronts(upper.owner, upper.shape, upper.soffit, cheek), lowerRoof{lower.shape, lower.top})
+					}
+					strip := func(depth [2]float64) plane.Shape {
+						return plane.Polygon(plane.Rectangle(a, u, plane.Left(u), [2]float64{from, to}, depth))
+					}
+					foot := strip([2]float64{0, cheek})
+					if open := overhangs[k]; !open.shape.Empty() {
+						foot = w.Difference(foot, open.shape)
+						for _, x := range open.back[i] {
+							if from-1 <= x.at && x.at <= to+1 {
+								fill(w.Difference(x.shape, open.shape), lower)
+							}
 						}
-						if tallest > 10 {
-							upper.owner.Cheeks = append(upper.owner.Cheeks, w.prism("body", low, high))
+						if under := open.under[i]; !under.Empty() { // what is below the wall behind the edge
+							fill(w.Intersection(w.Intersection(under, strip([2]float64{cheek, open.deepest + cheek})), w.Offset(lower.shape, cheek)), lower)
 						}
 					}
+					fill(foot, lower)
 				}
 			}
 		}
@@ -189,13 +230,17 @@ func gapBetween(beside plane.Shape, a, u Point2, length float64, soffit, top pla
 type limited struct {
 	shape plane.Shape
 	limit float64
+	above *plane.Plane // the top of a wall that ends below the upper roof
 }
 
-// freeOfWalls cuts a strip into pieces with the height up to which no wall stands there.
-func (w *work) freeOfWalls(foot plane.Shape, solids []standing, soffit plane.Plane) []limited {
+// freeOfWalls cuts a strip into pieces with the height up to which no wall stands there, and those above a wall that does
+// not reach the upper roof.
+func (w *work) freeOfWalls(foot plane.Shape, solids []standing, soffit, upper plane.Plane) []limited {
 	var result []limited
+	whole := foot
+	var tall []standing
 	for _, s := range solids {
-		if !s.shape.Near(foot, 0) {
+		if !s.shape.Near(whole, 0) {
 			continue
 		}
 		found := false
@@ -206,15 +251,38 @@ func (w *work) freeOfWalls(foot plane.Shape, solids []standing, soffit plane.Pla
 			}
 			// a wall that ends below the lower roof does not close the gap above it
 			if s.high > lowest+10 {
-				result, found = append(result, limited{p, s.low}), true
+				result, found = append(result, limited{shape: p, limit: s.low}), true
 			}
 		}
 		if found {
-			foot = w.Difference(foot, s.shape)
+			foot, tall = w.Difference(foot, s.shape), append(tall, s)
+		} else if s.high > soffit.Z(s.shape.Inside())+10 && s.shape.Near(whole, 0) { // on the one before it
+			tall = append(tall, s)
 		}
 	}
 	for _, p := range w.Parts(foot) {
-		result = append(result, limited{p, math.Inf(1)})
+		result = append(result, limited{shape: p, limit: math.Inf(1)})
+	}
+	covered := w.Difference(whole, foot)
+	reaches := func(s standing, p plane.Shape) bool {
+		return !slices.ContainsFunc(p.Outline(), func(q Point2) bool { return upper.Z(q)-s.top.Z(q) > 10 })
+	}
+	for _, s := range tall {
+		for _, p := range w.Parts(w.Intersection(covered, s.shape)) {
+			if reaches(s, p) {
+				covered = w.Difference(covered, p)
+			}
+		}
+	}
+	for _, s := range tall {
+		for _, p := range w.Parts(w.Intersection(covered, s.shape)) {
+			at := p.Inside()
+			if slices.ContainsFunc(tall, func(o standing) bool { return o.top.Z(at) > s.top.Z(at) && o.shape.Distance(at) < 1e-6 }) {
+				continue // a taller one stands here
+			}
+			result = append(result, limited{shape: p, limit: math.Inf(1), above: &s.top})
+			covered = w.Difference(covered, p)
+		}
 	}
 	return result
 }
