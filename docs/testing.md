@@ -130,6 +130,7 @@ NOSQUARE_MAIL_PREVIEW=/tmp/mails go test ./internal/server/mail -run Letters -co
 | the browser does not start, a library is missing | `npm --prefix viewer exec -- playwright install --with-deps --only-shell chromium` |
 | `port 4198 is already in use` | another run of the tests in the browser still goes on. In a container, start it with `--init`, or ended processes stay behind |
 | `has changed` in `geometry` or `draw` after you have merged `main` | write the files again on top of the merge, see above |
+| a conflict in `CHANGELOG.md` after you have merged `main` | keep both sides, each line below its heading |
 | a missing translation | the test names the text; German is in `internal/i18n/de.yaml`, for the server in `internal/server/i18n/de.json` |
 | CI finds something that your machine does not | the last lines of the red step say how to run it alone |
 
