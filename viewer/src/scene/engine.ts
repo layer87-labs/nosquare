@@ -15,8 +15,9 @@ import { Batch, type Part, type Style } from './batch.ts';
 import { type Cut, cutFaces } from './caps.ts';
 import { partOfWalls, wallsInFront } from './front.ts';
 import { Overlay } from './overlay.ts';
+import { drawPatterns } from './pattern.ts';
 import { buildParts, CUT_SHADE, isMember, materialColor } from './parts.ts';
-import { accent, linear, makeStyler, type StyleInput, type Theme, tokenColor } from './styles.ts';
+import { accent, linear, looksNatural, makeStyler, type StyleInput, type Theme, tokenColor } from './styles.ts';
 import { Walker } from './walk.ts';
 
 const FOV = { orbit: 32, top: 4, walk: 68 };
@@ -87,6 +88,7 @@ export class Engine {
   private readonly scene = new Scene();
   private readonly controls: OrbitControls;
   private readonly explode = { value: 0 };
+  private readonly patterned = { value: 1 };
   private explodeTarget = 0;
   private readonly sun = new DirectionalLight('#fffdf9', 1.6);
   private readonly sky = new HemisphereLight('#dcdee3', '#ecebe9', 2.95);
@@ -218,6 +220,12 @@ export class Engine {
   }
   private faceMaterial(options: ConstructorParameters<typeof MeshLambertMaterial>[0]) {
     const m = this.patch(new MeshLambertMaterial({ vertexColors: true, ...options }));
+    const compile = m.onBeforeCompile;
+    m.onBeforeCompile = (shader, renderer) => {
+      compile.call(m, shader, renderer);
+      drawPatterns(shader, this.patterned);
+    };
+    m.customProgramCacheKey = () => 'nosquare-patterns';
     this.faceMaterials.push(m);
     return m;
   }
@@ -312,6 +320,7 @@ export class Engine {
 
   private applyStyles() {
     this.styleDirty = this.hoverDirty = false;
+    this.patterned.value = looksNatural(this.state) ? 1 : 0;
     this.shownHover = this.hover;
     this.batch.apply(this.styler(this.hover));
     const solid = this.state.mode === 'solid';

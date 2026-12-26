@@ -14,6 +14,8 @@ import { BELOW_FLOOR, Covered } from './covered.ts';
 import { type FixturePart, fixtureParts } from './fixtures.ts';
 import { wallOutline } from './front.ts';
 import { bars, tree } from './garden.ts';
+import { Eaves, roofParts } from './roofs.ts';
+import { coveringColor, glazed } from '../rooflook.ts';
 
 /** Tops of cut walls are drawn darker, which makes a storey seen from above read like a plan. */
 export const CUT_SHADE = 0.34;
@@ -211,7 +213,7 @@ export function buildParts(model: Model): PartInput[] {
   const { geo } = model;
   const parts: PartInput[] = [];
   const level = (id: string | null) => (id === null ? 0 : (model.order.get(id) ?? 0));
-  const dashedOf = (e: Entity) => e.status.state === 'removed' || (!model.isFurniture(e) && (!e.status.determined || e.status.state === 'planned'));
+  const dashedOf = (e: Entity) => e.status.state === 'removed' || (!model.isFurniture(e) && (!e.status.determined || (e.status.state === 'planned' && e.kind !== 'roof')));
   const entity = (id: string) => model.entities.get(id)!;
   const covered = new Covered(geo);
 
@@ -449,18 +451,28 @@ export function buildParts(model: Model): PartInput[] {
   }
 
   const slopes: { by: NonNullable<PartInput['flush']>['by'][number]; faces: ReturnType<typeof facesOf> }[] = [];
+  const eaves = new Eaves(model);
+  /** A roof with its tiles, boards and edges. Should they fail, the roof is there without them. */
+  const dressed = (r: Roof, e: Entity): PartInput[] | null => {
+    try {
+      return roofParts({ model, eaves, roof: r, entity: e, levels: [level(e.storey)], dashed: dashedOf(e) });
+    } catch (error) {
+      console.error(`The look of roof ${r.id} is left out:`, error);
+      return null;
+    }
+  };
   for (const r of geo.roofs) {
     const e = entity(r.id);
-    const glass = /skylight|glass|roof_window/.test(r.type);
-    const flat = r.planes.every((p) => p.pitch_deg < 8);
-    const fallback = glass ? 'glass' : flat || /metal|zinc|steel|alumin|slate|bitumen|membrane/.test((r.planes[0]?.material ?? '').toLowerCase()) ? 'metal' : 'roof';
+    const glass = glazed(r);
     const byColor = new Map<string, (Solid & { shafts?: Shaft[] })[]>();
     for (const p of r.planes.filter((p) => p.ring.length === p.underside.length)) {
-      const color = p.material && geo.materials[p.material]?.registered ? materialColor(model, p.material, fallback) : fallback;
+      const color = glass ? (p.material && geo.materials[p.material]?.registered ? materialColor(model, p.material, 'glass') : 'glass') : coveringColor(model, r, p);
       byColor.set(color, [...(byColor.get(color) ?? []), { role: 'body', bottom: p.underside, top: p.ring, ...(p.holes?.length && !glass ? { shafts: shaftsOf(p) } : {}) }]);
     }
     if (!glass) for (const [color, solids] of byColor) slopes.push({ by: { entity: e, role: 'roof', color, levels: [level(e.storey)], state: r.state, outside: false }, faces: solids.flatMap((s) => facesOf(s, s.shafts, uncoveredSides(solids))) });
-    for (const [color, solids] of byColor) solidsPart(e, 'roof', color, solids, [level(e.storey)], {}, glass ? undefined : 'ceiling'); // plaster seen from below
+    const look = glass ? null : dressed(r, e);
+    if (look) parts.push(...look);
+    else for (const [color, solids] of byColor) solidsPart(e, 'roof', color, solids, [level(e.storey)], {}, glass ? undefined : 'ceiling'); // plaster seen from below
     if (r.cheeks?.length) solidsPart(e, 'roof', 'facade', r.cheeks, [level(e.storey)], r.cheeks_planned && { plan: 'without' });
     if (r.cheeks_planned?.length) solidsPart(e, 'roof', 'facade', r.cheeks_planned, [level(e.storey)], { plan: 'with' });
   }

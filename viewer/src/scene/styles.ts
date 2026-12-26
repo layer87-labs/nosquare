@@ -22,6 +22,17 @@ const TOKENS: Record<string, [string, string]> = {
   concrete: ['#c9c8c4', '#64646a'],
   brick: ['#c08d76', '#85604f'],
   roof: ['#b9806b', '#7a5043'],
+  roof_red: ['#b0644c', '#7d4435'],
+  roof_brown: ['#7d5a49', '#5a4034'],
+  roof_anthracite: ['#5d6167', '#43464b'],
+  roof_grey: ['#979ca1', '#6a6f75'],
+  roof_green: ['#7a8f6c', '#53634a'],
+  roof_white: ['#f1f1ee', '#a9a9ad'],
+  slate: ['#666c76', '#4a4f57'],
+  bitumen: ['#77797d', '#54565a'],
+  trim_wood: ['#bd9568', '#80664a'],
+  trim_metal: ['#a4abb2', '#6d747b'],
+  trim_plaster: ['#f0eeea', '#97979d'],
   gravel: ['#c9c5bb', '#6f6c66'],
   terrain: ['#c3c8ab', '#66705a'],
   beyond: ['#e0e3d6', '#383c36'], // the ground, close to the background: it belongs to nothing
@@ -85,6 +96,14 @@ export function linear(hex: string): [number, number, number] {
   }
   return c;
 }
+/** Colour of a token. One of somebody's own, written "~#rrggbb", gets darker in the dark like the others. */
+export function shown(token: string, theme: Theme): [number, number, number] {
+  const known = TOKENS[token];
+  if (known) return linear(known[theme === 'dark' ? 1 : 0]);
+  if (!token.startsWith('~')) return linear(token);
+  const own = linear(token.slice(1));
+  return theme === 'dark' ? [own[0] * 0.45, own[1] * 0.45, own[2] * 0.45] : own;
+}
 export const accent = (theme: Theme) => ACCENT[theme === 'dark' ? 1 : 0];
 
 const mix = (a: [number, number, number], b: [number, number, number], t: number): [number, number, number] => [
@@ -145,6 +164,9 @@ const CLEAR: Partial<Record<Part['role'], number>> = { ground: 0.22, beyond: 0.0
 /** Linear colour of a token, null when there is none. */
 export const tokenColor = (token: string, theme: Theme) => (TOKENS[token] ? linear(TOKENS[token][theme === 'dark' ? 1 : 0]) : null);
 
+/** Things have their patterns and trim: not where one looks through them, or where a colour says something else. */
+export const looksNatural = (state: ViewState) => state.mode === 'solid' && state.color === 'natural' && state.structure !== 'only';
+
 export function makeStyler(input: StyleInput): (part: Part) => Style {
   const { state, model, theme, level, traced, hover, cutaway, fixed, hidden, lit, shut, overrides, live, shaded } = input;
   const t = theme === 'dark' ? 1 : 0;
@@ -154,6 +176,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
   const hide = new Set<string>(state.hide);
   const off = new Set(state.off);
   const bones = state.structure === 'only';
+  const dressed = looksNatural(state);
   const walk = state.view === 'walk';
   const acc = linear(ACCENT[t]);
   const litRooms = new Set([...lit].flatMap((id) => model.entities.get(id)?.rooms ?? []));
@@ -217,6 +240,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     if (level !== null && !walk && !bones && !isSelected && model.overhead.get(e.id)?.has(level)) return HIDDEN;
     // Slabs without their floor build-up have a body of their own.
     if (e.kind === 'slab' && bones !== (part.when === 'bones')) return HIDDEN;
+    if (part.look && (part.look === 'on') !== dressed) return HIDDEN;
     if (part.plan && (part.plan === 'with') !== states.has('planned')) return HIDDEN;
     if (part.when === 'apart' && !apart) return HIDDEN;
     const inFront = e.kind === 'wall' && state.room !== null && !walk && e.rooms.includes(state.room) && cutaway.has(e.id);
@@ -253,7 +277,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     }
 
     const own = part.layerColor && (member || isSelected || model.isPartOf(e, systems) || (everyLine && part.outside)) ? part.layerColor : part.color;
-    let color = linear(TOKENS[inShade ? (part.cross ? 'shadeCross' : 'shaded') : own]?.[t] ?? own);
+    let color = shown(inShade ? (part.cross ? 'shadeCross' : 'shaded') : !dressed && part.bare ? part.bare : own, theme);
     let alpha = role === 'glass' ? 0.34 : role === 'void' ? 0.16 : role === 'heated' ? 0.14 : role === 'pattern' ? 0.6 : 1;
     let edge = linear(EDGE[t]);
     let edgeAlpha = role === 'floor' || role === 'ceiling' ? (part.eCount ? 0.6 : 0) : theme === 'dark' ? 0.75 : 0.5;
@@ -283,8 +307,8 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     if (lit.has(e.id)) color = linear(TOKENS.lit[t]);
     else if (e.kind === 'room' && litRooms.has(e.id) && state.color === 'natural') color = mix(color, linear('#ffd98a'), 0.55);
 
-    // A planned line is told by its dashes; faint as well it would be lost. Of furniture only the card says it.
-    if (part.state === 'planned' && !model.isFurniture(e)) alpha = Math.min(alpha, role === 'tube' ? 0.95 : part.cross ? 0.9 : inShade ? 0.7 : 0.45);
+    // A planned line is told by its dashes; faint as well it would be lost. Of furniture and roofs only the card says it.
+    if (part.state === 'planned' && !model.isFurniture(e) && e.kind !== 'roof') alpha = Math.min(alpha, role === 'tube' ? 0.95 : part.cross ? 0.9 : inShade ? 0.7 : 0.45);
     if (part.state === 'removed') {
       alpha = Math.min(alpha, 0.2);
       edge = linear('#dc2626');
