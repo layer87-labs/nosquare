@@ -80,7 +80,7 @@ func (p *post) count(sql string) (n int) {
 func (p *post) until(want int, sql string) {
 	p.t.Helper()
 	n := 0
-	for range 6000 {
+	for range 600 {
 		if n = p.count(sql); n == want {
 			return
 		}

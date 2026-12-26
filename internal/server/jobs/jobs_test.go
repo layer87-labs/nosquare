@@ -42,7 +42,7 @@ func TestRefusedMailLosesItsTextAndIsNotInTheLog(t *testing.T) {
 	}
 	defer func() { _ = conn.Close(context.Background()) }()
 	var body, result string
-	for range 3000 {
+	for range 300 {
 		if err := conn.QueryRow(t.Context(), `select body, result from mail_outbox`).Scan(&body, &result); err != nil {
 			t.Fatal(err)
 		}
@@ -86,7 +86,7 @@ func TestNothingIsDecidedBeforeTheDelay(t *testing.T) {
 	}
 	defer func() { _ = conn.Close(context.Background()) }()
 	attempts := 0
-	for range 3000 {
+	for range 300 {
 		if err := conn.QueryRow(t.Context(), `select attempts from mail_outbox`).Scan(&attempts); err != nil {
 			t.Fatal(err)
 		}

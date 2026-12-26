@@ -125,7 +125,7 @@ func (i *instance) count(sql string, args ...any) (n int) {
 // settled waits until the outbox has decided about every mail.
 func (i *instance) settled() {
 	i.t.Helper()
-	for range 3000 {
+	for range 200 {
 		if i.count(`select count(*) from mail_outbox where done_at is null`) == 0 {
 			return
 		}
@@ -139,7 +139,7 @@ func (i *instance) nextMail() mail.Message {
 	select {
 	case m := <-i.mail:
 		return m
-	case <-time.After(time.Minute):
+	case <-time.After(5 * time.Second):
 		i.t.Fatal("no mail")
 		return mail.Message{}
 	}

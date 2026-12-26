@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bufio"
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"math/rand/v2"
@@ -43,7 +44,7 @@ func (b *browser) slow(method, path string, headers string, body []byte) net.Con
 // reply reads the answer to a request whose body never comes.
 func reply(t *testing.T, conn net.Conn) *http.Response {
 	t.Helper()
-	_ = conn.SetReadDeadline(time.Now().Add(time.Minute))
+	_ = conn.SetReadDeadline(time.Now().Add(3 * time.Second))
 	response, err := http.ReadResponse(bufio.NewReader(conn), nil)
 	if err != nil {
 		t.Fatalf("no answer: %v", err)
@@ -52,7 +53,7 @@ func reply(t *testing.T, conn net.Conn) *http.Response {
 }
 
 func (i *instance) transfers(want string) bool {
-	for range 3000 {
+	for range 300 {
 		if strings.Contains(i.metrics(), "\nnosquare.transfers "+want+"\n") {
 			return true
 		}
@@ -123,14 +124,14 @@ func TestTrickledUpload(t *testing.T) {
 	conn := i.signIn("admin@example.org").slow("POST", "/api/v1/buildings", zipType+"Content-Length: 1000000\r\n", nil)
 	begin := time.Now()
 	go func() {
-		for range 1000 {
+		for range 100 {
 			if _, err := conn.Write([]byte("x")); err != nil {
 				return
 			}
 			time.Sleep(50 * time.Millisecond)
 		}
 	}()
-	if r := reply(t, conn); r.StatusCode != 408 || time.Since(begin) > 5*time.Second {
+	if r := reply(t, conn); r.StatusCode != 408 || time.Since(begin) > 2*time.Second {
 		t.Errorf("%d after %v", r.StatusCode, time.Since(begin))
 	}
 }
@@ -227,32 +228,56 @@ func TestSlowReaders(t *testing.T) {
 
 // Visitors without an account have places of their own.
 func TestSlowVisitors(t *testing.T) {
-	i := start(t, tight, func(c *config.Config) { c.Examples, c.Limits.Stall = true, 3*time.Second })
-	visitor := i.browser()
-	var conns []net.Conn
-	for range 3 {
-		conns = append(conns, visitor.slow("GET", "/examples/office/geometry", "", nil))
-	}
-	// fourth asks until the answer is the one wanted: nothing tells from outside when the others have begun or are gone
-	fourth := func(want int) (a answer) {
-		for range 300 {
-			if a = visitor.get("/examples/office/geometry"); a.Status == want {
-				break
-			}
-			time.Sleep(20 * time.Millisecond)
+	for range 20 {
+		if slowVisitors(t) {
+			return
 		}
-		return a
 	}
-	if a := fourth(503); a.Status != 503 || strings.Contains(a.Header.Get("Cache-Control"), "public") {
+	t.Error("this machine needs longer for four requests than a slow visitor may take")
+}
+
+// slowVisitors is false when it says nothing, as the slow visitors may have been cut off before the fourth one asked.
+func slowVisitors(t *testing.T) bool {
+	i := start(t, tight, func(c *config.Config) { c.Examples = true })
+	visitor := i.browser()
+	var first net.Conn
+	var held *http.Response
+	begin := time.Now()
+	for n := range 3 {
+		conn := visitor.slow("GET", "/examples/office/geometry", "", nil)
+		_ = conn.SetReadDeadline(time.Now().Add(time.Minute))
+		response, err := http.ReadResponse(bufio.NewReader(conn), nil) // the head comes when the visitor has got a place
+		if err != nil {
+			t.Fatalf("no answer: %v", err)
+		}
+		if response.StatusCode != 200 {
+			t.Fatalf("visitor %d: %d", n+1, response.StatusCode)
+		}
+		if n == 0 {
+			first, held = conn, response
+		}
+	}
+	a := visitor.get("/examples/office/geometry")
+	if a.Status != 503 && time.Since(begin) >= i.auth.Config.Limits.Stall {
+		return false
+	}
+	if a.Status != 503 || strings.Contains(a.Header.Get("Cache-Control"), "public") {
 		t.Errorf("a fourth one of the same network: %d %v", a.Status, a.Header)
 	}
 	i.signIn("admin@example.org").create("House") // members are not affected
-	if a := fourth(200); a.Status != 200 {
-		t.Errorf("afterwards: %d", a.Status)
+	time.Sleep(time.Second)
+	_ = first.SetReadDeadline(time.Now().Add(time.Minute))
+	if data, err := io.ReadAll(held.Body); err == nil || errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Errorf("a slow visitor was not cut off, %d bytes, %v", len(data), err)
 	}
-	if data, err := io.ReadAll(reply(t, conns[0]).Body); err == nil {
-		t.Errorf("a slow visitor was not cut off, %d bytes", len(data))
+	for range 300 { // the others are cut off at about the same time
+		if a = visitor.get("/examples/office/geometry"); a.Status == 200 {
+			return true
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
+	t.Errorf("afterwards: %d", a.Status)
+	return true
 }
 
 // The first answer comes back although the account has no room for another building by now.
