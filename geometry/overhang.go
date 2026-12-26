@@ -73,6 +73,12 @@ type back struct {
 	shape plane.Shape
 }
 
+// lowerRoof is the roof plane below an overhang. It ends at the edge of its shape; past that there is only its plane.
+type lowerRoof struct {
+	shape plane.Shape
+	top   plane.Plane
+}
+
 // cover is a part of the edge of a roof with a wall behind it: from and to along the edge, near and far are how deep the
 // wall stands there.
 type cover struct {
@@ -87,7 +93,7 @@ func (c *cover) depth(s float64) float64 {
 
 // overhang finds the walls behind the edges of a roof plane that one sees from outside, looking in under the roof. An
 // inner wall is none of them: in front of it there is a room, open up into the roof above.
-func (w *work) overhang(ring plane.Ring, fronts []front, lower plane.Plane) *overhang {
+func (w *work) overhang(ring plane.Ring, fronts []front, lower lowerRoof) *overhang {
 	result := &overhang{under: make([]plane.Shape, len(ring)), back: make([][]back, len(ring))}
 	if len(fronts) == 0 {
 		return result
@@ -103,10 +109,15 @@ func (w *work) overhang(ring plane.Ring, fronts []front, lower plane.Plane) *ove
 		a, u := ring[i], plane.Unit(ring[i], ring[(i+1)%len(ring)])
 		return a.Add(along, u).Add(depth, plane.Left(u))
 	}
+	reach := w.Offset(lower.shape, cheek)
 	for i := range ring {
-		covers[i] = withoutSteps(w.covers(ring, i, fronts, lower), func(s, from, to float64) bool {
+		covers[i] = withoutSteps(w.covers(ring, i, fronts, lower.top), func(s, from, to float64) bool {
 			_, free := plane.Line{at(i, s, from), at(i, s, to)}.Split(closed)
 			return len(free) == 0
+		})
+		covers[i] = slices.DeleteFunc(covers[i], func(c cover) bool { // does not stand on or at the lower roof, anywhere along its length
+			face := w.Sound(plane.Ring{at(i, c.from, c.near), at(i, c.to, c.far), at(i, c.to, c.far+1), at(i, c.from, c.near+1)})
+			return w.Intersection(face, reach).Empty()
 		})
 	}
 	closeBack := func(i int, s, side, depth float64) {

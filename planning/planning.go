@@ -153,9 +153,9 @@ type editor struct {
 
 var numbered = regexp.MustCompile(`\b(?:n|g|p|o|e|sys)-(?:plan(?:ning)?(?:-end)?|radio)-(\d+)\b`)
 
-// highest is the largest number that an id made here has in a file. The expression alone takes a quarter of a second for the
+// highestNumber is the largest number that an id made here has in a file. The expression alone takes a quarter of a second for the
 // files of a large building, so it only sees the places where one can be.
-func highest(data []byte) (most int) {
+func highestNumber(data []byte) (most int) {
 	for _, mark := range []string{"-plan", "-radio-"} {
 		for from := 0; ; {
 			i := bytes.Index(data[from:], []byte(mark))
@@ -191,7 +191,7 @@ func Apply(b *building.Building, g *geometry.Geometry, files map[string][]byte, 
 	e := &editor{b: b, g: g, files: map[string][]byte{}, roots: map[string]*canon.Node{}, before: map[string]string{}, points: map[string]plane.P2{}, day: day}
 	for name, data := range files {
 		e.files[name] = data // a confirmation or a note keeps a number taken after its object is gone
-		e.number = max(e.number, highest(data))
+		e.number = max(e.number, highestNumber(data))
 	}
 	for _, p := range g.Points {
 		if p.X != nil && p.Y != nil {

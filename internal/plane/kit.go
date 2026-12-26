@@ -39,6 +39,9 @@ func (k *Kit) Fail(err error) {
 	}
 }
 
+// Stopped reports whether the context has ended or something has failed. Long loops without operations of the Kit ask it.
+func (k *Kit) Stopped() bool { return k.stopped() }
+
 func (k *Kit) stopped() bool {
 	if k.err == nil {
 		k.err = k.ctx.Err()
