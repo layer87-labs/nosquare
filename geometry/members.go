@@ -155,6 +155,9 @@ func (w *work) member(e *building.Element, openings map[string]*Opening) *Elemen
 	} else {
 		result.Provenance = opening.Provenance
 	}
+	if e.Towards != "" && !bent { // the places of a row are no better known than what says how far apart they are
+		result.Provenance = observation.Weakest(result.Provenance, w.apart(e.ID))
+	}
 	return result
 }
 
@@ -284,6 +287,19 @@ func crossSection(shape string, width, height, web, flange float64) []trapezoid 
 		parts = append(parts, box(-half, half, above, height))
 	}
 	return parts
+}
+
+// apart is the source of the distances within a row of members.
+func (w *work) apart(id string) Provenance {
+	for _, param := range []string{"spacing", "count"} {
+		if q := w.dims.get(id, param); q != nil {
+			if start := w.dims.get(id, "start"); start != nil {
+				return observation.Weakest(q.Provenance, start.Provenance)
+			}
+			return q.Provenance
+		}
+	}
+	return observation.Assumed
 }
 
 // array returns where a repeated member stands, relative to its line, and the spacing. When the end

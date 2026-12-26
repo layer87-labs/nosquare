@@ -11,12 +11,12 @@ import { mergedOutline, type Plane } from '../geometry/slice.ts';
 import { type Entity, inRing, Model } from '../model.ts';
 import type { ViewState } from '../state.ts';
 import { initialState } from '../state.ts';
-import { Batch, type Part, type Style } from './batch.ts';
+import { Batch, BLOCK, type Part, type Style } from './batch.ts';
 import { type Cut, cutFaces } from './caps.ts';
 import { partOfWalls, wallsInFront } from './front.ts';
 import { Overlay } from './overlay.ts';
 import { buildParts, CUT_SHADE, cutColor } from './parts.ts';
-import { accent, linear, makeStyler, type StyleInput, type Theme, tokenColor } from './styles.ts';
+import { accent, gardenShown, linear, makeStyler, type StyleInput, type Theme, tokenColor } from './styles.ts';
 import { Walker } from './walk.ts';
 
 const FOV = { orbit: 32, top: 4, walk: 68 };
@@ -87,6 +87,8 @@ export class Engine {
   private readonly scene = new Scene();
   private readonly controls: OrbitControls;
   private readonly explode = { value: 0 };
+  /** How many of the planes that cut the picture off are sections; those after them end a storey shown alone. */
+  private readonly sections = { value: 0 };
   private explodeTarget = 0;
   private readonly sun = new DirectionalLight('#fffdf9', 1.6);
   private readonly sky = new HemisphereLight('#dcdee3', '#ecebe9', 2.95);
@@ -99,6 +101,7 @@ export class Engine {
   private readonly faceMaterials: MeshLambertMaterial[] = [];
   private readonly lineMaterials: LineBasicMaterial[] = [];
   private readonly ghostMaterial: MeshBasicMaterial;
+  private readonly throughMaterial: MeshBasicMaterial;
   private readonly opaque: ThreeMesh;
   private readonly clear: ThreeMesh;
   private frame = 0;
@@ -131,6 +134,7 @@ export class Engine {
     const opaque = this.faceMaterial({ polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
     const clear = this.faceMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
     this.ghostMaterial = this.patch(new MeshBasicMaterial({ color: accent('light'), transparent: true, opacity: 0.28, depthTest: false, depthWrite: false }));
+    this.throughMaterial = this.patch(new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85, depthTest: false, depthWrite: false }));
     const lines = this.lineMaterial({});
     const ghostLines = this.lineMaterial({ depthTest: false, opacity: 0.45 });
 
@@ -142,11 +146,13 @@ export class Engine {
     this.clear.renderOrder = 2;
     const ghost = new ThreeMesh(this.batch.ghost, this.ghostMaterial);
     ghost.renderOrder = 4;
+    const through = new ThreeMesh(this.batch.through, this.throughMaterial);
+    through.renderOrder = 6;
     const edgeLines = new LineSegments(this.batch.lines, lines);
     edgeLines.renderOrder = 3;
     const ghostEdges = new LineSegments(this.batch.ghostLines, ghostLines);
     ghostEdges.renderOrder = 5;
-    for (const o of [this.opaque, this.clear, ghost, edgeLines, ghostEdges]) {
+    for (const o of [this.opaque, this.clear, ghost, through, edgeLines, ghostEdges]) {
       o.frustumCulled = false;
       this.scene.add(o);
     }
@@ -201,23 +207,49 @@ export class Engine {
   // Materials --------------------------------------------------------------------------------------------------------
 
   /** Lets a material pull storeys apart in the vertex shader. */
-  private patch<T extends Material>(material: T, dashed = false): T {
+  private patch<T extends Material>(material: T, dashed = false, cells = false): T {
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uExplode = this.explode;
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\nattribute float level;\nuniform float uExplode;${dashed ? '\nattribute float dash;\nvarying float vDash;' : ''}`)
-        .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed.z += level * uExplode;${dashed ? '\nvDash = dash;' : ''}`);
+        .replace('#include <common>', `#include <common>\nattribute float level;\nattribute float outside;\nvarying float vOutside;\nuniform float uExplode;${dashed ? '\nattribute float dash;\nvarying float vDash;' : ''}`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed.z += level * uExplode;\nvOutside = outside;${dashed ? '\nvDash = dash;' : ''}`);
+      // A section cuts everything, a storey shown alone ends only what belongs to the house.
+      shader.uniforms.uSections = this.sections;
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vOutside;\nuniform int uSections;')
+        .replace('#include <clipping_planes_fragment>', `#if NUM_CLIPPING_PLANES > 0
+          for (int i = 0; i < NUM_CLIPPING_PLANES; i++) {
+            if (i >= uSections && vOutside > 0.5) break;
+            if (dot(vClipPosition, clippingPlanes[i].xyz) > clippingPlanes[i].w) discard;
+          }
+        #endif
+        //clipped`);
       if (dashed) {
         shader.fragmentShader = shader.fragmentShader
           .replace('#include <common>', '#include <common>\nvarying float vDash;')
-          .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vDash >= 0.0 && fract(vDash * 6.0) > 0.55) discard;');
+          .replace('//clipped', '//clipped\nif (vDash >= 0.0 && fract(vDash * 6.0) > 0.55) discard;');
+      }
+      if (cells) {
+        // Cells of solar panels: fine lines that fade out before they are too close together to be told apart.
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nattribute vec2 cell;\nvarying vec2 vCell;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCell = cell;');
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying vec2 vCell;')
+          .replace('#include <color_fragment>', `#include <color_fragment>
+            vec2 cellStep = max(fwidth(vCell), vec2(1e-5));
+            if (vCell.x > 0.0) {
+              vec2 cellLine = 1.0 - smoothstep(0.4, 1.2, abs(fract(vCell - 0.5) - 0.5) / cellStep);
+              float cellNear = 1.0 - smoothstep(0.06, 0.2, max(cellStep.x, cellStep.y));
+              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), 0.045 * cellNear * max(cellLine.x, cellLine.y));
+            }`);
       }
     };
-    material.customProgramCacheKey = () => `nosquare-${dashed}`;
+    material.customProgramCacheKey = () => `nosquare-${dashed}-${cells}`;
     return material;
   }
   private faceMaterial(options: ConstructorParameters<typeof MeshLambertMaterial>[0]) {
-    const m = this.patch(new MeshLambertMaterial({ vertexColors: true, ...options }));
+    const m = this.patch(new MeshLambertMaterial({ vertexColors: true, ...options }), false, true);
     this.faceMaterials.push(m);
     return m;
   }
@@ -316,8 +348,7 @@ export class Engine {
     this.batch.apply(this.styler(this.hover));
     const solid = this.state.mode === 'solid';
     this.opaque.castShadow = solid && this.state.view !== 'top';
-    const plot = !!this.model.geo.site && this.state.scope !== 'house' && !this.state.explode;
-    this.ground.visible = solid && !plot && this.level === null && this.state.view === 'orbit';
+    this.ground.visible = solid && !gardenShown(this.state, this.model, this.level) && this.level === null && this.state.view === 'orbit';
     this.ground.material.opacity = this.theme === 'dark' ? 0.35 : 0.13;
     const indoors = this.state.view === 'walk' ? 1.14 : 1;
     this.sky.intensity = (this.theme === 'dark' ? 2.2 : 2.95) * indoors;
@@ -333,9 +364,18 @@ export class Engine {
     this.paintCaps([this.shownHover, this.hover]);
     this.shownHover = this.hover;
   }
-  private styler(hover: string | null) {
+  /** Whether anything of this kind is drawn now, whatever switches it on or off. */
+  shows(what: (part: Part) => boolean, change: Partial<ViewState> = {}): boolean {
+    const style = this.styler(null, change);
+    return this.batch.parts.some((p) => {
+      if (!what(p)) return false;
+      const s = style(p); // around a room everything stays, too faint to count
+      return s.visible && Math.max(s.alpha, s.edgeAlpha) > 0.1;
+    });
+  }
+  private styler(hover: string | null, change: Partial<ViewState> = {}) {
     return makeStyler({
-      state: this.state, model: this.model, theme: this.theme, level: this.level, traced: this.traced, hover, cutaway: this.cutaway, fixed: this.fixed,
+      state: { ...this.state, ...change }, model: this.model, theme: this.theme, level: this.level, traced: this.traced, hover, cutaway: this.cutaway, fixed: this.fixed,
       hidden: this.hidden, lit: this.lit, shut: this.shut, overrides: this.overrides, live: this.live, shaded: this.shaded,
     });
   }
@@ -434,11 +474,12 @@ export class Engine {
     const planes = this.sectionPlanes;
     const o = this.batch.origin;
     const storey = this.storeyPlanes;
+    this.sections.value = planes.length;
     const clip = [...planes, ...storey].map((p) => {
       const d = p.normal[0] * o[0] + p.normal[1] * o[1] + p.normal[2] * o[2];
       return new ThreePlane(new Vector3(-p.normal[0], -p.normal[1], -p.normal[2]), (p.d - d) / 1000);
     });
-    const materials: Material[] = [...this.faceMaterials, ...this.lineMaterials, this.ghostMaterial, this.opaque.customDepthMaterial!];
+    const materials: Material[] = [...this.faceMaterials, ...this.lineMaterials, this.ghostMaterial, this.throughMaterial, this.opaque.customDepthMaterial!];
     for (const m of materials) {
       if ((m.clippingPlanes?.length ?? 0) !== clip.length) m.needsUpdate = true;
       m.clippingPlanes = clip;
@@ -464,7 +505,7 @@ export class Engine {
     });
     // A wall that runs on into the next storey is cut off there, and looks like every other wall top.
     storey.forEach((plane, index) => {
-      const cuts = cutFaces(this.batch.parts.filter(({ style }) => style.visible && style.alpha > 0), plane, lift);
+      const cuts = cutFaces(this.batch.parts.filter((part) => !part.outside && rest(part).visible && rest(part).alpha > 0), plane, lift);
       const paint = (part: Part, { color, alpha }: Style) => [...color.map((c) => c * (part.role === 'wall' || part.role === 'slab' ? CUT_SHADE : 1)), alpha];
       const others = clip.filter((_, i) => i !== planes.length + index);
       for (const solid of [true, false]) {
@@ -864,19 +905,21 @@ export class Engine {
     this.camera.updateMatrixWorld();
     this.raycaster.setFromCamera(new Vector2((x / this.size.x) * 2 - 1, 1 - (y / this.size.y) * 2), this.camera);
     const { origin, direction } = this.raycaster.ray;
-    const planes = [...this.sectionPlanes, ...this.storeyPlanes];
+    const sections = this.sectionPlanes;
     const o = this.batch.origin;
-    const cut = planes.map((p) => ({ n: new Vector3(...p.normal), d: (p.d - (p.normal[0] * o[0] + p.normal[1] * o[1] + p.normal[2] * o[2])) / 1000 }));
+    const cut = [...sections, ...this.storeyPlanes].map((p) => ({ n: new Vector3(...p.normal), d: (p.d - (p.normal[0] * o[0] + p.normal[1] * o[1] + p.normal[2] * o[2])) / 1000 }));
     const near: { t: number; part: Part | null }[] = [{ t: Infinity, part: null }, { t: Infinity, part: null }];
-    const visibleAt = (t: number) => cut.every((c) => c.n.dot(direction) * t + c.n.dot(origin) <= c.d + 1e-4);
+    const seenAt = (t: number, planes: typeof cut) => planes.every((c) => c.n.dot(direction) * t + c.n.dot(origin) <= c.d + 1e-4);
+    const outdoors = cut.slice(0, sections.length); // the storey ends only what belongs to the house
+    const clearOf = (part: Part) => (t: number) => seenAt(t, part.outside ? outdoors : cut);
 
     for (const part of this.batch.parts) {
-      if (!part.style.visible || !part.vCount || !accept(part)) continue;
+      if (!part.style.visible || !part.vCount || part.below || !accept(part)) continue;
       const slot = near[part.style.seeThrough ? 1 : 0];
       const lift = part.levels[0] * this.explode.value;
       const top = part.levels[part.levels.length - 1] * this.explode.value;
       if (!hitsBox(origin, direction, part.box, lift, top, slot.t)) continue;
-      const t = this.hitTriangles(part, origin, direction, slot.t, visibleAt);
+      const t = this.hitTriangles(part, origin, direction, slot.t, clearOf(part), lift, top);
       if (t < slot.t) {
         slot.t = t;
         slot.part = part;
@@ -902,7 +945,7 @@ export class Engine {
           const d = Math.hypot(a.x + (b.x - a.x) * k - x, a.y + (b.y - a.y) * k - y);
           if (d > tolerance || (best && d >= best.d)) continue;
           const t = wa.lerp(wb, k).sub(origin).dot(direction);
-          if (t < limit + 0.12 && visibleAt(t)) best = { d, t, part };
+          if (t < limit + 0.12 && clearOf(part)(t)) best = { d, t, part };
         }
       }
     }
@@ -932,11 +975,16 @@ export class Engine {
     this.frameBox([...low.toArray(), ...high.toArray()], null, animate, 1.05);
   }
 
-  private hitTriangles(part: Part, o: Vector3, d: Vector3, limit: number, visibleAt: (t: number) => boolean): number {
+  private hitTriangles(part: Part, o: Vector3, d: Vector3, limit: number, visibleAt: (t: number) => boolean, lift: number, top: number): number {
     const { position: p, level } = this.batch;
     const ex = this.explode.value;
     let best = limit;
     for (let v = part.vStart; v < part.vStart + part.vCount; v += 3) {
+      const block = part.blocks && (v - part.vStart) / BLOCK;
+      if (block !== undefined && Number.isInteger(block) && !hitsBox(o, d, part.blocks![block], lift, top, best)) {
+        v += BLOCK - 3;
+        continue;
+      }
       const i = v * 3;
       const [ax, ay, az] = [p[i], p[i + 1], p[i + 2] + level[v] * ex];
       const [e1x, e1y, e1z] = [p[i + 3] - ax, p[i + 4] - ay, p[i + 5] + level[v + 1] * ex - az];
