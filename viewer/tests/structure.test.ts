@@ -4,7 +4,7 @@ import { parseGeometry } from '../src/contract.ts';
 import { Model } from '../src/model.ts';
 import type { Part } from '../src/scene/batch.ts';
 import { buildParts } from '../src/scene/parts.ts';
-import { makeStyler } from '../src/scene/styles.ts';
+import { makeStyler, tokenColor } from '../src/scene/styles.ts';
 import { decodeState, encodeState, initialState, type ViewState } from '../src/state.ts';
 
 const load = (id: string) => new Model(parseGeometry(JSON.parse(readFileSync(new URL(`../../examples/${id}/derived/geometry.json`, import.meta.url), 'utf8'))));
@@ -80,5 +80,24 @@ describe('a storey without a height', () => {
     const rafters = buildParts(begun).filter((p) => p.entity.id === 'e-rafters-south');
     expect(rafters.map((p) => p.levels)).toEqual([[1]]);
     expect(rafters[0]!.solids).toHaveLength(raw.elements.find((e: { id: string }) => e.id === 'e-rafters-south').solids.length);
+  });
+});
+
+describe('colour of the wood', () => {
+  const colorOf = (material?: string) => {
+    const data = parseGeometry(JSON.parse(readFileSync(new URL('../../examples/detached-house/derived/geometry.json', import.meta.url), 'utf8')));
+    data.elements.find((e) => e.id === 'e-ridge-posts')!.props = material === undefined ? {} : { 'core.material': material };
+    data.materials['dark oak'] = { ...data.materials.oak, color: '#664631' };
+    return buildParts(new Model(data)).find((p) => p.entity.id === 'e-ridge-posts')!.color;
+  };
+  it('is that of its kind, and that of wood as long as nobody named it', () => {
+    expect(colorOf('dark oak')).toBe('#664631');
+    expect(colorOf('oak')).toBe(house.geo.materials.oak.color);
+    expect(colorOf()).toBe('wood');
+  });
+  it('is known to the light as well as to a section', () => {
+    expect(tokenColor('#664631', 'light')).toEqual(tokenColor('#664631', 'dark'));
+    expect(tokenColor('#664631', 'light')).not.toBeNull();
+    expect(tokenColor('nonsense', 'light')).toBeNull();
   });
 });
