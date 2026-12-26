@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { type P3, parseGeometry } from '../src/contract.ts';
 import { Model } from '../src/model.ts';
 import { Batch, BLOCK, type Part } from '../src/scene/batch.ts';
-import { buildParts, crossOn, panelGap } from '../src/scene/parts.ts';
+import { buildParts, crossOn, drawnHeight, heightOver, panelGap } from '../src/scene/parts.ts';
 import { makeStyler } from '../src/scene/styles.ts';
 import { initialState } from '../src/state.ts';
 
@@ -110,4 +110,14 @@ it('keeps boxes around the pieces of a large field, so that a click need not go 
       }
     }
   }
+});
+it('says that the height of a panel is only drawn wherever it is in a length', () => {
+  const south = model.geo.solar![0];
+  const [one, two] = [south.panels[0].solid, south.panels.at(-1)!.solid];
+  const over = (p: P3, plane = 'south') => heightOver(model, { ...south, plane }, p);
+  expect(over(one.top[0]).off).toBeCloseTo(120, 0);
+  expect(drawnHeight(over(one.top[0]), over(two.top[2]))).toBe(false); // along the panels
+  expect(drawnHeight(over(one.top[0]), over(one.bottom[0]))).toBe(true); // through one
+  expect(drawnHeight(over(one.top[0]), over(one.top[0], 'north'))).toBe(true); // from one side of the roof to the other
+  expect([drawnHeight(over(one.top[0])), drawnHeight(undefined, over(one.top[0])), drawnHeight()]).toEqual([true, true, false]);
 });

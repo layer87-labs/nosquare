@@ -189,6 +189,14 @@ function curtainLines([a, b, c, d]: P3[], kind: string): [P3, P3][] {
   return lines;
 }
 
+export interface OverRoof { side: string; off: number }
+/** Whether the drawn height of panels is in the length between two places: not where both are as far off the same side of a roof. */
+export const drawnHeight = (a?: OverRoof, b?: OverRoof): boolean => (a && b ? a.side !== b.side || Math.abs(a.off - b.off) > 5 : !!(a || b));
+/** On which side of the roof a place on a panel is, and how far off it, at right angles. */
+export function heightOver(model: Model, field: SolarField, p: P3): OverRoof {
+  const ring = model.geo.roofs.find((r) => r.id === field.roof)?.planes.find((x) => x.id === field.plane)?.ring;
+  return { side: `${field.roof} ${field.plane}`, off: ring ? dot(sub(p, ring[0]), unit(ringNormal(ring))) : 0 };
+}
 /**
  * How far solar panels are drawn off their plane, at right angles to it, mm. geometry.json puts them there, but nobody
  * has entered it: the card says so.

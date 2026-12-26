@@ -5,6 +5,7 @@ import { busy, type Live } from './live.ts';
 import { inGarden, isOutside, Model, type Trace } from './model.ts';
 import { PropertyColors, propertyKeys, propertyName, propertyText, REST } from './properties.ts';
 import { Engine, type Hit } from './scene/engine.ts';
+import { heightOver } from './scene/parts.ts';
 import { aroundShown, gardenShown, planHidden, type Theme, underRoof } from './scene/styles.ts';
 import { type Around, type Ceiling, type ColorBy, decodeState, encodeState, initialState, type Mode, type PlanShown, planShown, type Scope, scopeShown, type View, type ViewState } from './state.ts';
 import css from './styles.css?inline';
@@ -828,6 +829,7 @@ export class NosquareViewer extends HTMLElement {
       if (this.state.sel) this.patch({ sel: null });
     }
     this.card = card;
+    if (card === 'show') this.renderShow();
     this.renderCards();
     [...ui[card].el.querySelectorAll<HTMLElement>('button:not([tabindex="-1"]):not(:disabled)')].find((b) => b.offsetWidth)?.focus({ preventScroll: true });
   }
@@ -1028,6 +1030,11 @@ export class NosquareViewer extends HTMLElement {
 
   // Rendering of the interface ---------------------------------------------------------------------------------------
 
+  /** Only while the card is open: finding out what can be seen takes time in a large building. */
+  private renderShow() {
+    const { roof, furniture, ceilings, state, less } = this;
+    this.ui!.show.update({ roof, furniture, noRoof: roof ? '' : this.noRoof, noFurniture: furniture ? '' : this.noFurniture, names: state.labels, ceiling: this.ceilingOf(ceilings), ceilings, note: ceilings.length ? '' : this.noCeiling, around: this.around, plan: planShown(state), less });
+  }
   private render(detail: boolean) {
     const { ui, state, model } = this;
     if (!ui || !model) return;
@@ -1038,12 +1045,12 @@ export class NosquareViewer extends HTMLElement {
     ui.explode.setAttribute('aria-pressed', String(state.explode));
     for (const [k, b] of Object.entries(ui.views)) b.setAttribute('aria-checked', String(k === state.view));
     for (const [k, b] of Object.entries(ui.modes)) b.setAttribute('aria-checked', String(k === state.mode));
-    const { roof, furniture, ceilings } = this;
+    const { roof, furniture } = this;
     const tools = { dims: state.dims, measure: this.tool === 'measure' };
     const pressed = { ...tools, cover: roof, furniture, section: this.sectionOpen };
     for (const [k, b] of Object.entries(ui.toggles)) b.setAttribute('aria-pressed', String(pressed[k as keyof typeof pressed]));
     const { less } = this;
-    ui.show.update({ roof, furniture, noRoof: roof ? '' : this.noRoof, noFurniture: furniture ? '' : this.noFurniture, names: state.labels, ceiling: this.ceilingOf(ceilings), ceilings, note: ceilings.length ? '' : this.noCeiling, around: this.around, plan: planShown(state), less });
+    if (this.card === 'show') this.renderShow();
     this.dot(ui.cards.show, t.show.title, less ? t.show.less : '');
     this.renderMore();
     ui.focus.hidden = !state.room;
@@ -1276,7 +1283,7 @@ export class NosquareViewer extends HTMLElement {
   private measuredAt(hit: Hit, x: number, y: number, radius?: number) {
     const engine = this.engine!;
     const p = engine.snap(hit, x, y, radius) ?? hit.world;
-    if (hit.entity.kind === 'solar') engine.overlay.onPanel.add(p);
+    if (hit.entity.kind === 'solar') engine.overlay.onPanel.set(p, heightOver(this.model!, hit.entity.data, engine.toModel(p)));
     return p;
   }
   private activate(x: number, y: number, tolerance: number) {

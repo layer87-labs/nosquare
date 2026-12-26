@@ -905,23 +905,39 @@ test('Show: a card for what is there and what is not', async ({ page }) => {
 });
 
 test('Show on a phone held sideways stands beside the house, with rows for a finger', async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
-  const page = await context.newPage();
-  await open(page, 'http://127.0.0.1:4198/?building=detached-house&lang=de&theme=light');
-  await page.locator('.dock').getByRole('button', { name: 'Zeigen' }).tap();
-  const [card, dock] = [(await page.locator('.pop:visible').boundingBox())!, (await page.locator('.dock').boundingBox())!];
-  expect(card.x).toBeGreaterThan(500);
-  expect(card.y).toBeGreaterThanOrEqual(56);
-  expect(card.y + card.height).toBeLessThanOrEqual(dock.y);
-  expect(await page.locator('.pop:visible button').evaluateAll((all) => all.filter((b) => (b as HTMLElement).offsetWidth && b.getBoundingClientRect().height < 44).map((b) => b.textContent))).toEqual([]);
-  await page.screenshot({ path: shot('phone-sideways') });
+  for (const [width, height] of [[844, 390], [740, 360], [667, 375]]) {
+    const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    await open(page, 'http://127.0.0.1:4198/?building=detached-house&lang=de&theme=light');
+    await page.locator('.dock').getByRole('button', { name: 'Zeigen' }).tap();
+    const [card, dock] = [(await page.locator('.pop:visible').boundingBox())!, (await page.locator('.dock').boundingBox())!];
+    expect(card.x).toBeGreaterThan(width * 0.45);
+    expect(card.y).toBeGreaterThanOrEqual(48);
+    expect(card.y + card.height).toBeLessThanOrEqual(dock.y);
+    expect(await page.locator('.pop:visible button').evaluateAll((all) => all.filter((b) => (b as HTMLElement).offsetWidth && b.getBoundingClientRect().height < 44).map((b) => b.textContent))).toEqual([]);
+    await page.screenshot({ path: shot(`phone-sideways-${width}`) });
+    await context.close();
+  }
   // A mouse keeps the small rows.
   const desktop = await browser.newPage({ viewport: { width: 844, height: 700 } });
   await open(desktop, 'http://127.0.0.1:4198/?building=detached-house&lang=de&theme=light');
   await desktop.locator('.dock').getByRole('button', { name: 'Zeigen' }).click();
   expect((await desktop.locator('.show-row').first().boundingBox())!.height).toBeLessThan(44);
   await desktop.close();
-  await context.close();
+  // The choices stay inside, where a low window puts the card at the side.
+  const low = await browser.newPage({ viewport: { width: 1280, height: 480 } });
+  for (const lang of ['en', 'de']) {
+    await open(low, `http://127.0.0.1:4198/?building=detached-house&lang=${lang}&theme=light`);
+    await low.locator('.dock').getByRole('button', { name: lang === 'en' ? 'Show' : 'Zeigen' }).click();
+    const over = await low.locator('.pop:visible .segmented:visible').evaluateAll((all) => {
+      const pop = all[0].closest('.pop') as HTMLElement;
+      const row = all[0].parentElement!.getBoundingClientRect().right;
+      return [pop.scrollWidth - pop.clientWidth, ...all.map((x) => Math.max(0, Math.round(x.getBoundingClientRect().right - row)))];
+    });
+    expect(over.filter(Boolean), lang).toEqual([]);
+    await low.goto('about:blank');
+  }
+  await low.close();
 });
 
 test('Show fits into 320 px, also in German', async ({ page }) => {

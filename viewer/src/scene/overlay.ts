@@ -1,5 +1,6 @@
 import { foundShape, labelled } from './found.ts';
 import { BufferGeometry, Float32BufferAttribute, Group, LineBasicMaterial, LineDashedMaterial, LineSegments, QuadraticBezierCurve3, Vector3 } from 'three';
+import { drawnHeight, type OverRoof } from './parts.ts';
 import type { P2, P3, Room } from '../contract.ts';
 import { AROUND, terrainAt } from '../ground.ts';
 import type { Lang } from '../i18n.ts';
@@ -26,7 +27,7 @@ export class Overlay {
   readonly root = document.createElement('div');
   readonly measurements: [Vector3, Vector3][] = [];
   /** Ends of measurements that lie on a solar panel: how high it stands is only drawn. */
-  readonly onPanel = new WeakSet<Vector3>();
+  readonly onPanel = new WeakMap<Vector3, OverRoof>();
   pending: Vector3 | null = null;
   cursor: Vector3 | null = null;
   /** Place in the garden that was asked about, mm. */
@@ -244,7 +245,7 @@ export class Overlay {
     const height = Math.abs(d.z) * 1000;
     const detail = [
       ...(flat > 5 && height > 5 ? [t.horizontal + ' ' + format.length(flat), t.vertical + ' ' + format.length(height)] : []),
-      ...(this.onPanel.has(a) !== this.onPanel.has(b) ? [t.solar.drawnOnly] : []), // from panel to panel it does not matter
+      ...(drawnHeight(this.onPanel.get(a), this.onPanel.get(b)) ? [t.solar.drawnOnly] : []),
     ].join(' · ');
     const mid = a.clone().add(b).multiplyScalar(0.5);
     this.push('measure', [() => mid], format.length(d.length() * 1000), detail, 1e7);

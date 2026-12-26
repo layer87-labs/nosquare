@@ -915,7 +915,7 @@ export class Engine {
     const clearOf = (part: Part) => (t: number) => seenAt(t, part.outside ? outdoors : cut);
 
     for (const part of this.batch.parts) {
-      if (!part.style.visible || !part.vCount || !accept(part)) continue;
+      if (!part.style.visible || !part.vCount || part.below || !accept(part)) continue;
       const slot = near[part.style.seeThrough ? 1 : 0];
       const lift = part.levels[0] * this.explode.value;
       const top = part.levels[part.levels.length - 1] * this.explode.value;
