@@ -7,12 +7,14 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/layer87-labs/nosquare/arrange"
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/furniture"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/i18n"
 	"github.com/layer87-labs/nosquare/internal/plane"
+	"github.com/layer87-labs/nosquare/object"
 	"github.com/layer87-labs/nosquare/property"
 	"github.com/layer87-labs/nosquare/storage"
 	"github.com/layer87-labs/nosquare/survey"
@@ -96,15 +98,17 @@ type PartDevice struct {
 // PartTemplate says between which limits its measures lie.
 type PartTemplate struct {
 	Name   string      `json:"name"`
-	Type   string      `json:"type"` // in words
+	Type   string      `json:"type"`          // in words
+	Own    bool        `json:"own,omitempty"` // the building has a template of its own with this name, which the form does not know
 	Params []PartParam `json:"params"`
 }
 
 // PartParam is one measure.
 type PartParam struct {
-	Name string  `json:"name"`
-	Min  float64 `json:"min"`
-	Max  float64 `json:"max"`
+	Name  string  `json:"name"`
+	Min   float64 `json:"min"`
+	Max   float64 `json:"max"`
+	Whole bool    `json:"whole,omitempty"` // a number of things
 }
 
 func (j *job) partNames(now *state) (typeName func(kind, category string) string, said func(building.Named) string, room func(string) string) {
@@ -191,10 +195,10 @@ func (j *job) parts(ctx context.Context, now *state) (*Result, error) {
 		return cmp.Or(t.Names[i18n.Language(j.Input.Tool.Language)], t.Name)
 	}
 	for _, name := range PartTemplates {
-		t := now.b.Template(name)
-		x := PartTemplate{Name: name, Type: templateName(name)}
+		t := object.Library()[name]
+		x := PartTemplate{Name: name, Type: cmp.Or(t.Object.Names[i18n.Language(j.Input.Tool.Language)], t.Object.Name), Own: !isPart(now.b, name)}
 		for _, p := range t.Params {
-			x.Params = append(x.Params, PartParam{p.Name, *p.Min, *p.Max})
+			x.Params = append(x.Params, PartParam{p.Name, *p.Min, *p.Max, p.Whole})
 		}
 		a.Templates = append(a.Templates, x)
 	}
@@ -202,9 +206,9 @@ func (j *job) parts(ctx context.Context, now *state) (*Result, error) {
 		if e.Object == "" || e.State == building.Removed {
 			continue
 		}
-		if !slices.Contains(PartTemplates, e.Object) {
+		if !isPart(now.b, e.Object) {
 			if e.Placement != nil && e.Placement.Host.Room != "" {
-				a.Others = append(a.Others, PartOther{ID: e.ID, Name: cmp.Or(said(e.Named), templateName(e.Object)), Room: room(e.Placement.Host.Room), Fixed: isFixed(now.b, e)})
+				a.Others = append(a.Others, PartOther{ID: e.ID, Name: cmp.Or(said(e.Named), templateName(e.Object)), Room: room(e.Placement.Host.Room), Fixed: arrange.BuiltIn(now.b, e)})
 			}
 			continue
 		}
@@ -291,12 +295,9 @@ type PartArgs struct {
 	Source   string             `json:"source,omitempty"`
 }
 
-func isFixed(b *building.Building, e *building.Element) bool {
-	if e.Fixed != nil {
-		return *e.Fixed
-	}
-	t, _ := b.Registry.Type(e.Type)
-	return t.Group != "furniture"
+// isPart reports whether the form knows a template: one of the library that the building has not replaced by its own.
+func isPart(b *building.Building, name string) bool {
+	return slices.Contains(PartTemplates, name) && !slices.Contains(b.Templates(), name)
 }
 
 func (j *job) part(ctx context.Context, now *state) (*Result, error) {
@@ -314,7 +315,7 @@ func (j *job) part(ctx context.Context, now *state) (*Result, error) {
 		return j.partValues(ctx, now, args)
 	}
 	if e != nil && e.Object != "" && args.Fixed != nil {
-		if isFixed(now.b, e) == *args.Fixed {
+		if arrange.BuiltIn(now.b, e) == *args.Fixed {
 			return nil, fault.New(fault.Usage, "", "nothing has changed")
 		}
 		store := storage.NewMemory(now.files)
@@ -323,7 +324,10 @@ func (j *job) part(ctx context.Context, now *state) (*Result, error) {
 		}
 		return j.partDone(ctx, now, store)
 	}
-	if e != nil && !slices.Contains(PartTemplates, e.Object) || e == nil && !slices.Contains(PartTemplates, args.Template) {
+	if e == nil && slices.Contains(PartTemplates, args.Template) && !isPart(now.b, args.Template) {
+		return nil, fault.New(fault.Usage, "template", "the building has a template of its own with the name %s, so the one of the program cannot be used here", args.Template)
+	}
+	if e != nil && !isPart(now.b, e.Object) || e == nil && !isPart(now.b, args.Template) {
 		return nil, fault.New(fault.Ref, cmp.Or(args.ID, args.Template), "there is no object with this id")
 	}
 	store := storage.NewMemory(now.files)

@@ -74,3 +74,41 @@ func TestAnObjectThatIsBuiltIn(t *testing.T) {
 		}
 	}
 }
+
+// A building can have a template of its own with the name of one of the library, from before the library had it: with
+// defaults only, and without a parameter the library knows. The page keeps working and does not offer that one.
+func TestOwnTemplateWithTheNameOfAPart(t *testing.T) {
+	p, usualFiles := pool(usual()), example(t, "detached-house")
+	for _, name := range PartTemplates {
+		files := maps.Clone(usualFiles)
+		files["model/objects/"+name+".yaml"] = []byte(`object: {name: "My own", type: "core:object"}
+params: [{name: "width", default: 600}, {name: "depth", default: 300}, {name: "height", default: 1500}]
+parts: [{shape: "box", size: ["width", "depth", "height"]}]
+`)
+		files["model/elements/own.yaml"] = []byte(`elements:
+  - {id: "e-own-1", type: "core:object", object: "` + name + `", placement: {host: {room: "r-kitchen", edge: ["p-kitchen-1", "p-kitchen-2"]}, anchor: "p-kitchen-2", align: "side"}}
+`)
+		_, a := partOf(t, p, files, "")
+		for _, x := range a.Templates {
+			if x.Own != (x.Name == name) || len(x.Params) == 0 {
+				t.Errorf("%s: %+v", name, x)
+			}
+		}
+		if len(a.Placed) != 0 || !slices.ContainsFunc(a.Others, func(x PartOther) bool { return x.ID == "e-own-1" && x.Name == "My own" && !x.Fixed }) {
+			t.Errorf("%s: %v %v", name, a.Placed, a.Others)
+		}
+		for args, want := range map[string]string{
+			`{"template":"` + name + `","room":"r-kitchen","wall":"1-2","distance":0}`: "a template of its own",
+			`{"id":"e-own-1","sizes":{"width":700}}`:                                   "there is no object",
+		} {
+			in := Input{Files: files, Tool: &Tool{Name: ToolPart, Language: "en", Confirmed: true, Args: []byte(args), By: "Ada", Time: "2026-12-23T10:00:00+00:00"}}
+			if _, err := p.Derive(t.Context(), "ada", in); err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("%s: %v", args, err)
+			}
+		}
+		_, r := asked(t, p, files, Tool{Name: ToolPart, Language: "en", Confirmed: true, Args: []byte(`{"id":"e-own-1","fixed":true}`)})
+		if !strings.Contains(string(r.Files["model/elements/own.yaml"]), "fixed: true") {
+			t.Errorf("%s: %s", name, r.Files["model/elements/own.yaml"])
+		}
+	}
+}

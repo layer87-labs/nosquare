@@ -24,12 +24,14 @@ func TestPartsPage(t *testing.T) {
 			t.Fatalf("%v: %d %s", values, a.Status, words(a.Body))
 		}
 	}
-	refused := func(values ...string) {
+	refused := func(values ...string) string {
 		t.Helper()
 		head := headField.FindStringSubmatch(ada.get(base + "?add=steps").Body)[1]
-		if a := ada.post(base, append([]string{"head", head}, values...)...); a.Status < 400 || a.Status >= 500 {
+		a := ada.post(base, append([]string{"head", head}, values...)...)
+		if a.Status < 400 || a.Status >= 500 {
 			t.Errorf("%v: %d", values, a.Status)
 		}
+		return words(a.Body)
 	}
 	if !strings.Contains(ada.get(home).Body, `href="`+base+`"`) {
 		t.Error("nothing leads to the page")
@@ -71,12 +73,26 @@ func TestPartsPage(t *testing.T) {
 	refused("template", "terrace-roof", "wall", "r-living 1-2", "distance", "200")
 
 	// glass
-	if text := at("op-study-door"); !strings.Contains(text, "Nobody has said") {
-		t.Errorf("door: %s", text)
+	folds := func(address string) (open, closed string) {
+		for _, m := range regexp.MustCompile(`(?s)<details class="choice"( open)?><summary>Without an entry.*?</details>`).FindAllStringSubmatch(ada.get(address).Body, -1) {
+			if m[1] != "" {
+				open += m[0]
+			} else {
+				closed += m[0]
+			}
+		}
+		return open, closed
+	}
+	open, closed := folds(base)
+	if open != "" || !strings.Contains(closed, `id="op-study-door"`) || !strings.Contains(closed, `id="n-basin-shower"`) || strings.Count(closed, "Nobody has said") != 1 {
+		t.Errorf("doors and washbasins of which nobody has said anything are not folded: open %s, closed %s", words(open), words(closed))
 	}
 	send("id", "op-study-door", "core.door_glass", "part")
 	if text := at("op-study-door"); !strings.Contains(text, "the size of the pane is missing") {
 		t.Errorf("door with a pane of unknown size: %s", text)
+	}
+	if open, closed = folds(base + "?saved=op-study-door"); strings.Contains(open+closed, `id="op-study-door"`) || strings.Contains(open, "<li") {
+		t.Error("a door of which something is known is in the list itself")
 	}
 	send("id", "op-study-door", "core.door_glass", "part", "size_glass_width", "400", "size_glass_height", "1200", "size_glass_sill", "600", "source", "plan")
 	if text := at("op-study-door"); strings.Contains(text, "missing") || strings.Contains(text, "fit") {
@@ -93,8 +109,8 @@ func TestPartsPage(t *testing.T) {
 		t.Errorf("washbasin: %s", text)
 	}
 	send("id", "n-basin-shower", "plumb.bowls", "", "plumb.taps", "")
-	if text := at("n-basin-shower"); !strings.Contains(text, "Nothing entered") {
-		t.Errorf("washbasin after taking it back: %s", text)
+	if open, _ = folds(base + "?saved=n-basin-shower"); !strings.Contains(open, `id="n-basin-shower"`) || strings.Contains(open, `id="op-`) {
+		t.Errorf("washbasin after taking it back: %s", words(open))
 	}
 
 	// a shelf that is built in
@@ -117,6 +133,29 @@ func TestPartsPage(t *testing.T) {
 	refused("id", "op-study-door", "size_glass_width", "-5")
 	refused("id", "n-basin-shower", "plumb.bowls", "9")
 	refused("id", "op-study-door")
+
+	// what is possible stands at the field, and a refusal says it once more
+	if form := words(ada.get(base + "?add=steps").Body); !strings.Contains(form, "2 to 20") || !strings.Contains(form, "300 to 6000 mm") {
+		t.Errorf("the form does not say what can be entered: %s", form)
+	}
+	for value, want := range map[string]string{"0": "only 2 to 20", "1": "only 2 to 20", "500": "only 2 to 20", "2.5": "no whole number"} {
+		if text := refused("template", "steps", "wall", "r-kitchen 1-2", "distance", "0", "size_risers", value); !strings.Contains(text, "number of steps: "+value) || !strings.Contains(text, want) {
+			t.Errorf("%s steps: %s", value, text)
+		}
+	}
+	if text := refused("template", "steps", "wall", "r-kitchen 1-2", "distance", "0", "size_width", "100"); !strings.Contains(text, "only 300 to 6000 mm") {
+		t.Errorf("width in centimetres: %s", text)
+	}
+	if text := refused("id", "n-basin-shower", "plumb.bowls", "1.5"); !strings.Contains(text, "no whole number") {
+		t.Errorf("one bowl and a half: %s", text)
+	}
+	for _, size := range [][2]string{{"size_depth", "700"}, {"size_landing", "1600"}} {
+		head := headField.FindStringSubmatch(ada.get(base + "?add=steps").Body)[1]
+		a := ada.post(base, "head", head, "template", "steps", "wall", "r-kitchen 1-2", "distance", "0", size[0], size[1])
+		if a.Status != http.StatusSeeOther || strings.Contains(a.Header.Get("Location"), "#") {
+			t.Errorf("%v: %d %s %s", size, a.Status, a.Header.Get("Location"), words(a.Body))
+		}
+	}
 }
 
 func TestPartsForAnAIClient(t *testing.T) {

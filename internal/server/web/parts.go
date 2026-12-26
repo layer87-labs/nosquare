@@ -19,7 +19,8 @@ import (
 type partsData struct {
 	survey.PartsAnswer
 	Building store.Building
-	Saved    bool
+	Saved    string   // the id of what was changed, or 1
+	Own      []string // names in words of what the building has a template of its own for
 	Objects  []partRow
 	Doors    []partRow
 	Devices  []partRow
@@ -28,7 +29,29 @@ type partsData struct {
 }
 
 // partRow is one thing in the list.
-type partRow struct{ ID, Title, Text, Open string }
+type partRow struct {
+	ID, Title, Text, Open string
+	Blank                 bool // nobody has said anything about it
+}
+
+// said and blank part a list, so that it does not repeat for every door that nothing is known.
+func said(rows []partRow) []partRow {
+	return slices.DeleteFunc(slices.Clone(rows), func(x partRow) bool { return x.Blank })
+}
+
+func blank(rows []partRow) []partRow {
+	return slices.DeleteFunc(slices.Clone(rows), func(x partRow) bool { return !x.Blank })
+}
+
+// Opens reports whether a folded list has to be open, because what was just changed is in it.
+func (d partsData) Opens(rows []partRow) bool {
+	return slices.ContainsFunc(rows, func(x partRow) bool { return x.ID == d.Saved })
+}
+
+func (d partsData) DoorsSaid() []partRow    { return said(d.Doors) }
+func (d partsData) DoorsBlank() []partRow   { return blank(d.Doors) }
+func (d partsData) DevicesSaid() []partRow  { return said(d.Devices) }
+func (d partsData) DevicesBlank() []partRow { return blank(d.Devices) }
 
 type partField struct{ Name, Label, Hint, Value, Before string }
 
@@ -99,7 +122,7 @@ func (s *Server) partsPage(w http.ResponseWriter, r *http.Request, c *call) erro
 	if err != nil {
 		return err
 	}
-	d := partsData{Building: b, Saved: r.URL.Query().Has("saved")}
+	d := partsData{Building: b, Saved: line(r.URL.Query().Get("saved"), 200)}
 	if err := json.Unmarshal(result.Answer, &d.PartsAnswer); err != nil {
 		return err
 	}
@@ -122,6 +145,11 @@ func (d *partsData) choice(key, value string) string {
 
 func (d *partsData) rows(language string) {
 	t := func(key string) string { return i18n.T(language, key) }
+	for _, x := range d.Templates {
+		if x.Own {
+			d.Own = append(d.Own, x.Type)
+		}
+	}
 	for _, x := range d.Placed {
 		row := partRow{ID: x.ID, Title: x.Name}
 		if x.Room != "" {
@@ -143,9 +171,11 @@ func (d *partsData) rows(language string) {
 		d.Objects = append(d.Objects, row)
 	}
 	for _, x := range d.PartsAnswer.Doors {
-		row := partRow{ID: x.ID, Title: doorTitle(x, language), Text: t("parts.glass_unknown")}
+		row := partRow{ID: x.ID, Title: doorTitle(x, language), Blank: x.Glass == "" && len(x.Sizes) == 0}
 		if x.Glass != "" {
 			row.Text = t("parts.glass") + ": " + d.choice(geometry.DoorGlassKey, x.Glass)
+		} else if !row.Blank {
+			row.Text = t("parts.glass_unknown")
 		}
 		if x.Glass == "part" || x.Glass == "full" {
 			switch {
@@ -172,9 +202,7 @@ func (d *partsData) rows(language string) {
 				known = append(known, t(partLabels[key])+": "+d.choice(key, v))
 			}
 		}
-		if row.Text = strings.Join(known, " · "); row.Text == "" {
-			row.Text = t("parts.nothing_said")
-		}
+		row.Text, row.Blank = strings.Join(known, " · "), len(known) == 0
 		d.Devices = append(d.Devices, row)
 	}
 	for _, x := range d.PartsAnswer.Others {
@@ -226,6 +254,15 @@ func (d *partsData) value(param string, v survey.PartValue, language string) str
 	return text
 }
 
+// limits says what can be entered.
+func limits(p survey.PartParam, language string) string {
+	unit := " mm"
+	if p.Whole {
+		unit = ""
+	}
+	return i18n.T(language, "parts.limits", "min", millimetres(p.Min, language), "max", millimetres(p.Max, language)+unit)
+}
+
 func isNumber(param string) bool { return param == "risers" || param == "posts" || param == "rafters" }
 
 func (d *partsData) form(add, edit, language string) *partForm {
@@ -235,7 +272,7 @@ func (d *partsData) form(add, edit, language string) *partForm {
 		template, sizes, f.CanRemove = d.Placed[i].Template, d.Placed[i].Sizes, true
 		f.Title = d.Objects[i].Title
 	}
-	if x := d.template(template); x.Name != "" {
+	if x := d.template(template); x.Name != "" && !x.Own {
 		if f.New {
 			f.Title = x.Type
 		}
@@ -250,7 +287,7 @@ func (d *partsData) form(add, edit, language string) *partForm {
 				f.Gutter = &partSelect{Known: now != "", Key: partGutter, Label: partLabel(language, template, p.Name), Choices: choices(now, partChoice{Value: "1", Name: t("parts.yes")}, partChoice{Value: "0", Name: t("parts.no")})}
 				continue
 			}
-			field := partField{Name: p.Name, Label: partLabel(language, template, p.Name)}
+			field := partField{Name: p.Name, Label: partLabel(language, template, p.Name), Hint: limits(p, language)}
 			if v.Source != "" {
 				field.Before = t("parts.before", "value", d.value(p.Name, v, language))
 			}
@@ -368,7 +405,11 @@ func (s *Server) writePart(w http.ResponseWriter, r *http.Request, c *call) erro
 	if err := s.storeWritten(r, c, b, i18n.T(c.language, message), survey.Tool{Name: survey.ToolPart, Args: data, Confirmed: true, Via: "browser"}, false); err != nil {
 		return err
 	}
-	return redirect(w, r, "/buildings/"+b.ID+"/parts?saved=1#"+url.PathEscape(form.Get("id")))
+	to := "/buildings/" + b.ID + "/parts?saved="
+	if id := form.Get("id"); id != "" && !args.Remove {
+		return redirect(w, r, to+url.QueryEscape(id)+"#"+url.PathEscape(id))
+	}
+	return redirect(w, r, to+"1")
 }
 
 func partFormOf(form url.Values) (*survey.PartArgs, error) {
