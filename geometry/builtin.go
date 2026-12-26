@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/registry"
 )
 
 // Furniture is the group of what can be carried away. Everything else is part of the house.
@@ -13,9 +14,6 @@ const furnitureGroup = "furniture"
 
 // FixedGroup is the group of what is built into a room without dividing it, such as a partition.
 const FixedGroup = "fixed"
-
-// builtInGroups are those of objects from a template that say which of their measures nobody entered.
-var builtInGroups = []string{"stair", FixedGroup, "outdoor"}
 
 // Steps are a few steps within a storey, with a landing as the last one.
 type Steps struct {
@@ -28,22 +26,32 @@ type Steps struct {
 	ClearHeight *float64 `json:"clear_height,omitempty"`
 }
 
-// Movable reports whether an element is furniture and no part of the house: drawings show it only when asked to.
-func (g *Geometry) Movable(e *Element) bool { return g.Group(e) == furnitureGroup }
+// BuiltIn reports whether an object made from a template is part of the house, so that every drawing shows it. What
+// somebody said about it counts more than its type.
+func (g *Geometry) BuiltIn(e *Element) bool {
+	return e.Object != "" && builtIn(e.Type, g.Types[e.Type].Group, e.Fixed)
+}
+
+func builtIn(kind, group string, fixed *bool) bool {
+	if fixed != nil {
+		return *fixed
+	}
+	return registry.BuiltIn(kind, group)
+}
 
 // Group is what an element is switched and drawn with: that of its type, unless somebody said that it is built in or
-// that it can be carried away.
-func (g *Geometry) Group(e *Element) string { return groupOf(g.Types[e.Type].Group, e.Fixed) }
-
-func groupOf(group string, fixed *bool) string {
+// that it can be carried away. As groupOf in viewer/src/model.ts.
+func (g *Geometry) Group(e *Element) string {
+	group := g.Types[e.Type].Group
 	switch {
-	case fixed == nil:
-	case *fixed && group == furnitureGroup:
-		return FixedGroup
-	case !*fixed && slices.Contains(builtInGroups, group):
+	case e.Object == "" || e.Fixed == nil:
+		return group
+	case !*e.Fixed:
 		return furnitureGroup
+	case registry.BuiltIn(e.Type, group):
+		return group
 	}
-	return group
+	return FixedGroup
 }
 
 // Overhead reports whether a type stands on posts above everything else, so that what lies below it stays to be seen.
@@ -58,8 +66,7 @@ func (e *Element) Guessed(measures ...string) bool {
 // and describes it when it is steps.
 func (w *work) builtIn(e *building.Element, key string) (assumed []string, steps *Steps) {
 	t, ok := w.b.Registry.Type(e.Type)
-	group := groupOf(t.Group, e.Fixed)
-	if !ok || key == "" || !slices.Contains(builtInGroups, group) {
+	if !ok || key == "" || !builtIn(e.Type, t.Group, e.Fixed) {
 		return nil, nil
 	}
 	for _, p := range w.b.Template(e.Object).Params {
@@ -67,7 +74,7 @@ func (w *work) builtIn(e *building.Element, key string) (assumed []string, steps
 			assumed = append(assumed, p.Name)
 		}
 	}
-	if group == "stair" {
+	if t.Group == "stair" {
 		steps = w.out.Objects[key].steps()
 	}
 	return assumed, steps

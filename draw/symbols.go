@@ -116,10 +116,12 @@ func (c *Canvas) footprint(n *geometry.Node, style Style) ring {
 	return outline
 }
 
-// countOf is a recorded number of bowls or taps, 0 when nobody counted them.
+// countOf is a recorded number of bowls or taps, 0 when nobody counted them or it is no such number.
 func countOf(n *geometry.Node, key string) int {
-	v, _ := n.Props[key].(float64)
-	return int(math.Round(min(max(v, 0), 4)))
+	if v, _ := n.Props[key].(float64); v == math.Trunc(v) && v >= 1 && v <= 4 {
+		return int(v)
+	}
+	return 0
 }
 
 // device draws a symbol of a fixed size on paper; at is the point on the wall. It returns how far the symbol reaches

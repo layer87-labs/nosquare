@@ -8,12 +8,12 @@ import (
 	"github.com/layer87-labs/nosquare/internal/plane"
 )
 
-// builtIn gives objects from a template that are no furniture their bodies, so that every drawing shows them like the
+// builtIn gives objects from a template that are part of the house their bodies, so that every drawing shows them like the
 // rest of the house.
 func builtIn(g *geometry.Geometry, elements []*geometry.Element) []*geometry.Element {
 	result := slices.Clone(elements)
 	for i, e := range result {
-		if e.Object != "" && len(e.Solids) == 0 && !g.Movable(e) {
+		if len(e.Solids) == 0 && g.BuiltIn(e) {
 			whole := *e
 			whole.Solids = g.ObjectSolids(e)
 			result[i] = &whole

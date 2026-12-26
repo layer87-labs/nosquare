@@ -44,7 +44,7 @@ func TestStepsSayWhatNobodyEntered(t *testing.T) {
 func TestFurnitureIsWrittenAsBefore(t *testing.T) {
 	g := furnish(t, `  - {id: "e-a", type: "core:table", object: "table", placement: `+kitchenWall+`}}
 `, measured("e-a", nil)...)
-	if e := element(t, g, "e-a"); e.Assumed != nil || e.Steps != nil || g.Version == "1.10" || !g.Movable(e) {
+	if e := element(t, g, "e-a"); e.Assumed != nil || e.Steps != nil || g.Version == "1.10" || g.BuiltIn(e) {
 		t.Errorf("%v %v in version %s", e.Assumed, e.Steps, g.Version)
 	}
 }
@@ -68,7 +68,7 @@ func TestPartitionIsNoFurnitureAndLeavesTheRoomAlone(t *testing.T) {
 		g := furnish(t, `  - {id: "e-a", type: "`+kind+`", object: "`+template+`", placement: `+kitchenWall+`}}
 `, measured("e-a", map[string]float64{"depth": 1400})...)
 		e := element(t, g, "e-a")
-		if g.Movable(e) || e.Steps != nil || e.Size[1] != 1400 || !slices.Equal(e.Assumed, []string{"width", "height"}) || g.Version != "1.10" {
+		if !g.BuiltIn(e) || e.Steps != nil || e.Size[1] != 1400 || !slices.Equal(e.Assumed, []string{"width", "height"}) || g.Version != "1.10" {
 			t.Errorf("%s: %+v in version %s", kind, e, g.Version)
 		}
 		if len(g.Rooms) != len(plain.Geometry.Rooms) || len(g.Walls) != len(plain.Geometry.Walls) {
@@ -98,11 +98,35 @@ func TestFixedSaysWhetherAnObjectIsPartOfTheHouse(t *testing.T) {
 		g := furnish(t, `  - {id: "e-a", type: "`+c.kind+`", object: "`+c.template+`"`+c.fixed+`, placement: `+kitchenWall+`}}
 `, measured("e-a", nil)...)
 		e := element(t, g, "e-a")
-		if g.Movable(e) != c.movable || g.Group(e) != c.group || c.movable == (e.Assumed != nil) || (c.fixed != "") != (e.Fixed != nil) {
+		if g.BuiltIn(e) == c.movable || g.Group(e) != c.group || c.movable == (e.Assumed != nil) || (c.fixed != "") != (e.Fixed != nil) {
 			t.Errorf("%s%s: group %s, assumed %v, fixed %v", c.kind, c.fixed, g.Group(e), e.Assumed, e.Fixed)
 		}
 		if (g.Version == "1.10") != (c.fixed != "") {
 			t.Errorf("%s%s: version %s", c.kind, c.fixed, g.Version)
+		}
+	}
+}
+
+// Two people counted differently: that is no half step. Who wrote 2.5 gets no steps, and the check says why.
+func TestCountedStepsStayWhole(t *testing.T) {
+	for _, c := range []struct {
+		counts []float64
+		steps  int
+	}{{[]float64{3, 4}, 4}, {[]float64{2.5}, 0}, {[]float64{2.5, 3.5}, 0}} {
+		var rows []houses.Row
+		for _, n := range c.counts {
+			rows = append(rows, houses.Row{"kind": "dimension", "target": "e-a", "param": "risers", "value": n, "sigma": 1})
+		}
+		g := furnish(t, `  - {id: "e-a", type: "core:step", object: "steps", placement: `+kitchenWall+`}
+`, append(rows, houses.Row{"kind": "position", "target": "e-a", "along": 1000, "height": 0, "depth": 0})...)
+		got := 0
+		for _, e := range g.Elements {
+			if e.ID == "e-a" && e.Steps != nil {
+				got = e.Steps.Risers
+			}
+		}
+		if got != c.steps {
+			t.Errorf("%v: %d steps, expected %d", c.counts, got, c.steps)
 		}
 	}
 }

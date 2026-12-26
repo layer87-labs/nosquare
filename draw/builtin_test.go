@@ -1,6 +1,8 @@
 package draw
 
 import (
+	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"testing"
@@ -8,6 +10,7 @@ import (
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/internal/plane"
+	"github.com/layer87-labs/nosquare/object"
 )
 
 // furnished is the detached house with something from a template at a wall of the kitchen, 1 m away from its corner.
@@ -263,6 +266,48 @@ func TestABuiltInBoxIsInEveryPlan(t *testing.T) {
 		drawn := slices.ContainsFunc(sheets(t, modelOf(t, r.Geometry, "en", 0), Request{Types: []string{"plan"}, Storey: "s-ground"})[0].Drawing.Items, func(x Item) bool { return x.Look().ID == "e-new" })
 		if drawn != want {
 			t.Errorf("%q: drawn %v", fixed, drawn)
+		}
+	}
+}
+
+// Only what is part of the house is in a plan without furniture. A car or a bench is not, although it is no furniture
+// by its type, and no plan of an older building changes.
+func TestWhichTemplatesArePartOfTheHouse(t *testing.T) {
+	always := []string{"partition", "shower-screen", "steps", "terrace-roof"}
+	plan := func(fixed string, names []string) *Canvas {
+		h := houses.Example(t, "detached-house")
+		if len(names) > 0 {
+			text := "elements:\n"
+			for _, name := range names {
+				text += fmt.Sprintf(`  - {id: "e-new-%s", type: "%s", object: "%s"%s, placement: {host: {room: "r-kitchen", edge: ["p-kitchen-1", "p-kitchen-2"]}, anchor: "p-kitchen-2", align: "side"}}
+`, name, object.Library()[name].Object.Type, name, fixed)
+				h.Add(houses.Row{"kind": "position", "target": "e-new-" + name, "along": 1000, "height": 0, "depth": 0})
+			}
+			h.Edit("model/elements/furniture.yaml", "elements:\n", text)
+		}
+		_, r := h.Derive()
+		return sheets(t, modelOf(t, r.Geometry, "en", 0), Request{Types: []string{"plan"}, Storey: "s-ground"})[0].Drawing
+	}
+	all := slices.Sorted(maps.Keys(object.Library()))
+	others := slices.DeleteFunc(slices.Clone(all), func(name string) bool { return slices.Contains(always, name) })
+	drawn := func(d *Canvas) (names []string) {
+		for _, name := range all {
+			if layers, _ := drawnParts(d, "e-new-"+name); len(layers) > 0 {
+				names = append(names, name)
+			}
+		}
+		return names
+	}
+	if got := drawn(plan("", all)); !slices.Equal(got, always) {
+		t.Errorf("without furniture the plan has %v", got)
+	}
+	if got := drawn(plan(", fixed: true", all)); !slices.Equal(got, all) {
+		t.Errorf("of what is said to be built in the plan has %v", got)
+	}
+	empty := len(plan("", nil).Items)
+	for fixed, names := range map[string][]string{"": others, ", fixed: false": all} {
+		if d := plan(fixed, names); len(drawn(d)) > 0 || len(d.Items) != empty {
+			t.Errorf("fixed %q: the plan has %v and %d parts instead of %d", fixed, drawn(d), len(d.Items), empty)
 		}
 	}
 }

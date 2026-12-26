@@ -72,6 +72,13 @@ export function inRing(ring: ArrayLike<number>[], x: number, y: number): boolean
   return hit;
 }
 
+interface Grouped {
+  object?: string;
+  fixed?: boolean;
+}
+
+const builtInType = (type: string, group: string): boolean => group === 'stair' || group === 'fixed' || type === 'core:terrace_roof';
+
 export class Model {
   readonly entities = new Map<string, Entity>();
   readonly order = new Map<string, number>();
@@ -171,15 +178,20 @@ export class Model {
 
   /** Group an element is switched with; up to version 1.1 there is only one. */
   groupOf(e: Entity): string {
-    return this.groupOfData(e.type, 'fixed' in e.data ? e.data.fixed : undefined);
+    return this.groupOfData(e.data as Grouped, e.type);
   }
 
-  /** What somebody said, built in or to be carried away, counts more than the type. As groupOf in geometry/builtin.go. */
-  private groupOfData(type: string, fixed?: boolean): string {
+  /** What somebody said, built in or to be carried away, counts more than the type. As Group in geometry/builtin.go. */
+  private groupOfData(d: Grouped, type: string): string {
     const group = this.geo.types[type]?.group ?? 'other';
-    if (fixed === true && group === 'furniture') return 'fixed';
-    if (fixed === false && ['stair', 'fixed', 'outdoor'].includes(group)) return 'furniture';
-    return group;
+    if (!d.object || d.fixed === undefined) return group;
+    if (!d.fixed) return 'furniture';
+    return builtInType(type, group) ? group : 'fixed';
+  }
+
+  /** An object made from a template that is part of the house. As BuiltIn in geometry/builtin.go. */
+  isBuiltIn(e: BuildingElement): boolean {
+    return !!e.object && (e.fixed ?? builtInType(e.type, this.geo.types[e.type]?.group ?? ''));
   }
 
   /** Furniture need not be measured: the size somebody told is enough, so it never looks unfinished, also not when it is planned. */
@@ -189,7 +201,7 @@ export class Model {
 
   /** Groups of the elements in this building, structure first. */
   get groups(): string[] {
-    const found = new Set(this.geo.elements.map((x) => this.groupOfData(x.type, x.fixed)));
+    const found = new Set(this.geo.elements.map((x) => this.groupOfData(x, x.type)));
     return [...found].filter((g) => g !== 'void').sort((a, b) => Number(b === 'structure') - Number(a === 'structure') || a.localeCompare(b));
   }
 
