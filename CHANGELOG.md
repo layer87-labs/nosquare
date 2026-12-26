@@ -16,7 +16,6 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 - 3D view: the button "Roof" says whether the roof is seen, and always does something. It brings back a roof that was hidden under Layers or on its card, and leaves a storey, a room or the view from the top for it. Before, it stayed lit and changed nothing. (#230)
 - "With plan" makes the walls see-through only when a planned line or device lies behind them, no longer for solar panels alone. Going back to "Today", as "Existing" is now called, closes them again. (#230)
-
 - 3D view: a storey shown alone has closed walls. Where a wall goes on into the next storey it had no top, and you looked between its two faces into the room. (#220)
 - A storey shown alone, or a house whose roof is switched off or hidden, no longer leaves gutter ends, outlets and the upper bends of downpipes hanging in the air. What runs down the wall stays, and with the rain water switched on you see all of it. (#220)
 - Rafters and posts of the storey above no longer stand on top of the storey shown alone. A column that stands in its rooms stays, and so does a beam that hangs below their ceiling. (#220)
