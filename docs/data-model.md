@@ -393,7 +393,7 @@ segments:
 
 - The host is a roof and one edge of a plane, given by its two neighbouring points. The `position` counts `along` from the anchor, `height` from the edge (`from: "eaves"`, the default; below it is negative) or from the terrain (`from: "ground"`), and `depth` from the edge towards the house: a gutter in front of the eaves has a negative one. Where the plot is measured, the foot of a downpipe may stand on a point of the plot instead.
 - The height is that of the rim of the gutter. Its fall is the difference between end and outlet; nobody has to calculate it, and one nobody measured is not assumed.
-- Between outlet and foot a downpipe goes over to the wall with two bends when both are not above each other. A `route` says it more exactly.
+- Between outlet and foot a downpipe goes over to the wall with two bends when both are not above each other. It turns below the edge of the roof, so that it does not run through the overhang. A `route` says it more exactly.
 - One gutter hangs at one edge. One that goes round a corner is two gutters with a node between them.
 - `catchment` in `geometry.json` is the part of the roof plane straight above the gutter, seen from above. One square metre gives **at most** one litre per millimetre of rain; what wets the roof, evaporates or overflows is not taken off, and water from a higher roof, a dormer or a valley is not in it. At an edge that two planes share there is no `catchment`.
 - The bill of quantities has metres of gutter and downpipe, the bends of the drawn way, which are assumed when no route is recorded, and brackets where `plumb.brackets` says how many there are.

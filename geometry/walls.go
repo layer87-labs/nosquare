@@ -109,6 +109,50 @@ func (w *work) wallShape(wall *building.Wall) *wallShape {
 	return s
 }
 
+// wallLine leaves out the points of a ring that only lie on a side of it, as the edges of a window do: of a room, or of the
+// outline when there is none. The adjustment leaves them some millimetres off that side, and the walls run straight past
+// them: with them, a thin sheet would stand in front of the wall. A point where a wall ends stays, because the walls bend
+// there too.
+func (w *work) wallLine(s *building.Storey, room string, ring []string) []string {
+	ends := map[string]bool{}
+	for _, wall := range s.Walls {
+		for _, f := range wall.Faces {
+			if f.Room == room {
+				ends[f.Edge[0]], ends[f.Edge[1]] = true, true
+			}
+		}
+	}
+	line := slices.DeleteFunc(slices.Clone(ring), func(p string) bool { return !w.turns(ring, p) && !ends[p] })
+	if len(line) < 3 {
+		return ring
+	}
+	return line
+}
+
+// turns reports whether a side of a ring ends at a point: not when the points before and after it are on its line too, on
+// which there may be more of them, such as the corners of a recess, or some that were placed between others.
+func (w *work) turns(ring []string, p string) bool {
+	line := slices.Clone(w.b.Point(p).On)
+	if len(line) != 2 {
+		return true
+	}
+	for more := true; more; { // two points of three on the line: so is the third
+		more = false
+		for _, q := range ring {
+			three := append([]string{q}, w.b.Point(q).On...)
+			if len(three) != 3 {
+				continue
+			}
+			beside := slices.DeleteFunc(three, func(x string) bool { return slices.Contains(line, x) })
+			if len(beside) == 1 {
+				line, more = append(line, beside[0]), true
+			}
+		}
+	}
+	i, n := slices.Index(ring, p), len(ring)
+	return !slices.Contains(line, ring[(i+n-1)%n]) || !slices.Contains(line, ring[(i+1)%n])
+}
+
 func external(wall *building.Wall) bool { return slices.ContainsFunc(wall.Faces, outward) }
 
 type faceLean struct {
@@ -167,13 +211,14 @@ func (w *work) junctions(s *building.Storey, shapes []*wallShape) map[string][]p
 		return result
 	}
 	w.At(s.ID)
-	var rooms []plane.Ring
+	var rooms, straight []plane.Ring
 	for _, r := range s.Rooms {
 		if ring, ok := w.rings[r.ID]; ok {
-			rooms = append(rooms, ring)
+			rooms, straight = append(rooms, ring), append(straight, w.at(w.wallLine(s, r.ID, r.Boundary)))
 		}
 	}
 	solid := w.Difference(union(w, outlines), union(w, rooms))
+	between := w.Difference(union(w, outlines), union(w, straight)) // the same with the sides of the rooms as the walls run
 	type core struct {
 		shape    plane.Shape
 		id       string
@@ -187,8 +232,16 @@ func (w *work) junctions(s *building.Storey, shapes []*wallShape) map[string][]p
 		all = append(all, c.shape)
 	}
 	slices.SortFunc(cores, func(a, b core) int { return cmp.Compare(a.id, b.id) })
-	rest := w.Difference(solid, w.Offset(w.Union(all...), 0.2))
-	for _, piece := range w.WithoutHoles(rest) {
+	var pieces []plane.Shape
+	for _, piece := range w.WithoutHoles(w.Difference(solid, w.Offset(w.Union(all...), 0.2))) {
+		if kept := w.Intersection(piece, between); kept.Area() < 0.99*piece.Area() {
+			// without the thin sheet in the room, in front of a wall that runs straight past the edge of a window
+			pieces = append(pieces, w.WithoutHoles(kept)...)
+		} else {
+			pieces = append(pieces, piece)
+		}
+	}
+	for _, piece := range pieces {
 		// grow back what the offset removed, but stay outside the rooms
 		grown := w.Intersection(w.Offset(piece, 0.2), solid)
 		best, bestArea, bestOutside := "", -1.0, false
