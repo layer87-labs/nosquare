@@ -3,6 +3,8 @@ package survey
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -65,4 +67,118 @@ func TestShowTheBuilding(t *testing.T) {
 	if r, err = ask(`{"room":"r-living"}`, "en"); err != nil || !strings.Contains(string(r.Answer), "somebody came across are not in the picture") {
 		t.Errorf("found lines are not named: %v", err)
 	}
+}
+
+// What is recorded and has no place is not in the geometry at all. The picture must not look complete then.
+func TestWhatHasNoPlaceIsNamed(t *testing.T) {
+	l := usual()
+	l.Timeout = time.Minute
+	p := pool(l)
+	files := example(t, "detached-house")
+	drop := func(path string, targets ...string) {
+		t.Helper()
+		var left []string
+		n := 0
+		for line := range strings.Lines(string(files[path])) {
+			if slices.ContainsFunc(targets, func(id string) bool { return strings.Contains(strings.ReplaceAll(line, " ", ""), `"target":"`+id+`"`) }) {
+				n++
+				continue
+			}
+			left = append(left, line)
+		}
+		if n < len(targets) {
+			t.Fatalf("%d rows about %v", n, targets)
+		}
+		files[path] = []byte(strings.Join(left, ""))
+	}
+	drop("observations/2026-01-12-objects.jsonl", "e-corner-bench-1", "e-table-1", "e-chair-1", "e-kitchen-base-1")
+	drop("observations/plan.jsonl", "n-cooker")
+	lost := func(args string) string {
+		t.Helper()
+		r, err := p.Ask(t.Context(), "ada", question("v1", files, ToolShow, args, "en"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var seen struct {
+			NotDrawn []struct{ ID, Why string } `json:"not_drawn"`
+		}
+		if err := json.Unmarshal(r.Answer, &seen); err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprint(seen.NotDrawn)
+	}
+	for _, args := range []string{`{"storey":"s-ground"}`, `{"room":"r-kitchen"}`} {
+		got := lost(args)
+		for _, id := range []string{"e-corner-bench-1", "e-table-1", "e-chair-1", "e-kitchen-base-1", "n-cooker", "g-circuit-cooker-1"} {
+			if !strings.Contains(got, "{"+id) {
+				t.Errorf("%s: %s is gone without a word: %s", args, id, got)
+			}
+		}
+	}
+	for _, args := range []string{`{"storey":"s-upper"}`, `{"room":"r-living"}`, `{}`} {
+		if got := lost(args); strings.Contains(got, "e-table-1") {
+			t.Errorf("%s: what is somewhere else is named: %s", args, got)
+		}
+	}
+}
+
+// Threat: pictures of several accounts hold every worker, and who only asks how things stand waits for all of them.
+func TestPicturesLeaveAWorkerFree(t *testing.T) {
+	l := usual()
+	l.Timeout = time.Minute
+	p := pool(l)
+	files := example(t, "detached-house")
+	p.pictures <- struct{}{} // somebody's picture is being drawn
+	done := make(chan error, 2)
+	for _, account := range []string{"ada", "bob"} {
+		go func() {
+			_, err := p.Ask(t.Context(), account, question("v1", files, ToolShow, `{}`, "en"))
+			done <- err
+		}()
+	}
+	inQueue(t, p, 2)
+	if len(p.slots) != 0 {
+		t.Error("a picture that waits holds a worker")
+	}
+	for _, account := range []string{"ada", "carol"} { // the account that waits for a picture is not held up either
+		if _, err := p.Ask(t.Context(), account, question("v1", files, ToolStatus, `{}`, "en")); err != nil {
+			t.Errorf("%s: %v", account, err)
+		}
+	}
+	if len(done) != 0 {
+		t.Error("two pictures at once")
+	}
+	<-p.pictures
+	for range 2 {
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	}
+	ends(t, p)
+}
+
+// Pictures of one account share a process, but only a few, and no quick question waits behind them.
+func TestFewPicturesTogether(t *testing.T) {
+	l := usual()
+	l.Timeout = time.Minute
+	count := started(t, &l, whole)
+	p := pool(l)
+	files := example(t, "detached-house")
+	var list []Question
+	for range 5 {
+		list = append(list, question("v1", files, ToolShow, `{"room":"r-living"}`, "en"))
+	}
+	for i, x := range together(t, p, "ada", list...) {
+		if x.err != nil {
+			t.Errorf("%d: %v", i, x.err)
+		}
+	}
+	if n := count(); n != 2 {
+		t.Errorf("%d processes for 5 pictures", n)
+	}
+	together(t, p, "ada", list[0], question("v1", files, ToolStatus, `{}`, "en"), list[1])
+	if n := count(); n != 5 {
+		t.Errorf("%d processes: a question waits until all pictures are done", n-2)
+	}
+	ends(t, p)
 }

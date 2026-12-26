@@ -63,17 +63,18 @@ func LimitsOf(c config.Limits) Limits {
 
 // Pool runs the core in processes of its own, a few at a time and one per account.
 type Pool struct {
-	limits  Limits
-	log     *slog.Logger
-	slots   chan struct{}
-	young   chan struct{} // slots that newcomers may have, one less than all
-	mu      sync.Mutex
-	waiting int // calls
-	queued  int // those of newcomers among them
-	fresh   int // newcomers among the accounts
-	account map[string]*turn
-	seconds obs.Timer
-	results obs.Counter
+	limits   Limits
+	log      *slog.Logger
+	slots    chan struct{}
+	young    chan struct{} // slots that newcomers may have, one less than all
+	pictures chan struct{} // the one turn that all pictures of a building share, see ask.go
+	mu       sync.Mutex
+	waiting  int // calls
+	queued   int // those of newcomers among them
+	fresh    int // newcomers among the accounts
+	account  map[string]*turn
+	seconds  obs.Timer
+	results  obs.Counter
 }
 
 type turn struct {
@@ -90,7 +91,7 @@ type turn struct {
 // NewPool prepares the workers.
 func NewPool(limits Limits, log *slog.Logger, meter obs.Meter) *Pool {
 	p := &Pool{limits: limits, log: log, slots: make(chan struct{}, limits.Workers),
-		young: make(chan struct{}, max(1, limits.Workers-1)), account: map[string]*turn{},
+		young: make(chan struct{}, max(1, limits.Workers-1)), pictures: make(chan struct{}, 1), account: map[string]*turn{},
 		seconds: meter.Timer(product.MetricPrefix+"derive.duration", "Duration of computations of a building."),
 		results: meter.Counter("derive.runs", "run", "Computations of a building by result.", "result")}
 	for _, result := range []string{"ok", "refused", "failed", "timeout", "memory", "busy"} {
@@ -397,6 +398,9 @@ func (p *Pool) wait(ctx context.Context, own *turn, c *call) (free func(), err e
 	places := []chan struct{}{own.slot, p.slots}
 	if ctx.Value(newcomer{}) != nil {
 		places = []chan struct{}{own.slot, p.young, p.slots}
+	}
+	if c.isPicture() { // before the turn of the account, so that a picture that waits for others holds up nothing
+		places = slices.Insert(places, 0, p.pictures)
 	}
 	taken := 0
 	free = func() {
