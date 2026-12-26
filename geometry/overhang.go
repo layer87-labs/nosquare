@@ -1,6 +1,7 @@
 package geometry
 
 import (
+	"math"
 	"slices"
 
 	"github.com/layer87-labs/nosquare/building"
@@ -13,12 +14,14 @@ type front struct {
 	ring   plane.Ring
 }
 
-// fronts are the walls that can close the gap below a roof plane. A wall that is only planned, or that is removed, closes
-// nothing in the house as it stands; a planned roof rests on what will be there, and one that is removed on what was.
+// absent says of a wall that it closes nothing below a roof in the house as it stands: one that is only planned, or that is
+// removed. A planned roof rests on what will be there, and one that is removed on what was.
+func absent(wall building.State, roof *Roof) bool {
+	return wall == building.Removed && roof.State != building.Removed || wall == building.Planned && roof.State != building.Planned
+}
+
+// fronts are the walls that can close the gap below a roof plane.
 func (w *work) fronts(roof *Roof, shape plane.Shape, soffit plane.Plane) []front {
-	absent := func(s building.State) bool {
-		return s == building.Removed && roof.State != building.Removed || s == building.Planned && roof.State != building.Planned
-	}
 	var result []front
 	add := func(storey string, ring plane.Ring, top []Point3) {
 		reaches := !slices.ContainsFunc(top, func(p Point3) bool { return p[2] < soffit.Z(p.Plan())-cheek })
@@ -34,7 +37,7 @@ func (w *work) fronts(roof *Roof, shape plane.Shape, soffit plane.Plane) []front
 		openings[o.Wall] = append(openings[o.Wall], o)
 	}
 	for _, x := range w.out.Walls {
-		if !w.levelKnown(x.Storey) || absent(x.State) {
+		if !w.levelKnown(x.Storey) || absent(x.State, roof) {
 			continue
 		}
 		for _, s := range x.Solids {
@@ -90,12 +93,21 @@ func (w *work) overhang(ring plane.Ring, fronts []front, lower plane.Plane) *ove
 		return result
 	}
 	covers := make([][]cover, len(ring))
+	walls := make([]plane.Shape, len(fronts))
+	for i, f := range fronts {
+		walls[i] = w.Sound(f.ring)
+	}
+	standing := w.Union(walls...)
+	closed := w.Offset(standing, 2).Areas() // no gap where two walls meet
 	at := func(i int, along, depth float64) Point2 {
 		a, u := ring[i], plane.Unit(ring[i], ring[(i+1)%len(ring)])
 		return a.Add(along, u).Add(depth, plane.Left(u))
 	}
 	for i := range ring {
-		covers[i] = w.covers(ring, i, fronts, lower)
+		covers[i] = withoutSteps(w.covers(ring, i, fronts, lower), func(s, from, to float64) bool {
+			_, free := plane.Line{at(i, s, from), at(i, s, to)}.Split(closed)
+			return len(free) == 0
+		})
 	}
 	closeBack := func(i int, s, side, depth float64) {
 		if depth > cheek+1 {
@@ -112,11 +124,7 @@ func (w *work) overhang(ring plane.Ring, fronts []front, lower plane.Plane) *ove
 			result.deepest = max(result.deepest, c.near, c.far)
 		}
 		if len(walls) > 0 {
-			var bodies []plane.Shape
-			for _, f := range fronts {
-				bodies = append(bodies, w.Sound(f.ring))
-			}
-			result.under[i] = w.Intersection(w.Union(walls...), w.Union(bodies...))
+			result.under[i] = w.Intersection(w.Union(walls...), standing)
 		}
 		// where the roof hangs over a corner of the house, the corner belongs to both sides
 		j := (i + 1) % len(ring)
@@ -141,6 +149,38 @@ func (w *work) overhang(ring plane.Ring, fronts []front, lower plane.Plane) *ove
 		}
 	}
 	result.shape = w.Union(open...)
+	return result
+}
+
+// withoutSteps leaves out the walls that stand further back than the one beside them when no wall closes the step between
+// the two, as beside a dormer whose side wall is missing or too low: there the gap is closed at the edge of the roof.
+func withoutSteps(covers []cover, closed func(s, from, to float64) bool) []cover {
+	open := make([]bool, len(covers))
+	drop := func(k, step int) { // with what goes on from it at the same depth
+		for open[k] = true; k+step >= 0 && k+step < len(covers); k += step {
+			a, b := covers[min(k, k+step)], covers[max(k, k+step)]
+			if b.from-a.to > 0.5 || math.Abs(a.far-b.near) > 2 {
+				return
+			}
+			open[k+step] = true
+		}
+	}
+	for k := 1; k < len(covers); k++ {
+		a, b := covers[k-1], covers[k]
+		switch step := b.near - a.far; {
+		case b.from-a.to > 0.5 || math.Abs(step) <= 2 || closed(b.from, min(a.far, b.near), max(a.far, b.near)):
+		case step > 0:
+			drop(k, 1)
+		default:
+			drop(k-1, -1)
+		}
+	}
+	var result []cover
+	for k, c := range covers {
+		if !open[k] {
+			result = append(result, c)
+		}
+	}
 	return result
 }
 

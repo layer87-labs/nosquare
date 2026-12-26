@@ -72,10 +72,10 @@ func TestNoSheetInFrontOfAWallInARoom(t *testing.T) {
 	wall := `walls:
   - {id: "w-low-1", type: "core:wall", top: "roof", faces: [{room: "r-low", edge: ["p-lowi-1", "p-lowi-2"]}, {outline: "s-low", edge: ["p-low-1", "p-low-2"]}]}
 `
-	for _, x := range []float64{350, 2700, 7600} { // near both corners and between them
+	for _, at := range [][2]float64{{350, 320}, {2700, 320}, {7600, 320}, {350, 420}, {7600, 420}} { // near both corners and between them
 		_, g := southSide(t, `"p-o1"`, onLine("p-o1", "p-low-1", "p-low-2")+onLine("p-mi", "p-lowi-1", "p-lowi-2"), wall,
-			measuredAt("p-o1", 1200, 0), measuredAt("p-mi", x, 320))
-		noSheets(t, g)
+			measuredAt("p-o1", 1200, 0), measuredAt("p-mi", at[0], at[1]))
+		noSheets(t, g) // however large the sheet, the corner beside it stays
 	}
 }
 
@@ -98,5 +98,16 @@ func TestARecessStaysInTheOutline(t *testing.T) {
 		measuredAt("p-n1", 3000, 0), measuredAt("p-n2", 3000, 100), measuredAt("p-n3", 5000, 100), measuredAt("p-n4", 5000, 0))
 	if len(storey.Outline) != 8 {
 		t.Errorf("%v", storey.Outline)
+	}
+}
+
+// A window beside a recess, or between points that were placed from others, lies on the side all the same.
+func TestNoSheetBesideARecess(t *testing.T) {
+	recess := onLine("p-n1", "p-low-1", "p-low-2") + onLine("p-n4", "p-low-1", "p-low-2") + "  - {id: \"p-n2\", kind: \"corner\"}\n  - {id: \"p-n3\", kind: \"corner\"}\n"
+	corners := []houses.Row{measuredAt("p-n1", 5000, 0), measuredAt("p-n2", 5000, 100), measuredAt("p-n3", 6000, 100), measuredAt("p-n4", 6000, 0)}
+	storey, _ := southSide(t, `"p-o1", "p-o2", "p-n1", "p-n2", "p-n3", "p-n4"`, recess+onLine("p-o1", "p-low-1", "p-low-2")+onLine("p-o2", "p-o1", "p-low-2"), "",
+		append(corners, measuredAt("p-o1", 1200, -20), measuredAt("p-o2", 2700, -20))...)
+	if len(storey.Outline) != 8 {
+		t.Errorf("the outline bends on its side: %v", storey.Outline)
 	}
 }
