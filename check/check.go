@@ -473,10 +473,7 @@ func (c *checker) openings() {
 		if inside == nil || outside == nil || len(inside.Floor.Facets) == 0 || len(outside.Floor.Facets) == 0 {
 			continue
 		}
-		level := func(r *geometry.Room, quad [4]geometry.Point3) float64 {
-			return plane.NewSurface(r.Floor.Facets).Z(plane.Mid(quad[0].Plan(), quad[1].Plan()))
-		}
-		if step := level(outside, o.QuadOutside) - level(inside, o.QuadInside); math.Abs(step) > 10 {
+		if step := c.levelChange(o, inside, outside); math.Abs(step) > 10 {
 			c.measured("level_change_between_rooms", plane.R1(step), "mm", *o.Rooms[0], *o.Rooms[1], o.ID)
 		}
 	}

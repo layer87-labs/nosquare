@@ -257,6 +257,10 @@ func (c *checker) blocked(o *geometry.Opening, side int, room string, x standing
 		}
 	}
 	if value := math.RoundToEven(blockedTo - blockedFrom); value > tight {
-		c.add(newFinding("object_blocks_door", []string{x.id, o.ID}, o.ID, number(value)).with(value, "mm"))
+		f := newFinding("object_blocks_door", []string{x.id, o.ID}, o.ID, number(value)).with(value, "mm")
+		if text, ok := c.withoutSill(o, value); ok {
+			f.say(text)
+		}
+		c.add(f)
 	}
 }

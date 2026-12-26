@@ -17,6 +17,8 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Things under a sloping ceiling are compared with the ceiling above each part of them. A board that follows the slope is no finding, and one that is low in the middle and too high at the wall is found. (#225)
 - A ladder that goes through a hole in the ceiling is no finding when the hole is there and large enough. One that is only planned does not count yet. (#225)
 - Leaning things are compared as they are and not with the box around them. What reaches into the storey above is now compared with the things there, so new findings can appear. (#225)
+- A door in front of steps with a landing is no level change any more. `check` counts the height of the steps, on both sides of the door, when they are there today, cover the whole width, can be climbed and somebody entered their height. That holds for landings of a stair and for things of the type `core:step`, not for furniture. What the landing is too low or too high is still said. (#237)
+- When something stands in the way of a door between floors of different heights and the height of its sill is missing, `check` says so. (#237)
 
 ## 0.14.1 — 2026-12-26
 

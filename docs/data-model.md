@@ -486,6 +486,8 @@ losses:
 
 `check` produces findings with a stable id (rule plus involved objects). A finding is `open`, `confirmed` or `resolved`. A confirmation records who, when, what magnitude and the evidence. It is not an exemption from measuring: it applies while the derived value stays within its band and reopens otherwise.
 
+`level_change_between_rooms` compares the heights on both sides of a door. Where steps or a landing stand right in front of it, their height counts instead of the floor if the difference gets smaller: a `core:stair`, or an element of the type `core:step`, also one from a template. They have to be there today, cover the whole width of the door, rise in steps of at most 420 mm (what somebody who walks through the 3D view climbs, no rule for building) and have a height somebody entered.
+
 ```yaml
 # findings.yaml (invented)
 - id: "f-step-parlour-chamber"

@@ -490,6 +490,7 @@
 "recorded for %d object(s), %d value(s) are new": "für %d Objekt(e) erfasst, %d Wert(e) sind neu"
 "say how far it is from the corner, or --middle for its middle": "den Abstand von der Ecke angeben, oder --middle für die Mitte"
 "stands in the way of %s: %s mm": "steht %s im Weg: %s mm"
+"stands in the way of %s: %s mm; nobody has recorded how high the sill of this opening is, and the floor of %s lies %s mm higher than it is drawn": "steht %s im Weg: %s mm. Wie hoch die Schwelle dieser Öffnung liegt, hat niemand eingetragen, und der Boden von %s liegt %s mm höher, als sie gezeichnet ist"
 "the id of an object is missing": "die Kennung eines Objekts fehlt"
 "the name of a template is missing": "der Name einer Vorlage fehlt"
 "the name of a template or the id of an object is missing": "der Name einer Vorlage oder die Kennung eines Objekts fehlt"
