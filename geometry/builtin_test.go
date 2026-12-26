@@ -1,8 +1,10 @@
 package geometry_test
 
 import (
+	"encoding/json"
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/layer87-labs/nosquare/geometry"
@@ -20,8 +22,20 @@ func measured(target string, sizes map[string]float64) []houses.Row {
 	return rows
 }
 
+// withoutEaves is the detached house with a roof of glass. The cut of its eaves is new in format 1.10 as well; without it
+// the file is written as 1.10 only for what a test adds.
+func withoutEaves(t *testing.T) *houses.House {
+	t.Helper()
+	h := houses.Example(t, "detached-house")
+	h.Edit("model/elements/roof.yaml", `"core:roof"`, `"core:skylight"`)
+	if _, r := h.Derive(); r.Geometry.Version == "1.10" {
+		t.Fatal("the house itself needs format 1.10")
+	}
+	return h
+}
+
 func TestStepsSayWhatNobodyEntered(t *testing.T) {
-	g := furnish(t, stepsInKitchen, measured("e-steps", map[string]float64{"width": 1200, "height": 540})...)
+	g := furnishHouse(t, withoutEaves(t), stepsInKitchen, measured("e-steps", map[string]float64{"width": 1200, "height": 540})...)
 	e := element(t, g, "e-steps")
 	if !slices.Equal(e.Assumed, []string{"depth", "risers", "landing"}) || g.Version != "1.10" {
 		t.Errorf("not entered: %v in version %s", e.Assumed, g.Version)
@@ -42,10 +56,20 @@ func TestStepsSayWhatNobodyEntered(t *testing.T) {
 }
 
 func TestFurnitureIsWrittenAsBefore(t *testing.T) {
-	g := furnish(t, `  - {id: "e-a", type: "core:table", object: "table", placement: `+kitchenWall+`}}
+	g := furnishHouse(t, withoutEaves(t), `  - {id: "e-a", type: "core:table", object: "table", placement: `+kitchenWall+`}}
 `, measured("e-a", nil)...)
-	if e := element(t, g, "e-a"); e.Assumed != nil || e.Steps != nil || g.Version == "1.10" || g.BuiltIn(e) {
-		t.Errorf("%v %v in version %s", e.Assumed, e.Steps, g.Version)
+	e := element(t, g, "e-a")
+	if g.Version == "1.10" || g.BuiltIn(e) {
+		t.Errorf("built in %v in version %s", g.BuiltIn(e), g.Version)
+	}
+	text, err := json.Marshal(e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{`"assumed":`, `"fixed":`, `"steps":`} {
+		if strings.Contains(string(text), key) {
+			t.Errorf("%s in %s", key, text)
+		}
 	}
 }
 
@@ -65,7 +89,7 @@ func TestPartitionIsNoFurnitureAndLeavesTheRoomAlone(t *testing.T) {
 	before := houses.Example(t, "detached-house")
 	_, plain := before.Derive()
 	for kind, template := range map[string]string{"core:partition": "partition", "core:shower_screen": "shower-screen"} {
-		g := furnish(t, `  - {id: "e-a", type: "`+kind+`", object: "`+template+`", placement: `+kitchenWall+`}}
+		g := furnishHouse(t, withoutEaves(t), `  - {id: "e-a", type: "`+kind+`", object: "`+template+`", placement: `+kitchenWall+`}}
 `, measured("e-a", map[string]float64{"depth": 1400})...)
 		e := element(t, g, "e-a")
 		if !g.BuiltIn(e) || e.Steps != nil || e.Size[1] != 1400 || !slices.Equal(e.Assumed, []string{"width", "height"}) || g.Version != "1.10" {
@@ -95,7 +119,7 @@ func TestFixedSaysWhetherAnObjectIsPartOfTheHouse(t *testing.T) {
 		{"core:step", "steps", ", fixed: false", true, "furniture"},
 		{"core:partition", "partition", ", fixed: true", false, "fixed"},
 	} {
-		g := furnish(t, `  - {id: "e-a", type: "`+c.kind+`", object: "`+c.template+`"`+c.fixed+`, placement: `+kitchenWall+`}}
+		g := furnishHouse(t, withoutEaves(t), `  - {id: "e-a", type: "`+c.kind+`", object: "`+c.template+`"`+c.fixed+`, placement: `+kitchenWall+`}}
 `, measured("e-a", nil)...)
 		e := element(t, g, "e-a")
 		if g.BuiltIn(e) == c.movable || g.Group(e) != c.group || c.movable == (e.Assumed != nil) || (c.fixed != "") != (e.Fixed != nil) {

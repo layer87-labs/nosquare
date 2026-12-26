@@ -10,7 +10,7 @@ import (
 // glazedDoor is a door of the detached house with something said about its glass.
 func glazedDoor(t *testing.T, said map[string]any, sizes ...float64) (*geometry.Geometry, *geometry.Opening) {
 	t.Helper()
-	h := houses.Example(t, "detached-house")
+	h := withoutEaves(t)
 	for key, value := range said {
 		h.Add(houses.Row{"kind": "property", "target": "op-study-door", "param": key, "value": value})
 	}
