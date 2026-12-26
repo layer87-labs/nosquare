@@ -36,6 +36,9 @@ func (w *work) templated(e *building.Element) (size [3]float64, sizes Provenance
 		q := w.dims.get(e.ID, p.Name)
 		if q != nil {
 			given[p.Name] = q.number()
+			if p.Whole { // two people who counted differently do not make half a step
+				given[p.Name] = counted(w.dims[[2]string{e.ID, p.Name}], given[p.Name])
+			}
 		}
 		if p.Name == "width" || p.Name == "depth" || p.Name == "height" {
 			if q != nil {
@@ -63,6 +66,16 @@ func (w *work) templated(e *building.Element) (size [3]float64, sizes Provenance
 		result.Parts = append(result.Parts, part)
 	}
 	return shape.Size, observation.Weakest(found...), w.shapeKey(e.Object, result)
+}
+
+// counted is the whole number next to the mean of what was counted, and what is no whole number when one of them is none.
+func counted(rows []*observation.Observation, mean float64) float64 {
+	for _, o := range rows {
+		if o.Value[0] != math.Trunc(o.Value[0]) {
+			return o.Value[0]
+		}
+	}
+	return math.Round(mean)
 }
 
 // shapeKey files a shape under the name of its template, with a number when there are several.

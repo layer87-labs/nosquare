@@ -42,7 +42,7 @@ func exportIFCCommand(a *app, flags *flag.FlagSet) func(context.Context, []strin
 				a.t("wrote %s (%.1f MB)", file, float64(out.Len())/1e6),
 				a.t("%d storeys, %d rooms, %d walls, %d openings, %d slabs", count.Storeys, count.Spaces, count.Walls,
 					count.Openings, count.Slabs),
-				a.t("pipes, cables, furniture and the plot are not in an IFC file yet"),
+				a.t("pipes, cables, furniture, the plot and what was made from a template (steps, partitions, shower screens, terrace roofs) are not in an IFC file yet"),
 			},
 			next: "open the file in a BIM program or in a viewer for IFC",
 		}, nil

@@ -141,6 +141,8 @@ export interface Opening extends Status {
   /** Since 1.1; from jamb 0 to jamb 1, positions as parts of the width. */
   sashes?: { from: number; to: number; kind: string; hinge?: number }[];
   shutter?: Shutter;
+  /** Since 1.10, of a door. */
+  glass?: DoorGlass;
   props: Props;
 }
 /** Since 1.8: a shutter or blind outside. What is absent was not recorded. */
@@ -251,6 +253,31 @@ export interface BuildingElement extends Status {
   shutter?: Shutter;
   /** Since 1.3: a free object; key in `objects` of the file, `solids` is empty. */
   object?: string;
+  /** Since 1.10: of something built in, the measures nobody entered. They are drawn with a usual value. */
+  assumed?: string[];
+  /** Since 1.10: when somebody said it, true is part of the house and false can be carried away. */
+  fixed?: boolean;
+  steps?: Steps;
+}
+/** Since 1.10: the glass in a door. */
+export interface DoorGlass {
+  kind: 'part' | 'full';
+  width?: Quantity;
+  height?: Quantity;
+  /** From the lower edge of the door. */
+  sill?: Quantity;
+  /** Left, bottom, right, top in mm from the foot of jamb 0. Absent when nobody knows how the pane looks. */
+  panes?: [number, number, number, number][];
+}
+/** Since 1.10: steps within a storey, with a landing as the last one. */
+export interface Steps {
+  risers: number;
+  rise: number;
+  /** Absent when the treads differ. */
+  going?: number;
+  landing: number;
+  /** From the landing up to the ceiling; absent when nobody knows how high that is. */
+  clear_height?: number;
 }
 /** Since 1.7: equal solar panels on one plane of a roof. */
 export interface SolarField extends Status {
@@ -422,6 +449,11 @@ export interface SiteObject extends SiteItem {
   /** Since 1.6: key into objects, the shape of something made from a template; position is the middle of its back. */
   object?: string;
   direction?: P2;
+  /** Since 1.10, as on elements of the building. */
+  assumed?: string[];
+  /** Since 1.10: when somebody said it, true is part of the house and false can be carried away. */
+  fixed?: boolean;
+  steps?: Steps;
 }
 export interface Trench extends SiteItem {
   line: P3[];

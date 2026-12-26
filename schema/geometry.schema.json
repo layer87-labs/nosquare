@@ -1446,6 +1446,7 @@
           },
           "description": "since 1.1; from jamb 0 to jamb 1; absent when nobody recorded them"
         },
+        "glass": {"$ref": "#/$defs/door_glass"},
         "shutter": {
           "$ref": "#/$defs/shutter",
           "description": "since 1.8; absent: there is none, or nobody recorded it"
@@ -1944,7 +1945,32 @@
         "shutter": {
           "$ref": "#/$defs/shutter",
           "description": "since 1.8; of a roof window; it has no curtain and no box solid"
-        }
+        },
+        "assumed": {"$ref": "#/$defs/assumed"},
+        "steps": {"$ref": "#/$defs/steps"},
+        "fixed": {"$ref": "#/$defs/fixed"}
+      }
+    },
+    "door_glass": {
+      "type": "object", "additionalProperties": false, "required": ["kind"],
+      "description": "since 1.10; the glass in a door. width, height and sill of the pane only with part, and only what is known",
+      "properties": {
+        "kind": {"enum": ["part", "full"]},
+        "width": {"$ref": "#/$defs/quantity"}, "height": {"$ref": "#/$defs/quantity"},
+        "sill": {"$ref": "#/$defs/quantity", "description": "from the lower edge of the door"},
+        "panes": {"type": "array", "minItems": 1, "items": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}}, "description": "left, bottom, right and top in mm from the foot of jamb 0, one pane per leaf, in its middle. Absent when a measure is missing or the pane does not fit: a view then shows the leaf closed and says so"}
+      }
+    },
+    "fixed": {"type": "boolean", "description": "since 1.10; of something made from a template, when somebody said it: true is part of the house and belongs to the group fixed although its type is furniture, false can be carried away and belongs to the group furniture. Absent, the group of the type counts"},
+    "assumed": {"type": "array", "minItems": 1, "items": {"type": "string"}, "description": "since 1.10; of something built in that was made from a template: the measures nobody entered. They are drawn with the usual value of the template"},
+    "steps": {
+      "type": "object", "additionalProperties": false, "required": ["risers", "rise", "landing"],
+      "description": "since 1.10; steps with a landing, made from a template",
+      "properties": {
+        "risers": {"type": "integer"}, "rise": {"type": "number"},
+        "going": {"type": "number", "description": "absent when the treads differ"},
+        "landing": {"type": "number", "description": "depth"},
+        "clear_height": {"type": "number", "description": "from the landing up to the ceiling; absent when nobody knows how high that is"}
       }
     },
     "port": {
@@ -2558,6 +2584,7 @@
           "solids": {"type": "array", "items": {"$ref": "#/$defs/solid"}, "description": "empty with an object"},
           "object": {"type": "string", "description": "since 1.6; key into objects: the shape of something made from a template. position is then the middle of its back"},
           "direction": {"$ref": "#/$defs/point2", "description": "since 1.6; with an object: along its back, the front lies to the left of it"},
+          "assumed": {"$ref": "#/$defs/assumed"}, "steps": {"$ref": "#/$defs/steps"}, "fixed": {"$ref": "#/$defs/fixed"},
           "sigma": {"type": "number", "description": "place in plan, 1 sigma, mm"}, "state": {"$ref": "#/$defs/state"}, "props": {"$ref": "#/$defs/props"}, "determined": {"type": "boolean"}, "provenance": {"$ref": "#/$defs/provenance"}
         }
       }, "description": "trees, outbuildings and whatever stands on one point"},
