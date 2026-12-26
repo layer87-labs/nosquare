@@ -18,6 +18,15 @@ two pictures. Never write coordinates of solids yourself; the CLI computes them.
 5. **Compare.** `nosquare object view <id> <dir> -o <id>.png --corner <n>` from the corner nearest to where the photo
    was taken (without `--corner`: from the front; `--turn`, `--eye`, `--away` move the eye). Look at both once: number of parts, proportions, left and right, colour. Correct with `object set <id> <dir>
    --set ...` or by saving the template again. Stop after the second picture.
+   Steps inside a room are the template `steps` (steps with a landing), never a box: only then does the plan show them and
+   a walk through the building climb them. Ask for the number of steps; what nobody says is drawn as usual and marked. `depth` is that of the steps and the landing together.
+   A light wall that does not divide the room is `partition`, a pane at the shower `shower-screen` (`width` is the thickness),
+   a roof over the terrace `terrace-roof`, none of them a box. A terrace roof
+   at the house: give a room and its outside wall, turn it by 180 and set the distance off the wall to minus the thickness of
+   the wall; if the terrace lies lower than the floor of the room, set the height above the floor to minus that. Free in the
+   garden it stands on the plot instead. A railing or anything else that is built in but has no type
+   of its own gets `--fixed yes` (over MCP `place` with `fixed: true`): otherwise it counts as furniture, is missing in plans and
+   disappears with the furniture. For glass or clear sheets use the colour `glass`.
 6. `nosquare derive <dir>`, then `nosquare check <dir>`: through a wall, in front of a door, overlapping. Move it or ask.
 
 Report: what was built, which numbers are estimated, and the 2 to 4 worth measuring. This is no inventory: skip small
@@ -52,6 +61,14 @@ Glazing, frame, U-value, material, lock, year and so on: `nosquare prop list --k
 obs parse "all windows in the kitchen are double glazed"`, which prints the command to run after a yes. Direct: `nosquare
 prop set --type window --room Kitchen glazing=double`. Whether a pane is double or triple is not visible in most photos:
 ask, or record "not known" with an empty value (`glazing=`). `risers=open` and `stringers=two` change the drawn stair.
+
+A door with glass: `core.door_glass` is `none`, `part` (a pane) or `full` (the whole door); `core.glazing` is only the kind of glass. For
+`part` ask for the size of the pane and enter it as `dimension` observations of the door: `glass_width`, `glass_height` and
+`glass_sill`, from the lower edge of the door. Until all three are there the door is drawn without it. Do not fill in a usual size.
+
+A double washbasin or sink is one object with `plumb.bowls=2`, and `plumb.taps` when somebody counted them; its width says nothing
+about it. A smoke alarm is a device `elec:detector` with `elec.detects=smoke` (or `heat`, `carbon_monoxide`, `gas`, `water`, `motion`);
+leave it out when nobody knows. Say nothing about where detectors have to be or how many are enough.
 
 ## Counting instead of placing, and the bill of quantities
 

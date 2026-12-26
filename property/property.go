@@ -77,6 +77,9 @@ func Read(r *registry.Registry, key, text string) (any, error) {
 		if p.Min != nil && value < *p.Min || p.Max != nil && value > *p.Max {
 			return nil, fault.New(fault.Usage, key, "%s is out of range", text)
 		}
+		if p.Whole && value != math.Trunc(value) {
+			return nil, fault.New(fault.Usage, key, "%s is no whole number", text)
+		}
 		return value, nil
 	case "date":
 		if !datePattern.MatchString(text) {

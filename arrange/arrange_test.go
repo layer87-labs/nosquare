@@ -146,3 +146,51 @@ func TestARoomWithoutAHeight(t *testing.T) {
 		t.Error(unknown)
 	}
 }
+
+// What is built in is an obstacle and no furniture, whatever it is made from; a terrace roof outside is neither.
+func TestWhatIsBuiltInIsNoFurniture(t *testing.T) {
+	h := houses.Example(t, "detached-house")
+	text := "elements:\n"
+	for _, e := range []struct{ id, kind, template, more string }{
+		{"steps", "core:step", "steps", ""}, {"wall", "core:partition", "partition", ""}, {"screen", "core:shower_screen", "shower-screen", ""},
+		{"rail", "core:object", "box", ", fixed: true"}, {"loose", "core:partition", "partition", ", fixed: false"},
+		{"gone", "core:partition", "partition", `, state: "removed"`}, {"roof", "core:terrace_roof", "terrace-roof", ""},
+	} {
+		text += `  - {id: "e-new-` + e.id + `", type: "` + e.kind + `", object: "` + e.template + `"` + e.more + `, placement: {host: {room: "r-kitchen", edge: ["p-kitchen-1", "p-kitchen-2"]}, anchor: "p-kitchen-2", align: "side"}}
+`
+		h.Add(houses.Row{"kind": "position", "target": "e-new-" + e.id, "along": 1000, "height": 0, "depth": 0})
+	}
+	h.Edit("model/elements/furniture.yaml", "elements:\n", text)
+	b, r := h.Derive()
+	x, err := arrange.Of(b, r.Geometry, "r-kitchen", nil, nil, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pieces, fixed []string
+	for _, p := range x.Pieces {
+		pieces = append(pieces, p.ID)
+	}
+	for _, p := range x.Gone {
+		pieces = append(pieces, p.ID)
+	}
+	for _, f := range x.Fixed {
+		fixed = append(fixed, f.ID)
+	}
+	for _, id := range []string{"steps", "wall", "screen", "rail"} {
+		if !slices.Contains(fixed, "e-new-"+id) || slices.Contains(pieces, "e-new-"+id) {
+			t.Errorf("%s: obstacles %v, furniture %v", id, fixed, pieces)
+		}
+	}
+	if !slices.Contains(pieces, "e-new-loose") || slices.Contains(fixed, "e-new-loose") {
+		t.Error("a screen that can be carried away is furniture")
+	}
+	for _, id := range []string{"gone", "roof"} {
+		if slices.Contains(fixed, "e-new-"+id) || slices.Contains(pieces, "e-new-"+id) {
+			t.Errorf("%s belongs to neither: obstacles %v, furniture %v", id, fixed, pieces)
+		}
+	}
+	plan, err := x.Plan()
+	decoded(t, plan, err)
+	view, err := x.View("")
+	decoded(t, view, err)
+}

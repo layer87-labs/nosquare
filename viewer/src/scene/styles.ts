@@ -290,7 +290,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     const plain = state.ceiling !== 'off' && e.kind === 'element' && e.data.section !== undefined && typeof e.data.props['core.material'] !== 'string' ? 'element' : part.color;
     const own = part.layerColor && (member || isSelected || model.isPartOf(e, systems) || (everyLine && part.outside)) ? part.layerColor : plain;
     let color = linear(TOKENS[inShade ? (part.cross ? 'shadeCross' : 'shaded') : own]?.[t] ?? own);
-    let alpha = role === 'glass' ? 0.34 : role === 'void' ? 0.16 : role === 'heated' ? 0.14 : role === 'pattern' ? 0.6 : 1;
+    let alpha = role === 'glass' || (own === 'glass' && (role === 'leaf-open' || role === 'leaf-closed')) ? 0.34 : role === 'void' ? 0.16 : role === 'heated' ? 0.14 : role === 'pattern' ? 0.6 : 1;
     let edge = linear(EDGE[t]);
     let edgeAlpha = role === 'floor' || role === 'ceiling' ? (part.eCount ? 0.6 : 0) : theme === 'dark' ? 0.75 : 0.5;
     let seeThrough = false;

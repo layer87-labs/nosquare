@@ -1,0 +1,12 @@
+object:
+  name: "Shower screen"
+  names: {de: "Duschabtrennung"}
+  type: "core:shower_screen"
+  note: "A fixed pane that stands out from a wall; width is its thickness, depth its length"
+params:
+  - {name: "width", default: 10, min: 4, max: 100}
+  - {name: "depth", default: 900, min: 100, max: 4000}
+  - {name: "height", default: 2000, min: 200, max: 4000}
+colors: {pane: "glass"}
+parts:
+  - {name: "pane", shape: "box", size: ["width", "depth", "height"], color: "pane"}

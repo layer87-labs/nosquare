@@ -1,0 +1,12 @@
+object:
+  name: "Partition"
+  names: {de: "Trennwand"}
+  type: "core:partition"
+  note: "A light wall that stands out from a wall and does not divide the room; width is its thickness, depth its length"
+params:
+  - {name: "width", default: 50, min: 10, max: 400}
+  - {name: "depth", default: 1000, min: 100, max: 8000}
+  - {name: "height", default: 2000, min: 200, max: 6000}
+colors: {body: "white"}
+parts:
+  - {name: "body", shape: "box", size: ["width", "depth", "height"], color: "body"}

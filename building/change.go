@@ -147,6 +147,11 @@ func (b *Building) Add(ctx context.Context, store Store, session string, rows []
 		if len(found) == 0 && !options.Confirmed {
 			found = unexpected(decoded, place, options.Expect)
 		}
+		if len(found) == 0 {
+			if p := b.half(decoded, place); p != nil {
+				found = fault.List{p}
+			}
+		}
 		problems = append(problems, found...)
 		target.Rows = append(target.Rows, decoded)
 		added = append(added, row)
@@ -167,6 +172,25 @@ func (b *Building) Add(ctx context.Context, store Store, session string, rows []
 		return nil, fault.Wrap(fault.IO, target.Path, err)
 	}
 	return added, nil
+}
+
+// half refuses a number of things that is no whole number, such as 2.5 steps.
+func (b *Building) half(o *observation.Observation, place string) *fault.Error {
+	broken := func(value float64) bool { return value != math.Trunc(value) }
+	text := func(value float64) string { return strconv.FormatFloat(value, 'f', -1, 64) }
+	switch number, ok := o.Content.(float64); {
+	case o.Kind == observation.Property && ok && broken(number):
+		if p, _ := b.Registry.Property(o.Param); p.Whole {
+			return fault.New(fault.Usage, place, "%s: %s is no whole number", o.Param, text(number))
+		}
+	case o.Kind == observation.Dimension && len(o.Value) == 1 && broken(o.Value[0]):
+		if e := b.Element(o.Target.ID); e != nil && e.Object != "" {
+			if t := b.Template(e.Object); t.Param(o.Param) != nil && t.Param(o.Param).Whole {
+				return fault.New(fault.Usage, place, "%s: %s is no whole number", t.Word(o.Param), text(o.Value[0]))
+			}
+		}
+	}
+	return nil
 }
 
 func (b *Building) complete(row *canon.Node, id string, options AddOptions) *canon.Node {

@@ -25,6 +25,8 @@ types:
   - {type: "core:ceiling_void", category: "element", names: {en: "Void above the ceiling", de: "Leerraum über der Decke"}, ifc: "IfcSpace", group: "void"}
   - {type: "core:lift", category: "element", names: {en: "Lift car", de: "Aufzugskabine"}, ifc: "IfcTransportElement", size: [1100, 1400, 2200], group: "equipment"}
   - {type: "core:step", category: "element", names: {en: "Step", de: "Stufe"}, ifc: "IfcStairFlight", size: [900, 300, 100], group: "stair"}
+  - {type: "core:partition", category: "element", names: {en: "Partition", de: "Trennwand"}, ifc: "IfcWall", size: [50, 1000, 2000], group: "fixed"}
+  - {type: "core:shower_screen", category: "element", names: {en: "Shower screen", de: "Duschabtrennung"}, ifc: "IfcPlate", size: [10, 900, 2000], group: "fixed"}
   - {type: "core:kitchen_unit", category: "element", names: {en: "Kitchen unit", de: "Küchenzeile"}, ifc: "IfcFurniture", size: [2400, 600, 900], group: "furniture"}
   - {type: "core:object", category: "element", names: {en: "Object", de: "Gegenstand"}, ifc: "IfcFurniture", size: [1000, 500, 1000], group: "furniture"}
   - {type: "core:shelf", category: "element", names: {en: "Shelf", de: "Regal"}, ifc: "IfcFurniture", size: [800, 300, 1800], group: "furniture"}
@@ -43,6 +45,7 @@ types:
   - {type: "core:cooktop", category: "element", names: {en: "Cooktop", de: "Kochfeld"}, ifc: "IfcElectricAppliance", size: [600, 520, 10], group: "equipment"}
   - {type: "core:balustrade", category: "element", names: {en: "Balustrade", de: "Brüstungsgeländer"}, ifc: "IfcRailing", size: [2000, 60, 1100], appearance: "glass", group: "railing"}
   - {type: "core:canopy", category: "element", names: {en: "Canopy", de: "Vordach"}, ifc: "IfcRoof", size: [3000, 1500, 200], group: "outdoor"}
+  - {type: "core:terrace_roof", category: "element", names: {en: "Terrace roof", de: "Terrassendach"}, ifc: "IfcRoof", size: [4000, 3000, 2600], outdoor: true, group: "outdoor"}
   - {type: "core:planter", category: "element", names: {en: "Planter", de: "Pflanzkübel"}, ifc: "IfcFurniture", size: [2000, 600, 600], group: "outdoor"}
   - {type: "core:plant_enclosure", category: "element", names: {en: "Rooftop plant room", de: "Technikaufbau"}, ifc: "IfcBuildingElementProxy", size: [5000, 5000, 2500], group: "equipment"}
   - {type: "core:rafter", category: "element", names: {en: "Rafter", de: "Sparren"}, ifc: "IfcMember", group: "structure", load_bearing: true}

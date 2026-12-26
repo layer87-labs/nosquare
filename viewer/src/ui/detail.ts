@@ -1,4 +1,4 @@
-import type { BuildingElement, Ground, Layer, P3, Provenance, Quantity, Roof, Segment, Shutter, SolarField, Sunshine } from '../contract.ts';
+import type { BuildingElement, Ground, Layer, Opening, P3, Provenance, Quantity, Roof, Segment, Shutter, SolarField, Steps, Sunshine } from '../contract.ts';
 import { contentsOfWall, disciplineOf, isShutOff, shutOffValves } from '../disciplines.ts';
 import { AROUND, around, type Buried, bankHeights, closest, depthRange, enteredSizes, onSite, passing } from '../ground.ts';
 import { cutEaves } from '../eaves.ts';
@@ -149,6 +149,40 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
   const size = (d: number[], labels: string[], source?: Provenance) => {
     row(labels.join(' × '), format.lengths(d), source ? { value: null, sigma: null, provenance: source, determined: true } : null);
     if (source === 'assumed') rows.at(-1)!.append(h('dd', { class: 'below muted' }, d.length > 1 ? t.sizeAssumed : t.oneAssumed));
+  };
+
+  /** The pane of a door. That there is glass does not say how much of it. */
+  const doorGlass = (d: Opening) => {
+    const w = t.doorGlass;
+    const kind = d.props['core.glazing'];
+    const some = d.type === 'core:door' && d.props['core.door_glass'] === undefined && typeof kind === 'string' && kind !== 'none';
+    if (!d.glass && !some) return;
+    len(w.width, d.glass?.width ?? null);
+    len(w.height, d.glass?.height ?? null);
+    len(w.sill, d.glass?.sill ?? null);
+    if (d.glass?.panes) {
+      if (d.glass.kind === 'part') section(w.title, h('p', { class: 'muted' }, w.middle));
+    } else section(w.title, h('p', { class: 'warn' }, d.glass && (d.glass.kind === 'full' || (d.glass.width && d.glass.height && d.glass.sill)) ? w.misfit : w.unknown));
+  };
+
+  /** What was made from a template and is part of the house: its steps, and which measures of the drawing are only usual ones. */
+  const isFixed = model.groupOf(e) === 'fixed';
+  const isThin = isFixed && model.geo.types[e.type]?.group === 'fixed'; // a partition or a screen: its width is the thickness
+  const builtIn = (d: { type: string; assumed?: string[]; steps?: Steps }, inside: boolean) => {
+    const { steps, assumed } = d;
+    if (steps) {
+      const guess = (...names: string[]) => (names.some((n) => assumed?.includes(n)) ? '~ ' : '');
+      row(f.risers, guess('risers') + String(steps.risers));
+      row(f.rise, guess('risers', 'height') + format.length(steps.rise));
+      if (steps.going !== undefined) row(f.going, guess('risers', 'depth', 'landing') + format.length(steps.going));
+      row(t.landing, guess('landing') + format.length(steps.landing));
+      if (steps.clear_height !== undefined) row(t.landingHeight, guess('height') + format.length(steps.clear_height));
+    }
+    const names: Record<string, string> = isThin ? { width: 'thickness', depth: 'length' } : {};
+    if (assumed?.length) section(t.notEntered, h('p', { class: 'warn' }, `${[...new Set(assumed.map((name) => t.measures[names[name] ?? name] ?? t.otherMeasures))].join(', ')}. ${t.usualValue}`));
+    if (isFixed) section(f.area, h('p', { class: 'muted' }, t.fixedNote));
+    if (d.type === 'core:terrace_roof') section(t.solar.about, h('p', { class: 'muted' }, t.terraceRoofNote));
+    if (steps && inside) section(f.area, h('p', { class: 'muted' }, t.stepsNote));
   };
 
   /** A depth that nobody saw on site has a ~. */
@@ -371,6 +405,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       if (e.type === 'site:tree') {
         size([w, d, height], [t.tree.crown, t.tree.trunk, f.height], source); // one row, because they have one source together
       } else size([w, d, height], [f.width, f.depth, f.height], source);
+      if (e.kind === 'object') builtIn(e.data, false);
       if (e.kind === 'around') section(t.nextDoor, h('p', { class: 'muted' }, t.nextDoorNote));
       break;
     }
@@ -427,6 +462,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       if (d.storeys) row(f.storeys, d.storeys.map((s) => model.storeyName(s, lang)).join(', '));
       section(t.parts.walls, list(d.walls ?? [d.wall]));
       shutter(d.shutter);
+      doorGlass(d);
       break;
     }
     case 'slab':
@@ -479,8 +515,9 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
         else if (d.type === 'core:ceiling_void') {
           size([a, b], [f.width, f.depth]);
           size([height], [f.height], d.size_provenance);
-        } else size(d.size, [f.width, f.depth, f.height], d.size_provenance);
+        } else size(d.size, isThin ? [f.thickness, f.length, f.height] : [f.width, f.depth, f.height], d.size_provenance);
       }
+      builtIn(d, true);
       if ((d.count ?? 1) > 1) row(f.count, String(d.count));
       if (d.spacing) row(f.spacing, format.length(d.spacing));
       if (d.section && d.section !== 'rectangle') row(f.section, t.sections[d.section] ?? d.section);
@@ -641,7 +678,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
   const on = lamps.some((id) => c.lit.has(id));
   return h('div', { class: 'detail-body' },
     h('header', {},
-      h('div', { class: 'grow' }, h('p', { class: 'eyebrow' }, model.typeName(e.type, lang)), h('h2', {}, model.label(e.id, lang))),
+      h('div', { class: 'grow' }, h('p', { class: 'eyebrow' }, model.typeOf(e, lang)), h('h2', {}, model.label(e.id, lang))),
       h('button', { class: 'icon-btn', 'aria-label': t.close, title: t.close, onclick: actions.close }, icon('close'))),
     quality,
     open && h('p', { class: 'note' }, t.undeterminedHint),

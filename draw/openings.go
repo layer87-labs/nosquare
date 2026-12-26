@@ -54,6 +54,20 @@ func sashesOf(o *geometry.Opening, kind string, hinge *int) []building.Sash {
 	return []building.Sash{{From: 0, To: 1, Kind: kind, Hinge: hinge}}
 }
 
+// panesOf are the panes in a door as parts of its width and height; none when nobody knows their size.
+func panesOf(o *geometry.Opening) [][4]float64 {
+	if o.Glass == nil {
+		return nil
+	}
+	q := o.QuadInside
+	width, height := plane.Dist3(q[0], q[1]), plane.Dist3(q[1], q[2])
+	var result [][4]float64
+	for _, x := range o.Glass.Panes {
+		result = append(result, [4]float64{x[0] / width, x[1] / height, x[2] / width, x[3] / height})
+	}
+	return result
+}
+
 // pane is the part of a sash inside its frame; f is the width of the frame as a part of the opening.
 func pane(s building.Sash, f float64) (from, to float64) {
 	from, to = s.From+f/2, s.To-f/2
