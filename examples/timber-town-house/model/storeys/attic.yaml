@@ -1,0 +1,83 @@
+storey: {id: "s-attic", outline: ["p-attic-x1", "p-attic-x2", "p-attic-x3", "p-attic-x4"]}
+points:
+  - {id: "p-attic-x1", kind: "outline"}
+  - {id: "p-attic-x2", kind: "outline"}
+  - {id: "p-attic-x3", kind: "outline"}
+  - {id: "p-attic-x4", kind: "outline"}
+  - {id: "p-loft-1", kind: "corner"}
+  - {id: "p-loft-2", kind: "corner"}
+  - {id: "p-loft-3", kind: "corner"}
+  - {id: "p-loft-4", kind: "corner"}
+  - {id: "p-loft-1-j1", kind: "opening_edge", on: ["p-loft-1", "p-loft-2"]}
+  - {id: "p-loft-1-j2", kind: "opening_edge", on: ["p-loft-1", "p-loft-2"]}
+  - {id: "p-loft-2-j1", kind: "opening_edge", on: ["p-loft-1", "p-loft-2"]}
+  - {id: "p-loft-2-j2", kind: "opening_edge", on: ["p-loft-1", "p-loft-2"]}
+  - {id: "p-loft-back-j1", kind: "opening_edge", on: ["p-loft-3", "p-loft-4"]}
+  - {id: "p-loft-back-j2", kind: "opening_edge", on: ["p-loft-3", "p-loft-4"]}
+rooms:
+  - id: "r-loft"
+    name: "Loft"
+    names: {de: "Dachraum"}
+    type: "core:room"
+    lod: 2
+    boundary:
+      - "p-loft-1"
+      - "p-loft-1-j1"
+      - "p-loft-1-j2"
+      - "p-loft-2-j1"
+      - "p-loft-2-j2"
+      - "p-loft-2"
+      - "p-loft-3"
+      - "p-loft-back-j1"
+      - "p-loft-back-j2"
+      - "p-loft-4"
+    floor: {surface: "points", openings: ["e-stair-upper"]}
+    ceiling: {surface: "roof"}
+    props: {core.use: "storage"}
+walls:
+  - id: "w-loft-street"
+    type: "core:wall"
+    faces: [{room: "r-loft", edge: ["p-loft-1", "p-loft-2"]}, {outline: "s-attic", edge: ["p-attic-x1", "p-attic-x2"]}]
+    build_up: "b-frame-street"
+    top: "roof"
+    props: {Pset_WallCommon.IsExternal: true, core.construction: "timber_frame", core.infill: "wattle_and_daub"}
+  - id: "w-loft-east"
+    type: "core:wall"
+    faces: [{room: "r-loft", edge: ["p-loft-2", "p-loft-3"]}, {outline: "s-attic", edge: ["p-attic-x2", "p-attic-x3"]}]
+    build_up: "b-party"
+    top: "roof"
+    props: {Pset_WallCommon.IsExternal: true}
+  - id: "w-loft-yard"
+    type: "core:wall"
+    faces: [{room: "r-loft", edge: ["p-loft-3", "p-loft-4"]}, {outline: "s-attic", edge: ["p-attic-x3", "p-attic-x4"]}]
+    build_up: "b-frame-yard"
+    top: "roof"
+    props: {Pset_WallCommon.IsExternal: true, core.construction: "timber_frame"}
+  - id: "w-loft-west"
+    type: "core:wall"
+    faces: [{room: "r-loft", edge: ["p-loft-4", "p-loft-1"]}, {outline: "s-attic", edge: ["p-attic-x4", "p-attic-x1"]}]
+    build_up: "b-party"
+    top: "roof"
+    props: {Pset_WallCommon.IsExternal: true}
+openings:
+  - id: "op-loft-1"
+    type: "core:window"
+    host: "w-loft-street"
+    jambs: {inside: ["p-loft-1-j1", "p-loft-1-j2"]}
+    reference: "finished"
+    sashes: [{from: 0, to: 0.5, kind: "turn", hinge: 0}, {from: 0.5, to: 1, kind: "turn", hinge: 1}]
+    props: {core.glazing: "single"}
+  - id: "op-loft-2"
+    type: "core:window"
+    host: "w-loft-street"
+    jambs: {inside: ["p-loft-2-j1", "p-loft-2-j2"]}
+    reference: "finished"
+    sashes: [{from: 0, to: 0.5, kind: "turn", hinge: 0}, {from: 0.5, to: 1, kind: "turn", hinge: 1}]
+    props: {core.glazing: "single"}
+  - id: "op-loft-back"
+    type: "core:window"
+    host: "w-loft-yard"
+    jambs: {inside: ["p-loft-back-j1", "p-loft-back-j2"]}
+    reference: "finished"
+    sashes: [{from: 0, to: 0.5, kind: "turn", hinge: 0}, {from: 0.5, to: 1, kind: "turn", hinge: 1}]
+    props: {core.glazing: "single"}

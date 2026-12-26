@@ -1,0 +1,104 @@
+points:
+  - {id: "p-sill-second-1", kind: "structure"}
+  - {id: "p-sill-second-2", kind: "structure"}
+  - {id: "p-head-beam-second-1", kind: "structure"}
+  - {id: "p-head-beam-second-2", kind: "structure"}
+  - {id: "p-posts-second-1", kind: "structure"}
+  - {id: "p-posts-second-2", kind: "structure"}
+  - {id: "p-posts-second-3", kind: "structure"}
+  - {id: "p-rail-second-1", kind: "structure"}
+  - {id: "p-rail-second-2", kind: "structure"}
+  - {id: "p-brace-second-1-1", kind: "structure"}
+  - {id: "p-brace-second-1-2", kind: "structure"}
+  - {id: "p-brace-second-2-1", kind: "structure"}
+  - {id: "p-brace-second-2-2", kind: "structure"}
+  - {id: "p-foot-second-1-1", kind: "structure"}
+  - {id: "p-foot-second-1-2", kind: "structure"}
+  - {id: "p-foot-second-2-1", kind: "structure"}
+  - {id: "p-foot-second-2-2", kind: "structure"}
+  - {id: "p-head-second-1-1", kind: "structure"}
+  - {id: "p-head-second-1-2", kind: "structure"}
+  - {id: "p-head-second-2-1", kind: "structure"}
+  - {id: "p-head-second-2-2", kind: "structure"}
+elements:
+  - id: "e-sill-second"
+    name: "Sill, second floor"
+    names: {de: "Schwelle, 2. Obergeschoss"}
+    type: "core:beam"
+    line: ["p-sill-second-1", "p-sill-second-2"]
+    level: "axis"
+    passes: ["s-second"]
+    props: {core.material: "oak"}
+  - id: "e-head-beam-second"
+    name: "Head beam, second floor"
+    names: {de: "Rähm, 2. Obergeschoss"}
+    type: "core:beam"
+    line: ["p-head-beam-second-1", "p-head-beam-second-2"]
+    level: "axis"
+    passes: ["s-second"]
+    props: {core.material: "oak"}
+  - id: "e-posts-second"
+    name: "Posts"
+    names: {de: "Ständer"}
+    type: "core:post"
+    line: ["p-posts-second-1", "p-posts-second-2"]
+    level: "axis"
+    towards: "p-posts-second-3"
+    passes: ["s-second"]
+    props: {core.material: "oak"}
+  - id: "e-rail-second"
+    name: "Window rail, second floor"
+    names: {de: "Brustriegel, 2. Obergeschoss"}
+    type: "core:beam"
+    line: ["p-rail-second-1", "p-rail-second-2"]
+    level: "axis"
+    passes: ["s-second"]
+    props: {core.material: "oak"}
+  - id: "e-brace-second-1"
+    name: "Brace west"
+    names: {de: "Strebe West"}
+    type: "core:brace"
+    line: ["p-brace-second-1-1", "p-brace-second-1-2"]
+    level: "axis"
+    passes: ["s-second"]
+    props: {core.material: "oak"}
+  - id: "e-brace-second-2"
+    name: "Brace east"
+    names: {de: "Strebe Ost"}
+    type: "core:brace"
+    line: ["p-brace-second-2-1", "p-brace-second-2-2"]
+    level: "axis"
+    passes: ["s-second"]
+    props: {core.material: "oak"}
+  - id: "e-foot-second-1"
+    name: "Foot brace west"
+    names: {de: "Fußstrebe West"}
+    type: "core:brace"
+    line: ["p-foot-second-1-1", "p-foot-second-1-2"]
+    level: "axis"
+    passes: ["s-second"]
+    props: {core.material: "oak"}
+  - id: "e-foot-second-2"
+    name: "Foot brace east"
+    names: {de: "Fußstrebe Ost"}
+    type: "core:brace"
+    line: ["p-foot-second-2-1", "p-foot-second-2-2"]
+    level: "axis"
+    passes: ["s-second"]
+    props: {core.material: "oak"}
+  - id: "e-head-second-1"
+    name: "Head brace west"
+    names: {de: "Kopfstrebe West"}
+    type: "core:brace"
+    line: ["p-head-second-1-1", "p-head-second-1-2"]
+    level: "axis"
+    passes: ["s-second"]
+    props: {core.material: "oak"}
+  - id: "e-head-second-2"
+    name: "Head brace east"
+    names: {de: "Kopfstrebe Ost"}
+    type: "core:brace"
+    line: ["p-head-second-2-1", "p-head-second-2-2"]
+    level: "axis"
+    passes: ["s-second"]
+    props: {core.material: "oak"}

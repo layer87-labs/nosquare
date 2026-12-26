@@ -1,0 +1,9 @@
+schema: 1
+nosquare: ">=0.1,<0.2"
+locale: "en"
+instruments:
+  laser: {sigma: 3}
+  folding_rule: {sigma: 2}
+  spirit_level: {sigma: 1}
+  total_station: {sigma: 5}
+  plan: {sigma: 50}

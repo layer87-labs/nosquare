@@ -1,0 +1,3 @@
+{"id": "o-told-0001", "kind": "dimension", "target": "b-frame-street/frame", "param": "thickness", "value": 140, "sigma": 10, "source": "statement"}
+{"id": "o-told-0002", "kind": "dimension", "target": "b-inner-frame/frame", "param": "thickness", "value": 100, "sigma": 10, "source": "statement"}
+{"id": "o-told-0003", "kind": "dimension", "target": "b-frame-street/render", "param": "thickness", "value": 10, "sigma": 5, "source": "statement"}

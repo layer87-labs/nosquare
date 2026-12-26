@@ -1,0 +1,207 @@
+storey: {id: "s-second", outline: ["p-second-x1", "p-second-x2", "p-second-x3", "p-second-x4"]}
+points:
+  - {id: "p-second-x1", kind: "outline"}
+  - {id: "p-second-x2", kind: "outline"}
+  - {id: "p-second-x3", kind: "outline"}
+  - {id: "p-second-x4", kind: "outline"}
+  - {id: "p-front-second-1", kind: "corner"}
+  - {id: "p-front-second-2", kind: "corner"}
+  - {id: "p-front-second-3", kind: "corner"}
+  - {id: "p-front-second-4", kind: "corner"}
+  - {id: "p-landing-second-1", kind: "corner"}
+  - {id: "p-landing-second-2", kind: "corner"}
+  - {id: "p-landing-second-3", kind: "corner"}
+  - {id: "p-landing-second-4", kind: "corner"}
+  - {id: "p-chamber-second-1", kind: "corner"}
+  - {id: "p-chamber-second-2", kind: "corner"}
+  - {id: "p-chamber-second-3", kind: "corner"}
+  - {id: "p-chamber-second-4", kind: "corner"}
+  - {id: "p-front-second-1-j1", kind: "opening_edge", on: ["p-front-second-1", "p-front-second-2"]}
+  - {id: "p-front-second-1-j2", kind: "opening_edge", on: ["p-front-second-1", "p-front-second-2"]}
+  - {id: "p-front-second-4-j1", kind: "opening_edge", on: ["p-front-second-1", "p-front-second-2"]}
+  - {id: "p-front-second-4-j2", kind: "opening_edge", on: ["p-front-second-1", "p-front-second-2"]}
+  - {id: "p-front-second-door-j1", kind: "opening_edge", on: ["p-front-second-3", "p-front-second-4"]}
+  - {id: "p-front-second-door-j2", kind: "opening_edge", on: ["p-front-second-3", "p-front-second-4"]}
+  - {id: "p-front-second-door-j3", kind: "opening_edge", on: ["p-landing-second-1", "p-landing-second-2"]}
+  - {id: "p-front-second-door-j4", kind: "opening_edge", on: ["p-landing-second-1", "p-landing-second-2"]}
+  - {id: "p-chamber-second-door-j1", kind: "opening_edge", on: ["p-chamber-second-2", "p-chamber-second-3"]}
+  - {id: "p-chamber-second-door-j2", kind: "opening_edge", on: ["p-chamber-second-2", "p-chamber-second-3"]}
+  - {id: "p-chamber-second-door-j3", kind: "opening_edge", on: ["p-landing-second-4", "p-landing-second-1"]}
+  - {id: "p-chamber-second-door-j4", kind: "opening_edge", on: ["p-landing-second-4", "p-landing-second-1"]}
+  - {id: "p-landing-second-j1", kind: "opening_edge", on: ["p-landing-second-3", "p-landing-second-4"]}
+  - {id: "p-landing-second-j2", kind: "opening_edge", on: ["p-landing-second-3", "p-landing-second-4"]}
+rooms:
+  - id: "r-front-second"
+    name: "Front chamber"
+    names: {de: "Vordere Kammer"}
+    type: "core:room"
+    lod: 2
+    boundary:
+      - "p-front-second-1"
+      - "p-front-second-1-j1"
+      - "p-front-second-1-j2"
+      - "p-front-second-4-j1"
+      - "p-front-second-4-j2"
+      - "p-front-second-2"
+      - "p-front-second-3"
+      - "p-front-second-door-j1"
+      - "p-front-second-door-j2"
+      - "p-front-second-4"
+    floor: {surface: "points"}
+    ceiling: {surface: "points"}
+    props: {core.use: "sleeping"}
+  - id: "r-landing-second"
+    name: "Upper landing"
+    names: {de: "Oberer Flur"}
+    type: "core:room"
+    lod: 2
+    boundary:
+      - "p-landing-second-1"
+      - "p-front-second-door-j4"
+      - "p-front-second-door-j3"
+      - "p-landing-second-2"
+      - "p-landing-second-3"
+      - "p-landing-second-j1"
+      - "p-landing-second-j2"
+      - "p-landing-second-4"
+      - "p-chamber-second-door-j4"
+      - "p-chamber-second-door-j3"
+    floor: {surface: "points", openings: ["e-stair-middle"]}
+    ceiling: {surface: "points"}
+    props: {core.use: "circulation"}
+  - id: "r-chamber-second"
+    name: "Store chamber"
+    names: {de: "Vorratskammer"}
+    type: "core:room"
+    lod: 2
+    boundary:
+      - "p-chamber-second-1"
+      - "p-chamber-second-2"
+      - "p-chamber-second-door-j1"
+      - "p-chamber-second-door-j2"
+      - "p-chamber-second-3"
+      - "p-chamber-second-4"
+    floor: {surface: "points"}
+    ceiling: {surface: "points"}
+    props: {core.use: "storage"}
+walls:
+  - id: "w-front-second-street"
+    type: "core:wall"
+    faces:
+      - {room: "r-front-second", edge: ["p-front-second-1", "p-front-second-2"]}
+      - {outline: "s-second", edge: ["p-second-x1", "p-second-x2"]}
+    build_up: "b-frame-street"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: true, core.construction: "timber_frame", core.infill: "wattle_and_daub"}
+  - id: "w-front-second-east"
+    type: "core:wall"
+    faces:
+      - {room: "r-front-second", edge: ["p-front-second-2", "p-front-second-3"]}
+      - {outline: "s-second", edge: ["p-second-x2", "p-second-x3"]}
+    build_up: "b-party"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: true}
+  - id: "w-front-second-west"
+    type: "core:wall"
+    faces:
+      - {room: "r-front-second", edge: ["p-front-second-4", "p-front-second-1"]}
+      - {outline: "s-second", edge: ["p-second-x4", "p-second-x1"]}
+    build_up: "b-party"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: true}
+  - id: "w-landing-second-east"
+    type: "core:wall"
+    faces:
+      - {room: "r-landing-second", edge: ["p-landing-second-2", "p-landing-second-3"]}
+      - {outline: "s-second", edge: ["p-second-x2", "p-second-x3"]}
+    build_up: "b-party"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: true}
+  - id: "w-landing-second-yard"
+    type: "core:wall"
+    faces:
+      - {room: "r-landing-second", edge: ["p-landing-second-3", "p-landing-second-4"]}
+      - {outline: "s-second", edge: ["p-second-x3", "p-second-x4"]}
+    build_up: "b-frame-yard"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: true, core.construction: "timber_frame"}
+  - id: "w-chamber-second-yard"
+    type: "core:wall"
+    faces:
+      - {room: "r-chamber-second", edge: ["p-chamber-second-3", "p-chamber-second-4"]}
+      - {outline: "s-second", edge: ["p-second-x3", "p-second-x4"]}
+    build_up: "b-frame-yard"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: true, core.construction: "timber_frame"}
+  - id: "w-chamber-second-west"
+    type: "core:wall"
+    faces:
+      - {room: "r-chamber-second", edge: ["p-chamber-second-4", "p-chamber-second-1"]}
+      - {outline: "s-second", edge: ["p-second-x4", "p-second-x1"]}
+    build_up: "b-party"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: true}
+  - id: "w-front-second-landing"
+    type: "core:wall"
+    faces:
+      - {room: "r-front-second", edge: ["p-front-second-3", "p-front-second-4"]}
+      - {room: "r-landing-second", edge: ["p-landing-second-1", "p-landing-second-2"]}
+    build_up: "b-inner-frame"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: false, core.construction: "timber_frame"}
+  - id: "w-front-second-chamber"
+    type: "core:wall"
+    faces:
+      - {room: "r-front-second", edge: ["p-front-second-3", "p-front-second-4"]}
+      - {room: "r-chamber-second", edge: ["p-chamber-second-1", "p-chamber-second-2"]}
+    build_up: "b-inner-frame"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: false, core.construction: "timber_frame"}
+  - id: "w-chamber-second-landing"
+    type: "core:wall"
+    faces:
+      - {room: "r-chamber-second", edge: ["p-chamber-second-2", "p-chamber-second-3"]}
+      - {room: "r-landing-second", edge: ["p-landing-second-4", "p-landing-second-1"]}
+    build_up: "b-inner-frame"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: false, core.construction: "timber_frame"}
+openings:
+  - id: "op-front-second-1"
+    type: "core:window"
+    host: "w-front-second-street"
+    jambs: {inside: ["p-front-second-1-j1", "p-front-second-1-j2"]}
+    reference: "finished"
+    sashes: [{from: 0, to: 0.5, kind: "turn", hinge: 0}, {from: 0.5, to: 1, kind: "turn", hinge: 1}]
+    props: {core.glazing: "single"}
+  - id: "op-front-second-4"
+    type: "core:window"
+    host: "w-front-second-street"
+    jambs: {inside: ["p-front-second-4-j1", "p-front-second-4-j2"]}
+    reference: "finished"
+    sashes: [{from: 0, to: 0.5, kind: "turn", hinge: 0}, {from: 0.5, to: 1, kind: "turn", hinge: 1}]
+    props: {core.glazing: "single"}
+  - id: "op-front-second-door"
+    type: "core:door"
+    host: "w-front-second-landing"
+    jambs:
+      inside: ["p-front-second-door-j1", "p-front-second-door-j2"]
+      outside: ["p-front-second-door-j3", "p-front-second-door-j4"]
+    reference: "structural"
+    hinge: "p-front-second-door-j1"
+    swing: "r-front-second"
+  - id: "op-chamber-second-door"
+    type: "core:door"
+    host: "w-chamber-second-landing"
+    jambs:
+      inside: ["p-chamber-second-door-j1", "p-chamber-second-door-j2"]
+      outside: ["p-chamber-second-door-j3", "p-chamber-second-door-j4"]
+    reference: "structural"
+    hinge: "p-chamber-second-door-j1"
+    swing: "r-chamber-second"
+  - id: "op-landing-second"
+    type: "core:window"
+    host: "w-landing-second-yard"
+    jambs: {inside: ["p-landing-second-j1", "p-landing-second-j2"]}
+    reference: "finished"
+    sashes: [{from: 0, to: 0.5, kind: "turn", hinge: 0}, {from: 0.5, to: 1, kind: "turn", hinge: 1}]
+    props: {core.glazing: "single"}

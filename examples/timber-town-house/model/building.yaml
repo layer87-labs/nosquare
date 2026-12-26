@@ -1,0 +1,35 @@
+building:
+  id: "bldg-timber-town-house"
+  name: "Timber-framed town house"
+  names: {de: "Fachwerkhaus in der Stadt"}
+  description: "Invented example: narrow and deep, the upper floors reach out over the street, frame recorded timber by timber"
+  datum: {point: "p-ground-x1", x_axis_to: "p-ground-x2", storey: "s-ground"}
+storeys:
+  - {id: "s-ground", name: "Ground floor", names: {de: "Erdgeschoss"}}
+  - {id: "s-upper", name: "Upper floor", names: {de: "Erstes Obergeschoss"}}
+  - {id: "s-second", name: "Second floor", names: {de: "Zweites Obergeschoss"}}
+  - {id: "s-attic", name: "Attic", names: {de: "Dachboden"}}
+build_ups:
+  - id: "b-frame-street"
+    name: "Timber-framed wall, street, frame visible"
+    layers:
+      - {id: "plaster_in", function: "plaster", material: "clay plaster"}
+      - {id: "frame", function: "structure", material: "oak frame with wattle and daub"}
+      - {id: "render", function: "plaster", material: "lime render"}
+  - id: "b-frame-yard"
+    name: "Timber-framed wall, yard, frame under render"
+    layers:
+      - {id: "plaster_in", function: "plaster", material: "clay plaster"}
+      - {id: "frame", function: "structure", material: "oak frame with wattle and daub"}
+      - {id: "render", function: "plaster", material: "lime render"}
+  - id: "b-party"
+    name: "Party wall, never opened"
+    layers:
+      - {id: "plaster_in", function: "plaster", material: "lime plaster"}
+      - {id: "structure", function: "structure", material: "unknown"}
+  - id: "b-inner-frame"
+    name: "Inner wall, timber-framed under plaster"
+    layers:
+      - {id: "plaster_a", function: "plaster", material: "clay plaster"}
+      - {id: "frame", function: "structure", material: "oak frame with clay"}
+      - {id: "plaster_b", function: "plaster", material: "clay plaster"}

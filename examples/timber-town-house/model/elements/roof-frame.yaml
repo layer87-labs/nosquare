@@ -1,0 +1,163 @@
+points:
+  - {id: "p-rafters-west-1", kind: "structure"}
+  - {id: "p-rafters-west-2", kind: "structure"}
+  - {id: "p-rafters-west-3", kind: "structure"}
+  - {id: "p-rafters-east-1", kind: "structure"}
+  - {id: "p-rafters-east-2", kind: "structure"}
+  - {id: "p-rafters-east-3", kind: "structure"}
+  - {id: "p-collars-1", kind: "structure"}
+  - {id: "p-collars-2", kind: "structure"}
+  - {id: "p-collars-3", kind: "structure"}
+  - {id: "p-purlin-west-1", kind: "structure"}
+  - {id: "p-purlin-west-2", kind: "structure"}
+  - {id: "p-queen-post-west-1-1", kind: "structure"}
+  - {id: "p-queen-post-west-1-2", kind: "structure"}
+  - {id: "p-queen-brace-west-1-1-1", kind: "structure"}
+  - {id: "p-queen-brace-west-1-1-2", kind: "structure"}
+  - {id: "p-queen-brace-west-1-2-1", kind: "structure"}
+  - {id: "p-queen-brace-west-1-2-2", kind: "structure"}
+  - {id: "p-queen-post-west-2-1", kind: "structure"}
+  - {id: "p-queen-post-west-2-2", kind: "structure"}
+  - {id: "p-queen-brace-west-2-1-1", kind: "structure"}
+  - {id: "p-queen-brace-west-2-1-2", kind: "structure"}
+  - {id: "p-queen-brace-west-2-2-1", kind: "structure"}
+  - {id: "p-queen-brace-west-2-2-2", kind: "structure"}
+  - {id: "p-purlin-east-1", kind: "structure"}
+  - {id: "p-purlin-east-2", kind: "structure"}
+  - {id: "p-queen-post-east-1-1", kind: "structure"}
+  - {id: "p-queen-post-east-1-2", kind: "structure"}
+  - {id: "p-queen-brace-east-1-1-1", kind: "structure"}
+  - {id: "p-queen-brace-east-1-1-2", kind: "structure"}
+  - {id: "p-queen-brace-east-1-2-1", kind: "structure"}
+  - {id: "p-queen-brace-east-1-2-2", kind: "structure"}
+  - {id: "p-queen-post-east-2-1", kind: "structure"}
+  - {id: "p-queen-post-east-2-2", kind: "structure"}
+  - {id: "p-queen-brace-east-2-1-1", kind: "structure"}
+  - {id: "p-queen-brace-east-2-1-2", kind: "structure"}
+  - {id: "p-queen-brace-east-2-2-1", kind: "structure"}
+  - {id: "p-queen-brace-east-2-2-2", kind: "structure"}
+elements:
+  - id: "e-rafters-west"
+    name: "Rafters west"
+    names: {de: "Sparren West"}
+    type: "core:rafter"
+    line: ["p-rafters-west-1", "p-rafters-west-2"]
+    level: "top"
+    ends: "plumb"
+    towards: "p-rafters-west-3"
+    props: {core.material: "oak"}
+  - id: "e-rafters-east"
+    name: "Rafters east"
+    names: {de: "Sparren Ost"}
+    type: "core:rafter"
+    line: ["p-rafters-east-1", "p-rafters-east-2"]
+    level: "top"
+    ends: "plumb"
+    towards: "p-rafters-east-3"
+    props: {core.material: "oak"}
+  - id: "e-collars"
+    name: "Collar beams"
+    names: {de: "Kehlbalken"}
+    type: "core:collar_tie"
+    line: ["p-collars-1", "p-collars-2"]
+    level: "top"
+    towards: "p-collars-3"
+    props: {core.material: "oak"}
+  - id: "e-purlin-west"
+    name: "Purlin west"
+    names: {de: "Stuhlrähm West"}
+    type: "core:purlin"
+    line: ["p-purlin-west-1", "p-purlin-west-2"]
+    level: "top"
+    props: {core.material: "oak"}
+  - id: "e-queen-post-west-1"
+    name: "Queen post west 1"
+    names: {de: "Stuhlsäule West 1"}
+    type: "core:post"
+    line: ["p-queen-post-west-1-1", "p-queen-post-west-1-2"]
+    level: "axis"
+    props: {core.material: "oak"}
+  - id: "e-queen-brace-west-1-1"
+    name: "Brace at the queen post west 1, front"
+    names: {de: "Kopfband Stuhlsäule West 1, vorn"}
+    type: "core:brace"
+    line: ["p-queen-brace-west-1-1-1", "p-queen-brace-west-1-1-2"]
+    level: "axis"
+    props: {core.material: "oak"}
+  - id: "e-queen-brace-west-1-2"
+    name: "Brace at the queen post west 1, back"
+    names: {de: "Kopfband Stuhlsäule West 1, hinten"}
+    type: "core:brace"
+    line: ["p-queen-brace-west-1-2-1", "p-queen-brace-west-1-2-2"]
+    level: "axis"
+    props: {core.material: "oak"}
+  - id: "e-queen-post-west-2"
+    name: "Queen post west 2"
+    names: {de: "Stuhlsäule West 2"}
+    type: "core:post"
+    line: ["p-queen-post-west-2-1", "p-queen-post-west-2-2"]
+    level: "axis"
+    props: {core.material: "oak"}
+  - id: "e-queen-brace-west-2-1"
+    name: "Brace at the queen post west 2, front"
+    names: {de: "Kopfband Stuhlsäule West 2, vorn"}
+    type: "core:brace"
+    line: ["p-queen-brace-west-2-1-1", "p-queen-brace-west-2-1-2"]
+    level: "axis"
+    props: {core.material: "oak"}
+  - id: "e-queen-brace-west-2-2"
+    name: "Brace at the queen post west 2, back"
+    names: {de: "Kopfband Stuhlsäule West 2, hinten"}
+    type: "core:brace"
+    line: ["p-queen-brace-west-2-2-1", "p-queen-brace-west-2-2-2"]
+    level: "axis"
+    props: {core.material: "oak"}
+  - id: "e-purlin-east"
+    name: "Purlin east"
+    names: {de: "Stuhlrähm Ost"}
+    type: "core:purlin"
+    line: ["p-purlin-east-1", "p-purlin-east-2"]
+    level: "top"
+    props: {core.material: "oak"}
+  - id: "e-queen-post-east-1"
+    name: "Queen post east 1"
+    names: {de: "Stuhlsäule Ost 1"}
+    type: "core:post"
+    line: ["p-queen-post-east-1-1", "p-queen-post-east-1-2"]
+    level: "axis"
+    props: {core.material: "oak"}
+  - id: "e-queen-brace-east-1-1"
+    name: "Brace at the queen post east 1, front"
+    names: {de: "Kopfband Stuhlsäule Ost 1, vorn"}
+    type: "core:brace"
+    line: ["p-queen-brace-east-1-1-1", "p-queen-brace-east-1-1-2"]
+    level: "axis"
+    props: {core.material: "oak"}
+  - id: "e-queen-brace-east-1-2"
+    name: "Brace at the queen post east 1, back"
+    names: {de: "Kopfband Stuhlsäule Ost 1, hinten"}
+    type: "core:brace"
+    line: ["p-queen-brace-east-1-2-1", "p-queen-brace-east-1-2-2"]
+    level: "axis"
+    props: {core.material: "oak"}
+  - id: "e-queen-post-east-2"
+    name: "Queen post east 2"
+    names: {de: "Stuhlsäule Ost 2"}
+    type: "core:post"
+    line: ["p-queen-post-east-2-1", "p-queen-post-east-2-2"]
+    level: "axis"
+    props: {core.material: "oak"}
+  - id: "e-queen-brace-east-2-1"
+    name: "Brace at the queen post east 2, front"
+    names: {de: "Kopfband Stuhlsäule Ost 2, vorn"}
+    type: "core:brace"
+    line: ["p-queen-brace-east-2-1-1", "p-queen-brace-east-2-1-2"]
+    level: "axis"
+    props: {core.material: "oak"}
+  - id: "e-queen-brace-east-2-2"
+    name: "Brace at the queen post east 2, back"
+    names: {de: "Kopfband Stuhlsäule Ost 2, hinten"}
+    type: "core:brace"
+    line: ["p-queen-brace-east-2-2-1", "p-queen-brace-east-2-2-2"]
+    level: "axis"
+    props: {core.material: "oak"}

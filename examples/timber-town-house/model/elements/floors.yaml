@@ -1,0 +1,227 @@
+points:
+  - {id: "p-joists-upper-1", kind: "structure"}
+  - {id: "p-joists-upper-2", kind: "structure"}
+  - {id: "p-joists-upper-3", kind: "structure"}
+  - {id: "p-joist-upper-front-1", kind: "structure"}
+  - {id: "p-joist-upper-front-2", kind: "structure"}
+  - {id: "p-joist-upper-back-1", kind: "structure"}
+  - {id: "p-joist-upper-back-2", kind: "structure"}
+  - {id: "p-trimmer-upper-front-1", kind: "structure"}
+  - {id: "p-trimmer-upper-front-2", kind: "structure"}
+  - {id: "p-trimmer-upper-back-1", kind: "structure"}
+  - {id: "p-trimmer-upper-back-2", kind: "structure"}
+  - {id: "p-joists-second-1", kind: "structure"}
+  - {id: "p-joists-second-2", kind: "structure"}
+  - {id: "p-joists-second-3", kind: "structure"}
+  - {id: "p-joist-second-front-1", kind: "structure"}
+  - {id: "p-joist-second-front-2", kind: "structure"}
+  - {id: "p-joist-second-back-1", kind: "structure"}
+  - {id: "p-joist-second-back-2", kind: "structure"}
+  - {id: "p-trimmer-second-front-1", kind: "structure"}
+  - {id: "p-trimmer-second-front-2", kind: "structure"}
+  - {id: "p-trimmer-second-back-1", kind: "structure"}
+  - {id: "p-trimmer-second-back-2", kind: "structure"}
+  - {id: "p-joists-attic-1", kind: "structure"}
+  - {id: "p-joists-attic-2", kind: "structure"}
+  - {id: "p-joists-attic-3", kind: "structure"}
+  - {id: "p-joist-attic-front-1", kind: "structure"}
+  - {id: "p-joist-attic-front-2", kind: "structure"}
+  - {id: "p-joist-attic-back-1", kind: "structure"}
+  - {id: "p-joist-attic-back-2", kind: "structure"}
+  - {id: "p-trimmer-attic-front-1", kind: "structure"}
+  - {id: "p-trimmer-attic-front-2", kind: "structure"}
+  - {id: "p-trimmer-attic-back-1", kind: "structure"}
+  - {id: "p-trimmer-attic-back-2", kind: "structure"}
+  - {id: "p-girder-ground-1", kind: "structure"}
+  - {id: "p-girder-ground-2", kind: "structure"}
+  - {id: "p-girder-upper-1", kind: "structure"}
+  - {id: "p-girder-upper-2", kind: "structure"}
+  - {id: "p-post-girder-upper-1", kind: "structure"}
+  - {id: "p-post-girder-upper-2", kind: "structure"}
+  - {id: "p-brace-girder-upper-1-1", kind: "structure"}
+  - {id: "p-brace-girder-upper-1-2", kind: "structure"}
+  - {id: "p-brace-girder-upper-2-1", kind: "structure"}
+  - {id: "p-brace-girder-upper-2-2", kind: "structure"}
+  - {id: "p-girder-second-1", kind: "structure"}
+  - {id: "p-girder-second-2", kind: "structure"}
+  - {id: "p-post-girder-second-1", kind: "structure"}
+  - {id: "p-post-girder-second-2", kind: "structure"}
+  - {id: "p-brace-girder-second-1-1", kind: "structure"}
+  - {id: "p-brace-girder-second-1-2", kind: "structure"}
+  - {id: "p-brace-girder-second-2-1", kind: "structure"}
+  - {id: "p-brace-girder-second-2-2", kind: "structure"}
+elements:
+  - id: "e-joists-upper"
+    name: "Joists below the upper floor"
+    names: {de: "Deckenbalken unter dem 1. Obergeschoss"}
+    type: "core:beam"
+    line: ["p-joists-upper-1", "p-joists-upper-2"]
+    level: "top"
+    omit: [5]
+    towards: "p-joists-upper-3"
+    props: {core.material: "oak"}
+  - id: "e-joist-upper-front"
+    name: "Joist in front of the stair, upper floor"
+    names: {de: "Balken vor der Treppe, 1. Obergeschoss"}
+    type: "core:beam"
+    line: ["p-joist-upper-front-1", "p-joist-upper-front-2"]
+    level: "top"
+    props: {core.material: "oak"}
+  - id: "e-joist-upper-back"
+    name: "Joist behind the stair, upper floor"
+    names: {de: "Balken hinter der Treppe, 1. Obergeschoss"}
+    type: "core:beam"
+    line: ["p-joist-upper-back-1", "p-joist-upper-back-2"]
+    level: "top"
+    props: {core.material: "oak"}
+  - id: "e-trimmer-upper-front"
+    name: "Trimmer front, upper floor"
+    names: {de: "Wechsel vorn, 1. Obergeschoss"}
+    type: "core:trimmer"
+    line: ["p-trimmer-upper-front-1", "p-trimmer-upper-front-2"]
+    level: "top"
+    props: {core.material: "oak"}
+  - id: "e-trimmer-upper-back"
+    name: "Trimmer back, upper floor"
+    names: {de: "Wechsel hinten, 1. Obergeschoss"}
+    type: "core:trimmer"
+    line: ["p-trimmer-upper-back-1", "p-trimmer-upper-back-2"]
+    level: "top"
+    props: {core.material: "oak"}
+  - id: "e-joists-second"
+    name: "Joists below the second floor"
+    names: {de: "Deckenbalken unter dem 2. Obergeschoss"}
+    type: "core:beam"
+    line: ["p-joists-second-1", "p-joists-second-2"]
+    level: "top"
+    omit: [5]
+    towards: "p-joists-second-3"
+    props: {core.material: "oak"}
+  - id: "e-joist-second-front"
+    name: "Joist in front of the stair, second floor"
+    names: {de: "Balken vor der Treppe, 2. Obergeschoss"}
+    type: "core:beam"
+    line: ["p-joist-second-front-1", "p-joist-second-front-2"]
+    level: "top"
+    props: {core.material: "oak"}
+  - id: "e-joist-second-back"
+    name: "Joist behind the stair, second floor"
+    names: {de: "Balken hinter der Treppe, 2. Obergeschoss"}
+    type: "core:beam"
+    line: ["p-joist-second-back-1", "p-joist-second-back-2"]
+    level: "top"
+    props: {core.material: "oak"}
+  - id: "e-trimmer-second-front"
+    name: "Trimmer front, second floor"
+    names: {de: "Wechsel vorn, 2. Obergeschoss"}
+    type: "core:trimmer"
+    line: ["p-trimmer-second-front-1", "p-trimmer-second-front-2"]
+    level: "top"
+    props: {core.material: "oak"}
+  - id: "e-trimmer-second-back"
+    name: "Trimmer back, second floor"
+    names: {de: "Wechsel hinten, 2. Obergeschoss"}
+    type: "core:trimmer"
+    line: ["p-trimmer-second-back-1", "p-trimmer-second-back-2"]
+    level: "top"
+    props: {core.material: "oak"}
+  - id: "e-joists-attic"
+    name: "Joists below the attic"
+    names: {de: "Deckenbalken unter dem Dachboden"}
+    type: "core:beam"
+    line: ["p-joists-attic-1", "p-joists-attic-2"]
+    level: "top"
+    omit: [5]
+    towards: "p-joists-attic-3"
+    props: {core.material: "oak"}
+  - id: "e-joist-attic-front"
+    name: "Joist in front of the stair, gable"
+    names: {de: "Balken vor der Treppe, Giebel"}
+    type: "core:beam"
+    line: ["p-joist-attic-front-1", "p-joist-attic-front-2"]
+    level: "top"
+    props: {core.material: "oak"}
+  - id: "e-joist-attic-back"
+    name: "Joist behind the stair, gable"
+    names: {de: "Balken hinter der Treppe, Giebel"}
+    type: "core:beam"
+    line: ["p-joist-attic-back-1", "p-joist-attic-back-2"]
+    level: "top"
+    props: {core.material: "oak"}
+  - id: "e-trimmer-attic-front"
+    name: "Trimmer front, gable"
+    names: {de: "Wechsel vorn, Giebel"}
+    type: "core:trimmer"
+    line: ["p-trimmer-attic-front-1", "p-trimmer-attic-front-2"]
+    level: "top"
+    props: {core.material: "oak"}
+  - id: "e-trimmer-attic-back"
+    name: "Trimmer back, gable"
+    names: {de: "Wechsel hinten, Giebel"}
+    type: "core:trimmer"
+    line: ["p-trimmer-attic-back-1", "p-trimmer-attic-back-2"]
+    level: "top"
+    props: {core.material: "oak"}
+  - id: "e-girder-ground"
+    name: "Girder, ground floor"
+    names: {de: "Unterzug, Erdgeschoss"}
+    type: "core:beam"
+    line: ["p-girder-ground-1", "p-girder-ground-2"]
+    level: "top"
+    props: {core.material: "oak"}
+  - id: "e-girder-upper"
+    name: "Girder, upper floor"
+    names: {de: "Unterzug, 1. Obergeschoss"}
+    type: "core:beam"
+    line: ["p-girder-upper-1", "p-girder-upper-2"]
+    level: "top"
+    props: {core.material: "oak"}
+  - id: "e-post-girder-upper"
+    name: "Post below the girder, upper floor"
+    names: {de: "Ständer unter dem Unterzug, 1. Obergeschoss"}
+    type: "core:post"
+    line: ["p-post-girder-upper-1", "p-post-girder-upper-2"]
+    level: "axis"
+    props: {core.material: "oak"}
+  - id: "e-brace-girder-upper-1"
+    name: "Head brace 1, upper floor"
+    names: {de: "Kopfband 1, 1. Obergeschoss"}
+    type: "core:brace"
+    line: ["p-brace-girder-upper-1-1", "p-brace-girder-upper-1-2"]
+    level: "axis"
+    props: {core.material: "oak"}
+  - id: "e-brace-girder-upper-2"
+    name: "Head brace 2, upper floor"
+    names: {de: "Kopfband 2, 1. Obergeschoss"}
+    type: "core:brace"
+    line: ["p-brace-girder-upper-2-1", "p-brace-girder-upper-2-2"]
+    level: "axis"
+    props: {core.material: "oak"}
+  - id: "e-girder-second"
+    name: "Girder, second floor"
+    names: {de: "Unterzug, 2. Obergeschoss"}
+    type: "core:beam"
+    line: ["p-girder-second-1", "p-girder-second-2"]
+    level: "top"
+    props: {core.material: "oak"}
+  - id: "e-post-girder-second"
+    name: "Post below the girder, second floor"
+    names: {de: "Ständer unter dem Unterzug, 2. Obergeschoss"}
+    type: "core:post"
+    line: ["p-post-girder-second-1", "p-post-girder-second-2"]
+    level: "axis"
+    props: {core.material: "oak"}
+  - id: "e-brace-girder-second-1"
+    name: "Head brace 1, second floor"
+    names: {de: "Kopfband 1, 2. Obergeschoss"}
+    type: "core:brace"
+    line: ["p-brace-girder-second-1-1", "p-brace-girder-second-1-2"]
+    level: "axis"
+    props: {core.material: "oak"}
+  - id: "e-brace-girder-second-2"
+    name: "Head brace 2, second floor"
+    names: {de: "Kopfband 2, 2. Obergeschoss"}
+    type: "core:brace"
+    line: ["p-brace-girder-second-2-1", "p-brace-girder-second-2-2"]
+    level: "axis"
+    props: {core.material: "oak"}

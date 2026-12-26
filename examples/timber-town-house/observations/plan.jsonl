@@ -1,0 +1,60 @@
+{"id": "o-plan-0001", "kind": "coordinate", "at": "p-ground-x3", "value": [5718, 9493], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0002", "kind": "coordinate", "at": "p-ground-x4", "value": [102, 9403], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0003", "kind": "coordinate", "at": "p-parlour-1", "value": [192, 138], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0004", "kind": "coordinate", "at": "p-parlour-2", "value": [3502, 156], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0005", "kind": "coordinate", "at": "p-parlour-3", "value": [3512, 3907], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0006", "kind": "coordinate", "at": "p-parlour-4", "value": [233, 3878], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0007", "kind": "coordinate", "at": "p-hall-1", "value": [3613, 164], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0008", "kind": "coordinate", "at": "p-hall-2", "value": [5430, 140], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0009", "kind": "coordinate", "at": "p-hall-3", "value": [5524, 9316], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0010", "kind": "coordinate", "at": "p-hall-4", "value": [3705, 9276], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0011", "kind": "coordinate", "at": "p-kitchen-1", "value": [247, 4032], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0012", "kind": "coordinate", "at": "p-kitchen-2", "value": [3529, 4061], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0013", "kind": "coordinate", "at": "p-kitchen-3", "value": [3600, 9289], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0014", "kind": "coordinate", "at": "p-kitchen-4", "value": [298, 9226], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0015", "kind": "coordinate", "at": "p-upper-x3", "value": [5709, 9487], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0016", "kind": "coordinate", "at": "p-upper-x4", "value": [128, 9411], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0017", "kind": "coordinate", "at": "p-front-upper-1", "value": [186, -143], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0018", "kind": "coordinate", "at": "p-front-upper-2", "value": [5416, -154], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0019", "kind": "coordinate", "at": "p-front-upper-3", "value": [5477, 3966], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0020", "kind": "coordinate", "at": "p-front-upper-4", "value": [222, 3918], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0021", "kind": "coordinate", "at": "p-landing-upper-1", "value": [3668, 4053], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0022", "kind": "coordinate", "at": "p-landing-upper-2", "value": [5471, 4065], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0023", "kind": "coordinate", "at": "p-landing-upper-3", "value": [5524, 9306], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0024", "kind": "coordinate", "at": "p-landing-upper-4", "value": [3722, 9293], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0025", "kind": "coordinate", "at": "p-chamber-upper-1", "value": [232, 4033], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0026", "kind": "coordinate", "at": "p-chamber-upper-2", "value": [3501, 4065], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0027", "kind": "coordinate", "at": "p-chamber-upper-3", "value": [3618, 9296], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0028", "kind": "coordinate", "at": "p-chamber-upper-4", "value": [302, 9220], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0029", "kind": "coordinate", "at": "p-second-x3", "value": [5699, 9500], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0030", "kind": "coordinate", "at": "p-second-x4", "value": [117, 9393], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0031", "kind": "coordinate", "at": "p-front-second-1", "value": [201, -408], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0032", "kind": "coordinate", "at": "p-front-second-2", "value": [5429, -416], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0033", "kind": "coordinate", "at": "p-front-second-3", "value": [5449, 3964], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0034", "kind": "coordinate", "at": "p-front-second-4", "value": [233, 3876], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0035", "kind": "coordinate", "at": "p-landing-second-1", "value": [3653, 4056], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0036", "kind": "coordinate", "at": "p-landing-second-2", "value": [5484, 4040], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0037", "kind": "coordinate", "at": "p-landing-second-3", "value": [5544, 9293], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0038", "kind": "coordinate", "at": "p-landing-second-4", "value": [3715, 9286], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0039", "kind": "coordinate", "at": "p-chamber-second-1", "value": [211, 4048], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0040", "kind": "coordinate", "at": "p-chamber-second-2", "value": [3534, 4045], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0041", "kind": "coordinate", "at": "p-chamber-second-3", "value": [3600, 9298], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0042", "kind": "coordinate", "at": "p-chamber-second-4", "value": [284, 9222], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0043", "kind": "coordinate", "at": "p-attic-x3", "value": [5713, 9532], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0044", "kind": "coordinate", "at": "p-attic-x4", "value": [92, 9391], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0045", "kind": "coordinate", "at": "p-loft-1", "value": [165, -580], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0046", "kind": "coordinate", "at": "p-loft-2", "value": [5427, -593], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0047", "kind": "coordinate", "at": "p-loft-3", "value": [5511, 9316], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0048", "kind": "coordinate", "at": "p-loft-4", "value": [286, 9203], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0049", "kind": "coordinate", "at": "p-roof-1", "value": [35, 9578, 8168], "sigma": 30, "instrument": "plan", "source": "survey"}
+{"id": "o-plan-0050", "kind": "coordinate", "at": "p-roof-2", "value": [-92, -1020, 8168], "sigma": 30, "instrument": "plan", "source": "survey"}
+{"id": "o-plan-0051", "kind": "coordinate", "at": "p-roof-3", "value": [2788, -1020, 11854], "sigma": 30, "instrument": "plan", "source": "survey"}
+{"id": "o-plan-0052", "kind": "coordinate", "at": "p-roof-4", "value": [2915, 9634, 11854], "sigma": 30, "instrument": "plan", "source": "survey"}
+{"id": "o-plan-0053", "kind": "coordinate", "at": "p-roof-5", "value": [5668, -1020, 8168], "sigma": 30, "instrument": "plan", "source": "survey"}
+{"id": "o-plan-0054", "kind": "coordinate", "at": "p-roof-6", "value": [5795, 9689, 8168], "sigma": 30, "instrument": "plan", "source": "survey"}
+{"id": "o-plan-0055", "kind": "coordinate", "at": "p-stair-lower-1", "value": [4067, 4330], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0056", "kind": "coordinate", "at": "p-stair-lower-2", "value": [4093, 6965], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0057", "kind": "coordinate", "at": "p-stair-middle-1", "value": [4087, 4342], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0058", "kind": "coordinate", "at": "p-stair-middle-2", "value": [4117, 6744], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0059", "kind": "coordinate", "at": "p-stair-upper-1", "value": [4070, 4341], "sigma": 60, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0060", "kind": "coordinate", "at": "p-stair-upper-2", "value": [4087, 6772], "sigma": 60, "instrument": "plan", "source": "plan"}

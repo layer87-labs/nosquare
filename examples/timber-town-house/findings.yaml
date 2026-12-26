@@ -1,0 +1,71 @@
+findings:
+  - confirmation:
+      at: "2026-04-12"
+      by: "surveyor"
+      statement: "The kitchen lies one step lower than the hall"
+      valid_within: 10
+    derived: {unit: "mm", value: 139.9}
+    id: "f-level-change-between-rooms-r-kitchen-r-hall-op-kitchen-door"
+    objects: ["r-kitchen", "r-hall", "op-kitchen-door"]
+    rule: "level_change_between_rooms"
+    status: "confirmed"
+  - confirmation:
+      at: "2026-04-12"
+      by: "surveyor"
+      statement: "The floor sinks towards the street, where the storey reaches out"
+      valid_within: 3
+    derived: {unit: "mm/m", value: 5.9}
+    id: "f-surface-not-level-r-chamber-upper-floor"
+    objects: ["r-chamber-upper", "floor"]
+    rule: "surface_not_level"
+    status: "confirmed"
+  - confirmation:
+      at: "2026-04-12"
+      by: "surveyor"
+      statement: "The floor sinks towards the street, where the storey reaches out"
+      valid_within: 3
+    derived: {unit: "mm/m", value: 5.9}
+    id: "f-surface-not-level-r-front-upper-floor"
+    objects: ["r-front-upper", "floor"]
+    rule: "surface_not_level"
+    status: "confirmed"
+  - confirmation:
+      at: "2026-04-12"
+      by: "surveyor"
+      statement: "The ceiling follows the floor above, which sinks towards the street"
+      valid_within: 3
+    derived: {unit: "mm/m", value: 5.7}
+    id: "f-surface-not-level-r-hall-ceiling"
+    objects: ["r-hall", "ceiling"]
+    rule: "surface_not_level"
+    status: "confirmed"
+  - confirmation:
+      at: "2026-04-12"
+      by: "surveyor"
+      statement: "The ceiling follows the floor above, which sinks towards the street"
+      valid_within: 3
+    derived: {unit: "mm/m", value: 6.2}
+    id: "f-surface-not-level-r-kitchen-ceiling"
+    objects: ["r-kitchen", "ceiling"]
+    rule: "surface_not_level"
+    status: "confirmed"
+  - confirmation:
+      at: "2026-04-12"
+      by: "surveyor"
+      statement: "The floor sinks towards the street, where the storey reaches out"
+      valid_within: 3
+    derived: {unit: "mm/m", value: 5.9}
+    id: "f-surface-not-level-r-landing-upper-floor"
+    objects: ["r-landing-upper", "floor"]
+    rule: "surface_not_level"
+    status: "confirmed"
+  - confirmation:
+      at: "2026-04-12"
+      by: "surveyor"
+      statement: "The ceiling follows the floor above, which sinks towards the street"
+      valid_within: 3
+    derived: {unit: "mm/m", value: 6.1}
+    id: "f-surface-not-level-r-parlour-ceiling"
+    objects: ["r-parlour", "ceiling"]
+    rule: "surface_not_level"
+    status: "confirmed"

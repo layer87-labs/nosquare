@@ -1,0 +1,240 @@
+storey: {id: "s-upper", outline: ["p-upper-x1", "p-upper-x2", "p-upper-x3", "p-upper-x4"]}
+points:
+  - {id: "p-upper-x1", kind: "outline"}
+  - {id: "p-upper-x2", kind: "outline"}
+  - {id: "p-upper-x3", kind: "outline"}
+  - {id: "p-upper-x4", kind: "outline"}
+  - {id: "p-front-upper-1", kind: "corner"}
+  - {id: "p-front-upper-2", kind: "corner"}
+  - {id: "p-front-upper-3", kind: "corner"}
+  - {id: "p-front-upper-4", kind: "corner"}
+  - {id: "p-landing-upper-1", kind: "corner"}
+  - {id: "p-landing-upper-2", kind: "corner"}
+  - {id: "p-landing-upper-3", kind: "corner"}
+  - {id: "p-landing-upper-4", kind: "corner"}
+  - {id: "p-chamber-upper-1", kind: "corner"}
+  - {id: "p-chamber-upper-2", kind: "corner"}
+  - {id: "p-chamber-upper-3", kind: "corner"}
+  - {id: "p-chamber-upper-4", kind: "corner"}
+  - {id: "p-front-upper-1-j1", kind: "opening_edge", on: ["p-front-upper-1", "p-front-upper-2"]}
+  - {id: "p-front-upper-1-j2", kind: "opening_edge", on: ["p-front-upper-1", "p-front-upper-2"]}
+  - {id: "p-front-upper-2-j1", kind: "opening_edge", on: ["p-front-upper-1", "p-front-upper-2"]}
+  - {id: "p-front-upper-2-j2", kind: "opening_edge", on: ["p-front-upper-1", "p-front-upper-2"]}
+  - {id: "p-front-upper-3-j1", kind: "opening_edge", on: ["p-front-upper-1", "p-front-upper-2"]}
+  - {id: "p-front-upper-3-j2", kind: "opening_edge", on: ["p-front-upper-1", "p-front-upper-2"]}
+  - {id: "p-front-upper-4-j1", kind: "opening_edge", on: ["p-front-upper-1", "p-front-upper-2"]}
+  - {id: "p-front-upper-4-j2", kind: "opening_edge", on: ["p-front-upper-1", "p-front-upper-2"]}
+  - {id: "p-front-upper-door-j1", kind: "opening_edge", on: ["p-front-upper-3", "p-front-upper-4"]}
+  - {id: "p-front-upper-door-j2", kind: "opening_edge", on: ["p-front-upper-3", "p-front-upper-4"]}
+  - {id: "p-front-upper-door-j3", kind: "opening_edge", on: ["p-landing-upper-1", "p-landing-upper-2"]}
+  - {id: "p-front-upper-door-j4", kind: "opening_edge", on: ["p-landing-upper-1", "p-landing-upper-2"]}
+  - {id: "p-chamber-upper-door-j1", kind: "opening_edge", on: ["p-chamber-upper-2", "p-chamber-upper-3"]}
+  - {id: "p-chamber-upper-door-j2", kind: "opening_edge", on: ["p-chamber-upper-2", "p-chamber-upper-3"]}
+  - {id: "p-chamber-upper-door-j3", kind: "opening_edge", on: ["p-landing-upper-4", "p-landing-upper-1"]}
+  - {id: "p-chamber-upper-door-j4", kind: "opening_edge", on: ["p-landing-upper-4", "p-landing-upper-1"]}
+  - {id: "p-landing-upper-j1", kind: "opening_edge", on: ["p-landing-upper-3", "p-landing-upper-4"]}
+  - {id: "p-landing-upper-j2", kind: "opening_edge", on: ["p-landing-upper-3", "p-landing-upper-4"]}
+  - {id: "p-chamber-upper-j1", kind: "opening_edge", on: ["p-chamber-upper-3", "p-chamber-upper-4"]}
+  - {id: "p-chamber-upper-j2", kind: "opening_edge", on: ["p-chamber-upper-3", "p-chamber-upper-4"]}
+rooms:
+  - id: "r-front-upper"
+    name: "Front room"
+    names: {de: "Gute Stube"}
+    type: "core:room"
+    lod: 2
+    boundary:
+      - "p-front-upper-1"
+      - "p-front-upper-1-j1"
+      - "p-front-upper-1-j2"
+      - "p-front-upper-2-j1"
+      - "p-front-upper-2-j2"
+      - "p-front-upper-3-j1"
+      - "p-front-upper-3-j2"
+      - "p-front-upper-4-j1"
+      - "p-front-upper-4-j2"
+      - "p-front-upper-2"
+      - "p-front-upper-3"
+      - "p-front-upper-door-j1"
+      - "p-front-upper-door-j2"
+      - "p-front-upper-4"
+    floor: {surface: "points"}
+    ceiling: {surface: "points"}
+    props: {core.use: "living"}
+  - id: "r-landing-upper"
+    name: "Landing"
+    names: {de: "Flur"}
+    type: "core:room"
+    lod: 2
+    boundary:
+      - "p-landing-upper-1"
+      - "p-front-upper-door-j4"
+      - "p-front-upper-door-j3"
+      - "p-landing-upper-2"
+      - "p-landing-upper-3"
+      - "p-landing-upper-j1"
+      - "p-landing-upper-j2"
+      - "p-landing-upper-4"
+      - "p-chamber-upper-door-j4"
+      - "p-chamber-upper-door-j3"
+    floor: {surface: "points", openings: ["e-stair-lower"]}
+    ceiling: {surface: "points"}
+    props: {core.use: "circulation"}
+  - id: "r-chamber-upper"
+    name: "Back chamber"
+    names: {de: "Hintere Kammer"}
+    type: "core:room"
+    lod: 2
+    boundary:
+      - "p-chamber-upper-1"
+      - "p-chamber-upper-2"
+      - "p-chamber-upper-door-j1"
+      - "p-chamber-upper-door-j2"
+      - "p-chamber-upper-3"
+      - "p-chamber-upper-j1"
+      - "p-chamber-upper-j2"
+      - "p-chamber-upper-4"
+    floor: {surface: "points"}
+    ceiling: {surface: "points"}
+    props: {core.use: "sleeping"}
+walls:
+  - id: "w-front-upper-street"
+    type: "core:wall"
+    faces:
+      - {room: "r-front-upper", edge: ["p-front-upper-1", "p-front-upper-2"]}
+      - {outline: "s-upper", edge: ["p-upper-x1", "p-upper-x2"]}
+    build_up: "b-frame-street"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: true, core.construction: "timber_frame", core.infill: "wattle_and_daub"}
+  - id: "w-front-upper-east"
+    type: "core:wall"
+    faces:
+      - {room: "r-front-upper", edge: ["p-front-upper-2", "p-front-upper-3"]}
+      - {outline: "s-upper", edge: ["p-upper-x2", "p-upper-x3"]}
+    build_up: "b-party"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: true}
+  - id: "w-front-upper-west"
+    type: "core:wall"
+    faces:
+      - {room: "r-front-upper", edge: ["p-front-upper-4", "p-front-upper-1"]}
+      - {outline: "s-upper", edge: ["p-upper-x4", "p-upper-x1"]}
+    build_up: "b-party"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: true}
+  - id: "w-landing-upper-east"
+    type: "core:wall"
+    faces:
+      - {room: "r-landing-upper", edge: ["p-landing-upper-2", "p-landing-upper-3"]}
+      - {outline: "s-upper", edge: ["p-upper-x2", "p-upper-x3"]}
+    build_up: "b-party"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: true}
+  - id: "w-landing-upper-yard"
+    type: "core:wall"
+    faces:
+      - {room: "r-landing-upper", edge: ["p-landing-upper-3", "p-landing-upper-4"]}
+      - {outline: "s-upper", edge: ["p-upper-x3", "p-upper-x4"]}
+    build_up: "b-frame-yard"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: true, core.construction: "timber_frame"}
+  - id: "w-chamber-upper-yard"
+    type: "core:wall"
+    faces:
+      - {room: "r-chamber-upper", edge: ["p-chamber-upper-3", "p-chamber-upper-4"]}
+      - {outline: "s-upper", edge: ["p-upper-x3", "p-upper-x4"]}
+    build_up: "b-frame-yard"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: true, core.construction: "timber_frame"}
+  - id: "w-chamber-upper-west"
+    type: "core:wall"
+    faces:
+      - {room: "r-chamber-upper", edge: ["p-chamber-upper-4", "p-chamber-upper-1"]}
+      - {outline: "s-upper", edge: ["p-upper-x4", "p-upper-x1"]}
+    build_up: "b-party"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: true}
+  - id: "w-front-upper-landing"
+    type: "core:wall"
+    faces:
+      - {room: "r-front-upper", edge: ["p-front-upper-3", "p-front-upper-4"]}
+      - {room: "r-landing-upper", edge: ["p-landing-upper-1", "p-landing-upper-2"]}
+    build_up: "b-inner-frame"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: false, core.construction: "timber_frame"}
+  - id: "w-front-upper-chamber"
+    type: "core:wall"
+    faces:
+      - {room: "r-front-upper", edge: ["p-front-upper-3", "p-front-upper-4"]}
+      - {room: "r-chamber-upper", edge: ["p-chamber-upper-1", "p-chamber-upper-2"]}
+    build_up: "b-inner-frame"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: false, core.construction: "timber_frame"}
+  - id: "w-chamber-upper-landing"
+    type: "core:wall"
+    faces:
+      - {room: "r-chamber-upper", edge: ["p-chamber-upper-2", "p-chamber-upper-3"]}
+      - {room: "r-landing-upper", edge: ["p-landing-upper-4", "p-landing-upper-1"]}
+    build_up: "b-inner-frame"
+    top: "storey"
+    props: {Pset_WallCommon.IsExternal: false, core.construction: "timber_frame"}
+openings:
+  - id: "op-front-upper-1"
+    type: "core:window"
+    host: "w-front-upper-street"
+    jambs: {inside: ["p-front-upper-1-j1", "p-front-upper-1-j2"]}
+    reference: "finished"
+    sashes: [{from: 0, to: 0.5, kind: "turn", hinge: 0}, {from: 0.5, to: 1, kind: "turn", hinge: 1}]
+    props: {core.glazing: "single"}
+  - id: "op-front-upper-2"
+    type: "core:window"
+    host: "w-front-upper-street"
+    jambs: {inside: ["p-front-upper-2-j1", "p-front-upper-2-j2"]}
+    reference: "finished"
+    sashes: [{from: 0, to: 0.5, kind: "turn", hinge: 0}, {from: 0.5, to: 1, kind: "turn", hinge: 1}]
+    props: {core.glazing: "single"}
+  - id: "op-front-upper-3"
+    type: "core:window"
+    host: "w-front-upper-street"
+    jambs: {inside: ["p-front-upper-3-j1", "p-front-upper-3-j2"]}
+    reference: "finished"
+    sashes: [{from: 0, to: 0.5, kind: "turn", hinge: 0}, {from: 0.5, to: 1, kind: "turn", hinge: 1}]
+    props: {core.glazing: "single"}
+  - id: "op-front-upper-4"
+    type: "core:window"
+    host: "w-front-upper-street"
+    jambs: {inside: ["p-front-upper-4-j1", "p-front-upper-4-j2"]}
+    reference: "finished"
+    sashes: [{from: 0, to: 0.5, kind: "turn", hinge: 0}, {from: 0.5, to: 1, kind: "turn", hinge: 1}]
+    props: {core.glazing: "single"}
+  - id: "op-front-upper-door"
+    type: "core:door"
+    host: "w-front-upper-landing"
+    jambs:
+      inside: ["p-front-upper-door-j1", "p-front-upper-door-j2"]
+      outside: ["p-front-upper-door-j3", "p-front-upper-door-j4"]
+    reference: "structural"
+    hinge: "p-front-upper-door-j1"
+    swing: "r-front-upper"
+  - id: "op-chamber-upper-door"
+    type: "core:door"
+    host: "w-chamber-upper-landing"
+    jambs:
+      inside: ["p-chamber-upper-door-j1", "p-chamber-upper-door-j2"]
+      outside: ["p-chamber-upper-door-j3", "p-chamber-upper-door-j4"]
+    reference: "structural"
+    hinge: "p-chamber-upper-door-j1"
+    swing: "r-chamber-upper"
+  - id: "op-landing-upper"
+    type: "core:window"
+    host: "w-landing-upper-yard"
+    jambs: {inside: ["p-landing-upper-j1", "p-landing-upper-j2"]}
+    reference: "finished"
+    sashes: [{from: 0, to: 0.5, kind: "turn", hinge: 0}, {from: 0.5, to: 1, kind: "turn", hinge: 1}]
+    props: {core.glazing: "single"}
+  - id: "op-chamber-upper"
+    type: "core:window"
+    host: "w-chamber-upper-yard"
+    jambs: {inside: ["p-chamber-upper-j1", "p-chamber-upper-j2"]}
+    reference: "finished"
+    sashes: [{from: 0, to: 0.5, kind: "turn", hinge: 0}, {from: 0.5, to: 1, kind: "turn", hinge: 1}]
+    props: {core.glazing: "single"}

@@ -1,0 +1,56 @@
+{"id": "o-assumed-0001", "kind": "constraint", "relation": "level", "target": {"room": "r-parlour", "surface": "floor"}, "sigma": 10, "to": "s-ground", "source": "assumption"}
+{"id": "o-assumed-0002", "kind": "constraint", "relation": "level", "target": {"room": "r-hall", "surface": "floor"}, "sigma": 10, "to": "s-ground", "source": "assumption"}
+{"id": "o-assumed-0003", "kind": "constraint", "relation": "level", "target": {"room": "r-kitchen", "surface": "floor"}, "sigma": 10, "source": "assumption"}
+{"id": "o-assumed-0004", "kind": "constraint", "relation": "level", "target": {"room": "r-front-upper", "surface": "floor"}, "sigma": 10, "to": "s-upper", "source": "assumption"}
+{"id": "o-assumed-0005", "kind": "constraint", "relation": "level", "target": {"room": "r-landing-upper", "surface": "floor"}, "sigma": 10, "to": "s-upper", "source": "assumption"}
+{"id": "o-assumed-0006", "kind": "constraint", "relation": "level", "target": {"room": "r-chamber-upper", "surface": "floor"}, "sigma": 10, "to": "s-upper", "source": "assumption"}
+{"id": "o-assumed-0007", "kind": "constraint", "relation": "level", "target": {"room": "r-front-second", "surface": "floor"}, "sigma": 10, "to": "s-second", "source": "assumption"}
+{"id": "o-assumed-0008", "kind": "constraint", "relation": "level", "target": {"room": "r-landing-second", "surface": "floor"}, "sigma": 10, "to": "s-second", "source": "assumption"}
+{"id": "o-assumed-0009", "kind": "constraint", "relation": "level", "target": {"room": "r-chamber-second", "surface": "floor"}, "sigma": 10, "to": "s-second", "source": "assumption"}
+{"id": "o-assumed-0010", "kind": "constraint", "relation": "level", "target": {"room": "r-loft", "surface": "floor"}, "sigma": 10, "to": "s-attic", "source": "assumption"}
+{"id": "o-assumed-0011", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-parlour-street"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0012", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-parlour-west"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0013", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-hall-street"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0014", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-hall-east"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0015", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-hall-yard"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0016", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-kitchen-yard"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0017", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-kitchen-west"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0018", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-parlour-hall"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0019", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-kitchen-hall"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0020", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-parlour-kitchen"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0021", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-front-upper-street"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0022", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-front-upper-east"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0023", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-front-upper-west"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0024", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-landing-upper-east"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0025", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-landing-upper-yard"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0026", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-chamber-upper-yard"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0027", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-chamber-upper-west"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0028", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-front-upper-landing"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0029", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-front-upper-chamber"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0030", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-chamber-upper-landing"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0031", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-front-second-street"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0032", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-front-second-east"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0033", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-front-second-west"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0034", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-landing-second-east"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0035", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-landing-second-yard"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0036", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-chamber-second-yard"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0037", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-chamber-second-west"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0038", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-front-second-landing"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0039", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-front-second-chamber"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0040", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-chamber-second-landing"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0041", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-loft-street"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0042", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-loft-east"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0043", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-loft-yard"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0044", "kind": "constraint", "relation": "plumb", "target": {"wall": "w-loft-west"}, "sigma": 5, "source": "assumption"}
+{"id": "o-assumed-0045", "kind": "dimension", "target": "e-sill-gable", "param": "width", "value": 184, "sigma": 30, "note": "taken from the storeys below, nobody could measure it", "source": "assumption"}
+{"id": "o-assumed-0046", "kind": "dimension", "target": "e-post-gable-1", "param": "height", "value": 184, "sigma": 30, "note": "taken from the storeys below, nobody could measure it", "source": "assumption"}
+{"id": "o-assumed-0047", "kind": "dimension", "target": "e-post-gable-2", "param": "height", "value": 184, "sigma": 30, "note": "taken from the storeys below, nobody could measure it", "source": "assumption"}
+{"id": "o-assumed-0048", "kind": "dimension", "target": "e-post-gable-3", "param": "height", "value": 184, "sigma": 30, "note": "taken from the storeys below, nobody could measure it", "source": "assumption"}
+{"id": "o-assumed-0049", "kind": "dimension", "target": "e-post-gable-4", "param": "height", "value": 184, "sigma": 30, "note": "taken from the storeys below, nobody could measure it", "source": "assumption"}
+{"id": "o-assumed-0050", "kind": "dimension", "target": "e-post-gable-5", "param": "height", "value": 184, "sigma": 30, "note": "taken from the storeys below, nobody could measure it", "source": "assumption"}
+{"id": "o-assumed-0051", "kind": "dimension", "target": "e-rail-gable-low", "param": "width", "value": 184, "sigma": 30, "note": "taken from the storeys below, nobody could measure it", "source": "assumption"}
+{"id": "o-assumed-0052", "kind": "dimension", "target": "e-rail-gable-high", "param": "width", "value": 184, "sigma": 30, "note": "taken from the storeys below, nobody could measure it", "source": "assumption"}
+{"id": "o-assumed-0053", "kind": "dimension", "target": "e-brace-gable-1", "param": "width", "value": 184, "sigma": 30, "note": "taken from the storeys below, nobody could measure it", "source": "assumption"}
+{"id": "o-assumed-0054", "kind": "dimension", "target": "e-brace-gable-2", "param": "width", "value": 184, "sigma": 30, "note": "taken from the storeys below, nobody could measure it", "source": "assumption"}
+{"id": "o-assumed-0055", "kind": "dimension", "target": "e-brace-gable-3", "param": "width", "value": 184, "sigma": 30, "note": "taken from the storeys below, nobody could measure it", "source": "assumption"}
+{"id": "o-assumed-0056", "kind": "dimension", "target": "e-brace-gable-4", "param": "width", "value": 184, "sigma": 30, "note": "taken from the storeys below, nobody could measure it", "source": "assumption"}
