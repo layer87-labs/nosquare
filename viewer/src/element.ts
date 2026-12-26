@@ -4,7 +4,7 @@ import { dict, type Lang } from './i18n.ts';
 import { busy, type Live } from './live.ts';
 import { inGarden, isOutside, Model, type Trace } from './model.ts';
 import { PropertyColors, propertyKeys, propertyName, propertyText, REST } from './properties.ts';
-import { Engine } from './scene/engine.ts';
+import { Engine, type Hit } from './scene/engine.ts';
 import { aroundShown, gardenShown, planHidden, type Theme, underRoof } from './scene/styles.ts';
 import { type Around, type Ceiling, type ColorBy, decodeState, encodeState, initialState, type Mode, type PlanShown, planShown, type Scope, scopeShown, type View, type ViewState } from './state.ts';
 import css from './styles.css?inline';
@@ -1262,7 +1262,7 @@ export class NosquareViewer extends HTMLElement {
     if (this.hasAttribute('place')) return void (engine.canvas.style.cursor = 'crosshair');
     const hit = engine.pick(x, y);
     if (this.tool === 'measure') {
-      engine.overlay.cursor = hit ? (engine.snap(hit, x, y) ?? hit.world) : null;
+      engine.overlay.cursor = hit ? this.measuredAt(hit, x, y) : null;
       this.refreshOverlay();
       return;
     }
@@ -1273,13 +1273,19 @@ export class NosquareViewer extends HTMLElement {
     engine.canvas.title = id ? this.model!.label(id, this.language) : '';
   }
 
+  private measuredAt(hit: Hit, x: number, y: number, radius?: number) {
+    const engine = this.engine!;
+    const p = engine.snap(hit, x, y, radius) ?? hit.world;
+    if (hit.entity.kind === 'solar') engine.overlay.onPanel.add(p);
+    return p;
+  }
   private activate(x: number, y: number, tolerance: number) {
     const engine = this.engine!;
     if (this.hasAttribute('place')) return this.choosePlace(x, y, tolerance / 4);
     const hit = engine.pick(x, y, tolerance);
     if (this.tool === 'measure') {
       if (!hit) return;
-      const p = engine.snap(hit, x, y, tolerance * 2) ?? hit.world;
+      const p = this.measuredAt(hit, x, y, tolerance * 2);
       const o = engine.overlay;
       if (o.pending) {
         o.measurements.push([o.pending, p]);

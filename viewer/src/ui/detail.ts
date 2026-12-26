@@ -5,7 +5,7 @@ import { dict, type Lang } from '../i18n.ts';
 import { type LiveState, liveRows } from '../live.ts';
 import { type Entity, isOutside, type Model, nodeOf, type Trace } from '../model.ts';
 import { isInternal, propertyName, propertyText, propsOf } from '../properties.ts';
-import { PANEL_GAP, slabMaterial } from '../scene/parts.ts';
+import { panelGap, slabMaterial } from '../scene/parts.ts';
 import { PROVENANCE_COLORS } from '../scene/styles.ts';
 import type { Format } from '../units.ts';
 import { gutterFall, RAIN_PIPE, GUTTER, waterWay } from '../water.ts';
@@ -330,7 +330,8 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
         row(t.solar.total, `${format.number((d.power * d.panels.length) / 1000, 2)} kWp`);
       }
       row(f.pitch, model.geo.roofs.find((r) => r.id === d.roof)?.fall_unknown ? t.fallUnknown : `${format.number(d.pitch_deg, 1)}°`);
-      row(t.solar.gap, t.solar.gapDrawn.replace('{n}', format.length(PANEL_GAP)));
+      const gap = panelGap(model, d);
+      if (gap !== null) row(t.solar.gap, t.solar.gapDrawn.replace('{n}', format.length(gap)));
       row(t.parts.roofs, link(d.roof));
       if (d.state === 'planned') section(t.solar.shade, ...shade(d.id));
       section(t.solar.about, h('p', { class: 'muted' }, t.solar.note));

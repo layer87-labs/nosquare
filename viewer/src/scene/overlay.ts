@@ -25,6 +25,8 @@ export class Overlay {
   readonly group = new Group();
   readonly root = document.createElement('div');
   readonly measurements: [Vector3, Vector3][] = [];
+  /** Ends of measurements that lie on a solar panel: how high it stands is only drawn. */
+  readonly onPanel = new WeakSet<Vector3>();
   pending: Vector3 | null = null;
   cursor: Vector3 | null = null;
   /** Place in the garden that was asked about, mm. */
@@ -240,7 +242,10 @@ export class Overlay {
     const d = b.clone().sub(a);
     const flat = Math.hypot(d.x, d.y) * 1000;
     const height = Math.abs(d.z) * 1000;
-    const detail = flat > 5 && height > 5 ? `${t.horizontal} ${format.length(flat)} · ${t.vertical} ${format.length(height)}` : '';
+    const detail = [
+      ...(flat > 5 && height > 5 ? [t.horizontal + ' ' + format.length(flat), t.vertical + ' ' + format.length(height)] : []),
+      ...(this.onPanel.has(a) !== this.onPanel.has(b) ? [t.solar.drawnOnly] : []), // from panel to panel it does not matter
+    ].join(' · ');
     const mid = a.clone().add(b).multiplyScalar(0.5);
     this.push('measure', [() => mid], format.length(d.length() * 1000), detail, 1e7);
   }

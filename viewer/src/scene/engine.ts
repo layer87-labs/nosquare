@@ -11,7 +11,7 @@ import { mergedOutline, type Plane } from '../geometry/slice.ts';
 import { type Entity, inRing, Model } from '../model.ts';
 import type { ViewState } from '../state.ts';
 import { initialState } from '../state.ts';
-import { Batch, type Part, type Style } from './batch.ts';
+import { Batch, BLOCK, type Part, type Style } from './batch.ts';
 import { type Cut, cutFaces } from './caps.ts';
 import { partOfWalls, wallsInFront } from './front.ts';
 import { Overlay } from './overlay.ts';
@@ -916,7 +916,7 @@ export class Engine {
       const lift = part.levels[0] * this.explode.value;
       const top = part.levels[part.levels.length - 1] * this.explode.value;
       if (!hitsBox(origin, direction, part.box, lift, top, slot.t)) continue;
-      const t = this.hitTriangles(part, origin, direction, slot.t, clearOf(part));
+      const t = this.hitTriangles(part, origin, direction, slot.t, clearOf(part), lift, top);
       if (t < slot.t) {
         slot.t = t;
         slot.part = part;
@@ -972,11 +972,16 @@ export class Engine {
     this.frameBox([...low.toArray(), ...high.toArray()], null, animate, 1.05);
   }
 
-  private hitTriangles(part: Part, o: Vector3, d: Vector3, limit: number, visibleAt: (t: number) => boolean): number {
+  private hitTriangles(part: Part, o: Vector3, d: Vector3, limit: number, visibleAt: (t: number) => boolean, lift: number, top: number): number {
     const { position: p, level } = this.batch;
     const ex = this.explode.value;
     let best = limit;
     for (let v = part.vStart; v < part.vStart + part.vCount; v += 3) {
+      const block = part.blocks && (v - part.vStart) / BLOCK;
+      if (block !== undefined && Number.isInteger(block) && !hitsBox(o, d, part.blocks![block], lift, top, best)) {
+        v += BLOCK - 3;
+        continue;
+      }
       const i = v * 3;
       const [ax, ay, az] = [p[i], p[i + 1], p[i + 2] + level[v] * ex];
       const [e1x, e1y, e1z] = [p[i + 3] - ax, p[i + 4] - ay, p[i + 5] + level[v + 1] * ex - az];

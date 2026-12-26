@@ -1122,8 +1122,7 @@ test('solar panels: dark glass in a frame, crosses on those in the shade, and a 
   const geo = JSON.parse(readFileSync(new URL('detached-house/derived/geometry.json', root), 'utf8')) as Geometry;
   const at = (column: number, u: number, v: number): P3 => {
     const [a, b, , d] = geo.solar![0].panels.find((p) => p.row === 1 && p.column === column)!.solid.top;
-    const up = 90 / Math.cos((geo.solar![0].pitch_deg * Math.PI) / 180); // as far as it is drawn off the roof
-    return [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * u + (d[k] - a[k]) * v + (k === 2 ? up : 0)) as P3;
+    return [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * u + (d[k] - a[k]) * v) as P3;
   };
   const light = (c: number[]) => c.reduce((n, x) => n + x, 0) / 3;
   for (const theme of ['light', 'dark']) {
@@ -1142,9 +1141,55 @@ test('solar panels: dark glass in a frame, crosses on those in the shade, and a 
     expect(light(cross) - light(shaded), theme).toBeGreaterThan(60);
     expect(problems).toEqual([]);
   }
-  for (const [lang, text] of [['en', 'not entered, drawn as 0.090 m'], ['de', 'nicht eingegeben, gezeichnet mit 0,090 m']]) {
+  for (const [lang, text] of [['en', 'not entered, drawn as 0.080 m'], ['de', 'nicht eingegeben, gezeichnet mit 0,080 m']]) {
     await page.goto('about:blank');
     await open(page, `/?building=detached-house&lang=${lang}#states=existing,planned&sel=e-solar-1`);
     await expect(page.getByRole('complementary', { name: 'Details' })).toContainText(text);
   }
+  // As far off the roof as the card says, whatever is shown and whoever points at it.
+  const ring = geo.roofs[0].planes.find((p) => p.id === 'south')!.ring;
+  for (const state of ['', '&mode=wire', '&mode=xray', '&explode=1']) {
+    await page.goto('about:blank');
+    await open(page, `/?building=detached-house&lang=en#states=existing,planned${state}`);
+    const gap = await page.evaluate(({ ring }) => {
+      const engine = (document.querySelector('nosquare-viewer') as unknown as { engine: import('../src/scene/engine.ts').Engine }).engine;
+      engine.setHover('e-solar-1');
+      const lift = (p: { levels: number[] }) => p.levels[0] * (engine as unknown as { explodeTarget: number }).explodeTarget;
+      const roof = engine.batch.parts.find((p) => p.entity.kind === 'roof')!;
+      const [a, b, c] = ring.map((p) => engine.toWorld(p, 0).toArray()).map((p) => [p[0], p[1], p[2] + lift(roof)]);
+      const [u, v] = [b, c].map((p) => p.map((x, k) => x - a[k]));
+      const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      const at = engine.batch.position;
+      let least = Infinity;
+      for (const p of engine.batch.parts) {
+        if (p.entity.id !== 'e-solar-1' || !p.style.visible) continue;
+        for (let i = p.vStart; i < p.vStart + p.vCount; i++) {
+          const q = [at[i * 3], at[i * 3 + 1], at[i * 3 + 2] + lift(p)];
+          least = Math.min(least, n.reduce((sum, x, k) => sum + x * (q[k] - a[k]), 0) / Math.hypot(...n));
+        }
+      }
+      return least * 1000;
+    }, { ring });
+    expect(Math.abs(gap - 80), state).toBeLessThan(1);
+  }
+  // A measurement that ends on a panel says that its height is only drawn; one along the panels does not.
+  await page.goto('about:blank');
+  await open(page, '/?building=detached-house&lang=en#states=existing,planned&labels=0&cam=1500,-4500,7500,1300,600,4800');
+  await page.keyboard.press('l');
+  const spot = (p: P3) => page.evaluate((p) => {
+    const v = document.querySelector('nosquare-viewer') as unknown as { engine: import('../src/scene/engine.ts').Engine } & HTMLElement;
+    const r = v.getBoundingClientRect();
+    const s = v.engine.toScreen(v.engine.toWorld(p));
+    return [r.left + s.x, r.top + s.y] as const;
+  }, p);
+  const click = async (p: P3) => page.mouse.click(...(await spot(p)));
+  const label = page.locator('.label-measure');
+  await click(at(1, 0.5, 0.5));
+  await click(at(2, 0.5, 0.5));
+  await expect(label).toHaveCount(1);
+  await expect(label).not.toContainText('only drawn');
+  await click(at(1, 0.5, 0.5));
+  await click([ring[0][0] + 100, ring[0][1] + 60, ring[0][2] + 60]);
+  await expect(label).toHaveCount(2);
+  await expect(label.last()).toContainText('panel height only drawn');
 });

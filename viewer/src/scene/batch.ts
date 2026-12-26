@@ -7,6 +7,10 @@ export type Role =
   | 'wall' | 'slab' | 'floor' | 'ceiling' | 'roof' | 'stair' | 'element' | 'frame' | 'leaf-open' | 'leaf-closed' | 'glass' | 'node' | 'tube' | 'heated' | 'pattern' | 'void' | 'gutter' | 'shutter' | 'curtain'
   | 'ground' | 'beyond' | 'area' | 'barrier' | 'object' | 'trench' | 'coverage' | 'footprint' | 'found';
 
+export type Box = [number, number, number, number, number, number];
+/** Vertices in a block: 32 triangles. */
+export const BLOCK = 96;
+
 /** One drawable piece of an object. All parts share one vertex buffer; colour and visibility change per part. */
 export interface Part {
   entity: Entity;
@@ -40,7 +44,9 @@ export interface Part {
   eStart: number;
   eCount: number;
   /** min x, y, z, max x, y, z in metres, storeys not pulled apart. */
-  box: [number, number, number, number, number, number];
+  box: Box;
+  /** The same for every BLOCK vertices of a large part, so that a look at one place need not go through all of it. */
+  blocks?: Box[];
   style: Style;
 }
 
@@ -157,6 +163,17 @@ export class Batch {
         }
       }
       if (!count) part.box = [0, 0, 0, 0, 0, 0];
+      if (count > 6 * BLOCK) {
+        part.blocks = [];
+        for (let from = part.vStart; from < vAt; from += BLOCK) {
+          const box: Box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+          for (let i = from * 3; i < Math.min(from + BLOCK, vAt) * 3; i++) {
+            box[i % 3] = Math.min(box[i % 3], position[i]);
+            box[(i % 3) + 3] = Math.max(box[(i % 3) + 3], position[i]);
+          }
+          part.blocks.push(box);
+        }
+      }
       this.parts.push(part);
     }
     this.position = position;

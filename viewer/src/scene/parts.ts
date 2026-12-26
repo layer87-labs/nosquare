@@ -1,4 +1,4 @@
-import type { Layer, Node, Opening, P3, Roof, Room, Slab, Solid, Surface } from '../contract.ts';
+import type { Layer, Node, Opening, P3, Roof, Room, Slab, SolarField, Solid, Surface } from '../contract.ts';
 import { featureEdges, objectEdges } from '../geometry/edges.ts';
 import { add, boxSolid, clampSolid, cylinderSolid, dot, emptyMesh, type Mesh, piecesOf, placeSolids, pushPrism, pushRing, pushShaft, pushTriangle, ringNormal, scale, type Shaft, shaft, sub, uncoveredSides, unit } from '../geometry/mesh.ts';
 import { openingParts } from '../geometry/opening.ts';
@@ -189,21 +189,24 @@ function curtainLines([a, b, c, d]: P3[], kind: string): [P3, P3][] {
 }
 
 /**
- * How far solar panels are drawn off the covering, mm. Nobody enters it and it is a picture only: the card says so, and
- * area, yield and shade come from where the panel was laid.
+ * How far solar panels are drawn off their plane, at right angles to it, mm. geometry.json puts them there, but nobody
+ * has entered it: the card says so.
  */
-export const PANEL_GAP = 90;
+export function panelGap(model: Model, field: SolarField): number | null {
+  const ring = model.geo.roofs.find((r) => r.id === field.roof)?.planes.find((x) => x.id === field.plane)?.ring;
+  const corners = field.panels.flatMap((p) => p.solid.bottom);
+  if (!ring || !corners.length) return null;
+  const n = unit(ringNormal(ring));
+  const mean = (points: P3[]) => points.reduce((sum, p) => sum + dot(p, n), 0) / points.length;
+  return Math.abs(mean(corners) - mean(ring));
+}
 /** Width of a frame, and about the size of a cell, mm. */
 const [FRAME, CELL] = [32, 182];
 
-/** A panel as it is drawn: off the roof, with a frame around its glass. */
-function pushPanel(panel: Solid, frame: Mesh, glass: Mesh, cells: number[]): Solid {
-  const n = unit(ringNormal(panel.top));
-  // straight up, so that it stays in its place seen from above; away from the wall where it is as good as upright
-  const off: P3 = n[2] > 0.3 ? [0, 0, PANEL_GAP / n[2]] : scale(n, PANEL_GAP);
-  const [bottom, top] = [panel.bottom, panel.top].map((r) => r.map((p) => add(p, off)));
-  const drawn: Solid = { ...panel, bottom, top };
-  pushPrism(frame, drawn, { noTop: true });
+/** A panel where geometry.json has it, with a frame around its glass. */
+function pushPanel(panel: Solid, frame: Mesh, glass: Mesh, cells: number[]) {
+  const { top } = panel;
+  pushPrism(frame, panel, { noTop: true });
   const [a, b, , d] = top;
   const [along, up] = [sub(b, a), sub(d, a)];
   const [wide, high] = [Math.hypot(...along), Math.hypot(...up)];
@@ -218,7 +221,6 @@ function pushPanel(panel: Solid, frame: Mesh, glass: Mesh, cells: number[]): Sol
     const p = sub([glass.position[i], glass.position[i + 1], glass.position[i + 2]], inner[0]);
     cells.push(Math.round(dot(p, unit(along)) / (wide * (1 - 2 * u))) * count[0], Math.round(dot(p, unit(up)) / (high * (1 - 2 * v))) * count[1]);
   }
-  return drawn;
 }
 
 /** Two thin strips from corner to corner on the upper side of a panel. */
@@ -479,9 +481,10 @@ export function buildParts(model: Model): PartInput[] {
     const [frame, glass]: [Mesh, Mesh] = [emptyMesh(), emptyMesh()];
     const cells: number[] = [];
     const single = f.state === 'planned'; // one by one, so that those in the shade can be told apart
-    const drawn = f.panels.map((p) => {
+    for (const p of f.panels) {
       const [own, place] = single ? [emptyMesh(), [] as number[]] : [glass, cells];
-      const solid = pushPanel(p.solid, frame, own, place);
+      const { solid } = p;
+      pushPanel(solid, frame, own, place);
       if (single) {
         const panel = `${p.row},${p.column}`;
         parts.push({ ...common, color: 'solar', mesh: own, cells: place, solids: [solid], panel });
@@ -490,10 +493,9 @@ export function buildParts(model: Model): PartInput[] {
         for (const s of crossOn(solid)) pushRing(cross, s.top, 1, dot(ringNormal(s.top), out) < 0); // too thin for sides
         parts.push({ ...common, color: 'solar', mesh: cross, solids: [], panel, cross: true });
       }
-      return solid;
-    });
-    if (!single) parts.push({ ...common, color: 'solar', mesh: glass, cells, solids: drawn });
-    parts.push({ ...common, color: 'solar_frame', mesh: frame, edges: drawn.flatMap((s) => ringEdges(s.top)), dashed: dashedOf(e) });
+    }
+    if (!single) parts.push({ ...common, color: 'solar', mesh: glass, cells, solids: f.panels.map((p) => p.solid) });
+    parts.push({ ...common, color: 'solar_frame', mesh: frame, edges: f.panels.flatMap((p) => ringEdges(p.solid.top)), dashed: dashedOf(e) });
   }
 
   for (const s of geo.stairs) solidsPart(entity(s.id), 'stair', 'stair', s.solids, [level(s.from)]);
