@@ -16,7 +16,7 @@ git switch -c window-area
 ./nosquare view examples/detached-house
 ```
 
-What you need for that is in [How to test](testing.md). The last line opens an invented house in the browser. Click the floor of the kitchen: the card at the side shows area, girth and volume. The window area will stand there too.
+What you need for that is in [How to test](testing.md). The last line opens an invented house in the browser. Click the floor of the kitchen: the card at the side shows area, perimeter and volume. The window area will stand there too.
 
 ## 2. Compute it
 
@@ -24,6 +24,7 @@ What is computed from the finished house belongs into `geometry`, where list and
 
 Write the test first, `geometry/windowarea_test.go`. The value is worked out by hand: the kitchen of the example has a window of 1.76 × 1.15 m and one of 1.01 × 1.15 m.
 
+<!-- new geometry/windowarea_test.go -->
 ```go
 package geometry_test
 
@@ -53,6 +54,7 @@ func TestWindowArea(t *testing.T) {
 
 Then `geometry/windowarea.go`:
 
+<!-- new geometry/windowarea.go -->
 ```go
 package geometry
 
@@ -90,19 +92,26 @@ Two rules of the project are in these lines. **Never invent a value:** one windo
 
 ## 3. The list, and with it the command line and AI clients
 
-`nosquare quantities`, the page of the server and the tool `quantities` for AI clients all show what `quantity/quantity.go` counts. Floor, wall and skirting board of a room are in `surfaces`, so the window area goes beside them. Four places in that file:
+`nosquare quantities`, the page of the server and the tool `quantities` for AI clients all show what `quantity/quantity.go` counts. Floor, wall and skirting board of a room are in `surfaces`, so the window area goes beside them. Four places in that file. The list of kinds at the top:
 
+<!-- in quantity/quantity.go, instead of: var surfaces = []string{ -->
 ```go
 var surfaces = []string{"floor", "wall", "skirting", "window_area"}
 ```
 
+In `typeName`, the name that people read:
+
+<!-- in quantity/quantity.go, after: return i18n.T(c.lang, "Skirting board") -->
 ```go
-	case "window_area": // in typeName
+	case "window_area":
 		return i18n.T(c.lang, "Window area")
 ```
 
+In the loop of `surfaces()`, beside the other kinds:
+
+<!-- in quantity/quantity.go, before: if c.wanted(Surfaces, "skirting", r.ID) { -->
 ```go
-		if c.wanted(Surfaces, "window_area", r.ID) { // in the loop of surfaces()
+		if c.wanted(Surfaces, "window_area", r.ID) {
 			area, known := c.g.Geometry.WindowArea(r.ID)
 			c.expect("window_area", i18n.T(c.lang, "area"), 1, !known) // names the gap when it is not known
 			if known && area > 0 {
@@ -111,16 +120,24 @@ var surfaces = []string{"floor", "wall", "skirting", "window_area"}
 		}
 ```
 
-and in the message of `Of` about an unknown type, `wall or skirting` becomes `wall, skirting or window_area`.
+And in the message about an unknown type, in the function `Of`, `wall or skirting` becomes `wall, skirting or window_area`.
+
+<!-- in quantity/quantity.go, change "wall or skirting" to "wall, skirting or window_area" -->
+
+The units `pcs`, `m2` and `m` are there. A new one, such as m³, also needs its sign in `quantity/table.go`, in `Amount` and in the table.
 
 An AI client learns what it can ask for from the descriptions in the code. In `internal/server/survey/quantities.go`, add `window_area` to the types that the description of `Kinds` names.
 
+<!-- in internal/server/survey/quantities.go, change "socket, switch, radiator"`" to "socket, switch, radiator, window_area"`" -->
+
 Tests: a line in `TestSurfaces` in `quantity/quantity_test.go`, and one for the tool in the first table of `TestQuantities` in `internal/server/survey/quantities_test.go`:
 
+<!-- in quantity/quantity_test.go, before: {"detached-house", "floor", map -->
 ```go
 		{"detached-house", "window_area", map[string]float64{"r-kitchen": 3.19}}, // 1.76 × 1.15 and 1.01 × 1.15
 ```
 
+<!-- in internal/server/survey/quantities_test.go, before: `{"room":"kitchen","kinds":["windows"]}` -->
 ```go
 		`{"room":"r-kitchen","kinds":["window_area"]}`: 3.19,
 ```
@@ -135,27 +152,35 @@ go run ./cmd/nosquare quantities examples/detached-house --lang en
 
 The English text in the code is the key. The German one goes into `internal/i18n/de.yaml`, also for the message you have changed:
 
+<!-- in internal/i18n/de.yaml, instead of: "not a type or group, e.g. window -->
 ```yaml
 "Window area": "Fensterfläche"
 "not a type or group, e.g. window, door, socket, switch, frame, radiator, floor, wall, skirting or window_area": "keine Art oder Gruppe, z. B. window, door, socket, switch, frame, radiator, floor, wall, skirting oder window_area"
 ```
 
-`go test ./internal/i18n` fails when one is missing. You do not speak German? Put the English text there and say so in the pull request. How texts should sound is in [design.md](design.md#texts).
+```sh
+go test ./internal/i18n     # fails when one is missing
+```
+
+You do not speak German? Put the English text there and say so in the pull request. How texts should sound is in [design.md](design.md#texts).
 
 ## 5. The drawing
 
 The sheet of a room shows its walls. A note below them is the calmest place. Drawings have their words in `draw/locales/en.yaml` and `draw/locales/de.yaml`:
 
+<!-- in draw/locales/en.yaml, at the end -->
 ```yaml
 window_area: "Windows in the walls of this room: {area}."
 ```
 
+<!-- in draw/locales/de.yaml, at the end -->
 ```yaml
 window_area: "Fenster in den Wänden dieses Raums: {area}."
 ```
 
 In `draw/room.go`, in `roomSheet`, after the other notes:
 
+<!-- in draw/room.go, after: slices.Contains(x.rooms, room.ID) })...) -->
 ```go
 	if area, known := m.g.WindowArea(room.ID); known && area > 0 {
 		notes = append(notes, strings.Replace(word["window_area"], "{area}", squareMetres(area, m), 1))
@@ -177,6 +202,7 @@ go test ./draw -run Golden -update
 
 The viewer reads `geometry.json` itself, so it adds up the same windows once more. In `viewer/src/model.ts`, beside `storey`:
 
+<!-- in viewer/src/model.ts, before: storey(id: string | null) { -->
 ```ts
   /** What the windows in the walls of a room add up to, in m²; null when the size of one of them is not known. */
   windowArea(room: string): number | null {
@@ -192,6 +218,7 @@ The viewer reads `geometry.json` itself, so it adds up the same windows once mor
 
 In `viewer/src/ui/detail.ts`, in `case 'room'`, before the volume:
 
+<!-- in viewer/src/ui/detail.ts, before: row(f.volume, -->
 ```ts
       const windows = model.windowArea(d.id);
       if (windows) row(f.windowArea, `${format.number(windows, 2)} m²`);
@@ -199,8 +226,12 @@ In `viewer/src/ui/detail.ts`, in `case 'room'`, before the volume:
 
 and in `viewer/src/i18n.ts` behind `perimeter`, `windowArea: 'Window area',` in the English fields and `windowArea: 'Fensterfläche',` in the German ones.
 
+<!-- in viewer/src/i18n.ts, change "perimeter: 'Perimeter'," to "perimeter: 'Perimeter', windowArea: 'Window area'," -->
+<!-- in viewer/src/i18n.ts, change "perimeter: 'Umfang'," to "perimeter: 'Umfang', windowArea: 'Fensterfläche'," -->
+
 A test in `viewer/tests/model.test.ts`, where `raw` and `model` are the detached house:
 
+<!-- in viewer/tests/model.test.ts, before: describe('tracing' -->
 ```ts
 describe('windows of a room', () => {
   it('add up, and are not known when one of them has no size', () => {
@@ -233,4 +264,4 @@ git commit -m "feat(quantity): say how much window a room has"
 git push -u origin window-area
 ```
 
-`quick` runs the tests of every package you have touched. The first time, that takes some minutes. Without a database it says at the end that the tests of the server did not run; that is no reason to wait, CI runs them. Open the pull request on GitHub, say in a sentence why, and add a picture of the 3D view and one of the drawing. CI runs the rest. If a step is red, its last lines say what to run; [How to test](testing.md#when-something-does-not-work) has the common causes.
+`quick` runs the tests of every package you have touched. That takes up to ten minutes, as `geometry` and `draw` compute many houses. Without a database it says at the end that the tests of the server did not run; that is no reason to wait, CI runs them. Open the pull request on GitHub, say in a sentence why, and add a picture of the 3D view and one of the drawing. CI runs the rest. If a step is red, its last lines say what to run; [How to test](testing.md#when-something-does-not-work) has the common causes.

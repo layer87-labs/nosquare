@@ -129,7 +129,7 @@ New packages read `*geometry.Geometry` and nothing else where they can. New comm
 | `upkeep` | twice a day, and by hand | scans the released image, brings in new patch versions of Go, proposes releases, says what has failed |
 | `release` | a dated version on top of the changelog on `main` | `ci`, then programs, image and chart with signatures, at last the release with its tag |
 | `mcp-registry` | after `release`, every day, and by hand | puts the latest release into the [MCP Registry](https://registry.modelcontextprotocol.io) unless it is there already; the first time only when started by hand |
-| `first-steps` | every week, and pull requests that change these commands | what [How to test](testing.md) tells somebody new, on an empty Linux machine, macOS and Windows |
+| `first-steps` | every week, and pull requests that change these commands | what [How to test](testing.md) tells somebody new, on an empty Linux machine, in the dev container, on macOS and Windows, and the code of [Your first feature](first-feature.md) |
 | `houses` | every week, and by hand | 3000 [invented houses](testing.md#invented-houses), other ones every time |
 | `benchmark` | by hand | the numbers of the accuracy study |
 

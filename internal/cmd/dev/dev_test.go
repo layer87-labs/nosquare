@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/json"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,8 +19,8 @@ func TestAffected(t *testing.T) {
 		files, want []string
 		viewer      bool
 	}{
-		"code and its data":    {[]string{"geometry/walls.go", "geometry/testdata/dormer/nosquare.yaml", "draw/locales/de.yaml"}, []string{"./draw", "./geometry"}, false},
-		"an example":           {[]string{"examples/office/model/building.yaml"}, []string{"./geometry"}, false},
+		"code and its data":    {[]string{"geometry/walls.go", "geometry/testdata/dormer/nosquare.yaml", "draw/locales/de.yaml"}, []string{"./draw", "./geometry", "./internal/houses"}, false},
+		"an example":           {[]string{"examples/office/model/building.yaml"}, []string{"./geometry", "./internal/houses"}, false},
 		"3D view":              {[]string{"viewer/src/ui/detail.ts"}, nil, true},
 		"3D view, Go":          {[]string{"viewer/viewer.go"}, []string{"./viewer"}, false},
 		"page":                 {[]string{"internal/server/web/assets/app.css"}, []string{"./internal/server/web"}, false},
@@ -46,7 +48,6 @@ func TestMajor(t *testing.T) {
 // Whoever is new does what the instructions say. Every command, test and file they name has to be there.
 func TestInstructionsAreTrue(t *testing.T) {
 	const root = "../../.."
-	blocks := regexp.MustCompile("(?ms)^```sh\n(.*?)^```")
 	links := regexp.MustCompile(`\]\(([^)#:]+)(#[^)]*)?\)`)
 	paths := regexp.MustCompile("`((?:[a-z]+/)+[A-Za-z_.-]+\\.[a-z]+)`")
 	calls := regexp.MustCompile(`\./internal/cmd/dev ([a-z0-9]+)`)
@@ -78,7 +79,7 @@ func TestInstructionsAreTrue(t *testing.T) {
 			}
 			seen[m[1]]++
 		}
-		for _, block := range blocks.FindAllStringSubmatch(text, -1) {
+		for _, block := range shellBlock.FindAllStringSubmatch(text, -1) {
 			for line := range strings.Lines(block[1]) {
 				line, _, _ = strings.Cut(line, "#")
 				words := strings.Fields(line)
@@ -151,5 +152,78 @@ func TestHasTests(t *testing.T) {
 		if hasTests(dir) != want {
 			t.Errorf("%s: %v", dir, !want)
 		}
+	}
+}
+
+func TestDatabaseWhereItIsNeeded(t *testing.T) {
+	const root = "../../.."
+	var found []string
+	if err := filepath.WalkDir(filepath.Join(root, "internal", "server"), func(path string, _ fs.DirEntry, err error) error {
+		if err != nil || !strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		data, err := os.ReadFile(path)
+		if dir, _ := filepath.Rel(root, filepath.Dir(path)); strings.Contains(string(data), "internal/server/testdb") {
+			found = append(found, filepath.ToSlash(dir))
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(found)
+	if found = slices.Compact(found); !slices.Equal(found, withDatabase) {
+		t.Errorf("tests of %q use a database, the list has %q", found, withDatabase)
+	}
+	for name, want := range map[string]bool{
+		"./internal/server/web": true, "./internal/server/web/": true, "github.com/layer87-labs/nosquare/internal/server/store": true, "./internal/server/...": true,
+		"./...": true, "./internal/...": true, "github.com/layer87-labs/nosquare/...": true, "./internal/server": true,
+		"./internal/server/survey": false, "./draw": false, "./draw/...": false, "-run": false, "TestWeb": false,
+	} {
+		if usesDatabase(name) != want {
+			t.Errorf("%s: %v", name, !want)
+		}
+	}
+}
+
+// The code of the first feature goes where the page says, and compiles. The command example also runs its tests.
+func TestFirstFeature(t *testing.T) {
+	t.Chdir("../../..")
+	page, err := os.ReadFile(firstFeature)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.ReplaceAll(string(page), "\r\n", "\n")
+	files, err := applied(text, func(name string) ([]byte, error) { return os.ReadFile(filepath.FromSlash(name)) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, replace := t.TempDir(), map[string]string{}
+	packages := []string{"vet", "-overlay", filepath.Join(dir, "overlay.json")}
+	for name, data := range files {
+		here := filepath.Join(dir, strings.ReplaceAll(name, "/", "_"))
+		if err := os.WriteFile(here, []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		there, err := filepath.Abs(filepath.FromSlash(name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		replace[there] = here
+		if folder := "./" + filepath.ToSlash(filepath.Dir(name)); strings.HasSuffix(name, ".go") && !slices.Contains(packages, folder) {
+			packages = append(packages, folder)
+		}
+	}
+	data, err := json.Marshal(map[string]any{"Replace": replace})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "overlay.json"), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if said, err := exec.Command("go", packages...).CombinedOutput(); err != nil {
+		t.Errorf("%v: %s", err, said)
+	}
+	if n := len(testLines(text)); n < 7 {
+		t.Errorf("only %d commands for tests found", n)
 	}
 }

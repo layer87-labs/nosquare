@@ -7,6 +7,7 @@
 //	go run ./internal/cmd/dev e2e …            the tests in the browser
 //	go run ./internal/cmd/dev houses …         invented houses; -at names another version of the program to try them on
 //	go run ./internal/cmd/dev lint             the part of CI without tests
+//	go run ./internal/cmd/dev example          does what docs/first-feature.md says, to see that it is true; CI uses it
 //
 // The database is a container (Docker or Podman) or an installed PostgreSQL 18 with a data directory of its own. It is
 // new every time, and gone afterwards. Another one is used only when NOSQUARE_TEST_DATABASE_URL names it.
@@ -37,7 +38,7 @@ const (
 )
 
 var commands = map[string]func(context.Context, []string) error{
-	"setup": setup, "quick": quick, "full": full, "test": test, "e2e": e2e, "houses": houses, "lint": lint,
+	"setup": setup, "quick": quick, "full": full, "test": test, "e2e": e2e, "houses": houses, "lint": lint, "example": example,
 }
 
 func main() {
@@ -121,8 +122,9 @@ func setup(ctx context.Context, _ []string) error {
 		return err
 	}
 	var missing []string
-	if err := step(ctx, "npm", "--prefix", "viewer", "exec", "--", "playwright", "install", "--only-shell", "chromium"); err != nil {
-		missing = append(missing, "the browser for the tests of the 3D view could not be loaded; everything else works without it")
+	fmt.Println("\n> a browser for the tests of the 3D view")
+	if _, err := output(ctx, "npm", "--prefix", "viewer", "exec", "--", "playwright", "install", "--only-shell", "chromium"); err != nil {
+		missing = append(missing, "the browser for the tests of the 3D view could not be loaded; everything else works without it. To see why: npm --prefix viewer exec -- playwright install --only-shell chromium")
 	}
 	if runtime.GOOS == "linux" && os.Getenv(databaseVariable) == "" {
 		if _, err := source(ctx); err != nil {
@@ -208,11 +210,11 @@ func quick(ctx context.Context, _ []string) error {
 		return err
 	}
 	packages, viewer := affected(files, hasTests)
-	without := "" // what is missing for the tests of the server
+	without := "" // what is missing for tests of the server
 	if needsDatabase(packages) {
 		if _, err := source(ctx); err != nil {
 			without = err.Error()
-			packages = slices.DeleteFunc(packages, isServer)
+			packages = slices.DeleteFunc(packages, usesDatabase)
 		}
 	} else if runtime.GOOS != "linux" && slices.ContainsFunc(packages, isServer) {
 		without = "the server runs on Linux only, and so do its tests; the dev container has everything for them"
@@ -235,7 +237,7 @@ func quick(ctx context.Context, _ []string) error {
 	}
 	fmt.Printf("\nFine. %d files differ from main; tests ran for %s.\n", len(files), tested(packages, viewer))
 	if without != "" {
-		fmt.Printf("\nNOT tested here, only in CI: the server, which you have changed too. Why: %s\n", without)
+		fmt.Printf("\nNOT tested here, only in CI: a part of the server that you have changed too. Why: %s\n", without)
 	}
 	return nil
 }
@@ -299,6 +301,9 @@ func affected(files []string, hasTests func(string) bool) (packages []string, vi
 			}
 		}
 	}
+	if slices.Contains(packages, "./geometry") && hasTests("internal/houses") { // its rules look at what geometry makes
+		packages = append(packages, "./internal/houses")
+	}
 	slices.Sort(packages)
 	return slices.Compact(packages), viewer
 }
@@ -321,10 +326,18 @@ func test(ctx context.Context, args []string) error {
 }
 
 func needsDatabase(args []string) bool {
-	return runtime.GOOS == "linux" && os.Getenv(databaseVariable) == "" &&
-		slices.ContainsFunc(args, func(a string) bool {
-			return a == "./..." || isServer(a) || a == "./internal/..."
-		})
+	return runtime.GOOS == "linux" && os.Getenv(databaseVariable) == "" && slices.ContainsFunc(args, usesDatabase)
+}
+
+// withDatabase are the packages whose tests ask PostgreSQL. A test looks that none is missing.
+var withDatabase = []string{"internal/server", "internal/server/jobs", "internal/server/store", "internal/server/web"}
+
+// usesDatabase reports whether a package is one of them, or a pattern such as ./internal/... covers one.
+func usesDatabase(name string) bool {
+	name = strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(filepath.ToSlash(name), "github.com/layer87-labs/nosquare"), "."), "/")
+	name = strings.TrimPrefix(name, "/")
+	above, all := strings.CutSuffix(name, "...")
+	return slices.ContainsFunc(withDatabase, func(dir string) bool { return dir == name || all && strings.HasPrefix(dir+"/", above) })
 }
 
 func isServer(dir string) bool { return strings.HasPrefix(dir, "./internal/server") }
