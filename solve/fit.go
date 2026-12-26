@@ -137,13 +137,13 @@ func (f *fit) check(ctx context.Context) error {
 	return nil
 }
 
-// varianceOf is the variance of every unknown when only some rows count.
-func (f *fit) varianceOf(ctx context.Context, use func(row int) bool) ([]float64, error) {
+// only is the decomposed normal matrix when only some rows count.
+func (f *fit) only(use func(row int) bool) (*factor, error) {
 	normal := f.normal(f.rows, f.sigma, use)
 	f.pattern.diagonal(normal, 1/(freeSigma*freeSigma))
 	decomposed, ok := f.pattern.decompose(normal)
 	if !ok {
 		return nil, errNotFinite
 	}
-	return decomposed.variance(ctx)
+	return decomposed, nil
 }

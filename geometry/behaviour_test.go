@@ -615,3 +615,17 @@ func TestThePipesOfTheExampleRunStraightToTheirDevices(t *testing.T) {
 		t.Errorf("only %d pipes", seen)
 	}
 }
+
+// A room whose sides and one diagonal are measured is known. Rough places for its corners change nothing about that.
+func TestRoughPlacesOfTheCornersLeaveAMeasuredRoomKnown(t *testing.T) {
+	for _, source := range []string{"assumption", "plan"} {
+		h := houses.Open(t, filepath.Join("testdata", "surveyed-room"))
+		for p, at := range map[string][]float64{"p-a1": {0, 0}, "p-a2": {4000, 0}, "p-a3": {4000, 3000}, "p-a4": {0, 3000}} {
+			h.Add(houses.Row{"kind": "coordinate", "at": p, "value": at, "sigma": 300, "source": source})
+		}
+		_, r := h.Derive()
+		if a := room(t, r.Geometry, "r-a"); !a.Determined || !a.Area.Determined || len(r.Report.UndeterminedPoints) > 0 {
+			t.Errorf("%s: room known %t, area known %t, points missing %v", source, a.Determined, a.Area.Determined, r.Report.UndeterminedPoints)
+		}
+	}
+}

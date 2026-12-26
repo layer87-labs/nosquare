@@ -2,6 +2,12 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## Unreleased
+
+### Fixes
+
+- A room whose sides and diagonals are measured stays determined when rough coordinates are recorded for its corners as well. Before, it was drawn dashed and `check` said that measurements are missing. What only coordinates place beside such a room, for example the outside of its walls, is now shown as not determined until a measurement joins the two. (#215)
+
 ## 0.14.0 — 2026-12-25
 
 ### Features

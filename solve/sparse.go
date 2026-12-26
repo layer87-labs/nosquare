@@ -251,20 +251,29 @@ func (f *factor) inverse(ctx context.Context) (*mat.SymDense, error) {
 	return mat.NewSymDense(n, data), nil
 }
 
-// variance is the diagonal of the inverse in the order of the points.
-func (f *factor) variance(ctx context.Context) ([]float64, error) {
-	n := 2 * f.points
-	result, b := make([]float64, n), make([]float64, n)
-	for p, place := range f.at {
-		if err := ctx.Err(); err != nil {
-			return nil, err
+// share is what a point contributes to a value: the derivatives by its x and y.
+type share struct {
+	point int
+	by    vector
+}
+
+// variance is the sum of the variances of two values, such as both directions of a place.
+func (f *factor) variance(of [2][]share) float64 {
+	sum, b := 0.0, make([]float64, 2*f.points)
+	for _, value := range of {
+		clear(b)
+		first := len(b)
+		for _, s := range value {
+			place := 2 * f.at[s.point]
+			b[place] += s.by[0]
+			b[place+1] += s.by[1]
+			first = min(first, place)
 		}
-		for c := range 2 {
-			clear(b)
-			b[2*place+c] = 1
-			f.solve(b, 2*place+c)
-			result[2*p+c] = b[2*place+c]
+		f.solve(b, first)
+		for _, s := range value {
+			place := 2 * f.at[s.point]
+			sum += s.by[0]*b[place] + s.by[1]*b[place+1]
 		}
 	}
-	return result, nil
+	return sum
 }
