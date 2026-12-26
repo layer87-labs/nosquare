@@ -87,17 +87,22 @@ func (w *work) boxed(e *building.Element) *Element {
 	}
 	size, provenance := w.sizes(e.ID, e.Type)
 	z := at.position[2]
-	room := &at.room
-	if *room == "" { // on the roof
-		if room = w.roomBelow(at.position); room != nil && !w.floorKnown(*room) {
-			room = nil // its height does not count from the floor of that room
-		}
-	}
 	return &Element{
-		Room: room, Position: at.position, Direction: vector4(at.u), Size: size, SizeProvenance: provenance,
+		Room: w.roomOrBelow(at), Position: at.position, Direction: vector4(at.u), Size: size, SizeProvenance: provenance,
 		Solids: []Solid{w.flatPrism("body", at.box(size[0], size[1]), z, z+size[2])},
 		Sigma:  &at.sigma, Provenance: at.provenance, Determined: at.determined,
 	}
+}
+
+// roomOrBelow is the room something is in, on the roof the one below it if there is one.
+func (w *work) roomOrBelow(at *position) *string {
+	if at.room != "" {
+		return &at.room
+	}
+	if room := w.roomBelow(at.position); room != nil && w.floorKnown(*room) {
+		return room
+	}
+	return nil // its height does not count from the floor of a room
 }
 
 // beam is a beam along its axis, or joists parallel to it across the whole room.

@@ -1,6 +1,7 @@
 package planning
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"slices"
@@ -22,15 +23,77 @@ const (
 
 // Shade is a building or a tree next door. It is no part of the building and is counted nowhere.
 type Shade struct {
-	ID      string       `json:"id,omitempty" jsonschema:"one that is there and is changed: it gets this name and these heights, and keeps its place when none is given; empty: a new one"`
+	ID      string       `json:"id,omitempty" jsonschema:"one that is there and is changed: what is left out stays; empty: a new one"`
 	Name    string       `json:"name,omitempty" jsonschema:"such as Garage next door; no names of people"`
 	Beside  *Beside      `json:"beside,omitempty" jsonschema:"where it stands, from a side of the house"`
 	Outline [][2]float64 `json:"outline,omitempty" jsonschema:"instead of beside, for a building: its corners, x and y in mm as read_model has them"`
 	At      *[2]float64  `json:"at,omitempty" jsonschema:"instead of beside, for a tree: x and y in mm"`
 	Crown   float64      `json:"crown,omitempty" jsonschema:"a tree, with the width of its crown in mm"`
-	Height  float64      `json:"height" jsonschema:"mm from the ground at the house to the ridge, the flat roof or the top of the tree"`
+	Height  *float64     `json:"height,omitempty" jsonschema:"needed for a new one: mm from the ground at the house to the ridge, the flat roof or the top of the tree"`
 	Eaves   *float64     `json:"eaves,omitempty" jsonschema:"mm from the ground to where a pitched roof begins; left out: a flat roof"`
 	Away    bool         `json:"away,omitempty" jsonschema:"the ridge runs away from the side of the house, or along the second side of the outline; else along it"`
+	Clear   []string     `json:"clear,omitempty" jsonschema:"of one that is there: name, eaves (a flat roof then) or away to empty"`
+}
+
+// UnmarshalJSON takes a field that is given but empty for one to clear, which a missing field is not.
+func (s *Shade) UnmarshalJSON(data []byte) error {
+	type plain Shade
+	if err := json.Unmarshal(data, (*plain)(s)); err != nil {
+		return err
+	}
+	var given map[string]json.RawMessage
+	if err := json.Unmarshal(data, &given); err != nil {
+		return err
+	}
+	for _, x := range []struct {
+		field string
+		empty bool
+	}{{"name", s.Name == ""}, {"eaves", s.Eaves == nil}, {"away", !s.Away}} {
+		if _, there := given[x.field]; there && x.empty && !slices.Contains(s.Clear, x.field) {
+			s.Clear = append(s.Clear, x.field)
+		}
+	}
+	return nil
+}
+
+// kept fills what a change leaves out with what is there.
+func (s Shade) kept(old *building.Element, sides []Side) (*Shade, error) {
+	for _, field := range s.Clear {
+		if !slices.Contains([]string{"name", "eaves", "away"}, field) {
+			return nil, fault.New(fault.Usage, "clear", "only name, eaves and away can be emptied")
+		}
+	}
+	was, clear := old.Shade, func(field string) bool { return slices.Contains(s.Clear, field) }
+	place := besideOf(sides, was)
+	if s.Beside != nil && place != nil && was.At == nil && s.Crown == 0 {
+		b := *s.Beside
+		if b.Width == 0 {
+			b.Width = place.Width
+		}
+		if b.Depth == 0 {
+			b.Depth = place.Depth
+		}
+		s.Beside = &b
+	}
+	if s.Beside == nil && s.At == nil && len(s.Outline) == 0 || s.Beside != nil && sameBeside(*s.Beside, place) {
+		// the place stays as it is, to the millimetre
+		s.Beside, s.At, s.Outline = nil, was.At, was.Outline
+	}
+	if s.Height == nil {
+		s.Height = &was.Height
+	}
+	if was.At != nil && s.Crown == 0 && len(s.Outline) == 0 && (s.Beside == nil || s.Beside.Width == 0 && s.Beside.Depth == 0) {
+		s.Crown = was.Crown // a tree that gets an outline or a width becomes a building
+	}
+	if s.Crown == 0 {
+		if s.Eaves == nil && !clear("eaves") {
+			s.Eaves = was.Eaves
+		}
+		if s.Eaves != nil && !clear("away") {
+			s.Away = s.Away || was.Ridge == "second"
+		}
+	}
+	return &s, nil
 }
 
 // Beside is a place beside the house, as a tape has it.
@@ -148,18 +211,15 @@ func (e *editor) shade(s *Shade, done *Done) error {
 		if _, object, err = e.findField(s.ID); err != nil {
 			return err
 		}
-		if s.Beside == nil && s.At == nil && len(s.Outline) == 0 || s.Beside != nil && sameBeside(*s.Beside, besideOf(Sides(e.g, ""), old.Shade)) {
-			// the place stays as it is, to the millimetre
-			kept := *s
-			kept.Beside, kept.At, kept.Outline = nil, old.Shade.At, old.Shade.Outline
-			s = &kept
+		if s, err = s.kept(old, Sides(e.g, "")); err != nil {
+			return err
 		}
 	}
 	tree := s.Crown != 0
 	if tree && !(s.Crown > 0 && s.Crown <= 60_000) {
 		return fault.New(fault.Usage, "crown", "a crown is up to 60 m wide")
 	}
-	if !(s.Height >= 100 && s.Height <= 300_000) || s.Eaves != nil && !(*s.Eaves >= 0 && *s.Eaves < s.Height) {
+	if s.Height == nil || !(*s.Height >= 100 && *s.Height <= 300_000) || s.Eaves != nil && !(*s.Eaves >= 0 && *s.Eaves < *s.Height) {
 		return fault.New(fault.Usage, "height", "a height lies between 0.1 and 300 m, and the eaves lie below the ridge")
 	}
 	// what does not go together is refused, or somebody believes that it counts
@@ -207,7 +267,7 @@ func (e *editor) shade(s *Shade, done *Done) error {
 		}
 		ring = append(ring, outline[i])
 	}
-	value := map[string]any{"height": math.Round(s.Height)}
+	value := map[string]any{"height": math.Round(*s.Height)}
 	kind := neighbourType
 	if tree {
 		kind = geometry.TreeType
@@ -233,7 +293,7 @@ func (e *editor) shade(s *Shade, done *Done) error {
 		object.Set("type", canon.NewString(kind))
 		object.Set("shade", node)
 		old := e.b.Element(s.ID)
-		if _, same := namesOf(old)[s.Name]; !same { // a name that stays keeps its translations
+		if _, same := namesOf(old)[s.Name]; s.Name == "" && slices.Contains(s.Clear, "name") || s.Name != "" && !same { // a name that stays keeps its translations
 			object.Delete("names")
 			object.Delete("name")
 			if s.Name != "" {
