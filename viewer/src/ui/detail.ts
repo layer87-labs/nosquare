@@ -202,6 +202,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       shaded.length > 8 ? h('details', {}, h('summary', {}, w.which), lost) : shaded.length ? lost : null,
       quiet(w.shadeAll.replace('{n}', percent(found.lost))),
       ...(sun.uncounted ?? []).map((name) => h('p', { class: 'warn' }, w.uncounted.replace('{name}', name))),
+      ...(sun.open ?? []).map((name) => h('p', { class: 'warn' }, w.seeThrough.replace('{name}', name))),
       sun.north_assumed ? h('p', { class: 'warn' }, w.northAssumed) : null,
     ];
   };
