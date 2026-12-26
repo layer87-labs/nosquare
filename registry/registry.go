@@ -79,6 +79,7 @@ type Property struct {
 	Unit    string            `json:"unit"`
 	Min     *float64          `json:"min"`
 	Max     *float64          `json:"max"`
+	Whole   bool              `json:"whole"`   // a number of things
 	For     []string          `json:"for"`     // types and categories
 	Choices []Choice          `json:"choices"` // of a text: suggestions
 	Words   []string          `json:"words"`
@@ -250,6 +251,12 @@ func (r *Registry) Mount(name string) string {
 		return t.Mount
 	}
 	return "wall"
+}
+
+// BuiltIn reports whether an object made from a template is part of the house by its type, unless somebody has said
+// otherwise about it: steps, what is built into a room without dividing it, and a terrace roof.
+func BuiltIn(kind, group string) bool {
+	return group == "stair" || group == "fixed" || kind == "core:terrace_roof"
 }
 
 // Outdoor reports whether something of this type stands outside the building.

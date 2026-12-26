@@ -317,6 +317,7 @@ type Opening struct {
 	Walls       []string        `json:"walls,omitempty"` // when it goes through several storeys
 	Storeys     []string        `json:"storeys,omitempty"`
 	Shutter     *Shutter        `json:"shutter,omitempty"`
+	Glass       *DoorGlass      `json:"glass,omitempty"` // of a door
 	Props       map[string]any  `json:"props"`
 	State       building.State  `json:"state"`
 	Provenance  Provenance      `json:"provenance"`
@@ -405,30 +406,34 @@ type Stair struct {
 type Element struct {
 	ID string `json:"id"`
 	building.Named
-	Type           string         `json:"type"`
-	Storey         string         `json:"storey"`
-	Storeys        []string       `json:"storeys"`
-	Room           *string        `json:"room"`
-	Position       Point3         `json:"position"`
-	Direction      Point2         `json:"direction"`
-	Size           [3]float64     `json:"size"`
-	SizeProvenance Provenance     `json:"size_provenance"` // of what was entered; see docs/geometry-format.md
-	Axis           *[2]Point3     `json:"axis"`
-	Spacing        *float64       `json:"spacing"`
-	Solids         []Solid        `json:"solids"`
-	Sigma          *float64       `json:"sigma"`
-	LoadBearing    *bool          `json:"load_bearing,omitempty"`
-	Section        string         `json:"section,omitempty"`
-	Count          int            `json:"count,omitempty"`
-	Pitch          *float64       `json:"pitch_deg,omitempty"`
-	Opening        string         `json:"opening,omitempty"`
-	Object         string         `json:"object,omitempty"` // key in objects; solids is empty then
-	On             *OnRoof        `json:"on,omitempty"`     // a roof window: the plane it lies in
-	Shutter        *Shutter       `json:"shutter,omitempty"`
-	Props          map[string]any `json:"props"`
-	State          building.State `json:"state"`
-	Provenance     Provenance     `json:"provenance"`
-	Determined     bool           `json:"determined"`
+	Type           string     `json:"type"`
+	Storey         string     `json:"storey"`
+	Storeys        []string   `json:"storeys"`
+	Room           *string    `json:"room"`
+	Position       Point3     `json:"position"`
+	Direction      Point2     `json:"direction"`
+	Size           [3]float64 `json:"size"`
+	SizeProvenance Provenance `json:"size_provenance"` // of what was entered; see docs/geometry-format.md
+	Axis           *[2]Point3 `json:"axis"`
+	Spacing        *float64   `json:"spacing"`
+	Solids         []Solid    `json:"solids"`
+	Sigma          *float64   `json:"sigma"`
+	LoadBearing    *bool      `json:"load_bearing,omitempty"`
+	Section        string     `json:"section,omitempty"`
+	Count          int        `json:"count,omitempty"`
+	Pitch          *float64   `json:"pitch_deg,omitempty"`
+	Opening        string     `json:"opening,omitempty"`
+	Object         string     `json:"object,omitempty"` // key in objects; solids is empty then
+	On             *OnRoof    `json:"on,omitempty"`     // a roof window: the plane it lies in
+	Shutter        *Shutter   `json:"shutter,omitempty"`
+	// Assumed are the measures of its template that nobody entered: they are drawn with the usual value.
+	Assumed    []string       `json:"assumed,omitempty"`
+	Fixed      *bool          `json:"fixed,omitempty"` // when somebody said it; nil: its type decides, see BuiltIn
+	Steps      *Steps         `json:"steps,omitempty"`
+	Props      map[string]any `json:"props"`
+	State      building.State `json:"state"`
+	Provenance Provenance     `json:"provenance"`
+	Determined bool           `json:"determined"`
 }
 
 // ObjectShape is what free objects of the same kind and size look like. Its origin is the position of the element, x

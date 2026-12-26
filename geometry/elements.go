@@ -54,6 +54,11 @@ func (w *work) elements() {
 		if e.Type == RoofWindowType {
 			result.Shutter = w.shutter(e.ID, e.Props, result.State)
 		}
+		if result.Object != "" {
+			result.Assumed, result.Steps = w.builtIn(e, result.Object)
+			result.Fixed = e.Fixed
+			w.headroom(result.Steps, result)
+		}
 		w.out.Elements = append(w.out.Elements, result)
 	}
 	for _, r := range w.out.Rooms {

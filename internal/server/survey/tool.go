@@ -69,6 +69,8 @@ const (
 	ToolFound     = "found"      // writes one
 	ToolShutters  = "shutters"   // of all windows, for the page
 	ToolShutter   = "shutter"    // writes that of a window
+	ToolParts     = "parts"      // what is built in, for the page, see parts.go
+	ToolPart      = "part"       // places, changes or removes one of them
 	ToolRoom      = "room"       // makes one, see rooms.go
 	// see heat.go
 	ToolHeat      = "heat"      // what goes out through walls, roof and windows, also with measures that are only tried
@@ -230,6 +232,10 @@ func (j *job) use(ctx context.Context, now *state) (*Result, error) {
 		return j.shutters(now)
 	case ToolShutter:
 		return j.shutter(ctx, now)
+	case ToolParts:
+		return j.parts(ctx, now)
+	case ToolPart:
+		return j.part(ctx, now)
 	case ToolRoom:
 		return j.room(ctx, now)
 	case ToolSlope:
