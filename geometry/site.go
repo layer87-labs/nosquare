@@ -20,6 +20,7 @@ const (
 	TreeType        = "site:tree"
 	ParkingType     = "site:parking"
 	ShadeType       = "site:shade"
+	TerraceRoofType = "core:terrace_roof"
 	VehicleType     = "site:vehicle"
 	BankType        = "site:bank"
 	WallType        = "site:garden_wall"

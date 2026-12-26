@@ -337,8 +337,11 @@ Shapes: `box`, `board`, `wedge`, `cylinder`, `tube`, `prism`. Values are numbers
 | Template | Type | Measures |
 |---|---|---|
 | `steps` | `core:step` | `width`, `depth` (of all of it), `height`, `risers` (2 to 20), `landing` (its depth, at the back). For steps along a wall `turn: 90`. A single step is a plain `core:step` |
+| `partition` | `core:partition` | `width` is the thickness, `depth` the length out from the wall, `height` |
+| `shower-screen` | `core:shower_screen` | the same, a pane of glass |
+| `terrace-roof` | `core:terrace_roof` | `width`, `depth`, `height` (upper edge at the house), `drop` (how much lower it is above the posts), `posts`, `rafters`, `timber` (their thickness), `gutter` (0 or 1). On the plot `at` is its middle and `towards` where its front looks |
 
-The room does not change with it: floor area and clear height stay as they are.
+The room does not change with it: floor area, clear height, heat and radio stay as they are, also with a partition. A wall that divides rooms is a wall, with the outlines of both rooms.
 
 ## 9. Trades: one generic network graph
 

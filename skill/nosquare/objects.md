@@ -20,6 +20,8 @@ two pictures. Never write coordinates of solids yourself; the CLI computes them.
    --set ...` or by saving the template again. Stop after the second picture.
    Steps inside a room are the template `steps` (steps with a landing), never a box: only then does the plan show them and
    a walk through the building climb them. Ask for the number of steps; what nobody says is drawn as usual and marked.
+   A light wall that does not divide the room is `partition`, a pane at the shower `shower-screen` (`width` is the thickness),
+   a roof over the terrace `terrace-roof`, none of them a box. For glass or clear sheets use the colour `glass`.
 6. `nosquare derive <dir>`, then `nosquare check <dir>`: through a wall, in front of a door, overlapping. Move it or ask.
 
 Report: what was built, which numbers are estimated, and the 2 to 4 worth measuring. This is no inventory: skip small

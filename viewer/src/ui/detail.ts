@@ -147,7 +147,8 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
   };
 
   /** What was made from a template and is part of the house: its steps, and which measures of the drawing are only usual ones. */
-  const builtIn = (d: { assumed?: string[]; steps?: Steps }, inside: boolean) => {
+  const isFixed = model.groupOf(e) === 'fixed';
+  const builtIn = (d: { type: string; assumed?: string[]; steps?: Steps }, inside: boolean) => {
     const { steps, assumed } = d;
     if (steps) {
       const guess = (...names: string[]) => (names.some((n) => assumed?.includes(n)) ? '~ ' : '');
@@ -157,7 +158,10 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       row(t.landing, guess('landing') + format.length(steps.landing));
       if (steps.clear_height !== undefined) row(t.landingHeight, guess('height') + format.length(steps.clear_height));
     }
-    if (assumed?.length) section(t.notEntered, h('p', { class: 'warn' }, `${assumed.map((name) => t.measures[name] ?? name).join(', ')}. ${t.usualValue}`));
+    const names: Record<string, string> = isFixed ? { width: 'thickness', depth: 'length' } : {};
+    if (assumed?.length) section(t.notEntered, h('p', { class: 'warn' }, `${assumed.map((name) => t.measures[names[name] ?? name] ?? name).join(', ')}. ${t.usualValue}`));
+    if (isFixed) section(f.area, h('p', { class: 'muted' }, t.fixedNote));
+    if (d.type === 'core:terrace_roof') section(t.solar.about, h('p', { class: 'muted' }, t.terraceRoofNote));
     if (steps && inside) section(f.area, h('p', { class: 'muted' }, t.stepsNote));
   };
 
@@ -381,7 +385,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
         else if (d.type === 'core:ceiling_void') {
           size([a, b], [f.width, f.depth]);
           size([height], [f.height], d.size_provenance);
-        } else size(d.size, [f.width, f.depth, f.height], d.size_provenance);
+        } else size(d.size, isFixed ? [f.thickness, f.length, f.height] : [f.width, f.depth, f.height], d.size_provenance);
       }
       builtIn(d, true);
       if ((d.count ?? 1) > 1) row(f.count, String(d.count));

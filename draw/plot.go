@@ -82,7 +82,7 @@ func (m *Model) plot(c *Canvas, mask shape, as plotStyle) {
 			continue
 		}
 		whole := m.inner(o.Ring)
-		if o.Type == geometry.ShadeType {
+		if geometry.Overhead(o.Type) {
 			continue // above everything else, so it hides nothing
 		}
 		if o.Object != "" {
@@ -138,7 +138,7 @@ func (m *Model) plot(c *Canvas, mask shape, as plotStyle) {
 		captions = append(captions, caption{free, rows, line("P-TEXT", "thin", a.ID), false})
 	}
 	for _, o := range s.Objects {
-		if o.Type == geometry.ShadeType && len(o.Ring) > 2 && shown(o.State) {
+		if geometry.Overhead(o.Type) && len(o.Ring) > 2 && shown(o.State) {
 			free := k.Difference(m.inner(o.Ring), mask).Simplify(0.5)
 			c.outline(free, line("P-OUTBUILDING", "thin", o.ID).dashed("above"))
 			captions = append(captions, caption{free, []string{m.itemName(o.SiteItem)}, line("P-TEXT", "thin", o.ID), false})

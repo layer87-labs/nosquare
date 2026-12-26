@@ -127,3 +127,44 @@ func TestPaneOfADoorInTheElevationAndOnTheRoomSheet(t *testing.T) {
 		t.Errorf("%d instead of %d lines on the room sheets, %d faces of glass", after, before, some)
 	}
 }
+
+func TestPartitionIsAlwaysInThePlan(t *testing.T) {
+	lines := func(sizes map[string]float64) (result []Style) {
+		m := modelOf(t, furnished(t, `type: "core:partition", object: "partition"`, sizes), "en", 0)
+		for _, x := range sheets(t, m, Request{Types: []string{"plan"}, Storey: "s-ground"})[0].Drawing.Items {
+			if look := x.Look(); look.ID == "e-new" && look.Pen == "visible" {
+				result = append(result, look)
+			}
+		}
+		return result
+	}
+	known := lines(map[string]float64{"width": 75, "depth": 1400})
+	if len(known) == 0 || known[0].Layer != "A-ELEMENT" || known[0].Dash != "" {
+		t.Errorf("drawn as %+v", known)
+	}
+	if guessed := lines(map[string]float64{"depth": 1400}); len(guessed) == 0 || guessed[0].Dash != "undetermined" {
+		t.Errorf("nobody knows how thick it is, drawn as %+v", guessed)
+	}
+}
+
+func TestTerraceRoofHidesNothingOnTheSitePlan(t *testing.T) {
+	h := houses.Example(t, "detached-house")
+	h.Edit("model/plot.yaml", "\nelements:\n", "\nelements:\n  - {id: \"e-roof-new\", type: \"core:terrace_roof\", object: \"terrace-roof\", at: \"p-terrace-1\", towards: \"p-terrace-2\"}\n")
+	_, r := h.Derive()
+	m := modelOf(t, r.Geometry, "en", 0)
+	c := sheets(t, m, Request{Types: []string{"site"}})[0].Drawing
+	dashed, terrace := false, 0
+	for _, x := range c.Items {
+		look := x.Look()
+		dashed = dashed || look.ID == "e-roof-new" && look.Dash == "above"
+		if look.ID == "e-roof-new" && look.Dash != "above" && look.Layer == "P-OUTBUILDING" {
+			t.Errorf("drawn over what lies below: %+v", look)
+		}
+		if look.ID == "e-terrace" {
+			terrace++
+		}
+	}
+	if !dashed || terrace == 0 {
+		t.Errorf("dashed %v, %d parts of the terrace", dashed, terrace)
+	}
+}

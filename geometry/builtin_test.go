@@ -60,3 +60,24 @@ func TestNoClearHeightBelowAnUnknownCeiling(t *testing.T) {
 		t.Errorf("%+v in a room of %+v", e.Steps, room.ClearHeight)
 	}
 }
+
+func TestPartitionIsNoFurnitureAndLeavesTheRoomAlone(t *testing.T) {
+	before := houses.Example(t, "detached-house")
+	_, plain := before.Derive()
+	for kind, template := range map[string]string{"core:partition": "partition", "core:shower_screen": "shower-screen"} {
+		g := furnish(t, `  - {id: "e-a", type: "`+kind+`", object: "`+template+`", placement: `+kitchenWall+`}}
+`, measured("e-a", map[string]float64{"depth": 1400})...)
+		e := element(t, g, "e-a")
+		if g.Movable(e) || e.Steps != nil || e.Size[1] != 1400 || !slices.Equal(e.Assumed, []string{"width", "height"}) || g.Version != "1.10" {
+			t.Errorf("%s: %+v in version %s", kind, e, g.Version)
+		}
+		if len(g.Rooms) != len(plain.Geometry.Rooms) || len(g.Walls) != len(plain.Geometry.Walls) {
+			t.Fatalf("%s changes the number of rooms or walls", kind)
+		}
+		for i, r := range g.Rooms {
+			if *r.Area.Value != *plain.Geometry.Rooms[i].Area.Value {
+				t.Errorf("%s changes the floor area of %s", kind, r.ID)
+			}
+		}
+	}
+}

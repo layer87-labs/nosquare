@@ -11,8 +11,11 @@ import (
 // Furniture is the group of what can be carried away. Everything else is part of the house.
 const furnitureGroup = "furniture"
 
+// FixedGroup is the group of what is built into a room without dividing it, such as a partition.
+const FixedGroup = "fixed"
+
 // builtInGroups are those of objects from a template that say which of their measures nobody entered.
-var builtInGroups = []string{"stair", "fixed", "outdoor"}
+var builtInGroups = []string{"stair", FixedGroup, "outdoor"}
 
 // Steps are a few steps within a storey, with a landing as the last one.
 type Steps struct {
@@ -29,6 +32,9 @@ type Steps struct {
 func (g *Geometry) Movable(e *Element) bool {
 	return g.Types[e.Type].Group == furnitureGroup
 }
+
+// Overhead reports whether a type stands on posts above everything else, so that what lies below it stays to be seen.
+func Overhead(kind string) bool { return kind == ShadeType || kind == TerraceRoofType }
 
 // Guessed reports whether nobody entered one of these measures.
 func (e *Element) Guessed(measures ...string) bool {
