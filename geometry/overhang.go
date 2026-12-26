@@ -73,6 +73,12 @@ type back struct {
 	shape plane.Shape
 }
 
+// lowerRoof is the roof plane below an overhang. It ends at the edge of its shape; past that there is only its plane.
+type lowerRoof struct {
+	shape plane.Shape
+	top   plane.Plane
+}
+
 // cover is a part of the edge of a roof with a wall behind it: from and to along the edge, near and far are how deep the
 // wall stands there.
 type cover struct {
@@ -87,7 +93,7 @@ func (c *cover) depth(s float64) float64 {
 
 // overhang finds the walls behind the edges of a roof plane that one sees from outside, looking in under the roof. An
 // inner wall is none of them: in front of it there is a room, open up into the roof above.
-func (w *work) overhang(ring plane.Ring, fronts []front, lower plane.Plane) *overhang {
+func (w *work) overhang(ring plane.Ring, fronts []front, lower lowerRoof) *overhang {
 	result := &overhang{under: make([]plane.Shape, len(ring)), back: make([][]back, len(ring))}
 	if len(fronts) == 0 {
 		return result
@@ -185,7 +191,7 @@ func withoutSteps(covers []cover, closed func(s, from, to float64) bool) []cover
 }
 
 // covers are the parts of an edge with a wall behind it, in order along the edge.
-func (w *work) covers(ring plane.Ring, i int, fronts []front, lower plane.Plane) []cover {
+func (w *work) covers(ring plane.Ring, i int, fronts []front, lower lowerRoof) []cover {
 	a, b := ring[i], ring[(i+1)%len(ring)]
 	u, length := plane.Unit(a, b), plane.Dist(a, b)
 	n := plane.Left(u)
@@ -250,14 +256,20 @@ func (w *work) covers(ring plane.Ring, i int, fronts []front, lower plane.Plane)
 	return result
 }
 
-// outdoors reports whether there is no room between a wall and the edge of the roof in front of it, or only one that ends
-// below the lower roof.
-func (w *work) outdoors(c cover, a, u, n Point2, lower plane.Plane) bool {
+// outdoors reports whether a wall stands on or at the lower roof, with no room between it and the edge of the roof in front
+// of it, or only one that ends below the lower roof.
+func (w *work) outdoors(c cover, a, u, n Point2, lower lowerRoof) bool {
+	if !slices.ContainsFunc([]float64{0.1, 0.5, 0.9}, func(along float64) bool {
+		s := c.from + along*(c.to-c.from)
+		return lower.shape.Distance(a.Add(s, u).Add(c.depth(s), n)) <= cheek
+	}) {
+		return false
+	}
 	for _, along := range []float64{0.1, 0.5, 0.9} {
 		s := c.from + along*(c.to-c.from)
 		for _, into := range []float64{0.1, 0.5, 0.9} {
 			p := a.Add(s, u).Add(into*c.depth(s), n)
-			if slices.ContainsFunc(w.outlines[c.storey], func(r plane.Ring) bool { return r.Contains(p) }) && !w.endsBelow(c.storey, p, lower) {
+			if slices.ContainsFunc(w.outlines[c.storey], func(r plane.Ring) bool { return r.Contains(p) }) && !w.endsBelow(c.storey, p, lower.top) {
 				return false
 			}
 		}

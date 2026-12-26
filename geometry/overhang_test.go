@@ -24,6 +24,7 @@ type cottage struct {
 	sill, head  float64 // of the window, above that floor
 	rooms       string  // more of them
 	recessed    bool    // the outline of the attic follows the dormer: knee walls, side walls and the front wall are 1 to 5
+	flush       bool    // the main roof ends at the walls of the house at the right
 	change      func(*houses.House)
 }
 
@@ -110,7 +111,11 @@ rooms:
 %swalls:
 %s%s%s%s%s%s`, outline, boundary, c.rooms, front, sides, openings, attic, inside, extra))
 
-	roof := points("roof", "r", []float64{-300, -500, 2900}, []float64{8300, -500, 2900}, []float64{8300, 3500, 6900}, []float64{-300, 3500, 6900}, []float64{8300, 7500, 2900}, []float64{-300, 7500, 2900})
+	verge := 8300.0
+	if c.flush {
+		verge = 8000
+	}
+	roof := points("roof", "r", []float64{-300, -500, 2900}, []float64{verge, -500, 2900}, []float64{verge, 3500, 6900}, []float64{-300, 3500, 6900}, []float64{verge, 7500, 2900}, []float64{-300, 7500, 2900})
 	elements := `elements:
   - {id: "e-roof", type: "core:roof", planes: [{id: "south", points: ["p-r-1", "p-r-2", "p-r-3", "p-r-4"]}, {id: "north", points: ["p-r-4", "p-r-3", "p-r-5", "p-r-6"]}]}
 `
@@ -248,4 +253,26 @@ func TestTheGapBelowAWallBehindTheEdge(t *testing.T) {
 	s := roof.Cheeks[0]
 	near(t, "from the underside of the main roof", s.Bottom[0][2], 3975.7, 0.2)
 	near(t, "to the foot of the wall", s.Top[0][2], 4200, 0)
+}
+
+// The verge of the main roof lies above the roof of a wing at the right. Behind it stand the side walls of the dormer, far
+// inside the house, where the wing has no roof: nothing is closed down there.
+func TestNoPieceInTheHouseBelowTheVergeOverAWing(t *testing.T) {
+	c := beside(0, 0, 0) // its attic stands back on both sides of the dormer
+	c.flush = true
+	c.change = func(h *houses.House) {
+		points := ""
+		for i, p := range [][]float64{{8000, 0, 1500}, {11000, 0, 1400}, {11000, 7000, 1400}, {8000, 7000, 1500}} {
+			id := fmt.Sprintf("p-wing-%d", i+1)
+			h.Add(houses.Row{"kind": "coordinate", "at": id, "value": p, "sigma": 5, "source": "plan"})
+			points += fmt.Sprintf("  - {id: %q, kind: \"roof\"}\n", id)
+		}
+		h.Edit("model/elements/roof.yaml", "points:\n", "points:\n"+points)
+		h.Edit("model/elements/roof.yaml", "elements:\n", "elements:\n  - {id: \"e-wing\", type: \"core:roof\", planes: [{id: \"top\", points: "+ringOf("wing")+"}]}\n")
+		h.Add(houses.Row{"kind": "dimension", "target": "e-wing", "param": "thickness", "value": 150})
+	}
+	_, r := c.build(t).Derive()
+	if n := len(houses.By(t, r.Geometry.Roofs, func(x *geometry.Roof) string { return x.ID }, "e-roof").Cheeks); n != 0 {
+		t.Errorf("%d pieces below the main roof, want none: the walls of the house stand at the wing", n)
+	}
 }
