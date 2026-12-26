@@ -66,7 +66,7 @@ go test ./internal/houses -run Houses -update
 
 Look at the difference before you commit it: lines may go, and none may come.
 
-Every week, the workflow `houses` looks at 3000 other ones and also says how many known findings there are. There the list `known` alone decides, not the file. When it finds something new, the issue with the label `needs a person` links to it. It stays there although the next week looks at other houses: after the correction, start `houses` by hand with the first number that the failed run names in its summary. When that is green, the row goes away.
+Every week, the workflow `houses` looks at 3000 other ones and also says how many known findings there are. There the list `known` alone decides, not the file. When it finds something new, the issue with the label `needs a person` links to it. It stays there although the next week looks at other houses: after the correction, start `houses` by hand with the first number that the failed run names in its summary. When that is green, the row goes away. There is one row for all weeks, and any green start by hand removes it: when several weeks were red, do this for each red run.
 
 To compare two versions, let each write everything it finds:
 
