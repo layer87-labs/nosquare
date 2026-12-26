@@ -182,3 +182,20 @@ func TestFewPicturesTogether(t *testing.T) {
 	}
 	ends(t, p)
 }
+
+// Only work counts: a busy machine is no reason to refuse a picture, and a drawing without end is stopped.
+func TestWorkEndsAndWaitingDoesNot(t *testing.T) {
+	idle, stop := working(t.Context(), 200*time.Millisecond)
+	defer stop()
+	time.Sleep(500 * time.Millisecond)
+	if idle.Err() != nil {
+		t.Error("waiting counts as work")
+	}
+	busy, stop := working(t.Context(), 200*time.Millisecond)
+	defer stop()
+	for end := time.Now().Add(time.Minute); busy.Err() == nil; {
+		if time.Now().After(end) {
+			t.Fatal("work does not end")
+		}
+	}
+}

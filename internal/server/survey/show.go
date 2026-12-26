@@ -4,6 +4,7 @@ import (
 	"context"
 	"runtime"
 	"runtime/debug"
+	"time"
 
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/internal/show"
@@ -18,6 +19,29 @@ type ShowArgs struct {
 	Planned string `json:"planned,omitempty" jsonschema:"with (default) or without what is only planned"`
 }
 
+// working ends a context after so much work of this process. Time on the clock would refuse an ordinary house whenever the
+// machine is busy; the time of the whole run limits that already.
+func working(ctx context.Context, most time.Duration) (context.Context, context.CancelFunc) {
+	ctx, stop := context.WithCancel(ctx)
+	before := worked()
+	go func() {
+		tick := time.NewTicker(20 * time.Millisecond)
+		defer tick.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-tick.C:
+				if worked()-before > most {
+					stop()
+					return
+				}
+			}
+		}
+	}()
+	return ctx, stop
+}
+
 // show draws the building as it is stored.
 func (j *job) show(ctx context.Context, now *state) (*Result, error) {
 	var args ShowArgs
@@ -29,7 +53,7 @@ func (j *job) show(ctx context.Context, now *state) (*Result, error) {
 	}
 	defer debug.SetGCPercent(debug.SetGCPercent(15)) // a picture leaves little behind, and a large building has filled most of the memory
 	runtime.GC()
-	drawing, stop := context.WithTimeout(ctx, j.Limits.Timeout*3/20) // others wait for the worker
+	drawing, stop := working(ctx, j.Limits.Timeout*3/20) // others wait for the worker
 	defer stop()
 	picture, seen, err := show.Picture(drawing, now.result.Geometry,
 		show.What{Model: now.b, Skipped: now.result.Report.Skipped,
