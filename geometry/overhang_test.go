@@ -23,6 +23,7 @@ type cottage struct {
 	floor       float64 // of the attic
 	sill, head  float64 // of the window, above that floor
 	rooms       string  // more of them
+	recessed    bool    // the outline of the attic follows the dormer: knee walls, side walls and the front wall are 1 to 5
 	change      func(*houses.House)
 }
 
@@ -56,11 +57,11 @@ func (c cottage) build(t *testing.T) *houses.House {
 	box := func(name string, x1, y1, x2, y2 float64) string {
 		return points("corner", name, []float64{x1, y1}, []float64{x2, y1}, []float64{x2, y2}, []float64{x1, y2})
 	}
-	walls := func(storey, room, in, out string, first int) string {
+	walls := func(storey, room, in, out string, first, last int) string {
 		text := ""
-		for i := first; i <= 4; i++ {
+		for i := first; i <= last; i++ {
 			text += fmt.Sprintf("  - {id: \"w-%[1]s-%[2]d\", type: \"core:wall\", top: \"roof\", faces: [{room: %[3]q, edge: [\"p-%[4]s-%[2]d\", \"p-%[4]s-%[5]d\"]}, {outline: %[6]q, edge: [\"p-%[1]s-%[2]d\", \"p-%[1]s-%[5]d\"]}]}\n",
-				out, i, room, in, i%4+1, storey)
+				out, i, room, in, i%last+1, storey)
 		}
 		return text
 	}
@@ -70,7 +71,7 @@ rooms:
 walls:
 %sopenings: []
 points:
-%s%s`, ringOf("low"), ringOf("lowi"), walls("s-low", "r-low", "lowi", "low", 1), box("low", 0, 0, 8000, 7000), box("lowi", 300, 300, 7700, 6700)))
+%s%s`, ringOf("low"), ringOf("lowi"), walls("s-low", "r-low", "lowi", "low", 1, 4), box("low", 0, 0, 8000, 7000), box("lowi", 300, 300, 7700, 6700)))
 
 	front, openings := "", "openings: []\n"
 	if c.front != "" {
@@ -92,11 +93,22 @@ points:
 	if c.rooms != "" {
 		extra = box("eaves", c.west+300, c.outline+300, 7700, 1000)
 	}
+	var attic, inside string
+	outline, boundary, sides := ringOf("att"), ringOf("atti"), walls("s-attic", "r-att", "atti", "att", 2, 4)
+	if c.recessed {
+		attic = points("corner", "att", []float64{0, 2000}, []float64{2500, 2000}, []float64{2500, 1000}, []float64{5500, 1000}, []float64{5500, 2000}, []float64{8000, 2000}, []float64{8000, 6000}, []float64{0, 6000})
+		inside = points("corner", "atti", []float64{300, 2300}, []float64{2800, 2300}, []float64{2800, 1300}, []float64{5200, 1300}, []float64{5200, 2300}, []float64{7700, 2300}, []float64{7700, 5700}, []float64{300, 5700})
+		more := `", "p-%[1]s-5", "p-%[1]s-6", "p-%[1]s-7", "p-%[1]s-8"]`
+		outline, boundary = strings.Replace(outline, `"]`, fmt.Sprintf(more, "att"), 1), strings.Replace(boundary, `"]`, fmt.Sprintf(more, "atti"), 1)
+		sides = walls("s-attic", "r-att", "atti", "att", 1, 8)
+	} else {
+		attic, inside = box("att", c.west, c.outline, 8000, 6000), box("atti", c.west+300, 1300, 7700, 5700)
+	}
 	write("model/storeys/attic.yaml", fmt.Sprintf(`storey: {id: "s-attic", outline: %s}
 rooms:
   - {id: "r-att", name: "Attic", type: "core:room", lod: 1, boundary: %s, floor: {surface: "level"}, ceiling: {surface: "roof"}}
 %swalls:
-%s%s%s%s%s%s`, ringOf("att"), ringOf("atti"), c.rooms, front, walls("s-attic", "r-att", "atti", "att", 2), openings, box("att", c.west, c.outline, 8000, 6000), box("atti", c.west+300, 1300, 7700, 5700), extra))
+%s%s%s%s%s%s`, outline, boundary, c.rooms, front, sides, openings, attic, inside, extra))
 
 	roof := points("roof", "r", []float64{-300, -500, 2900}, []float64{8300, -500, 2900}, []float64{8300, 3500, 6900}, []float64{-300, 3500, 6900}, []float64{8300, 7500, 2900}, []float64{-300, 7500, 2900})
 	elements := `elements:
@@ -178,6 +190,7 @@ func TestCheeksOfADormer(t *testing.T) {
 		{"overhang", dormer(nil), "5400..5500 1300..2059, 2500..2600 1300..2059"},
 		{"overhang of 50 mm", dormer(func(c *cottage) { c.eaves = 950 }), "5400..5500 1300..2059, 2500..2600 1300..2059"},
 		{"overhang, a window up to the roof", dormer(func(c *cottage) { c.head = 2450 }), "5400..5500 1300..2059, 2500..2600 1300..2059"},
+		{"overhang, a window as high as the wall", dormer(func(c *cottage) { c.head = 2600 }), "5400..5500 1300..2059, 2500..2600 1300..2059"},
 		{"a door, the roof ends at the wall", dormer(func(c *cottage) { c.eaves, c.sill = 1000, 0 }), "5400..5500 1300..2059, 2500..2600 1300..2059"},
 		{"overhang, a door", dormer(func(c *cottage) { c.sill = 0 }), "5400..5500 1300..2059, 2500..2600 1300..2059"},
 		{"overhang, a wall that begins above the main roof", dormer(func(c *cottage) {
@@ -186,7 +199,7 @@ func TestCheeksOfADormer(t *testing.T) {
 		{"overhang, a wall that does not reach the roof", dormer(func(c *cottage) {
 			c.sill, c.head = 500, 1000
 			c.change = low("w-att-1")
-		}), "2500..5500 500..600, 5400..5500 500..1000, 5400..5500 1300..2059, 2500..2600 500..1000, 2500..2600 1300..2059"},
+		}), "2500..5500 500..600, 5400..5500 500..1000, 5400..5500 1300..2059, 5400..5500 1000..1300, 2500..2600 500..1000, 2500..2600 1300..2059, 2500..2600 1000..1300"},
 		{"overhang, a wall shorter than the dormer", dormer(func(c *cottage) {
 			c.west, c.change = 3500, low("w-att-4")
 		}), "5400..5500 1300..2059, 2600..3500 1300..1400, 2500..2600 1300..2059"},
@@ -199,13 +212,13 @@ func TestCheeksOfADormer(t *testing.T) {
 			}
 		}), "2500..5500 500..600, 5400..5500 500..2059, 2500..2600 500..2059"},
 		{"no front wall, but the outline says where it is", dormer(func(c *cottage) { c.front = "" }), "5400..5500 1300..2059, 2500..2600 1300..2059"},
-		{"the front wall is only planned", dormer(func(c *cottage) { c.state = "planned" }), "2500..5500 500..600, 5400..5500 500..1000, 5400..5500 1300..2059, 2500..2600 500..1000, 2500..2600 1300..2059"},
+		{"the front wall is only planned", dormer(func(c *cottage) { c.state = "planned" }), "2500..5500 500..600, 5400..5500 500..2059, 2500..2600 500..2059"},
 		{"the dormer is planned like its front wall", dormer(func(c *cottage) {
 			c.state, c.change = "planned", func(h *houses.House) {
 				h.Edit("model/elements/roof.yaml", `id: "e-dormer",`, `id: "e-dormer", state: "planned",`)
 			}
 		}), "5400..5500 1300..2059, 2500..2600 1300..2059"},
-		{"the front wall is removed", dormer(func(c *cottage) { c.state = "removed" }), "2500..5500 500..600, 5400..5500 500..1000, 5400..5500 1300..2059, 2500..2600 500..1000, 2500..2600 1300..2059"},
+		{"the front wall is removed", dormer(func(c *cottage) { c.state = "removed" }), "2500..5500 500..600, 5400..5500 500..2059, 2500..2600 500..2059"},
 		{"an inner wall", dormer(func(c *cottage) {
 			c.outline, c.front = 0, `[{room: "r-att", edge: ["p-atti-1", "p-atti-2"]}, {room: "r-eaves", edge: ["p-eaves-4", "p-eaves-3"]}]`
 			c.rooms = "  - {id: \"r-eaves\", name: \"Front\", type: \"core:room\", lod: 1, boundary: " + ringOf("eaves") + ", floor: {surface: \"level\"}, ceiling: {surface: \"roof\"}}\n"

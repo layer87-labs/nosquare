@@ -199,7 +199,7 @@ func (w *work) meets(r *Roof, x *RoofPlane, a, u Point2, length float64, top, so
 		return yes, level
 	}
 	for _, o := range w.out.Roofs {
-		if o.ID != r.ID && notThere(r, o.State) {
+		if o.ID != r.ID && absent(o.State, r) {
 			continue
 		}
 		for i := range o.Planes {
@@ -224,12 +224,12 @@ func (w *work) meets(r *Roof, x *RoofPlane, a, u Point2, length float64, top, so
 		return yes
 	}
 	for _, o := range w.out.Walls {
-		if w.levelKnown(o.Storey) && !notThere(r, o.State) && slices.ContainsFunc(o.Solids, solid) {
+		if w.levelKnown(o.Storey) && !absent(o.State, r) && slices.ContainsFunc(o.Solids, solid) {
 			return true, false
 		}
 	}
 	for _, o := range w.out.Around {
-		if !notThere(r, o.State) && slices.ContainsFunc(o.Solids, solid) {
+		if !absent(o.State, r) && slices.ContainsFunc(o.Solids, solid) {
 			return true, false
 		}
 	}
@@ -365,7 +365,7 @@ func (t *tail) slope() (u Point2, slope float64) {
 // of reports whether the rafter ends at a side of a roof plane, and as steep as the plane is. deep is how far behind the
 // edge it may end there.
 func (t *tail) of(r *Roof, x *RoofPlane, side int, deep float64) bool {
-	if notThere(&Roof{State: t.state}, r.State) || notThere(r, t.state) {
+	if absent(r.State, &Roof{State: t.state}) || absent(t.state, r) {
 		return false
 	}
 	u, slope := t.slope()
