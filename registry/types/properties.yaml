@@ -46,8 +46,8 @@ properties:
   - {key: "plumb.arc", names: {en: "Arc", de: "Sektor"}, kind: "number", unit: "°", min: 1, max: 360, for: ["plumb:sprinkler"], words: ["arc", "sektor"]}
   - {key: "plumb.flow", names: {en: "Flow", de: "Durchfluss"}, kind: "number", unit: "l/min", min: 0, max: 10000, for: ["plumb:sprinkler", "plumb:drip_line", "plumb:shut_off_valve", "plumb:water_entry", "plumb:pump"], words: ["flow", "durchfluss"]}
   - {key: "plumb.volume", names: {en: "Volume", de: "Volumen"}, kind: "number", unit: "l", min: 0, max: 1000000, for: ["plumb:cistern", "plumb:storage"], words: ["volume", "volumen", "fassungsvermögen"]}
-  - {key: "plumb.bowls", names: {en: "Bowls", de: "Becken"}, kind: "number", min: 1, max: 4, for: ["plumb:basin", "plumb:kitchen_sink"], words: ["bowls", "zahl der becken"]}
-  - {key: "plumb.taps", names: {en: "Taps", de: "Armaturen"}, kind: "number", min: 1, max: 4, for: ["plumb:basin", "plumb:kitchen_sink"], words: ["taps", "wasserhähne"]}
+  - {key: "plumb.bowls", names: {en: "Bowls", de: "Becken"}, kind: "number", min: 1, max: 4, whole: true, for: ["plumb:basin", "plumb:kitchen_sink"], words: ["bowls", "zahl der becken"]}
+  - {key: "plumb.taps", names: {en: "Taps", de: "Armaturen"}, kind: "number", min: 1, max: 4, whole: true, for: ["plumb:basin", "plumb:kitchen_sink"], words: ["taps", "wasserhähne"]}
   - {key: "elec.three_phase", names: {en: "Three phase", de: "Drehstrom"}, kind: "yes_no", for: ["elec:connection", "elec:socket"]}
   - {key: "plumb.brackets", names: {en: "Brackets", de: "Halter"}, kind: "number", min: 0, max: 10000, for: ["plumb:gutter", "plumb:rain_pipe"], words: ["gutter brackets", "rinnenhalter", "rohrschellen"]}
   - {key: "net.wlan_24_power", names: {en: "WLAN 2.4 GHz: transmit power", de: "WLAN 2,4 GHz: Sendeleistung"}, kind: "number", unit: "dBm", min: -30, max: 40, for: ["net:access_point", "net:border_router", "net:radio_node"]}

@@ -7,7 +7,7 @@ params:
   - {name: "width", default: 1000, min: 300, max: 6000}
   - {name: "depth", default: 1500, min: 200, max: 8000}
   - {name: "height", default: 540, min: 30, max: 3000}
-  - {name: "risers", default: 3, min: 2, max: 20}
+  - {name: "risers", default: 3, min: 2, max: 20, whole: true}
   - {name: "landing", default: 900, min: 100, max: 5000}
 colors: {body: "light_wood"}
 parts:

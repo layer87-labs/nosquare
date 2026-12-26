@@ -125,6 +125,7 @@ var rules = map[string]struct {
 	"object_blocks_door":         {Anomaly, "stands in the way of %s: %s mm"},
 	"objects_overlap":            {Anomaly, "is %s mm inside of %s"},
 	"object_impossible":          {Contradiction, "cannot be built with these sizes"},
+	"count_not_whole":            {Contradiction, "%s: %s is no whole number"},
 	"not_in_roof":                {Undetermined, "does not lie in a slope of the roof with these measurements"},
 	"panels_collide":             {Anomaly, "solar panels that are there lie on something else that is recorded on the roof; one of the two is not where it is said to be"},
 	"panels_beyond_roof":         {Anomaly, "solar panels that are there reach beyond their side of the roof as it is recorded"},
@@ -249,6 +250,7 @@ func Run(ctx context.Context, b *building.Building, r *geometry.Result, stored s
 	c.openings()
 	c.networks()
 	c.fixtures()
+	c.counts()
 	c.freeObjects()
 	c.drawings()
 	c.slabs()

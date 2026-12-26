@@ -42,7 +42,7 @@ export function fixtureParts(type: string, low: P3, direction: [number, number],
   };
   const tap = (z: number, y = 35, reach = 130, x = 0): FixturePart => ({ color: 'metal', outside: true, solids: [box(x, y, 26, 26, z, z + 150), box(x, y + 26, 22, reach, z + 128, z + 150)] });
   /** How many somebody counted; one when nobody did. */
-  const count = (key: string) => (typeof props[key] === 'number' ? Math.min(Math.max(Math.round(props[key]), 1), 4) : 1);
+  const count = (key: string) => ([1, 2, 3, 4].includes(props[key] as number) ? (props[key] as number) : 1);
   /** Middles of things side by side within the width. */
   const middles = (n: number) => Array.from({ length: n }, (_, i) => ((i + 0.5) / n - 0.5) * w);
   if (kind === 'detector') return [

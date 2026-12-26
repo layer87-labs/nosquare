@@ -4,6 +4,7 @@ package furniture
 
 import (
 	"context"
+	"maps"
 	"math"
 	"regexp"
 	"slices"
@@ -15,6 +16,7 @@ import (
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/object"
 	"github.com/layer87-labs/nosquare/observation"
+	"github.com/layer87-labs/nosquare/registry"
 )
 
 const modelPath = "model/elements/furniture.yaml"
@@ -353,6 +355,23 @@ func apply(entry *canon.Node, b *building.Building, t *object.Template, c Change
 		}
 		given[name] = m.Value
 	}
+	if err := t.Check(given); err != nil {
+		return err
+	}
+	if id := entry.Get("id"); id != nil && len(given) > 0 { // together with what was entered before
+		before := map[string]float64{}
+		for _, p := range t.Params {
+			if all := b.Values(id.Text, p.Name); len(all) > 0 && len(all[len(all)-1].Value) == 1 {
+				before[p.Name] = all[len(all)-1].Value[0]
+			}
+		}
+		if t.Check(before) == nil { // else it could not be built before either, and a change may be the way out
+			maps.Copy(before, given)
+			if err := t.Check(before); err != nil {
+				return err
+			}
+		}
+	}
 	if _, err := t.Build(given, nil, false); err != nil {
 		return err
 	}
@@ -390,7 +409,7 @@ func apply(entry *canon.Node, b *building.Building, t *object.Template, c Change
 		if v := entry.Get("type"); v != nil {
 			kind = v.Text
 		}
-		if t, _ := b.Registry.Type(kind); *c.Fixed != (t.Group != "furniture") {
+		if t, _ := b.Registry.Type(kind); *c.Fixed != registry.BuiltIn(kind, t.Group) {
 			entry.Set("fixed", &canon.Node{Kind: canon.Bool, Text: strconv.FormatBool(*c.Fixed)})
 		}
 	}

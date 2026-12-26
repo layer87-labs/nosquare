@@ -8,10 +8,10 @@ params:
   - {name: "depth", default: 3000, min: 800, max: 8000}
   - {name: "height", default: 2700, min: 1800, max: 8000}
   - {name: "drop", default: 300, min: 0, max: 1200}
-  - {name: "posts", default: 2, min: 2, max: 12}
-  - {name: "rafters", default: 6, min: 2, max: 40}
+  - {name: "posts", default: 2, min: 2, max: 12, whole: true}
+  - {name: "rafters", default: 6, min: 2, max: 40, whole: true}
   - {name: "timber", default: 100, min: 40, max: 200}
-  - {name: "gutter", default: 0, min: 0, max: 1}
+  - {name: "gutter", default: 0, min: 0, max: 1, whole: true}
 colors: {cover: "glass", frame: "light_wood", gutter: "metal"}
 parts:
   - name: "cover"
