@@ -260,6 +260,9 @@ export interface Sunshine {
   missing?: string[];
   north_assumed?: boolean;
   uncounted?: string[];
+  open?: string[]; // fences and gates: how much of them is closed is not known
+  left_out?: string[]; // too many parts to follow their shade
+  guessed?: string[]; // on the plot, with a size that is only assumed
   fields?: { id: string; too_large?: boolean; lost: number; good: number; shaded: { row: number; column: number; lost: number }[] }[];
 }
 /** Since 1.7: a building or a tree next door. It is no part of the house and only casts shade. */

@@ -22,7 +22,7 @@ lower edge. Two are its size: width, and height up the slope.
 
 ## Solar panels
 Ask which side of the roof and which panel (width, length, power from its data sheet); `nosquare planned list` names the
-sides. Record roof windows and chimneys first, the panels go around them. Then `nosquare planned apply` with
+sides. Record roof windows, chimneys and devices on the roof first, the panels go around them. Then `nosquare planned apply` with
 `panels: {roof: e-roof, plane: south, width: 1134, length: 1762, power: 440}` and say how many fit. 1134 × 1762 is only a
 usual size: say so if you use it. Structure, fixing, wind, snow and the electrical design are for professionals, and no yield is
 calculated: do not guess one. Single panels move with `panels: {id: e-solar-1, move: {panels: [[3, 9]], right: 0, up: 30}}` (row and

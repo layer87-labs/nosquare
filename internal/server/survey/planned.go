@@ -482,6 +482,8 @@ type PanelsChange struct {
 	Sun    []planning.FieldSun `json:"sun,omitempty"`
 	// SunMissing names what is not recorded and needed for the shade: latitude, north.
 	SunMissing []string `json:"sun_missing,omitempty"`
+	// SunWithout says which things cast no shade in these numbers, or one of an assumed size.
+	SunWithout []string `json:"sun_without,omitempty"`
 	Note       string   `json:"note"`
 }
 
@@ -507,6 +509,14 @@ func (j *job) panelsNow(ctx context.Context, after *state, asked *planning.Panel
 		return nil, err
 	}
 	c.SunMissing = sun.Missing
+	for _, x := range []struct {
+		text  string
+		names []string
+	}{{planning.UncountedText, sun.Uncounted}, {planning.OpenText, sun.Open}, {planning.LeftOutText, sun.LeftOut}, {planning.GuessedText, sun.Guessed}} {
+		if len(x.names) > 0 {
+			c.SunWithout = append(c.SunWithout, i18n.T(lang, x.text, harmlessText(strings.Join(x.names, ", "))))
+		}
+	}
 	for _, f := range sun.Fields {
 		if slices.Contains(ids, f.ID) {
 			c.Sun = append(c.Sun, f)

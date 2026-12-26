@@ -734,7 +734,7 @@ func TestRoofWindowFromAddingToTheRoof(t *testing.T) {
 	}
 	add := func(args ...string) (int, string) {
 		return say(t, append([]string{"fixture", "add", root, "--type", "core:roof_window", "--room", "r-bedroom", "--wall", "4-5",
-			"--from-corner", "5", "--distance", "82", "--edge", "near", "--width", "66", "--sill", "140"}, args...)...)
+			"--from-corner", "5", "--distance", "92.5", "--edge", "near", "--width", "66", "--sill", "140"}, args...)...)
 	}
 	if code, text := add(); code == 0 {
 		t.Error("a window without its length was taken:", text)
@@ -757,8 +757,8 @@ func TestRoofWindowFromAddingToTheRoof(t *testing.T) {
 	if i < 0 || g.Elements[i].On == nil || g.Elements[i].On.Plane != "south" {
 		t.Fatal("the window is not in the roof")
 	}
-	// from the corner at 360: 820 to its near side, 660 wide
-	if x := g.Elements[i].Position[0]; math.Abs(x-(360+820+330)) > 0.2 {
+	// from the corner at 360: 925 to its near side, 660 wide, so that it fits between the rafters at 1240 and 1990
+	if x := g.Elements[i].Position[0]; math.Abs(x-(360+925+330)) > 0.2 {
 		t.Error("its middle is at", x)
 	}
 	_, names := makeSheet(t, root, "--missing-only=false")
