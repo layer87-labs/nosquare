@@ -245,7 +245,7 @@ func (w *work) windowFromRoom(e *building.Element, width float64, result *Elemen
 		facets = s.Facets
 	}
 	for _, s := range all {
-		facets = append(facets, s.plane.Underside)
+		facets = append(facets, s.plane.Inside())
 	}
 	for _, f := range facets {
 		fit := plane.Fit(f)

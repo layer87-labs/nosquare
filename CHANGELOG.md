@@ -10,6 +10,9 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - AI clients: a heat pump, its pipes, the panels on the roof and the house next door are one change with one preview and one version, no longer one for each. If one step has a mistake, the answer names it and nothing is stored. (#229)
 - AI clients: a new piece of furniture can be entered as planned in one step. What is only planned counts as wanted, not as measured. (#229)
 - AI clients: "go back to yesterday's version" works in the chat. You first see what would change, then the earlier state is stored as a new version. Nothing is lost, and you can go forward again. (#229)
+- The eaves of a roof are cut square to the slope and no longer always plumb. Sections, elevations and the 3D view change for that reason. Nobody has measured the cut, so it is shown as assumed. The page "Roof" has it under "More", for the whole roof or for one eaves: square, plumb or level. AI clients set `eaves_cut` or `eaves` on the roof with `edit_model`. Where the ends of the rafters are recorded, the roof follows them; a wall, another roof or a house next door right at the edge keeps it plumb, and so does a hip with two pitches, whose corners would stay open otherwise. Areas, quantities, solar panels and gutters stay as they are. (#227)
+- `ends` of a rafter or beam takes `level` too, and a pair when both ends differ. A rafter without `ends` follows the eaves and no longer sticks out below. (#227)
+- `geometry.json` is format 1.10 for a building with a pitched roof. Versions before this one refuse a building with `eaves_cut` or `eaves`, so going back needs a version of the building from before. (#227)
 
 ### Fixes
 
@@ -20,6 +23,8 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - AI clients: a height that contradicts another one of the same floor, given from another storey or room, is asked about, and the answer names the value that holds the floor. Before, both were averaged without a word. The same goes for a corner that two rooms share, and for a measured height at another corner that would no longer count.
 - A measuring sheet with a step at a door says before storing when an assumption holds the floor at its storey, and how little the model would show. One tick lets the whole floor follow. (#229)
 - Heat loss: a new U-value no longer drops insulation that was entered beside the old one without a word. The form has it filled in and says that it counts in addition. (#229)
+- 3D view: rafters that end flush with the roof no longer show through it in patches, at the verge and where the eaves are cut. (#227)
+- Sections: in a house that is not square, the roof that is cut no longer shows its far end beside its profile, where a line looked like a level soffit. A gutter is drawn where it is cut, at the height it has there. (#227)
 
 ## 0.14.2 — 2026-12-26
 

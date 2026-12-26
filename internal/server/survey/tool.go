@@ -250,6 +250,8 @@ func (j *job) use(ctx context.Context, now *state) (*Result, error) {
 		return answeredWithin(j.windowsNow(now), visibleJSON, planBytes)
 	case ToolRoofWindow:
 		return j.windowWrite(ctx, now)
+	case ToolRoofEaves:
+		return j.eavesWrite(ctx, now)
 	case ToolFloorLayersPage:
 		return j.floorLayersPage(ctx, now)
 	case ToolFloorLayersForm:

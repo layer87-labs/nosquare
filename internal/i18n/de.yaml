@@ -1938,7 +1938,6 @@
 "rooms: %d of %d": "Räume: %d von %d"
 "say which room: %s": "sag, welcher Raum: %s"
 "say which storey: %s": "sag, welches Geschoss: %s"
-"the picture is too large; look at a storey or a room instead": "das Bild ist zu groß; nimm stattdessen ein Geschoss oder einen Raum"
 "the picture took too long. Try again later, or look at a storey or a room": "das Bild hat zu lange gedauert. Versuch es später noch einmal, oder nimm ein Geschoss oder einen Raum"
 "there is nothing here yet whose place is known, so there is no picture": "hier ist noch nichts, dessen Ort bekannt ist, also gibt es kein Bild"
 "there is too much in it for one picture; look at a storey or a room instead": "für ein Bild ist zu viel darin; nimm stattdessen ein Geschoss oder einen Raum"
@@ -1948,3 +1947,5 @@
 "what is recorded about it does not fit together or is incomplete; check says more": "was dazu aufgenommen ist, passt nicht zusammen oder ist unvollständig; check sagt mehr"
 "what is to be seen lies up to %.0f km apart, so nothing could be recognised. Look at a single room, or look for a wrong measurement": "was zu sehen wäre, liegt bis zu %.0f km auseinander, also wäre nichts zu erkennen. Nimm einen einzelnen Raum, oder such nach einem falschen Maß"
 "windows and doors: %d of %d": "Fenster und Türen: %d von %d"
+"choose how each eaves is cut": "wähl aus, wie jede Traufe geschnitten ist"
+"there is no roof with eaves of this name": "ein Dach mit Traufe und diesem Namen gibt es nicht"
