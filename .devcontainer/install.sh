@@ -3,6 +3,7 @@
 #   git, curl, Go 1.21 or newer (it loads the version in go.mod by itself), unless there is one
 #   Node.js 24 in /usr/local, unless there is 24 or newer
 #   the programs of PostgreSQL 18 from its own package source, apt.postgresql.org, without a database that runs
+# What the browser for the tests needs besides is not here: `go run ./internal/cmd/dev setup` starts it once and says so.
 # The workflow first-steps runs it on an empty Ubuntu 24.04 every week.
 set -eu
 export DEBIAN_FRONTEND=noninteractive

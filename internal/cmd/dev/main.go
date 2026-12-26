@@ -23,6 +23,7 @@ import (
 	"os/signal"
 	"path"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strconv"
@@ -111,6 +112,51 @@ func node(ctx context.Context) error {
 	return nil
 }
 
+// browserCommand loads the browser and the packages of the system that it needs; it asks for a password.
+const browserCommand = "npm --prefix viewer exec -- playwright install --with-deps --only-shell chromium"
+
+// browser loads the browser for the tests of the 3D view and starts it once: on a small Linux the packages of the system
+// that it needs are missing. Only root gets them without asking, as in a container.
+func browser(ctx context.Context) error {
+	playwright := func(args ...string) error {
+		_, err := output(ctx, "npm", append([]string{"--prefix", "viewer", "exec", "--", "playwright"}, args...)...)
+		return err
+	}
+	start := func() error {
+		cmd := command(ctx, "node", "-e", `require("@playwright/test").chromium.launch().then(b => b.close()).catch(e => { console.error(e.message); process.exit(1) })`)
+		cmd.Dir = "viewer"
+		_, err := cmd.Output()
+		return err
+	}
+	if err := playwright("install", "--only-shell", "chromium"); err != nil {
+		return errors.New("the browser for the tests of the 3D view could not be loaded; everything else works without it. To see why: npm --prefix viewer exec -- playwright install --only-shell chromium")
+	}
+	err := start()
+	if err != nil && runtime.GOOS == "linux" && os.Geteuid() == 0 {
+		fmt.Println("It needs packages of the system, which are installed now.")
+		if err = playwright("install-deps", "chromium"); err == nil {
+			err = start()
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("the browser for the tests of the 3D view does not start%s; everything else works without it. On Ubuntu and Debian this installs what it needs: %s", lacking(err), browserCommand)
+	}
+	return nil
+}
+
+var library = regexp.MustCompile(`error while loading shared libraries: ([^:\s]+)`)
+
+// lacking names the library without which the browser did not start, if it says so.
+func lacking(err error) string {
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		if m := library.FindSubmatch(exit.Stderr); m != nil {
+			return ", " + string(m[1]) + " is missing"
+		}
+	}
+	return ""
+}
+
 func setup(ctx context.Context, _ []string) error {
 	if err := node(ctx); err != nil {
 		return err
@@ -123,8 +169,8 @@ func setup(ctx context.Context, _ []string) error {
 	}
 	var missing []string
 	fmt.Println("\n> a browser for the tests of the 3D view")
-	if _, err := output(ctx, "npm", "--prefix", "viewer", "exec", "--", "playwright", "install", "--only-shell", "chromium"); err != nil {
-		missing = append(missing, "the browser for the tests of the 3D view could not be loaded; everything else works without it. To see why: npm --prefix viewer exec -- playwright install --only-shell chromium")
+	if err := browser(ctx); err != nil {
+		missing = append(missing, err.Error())
 	}
 	if runtime.GOOS == "linux" && os.Getenv(databaseVariable) == "" {
 		if _, err := source(ctx); err != nil {
@@ -391,7 +437,7 @@ func e2e(ctx context.Context, args []string) error {
 		return err
 	}
 	if err := stepWith(ctx, []string{"NOSQUARE=" + here}, "npm", append([]string{"--prefix", "viewer", "run", "e2e", "--"}, args...)...); err != nil {
-		return fmt.Errorf("%w\nIf the browser did not start: npm --prefix viewer exec -- playwright install --with-deps --only-shell chromium", err)
+		return fmt.Errorf("%w\nIf the browser did not start: %s", err, browserCommand)
 	}
 	return nil
 }

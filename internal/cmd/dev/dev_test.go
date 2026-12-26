@@ -227,3 +227,13 @@ func TestFirstFeature(t *testing.T) {
 		t.Errorf("only %d commands for tests found", n)
 	}
 }
+
+func TestLacking(t *testing.T) {
+	said := "Browser logs:\n[err] /x/chrome-headless-shell: error while loading shared libraries: libglib-2.0.so.0: cannot open shared object file"
+	if got := lacking(&exec.ExitError{Stderr: []byte(said)}); got != ", libglib-2.0.so.0 is missing" {
+		t.Errorf("%q", got)
+	}
+	if got := lacking(&exec.ExitError{Stderr: []byte("closed")}); got != "" {
+		t.Errorf("%q", got)
+	}
+}
