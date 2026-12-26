@@ -147,6 +147,16 @@ func Invent(seed uint64) Design {
 				d = other
 			}
 		}
+		if d.WingWidth != 0 && d.Attic && d.Roof == "gable" && chance(40) { // a dormer in front of the attic wall, and a wing: rare by chance
+			other := d
+			other.Setback, other.DormerSetback = pick(1000, 1500), 0
+			if other.Dormer == "" {
+				other.Dormer, other.DormerFrom, other.DormerTo = "shed", d.Width/20*10-1200, d.Width/20*10+1200
+			}
+			if other.Possible() {
+				d = other
+			}
+		}
 		if d.Possible() {
 			return d
 		}
