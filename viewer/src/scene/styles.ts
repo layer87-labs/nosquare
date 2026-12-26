@@ -175,10 +175,19 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
   // What stands next door is there for the panels it shades, and seen together with them.
   const panels = (model.geo.solar ?? []).some((f) => states.has(f.state));
 
-  return (part) => {
+  const surfaces = new Map<string, boolean>();
+  const isPaved = (by: NonNullable<Part['paved']>['by']) => {
+    const known = surfaces.get(by.entity.id) ?? styleOf(by as Part).visible;
+    surfaces.set(by.entity.id, known);
+    return known;
+  };
+
+  return styleOf;
+  function styleOf(part: Part): Style {
     const e = part.entity;
     const role = part.role;
     if (part.outside ? (state.scope === 'house' && (e.kind !== 'around' || !!model.geo.site)) || level !== null || state.explode : state.scope === 'plot' && !walk) return HIDDEN;
+    if (part.paved && (part.paved.ground === 'under') !== isPaved(part.paved.by)) return HIDDEN;
     if (role === 'footprint' && (state.scope !== 'plot' || walk)) return HIDDEN;
     const member = traced.has(e.id);
     // The strip around a plot is no part of it: it takes no colour, and nobody chooses it.

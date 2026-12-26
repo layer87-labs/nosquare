@@ -337,6 +337,21 @@ export class Model {
     return Infinity;
   }
 
+  /**
+   * How far down a storey shown alone goes: below its floors, also below those of rooms that lie deeper than the others,
+   * and below their slabs as long as that does not reach the floor of the storey beneath. mm; -Infinity when nobody knows its height.
+   */
+  bottomOf(level: number): number {
+    const floor = this.floorOf(level);
+    if (floor === null) return -Infinity;
+    const id = this.storeyIds[level];
+    const lowest = (points: P3[]) => points.reduce((z, p) => Math.min(z, p[2]), Infinity);
+    const floors = lowest(this.geo.rooms.filter((r) => r.storey === id).flatMap((r) => r.floor.facets.flat()));
+    const slabs = lowest(this.geo.slabs.filter((s) => s.storey === id).flatMap((s) => s.solids.flatMap((x) => x.bottom)));
+    const beneath = Math.max(-Infinity, ...this.storeyIds.slice(0, level).map((_, i) => this.floorOf(i) ?? -Infinity).filter((z) => z < floor));
+    return Math.min(floor - 400, floors - 50, Math.max(slabs - 20, beneath));
+  }
+
   storey(id: string | null) {
     return this.geo.storeys.find((s) => s.id === id);
   }

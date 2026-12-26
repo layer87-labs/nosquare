@@ -473,6 +473,8 @@ export interface TypeInfo {
   discipline?: string | null;
   shut_off?: boolean;
   appearance?: string;
+  /** Since 1.1: areas and devices outside the building. */
+  outdoor?: boolean;
   /** Since 1.2: elements are switched on and off by group. */
   group?: string;
 }

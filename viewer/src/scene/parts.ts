@@ -5,6 +5,7 @@ import { openingParts } from '../geometry/opening.ts';
 import { dashes, pushGutter, pushTube } from '../geometry/tube.ts';
 import { foundShape, pieces } from './found.ts';
 import { type Entity, inGarden, inRing, type Model } from '../model.ts';
+import { above, type Cover, coverOf, heightOn, onRim, part as partGround, partLine } from '../geometry/cover.ts';
 import { bentRing, closedSides, groundAndStrip, groundBeside, groundEnds, outwards, runsOf, terrainAt } from '../ground.ts';
 import { GUTTER, hangsOnRoof, RAIN_PIPE } from '../water.ts';
 import type { PartInput, Role } from './batch.ts';
@@ -126,11 +127,11 @@ const fillings: Record<string, { color: string; below: number }> = {
 const reserved: Record<string, string> = { charging: 'road_green', accessible: 'road_blue', visitors: 'road_grey', delivery: 'road_grey' };
 
 /** A line painted on the ground, a little above it. */
-function pushStrip(mesh: Mesh, p: P3, q: P3, width: number, up: number): void {
+function paintedLine(p: P3, q: P3, width: number, up: number): P3[][] {
   const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
-  if (length < 1) return;
+  if (length < 1) return [];
   const [x, y] = [(-(q[1] - p[1]) / length) * (width / 2), ((q[0] - p[0]) / length) * (width / 2)];
-  pushRing(mesh, [[p[0] - x, p[1] - y, p[2] + up], [q[0] - x, q[1] - y, q[2] + up], [q[0] + x, q[1] + y, q[2] + up], [p[0] + x, p[1] + y, p[2] + up]]);
+  return [[[p[0] - x, p[1] - y, p[2] + up], [q[0] - x, q[1] - y, q[2] + up], [q[0] + x, q[1] + y, q[2] + up], [p[0] + x, p[1] + y, p[2] + up]]];
 }
 function filling(solids: Solid[], below: number): Solid[] {
   return solids.map((s) => {
@@ -329,6 +330,7 @@ export function buildParts(model: Model): PartInput[] {
     }
   }
 
+  const paved: { by: NonNullable<PartInput['paved']>['by']; cover: Cover }[] = [];
   for (const r of geo.rooms) roomParts(r);
   function roomParts(r: Room) {
     const e = entity(r.id);
@@ -336,7 +338,9 @@ export function buildParts(model: Model): PartInput[] {
     if (r.floor.facets.length) {
       const mesh = emptyMesh();
       for (const f of r.floor.facets) pushRing(mesh, f);
-      parts.push({ entity: e, role: 'floor', color: finishColor(model, r.floor, 'floor'), mesh, levels: at, state: r.floor.state });
+      const floor = { entity: e, role: 'floor' as const, color: finishColor(model, r.floor, 'floor'), levels: at, state: r.state === 'planned' ? 'planned' : r.floor.state };
+      parts.push({ ...floor, mesh });
+      if (geo.site && geo.types[r.type]?.outdoor) paved.push({ by: { ...floor, outside: false }, cover: coverOf(r.floor.facets) });
     }
     if (!r.ceiling.facets.length) return;
     // The room looks out through its roof windows; the shaft is drawn with the roof, as far as that is thick.
@@ -351,7 +355,7 @@ export function buildParts(model: Model): PartInput[] {
       }
       parts.push({ entity: e, role: 'ceiling', color, mesh, edges: state === 'planned' ? r.ceiling.facets.flatMap((f) => ringEdges(shift(f, dz))) : [], levels: at, state, dashed: state === 'planned' });
     };
-    ceiling(0, r.ceiling.state, finishColor(model, r.ceiling, 'ceiling'));
+    ceiling(0, r.state === 'planned' ? 'planned' : r.ceiling.state, finishColor(model, r.ceiling, 'ceiling'));
     const hung: Layer[] = r.ceiling.layers.filter((l) => (l.drop?.value ?? 0) > 0);
     for (const l of hung) ceiling(-l.drop!.value!, l.state ?? 'existing', 'ceiling');
   }
@@ -396,6 +400,9 @@ export function buildParts(model: Model): PartInput[] {
       parts.push({ entity: e, role: 'slab', color: 'concrete', mesh: below, levels: [level(s.storey)], solids, when });
     }
   }
+
+  // The slab of a room that is only planned is planned too.
+  for (const x of parts) if (x.entity.kind === 'slab' && model.entities.get(x.entity.data.room)?.status.state === 'planned') x.state = 'planned';
 
   for (const f of wallBases(model)) {
     const mesh = emptyMesh();
@@ -537,16 +544,52 @@ export function buildParts(model: Model): PartInput[] {
     const outside = { levels: [0], outside: true };
     const typeColor = (type: string) => geo.types[type]?.color ?? 'element';
     const whole = entity(site.id);
-    const terrain = emptyMesh();
+    // The lowest first; one high above the ground, such as a deck on a roof, covers nothing.
+    const low = (c: Cover) => Math.min(...c.triangles.flat().map((p) => p[2]));
+    const highest = Math.max(...site.terrain.facets.flat().map((p) => p[2]));
+    const near = paved.filter((x) => low(x.cover) < highest + 500).sort((a, b) => low(a.cover) - low(b.cover));
+    const covers = near.map((x) => x.cover);
+    /**
+     * Ground, and what lies on it. Below a terrace or a yard of the building it steps down far enough that it does not
+     * show through; `gap` is how far below the surface it stays. Where the surface lies deeper than the ground around it,
+     * the ground ends in a side.
+     */
+    const onGround = (base: Omit<PartInput, 'mesh'>, facets: P3[][], gap: number, lines: [P3, P3][] = [], sides = false) => {
+      const { free, under } = partGround(facets, covers);
+      const edges = lines.map((l) => partLine(l, covers));
+      const mesh = emptyMesh();
+      for (const f of free) pushRing(mesh, f);
+      parts.push({ ...base, mesh, edges: edges.flatMap((x) => x.free) });
+      near.forEach(({ by, cover }, i) => {
+        const [lowered, without] = [emptyMesh(), emptyMesh()];
+        const hidden = edges.flatMap((x) => x.under.filter((u) => u.cover === i).map((u) => u.line));
+        for (const { ring, over } of under.filter((u) => u.cover === i)) {
+          pushRing(without, ring);
+          const down = ring.map((p): P3 => [p[0], p[1], Math.min(p[2], heightOn(over, p[0], p[1]) - gap)]);
+          pushRing(lowered, down);
+          if (!sides) continue;
+          ring.forEach((a, k) => {
+            const n = (k + 1) % ring.length;
+            const b = ring[n];
+            const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+            if (long < 1 || (a[2] - down[k][2] < 1 && b[2] - down[n][2] < 1) || !onRim(cover, a, b)) return;
+            // Only as high as what lies beside it: more ground, or the next surface.
+            const [x, y] = [(a[0] + b[0]) / 2 + ((b[1] - a[1]) / long) * 10, (a[1] + b[1]) / 2 - ((b[0] - a[0]) / long) * 10];
+            if (!site.terrain.facets.some((f) => inRing(f, x, y))) return;
+            const next = covers.flatMap((c) => above(c, x, y) ?? []) as P3[];
+            const top = [a, b].map((p): P3 => [p[0], p[1], next.length ? Math.min(p[2], heightOn(next, p[0], p[1]) - gap) : p[2]]);
+            if (top[0][2] - down[k][2] < 1 && top[1][2] - down[n][2] < 1) return;
+            pushRing(lowered, [down[n], down[k], top[0], top[1]], 0.85);
+          });
+        }
+        if (lowered.position.length) parts.push({ ...base, mesh: lowered, edges: [], paved: { by, ground: 'under' } });
+        if (without.position.length || hidden.length) parts.push({ ...base, mesh: without, edges: hidden, paved: { by, ground: 'without' } });
+      });
+    };
     const { own, strip } = groundAndStrip(site);
-    for (const f of own) pushRing(terrain, f);
-    parts.push({ entity: whole, role: 'ground', color: 'terrain', mesh: terrain, edges: site.boundary ? ringEdges(shift(site.boundary.edge ?? site.boundary.ring, 25)) : [], dashed: !!site.boundary && !site.boundary.determined, ...outside });
+    onGround({ entity: whole, role: 'ground', color: 'terrain', dashed: !!site.boundary && !site.boundary.determined, ...outside }, own, 45, site.boundary ? ringEdges(shift(site.boundary.edge ?? site.boundary.ring, 25)) : [], true);
 
-    if (strip.length) {
-      const around = emptyMesh();
-      for (const f of strip) pushRing(around, f);
-      parts.push({ entity: whole, role: 'beyond', color: 'beyond', mesh: around, ...outside });
-    }
+    if (strip.length) onGround({ entity: whole, role: 'beyond', color: 'beyond', ...outside }, strip, 45, [], true);
     // A cellar next to where the ground ends would hang in the air below it: the ground is closed at its sides.
     const ends = groundEnds(site);
     const closed = closedSides(model, ends);
@@ -589,25 +632,21 @@ export function buildParts(model: Model): PartInput[] {
 
     for (const a of site.areas) {
       const e = entity(a.id);
-      const mesh = emptyMesh();
-      for (const f of a.facets) pushRing(mesh, shift(f, 15)); // clear of the terrain
-      parts.push({ entity: e, role: 'area', color: typeColor(a.type), mesh, edges: ringEdges(shift(bentRing(a.ring, a.facets), 20)), dashed: dashedOf(e), ...outside });
+      onGround({ entity: e, role: 'area', color: typeColor(a.type), dashed: dashedOf(e), ...outside }, a.facets.map((f) => shift(f, 15)), 30, ringEdges(shift(bentRing(a.ring, a.facets), 20))); // clear of the terrain
       if (a.solids?.length) solidsPart(e, 'object', typeColor(a.type), a.solids, a.solids.map(() => 0), outside);
       if (!a.marks || a.solids?.length) continue;
-      const paint = emptyMesh();
-      for (const [p, q] of a.marks) pushStrip(paint, p, q, 100, 45);
+      const paint = a.marks.flatMap(([p, q]) => paintedLine(p, q, 100, 45));
       // A bar across every space that is kept for somebody.
       const kept = reserved[String(a.props['site.reserved_for'])];
       if (kept) {
-        const bars = emptyMesh();
-        a.marks.slice(1).forEach(([q, q2], i) => {
+        const bars = a.marks.slice(1).map(([q, q2], i) => {
           const [p, p2] = a.marks![i];
           const at = (from: P3, to: P3, k: number): P3 => [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k, from[2] + (to[2] - from[2]) * k];
-          pushRing(bars, shift([at(at(p, p2, 0.05), at(q, q2, 0.05), 0.06), at(at(p, p2, 0.05), at(q, q2, 0.05), 0.94), at(at(p, p2, 0.97), at(q, q2, 0.97), 0.94), at(at(p, p2, 0.97), at(q, q2, 0.97), 0.06)], 30));
+          return shift([at(at(p, p2, 0.05), at(q, q2, 0.05), 0.06), at(at(p, p2, 0.05), at(q, q2, 0.05), 0.94), at(at(p, p2, 0.97), at(q, q2, 0.97), 0.94), at(at(p, p2, 0.97), at(q, q2, 0.97), 0.06)], 30);
         });
-        parts.push({ entity: e, role: 'area', color: kept, mesh: bars, edges: [], ...outside });
+        onGround({ entity: e, role: 'area', color: kept, ...outside }, bars, 20);
       }
-      parts.push({ entity: e, role: 'area', color: 'road_paint', mesh: paint, edges: [], ...outside });
+      onGround({ entity: e, role: 'area', color: 'road_paint', ...outside }, paint, 15);
     }
     for (const b of site.barriers) {
       const e = entity(b.id);
@@ -642,11 +681,9 @@ export function buildParts(model: Model): PartInput[] {
       parts.push({ entity: e, role: 'object', color: typeColor(o.type), mesh: crown, edges: [], ...outside });
     }
     for (const x of site.banks ?? []) {
-      const mesh = emptyMesh();
       const edges = [x.top, x.foot].flatMap((l) => l.slice(1).map((q, i): [P3, P3] => [shift([l[i]], 30)[0], shift([q], 30)[0]]));
-      for (const f of x.facets) pushRing(mesh, shift(f, 10)); // clear of the terrain, below steps and paths
       const e = entity(x.id);
-      parts.push({ entity: e, role: 'area', color: typeColor(x.type), mesh, edges, dashed: dashedOf(e), ...outside });
+      onGround({ entity: e, role: 'area', color: typeColor(x.type), dashed: dashedOf(e), ...outside }, x.facets.map((f) => shift(f, 10)), 35, edges); // clear of the terrain, below steps and paths
     }
     for (const x of site.trenches) {
       const mesh = emptyMesh();

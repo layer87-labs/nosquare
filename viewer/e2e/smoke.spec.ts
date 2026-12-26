@@ -747,3 +747,27 @@ test('a click on a cut wall takes the wall', async ({ page }) => {
   expect(picked).toEqual(walls.map((w) => ({ id: w.id, z: loft + 4 })));
   expect(problems).toEqual([]);
 });
+
+test('a storey alone shows the floor of a room 60 cm below the others', async ({ page }) => {
+  let floor: P3[] = [];
+  await page.route('**/buildings/detached-house.json', async (route) => {
+    const geo = await (await route.fetch()).json() as Geometry;
+    const room = geo.rooms.find((r) => r.id === 'r-bath')!;
+    const down = (p: P3): P3 => [p[0], p[1], p[2] - 600];
+    room.floor.facets = room.floor.facets.map((f) => f.map(down));
+    for (const s of geo.slabs) if (s.room === room.id) for (const x of s.solids) [x.bottom, x.top] = [x.bottom.map(down), x.top.map(down)];
+    floor = room.floor.facets[0];
+    await route.fulfill({ json: geo });
+  });
+  const problems = await open(page, '/?building=detached-house&lang=en&theme=light#storey=s-upper&view=top&labels=0');
+  const inside = [0.2, 0.35, 0.5].map((k) => [0, 1, 2].map((i) => floor[0][i] + (floor.reduce((n, p) => n + p[i], 0) / floor.length - floor[0][i]) * 2 * k) as P3);
+  const hits = await page.evaluate((points) => {
+    const { engine } = document.querySelector('nosquare-viewer') as unknown as { engine: import('../src/scene/engine.ts').Engine };
+    return points.map((p) => {
+      const { x, y } = engine.toScreen(engine.toWorld(p));
+      return engine.pick(x, y, 0, (part) => part.role === 'floor')?.entity.id;
+    });
+  }, inside);
+  expect(hits).toEqual(inside.map(() => 'r-bath'));
+  expect(problems).toEqual([]);
+});

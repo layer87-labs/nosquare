@@ -24,6 +24,8 @@ export interface Part {
   when?: 'apart' | 'storey' | 'cut' | 'bones' | 'whole' | 'front';
   /** Hangs on the roof: 'with' is drawn as long as the roof is there, 'without' in its place when it is not. */
   roof?: 'with' | 'without';
+  /** Ground below a paved surface of the building: 'under' makes room for it, 'without' is the ground as it is when that surface is not drawn. */
+  paved?: { by: Pick<Part, 'entity' | 'role' | 'color' | 'levels' | 'state' | 'outside'>; ground: 'under' | 'without' };
   /** Row and column of one planned solar panel. */
   panel?: string;
   /** The cross on a panel that loses much sun. */
@@ -73,6 +75,7 @@ export interface PartInput {
   lineLevels?: number[];
   when?: Part['when'];
   roof?: Part['roof'];
+  paved?: Part['paved'];
   panel?: string;
   cross?: boolean;
   outside?: boolean;
@@ -123,7 +126,7 @@ export class Batch {
       const part: Part = {
         entity: input.entity, role: input.role, color: input.color, layerColor: input.layerColor, levels, state: input.state ?? input.entity.status.state,
         solids: input.solids ?? [], line: input.line, lineLevels: input.lineLevels, when: input.when, outside: input.outside ?? false, vStart: vAt, vCount: count, eStart: eAt, eCount: edges.length * 2,
-        roof: input.roof, panel: input.panel, cross: input.cross,
+        roof: input.roof, paved: input.paved, panel: input.panel, cross: input.cross,
         box: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], style: HIDDEN,
       };
       for (let i = 0; i < count; i++, vAt++) {

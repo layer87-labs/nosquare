@@ -426,7 +426,7 @@ export class Engine {
     const planes: Plane[] = [];
     const [floor, above] = [this.model.floorOf(this.level), this.model.floorAbove(this.level)];
     if (floor !== null && above !== Infinity) planes.push({ normal: [0, 0, 1], d: above + 4 });
-    if (this.level > 0 && floor !== null) planes.push({ normal: [0, 0, -1], d: 400 - floor });
+    if (this.level > 0 && floor !== null) planes.push({ normal: [0, 0, -1], d: -this.model.bottomOf(this.level) });
     return planes;
   }
 

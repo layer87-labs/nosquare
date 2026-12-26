@@ -13,6 +13,9 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - Beams in a floor or a wall no longer flicker in a section. They have the colour of their material, and stay grey as long as nobody has recorded it. (#220)
 - A click or a measurement on the cut face of a wall, a floor or a beam takes that face, and no longer what lies behind it. (#220)
 - Moving the mouse over a section or a storey shown alone is smooth: only the colour of what lies under it changes. (#220)
+- A storey shown alone shows the floors of all its rooms, also of one that lies deeper than the others, such as a garage some steps down.
+- Lawn and ground no longer show through a terrace or a yard of the building (`core:terrace`) that lies at the height of the ground. Around one that lies deeper, the ground ends in a side.
+- A room that is only planned no longer shows its floor, slab and ceiling when the plan is switched off.
 
 ## 0.14.1 — 2026-12-26
 
