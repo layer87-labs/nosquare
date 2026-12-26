@@ -548,10 +548,26 @@ func rectangleOf(id string, c [2]Point2, clear float64) blocked {
 	return blocked{id: id, ring: plane.Ring{c[0], {c[1][0], c[0][1]}, c[1], {c[0][0], c[1][1]}}, low: c[0], high: c[1], clear: clear}
 }
 
+// touching counts the pairs of rings whose boxes meet.
+func touching(rings []plane.Ring) (pairs int) {
+	for i, a := range rings {
+		low, high := a.Bounds()
+		for _, b := range rings[:i] {
+			if from, to := b.Bounds(); from[0] <= high[0] && from[1] <= high[1] && to[0] >= low[0] && to[1] >= low[1] {
+				pairs++
+			}
+		}
+	}
+	return pairs
+}
+
 // onSlope is what stands out of a slope: windows, chimneys, dormers, walls, devices, pipes, whatever else is recorded. Of
 // each only the part counts that is above the roof, and only where the roof is.
 func (w *work) onSlope(s *slope) []blocked {
-	const many = 64 // pieces of one thing that are not joined any more, which would take too long: each one counts by itself
+	const (
+		many = 64   // pieces of one thing that are not joined any more, which would take too long: each one counts by itself
+		most = 1000 // the same for pairs of pieces that touch, for all things on the slope together: gratings take longest
+	)
 	var order []string
 	found := map[string][]plane.Ring{}
 	own := plane.Polygon(s.ring)
@@ -629,6 +645,7 @@ func (w *work) onSlope(s *slope) []blocked {
 			}
 		}
 	}
+	under := plane.Fit(s.plane.Underside)
 	for _, r := range w.out.Roofs {
 		for i := range r.Planes {
 			x := &r.Planes[i]
@@ -639,18 +656,23 @@ func (w *work) onSlope(s *slope) []blocked {
 			if !own.Near(plane.Polygon(ring), 0) {
 				continue
 			}
+			glass := w.b.Registry.Describe(r.Type, "element").Appearance == "glass"
 			for _, part := range w.Parts(w.Intersection(own, w.Sound(ring))) {
 				higher := slices.ContainsFunc(part.Outline(), func(p Point2) bool { return fit.Z(p) > s.top.Z(p)+standsOut })
-				if part.Area() > speck && (higher || r.Type == RoofWindowType) {
+				// glass that is level with the roof, or lies a little deeper in it, is no place for a panel either
+				level := glass && !slices.ContainsFunc(part.Outline(), func(p Point2) bool { return fit.Z(p) < under.Z(p) })
+				if part.Area() > speck && (higher || level || r.Type == RoofWindowType) {
 					add(r.ID, part.Outline(), speck)
 				}
 			}
 		}
 	}
 	var result []blocked
+	pairs := 0
 	for _, id := range order {
 		rings := found[id]
-		if len(rings) <= many {
+		if len(rings) <= many && pairs+touching(rings) <= most {
+			pairs += touching(rings)
 			var parts []plane.Shape
 			for _, ring := range rings {
 				parts = append(parts, w.Intersection(own, w.Sound(ring)))
