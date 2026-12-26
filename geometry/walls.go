@@ -109,6 +109,26 @@ func (w *work) wallShape(wall *building.Wall) *wallShape {
 	return s
 }
 
+// outerLine leaves out the points of an outline that only lie on a side of it, as the outer edges of a window do. The
+// adjustment leaves them some millimetres off that side, and the walls run straight past them: with them, a thin sheet
+// would stand in front of the wall. A point where a wall ends stays, because the walls bend there too.
+func (w *work) outerLine(s *building.Storey, ring []string) []string {
+	bends := w.bends(ring)
+	ends := map[string]bool{}
+	for _, wall := range s.Walls {
+		for _, f := range wall.Faces {
+			if outward(f) {
+				ends[f.Edge[0]], ends[f.Edge[1]] = true, true
+			}
+		}
+	}
+	line := slices.DeleteFunc(slices.Clone(ring), func(p string) bool { return !slices.Contains(bends, p) && !ends[p] })
+	if len(line) < 3 {
+		return ring
+	}
+	return line
+}
+
 func external(wall *building.Wall) bool { return slices.ContainsFunc(wall.Faces, outward) }
 
 type faceLean struct {
