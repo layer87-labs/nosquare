@@ -3,7 +3,10 @@ package web_test
 import (
 	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -16,13 +19,31 @@ func TestAVersionThatCannotBeComputedSaysWhatToDo(t *testing.T) {
 	i := start(t)
 	b := i.person("ada@example.org")
 	house, first := b.create("house")
-	made := b.api("POST", "/buildings/"+house+"/versions?message=second", archive(t, "detached-house", map[string]string{"observations/more.jsonl": ""}),
+	// Each corner of this lawn has a single measurement: where there are more, a far one is outvoted, and the house opens.
+	plot, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "detached-house", "model", "plot.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lawn := strings.Replace(string(plot), "\nelements:\n", `
+  - {id: "p-far-1", kind: "site"}
+  - {id: "p-far-2", kind: "site"}
+  - {id: "p-far-3", kind: "site"}
+elements:
+  - {id: "e-far", type: "site:lawn", outline: ["p-far-1", "p-far-2", "p-far-3"]}
+`, 1)
+	corners := func(first int) string {
+		return fmt.Sprintf(`{"id": "o-far-1", "kind": "coordinate", "at": "p-far-1", "value": [%d, 30000], "sigma": 1, "source": "survey"}
+{"id": "o-far-2", "kind": "coordinate", "at": "p-far-2", "value": [0, 30000], "sigma": 1, "source": "survey"}
+{"id": "o-far-3", "kind": "coordinate", "at": "p-far-3", "value": [0, 31000], "sigma": 1, "source": "survey"}
+`, first)
+	}
+	made := b.api("POST", "/buildings/"+house+"/versions?message=second", archive(t, "detached-house", map[string]string{"model/plot.yaml": lawn, "observations/more.jsonl": corners(1000)}),
 		"Content-Type", "application/zip", "If-Match", `"`+first+`"`)
 	if made.Status != http.StatusCreated {
 		t.Fatalf("%d %s", made.Status, made.Body)
 	}
 	version := field(t, made, "id")
-	far := []byte(`{"id": "o-far-1", "kind": "coordinate", "at": "p-stone-1", "value": [90000000, 0], "sigma": 1, "source": "survey"}` + "\n")
+	far := []byte(corners(90_000_000))
 	hash := sha256.Sum256(far)
 	if n := i.count(`with blob as (insert into blobs (building_id, hash, raw_size, data) values ($1, $2, $3, $4) returning 1),
 		old as (delete from geometries where building_id = $1 returning 1),
@@ -42,7 +63,7 @@ func TestAVersionThatCannotBeComputedSaysWhatToDo(t *testing.T) {
 	if a.Status != http.StatusUnprocessableEntity || said.Code != "E_GEOMETRY" || said.Detail != "The shape of this building cannot be computed" || said.Next == "" || said.Trace == "" {
 		t.Errorf("%d %s", a.Status, a.Body)
 	}
-	if len(said.Errors) != 1 || said.Errors[0].Place == "" || !strings.Contains(said.Errors[0].Message, "km from the datum") {
+	if len(said.Errors) != 1 || said.Errors[0].Place != "e-far" || !strings.Contains(said.Errors[0].Message, "km from the datum") {
 		t.Fatalf("does not say what stops it: %s", a.Body)
 	}
 	todo := b.get("/buildings/" + house + "/todo")
