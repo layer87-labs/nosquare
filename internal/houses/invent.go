@@ -293,8 +293,6 @@ func (d Design) Possible() bool {
 		d.Lean == 0 && (d.LeanInto != 0 || d.LeanAt != 0 || d.LeanState != ""),
 		d.Lean != 0 && (d.Lean < 1000 || d.LeanInto < 0 || d.LeanInto > wall || d.LeanAt < 2300 || float64(d.LeanAt) > d.leanUnder()),
 		(d.Over == "") != (d.OverAt == 0),
-		// window edges measured in front of the wall move its face, and without eaves it lies below the other roof alone
-		d.Lean+d.OverAt+d.Through != 0 && d.Jambs != 0 && d.Overhang == 0,
 		// a roof less than 500 mm above the floor is the one that the storey stands on, and below 2200 mm nobody could stand
 		d.Through != 0 && (d.Storeys < 2 || d.Attic || d.WingWidth != 0 || d.Through < 500 || d.Through > d.Height-2100):
 		return false

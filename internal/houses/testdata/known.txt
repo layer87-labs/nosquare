@@ -1,6 +1,2 @@
 # Findings with an issue in the houses of a pull request: house, issue, rule, what, how many, litres or m² in all.
 # Written by: go test ./internal/houses -run Houses -update
-piece at the side of a dormer with a low wall | #280 | walls alone | piece below the edge of e-dormer stands in front of wall w-attic-4 | 1 | 0.0
-strip of wall below the front edge of a dormer | #279 | windows free | wall w-1-2 stands in op-attic-3 | 1 | 0.0
-strip of wall between the ridge of a dormer and a window | #279 | windows free | wall w-2-1 stands in op-attic-1 | 1 | 0.0
-strip of wall in thinner walls | #279 | windows free | wall w-1-2 stands in op-attic-3 | 1 | 0.0
