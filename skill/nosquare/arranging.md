@@ -25,9 +25,9 @@ one single room is enough.
 5. **Another idea** is another call. Several tries are not kept: name them in the conversation and repeat the call for the one that
    the person comes back to.
 6. **Store** only the one the person chooses: `edit_model` with the operation `{op: "arrange", arrange: {room, pieces, without}}` and
-   the same values, first without `confirm`, then with it after a yes. It is one version and can be undone in the browser. Pieces in
+   the same values, first without `confirm`, then with it after a yes. It is one version and can be undone. Pieces in
    `without` are marked as gone and keep their sizes; with their `id` they come back. `planned: true` marks a piece nobody has yet,
-   `planned: false` one that has arrived. A change of colour or size alone leaves the place as it was measured.
+   `planned: false` one that has arrived; `place` takes it too. A change of colour or size alone leaves the place as it was measured.
 
 A door opens into a room only if somebody has recorded that. When `opens` is `unknown`, ask on which side the hinges are and
 whether it opens into the room, and record it with `edit_model` (`set` the opening: `hinge`, the point of that edge, and `swing`, the id

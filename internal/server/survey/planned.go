@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/layer87-labs/nosquare/board"
 	"github.com/layer87-labs/nosquare/building"
@@ -404,28 +403,8 @@ func floors(b *building.Building, g *geometry.Geometry, lang string, name func(s
 }
 
 func (j *job) planning(ctx context.Context, now *state) (*Result, error) {
-	var args planning.Request
+	var args PlanSteps
 	if err := j.Input.Tool.arguments(&args); err != nil {
-		return nil, err
-	}
-	day, _, _ := strings.Cut(j.Input.Tool.Time, "T")
-	if day == "" {
-		day = time.Now().UTC().Format(time.DateOnly)
-	}
-	files, done, err := planning.Apply(now.b, now.result.Geometry, now.files, args, day)
-	if err != nil {
-		return nil, err
-	}
-	c := Change{NeedsConfirm: !j.Input.Tool.Confirmed}
-	for _, part := range []struct {
-		what string
-		ids  []string
-	}{{"planned", done.Created}, {"dropped", done.Removed}, {"built", done.Built}} {
-		if len(part.ids) > 0 {
-			c.Remarks = append(c.Remarks, fmt.Sprintf("%s: %s", part.what, strings.Join(part.ids, ", ")))
-		}
-	}
-	if err := j.Limits.weigh(files); err != nil {
 		return nil, err
 	}
 	// all that is needed of the old geometry, which goes before the new one is computed
@@ -435,12 +414,32 @@ func (j *job) planning(ctx context.Context, now *state) (*Result, error) {
 	if asks && len(before.Geometry.Solar) > 0 {
 		fields = planning.List(now.b, now.result.Geometry, j.Input.Tool.Language).Panels
 	}
-	figures := figuresOf(now.result.Geometry, args.Radio)
+	steps := args.Steps
+	if len(steps) == 0 {
+		steps = []PlanStep{{Request: args.Request}}
+	}
+	figures := figuresOf(now.result.Geometry, steps)
+	files, done, names, err := j.planSteps(ctx, now, steps)
+	if err != nil {
+		return nil, err
+	}
+	c := Change{NeedsConfirm: !j.Input.Tool.Confirmed, Names: names}
 	after, err := j.replace(ctx, now, files)
 	if err != nil {
 		return nil, err
 	}
-	is := figuresOf(after.result.Geometry, args.Radio)
+	if len(steps) > 1 {
+		done = lasting(done, now.b, after.b)
+	}
+	for _, part := range []struct {
+		what string
+		ids  []string
+	}{{"planned", done.Created}, {"dropped", done.Removed}, {"built", done.Built}} {
+		if len(part.ids) > 0 {
+			c.Remarks = append(c.Remarks, fmt.Sprintf("%s: %s", part.what, strings.Join(part.ids, ", ")))
+		}
+	}
+	is := figuresOf(after.result.Geometry, steps)
 	for _, key := range slices.Sorted(maps.Keys(figures)) {
 		if is[key] == nil {
 			c.Remarks = append(c.Remarks, fmt.Sprintf("no longer recorded, because it was left out: %s (was %v)", key, figures[key]))
@@ -453,19 +452,25 @@ func (j *job) planning(ctx context.Context, now *state) (*Result, error) {
 	for _, x := range losses {
 		c.Remarks = append(c.Remarks, x.String(j.Input.Tool.Language))
 	}
-	if args.Panels != nil && j.Input.Tool.Via != "browser" {
-		if c.Panels, err = j.panelsNow(ctx, after, args.Panels, done.Created, before.Geometry.Solar); err != nil {
+	if j.Input.Tool.Via != "browser" {
+		if c.Panels, err = j.panelsNow(ctx, after, steps, before.Geometry.Solar); err != nil {
 			return nil, err
 		}
 	}
 	return j.changedTo(ctx, now, after, c)
 }
 
-// figuresOf are the radio figures of the device a change is about. A band is given as a whole: a figure left out of it is
+// figuresOf are the radio figures of the devices a change is about. A band is given as a whole: a figure left out of it is
 // not known any more.
-func figuresOf(g *geometry.Geometry, asked *planning.Radio) map[string]any {
+func figuresOf(g *geometry.Geometry, steps []PlanStep) map[string]any {
 	figures := map[string]any{}
-	if asked == nil || asked.Device == "" {
+	asked := map[string]bool{}
+	for _, s := range steps {
+		if s.Radio != nil && s.Radio.Device != "" {
+			asked[s.Radio.Device] = true
+		}
+	}
+	if len(asked) == 0 {
 		return figures
 	}
 	keys := []string{radio.MeantKey}
@@ -475,8 +480,12 @@ func figuresOf(g *geometry.Geometry, asked *planning.Radio) map[string]any {
 	for _, s := range g.Systems {
 		for _, n := range s.Nodes {
 			for _, key := range keys {
-				if v := n.Props[key]; n.ID == asked.Device && v != nil {
-					figures[key] = v
+				if v := n.Props[key]; asked[n.ID] && v != nil {
+					name := key
+					if len(asked) > 1 {
+						name += " of " + n.ID
+					}
+					figures[name] = v
 				}
 			}
 		}
@@ -496,19 +505,30 @@ type PanelsChange struct {
 }
 
 // panelsNow describes the fields that were changed. One without any panel is refused: there would be nothing to store.
-func (j *job) panelsNow(ctx context.Context, after *state, asked *planning.Panels, ids []string, was []*geometry.SolarField) (*PanelsChange, error) {
+func (j *job) panelsNow(ctx context.Context, after *state, steps []PlanStep, was []*geometry.SolarField) (*PanelsChange, error) {
 	lang := j.Input.Tool.Language
+	asked := map[string]int{} // the last step about a field
+	layout := map[string]bool{}
+	for i, s := range steps {
+		if p := s.Panels; p != nil && s.id != "" {
+			asked[s.id] = i
+			layout[s.id] = layout[s.id] || p.ID == "" || p.Roof != "" || p.Plane != "" || p.Width != nil || p.Length != nil || p.Upright != nil ||
+				p.Gap != nil || p.Edge != nil || p.Clearance != nil
+		}
+	}
+	if len(asked) == 0 {
+		return nil, nil
+	}
 	list := planning.List(after.b, after.result.Geometry, lang)
 	c := &PanelsChange{Note: list.PanelsNote}
-	layout := asked.ID == "" || asked.Roof != "" || asked.Plane != "" || asked.Width != nil || asked.Length != nil || asked.Upright != nil ||
-		asked.Gap != nil || asked.Edge != nil || asked.Clearance != nil
 	for _, f := range list.Panels {
-		if !slices.Contains(ids, f.ID) {
+		step, ok := asked[f.ID]
+		if !ok {
 			continue
 		}
 		had := slices.ContainsFunc(was, func(x *geometry.SolarField) bool { return x.ID == f.ID && len(x.Panels) > 0 })
-		if f.Count == 0 && len(f.Without) == 0 && (layout || had) { // else only the name or power of an empty field changes
-			return nil, noPanels(f, list, lang)
+		if f.Count == 0 && len(f.Without) == 0 && (layout[f.ID] || had) { // else only the name or power of an empty field changes
+			return nil, inStep(noPanels(f, list, lang), step, len(steps))
 		}
 		c.Fields = append(c.Fields, f)
 	}
@@ -526,7 +546,7 @@ func (j *job) panelsNow(ctx context.Context, after *state, asked *planning.Panel
 		}
 	}
 	for _, f := range sun.Fields {
-		if slices.Contains(ids, f.ID) {
+		if _, ok := asked[f.ID]; ok {
 			c.Sun = append(c.Sun, f)
 		}
 	}

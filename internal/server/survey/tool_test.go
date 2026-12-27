@@ -316,6 +316,20 @@ func TestObjectsAndProperties(t *testing.T) {
 
 	answer, _ = asked(t, p, r.Files, edits(`{"op":"place","id":"e-stool-1","place":{"sizes":{"width":"600"}}}`))
 	expect(t, answer, "difference.added", "[]", "difference.observations.added", 1)
+	// a new one can be planned at once, and arrives later
+	answer, planned := asked(t, p, files, edits(`{"op":"place","place":{"template":"bed","room":"r-study","wall":["1","2"],"distance":"0","sizes":{"width":"900"},"planned":true}}`))
+	id := pick(answer, "difference.added.0.id")
+	read := Tool{Name: ToolRead, Args: fmt.Appendf(nil, `{"part":"object","id":"%s"}`, id)}
+	bed, _ := asked(t, p, planned.Files, read)
+	expect(t, bed, "values.state", "planned")
+	for _, row := range bed["observations"].([]any) {
+		if pick(row, "source") == "survey" {
+			t.Errorf("a wish counts as measured: %v", row)
+		}
+	}
+	_, there := asked(t, p, planned.Files, edits(fmt.Sprintf(`{"op":"place","id":"%s","place":{"planned":false}}`, id)))
+	bed, _ = asked(t, p, there.Files, read)
+	expect(t, bed, "values.state", nil)
 	list, _ := asked(t, p, r.Files, Tool{Name: ToolRead, Args: []byte(`{"part":"objects"}`)})
 	if text := fmt.Sprint(list["templates"]); !strings.Contains(text, "corner-bench") || !strings.Contains(text, "own:true") {
 		t.Errorf("templates: %.300s", text)

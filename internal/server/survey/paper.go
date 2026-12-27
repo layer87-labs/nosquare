@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"math"
 	"net/url"
 	"path"
 	"regexp"
@@ -21,6 +22,7 @@ import (
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/i18n"
+	"github.com/layer87-labs/nosquare/observation"
 	"github.com/layer87-labs/nosquare/planning"
 	"github.com/layer87-labs/nosquare/plot"
 	"github.com/layer87-labs/nosquare/storage"
@@ -151,7 +153,16 @@ type ReturnedAnswer struct {
 	Unchanged   int              `json:"unchanged"`
 	FoundLines  []string         `json:"found_lines"` // lines somebody came across, where they were seen
 	Remarks     []string         `json:"remarks"`
+	Heights     []PaperHeight    `json:"heights"`  // of which an assumption leaves little
 	Findings    []survey.Finding `json:"findings"` // contradictions that the accepted values lead to
+}
+
+// PaperHeight is a height that the model hardly follows, because a floor is assumed to lie as high as its storey.
+type PaperHeight struct {
+	PaperValue
+	Comes  *float64 `json:"comes"`  // mm, what the model takes
+	Floor  string   `json:"floor"`  // the room whose floor is held
+	Follow bool     `json:"follow"` // whether that floor can follow as a whole
 }
 
 func plainAnswer(answer any) (*Result, error) {
@@ -555,6 +566,7 @@ func (j *job) returned(ctx context.Context, now *state) (*Result, error) {
 				}
 			}
 		}
+		out.Heights = heldHeights(result.Added, now, after, name, value)
 		for _, f := range c.Findings(t.Language) {
 			if !before[f.ID] {
 				f.Where, f.Message = harmlessText(f.Where), harmlessText(f.Message)
@@ -562,7 +574,69 @@ func (j *job) returned(ctx context.Context, now *state) (*Result, error) {
 			}
 		}
 	}
+	// a height that is held back and ticked is stored without another page, so it is looked at here as if it were taken
+	doubtful := map[string]bool{}
+	for _, h := range result.Held {
+		if strings.HasPrefix(h.Key, "transfer|") && h.Read != nil {
+			doubtful[h.Key] = true
+		}
+	}
+	if len(doubtful) > 0 {
+		if c, memory, _, err = j.linked(ctx, now); err != nil {
+			return nil, err
+		}
+		taken, err := c.Import(ctx, memory, values, survey.ImportOptions{Evidence: out.Evidence, Date: args.Date, By: cmp.Or(args.By, t.By), Record: record, Confirm: doubtful})
+		if err != nil {
+			return nil, err
+		}
+		files, err := j.readBack(ctx, memory)
+		if err != nil {
+			return nil, err
+		}
+		after, err := j.open(ctx, files)
+		if err != nil {
+			return nil, err
+		}
+		for _, h := range heldHeights(taken.Added, now, after, name, value) {
+			if doubtful[h.Key] {
+				out.Heights = append(out.Heights, h)
+			}
+		}
+	}
 	return plainAnswer(out)
+}
+
+// heldHeights are the new heights of which an assumption about a floor leaves little. The person decides about them before
+// anything is stored.
+func heldHeights(added []*canon.Node, now, after *state, name func(id, name string) string, value func(key, text string) PaperValue) (heights []PaperHeight) {
+	rows := after.b.Rows()
+	for _, c := range beside(added, now, after) {
+		i := slices.IndexFunc(rows, func(o *observation.Observation) bool { return o.ID == c.ID })
+		if len(c.holders) == 0 || !tiesFloor(c.holders[0]) || c.Result == nil || i < 0 { // other heights are among the findings
+			continue
+		}
+		comes, ok := c.Result.Value.(float64)
+		if !ok {
+			continue
+		}
+		comes = math.Round(comes)
+		room := c.moves
+		if room == "" {
+			room = c.holders[0].Target.Room
+		}
+		h := PaperHeight{PaperValue: value(survey.KeyOf(after.b, rows[i]), ""), Comes: &comes, Follow: c.moves != ""}
+		entered := rows[i].Value.Number()
+		h.Value = &entered
+		if r := after.b.Room(room); r != nil {
+			called := ""
+			if r.Name != nil {
+				called = *r.Name
+			}
+			h.Floor = name(r.ID, called)
+		}
+		heights = append(heights, h)
+	}
+	return heights
 }
 
 // drawing makes one document of all sheets of a type.

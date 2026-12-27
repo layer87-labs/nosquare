@@ -393,7 +393,7 @@ func (s *Server) enterSheet(w http.ResponseWriter, r *http.Request, c *call) err
 	if args.Sheet == "" {
 		message = i18n.T(c.language, "sheets.file")
 	}
-	tool := survey.Tool{Name: survey.ToolImport, Args: data, Evidence: evidence, Take: r.PostForm["take"], Chosen: true}
+	tool := survey.Tool{Name: survey.ToolImport, Args: data, Evidence: evidence, Take: r.PostForm["take"], Chosen: true, Follow: r.PostForm["follow"]}
 	if _, _, err := s.addVersion(r.Context(), c, store.NewVersion{Building: b.ID, Expected: head, Message: message, Via: "web"},
 		s.work(r.Context(), c, b.ID, head, tool, true)); err != nil {
 		return onPaper(err)

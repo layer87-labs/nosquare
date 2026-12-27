@@ -21,7 +21,7 @@ func TestRefusalsOfToolsSayWhatIsAllowed(t *testing.T) {
 		{"edit_model", map[string]any{"operations": []any{map[string]any{"op": "add", "kind": "element", "values": map[string]any{"id": "e-bench", "type": "core:bench", "object": "bench", "at": "p-apple"}}}}, []string{"E_REF", "in: plot"}},
 		{"edit_model", map[string]any{"operations": []any{map[string]any{"op": "add", "kind": "element", "values": map[string]any{"id": "e-lost", "type": "core:table", "object": "table",
 			"placement": map[string]any{"host": map[string]any{"point": "p-apple"}}}}}}, []string{"E_REF", "in: plot", "at: p-apple"}},
-		{"change_plan", map[string]any{"sky": map[string]any{"latitude": 50}, "remove": []any{"e-x"}}, []string{"E_USAGE", "in a call"}},
+		{"change_plan", map[string]any{"sky": map[string]any{"latitude": 50}, "remove": []any{"e-x"}}, []string{"E_USAGE", "not several at once"}},
 		{"change_plan", map[string]any{"device": map[string]any{"type": "elec:socket", "storey": "s-cellar", "x": 1, "y": 1, "height": 300}}, []string{"E_REF", "s-ground"}},
 		{"change_plan", map[string]any{"panels": map[string]any{"roof": "e-roof", "plane": "north", "width": 4900, "length": 5000}}, []string{"no panel fits"}},
 	} {
