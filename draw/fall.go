@@ -158,7 +158,7 @@ func (m *Model) surfaces(c *Canvas, mask shape, as plotStyle) []caption {
 		}
 		free := m.kit.Difference(m.inner(a.Ring), mask).Simplify(0.5)
 		c.outline(free, line("P-AREA", "visible", a.ID).dashed(plannedDash))
-		rows := []string{m.itemName(a.SiteItem) + ", " + m.t.word["planned"]}
+		rows := []string{m.nameToCome(a.SiteItem)}
 		if as.detailed {
 			rows = append(rows, m.areaRows(a)...)
 			m.fallArrow(c, a, free, line("P-AREA", "thin", a.ID))
@@ -172,9 +172,31 @@ func (m *Model) surfaces(c *Canvas, mask shape, as plotStyle) []caption {
 		free := m.kit.Difference(m.inner(o.Ring), mask).Simplify(0.5)
 		c.outline(free, line("P-OUTBUILDING", "visible", o.ID).dashed(plannedDash))
 		c.take(free, 1, 0.3)
-		captions = append(captions, caption{free, []string{m.itemName(o.SiteItem) + ", " + m.t.word["planned"]}, line("P-TEXT", "thin", o.ID), true})
+		captions = append(captions, caption{free, []string{m.nameToCome(o.SiteItem)}, line("P-TEXT", "thin", o.ID), true})
 	}
 	return captions
+}
+
+// plannedOutside are the names of all that is drawn on the plot and not there yet.
+func (m *Model) plannedOutside() (names []string) {
+	add := func(x geometry.SiteItem) {
+		if name := m.itemName(x); m.shows(x.State) && !shown(x.State) && x.Type != geometry.VehicleType && !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	for _, a := range m.g.Site.Areas {
+		add(a.SiteItem)
+	}
+	for _, o := range m.g.Site.Objects {
+		add(o.SiteItem)
+	}
+	for _, b := range m.g.Site.Barriers {
+		add(b.SiteItem)
+	}
+	for _, b := range m.g.Site.Banks {
+		add(b.SiteItem)
+	}
+	return names
 }
 
 func (m *Model) graded() bool {
@@ -186,8 +208,8 @@ func (m *Model) sloped() bool {
 	s := m.g.Site
 	return slices.ContainsFunc(s.Areas, func(a *geometry.SiteArea) bool {
 		return m.shows(a.State) && (a.Fall != nil || a.Type == geometry.StepsType)
-	}) || slices.ContainsFunc(s.Banks, func(b *geometry.Bank) bool { return shown(b.State) }) ||
-		slices.ContainsFunc(s.Barriers, func(b *geometry.Barrier) bool { return shown(b.State) && len(b.Foot) > 0 })
+	}) || slices.ContainsFunc(s.Banks, func(b *geometry.Bank) bool { return m.shows(b.State) }) ||
+		slices.ContainsFunc(s.Barriers, func(b *geometry.Barrier) bool { return m.shows(b.State) && len(b.Foot) > 0 })
 }
 
 // surfaceToCome draws the planned surfaces where the plane of a section cuts them.

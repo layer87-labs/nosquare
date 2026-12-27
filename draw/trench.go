@@ -251,17 +251,15 @@ func (v *standing) cutAt(depth float64, facets [][]p3) []line {
 	return ground
 }
 
-// plannedNote names what is drawn and not there yet.
-func (v *standing) plannedNote() []string {
-	if len(v.planned) == 0 {
+// plannedNote names what is drawn and not there yet, but not more than most.
+func (m *Model) plannedNote(names []string, most int) []string {
+	if len(names) == 0 {
 		return nil
 	}
-	const most = 5
-	names := v.planned
 	if rest := len(names) - most; rest > 0 {
-		names = append(slices.Clone(names[:most]), v.m.t.fill("and_more", "n", strconv.Itoa(rest)))
+		names = append(slices.Clone(names[:most]), m.t.fill("and_more", "n", strconv.Itoa(rest)))
 	}
-	return []string{v.m.t.fill("planned_outside", "names", strings.Join(names, ", "))}
+	return []string{m.t.fill("planned_outside", "names", strings.Join(names, ", "))}
 }
 
 // surroundings draws what stands on the plot behind and in front of a view, and the ground where the plane of the view
@@ -300,28 +298,31 @@ func (v *standing) surroundings(depth float64, hidden, body shape, cut bool) {
 			silhouette(id, nearest(s.Bottom, s.Top), s.Bottom, s.Top)
 		}
 	}
-	for _, b := range site.Barriers {
-		if shown(b.State) {
-			k.At(b.ID)
-			solids(b.ID, b.Solids)
-		}
-	}
-	for _, b := range site.Banks {
-		if shown(b.State) && len(b.Foot) > 1 {
-			k.At(b.ID)
-			silhouette(b.ID, nearest(b.Top, b.Foot), b.Top, b.Foot)
-		}
-	}
 	// toCome draws something that is only planned in its own way, and notes its name when one sees it.
-	toCome := func(x geometry.SiteItem, draw func()) {
+	toCome := func(x geometry.SiteItem, item func()) {
 		before, present := len(v.Items), style
 		style = ink("A-TERRAIN", "thin").dashed(plannedDash)
-		if draw(); len(v.Items) > before {
+		if item(); len(v.Items) > before {
 			if name := cmp.Or(m.name(x.Named), m.typeName(x.Type)); !slices.Contains(v.planned, name) {
 				v.planned = append(v.planned, name)
 			}
 		}
 		style = present
+	}
+	draw := func(x geometry.SiteItem, item func()) {
+		if k.At(x.ID); shown(x.State) {
+			item()
+		} else if m.shows(x.State) {
+			toCome(x, item)
+		}
+	}
+	for _, b := range site.Barriers {
+		draw(b.SiteItem, func() { solids(b.ID, b.Solids) })
+	}
+	for _, b := range site.Banks {
+		if len(b.Foot) > 1 {
+			draw(b.SiteItem, func() { silhouette(b.ID, nearest(b.Top, b.Foot), b.Top, b.Foot) })
+		}
 	}
 	object := func(o *geometry.SiteObject) {
 		k.At(o.ID)
@@ -348,11 +349,7 @@ func (v *standing) surroundings(depth float64, hidden, body shape, cut bool) {
 		v.outline(tree.Simplify(0.5), style.of(o.ID))
 	}
 	for _, o := range site.Objects {
-		if shown(o.State) {
-			object(o)
-		} else if m.shows(o.State) {
-			toCome(o.SiteItem, func() { object(o) })
-		}
+		draw(o.SiteItem, func() { object(o) })
 	}
 	if !cut { // a section shows where it cuts the new surface, see surfaceToCome
 		for _, a := range site.Areas {

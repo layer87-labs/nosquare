@@ -131,6 +131,7 @@ func (m *Model) siteDrawing(scale float64) *drawing {
 		if !m.g.Site.Terrain.Determined {
 			d.notes = append(d.notes, word["terrain_unknown"])
 		}
+		d.notes = append(d.notes, m.plannedNote(m.plannedOutside(), 20)...)
 		d.notes = append(append(d.notes, m.roofNotes()...), m.solarNotes()...)
 		return d
 	}
