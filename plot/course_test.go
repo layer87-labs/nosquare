@@ -320,6 +320,66 @@ func TestACourseLeavesPointsAloneThatSomethingStandsOn(t *testing.T) {
 	}
 }
 
+// A lamp of another file and a point that lies between two others need their corners as well, and a point of the fall at
+// which a height was measured stays too.
+func TestACourseLeavesPointsAloneThatAreNamedElsewhere(t *testing.T) {
+	straight := func(x string) plot.Course {
+		return plot.Course{ID: "e-new", Width: 3000, Along: []plot.Way{{At: x + ",-20000"}, {At: x + ",-14000"}}}
+	}
+	for what, x := range map[string]struct {
+		change func(*houses.House)
+		stay   []string
+	}{
+		"a lamp": {func(h *houses.House) {
+			h.Edit("model/systems/garden-light.yaml", `{point: "p-w2"}`, `{point: "p-new-2"}`)
+		}, []string{"p-new-2"}},
+		"a point between": {func(h *houses.House) {
+			h.Edit("model/plot.yaml", "\nelements:\n", "\n  - {id: \"p-middle\", kind: \"site\", on: [\"p-new-1\", \"p-new-2\"]}\nelements:\n")
+		}, []string{"p-new-1", "p-new-2"}},
+		"a height": {func(h *houses.House) {
+			h.Add(houses.Row{"kind": "level_transfer", "from": "p-new-to", "to": "s-ground", "value": 700})
+		}, []string{"p-new-to"}},
+	} {
+		files := houses.Slope(t)
+		k := straight("7200")
+		k.Fall = new(2.0)
+		lay(t, files, k)
+		x.change(files)
+		laid, area := lay(t, files, straight("10200"))
+		_, r := files.Derive()
+		for _, id := range x.stay {
+			p := houses.By(t, r.Geometry.Points, func(p *geometry.Point) string { return p.ID }, id)
+			if *p.X > 9000 || slices.Contains(area.Points, id) {
+				t.Errorf("%s: %s has moved to %v", what, id, *p.X)
+			}
+		}
+		if !slices.Equal(laid.Stay, x.stay) {
+			t.Errorf("%s: %v stay", what, laid.Stay)
+		}
+	}
+}
+
+// The corner of a sharp turn without a radius sticks out, to whichever side; a flat turn says nothing.
+func TestHowFarACornerSticksOut(t *testing.T) {
+	for _, x := range []struct {
+		to           string
+		first, wants float64
+	}{{"17200,-10000", 4000, 0}, {"15200,-18000", 4000, 5226}, {"-800,-18000", 4000, 5226}, {"15200,-18000", 6000, 5226}, {"-800,-18000", 6000, 5226}} { // by 90 and 135 degrees
+		k := quarter()
+		k.Radius, k.Along[0], k.Along[2].At = 0, plot.Way{At: "7200,-25000", Width: x.first}, x.to
+		laid, area := lay(t, houses.Slope(t), k)
+		far := 0.0
+		for _, p := range plane.PlanRing(area.Ring) {
+			if p[1] > -10000 {
+				far = max(far, plane.Dist(p, plane.P2{7200, -10000}))
+			}
+		}
+		if got := laid.Places[1].Corner; got != x.wants || got > 0 && math.Abs(got-far) > 2 {
+			t.Errorf("%+v: %v, the corner lies %v away", x, got, far)
+		}
+	}
+}
+
 // Without a place for one corner of the boundary, or with a guessed one, the answer says so.
 func TestACourseSaysWhatIsKnownAboutTheBoundary(t *testing.T) {
 	k := plot.Course{ID: "e-new", Width: 3000, Along: []plot.Way{{At: "7200,-6400"}, {At: "7200,-1500"}}}

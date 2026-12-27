@@ -69,7 +69,7 @@ type Laid struct {
 	Ends   [2]CourseEnd  `json:"ends"` // the first place and the last one
 	// Boundary says what the gaps to it rest on, one of the constants below.
 	Boundary string   `json:"boundary"`
-	Stay     []string `json:"points_that_stay,omitempty"` // of the outline before, because something stands on them or was measured there
+	Stay     []string `json:"points_that_stay,omitempty"` // of the outline and the fall before, because something stands on them or was measured there
 	// Unknown are garages and sheds that have no place yet, and the house when nobody knows its outline: nearby cannot name them.
 	Unknown  []string `json:"without_a_place,omitempty"`
 	Leftover []string `json:"-"` // points of the outline before that it does not need any more
@@ -93,6 +93,8 @@ type CoursePlace struct {
 	Middle *float64 `json:"middle_radius_mm,omitempty"`
 	Inner  *float64 `json:"inner_radius_mm,omitempty"` // where it is smallest in this bend
 	Outer  *float64 `json:"outer_radius_mm,omitempty"`
+	// Corner is how far the outer corner of a turn without a radius lies from this place, when that is more than the width.
+	Corner float64 `json:"outer_corner_mm,omitempty"`
 }
 
 // CourseEnd is one of the two ends and what is there.
@@ -160,7 +162,7 @@ func (c *Change) Lay(k Course) (*Laid, error) {
 	ring := around(left, right)
 
 	stem := "p-" + strings.TrimPrefix(k.ID, "e-") + "-"
-	before := itemsOf(entry, "outline")
+	before := namedIn(entry)
 	taken := c.taken(entry)
 	var ids []string
 	n := 0
@@ -181,19 +183,20 @@ func (c *Change) Lay(k Course) (*Laid, error) {
 		ids = append(ids, id)
 	}
 	laid := &Laid{ID: k.ID, Boundary: c.boundaryIs()}
-	for _, x := range before {
-		switch {
-		case !strings.HasPrefix(x.Text, stem) || slices.Contains(ids, x.Text):
-		case taken.usable(x.Text):
-			laid.Leftover = append(laid.Leftover, x.Text)
-		default:
-			laid.Stay = append(laid.Stay, x.Text)
-		}
-	}
 	entry.Set("outline", texts(ids))
 	c.model = true
 	if err := c.falls(k, entry, nodes, stem, taken); err != nil {
 		return nil, err
+	}
+	now := namedIn(c.element(k.ID))
+	for _, id := range before {
+		switch {
+		case !strings.HasPrefix(id, stem) || slices.Contains(now, id):
+		case taken.usable(id):
+			laid.Leftover = append(laid.Leftover, id)
+		default:
+			laid.Stay = append(laid.Stay, id)
+		}
 	}
 
 	laid.Length = math.Round(nodes[len(nodes)-1].station)
@@ -217,6 +220,19 @@ func (c *Change) Lay(k Course) (*Laid, error) {
 	laid.Ends[0] = c.end(nodes[0], ids[len(ids)-1], ids[0], left[0], right[0])
 	laid.Ends[1] = c.end(nodes[len(nodes)-1], ids[last+1], ids[last], left[len(left)-1], right[last])
 	return laid, nil
+}
+
+// namedIn returns the points of the outline and the fall of a surface.
+func namedIn(surface *canon.Node) (ids []string) {
+	for _, x := range itemsOf(surface, "outline") {
+		ids = append(ids, x.Text)
+	}
+	for _, end := range []string{"from", "to"} {
+		if at := surface.Get("grade").Get(end); at != nil && !slices.Contains(ids, at.Text) {
+			ids = append(ids, at.Text)
+		}
+	}
+	return ids
 }
 
 // surface finds the planned surface with the id, or makes one without an outline.
@@ -575,6 +591,13 @@ func edges(nodes []*node) (left, right plane.Ring, err error) {
 				if ok && plane.Dist(p, corner[n]) < x.Width && far*p.Sub(corner[n]).Dot(outwards) > 0 {
 					corner[n] = p
 				}
+			}
+			outer := corner[0]
+			if x.turn > 0 {
+				outer = corner[1]
+			}
+			if away := math.Round(plane.Dist(outer, x.at)); away > x.Width {
+				x.Corner = away
 			}
 			add(i, way, rounded(corner))
 			from = begin
