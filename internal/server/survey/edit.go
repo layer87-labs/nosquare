@@ -718,12 +718,16 @@ func (j *job) place(ctx context.Context, e *editor, id string, p *Place) error {
 }
 
 // wished says whether a piece is only planned after a change, so that nobody can have measured it. Without planned it stays
-// what it was.
+// what it was, also when it was taken out and comes back.
 func wished(b *building.Building, id string, planned *bool) bool {
 	if planned != nil {
 		return *planned
 	}
 	e := b.Element(id)
+	if e != nil && e.State == building.Removed {
+		was, _ := e.Props[building.WasPlanned].(bool)
+		return was
+	}
 	return e != nil && e.State == building.Planned
 }
 
