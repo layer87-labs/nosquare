@@ -716,7 +716,7 @@ func (w *work) coverage(n *building.Node, at *position) plane.Ring {
 
 // crossings finds the places where two lines cross in plan.
 func (w *work) crossings() {
-	if w.plot == nil {
+	if w.plot == nil || w.out.Site == nil {
 		return
 	}
 	type leg struct {

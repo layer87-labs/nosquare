@@ -351,7 +351,7 @@
 "objects and timbers": "Gegenstände und Hölzer"
 "plot": "Grundstück"
 "lines and devices": "Leitungen und Geräte"
-"a whole step could not be computed, so all of this is missing in the 3D view, the drawings and the quantities: %s. Report this: %s": "ein ganzer Schritt ließ sich nicht berechnen. Das alles fehlt deshalb in der 3D-Ansicht, den Zeichnungen und den Mengen: %s. Melde das: %s"
+"a step could not be computed. All or a part of this is missing in the 3D view, the drawings and the quantities: %s. Report this: %s": "ein Schritt ließ sich nicht berechnen. Das fehlt deshalb ganz oder zum Teil in der 3D-Ansicht, den Zeichnungen und den Mengen: %s. Melde das: %s"
 "belongs to %s, which could not be computed. So it is missing too in the 3D view and the drawings, and the quantities do not count it": "gehört zu %s. Das ließ sich nicht berechnen, deshalb fehlt auch dieses Objekt in der 3D-Ansicht und den Zeichnungen, und die Mengen zählen es nicht mit"
 "the outline of a solid cannot be cut into triangles": "der Umriss eines Körpers lässt sich nicht in Dreiecke zerlegen"
 "its shape could not be taken apart, so solar panels keep clear of more than it takes up. The rest is as it should be. Look at its points and dimensions; if they are right, report this: %s": "seine Form ließ sich nicht zerlegen, deshalb halten Solarmodule von mehr Abstand, als es einnimmt. Alles andere ist da. Sieh dir seine Punkte und Maße an. Wenn sie stimmen, melde das: %s"

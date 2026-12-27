@@ -47,7 +47,7 @@ func TestEveryInventedHouseOpens(t *testing.T) {
 		t.Run(fmt.Sprint(number), func(t *testing.T) {
 			t.Parallel()
 			b := invented(t, number)
-			r, err := geometry.Derive(t.Context(), b, geometry.Options{})
+			r, err := derive(t.Context(), b)
 			if err != nil {
 				t.Fatalf("does not open: %v", err)
 			}
@@ -221,7 +221,7 @@ func TestWrongInputIsNoMissingPart(t *testing.T) {
 // Panels that something far away keeps from being laid are left out alone: the house and the other fields are there.
 func TestAFieldOfPanelsFailsAlone(t *testing.T) {
 	b := invented(t, 39)
-	whole, err := geometry.Derive(t.Context(), b, geometry.Options{})
+	whole, err := derive(t.Context(), b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +245,7 @@ func TestAFieldOfPanelsFailsAlone(t *testing.T) {
 // A body on the roof that cannot be taken apart keeps the panels away from all of its hull and is named; the panels stay.
 func TestABodyThatCannotBeTakenApartKeepsPanelsAway(t *testing.T) {
 	b := invented(t, 39)
-	whole, err := geometry.Derive(t.Context(), b, geometry.Options{})
+	whole, err := derive(t.Context(), b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -366,7 +366,7 @@ openings: []
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := geometry.Derive(t.Context(), b, geometry.Options{})
+	r, err := derive(t.Context(), b)
 	if err != nil {
 		t.Fatalf("does not open: %v", err)
 	}
@@ -463,6 +463,9 @@ func TestABuildingOpensWithoutOneOfItsSteps(t *testing.T) {
 				at := slices.IndexFunc(r.Geometry.Broken, func(x *geometry.Broken) bool { return x.Rule == geometry.StepLost })
 				if at < 0 || r.Geometry.Broken[at].Step != name || r.Geometry.Broken[at].Reason != fault.Defect {
 					t.Errorf("not named: %+v", r.Geometry.Broken)
+				}
+				if slices.ContainsFunc(r.Geometry.Broken, func(x *geometry.Broken) bool { return x.Rule == geometry.WholeIncomplete }) {
+					t.Errorf("says the same a second time: %+v", r.Geometry.Broken)
 				}
 				findings, err := check.Run(t.Context(), b, r, "")
 				if err != nil {
