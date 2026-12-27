@@ -60,6 +60,12 @@ func TestADefectCostsOneSheet(t *testing.T) {
 		if text := said(s.Drawing); !strings.Contains(text, "ließ sich nicht erstellen") || !strings.Contains(text, "Fehler im Programm") || s.Title != whole[i].Title {
 			t.Errorf("%s, %s: %s", s.Name, s.Title, text)
 		}
+		if text := said(s.Paper); strings.Contains(text, "1:1") {
+			t.Errorf("%s has a scale: %s", s.Name, text)
+		}
+		if low, high := s.Paper.bounds(); low[0] < 0 || low[1] < 0 || high[0] > s.Width || high[1] > s.Height {
+			t.Errorf("%s: %v to %v does not fit on %v x %v", s.Name, low, high, s.Width, s.Height)
+		}
 	}
 	if lost != 1 {
 		t.Errorf("%d sheets are lost", lost)
@@ -104,6 +110,17 @@ func TestAPartThatFailsBeforeTheSheetsIsNamed(t *testing.T) {
 		}
 		if low, _ := m.planDrawing("s-ground", 50, nil).canvas.bounds(); math.IsInf(low[0], 0) || m.kit.Err() != nil {
 			t.Errorf("operation %d: %v", chosen, m.kit.Err())
+		}
+	}
+}
+
+// The layers of a wall are one part of a drawing. Without them the wall is drawn as one piece.
+func TestWallsWithoutTheirLayersAreDrawn(t *testing.T) {
+	m := modelOf(t, load(t, "detached-house"), "en", 0)
+	clear(m.layers)
+	for _, s := range sheets(t, m, Request{Types: []string{"plan", "section", "systems", "structure"}}) {
+		if s.NotMade != "" {
+			t.Errorf("%s: %s", s.Name, s.NotMade)
 		}
 	}
 }

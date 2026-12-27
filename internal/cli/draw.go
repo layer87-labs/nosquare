@@ -25,7 +25,7 @@ import (
 type written struct {
 	File  string `json:"file"`
 	Title string `json:"title"`
-	Scale string `json:"scale"`
+	Scale string `json:"scale,omitempty"` // empty without a drawing
 	Size  string `json:"size"`
 	// NotMade is why there is no drawing on the sheet.
 	NotMade string `json:"not_made,omitempty"`
@@ -131,7 +131,10 @@ func (a *app) drawAll(ctx context.Context, m *draw.Model, r draw.Request, meta d
 		if err := os.WriteFile(file, page.Bytes(), 0o644); err != nil {
 			return fault.Wrap(fault.IO, file, err)
 		}
-		files[i] = written{file, s.Title, "1:" + strconv.FormatFloat(s.Scale(), 'f', -1, 64), s.Size, s.NotMade}
+		files[i] = written{File: file, Title: s.Title, Size: s.Size, NotMade: s.NotMade}
+		if s.NotMade == "" {
+			files[i].Scale = "1:" + strconv.FormatFloat(s.Scale(), 'f', -1, 64)
+		}
 		return nil
 	})
 	if err != nil {
@@ -140,7 +143,7 @@ func (a *app) drawAll(ctx context.Context, m *draw.Model, r draw.Request, meta d
 	lines := make([]string, len(files))
 	for i, f := range files {
 		if lines[i] = a.t("wrote %s (%s, %s)", f.File, f.Scale, f.Size); f.NotMade != "" {
-			lines[i] = a.t("%s only says that the drawing could not be made. Report this: %s", f.File, f.NotMade)
+			lines[i] = a.t("%s only says that the drawing could not be made: %s", f.File, f.NotMade)
 		}
 	}
 	return result{

@@ -306,7 +306,7 @@ func (m *Model) notMade(d drawing, reason error, number, total int, meta Meta) (
 	if known := new(fault.Error); errors.As(reason, &known) {
 		said = known.Text()
 	}
-	d.canvas = newCanvas(1, m.numbers)
+	d.canvas, d.notMade = newCanvas(1, m.numbers), true
 	for i, line := range wrap(m.t.fill("not_made", "reason", said.In(m.language)), 120, size) {
 		d.canvas.write(0, -float64(i)*6, line, size)
 	}

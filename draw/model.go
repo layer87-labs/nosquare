@@ -866,7 +866,7 @@ func (m *Model) wallLayers(w *geometry.Wall) []band {
 	}
 	layers := w.Layers
 	if len(layers) == 0 {
-		layers = []geometry.WallLayer{{ID: "whole", Function: "structure", Material: material(w.Props)}}
+		layers = []geometry.WallLayer{*wholeWall(w)}
 	}
 	sum, open := 0.0, 0.0
 	for _, x := range layers {
@@ -901,13 +901,21 @@ func (m *Model) wallLayers(w *geometry.Wall) []band {
 	return result
 }
 
-// mainLayer stands for the wall when single layers are too thin to draw.
+// wholeWall is the only layer of a wall of which no layers are known.
+func wholeWall(w *geometry.Wall) *geometry.WallLayer {
+	return &geometry.WallLayer{ID: "whole", Function: "structure", Material: material(w.Props)}
+}
+
+// mainLayer stands for the wall when single layers are too thin to draw, or could not be computed.
 func (m *Model) mainLayer(w *geometry.Wall) *geometry.WallLayer {
 	rank := func(b band) int {
 		if i := slices.Index([]string{"structure", "infill", "insulation"}, b.layer.Function); i >= 0 {
 			return i
 		}
 		return 3
+	}
+	if len(m.layers[w.ID]) == 0 {
+		return wholeWall(w)
 	}
 	return slices.MinFunc(m.layers[w.ID], func(a, b band) int {
 		return cmp.Or(cmp.Compare(rank(a), rank(b)), compare(plane.Round(a.start-a.end, 6), plane.Round(b.start-b.end, 6)))
