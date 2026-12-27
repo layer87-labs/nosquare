@@ -36,6 +36,7 @@ const (
 	ToolNext      = "next"
 	ToolRead      = "read"
 	ToolCompare   = "compare"
+	ToolRestore   = "restore" // puts Newer in place of the present state
 	ToolAdd       = "add"
 	ToolImport    = "import"
 	ToolEdit      = "edit"
@@ -77,6 +78,7 @@ const (
 	ToolHeatPage  = "heat_page" // the same, with all a page needs
 	ToolWriteHeat = "heat_write"
 	ToolArrange   = "arrange" // tries furniture and stores nothing, see arrange.go
+	ToolShow      = "show"    // a picture of the building, see show.go
 )
 
 // Tool is one question or change.
@@ -88,12 +90,13 @@ type Tool struct {
 	Via      string // ToolEntry: which way it came: browser or ai
 	// Confirmed takes values far from what was expected, and changes entries of the to-do list.
 	Confirmed bool
-	Newer     map[string][]byte // ToolCompare: the state to compare with
+	Newer     map[string][]byte // ToolCompare: the state to compare with; ToolRestore: the one to go back to
 	Sheets    map[string][]byte // ToolImport, ToolReturned: records of sheets by id, as ToolSheet has made them, gzip
 	PDF       []byte            // ToolReturned: the filled sheet
 	Evidence  string            // ToolImport: hash of the file the values come from; default: of the arguments
 	Take      []string          // ToolImport after a preview in the browser: keys of doubtful values to take, no others
 	Chosen    bool              // whether Take has been decided
+	Follow    []string          // ToolImport after such a preview: keys of heights that a whole floor follows, see PaperHeight
 }
 
 const (
@@ -105,10 +108,11 @@ const (
 
 // state is a building with its result.
 type state struct {
-	files  map[string][]byte
-	b      *building.Building
-	result *geometry.Result
-	found  []check.Finding
+	files   map[string][]byte
+	b       *building.Building
+	result  *geometry.Result
+	found   []check.Finding
+	heights map[string]float64 // what the method above reads
 
 	// instead of the result, once that is no longer needed
 	summary   *Summary
@@ -145,7 +149,9 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 		return j.compare(ctx, files)
 	}
 	now, err := j.open(ctx, files)
-	if err != nil {
+	if err != nil && t.Name == ToolRestore && fault.CodeOf(err) != "" {
+		return j.restoreUnseen(ctx, t.Newer)
+	} else if err != nil {
 		return nil, err
 	}
 	return j.use(ctx, now)
@@ -179,6 +185,8 @@ func (j *job) answerOf(ctx context.Context, now *state) (*Result, error) {
 		return j.next(ctx, now)
 	case ToolRead:
 		return j.read(ctx, now)
+	case ToolShow:
+		return j.show(ctx, now)
 	case ToolArrange:
 		return j.tryArrangement(ctx, now)
 	case ToolAdd:
@@ -187,6 +195,9 @@ func (j *job) answerOf(ctx context.Context, now *state) (*Result, error) {
 		return j.importSheet(ctx, now)
 	case ToolEdit:
 		return j.edit(ctx, now)
+	case ToolRestore:
+		result, err := j.changed(ctx, now, j.Input.Tool.Newer, Change{NeedsConfirm: !j.Input.Tool.Confirmed})
+		return result, inEarlier(err)
 	case ToolPlanning:
 		return j.planning(ctx, now)
 	case ToolRadio, ToolRadioPage:
@@ -481,32 +492,33 @@ func (j *job) next(ctx context.Context, now *state) (*Result, error) {
 
 // Change is the answer to every tool that changes something, before and after it is stored.
 type Change struct {
-	Applied      bool            `json:"applied"`
-	NeedsConfirm bool            `json:"needs_confirmation"`
-	Doubtful     []string        `json:"doubtful,omitempty"` // why a confirmation is needed
-	Import       any             `json:"import,omitempty"`
-	EntryBefore  *todo.Item      `json:"entry_before,omitempty"`
-	Entry        *todo.Item      `json:"entry,omitempty"`
-	Entries      []int           `json:"entries,omitempty"` // numbers of several new ones
-	Box          *board.Box      `json:"box,omitempty"`     // a distribution board as it is afterwards, without its devices
-	Devices      []*board.Item   `json:"devices,omitempty"` // of a distribution board, those that were written, as they are afterwards
-	LineBefore   *FoundLine      `json:"found_line_before,omitempty"`
-	Line         *FoundLine      `json:"found_line,omitempty"`   // as it is afterwards
-	Room         *Object         `json:"room,omitempty"`         // the new one of ToolRoom
-	RoofLayers   *LayersEffect   `json:"roof_layers,omitempty"`  // what other layers do to a roof and the rooms below it
-	Roof         *PresentRoof    `json:"roof,omitempty"`         // as it is afterwards
-	Plan         *PlanRead       `json:"plan,omitempty"`         // what a floor plan was read as, to compare with it
-	Added        []*canon.Node   `json:"observations,omitempty"` // as they were understood
-	Values       []Counted       `json:"values,omitempty"`       // what else there is for the same thing as a new value
-	MoreValues   int             `json:"values_not_shown,omitempty"`
-	Panels       *PanelsChange   `json:"panels,omitempty"`
-	Heat         *HeatChange     `json:"heat,omitempty"`
-	Twice        []heat.Twice    `json:"counts_twice,omitempty"` // measures of the heat loss that may be what is built now
-	Difference   Difference      `json:"difference"`
-	Findings     FindingsChanged `json:"findings"`
-	Before       Summary         `json:"before"`
-	After        Summary         `json:"after"`
-	Remarks      []string        `json:"remarks,omitempty"`
+	Applied      bool              `json:"applied"`
+	NeedsConfirm bool              `json:"needs_confirmation"`
+	Doubtful     []string          `json:"doubtful,omitempty"` // why a confirmation is needed
+	Import       any               `json:"import,omitempty"`
+	EntryBefore  *todo.Item        `json:"entry_before,omitempty"`
+	Entry        *todo.Item        `json:"entry,omitempty"`
+	Entries      []int             `json:"entries,omitempty"` // numbers of several new ones
+	Box          *board.Box        `json:"box,omitempty"`     // a distribution board as it is afterwards, without its devices
+	Devices      []*board.Item     `json:"devices,omitempty"` // of a distribution board, those that were written, as they are afterwards
+	LineBefore   *FoundLine        `json:"found_line_before,omitempty"`
+	Line         *FoundLine        `json:"found_line,omitempty"`   // as it is afterwards
+	Room         *Object           `json:"room,omitempty"`         // the new one of ToolRoom
+	RoofLayers   *LayersEffect     `json:"roof_layers,omitempty"`  // what other layers do to a roof and the rooms below it
+	Roof         *PresentRoof      `json:"roof,omitempty"`         // as it is afterwards
+	Plan         *PlanRead         `json:"plan,omitempty"`         // what a floor plan was read as, to compare with it
+	Added        []*canon.Node     `json:"observations,omitempty"` // as they were understood
+	Values       []Counted         `json:"values,omitempty"`       // what else there is for the same thing as a new value
+	MoreValues   int               `json:"values_not_shown,omitempty"`
+	Names        map[string]string `json:"names,omitempty"` // the ids behind the names that steps of a plan gave with as
+	Panels       *PanelsChange     `json:"panels,omitempty"`
+	Heat         *HeatChange       `json:"heat,omitempty"`
+	Twice        []heat.Twice      `json:"counts_twice,omitempty"` // measures of the heat loss that may be what is built now
+	Difference   Difference        `json:"difference"`
+	Findings     FindingsChanged   `json:"findings"`
+	Before       Summary           `json:"before"`
+	After        Summary           `json:"after"`
+	Remarks      []string          `json:"remarks,omitempty"`
 }
 
 // FindingsChanged says what a change did to the findings.
@@ -550,6 +562,7 @@ func (j *job) changed(ctx context.Context, now *state, files map[string][]byte, 
 // memory; what a comparison needs of it stays. Nothing may look at s.result after.
 func (s *state) letGo() {
 	if s.result != nil {
+		s.heights = heightsOf(s.result.Geometry)
 		s.insulated = heat.Insulated(s.b, s.result.Geometry)
 		s.summary, s.forms, s.result = new(summaryOf(s.b, s.result)), formsOf(s.result.Geometry), nil
 	}
@@ -571,6 +584,7 @@ func (j *job) changedTo(ctx context.Context, now, after *state, c Change) (*Resu
 		return nil, err
 	}
 	c.Difference = difference(now.b, after.b)
+	c.Difference.tellFiles(now.files, after.files)
 	c.Values = beside(c.Added, now, after)
 	if j.Input.Tool != nil && j.Input.Tool.Via != "browser" && !j.Input.Tool.Confirmed {
 		if doubts := withheld(c.Values, after.b.Rows()); len(doubts) > 0 {
@@ -745,7 +759,7 @@ func (j *job) importSheet(ctx context.Context, now *state) (*Result, error) {
 	options := survey.ImportOptions{Evidence: cmp.Or(t.Evidence, survey.Evidence(t.Args)), Date: args.Date, By: cmp.Or(args.By, t.By), Record: record, DryRun: true}
 	if t.Chosen {
 		options.Confirm = map[string]bool{}
-		for _, key := range t.Take {
+		for _, key := range slices.Concat(t.Take, t.Follow) { // a floor can follow only what is taken
 			options.Confirm[key] = true
 		}
 	}
@@ -781,10 +795,46 @@ func (j *job) importSheet(ctx context.Context, now *state) (*Result, error) {
 	if files, err = j.readBack(ctx, store); err != nil {
 		return nil, err
 	}
+	if files, err = j.follow(ctx, now, files, taken.Added, t.Follow); err != nil {
+		return nil, err
+	}
 	if record != nil {
 		files["sheets/latest"] = []byte(record.ID + "\n")
 	}
 	return j.changed(ctx, now, files, c)
+}
+
+// inEarlier says that a mistake is in the version to go back to: the same places are in the present one.
+func inEarlier(err error) error {
+	if fault.CodeOf(err) == "" {
+		return err
+	}
+	return at(err, "in the earlier version")
+}
+
+// restoreUnseen goes back when the present version cannot be read any more, which is when it is needed most. Nobody can say
+// what it changes, and the preview says so.
+func (j *job) restoreUnseen(ctx context.Context, files map[string][]byte) (*Result, error) {
+	if err := j.Limits.weigh(files); err != nil {
+		return nil, inEarlier(err)
+	}
+	after, err := j.open(ctx, files)
+	if err != nil {
+		return nil, inEarlier(err)
+	}
+	c := Change{NeedsConfirm: !j.Input.Tool.Confirmed, Remarks: []string{"The present version cannot be read, so nobody can say what differs. This is what the earlier one holds."},
+		Findings: FindingsChanged{Opened: []check.Finding{}, Closed: []string{}, Counts: count(after.found)}, After: summaryOf(after.b, after.result)}
+	c.Difference = Difference{Added: []AddedObject{}, Changed: []ChangedObject{}, Removed: []Named{}}
+	answer, err := answered(c)
+	if err != nil {
+		return nil, err
+	}
+	result, err := j.result(after.b, after.result)
+	if err != nil {
+		return nil, err
+	}
+	result.Files, result.Answer = after.files, answer.Answer
+	return result, nil
 }
 
 // compare says what has changed between two states, for somebody whose change comes too late.
@@ -801,5 +851,7 @@ func (j *job) compare(ctx context.Context, files map[string][]byte) (*Result, er
 	if err != nil {
 		return nil, err
 	}
-	return answered(difference(before, after))
+	d := difference(before, after)
+	d.tellFiles(files, newer)
+	return answered(d)
 }

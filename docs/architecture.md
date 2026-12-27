@@ -36,7 +36,8 @@ flowchart LR
 | `object` | templates of free objects: library, arithmetic, solids |
 | `furniture`, `property` | put objects into rooms; record, dictate and list properties, CSV |
 | `arrange` | the furniture of one room: places in a frame of the room, what is in the way of what, pictures of it |
-| `internal/picture` | a small renderer without a browser: solids in 3D, lines, areas and text as PNG |
+| `internal/picture` | a small renderer without a browser: solids in 3D, lines, areas and text as PNG; large pictures are drawn in strips |
+| `internal/show` | a picture of a building, a storey or a room, with words about what is in it and what is not; colours as in the viewer |
 | `network`, `check` | valves and ways; findings, progress, next step |
 | `viewer` | the built 3D viewer: `http.Handler` and single HTML file |
 | `survey` | what can be measured, sheets, import, dictation, fixtures |
@@ -133,7 +134,7 @@ go test ./...
 | `mcp-registry` | after `release`, every day, and by hand | puts the latest release into the [MCP Registry](https://registry.modelcontextprotocol.io) unless it is there already; the first time only when started by hand |
 | `benchmark` | by hand | the numbers of the accuracy study |
 
-The tests with the race detector take longest, so `ci` divides them: `race` by packages, `server` by the first letter of a test, each part with a database of its own. What nobody has assigned belongs to the last part. When one part takes much longer than the others, move packages or letters in `ci.yml`; `workflow_test.go` fails when a test of the server would run in no part or in two. A test that has to be through within some seconds runs alone in `race`, before the others (`alone` in `ci.yml`), or it would measure what runs beside it.
+The tests with the race detector take longest, so `ci` divides them: `race` by packages, `server` by the first letter of a test, each part with a database of its own. What nobody has assigned belongs to the last part. When one part takes much longer than the others, move packages or letters in `ci.yml`; `workflow_test.go` fails when a package or a test of the server would run in no part or in two. A test that has to be through within some seconds runs alone in `race`, before the others (`alone` in `ci.yml`), or it would measure what runs beside it.
 
 **Caches** hold downloads and compiled packages, never a result: tests run with `-count=1`. `main` saves what is compiled for the race detector once a day, and pull requests read it. GitHub gives a cache that a pull request has saved only to that pull request, so nothing from outside reaches `main`. Programs, image and chart of a release are built without any cache.
 

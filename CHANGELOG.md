@@ -6,6 +6,10 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ### Features
 
+- AI clients: "show me the house" works in the chat. You get a picture of the house, a storey or a room, from a side, a corner or from above, with or without the plan, in the colours of the 3D view. The words beside it say what is planned, what is only estimated and what is missing in it. It is a view and no basis for dimensions. (#229)
+- AI clients: a heat pump, its pipes, the panels on the roof and the house next door are one change with one preview and one version, no longer one for each. If one step has a mistake, the answer names it and nothing is stored. (#229)
+- AI clients: a new piece of furniture can be entered as planned in one step. What is only planned counts as wanted, not as measured. (#229)
+- AI clients: "go back to yesterday's version" works in the chat. You first see what would change, then the earlier state is stored as a new version. Nothing is lost, and you can go forward again. (#229)
 - Dark oak, larch, beech, timber and plain wood are known as materials. Beams, posts and rafters have the colour of their own wood in the 3D view, no longer one colour for every wood. (#252)
 - The eaves of a roof are cut square to the slope and no longer always plumb. Sections, elevations and the 3D view change for that reason. Nobody has measured the cut, so it is shown as assumed. The page "Roof" has it under "More", for the whole roof or for one eaves: square, plumb or level. AI clients set `eaves_cut` or `eaves` on the roof with `edit_model`. Where the ends of the rafters are recorded, the roof follows them; a wall, another roof or a house next door right at the edge keeps it plumb, and so does a hip with two pitches, whose corners would stay open otherwise. Areas, quantities, solar panels and gutters stay as they are. (#227)
 - `ends` of a rafter or beam takes `level` too, and a pair when both ends differ. A rafter without `ends` follows the eaves and no longer sticks out below. (#227)
@@ -29,6 +33,13 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ### Fixes
 
+- AI clients: a piece of furniture that is only planned stays an estimate when it is moved or gets another size. Before, its place and size were stored as if somebody had measured them. (#229)
+- Heat loss: conductivities can be entered for a part that has insulation recorded beside its U-value, without typing the U-value again. (#229)
+- Returned sheets: a value that is held back and that an assumption holds as well is stored when only "Move the whole floor" is ticked. (#229)
+- The list of versions and every preview also name entries of the to-do list, answers to findings and values for radio that were added, changed or lost. (#229)
+- AI clients: a height that contradicts another one of the same floor, given from another storey or room, is asked about, and the answer names the value that holds the floor. Before, both were averaged without a word. The same goes for a corner that two rooms share, and for a measured height at another corner that would no longer count.
+- A measuring sheet with a step at a door says before storing when an assumption holds the floor at its storey, and how little the model would show. One tick lets the whole floor follow. (#229)
+- Heat loss: a new U-value no longer drops insulation that was entered beside the old one without a word. The form has it filled in and says that it counts in addition. (#229)
 - Buildings that did not open any more with 0.14.2 ("The building could not be loaded", `E_GEOMETRY`, "the boundary crosses itself") open again. It hit houses with solar panels on a roof whose walls end below it. (#265)
 - A part that cannot be computed no longer keeps a building from opening. Only this part is missing or simpler, the 3D view names it, and `check` says what to look at (`not_computed`, `room_incomplete`, `roof_closings_lost`, `eaves_not_cut`, `wall_ends_lost`, `detail_missing`, `shape_simplified`, `whole_incomplete`, `step_lost`, `gone_with`, `not_checked`). `geometry.json` lists it under `broken`. Solar panels keep clear of the whole outline of a thing whose shape cannot be taken apart. (#265)
 - When parts of a building could not be computed, quantities, the heat estimate, drawings, the IFC file and the answers over MCP say so and name them, instead of counting too little without a word. A window in a wall that could not be computed is named as well. (#265)

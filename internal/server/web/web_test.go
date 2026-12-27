@@ -208,11 +208,23 @@ func (b *browser) postForm(path string, values url.Values) answer {
 
 var (
 	linkPattern  = regexp.MustCompile(`/sign-in/link(?:\?token=|#)(\S+)`)
-	codePattern  = regexp.MustCompile(`[A-Z2-9]{4}-[A-Z2-9]{4}`)
+	codePattern  = regexp.MustCompile(`(?:^|\s)([A-Z2-9]{4}-[A-Z2-9]{4})(?:\s|$)`)
 	tracePattern = regexp.MustCompile(`[0-9a-f]{32}`)
 )
 
 func token(m mail.Message) string { return linkPattern.FindStringSubmatch(m.Body)[1] }
+
+// codeOf reads the code that stands alone. The secret in the link before it can look like one in the middle.
+func codeOf(m mail.Message) string { return codePattern.FindStringSubmatch(m.Body)[1] }
+
+func TestTheCodeOfAMailIsNoPieceOfItsLink(t *testing.T) {
+	text := "Click the button.\nhttps://nosquare.example/sign-in/link#q7ABCD-EFGHx_Zk\n\nOr type in this code there: %s\n\nLink and code work once.\n"
+	for _, want := range []string{"JKLM-2345", "WXYZ-6789"} {
+		if got := codeOf(mail.Message{Body: fmt.Sprintf(text, want)}); got != want {
+			t.Errorf("%s, want %s", got, want)
+		}
+	}
+}
 
 // signInMail is the next mail with a sign-in link; a notice about an accepted invitation can be in front of it.
 func (i *instance) signInMail() mail.Message {
@@ -380,7 +392,7 @@ func TestExpiredLink(t *testing.T) {
 	if a := b.post("/sign-in/link", "token", token(m)); a.Status != http.StatusForbidden {
 		t.Errorf("an expired link works: %d", a.Status)
 	}
-	if a := b.post("/sign-in/code", "code", codePattern.FindString(m.Body)); a.Status != http.StatusForbidden {
+	if a := b.post("/sign-in/code", "code", codeOf(m)); a.Status != http.StatusForbidden {
 		t.Errorf("an expired code works: %d", a.Status)
 	}
 }
@@ -391,7 +403,7 @@ func TestCode(t *testing.T) {
 	b := i.browser()
 	b.post("/sign-in", "email", "admin@example.org")
 	m := i.nextMail()
-	code := codePattern.FindString(m.Body)
+	code := codeOf(m)
 	if a := i.browser().post("/sign-in/code", "code", code); a.Status != http.StatusForbidden {
 		t.Errorf("the code works in another browser: %d", a.Status)
 	}
@@ -408,7 +420,7 @@ func TestCode(t *testing.T) {
 	for range 5 {
 		b.post("/sign-in/code", "code", "AAAA-AAAA")
 	}
-	if a := b.post("/sign-in/code", "code", codePattern.FindString(m.Body)); a.Status != http.StatusForbidden {
+	if a := b.post("/sign-in/code", "code", codeOf(m)); a.Status != http.StatusForbidden {
 		t.Errorf("the sixth attempt works: %d", a.Status)
 	}
 	if a := b.post("/sign-in/link", "token", token(m)); a.Status != http.StatusForbidden {
@@ -542,7 +554,7 @@ func TestSignInEndsAllOtherLinksOfTheAddress(t *testing.T) {
 	if a := first.post("/sign-in/link", "token", token(old)); a.Status != http.StatusForbidden {
 		t.Errorf("the older link still works: %d", a.Status)
 	}
-	if a := first.post("/sign-in/code", "code", codePattern.FindString(old.Body)); a.Status != http.StatusForbidden {
+	if a := first.post("/sign-in/code", "code", codeOf(old)); a.Status != http.StatusForbidden {
 		t.Errorf("the older code still works: %d", a.Status)
 	}
 }
@@ -675,7 +687,7 @@ func TestLogHoldsNothingPersonal(t *testing.T) {
 	b.post("/sign-in", "email", "marker-mail@example.org")
 	m := i.nextMail()
 	b.get("/sign-in/link?token=" + token(m))
-	b.post("/sign-in/code", "code", codePattern.FindString(m.Body))
+	b.post("/sign-in/code", "code", codeOf(m))
 	b.get("/account?marker-query=1")
 	b.get("/marker-path")
 	log := i.Log.String()
@@ -683,7 +695,7 @@ func TestLogHoldsNothingPersonal(t *testing.T) {
 		t.Fatal("the log is empty, the test proves nothing")
 	}
 	target, _ := url.Parse("https" + strings.TrimPrefix(i.URL, "http"))
-	secrets := []string{"arker-", token(m), codePattern.FindString(m.Body), "127.0.0.1"}
+	secrets := []string{"arker-", token(m), codeOf(m), "127.0.0.1"}
 	for _, c := range b.Jar.(secureJar).Jar.Cookies(target) {
 		secrets = append(secrets, c.Value)
 	}
