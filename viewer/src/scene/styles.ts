@@ -10,7 +10,7 @@ import { HIDDEN, type Part, type Style } from './batch.ts';
 export type Theme = 'light' | 'dark';
 
 /** Material colours per theme: light and dark. Muted on purpose, so that systems and the selection stand out. */
-const TOKENS: Record<string, [string, string]> = {
+export const TOKENS: Record<string, [string, string]> = {
   facade: ['#efeeec', '#8f8f96'],
   wall: ['#f3f2f0', '#9a9aa2'],
   void: ['#e9d8a6', '#6b5b2e'],
@@ -29,6 +29,8 @@ const TOKENS: Record<string, [string, string]> = {
   planting: ['#a9bd8f', '#5f7350'],
   solar: ['#33415a', '#2b3850'],
   under: ['#f0b429', '#f0b429'],
+  counter_batten: ['#2dd4bf', '#2dd4bf'],
+  batten: ['#fb7a3c', '#fb7a3c'],
   solar_frame: ['#a4abb4', '#7b838e'],
   shaded: ['#8a5a16', '#8a5a16'],
   shadeCross: ['#fff4dc', '#ffe3ae'],
@@ -148,6 +150,9 @@ const OUTLINE = 0.4;
 /** With the ground see-through and the house solid. */
 const CLEAR: Partial<Record<Part['role'], number>> = { ground: 0.22, beyond: 0.08, area: 0.26, barrier: 0.5, object: 0.4, trench: 0.3, footprint: 0.6 };
 
+/** Colour of what lies below selected solar panels. */
+export const UNDER = { rafters: 'under', counter: 'counter_batten', battens: 'batten' } as const;
+
 /** Linear colour of a token or of a material (#rrggbb), null for anything else. */
 export const tokenColor = (token: string, theme: Theme) => (TOKENS[token] ? linear(TOKENS[token][theme === 'dark' ? 1 : 0]) : token.startsWith('#') ? linear(token) : null);
 
@@ -183,6 +188,8 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
   const bare = hide.has('roofs') || (model.geo.roofs.length > 0 && model.geo.roofs.every((r) => hidden.has(r.id)));
   const selected = state.sel;
   const marked = new Set(state.mark);
+  // The panels of one side of a roof: the others step back, the house stays as it is.
+  const side = selected !== null && marked.has(selected) && state.mark.every((id) => model.entities.get(id)?.kind === 'solar');
   const apart = (state.room !== null && !walk) || hidden.size > 0 || bones;
   const cut = state.cutZ !== null || state.cutV !== null;
   const property = ['natural', 'provenance', 'uncertainty'].includes(state.color) ? null : new PropertyColors(model, state.color);
@@ -233,7 +240,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     if (hidden.has(e.id) && !isSelected) return HIDDEN;
     const inShade = part.panel !== undefined && !!shaded?.has(`${e.id} ${part.panel}`);
     if (part.cross && !inShade) return HIDDEN;
-    if (part.below && selected !== e.id) return HIDDEN;
+    if (part.below && (!isSelected || !(part.below === 'rafters' ? state.rafters : state.battens.includes(part.below)))) return HIDDEN;
     if (part.when === 'lid' && !(lids && (role === 'ceiling' || level !== null))) return HIDDEN;
     const beam = level !== null && state.ceiling !== 'off' && !!model.ceilingBeams.get(e.id)?.has(level);
     if (level !== null && !part.outside && !beam && !part.levels.includes(level)) return HIDDEN;
@@ -358,7 +365,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
         seeThrough = true;
       } else if (e.kind === 'opening' && cutaway.has(e.data.wall) && !isSelected) {
         return HIDDEN; // frames in front of the room would read as furniture
-      } else if (state.mode === 'solid' && cutaway.has(fixed?.get(e.id) ?? '') && !isSelected && !member && !marked.size && usual.has(part.state) && !lit.has(e.id) && !state.controls && !model.isPartOf(e, systems)) {
+      } else if (state.mode === 'solid' && cutaway.has(fixed?.get(e.id) ?? '') && !isSelected && !member && (!marked.size || side) && usual.has(part.state) && !lit.has(e.id) && !state.controls && !model.isPartOf(e, systems)) {
         return HIDDEN; // it would float; who asks for it gets it
       } else if (inFront && !isSelected) {
         alpha = Math.min(alpha, 0.04);
@@ -375,10 +382,15 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
       seeThrough = true;
     }
     // The same when a list marks its objects.
-    if (marked.size && !isSelected && !member) {
+    if (marked.size && !side && !isSelected && !member) {
       alpha = Math.min(alpha, 0.08);
       edge = linear(EDGE_CLEAR[t]);
       edgeAlpha = Math.min(edgeAlpha, 0.18);
+      seeThrough = true;
+    }
+    if (side && e.kind === 'solar' && !isSelected) {
+      alpha = Math.min(alpha, 0.22);
+      edgeAlpha = Math.min(edgeAlpha, 0.3);
       seeThrough = true;
     }
     // While a run is traced, other systems step back.
@@ -393,7 +405,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
       alpha = 1;
     }
 
-    if (part.below) return { visible: true, color: linear(TOKENS.under[t]), alpha: 1, edge: linear(TOKENS.under[t]), edgeAlpha: 0, highlight: false, seeThrough: true };
+    if (part.below) return { visible: true, color: linear(TOKENS[UNDER[part.below]][t]), alpha: 1, edge: linear(TOKENS[UNDER[part.below]][t]), edgeAlpha: 0, highlight: false, seeThrough: true };
     const highlight = (isSelected && !(inFront && state.mode === 'solid')) || member || valve;
     if (isSelected && inFront && state.mode === 'solid') { // a wall in front stays one that can be looked through
       color = acc;

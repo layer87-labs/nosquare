@@ -61,7 +61,7 @@ func Percent(lang string, share float64) string {
 	if share > 0 && share < 0.01 {
 		return i18n.T(lang, "less than %d", 1)
 	}
-	return strconv.FormatFloat(math.Round(share*100), 'f', 0, 64)
+	return strconv.FormatFloat(math.Round(plane.Round(share*100, 6)), 'f', 0, 64)
 }
 
 // MissingText says what has to be known before anything can be said about the sun.

@@ -1,0 +1,71 @@
+storey: {id: "s-ground", outline: ["p-out-1", "p-out-13", "p-out-14", "p-out-2", "p-out-3", "p-out-4", "p-out-5", "p-out-6", "p-out-7", "p-out-8", "p-out-9", "p-out-10", "p-out-11", "p-out-12"]}
+points:
+  - {id: "p-main-1", kind: "corner"}
+  - {id: "p-main-2", kind: "corner"}
+  - {id: "p-main-3", kind: "corner"}
+  - {id: "p-main-4", kind: "corner"}
+  - {id: "p-main-5", kind: "corner"}
+  - {id: "p-main-6", kind: "corner"}
+  - {id: "p-wing-1", kind: "corner"}
+  - {id: "p-wing-2", kind: "corner"}
+  - {id: "p-wing-3", kind: "corner"}
+  - {id: "p-wing-4", kind: "corner"}
+  - {id: "p-wing-5", kind: "corner"}
+  - {id: "p-garage-1", kind: "corner"}
+  - {id: "p-garage-2", kind: "corner"}
+  - {id: "p-garage-3", kind: "corner"}
+  - {id: "p-garage-4", kind: "corner"}
+  - {id: "p-out-1", kind: "outline"}
+  - {id: "p-out-2", kind: "outline"}
+  - {id: "p-out-3", kind: "outline"}
+  - {id: "p-out-4", kind: "outline"}
+  - {id: "p-out-5", kind: "outline"}
+  - {id: "p-out-6", kind: "outline"}
+  - {id: "p-out-7", kind: "outline"}
+  - {id: "p-out-8", kind: "outline"}
+  - {id: "p-out-9", kind: "outline"}
+  - {id: "p-out-10", kind: "outline"}
+  - {id: "p-out-11", kind: "outline"}
+  - {id: "p-out-12", kind: "outline"}
+  - {id: "p-out-13", kind: "outline"}
+  - {id: "p-out-14", kind: "outline"}
+rooms:
+  - id: "r-main"
+    name: "Living room"
+    names: {de: "Wohnzimmer"}
+    type: "core:room"
+    lod: 1
+    boundary: ["p-main-1", "p-main-2", "p-main-3", "p-main-4", "p-main-5", "p-main-6"]
+    floor: {surface: "level"}
+    ceiling: {surface: "level"}
+  - id: "r-wing"
+    name: "Workshop"
+    names: {de: "Werkstatt"}
+    type: "core:room"
+    lod: 1
+    boundary: ["p-wing-1", "p-wing-2", "p-wing-3", "p-wing-4", "p-wing-5"]
+    floor: {surface: "level"}
+    ceiling: {surface: "level"}
+  - id: "r-garage"
+    name: "Garage"
+    names: {de: "Garage"}
+    type: "core:room"
+    lod: 1
+    boundary: ["p-garage-1", "p-garage-2", "p-garage-3", "p-garage-4"]
+    floor: {surface: "level"}
+    ceiling: {surface: "level"}
+walls:
+  - {id: "w-main-south", type: "core:wall", faces: [{room: "r-main", edge: ["p-main-1", "p-main-2"]}, {outline: "s-ground", edge: ["p-out-1", "p-out-13"]}], top: "roof"}
+  - {id: "w-gable", type: "core:wall", faces: [{room: "r-main", edge: ["p-main-2", "p-main-3"]}, {outline: "s-ground", edge: ["p-out-13", "p-out-14"]}], top: "roof"}
+  - {id: "w-main-south-2", type: "core:wall", faces: [{room: "r-main", edge: ["p-main-3", "p-main-4"]}, {outline: "s-ground", edge: ["p-out-14", "p-out-2"]}], top: "roof"}
+  - {id: "w-main-north", type: "core:wall", faces: [{room: "r-main", edge: ["p-main-5", "p-main-6"]}, {outline: "s-ground", edge: ["p-out-7", "p-out-8"]}], top: "roof"}
+  - {id: "w-between", type: "core:wall", faces: [{room: "r-main", edge: ["p-main-4", "p-main-5"]}, {room: "r-wing", edge: ["p-wing-4", "p-wing-5"]}], top: "roof"}
+  - {id: "w-garage-main", type: "core:wall", faces: [{room: "r-garage", edge: ["p-garage-2", "p-garage-3"]}, {room: "r-main", edge: ["p-main-6", "p-main-1"]}], top: "roof"}
+  - {id: "w-wing-west", type: "core:wall", faces: [{room: "r-wing", edge: ["p-wing-5", "p-wing-1"]}, {outline: "s-ground", edge: ["p-out-2", "p-out-3"]}], top: "roof"}
+  - {id: "w-wing-south", type: "core:wall", faces: [{room: "r-wing", edge: ["p-wing-1", "p-wing-2"]}, {outline: "s-ground", edge: ["p-out-3", "p-out-4"]}], top: "roof"}
+  - {id: "w-wing-east", type: "core:wall", faces: [{room: "r-wing", edge: ["p-wing-2", "p-wing-3"]}, {outline: "s-ground", edge: ["p-out-4", "p-out-5"]}], top: "roof"}
+  - {id: "w-wing-north", type: "core:wall", faces: [{room: "r-wing", edge: ["p-wing-3", "p-wing-4"]}, {outline: "s-ground", edge: ["p-out-5", "p-out-6"]}], top: "roof"}
+  - {id: "w-garage-north", type: "core:wall", faces: [{room: "r-garage", edge: ["p-garage-3", "p-garage-4"]}, {outline: "s-ground", edge: ["p-out-9", "p-out-10"]}], top: "roof"}
+  - {id: "w-garage-west", type: "core:wall", faces: [{room: "r-garage", edge: ["p-garage-4", "p-garage-1"]}, {outline: "s-ground", edge: ["p-out-10", "p-out-11"]}], top: "roof"}
+  - {id: "w-garage-south", type: "core:wall", faces: [{room: "r-garage", edge: ["p-garage-1", "p-garage-2"]}, {outline: "s-ground", edge: ["p-out-11", "p-out-12"]}], top: "roof"}
+openings: []

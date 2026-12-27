@@ -1,6 +1,8 @@
 package planning_test
 
 import (
+	"encoding/json"
+	"fmt"
 	"math"
 	"slices"
 	"strings"
@@ -185,6 +187,15 @@ func TestRaftersBelowPanelsAreNamedWithTheirSource(t *testing.T) {
 	}
 }
 
+func TestAWideGapIsNoSpacing(t *testing.T) {
+	t.Parallel()
+	b, r := houses.TwoWings(t).Derive()
+	const want = "12 rafters below the panels, 820 mm from middle to middle (measured), once 5400 mm (no rafter recorded between, measured), first one 340 mm from the left edge of the roof (read off a plan)"
+	if x := planning.List(b, r.Geometry, "en").Panels[0]; x.ID != "e-solar-main-south" || x.Rafters.Text != want {
+		t.Errorf("%s: %s", x.ID, x.Rafters.Text)
+	}
+}
+
 func TestRaftersThatAreNotARowSaySo(t *testing.T) {
 	t.Parallel()
 	b, example := derive(t, house(t))
@@ -201,6 +212,91 @@ func TestRaftersThatAreNotARowSaySo(t *testing.T) {
 		list := planning.List(b, g, "en")
 		if x := list.Panels[slices.IndexFunc(list.Panels, func(f planning.Field) bool { return f.ID == id })].Rafters; x == nil || x.Text != want {
 			t.Errorf("%s: %+v\nwant %s", name, x, want)
+		}
+	}
+}
+
+// crowded has 93 rafters on the south side instead of 15.
+func crowded(g *geometry.Geometry) *geometry.Geometry {
+	many := *g
+	many.Elements = slices.Clone(g.Elements)
+	for i, e := range many.Elements {
+		if e.ID != "e-rafters-south" {
+			continue
+		}
+		x := *e
+		x.Solids = nil
+		for n := range 93 { // 95 mm apart
+			solid := geometry.Solid{Role: e.Solids[0].Role, Bottom: slices.Clone(e.Solids[0].Bottom), Top: slices.Clone(e.Solids[0].Top)}
+			for _, ring := range [][]geometry.Point3{solid.Bottom, solid.Top} {
+				for k := range ring {
+					ring[k][0] += 700 + 95*float64(n)
+				}
+			}
+			x.Solids = append(x.Solids, solid)
+		}
+		x.Count = len(x.Solids)
+		many.Elements[i] = &x
+	}
+	return &many
+}
+
+func TestVeryManyRaftersAreSummedUp(t *testing.T) {
+	t.Parallel()
+	files := house(t)
+	const solar = "model/elements/solar.yaml"
+	places := ""
+	for i := range 8 {
+		places += fmt.Sprintf("[%d, 3500], ", 400+1160*i)
+	}
+	text := "elements:\n"
+	for i := range 60 {
+		text += fmt.Sprintf("  - id: \"e-solar-%d\"\n    type: \"core:solar_panels\"\n    state: \"planned\"\n    panels: {roof: \"e-roof\", plane: \"south\", size: [1134, 1762], upright: true, gap: 20, edge: 300, clearance: 200, places: [%s]}\n", i+1, strings.TrimSuffix(places, ", "))
+	}
+	before := files[solar]
+	files[solar] = []byte(text)
+	b, r := derive(t, files)
+	list := planning.List(b, crowded(r.Geometry), "en")
+	text = list.Panels[0].Rafters.Text
+	if len(list.Panels) != 60 || !strings.HasPrefix(text, "93 rafters") || len(list.Panels[0].Rafters.Under) != 93 {
+		t.Fatalf("%d fields, %q", len(list.Panels), text)
+	}
+	if err := list.Shorten(40_000, "en"); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range list.Panels {
+		if x := f.Rafters; !x.Recorded || x.Text != text || x.Under != nil || x.Rows != nil {
+			t.Fatalf("%+v", x)
+		}
+	}
+	data, err := json.Marshal(list.Panels)
+	if err != nil || list.RaftersLeftOut == "" || len(data) > 110_000 || strings.Contains(string(data), `"under"`) {
+		t.Errorf("%d bytes, said: %q, %v", len(data), list.RaftersLeftOut, err)
+	}
+
+	files[solar] = before
+	b, r = derive(t, files)
+	few := planning.List(b, r.Geometry, "en")
+	if err := few.Shorten(40_000, "en"); err != nil || few.RaftersLeftOut != "" || len(few.Panels[0].Rafters.Under) != 14 {
+		t.Errorf("a usual house is shortened: %v", err)
+	}
+}
+
+func TestBattensBelowPanelsAreNamedWithWhatIsMissing(t *testing.T) {
+	t.Parallel()
+	b, r := houses.TwoWings(t).Derive()
+	for id, want := range map[string]struct {
+		missing bool
+		text    string
+	}{
+		"e-solar-main-south": {false, "Battens: 30 mm thick (measured), 50 mm wide (measured), 340 mm from one to the next (measured)."},
+		"e-solar-wing-east":  {true, "Battens: 30 mm thick (assumed), width not entered, spacing not entered."},
+		"e-solar-gable-west": {true, "the layers of this side of the roof are not entered"},
+	} {
+		list := planning.List(b, r.Geometry, "en")
+		x := list.Panels[slices.IndexFunc(list.Panels, func(f planning.Field) bool { return f.ID == id })].Battens
+		if x == nil || x.Missing != want.missing || !strings.Contains(strings.Join(x.Text, " "), want.text) || strings.Contains(strings.Join(x.Text, " "), "entered with the layers") != want.missing {
+			t.Errorf("%s: %+v", id, x)
 		}
 	}
 }

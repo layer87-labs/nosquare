@@ -658,6 +658,14 @@ func (d buildingData) Roof() string {
 	return "/buildings/" + d.Building.ID + "/roof/layers?roof="
 }
 
+// Panels is the address of the drawing of a field of solar panels, but for its id. Drawings are of the present state only.
+func (d buildingData) Panels() string {
+	if !d.Head {
+		return ""
+	}
+	return "/buildings/" + d.Building.ID + "/drawings/pdf?type=" + survey.PanelsOnRoof + "&field="
+}
+
 // viewPage is the viewer alone, over the whole window.
 func (s *Server) viewPage(w http.ResponseWriter, r *http.Request, c *call) error {
 	data, err := s.buildingData(r, c)

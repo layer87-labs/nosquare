@@ -36,6 +36,8 @@ var words = []string{
 	"no field values, flattened or photographed", "no field values, but ink annotations",
 	"Please say whether the distance goes to the near or the far side of it.",
 	"next:",
+	"What is missing is entered with the layers of the roof.", "%s mm thick (%s)", "thickness not entered", "%s mm wide (%s)", "width not entered",
+	"%s mm from one to the next (%s)", "spacing not entered",
 }
 
 func literal(e ast.Expr) (string, bool) {

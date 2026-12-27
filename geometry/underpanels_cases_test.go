@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"slices"
 	"strings"
@@ -33,6 +34,8 @@ type raftersCase struct {
 		*geometry.Rafters
 		Rows    []geometry.RafterRow `json:"rows"`
 		Planned int                  `json:"planned"`
+		Usual   []geometry.Step      `json:"usual"`
+		Wide    []geometry.Step      `json:"wide"`
 	} `json:"want"`
 }
 
@@ -43,6 +46,7 @@ type member struct {
 	x0, y0, x1, y1     float64
 	width, spacing, to float64
 	source, more       string
+	pitch              float64 // of its rise per length in plan, when it is not that of the roof
 }
 
 func withRafters(t *testing.T, members ...member) *houses.House {
@@ -52,8 +56,12 @@ func withRafters(t *testing.T, members ...member) *houses.House {
 	start := strings.Index(text, `  - id: "e-rafters-south"`)
 	end := strings.Index(text, `  - id: "e-rafters-north"`)
 	var points, elements strings.Builder
-	z := func(y float64) float64 { return 3358 + (y+480)*0.8 }
 	for _, m := range members {
+		rise := 0.8
+		if m.pitch > 0 {
+			rise = m.pitch
+		}
+		z := func(y float64) float64 { return 3358 + (y+480)*rise }
 		at := func(n int, x, y float64) {
 			id := fmt.Sprintf("p-%s-%d", m.id, n)
 			fmt.Fprintf(&points, "  - {id: %q, kind: \"structure\"}\n", id)
@@ -82,6 +90,61 @@ func withRafters(t *testing.T, members ...member) *houses.House {
 	}
 	h.DropLines("observations/plan.jsonl", "rafters-south")
 	return h
+}
+
+// withDormer puts a dormer on the south side, with panels, by the heights of its front and its back.
+func withDormer(h *houses.House, front, back float64) *houses.House {
+	points := ""
+	for i, p := range [][3]float64{{3000, 1000, front}, {7000, 1000, front}, {7000, 3400, back}, {3000, 3400, back}} {
+		id := fmt.Sprintf("p-dormer-%d", i+1)
+		points += fmt.Sprintf("  - {id: %q, kind: \"roof\"}\n", id)
+		h.Add(houses.Row{"kind": "coordinate", "at": id, "value": p, "source": "plan", "sigma": 30})
+	}
+	h.Edit("model/elements/roof.yaml", "elements:\n", points+"elements:\n  - id: \"e-dormer\"\n    type: \"core:roof\"\n    planes:\n      - {id: \"front\", points: [\"p-dormer-1\", \"p-dormer-2\", \"p-dormer-3\", \"p-dormer-4\"]}\n")
+	h.Edit("model/elements/solar.yaml", "elements:\n", "elements:\n  - id: \"e-solar-dormer\"\n    type: \"core:solar_panels\"\n    state: \"planned\"\n    panels: {roof: \"e-dormer\", plane: \"front\", size: [1000, 1650], upright: true, gap: 20, edge: 100, clearance: 100, places: [[200, 200], [1300, 200]]}\n")
+	return h
+}
+
+// onTheEdge is a side of a roof in any direction, rounded as a building is, with rafters whose edges lie just where those
+// of the panels do.
+func onTheEdge(name string, degrees float64) raftersCase {
+	turn, rise := degrees*math.Pi/180, math.Tan(35*math.Pi/180)
+	slant := math.Hypot(1, rise)
+	up := geometry.Point2{math.Cos(turn), math.Sin(turn)}
+	at := func(x, y, above float64) geometry.Point3 {
+		p := y / slant
+		return geometry.Point3{x*up[1] + p*up[0], -x*up[0] + p*up[1], 3000 + p*rise + above*slant}.Round()
+	}
+	box := func(x, y, width, height, above, thick float64) geometry.Solid {
+		s := geometry.Solid{Role: "body"}
+		for _, c := range [][2]float64{{x, y}, {x + width, y}, {x + width, y + height}, {x, y + height}} {
+			s.Bottom, s.Top = append(s.Bottom, at(c[0], c[1], above)), append(s.Top, at(c[0], c[1], above+thick))
+		}
+		return s
+	}
+	c := raftersCase{Name: name, Field: "e-solar"}
+	c.Geometry.Roofs = []*geometry.Roof{{ID: "e-roof", Type: "core:roof", Provenance: observation.Survey, Determined: true,
+		Planes: []geometry.RoofPlane{{ID: "s", Pitch: 35, Ring: []geometry.Point3{at(0, 0, 0), at(9000, 0, 0), at(9000, 6000, 0), at(0, 6000, 0)}}}}}
+	f := &geometry.SolarField{ID: "e-solar", OnRoof: geometry.OnRoof{Roof: "e-roof", Plane: "s"}, Provenance: observation.Survey, Determined: true, State: building.Planned}
+	for k := range 4 {
+		f.Panels = append(f.Panels, geometry.Panel{Row: 1, Column: k + 1, Solid: box(1000+1154*float64(k), 500, 1134, 1762, 80, 40)})
+	}
+	c.Geometry.Solar = []*geometry.SolarField{f}
+	e := &geometry.Element{ID: "e-rafters", Type: "core:rafter", Direction: geometry.Point2{math.Round(up[0]*1e4) / 1e4, math.Round(up[1]*1e4) / 1e4},
+		Provenance: observation.Survey, SizeProvenance: observation.Survey, Determined: true, State: building.Existing}
+	for _, x := range []float64{920, 921, 2000, 2010, 3005, 3000, 5596} {
+		e.Solids = append(e.Solids, box(x, 0, 80, 6000, -330, 200))
+	}
+	e.Count = len(e.Solids)
+	c.Geometry.Elements = []*geometry.Element{e}
+	return c
+}
+
+func (c raftersCase) with(found *geometry.Rafters) raftersCase {
+	found.Openings = nil // the viewer does not ask for them
+	c.Want.Rafters, c.Want.Rows, c.Want.Planned = found, found.Rows(), found.Planned()
+	c.Want.Usual, c.Want.Wide = found.Spacing()
+	return c
 }
 
 func TestRaftersOfAllKindsBelowPanels(t *testing.T) {
@@ -202,18 +265,46 @@ func TestRaftersOfAllKindsBelowPanels(t *testing.T) {
 				}
 			}
 		}},
-		{"a dormer over the rafters of the main roof", "e-solar-dormer", func(t *testing.T) *houses.House {
-			h := withRafters(t, member{id: "main", x0: -260, y0: low, x1: -260, y1: high, width: 80, spacing: 750, to: 10980, source: "plan"})
-			points := ""
-			// its front stands half a metre over the slope, its back lies on it
-			for i, p := range [][3]float64{{3000, 1000, 5400}, {7000, 1000, 5400}, {7000, 3400, 6816}, {3000, 3400, 6816}} {
-				id := fmt.Sprintf("p-dormer-%d", i+1)
-				points += fmt.Sprintf("  - {id: %q, kind: \"roof\"}\n", id)
-				h.Add(houses.Row{"kind": "coordinate", "at": id, "value": p, "source": "plan", "sigma": 30})
+		{"rafters entered eight degrees too flat", "", func(t *testing.T) *houses.House {
+			return withRafters(t, member{id: "flat", x0: -260, y0: low, x1: -260, y1: high, width: 80, spacing: 750, to: 10980, source: "plan", pitch: 0.59})
+		}, func(t *testing.T, r *geometry.Rafters) { is(t, "rafters", len(r.Under), 14) }},
+		{"rafters shortened at a valley", "e-solar-main-south", func(t *testing.T) *houses.House { return houses.TwoWings(t) }, func(t *testing.T, r *geometry.Rafters) {
+			is(t, "numbers", numbers(r), []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12})
+			is(t, "at an angle", len(r.Askew), 0)
+			for i, x := range r.Under[10:] { // the valley runs up over 3.5 m
+				near(t, "where a jack rafter begins at the valley", x.From, (float64(120+820*i+500-250)*4500/3500+60)*1.3054, 3)
+				near(t, "where it ends at the ridge", x.To, 5874.3, 1)
 			}
-			h.Edit("model/elements/roof.yaml", "elements:\n", points+"elements:\n  - id: \"e-dormer\"\n    type: \"core:roof\"\n    planes:\n      - {id: \"front\", points: [\"p-dormer-1\", \"p-dormer-2\", \"p-dormer-3\", \"p-dormer-4\"]}\n")
-			h.Edit(solar, "elements:\n", "elements:\n  - id: \"e-solar-dormer\"\n    type: \"core:solar_panels\"\n    state: \"planned\"\n    panels: {roof: \"e-dormer\", plane: \"front\", size: [1000, 1650], upright: true, gap: 20, edge: 100, clearance: 100, places: [[200, 200], [1300, 200]]}\n")
-			return h
+			is(t, "rows", len(r.Rows()), 1)
+			usual, wide := r.Spacing()
+			if len(usual) != 10 || len(wide) != 1 || math.Abs(wide[0].Length-5400) > 1 {
+				t.Errorf("usual %v, wide %v", usual, wide)
+			}
+		}},
+		{"a valley rafter beside the panels", "e-solar-wing-west", func(t *testing.T) *houses.House { return houses.TwoWings(t) }, func(t *testing.T, r *geometry.Rafters) {
+			if r.Recorded || len(r.Askew) > 0 {
+				t.Errorf("a valley rafter that lies below no panel: %+v", r)
+			}
+		}},
+		{"one place without rafters", "", func(t *testing.T) *houses.House {
+			return withRafters(t, member{id: "left", x0: -260, y0: low, x1: -260, y1: high, width: 80, spacing: 750, to: 3500, source: "plan"},
+				member{id: "right", x0: 5740, y0: low, x1: 5740, y1: high, width: 80, spacing: 750, to: 10990, source: "plan"})
+		}, func(t *testing.T, r *geometry.Rafters) {
+			usual, wide := r.Spacing()
+			if len(wide) != 1 || len(usual) < 6 || math.Abs(wide[0].Length-2250) > 1 {
+				t.Errorf("usual %v, wide %v", usual, wide)
+			}
+		}},
+		{"a dormer with nearly the pitch of the main roof", "e-solar-dormer", func(t *testing.T) *houses.House {
+			return withDormer(withRafters(t, member{id: "main", x0: -260, y0: low, x1: -260, y1: high, width: 80, spacing: 750, to: 10980, source: "plan"}), 5300, 7028)
+		}, func(t *testing.T, r *geometry.Rafters) {
+			if r.Recorded || len(r.Under) > 0 {
+				t.Errorf("the rafters of the main roof count for the dormer: %+v", r.Under)
+			}
+		}},
+		{"a dormer over the rafters of the main roof", "e-solar-dormer", func(t *testing.T) *houses.House {
+			// its front stands half a metre over the slope, its back lies on it
+			return withDormer(withRafters(t, member{id: "main", x0: -260, y0: low, x1: -260, y1: high, width: 80, spacing: 750, to: 10980, source: "plan"}), 5400, 6816)
 		}, func(t *testing.T, r *geometry.Rafters) {
 			if r.Recorded || len(r.Under) > 0 {
 				t.Errorf("the rafters of the main roof count for the dormer: %+v", r.Under)
@@ -243,13 +334,28 @@ func TestRaftersOfAllKindsBelowPanels(t *testing.T) {
 				}
 			}
 			for _, y := range r.Geometry.Roofs {
-				if y.ID == c.Geometry.Solar[0].Roof {
+				if y.Type != geometry.RoofWindowType {
 					c.Geometry.Roofs = append(c.Geometry.Roofs, y)
 				}
 			}
-			found.Openings = nil // the viewer does not ask for them
-			c.Want.Rafters, c.Want.Rows, c.Want.Planned = found, found.Rows(), found.Planned()
-			cases = append(cases, c)
+			cases = append(cases, c.with(found))
+		})
+	}
+	for _, degrees := range []int{0, 28, 64, 116, 152, 212, 264, 332} {
+		name := fmt.Sprintf("a roof turned by %d degrees whose rafters only touch the panels", degrees)
+		t.Run(name, func(t *testing.T) {
+			c := onTheEdge(name, float64(degrees))
+			g := geometry.Geometry{}
+			g.Roofs, g.Solar, g.Elements = c.Geometry.Roofs, c.Geometry.Solar, c.Geometry.Elements
+			found := geometry.RaftersUnder(&g, c.Field)
+			// those at the left and at the right edge only touch; 1 mm reaches below; 10 mm apart are two, 5 mm one
+			is(t, "numbers", numbers(found), []int{1, 2, 3, 4, 4})
+			var at []float64
+			for _, x := range found.Under {
+				at = append(at, math.Round(x.At))
+			}
+			is(t, "places", at, []float64{961, 2040, 2050, 3040, 3045})
+			cases = append(cases, c.with(found))
 		})
 	}
 	if t.Failed() {

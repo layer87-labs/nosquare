@@ -78,6 +78,7 @@ func (j *job) roof(ctx context.Context, now *state) (*Result, error) {
 	if a.Sun, err = planning.Sun(ctx, now.b, g, j.Input.Tool.Language); err != nil {
 		return nil, err
 	}
+	a.Overview.Shade(g, a.Sun)
 	for _, f := range a.Sun.Fields {
 		if p := a.Pictures[f.ID]; p != nil {
 			p.Shade(f)
@@ -94,6 +95,9 @@ func (j *job) roof(ctx context.Context, now *state) (*Result, error) {
 	a.North = g.Building.North
 	return answeredWithin(a, visibleJSON, planBytes)
 }
+
+// mostRafters are the bytes for single rafters in an answer.
+const mostRafters = answerBytes / 3
 
 // PlannedAnswer is what ToolPlanned answers.
 type PlannedAnswer struct {
@@ -238,6 +242,10 @@ func (j *job) planned(ctx context.Context, now *state) (*Result, error) {
 		if a.Sun, err = planning.Sun(ctx, now.b, now.result.Geometry, lang); err != nil {
 			return nil, err
 		}
+		a.Overview.Shade(now.result.Geometry, a.Sun)
+	}
+	if err := a.Shorten(mostRafters, lang); err != nil {
+		return nil, err
 	}
 	return answered(a)
 }
@@ -709,4 +717,31 @@ func (t Thing) Middle() (at [2]float64, known bool) {
 		at[0], at[1] = at[0]+p[0]/float64(len(t.At)), at[1]+p[1]/float64(len(t.At))
 	}
 	return at, len(t.At) > 0
+}
+
+// sideOf is what the side of the roof is called on which a field of panels lies, with a number where there are more fields.
+func sideOf(b *building.Building, g *geometry.Geometry, field, lang string) string {
+	i := slices.IndexFunc(g.Solar, func(f *geometry.SolarField) bool { return f.ID == field })
+	if i < 0 {
+		return ""
+	}
+	on, name := g.Solar[i].OnRoof, field
+	for _, s := range planning.Slopes(b, g, lang) {
+		if s.Roof == on.Roof && s.Plane == on.Plane {
+			name = s.Name
+		}
+	}
+	number, all := 0, 0
+	for k, f := range g.Solar {
+		if f.OnRoof == on {
+			all++
+			if k <= i {
+				number++
+			}
+		}
+	}
+	if all > 1 {
+		name += " " + strconv.Itoa(number)
+	}
+	return name
 }

@@ -82,11 +82,14 @@ type DrawArgs struct {
 	Furniture bool   `json:"furniture,omitempty" jsonschema:"show furniture and other free objects"`
 	Plot      bool   `json:"plot,omitempty" jsonschema:"floor plans, sections and elevations show the plot around the house too"`
 	Planned   bool   `json:"planned,omitempty" jsonschema:"also draw planned lines and devices"`
+	Battens   bool   `json:"battens,omitempty" jsonschema:"for the type panels: also draw the counter battens and battens recorded among the layers of the roof"`
+	Field     string `json:"field,omitempty" jsonschema:"for the type panels: only this field, by its id in read_plan"`
 }
 
 // DrawingAnswer comes with a drawing.
 type DrawingAnswer struct {
 	Room string `json:"room,omitempty"` // the name of the room whose walls it shows
+	Side string `json:"side,omitempty"` // the side of the roof of the one field of solar panels it shows
 }
 
 // Known fills in the default, and drops a storey where it has no meaning.
@@ -651,6 +654,11 @@ func (j *job) drawing(ctx context.Context, now *state) (*Result, error) {
 		answer.Room = j.names(now)(room.ID, said(room.Name))
 	} else if args.Type == PanelsOnRoof {
 		args.Planned = true
+		if args.Field != "" {
+			if answer.Side = sideOf(now.b, now.result.Geometry, args.Field, j.Input.Tool.Language); answer.Side == "" {
+				return nil, fault.New(fault.Ref, cut(args.Field), "no such field of solar panels")
+			}
+		}
 	} else if !slices.Contains(Drawings, args.Type) {
 		return nil, fault.New(fault.Usage, "type", "no such type of drawing; known: %s", strings.Join(append(slices.Clone(Drawings), PanelsOnRoof, WallsOfRoom), ", "))
 	}
@@ -661,7 +669,7 @@ func (j *job) drawing(ctx context.Context, now *state) (*Result, error) {
 	if args.Type == WallsOfRoom && !m.Unrolls(args.Room) {
 		return nil, fault.New(fault.Empty, args.Room, "nobody has measured this room yet, so its walls cannot be drawn")
 	}
-	request := draw.Request{Types: []string{args.Type}, Storey: args.Storey, Room: args.Room, Furniture: args.Furniture, Planned: args.Planned}
+	request := draw.Request{Types: []string{args.Type}, Storey: args.Storey, Room: args.Room, Furniture: args.Furniture, Planned: args.Planned, Battens: args.Battens, Field: args.Field}
 	if args.Plot {
 		request.Show = draw.Plot
 	}

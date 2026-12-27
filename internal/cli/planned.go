@@ -30,6 +30,7 @@ func plannedListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string)
 			if list.Sun, err = planning.Sun(ctx, d.b, d.r.Geometry, a.lang); err != nil {
 				return result{}, err
 			}
+			list.Overview.Shade(d.r.Geometry, list.Sun)
 		}
 		var lines []string
 		for _, r := range list.Lines {
@@ -53,7 +54,7 @@ func plannedListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string)
 		for _, f := range list.Panels {
 			text := fmt.Sprintf("%s  %s: ", f.ID, f.Where) + a.t("%d panels", f.Count)
 			if f.Kilowatts != nil {
-				text += fmt.Sprintf(", %g kWp", *f.Kilowatts)
+				text += ", " + planning.Number(a.lang, *f.Kilowatts, 1) + " kWp"
 			}
 			if f.Known {
 				text += " (" + a.t(planning.BasisText(f.Basis)) + ")"
@@ -86,6 +87,7 @@ func plannedListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string)
 				lines = append(lines, f.ID+"  "+a.t("panels on this side of the roof were moved, so all of them keep their places"))
 			}
 		}
+		lines = append(lines, a.panelSides(list.Overview)...)
 		for _, name := range list.Unplaced {
 			lines = append(lines, a.t(planning.UnplacedText, name))
 		}
@@ -293,4 +295,33 @@ func plannedApplyCommand(a *app, _ *flag.FlagSet) func(context.Context, []string
 			return result{data: applied{done, losses}, lines: lines, next: "nosquare planned list"}, nil
 		})(ctx, args)
 	}
+}
+
+// panelSides are the panels of the whole building by the sides of its roofs, where there is more than one.
+func (a *app) panelSides(o *planning.Overview) []string {
+	if o == nil || len(o.Sides) < 2 {
+		return nil
+	}
+	sum := func(panels int, power string, yearly *float64, without int) string {
+		text := a.t("%d panels", panels) + ", " + power
+		if yearly != nil {
+			text += ", " + a.t("about %s kWh a year", planning.Number(a.lang, *yearly, 0))
+			if without > 0 {
+				text += " (" + a.t("for %d of %d panels: the others have no yield entered", panels-without, panels) + ")"
+			}
+		}
+		return text
+	}
+	lines := []string{"", a.t("All solar panels:") + " " + sum(o.Panels, o.PowerText(a.lang), o.Yearly, o.WithoutYearly)}
+	for _, s := range o.Sides {
+		text := "  " + s.Name + ": " + sum(s.Panels, s.PowerText(a.lang), s.Yearly, s.WithoutYearly)
+		if s.Share != nil {
+			text += ", " + planning.Percent(a.lang, *s.Share) + " %"
+		}
+		if s.Lost != nil {
+			text += ", " + a.t("shade takes %s %% of the direct sun", planning.Percent(a.lang, *s.Lost))
+		}
+		lines = append(lines, text)
+	}
+	return lines
 }
