@@ -60,11 +60,11 @@ func TestACourseThroughTools(t *testing.T) {
 func TestRefusedCourses(t *testing.T) {
 	p, files := pool(usual()), hillside(t)
 	for want, args := range map[string]string{
-		"course is missing":        `{"op":"course"}`,
-		"operation 1: along 2":     `{"op":"course","course":{"width":"4m","along":[{"at":"7200,-7000"},{"at":"nowhere"}]}}`,
-		"operation 1: width":       `{"op":"course","course":{"width":"wide","along":[]}}`,
-		"outline comes from the":   `{"op":"course","course":{"width":"4m","along":[]},"values":{"outline":[]}}`,
-		"give the fall once":       `{"op":"course","course":{"width":"4m","fall_percent":2,"along":[]},"values":{"grade":{}}}`,
+		"course is missing":                   `{"op":"course"}`,
+		"operation 1: along 2":                `{"op":"course","course":{"width":"4m","along":[{"at":"7200,-7000"},{"at":"nowhere"}]}}`,
+		"operation 1: width":                  `{"op":"course","course":{"width":"wide","along":[]}}`,
+		"outline comes from the":              `{"op":"course","course":{"width":"4m","along":[]},"values":{"outline":[]}}`,
+		"give the fall once":                  `{"op":"course","course":{"width":"4m","fall_percent":2,"along":[]},"values":{"grade":{}}}`,
 		"has no room here: a place beside it": `{"op":"course","course":{"width":"4m","radius":"9m","along":[{"at":"7200,-7000"},{"at":"7200,-2000"},{"at":"2000,-2000"}]}}`,
 	} {
 		tool := edits(args)
