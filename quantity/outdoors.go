@@ -1,6 +1,7 @@
 package quantity
 
 import (
+	"context"
 	"maps"
 	"math"
 	"slices"
@@ -91,7 +92,7 @@ func (c *counter) outdoors() {
 				continue
 			}
 		}
-		line(x.Type, "m2", *x.Area.Value, x.State, x.Provenance, x.Props, x.ID, c.details(x.Props, "site.surface")...)
+		line(x.Type, "m2", *c.g.Geometry.AreaToday(context.Background(), x), x.State, x.Provenance, x.Props, x.ID, c.details(x.Props, "site.surface")...)
 	}
 	for _, x := range site.Barriers {
 		var details []string

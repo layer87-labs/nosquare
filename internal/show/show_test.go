@@ -701,3 +701,34 @@ func TestWhatCouldNotBeComputedIsNotCalledUnmeasured(t *testing.T) {
 		t.Errorf("%s: %+v", id, s.seen.NotDrawn)
 	}
 }
+
+func TestASurfacePlannedOverAnotherOne(t *testing.T) {
+	const old = `  - {id: "e-drive", type: "site:driveway", outline: [p-e1, p-e2, p-e3, p-e4], name: "Driveway"}`
+	h := houses.Slope(t)
+	h.Edit("model/plot.yaml", old, old+"\n"+`  - {id: "e-new", type: "site:driveway", state: "planned", outline: [p-e1, p-e2, p-e3, p-e4]}`)
+	_, r := h.Derive()
+	lost := func(seen *Seen) string {
+		for _, x := range seen.NotDrawn {
+			if x.ID == "e-drive" {
+				return x.Why
+			}
+		}
+		return ""
+	}
+	_, seen := draw(t, r.Geometry, What{})
+	if why := lost(seen); !strings.Contains(why, "on top") {
+		t.Errorf("the old one is covered, not unmeasured: %q", why)
+	}
+	if _, seen = draw(t, r.Geometry, What{Without: true}); lost(seen) != "" {
+		t.Error("without the plan the old one is there")
+	}
+	reach := func(what What) float64 {
+		s := newScene(r.Geometry, what, "en")
+		s.corners = [2]plane.P3{{0, 0, 0}, {5200, 10800, 3000}}
+		s.site()
+		return s.corners[0][1]
+	}
+	if with, without := reach(What{From: above}), reach(What{From: above, Without: true}); with > -6900 || without != 0 {
+		t.Errorf("the picture reaches to %v with the plan and to %v without it", with, without)
+	}
+}

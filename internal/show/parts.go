@@ -1,6 +1,7 @@
 package show
 
 import (
+	"context"
 	"math"
 	"slices"
 	"strings"
@@ -527,9 +528,13 @@ func (s *scene) site() {
 	if !site.Terrain.Determined && len(site.Terrain.Facets) > 0 {
 		s.remark("The ground is drawn level, because nobody has measured its heights.")
 	}
-	lay := func(x *geometry.SiteItem, facets [][]geometry.Point3, up float64) {
+	lay := func(x *geometry.SiteItem, facets [][]geometry.Point3, up float64, covered bool) {
 		if len(facets) == 0 {
-			s.missing(x.ID, x.Named, x.State, "a place it needs has not been measured")
+			why := "a place it needs has not been measured"
+			if covered {
+				why = "something else lies on top of all of it, the house or what is planned there"
+			}
+			s.missing(x.ID, x.Named, x.State, why)
 			return
 		}
 		if !s.thing(others, x.ID, x.Named, x.State, x.Determined, x.Provenance) {
@@ -540,10 +545,22 @@ func (s *scene) site() {
 		s.into(p, "", false, flat(facets, up)...)
 	}
 	for _, x := range site.Banks {
-		lay(&x.SiteItem, x.Facets, 0)
+		lay(&x.SiteItem, x.Facets, 0, false)
 	}
+	kit := plane.NewKit(context.Background())
 	for _, x := range site.Areas {
-		lay(&x.SiteItem, x.Facets, onGround)
+		facets := x.Facets
+		if s.what.Without {
+			facets = s.g.FacetsToday(kit, x)
+		}
+		lay(&x.SiteItem, facets, onGround, len(x.Ring) > 2)
+		if x.State == building.Planned && s.what.From == above && s.wanted(x.State) { // the plan of the plot is what somebody wants to see
+			for _, p := range x.Ring {
+				if near(p) {
+					s.frame(plane.P3(p))
+				}
+			}
+		}
 		if s.wanted(x.State) {
 			s.put(token(x.Type), x.State.Or(), x.Determined, false, x.State == building.Planned && len(x.Ring) > 0 && near(x.Ring[0]), bodies(x.Solids, everything)...)
 		}

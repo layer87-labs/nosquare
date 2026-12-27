@@ -421,7 +421,7 @@ func plotListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string) (r
 			elements := []element{}
 			if g.Site != nil {
 				for _, x := range g.Site.Areas {
-					elements = append(elements, element{ID: x.ID, Type: x.Type, Name: nameIn(x.Named, a.lang, x.Type), Area: number(x.Area.Value)})
+					elements = append(elements, element{ID: x.ID, Type: x.Type, Name: nameIn(x.Named, a.lang, x.Type), Area: number(g.AreaToday(ctx, x))})
 				}
 				for _, x := range g.Site.Barriers {
 					elements = append(elements, element{ID: x.ID, Type: x.Type, Name: nameIn(x.Named, a.lang, x.Type), Along: x.Length})

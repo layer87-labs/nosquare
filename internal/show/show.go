@@ -477,6 +477,15 @@ func (s *scene) missing(id string, n building.Named, state building.State, why s
 	}
 }
 
+// frame makes the picture wide enough for some places.
+func (s *scene) frame(places ...plane.P3) {
+	for _, q := range places {
+		for k := range q {
+			s.corners[0][k], s.corners[1][k] = min(s.corners[0][k], q[k]), max(s.corners[1][k], q[k])
+		}
+	}
+}
+
 // into is the part for a look; what counts for the size of the picture is framed.
 func (s *scene) into(p picture.Part, name string, frame bool, faces ...[]plane.P3) {
 	if s.faces += len(faces); len(faces) == 0 || s.full() { // then the picture is refused
@@ -489,11 +498,7 @@ func (s *scene) into(p picture.Part, name string, frame bool, faces ...[]plane.P
 	}
 	if frame {
 		for _, f := range faces {
-			for _, q := range f {
-				for k := range q {
-					s.corners[0][k], s.corners[1][k] = min(s.corners[0][k], q[k]), max(s.corners[1][k], q[k])
-				}
-			}
+			s.frame(f...)
 		}
 	}
 	s.drawn[s.current] = true

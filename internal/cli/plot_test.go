@@ -272,3 +272,19 @@ func TestSheetForOutdoors(t *testing.T) {
 		t.Errorf("a mistake: %+v", off.Held)
 	}
 }
+
+func TestAPlannedDrivewayLeavesTheOldOneItsArea(t *testing.T) {
+	t.Parallel()
+	root := house(t, "terraced-house")
+	for name, at := range map[string]string{"E1": "1", "E2": "4"} {
+		plotCall(t, 0, "plot", "point", name, root, "--line", "D,C", "--along", at+"m", "--out", "1m")
+		plotCall(t, 0, "plot", "point", name+"b", root, "--line", "D,C", "--along", at+"m", "--out", "6m")
+	}
+	old := plotCall(t, 0, "plot", "add", "driveway", root, "--points", "E1,E2,E2b,E1b").ID
+	plotCall(t, 0, "plot", "add", "path", root, "--points", "E1,E2,E2b,E1b", "--planned")
+	for _, e := range plotCall(t, 0, "plot", "list", root).Elements {
+		if e.ID == old && math.Abs(e.Area-15) > 0.05 {
+			t.Errorf("%v m² are left of the old one", e.Area)
+		}
+	}
+}
