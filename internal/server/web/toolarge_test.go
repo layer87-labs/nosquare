@@ -50,6 +50,10 @@ func TestPagesOfABuildingThatIsTooLargeNameTheWayBack(t *testing.T) {
 	if made.Status != http.StatusCreated {
 		t.Fatalf("%d %s", made.Status, made.Body)
 	}
+	// a wrong question about a building that opens is no reason to go back
+	if a := ada.get("/buildings/" + house + "/floors?room=r-nowhere"); a.Status != http.StatusUnprocessableEntity || strings.Contains(a.Body, own) || strings.Contains(a.Body, link) {
+		t.Errorf("a room that is not there: %d %s", a.Status, words(a.Body))
+	}
 	for _, path := range []string{todo, "/buildings/" + house + "/sheets", "/buildings/" + house + "/ground", "/buildings/" + house + "/quantities"} {
 		if a := page(ada, path); a.Status != http.StatusUnprocessableEntity || !strings.Contains(a.Body, own) || !strings.Contains(a.Body, link) {
 			t.Errorf("%s: %d %s", path, a.Status, a.Body)

@@ -1,6 +1,7 @@
 import type { Geometry, P2, P3, Sunshine } from './contract.ts';
 import { parseGeometry } from './contract.ts';
 import { dict, type Lang } from './i18n.ts';
+import { Refusal, type Refused } from './refusal.ts';
 import { busy, type Live } from './live.ts';
 import { inGarden, isOutside, Model, type Trace } from './model.ts';
 import { PropertyColors, propertyKeys, propertyName, propertyText, REST } from './properties.ts';
@@ -74,7 +75,7 @@ const styled = (root: ShadowRoot): ShadowRoot => {
  * shows until it is there, and stays when there is none).
  * Slot `building`: an own control for choosing the building.
  * Events (bubbling, composed): nosquare-ready, nosquare-select {id, kind}, nosquare-view {view}, nosquare-toggle {id, on},
- * nosquare-place {x, y, sigma}, nosquare-settings {lang, theme, units}, nosquare-error {message}.
+ * nosquare-place {x, y, sigma}, nosquare-settings {lang, theme, units}, nosquare-error {message, problems, trace}.
  */
 export class NosquareViewer extends HTMLElement {
   static observedAttributes = ['src', 'lang', 'theme', 'units', 'embed', 'view', 'full-href', 'place', 'still', 'sun'];
@@ -255,14 +256,15 @@ export class NosquareViewer extends HTMLElement {
     this.message(dict[this.language].loading);
     try {
       const response = await fetch(src);
-      if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+      if (!response.ok) throw await Refusal.of(response);
       const data = parseGeometry(await response.json());
       if (run === this.load) this.show(data);
     } catch (error) {
       if (run !== this.load) return;
       const detail = error instanceof Error ? error.message : String(error);
-      this.message(dict[this.language].loadError, detail);
-      this.emit('nosquare-error', { message: detail });
+      const { problems = [], trace, broken } = error instanceof Refusal ? error : {};
+      this.message(dict[this.language].loadError, detail, broken ? this.wayOut(problems, trace) : []);
+      this.emit('nosquare-error', { message: detail, problems, trace: trace ?? null });
     }
   }
   private show(geo: Geometry) {
@@ -296,10 +298,20 @@ export class NosquareViewer extends HTMLElement {
     engine.shaded = new Set(fields.flatMap((f) => f.shaded.map((p) => `${f.id} ${p.row},${p.column}`)));
     engine.restyle();
   }
-  private message(text: string, detail = '') {
+  /** What stopped the computing and what somebody can do about it. */
+  private wayOut(problems: Refused[], trace?: string): Node[] {
+    const t = dict[this.language].unreadable;
+    const places = [...new Set(problems.map((p) => p.place).filter(Boolean))].slice(0, 3);
+    return [
+      ...problems.slice(0, 3).map((p) => h('p', {}, h('code', {}, p.place ? `${p.place}: ${p.message}` : p.message))),
+      h('p', {}, t.safe),
+      h('ul', {}, places.length ? h('li', {}, t.look(places.join(', '))) : null, h('li', {}, t.back), h('li', {}, t.files), trace ? h('li', {}, `${t.report} `, h('code', {}, trace)) : null),
+    ];
+  }
+  private message(text: string, detail = '', more: Node[] = []) {
     this.teardown();
     if (this.hasAttribute('still')) return this.root.replaceChildren(h('slot'));
-    this.root.replaceChildren(h('div', { class: `root ${this.themeName}`, role: 'status' }, h('div', { class: 'message' }, h('p', {}, text), detail ? h('p', { class: 'muted' }, detail) : null)));
+    this.root.replaceChildren(h('div', { class: `root ${this.themeName}`, role: 'status' }, h('div', { class: 'message' }, h('p', {}, text), detail ? h('p', { class: 'muted' }, detail) : null, more.length ? h('div', { class: 'way' }, ...more) : null, more.length ? h('slot', { name: 'building' }) : null)));
   }
   private teardown() {
     this.engine?.dispose();
@@ -1085,9 +1097,14 @@ export class NosquareViewer extends HTMLElement {
     const hint = this.tool === 'measure' ? t.measureHint : this.tool === 'demo' ? t.demoHint : state.view === 'walk' ? this.walkHint() : '';
     const crossed = !hint && this.engine?.shaded.size && state.states.includes('planned') && state.cover && !state.sel && !state.storey && !state.room && state.scope !== 'plot';
     if (crossed) ui.hint.replaceChildren(h('span', {}, typeof this.sunshine === 'object' && this.sunshine?.north_assumed ? t.solar.crossedRough : t.solar.crossed));
-    const left = !hint && !crossed && this.engine?.level === null && state.scope !== 'plot' ? model.leftOut : [];
-    if (left.length) ui.hint.replaceChildren(h('span', {}, t.leftOut(left.map((id) => model.storeyName(id, this.language)).join(', '))));
-    ui.hint.hidden = !hint && !crossed && !left.length;
+    const left = !hint && this.engine?.level === null && state.scope !== 'plot' ? model.leftOut : [];
+    const broken = hint ? [] : model.broken(this.language);
+    if (broken.length || (left.length && !crossed)) {
+      const more = broken.length > 4 ? t.andMore(broken.length - 3) : '';
+      const names = broken.slice(0, more ? 3 : 4).join(', ');
+      ui.hint.replaceChildren(h('span', {}, [broken.length ? t.broken(names + more) : '', left.length ? t.leftOut(left.map((id) => model.storeyName(id, this.language)).join(', ')) : ''].filter(Boolean).join(' ')));
+    }
+    ui.hint.hidden = !hint && !crossed && !left.length && !broken.length;
     if (hint) ui.hint.replaceChildren(h('span', {}, hint), this.tool === 'demo' ? h('button', { class: 'btn', onclick: () => this.toggleAllLamps() }, icon('lamp'), t.demoAll) : '');
     if (detail) this.renderDetail();
     this.renderLive();

@@ -11,6 +11,13 @@ import (
 
 const steep = 80.0 // degrees; from here on a plumb cut would run along the member
 
+// isPost reports whether a member is a post, upright or leaning a little. Its section lies in the plan. The few
+// millimetres by which its foot and its head were measured apart do not say which way it is turned.
+func isPost(kind string, a, c Point3) bool {
+	run := plane.Dist(a.Plan(), c.Plan())
+	return run < 1 || (kind == "core:post" || kind == "core:column") && math.Atan2(math.Abs(c[2]-a[2]), run)*180/math.Pi >= steep
+}
+
 // Extent is the length of a member and the width and height of its cross-section, however its size is given: that of
 // an upright one placed as a box is width, depth and height, that of every other member begins with the length.
 func (e *Element) Extent() (length, width, height float64) {
@@ -75,7 +82,11 @@ func (w *work) member(e *building.Element, openings map[string]*Opening) *Elemen
 			for i := range offset {
 				a[i], c[i] = a[i]+offset[i], c[i]+offset[i]
 			}
-			result.Solids = append(result.Solids, w.straightMember(a, c, parts, height, down, w.cuts(e, a, c, height, down))...)
+			if isPost(e.Type, a, c) {
+				result.Solids = append(result.Solids, w.post(a, c, parts, height)...)
+			} else {
+				result.Solids = append(result.Solids, w.straightMember(a, c, parts, height, down, w.cuts(e, a, c, height, down))...)
+			}
 			if w.Err() != nil {
 				return nil
 			}
@@ -98,12 +109,16 @@ func (w *work) member(e *building.Element, openings map[string]*Opening) *Elemen
 	}
 	result.Size = [3]float64{r1(length), r1(width), r1(height)}
 	result.Direction = Point2{1, 0}
-	if pitch < 89.9 {
+	stands := isPost(e.Type, line[0], line[1])
+	if pitch < 89.9 && !stands {
 		result.Direction = vector4(plane.Unit(line[0].Plan(), line[1].Plan()))
 	}
 	result.Position = line[0].Round()
 	if !bent {
-		base := underside3(line[0], line[1], down)
+		base := Point3{}
+		if !stands {
+			base = underside3(line[0], line[1], down)
+		}
 		for _, p := range []*Point3{&first, &last} {
 			for i := range p {
 				p[i] += base[i]
@@ -348,6 +363,34 @@ func underside3(a, c Point3, down float64) Point3 {
 	return Point2{}.Add(down*(c[2]-a[2])/length, plane.Unit(a.Plan(), c.Plan())).At(-down * run / length)
 }
 
+// post has its section in the plan at both ends, centred on the line.
+func (w *work) post(a, c Point3, parts []trapezoid, height float64) []Solid {
+	if a[2] > c[2] {
+		a, c = c, a
+	}
+	lean := c.Plan().Sub(a.Plan())
+	if plane.Dist(a.Plan(), c.Plan()) < 1 {
+		lean = Point2{}
+	}
+	var solids []Solid
+	for _, t := range parts {
+		low, high := t.from-height/2, t.to-height/2
+		ring := plane.Ring{
+			{a[0] + t.left, a[1] + low}, {a[0] + t.right, a[1] + low},
+			{a[0] + t.rightTop, a[1] + high}, {a[0] + t.leftTop, a[1] + high},
+		}
+		if ring = ring.Clean(); len(ring) < 3 {
+			continue
+		}
+		top := make([]Point3, len(ring))
+		for i, p := range ring {
+			top[i] = p.Add(1, lean).At(c[2])
+		}
+		solids = append(solids, w.prism("body", lift(ring, a[2]), top))
+	}
+	return solids
+}
+
 // endCut is how an end of an inclined member is cut: by a word, or by how far the cut moves up along the member for each
 // millimetre of its height. Nothing is square. back is how much shorter it is drawn at this end.
 type endCut struct {
@@ -377,21 +420,11 @@ func (w *work) straightMember(a, c Point3, parts []trapezoid, height, down float
 		a, c = c, a
 		cuts[0], cuts[1] = cuts[1], cuts[0]
 	}
-	var solids []Solid
 	run, length := plane.Dist(a.Plan(), c.Plan()), plane.Dist3(a, c)
-	if run < 1 { // a post: the section lies in the plan, centred on the line
-		for _, t := range parts {
-			low, high := t.from-height/2, t.to-height/2
-			ring := plane.Ring{
-				{a[0] + t.left, a[1] + low}, {a[0] + t.right, a[1] + low},
-				{a[0] + t.rightTop, a[1] + high}, {a[0] + t.leftTop, a[1] + high},
-			}
-			if ring = ring.Clean(); len(ring) >= 3 {
-				solids = append(solids, w.flatPrism("body", ring, a[2], c[2]))
-			}
-		}
-		return solids
+	if run < 1 {
+		return w.post(a, c, parts, height)
 	}
+	var solids []Solid
 	u := plane.Unit(a.Plan(), c.Plan())
 	v := plane.Left(u)
 	sin, cos := (c[2]-a[2])/length, run/length
@@ -471,38 +504,40 @@ func (w *work) slabOpenings() {
 			continue
 		}
 		w.At(e.ID)
-		shape := plane.Shape{}
-		if len(e.Outline) > 0 {
-			if w.known(e.Outline...) {
-				shape = plane.Polygon(w.at(e.Outline))
+		w.part(NotComputed, e.ID, func() {
+			shape := plane.Shape{}
+			if len(e.Outline) > 0 {
+				if w.known(e.Outline...) {
+					shape = plane.Polygon(w.at(e.Outline))
+				}
+			} else if footprint, ok := stairs[e.Around]; ok {
+				shape = plane.Polygon(footprint)
+			} else if owner := w.b.Element(e.Around); owner.Placement != nil && len(w.positions[owner.ID]) > 0 {
+				if at := w.place(owner.ID, owner.Placement); at != nil {
+					size := w.b.Registry.Size(owner.Type)
+					width, depth := w.dims.number(owner.ID, "width", size[0]), w.dims.number(owner.ID, "depth", size[1])
+					shape = plane.Polygon(at.box(width, depth))
+				}
 			}
-		} else if footprint, ok := stairs[e.Around]; ok {
-			shape = plane.Polygon(footprint)
-		} else if owner := w.b.Element(e.Around); owner.Placement != nil && len(w.positions[owner.ID]) > 0 {
-			if at := w.place(owner.ID, owner.Placement); at != nil {
-				size := w.b.Registry.Size(owner.Type)
-				width, depth := w.dims.number(owner.ID, "width", size[0]), w.dims.number(owner.ID, "depth", size[1])
-				shape = plane.Polygon(at.box(width, depth))
+			if clearance := w.dims.number(e.ID, "clearance", 0); clearance != 0 {
+				shape = w.Offset(shape, clearance)
 			}
-		}
-		if clearance := w.dims.number(e.ID, "clearance", 0); clearance != 0 {
-			shape = w.Offset(shape, clearance)
-		}
-		outline := shape.Outline()
-		if len(outline) < 3 {
-			w.skip(e.ID, "undetermined", e.ID)
-			continue
-		}
-		result := &SlabOpening{
-			ID: e.ID, Named: e.Named, Type: e.Type, Storeys: e.Slabs, Around: e.Around, Outline: outline, Props: e.Props,
-			State: e.State.Or(), Determined: w.determined(e.Outline...), Provenance: observation.Plan,
-		}
-		if len(e.Outline) > 0 {
-			result.Provenance = w.weakest(e.Outline...)
-		}
-		w.out.SlabOpenings = append(w.out.SlabOpenings, result)
-		for _, s := range e.Slabs {
-			w.slabCuts[s] = append(w.slabCuts[s], plane.Polygon(outline))
-		}
+			outline := shape.Outline()
+			if len(outline) < 3 {
+				w.skip(e.ID, "undetermined", e.ID)
+				return
+			}
+			result := &SlabOpening{
+				ID: e.ID, Named: e.Named, Type: e.Type, Storeys: e.Slabs, Around: e.Around, Outline: outline, Props: e.Props,
+				State: e.State.Or(), Determined: w.determined(e.Outline...), Provenance: observation.Plan,
+			}
+			if len(e.Outline) > 0 {
+				result.Provenance = w.weakest(e.Outline...)
+			}
+			w.out.SlabOpenings = append(w.out.SlabOpenings, result)
+			for _, s := range e.Slabs {
+				w.slabCuts[s] = append(w.slabCuts[s], plane.Polygon(outline))
+			}
+		})
 	}
 }

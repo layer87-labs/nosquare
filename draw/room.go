@@ -261,7 +261,7 @@ func (w *roomWall) drawElements(c *Canvas, body shape) {
 	k := w.m.kit
 	room := k.Grow(k.Inner(w.room.Polygon), 5)
 	for _, e := range w.m.elements {
-		if !slices.Contains(e.Storeys, w.room.Storey) || e.Type == "core:ceiling_void" {
+		if !slices.Contains(e.Storeys, w.room.Storey) || e.Type == "core:ceiling_void" || w.m.carries(e) {
 			continue
 		}
 		k.At(e.ID)
@@ -337,6 +337,7 @@ func (w *roomWall) draw(scale float64, numbers map[string]int) *Canvas {
 	c.outline(body, ink("A-ROOM-WALL", "cut"))
 	w.drawServices(c, body.Areas())
 	w.drawElements(c, body)
+	w.drawMembers(c, body)
 	openings, devices := w.openings(), w.devices()
 	var holes []shape
 	for _, o := range openings {

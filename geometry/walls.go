@@ -169,7 +169,13 @@ func (w *work) walls(s *building.Storey) {
 			w.skip(wall.ID, "undetermined", wall.ID)
 			continue
 		}
-		shape := w.wallShape(wall)
+		var shape *wallShape
+		if !w.part(NotComputed, wall.ID, func() { shape = w.wallShape(wall) }) {
+			if w.Err() != nil {
+				return
+			}
+			continue
+		}
 		if shape == nil {
 			w.skip(wall.ID, "wall_impossible", wall.ID)
 			continue
@@ -193,13 +199,16 @@ func (w *work) walls(s *building.Storey) {
 		}
 		leans[wall.ID] = found
 	}
-	junctions := w.junctions(s, shapes)
+	var junctions map[string][]plane.Shape
+	if !w.addition(JunctionsMissing, s.ID, func() { junctions = w.junctions(s, shapes) }) {
+		junctions = nil
+	}
 	for _, shape := range shapes {
 		w.At(shape.wall.ID)
 		if w.Err() != nil {
 			return
 		}
-		w.wall(s, shape, junctions[shape.wall.ID], leans[shape.wall.ID])
+		w.part(NotComputed, shape.wall.ID, func() { w.wall(s, shape, junctions[shape.wall.ID], leans[shape.wall.ID]) })
 	}
 }
 
@@ -275,6 +284,9 @@ type piece struct {
 	shape plane.Shape
 	z     func(Point2) float64
 	roof  Provenance // of the plane that it follows; empty where it is level
+	// foot is set when the plan is that of the top of a leaning wall: the point below, on the foot of the wall, and how far
+	// the wall leans on a metre of height there.
+	foot func(Point2) (at, lean Point2)
 }
 
 // underside of a roof plane.
@@ -291,7 +303,7 @@ func (w *work) belowRoof(shape plane.Shape, limit *float64) []piece {
 	var pieces []piece
 	add := func(s plane.Shape, z func(Point2) float64, roof Provenance) {
 		for _, part := range w.Parts(s) {
-			pieces = append(pieces, piece{part, z, roof})
+			pieces = append(pieces, piece{shape: part, z: z, roof: roof})
 		}
 	}
 	open := shape
@@ -326,6 +338,7 @@ type extent struct {
 	ceilings []*plane.Surface
 	fixed    float64
 	above    plane.Shape // plan of the storey above
+	sunk     []underside // floors of the storey above, where they lie lower than their storey
 }
 
 func (w *work) extent(storey string, wall *building.Wall) *extent {
@@ -359,6 +372,9 @@ func (w *work) extent(storey string, wall *building.Wall) *extent {
 		if e.top == "roof" && e.external {
 			e.above = union(w, w.outlines[next])
 		}
+		if e.top == "roof" || e.top == "storey" {
+			e.sunk = w.sunkFloors(next)
+		}
 	}
 	if e.top == "storey" && e.upper == nil {
 		e.top = "ceiling"
@@ -370,6 +386,103 @@ func (w *work) extent(storey string, wall *building.Wall) *extent {
 		}
 	}
 	return e
+}
+
+// sunkFloors are the parts of the floors of a storey that lie lower than the storey itself, such as a sagging floor
+// of an old house.
+func (w *work) sunkFloors(storey string) []underside {
+	if sunk, ok := w.sunk[storey]; ok {
+		return sunk
+	}
+	var sunk []underside
+	level := w.elevation(storey) - 1
+	for _, r := range w.b.Storey(storey).Rooms {
+		ring, drawn := w.rings[r.ID]
+		if !drawn || !w.floorKnown(r.ID) {
+			continue
+		}
+		room := w.Sound(ring)
+		for _, facet := range w.floors[r.ID].Facets {
+			if !slices.ContainsFunc(facet, func(p Point3) bool { return p[2] < level }) {
+				continue
+			}
+			fit := plane.Fit(facet)
+			outline := w.Sound(plane.PlanRing(facet))
+			low, high := outline.Bounds()
+			if part := w.Intersection(w.Intersection(outline, fit.Below(level, low, high)), room); !part.Empty() {
+				sunk = append(sunk, underside{shape: part, plane: fit})
+			}
+		}
+	}
+	w.sunk[storey] = sunk
+	return sunk
+}
+
+// belowFloors ends the parts of a wall inside the slab where the floor above it lies lower than its storey. Otherwise
+// the wall would come out of that floor. A wall that leans is cut where its top is and not where its foot is: a strip of
+// the foot under a floor that the top does not reach would become a body that turns inside out on its way up.
+func (e *extent) belowFloors(parts []piece) []piece {
+	if len(e.sunk) == 0 {
+		return parts
+	}
+	var result []piece
+	for _, x := range parts {
+		shape, foot := e.atTop(x)
+		z := x.z
+		if foot != nil {
+			z = func(p Point2) float64 {
+				at, _ := foot(p)
+				return x.z(at)
+			}
+		}
+		rest, cut := shape, false
+		for _, floor := range e.sunk {
+			if !floor.shape.Near(shape, 0) {
+				continue
+			}
+			under := e.Intersection(shape, floor.shape)
+			if under.Area() <= 1e3 {
+				continue
+			}
+			rest, cut = e.Difference(rest, floor.shape), true
+			below := func(p Point2) float64 { return min(z(p), floor.plane.Z(p)-thinnestSlab) }
+			for _, p := range e.WithoutHoles(under) {
+				result = append(result, piece{p, below, x.roof, foot})
+			}
+		}
+		if !cut {
+			result = append(result, x)
+			continue
+		}
+		for _, p := range e.WithoutHoles(rest) {
+			if p.Area() > 1e3 {
+				result = append(result, piece{p, z, x.roof, foot})
+			}
+		}
+	}
+	return result
+}
+
+// atTop is the plan of the upper end of a part of the wall, and the way back to its foot. There is none when the part
+// stands upright: then both are the same.
+func (e *extent) atTop(x piece) (plane.Shape, func(Point2) (at, lean Point2)) {
+	foot := x.shape.Outline()
+	top, leans := make(plane.Ring, len(foot)), make(plane.Ring, len(foot))
+	upright := true
+	for i, p := range foot {
+		leans[i] = e.shift(e.storey, p, 1000).Sub(p)
+		top[i] = p.Add((x.z(p)-e.bottom)/1000, leans[i])
+		upright = upright && leans[i] == Point2{}
+	}
+	if upright {
+		return x.shape, nil
+	}
+	return e.Sound(top), func(p Point2) (at, lean Point2) {
+		for i, weight := range top.Weights(p) {
+			at, lean = at.Add(weight, foot[i]), lean.Add(weight, leans[i])
+		}
+		return at, lean
+	}
 }
 
 func (e *extent) ceiling(p Point2) float64 {
@@ -430,7 +543,7 @@ func (w *work) open(s plane.Shape, width float64) plane.Shape {
 
 // solids fills a part of the wall; low and high replace its bottom and top.
 func (e *extent) solids(role string, shape plane.Shape, low, high func(Point2) float64) []Solid {
-	parts := []piece{{shape, e.end, ""}}
+	parts := []piece{{shape: shape, z: e.end}}
 	if high != nil {
 		parts[0].z = high
 	} else if e.top == "roof" {
@@ -439,6 +552,9 @@ func (e *extent) solids(role string, shape plane.Shape, low, high func(Point2) f
 			parts = append(parts, e.belowRoof(c.shape, c.limit)...)
 		}
 		slices.SortStableFunc(parts, func(a, b piece) int { return a.shape.Outline().Compare(b.shape.Outline()) })
+	}
+	if high == nil {
+		parts = e.belowFloors(parts)
 	}
 	if low == nil {
 		low = constant(e.bottom)
@@ -449,6 +565,15 @@ func (e *extent) solids(role string, shape plane.Shape, low, high func(Point2) f
 		bottom, top := make([]Point3, len(ring)), make([]Point3, len(ring))
 		tallest := 0.0
 		for i, p := range ring {
+			if part.foot != nil {
+				at, lean := part.foot(p)
+				from := low(at)
+				to := max(part.z(p), from)
+				tallest = max(tallest, to-from)
+				bottom[i] = at.Add((from-e.bottom)/1000, lean).At(from)
+				top[i] = at.Add((to-e.bottom)/1000, lean).At(to)
+				continue
+			}
 			from := low(p)
 			to := max(part.z(p), from)
 			tallest = max(tallest, to-from)

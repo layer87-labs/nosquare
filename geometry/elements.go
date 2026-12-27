@@ -22,50 +22,66 @@ func (w *work) elements() {
 		if w.Err() != nil {
 			return
 		}
+		if len(e.Planes) > 0 || len(e.Flights) > 0 || len(e.Slabs) > 0 || e.Panels != nil || e.Shade != nil {
+			continue
+		}
 		var result *Element
-		switch {
-		case len(e.Planes) > 0 || len(e.Flights) > 0 || len(e.Slabs) > 0 || e.Panels != nil || e.Shade != nil:
+		if !w.part(NotComputed, e.ID, func() { result = w.element(e, openings) }) || result == nil {
 			continue
-		case len(e.Line) > 0 || e.Over != "":
-			result = w.member(e, openings)
-		case e.Type == NicheType:
-			result = w.recess(e)
-		case e.Type == RoofWindowType && e.Placement != nil && (e.Placement.Host.Room != "" || len(e.Placement.Host.Edge) == 2):
-			result = w.roofWindow(e)
-		case len(e.Run) > 0:
-			result = w.beam(e)
-		case e.Object != "":
-			result = w.object(e)
-		case e.Placement != nil:
-			result = w.boxed(e)
-		}
-		if result == nil {
-			continue
-		}
-		result.ID, result.Named, result.Type, result.Props, result.State = e.ID, e.Named, e.Type, building.ShownProps(e.Props), e.State.Or()
-		if result.Storeys == nil {
-			result.Storey, result.Storeys = w.elementStoreys(e, result)
-		}
-		if result.LoadBearing = e.LoadBearing; result.LoadBearing == nil {
-			if t, ok := w.b.Registry.Type(e.Type); ok {
-				result.LoadBearing = t.LoadBearing
-			}
-		}
-		if e.Type == RoofWindowType {
-			result.Shutter = w.shutter(e.ID, e.Props, result.State)
 		}
 		if result.Object != "" {
-			result.Assumed, result.Steps = w.builtIn(e, result.Object)
 			result.Fixed = e.Fixed
-			w.headroom(result.Steps, result)
+			if !w.addition(DetailMissing, e.ID, func() {
+				result.Assumed, result.Steps = w.builtIn(e, result.Object)
+				w.headroom(result.Steps, result)
+			}) {
+				result.Assumed, result.Steps = nil, nil
+			}
 		}
 		w.out.Elements = append(w.out.Elements, result)
 	}
 	for _, r := range w.out.Rooms {
-		if v := w.ceilingVoid(r); v != nil {
-			w.out.Elements = append(w.out.Elements, v)
+		w.addition(RoomIncomplete, r.ID, func() {
+			if v := w.ceilingVoid(r); v != nil {
+				w.out.Elements = append(w.out.Elements, v)
+			}
+		})
+	}
+}
+
+// element is one that is no roof, stair, hole in a slab or field of panels; nil when it has no place.
+func (w *work) element(e *building.Element, openings map[string]*Opening) *Element {
+	var result *Element
+	switch {
+	case len(e.Line) > 0 || e.Over != "":
+		result = w.member(e, openings)
+	case e.Type == NicheType:
+		result = w.recess(e)
+	case e.Type == RoofWindowType && e.Placement != nil && (e.Placement.Host.Room != "" || len(e.Placement.Host.Edge) == 2):
+		result = w.roofWindow(e)
+	case len(e.Run) > 0:
+		result = w.beam(e)
+	case e.Object != "":
+		result = w.object(e)
+	case e.Placement != nil:
+		result = w.boxed(e)
+	}
+	if result == nil {
+		return nil
+	}
+	result.ID, result.Named, result.Type, result.Props, result.State = e.ID, e.Named, e.Type, building.ShownProps(e.Props), e.State.Or()
+	if result.Storeys == nil {
+		result.Storey, result.Storeys = w.elementStoreys(e, result)
+	}
+	if result.LoadBearing = e.LoadBearing; result.LoadBearing == nil {
+		if t, ok := w.b.Registry.Type(e.Type); ok {
+			result.LoadBearing = t.LoadBearing
 		}
 	}
+	if e.Type == RoofWindowType {
+		result.Shutter = w.shutter(e.ID, e.Props, result.State)
+	}
+	return result
 }
 
 func (w *work) elementStoreys(e *building.Element, result *Element) (string, []string) {

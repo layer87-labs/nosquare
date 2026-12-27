@@ -120,6 +120,17 @@
   addEventListener('nosquare-view', (event) => {
     if (!/(^|&)mark=/.test(event.detail.view)) for (const line of lines()) line.setAttribute('aria-pressed', 'false');
   });
+  // The page of a building shows its plan instead of a 3D view that cannot be computed, and says so.
+  addEventListener('nosquare-error', (event) => {
+    const note = document.querySelector('[data-unreadable]');
+    const { problems = [], trace } = event.detail;
+    if (!note || !problems.length) return;
+    note.querySelector('[data-reason]').textContent = problems.slice(0, 3).map((p) => (p.place ? `${p.place}: ${p.message}` : p.message)).join(' · ');
+    const report = note.querySelector('[data-report]');
+    report.hidden = !trace;
+    report.querySelector('code').textContent = trace ?? '';
+    note.hidden = false;
+  });
   // On the to-do list, what is selected in the 3D view becomes the place of the entry that is being written.
   addEventListener('nosquare-select', (event) => {
     const place = document.querySelector('[data-place]');
