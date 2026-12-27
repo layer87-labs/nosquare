@@ -45,7 +45,7 @@ _, result := h.Derive()
 
 ### Invented houses
 
-`internal/houses` makes a house from a number: storeys, walls, windows, a wing, an attic, a roof with a dormer, solar panels, a garden. The same number gives the same house on every machine. For each of them, rules hold that need no picture to compare with: no way from outside into a closed room, nothing inside a room, nothing twice, no hole in a wall, no wall in front of a window, the measures one put in come out again. [rules.go](../internal/houses/rules.go) has them all.
+`internal/houses` makes a house from a number: storeys, walls, windows, a wing, an attic, a roof with a dormer, solar panels, a garden, a lean-to, a roof that is only planned. The same number gives the same house on every machine. For each of them, rules hold that need no picture to compare with: no way from outside into a closed room, nothing inside a room, nothing twice, no hole in a wall and none that ends too low, no wall in front of a window, nothing changed by a roof that is only planned, the measures one put in come out again. [rules.go](../internal/houses/rules.go) has them all.
 
 A pull request looks at 24 houses. More of them:
 
@@ -77,6 +77,19 @@ diff /tmp/before.txt /tmp/after.txt
 ```
 
 New kinds of houses: add a field to `Design` in [invent.go](../internal/houses/invent.go) and draw its value at the end of `Invent`. Then most numbers keep their house.
+
+### Untidy houses and stored ones
+
+Two more kinds make sure that a building **opens**, whatever is in it:
+
+- **Untidy houses** from [internal/houses/estate](../internal/houses/estate/estate.go), also made from a number: large, old, measured roughly, with overlaps, gaps and missing heights. No rules hold in them. `go test ./geometry -run 'EveryInventedHouseOpens|OpensWhereverSomethingFails'` opens some, and lets every part of one fail in turn.
+- **Stored houses** in `internal/houses/testdata/stored`, one archive for each released version, with invented houses as that version accepted them. `go test ./internal/houses -run ReleasedVersions` opens, checks and draws them, and looks that nothing they showed is gone. **Never change these archives.** When the test fails, the new code is wrong, not the archive.
+
+After a release, somebody adds its archive, from the code of exactly that version. The test refuses another one:
+
+```sh
+go test ./internal/houses -run StoreAVersion -store 0.15.0
+```
 
 ## Files that are compared byte by byte
 
