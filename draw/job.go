@@ -49,9 +49,11 @@ type Request struct {
 type job struct {
 	blank drawing
 	draw  func(*Model) (*drawing, error)
+	lost  error // why nobody knows whether there is such a drawing; nothing is drawn then
 }
 
-// jobs lists one function per drawing.
+// jobs lists one function per drawing. What fails while it looks which ones there are costs those alone; the panics are in the
+// Kit of m.
 func (m *Model) jobs(r Request) ([]job, error) {
 	if r.Storey != "" && m.storey[r.Storey] == nil {
 		return nil, fault.New(fault.Ref, r.Storey, "no such storey; known: %s", strings.Join(m.storeyIDs(), ", "))
@@ -66,8 +68,14 @@ func (m *Model) jobs(r Request) ([]job, error) {
 	if r.Field != "" && !slices.ContainsFunc(m.g.Solar, func(f *geometry.SolarField) bool { return f.ID == r.Field }) {
 		return nil, fault.New(fault.Ref, r.Field, "no such field of solar panels")
 	}
-	corners := m.extent()
-	size := max(plane.Dist(corners[0], corners[1]), plane.Dist(corners[0], corners[3]))
+	size := 0.0
+	if m.kit.Try(func() {
+		corners := m.extent()
+		size = max(plane.Dist(corners[0], corners[1]), plane.Dist(corners[0], corners[3]))
+	}) != nil { // it only chooses a scale: the box around everything does as well
+		box := m.g.Building.Box
+		size = max(box[1][0]-box[0][0], box[1][1]-box[0][1])
+	}
 	scale, site := r.Scale, r.Scale
 	if scale == 0 {
 		scale, site = 50, 100
@@ -98,33 +106,54 @@ func (m *Model) jobs(r Request) ([]job, error) {
 	if r.Show == Plot && r.Scale == 0 && size > 20_000 {
 		scale = max(100, outside)
 	}
-	marks := m.markers()
+	var marks []Marker
+	var unmarked error // why nobody knows where the sections run
 	if r.Section != nil {
 		marks = []Marker{marker("A", r.Section[0], r.Section[1])}
+	} else {
+		unmarked = m.kit.Try(func() { marks = m.markers() })
 	}
 	storeys := m.storeyIDs()
 	if r.Storey != "" {
 		storeys = []string{r.Storey}
 	}
 	var result []job
-	add := func(title, name, storey string, draw func(*Model) *drawing) {
-		blank := drawing{title: title, name: name, storeys: storeys}
-		if storey != "" {
-			blank.storeys, blank.subtitle = []string{storey}, m.name(m.storey[storey].Named)
+	blankOf := func(title, name, storey string) drawing {
+		if storey == "" {
+			return drawing{title: title, name: name, storeys: storeys}
 		}
-		result = append(result, job{blank, func(m *Model) (*drawing, error) {
+		return drawing{title: title, name: name, storeys: []string{storey}, subtitle: m.name(m.storey[storey].Named)}
+	}
+	add := func(title, name, storey string, draw func(*Model) *drawing) {
+		result = append(result, job{blank: blankOf(title, name, storey), draw: func(m *Model) (*drawing, error) {
 			m.around, m.planned = r.Show == Plot, r.Planned
 			return draw(m), nil
 		}})
+	}
+	// find does what decides whether there are such drawings. When that cannot be computed nobody knows, and a sheet with this
+	// title says so.
+	find := func(title, name, storey string, do func()) {
+		before := len(result)
+		if err := m.kit.Try(do); err != nil {
+			result = append(result[:before], job{blank: blankOf(title, name, storey), lost: err})
+		}
 	}
 	word := m.t.word
 	for _, kind := range r.Types {
 		switch kind {
 		case "plan":
 			for _, s := range storeys {
-				add(word["plan"]+" "+m.name(m.storey[s].Named), "plan-"+shortID(s, "s-"), "", func(m *Model) *drawing { return m.planDrawing(s, scale, marks) })
+				add(word["plan"]+" "+m.name(m.storey[s].Named), "plan-"+shortID(s, "s-"), "", func(m *Model) *drawing {
+					if unmarked != nil {
+						m.rough = append(slices.Clone(m.rough), word["section"])
+					}
+					return m.planDrawing(s, scale, marks)
+				})
 			}
 		case "section":
+			if unmarked != nil {
+				result = append(result, job{blank: blankOf(word["section"], "section", ""), lost: unmarked})
+			}
 			for _, x := range marks {
 				add(word["section"]+" "+x.Letter+"–"+x.Letter, "section-"+strings.ToLower(x.Letter), "", func(m *Model) *drawing { return m.sectionDrawing(x, scale) })
 			}
@@ -132,39 +161,50 @@ func (m *Model) jobs(r Request) ([]job, error) {
 			if m.nothingStands() {
 				continue
 			}
-			for _, v := range m.views() {
-				add(v.name, "elevation-"+v.key, "", func(m *Model) *drawing { return m.elevationDrawing(v, scale) })
-			}
+			find(word["elevation"], "elevation", "", func() {
+				for _, v := range m.views() {
+					add(v.name, "elevation-"+v.key, "", func(m *Model) *drawing { return m.elevationDrawing(v, scale) })
+				}
+			})
 		case "site":
-			if !m.hasOutline() && (!whole || m.emptyPlot()) {
-				continue // nothing measured so far says where the house or its garden ends
-			}
 			title := word["site"]
 			if whole {
 				title = word["site_plan"]
 			}
-			add(title, "site", "", func(m *Model) *drawing {
-				m.around = whole
-				return m.siteDrawing(site)
+			find(title, "site", "", func() {
+				if !m.hasOutline() && (!whole || m.emptyPlot()) {
+					return // nothing measured so far says where the house or its garden ends
+				}
+				add(title, "site", "", func(m *Model) *drawing {
+					m.around = whole
+					return m.siteDrawing(site)
+				})
 			})
 		case "outdoor":
 			if m.g.Site == nil {
 				continue
 			}
 			for _, d := range m.disciplines() {
-				if len(m.outdoors(d)) > 0 {
-					add(word["outdoor"]+" "+cmp.Or(m.t.disciplines[d], d), "outdoor-"+d, "", func(m *Model) *drawing { return m.outdoorDrawing(d, outside) })
+				title, name := word["outdoor"]+" "+cmp.Or(m.t.disciplines[d], d), "outdoor-"+d
+				find(title, name, "", func() {
+					if len(m.outdoors(d)) > 0 {
+						add(title, name, "", func(m *Model) *drawing { return m.outdoorDrawing(d, outside) })
+					}
+				})
+			}
+			find(word["trenches"], "outdoor-trenches", "", func() {
+				if len(m.trenchCuts()) > 0 {
+					add(word["trenches"], "outdoor-trenches", "", func(m *Model) *drawing { return m.trenchDrawing(cmp.Or(r.Scale, 10)) })
 				}
-			}
-			if len(m.trenchCuts()) > 0 {
-				add(word["trenches"], "outdoor-trenches", "", func(m *Model) *drawing { return m.trenchDrawing(cmp.Or(r.Scale, 10)) })
-			}
+			})
 		case "room":
 			for _, x := range m.rooms {
-				wanted := x.ID == r.Room || r.Room == "" && slices.Contains(storeys, x.Storey) && x.Floor.Kind != "none"
-				if wanted && m.knows(x) != unmeasured {
-					blank := drawing{title: word["room"] + " " + m.name(x.Named), name: "room-" + shortID(x.ID, "r-"), storeys: []string{x.Storey}}
-					result = append(result, job{blank, func(m *Model) (*drawing, error) {
+				if x.ID != r.Room && (r.Room != "" || !slices.Contains(storeys, x.Storey) || x.Floor.Kind == "none") {
+					continue
+				}
+				blank := drawing{title: word["room"] + " " + m.name(x.Named), name: "room-" + shortID(x.ID, "r-"), storeys: []string{x.Storey}}
+				if m.knows(x) != unmeasured {
+					result = append(result, job{blank: blank, draw: func(m *Model) (*drawing, error) {
 						m.planned = r.Planned
 						return m.roomDrawing(x.ID, r.Scale)
 					}})
@@ -173,57 +213,72 @@ func (m *Model) jobs(r Request) ([]job, error) {
 		case "systems":
 			for _, d := range m.disciplines() {
 				for _, s := range storeys {
-					if len(m.systemsOn(s, d)) > 0 {
-						add(word["systems"]+" "+cmp.Or(m.t.disciplines[d], d), "services-"+d+"-"+shortID(s, "s-"), s, func(m *Model) *drawing { return m.servicesDrawing(s, d, scale) })
-					}
+					title, name := word["systems"]+" "+cmp.Or(m.t.disciplines[d], d), "services-"+d+"-"+shortID(s, "s-")
+					find(title, name, s, func() {
+						if len(m.systemsOn(s, d)) > 0 {
+							add(title, name, s, func(m *Model) *drawing { return m.servicesDrawing(s, d, scale) })
+						}
+					})
 				}
 			}
 		case "structure":
-			members := m.structure()
-			for _, roof := range []bool{false, true} {
-				title, name := word["structure"], "structure-"
-				if roof {
-					title, name = word["roof_framing"], "structure-roof-"
-				}
-				for _, s := range storeys {
-					if len(members.on(s, roof)) > 0 {
-						add(title, name+shortID(s, "s-"), s, func(m *Model) *drawing { return m.structureDrawing(s, scale, roof) })
+			find(word["structure"], "structure", "", func() {
+				members := m.structure()
+				for _, roof := range []bool{false, true} {
+					title, name := word["structure"], "structure-"
+					if roof {
+						title, name = word["roof_framing"], "structure-roof-"
+					}
+					for _, s := range storeys {
+						if len(members.on(s, roof)) > 0 {
+							add(title, name+shortID(s, "s-"), s, func(m *Model) *drawing { return m.structureDrawing(s, scale, roof) })
+						}
 					}
 				}
-			}
+			})
 		case "panels":
 			for _, f := range m.g.Solar {
-				if (r.Field == "" || r.Field == f.ID) && (shown(f.State) || r.Planned && f.State == building.Planned) {
+				if r.Field != "" && r.Field != f.ID || !shown(f.State) && !(r.Planned && f.State == building.Planned) {
+					continue
+				}
+				find(word["panels"], "panels-"+shortID(f.ID, "e-"), "", func() {
 					if below := geometry.RaftersUnder(m.g, f.ID); below != nil {
 						add(word["panels"], "panels-"+shortID(f.ID, "e-"), "", func(m *Model) *drawing { return m.panelsDrawing(f, below, cmp.Or(r.Scale, 50), r.Battens) })
 					}
-				}
+				})
 			}
 		default:
 			return nil, fault.New(fault.Usage, kind, "no such type of drawing; known: %s", strings.Join(Types(), ", "))
 		}
 	}
+	if err := m.kit.Err(); err != nil {
+		return nil, err
+	}
 	if len(result) == 0 {
 		return nil, fault.New(fault.Empty, "", "nothing to draw for %s", strings.Join(r.Types, ", "))
 	}
-	return result, m.kit.Err()
+	return result, nil
 }
 
 // Draw makes the sheets of a request and hands each one over with its place in the set. Several are made at once and
 // handed over in any order: do has to be safe for concurrent use. The first error ends the work. A drawing that cannot be
 // computed is none: a sheet with its title says so in its place, unless not a single one can be made. Draw returns the
 // panics among the reasons, for the log.
-func (m *Model) Draw(ctx context.Context, r Request, meta Meta, do func(i int, s *Sheet) error) ([]*fault.Panic, error) {
+func (m *Model) Draw(ctx context.Context, r Request, meta Meta, do func(i int, s *Sheet) error) (defects []*fault.Panic, err error) {
+	defer fault.Recover(&err)
 	own := *m
 	m, own.furniture = &own, r.Furniture
-	work, err := m.jobs(r)
+	list := m.fork(ctx)
+	work, err := list.jobs(r)
 	if err != nil {
 		return nil, err
 	}
 	working, cancel := context.WithCancel(ctx)
 	defer cancel()
 	next := make(chan int)
-	errs, failed, defects := make([]error, len(work)), make([]error, len(work)), slices.Clone(m.Defects())
+	errs, failed := make([]error, len(work)), make([]error, len(work))
+	defects = slices.Concat(m.Defects(), list.Defects())
+	defects = defects[:min(len(defects), plane.MostDefects)]
 	var group sync.WaitGroup
 	for range min(runtime.GOMAXPROCS(0), len(work)) {
 		group.Go(func() {
@@ -261,7 +316,7 @@ func (m *Model) Draw(ctx context.Context, r Request, meta Meta, do func(i int, s
 		if reason == nil {
 			continue
 		}
-		if defect := new(fault.Panic); errors.As(reason, &defect) {
+		if defect := new(fault.Panic); errors.As(reason, &defect) && !slices.Contains(defects, defect) && len(defects) < plane.MostDefects {
 			defects = append(defects, defect)
 		}
 		s, err := m.fork(ctx).notMade(work[i].blank, reason, i+1, len(work), meta)
@@ -277,6 +332,9 @@ func (m *Model) Draw(ctx context.Context, r Request, meta Meta, do func(i int, s
 
 // one makes a sheet. Failed is why the drawing cannot be computed; err is something that ends all of them.
 func (m *Model) one(ctx context.Context, work job, i, total int, meta Meta) (s *Sheet, failed, err error) {
+	if work.lost != nil {
+		return nil, work.lost, nil
+	}
 	fork := m.fork(ctx)
 	failed = fork.kit.Try(func() {
 		var d *drawing
@@ -318,7 +376,11 @@ func (m *Model) notMade(d drawing, reason error, number, total int, meta Meta) (
 }
 
 // Count is the number of sheets of a request.
-func (m *Model) Count(r Request) (int, error) {
-	work, err := m.jobs(r)
+func (m *Model) Count(r Request) (n int, err error) {
+	defer fault.Recover(&err)
+	own, kit := *m, *m.kit // Draw reports the panics
+	own.kit, kit.Defects = &kit, nil
+	kit.At("")
+	work, err := own.jobs(r)
 	return len(work), err
 }

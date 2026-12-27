@@ -7,9 +7,11 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/layer87-labs/nosquare/fault"
+	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/plane"
 )
 
@@ -30,7 +32,7 @@ func TestADefectCostsOneSheet(t *testing.T) {
 	r := Request{Types: []string{"plan", "section", "elevation", "site", "room", "systems", "structure"}}
 	good := modelOf(t, g, "de", 0)
 	whole := sheets(t, good, r)
-	jobs, err := good.jobs(r)
+	jobs, err := good.fork(t.Context()).jobs(r)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,5 +124,110 @@ func TestWallsWithoutTheirLayersAreDrawn(t *testing.T) {
 		if s.NotMade != "" {
 			t.Errorf("%s: %s", s.Name, s.NotMade)
 		}
+	}
+}
+
+// Which sheets there are is computed as well. Every operation of that fails once: whatever then is not in the list has a sheet
+// in its place, and all others are there.
+func TestADefectWhileTheSheetsAreListedCostsNoOther(t *testing.T) {
+	m := modelOf(t, load(t, "detached-house"), "en", 0)
+	for _, r := range []Request{{Types: Types(), Planned: true}, {Types: []string{"systems"}}, {Types: []string{"plan", "outdoor"}, Show: Plot}} {
+		names := func(jobs []job) (made, lost []string) {
+			for _, x := range jobs {
+				if x.lost != nil {
+					lost = append(lost, x.blank.name)
+				} else {
+					made = append(made, x.blank.name)
+				}
+			}
+			return made, lost
+		}
+		places := 0
+		jobs, err := m.fork(plane.Probed(t.Context(), func() { places++ })).jobs(r)
+		if err != nil || places == 0 {
+			t.Fatal(err, places)
+		}
+		whole, _ := names(jobs)
+		dropped := 0
+		for chosen := range places {
+			n := 0
+			list := m.fork(plane.Probed(t.Context(), func() {
+				if n++; n == chosen+1 {
+					panic("a defect")
+				}
+			}))
+			jobs, err := list.jobs(r)
+			if err != nil || len(list.Defects()) != 1 {
+				t.Fatalf("%v, operation %d: %v, %d defects", r.Types, chosen, err, len(list.Defects()))
+			}
+			made, lost := names(jobs)
+			dropped += len(lost)
+			for _, name := range whole {
+				if !slices.Contains(made, name) && !slices.ContainsFunc(lost, func(x string) bool { return strings.HasPrefix(name, x) }) {
+					t.Errorf("%v, operation %d: %s is gone without a word", r.Types, chosen, name)
+				}
+			}
+			if len(lost) > 1 {
+				t.Errorf("%v, operation %d: lost %v", r.Types, chosen, lost)
+			}
+		}
+		if dropped == 0 {
+			t.Errorf("%v: nothing was lost", r.Types)
+		}
+	}
+}
+
+// The first operation of all is one of the list. Nothing gets out of Draw, and nothing out of the small pictures.
+func TestDrawGoesOnWhenTheListFails(t *testing.T) {
+	m := modelOf(t, load(t, "detached-house"), "en", 0)
+	r := Request{Types: []string{"section", "systems"}}
+	places := 0
+	if _, err := m.fork(plane.Probed(t.Context(), func() { places++ })).jobs(r); err != nil {
+		t.Fatal(err)
+	}
+	for _, chosen := range []int{0, places / 4, places - 1} {
+		var n atomic.Int64
+		lost := 0
+		var mu sync.Mutex
+		defects, err := m.Draw(plane.Probed(t.Context(), func() {
+			if n.Add(1) == int64(chosen+1) {
+				panic("a defect")
+			}
+		}), r, Meta{}, func(_ int, s *Sheet) error {
+			mu.Lock()
+			defer mu.Unlock()
+			if s.NotMade != "" {
+				lost++
+			}
+			return nil
+		})
+		if err != nil || len(defects) != 1 || chosen > 0 && lost != 1 {
+			t.Errorf("operation %d: %v, %d defects, %d lost", chosen, err, len(defects), lost)
+		}
+	}
+	var once sync.Once
+	small, defects, err := m.Previews(plane.Probed(t.Context(), func() { once.Do(func() { panic("a defect") }) }), "systems", "site")
+	if err != nil || len(defects) != 1 || !strings.Contains(string(small), "<path") {
+		t.Errorf("%v, %d defects: %.200s", err, len(defects), small)
+	}
+}
+
+// Without the places of the sections the floor plans have no marks of them, and say so.
+func TestPlansWithoutSectionMarksSaySo(t *testing.T) {
+	m := modelOf(t, load(t, "detached-house"), "en", 0)
+	m.stairs = append([]*geometry.Stair{}, m.stairs...)
+	m.stairs[0] = nil // whatever looks at it for a section panics
+	jobs, err := m.fork(t.Context()).jobs(Request{Types: []string{"plan", "section"}})
+	if err != nil || jobs[len(jobs)-1].blank.name != "section" || jobs[len(jobs)-1].lost == nil {
+		t.Fatalf("%v, %+v", err, jobs)
+	}
+	m = modelOf(t, load(t, "detached-house"), "en", 0)
+	fork := m.fork(t.Context())
+	d, err := jobs[0].draw(fork)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := said(fork.titleBlock(d, 1, 1, Meta{}, "A4")); !strings.Contains(text, "Could not be computed, so it is missing here or not exact: Section") || len(m.rough) > 0 {
+		t.Error(text)
 	}
 }

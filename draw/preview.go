@@ -1,6 +1,7 @@
 package draw
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
@@ -22,22 +23,26 @@ const (
 // place where a building has no such drawing, and a sentence where a drawing has too many lines for a small picture.
 // Otherwise only lines and areas are in it: no text, no dimensions and no hatches, so nothing somebody has written gets
 // into a page with it. Panics are those that cost a picture, for the log.
-func (m *Model) Previews(ctx context.Context, types ...string) ([]byte, []*fault.Panic, error) {
+func (m *Model) Previews(ctx context.Context, types ...string) (picture []byte, defects []*fault.Panic, err error) {
+	defer fault.Recover(&err)
 	var out strings.Builder
-	defects := slices.Clone(m.Defects())
+	defects = slices.Clone(m.Defects())
 	fmt.Fprintf(&out, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %g %g" fill="none" stroke-linecap="round" stroke-linejoin="round">`,
 		previewWidth, previewHeight*float64(len(types)))
 	for i, kind := range types {
-		work, err := m.jobs(Request{Types: []string{kind}})
+		fork, top := m.fork(ctx), float64(i)*previewHeight
+		work, err := fork.jobs(Request{Types: []string{kind}})
 		if fault.CodeOf(err) == fault.Empty {
 			continue
 		}
 		if err != nil {
 			return nil, nil, err
 		}
-		fork, top := m.fork(ctx), float64(i)*previewHeight
 		var picture string
-		failed := fork.kit.Try(func() {
+		failed := cmp.Or(work[0].lost, fork.kit.Try(func() {
+			if work[0].lost != nil {
+				return
+			}
 			var d *drawing
 			if d, err = work[0].draw(fork); err != nil || fork.kit.Err() != nil {
 				return
@@ -45,7 +50,7 @@ func (m *Model) Previews(ctx context.Context, types ...string) ([]byte, []*fault
 			if picture = d.canvas.preview(top); len(picture) > previewBytes {
 				picture = m.instead("too_fine", top)
 			}
-		})
+		}))
 		if broken := fork.kit.Err(); broken != nil {
 			return nil, nil, broken
 		}
