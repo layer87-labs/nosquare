@@ -410,7 +410,12 @@ func (w *work) freeOfWalls(foot plane.Shape, solids []standing, soffit, upper pl
 			if slices.ContainsFunc(tall, func(o standing) bool { return o.top.Z(at) > s.top.Z(at) && o.shape.Distance(at) < 1e-6 }) {
 				continue // a taller one stands here
 			}
-			result = append(result, limited{shape: p, limit: math.Inf(1), above: &s.top})
+			// the wall ends below the lower roof at one side and inside it at the other: a piece for each, as its foot is flat
+			from, to := p.Bounds()
+			higher := w.Intersection(p, plane.Plane{A: soffit.A - s.top.A, B: soffit.B - s.top.B, C: soffit.C - s.top.C}.Below(0, from, to))
+			for _, part := range append(w.Parts(higher), w.Parts(w.Difference(p, higher))...) {
+				result = append(result, limited{shape: part, limit: math.Inf(1), above: &s.top})
+			}
 			covered = w.Difference(covered, p)
 		}
 	}
