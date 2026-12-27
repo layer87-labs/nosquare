@@ -19,7 +19,7 @@ import (
 const (
 	mostPlaces   = 50
 	mostCorners  = 400    // of the outline
-	leastWidth   = 300.0  // mm
+	narrowest    = 300.0  // mm
 	widest       = 30_000 // mm
 	leastInside  = 100.0  // mm, radius of the inner edge
 	widestBend   = 1e6    // mm
@@ -324,7 +324,7 @@ func (c *Change) nodes(k Course) ([]*node, error) {
 			if x.Width == 0 {
 				x.Width = k.Width
 			}
-			if !(x.Width >= leastWidth && x.Width <= widest) {
+			if !(x.Width >= narrowest && x.Width <= widest) {
 				return nil, fault.New(fault.Usage, place, "the width is missing here, or not between 30 cm and 30 m")
 			}
 		}
@@ -338,7 +338,7 @@ func (c *Change) nodes(k Course) ([]*node, error) {
 		nodes = append(nodes, x)
 	}
 	for i, x := range nodes[1:] {
-		if plane.Dist(nodes[i].at, x.at) < leastWidth {
+		if plane.Dist(nodes[i].at, x.at) < narrowest {
 			return nil, fault.New(fault.Usage, fmt.Sprintf("along %d", i+2), "this place lies less than 30 cm from the one before it")
 		}
 	}
@@ -355,7 +355,7 @@ func (c *Change) nodes(k Course) ([]*node, error) {
 			x.left, x.right, across = x.right, x.left, -across
 			x.ends[0], x.ends[1] = x.ends[1], x.ends[0]
 		}
-		if x.Width = math.Round(across); across < leastWidth || across < plane.Dist(x.left, x.right)/2 {
+		if x.Width = math.Round(across); across < narrowest || across < plane.Dist(x.left, x.right)/2 {
 			return nil, fault.New(fault.Usage, fmt.Sprintf("along %d", i+1), "the way runs along these two points and not through between them")
 		}
 	}
