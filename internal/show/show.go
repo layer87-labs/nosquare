@@ -90,6 +90,12 @@ type scene struct {
 	assumed  bool               // something with closed edges is only assumed
 	hidden   int                // devices behind plaster
 	glazed   []string           // doors with glass
+	unshut   []string           // openings with a shutter of which nothing is drawn
+	boxes    bool               // boxes of shutters are drawn, and nothing else of these
+	hollow   int                // hollow spaces
+	current  string             // what is being drawn
+	drawn    map[string]bool    // what has a face in the picture
+	left     map[string]bool    // what a remark counts or names as a group
 }
 
 // estimates are what is only estimated among the things of a kind.
@@ -121,7 +127,7 @@ func Picture(ctx context.Context, g *geometry.Geometry, what What, lang string) 
 			max(high[0]-low[0], high[1]-low[1], high[2]-low[2])/1e6)
 	}
 	img, err := picture.Scene(ctx, s.parts, s.camera(steep), width, height, background)
-	if errors.Is(err, picture.ErrTooMuch) {
+	if errors.Is(err, picture.ErrTooMuch) || err != nil && errors.Is(context.Cause(ctx), picture.ErrTooMuch) {
 		return nil, nil, s.tooMuch()
 	} else if err != nil {
 		return nil, nil, err
@@ -150,7 +156,7 @@ func (s *scene) tooMuch() error {
 }
 
 func newScene(g *geometry.Geometry, what What, lang string) *scene {
-	return &scene{g: g, what: what, lang: lang, looks: map[string]int{}, floating: g.Floating(), told: map[string]bool{}, rough: map[int]*estimates{},
+	return &scene{g: g, what: what, lang: lang, looks: map[string]int{}, floating: g.Floating(), told: map[string]bool{}, drawn: map[string]bool{}, left: map[string]bool{}, rough: map[int]*estimates{},
 		corners: [2]plane.P3{{math.Inf(1), math.Inf(1), math.Inf(1)}, {math.Inf(-1), math.Inf(-1), math.Inf(-1)}},
 		seen:    &Seen{Planned: []Thing{}, Rough: []Thing{}, NotDrawn: []Thing{}, Remarks: []string{}}}
 }
@@ -167,6 +173,15 @@ func (s *scene) fill() {
 	s.absent()
 	if s.hidden > 0 {
 		s.remark("Devices behind plaster are not drawn (%d).", s.hidden)
+	}
+	if s.hollow > 0 {
+		s.remark("Hollow spaces are not drawn (%d).", s.hollow)
+	}
+	if s.boxes {
+		s.remark("Shutters are not drawn, only their boxes.")
+	}
+	if len(s.unshut) > 0 {
+		s.remark("These windows and doors have shutters, which the picture does not show: %s.", some(s.unshut))
 	}
 	if len(s.glazed) > 0 {
 		s.remark("These doors have glass, which the picture does not show: %s.", some(s.glazed))
@@ -254,7 +269,7 @@ func (s *scene) legend() {
 		s.remark("What is planned is see-through with dashed edges, a planned line is dashed. Planned furniture and solar panels are drawn like those that are there.")
 	}
 	if s.assumed {
-		s.remark("Some estimates have closed edges: they have a place and a size, but one of them is only assumed and nobody has measured it.")
+		s.remark("Some estimates have closed edges: something about them is only assumed, such as the place or the size, and nobody has measured it.")
 	}
 	if s.dashed {
 		s.remark("Dashed edges alone mean that place or size are not known well enough yet.")
@@ -377,6 +392,7 @@ func (s *scene) thing(kind int, id string, n building.Named, state building.Stat
 	if !s.wanted(state) {
 		return false
 	}
+	s.current = id
 	if s.told[id] {
 		return true
 	}
@@ -396,6 +412,16 @@ func (s *scene) thing(kind int, id string, n building.Named, state building.Stat
 		s.dashed, s.assumed = s.dashed || !determined, s.assumed || determined
 	}
 	return true
+}
+
+// guessed is for something whose place and size are known, but not all of its look.
+func (s *scene) guessed(kind int, id string, n building.Named, why string) {
+	e := s.rough[kind]
+	if e == nil || slices.ContainsFunc(e.things, func(x Thing) bool { return x.ID == id }) || slices.ContainsFunc(s.seen.Planned, func(x Thing) bool { return x.ID == id }) {
+		return
+	}
+	e.things = append(e.things, Thing{ID: id, Name: s.name(n), Why: s.t(why)})
+	s.assumed = true
 }
 
 // estimates names what is estimated, or counts it when there is much of it.
@@ -470,6 +496,7 @@ func (s *scene) into(p picture.Part, name string, frame bool, faces ...[]plane.P
 			}
 		}
 	}
+	s.drawn[s.current] = true
 	i, ok := s.looks[name]
 	if !ok || p.Smooth {
 		i = len(s.parts)

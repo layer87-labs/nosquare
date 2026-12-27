@@ -18,12 +18,22 @@ const (
 	garden   = 8000.0 // how far around the house the picture reaches at least for what is planned outside
 )
 
+// inner is for what the walls hide in a picture of the house. One remark speaks of all of it; what is planned is named.
+func (s *scene) inner(id string, n building.Named, state building.State) {
+	if state == building.Planned {
+		s.missing(id, n, state, "it is inside the house; the picture of its storey has it")
+	} else if s.wanted(state) {
+		s.left[id] = true
+	}
+}
+
 func (s *scene) house() {
 	outside := map[string]bool{"": true}
 	lost := 0
 	for _, r := range s.g.Rooms {
 		if s.floating.Of(r.ID) != "" {
 			lost++
+			s.left[r.ID] = true
 			continue
 		}
 		if d := s.g.Types[r.Type]; d.Outdoor != nil && *d.Outdoor {
@@ -31,6 +41,8 @@ func (s *scene) house() {
 			s.floor(r)
 		} else if len(r.Polygon) == 0 {
 			s.missing(r.ID, r.Named, r.State, "its corners have no place yet")
+		} else {
+			s.inner(r.ID, r.Named, r.State)
 		}
 	}
 	if lost > 0 {
@@ -38,6 +50,7 @@ func (s *scene) house() {
 	}
 	for _, w := range s.g.Walls {
 		if s.floating.Storey(w.Storey) {
+			s.missing(w.ID, w.Named, w.State, "nobody knows how high its storey lies")
 			continue
 		}
 		s.wall(w, everything)
@@ -48,9 +61,11 @@ func (s *scene) house() {
 		}
 	}
 	for _, o := range s.g.Openings {
-		if !s.floating.Storey(o.Storey) {
-			s.opening(o, everything)
+		if s.floating.Storey(o.Storey) {
+			s.missing(o.ID, o.Named, o.State, "nobody knows how high its storey lies")
+			continue
 		}
+		s.opening(o, everything)
 	}
 	for _, r := range s.g.Roofs {
 		s.roof(r)
@@ -71,23 +86,22 @@ func (s *scene) house() {
 		}
 		switch {
 		case !outside[room] && e.On == nil:
-			if e.State == building.Planned {
-				s.missing(e.ID, e.Named, e.State, "it is inside the house; the picture of its storey has it")
-			}
+			s.inner(e.ID, e.Named, e.State)
 		case s.floating.Of(e.ID) != "":
 			s.missing(e.ID, e.Named, e.State, "nobody knows how high its storey lies")
 		default:
 			s.element(e)
 		}
 	}
+	for _, x := range s.g.Stairs {
+		s.inner(x.ID, x.Named, x.State)
+	}
 	unlit := false
 	for _, y := range s.g.Systems {
 		for _, n := range y.Nodes {
 			switch {
 			case n.Ground == nil && !outside[n.Room]:
-				if n.State == building.Planned {
-					s.missing(n.ID, n.Named, n.State, "it is inside the house; the picture of its storey has it")
-				}
+				s.inner(n.ID, n.Named, n.State)
 			case s.floating.Of(n.ID) != "":
 				s.missing(n.ID, n.Named, n.State, "nobody knows how high its storey lies")
 			default:
@@ -103,11 +117,13 @@ func (s *scene) house() {
 			}
 			if x.State != building.Planned {
 				unlit = true
+				s.left[x.ID] = true
 				continue
 			}
 			s.line(x, y, ring(x.Polyline), 55)
 		}
 	}
+	s.remark("The rooms and what is in them are not seen from outside. Pictures of the storeys have them.")
 	if unlit {
 		s.remark("Recorded pipes and cables are left out here. A picture of a storey or a room has them.")
 	}
@@ -173,6 +189,8 @@ func (s *scene) opening(o *geometry.Opening, end float64) {
 		pane[i] = plane.P3{a[0]*0.4 + b[0]*0.6, a[1]*0.4 + b[1]*0.6, min(a[2], end)}
 	}
 	bottom, top := pane[0][2], pane[3][2]
+	s.shutter(o.ID, o.Named, o.State, o.Shutter, end)
+	s.current = o.ID
 	sill := []plane.P3{plane.P3(o.QuadInside[0]), plane.P3(o.QuadInside[1]), plane.P3(o.QuadOutside[1]), plane.P3(o.QuadOutside[0])}
 	for i := range sill {
 		sill[i][2] = pane[0][2] + 2
@@ -269,7 +287,47 @@ func (s *scene) roof(r *geometry.Roof) {
 			s.put(token, r.State.Or(), r.Determined, false, true, ring(p.Ring))
 		}
 	}
+	if slices.ContainsFunc(r.Planes, func(p geometry.RoofPlane) bool {
+		return slices.ContainsFunc(p.Eaves, func(x geometry.Eaves) bool { return x.Assumed })
+	}) {
+		s.guessed(others, r.ID, r.Named, "how its eaves are cut is only assumed")
+	}
 	s.put("facade", r.State.Or(), r.Determined, false, true, bodies(r.Cheeks, everything)...)
+}
+
+// isHollow is for the empty space above a ceiling or in a shaft.
+func (s *scene) isHollow(e *geometry.Element) bool {
+	if !strings.Contains(e.Type, "void") {
+		return false
+	}
+	if s.wanted(e.State) && !s.left[e.ID] {
+		s.hollow++
+		s.left[e.ID] = true
+	}
+	return true
+}
+
+// shutter is drawn open: only its box, if that is known.
+func (s *scene) shutter(id string, n building.Named, of building.State, x *geometry.Shutter, end float64) {
+	if x == nil || !s.wanted(x.State) {
+		return
+	}
+	if x.State == building.Planned && of != building.Planned {
+		s.list(&s.seen.Planned, Thing{ID: id, Name: s.name(n), Why: s.t("only its shutter is planned")})
+	}
+	var box [][]plane.P3
+	if x.BoxSolid != nil {
+		box = bodies([]geometry.Solid{*x.BoxSolid}, end)
+	}
+	if len(box) == 0 {
+		s.unshut = append(s.unshut, id)
+		return
+	}
+	s.boxes = true
+	s.put("shutter", x.State.Or(), true, false, true, box...)
+	if slices.Contains(x.Assumed, "box_place") || slices.Contains(x.Assumed, "box_width") {
+		s.guessed(openings, id, n, "where the box of its shutter sits or how wide it is, is only assumed")
+	}
 }
 
 func (s *scene) stair(x *geometry.Stair) {
@@ -280,18 +338,25 @@ func (s *scene) stair(x *geometry.Stair) {
 	}
 }
 
+func (s *scene) furniture(e *geometry.Element) bool { return s.g.Group(e) == "furniture" }
+
 // ofElement is thing for an element. Its size can be assumed although its place is measured. A piece of furniture whose wall
 // has no place yet stands where the plan puts it, as in the 3D view.
 func (s *scene) ofElement(e *geometry.Element) bool {
-	furniture := s.g.Types[e.Type].Group == "furniture"
-	return s.thing(others, e.ID, e.Named, e.State, e.Determined || furniture, e.Provenance, e.SizeProvenance)
+	sources := []geometry.Provenance{e.Provenance, e.SizeProvenance}
+	if len(e.Assumed) > 0 {
+		sources = append(sources, observation.Assumed)
+	}
+	return s.thing(others, e.ID, e.Named, e.State, e.Determined || s.furniture(e), sources...)
 }
 
 func (s *scene) element(e *geometry.Element) {
-	furniture := s.g.Types[e.Type].Group == "furniture"
-	if strings.Contains(e.Type, "void") || !s.ofElement(e) {
+	furniture := s.furniture(e)
+	if s.isHollow(e) || !s.ofElement(e) {
 		return
 	}
+	s.shutter(e.ID, e.Named, e.State, e.Shutter, everything)
+	s.current = e.ID
 	if shape := s.g.Objects[e.Object]; shape != nil {
 		s.object(shape, e.Position, e.Direction, e.State.Or(), e.Determined, furniture, true)
 		return
@@ -343,6 +408,7 @@ func (s *scene) device(n *geometry.Node, y *geometry.System) {
 	if n.Hidden && n.State != building.Planned {
 		if n.State != building.Removed {
 			s.hidden++
+			s.left[n.ID] = true
 		}
 		return
 	}
@@ -453,6 +519,7 @@ func (s *scene) site() {
 		}
 		return faces
 	}
+	s.current = ""
 	if ground := look("terrain", building.Existing, true, false); len(site.Terrain.Facets) > 0 {
 		ground.Smooth = true
 		s.into(ground, "", false, flat(site.Terrain.Facets, -onGround)...)
@@ -545,6 +612,16 @@ func (s *scene) site() {
 	if cut {
 		s.remark("Trees, hedges and fences between you and the house are see-through.")
 	}
+	trenches := 0
+	for _, x := range site.Trenches {
+		if s.wanted(x.State) {
+			trenches++
+			s.left[x.ID] = true
+		}
+	}
+	if trenches > 0 {
+		s.remark("Trenches are not drawn (%d).", trenches)
+	}
 	for _, x := range site.Unplaced {
 		s.missing(x.ID, x.Named, x.State, "a place it needs has not been measured")
 	}
@@ -616,16 +693,19 @@ func (s *scene) level() {
 			s.stair(x)
 		}
 	}
-	hung, garden := 0, false
+	hung, beyond, garden := 0, 0, false
 	for _, e := range s.g.Elements {
 		switch {
 		case e.Storey != id && !slices.Contains(e.Storeys, id) || e.On != nil:
 		case s.lowest(e) > base+overhead || s.sloping(e, base+overhead):
-			hung++
-		case s.g.Types[e.Type].Group == "furniture" || e.Object != "":
+			if s.wanted(e.State) {
+				hung++
+				s.left[e.ID] = true
+			}
+		case s.furniture(e) || e.Object != "":
 			s.element(e)
 		default: // a chimney goes on above
-			if !strings.Contains(e.Type, "void") && s.ofElement(e) {
+			if !s.isHollow(e) && s.ofElement(e) {
 				faces := bodies(e.Solids, max(end, base+overhead))
 				if len(e.Solids) == 0 {
 					faces = box(plane.P3(e.Position), plane.P2(e.Direction), e.Size)
@@ -647,14 +727,20 @@ func (s *scene) level() {
 			}
 			if n.Ground != nil {
 				garden = true
+				s.left[n.ID] = true
 				continue
 			}
 			s.device(n, y)
 		}
 		for _, x := range y.Segments {
 			if slices.Contains(x.Storeys, id) && !rainwater(x) {
-				for _, piece := range within(x, base-400, top, nil) {
+				pieces := within(x, base-400, top, nil)
+				for _, piece := range pieces {
 					s.line(x, y, piece, 40)
+				}
+				if len(pieces) == 0 && s.wanted(x.State) {
+					beyond++
+					s.left[x.ID] = true
 				}
 			}
 		}
@@ -662,6 +748,9 @@ func (s *scene) level() {
 	s.remark("The walls are cut off %d cm above the floor, so that they do not hide the rooms. The roof and the storeys above are left out.", int(cutAt/10))
 	if hung > 0 {
 		s.remark("What hangs under the ceiling or lies above it, such as beams, is left out (%d).", hung)
+	}
+	if beyond > 0 {
+		s.remark("Pipes and cables that run only above the ceiling, below the floor or in the garden are left out (%d).", beyond)
 	}
 	if garden {
 		s.remark("Devices in the garden are in the picture of the house.")
@@ -761,7 +850,7 @@ func (s *scene) inside() {
 	if len(r.Polygon) < 3 {
 		return
 	}
-	front := map[string]bool{}
+	front, hung := map[string]bool{}, 0
 	from := s.toEye
 	if s.what.From == above {
 		from = plane.P2{}
@@ -786,7 +875,7 @@ func (s *scene) inside() {
 				n = plane.P2{-n[0], -n[1]}
 			}
 			if n.Dot(from) > 0.16 {
-				front[w.ID] = true
+				front[w.ID], s.left[w.ID] = true, true
 				continue
 			}
 		}
@@ -794,7 +883,10 @@ func (s *scene) inside() {
 	}
 	for _, o := range s.g.Openings {
 		mine := slices.ContainsFunc(o.Rooms[:], func(x *string) bool { return x != nil && *x == r.ID })
-		if mine && !front[o.Wall] {
+		switch {
+		case mine && front[o.Wall]:
+			s.left[o.ID] = true
+		case mine:
 			s.opening(o, end)
 		}
 	}
@@ -804,9 +896,17 @@ func (s *scene) inside() {
 		}
 	}
 	for _, e := range s.g.Elements {
-		if e.Room != nil && *e.Room == r.ID && !(s.what.From == above && s.lowest(e) > end-cutAt+overhead) {
-			s.element(e)
+		if e.Room == nil || *e.Room != r.ID {
+			continue
 		}
+		if s.what.From == above && s.lowest(e) > end-cutAt+overhead {
+			if s.wanted(e.State) {
+				hung++
+				s.left[e.ID] = true
+			}
+			continue
+		}
+		s.element(e)
 	}
 	low, high := -everything, everything
 	if r.Floor != nil {
@@ -837,6 +937,9 @@ func (s *scene) inside() {
 				}
 			}
 		}
+	}
+	if hung > 0 {
+		s.remark("What hangs under the ceiling or lies above it, such as beams, is left out (%d).", hung)
 	}
 	if len(front) > 0 {
 		s.remark("The walls between you and the room are left out, with their windows and doors.")

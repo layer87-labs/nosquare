@@ -17,7 +17,7 @@ var tokens = map[string]string{
 	"facade": "#efeeec", "wall": "#f3f2f0", "floor": "#dcd8d0", "wood": "#dccbb2", "tile": "#cfd6d9", "carpet": "#c9c6cf",
 	"concrete": "#c9c8c4", "brick": "#c08d76", "roof": "#b9806b", "gravel": "#c9c5bb", "terrain": "#c3c8ab", "planting": "#a9bd8f",
 	"solar": "#33415a", "solar_frame": "#a4abb4", "next_door": "#c9c9cf", "metal": "#aab0b7", "ceramic": "#fbfbfa", "dark": "#3d4148", "device": "#dfe1e4",
-	"stair": "#dfcaa9", "element": "#d4d2cd", "frame": "#ffffff", "leaf": "#e3d3bb", "threshold": "#d3cec4", "glass": "#aecbd9",
+	"stair": "#dfcaa9", "element": "#d4d2cd", "frame": "#ffffff", "leaf": "#e3d3bb", "threshold": "#d3cec4", "glass": "#aecbd9", "shutter": "#c3c6c9",
 	"lamp": "#fff3cf", "light_wood": "#dec6a0", "dark_wood": "#6e4e36", "white": "#f4f4f2", "light_grey": "#d2d4d6",
 	"grey": "#96999d", "dark_grey": "#56595e", "black": "#2a2b2e", "fabric": "#9e96a0", "dark_fabric": "#525668",
 	"stone": "#b2aca2", "green": "#6e9458", "sand": "#e3d2a6", "system": "#71717a",

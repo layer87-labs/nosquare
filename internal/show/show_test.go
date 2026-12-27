@@ -2,9 +2,12 @@ package show
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"image/color"
 	"image/png"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -15,6 +18,7 @@ import (
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/houses"
+	"github.com/layer87-labs/nosquare/internal/picture"
 	"github.com/layer87-labs/nosquare/internal/plane"
 	"github.com/layer87-labs/nosquare/observation"
 )
@@ -172,7 +176,7 @@ func TestFurnitureAndPanelsAreSolid(t *testing.T) {
 	g := own(t, "detached-house")
 	planned := ""
 	for _, e := range g.Elements {
-		if g.Types[e.Type].Group == "furniture" && e.Storey == "s-ground" {
+		if g.Group(e) == "furniture" && e.Storey == "s-ground" {
 			e.State, e.Determined, planned = building.Planned, false, e.ID
 		}
 	}
@@ -402,5 +406,249 @@ func TestDoorsWithGlassAreNamed(t *testing.T) {
 		if named := regexp.MustCompile(`These doors have glass[^.]*\b` + door.ID + `\b`).MatchString(words); named != (glass != nil) {
 			t.Errorf("glass %v: %s", glass, words)
 		}
+	}
+}
+
+// everyKind is a house with one of everything that a picture has to do something with, beside what the examples have.
+func everyKind(t *testing.T) *geometry.Geometry {
+	t.Helper()
+	g := own(t, "detached-house")
+	yes := true
+	bench := *g.Elements[slices.IndexFunc(g.Elements, func(e *geometry.Element) bool { return e.ID == "e-corner-bench-1" })]
+	bench.ID, bench.Fixed, bench.Determined = "e-built-in", &yes, false
+	void := bench
+	void.ID, void.Type, void.Object, void.Fixed = "e-void", "core:ceiling_void", "", nil
+	beam := void
+	beam.ID, beam.Type, beam.Position[2] = "e-beam", "core:beam", beam.Position[2]+2400
+	beam.Solids = nil
+	g.Elements = append(g.Elements, &bench, &void, &beam)
+	n := 0
+	for _, o := range g.Openings {
+		if o.Storey != "s-ground" {
+			continue
+		}
+		switch n++; n {
+		case 1:
+			box := geometry.Solid{Bottom: []geometry.Point3{{0, -100, 900}, {900, -100, 900}, {900, 0, 900}, {0, 0, 900}}, Top: []geometry.Point3{{0, -100, 1100}, {900, -100, 1100}, {900, 0, 1100}, {0, 0, 1100}}}
+			o.Shutter = &geometry.Shutter{Kind: "roller", State: building.Planned, BoxSolid: &box, Assumed: []string{"box_width"}}
+		case 2:
+			o.Shutter = &geometry.Shutter{Kind: "roller", State: building.Existing}
+		}
+		if strings.Contains(o.Type, "door") {
+			o.Glass = &geometry.DoorGlass{Kind: "part"} // without measures nobody knows how it looks
+		}
+	}
+	for _, y := range g.Systems {
+		for i, node := range y.Nodes {
+			node.Hidden = i%5 == 4
+			if i%5 == 3 {
+				node.State = building.Planned
+			}
+		}
+	}
+	g.Site.Trenches = append(g.Site.Trenches, &geometry.Trench{SiteItem: geometry.SiteItem{ID: "e-trench"}})
+	g.Walls[3].Solids = nil
+	g.Rooms[2].Polygon, g.Rooms[2].Floor = nil, nil
+	return g
+}
+
+// Whatever the geometry has is drawn, named or counted. A new kind of part that a picture forgets fails here.
+func TestNothingIsLeftOutWithoutAWord(t *testing.T) {
+	list := map[string]*geometry.Geometry{"every kind": everyKind(t), "slope": derived(houses.Slope(t)), "two parts": derived(houses.TwoParts(t)),
+		"no height": derived(houses.WithoutHeight(t, "terraced-house", "s-attic"))}
+	for _, name := range []string{"detached-house", "terraced-house", "office"} {
+		list[name] = example(t, name)
+	}
+	dirs, err := filepath.Glob("../../geometry/testdata/*/nosquare.yaml")
+	if err != nil || len(dirs) == 0 {
+		t.Fatal("no buildings for tests", err)
+	}
+	for _, x := range dirs {
+		list[filepath.Base(filepath.Dir(x))] = derived(houses.Open(t, filepath.Dir(x)))
+	}
+	for name, g := range list {
+		look := func(what What, wanted []string) {
+			t.Helper()
+			s := parts(t, g, what)
+			if s.seen.More > 0 { // the lists are full
+				return
+			}
+			for id := range s.told {
+				if !s.drawn[id] && !slices.Contains(ids(s.seen.NotDrawn), id) {
+					t.Errorf("%s %+v: %s counts as drawn and is not in the picture", name, what, id)
+				}
+			}
+			for _, id := range wanted {
+				if !s.drawn[id] && !s.left[id] && !slices.Contains(ids(s.seen.NotDrawn), id) {
+					t.Errorf("%s %+v: nothing says that %s is not in the picture", name, what, id)
+				}
+			}
+		}
+		look(What{}, everything3D(g, func(string, []string) bool { return true }))
+		for _, x := range g.Storeys {
+			look(What{Storey: x.ID}, everything3D(g, func(storey string, more []string) bool { return storey == x.ID || slices.Contains(more, x.ID) }))
+		}
+		for i, r := range g.Rooms {
+			if i > 12 || len(r.Polygon) == 0 {
+				continue
+			}
+			for _, from := range []string{"", "above"} {
+				var wanted []string
+				for _, e := range g.Elements {
+					if e.Room != nil && *e.Room == r.ID && e.State != building.Removed {
+						wanted = append(wanted, e.ID)
+					}
+				}
+				for _, o := range g.Openings {
+					if slices.ContainsFunc(o.Rooms[:], func(x *string) bool { return x != nil && *x == r.ID }) && o.State != building.Removed {
+						wanted = append(wanted, o.ID)
+					}
+				}
+				for _, y := range g.Systems {
+					for _, n := range y.Nodes {
+						if n.Room == r.ID && n.Ground == nil && n.State != building.Removed {
+							wanted = append(wanted, n.ID)
+						}
+					}
+				}
+				look(What{Room: r.ID, From: from}, append(wanted, r.ID))
+			}
+		}
+	}
+}
+
+func derived(h *houses.House) *geometry.Geometry {
+	_, r := h.Derive()
+	return r.Geometry
+}
+
+// everything3D are the ids of a storey, or of the house with all that belongs to none. Points, axes, the edge of the plot,
+// crossings and holes in slabs are no things of their own, and found lines are counted by who asks for the picture.
+func everything3D(g *geometry.Geometry, in func(storey string, more []string) bool) (result []string) {
+	house := in("", nil)
+	add := func(id string, state building.State, yes bool) {
+		if yes && state != building.Removed {
+			result = append(result, id)
+		}
+	}
+	for _, x := range g.Rooms {
+		add(x.ID, x.State, in(x.Storey, nil))
+	}
+	for _, x := range g.Walls {
+		add(x.ID, x.State, in(x.Storey, nil))
+	}
+	for _, x := range g.Openings {
+		add(x.ID, x.State, in(x.Storey, x.Storeys))
+	}
+	for _, x := range g.Stairs {
+		add(x.ID, x.State, in(x.From, nil))
+	}
+	for _, x := range g.Elements {
+		add(x.ID, x.State, in(x.Storey, x.Storeys) && (house || x.On == nil))
+	}
+	for _, y := range g.Systems {
+		for _, x := range y.Nodes {
+			add(x.ID, x.State, in(x.Storey, nil))
+		}
+		for _, x := range y.Segments {
+			add(x.ID, x.State, house || in("-", x.Storeys) && !rainwater(x))
+		}
+	}
+	for _, x := range g.Roofs {
+		add(x.ID, x.State, house)
+	}
+	for _, x := range g.Solar {
+		add(x.ID, x.State, house)
+	}
+	for _, x := range g.Around {
+		add(x.ID, x.State, house)
+	}
+	if g.Site != nil && house {
+		for _, x := range g.Site.Areas {
+			add(x.ID, x.State, true)
+		}
+		for _, x := range g.Site.Barriers {
+			add(x.ID, x.State, true)
+		}
+		for _, x := range g.Site.Objects {
+			add(x.ID, x.State, true)
+		}
+		for _, x := range g.Site.Trenches {
+			add(x.ID, x.State, true)
+		}
+		for _, x := range g.Site.Banks {
+			add(x.ID, x.State, true)
+		}
+		for _, x := range g.Site.Unplaced {
+			add(x.ID, x.State, true)
+		}
+	}
+	return result
+}
+
+// Built in is part of the house: it is dashed when its place is not known, and see-through when it is only planned.
+func TestBuiltInIsNoFurniture(t *testing.T) {
+	g := everyKind(t)
+	bench := g.Elements[slices.IndexFunc(g.Elements, func(e *geometry.Element) bool { return e.ID == "e-built-in" })]
+	bench.Provenance, bench.SizeProvenance, bench.Assumed = observation.Survey, observation.Survey, nil
+	// only the bench, so that nothing else is dashed or planned
+	drawn := func() *scene {
+		s := parts(t, g, What{Room: "r-kitchen"})
+		s.looks = map[string]int{}
+		s.element(bench)
+		return s
+	}
+	s := drawn()
+	if !slices.Contains(ids(s.seen.Rough), "e-built-in") {
+		t.Errorf("a place that is not known is no estimate: %+v", s.seen.Rough)
+	}
+	for name := range s.looks {
+		if !strings.Contains(name, " dashed") {
+			t.Errorf("%s: the edges are closed although nobody knows the place", name)
+		}
+	}
+	bench.State = building.Planned
+	s = drawn()
+	if len(s.looks) == 0 {
+		t.Error("the bench is not drawn")
+	}
+	for name := range s.looks {
+		if !strings.Contains(name, " planned") {
+			t.Errorf("%s: planned and built in, and drawn like what is there", name)
+		}
+	}
+}
+
+func TestShuttersAndEavesAreTold(t *testing.T) {
+	s := parts(t, everyKind(t), What{Storey: "s-ground"})
+	words := strings.Join(s.seen.Remarks, " ")
+	for _, want := range []string{"only their boxes", "have shutters, which the picture does not show", "These doors have glass"} {
+		if !strings.Contains(words, want) {
+			t.Errorf("%q is missing in %s", want, words)
+		}
+	}
+	if _, ok := s.looks["shutter dashed planned"]; !ok {
+		t.Errorf("the box of the shutter is not drawn: %v", s.looks)
+	}
+	if !slices.ContainsFunc(s.seen.Planned, func(x Thing) bool { return x.Why == "only its shutter is planned" }) {
+		t.Errorf("the shutter is not named as planned: %v", s.seen.Planned)
+	}
+	roof := parts(t, example(t, "detached-house"), What{})
+	if !slices.ContainsFunc(roof.seen.Rough, func(x Thing) bool { return x.ID == "e-roof" && strings.Contains(x.Why, "eaves") }) {
+		t.Errorf("the assumed cut of the eaves is not told: %v", roof.seen.Rough)
+	}
+}
+
+// A drawing that worked for too long says the same as one that has too much in it.
+func TestTooLongIsTooMuch(t *testing.T) {
+	ctx, stop := context.WithCancelCause(t.Context())
+	stop(picture.ErrTooMuch)
+	if _, _, err := Picture(ctx, example(t, "detached-house"), What{Room: "r-kitchen"}, "en"); fault.CodeOf(err) != fault.Limit || !strings.Contains(err.Error(), "in this room for a picture") {
+		t.Error(err)
+	}
+	gone, end := context.WithCancel(t.Context())
+	end()
+	if _, _, err := Picture(gone, example(t, "detached-house"), What{Room: "r-kitchen"}, "en"); !errors.Is(err, context.Canceled) {
+		t.Error(err)
 	}
 }

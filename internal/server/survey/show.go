@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/layer87-labs/nosquare/fault"
+	"github.com/layer87-labs/nosquare/internal/picture"
 	"github.com/layer87-labs/nosquare/internal/show"
 )
 
@@ -22,7 +23,7 @@ type ShowArgs struct {
 // working ends a context after so much work of this process. Time on the clock would refuse an ordinary house whenever the
 // machine is busy; the time of the whole run limits that already.
 func working(ctx context.Context, most time.Duration) (context.Context, context.CancelFunc) {
-	ctx, stop := context.WithCancel(ctx)
+	ctx, stop := context.WithCancelCause(ctx)
 	before := worked()
 	go func() {
 		tick := time.NewTicker(20 * time.Millisecond)
@@ -33,13 +34,13 @@ func working(ctx context.Context, most time.Duration) (context.Context, context.
 				return
 			case <-tick.C:
 				if worked()-before > most {
-					stop()
+					stop(picture.ErrTooMuch)
 					return
 				}
 			}
 		}
 	}()
-	return ctx, stop
+	return ctx, func() { stop(nil) }
 }
 
 // show draws the building as it is stored.
@@ -55,18 +56,16 @@ func (j *job) show(ctx context.Context, now *state) (*Result, error) {
 	runtime.GC()
 	drawing, stop := working(ctx, j.Limits.Timeout*3/20) // others wait for the worker
 	defer stop()
-	picture, seen, err := show.Picture(drawing, now.result.Geometry,
+	drawn, seen, err := show.Picture(drawing, now.result.Geometry,
 		show.What{Model: now.b, Skipped: now.result.Report.Skipped,
 			Of: args.Of, Storey: args.Storey, Room: args.Room, From: args.From, Without: args.Planned == "without", FoundLines: len(now.b.Found)}, j.Input.Tool.Language)
-	if err != nil && drawing.Err() != nil && ctx.Err() == nil {
-		return nil, fault.New(fault.Limit, "picture", "the picture took too long. Try again later, or look at a storey or a room")
-	} else if err != nil {
+	if err != nil {
 		return nil, err
 	}
 	result, err := answered(seen)
 	if err != nil {
 		return nil, err
 	}
-	result.Pictures = [][]byte{picture}
+	result.Pictures = [][]byte{drawn}
 	return result, nil
 }
