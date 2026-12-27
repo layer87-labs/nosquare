@@ -10,6 +10,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 - AI clients: what is in the way of something planned outside: surfaces with their m², trees, walls, trenches, shafts and lines, how deep a line will lie below the new surface or which point has to be measured for it, and how much lies outside the boundary. (#258)
 - Site plan with what is planned: the new surface lies visibly over the old one, with its area, and stands in the table of areas, marked as planned. Planned garages and sheds are drawn too. (#258)
 - AI clients: a picture from above reaches as far as what is planned outside. The guide has a recipe for a new driveway. (#258)
+- AI clients: `read_plan` names planned surfaces, garages, trees and the like outside, with their area or length. (#258)
 - Elevations and sections with the plot and what is planned show planned garages and trees, elevations planned surfaces too, dash-dotted, with their names below the drawing. (#258)
 - `nosquare check` names layers (`build_up`) that the building does not have, and a property on the plot that looks like one of the program and is none, such as `site.surfce`. The building opens as before. (#258)
 

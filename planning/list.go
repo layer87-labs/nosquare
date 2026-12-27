@@ -63,14 +63,15 @@ type Sum struct {
 
 // Plan is everything that is planned in a building.
 type Plan struct {
-	Lines    []Run   `json:"lines"`
-	Devices  []Piece `json:"devices"`
-	Panels   []Field `json:"panels"`
-	Roofs    []Slope `json:"roofs"`            // where panels could lie
-	Sides    []Side  `json:"sides,omitempty"`  // of the house, to say where something stands beside it
-	Around   []Next  `json:"around,omitempty"` // buildings and trees next door, which only cast shade
-	Material []Sum   `json:"material"`
-	Note     string  `json:"note"`
+	Lines    []Run     `json:"lines"`
+	Devices  []Piece   `json:"devices"`
+	Panels   []Field   `json:"panels"`
+	Roofs    []Slope   `json:"roofs"`                 // where panels could lie
+	Sides    []Side    `json:"sides,omitempty"`       // of the house, to say where something stands beside it
+	Outside  []Outside `json:"on_the_plot,omitempty"` // planned surfaces, garages, trees and the like
+	Around   []Next    `json:"around,omitempty"`      // buildings and trees next door, which only cast shade
+	Material []Sum     `json:"material"`
+	Note     string    `json:"note"`
 	// PanelsNote is there when panels are planned.
 	PanelsNote string `json:"panels_note,omitempty"`
 	// Sun is what Sun finds out. It takes a moment and is not there when nobody asked.
@@ -216,6 +217,7 @@ func List(b *building.Building, g *geometry.Geometry, lang string) Plan {
 			p.Devices = append(p.Devices, piece)
 		}
 	}
+	p.Outside = outside(b, g, lang, kind)
 	p.Panels, p.Overview = fields(b, g, lang, p.Roofs), overviewOf(b, g, lang, p.Roofs)
 	if len(p.Roofs) > 0 {
 		p.Sides = Sides(g, lang)
