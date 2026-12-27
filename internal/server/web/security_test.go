@@ -257,7 +257,7 @@ func TestSingleUseInParallel(t *testing.T) {
 			t.Fatal(err)
 		}
 		m := i.nextMail()
-		code := codePattern.FindString(m.Body)
+		code := codeOf(m)
 		var mu sync.Mutex
 		ok := 0
 		parallel(20, func(k int) {
@@ -292,7 +292,7 @@ func TestParallelCodeAttemptsAreCounted(t *testing.T) {
 	if n := i.count(`select max(attempts) from login_tokens`); n != 5 {
 		t.Errorf("%d attempts counted", n)
 	}
-	if _, err := i.auth.ByCode(t.Context(), store.Origin{}, codePattern.FindString(m.Body), browser, "", "en"); !errors.Is(err, auth.ErrInvalid) {
+	if _, err := i.auth.ByCode(t.Context(), store.Origin{}, codeOf(m), browser, "", "en"); !errors.Is(err, auth.ErrInvalid) {
 		t.Errorf("the right code still works: %v", err)
 	}
 }
