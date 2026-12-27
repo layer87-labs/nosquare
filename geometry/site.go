@@ -122,7 +122,10 @@ func (w *work) site() {
 		slices.ContainsFunc(out.Objects, func(x *SiteObject) bool { return x.outlined() && !thereToday(x.State) })
 	for _, x := range out.Objects {
 		below := slices.IndexFunc(out.Areas, func(a *SiteArea) bool { return recorded[a.ID] > recorded[x.ID] })
-		if other && x.outlined() && below >= 0 {
+		if !x.outlined() || below < 0 {
+			continue
+		}
+		if x.below = &below; other {
 			x.AreasBelow = &below
 		}
 	}

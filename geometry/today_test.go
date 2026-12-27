@@ -198,6 +198,8 @@ func TestEveryOrderOfWhatCoversTheGround(t *testing.T) {
 					switch {
 					case got == nil || math.Abs(*got-want) > 0.02 || math.Abs(sum-want) > 0.05:
 						t.Errorf("%s%v %v: %s has %v m², pieces %v, not %v", from, order, state, id, *got, sum, want)
+					case (from == "" || n > 0) && there(mine) && math.Abs(today.Extent(a).Area()/1e6-want) > 0.02:
+						t.Errorf("%s%v %v: %s has an extent of %v m², not %v", from, order, state, id, today.Extent(a).Area()/1e6, want)
 					case *got > whole[id].Area()/1e6+0.01:
 						t.Errorf("%s%v %v: %s is larger than its outline", from, order, state, id)
 					case n == 0 && *got != *a.Area.Value:

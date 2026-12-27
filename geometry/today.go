@@ -1,6 +1,7 @@
 package geometry
 
 import (
+	"cmp"
 	"math"
 	"slices"
 
@@ -56,8 +57,8 @@ func (g *Geometry) Today(k *plane.Kit) *Today {
 	for _, x := range g.Site.Objects {
 		if x.outlined() {
 			below := len(g.Site.Areas)
-			if x.AreasBelow != nil {
-				below = *x.AreasBelow
+			if n := cmp.Or(x.below, x.AreasBelow); n != nil {
+				below = *n
 			}
 			t.all = append(t.all, outlined{&x.SiteItem, x.Ring, false, 2 * below})
 		}
@@ -141,7 +142,8 @@ func (t *Today) belowPlan(a *SiteArea) plane.Shape {
 }
 
 // Extent is a surface as it is today, also where the ground is not known. One that is planned or gone has all its outline but
-// the house and what stands there or is planned to: it does not matter which other surfaces were recorded after it.
+// the house and what stands there or is planned to: it does not matter which other surfaces were recorded after it. It needs
+// a geometry that was just derived: a file does not say what lies on top of a shed when nothing is planned or gone.
 func (t *Today) Extent(a *SiteArea) plane.Shape {
 	off := []plane.Shape{t.onGround()}
 	low, high := plane.PlanRing(a.Ring).Bounds()
