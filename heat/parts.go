@@ -106,7 +106,9 @@ type Envelope struct {
 	// Needs are the temperatures that matter for this house and that nobody has said.
 	Needs []string `json:"needs,omitempty"`
 	Note  string   `json:"note"`
-	Day   string   `json:"day"` // what a figure for one day does not say
+
+	incomplete string // that parts of the building are missing
+	Day        string `json:"day"` // what a figure for one day does not say
 	// Plan compares the house with the one after the planned measures; nil without any.
 	Plan *Plan `json:"plan,omitempty"`
 
@@ -153,7 +155,7 @@ func Rooms(b *building.Building, g *geometry.Geometry, lang string) *Envelope {
 func (c *Surface) Skin(b *building.Building, g *geometry.Geometry, lang string) *Envelope {
 	all, gaps := c.faces, c.gaps
 	said := b.Heat.Clone()
-	e := &Envelope{Rooms: []Room{}, Groups: []Group{}, Parts: []Part{}, Gaps: slices.Clone(gaps), known: map[string]bool{}, assumable: map[string]bool{}}
+	e := &Envelope{Rooms: []Room{}, Groups: []Group{}, Parts: []Part{}, Gaps: slices.Clone(gaps), known: map[string]bool{}, assumable: map[string]bool{}, incomplete: g.Incomplete(lang)}
 	heated, own := map[string]*bool{}, map[string]*float64{}
 	for _, r := range said.Rooms {
 		heated[r.Room], own[r.Room] = &r.Heated, r.Temperature

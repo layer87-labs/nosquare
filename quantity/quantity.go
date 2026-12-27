@@ -252,7 +252,10 @@ func Of(b *building.Building, g *geometry.Result, sel Selection, lang string) (*
 		list.Gaps = append(list.Gaps, *gap)
 	}
 	slices.SortFunc(list.Gaps, func(a, b Gap) int { return cmp.Or(cmp.Compare(a.Type, b.Type), cmp.Compare(a.What, b.What)) })
-	list.Notes = append(doubled, layered...)
+	if missing := g.Geometry.Incomplete(lang); missing != "" {
+		list.Notes = append(list.Notes, missing)
+	}
+	list.Notes = slices.Concat(list.Notes, doubled, layered)
 	for _, l := range list.Lines {
 		if text := i18n.T(lang, notDrawn); slices.Contains(l.Details, text) {
 			list.Notes = append(list.Notes, i18n.T(lang, "%s: %s m of the sum are a straight line only. Nobody has drawn the way yet, so more is needed.", c.plural(l.Type), property.Text(c.b.Registry, "", l.Count, lang)))

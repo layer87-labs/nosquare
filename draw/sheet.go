@@ -360,6 +360,9 @@ func (m *Model) titleBlock(d *drawing, number, total int, meta Meta, size string
 	notes := append([]string{
 		units + " " + rounding, quality[0], strings.Join(append(quality[1:], word["convention"]), " "),
 	}, d.notes...)
+	if missing := m.g.Incomplete(m.language); missing != "" {
+		notes = slices.Insert(notes, 0, missing)
+	}
 	if m.planned && m.hasPlanned() {
 		notes = append(notes, word["planned_note"])
 	}

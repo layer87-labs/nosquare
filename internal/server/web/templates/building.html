@@ -7,6 +7,7 @@
 </div>
 {{if not .Data.Head}}<div class="notice"><p>{{.T "building.old" "seq" (print .Data.Shown.Seq)}} <a href="/buildings/{{$b.ID}}">{{.T "building.to_head"}}</a></p></div>{{end}}
 {{if .Data.Shown.Info.Rooms}}{{with .Data.Shown.Info.Suspects}}<div class="notice"><p>{{$.T "building.suspects"}}: {{.}}{{if and $b.CanWrite $.Data.Head}} · <a href="/buildings/{{$b.ID}}/todo#findings">{{$.T "building.look"}}</a>{{end}}</p></div>{{end}}
+<div class="notice" role="status" data-unreadable hidden><p><strong>{{.T "building.unreadable"}}</strong> <span data-reason></span></p><p>{{.T "building.unreadable_next"}}</p><p class="small" data-report hidden>{{.T "error.trace"}} <code></code></p></div>
 <div class="overview"><nav class="ways" aria-label="{{.T "ways.label"}}">
   <a class="card" href="/buildings/{{$b.ID}}/sheets">{{if $b.CanWrite}}<strong>{{.T "ways.measure"}}</strong><small>{{.T "ways.measure_about"}}</small>{{else}}<strong>{{.T "sheets.title"}}</strong>{{end}}</a>
   <a class="card" href="/buildings/{{$b.ID}}/found">{{if $b.CanWrite}}<strong>{{.T "ways.line"}}</strong><small>{{.T "ways.line_about"}}</small>{{else}}<strong>{{.T "found.title"}}</strong>{{end}}</a>
