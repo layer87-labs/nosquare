@@ -360,6 +360,10 @@ func (w *work) roofsOver(storey string, state building.State, shape plane.Shape,
 		}
 		claims = append(claims, claim{mine, i})
 	}
+	// a wall that stands a few mm in front of the eaves does not go up to another roof that is planned or gone
+	if slices.ContainsFunc(claims, func(c claim) bool { return counts(state, w.undersides[c.i].state) }) {
+		claims = slices.DeleteFunc(claims, func(c claim) bool { return !counts(state, w.undersides[c.i].state) && w.open(c.shape, 10).Empty() })
+	}
 	return claims
 }
 
@@ -392,8 +396,9 @@ func (w *work) endsAt(storey string, state building.State, shape, above plane.Sh
 	if above.Empty() {
 		return map[int]plane.Shape{low: shape}
 	}
-	// a wall below that storey goes on up to it
-	free := w.Intersection(w.open(w.Difference(shape, above), 10), shape)
+	// a wall below that storey goes on up to it, also where it is a few mm off; the plan says that, as a part of a wall below
+	// a roof can be thin itself
+	free := w.Intersection(w.open(w.Difference(w.Union(union(w, w.outlines[storey]), shape), above), 10), shape)
 	return map[int]plane.Shape{low: free, high: w.Difference(shape, free)}
 }
 
