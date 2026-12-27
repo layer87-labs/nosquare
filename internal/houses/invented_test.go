@@ -193,6 +193,14 @@ var named = []struct {
 		d.Setback, d.DormerSetback, d.Split, d.Low, d.Dormer = 500, 500, 4000, true, "shed"
 		d.Walls = map[string]string{"w-attic-1": "planned"}
 	}, "dormer closed", 0},
+	{"dormer that ends short of the main roof", func(d *Design) { oddDormer(d, "short") }, "dormer closed", 0},
+	{"dormer in steps", func(d *Design) { oddDormer(d, "steps") }, "dormer closed", 0},
+	{"dormer in steps, open up to the roof", func(d *Design) { oddDormer(d, "steps"); d.Low = false }, "rooms empty", 0},
+	{"dormer that is steeper at the back, above an inner wall", func(d *Design) { oddDormer(d, "bent"); d.Split = 3000 }, "dormer closed", 0},
+	{"dormer that is narrower at the back", func(d *Design) { oddDormer(d, "narrow") }, "dormer closed", 0},
+	{"dormer with a higher part in its middle", func(d *Design) { oddDormer(d, "tower"); d.Low = false }, "windows free", 0},
+	{"crack of 0.05 mm between a floor and the wall on it", func(d *Design) { *d = Invent(8700945) }, "closed", 0},
+	{"two pieces in the corner of a dormer", func(d *Design) { *d = Invent(700735) }, "nothing twice", 0},
 	{"side of a dormer that only just lies in an inner wall", func(d *Design) {
 		attic(d)
 		d.Split, d.Dormer, d.DormerFrom, d.DormerTo, d.DormerVerge = 4480, "shed", 1840, 4140, 300
@@ -212,6 +220,13 @@ var named = []struct {
 func attic(d *Design) {
 	d.Roof, d.Pitch, d.Overhang = "gable", 45, 500
 	d.Attic, d.Knee, d.DormerFrom, d.DormerTo = true, 400, 2500, 5500
+}
+
+// oddDormer is one above low rooms, on a wide house.
+func oddDormer(d *Design, shape string) {
+	attic(d)
+	d.Width, d.Depth, d.Knee, d.Low = 10000, 10000, 700, true
+	d.Dormer, d.DormerShape, d.DormerFrom, d.DormerTo = "shed", shape, 2000, 4600
 }
 
 // findings are the lines of every rule that does not hold.
@@ -544,6 +559,24 @@ func save(t *testing.T, d Design, dir string) {
 		}
 		if err := os.WriteFile(path, data, 0o644); err != nil {
 			t.Fatal(err)
+		}
+	}
+}
+
+func TestAShortSheetIsFoundUnlessItIsAtAWall(t *testing.T) {
+	box := func(x, y, width, depth float64) geometry.Solid {
+		ring := func(z float64) []geometry.Point3 {
+			return []geometry.Point3{{x, y, z}, {x + width, y, z}, {x + width, y + depth, z}, {x, y + depth, z}}
+		}
+		return geometry.Solid{Role: "body", Bottom: ring(2000), Top: ring(3000)}
+	}
+	for y, want := range map[float64]int{200: 0, 500: 1} { // the wall ends at 200
+		g := &geometry.Geometry{
+			Walls: []*geometry.Wall{{ID: "w-1", State: "existing", Solids: []geometry.Solid{box(0, 0, 3000, 200)}}},
+			Roofs: []*geometry.Roof{{ID: "e-dormer", State: "existing", Cheeks: []geometry.Solid{box(1000, y, 5, 100)}}},
+		}
+		if found := NoSheets(Design{}, g); len(found) != want {
+			t.Errorf("a sheet at y %.0f: found %v, want %d", y, found, want)
 		}
 	}
 }
