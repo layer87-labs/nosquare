@@ -3,6 +3,7 @@ package check
 import (
 	"context"
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/layer87-labs/nosquare/geometry"
@@ -69,5 +70,51 @@ func TestTheEffortForBodiesEnds(t *testing.T) {
 	}
 	if deep := c.inside(low.body(), beside.body()); !math.IsInf(deep, 1) {
 		t.Errorf("still looks: %v", deep)
+	}
+}
+
+// A board that leans over one leg of a corner bench, and stands on the floor in its dent.
+func TestWhatLeansInTheDentOfACornerIsNotInIt(t *testing.T) {
+	block := func(bottom, top []geometry.Point3) *standing {
+		p, ok := partOf(geometry.Solid{Bottom: bottom, Top: top})
+		if !ok {
+			t.Fatal("no body")
+		}
+		return &standing{parts: []part{p}}
+	}
+	at := func(z float64, plan ...[2]float64) (ring []geometry.Point3) {
+		for _, p := range plan {
+			ring = append(ring, geometry.Point3{p[0], p[1], z})
+		}
+		return ring
+	}
+	bench := func(z float64) []geometry.Point3 {
+		return at(z, [2]float64{0, 0}, [2]float64{2000, 0}, [2]float64{2000, 500}, [2]float64{500, 500}, [2]float64{500, 2000}, [2]float64{0, 2000})
+	}
+	board := func(z, x float64) []geometry.Point3 {
+		return at(z, [2]float64{x, 600}, [2]float64{x + 40, 600}, [2]float64{x + 40, 1000}, [2]float64{x, 1000})
+	}
+	c := checking(t.Context())
+	for _, x := range []struct {
+		foot, head  float64
+		least, most float64
+	}{
+		{900, 300, 0, 0},      // 600 from the wall where the bench ends, 100 before it
+		{900, 0, 40, 70},      // 450 there, 50 in it
+		{500, -100, 200, 420}, // 200 there: right in the leg
+	} {
+		a, b := block(bench(0), bench(1000)), block(board(0, x.foot), board(2000, x.head))
+		if deep := c.overlap(a, b); deep < x.least || deep > x.most {
+			t.Errorf("from %v to %v it is %v in the bench, want %v to %v", x.foot, x.head, deep, x.least, x.most)
+		}
+		low, high := bench(0), bench(1000) // entered the other way round
+		slices.Reverse(low)
+		slices.Reverse(high)
+		if back := c.overlap(block(low, high), b); math.Abs(back-c.overlap(a, b)) > 1 {
+			t.Errorf("%v with the corners the other way round", back)
+		}
+		if one, other := c.overlap(a, b), c.overlap(b, a); one != other {
+			t.Errorf("%v one way, %v the other way round", one, other)
+		}
 	}
 }
