@@ -3,6 +3,7 @@ package plane
 import (
 	"cmp"
 	"context"
+	"errors"
 	"math"
 	"slices"
 
@@ -26,6 +27,9 @@ type Kit struct {
 
 	// Extra says that the whole stands without what is being computed: something too far away is no wrong input then.
 	Extra bool
+
+	// Defects are the panics that Try has caught. Nobody sees them otherwise.
+	Defects []*fault.Panic
 
 	// Probe is called before every operation. Tests let them fail with it, one after the other.
 	Probe func()
@@ -67,6 +71,9 @@ func (k *Kit) Try(do func()) error {
 		do()
 		return nil
 	}()
+	if caught := new(fault.Panic); errors.As(defect, &caught) {
+		k.Defects = append(k.Defects, caught)
+	}
 	if ended := k.ctx.Err(); ended != nil {
 		k.err = ended
 		return nil

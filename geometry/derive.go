@@ -81,7 +81,6 @@ type work struct {
 	positions       map[string][]*observation.Observation
 	pointProvenance map[string]Provenance
 	skipped         []Skipped
-	defects         []*fault.Panic
 	partly          map[string]partly // of lines and trenches in the garden without a place
 
 	rings      map[string]plane.Ring // of rooms
@@ -145,7 +144,7 @@ func Derive(ctx context.Context, b *building.Building, options Options) (result 
 	if err := w.assemble(); err != nil {
 		return nil, err
 	}
-	return &Result{w.out, w.report(), plan, w.thickness, w.defects}, nil
+	return &Result{w.out, w.report(), plan, w.thickness, w.Defects}, nil
 }
 
 // Write stores a result in the building it was derived from.
@@ -420,6 +419,40 @@ func (w *work) sortObservations() {
 
 // assemble builds the parts in the order in which they need each other.
 func (w *work) assemble() error {
+	w.step("outlines of the storeys", w.storeyOutlines)
+	if err := w.Err(); err != nil {
+		return err
+	}
+	if err := w.sitePoints(); err != nil {
+		return err
+	}
+	for _, x := range []struct {
+		name string
+		do   func()
+	}{
+		{"roofs and stairs", w.roofsAndStairs}, {"openings in slabs", w.slabOpenings}, {"", w.storeys}, {"slabs", w.slabs},
+		{"what closes the gaps below roofs", w.cheeks}, {"houses and trees around", w.around}, {"cuts of the eaves", w.eavesCuts},
+		{"objects and timbers", w.elements}, {"plot", w.site}, {linesStep, w.systems}, {"solar panels", w.solar},
+	} {
+		if x.name == "" { // without rooms and walls there is no house, and all else points to them
+			x.do()
+		} else {
+			w.step(x.name, x.do)
+		}
+		if err := w.Err(); err != nil {
+			return err
+		}
+	}
+	for _, step := range []func(){w.afterwards, w.summary} {
+		step()
+		if err := w.Err(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (w *work) storeyOutlines() {
 	for _, s := range w.b.Storeys {
 		rings := s.Rings()
 		if len(rings) == 0 || !w.known(slices.Concat(rings...)...) {
@@ -435,18 +468,6 @@ func (w *work) assemble() error {
 		}
 		w.outlines[s.ID] = found
 	}
-	if err := w.sitePoints(); err != nil {
-		return err
-	}
-	for _, step := range []func(){
-		w.roofsAndStairs, w.slabOpenings, w.storeys, w.slabs, w.cheeks, w.around, w.eavesCuts, w.elements, w.site, w.systems, w.solar, w.afterwards, w.summary,
-	} {
-		step()
-		if err := w.Err(); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // afterwards adds what follows from the parts together.

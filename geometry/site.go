@@ -716,7 +716,7 @@ func (w *work) coverage(n *building.Node, at *position) plane.Ring {
 
 // crossings finds the places where two lines cross in plan.
 func (w *work) crossings() {
-	if w.plot == nil {
+	if w.plot == nil || w.out.Site == nil {
 		return
 	}
 	type leg struct {
@@ -919,7 +919,11 @@ func (w *work) unplaced() {
 			add(e.ID, e.Named, "trench", e.Type, "", e.State)
 		}
 	}
-	for _, s := range w.b.Systems {
+	systems := w.b.Systems
+	if slices.ContainsFunc(w.out.Broken, func(x *Broken) bool { return x.Step == linesStep }) {
+		systems = nil // they are missing for another reason than their place
+	}
+	for _, s := range systems {
 		garden := map[string]bool{}
 		for _, n := range s.Nodes {
 			if n.Placement != nil && n.Placement.Host.Point != "" {

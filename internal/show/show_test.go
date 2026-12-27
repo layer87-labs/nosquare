@@ -453,19 +453,24 @@ func everyKind(t *testing.T) *geometry.Geometry {
 	return g
 }
 
+// everyHouse is false with the race detector.
+var everyHouse = true
+
 // Whatever the geometry has is drawn, named or counted. A new kind of part that a picture forgets fails here.
 func TestNothingIsLeftOutWithoutAWord(t *testing.T) {
-	list := map[string]*geometry.Geometry{"every kind": everyKind(t), "slope": derived(houses.Slope(t)), "two parts": derived(houses.TwoParts(t)),
-		"no height": derived(houses.WithoutHeight(t, "terraced-house", "s-attic"))}
-	for _, name := range []string{"detached-house", "terraced-house", "office"} {
-		list[name] = example(t, name)
-	}
-	dirs, err := filepath.Glob("../../geometry/testdata/*/nosquare.yaml")
-	if err != nil || len(dirs) == 0 {
-		t.Fatal("no buildings for tests", err)
-	}
-	for _, x := range dirs {
-		list[filepath.Base(filepath.Dir(x))] = derived(houses.Open(t, filepath.Dir(x)))
+	list := map[string]*geometry.Geometry{"every kind": everyKind(t), "slope": derived(houses.Slope(t))}
+	if everyHouse {
+		list["two parts"], list["no height"] = derived(houses.TwoParts(t)), derived(houses.WithoutHeight(t, "terraced-house", "s-attic"))
+		for _, name := range []string{"detached-house", "terraced-house", "office"} {
+			list[name] = example(t, name)
+		}
+		dirs, err := filepath.Glob("../../geometry/testdata/*/nosquare.yaml")
+		if err != nil || len(dirs) == 0 {
+			t.Fatal("no buildings for tests", err)
+		}
+		for _, x := range dirs {
+			list[filepath.Base(filepath.Dir(x))] = derived(houses.Open(t, filepath.Dir(x)))
+		}
 	}
 	for name, g := range list {
 		look := func(what What, wanted []string) {

@@ -565,6 +565,7 @@ func TestStatedWallThicknessWhenTheCornersAreNamedOtherwise(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			houses.Sound(t, g)
 			i := slices.IndexFunc(g.Geometry.Walls, func(w *geometry.Wall) bool { return w.ID == "w-a-b" })
 			if w := g.Geometry.Walls[i].Thickness; w.Mean != 115 || w.Sigma != 10 || w.Provenance != "plan" {
 				t.Errorf("%s, revision %s: %+v", name, next, w)
