@@ -148,8 +148,8 @@ const OUTLINE = 0.4;
 /** With the ground see-through and the house solid. */
 const CLEAR: Partial<Record<Part['role'], number>> = { ground: 0.22, beyond: 0.08, area: 0.26, barrier: 0.5, object: 0.4, trench: 0.3, footprint: 0.6 };
 
-/** Linear colour of a token, null when there is none. */
-export const tokenColor = (token: string, theme: Theme) => (TOKENS[token] ? linear(TOKENS[token][theme === 'dark' ? 1 : 0]) : null);
+/** Linear colour of a token or of a material (#rrggbb), null for anything else. */
+export const tokenColor = (token: string, theme: Theme) => (TOKENS[token] ? linear(TOKENS[token][theme === 'dark' ? 1 : 0]) : token.startsWith('#') ? linear(token) : null);
 
 /** Everything that stands around the house is there: with the whole building as chosen, with the storey at ground level when somebody asks for it. */
 export const gardenShown = (state: ViewState, model: Model, level: number | null): boolean =>
@@ -246,6 +246,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     if (level !== null && !walk && !bones && !isSelected && !beam && model.overhead.get(e.id)?.has(level)) return HIDDEN;
     // Slabs without their floor build-up have a body of their own.
     if (e.kind === 'slab' && part.when !== 'lid' && bones !== (part.when === 'bones')) return HIDDEN;
+    if (part.plan && (part.plan === 'with') !== states.has('planned')) return HIDDEN;
     if (part.when === 'apart' && !apart) return HIDDEN;
     const inFront = e.kind === 'wall' && state.room !== null && !walk && e.rooms.includes(state.room) && cutaway.has(e.id);
     if (part.when === 'front' && !(inFront && state.mode === 'solid')) return HIDDEN;

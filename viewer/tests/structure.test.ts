@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { parseGeometry } from '../src/contract.ts';
 import { Model } from '../src/model.ts';
 import type { Part } from '../src/scene/batch.ts';
-import { buildParts } from '../src/scene/parts.ts';
-import { makeStyler } from '../src/scene/styles.ts';
+import { buildParts, cutColor } from '../src/scene/parts.ts';
+import { makeStyler, tokenColor } from '../src/scene/styles.ts';
 import { decodeState, encodeState, initialState, type ViewState } from '../src/state.ts';
 
 const load = (id: string) => new Model(parseGeometry(JSON.parse(readFileSync(new URL(`../../examples/${id}/derived/geometry.json`, import.meta.url), 'utf8'))));
@@ -81,5 +81,37 @@ describe('a storey without a height', () => {
     // once as it is, once without what lies in the surface of the roof
     expect(rafters.map((p) => [p.flush?.as, p.levels])).toEqual([['whole', [1]], ['covered', [1]]]);
     for (const p of rafters) expect(p.solids).toHaveLength(raw.elements.find((e: { id: string }) => e.id === 'e-rafters-south').solids.length);
+  });
+});
+
+describe('colour of the wood', () => {
+  const colorOf = (material?: string) => {
+    const data = parseGeometry(JSON.parse(readFileSync(new URL('../../examples/detached-house/derived/geometry.json', import.meta.url), 'utf8')));
+    data.elements.find((e) => e.id === 'e-ridge-posts')!.props = material === undefined ? {} : { 'core.material': material };
+    data.materials['dark oak'] = { ...data.materials.oak, color: '#664631' };
+    return buildParts(new Model(data)).find((p) => p.entity.id === 'e-ridge-posts')!.color;
+  };
+  it('is that of its kind, and that of wood as long as nobody named it', () => {
+    expect(colorOf('dark oak')).toBe('#664631');
+    expect(colorOf('oak')).toBe(house.geo.materials.oak.color);
+    expect(colorOf()).toBe('wood');
+  });
+  it('is that of a cut face too, which stays without one as long as nobody named it', () => {
+    const data = parseGeometry(JSON.parse(readFileSync(new URL('../../examples/detached-house/derived/geometry.json', import.meta.url), 'utf8')));
+    data.materials['dark oak'] = { ...data.materials.oak, color: '#664631' };
+    const post = data.elements.find((e) => e.id === 'e-ridge-posts')!;
+    const cut = (material?: string, id = post.id) => {
+      post.props = material === undefined ? {} : { 'core.material': material };
+      const model = new Model(data);
+      return cutColor(model, model.entities.get(id)!);
+    };
+    expect(cut('dark oak')).toBe('#664631');
+    expect(cut()).toBeNull();
+    expect(cut('dark oak', data.walls[0].id)).toBeNull();
+  });
+  it('is known to the light as well as to a section', () => {
+    expect(tokenColor('#664631', 'light')).toEqual(tokenColor('#664631', 'dark'));
+    expect(tokenColor('#664631', 'light')).not.toBeNull();
+    expect(tokenColor('nonsense', 'light')).toBeNull();
   });
 });

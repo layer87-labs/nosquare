@@ -64,6 +64,12 @@ export function materialColor(model: Model, material: string, fallback: string):
   return table.find(([re]) => re.test(m))?.[1] ?? fallback;
 }
 
+/** Colour of something that carries: wood has that of its own kind from the materials file, all else a token. */
+export function memberColor(model: Model, material: string, fallback: string): string {
+  const known = model.geo.materials[material];
+  return (known?.registered && known.category === 'wood' && known.color) || materialColor(model, material, fallback);
+}
+
 function shift(ring: P3[], dz: number): P3[] {
   return ring.map((p) => [p[0], p[1], p[2] + dz]);
 }
@@ -255,6 +261,12 @@ export function crossOn(panel: Solid): Solid[] {
 /** Carries something: a beam, a joist, a column. */
 export function isMember(model: Model, x: { type: string }): boolean {
   return model.geo.types[x.type]?.group === 'structure' || /beam|joist|column/.test(x.type.split(':')[1] ?? '');
+}
+
+/** Colour of the cut face of a member: what it is made of, if somebody recorded it. Everything else has none of its own. */
+export function cutColor(model: Model, entity: Entity): string | null {
+  const material = entity.kind === 'element' && isMember(model, entity.data) ? entity.data.props['core.material'] : undefined;
+  return typeof material === 'string' ? memberColor(model, material, '') : null;
 }
 
 /** Turns the building into drawable parts. Pure: no renderer, so tests can look at the result. */
@@ -523,7 +535,8 @@ export function buildParts(model: Model): PartInput[] {
     }
     if (!glass) for (const [color, solids] of byColor) slopes.push({ by: { entity: e, role: 'roof', color, levels: [level(e.storey)], state: r.state, outside: false }, faces: solids.flatMap((s) => facesOf(s, s.shafts, uncoveredSides(solids))) });
     for (const [color, solids] of byColor) solidsPart(e, 'roof', color, solids, [level(e.storey)], {}, glass ? undefined : 'ceiling'); // plaster seen from below
-    if (r.cheeks?.length) solidsPart(e, 'roof', 'facade', r.cheeks, [level(e.storey)]);
+    if (r.cheeks?.length) solidsPart(e, 'roof', 'facade', r.cheeks, [level(e.storey)], r.cheeks_planned && { plan: 'without' });
+    if (r.cheeks_planned?.length) solidsPart(e, 'roof', 'facade', r.cheeks_planned, [level(e.storey)], { plan: 'with' });
   }
 
   for (const f of geo.solar ?? []) {
@@ -574,7 +587,7 @@ export function buildParts(model: Model): PartInput[] {
     }
     const kind = x.type.split(':')[1] ?? '';
     const hollow = /void/.test(kind);
-    const color = hollow ? 'void' : /boxed/.test(kind) ? 'wall' : isMember(model, x) ? materialColor(model, String(x.props['core.material'] ?? (/ring|lintel|upstand/.test(kind) ? 'concrete' : 'timber')), 'wood') : /chimney/.test(kind) ? 'brick' : /window|skylight/.test(kind) ? 'glass' : /lift/.test(kind) ? 'metal' : geo.types[x.type]?.appearance === 'glass' ? 'glass' : typeof x.props['core.material'] === 'string' ? materialColor(model, x.props['core.material'], 'element') : 'element';
+    const color = hollow ? 'void' : /boxed/.test(kind) ? 'wall' : isMember(model, x) ? memberColor(model, String(x.props['core.material'] ?? (/ring|lintel|upstand/.test(kind) ? 'concrete' : 'timber')), 'wood') : /chimney/.test(kind) ? 'brick' : /window|skylight/.test(kind) ? 'glass' : /lift/.test(kind) ? 'metal' : geo.types[x.type]?.appearance === 'glass' ? 'glass' : typeof x.props['core.material'] === 'string' ? materialColor(model, x.props['core.material'], 'element') : 'element';
     if (isMember(model, x) && flushPart(e, color, solids, levels)) continue;
     for (const [l, piece] of storeyPieces(solids, levels)) solidsPart(e, hollow ? 'void' : color === 'glass' ? 'glass' : 'element', color, piece, [l]);
   }

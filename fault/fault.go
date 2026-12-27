@@ -74,6 +74,11 @@ func New(code Code, place, format string, args ...any) *Error {
 	return &Error{Code: code, Place: place, Message: text.In("en"), text: text}
 }
 
+// Told returns an error whose message was already written in both languages, as by another process.
+func Told(code Code, place, english, german string) *Error {
+	return New(code, place, "%s", i18n.Names{"en": english, "de": german})
+}
+
 // Wrap keeps the cause for errors.Is and errors.As.
 func Wrap(code Code, place string, cause error) *Error {
 	return &Error{Code: code, Place: place, Message: cause.Error(), cause: cause}
@@ -135,6 +140,9 @@ func CodeOf(err error) Code {
 	return ""
 }
 
+// Defect is all that a reader gets to know of a panic. What it was about is in the Panic behind the error, for the log.
+const Defect = "this is a defect of the program, please report it"
+
 // Panic is the cause of an error with the code E_INTERNAL.
 type Panic struct {
 	Value any
@@ -146,7 +154,7 @@ func (p *Panic) Error() string { return fmt.Sprint(p.Value) }
 // Recover turns a panic of the function that defers it into an error, so that one input cannot stop a server.
 func Recover(err *error) {
 	if value := recover(); value != nil {
-		failed := New(Internal, "", "this is a defect of the program, please report it: %.200s", fmt.Sprint(value))
+		failed := New(Internal, "", Defect)
 		failed.cause = &Panic{value, debug.Stack()}
 		*err = failed
 	}

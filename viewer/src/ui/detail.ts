@@ -9,6 +9,7 @@ import { isInternal, propertyName, propertyText, propsOf } from '../properties.t
 import { linesOf, raftersUnder, weakest } from '../rafters.ts';
 import { panelGap, slabMaterial } from '../scene/parts.ts';
 import { PROVENANCE_COLORS } from '../scene/styles.ts';
+import { shareOf, unsure } from '../shade.ts';
 import type { Format } from '../units.ts';
 import { gutterFall, RAIN_PIPE, GUTTER, waterWay } from '../water.ts';
 import { h, icon } from './dom.ts';
@@ -259,17 +260,13 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     if (!found) return [];
     if (found.too_large) return [quiet(w.shadeTooLarge)];
     const { shaded } = found;
-    const percent = (v: number) => `${format.number(v * 100, 0)} %`;
+    const percent = (v: number) => shareOf(v, w, (x, digits) => format.number(x, digits));
     const lost = h('ul', { class: 'lost' }, ...shaded.map((p) => h('li', {}, `${w.panelAt.replace('{row}', String(p.row)).replace('{column}', String(p.column))}: −${percent(p.lost)}`)));
     return [
       h('p', {}, shaded.length ? w.shadeSome.replace('{n}', String(shaded.length)).replace('{all}', String(found.good + shaded.length)) : w.shadeNone),
       shaded.length > 8 ? h('details', {}, h('summary', {}, w.which), lost) : shaded.length ? lost : null,
       quiet(w.shadeAll.replace('{n}', percent(found.lost))),
-      ...(sun.uncounted ?? []).map((name) => h('p', { class: 'warn' }, w.uncounted.replace('{name}', name))),
-      ...(sun.open ?? []).map((name) => h('p', { class: 'warn' }, w.seeThrough.replace('{name}', name))),
-      ...(sun.left_out ?? []).map((name) => h('p', { class: 'warn' }, w.leftOut.replace('{name}', name))),
-      ...(sun.guessed ?? []).map((name) => h('p', { class: 'warn' }, w.guessed.replace('{name}', name))),
-      sun.north_assumed ? h('p', { class: 'warn' }, w.northAssumed) : null,
+      ...unsure(sun, w).map((text) => h('p', { class: 'warn' }, text)),
     ];
   };
 

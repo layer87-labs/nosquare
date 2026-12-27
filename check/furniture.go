@@ -25,6 +25,8 @@ type part struct {
 	leans     *plane.Convex // the body itself, when it does not stand upright between two level ends
 	around    *plane.Convex // of an upright one, once somebody has asked for it
 	dents     bool          // the plan has some
+	// pieces are those of an upright one with dents, once somebody has asked for them.
+	pieces []plane.Convex
 }
 
 type standing struct {
@@ -85,6 +87,28 @@ func (c *checker) inside(a, b *plane.Convex) float64 {
 		return math.Inf(1)
 	}
 	return a.Inside(b)
+}
+
+// within is how deep a body is in the pieces of one that goes around a corner, so that what leans in its dent is not in it.
+// Each piece alone says too little, and together they say rather too much.
+func (c *checker) within(p, around *part) (depth float64) {
+	if !around.dents || p.leans == nil {
+		return math.Inf(1)
+	}
+	if around.pieces == nil {
+		var bottom, top []geometry.Point3
+		for _, q := range around.plan {
+			bottom, top = append(bottom, q.At(around.low)), append(top, q.At(around.high))
+		}
+		around.pieces, _ = c.Convex(bottom, top) // all around it when it cannot be taken apart, so nothing is overlooked
+	}
+	if len(around.pieces) == 0 {
+		return math.Inf(1)
+	}
+	for i := range around.pieces {
+		depth += max(0, c.inside(p.leans, &around.pieces[i]))
+	}
+	return depth
 }
 
 // solidPlan is the plan of a solid; its rings can lie beside each other.
@@ -217,7 +241,7 @@ func (c *checker) overlap(a, b *standing) float64 {
 				continue
 			}
 			if p.leans != nil || q.leans != nil { // the box around it says too much
-				depth = min(depth, c.inside(p.body(), q.body()))
+				depth = min(depth, c.inside(p.body(), q.body()), c.within(p, q), c.within(q, p))
 			}
 			deepest = max(deepest, depth)
 		}

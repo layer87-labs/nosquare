@@ -38,7 +38,8 @@ func (w *work) systems() {
 			if mistaken(n.State, n.Props) && !w.ended(n.ID) {
 				continue
 			}
-			if node := w.node(n, gangs); node != nil {
+			var node *Node
+			if w.part(NotComputed, n.ID, func() { node = w.node(n, gangs) }) && node != nil {
 				nodes[n.ID] = node
 				owned[i] = append(owned[i], node)
 				for _, p := range node.Ports {
@@ -56,8 +57,8 @@ func (w *work) systems() {
 			Controls: s.Controls,
 		}
 		for _, g := range s.Segments {
-			segment := w.segment(g, ports, nodes)
-			if segment == nil {
+			var segment *Segment
+			if !w.part(NotComputed, g.ID, func() { segment = w.segment(g, ports, nodes) }) || segment == nil {
 				continue
 			}
 			result.Segments = append(result.Segments, segment)

@@ -241,6 +241,7 @@ func TestManyWallsKeepTheirGroundAndTooManyAreRefusedAtOnce(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		houses.Sound(t, r)
 		return r, ctx.heights
 	}
 	r, heights := derive(70)

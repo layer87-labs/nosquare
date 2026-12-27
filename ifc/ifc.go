@@ -184,7 +184,11 @@ func (w *writer) structure() {
 	if ground := w.g.Building.Ground; ground != nil {
 		terrain = ground.Value
 	}
-	w.building.entity = w.add("IFCBUILDING", w.guid(w.g.Building.ID), nil, name, nil, nil, w.building.place, nil, nil,
+	var remark any
+	if missing := w.g.Incomplete(w.language); missing != "" {
+		remark = missing
+	}
+	w.building.entity = w.add("IFCBUILDING", w.guid(w.g.Building.ID), nil, name, remark, nil, w.building.place, nil, nil,
 		enum("ELEMENT"), nil, terrain, nil)
 	if ground := w.g.Building.Ground; ground != nil && ground.Value != nil {
 		w.describe(w.building.entity, w.g.Building.ID, "Nosquare_Survey", certainty("Terrain", ground.Provenance, ground.Determined)...)
