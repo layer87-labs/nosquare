@@ -34,14 +34,21 @@ var (
 // place and not bigger than the mistake explains. They are logged and do not fail; everything else about the house still
 // counts. Each needs an issue, and a house in named that shows it. testdata/known.txt has every one of them for the houses
 // of a pull request, so that a new mistake cannot hide behind an old one there.
-//
-//	{300, "nothing twice", regexp.MustCompile(`^wall w-1-\d+ and roof e-wing`), func(d Design, f finding) bool { return d.WingWidth != 0 && f.size < 100 }},
 var known = []struct {
 	issue int
 	rule  string
 	line  *regexp.Regexp
 	when  func(Design, finding) bool
-}{}
+}{
+	// a strip between the front edge of the dormer and the back of the wall below it
+	{279, "windows free", regexp.MustCompile(`^wall \S+ stands in op-attic-`), func(d Design, f finding) bool {
+		return d.DormerSetback > 0 && f.y >= float64(d.DormerSetback-d.DormerOverhang) && f.y <= float64(d.Wall) && f.x > float64(d.DormerFrom) && f.x < float64(d.DormerTo)
+	}},
+	{280, "walls alone", regexp.MustCompile(`^piece below the edge of e-dormer stands in front of wall w-attic-4 `), func(d Design, f finding) bool {
+		return d.DormerSetback > 0 && d.Walls["w-attic-4"] == "low" && f.x > float64(d.DormerTo) && f.x < float64(d.DormerTo+d.DormerVerge) &&
+			f.y > float64(d.DormerSetback+d.Wall) && f.y < float64(d.DormerSetback+d.Wall+100)
+	}},
+}
 
 // finding is a line that a rule gives: its place, its size in litres or m², and what the parentheses of a pattern found.
 type finding struct {
@@ -143,6 +150,27 @@ var named = []struct {
 		attic(d)
 		d.Wall, d.Pitch, d.Thick, d.Knee, d.Dormer, d.DormerFrom, d.DormerTo = 320, 37, 210, 750, "gable", 3030, 5490
 	}, "nothing twice", 0},
+	{"strip of wall below the front edge of a dormer", func(d *Design) {
+		attic(d)
+		d.Width, d.Wall, d.Pitch, d.Overhang, d.Knee, d.Setback = 9750, 370, 33, 0, 710, 1000
+		d.Dormer, d.DormerFrom, d.DormerTo, d.DormerSetback, d.DormerOverhang = "shed", 4840, 8230, 500, 150
+	}, "windows free", 279},
+	{"strip of wall between the ridge of a dormer and a window", func(d *Design) {
+		attic(d)
+		d.Wall, d.Storeys, d.Split, d.WingWidth, d.WingDepth, d.Window = 370, 2, 6190, 3330, 1930, 1010
+		d.Pitch, d.Thick, d.Overhang, d.Knee, d.Setback = 51, 150, 0, 510, 500
+		d.Dormer, d.DormerFrom, d.DormerTo, d.DormerSetback, d.DormerOverhang = "gable", 2820, 4680, 500, 300
+	}, "windows free", 279},
+	{"strip of wall in thinner walls", func(d *Design) {
+		attic(d)
+		d.Wall, d.Pitch, d.Overhang, d.Knee, d.Setback = 220, 44, 0, 410, 1000
+		d.Dormer, d.DormerFrom, d.DormerTo, d.DormerSetback, d.DormerOverhang = "shed", 2530, 5330, 500, 300
+	}, "windows free", 279},
+	{"piece at the side of a dormer with a low wall", func(d *Design) {
+		attic(d)
+		d.Wall, d.Pitch, d.Thick, d.Overhang, d.Knee, d.Setback, d.Walls = 210, 39, 160, 0, 720, 1000, map[string]string{"w-attic-4": "low"}
+		d.Dormer, d.DormerFrom, d.DormerTo, d.DormerSetback, d.DormerOverhang, d.DormerVerge = "gable", 1580, 4950, 500, 150, 150
+	}, "walls alone", 280},
 	{"tower in a flat roof that nobody has cut out", func(d *Design) { d.Storeys, d.Height, d.Through = 2, 3200, 800 }, "as without", 0},
 	{"wall below a dormer too low", func(d *Design) {
 		attic(d)
