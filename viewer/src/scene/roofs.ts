@@ -106,7 +106,7 @@ export class Eaves {
       const z = height(o, x, y);
       const near = OUT * (Math.hypot(o.n[0], o.n[1]) / o.n[2]) + JOINS;
       if (Math.abs(z - p[2]) <= near) return { at: inRing(o.top, p[0] - out[0] * OUT, p[1] - out[1] * OUT) ? 'lies' : 'joint', by: o };
-      if (z > under && z - o.thick / o.n[2] < top) return { at: 'against' };
+      if (z > under && z - o.thick / o.n[2] < top) return { at: 'against', by: o };
     }
     for (const w of this.walls) {
       if (within(w.box, x, y) && !this.absent(w.state, s.roof) && w.high > under + 20 && w.low < top - 20 && inRing(w.ring, x, y)) return { at: 'against' };
@@ -268,7 +268,7 @@ export function roofParts({ model, eaves, roof, entity, levels, dashed }: RoofIn
           return;
         }
         for (const r of s.runs[k]) {
-          const token = r.at === 'free' ? s.looks[k].frontColor : color;
+          const token = r.at === 'free' || (r.at === 'against' && r.by) ? s.looks[k].frontColor : color; // a roof may hide only the lower part
           if (r.at === 'joint' && r.by!.roof === roof && r.by!.plane !== s.side.plane && mine.some((m) => m.side === r.by)) continue; // inside of the body
           if (!s.open) piece(front(token), r.from, r.to);
           else {

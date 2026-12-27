@@ -476,7 +476,8 @@ table.compare .num { padding-left: 14px; }
 .section text.letter { fill: var(--fg); font-weight: 600; }
 .options.roofs label { flex-wrap: wrap; }
 .options.swatches { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-@media (max-width: 480px) { .options.swatches label { flex-wrap: wrap; align-content: center; } .swatch + span { flex: 1 0 100%; } }
+.options.swatches label { flex-wrap: wrap; align-content: center; }
+.swatch + span { flex: 1 0 100%; }
 .swatch { flex: none; width: 48px; height: 30px; border-radius: 4px; border: 1px solid var(--border-strong); }
 .swatch .lines { fill: none; stroke: #000; stroke-opacity: .4; stroke-width: 1.5; }
 .options.roofs .section { flex: 1 1 100%; width: 150px; max-width: 190px; }

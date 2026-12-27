@@ -161,3 +161,19 @@ it('what was entered, and what is drawn without it', () => {
   expect(lookFacts(said)).toMatchObject({ differ: 0, instead: ['opening'], covering: ['clay tiles'] });
   expect(lookFacts(roof)).toMatchObject({ trim: null, color: null });
 });
+
+it('a dormer with a gable has a sheet in its valleys that ends level, and boards down to the roof below', () => {
+  const model = house((roof, geo) => {
+    const planes = [[[5200, 300, 5000], [7000, 300, 6200], [7000, 2629.75, 6200], [5200, 1129.75, 5000]], [[7000, 300, 6200], [8800, 300, 5000], [8800, 1129.75, 5000], [7000, 2629.75, 6200]]] as P3[][];
+    geo.roofs.push({ ...structuredClone(roof), id: 'e-gable', planes: planes.map((ring, i) => ({ ...structuredClone(roof.planes[0]), id: `side-${i}`, ring, underside: ring.map(([x, y, z]): P3 => [x, y, z - 360]), holes: [], pitch_deg: 33.7 })) });
+  });
+  const parts = drawn(model).filter((p) => p.entity.id === 'e-gable');
+  const sheet = parts.filter((p) => p.color === 'metal').flatMap(points);
+  expect(sheet.length).toBe(2 * 2 * 6); // two valleys, each on both sides, of two triangles
+  const heights = sheet.map((p) => p[2]);
+  for (const end of [5000, 6200]) expect(heights.filter((z) => Math.abs(z - end) < 12).length).toBe(sheet.length / 2);
+  // 5000 mm is above the other roof along the whole edge, but its lower part is hidden there from about the middle on
+  const front = (color: string) => parts.filter((p) => p.color === color && !p.mesh.look).flatMap((p) => points(p)).filter((p) => Math.abs(p[0] - 5200) < 0.5);
+  const reach = (color: string) => Math.max(...front(color).map((p) => p[1]));
+  expect(reach('trim_wood')).toBeGreaterThan(1100);
+});
