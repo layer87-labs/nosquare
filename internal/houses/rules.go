@@ -188,7 +188,7 @@ func DormerClosed(d Design, g *geometry.Geometry) []string {
 		for _, p := range r.Planes {
 			if r.ID == "e-roof" && p.ID == "south" {
 				main = plane.Fit(p.Ring)
-			} else if r.ID == "e-dormer" {
+			} else if strings.HasPrefix(r.ID, "e-dormer") {
 				above = append(above, kit.Intersection(plane.Polygon(plane.PlanRing(p.Ring)), plane.Polygon(inside)).Outline())
 			}
 		}
@@ -370,15 +370,25 @@ func RoomsEmpty(_ Design, g *geometry.Geometry) (result []string) {
 	const step = 150.0
 	all := bodies(g, kinds{walls: true, cheeks: true, slabs: true})
 	var edge plane.Ring
+	var parts []plane.Shape
+	under := slices.DeleteFunc(bodies(g, kinds{roofs: true}), func(b body) bool { return !strings.HasPrefix(b.id, "roof e-dormer") })
+	kit := plane.NewKit(context.Background())
 	for _, r := range g.Roofs {
-		if r.ID == "e-dormer" {
-			kit := plane.NewKit(context.Background())
-			var parts []plane.Shape
+		if strings.HasPrefix(r.ID, "e-dormer") {
 			for _, p := range r.Planes {
 				parts = append(parts, plane.Polygon(plane.PlanRing(p.Ring)))
 			}
-			edge = kit.Union(parts...).Outline()
 		}
+	}
+	if parts != nil {
+		edge = kit.Union(parts...).Outline()
+	}
+	// a side of a higher part of a dormer ends at the lower part beside it
+	above := func(b body, p plane.P2) bool {
+		return slices.ContainsFunc(under, func(o body) bool {
+			_, away := o.ring.Nearest(p)
+			return !strings.HasPrefix(o.id, "roof "+strings.TrimPrefix(b.id, "piece below the edge of ")+"/") && (away < 150 || o.ring.Contains(p)) && b.low.Z(p) > o.low.Z(p)-10
+		})
 	}
 	for _, r := range spaces(g) {
 		low, high := r.Polygon.Bounds()
@@ -398,7 +408,7 @@ func RoomsEmpty(_ Design, g *geometry.Geometry) (result []string) {
 					side = away < 150
 				}
 				for _, b := range all {
-					if side && piece(b) {
+					if piece(b) && (side || above(b, p)) {
 						continue
 					}
 					if span, ok := b.at(p); ok && !found[b.id] && min(span[1], r.ceiling.Z(p))-max(span[0], r.floor.Z(p)) > 50 {
@@ -414,7 +424,7 @@ func RoomsEmpty(_ Design, g *geometry.Geometry) (result []string) {
 
 // NothingTwice looks for two solids in the same place. Some are meant to be: a roof is not cut out below its dormer, a
 // slab reaches over the inner walls of the storey below, and pieces below the edge of a roof reach into the one below and
-// into each other at a corner. A ceiling has one part over each place too.
+// into those of another roof. A ceiling has one part over each place too.
 func NothingTwice(d Design, g *geometry.Geometry) (result []string) {
 	for _, view := range (kinds{walls: true, cheeks: true, roofs: d.Dormer == ""}).plans(d) {
 		result = add(result, twice(bodies(g, view)), view)
@@ -441,7 +451,7 @@ func twice(all []body) (result []string) {
 	})
 	for i, a := range all {
 		for _, b := range all[i+1:] {
-			if piece(a) && (piece(b) || strings.HasPrefix(b.id, "roof")) || piece(b) && strings.HasPrefix(a.id, "roof") {
+			if piece(a) && (piece(b) && a.id != b.id || strings.HasPrefix(b.id, "roof")) || piece(b) && strings.HasPrefix(a.id, "roof") {
 				continue
 			}
 			from, to := plane.P2{max(a.from[0], b.from[0]), max(a.from[1], b.from[1])}, plane.P2{min(a.to[0], b.to[0]), min(a.to[1], b.to[1])}
@@ -508,19 +518,25 @@ func inWindows(g *geometry.Geometry, view kinds) (result []string) {
 }
 
 // NoSheets looks for pieces of a roof a few millimetres thick, which nobody could build. A narrow part of a longer piece is
-// none, nor one that is no longer than a piece is thick: there an edge only just comes out of a wall. Also with a planned roof that cuts through the house.
+// none, nor one at a wall that is no longer than a piece is thick: there an edge only just comes out of that wall. Also with a planned roof that cuts through the house.
 func NoSheets(_ Design, g *geometry.Geometry) (result []string) {
 	kit := plane.NewKit(context.Background())
 	seen := map[string]bool{}
 	for _, planned := range []bool{false, true} {
-		var shapes []plane.Shape
+		var shapes, walls []plane.Shape
 		pieces := bodies(g, kinds{cheeks: true, planned: planned})
+		for _, x := range bodies(g, kinds{walls: true, planned: planned}) {
+			walls = append(walls, plane.Polygon(x.ring))
+		}
 		for _, x := range pieces {
 			shapes = append(shapes, plane.Polygon(x.ring))
 		}
 		for i, x := range pieces {
 			thin := func(s plane.Shape) bool { return kit.Offset(s, -4).Empty() }
-			if seen[x.id] || plane.Dist(x.from, x.to) < 110 || !thin(shapes[i]) || slices.ContainsFunc(shapes, func(s plane.Shape) bool { return !thin(s) && s.Near(shapes[i], 1) }) {
+			if seen[x.id] || !thin(shapes[i]) || slices.ContainsFunc(shapes, func(s plane.Shape) bool { return !thin(s) && s.Near(shapes[i], 1) }) {
+				continue
+			}
+			if plane.Dist(x.from, x.to) < 110 && slices.ContainsFunc(walls, func(s plane.Shape) bool { return s.Near(shapes[i], 1) }) {
 				continue
 			}
 			seen[x.id] = true
@@ -794,7 +810,7 @@ func PanelsOnTheRoof(d Design, g *geometry.Geometry) (result []string) {
 			for _, p := range r.Planes {
 				if ring := plane.PlanRing(p.Ring); r.ID == f.Roof && p.ID == f.Plane {
 					on = ring
-				} else if r.ID == "e-dormer" {
+				} else if strings.HasPrefix(r.ID, "e-dormer") {
 					dormer = append(dormer, ring)
 				}
 			}

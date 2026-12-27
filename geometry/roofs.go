@@ -187,20 +187,19 @@ func (w *work) cheeks(planned bool) (result map[*Roof][]Solid, lost map[*Roof]bo
 				if w.Offset(part.shape, -5).Empty() && !w.inAnyRoom(part.shape.Inside()) && slices.ContainsFunc(solids, func(s standing) bool { return s.shape.Near(part.shape, 1) }) {
 					continue // a wall stands there, a few mm behind the outline of the house
 				}
-				ring := part.shape.Outline()
-				low := liftTo(ring, lower.soffit.Z)
-				if part.above != nil {
-					low = liftTo(ring, func(p Point2) float64 { return max(lower.soffit.Z(p), part.above.Z(p)) })
+				from := func(p Point2) float64 {
+					if part.above != nil {
+						return max(lower.soffit.Z(p), part.above.Z(p))
+					}
+					return lower.soffit.Z(p)
 				}
-				high := make([]Point3, len(ring))
-				tallest := 0.0
-				for k, p := range ring {
-					high[k] = p.At(max(low[k][2], min(soffit.Z(p), part.limit)))
-					tallest = max(tallest, high[k][2]-low[k][2])
-				}
-				if tallest > 10 {
-					result[upper.owner] = append(result[upper.owner], w.prism("body", low, high))
-				}
+				to := func(p Point2) float64 { return max(from(p), min(soffit.Z(p), part.limit)) }
+				w.withoutPieces(part.shape, result[upper.owner], from, to, func(shape plane.Shape, from, to func(Point2) float64) {
+					ring := shape.Outline()
+					if slices.ContainsFunc(ring, func(p Point2) bool { return to(p)-from(p) > 10 }) {
+						result[upper.owner] = append(result[upper.owner], w.prism("body", liftTo(ring, from), liftTo(ring, to)))
+					}
+				})
 			}
 		}
 		fill := func(foot plane.Shape, lower roofSlope) { // up to the plane that is there: behind an edge a hip leads to another
@@ -211,6 +210,9 @@ func (w *work) cheeks(planned bool) (result map[*Roof][]Solid, lost map[*Roof]bo
 						foot = w.Difference(foot, o.shape)
 					}
 				}
+			}
+			if whole := eaves[upper.owner]; whole != nil {
+				foot = w.Intersection(foot, plane.Polygon(whole)) // at a sharp corner a piece is wider than the roof
 			}
 			below(foot, lower, upper.soffit)
 		}
@@ -237,17 +239,26 @@ func (w *work) cheeks(planned bool) (result map[*Roof][]Solid, lost map[*Roof]bo
 				if !closes(lower.owner.State, upper.owner, planned) || !lower.shape.Near(outside, 0) {
 					continue
 				}
-				for _, beside := range w.Parts(w.Intersection(outside, lower.shape)) {
+				for _, beside := range w.Parts(w.withoutBetween(w.Intersection(outside, lower.shape), upper, lower, slopes, planned)) {
 					from, to, ok := gapBetween(beside, a, u, length, upper.soffit, lower.top)
 					if !ok {
 						continue
 					}
 					if overhangs[k] == nil {
-						ring, at := upper.ring, lowerRoof{lower.shape, lower.top}
+						ring, at := upper.ring, lowerRoof{shape: lower.shape, top: lower.top}
 						if whole := eaves[upper.owner]; whole != nil {
 							ring = whole
 						}
-						overhangs[k] = w.overhang(ring, w.fronts(upper.owner, plane.Polygon(ring), at, planned), at, func(p Point2) bool { return meets(slopes, upper.owner, p, lower.top) }, upper.owner.State)
+						at.below = func(p Point2) (tops []plane.Plane) {
+							for _, o := range slopes {
+								if o.owner != upper.owner && closes(o.owner.State, upper.owner, planned) && o.top.Z(p) < upper.soffit.Z(p) && o.shape.Near(plane.Polygon(square(p)), 0) {
+									tops = append(tops, o.top)
+								}
+							}
+							return tops
+						}
+						at.roofed = w.roofed(plane.Polygon(ring), upper, slopes, planned)
+						overhangs[k] = w.overhang(ring, w.fronts(upper.owner, plane.Polygon(ring), at, planned), at, upper.owner.State)
 					}
 					strip := func(depth [2]float64) plane.Shape {
 						return plane.Polygon(plane.Rectangle(a, u, plane.Left(u), [2]float64{from, to}, depth))
@@ -299,11 +310,63 @@ type roofSlope struct {
 	top, soffit plane.Plane
 }
 
-// meets reports whether a roof lies on the lower one at a place on its edge, as along a valley: there is no gap to close.
-func meets(slopes []roofSlope, roof *Roof, p Point2, lower plane.Plane) bool {
-	return slices.ContainsFunc(slopes, func(o roofSlope) bool {
-		return o.owner == roof && o.shape.Near(plane.Polygon(square(p)), 0) && o.soffit.Z(p) < lower.Z(p)+10
-	})
+// withoutPieces gives the parts of a piece that no other one fills yet, as at a corner: beside it, below it and above it.
+func (w *work) withoutPieces(shape plane.Shape, pieces []Solid, from, to func(Point2) float64, add func(shape plane.Shape, from, to func(Point2) float64)) {
+	for i, x := range pieces {
+		there := plane.Polygon(plane.PlanRing(x.Bottom))
+		both := w.Intersection(shape, there)
+		if both.Area() < 1 {
+			continue
+		}
+		low, high := plane.Fit(x.Bottom), plane.Fit(x.Top)
+		if !slices.ContainsFunc(both.Outline(), func(p Point2) bool { return min(high.Z(p), to(p))-max(low.Z(p), from(p)) > 10 }) {
+			continue // one above the other
+		}
+		for _, part := range w.Parts(both) {
+			w.withoutPieces(part, pieces[i+1:], from, func(p Point2) float64 { return max(from(p), min(low.Z(p), to(p))) }, add)
+			w.withoutPieces(part, pieces[i+1:], func(p Point2) float64 { return min(to(p), max(high.Z(p), from(p))) }, to, add)
+		}
+		shape = w.Difference(shape, there)
+	}
+	for _, part := range w.Parts(shape) {
+		add(part, from, to)
+	}
+}
+
+// withoutBetween leaves out where another roof lies between the upper and the lower one: the gap ends at that one. Nor is
+// there one inside a room, where another roof goes on from the upper one, higher or level with it.
+func (w *work) withoutBetween(beside plane.Shape, upper, lower roofSlope, slopes []roofSlope, planned bool) plane.Shape {
+	for _, o := range slopes {
+		if !closes(o.owner.State, upper.owner, planned) || !o.shape.Near(beside, 0) {
+			continue
+		}
+		if at := w.Intersection(beside, o.shape); at.Area() > 1 {
+			if p := at.Inside(); o.owner != upper.owner && o.top.Z(p) > lower.top.Z(p)+10 && (o.soffit.Z(p) < upper.soffit.Z(p)-10 || w.overRoom(at)) {
+				beside = w.Difference(beside, o.shape)
+			}
+		}
+	}
+	return beside
+}
+
+// roofed is where a roof lies and others beside it that stand above a lower one too: the parts of a dormer in steps.
+func (w *work) roofed(ring plane.Shape, upper roofSlope, slopes []roofSlope, planned bool) plane.Shape {
+	there := func(o roofSlope) bool { return closes(o.owner.State, upper.owner, planned) }
+	shapes := []plane.Shape{ring}
+	for _, o := range slopes {
+		at := o.shape.Inside()
+		if there(o) && slices.ContainsFunc(slopes, func(x roofSlope) bool {
+			return x.owner != o.owner && there(x) && x.top.Z(at) < o.soffit.Z(at) && x.shape.Near(plane.Polygon(square(at)), 0)
+		}) {
+			shapes = append(shapes, o.shape)
+		}
+	}
+	for _, part := range w.Parts(w.Union(shapes...)) {
+		if part.Near(ring, 0) {
+			return part
+		}
+	}
+	return ring
 }
 
 // atHouse is where the gap below the edge of a roof is closed when the edge lies in front of the house: along the outside
@@ -376,6 +439,13 @@ type limited struct {
 
 func (w *work) inAnyRoom(p Point2) bool {
 	return slices.ContainsFunc(w.b.Storeys, func(s *building.Storey) bool { return w.inRoom(s.ID, p) })
+}
+
+// overRoom reports whether a part of a shape lies in the plan of a room.
+func (w *work) overRoom(shape plane.Shape) bool {
+	return slices.ContainsFunc(w.b.Storeys, func(s *building.Storey) bool {
+		return slices.ContainsFunc(s.Rooms, func(r *building.Room) bool { return w.Intersection(shape, w.Sound(w.rings[r.ID])).Area() > 1 })
+	})
 }
 
 // thinnest is how much of a wall has to stand below the edge of a roof to close it, in mm.
