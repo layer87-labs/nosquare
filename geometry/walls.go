@@ -395,24 +395,28 @@ func (w *work) sunkFloors(storey string) []underside {
 		return sunk
 	}
 	var sunk []underside
-	level := w.elevation(storey) - 1
-	for _, r := range w.b.Storey(storey).Rooms {
-		ring, drawn := w.rings[r.ID]
-		if !drawn || !w.floorKnown(r.ID) {
-			continue
-		}
-		room := w.Sound(ring)
-		for _, facet := range w.floors[r.ID].Facets {
-			if !slices.ContainsFunc(facet, func(p Point3) bool { return p[2] < level }) {
+	if !w.addition(JunctionsMissing, storey, func() {
+		level := w.elevation(storey) - 1
+		for _, r := range w.b.Storey(storey).Rooms {
+			ring, drawn := w.rings[r.ID]
+			if !drawn || !w.floorKnown(r.ID) {
 				continue
 			}
-			fit := plane.Fit(facet)
-			outline := w.Sound(plane.PlanRing(facet))
-			low, high := outline.Bounds()
-			if part := w.Intersection(w.Intersection(outline, fit.Below(level, low, high)), room); !part.Empty() {
-				sunk = append(sunk, underside{shape: part, plane: fit})
+			room := w.Sound(ring)
+			for _, facet := range w.floors[r.ID].Facets {
+				if !slices.ContainsFunc(facet, func(p Point3) bool { return p[2] < level }) {
+					continue
+				}
+				fit := plane.Fit(facet)
+				outline := w.Sound(plane.PlanRing(facet))
+				low, high := outline.Bounds()
+				if part := w.Intersection(w.Intersection(outline, fit.Below(level, low, high)), room); !part.Empty() {
+					sunk = append(sunk, underside{shape: part, plane: fit})
+				}
 			}
 		}
+	}) {
+		sunk = nil // the walls go up to the storey as if the floor were level, and that is said once
 	}
 	w.sunk[storey] = sunk
 	return sunk

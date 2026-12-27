@@ -565,6 +565,101 @@ func TestABuildingOpensWhereverSomethingFails(t *testing.T) {
 	}
 }
 
+// What stands out of a side of the roof is looked for once for all fields on it. When that fails for the first field, the
+// next one must not lie on what was not found.
+func TestTheNextFieldKeepsClearAfterOneIsLost(t *testing.T) {
+	h := houses.Example(t, "detached-house")
+	h.Edit("model/elements/solar.yaml", "elements:\n", `elements:
+  - {id: "e-solar-0", type: "core:solar_panels", state: "planned", panels: {roof: "e-roof", plane: "south", size: [1134, 1762], upright: true, gap: 20, edge: 300, clearance: 200}}
+`)
+	points := ""
+	for i, at := range [][3]float64{{3000, 1000, 5400}, {7000, 1000, 5400}, {7000, 3400, 6816}, {3000, 3400, 6816}} {
+		id := fmt.Sprintf("p-dormer-%d", i+1)
+		points += fmt.Sprintf("  - {id: %q, kind: \"roof\"}\n", id)
+		h.Add(houses.Row{"kind": "coordinate", "at": id, "value": at, "source": "plan", "sigma": 30})
+	}
+	h.Edit("model/elements/roof.yaml", "elements:\n", points+"elements:\n  - id: \"e-dormer\"\n    type: \"core:roof\"\n    planes:\n      - {id: \"front\", points: [\"p-dormer-1\", \"p-dormer-2\", \"p-dormer-3\", \"p-dormer-4\"]}\n")
+	b, whole := h.Derive()
+	want := whole.Geometry.Solar[0]
+	if want.ID != "e-solar-0" || !slices.ContainsFunc(want.KeptFree, func(x geometry.KeptFree) bool { return x.ID == "e-dormer" }) {
+		t.Fatalf("%s does not keep clear of the dormer: %d things", want.ID, len(want.KeptFree))
+	}
+	for _, defect := range []bool{false, true} {
+		failed := false
+		r, err := geometry.Derive(t.Context(), b, geometry.Probed(func(k *plane.Kit) {
+			if failed || !strings.HasSuffix(calledIn(), ".onSlope") {
+				return
+			}
+			if failed = true; defect {
+				panic("a defect")
+			}
+			k.Broken(fault.New(fault.Geometry, "", "spoiled"))
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		g := r.Geometry
+		if len(g.Broken) != 1 || g.Broken[0].ID != "e-solar-0" || len(g.Solar) != 1 {
+			t.Fatalf("defect %t: %+v, %d fields", defect, *g.Broken[0], len(g.Solar))
+		}
+		if next := g.Solar[0]; len(next.Panels) != len(want.Panels) || len(next.KeptFree) != len(want.KeptFree) {
+			t.Errorf("defect %t: %d panels beside %d things, not %d beside %d", defect, len(next.Panels), len(next.KeptFree), len(want.Panels), len(want.KeptFree))
+		}
+	}
+}
+
+// The walls below a floor that sags stay when nobody can tell where it sags, and that is said once.
+func TestWallsStandWithoutTheSunkFloors(t *testing.T) {
+	b, whole := houses.Example(t, "terraced-house").Derive()
+	r, err := geometry.Derive(t.Context(), b, geometry.Probed(func(k *plane.Kit) {
+		if within(".sunkFloors") {
+			k.Broken(fault.New(fault.Geometry, "", "spoiled"))
+		}
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Geometry.Walls) != len(whole.Geometry.Walls) {
+		t.Errorf("%d walls of %d", len(r.Geometry.Walls), len(whole.Geometry.Walls))
+	}
+	named := map[string]int{}
+	for _, x := range r.Geometry.Broken {
+		if named[x.ID]++; x.Rule != geometry.JunctionsMissing || named[x.ID] > 1 {
+			t.Errorf("%+v", *x)
+		}
+	}
+	if len(named) == 0 {
+		t.Error("says nothing")
+	}
+}
+
+// calledIn is the function of the geometry that asks for an operation.
+func calledIn() string {
+	pc := make([]uintptr, 40)
+	frames := runtime.CallersFrames(pc[:runtime.Callers(2, pc)])
+	for {
+		f, more := frames.Next()
+		if strings.Contains(f.File, "/geometry/") && !strings.HasSuffix(f.File, "_test.go") && !strings.Contains(f.Function, "geometry.Derive.") || !more {
+			return f.Function
+		}
+	}
+}
+
+// within reports whether a function of this name is being run.
+func within(function string) bool {
+	pc := make([]uintptr, 40)
+	frames := runtime.CallersFrames(pc[:runtime.Callers(2, pc)])
+	for {
+		f, more := frames.Next()
+		if strings.HasSuffix(f.Function, function) || strings.Contains(f.Function, function+".") {
+			return true
+		}
+		if !more {
+			return false
+		}
+	}
+}
+
 // caller is the place in the geometry at which an operation is asked for.
 func caller() string {
 	pc := make([]uintptr, 40)

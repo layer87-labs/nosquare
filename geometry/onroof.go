@@ -381,7 +381,11 @@ func (w *work) solar() {
 			}
 			s := all[i]
 			if _, known := things[i]; !known {
-				things[i] = w.onSlope(&s)
+				found := w.onSlope(&s)
+				if w.Err() != nil {
+					return // the next field on this side has to look again, or it would lie on what is missing here
+				}
+				things[i] = found
 			}
 			f := &SolarField{
 				ID: e.ID, Named: e.Named, Type: e.Type, OnRoof: OnRoof{p.Roof, p.Plane}, Size: [2]float64{p.Size[0], p.Size[1]}, Power: p.Power, Yield: p.Yield,
