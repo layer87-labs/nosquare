@@ -1,6 +1,8 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage } from 'three';
 import type { P3, Solid } from '../contract.ts';
+import type { Cover } from '../geometry/cover.ts';
 import type { Mesh } from '../geometry/mesh.ts';
+import type { Plane } from '../geometry/slice.ts';
 import type { Entity } from '../model.ts';
 import type { Lath } from '../state.ts';
 
@@ -25,6 +27,8 @@ export interface Part {
   /** Construction state of this part; a planned ceiling layer differs from its room. */
   state: string;
   solids: Solid[];
+  /** In front of the house a section shows of these bodies only what lies above this plane. */
+  front?: { above: Plane; house: Cover[] };
   /** Drawn only when its neighbours are faded or hidden ('apart') a storey stands alone ('storey') or the building is cut ('cut') or only the structure is shown ('bones'), or as long as nothing is cut ('whole'), or while the wall has stepped back in front of the focused room ('front'), or as the ceiling of what is looked at from above ('lid'). */
   when?: 'apart' | 'storey' | 'cut' | 'bones' | 'whole' | 'front' | 'lid';
   /** Hangs on the roof: 'with' is drawn as long as the roof is there, 'without' in its place when it is not. */
@@ -91,6 +95,7 @@ export interface PartInput {
   vertexLevels?: number[];
   state?: string;
   solids?: Solid[];
+  front?: Part['front'];
   line?: P3[];
   lineLevels?: number[];
   when?: Part['when'];
@@ -158,7 +163,7 @@ export class Batch {
       const count = mesh.position.length / 3;
       const part: Part = {
         entity: input.entity, role: input.role, color: input.color, layerColor: input.layerColor, levels, state: input.state ?? input.entity.status.state,
-        solids: input.solids ?? [], line: input.line, lineLevels: input.lineLevels, when: input.when, outside: input.outside ?? false, vStart: vAt, vCount: count, eStart: eAt, eCount: edges.length * 2,
+        solids: input.solids ?? [], front: input.front, line: input.line, lineLevels: input.lineLevels, when: input.when, outside: input.outside ?? false, vStart: vAt, vCount: count, eStart: eAt, eCount: edges.length * 2,
         roof: input.roof, plan: input.plan, paved: input.paved, flush: input.flush, look: input.look, bare: input.bare, panel: input.panel, cross: input.cross, below: input.below,
         box: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], style: HIDDEN,
       };
