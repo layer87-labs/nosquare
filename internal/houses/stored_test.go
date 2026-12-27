@@ -16,6 +16,7 @@ import (
 	"github.com/layer87-labs/nosquare/check"
 	"github.com/layer87-labs/nosquare/draw"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/heat"
 	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/quantity"
 	"github.com/layer87-labs/nosquare/storage"
@@ -23,12 +24,14 @@ import (
 
 // What a released version has stored opens with this one. The archives in testdata/stored hold invented houses as the
 // released program of that version accepted them, with every type it knew, and in derived/shown.json the ids it showed.
-// They never change. A new release adds one.
+// They never change. A new release adds one. Those
+// with heat in their name hold what people had said about the heat of a house.
 func TestBuildingsOfReleasedVersionsOpen(t *testing.T) {
 	archives, err := filepath.Glob("testdata/stored/*.zip")
 	if err != nil || len(archives) < 6 {
 		t.Fatalf("%d archives, %v", len(archives), err)
 	}
+	warm := 0
 	seen := map[string]bool{} // houses that did not change between two versions are looked at once
 	for _, path := range archives {
 		for name, files := range stored(t, path) {
@@ -37,10 +40,36 @@ func TestBuildingsOfReleasedVersionsOpen(t *testing.T) {
 			} else {
 				seen[text] = true
 			}
+			if files["model/heat.yaml"] != nil {
+				warm++
+			}
 			t.Run(strings.TrimSuffix(filepath.Base(path), ".zip")+"/"+name, func(t *testing.T) {
 				t.Parallel()
 				opens(t, files)
 			})
+		}
+	}
+	if warm < 2 {
+		t.Errorf("%d houses with entries about heat", warm)
+	}
+}
+
+// estimates looks at the heat loss, when something was entered for it.
+func estimates(t *testing.T, b *building.Building, g *geometry.Geometry) {
+	t.Helper()
+	if b.Heat == nil {
+		return
+	}
+	e, err := heat.Skin(t.Context(), b, g, "en")
+	if err != nil {
+		t.Fatalf("no estimate of the heat loss: %v", err)
+	}
+	if len(e.Parts) == 0 || e.Total.Area == 0 || len(e.Gone) > 0 || e.Plan == nil || len(b.Heat.Measures) < 3 || len(b.Heat.Values) < 3 {
+		t.Errorf("%d parts, %v m², gone %v, plan %v", len(e.Parts), e.Total.Area, e.Gone, e.Plan)
+	}
+	for _, x := range e.Gaps {
+		if x.Why == "lost" {
+			t.Error(x.Text)
 		}
 	}
 }
@@ -114,12 +143,19 @@ func opens(t *testing.T, files map[string][]byte) {
 		t.Fatalf("cannot be drawn: %v", err)
 	}
 	var sheets atomic.Int32
-	if _, err := m.Draw(t.Context(), draw.Request{Types: []string{"plan", "section", "elevation"}}, draw.Meta{}, func(int, *draw.Sheet) error { sheets.Add(1); return nil }); err != nil {
+	if _, err := m.Draw(t.Context(), draw.Request{Types: []string{"plan", "section", "elevation"}}, draw.Meta{}, func(_ int, s *draw.Sheet) error {
+		if s.NotMade != "" {
+			t.Errorf("%s is not drawn: %s", s.Name, s.NotMade)
+		}
+		sheets.Add(1)
+		return nil
+	}); err != nil {
 		t.Errorf("cannot be drawn: %v", err)
 	}
 	if n := sheets.Load(); n < 3 {
 		t.Errorf("%d sheets", n)
 	}
+	estimates(t, b, g)
 	if list, err := quantity.Of(b, r, quantity.Selection{}, "en"); err != nil || len(list.Lines) == 0 {
 		t.Errorf("no quantities: %v", err)
 	}
