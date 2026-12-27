@@ -11,6 +11,7 @@ import (
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/check"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/storage"
 )
 
@@ -210,6 +211,7 @@ func TestWhatAPlannedLineMeetsIsOneRowThatNamesAll(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	houses.Sound(t, r)
 	found, err := check.Run(t.Context(), b, r, r.Geometry.InputHash)
 	if err != nil {
 		t.Fatal(err)

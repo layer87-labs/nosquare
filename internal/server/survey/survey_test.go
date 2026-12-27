@@ -85,7 +85,17 @@ func tarred(t testing.TB, headers []tar.Header, content io.Reader) []byte {
 
 func TestMain(m *testing.M) { program.Main(m) }
 
-func pool(l Limits) *Pool { return NewPool(l, obs.NewLogger(io.Discard), obs.Meter{}) }
+func pool(l Limits) *Pool { return NewPool(l, obs.NewLogger(loud{}), obs.Meter{}) }
+
+// loud drops what is logged, but no panic of a computation: its answer looks fine when it cost only a part of a building.
+type loud struct{}
+
+func (loud) Write(line []byte) (int, error) {
+	if bytes.Contains(line, []byte("panic in a computation")) {
+		panic(string(line))
+	}
+	return len(line), nil
+}
 
 // usual are the limits of an instance on which nothing was changed.
 func usual() Limits {
@@ -308,6 +318,8 @@ func FuzzUpload(f *testing.F) {
 		j := job{Limits: limits, Input: Input{Archive: data}} // in this process, so that the fuzzer sees what it reaches
 		if a := j.run(t.Context()); a.Failure != "" {
 			t.Error(a.Failure)
+		} else if a.Stack != "" {
+			t.Error(a.Stack)
 		}
 	})
 }
