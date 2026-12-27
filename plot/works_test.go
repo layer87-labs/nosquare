@@ -894,21 +894,26 @@ func TestWithoutABoundaryTheGroundEndsAtTheHeights(t *testing.T) {
 	}
 }
 
-// Where a surface with a measured fall reaches beyond the boundary, its plane is the ground there.
+// Where a surface with a measured fall reaches beyond the boundary, its plane is the ground there, and nothing behind it is.
 func TestAnOldSurfaceTellsTheGroundBeyondTheBoundary(t *testing.T) {
-	points, rows := "points:\n", []houses.Row{ground("p-h1", -746, 5, "survey"), ground("p-h2", -766, 5, "survey"), layers(450)}
-	for id, at := range map[string][2]float64{"p-h1": {5700, -10000}, "p-h2": {8900, -10000}, "p-n1": {5700, -9000}, "p-n2": {8900, -9000}} {
-		points += `  - {id: "` + id + `", kind: "site"}` + "\n"
-		rows = append(rows, place(id, at, 5))
-	}
-	h := houses.Slope(t)
-	h.Edit("model/plot.yaml", "points:\n", points)
-	h.Edit("model/plot.yaml", oldDrive, strings.Replace(oldDrive, "p-e1, p-e2", "p-h1, p-h2", 1)+"\n"+`  - {id: "e-new", type: "site:driveway", state: "planned", outline: [p-n1, p-n2, p-e3, p-e4]`+falling+`}`)
-	h.Add(rows...)
-	b, r := h.Derive()
-	w, err := WorksOf(t.Context(), b, r.Geometry, houses.By(t, r.Geometry.Site.Areas, func(a *geometry.SiteArea) string { return a.ID }, "e-new"))
-	if err != nil || w.Left != 0 || math.Abs(w.Over-40) > 0.1 || w.Corners[0].Ground == nil || math.Abs(*w.Corners[0].Ground+704) > 5 || w.Corners[0].Measured {
-		t.Errorf("%v m², left %v, %+v, %v", w.Over, w.Left, w.Corners[0], err)
+	for end, c := range map[float64]struct{ over, left float64 }{-9000: {40, 0}, -11000: {43.2, 3.2}} { // the old one ends at -10000
+		points, rows := "points:\n", []houses.Row{ground("p-h1", -746, 5, "survey"), ground("p-h2", -766, 5, "survey"), layers(450)}
+		for id, at := range map[string][2]float64{"p-h1": {5700, -10000}, "p-h2": {8900, -10000}, "p-n1": {5700, end}, "p-n2": {8900, end}} {
+			points += `  - {id: "` + id + `", kind: "site"}` + "\n"
+			rows = append(rows, place(id, at, 5))
+		}
+		h := houses.Slope(t)
+		h.Edit("model/plot.yaml", "points:\n", points)
+		h.Edit("model/plot.yaml", oldDrive, strings.Replace(oldDrive, "p-e1, p-e2", "p-h1, p-h2", 1)+"\n"+`  - {id: "e-new", type: "site:driveway", state: "planned", outline: [p-n1, p-n2, p-e3, p-e4]`+falling+`}`)
+		h.Add(rows...)
+		b, r := h.Derive()
+		w, err := WorksOf(t.Context(), b, r.Geometry, houses.By(t, r.Geometry.Site.Areas, func(a *geometry.SiteArea) string { return a.ID }, "e-new"))
+		if err != nil || math.Abs(w.Left-c.left) > 0.1 || math.Abs(w.Over-c.over) > 0.1 {
+			t.Errorf("to %v: %v m², left %v, %v", end, w.Over, w.Left, err)
+		}
+		if g := w.Corners[0].Ground; (g != nil) != (c.left == 0) || g != nil && math.Abs(*g+704) > 5 || w.Corners[0].Measured {
+			t.Errorf("to %v: %+v", end, w.Corners[0])
+		}
 	}
 }
 
