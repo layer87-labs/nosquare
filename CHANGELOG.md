@@ -4,6 +4,11 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ## Unreleased
 
+### Features
+
+- 3D view: a roof looks like one. Tiles, slate, standing seams, sheets and gravel are drawn by the recorded covering, with real tiles along eaves, verge and ridge, and eaves and verges are clad in wood: at the eaves square to the roof, unless another cut is recorded, as deep as the rafters, then along the slope up to the wall. What nobody has entered is drawn as is usual, and the card of the roof says so. Quantities, drawings and IFC files stay as they are. A roof that is only planned is drawn solid too, no longer see-through with dashed edges; to see an existing roof below it, choose "Today" instead of "With plan". Pictures for AI clients have the colours of covering and cladding. (#241)
+- The page "Roof" has "Look": covering, colour, and what is in front of and below the overhang, for the whole roof or for one edge: wood, sheet metal, plaster or open; along the slope, as a level box or with the rafters in sight. AI clients set `covering_color`, `trim` and `trims` with `edit_model`. `nosquare check` says where a level box has no room or would cover a window. `geometry.json` is format 1.11 for such a roof, and versions before this one refuse a building with these fields. (#241)
+
 ### Fixes
 
 - A roof that is only planned, or that is gone, no longer adds pieces of wall to the house as it is, in the worst case across a window. With the plan, a planned roof counts. Nothing is stored differently; the pieces are gone when a building is opened. (#267)

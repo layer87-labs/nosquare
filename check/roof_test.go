@@ -3,6 +3,7 @@ package check_test
 import (
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/layer87-labs/nosquare/check"
@@ -118,6 +119,49 @@ func TestMovedPanelsWithoutRoom(t *testing.T) {
 		if rules["planned_panels_no_room"] != bad || rules["panels_collide"] || rules["panels_beyond_roof"] {
 			t.Errorf("%s: %v", places, rules)
 		}
+	}
+}
+
+// In the north a window reaches up to where the box would be. In the south there is room, until the eaves ends flush with the wall.
+func TestLevelBoxWithoutRoom(t *testing.T) {
+	const level = "\n    trim: {below: \"level\"}"
+	for _, test := range []struct {
+		name, fields string
+		flush, wide  bool
+		want         []string
+	}{
+		{"nothing said", "", true, false, nil},
+		{"along the slope", "\n    trim: {below: \"slope\"}", true, false, nil},
+		{"level", level, false, false, []string{"roof_box_opening"}},
+		{"level, and flush in the south", level, true, false, []string{"roof_box_no_wall", "roof_box_opening"}},
+		{"level, and the roof goes on over a carport", level, false, true, []string{"roof_box_no_wall"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			h := houses.Example(t, "detached-house")
+			h.Edit("model/elements/roof.yaml", `type: "core:roof"`, `type: "core:roof"`+test.fields)
+			if test.flush {
+				h.Edit("observations/plan.jsonl", `[-300, -500, 3696.2]`, `[-300, -20, 4080.2]`)
+				h.Edit("observations/plan.jsonl", `[11020, -500, 3696.2]`, `[11020, -20, 4080.2]`)
+			}
+			if test.wide {
+				h.Edit("observations/plan.jsonl", `"value": [11020, `, `"value": [17000, `)
+			}
+			b, r := h.Derive()
+			found, err := check.Run(t.Context(), b, r, r.Geometry.InputHash)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, f := range found {
+				if strings.HasPrefix(f.Rule, "roof_box_") {
+					got = append(got, f.Rule)
+				}
+			}
+			slices.Sort(got)
+			if !slices.Equal(got, test.want) {
+				t.Errorf("%v, want %v", got, test.want)
+			}
+		})
 	}
 }
 

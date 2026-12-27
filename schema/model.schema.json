@@ -6,6 +6,9 @@
     "roof_place": {"type": "array", "items": {"type": "number", "minimum": -10000, "maximum": 1000000}, "minItems": 2, "maxItems": 2, "description": "mm along the roof and up the slope, from the lower left corner around the plane"},
     "shade_place": {"type": "array", "items": {"type": "number", "minimum": -1000000, "maximum": 1000000}, "minItems": 2, "maxItems": 2},
     "cut": {"enum": ["square", "plumb", "level"], "description": "square: at right angles to the slope; plumb: straight up and down; level: like the floor"},
+    "color": {"type": "string", "pattern": "^(red|brown|anthracite|grey|green|white|#[0-9a-f]{6})$", "description": "red, brown, anthracite, grey, green, white, or a colour of its own as #rrggbb"},
+    "front": {"enum": ["wood", "metal", "plaster", "none"], "description": "what the edge of the roof is clad with in front; none: nothing, one sees how the roof is built"},
+    "below": {"enum": ["slope", "level", "open"], "description": "the underside in front of the wall. slope: clad along the rafters; level: a box, straight back to the wall; open: the rafters can be seen"},
     "id": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)+$"
@@ -737,6 +740,37 @@
             }
           },
           "description": "of a roof: the eaves that are cut in another way than eaves_cut says"
+        },
+        "covering_color": {"$ref": "#/$defs/color", "description": "of a roof: the colour of its covering when it is not that of the material. What it is covered with is the material of its covering layer, or that of the plane"},
+        "trim": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "front": {"$ref": "#/$defs/front"},
+            "below": {"$ref": "#/$defs/below"},
+            "material": {"enum": ["wood", "metal", "plaster"], "description": "of the underside, when it differs from the front"},
+            "color": {"$ref": "#/$defs/color"}
+          },
+          "description": "of a roof: what one sees at its eaves and verges. What is missing nobody has said; the 3D view then draws what is usual and says so"
+        },
+        "trims": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["edge"],
+            "minProperties": 2,
+            "properties": {
+              "edge": {"type": "array", "items": {"$ref": "#/$defs/id"}, "minItems": 2, "maxItems": 2, "description": "two points that follow each other around a plane"},
+              "front": {"$ref": "#/$defs/front"},
+              "below": {"$ref": "#/$defs/below"},
+              "material": {"enum": ["wood", "metal", "plaster"], "description": "of the underside, when it differs from the front"},
+              "color": {"$ref": "#/$defs/color"}
+            }
+          },
+          "description": "of a roof: the edges that are clad in another way than trim says; what is missing is like the rest"
         },
         "props": {
           "$ref": "#/$defs/props"

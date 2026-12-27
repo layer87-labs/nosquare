@@ -28,7 +28,7 @@ const roofRemark = "Say to the person what is not known and where each value com
 func (j *job) roofPart(now *state, over string) (*Result, error) {
 	page := j.roofNow(now, over)
 	page.Rooms, page.Openings = nil, nil // the storey has them
-	page.Cuts = j.roofCuts(now)
+	page.Cuts, page.Looks = j.roofCuts(now), j.roofLooks(now)
 	remark := "sides go around the house; from and to are places in mm on the plan, and the letters are those of the page Roof. " + roofRemark
 	switch page.Obstacle {
 	case "rooms":

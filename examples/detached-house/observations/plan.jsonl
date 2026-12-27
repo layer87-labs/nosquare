@@ -274,15 +274,15 @@
 {"id": "o-plan-0274", "kind": "dimension", "target": "s-ground", "param": "slab_thickness", "value": 250, "sigma": 5, "instrument": "plan", "source": "plan"}
 {"id": "o-plan-0275", "kind": "dimension", "target": "s-ground", "param": "ceiling_build_up", "value": 0, "sigma": 5, "instrument": "plan", "source": "plan"}
 {"id": "o-plan-0276", "kind": "dimension", "target": "s-upper", "param": "slab_thickness", "value": 180, "sigma": 5, "instrument": "plan", "source": "plan"}
-{"id": "o-plan-0277", "kind": "coordinate", "at": "p-rafters-south-1", "value": [-260, -480, 3358], "sigma": 30, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0277", "kind": "coordinate", "at": "p-rafters-south-1", "value": [-260, -303.6, 3499.1], "sigma": 30, "instrument": "plan", "source": "plan"}
 {"id": "o-plan-0278", "kind": "coordinate", "at": "p-rafters-south-2", "value": [-260, 4360, 7230], "sigma": 30, "instrument": "plan", "source": "plan"}
-{"id": "o-plan-0279", "kind": "coordinate", "at": "p-rafters-south-3", "value": [10980, -480], "sigma": 30, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0279", "kind": "coordinate", "at": "p-rafters-south-3", "value": [10980, -303.6], "sigma": 30, "instrument": "plan", "source": "plan"}
 {"id": "o-plan-0280", "kind": "dimension", "target": "e-rafters-south", "param": "width", "value": 80, "sigma": 5, "instrument": "plan", "source": "plan"}
 {"id": "o-plan-0281", "kind": "dimension", "target": "e-rafters-south", "param": "height", "value": 220, "sigma": 5, "instrument": "plan", "source": "plan"}
 {"id": "o-plan-0282", "kind": "dimension", "target": "e-rafters-south", "param": "spacing", "value": 750, "sigma": 5, "instrument": "plan", "source": "plan"}
-{"id": "o-plan-0283", "kind": "coordinate", "at": "p-rafters-north-1", "value": [-260, 9200, 3358], "sigma": 30, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0283", "kind": "coordinate", "at": "p-rafters-north-1", "value": [-260, 9023.6, 3499.1], "sigma": 30, "instrument": "plan", "source": "plan"}
 {"id": "o-plan-0284", "kind": "coordinate", "at": "p-rafters-north-2", "value": [-260, 4360, 7230], "sigma": 30, "instrument": "plan", "source": "plan"}
-{"id": "o-plan-0285", "kind": "coordinate", "at": "p-rafters-north-3", "value": [10980, 9200], "sigma": 30, "instrument": "plan", "source": "plan"}
+{"id": "o-plan-0285", "kind": "coordinate", "at": "p-rafters-north-3", "value": [10980, 9023.6], "sigma": 30, "instrument": "plan", "source": "plan"}
 {"id": "o-plan-0286", "kind": "dimension", "target": "e-rafters-north", "param": "width", "value": 80, "sigma": 5, "instrument": "plan", "source": "plan"}
 {"id": "o-plan-0287", "kind": "dimension", "target": "e-rafters-north", "param": "height", "value": 220, "sigma": 5, "instrument": "plan", "source": "plan"}
 {"id": "o-plan-0288", "kind": "dimension", "target": "e-rafters-north", "param": "spacing", "value": 750, "sigma": 5, "instrument": "plan", "source": "plan"}
