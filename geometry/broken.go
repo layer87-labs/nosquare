@@ -24,6 +24,12 @@ const (
 	ShapeSimplified  = "shape_simplified"   // of something on a roof: solar panels keep clear of more than it takes up
 )
 
+// StepLost is the rule of a whole step of the computation, such as all solar panels. It takes a defect of the program
+// between the parts to get there.
+const StepLost = "step_lost"
+
+const linesStep = "lines and devices"
+
 // GoneWith is the rule of what could be computed but belongs to something that could not be, as a window to its wall.
 const GoneWith = "gone_with"
 
@@ -35,6 +41,7 @@ type Broken struct {
 	Rule   string `json:"rule"`
 	Reason string `json:"reason"`         // what the program ran into, in English, for a report
 	With   string `json:"with,omitempty"` // of something that is only missing because this could not be computed
+	Step   string `json:"step,omitempty"` // of the building: which of its steps is missing
 }
 
 // Incomplete says that parts are missing because they could not be computed, for everything that counts, draws or
@@ -48,6 +55,9 @@ func (g *Geometry) Incomplete(lang string) string {
 			name = own
 		} else if x.Name != nil {
 			name = *x.Name
+		}
+		if x.Step != "" {
+			name = i18n.T(lang, x.Step)
 		}
 		if !slices.Contains(names, name) {
 			names = append(names, name)
@@ -119,6 +129,23 @@ func (w *work) addition(rule, id string, build func()) bool {
 	return w.part(rule, id, build)
 }
 
+// step does one of the steps in which the parts are built. Parts guard themselves; what happens between them costs the whole
+// step, so that nothing half done is left.
+func (w *work) step(name string, do func()) {
+	before := w.mark()
+	outlines, rings, floors, ceilings, voids := maps.Clone(w.outlines), maps.Clone(w.rings), maps.Clone(w.floors), maps.Clone(w.ceilings), maps.Clone(w.voids)
+	if err := w.Try(func() {
+		if do(); w.options.spoil != nil {
+			w.options.spoil(w.Kit, StepLost, name)
+		}
+	}); err != nil {
+		w.back(before)
+		w.outlines, w.rings, w.floors, w.ceilings, w.voids = outlines, rings, floors, ceilings, voids
+		w.lose(StepLost, w.b.Info.ID, err)
+		w.out.Broken[len(w.out.Broken)-1].Step = name
+	}
+}
+
 // guarded is a step that looks at everything together after the parts were built. The house stands without what it adds.
 func (w *work) guarded(id string, step func()) {
 	w.At(id)
@@ -126,15 +153,12 @@ func (w *work) guarded(id string, step func()) {
 }
 
 func (w *work) lose(rule, id string, err error) {
-	if slices.ContainsFunc(w.out.Broken, func(x *Broken) bool { return x.ID == id && x.Rule == rule }) {
+	if slices.ContainsFunc(w.out.Broken, func(x *Broken) bool { return x.ID == id && x.Rule == rule && rule != StepLost }) {
 		return
 	}
 	reason := err.Error()
 	if known := new(fault.Error); errors.As(err, &known) {
 		reason = known.Message
-	}
-	if defect := new(fault.Panic); errors.As(err, &defect) {
-		w.defects = append(w.defects, defect)
 	}
 	x := &Broken{ID: id, Rule: rule, Reason: reason}
 	x.Named, x.Type = w.called(id)
@@ -297,8 +321,15 @@ func (w *work) goneToo() {
 	}
 	for _, s := range w.out.Systems { // a lamp keeps its place without the beam it hangs on
 		for _, n := range s.Nodes {
-			if n.Element != nil && lost(*n.Element) {
+			if n.Element != nil && !there[*n.Element] {
 				n.Element = nil
+			}
+		}
+	}
+	for _, s := range w.out.Systems { // and a gutter its place without the roof above it
+		for _, g := range s.Segments {
+			if g.Catchment != nil && !there[g.Catchment.Roof] {
+				g.Catchment = nil
 			}
 		}
 	}
