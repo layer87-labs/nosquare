@@ -1,6 +1,7 @@
 package plane
 
 import (
+	"context"
 	"encoding/binary"
 	"errors"
 	"math"
@@ -199,6 +200,71 @@ func FuzzShapes(f *testing.F) {
 		s.Inside()
 		s.Deviation(o)
 	})
+}
+
+// A pier of a wall that ends at the roof has a spike that is cut off: its corner must not be there twice.
+func TestASpikeLeavesNoCornerTwice(t *testing.T) {
+	ring := Ring{{0, 0}, {100, 0}, {100, 50}, {100, 200}, {100, 50}, {0, 50}}
+	clean := ring.Clean()
+	for i, p := range clean {
+		if p == clean[(i+1)%len(clean)] {
+			t.Errorf("%v is there twice in %v", p, clean)
+		}
+	}
+	if len(clean) != 4 || clean.DoubleArea() != 10000 {
+		t.Errorf("%v", clean)
+	}
+}
+
+func TestACornerThatIsThereTwiceIsNoCrossing(t *testing.T) {
+	k := NewKit(t.Context())
+	ring := []P3{{0, 0, 0}, {300, 0, 0}, {300, 0, 0}, {300, 300, 0}, {100, 100, 0}, {0, 300, 0}, {0, 0, 0}}
+	triangles, exact := k.Ends(ring, ring)
+	area := 0.0
+	for _, x := range triangles {
+		area += math.Abs(Ring{ring[x[0]].Plan(), ring[x[1]].Plan(), ring[x[2]].Plan()}.DoubleArea()) / 2
+	}
+	if !exact || k.Err() != nil || math.Abs(area-PlanRing(ring).SquareMetres()*1e6) > 1 {
+		t.Errorf("%v, exact %v, area %v, %v", triangles, exact, area, k.Err())
+	}
+}
+
+func TestWhatCannotBeTakenApartIsTakenAsAWhole(t *testing.T) {
+	k := NewKit(t.Context())
+	low := []P3{{0, 0, 0}, {300, 300, 0}, {300, 0, 0}, {0, 300, 0}, {150, 400, 0}} // crosses itself
+	high := make([]P3, len(low))
+	for i, p := range low {
+		high[i] = p.Plan().At(100)
+	}
+	bodies, exact := k.Convex(low, high)
+	if exact || len(bodies) != 1 || k.Err() != nil {
+		t.Fatalf("%d bodies, exact %v, %v", len(bodies), exact, k.Err())
+	}
+	for _, p := range low {
+		if !bodies[0].Enters(p.Plan().At(-10), p.Plan().Add(0.01, Mid(low[0].Plan(), low[1].Plan()).Sub(p.Plan())).At(110)) {
+			t.Errorf("%v lies outside", p)
+		}
+	}
+}
+
+func TestTryKeepsTheRestGoing(t *testing.T) {
+	broken, wrong := errors.New("broken"), errors.New("wrong")
+	k := NewKit(t.Context())
+	k.At("before")
+	if err := k.Try(func() { k.At("x"); k.Broken(broken) }); err != broken || k.Err() != nil {
+		t.Errorf("%v, %v", err, k.Err())
+	}
+	if err := k.Try(func() { panic("a defect") }); err == nil || k.Err() != nil {
+		t.Errorf("a defect: %v, %v", err, k.Err())
+	}
+	if err := k.Try(func() { k.Fail(wrong) }); err != nil || k.Err() != wrong {
+		t.Errorf("wrong input: %v, %v", err, k.Err())
+	}
+	ctx, end := context.WithCancel(t.Context())
+	k = NewKit(ctx)
+	if err := k.Try(end); err != nil || !errors.Is(k.Err(), context.Canceled) {
+		t.Errorf("the end: %v, %v", err, k.Err())
+	}
 }
 
 // Weights give back the point, count only the two ends on a side, and find the same place in another ring.

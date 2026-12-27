@@ -169,7 +169,13 @@ func (w *work) walls(s *building.Storey) {
 			w.skip(wall.ID, "undetermined", wall.ID)
 			continue
 		}
-		shape := w.wallShape(wall)
+		var shape *wallShape
+		if !w.part(NotComputed, wall.ID, func() { shape = w.wallShape(wall) }) {
+			if w.Err() != nil {
+				return
+			}
+			continue
+		}
 		if shape == nil {
 			w.skip(wall.ID, "wall_impossible", wall.ID)
 			continue
@@ -193,13 +199,16 @@ func (w *work) walls(s *building.Storey) {
 		}
 		leans[wall.ID] = found
 	}
-	junctions := w.junctions(s, shapes)
+	var junctions map[string][]plane.Shape
+	if !w.addition(JunctionsMissing, s.ID, func() { junctions = w.junctions(s, shapes) }) {
+		junctions = nil
+	}
 	for _, shape := range shapes {
 		w.At(shape.wall.ID)
 		if w.Err() != nil {
 			return
 		}
-		w.wall(s, shape, junctions[shape.wall.ID], leans[shape.wall.ID])
+		w.part(NotComputed, shape.wall.ID, func() { w.wall(s, shape, junctions[shape.wall.ID], leans[shape.wall.ID]) })
 	}
 }
 

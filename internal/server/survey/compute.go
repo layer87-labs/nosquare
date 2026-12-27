@@ -125,6 +125,7 @@ type job struct {
 	Limits Limits
 	Input  Input
 	before *building.Building // while a change is computed: what it changes
+	stack  string             // of the first panic that cost only a part of the building
 	// Several: the input has files and no tool; the tools follow one by one, and each gets an answer. See ask.go.
 	Several bool
 }
@@ -132,8 +133,10 @@ type job struct {
 type answer struct {
 	Result   *Result
 	Problems []fault.Error // what is wrong with the building
+	German   []string      // the messages of Problems for people who read German
 	Failure  string        // what is wrong with the program
-	Stack    string        // of a panic that became one of the Problems; it holds nothing of the building
+	Stack    string        // of a panic, also of one that cost only a part of the building; it holds nothing of the building
+	Unopened bool          // whether the building itself cannot be opened, whatever was asked about it
 }
 
 // Compute runs one job. args are the memory in bytes and the time in seconds the process may take.
@@ -177,14 +180,14 @@ func (j *job) run(ctx context.Context) answer { return j.answer(j.compute(ctx)) 
 
 func (j *job) answer(result *Result, err error) answer {
 	if err == nil {
-		return answer{Result: result}
+		return answer{Result: result, Stack: j.stack}
 	}
 	if code := fault.CodeOf(err); code == "" || code == fault.IO {
 		return answer{Failure: cut(err.Error())}
 	}
-	var a answer
+	a := answer{Stack: j.stack, Unopened: errors.As(err, new(*Unopened))}
 	if defect := new(fault.Panic); errors.As(err, &defect) {
-		a.Stack = string(defect.Stack[:min(len(defect.Stack), maxStack)])
+		a.Stack = stackOf(defect)
 	}
 	for _, p := range fault.All(err) {
 		if j.Limits.Problems > 0 && len(a.Problems) == j.Limits.Problems {
@@ -195,9 +198,12 @@ func (j *job) answer(result *Result, err error) answer {
 		}
 		// names in it must not turn the rest of the sentence around
 		a.Problems = append(a.Problems, fault.Error{Code: p.Code, Message: cut(visibleText(p.Message)), Place: cut(visibleText(p.Place))})
+		a.German = append(a.German, cut(visibleText(p.In("de").Message)))
 	}
 	return a
 }
+
+func stackOf(p *fault.Panic) string { return string(p.Stack[:min(len(p.Stack), maxStack)]) }
 
 func cut(text string) string {
 	if len(text) <= maxText {
@@ -285,6 +291,9 @@ func (j *job) derive(ctx context.Context, files map[string][]byte) (*building.Bu
 		}
 	}
 	derived, err := geometry.Derive(ctx, b, geometry.Options{MaxHeights: maxHeights, MaxSolids: maxSolids})
+	if err == nil && len(derived.Defects) > 0 && j.stack == "" {
+		j.stack = stackOf(derived.Defects[0])
+	}
 	return b, derived, err
 }
 

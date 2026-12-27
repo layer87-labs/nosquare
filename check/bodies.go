@@ -20,7 +20,8 @@ func (c *checker) bodies(solids ...geometry.Solid) (result []body) {
 		if c.Stopped() {
 			return nil
 		}
-		for _, x := range c.Convex(s.Bottom, s.Top) {
+		pieces, _ := c.Convex(s.Bottom, s.Top) // more than the solid when it cannot be taken apart, so nothing is overlooked
+		for _, x := range pieces {
 			low, high := x.Bounds()
 			result = append(result, body{x, box3{low, high}})
 		}
@@ -256,7 +257,8 @@ func (c *checker) triangles(ring plane.Ring) (result []plane.Ring) {
 	for i, p := range ring {
 		flat[i] = p.At(0)
 	}
-	for _, t := range c.Ends(flat, flat) {
+	triangles, _ := c.Ends(flat, flat)
+	for _, t := range triangles {
 		r := plane.Ring{ring[t[0]], ring[t[1]], ring[t[2]]}
 		if r.DoubleArea() < 0 {
 			r[1], r[2] = r[2], r[1]

@@ -1,0 +1,156 @@
+package houses_test
+
+import (
+	"archive/zip"
+	"encoding/json"
+	"fmt"
+	"io"
+	"maps"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/check"
+	"github.com/layer87-labs/nosquare/draw"
+	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/quantity"
+	"github.com/layer87-labs/nosquare/storage"
+)
+
+// What a released version has stored opens with this one. The archives in testdata/stored hold invented houses as the
+// released program of that version accepted them, with every type it knew, and in derived/shown.json the ids it showed.
+// They never change. A new release adds one.
+func TestBuildingsOfReleasedVersionsOpen(t *testing.T) {
+	archives, err := filepath.Glob("testdata/stored/*.zip")
+	if err != nil || len(archives) < 6 {
+		t.Fatalf("%d archives, %v", len(archives), err)
+	}
+	seen := map[string]bool{} // houses that did not change between two versions are looked at once
+	for _, path := range archives {
+		for name, files := range stored(t, path) {
+			if text := fmt.Sprintf("%s %s", name, files); seen[text] {
+				continue
+			} else {
+				seen[text] = true
+			}
+			t.Run(strings.TrimSuffix(filepath.Base(path), ".zip")+"/"+name, func(t *testing.T) {
+				t.Parallel()
+				opens(t, files)
+			})
+		}
+	}
+}
+
+func stored(t *testing.T, path string) map[string]map[string][]byte {
+	t.Helper()
+	archive, err := zip.OpenReader(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = archive.Close() }()
+	result := map[string]map[string][]byte{}
+	for _, f := range archive.File {
+		r, err := f.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := io.ReadAll(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		name, file, _ := strings.Cut(f.Name, "/")
+		if result[name] == nil {
+			result[name] = map[string][]byte{}
+		}
+		result[name][file] = data
+	}
+	return result
+}
+
+func opens(t *testing.T, files map[string][]byte) {
+	const shown = "derived/shown.json"
+	var before map[string][]string
+	if err := json.Unmarshal(files[shown], &before); err != nil {
+		t.Fatal(err)
+	}
+	files = maps.Clone(files)
+	delete(files, shown)
+	b, err := building.Load(t.Context(), storage.NewMemory(files), building.Limits{Stored: true})
+	if err != nil {
+		t.Fatalf("cannot be read: %v", err)
+	}
+	r, err := geometry.Derive(t.Context(), b, geometry.Options{})
+	if err != nil {
+		t.Fatalf("does not open: %v", err)
+	}
+	g := r.Geometry
+	for _, x := range g.Broken {
+		t.Errorf("%s is missing: %s, %s", x.ID, x.Rule, x.Reason)
+	}
+	now := ids(t, g)
+	for kind, list := range before {
+		for _, id := range list {
+			if !slices.Contains(now[kind], id) {
+				t.Errorf("%s %s was shown and is gone", kind, id)
+			}
+		}
+	}
+	findings, err := check.Run(t.Context(), b, r, "")
+	if err != nil {
+		t.Fatalf("cannot be checked: %v", err)
+	}
+	for _, f := range findings {
+		if f.Rule == "not_checked" {
+			t.Errorf("%s: %s", f.ID, f.Message)
+		}
+	}
+	m, err := draw.New(t.Context(), g, "en", 1)
+	if err != nil {
+		t.Fatalf("cannot be drawn: %v", err)
+	}
+	var sheets atomic.Int32
+	if err := m.Draw(t.Context(), draw.Request{Types: []string{"plan", "section", "elevation"}}, draw.Meta{}, func(int, *draw.Sheet) error { sheets.Add(1); return nil }); err != nil {
+		t.Errorf("cannot be drawn: %v", err)
+	}
+	if n := sheets.Load(); n < 3 {
+		t.Errorf("%d sheets", n)
+	}
+	if list, err := quantity.Of(b, r, quantity.Selection{}, "en"); err != nil || len(list.Lines) == 0 {
+		t.Errorf("no quantities: %v", err)
+	}
+}
+
+// ids are the ids of everything that geometry.json shows, by kind.
+func ids(t *testing.T, g *geometry.Geometry) map[string][]string {
+	t.Helper()
+	data, err := json.Marshal(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var kinds map[string]json.RawMessage
+	if err := json.Unmarshal(data, &kinds); err != nil {
+		t.Fatal(err)
+	}
+	result := map[string][]string{}
+	add := func(name string, data json.RawMessage) {
+		var list []struct{ ID string }
+		if json.Unmarshal(data, &list) == nil {
+			for _, x := range list {
+				result[name] = append(result[name], x.ID)
+			}
+		}
+	}
+	for name, data := range kinds {
+		add(name, data)
+	}
+	var site map[string]json.RawMessage
+	if json.Unmarshal(kinds["site"], &site) == nil {
+		for name, data := range site {
+			add("site."+name, data)
+		}
+	}
+	return result
+}
