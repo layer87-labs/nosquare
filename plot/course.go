@@ -677,7 +677,18 @@ func (c *Change) taken(surface *canon.Node) *taken {
 			walk(f.Root)
 		}
 	}
+	for _, f := range c.b.Found { // these two are not among the files of the model
+		for _, s := range f.Spots {
+			t.other[s.Point] = true
+		}
+	}
+	for _, e := range c.b.Entries {
+		t.other[e.Place] = true
+	}
 	for _, o := range c.b.Rows() {
+		if _, at, is := strings.Cut(o.Target.ID, "/"); is { // the depth of a line at a point
+			t.other[at] = true
+		}
 		for _, id := range o.Mentioned() {
 			if o.Kind == observation.Coordinate && strings.HasPrefix(o.Note, computedNote) {
 				t.laid[id] = true

@@ -1,6 +1,7 @@
 package survey
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"slices"
@@ -128,12 +129,28 @@ func (j *job) addCourse(ctx context.Context, e *editor, s step) (laid *CourseLai
 	return laid, nil
 }
 
-// withoutLeftovers removes the corners of outlines before that nothing needs any more, and returns their ids.
-func (e *editor) withoutLeftovers(courses []*CourseLaid) (removed []string, err error) {
-	var ids []string
-	for _, x := range courses {
-		ids = append(ids, x.Leftover...)
+// cornersOf returns the points that a course worked out for planned surfaces that are gone now, except those that new
+// measurements name.
+func (e *editor) cornersOf(now *state, removed []string, measured []byte) (corners []string, err error) {
+	worked, err := plot.WorkedOut(now.b, now.result.Geometry)
+	if err != nil || len(worked) == 0 {
+		return nil, err
 	}
+	there, err := e.there()
+	if err != nil {
+		return nil, err
+	}
+	for id, surface := range worked {
+		named := bytes.Contains(measured, []byte(`"`+id+`"`)) || bytes.Contains(measured, []byte(`/`+id+`"`))
+		if slices.Contains(removed, surface) && !there[surface] && !named {
+			corners = append(corners, id)
+		}
+	}
+	return corners, nil
+}
+
+// withoutLeftovers removes those of the corners that nothing needs any more, and returns their ids.
+func (e *editor) withoutLeftovers(ids []string) (removed []string, err error) {
 	slices.Sort(ids)
 	for _, id := range slices.Compact(ids) {
 		needed, err := e.needs(id)

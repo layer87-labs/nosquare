@@ -141,6 +141,12 @@ func TestRemovingTakesTheLinkAlong(t *testing.T) {
 	_, r := asked(t, p, files, change)
 	const links = "model/bindings/test.yaml"
 	r.Files[links] = []byte("bindings:\n  - {target: \"e-new\", entity: \"sensor.tree\", role: \"state\"}\n")
+	// Threat: built meanwhile, taken out and entered again in one call, it loses a link that is right.
+	again := edits(`{"op": "remove", "kind": "element", "id": "e-new"}, {"op": "add", "kind": "element", "in": "plot", "values": {"id": "e-new", "type": "site:tree", "at": "p-gate-drive"}}`)
+	again.Confirmed = true
+	if _, kept := asked(t, p, r.Files, again); !strings.Contains(string(kept.Files[links]), "sensor.tree") {
+		t.Error("the tree is there and its link is gone")
+	}
 	change = edits(`{"op": "remove", "kind": "element", "id": "e-new"}`)
 	change.Confirmed = true
 	if _, r = asked(t, p, r.Files, change); strings.Contains(string(r.Files[links]), "sensor.tree") {

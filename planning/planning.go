@@ -1138,17 +1138,21 @@ func (e *editor) sweep() error {
 			delete(e.roots, name)
 		}
 	}
+	gone := map[string]bool{}
 	for _, name := range slices.Concat(e.names("model/systems/planned-", ".yaml"), e.names("model/systems/entered-", ".yaml")) {
 		root, err := e.root(name)
 		if err != nil {
 			return err
 		}
 		if len(items(root, "nodes"))+len(items(root, "segments")) == 0 && path.Dir(name) == "model/systems" {
+			if system := root.Get("system"); system != nil {
+				gone[text(system, "id")] = true
+			}
 			delete(e.files, name)
 			delete(e.roots, name)
 		}
 	}
-	return nil
+	return e.forget(gone)
 }
 
 // build makes planned things existing, with what was measured while building them.

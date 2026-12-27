@@ -89,6 +89,14 @@ func TestDiscardingLeavesWhatIsUsedElsewhere(t *testing.T) {
 		_, err := c.Element("tree", "Tree", []string{"p-new-2"}, false, building.Existing, nil)
 		return err
 	})
+	for name, text := range map[string]string{
+		"model/found.yaml": "found:\n  - {id: found-1, kind: cable, live: unknown, spots: [{point: p-new-3}]}\n",
+		"todo.yaml":        "entries:\n  - {id: td-1, kind: job, state: open, place: p-new-4, text: \"Look here\"}\n",
+	} {
+		if err := files.Write(t.Context(), name, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err := refused(t, files, "e-new"); err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +107,7 @@ func TestDiscardingLeavesWhatIsUsedElsewhere(t *testing.T) {
 			left = append(left, p.ID)
 		}
 	}
-	if !slices.Equal(left, []string{"p-new-1", "p-new-2"}) {
+	if !slices.Equal(left, []string{"p-new-1", "p-new-2", "p-new-3", "p-new-4"}) {
 		t.Error(left)
 	}
 	if !slices.ContainsFunc(b.Rows(), func(o *observation.Observation) bool {

@@ -55,6 +55,20 @@ func TestACourseThroughTools(t *testing.T) {
 	if !strings.Contains(model, `"`+last+`"`) || !strings.Contains(model, `"gravel"`) || !strings.Contains(model, "fall: 1.5") {
 		t.Errorf("the kerb, the surface and the fall stay:\n%s", model)
 	}
+
+	// taken out, it leaves only the corners that something else needs
+	out := edits(`{"op":"remove","kind":"element","id":"e-new"}`)
+	out.Confirmed = true
+	_, r = asked(t, p, r.Files, out)
+	var left []string
+	for line := range strings.Lines(string(r.Files["model/plot.yaml"])) {
+		if strings.Contains(line, `id: "p-new-`) {
+			left = append(left, line)
+		}
+	}
+	if len(left) != 2 || !strings.Contains(strings.Join(left, ""), `"p-new-1"`) || !strings.Contains(strings.Join(left, ""), `"`+last+`"`) {
+		t.Errorf("left are %v", left)
+	}
 }
 
 func TestRefusedCourses(t *testing.T) {
