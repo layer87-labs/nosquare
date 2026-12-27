@@ -30,7 +30,7 @@
     "around": {"type": "array", "items": {"$ref": "#/$defs/around"}, "description": "since 1.7: buildings and trees next door, only for their shadow; absent without any"},
     "solar": {"type": "array", "items": {"$ref": "#/$defs/solar"}, "description": "since 1.7: solar panels on the roof, planned or there; absent without any"},
     "found_unplaced": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "number", "storey", "room", "room_name"], "properties": {"id": {"type": "string"}, "number": {"type": "integer"}, "storey": {"type": "string"}, "room": {"type": "string"}, "room_name": {"type": "string"}}}},
-    "broken": {"type": "array", "description": "since 1.10: what could not be computed and is missing or simpler than it is; absent when nothing is", "items": {"type": "object", "additionalProperties": false, "required": ["id", "rule", "reason"], "properties": {"id": {"type": "string"}, "name": {"type": ["string", "null"]}, "names": {"type": "object", "additionalProperties": {"type": "string"}}, "type": {"type": "string"}, "rule": {"enum": ["not_computed", "room_incomplete", "roof_closings_lost", "eaves_not_cut", "wall_ends_lost", "detail_missing", "whole_incomplete", "shape_simplified", "gone_with"]}, "with": {"type": "string"}, "reason": {"type": "string"}}}},
+    "broken": {"type": "array", "description": "since 1.10: what could not be computed and is missing or simpler than it is; absent when nothing is", "items": {"type": "object", "additionalProperties": false, "required": ["id", "rule", "reason"], "properties": {"id": {"type": "string"}, "name": {"type": ["string", "null"]}, "names": {"type": "object", "additionalProperties": {"type": "string"}}, "type": {"type": "string"}, "rule": {"enum": ["not_computed", "room_incomplete", "roof_closings_lost", "eaves_not_cut", "wall_ends_lost", "detail_missing", "whole_incomplete", "step_lost", "shape_simplified", "gone_with"]}, "with": {"type": "string"}, "step": {"type": "string"}, "reason": {"type": "string"}}}},
     "found_behind": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["room", "number", "room_name"], "properties": {"room": {"type": "string"}, "number": {"type": "integer"}, "room_name": {"type": "string"}}}},
     "found": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "number", "kind", "live", "open_start", "open_end", "points"], "properties": {"id": {"type": "string"}, "kind": {"type": "string"}, "look": {"type": "string"}, "color": {"type": "string"}, "size": {"type": "string"}, "by": {"type": "string"}, "date": {"type": "string"}, "guess": {"type": "string"}, "note": {"type": "string"}, "circuit": {"type": "string"}, "number": {"type": "integer"}, "live": {"enum": ["live", "dead", "unknown"]}, "open_start": {"type": "boolean"}, "open_end": {"type": "boolean"}, "points": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["p", "height_known", "floor", "top"], "properties": {"p": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}}, "height_known": {"type": "boolean"}, "floor": {"type": "number"}, "top": {"type": "number"}, "storey": {"type": "string"}, "room": {"type": "string"}, "joined": {"type": "boolean"}}}}}}},
     "format": {
@@ -1658,6 +1658,13 @@
         "cheeks": {
           "type": "array",
           "description": "since 1.1; upright faces between a plane and a lower one beside it: sides of dormers and cross gables, as far as no wall stands there",
+          "items": {
+            "$ref": "#/$defs/solid"
+          }
+        },
+        "cheeks_planned": {
+          "type": "array",
+          "description": "since 1.10; takes the place of cheeks when the plan is shown: a planned wall closes a gap then. Absent when the plan changes none of them",
           "items": {
             "$ref": "#/$defs/solid"
           }

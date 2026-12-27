@@ -2,6 +2,7 @@ package survey
 
 import (
 	"cmp"
+	"context"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -14,6 +15,7 @@ import (
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/plane"
 	"github.com/layer87-labs/nosquare/observation"
+	"github.com/layer87-labs/nosquare/survey"
 )
 
 // What else is recorded about the thing that a new value is about.
@@ -31,12 +33,16 @@ type Counted struct {
 	Gone   []CountedValue `json:"no_longer_counts,omitempty"` // because of it
 	More   int            `json:"more,omitempty"`
 	Result *CountedValue  `json:"result,omitempty"` // what the model takes; missing where that is no single number
-	// Held are assumptions that keep a floor from going where a new height wants it.
+	// Held are the values or assumptions that keep a floor from going where a new height wants it.
 	Held []string `json:"held_by,omitempty"`
 	// NotUsed says why the model takes no notice of the new value.
 	NotUsed string `json:"not_used,omitempty"`
-	asks    bool   // they leave so little of it that somebody has to decide
-	moves   string // the room whose floor would move with `replaces: current`
+
+	asks      bool // so little is left of it that somebody has to decide
+	holders   []*observation.Observation
+	moves     string                     // the room whose floor would move with `replaces: current`
+	shared    []string                   // the rooms, when it was taken at a corner that several have
+	elsewhere []*observation.Observation // measured heights at other corners that go because of it
 }
 
 // CountedValue is one of them.
@@ -74,61 +80,94 @@ func adds(o *observation.Observation) bool {
 }
 
 // topics tells which rows are about the same thing. Every corner of a level floor is as high as the floor, so heights at
-// two of them are; those of a floor with a slope are not.
+// two of them are; those of a floor with a slope are not. A corner that two rooms share belongs to both floors.
 type topics struct {
-	rooms map[string]string // of the points around a level floor
-	known map[*observation.Observation]string
+	floors map[string][]string // of the points around level floors, the rooms
+	known  map[*observation.Observation][]string
 }
 
 func topicsIn(b *building.Building) *topics {
-	t := &topics{map[string]string{}, map[*observation.Observation]string{}}
+	t := &topics{map[string][]string{}, map[*observation.Observation][]string{}}
 	for _, s := range b.Storeys {
 		for _, r := range s.Rooms {
 			if r.Floor.Surface != "level" {
 				continue
 			}
 			for _, p := range r.Boundary {
-				t.rooms[p] = r.ID
+				t.floors[p] = append(t.floors[p], r.ID)
 			}
 		}
 	}
 	return t
 }
 
-func (t *topics) of(o *observation.Observation) string {
-	text, ok := t.known[o]
-	if !ok {
-		x := o
-		if from, to := t.rooms[o.From], t.rooms[o.To]; o.Kind == observation.LevelTransfer && from != to { // within one room it says how uneven the floor is
-			copied := *o
-			if from != "" {
-				copied.From = "floor " + from
-			}
-			if to != "" {
-				copied.To = "floor " + to
-			}
-			x = &copied
-		}
-		text = x.Thing()
-		t.known[o] = text
+// end is what a height counts from or to: floors, or the point or storey itself.
+func (t *topics) end(id string) []string {
+	if rooms := t.floors[id]; len(rooms) > 0 {
+		return rooms
 	}
-	return text
+	return []string{id}
+}
+
+func meet(a, b []string) bool {
+	return slices.ContainsFunc(a, func(x string) bool { return slices.Contains(b, x) })
+}
+
+// of are the things a row is about, more than one only for a height at a corner that several rooms share.
+func (t *topics) of(o *observation.Observation) []string {
+	all, ok := t.known[o]
+	if ok {
+		return all
+	}
+	if o.Kind == observation.LevelTransfer && !meet(t.end(o.From), t.end(o.To)) { // within one room it says how uneven the floor is
+		for _, from := range t.end(o.From) {
+			for _, to := range t.end(o.To) {
+				x := *o
+				x.From, x.To = from, to
+				all = append(all, x.Thing())
+			}
+		}
+	} else {
+		all = []string{o.Thing()}
+	}
+	t.known[o] = all
+	return all
 }
 
 // turned says whether a height counts from the other end than another one about the same thing.
 func (t *topics) turned(o, x *observation.Observation) bool {
-	if o.Kind != observation.LevelTransfer {
-		return false
-	}
-	end := func(id string) string { return cmp.Or(t.rooms[id], id) }
-	return end(o.From) != end(x.From)
+	return o.Kind == observation.LevelTransfer && !(meet(t.end(o.From), t.end(x.From)) && meet(t.end(o.To), t.end(x.To)))
 }
 
-// about are the rows by what they are about.
-func (t *topics) about(rows []*observation.Observation) map[string][]*observation.Observation {
-	result := make(map[string][]*observation.Observation, len(rows))
+// byThing are rows by what they are about.
+type byThing struct {
+	*topics
+	rows map[string][]*observation.Observation
+}
+
+func (t *topics) about(rows []*observation.Observation) byThing {
+	result := byThing{t, make(map[string][]*observation.Observation, len(rows))}
 	for _, o := range rows {
-		result[t.of(o)] = append(result[t.of(o)], o)
+		for _, thing := range t.of(o) {
+			result.rows[thing] = append(result.rows[thing], o)
+		}
+	}
+	return result
+}
+
+// same are the rows about the same thing as one, itself included where it is one of them.
+func (r byThing) same(o *observation.Observation) []*observation.Observation {
+	things := r.of(o)
+	if len(things) == 1 {
+		return r.rows[things[0]]
+	}
+	var result []*observation.Observation
+	for _, thing := range things {
+		for _, x := range r.rows[thing] {
+			if !slices.Contains(result, x) {
+				result = append(result, x)
+			}
+		}
 	}
 	return result
 }
@@ -171,15 +210,19 @@ func beside(added []*canon.Node, before, after *state) (all []Counted) {
 		}
 		var rooms []string
 		if o.Kind == observation.LevelTransfer {
-			rooms = roomFloors(after.b, o)
+			to, from := roomFloors(after.b, o)
+			rooms = slices.Concat(to, from)
 		}
 		for _, x := range gone {
-			if !first[x.ID] && (x.ID == o.Supersedes || t.of(o) == t.of(x) || keeps(x, rooms)) {
+			if !first[x.ID] && (x.ID == o.Supersedes || meet(t.of(o), t.of(x)) || keeps(x, rooms)) {
 				first[x.ID] = true
 				tell(&c.Gone, x)
+				if x.Kind == observation.LevelTransfer && x.Provenance() == observation.Survey && !o.SameThing(x) {
+					c.elsewhere = append(c.elsewhere, x)
+				}
 			}
 		}
-		same := about[t.of(o)]
+		same := about.same(o)
 		if adds(o) {
 			for _, x := range same {
 				if x != o {
@@ -187,9 +230,9 @@ func beside(added []*canon.Node, before, after *state) (all []Counted) {
 				}
 			}
 		}
-		c.hold(o, after, rows)
+		lost := c.hold(o, t, before, after, rows)
 		width := widthOfJambs(o, after)
-		if len(c.Beside)+len(c.Gone)+len(c.Held) == 0 && width == nil {
+		if len(c.Beside)+len(c.Gone) == 0 && !lost && width == nil {
 			continue
 		}
 		if c.Result = comesTo(o, after, same); width != nil {
@@ -210,7 +253,7 @@ func shown(all []Counted) (kept []Counted, more int) {
 	size, number, fits := 0, 0, make([]bool, len(all))
 	for _, asks := range []bool{true, false} {
 		for i, c := range all {
-			if c.asks != asks {
+			if (c.asks || len(c.elsewhere) > 0) != asks {
 				continue
 			}
 			data, err := json.Marshal(c)
@@ -275,125 +318,240 @@ func comesTo(o *observation.Observation, now *state, same []*observation.Observa
 // higher is how much higher the end of a height lies than its start, storeys and points in rooms. A level floor counts as
 // a whole: a single corner can be pulled away from it, which moves neither the room nor what stands in it.
 func (s *state) higher(o *observation.Observation) (float64, bool) {
-	g, at := s.result.Geometry, map[string]*float64{}
-	for _, x := range g.Storeys {
-		at[x.ID] = x.Elevation.Value
+	if o.Datum == "raw" {
+		return 0, false
+	}
+	return s.above(o.From, o.To)
+}
+
+// above is how much higher one storey, room or point in a room lies than another.
+func (s *state) above(from, to string) (float64, bool) {
+	if s.heights == nil && s.result != nil {
+		s.heights = heightsOf(s.result.Geometry)
+	}
+	a, fromKnown := s.heights[from]
+	b, toKnown := s.heights[to]
+	return b - a, fromKnown && toKnown
+}
+
+// heightsOf are the known heights of storeys, rooms and points in rooms.
+func heightsOf(g *geometry.Geometry) map[string]float64 {
+	heights := make(map[string]float64, len(g.Points)+len(g.Rooms)+len(g.Storeys))
+	set := func(id string, z *float64) {
+		if delete(heights, id); z != nil {
+			heights[id] = *z
+		}
 	}
 	for _, p := range g.Points {
-		if p.ID == o.From || p.ID == o.To {
-			at[p.ID] = p.ZFloor
-		}
+		set(p.ID, p.ZFloor)
+	}
+	for _, x := range g.Storeys {
+		set(x.ID, x.Elevation.Value)
 	}
 	for _, r := range g.Rooms {
 		if r.Floor == nil || r.Floor.Kind != "level" {
 			continue
 		}
-		for _, id := range []string{o.From, o.To} {
-			if slices.Contains(r.Points, id) {
-				at[id] = middleOf(r.Floor)
-			}
+		z := middleOf(r.Floor)
+		set(r.ID, z)
+		for _, p := range r.Points {
+			set(p, z)
 		}
 	}
-	from, to := at[o.From], at[o.To]
-	if from == nil || to == nil || o.Datum == "raw" {
-		return 0, false
-	}
-	return *to - *from, true
+	return heights
 }
 
-// roomFloors are the rooms with one of the two ends of a height at their corners, first that of the end, unless both lie
-// in the same.
-func roomFloors(b *building.Building, o *observation.Observation) (rooms []string) {
-	for _, ends := range [][2]string{{o.To, o.From}, {o.From, o.To}} {
-		for _, s := range b.Storeys {
-			for _, r := range s.Rooms {
-				if slices.Contains(r.Boundary, ends[0]) && !slices.Contains(r.Boundary, ends[1]) {
-					rooms = append(rooms, r.ID)
-				}
+// roomFloors are the rooms with one of the two ends of a height at their corners, unless both lie in the same.
+func roomFloors(b *building.Building, o *observation.Observation) (to, from []string) {
+	for _, s := range b.Storeys {
+		for _, r := range s.Rooms {
+			end, start := slices.Contains(r.Boundary, o.To), slices.Contains(r.Boundary, o.From)
+			if end && !start {
+				to = append(to, r.ID)
+			}
+			if start && !end {
+				from = append(from, r.ID)
 			}
 		}
 	}
-	return rooms
+	return to, from
 }
 
 // keeps says whether a row is the assumption that the floor of one of some rooms lies as high as a storey. A new room has
 // one, and it keeps the floor in its place against a height that somebody measures at one corner.
 func keeps(o *observation.Observation, rooms []string) bool {
-	return o.Kind == observation.Constraint && o.Relation == "level" && o.To != "" && o.Target.Surface == "floor" &&
-		o.Provenance() == observation.Assumed && slices.Contains(rooms, o.Target.Room)
+	return tiesFloor(o) && o.Provenance() == observation.Assumed && slices.Contains(rooms, o.Target.Room)
+}
+
+// tiesFloor says whether a row lays the floor of a room as high as a storey.
+func tiesFloor(o *observation.Observation) bool {
+	return o.Kind == observation.Constraint && o.Relation == "level" && o.To != "" && o.Target.Surface == "floor"
 }
 
 // freed is the assumption that a height takes the place of: the one about the floor at its end, or else at its start. The
-// other end has to stay tied to a storey, or both floors would hang in the air.
+// other end has to stay tied to a storey, or both floors would hang in the air. At a corner that several rooms share nobody
+// knows whose floor is meant.
 func freed(b *building.Building, o *observation.Observation, rows []*observation.Observation) *observation.Observation {
 	if o.Kind != observation.LevelTransfer {
 		return nil
 	}
-	rooms := roomFloors(b, o)
-	for i, room := range rooms {
+	to, from := roomFloors(b, o)
+	for _, ends := range [][2][]string{{to, from}, {from, to}} {
+		if len(ends[0]) != 1 {
+			continue
+		}
 		tied := b.Storey(o.From) != nil || b.Storey(o.To) != nil
 		for _, x := range rows {
-			other := len(rooms) == 2 && x.Target.Room == rooms[1-i]
-			tied = tied || other && x.Kind == observation.Constraint && x.Relation == "level" && x.To != "" && x.Target.Surface == "floor"
+			tied = tied || tiesFloor(x) && slices.Contains(ends[1], x.Target.Room)
 		}
-		if k := slices.IndexFunc(rows, func(x *observation.Observation) bool { return keeps(x, []string{room}) }); tied && k >= 0 {
+		if k := slices.IndexFunc(rows, func(x *observation.Observation) bool { return keeps(x, ends[0]) }); tied && k >= 0 {
 			return rows[k]
 		}
 	}
 	return nil
 }
 
-// Of a height that an assumption holds, up to leastAsked may be lost without a question, and beyond that a tenth of it. How
+// Of a height that something else holds, up to leastAsked may be lost without a question, and beyond that a tenth of what it would
+// move. How
 // uncertain the height is does not matter: a rough one is entered in order to count as well.
 const (
 	leastTold  = 1.0  // mm
 	leastAsked = 20.0 // mm
 	partAsked  = 0.1
+	leastPull  = 0.1 // of the pull of the height itself, to be named as what holds it
 )
 
-// hold fills in which assumptions keep the model from a new height.
-func (c *Counted) hold(o *observation.Observation, now *state, rows []*observation.Observation) {
+// hold fills in what keeps the model from a new height, and says whether anything does.
+func (c *Counted) hold(o *observation.Observation, t *topics, before, now *state, rows []*observation.Observation) bool {
 	if o.Kind != observation.LevelTransfer {
-		return
+		return false
 	}
 	d, known := now.higher(o)
-	lost := math.Abs(d - o.Value.Number())
-	if !known || lost < leastTold {
-		return
+	lost := o.Value.Number() - d
+	if !known || math.Abs(lost) < leastTold {
+		return false
 	}
-	rooms := roomFloors(now.b, o)
-	for _, x := range rows {
-		if keeps(x, rooms) {
+	moves := o.Value.Number()
+	if was, known := before.higher(o); known {
+		moves -= was // from the storey above a floor is far down already
+	}
+	c.asks = math.Abs(lost) > max(leastAsked, partAsked*math.Abs(moves))
+	c.holders = holders(o, lost, t, now, rows)
+	for _, x := range c.holders {
+		if len(c.Held) < shownValues {
 			c.Held = append(c.Held, x.ID)
 		}
 	}
-	c.asks = len(c.Held) > 0 && lost > max(leastAsked, partAsked*math.Abs(o.Value.Number()))
-	if x := freed(now.b, o, rows); x != nil {
-		c.moves = x.Target.Room
+	if len(c.holders) > 0 && c.holders[0].Kind == observation.Constraint { // or it would change nothing
+		if x := freed(now.b, o, rows); x != nil {
+			c.moves = x.Target.Room
+		}
 	}
+	if to, from := roomFloors(now.b, o); len(to) > 1 || len(from) > 1 {
+		c.shared = to
+		if len(to) < 2 {
+			c.shared = from
+		}
+	}
+	return true
 }
 
-// withheld asks about heights of which an assumption leaves little.
+// holders are the rows that pull a floor or a storey at an end of a height against it. In the solution all pulls at a place
+// come to nothing, so what holds a height is found among its neighbours. What somebody has said comes before what is only
+// assumed, and a floor before a storey.
+func holders(o *observation.Observation, lost float64, t *topics, now *state, rows []*observation.Observation) []*observation.Observation {
+	pull := math.Abs(lost) / (o.Sigma * o.Sigma)
+	var said, assumed, storeys []*observation.Observation
+	for _, x := range rows {
+		if x == o || x.Kind != observation.LevelTransfer && !tiesFloor(x) {
+			continue
+		}
+		var from, to []string
+		var missing float64 // what x wants more than the model has
+		if x.Kind == observation.LevelTransfer {
+			d, known := now.higher(x)
+			if !known {
+				continue
+			}
+			from, to, missing = t.end(x.From), t.end(x.To), x.Value.Number()-d
+		} else {
+			at, known := now.above(x.To, x.Target.Room)
+			if !known {
+				continue
+			}
+			from, to, missing = []string{x.To}, []string{x.Target.Room}, -at
+		}
+		// the end of o is pulled the way it lacks, its start the other way
+		against := func(end []string, way float64) bool {
+			return meet(end, to) && !meet(end, from) && way*missing < 0 || meet(end, from) && !meet(end, to) && way*missing > 0
+		}
+		ofFloor := len(t.floors[o.To]) > 0 && against(t.end(o.To), lost) || len(t.floors[o.From]) > 0 && against(t.end(o.From), -lost)
+		ofStorey := against(t.end(o.To), lost) || against(t.end(o.From), -lost)
+		switch {
+		case !ofFloor && !ofStorey, x.Kind == observation.LevelTransfer && math.Abs(missing)/(x.Sigma*x.Sigma) < leastPull*pull, math.Abs(missing) < 0.05:
+		case !ofFloor:
+			storeys = append(storeys, x)
+		case x.Source == "assumption":
+			assumed = append(assumed, x)
+		default:
+			said = append(said, x)
+		}
+	}
+	for _, list := range [][]*observation.Observation{said, assumed, storeys} {
+		if len(list) > 0 {
+			return list
+		}
+	}
+	return nil
+}
+
+// withheld asks about heights of which little is left, and about measured ones that go because of one at another corner.
 func withheld(values []Counted, rows []*observation.Observation) (doubtful []string) {
 	more := 0
-	for _, c := range values {
-		if !c.asks || c.Result == nil {
-			continue
-		}
+	add := func(text string) {
 		if len(doubtful) == shownDoubts {
 			more++
-			continue
-		}
-		i := slices.IndexFunc(rows, func(o *observation.Observation) bool { return o.ID == c.ID })
-		text := fmt.Sprintf("%s: a height of %g mm was entered, the model takes %v mm, because %s assumes that the floor lies as high as its storey",
-			c.ID, rows[i].Value.Number(), c.Result.Value, strings.Join(c.Held, ", "))
-		if c.moves != "" {
-			text += fmt.Sprintf(". With replaces: current in add_observations the whole floor of %s moves to the new height", c.moves)
+			return
 		}
 		doubtful = append(doubtful, text)
 	}
+	byID := make(map[string]*observation.Observation, len(rows))
+	for _, o := range rows {
+		byID[o.ID] = o
+	}
+	for _, c := range values {
+		o := byID[c.ID]
+		for _, x := range c.elsewhere {
+			add(fmt.Sprintf("%s takes the place of a height measured at another corner of the same floor: %s, %g mm from %s to %s. If both were measured, give the new one without replaces, then both count",
+				c.ID, x.ID, x.Value.Number(), x.From, x.To))
+		}
+		if !c.asks || c.Result == nil {
+			continue
+		}
+		text := fmt.Sprintf("%s: a height of %g mm was entered, the model takes %v mm", c.ID, o.Value.Number(), c.Result.Value)
+		var why []string
+		for _, x := range c.holders[:min(len(c.holders), 3)] {
+			if x.Kind == observation.Constraint {
+				why = append(why, fmt.Sprintf("%s assumes that the floor lies as high as its storey", x.ID))
+			} else {
+				why = append(why, fmt.Sprintf("%s gives %g mm from %s to %s", x.ID, x.Value.Number(), x.From, x.To))
+			}
+		}
+		if len(why) > 0 {
+			text += ", because " + strings.Join(why, " and ")
+		}
+		switch {
+		case len(c.shared) > 0:
+			text += fmt.Sprintf(". The corner belongs to %s: give one that only the room has whose floor is meant", strings.Join(c.shared, " and "))
+		case c.moves != "":
+			text += fmt.Sprintf(". With replaces: current in add_observations the whole floor of %s moves to the new height", c.moves)
+		case len(c.holders) > 0 && c.holders[0].Kind != observation.Constraint:
+			text += ". If that is wrong, name it in supersedes"
+		}
+		add(text)
+	}
 	if more > 0 {
-		doubtful = append(doubtful, fmt.Sprintf("and %d more heights that an assumption holds", more))
+		doubtful = append(doubtful, fmt.Sprintf("and %d more heights like these", more))
 	}
 	return doubtful
 }
@@ -437,7 +595,7 @@ func takePlaces(b *building.Building, rows []*canon.Node) ([]*canon.Node, error)
 			return nil, fault.New(fault.Usage, place, "a row of the kind %s takes the place of nothing", string(o.Kind))
 		}
 		var old []*observation.Observation
-		for _, x := range about[t.of(&o)] {
+		for _, x := range about.same(&o) {
 			if !gone[x.ID] {
 				gone[x.ID] = true
 				old = append(old, x)
@@ -451,16 +609,58 @@ func takePlaces(b *building.Building, rows []*canon.Node) ([]*canon.Node, error)
 		if x == nil {
 			continue
 		}
-		// the floor stays level in itself, and is no longer held at its storey
 		gone[x.ID] = true
-		level, err := canon.FromValue(map[string]any{"kind": "constraint", "relation": "level", "target": map[string]string{"room": x.Target.Room, "surface": "floor"},
-			"sigma": x.Sigma, "source": x.Source, "supersedes": x.ID, "note": "its height was entered"})
+		level, err := loose(x)
 		if err != nil {
 			return nil, err
 		}
 		result = append(result, level)
 	}
 	return result, nil
+}
+
+// loose takes the place of the assumption that a floor lies at its storey: it only stays level in itself.
+func loose(x *observation.Observation) (*canon.Node, error) {
+	return canon.FromValue(map[string]any{"kind": "constraint", "relation": "level", "target": map[string]string{"room": x.Target.Room, "surface": "floor"},
+		"sigma": x.Sigma, "source": x.Source, "supersedes": x.ID, "note": "its height was entered"})
+}
+
+// follow lets whole floors follow the heights of a sheet that a person has ticked, by their keys.
+func (j *job) follow(ctx context.Context, now *state, files map[string][]byte, added []*canon.Node, keys []string) (map[string][]byte, error) {
+	if len(keys) == 0 {
+		return files, nil
+	}
+	b, err := j.load(ctx, files)
+	if err != nil {
+		return nil, err
+	}
+	rows := slices.Clone(b.Rows())
+	var levels []*canon.Node
+	for _, node := range added {
+		i := slices.IndexFunc(rows, func(o *observation.Observation) bool { return o.ID == text(node, "id") })
+		if i < 0 || !slices.Contains(keys, survey.KeyOf(b, rows[i])) {
+			continue
+		}
+		x := freed(b, rows[i], rows)
+		if x == nil {
+			continue
+		}
+		rows = slices.DeleteFunc(rows, func(o *observation.Observation) bool { return o == x })
+		level, err := loose(x)
+		if err != nil {
+			return nil, err
+		}
+		levels = append(levels, level)
+	}
+	if len(levels) == 0 {
+		return files, nil
+	}
+	raw, err := canon.JSON(levels)
+	if err != nil {
+		return nil, err
+	}
+	files, _, _, err = j.observe(ctx, &state{files: files, b: b, result: now.result}, j.Input.Tool.Time[:10]+"-sheet", raw)
+	return files, err
 }
 
 // guesses names estimates that take the place of something measured: that is asked about first. A measured value can also be
@@ -476,7 +676,9 @@ func guesses(b *building.Building, added []*canon.Node) (doubtful []string) {
 		}
 		fresh = append(fresh, &o)
 		if o.Kind != observation.Note && o.Provenance() == observation.Assumed {
-			estimates[t.of(&o)] = o.ID
+			for _, thing := range t.of(&o) {
+				estimates[thing] = o.ID
+			}
 		}
 	}
 	if len(estimates) == 0 {
@@ -492,7 +694,10 @@ func guesses(b *building.Building, added []*canon.Node) (doubtful []string) {
 		if old == nil || old.Provenance() != observation.Survey {
 			continue
 		}
-		estimate := estimates[t.of(old)]
+		estimate := ""
+		for _, thing := range t.of(old) {
+			estimate = cmp.Or(estimate, estimates[thing])
+		}
 		if o.Kind != observation.Note { // it says itself what it replaces
 			estimate = ""
 			if o.Provenance() == observation.Assumed {

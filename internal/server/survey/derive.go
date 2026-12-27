@@ -70,17 +70,18 @@ func LimitsOf(c config.Limits) Limits {
 
 // Pool runs the core in processes of its own, a few at a time and one per account.
 type Pool struct {
-	limits  Limits
-	log     *slog.Logger
-	slots   chan struct{}
-	young   chan struct{} // slots that newcomers may have, one less than all
-	mu      sync.Mutex
-	waiting int // calls
-	queued  int // those of newcomers among them
-	fresh   int // newcomers among the accounts
-	account map[string]*turn
-	seconds obs.Timer
-	results obs.Counter
+	limits   Limits
+	log      *slog.Logger
+	slots    chan struct{}
+	young    chan struct{} // slots that newcomers may have, one less than all
+	pictures chan struct{} // the one turn that all pictures of a building share, see ask.go
+	mu       sync.Mutex
+	waiting  int // calls
+	queued   int // those of newcomers among them
+	fresh    int // newcomers among the accounts
+	account  map[string]*turn
+	seconds  obs.Timer
+	results  obs.Counter
 }
 
 type turn struct {
@@ -97,7 +98,7 @@ type turn struct {
 // NewPool prepares the workers.
 func NewPool(limits Limits, log *slog.Logger, meter obs.Meter) *Pool {
 	p := &Pool{limits: limits, log: log, slots: make(chan struct{}, limits.Workers),
-		young: make(chan struct{}, max(1, limits.Workers-1)), account: map[string]*turn{},
+		young: make(chan struct{}, max(1, limits.Workers-1)), pictures: make(chan struct{}, 1), account: map[string]*turn{},
 		seconds: meter.Timer(product.MetricPrefix+"derive.duration", "Duration of computations of a building."),
 		results: meter.Counter("derive.runs", "run", "Computations of a building by result.", "result")}
 	for _, result := range []string{"ok", "refused", "failed", "timeout", "memory", "busy"} {
@@ -378,6 +379,25 @@ func (p *Pool) admit(ctx context.Context, account string) (own *turn, leave func
 	}, nil
 }
 
+// allOrNone takes the other places when the first one is taken, or gives it back and puts the one that is not free first,
+// to wait for that. It is for the turn of the pictures and that of the account: whoever waited for one with the other in
+// hand would hold up the questions of the same account or the pictures of everybody. For a worker a picture waits in line
+// with both, like everything else: whoever gave them back each time would never get one on a busy server.
+func allOrNone(places []chan struct{}) (taken int) {
+	for i := 1; i < len(places); i++ {
+		select {
+		case places[i] <- struct{}{}:
+		default:
+			for _, place := range places[:i] {
+				<-place
+			}
+			places[0], places[i] = places[i], places[0]
+			return 0
+		}
+	}
+	return len(places)
+}
+
 // forget removes the turn of an account that needs none any more. The caller holds the mutex.
 func (p *Pool) forget(account string, own *turn) {
 	if own.users > 0 || own.held > 0 {
@@ -413,6 +433,9 @@ func (p *Pool) wait(ctx context.Context, own *turn, c *call) (free func(), err e
 	if ctx.Value(newcomer{}) != nil {
 		places = []chan struct{}{own.slot, p.young, p.slots}
 	}
+	if c.isPicture() {
+		places = slices.Insert(places, 0, p.pictures)
+	}
 	taken := 0
 	free = func() {
 		for _, place := range slices.Backward(places[:taken]) {
@@ -423,6 +446,9 @@ func (p *Pool) wait(ctx context.Context, own *turn, c *call) (free func(), err e
 		select {
 		case places[taken] <- struct{}{}:
 			taken++
+			if c.isPicture() && taken == 1 {
+				taken = allOrNone(places[:2])
+			}
 		case <-answered:
 			free()
 			return nil, nil

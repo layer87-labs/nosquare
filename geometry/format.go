@@ -7,7 +7,7 @@ import (
 	"github.com/layer87-labs/nosquare/registry"
 )
 
-// The types below are geometry.json, format 1.9. schema/geometry.schema.json describes every field.
+// The types below are geometry.json, format 1.10. schema/geometry.schema.json describes every field.
 
 // Point2 is a place in the plan, Point3 one with a height; both in mm.
 type (
@@ -373,13 +373,15 @@ type Roof struct {
 	// Corners is RoofInside when the heights were given there, and empty when they were given on the covering.
 	Corners string `json:"corners,omitempty"`
 	// FallUnknown says of a flat roof that nobody knows its fall: it is level here, and is hardly so in truth.
-	FallUnknown bool           `json:"fall_unknown,omitempty"`
-	Planes      []RoofPlane    `json:"planes"`
-	Cheeks      []Solid        `json:"cheeks,omitempty"`
-	Props       map[string]any `json:"props"`
-	State       building.State `json:"state"`
-	Provenance  Provenance     `json:"provenance"`
-	Determined  bool           `json:"determined"`
+	FallUnknown bool        `json:"fall_unknown,omitempty"`
+	Planes      []RoofPlane `json:"planes"`
+	Cheeks      []Solid     `json:"cheeks,omitempty"`
+	// CheeksPlanned are the cheeks of the house with the plan, when a planned wall closes a gap; nil when they are the same.
+	CheeksPlanned *[]Solid       `json:"cheeks_planned,omitempty"`
+	Props         map[string]any `json:"props"`
+	State         building.State `json:"state"`
+	Provenance    Provenance     `json:"provenance"`
+	Determined    bool           `json:"determined"`
 
 	sigmas map[string]float64 // of the heights recorded for its points, for ChangeRoof
 }

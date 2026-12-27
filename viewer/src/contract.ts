@@ -204,6 +204,8 @@ export interface Roof extends Status {
   fall_unknown?: boolean;
   /** Since 1.1: upright faces between a plane and a lower one beside it. */
   cheeks?: Solid[];
+  /** Since 1.10: in the place of cheeks when the plan is shown, for a roof above planned walls. */
+  cheeks_planned?: Solid[];
   props: Props;
 }
 export interface Stair extends Status {
@@ -550,7 +552,7 @@ export interface Geometry {
   around?: Around[];
   site?: Site;
   /** What could not be computed and is missing here, or simpler than it is (since 1.10). */
-  broken?: { id: string; name: string | null; names?: Record<string, string>; type?: string; rule: string; reason: string; with?: string }[];
+  broken?: { id: string; name: string | null; names?: Record<string, string>; type?: string; rule: string; reason: string; with?: string; step?: string }[];
   /** Cables and pipes of which only a part is known; only in a geometry made for showing. */
   found?: Found[];
   /** Places in rooms at which such a line was seen and that nobody can draw yet. */

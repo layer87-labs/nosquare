@@ -86,35 +86,67 @@ func mayHold(text string) bool {
 	return strings.ContainsRune(text, '@') || strings.Contains(text, "%40") || strings.Contains(text, `\u0040`)
 }
 
-// hiding finds the addresses of some accounts.
-type hiding struct {
-	find  *regexp.Regexp // with a group for each of names
-	names []string
+// hiding finds the addresses of some accounts, longer ones first: one can begin like a shorter one.
+type hiding []hidden
+
+type hidden struct {
+	address []rune
+	name    string
 }
 
 func anonymous(known []address) hiding {
-	known = slices.Clone(known)
-	slices.SortStableFunc(known, func(a, b address) int { return cmp.Compare(len(b.email), len(a.email)) }) // a longer one can begin like a shorter one
 	var h hiding
-	var forms []string
 	for _, a := range known {
-		if a.email == "" {
-			continue
+		if a.email != "" {
+			h = append(h, hidden{[]rune(a.email), a.name})
 		}
-		var form strings.Builder
-		for _, r := range a.email {
-			if r < utf8.RuneSelf && !alphanumeric(r) { // as it is, or as in a link
-				fmt.Fprintf(&form, "(?:%s|%%%02X)", regexp.QuoteMeta(string(r)), r)
-			} else {
-				form.WriteRune(r)
-			}
-		}
-		forms, h.names = append(forms, "("+form.String()+")"), append(h.names, a.name)
 	}
-	if len(forms) > 0 {
-		h.find = regexp.MustCompile(`(?i)` + strings.Join(forms, "|"))
-	}
+	slices.SortStableFunc(h, func(a, b hidden) int { return cmp.Compare(len(string(b.address)), len(string(a.address))) })
 	return h
+}
+
+// begins returns how many bytes an address takes up at the beginning of a text, or -1 when it is not there. Letters count
+// in any case, and signs also as they stand in a link, such as %40.
+func begins(text string, address []rune) int {
+	at := 0
+	for i, want := range address {
+		r, size := utf8.DecodeRuneInString(text[at:])
+		if size == 0 {
+			return -1
+		}
+		coded := want < utf8.RuneSelf && !alphanumeric(want) && len(text) >= at+3 && text[at] == '%' && strings.EqualFold(text[at+1:at+3], fmt.Sprintf("%02X", want))
+		switch {
+		case sameLetter(r, want):
+			if coded { // the sign % itself: either reading may be the one that goes on
+				if rest := begins(text[at+size:], address[i+1:]); rest >= 0 {
+					return at + size + rest
+				}
+				size = 3
+			}
+		case coded:
+			size = 3
+		default:
+			return -1
+		}
+		at += size
+	}
+	return at
+}
+
+// sameLetter compares without regard to case.
+func sameLetter(a, b rune) bool {
+	if a == b {
+		return true
+	}
+	if a < utf8.RuneSelf && b < utf8.RuneSelf {
+		return a|0x20 == b|0x20 && 'a' <= a|0x20 && a|0x20 <= 'z'
+	}
+	for x := unicode.SimpleFold(a); x != a; x = unicode.SimpleFold(x) {
+		if x == b {
+			return true
+		}
+	}
+	return false
 }
 
 // text hides addresses in an answer, which is JSON, or words with JSON in a line of its own.
@@ -158,7 +190,7 @@ func (h hiding) json(data string) string {
 			var was string
 			if json.Unmarshal([]byte(raw), &was) == nil {
 				is := h.words(was)
-				if !isKey && slices.Contains(saysWho, key) {
+				if !isKey && slices.Contains(saysWho, key) && mayHold(is) {
 					is = anyAddress.ReplaceAllString(is, somebodyElse)
 				}
 				if is != was {
@@ -183,22 +215,27 @@ var escape = regexp.MustCompile(`(?:\\u[0-9a-fA-F]{4}|\\x[0-9a-fA-F]{2}|\\[a-z]|
 // words puts names in place of addresses in any case of letters. Only a letter or digit right before one makes it a part of
 // a longer address, which belongs to somebody else. In every other case it is replaced: a word too much is better than an address.
 func (h hiding) words(text string) string {
-	if h.find == nil {
-		return text
-	}
 	var out strings.Builder
 	from := 0
-	for _, at := range h.find.FindAllStringSubmatchIndex(text, -1) {
-		before, _ := utf8.DecodeLastRuneInString(text[:at[0]])
-		if alphanumeric(before) && !escape.MatchString(text[max(0, at[0]-6):at[0]]) {
-			continue
-		}
-		for i, name := range h.names {
-			if at[2+2*i] >= 0 {
-				out.WriteString(text[from:at[0]] + name)
+	for at := 0; at < len(text); {
+		first, size := utf8.DecodeRuneInString(text[at:])
+		for _, x := range h {
+			if first != '%' && !sameLetter(first, x.address[0]) {
+				continue
 			}
+			n := begins(text[at:], x.address)
+			if n < 0 {
+				continue
+			}
+			size = n
+			before, _ := utf8.DecodeLastRuneInString(text[:at])
+			if !alphanumeric(before) || escape.MatchString(text[max(0, at-6):at]) {
+				out.WriteString(text[from:at] + x.name)
+				from = at + n
+			}
+			break
 		}
-		from = at[1]
+		at += size
 	}
 	return out.String() + text[from:]
 }

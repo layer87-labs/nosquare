@@ -21,10 +21,16 @@ import (
 //   - Every call brings its own check of rights, which runs once its answer is there and before anybody gets it.
 //   - A process has the time and the memory of one run. When it ends early, the call it was answering runs again by itself,
 //     unless it was the first: that one had the process as if it were alone.
+//
+// Pictures of a building take the longest and are the least urgent. They share a process only with each other, a few at a
+// time and only while the account asks nothing else, and there is one such process at most, whoever asks. So with two workers or more one is always free of them.
 
 // shared are the tools that only look at the state of a building, so one state serves many of them. Whoever adds one adds
 // a case to TestSharedToolsLeaveTheState.
-var shared = []string{ToolStatus, ToolCheck, ToolNext, ToolRead, ToolQuantities, ToolTodo, ToolBoards, ToolDig, ToolLines, ToolPlanned, ToolHeat, ToolRadio}
+var shared = []string{ToolStatus, ToolCheck, ToolNext, ToolRead, ToolQuantities, ToolTodo, ToolBoards, ToolDig, ToolLines, ToolPlanned, ToolHeat, ToolRadio, ToolShow}
+
+// picturesTogether is how many pictures one process makes, before somebody else has a turn.
+const picturesTogether = 3
 
 // one answer of a tool that only reads, see fits, with room for problems and the format
 const maxReply = maxDocument + 2*maxPicture + maxAnswer + (1 << 20)
@@ -133,14 +139,22 @@ func (p *Pool) leaves(own *turn, c *call) {
 	}
 }
 
+// isPicture tells the calls that wait for the turn of the pictures. Nil is a change, which is none.
+func (c *call) isPicture() bool { return c != nil && c.Tool.Name == ToolShow }
+
 // with says whether another call can be answered by the same process.
-func (c *call) with(other *call) bool { return !other.alone && other.About == c.About }
+func (c *call) with(other *call) bool {
+	return !other.alone && other.About == c.About && other.isPicture() == c.isPicture()
+}
 
 // next takes the call that has waited longest for the files of the one before.
 func (p *Pool) next(own *turn, before *call) *call {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	i := slices.IndexFunc(own.calls, before.with)
+	if before.isPicture() && slices.ContainsFunc(own.calls, func(c *call) bool { return !c.isPicture() }) {
+		i = -1 // whoever only has a question does not wait for the next picture
+	}
 	if i < 0 {
 		own.current = nil
 		return nil
@@ -212,7 +226,7 @@ func (p *Pool) serve(own *turn, c *call) {
 		finish(p.outcome(c.ctx, a, err, true))
 		// No longer than one run may take, and nobody asks on and on: others wait for the worker. In the last quarter of the
 		// time an answer could be cut off.
-		if err != nil || before.alone || served == perAccount || time.Since(first) > p.limits.Timeout/4*3 {
+		if err != nil || before.alone || served == perAccount || before.isPicture() && served == picturesTogether || time.Since(first) > p.limits.Timeout/4*3 {
 			return
 		}
 		c = p.next(own, before)

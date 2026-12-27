@@ -89,6 +89,7 @@ func TestAPlannedLineOnAStoreyWithoutAHeight(t *testing.T) {
 	if r, err = geometry.Derive(t.Context(), b, geometry.Options{}); err != nil {
 		t.Fatal(err)
 	}
+	houses.Sound(t, r)
 	var on []string
 	for storey, lines := range floorsOf(b, r) {
 		if l, there := lines[done.Created[0]]; there {

@@ -47,7 +47,7 @@ func TestEveryInventedHouseOpens(t *testing.T) {
 		t.Run(fmt.Sprint(number), func(t *testing.T) {
 			t.Parallel()
 			b := invented(t, number)
-			r, err := geometry.Derive(t.Context(), b, geometry.Options{})
+			r, err := derive(t.Context(), b)
 			if err != nil {
 				t.Fatalf("does not open: %v", err)
 			}
@@ -128,7 +128,7 @@ func eachFails(t *testing.T, b *building.Building, rules ...string) map[string][
 	t.Helper()
 	parts, made := map[string][]string{}, map[string][]string{}
 	r, err := geometry.Derive(t.Context(), b, geometry.Spoiled(func(_ *plane.Kit, rule, id string) {
-		if !slices.Contains(parts[rule], id) {
+		if rule != geometry.StepLost && !slices.Contains(parts[rule], id) { // a step takes more with it, see below
 			parts[rule] = append(parts[rule], id)
 		}
 	}))
@@ -221,7 +221,7 @@ func TestWrongInputIsNoMissingPart(t *testing.T) {
 // Panels that something far away keeps from being laid are left out alone: the house and the other fields are there.
 func TestAFieldOfPanelsFailsAlone(t *testing.T) {
 	b := invented(t, 39)
-	whole, err := geometry.Derive(t.Context(), b, geometry.Options{})
+	whole, err := derive(t.Context(), b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +245,7 @@ func TestAFieldOfPanelsFailsAlone(t *testing.T) {
 // A body on the roof that cannot be taken apart keeps the panels away from all of its hull and is named; the panels stay.
 func TestABodyThatCannotBeTakenApartKeepsPanelsAway(t *testing.T) {
 	b := invented(t, 39)
-	whole, err := geometry.Derive(t.Context(), b, geometry.Options{})
+	whole, err := derive(t.Context(), b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -366,7 +366,7 @@ openings: []
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := geometry.Derive(t.Context(), b, geometry.Options{})
+	r, err := derive(t.Context(), b)
 	if err != nil {
 		t.Fatalf("does not open: %v", err)
 	}
@@ -396,7 +396,7 @@ func TestABuildingOpensWithoutWhatFollowsFromTheWhole(t *testing.T) {
 	})); err != nil {
 		t.Fatal(err)
 	}
-	if steps != 9 {
+	if steps != 10 {
 		t.Errorf("%d steps", steps)
 	}
 	for chosen := range steps {
@@ -432,6 +432,60 @@ func TestASolidWithoutAPlaceIsNoSolid(t *testing.T) {
 	for _, z := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
 		if err := geometry.PrismOf(plane.NewKit(t.Context()), geometry.Point3{0, 0, z}); fault.CodeOf(err) != fault.Geometry {
 			t.Errorf("%v: %v", z, err)
+		}
+	}
+}
+
+// A defect between the parts costs the step in which it happens, and nothing points into what is gone.
+func TestABuildingOpensWithoutOneOfItsSteps(t *testing.T) {
+	builtIn, _ := houseWithParts(t).Derive()
+	for i, b := range []*building.Building{invented(t, 39), builtIn} {
+		var steps []string
+		r, err := geometry.Derive(t.Context(), b, geometry.Spoiled(func(_ *plane.Kit, rule, name string) {
+			if rule == geometry.StepLost {
+				steps = append(steps, name)
+			}
+		}))
+		if err != nil || len(steps) != 11 {
+			t.Fatalf("%d steps, %v", len(steps), err)
+		}
+		whole, _ := idsAndTexts(t, r.Geometry)
+		for _, name := range steps {
+			t.Run(fmt.Sprintf("%d/%s", i, name), func(t *testing.T) {
+				r, err := geometry.Derive(t.Context(), b, geometry.Spoiled(func(_ *plane.Kit, rule, id string) {
+					if rule == geometry.StepLost && id == name {
+						panic("a defect")
+					}
+				}))
+				if err != nil {
+					t.Fatalf("does not open: %v", err)
+				}
+				at := slices.IndexFunc(r.Geometry.Broken, func(x *geometry.Broken) bool { return x.Rule == geometry.StepLost })
+				if at < 0 || r.Geometry.Broken[at].Step != name || r.Geometry.Broken[at].Reason != fault.Defect {
+					t.Errorf("not named: %+v", r.Geometry.Broken)
+				}
+				if slices.ContainsFunc(r.Geometry.Broken, func(x *geometry.Broken) bool { return x.Rule == geometry.WholeIncomplete }) {
+					t.Errorf("says the same a second time: %+v", r.Geometry.Broken)
+				}
+				findings, err := check.Run(t.Context(), b, r, "")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !slices.ContainsFunc(findings, func(f check.Finding) bool { return f.Rule == geometry.StepLost && strings.Contains(f.Message, name) }) {
+					t.Error("check says nothing")
+				}
+				if _, err := quantity.Of(b, r, quantity.Selection{}, "en"); err != nil {
+					t.Error(err)
+				}
+				r.Geometry.Broken = nil
+				here, texts := idsAndTexts(t, r.Geometry)
+				for id := range whole {
+					// a trench goes on naming what lies in it: somebody may dig there
+					if !here[id] && texts[id] != "" && !strings.HasPrefix(texts[id], ".site plot-garden.trenches ") {
+						t.Errorf("%s points to %s, which is gone", texts[id], id)
+					}
+				}
+			})
 		}
 	}
 }
@@ -510,6 +564,101 @@ func TestABuildingOpensWhereverSomethingFails(t *testing.T) {
 					}
 				})
 			}
+		}
+	}
+}
+
+// What stands out of a side of the roof is looked for once for all fields on it. When that fails for the first field, the
+// next one must not lie on what was not found.
+func TestTheNextFieldKeepsClearAfterOneIsLost(t *testing.T) {
+	h := houses.Example(t, "detached-house")
+	h.Edit("model/elements/solar.yaml", "elements:\n", `elements:
+  - {id: "e-solar-0", type: "core:solar_panels", state: "planned", panels: {roof: "e-roof", plane: "south", size: [1134, 1762], upright: true, gap: 20, edge: 300, clearance: 200}}
+`)
+	points := ""
+	for i, at := range [][3]float64{{3000, 1000, 5400}, {7000, 1000, 5400}, {7000, 3400, 6816}, {3000, 3400, 6816}} {
+		id := fmt.Sprintf("p-dormer-%d", i+1)
+		points += fmt.Sprintf("  - {id: %q, kind: \"roof\"}\n", id)
+		h.Add(houses.Row{"kind": "coordinate", "at": id, "value": at, "source": "plan", "sigma": 30})
+	}
+	h.Edit("model/elements/roof.yaml", "elements:\n", points+"elements:\n  - id: \"e-dormer\"\n    type: \"core:roof\"\n    planes:\n      - {id: \"front\", points: [\"p-dormer-1\", \"p-dormer-2\", \"p-dormer-3\", \"p-dormer-4\"]}\n")
+	b, whole := h.Derive()
+	want := whole.Geometry.Solar[0]
+	if want.ID != "e-solar-0" || !slices.ContainsFunc(want.KeptFree, func(x geometry.KeptFree) bool { return x.ID == "e-dormer" }) {
+		t.Fatalf("%s does not keep clear of the dormer: %d things", want.ID, len(want.KeptFree))
+	}
+	for _, defect := range []bool{false, true} {
+		failed := false
+		r, err := geometry.Derive(t.Context(), b, geometry.Probed(func(k *plane.Kit) {
+			if failed || !strings.HasSuffix(calledIn(), ".onSlope") {
+				return
+			}
+			if failed = true; defect {
+				panic("a defect")
+			}
+			k.Broken(fault.New(fault.Geometry, "", "spoiled"))
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		g := r.Geometry
+		if len(g.Broken) != 1 || g.Broken[0].ID != "e-solar-0" || len(g.Solar) != 1 {
+			t.Fatalf("defect %t: %+v, %d fields", defect, *g.Broken[0], len(g.Solar))
+		}
+		if next := g.Solar[0]; len(next.Panels) != len(want.Panels) || len(next.KeptFree) != len(want.KeptFree) {
+			t.Errorf("defect %t: %d panels beside %d things, not %d beside %d", defect, len(next.Panels), len(next.KeptFree), len(want.Panels), len(want.KeptFree))
+		}
+	}
+}
+
+// The walls below a floor that sags stay when nobody can tell where it sags, and that is said once.
+func TestWallsStandWithoutTheSunkFloors(t *testing.T) {
+	b, whole := houses.Example(t, "terraced-house").Derive()
+	r, err := geometry.Derive(t.Context(), b, geometry.Probed(func(k *plane.Kit) {
+		if within(".sunkFloors") {
+			k.Broken(fault.New(fault.Geometry, "", "spoiled"))
+		}
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Geometry.Walls) != len(whole.Geometry.Walls) {
+		t.Errorf("%d walls of %d", len(r.Geometry.Walls), len(whole.Geometry.Walls))
+	}
+	named := map[string]int{}
+	for _, x := range r.Geometry.Broken {
+		if named[x.ID]++; x.Rule != geometry.JunctionsMissing || named[x.ID] > 1 {
+			t.Errorf("%+v", *x)
+		}
+	}
+	if len(named) == 0 {
+		t.Error("says nothing")
+	}
+}
+
+// calledIn is the function of the geometry that asks for an operation.
+func calledIn() string {
+	pc := make([]uintptr, 40)
+	frames := runtime.CallersFrames(pc[:runtime.Callers(2, pc)])
+	for {
+		f, more := frames.Next()
+		if strings.Contains(f.File, "/geometry/") && !strings.HasSuffix(f.File, "_test.go") && !strings.Contains(f.Function, "geometry.Derive.") || !more {
+			return f.Function
+		}
+	}
+}
+
+// within reports whether a function of this name is being run.
+func within(function string) bool {
+	pc := make([]uintptr, 40)
+	frames := runtime.CallersFrames(pc[:runtime.Callers(2, pc)])
+	for {
+		f, more := frames.Next()
+		if strings.HasSuffix(f.Function, function) || strings.Contains(f.Function, function+".") {
+			return true
+		}
+		if !more {
+			return false
 		}
 	}
 }
