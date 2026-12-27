@@ -602,12 +602,14 @@ func (j *job) drawing(ctx context.Context, now *state) (*Result, error) {
 		return nil, fault.New(fault.Limit, "", "%d drawings are too many for one document; choose a storey", count)
 	}
 	sheets := make([]*draw.Sheet, count)
-	if err := m.Draw(ctx, request, draw.Meta{Date: lastObserved(now.b)}, func(i int, s *draw.Sheet) error {
+	defects, err := m.Draw(ctx, request, draw.Meta{Date: lastObserved(now.b)}, func(i int, s *draw.Sheet) error {
 		sheets[i] = s
 		return nil
-	}); err != nil {
+	})
+	if err != nil {
 		return nil, err
 	}
+	j.caught(defects...)
 	var out bytes.Buffer
 	if err := draw.PDF(&out, sheets...); err != nil {
 		return nil, err
@@ -638,10 +640,11 @@ func (j *job) pictures(ctx context.Context, now *state) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	picture, err := m.Previews(ctx, Drawings...)
+	picture, defects, err := m.Previews(ctx, Drawings...)
 	if err != nil {
 		return nil, err
 	}
+	j.caught(defects...)
 	return &Result{Document: picture, Answer: json.RawMessage("{}")}, nil
 }
 

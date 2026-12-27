@@ -356,6 +356,7 @@
 "%s: could not be computed, so its area counts as roof.": "%s: ließ sich nicht berechnen, die Fläche zählt deshalb als Dach."
 "The shape could not be computed: %s": "Die Form ließ sich nicht berechnen: %s"
 "%s is missing in the file, or its shape is: %s": "%s fehlt in der Datei, oder nur die Form fehlt: %s"
+"%s only says that the drawing could not be made. Report this: %s": "%s sagt nur, dass sich die Zeichnung nicht erstellen ließ. Bitte melde das: %s"
 "a step could not be computed. All or a part of this is missing in the 3D view, the drawings and the quantities: %s. Report this: %s": "ein Schritt ließ sich nicht berechnen. Das fehlt deshalb ganz oder zum Teil in der 3D-Ansicht, den Zeichnungen und den Mengen: %s. Melde das: %s"
 "belongs to %s, which could not be computed. So it is missing too in the 3D view and the drawings, and the quantities do not count it": "gehört zu %s. Das ließ sich nicht berechnen, deshalb fehlt auch dieses Objekt in der 3D-Ansicht und den Zeichnungen, und die Mengen zählen es nicht mit"
 "the outline of a solid cannot be cut into triangles": "der Umriss eines Körpers lässt sich nicht in Dreiecke zerlegen"

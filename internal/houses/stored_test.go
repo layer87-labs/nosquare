@@ -114,7 +114,7 @@ func opens(t *testing.T, files map[string][]byte) {
 		t.Fatalf("cannot be drawn: %v", err)
 	}
 	var sheets atomic.Int32
-	if err := m.Draw(t.Context(), draw.Request{Types: []string{"plan", "section", "elevation"}}, draw.Meta{}, func(int, *draw.Sheet) error { sheets.Add(1); return nil }); err != nil {
+	if _, err := m.Draw(t.Context(), draw.Request{Types: []string{"plan", "section", "elevation"}}, draw.Meta{}, func(int, *draw.Sheet) error { sheets.Add(1); return nil }); err != nil {
 		t.Errorf("cannot be drawn: %v", err)
 	}
 	if n := sheets.Load(); n < 3 {

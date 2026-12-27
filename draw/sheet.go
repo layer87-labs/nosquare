@@ -44,6 +44,7 @@ type Sheet struct {
 	Size           string
 	Title          string
 	Name           string // for the file
+	NotMade        string // why the drawing could not be computed; the sheet says so instead
 }
 
 // Scale is the number after 1:.
@@ -362,6 +363,9 @@ func (m *Model) titleBlock(d *drawing, number, total int, meta Meta, size string
 	}, d.notes...)
 	if missing := m.g.Incomplete(m.language); missing != "" {
 		notes = slices.Insert(notes, 0, missing)
+	}
+	if len(m.rough) > 0 {
+		notes = slices.Insert(notes, 0, m.t.fill("rough", "names", strings.Join(m.rough, ", ")))
 	}
 	if m.planned && m.hasPlanned() {
 		notes = append(notes, word["planned_note"])

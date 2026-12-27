@@ -27,6 +27,8 @@ type written struct {
 	Title string `json:"title"`
 	Scale string `json:"scale"`
 	Size  string `json:"size"`
+	// NotMade is why there is no drawing on the sheet.
+	NotMade string `json:"not_made,omitempty"`
 }
 
 func drawCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (result, error) {
@@ -118,7 +120,7 @@ func (a *app) drawAll(ctx context.Context, m *draw.Model, r draw.Request, meta d
 		return result{}, err
 	}
 	files := make([]written, total)
-	err = m.Draw(ctx, r, meta, func(i int, s *draw.Sheet) error {
+	_, err = m.Draw(ctx, r, meta, func(i int, s *draw.Sheet) error {
 		var page bytes.Buffer
 		if err := s.Write(&page, format); err != nil {
 			return err
@@ -127,7 +129,7 @@ func (a *app) drawAll(ctx context.Context, m *draw.Model, r draw.Request, meta d
 		if err := os.WriteFile(file, page.Bytes(), 0o644); err != nil {
 			return fault.Wrap(fault.IO, file, err)
 		}
-		files[i] = written{file, s.Title, "1:" + strconv.FormatFloat(s.Scale(), 'f', -1, 64), s.Size}
+		files[i] = written{file, s.Title, "1:" + strconv.FormatFloat(s.Scale(), 'f', -1, 64), s.Size, s.NotMade}
 		return nil
 	})
 	if err != nil {
@@ -135,7 +137,9 @@ func (a *app) drawAll(ctx context.Context, m *draw.Model, r draw.Request, meta d
 	}
 	lines := make([]string, len(files))
 	for i, f := range files {
-		lines[i] = a.t("wrote %s (%s, %s)", f.File, f.Scale, f.Size)
+		if lines[i] = a.t("wrote %s (%s, %s)", f.File, f.Scale, f.Size); f.NotMade != "" {
+			lines[i] = a.t("%s only says that the drawing could not be made. Report this: %s", f.File, f.NotMade)
+		}
 	}
 	return result{
 		data: struct {

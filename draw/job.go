@@ -13,6 +13,7 @@ import (
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/i18n"
 	"github.com/layer87-labs/nosquare/internal/plane"
 )
 
@@ -42,7 +43,11 @@ type Request struct {
 	Planned   bool           // planned lines and devices are drawn too, dash-dotted
 }
 
-type job func(*Model) (*drawing, error)
+// job makes one drawing. The blank one has its title and name, for a sheet that says that the drawing could not be made.
+type job struct {
+	blank drawing
+	draw  func(*Model) (*drawing, error)
+}
 
 // jobs lists one function per drawing.
 func (m *Model) jobs(r Request) ([]job, error) {
@@ -97,34 +102,43 @@ func (m *Model) jobs(r Request) ([]job, error) {
 		storeys = []string{r.Storey}
 	}
 	var result []job
-	add := func(draw func(*Model) *drawing) {
-		result = append(result, func(m *Model) (*drawing, error) {
+	add := func(title, name, storey string, draw func(*Model) *drawing) {
+		blank := drawing{title: title, name: name, storeys: storeys}
+		if storey != "" {
+			blank.storeys, blank.subtitle = []string{storey}, m.name(m.storey[storey].Named)
+		}
+		result = append(result, job{blank, func(m *Model) (*drawing, error) {
 			m.around, m.planned = r.Show == Plot, r.Planned
 			return draw(m), nil
-		})
+		}})
 	}
+	word := m.t.word
 	for _, kind := range r.Types {
 		switch kind {
 		case "plan":
 			for _, s := range storeys {
-				add(func(m *Model) *drawing { return m.planDrawing(s, scale, marks) })
+				add(word["plan"]+" "+m.name(m.storey[s].Named), "plan-"+shortID(s, "s-"), "", func(m *Model) *drawing { return m.planDrawing(s, scale, marks) })
 			}
 		case "section":
 			for _, x := range marks {
-				add(func(m *Model) *drawing { return m.sectionDrawing(x, scale) })
+				add(word["section"]+" "+x.Letter+"–"+x.Letter, "section-"+strings.ToLower(x.Letter), "", func(m *Model) *drawing { return m.sectionDrawing(x, scale) })
 			}
 		case "elevation":
 			if m.nothingStands() {
 				continue
 			}
 			for _, v := range m.views() {
-				add(func(m *Model) *drawing { return m.elevationDrawing(v, scale) })
+				add(v.name, "elevation-"+v.key, "", func(m *Model) *drawing { return m.elevationDrawing(v, scale) })
 			}
 		case "site":
 			if !m.hasOutline() && (!whole || m.emptyPlot()) {
 				continue // nothing measured so far says where the house or its garden ends
 			}
-			add(func(m *Model) *drawing {
+			title := word["site"]
+			if whole {
+				title = word["site_plan"]
+			}
+			add(title, "site", "", func(m *Model) *drawing {
 				m.around = whole
 				return m.siteDrawing(site)
 			})
@@ -134,43 +148,48 @@ func (m *Model) jobs(r Request) ([]job, error) {
 			}
 			for _, d := range m.disciplines() {
 				if len(m.outdoors(d)) > 0 {
-					add(func(m *Model) *drawing { return m.outdoorDrawing(d, outside) })
+					add(word["outdoor"]+" "+cmp.Or(m.t.disciplines[d], d), "outdoor-"+d, "", func(m *Model) *drawing { return m.outdoorDrawing(d, outside) })
 				}
 			}
 			if len(m.trenchCuts()) > 0 {
-				add(func(m *Model) *drawing { return m.trenchDrawing(cmp.Or(r.Scale, 10)) })
+				add(word["trenches"], "outdoor-trenches", "", func(m *Model) *drawing { return m.trenchDrawing(cmp.Or(r.Scale, 10)) })
 			}
 		case "room":
 			for _, x := range m.rooms {
 				wanted := x.ID == r.Room || r.Room == "" && slices.Contains(storeys, x.Storey) && x.Floor.Kind != "none"
 				if wanted && m.knows(x) != unmeasured {
-					result = append(result, func(m *Model) (*drawing, error) {
+					blank := drawing{title: word["room"] + " " + m.name(x.Named), name: "room-" + shortID(x.ID, "r-"), storeys: []string{x.Storey}}
+					result = append(result, job{blank, func(m *Model) (*drawing, error) {
 						m.planned = r.Planned
 						return m.roomDrawing(x.ID, r.Scale)
-					})
+					}})
 				}
 			}
 		case "systems":
 			for _, d := range m.disciplines() {
 				for _, s := range storeys {
 					if len(m.systemsOn(s, d)) > 0 {
-						add(func(m *Model) *drawing { return m.servicesDrawing(s, d, scale) })
+						add(word["systems"]+" "+cmp.Or(m.t.disciplines[d], d), "services-"+d+"-"+shortID(s, "s-"), s, func(m *Model) *drawing { return m.servicesDrawing(s, d, scale) })
 					}
 				}
 			}
 		case "structure":
 			members := m.structure()
 			for _, roof := range []bool{false, true} {
+				title, name := word["structure"], "structure-"
+				if roof {
+					title, name = word["roof_framing"], "structure-roof-"
+				}
 				for _, s := range storeys {
 					if len(members.on(s, roof)) > 0 {
-						add(func(m *Model) *drawing { return m.structureDrawing(s, scale, roof) })
+						add(title, name+shortID(s, "s-"), s, func(m *Model) *drawing { return m.structureDrawing(s, scale, roof) })
 					}
 				}
 			}
 		case "panels":
 			for _, f := range m.g.Solar {
 				if (shown(f.State) || r.Planned && f.State == building.Planned) && geometry.RaftersUnder(m.g, f.ID) != nil {
-					add(func(m *Model) *drawing { return m.panelsDrawing(f, cmp.Or(r.Scale, 50)) })
+					add(word["panels"], "panels-"+shortID(f.ID, "e-"), "", func(m *Model) *drawing { return m.panelsDrawing(f, cmp.Or(r.Scale, 50)) })
 				}
 			}
 		default:
@@ -184,23 +203,29 @@ func (m *Model) jobs(r Request) ([]job, error) {
 }
 
 // Draw makes the sheets of a request and hands each one over with its place in the set. Several are made at once and
-// handed over in any order: do has to be safe for concurrent use. The first error ends the work.
-func (m *Model) Draw(ctx context.Context, r Request, meta Meta, do func(i int, s *Sheet) error) error {
+// handed over in any order: do has to be safe for concurrent use. The first error ends the work. A drawing that cannot be
+// computed is none: a sheet with its title says so in its place, unless not a single one can be made. Draw returns the
+// panics among the reasons, for the log.
+func (m *Model) Draw(ctx context.Context, r Request, meta Meta, do func(i int, s *Sheet) error) ([]*fault.Panic, error) {
 	own := *m
 	m, own.furniture = &own, r.Furniture
 	work, err := m.jobs(r)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	working, cancel := context.WithCancel(ctx)
 	defer cancel()
 	next := make(chan int)
-	errs := make([]error, len(work))
+	errs, failed, defects := make([]error, len(work)), make([]error, len(work)), slices.Clone(m.Defects())
 	var group sync.WaitGroup
 	for range min(runtime.GOMAXPROCS(0), len(work)) {
 		group.Go(func() {
 			for i := range next {
-				if errs[i] = m.one(working, work[i], i, len(work), meta, do); errs[i] != nil {
+				var s *Sheet
+				if s, failed[i], errs[i] = m.one(working, work[i], i, len(work), meta); s != nil {
+					errs[i] = do(i, s)
+				}
+				if errs[i] != nil {
 					cancel()
 				}
 			}
@@ -216,30 +241,73 @@ func (m *Model) Draw(ctx context.Context, r Request, meta Meta, do func(i int, s
 	group.Wait()
 	for _, err := range errs {
 		if err != nil && !errors.Is(err, context.Canceled) {
-			return err
+			return nil, err
 		}
 	}
-	return ctx.Err()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if !slices.Contains(failed, nil) {
+		return nil, failed[0]
+	}
+	for i, reason := range failed {
+		if reason == nil {
+			continue
+		}
+		if defect := new(fault.Panic); errors.As(reason, &defect) {
+			defects = append(defects, defect)
+		}
+		s, err := m.fork(ctx).notMade(work[i].blank, reason, i+1, len(work), meta)
+		if err == nil {
+			err = do(i, s)
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	return defects, nil
 }
 
-func (m *Model) one(ctx context.Context, draw job, i, total int, meta Meta, do func(int, *Sheet) error) error {
+// one makes a sheet. Failed is why the drawing cannot be computed; err is something that ends all of them.
+func (m *Model) one(ctx context.Context, work job, i, total int, meta Meta) (s *Sheet, failed, err error) {
 	fork := m.fork(ctx)
-	d, err := draw(fork)
-	if broken := fork.kit.Err(); broken != nil {
-		return broken // whatever follows from it says less
+	failed = fork.kit.Try(func() {
+		var d *drawing
+		if d, err = work.draw(fork); err != nil || fork.kit.Err() != nil {
+			return
+		}
+		if low, _ := d.canvas.bounds(); math.IsInf(low[0], 0) {
+			err = fault.New(fault.Empty, d.name, "nothing to draw")
+			return
+		}
+		d.canvas.interrupt()
+		s, err = fork.compose(d, i+1, total, meta)
+	})
+	switch {
+	case fork.kit.Err() != nil: // the end, or wrong input
+		return nil, nil, fork.kit.Err()
+	case failed != nil: // whatever follows from it says less
+		return nil, failed, nil
 	}
-	if err != nil {
-		return err
+	return s, nil, err
+}
+
+// notMade is the sheet in the place of a drawing that could not be computed.
+func (m *Model) notMade(d drawing, reason error, number, total int, meta Meta) (*Sheet, error) {
+	const size = 3.5
+	said := i18n.M("%s", reason.Error())
+	if known := new(fault.Error); errors.As(reason, &known) {
+		said = known.Text()
 	}
-	if low, _ := d.canvas.bounds(); math.IsInf(low[0], 0) {
-		return fault.New(fault.Empty, d.name, "nothing to draw")
+	d.canvas = newCanvas(1, m.numbers)
+	for i, line := range wrap(m.t.fill("not_made", "reason", said.In(m.language)), 120, size) {
+		d.canvas.write(0, -float64(i)*6, line, size)
 	}
-	d.canvas.interrupt()
-	s, err := fork.compose(d, i+1, total, meta)
-	if err != nil {
-		return err
+	s, err := m.compose(&d, number, total, meta)
+	if err == nil {
+		s.NotMade = said.In(m.language)
 	}
-	return do(i, s)
+	return s, err
 }
 
 // Count is the number of sheets of a request.

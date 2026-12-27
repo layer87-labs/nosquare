@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/layer87-labs/nosquare/fault"
@@ -20,9 +21,10 @@ const (
 // Previews is one SVG with a small picture of the first drawing of every type, one below the other. There is an empty
 // place where a building has no such drawing, and a sentence where a drawing has too many lines for a small picture.
 // Otherwise only lines and areas are in it: no text, no dimensions and no hatches, so nothing somebody has written gets
-// into a page with it.
-func (m *Model) Previews(ctx context.Context, types ...string) ([]byte, error) {
+// into a page with it. Panics are those that cost a picture, for the log.
+func (m *Model) Previews(ctx context.Context, types ...string) ([]byte, []*fault.Panic, error) {
 	var out strings.Builder
+	defects := slices.Clone(m.Defects())
 	fmt.Fprintf(&out, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %g %g" fill="none" stroke-linecap="round" stroke-linejoin="round">`,
 		previewWidth, previewHeight*float64(len(types)))
 	for i, kind := range types {
@@ -31,31 +33,38 @@ func (m *Model) Previews(ctx context.Context, types ...string) ([]byte, error) {
 			continue
 		}
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		fork := m.fork(ctx)
-		d, err := work[0](fork)
+		fork, top := m.fork(ctx), float64(i)*previewHeight
+		var picture string
+		failed := fork.kit.Try(func() {
+			var d *drawing
+			if d, err = work[0].draw(fork); err != nil || fork.kit.Err() != nil {
+				return
+			}
+			if picture = d.canvas.preview(top); len(picture) > previewBytes {
+				picture = m.instead("too_fine", top)
+			}
+		})
 		if broken := fork.kit.Err(); broken != nil {
-			return nil, broken
+			return nil, nil, broken
 		}
-		if err != nil {
-			return nil, err
-		}
-		top := float64(i) * previewHeight
-		picture := d.canvas.preview(top)
-		if len(picture) > previewBytes {
-			picture = m.tooFine(top)
+		defects = append(defects, fork.kit.Defects...)
+		if failed != nil { // the document says why
+			picture = m.instead("no_picture", top)
+		} else if err != nil {
+			return nil, nil, err
 		}
 		out.WriteString(picture)
 	}
 	out.WriteString("</svg>")
-	return []byte(out.String()), ctx.Err()
+	return []byte(out.String()), defects, ctx.Err()
 }
 
-// tooFine says in the middle of a place why there is no picture, in letters that can be read where it is 140 px wide.
-func (m *Model) tooFine(top float64) string {
+// instead says in the middle of a place why there is no picture, in letters that can be read where it is 140 px wide.
+func (m *Model) instead(word string, top float64) string {
 	const size = 34.0
-	rows := wrap(m.t.word["too_fine"], previewWidth-8*previewMargin, size*0.72) // the height of capitals
+	rows := wrap(m.t.word[word], previewWidth-8*previewMargin, size*0.72) // the height of capitals
 	var out strings.Builder
 	fmt.Fprintf(&out, `<text font-family="Helvetica, Arial, sans-serif" font-size="%g" text-anchor="middle" fill="#404040">`, size)
 	for i, row := range rows {

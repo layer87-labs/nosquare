@@ -91,6 +91,21 @@ type Model struct {
 	wall   map[string]*geometry.Wall
 	loose  map[string]bool // points of rooms and walls whose place nobody knows; the edges of openings do not count
 	layers map[string][]band
+	rough  []string // names of what is not drawn, or not exactly, because it could not be computed
+}
+
+// Defects are the panics that cost a part of something that is on several sheets, for the log.
+func (m *Model) Defects() []*fault.Panic { return m.kit.Defects }
+
+// try does something for the drawings that they can do without. Names say what is then missing.
+func (m *Model) try(name string, do func()) bool {
+	if err := m.kit.Try(do); err != nil {
+		if !slices.Contains(m.rough, name) {
+			m.rough = append(m.rough, name)
+		}
+		return false
+	}
+	return true
 }
 
 // Parse reads a geometry.json.
@@ -155,7 +170,7 @@ func New(ctx context.Context, g *geometry.Geometry, wanted string, precision flo
 	m.openWells()
 	for _, w := range m.walls {
 		m.kit.At(w.ID)
-		m.layers[w.ID] = m.wallLayers(w)
+		m.try(cmp.Or(m.name(w.Named), w.ID), func() { m.layers[w.ID] = m.wallLayers(w) })
 	}
 	return m, m.kit.Err()
 }
@@ -566,9 +581,13 @@ func (m *Model) closed(s shape) shape { return m.kit.Offset(m.kit.Offset(s, 150)
 func (m *Model) openWells() {
 	above, below := map[string]shape{}, map[string]shape{}
 	for _, s := range m.stairs {
-		foot := m.closed(m.kit.Inner(s.Footprint))
-		above[s.To] = m.kit.Union(above[s.To], foot)
-		below[s.From] = m.kit.Union(below[s.From], foot)
+		m.try(cmp.Or(m.name(s.Named), s.ID), func() {
+			foot := m.closed(m.kit.Inner(s.Footprint))
+			up, down := m.kit.Union(above[s.To], foot), m.kit.Union(below[s.From], foot)
+			if m.kit.Err() == nil {
+				above[s.To], below[s.From] = up, down
+			}
+		})
 	}
 	cut := func(s *geometry.Surface, well shape) *geometry.Surface {
 		if well.Empty() {
@@ -582,18 +601,30 @@ func (m *Model) openWells() {
 		return &result
 	}
 	for i, r := range m.rooms {
-		room := *r
-		room.Floor, room.Ceiling = cut(r.Floor, above[r.Storey]), cut(r.Ceiling, below[r.Storey])
-		m.rooms[i], m.room[r.ID] = &room, &room
+		m.try(cmp.Or(m.name(r.Named), r.ID), func() {
+			room := *r
+			room.Floor, room.Ceiling = cut(r.Floor, above[r.Storey]), cut(r.Ceiling, below[r.Storey])
+			if m.kit.Err() == nil {
+				m.rooms[i], m.room[r.ID] = &room, &room
+			}
+		})
 	}
 	for i, s := range m.slabs {
 		if well := above[s.Storey]; !well.Empty() {
-			slab := *s
-			slab.Solids = nil
-			for _, x := range s.Solids {
-				slab.Solids = append(slab.Solids, m.slabWithout(x, well)...)
+			name := s.ID
+			if room := m.room[s.Room]; room != nil {
+				name = cmp.Or(m.name(room.Named), room.ID)
 			}
-			m.slabs[i] = &slab
+			m.try(name, func() {
+				slab := *s
+				slab.Solids = nil
+				for _, x := range s.Solids {
+					slab.Solids = append(slab.Solids, m.slabWithout(x, well)...)
+				}
+				if m.kit.Err() == nil {
+					m.slabs[i] = &slab
+				}
+			})
 		}
 	}
 }

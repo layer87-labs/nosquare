@@ -84,6 +84,8 @@ Rules worth knowing:
 - **No repetition.** A room gets no inner dimension that an outer row or the opposite side already states.
 - **Lines in elevations** closer than 0.9 mm on paper beside a longer one are left out.
 
+When a drawing cannot be computed, its sheet has the title and says so with the reason; all others are made. Only when not a single one can be made is there an error. The title block names walls, rooms and stairs that could not be computed and are missing or not exact on the sheet.
+
 Formats: PDF (vector, fonts embedded, true to scale: 1 m is 10 mm at 1:100, tested by reading the file back), SVG (same primitives, `data-id` and `data-layer` on the objects), DXF (R2010, model space 1:1 in mm, layers such as `A-WALL`, `A-DIMS`, `S-PLUMB-COLD-WATER`, real dimension objects, a layout with the sheet). For BIM programs there is `nosquare export ifc`, see [ifc.md](ifc.md).
 
 **Print at 100 %** ("actual size") and check the scale bar with a ruler; "fit to page" destroys the scale.
