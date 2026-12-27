@@ -28,6 +28,7 @@ const (
 	areaCovered      = "nothing of it is left: the house and what lies on top cover it; outline_m2 is the whole outline"
 	areaToday        = "as it is today, seen from above, without the house and without what lies on top of it; what is only planned on it does not count. outline_m2 is the whole outline"
 	areaPlanned      = "as planned, seen from above, without the house and without what stands there or is planned to stand there. Other surfaces do not count, neither those of today nor other planned ones. outline_m2 is the whole outline"
+	areaPlannedUnder = areaPlanned + ". Another plan that was recorded later lies on a part or on all of it: there the site plan, the overview and the quantities count only the later one"
 	newSurfaceIs     = "computed for the surface that is planned, a rough estimate. height_mm and ground_mm count like ground_mm of a point. ground_source says who knows the ground at a corner: survey was measured on site, plan was read off a drawing, assumed is neither; without ground_source it is computed from heights beside it. ground_source of the surface is the weakest of the heights in it and within 5 m, and the m³ are no surer than that. Between known heights the ground is taken as straight, also from heights beside the surface; where a surface with a measured fall lies today, its own plane counts. beyond_the_heights_m2 is the part that does not lie between known heights. " +
 		"computed_over_m2 leaves out the house and what stands there or is planned to stand there, but no other surface: an old one that is still there gets dug up. also_planned_here names other planned surfaces on the same ground, for example a second variant; each is computed as if it were alone, so their m³ do not add up. " +
 		"dig_m3 and fill_m3 compare the ground as it is with the new surface, and with the bottom of its layers when thickness_mm is known; earth as it lies, not loosened, without working space, slopes at the edge or a layer under kerbs. Nothing here says what the layers should be or where water runs"
@@ -315,6 +316,9 @@ func (r *plotReader) area(a *geometry.SiteArea) {
 			area.Value = a.Area.Value
 		}
 		r.out.Area, r.out.AreaIs = &area, areaPlanned
+		if today != nil && *area.Value-*today >= 0.01 {
+			r.out.AreaIs = areaPlannedUnder
+		}
 	case today != a.Area.Value:
 		area := a.Area
 		area.Value = today

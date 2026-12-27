@@ -71,6 +71,34 @@ func TestAPlanOverThePlotChangesNoArea(t *testing.T) {
 	}
 }
 
+// A planned surface loses what a later plan covers, and nothing to what is there or gone.
+func TestWhatTakesAreaOffAPlan(t *testing.T) {
+	const old = `  - {id: "e-drive", type: "site:driveway", outline: [p-e1, p-e2, p-e3, p-e4], name: "Driveway"}`
+	const half = `outline: [p-e1, p-e2, p-e3]}`
+	for name, c := range map[string]struct {
+		later string
+		want  float64
+	}{
+		"gone":            {`{id: "e-x", type: "site:path", state: "removed", ` + half, 33.6},
+		"there":           {`{id: "e-x", type: "site:lawn", ` + half, 33.6},
+		"a shed is gone":  {`{id: "e-x", type: "site:outbuilding", state: "removed", ` + half, 33.6},
+		"planned":         {`{id: "e-x", type: "site:path", state: "planned", ` + half, 16.8},
+		"planned, a lawn": {`{id: "e-x", type: "site:path", state: "planned", ` + half + "\n  - " + `{id: "e-y", type: "site:lawn", outline: [p-e1, p-e2, p-e3, p-e4]}`, 16.8},
+	} {
+		h := houses.Slope(t)
+		h.Edit("model/plot.yaml", old, old+"\n"+`  - {id: "e-new", type: "site:driveway", state: "planned", outline: [p-e1, p-e2, p-e3, p-e4]}`+"\n  - "+c.later)
+		_, r := h.Derive()
+		a := houses.By(t, r.Geometry.Site.Areas, func(a *geometry.SiteArea) string { return a.ID }, "e-new")
+		today, sum := r.Geometry.Today(plane.NewKit(t.Context())), 0.0
+		for _, f := range today.Facets(a) {
+			sum += plane.PlanRing(f).SquareMetres()
+		}
+		if got := *today.Area(a); math.Abs(got-c.want) > 0.1 || math.Abs(sum-c.want) > 0.1 {
+			t.Errorf("%s: %v m², pieces %v m², not %v", name, got, sum, c.want)
+		}
+	}
+}
+
 // What cannot be computed is not known, and no smaller area takes its place.
 func TestAnAreaThatFailsIsNotKnown(t *testing.T) {
 	h := houses.Slope(t)

@@ -92,7 +92,8 @@ func TestTwoVariantsOnTheSameGround(t *testing.T) {
 	p, files := pool(usual()), planned(t, `  - {id: "e-variant", type: "site:path", state: "planned", `+slopedNew+"\n")
 	for id, other := range map[string]string{"e-new": "e-variant", "e-variant": "e-new"} {
 		seen := in(t, p, files, "en", id)
-		expect(t, seen, "area_m2.value", 10, "new_surface.computed_over_m2", 10, "new_surface.also_planned_here.0.id", other, "new_surface.also_planned_here.0.area_m2", 10)
+		expect(t, seen, "area_m2.value", 10, "new_surface.computed_over_m2", 10, "new_surface.also_planned_here.0.id", other, "new_surface.also_planned_here.0.area_m2", 10,
+			"area_is", map[string]string{"e-new": areaPlannedUnder, "e-variant": areaPlanned}[id])
 	}
 }
 

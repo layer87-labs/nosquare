@@ -550,7 +550,7 @@ func (s *scene) site() {
 	today := s.g.Today(plane.NewKit(context.Background()))
 	for _, x := range site.Areas {
 		facets := x.Facets
-		if s.what.Without {
+		if s.what.Without || x.State == building.Planned {
 			facets = today.Facets(x)
 		}
 		if today.Err() != nil {

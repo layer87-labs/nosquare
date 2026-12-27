@@ -148,25 +148,60 @@ func (t *Today) Extent(a *SiteArea) plane.Shape {
 	return t.k.Difference(t.k.Sound(plane.PlanRing(a.Ring)), t.k.Union(off...))
 }
 
-// Area is the area of a surface in m²: of one that is there as it is today, otherwise the recorded one, which leaves out other
-// planned surfaces on top of it, so that a sum counts no place twice. Nil when it is not known, also when it could not be
-// computed.
+// visible is a planned surface without the planned ones that were recorded after it, so that a sum counts no place twice.
+// What is there today or gone takes nothing off it, although the recorded area leaves that out too. False when the recorded
+// one is right.
+func (t *Today) visible(a *SiteArea) (plane.Shape, bool) {
+	if a.State.Or() != building.Planned || t.g.Site == nil || len(a.Ring) < 3 {
+		return plane.Shape{}, false
+	}
+	low, high := plane.PlanRing(a.Ring).Bounds()
+	on := func(ring []Point3) bool { return len(ring) > 2 && boxesMeet(plane.PlanRing(ring), low, high) }
+	var later []plane.Shape
+	wrong := slices.ContainsFunc(t.g.Site.Objects, func(x *SiteObject) bool { return x.State.Or() == building.Removed && stands(x) && on(x.Ring) })
+	for _, x := range t.g.Site.Areas[slices.Index(t.g.Site.Areas, a)+1:] {
+		switch {
+		case !on(x.Ring):
+		case x.State.Or() == building.Planned:
+			later = append(later, t.k.Sound(plane.PlanRing(x.Ring)))
+		default:
+			wrong = true
+		}
+	}
+	if !wrong {
+		return plane.Shape{}, false
+	}
+	return t.k.Difference(t.Extent(a), t.k.Union(later...)), true
+}
+
+// Area is the area of a surface in m²: of one that is there as it is today, of a planned one what other plans on top leave of
+// it, otherwise the recorded one. Nil when it is not known, also when it could not be computed.
 func (t *Today) Area(a *SiteArea) *float64 {
 	const least = 0.005 // m², less comes from rounding
 	if a.Area.Value == nil {
 		return nil
 	}
-	switch more := t.belowPlan(a).Area() / 1e6; {
-	case t.k.Err() != nil && t.touches(a.Ring):
+	area := *a.Area.Value
+	visible, other := t.visible(a)
+	if other {
+		area = visible.Area() / 1e6
+	} else {
+		area += t.belowPlan(a).Area() / 1e6
+	}
+	switch {
+	case t.k.Err() != nil && (other || t.touches(a.Ring)):
 		return nil
-	case more >= least:
-		return new(plane.Round(*a.Area.Value+more, 2))
+	case area-*a.Area.Value >= least:
+		return new(plane.Round(area, 2))
 	}
 	return a.Area.Value
 }
 
-// Facets are the pieces of a surface as it is today, on the ground.
+// Facets are the pieces of a surface on the ground, as Area counts them.
 func (t *Today) Facets(a *SiteArea) [][]Point3 {
+	if visible, other := t.visible(a); other {
+		return t.OnTerrain(visible)
+	}
 	below := t.belowPlan(a)
 	if below.Empty() {
 		return a.Facets
