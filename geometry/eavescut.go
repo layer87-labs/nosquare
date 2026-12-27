@@ -308,7 +308,10 @@ func (w *work) meets(r *Roof, x *RoofPlane, a, u Point2, length float64, top, so
 // closing is what carries or closes a roof plane from below: the walls with their openings, and the cheeks.
 func (w *work) closing(r *Roof, x *RoofPlane, soffit plane.Plane) []plane.Shape {
 	result := []plane.Shape{} // not nil: looked for
-	for _, f := range w.fronts(r, plane.Polygon(plane.PlanRing(x.Ring)), soffit, closeToRoof) {
+	near := func(_ plane.Ring, top []Point3) bool {
+		return !slices.ContainsFunc(top, func(p Point3) bool { return p[2] < soffit.Z(p.Plan())-closeToRoof })
+	}
+	for _, f := range w.wallsBelow(r, plane.Polygon(plane.PlanRing(x.Ring)), false, near) {
 		result = append(result, plane.Polygon(f.ring))
 	}
 	for _, s := range r.Cheeks {
@@ -329,11 +332,17 @@ func (w *work) roomToCut(ring plane.Ring, k int, full float64, fronts []plane.Sh
 	a, c := ring[k], ring[(k+1)%n]
 	u, length := plane.Unit(a, c), plane.Dist(a, c)
 	in := plane.Left(u)
-	for _, side := range []struct {
-		number   int
-		from, to Point2
-	}{{(k + n - 1) % n, a, ring[(k+n-1)%n]}, {(k + 1) % n, c, ring[(k+2)%n]}} {
-		if rise := side.to.Sub(side.from).Dot(in); rise > slightBend*plane.Dist(side.from, side.to) && !isEaves[side.number] {
+	for _, step := range []int{n - 1, 1} {
+		side := (k + step) % n
+		long := func() float64 { return plane.Dist(ring[side], ring[(side+1)%n]) }
+		for long() < leastEaves && !isEaves[side] && (side+step)%n != k { // a short piece moves along with the eaves
+			side = (side + step) % n
+		}
+		from, to := ring[side], ring[(side+1)%n]
+		if step > 1 {
+			from, to = to, from
+		}
+		if rise := to.Sub(from).Dot(in); rise > slightBend*long() && !isEaves[side] {
 			full = min(full, rise/2)
 		}
 	}
@@ -366,15 +375,36 @@ func cutUnderside(x *RoofPlane, eaves []Eaves, depths []float64, stops []bool) [
 		wanted[e.Side] = depths[i]
 	}
 	result := slices.Clone(x.Underside)
-	ends := make([][2]float64, n) // of each side, how deep it is at its two corners
+	ends := make([][2]float64, n)  // of each side, how deep it is at its two corners
+	short := func(side int) bool { // so short that it says nothing about where the others end
+		return plane.Dist(ring[side], ring[(side+1)%n]) < leastEaves && !slices.ContainsFunc(eaves, func(e Eaves) bool { return e.Side == side })
+	}
 	for i, p := range ring {
-		before, after := (i+n-1)%n, (i+1)%n
-		a, b := atCorner(ring, i, wanted[before], wanted[i])
-		ends[before][1], ends[i][0] = a, b
+		before, last := (i+n-1)%n, i
+		if short(before) {
+			continue // comes with the corner before
+		}
+		for short(last) && (last+1)%n != before {
+			last = (last + 1) % n
+		}
+		after := (last + 1) % n
+		u, v := plane.Unit(ring[before], p), plane.Unit(ring[last], ring[after])
+		a, b := atCorner(u, v, [2]float64{plane.Dist(ring[before], p), plane.Dist(ring[last], ring[after])}, wanted[before], wanted[last])
+		ends[before][1], ends[last][0] = a, b
 		if a == 0 && b == 0 {
 			continue
 		}
-		u, v := plane.Unit(ring[before], p), plane.Unit(p, ring[after])
+		if last != i { // the short sides between them move along and keep their shape
+			back, _ := shift(u, v, a, b)
+			for k := i; ; k = (k + 1) % n {
+				at := ring[k].Add(a, plane.Left(u)).Add(back, u)
+				result[k] = at.At(below[k][2] + fit.Z(at) - fit.Z(ring[k])).Round()
+				if k == last {
+					break
+				}
+			}
+			continue
+		}
 		along := func(to int, travel float64) Point3 { // on the edge that stays
 			var at Point3
 			f := travel / plane.Dist(p, ring[to])
@@ -411,19 +441,17 @@ func liesBelow(under []Point3, covering plane.Ring) bool {
 }
 
 // atCorner is how far the two sides at a corner can go up the slope there, when before and after are what they should do.
+// They have the directions u and v and these lengths.
 // Sides that go on almost straight end at the same place, where the one that goes less far does: their edges would meet
 // far away from the corner. No corner moves further along a side than half its length, so two of them never pass.
-func atCorner(ring plane.Ring, i int, before, after float64) (a, b float64) {
-	n := len(ring)
-	p, from, to := ring[i], ring[(i+n-1)%n], ring[(i+1)%n]
-	u, v := plane.Unit(from, p), plane.Unit(p, to)
+func atCorner(u, v Point2, lengths [2]float64, before, after float64) (a, b float64) {
 	least := min(before, after)
 	apart := max(0, min(1, math.Abs(u.Cross(v))/slightBend-1))
 	if u.Dot(v) < 0 {
 		apart = 1
 	}
 	a, b = least+(before-least)*apart, least+(after-least)*apart
-	room := [2]float64{plane.Dist(from, p)/2 + 0.1, plane.Dist(p, to)/2 + 0.1}
+	room := [2]float64{lengths[0]/2 + 0.1, lengths[1]/2 + 0.1}
 	fits := func(a, b float64) bool {
 		s, t := shift(u, v, a, b)
 		return math.Abs(s) <= room[0] && math.Abs(t) <= room[1]

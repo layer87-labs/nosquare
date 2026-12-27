@@ -3,6 +3,7 @@ package geometry
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 
@@ -243,12 +244,7 @@ func (w *work) junctions(s *building.Storey, shapes []*wallShape) map[string][]p
 	slices.SortFunc(cores, func(a, b core) int { return cmp.Compare(a.id, b.id) })
 	var pieces []plane.Shape
 	for _, piece := range w.WithoutHoles(w.Difference(solid, w.Offset(w.Union(all...), 0.2))) {
-		if kept := w.Intersection(piece, between); kept.Area() < 0.99*piece.Area() {
-			// without the thin sheet in the room, in front of a wall that runs straight past the edge of a window
-			pieces = append(pieces, w.WithoutHoles(kept)...)
-		} else {
-			pieces = append(pieces, piece)
-		}
+		pieces = append(pieces, w.withoutSheet(piece, between)...)
 	}
 	for _, piece := range pieces {
 		// grow back what the offset removed, but stay outside the rooms
@@ -279,6 +275,15 @@ func (w *work) junctions(s *building.Storey, shapes []*wallShape) map[string][]p
 	return result
 }
 
+// withoutSheet leaves the part of a piece that lies between the sides of the walls. What is cut off is a thin sheet in the
+// room, in front of a wall that runs straight past the edge of a window. A piece that loses next to nothing stays as it is.
+func (w *work) withoutSheet(piece, between plane.Shape) []plane.Shape {
+	if kept := w.Intersection(piece, between); kept.Area() < 0.99*piece.Area() {
+		return w.WithoutHoles(kept)
+	}
+	return []plane.Shape{piece}
+}
+
 // piece is a part of the plan with the height that ends it.
 type piece struct {
 	shape plane.Shape
@@ -291,6 +296,8 @@ type piece struct {
 
 // underside of a roof plane.
 type underside struct {
+	roof  string
+	state building.State
 	shape plane.Shape
 	plane plane.Plane
 	class Provenance
@@ -298,8 +305,245 @@ type underside struct {
 
 func constant(z float64) func(Point2) float64 { return func(Point2) float64 { return z } }
 
-// belowRoof cuts a shape into pieces that end at the underside of the roof or, if lower, at the limit.
-func (w *work) belowRoof(shape plane.Shape, limit *float64) []piece {
+// claim is a part of the plan and the roof plane that a storey ends at there.
+type claim struct {
+	shape plane.Shape
+	i     int // of undersides
+}
+
+// roofsOver parts a shape among the roof planes over it. Where roofs lie one over the other, only one counts: that of its
+// own storey. state is that of the wall or room, and walls go on up to a storey above them.
+func (w *work) roofsOver(storey string, state building.State, shape plane.Shape, wall bool) []claim {
+	const speck = 1.0 // mm²
+	var above plane.Shape
+	floor, known := w.heights.values[heightVar{level, storey}]
+	if known && wall {
+		var outlines []plane.Ring
+		for _, s := range w.b.Storeys {
+			if z, ok := w.heights.values[heightVar{level, s.ID}]; ok && z > floor && w.levelKnown(s.ID) {
+				outlines = append(outlines, w.outlines[s.ID]...)
+			}
+		}
+		above = union(w, outlines)
+	}
+	var claims []claim
+	for i, u := range w.undersides {
+		if !u.shape.Near(shape, 1) {
+			continue
+		}
+		mine := w.Intersection(shape, u.shape)
+		for n := range claims {
+			c := &claims[n]
+			common := w.Intersection(mine, c.shape)
+			if common.Area() < speck {
+				continue
+			}
+			o := w.undersides[c.i]
+			low, high := common.Bounds()
+			isLower := w.Intersection(common, plane.Plane{A: u.plane.A - o.plane.A, B: u.plane.B - o.plane.B, C: u.plane.C - o.plane.C}.Below(0, low, high))
+			for _, part := range []struct {
+				shape     plane.Shape
+				low, high int
+			}{{isLower, i, c.i}, {w.Difference(common, isLower), c.i, i}} {
+				if part.shape.Area() < speck {
+					continue
+				}
+				winner := w.endsAt(storey, state, part.shape, above, part.low, part.high)
+				for index, won := range winner {
+					if index == i {
+						c.shape = w.Difference(c.shape, won)
+					} else {
+						mine = w.Difference(mine, won)
+					}
+				}
+			}
+		}
+		claims = append(claims, claim{mine, i})
+	}
+	return claims
+}
+
+// endsAt says which of two roof planes a storey ends at. It is the upper one unless there is a good reason for the lower
+// one: a wall that is missing is worse than one that is too high.
+func (w *work) endsAt(storey string, state building.State, shape, above plane.Shape, low, high int) map[int]plane.Shape {
+	lower, upper := w.undersides[low], w.undersides[high]
+	floor, known := w.heights.values[heightVar{level, storey}]
+	if known && !slices.ContainsFunc(shape.Outline(), func(p Point2) bool { return lower.plane.Z(p) > floor }) {
+		return map[int]plane.Shape{high: shape} // nothing of the storey ends at a roof below its floor
+	}
+	if one, two := counts(state, lower.state), counts(state, upper.state); one != two {
+		if one {
+			return map[int]plane.Shape{low: shape}
+		}
+		return map[int]plane.Shape{high: shape}
+	}
+	if !known {
+		return map[int]plane.Shape{high: shape}
+	}
+	// The upper roof is that of a storey above this one, as over the front of a dormer or a wing below the eaves of the house.
+	next, ok := w.storeyBelowRoof(storey, floor, upper.roof)
+	if !ok || upper.plane.Z(shape.Inside()) <= next || w.onlyReachesIn(storey, lower.roof) {
+		if w.through == nil {
+			w.through = map[through]bool{}
+		}
+		w.through[through{storey, low, high}] = true
+		return map[int]plane.Shape{high: shape}
+	}
+	if above.Empty() {
+		return map[int]plane.Shape{low: shape}
+	}
+	// a wall below that storey goes on up to it
+	free := w.Intersection(w.open(w.Difference(shape, above), 10), shape)
+	return map[int]plane.Shape{low: free, high: w.Difference(shape, free)}
+}
+
+// counts says whether a wall or room of a state ends at a roof of another one. A roof that is planned or gone does not
+// change what is there.
+func counts(state, roof building.State) bool {
+	switch roof.Or() {
+	case building.Removed:
+		return state.Or() == building.Removed
+	case building.Planned:
+		return state.Or() == building.Planned
+	}
+	return true
+}
+
+// roofPlan is the plan of all planes of a roof.
+func (w *work) roofPlan(roof string) plane.Shape {
+	if known, ok := w.roofPlans[roof]; ok {
+		return known
+	}
+	var shapes []plane.Shape
+	for _, u := range w.undersides {
+		if u.roof == roof {
+			shapes = append(shapes, u.shape)
+		}
+	}
+	if w.roofPlans == nil {
+		w.roofPlans = map[string]plane.Shape{}
+	}
+	all := w.Union(shapes...)
+	if w.Err() == nil { // what a failure has left is not kept
+		w.roofPlans[roof] = all
+	}
+	return all
+}
+
+// roofOver is a roof and a storey below it.
+type roofOver struct{ storey, roof string }
+
+// storeyBelowRoof is the floor of the lowest storey above a storey that a roof covers too.
+func (w *work) storeyBelowRoof(storey string, floor float64, roof string) (float64, bool) {
+	key := roofOver{storey, roof}
+	next, known := w.nextBelow[key]
+	if !known {
+		next = math.Inf(1)
+		for _, s := range w.b.Storeys {
+			if z, ok := w.heights.values[heightVar{level, s.ID}]; ok && z > floor && z < next && w.levelKnown(s.ID) &&
+				w.Intersection(w.roofPlan(roof), union(w, w.outlines[s.ID])).Area() > 1e5 {
+				next = z
+			}
+		}
+		if w.nextBelow == nil {
+			w.nextBelow = map[roofOver]float64{}
+		}
+		if w.Err() == nil {
+			w.nextBelow[key] = next
+		}
+	}
+	return next, !math.IsInf(next, 1)
+}
+
+// onlyReachesIn says of a roof that it leans against a storey and only goes into its walls.
+func (w *work) onlyReachesIn(storey, roof string) bool {
+	key := roofOver{storey, roof}
+	reaches, known := w.reachesIn[key]
+	if !known {
+		reaches = w.thin(w.Intersection(w.roofPlan(roof), union(w, w.outlines[storey])))
+		if w.reachesIn == nil {
+			w.reachesIn = map[roofOver]bool{}
+		}
+		if w.Err() == nil {
+			w.reachesIn[key] = reaches
+		}
+	}
+	return reaches
+}
+
+func (w *work) thin(shape plane.Shape) bool { return w.Offset(shape, -leansTo/2).Empty() }
+
+// through are two roof planes one over the other, by their number, of which a storey ends at the upper one.
+type through struct {
+	storey    string
+	low, high int
+}
+
+// roofsThrough looks at them once everything stands.
+func (w *work) roofsThrough() {
+	type pair struct{ storey, lower, upper string }
+	seen := map[pair]bool{}
+	for _, x := range slices.SortedFunc(maps.Keys(w.through), func(a, b through) int {
+		return cmp.Or(cmp.Compare(a.storey, b.storey), cmp.Compare(a.low, b.low), cmp.Compare(a.high, b.high))
+	}) {
+		lower, upper := w.undersides[x.low], w.undersides[x.high]
+		if key := (pair{x.storey, lower.roof, upper.roof}); lower.roof != upper.roof && !seen[key] {
+			seen[key] = true
+			if floor, known := w.heights.values[heightVar{level, x.storey}]; known && w.goesThrough(x.storey, floor, lower, upper) && w.Err() == nil {
+				w.skip(lower.roof, "roof_through_storey", x.storey, lower.roof, upper.roof)
+			}
+		}
+	}
+}
+
+// goesThrough finds a roof that goes on through a storey whose walls end at the roof above it, as below a tower that
+// stands in a flat roof. It keeps silent unless that is plain: the lower roof lies below the upper one in all of the
+// storey, and one could stand between them. So a dormer, the eaves above a garage or two shells of a roof are none, and
+// neither is a roof that a planned one takes the place of.
+func (w *work) goesThrough(storey string, floor float64, lower, upper underside) bool {
+	const (
+		standing = 2200.0 // mm
+		clear    = 500.0  // mm above the floor, a flat roof is not the one that the storey stands on
+		level    = 0.1    // gradient; no main roof of a dormer is so flat
+	)
+	if lower.state.Or() != upper.state.Or() || lower.state.Or() == building.Removed {
+		return false
+	}
+	outline := union(w, w.outlines[storey])
+	var covered []plane.Shape
+	between := 0.0 // the two roofs
+	for _, u := range w.undersides {
+		if u.roof != lower.roof {
+			continue
+		}
+		least := floor + standing
+		if u.plane.Gradient() < level {
+			least = floor + clear
+		}
+		for _, o := range w.undersides {
+			if o.roof != upper.roof || !o.shape.Near(u.shape, 1) {
+				continue
+			}
+			common := w.Intersection(w.Intersection(u.shape, o.shape), outline)
+			low, high := common.Bounds()
+			common = w.Intersection(common, plane.Plane{A: u.plane.A - o.plane.A, B: u.plane.B - o.plane.B, C: u.plane.C - o.plane.C}.Below(0, low, high))
+			for _, ring := range common.Rings() {
+				for _, p := range ring {
+					if u.plane.Z(p) < least {
+						return false
+					}
+					between = max(between, o.plane.Z(p)-u.plane.Z(p))
+				}
+			}
+			covered = append(covered, common)
+		}
+	}
+	return between >= standing && w.thin(w.Difference(outline, w.Union(covered...)))
+}
+
+// belowRoof cuts a part of a storey into pieces that end at the underside of the roof or, if lower, at the limit. Where
+// roofs lie one over the other, only one of them counts.
+func (w *work) belowRoof(storey string, state building.State, shape plane.Shape, limit *float64, wall bool) []piece {
 	var pieces []piece
 	add := func(s plane.Shape, z func(Point2) float64, roof Provenance) {
 		for _, part := range w.Parts(s) {
@@ -308,11 +552,8 @@ func (w *work) belowRoof(shape plane.Shape, limit *float64) []piece {
 	}
 	open := shape
 	low, high := shape.Bounds()
-	for _, u := range w.undersides {
-		if !u.shape.Near(shape, 1) {
-			continue
-		}
-		under := w.Intersection(shape, u.shape)
+	for _, c := range w.roofsOver(storey, state, shape, wall) {
+		u, under := w.undersides[c.i], c.shape
 		if limit != nil {
 			below := w.Intersection(under, u.plane.Below(*limit, low, high))
 			add(w.Difference(under, below), constant(*limit), "")
@@ -331,6 +572,7 @@ func (w *work) belowRoof(shape plane.Shape, limit *float64) []piece {
 type extent struct {
 	*work
 	storey   string
+	state    building.State
 	top      string
 	external bool
 	bottom   float64
@@ -342,7 +584,7 @@ type extent struct {
 }
 
 func (w *work) extent(storey string, wall *building.Wall) *extent {
-	e := &extent{work: w, storey: storey, top: wall.Top, external: external(wall), bottom: w.elevation(storey)}
+	e := &extent{work: w, storey: storey, state: wall.State, top: wall.Top, external: external(wall), bottom: w.elevation(storey)}
 	if e.top == "" {
 		e.top = "storey"
 	}
@@ -553,7 +795,7 @@ func (e *extent) solids(role string, shape plane.Shape, low, high func(Point2) f
 	} else if e.top == "roof" {
 		parts = nil
 		for _, c := range e.underRoof(shape) {
-			parts = append(parts, e.belowRoof(c.shape, c.limit)...)
+			parts = append(parts, e.belowRoof(e.storey, e.state, c.shape, c.limit, true)...)
 		}
 		slices.SortStableFunc(parts, func(a, b piece) int { return a.shape.Outline().Compare(b.shape.Outline()) })
 	}

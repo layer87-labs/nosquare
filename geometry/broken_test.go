@@ -396,7 +396,7 @@ func TestABuildingOpensWithoutWhatFollowsFromTheWhole(t *testing.T) {
 	})); err != nil {
 		t.Fatal(err)
 	}
-	if steps != 9 {
+	if steps != 10 {
 		t.Errorf("%d steps", steps)
 	}
 	for chosen := range steps {

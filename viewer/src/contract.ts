@@ -204,6 +204,8 @@ export interface Roof extends Status {
   fall_unknown?: boolean;
   /** Since 1.1: upright faces between a plane and a lower one beside it. */
   cheeks?: Solid[];
+  /** Since 1.10: in the place of cheeks when the plan is shown, for a roof above planned walls. */
+  cheeks_planned?: Solid[];
   props: Props;
 }
 export interface Stair extends Status {

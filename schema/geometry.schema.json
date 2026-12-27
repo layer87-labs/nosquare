@@ -1661,6 +1661,13 @@
           "items": {
             "$ref": "#/$defs/solid"
           }
+        },
+        "cheeks_planned": {
+          "type": "array",
+          "description": "since 1.10; takes the place of cheeks when the plan is shown: a planned wall closes a gap then. Absent when the plan changes none of them",
+          "items": {
+            "$ref": "#/$defs/solid"
+          }
         }
       }
     },
