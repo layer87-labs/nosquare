@@ -245,8 +245,10 @@ type checker struct {
 	points map[string]pointAt // determined ones, on demand
 	levels map[string]int     // of what a line runs between, see levels
 	found  []Finding
-	lids   map[lidKey]*lid // on demand
-	work   int             // spent on comparing bodies, see maxWork
+	// defects counts the findings with one, see plane.MostDefects.
+	defects int
+	lids    map[lidKey]*lid // on demand
+	work    int             // spent on comparing bodies, see maxWork
 
 	floating *geometry.Floating // on demand
 	sheet    *survey.Catalogue  // on demand, for the numbers of corners
@@ -307,8 +309,9 @@ func (c *checker) unfinished(part string, err error) {
 	}
 	f := newFinding("not_checked", []string{object}, i18n.M(part), reason)
 	f.ID += "-" + strings.ReplaceAll(part, " ", "-")
-	if defect := new(fault.Panic); errors.As(err, &defect) {
+	if defect := new(fault.Panic); errors.As(err, &defect) && c.defects < plane.MostDefects { // each holds a stack
 		f.Defect = defect
+		c.defects++
 	}
 	c.add(f)
 }

@@ -28,23 +28,34 @@ type Kit struct {
 	// Extra says that the whole stands without what is being computed: something too far away is no wrong input then.
 	Extra bool
 
-	// Defects are the panics that Try has caught. Nobody sees them otherwise.
+	// Defects are the first panics that Try has caught, MostDefects of them at most. Nobody sees them otherwise.
 	Defects []*fault.Panic
 
 	// Probe is called before every operation. Tests let them fail with it, one after the other.
 	Probe func()
 }
 
+// MostDefects is how many panics are kept for a log, with a stack each.
+const MostDefects = 20
+
 // NewKit returns a Kit that works until the context ends.
 func NewKit(ctx context.Context) *Kit {
-	probe, _ := ctx.Value(probed{}).(func())
-	return &Kit{ctx: ctx, Probe: probe}
+	k := &Kit{ctx: ctx}
+	if probe, ok := ctx.Value(probed{}).(func(*Kit)); ok {
+		k.Probe = func() { probe(k) }
+	}
+	return k
 }
 
 type probed struct{}
 
 // Probed is a context whose Kits call probe before every operation, for tests of what is made from a building.
 func Probed(ctx context.Context, probe func()) context.Context {
+	return ProbedKit(ctx, func(*Kit) { probe() })
+}
+
+// ProbedKit is Probed for a probe that says something to the Kit, as that a shape cannot be computed.
+func ProbedKit(ctx context.Context, probe func(*Kit)) context.Context {
 	return context.WithValue(ctx, probed{}, probe)
 }
 
@@ -82,7 +93,9 @@ func (k *Kit) Try(do func()) error {
 		return nil
 	}()
 	if caught := new(fault.Panic); errors.As(defect, &caught) {
-		k.Defects = append(k.Defects, caught)
+		if len(k.Defects) < MostDefects { // each holds a stack, and a large building can have the same defect in every part
+			k.Defects = append(k.Defects, caught)
+		}
 	}
 	if ended := k.ctx.Err(); ended != nil {
 		k.err = ended
