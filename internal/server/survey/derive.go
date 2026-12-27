@@ -31,6 +31,13 @@ var (
 	ErrMemory = errors.New("the computation takes too much memory")
 )
 
+// Unopened is why a building cannot be opened at all, unlike an answer to what somebody has asked for.
+type Unopened struct{ Problem error }
+
+func (u *Unopened) Error() string { return u.Problem.Error() }
+
+func (u *Unopened) Unwrap() error { return u.Problem }
+
 const perAccount = 9 // one running and eight waiting: an AI asks several things at once
 
 // Limits of the pool and of one building.
@@ -156,12 +163,20 @@ func (p *Pool) outcome(ctx context.Context, a answer, err error, tool bool) (*Re
 		p.report(ctx, a)
 		var list fault.List
 		for i := range a.Problems {
-			list = append(list, &a.Problems[i])
+			x := &a.Problems[i]
+			if i < len(a.German) {
+				x = fault.Told(x.Code, x.Place, x.Message, a.German[i])
+			}
+			list = append(list, x)
+		}
+		if a.Unopened {
+			return nil, p.count(ctx, "refused", &Unopened{list})
 		}
 		return nil, p.count(ctx, "refused", list)
 	case a.Result == nil:
 		return nil, p.count(ctx, "failed", fmt.Errorf("the core failed: %s", a.Failure))
 	}
+	p.report(ctx, a)
 	if tool { // the process has checked it, but it is the one that reads foreign files
 		if err := a.Result.fits(); err != nil {
 			return nil, p.count(ctx, "refused", err)

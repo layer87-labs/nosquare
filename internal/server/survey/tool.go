@@ -1,6 +1,7 @@
 package survey
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -118,7 +119,7 @@ type state struct {
 func (j *job) open(ctx context.Context, files map[string][]byte) (*state, error) {
 	b, result, err := j.derive(ctx, files)
 	if err != nil {
-		return nil, err
+		return nil, &Unopened{err}
 	}
 	found, err := check.Run(ctx, b, result, result.Geometry.InputHash)
 	now := &state{files: files, b: b, result: result, found: found}
@@ -152,6 +153,23 @@ func (j *job) tool(ctx context.Context, files map[string][]byte) (*Result, error
 
 // use runs the tool on a state that is open.
 func (j *job) use(ctx context.Context, now *state) (*Result, error) {
+	incomplete := ""
+	if now.result != nil {
+		incomplete = now.result.Geometry.Incomplete(j.Input.Tool.Language)
+	}
+	result, err := j.answerOf(ctx, now)
+	if err == nil && incomplete != "" && bytes.HasPrefix(result.Answer, []byte("{\"")) { // whoever reads on must know it
+		note, err := canon.JSON(map[string]string{"incomplete": visibleText(incomplete)})
+		if err != nil {
+			return nil, err
+		}
+		note = bytes.TrimSuffix(bytes.TrimSpace(note), []byte("}"))
+		result.Answer = slices.Concat(note, []byte(","), result.Answer[1:])
+	}
+	return result, err
+}
+
+func (j *job) answerOf(ctx context.Context, now *state) (*Result, error) {
 	switch j.Input.Tool.Name {
 	case ToolStatus:
 		return j.status(ctx, now)

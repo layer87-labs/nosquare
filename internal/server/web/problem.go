@@ -24,6 +24,7 @@ type Problem struct {
 	Code   string            // stable
 	Args   []string          // placeholders of the texts
 	Errors fault.List        // problems of the uploaded files
+	Closed bool              // whether they keep the building itself from opening
 	Extra  map[string]string // further members of the JSON body
 }
 
@@ -90,7 +91,8 @@ func problemOf(err error) *Problem {
 	// problems of the building itself keep the codes of the core
 	if code := fault.CodeOf(err); code != "" && code != fault.IO {
 		problems := fault.All(err)
-		return &Problem{Status: http.StatusUnprocessableEntity, Code: string(code), Errors: problems[:min(len(problems), maxProblems)]}
+		return &Problem{Status: http.StatusUnprocessableEntity, Code: string(code), Errors: problems[:min(len(problems), maxProblems)],
+			Closed: errors.As(err, new(*survey.Unopened))}
 	}
 	return &Problem{Status: http.StatusInternalServerError, Code: "E_INTERNAL"}
 }
@@ -122,6 +124,14 @@ func (p *Problem) next(language string) string {
 // fail answers with an error, as a page or as RFC 9457 JSON.
 func (s *Server) fail(w http.ResponseWriter, r *http.Request, c *call, err error) {
 	p := problemOf(err)
+	if len(p.Errors) > 0 {
+		told := *p
+		told.Errors = nil
+		for _, x := range p.Errors {
+			told.Errors = append(told.Errors, x.In(c.language))
+		}
+		p = &told
+	}
 	stopReading(w, r)
 	note(r, func(i *info) { i.code, i.err = p.Code, err })
 	if p.Code == "E_BUSY" {
@@ -152,13 +162,13 @@ type errorData struct {
 	Building store.Building // set when an earlier version of it may help
 }
 
-// wayBack looks whether a page that cannot be computed belongs to a building with earlier versions. The page may have
-// asked for too much itself, so the words for it are careful.
+// wayBack looks whether a building that cannot be opened has earlier versions. Where a limit was met, the page may have
+// asked for too much itself, so the words for it are careful. Any other wrong question is no reason to go back.
 func (s *Server) wayBack(r *http.Request, c *call, p *Problem) errorData {
 	data := errorData{Problem: p}
 	id := r.PathValue("building")
 	looks := r.Method == http.MethodGet || r.Pattern == "POST /buildings/{building}/ground" // its previews store nothing
-	if !looks || !store.IsID(id) || len(p.Errors) == 0 && !slices.Contains([]string{string(fault.Limit), "E_DERIVE_MEMORY", "E_DERIVE_TIMEOUT"}, p.Code) {
+	if !looks || !store.IsID(id) || !p.Closed && !slices.Contains([]string{string(fault.Limit), "E_DERIVE_MEMORY", "E_DERIVE_TIMEOUT"}, p.Code) {
 		return data
 	}
 	_ = s.Store.As(r.Context(), c.actor, func(tx *store.Tx) error { // without an answer the page only says less

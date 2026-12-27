@@ -81,4 +81,8 @@ elements:
 	if p := b.api("GET", "/buildings/"+house+"/versions/"+first+"/geometry", nil); p.Status != http.StatusOK {
 		t.Errorf("the version before: %d %s", p.Status, p.Body)
 	}
+	b.post("/language", "language", "de")
+	if a := b.api("GET", "/buildings/"+house+"/versions/"+version+"/geometry", nil); !strings.Contains(a.Body, "liegt mehr als 10 km vom Bezugspunkt entfernt") || strings.Contains(a.Body, "km from the datum") {
+		t.Errorf("no German reason: %s", a.Body)
+	}
 }
