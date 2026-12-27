@@ -34,7 +34,7 @@ elements: [{id: "e-joists", type: "core:joists", state: %q, line: ["p-j-1", "p-j
 		}, []string{"e-rafters-south e-window-child-1: 1"}},
 		{"rafters right below the roof", func(t *testing.T, h *houses.House) {
 			h.Add(houses.Row{"kind": "dimension", "target": "e-rafters-south", "param": "spacing", "value": 800, "supersedes": south})
-			h.Edit("observations/plan.jsonl", "[-260, -480, 3358]", "[-260, -480, 3058]")
+			h.Edit("observations/plan.jsonl", "[-260, -303.6, 3499.1]", "[-260, -303.6, 3199.1]")
 			h.Edit("observations/plan.jsonl", `"at": "p-rafters-south-2", "value": [-260, 4360, 7230]`, `"at": "p-rafters-south-2", "value": [-260, 4360, 6930]`)
 		}, []string{"e-rafters-south e-window-child-1: 1"}},
 		{"a window that is gone", func(t *testing.T, h *houses.House) {

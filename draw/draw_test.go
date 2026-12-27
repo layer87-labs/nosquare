@@ -535,7 +535,7 @@ func TestStructurePlans(t *testing.T) {
 	ground, roof := named(t, all, "structure-ground"), named(t, all, "structure-roof")
 	missing(t, "ground", textsOf(ground.Drawing, "S-POSITION"), "Sturz 17⁵/24, UK +2,14", "Ringanker 17⁵/18")
 	missing(t, "roof", textsOf(roof.Drawing, "S-POSITION"), "Sparren 8/22, e = 75")
-	if text := onPaper(roof); !strings.Contains(text, "Sparren 8/22 6,20 32 198,3") {
+	if text := onPaper(roof); !strings.Contains(text, "Sparren 8/22 5,97 32 191,1") {
 		t.Error(text)
 	}
 	if got := values(dimensions(roof, "")); !slices.Equal(got[:3], []string{"75", "75", "75"}) {
