@@ -44,7 +44,9 @@ func NewKit(ctx context.Context) *Kit {
 type probed struct{}
 
 // Probed is a context whose Kits call probe before every operation, for tests of what is made from a building.
-func Probed(ctx context.Context, probe func()) context.Context { return context.WithValue(ctx, probed{}, probe) }
+func Probed(ctx context.Context, probe func()) context.Context {
+	return context.WithValue(ctx, probed{}, probe)
+}
 
 // At names the object that is worked on; it becomes the place of an error.
 func (k *Kit) At(place string) { k.place = place }
