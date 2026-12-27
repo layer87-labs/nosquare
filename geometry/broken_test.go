@@ -1,8 +1,12 @@
 package geometry_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"maps"
+	"math/rand/v2"
+	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -15,6 +19,7 @@ import (
 	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/internal/houses/estate"
 	"github.com/layer87-labs/nosquare/internal/plane"
+	"github.com/layer87-labs/nosquare/quantity"
 	"github.com/layer87-labs/nosquare/storage"
 )
 
@@ -69,16 +74,7 @@ func TestABuildingOpensWithoutWhatCannotBeComputed(t *testing.T) {
 
 // Built-in parts too: a partition, steps, a terrace roof and the glass of a door.
 func TestABuildingOpensWithoutItsBuiltInParts(t *testing.T) {
-	h := houses.Example(t, "detached-house")
-	h.Edit("model/elements/furniture.yaml", "elements:\n", "elements:\n"+stepsInKitchen+`  - {id: "e-split", type: "core:partition", object: "partition", placement: `+kitchenWall+`}}
-`)
-	h.Edit("model/plot.yaml", "elements:\n", `elements:
-  - {id: "e-cover", type: "core:terrace_roof", object: "terrace-roof", at: "p-apple"}
-  - {id: "e-outside", type: "core:step", object: "steps", at: "p-cherry"}
-`)
-	h.Edit("model/storeys/ground.yaml", "    type: \"core:door\"\n", "    type: \"core:door\"\n    props: {core.door_glass: \"full\"}\n")
-	h.Add(slices.Concat(measured("e-steps", nil), measured("e-split", nil))...)
-	b, whole := h.Derive()
+	b, whole := houseWithParts(t).Derive()
 	i := slices.IndexFunc(whole.Geometry.Openings, func(o *geometry.Opening) bool { return o.Glass != nil && o.Glass.Panes != nil })
 	if i < 0 {
 		t.Fatal("no door with glass")
@@ -107,6 +103,20 @@ func TestABuildingOpensWithoutItsBuiltInParts(t *testing.T) {
 	if e := element(t, r.Geometry, "e-steps"); e.Steps != nil || e.Assumed != nil || len(r.Geometry.ObjectSolids(e)) == 0 {
 		t.Errorf("the steps without what is said about them: %+v", e)
 	}
+}
+
+func houseWithParts(t *testing.T) *houses.House {
+	t.Helper()
+	h := houses.Example(t, "detached-house")
+	h.Edit("model/elements/furniture.yaml", "elements:\n", "elements:\n"+stepsInKitchen+`  - {id: "e-split", type: "core:partition", object: "partition", placement: `+kitchenWall+`}}
+`)
+	h.Edit("model/plot.yaml", "elements:\n", `elements:
+  - {id: "e-cover", type: "core:terrace_roof", object: "terrace-roof", at: "p-apple"}
+  - {id: "e-outside", type: "core:step", object: "steps", at: "p-cherry"}
+`)
+	h.Edit("model/storeys/ground.yaml", "    type: \"core:door\"\n", "    type: \"core:door\"\n    props: {core.door_glass: \"full\"}\n")
+	h.Add(slices.Concat(measured("e-steps", nil), measured("e-split", nil))...)
+	return h
 }
 
 // always are built-in parts that are made to fail whatever else is chosen.
@@ -262,6 +272,45 @@ func TestABodyThatCannotBeTakenApartKeepsPanelsAway(t *testing.T) {
 	}
 }
 
+// Walls that lean by nonsense, as one bad reading makes them, cross themselves. The panels keep clear of all they could
+// take up, and the walls are named.
+func TestPanelsAboveWallsThatCrossThemselves(t *testing.T) {
+	named := 0
+	for seed := range uint64(3) {
+		h, random := houses.Example(t, "detached-house"), rand.New(rand.NewPCG(seed, 7))
+		plain, whole := h.Derive()
+		for _, s := range plain.Storeys {
+			for _, x := range s.Walls {
+				for _, f := range x.Faces {
+					if f.Room != "" {
+						h.Add(houses.Row{"kind": "level_reading", "length": 1000, "sigma": 1, "target": map[string]string{"wall": x.ID, "room": f.Room}, "value": random.IntN(601) - 300})
+					}
+				}
+			}
+		}
+		_, r := h.Derive()
+		g := r.Geometry
+		if len(g.Solar) != len(whole.Geometry.Solar) {
+			t.Errorf("%d: %d fields of %d", seed, len(g.Solar), len(whole.Geometry.Solar))
+		}
+		for _, x := range g.Broken {
+			if x.Rule != geometry.ShapeSimplified || x.Type != "core:wall" {
+				t.Errorf("%d: %+v", seed, *x)
+				continue
+			}
+			named++
+			if !slices.ContainsFunc(g.Solar, func(f *geometry.SolarField) bool {
+				return slices.ContainsFunc(f.KeptFree, func(y geometry.KeptFree) bool { return y.ID == x.ID })
+			}) {
+				t.Errorf("%d: no field keeps clear of %s", seed, x.ID)
+			}
+		}
+	}
+	if named == 0 {
+		t.Error("no wall crosses itself")
+	}
+}
+
 // The smallest house that did not open in 0.14.2. Its attic wall ends below the roof with a pier whose outline had one
 // corner twice, and the solar panels were the first to take such a body apart.
 func TestPanelsAboveAPierBelowTheRoof(t *testing.T) {
@@ -332,4 +381,169 @@ openings: []
 			}
 		}
 	}
+}
+
+// What is computed from everything together can meet a defect as well. The building opens, says so, and a panic is kept
+// for the log only: what it was about can be content of the building.
+func TestABuildingOpensWithoutWhatFollowsFromTheWhole(t *testing.T) {
+	b := invented(t, 39)
+	steps := 0
+	if _, err := geometry.Derive(t.Context(), b, geometry.Spoiled(func(_ *plane.Kit, rule, _ string) {
+		if rule == geometry.WholeIncomplete {
+			steps++
+		}
+	})); err != nil {
+		t.Fatal(err)
+	}
+	if steps != 9 {
+		t.Errorf("%d steps", steps)
+	}
+	for chosen := range steps {
+		n := 0
+		r, err := geometry.Derive(t.Context(), b, geometry.Spoiled(func(_ *plane.Kit, rule, _ string) {
+			if rule == geometry.WholeIncomplete {
+				if n++; n == chosen+1 {
+					panic("name of a room")
+				}
+			}
+		}))
+		if err != nil {
+			t.Fatalf("step %d: does not open: %v", chosen, err)
+		}
+		g := r.Geometry
+		if len(g.Broken) != 1 || g.Broken[0].Rule != geometry.WholeIncomplete || g.Broken[0].Reason != fault.Defect || len(r.Defects) != 1 || len(r.Defects[0].Stack) == 0 {
+			t.Errorf("step %d: %+v, %d defects", chosen, g.Broken, len(r.Defects))
+		}
+		if g.Version != "1.10" || g.InputHash == "" || g.Building.ID == "" || len(g.Walls) == 0 || g.Types == nil {
+			t.Errorf("step %d: the head of the file is not whole", chosen)
+		}
+		if findings, err := check.Run(t.Context(), b, r, ""); err != nil || !slices.ContainsFunc(findings, func(f check.Finding) bool { return f.Rule == geometry.WholeIncomplete }) {
+			t.Errorf("step %d: check says nothing: %v", chosen, err)
+		}
+	}
+}
+
+// everyPlace is 1 to try them all.
+var everyPlace = 1
+
+// Whatever the program computes with outlines can fail, at every place where it does so, also by a defect of the program.
+// The building opens each time, everything that is missing is named, and nothing points to something that is not there.
+func TestABuildingOpensWhereverSomethingFails(t *testing.T) {
+	builtIn, _ := houseWithParts(t).Derive()
+	known := map[string]bool{} // places that the house before has been through are not tried again
+	for i, b := range []*building.Building{invented(t, 39), builtIn} {
+		name := []string{"estate", "detached-house"}[i]
+		var places []string
+		r, err := geometry.Derive(t.Context(), b, geometry.Probed(func(*plane.Kit) {
+			if at := caller(); !known[at] {
+				known[at], places = true, append(places, at)
+			}
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(places) < []int{60, 5}[i] {
+			t.Errorf("%s: only %d places", name, len(places))
+		}
+		whole, _ := idsAndTexts(t, r.Geometry)
+		for i, place := range places {
+			if i%everyPlace != 0 {
+				continue
+			}
+			for _, defect := range []bool{false, true} {
+				t.Run(fmt.Sprintf("%s/%s/%t", name, place, defect), func(t *testing.T) {
+					t.Parallel()
+					failed := false
+					r, err := geometry.Derive(t.Context(), b, geometry.Probed(func(k *plane.Kit) {
+						if failed || caller() != place {
+							return
+						}
+						if failed = true; defect {
+							panic("a defect")
+						}
+						k.Broken(fault.New(fault.Geometry, "", "spoiled"))
+					}))
+					if err != nil {
+						t.Fatalf("does not open: %v", err)
+					}
+					if len(r.Geometry.Broken) == 0 {
+						t.Fatal("says nothing")
+					}
+					named := map[string]bool{}
+					for _, x := range r.Geometry.Broken {
+						named[x.ID] = true
+					}
+					list, err := quantity.Of(b, r, quantity.Selection{}, "en")
+					if err != nil {
+						t.Fatal(err)
+					}
+					for _, x := range r.Geometry.Broken {
+						for _, l := range list.Lines {
+							if (x.Rule == geometry.NotComputed || x.Rule == geometry.GoneWith) && slices.Contains(l.Objects, x.ID) {
+								t.Errorf("%s is said to be missing from the quantities and is in them: %s", x.ID, l.Name)
+							}
+						}
+					}
+					r.Geometry.Broken = nil
+					here, texts := idsAndTexts(t, r.Geometry)
+					for id := range whole {
+						if !here[id] && !named[id] && !named["r-"+strings.TrimPrefix(id, "slab-")] {
+							t.Errorf("%s is gone and not named", id)
+						}
+						if !here[id] && texts[id] != "" {
+							t.Errorf("%s points to %s, which is gone", texts[id], id)
+						}
+					}
+				})
+			}
+		}
+	}
+}
+
+// caller is the place in the geometry at which an operation is asked for.
+func caller() string {
+	pc := make([]uintptr, 40)
+	frames := runtime.CallersFrames(pc[:runtime.Callers(2, pc)])
+	for {
+		f, more := frames.Next()
+		if strings.Contains(f.File, "/geometry/") && !strings.HasSuffix(f.File, "_test.go") && !strings.HasSuffix(f.Function, "geometry.union") && !strings.Contains(f.Function, "geometry.Derive.") || !more {
+			return fmt.Sprintf("%s:%d", filepath.Base(f.File), f.Line)
+		}
+	}
+}
+
+// idsAndTexts are the ids of all things in the file, and every other text in it with where it was found last.
+func idsAndTexts(t *testing.T, g *geometry.Geometry) (ids map[string]bool, texts map[string]string) {
+	t.Helper()
+	data, err := canon.JSON(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file any
+	if err := json.Unmarshal(data, &file); err != nil {
+		t.Fatal(err)
+	}
+	ids, texts = map[string]bool{}, map[string]string{}
+	var walk func(at string, x any)
+	walk = func(at string, x any) {
+		switch x := x.(type) {
+		case string:
+			texts[x] = at
+		case []any:
+			for _, v := range x {
+				walk(at, v)
+			}
+		case map[string]any:
+			if id, ok := x["id"].(string); ok {
+				ids[id], at = true, at+" "+id
+			}
+			for key, v := range x {
+				if key != "id" {
+					walk(at+"."+key, v)
+				}
+			}
+		}
+	}
+	walk("", file)
+	return ids, texts
 }

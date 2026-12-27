@@ -26,6 +26,9 @@ type Kit struct {
 
 	// Extra says that the whole stands without what is being computed: something too far away is no wrong input then.
 	Extra bool
+
+	// Probe is called before every operation. Tests let them fail with it, one after the other.
+	Probe func()
 }
 
 // NewKit returns a Kit that works until the context ends.
@@ -86,6 +89,12 @@ func (k *Kit) stopped() bool {
 	return k.err != nil
 }
 
+func (k *Kit) probe() {
+	if k.Probe != nil && k.err == nil {
+		k.Probe()
+	}
+}
+
 // Shape is a flat area: any number of polygons, with or without holes. The zero value is empty.
 type Shape struct {
 	g   geom.Geometry
@@ -139,7 +148,7 @@ func (s Shape) Centroid() (P2, bool) {
 }
 
 func (k *Kit) run(operation func([]geom.Geometry) (geom.Geometry, error), inputs ...Shape) Shape {
-	if k.stopped() {
+	if k.probe(); k.stopped() {
 		return Shape{}
 	}
 	in := make([]geom.Geometry, len(inputs))
@@ -573,6 +582,7 @@ func (s Shape) Gap(other Shape) float64 {
 
 // Sound is the area inside a ring. Of one that crosses itself, because of a wrong measurement, it is the largest part.
 func (k *Kit) Sound(r Ring) Shape {
+	k.probe()
 	s := Polygon(r)
 	inside := k.repair(s)
 	if s.g.Validate() == nil {

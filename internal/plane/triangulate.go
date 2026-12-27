@@ -16,6 +16,9 @@ const MaxCorners = 500
 // then edges are flipped until every triangle is as compact as possible (constrained Delaunay), which makes the
 // result independent of the order of cutting. The coordinates have to be rounded to tenths.
 func (k *Kit) triangulate(r Ring) [][3]int {
+	if k.probe(); k.stopped() {
+		return nil
+	}
 	if len(r) > MaxCorners {
 		k.Broken(fault.New(fault.Limit, k.place, "an uneven surface may have %d corners, this one has %d", MaxCorners, len(r)))
 		return nil

@@ -169,7 +169,13 @@ func (w *work) walls(s *building.Storey) {
 			w.skip(wall.ID, "undetermined", wall.ID)
 			continue
 		}
-		shape := w.wallShape(wall)
+		var shape *wallShape
+		if !w.part(NotComputed, wall.ID, func() { shape = w.wallShape(wall) }) {
+			if w.Err() != nil {
+				return
+			}
+			continue
+		}
 		if shape == nil {
 			w.skip(wall.ID, "wall_impossible", wall.ID)
 			continue
@@ -202,10 +208,7 @@ func (w *work) walls(s *building.Storey) {
 		if w.Err() != nil {
 			return
 		}
-		openings := len(w.out.Openings)
-		if !w.part(NotComputed, shape.wall.ID, func() { w.wall(s, shape, junctions[shape.wall.ID], leans[shape.wall.ID]) }) {
-			w.out.Openings = w.out.Openings[:openings]
-		}
+		w.part(NotComputed, shape.wall.ID, func() { w.wall(s, shape, junctions[shape.wall.ID], leans[shape.wall.ID]) })
 	}
 }
 

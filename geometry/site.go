@@ -36,7 +36,7 @@ func (w *work) site() {
 	w.out.Site = out
 	w.At(p.ID)
 	var house plane.Shape
-	w.part(NotComputed, p.ID, func() { house = w.houseOnGround() })
+	w.part(WholeIncomplete, p.ID, func() { house = w.houseOnGround() })
 	p.house = house.Rings()
 	if !w.part(NotComputed, p.ID, func() { w.siteTerrain(out, house) }) {
 		out.Terrain = Terrain{Facets: [][]Point3{}}
@@ -105,11 +105,9 @@ func (w *work) site() {
 					}
 					out.Areas = append(out.Areas, x)
 				}
-				covered := above
-				if !w.part(NotComputed, e.ID, func() { covered = w.Union(above, shape) }) {
-					covered = above // so it takes nothing from the areas below it
+				if covered := w.Union(above, shape); w.Err() == nil { // else this area is taken back and covers nothing
+					above = covered
 				}
-				above = covered
 			}
 		})
 	}

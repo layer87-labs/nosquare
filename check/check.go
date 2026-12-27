@@ -135,11 +135,13 @@ var rules = map[string]struct {
 	"panels_left_out_unmet":      {Anomaly, "%s place(s) left out by hand meet no panel any more"},
 	"roof_windows_overlap":       {Contradiction, "lies in the same place of the roof as another window"},
 	"solar_too_many":             {Undetermined, "these are more solar panels than can be shown; take larger ones or a smaller roof"},
-	geometry.NotComputed:         {Undetermined, "could not be computed and is missing in the 3D view, the drawings and the quantities. The rest is as it should be. Look at its points and dimensions; if they are right, report this: %s"},
+	geometry.NotComputed:         {Undetermined, "could not be computed. It is missing in the 3D view and the drawings, and the quantities do not count it, only others of its kind. The rest is as it should be. Look at its points and dimensions; if they are right, report this: %s"},
 	geometry.RoomIncomplete:      {Undetermined, "the floor, the ceiling, the slab or the exact area of this room could not be computed and is missing. The rest is as it should be. Look at the heights and the openings in floor and ceiling; if they are right, report this: %s"},
 	geometry.ClosingsMissing:     {Undetermined, "what closes the gaps below this roof could not be computed: there may be holes between the roof and the walls. The rest is as it should be. Look at the corners of the roof; if they are right, report this: %s"},
 	geometry.EavesNotCut:         {Undetermined, "how the eaves are cut could not be computed, so a side of this roof is drawn without the cut. The rest is as it should be. Look at the eaves and the corners of the roof; if they are right, report this: %s"},
 	geometry.JunctionsMissing:    {Undetermined, "what fills the places where walls and slabs of this storey meet could not be computed: there may be gaps. The rest is as it should be. Look at the ends of the walls; if they are right, report this: %s"},
+	geometry.WholeIncomplete:     {Undetermined, "something that follows from the whole building could not be computed: its extent, which ground it stands on, where lines cross outside, or what has no place yet. Everything else is as it should be. Report this: %s"},
+	geometry.GoneWith:            {Undetermined, "belongs to %s, which could not be computed. So it is missing too in the 3D view and the drawings, and the quantities do not count it"},
 	geometry.DetailMissing:       {Undetermined, "a detail of it could not be computed and is not shown: the glass of a door, or what is said about steps and the measures nobody entered. The rest is as it should be. Look at its dimensions; if they are right, report this: %s"},
 	geometry.ShapeSimplified:     {Undetermined, "its shape could not be taken apart, so solar panels keep clear of more than it takes up. The rest is as it should be. Look at its points and dimensions; if they are right, report this: %s"},
 	"not_checked":                {Undetermined, "the check of the %s stopped here, so something may be overlooked. All other findings stand. Look at the points and dimensions of this object; if they are right, report this: %s"},
@@ -313,6 +315,10 @@ func (c *checker) measurements(ctx context.Context) {
 		c.add(newFinding(s.Rule, objects))
 	}
 	for _, x := range c.g.Broken {
+		if x.With != "" {
+			c.add(newFinding(x.Rule, []string{x.ID, x.With}, x.With))
+			continue
+		}
 		c.add(newFinding(x.Rule, []string{x.ID}, x.Reason))
 	}
 	rows := byID(c.b.Rows())

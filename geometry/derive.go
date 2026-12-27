@@ -30,6 +30,7 @@ type Options struct {
 	MaxSolids  int          // default 200 000
 
 	spoil func(k *plane.Kit, rule, id string) // of the tests: lets parts fail, see broken.go
+	probe func(k *plane.Kit)                  // of the tests: lets operations fail
 }
 
 func (o Options) withDefaults() Options {
@@ -52,6 +53,8 @@ type Result struct {
 	Plan     *solve.Solution // for advice on the next measurement
 	// Thickness lists the walls that were measured at one place and are only drawn or stated otherwise at another.
 	Thickness []ThicknessConflict
+	// Defects are panics that cost only a part of the building, for a log.
+	Defects []*fault.Panic
 }
 
 // Paths of the derived files in a building.
@@ -78,6 +81,7 @@ type work struct {
 	positions       map[string][]*observation.Observation
 	pointProvenance map[string]Provenance
 	skipped         []Skipped
+	defects         []*fault.Panic
 	partly          map[string]partly // of lines and trenches in the garden without a place
 
 	rings      map[string]plane.Ring // of rooms
@@ -127,6 +131,9 @@ func Derive(ctx context.Context, b *building.Building, options Options) (result 
 		objects: map[string]string{}, variants: map[string]int{},
 		out: &Geometry{},
 	}
+	if options.probe != nil {
+		w.Probe = func() { options.probe(w.Kit) }
+	}
 	for p, xy := range plan.XY {
 		w.xy[p] = Point2(xy).Round()
 	}
@@ -137,7 +144,7 @@ func Derive(ctx context.Context, b *building.Building, options Options) (result 
 	if err := w.assemble(); err != nil {
 		return nil, err
 	}
-	return &Result{w.out, w.report(), plan, w.thickness}, nil
+	return &Result{w.out, w.report(), plan, w.thickness, w.defects}, nil
 }
 
 // Write stores a result in the building it was derived from.
@@ -426,7 +433,7 @@ func (w *work) assemble() error {
 		return err
 	}
 	for _, step := range []func(){
-		w.roofsAndStairs, w.slabOpenings, w.storeys, w.slabs, w.cheeks, w.around, w.eavesCuts, w.elements, w.site, w.systems, w.solar, w.crossings, w.unplaced, w.foundLines, w.withoutWrongLevels, w.siteBox, w.summary,
+		w.roofsAndStairs, w.slabOpenings, w.storeys, w.slabs, w.cheeks, w.around, w.eavesCuts, w.elements, w.site, w.systems, w.solar, w.afterwards, w.summary,
 	} {
 		step()
 		if err := w.Err(); err != nil {
@@ -436,16 +443,24 @@ func (w *work) assemble() error {
 	return nil
 }
 
+// afterwards adds what follows from the parts together.
+func (w *work) afterwards() {
+	id := w.b.Info.ID
+	if w.b.Plot != nil {
+		id = w.b.Plot.ID
+	}
+	for _, step := range []func(){w.crossings, w.unplaced, w.foundLines, w.withoutWrongLevels, w.goneToo, w.siteBox} {
+		w.guarded(id, step)
+	}
+}
+
 func (w *work) roofsAndStairs() {
 	for _, e := range w.b.Elements {
 		w.At(e.ID)
 		switch {
 		case len(e.Planes) > 0:
 			var r *Roof
-			if before := len(w.undersides); !w.part(NotComputed, e.ID, func() { r = w.roof(e) }) {
-				w.undersides, r = w.undersides[:before], nil
-			}
-			if r != nil {
+			if w.part(NotComputed, e.ID, func() { r = w.roof(e) }) && r != nil {
 				w.out.Roofs = append(w.out.Roofs, r)
 			}
 		case len(e.Flights) > 0:
@@ -575,6 +590,34 @@ func (g *Geometry) news() bool {
 func (w *work) summary() {
 	b, g := w.b, w.out
 	g.Format, g.Version = nosquare.GeometryFormat, nosquare.GeometryVersion
+	g.Generator = Generator{"nosquare", nosquare.Version, w.options.Solver.Name()}
+	g.InputHash, g.Locale = b.InputHash(), b.Config.Locale
+	g.Units = Units{"mm", "deg", "m2", "m3"}
+	g.Building = Building{
+		ID: b.Info.ID, Named: b.Info.Named, Datum: b.Info.Datum, Ground: w.dims.get(b.Info.ID, "ground"),
+	}
+	if north := w.dims.get(b.Info.ID, "north"); north != nil {
+		g.Building.North, g.Building.NorthProvenance = north.Value, north.Provenance
+	}
+	g.Building.Latitude = w.dims.get(b.Info.ID, "latitude")
+	w.guarded(b.Info.ID, func() { g.Building.Box = g.bounds() })
+	w.guarded(b.Info.ID, func() {
+		for _, a := range b.Grid {
+			if w.known(a.Points...) {
+				g.Grid = append(g.Grid, Axis{a.ID, a.Name, [2]Point2{w.xy[a.Points[0]], w.xy[a.Points[1]]}})
+			}
+		}
+		for _, p := range b.Points {
+			g.Points = append(g.Points, w.point(p))
+		}
+		if b.Plot != nil {
+			for _, p := range b.Plot.Points {
+				g.Points = append(g.Points, w.point(p))
+			}
+		}
+	})
+	g.Types, g.Materials = map[string]registry.Description{}, map[string]registry.MaterialDescription{}
+	w.guarded(b.Info.ID, w.describe)
 	switch { // without anything new in it the file stays as it was
 	case g.eaves(), g.hasBuiltIn(), g.hasDoorGlass(), len(g.Broken) > 0:
 	case g.joists(), g.Site != nil && g.Site.Terrain.Outline != nil:
@@ -584,30 +627,6 @@ func (w *work) summary() {
 	default:
 		g.Version = "1.7"
 	}
-	g.Generator = Generator{"nosquare", nosquare.Version, w.options.Solver.Name()}
-	g.InputHash, g.Locale = b.InputHash(), b.Config.Locale
-	g.Units = Units{"mm", "deg", "m2", "m3"}
-	g.Building = Building{
-		ID: b.Info.ID, Named: b.Info.Named, Datum: b.Info.Datum, Ground: w.dims.get(b.Info.ID, "ground"), Box: g.bounds(),
-	}
-	if north := w.dims.get(b.Info.ID, "north"); north != nil {
-		g.Building.North, g.Building.NorthProvenance = north.Value, north.Provenance
-	}
-	g.Building.Latitude = w.dims.get(b.Info.ID, "latitude")
-	for _, a := range b.Grid {
-		if w.known(a.Points...) {
-			g.Grid = append(g.Grid, Axis{a.ID, a.Name, [2]Point2{w.xy[a.Points[0]], w.xy[a.Points[1]]}})
-		}
-	}
-	for _, p := range b.Points {
-		g.Points = append(g.Points, w.point(p))
-	}
-	if b.Plot != nil {
-		for _, p := range b.Plot.Points {
-			g.Points = append(g.Points, w.point(p))
-		}
-	}
-	w.describe()
 }
 
 // box grows around points.
@@ -705,7 +724,6 @@ func (w *work) point(p *building.Point) *Point {
 // describe collects the types and materials that are used.
 func (w *work) describe() {
 	g := w.out
-	g.Types, g.Materials = map[string]registry.Description{}, map[string]registry.MaterialDescription{}
 	use := func(name, category string) { g.Types[name] = w.b.Registry.Describe(name, category) }
 	material := func(name string) { g.Materials[name] = w.b.Registry.DescribeMaterial(name) }
 	known := func(p map[string]any) {
