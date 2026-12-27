@@ -326,6 +326,11 @@ func (w *work) prism(role string, bottom, top []Point3) Solid {
 	s := Solid{role, make([]Point3, len(bottom)), make([]Point3, len(top))}
 	for i := range bottom {
 		s.Bottom[i], s.Top[i] = bottom[i].Round(), top[i].Round()
+		for k := range s.Bottom[i] {
+			if sum := s.Bottom[i][k] + s.Top[i][k]; math.IsNaN(sum) || math.IsInf(sum, 0) { // the file could not be written
+				w.Broken(fault.New(fault.Geometry, "", "a corner of a solid lies nowhere"))
+			}
+		}
 	}
 	return s
 }

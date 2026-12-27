@@ -41,9 +41,11 @@ func (w *work) elements() {
 		w.out.Elements = append(w.out.Elements, result)
 	}
 	for _, r := range w.out.Rooms {
-		if v := w.ceilingVoid(r); v != nil {
-			w.out.Elements = append(w.out.Elements, v)
-		}
+		w.addition(RoomIncomplete, r.ID, func() {
+			if v := w.ceilingVoid(r); v != nil {
+				w.out.Elements = append(w.out.Elements, v)
+			}
+		})
 	}
 }
 

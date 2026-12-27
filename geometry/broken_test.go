@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"math"
 	"math/rand/v2"
 	"path/filepath"
 	"runtime"
@@ -423,6 +424,18 @@ func TestABuildingOpensWithoutWhatFollowsFromTheWhole(t *testing.T) {
 	}
 }
 
+// A number that is none would only be noticed when the file is written, and then nothing opened any more.
+func TestASolidWithoutAPlaceIsNoSolid(t *testing.T) {
+	if err := geometry.PrismOf(plane.NewKit(t.Context()), geometry.Point3{0, 0, 1}); err != nil {
+		t.Error(err)
+	}
+	for _, z := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
+		if err := geometry.PrismOf(plane.NewKit(t.Context()), geometry.Point3{0, 0, z}); fault.CodeOf(err) != fault.Geometry {
+			t.Errorf("%v: %v", z, err)
+		}
+	}
+}
+
 // everyPlace is 1 to try them all.
 var everyPlace = 1
 
@@ -430,9 +443,10 @@ var everyPlace = 1
 // The building opens each time, everything that is missing is named, and nothing points to something that is not there.
 func TestABuildingOpensWhereverSomethingFails(t *testing.T) {
 	builtIn, _ := houseWithParts(t).Derive()
-	known := map[string]bool{} // places that the house before has been through are not tried again
-	for i, b := range []*building.Building{invented(t, 39), builtIn} {
-		name := []string{"estate", "detached-house"}[i]
+	sagging, _ := houses.Example(t, "terraced-house").Derive() // with a floor that lies lower than its storey
+	known := map[string]bool{}                                 // places that the house before has been through are not tried again
+	for i, b := range []*building.Building{invented(t, 39), builtIn, sagging} {
+		name := []string{"estate", "detached-house", "terraced-house"}[i]
 		var places []string
 		r, err := geometry.Derive(t.Context(), b, geometry.Probed(func(*plane.Kit) {
 			if at := caller(); !known[at] {
@@ -442,7 +456,7 @@ func TestABuildingOpensWhereverSomethingFails(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(places) < []int{60, 5}[i] {
+		if len(places) < []int{60, 5, 5}[i] {
 			t.Errorf("%s: only %d places", name, len(places))
 		}
 		whole, _ := idsAndTexts(t, r.Geometry)
@@ -487,7 +501,7 @@ func TestABuildingOpensWhereverSomethingFails(t *testing.T) {
 					r.Geometry.Broken = nil
 					here, texts := idsAndTexts(t, r.Geometry)
 					for id := range whole {
-						if !here[id] && !named[id] && !named["r-"+strings.TrimPrefix(id, "slab-")] {
+						if !here[id] && !named[id] && !named["r-"+strings.TrimPrefix(strings.TrimPrefix(id, "slab-"), "void-")] {
 							t.Errorf("%s is gone and not named", id)
 						}
 						if !here[id] && texts[id] != "" {
