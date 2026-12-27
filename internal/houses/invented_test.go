@@ -180,6 +180,18 @@ var named = []struct {
 		attic(d)
 		d.Overhang, d.Setback, d.Dormer, d.DormerVerge, d.Walls = 0, 500, "shed", 300, map[string]string{"w-attic-4": "planned"}
 	}, "dormer closed", 0},
+	{"gable dormer above rooms that end below it", func(d *Design) {
+		attic(d)
+		d.Depth, d.Low, d.Dormer = 9000, true, "gable"
+	}, "dormer closed", 0},
+	{"inner wall below a dormer, between rooms that end below it", func(d *Design) {
+		attic(d)
+		d.Split, d.Knee, d.Low, d.Dormer, d.DormerVerge = 4000, 900, true, "shed", 300
+	}, "dormer closed", 0},
+	{"shed dormer above rooms that end below it, its front in the wall", func(d *Design) {
+		attic(d)
+		d.Pitch, d.Knee, d.Low, d.Dormer, d.DormerOverhang = 38, 900, true, "shed", -250
+	}, "dormer closed", 0},
 	{"tower in a flat roof that nobody has cut out", func(d *Design) { d.Storeys, d.Height, d.Through = 2, 3200, 800 }, "as without", 0},
 	{"wall below a dormer too low", func(d *Design) {
 		attic(d)

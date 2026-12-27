@@ -237,7 +237,7 @@ type gap struct {
 }
 
 // leaks names the rooms that air from outside gets into. There is none below ground. With above, only rooms below these
-// rings count.
+// rings count, and what lies between such a room and the roof above it.
 func leaks(g *geometry.Geometry, bodies []body, ground func(plane.P2) float64, above []plane.Ring) (result []string) {
 	const step, slit, top = 80.0, 20.0, 1e6
 	low, high := plane.P2{math.Inf(1), math.Inf(1)}, plane.P2{math.Inf(-1), math.Inf(-1)}
@@ -326,8 +326,11 @@ func leaks(g *geometry.Geometry, bodies []body, ground func(plane.P2) float64, a
 			if !r.Polygon.Contains(p) || above != nil && !slices.ContainsFunc(above, func(x plane.Ring) bool { return x.Contains(p) }) {
 				continue
 			}
-			from := max(span[0], r.floor.Z(p))
-			if min(span[1], r.ceiling.Z(p))-from > slit {
+			from, to := max(span[0], r.floor.Z(p)), min(span[1], r.ceiling.Z(p))
+			if above != nil && r.Storey == "s-attic" && r.Ceiling.Kind != "roof" && span[1] < top { // the room ends below the dormer, which is closed all the same
+				from, to = max(span[0], ground(p)), span[1]
+			}
+			if to-from > slit {
 				in = true
 				if !found[r.ID] {
 					found[r.ID] = true
@@ -756,7 +759,11 @@ func MeasuresKept(d Design, g *geometry.Geometry) (result []string) {
 		area := r.Polygon.SquareMetres()
 		compare("the area of "+r.ID, &area, rooms[r.ID], exact)
 		if r.Ceiling.Kind != "roof" {
-			compare("the clear height of "+r.ID, &r.ClearHeight.Min, float64(d.Height-300), 1)
+			height := d.Height - 300
+			if d.Low && r.Storey == "s-attic" {
+				height = d.Knee - 100
+			}
+			compare("the clear height of "+r.ID, &r.ClearHeight.Min, float64(height), 1)
 		}
 	}
 	for _, o := range g.Openings {

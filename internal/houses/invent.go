@@ -41,6 +41,7 @@ type Design struct {
 	Verge          int    // overhang at the sides
 	Attic          bool   // a storey below a gable or a hip
 	Knee, Setback  int    // of the attic: height below the roof at the edge of the house, and how far its walls stand back
+	Low            bool   // the rooms of the attic end 100 mm below the roof at that edge, so that none goes up into the dormer
 	Dormer         string // shed, gable or hip, in front, with a window
 	DormerFrom     int    // left side of its front wall
 	DormerTo       int    // and the right one
@@ -180,8 +181,9 @@ func Invent(seed uint64) Design {
 				other.Through = between(500, max(500, other.Height-2100))
 			}
 			if other.Possible() {
-				return other
+				d = other
 			}
+			d.Low = d.Dormer != "" && chance(20)
 			return d
 		}
 	}
@@ -288,7 +290,7 @@ func (d Design) Possible() bool {
 		(d.Roof == "flat") != (d.Pitch == 0),
 		d.Roof == "hip" && d.Width < d.Depth+500,
 		d.Attic && (!pitched || d.Knee < 300 || d.Setback > d.Depth/5),
-		!d.Attic && (d.Knee != 0 || d.Setback != 0 || d.Dormer != ""),
+		!d.Attic && (d.Knee != 0 || d.Setback != 0 || d.Low || d.Dormer != ""),
 		d.Jambs != 0 && d.Window == 0,
 		d.Lean == 0 && (d.LeanInto != 0 || d.LeanAt != 0 || d.LeanState != ""),
 		d.Lean != 0 && (d.Lean < 1000 || d.LeanInto < 0 || d.LeanInto > wall || d.LeanAt < 2300 || float64(d.LeanAt) > d.leanUnder()),
@@ -372,19 +374,22 @@ func (l *level) ring(name string, r plane.Ring) (names []string) {
 	return names
 }
 
-// room has a level ceiling, 300 mm below the next floor, or one that follows the roof.
+// room has a level ceiling, 300 mm below the next floor or, in the attic, below the roof, or one that follows the roof.
 func (l *level) room(letter string, r plane.Ring) (id string, corners []string) {
 	id, corners = "r-"+l.name+"-"+letter, l.ring(letter, r)
-	ceiling := "level"
-	if l.attic {
+	ceiling, height := "level", l.Height-300
+	switch {
+	case l.attic && l.Low:
+		height = l.Knee - 100
+	case l.attic:
 		ceiling = "roof"
 	}
 	l.rooms = append(l.rooms, object{"id": id, "name": "Room " + l.name + letter, "type": "core:room", "lod": 2, "boundary": corners,
 		"floor": object{"surface": "level"}, "ceiling": object{"surface": ceiling}})
 	l.add(object{"kind": "constraint", "relation": "level", "target": object{"room": id, "surface": "floor"}, "to": "s-" + l.name})
-	if !l.attic {
+	if ceiling == "level" {
 		l.add(object{"kind": "constraint", "relation": "level", "target": object{"room": id, "surface": "ceiling"}})
-		l.add(object{"kind": "clear_height", "at": corners[0], "value": l.Height - 300})
+		l.add(object{"kind": "clear_height", "at": corners[0], "value": height})
 	}
 	return id, corners
 }
