@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/internal/plane"
@@ -293,27 +294,88 @@ func TestOneFailureLeavesTheRestOfTheHouse(t *testing.T) {
 			step = 7
 		}
 		for chosen := 0; chosen < places; chosen += step {
-			n := 0
-			cut, err := Cut(plane.Probed(t.Context(), func() {
-				if n++; n == chosen+1 {
-					panic("a defect")
+			for _, defect := range []bool{true, false} {
+				n, defects := 0, 0
+				cut, err := Cut(plane.ProbedKit(t.Context(), func(k *plane.Kit) {
+					if n++; n == chosen+1 && defect {
+						defects = 1
+						panic("a defect")
+					} else if n == chosen+1 {
+						k.Broken(fault.New(fault.Geometry, "", "a shape that cannot be computed"))
+					}
+				}), b, r.Geometry)
+				if err != nil {
+					t.Fatalf("%s, operation %d: %v", name, chosen, err)
 				}
-			}), b, r.Geometry)
-			if err != nil {
-				t.Fatalf("%s, operation %d: %v", name, chosen, err)
-			}
-			e := cut.Skin(b, r.Geometry, "en")
-			if len(cut.Defects) != 1 || !slices.ContainsFunc(e.Gaps, func(x Gap) bool {
-				return x.Why == "lost" && x.Name != "" && strings.Contains(x.Text, "could not be computed")
-			}) {
-				t.Errorf("%s, operation %d: %d defects, gaps %+v", name, chosen, len(cut.Defects), e.Gaps)
-			}
-			if len(r.Geometry.Rooms) > 1 && e.Total.Area == 0 && len(r.Geometry.Storeys) > 1 {
-				t.Errorf("%s, operation %d: nothing is left", name, chosen)
-			}
-			if e.Total.Area > whole.Total.Area*1.5 {
-				t.Errorf("%s, operation %d: %v m² instead of %v", name, chosen, e.Total.Area, whole.Total.Area)
+				e := cut.Skin(b, r.Geometry, "en")
+				if len(cut.Defects) != defects || !slices.ContainsFunc(e.Gaps, func(x Gap) bool {
+					return x.Why == "lost" && x.Name != "" && strings.Contains(x.Text, "could not be computed")
+				}) {
+					t.Errorf("%s, operation %d: %d defects, gaps %+v", name, chosen, len(cut.Defects), e.Gaps)
+				}
+				if len(r.Geometry.Rooms) > 1 && e.Total.Area == 0 && len(r.Geometry.Storeys) > 1 {
+					t.Errorf("%s, operation %d: nothing is left", name, chosen)
+				}
+				if e.Total.Area > whole.Total.Area*1.5 {
+					t.Errorf("%s, operation %d: %v m² instead of %v", name, chosen, e.Total.Area, whole.Total.Area)
+				}
+				if !e.Partial || e.Lacking == "" || len(e.Gone) > 0 || e.Total.Known() && e.Total.Text != "" && !strings.Contains(e.Total.Text, ", without ") {
+					t.Errorf("%s, operation %d: the total stands alone: %q %q, gone %v", name, chosen, e.Total.Text, e.Lacking, e.Gone)
+				}
 			}
 		}
+	}
+}
+
+// Half a house must not look like a whole one: wherever a figure of all of it stands, it names the storey that is missing. What
+// was recorded there is not gone.
+func TestAHouseWithoutAStoreySaysSoBesideEveryFigure(t *testing.T) {
+	b, r := houses.Example(t, "detached-house").Derive()
+	b.Heat = all(r.Geometry, always)
+	e := skin(t, b, r.Geometry)
+	b.Heat.Temperatures, b.Heat.Values = cold(), everywhere(e, 1)
+	var outer []string
+	for _, p := range e.Parts {
+		if p.Kind == Wall && p.Other == Outside && !slices.Contains(outer, p.Object) {
+			outer = append(outer, p.Object)
+		}
+	}
+	b.Heat.Measures = []building.Measure{insulation(OutsideWall, 140, 0.035, outer...)}
+	whole := skin(t, b, r.Geometry)
+	if whole.Partial || whole.Lacking != "" || strings.Contains(whole.Total.Text, "without") || len(whole.Gone) > 0 {
+		t.Fatalf("a whole house: %q %q %v", whole.Total.Text, whole.Lacking, whole.Gone)
+	}
+	for chosen := 0; ; chosen++ {
+		n := 0
+		cut, err := Cut(plane.Probed(t.Context(), func() {
+			if n++; n == chosen+1 {
+				panic("a defect")
+			}
+		}), b, r.Geometry)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(cut.Defects) == 0 {
+			t.Fatal("no operation costs the ground floor")
+		}
+		e := cut.Skin(b, r.Geometry, "en")
+		if !slices.ContainsFunc(e.Gaps, func(x Gap) bool { return x.Object == "s-ground" }) {
+			continue
+		}
+		if e.Total.Watts.High > whole.Total.Watts.High*0.8 {
+			t.Errorf("%v W without a storey, %v W with it", e.Total.Watts, whole.Total.Watts)
+		}
+		for where, text := range map[string]string{"total": e.Total.Text, "before": e.Plan.Before.Text, "after": e.Plan.After.Text, "sentence": e.Lacking} {
+			if !strings.Contains(text, "Ground floor") {
+				t.Errorf("%s: %q", where, text)
+			}
+		}
+		if len(e.Gone) > 0 || !e.Uncomputed("w-living-out-1") || !e.Uncomputed("r-living/floor") || e.Uncomputed("w-none") {
+			t.Errorf("gone: %v", e.Gone)
+		}
+		if len(e.Plan.Open) == 0 || !strings.Contains(e.Plan.Open[0], "too small here") {
+			t.Errorf("the plan: %v", e.Plan.Open)
+		}
+		return
 	}
 }

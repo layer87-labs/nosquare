@@ -128,7 +128,10 @@ type HeatChange struct {
 	Before *heat.Sum  `json:"before,omitempty"` // missing when only rooms or temperatures change
 	After  *heat.Sum  `json:"after,omitempty"`
 	Plan   *heat.Plan `json:"plan,omitempty"` // with the planned measures
-	Note   string     `json:"note"`
+	// Lacking names whole rooms and storeys that are in none of these figures, and Gaps everything that is not in the areas.
+	Lacking string     `json:"lacking,omitempty"`
+	Gaps    []heat.Gap `json:"gaps,omitempty"`
+	Note    string     `json:"note"`
 }
 
 func typicalFor(kind, lang string) *Typical {
@@ -267,6 +270,8 @@ func parts(e *heat.Envelope, ids []string) ([]string, error) {
 			}
 		} else if e.Known(id) {
 			add(id)
+		} else if e.Uncomputed(id) {
+			return nil, uncomputed(id)
 		} else {
 			return nil, fault.New(fault.Ref, id, "no such part of the house")
 		}
@@ -275,6 +280,11 @@ func parts(e *heat.Envelope, ids []string) ([]string, error) {
 		return nil, fault.New(fault.Usage, "objects", "name at least one part of the house")
 	}
 	return objects, nil
+}
+
+// uncomputed refuses to record something for a part of the house that is there, but not in the estimate.
+func uncomputed(id string) error {
+	return fault.New(fault.Ref, id, "this is in the model, but it could not be computed; so nothing can be recorded for it now, and what is recorded stays. check says what to look at")
 }
 
 func measures(h *building.Heat, e *heat.Envelope, given []MeasureArgs) error {
@@ -362,6 +372,7 @@ func (j *job) writeHeat(ctx context.Context, now *state) (*Result, error) {
 	if surface != nil {
 		after := surface.Skin(next.b, next.result.Geometry, t.Language)
 		c.Heat.Before, c.Heat.After, c.Heat.Plan = &before.Total, &after.Total, after.Plan
+		c.Heat.Lacking, c.Heat.Gaps = after.Lacking, after.Gaps
 		if after.Plan != nil {
 			after.Plan.New(func(id string) bool {
 				return now.b.Heat != nil && slices.ContainsFunc(now.b.Heat.Measures, func(m building.Measure) bool { return m.ID == id })
@@ -369,7 +380,9 @@ func (j *job) writeHeat(ctx context.Context, now *state) (*Result, error) {
 			c.Remarks = append(slices.Clone(after.Plan.Open), heat.Unchecked(t.Language))
 		}
 	}
-	c.Remarks = append(omitted(now.b.Heat, h), c.Remarks...)
+	if c.Remarks = append(omitted(now.b.Heat, h), c.Remarks...); c.Heat.Lacking != "" {
+		c.Remarks = append([]string{c.Heat.Lacking}, c.Remarks...)
+	}
 	surface, before = nil, nil
 	runtime.GC() // what follows needs room for the whole geometry as text
 	return j.changedTo(ctx, now, next, c)
@@ -509,6 +522,9 @@ func (args *WriteHeatArgs) apply(h *building.Heat, e *heat.Envelope, layered []s
 		}
 		for _, id := range x.Rooms {
 			if !slices.ContainsFunc(e.Rooms, func(r heat.Room) bool { return r.ID == id }) {
+				if e.Uncomputed(id) {
+					return uncomputed(id)
+				}
 				return fault.New(fault.Ref, id, "no such room")
 			}
 			room := building.HeatRoom{Room: id, Heated: x.Heated, Temperature: x.Temperature}
