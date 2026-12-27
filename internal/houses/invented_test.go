@@ -562,3 +562,21 @@ func save(t *testing.T, d Design, dir string) {
 		}
 	}
 }
+
+func TestAShortSheetIsFoundUnlessItIsAtAWall(t *testing.T) {
+	box := func(x, y, width, depth float64) geometry.Solid {
+		ring := func(z float64) []geometry.Point3 {
+			return []geometry.Point3{{x, y, z}, {x + width, y, z}, {x + width, y + depth, z}, {x, y + depth, z}}
+		}
+		return geometry.Solid{Role: "body", Bottom: ring(2000), Top: ring(3000)}
+	}
+	for y, want := range map[float64]int{200: 0, 500: 1} { // the wall ends at 200
+		g := &geometry.Geometry{
+			Walls: []*geometry.Wall{{ID: "w-1", State: "existing", Solids: []geometry.Solid{box(0, 0, 3000, 200)}}},
+			Roofs: []*geometry.Roof{{ID: "e-dormer", State: "existing", Cheeks: []geometry.Solid{box(1000, y, 5, 100)}}},
+		}
+		if found := NoSheets(Design{}, g); len(found) != want {
+			t.Errorf("a sheet at y %.0f: found %v, want %d", y, found, want)
+		}
+	}
+}
