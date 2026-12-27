@@ -67,7 +67,7 @@ func TestDigPage(t *testing.T) {
 {"id":"o-new-2","kind":"distance","from":"p-ground-x3","to":"p-new","value":7967,"sigma":10,"source":"survey"}
 {"id":"o-new-3","kind":"coordinate","at":"p-new","value":[15000,2000],"sigma":1000,"source":"assumption"}
 `}), "Content-Type", "application/zip")
-	if page := ada.get("/buildings/" + field(t, second, "building") + "/dig?point=p-rain-1"); !strings.Contains(page.Body, "Second trench, one more distance settles it: p-new") {
+	if page := ada.get("/buildings/" + field(t, second, "building") + "/dig?point=p-rain-1"); !strings.Contains(page.Body, "Second trench, one more distance settles it: new<") {
 		t.Errorf("%d: the trench with two possible places is missing", page.Status)
 	}
 	// a line that somebody came across in the garden, not measured on its way
