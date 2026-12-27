@@ -74,6 +74,10 @@ type Finding struct {
 	Message  string   `json:"message"`
 	Place    *Place   `json:"-"` // where a planned line meets another one
 
+	// Defect is the panic that stopped a part of the check, for the log and for tests: what it was about can be content
+	// of the building.
+	Defect *fault.Panic `json:"-"`
+
 	text i18n.Text
 }
 
@@ -295,12 +299,15 @@ func Run(ctx context.Context, b *building.Building, r *geometry.Result, stored s
 
 // unfinished says that a part of the check stopped. What it found until then stands, and so does everything else.
 func (c *checker) unfinished(part string, err error) {
-	object, reason := c.b.Info.ID, err.Error()
+	object, reason := c.b.Info.ID, i18n.M("%s", err.Error())
 	if known := new(fault.Error); errors.As(err, &known) {
-		object, reason = cmp.Or(known.Place, object), known.Message
+		object, reason = cmp.Or(known.Place, object), known.Text()
 	}
 	f := newFinding("not_checked", []string{object}, i18n.M(part), reason)
 	f.ID += "-" + strings.ReplaceAll(part, " ", "-")
+	if defect := new(fault.Panic); errors.As(err, &defect) {
+		f.Defect = defect
+	}
 	c.add(f)
 }
 
@@ -321,12 +328,12 @@ func (c *checker) measurements(ctx context.Context) {
 			continue
 		}
 		if x.Step != "" {
-			f := newFinding(x.Rule, []string{x.ID}, i18n.M(x.Step), x.Reason)
+			f := newFinding(x.Rule, []string{x.ID}, i18n.M(x.Step), x.Said())
 			f.ID += "-" + strings.ReplaceAll(x.Step, " ", "-")
 			c.add(f)
 			continue
 		}
-		c.add(newFinding(x.Rule, []string{x.ID}, x.Reason))
+		c.add(newFinding(x.Rule, []string{x.ID}, x.Said()))
 	}
 	rows := byID(c.b.Rows())
 	unitOf := func(id string) string {

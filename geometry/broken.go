@@ -42,6 +42,16 @@ type Broken struct {
 	Reason string `json:"reason"`         // what the program ran into, in English, for a report
 	With   string `json:"with,omitempty"` // of something that is only missing because this could not be computed
 	Step   string `json:"step,omitempty"` // of the building: which of its steps is missing
+
+	said i18n.Text
+}
+
+// Said is the Reason for a sentence around it, which gives it a language. One that was read from a file is in English.
+func (x *Broken) Said() i18n.Text {
+	if x.said.Format != "" {
+		return x.said
+	}
+	return i18n.M("%s", x.Reason)
 }
 
 // Incomplete says that parts are missing because they could not be computed, for everything that counts, draws or
@@ -156,11 +166,11 @@ func (w *work) lose(rule, id string, err error) {
 	if slices.ContainsFunc(w.out.Broken, func(x *Broken) bool { return x.ID == id && x.Rule == rule && rule != StepLost }) {
 		return
 	}
-	reason := err.Error()
+	said := i18n.M("%s", err.Error())
 	if known := new(fault.Error); errors.As(err, &known) {
-		reason = known.Message
+		said = known.Text()
 	}
-	x := &Broken{ID: id, Rule: rule, Reason: reason}
+	x := &Broken{ID: id, Rule: rule, Reason: said.In("en"), said: said}
 	x.Named, x.Type = w.called(id)
 	w.out.Broken = append(w.out.Broken, x)
 	w.skip(id, rule, id)

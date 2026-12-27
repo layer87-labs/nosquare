@@ -53,6 +53,14 @@ func (e *Error) In(lang string) *Error {
 	return &out
 }
 
+// Text is the message for a sentence around it, which gives it a language. That of a wrapped cause stays as it is.
+func (e *Error) Text() i18n.Text {
+	if e.text.Format != "" {
+		return e.text
+	}
+	return i18n.M("%s", e.Message)
+}
+
 func (e *Error) Error() string {
 	if e.Place == "" {
 		return fmt.Sprintf("%s %s", e.Code, e.Message)
