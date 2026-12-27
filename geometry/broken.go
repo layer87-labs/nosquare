@@ -30,6 +30,14 @@ const StepLost = "step_lost"
 
 const linesStep = "lines and devices"
 
+// Steps that others have to know, see Broken.Step.
+const (
+	OutlinesStep = "outlines of the storeys"
+	RoofsStep    = "roofs and stairs"
+	AroundStep   = "houses and trees around"
+	PlotStep     = "points of the plot" // without them nothing on the plot has a place
+)
+
 // GoneWith is the rule of what could be computed but belongs to something that could not be, as a window to its wall.
 const GoneWith = "gone_with"
 
@@ -80,6 +88,11 @@ func (g *Geometry) Incomplete(lang string) string {
 		names = append(names[:most-1], i18n.T(lang, "%d more", n-most+1))
 	}
 	return i18n.T(lang, "Not everything could be computed. What is shown and counted here lacks all or a part of: %s. The check says why.", strings.Join(names, ", "))
+}
+
+// Lacks reports whether a whole step could not be computed.
+func (g *Geometry) Lacks(step string) bool {
+	return slices.ContainsFunc(g.Broken, func(x *Broken) bool { return x.Step == step })
 }
 
 // mark is how far a building was when a part of it began.

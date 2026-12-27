@@ -449,6 +449,14 @@ func TestABuildingOpensWithoutOneOfItsSteps(t *testing.T) {
 		if err != nil || len(steps) != 12 {
 			t.Fatalf("%d steps, %v", len(steps), err)
 		}
+		findings, err := check.Run(t.Context(), b, r, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		before := map[string]bool{}
+		for _, f := range findings {
+			before[f.Rule+strings.Join(f.Objects, " ")] = true
+		}
 		whole, _ := idsAndTexts(t, r.Geometry)
 		for _, name := range steps {
 			t.Run(fmt.Sprintf("%d/%s", i, name), func(t *testing.T) {
@@ -473,6 +481,11 @@ func TestABuildingOpensWithoutOneOfItsSteps(t *testing.T) {
 				}
 				if !slices.ContainsFunc(findings, func(f check.Finding) bool { return f.Rule == geometry.StepLost && strings.Contains(f.Message, name) }) {
 					t.Error("check says nothing")
+				}
+				for _, f := range findings { // nobody has to measure again, or to look for a contradiction, because the program failed
+					if (f.Rule == "position_missing" || f.Rule == "undetermined" || f.Class == check.Contradiction) && !before[f.Rule+strings.Join(f.Objects, " ")] {
+						t.Errorf("blames what was recorded: %s %v %s", f.Rule, f.Objects, f.Message)
+					}
 				}
 				if _, err := quantity.Of(b, r, quantity.Selection{}, "en"); err != nil {
 					t.Error(err)
